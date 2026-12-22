@@ -1,24 +1,34 @@
-//! GtrNismoMfd bespoke assets (`assets/clusters/gtr_nismo_mfd/`), set `gtr_nismo_mfd`: the cluster's
-//! hardware (boards R3 to R5), each Blender part a transparent PNG in three light keys.
+//! GtrNismoMfd bespoke assets (`assets/clusters/gtr_nismo_mfd/`), set `gtr_nismo_mfd`: the car's
+//! hardware at the sizes of board r6, and the tach face's carbon print.
 //!
-//! - `tach_ring_<light>.png`: the chrome rim of the tachometer, outer diameter 460 (Blender).
-//! - `pod_ring_<light>.png`: the chrome rim of the round gear pod, outer diameter 236 (Blender).
-//! - `mfm_bezel_<light>.png`: the dim brushed bezel of the recessed MFM, 380 x 360 (Blender).
-//! - `face_carbon.png`: the tach face's 2x2 twill carbon print as a grey, seamless modulation that
-//!   the dash multiplies by the face colour, drawn by this recipe: a twill is a regular weave, and
-//!   SDXL (plates v2, seed 3302) drew diagonal knitted cord with no over-two-under-two blocks.
+//! - `tach_ring`, `gear_ring`, `pod_fuel`, `pod_heat` (each `_<key>.png`): the satin alloy rings of the
+//!   tachometer, the gear pod and the two small pods, each with its polished inner lip.
+//! - `dish`, `hub`: the turned funnel round the tach's hub, and the hub itself.
+//! - `mfm_trim`: the dark-chrome frame of the multi-function display.
+//! - `brand_plate`: the riveted, brushed aluminium plate of the car's console, for the brand.
+//! - `face_carbon.png`: the tach face's 2x2 twill carbon print, a grey seamless sRGB multiplier the
+//!   dash multiplies by the face colour, drawn by this recipe (SDXL, plates v2, drew knitted cord).
+//!   It holds the weave only: the broad sheen from the key side that fades to black at the rim is
+//!   the dash's, drawn over the face so it can follow the rings' lateral-G swing.
 //!
-//! Every Blender part is rendered to scene-linear float EXR, so no glint clips (plates v2 rendered
-//! 16-bit PNGs two stops under and still clipped 1.4 % of the rim, which piled at the cap). In Rust
-//! each part gets one exposure for its three keys together, so its opaque pixels' p95 sits at
-//! `REST_P95`, and a logarithmic shoulder from `ROLL_KNEE` that carries the part's own brightest
-//! pixel onto `ROLL_CAP` with slope 1 at the knee: the tips keep their order and spread over the
-//! shoulder, and nothing piles at the top. The rims are static hardware on an OLED: Lead · Design's
-//! R0 of board r5 (2026-12-16) allows baked glints a maximum of 0.35 through a knee, never a clamp,
-//! with p95 at or under 0.20 and no pile at the cap. Board r5 measured R4's rims at 1.0, clipped.
+//! The hardware is one Blender scene: every part at its place and height on the board, each a
+//! cross-section swept round its outline ([`Row`]), so the rings, the dish and the hub shade and
+//! mirror each other; the console's frame and brand plate are lit alone, by the same lights. The
+//! studio is a set of soft panes far away ([`lights`]). The key and the fill are fitted to the satin
+//! ring of ref_01 (brightest at the lower left, a second lit patch at the lower right); the even sky
+//! under them is ref_11's, where the same metal never falls below about 0.15 (Lead · Design's R0 on
+//! board r6). The frame's overhead pane and side window follow ref_03: one white crest all round, the
+//! inner wall lit on the left and at the bottom only. Each group of panes is rendered alone to a
+//! float EXR, and this recipe adds them up with the weights of each material ([`Finish::lights`]),
+//! then rolls the highlights off on a logarithmic shoulder that leaves the knee with slope 1 and
+//! lands the brightest pixel on the cap, so nothing clips and nothing piles up. The caps are the
+//! recreation terms Lead · Design gave the parts measured off the car (2026-12-22): polished
+//! highlights at most 0.75.
 //!
-//! The dash draws the faces, the needle and every live part with the kit; each part has a
-//! procedural fallback when its file is missing.
+//! `--only exr` runs Blender alone (the part that needs the graphics card); every other step is CPU
+//! work on the EXRs, which are kept while the scene is unchanged. With `--masters` the plates are
+//! also written at four times their size on screen, 16 bit. The dash draws the faces, the needles
+//! and every live part with the kit; each plate has a procedural fallback when its file is missing.
 use crate::blender;
 use crate::ctx::Ctx;
 use crate::error::{io_err, Result};
@@ -26,126 +36,742 @@ use crate::img::{self, Img};
 use crate::ledger::fingerprint;
 use serde_json::json;
 use std::fmt::Write as _;
+use std::path::Path;
 
 const DIR: &str = "assets/clusters/gtr_nismo_mfd";
-const SCALE: f32 = 2.0;
+/// Render pixels per screen pixel, and how many of them make one pixel of the runtime plate.
+const SCALE: usize = 4;
+const DOWN: usize = 2;
+/// Clear border round every plate, screen px.
 const MARGIN: f32 = 6.0;
 const SAMPLES: u32 = 128;
 const BLENDER_SEED: u32 = 3301;
-/// Light keys: screen azimuth in degrees (y down). The dash blends them by lateral G.
-const LIGHTS: [(&str, i32); 3] = [("l160", -160), ("l135", -135), ("l110", -110)];
-/// The p95 of a part's opaque pixels (linear luminance, its three keys together) after its exposure.
-const REST_P95: f32 = 0.18;
-/// Highlight shoulder in linear luminance: below the knee nothing changes; above it the part's
-/// luminance up to its brightest pixel maps onto knee..cap on a log curve.
-const ROLL_KNEE: f32 = 0.20;
-const ROLL_CAP: f32 = 0.34;
-/// Width of the histogram bins the pile check compares at the top of the shoulder.
-const PILE_BIN: f32 = 0.005;
-/// The face tile: `FACE_TOWS` tows across `FACE_SIZE` px (a multiple of 4, so the 2x2 twill
-/// repeats at the tile edge; every noise below is periodic on the tile too).
-const FACE_SIZE: usize = 1024;
+/// Where the key stands, screen degrees (0 right, 90 down). The dash blends the three by lateral G.
+const KEYS: [(&str, f32); 3] = [("l125", 125.0), ("l150", 150.0), ("l175", 175.0)];
+/// How far the satin grain rendered in Blender is carried over: the exponent on its ratio to the
+/// smooth render.
+const GRAIN: f32 = 0.8;
+
+/// The face tile: `FACE_TOWS` tows across `FACE_SIZE` px, so a tow is 8 px. Asset check measured
+/// ref_01's tows at 7.6 px on a 460 px dial, so one tile covers the face and never repeats in it.
+/// Every noise below is periodic on the tile, so it still wraps.
+const FACE_SIZE: usize = 512;
 const FACE_TOWS: usize = 64;
 const FACE_SEED: u32 = 3302;
 /// Tow boundaries wander by up to this share of a tow (wavy fibres, uneven widths).
-const FACE_JITTER: f32 = 0.09;
-/// Low-frequency drape of the sheet (height in tile widths), so the sheen flows over the tile.
-const FACE_DRAPE: f32 = 0.4;
-/// The modulation the dash multiplies by the face colour: tow valleys at 0.45, tow crowns at 1.0.
-const FACE_RANGE: (f32, f32) = (0.45, 1.0);
+const FACE_JITTER: f32 = 0.06;
+/// The unlit tow direction against the lit one, as an sRGB multiplier. Tuned to ref_01: linear
+/// contrast on a 52x63 px patch p95/p5 9.0 and p75/p25 3.4 (this print 8.5-9.7 and 3.9-4.0), dark
+/// tows at 0.25-0.30 of the lit median (0.24), flecks to 2.5-2.65 times it at the 99th percentile
+/// (2.7).
+const FACE_DARK: f32 = 0.45;
 
-/// One part per call: `kind` is `tach`, `pod` or `mfm`.
+/// The light groups, rendered apart: the key, the low pane and the overhead pane and window that
+/// travel with it, the fill, the low panes at the right and the top, the low pane underneath, and an
+/// even sky.
+const KEY: usize = 0;
+const LOW: usize = 1;
+const OVER: usize = 2;
+const FILL: usize = 3;
+const SIDES: usize = 4;
+const UNDER: usize = 5;
+const SKY: usize = 6;
+
+/// One light set-up: its file name, its group, the key position it belongs to (none: all three),
+/// its panes and the strength of its even sky. A pane is a screen azimuth and an elevation, half its
+/// width and half its height, the width of its soft edge (all degrees), and its radiance.
+#[derive(Debug, Clone)]
+struct Light {
+    name: String,
+    group: usize,
+    key: Option<usize>,
+    panes: Vec<[f32; 6]>,
+    sky: f32,
+}
+
+fn lights() -> Vec<Light> {
+    let mut out = Vec::new();
+    for (i, (n, az)) in KEYS.iter().enumerate() {
+        out.push(Light {
+            name: format!("key_{n}"),
+            group: KEY,
+            key: Some(i),
+            panes: vec![[*az, 55.5, 11.7, 7.7, 8.0, 5.8]],
+            sky: 0.0,
+        });
+        out.push(Light {
+            name: format!("low_{n}"),
+            group: LOW,
+            key: Some(i),
+            panes: vec![[az + 22.0, 29.0, 42.0, 13.0, 12.0, 2.2]],
+            sky: 0.0,
+        });
+        out.push(Light {
+            name: format!("over_{n}"),
+            group: OVER,
+            key: Some(i),
+            panes: vec![
+                [az + 140.0, 80.0, 100.0, 12.0, 14.0, 4.0],
+                [az + 165.0, 52.0, 60.0, 12.0, 14.0, 1.6],
+            ],
+            sky: 0.0,
+        });
+    }
+    let fixed = |name: &str, group: usize, panes: Vec<[f32; 6]>, sky: f32| Light {
+        name: name.to_owned(),
+        group,
+        key: None,
+        panes,
+        sky,
+    };
+    out.push(fixed("fill", FILL, vec![[29.0, 64.2, 11.5, 9.6, 8.0, 2.77]], 0.0));
+    out.push(fixed(
+        "sides",
+        SIDES,
+        vec![[2.0, 29.0, 44.0, 13.0, 12.0, 1.9], [270.0, 29.0, 30.0, 12.0, 12.0, 1.0]],
+        0.0,
+    ));
+    out.push(fixed("under", UNDER, vec![[88.0, 29.0, 40.0, 12.0, 12.0, 1.6]], 0.0));
+    out.push(fixed("sky", SKY, Vec::new(), 1.0));
+    out
+}
+
+/// A material: what Blender gets (`base` linear, `grain` the bump height in px, `brushed` the
+/// anisotropy of hairlines along x), and how its share of a plate is mixed and toned: the weight of
+/// each light group, then the shoulder's knee and cap in linear luminance.
+struct Finish {
+    name: &'static str,
+    base: [f32; 3],
+    rough: f32,
+    metal: f32,
+    grain: f32,
+    brushed: f32,
+    lights: [f32; 7],
+    knee: f32,
+    cap: f32,
+}
+
+const BLACK: usize = 0;
+const SATIN: usize = 1;
+const LIP: usize = 2;
+const DISH: usize = 3;
+const CAP: usize = 4;
+const CHROME: usize = 5;
+const SLOPE: usize = 6;
+const BRUSHED: usize = 7;
+const EDGE: usize = 8;
+
+const FINISHES: [Finish; 9] = [
+    Finish {
+        name: "black",
+        base: [0.004, 0.004, 0.0045],
+        rough: 0.6,
+        metal: 0.0,
+        grain: 0.0,
+        brushed: 0.0,
+        lights: [0.0; 7],
+        knee: 0.05,
+        cap: 0.10,
+    },
+    // The rings' alloy: satin, never under 0.15, brightest at the lower left and the lower right.
+    Finish {
+        name: "satin",
+        base: [0.86, 0.87, 0.89],
+        rough: 0.35,
+        metal: 1.0,
+        grain: 0.02,
+        brushed: 0.0,
+        lights: [0.52, 0.0, 0.0, 0.44, 0.0, 0.0, 0.200],
+        knee: 0.30,
+        cap: 0.60,
+    },
+    // Their inner lip: one broad polished band, the brightest part of the ring.
+    Finish {
+        name: "lip",
+        base: [0.91, 0.92, 0.93],
+        rough: 0.14,
+        metal: 1.0,
+        grain: 0.0,
+        brushed: 0.0,
+        lights: [0.26, 0.62, 0.0, 0.26, 0.62, 0.30, 0.24],
+        knee: 0.34,
+        cap: 0.74,
+    },
+    // The funnel round the tach's hub: the same alloy, turned and dark.
+    Finish {
+        name: "dish",
+        base: [0.52, 0.55, 0.58],
+        rough: 0.33,
+        metal: 1.0,
+        grain: 0.012,
+        brushed: 0.0,
+        lights: [0.30, 0.0, 0.0, 0.30, 0.0, 0.0, 0.12],
+        knee: 0.16,
+        cap: 0.28,
+    },
+    // The hub's cap: black moulded plastic.
+    Finish {
+        name: "cap",
+        base: [0.030, 0.027, 0.026],
+        rough: 0.42,
+        metal: 0.0,
+        grain: 0.012,
+        brushed: 0.0,
+        lights: [0.85, 0.3, 0.0, 0.62, 0.3, 0.0, 0.10],
+        knee: 0.10,
+        cap: 0.20,
+    },
+    // The display frame: glossy dark chrome with one white crest, and a satin wall to the screen.
+    Finish {
+        name: "chrome",
+        base: [0.55, 0.565, 0.60],
+        rough: 0.12,
+        metal: 1.0,
+        grain: 0.0,
+        brushed: 0.0,
+        lights: [0.10, 0.12, 0.60, 0.10, 0.12, 0.12, 0.045],
+        knee: 0.30,
+        cap: 0.74,
+    },
+    Finish {
+        name: "slope",
+        base: [0.56, 0.57, 0.59],
+        rough: 0.28,
+        metal: 1.0,
+        grain: 0.0,
+        brushed: 0.0,
+        lights: [0.10, 0.0, 0.24, 0.16, 0.12, 0.0, 0.020],
+        knee: 0.16,
+        cap: 0.34,
+    },
+    // The console plate: aluminium brushed along x, and its polished edge and rivets.
+    Finish {
+        name: "brushed",
+        base: [0.80, 0.80, 0.80],
+        rough: 0.32,
+        metal: 1.0,
+        grain: 0.02,
+        brushed: 0.85,
+        lights: [0.40, 0.10, 0.0, 0.40, 0.10, 0.10, 0.20],
+        knee: 0.28,
+        cap: 0.46,
+    },
+    Finish {
+        name: "edge",
+        base: [0.86, 0.865, 0.87],
+        rough: 0.20,
+        metal: 1.0,
+        grain: 0.0,
+        brushed: 0.0,
+        lights: [0.40, 0.45, 0.0, 0.40, 0.45, 0.45, 0.20],
+        knee: 0.30,
+        cap: 0.62,
+    },
+];
+
+/// A point of a cross-section: `d` px in from the outer edge, `z` px up, and the material of the
+/// surface that runs to it from the point before.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Row {
+    d: f32,
+    z: f32,
+    mat: usize,
+}
+
+const fn row(d: f32, z: f32, mat: usize) -> Row {
+    Row { d, z, mat }
+}
+
+/// Adds an arc of radius `rho` from the last point, its surface normal leaning from `from` to `to`
+/// degrees (outward positive).
+fn arc(rows: &mut Vec<Row>, rho: f32, from: f32, to: f32, mat: usize) {
+    let Some(&start) = rows.last() else { return };
+    let n = ((from - to).abs() / 4.0).ceil().max(4.0) as usize;
+    let (s0, c0) = from.to_radians().sin_cos();
+    for i in 1..=n {
+        let (s, c) = (from + (to - from) * i as f32 / n as f32).to_radians().sin_cos();
+        rows.push(row(start.d + rho * (s0 - s), start.z + rho * (c - c0), mat));
+    }
+}
+
+/// Adds half an ellipse `half` px to each side and `up` px high, standing on the last point's height.
+fn bead(rows: &mut Vec<Row>, half: f32, up: f32, mat: usize) {
+    let Some(&start) = rows.last() else { return };
+    for i in 1..=20 {
+        let (s, c) = (std::f32::consts::PI * i as f32 / 20.0).sin_cos();
+        rows.push(row(start.d + half * (1.0 - c), start.z + up * s, mat));
+    }
+}
+
+/// Adds a strip `width` px wide whose surface normal leans evenly from `from` to `to` degrees.
+fn curve(rows: &mut Vec<Row>, width: f32, from: f32, to: f32, mat: usize) {
+    let Some(&start) = rows.last() else { return };
+    let n = ((from - to).abs() / 3.0).ceil().max((width / 0.5).ceil()).max(6.0) as usize;
+    let (mut d, mut z, w) = (start.d, start.z, width / n as f32);
+    for i in 0..n {
+        let lean = from + (to - from) * (i as f32 + 0.5) / n as f32;
+        d += w;
+        z += w * lean.to_radians().tan();
+        rows.push(row(d, z, mat));
+    }
+}
+
+/// The section of a satin ring `rim` px wide: the wall, a rounded outer edge that runs into a cone
+/// rising 17 degrees to the dial, a shadow line, the polished lip (`lip` px: a chamfer from 38 to
+/// 22 degrees and a rolled crest), and the wall down to the face.
+fn ring(rim: f32, lip: f32) -> Vec<Row> {
+    const TILT: f32 = 17.0;
+    const GROOVE: f32 = 0.6;
+    let sin = |a: f32| a.to_radians().sin();
+    let mut r = vec![row(0.0, -14.0, BLACK), row(0.0, 0.0, BLACK)];
+    arc(&mut r, 2.6 / (1.0 - sin(TILT)), 90.0, TILT, SATIN);
+    let (roll, edge) = (0.30 * lip, rim - lip - GROOVE);
+    let last = r[r.len() - 1];
+    let top = last.z + (edge - last.d) * TILT.to_radians().tan();
+    r.push(row(edge, top, SATIN));
+    r.push(row(edge + 0.12, top - 0.8, SATIN));
+    r.push(row(edge + GROOVE - 0.12, top - 0.8, SATIN));
+    r.push(row(edge + GROOVE, top - 0.15, LIP));
+    arc(&mut r, (lip - roll) / (sin(38.0) - sin(22.0)), 38.0, 22.0, LIP);
+    arc(&mut r, roll / (sin(22.0) + 1.0), 22.0, -90.0, LIP);
+    r.push(row(rim + 0.02, top - 14.0, BLACK));
+    r
+}
+
+/// The funnel round the hub, from r 76 at the face down to the recess.
+fn dish_rows() -> Vec<Row> {
+    let mut r = vec![row(0.0, 0.0, DISH)];
+    bead(&mut r, 0.8, 0.9, DISH);
+    r.push(row(34.0, -13.5, DISH));
+    for i in 1..=8 {
+        let (s, c) = (std::f32::consts::FRAC_PI_2 * i as f32 / 8.0).sin_cos();
+        r.push(row(34.0 + 3.0 * s, -13.5 - 4.0 * (1.0 - c), DISH));
+    }
+    r.push(row(37.2, -30.0, BLACK));
+    r.push(row(75.9, -30.0, BLACK));
+    r
+}
+
+/// The hub, r 29: a polished ring, a dark gap, and a cap with a fine polished edge.
+fn hub_rows() -> Vec<Row> {
+    let mut r = vec![row(0.0, -24.0, BLACK), row(0.0, 0.0, BLACK)];
+    bead(&mut r, 2.33, 2.2, LIP);
+    r.push(row(4.75, -5.0, BLACK));
+    r.push(row(8.3, -5.0, BLACK));
+    r.push(row(8.35, 2.4, BLACK));
+    r.push(row(9.2, 3.1, LIP));
+    r.push(row(9.4, 3.12, CAP));
+    r.push(row(28.95, 4.2, CAP));
+    r
+}
+
+/// The display's frame, 25 px wide (ref_03 and ref_09): a crisp outer edge, a glossy slope that
+/// stays dark, a crest that turns through the overhead light, a fine second line, and the wall down
+/// to the screen.
+fn trim_rows() -> Vec<Row> {
+    let mut r = vec![row(0.0, -12.0, BLACK), row(0.0, 0.0, BLACK)];
+    curve(&mut r, 0.7, 82.0, 58.0, CHROME);
+    curve(&mut r, 7.7, 58.0, 19.0, CHROME);
+    curve(&mut r, 5.0, 19.0, -19.0, CHROME);
+    curve(&mut r, 0.9, 36.0, -40.0, CHROME);
+    curve(&mut r, 10.7, -13.0, -30.0, SLOPE);
+    let z = r[r.len() - 1].z;
+    r.push(row(25.02, z - 22.0, BLACK));
+    r
+}
+
+/// The brand plate's edge: a wall, a polished round-over, a fine ledge, then the brushed face.
+fn plate_rows() -> Vec<Row> {
+    let mut r = vec![row(0.0, -4.0, BLACK), row(0.0, 0.0, BLACK)];
+    arc(&mut r, 1.1, 90.0, 0.0, EDGE);
+    let top = r[r.len() - 1].z;
+    r.push(row(1.4, top, EDGE));
+    r.push(row(3.6, top, BRUSHED));
+    r
+}
+
+/// A domed rivet, r 3.3, in a dark seat.
+fn rivet_rows() -> Vec<Row> {
+    let mut r = vec![row(0.0, 0.0, BLACK), row(0.4, -0.35, BLACK)];
+    arc(&mut r, 3.55, 54.8, 0.0, EDGE);
+    r
+}
+
+/// Points a tenth of a pixel from both ends of every long straight run, so the smooth normals of a
+/// machined corner stay in the corner instead of bending over the whole face.
+fn close_corners(rows: &[Row]) -> Vec<Row> {
+    let mut out: Vec<Row> = Vec::new();
+    for r in rows {
+        if let Some(&p) = out.last() {
+            let len = (r.d - p.d).hypot(r.z - p.z);
+            if len > 0.5 {
+                for t in [0.1 / len, 1.0 - 0.1 / len] {
+                    out.push(row(p.d + (r.d - p.d) * t, p.z + (r.z - p.z) * t, r.mat));
+                }
+            }
+        }
+        out.push(*r);
+    }
+    out
+}
+
+/// A swept body of a plate: its outline (a circle when `corner` is none, else a rounded rectangle),
+/// its middle from the plate's, its section, and in how many steps the last row closes to the middle.
+struct Piece {
+    size: [f32; 2],
+    corner: Option<f32>,
+    at: [f32; 2],
+    z: f32,
+    rows: Vec<Row>,
+    fill: usize,
+}
+
+/// One plate: its size and place from the middle of the tach (screen px, y down), the radius its
+/// front is crowned to (0: flat), and its bodies. The crown only turns the normals, as a near
+/// viewer would see them, so a highlight ends along a straight side.
+struct Plate {
+    name: &'static str,
+    size: [f32; 2],
+    at: [f32; 2],
+    crown: f32,
+    pieces: Vec<Piece>,
+}
+
+fn plates() -> Vec<Plate> {
+    let round = |name: &'static str, d: f32, at: [f32; 2], rows: Vec<Row>| Plate {
+        name,
+        size: [d, d],
+        at,
+        crown: 0.0,
+        pieces: vec![Piece {
+            size: [d, d],
+            corner: None,
+            at: [0.0; 2],
+            z: 0.0,
+            rows,
+            fill: 0,
+        }],
+    };
+    let mut out = vec![
+        round("tach_ring", 460.0, [0.0, 0.0], ring(26.8, 5.0)),
+        round("gear_ring", 236.0, [328.0, -103.0], ring(24.0, 4.0)),
+        round("pod_fuel", 190.0, [304.0, 104.0], ring(19.2, 3.3)),
+        round("pod_heat", 190.0, [479.0, 41.0], ring(19.2, 3.3)),
+        round("dish", 152.0, [0.0, 0.0], dish_rows()),
+        round("hub", 58.0, [0.0, 0.0], hub_rows()),
+        Plate {
+            name: "mfm_trim",
+            size: [466.0, 300.0],
+            at: [-486.0, -44.0],
+            crown: 1500.0,
+            pieces: vec![Piece {
+                size: [466.0, 300.0],
+                corner: Some(36.0),
+                at: [0.0; 2],
+                z: 0.0,
+                rows: trim_rows(),
+                fill: 0,
+            }],
+        },
+    ];
+    let mut plate = vec![Piece {
+        size: [212.0, 72.0],
+        corner: Some(4.0),
+        at: [0.0; 2],
+        z: 0.0,
+        rows: plate_rows(),
+        fill: 28,
+    }];
+    for (sx, sy) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+        plate.push(Piece {
+            size: [6.6, 6.6],
+            corner: None,
+            at: [sx * 98.0, sy * 28.0],
+            z: 1.1,
+            rows: rivet_rows(),
+            fill: 0,
+        });
+    }
+    out.push(Plate {
+        name: "brand_plate",
+        size: [212.0, 72.0],
+        at: [-486.0, 158.0],
+        crown: 260.0,
+        pieces: plate,
+    });
+    out
+}
+
+/// The materials of a plate that take light, in the order of the mask's red, green and blue.
+fn shares(plate: &Plate) -> Vec<usize> {
+    let mut out = Vec::new();
+    for r in plate.pieces.iter().flat_map(|p| &p.rows) {
+        if r.mat != BLACK && !out.contains(&r.mat) {
+            out.push(r.mat);
+        }
+    }
+    out
+}
+
+/// Whether light `l` reaches plate `p` at all, and whether it is rendered with the grain too.
+fn uses(plate: &Plate, l: &Light) -> (bool, bool) {
+    let mats = shares(plate);
+    let lit = mats.iter().any(|m| FINISHES[*m].lights[l.group] > 0.0);
+    let main = l.group == KEY || l.group == FILL;
+    (lit, lit && main && mats.iter().any(|m| FINISHES[*m].grain > 0.0))
+}
+
+/// The whole scene as Blender's parameters.
+fn scene(out: &Path) -> serde_json::Value {
+    let list: Vec<Light> = lights();
+    json!({
+        "out": out.to_string_lossy(),
+        "seed": BLENDER_SEED,
+        "scale": SCALE, "margin": MARGIN, "samples": SAMPLES,
+        "materials": FINISHES.iter().map(|f| json!({
+            "name": f.name, "base": f.base, "rough": f.rough, "metal": f.metal,
+            "grain": f.grain, "brushed": f.brushed,
+        })).collect::<Vec<_>>(),
+        "lights": list.iter().map(|l| json!({
+            "name": l.name, "panes": l.panes, "sky": l.sky,
+        })).collect::<Vec<_>>(),
+        "plates": plates().iter().map(|p| json!({
+            "name": p.name, "size": p.size, "at": p.at, "crown": p.crown,
+            "shares": shares(p),
+            "renders": list.iter().filter_map(|l| {
+                let (lit, grain) = uses(p, l);
+                lit.then(|| json!([l.name, grain]))
+            }).collect::<Vec<_>>(),
+            "pieces": p.pieces.iter().map(|q| json!({
+                "size": q.size, "corner": q.corner, "at": q.at, "z": q.z, "fill": q.fill,
+                "rows": close_corners(&q.rows).iter()
+                    .map(|r| json!([r.d, r.z, r.mat])).collect::<Vec<_>>(),
+            })).collect::<Vec<_>>(),
+        })).collect::<Vec<_>>(),
+    })
+}
+
+/// Sweeps every section round its outline, then renders each plate alone with an orthographic
+/// camera while the other parts stay in the scene, unseen by the camera: once per light
+/// (`<plate>_<light>_s.exr`), again with the grain on where the material has one (`_g`), and once as
+/// a mask of how much of each pixel is which material (`<plate>_mask.exr`).
 pub const PART: &str = r#"
+import numpy as np
+S, PAD = float(ARGS['scale']), float(ARGS['margin'])
 sc = reset()
-gpu_cycles(sc, samples=ARGS['samples'], denoise=True, bounces=8)
+gpu_cycles(sc, samples=int(ARGS['samples']), denoise=False, bounces=6)
+sc.cycles.sample_clamp_indirect = 20.0
 sc.render.film_transparent = True
 view(sc, 'Standard')
-KIND = ARGS['kind']
-W, H = float(ARGS['w']), float(ARGS['h'])
-MARGIN, S = float(ARGS['margin']), float(ARGS['scale'])
 
-def principled(name, base, rough, metallic=0.0, aniso=0.0):
-    m, NT = new_mat(name)
-    out = node(NT, 'ShaderNodeOutputMaterial')
-    b = node(NT, 'ShaderNodeBsdfPrincipled')
+# ---- the studio: soft panes on a sky far away, one world per light ----
+EW, EH = 1024, 512
+phi = (0.5 - (np.arange(EW) + 0.5) / EW) * 2.0 * math.pi
+theta = (1.0 - (np.arange(EH) + 0.5) / EH) * math.pi        # row 0 of a Blender image is straight down
+DX = np.sin(theta)[:, None] * np.cos(phi)[None, :]
+DY = np.sin(theta)[:, None] * np.sin(phi)[None, :]
+DZ = np.repeat(np.cos(theta)[:, None], EW, 1)
+AZ = np.degrees(np.arctan2(-DY, DX))                        # screen azimuth: y points down
+EL = np.degrees(np.arcsin(np.clip(DZ, -1.0, 1.0)))
+
+def sky(l):
+    v = float(l['sky']) * np.clip(DZ + 0.15, 0.0, 1.0)
+    for (a0, e0, ha, he, soft, rad) in l['panes']:
+        da = np.abs((AZ - a0 + 180.0) % 360.0 - 180.0) * np.cos(np.radians(np.clip(EL, 0.0, 89.0))) / math.cos(math.radians(e0))
+        de = np.abs(EL - e0)
+        v = v + rad * np.clip((ha + soft / 2 - da) / soft, 0, 1) * np.clip((he + soft / 2 - de) / soft, 0, 1)
+    return v
+
+def world(name, v):
+    px = np.ones((EH, EW, 4), dtype=np.float32)
+    px[..., 0:3] = v[..., None]
+    im = bpy.data.images.new('sky_' + name, EW, EH, alpha=False, float_buffer=True)
+    im.colorspace_settings.name = 'Non-Color'
+    im.pixels.foreach_set(px.ravel())
+    im.pack()
+    w = bpy.data.worlds.new('w_' + name)
+    try:
+        w.use_nodes = True
+    except Exception:
+        pass
+    nt = w.node_tree
+    nt.nodes.clear()
+    out, bg = node(nt, 'ShaderNodeOutputWorld'), node(nt, 'ShaderNodeBackground')
+    env, tc = node(nt, 'ShaderNodeTexEnvironment'), node(nt, 'ShaderNodeTexCoord')
+    env.image = im
+    lk(nt, tc.outputs['Generated'], env.inputs['Vector'])
+    lk(nt, env.outputs['Color'], bg.inputs['Color'])
+    lk(nt, bg.outputs[0], out.inputs['Surface'])
+    return w
+
+WORLDS = {l['name']: world(l['name'], sky(l)) for l in ARGS['lights']}
+WORLDS['dark'] = world('dark', np.zeros((EH, EW)))
+
+# ---- materials: smooth, with the grain, and the flat colours of the mask ----
+def material(d, grain):
+    m, nt = new_mat(d['name'] + ('_g' if grain else '_s'))
+    out, b = node(nt, 'ShaderNodeOutputMaterial'), node(nt, 'ShaderNodeBsdfPrincipled')
+    base = d['base']
     b.inputs['Base Color'].default_value = (base[0], base[1], base[2], 1.0)
-    b.inputs['Roughness'].default_value = rough
-    b.inputs['Metallic'].default_value = metallic
-    if aniso > 0.0:
-        # fine brushing: stretched noise as a bump along X
-        tc = node(NT, 'ShaderNodeTexCoord')
-        mp = node(NT, 'ShaderNodeMapping')
-        mp.inputs['Scale'].default_value = (0.04, 3.0, 1.0)
-        nz = node(NT, 'ShaderNodeTexNoise')
-        nz.inputs['Scale'].default_value = 6.0
-        nz.inputs['Detail'].default_value = 4.0
-        lk(NT, tc.outputs['Object'], mp.inputs['Vector'])
-        lk(NT, mp.outputs['Vector'], nz.inputs['Vector'])
-        bp = node(NT, 'ShaderNodeBump')
-        bp.inputs['Strength'].default_value = aniso
-        bp.inputs['Distance'].default_value = 0.6
-        lk(NT, nz.outputs['Fac'], bp.inputs['Height'])
-        lk(NT, bp.outputs['Normal'], b.inputs['Normal'])
-    lk(NT, b.outputs['BSDF'], out.inputs['Surface'])
+    b.inputs['Metallic'].default_value = d['metal']
+    b.inputs['Roughness'].default_value = d['rough']
+    if d['metal'] < 0.5:
+        b.inputs['Specular IOR Level'].default_value = 0.5 if d['name'] == 'cap' else 0.1
+    if d['brushed'] > 0.0:
+        # hairlines along x: the lobe spreads across them
+        b.inputs['Anisotropic'].default_value = d['brushed']
+        t = node(nt, 'ShaderNodeCombineXYZ')
+        t.inputs[1].default_value = 1.0
+        lk(nt, t.outputs[0], b.inputs['Tangent'])
+    if grain and d['grain'] > 0.0:
+        tc, nz = node(nt, 'ShaderNodeTexCoord'), node(nt, 'ShaderNodeTexNoise')
+        vec = tc.outputs['Object']
+        nz.inputs['Scale'].default_value = 1.0 / 1.2
+        nz.inputs['Detail'].default_value = 2.0
+        if d['brushed'] > 0.0:
+            mp = node(nt, 'ShaderNodeMapping')
+            mp.inputs['Scale'].default_value = (0.012, 1.0, 1.0)
+            lk(nt, vec, mp.inputs['Vector'])
+            vec = mp.outputs['Vector']
+            # brushed stock varies in colour from line to line as well
+            ramp = node(nt, 'ShaderNodeMapRange')
+            ramp.inputs['From Min'].default_value, ramp.inputs['From Max'].default_value = 0.25, 0.75
+            ramp.inputs['To Min'].default_value, ramp.inputs['To Max'].default_value = base[0] * 0.72, min(base[0] * 1.2, 1.0)
+            lk(nt, nz.outputs[0], ramp.inputs['Value'])
+            lk(nt, ramp.outputs[0], b.inputs['Base Color'])
+        lk(nt, vec, nz.inputs['Vector'])
+        bp = node(nt, 'ShaderNodeBump')
+        bp.inputs['Strength'].default_value = 1.0
+        bp.inputs['Distance'].default_value = d['grain']
+        lk(nt, nz.outputs[0], bp.inputs['Height'])
+        lk(nt, bp.outputs['Normal'], b.inputs['Normal'])
+    lk(nt, b.outputs['BSDF'], out.inputs['Surface'])
     return m
 
-def cut(target, cutter):
-    mod = target.modifiers.new('cut', 'BOOLEAN')
-    mod.operation = 'DIFFERENCE'
-    mod.solver = 'EXACT'
-    mod.object = cutter
-    bpy.context.view_layer.update()
-    dg = bpy.context.evaluated_depsgraph_get()
-    me = bpy.data.meshes.new_from_object(target.evaluated_get(dg))
-    target.modifiers.clear()
-    target.data = me
-    bpy.data.objects.remove(cutter, do_unlink=True)
+def flat(name, rgb):
+    m, nt = new_mat(name)
+    out, em = node(nt, 'ShaderNodeOutputMaterial'), node(nt, 'ShaderNodeEmission')
+    em.inputs['Color'].default_value = (rgb[0], rgb[1], rgb[2], 1.0)
+    em.inputs['Strength'].default_value = 1.0
+    lk(nt, em.outputs[0], out.inputs['Surface'])
+    return m
 
-span_x, span_y = W + 2.0 * MARGIN, H + 2.0 * MARGIN
-resolution(sc, round(span_x * S), round(span_y * S))
-ortho_cam(sc, span_x, z=900.0, clip_end=2000.0)
+SMOOTH = [material(d, False) for d in ARGS['materials']]
+GRAINY = [material(d, True) for d in ARGS['materials']]
+NONE = flat('mask_none', (0.0, 0.0, 0.0))
+SHARE = [flat('mask_%d' % i, [1.0 if k == i else 0.0 for k in range(3)]) for i in range(3)]
 
-if KIND == 'mfm':
-    MAT = principled('mfm_bezel', (0.20, 0.20, 0.21), 0.38, metallic=1.0, aniso=0.5)
-    body = plate_mesh('body', outline('rrect', W, H, 24.0, segs=16), 18.0, 7.0, segs=8)
-    body.data.materials.append(MAT)
-    cut(body, plate_mesh('hole', outline('rrect', W - 24.0, H - 24.0, 14.0, segs=16), 60.0, 0.0))
-else:
-    RIM = float(ARGS['rim'])
-    MAT = principled('chrome', (0.55, 0.55, 0.57), 0.22, metallic=1.0)
-    body = plate_mesh('body', outline('ellipse', W, H, segs=48), 20.0, RIM * 0.45, segs=10)
-    body.data.materials.append(MAT)
-    cut(body, plate_mesh('hole', outline('ellipse', W - 2.0 * RIM, H - 2.0 * RIM, segs=48), 60.0, 0.0))
-studio_world(sc, strength=0.9, visible=False)
-key = None
-for (name, az) in ARGS['lights']:
-    if key is not None:
-        bpy.data.objects.remove(key, do_unlink=True)
-    a = math.radians(az)
-    d = 1400.0
-    loc = (math.cos(a) * d * 0.866, -math.sin(a) * d * 0.866, d * 0.5)
-    key = area_light('key', loc, (0.0, 0.0, 0.0), 500.0, 1.1e7)
-    save(sc, os.path.join(OUT, '%s_%s.exr' % (ARGS['stem'], name)), exr=True)
+# ---- geometry ----
+def outline_at(q, d):
+    # the outline d px further in; the same number of points for every d
+    w, h = q['size']
+    if q['corner'] is None:
+        r = max(w * 0.5 - d, 0.02)
+        n = max(96, int(math.ceil(w * 0.5 * 2.0 * math.pi / 1.9 / 4.0)) * 4)
+        a = np.arange(n) * (2.0 * math.pi / n)
+        return np.stack([np.cos(a) * r, np.sin(a) * r], 1)
+    r0 = q['corner']
+    cx, cy, r = w * 0.5 - r0, h * 0.5 - r0, max(r0 - d, 0.05)
+    seg = max(12, int(r0 * 1.6))
+    nx, ny = max(2, int(2.0 * cx / 6.0)), max(2, int(2.0 * cy / 6.0))
+    out = []
+    corners = ((1, 1, 0.0, nx), (-1, 1, 90.0, ny), (-1, -1, 180.0, nx), (1, -1, 270.0, ny))
+    for i, (sx, sy, a0, n) in enumerate(corners):
+        a = np.radians(a0 + 90.0 * np.arange(seg + 1) / seg)
+        c = np.stack([sx * cx + r * np.cos(a), sy * cy + r * np.sin(a)], 1)
+        nsx, nsy, _, _ = corners[(i + 1) % 4]
+        e = math.radians(a0 + 90.0)
+        nxt = np.array([nsx * cx + r * math.cos(e), nsy * cy + r * math.sin(e)])
+        t = (np.arange(1, n) / n)[:, None]
+        out.append(np.concatenate([c, c[-1] * (1.0 - t) + nxt * t]))
+    return np.concatenate(out)
+
+def sweep(p, q, idx):
+    rows = q['rows']
+    xy = [outline_at(q, r[0]) for r in rows]
+    z = [r[1] for r in rows]
+    mats = [int(r[2]) for r in rows[1:]]
+    for i in range(int(q['fill'])):
+        xy.append(xy[len(rows) - 1] * (1.0 - (i + 1) / q['fill']))
+        z.append(rows[-1][1])
+        mats.append(int(rows[-1][2]))
+    n = len(xy[0])
+    ox, oy = q['at'][0], -q['at'][1]
+    V = []
+    for pts, h in zip(xy, z):
+        x, y = pts[:, 0] + ox, pts[:, 1] + oy
+        up = np.full(n, h + q['z'])
+        if p['crown'] > 0.0:
+            up = up - (x * x + y * y) / (2.0 * p['crown'])
+        V.append(np.stack([x, y, up], 1))
+    V = np.concatenate(V)
+    i = np.arange(n)
+    j = (i + 1) % n
+    F = np.concatenate([np.stack([k * n + i, k * n + j, (k + 1) * n + j, (k + 1) * n + i], 1) for k in range(len(xy) - 1)])
+    M = np.repeat(np.array(mats, dtype=np.int32), n)
+    me = bpy.data.meshes.new('%s_%d' % (p['name'], idx))
+    me.from_pydata(V.tolist(), [], F.tolist())
+    for m in SMOOTH:
+        me.materials.append(m)
+    me.polygons.foreach_set('material_index', M.tolist())
+    me.polygons.foreach_set('use_smooth', [True] * len(F))
+    me.update()
+    ob = bpy.data.objects.new(me.name, me)
+    ob.location = (p['at'][0], -p['at'][1], 0.0)
+    link(ob)
+    return ob
+
+BODIES = {p['name']: [sweep(p, q, i) for i, q in enumerate(p['pieces'])] for p in ARGS['plates']}
+fm = bpy.data.meshes.new('floor')
+fm.from_pydata([(-900, -500, -120), (800, -500, -120), (800, 500, -120), (-900, 500, -120)], [], [(0, 1, 2, 3)])
+fm.materials.append(SMOOTH[0])
+link(bpy.data.objects.new('floor', fm)).visible_camera = False
+log('parts', {k: sum(len(o.data.polygons) for o in v) for k, v in BODIES.items()})
+
+def dress(name, mats):
+    for ob in BODIES[name]:
+        for i, m in enumerate(mats):
+            ob.data.materials[i] = m
+
+cam = None
+for p in ARGS['plates']:
+    # the instrument's parts light and shade each other; the console's (crowned) stand alone
+    for o in ARGS['plates']:
+        for ob in BODIES[o['name']]:
+            ob.visible_camera = o['name'] == p['name']
+            ob.hide_render = o['name'] != p['name'] and (o['crown'] > 0.0 or p['crown'] > 0.0)
+    if cam is not None:
+        bpy.data.objects.remove(cam, do_unlink=True)
+    span = p['size'][0] + 2.0 * PAD
+    resolution(sc, round(span * S), round((p['size'][1] + 2.0 * PAD) * S))
+    cam = ortho_cam(sc, span, center=(p['at'][0], -p['at'][1]), z=900.0, clip_end=2000.0)
+    sc.cycles.samples = 32
+    sc.world = WORLDS['dark']
+    dress(p['name'], [SHARE[p['shares'].index(i)] if i in p['shares'] else NONE for i in range(len(SMOOTH))])
+    save(sc, os.path.join(OUT, '%s_mask.exr' % p['name']), exr=True)
+    sc.cycles.samples = int(ARGS['samples'])
+    dress(p['name'], SMOOTH)
+    for (name, _) in p['renders']:
+        sc.world = WORLDS[name]
+        save(sc, os.path.join(OUT, '%s_%s_s.exr' % (p['name'], name)), exr=True)
+    if any(g for (_, g) in p['renders']):
+        dress(p['name'], GRAINY)
+        for (name, g) in p['renders']:
+            if g:
+                sc.world = WORLDS[name]
+                save(sc, os.path.join(OUT, '%s_%s_g.exr' % (p['name'], name)), exr=True)
+        dress(p['name'], SMOOTH)
 done()
 "#;
-
-/// Straight (un-premultiplied) scene-linear RGB of an EXR pixel and its alpha; Cycles writes
-/// premultiplied colour over a transparent film.
-fn straight_px(im: &Img, x: usize, y: usize) -> ([f32; 3], f32) {
-    let a = im.get(x, y, 3);
-    let k = if a > 1e-4 { 1.0 / a } else { 0.0 };
-    ([0, 1, 2].map(|ch| (im.get(x, y, ch) * k).max(0.0)), a)
-}
 
 fn lum(c: [f32; 3]) -> f32 {
     0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
 }
 
-/// One part's tone: an exposure `scale`, then a log shoulder from `knee` that maps `top` (the
-/// part's brightest pixel after the scale) onto `cap` with slope 1 at the knee.
+/// A highlight shoulder in linear luminance: nothing changes below `knee`; above it the range up to
+/// `top` (the material's brightest pixel) maps onto knee..cap on a log curve with slope 1 at the knee.
 #[derive(Debug, Clone, Copy)]
 struct Tone {
-    scale: f32,
     knee: f32,
     cap: f32,
     top: f32,
@@ -153,19 +779,9 @@ struct Tone {
 }
 
 impl Tone {
-    /// Fits the tone to a part's pixels: `opaque` are the luminances of its fully covered pixels
-    /// (all keys), `peak` the brightest luminance of any covered pixel.
-    fn fit(opaque: &mut [f32], peak: f32, rest_p95: f32, knee: f32, cap: f32) -> Tone {
-        opaque.sort_by(f32::total_cmp);
-        let p95 = opaque
-            .get((opaque.len() as f32 * 0.95) as usize)
-            .copied()
-            .unwrap_or(0.0);
-        let scale = if p95 > rest_p95 { rest_p95 / p95 } else { 1.0 };
-        let top = peak * scale;
+    fn new(top: f32, knee: f32, cap: f32) -> Tone {
         let ratio = (top - knee) / (cap - knee);
         Tone {
-            scale,
             knee,
             cap,
             top,
@@ -173,9 +789,7 @@ impl Tone {
         }
     }
 
-    /// The output luminance of a pixel whose scene-linear luminance is `l`.
     fn map(&self, l: f32) -> f32 {
-        let l = l * self.scale;
         if l <= self.knee || self.k <= 0.0 {
             return l;
         }
@@ -200,20 +814,80 @@ fn slope_one_k(ratio: f32) -> f32 {
     (lo * hi).sqrt() as f32
 }
 
-/// Applies `tone` to a straight-alpha linear EXR and returns the sRGB-encoded RGBA plate.
-fn tone_plate(src: &Img, tone: &Tone) -> Img {
-    Img::from_fn(src.w, src.h, 4, |x, y| {
-        let (c, a) = straight_px(src, x, y);
+/// Adds one light's render `src` (premultiplied, scene-linear) to `sum`, each pixel scaled by the
+/// weights `gain` of the materials in it. `mask` holds how much of the pixel each material covers.
+fn add_light(sum: &mut [[f32; 3]], src: &Img, mask: &Img, gain: [f32; 3]) {
+    for (i, s) in sum.iter_mut().enumerate() {
+        let m = &mask.data[i * 4..i * 4 + 3];
+        let covered = m[0] + m[1] + m[2];
+        if covered > 1e-4 {
+            let w = (m[0] * gain[0] + m[1] * gain[1] + m[2] * gain[2]) / covered;
+            for (ch, v) in s.iter_mut().enumerate() {
+                *v += w * src.data[i * 4 + ch].max(0.0);
+            }
+        }
+    }
+}
+
+/// One key's picture before the shoulder: the smooth sum, with the grain's ratio to it applied.
+fn with_grain(smooth: &[[f32; 3]], grainy: &[[f32; 3]]) -> Vec<[f32; 3]> {
+    const FLOOR: f32 = 1e-4;
+    smooth
+        .iter()
+        .zip(grainy)
+        .map(|(s, g)| {
+            let k = ((lum(*g) + FLOOR) / (lum(*s) + FLOOR)).powf(GRAIN);
+            s.map(|v| v * k)
+        })
+        .collect()
+}
+
+/// The luminance only three pixels in ten thousand of material `ch` exceed, over all keys.
+fn peak(keys: &[Vec<[f32; 3]>], mask: &Img, ch: usize) -> f32 {
+    let mut v: Vec<f32> = Vec::new();
+    for sum in keys {
+        for (i, c) in sum.iter().enumerate() {
+            let a = mask.data[i * 4 + 3];
+            if a > 0.5 && mask.data[i * 4 + ch] > 0.6 * a {
+                v.push(lum(*c) / a);
+            }
+        }
+    }
+    if v.is_empty() {
+        return 0.0;
+    }
+    let at = ((v.len() as f32 * 0.9997) as usize).min(v.len() - 1);
+    *v.select_nth_unstable_by(at, f32::total_cmp).1
+}
+
+/// The finished plate at render size: straight alpha, sRGB, every material on its own shoulder.
+fn finish(sum: &[[f32; 3]], mask: &Img, tones: &[Tone]) -> Img {
+    Img::from_fn(mask.w, mask.h, 4, |x, y| {
+        let i = y * mask.w + x;
+        let a = mask.data[i * 4 + 3].clamp(0.0, 1.0);
+        if a < 1e-4 {
+            return [0.0; 4];
+        }
+        let c = sum[i].map(|v| v / a);
         let l = lum(c);
-        let k = if l > 0.0 { tone.map(l) / l } else { tone.scale };
-        let e = c.map(|v| img::srgb_encode((v * k).min(1.0)));
+        let (mut out, mut covered) = (0.0, 0.0);
+        for (ch, t) in tones.iter().enumerate() {
+            let m = mask.data[i * 4 + ch];
+            out += m * t.map(l);
+            covered += m;
+        }
+        let k = if l > 1e-6 && covered > 1e-4 {
+            out / covered / l
+        } else {
+            1.0
+        };
+        let e = c.map(|v| img::srgb_encode((v * k).clamp(0.0, 1.0)));
         [e[0], e[1], e[2], a]
     })
 }
 
-/// The opaque pixels' output luminance: (p95, max, count in the top bin under the cap, count in
-/// the bin below it). A pile shows as a top bin far fuller than the one below.
-fn plate_stats(plate: &Img, cap: f32) -> (f32, f32, usize, usize) {
+/// The fully covered pixels' luminance on screen: 5th, 50th and 95th percentile, and the maximum.
+fn levels(plate: &Img) -> [f32; 4] {
     let mut v: Vec<f32> = Vec::new();
     for y in 0..plate.h {
         for x in 0..plate.w {
@@ -223,14 +897,63 @@ fn plate_stats(plate: &Img, cap: f32) -> (f32, f32, usize, usize) {
         }
     }
     v.sort_by(f32::total_cmp);
-    let p95 = v.get((v.len() as f32 * 0.95) as usize).copied().unwrap_or(0.0);
-    let max = v.last().copied().unwrap_or(0.0);
-    let top = v.iter().filter(|&&l| l > cap - PILE_BIN).count();
-    let below = v
+    let at = |q: f32| v.get((v.len() as f32 * q) as usize).copied().unwrap_or(0.0);
+    [at(0.05), at(0.50), at(0.95), v.last().copied().unwrap_or(0.0)]
+}
+
+/// Adds up one plate's renders in `dir` into its three keys: the runtime plates and, at four times
+/// the size on screen, their masters.
+fn develop(plate: &Plate, dir: &Path) -> Result<Vec<(Img, Img)>> {
+    let load = |tail: &str| img::load_exr(&dir.join(format!("{}_{tail}.exr", plate.name)));
+    let mask = load("mask")?;
+    let mats = shares(plate);
+    let blank = vec![[0.0f32; 3]; mask.w * mask.h];
+    let (mut keys, mut fixed) = (Vec::new(), [blank.clone(), blank]);
+    let list = lights();
+    let add = |sums: &mut [Vec<[f32; 3]>; 2], l: &Light| -> Result<()> {
+        let (lit, grain) = uses(plate, l);
+        if !lit {
+            return Ok(());
+        }
+        let mut gain = [0.0; 3];
+        for (g, m) in gain.iter_mut().zip(&mats) {
+            *g = FINISHES[*m].lights[l.group];
+        }
+        let smooth = load(&format!("{}_s", l.name))?;
+        add_light(&mut sums[0], &smooth, &mask, gain);
+        if grain {
+            let grainy = load(&format!("{}_g", l.name))?;
+            add_light(&mut sums[1], &grainy, &mask, gain);
+        } else {
+            add_light(&mut sums[1], &smooth, &mask, gain);
+        }
+        Ok(())
+    };
+    for l in list.iter().filter(|l| l.key.is_none()) {
+        add(&mut fixed, l)?;
+    }
+    for k in 0..KEYS.len() {
+        let mut sums = fixed.clone();
+        for l in list.iter().filter(|l| l.key == Some(k)) {
+            add(&mut sums, l)?;
+        }
+        keys.push(with_grain(&sums[0], &sums[1]));
+    }
+    let tones: Vec<Tone> = mats
         .iter()
-        .filter(|&&l| l > cap - 2.0 * PILE_BIN && l <= cap - PILE_BIN)
-        .count();
-    (p95, max, top, below)
+        .enumerate()
+        .map(|(ch, m)| Tone::new(peak(&keys, &mask, ch), FINISHES[*m].knee, FINISHES[*m].cap))
+        .collect();
+    for (t, m) in tones.iter().zip(&mats) {
+        println!("  {}: {} peaks at {:.2}", plate.name, FINISHES[*m].name, t.top);
+    }
+    Ok(keys
+        .iter()
+        .map(|sum| {
+            let master = finish(sum, &mask, &tones);
+            (img::box_down(&master, DOWN), master)
+        })
+        .collect())
 }
 
 fn hash(mut v: u32) -> f32 {
@@ -276,140 +999,100 @@ fn fbm2(u: f32, v: f32, g: u32, seed: u32, octaves: u32) -> f32 {
     sum / total
 }
 
-/// A 5-tap binomial blur of an `n` x `n` field that wraps at the edges.
-fn blur_wrap(f: &[f32], n: usize) -> Vec<f32> {
-    const K: [f32; 5] = [1.0 / 16.0, 4.0 / 16.0, 6.0 / 16.0, 4.0 / 16.0, 1.0 / 16.0];
-    let mut tmp = vec![0.0f32; n * n];
-    let mut out = vec![0.0f32; n * n];
-    for y in 0..n {
-        for x in 0..n {
-            tmp[y * n + x] = (0..5).map(|k| K[k] * f[y * n + (x + n + k - 2) % n]).sum();
-        }
-    }
-    for y in 0..n {
-        for x in 0..n {
-            out[y * n + x] = (0..5).map(|k| K[k] * tmp[((y + n + k - 2) % n) * n + x]).sum();
-        }
-    }
-    out
-}
-
-fn norm3(v: [f32; 3]) -> [f32; 3] {
-    let l = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt().max(1e-6);
-    [v[0] / l, v[1] / l, v[2] / l]
-}
-
-fn dot3(a: [f32; 3], b: [f32; 3]) -> f32 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-/// The face print: a 2x2 twill as a lit heightfield. The tow boundaries wander (`jitter`), so
-/// fibres run wavy and widths vary; each top tow is crowned across its width and sinks where it
-/// dives under the cross tow; the sheet drapes at low frequency (`drape`). The sheen is anisotropic,
-/// from each tow's fibre tangent (Kajiya-Kay) times its surface normal, so the warp and the weft
-/// catch the key differently and no stripe is baked in. Mapped to `range` (2nd to 98th
-/// percentile). Asset check sent the flat-ribbon twill BACK on 2026-12-16 (it read as sticks:
-/// flat rectangles, straight stripes, an exact 64 px stamp).
-fn face_twill(n: usize, tows: usize, jitter: f32, drape: f32, range: (f32, f32)) -> Img {
-    use std::f32::consts::PI;
+/// The face print: a flat 2x2 twill under lacquer, shaded by direction only. The warp tows catch the
+/// key and the weft tows stay dark (`dark`, an sRGB ratio), so the lit tows read as steps on black
+/// that climb to the right, as in the car. The lit tows carry fibre flecks 1 to 2 px across and a
+/// little longer along the fibre, and soften over half a pixel at their ends; the dark tows are
+/// smooth, with slow shading and only a trace of the flecks. Tow boundaries wander (`jitter`).
+/// Normalised so the 99.9th percentile is 1.0 and stored as sRGB.
+/// History: v3 (flat ribbons, straight stripes) read as sticks; v4 (crowned tows and a drape) as
+/// basketwork, at less than half the photo's contrast; the v5 trial fell to the right, and its
+/// resin lines between the dark tows read as planks.
+fn face_twill(n: usize, tows: usize, jitter: f32, dark: f32) -> Img {
     let cell = n as f32 / tows as f32;
     let nf = n as f32;
-    let len = n * n;
-    let (mut wob_u, mut wob_v) = (vec![0.0f32; len], vec![0.0f32; len]);
-    let (mut height, mut crown_of, mut warp_of) = (vec![0.0f32; len], vec![0.0f32; len], vec![false; len]);
+    let (g_across, g_along) = ((n * 2 / 3) as u32, (n / 2) as u32);
+    let dark_gain = dark.powf(2.2);
+    let mut val = vec![0.0f32; n * n];
     for y in 0..n {
         for x in 0..n {
-            let k = y * n + x;
             let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
-            wob_u[k] = 2.0 * jitter * fbm2(px / nf, py / nf, 16, FACE_SEED.wrapping_add(1), 2);
-            wob_v[k] = 2.0 * jitter * fbm2(px / nf, py / nf, 16, FACE_SEED.wrapping_add(2), 2);
-            let (u, v) = (px / cell + wob_u[k], py / cell + wob_v[k]);
+            let (uu, vv) = (px / nf, py / nf);
+            let u = px / cell + 2.0 * jitter * fbm2(uu, vv, 16, FACE_SEED.wrapping_add(1), 2);
+            let v = py / cell + 2.0 * jitter * fbm2(uu, vv, 16, FACE_SEED.wrapping_add(2), 2);
             let (i, j) = (u.floor() as i64, v.floor() as i64);
-            let (fu, fv) = (u - u.floor(), v - v.floor());
-            let m = (i + j).rem_euclid(4);
-            let warp = m < 2;
-            let (across, s) = if warp {
-                (fu, (m as f32 + fv) / 2.0)
-            } else {
-                (fv, ((m - 2) as f32 + fu) / 2.0)
-            };
-            let crown = (1.0 - (2.0 * across - 1.0).powi(2)).max(0.0).powf(0.35);
-            let dive = (PI * s.clamp(0.0, 1.0)).sin().max(0.0).sqrt();
-            height[k] = 2.2 * crown * (0.35 + 0.65 * dive);
-            crown_of[k] = crown;
-            warp_of[k] = warp;
-        }
-    }
-    let mut h = blur_wrap(&height, n);
-    for y in 0..n {
-        for x in 0..n {
-            let (u, v) = ((x as f32 + 0.5) / nf, (y as f32 + 0.5) / nf);
-            h[y * n + x] += drape * nf / 2.0 * fbm2(u, v, 2, FACE_SEED.wrapping_add(7), 2);
-        }
-    }
-    let light = norm3([-0.45, -0.25, 0.86]);
-    let half = norm3([light[0], light[1], light[2] + 1.0]);
-    let fine_n = (n as f32 / 1.6) as u32;
-    let fine_l = (n as f32 / 40.0).round().max(1.0) as u32;
-    let mut val = vec![0.0f32; len];
-    for y in 0..n {
-        for x in 0..n {
-            let k = y * n + x;
-            let (xl, xr, yu, yd) = (
-                y * n + (x + n - 1) % n,
-                y * n + (x + 1) % n,
-                ((y + n - 1) % n) * n + x,
-                ((y + 1) % n) * n + x,
-            );
-            let (gx, gy) = ((h[xr] - h[xl]) / 2.0, (h[yd] - h[yu]) / 2.0);
-            let normal = norm3([-gx, -gy, 1.0]);
-            let warp = warp_of[k];
-            let (u, v) = ((x as f32 + 0.5) / nf, (y as f32 + 0.5) / nf);
-            // fibre bundles: a tiny tangent jitter stretched along the fibre
-            let fine = if warp {
+            let fu = u - u.floor();
+            // i + j is constant along a line that climbs to the right (y points down)
+            let step = (i + j).rem_euclid(4);
+            let warp = step < 2;
+            let (tow, a_across, a_along) = if warp { (i, uu, vv) } else { (j, vv, uu) };
+            let fleck = |k: u32| {
                 noise2(
-                    u * fine_n as f32,
-                    v * fine_l as f32,
-                    fine_n,
-                    fine_l,
-                    FACE_SEED.wrapping_add(11),
+                    a_across * g_across as f32,
+                    a_along * g_along as f32,
+                    g_across,
+                    g_along,
+                    FACE_SEED.wrapping_add(k),
                 )
-            } else {
-                noise2(
-                    u * fine_l as f32,
-                    v * fine_n as f32,
-                    fine_l,
-                    fine_n,
-                    FACE_SEED.wrapping_add(11),
-                )
-            } - 0.5;
-            let mut t = if warp {
-                [-(wob_u[yd] - wob_u[yu]) / 2.0 * cell + 0.08 * fine, 1.0, 0.0]
-            } else {
-                [1.0, -(wob_v[xr] - wob_v[xl]) / 2.0 * cell + 0.08 * fine, 0.0]
             };
-            t[2] = t[0] * gx + t[1] * gy;
-            let t = norm3(t);
-            let th = dot3(t, half);
-            let spec = (1.0 - th * th).max(0.0).sqrt().powi(6) * dot3(normal, half).max(0.0).powi(24);
-            let diffuse = dot3(normal, light).max(0.0);
-            let gap = (crown_of[k] * 4.0).min(1.0);
-            val[k] = (0.12 * diffuse + spec) * (0.35 + 0.65 * gap);
+            let (s1, s2) = (fleck(11), fleck(12));
+            let tow_seed = (tow as u32).wrapping_mul(2_654_435_761) ^ if warp { 0x5157 } else { 0xa3e1 };
+            let shade = 0.96 + 0.08 * hash(tow_seed);
+            val[y * n + x] = if warp {
+                // px to the nearer end of the lit pair (two cells side by side in a row)
+                let along = fu + step as f32;
+                let end = along.min(2.0 - along) * cell;
+                let soft = (0.45 + 1.1 * end).clamp(0.0, 1.0);
+                let glint = ((s1 * s2 - 0.36) / 0.4).clamp(0.0, 1.0).powf(1.2);
+                shade * soft * (0.62 * (0.25 + 0.8625 * s1) + 0.8 * glint)
+            } else {
+                let slow = 1.0 + fbm2(uu, vv, 32, FACE_SEED.wrapping_add(21), 2);
+                dark_gain * 0.62 * shade * slow * (0.75 + 0.3125 * s1 * (1.0 + s2))
+            };
         }
     }
     let mut sorted = val.clone();
     sorted.sort_by(f32::total_cmp);
-    let lo = sorted[(sorted.len() as f32 * 0.02) as usize];
-    let hi = sorted[(sorted.len() as f32 * 0.98) as usize];
-    let spread = (hi - lo).max(1e-6);
+    let top = sorted[((sorted.len() as f32 * 0.999) as usize).min(sorted.len() - 1)].max(1e-6);
     Img::from_fn(n, n, 3, |x, y| {
-        let t = range.0 + (range.1 - range.0) * ((val[y * n + x] - lo) / spread).clamp(0.0, 1.0);
+        let t = img::srgb_encode((val[y * n + x] / top).clamp(0.0, 1.0));
         [t, t, t, 0.0]
     })
 }
 
-/// Builds the set: the face print, then the Blender parts, then the folder ledger. `--only <text>`
-/// builds just the files whose name contains it (`--only face_carbon` needs no GPU) and replaces
+/// What each plate is drawn for, for the folder's ledger.
+fn used_for(name: &str) -> &'static str {
+    match name {
+        "tach_ring" => "the tachometer's ring",
+        "gear_ring" => "the gear pod's ring",
+        "pod_fuel" => "the fuel pod's ring",
+        "pod_heat" => "the tyre-heat pod's ring",
+        "dish" => "the funnel round the tach's hub (red face)",
+        "hub" => "the hub under each needle",
+        "mfm_trim" => "the frame of the multi-function display",
+        _ => "the brand zone's plate",
+    }
+}
+
+/// Renders the scene to float EXRs in `dir`, unless the ones there came from the same scene.
+fn render(ctx: &Ctx, dir: &Path) -> Result<()> {
+    let params = scene(dir);
+    let fp = fingerprint(&[PART.as_bytes(), params.to_string().as_bytes()]);
+    let stamp = dir.join("scene.fp");
+    let done = std::fs::read_to_string(&stamp).is_ok_and(|s| s == fp);
+    if done {
+        println!("  blender hardware: the EXRs are current");
+        return Ok(());
+    }
+    println!("  blender hardware: rendering");
+    blender::run(&ctx.paths, "gtr_nismo_mfd_hardware", PART, &params)?;
+    img::write_file(&stamp, fp.as_bytes())?;
+    Ok(())
+}
+
+/// Builds the set: the face print, the hardware's EXRs, then each plate in its three keys, then the
+/// folder ledger. `--only <text>` builds just the parts whose name contains it (`face_carbon` and,
+/// once the EXRs are there, every plate need no graphics card; `exr` renders and stops) and replaces
 /// only their rows in the folder's `ASSETS.md`.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
@@ -419,182 +1102,239 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let wants = |name: &str| only.as_deref().is_none_or(|o| name.contains(o));
     let mut rows = Vec::new();
 
-    // The carbon face print.
-    if wants("face_carbon.png") {
-        let face = face_twill(FACE_SIZE, FACE_TOWS, FACE_JITTER, FACE_DRAPE, FACE_RANGE);
-        let face_bytes = img::save_png(&face, &ctx.abs(&format!("{DIR}/face_carbon.png")), false, false)?;
+    if wants("face_carbon") {
+        let face = face_twill(FACE_SIZE, FACE_TOWS, FACE_JITTER, FACE_DARK);
+        let bytes = img::save_png(&face, &ctx.abs(&format!("{DIR}/face_carbon.png")), false, false)?;
         rows.push(format!(
-        "| `face_carbon.png` | grey modulation, tileable | {s}x{s} | {} KB | asset-forge:gtr_nismo_mfd::face_twill 2x2 twill as a lit heightfield (crowned tows, boundary jitter {FACE_JITTER}, drape {FACE_DRAPE}, anisotropic fibre sheen), {FACE_TOWS} tows per tile, seed={FACE_SEED}, {}–{} multiplier, tile seam score {:.2} | MIT (asset-forge) | the tach face's carbon print, multiplied by the face colour (OSD `GtrNismoMfdFace`) |",
-        face_bytes / 1024,
-        FACE_RANGE.0,
-        FACE_RANGE.1,
-        img::tile_seam_score(&face),
-        s = FACE_SIZE
-    ));
+            "| `face_carbon.png` | grey modulation, tileable | {s}x{s} | {} KB | asset-forge:gtr_nismo_mfd::face_twill flat 2x2 twill climbing to the right, shaded by direction (unlit tows {FACE_DARK} sRGB of lit), fibre flecks in the lit tows, boundary jitter {FACE_JITTER}, {FACE_TOWS} tows per tile (8 px, ref_01 7.6 px), seed={FACE_SEED}, sRGB multiplier, tile seam score {:.2}; the dash draws the key-side sheen | MIT (asset-forge) | the tach face's carbon print, multiplied by the face colour (OSD `GtrNismoMfdFace`) |",
+            bytes / 1024,
+            img::tile_seam_score(&face),
+            s = FACE_SIZE
+        ));
     }
 
-    // Blender: each part in every light key, highlights rolled off.
-    // (stem, kind, width, height, rim width)
-    let parts = [
-        ("tach_ring", "tach", 460.0_f32, 460.0_f32, 26.0_f32),
-        ("pod_ring", "pod", 236.0, 236.0, 20.0),
-        ("mfm_bezel", "mfm", 380.0, 360.0, 0.0),
-    ];
-    for (stem, kind, w, h, rim) in parts {
-        if !wants(stem) {
-            continue;
-        }
-        let out = scratch.join(stem);
-        let params = json!({
-            "out": out.to_string_lossy(),
-            "seed": BLENDER_SEED,
-            "kind": kind, "stem": stem,
-            "w": w, "h": h, "rim": rim,
-            "margin": MARGIN, "scale": SCALE,
-            "samples": SAMPLES,
-            "lights": LIGHTS.iter().map(|(n, a)| json!([n, a])).collect::<Vec<_>>(),
-        });
-        // The EXRs are reused while the script and its parameters are unchanged (a face-only edit
-        // does not re-render the rims).
-        let fp = fingerprint(&[PART.as_bytes(), params.to_string().as_bytes()]);
-        let fp_path = scratch.join(format!("{stem}.fp"));
-        let cached = LIGHTS
-            .iter()
-            .all(|(n, _)| out.join(format!("{stem}_{n}.exr")).is_file())
-            && std::fs::read_to_string(&fp_path).map(|s| s == fp).unwrap_or(false);
-        if cached {
-            println!("  blender {stem}: cached EXRs");
-        } else {
-            println!("  blender {stem}");
-            blender::run(&ctx.paths, &format!("gtr_nismo_mfd_{stem}"), PART, &params)?;
-            img::write_file(&fp_path, fp.as_bytes())?;
-        }
-        let mut srcs = Vec::new();
-        for (n, _) in LIGHTS {
-            srcs.push((n, img::load_exr(&out.join(format!("{stem}_{n}.exr")))?.to_channels(4)));
-        }
-        let (mut opaque, mut peak) = (Vec::new(), 0.0f32);
-        for (_, src) in &srcs {
-            for y in 0..src.h {
-                for x in 0..src.w {
-                    let (c, a) = straight_px(src, x, y);
-                    if a > 0.05 {
-                        peak = peak.max(lum(c));
-                    }
-                    if a > 0.98 {
-                        opaque.push(lum(c));
-                    }
-                }
+    let list: Vec<Plate> = plates().into_iter().filter(|p| wants(p.name)).collect();
+    let exr = scratch.join("exr");
+    if !list.is_empty() || only.as_deref() == Some("exr") {
+        render(ctx, &exr)?;
+    }
+    for plate in &list {
+        let keys = develop(plate, &exr)?;
+        for ((key, _), (im, master)) in KEYS.iter().zip(&keys) {
+            let file = format!("{}_{key}.png", plate.name);
+            let [p5, p50, p95, max] = levels(im);
+            println!("    {file}: p5 {p5:.3}, p50 {p50:.3}, p95 {p95:.3}, max {max:.3}");
+            let bytes = img::save_png(im, &ctx.abs(&format!("{DIR}/{file}")), false, true)?;
+            if let Some(masters) = &ctx.paths.masters {
+                let png = img::encode_png(master, true, true)?;
+                img::write_file(&masters.join("plates").join(&file), &png)?;
             }
-        }
-        let tone = Tone::fit(&mut opaque, peak, REST_P95, ROLL_KNEE, ROLL_CAP);
-        println!(
-            "  {stem}: peak {peak:.2}, exposure x{:.3}, shoulder k {:.1}",
-            tone.scale, tone.k
-        );
-        for (n, src) in &srcs {
-            let file = format!("{stem}_{n}.png");
-            let im = tone_plate(src, &tone);
-            let (p95, max, top, below) = plate_stats(&im, ROLL_CAP);
-            println!("    {file}: p95 {p95:.3}, max {max:.3}, top bin {top} px, bin below {below} px");
-            let rel = format!("{DIR}/{file}");
-            let bytes = img::save_png(&im, &ctx.abs(&rel), false, true)?;
             rows.push(format!(
-                "| `{file}` | colour | {iw}x{ih} | {kb} KB | blender:gtr_nismo_mfd::PART kind={kind} size={w}x{h} rim={rim} margin={MARGIN} scale={SCALE} samples={SAMPLES} seed={BLENDER_SEED}; float EXR (scene peak {peak:.2}), exposure x{sc:.3} to opaque p95 {REST_P95}, log shoulder {ROLL_KNEE} → {ROLL_CAP}; out p95 {p95:.3}, max {max:.3}, top {PILE_BIN} bin {top} px vs {below} below | MIT (asset-forge) | {stem}; the three keys blend by lateral G |",
+                "| `{file}` | colour | {iw}x{ih} | {kb} KB | blender:gtr_nismo_mfd::PART plate={name} size={w}x{h} margin={MARGIN} scale={SCALE} samples={SAMPLES} seed={BLENDER_SEED}, one float EXR per light group, mixed and toned per material (grain {GRAIN}), box_down {DOWN}; on screen p5 {p5:.3}, p50 {p50:.3}, p95 {p95:.3}, max {max:.3} | MIT (asset-forge) | {used}; the three keys blend by lateral G |",
                 iw = im.w,
                 ih = im.h,
                 kb = bytes / 1024,
-                sc = tone.scale,
+                name = plate.name,
+                w = plate.size[0],
+                h = plate.size[1],
+                used = used_for(plate.name),
             ));
         }
     }
+    if rows.is_empty() {
+        return Ok(());
+    }
     let path = ctx.abs(&format!("{DIR}/ASSETS.md"));
-    let md = if only.is_some() {
-        merge_rows(&std::fs::read_to_string(&path).unwrap_or_default(), &rows)
-    } else {
-        let mut md = String::from(
-        "# GtrNismoMfd assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters gtr_nismo_mfd build --set gtr_nismo_mfd` (recipe `tools/asset-forge/src/recipes/gtr_nismo_mfd.rs`). Each Blender part is centred on its board position (tach 1845,1810; pod 2180,1655; MFM 1212,1640 top-left). The dash draws a procedural fallback when a file is missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+    let old = std::fs::read_to_string(&path).unwrap_or_default();
+    // Keep the rows of files that are still there; the table's head is written anew.
+    let kept: Vec<String> = old
+        .lines()
+        .filter(|l| {
+            l.strip_prefix("| `")
+                .and_then(|r| r.split('`').next())
+                .is_some_and(|f| out_dir.join(f).is_file())
+        })
+        .map(str::to_owned)
+        .collect();
+    let mut md = String::from(
+        "# GtrNismoMfd assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters gtr_nismo_mfd build --set gtr_nismo_mfd` (recipe `tools/asset-forge/src/recipes/gtr_nismo_mfd.rs`). Sizes are twice the size on screen, with a 6 px border on every side. The dash draws a procedural fallback when a file is missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
-        for r in &rows {
-            let _ = writeln!(md, "{r}");
-        }
-        md
-    };
+    for r in merge_rows(&kept, &rows) {
+        let _ = writeln!(md, "{r}");
+    }
     img::write_file(&path, md.as_bytes())?;
     println!("  wrote {DIR}/");
     Ok(())
 }
 
-/// The folder ledger `old` with each row of `rows` in place of the row for the same file (the
-/// first cell), or added at the end when the file has none.
-fn merge_rows(old: &str, rows: &[String]) -> String {
+/// The ledger rows `old` with each row of `new` in place of the row for the same file (the first
+/// cell), or added at the end when the file has none.
+fn merge_rows(old: &[String], new: &[String]) -> Vec<String> {
     let key = |line: &str| line.split('|').nth(1).map(|c| c.trim().to_owned());
-    let mut lines: Vec<String> = old.lines().map(str::to_owned).collect();
-    for r in rows {
-        match lines.iter().position(|l| l.starts_with("| `") && key(l) == key(r)) {
-            Some(i) => lines[i] = r.clone(),
-            None => lines.push(r.clone()),
+    let mut rows = old.to_vec();
+    for r in new {
+        match rows.iter().position(|l| key(l) == key(r)) {
+            Some(i) => rows[i] = r.clone(),
+            None => rows.push(r.clone()),
         }
     }
-    let mut md = lines.join("\n");
-    md.push('\n');
-    md
+    rows
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn tone(peak: f32) -> Tone {
-        let mut opaque: Vec<f32> = (0..100).map(|i| i as f32 * 0.001).collect();
-        Tone::fit(&mut opaque, peak, REST_P95, ROLL_KNEE, ROLL_CAP)
-    }
-
     #[test]
-    fn the_shoulder_leaves_the_knee_with_slope_one() {
-        let t = tone(40.0);
-        let d = 1e-3;
-        let slope = (t.map(ROLL_KNEE + d) - t.map(ROLL_KNEE)) / d;
+    fn the_shoulder_leaves_the_knee_with_slope_one_and_lands_on_the_cap() {
+        let t = Tone::new(40.0, 0.30, 0.74);
+        let slope = (t.map(0.301) - t.map(0.300)) / 1e-3;
         assert!((slope - 1.0).abs() < 0.05, "slope {slope}");
+        assert!((t.map(40.0) - 0.74).abs() < 1e-4);
+        assert!(t.map(400.0) <= 0.74 + 1e-6);
     }
 
     #[test]
-    fn the_peak_lands_on_the_cap_and_nothing_passes_it() {
-        let t = tone(40.0);
-        assert!((t.map(40.0) - ROLL_CAP).abs() < 1e-4);
-        assert!(t.map(400.0) <= ROLL_CAP + 1e-6);
-    }
-
-    #[test]
-    fn the_shoulder_is_monotonic_and_keeps_dark_pixels() {
-        let t = tone(40.0);
+    fn the_shoulder_keeps_dark_pixels_and_never_turns_back() {
+        let t = Tone::new(6.0, 0.24, 0.38);
         assert!((t.map(0.1) - 0.1).abs() < 1e-6);
         let mut last = 0.0;
-        for i in 0..=4000 {
-            let m = t.map(i as f32 * 0.01);
+        for i in 0..=6000 {
+            let m = t.map(i as f32 * 0.001);
             assert!(m >= last);
             last = m;
         }
     }
 
     #[test]
-    fn a_bright_part_is_exposed_down_to_the_rest_p95() {
-        let mut opaque: Vec<f32> = (0..100).map(|i| i as f32 * 0.01).collect();
-        let t = Tone::fit(&mut opaque, 2.0, REST_P95, ROLL_KNEE, ROLL_CAP);
-        assert!((t.map(0.95) - REST_P95).abs() < 1e-4);
+    fn a_material_under_its_knee_is_left_alone() {
+        let t = Tone::new(0.2, 0.24, 0.38);
+        assert_eq!(t.k, 0.0);
+        assert!((t.map(0.2) - 0.2).abs() < 1e-6);
     }
 
     #[test]
-    fn a_dim_part_is_left_alone() {
-        let t = tone(0.3);
-        assert_eq!(t.k, 0.0);
-        assert!((t.map(0.3) - 0.3).abs() < 1e-6);
+    fn every_section_runs_inward_and_stays_inside_its_part() {
+        for p in plates() {
+            for q in &p.pieces {
+                let rows = close_corners(&q.rows);
+                for w in rows.windows(2) {
+                    assert!(w[1].d >= w[0].d - 1e-4, "{}: {:?} after {:?}", p.name, w[1], w[0]);
+                }
+                let deepest = rows.iter().fold(0.0f32, |a, r| a.max(r.d));
+                assert!(deepest <= q.size[0].min(q.size[1]) / 2.0 + 0.1, "{}", p.name);
+                assert!(rows.iter().all(|r| r.d.is_finite() && r.z.is_finite()));
+            }
+        }
+    }
+
+    #[test]
+    fn the_polished_lip_is_the_rings_inner_and_highest_edge() {
+        // ref_01: the bright chamfer is on the inner edge, about 5 px wide on a 460 px dial
+        let (rim, lip) = (26.8, 5.0);
+        let rows = ring(rim, lip);
+        let bright: Vec<&Row> = rows.iter().filter(|r| r.mat == LIP).collect();
+        let first = bright.iter().fold(f32::MAX, |a, r| a.min(r.d));
+        let last = bright.iter().fold(0.0f32, |a, r| a.max(r.d));
+        assert!((last - rim).abs() < 0.05, "lip ends at {last}");
+        assert!((last - first - lip).abs() < 0.1, "lip {first}..{last}");
+        let top = |m: usize| rows.iter().filter(|r| r.mat == m).fold(f32::MIN, |a, r| a.max(r.z));
+        assert!(top(LIP) > top(SATIN));
+        let satin = rows.iter().filter(|r| r.mat == SATIN).fold(0.0f32, |a, r| a.max(r.d));
+        assert!(satin > 0.75 * rim, "the satin face is {satin} px wide");
+    }
+
+    #[test]
+    fn a_curve_leans_evenly_and_keeps_its_width() {
+        let mut r = vec![row(2.0, 1.0, BLACK)];
+        curve(&mut r, 4.0, 20.0, -20.0, CHROME);
+        let last = r[r.len() - 1];
+        assert!((last.d - 6.0).abs() < 1e-4 && (last.z - 1.0).abs() < 1e-3, "{last:?}");
+        let lean: Vec<f32> = r
+            .windows(2)
+            .map(|w| (w[1].z - w[0].z).atan2(w[1].d - w[0].d).to_degrees())
+            .collect();
+        assert!(lean.windows(2).all(|w| w[1] < w[0]));
+        assert!(lean[0] < 20.0 && lean[0] > 17.0, "starts at {}", lean[0]);
+    }
+
+    #[test]
+    fn the_satin_never_falls_under_the_even_sky() {
+        // Lead · Design: the ring's base is at least 0.15; the sky alone gives a flat patch its base
+        let satin = &FINISHES[SATIN];
+        assert!(satin.lights[SKY] * satin.base[1] * (1.0 - 17.0_f32.to_radians().sin() * 0.3) > 0.15);
+    }
+
+    #[test]
+    fn a_plate_mixes_at_most_three_materials_and_each_has_light() {
+        let list = lights();
+        for p in plates() {
+            let mats = shares(&p);
+            assert!((1..=3).contains(&mats.len()), "{}: {mats:?}", p.name);
+            for m in mats {
+                assert!(FINISHES[m].lights[KEY] > 0.0, "{}", FINISHES[m].name);
+                assert!(FINISHES[m].knee < FINISHES[m].cap && FINISHES[m].cap <= 0.75);
+            }
+            assert!(list.iter().filter(|l| uses(&p, l).0).count() >= 5, "{}", p.name);
+        }
+    }
+
+    #[test]
+    fn every_key_has_its_own_lights_and_names_are_unique() {
+        let list = lights();
+        for k in 0..KEYS.len() {
+            assert_eq!(list.iter().filter(|l| l.key == Some(k)).count(), 3);
+        }
+        let mut names: Vec<&str> = list.iter().map(|l| l.name.as_str()).collect();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), list.len());
+    }
+
+    #[test]
+    fn a_light_is_weighted_by_the_materials_in_the_pixel() {
+        // three pixels: all of the first material, half and half, none
+        let px = |v: [f32; 12]| Img {
+            w: 3,
+            h: 1,
+            c: 4,
+            data: v.to_vec(),
+        };
+        let mask = px([1.0, 0.0, 0.0, 1.0, 0.5, 0.5, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]);
+        let src = px([2.0, 2.0, 2.0, 1.0, 2.0, 2.0, 2.0, 1.0, 2.0, 2.0, 2.0, 1.0]);
+        let mut sum = vec![[0.0f32; 3]; 3];
+        add_light(&mut sum, &src, &mask, [0.5, 1.0, 9.0]);
+        assert!((sum[0][0] - 1.0).abs() < 1e-6);
+        assert!((sum[1][1] - 1.5).abs() < 1e-6);
+        assert_eq!(sum[2], [0.0; 3]);
+    }
+
+    #[test]
+    fn the_grain_follows_the_ratio_of_the_two_renders() {
+        let same = with_grain(&[[0.2; 3]], &[[0.2; 3]]);
+        assert!((same[0][0] - 0.2).abs() < 1e-6);
+        let lit = with_grain(&[[0.2; 3]], &[[0.3; 3]]);
+        assert!(lit[0][0] > 0.2 && lit[0][0] <= 0.3 + 1e-6);
+    }
+
+    #[test]
+    fn merge_rows_replaces_the_row_of_the_same_file() {
+        let old = ["| `a.png` | old |".to_owned(), "| `b.png` | keep |".to_owned()];
+        let new = ["| `a.png` | new |".to_owned(), "| `c.png` | add |".to_owned()];
+        assert_eq!(
+            merge_rows(&old, &new),
+            ["| `a.png` | new |", "| `b.png` | keep |", "| `c.png` | add |"]
+        );
+    }
+
+    fn linear(face: &Img, x: usize, y: usize) -> f32 {
+        img::srgb_decode(face.get(x, y, 0))
     }
 
     #[test]
     fn the_twill_tiles_and_stays_in_range() {
         let n = 128;
-        let face = face_twill(n, 8, FACE_JITTER, FACE_DRAPE, FACE_RANGE);
+        let face = face_twill(n, 16, FACE_JITTER, FACE_DARK);
         // seamless: the step across the tile edge is no bigger than steps inside the tile
         let step = |a: usize, b: usize| {
             (0..n)
@@ -608,26 +1348,50 @@ mod tests {
             "edge {} inner max {inner}",
             step(0, n - 1)
         );
-        let lo = face.data.iter().copied().fold(f32::MAX, f32::min);
-        let hi = face.data.iter().copied().fold(f32::MIN, f32::max);
-        assert!(lo >= FACE_RANGE.0 - 1e-5 && hi <= FACE_RANGE.1 + 1e-5);
+        assert!(face.data.iter().all(|v| (0.0..=1.0).contains(v)));
     }
 
     #[test]
-    fn merge_rows_replaces_the_row_of_the_same_file() {
-        let old = "# t\n\n| File | x |\n|---|---|\n| `a.png` | old |\n| `b.png` | keep |\n";
-        let md = merge_rows(old, &["| `a.png` | new |".to_owned(), "| `c.png` | add |".to_owned()]);
-        assert_eq!(
-            md,
-            "# t\n\n| File | x |\n|---|---|\n| `a.png` | new |\n| `b.png` | keep |\n| `c.png` | add |\n"
-        );
+    fn the_twill_has_the_photo_contrast() {
+        // ref_01 on a 52x63 px patch, linear light: p95/p5 9.0, p75/p25 3.4 (Asset check Check 2)
+        let face = face_twill(FACE_SIZE, FACE_TOWS, FACE_JITTER, FACE_DARK);
+        for (x0, y0) in [(40, 40), (200, 300), (400, 120)] {
+            let mut v: Vec<f32> = (y0..y0 + 63)
+                .flat_map(|y| (x0..x0 + 52).map(move |x| (x, y)))
+                .map(|(x, y)| linear(&face, x, y))
+                .collect();
+            v.sort_by(f32::total_cmp);
+            let q = |p: f32| v[(v.len() as f32 * p) as usize].max(1e-4);
+            let (wide, mid) = (q(0.95) / q(0.05), q(0.75) / q(0.25));
+            assert!((5.5..13.0).contains(&wide), "p95/p5 {wide}");
+            assert!((2.7..4.3).contains(&mid), "p75/p25 {mid}");
+        }
+    }
+
+    #[test]
+    fn the_twill_climbs_to_the_right() {
+        // one tow right and one up stays on the same lit steps; right and down leaves them (ref_01)
+        let n = 128;
+        let cell = 8;
+        let face = face_twill(n, n / cell, FACE_JITTER, FACE_DARK);
+        let diff = |dy: usize| {
+            let mut s = 0.0;
+            for y in 0..n {
+                for x in 0..n {
+                    s += (face.get(x, y, 0) - face.get((x + cell) % n, (y + dy) % n, 0)).abs();
+                }
+            }
+            s / (n * n) as f32
+        };
+        let (up, down) = (diff(n - cell), diff(cell));
+        assert!(up < 0.6 * down, "up {up} down {down}");
     }
 
     #[test]
     fn the_twill_is_not_a_stamp() {
         // one weave period (4 tows) apart, the print differs nearly as much as at a random offset
-        let (n, tows) = (256, 16);
-        let face = face_twill(n, tows, FACE_JITTER, FACE_DRAPE, FACE_RANGE);
+        let (n, tows) = (256, 32);
+        let face = face_twill(n, tows, FACE_JITTER, FACE_DARK);
         let diff = |dx: usize, dy: usize| {
             let mut s = 0.0;
             for y in 0..n {
@@ -640,23 +1404,5 @@ mod tests {
         let period = diff(4 * n / tows, 0);
         let random = diff(53, 37);
         assert!(period > 0.25 * random, "period {period} random {random}");
-    }
-
-    #[test]
-    fn a_smooth_glint_spreads_over_the_shoulder_without_a_pile() {
-        // a glint lobe: luminance falls off exponentially from a peak of 40
-        let t = tone(40.0);
-        let mut bins = [0usize; 4];
-        for i in 0..100_000 {
-            let l = 40.0 * (-(i as f32) * 1e-4).exp();
-            let m = t.map(l);
-            for (b, n) in bins.iter_mut().enumerate() {
-                let hi = ROLL_CAP - b as f32 * PILE_BIN;
-                if m > hi - PILE_BIN && m <= hi + 1e-6 {
-                    *n += 1;
-                }
-            }
-        }
-        assert!(bins[0] <= bins[1] * 2 + 10, "{bins:?}");
     }
 }
