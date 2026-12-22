@@ -56,13 +56,13 @@ Sand positions are always the model's, never a texture's.
 
 At idle nothing moves. A rebuilt or re-shown dash snaps: no throw is replayed.
 
-**How a figure settles** (the recipe's `sand.rs`, 14,000 grains, built and measured 2026-12-22):
+**How a figure settles** (the recipe's `sand.rs`, 20,000 grains, 34,000 for (2,2), built and measured 2026-12-22):
 
 1. **Drive.** A line of width w needs Γ = 2 ÷ (w × the slope of W across it), and Γ doubles while the figure forms, as a demonstrator turns it up: at a fixed drive a spoke is as dense at its two edges as on its line. Spokes alone end 0.010 R wide at the rim: (2,0) 50, (3,0) 34, (4,0) 25, (5,0) 20, (6,0) 17. The others: (0,1) 31, (0,2) 26, (1,1) 73, (2,1) 36, (2,2) 46.
 2. **Sow** only where the plate throws. A grain that reaches the lip bounces off it; held there, the grains made a blob at the end of every bar.
 3. **A bar is a spindle** (`Shape::reach`), measured on photo 02 (14 spokes): it runs from 0.67 to 0.97 R, is widest, 0.028 R, at 0.8 R, and 0.011 R wide at 0.94 R. In the model that is where the still strip has grown to 0.028 R, and the bar has run out where the strip is half as wide again. A grain that stops outside its bar is sown again, up to 16 times; none is left over. The middle is bare to 0.19 R in (2,0) and to 0.61 R in (6,0).
 4. **Heap** (`Heap`): each grain is a ball 2 px across that rolls off those before it until it lies in a hollow. The ridges are 4 to 7 grains high. At this tilt a ridge from left to right shows more height than width, so a flat stripe looks painted on.
-5. **Light** (`LAMPS`): the plate's own key, the strip across from it and the one on the right, with the sand's own shadow, and a facet of its own on each grain. The p95 of the lit px is 0.55 to 0.66 of the cluster's 0.30, under the cap of 0.20 linear.
+5. **Light** (`LAMPS`): the plate's own key, the strip across from it, the one on the right, and a soft box over the driver, with the sand's own shadow, and a facet of its own on each grain. Without the soft box a ridge from left to right turns its dark side to the driver (1.6:1 at the glance; 1.9 with it); the black plate mirrors that box away from the eye. `LIGHT` 0.425 keeps the p95 of the lit px under 0.667 of the cluster's 0.30, which is the cap of 0.20 linear; a test holds it.
 
 ## Reuse
 

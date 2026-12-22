@@ -56,3 +56,6 @@ Found on the way. At a fixed drive a spoke of (4,0) is as dense at its two edges
 
 ### 2026-12-22 · More sand in the air, and the ring's light on it
 Drafts for board r1.3. The throw now has 2,400 grains instead of 600: F24 of issue 106 had said that the plate is nearly empty in the air. The recipe also writes the light of the lit ring on the sand of the shift and the limiter (`sand_ring_<view>.png`). GitHub's `check` run 51176972347 on `9cb41d31` was green, all dash gates included. Draft of the throw: `D:\FH6\dashes\cymatic_resonance_field\boards\r1.3\throw_draft.png`.
+
+### 2026-12-22 · Board r1.3
+22:05 to 22:56 UTC. The sand got a fourth lamp, a soft box over the driver, and more grains, because the bars from left to right read only 1.6:1 at the glance; they read 1.9 now, and the cap of 0.20 does not allow more. Board r1.3 went into Penpot with that sand: limiter over shift 0.71 and 0.70 of the ring's light (r1.2: 1.16 and 1.11), marker 30 x 19 px. The unlit "1" read 2.1:1 at idle, so the rev numerals grew from 28 px Bold to 32 px ExtraBold, 2.5:1. R0 asked at 22:55.

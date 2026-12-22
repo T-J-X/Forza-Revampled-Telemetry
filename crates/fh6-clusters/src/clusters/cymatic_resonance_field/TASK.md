@@ -5,11 +5,11 @@
 - Stage: plates (the recipe is written, its render waits in the local lane)
 - On the branch, not on `main`: the ring's four states as on board r1.2 (the jewel at the seam strobes, the ring holds at half its light), the settled sand as files out of the recipe, the sand macro, the plate recipe that renders lamp by lamp. `main` was merged in on 2026-12-22 20:1x UTC (`0329c5e2`), no conflict.
 - Four sand sheets wait for Asset check and stay out of git until then (`masters\sand_cockpit.png`, `sand_hood.png`, `sand_ring_cockpit.png`, `sand_ring_hood.png`). Without them the cluster draws 2,400 still grains for each figure.
+- Board r1.3 is in Penpot (rows y 19200 and 21600, panels y 24000) and waits for its R0: request `reviewers\requests\20261222-2254_CymaticResonanceField_board_r1.3_R0.md`, row of 22:55 UTC in `mail\lead-design.md`. Its plate, lip and cells are computed stand-ins.
 - Passed: board r1.2 (R0, Lead · Design, 2026-12-16 11:40); sand macro b (Tools · Asset check, 2026-12-16). Render of `a90aa5e4`: GPU p50 0.198 ms, p99 0.230 ms; its flash audit said no (the whole ring strobes). Whether the unit tests and `dash_gates` pass on that head is not recorded.
 - Kept out of git on purpose: the six runtime plates of 2026-12-16, because they never passed Asset check. Copies: `D:\FH6\dashes\cymatic_resonance_field\renders\2026-12-16_plates-r1_runtime\`. The next render replaces them; until it passes, the cluster draws its procedural plate.
 - From Asset check, 2026-12-22 06:35: the sand keeps its PASS; real grains vary more in brightness, p95/p5 2.7 against our 2.0. The new sheets use 2.7.
-- Open in the mailbox, orch-psychedelic, 2026-12-22 14:57 UTC: rule G from the next board on (a brand colour under 60° of hue from the orange gives way to the family's pale blue, or to its own shades at 0.12; the orange gets brighter along its own hue).
-- Open in the mailbox, orch-psychedelic, 2026-12-22 11:12 UTC: on the passed board the limiter is brighter than the shift. On the limiter the ring drops to half its light; sand and jewel stay (numbers in AGENTS.md). The before and after pair goes out with the next P row. The plate round goes on as planned.
+- On board r1.3, for the code: rule G (a brand colour under 60° of hue from the orange gives way to the family's pale blue; the orange gets brighter along its own hue only).
 - New for every look check, Project Lead, 2026-12-22 20:00 UTC: first the sheet of `reviewers\film-bar\beside_film.py`, the plate beside TJX's film at its own size: as real, yes or no.
 - Needs: the 3070 and a Penpot seat, then a build slot, goldens on GitHub, a panel seat. This dash is not one of the eight at work (BRIEFING section 1), so it takes normal priority on every line.
 - These pages were rewritten on 2026-12-21 from `4d44bd62`. The old ones are in `D:\FH6\dashes\cymatic_resonance_field\archive\pages_2026-12-21\`.
@@ -30,6 +30,7 @@ Done when: the recipe's own check gives at most 0.004 (median) and 0.013 (p95) o
 Lane: Penpot
 Draw it while the render waits in its queue, and finish it with the real plates under it. It carries the sand as single bars of upright grains with a bare centre; the ring's light on the face; three frames of the throw and one of a band change; the shift and limiter pair again, with the ring at half its light on the limiter; the small box (1200 x 540); and what hides the factory dials round the plate.
 Done when: both views and the small box stand on one sheet beside photos 01 and 02, the bars read 3:1 at the glance over the real plate, and it is posted as P2.
+- Drawn on 2026-12-22 (`D:\FH6\dashes\cymatic_resonance_field\boards\r1.3\`, six states a view, motion, brand colours, a pane of black glass as its own ground), posted as P2. New sizes: rev numerals 32 px ExtraBold, MPH 28 (hood 26), "MODE" removed, hood speed and logo beside the gear. Left: the real plate under it, and Lead · Design's word on the bars from left to right (1.9:1). The small box comes after the merge (shared rules).
 - Done: no
 
 ### 3. Asset check, then one question to Lead · Design
