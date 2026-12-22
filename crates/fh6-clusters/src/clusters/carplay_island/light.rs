@@ -14,9 +14,9 @@ use fh6_core::FaceLight;
 use fh6_kit::color::{linear_to_srgb, srgb_to_linear, Oklch};
 use fh6_kit::{deg, vec2, Color, Gradient, Palette, Vec2};
 
-/// White in the rendered picture of the scale's light (`light_speed.png`, `light_compact.png`)
-/// stands for this many times the median of its lit floor (`LIGHT_WHITE` of the recipe), so the
-/// light under it is drawn this much brighter.
+/// Where the rendered body of a dial lets all the light under it through stands for this many times
+/// the median of its lit floor (`LIGHT_WHITE` of the recipe), so that light is drawn this much
+/// brighter.
 pub(super) const LIGHT_WHITE: f32 = 1.10;
 /// What a flat face of sapphire lets through. All the light lies under the glass, so it is drawn
 /// this much brighter to be seen at its level.
@@ -46,10 +46,6 @@ pub(super) const MARK_EDGE: f32 = 0.15;
 const MARKS: (f32, f32) = (SCALE_START - 2.0, SCALE_START + SCALE_SWEEP + 2.0);
 /// A mark that stands on the end of the shift zone belongs to it (degrees).
 const ZONE_EDGE: f32 = 0.5;
-
-/// What the smoked floor of a dial mirrors, the same on every rendered picture and under every
-/// position of the light, as the picture of the channel lets it through.
-const FLOOR_SHEEN: [f32; 3] = [0.00133, 0.00177, 0.00214];
 
 /// The shift zone of a rev scale: from the shift point to the limiter (degrees).
 pub(super) type Zone = (f32, f32);
@@ -307,35 +303,13 @@ impl Inks {
         round.paint
     }
 
-    /// The black body of a dial and the smoked floor in it, a little brighter at the inner edge of
-    /// the channel. One paint for both, because a second fill over a whole dial costs as much
-    /// again. The floor fills the band from `inner` to `outer`; the picture of the channel is
-    /// black at both of its ends. On its level part lies the [`FLOOR_SHEEN`] of the rendered metal,
-    /// as strong as `sheen`.
-    pub fn body(&self, center: Vec2, dial: &Dial, (inner, outer): (f32, f32), sheen: f32) -> Gradient {
+    /// The smoked floor of a dial's channel, a little brighter at its inner edge.
+    pub fn floor(&self, center: Vec2, dial: &Dial) -> Gradient {
         let c = self.track.intensity(LIGHT_WHITE);
-        let (near, far) = (c.intensity(1.15), c.intensity(0.70));
-        let (from, to) = dial.level_floor();
-        let with_sheen = |c: Color| Color {
-            r: c.r + FLOOR_SHEEN[0] * sheen,
-            g: c.g + FLOOR_SHEEN[1] * sheen,
-            b: c.b + FLOOR_SHEEN[2] * sheen,
-            a: c.a,
-        };
-        [
-            (inner - 0.5, Color::BLACK),
-            (inner + 0.5, near),
-            (from - 0.5, near),
-            (from + 0.5, with_sheen(near)),
-            (to - 0.5, with_sheen(far)),
-            (to + 0.5, far),
-            (outer - 0.5, far),
-            (outer + 0.5, Color::BLACK),
-        ]
-        .into_iter()
-        .fold(Gradient::radial(center, dial.body), |g, (r, ink)| {
-            g.stop(r / dial.body, ink)
-        })
+        let (inner, outer) = dial.level_floor();
+        Gradient::radial(center, dial.body)
+            .stop(inner / dial.body, c.intensity(1.15))
+            .stop(outer / dial.body, c.intensity(0.70))
     }
 
     /// The shift zone ahead of the light, brighter towards the limiter.
@@ -665,28 +639,15 @@ mod tests {
     }
 
     #[test]
-    fn the_body_is_black_but_for_the_smoked_floor() {
+    fn the_smoked_floor_is_dark_and_brightest_at_its_inner_edge() {
         let inks = Inks::new(&palette(), FaceLight::Real);
         for d in [&COCKPIT.dial, &COMPACT.dial] {
-            // With the rendered channel the light fills more than the floor, without it just that.
-            for (band, sheen) in [((d.core, d.crystal.r + 6.0), 1.0), (d.floor, 0.0)] {
-                let g = inks.body(Vec2::ZERO, d, band, sheen);
-                assert!(g.stops().windows(2).all(|s| s[0].offset <= s[1].offset), "{band:?}");
-                let at = |r: f32| g.sample(r / d.body);
-                assert!((0..=10).all(|i| at(i as f32).a == 1.0));
-                assert_eq!(at(0.0).luminance(), 0.0);
-                assert_eq!(at(band.0 - 1.0).luminance(), 0.0);
-                assert_eq!(at(band.1 + 1.0).luminance(), 0.0);
-                let (near, far) = (at(d.floor.0 + 1.0).luminance(), at(d.floor.1 - 1.0).luminance());
-                assert!(near > far && far > 0.005 && near < 0.02, "{near} to {far}");
-                // The sheen lies on the level floor and nowhere else.
-                let (from, to) = d.level_floor();
-                let step = [
-                    at(from + 1.0).luminance() - at(from - 1.0).luminance(),
-                    at(to - 1.0).luminance() - at(to + 1.0).luminance(),
-                ];
-                assert!(step.iter().all(|s| (s - 0.0017 * sheen).abs() < 3e-4), "{step:?}");
-            }
+            let g = inks.floor(Vec2::ZERO, d);
+            let at = |r: f32| g.sample(r / d.body).luminance();
+            let (near, far) = (at(d.floor.0), at(d.floor.1));
+            assert!(near > far && far > 0.005 && near < 0.02, "{near} to {far}");
+            // Under the lips, where the body still lets some light through, it stays level.
+            assert_eq!((at(d.core), at(d.crystal.r)), (near, far));
         }
     }
 }

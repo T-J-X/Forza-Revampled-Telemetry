@@ -2,20 +2,21 @@
 
 ## Now
 
-- Stage: plates
+- Stage: plates, again for the film's look
 - **Board R8.2 is in force:** R8.1 (R0 yes, Lead · Design, 2026-12-22 07:48 UTC) with three corrections measured on Apple's photo: the light runs through the foot of the dial, speed and gear stand on one baseline, and the speed scale has a tick every 2 mph. It is on the Penpot page and in `D:\FH6\dashes\carplay_island\boards\R8_2\`; `P2_R8_2_vs_apple.png` there lays it under Apple's display at one size.
 - **The code follows R8.2** since `6a2646e3` (2026-12-22): unit tests green here, the first picture in `D:\FH6\dashes\carplay_island\renders\2026-12-22_code4\`, drawn with small preview plates.
-- **The plates are final** since `3260bb88` (third card visit, 16:12 UTC) and lie at Asset check since 16:14 UTC: the last row but later ones in `D:\FH6\orchestrators\asset-check\INBOX.md`. Sheets and printed checks are in `D:\FH6\dashes\carplay_island\renders\2026-12-22_plates\`.
+- **The plates are final** and passed (Asset check, 2026-12-22 16:30 and 18:29 UTC). Since then the eleven dial pictures are packed into three, from the same renders; the proof that they show the same is in `D:\FH6\dashes\carplay_island\renders\2026-12-22_plates3\`.
 - **Both layouts are in one dash** since `7b660874`, with its row in `crates/fh6-clusters/src/binnacle.rs`.
-- Passed so far: board R8.1 (R0, 2026-12-22).
+- Passed so far: board R8.1 (R0, 2026-12-22), every plate, stage 4 whole.
 - Needs: the 3070 for the timing, the goldens and a panel seat. Tests and clippy run on GitHub.
 
 ## Next action
 
-Stage 4 of R8.2 has passed whole (Lead · Design, 2026-12-22 18:39 UTC), and Asset check has passed every picture (18:29). What is left before r4 is the graphics time.
-1. Bring every state under 0.5 ms on the empty card. It was 0.60 at the shift with the new glass edge; `aade9895` draws the same picture with 30 draw calls in place of 91 and much smaller boxes. `renders\2026-12-22_r4\ab2.log` holds its time beside the one before, and what each part costs.
-2. Merge `main`, build `preview-export` with `--release`, render r4 (`renders\2026-12-22_r4\r4.sh`: `set`, `revs`, `looks`, and `time` with `--alone`) and answer item 3 on it.
-3. Then the second direction check with its fresh reviewer (item 4).
+TJX, 2026-12-22 20:08 UTC, about every dash: "keep going, make them all look like the blender renders" (the film of the Bugatti; `D:\FH6\orchestrators\reviewers\film-bar\README.md`). Beside the film this dash holds half: the metal rings and the car are real, three parts still look drawn (Project Lead, 20:14 UTC). This comes before r4, the goldens and the panel.
+1. **Look test:** the dial faces as wells below the rim, in its shadow, the swept part as lit glass with an edge; the pane and the small bar as thick slabs of glass with a soft reflection; one Blender scene with the film's light. It lies in `D:\FH6\dashes\carplay_island\renders\2026-12-22_look-film\`. Tools · Blender builds ready parts (dial well, glass slab, `Rig::film`): look at its branch first. The sheet of `beside_film.py` goes to orch-apple-vision and Lead · Design. Lead · Design was asked at 20:28 UTC whether this dash's glass may be a render.
+2. On a yes: the board (R8.3) on Penpot, then the recipe, the plates (Asset check), the code. Print, numerals and live graphics stay drawn, and each dial stays one packed picture.
+3. **Graphics time:** the shift took 0.51 ms with the lean drawing (`aade9895`, `renders\2026-12-22_r4\ab2.log`); the packed dials are not measured yet. Rendered glass would take the live glass out (0.16 ms). The kit itself can draw every dash about 30 % faster: `renders\2026-12-22_r4\kit_patch\README.md`, for the coordinator.
+4. Merge `main`, build `preview-export` with `--release`, render r4 (`renders\2026-12-22_r4\r4.sh`: `set`, `revs`, `looks`, and `time` with `--alone`), answer item 3 below on it, then the second direction check with its fresh reviewer (item 4).
 
 ## Left, in order
 

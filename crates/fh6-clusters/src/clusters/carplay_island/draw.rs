@@ -11,7 +11,7 @@ use super::geom::{
     four, Band, Capsule, CarView, Dial, Foot, Geom, Pane, Scale, Tick, COCKPIT, COMPACT, FUEL_START, FUEL_SWEEP,
     SCALE_START, SCALE_SWEEP, TOP_MARK_HALF,
 };
-use super::hardware::{car, dial_metal, light_the_channel, Dials, Part, LIGHT_REACH};
+use super::hardware::{car, dial_body, drawn_metal, Dials, LIGHT_REACH};
 use super::light::{glow, mark_at, Zone, LIGHT_START, MARK_EDGE};
 use super::motion::{trip_tenths, tyre_loads, Stage};
 use super::tiles::{in_tile, ring_tiles};
@@ -68,9 +68,8 @@ struct Face<'a> {
     side: Side,
     dial: &'a Dial,
     center: Vec2,
-    metal: &'a Part,
-    /// The picture of the scale's light.
-    light: Option<ImageId>,
+    /// Its rendered body.
+    body: Option<ImageId>,
     scale: Scale,
     /// Where the light in the scale ends (degrees).
     front: f32,
@@ -143,8 +142,7 @@ impl CarplayIsland {
                 side: Side::Speed,
                 dial: &g.dial,
                 center: c,
-                metal: &dials.speed,
-                light: dials.light,
+                body: dials.speed,
                 scale,
                 front,
                 zone: None,
@@ -210,8 +208,7 @@ impl CarplayIsland {
                 side: Side::Rev,
                 dial: &g.dial,
                 center: c,
-                metal: &dials.rev,
-                light: dials.light,
+                body: dials.rev,
                 scale,
                 front: scale.angle(self.rev_front.value()),
                 zone: self.rev_zone(),
@@ -258,30 +255,28 @@ impl CarplayIsland {
         (shift > 0.0 && limiter > shift).then(|| (self.rev_scale.angle(shift), self.rev_scale.angle(limiter)))
     }
 
-    /// The body, the light in its scale, the metal over it, and the marks.
+    /// The light in the scale, the body over it, and the marks.
     fn draw_face(&self, p: &mut Painter<'_>, f: &Face<'_>) {
         self.draw_light(p, f);
-        dial_metal(
-            p,
-            f.metal,
-            f.center,
-            f.dial,
-            &self.palette,
-            self.light.angle(),
-            self.shown(),
-        );
+        let (key, shown) = (self.light.angle(), self.shown());
+        match f.body {
+            Some(body) => dial_body(p, body, f.center, f.dial, key, shown),
+            None => drawn_metal(p, f.center, f.dial, &self.palette, key, shown),
+        }
         self.draw_ticks(p, f);
         self.draw_numerals(p, f);
         self.draw_ring(p, f);
     }
 
-    /// The black body and the scale's light: added up on it, then taken through the rendered
-    /// picture of the channel, which spreads it over the walls and the lips.
+    /// The smoked floor and the scale's light on it. The rendered body goes over both and lets
+    /// through what the channel shows of them, on its walls and lips as well; without it they fill
+    /// just the floor of a black one.
     fn draw_light(&self, p: &mut Painter<'_>, f: &Face<'_>) {
         let (d, c, inks) = (f.dial, f.center, &self.inks);
-        let (inner, outer) = if f.light.is_some() {
+        let (inner, outer) = if f.body.is_some() {
             (d.core, d.crystal.r + LIGHT_REACH)
         } else {
+            p.fill(&Shape::circle(c, d.body), self.palette.roles.oled_black);
             d.floor
         };
         let band = |from: f32, to: f32| {
@@ -294,8 +289,10 @@ impl CarplayIsland {
                 Cap::Butt,
             )
         };
-        let sheen = if f.metal.is_rendered() { self.shown() } else { 0.0 };
-        p.fill(&Shape::circle(c, d.body), inks.body(c, d, (inner, outer), sheen));
+        let tiles = ring_tiles(c, inner - 1.0, outer + 1.0);
+        for tile in tiles {
+            in_tile(p, tile, |p| p.fill(&Shape::circle(c, outer), inks.floor(c, d)));
+        }
         if let Some(zone) = f.zone.filter(|z| f.front < z.1) {
             p.fill(&band(f.front.max(zone.0), zone.1), inks.zone(c, zone, f.stage));
         }
@@ -303,12 +300,15 @@ impl CarplayIsland {
         let split = f.zone.map_or(front, |z| z.0.min(front));
         p.scoped(|p| {
             p.set_blend(BlendMode::Add);
-            p.fill(&band(LIGHT_START, split), inks.lit(c, front, false));
+            for tile in tiles {
+                in_tile(p, tile, |p| {
+                    p.fill(&band(LIGHT_START, split), inks.lit(c, front, false))
+                });
+            }
             if front > split {
                 p.fill(&band(split, front), inks.lit(c, front, true));
             }
         });
-        light_the_channel(p, f.light, c, d, (inner, outer));
     }
 
     /// Each tick is a line of its own: together they cover a hundredth of the box round the scale.

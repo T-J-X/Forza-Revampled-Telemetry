@@ -14,6 +14,7 @@
 //!   scale's channel, for the rev dial (with its engraved legend), the speed dial and the compact
 //!   layout's dial, each at the virtual light's rest azimuth and its ±25° swing; and the scale's
 //!   own light on the channel and in the bevel of the lip, which the dash opens up to the value.
+//!   One picture for each dial holds all four ([`body`]): the dash draws it in one fill.
 //! - **Plan-view car (Blender, [`car`]):** a generic grand tourer at the same three lights, two
 //!   thin strips over its flanks among them, and its brake lamps alone.
 //!
@@ -182,11 +183,12 @@ const LEGEND: &str = "RPM \u{d7} 1000";
 const LEGEND_FONT: &str = "assets/fonts/inter-tight/InterTight[wght].ttf";
 
 /// The three dial bodies: name, the crests of the channel's outer and inner wall (4K px), whether
-/// the legend is engraved, whether this run also renders the scale's light. Both dials of the
-/// full layout share one light, so it comes from the one without the legend, which would catch it.
+/// the legend is engraved, whether this run also renders the scale's light; a dial without its own
+/// takes the one before it. Both dials of the full layout share one light, so it comes from the
+/// one without the legend, which would catch it.
 const DIALS: [(&str, f32, f32, bool, bool); 3] = [
-    ("rev", 207.9, 127.9, true, false),
     ("speed", 207.9, 127.9, false, true),
+    ("rev", 207.9, 127.9, true, false),
     ("compact", 193.0, 139.0, false, true),
 ];
 
@@ -356,6 +358,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 
     // 4. Blender: the dial bodies, the scale's light and the car.
     let mut parts = Vec::new();
+    let mut channel = None;
     for (name, ro, ri, legend, light) in DIALS {
         let params = json!({
             "out": scratch.to_string_lossy(),
@@ -385,33 +388,31 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             &params,
             &files,
         )?;
-        for (k, file) in files.iter().enumerate() {
-            let master = scratch.join(file);
+        for file in &files {
             copy_master(
                 masters.as_deref(),
-                &master,
+                &scratch.join(file),
                 file,
                 "a dial pass of the Blender scene, 16-bit",
                 &mut master_rows,
             );
-            let is_light = k == DIAL_SWINGS_DEG.len();
-            let out = if is_light {
-                format!("light_{name}.png")
-            } else {
-                format!("dial_{name}_{k}.png")
-            };
-            let what = if is_light {
-                "the scale's own light on the channel's floor and walls, white = 1.10 x the floor's median; the dash multiplies its live light with it"
-            } else {
-                "dial body under one light key (rest, -25 deg, +25 deg), cross-faded by the virtual light"
-            };
-            let im = if is_light {
-                light_picture(&img::load(&master)?, ro, ri)
-            } else {
-                tone(&reduced(&img::load(&master)?, DIAL_SCALE), METAL_TONE)
-            };
-            parts.push(Part::save(ctx, &out, im, !is_light, what)?);
         }
+        if light {
+            let master = img::load(&scratch.join(format!("{name}_light.png")))?;
+            channel = Some(light_picture(&master, ro, ri));
+        }
+        let Some(light) = &channel else {
+            return Err(tool_err(
+                "carplay_island",
+                format!("no light is rendered for the {name} dial"),
+            ));
+        };
+        let mut metal = Vec::with_capacity(DIAL_SWINGS_DEG.len());
+        for file in files.iter().take(DIAL_SWINGS_DEG.len()) {
+            let down = reduced(&img::load(&scratch.join(file))?, DIAL_SCALE);
+            metal.push(tone(&down, METAL_TONE));
+        }
+        parts.push(Part::save_body(ctx, &format!("dial_{name}.png"), &metal, light)?);
     }
     let params = json!({
         "out": scratch.to_string_lossy(),
@@ -434,21 +435,14 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             "a pass of the plan-view car, 16-bit",
             &mut master_rows,
         );
-        let brake = file == BRAKE;
         let down = reduced(&img::load(&master)?, CAR_SCALE);
         let level = light_of(&down).0;
-        let (im, what) = if brake {
-            (
-                down,
-                "the brake lamps alone and the light they throw, added by the brake pedal",
-            )
+        let graded = if file == BRAKE {
+            down
         } else {
-            (
-                graded(&down, car_curve(level)),
-                "plan-view car under one light key (rest, left, right), cross-faded by the virtual light",
-            )
+            graded(&down, car_curve(level))
         };
-        parts.push(Part::save(ctx, file, im, !brake, what)?);
+        parts.push(Part::save_car(ctx, file, graded)?);
     }
     // Only now, so that one bad picture never costs the renders after it.
     let faults: Vec<String> = parts.iter().filter_map(Part::fault).collect();
@@ -636,6 +630,42 @@ fn light_picture(master: &Img, ro: f32, ri: f32) -> Img {
     })
 }
 
+/// The two hues of a dial's metal at luminance 1: above the middle of the picture under the key at
+/// `rest`, and below it, where the metal mirrors the cooler kick. The dash puts them back (`METAL`
+/// and `METAL_KICK` in its `hardware.rs`), because [`body`] is grey.
+fn metal_hues(rest: &Img) -> [[f32; 3]; 2] {
+    let half = rest.h / 2;
+    [0..half, half..rest.h].map(|rows| {
+        let mut sum = [0.0_f64; 3];
+        let mut weight = 0.0_f64;
+        for (y, x) in rows.flat_map(|y| (0..rest.w).map(move |x| (y, x))) {
+            let l = f64::from(luminance(rest, x, y) * rest.get(x, y, 3));
+            weight += l * l;
+            for (c, sum) in sum.iter_mut().enumerate() {
+                *sum += l * f64::from(img::srgb_decode(rest.get(x, y, c)) * rest.get(x, y, 3));
+            }
+        }
+        sum.map(|v| (v / weight.max(1e-12)) as f32)
+    })
+}
+
+/// One picture for a dial's body: red, green and blue are the light of its `metal` under the key at
+/// −25°, 0 and +25° ([`DIAL_SWINGS_DEG`] holds them rest first), and alpha is the share of the
+/// light under the picture that the channel keeps back, 1 less the scale's `light`. The dash lays it
+/// over the light it draws and mixes the three by where the key stands (the kit's `Relight`).
+fn body(metal: &[Img], light: &Img) -> Img {
+    Img::from_fn(light.w, light.h, 4, |x, y| {
+        let through = img::srgb_decode(light.get(x, y, 0)).clamp(0.0, 1.0);
+        // The file's own 8 bits: the metal is divided by just the coverage it is multiplied with.
+        let kept = ((1.0 - through) * 255.0).round() / 255.0;
+        let [r, g, b] = [1, 0, 2].map(|k: usize| {
+            let own = metal.get(k).map_or(0.0, |im| luminance(im, x, y) * im.get(x, y, 3));
+            img::srgb_encode((own / kept.max(1.0 / 255.0)).min(1.0))
+        });
+        [r, g, b, kept]
+    })
+}
+
 /// The `q` quantile of `values` (0 for none).
 fn percentile(values: &mut [f32], q: f32) -> f32 {
     values.sort_unstable_by(f32::total_cmp);
@@ -679,96 +709,176 @@ fn least_red(im: &Img) -> f32 {
     }
 }
 
+/// How bright a picture that never moves is, and why Asset check would send it back.
+#[derive(Debug, Clone, Default)]
+struct Light {
+    p95: f32,
+    max: f32,
+    faults: Vec<String>,
+}
+
+impl Light {
+    /// Measures `im`. A part that never moves must keep the static rule and pass the plate gate:
+    /// the fix for a fault is its light or its [`Tone`], never a looser rule.
+    fn of(name: &str, im: &Img) -> Self {
+        let (p95, max) = light_of(im);
+        let report = gate::check(im, Level::Normal);
+        println!("  {name}: {report}");
+        let mut faults = report.faults();
+        if p95 > STATIC_P95 {
+            faults.push(format!("95 % of its lit pixels stay under {p95:.3}, not {STATIC_P95}"));
+        }
+        Self { p95, max, faults }
+    }
+
+    /// The brighter of two, with the faults of both.
+    fn or(mut self, other: Self) -> Self {
+        self.faults.extend(other.faults);
+        Self {
+            p95: self.p95.max(other.p95),
+            max: self.max.max(other.max),
+            ..self
+        }
+    }
+}
+
+/// `im` with a noise of one 8-bit step, so that a smooth dark gradient shows no rings.
+fn dithered(mut im: Img) -> Img {
+    img::dither_8bit(&mut im, DIAL_SEED as u32);
+    im
+}
+
+/// `im` as its file holds it, in 8 bits.
+fn stored(mut im: Img) -> Img {
+    for v in &mut im.data {
+        *v = (*v * 255.0).round() / 255.0;
+    }
+    im
+}
+
 /// One runtime picture and what the ledger says about it.
 struct Part {
     file: String,
     size: (usize, usize),
     bytes: u64,
-    p95: f32,
-    max: f32,
-    is_static: bool,
-    /// Why Asset check would send it back; empty when it would not.
-    faults: Vec<String>,
-    what: &'static str,
+    /// What its channels hold.
+    kind: &'static str,
+    /// The scene it comes from, that scene's seed and how much larger the master is.
+    scene: (&'static str, u64, usize),
+    /// What was done to the picture after it was reduced.
+    grade: String,
+    light: Light,
+    what: String,
 }
 
 impl Part {
-    /// Dithers the picture to its 8 bits, measures its light and writes it. A part that never
-    /// moves must keep the static rule and pass the plate gate: the fix for a fault is its light
-    /// or its [`Tone`], never a looser rule.
-    fn save(ctx: &Ctx, file: &str, mut im: Img, is_static: bool, what: &'static str) -> Result<Self> {
-        let path = ctx.abs(&format!("{DIR}/{file}"));
+    /// Writes the body of a dial: [`body`] of its `metal` and the scale's `light`. Each position of
+    /// the key is measured by itself, as the driver sees it.
+    fn save_body(ctx: &Ctx, file: &str, metal: &[Img], light: &Img) -> Result<Self> {
+        let seen = metal
+            .iter()
+            .zip(DIAL_SWINGS_DEG)
+            .fold(Light::default(), |worst, (im, deg)| {
+                worst.or(Light::of(
+                    &format!("{file} with the key at {deg} deg"),
+                    &stored(dithered(im.clone())),
+                ))
+            });
+        let hues = metal.first().map_or([[1.0; 3]; 2], metal_hues);
+        let [key, kick] = hues.map(|[r, g, b]| format!("{r:.3}, {g:.3}, {b:.3}"));
+        Self {
+            file: file.to_owned(),
+            size: (light.w, light.h),
+            bytes: 0,
+            kind: "packed, sRGB, straight alpha",
+            scene: ("dial", DIAL_SEED, DIAL_SCALE),
+            grade: String::new(),
+            light: seen,
+            what: format!(
+                "dial body: red, green and blue are its metal under the key at -25, 0 and +25 deg, in grey (hue at luminance 1, put back by the dash: {key} towards the key, {kick} away from it), alpha is what the channel keeps back of the light under it (all of it but the scale's own light, white = {LIGHT_WHITE:.2} x the floor's median); one fill over the dash's live light"
+            ),
+        }
+        .write(ctx, stored(dithered(body(metal, light))))
+    }
+
+    /// Writes one picture of the car.
+    fn save_car(ctx: &Ctx, file: &str, im: Img) -> Result<Self> {
+        let brake = file == BRAKE;
         // One step of noise in the green would turn the faintest red of the lamps grey.
-        if file != BRAKE {
-            img::dither_8bit(&mut im, DIAL_SEED as u32);
-        }
-        for v in &mut im.data {
-            *v = (*v * 255.0).round() / 255.0;
-        }
-        let (p95, max) = light_of(&im);
-        let mut faults = Vec::new();
-        if is_static {
-            let report = gate::check(&im, Level::Normal);
-            println!("  {file}: {report}");
-            faults = report.faults();
-            if p95 > STATIC_P95 {
-                faults.push(format!("95 % of its lit pixels stay under {p95:.3}, not {STATIC_P95}"));
-            }
-        }
-        if file == BRAKE {
+        let im = stored(if brake { im } else { dithered(im) });
+        let light = if brake {
+            let (p95, max) = light_of(&im);
             let red = least_red(&im);
-            if red < BRAKE_RED {
-                faults.push(format!(
-                    "red is only {red:.1} times brighter than green, not {BRAKE_RED}"
-                ));
-            }
-        }
-        let bytes = img::save_png(&im, &path, false, true)?;
-        println!(
-            "  {file}: {}x{}, p95 {p95:.3}, brightest {max:.3}, {} KB",
-            im.w,
-            im.h,
-            bytes / 1024
-        );
-        Ok(Self {
+            let faults = (red < BRAKE_RED)
+                .then(|| format!("red is only {red:.1} times brighter than green, not {BRAKE_RED}"))
+                .into_iter()
+                .collect();
+            Light { p95, max, faults }
+        } else {
+            Light::of(file, &im)
+        };
+        let Lift { amount, at, .. } = CAR_LIFT;
+        let (grade, what) = if brake {
+            (
+                String::new(),
+                "the brake lamps alone and the light they throw, added by the brake pedal",
+            )
+        } else {
+            (
+                format!(", exposed for a p95 of {CAR_P95}, its mid tones lifted by {amount} round {at}"),
+                "plan-view car under one light key (rest, left, right), cross-faded by the virtual light",
+            )
+        };
+        Self {
             file: file.to_owned(),
             size: (im.w, im.h),
-            bytes,
-            p95,
-            max,
-            is_static,
-            faults,
-            what,
-        })
+            bytes: 0,
+            kind: "sprite, sRGB, straight alpha",
+            scene: ("car", CAR_SEED, CAR_SCALE),
+            grade,
+            light,
+            what: what.to_owned(),
+        }
+        .write(ctx, im)
+    }
+
+    fn write(mut self, ctx: &Ctx, im: Img) -> Result<Self> {
+        self.bytes = img::save_png(&im, &ctx.abs(&format!("{DIR}/{}", self.file)), false, true)?;
+        println!(
+            "  {}: {}x{}, p95 {:.3}, brightest {:.3}, {} KB",
+            self.file,
+            im.w,
+            im.h,
+            self.light.p95,
+            self.light.max,
+            self.bytes / 1024
+        );
+        Ok(self)
     }
 
     /// Its faults in one line, if it has any.
     fn fault(&self) -> Option<String> {
-        (!self.faults.is_empty()).then(|| format!("{}: {}", self.file, self.faults.join("; ")))
+        let faults = &self.light.faults;
+        (!faults.is_empty()).then(|| format!("{}: {}", self.file, faults.join("; ")))
     }
 
     /// The ledger's row.
     fn row(&self) -> String {
-        let car = self.file.starts_with("car_");
-        let (script, seed) = if car { ("car", CAR_SEED) } else { ("dial", DIAL_SEED) };
-        let light = if self.is_static {
-            format!(" (relative luminance: p95 {:.3}, brightest {:.3})", self.p95, self.max)
-        } else {
+        let (script, seed, scale) = self.scene;
+        let light = if self.file == BRAKE {
             String::new()
-        };
-        let grade = if car && self.is_static {
-            let Lift { amount, at, .. } = CAR_LIFT;
-            format!(", exposed for a p95 of {CAR_P95}, its mid tones lifted by {amount} round {at}")
         } else {
-            String::new()
+            let Light { p95, max, .. } = self.light;
+            format!(" (relative luminance: p95 {p95:.3}, brightest {max:.3})")
         };
         format!(
-            "| `{}` | sprite, sRGB, straight alpha | {}x{} | {} KB | blender:carplay_island::{script} (Cycles, {PART_SAMPLES} samples, seed={seed}), box-filtered from the {}x master{grade} | MIT (asset-forge) | {}{light} |",
+            "| `{}` | {} | {}x{} | {} KB | blender:carplay_island::{script} (Cycles, {PART_SAMPLES} samples, seed={seed}), box-filtered from the {scale}x master{} | MIT (asset-forge) | {}{light} |",
             self.file,
+            self.kind,
             self.size.0,
             self.size.1,
             self.bytes / 1024,
-            if car { CAR_SCALE } else { DIAL_SCALE },
+            self.grade,
             self.what
         )
     }
@@ -958,6 +1068,39 @@ mod tests {
     fn the_scales_light_never_carries_a_legend() {
         assert!(DIALS.iter().all(|&(_, _, _, legend, light)| !(legend && light)));
         assert_eq!(DIALS.iter().filter(|d| d.4).count(), 2);
+        assert!(DIALS[0].4, "the first dial has no light before it to take");
+    }
+
+    #[test]
+    fn a_dials_body_gives_back_its_metal_under_every_light_and_the_light_of_its_scale() {
+        // Three keys with one hue, over a channel that lets through nothing, a little, most.
+        let grey = [[0.02, 0.20], [0.05, 0.11], [0.10, 0.03]];
+        let hue = [0.9, 1.0, 1.0 + 0.1 * 0.2126 / 0.0722];
+        let through = [0.0, 0.3, 0.92];
+        let metal = grey.map(|row| {
+            Img::from_fn(3, 2, 4, |x, y| {
+                let l = row[y] * (1.0 - through[x]);
+                let [r, g, b] = hue.map(|h| img::srgb_encode(h * l));
+                [r, g, b, 1.0]
+            })
+        });
+        let light = Img::from_fn(3, 2, 3, |x, _| {
+            let v = img::srgb_encode(through[x]);
+            [v, v, v, 1.0]
+        });
+        let packed = body(&metal, &light);
+        for (y, x) in (0..2).flat_map(|y| (0..3).map(move |x| (y, x))) {
+            let kept = packed.get(x, y, 3);
+            assert!((1.0 - kept - through[x]).abs() < 0.5 / 255.0 + 1e-5, "{x}: {kept}");
+            for (channel, key) in [1, 0, 2].into_iter().enumerate() {
+                let own = img::srgb_decode(packed.get(x, y, channel)) * kept;
+                let want = grey[key][y] * (1.0 - through[x]);
+                assert!((own - want).abs() < 1e-4, "{x}, {y}, key {key}: {own} not {want}");
+            }
+        }
+        for found in metal_hues(&metal[0]) {
+            assert!(found.iter().zip(hue).all(|(f, h)| (f - h).abs() < 1e-3), "{found:?}");
+        }
     }
 
     #[test]

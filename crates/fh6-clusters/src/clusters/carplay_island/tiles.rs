@@ -3,23 +3,16 @@
 //! a crystal.
 use fh6_kit::{deg, vec2, Cap, Painter, Rect, Shape, Vec2};
 
-/// A ring from `inner` to `outer` in `count` pieces, each with a box of its own size. Light that is
-/// added up shows no seam between two of them.
-pub(super) fn ring_pieces(
-    c: Vec2,
-    (inner, outer): (f32, f32),
-    count: u8,
-) -> impl Iterator<Item = Shape<'static>> + Clone {
-    let sweep = 360.0 / f32::from(count);
-    (0..count).map(move |i| {
-        // The four sides of the circle lie in the middle of a piece: that makes the smallest boxes.
-        let from = (f32::from(i) - 0.5) * sweep;
+/// Half a ring from `inner` to `outer`, clockwise from `start` (degrees), in six pieces, each with a
+/// box of its own size.
+pub(super) fn half_ring(c: Vec2, (inner, outer): (f32, f32), start: f32) -> [Shape<'static>; 6] {
+    [0.0, 1.0, 2.0, 3.0, 4.0, 5.0].map(|i| {
         Shape::arc(
             c,
             0.5 * (inner + outer),
             outer - inner,
-            deg(from),
-            deg(sweep),
+            deg(start + 30.0 * i),
+            deg(30.0),
             Cap::Butt,
         )
     })
@@ -27,7 +20,7 @@ pub(super) fn ring_pieces(
 
 /// `strip` with its edges on whole pixels of the target. Two strips that darken what is there and
 /// share an edge between two pixels would leave a bright seam.
-pub(super) fn on_pixels(p: &Painter<'_>, strip: Rect) -> Rect {
+fn on_pixels(p: &Painter<'_>, strip: Rect) -> Rect {
     let to_target = p.current_transform();
     let whole = to_target.apply_rect(&strip);
     let Some(back) = to_target.inverse() else {
@@ -106,29 +99,21 @@ mod tests {
     }
 
     #[test]
-    fn the_pieces_of_a_ring_meet_and_their_boxes_are_smaller_than_its_own() {
-        for (band, count, share) in [((198.0, 244.0), 12, 0.66), ((122.0, 138.0), 8, 0.6)] {
-            let pieces = ring_pieces(Vec2::ZERO, band, count);
-            let mut ends = f32::NAN;
+    fn a_half_ring_has_no_gap_and_its_boxes_are_smaller_than_its_own() {
+        let (c, band) = (vec2(-472.0, -30.0), (220.6, 244.0));
+        for start in [-25.0, 0.0, 25.0] {
+            let mut next = deg(start);
             let mut area = 0.0;
-            for piece in pieces {
-                let Shape::Arc {
-                    radius,
-                    thickness,
-                    start,
-                    sweep,
-                    ..
-                } = piece
-                else {
+            for piece in half_ring(c, band, start) {
+                let Shape::Arc { start, sweep, .. } = piece else {
                     panic!("{piece:?}");
                 };
-                assert_eq!((radius - 0.5 * thickness, radius + 0.5 * thickness), band);
-                assert!(ends.is_nan() || (start - ends).abs() < 1e-5, "{start} after {ends}");
-                ends = start + sweep;
+                assert!((start - next).abs() < 1e-5, "{start} after {next}");
+                next = start + sweep;
                 area += piece.bounds().width() * piece.bounds().height();
             }
-            assert!((ends - deg(360.0 - 180.0 / f32::from(count))).abs() < 1e-5);
-            assert!(area < share * (2.0 * band.1).powi(2), "{area}");
+            assert!((next - deg(start + 180.0)).abs() < 1e-5);
+            assert!(area < 0.7 * 2.0 * band.1 * band.1, "{area}");
         }
     }
 }

@@ -21,7 +21,7 @@ The real cluster is a flat panel, so its print and its light are drawn live. Ble
 |---|---|---|---|---|---|
 | Housing | none: a screen without a case. The dash stands on the shared black glass (`pane` in `binnacle.rs`) where the car's own cover asks for it | none | none | in code | no grey round the dash |
 | Dial track | dark ring from 132 to 204 px, luminance 0.0105 | both edges hard; live | none | in code | black between track and rim |
-| Light in the ring | white light with a trace of the palette's blue, in a clear channel | a live conic of 8 stops, from the dark at 40.5 degrees through the foot to a cut at the front, 0.75 there | `light_speed.png` and `light_compact.png`: the channel lit evenly all round, multiplied onto the live light. No ramp is baked in: a bevel moves light only along the radius, so one picture is right at every reading | in code; the picture passed Asset check | no curve in it that reads as a scratch; the head is the brightest spot of the dial |
+| Light in the ring | white light with a trace of the palette's blue, in a clear channel | a live conic of 8 stops, from the dark at 40.5 degrees through the foot to a cut at the front, 0.75 there | the coverage of `dial_speed.png`, `dial_rev.png` and `dial_compact.png`: what the channel, lit evenly all round, keeps back of the live light under the picture. No ramp is baked in: a bevel moves light only along the radius, so one picture is right at every reading | in code; the picture passed Asset check | no curve in it that reads as a scratch; the head is the brightest spot of the dial |
 | Ticks, comb, numerals | flat ink, black on lit; white on dark, at a constant 0.45 or more | `TickRing` (speed 111 ticks, long every 5; a comb of 111 fine ones inside) and `TextStyle::paint`, all with the conic hard stop | none | in code | the numeral at the head has two inks |
 | Accent ring | thin ring of the palette's blue, 115 to 120 px: the only full colour in the dial | ends at the same angle as the band; closes round the gear in violet at the shift point | none | in code | a second, colour reading of the value |
 | Foot gauge | the lowest 82 degrees of the ring at the rim: fuel on the speed dial | a lit part on a dark track, its value in the foot | none | in code | reads as part of the dial |
@@ -52,7 +52,7 @@ As in `motion.rs`, which has no `Painter`; every mover is tested at 60, 120 and 
 | Brake lamps of the car | `brake` | full on the first frame, off with 25 ms | rendered pass, added |
 | Light under each tyre | `g_lat`, `g_long` | weight transfer of a rigid car (RESEARCH.md 10.8) | glow inside the card |
 | Card and island against the dials | `g_lat`, `g_long` | token `parallax`, 2 and 4 px per g; the dials hold still | position |
-| Studio light on glass, metal and car | `g_lat` | `VirtualLight`; metal and car cross-fade three rendered lights in linear light | live glass, three plates |
+| Studio light on glass, metal and car | `g_lat` | `VirtualLight`; metal and car cross-fade three rendered lights in linear light | live glass; the metal's three lights in one picture per dial (the kit's `Relight`), the car's in three |
 | Top-speed mark | the highest speed since the dash came up | the exact value, upwards only | a light mark on the speed scale |
 
 ## Reuse
