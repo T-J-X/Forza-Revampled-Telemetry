@@ -11,6 +11,7 @@
 //!
 //! It also renders the kit scrim alone at 0/50/100% over black into `Scrim/OemScrim_<pct>pct.png`
 //! (replacing the v1 tiny-skia scrim renders).
+use super::save::{self, Saver};
 use super::states::STATES;
 use super::{Result, DT, H, MAX_GLYPH_PASSES, W};
 use fh6_clusters::registry;
@@ -22,6 +23,7 @@ use fh6_kit::{Family, FrameInput, Kit, Layout, Logo, Palette, SignalSmoother, To
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
 
 /// Scrim opacities reviewed.
 pub const OPACITIES: [i32; 3] = [0, 50, 100];
@@ -73,6 +75,7 @@ struct Ctx<'a> {
     assets: Option<&'a Path>,
     /// The logo zone of every cluster drawn.
     logo: &'a Logo,
+    saver: Saver,
 }
 
 impl Ctx<'_> {
@@ -174,12 +177,14 @@ pub fn scrims(gpu: &GpuContext, kit: &mut Kit, tokens: &Tokens, assets: Option<&
         target: &target,
         assets,
         logo: &no_logo,
+        saver: Saver::new()?,
     };
     for pct in OPACITIES {
         let img = ctx.frame(&config(pct, 0.0, 1.0), None, 0)?;
-        img.over([0, 0, 0])
-            .save_png(&out.join(format!("Scrim/OemScrim_{pct}pct.png")))?;
+        let path = out.join(format!("Scrim/OemScrim_{pct}pct.png"));
+        ctx.saver.save(move || save::png(&img.over([0, 0, 0]), &path))?;
     }
+    ctx.saver.finish()?;
     Ok(())
 }
 
@@ -188,7 +193,7 @@ pub fn scrims(gpu: &GpuContext, kit: &mut Kit, tokens: &Tokens, assets: Option<&
 fn shoot(
     ctx: &mut Ctx<'_>,
     dir: &Path,
-    bg: &RgbaImage,
+    bg: &Arc<RgbaImage>,
     cfg: &AppConfig,
     theme: ClusterTheme,
     stem: &str,
@@ -197,19 +202,23 @@ fn shoot(
     cards: &mut String,
 ) -> Result<()> {
     let overlay = ctx.frame(cfg, Some(theme), frames)?;
-    let shown = composite(&overlay, bg);
-    shown.save_png(&dir.join(format!("{stem}.png")))?;
     let layout = Layout::from_config(cfg, ctx.tokens, View::Cockpit, (W, H));
     let origin = layout.to_target(fh6_kit::vec2(0.0, -75.0));
     let (cx, cy) = (origin.x.max(0.0) as u32, origin.y.max(0.0) as u32);
-    let crop = shown.crop(
-        cx.saturating_sub(1000),
-        cy.saturating_sub(620).min(H - 1125),
-        2000,
-        1125,
-    );
-    crop.save_png(&dir.join(format!("{stem}_crop.png")))?;
-    crop.downsample(2).save_png(&dir.join(format!("{stem}_thumb.png")))?;
+    let bg = Arc::clone(bg);
+    let [full, crop_path, thumb] = ["", "_crop", "_thumb"].map(|part| dir.join(format!("{stem}{part}.png")));
+    ctx.saver.save(move || {
+        let shown = composite(&overlay, &bg);
+        save::png(&shown, &full)?;
+        let crop = shown.crop(
+            cx.saturating_sub(1000),
+            cy.saturating_sub(620).min(H - 1125),
+            2000,
+            1125,
+        );
+        save::png(&crop, &crop_path)?;
+        save::png(&crop.downsample(2), &thumb)
+    })?;
     let _ = write!(
         cards,
         "<figure><a href=\"{stem}.png\"><img src=\"{stem}_thumb.png\" alt=\"{stem}\"></a>\
@@ -230,8 +239,8 @@ pub fn run(
     frames: u32,
     logo: &Logo,
 ) -> Result<()> {
-    let bg = background(root, "cockpit_with_wheel.jpg")?;
-    let low_seat = background(root, "target_wide_cockpit_fov.jpg")?;
+    let bg = Arc::new(background(root, "cockpit_with_wheel.jpg")?);
+    let low_seat = Arc::new(background(root, "target_wide_cockpit_fov.jpg")?);
     let dir = out.join("fit");
     fs::create_dir_all(&dir)?;
     let target = Offscreen::new(&gpu.device, W, H);
@@ -242,6 +251,7 @@ pub fn run(
         target: &target,
         assets,
         logo,
+        saver: Saver::new()?,
     };
     let mut cards = String::new();
     for (name, theme, scale) in CLUSTERS {
@@ -274,6 +284,7 @@ pub fn run(
             &mut cards,
         )?;
     }
+    ctx.saver.finish()?;
     let html = format!(
         "<!doctype html><html><head><meta charset=\"utf-8\"><title>FH6 cockpit fit</title>\
          <style>body{{background:#000;color:#ddd;font:14px Bahnschrift,sans-serif;padding:24px}}\

@@ -138,7 +138,8 @@ impl RgbaImage {
         let mut w = enc.write_header().map_err(|e| TestingError::Png(e.to_string()))?;
         w.write_image_data(&self.pixels)
             .map_err(|e| TestingError::Png(e.to_string()))?;
-        Ok(())
+        // Flushes too: dropping the writer would hide an error in the last bytes.
+        w.finish().map_err(|e| TestingError::Png(e.to_string()))
     }
 
     /// Reads an RGBA8 PNG written by [`RgbaImage::save_png`].

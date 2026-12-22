@@ -19,6 +19,7 @@
 //!   as a looping reel, every state, the measured badges and the GPU p50/p99.
 use crate::fit::{background, composite};
 use crate::gallery::Badges;
+use crate::save::{self, Saver};
 use crate::{Result, DT, H, MAX_GLYPH_PASSES, THUMB_FACTOR, W};
 use fh6_clusters::catalog::{self, CatalogEntry};
 use fh6_clusters::registry;
@@ -34,6 +35,7 @@ use fh6_kit::{Cluster, FrameStats, Kit, Layout, Logo, Palette, Tokens, View};
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Instant;
 
 /// Frames timed once the picture is complete; the GPU time reported is their median, so a
@@ -205,7 +207,8 @@ pub fn run(
     let palette = Palette::family(tokens, entry.family.key());
     kit.set_palette(palette);
     let fonts = kit.font_choice(None);
-    let photo = background(root, "cockpit_with_wheel.jpg").ok();
+    let photo = background(root, "cockpit_with_wheel.jpg").ok().map(Arc::new);
+    let saver = Saver::new()?;
     let mut sh = Shooter {
         gpu,
         kit,
@@ -262,14 +265,17 @@ pub fn run(
             }
             let shot = sh.render(&layout, |p| cluster.draw(p, &layout))?;
             let stem = format!("{prefix}{}{}", if in_race { "race_" } else { "" }, state.name);
-            let shown = shot.img.over([0, 0, 0]);
-            shown.save_png(&dir.join(format!("{stem}.png")))?;
-            shown
-                .downsample(THUMB_FACTOR)
-                .save_png(&dir.join("_thumbs").join(format!("{stem}.png")))?;
-            shown
-                .crop(crop.0, crop.1, crop.2, crop.3)
-                .save_png(&dir.join(format!("{stem}_crop.png")))?;
+            let figure = figure_pixels(cat, cluster.as_ref(), &layout);
+            let badges = Badges::compute(&shot.img, &palette, tokens, &shot.stats, shot.gpu_ms, figure);
+            let full = dir.join(format!("{stem}.png"));
+            let thumb = dir.join("_thumbs").join(format!("{stem}.png"));
+            let crop_path = dir.join(format!("{stem}_crop.png"));
+            saver.save(move || {
+                let shown = shot.img.over([0, 0, 0]);
+                save::png(&shown, &full)?;
+                save::png(&shown.downsample(THUMB_FACTOR), &thumb)?;
+                save::png(&shown.crop(crop.0, crop.1, crop.2, crop.3), &crop_path)
+            })?;
             let mut cockpit = None;
             if let (View::Cockpit, Some(bg)) = (view, photo.as_ref()) {
                 // The driver's view: OEM scrim at 100% and the wash under the cluster.
@@ -281,15 +287,15 @@ pub fn run(
                     cluster.draw(p, &layout);
                 })?;
                 let file = format!("{stem}_cockpit.png");
-                let shown = composite(&over.img, bg);
-                shown.save_png(&dir.join(&file))?;
-                shown
-                    .downsample(THUMB_FACTOR)
-                    .save_png(&dir.join("_thumbs").join(&file))?;
+                let (full, thumb) = (dir.join(&file), dir.join("_thumbs").join(&file));
+                let bg = Arc::clone(bg);
+                saver.save(move || {
+                    let shown = composite(&over.img, &bg);
+                    save::png(&shown, &full)?;
+                    save::png(&shown.downsample(THUMB_FACTOR), &thumb)
+                })?;
                 cockpit = Some(file);
             }
-            let figure = figure_pixels(cat, cluster.as_ref(), &layout);
-            let badges = Badges::compute(&shot.img, &palette, tokens, &shot.stats, shot.gpu_ms, figure);
             println!(
                 "  {stem:<24} {:>6.3} ms GPU  {:>3} draws  {:>4} instances  ({:.1} s)",
                 shot.gpu_ms.unwrap_or(f64::NAN),
@@ -337,10 +343,11 @@ pub fn run(
         if let Some(ms) = shot.gpu_ms {
             gpu_times.push(ms);
         }
-        shot.img
-            .over([0, 0, 0])
-            .crop(crop.0, crop.1, crop.2, crop.3)
-            .save_png(&dir.join("sequence").join(format!("frame_{i:02}.png")))?;
+        let path = dir.join("sequence").join(format!("frame_{i:02}.png"));
+        saver.save(move || {
+            let shown = shot.img.over([0, 0, 0]);
+            save::png(&shown.crop(crop.0, crop.1, crop.2, crop.3), &path)
+        })?;
     }
     // The held rev-limiter sequence (spec S7), for the flash audit over a held shift and a
     // limiter hold of more than 21 frames. Not part of the GPU percentiles of the main sequence.
@@ -350,11 +357,13 @@ pub fn run(
     for i in 0..HELD_SEQUENCE_FRAMES {
         driver.step(cluster.as_mut(), &held_sequence_frame(i, max_rpm), &ctx, SEQUENCE_DT);
         let shot = sh.render(&layout, |p| cluster.draw(p, &layout))?;
-        shot.img
-            .over([0, 0, 0])
-            .crop(crop.0, crop.1, crop.2, crop.3)
-            .save_png(&dir.join("held_sequence").join(format!("frame_{i:02}.png")))?;
+        let path = dir.join("held_sequence").join(format!("frame_{i:02}.png"));
+        saver.save(move || {
+            let shown = shot.img.over([0, 0, 0]);
+            save::png(&shown.crop(crop.0, crop.1, crop.2, crop.3), &path)
+        })?;
     }
+    saver.finish()?;
     println!("  held sequence: {HELD_SEQUENCE_FRAMES} frames (EngineMaxRpm {max_rpm:.0})");
     gpu_times.sort_by(f64::total_cmp);
     let p50 = percentile(&gpu_times, 0.5);
