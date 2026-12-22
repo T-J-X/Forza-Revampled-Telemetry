@@ -6,10 +6,15 @@
 //!   standing on the dash-top lip, satin black plastic with a satin dark-grey bezel ring, seen
 //!   from a little above as the driver sees them (Blender). The face bores are cut out (holdout),
 //!   so the kit's faces, print and needles show through; the lip fades out at both ends.
-//! - `pod_hub_<light>.png`: the matte black needle hub dome, diameter 38 (about 0.27 of the face, RESEARCH P6) (Blender).
+//! - `pod_hub_<light>.png`: the matte black needle hub dome, diameter 20 (Blender). The needle
+//!   draws over it.
 //! - `face_grain.png`: the matte paint of the pod faces, a seamless grey modulation (ComfyUI,
 //!   SDXL + 4x-UltraSharp, a macro of moulded matte black plastic). The same macro, as a
 //!   1024 px grain, is the Blender cowls' and lip's roughness spread and micro bump.
+//!
+//! These are the parts of v5.1, kept as a record. Measured on ref_01 the hub is 0.31 of the face
+//! and the hoods end near 2:35 and 9:30 (Lead · Design, 2026-12-22), so both change after board
+//! R5; do not ship these shapes.
 //!
 //! The dash draws the faces, the print, the needles and every live part with the kit, the
 //! pre-build crystal over the needles, and these parts on top; each has a procedural fallback
@@ -134,7 +139,7 @@ def visor(name, rb, thick, a0, a1, zb, zf0, zf1, curl=0.0, segs=96):
         a = math.radians(a0 + (a1 - a0) * t)
         s = math.sin(math.pi * t)
         zf = zf0 + (zf1 - zf0) * (s ** 1.3)
-        r_out = rb + thick * (s ** 0.6)
+        r_out = rb + thick * (s ** 1.2)
         r_lip = ri - curl * (s ** 1.5)
         c, si = math.cos(a), math.sin(a)
         rings.append([
@@ -200,7 +205,7 @@ if KIND == 'binnacle':
     cowl = lathe('cowl', prof, 192, zone)
     for m in (BODY, BEZEL, BORE):
         cowl.data.materials.append(m)
-    brow = visor('visor', 82.1, 8.0, -14.0, 194.0, -6.0, 12.0, 64.0, curl=6.0)
+    brow = visor('visor', 82.1, 12.0, -40.0, 220.0, -6.0, 12.0, 88.0, curl=12.0)
     brow.data.materials.append(BODY)
     hole = holdout_disc('bore_holdout', 71.5, -1.0)
     for i, x in enumerate(ARGS['pods']):
@@ -217,7 +222,7 @@ if KIND == 'binnacle':
     parts.append(lip)
 else:
     CAP = satin('hub_cap', (0.010, 0.006, 0.007), 0.60)
-    prof = [(0.0, 9.0), (5.0, 8.8), (10.0, 8.0), (14.0, 6.6), (17.0, 4.6), (18.6, 2.4), (19.0, 0.8), (19.0, -1.0)]
+    prof = [(0.0, 5.0), (3.0, 4.8), (5.5, 4.2), (7.5, 3.2), (9.0, 1.9), (9.8, 0.8), (10.0, -1.0)]
     cap = lathe('cap', prof, 96, lambda r, z: 0)
     cap.data.materials.append(CAP)
     parts.append(cap)
@@ -249,7 +254,11 @@ const CEILING: f32 = 0.33;
 /// compressed toward [`CEILING`], keeping each pixel's hue (straight alpha, sRGB-encoded).
 fn roll_off_highlights(im: &mut Img) {
     for px in im.data.chunks_exact_mut(4) {
-        let lin = [img::srgb_decode(px[0]), img::srgb_decode(px[1]), img::srgb_decode(px[2])];
+        let lin = [
+            img::srgb_decode(px[0]),
+            img::srgb_decode(px[1]),
+            img::srgb_decode(px[2]),
+        ];
         let l = img::luma(px[0], px[1], px[2]);
         if l <= KNEE {
             continue;
@@ -381,8 +390,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let lights = [("l135", -135), ("l160", -160), ("l110", -110)];
     // (stem, kind, width, height): spans in board px around the part's centre.
     let parts = [
-        ("pod_binnacle", "binnacle", 2.0 * LIP_HALF + 20.0, 220.0_f32),
-        ("pod_hub", "hub", 40.0, 40.0),
+        ("pod_binnacle", "binnacle", 2.0 * LIP_HALF + 20.0, 240.0_f32),
+        ("pod_hub", "hub", 22.0, 22.0),
     ];
     for (stem, kind, w, h) in parts {
         let out = scratch.join(stem);
