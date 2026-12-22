@@ -13,6 +13,7 @@
 //! (replacing the v1 tiny-skia scrim renders).
 use super::states::STATES;
 use super::{Result, DT, H, MAX_GLYPH_PASSES, W};
+use fh6_clusters::binnacle;
 use fh6_clusters::registry;
 use fh6_core::{AppConfig, ClusterTheme, FitView, GaugeShape, ScrimFit, ScrimStyle};
 use fh6_gpu::GpuContext;
@@ -87,12 +88,19 @@ struct Ctx<'a> {
 impl Ctx<'_> {
     /// One kit frame: scrim + wash, then (optionally) a kit cluster warmed up on `state`.
     fn frame(&mut self, cfg: &AppConfig, cluster: Option<ClusterTheme>, frames: u32) -> Result<RgbaImage> {
-        let base = Layout::from_config(cfg, self.tokens, View::Cockpit, (W, H));
+        let own = Layout::from_config(cfg, self.tokens, View::Cockpit, (W, H));
+        // Set into the car's binnacle where the app would; housing r2 has its own places.
+        let placed = match cluster {
+            Some(theme) if self.r2.is_none() => binnacle::place(theme, cfg, own),
+            _ => binnacle::Placed::at(own),
+        };
+        let base = placed.layout;
         let layout = match self.r2 {
             Some(r) if !r.column => Layout::centered(r.placed.anchor, r.placed.scale, (W, H)),
             _ => base,
         };
-        let mut fit = scrim::pinned(ScrimFit::from_config(cfg, FitView::Cockpit), &base);
+        let fit = ScrimFit::from_config(cfg, FitView::Cockpit).holding(placed.plate_foot);
+        let mut fit = scrim::pinned(fit, &base);
         if let Some(r) = self.r2.filter(|r| !r.column) {
             // Reference px map 1:1 to the target through the dash's own layout.
             fit.cluster_origin = (r.placed.anchor.x, r.placed.anchor.y);
@@ -134,12 +142,16 @@ impl Ctx<'_> {
                 t += DT;
             }
         }
-        // The wheel-void pool under the cluster, as the overlay draws it (carbon plates only;
-        // the housed Retro dashes cap it).
+        // The wheel-void pool under the cluster, as the overlay draws it (carbon plates only; the
+        // housed Retro dashes cap it, and a dash set into the binnacle has none).
         let housed = cluster
             .and_then(fh6_clusters::catalog::entry)
             .is_some_and(|e| e.category == fh6_clusters::catalog::Category::Retro);
-        let cap = if housed { scrim::POOL_HOUSED_CAP } else { 1.0 };
+        let cap = match (placed.seat.is_some(), housed) {
+            (true, _) => 0.0,
+            (false, true) => scrim::POOL_HOUSED_CAP,
+            (false, false) => 1.0,
+        };
         // Without a cluster there is no wheel-void pool, but a car with no fit keeps its cover.
         let pools = if built.is_some() {
             scrim::pools(&fit, &layout, cap)
@@ -173,6 +185,9 @@ impl Ctx<'_> {
                     None => {
                         scrim::draw_scrim_with(&mut p, &fit, look);
                         scrim::draw_wash(&mut p, &fit, wash);
+                        if let Some(seat) = placed.seat.as_ref() {
+                            scrim::draw_seat(&mut p, seat, look);
+                        }
                         if let Some(c) = built.as_ref() {
                             c.draw(&mut p, &layout);
                         }
@@ -1059,12 +1074,13 @@ fn plate_crop(hug: &fh6_core::Stencil, fill: &fh6_core::Stencil) -> Option<(u32,
 /// `{"name", "backdrop", "hug", "fill", "dashes"}`, the stencils in 4K reference px as in
 /// `car_profiles.json`): the stock binnacle, the black cover of a car with no fit, the plate the
 /// calibration learns, and the frosted plate filling the binnacle (fill) and cut to the car's dials
-/// (hug), with its light at rest and swung, alone and under the car's dashes at today's size and
-/// place (`"dashes": true` for the study's three, a list of dash names for
-/// those, absent or `false` for none) →
-/// `plate-study/<car>/<option>_<dash>.png`, plus the overlay alone (premultiplied) as
-/// `ov_<option>.png` and each dash alone as `mask_<dash>.png` for measuring. A car with the
-/// dashes is cropped to [`STUDY_CROP`], one without to [`plate_crop`]; `crop.txt` says which.
+/// (hug), with its light at rest and swung, alone and under the car's dashes, each where the app
+/// puts it: set into the binnacle where it reads at that size, else at its own size and place
+/// (`"dashes": true` for the study's three, a list of dash names for those, absent or `false` for
+/// none) → `plate-study/<car>/<option>_<dash>.png`, plus the overlay alone (premultiplied) as
+/// `ov_<option>.png` and each dash alone at its own size and place as `mask_<dash>.png` for
+/// measuring. A car with the dashes is cropped to [`STUDY_CROP`], one without to [`plate_crop`];
+/// `crop.txt` says which.
 pub fn plate_study(
     gpu: &GpuContext,
     kit: &mut Kit,
@@ -1103,8 +1119,8 @@ pub fn plate_study(
         let world = super::osd::attach_world(gpu, ctx.kit, &bg);
         let dir = out.join("plate-study").join(name);
         fs::create_dir_all(&dir)?;
-        // Only a car whose backdrop has the game's framing is shown with the dashes (at today's
-        // size and place); a press photo of the cabin gets its plates alone. `"dashes": true`
+        // Only a car whose backdrop has the game's framing is shown with the dashes; a press
+        // photo of the cabin gets its plates alone. `"dashes": true`
         // shows the study's three; a list of names shows those (the fit board's shipped dashes).
         let listed: Vec<ClusterTheme> = match &car["dashes"] {
             serde_json::Value::Array(names) => names

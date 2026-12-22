@@ -214,6 +214,18 @@ pub struct Placed {
     pub plate_foot: f32,
 }
 
+impl Placed {
+    /// A dash at its own placement, `own`.
+    #[must_use]
+    pub fn at(own: Layout) -> Self {
+        Self {
+            layout: own,
+            seat: None,
+            plate_foot: 0.0,
+        }
+    }
+}
+
 /// Where `theme` is drawn under `cfg`: set into the car's own binnacle in the cockpit of a car with
 /// a fit and room for the dash's figures, else at `own` (`Layout::from_config`).
 #[must_use]
@@ -226,14 +238,10 @@ pub fn place(theme: ClusterTheme, cfg: &AppConfig, own: Layout) -> Placed {
             plate_foot: layout.plate_foot(&row.face),
         })
     });
-    set_in.unwrap_or(Placed {
-        layout: own,
-        seat: None,
-        plate_foot: 0.0,
-    })
+    set_in.unwrap_or(Placed::at(own))
 }
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use fh6_core::binnacle::{CARBON_PX, GLASS_CLEAR_PX};
@@ -380,7 +388,7 @@ mod tests {
         let bare = AppConfig::default();
         let own = Layout::from_config(&bare, &tokens, View::Cockpit, (3840, 2160));
         let placed = place(ClusterTheme::LiquidGlass, &bare, own);
-        assert!(placed.layout == own && placed.seat.is_none() && placed.plate_foot == 0.0);
+        assert_eq!(placed, Placed::at(own));
         let own = Layout::from_config(&cfg, &tokens, View::Cockpit, (3840, 2160));
         assert!(place(ClusterTheme::Gt7HoodPro, &cfg, own).seat.is_none());
     }

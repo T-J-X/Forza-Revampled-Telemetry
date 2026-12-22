@@ -13,6 +13,7 @@ use fh6_kit::logo::{self, CarLogo, LogoIndex, LogoStyle};
 use fh6_kit::math::{vec3, Mat4};
 use fh6_kit::mesh::{MeshData, MeshDraw, MeshShading};
 use fh6_kit::perspective::Camera25;
+use fh6_kit::scrim::{draw_seat, PlateLook, Seat, Stand};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
 use fh6_kit::{
     deg, vec2, Affine, Cap, Color, Glass, Glow, Gradient, ImagePaint, Kit, LayerOptions, Layout, Logo, LogoZone,
@@ -712,6 +713,51 @@ fn a_relit_image_follows_the_key_and_its_pool() {
     let (middle, corner) = (at(&lit, Vec2::ZERO)[1], at(&lit, vec2(390.0, 190.0))[1]);
     assert!(middle.abs_diff(100) <= 1, "the middle of the pool: {middle}");
     assert!(corner.abs_diff(50) <= 1, "away from it: {corner}");
+}
+
+/// What a dash stands on in the car's binnacle: black glass (off pixels) whose ground edge is
+/// bright towards the key and dark away from it, and, round a dash's own case, a dark gap.
+#[test]
+fn a_dash_stands_on_black_glass_or_in_the_shadow_of_its_case() {
+    let (ctx, mut kit) = setup();
+    let carbon = Rect::from_center_size(Vec2::ZERO, vec2(1900.0, 1060.0));
+    let mut shown = |name: &str, stand: Stand, swing: f32| {
+        // Two local units per 4K px, so the 3 px edge covers 3 px of this small target.
+        let seat = Seat { stand, px: 2.0 };
+        render_named(&mut kit, &ctx, name, |p| {
+            p.fill(&Shape::rect(carbon), Color::linear(0.2, 0.2, 0.2, 1.0));
+            draw_seat(p, &seat, PlateLook::DEFAULT.swung(swing));
+        })
+    };
+    let marks = Rect::from_points(vec2(-400.0, -150.0), vec2(400.0, 150.0));
+    let pane = shown("seat_pane", Stand::Pane(marks), 0.0);
+    assert_eq!(at(&pane, Vec2::ZERO), [0, 0, 0, 255], "an off pixel");
+    // The middle of the edge on each side: 24 units outside the marks, 6 wide.
+    let edge = |img: &RgbaImage, x: f32, y: f32| at(img, vec2(x, y))[1];
+    let (top, foot) = (edge(&pane, -200.0, -171.0), edge(&pane, 200.0, 171.0));
+    let (left, right) = (edge(&pane, -421.0, -60.0), edge(&pane, 421.0, 60.0));
+    assert!(top > 2 * foot && left > 2 * right, "{top} {foot}, {left} {right}");
+    assert!((60..=125).contains(&top) && foot <= 60, "{top} {foot}");
+    let grey = at(&pane, vec2(-800.0, -400.0))[1];
+    assert!(edge(&pane, 0.0, 190.0) < grey / 2, "its shadow on the carbon");
+    // The key's swing moves the light along the edge.
+    let (l, r) = (
+        shown("seat_left", Stand::Pane(marks), -1.0),
+        shown("seat_right", Stand::Pane(marks), 1.0),
+    );
+    assert!(edge(&l, -421.0, 60.0) > edge(&r, -421.0, 60.0), "from the left");
+    assert!(edge(&r, 200.0, -171.0) > edge(&l, 200.0, -171.0), "from the top");
+
+    const DIALS: [(Vec2, f32); 2] = [(vec2(-250.0, 0.0), 200.0), (vec2(250.0, 0.0), 200.0)];
+    let dials = shown("seat_dials", Stand::Dials(&DIALS), 0.0);
+    for (centre, _) in DIALS {
+        assert_eq!(at(&dials, centre), [0, 0, 0, 255], "each dial on glass");
+    }
+    assert_eq!(at(&dials, vec2(-460.0, -210.0))[1], grey, "none in the corners");
+
+    let case = shown("seat_case", Stand::Case(Shape::round_rect(marks, 40.0)), 0.0);
+    let (gap, near) = (edge(&case, 0.0, 152.0), edge(&case, 0.0, 170.0));
+    assert!(gap < 40 && gap < near && near < grey, "{gap} {near} {grey}");
 }
 
 /// The brand logo path the app takes on a car change: the index names the car's brand, its dial
