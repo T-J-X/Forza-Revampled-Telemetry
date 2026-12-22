@@ -33,6 +33,25 @@ Renders r1 (`renders\2026-12-16_first\`) and r2 (`renders\2026-12-16_r2\`) were 
 
 **TJX's rejection patterns** to check on named crops: (a) nothing like the real car's display; (b) faint textures on vector shapes, materials that show only at 2×; (c) one slab with blobs stuck on, or a backing panel the real display does not have; (d) flat modern widgets instead of the "2027 future" bar; (e) murky, tinted or frosted glass.
 
+## Changed expectations for render r4 (board R8.2, written 2026-12-22 15:10 UTC, before r4 was drawn)
+
+The no-go on r3 changed the look, so these lines of the inventory change with the board. Every other line stays as frozen. Pictures of the new code were opened while building, with small preview plates; r4 is the first `preview-export` with the final plates.
+
+| # | New reference | Tolerance | Why |
+|---|---|---|---|
+| F2 | a broad ring of light, 132 to 204 px, from the dark at the scale's end through the foot to a one-pixel cut at the value; no needle, no head dot, no glow | edges within 6 px of 0.58 R and 0.95 R; cut at most 2 px | measured on ref 01; r3's 16 px arcs read as "app progress rings" |
+| F5 | numerals on the ring: white ahead of the light, black in it, the one at the front split; caps 18.5 (speed) and 23 (revs) | exact | ref 01; the real speed scale is as small, so the family's 22 px label floor does not hold for it. The passed ones stay dark (Lead · Design, 2026-12-22 11:19 UTC) |
+| F6 | speed 0 to 220, a numeral every 20 mph, a long tick every 10, a tick every 2 | exact | counted on ref 01 |
+| F7 | revs 0 to 9 (x1000) on an 8,700 rpm engine, a long tick every 500, a tick every 100; the zone from the shift point to the limiter in violet | exact | counted on ref 01; the scale ends at the first numeral at or over the car's limiter |
+| F8 | the card: the car from above, a temperature and a light under each tyre, the G figure | no G dot, no notices | board R8 |
+| F9 | the gear in the tach's centre at cap 124, on one baseline with the speed at cap 80; the driven wheels under it | baselines within 1 px | the real display sets both on one line |
+| F10 | the fuel arc inside the speed dial's rim with its value in the foot, or the trip there | present | r3's arc hung outside the dial without a figure |
+| F11 | the scales' light white; primary only in the two accent rings and the island's build-up; the family's violet from the shift point on; orange only for hot tyres | as frozen | the real display's light is white, its only colour the thin ring |
+| F12 | the island: one bar of light in one capsule, 184 px at rest, 800 px at the shift point; on the limiter the bar at half its level and only the 36 x 14 px centre piece strobes; no neck | width ±8 px | r3's ten seats read as beads and its neck as a coat hanger; Lead · Design on R8 |
+| F13 | clear sapphire n 1.768: two crystals of radius 220.6, the card, the island, each with a cut edge (3, 15 and 10 px) | no tint or frost | r3's lenses read as outlines |
+
+**Rank order now:** 1 the gear and the island's light; 2 the speed; 3 the two bands of light and their fronts; 4 the card and the figures in the dials' feet; 5 ticks, numerals, metal, glass edges, logo. **Key frames now:** as frozen, but the centre piece strobes at 10 Hz in the limiter hold (frames 30 to 41), lit on its first frame.
+
 ## Direction check (render r3, 2026-12-22): no-go on this look
 
 **Decision: no-go. The layout, the data and the island stay; the look goes back to a new Penpot board (R8), then a new direction check.** The cold reviewer did not recognise the display (V13), nothing on the dash reads as a real material (V17, AHP4), light leaves the envelope (V20), and the GPU is over budget on the limiter. Evidence is in `D:\FH6\dashes\carplay_island\renders\2026-12-16_r3\CarplayIsland\review\` (`dc2\` for the second batch).

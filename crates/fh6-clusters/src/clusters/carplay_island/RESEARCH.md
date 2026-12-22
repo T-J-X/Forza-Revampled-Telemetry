@@ -329,7 +329,7 @@ Board round 3 (`07 · CarplayIsland`, ids in `README.md`) follows the real clust
 - Round 6 (2026-12-08): units are part of their readouts (the speed's "MPH" in the readout colour under the digits; the rpm unit only in the "RPM 4,300" readout, so the tach scale 0 to 8 carries no separate "×1000" label); the limiter bar's core is white at full opacity; the top-speed toast is white Titillium 700 at 28 px.
 - Round 6.1 (2026-12-09): the toast is in sentence case, "New top speed · 118 mph", 700 at 32 px, as Apple's own notices are. The board passed orch-reviewers. The glance gate for a line of text is the glyph box plus about a third of the cap height of margin on every side, at least 5% ground. A box cut to the glyphs measures blurred letter against blurred counter.
 
-### 10.7 Board R8.1: what it keeps, adds and drops (2026-12-22)
+### 10.7 Boards R8.1 and R8.2: what they keep, add and drop (2026-12-22)
 
 Render r3 followed board R7 and was refused at the direction check: a reviewer who had not seen the dash before could not name the display, and nothing on it read as a real material. Board R8 went back to Apple's photo of the tyre-pressure page (`D:\FH6\dashes\carplay_island\references\Apple-CarPlay-Ultra-cluster-TPMS_big_2x.jpg`), and R8.1 passed R0.
 
@@ -365,7 +365,7 @@ It is a picture of the G and never a figure: a real car also rolls, pitches and 
 | Constant | Value | Where it comes from |
 |---|---|---|
 | Fronts of the light | the tokens' `ribbon` spring | `data/design_tokens.json`; the rev front also follows the rpm rate, so it does not trail a pull |
-| Rest on the peak of a limiter bounce | 0.1 s, then it sinks at 400 rpm/s; a bounce is at most 200 rpm or 4 % of the limiter | our reading of a 3 % bounce at 8 Hz (rev-limiter spec, RL13): one period is 0.125 s |
+| Rest on the peak of a limiter bounce | the kit's: a bounce is up to 10 % of the limiter deep, and the look holds for 0.5 s after the last limiter frame | `Signals::light_rpm`, `BOUNCE_DEPTH`, `LIMITER_HOLD_S`; tested at 3, 5 and 8 % and 8 Hz (rev-limiter spec, RL13) |
 | No rpm rate after a gear change | 0.15 s | `Signals` averages the rate over the change, so it still holds the old gear's drop |
 | The island's glass closes | critically damped, 14 rad/s: within 5 % after 4.744 ÷ 14 = 0.339 s | section 4 |
 | Brake lamps | full on the first frame, off with a time constant of 25 ms | tokens `shiftLights`: at most 50 ms |
@@ -377,7 +377,9 @@ It is a picture of the G and never a figure: a real car also rolls, pitches and 
 | Decision | Where it comes from |
 |---|---|
 | Numerals the light has passed are black, those ahead of it white, and the one at the edge is split | Apple's own picture (`ref_01`): both dials read so, black down to the 0. Lead · Design, 2026-12-22 11:19: "the numerals the light has passed stay dark", and the 2.5:1 line of the blur test does not apply to them. At full size they read 2.8:1 at the 0 and more towards the front |
-| The front of the light at 0.75 at most, and constant | Lead · Design on board R8, 2026-12-22: it copies a photographed display, so it may pass the 0.20 cap for still light and the 0.50 of RL18 |
+| The light starts in the dark at the scale's end (40.5°), runs through the foot and past the 0, and ends in a cut of one pixel, without a glow. Between the two it rises by even steps of the display's own encoding | measured on three of Apple's pictures, relative luminance by angle round the dial. At 4,400 to 4,520 rpm, front near 287°: .010 at 45°, .057 at 90°, .154 at 135°, .314 at 180°, .546 at 225°, .749 at 255°, .982 at 285°; the unlit track .009. The law meets every one of them within 0.02 of the rise |
+| The whole light is dimmer near the 0: a fifth of its rise at the 0, all of it from half the scale on | the same pictures. At a standstill .009 at 45°, .028 at 90°, .054 at 130° and dark behind the 0 mark; at 60 mph, front near 210°, .111 at 90°, .263 at 135°, .615 at 195° (the law gives .06, .21 and .62 of full there, against .09, .27 and .63) |
+| Our front stops at 0.75 where Apple's reaches .98: at 0.75 at most, and constant | Lead · Design on board R8, 2026-12-22: it copies a photographed display, so it may pass the 0.20 cap for still light and the 0.50 of RL18 |
 | The light, the white marks and the labels follow the driver's Face light, each at its own level through `face_light::print`; the figures, the rings, the line at the front and the island never do | the same ruling ("Face light dims it"); `common::face_light` |
 | Metal and car at 0.195 (95th percentile) and 0.35 (highlights) at most | the same levels as Face light's Dark, so they are the same in all three choices |
 | The trip is the shared trip computer's | `Signals::trip`: a dash is built again on every camera change. The mark at the top speed is the dash's own, so it starts again with the camera |

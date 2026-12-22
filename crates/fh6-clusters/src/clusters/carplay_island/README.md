@@ -2,11 +2,11 @@
 
 Catalog row 53 · `ClusterTheme::CarplayIsland` (config value `"CarplayIsland"`) · Apple Vision category · target `inspired` · Liquid Glass family · cockpit.
 
-Status: **in build** on `claude/dash-carplay_island` (PR #144). Board R8.1 passed R0 on 2026-12-22; the code follows it; the Blender plates are next. The current step is in [TASK.md](TASK.md), the build order in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order).
+Status: **in build** on `claude/dash-carplay_island` (PR #144). Board R8.2 is in force (R8.1 passed R0 on 2026-12-22) and the code follows it; the Blender plates are next. The current step is in [TASK.md](TASK.md), the build order in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order).
 
 ## What it shows
 
-Two round dials in turned aluminium seats, with a wide band of light in each scale that ends at the value (speed left, revs right with the gear in its middle); a clear pane between them with the car from above, its tyre temperatures and the G; and the island over them, a glass capsule that opens with one bar of light towards the shift point. Fuel shows as an arc under the speed when the game sends a fuel level, and the trip distance when it does not.
+Two round dials in turned aluminium seats, with a wide band of light in each scale that rises out of the dark foot and ends in a clean cut at the value (speed left, revs right with the gear and the driven wheels in its middle); a clear pane between them with the car from above, its tyre temperatures and the G; and the island over them, a glass capsule that opens with one bar of light towards the shift point. Fuel shows as an arc under the speed when the game sends a fuel level, and the trip distance when it does not.
 
 ## Files this dash owns
 
@@ -34,7 +34,19 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster CarplayIsland --sta
 
 Page `07 · CarplayIsland` (`30cd9ce6-ec0a-8053-8009-07e1ce192195`) of the master file. Each cockpit board is the envelope at 1:1 of the 4K frame (x 1200..2640, y 1515..2075); a compact board is the 1200 × 540 box. Sources and PNGs: `D:\FH6\dashes\carplay_island\boards\<round>\`.
 
-**Current: R8.1** (R0 pass, Lead · Design, 2026-12-22; findings in `boards\R8_1_review_orch-reviewers\FINDINGS.md`).
+**Current: R8.2**, R8.1 with the light through the foot, one baseline for speed and gear and a tick every 2 mph (2026-12-22).
+
+| State | Cockpit | Compact |
+|---|---|---|
+| A idle | `8052882e-a1a2-80c6-8009-22b5438d5da9` | |
+| B cruise | `8052882e-a1a2-80c6-8009-22b543f29c48` | `8052882e-a1a2-80c6-8009-22b5459207bc` |
+| C build-up | `8052882e-a1a2-80c6-8009-22b544583a15` | `8052882e-a1a2-80c6-8009-22b545da5af5` |
+| D shift point | `8052882e-a1a2-80c6-8009-22b544aaf872` | `8052882e-a1a2-80c6-8009-22b5462bb564` |
+| E limiter | `8052882e-a1a2-80c6-8009-22b544f55844` | `8052882e-a1a2-80c6-8009-22b5467a45d8` |
+| beside Apple's display | `8052882e-a1a2-80c6-8009-22b54541de20` | |
+| in the Subaru's opening | | `8052882e-a1a2-80c6-8009-22b546cd33d9` |
+
+**R8.1** (R0 pass, Lead · Design, 2026-12-22; findings in `boards\R8_1_review_orch-reviewers\FINDINGS.md`).
 
 | State | Cockpit | Compact |
 |---|---|---|
