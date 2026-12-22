@@ -16,35 +16,39 @@
 //! pitch, so it ends on its own symmetry. Light under k petals is
 //! `B (1 − R₀)^k (1 − k (1 − T₁))` (optics.md §8, "Stacked floating pieces").
 //!
-//! Zone table (local 4K px round the cockpit anchor; y down; board v3.1, R0 yes 2026-12-16):
+//! Zone table (local 4K px round the cockpit anchor; y down; board v3.1, R0 yes 2026-12-16; the
+//! rev instrument from board v3.2):
 //!
 //! | Zone | Outline | Centre | Size | Glass (rise / edge / base) | Holds |
 //! |---|---|---|---|---|---|
-//! | Flower | N discs | d from (0, −10) | R 110 | dome 28 / whole / 10 (a shallow lens) | rank 4: the pool of light under it and the one 1000 rpm ring scale, which each dome bends, so the rings break at every petal edge |
-//! | Core | disc | (0, −10) | r 70, black 0.92 | – | the base of rank 1 |
+//! | Flower | N discs | d from (0, −10) | R 110 | dome 28 / whole / 10 (a shallow lens) | rank 4: the pool of light under it and the one 1000 rpm ring scale, bent by the petal on top (`lines`), so the rings break at every petal edge |
+//! | Core | disc | (0, −10) | r 70, black | – | the base of rank 1 |
 //! | Gear lens | disc | (0, −10) | r 80 | dome 24 / whole / 8, second layer | rank 1: the gear, cap 78 (two characters 56); under its edge the steady shift ring (r 75, 5 wide) |
-//! | Corolla | ring | (0, −10) | r 234, 10 wide | – | rank 1, the rev instrument: dark at rest, a build-up arc from 12 o'clock, the whole ring in the shift lamp at the shift point, segments that strobe on the limiter |
+//! | Corolla | ring | (0, −10) | r 234, 10 wide | – | rank 1, the rev instrument: dark at rest, a build-up arc clockwise from the crown piece, the whole ring in the shift lamp at the shift point, steady segments on the limiter; the crown piece at 12 o'clock (8°) alone strobes |
 //! | Speed dome | disc | (450, −18) | r 112 | dome 14 / whole / 6 | rank 2: tabular speed (cap 45) and its unit, under the glass |
 //! | G level | disc | (−420, −44) | r 78 | dome 26 / whole / 8 | rank 4: a bubble level over 0.5 g and 1 g rings; the value under it |
 //! | Logo zone | rect | (−420, 124) | 240 × 64 | – | rank 5: the car's logo, else the brand or the custom name |
 //!
-//! Draw order: the pool of light inside the petal discs, then the ring scale added over black and
-//! pool alike, then the petals' undersides (multiplies) and the steady shift light under every
-//! rim; the corolla; the seats of the speed and the G level, the speed, its unit and the G bubble;
-//! then one glass layer with the petals, the speed dome and the G lens; then the black core, the
-//! shift ring and the gear; then the gear lens alone in a second glass layer (at the shift point
-//! every petal rim runs through the middle, so the gear has a lens of its own); last the G value
-//! and the logo, which no glass covers.
+//! Draw order: the pool of light inside the petal discs and the petals' undersides (multiplies);
+//! the corolla; the seats of the speed and the G level, the speed, its unit and the G bubble; then
+//! one glass layer with the ring scale and the shift light on the rims (light drawn inside the
+//! layer, so no petal takes it for its backdrop), the petals, the speed dome and the G lens; then
+//! the black core, the shift ring and the gear; then the gear lens alone in a second glass layer
+//! (at the shift point every petal rim runs through the middle, so the gear has a lens of its
+//! own); last the G value and the logo, which no glass covers.
 //!
 //! Signature moments:
 //! - **Bloom:** the opening follows the rpm (a 60 rpm backlash, then the tokens' ribbon spring with
 //!   feed-forward), so the flower opens and turns as the revs climb and closes back on a lift.
 //! - **Rev instrument** (`REV-LIMITER-SPEC.md`, built into the flower's own corolla): from stage 1
-//!   an arc grows clockwise from 12 o'clock in the stage colours; at the shift rpm the whole ring
-//!   takes the shift lamp (its brightest frame, RL11) with a steady ring round the gear and
-//!   steady rims on every petal, held until the rpm falls the tokens' 120 rpm under the shift
-//!   rpm; only `on_limiter` strobes (10 Hz, `common::ShiftLights::update_split`, lit on its first
-//!   frame), as max(3, N) segments, and the gear pulses at 2 Hz after 0.5 s (`HeroGear`).
+//!   an arc grows clockwise from the crown piece at 12 o'clock in the stage colours; at the shift
+//!   rpm the ring takes the shift lamp (its brightest frame, RL11) with a steady ring round the
+//!   gear and steady rims on every petal, held until the rpm falls the tokens' 120 rpm under the
+//!   shift rpm. On the limiter the ring breaks into max(3, N) segments and stays lit with the
+//!   gear's ring and the rims while `limiter_held` is set, so a bouncing engine flashes none of
+//!   them. Only the crown piece strobes: white-hot, on `on_limiter`, lit on its first frame, at
+//!   10 Hz, as a 2 Hz breath or simply lit (`FrameInput::limiter_style`). In top gear the crown
+//!   piece is all that shows (RL17).
 //! - **Limiter:** d is clamped at R, so the figure holds still (the held breath).
 //! - **Upshift:** the pitch moves from 360°/(N − 1) to 360°/N on the `snap` spring. The new petal
 //!   starts exactly on petal 0, its neighbour across the ring, and unfolds from it while the revs
@@ -53,17 +57,19 @@
 //! - **Light:** one rig. Lateral G swings it up to 25°, acceleration leans the key light 6° per
 //!   g; lateral G also shears the two petal depths by 2 and 4 px per g. The core and gear stay put.
 //! - **Show:** the glass grows in over 200 ms (`OpticalGlass::materialize`), never its opacity.
-//! - **Reduced flash:** the strobe becomes the 2 Hz breath.
 //!
 //! Telemetry: rpm (current, idle), the shift rpm, the limiter flag, gear, throttle, speed,
 //! acceleration and body slip (from local velocity). Nothing is synthesised.
+mod lines;
+
+use self::lines::{ring_through, Lens};
 use crate::clusters::liquid_glass::{aim_studio, studio_glass};
 use crate::common::hero_gear::HeroGear;
 use crate::common::speed::TabularSpeed;
 use crate::common::{ShiftLights, VirtualLight};
 use fh6_kit::cluster::Setup;
 use fh6_kit::logo::{self, LogoStyle};
-use fh6_kit::optics::{absorption_coefficient, normal_reflectance};
+use fh6_kit::optics::{absorption_coefficient, normal_reflectance, Profile};
 use fh6_kit::{
     deg, vec2, Align, BlendMode, Bloom, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient,
     Hysteresis, ImageId, LayerOptions, Layout, Logo, OpticalGlass, Painter, Palette, Piece, Rect, Shape, Signals,
@@ -74,8 +80,6 @@ use fh6_kit::{
 const MAX_PETALS: usize = 10;
 /// Most rings in the 1000 rpm scale.
 const MAX_RINGS: usize = 21;
-/// Opacity (linear) of the black core under the gear.
-const CORE_ALPHA: f32 = 0.92;
 /// Lateral or longitudinal G at which the light rig and the shear reach their limits.
 const G_LIMIT: f32 = 1.5;
 /// Shear of the near and far petal depths per g of lateral acceleration (px).
@@ -98,11 +102,20 @@ const POOL_GAIN: f32 = 0.2;
 const RING_MIX: f32 = 0.45;
 const RING_LEVEL: f32 = 0.325;
 const RING_PX: f32 = 2.0;
-/// The steady shift light under every petal's rim: its radius inside the outline (px; the bevel
-/// bends it out to the rim), width and brightness.
-const EDGE_INSET: f32 = 14.0;
-const EDGE_PX: f32 = 3.0;
-const EDGE_LEVEL: f32 = 0.55;
+/// The steady shift light along every petal's rim: its place inside the outline and its width
+/// (px), and its linear level (the board's 0.55 opacity).
+const EDGE_INSET: f32 = 3.0;
+const EDGE_PX: f32 = 2.0;
+const EDGE_LEVEL: f32 = 0.27;
+/// The crown piece at 12 o'clock on the corolla, the one part that strobes: its length and the
+/// dark gap on each side of it (degrees). The build-up and the shift ring run from gap to gap.
+const CROWN_DEG: f32 = 8.0;
+const CROWN_GAP_DEG: f32 = 2.0;
+const RING_FROM_DEG: f32 = CROWN_DEG * 0.5 + CROWN_GAP_DEG;
+const RING_SWEEP_DEG: f32 = 360.0 - 2.0 * RING_FROM_DEG;
+/// The crown piece's glow (sigma in px, intensity): tight, so that the whole piece stays inside
+/// the 42 px a strobing part may take (spec RL13).
+const CROWN_GLOW: (f32, f32) = (1.4, 0.25);
 /// The corolla's segments on the limiter: the fewest, the gap between them (degrees), and the
 /// light they keep of the shift lamp.
 const MIN_SEGMENTS: usize = 3;
@@ -271,6 +284,22 @@ fn petal_center(g: &Geom, i: usize, pitch_deg: f32, f: f32, base_deg: f32) -> Ve
     Vec2::polar(g.center, g.petal_r * f, deg(a))
 }
 
+/// A petal's cross-section as `glass` draws it: it grows in with the glass's `materialize`.
+fn petal_profile(g: &Geom, glass: &OpticalGlass) -> Profile {
+    let grown = glass.materialize.clamp(0.0, 1.0);
+    Profile {
+        thickness: g.petal_rise * grown,
+        bevel: g.petal_r,
+        base: g.petal_base * grown,
+        exponent: 2.0,
+    }
+}
+
+/// A petal of `glass` as a lens over the ring scale.
+fn petal_lens(g: &Geom, glass: &OpticalGlass) -> Lens {
+    Lens::new(g.petal_r, petal_profile(g, glass), glass.ior[1], glass.absorption[1])
+}
+
 /// The light a stack of `k` petals passes (optics.md §8, "Stacked floating pieces"): the
 /// undersides multiply by `1 − R₀` each, the tops add their change of the scene.
 #[cfg(test)]
@@ -330,32 +359,67 @@ fn g_text(tenths: i64, out: &mut [u8; 3]) -> &str {
 }
 
 /// What the corolla shows this frame (`REV-LIMITER-SPEC.md` RL4: four states that differ by
-/// shape, not only by hue).
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// shape, not only by hue). Each of them is steady; only the crown piece strobes.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 enum Corolla {
     /// Dark housing.
+    #[default]
     Rest,
-    /// The build-up: an arc from 12 o'clock over this share of the ring, in this colour.
+    /// The build-up: an arc clockwise from the crown piece over this share of the ring, in this
+    /// colour.
     Build(f32, Color),
     /// The shift point: the whole ring in the shift lamp.
     Shift(Color),
-    /// The limiter: segments, lit in this colour, or dark in the strobe's off phase.
-    Limiter(Option<Color>),
+    /// The limiter: the ring broken into segments, in this colour.
+    Limiter(Color),
 }
 
-/// The corolla's state from the shift lights (`update_split`: the steady shift and the limiter
-/// strobe apart).
-fn corolla_of(lights: &ShiftLights, pal: &Palette) -> Corolla {
-    if lights.strobing() {
-        Corolla::Limiter(lights.color_of(0, pal).map(|c| c.intensity(LIMITER_LEVEL)))
-    } else if lights.over_shift() {
-        Corolla::Shift(pal.shift_lamp())
-    } else if lights.level() > 0.0 {
-        let start = pal.stages[0];
-        let share = lights.level().clamp(0.0, 1.0);
-        Corolla::Build(share, pal.rev_stage(start + share * (1.0 - start)))
-    } else {
-        Corolla::Rest
+/// The rev instrument of one frame. All of it is worked out in one place, so its parts change
+/// together (RL2).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Revs {
+    corolla: Corolla,
+    /// The crown piece's light, white-hot; `None` while it is dark: always off the limiter, and in
+    /// the strobe's dark half on it.
+    crown: Option<Color>,
+    /// The steady shift light round the gear and along the petals' rims.
+    cue: Option<Color>,
+}
+
+impl Revs {
+    /// From this frame's signals and the shift lights updated with them
+    /// ([`ShiftLights::update_split`]). The crown piece follows `on_limiter`; everything else the
+    /// limiter changes follows `limiter_held`, so a bouncing engine does not flash it (RL13).
+    /// With no gear to shift to (RL17) the crown piece is all that shows.
+    fn of(sig: &Signals, lights: &ShiftLights, pal: &Palette) -> Self {
+        let lamp = pal.shift_lamp();
+        let crown = lights
+            .strobing()
+            .then(|| lights.color_of(0, pal))
+            .flatten()
+            .map(|c| Color::WHITE.fade(c.a / lamp.a.max(1e-3)));
+        if sig.no_shift_cue {
+            return Self {
+                crown,
+                ..Self::default()
+            };
+        }
+        let corolla = if sig.limiter_held {
+            Corolla::Limiter(lamp.intensity(LIMITER_LEVEL))
+        } else if lights.over_shift() {
+            Corolla::Shift(lamp)
+        } else if lights.level() > 0.0 {
+            let start = pal.stages[0];
+            let share = lights.level().clamp(0.0, 1.0);
+            Corolla::Build(share, pal.rev_stage(start + share * (1.0 - start)))
+        } else {
+            Corolla::Rest
+        };
+        Self {
+            corolla,
+            crown,
+            cue: (sig.limiter_held || lights.over_shift()).then_some(lamp),
+        }
     }
 }
 
@@ -444,6 +508,8 @@ pub struct VisionPetals {
     clear: OpticalGlass,
     /// `1 − R₀` of the glass: what a petal's underside passes.
     underside: f32,
+    /// A petal as a lens: how it bends the ring scale ([`lines`]).
+    lens: Lens,
     environment: Option<ImageId>,
     light: VirtualLight,
     lean: [Spring; 2],
@@ -462,8 +528,10 @@ pub struct VisionPetals {
     pool_target: f32,
     gear: HeroGear,
     speed: TabularSpeed,
-    /// The rev instrument's stages: steady shift and limiter strobe apart (`update_split`).
+    /// The rev instrument: its stages, with the steady shift and the limiter strobe apart
+    /// (`update_split`), and what it shows this frame.
     lights: ShiftLights,
+    revs: Revs,
     /// The G bubble's offset in the level (px) and its target.
     spot: [Spring; 2],
     spot_target: [f32; 2],
@@ -507,6 +575,7 @@ impl VisionPetals {
             glass,
             clear: glass,
             underside: 1.0 - normal_reflectance(glass.ior[1]),
+            lens: petal_lens(&COCKPIT, &glass),
             environment,
             light: VirtualLight::new(t),
             lean: [Spring::new(t.springs.light, 0.0), Spring::new(t.springs.light, 0.0)],
@@ -521,7 +590,9 @@ impl VisionPetals {
             pool_target: POOL_FLOOR,
             gear: HeroGear::new(t),
             speed: TabularSpeed::new(),
-            lights: ShiftLights::new(2),
+            // A lamp goes out on the frame its stage is left (RL10).
+            lights: ShiftLights::new(2).with_release(0.0),
+            revs: Revs::default(),
             spot: [Spring::new(t.springs.g_ball, 0.0), Spring::new(t.springs.g_ball, 0.0)],
             spot_target: [0.0; 2],
             g_held: Hysteresis::new(0.0, G_HOLD),
@@ -607,7 +678,8 @@ impl Cluster for VisionPetals {
         };
         self.open.update_tracking(self.open_target, rate / span, dt);
 
-        // The rev instrument: the steady shift and the limiter strobe apart (spec S2).
+        // The rev instrument: the steady shift and the limiter strobe apart (spec S2). Nothing on
+        // the gear pulses: the crown piece is the only part that strobes (RL20).
         self.lights.update_split(
             &sig,
             sig.on_limiter,
@@ -615,15 +687,16 @@ impl Cluster for VisionPetals {
             &self.palette,
             input.t,
             dt,
-            input.reduced_flash,
+            input.limiter_style,
         );
+        self.revs = Revs::of(&sig, &self.lights, &self.palette);
         if self.fresh {
             self.gear.snap(sig.gear);
             self.petals.snap(sig.gear);
             self.open.reset(self.open_target);
             self.fresh = false;
         }
-        self.gear.update_on_limiter(sig.gear, sig.on_limiter, dt);
+        self.gear.update(sig.gear, 0.0, dt);
         self.petals.update(sig.gear, dt);
         self.show.update(dt);
         self.speed.update(sig.speed);
@@ -677,6 +750,8 @@ impl Cluster for VisionPetals {
         self.clear.absorption = [absorption_coefficient(op.clarity, op.tint_depth); 3];
         self.clear.light = self.clear.light.map(|l| l * LENS_KEY_SHARE);
         self.underside = 1.0 - normal_reflectance(glass.ior[1]);
+        let shape = petal_profile(geom(self.view), &glass);
+        self.lens.follow(shape, glass.ior[1], glass.absorption[1]);
     }
 
     fn draw(&self, p: &mut Painter<'_>, _layout: &Layout) {
@@ -697,6 +772,7 @@ impl Cluster for VisionPetals {
     fn animating(&self) -> bool {
         self.show.running()
             || self.lights.animating()
+            || self.sig.limiter_held
             || self.gear.animating()
             || self.petals.animating()
             || !self.open.settled(self.open_target, 0.001)
@@ -723,9 +799,10 @@ impl VisionPetals {
     }
 
     /// Rank 4, under the glass: the pool of light inside the petal discs (one gradient centred on
-    /// the flower), the one 1000 rpm ring scale added over black and pool alike (a petal tip
-    /// reaches ring k at k × 1000 rpm: radius R (1 + opening(k × 1000))), the petals' undersides,
-    /// and from the shift point the steady shift light under every rim.
+    /// the flower) and the petals' undersides. Only light that changes slowly may lie here: where
+    /// petals overlap, each takes its backdrop away and gives it back displaced, which turns a thin
+    /// line black (`docs/specs/optics.md` §8). The lines are drawn with the glass
+    /// ([`VisionPetals::draw_lines`]).
     fn draw_pool(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, petals: &[Vec2]) {
         let level = self.pool.value().clamp(0.0, 1.0);
         let mut pool = Gradient::radial(g.center, 2.0 * g.petal_r + POOL_PAST);
@@ -736,26 +813,6 @@ impl VisionPetals {
         for c in petals {
             p.fill(&Shape::circle(*c, g.petal_r - 1.0), pool);
         }
-        let sig = &self.sig;
-        let ring = static_ink(pal.primary.lerp(pal.secondary, RING_MIX).intensity(RING_LEVEL));
-        p.scoped(|p| {
-            p.set_blend(BlendMode::Add);
-            for k in 1..MAX_RINGS {
-                let rpm = k as f32 * 1000.0;
-                if rpm >= sig.shift_rpm {
-                    break;
-                }
-                let f = opening(rpm, sig.idle_rpm, sig.shift_rpm);
-                if f <= 0.0 {
-                    continue;
-                }
-                p.stroke(
-                    &Shape::circle(g.center, g.petal_r * (1.0 + f)),
-                    ring,
-                    Stroke::new(RING_PX),
-                );
-            }
-        });
         p.scoped(|p| {
             p.set_blend(BlendMode::Multiply);
             // Each petal's underside passes 1 − R₀ of the light under it; multiplies compound,
@@ -767,24 +824,54 @@ impl VisionPetals {
                 );
             }
         });
-        if self.lights.over_shift() {
-            // Steady at the shift point and on the limiter alike; not bloomed, the rims carry it.
-            let edge = pal.shift_lamp().intensity(EDGE_LEVEL);
-            for c in petals {
-                p.stroke(
-                    &Shape::circle(*c, (g.petal_r - EDGE_INSET).max(1.0)),
-                    edge,
-                    Stroke::new(EDGE_PX),
-                );
+    }
+
+    /// Rank 4, light drawn inside the glass layer, so that no petal takes it for its backdrop: the
+    /// one 1000 rpm ring scale as the petals show it (a petal tip reaches ring k at k × 1000 rpm:
+    /// radius R (1 + opening(k × 1000)); each ring is bent and dimmed by [`ring_through`]), and
+    /// from the shift point the steady shift light along every petal's rim.
+    fn draw_lines(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, petals: &[Vec2]) {
+        let sig = &self.sig;
+        let ink = static_ink(pal.primary.lerp(pal.secondary, RING_MIX).intensity(RING_LEVEL));
+        p.scoped(|p| {
+            p.set_blend(BlendMode::Add);
+            for k in 1..MAX_RINGS {
+                let rpm = k as f32 * 1000.0;
+                if rpm >= sig.shift_rpm {
+                    break;
+                }
+                let f = opening(rpm, sig.idle_rpm, sig.shift_rpm);
+                if f <= 0.0 {
+                    continue;
+                }
+                ring_through(&self.lens, petals, g.center, g.petal_r * (1.0 + f), |s| {
+                    let width = RING_PX * s.widen;
+                    p.fill(
+                        &Shape::arc(s.center, s.radius, width, s.start, s.sweep, Cap::Butt),
+                        ink.intensity(s.pass),
+                    );
+                });
             }
-        }
+            if let Some(lamp) = self.revs.cue {
+                for c in petals {
+                    p.stroke(
+                        &Shape::circle(*c, g.petal_r - EDGE_INSET),
+                        lamp.intensity(EDGE_LEVEL),
+                        Stroke::new(EDGE_PX),
+                    );
+                }
+            }
+        });
     }
 
     /// Rank 1: the corolla round the open flower, the rev instrument (RL4: rest, build-up, shift,
-    /// limiter differ by shape; RL11: the shift ring is its brightest frame).
+    /// limiter differ by shape; RL11: the shift ring is its brightest frame), and the crown piece
+    /// at 12 o'clock, where the fill begins and ends.
     fn draw_corolla(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let c = g.center;
         let r = g.corolla_r;
+        // `from` and `sweep` in degrees, clockwise from 12 o'clock.
+        let arc = |width: f32, from: f32, sweep: f32| Shape::arc(c, r, width, deg(from - 90.0), deg(sweep), Cap::Butt);
         p.stroke(
             &Shape::circle(c, r),
             Color::srgb8(0x0E, 0x1A, 0x26, 255),
@@ -795,42 +882,45 @@ impl VisionPetals {
             pal.roles.ink.with_alpha(0.10),
             Stroke::new(1.0),
         );
-        let top = deg(-90.0);
-        match corolla_of(&self.lights, pal) {
-            Corolla::Rest => {}
+        let ring_lit = match self.revs.corolla {
+            Corolla::Rest => false,
             Corolla::Build(share, color) => {
-                let sweep = deg((359.0 * share).max(MIN_SWEEP_DEG));
-                p.fill(
-                    &Shape::arc(c, r, g.build_halo_w, top, sweep, Cap::Round),
-                    color.fade(BUILD_HALO),
-                );
+                let sweep = (RING_SWEEP_DEG * share).max(MIN_SWEEP_DEG);
+                p.fill(&arc(g.build_halo_w, RING_FROM_DEG, sweep), color.fade(BUILD_HALO));
                 p.layer(quiet_bloom(), |p| {
-                    p.fill(&Shape::arc(c, r, g.build_w, top, sweep, Cap::Round), color);
+                    p.fill(&arc(g.build_w, RING_FROM_DEG, sweep), color);
                 });
+                false
             }
             Corolla::Shift(lamp) => {
-                p.stroke(&Shape::circle(c, r), lamp.fade(SHIFT_HALO), Stroke::new(g.shift_halo_w));
+                p.fill(
+                    &arc(g.shift_halo_w, RING_FROM_DEG, RING_SWEEP_DEG),
+                    lamp.fade(SHIFT_HALO),
+                );
                 p.layer(quiet_bloom(), |p| {
-                    p.stroke(&Shape::circle(c, r), lamp, Stroke::new(g.corolla_w));
+                    p.fill(&arc(g.corolla_w, RING_FROM_DEG, RING_SWEEP_DEG), lamp);
                 });
+                true
             }
-            Corolla::Limiter(lit) => {
+            Corolla::Limiter(lamp) => {
                 let n = self.petals.target.max(MIN_SEGMENTS);
                 let step = 360.0 / n as f32;
-                let seg = deg(step - SEGMENT_GAP_DEG);
-                let paint = lit.unwrap_or(Color::srgb8(0x1A, 0x24, 0x33, 255));
-                let draw = |p: &mut Painter<'_>| {
+                p.layer(quiet_bloom(), |p| {
                     for j in 0..n {
-                        let a = deg(-90.0 + j as f32 * step + SEGMENT_GAP_DEG * 0.5);
-                        p.fill(&Shape::arc(c, r, g.limiter_w, a, seg, Cap::Butt), paint);
+                        let from = j as f32 * step + SEGMENT_GAP_DEG * 0.5;
+                        p.fill(&arc(g.limiter_w, from, step - SEGMENT_GAP_DEG), lamp);
                     }
-                };
-                if lit.is_some() {
-                    p.layer(quiet_bloom(), draw);
-                } else {
-                    draw(p);
-                }
+                });
+                true
             }
+        };
+        // Outside every bloom layer: its light may not reach past 42 px.
+        let crown = arc(g.corolla_w, -0.5 * CROWN_DEG, CROWN_DEG);
+        if let Some(light) = self.revs.crown {
+            p.glow(&crown, light, Glow::new(CROWN_GLOW.0, CROWN_GLOW.1));
+            p.fill(&crown, light);
+        } else if ring_lit {
+            p.fill(&crown, Color::srgb8(0x1A, 0x24, 0x33, 255));
         }
     }
 
@@ -884,9 +974,9 @@ impl VisionPetals {
         }
     }
 
-    /// The petals, the speed dome and the G lens in one glass layer, then the black core over the
-    /// petals' middles. Every petal is its own piece: they never share a blob group, so they
-    /// never merge.
+    /// The petals, the speed dome and the G lens in one glass layer, with the lines the petals
+    /// show ([`VisionPetals::draw_lines`]), then the black core over the petals' middles. Every
+    /// petal is its own piece: they never share a blob group, so they never merge.
     fn draw_glass(&self, p: &mut Painter<'_>, g: &Geom, petals: &[Vec2]) {
         let glass = self.glass;
         let mut pieces = [Piece::circle(Vec2::ZERO, 1.0); MAX_PETALS];
@@ -898,6 +988,7 @@ impl VisionPetals {
             Piece::circle(g.g_lens, g.g_lens_r).dome(g.g_rise, g.g_base),
         ];
         p.layer(LayerOptions::glass(0.0), |p| {
+            self.draw_lines(p, g, &self.palette, petals);
             for piece in pieces[..petals.len()].iter().chain(&domes) {
                 p.fill(
                     &Shape::Blob {
@@ -908,10 +999,9 @@ impl VisionPetals {
                 );
             }
         });
-        let black = self.palette.roles.oled_black.with_alpha(CORE_ALPHA);
         p.glow(
             &Shape::circle(g.center, (g.core_r - 6.0).max(1.0)),
-            black,
+            self.palette.roles.oled_black,
             Glow {
                 sigma: 3.0,
                 intensity: 1.0,
@@ -920,15 +1010,10 @@ impl VisionPetals {
         );
     }
 
-    /// Rank 1: the steady shift ring and the gear on its core, under a clear dome of its own
-    /// (the gear pulses at 2 Hz on a held limiter: `HeroGear::update_on_limiter`).
+    /// Rank 1: the steady shift ring and the gear on its core, under a clear dome of its own.
     fn draw_gear(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        if self.lights.over_shift() {
-            p.stroke(
-                &Shape::circle(g.center, g.cue_r),
-                pal.shift_lamp(),
-                Stroke::new(g.cue_w),
-            );
+        if let Some(lamp) = self.revs.cue {
+            p.stroke(&Shape::circle(g.center, g.cue_r), lamp, Stroke::new(g.cue_w));
         }
         let cap = if self.gear.gear().label().len() > 1 {
             g.gear_cap_two
@@ -986,7 +1071,10 @@ pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fh6_kit::optics::{view_through, Dispersion, Profile};
+    use crate::no_gpu::assert_follows_the_limiter_style;
+    use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData};
+    use fh6_kit::optics::{view_through, Dispersion};
+    use fh6_kit::{LimiterStyle, SignalSmoother};
 
     const R: f32 = COCKPIT.petal_r;
 
@@ -1194,66 +1282,188 @@ mod tests {
         assert!(g.g_rings[1] + g.halo_r < g.g_lens_r + 12.0 && g.g_rings[1] + g.bubble_r < g.g_lens_r);
     }
 
-    fn lights_at(rpm: f32, on_limiter: bool, t: f32, prev: Option<ShiftLights>) -> ShiftLights {
-        let pal = Palette::family(&Tokens::default(), "liquidGlass");
-        let sig = Signals {
-            rpm,
-            idle_rpm: 800.0,
-            shift_rpm: 8439.0,
-            on_limiter,
-            ..Signals::default()
-        };
-        let mut l = prev.unwrap_or_else(|| ShiftLights::new(2));
-        l.update_split(&sig, on_limiter, 120.0, &pal, t, 1.0 / 60.0, false);
-        l
+    /// The rev instrument over `frames` of (gear, rpm) at `hz`, for a car with an 8,700 rpm
+    /// limiter (shift point 8,439), driven as the app drives it: telemetry through the smoother.
+    fn driven(frames: impl IntoIterator<Item = (u8, f32)>, hz: f32) -> Vec<Revs> {
+        let (tokens, config) = (Tokens::default(), AppConfig::default());
+        let pal = Palette::family(&tokens, "liquidGlass");
+        let mut smoother = SignalSmoother::new();
+        let mut lights = ShiftLights::new(2).with_release(0.0);
+        frames
+            .into_iter()
+            .enumerate()
+            .map(|(i, (gear, rpm))| {
+                let packet = FH6TelemetryData {
+                    is_race_on: 1,
+                    engine_max_rpm: 8700.0,
+                    engine_idle_rpm: 800.0,
+                    current_engine_rpm: rpm,
+                    gear,
+                    ..FH6TelemetryData::default()
+                };
+                let sig = smoother.update(&packet, &config, &tokens, 1.0 / hz);
+                lights.update_split(
+                    &sig,
+                    sig.on_limiter,
+                    tokens.rev_stages.hysteresis_rpm,
+                    &pal,
+                    i as f32 / hz,
+                    1.0 / hz,
+                    LimiterStyle::Strobe,
+                );
+                Revs::of(&sig, &lights, &pal)
+            })
+            .collect()
+    }
+
+    /// The rev instrument after one frame at `rpm` in fourth.
+    fn revs_at(rpm: f32) -> Revs {
+        driven([(4, rpm)], 60.0)[0]
+    }
+
+    /// The light of the corolla in its state (luminance × px²), with `n` petals open.
+    fn ring_light(revs: &Revs, n: usize) -> f32 {
+        let g = &COCKPIT;
+        let area = |degrees: f32, width: f32| deg(degrees) * g.corolla_r * width;
+        let crown = revs.crown.map_or(0.0, |c| c.luminance() * area(CROWN_DEG, g.corolla_w));
+        crown
+            + match revs.corolla {
+                Corolla::Rest => 0.0,
+                Corolla::Build(share, c) => c.luminance() * area(RING_SWEEP_DEG * share, g.build_w),
+                Corolla::Shift(c) => c.luminance() * area(RING_SWEEP_DEG, g.corolla_w),
+                Corolla::Limiter(c) => {
+                    let n = n.max(MIN_SEGMENTS) as f32;
+                    c.luminance() * area(360.0 - n * SEGMENT_GAP_DEG, g.limiter_w)
+                }
+            }
     }
 
     #[test]
     fn the_corolla_has_four_states_and_the_shift_ring_is_the_brightest() {
-        let pal = Palette::family(&Tokens::default(), "liquidGlass");
-        assert_eq!(corolla_of(&lights_at(3000.0, false, 0.0, None), &pal), Corolla::Rest);
-        let build = corolla_of(&lights_at(7600.0, false, 0.0, None), &pal);
-        let Corolla::Build(share, _) = build else {
+        let rest = revs_at(3000.0);
+        assert_eq!(rest, Revs::default());
+        let build = revs_at(7600.0);
+        let Corolla::Build(share, _) = build.corolla else {
             panic!("{build:?}");
         };
         assert!(share > 0.0 && share < 1.0, "{share}");
-        let shift = corolla_of(&lights_at(8460.0, false, 0.0, None), &pal);
-        let Corolla::Shift(lamp) = shift else {
-            panic!("{shift:?}");
-        };
-        // The limiter starts lit, and its segments are dimmer than the whole shift ring (RL11).
-        let lim = corolla_of(&lights_at(8680.0, true, 0.0, None), &pal);
-        let Corolla::Limiter(Some(lit)) = lim else {
-            panic!("{lim:?}");
-        };
-        assert!(lit.luminance() < lamp.luminance());
-        // The shift look holds 120 rpm under the shift rpm and lets go below that.
-        let held = lights_at(8460.0, false, 0.0, None);
-        assert!(matches!(
-            corolla_of(&lights_at(8360.0, false, 0.0, Some(held)), &pal),
-            Corolla::Shift(_)
-        ));
-        assert!(!matches!(
-            corolla_of(&lights_at(8300.0, false, 0.0, Some(held)), &pal),
-            Corolla::Shift(_)
-        ));
+        assert!(build.cue.is_none() && build.crown.is_none());
+        // The shift point: the ring, the gear's ring and the rims light together, the crown piece
+        // stays dark.
+        let shift = revs_at(8460.0);
+        assert!(matches!(shift.corolla, Corolla::Shift(_)), "{shift:?}");
+        assert!(shift.cue.is_some() && shift.crown.is_none());
+        // The limiter's first frame: the broken ring, and the crown piece lit white-hot.
+        let limiter = revs_at(8680.0);
+        assert!(matches!(limiter.corolla, Corolla::Limiter(_)), "{limiter:?}");
+        assert_eq!(limiter.cue, shift.cue);
+        assert_eq!(limiter.crown, Some(Color::WHITE));
+        for n in 1..=MAX_PETALS {
+            let (at_shift, at_limiter) = (ring_light(&shift, n), ring_light(&limiter, n));
+            assert!(
+                at_limiter < 0.8 * at_shift,
+                "n {n}: {at_limiter} on the limiter, {at_shift}"
+            );
+        }
+        // The shift look holds 120 rpm under the shift rpm and lets go below that, all at once.
+        let back = driven([(4, 8460.0), (4, 8360.0), (4, 8300.0)], 60.0);
+        assert_eq!(back[1], shift);
+        assert!(matches!(back[2].corolla, Corolla::Build(..)) && back[2].cue.is_none());
     }
 
     #[test]
-    fn only_the_limiter_strobes() {
-        let pal = Palette::family(&Tokens::default(), "liquidGlass");
-        let mut l = lights_at(8680.0, true, 0.0, None);
-        let mut dark = false;
-        for k in 1..30 {
-            l = lights_at(8680.0, true, k as f32 / 60.0, Some(l));
-            dark |= matches!(corolla_of(&l, &pal), Corolla::Limiter(None));
+    fn only_the_crown_piece_strobes_while_the_engine_bounces() {
+        // The limiter cuts the engine eight times a second, 3%, 5% or 8% deep.
+        for (hz, drop) in [60.0, 120.0, 144.0]
+            .into_iter()
+            .flat_map(|hz| [0.03, 0.05, 0.08].map(|drop| (hz, drop)))
+        {
+            let bounce = (0..(2.0 * hz) as usize).map(|i| {
+                let cut = (i as f32 / hz * 8.0).fract() >= 0.4;
+                (4, 8690.0 * if cut { 1.0 - drop } else { 1.0 })
+            });
+            let frames = driven(bounce, hz);
+            let first = frames[0];
+            assert!(matches!(first.corolla, Corolla::Limiter(_)) && first.crown.is_some());
+            for (i, revs) in frames.iter().enumerate() {
+                assert_eq!(
+                    (revs.corolla, revs.cue),
+                    (first.corolla, first.cue),
+                    "{hz} Hz, {drop}, frame {i}"
+                );
+            }
+            assert!(frames.iter().any(|r| r.crown.is_none()), "{hz} Hz, {drop}: never dark");
         }
-        assert!(dark, "the limiter never went dark");
-        let mut s = lights_at(8460.0, false, 0.0, None);
-        for k in 1..30 {
-            s = lights_at(8460.0, false, k as f32 / 60.0, Some(s));
-            assert!(matches!(corolla_of(&s, &pal), Corolla::Shift(_)));
-        }
+        // Held at the shift point nothing strobes at all.
+        let steady = driven([(4, 8460.0); 60], 60.0);
+        assert!(steady.iter().all(|r| *r == steady[0] && r.crown.is_none()));
+    }
+
+    #[test]
+    fn an_upshift_ends_the_limiter_look_on_one_frame_and_a_lift_after_half_a_second() {
+        let up = driven((0..40).map(|i| if i < 30 { (4, 8690.0) } else { (5, 6000.0) }), 60.0);
+        assert!(matches!(up[29].corolla, Corolla::Limiter(_)));
+        assert_eq!(up[30], Revs::default());
+        let lift = driven((0..120).map(|i| (4, if i < 30 { 8690.0 } else { 7600.0 })), 60.0);
+        let gone = lift.iter().position(|r| !matches!(r.corolla, Corolla::Limiter(_)));
+        let gone = gone.expect("the look ends");
+        assert!((58..=61).contains(&gone), "{gone}: 0.5 s after frame 29");
+        assert!(lift[30..gone].iter().all(|r| r.crown.is_none() && r.cue.is_some()));
+        // The ring and the cue change on the same frame.
+        assert!(matches!(lift[gone].corolla, Corolla::Build(..)) && lift[gone].cue.is_none());
+    }
+
+    #[test]
+    fn with_no_gear_to_shift_to_only_the_crown_piece_shows() {
+        let tokens = Tokens::default();
+        let pal = Palette::family(&tokens, "liquidGlass");
+        let shown = |rpm: f32, on_limiter: bool| {
+            let sig = Signals {
+                rpm,
+                idle_rpm: 800.0,
+                shift_rpm: 8439.0,
+                on_limiter,
+                limiter_held: on_limiter,
+                no_shift_cue: true,
+                ..Signals::default()
+            };
+            let mut lights = ShiftLights::new(2).with_release(0.0);
+            lights.update_split(&sig, on_limiter, 120.0, &pal, 0.0, 1.0 / 60.0, LimiterStyle::Strobe);
+            Revs::of(&sig, &lights, &pal)
+        };
+        assert_eq!(shown(7600.0, false), Revs::default());
+        assert_eq!(shown(8460.0, false), Revs::default());
+        let limiter = Revs {
+            crown: Some(Color::WHITE),
+            ..Revs::default()
+        };
+        assert_eq!(shown(8690.0, true), limiter);
+    }
+
+    #[test]
+    fn the_crown_piece_follows_the_drivers_limiter_style() {
+        assert_follows_the_limiter_style(ClusterTheme::VisionPetals, VisionPetals::new, |dash, _| {
+            vec![dash.revs.crown]
+        });
+    }
+
+    #[test]
+    fn the_crown_piece_and_its_glow_stay_inside_42_px() {
+        let g = &COCKPIT;
+        // How far out the glow still shows: 12 steps of 255 over black, in linear light.
+        let seen = ((12.0_f32 / 255.0 + 0.055) / 1.055).powf(2.4);
+        let (sigma, intensity) = CROWN_GLOW;
+        let reach = sigma * (2.0 * (intensity / seen).ln()).sqrt();
+        let outer = g.corolla_r + 0.5 * g.corolla_w;
+        let long = 2.0 * outer * deg(0.5 * CROWN_DEG).sin() + 2.0 * reach;
+        assert!(
+            (36.0..=42.0).contains(&long),
+            "{long} px, the glow {reach} px of it on each side"
+        );
+        // In the build-up and at the shift point the ring keeps clear of it; on the limiter it
+        // sits in the gap at 12 o'clock.
+        assert!(deg(CROWN_GAP_DEG) * g.corolla_r > reach + 2.0);
+        assert!(deg(0.5 * (SEGMENT_GAP_DEG - CROWN_DEG)) * g.corolla_r > reach + 2.0);
     }
 
     #[test]

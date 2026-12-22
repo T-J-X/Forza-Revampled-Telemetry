@@ -15,8 +15,8 @@
 //!   plate as six cube faces, then resampled here into one octahedral map (the layout
 //!   `shape.wgsl` `oct_uv` reads, through `prebuild::liquid::oct_dir`). The key strip, the far
 //!   strip and the horizon ring sit exactly where the kit's analytic studio has them, so the
-//!   fallback without assets draws the same rims; only their colour (a warm dusk key, a cool far
-//!   strip) and the picture between them are this dash's.
+//!   fallback without assets draws the same rims. This dash's own are their colour (a warm dusk
+//!   key, a cool far strip), the strips' soft ends and the picture between them.
 //!
 //! `cargo run --release -p asset-forge -- build --set vision_petals` (hold the local GPU lock
 //! through `gpu-lock`; a build that finds both steps fresh uses no GPU). Every step is cached in
@@ -93,7 +93,7 @@ const STUDIO_SAMPLES: u32 = 256;
 /// One emissive panel of the studio in the kit's environment frame (x right, y down, z at the
 /// viewer): centre direction, tangent axes, half size in tangent units, radiance and edge
 /// softness. The directions and sizes are the kit's analytic studio (`studio()` in `shape.wgsl`,
-/// optics.md §7); the radiances are this dash's dusk tint, with the same total light.
+/// optics.md §7); the radiances are this dash's dusk tint, as bright as the analytic lights.
 struct Panel {
     name: &'static str,
     c: [f32; 3],
@@ -124,6 +124,15 @@ const PANELS: [Panel; 2] = [
         soft: 0.02,
     },
 ];
+
+/// How much of each half of a light strip, counted from its end, fades out to nothing. A strip
+/// that stops short mirrors on a petal's rim as a glint with a hard straight end (Lead · Design,
+/// ruling 68, 2026-12-22).
+const STRIP_END_FADE: f32 = 0.45;
+/// The line of the shared studio script that shapes a strip, and what [`studio_script`] adds
+/// after it: the fade along the strip's length.
+const STRIP_SHAPE: &str = "    fade = smooth(0.0, 2.0 * float(p['soft']), edge)\n";
+const STRIP_ENDS: &str = "    fade = fade * smooth(0.0, float(p['ends']), np.minimum(U, 1.0 - U) * 2.0)\n";
 
 /// The horizon ring (the analytic studio's): a band from the plane of the screen to
 /// `RING_ELEV_DEG` above it, `RING_BASE` plus a lobe towards the key and a cooler one opposite.
@@ -176,7 +185,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         "plate_radiance": PLATE_RADIANCE,
         "panels": PANELS.iter().map(|p| json!({
             "name": p.name, "c": p.c, "tx": p.tx, "ty": p.ty, "half": p.half,
-            "radiance": p.radiance, "soft": p.soft, "grid": false,
+            "radiance": p.radiance, "soft": p.soft, "ends": STRIP_END_FADE, "grid": false,
         })).collect::<Vec<_>>(),
         "ring": json!({
             "elev_deg": RING_ELEV_DEG, "base": RING_BASE, "key": RING_KEY, "far": RING_FAR,
@@ -185,7 +194,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         "faces": FACES.iter().map(|(n, f, u)| json!([n, f, u])).collect::<Vec<_>>(),
     });
     let plate_bytes = crate::ctx::read(&soft_plate)?;
-    let fp = fingerprint(&[STUDIO.as_bytes(), params.to_string().as_bytes(), &plate_bytes]);
+    let studio = studio_script()?;
+    let fp = fingerprint(&[studio.as_bytes(), params.to_string().as_bytes(), &plate_bytes]);
     let fp_path = scratch.join("studio.fp");
     let faces_exist = FACES
         .iter()
@@ -194,7 +204,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         println!("  = blender studio (fresh)");
     } else {
         println!("  blender studio ({FACE_SIZE} px x 6 faces)");
-        blender::run(&ctx.paths, "vision_petals_studio", STUDIO, &params)?;
+        blender::run(&ctx.paths, "vision_petals_studio", &studio, &params)?;
         img::write_file(&fp_path, fp.as_bytes())?;
     }
 
@@ -247,7 +257,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     );
     let _ = writeln!(
         md,
-        "| `studio_env.png` | environment, octahedral (z at the viewer in the centre), sRGB, white = radiance {ENV_RANGE} | {s}x{s} | {env_kb} KB | blender:liquid_glass::STUDIO with this dash's lights (Cycles, 6 faces {FACE_SIZE} px, fov {FACE_FOV_DEG}°, {STUDIO_SAMPLES} samples, seed={BLENDER_SEED}): horizon ring 0..{RING_ELEV_DEG}° (radiance {RING_BASE} plus a warm lobe towards the key and a cool one opposite), key strip 74x9° radiance (8.4, 7.9, 7.3), far strip 105x7° radiance (3.9, 4.6, 5.6), cyclorama with the ComfyUI dusk plate (softened by a {PLATE_SOFTEN_PX} px Gaussian) at radiance {PLATE_RADIANCE}; resampled to octahedral, cleared within {}° of the viewer | CreativeML Open RAIL++-M output (SDXL plate); MIT (asset-forge) | what every petal, bead and lens reflects (`OpticalGlass` environment, gain {ENV_RANGE}). Masters `studio_env_master.png` (the same picture, 16-bit linear) and the cube faces `studio_px.exr` .. `studio_nz.exr` |",
+        "| `studio_env.png` | environment, octahedral (z at the viewer in the centre), sRGB, white = radiance {ENV_RANGE} | {s}x{s} | {env_kb} KB | blender:liquid_glass::STUDIO with this dash's lights (Cycles, 6 faces {FACE_SIZE} px, fov {FACE_FOV_DEG}°, {STUDIO_SAMPLES} samples, seed={BLENDER_SEED}): horizon ring 0..{RING_ELEV_DEG}° (radiance {RING_BASE} plus a warm lobe towards the key and a cool one opposite), key strip 74x9° radiance (8.4, 7.9, 7.3), far strip 105x7° radiance (3.9, 4.6, 5.6), both fading out over the last {}% of each half, cyclorama with the ComfyUI dusk plate (softened by a {PLATE_SOFTEN_PX} px Gaussian) at radiance {PLATE_RADIANCE}; resampled to octahedral, cleared within {}° of the viewer | CreativeML Open RAIL++-M output (SDXL plate); MIT (asset-forge) | what every petal and lens reflects (`OpticalGlass` environment, gain {ENV_RANGE}). Masters `studio_env_master.png` (the same picture, 16-bit linear) and the cube faces `studio_px.exr` .. `studio_nz.exr` |",
+        STRIP_END_FADE * 100.0,
         VIEWER_CLEAR.0,
         s = ENV_SIZE
     );
@@ -259,6 +270,17 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     img::write_file(&ledger, md.as_bytes())?;
     println!("  wrote {DIR}/ (studio_env.png + ASSETS.md)");
     Ok(())
+}
+
+/// The shared studio script ([`STUDIO`]) with the light strips fading out along their length.
+fn studio_script() -> Result<String> {
+    if STUDIO.matches(STRIP_SHAPE).count() != 1 {
+        return Err(tool_err(
+            "blender",
+            "the shared studio script has no single line that shapes a strip: update STRIP_SHAPE",
+        ));
+    }
+    Ok(STUDIO.replacen(STRIP_SHAPE, &format!("{STRIP_SHAPE}{STRIP_ENDS}"), 1))
 }
 
 /// The masters folder for this dash: on the FH6 drive when it is connected, else in the Drive
@@ -498,6 +520,21 @@ mod tests {
         assert!((strip[2].asin().to_degrees() - 25.0).abs() < 0.1);
         assert!((key[1].atan2(key[0]).to_degrees() + 135.0).abs() < 0.1);
         assert!((strip[1].atan2(strip[0]).to_degrees() - 45.0).abs() < 0.1);
+    }
+
+    #[test]
+    fn the_light_strips_fade_out_along_their_length() {
+        let script = studio_script().expect("the shared script shapes its strips in one line");
+        assert_eq!(script.len(), STUDIO.len() + STRIP_ENDS.len());
+        assert!(script.contains(&format!("{STRIP_SHAPE}{STRIP_ENDS}")));
+        // A rim mirrors a strip at its own angle: 12 to 20 degrees is a taper of 23 to 38 px on a
+        // petal, and more than half of the strip stays at full light.
+        for p in &PANELS {
+            let full = (p.half[0] * (1.0 - STRIP_END_FADE)).atan().to_degrees();
+            let taper = p.half[0].atan().to_degrees() - full;
+            assert!((12.0..=20.0).contains(&taper), "{}: {taper} degrees", p.name);
+        }
+        assert!(STRIP_END_FADE < 0.5);
     }
 
     #[test]

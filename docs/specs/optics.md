@@ -291,6 +291,8 @@ with $a_B$ the alpha of the kit's own layers under the piece and the bars the me
 
 The light under $k$ pieces is then $B\,(1 - R_0)^k\,(1 - k(1 - T_1))$. One piece is exact ($T_2$). For sapphire with $\sigma\ell$ = 0.0082 (clarity 0.96 over 80 px, $\ell$ = 16 px) it gives 0.845, 0.708, 0.587 and 0.480 for $k$ = 1 to 4, against $T_2^k$ = 0.845, 0.714, 0.603 and 0.510 (tested in `vision_petals`). The overlay multiplies encoded values, but a multiply inside the frame works on linear light, so the factor is linear $1 - R_0$.
 
+Thin bright lines must stay out of that shared backdrop wherever pieces overlap. Every piece writes $L_i - B$ with the same $B$, so a line under $k$ pieces is taken away $k$ times where it lies and given back $k$ times where the pieces show it, a few pixels off. Light that changes slowly survives this; a line turns black beside its bright copies. `VisionPetals` therefore draws its ring scale as light inside the glass layer (additive, so no piece takes it for its backdrop) and bends it itself: every point of a ring shows where the piece on top displays it (`fh6_kit::optics::view_through`), dimmed by the faces and the depth of all the pieces over it (`vision_petals/lines.rs`, tested to 0.6 px against the sight line).
+
 ## 9. Thin-film coating
 
 For a cluster that wants a coated crystal. The Liquid Glass family is uncoated, because a coating removes the reflections that make it read as glass.
