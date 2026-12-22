@@ -20,7 +20,9 @@ use crate::model::{self, RowId, Tab};
 use crate::nav::{Mode, NavInput, NavOutput, OsdController};
 use crate::revs::{NoRevs, RevsBackend, RevsNow, RevsView};
 use fh6_clusters::clusters::liquid_glass;
+use fh6_clusters::placement;
 use fh6_core::{oled_care, AppConfig, ClusterTheme};
+use fh6_kit::tokens::LayoutTokens;
 use fh6_kit::{wgpu, CarRevs, Cluster, Color, FrameInput, ImageId, Kit, Layout, Painter, Tokens, View};
 use std::path::Path;
 use std::time::Duration;
@@ -54,6 +56,8 @@ pub struct OsdHost {
     loaded: bool,
     /// The accent of last resort ([`draw::fallback_accent`]), read from the tokens once.
     fallback_accent: Color,
+    /// The view anchors, for the dashes that sit above their view's own ([`placement::offset`]).
+    anchors: LayoutTokens,
     /// When an allowed button last woke the OSD (the [`NavInput::now`] clock); `None` until the
     /// first step after opening.
     last_input: Option<Duration>,
@@ -86,6 +90,7 @@ impl OsdHost {
             drive: None,
             loaded: false,
             fallback_accent: draw::fallback_accent(tokens),
+            anchors: tokens.layout,
             last_input: None,
         }
     }
@@ -174,11 +179,19 @@ impl OsdHost {
                     != model::toggle_value(row, effective, self.ctl.edit.view)
         });
         self.ctl.edit.profile_override = overridden;
-        self.ctl.edit.live_anchor_y = Some(match self.ctl.edit.view {
-            View::Cockpit => effective.cockpit_anchor_y,
-            View::Hood => effective.bonnet_anchor_y,
-            View::Chase => effective.chase_anchor_y,
-        } as f32);
+        self.ctl.edit.live_anchor_y = Some(self.default_y(effective));
+    }
+
+    /// Where `cfg` puts the edited view's dash at height offset 0 (4K px down the screen): the
+    /// view's anchor, or above it for a raised head-up display.
+    fn default_y(&self, cfg: &AppConfig) -> f32 {
+        let view = self.ctl.edit.view;
+        let anchor = match view {
+            View::Cockpit => cfg.cockpit_anchor_y,
+            View::Hood => cfg.bonnet_anchor_y,
+            View::Chase => cfg.chase_anchor_y,
+        };
+        anchor as f32 + placement::offset(cfg.theme(view.fit_view()), &self.anchors, view).y
     }
 
     /// Sets the font families the Font row offers (from the loaded faces).
@@ -386,6 +399,7 @@ impl OsdHost {
                 drive: self.drive,
                 live: *layout,
                 fallback_accent: self.fallback_accent,
+                default_y: self.ctl.edit.live_anchor_y.unwrap_or_else(|| self.default_y(cfg)),
                 idle_dim: self.idle_dim(now, cfg),
             },
         );
@@ -462,6 +476,26 @@ mod tests {
         host.note_profile(&base, &base);
         assert_ne!(model::help(opacity, &host.ctl.edit), Some(PROFILE_OVERRIDE_NOTE));
         assert_eq!(host.ctl.edit.live_anchor_y, Some(1835.0));
+
+        // The raised head-up display's default height is on the sightline, on top of the car's
+        // own anchor. On the bonnet it sits where every other dash does.
+        let hud = |cfg: &AppConfig| AppConfig {
+            cockpit_hud_style: ClusterTheme::WindshieldHud,
+            bonnet_hud_style: ClusterTheme::WindshieldHud,
+            ..cfg.clone()
+        };
+        host.note_profile(&hud(&base), &hud(&car));
+        assert_eq!(host.ctl.edit.live_anchor_y, Some(1580.0));
+        host.note_profile(&base, &hud(&base));
+        assert_eq!(
+            host.ctl.edit.live_anchor_y,
+            Some(1595.0),
+            "the car's own dash counts, not the edited one"
+        );
+        host.ctl.edit.view = View::Hood;
+        host.note_profile(&hud(&base), &hud(&base));
+        assert_eq!(host.ctl.edit.live_anchor_y, Some(1760.0));
+        host.ctl.edit.view = View::Cockpit;
 
         // A toggle the profile flips is caught too.
         let auto = AppConfig {
@@ -734,7 +768,7 @@ mod gates {
         let now = (state.1)(&mut host, &mut cfg);
         let view = host.edit_view();
         let frame = Frame::new(TARGET);
-        let base = Layout::from_config(&cfg, &nk.tokens, view, TARGET);
+        let base = placement::layout(cfg.theme(view.fit_view()), &cfg, &nk.tokens, view, TARGET);
         let palette = Palette::family(&nk.tokens, "liquidGlass");
         nk.kit.set_palette(palette);
         let logo = Logo::default();
@@ -756,7 +790,8 @@ mod gates {
                 fonts,
                 logo: &logo,
                 view,
-                reduced_flash: cfg.reduced_flash,
+                limiter_style: cfg.limiter_style,
+                reduced_flash: cfg.limiter_style.reduced_flash(),
             };
             let info = allocation_counter::measure(|| {
                 host.prepare(&mut nk.kit, &nk.device, &nk.queue, assets, &cfg);

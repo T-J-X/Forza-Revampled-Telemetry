@@ -8,8 +8,9 @@
     reason = "test harness: a GPU setup, readback or golden that fails should stop the test with its message"
 )]
 
+use fh6_clusters::placement;
 use fh6_clusters::review::{DriveContext, Driver, ReviewState};
-use fh6_core::AppConfig;
+use fh6_core::{AppConfig, LimiterStyle};
 use fh6_gpu::{AdapterSummary, GpuContext};
 use fh6_kit::cluster::ClusterEntry;
 use fh6_kit::testing::{compare, Offscreen, RgbaImage, Tolerance, OFFSCREEN_FORMAT};
@@ -132,7 +133,7 @@ impl Gpu {
             custom_driver_name: "TJX".into(),
             ..AppConfig::default()
         };
-        let layout = Layout::from_config(&cfg, &self.tokens, view, (W, H));
+        let layout = placement::layout(entry.theme, &cfg, &self.tokens, view, (W, H));
         let palette = Palette::family(&self.tokens, entry.family.key());
         self.kit.set_palette(palette);
         let assets = self.assets.clone();
@@ -152,7 +153,7 @@ impl Gpu {
             fonts: self.kit.font_choice(None),
             logo: &logo,
             view,
-            reduced_flash: false,
+            limiter_style: LimiterStyle::Strobe,
         };
         settle(&mut Driver::new(), cluster.as_mut(), &ctx);
         let img = self.render(&layout, |p, l| cluster.draw(p, l));

@@ -115,6 +115,18 @@ impl ScrimFit {
         }
     }
 
+    /// The same scrim, `dx` and `dy` local units further from the cluster's origin (y down). The
+    /// factory binnacle does not move when a dash is drawn higher than the cockpit's own place, so
+    /// a host that raises the dash moves its scrim down by as much.
+    #[must_use]
+    pub fn shifted(self, dx: f32, dy: f32) -> Self {
+        Self {
+            center: (self.center.0 + dx, self.center.1 + dy),
+            void_top: self.void_top + dy,
+            ..self
+        }
+    }
+
     /// Whether anything would be drawn.
     #[must_use]
     pub fn visible(&self) -> bool {
@@ -344,6 +356,19 @@ mod tests {
             ..AppConfig::default()
         };
         assert_eq!(ScrimFit::from_config(&wild, FitView::Cockpit).center.1, -75.0 + 240.0);
+    }
+
+    #[test]
+    fn a_shifted_scrim_covers_the_same_shape_further_along() {
+        let (at, moved) = (cockpit(), cockpit().shifted(-30.0, 240.0));
+        for y in (-700..900).step_by(20) {
+            for x in (-900..900).step_by(20) {
+                let (x, y) = (x as f32, y as f32);
+                assert_eq!(moved.coverage(x - 30.0, y + 240.0), at.coverage(x, y), "at ({x}, {y})");
+            }
+        }
+        assert_eq!(moved.opacity, at.opacity);
+        assert_eq!(at.shifted(0.0, 0.0), at);
     }
 
     #[test]
