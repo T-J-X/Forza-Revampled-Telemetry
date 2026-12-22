@@ -9,6 +9,7 @@ use super::lamps::LAMPS;
 use super::look::{self, Look};
 use super::rev::Stage;
 use super::Gt7ModularTripod;
+use crate::common::label::{keyline_offset, keyline_width, KEYLINE_ALPHA};
 use fh6_kit::math::finite_or;
 use fh6_kit::{
     vec2, Align, BlendMode, Color, Gear, Glow, Gradient, Painter, Shape, SpeedUnit, Stroke, TextStyle, VAlign, Vec2,
@@ -37,8 +38,8 @@ const UNIT_CAP: f32 = 14.0;
 const UNIT_DROP: f32 = 21.0;
 /// Air between the speed's digits (em).
 const FIGURE_AIR: f32 = 0.0;
-/// The hood's black keyline round the figures.
-const KEYLINE: f32 = 3.0;
+/// Copies of a figure in the hood's black keyline.
+const KEYLINE_COPIES: usize = 8;
 /// The suggested gear's cap height.
 const BOX_CAP: f32 = 30.0;
 /// The lamps' pictograms: grid units per px of the lamp's radius.
@@ -88,6 +89,7 @@ impl Gt7ModularTripod {
 
     /// The tick strip: red from the left in the build-up, all of it white-hot and steady at the
     /// shift point, and on the limiter steady red up to a dark lens with the last five strobing.
+    /// The red holds through the engine's bounce, so only the tip ever flashes (RL13).
     pub(super) fn draw_strip(&self, p: &mut Painter<'_>, g: &Geom, look: &Look) {
         let stage = self.revs.strip.stage();
         let steady = match stage {
@@ -134,7 +136,7 @@ impl Gt7ModularTripod {
         }
         let (top, lean) = pod.lens(GAP_LENS);
         p.fill(&lens(top, lean, pod.lens_h, Vec2::ZERO), look.black);
-        let tip = self.revs.strip.tip(self.calm);
+        let tip = self.revs.strip.tip();
         if tip > 0.0 {
             let ends = pod.run((LENSES - TIP) as f32, (LENSES - 1) as f32, 2.0, pod.lens_h);
             p.scoped(|p| {
@@ -265,7 +267,8 @@ impl Gt7ModularTripod {
     }
 }
 
-/// Draws a figure, over a hard black outline in the hood view (a white bonnet behind it).
+/// Draws a figure, over the shared hard black keyline in the hood view (a white bonnet behind
+/// it).
 pub(super) fn keyed(
     p: &mut Painter<'_>,
     g: &Geom,
@@ -278,10 +281,10 @@ pub(super) fn keyed(
     let em = style.cap / p.fonts().cap_ratio(style.font).max(0.1);
     let at = at + vec2(0.5 * style.tracking * em, 0.0);
     if g.hood {
-        let key = style.paint(look.black);
-        for i in 0..8 {
-            let a = i as f32 * core::f32::consts::FRAC_PI_4;
-            draw(p, at + Vec2::from_angle(a) * KEYLINE, &key);
+        let key = style.paint(look.black.with_alpha(KEYLINE_ALPHA));
+        let width = keyline_width(style.cap);
+        for i in 0..KEYLINE_COPIES {
+            draw(p, at + keyline_offset(i, KEYLINE_COPIES, width), &key);
         }
     }
     draw(p, at, style);

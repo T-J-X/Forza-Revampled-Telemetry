@@ -27,13 +27,15 @@
 //!   better). It lights red from the left between GT7's alert rpm (93% of the shift point) and
 //!   the shift point, and the tachometer's fill turns red on the same frame. At the shift point
 //!   the whole strip is white-hot and steady, and the box names the next gear. On the limiter it
-//!   is steady red up to one dark lens, with the last five lenses strobing white at 10 Hz.
+//!   is steady red up to one dark lens, with the last five lenses strobing white at 10 Hz (or
+//!   breathing, or steady: the driver's limiter style). The red holds through the bounce.
 //! - **Slot hand-off:** taking the shift, the red drains out of the box toward the gear in five
 //!   frames while the new figure stands on its first.
 //! - **Light:** lateral G swings the key light, and the plate's three renders cross-fade with it.
 //!
-//! The driver's options are `config.json` keys: [`pages::PAGE_KEY`] and [`look::FACE_KEY`]. What
-//! FH6 does not send is computed and marked MODEL where it is (`RESEARCH.md` §5).
+//! The driver picks the display's page with the `config.json` key [`pages::PAGE_KEY`]; the print
+//! follows the shared Face light, as its levels are the recreation's (`RESEARCH.md` §9). What FH6
+//! does not send is computed and marked MODEL where it is (`RESEARCH.md` §5).
 mod dials;
 mod display;
 mod gauges;
@@ -48,9 +50,11 @@ mod rev;
 #[cfg(test)]
 mod tests;
 
+use crate::common::face_light::{self, FaceLight};
 use crate::common::gball::GBall;
 use crate::common::speed::TabularSpeed;
 use crate::common::VirtualLight;
+use fh6_core::ClusterTheme;
 use fh6_kit::cluster::Setup;
 use fh6_kit::{
     Cluster, FontId, FontRole, FrameInput, Hysteresis, Layout, Logo, Painter, Palette, PaletteSource, Signals,
@@ -123,7 +127,6 @@ pub struct Gt7ModularTripod {
     light: VirtualLight,
     logo: Logo,
     sig: Signals,
-    calm: bool,
     fresh: bool,
     racing: bool,
     revs: Revs,
@@ -156,7 +159,7 @@ impl Gt7ModularTripod {
         let look = Look::new(
             t,
             &Palette::new(t, [t.roles.ink; 4], PaletteSource::Family),
-            &fh6_core::AppConfig::default(),
+            FaceLight::Real,
         );
         Self {
             own: faces,
@@ -167,7 +170,6 @@ impl Gt7ModularTripod {
             light: VirtualLight::new(t),
             logo: Logo::default(),
             sig: Signals::default(),
-            calm: false,
             fresh: true,
             racing: false,
             revs: Revs::new(t),
@@ -201,8 +203,8 @@ impl Cluster for Gt7ModularTripod {
         self.fresh = false;
         self.racing = sig.race_on;
         self.sig = *sig;
-        self.calm = input.reduced_flash;
-        self.look = Look::new(input.tokens, input.palette, input.config);
+        let face = face_light::chosen(input.config, ClusterTheme::Gt7ModularTripod);
+        self.look = Look::new(input.tokens, input.palette, face);
         let display = input.fonts.display;
         self.faces = if display == self.role_display {
             self.own
@@ -213,7 +215,7 @@ impl Cluster for Gt7ModularTripod {
             self.logo.clone_from(input.logo);
         }
 
-        self.revs.update(sig, dt, fresh);
+        self.revs.update(sig, input.limiter_style, dt, fresh);
         self.speed.update(sig.speed);
         self.speeds.update(t, sig, dt, fresh);
         self.odometer.update(sig.speed_ms, dt);
@@ -240,7 +242,7 @@ impl Cluster for Gt7ModularTripod {
             self.laps.racing,
             sig.brake,
             self.lamps.locked(),
-            sig.on_limiter,
+            sig.limiter_held,
             dt,
             fresh,
         );

@@ -64,7 +64,7 @@ impl Gt7ModularTripod {
                 at,
                 scale: self.speeds.scale(),
                 value: self.sig.speed,
-                fill: look.ink,
+                fill: look.fill(),
                 core: false,
                 unit: match self.sig.unit {
                     SpeedUnit::Mph => "mph",
@@ -102,7 +102,7 @@ impl Gt7ModularTripod {
                 at,
                 scale: self.revs.scale,
                 value: self.revs.fill.rpm(),
-                fill: if alert { look.shift } else { look.ink },
+                fill: if alert { look.shift } else { look.fill() },
                 core: alert,
                 unit: "x1000rpm",
                 per: 1000.0,

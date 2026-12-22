@@ -275,7 +275,7 @@ impl Gt7ModularTripod {
         let (r, drop) = s.slip;
         let c = g.mfd.center() + vec2(0.0, drop);
         let to = ARC_FROM + ARC_SWEEP;
-        p.fill(&arc(c, r, 4.5, ARC_FROM, to), look.accent);
+        p.fill(&arc(c, r, 4.5, ARC_FROM, to), look.still(look.accent));
         let thick = if g.hood { 12.0 } else { 15.0 };
         let (inner, outer) = (r - 8.0 - thick, r - 8.0);
         let slip = self.slip.now();
@@ -476,7 +476,7 @@ impl Gt7ModularTripod {
                 1 => tag.write_str("LAST"),
                 _ => tag.write_str("BEST"),
             };
-            let style = label(self.faces.bold, 14.0, look.grey(look::TAG_TEXT), Align::Center);
+            let style = label(self.faces.bold, 14.0, look.tag_text(), Align::Center);
             p.text(vec2(w.min.x + tag_w * 0.5, mid + 7.0), tag.as_str(), &style);
             let time = lap_time([laps.current, laps.last, laps.best][i]);
             let ink = if best {

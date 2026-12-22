@@ -4,13 +4,16 @@ use super::display::lap_time;
 use super::gauges::{boost_x100kpa, speed_end, speed_major, Fuel, Inset, Odometer, SpeedScale};
 use super::geom::{dial_deg, numeral_reach, Geom, COCKPIT, GAP_LENS, HOOD, LENSES, START_DEG, SWEEP_DEG, TIP};
 use super::lamps::{driven_slip, Telltales, LAMPS, SPIN, THROTTLE_CUT};
+use super::look::Look;
 use super::pages::{torque_nm, LapTable, LockBias, Page, Pager, PowerMeter, SlipMeter, Trail};
 use super::rev::{progress, rev_scale, Revs, Stage, MAX_MAJORS};
+use super::Gt7ModularTripod;
+use crate::common::face_light::{FaceLight, STILL_DARK};
 use crate::review::{LIMITER_RPM, STATES};
-use fh6_core::{AppConfig, FH6TelemetryData};
+use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData};
 use fh6_kit::{
-    effective_shift_rpm, vec2, Gear, LimiterLatch, PowerUnit, Shape, Signals, SpeedUnit, Tokens, Vec2, View,
-    LIMITER_IN_PCT, LIMITER_OUT_PCT,
+    effective_shift_rpm, vec2, Color, Gear, LimiterHold, LimiterLatch, LimiterStyle, Palette, PaletteSource, PowerUnit,
+    Shape, Signals, SpeedUnit, Tokens, Vec2, View, LIMITER_IN_PCT, LIMITER_OUT_PCT,
 };
 
 const DT: f32 = 1.0 / 60.0;
@@ -21,12 +24,16 @@ fn near(a: f32, b: f32, eps: f32) -> bool {
     (a - b).abs() <= eps
 }
 
-/// The rev instrument fed as the host feeds it: the shared latch and the effective shift point.
+/// The rev instrument fed as the host feeds it (`SignalSmoother`): the shared latch and hold and
+/// the effective shift point.
 struct Rig {
     revs: Revs,
     latch: LimiterLatch,
+    hold: LimiterHold,
+    style: LimiterStyle,
     fresh: bool,
     gear: Gear,
+    last_gear: Gear,
     no_cue: bool,
 }
 
@@ -35,25 +42,33 @@ impl Rig {
         Self {
             revs: Revs::new(&Tokens::default()),
             latch: LimiterLatch::default(),
+            hold: LimiterHold::default(),
+            style: LimiterStyle::Strobe,
             fresh: true,
             gear: Gear::Forward(4),
+            last_gear: Gear::Forward(4),
             no_cue: false,
         }
     }
 
     fn feed(&mut self, rpm: f32, max: f32, pct: f32) -> &Revs {
+        let shift_rpm = effective_shift_rpm(max, pct);
+        let on_limiter = self.latch.update(rpm, max);
+        let ends = self.gear != self.last_gear || rpm < Tokens::default().rev_stages.stage1 * shift_rpm;
+        self.last_gear = self.gear;
         let sig = Signals {
             rpm,
             max_rpm: max,
             limiter_rpm: max,
-            on_limiter: self.latch.update(rpm, max),
+            on_limiter,
+            limiter_held: self.hold.update(on_limiter, ends, DT),
             idle_rpm: 900.0,
-            shift_rpm: effective_shift_rpm(max, pct),
+            shift_rpm,
             gear: self.gear,
             no_shift_cue: self.no_cue,
             ..Signals::default()
         };
-        self.revs.update(&sig, DT, self.fresh);
+        self.revs.update(&sig, self.style, DT, self.fresh);
         self.fresh = false;
         &self.revs
     }
@@ -188,13 +203,19 @@ fn the_four_stages_land_on_their_frames_and_let_go_120_rpm_under() {
     // Two seconds short of the limiter never show its look (RL5, RL7).
     for _ in 0..120 {
         let r = g.at(lim_in - 1.0);
-        assert!(r.strip.stage() == Stage::Shift && r.strip.tip(false) == 0.0);
+        assert!(r.strip.stage() == Stage::Shift && r.strip.tip() == 0.0);
     }
     // Limiter: on its frame, the strobe lit first.
     let r = g.at(lim_in + 0.5);
-    assert!(r.strip.stage() == Stage::Limiter && r.strip.tip(false) == 1.0);
+    assert!(r.strip.stage() == Stage::Limiter && r.strip.tip() == 1.0);
     assert!(g.at(lim_out + 5.0).strip.stage() == Stage::Limiter);
-    assert!(g.at(lim_out - 5.0).strip.stage() == Stage::Shift);
+    // Off the limiter the strobe goes at once, and the look half a second later (RL13's note).
+    let r = g.at(lim_out - 5.0);
+    assert!(r.strip.stage() == Stage::Limiter && r.strip.tip() == 0.0);
+    let held = (0..60)
+        .take_while(|_| g.at(lim_out - 5.0).strip.stage() == Stage::Limiter)
+        .count();
+    assert!((28..=30).contains(&held), "{held} frames");
     // Release: 50 under the shift point it stays, 130 under it lets go (RL10).
     assert!(g.at(shift - 50.0).strip.stage() == Stage::Shift);
     assert!(g.at(shift - 130.0).strip.stage() == Stage::BuildUp);
@@ -205,38 +226,113 @@ fn the_four_stages_land_on_their_frames_and_let_go_120_rpm_under() {
 #[test]
 fn rl6_the_limiter_implies_the_shift_at_any_osd_point() {
     for pct in [0.80, 0.97, 1.00] {
-        let mut g = Rig::new();
         let shift = effective_shift_rpm(LIMITER_RPM, pct);
-        for i in (0..=900).chain((0..=900).rev()) {
+        let mut g = Rig::new();
+        let mut stage_at = |i: u32| {
             let rpm = LIMITER_RPM * i as f32 / 900.0;
-            let stage = g.feed(rpm, LIMITER_RPM, pct).strip.stage();
-            if stage == Stage::Limiter {
-                assert!(rpm + 120.0 >= shift, "pct {pct} rpm {rpm}");
-            }
-            if rpm >= shift {
-                assert!(stage >= Stage::Shift, "pct {pct} rpm {rpm}");
-            }
+            (rpm, g.feed(rpm, LIMITER_RPM, pct).strip.stage())
+        };
+        for i in 0..=900 {
+            let (rpm, stage) = stage_at(i);
+            assert_eq!(stage >= Stage::Shift, rpm >= shift, "up, pct {pct} rpm {rpm}");
+        }
+        for i in (0..=900).rev() {
+            let (rpm, stage) = stage_at(i);
+            assert!(stage >= Stage::Shift || rpm < shift, "down, pct {pct} rpm {rpm}");
         }
     }
 }
 
 #[test]
-fn the_strobe_is_10_hz_and_breathes_at_2_hz_when_calm() {
-    let mut g = Rig::new();
-    g.at(8000.0);
-    let mut lit = Vec::new();
-    let mut calm = Vec::new();
-    for _ in 0..60 {
-        let r = g.at(LIMITER_RPM);
-        lit.push(r.strip.tip(false) > 0.5);
-        calm.push(r.strip.tip(true));
-    }
-    let turns = lit.windows(2).filter(|w| w[0] != w[1]).count();
+fn the_strobe_is_10_hz_and_breathes_or_stands_as_the_driver_asks() {
+    let light = |style| {
+        let mut g = Rig::new();
+        g.style = style;
+        g.at(8000.0);
+        (0..60).map(|_| g.at(LIMITER_RPM).strip.tip()).collect::<Vec<f32>>()
+    };
+    let strobe = light(LimiterStyle::Strobe);
+    assert!(strobe[0] == 1.0 && strobe.iter().all(|v| *v == 0.0 || *v == 1.0));
+    let turns = strobe.windows(2).filter(|w| w[0] != w[1]).count();
     assert!((18..=20).contains(&turns), "{turns} turns in a second");
-    assert!(lit[0]);
-    let step = calm.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
-    assert!(step < 0.15, "the calm tip never flashes: {step}");
-    assert!(calm.iter().all(|v| (0.0..=1.0).contains(v)));
+    let breath = light(LimiterStyle::Breath);
+    let step = breath.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
+    assert!(step > 0.0 && step < 0.15, "it breathes and never flashes: {step}");
+    assert!(breath.iter().all(|v| (0.5..=1.0).contains(v)), "{breath:?}");
+    assert!(light(LimiterStyle::Steady).iter().all(|v| *v == 1.0));
+}
+
+#[test]
+fn rl13_an_engine_that_bounces_off_its_limiter_flashes_only_the_tip() {
+    for drop in [0.03, 0.05, 0.08] {
+        for style in LimiterStyle::ALL {
+            let mut g = Rig::new();
+            g.style = style;
+            g.at(8000.0);
+            let mut tips = Vec::new();
+            for i in 0..120 {
+                // Eight cuts a second, each longer than the pull back.
+                let cut = (i as f32 * DT * 8.0).fract() >= 0.4;
+                let r = g.at(8690.0 * if cut { 1.0 - drop } else { 1.0 });
+                assert!(
+                    r.strip.stage() == Stage::Limiter && r.strip.lit() == LENSES,
+                    "{style} {drop} frame {i}: the strip leaves its limiter look"
+                );
+                assert!(
+                    near(r.fill.rpm(), 8690.0, 1e-3),
+                    "{style} {drop} frame {i}: the ring moves"
+                );
+                tips.push(r.strip.tip());
+            }
+            assert_eq!(tips[0], 1.0, "{style}: lit on its first frame");
+            // Only the strobe goes dark with the cut.
+            let dark = tips.iter().any(|v| *v == 0.0);
+            assert_eq!(dark, style == LimiterStyle::Strobe, "{style} {drop}");
+        }
+    }
+}
+
+#[test]
+fn the_limiter_light_follows_the_drivers_style() {
+    crate::no_gpu::assert_follows_the_limiter_style(
+        ClusterTheme::Gt7ModularTripod,
+        Gt7ModularTripod::new,
+        |dash, _| {
+            let tip = dash.revs.strip.tip();
+            vec![(tip > 0.0).then(|| Color::WHITE.with_alpha(tip))]
+        },
+    );
+}
+
+#[test]
+fn the_face_light_takes_down_the_print_and_no_live_light() {
+    let tokens = Tokens::default();
+    let palette = Palette::new(&tokens, [tokens.roles.ink; 4], PaletteSource::Family);
+    let [real, dim, dark] = FaceLight::ALL.map(|face| Look::new(&tokens, &palette, face));
+    // The board's levels, and the shared rule's two steps under them.
+    let parts: [(fn(&Look) -> Color, [f32; 3]); 6] = [
+        (Look::numeral, [0.70, 0.369, 0.195]),
+        (Look::scale, [0.45, 0.296, 0.195]),
+        (Look::major, [0.366, 0.267, 0.195]),
+        (Look::minor, [0.109, 0.109, 0.109]),
+        (Look::label, [0.181, 0.181, 0.181]),
+        (Look::tag_text, [0.69, 0.367, 0.195]),
+    ];
+    for (part, want) in parts {
+        for (look, want) in [real, dim, dark].iter().zip(want) {
+            assert!(near(part(look).luminance(), want, 0.004), "{want}");
+        }
+    }
+    assert_eq!(real.still(real.accent), real.accent);
+    assert!(dark.still(dark.accent).luminance() <= STILL_DARK + 1e-3);
+    // The rings, the figures, the bars, the alert and the box are the same in all three.
+    let live = |l: &Look| [l.fill(), l.ink, l.figures, l.shift, l.warning, l.accent, l.best];
+    assert!(live(&dim) == live(&real) && live(&dark) == live(&real));
+    assert!(
+        near(real.fill().luminance(), 0.75, 0.004),
+        "the rings stand under the figures"
+    );
+    assert!(real.fill().luminance() < real.figures.luminance());
 }
 
 #[test]
@@ -288,10 +384,10 @@ fn an_engine_idling_in_the_alert_range_stays_dark_until_it_revs() {
         gear: Gear::Forward(1),
         ..Signals::default()
     };
-    revs.update(&sig, DT, true);
+    revs.update(&sig, LimiterStyle::Strobe, DT, true);
     assert_eq!(revs.strip.stage(), Stage::Rest);
     sig.rpm = 3270.0;
-    revs.update(&sig, DT, false);
+    revs.update(&sig, LimiterStyle::Strobe, DT, false);
     assert_eq!(revs.strip.stage(), Stage::BuildUp);
 }
 
@@ -329,8 +425,16 @@ fn the_ring_reads_raw_and_rests_on_the_limiters_peak() {
         let r = g.at(if i % 2 == 0 { 8690.0 } else { 8640.0 });
         assert!(near(r.fill.rpm(), 8690.0, 1e-3), "{i}");
     }
+    // A lift shows once the peak is a tenth of a second old, and the ring catches up fast.
+    let lift: Vec<f32> = (0..24).map(|_| g.at(7400.0).fill.rpm()).collect();
+    assert!(
+        near(lift[3], 8690.0, 1e-3) && lift[9] < 8300.0 && lift[15] == 7400.0,
+        "{lift:?}"
+    );
     // An upshift takes the ring down on its frame.
-    assert_eq!(g.at(6400.0).fill.rpm(), 6400.0);
+    g.at(8690.0);
+    g.gear = Gear::Forward(5);
+    assert_eq!(g.at(7000.0).fill.rpm(), 7000.0);
 }
 
 #[test]
