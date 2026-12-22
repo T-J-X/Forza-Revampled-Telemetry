@@ -1926,8 +1926,10 @@ mod tests {
                 oem_dash_style: cover,
                 ..AppConfig::default()
             };
-            let mut edit = EditState::default();
-            edit.view = view;
+            let edit = EditState {
+                view,
+                ..EditState::default()
+            };
             assert!(help_line(RowId::BlockerStyle, ctx(&cfg, &edit), &mut line));
             line.as_str().to_string()
         };
