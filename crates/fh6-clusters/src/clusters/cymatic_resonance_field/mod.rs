@@ -471,6 +471,15 @@ impl Cluster for CymaticResonanceField {
             || self.gear.animating()
             || (self.warm > 0.0 && self.warm < 1.0)
     }
+
+    /// The plate: the sand's colour follows its model there (F28 of issue 106).
+    fn figure_zone(&self, layout: &Layout) -> Option<Rect> {
+        let g = geom(layout.view);
+        Some(Rect::from_center_size(
+            g.plate_c,
+            vec2(2.0 * g.a, 2.0 * g.a * g.tilt_cos),
+        ))
+    }
 }
 
 impl CymaticResonanceField {

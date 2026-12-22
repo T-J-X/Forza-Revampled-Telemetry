@@ -268,4 +268,91 @@ mod tests {
         assert_eq!(step_mode(99, 1.0e9, shift), MODES.len() - 1);
         assert_eq!(mode_for(f32::INFINITY, f32::NAN), 0);
     }
+
+    /// The seven engines of RESEARCH.md §14 (F30 of issue 106): idle, maximum, the figure at idle
+    /// and the band edges computed there. The shift point is 0.97 of the maximum.
+    #[test]
+    fn every_engine_climbs_the_ladder_one_figure_at_a_time() {
+        let engines: [(&str, f32, f32, usize, [f32; 8]); 7] = [
+            (
+                "four",
+                800.0,
+                7000.0,
+                0,
+                [995.0, 1517.0, 2287.0, 3030.0, 3876.0, 4925.0, 5276.0, 6116.0],
+            ),
+            (
+                "V8",
+                700.0,
+                7500.0,
+                0,
+                [1067.0, 1625.0, 2451.0, 3247.0, 4153.0, 5277.0, 5653.0, 6553.0],
+            ),
+            (
+                "V12",
+                1000.0,
+                9250.0,
+                0,
+                [1315.0, 2004.0, 3022.0, 4004.0, 5122.0, 6508.0, 6972.0, 8082.0],
+            ),
+            (
+                "F1 V10",
+                2000.0,
+                12500.0,
+                1,
+                [1778.0, 2708.0, 4084.0, 5411.0, 6921.0, 8795.0, 9422.0, 10922.0],
+            ),
+            (
+                "diesel",
+                800.0,
+                4500.0,
+                1,
+                [640.0, 975.0, 1470.0, 1948.0, 2492.0, 3166.0, 3392.0, 3932.0],
+            ),
+            (
+                "rotary",
+                1000.0,
+                9000.0,
+                0,
+                [1280.0, 1950.0, 2941.0, 3896.0, 4983.0, 6332.0, 6784.0, 7864.0],
+            ),
+            (
+                "EV",
+                0.0,
+                16000.0,
+                0,
+                [2275.0, 3467.0, 5228.0, 6926.0, 8859.0, 11258.0, 12061.0, 13980.0],
+            ),
+        ];
+        let top = MODES.len() - 1;
+        for (name, idle, max, first, table) in engines {
+            let shift = 0.97 * max;
+            let edges = band_edges(shift);
+            assert!(
+                edges.iter().zip(table).all(|(e, t)| (e - t).abs() <= 1.0),
+                "{name}: {edges:?}"
+            );
+            // No band is so narrow that an engine bouncing off its limiter by 50 rpm flickers.
+            assert!(edges.windows(2).all(|w| w[1] - w[0] > HYSTERESIS_RPM + 50.0), "{name}");
+            let mut k = mode_for(idle, shift);
+            assert_eq!(k, first, "{name}: the figure at idle");
+            let steps = ((max - idle) / 5.0) as usize;
+            for i in 0..=steps {
+                let next = step_mode(k, idle + 5.0 * i as f32, shift);
+                assert!(next == k || next == k + 1, "{name}: {k} to {next}");
+                k = next;
+            }
+            assert_eq!(k, top, "{name}: (6,0) at the limiter");
+            for i in 0..60 {
+                k = step_mode(k, max - if i % 2 == 0 { 0.0 } else { 50.0 }, shift);
+                assert_eq!(k, top, "{name}: the bounce");
+            }
+            for i in (0..=steps).rev() {
+                let next = step_mode(k, idle + 5.0 * i as f32, shift);
+                assert!(next == k || next + 1 == k, "{name}: {k} to {next}");
+                k = next;
+            }
+            assert_eq!(k, first, "{name}: back at idle");
+        }
+    }
 }
