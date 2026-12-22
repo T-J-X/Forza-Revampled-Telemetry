@@ -62,9 +62,9 @@ const Y_LOGO: f32 = 0.66;
 /// (measured on round 23): what the Face light's Dark holds under its caps.
 const METAL_P95: f32 = 0.55;
 const METAL_PEAK: f32 = 0.73;
-/// The speed hand is drawn this much brighter than its sprite: its white then stands 4.5:1 or more off every arm of
-/// the cross on all three light keys (4.0 to 7.6 before, measured on round 23).
-const LEVEL_SPEED_HAND: f32 = 1.12;
+/// The two centre hands are drawn this much brighter than their sprites: their white then stands 4.5:1 or more off
+/// every arm of the cross on all three light keys (4.0 on the worst arm before, measured on round 23).
+const LEVEL_CENTRE_HANDS: f32 = 1.12;
 /// A rev figure the hand has not reached yet, and the white line behind the hand (references 01 and 07; Lead ·
 /// Design, 2026-12-22: 0.30, and at most 0.50 at idle and cruise; at the shift point the line is as bright as print).
 const Y_AHEAD: f32 = 0.30;
@@ -1012,8 +1012,8 @@ impl BugattiTourbillon {
     /// The centre hands: revs under speed, as the real car's (references 07 and 09), and the turned
     /// hub cap over both.
     fn draw_centre_hands(&self, p: &mut Painter<'_>, w: [f32; KEYS]) {
-        self.draw_hand(p, &self.art.hand_rpm, (C, self.rev_deg()), 1.0, w);
-        self.draw_hand(p, &self.art.hand_speed, (C, self.speed_deg()), LEVEL_SPEED_HAND, w);
+        self.draw_hand(p, &self.art.hand_rpm, (C, self.rev_deg()), LEVEL_CENTRE_HANDS, w);
+        self.draw_hand(p, &self.art.hand_speed, (C, self.speed_deg()), LEVEL_CENTRE_HANDS, w);
         self.draw_hub(p, (C, HUB), 1.0, w);
     }
 
