@@ -51,16 +51,23 @@ fn every_piece_stays_inside_the_cockpit_envelope() {
 fn the_readouts_sit_in_their_windows_and_the_gear_on_the_black_middle() {
     let g = COCKPIT;
     // The gear's widest ("10") and its cap stay on the black middle, inside the brim.
-    // v20 (G23): with the change's entry too, the glyph at 1.12 and 24 px off its place
-    // (`common::hero_gear`), so no frame of a change puts the numeral over the waves.
-    const ENTRY: (f32, f32) = (1.12, 24.0);
-    for gear in ["10", "N", "R", "8"] {
-        let half = vec2(gear_width(gear), g.gear_cap) * 0.5;
-        assert!(half.length() < g.still_r, "gear {gear} reaches {}", half.length());
-        let entering = vec2(half.x * ENTRY.0, half.y * ENTRY.0 + ENTRY.1);
+    // v20 (G23): with the change's entry too, the dash's share of the glyph's 1.12 of its size and
+    // 24 px off its place (`common::hero_gear`), so no frame of a change puts the numeral over the waves.
+    for gear in [Gear::Forward(10), Gear::Neutral, Gear::Reverse, Gear::Forward(8)] {
+        let mut glyph = HeroGear::new(&Tokens::default());
+        glyph.snap(Gear::Forward(1));
+        glyph.update(gear, 0.0, 0.0);
+        let (slide, size) = glyph.entry();
+        assert!(slide.abs() > 20.0 && size > 1.1, "the shared entry: {slide} px, {size}");
+        let share = entry_share(gear);
+        let label = gear.label();
+        let half = vec2(gear_width(label), g.gear_cap) * 0.5;
+        assert!(half.length() < g.still_r, "gear {label} reaches {}", half.length());
+        let grown = 1.0 + (size - 1.0) * share;
+        let entering = vec2(half.x * grown, half.y * grown + slide.abs() * share);
         assert!(
             entering.length() < g.still_r,
-            "gear {gear} entering reaches {}",
+            "gear {label} entering reaches {}",
             entering.length()
         );
     }
@@ -410,7 +417,7 @@ fn every_brand_keeps_the_family_shift_and_builds_up_in_another_hue() {
             gave_way.push(name.clone());
         }
     }
-    assert!(gave_way.iter().any(|n| n == "Porsche"), "{gave_way:?}");
+    assert!(gave_way.iter().any(|n| n == "PORSCHE"), "{gave_way:?}");
     // The driver's own colours stay.
     let orange = Color::rgb_u32(0xFF_6A_00);
     let custom = Palette::custom(&t, orange, Color::WHITE, orange, None);

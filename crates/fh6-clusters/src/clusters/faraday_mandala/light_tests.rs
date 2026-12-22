@@ -3,19 +3,50 @@
 //! so the net and its light are held by tests that need no GPU.
 use super::tests::{bare, revs, Drive};
 use super::*;
+use fh6_kit::color::srgb_to_linear;
+use fh6_kit::images::decode_png;
 use fh6_kit::math::{vec3, Vec3};
+use std::sync::OnceLock;
 
 /// The metal shows from the brim to the line of light at the wall; the net is counted a little
 /// inside both (the count of `SKILLS.md`).
 const SEEN: (f32, f32) = (hardware::BRIM.1, WALL_R - 3.0);
 const COUNTED: (f32, f32) = (125.0, 196.0);
 
-/// The lamp's picture as the recipe fades it (`LAMP_FADE_DEG`), without the glass's own relief: its
-/// light towards `dir`, white being [`metal::LAMP_RANGE`] times the light in its middle.
+/// The lamp's picture as it ships: its side in pixels, and its light, white being
+/// [`metal::LAMP_RANGE`] times the light in its middle.
+fn lamp_picture() -> &'static (usize, Vec<f32>) {
+    static PICTURE: OnceLock<(usize, Vec<f32>)> = OnceLock::new();
+    PICTURE.get_or_init(|| {
+        let file = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/clusters/faraday_mandala/lamp_head_env.png"
+        );
+        let bytes = std::fs::read(file).expect("the lamp's picture ships with the dash");
+        let (w, h, rgba) = decode_png(&bytes).expect("the lamp's picture is a PNG");
+        assert_eq!(w, h, "an octahedral map is square");
+        let light = rgba.chunks_exact(4).map(|p| srgb_to_linear(f32::from(p[0]) / 255.0));
+        (w as usize, light.collect())
+    })
+}
+
+/// The lamp's light towards `dir`, read from its picture as the shader reads it: the octahedral
+/// layout, between the four nearest pixels.
 fn lamp(dir: Vec3) -> f32 {
-    let off = dir.z.clamp(-1.0, 1.0).acos().to_degrees();
-    let t = ((off - 2.0) / (13.0 - 2.0)).clamp(0.0, 1.0);
-    (1.0 - t * t * (3.0 - 2.0 * t)) / metal::LAMP_RANGE
+    let (side, light) = lamp_picture();
+    let sum = dir.x.abs() + dir.y.abs() + dir.z.abs();
+    let (u, v) = (dir.x / sum, dir.y / sum);
+    let (u, v) = if dir.z < 0.0 {
+        ((1.0 - v.abs()).copysign(u), (1.0 - u.abs()).copysign(v))
+    } else {
+        (u, v)
+    };
+    let at = |t: f32| ((0.5 * t + 0.5) * *side as f32 - 0.5).clamp(0.0, (side - 1) as f32);
+    let (x, y) = (at(u), at(v));
+    let (left, top) = (x as usize, y as usize);
+    let pixel = |x: usize, y: usize| light[y.min(side - 1) * side + x.min(side - 1)];
+    let row = |y: usize| pixel(left, y) + (pixel(left + 1, y) - pixel(left, y)) * x.fract();
+    row(top) + (row(top + 1) - row(top)) * y.fract()
 }
 
 /// The luminance of the metal at `p` (local px), with the shade and the gear change's front over it.
@@ -53,9 +84,10 @@ fn picture(c: &FaradayMandala, ring: (f32, f32), step: f32) -> (usize, Vec<Optio
     (side, points.collect())
 }
 
-/// The metal's mean light, as an eye that does not follow single lines takes it.
+/// The metal's mean light, as an eye that does not follow single lines takes it. A point every 3 px
+/// measures it to within 1%; every 7 px, against waves of 22 px, was up to 13% off.
 fn mean_light(c: &FaradayMandala) -> f32 {
-    let (_, points) = picture(c, SEEN, 7.0);
+    let (_, points) = picture(c, SEEN, 3.0);
     let seen: Vec<f32> = points.into_iter().flatten().collect();
     seen.iter().sum::<f32>() / seen.len() as f32
 }
@@ -81,7 +113,7 @@ fn assert_no_flare(name: &str, frames: impl IntoIterator<Item = Signals>) {
     let before = mean_light(&c);
     let after = mean_light(&settled(&d, last));
     // The grid's own noise between two pictures of the same light.
-    let most = before.max(after) * 1.03 + 1e-4;
+    let most = before.max(after) * 1.015 + 1e-4;
     for (i, sig) in frames.iter().enumerate() {
         d.step(&mut c, sig, 1.0 / 60.0);
         let now = mean_light(&c);

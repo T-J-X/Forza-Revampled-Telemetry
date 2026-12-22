@@ -1112,7 +1112,15 @@ impl FaradayMandala {
         let roles = pal.roles;
         // v20: the windows are the plate's piano-black glass with one reflection band each; no
         // smoke is painted over them (re-panel on f58ac408, G15).
-        self.gear.draw(p, g.dish + g.gear, self.faces.gear, g.gear_cap, pal);
+        // The shared numeral plays its own entry; here it plays the share that has room inside the
+        // brim, so no frame of a change puts it over the waves (G23).
+        let (slide, size) = self.gear.entry();
+        let share = entry_share(self.gear.gear());
+        p.scoped(|p| {
+            p.translate(g.dish + g.gear + vec2(0.0, slide * share));
+            p.scale((1.0 + (size - 1.0) * share) / size);
+            self.gear.draw(p, vec2(0.0, -slide), self.faces.gear, g.gear_cap, pal);
+        });
         let (live_ink, rpm_ink) = if self.at_shift() {
             (
                 roles.ink.intensity(READOUT_UNDER_SHIFT),
@@ -1304,6 +1312,15 @@ impl GearChange {
 
     fn running(&self) -> bool {
         self.flip.running() || self.regrow.running() || self.armed
+    }
+}
+
+/// The share of the shared numeral's entry (24 px and 1.12 of its size, `HeroGear::entry`) that has
+/// room on the black middle: the two digits of a tenth gear nearly fill it.
+fn entry_share(gear: Gear) -> f32 {
+    match gear {
+        Gear::Forward(10..) => 0.15,
+        _ => 0.7,
     }
 }
 
