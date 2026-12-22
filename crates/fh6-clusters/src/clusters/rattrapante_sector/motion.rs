@@ -252,11 +252,6 @@ impl Lamp {
         }
     }
 
-    /// Takes the state at once.
-    pub fn snap(&mut self, lit: bool) {
-        self.level = if lit { 1.0 } else { 0.0 };
-    }
-
     /// How bright it is (0 to 1).
     #[must_use]
     pub fn level(&self) -> f32 {

@@ -7,10 +7,9 @@
 //! at 12 o'clock and the limiter at +20° (`geom::Scale`), so the shift index is always straight up.
 //! The chapter track carries the revs: a cream build-up fill from 0.9 × the shift point, the amber
 //! shift fill, the steady red sector on the limiter, and the double baton's inlay at 12 o'clock,
-//! dark until the limiter and the dash's only strobe (white-hot, 10 Hz, on `Signals::on_limiter`;
-//! a breath with reduced flash). On an upshift the clamp shuts on the split-seconds wheel and the
-//! blued split hand stands at the angle of the frame before the gear edge, whatever the dial does
-//! under it. The coach band fills from it to the shift point of the gear that was left, by band (go
+//! dark until the limiter and the dash's only flash, in the driver's limiter style (`lights`). On an
+//! upshift the clamp shuts on the split-seconds wheel and the blued split hand stands at the angle
+//! of the frame before the gear edge, whatever the dial does under it. The coach band fills from it to the shift point of the gear that was left, by band (go
 //! ±100, caution ±300, warning beyond), a shot lands in the group, and after 1.2 s the jaws open and
 //! the hand flies back onto the main hand (`catchup`).
 //!
@@ -30,6 +29,7 @@
 mod art;
 mod catchup;
 mod geom;
+mod lights;
 mod motion;
 mod tiles;
 
@@ -41,13 +41,11 @@ use fh6_kit::cluster::Setup;
 use fh6_kit::text::ATLAS_EM;
 use fh6_kit::{
     vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient, Layout, Logo, Painter,
-    Palette, Rect, Shape, Signals, SpeedUnit, Spring, Strobe, StrobeClock, Stroke, TextStyle, VAlign, View,
-    MIN_LIMITER_RPM,
+    Palette, Rect, Shape, SpeedUnit, Spring, Stroke, TextStyle, VAlign, View, MIN_LIMITER_RPM,
 };
 use geom::{kit_angle, mech, Geom, Scale, FAN_DEG, LIMIT_DEG, RAIL_DEG};
-use motion::{
-    Jaws, KeyLight, Lamp, MainHand, ScaleTurn, Sweep, Wheel, CHRONO_PITCH, RESUME_DT, SPLIT_PERIOD, SPLIT_PITCH,
-};
+use lights::{Lights, Stage, BUILD_FROM};
+use motion::{Jaws, KeyLight, MainHand, ScaleTurn, Sweep, Wheel, CHRONO_PITCH, RESUME_DT, SPLIT_PERIOD, SPLIT_PITCH};
 use tiles::{Area, Tiles};
 
 /// Numerals and gear strings, without allocation.
@@ -55,8 +53,6 @@ const NUMERALS: [&str; 26] = [
     "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20",
     "21", "22", "23", "24", "25",
 ];
-/// The build-up stage starts at this fraction of the shift point (REV-LIMITER-SPEC §4).
-const BUILD_FROM: f32 = 0.9;
 /// Level of the cream build-up fill (linear), under the shift lamp's luminance.
 const BUILD_LEVEL: f32 = 0.52;
 /// A shift colour under this OKLCH chroma is white or grey.
@@ -66,11 +62,6 @@ const NEUTRAL_CHROMA: f32 = 0.05;
 const LANCE: [f32; 2] = [0.66, 0.9];
 /// How far the main hand and the split hand over it throw their shadows (px).
 const HAND_THROW: [f32; 2] = [12.0, 15.0];
-/// What the shift lamps keep once the red sector is lit, so that the shift stays the brightest
-/// state (REV-LIMITER-SPEC RL11).
-const SHIFT_ON_LIMITER: f32 = 0.4;
-/// What the strobe keeps of its light in its dark half, so that a still never looks unlit.
-const STROBE_FLOOR: f32 = 0.2;
 /// Air between the tabular speed digits (em).
 const DIGIT_AIR: f32 = 0.035;
 /// A thousand within this angle of 12 o'clock gives way to the double baton. A shift just before the
@@ -79,34 +70,6 @@ const DIGIT_AIR: f32 = 0.035;
 const TWELVE_KEEP_OUT_DEG: f32 = 2.4;
 /// Keyline offset round the gear (local px).
 const GEAR_KEYLINE: f32 = 3.0;
-
-/// The rev stage (REV-LIMITER-SPEC §4).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Stage {
-    Rest,
-    Build,
-    Shift,
-    Limiter,
-}
-
-/// The rev stage of this frame (REV-LIMITER-SPEC §4), read from [`Signals`] alone: no spring and
-/// no ramp decides it. The shift state comes on at the crossing frame and lets go only once the
-/// rpm is `hysteresis` rpm under the shift point (tokens `revStages.hysteresisRpm`, RL10), so an
-/// engine that hovers there never flickers. With no gear to shift to only the limiter shows (RL17).
-fn stage_of(s: &Signals, was: Stage, hysteresis: f32) -> Stage {
-    let held = matches!(was, Stage::Shift | Stage::Limiter);
-    if s.on_limiter {
-        Stage::Limiter
-    } else if s.no_shift_cue || !s.rpm.is_finite() || s.shift_rpm < 1.0 {
-        Stage::Rest
-    } else if s.rpm >= s.shift_rpm || (held && s.rpm >= s.shift_rpm - hysteresis) {
-        Stage::Shift
-    } else if s.rpm >= BUILD_FROM * s.shift_rpm {
-        Stage::Build
-    } else {
-        Stage::Rest
-    }
-}
 
 /// The colour of the shift state. The board's amber (R0) is the caution role: a brand whose shift
 /// flash is white, or nearly so, would hide the steady shift among the cream build-up and the
@@ -167,9 +130,6 @@ pub struct RattrapanteSector {
     car: i32,
     race_on: bool,
     fresh: bool,
-    stage: Stage,
-    /// Release hysteresis of the shift state (tokens `revStages.hysteresisRpm`).
-    hysteresis: f32,
     hand: MainHand,
     sweep: Sweep,
     catchup: CatchUp,
@@ -180,10 +140,7 @@ pub struct RattrapanteSector {
     chrono: Wheel,
     split: Wheel,
     light: KeyLight,
-    strobe: StrobeClock,
-    /// The shift light (the fill, the setting, the lume) and the red sector.
-    shift_lamp: Lamp,
-    red_lamp: Lamp,
+    lights: Lights,
     /// The clamp's arms on the split-seconds wheel.
     jaws: Jaws,
     /// The column wheel's turn (degrees).
@@ -192,8 +149,6 @@ pub struct RattrapanteSector {
     speed: SpeedReadout,
     unit: SpeedUnit,
     gear: Gear,
-    reduced_flash: bool,
-    t: f32,
     logo: Logo,
 }
 
@@ -224,8 +179,6 @@ impl RattrapanteSector {
             car: 0,
             race_on: false,
             fresh: true,
-            stage: Stage::Rest,
-            hysteresis: t.rev_stages.hysteresis_rpm,
             hand: MainHand::new(t.springs.needle),
             sweep: Sweep::default(),
             catchup: CatchUp::new(t.springs.snap),
@@ -234,17 +187,13 @@ impl RattrapanteSector {
             chrono: Wheel::new(CHRONO_PITCH, CHRONO_PITCH),
             split: Wheel::new(SPLIT_PERIOD, SPLIT_PITCH),
             light: KeyLight::new(t),
-            strobe: StrobeClock::default(),
-            shift_lamp: Lamp::default(),
-            red_lamp: Lamp::default(),
+            lights: Lights::new(t.rev_stages.hysteresis_rpm),
             jaws: Jaws::new(t.springs.snap),
             column: Spring::new(t.springs.snap, 0.0),
             column_wheel: Wheel::new(mech::COLUMN_PERIOD_DEG, mech::COLUMN_PERIOD_DEG),
             speed: SpeedReadout::new(),
             unit: SpeedUnit::default(),
             gear: Gear::Neutral,
-            reduced_flash: false,
-            t: 0.0,
             logo: Logo::default(),
         }
     }
@@ -258,23 +207,9 @@ impl RattrapanteSector {
         Geom::of(self.view)
     }
 
-    /// How bright the shift lamps are: whole at the shift point, sunk while the red sector is lit.
-    fn shift_level(&self) -> f32 {
-        self.shift_lamp.level() * (1.0 - (1.0 - SHIFT_ON_LIMITER) * self.red_lamp.level())
-    }
-
-    /// The double baton's strobe: lit, and how bright (the breath with reduced flash).
-    fn strobe_level(&self) -> f32 {
-        if self.stage != Stage::Limiter {
-            return 0.0;
-        }
-        if self.reduced_flash {
-            Strobe::breath(self.strobe.t())
-        } else if Strobe::LIMITER.lit(&self.strobe) {
-            1.0
-        } else {
-            STROBE_FLOOR
-        }
+    /// The double baton's inlay as drawn: all but black until the limiter, then the dash's one flash.
+    fn inlay(&self, pal: &Palette) -> Color {
+        pal.roles.ink.intensity(0.02).lerp(pal.roles.ink, self.lights.inlay())
     }
 }
 
@@ -430,7 +365,7 @@ impl RattrapanteSector {
             p.fill(&shape, paint);
         };
         let coach = self.catchup.coach();
-        if self.stage == Stage::Build && coach.is_none() {
+        if self.lights.stage() == Stage::Build && coach.is_none() {
             // Under the shift lamp's luminance all the way (RL11): the shift is the brightest.
             let tip = cream.lerp(shift, 0.55);
             let grad = Gradient::linear(g.at(g.track[1], a_build), g.at(g.track[1], am))
@@ -438,11 +373,11 @@ impl RattrapanteSector {
                 .stop(1.0, tip.intensity(BUILD_LEVEL));
             band_fill(p, a_build, am, grad.into(), tip.fade(0.4));
         }
-        let amber = self.shift_level();
+        let amber = self.lights.shift();
         if amber > 0.0 {
             band_fill(p, a_build, 0.0, shift.fade(amber).into(), shift.fade(0.5 * amber));
         }
-        let red = self.red_lamp.level();
+        let red = self.lights.red();
         if red > 0.0 {
             let warning = pal.roles.warning;
             band_fill(p, 0.0, LIMIT_DEG, warning.fade(red).into(), warning.fade(0.5 * red));
@@ -454,8 +389,8 @@ impl RattrapanteSector {
             band_fill(p, a.min(b), a.max(b), col.into(), col.fade(0.5));
         }
         // The double baton's inlay: dark until the limiter, and the only strobe.
-        let lit = self.strobe_level();
-        let inlay = pal.roles.ink.intensity(0.02).lerp(pal.roles.ink, lit);
+        let lit = self.lights.inlay();
+        let inlay = self.inlay(pal);
         let off = 0.5 * (g.double[0] + g.double[1]);
         let (r0, r1) = (g.baton[0], g.baton[1] + 2.0);
         for sg in [-1.0, 1.0] {
@@ -585,7 +520,7 @@ impl RattrapanteSector {
     /// The light in the main hand's lume, cut as the recipe cuts its slot (`main_hand`); `idle` is
     /// its colour with no light in it, for a hand that has no render.
     fn draw_lume(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, idle: Option<Color>) {
-        let amber = self.shift_level();
+        let amber = self.lights.shift();
         if amber <= 0.0 && idle.is_none() {
             return;
         }
@@ -684,7 +619,7 @@ impl RattrapanteSector {
             }
             None => sector_outline(p, g, r0, r1, half, 6.0, pal.roles.ink.intensity(0.25)),
         }
-        let amber = self.shift_level();
+        let amber = self.lights.shift();
         if amber > 0.0 {
             let c = shift_color(pal).fade(amber);
             sector_glow(p, g, r0, r1, half, c);
@@ -799,8 +734,6 @@ impl Cluster for RattrapanteSector {
             0.0
         };
         self.view = input.view;
-        self.reduced_flash = input.reduced_flash;
-        self.t = input.t;
         let limit = if s.limiter_rpm >= MIN_LIMITER_RPM {
             s.limiter_rpm
         } else {
@@ -839,23 +772,16 @@ impl Cluster for RattrapanteSector {
             self.jaws.snap(shut);
             self.column.reset(self.column_target());
             self.light.snap(s.g_lat);
+            self.lights.snap(s, input.limiter_style);
         } else {
             self.chrono.update(self.main_deg, false, dt);
             self.split.update(self.split_deg, shut, dt);
             self.jaws.update(shut, dt);
             self.column.update(self.column_target(), dt);
             self.light.update(s.g_lat, dt);
+            self.lights.update(s, input.limiter_style, dt);
         }
         self.column_wheel.update(self.column.value(), false, dt);
-        self.stage = stage_of(s, self.stage, self.hysteresis);
-        self.strobe.update(self.stage == Stage::Limiter, dt);
-        let shifting = matches!(self.stage, Stage::Shift | Stage::Limiter);
-        self.shift_lamp.update(shifting, dt);
-        self.red_lamp.update(self.stage == Stage::Limiter, dt);
-        if snap {
-            self.shift_lamp.snap(shifting);
-            self.red_lamp.snap(self.stage == Stage::Limiter);
-        }
         self.speed
             .update(if s.speed.is_finite() { s.speed.max(0.0) } else { 0.0 });
         self.unit = s.unit;
@@ -906,9 +832,7 @@ impl Cluster for RattrapanteSector {
             || self.chrono.animating()
             || self.split.animating()
             || self.light.animating()
-            || self.stage == Stage::Limiter
-            || self.shift_lamp.animating()
-            || self.red_lamp.animating()
+            || self.lights.animating()
     }
 }
 
@@ -920,70 +844,9 @@ pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// Tokens `revStages.hysteresisRpm`.
-    const HYST: f32 = 120.0;
-
-    fn sig(rpm: f32) -> Signals {
-        Signals {
-            rpm,
-            idle_rpm: 900.0,
-            shift_rpm: 7760.0,
-            max_rpm: 8000.0,
-            limiter_rpm: 8000.0,
-            gear: Gear::Forward(4),
-            ..Signals::default()
-        }
-    }
-
-    #[test]
-    fn stages_follow_the_rev_limiter_spec() {
-        let from_rest = |s: &Signals| stage_of(s, Stage::Rest, HYST);
-        assert_eq!(from_rest(&sig(4600.0)), Stage::Rest);
-        assert_eq!(from_rest(&sig(7350.0)), Stage::Build);
-        assert_eq!(from_rest(&sig(7760.0)), Stage::Shift, "on the crossing frame (RL9)");
-        let mut s = sig(8000.0);
-        s.on_limiter = true;
-        assert_eq!(from_rest(&s), Stage::Limiter);
-        // RL17: no shift cue, but the limiter still shows.
-        s.no_shift_cue = true;
-        assert_eq!(from_rest(&s), Stage::Limiter);
-        let mut s = sig(7800.0);
-        s.no_shift_cue = true;
-        assert_eq!(from_rest(&s), Stage::Rest);
-        assert_eq!(from_rest(&sig(f32::NAN)), Stage::Rest);
-    }
-
-    #[test]
-    fn the_shift_state_releases_120_rpm_under_the_shift_point() {
-        // RL10: an engine that hovers round the shift point keeps the shift state ...
-        for rpm in [7759.0, 7700.0, 7640.0] {
-            assert_eq!(stage_of(&sig(rpm), Stage::Shift, HYST), Stage::Shift, "{rpm}");
-            assert_eq!(
-                stage_of(&sig(rpm), Stage::Limiter, HYST),
-                Stage::Shift,
-                "{rpm} off the limiter"
-            );
-            assert_eq!(
-                stage_of(&sig(rpm), Stage::Build, HYST),
-                Stage::Build,
-                "{rpm} on the way up"
-            );
-        }
-        // ... and the first frame under the band lets go of it, an upshift included.
-        assert_eq!(stage_of(&sig(7639.0), Stage::Shift, HYST), Stage::Build);
-        assert_eq!(stage_of(&sig(5600.0), Stage::Limiter, HYST), Stage::Rest);
-    }
-
-    #[test]
-    fn holding_past_the_shift_point_never_becomes_the_limiter() {
-        // RL7: two seconds between the shift point and the limiter stay the steady shift state.
-        let mut stage = Stage::Rest;
-        for _ in 0..240 {
-            stage = stage_of(&sig(7850.0), stage, HYST);
-            assert_eq!(stage, Stage::Shift);
-        }
-    }
+    use crate::no_gpu::assert_follows_the_limiter_style;
+    use fh6_core::ClusterTheme;
+    use lights::SHIFT_ON_LIMITER;
 
     #[test]
     fn a_white_brand_flash_shifts_in_amber_and_a_coloured_one_keeps_its_hue() {
@@ -1003,6 +866,13 @@ mod tests {
             let cream = p.roles.ink.lerp(p.roles.caution, 0.15);
             assert!(shift_color(&p).luminance() > cream.intensity(BUILD_LEVEL).luminance());
         }
+    }
+
+    #[test]
+    fn the_inlay_follows_the_drivers_limiter_style() {
+        assert_follows_the_limiter_style(ClusterTheme::RattrapanteSector, RattrapanteSector::new, |dash, pal| {
+            vec![Some(dash.inlay(pal))]
+        });
     }
 
     #[test]
