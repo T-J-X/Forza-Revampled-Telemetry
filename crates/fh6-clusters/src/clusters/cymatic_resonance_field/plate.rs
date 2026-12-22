@@ -5,7 +5,8 @@
 //! re-check each against the free-edge conditions with this module's own Bessel series.
 //!
 //! The rpm picks the mode: the plate is tuned to the car, so (6,0) sounds at the shift point
-//! and the frequency ratio of the modes is the plate's own (λ² ∝ frequency).
+//! and the frequency ratio of the modes is the plate's own (λ² ∝ frequency). The sand on each
+//! figure was settled by the recipe from the same table (`sand.rs`).
 
 /// One free-plate mode.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -95,8 +96,9 @@ pub const MODES: [Mode; 9] = [
 pub const HYSTERESIS_RPM: f32 = 120.0;
 
 /// Bessel series: J_m(x) for `sign` −1, I_m(x) for `sign` +1. Exact to f64 for |x| < 12.
+#[cfg(test)]
 #[must_use]
-pub fn bessel(m: u32, x: f64, sign: f64) -> f64 {
+fn bessel(m: u32, x: f64, sign: f64) -> f64 {
     let half = 0.5 * x;
     let mut term = 1.0;
     for k in 1..=m {
@@ -116,6 +118,7 @@ pub fn bessel(m: u32, x: f64, sign: f64) -> f64 {
 
 impl Mode {
     /// The radial shape R(r) = J_m(λr) + C·I_m(λr), r in 0..=1.
+    #[cfg(test)]
     #[must_use]
     pub fn radial(&self, r: f64) -> f64 {
         let x = self.lambda * r;
@@ -123,6 +126,7 @@ impl Mode {
     }
 
     /// W at plate point (x, y) on the unit disc, θ₀ = 0.
+    #[cfg(test)]
     #[must_use]
     pub fn w(&self, x: f64, y: f64) -> f64 {
         let r = x.hypot(y);

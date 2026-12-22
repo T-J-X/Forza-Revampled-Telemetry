@@ -3,10 +3,11 @@
 ## Now
 
 - Stage: plates (the recipe is written, its render waits in the local lane)
-- On the branch, not on `main`: the lip ring in code (`a90aa5e4`), the sand macro, the plate recipe that renders lamp by lamp, and work in progress on `lip.rs`, `sand.rs` and `plate.rs` (the strobe there is still 4 cells an arm). `main` was merged in on 2026-12-22 20:1x UTC (`0329c5e2`), no conflict.
+- On the branch, not on `main`: the ring's four states as on board r1.2 (the jewel at the seam strobes, the ring holds at half its light), the settled sand as files out of the recipe, the sand macro, the plate recipe that renders lamp by lamp. `main` was merged in on 2026-12-22 20:1x UTC (`0329c5e2`), no conflict.
+- Two sand sheets wait for Asset check and stay out of git until then (`masters\sand_cockpit.png`, `sand_hood.png`). Without them the cluster draws 600 still grains for each figure.
 - Passed: board r1.2 (R0, Lead · Design, 2026-12-16 11:40); sand macro b (Tools · Asset check, 2026-12-16). Render of `a90aa5e4`: GPU p50 0.198 ms, p99 0.230 ms; its flash audit said no (the whole ring strobes). Whether the unit tests and `dash_gates` pass on that head is not recorded.
 - Kept out of git on purpose: the six runtime plates of 2026-12-16, because they never passed Asset check. Copies: `D:\FH6\dashes\cymatic_resonance_field\renders\2026-12-16_plates-r1_runtime\`. The next render replaces them; until it passes, the cluster draws its procedural plate.
-- From Asset check, 2026-12-22 06:35: the sand keeps its PASS; real grains vary more in brightness, p95/p5 2.7 against our 2.0. Item 4 settles it in code.
+- From Asset check, 2026-12-22 06:35: the sand keeps its PASS; real grains vary more in brightness, p95/p5 2.7 against our 2.0. The new sheets use 2.7.
 - Open in the mailbox, orch-psychedelic, 2026-12-22 14:57 UTC: rule G from the next board on (a brand colour under 60° of hue from the orange gives way to the family's pale blue, or to its own shades at 0.12; the orange gets brighter along its own hue).
 - Open in the mailbox, orch-psychedelic, 2026-12-22 11:12 UTC: on the passed board the limiter is brighter than the shift. On the limiter the ring drops to half its light; sand and jewel stay (numbers in AGENTS.md). The before and after pair goes out with the next P row. The plate round goes on as planned.
 - New for every look check, Project Lead, 2026-12-22 20:00 UTC: first the sheet of `reviewers\film-bar\beside_film.py`, the plate beside TJX's film at its own size: as real, yes or no.
@@ -39,17 +40,16 @@ Done when: `VERDICTS.md` has PASS for both plates, and Lead · Design has said y
 
 ### 4. The sand in code
 Lane: a build slot, the 3070
-In the render of 2026-12-16 every spoke is a double outline of flat dashes round a dusty centre, 1.3:1 at the glance on the fallback plate. Rebuild `settle()` by the four steps in SKILLS.md, "How a figure settles". Put the sand macro on the grains and widen their spread to p95/p5 2.7. Add mode (2,2) as the tenth figure: λ 9.1851, nodal circles at 0.560 and 0.888 R.
+Built on 2026-12-22 by the four steps in SKILLS.md, "How a figure settles", with (2,2) as the tenth figure: the recipe settles the sand (`--only sand_figures`, no card), the cluster loads it. Left: the sheet beside photos 01 and 02, Asset check on the two sheets, the glance on the real plate. To decide before Asset check: keep the computed round dots, or render the same places as quartz grains in Blender (about 6 launches, 6 minutes of the card), so that a heap has its lit side and its reflection in the black face.
 Done when: a sheet beside photos 01 and 02 shows single dotted bars and a bare centre, and each of the ten figures reads 3:1 at the glance in both views, as a median along its lines.
 - Done: no
 
 ### 5. Ring, limiter, throw and small box in code
 Lane: a build slot, the 3070
-The jewel at the seam (28 px, no glow) in place of the worktree's 4 strobing cells; the ring in the saturated shift token, at half its light while `limiter_held` is set; its light on the face; `animating()` false once the cell level has reached its target. The throw picks the landing mode from the rpm at landing, not on the gear's frame, and gives each grain its own height and time; no bloom on the grains; no replay after the OSD or a pause. One `preview-export` run serves items 4 and 5.
-Red on GitHub at `2a6553aa` (run 51159051270, `dash_gates`), all three from this dash's code against gates that came with `main`:
-- `g2_g3`: in the cockpit's cruise two fresh builds draw different frames from the same packets.
-- `the_steady_limiter_style_never_flashes`: 39 of 40 frames change on the limiter in the Steady style, because the ring reads its own clock and not the driver's limiter style.
-- `the_face_light_changes_the_listed_dashes_and_no_other`: both views change with the Face light, and the dash is not in `face_light::supported`.
+Built on 2026-12-22: the jewel at the seam (28 px, no glow), the ring in the family's shift token and at half its light while the limiter is held, no stage colours in the top gear, a ring at rest at any steady rpm. Left: its light on the face, and the throw. The throw picks the landing mode from the rpm at landing, not on the gear's frame, and gives each grain its own height and time; no bloom on the grains; no replay after the OSD or a pause. One `preview-export` run serves items 4 and 5.
+Red on GitHub at `2a6553aa` (run 51159051270, `dash_gates`), fixed in code on 2026-12-22; GitHub's run on the new head has to confirm it:
+- `g2_g3` and `the_face_light_changes_the_listed_dashes_and_no_other`: one cause, the nine sand maps were made at load and got new image ids on every build. They are files now.
+- `the_steady_limiter_style_never_flashes`: the ring breathed in the Steady style. It reads the driver's limiter style now.
 Done when: the on/off box measures at most 42 px on its longest side in both views, held shift and held limiter are told apart in a blind read, frames 42 to 50 show one figure at a time and end on the lower mode, with a test for it and for the replay, and the small box draws.
 - Done: no
 
@@ -74,7 +74,6 @@ Done when: every closing line is answered, orch-psychedelic has run the panel, e
 
 Nothing here draws the dash: no visual code before the plates pass (orch-psychedelic, 2026-12-16 09:49). The tests run in the next build slot.
 
-- Write `settle()` with its tests: a bar 0.007 to 0.028 R wide between 0.70 and 0.95 R, at most 3% of the grains off the line, a dot as high as wide, the circles of (2,2), and the λ² values of the maths row.
 - Write one grain's flight and its two hops as a type of its own, without a `Painter`, and test it at 60, 120 and 144 Hz: height 34 px × W², time 0.12 s × |W|, landing on its place.
 - Find the three real photos item 3 needs, in the browser, and put their links in `RESEARCH.md` section 2.
 - Lay out the evidence sheet of item 1 with photo 01 and the film still, and answer FG1 to FG12 as far as the old plates allow.

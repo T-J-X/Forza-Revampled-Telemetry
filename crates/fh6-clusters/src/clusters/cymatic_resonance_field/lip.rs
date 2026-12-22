@@ -7,26 +7,39 @@
 //! - rest and build-up: an arm cell lights when the rpm reaches its share of idle..limiter, with
 //!   0 ms attack and the tokens' short release. Below stage 1 a lit cell is the primary held at
 //!   the static cap (RL18); from stage 1 of the shift rpm it takes the stage colour;
-//! - shift: from `shift_rpm` every cell shows the steady shift lamp ([`Palette::shift_lamp`],
-//!   RL5, RL11), released `hysteresis_rpm` under it (RL10); never when `no_shift_cue` (RL17);
-//! - limiter: only [`Signals::on_limiter`] strobes (10 Hz, lit on its first frame; the 2 Hz
-//!   breath with reduced flash), in the ink colour, and only the last `STROBE_CELLS` of each arm,
-//!   which meet beside the gear (RL20) and stay inside the 42 px strip height near the back of
-//!   the ellipse (RL13; the whole ring ran 114 px tall at its sides in the flash audit of
-//!   2026-12-16). The rest of the ring holds the steady shift lamp, so the limiter is a different
-//!   picture from the shift (RL4, RL14). The sand's steady warming is drawn by the cluster.
-use fh6_kit::{vec2, Color, LayerOptions, Painter, Palette, Shape, Signals, Strobe, StrobeClock, TextStyle, Vec2};
+//! - shift: from `shift_rpm` every cell shows the shift colour, steady and never lifted towards
+//!   white (RL5, RL11), released `hysteresis_rpm` under it (RL10) and held while an engine
+//!   bounces off its limiter;
+//! - limiter: only the jewel strobes (RL13), a white stone at the seam under the gear (RL20),
+//!   dark until then and without a glow, in the driver's own limiter style. The ring drops to
+//!   half the shift's light and stays there while [`Signals::limiter_held`] lasts, so the limiter
+//!   is another picture than the shift, and a darker one (RL4, RL11, RL14). The sand's steady
+//!   warming is drawn by the cluster.
+//!
+//! With [`Signals::no_shift_cue`] (the top gear) there is no stage colour and no shift look: the
+//! arms fill in the quiet primary, and on the limiter the jewel shows alone (RL17).
+use fh6_kit::{
+    vec2, Color, LayerOptions, LimiterStyle, Painter, Palette, Rect, Shape, Signals, Strobe, StrobeClock, TextStyle,
+    Vec2,
+};
 
 /// Cells per arm.
 pub const CELLS: usize = 24;
-/// Cells per arm that strobe on the limiter: the last 30° of each arm, beside the gear.
-pub const STROBE_CELLS: usize = 4;
+/// The jewel at the seam: its width and corner radius. It is as high as the lip and 1 px more
+/// (board r1.2: 28 x 17 px in the cockpit, 28 x 14 px in the hood).
+const JEWEL_W: f32 = 28.0;
+const JEWEL_CORNER: f32 = 3.0;
+/// The ring's light on the limiter, as a share of the shift's: with a full ring the limiter was
+/// the brighter of the two (Orchestrator · Psychedelic, 2026-12-22, RL11).
+const HELD_LIGHT: f32 = 0.5;
 /// The gap between cells, as a share of a cell's arc.
 const GAP: f32 = 0.16;
 /// Base-edge samples per cell.
 const SEG: usize = 4;
-/// Release time constant of the cells (tokens: release <= 50 ms).
+/// Release time constant of the cells (tokens: release <= 50 ms), and how near its target a level
+/// lands on it.
 const RELEASE_TAU: f32 = 0.025;
+const SNAP: f32 = 1e-4;
 /// Relative luminance of a cell lit below stage 1 and of the unlit glass, the printed red and
 /// the ticks: all under the static cap of 0.20 (RL18).
 const QUIET_LUMINANCE: f32 = 0.18;
@@ -63,6 +76,13 @@ impl RingGeom {
         core::f32::consts::FRAC_PI_2 + side * core::f32::consts::PI * u
     }
 
+    /// The jewel's box: over the seam where the arms meet, under the gear.
+    #[must_use]
+    pub fn jewel(&self) -> Rect {
+        let seam = self.foot(Self::phi(1.0, 1.0));
+        Rect::from_center_size(seam - vec2(0.0, self.h * 0.5), vec2(JEWEL_W, self.h + 1.0))
+    }
+
     /// The outward screen direction of the ellipse at `phi`.
     #[must_use]
     pub fn normal(&self, phi: f32) -> Vec2 {
@@ -73,21 +93,26 @@ impl RingGeom {
 /// The ring's state.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Lip {
-    /// The arms' fill, 0..=1 over idle..limiter.
+    /// The arms' fill, 0..=1 over idle..limiter, and where it is going.
     level: f32,
+    target: f32,
     idle: f32,
     limiter: f32,
     shift_rpm: f32,
+    /// No stage colours and no shift look ([`Signals::no_shift_cue`]).
+    no_cue: bool,
     shift: bool,
-    on_limiter: bool,
-    strobe_on: bool,
-    breath: f32,
+    /// The limiter's look holds.
+    held: bool,
+    /// The jewel's light, 0..=1, and whether it changes by itself.
+    jewel: f32,
+    flickers: bool,
     clock: StrobeClock,
 }
 
 impl Lip {
     /// Advances with this frame's signals.
-    pub fn update(&mut self, sig: &Signals, hysteresis_rpm: f32, t: f32, dt: f32, reduced_flash: bool) {
+    pub fn update(&mut self, sig: &Signals, hysteresis_rpm: f32, t: f32, dt: f32, style: LimiterStyle) {
         let fin = |v: f32| if v.is_finite() { v } else { 0.0 };
         let rpm = fin(sig.rpm).max(0.0);
         let limiter = if fin(sig.limiter_rpm) >= MIN_LIMITER_RPM {
@@ -100,50 +125,44 @@ impl Lip {
         self.limiter = limiter;
         self.shift_rpm = fin(sig.shift_rpm);
         let span = limiter - idle;
-        let target = if span >= 1.0 {
-            ((rpm - idle) / span).clamp(0.0, 1.0)
+        self.target = if span >= 1.0 {
+            ((fin(sig.light_rpm()) - idle) / span).clamp(0.0, 1.0)
         } else {
             0.0
         };
-        if target >= self.level {
-            self.level = target;
-        } else {
+        if self.target < self.level {
             let k = 1.0 - (-dt.max(0.0) / RELEASE_TAU).exp();
-            self.level += (target - self.level) * k;
+            self.level += (self.target - self.level) * k;
         }
-        self.on_limiter = sig.on_limiter;
-        let hysteresis = fin(hysteresis_rpm).max(0.0);
-        self.shift = if sig.no_shift_cue {
+        if self.level - self.target < SNAP {
+            self.level = self.target;
+        }
+        self.held = sig.on_limiter || sig.limiter_held;
+        self.no_cue = sig.no_shift_cue;
+        self.shift = if self.no_cue {
             false
-        } else if self.shift_rpm < 1.0 {
-            sig.on_limiter
-        } else if sig.on_limiter || rpm >= self.shift_rpm {
+        } else if self.held {
             true
-        } else if rpm < self.shift_rpm - hysteresis {
+        } else if self.shift_rpm < 1.0 || rpm < self.shift_rpm - fin(hysteresis_rpm).max(0.0) {
             false
         } else {
-            self.shift
+            self.shift || rpm >= self.shift_rpm
         };
-        self.clock.update(self.on_limiter, dt);
-        self.strobe_on = Strobe::LIMITER.lit(&self.clock);
-        self.breath = Strobe::breath(t);
-        if reduced_flash {
-            self.strobe_on = true;
-        } else {
-            self.breath = 1.0;
-        }
+        self.clock.update(sig.limiter_light_on(style), dt);
+        self.jewel = Strobe::LIMITER.limiter_light(&self.clock, t, style);
+        self.flickers = self.clock.running() && style != LimiterStyle::Steady;
     }
 
     /// True while the ring changes between packets.
     #[must_use]
     pub fn animating(&self) -> bool {
-        self.on_limiter || (self.level > 0.0 && self.level < 1.0)
+        self.flickers || self.level > self.target
     }
 
-    /// True on the limiter.
+    /// True on the limiter, and while the engine bounces off it.
     #[must_use]
-    pub fn on_limiter(&self) -> bool {
-        self.on_limiter
+    pub fn held(&self) -> bool {
+        self.held
     }
 
     /// True in the shift state.
@@ -151,6 +170,19 @@ impl Lip {
     #[must_use]
     pub fn shifting(&self) -> bool {
         self.shift
+    }
+
+    /// The arms' fill, 0..=1.
+    #[cfg(test)]
+    #[must_use]
+    pub fn level(&self) -> f32 {
+        self.level
+    }
+
+    /// The jewel's light: white, or `None` while it is dark.
+    #[must_use]
+    pub fn jewel(&self, palette: &Palette) -> Option<Color> {
+        (self.jewel > 0.0).then(|| palette.roles.ink.with_alpha(1.0).fade(self.jewel))
     }
 
     /// The rpm at the middle of cell `k`.
@@ -162,19 +194,15 @@ impl Lip {
     /// The colour of cell `k` (each arm's cell `k` is the same), or `None` when it is dark.
     #[must_use]
     pub fn color(&self, k: usize, palette: &Palette) -> Option<Color> {
-        if self.on_limiter && k >= CELLS - STROBE_CELLS {
-            return self
-                .strobe_on
-                .then(|| palette.roles.ink.with_alpha(1.0).fade(self.breath));
-        }
         if self.shift {
-            return Some(palette.shift_lamp());
+            let light = if self.held { HELD_LIGHT } else { 1.0 };
+            return Some(palette.shift.with_alpha(1.0).intensity(light));
         }
         let lit = self.level > 0.0 && self.level >= (k as f32 + 0.5) / CELLS as f32 - 1e-4;
         if !lit {
             return None;
         }
-        let f = if self.shift_rpm >= 1.0 {
+        let f = if self.shift_rpm >= 1.0 && !self.no_cue {
             self.cell_rpm(k) / self.shift_rpm
         } else {
             0.0
@@ -251,12 +279,17 @@ impl Lip {
     }
 
     /// The lit cells: a soft cell of light with a brighter core inside the glass, spilling as
-    /// bloom onto the rim (RL3).
+    /// bloom onto the rim (RL3); over them the jewel, which has no glow.
     pub fn draw_light(&self, p: &mut Painter<'_>, g: &RingGeom, palette: &Palette) {
-        let any = (0..CELLS).any(|k| self.color(k, palette).is_some());
-        if !any {
-            return;
+        if (0..CELLS).any(|k| self.color(k, palette).is_some()) {
+            self.draw_cells(p, g, palette);
         }
+        if let Some(white) = self.jewel(palette) {
+            p.fill(&Shape::round_rect(g.jewel(), JEWEL_CORNER), white);
+        }
+    }
+
+    fn draw_cells(&self, p: &mut Painter<'_>, g: &RingGeom, palette: &Palette) {
         let mut pts = [Vec2::ZERO; 2 * (SEG + 1)];
         p.layer(LayerOptions::bloom(), |p| {
             for side in [1.0_f32, -1.0] {
@@ -338,6 +371,7 @@ mod tests {
             idle_rpm: 800.0,
             shift_rpm: 8439.0,
             on_limiter,
+            limiter_held: on_limiter,
             shift_fraction: rpm / 8439.0,
             ..Signals::default()
         }
@@ -357,8 +391,15 @@ mod tests {
 
     fn run(l: &mut Lip, s: &Signals, frames: usize) {
         for i in 0..frames {
-            l.update(s, 120.0, i as f32 * DT, DT, false);
+            l.update(s, 120.0, i as f32 * DT, DT, LimiterStyle::Strobe);
         }
+    }
+
+    /// The light of the whole ring with its jewel: luminance times area, over a cell's area.
+    fn light(l: &Lip, pal: &Palette) -> f32 {
+        let of = |c: Option<Color>| c.map_or(0.0, |c| c.luminance() * c.a);
+        // A cell is 62 px of the cockpit's ring long.
+        2.0 * (0..CELLS).map(|k| of(l.color(k, pal))).sum::<f32>() + of(l.jewel(pal)) * JEWEL_W / 62.0
     }
 
     #[test]
@@ -372,53 +413,77 @@ mod tests {
         run(&mut l, &sig(8500.0, false), 3);
         let shift = look(&l, &pal);
         let mut lim = l;
-        lim.update(&sig(8680.0, true), 120.0, 0.0, DT, false);
+        lim.update(&sig(8680.0, true), 120.0, 0.0, DT, LimiterStyle::Strobe);
         let limiter = look(&lim, &pal);
         assert!(rest.iter().all(Option::is_none), "nothing lit at idle");
         assert!(build.iter().any(Option::is_some) && build.iter().any(Option::is_none));
         assert!(shift.iter().all(Option::is_some), "the shift lights every cell");
-        assert!(
-            limiter.iter().all(Option::is_some),
-            "the strobe's first frame is lit (RL9)"
-        );
+        assert!(l.jewel(&pal).is_none(), "the jewel is dark at the shift");
+        assert!(lim.jewel(&pal).is_some(), "the strobe's first frame is lit (RL9)");
         for (a, b) in [(&rest, &build), (&build, &shift), (&shift, &limiter)] {
             assert_ne!(a, b);
         }
     }
 
     #[test]
-    fn the_shift_is_steady_and_only_the_limiter_strobes() {
+    fn the_shift_is_the_brightest_ring() {
+        // RL11: the light of the whole rev element, summed over its area.
         let pal = palette();
         let mut l = Lip::default();
-        // Held between the shift point and the limiter for 2 s: never dark, never the limiter.
-        let first = {
-            l.update(&sig(8500.0, false), 120.0, 0.0, DT, false);
-            look(&l, &pal)
-        };
-        for i in 1..120 {
-            l.update(&sig(8500.0, false), 120.0, i as f32 * DT, DT, false);
-            assert_eq!(look(&l, &pal), first, "frame {i}: the shift state is steady (RL5, RL7)");
+        l.update(&sig(8500.0, false), 120.0, 0.0, DT, LimiterStyle::Strobe);
+        let shift = light(&l, &pal);
+        l.update(&sig(8680.0, true), 120.0, DT, DT, LimiterStyle::Strobe);
+        assert!(
+            light(&l, &pal) < 0.75 * shift,
+            "{} on the limiter, {shift}",
+            light(&l, &pal)
+        );
+        for rpm in (800..8439).step_by(50) {
+            let mut l = Lip::default();
+            l.update(&sig(rpm as f32, false), 120.0, 0.0, DT, LimiterStyle::Strobe);
+            assert!(light(&l, &pal) < shift, "{rpm} rpm: {} of {shift}", light(&l, &pal));
         }
-        // On the limiter the cells beside the gear go dark within the first 0.1 s (10 Hz); the
-        // rest of the ring never does and holds the shift lamp.
-        let mut dark = false;
-        for i in 0..8 {
-            l.update(&sig(8680.0, true), 120.0, i as f32 * DT, DT, false);
-            let cells = look(&l, &pal);
-            dark |= cells[CELLS - STROBE_CELLS..].iter().all(Option::is_none);
-            assert_eq!(
-                &cells[..CELLS - STROBE_CELLS],
-                &first[..CELLS - STROBE_CELLS],
-                "frame {i}"
-            );
-        }
-        assert!(dark, "the limiter strobes");
     }
 
     #[test]
-    fn the_strobe_beside_the_gear_fits_the_strip_height() {
-        // RL13: what strobes is no taller than 42 px, the lip's face and its curve together, in
-        // both views (the cluster's COCKPIT and HOOD lips).
+    fn the_shift_is_steady_and_only_the_jewel_strobes() {
+        let pal = palette();
+        let mut l = Lip::default();
+        // Held between the shift point and the limiter for 2 s: never dark, never the limiter.
+        l.update(&sig(8500.0, false), 120.0, 0.0, DT, LimiterStyle::Strobe);
+        let first = look(&l, &pal);
+        for i in 1..120 {
+            l.update(&sig(8500.0, false), 120.0, i as f32 * DT, DT, LimiterStyle::Strobe);
+            assert_eq!(look(&l, &pal), first, "frame {i}: the shift state is steady (RL5, RL7)");
+            assert!(l.jewel(&pal).is_none(), "frame {i}");
+        }
+        // An engine that bounces off its limiter, 6 frames on it and 4 under the shift point: the
+        // jewel goes dark and lit, the ring stands still at half its light.
+        let half = Some(pal.shift.intensity(HELD_LIGHT));
+        let (mut dark, mut lit) = (0, 0);
+        for i in 0..60 {
+            let on = i % 10 < 6;
+            let mut s = sig(if on { 8680.0 } else { 8300.0 }, on);
+            s.limiter_held = true;
+            s.limiter_peak_rpm = 8690.0;
+            l.update(&s, 120.0, i as f32 * DT, DT, LimiterStyle::Strobe);
+            assert!((0..CELLS).all(|k| l.color(k, &pal) == half), "frame {i}");
+            if l.jewel(&pal).is_some() {
+                lit += 1;
+            } else {
+                dark += 1;
+            }
+        }
+        assert!(dark >= 15 && lit >= 15, "{lit} frames lit, {dark} dark");
+        // The end of the hold brings the build-up back on the same frame.
+        l.update(&sig(6000.0, false), 120.0, 1.0, DT, LimiterStyle::Strobe);
+        assert!(!l.held() && !l.shifting() && l.jewel(&pal).is_none());
+    }
+
+    #[test]
+    fn the_jewel_fits_the_strip() {
+        // RL13: what strobes is at most 42 px on its longest side, in both views (the cluster's
+        // COCKPIT and HOOD lips), and stands on the seam.
         for (r, tilt_cos, h) in [(568.0_f32, 0.241_922_f32, 16.0_f32), (508.0, 0.173_648, 13.0)] {
             let g = RingGeom {
                 center: Vec2::ZERO,
@@ -426,18 +491,30 @@ mod tests {
                 tilt_cos,
                 h,
             };
-            let mut pts = [Vec2::ZERO; 2 * (SEG + 1)];
-            let (mut lo, mut hi) = (f32::MAX, f32::MIN);
-            for side in [1.0_f32, -1.0] {
-                for k in CELLS - STROBE_CELLS..CELLS {
-                    Lip::cell(&g, k, side, &mut pts);
-                    for q in &pts {
-                        lo = lo.min(q.y);
-                        hi = hi.max(q.y);
-                    }
-                }
+            let b = g.jewel();
+            assert!(b.max.x - b.min.x <= 42.0 && b.max.y - b.min.y <= 42.0, "{b:?}");
+            assert!((b.max.x + b.min.x).abs() < 1e-3, "{b:?}");
+            assert!(b.contains(g.foot(RingGeom::phi(1.0, 1.0)) - vec2(0.0, h * 0.5)));
+        }
+    }
+
+    #[test]
+    fn a_fade_lands_on_its_target_and_the_ring_rests() {
+        for hz in [60.0_f32, 120.0, 144.0] {
+            let mut l = Lip::default();
+            l.update(&sig(6000.0, false), 120.0, 0.0, 1.0 / hz, LimiterStyle::Strobe);
+            assert!(!l.animating(), "{hz} Hz: up at once");
+            for i in 0..(0.4 * hz) as usize {
+                l.update(
+                    &sig(3000.0, false),
+                    120.0,
+                    i as f32 / hz,
+                    1.0 / hz,
+                    LimiterStyle::Strobe,
+                );
             }
-            assert!(hi - lo <= 42.0, "r {r}: {} px", hi - lo);
+            assert_eq!(l.level(), (3000.0 - 800.0) / 7900.0, "{hz} Hz");
+            assert!(!l.animating(), "{hz} Hz: at a steady rpm the ring rests");
         }
     }
 
@@ -455,10 +532,19 @@ mod tests {
         top.no_shift_cue = true;
         run(&mut l, &top, 3);
         assert!(!l.shifting(), "no shift cue in the top gear (RL17)");
-        let [r, g, b, _] = pal.shift_lamp().to_srgb8();
-        let cells = look(&l, &pal);
-        assert!(cells.iter().any(Option::is_some), "the build-up still shows");
-        assert!(cells.iter().all(|c| *c != Some([r, g, b])), "never the shift lamp");
+        // The arms fill in the quiet primary alone, also on the limiter; there the jewel shows.
+        let quiet = at_luminance(pal.primary, QUIET_LUMINANCE);
+        for on_limiter in [false, true] {
+            top.on_limiter = on_limiter;
+            top.limiter_held = on_limiter;
+            l.update(&top, 120.0, 0.0, DT, LimiterStyle::Strobe);
+            let cells: Vec<_> = (0..CELLS).filter_map(|k| l.color(k, &pal)).collect();
+            assert!(
+                cells.len() >= CELLS - 1 && cells.iter().all(|c| *c == quiet),
+                "{cells:?}"
+            );
+            assert_eq!(l.jewel(&pal).is_some(), on_limiter);
+        }
     }
 
     #[test]
@@ -467,8 +553,8 @@ mod tests {
             let mut s = sig(8680.0, true);
             s.shift_rpm = (8700.0 * pct).min(0.985 * 8700.0);
             let mut l = Lip::default();
-            l.update(&s, 120.0, 0.0, DT, false);
-            assert!(l.shifting() && l.on_limiter(), "shift point {pct} (RL6)");
+            l.update(&s, 120.0, 0.0, DT, LimiterStyle::Strobe);
+            assert!(l.shifting() && l.held(), "shift point {pct} (RL6)");
         }
     }
 
@@ -482,7 +568,7 @@ mod tests {
             s.limiter_rpm = limiter;
             s.shift_rpm = limiter * 0.97;
             let mut l = Lip::default();
-            l.update(&s, 120.0, 0.0, DT, false);
+            l.update(&s, 120.0, 0.0, DT, LimiterStyle::Strobe);
             assert!((l.cell_rpm(CELLS - 1) - limiter).abs() < (limiter - 800.0) / CELLS as f32);
             let first_red = (0..CELLS).find(|&k| l.cell_rpm(k) >= s.shift_rpm);
             assert!(first_red.is_some(), "limiter {limiter}: a red zone exists");

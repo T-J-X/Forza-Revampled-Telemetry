@@ -1,211 +1,193 @@
-//! The sand: for each mode, grains settled on the plate by Grabec's random walk (I. Grabec,
-//! "Vibration driven random walk in a Chladni experiment", Phys. Lett. A 381, 59–64, 2017; the
-//! model Devauchelle et al., arXiv:2606.05930, restate): where the plate's local acceleration
-//! Γ|W| exceeds g a grain hops a random distance in a random direction, growing with the excess;
-//! where it stays below g the grain rests. Grains therefore gather where the plate barely moves
-//! (the nodal lines) and stay wherever it never throws them (the quiet centre of a spoke mode).
-//!
-//! The figures are computed once per process, deterministically, and kept as coverage maps of
-//! the unit disc; the cluster uploads them at load and draws them with the plate's tilt.
-use super::plate::{Mode, MODES};
-use std::sync::OnceLock;
+//! The sand as the recipe settled it (`tools/asset-forge/src/recipes/cymatic_resonance_field/
+//! sand.rs`): one sheet of pictures for each view, a picture for every figure and angle, and the
+//! places of the grains that fly at a gear change (`grains.bin`). Every grain lies where the
+//! plate's own mode leaves it; the cluster loads the result and computes nothing, so each time
+//! it is built it shows the same pictures.
+use super::plate::MODES;
+use fh6_kit::{vec2, Rect, Vec2};
 
-/// Side of each figure's coverage map (px over the plate's diameter).
-pub const SIDE: usize = 896;
-/// Grains sprinkled on the plate.
-const GRAINS: usize = 14_000;
-/// Walk steps (each step is one hop for every grain the plate throws).
-const STEPS: usize = 180;
-/// The plate's peak dimensionless acceleration Γ = Aω²/g while a figure forms.
-const GAMMA: f64 = 12.0;
-/// Hop length at one g over the threshold (unit-disc radii).
-const HOP: f64 = 0.05;
-/// Grains that leave the rim are put back just inside it (the plate has a lip in the lab).
-const RIM: f64 = 0.985;
-/// Side of the lookup grid of W.
-const GRID: usize = 257;
-/// One grain's peak light, as a share of the figure's luminance cap.
-const GRAIN_LIGHT: f32 = 0.25;
-/// Grains kept per mode for the gear-change throw.
-pub const SPRAY: usize = 600;
+/// The limiter's figure, (2,2): it comes after the modes the rpm tunes, and no rpm reaches it.
+pub const LIMITER: usize = MODES.len();
+/// Its micro-label.
+const LIMITER_LABEL: &str = "MODE (2,2)";
+/// Figures in the files.
+const FIGURES: usize = MODES.len() + 1;
+/// Grains of each figure that fly.
+pub const POOL: usize = 600;
 
-/// One mode's settled sand.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Figure {
-    /// Coverage (0..=255) over a `SIDE` × `SIDE` square on the unit disc, row 0 at y = −1
-    /// (the far side of the plate on screen).
-    pub coverage: Vec<u8>,
-    /// Settled positions of the first `SPRAY` grains on the unit disc (x right, y down).
-    pub grains: Vec<[f32; 2]>,
+/// The micro-label of figure `k`.
+pub fn label(k: usize) -> &'static str {
+    MODES.get(k).map_or(LIMITER_LABEL, |md| md.label)
 }
 
-/// Every mode's figure, computed on first use.
-pub fn figures() -> &'static [Figure] {
-    static FIGURES: OnceLock<Vec<Figure>> = OnceLock::new();
-    FIGURES.get_or_init(|| {
-        MODES
-            .iter()
-            .enumerate()
-            .map(|(i, md)| {
-                settle(
-                    md,
-                    0x9E37_79B9_7F4A_7C15 ^ (i as u64 + 1).wrapping_mul(0xD1B5_4A32_D192_ED03),
-                )
-            })
-            .collect()
-    })
+/// The angle a figure lies at: one of the recipe's three, and to which side. The pictures lean to
+/// the right; the other side is their mirror image, which is the same figure leaning the other way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Lean {
+    step: usize,
+    left: bool,
 }
 
-/// SplitMix64: a small deterministic generator, so every run settles the same sand.
-struct Rng(u64);
+/// The recipe's angles (degrees from rest) and the pictures side by side on a sheet.
+const LEANS: [f32; 3] = [0.0, 10.0, 20.0];
+const COLUMNS: usize = 3;
+const ROWS: usize = (LEANS.len() * (FIGURES - 2) + 2).div_ceil(COLUMNS);
 
-impl Rng {
-    fn next_u64(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    }
-
-    /// Uniform in [0, 1).
-    fn unit(&mut self) -> f64 {
-        (self.next_u64() >> 11) as f64 * (1.0 / (1u64 << 53) as f64)
-    }
-}
-
-/// |W| normalised to 1 over the disc, on a GRID × GRID lattice over [−1, 1]².
-fn w_grid(md: &Mode) -> Vec<f32> {
-    let mut g = vec![0.0_f32; GRID * GRID];
-    let mut peak = 0.0_f64;
-    for j in 0..GRID {
-        for i in 0..GRID {
-            let x = -1.0 + 2.0 * i as f64 / (GRID - 1) as f64;
-            let y = -1.0 + 2.0 * j as f64 / (GRID - 1) as f64;
-            let w = md.w(x, y);
-            if x.hypot(y) <= 1.0 {
-                peak = peak.max(w.abs());
-            }
-            g[j * GRID + i] = w as f32;
+impl Lean {
+    /// The angle nearest to `degrees`.
+    #[must_use]
+    pub fn nearest(degrees: f32) -> Self {
+        let step = LEANS.iter().rposition(|&a| degrees.abs() >= a - 5.0).unwrap_or(0);
+        Self {
+            step,
+            left: step > 0 && degrees < 0.0,
         }
     }
-    let k = if peak > 0.0 { 1.0 / peak } else { 0.0 };
-    for v in &mut g {
-        *v = (f64::from(*v) * k).abs() as f32;
-    }
-    g
-}
 
-/// Bilinear lookup of the grid at unit-disc point (x, y).
-fn sample(g: &[f32], x: f64, y: f64) -> f64 {
-    let s = (GRID - 1) as f64 * 0.5;
-    let fx = ((x + 1.0) * s).clamp(0.0, (GRID - 1) as f64 - 1e-9);
-    let fy = ((y + 1.0) * s).clamp(0.0, (GRID - 1) as f64 - 1e-9);
-    let (i, j) = (fx as usize, fy as usize);
-    let (tx, ty) = (fx - i as f64, fy - j as f64);
-    let at = |a: usize, b: usize| f64::from(g[b * GRID + a]);
-    let top = at(i, j) * (1.0 - tx) + at(i + 1, j) * tx;
-    let bottom = at(i, j + 1) * (1.0 - tx) + at(i + 1, j + 1) * tx;
-    top * (1.0 - ty) + bottom * ty
-}
-
-/// Sprinkles the plate evenly, runs the walk and splats the settled grains.
-fn settle(md: &Mode, seed: u64) -> Figure {
-    let g = w_grid(md);
-    let mut rng = Rng(seed);
-    let mut pts: Vec<[f64; 2]> = (0..GRAINS)
-        .map(|_| {
-            let r = rng.unit().sqrt() * RIM;
-            let a = rng.unit() * core::f64::consts::TAU;
-            [r * a.cos(), r * a.sin()]
-        })
-        .collect();
-    for _ in 0..STEPS {
-        for p in &mut pts {
-            let a = GAMMA * sample(&g, p[0], p[1]);
-            if a > 1.0 {
-                let step = HOP * (a - 1.0).sqrt();
-                let dir = rng.unit() * core::f64::consts::TAU;
-                p[0] += step * dir.cos();
-                p[1] += step * dir.sin();
-                let r = p[0].hypot(p[1]);
-                if r > RIM {
-                    let k = RIM / r;
-                    p[0] *= k;
-                    p[1] *= k;
-                }
-            }
+    /// 1 for a lean to the right, -1 for its mirror image.
+    #[must_use]
+    pub fn side(self) -> f32 {
+        if self.left {
+            -1.0
+        } else {
+            1.0
         }
     }
-    // Splat: each grain a small Gaussian of light, summed; coverage = light over the cap.
-    let mut acc = vec![0.0_f32; SIDE * SIDE];
-    let half = SIDE as f64 * 0.5;
-    for p in &pts {
-        let light = GRAIN_LIGHT * (0.5 + rng.unit() as f32);
-        let sigma = 0.55 * (0.9 + 0.5 * rng.unit() as f32);
-        let cx = (p[0] * half + half) as f32;
-        let cy = (p[1] * half + half) as f32;
-        let (x0, y0) = (cx.floor() as i64, cy.floor() as i64);
-        for dy in -2..=2_i64 {
-            for dx in -2..=2_i64 {
-                let (x, y) = (x0 + dx, y0 + dy);
-                if x < 0 || y < 0 || x >= SIDE as i64 || y >= SIDE as i64 {
-                    continue;
-                }
-                let ex = x as f32 + 0.5 - cx;
-                let ey = y as f32 + 0.5 - cy;
-                let w = (-(ex * ex + ey * ey) / (2.0 * sigma * sigma)).exp() * light;
-                acc[y as usize * SIDE + x as usize] += w;
-            }
-        }
+
+    /// Where a spot of the figure at rest lies at this lean (unit disc, y towards the driver).
+    #[must_use]
+    pub fn place(self, p: [f32; 2]) -> Vec2 {
+        let (sin, cos) = LEANS[self.step].to_radians().sin_cos();
+        vec2((p[0] * cos - p[1] * sin) * self.side(), p[0] * sin + p[1] * cos)
     }
-    let coverage = acc.iter().map(|&v| (v.clamp(0.0, 1.0) * 255.0).round() as u8).collect();
-    let grains = pts.iter().take(SPRAY).map(|p| [p[0] as f32, p[1] as f32]).collect();
-    Figure { coverage, grains }
+}
+
+/// The part of a sheet that holds figure `k` at `lean`, in 0..1 texture coordinates. A figure of
+/// rings alone has one picture, for it looks the same at every angle.
+#[must_use]
+pub fn uv(k: usize, lean: Lean) -> Rect {
+    let rings = |k: usize| MODES.get(k).is_some_and(|md| md.m == 0);
+    let first: usize = (0..k.min(LIMITER))
+        .map(|i| if rings(i) { 1 } else { LEANS.len() })
+        .sum();
+    let cell = first + if rings(k) { 0 } else { lean.step };
+    let size = vec2(1.0 / COLUMNS as f32, 1.0 / ROWS as f32);
+    let min = vec2((cell % COLUMNS) as f32 * size.x, (cell / COLUMNS) as f32 * size.y);
+    Rect { min, max: min + size }
+}
+
+/// The size of one picture at 1:1 for a plate of radius `r` tilted to `tilt_cos`: the plate and
+/// 4 px round it, centred on it.
+#[must_use]
+pub fn picture_size(r: f32, tilt_cos: f32) -> Vec2 {
+    vec2(2.0 * (r + 4.0).ceil(), 2.0 * (r * tilt_cos + 4.0).ceil())
+}
+
+/// The flying grains of every figure, on the unit disc.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Grains(Vec<[f32; 2]>);
+
+impl Grains {
+    /// Reads the recipe's file: `CRF1`, the figures and the grains of each (u16), then x and y of
+    /// every grain (i16, 32767 being the plate's radius), all little-endian. `None` when it is
+    /// not that file.
+    #[must_use]
+    pub fn read(bytes: &[u8]) -> Option<Self> {
+        let (head, body) = bytes.split_at_checked(8)?;
+        let count = |i: usize| usize::from(u16::from_le_bytes([head[i], head[i + 1]]));
+        if !head.starts_with(b"CRF1") || (count(4), count(6)) != (FIGURES, POOL) || body.len() != FIGURES * POOL * 4 {
+            return None;
+        }
+        let at = |b: &[u8]| f32::from(i16::from_le_bytes([b[0], b[1]])) / 32_767.0;
+        Some(Self(body.chunks_exact(4).map(|b| [at(&b[..2]), at(&b[2..])]).collect()))
+    }
+
+    /// The grains of figure `k`; grain i of one figure lies near grain i of any other.
+    #[must_use]
+    pub fn of(&self, k: usize) -> &[[f32; 2]] {
+        self.0.get(k * POOL..(k + 1) * POOL).unwrap_or_default()
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn grains_gather_on_the_nodal_lines() {
-        let figs = figures();
-        assert_eq!(figs.len(), MODES.len());
-        // (0,1): the nodal circle at r 0.6799 holds more sand per area than the antinode at the
-        // rim and the centre's crest.
-        let f = &figs[1];
-        let ring = |r0: f64, r1: f64| {
-            let mut sum = 0.0_f64;
-            let mut n = 0.0_f64;
-            for j in 0..SIDE {
-                for i in 0..SIDE {
-                    let x = (i as f64 + 0.5) / SIDE as f64 * 2.0 - 1.0;
-                    let y = (j as f64 + 0.5) / SIDE as f64 * 2.0 - 1.0;
-                    let r = x.hypot(y);
-                    if (r0..r1).contains(&r) {
-                        sum += f64::from(f.coverage[j * SIDE + i]);
-                        n += 1.0;
-                    }
-                }
-            }
-            sum / n.max(1.0)
-        };
-        let node = ring(0.66, 0.70);
-        assert!(node > 3.0 * ring(0.0, 0.2), "node {node} vs centre {}", ring(0.0, 0.2));
-        assert!(node > 2.0 * ring(0.9, 0.98), "node {node} vs rim {}", ring(0.9, 0.98));
+    /// The file in the repository.
+    fn grains() -> Grains {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/clusters/cymatic_resonance_field/grains.bin"
+        );
+        Grains::read(&std::fs::read(path).unwrap()).unwrap()
     }
 
     #[test]
-    fn the_figures_are_deterministic_and_every_grain_stays_on_the_plate() {
-        let a = settle(&MODES[5], 7);
-        let b = settle(&MODES[5], 7);
-        assert_eq!(a, b);
-        assert_eq!(a.grains.len(), SPRAY);
-        assert!(a
-            .grains
-            .iter()
-            .all(|p| f64::from(p[0]).hypot(f64::from(p[1])) <= RIM + 1e-6));
-        assert_eq!(a.coverage.len(), SIDE * SIDE);
+    fn the_grains_lie_where_the_plate_stands_still() {
+        let grains = grains();
+        for (k, md) in MODES.iter().enumerate() {
+            let peak = (0..=100)
+                .map(|i| md.radial(f64::from(i) / 100.0).abs())
+                .fold(0.0, f64::max);
+            let mut w: Vec<f64> = grains
+                .of(k)
+                .iter()
+                .map(|p| md.w(f64::from(p[0]), f64::from(p[1])).abs() / peak)
+                .collect();
+            assert_eq!(w.len(), POOL);
+            w.sort_by(f64::total_cmp);
+            // Where a grain rests the plate beats less than gravity: 0.12 of its peak at most.
+            assert!(w[POOL - 1] < 0.12, "{}: {}", md.label, w[POOL - 1]);
+        }
+        assert_eq!(grains.of(LIMITER).len(), POOL);
+        assert!(grains.of(LIMITER + 1).is_empty());
+    }
+
+    #[test]
+    fn a_file_that_is_not_the_recipes_is_no_sand() {
+        assert_eq!(Grains::read(b""), None);
+        assert_eq!(Grains::read(b"CRF1\x0a\x00\x58\x02 too short"), None);
+        assert_eq!(Grains::read(&[0; 8 + FIGURES * POOL * 4]), None);
+    }
+
+    #[test]
+    fn a_figure_leans_to_the_nearest_picture_and_mirrors_for_the_left() {
+        for (degrees, step, side) in [
+            (0.0, 0, 1.0),
+            (-4.9, 0, 1.0),
+            (5.0, 1, 1.0),
+            (-14.0, 1, -1.0),
+            (16.0, 2, 1.0),
+            (-20.0, 2, -1.0),
+            (f32::NAN, 0, 1.0),
+        ] {
+            let lean = Lean::nearest(degrees);
+            assert_eq!((lean.step, lean.side()), (step, side), "{degrees}");
+        }
+        // The grains of a figure leaning left still lie on its lines, turned the other way.
+        let md = MODES[2];
+        let left = Lean::nearest(-20.0);
+        for p in grains().of(2) {
+            let q = left.place(*p);
+            let (sin, cos) = 20.0_f32.to_radians().sin_cos();
+            let back = [q.x * cos - q.y * sin, q.x * sin + q.y * cos].map(f64::from);
+            assert!(md.w(back[0], back[1]).abs() < 0.05, "{p:?}");
+        }
+    }
+
+    #[test]
+    fn every_picture_has_its_own_place_on_the_sheet() {
+        let mut seen: Vec<Rect> = Vec::new();
+        for k in 0..FIGURES {
+            for degrees in [0.0, 10.0, 20.0] {
+                let part = uv(k, Lean::nearest(degrees));
+                assert!(part.max.x <= 1.0 + 1e-6 && part.max.y <= 1.0 + 1e-6, "{k} {part:?}");
+                if !seen.contains(&part) {
+                    seen.push(part);
+                }
+            }
+        }
+        // Eight figures with spokes at three angles, two of rings alone.
+        assert_eq!(seen.len(), 26);
     }
 }

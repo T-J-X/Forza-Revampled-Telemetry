@@ -1,11 +1,13 @@
 //! CymaticResonanceField's bespoke assets (`assets/clusters/cymatic_resonance_field/`, ledger
 //! `assets/clusters/cymatic_resonance_field/ASSETS.md`): the physical hardware of a laboratory
 //! Chladni plate, rendered in Blender through the hero library and drawn by the cluster at full
-//! strength under the sand it computes from the plate's own modes.
+//! strength under the sand.
 //!
 //! - **The sand macro (ComfyUI, first):** dry quartz grains, flat-lit and greyscale, two seeds
-//!   for the 1:1 vet. The cluster gives each computed grain its own brightness from it; it never
-//!   places a grain (the figure is the plate's modes).
+//!   for the 1:1 vet. It gives the grains their spread of brightness and never places one.
+//! - **The sand figures ([`sand`]):** where the grains come to rest on each of the plate's modes,
+//!   as one sheet of pictures for each view and the places of the grains that fly at a gear
+//!   change. The CPU makes them; `--only sand_figures` makes them alone.
 //! - **The plate (Blender, Cycles):** a black-anodised aluminium disc with a lapped (concentric)
 //!   top, a polished 45° chamfer and a bead-blasted wall, the centre nut that holds it (a polished
 //!   washer, a knurled body and a domed cap), and round it the smoked-glass sand lip that carries
@@ -18,7 +20,8 @@
 //!   runtime plates (the key at rest and at its ±25° swing), so the balance of the light costs no
 //!   render.
 //! - **The light of the cells:** the light guides inside the lip, lit, as two pictures the cluster
-//!   adds over the plate in the colour of its state: the cells, and the limiter's jewel at the seam.
+//!   adds over the plate in the colour of its state: the cells, and the limiter's jewel, which
+//!   stands over the ends of the last two cells at the seam.
 //!
 //! The numbers mirror the cluster's `Geom` (`crates/fh6-clusters/src/clusters/
 //! cymatic_resonance_field/mod.rs`).
@@ -47,6 +50,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 mod compose;
+mod sand;
 
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/cymatic_resonance_field";
@@ -291,14 +295,52 @@ fn sand_base(ctx: &Ctx, r: &Recipe, dir: &Path) -> Result<PathBuf> {
     Ok(out)
 }
 
-/// Builds the sand macro, then each view's plate; writes the runtime files and the ledger.
-/// `--only sand_macro` makes the ComfyUI candidates alone (no Blender job).
+/// Settles the sand of every figure; writes the flying grains' places and a sheet for each view,
+/// with a copy in the masters folder. Returns the ledger rows. It needs no card.
+fn sand_figures(out_dir: &Path) -> Result<Vec<String>> {
+    let figures: Vec<_> = (0..sand::MODES.len()).map(sand::figure).collect();
+    let name = "grains.bin";
+    let bytes = img::write_file(&out_dir.join(name), &sand::grains_file(&figures))?;
+    let mut rows = vec![format!(
+        "| `{name}` | where {n} grains of each figure lie on the unit disc | {f} figures x {n} | {kb} KB | the recipe's own solver (`sand.rs`: free-plate modes, I. Grabec's random walk) | own work | the grains that fly at a gear change |",
+        n = sand::POOL,
+        f = figures.len(),
+        kb = bytes / 1024,
+    )];
+    let masters = crate::lane::masters_dir(MASTERS_SUB).ok();
+    for v in &VIEWS {
+        let sheet = sand::sheet(v, &figures, SMOKE[1]);
+        let name = format!("sand_{}.png", v.name);
+        let path = out_dir.join(&name);
+        let bytes = img::save_png(&sheet, &path, false, true)?;
+        if let Some(d) = &masters {
+            let dst = d.join(&name);
+            std::fs::copy(&path, &dst).map_err(|e| io_err(&dst, e))?;
+            println!("    master {}", dst.display());
+        }
+        rows.push(format!(
+            "| `{name}` | the settled sand of every figure at 1:1, white with the light in the alpha | {w}x{h} | {kb} KB | the recipe's own solver, each grain a round dot 2 px across | own work | the sand on the plate, tinted by the cluster |",
+            w = sheet.w,
+            h = sheet.h,
+            kb = bytes / 1024,
+        ));
+    }
+    Ok(rows)
+}
+
+/// Builds the sand macro and the sand figures, then each view's plate; writes the runtime files
+/// and the ledger. `--only sand_macro` makes the ComfyUI candidates alone and `--only
+/// sand_figures` the settled sand alone (neither starts Blender).
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
     let mut rows: Vec<String> = Vec::new();
     rows.extend(sand_macros(ctx, &out_dir)?);
     if ctx.only.as_deref().is_some_and(|o| o.contains("sand_macro")) {
+        return Ok(());
+    }
+    rows.extend(sand_figures(&out_dir)?);
+    if ctx.only.as_deref().is_some_and(|o| o.contains("sand_figures")) {
         return Ok(());
     }
     let scratch = ctx.scratch(MASTERS_SUB)?;
@@ -320,7 +362,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     }
 
     let mut md = String::from(
-        "# CymaticResonanceField assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters cymatic_resonance_field build --set cymatic_resonance_field` (recipe `tools/asset-forge/src/recipes/cymatic_resonance_field.rs`, hero library `tools/asset-forge/src/hero/`). The cluster draws a procedural fallback for every file that is missing. The sand is not an asset: the cluster computes it from the plate's modes at load.\n\nThe plate is machined metal, made by the hero library's procedural lapped and bead finishes; ComfyUI makes the sand macro (an organic surface).\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# CymaticResonanceField assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters cymatic_resonance_field build --set cymatic_resonance_field` (recipe `tools/asset-forge/src/recipes/cymatic_resonance_field.rs`, hero library `tools/asset-forge/src/hero/`). The cluster draws a procedural fallback for every file that is missing. No picture places a grain: the recipe computes where the sand comes to rest from the plate's modes.\n\nThe plate is machined metal, made by the hero library's procedural lapped and bead finishes; ComfyUI makes the sand macro (an organic surface).\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     for r in &rows {
         let _ = writeln!(md, "{r}");
@@ -344,8 +386,17 @@ enum Lamps {
     Keys,
     /// The lamps that the chamfer and the glass mirror.
     Edges,
-    /// No lamp: the light guides inside the lip, the cells green and the jewel red.
-    Guides,
+    /// No lamp: the light guides of the rev cells inside the lip, lit white.
+    Cells,
+    /// No lamp: the limiter's jewel at the seam, lit white.
+    Jewel,
+}
+
+impl Lamps {
+    /// True for the two groups whose light comes from inside the lip.
+    fn guides(self) -> bool {
+        matches!(self, Lamps::Cells | Lamps::Jewel)
+    }
 }
 
 /// The face in a render: as it is, or black, so that the difference is the light it gives back.
@@ -372,7 +423,7 @@ fn rig(v: &PlateView, lamps: Lamps) -> Rig {
         }
         Lamps::Keys => r.lights.retain(|l| l.name == "key"),
         Lamps::Edges => r.lights = edge_lamps(v, span),
-        Lamps::Guides => {
+        Lamps::Cells | Lamps::Jewel => {
             r.lights.clear();
             r.exposure = 0.0;
         }
@@ -477,8 +528,9 @@ fn plate(v: &PlateView, lamps: Lamps, face: Face) -> Scene {
     ));
 
     // The sand lip: a smoked-glass wall round the disc, standing from the disc's foot, its top
-    // turned to a full round. The guides are read by colour channel, so they need neutral glass.
-    let smoke = if lamps == Lamps::Guides { [SMOKE[1]; 3] } else { SMOKE };
+    // turned to a full round. The cluster gives the guides' light its colour, so their glass is
+    // neutral.
+    let smoke = if lamps.guides() { [SMOKE[1]; 3] } else { SMOKE };
     let (inner, outer) = (a + LIP_DR - LIP_T * 0.5, a + LIP_DR + LIP_T * 0.5);
     let wall_h = PLATE_T + v.lip_height();
     let wall = Profile::new()
@@ -494,8 +546,8 @@ fn plate(v: &PlateView, lamps: Lamps, face: Face) -> Scene {
         wall,
         vec![mat::glass(smoke).rough(0.04).named("crf_lip_smoke")],
     ));
-    if lamps == Lamps::Guides {
-        s.add(Part::mesh("guides", [0.0, 0.0], 0.0, guides(v), guide_mats()));
+    if lamps.guides() {
+        s.add(Part::mesh("guides", [0.0, 0.0], 0.0, guides(v, lamps), guide_mats()));
     }
 
     // Centre nut: polished washer, knurled body with a polished top, domed cap.
@@ -541,41 +593,42 @@ fn plate(v: &PlateView, lamps: Lamps, face: Face) -> Scene {
     s
 }
 
-/// The guides' materials: the cells' bands in green, then the jewel's in red.
+/// The guides' materials, one for each band from the foot up.
 fn guide_mats() -> Vec<Mat> {
-    let band = |name: &str, colour: [f32; 3], b: usize| {
-        let t = b as f32 / (BANDS - 1) as f32;
-        let strength = GUIDE_LIGHT[0] + (GUIDE_LIGHT[1] - GUIDE_LIGHT[0]) * t;
-        mat::emissive(colour, strength).named(&format!("crf_{name}_{b}"))
-    };
-    let cells = (0..BANDS).map(|b| band("cell", [0.0, 1.0, 0.0], b));
-    let jewel = (0..BANDS).map(|b| band("jewel", [1.0, 0.0, 0.0], b));
-    cells.chain(jewel).collect()
+    (0..BANDS)
+        .map(|b| {
+            let t = b as f32 / (BANDS - 1) as f32;
+            let strength = GUIDE_LIGHT[0] + (GUIDE_LIGHT[1] - GUIDE_LIGHT[0]) * t;
+            mat::emissive([1.0; 3], strength).named(&format!("crf_guide_{b}"))
+        })
+        .collect()
 }
 
-/// The light guides: every cell of both arms where the cluster counts it, from the front of the
-/// plate round both sides, and the jewel where the arms meet, behind the plate.
-fn guides(v: &PlateView) -> Mesh {
+/// The light guides of a group: every cell of both arms where the cluster counts it, from the
+/// front of the plate round both sides, or the jewel where the arms meet, behind the plate. The
+/// jewel stands over the ends of the last two cells (board r1.2), so each is a render of its own.
+fn guides(v: &PlateView, lamps: Lamps) -> Mesh {
     let mut mesh = Mesh::default();
     let r = v.r + LIP_DR;
     let z = [GUIDE_FOOT, v.lip_height() - GUIDE_TOP];
-    // The last cells leave the jewel its place, with 3 px of glass on each side.
-    let end = 1.0 - (JEWEL_W * 0.5 + 3.0) / (PI * r);
+    if lamps == Lamps::Jewel {
+        let half = JEWEL_W * 0.5 / r;
+        guide(&mut mesh, r, z, [-FRAC_PI_2 - half, -FRAC_PI_2 + half]);
+        return mesh;
+    }
     for side in [1.0, -1.0] {
         for k in 0..CELLS {
-            let u = |share: f32| ((k as f32 + share) / CELLS as f32).min(end);
-            let phi = [u(CELL_GAP * 0.5), u(1.0 - CELL_GAP * 0.5)].map(|u| FRAC_PI_2 + side * PI * u);
-            guide(&mut mesh, r, z, phi, 0);
+            let phi = [CELL_GAP * 0.5, 1.0 - CELL_GAP * 0.5]
+                .map(|share| FRAC_PI_2 + side * PI * (k as f32 + share) / CELLS as f32);
+            guide(&mut mesh, r, z, phi);
         }
     }
-    let half = JEWEL_W * 0.5 / r;
-    guide(&mut mesh, r, z, [-FRAC_PI_2 - half, -FRAC_PI_2 + half], BANDS);
     mesh
 }
 
 /// One guide: a thin upright block that follows the lip from `phi[0]` to `phi[1]`, `z[0]` to
-/// `z[1]` high, its bands in the slots from `slot` on.
-fn guide(mesh: &mut Mesh, r: f32, z: [f32; 2], phi: [f32; 2], slot: usize) {
+/// `z[1]` high.
+fn guide(mesh: &mut Mesh, r: f32, z: [f32; 2], phi: [f32; 2]) {
     let steps = (((phi[1] - phi[0]).abs() * r / 8.0).ceil() as usize).max(1);
     let base = mesh.verts.len();
     for i in 0..=steps {
@@ -590,7 +643,7 @@ fn guide(mesh: &mut Mesh, r: f32, z: [f32; 2], phi: [f32; 2], slot: usize) {
     let at = |i: usize, b: usize, side: usize| (base + (i * (BANDS + 1) + b) * 2 + side) as u32;
     let mut quad = |corners: [u32; 4], band: usize| {
         mesh.faces.push(corners.to_vec());
-        mesh.mats.push((slot + band) as u8);
+        mesh.mats.push(band as u8);
     };
     for b in 0..BANDS {
         for i in 0..steps {
@@ -667,24 +720,14 @@ fn join(ctx: &Ctx, v: &PlateView, scratch: &Path) -> Result<Joined> {
         .map(|k| groups.plate(&sight, &balance, k))
         .collect();
 
-    let (full, black) = both(Lamps::Guides)?.pop().ok_or_else(none)?;
-    let light = |channel: usize| {
-        let lit = pair(&(one_channel(&full, channel), one_channel(&black, channel)), 1.0);
-        over_black(&compose::lit(&lit, &sight, ON_SAND))
+    let light = |lamps: Lamps| -> Result<Img> {
+        let lit = pair(&both(lamps)?.pop().ok_or_else(none)?, 1.0);
+        Ok(over_black(&compose::lit(&lit, &sight, ON_SAND)))
     };
     Ok(Joined {
         plates,
-        lights: [("cells", light(1)), ("jewel", light(0))],
+        lights: [("cells", light(Lamps::Cells)?), ("jewel", light(Lamps::Jewel)?)],
         balance,
-    })
-}
-
-/// One colour channel of a render as a grey picture.
-fn one_channel(im: &Img, channel: usize) -> Img {
-    let (c, last) = (channel.min(im.c.max(1) - 1), im.c.max(1) - 1);
-    Img::from_fn(im.w, im.h, 4, |x, y| {
-        let v = im.get(x, y, c);
-        [v, v, v, if last == 3 { im.get(x, y, 3) } else { 1.0 }]
     })
 }
 
@@ -886,7 +929,7 @@ mod tests {
     #[test]
     fn every_group_is_seen_at_the_views_tilt_and_only_the_key_swings() {
         for v in &VIEWS {
-            for lamps in [Lamps::Still, Lamps::Keys, Lamps::Edges, Lamps::Guides] {
+            for lamps in [Lamps::Still, Lamps::Keys, Lamps::Edges, Lamps::Cells, Lamps::Jewel] {
                 let s = plate(v, lamps, Face::Lapped);
                 assert_eq!(s.passes.swing, lamps == Lamps::Keys);
                 assert_eq!(s.rigs().len(), SWING.len());
@@ -918,8 +961,9 @@ mod tests {
             whole.lights.len()
         );
         assert!(still.lights.iter().all(|l| l.name != "key") && still.hdri > 0.0);
-        assert!(rig(v, Lamps::Guides).lights.is_empty());
-        assert_eq!(rig(v, Lamps::Guides).hdri, 0.0);
+        for lamps in [Lamps::Cells, Lamps::Jewel] {
+            assert!(rig(v, lamps).lights.is_empty() && rig(v, lamps).hdri == 0.0);
+        }
     }
 
     #[test]
@@ -954,31 +998,27 @@ mod tests {
     }
 
     #[test]
-    fn the_guides_stand_inside_the_glass_and_leave_the_jewel_its_place() {
+    fn the_guides_stand_inside_the_glass_and_the_arms_close_at_the_seam() {
         for v in &VIEWS {
-            let mesh = guides(v);
-            assert_eq!(mesh.faces.len(), mesh.mats.len());
-            assert!(mesh.faces.iter().flatten().all(|i| (*i as usize) < mesh.verts.len()));
-            assert_eq!(guide_mats().len(), 2 * BANDS);
-            assert!(mesh.mats.iter().all(|m| (*m as usize) < 2 * BANDS));
             let r = v.r + LIP_DR;
-            for p in &mesh.verts {
-                assert!((p[0].hypot(p[1]) - r).abs() < LIP_T * 0.5);
-                assert!(p[2] > 0.0 && p[2] < v.lip_height() - LIP_T * 0.5);
-            }
-            // At the seam behind the plate only the jewel is lit, 28 px wide on screen.
-            let (mut jewel, mut cells) = (0.0_f32, f32::MAX);
-            for (f, m) in mesh.faces.iter().zip(&mesh.mats) {
-                for p in f.iter().map(|i| mesh.verts[*i as usize]).filter(|p| p[1] < 0.0) {
-                    if (*m as usize) < BANDS {
-                        cells = cells.min(p[0].abs());
-                    } else {
-                        jewel = jewel.max(p[0].abs());
-                    }
+            let at_the_seam = |lamps: Lamps| -> Vec<f32> {
+                let mesh = guides(v, lamps);
+                assert_eq!(mesh.faces.len(), mesh.mats.len());
+                assert!(mesh.faces.iter().flatten().all(|i| (*i as usize) < mesh.verts.len()));
+                assert!(mesh.mats.iter().all(|m| (*m as usize) < guide_mats().len()));
+                for p in &mesh.verts {
+                    assert!((p[0].hypot(p[1]) - r).abs() < LIP_T * 0.5);
+                    assert!(p[2] > 0.0 && p[2] < v.lip_height() - LIP_T * 0.5);
                 }
-            }
-            assert!((jewel - JEWEL_W * 0.5).abs() < 0.1, "{jewel}");
-            assert!(cells > jewel + 2.5, "{cells} / {jewel}");
+                mesh.verts.iter().filter(|p| p[1] < 0.0).map(|p| p[0].abs()).collect()
+            };
+            // Behind the plate the two arms come within one normal gap of each other, and the
+            // jewel, 28 px wide, stands over the ends of both.
+            let gap = at_the_seam(Lamps::Cells).into_iter().fold(f32::MAX, f32::min) * 2.0;
+            let arc = CELL_GAP * PI * r / CELLS as f32;
+            assert!((gap - arc).abs() < 0.5, "{gap} / {arc}");
+            let jewel = at_the_seam(Lamps::Jewel).into_iter().fold(0.0, f32::max) * 2.0;
+            assert!((jewel - JEWEL_W).abs() < 0.1 && jewel > gap, "{jewel} / {gap}");
         }
     }
 
