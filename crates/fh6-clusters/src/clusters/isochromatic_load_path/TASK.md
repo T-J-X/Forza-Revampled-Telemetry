@@ -5,7 +5,7 @@
 - Stage: the board is passed, the clear sheet in Blender is next. Board r3.1 has **R0 PASS**, full and compact (Lead · Design, 2026-12-22 11:17 UTC, `D:\FH6\dashes\isochromatic_load_path\boards\r31_review_orch-reviewers\FINDINGS.md`): all five points of r3 are yes, and so are the logo and the two thin edge lines.
 - **The dash rests.** It is not one of the eight at work (`D:\FH6\orchestrators\BRIEFING.md`, section 1; line 7 of the list in `ETA-ALL-DASHES.md`). Lead · Efficiency rings when a place is free.
 - **Look test 1 is in the card line** since 2026-12-22 20:12 UTC, on TJX's word in this chat: normal priority, no limit on the wait, about 3 minutes of work. It needs no chat while it runs. The first try gave up at 14:56 UTC after 240 minutes in line; nothing ran. To take it out: `gpu-lock cancel --thread "IsochromaticLoadPath" --lane local`.
-- Branch: `claude/dash-isochromatic-load-path-43781f`, on GitHub, draft PR 198, with `origin/main` of 2026-12-22 (`201ebe2f`) merged in. It holds pages only: `mod.rs` is the scaffold with its four goldens. No asset, no recipe, no dash code.
+- Branch: `claude/dash-isochromatic-load-path-43781f`, on GitHub, draft PR 198, with `origin/main` of 2026-12-22 (`0da14945`) merged in. It holds pages only: `mod.rs` is the scaffold with its four goldens. No asset, no recipe, no dash code.
 - Needs: the 3070, a build slot, a panel seat.
 - To redraw the board: `boards\src\r31\all.sh` (both layouts, about 3 minutes) or `compact.sh`. `ISO_CACHE` in them points to a folder that is a link to `D:` since 17:52 UTC: slower, and a new round gets a folder of its own. The Penpot ids are in `README.md`.
 
