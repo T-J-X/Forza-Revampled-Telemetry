@@ -41,6 +41,10 @@ use crate::common::VirtualLight;
 
 mod motion;
 use motion::{Motion, Raw, Trip};
+// Board v5 final's geometry. The drawing moves onto it when the rendered hardware has passed (stage 4).
+#[cfg(test)]
+#[path = "geom.rs"]
+mod table;
 
 /// The token family holding this dash's own colours (`data/design_tokens.json`).
 const PALETTE_KEY: &str = "koenigseggGyro";

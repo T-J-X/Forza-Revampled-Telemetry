@@ -868,9 +868,12 @@ fn pendulum_parts() -> Vec<Part> {
     ]
 }
 
+/// One row a light, one column a sprite.
+type Levels = [(&'static str, [f32; 4]); 13];
+
 /// How bright each light is (linear radiance as a mirror sees it after the exposure, before the grade)
 /// for the frame, the ring, the meter and the pendulum.
-const LEVELS: [(&str, [f32; 4]); 13] = [
+const LEVELS: Levels = [
     ("window left", [2.0, 2.0, 2.0, 2.0]),
     ("window right", [2.0, 2.0, 2.0, 2.0]),
     ("horizon", [1.15, 1.15, 1.15, 1.15]),
@@ -886,15 +889,30 @@ const LEVELS: [(&str, [f32; 4]); 13] = [
     ("side far", [0.25, 0.25, 0.25, 0.25]),
 ];
 
+/// [`LEVELS`] with a look test's numbers in it: `text` holds one light a line, its name, a colon and its
+/// four levels. The numbers that win move into the table, and the renders stay good: a render's
+/// fingerprint holds its lights, not where their levels came from.
+fn tried(text: &str) -> std::result::Result<Levels, String> {
+    let mut out = LEVELS;
+    for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        let bad = || format!("`{line}` is not `light: frame ring meter pendulum`");
+        let (name, numbers) = line.split_once(':').ok_or_else(bad)?;
+        let row = out.iter_mut().find(|r| r.0 == name.trim()).ok_or_else(bad)?;
+        let four: Vec<f32> = numbers.split_whitespace().filter_map(|n| n.parse().ok()).collect();
+        row.1 = four.try_into().map_err(|_| bad())?;
+    }
+    Ok(out)
+}
+
 /// The level of a light for a sprite.
-fn level(light: &str, sprite: &str) -> f32 {
+fn level(levels: &Levels, light: &str, sprite: &str) -> f32 {
     let column = match sprite {
         "frame" => 0,
         "ring" => 1,
         "meter" => 2,
         _ => 3,
     };
-    LEVELS.iter().find(|l| l.0 == light).map_or(0.0, |l| l.1[column])
+    levels.iter().find(|l| l.0 == light).map_or(0.0, |l| l.1[column])
 }
 
 /// Light colours: the windscreen's daylight, the warm cabin and the cool open sky.
@@ -985,8 +1003,8 @@ fn stack(
 /// The studio all four sprites stand in, aimed at the cluster's centre, at `sprite`'s levels. `key` is
 /// the key light's azimuth (the library's rest and swing azimuths), `slide` how far the room is turned
 /// with it, so the windows slide along the metal.
-fn studio(sprite: &str, key: f32, slide: f32) -> Rig {
-    let k = |light: &str| level(light, sprite);
+fn studio(levels: &Levels, sprite: &str, key: f32, slide: f32) -> Rig {
+    let k = |light: &str| level(levels, light, sprite);
     let far = SPAN * 2.2;
     let mut b = vec![
         softbox("key", [key, 38.0, far], [504.0, 504.0], k("key"), [1.0, 0.97, 0.92]),
@@ -1110,8 +1128,8 @@ fn studio(sprite: &str, key: f32, slide: f32) -> Rig {
 
 /// The rest studio as a bar hanging `turn` degrees clockwise sees it: in the bar's own frame the
 /// whole room turns the other way round the cluster's centre.
-fn studio_at(turn: f32) -> Rig {
-    let mut r = studio("pendulum", rig::SWING[0], 0.0);
+fn studio_at(levels: &Levels, turn: f32) -> Rig {
+    let mut r = studio(levels, "pendulum", rig::SWING[0], 0.0);
     for l in &mut r.lights {
         l.az -= turn;
     }
@@ -1357,6 +1375,15 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     // `--only look` renders each sprite once, in the rest light: the quick test of a change.
     let look = only.as_deref() == Some("look");
     let wanted = |file: &str| look || only.as_deref().is_none_or(|o| file.contains(o));
+    // A look test may bring its own light levels; what it renders stays out of the ledger.
+    let trial = scratch.join("levels.txt");
+    let (levels, on_trial) = match std::fs::read_to_string(&trial) {
+        Ok(text) => (tried(&text).map_err(|e| tool_err("levels.txt", e))?, true),
+        Err(_) => (LEVELS, false),
+    };
+    if on_trial {
+        println!("  LOOK TEST: light levels from {}", trial.display());
+    }
     let mut rows = Vec::new();
     for sprite in sprites() {
         if !wanted(sprite.file) {
@@ -1374,7 +1401,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
                     &sprite,
                     i,
                     pendulum_parts(),
-                    studio_at(turn),
+                    studio_at(&levels, turn),
                     &light,
                 )?);
             }
@@ -1405,12 +1432,12 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             };
             let slide = SLIDE * (key - rig::SWING[0]) / 25.0;
             let light = format!("key azimuth {key:.0} degrees, windows turned {slide:.0}");
-            let rig = studio(sprite.file, key, slide);
+            let rig = studio(&levels, sprite.file, key, slide);
             rows.push(keep(ctx, &scratch, &sprite, i, parts, rig, &light)?);
         }
     }
-    if only.is_some() {
-        println!("  wrote part of {DIR}/ (the ledger is written by a full build)");
+    if only.is_some() || on_trial {
+        println!("  wrote part of {DIR}/ (the ledger is written by a full build at the table's own levels)");
         return Ok(());
     }
     let mut md = String::from(
@@ -1574,17 +1601,17 @@ mod tests {
     fn one_room_lights_all_four_sprites() {
         // Every light has its row in the table, and every row its light.
         for sprite in ["frame", "ring", "meter", "pendulum"] {
-            let r = studio(sprite, rig::SWING[0], 0.0);
+            let r = studio(&LEVELS, sprite, rig::SWING[0], 0.0);
             for (name, levels) in LEVELS {
                 assert!(levels.iter().all(|v| (0.0..=20.0).contains(v)), "{name}");
                 let there = r.lights.iter().any(|l| l.name == name);
-                assert_eq!(there, level(name, sprite) > 0.0, "{sprite}: {name}");
+                assert_eq!(there, level(&LEVELS, name, sprite) > 0.0, "{sprite}: {name}");
             }
             assert!(r.lights.iter().all(|l| LEVELS.iter().any(|v| v.0 == l.name)));
             assert_eq!(r.exposure, EXPOSURE);
         }
         // The windows stand on their own side and begin beside the cluster.
-        let r = studio("frame", rig::SWING[0], 0.0);
+        let r = studio(&LEVELS, "frame", rig::SWING[0], 0.0);
         for l in r.lights.iter().filter(|l| l.name.starts_with("window")) {
             assert_eq!(
                 l.name == "window left",
@@ -1595,7 +1622,7 @@ mod tests {
             );
         }
         // The pendulum's room is turned back by the bar's own angle.
-        let (a, b) = (studio_at(0.0), studio_at(35.0));
+        let (a, b) = (studio_at(&LEVELS, 0.0), studio_at(&LEVELS, 35.0));
         assert_eq!(a.lights.len(), b.lights.len());
         assert!(a
             .lights
@@ -1603,6 +1630,20 @@ mod tests {
             .zip(&b.lights)
             .all(|(x, y)| (x.az - 35.0 - y.az).abs() < 1e-3));
         assert_eq!(a.target, [500.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn a_look_test_brings_its_own_light_levels() {
+        let t = tried("key: 1 2 3 4\n\n  side near : 0.5 0 0 7.25\n").expect("two good lines");
+        assert_eq!(level(&t, "key", "ring"), 2.0);
+        assert_eq!(level(&t, "side near", "pendulum"), 7.25);
+        // Every other light keeps the table's.
+        let same = LEVELS.iter().filter(|l| t.contains(l)).count();
+        assert_eq!(same, LEVELS.len() - 2);
+        assert_eq!(tried(""), Ok(LEVELS));
+        for bad in ["key 1 2 3 4", "moon: 1 2 3 4", "key: 1 2 3", "key: 1 2 x 4"] {
+            assert!(tried(bad).is_err_and(|e| e.contains(bad)), "{bad}");
+        }
     }
 
     #[test]
