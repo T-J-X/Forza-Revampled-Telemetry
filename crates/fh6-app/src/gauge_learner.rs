@@ -269,7 +269,7 @@ impl Job {
         // The revs show the rev counter, not the dials beside it: the plate takes them in too.
         let plate = learned
             .stencil
-            .binnacle_fill(self.fill_half)
+            .binnacle_fill(self.fill_half, learned.recess_px)
             .ok_or("No round dial: the plain plate stays")?;
         self.save(&learned, plate).map_err(|error| {
             tracing::warn!(%error, "gauge calibration could not save the car profile");
@@ -281,6 +281,7 @@ impl Job {
             confidence = learned.confidence,
             margin = learned.margin_px,
             cowl = learned.cowl_luma,
+            recess = learned.recess_px,
             "gauge calibration saved"
         );
         Ok(learned.confidence)
@@ -346,8 +347,11 @@ mod tests {
     #[test]
     fn the_search_window_holds_every_measured_dial() {
         let (x0, y0, x1, y1) = SEARCH_WINDOW;
-        for (car, dials) in fh6_core::stencil::MEASURED_CARS {
+        for (car, dials, _) in fh6_core::stencil::MEASURED_CARS {
             for (dx0, dy0, dx1, dy1) in dials.iter().map(|d| d.bounds()) {
+                // The highest recess the calibration measures over a dial ends in the window too.
+                let cowl = dy0 - gauge_learn::RECESS_MOST * (dy1 - dy0);
+                assert!(cowl >= y0, "{car}: a recess up to {cowl}");
                 // Clear of the window's outer ring, which samples the cowl, too. The screen ends
                 // where the window does.
                 assert!(dx0 >= x0 + 40.0 && dx1 <= x1 - 40.0, "{car}: x {dx0} to {dx1}");
