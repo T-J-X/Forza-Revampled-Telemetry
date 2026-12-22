@@ -149,14 +149,37 @@ fn cabin_outline(window: bool) -> Vec<Corner> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Panel {
     Cockpit,
+    Compact,
     Track,
     Strip,
 }
 
 impl Panel {
+    fn floor(self) -> f32 {
+        match self {
+            Self::Cockpit | Self::Compact => -14.,
+            Self::Track | Self::Strip => 0.,
+        }
+    }
+
     fn edge(self, aperture: bool) -> Vec<Corner> {
         match self {
             Self::Cockpit => cabin_outline(aperture),
+            Self::Compact => {
+                // Keep the right-hand logo, hairlines and axle tab clear.
+                // Top, sides and sill each turn in to the shorter box.
+                let (x, h, r) = if aperture { (594., 264., 22.) } else { (599., 269., 26.) };
+                vec![
+                    [0., -h, 300.],
+                    [x, -h + 1., r],
+                    [x, 120., r],
+                    [x - 14., h, r],
+                    [0., h, 300.],
+                    [-x + 14., h, r],
+                    [-x, 120., r],
+                    [-x, -h + 1., r],
+                ]
+            }
             Self::Track => outline(false, aperture),
             Self::Strip => outline(true, aperture),
         }
@@ -182,7 +205,7 @@ fn display_stack(scene: &mut super::Scene, panel: Panel) {
     scene.add(Part::extrude(
         "lcd_black_matrix",
         sheet(1.6),
-        -1.6,
+        panel.floor() - 1.6,
         1.6,
         0.32,
         mat::matte([0.010, 0.009, 0.012])
@@ -197,6 +220,9 @@ fn display_stack(scene: &mut super::Scene, panel: Panel) {
         .set("film_nm", 107.)
         .set("film_ior", 1.38);
     scene.add(Part::extrude("cover_glass", sheet(0.9), 0.7, 3.5, 0.45, ar));
+    if matches!(panel, Panel::Cockpit | Panel::Compact) {
+        super::instruments::fit(scene, panel.floor(), panel == Panel::Compact);
+    }
 }
 
 fn finishes(tex: &Path) -> Vec<Mat> {
@@ -269,12 +295,14 @@ fn shell(panel: Panel) -> Mesh {
         let crown = if folded { 6.6 } else { 4.5 + 3.1 * upper };
         let z = 29. - dip;
         let mut row = Vec::<(f32, f32, u8)>::new();
-        let cloth = if panel == Panel::Cockpit || (folded && !top && p[1] > 182.) || (!folded && !top) {
-            1
-        } else {
-            0
-        };
-        row.push((0., -2., 5));
+        let cloth =
+            if matches!(panel, Panel::Cockpit | Panel::Compact) || (folded && !top && p[1] > 182.) || (!folded && !top)
+            {
+                1
+            } else {
+                0
+            };
+        row.push((0., panel.floor() - 2., 5));
         row.push((0., z - 6., cloth));
         for i in 0..=16 {
             let u = i as f32 / 16.;
@@ -303,7 +331,7 @@ fn shell(panel: Panel) -> Mesh {
             (0.0, (-9.2_f32).max(5.1 - base), 5),
             // At the extremities the cheek is lower. Hold a positive
             // seat above the lid even there, then return to the backing.
-            (0.0, -base - 1.8, 5),
+            (0.0, panel.floor() - base - 1.8, 5),
         ] {
             row.push((1. - trim * frac / length, base + h, m));
         }
@@ -358,10 +386,15 @@ pub(super) fn housing(panel: Panel, tex: &Path) -> Piece {
             [-740., -200., 1480., 400.],
             "Track cover and shadow under the return, short hinge barrels and suede sill",
         ),
+        Panel::Compact => (
+            "compact",
+            [-600., -270., 1200., 540.],
+            "recessed 252 px dial and coated cover for the small opening",
+        ),
         Panel::Cockpit => (
             "binnacle",
             [-720., -280., 1440., 560.],
-            "720S glass, black polariser and Alcantara return in the cockpit opening",
+            "720S dial and car behind coated glass, black polariser and Alcantara return",
         ),
     };
     let mut scene = stage(name, rect, -4.5);
@@ -398,7 +431,7 @@ mod tests {
     fn no_crossing_or_fold_back_on_either_cheek() {
         // Test all four corners of every section, not just the diagonals.
         // In screen space positive z faces have clockwise-negative area.
-        for panel in [Panel::Cockpit, Panel::Track, Panel::Strip] {
+        for panel in [Panel::Cockpit, Panel::Compact, Panel::Track, Panel::Strip] {
             let mesh = shell(panel);
             let stride = mesh.verts.len() / N;
             for (i, face) in mesh.faces.iter().enumerate() {
@@ -420,7 +453,7 @@ mod tests {
 
     #[test]
     fn return_has_no_step_in_height_at_the_material_change() {
-        for panel in [Panel::Cockpit, Panel::Track, Panel::Strip] {
+        for panel in [Panel::Cockpit, Panel::Compact, Panel::Track, Panel::Strip] {
             let mesh = shell(panel);
             let m = mesh.verts.len() / N;
             for (i, p) in mesh.verts.iter().enumerate() {
@@ -449,13 +482,23 @@ mod tests {
 
     #[test]
     fn the_real_cover_sits_under_the_lip_on_every_panel() {
-        for panel in [Panel::Cockpit, Panel::Track, Panel::Strip] {
+        for panel in [Panel::Cockpit, Panel::Compact, Panel::Track, Panel::Strip] {
             let scene = housing(panel, Path::new("nap.png")).scene;
             let backing = &scene.parts[1];
             let pane = &scene.parts[2];
-            assert_eq!(backing.top(), 0.);
+            assert!((backing.top() - panel.floor()).abs() < 0.0001);
             assert!(pane.z > backing.top());
             assert_eq!(pane.mats[0].v["kind"], "glass");
+            if matches!(panel, Panel::Cockpit | Panel::Compact) {
+                for p in &scene.parts[3..] {
+                    assert!(p.z > backing.top(), "buried {}", p.name);
+                    assert!(p.top() < pane.z, "cover collision {}", p.name);
+                }
+                let reach = super::super::instruments::spear(panel == Panel::Compact);
+                let needle_bottom = panel.floor() + 8.45;
+                assert!(needle_bottom > scene.parts[4].top());
+                assert!(needle_bottom + reach.scene.parts[0].top() < pane.z);
+            }
             assert!((pane.top() - 4.2).abs() < 0.001);
             let crate::hero::part::Shape::Mesh(m) = &scene.parts[0].shape else {
                 panic!("the opening needs its rolled wall");

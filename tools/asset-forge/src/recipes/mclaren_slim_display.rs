@@ -1,5 +1,5 @@
 //! Folding driver's display, cockpit 4.1 and Track 4.2. All coordinates are 4K px at
-//! the board origin. The two panels of the one housing have different openings.
+//! the board origin. Each opening has its own measured cover and backing.
 //! All rpm-dependent ink (including the wedge seats and the red end of the rim)
 //! belongs to the live display. Nothing on the hardware assumes a particular engine.
 //!
@@ -57,9 +57,9 @@ fn plan(tile: &Path) -> Vec<Piece> {
         housing::housing(Panel::Cockpit, tile),
         housing::housing(Panel::Track, tile),
         housing::housing(Panel::Strip, tile),
-        instruments::dial(),
-        instruments::spear(),
-        instruments::coupe(),
+        housing::housing(Panel::Compact, tile),
+        instruments::spear(false),
+        instruments::spear(true),
     ]
 }
 
@@ -119,7 +119,7 @@ fn shoulder(scene: &mut Scene, paths: &crate::paths::Paths, folder: &Path) -> Re
     Ok(())
 }
 
-/// Render the two faces, dial hardware and the independent moving parts.
+/// Render the two cockpit sizes, the two folding faces and the two needles.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let selection = ctx.only.as_deref();
     let look = selection == Some("look");
@@ -187,15 +187,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn registration_and_light_keys_match_the_three_windows_and_three_instruments() {
+    fn registration_and_light_keys_match_the_four_windows_and_two_pointers() {
         let parts = plan(Path::new("nap.png"));
         let expected = [
-            ("binnacle", [-720., -280., 1440., 560.], 3, 3),
+            ("binnacle", [-720., -280., 1440., 560.], 10, 3),
             ("track", [-740., -200., 1480., 400.], 9, 3),
             ("cowl", [-740., 52., 1480., 148.], 3, 3),
-            ("sport", [-256., -256., 512., 512.], 2, 3),
+            ("compact", [-600., -270., 1200., 540.], 5, 3),
             ("spear", [-14., -249., 28., 146.], 1, 8),
-            ("coupe", [-52., -100., 104., 200.], 5, 3),
+            ("short", [-14., -251., 28., 113.], 1, 8),
         ];
         assert_eq!(parts.len(), expected.len());
         for (piece, (name, rect, count, keys)) in parts.into_iter().zip(expected) {
@@ -207,7 +207,14 @@ mod tests {
             assert!(sc.passes.beauty && sc.passes.swing);
             assert_eq!(sc.parts.len(), count);
             assert_eq!(sc.rigs().len(), keys);
-            assert_eq!(piece.level, if name == "spear" { Level::Live } else { Level::Normal });
+            assert_eq!(
+                piece.level,
+                if matches!(name, "spear" | "short") {
+                    Level::Live
+                } else {
+                    Level::Normal
+                }
+            );
             if piece.level == Level::Normal {
                 assert!(sc.rig.exposure <= -4.0);
             }
@@ -241,7 +248,7 @@ mod tests {
     #[test]
     fn materials_keep_the_reference_tow_pitch_and_the_same_nap_on_both_panels() {
         let file = Path::new("alcantara_black.png");
-        for panel in [Panel::Cockpit, Panel::Track, Panel::Strip] {
+        for panel in [Panel::Cockpit, Panel::Compact, Panel::Track, Panel::Strip] {
             let sc = housing::housing(panel, file).scene;
             let mat = &sc.parts[0].mats;
             assert_eq!(mat[0].v["kind"], "carbon");

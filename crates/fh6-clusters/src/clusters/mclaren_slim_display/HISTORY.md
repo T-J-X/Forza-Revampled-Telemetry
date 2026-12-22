@@ -71,3 +71,7 @@ TJX at 20:08 UTC, reported by the project lead on the board in 171, "keep going,
 ### 2026-12-22 · Recess and cover
 
 The first cockpit opening left just 5.8 px for 1877 HP. Moving the upper corner of the return, leaving the board fixed, takes the least clearance to 14 px across 11 frames. Track and the slim face clear 11 and 9 px on their own eight and six frames. The three panels now have separate black backings and coated glass. The ledge stays above the glass even at the tips. Eleven geometry and recipe tests pass. The black Alcantara passed tile-vet on both axes with 0.02 drift and the outer blocks correlate at 0.94 median with the base. These are source and fit checks. Film, plate and live checks remain open.
+
+### 2026-12-22 · Put stationary parts behind the cover
+
+The first layout put the channel and relief car in separate renders, so neither could shade the screen. Set the backing 14 px down for both dial layouts and seat the parts there. Keep the axle tab, ring and car below the pane. Only the two moving needles need independent light keys. The smaller opening has a 252 px ring 2 px below centre, a taller gear and no car. Its spear reaches inward to 0.56 R, the main one to 0.43 R. Both have the same 0.845 R shoulder and 0.985 R root. Five compact images join the first 25 in the fit check. The last live build still draws the earlier face.

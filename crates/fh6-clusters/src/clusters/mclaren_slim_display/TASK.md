@@ -22,6 +22,8 @@
 - The 4096 px black nap and 1024 px base passed tile-vet, preflight and the 12-block test. See masters/v42/McLaren-tiles.txt and McLaren_a12.png. Keep the two source files together. External Asset check will see them with the render.
 - The three frames each seat a 3.5 px coated cover over the black matrix. The revised corner gives 14 px minimum on 11 cockpit boards. Track has 11 px on eight states and the strip 9 px on six. See masters/v42/clearance.txt, power-clearance.png and fitpanes2.log. All 11 recipe tests pass. Recheck on the rendered keys and after fitting to the car.
 
+- The two compact and full dials now sit behind the cover. Each has its own seated axle tab and pointer. The full one shares its light with the car. The five compact board images clear the inner edge by 7 px. See masters/v42/compact-clearance.txt and needle-fit.png. The last GitHub pass at c1336575 predates the glass. Run the assembly tests again on the new head.
+
 ## Next action
 
 Use the shared film rig for the six Blender parts, check the numbered 1:1 trials beside the film and photo 05, then check the housing shadow, ring and spear before the production run. Board 187 covers the shared commit.

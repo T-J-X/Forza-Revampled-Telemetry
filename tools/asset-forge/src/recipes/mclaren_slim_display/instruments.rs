@@ -1,4 +1,4 @@
-//! Stationary ring, rotating lacquer pointer and the independently lit car.
+//! Stationary ring, rotating lacquer pointer and the relief car behind the glass.
 //! The coordinates match the 250 px Sport dial. One frame is one 4K pixel per unit.
 use super::{mat, metal, stage, Level, Mesh, Outline, Part, Piece};
 
@@ -52,8 +52,14 @@ fn arc_band(r_in: f32, a0: f32, a1: f32, profile: &[[f32; 2]]) -> Mesh {
     }
 }
 
-pub(super) fn dial() -> Piece {
-    let mut scene = stage("sport", [-256., -256., 512., 512.], -4.5);
+/// Both sizes share the turned profile. The compact omits the car and
+/// lowers the centre by 2 px. All static hardware meets the one backplate.
+pub(super) fn fit(scene: &mut super::Scene, floor: f32, compact: bool) {
+    let (scale, cy, foot) = if compact {
+        (252. / 250., 2., 1.03)
+    } else {
+        (1., 0., 1.012)
+    };
     // This is a single cut with a raised edge at both sides of the light well.
     // The rim turns away from the eye on the outer 1.7 px. The live band and
     // variable scale sit between the two shoulders. No baked redline.
@@ -89,6 +95,10 @@ pub(super) fn dial() -> Piece {
         [40.1, 0.],
     ];
     let mut m = arc_band(211., 90., 360., &shape);
+    for vertex in &mut m.verts {
+        vertex[0] *= scale;
+        vertex[1] *= scale;
+    }
     for (i, material) in m.mats.iter_mut().enumerate() {
         *material = match i % shape.len() {
             1..=5 | 13..=16 | 22..=25 => 1,
@@ -99,8 +109,8 @@ pub(super) fn dial() -> Piece {
     }
     scene.add(Part::mesh(
         "turned_channel",
-        [0., 0.],
-        0.,
+        [0., cy],
+        floor + 0.03,
         m,
         vec![
             mat::machined_alu()
@@ -122,32 +132,32 @@ pub(super) fn dial() -> Piece {
         "axle_seat",
         Outline {
             points: vec![
-                [-56., 252.],
+                [-56., foot * 250.],
                 [-46., 181.],
                 [-44., 177.],
                 [-39., 175.],
                 [39., 175.],
                 [44., 177.],
                 [46., 181.],
-                [56., 252.],
-            ],
+                [56., foot * 250.],
+            ]
+            .into_iter()
+            .map(|[x, y]| [x * scale, y * scale + cy])
+            .collect(),
         },
-        5.9,
+        floor + 6.,
         2.,
         0.7,
         mat::matte([0.008, 0.008, 0.009]).named("axle_aperture"),
     ));
-    Piece {
-        stem: "sport",
-        what: "Sport 250 px turned channel and start tab",
-        level: Level::Normal,
-        scene,
+    if !compact {
+        coupe(scene, floor);
     }
 }
 
 /// The distal station is wide and the tip points inwards. Each section
 /// has a folded crest, two radiused shoulders, a dark edge and a closed back.
-fn blade() -> Mesh {
+fn blade(compact: bool) -> Mesh {
     let mut m = Mesh {
         verts: vec![],
         faces: vec![],
@@ -184,7 +194,15 @@ fn blade() -> Mesh {
     let stride = shape.len();
     for (j, &(r, w)) in stations.iter().enumerate() {
         for (i, &(x, z)) in shape.iter().enumerate() {
-            m.verts.push([x * w, -r, z * (w * 0.395 + 0.45)]);
+            // The small face reserves the inner 56% for its taller type.
+            // Move the tip alone. A uniform scale would move the shoulder.
+            let dist = if compact && r < 211.25 {
+                140. + (r - 107.5) * ((211.25 - 140.) / (211.25 - 107.5))
+            } else {
+                r
+            };
+            let k = if compact { 252. / 250. } else { 1. };
+            m.verts.push([x * w * k, -dist * k, z * (w * 0.395 + 0.45)]);
             if j == 0 {
                 continue;
             }
@@ -201,14 +219,19 @@ fn blade() -> Mesh {
     m
 }
 
-pub(super) fn spear() -> Piece {
-    let mut scene = stage("spear", [-14., -249., 28., 146.], -1.8);
+pub(super) fn spear(compact: bool) -> Piece {
+    let (stem, rect) = if compact {
+        ("short", [-14., -251., 28., 113.])
+    } else {
+        ("spear", [-14., -249., 28., 146.])
+    };
+    let mut scene = stage(stem, rect, -1.8);
     scene.swing = vec![-90., -45., 0., 45., 90., 135., 180.];
     scene.add(Part::mesh(
         "hanging_spear",
         [0., 0.],
         0.,
-        blade(),
+        blade(compact),
         vec![
             mat::enamel([0.91, 0.89, 0.83])
                 .named("white_lacquer")
@@ -219,7 +242,7 @@ pub(super) fn spear() -> Piece {
         ],
     ));
     Piece {
-        stem: "spear",
+        stem,
         what: "inward-pointing white spear with eight relative light keys",
         level: Level::Live,
         scene,
@@ -318,13 +341,19 @@ fn body() -> Mesh {
     m
 }
 
-pub(super) fn coupe() -> Piece {
-    let mut scene = stage("coupe", [-52., -100., 104., 200.], -4.5);
+fn coupe(scene: &mut super::Scene, floor: f32) {
+    let at = [462.5, -18.75];
+    // Low relief on the LCD, 188 px long. The crown clears the cover,
+    // even at the highest point of the roof.
+    let mut shell = body();
+    for v in &mut shell.verts {
+        v[2] = (v[2] * 0.44).max(0.);
+    }
     scene.add(Part::mesh(
         "mid_engine_body",
-        [0., 0.],
-        0.,
-        body(),
+        at,
+        floor + 1.1,
+        shell,
         vec![
             mat::enamel([0.043, 0.047, 0.052])
                 .rough(0.38)
@@ -340,19 +369,13 @@ pub(super) fn coupe() -> Piece {
         for side in [-1., 1.] {
             scene.add(Part::extrude(
                 &format!("tyre_{i}_{side}"),
-                Outline::rrect(36. * side, y, 9., 28., 3.4, 9),
-                -1.,
+                Outline::rrect(at[0] + 36. * side, at[1] + y, 9., 28., 3.4, 9),
+                floor + 0.05,
                 4.,
                 0.9,
                 mat::matte([0.014, 0.013, 0.012]).named("rubber"),
             ));
         }
-    }
-    Piece {
-        stem: "coupe",
-        what: "mid-engine coupe with four wheel arches and glass canopy",
-        level: Level::Normal,
-        scene,
     }
 }
 
@@ -361,7 +384,7 @@ mod tests {
     use super::*;
     #[test]
     fn geometry_keeps_the_inward_tip_and_the_wide_end_at_the_scale() {
-        let m = blade();
+        let m = blade(false);
         let half = |r: f32| {
             m.verts
                 .iter()
@@ -372,7 +395,11 @@ mod tests {
         assert!(half(107.5) < 0.1);
         assert!(half(211.25) > 10.5);
         assert_eq!(half(246.25), 3.);
-        assert_eq!(spear().scene.rigs().len(), 8);
+        assert_eq!(spear(false).scene.rigs().len(), 8);
+        assert_eq!(spear(true).scene.rigs().len(), 8);
+        let short = blade(true);
+        let reach = short.verts.iter().map(|p| -p[1]).fold(f32::MAX, f32::min);
+        assert!((reach - 252. * 0.56).abs() < 0.001);
     }
     #[test]
     fn all_coupe_skins_are_present() {
