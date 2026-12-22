@@ -173,6 +173,12 @@ impl OsdAnim {
         self.scrolled = SCROLLBAR_HOLD;
     }
 
+    /// The OSD is on the screen and still fading in.
+    #[must_use]
+    pub fn opening(&self) -> bool {
+        self.primed && self.open.running()
+    }
+
     /// A value changed: the focused piece lights up and stays lit while changes keep coming.
     pub fn energise(&mut self) {
         self.energised = ENERGISE_HOLD;

@@ -58,7 +58,7 @@ A blanking plate, as a race car closes its dash with, fills the binnacle under t
 
 A plate that would end within 60 px of the screen's bottom edge runs off it with straight sides, so no strip of the cabin shows below or beside a corner.
 
-**Five finishes, one outline.** The driver picks one in the OSD (Fit & camera, Blocker style; `OemDashStyle` in the config). The dash and the plate stay where they are when the driver switches, and every finish hides the same dials.
+**Five finishes, one outline.** The driver picks one in the OSD (Fit, Blocker style; `OemDashStyle` in the config). The dash and the plate stay where they are when the driver switches, and every finish hides the same dials.
 
 | Finish | What it looks like |
 |---|---|
