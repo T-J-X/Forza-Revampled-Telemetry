@@ -24,6 +24,9 @@ const FADE_FROM_S: f32 = 1.5;
 /// [`FADE_OUT_S`] (seconds).
 const MIN_SPEED: f32 = 3.0;
 const FADE_OUT_S: f32 = 0.12;
+/// The highest speed (m/s) believed: 447 mph, more than any car in the game does. It keeps
+/// the path and the stop finite whatever the packet says.
+const MAX_SPEED: f32 = 200.0;
 /// The tightest path drawn (1/m): a 20 m radius. A spin asks for more than any road has.
 const MAX_BEND: f32 = 0.05;
 /// Lateral acceleration (g) that tells a turn while the packet's yaw rate reads exactly zero.
@@ -33,6 +36,8 @@ const STOP_FROM_G: f32 = 0.1;
 const STOP_MAX_G: f32 = 2.0;
 /// Under this speed (m/s) a slip angle is noise.
 const SLIP_FROM_SPEED: f32 = 5.0;
+/// The largest slip angle shown (degrees): past it the car travels backwards.
+const MAX_SLIP_DEG: f32 = 90.0;
 
 /// Half the width of the road drawn (metres), and how far ahead its rungs lie.
 pub(super) const HALF_WIDTH_M: f32 = 6.0;
@@ -103,7 +108,7 @@ pub(super) struct Ahead {
 impl Ahead {
     /// Advances with this frame's signals.
     pub(super) fn update(&mut self, sig: &Signals, dt: f32) {
-        let speed = finite_or(sig.speed_ms, 0.0).max(0.0);
+        let speed = finite_or(sig.speed_ms, 0.0).clamp(0.0, MAX_SPEED);
         let step = finite_or(dt, 0.0).max(0.0) / FADE_OUT_S;
         if speed >= MIN_SPEED {
             self.arc = Arc { bend: bend(sig, speed) };
@@ -114,7 +119,8 @@ impl Ahead {
             self.shown = (self.shown - step).max(0.0);
         }
         self.stop_m = stop_distance(speed, sig.brake, -finite_or(sig.g_long, 0.0)).filter(|&d| d <= self.reach_m);
-        self.slip_deg = (speed >= SLIP_FROM_SPEED).then(|| finite_or(sig.slip_deg, 0.0));
+        self.slip_deg =
+            (speed >= SLIP_FROM_SPEED).then(|| finite_or(sig.slip_deg, 0.0).clamp(-MAX_SLIP_DEG, MAX_SLIP_DEG));
     }
 
     /// The path the car is on.
@@ -347,7 +353,7 @@ mod tests {
     #[test]
     fn broken_signals_never_reach_the_road() {
         for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, f32::MAX, -f32::MAX] {
-            for field in 0..5 {
+            for field in 0..6 {
                 let mut sig = Signals {
                     yaw_rate: 0.1,
                     g_long: -0.8,
@@ -360,14 +366,20 @@ mod tests {
                     1 => sig.yaw_rate = bad,
                     2 => sig.g_long = bad,
                     3 => sig.g_lat = bad,
+                    4 => sig.slip_deg = bad,
                     _ => sig.brake = bad,
                 }
                 let a = settled(&sig);
                 assert!(a.arc().bend.abs() <= MAX_BEND, "{bad} in field {field}");
                 assert!(!a.strength(10.0).is_nan(), "{bad} in field {field}");
-                assert!(a.stop_m().is_none_or(f32::is_finite), "{bad} in field {field}");
+                assert!(a.reach_m() <= LOOKAHEAD_S * MAX_SPEED, "{bad} in field {field}");
+                assert!(a.stop_m().is_none_or(|d| d <= a.reach_m()), "{bad} in field {field}");
+                assert!(
+                    a.slip_deg().is_none_or(|b| b.abs() <= MAX_SLIP_DEG),
+                    "{bad} in field {field}"
+                );
                 for cam in [COCKPIT, HOOD] {
-                    if let Some(p) = project(&cam, a.arc(), a.reach_m().min(200.0), HALF_WIDTH_M) {
+                    if let Some(p) = project(&cam, a.arc(), a.reach_m(), HALF_WIDTH_M) {
                         assert!(p.x.is_finite() && p.y.is_finite(), "{bad} in field {field}");
                     }
                 }
