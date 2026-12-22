@@ -16,25 +16,29 @@
 //! enough RAM is free.
 
 mod clock;
+mod early;
 mod memory;
 mod queue;
 mod ram;
 
+use std::cell::OnceCell;
 use std::ffi::OsStr;
 use std::fmt;
 use std::io::Write;
-use std::path::PathBuf;
+use std::ops::ControlFlow;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::Duration;
 
+use early::Early;
 use memory::Memory;
-use queue::{Alone, Held, Home, Kind, Lane, Pause, Place, Priority, Slot, Tick, View, Wait, Who};
+use queue::{Alone, Held, Hold, Home, Kind, Lane, Pause, Place, Priority, Slot, Tick, View, Wait, Who};
 
 const USAGE: &str = "\
 gpu-lock: the queue for the GPU, Penpot and build lock files (SKILLS.md section 5): first come,
 first served, with merge waiters ahead of normal ones
 
-  gpu-lock run --thread <name> --job <what> [--lane local|light|cloud|penpot|build] [--alone] [--priority normal|merge] [--minutes N] [--wait-minutes N] [--memory-gb N] -- <command> [args...]
+  gpu-lock run --thread <name> --job <what> [--lane local|light|cloud|penpot|build] [--alone | --early <program>] [--priority normal|merge] [--minutes N] [--wait-minutes N] [--memory-gb N] -- <command> [args...]
       Waits its turn, holds the lane's lock file for exactly as long as the command runs, and
       exits with the command's exit code. Start it in the background: the wait can be long.
       A command without a folder is looked up in your PATH first. From PowerShell or cmd, write
@@ -77,6 +81,13 @@ ahead of every light job in line, and then the card. Until it has both, the next
 the card goes first, so the card never stands idle for it. It gives the light slots back when a
 merge job goes ahead of it, when the job on the card needs one itself (a light job started by the
 same thread), and when one job keeps the card for 20 minutes after it had both.
+--early is for a run on the local lane that has work for the processor before its first picture: a
+plate job. It starts the command as soon as the run is next in line, while the job before it still
+uses the card. <program> is the asset-forge.exe (or the script) in the command that waits for the
+card by itself; gpu-lock looks into it, and one that cannot wait starts at its turn. So does a
+command while less than 4 GB of RAM is free, beside or behind a run that is --alone, and while
+another early command waits. --minutes counts from the turn. A command that ends before its turn leaves the
+line with its own exit code, and the card never waits for it.
 The cloud lane is the pool of up to five pods with
 two jobs each (gpu-cloud.lock, gpu-cloud-2.lock to gpu-cloud-10.lock); the penpot lane is the ten
 local Penpot MCP copies (penpot-1.lock to penpot-10.lock: slot n is the MCP server penpot-n;
@@ -171,6 +182,7 @@ struct Opts {
     wait_minutes: Option<f64>,
     priority: Option<Priority>,
     alone: bool,
+    early: Option<String>,
     memory_gb: Option<f64>,
     command: Vec<String>,
 }
@@ -266,6 +278,11 @@ fn dispatch(args: &[String]) -> Result<i32, Fail> {
             "--alone is for a `run` on the local lane: it takes the card and both light slots",
         ));
     }
+    if opts.early.is_some() && (command != "run" || opts.lane() != Lane::Local || opts.alone) {
+        return Err(Fail::usage(
+            "--early is for a `run` on the local lane that is not --alone: it starts before the card is free",
+        ));
+    }
     let home = Home::from_env()
         .ok_or_else(|| Fail::usage("neither USERPROFILE nor HOME is set, so the lock folder is unknown"))?;
     match command.as_str() {
@@ -303,6 +320,7 @@ fn parse(args: &[String], takes_command: bool) -> Result<Opts, Fail> {
                 })?);
             }
             "--alone" => opts.alone = true,
+            "--early" => opts.early = Some(value()?),
             "--thread" => opts.thread = Some(value()?),
             "--job" => opts.job = Some(value()?),
             "--minutes" => opts.minutes = Some(up_to(MAX_MINUTES, "minutes", &value()?, arg)?),
@@ -438,19 +456,37 @@ fn join(home: &Home, opts: &Opts, who: Who, kind: Kind, limit: u64) -> Result<Pl
 /// Waits in line for `place`, showing progress. A wait that ends without the lock is an error
 /// with its own exit code.
 fn wait_in_line(home: &Home, mut place: Place, limit: u64, give_up_at: Option<u64>) -> Result<Held, Fail> {
+    let hold = wait_in_line_with(home, &mut place, limit, give_up_at, &mut |_| ControlFlow::Continue(()))?;
+    Ok(Held { place, hold })
+}
+
+/// The same for a caller that keeps the place: `look` sees every look at the line, and can break
+/// the wait off.
+fn wait_in_line_with(
+    home: &Home,
+    place: &mut Place,
+    limit: u64,
+    give_up_at: Option<u64>,
+    look: &mut dyn FnMut(&View) -> ControlFlow<()>,
+) -> Result<Hold, Fail> {
     let id = place.id().to_owned();
     let mut progress = Progress::default();
-    let waited = queue::wait_turn(home, &mut place, limit, give_up_at, &mut |view, pause| {
+    let waited = queue::wait_turn(home, place, limit, give_up_at, &mut |view, pause| {
         progress.show(view, &id, pause, "");
+        look(view)
     })
     .map_err(|error| Fail::io("taking the lock", &error))?;
     match waited {
-        Wait::Took(hold) => Ok(Held { place, hold }),
+        Wait::Took(hold) => Ok(hold),
         Wait::Asked => Err(asked_to_leave(home, place.lane, &place.who)),
         Wait::GaveUp => {
             place.keep();
             Err(gave_up(home, place.lane, &place.who))
         }
+        Wait::Ended => Err(Fail {
+            code: EXIT_FAILED,
+            message: "the job ended before its turn".to_owned(),
+        }),
     }
 }
 
@@ -518,6 +554,14 @@ fn run(home: &Home, opts: &Opts) -> Result<i32, Fail> {
             });
         (slot, until)
     });
+    // Everything this run starts is in its group, which is made at the first start: a run that only waits has none.
+    let group = OnceCell::new();
+    let memory = || group.get_or_init(|| Memory::limit(opts.memory()));
+    let start = |slot: &str, turn: Option<&Path>| {
+        memory();
+        spawn(program, args, slot, turn)
+    };
+    let mut early = opts.early.as_deref().map(Early::new);
     let held = if opts.alone {
         let card = match own {
             Some(_) => None,
@@ -527,8 +571,17 @@ fn run(home: &Home, opts: &Opts) -> Result<i32, Fail> {
     } else if own.is_some() {
         Vec::new()
     } else {
-        let place = join(home, opts, who, Kind::Run, limit)?;
-        vec![wait_in_line(home, place, limit, give_up_at)?]
+        let place = join(home, opts, who.clone(), Kind::Run, limit)?;
+        let waited = match &mut early {
+            Some(early) => wait_early(home, place, limit, give_up_at, early, &|slot, turn| {
+                start(slot, Some(turn)).ok()
+            })?,
+            None => ControlFlow::Continue(wait_in_line(home, place, limit, give_up_at)?),
+        };
+        match waited {
+            ControlFlow::Continue(held) => vec![held],
+            ControlFlow::Break(status) => return Ok(ended_early(home, lane, &who, status, memory())),
+        }
     };
     if let Some(first) = held.first() {
         let slots: Vec<&str> = held.iter().map(|held| held.hold.slot).collect();
@@ -546,9 +599,12 @@ fn run(home: &Home, opts: &Opts) -> Result<i32, Fail> {
         .or(held.first().map(|held| held.hold.slot))
         .unwrap_or_default();
     let until = own.and_then(|(_, until)| until);
-    // From here on everything this run starts is in its group, so nothing that waits is.
-    let memory = Memory::limit(opts.memory());
-    let child = match spawn(program, args, slot) {
+    let begun = match early.and_then(Early::into_child) {
+        // At work since the run was next in line: from now on it may use the card.
+        Some(child) => tell_its_turn(child, &held),
+        None => start(slot, None),
+    };
+    let child = match begun {
         Ok(child) => child,
         Err(fail) => {
             release_all(home, &held, "the command did not start");
@@ -558,7 +614,81 @@ fn run(home: &Home, opts: &Opts) -> Result<i32, Fail> {
     for held in &held {
         held.hold.set_job(home, &held.place, child.id());
     }
-    supervise(home, held, child, limit, until, &memory)
+    supervise(home, held, child, limit, until, memory())
+}
+
+/// Waits in line, and lets `early` start the command before its turn: `start` does it, in the slot it
+/// will have and with the file that tells it its turn. A command that ends before that breaks the wait off.
+fn wait_early(
+    home: &Home,
+    mut place: Place,
+    limit: u64,
+    give_up_at: Option<u64>,
+    early: &mut Early,
+    start: &dyn Fn(&str, &Path) -> Option<Child>,
+) -> Result<ControlFlow<ExitStatus, Held>, Fail> {
+    let (id, lane, who) = (place.id().to_owned(), place.lane, place.who.clone());
+    let (turn, begun) = (place.turn_file(), place.early_file());
+    let slot = lane.slots().first().copied().unwrap_or_default();
+    let waited = wait_in_line_with(home, &mut place, limit, give_up_at, &mut |view| {
+        let start = |free: u64| {
+            // The others see it before the command is there, so that only one starts early.
+            std::fs::write(&begun, "").ok()?;
+            let Some(child) = start(slot, &turn) else {
+                let _ = std::fs::remove_file(&begun);
+                return None;
+            };
+            let free = ram::gb(free);
+            home.log(
+                lane,
+                "-",
+                "early",
+                &who,
+                &format!("next in line, {free} of RAM free: its processor work has started"),
+            );
+            let _ = writeln!(
+                std::io::stdout(),
+                "gpu-lock: next in line, {free} of RAM free: the command starts now and gets the card at its turn"
+            );
+            Some(child)
+        };
+        early.look(view, &id, || queue::measuring(home, view), start)
+    });
+    match waited {
+        Ok(hold) => Ok(ControlFlow::Continue(Held { place, hold })),
+        // The command goes before its place does: a `cancel` waits until the place is gone.
+        Err(fail) => early.leave().map_or(Err(fail), |status| Ok(ControlFlow::Break(status))),
+    }
+}
+
+/// Tells a command that was started early that it has the card now.
+fn tell_its_turn(mut child: Child, held: &[Held]) -> Result<Child, Fail> {
+    match held
+        .iter()
+        .try_for_each(|held| std::fs::write(held.place.turn_file(), ""))
+    {
+        Ok(()) => Ok(child),
+        Err(error) => {
+            stop_tree(&mut child);
+            Err(Fail::io("telling the job that its turn has come", &error))
+        }
+    }
+}
+
+/// Logs a command that was started early and ended before its turn, and gives its exit code.
+fn ended_early(home: &Home, lane: Lane, who: &Who, status: ExitStatus, memory: &Memory) -> i32 {
+    let code = code_of(status);
+    home.log(
+        lane,
+        "-",
+        "left",
+        who,
+        &format!("the job ended before its turn ({}){}", describe(status), memory.note()),
+    );
+    if let Some(hint) = memory.hint().filter(|_| code != 0) {
+        eprintln!("gpu-lock: {hint}");
+    }
+    code
 }
 
 /// Lets go of the slots of a run, the light ones of an `--alone` run first: the next of its kind needs those before
@@ -871,12 +1001,13 @@ fn status(home: &Home, opts: &Opts) -> Result<i32, Fail> {
         }
         for (at, ticket) in waiting.iter().enumerate() {
             println!(
-                "  {}. \"{}\" waiting {} ({}, {}): {}",
+                "  {}. \"{}\" waiting {} ({}, {}{}): {}",
                 at + 1,
                 ticket.who.thread,
                 clock::span(now.saturating_sub(ticket.joined)),
                 if ticket.kind == Kind::Take { "take" } else { "run" },
                 ticket.priority.name(),
+                if ticket.early { ", at work already" } else { "" },
                 ticket.who.job
             );
         }
@@ -885,10 +1016,15 @@ fn status(home: &Home, opts: &Opts) -> Result<i32, Fail> {
 }
 
 /// Starts the job. It learns which lock file it runs under from `GPU_LOCK_SLOT`, so asset-forge
-/// books a cloud pod to this run's own thread.
-fn spawn(program: &str, args: &[String], slot: &str) -> Result<Child, Fail> {
+/// books a cloud pod to this run's own thread. A job that starts before its `turn` also learns
+/// the file that will tell it when it may use the card.
+fn spawn(program: &str, args: &[String], slot: &str, turn: Option<&Path>) -> Result<Child, Fail> {
     let mut command = Command::new(program);
     command.args(args).env("GPU_LOCK_SLOT", slot);
+    match turn {
+        Some(file) => command.env(early::VARIABLE, file),
+        None => command.env_remove(early::VARIABLE),
+    };
     // A program without a folder is looked up in PATH first, as the calling shell does it, only when
     // the command has a PATH of its own. Otherwise Windows' own programs come first, and its `bash`
     // is WSL's.
@@ -1085,6 +1221,28 @@ mod tests {
             assert_eq!(dispatch(&args(line)).unwrap_err().code, EXIT_USAGE, "{line:?}");
         }
         assert!(USAGE.contains("--alone"));
+    }
+
+    #[test]
+    fn only_a_run_on_the_local_lane_that_is_not_alone_starts_early() {
+        let opts = parse(&args(&["--thread", "T", "--early", "forge.exe", "--", "job"]), true).unwrap();
+        assert_eq!(opts.early.as_deref(), Some("forge.exe"));
+        assert!(
+            parse(&args(&["--early"]), true).is_err(),
+            "it names the program that waits"
+        );
+        for line in [
+            &["take", "--thread", "T", "--job", "j", "--early", "f"][..],
+            &[
+                "run", "--thread", "T", "--job", "j", "--lane", "light", "--early", "f", "--", "x",
+            ],
+            &[
+                "run", "--thread", "T", "--job", "j", "--alone", "--early", "f", "--", "x",
+            ],
+        ] {
+            assert_eq!(dispatch(&args(line)).unwrap_err().code, EXIT_USAGE, "{line:?}");
+        }
+        assert!(USAGE.contains("--early <program>"));
     }
 
     #[cfg(windows)]
