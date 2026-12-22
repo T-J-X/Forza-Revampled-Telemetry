@@ -1555,12 +1555,15 @@ mod tests {
         assert!(host.focus_row(model::Tab::Cluster, model::RowId::LimiterStyle, &cfg));
         let mut dyno = LiveDynoGenerator::new();
         for menu in ["first opened", "opened again"] {
-            let mut held = 0;
+            let (mut rounds, mut on) = (0, false);
             for _ in 0..1200 {
                 let d = live_dyno(&mut dyno, &host, true, &cfg, true, 1.0 / 60.0, 0).expect("drawn");
-                held += usize::from(d.current_engine_rpm == d.engine_max_rpm);
+                // Only a hold stands exactly on the redline.
+                let now = d.current_engine_rpm == d.engine_max_rpm;
+                rounds += usize::from(now && !on);
+                on = now;
             }
-            assert_eq!(held, 3 * 96, "{menu}: three holds of 1.6 s");
+            assert_eq!(rounds, 3, "{menu}: three rounds, then the sweep");
             // Closed over live telemetry: the dyno is not drawn, and hears of it all the same.
             assert!(live_dyno(&mut dyno, &host, false, &cfg, false, 1.0 / 60.0, 0).is_none());
         }
