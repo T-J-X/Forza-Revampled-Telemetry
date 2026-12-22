@@ -20,6 +20,8 @@ Every seat is a project agent in `.claude/agents/`, with the expert's background
 | 6 | QA | `qa-release-lead` |
 | — | Checker | `review-panel-checker` |
 
+**One head for all seven.** The brief names the head under review. A seat reads code with `git show <sha>:<path>` or from a clean `git archive <sha>` copy, never from the dash chat's own folder, which moves, and the dash chat holds its commits until the checker is done. Its renders, goldens, bench and screenshots name that head too: a picture made from uncommitted code proves nothing.
+
 Each agent reads `panel-context.md` (in this folder) first: the seat briefing with the product, the bar, TJX's past verdicts and the project's known failure modes. A session that started before those agents were added may not list them: then use `general-purpose` with the agent file's text and `panel-context.md` above the brief.
 
 The panel is enforced in code: `cargo test -p fh6-clusters --test review_panel_gate` (part of `cargo test --workspace`, so of the merge gate in `AGENTS.md` rule 16 step 3) fails for every dash that is finished by the Done rule and whose `HANDOVER.md` has a "Closing review" section but no "Review panel" section naming the six reviewers (design director, HMI/UX, research scout, technical artist, Rust systems, QA) and the checker. Write each reviewer's full name in that section. Only the four dashes that merged before the panel existed are exempt, and that list only shrinks.

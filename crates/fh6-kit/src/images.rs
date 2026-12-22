@@ -64,6 +64,13 @@ struct FileKey {
     modified: Option<SystemTime>,
 }
 
+/// One plate's fasteners and what they were found for (see [`Images::scrim_fasteners`]).
+#[derive(Debug, Clone, Copy)]
+struct ScrimFasteners {
+    plate: crate::scrim::FastenerPlate,
+    places: crate::scrim::Fasteners,
+}
+
 /// Every image the kit can draw. Slot 0 is a 1x1 white texel used by draws without an image.
 #[derive(Debug)]
 pub struct Images {
@@ -75,6 +82,11 @@ pub struct Images {
     layout: wgpu::BindGroupLayout,
     max_dim: u32,
     bc: bool,
+    /// The dash blocker's carbon plate pieces (`scrim::load_plates`), none until loaded.
+    scrim: crate::scrim::ScrimPlates,
+    /// The plate's fasteners with the plate and dash they were found for: finding them walks the
+    /// distance fields of both, so it runs when one changes, not every frame.
+    scrim_fasteners: std::cell::Cell<Option<ScrimFasteners>>,
 }
 
 /// Most images that can be loaded.
@@ -101,6 +113,8 @@ impl Images {
             layout,
             max_dim: device.limits().max_texture_dimension_2d,
             bc: device.features().contains(wgpu::Features::TEXTURE_COMPRESSION_BC),
+            scrim: crate::scrim::ScrimPlates::default(),
+            scrim_fasteners: std::cell::Cell::new(None),
         };
         images.upload_rgba8(device, queue, 1, 1, &[255, 255, 255, 255], "white");
         images
@@ -117,6 +131,33 @@ impl Images {
             .get(i)
             .or_else(|| self.entries.first())
             .map(|e| &e.bind_group)
+    }
+
+    /// The dash blocker's carbon plate pieces, as [`crate::scrim::load_plates`] left them.
+    #[must_use]
+    pub fn scrim_plates(&self) -> &crate::scrim::ScrimPlates {
+        &self.scrim
+    }
+
+    /// Keeps the dash blocker's carbon plate pieces for [`crate::scrim::draw_scrim`].
+    pub fn set_scrim_plates(&mut self, plates: crate::scrim::ScrimPlates) {
+        self.scrim = plates;
+    }
+
+    /// The fasteners of `plate`, found with `find` only when it changed since the last call.
+    pub(crate) fn scrim_fasteners(
+        &self,
+        plate: crate::scrim::FastenerPlate,
+        find: impl FnOnce() -> crate::scrim::Fasteners,
+    ) -> crate::scrim::Fasteners {
+        if let Some(c) = self.scrim_fasteners.get() {
+            if c.plate == plate {
+                return c.places;
+            }
+        }
+        let places = find();
+        self.scrim_fasteners.set(Some(ScrimFasteners { plate, places }));
+        places
     }
 
     /// Size in texels.

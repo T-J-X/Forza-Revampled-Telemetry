@@ -9,7 +9,7 @@ use crate::revs::{self, RevsBackend, RevsEdit, RevsMode, RevsView};
 use fh6_clusters::catalog::{self, Category, CAROUSEL_CATEGORIES};
 use fh6_clusters::common::charm::{self, CharmDecl, CharmFit, CharmLane};
 use fh6_core::config::FOV_RANGE;
-use fh6_core::{AppConfig, CharmId, ClusterTheme, ColorMode, LimiterStyle, LogoZone, PowerUnit, SpeedUnit};
+use fh6_core::{AppConfig, CharmId, ClusterTheme, ColorMode, FaceLight, LimiterStyle, LogoZone, PowerUnit, SpeedUnit};
 use fh6_kit::View;
 use std::fmt::{self, Write as _};
 
@@ -164,6 +164,8 @@ pub enum RowId {
     CharmSwing,
     /// Auto, Clear or Rain, for every dash that draws weather (shown only for such a dash).
     Weather,
+    /// Real, Dim or Dark, for every dash that copies a car's lit dial (shown only for such a dash).
+    FaceLight,
     /// mph / km/h.
     SpeedUnit,
     /// kW / hp.
@@ -226,8 +228,12 @@ pub enum RowId {
     ClusterHeight,
     /// Cluster scale.
     ClusterScale,
+    /// What hides the factory dash: off, the dome, or the carbon plate (`OemDashStyle`).
+    BlockerStyle,
     /// A dash-blocker (scrim) row from the cockpit-fit backend.
     Scrim(u8),
+    /// Learn the car's own dials for the carbon plate (when the backend offers it).
+    LearnGauges,
     /// Re-align the camera ring (when the backend offers it).
     Resync,
     /// The OSD toggle button (remapper).
@@ -545,6 +551,9 @@ pub fn rows(tab: Tab, ctx: Ctx<'_>) -> RowList {
             if fh6_clusters::weather::supported(theme) {
                 r.push(RowId::Weather);
             }
+            if fh6_clusters::common::face_light::supported(theme) {
+                r.push(RowId::FaceLight);
+            }
             r.push(RowId::SpeedUnit);
             r.push(RowId::PowerUnit);
             if ctx.edit.revs.shown() {
@@ -609,6 +618,10 @@ pub fn rows(tab: Tab, ctx: Ctx<'_>) -> RowList {
             ] {
                 r.push(id);
             }
+            r.push(RowId::BlockerStyle);
+            if ctx.fit.can_learn() {
+                r.push(RowId::LearnGauges);
+            }
             // Keep one slot for the resync action.
             let room = MAX_ROWS.saturating_sub(r.len() + 1);
             for i in 0..ctx.fit.scrim_rows().len().min(room) {
@@ -661,6 +674,7 @@ pub fn kind(row: RowId, ctx: Ctx<'_>) -> RowKind {
         RowId::EditView
         | RowId::Category
         | RowId::Weather
+        | RowId::FaceLight
         | RowId::SpeedUnit
         | RowId::PowerUnit
         | RowId::LimiterStyle
@@ -669,6 +683,7 @@ pub fn kind(row: RowId, ctx: Ctx<'_>) -> RowKind {
         | RowId::Preset
         | RowId::Font
         | RowId::LogoZone
+        | RowId::BlockerStyle
         | RowId::CharmStyle
         | RowId::CharmSwing => RowKind::Choice,
         RowId::Cluster => RowKind::Carousel,
@@ -694,7 +709,7 @@ pub fn kind(row: RowId, ctx: Ctx<'_>) -> RowKind {
         | RowId::CameraPatch
         | RowId::AutoPause
         | RowId::Stats => RowKind::Toggle,
-        RowId::Reroll | RowId::CustomName | RowId::Resync | RowId::OsdButton => RowKind::Action,
+        RowId::Reroll | RowId::CustomName | RowId::Resync | RowId::LearnGauges | RowId::OsdButton => RowKind::Action,
         RowId::FactorySwatches | RowId::FaceButtons => RowKind::Info,
     }
 }
@@ -711,6 +726,7 @@ pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
         RowId::CharmStyle => "Charm style",
         RowId::CharmSwing => "Charm swing",
         RowId::Weather => "Weather",
+        RowId::FaceLight => "Face light",
         RowId::SpeedUnit => "Speed units",
         RowId::PowerUnit => "Power units",
         RowId::Revs => "Revs",
@@ -742,11 +758,13 @@ pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
         RowId::CameraPatch => "Camera patch",
         RowId::ClusterHeight => "Cluster height",
         RowId::ClusterScale => "Cluster scale",
+        RowId::BlockerStyle => "Blocker style",
         RowId::Scrim(i) => fit
             .scrim_rows()
             .get(usize::from(i))
             .map_or("Blocker strength", |f| f.label),
         RowId::Resync => "Resync camera",
+        RowId::LearnGauges => "Fit factory dash",
         RowId::OsdButton => "OSD button",
         RowId::HoldTime => "Hold time",
         RowId::AutoPause => "Pause game when open",
@@ -770,7 +788,7 @@ pub fn section(row: RowId, edit: &EditState) -> Option<&'static str> {
         RowId::FovCockpit => "Field of view",
         RowId::SeatHeight => "Driving position",
         RowId::ClusterHeight => "Cluster",
-        RowId::Scrim(0) => "Dash blocker",
+        RowId::BlockerStyle => "Dash blocker",
         RowId::OsdButton => "OSD",
         RowId::Stats => "Overlay",
         RowId::FaceButtons => "Gearbox",
@@ -838,7 +856,7 @@ pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
         RowId::CharmStyle => "Left and right pick this dash's charm",
         RowId::CharmSwing => "One choice for every charm; Still parks it",
         RowId::Weather => "Auto follows the game; one choice for all dashes",
-        RowId::ShiftPoint => "Auto: each car's own \u{b7} a % here replaces learned ones",
+        RowId::ShiftPoint => "Auto: each car's own \u{b7} or a % of its rev limit",
         RowId::FactorySwatches => "From the car's brand colours",
         RowId::Reroll => "Right rolls a new palette and keeps it",
         RowId::PaletteLock => "Off: a new palette for every car",
@@ -867,7 +885,7 @@ pub fn shown_dash(ctx: Ctx<'_>) -> ClusterTheme {
 #[must_use]
 pub fn limiter_help(flashes: bool, style: LimiterStyle) -> &'static str {
     match style {
-        _ if !flashes => "Nothing flashes on this dash's limiter",
+        _ if !flashes => "For your other dashes; this one stays lit on the limiter",
         LimiterStyle::Strobe => "Flashes ten times a second on the limiter",
         LimiterStyle::Breath => "Swells twice a second on the limiter, never dark",
         LimiterStyle::Steady => "Stays fully lit on the limiter; nothing flashes",
@@ -882,6 +900,14 @@ pub fn help_line(row: RowId, ctx: Ctx<'_>, out: &mut Line) -> bool {
         // What the chosen light does on the dash in the live view, which is on its limiter now.
         let flashes = catalog::entry(shown_dash(ctx)).is_none_or(|d| d.limiter_light);
         return out.write_str(limiter_help(flashes, ctx.cfg.limiter_style)).is_ok();
+    }
+    if row == RowId::FaceLight && !ctx.edit.profile_override {
+        let light = match ctx.cfg.face_light {
+            FaceLight::Real => "Dial and metal as bright as on the real car",
+            FaceLight::Dim => "Dial and metal half as bright; live figures stay bright",
+            FaceLight::Dark => "Dial and metal low for the night; live figures stay bright",
+        };
+        return out.write_str(light).is_ok();
     }
     if !is_revs_row(row) {
         return help(row, ctx.edit).is_some_and(|h| out.write_str(h).is_ok());
@@ -1195,6 +1221,8 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
         _ => match row {
             RowId::EditView => out.write_str(view_label(edit.view)),
             RowId::Weather => out.write_str(cfg.weather().name()),
+            RowId::BlockerStyle => out.write_str(cfg.oem_dash_style.label()),
+            RowId::FaceLight => out.write_str(cfg.face_light.name()),
             RowId::CharmStyle => {
                 let theme = theme_for_view(cfg, edit.view);
                 let charm = charm_offer(cfg, edit).and_then(|(_, f)| charm::chosen(cfg, theme, f));
@@ -1234,6 +1262,7 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
             }
             RowId::Reroll => out.write_str("Roll"),
             RowId::Resync => out.write_str("Run"),
+            RowId::LearnGauges => ctx.fit.learn_status().write(out),
             RowId::OsdButton => {
                 crate::remap::mask_label(cfg.osd_toggle_mask, out);
                 Ok(())
@@ -1457,6 +1486,10 @@ pub fn adjust_with(
                 fit.resync(cfg);
                 Effect::default()
             }
+            RowId::LearnGauges => {
+                fit.learn_gauges(cfg);
+                Effect::default()
+            }
             _ => Effect::default(),
         },
         RowKind::Choice | RowKind::Carousel => adjust_choice(row, d, cfg, edit),
@@ -1516,8 +1549,16 @@ fn adjust_choice(row: RowId, d: i32, cfg: &mut AppConfig, edit: &mut EditState) 
             let next = theme_step(theme_for_view(cfg, edit.view), d);
             select_theme(cfg, edit, next)
         }
+        RowId::BlockerStyle => {
+            cfg.oem_dash_style = cfg.oem_dash_style.step(d);
+            Effect::CHANGED
+        }
         RowId::Weather => {
             cfg.weather = cfg.weather().step(d);
+            Effect::CHANGED
+        }
+        RowId::FaceLight => {
+            cfg.face_light = cfg.face_light.step(d);
             Effect::CHANGED
         }
         RowId::CharmStyle => {
@@ -1623,9 +1664,10 @@ fn select_theme(cfg: &mut AppConfig, edit: &EditState, next: ClusterTheme) -> Ef
     let charm_next = offered_next && cfg.charm(next);
     Effect {
         changed: true,
-        // The Housing, Charm and Weather rows come and go with the dash.
+        // The Housing, Charm, Weather and Face light rows come and go with the dash.
         rows: fh6_clusters::housing::has_housing(before) != fh6_clusters::housing::has_housing(next)
             || fh6_clusters::weather::supported(before) != fh6_clusters::weather::supported(next)
+            || fh6_clusters::common::face_light::supported(before) != fh6_clusters::common::face_light::supported(next)
             || offered_before != offered_next
             || charm_before != charm_next,
         ..Effect::default()
@@ -1787,6 +1829,101 @@ mod tests {
         assert!(e.rows, "switching to Hood view updates rows");
         assert!(!has_row(&cfg, &edit), "Hood dash lacks weather, row hidden");
         assert_eq!(cfg.weather(), WeatherMode::Rain, "global choice remains unchanged");
+    }
+
+    #[test]
+    fn the_face_light_row_shows_for_exactly_the_dashes_that_have_one() {
+        let mut shown = 0;
+        for view in [View::Cockpit, View::Hood, View::Chase] {
+            for e in &catalog::CATALOG {
+                let mut cfg = AppConfig::default();
+                set_theme_for_view(&mut cfg, view, e.theme);
+                let edit = EditState {
+                    view,
+                    ..EditState::default()
+                };
+                let list = rows(Tab::Cluster, ctx(&cfg, &edit));
+                let at = |id| list.as_slice().iter().position(|r| *r == id);
+                let row = at(RowId::FaceLight);
+                let has_one = fh6_clusters::common::face_light::supported(e.theme);
+                assert_eq!(row.is_some(), has_one, "{} {view:?}", e.display);
+                if row.is_some() {
+                    shown += 1;
+                    // The last of the dash's own rows, over the ones that every dash has.
+                    assert_eq!(row.map(|i| i + 1), at(RowId::SpeedUnit), "{} {view:?}", e.display);
+                }
+            }
+        }
+        assert!(shown > 0, "no dash has a Face light");
+    }
+
+    #[test]
+    fn the_face_light_row_steps_its_three_choices_and_says_what_each_does() {
+        const REAL: (&str, &str) = ("Real", "Dial and metal as bright as on the real car");
+        const DIM: (&str, &str) = ("Dim", "Dial and metal half as bright; live figures stay bright");
+        const DARK: (&str, &str) = ("Dark", "Dial and metal low for the night; live figures stay bright");
+        let mut cfg = AppConfig {
+            cockpit_hud_style: ClusterTheme::T50Floodlit,
+            ..AppConfig::default()
+        };
+        let mut edit = EditState::default();
+        let mut fit = ConfigOnlyFit;
+        assert_eq!(label(RowId::FaceLight, &fit), "Face light");
+        assert_eq!(kind(RowId::FaceLight, ctx(&cfg, &edit)), RowKind::Choice);
+
+        let mut line = Line::new();
+        let mut reads = |cfg: &AppConfig, edit: &EditState, (value, help): (&str, &str)| {
+            format_value(RowId::FaceLight, ctx(cfg, edit), &mut line);
+            assert_eq!(line.as_str(), value);
+            assert!(
+                help_line(RowId::FaceLight, ctx(cfg, edit), &mut line),
+                "{value}: no help"
+            );
+            assert_eq!(line.as_str(), help);
+        };
+        reads(&cfg, &edit, REAL);
+        for (dir, light, words) in [
+            (1, FaceLight::Dim, DIM),
+            (1, FaceLight::Dark, DARK),
+            (1, FaceLight::Real, REAL),
+            (-1, FaceLight::Dark, DARK),
+        ] {
+            let e = adjust(RowId::FaceLight, dir, 1, &mut cfg, &mut edit, &mut fit);
+            assert_eq!(e, Effect::CHANGED);
+            assert_eq!(cfg.face_light, light);
+            reads(&cfg, &edit, words);
+        }
+        edit.profile_override = true;
+        reads(&cfg, &edit, ("Dark", PROFILE_OVERRIDE_NOTE));
+    }
+
+    #[test]
+    fn the_face_light_row_comes_and_goes_with_the_dash() {
+        // None of its dashes has shipped yet, so the carousel only steps away from one. The three
+        // dashes here have no housing, charm or weather: this row is all that can differ.
+        let edit = EditState::default();
+        let mut cfg = AppConfig {
+            cockpit_hud_style: ClusterTheme::T50Floodlit,
+            ..AppConfig::default()
+        };
+        let mut to = |theme| {
+            let e = select_theme(&mut cfg, &edit, theme);
+            assert!(e.changed, "{theme}");
+            e.rows
+        };
+        assert!(to(ClusterTheme::BoschDdu), "the row goes");
+        assert!(to(ClusterTheme::KoenigseggGyro), "the row comes");
+        assert!(!to(ClusterTheme::T50Floodlit), "the next dash has it too");
+    }
+
+    #[test]
+    fn the_every_car_shift_point_says_what_its_percentage_is_of() {
+        // `fh6_kit::cluster` takes it of the car's limiter. "Of redline" would explain the point by
+        // itself: on our dashes the red zone begins at the shift point (Lead · Design, 2026-12-22).
+        assert_eq!(
+            help(RowId::ShiftPoint, &EditState::default()),
+            Some("Auto: each car's own \u{b7} or a % of its rev limit")
+        );
     }
 
     #[test]
@@ -2562,7 +2699,7 @@ mod tests {
         // Lead · Design, 2026-12-22: a help line must be true on the dash that is on screen. The
         // catalogue says of each dash whether a light of it flashes (`dash_gates` holds it to
         // that), and each view has its own dash.
-        const NONE: &str = "Nothing flashes on this dash's limiter";
+        const NONE: &str = "For your other dashes; this one stays lit on the limiter";
         let mut edit = EditState::default();
         let mut line = Line::new();
         for style in LimiterStyle::ALL {
