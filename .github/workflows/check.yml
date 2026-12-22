@@ -81,8 +81,7 @@ jobs:
       - &crates
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          # This branch too, to measure it; out again before the merge.
-          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/check-newer-compiler' }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
@@ -93,7 +92,7 @@ jobs:
     timeout-minutes: 60
     env:
       # Here the tests are the long part, not the compiler: 7.8 min unoptimised, 5.5 optimised (with the pictures).
-      # In test-rest it is the other way round, so that job stays unoptimised.
+      # With the other crates it is the other way round, so test-kit and test-rest stay unoptimised.
       CARGO_PROFILE_DEV_OPT_LEVEL: "1"
     steps:
       - uses: actions/checkout@v4
@@ -137,14 +136,14 @@ jobs:
           }
           if ($dumps) { exit 1 }
 
-  # A job of its own, because the dashes are drawn one after another: 300 s, about as long as all the rest of test-dashes with its compiler.
+  # The dashes are drawn one after another, 4 to 5 min for all of them. So they have their own job, on two machines.
   test-pictures:
     needs: plan
     if: needs.plan.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
-        # The tests with an "n" in their name, and all the others: each about half of the time, and no new dash can fall between the two.
+        # The tests with an "n" in their name, and all the others: about half of the time each, and no new dash can fall between the two.
         names: ["n", "--skip n"]
     runs-on: windows-latest
     timeout-minutes: 60
