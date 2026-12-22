@@ -103,6 +103,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install 1.100 --profile minimal; rustup default 1.100
+      - run: |
+          cargo new --lib --vcs none ../boom
+          Set-Content ../boom/src/lib.rs '#[test] fn boom() { unsafe { std::ptr::without_provenance_mut::<u8>(16).write_volatile(1) } }'
+          cargo test --manifest-path ../boom/Cargo.toml
       - if: needs.plan.outputs.code == 'true'
         run: cargo test --workspace --exclude fh6-clusters --locked --no-fail-fast
       - if: needs.plan.outputs.code == 'true'
