@@ -13,7 +13,7 @@ Contents: [1 Start](#1-start-a-new-cluster) · [2 Shapes](#2-shapes) · [3 Paint
 1. Read your family spec in `docs/design/families/`, `docs/design/TOKENS.md` and `docs/design/COMPONENTS.md`.
 2. Every catalog cluster already has its module, `crates/fh6-clusters/src/clusters/<snake_name>/mod.rs`, drawing the Phase 7 scaffold. Replace the scaffold with your struct that implements [`Cluster`](#8-cluster-contract-registry-layout) and keep `pub fn make`. Your brief is `spec.md` beside it.
 3. It is already registered (`registry::REGISTRY`, generated from `catalog::CATALOG`) and has its golden test. Do not edit those shared files.
-4. Render it: `cargo run --release -p preview-export -- --cluster <Theme>` (4 states per view at 4K, crops, the cockpit composite, the 60-frame sequence and badges in `mockups/<Theme>/index.html`), then write your goldens (`FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters <snake_name>`).
+4. Render it: `cargo run --release -p preview-export -- --cluster <Theme>` (4 states per view at 4K, crops, the cockpit composite, the 60-frame sequence and badges in `mockups/<Theme>/index.html`), then draw your goldens as [goldens.md](../goldens.md) says: on GitHub, or the whole set in WSL.
 5. See it live: `FH6_WheelDash --demo --cluster <Theme> --stats` (or set `"CockpitHudStyle": "<Theme>"` in `config.json`), or open the WebGPU page (`cargo run -p web-preview --bin web-preview-build`, then `--bin web-preview-serve`, http://127.0.0.1:5310/?cluster=<Theme>).
 
 **Coordinates.** Draw in **local units = 4K pixels at user scale 1.0, around the anchor** (0, 0). The host sets the transform from the `Layout` (anchor, user scale 0.70–1.40, height offset, target size). Your cluster must fit the view's envelope: cockpit `(-720, -320, 1440, 560)`, hood `(-880, -220, 1760, 400)` (`layout.envelope`). y points **down**; angles are radians, **clockwise from 3 o'clock** (`deg(135.0)` is 7:30, the usual tach start). Use `deg()` for degrees.
@@ -106,7 +106,7 @@ p.scoped(|p| {
 ```
 
 - Gradients: up to 8 stops, `Spread::{Pad, Repeat, Reflect}`, interpolated in linear premultiplied light. Two stops at the same offset make a hard edge. Coordinates are in the shape's local space, so gradients move with transforms.
-- Images: load once in your cluster's constructor with `setup.images.load_file(device, queue, path, svg_size)` (`.png`, `.ktx2` (RGBA8 or BC7, optionally zstd), `.svg` through resvg). Images get mips; `ImageWrap::Repeat` tiles. `p.nine_slice(rect, image, insets, uv_insets, tint)` keeps corners.
+- Images: load once in your cluster's constructor with `setup.images.load_file(device, queue, path, svg_size)` (`.png`, `.ktx2` (RGBA8 or BC7, optionally zstd), `.svg` through resvg). Images get mips; `ImageWrap::Repeat` tiles. `p.nine_slice(rect, image, insets, uv_insets, tint)` keeps corners. `ImagePaint::relight(Relight { swing, center, half, ambient, pool, veil })` lights an image that holds one grey surface rendered under three key positions in its colour channels (red -160°, green -135° at rest, blue -110°): the kit mixes two neighbours by `swing` and adds a soft pool, so a still texture's glints travel with the key for one fill (the scrim's carbon plate).
 - Blend modes: `Normal` (default), `Add`, `Screen`, `Multiply`. A change of blend mode or image starts a new draw call: group draws by blend and image.
 
 ## 4. Light and material
@@ -319,7 +319,7 @@ ClusterEntry { theme: ClusterTheme::BoschDdu, name: "Bosch DDU", family: "raceDa
 |---|---|
 | `cargo run --release -p preview-export -- --cluster <Theme>` | one cluster's review set in `mockups/<Theme>/`: 4 states per view at 4K, 1:1 crops, the cockpit composite over the reference photo with the scrim, the 60-frame sequence (idle → redline strobe → gear change) with GPU p50 / p99, and `index.html` with the badges |
 | `cargo run --release -p preview-export` | `mockups/kit/<Theme>/<state>.png` (4K over OLED black), `<state>_crop.png` (1:1 cluster), `_thumbs/` (box-downsampled 960x540), `index.html` with measured badges: GPU ms, CPU ms, draws, instances, colour budget (base hue ≥ 80%, white ≤ 15%, red ≤ 5%), transparent outside |
-| `cargo test -p fh6-clusters <snake_name>` | that cluster's golden test: every view and review state against `tests/golden/images/<Theme>[_hood]_<state>.png` (OKLab ΔE > 3 on at most 0.5% of pixels). `FH6_UPDATE_GOLDEN=1` rewrites them; review the PNGs before committing. `--test golden_images` runs all 74 |
+| `cargo test -p fh6-clusters <snake_name>` | that cluster's golden test: every view and review state against `tests/golden/images/<Theme>[_hood]_<state>.png` (OKLab ΔE > 3 on at most 0.5% of pixels). Writing them has its own page, [goldens.md](../goldens.md): on lavapipe only, always the whole set, one test at a time; review the PNGs before committing. `--test golden_images` runs all 74 |
 | `cargo run --release -p bench-render -- --frames 600` | CPU and GPU per scenario at 4K |
 | `FH6_WheelDash --demo --cluster <Theme> --stats` | the live overlay with synthetic telemetry, that cluster forced in every view, and latency/CPU lines |
 | `web-preview` | the same cluster in a browser (WebGPU) |

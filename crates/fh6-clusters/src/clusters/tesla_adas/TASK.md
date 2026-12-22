@@ -5,11 +5,11 @@
 - Stage: merged, rework
 - On `main` since 2026-11-28 (PR 7 and PR 33) and running. The car-aware revs change came with `886350da` (2026-12-16, merged at `08a41d8d`). All eight goldens are lavapipe's.
 - Not accepted: the design sign-off board answered no on 2026-12-01 with 48 confirmed findings (issue 103, open). The audit of the same day called the car an untextured white box.
-- Not reviewed: the revs change merged without its board, Lead · Design's R0 or the panel. Ruling of 2026-12-22, 06:00 UTC: it stays on `main` while it is reviewed. The coordinator draws a before and after board, Lead · Design gives it an R0, and then orch-sci-fi runs a change panel. Lead · Design, 07:40 UTC the same day: it waits for the coordinator's frames and is next in line after BugattiTourbillon.
-- In line for `main`, neither merged on 2026-12-22 at 09:20 UTC: `claude/limiter-style` (PR 177, `1015367c`, checks green) gives the strip the driver's limiter setting and stops the gear's pulse in Steady. `claude/limiter-hold` (PR 183) mends the shared strip, whose outer two pills can stay lit after a lift. The limiter's new look comes later, as part 2, with its own board, R0 and change panel. Cut the rework branch after PR 177 is in.
+- Not reviewed: the revs change merged without its board, Lead · Design's R0 or the panel. Ruling of 2026-12-22, 06:00 UTC: it stays on `main` while it is reviewed. The coordinator draws a before and after board. The R0 comes with that board, when it is drawn (Lead · Design, 2026-12-22, no. 225). Then orch-sci-fi runs a change panel. Lead · Design, 07:40 UTC the same day: it waits for the coordinator's frames and is next in line after BugattiTourbillon.
+- On `main` since 2026-12-22: `claude/limiter-style` (PR 177) gives the strip the driver's limiter setting and stops the gear's pulse in Steady. `claude/limiter-hold` (PR 183) mends the shared strip, whose outer two pills can stay lit after a lift. The limiter's new look comes later, as part 2, with its own board, R0 and change panel. Cut the rework branch from that `main`.
 - No rework branch and no chat of its own yet. It gets one when the rework starts.
 - Needs: research, then Penpot, then the 3070, then a build slot, then WSL goldens, then a panel seat.
-- No ComfyUI tile or panorama until the fix of asset-forge's tile step is on `main` (BRIEFING, 2026-12-22 10:17 UTC; branch `claude/tools-comfy-tile-seam`). Here that is the new night surround; a damaged tile from before is made again, also if it has passed.
+- The tile step of asset-forge is mended on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` first, then ComfyUI tiles and panoramas may run again. Here that is the new night surround; a damaged tile from before is made again, also if it has passed.
 - These pages were rewritten on 2026-12-21 from `main` at `886350da` and revised on 2026-12-22. The old ones are in `D:\FH6\dashes\tesla_adas\archive\pages_2026-12-21\`.
 
 ## Next action
@@ -28,19 +28,23 @@ Done when: the three pictures are on disk with their sources, and every number i
 
 ### 2. One board round for everything
 Lane: Penpot, a review
-The camera, with your car at 102, 130 and 160 px, tinted in a pale and in a dark brand colour. Brightness: your car, the traffic, the path and the paint in R1's order. The rev line with its gate and dots in four states and three limiter settings, a build-up at a low limiter among them. A hood layout of its own, wider and lower. The compact box over the GT-R, 1200 x 540 with gear 168, speed 84 and other text 42. Live labels at 4.5:1, the power line named, the stop bar in state 04, the left posts white and the right ones orange. The Porsche logo or TJX, readable at 1:1 in every state. The open questions below go in the same request. Covers F1, F2, F4, F6 to F12, F14 to F16, F28, F48.
+The camera, with your car at 102, 130 and 160 px, tinted in a pale and in a dark brand colour. Brightness: your car, the traffic, the path and the paint in R1's order. The rev line with its gate and dots in four states and three limiter settings, a build-up at a low limiter among them. A hood layout of its own, wider and lower. The compact box over the GT-R, 1200 x 540 with gear 168, speed 84 and other text 42. Live labels at 4.5:1, the power line named, the stop bar in state 04. The Porsche logo or TJX, readable at 1:1 in every state. Covers F1, F2, F4, F6 to F12, F14 to F16, F28, F48.
+- The posts carry white reflectors on the left at 120 cm and orange ones on the right at 90 cm, as the Japanese standard has them: the game is in Japan (Lead · Design, 2026-12-22, no. 227).
+- The road is a flat lit ground with no grain (Lead · Design, 2026-12-22, no. 228).
+- The lit D is blue as in R1, #1B6FFF, because this dash copies that display. The path keeps its own blue (Lead · Design, 2026-12-22, no. 229).
+
 Done when: Lead · Design says yes in one R0 to cockpit, hood and compact, with rest, build-up, shift and limiter side by side.
 - Done: no
 
 ### 3. One render run with the board's camera
 Lane: the 3070, a review
-Your car at its angles with glow and brake passes, the parked car, the traffic, and the road if the board gives it a texture: 16-bit masters at twice the drawn size. The recipe can be ready before R0, but render after it, because the camera is in every picture. Covers F13, F20 to F22, F27, F38, F39, F41.
+Your car at its angles with glow and brake passes, the parked car and the traffic: 16-bit masters at twice the drawn size. No extra picture set, neither for the brief's brake dive (F37) nor for a light that swings with G (F22): the real display has neither, and each one multiplies the renders (Lead · Design, 2026-12-22, no. 226). The recipe can be ready before R0, but render after it, because the camera is in every picture. Covers F13, F20, F21, F27, F38, F39, F41.
 Done when: one row in Asset check's inbox covers them all and each passes, and Lead · Design passes stage 4 beside R2, the v14 photo and a film still.
 - Done: no
 
 ### 4. The board and the renders in code
 Lane: a build slot, the 3070
-The pills leave `mod.rs`, and F3, F5 and F30 to F32 go with them. The rev line reads the live car's shift point, limiter, top gear and limiter setting. The yaw no longer steps (F35), no light leaves the envelope plus 40 px (F23), and the see-through car on pull-away is gone (F33). The family spec says what the dash draws (F18). Covers also F24 to F26, F29, F34, F36, F37, F42.
+The pills leave `mod.rs`, and F3, F5 and F30 to F32 go with them. The rev line reads the live car's shift point, limiter, top gear and limiter setting. The yaw no longer steps (F35), no light leaves the envelope plus 40 px (F23), and the see-through car on pull-away is gone (F33). The family spec says what the dash draws (F18), so it no longer asks for a light that follows G (F22). In F37 the brake dive stands as a no, with no. 226 as its reason. Covers also F24 to F26, F29, F34, F36, F37, F42.
 Done when: each of the 48 is ticked in issue 103, or stands there as an open no with its reason.
 - Done: no
 
@@ -76,9 +80,5 @@ Nothing here needs a lane. Tests written now run in item 4's build slot.
 
 | Question | Who answers | Since |
 |---|---|---|
-| R0 on the car-aware revs change now on `main` | Lead · Design, once the coordinator's before and after board is drawn | 2026-12-16 |
+| Does the car-aware revs change now on `main` pass its R0? | Lead · Design, with the coordinator's before and after board, when it is drawn (no. 225) | 2026-12-16 |
 | May the rework's closing panel also cover the revs change and the limiter's new look, as RetroCyber's does? | Project Lead | 2026-12-22 |
-| Two extra picture sets, or neither: the brief's brake dive (F37) and light that swings with G (F22)? The real display has neither, and each one multiplies the renders of your car | Lead · Design, at R0 | 2026-12-22 |
-| White reflectors on the left posts, as the Japanese standard has them, against the "orange reflector posts" of change M? | Lead · Design, at R0 | 2026-12-22 |
-| Asphalt grain, or a flat lit ground? R1 and the v14 photo show no grain | Lead · Design, at R0 | 2026-12-22 |
-| The lit D in blue as in R1, against "blue only for the path"? | Lead · Design, at R0 | 2026-12-22 |
