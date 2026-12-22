@@ -4,7 +4,7 @@
 //! late MFD's unit, the 30 s history and a small number formatter that never allocates.
 use core::f32::consts::{FRAC_PI_2, PI};
 use core::fmt::Write as _;
-use fh6_kit::{Spring, SpringSpec, StackStr};
+use fh6_kit::{SpeedUnit, Spring, SpringSpec, StackStr};
 
 /// The V-Spec's tachometer sweeps 250°, from 0 at 145° clockwise of 3 o'clock to the scale's end at
 /// 395° (the straight-on photo, `RESEARCH.md` 21).
@@ -13,16 +13,18 @@ pub const SWEEP_DEG: f32 = 250.0;
 const ZERO_DEG: f32 = 145.0 - 360.0;
 /// The numerals stand close together up to this share of the scale: 3,000 of the R34's 10,000.
 const BEND_SHARE: f32 = 0.3;
-/// The red print starts at this share of the car's maximum rpm, rounded to 250 r/min: 8,000 on
-/// the review car's 8,700, as on the R34's own face.
+/// The red ticks start at this share of the car's maximum rpm at the latest, on the nearest tick:
+/// 8,000 on the review car's 8,700, as on the R34's own face.
 pub const RED_SHARE: f32 = 0.92;
+/// The ticks above the bend stand this far apart (r/min).
+const TICK_RPM: f32 = 200.0;
 
 /// The tachometer's printed scale for one car (r/min).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TachScale {
     /// The last numeral (a whole thousand).
     pub end: f32,
-    /// Where the red print starts.
+    /// Where the car's red line stands.
     pub red: f32,
     /// Where the close numerals end and the whole steps begin (a whole thousand, at least one).
     bend: f32,
@@ -39,7 +41,7 @@ impl TachScale {
             8000.0
         };
         let end = ((max / 1000.0).ceil() + 1.0).clamp(4.0, 20.0) * 1000.0;
-        let red = ((max * RED_SHARE) / 250.0).round() * 250.0;
+        let red = (max * RED_SHARE / TICK_RPM).round() * TICK_RPM;
         let bend = (end / 1000.0 * BEND_SHARE).round().max(1.0) * 1000.0;
         Self {
             end,
@@ -64,10 +66,69 @@ impl TachScale {
         (ZERO_DEG + SWEEP_DEG * steps(k) / steps(end)).to_radians()
     }
 
+    /// Where the close figures end (r/min).
+    #[must_use]
+    pub fn bend(&self) -> f32 {
+        self.bend
+    }
+
     /// The number of numerals (0 to the end).
     #[must_use]
     pub fn thousands(&self) -> u32 {
         (self.end / 1000.0).round() as u32
+    }
+}
+
+/// The speedometer's printed scale. The V-Spec sold in Britain counts miles (the photo of its face,
+/// `RESEARCH.md` 21); a driver who reads km/h gets the Nismo meter's 320 (8.11).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SpeedScale {
+    /// The last figure.
+    pub end: f32,
+    /// From tick to tick; every second tick is a long one with a figure.
+    step: f32,
+    /// How many km/h one of its unit is.
+    pub kmh: f32,
+}
+
+impl SpeedScale {
+    pub const MPH: Self = Self {
+        end: 200.0,
+        step: 10.0,
+        kmh: 1.609_344,
+    };
+    pub const KMH: Self = Self {
+        end: 320.0,
+        step: 20.0,
+        kmh: 1.0,
+    };
+
+    /// The scale for the driver's unit.
+    #[must_use]
+    pub fn of(unit: SpeedUnit) -> Self {
+        match unit {
+            SpeedUnit::Mph => Self::MPH,
+            SpeedUnit::Kmh => Self::KMH,
+        }
+    }
+
+    /// Screen angle (radians, clockwise from 3 o'clock) of `speed`, clamped to the scale. The first
+    /// step is half as wide as the others, as on the car.
+    #[must_use]
+    pub fn angle(&self, speed: f32) -> f32 {
+        let steps = |v: f32| (v / self.step).min(1.0) * 0.5 + (v / self.step - 1.0).max(0.0);
+        let v = if speed.is_finite() {
+            speed.clamp(0.0, self.end)
+        } else {
+            0.0
+        };
+        (ZERO_DEG + SWEEP_DEG * steps(v) / steps(self.end)).to_radians()
+    }
+
+    /// Its ticks from 0 on, each with whether it is a long one.
+    pub fn ticks(self) -> impl Iterator<Item = (f32, bool)> {
+        let count = (self.end / self.step).round() as u32;
+        (0..=count).map(move |k| (k as f32 * self.step, k % 2 == 0))
     }
 }
 

@@ -1,68 +1,53 @@
-//! Unit tests without a GPU: the zone table against the envelope, the tachometer's scale for any
-//! car, the F-TORQUE dial's real scale, the ATTESA model's rules, the history, the options and
-//! the static cap on printed colours.
-use super::model::{self, Attesa, AttesaInput, Drive, History, TachScale};
+//! Unit tests without a GPU: the zone table against the envelope, the two scales, the F-TORQUE dial's
+//! real scale, the ATTESA model's rules, the history, the options, the cap on printed colours, and
+//! what the rev limiter's parts show over the review's pulls.
+use super::dials::{speed_glass, R, SPEEDO, TACH};
+use super::hardware::COWL;
+use super::mfd::{REV_LED, SCREEN};
+use super::model::{self, Attesa, AttesaInput, Drive, History, SpeedScale, TachScale};
 use super::*;
 use fh6_core::AppConfig;
 use fh6_kit::Rect;
 
-/// The cockpit envelope round the anchor (1440 × 560 from (1200, 1515)).
-fn envelope() -> Rect {
-    Rect::from_xywh(-720.0, -320.0, 1440.0, 560.0)
-}
-
-fn inside(r: Rect) -> bool {
-    let e = envelope();
-    r.min.x >= e.min.x && r.min.y >= e.min.y && r.max.x <= e.max.x && r.max.y <= e.max.y
-}
-
 #[test]
 fn every_zone_stays_inside_the_cockpit_envelope() {
-    let g = &GEOM;
-    let lamps = Rect::from_center_size(vec2(0.0, g.lamp_y), vec2(g.lamp_span, 2.0 * (g.lamp_r + 7.0)));
-    let tach = Rect::from_center_size(g.tach, Vec2::splat(2.0 * g.ring_r));
-    let speed = Rect::from_center_size(g.speed, g.speed_size);
-    let mini = Rect::from_center_size(g.mini, Vec2::splat(2.0 * g.mini_outer));
-    let gpod = Rect::from_center_size(g.gpod, g.gpod_size);
-    let tl = Rect::from_center_size(g.tile_l, g.tile_size);
-    let tr = Rect::from_center_size(g.tile_r, g.tile_size);
-    for (name, r) in [
-        ("lamps", lamps),
-        ("tach", tach),
-        ("speed", speed),
-        ("mini", mini),
-        ("gpod", gpod),
-        ("tile_l", tl),
-        ("tile_r", tr),
-    ] {
-        assert!(inside(r), "{name} {r:?} leaves the envelope");
+    // 1440 × 560 from (1200, 1515); the hood's side is rounded up to it by a tenth of a pixel.
+    let envelope = Rect::from_xywh(-720.0, -320.0, 1440.0, 560.0).expand(0.1);
+    let dial = |c: Vec2| Rect::from_center_size(c, Vec2::splat(2.0 * R));
+    let led = Rect::from_center_size(REV_LED.0, Vec2::splat(2.0 * REV_LED.1 + 10.0));
+    let inside =
+        |a: Rect, b: Rect| a.min.x >= b.min.x && a.min.y >= b.min.y && a.max.x <= b.max.x && a.max.y <= b.max.y;
+    let zones = [
+        ("rev counter", dial(TACH)),
+        ("speedometer", dial(SPEEDO)),
+        ("display", COWL),
+        ("logo", LOGO),
+    ];
+    for (name, zone) in zones {
+        assert!(inside(zone, envelope), "{name} {zone:?} leaves the envelope");
     }
-    // The parts float apart: no two overlap.
-    let parts = [lamps, tach, speed, mini, gpod, tl, tr];
-    for (i, a) in parts.iter().enumerate() {
-        for b in &parts[i + 1..] {
-            let overlap = a.min.x < b.max.x && b.min.x < a.max.x && a.min.y < b.max.y && b.min.y < a.max.y;
-            assert!(!overlap, "{a:?} overlaps {b:?}");
-        }
-    }
+    assert!(
+        inside(SCREEN, COWL) && inside(led, COWL),
+        "the picture and the lamp sit in the housing"
+    );
+    // The dials and the display stand side by side, and the logo between the dials, above both holes.
+    const { assert!(COWL.max.x < TACH.x - R && TACH.x + R < SPEEDO.x - R) };
+    assert!(((TACH.x + SPEEDO.x) * 0.5 - LOGO.center().x).abs() < 0.1);
+    let corner = vec2(LOGO.min.x, LOGO.max.y);
+    assert!((corner - TACH).length() > R + 5.0, "the logo keeps clear of the hole");
 }
 
 #[test]
-fn the_gear_window_sits_in_the_dead_zone_and_holds_a_cap_of_150() {
-    let g = &GEOM;
-    // Its rounded bottom corners (radius 14, the recipe's) stay on the face, below the scale's
-    // ends (the scale leaves 55° free on either side of 6).
-    let r = 14.0 * (1.0 - core::f32::consts::FRAC_1_SQRT_2);
-    let corner = vec2(g.win_half_bottom - r, g.win_bottom - r);
-    assert!(corner.length() < g.face_r, "the window's corner leaves the face");
-    let from_six = (corner.x / corner.y).atan().to_degrees();
-    let free = 180.0 - model::SWEEP_DEG / 2.0;
-    assert!(from_six < free, "the window reaches into the scale ({from_six}°)");
-    // Clear of the hub, and tall enough for the gear's cap with its padding.
-    assert!(g.win_top > g.hub_r + 8.0);
-    assert!(g.win_bottom - g.win_top - 2.0 * g.win_inset >= g.gear_cap);
-    // The needle's tip ends inside the ticks.
-    assert!(g.needle_tip < g.tick_out && g.needle_tip > g.tick_out - g.major.0);
+fn the_figures_in_the_windows_fit() {
+    // Three figures of the speed (tabular, 0.62 of their height wide at most) and the gear's cap.
+    let glass = speed_glass();
+    assert!(glass.width() > 3.0 * 45.0 && glass.height() > 45.0 + 8.0);
+    assert!(
+        (glass.center().y - SPEEDO.y - 0.6725 * R).abs() < 0.1,
+        "where the board has it"
+    );
+    let foot = SPEEDO.y + 0.925 * R;
+    assert!(glass.max.y < foot);
 }
 
 #[test]
@@ -76,12 +61,37 @@ fn the_tach_scale_follows_the_car() {
     assert_eq!(TachScale::for_max(12_000.0).end, 13_000.0);
     let bad = TachScale::for_max(f32::NAN);
     assert!(bad.end > 0.0 && bad.angle(f32::INFINITY).is_finite());
-    // The red line is never past the end, and the numerals fit the table.
+    // The red line stands on a tick, under the limiter, and the figures fit the table.
     for max in [3000.0, 6500.0, 8700.0, 9500.0, 11_000.0, 18_500.0] {
         let s = TachScale::for_max(max);
-        assert!(s.red <= s.end && s.red < max + 1.0, "{max}");
+        assert!(s.red <= max - 200.0 && s.red >= 0.88 * max, "{max}: red from {}", s.red);
+        assert!((s.red / 200.0).fract() < 1e-3, "{max}: {} is no tick", s.red);
         assert!(s.thousands() as usize <= 20);
     }
+}
+
+#[test]
+fn the_speed_scale_is_the_cars() {
+    // The mile face: 0 at 145 degrees, the first ten miles half a step, 200 at 395 (the board).
+    let deg = |s: &SpeedScale, v: f32| s.angle(v).to_degrees() + 360.0;
+    let mph = SpeedScale::MPH;
+    let step = 250.0 / 19.5;
+    for (v, want) in [
+        (0.0, 145.0),
+        (10.0, 145.0 + 0.5 * step),
+        (20.0, 145.0 + 1.5 * step),
+        (200.0, 395.0),
+    ] {
+        assert!((deg(&mph, v) - want).abs() < 0.01, "{v} mph at {}", deg(&mph, v));
+    }
+    // It stops at its ends, and nonsense reads as 0.
+    assert_eq!(mph.angle(231.0), mph.angle(200.0));
+    assert_eq!(mph.angle(-5.0), mph.angle(0.0));
+    assert_eq!(mph.angle(f32::NAN), mph.angle(0.0));
+    let count = |s: SpeedScale| (s.ticks().count(), s.ticks().filter(|t| t.1).count());
+    assert_eq!(count(mph), (21, 11));
+    assert_eq!(count(SpeedScale::KMH), (17, 9));
+    assert_eq!(deg(&SpeedScale::KMH, 320.0), deg(&mph, 200.0));
 }
 
 /// Degrees clockwise from 3 o'clock, counted on past 360 as `RESEARCH.md` 21 does.
@@ -264,6 +274,7 @@ fn options_read_the_osd_keys_and_ignore_nonsense() {
     cfg.extra.insert("SkylineR34MfdFace".into(), "not a colour".into());
     cfg.extra.insert("SkylineR34MfdRedBoost".into(), serde_json::json!(0.8));
     cfg.extra.insert("SkylineR34MfdRedTorque".into(), "250".into());
+    cfg.extra.insert("SkylineR34MfdPage".into(), "history".into());
     cfg.extra.insert("SkylineR34MfdGraph".into(), "g".into());
     let o = Options::from_config(&cfg);
     assert_eq!(o.preset, Preset::NismoBlack);
@@ -271,41 +282,58 @@ fn options_read_the_osd_keys_and_ignore_nonsense() {
     assert!(o.face.is_none());
     assert!((o.red_boost - 0.8).abs() < 1e-6);
     assert_eq!(o.red_torque, 100.0);
-    assert_eq!(o.graph, GraphSource::GLong);
+    assert_eq!((o.page, o.graph), (Page::History, GraphSource::GLong));
 }
 
 #[test]
-fn printed_parts_stay_under_the_static_cap_in_every_preset() {
+fn print_and_faces_keep_their_levels_in_every_preset() {
     let tokens = fh6_kit::Tokens::default();
     let pal = Palette::family(&tokens, "classicAnalog");
+    let look = |preset: Preset, face: Option<&str>| {
+        let face = face.and_then(model::parse_hex);
+        Look::new(
+            &Options {
+                preset,
+                face,
+                ..Options::default()
+            },
+            &pal,
+        )
+    };
     for preset in [
         Preset::StockNight,
         Preset::StockDay,
         Preset::NismoBlack,
         Preset::NismoWhite,
     ] {
-        let o = Options {
-            preset,
-            ..Options::default()
-        };
-        let look = Look::new(&o, &pal);
-        assert!(look.face.luminance() <= 0.181, "{preset:?} face");
-        assert!(look.print_red.luminance() <= 0.061, "{preset:?} red print");
-        if look.face.luminance() <= 0.1 {
-            assert!(look.print.luminance() <= 0.171, "{preset:?} print on a dark face");
+        // Each preset on its own face, on a white one and on a black one the driver picks.
+        for face in [None, Some("#FFFFFF"), Some("#000000")] {
+            let look = look(preset, face);
+            assert!(look.face.luminance() <= PAPER + 1e-3, "{preset:?} {face:?} face");
+            assert!(look.print.luminance() <= PRINT + 1e-3, "{preset:?} {face:?} print");
+            assert!(look.red_print.luminance() <= RED_PRINT + 1e-3);
+            assert!(look.logo.luminance() <= STATIC + 1e-3);
+            let (a, b) = (look.face.luminance() + 0.05, look.print.luminance() + 0.05);
+            assert!(
+                a.max(b) / a.min(b) >= 4.5,
+                "{preset:?} {face:?}: print and face {a} {b}"
+            );
+            // What is live is brighter than what is printed.
+            assert!(look.lcd.luminance() > look.print.luminance());
         }
-        // The live gear and speed stay brighter than any printed part.
-        assert!(look.lcd_ink.luminance() > look.print.luminance());
     }
-    // A driver's white face is held under the cap too.
-    let o = Options {
-        face: model::parse_hex("#FFFFFF"),
-        ..Options::default()
-    };
-    assert!(Look::new(&o, &pal).face.luminance() <= 0.181);
+    assert!(look(Preset::NismoWhite, None).paper && !look(Preset::StockNight, None).paper);
     let hw = Hardware::new();
-    for c in [hw.hair, hw.caption, hw.mfd_ring, hw.mfd_hub, hw.peak_top, hw.g_ring] {
-        assert!(c.luminance() <= 0.171);
+    for c in [
+        hw.hair,
+        hw.hair_dim,
+        hw.legend,
+        hw.mfd_ring,
+        hw.mfd_hub,
+        hw.peak_top,
+        hw.led_off,
+    ] {
+        assert!(c.luminance() <= STATIC + 1e-3);
     }
 }
 
@@ -328,38 +356,99 @@ fn an_upshift_is_told_from_a_downshift() {
     assert!(gear_rank(Gear::from_raw(10)) > gear_rank(Gear::from_raw(9)));
 }
 
-/// The centre pair of the lamp row, the limiter's light, as drawn this frame.
-fn centre_pair(dash: &SkylineR34Mfd, _: &Palette) -> Vec<Option<Color>> {
-    vec![dash.lamp_color(LAMPS_SIDE - 1)]
+/// What flashes on the limiter, and the lamp that stands steady from the shift point on. In top gear
+/// only the first may show.
+fn limiter_lights(dash: &SkylineR34Mfd, _: &Palette) -> Vec<Option<Color>> {
+    if dash.sig.no_shift_cue {
+        vec![dash.mark()]
+    } else {
+        vec![dash.mark(), dash.rev_led()]
+    }
 }
 
 #[test]
-fn the_centre_pair_follows_the_drivers_limiter_style() {
+fn the_mark_follows_the_drivers_limiter_style() {
     let theme = fh6_core::ClusterTheme::SkylineR34Mfd;
-    crate::no_gpu::assert_follows_the_limiter_style(theme, SkylineR34Mfd::new, centre_pair);
-    crate::no_gpu::assert_holds_through_a_bounce(theme, SkylineR34Mfd::new, centre_pair);
+    crate::no_gpu::assert_follows_the_limiter_style(theme, SkylineR34Mfd::new, limiter_lights);
+    crate::no_gpu::assert_holds_through_a_bounce(theme, SkylineR34Mfd::new, limiter_lights);
 }
 
 #[test]
-fn the_lamp_row_is_full_and_steady_at_the_shift_point_and_flashes_only_on_the_limiter() {
+fn the_shift_is_steady_and_only_the_mark_flashes_on_the_limiter() {
     use crate::review::{HELD_LIMITER_FRAMES, HELD_SHIFT_FRAMES};
-    let theme = fh6_core::ClusterTheme::SkylineR34Mfd;
-    let style = fh6_core::LimiterStyle::Strobe;
-    let mut dark_on_the_limiter = 0;
-    crate::no_gpu::drive_held(theme, SkylineR34Mfd::new, style, |i, dash, _| {
-        let pairs: Vec<bool> = (0..LAMPS_SIDE).map(|k| dash.lamp_color(k).is_some()).collect();
+    let seen = over_the_held_pull(|d| (d.rev, d.mark().is_some()));
+    for (i, (rev, mark)) in seen.iter().enumerate() {
+        let i = i as u32;
         if HELD_SHIFT_FRAMES.contains(&i) {
-            assert!(pairs.iter().all(|&lit| lit), "shift frame {i}: {pairs:?}");
+            assert!(
+                rev.shift && rev.framed() && !rev.limiter && !mark,
+                "shift frame {i}: {rev:?}"
+            );
+            assert_eq!(rev.band, 1.0);
         }
         if HELD_LIMITER_FRAMES.contains(&i) {
-            assert!(
-                pairs[..LAMPS_SIDE - 1].iter().all(|&lit| lit),
-                "limiter frame {i}: {pairs:?}"
-            );
-            dark_on_the_limiter += usize::from(!pairs[LAMPS_SIDE - 1]);
+            assert!(rev.shift && rev.limiter && !rev.framed(), "limiter frame {i}: {rev:?}");
+            assert_eq!(rev.band, 1.0);
         }
+        assert!(!mark || rev.limiter, "frame {i}: the mark is lit without the limiter");
+    }
+    let on = &seen[HELD_LIMITER_FRAMES.start as usize..HELD_LIMITER_FRAMES.end as usize];
+    assert!(on[0].1, "lit on the limiter's first frame");
+    assert!(on.iter().any(|(_, mark)| !mark), "and it flashes");
+    // Once the upshift has the revs down, a frame later, everything lets go together.
+    let (after, mark) = seen[HELD_LIMITER_FRAMES.end as usize + 1];
+    assert!(!after.shift && !after.limiter && !mark && after.band < 1.0, "{after:?}");
+}
+
+#[test]
+fn the_bow_and_the_lamp_stay_through_a_bounce_and_top_gear_shows_no_shift() {
+    use crate::review::REVS_BOUNCE_PHASES;
+    let mut top = 0;
+    crate::no_gpu::drive_bounce(
+        fh6_core::ClusterTheme::SkylineR34Mfd,
+        SkylineR34Mfd::new,
+        LimiterStyle::Strobe,
+        |i, d, _| {
+            let bounces = |p: &&crate::review::RevsPhase| p.name.contains("bounce") && (p.start..p.end).contains(&i);
+            if d.sig.no_shift_cue {
+                top += 1;
+                assert!(
+                    !d.rev.shift && !d.rev.framed() && d.rev.band == 0.0,
+                    "top gear, frame {i}: {:?}",
+                    d.rev
+                );
+                assert!(d.rev_led().is_none(), "top gear, frame {i}: the lamp is lit");
+            }
+            if REVS_BOUNCE_PHASES.iter().find(bounces).is_some() {
+                assert!(d.rev.limiter, "bounce frame {i}: {:?}", d.rev);
+                assert!(d.rev.shift != d.sig.no_shift_cue, "bounce frame {i}: {:?}", d.rev);
+            }
+        },
+    );
+    assert!(top > 10, "the sequence reaches the top gear");
+}
+
+#[test]
+fn the_red_ticks_come_up_with_the_revs() {
+    let seen = over_the_held_pull(|d| {
+        (
+            d.sig.rpm / d.sig.shift_rpm.max(1.0),
+            d.rev.band,
+            d.red_from(),
+            d.scale.red,
+        )
     });
-    assert!(dark_on_the_limiter > 0, "the strobe has dark frames on the limiter");
+    for (share, band, from, red) in seen {
+        assert_eq!(
+            from,
+            Some(red),
+            "a shift point near the limiter leaves the car's own red line"
+        );
+        if share < 0.75 {
+            assert_eq!(band, 0.0, "at {share}");
+        }
+        assert!((0.0..=1.0).contains(&band));
+    }
 }
 
 /// Drives the held review pull (a climb, the shift point, the limiter, an upshift, a climb) and
@@ -411,6 +500,24 @@ fn the_needle_rests_on_the_limiter_and_lets_go_on_the_upshift() {
     assert!(hi - lo < 1.0, "the needle shakes over {} r/min on the limiter", hi - lo);
     // The revs are down at 6,900 on the third frame after the upshift; the needle follows at once.
     assert!(seen[end + 5] < 7100.0, "still at {} after the upshift", seen[end + 5]);
+}
+
+#[test]
+fn the_gear_stands_whole_on_its_own_frame() {
+    let seen = over_the_held_pull(|d| (d.gear, d.sig.gear));
+    assert!(seen.iter().all(|(shown, sent)| shown == sent));
+    assert!(seen.windows(2).any(|w| w[0].0 != w[1].0), "the pull has a gear change");
+}
+
+#[test]
+fn the_housing_follows_the_osds_switch() {
+    let mut cfg = AppConfig::default();
+    assert!(
+        housing::shown(&cfg, ClusterTheme::SkylineR34Mfd),
+        "on until the driver turns it off"
+    );
+    housing::set(&mut cfg, ClusterTheme::SkylineR34Mfd, false);
+    assert!(!housing::shown(&cfg, ClusterTheme::SkylineR34Mfd));
 }
 
 #[test]
