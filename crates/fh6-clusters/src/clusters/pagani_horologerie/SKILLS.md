@@ -1,85 +1,79 @@
-# PaganiHorologerie: skills, tools and reuse
+# PaganiHorologerie: skills, Blender plan and motion plan
 
-Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and its section 5 holds the GPU, Penpot and build lock rules; the phase 7 [SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md) maps the steps.
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md). Sizes are px on our board, hub radius 29. A1 to F1 are the photos in `references\views_2026-12-22\`, E1 is reference 01.
 
-## By step
+## Skills by step
 
-| Step | Load | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) | Freeze expectations before opening any render. Read [RESEARCH.md](RESEARCH.md), [classic-analog.md](../../../../../docs/design/families/classic-analog.md), and the siblings' notes [bugatti_tourbillon/RESEARCH.md](../bugatti_tourbillon/RESEARCH.md) and [porsche_analog/HANDOVER.md](../porsche_analog/HANDOVER.md). |
-| 1. R&D | web search, `anthropic-skills:built-in-browser` | Confirm on full-size photos and video: dial sides on the coupe (photo 2), what turns in the portholes (Pagani's C10 film, owner videos), the speedometer end (217 mph is 349.2 km/h), the red-sector start, the rev scale geometry (R8), needle tails, the face finish, any start-up sweep. Fetch photos 1 to 10 into the Drive references and `D:\FH6\dashes\pagani_horologerie\research\`. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (`KPR1` to `KPR5`) | Inventory the 4-item kit below, the hero library's materials and parts, and `common/` (section "Reuse"). Write it into `RESEARCH.md`; send the three `LIBRARY GAP` lines to the pre-build thread through the coordinator. |
-| 2. Penpot | `penpot-<n>` tools after `gpu-lock take --lane penpot`; `driver-glance-and-motion-audit` (board checks), `automotive-hardware-parity` (`AHP11`) | Page `07 · PaganiHorologerie`: the crescent as light-raked edges and fluting (never a plate), tach left and speedometer right, the centre date window in the Utopia screen's portrait proportions, portholes near 6 o'clock, the brow shift rail, the logo zone; 4 cockpit states and the grande-date motion notes. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (`KPR1`, `KPR4`, `KPR5`, `KPR8`, `KPR9`), then `comfyui-hero-textures` | At least one bespoke ComfyUI surface the board shows, prompted as raw material only (never "gauge" or "dial"). Check the kit's swatches first. |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (`KPR4`, `KPR5`), then `blender-hero-assets` | The fluted aluminium crescent and bezels, the porthole movement with a separate rotating wheel layer, the recessed silver dial centres, the needles and domed hubs, each at three light azimuths. |
-| 5. Direction check | `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (`AHP1`–`AHP7`, `AHP11`), `optical-oled-physics-audit` (`OOP1`–`OOP4`, `OOP11`), `driver-glance-and-motion-audit` (`DGM1`, `DGM2`, `DGM8`, `DGM10`, `DGM15`), `design:design-critique` | Reference set: the Utopia Roadster driver's view (photo 1) and the coupe dashboard (photo 2) side by side with the render, both orders. |
-| 6. Build | `rust-best-practices` first, `rust-skills`, `rust-patterns` | The zone table is `geom.rs` (board v3 px); the models are `scale.rs`, `stages.rs`, `drum.rs`, `porthole.rs`, `readout.rs` and `needles.rs`, each with its unit tests; `config.extra` keys for bezel finish, dial-centre finish and the porthole. Every cargo build runs under `gpu-lock run --lane build` (or `take`) with `CARGO_BUILD_JOBS=4`; `--priority merge` only for closing jobs. |
-| 7. Verify | `rust-testing`, `optical-oled-physics-audit` (`OOP9`), `driver-glance-and-motion-audit` | Commands below; extreme cars (12,000+ rpm compresses the scale into the arc, a 4,500 rpm diesel, an EV with no idle). |
-| 8. Product page | built by `preview-export` | Read the Penpot page `10 · Configurator` first. |
-| 9. Handover | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | Departures from the brief (RESEARCH §9) each with its reason. |
-| 10. Closing review | all of step 5 again in full, `kit-and-prebuild-reuse-gate` (`KPR1`–`KPR9`), `design:accessibility-review`, `rust-review` with `rust-skills`, then the six-lead panel (`hmi-design-director` with hat 3B, `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`) and `review-panel-checker` ([panel.md](../../../../../.claude/skills/fh6-visual-review/references/panel.md)) | Findings and yes/no only. |
+| Needle, porthole, compact board | `penpot` MCP on one writer, `automotive-hardware-parity`, `driver-glance-and-motion-audit` | Beside A2, C2 and E1 at one size, in mph. `visual-review glance` on the needles and the screen figures, over the light silver |
+| Milling texture | `comfyui-hero-textures` | One macro for the crescent, 4096 px, seamless: `MILLING` in the recipe, seed 34216. Its prompt asks for no grooves, so it serves the upright lines as it stands; it varies their depth by 20% at most. The lines stay procedural, because SDXL cannot hold an exact pitch |
+| Plate v7 and its sprites | `film-grade-hardware`, `blender-hero-assets` | One job in the light finish of R0, built from the numbers in the board's `hw50.mjs` |
+| Code | `rust-best-practices`, `instrument-motion` | The needle in two parts and its hold on the limiter, `no_shift_cue`, the live speed figure, the lamps |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Squint measure of the needles, `held_sequence` for the flash audit |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3B) | Run by orch-hypercar after the hardware gate |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `common::needle_dial`: the Classic `needleDial` tach, a horology-grade rev counter for a transparent OLED; the base for both dials.
-- `common::bezel`: a thin light-driven ring round a black cavity, never a filled plate; the crescent's and bezels' outlines.
-- `common::shift` (S1 to S6) and the kit's `Signals` (`shift_rpm`, `limiter_rpm`, `on_limiter`), `Strobe::LIMITER` and `StrobeClock`: the four rev stages of the chapter ring, the drum lip and the hub lamp (`stages.rs`; board v3 has no brow strip and no lamp row).
-- `common::hero_gear`: gear state colours and gear-change timing, which the grande-date jump uses.
-- `common::speed` (`TabularSpeed`, hysteresis) and `common::label` (`MicroLabel`, `LogoZone`): the speed digits, labels, and the logo zone where the real car has its PAGANI plaque.
-- `housing.rs` (`housing::shown`) and `review.rs` (the four states and the 60-frame sequence).
-- Kit: `anim` springs, `text` (MSDF, tabular figures), `logo::CarLogo`, `palette` and `tokens`, `optics` for any crystal.
-- Hero library: the material cookbook (machined, brushed, sunray, guilloché, polished and knurled bezels, sapphire, lume) and `Part::bezel`, `face`, `ring`, `crystal`, `dome`.
-- Other kits: `spun_aluminium_chapter` (T50Floodlit) for the spun silver centres, `brushed_steel_linear` (BugattiTourbillon) for linear brushing, `chrome_matcap` (KineticLiquidMetal) as a brighter hub option.
-- What the kit lacks ([RESEARCH.md](RESEARCH.md) §8): a fluted machined aluminium swatch (6 to 8 px pitch, anisotropic); a porthole movement vignette (jewelled toothed wheel, bridge, screws through a Ø120 px aperture, with a rotating wheel layer); a computed conical dial-centre normal map.
+Plate v7 follows board v4.0, which passed R0 on 2026-12-22, and replaces v6.2, which was coded and never rendered. The parts stand from the back to the front; the status column is about v6.1. Put every still part in one `Scene` at its true height, with `Rig::hero` and four `Light::soft` at 30 degrees round it. Three light keys are blended by lateral G. R0 sets the levels: body 0.22 to 0.30, silver centres a step above it, lips, bevels and crossbar up to 0.75 through a knee (`img::cap_highlights`). The recipe's knees, 0.10 to 0.195 and for the silver 0.20 to 0.35, were made for the dark plate: change both. v6.1 used a steel of about 0.09 reflectance, so its glints were dark too: give each part the colour of its real metal and set the level with `sc.rig.exposure` (FG2).
 
-## Assets
+| Part | Material and finish | Light and edge | Status | Check at 1:1 |
+|---|---|---|---|---|
+| Crescent: side wall and face | `Part::extrude` in the colour of real aluminium; upright machined lines 8 px apart, varied by the macro. The recipe still has `mat::guilloche` with the pattern `flute`: diagonal, 3.54 px apart, reflectance 0.03 | edge rolled over 6 px, a visible side wall; the light runs across the lines and moves with the key | diagonal flutes passed; edge and wall flat | median 0.22 to 0.30; a thick plate, not a ribbed sheet |
+| Carbon brow, two screws | `mat::carbon` under a clear coat; both ends round over and drop down beside the screw (A1, A4) | one strip of light that fades before the ends | new; board v4.0 cuts the ends off square | the weave reads, darker than the face; no square end |
+| Screen and window openings, crossbar | the recipe's `bored`: rolled lip, dark ledge, bright land, black wall; bar `mat::polished` | dark on the light's side, lit on the other | reads as a plain rectangle | four tones from lip to wall at 3x |
+| Button lobes, LIFTER and SOFT | turned caps, `mat::spun`; letters cut into the face on the collar's curve | light in the cut's far wall | letters nearly invisible, lobe corner has straight steps | letters read, lobe round at 3x |
+| Dial collar and lip | `Part::bezel` with `BezelSpec::ring`: light satin aluminium that falls away to the face, thin polished lip, dark only on the inner bevel down to the ring (A2, A3, B1) | lip, ledge and wall, bright toward the light | ribbed, reads as black plastic | the lip's brightest 10 degrees 7 times its darkest (FG7) |
+| Chapter ring | `Part::lathe`, black `mat::spun` of roughness 0.42, in two bands: ticks outside, numerals inside, a fine step between them, just inside the ticks' r 142 (C2, E1) | fine even rings | passed, as one band | both bands seen, no moiré |
+| Silver centre | `Part::lathe`: a flat raised disc of `mat::spun` in the colour of silver, polished bevel, a step at r 82, slotted screws at 3 and 9 o'clock. It is turned, not a mirror: on A8 the angle alone explains 85% of the light in its lower part. So the polished dome of v6.2, roughness 0.04, goes | a fan of light that turns with the key; out of the two sky lights | BACK: an even grey disc | its median a step above the crescent's, a fan that moves with the key, no wedge at the porthole |
+| Almond plate, if Lead · Design takes it blank | `Part::extrude`, 1 px proud, pointed ends, 93 x 17 px, 45 px over the centre | its rim catches the key | an oval that carries the unit; left out on board v4.0 | seen on both dials, no name on it |
+| Porthole wheel | the recipe's `toothed_rim`: 30 square-cut teeth, radius 32, with four spokes, spun steel over a `mat::matte` floor | `ring_rig`, even from all round, so the light stays still as it turns | five spokes, radius 44 | count 30 teeth and 4 spokes; depth beside `07-gear-train-wheels.png` |
+| Cap on the wheel's axis | `Part::dome`, `mat::polished`, radius 9; its own sprite, never turned. It stands about one wheel radius over the wheel (our reading of C2) | panes of light in the ball, its shadow on the wheel | new; takes the place of the bar, the gold seat and the blue stone | a polished ball with a light you can name (FG9) |
+| Porthole cover | `Part::extrude`, dark satin: outer radius 52, hole 37, its sides run down to two slotted screws (C2, D2) | chamfer, ledge and wall at the hole | new | a band 15 px wide, both screws seen |
+| Needle fork and counterweight | two polished steel rails, 8 to 12 px apart at the hub, that close to the blade's width at r 110; behind the hub an open loop 25 px across and 29 px long (A8, C2, C3) | eight light renders, one every 45 degrees, so that the glint stays on the light's side | one lit spike, three keys | the silver shows between the rails |
+| Hub | `Part::lathe`, `mat::spun` with a polished bevel, in place of polished gunmetal; its own sprite, never turned | a fan toward the key | passed on the sprite; reads as a dark ball in the render | turned metal, no plastic |
 
-- **Pre-build kit** ([manifest.json](../../../../../assets/clusters/pagani_horologerie/prebuild/manifest.json)):
-  - `clous_de_paris_p12` (Blender tile, 4096², with normal and rmh): the brief's dial guilloché; the photos show none on Utopia dials, so an optional face finish only.
-  - `rose_guilloche_p24` (Blender disc, 4096²): secondary guilloché, same caveat.
-  - `black_anodised_alu` (Blender tile, 4096²): the brief's case; the real binnacle is bright metal, so a dark variant only.
-  - `polished_steel_matcap` (Blender sprite, 1012 px at 1:1, rest key −135° and swing keys −160° and −110°): the needles, hubs and screws. Fits the real car.
-- **Recipe:** [pagani_horologerie.rs](../../../../../tools/asset-forge/src/recipes/pagani_horologerie.rs), registered and empty. Replace the body of its `build`.
-- **Commands:**
-  - `cargo run --release -p asset-forge -- --masters pagani_horologerie build --set pagani_horologerie` (local card under `gpu-lock`; the cloud lane is closed, root rule 15)
-  - `cargo run --release -p asset-forge -- prebuild pagani_horologerie` (re-makes the kit)
-  - Plate v4 and its recipe are orch-hypercar's (PR #88, 2026-12-15): the build thread does not edit the recipe.
-- **Work the research calls for:** Blender for the fluted crescent and bezels, the porthole movement and the needles and hubs; a computed cone normal for the silver centres; one bespoke ComfyUI surface chosen on the board. Every asset at 4K, a row in `assets/clusters/pagani_horologerie/ASSETS.md` (recipe, seed, licence, master file name).
-- **Masters:** `D:\FH6\dashes\pagani_horologerie\masters\` (`--masters` writes there first); Google Drive `FH6 WheelDash v2 - 4K Masters\pagani_horologerie\` is the fallback.
+The blade of the needle is a lamp, so the kit draws it, with `Painter::glow` round it: from r 110, 8.5 px wide, to the outer end of the ticks, about 5 px. The code has one `Shape::needle` from the centre, 7.2 px at its root and 3.2 at its tip: it goes.
 
-## Penpot
+## Motion plan
 
-- Page `07 · PaganiHorologerie` in the master file (ID in [PENPOT.md](../../../../../docs/design/PENPOT.md)). Board v3 and v3.1 were drawn by orch-hypercar and exported to `D:\FH6\dashes\pagani_horologerie\boards\v3\` and `v3.1\` (`gen4.mjs`, `gen41.mjs`, `*.layers.json`); their page and board IDs are not yet in `README.md`.
-- Take a copy with `gpu-lock take --lane penpot` and use only that copy's tools. Export every board to `D:\FH6\dashes\pagani_horologerie\boards\`.
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Rev and speed needles | rpm with its rate; speed | token `needle`, 0.070 s, but critically damped: its 0.75, which the R0 request names, rang 10 and 15 degrees past the data (`needles.rs`, DGM4). Feed-forward for rpm only, and none for 0.15 s after a gear change | fork sprite, live blade and live shadow on one angle | built as one spike; its shadow (sigma 4, 3 px wider than the lume, black 0.8) is coded, never compiled |
+| Rev needle on the limiter | the bouncing rpm | today it jumps with every bounce; rest on the peak: hold a drop under 200 rpm for 0.1 s, then sink at 400 rpm/s, as `porsche_analog/readout.rs` does | as above | to build |
+| Porthole wheels | the needle's angle x 28/30 (revs) and x 48/30 (speed); no source says what turns the real one | 30 teeth; teeth fade from 3 to 6 degrees a frame into a soft toothed ring, never a flat disc. The cap and the cover stand still | sprite, 6 copies over 2 pitches | built |
+| Gear drum | gear | 0.080 s, critically damped, starts 0.35 of a place out; readable on its first frame | kit | built |
+| Speed figure over the crossbar | speed | `Hysteresis` 0.6 on the raw value; the new digit whole on its frame. The 0.25 s refresh would make it late. Right-aligned 16 px before its unit, 0.38 of its height as on D2, so that the gap holds with three digits | `common::speed::TabularSpeed` or kit text | to build; the gap is 8 px at 187 mph on board v4.0 |
+| Other screen figures | packet values | refresh every 0.25 s, whole digits; the R0 request plans a hysteresis of 1% for torque and power | kit | built with the refresh |
+| Boost and fuel bars | boost, fuel | `Smoothed` 0.10 s for boost; fuel raw, hidden at 0 and from 0.995 | kit | to build, new on board v4.0 |
+| Face light: Real, Dim, Dark | the driver's setting | `common::face_light` on `claude/face-light`, not yet on `main` at 07:36 UTC on 2026-12-22: put this dash on its `supported` list. Real is the level of R0, Dark 0.195 or less with the print still on, Dim the square root of Real x Dark (`D:\FH6\orchestrators\mail\coordinator.md`, 07:16) | plate and print together | to build |
+| Light on the metal | lateral G | keys at -135, -160 and -110 degrees | three plates blended | built |
+| Start-up | the first race start the dash has seen | 600 degrees a second, the top speed of an X27 gauge motor (link in [AGENTS.md](AGENTS.md)): 0.47 s up and 0.47 s back over 280 degrees, 0.94 s in all. No source shows that the Utopia sweeps | sprite | built at 0.35 s and 0.30 s, which is faster than the motor |
+| Chapter ring, lines round the gear, hub lamp | the four rev stages | steady; tip at 10 Hz | kit | built with the drum's lip in place of the lines |
 
-## Review commands
+## Reuse
 
-Run from the repo root. `gpu-lock` is `"$USERPROFILE/Documents/Dash_Tools/bin/gpu-lock.exe"`; the thread name is `Build PaganiHorologerie dash`.
+- `common::HeroGear` and `TabularSpeed` were left out on purpose while the dash had a drum and no speed figure; the reasons are in [RESEARCH.md](RESEARCH.md). Board v4.0 has a speed figure again.
+- `porsche_analog/readout.rs` for the needle hold and its two tests; `porsche_analog/hardware.rs` for the two nearest of eight light renders.
+- `assets/clusters/pagani_horologerie/prebuild/`: black anodised aluminium and the polished-steel matcap. The two guilloché maps stay unused.
+- BugattiTourbillon is to take this dash's even wheel light (`ring_rig`) and tooth blur (`porthole.rs`): change them with that in mind.
 
-| Command | Lane |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster PaganiHorologerie` (cockpit) | GPU: `gpu-lock run` (local card) |
-| `cargo run --release -p visual-review -- tiles`, `glance`, `static`, `unwrap`, `flash mockups/PaganiHorologerie/sequence --frames 30-41`, `motion`, `cvd`, `stretch`, `blind`, `sheet`, `annotate` ([commands.md](../../../../../.claude/skills/fh6-visual-review/references/commands.md)); `unwrap` reads both dial scales, `static` checks the crescent | no GPU lock; the cargo run takes `--lane build` |
-| `cargo test -p fh6-clusters pagani_horologerie` (goldens written and checked on lavapipe in WSL, [goldens.md](../../../../../docs/goldens.md)) | `--lane build`; never a card golden |
-| `cargo test -p fh6-clusters --test dash_gates` | `--lane build`, no GPU |
-| `cargo clippy -p fh6-clusters -p asset-forge --all-targets -- -D warnings`; `rustfmt --edition 2021 --check` on this folder and the recipe | `--lane build` (`rustfmt` needs no lock) |
-| Live bench: `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster PaganiHorologerie --stats --bench-seconds 60 --bench-out mockups/PaganiHorologerie/live_bench.md` with `mock-udp --scenario bmw_m4_cs`, then once with `--scenario parked`, and once on a scaffold dash | GPU: `gpu-lock run`; tell TJX first |
+## Commands
 
-## Who to ask, and the asset gate (2026-12-09)
+Run each through its lane (shared rules).
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
+```
+cargo test -p fh6-clusters pagani_horologerie
+cargo test -p asset-forge pagani_horologerie
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters pagani_horologerie build --set pagani_horologerie
+cargo run --release -p preview-export -- --cluster PaganiHorologerie --out D:\FH6\dashes\pagani_horologerie\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\PaganiHorologerie\held_sequence --frames 45-71
+```
 
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+## Gaps
 
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+- No tool times a dimmed frame, so the dimmed GPU cost stays NOT ASSESSED (gate round 2, item 7).
+- Not in the golden packets: fuel, tyre temperature, trip distance and the handbrake. They need a check in the real game. After it the two dark windows could carry a handbrake and a low-fuel lamp, as on C4.
+- No source for what turns in the real porthole, for a start-up sweep, or for the typeface.
+- `visual-review unwrap` takes a true circle only. A photo taken from the side has to be rectified first, by hand.

@@ -1,67 +1,75 @@
 # ChronoMultiverse: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: plates
+- Board r6.1 has R0 PASS for cockpit and hood (Lead · Design, 2026-12-22 09:10 UTC; the ruling is linked in AGENTS.md, "Where things are"). Asked next: the Blender crown beside the photo, black first, and the cores and the pole piece rendered again, all through Tools · Asset check and then to Lead · Design.
+- Not done on the board: the upshift dip and the blind read of the stages (RL12).
+- The chat is at work on the plates. Its branch `claude/dash-chrono-multiverse-ef8f46` stands at `135688ae` (2026-12-22 10:46 UTC), 16 commits ahead of `main`, pushed, with draft pull request #190. The recipe now holds the crown as one mesh, the rail with its slot, a ComfyUI room for the liquid to mirror, and the caps as a check of every plate.
+- Its black-first light puts 20.5% of the liquid above 0.10 in cruise, against 34% on the board and 10% in the photo (the chat's own count on a CPU preview, posted 09:56 UTC). The Blender render is still to come, and the Asset check inbox has no row for this dash.
+- At 10:59 UTC it laid the old metal plates beside real photos (`D:\FH6\dashes\chrono_multiverse\renders\2026-12-22_metal-parts\metal_now_vs_real.png`): the wire reads as stripes, the pole piece is almost black. It is rebuilding both as one film-grade scene.
+- The live liquid needs a hook in the shared kit. orch-psychedelic said yes to it at 11:12 UTC and passed it to the coordinator, who says who writes it and on which branch. No kit code before that answer; plates, crown and recipe do not wait.
+- Unchanged in the recipe at `135688ae`: iron at `[0.07, 0.07, 0.075]`, cores from 0° with six short coils, a spun disc from 8.5°, tips of 0.25 to 0.30 px. The six runtime images of cores and pole piece are those of 2026-12-08 (`a3fcb0f9`).
+- On `main`: the scaffold, an empty recipe, the research note without section 11. No dash code exists anywhere.
+- Needs: a build slot, the 3070, an Asset check, WSL goldens, a panel seat.
+- These pages were rewritten on 2026-12-21 from `0d1e1fc2` and brought up to `135688ae` on 2026-12-22. The old ones are in `D:\FH6\dashes\chrono_multiverse\archive\pages_2026-12-21\`.
 
-- Status on `main`: ☐ not started. `mod.rs` is the scaffold (`Scaffold::new`), so the dash is not done.
-- Exists: `RESEARCH.md` (pre-research of 2026-11-28), `spec.md`, `README.md`, eight scaffold goldens (cockpit and hood), an empty recipe, ferrofluid matcap and Fresnel masters on D: from a pre-build worktree (not on `main`).
-- Does not exist: reference photos on D:, a Penpot board, bespoke assets, `assets/clusters/chrono_multiverse/`, `HANDOVER.md`.
-- No thread, branch or pull request.
+## Next action
 
-## Audit 2026-12-01
+Take four things into the rebuild of the metal, before crown and plates go to the card, so that one booking serves: iron in its real colour, `[0.530, 0.513, 0.494]`; cores and disc from the crown's 9.5°; the disc's top lapped, without rings; tips of 1.1 px radius (`rho` in `liquid.rs` about 2.8 instead of 0.7). They need no lane. Then queue `--only room`, `--only crown` and `--only plates`. The proof is one sheet at one tip-to-tip distance: the Blender crown, the r6.1 trace and `Ferrofluid_large_spikes.jpg`, with the share of the liquid brighter than 0.10 under each (aim 20%).
 
-No findings recorded for this dash in `D:\FH6\audit\2026-12-01\findings.md`. Its "Seen across the concept dashes" section, and its findings on the siblings `FaradayMandala` and `KineticLiquidMetal`, apply as patterns to avoid (AGENTS.md).
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
-
-## What is left, in order
-
-### 1. Check and extend the research (step 1)
-Re-read Gollwitzer et al. NJP 2009 (the 0.2 mT hysteresis); read Figs 2 to 4 of the EPJ paper for the fluid's optical constants; confirm the EMG 901 amplitude unit; check the ferrogel review PDF for the lost exponent; view the 1, 7 and 17-spike photos; settle the sign of `acceleration_y` and the tyre temperature unit; fetch the 15 references to `D:\FH6\dashes\chrono_multiverse\references\`; write the DGM15 pre-flight charts; record the five-golden notes and the sibling check against `FaradayMandala` and `KineticLiquidMetal`.
-- Done when: every open point of RESEARCH.md §9 item 10 is settled, and the pre-flight charts are in RESEARCH.md.
+### 1. One scene: the room, the magnet, the crown study
+Lane: a build slot, the 3070, a review
+One recipe change, one build, one job, one request (SKILLS.md, Blender plan). Do not only turn the old plates down: at a gain of 0.35 the copper meets the cap and the iron foot falls to p95 .004 to .02 (measured on r6.1), and the old plates have the wrong camera, six coils and a starburst on the disc. New ones need real iron, 9.5°, a lapped disc and the rail with its slot. One full coil a core in place of six changes the passed board: put both on the sheet and ask. The room goes to Asset check the hour it is made, its 1024 px base beside the master at 1:1 (A12).
+Done when: p95 is at most .20 and the peak at most .35 in each light key, without a gain; about 20% of the crown is brighter than 0.10 and it holds 3:1 at the glance; a blind reader says ferrofluid or black liquid, not steel, comb or needles; a sheet with `02-natural-aluminium-G04351.png` of the film bar shows no flatter part; Tools · Asset check has passed each plate and Lead · Design stage 4.
 - Done: no
 
-### 2. Run the reuse gate (step 1b)
-KPR1 to KPR5 in RESEARCH.md: the shared liquid-metal studio and env band, `polished_steel_matcap`, blue noise, Exo 2, the D: ferrofluid matcap and Fresnel masters (accept them only if they used the constants step 1 finds), and why the Phase 6 ferrofluid assets are rejected.
-- Done when: the KPR answers are in RESEARCH.md.
+### 2. The model and its tests (beside item 1)
+Lane: a build slot
+The recipe's `liquid.rs` (lattice, surface and tall spike as drawn) in a file of the dash without `Painter`, then what a still cannot show: birth at 43%, the loop, lean and dip.
+Done when: the values of "Done means" in AGENTS.md pass at 60, 120 and 144 Hz steps, a spike stands at 43% on its first frame, and a noisy throttle does not make one flicker.
 - Done: no
 
-### 3. Draw the Penpot board (step 2)
-Page `07 · ChronoMultiverse`, cockpit and hood: the crown arc (cockpit 1300 px, rise 50, apex y −200; hood 1600 px, rise 24) with two staggered ranks side-on, the pole-piece gear (Exo 2 800, cap 200; hood cap 150) at (0, −20), speed at (+290, −10), twelve 30 px pole caps at y −292, four ferro-drops in a car footprint; answers to RESEARCH.md §9 items 1 to 9; the four states per view; the collapse wave and the ferrosoliton crown.
-- Done when: the page exists with four states per view and both signature moments, and its IDs are in README.md.
+### 3. First build: cockpit and hood
+Lane: a build slot, the 3070
+The drawing of the liquid waits for the kit hook (Now).
+Done when: the scaffold is gone, the render matches the board in every state, nothing allocates per frame, the card stays under .5 ms p99, and the direction check is posted.
 - Done: no
 
-### 4. ComfyUI and Blender assets (steps 3 and 4)
-One bespoke ComfyUI asset and one bespoke Blender asset that dress the surface (the dark studio with two softbox highlights that move with the G-light, its plate, and any pole-piece or coil hardware the board shows); the computed ferrofluid matcap and Fresnel table. Nothing baked draws a spike.
-- Done when: each asset is in `assets/clusters/chrono_multiverse/` with an ASSETS.md row and its master on D:.
+### 4. The compact layout (the merge does not wait for it)
+Lane: Penpot, a review, a build slot
+A third layout for cars with a small instrument opening, not the hood view: drawn new in a 1200 x 540 box, gear at least 168 units high, speed 84, any other figure 42. First a board over the GT-R at 1:1 and the Subaru, then its own R0, then code.
+Done when: its R0 has passed and the layout is built.
 - Done: no
 
-### 5. First build and direction check (step 5)
-Replace the scaffold with the pool and spikes roughed in; render `02_mid_cruise` in the cockpit composite and the hood render; run the blind glance read on the apex angle; post `DIRECTION CHECK ChronoMultiverse`.
-- Done when: the decision and findings are in HANDOVER.md and the post is made.
+### 5. Verify
+Lane: a build slot, the 3070, WSL goldens
+Matrix row, `dash_gates`, engines from a diesel to 20,000 rpm, near-black stretch, flash on held shift and held limiter, the sheet beside its three siblings, live bench, goldens twice on WSL lavapipe.
+Done when: the output of each is in `HANDOVER.md`.
 - Done: no
 
-### 6. Build the dash (step 6)
-The front from the exact rpm fraction; field ε from throttle (and boost) through `snap` with a 2% deadband; spike height from A_H(ε) with the fold and the onset jump; the pool tilt with spikes along the field; g_eff clamped to 0.5 to 2 g; the collapse wave on the upper branch (and the clutch interruption once `clutch` passes check C); the fringe migration over `fast`; the ferrosoliton crown; ferro-drop spike counts from combined slip (fallback β) with rim steps from tyre temperature; every cone with a 1 px rim at alpha ≥ 60 and an ink-filled gear; the MODEL field readout if the board keeps it; logo zone, custom name, OSD carousel entry; both views.
-- Done when: `mod.rs` has no `Scaffold::new`, and update and draw allocate nothing after warm-up.
+### 6. Handover, closing review, panel, merge
+Lane: a review, a panel seat, a build slot, WSL goldens
+Done when: every closing line is answered, the panel has run on the final build, each confirmed finding is fixed, and `MERGED ChronoMultiverse` is posted.
 - Done: no
 
-### 7. Test the maths (step 7)
-The values of AGENTS.md "Done means", asserted without a GPU.
-- Done when: `cargo test -p fh6-clusters chrono_multiverse` passes with them.
-- Done: no
+## While you wait
 
-### 8. Verify (step 7)
-`preview-export` under 0.5 ms GPU p99 in both views (est. 0.04 ms for the spikes); goldens for both views on WSL lavapipe twice; `dash_gates` with the matrix row updated; live bench with a scaffold baseline and `parked`; extreme car specs (DGM11) and view switches (DGM12); motion, flash, stretch, static, tiles and the blind read; the sibling sheet; the colour budget measured outside the figure.
-- Done when: every number is in HANDOVER.md with its output.
-- Done: no
+- Write the row that the coordinator's mailbox still needs about the kit hook: the size of the texture, the GPU time expected at 4K (the whole dash has 0.5 ms), and the fixed list of values passed each frame.
+- Trace the shift once more with `studio.back` in the shift colour and `under` at 0, for the first open question.
+- Trace the upshift dip in four frames: each spike down to 30% and back, left to right in 168 ms, the gear changed on the first frame.
+- Run the blind read of the stages (RL12) on the nine frames of r6.1.
+- Take `liquid.rs` over into the dash's model file and write its tests: the values of "Done means", birth at 43%, the loop, lean and dip. They need a slot only to run.
+- Write into `RESEARCH.md`: the departures with r6.1's numbers (1.12 pitches, fitted flanks, the 150 px limiter spike, the 5 g, the 168 ms) and "Housing in the wheel delete"; into `spec.md`: the small labels.
 
-### 9. Product page, handover, closing review and panel (steps 8 to 10)
-`mockups/ChronoMultiverse/index.html`; HANDOVER.md with the departures of RESEARCH.md §9; the closing checklist; the six-lead panel and checker; merge by root AGENTS.md rule 16 and post `MERGED ChronoMultiverse · <sha>`.
-- Done when: the Done rule holds on `origin/main`.
-- Done: no
+## Open questions
 
-## Review loop (2026-12-09)
-
-One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+| Question | Who answers | Since |
+|---|---|---|
+| The passed shift frame shows orange inside the bodies. An opaque liquid that stands behind the seam's edge cannot show that. Would the low light behind the crown, turned to the shift colour, do it better? Every spike would carry it on its edges | Lead · Design, at stage 4, with both pictures | 2026-12-22 |
+| r6.1's flanks are a soft maximum of cones fitted to the photo, while the settled line says the Rosensweig surface. Proposal: the theory sets spacing, threshold, height and loop, and the fitted flank is logged as a departure | orch-psychedelic, before the code | 2026-12-22 |
+| One full coil a core, as a real magnet has, in place of r6.1's six short ones, and cores and disc seen from the crown's 9.5°? | Lead · Design, with the plates | 2026-12-22 |
+| Who writes the kit hook for the live liquid, and on which branch? | the coordinator | 2026-12-22 |
+| How far do the spikes lean at 1 g? The passed board shows 10° in cruise. r6's rule atan(G) gives 45°, a magnet that pulls with 5 g gives 9.5° | Lead · Design, at the direction check | 2026-12-22 |

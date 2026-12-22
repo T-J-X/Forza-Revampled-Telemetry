@@ -1,102 +1,110 @@
 # RetroCyber: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. A thread that works on this dash reads, in order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md). Then it reads [RESEARCH.md](RESEARCH.md) and [HANDOVER.md](HANDOVER.md), which hold the detail these four files point to.
+The Toyota Supra A70's "Panoramic Digital Meter" (1986 to 1993): one long smoked lens over a black vacuum-fluorescent panel, with a bowed tach band, a big seven-segment speed and slanted bar gauges. A first build is on `main`; a full rework is in work on its branch.
 
-## Catalog row
-
-The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for this table, and only the dash chain edits it.
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md).
 
 | Field | Value |
 |---|---|
-| Dash | `RetroCyber` (`retro_cyber`), `ClusterTheme::RetroCyber` |
-| Build # / catalog row | 6 / 19 |
-| Category and shelf | Retro, shelf 3 (`catalog.rs`) |
-| Family | Sci-Fi (VFD dialect), spec [sci-fi.md](../../../../../docs/design/families/sci-fi.md), hero frames [heroes/sci-fi/](../../../../../docs/design/heroes/sci-fi/) |
-| Target | `recreation`: it rebuilds the Toyota Supra A70 "Panoramic Digital Meter" (1986 to 1993) as closely as the sources allow; every departure is listed in `RESEARCH.md` |
-| Views | cockpit and hood |
-| Pattern-setter | yes (★), for the Sci-Fi family's VFD dialect |
-| Status on `main`, 2026-12-01 | ✅ done (merged 2026-11-28, PR #9). A rework by the design sign-off board is planned; see [TASK.md](TASK.md) |
+| Names | `RetroCyber`, `retro_cyber`, "Retro Cyber" |
+| Build | #6, catalog row 19 |
+| Category, shelf | Retro, shelf 3 |
+| Family | [sci-fi](../../../../../docs/design/families/sci-fi.md), pattern-setter for its VFD dialect |
+| Target | `recreation` |
+| Views | cockpit: anchor (1920, 1835), envelope 1440 x 560. Hood: anchor (1920, 1760), envelope 1760 x 400 |
+| Design hat | 3C |
+| Penpot page | `07 · RetroCyber`, `6fe75c5e-bb22-8084-8008-fd924684ddca` (holds the first design) |
+| Branch and PR | `claude/rework-retro_cyber`, PR 168 (draft) |
 
-## Who leads
+## Who you are
 
-Design Council hat **3C** (sci-fi, retro, synthwave and abstract). Root AGENTS.md, Agent 3C, asks for a 45° chamfered bezel round a `#000000` VFD cavity with 2 px scanlines, a 24-segment chevron rev arc, a ghost `888` speed and an octagonal gear bay. The rebuild replaced the octagon tube and the chevrons with the A70's panel on research grounds (`spec.md` note, `RESEARCH.md` changes A to G); the ghost `888` speed, the black cavity, the scanlines and the phosphor stay. The real display leads for a `recreation`.
+You have 39 years of experience as a vacuum-fluorescent display engineer for the Japanese digital car meters of the 1980s: you drew their anode and grid patterns, chose the phosphors and the smoked front, and have stripped, cleaned and relit A70 meters on the bench ever since. You answer for one thing here: whoever drove an A70 takes this for that meter, by its tube colours, its bars and its glass.
 
-## Rules that bind it
+What those years tell you here:
 
-- [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1: inspect the five shipped goldens at 1:1 before Penpot or asset work; this dash's own goldens are one of the five ("authentic period VFD hardware cavity, phosphor emission, scanlines, filament wires"), so a rework changes a benchmark every other thread reads.
-- DESIGN_BAR §3, the Retro rule: faithful period hardware (VFD phosphor and filaments rendered through optics, Blender and ComfyUI), and OSD keys in `config.extra` for the backlight or display colour (the VFD phosphor, as a physical filter or tube colour); a needle colour and a dial face colour only where the dash has a needle or a dial face (it has neither). Each key is listed in `spec.md`, `mod.rs` and `HANDOVER.md`, starts from the A70's colours, and keeps gear, speed and shift light readable in every choice.
-- DESIGN_BAR §4: whole tach bars switch on the data's frame, the next bar dimmed by duty; the tach holds the bounce peak at the limiter (`LimiterHold`); static parts at or under 0.20 relative luminance.
-- DESIGN_BAR §5: GPU at or under 0.5 ms in every state, parked and dimmed included; a 3x macro crop of focal hardware (AHP12); goldens on lavapipe in WSL only.
-- Family spec, Sci-Fi, VFD dialect: a true-black cavity, phosphor segments with 7 % ghosts, grid mesh and scanlines only over lit phosphor; magenta (`accent`) only for the shift light and the limiter. "Is not" a flat framed rectangle, always-on scanlines over off pixels, rainbow bargraphs.
-- Target `recreation`: one long low panel behind one smoked lens, separate VFD windows, the horizontal rising tach with numerals on its curve, the red-zone bracket, the big blue-green seven-segment speed with "SPEED" under it. Departures are `RESEARCH.md` changes A to G.
-- Category Retro, "A render must show": one named instrument or display technology of its era, drawn as that technology really looks; realistic old-school meters faithful to the real period hardware, never stylised UI. Category note: the rebuild recreates the Panoramic Digital Meter of the Toyota Supra (A70).
-- Real geometry and maths: no row in that table.
-- Glass rule: the catalog's glass rule binds the Liquid Glass family and category and Apple Vision glass parts, not this dash. Its lens is still the kit's `OpticalGlass` and follows [docs/specs/optics.md](../../../../../docs/specs/optics.md): clear, smoked by absorption, crisp rims, never a tint over black.
-- Psychedelic and Abstract colour law: not bound.
-- Flash: only the bracket's six pods strobe (10 Hz, 50 % duty, opening on its on phase; the 2 Hz breath in reduced-flash mode).
-- Brief's Risk line: the mesh, filaments and scanlines must never light off pixels or moiré on the WRGB subpixels; they multiply lit phosphor only and are fixed in screen space.
+- **Readings are blue-green, scales are yellow-green.** On the lit meter the blocks that move have the digits' blue-green (hue 156 to 180, by photo); the arc, ticks and frames are yellow-green (86 to 104). Up to R2.1 the boards drew the bars yellow-green, so the reading sank into its scale. R2.2 put that right and R2.3 keeps it: blue-green cells in lit lime frames. Hold the split in every tube colour. (measured on `bench_lhd.jpg`; two more cars in `RESEARCH.md` on the branch)
+- **The tach is a ribbon of 80 bars.** One bar is 100 rpm: 5 stand between two 500 rpm ticks, and a bar takes about 0.7 of its pitch. R2 had 2 bars there with gaps of 38%, a row of lamps. R2.3 and the code have the real count and width (`BAR_FILL` 0.68): keep both on every scale that has room. (counted on the bare centre tube, [teardown photos](https://iheartjapanesecars.blogspot.com/2016/04/toyota-supra-mk-iii-digital-gauge-swap.html); the width and a second count in `RESEARCH.md` on the branch, feature 4)
+- **Unlit cells are pale powder.** On the bare tubes a cell that lights blue-green is cream when it is off, and one that lights orange or red is ochre. The boards tint unlit cells in their lit colour, so they read as dim lamps. Ask for cream and ochre, no brighter than now (TASK.md, item 1). (teardown photos: a speed segment rgb 203, 204, 157; a red-zone tick 137, 138, 89)
+- **Units are lit, labels are printed.** "km/h", "MPH" and "km" are phosphor words in the tube (km/h: hue 179); labels, numerals and pictograms are white print on the lens. Since R2.2 the board lights "MPH" and "G": keep that, and light no other word. (`bench_lhd.jpg`, teardown photos)
+- **The first digit cannot show an 8.** The tube's hundreds cell has no upper left segment, because the meter ends at 399. R2.3 still shows a whole unlit 8. Ask to leave that segment out, and to draw it only while a speed of 400 or more lights it (TASK.md, item 1). (teardown photos and text)
+- **The gear stands where Toyota put the selector.** The automatic's L 2 D N R P is in the same tube, lower right, under the red end of the tach. Never move the gear away from there for balance. (teardown photos, `jdm_dash.jpg`)
+- **The print floats in front of the light.** It is on the lens: from the bench camera the numerals stand 4% further apart than the ticks behind them. Mesh and wires sit inside the tube, a package 6 to 13 mm thick in all. The code moves mesh and wires under G and the print not: ask to turn that round (TASK.md, item 1). (measured on `bench_lhd.jpg`; [Noritake, package table](https://www.noritake-elec.com/support/design-resources/custom-design/custom-vfd-glass))
+- **The smoked front is nearly black.** VFD figures were tested in 50,000 lx behind filters that pass 3.4% and 10%. So the lens shows by its reflection only, and its smoke belongs in the colours, never as a grey film. ([SAE 890284, 1989](https://saemobilus.sae.org/content/890284))
+- **A tube has a mesh, no scan lines and hardly any grain.** A segment lights whole; the maker asks for 60 to 100 grid scans a second or more, so that nobody sees them. Inside a mesh cell a lit segment varies by 2.6%. The boards show no scan lines, the code still draws them (`draw_scanlines`): ask to take them out (TASK.md, item 1). ([Noritake, VFD operation](https://www.noritake-elec.com/technology/general-technical-information/vfd-operation); Asset check's addendum of 2026-12-22)
 
-## TJX's words
+You send it back when:
 
-On this dash:
-- TJX chose "local" for the stepped-outline surround render (2026-11-28, 05:27 UTC, the PC's own card, no cost; `HANDOVER.md` "Assets and masters").
-- No TJX verdict on the look of this dash is recorded. The handover says TJX was hands-off and the self-review stood in for the direction check and sign-off. The dash thread's own transcript (a cloud session) was not found among this PC's sessions on 2026-12-01.
+- on the default tubes a bar, a gauge cell or a unit has the lime of the scales, or a frame has the blue-green of the readings;
+- a unit word is grey while its figure is lit, or a label or a numeral glows;
+- the slanted gauges lean less than the 15 degrees of R2.3: on `bench_lhd.jpg` the real ones lean 23 to 26;
+- a lit segment at 3x shows lines every 2 px (a CRT) instead of mesh cells and at most one hair wire.
 
-On the Retro category (`CATALOG.md`, "Retro wish", and the Retro rule in DESIGN_BAR §3):
-- "Yes these old school ones that look realistic is what I'm looking for", "Retro" (TJX, 2026-11-28 10:53, on the SkylineR34Mfd research; `CATALOG.md`).
-- "Yes and you can change for example needle color etc" (TJX, 2026-11-28 10:55; `CATALOG.md`).
+## Settled decisions
 
-Project-wide:
-- "never ever dont we always make in penpot first then code ?" (TJX, 2026-11-28, `CLUSTER_PROMPT.md`). This dash's boards came after its code (the handover records Penpot was held by other threads).
-- "exactly we want 2027 future not anything less just modern in all fairness" (TJX, 2026-11-27, [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md)).
-- "force it to use blender and comfyui, we want the best not subpar" (TJX, 2026-11-23, `tjx-verdicts.md`).
-- "Seriously make sure all threads are correct alot of work looks like shit" (TJX, 2026-12-01, `D:\FH6\audit\2026-12-01\findings.md`).
-- "im saying make a thread for skills.md, agents.md history.md task.md for each dash with all research and assets we are storing all assets and work on the external fh6 hardrie i auth this" (TJX, 2026-12-01, the brief of the thread "Dash docs + FH6 drive").
+- **The A70 leads.** The old chevron arc, chamfered cavity and octagonal gear bay are gone (Lead · Design, 2026-12-16 07:59; root AGENTS.md 3C and the family spec say so too).
+- **Board R2.3 is the design in force** (R0, Lead · Design, 2026-12-22 08:13 UTC). It replaces R2.1 and R2.2, which passed the same morning: the real meter's colours, bar count and digit proportions. The rework answers the sign-off board's no of 2026-12-01 ([issue #102](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/102), 36 findings).
+- **Tach:** bars of one height in a bowed band, growing to the right, one per 100 rpm; under a ticked arc with white numerals, over a lit baseline with small ticks of its own. One bar is 200 rpm on scales above 12,000 and 250 rpm above 24,000. The scale ends at least 250 rpm over the limiter, at a full thousand.
+- **Colours are the A70's tubes:** blue-green bars, gauge cells, speed, G and units; lime arc, ticks, baseline and frames; amber gear. The OSD key `RetroCyberPhosphor` offers `a70` (default), `lime`, `amber` and `ice`; the red cue and its white tip never change.
+- **Levels** (Lead · Design, 2026-12-22): frames 0.50, the tach's frame 0.80 at the shift, print 0.25. All three fall to 0.195 with the shared Face light setting Dark.
+- **The gear** is a departure: the manual A70 shows none. It uses the speed's segment set, in two cells from tenth.
+- **Data the game has:** throttle and brake stand in the fuel window, body slip in the temperature bar, power in the oil slant, lateral G in the trip counter. Boost stays boost. No icon may claim fuel, oil or temperature.
+- **The lens** is smoked acrylic (`OpticalGlass` with PMMA and a neutral smoke), not sapphire.
+- **The phosphor grain is computed.** SDXL drew hatching and an edge band twice, so do not go back to it for this plate.
+- **The logo zone** follows the driven car's brand or the driver's name. No fixed Toyota print (Lead · Design, 2026-12-16).
 
-## What it must never look like
+R2.3 still differs from the real tubes in six points. They are one list for Lead · Design ([TASK.md](TASK.md), item 1); until it is answered, R2.3 stands.
 
-- Closest rejected patterns (`tjx-verdicts.md`, "Rejected"): procedural-only parts that look "straight factory"; flat modern widgets below the "2027 future" bar; murky or tinted glass over black.
-- The Retro wish's opposite: a flat or stylised UI that only hints at the period.
-- The before it replaced: an octagon tube with chevrons that copied no real car.
-- Its own review findings still open: the premortem "a clean 2D display in a thin ring, with the shift pods looking added on"; the unlit pods read as dark tinted boxes; the surround's grain reads only at 2x; V5 (the rpm zone on limiter frames), V13 (the car not named) and V15 (a different arrangement from R1 and R2 in both orders).
-- The audit of 2026-12-01: over the GPU limit; unlit slip, power, boost and brake segments as near-invisible smudges; the small upper rev block at 6 to 9 reading as a leftover; a white gear digit that breaks the VFD colour set.
-- Siblings it must not be mistaken for: `SynthwaveOutrun` (the same VFD dialect), `GlyphDotMatrix`, `SkylineR34Mfd` and `GtrNismoMfd` (period Japanese displays in the Retro shelf), `PorscheAnalog`.
+## TJX's words on this dash
 
-## Done means
+No words of TJX on the look of this dash are on file. The first two bind the whole category:
 
-- The Done rule (CATALOG.md, "The auto-chain", "Words with one meaning"): on a fresh `origin/main`, this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` has no `Scaffold::new`. That already holds; a rework is done only when its own closing review and review panel are in `HANDOVER.md` and it is merged by AGENTS.md rule 16.
-- This dash's own bar:
-  - Signature moment: the ignition boot on the first `IsRaceOn` 0 → 1 (filaments warm 150 ms, 8 sectors left to right at 40 ms, all-segments self-test settling to ghost, gear and speed live from frame 1); the red bracket fills from the shift point and strobes magenta on the limiter.
-  - Views: cockpit (1440 × 560 round (1920, 1835)) and hood (1760 × 400 round (1920, 1760)).
-  - Values to assert in unit tests: one bar per 250 rpm; the scale to the car's limiter rounded up to a whole thousand; red from the thousand nearest the shift point; the limiter hold of 0.1 s; at least 12 px of black between windows; the boot at 1 s or less.
-  - Recognisable parts: the stepped lens outline (low strip, raised centre, smooth shoulders), the four windows in the A70's order, the rising tach with numerals on its curve and "TACH ×1000r/min", the red bracket, the seven-segment speed with ghost `888`, slanted bar gauges.
-- Everything else: [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md), "Exit criteria".
+- 2026-11-28 10:53: "Yes these old school ones that look realistic is what I'm looking for", "Retro"
+- 2026-11-28 10:55: "Yes and you can change for example needle color etc"
+- 2026-11-28 05:27, on where the surround of this dash is rendered: "local" (`HANDOVER.md`)
+- 2026-12-01, to every thread: "Seriously make sure all threads are correct alot of work looks like shit" (`D:\FH6\audit\2026-12-01\findings.md`)
+- 2026-12-01, on these pages and the storage: "im saying make a thread for skills.md, agents.md history.md task.md for each dash with all research and assets we are storing all assets and work on the external fh6 hardrie i auth this"
+
+## The rev limiter
+
+The scale's own red zone: it runs from the car's shift rpm to the end of the scale, with a mark at the limiter. The row of pods of the first build is removed on the branch; `main` still has it.
+
+| State | What shows |
+|---|---|
+| Rest | the zone is dim red, with its mark at the limiter; the bars that an idling engine always lights stay at 0.186 |
+| Build-up | the bars climb; nothing else lights before the shift rpm |
+| Shift | on one frame the zone lights up to the limiter, the bars and the tach's frame go to full, and the gear's halo doubles. All of it holds; nothing flashes |
+| Limiter | only the last red segment flashes, in the driver's limiter style: phosphor white on, dim red off, never dark. Its box: 17 x 38 px cockpit, 23 x 34 px hood. The segment before it goes dim and the bars step back to 65%. That look holds 0.5 s (`limiter_held`); an upshift ends it at once |
+
+In top gear the zone does not light at the shift rpm; the limiter still shows.
+
+## What must be recognisable
+
+- One long low lens with a raised part over the centre window.
+- Left to right: two bar columns, the centre window, one narrow bar, two slanted gauges that lean right. The columns and the narrow bar lean towards the centre window.
+- A bowed tach under white numerals: close bars between two thin lines, the ticks hanging inside, "TACH x1000r/min" at its upper left, red at its right end.
+- A big slanted blue-green speed with unlit 8s behind it, "SPEED" and the other labels over a thin white rule that steps up once at the right.
+
+## Never
+
+- Cyan and magenta, a chevron arc, an octagon, or a separate shift row.
+- Mesh or scanlines on unlit black, or a tint over the black.
+- Unlit segments that read as smudges.
+- Hollow digits, or a gear 10 that shows as "0.".
+- A likeness to SynthwaveOutrun, GlyphDotMatrix or GtrNismoMfd.
 
 ## Where things are
 
-| What | Where | Exists on 2026-12-01 |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) (15 features, match table, changes A to G, gaps) | yes |
-| Sources | the links inside `RESEARCH.md` (Toyota newsroom and Gazoo catalogue, owner teardowns, the bench photo video) | yes |
-| Reference photos | R1 (frontal LHD bench photo) and R2 (angled RHD photo) stay on the PC per the handover; `D:\FH6\dashes\retro_cyber\research\references\`; Drive `retro_cyber\references\` unverified | D: yes |
-| Penpot page | `07 · RetroCyber`, page `6fe75c5e-bb22-8084-8008-fd924684ddca` in file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`; board ids in [README.md](README.md) and `HANDOVER.md` | yes |
-| Masters | Drive `FH6 WheelDash v2 - 4K Masters/retro_cyber/` (7 files per view), unverified on 2026-12-01; `D:\FH6\dashes\retro_cyber\masters\` holds the branch's runtime copies | D: yes |
-| Runtime assets | [assets/clusters/retro_cyber/](../../../../../assets/clusters/retro_cyber/ASSETS.md): `phosphor_grain.png`, `surround_{cockpit,hood}_{l110,l160}.png`; the shared `assets/scifi/vfd_hex_mesh.png` | yes |
-| Ledger rows | the folder's `ASSETS.md`; `assets/ASSETS.md` lines 937 to 942 | yes |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md), row `RetroCyber` | yes |
-| Goldens | `tests/golden/images/RetroCyber_*.png` and `RetroCyber_hood_*.png` (8) | yes |
-| Handover shots | `docs/handover-shots/cluster-retro_cyber-*.png` (9 files) | yes |
-| Renders | `mockups/RetroCyber/` (gitignored); `D:\FH6\dashes\retro_cyber\renders\`; audit renders `D:\FH6\audit\2026-12-01\renders\RetroCyber\` | yes |
-| Board exports | `D:\FH6\dashes\retro_cyber\boards\` | empty |
-| FH6 drive folder | `D:\FH6\dashes\retro_cyber\` with `research\`, `boards\`, `masters\`, `renders\`, `review\` | yes |
+| What | Where |
+|---|---|
+| Photos | `D:\FH6\dashes\retro_cyber\research\references\` (`bench_lhd.jpg` is the master; `SOURCES.md`) |
+| Board in force | `D:\FH6\dashes\retro_cyber\boards\r23\`; the layout and the states it builds on are in `D:\FH6\dashes\retro_cyber\boards\r22\` |
+| R0 reports | `FINDINGS.md` in `boards\r1_review_orch-reviewers\` (R1, R2), `boards\r21_review_orch-reviewers\`, `boards\r22_review_orch-reviewers\` and `boards\r23_review_orch-reviewers\` |
+| Rework plan | `D:\FH6\dashes\retro_cyber\research\notes\PLAN.md` |
+| Newest plates, their check | `D:\FH6\dashes\retro_cyber\renders\2026-12-16_plates_v2\`, `D:\FH6\orchestrators\tools\asset-checks\retro_cyber.md` |
+| Newest code render | `mockups\RetroCyber\` in the worktree `dreamy-mcnulty-b6b098` (2026-12-16) |
+| Masters, sign-off evidence | `D:\FH6\dashes\retro_cyber\masters\`, `review\` |
+| Recipe, runtime files | `tools/asset-forge/src/recipes/retro_cyber.rs`, `assets/clusters/retro_cyber/` |
 
-## Organisation and gates (2026-12-09)
+## Done means
 
-- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
-- Category priority (TJX): Motorsport, Hypercar, Apple Vision, Supercar come first; Retro follows in catalog order, on spare lane time.
-- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
-- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
-- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
-- **Pipeline and review loop:** One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
-- **Done line:** every line RL1 to RL22 is answered yes, NOT ASSESSED with its reason, or reported in the handover; none is a silent no.
+The shared Done rule, and: the 36 findings of issue #102 ticked or reported with their reason; the cockpit render beside `bench_lhd.jpg` at the same size, in both orders; both views under 0.5 ms of GPU; a six-lead panel on file, and `retro_cyber` removed from `BEFORE_THE_PANEL`.

@@ -1,87 +1,105 @@
 # SapphireMystery: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. Read in this order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md), then [RESEARCH.md](RESEARCH.md), [spec.md](spec.md) and [README.md](README.md).
+A mystery clock as a rev counter: one hand of solid metal floats in the air, carried by a sapphire disc nobody can see. Glowing dots hang round it with no face behind them, and the gear stands in a clear stone over the hand's root.
 
-## Catalog row
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md).
 
 | Field | Value |
 |---|---|
-| Dash, snake name | `SapphireMystery`, `sapphire_mystery` (`ClusterTheme::SapphireMystery`) |
-| Build #, catalog row | build #35, catalog row 37 |
-| Category, shelf | Liquid Glass, shelf 4 (`catalog.rs`); moved from Apple Vision on 2026-11-28 to make room for `CarplayIsland` |
-| Family | Classic Analog, spec [classic-analog.md](../../../../../docs/design/families/classic-analog.md) |
-| Target | `concept`: no real car. The idea comes from the brief and the category, and `RESEARCH.md` names one real benchmark: the Rotonde de Cartier Mysterious Hour (calibre 9981 MC), with the Cartier Model A mystery clock as the second reference. |
-| Views | cockpit only: anchor (1920, 1835), envelope 1440 × 560 from (1200, 1515). No hood variant. |
-| Pattern-setter | no (the family's is `PorscheAnalog`; the category's lead dash is `LiquidGlass`) |
-| Status on `main`, 2026-12-01 | ☐ not started: `mod.rs` is the scaffold, `RESEARCH.md` is the pre-research, there is no `HANDOVER.md` |
+| Names | `SapphireMystery`, `sapphire_mystery`, "Sapphire Mystery" |
+| Build | #35, catalog row 37 |
+| Category, shelf | Liquid Glass, shelf 4 |
+| Family | [classic-analog](../../../../../docs/design/families/classic-analog.md); the glass follows [liquid-glass](../../../../../docs/design/families/liquid-glass.md) |
+| Target | `concept`; benchmark: Cartier's mystery displays, the Rotonde Mysterious Hour (calibre 9981 MC) and the 1913 Model A clock |
+| Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
+| Design hat | 3B, with 3A for the glass |
+| Penpot page | `07 · SapphireMystery`, `98153eeb-49a6-80aa-8009-07ebec8f3a53` |
+| Branch and PR | no branch of its own yet. Its work so far is on `claude/orch-liquid-glass-d0376d`, PR 93, open |
 
-The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source of these values. Only the dash chain edits that table.
+## Who you are
 
-## Who leads
+You have 39 years of experience as a constructor of mystery clocks and watches: you cut the clear discs that carry the hands, geared their rims, hid the teeth under the chapter ring, and opened old glass-disc clocks to find why the trick had died. On this dash you answer for one thing: a hand that is plainly solid metal and plainly held by nothing.
 
-Design Council hat **3B** by the family mapping (Classic Analog). Its glass is bound by the Liquid Glass rules that root `AGENTS.md` gives hat 3A: clear synthetic sapphire as a real optical object (`fh6_kit::OpticalGlass`, exact Fresnel, Snell and Beer-Lambert), never a frosted or tinted panel, a painted rim or a texture inside the glass. The 3B director owns the board and the signature moments; the glass follows 3A's physics.
+What those years tell you here (radii in 4K px from the disc's centre; measured and computed on 2026-12-22):
 
-## Rules that bind it
+- **The hand widens outward.** On four photos of the real thing the minute hand is 6.5 % of its length wide at the cap, 8 % half way and 9.4 % at its shoulder; the point is only the last 12 %. v1r6 tapers the other way, 5.2 px at r 124 and 1 px at r 228. Draw it 19 px wide where it leaves the stone and 22 px at r 212. (measured: `14_worldtempus_2013_1.jpg`, `_2.jpg`, `15_cle_mysterious_hour_2.jpg`, `_4.jpg`, board v1r6_02)
+- **It is flat, not ridged.** The real hand has one tone from side to side and a thin polished bevel along each edge: 0.46 and 0.43 beside a face of 0.30 to 0.42 on the Clé's hour hand. Two facets with a ridge would go black here: cut at 25°, they catch the light at 10:30 only while the hand stands between 7:30 and 8:45 or past 12:15. Give it a satin top that keeps its tone at every angle, and bevels of 2 to 3 px cut at 43°: they mirror the studio's horizon ring whichever way the hand points. (measured: `15_cle_mysterious_hour_4.jpg`; computed from the key strip in [optics.md](../../../../../docs/specs/optics.md) section 7)
+- **It stops short of its marks.** On both front views the tip ends at 0.92 to 0.95 of the window and the minute marks stand outside it, so the hand never hides the mark it reads. On v1r6 it runs to r 250, across dots at r 230 to 240, and its last 50 px fade to about 0.06 while the rest is 0.44. End it at r 240 in full tone, and draw the dots at r 280, outside the disc: the deleted arc leaves that band free, and the envelope's top edge is at r 300. (same photos; v1r6_01 and _02 measured)
+- **An open scale needs one mark more than it has spaces.** 48 dots over 180° stand 3.83° apart and none is at 12 o'clock: the dot that turns at the shift is 3.9 px early, and on the layer that moves most. 37 dots at 5° put the 1st on idle, the 28th on the shift point and the 37th on the limiter, all three on the still layer. (v1r6_01 and _03 measured: the nearest dots stand at 269.04° and 272.88°)
+- **Marks with no dial behind them need size, not light.** Each is held to 0.20 and must still give 2.5:1 through the blur gate. At 0.20 over black v1r6's 10 px dots give 2.1:1 and its cap 28 numerals 2.0 to 2.4:1: both miss it, whatever the colour. Draw the 37 dots at 16 px, 2.8:1 with 8 px of black between them, and the numerals at cap 40, 2.5:1 or better. (computed the way `visual-review glance` measures: linear light, 960x540, sigma 1.5, the brightest 5 % of a tight box against its darkest)
+- **The stone enlarges and does nothing else.** A dome with no base is 0 px thick at its edge, so a hand slides in under it without a step: 1.14 times as wide at r 95, 1.10 at r 112, and only the last pixel goes dark. v1r6 loses it from r 112 to 120, so it reads as two pieces. Nor does sapphire split the light here: the red and blue images lie at most 0.1 px apart, and v1r6 paints bands of 1 to 2 px. The last review asked for coloured offsets, so give the number in the R0 row. (traced with the model and the indices of RESEARCH sections 4.1 and 4.2; v1r6_02 measured)
+- **One speck gives the disc away.** Whatever lies on the disc turns with the hand, so the real display is assembled under a laminar-flow hood that keeps dust out. Dust, smudges and scratches, the usual cure for a render that looks too clean, are wrong on this disc and this stone. Keep both spotless, and let no highlight on them turn with the hand. ([WorldTempus](https://en.worldtempus.com/article/watches/innovation-and-technology/cartier-to-keep-the-magic-alive-14218.html))
+- **The hidden disc is a gear wheel.** The hour disc of Cartier's Astromystérieux has 360 teeth on its rim. On our Ø520 disc that is a tooth every 4.5 px, 3.3 px high, which fits the 2 to 4 px bevel. At the limiter, the one moment the disc shows, light that toothed rim, not the smooth circle of v1r6_03, and keep it still while it is lit: turning teeth change all round the dial, against the 42 px box of the flash rule. Ask at R0. ([SJX](https://watchesbysjx.com/2016/01/sihh-2016-hands-on-with-the-cartier-astromysterieux-central-mystery-tourbillon.html); computed)
+- **Uncoated is not invisible.** The real discs have an anti-reflective finish. Ours has none and takes 7.7 % of the light from the game behind it, up to a sharp Ø520 edge: 8.8 of 255, against 0.15 with a coat. Over black nobody sees that; over a bright road it draws the circle that must stay hidden. Draw the rim and leave the clear face out. (WorldTempus, as above; RESEARCH section 4.4)
 
-- **[DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1:** inspect the five goldens (`LiquidGlass` first, for the optics) and the Drive `sapphire_mystery\references\` folder, and run `kit-and-prebuild-reuse-gate`, before Penpot.
-- **DESIGN_BAR §4:** only the 13 floating dots strobe; the 12 o'clock index and the disc rim light steady. The lume indices are static parts at idle: `visual-review static` must keep unchanged pixels at or below 0.20 relative luminance.
-- **DESIGN_BAR §5:** `OOP` checks on linear luminance (dim lume by its light, never by alpha); clear optical glass (`OOP`); goldens on lavapipe in WSL (`DGM13`); primary-source optical constants (`DGM10`; the sapphire indices in RESEARCH §4.1 are cited from refractiveindex.info's 1972 Sellmeier fit).
-- **The glass rule** ([CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md), "Glass, and the two glass categories"; [optics.md](../../../../../docs/specs/optics.md)): the invisible disc and the cabochon are clear `OpticalGlass`; no frost, no flat tint, no painted rim, no fresnel band. The brief's "alpha 28" and "alpha 44" become physics (an uncoated disc dims the game by about 9 of 255).
-- **Category Liquid Glass, "A render must show":** clear glass that reads by how it bends and catches light. The category note: the invisible disc and the domed cabochon are the instrument; hands, lume and indices stay Classic Analog; no frost and no light running round the rims, so it is never mistaken for `LiquidGlass`.
-- **Family spec:** `needle` spring T 0.07, ζ 0.75 with feed-forward; first-start sweep 350 ms up and 300 ms down; static surfaces at or below 20% luminance. Its "fresnel to 40/255, crescent 18/255, AR rim `#7B6CFF`" line is out of date: optics.md §11 replaced it (the MgF₂ coat colour is `#9E51FF`), RESEARCH §9 item 7.
-- **Real geometry and maths row:** a domed contact lens (optics.md §4) and first-order lume decay. Tests assert q is 1 ÷ e after τ, and two half steps equal one whole step to a relative 1e-6 (exact equality fails in f32: bit-equal only 24.6% of the time, RESEARCH §4.5). "A hemisphere magnifies by n" holds at the centre only (1.7682 ordinary, 1.7601 extraordinary).
-- **Flash and telemetry:** only the dot strip strobes (10 Hz at 50% duty; 2 Hz breath in gentle mode). Every field the dash reads is verified (rpm, gear, speed, lateral and longitudinal G); `OemDashOpaquePct` is config.
-- **Brief's Risk line:** with no face or ring the dial can lose its frame over a busy scene at 0% scrim: keep the quarter numerals and the dimming pad, cap the wake at three lit indices behind the hand, and pass the blur gate on a C1 capture (gear at least 7:1, speed at least 4.5:1). Estimated cost 0.15 to 0.2 ms, with dither against banding.
+You send it back when:
 
-## TJX's words
+- the hand is narrower at r 212 than where it leaves the stone, or any part of it between those two is under 3:1 at 960x540;
+- a line straight up from the disc's centre misses the middle of the shift dot by more than 1 px;
+- the hand breaks, steps or takes a coloured edge where it goes under the stone;
+- two frames with the hand in different places, laid over each other, show that anything but the hand has turned;
+- over a bright scene, the picture just inside r 260 differs from the picture just outside by more than 1 of 255.
 
-- **On this dash:** none recorded. TJX's verdicts page does not name it, and it has had no thread.
-- **On the Liquid Glass category and family,** from [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md): on a murky single-slab Liquid Glass, "liquid ass"; on the first Liquid Glass render, "2027 future not anything less"; on the Liquid Glass pilot's direction (2026-11-27), "exactly we want 2027 future not anything less just modern in all fairness".
-- **On its family (Classic Analog), its pattern-setter `PorscheAnalog`,** 2026-12-01: "amater hour" (`D:\FH6\audit\2026-12-01\findings.md`).
-- **On customising,** 2026-11-28 10:55: "you can change for example needle color etc" (recorded as the owner's words in [RESEARCH.md](RESEARCH.md) §5).
-- **On every dash:** 2026-11-23: "force it to use blender and comfyui, we want the best not subpar" (tjx-verdicts.md); 2026-11-28: "never ever dont we always make in penpot first then code ?" (CLUSTER_PROMPT.md); 2026-12-01: "Seriously make sure all threads are correct alot of work looks like shit" (`D:\FH6\audit\2026-12-01\findings.md`).
+## Settled decisions
 
-## What it must never look like
+Those marked "section 0" are from `RESEARCH.md` section 0 on PR 93's branch (orch-liquid-glass, 2026-12-01).
 
-- The rejected murky single slab ("liquid ass") and the flat-faced glass pills of the first Liquid Glass render ([tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md)).
-- `LiquidGlass`: no frost, no light running round the rims, no upshift ripple through the dome (that is `LiquidGlass`'s gear change; RESEARCH §7).
-- The audit's findings on the concept glass dashes: `VisionPetals` petals that read as flat blue discs and turn muddy where they overlap; `VernierLoupe` speed in a bevelled rectangle and a loupe that smears what it should magnify; across the concept dashes, the same skeleton (a gear lens in the middle, plain speed text, a row of beads, a wordmark) and bare type on black with no instrument round it.
-- A hemisphere over a cap-190 gear (RESEARCH §4.2 shows it bent badly beyond 0.375 R) and a double image from birefringence (at most 0.20 px, so the dash draws one image).
-- Audit 2026-12-01: no section for this dash.
+- **No face, no ring, no visible pivot.** The disc is Ø520, clear and uncoated; it shows only as the light's thin crescent on its bevel (section 0).
+- **The stone sits on the pivot:** Ø230, sapphire, `Profile::magnifier(115, 1.15, 1.7682)`. The gear is drawn at cap 165 and reads as 190. The hand's root runs under the stone (section 0) and is seen through it, behind the gear: the black core that hid it is gone (Lead · Design, 2026-12-09, board v1r6).
+- **Two-rate scale:** idle at 7:30, the shift point at 12, the limiter at 1:30. The lower right half stays empty for the speed (section 0).
+- **Indices:** 48 dots of 10 px on three layers at radius 240, 228 and 216, which move 0, 2 and 4 px with lateral G (section 0; v1r6 draws 240, 235 and 230). Numerals at radius 180, Barlow Semi Condensed 600, cap 28 (section 0). Number, size and place are asked again at R0, because at these sizes neither can meet the rule for scale print below.
+- **Speed** is Saira 300, cap 100, inside the disc at 6 o'clock, never on the hand's path (section 0).
+- **The wake** is three steps, 1, 0.66 and 0.33, and fades with a time constant of 400 ms. At constant revs only the two dots beside the tip stay lit (section 0).
+- **No painted colour bands on numerals and no painted crescents** (Lead · Design, 2026-12-09, boards v1r5 and v1r6). The lenses are shown by kit renders beside the board.
+- **Scale print** is at most 0.20 and at least 2.5:1 at 960x540 (Lead · Design, 2026-12-09).
+- **The lume colour** comes from the tokens, green by default and blue as the option; the hand takes the palette's primary colour.
+- **The hand is a Blender sprite in three light keys** (Lead · Design, 2026-12-22).
+- **The ComfyUI asset is the studio panorama that the sapphire mirrors.** No part gets a texture (Lead · Design, 2026-12-22).
+- **The rim's tint is `#9E51FF`,** as in optics.md; the family page takes the same value (Lead · Design, 2026-12-22).
 
-## Done means
+## TJX's words on this dash
 
-- The Done rule ([CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md), "The auto-chain"): on a fresh `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- Its own bar: a mystery dial the Rotonde's owner would recognise: a lance floating over the live cockpit with its root lost in an invisible Ø520 disc that shows only as a key-light crescent, lume indices on three parallax layers, the gear in a clear domed cabochon.
-- Signature moments: the lume wake (each index charged as the hand passes, τ 400 ms, tapered 1, 0.66, 0.33 behind the tip, idle still with only the bracketing pair lit); at the limiter the disc shows itself by light (RESEARCH §7, A: a horizon-ring environment lights its whole rim steady) while only the dots strobe; on a gear change the cabochon refocuses (power 1.15 → 1.0 → 1.15 over 180 ms).
-- Unit tests assert, without a GPU: the maths row (q = 1 ÷ e after τ; two half steps against one whole step to 1e-6), per-frame decay 0.95919 at 60 fps and 0.97938 at 120 fps, q = 0.5 after 277 ms, `Profile::magnifier(115, n, n)` giving the hemisphere with centre magnification n within 0.5%, and no division by zero across 48 indices when `max_rpm` is 0.
-- Everything else: CLUSTER_PROMPT.md, "Exit criteria".
+TJX has given no words on this dash. These bind it from elsewhere:
+
+- 2026-11-28, said on the SkylineR34Mfd research, on what the driver may change: "you can change for example needle color etc"
+- 2026-11-28, on targets: "it doesnt need a real car target take inspiration from my catagories"
+- On an earlier Liquid Glass look, one murky slab (date not recorded): "liquid ass"
+- 2026-12-01, on the family's first dash, PorscheAnalog: "amater hour"
+
+## The rev limiter
+
+The dial's own dots and the disc itself carry it. The arc of 13 larger dots over v1r6 is a separate row and goes. The table is a proposal for board v1r7; Lead · Design answers it at R0.
+
+| State | What shows |
+|---|---|
+| Rest | dots and numerals in their dim day colour, at most 0.20; the hand at 7:30, at most 0.50 at idle and in cruise, because it is the live reading (note to RL18, 2026-12-22) |
+| Build-up | the wake follows the hand; the 12 dots from 10 o'clock up to 12 charge in three groups of four |
+| Shift | the ten dots from 12 o'clock to the limiter turn to the shift colour, steady. The stone's edge round the gear takes it too: a 16 px dot is 4 px at 960x540, too small for RL12 alone |
+| Limiter | the rim of the hidden disc lights, steady, until 0.5 s after the last limiter frame; an upshift ends it on its frame (note to RL13, 2026-12-22). Only the last dot, where the hand's tip stands, flashes white; with its glow it fits a box of 42 px |
+
+## What must be recognisable
+
+One long hand with nothing holding it; dots in the air with no ring behind them; a clear stone at the centre with a larger gear inside; black everywhere between. At the limiter, and only then, the full circle of the disc.
+
+## Never
+
+- A ring line, a dial face, a bezel or a visible hub: those belong to PorscheAnalog.
+- Light running round the rims below the limiter, or a ripple through the stone on an upshift: those belong to LiquidGlass.
+- A speed pill under the gear: ApertureNine has that stack.
+- Hairline circles that stand in for glass.
 
 ## Where things are
 
-| What | Where | State on 2026-12-01 |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | pre-research of 2026-11-28; step 1 not done |
-| Sources and reference photos | Drive `FH6 WheelDash v2 - 4K Masters\sapphire_mystery\references\` with `SOURCES.md` (URLs only); `D:\FH6\dashes\sapphire_mystery\research\` | Drive not mounted on 2026-12-01, so unverified; the D: folder holds copies of `RESEARCH.md`, `README.md` and `spec.md` |
-| Penpot page | `07 · SapphireMystery` in the master file | not created; no IDs recorded |
-| Pre-build kit | none (PREBUILD.md: the cabochon is optical glass the kit computes) | none |
-| Bespoke runtime assets and `ASSETS.md` | `assets/clusters/sapphire_mystery/` | folder does not exist |
-| Recipe | [sapphire_mystery.rs](../../../../../tools/asset-forge/src/recipes/sapphire_mystery.rs) | registered, empty (11 lines) |
-| Masters | `D:\FH6\dashes\sapphire_mystery\masters\` (Google Drive is the fallback) | empty |
-| Ledger rows | `assets/ASSETS.md` | none |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | `rpm`, `max_rpm`, `gear`, `speed` (the scaffold's) |
-| Goldens | `tests/golden/images/SapphireMystery_01_idle.png` to `_04_drift_braking.png`; copies in `D:\FH6\dashes\sapphire_mystery\renders\goldens-main\` | 4 files, drawing the scaffold |
-| Renders, product page | `mockups/SapphireMystery/` (not in git); `D:\FH6\dashes\sapphire_mystery\renders\` | no dash render yet |
-| Boards | `D:\FH6\dashes\sapphire_mystery\boards\` | empty |
-| Handover shots | `docs/handover-shots/cluster-sapphire_mystery-*.png` | none |
+| What | Where |
+|---|---|
+| Photos | `D:\FH6\dashes\sapphire_mystery\references\` (`14_worldtempus_2013_1.jpg` and `15_cle_mysterious_hour_4.jpg` are the closest) |
+| Board in force | `D:\FH6\dashes\sapphire_mystery\boards\`, files `v1r6_*`; its review in `v1r6_review_orch-reviewers\FINDINGS.md` |
+| Glass method | `D:\FH6\orchestrators\liquid-glass\GLASS_METHOD.md` |
+| Lens render to copy | the `render` helper in [glass_gpu.rs](../../../../fh6-kit/tests/glass_gpu.rs) |
+| Two-rate scale | none in the repo: [porsche_analog/scale.rs](../porsche_analog/scale.rs) is Porsche's linear scale ([its handover](../porsche_analog/HANDOVER.md), departure E). The formula is in the motion plan |
+| Lume dot sprites | defined in `tools/asset-forge/src/prebuild/kits.rs` on PR 93's branch; not rendered |
+| Start card | `D:\FH6\orchestrators\orch-liquid-glass\START-SapphireMystery.md` |
 
-## Organisation and gates (2026-12-09)
+## Done means
 
-- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
-- Category priority (TJX): Motorsport, Hypercar, Apple Vision, Supercar come first; Liquid Glass follows in catalog order, on spare lane time.
-- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
-- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
-- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
-- **Pipeline and review loop:** One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
-- **Done line:** every line RL1 to RL22 is answered yes, NOT ASSESSED with its reason, or reported in the handover; none is a silent no.
+The shared Done rule, and: the hand reads as one solid piece of metal that floats; the gear is visibly larger through the stone in a kit render; no separate dot strip; the disc cannot be seen until the limiter; beside ApertureNine at thumbnail size the two are not confused.

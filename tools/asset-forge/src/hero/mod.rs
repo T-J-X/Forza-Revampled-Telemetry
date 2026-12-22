@@ -16,11 +16,14 @@
 //! - [`part`]: bezels, faces, rings, crystals, domes, housings, needles, stitches.
 //! - [`sculpt`]: swept edges, faces cut to any outline, bored turned discs, lettering.
 //! - [`bpy`]: the Blender side, a Rust string constant.
+//! - [`ship`]: a render's light keys to runtime files, finished and measured; [`gate`]: the
+//!   limits Tools · Asset check reads, also as `asset-forge gate <png>...`.
 //! - [`sdxl`] and [`texture`]: ComfyUI graphs (txt2img, refiner, ControlNet, seamless, detail
 //!   pass) and the per-material prompt cookbook.
 pub mod bpy;
 pub mod demo;
 pub mod frame;
+pub mod gate;
 pub mod geom;
 pub mod mat;
 pub mod part;
@@ -28,6 +31,7 @@ pub mod rig;
 pub mod scrim;
 pub mod sculpt;
 pub mod sdxl;
+pub mod ship;
 pub mod smoke;
 pub mod texture;
 
