@@ -1,79 +1,81 @@
-# NeuralCyberSynapse: skills, tools and reuse
+# NeuralCyberSynapse: skills, Blender plan and motion plan
 
-Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and its section 5 holds the GPU, Penpot and build lock rules; the phase 7 [SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md) maps the steps.
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step | Load | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) | Read [RESEARCH.md](RESEARCH.md), [sci-fi.md](../../../../../docs/design/families/sci-fi.md) (FUI dialect) and the family pattern-setter [retro_cyber/RESEARCH.md](../retro_cyber/RESEARCH.md). |
-| 1. R&D | web search, `anthropic-skills:built-in-browser` | Open the benchmark's figures (PMC10312650, Fig. 1d to 1f, Fig. 2g) and the Commons images; check whether an active front passes a Rall-matched branch point without delay (the 1974 lead in RESEARCH §4); check the 1952 squid-axon speeds against the paper; confirm the FitzHugh–Nagumo figure file name. Save to the Drive references and `D:\FH6\dashes\neural_cyber_synapse\research\`. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (`KPR1` to `KPR5`) | Inventory the one-item kit, `common/`, the hero library and the shared LED sprites; send the five `LIBRARY GAP` lines through the coordinator. |
-| 2. Penpot | `penpot-<n>` tools after `gpu-lock take --lane penpot`; `driver-glance-and-motion-audit` (board checks, `DGM15` pre-flight), `automotive-hardware-parity` (`AHP11`) | Page `07 · NeuralCyberSynapse`: the 260 px soma with the gear (cap 210), the symmetric five-level tree over 1300 px with √d level lengths (391.5 to 155.4 px) and the 12.70 → 2.00 px taper, the straight 30 px strip of 16 boutons, speed right of the soma, the rank-4 patch traces or kymograph; 4 cockpit states with the front, plateau and retreat in the motion notes. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (`KPR1`, `KPR4`, `KPR5`, `KPR8`, `KPR9`), then `comfyui-hero-textures` | `neuropil_defocus_4096`: an out-of-focus fluorescent neuropil plate, seamless 4096² greyscale, at 6% luminance or less after tint, depth behind the tree only, never the figure. Raw-material prompts only. |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (`KPR4`, `KPR5`), then `blender-hero-assets` | `synaptic_bouton_30` (off and on, three keys), `soma_body_260` (a thin translucent membrane shell with a lit 1 px rim and a dark interior, three keys), `vesicle_16`. |
-| 5. Direction check | `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (`AHP1`–`AHP7`, `AHP11`), `optical-oled-physics-audit` (`OOP1`–`OOP4`, `OOP11`), `driver-glance-and-motion-audit` (`DGM1`, `DGM2`, `DGM8`, `DGM10`, `DGM15`), `design:design-critique` | Reference set: the benchmark's amplitude and delay maps and the confocal Purkinje image beside the render; the sibling sheet against the finished Sci-Fi dashes. |
-| 6. Build | `rust-best-practices` first, `rust-skills`, `rust-patterns` | The tree computed once at load and drawn as SDF capsules; `config.extra` keys for dark-fibre alpha, neuropil on and brightness, spine detail, and the rank-4 panel (RESEARCH §9 item 8). |
-| 7. Verify | `rust-testing`, `optical-oled-physics-audit` (`OOP9`), `driver-glance-and-motion-audit` (`DGM11`) | Commands below; extreme cars (max rpm under 1,000, a 4,500 rpm diesel, 12,000+ rpm, an EV). |
-| 8. Product page | built by `preview-export` | Read the Penpot page `10 · Configurator` first. |
-| 9. Handover | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | The departures of RESEARCH §9 (neuron type, taper, level lengths, "EEG" renamed, no saltatory beads, palette roles, spike height). |
-| 10. Closing review | step 5 in full, `kit-and-prebuild-reuse-gate` (`KPR1`–`KPR9`), `design:accessibility-review`, `rust-review` with `rust-skills`, then the six-lead panel (`hmi-design-director` with hat 3C, `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`) and `review-panel-checker` ([panel.md](../../../../../.claude/skills/fh6-visual-review/references/panel.md)) | Findings and yes/no only. |
+| Board r7 | `fh6-hmi-design-rules`, `driver-glance-and-motion-audit`, `film-grade-hardware`, `blender-hero-assets`; the `penpot` MCP on one writer after the yes | The look tests are Blender renders put together by `board7.py`. They run on the card, never on the CPU, all variants in one hold. Measure the strobe's box as width by height |
+| Plates | `film-grade-hardware`, `blender-hero-assets` | One scene and one skin: the tables below. The row to Asset check carries FG1 to FG12 |
+| Textures | `kit-and-prebuild-reuse-gate` | No new ComfyUI job: `haze_a` is passed. `soma_membrane_grain` (4096 px, seed 370001) is on main, for the wall if the folds of `mesh.py` do not show |
+| Code | `rust-best-practices`, `instrument-motion` | `mod.rs` and `tree.rs` on the branch; each mover in a file with no `Painter` |
+| Verify | `fh6-visual-review`, `optical-oled-physics-audit` | Held shift and held limiter; the idle tree and haze under the static cap |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3C) | Orchestrator · Sci-Fi runs the panel |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `fh6_kit::shape` and `painter`: SDF capsules for the 31 fibres and 16 boutons, instanced; `common::ribbon` (`PathRibbon`) or polylines in chunks of at most 8 segments for the three 512-point traces (the pilot's long-path lesson).
-- `common::shift` (`ShiftLights`, `RevLimiterStrobe`): the 16-bouton strip, outside-in, strobing on its own clock.
-- `common::hero_gear`: the soma glyph and its gear-change timing.
-- `common::speed` (`TabularSpeed`, hysteresis) and `common::label` (`MicroLabel` in Chakra Petch, `LogoZone`).
-- `fh6_kit::particles`: the fixed-capacity pool for the 12-particle vesicle burst.
-- `fh6_kit::anim` (the `ribbon` spring for the front, `snap` for the retreat cap, `light` for the azimuth), `text` (MSDF Saira, Saira Condensed, Chakra Petch), `palette` and `tokens`, `logo::CarLogo`.
-- Kit file: `soma_membrane_grain` (computed, seed 370001) as an optional modulation inside the soma; a gradient is the fallback.
-- Other kits: `shift_led_32_off` and `_on` (SimInputTrace, SimPitWall) as a stand-in for the bouton caps if the board accepts 32 px. The 2k plates in `assets/scifi/` are references only, not runtime 4K assets.
-- What the kit lacks ([RESEARCH.md](RESEARCH.md) §8): `synaptic_bouton_30`, `soma_body_260`, `neuropil_defocus_4096`, `dendrite_spine_strip` (computed, 4096 × 128) and `vesicle_16`.
+The recipe for the final plates is written as `cell.rs` and goes into `tools/asset-forge/src/recipes/neural_cyber_synapse/` after R0. Its parts are in `D:\FH6\dashes\neural_cyber_synapse\boards\r7_src\`, folder `port`: `grow.py` (tree, roots, axon), `body.py`, `mesh.py` (one skin through OpenVDB, 0.6 px, about six minutes on the CPU), `scene.py` (seven Cycles passes, about eleven minutes on the card), `plates.py` (grade and cut). From the back to the front:
 
-## Assets
+| Part | Material and finish | Light and edge | Status | Check at 1:1 |
+|---|---|---|---|---|
+| Haze | out-of-focus tissue, luma only; plate `haze_a`, seed 370111, 4096 px | none | passed on 2026-12-16; the runtime cut is not in git | no square, beam or streak (r7 of 09:08 shows beams beside the body); darker than the idle tree |
+| Roots | the body's skin drawn out into five roots that fork and thin into black; the rat cell has five | the body's own thin rim | 09:08 render | each fades out, none ends in a cut |
+| Axon | leaves low on the body through a short cone, then keeps one width: no taper, no spines. It splits into the three trace lines | as the roots | 09:08 render | no step where the live lines begin |
+| Cell body | hollow clear glass, wall 6 px in `mesh.py`, opening to 15 px at the trunk, slow folds of 48 to 120 px and fine ones of 12 to 26 px; the 09:32 look test is blown thinner | the wall makes its own rim; softboxes that stand low and behind | 09:32 look test: clean edge, dark inside; keep that wall in the full render | rim closed all round, black behind the gear, no broken glints under it |
+| Threads in the wall | milk glass, from the flanks up into the trunk: the cell's own fibre bundles | lit from the trunk down | 09:32 look test: two loose threads run close beside the numeral | separate threads, none across the gear |
+| Trunk | the body's skin with no join; neck 40 to 50 px, 32 px at the first fork | no ring or step at the neck | 22 px today | not a flask, not a bulb on a wire |
+| Branches, side twigs, spines | clear glass over milk glass: 30 branches, 10 blind twigs, 357 branchlets of at most 2.3 px, 89 spines | a thin rim on both sides at rest | 09:08 render | no beads and no breaks at 3x; the branchlets never read as noise at the glance |
+| Light guide | the milk-glass core of every fibre, 0.36 of its radius today | gives light only, falls off to its edge | 09:08 render: a wire in a tube; the forks show a dark notch of 5 px | the light fills the fibre and runs through each fork |
+| Endings | the bud of `grow.py`; or our thin tip in a small cup, a dark gap of 2 px, and the other cell's bulb (open question 1) | one round glint, never a square one (Lead · Design, 2026-12-16) | 09:08 render: buds | a synapse, not a lamp or a flower |
 
-- **Pre-build kit** ([manifest.json](../../../../../assets/clusters/neural_cyber_synapse/prebuild/manifest.json)): `soma_membrane_grain`, a computed seamless surface (colour, height, normal), 4096² master only: faint fibres and 34 px granules, grey 0.38 to 0.6, for the inside of the 260 px soma.
-- **Recipe:** [neural_cyber_synapse.rs](../../../../../tools/asset-forge/src/recipes/neural_cyber_synapse.rs), registered and empty. Replace the body of its `build`.
-- **Commands:**
-  - `cargo run --release -p asset-forge -- --lane cloud --masters neural_cyber_synapse build --set neural_cyber_synapse`
-  - `cargo run --release -p asset-forge -- --lane cloud prebuild neural_cyber_synapse` (re-makes the kit)
-- **Work the research calls for:** ComfyUI `neuropil_defocus_4096`; Blender `synaptic_bouton_30`, `soma_body_260`, `vesicle_16`; computed `dendrite_spine_strip`. Every asset at 4K, a row in `assets/clusters/neural_cyber_synapse/ASSETS.md`.
-- **Masters:** `D:\FH6\dashes\neural_cyber_synapse\masters\` (`--masters` writes there first); Google Drive `FH6 WheelDash v2 - 4K Masters\neural_cyber_synapse\` is the fallback.
+- **Forks, trunk and light.** In `crown()` of `grow.py` set the four lifts to 1.2, 1.4, 1.3 and 0.9 (today 0.55, 0.30, 0.25 and 0.22) and `r_tip` to 2.5 (today 1.75). Tried on a copy on 2026-12-22, not rendered: the first seven forks go from 82 to 140 down to 55 to 97 degrees, no branches cross, the tree keeps its box, and by the 3/2 law the trunk goes from 23 to 32 px. Then widen the top of the body: the first five values of `BODY_L` and `BODY_R` are 11 to 14 px today; let them run from 16 to 25 px. Set `core` in `scene.py` to 0.6.
+- **Rest plate.** All still parts in one scene at three times the size, 96 samples, keys at -135, -160 and -110 degrees; every runtime pixel averages nine. The recipe's own curve rolls every key off from 0.12 to a ceiling of 0.33. Check it on each key: glints at most 0.35, p95 at most 0.20.
+- **Light plates.** No studio light, only the light of the guides, three groups a pass in red, green and blue (`film-grade-hardware`, step 6): trunk, levels 2 to 5, buds, threads, all branchlets, membrane, strobe piece. Seven of them have a second plate for the white-hot core. Render the odd and the even branches of levels 2 to 5 apart: one more pass, and it is what stops the doubled light below.
 
-## Penpot
+## Motion plan
 
-- Page `07 · NeuralCyberSynapse` in the master file (ID in [PENPOT.md](../../../../../docs/design/PENPOT.md)). Page and board IDs: not recorded (none in `README.md`; no `HANDOVER.md`).
-- Take a copy with `gpu-lock take --lane penpot` and use only that copy's tools. Export every board to `D:\FH6\dashes\neural_cyber_synapse\boards\`.
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Front on the tree | rpm, `idle_rpm`, `shift_rpm` | (rpm - idle) / (0.75 x shift - idle), an equal share for each level; token `ribbon` (0.070 s, ζ 0.9) with the three rules of `instrument-motion`; edge 1 / (1 + e^(x / √2)) | a finished level is its whole light plate; the level in progress is `Shape::Polyline` along each branch, filled with `ImagePaint` of the plate, `BlendMode::Add` | level fill in code, not seen; plates to do |
+| Light behind the edge | how many levels the edge has gone on | falls by e^(-levels / 1.1) to a floor of 0.42, 0.62 near the shift (`board7.py`); the real decay length is 255 µm (RESEARCH.md 4) | one factor a plate | board r7 |
+| Pulse head | throttle | size 0.6 to 1.0; three soft spots 0, 9 and 18 px behind the edge at 1, 0.5 and 0.22; nothing in front | kit `glow` | in code with a 16 px tail |
+| Threads in the body | the front, the shift | 0.30 in build-up, 0.60 near the shift, 1.25 at the shift | their light plate | board r7 |
+| Side branchlets | the shift | dark until the shift, then all at once and steady: the whole cell fires | one light plate | board r7 |
+| Sixteen endings | revs near the shift | eight pairs, outside inward, 75% to 100% of the shift point; the glow runs 20 px down the branch | the buds' plate, one rectangle an ending | in code for r6 |
+| Strobe piece | `on_limiter` | 10 Hz, 3 frames on and 3 off, 1.0 against 0.18, white-hot, 32 px at local (-7, -66); 2 Hz breath with reduced flash | `Strobe::LIMITER` with a `StrobeClock` | board r7; the code strobes all sixteen |
+| Limiter picture | `limiter_held` | trunk and level 2 at 0, level 3 at 0.12, level 4 at 0.55, level 5 at 0.60, endings 0.62, membrane 0.8. On at once, off 0.5 s after the last limiter frame, at once on an upshift | light plates | the kit has it on `claude/limiter-hold` (PR 183) |
+| Gear | gear, the shift | a steady cue at the shift; no pulse on the limiter | `HeroGear` | the code calls the 2 Hz pulse: drop it |
+| Upshift | gear change | the front falls with the rpm; the branches it leaves go to 0.55 of their resting level and are back after 100 ms (in the cell 50 to 100 ms) | strokes along them on the rest plate, `BlendMode::Multiply` | the code dims the light by 45% for 150 ms instead |
+| Drops | gear change | 2 px sparks from the endings, 0.45 s, one burst in 250 ms at most; or none | kit circles | twelve 16 px sprites in code; open question 2 |
+| Traces | throttle, brake, steer | 128 points over 4 s; flat while the input is steady | three 4 px lines | in code |
+| Highlights | lateral G | the shared virtual light | three keys crossfaded | in code |
+| Clutch gap | clutch | the lower rim opens up to 50 degrees | kit arc on r6's ring | in code; r7 has no ring and does not draw it |
 
-## Review commands
+- **Doubled light at the forks.** The kit has no union of strokes. Two branches of one fork overlap for 5 to 32 px when each stroke is 2 x (radius + 9) px wide, and `Add` lights that wedge twice whenever a level begins (computed on `cell7.json`). `board7.py` cuts the light with one mask, so the board does not show it.
+- The lean of 2 px (spec.md) and a start-up of five levels at 150 ms each (RESEARCH.md 3) are not in the code. The R0 request says whether they stay.
 
-Run from the repo root. `gpu-lock` is `"$USERPROFILE/Documents/Dash_Tools/bin/gpu-lock.exe"`; the thread name is `Build NeuralCyberSynapse dash`.
+## Reuse
 
-| Command | Lane |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster NeuralCyberSynapse` (cockpit) | GPU: `gpu-lock run` (local card) |
-| `cargo run --release -p visual-review -- glance` (the gear in the soma at 7:1), `static` (dark fibres and soma rim), `flash mockups/NeuralCyberSynapse/sequence --frames 30-41` (only the boutons), `motion` (idle still, traces flat under constant input), `cvd`, `stretch`, `blind`, `sheet`, `annotate` ([commands.md](../../../../../.claude/skills/fh6-visual-review/references/commands.md)) | no GPU lock; the cargo run takes `--lane build` |
-| `cargo test -p fh6-clusters neural_cyber_synapse` (goldens on lavapipe in WSL, [goldens.md](../../../../../docs/goldens.md)) | `--lane build`; never a card golden |
-| `cargo test -p fh6-clusters --test dash_gates` | `--lane build`, no GPU |
-| `cargo clippy -p fh6-clusters -p asset-forge --all-targets -- -D warnings`; `rustfmt --edition 2021 --check` on this folder and the recipe | `--lane build` (`rustfmt` needs no lock) |
-| Live bench: `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster NeuralCyberSynapse --stats --bench-seconds 60 --bench-out mockups/NeuralCyberSynapse/live_bench.md` with `mock-udp --scenario bmw_m4_cs`, then with `--scenario parked`, and once on a scaffold dash | GPU: `gpu-lock run`; tell TJX first |
+- `tree.rs` on the branch: its type and its tests. The points of r7 replace its arrays; do not write a second tree.
+- `common::HeroGear`, `TabularSpeed`, `ShiftLights` (its latch for the pairs, not its strobe), `VirtualLight`, `LogoZone`.
+- `fit7.py` puts a state into the GT-R's and the Subaru's binnacle at 1:1.
 
-## Who to ask, and the asset gate (2026-12-09)
+## Commands
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
+Run each through its lane (shared rules). `--only neuropil_haze_1440` writes the runtime haze on the CPU, without the card.
 
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+```
+cargo test -p fh6-clusters neural_cyber_synapse
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters neural_cyber_synapse build --set neural_cyber_synapse
+cargo run --release -p preview-export -- --cluster NeuralCyberSynapse --out D:\FH6\dashes\neural_cyber_synapse\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\NeuralCyberSynapse\held_sequence --frames 45-71
+cargo run --release -p visual-review -- diff <limiter lit>.png <limiter dark>.png --delta 12
+```
 
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+## Gaps
+
+- KIT GAP: no mask and no union of strokes, so a level in progress takes two plates.
+- LIBRARY GAP: no glass body with a wall, no lit fibre inside glass, and no round studio light for small beads. The r7 scripts have the first two; put a round or strip light in the recipe for the third.
+- LIBRARY GAP: the highlight curve, `img::cap_highlights` (commit `2e3b1a14`), is not on `main`, so the recipe carries its own.

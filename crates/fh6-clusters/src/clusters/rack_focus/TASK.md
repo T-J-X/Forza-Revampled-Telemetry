@@ -1,78 +1,66 @@
 # RackFocus: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: board
+- Board r6 (2026-12-16) is on hold at Lead · Design for the limiter only: all ten pods flash red, about 16,880 px. Its stage table, hood backing and cockpit over the plate passed. Board r7 is a draft.
+- The dash's chat has been at work again since 2026-12-22. Look test 4 (07:22 UTC) gave plate v2 its form: a lens barrel with ten milled lamp windows and a jewel between lamps 5 and 6, the rev bar milled into struck obsidian, and sunk seats for the tyres, the pedals and the G dot. The r7 draft uses it (08:40, with stand-in lamps; 09:24, the limiter). No R0 request for r7 is on file, so no passed board shows this form.
+- Pushed (`3e70d971`, 08:55 UTC, PR 174, draft): `rack.rs`, `revs.rs`, `tiles.rs` and `barrel.rs` with their tests, and the recipe of plate v2 for the cockpit, the hood and the compact box. `mod.rs` still draws the scaffold. `5be6ac36` (09:23) adds real hardware photos to RESEARCH.md and merges `main`, which brings GitHub's check; it was not pushed at 10:06.
+- The full 2x set of plate v2 (18 scenes) stood 9th in the local lane at 09:29.
+- Also on the branch, not on `main`: three cockpit plates v1, their ledger, the research and the `relief` input of the slab material.
+- Passed: board r5 (Lead · Design, 2026-12-15); the cockpit plates v1 (2026-12-15: Lead · Design stage 4; Asset check, round 2). The plates are under the film bar of 2026-12-21, so plate v2 replaces them.
+- Needs: Penpot and a review, then the 3070, then WSL goldens, then a panel seat. Tests and release tools come from GitHub; only the live bench needs a build slot here.
+- These pages were rewritten on 2026-12-21 from `ad1b3951` and corrected on 2026-12-22 from `8308603c`. The old ones are in `D:\FH6\dashes\rack_focus\archive\pages_2026-12-21\`.
 
-- Status on `main`: ☐ not started; `mod.rs` is the scaffold (`Scaffold::new`).
-- Research: the pre-research [RESEARCH.md](RESEARCH.md) of 2026-11-28; not yet checked by a dash thread.
-- Board, assets, code: none. Recipe registered, empty. No pre-build kit.
-- Goldens: 8 scaffold goldens (cockpit and hood).
-- Thread, branch, pull request: none.
+## Next action
 
-## Audit 2026-12-01
+Finish board r7 from its draft, with every open point of item 1 on it, and ask Lead · Design for its R0 before the queued full set takes the 3070: until then no passed board shows the barrel. The limiter's part of the proof is posted. Still to show: a soft tyre at 3:1 or more, tiles with real values, and the logo on its ring at 1:1.
 
-No findings recorded for this dash (`D:\FH6\audit\2026-12-01\findings.md` has no RackFocus section).
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
-
-## What is left, in order
-
-### 1. Open the thread and keep a before
-Open the thread with `DASH RackFocus`, the task, the rule files and what done looks like; open a draft pull request with the first push. Render the scaffold with `preview-export --cluster RackFocus` and keep `02_mid_cruise` full-frame (cockpit and hood) for the before and after pair.
-- Done when: the introduction is posted, the draft PR is open and the before renders are saved.
+### 1. Board r7: every open point in one round
+Lane: Penpot, a review
+- **Limiter:** 04L and 04Loff in both views and the compact box, ten steady red pods and one white-hot jewel. The draft has it: 34 x 34 px change, 39 x 38 compact, none of them red (posted 09:24 UTC). Its lamp lens is 52 x 28 px, a quarter less light than the settled 58 x 34: pass that here or narrow the lip.
+- **Soft state:** the four tyres filled with their temperature colour, flat discs with no outline, the disc filter 16 px wider than the pedals on each side, both hood wings on the same frame, no part of a soft plane left sharp.
+- **Form of plate v2:** the lens barrel as the top lip, the struck edges and the sunk seats, each next to a real photo, and the passed glass rim as the other choice for the lip. The tiles stay marked only at their corners. A form that is on no board needs Lead · Design's yes before its plate is rendered.
+- **Tiles with real values,** in place of the board note: power in free roam and the lap in an event, as `tiles.rs` has it.
+- **Compact layout:** the 1200 x 540 box, gear at cap 168, speed at 84, anything else that is read at 42.
+- **Logo zone:** the recipe leaves a ring of 206 px at the barrel's right end for the car's brand. The Porsche wordmark is about 14 px high there and 11.6 px on r6: show that it reads at 1:1, or widen the ring.
+Done when: the changed box on the limiter is 42 px at most with its glow and holds no red, a soft tyre stands 3:1 or more from the glass, and Lead · Design says PASS to all six.
 - Done: no
 
-### 2. Check and extend the research (step 1)
-Read RESEARCH.md, the Drive `rack_focus\references\SOURCES.md` and fetch the 12 reference images of §2. Check every point: the S4/i iris at T2, the Cooke Look frames, the rack timing on reference 9 (300 ms out, 500 ms in), the Lucid Gravity Zen and BMW shy-tech references, ISO 15008. Re-derive the maths table of §4 and keep the sibling check of §9. Send the four LIBRARY GAP lines to the coordinator.
-- Done when: RESEARCH.md is updated with each point confirmed or corrected, the reference photos are saved, and the five-golden notes are written.
+### 2. Plate v2, all views in one render job
+Lane: the 3070, a review
+Beside film stills 03 and 06 plate v1 reads flat: scratched slate for polished glass, grey pills for lenses, and no hood at all. Plate v2 answers most of that. The recipe has all three layouts. Before its final render: light on the barrel's round body and on the stone's face, crowned lamp caps, and a blurred gear ring for the pull.
+Done when: both views and the compact parts are rendered from one table, FG1 to FG12 are answered on a posted sheet with the film still, the real photos and our crop at one scale, and Asset check and Lead · Design pass them.
 - Done: no
 
-### 3. Reuse gate (step 1b)
-Run `kit-and-prebuild-reuse-gate` KPR1–KPR5 and write the inventory into RESEARCH.md: `common::shift`, `hero_gear`, `speed`, `tach`, `race`, `tyre_slip`, `gball`, `label`, `type_sets`, `housing.rs`, `review.rs`, the blue-noise tile; decide how plane 2 is blurred (the dash's own quarter-resolution pass, or a kit paint through the coordinator).
-- Done when: the KPR1–KPR5 answers and the blur route are in RESEARCH.md.
+### 3. First build, with the pull and the tiles in it
+Lane: the 3070, a review
+Pods, gear, speed, bar and tiles over the plate, in both views and the compact box, from the four modules that exist. Tests: a 50 mm lens at f/2 focused at 5 m blurs a point at 2.5 m to 0.2525 mm; sigma is a quarter of that disc and 16 / T on plane 2; the ring's step per frame; every threshold and time in the state machine. Laps, tyre data, fuel and slip are decoded but not confirmed in the real game.
+Done when: the tests pass; the renders match r7, sharp and soft, and gear, speed and pods are the same pixels in both; each tile shows a real value or is hidden, and the layout holds without it; the Porsche logo or the name TJX reads at 1:1; the direction check is posted.
 - Done: no
 
-### 4. Penpot board (step 2)
-On `07 · RackFocus`: the cockpit slab (1400×500, implied by the 1 px rim and 18/255 crescent) and the hood slab (1760×400, tiles on the wings); planes 0, 1, 2; four states per view, plus the sharp and racked states and the gear change; SPIN/LOCK/FUEL/LIM/TYRE lamps; the free-roam laps tile; the focus scale or T-stop idea for the space the game cannot fill (RESEARCH.md §5). Check AHP11 and the glance checks. Write the page and board IDs into README.md.
-- Done when: the board exists with four states per view and the signature moment, and its IDs are in README.md; exports are in `D:\FH6\dashes\rack_focus\boards\`.
+### 4. Verify
+Lane: a build slot, the 3070, WSL goldens
+Done when: the held limiter passes the flash audit with only the jewel flashing; the blind read is right with the data sharp and soft; tyre data reads mid-corner; the bench is inside the budget with the blur on; goldens match twice on WSL.
 - Done: no
 
-### 5. ComfyUI texture (step 3)
-Make the obsidian volcanic-glass macro texture, 4096×4096 seamless, on the cloud lane, raw material words only; vet it at 1:1 (KPR8, KPR9).
-- Done when: the master is in `D:\FH6\dashes\rack_focus\masters\` and has an `ASSETS.md` row with recipe, seed, licence and file name.
+### 5. Handover, closing review, panel, merge
+Lane: a review, a panel seat, WSL goldens
+Done when: every closing line is answered, the six-lead panel has run, each confirmed finding is fixed or, if it is no hardware or limiter gap, reported, and `MERGED RackFocus` is posted.
 - Done: no
 
-### 6. Blender hardware (step 4)
-Render the polished obsidian swatch (rim and crescent at the rest key and two G-swing azimuths) and the slim 34 px LED lens pod sprite, off and on, with the hero library in `recipes/rack_focus.rs`.
-- Done when: the passes are in `assets/clusters/rack_focus/` with `ASSETS.md` rows, the masters on the FH6 drive.
-- Done: no
+## While you wait
 
-### 7. First build and direction check (step 5)
-Replace the scaffold with a first build that draws the Blender plate at full strength and the data roughly on top. Post the first-build render, then run the direction check (DC lines, AHP, OOP, DGM, design critique) and post `DIRECTION CHECK RackFocus` with the decision.
-- Done when: the decision and every finding are in the handover draft.
-- Done: no
+- Rewrite the pull in `rack.rs` so that its state is the ring in degrees. Tests: 93 degrees in 0.30 s, under 7 degrees a frame at 60 Hz, sigma 0.7, 2.4 and 8 px at the start, half time and the end, a turn back from any point. GitHub runs them at the next push.
+- Finish the r7 generator before you take a Penpot seat: the row of lamps from the recipe's `Layout`, filled tyres, and disc filters in px (`filterUnits="userSpaceOnUse"`) instead of 10% of the group.
+- Make the disc sheet: `ref_03` and `ref_08` at 3x beside r6's G dot, with the brightness across each. It is the evidence for r7 and for the direction check.
+- Lay the photos that RESEARCH.md names since `fc3f9204` (an S4/i 50 mm barrel, struck obsidian from Lipari) beside our crops at one scale: gate A4 asks for a real photo of each material.
+- Without a render: a test over a whole pull at 60, 120 and 144 Hz that no sharp gear ring moves more than half a tooth in a frame.
+- Start `HANDOVER.md` with the departures from the brief: an iris pull, plane 1 at 2.2 px where the lens gives 4, no scale change, SPIN and LOCK for TC and ABS.
 
-### 8. Build (step 6)
-Finish the `Cluster`: the rack state machine (enter at |G| ≥ 0.85 or brake ≥ 0.35; leave after |G| < 0.5 and brake < 0.35 for 400 ms and at least 1.2 s after entry; impact spikes over 3 g for under 50 ms ignored; reset to sharp on stale or pause), the iris-pull σ (plane 1 at half of plane 2), the learned per-car G threshold, `config.extra` keys for thresholds, depth, dimming and bokeh shape. Allocation-free `update()` and `draw()`.
-- Done when: unit tests assert 0.2525 mm, σ = c/4, σ1 = 4.00 and σ2 = 8.00 px at full rack (2.00 and 4.00 at half), parallax ÷ blur = t/A, breathing 1.0088, and the state machine.
-- Done: no
+## Open questions
 
-### 9. Verify (step 7)
-Run `preview-export` for both views (GPU time under 0.5 ms, blur pass included), goldens on WSL lavapipe twice, parked/dimmed cost, `dash_gates` with the updated matrix row, clippy, rustfmt, the live bench against a scaffold baseline (under 0.3 ms CPU share). Check that plane 2 tiles stay legible when racked.
-- Done when: every number and output is in the handover.
-- Done: no
-
-### 10. Product page and handover (steps 8 and 9)
-Generate `mockups/RackFocus/index.html`; write `HANDOVER.md` with the before and after pair, perf, assets, masters, departures (iris pull, 0.99, 70%, SPIN/LOCK `MODEL`, 13 taps at quarter resolution) and "my calls".
-- Done when: `HANDOVER.md` exists with every section of the template.
-- Done: no
-
-### 11. Closing review, panel and merge (step 10)
-Walk the closing checklist, run the review skills once each and the six-lead panel with the checker (`hmi-design-director` on hat 3B); fix confirmed findings; post `REVIEW PANEL RackFocus`; merge by AGENTS.md rule 16 and post `MERGED RackFocus · <sha>`.
-- Done when: the Done rule holds on `origin/main`.
-- Done: no
-
-## Review loop (2026-12-09)
-
-One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+- **The top lip** (Lead · Design, on r7): the passed glass rim or the chat's lens barrel? The barrel gives the lamps a body and shows the pull on its rings. Against it: the brief says no frame, and at 82 px high and 1,320 px long it has the proportions of a rail; an S4/i is 125 mm long and 110 mm wide. The specialist's view: the barrel, if its round body can be seen at 1:1; if only its edges show, the rim.
+- **The light of filled data when soft** (Lead · Design, on r7): 70% is settled and stays until then. A real pull holds its exposure; without the loss a soft tyre stands 4.6:1 from the glass instead of 3.5:1.

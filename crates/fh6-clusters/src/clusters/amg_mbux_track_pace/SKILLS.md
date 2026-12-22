@@ -1,85 +1,85 @@
-# AmgMbuxTrackPace: skills, tools and reuse
+# AmgMbuxTrackPace: skills, Blender plan and motion plan
 
-[Root SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU lock and build lock rules (section 5); [phase 7 SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md) maps them to the steps.
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md). Photo numbers are the files in the references folder ([AGENTS.md](AGENTS.md), "Where things are").
 
-## By step
+## Skills by step
 
-| Step | Load | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §2 | Read the "Shared AMG MBUX notes" in [amg_mbux_superscreen/RESEARCH.md](../amg_mbux_superscreen/RESEARCH.md) and its [HANDOVER.md](../amg_mbux_superscreen/HANDOVER.md) before searching. Freeze expectations from the manual's three-part legend (RESEARCH.md 1.1). |
-| 1. R&D | web search, built-in browser | Grab frames F1 to F11 from the videos of RESEARCH.md section 2.1, in that order of value: the style at rest, a running lap ahead and behind, the crossings, the G-meter while cornering, the track map, an upshift in manual, a Drag Race run, the red colourway, the switch in, the HUD content and the cabin light. Read the MBUSA supplements (C Sedan p. 36, CLE p. 27). Inspect the five goldens. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1 to KPR5) | Inventory `common::gball`, `hero_gear`, `speed`, `shift`, `signed_bar`, `label`, `housing.rs` (AMG default off), `scrim::Wash`, `fh6_kit::Hysteresis`; `antiglare_matte_grain` from the `SimInputTrace` kit. |
-| 2. Penpot | `penpot` MCP (`gpu-lock --lane penpot`), `driver-glance-and-motion-audit` | Page `07 · AmgMbuxTrackPace`: the three detached parts on OLED black in both views, drawn from the frames; the delta swing ahead and behind; `TRAIL` before a closed lap; hood with the delta bar. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | The dark panel material behind the telemetry part, after F1 shows it (or a computed halftone if F1 shows the gen-2 dotted halftone). |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | The Ø300 G-meter ring and lens, rest key and two G-swing keys, after F1 and F4 fix its form. |
-| 5. First build, direction check | `fh6-visual-review` (DC lines), `cold-reviewer`, `automotive-hardware-parity` (AHP1 to AHP7, AHP11, with the AMG rule), `optical-oled-physics-audit` (OOP1 to OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Frames against render, both orders; `visual-review sheet` beside every finished Supercar dash and every finished AMG dash. |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | Fixed lap buffers (two of 4,096 (x, z, t) samples), Douglas-Peucker to 240 points at lap close in fixed scratch arrays, nothing allocates. |
-| 7. Verify | `rust-testing`, `visual-review` | The timing tests of RESEARCH.md section 4; goldens on lavapipe in WSL for both views ([goldens.md](../../../../../docs/goldens.md)). |
-| 8. Product page | `preview-export` | `mockups/AmgMbuxTrackPace/index.html` under the dash's default red palette; read the Penpot page `10 · Configurator` first. |
-| 9. Handover | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | Each drop and its replacement; the check C status of position and lap fields. |
-| 10. Closing review | all four audit skills, `design:design-critique`, `design:accessibility-review`, `rust-review` with `rust-skills`, the six-lead panel ([panel.md](../../../../../.claude/skills/fh6-visual-review/references/panel.md)) | The 3B seat of `hmi-design-director`; the research seat checks every part against the frames. |
+| Board v3.3 | `fh6-hmi-design-rules`, `automotive-hardware-parity`, the `penpot` MCP on one writer | Everything in item 1 of [TASK.md](TASK.md) at once. Measure with `visual-review glance`, `static` and `probe` before you ask |
+| Textures | `comfyui-hero-textures` | Floor glass and map glass. The recipe is written; nothing has been made |
+| Plates | `film-grade-hardware`, `blender-hero-assets` | The table below in one Blender job. This dash is glass, so depth comes from edges and reflections |
+| Code | `rust-best-practices`, `instrument-motion`, `kit-and-prebuild-reuse-gate` | `mod.rs` is a scaffold today. The G scale, the timers and the trail go in files without a `Painter`, each with its tests |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Every view; build-up stages 1 and 2 without colour |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3B) | Run by orch-supercar |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `common::gball` (GBall: rings, `gBall` spring T 0.168 s, ζ 0.9): the G-meter's dot; the maxima as held ticks.
-- `common::hero_gear`: the gear with the `HeroGear` 1.12 → 1.0 entry and the yellow `M` tag.
-- `common::speed`: tabular speed with 0.6 hysteresis.
-- `common::shift`: the 12-cell upshift bar, outside-in, strobing on the strip's own clock.
-- `common::signed_bar`: the hood view's delta bar.
-- `common::label` (LogoZone): the driven car's logo or the custom name; no AMG mark.
-- `housing.rs`: `housing::default_for` off for the AMG dashes; `bezel::over_clear` for anything translucent.
-- `fh6_kit::scrim::Wash`: the binnacle wash; it takes only the palette primary today, so the delta lean needs a kit hook (shared code, through the coordinator).
-- `fh6_kit::Hysteresis`: the shown tenth of the delta (0.05 s).
-- `assets/clusters/sim_input_trace/prebuild/` `antiglare_matte_grain`: a screen face behind the telemetry part, if the board puts one there.
-- LIBRARY GAP lines from RESEARCH.md section 8: the G-meter ring and lens (Blender), the dark panel material (ComfyUI or computed), a 128² blue-noise tile unless the shared `assets/glass/blue_noise_128.png` serves.
+Recipe `tools/asset-forge/src/recipes/amg_mbux_track_pace.rs` on the branch: 192 samples, three light keys at -125, -90 and -55 degrees, 2 px per screen px, clear film. "Written" means that the part is in the recipe. The parts stand in the order of their layers, the lowest first.
 
-## Assets
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Road slab, one for each view | one sheet of smoked glass with four lanes a side, three rev cells to a lane, and a middle strip under the pill; dots printed on its back face, front face cut square | 0.20 at the front edge, a hundredth of it at the far end; each groove is 6 % of a lane wide, 5 px at the front, dark between two bright edges; the front face is 4 px high with a bright line on top (photo 12) | ComfyUI `amg_tp_floor_glass`, seed 22161, restyle of a computed dot screen at denoise 0.35; dots about 6 px apart at the front edge (the photo's 26 to a lane would be 3 px apart on ours) | the texture is written; the slab is not in the recipe | the dots shrink toward the far end and lie under a glossy face; the front face shows |
+| Glass walls | clear sapphire wedge, 7 px thick at its frame, 100 px wide toward the road | two thin edges 13 px apart with a dark band between; bevel 1.2 px; the glow falls to a third in 67 px toward the road (photo 12) | none | written, but 70 px wide and on the G-meter's side; the right wall is the mirror of the left | thickness you can see, beside photo 12 |
+| Map face | dark smoked glass with faint polish haze | one soft sheen | ComfyUI `amg_tp_map_glass`, seed 22162 | written | glass at 3x, no pattern |
+| Dome seat | polished dark metal ring, radius 102, with a fine bright inner lip at 97 | a thin line of light that breaks round the ring | none | written in one file with the dome: split it off | the ring stands above the face, with a contact shadow |
+| G-meter dome | clear sapphire (index 1.768), radius 100, rise 0.22 of the radius, on a flat base | each strip shows near the rim and once more, smaller, in the flat base; a bright refracted edge on the far side | none | written as an open shell without a base | a lens over the face, not a painted crescent |
 
-- Pre-build kit: none (PREBUILD.md: it waits for its frame grabs).
-- Recipe: [`recipes/amg_mbux_track_pace.rs`](../../../../../tools/asset-forge/src/recipes/amg_mbux_track_pace.rs), registered and empty.
-- Commands: `cargo run --release -p asset-forge -- --lane cloud --masters amg_mbux_track_pace build --set amg_mbux_track_pace` through `gpu-lock run --lane cloud`; `asset-forge cloud down` after the batch ([cloud-gpu.md](../../../../../docs/cloud-gpu.md)). There is no kit to `prebuild` until the frames exist.
-- ComfyUI: the dark panel material, 4096² seamless, raw material words only. Blender: the G-meter ring and lens at three light azimuths.
-- Masters go to `D:\FH6\dashes\amg_mbux_track_pace\masters\`; the Google Drive folder is the fallback.
+The G-meter's face under the dome is the kit's: 120 radial lines, 3 degrees apart, from the 0.5 g ring to the rim, lit from below (photo 12: 0.07 at the foot, under 0.01 at the sides). The board has 60 bent lines and an even light.
 
-## Penpot
+Before the render, in the recipe:
+- **Save glass as light, not with alpha.** With the clear film, sapphire has an alpha of about 0.08 face on (Fresnel at index 1.768 is 7.7 %). A PNG with straight alpha cuts every glint there to that value, however strong the lamp (computed, not rendered yet). That gives the painted grey crescent. Render the glass alone over a black card as RGB and draw it with `BlendMode::Add`. Render the seat alone with alpha and draw it first. `mat_led` in `hero/bpy.rs` notes the same loss.
+- **Bake the road's perspective** with `persp_cam` (`recipes/mod.rs`), and test that the slab's four corners land within 1 px of the board's. Then the kit needs no perspective quad.
+- It measures no brightness. Add the static caps (p95 at most 0.20, highlights at most 0.35) on every light key, with the knee that MclarenSlimDisplay's recipe has (`knee_static`, commit `33e18007`).
+- It lights the glass with one square lamp and a dim studio. Clear glass shows only what it mirrors: add long soft strips that end on the part, and give the seat its real metal's colour with the exposure lowered.
 
-- Page `07 · AmgMbuxTrackPace` in the master file (see [PENPOT.md](../../../../../docs/design/PENPOT.md)).
-- Page and board IDs: not recorded (no board yet).
-- Export boards at 3840 × 2160 to `D:\FH6\dashes\amg_mbux_track_pace\boards\`.
+## Motion plan
 
-## Review commands
+There is no code. Every row is a proposal; the springs are named in `data/design_tokens.json`. "Guess" marks a constant that no source gives.
 
-Run from the repo root. `VR="cargo run --release -p visual-review --"`; the commands are in [commands.md](../../../../../.claude/skills/fh6-visual-review/references/commands.md). Every view: cockpit and hood.
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| G dot | `gball::felt_force` of `g_lat` and `g_long` | up under braking, away from the turn; r = R x (g / 1.5)^0.75, stopped at the rim; `Signals` already smooths 60 ms, so add no spring (`instrument-motion` section 1) | kit, under the dome | proposal |
+| Held maxima | the same, for each axis | a peak counts after 150 ms (guess); white until the first peak, then red and held with no fade; reset on a car change | figure and red mark, on the dot's scale | proposal |
+| Horizon cells | `rpm` against `shift_rpm` | on at the crossing frame, off 120 rpm lower | kit cells; their light runs down the lane on the same frame | proposal |
+| Shift state | `shift_rpm`, off with `no_shift_cue` | exact frame, no spring | kit | proposal |
+| Centre pill | `on_limiter` | 10 Hz, 3 frames on and 3 off; with reduced flash a 2 Hz breath, 40% deep | kit | proposal |
+| Road sheen | distance from `speed` | the lanes run along the road, so they stand still; one soft band travels with the distance driven and stops with the car (guess: no video of the real road was timed) | kit band over the slab | proposal |
+| Road rails | a timed lap, the delta | on the timers only a short piece at the far end is lit (photos 12 and 13, parked); on a running lap the whole rail is white (photos 04 and 09) and leans to `go` or `warning` with the delta on a ramp of 0.5 s (guess), never a flash | kit lines with a low glow | proposal, new on v3.3 |
+| Predicted line | `steer`, `speed` | `default` spring on the curvature | kit ribbon | proposal |
+| Gear | `gear` | whole on its first frame, 24 px out at 1.12 scale, then `fast` (0.168 s) | `common::hero_gear` | proposal |
+| Gear's image on the road | the gear's own value, same frame | starts a fifth of the numeral's height under its foot and is gone within 0.4 of it (figure 01, photo 04) | a copy flipped with `Painter::transform`; test it first | proposal, new on v3.3 |
+| Lap time | `current_lap` | one decimal, changed on the tenth's own edge | text | proposal |
+| Delta | lap time at the same place on the reference | new value at 10 Hz, the logger's rate (RESEARCH 1.5), held by `Hysteresis` 0.05 s; zero keeps the last sign | text and arrow | proposal |
+| Finished lap | the line | `common::lap` holds it for 5 s, the brief says 2 s; neither comes from the real car | text | open question |
+| Timers | packet timestamp, `wrapping_sub` | crossings interpolated between packets | text | proposal |
+| Trail | `g_lat`, `speed` | heading rate 9.81 x `g_lat` / speed (MoTeC manual), held under 3 m/s; in a drift use the G across the direction of travel, not across the car; then one step of speed x dt | kit polyline, at most 240 points | proposal |
+| Light on the glass | `g_lat` | -135 degrees and up to 25 more at 1.5 g, critically damped over 0.150 s | dome and wall plates, cross-fade of the three keys | proposal |
 
-| Command | Lane |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster AmgMbuxTrackPace` (cockpit and hood) | build it under `--lane build`, run it under `gpu.lock` |
-| `$VR tiles` on `02_mid_cruise_cockpit.png` and `hood_02_mid_cruise.png` | none |
-| `$VR glance` on each state, `--anchor cockpit` and `--anchor hood` (zones from the `Geom` tables) | none |
-| `$VR flash mockups/AmgMbuxTrackPace/sequence --frames 30-41` (only the upshift bar may flash) | none |
-| `$VR cvd mockups/AmgMbuxTrackPace/04_drift_braking.png` (delta by sign and arrow) | none |
-| `$VR static` over the four states and `sequence`, then over the four hood states | none |
-| `$VR sheet` with the frame grabs (`real|render`) and beside every finished AMG dash | none |
-| `cargo test -p fh6-clusters amg_mbux_track_pace` (twice, no golden rewrite) | build lane, then `gpu.lock` (it renders) |
-| `FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters amg_mbux_track_pace` | lavapipe in WSL only |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane (no GPU) |
-| `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster AmgMbuxTrackPace --stats --bench-seconds 60 --bench-out mockups/AmgMbuxTrackPace/live_bench.md` with `mock-udp` streaming | `gpu.lock`; tell TJX first |
+## Reuse
 
-## Who to ask, and the asset gate (2026-12-09)
+- `common::gball`: take `felt_force` only. Its `GBall` has a straight scale and no held maxima.
+- `common::lap`: `LapTracker` compares by distance in 8 m steps; `lap_text` takes the number of decimals. `gap_text` prints hundredths and drops the sign at zero, so write the delta with `common::race::format_fixed` and your own held sign.
+- `common::hero_gear`, `common::speed`, `common::label::logo_zone`.
+- The map: two fixed buffers of 4,096 points, thinned to 240 points when a lap closes. No allocation in a frame.
+- `fh6_kit::OpticalGlass` can draw a live lens; compare its cost with the baked dome first.
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
+## Commands
 
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+Run each cargo line through its lane (shared rules). `visual-review` needs none.
 
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+```
+visual-review probe <render.png> --region X,Y,W,H
+visual-review glance <render.png> --anchor cockpit --zone gear:X,Y,W,H:7
+cargo test -p fh6-clusters amg_mbux_track_pace
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters amg_mbux_track_pace build --set amg_mbux_track_pace --only textures
+cargo run --release -p asset-forge -- --masters amg_mbux_track_pace build --set amg_mbux_track_pace --only blender
+cargo run --release -p preview-export -- --cluster AmgMbuxTrackPace --out D:\FH6\dashes\amg_mbux_track_pace\renders\<date>_<label>
+```
+
+## Gaps
+
+- The kit draws images in upright boxes only. The road's plate carries its own perspective, so nothing shared is asked for.
+- `scrim::Wash` takes only the palette's primary colour, so the wash cannot turn green or red with the delta. The road's rails do that work instead.
+- `common::lap` cannot compare two laps by place. Every dash with a live delta shares that error.

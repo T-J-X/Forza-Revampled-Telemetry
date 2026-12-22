@@ -9,7 +9,7 @@
 )]
 
 use fh6_clusters::review::{DriveContext, Driver, ReviewState};
-use fh6_core::AppConfig;
+use fh6_core::{AppConfig, LimiterStyle};
 use fh6_gpu::{AdapterSummary, GpuContext};
 use fh6_kit::cluster::ClusterEntry;
 use fh6_kit::testing::{compare, Offscreen, RgbaImage, Tolerance, OFFSCREEN_FORMAT};
@@ -152,7 +152,7 @@ impl Gpu {
             fonts: self.kit.font_choice(None),
             logo: &logo,
             view,
-            reduced_flash: false,
+            limiter_style: LimiterStyle::Strobe,
         };
         settle(&mut Driver::new(), cluster.as_mut(), &ctx);
         let img = self.render(&layout, |p, l| cluster.draw(p, l));

@@ -1,55 +1,89 @@
-# CymaticResonanceField: skills, tools and reuse
+# CymaticResonanceField: skills, Blender plan and motion plan
 
-The root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU and build lock rules (section 5); the phase list is [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md). R is the plate's radius: 560 px in the cockpit, 500 px in the hood.
 
-## By step
+## Skills by step
 
-| Step ([CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md)) | Load | What it means for CymaticResonanceField |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) | Read the branch's `HANDOVER.md` work log first: it names the next commands. |
-| 1. R&D | web search, built-in browser | Done on the branch (`RESEARCH.md` §11 to §18: Grabec and Devauchelle hop model sourced, Leissa table re-solved, per-car charts, five-golden notes, siblings, reuse gate). Open leads: the Leissa annular value (§4.6) and a measured sand settling time (§11, R3). |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (`KPR1`–`KPR5`) | Done (§17). Re-walk `KPR4` before assets: §17 planned one bespoke ComfyUI texture, the recipe now says none (see TASK.md). |
-| 2. Penpot | `penpot` MCP through a writer copy (`gpu-lock take --lane penpot`), `driver-glance-and-motion-audit` | Eight boards exist. Record their IDs in `README.md` and `HANDOVER.md`; settle the tilt (72°/78° in §18, 76°/80° on the boards). Check hood legibility of spokes at the steep tilt (§9 item 8). |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (`KPR8`, `KPR9`), `comfyui-hero-textures` | §8 and §17 name two candidates: a lapped black-anodised aluminium surface for the plate, or a quartz-sand grain macro for per-grain sparkle (never placing a grain). Raw-material prompts only. |
-| 4. Blender | `blender-hero-assets` | The recipe renders the plate (lapped top, polished chamfer, bead-blasted wall), the centre nut and one tine sprite, each at the rest key and the ±25° swing, ortho at 2 px per 4K px. |
-| 5. First build and direction check | `fh6-visual-review` (DC lines), `cold-reviewer` once, `automotive-hardware-parity`, `optical-oled-physics-audit`, `driver-glance-and-motion-audit` (DC lines), `design:design-critique`, the six-lead panel | Freeze expectations first: the benchmark features B1 to B6 of `RESEARCH.md` §1, the nine modes, the key frames (throw at frame 42). Both views. |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-testing` | `plate.rs` (free-plate modes, `mode_for`, `step_mode`), `sand.rs` (Grabec walk at load), `mod.rs`. |
-| 7. Verify | `rust-testing`, `optical-oled-physics-audit` (`OOP9`), `driver-glance-and-motion-audit` (`DGM11`, `DGM12`, `DGM14`) | Load time of the sand images (§13 estimates under 0.3 s), memory across cockpit ↔ hood switches, the diesel's narrowest band (226 rpm) against hysteresis. |
-| 8 to 10 | as CLUSTER_PROMPT.md; the panel seats `hmi-design-director` (hat 3C), `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`, `review-panel-checker` | Findings and yes/no only. |
+| Plates | `film-grade-hardware`, `blender-hero-assets` | The table below. Two light groups per view, balanced on the CPU |
+| Board r1.3 | `penpot-uiux-design`, `fh6-hmi-design-rules`, `fh6-visual-review` | Every visible change since r1.2 on one board (`TASK.md` item 2) |
+| Sand macro | `comfyui-hero-textures` | Done: candidate b, seed 280202. Optional: divide by a 128 px blur, its top half is 7% brighter |
+| Code | `rust-best-practices`, `instrument-motion` | `lip.rs`, `plate.rs`, `sand.rs`, `mod.rs`. Write each mover's test before you draw it |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Glance on the sand itself; held shift against held limiter; mapping on the diesel, V12, rotary and EV of `RESEARCH.md` section 14 |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3C) | Run by orch-psychedelic |
 
-## Reuse from the kit and common/
+## Blender plan
 
-From `RESEARCH.md` §13 and §17 (branch):
-- Sand: settled sector images built at load (`Images::upload_mips`), drawn with `Painter::image` under one affine per copy, crossfaded with `BlendMode::Add`. Not live instances: `fh6_kit::scene::MAX_INSTANCES` is 16,384 and `Cluster::update` has no encoder.
-- Throw spray: about 600 `Shape::circle` grains from a fixed pool (the dash's own, for a byte-stable sequence, rather than `particles::Emitter`).
-- `anim::Spring` (`ribbon`, `light`), `anim::Hysteresis`, `anim::StrobeClock`; `pool.rs` dimming pads; `optics::chladni_square` as the procedural fallback figure the brief keeps.
-- `common::HeroGear`, `common::speed::TabularSpeed`, `common::label::{logo_zone, micro_label}`, `common::glass_plate::dimming_pad`, `common::ribbon::PathRibbon` (the near-rim tach in chunks of at most 8 segments), `common::VirtualLight`, `common::ShiftLights` (thresholds and strobe; the tines drawn with the dash's geometry).
-- No housing (`housing.rs`: a lab plate on black). `review.rs` states and `sequence_frame`.
-- Shared prebuilds (§8): `kinetic_liquid_metal` `chrome_matcap` and `chrome_fresnel` for the centre nut, optional.
-- LIBRARY GAP (pre-research §8): a black-chrome or black-anodised plate swatch at 4096²; tuning-fork tine sprites at three keys; a 128² blue-noise tile computed on the CPU; a seamless 4096² quartz-sand grain macro texture (ComfyUI). The branch's recipe covers the plate and the tine itself.
+Recipe `tools/asset-forge/src/recipes/cymatic_resonance_field.rs`; the version that made the plates is only in the worktree. Cycles, 192 samples, tilted orthographic camera (`Frame::ortho_tilt`) at 2 px per 4K px, 16-bit masters. The parts stand in the order of their layers, the lowest first; 1 px is 0.50 mm.
 
-## Assets
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Plate wall | aluminium, 8 px (4 mm), bead-blasted, anodised black | shows only through the front glass; light enough to stand off the gap | bead | rendered; lost behind the lip | a dark grey band under the chamfer, in front |
+| Rim chamfer | bare aluminium, 45°, 6 px, polished at .15 | in front it mirrors what stands 76° up on the driver's side, where the rig has no lamp: give it a box (step 2). It gleams on the light's side and goes dark opposite, brightest at least 7 times the darkest | none | rendered; hardly shows | one bright line inside the glass |
+| Plate face | black anodised aluminium, lapped in rings (`mat::spun`, roughness .30) | a faint fan of sheen round the nut, inside 0.55 R; the sand's ring stays dark; the same exposure in all three keys | rings, no image | rendered; the -160° and -110° keys go silver | black metal in every key; linear luminance at most .004 (median) and .013 (p95) from 0.60 to 0.97 R, .05 (p95) inside 0.55 R |
+| Air gap | 6 px of nothing between rim and lip | black | none | modelled | an unbroken dark line, at 3 and 9 o'clock too |
+| Glass lip | smoked glass 4 px thick, 16 px high on screen (13 in the hood); top edge ground and fire-polished | a thin bright top edge all round; the cells sit behind its face | none | rendered; reads as black plastic with broken blotches at the upper left | you see the plate's wall and chamfer through it; the top line does not break |
+| Washer | polished steel, 14 to 34 px radius, 2 px high | contact shadow on the plate | none | rendered | a part of its own under the nut |
+| Centre nut and cap | knurled steel body, 52 px across, polished top; domed chrome cap | one named reflection on the cap | none | rendered; reads as real metal | knurls distinct, no sand drawn over it |
+| Sand | dry quartz, each grain its own brightness and glint | grains on the key's side slightly brighter; a 1 to 2 px dark contact on the plate | sand macro b, 896 px, passed Asset check 2026-12-16 | file committed; the code does not read it | round grains at least 2 px high, not dashes and not an outline |
 
-- Pre-build kit: none. `PREBUILD.md` says the rim is an optional profile strip and the brief's analytic bevel is the default. A `prebuild-worktree\` folder on `D:\FH6\dashes\cymatic_resonance_field\masters\` holds a prebuild sheet, sand-grain computed maps and an anodised chassis swatch; check where it came from before using it.
-- Recipe: [`tools/asset-forge/src/recipes/cymatic_resonance_field.rs`](../../../../../tools/asset-forge/src/recipes/cymatic_resonance_field.rs), empty on `main`; on the branch (400 lines) the plate, centre nut and tine through the hero library, no ComfyUI texture, not rendered yet.
-- Build: `cargo run --release -p asset-forge -- --lane cloud --masters cymatic_resonance_field build --set cymatic_resonance_field` under `gpu-lock run --lane cloud`; then `cloud down` and `cloud spend`. `prebuild cymatic_resonance_field` does not apply (no kit).
-- The CLUSTER_PROMPT asset rules need at least one bespoke ComfyUI asset and one bespoke Blender asset, visibly used.
-- Masters go to `D:\FH6\dashes\cymatic_resonance_field\masters\` (Google Drive `FH6 WheelDash v2 - 4K Masters\cymatic_resonance_field\` is the fallback); git keeps the compressed runtime files in `assets/clusters/cymatic_resonance_field/` with their own `ASSETS.md`.
+Sand positions are always the model's, never a texture's.
 
-## Penpot
+**Light it once, balance it on the CPU** (measured on the masters, computed from `hero/rig.rs`, 2026-12-22):
 
-- Page `07 · CymaticResonanceField` (`42d77dd3-2dcc-80ca-8009-04e31f0e5578`) in the master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`; see [docs/design/PENPOT.md](../../../../../docs/design/PENPOT.md).
-- Board IDs: not recorded (the branch's `HANDOVER.md` names "8 state boards (cockpit and hood × 01–04)"; `README.md` still has the scaffold text).
-- Export boards to `D:\FH6\dashes\cymatic_resonance_field\boards\` (empty on 2026-12-01).
+1. `Scene::swing` turns every lamp and the studio image with the key, so the recipe cannot lower two keys alone. On -160° the strip `kick` comes 25° beside the plate's mirror line: alone it gives a p95 of 1.2. No lamp gives a median over .01 there, so the silver over the whole face is the studio image. On -110° the key itself is mirrored.
+2. Render two scenes per view with `passes.swing` off. The studio: `sky`, `sky2`, `rim`, `kick` and `hdri_rot` at their rest places, and one soft box more for the front chamfer: azimuth 90°, 76° up, 1.6 x 1.6, power .14 x `RIG_POWER`. The rig leaves that chamfer at .003 and a stronger sky does not reach it; the box lifts it to .2 to .8 from 75° to 105°, a gleam 290 px long, and adds .001 to the sand's ring (computed). The keys: all three at once, pure red, green and blue by `Light::tint`, with `hdri` 0. The metals are near neutral, so each channel holds one key; take their tint back from the studio scene. The Bugatti recipe parts its lamps the same way (`digital_scene`, commit `ec65a6fa`).
+3. Compose the three runtime plates in linear light in the recipe. Nut, chamfer and lip take both groups in full. On the face each group gets a weight per key that changes softly with the radius, solved from the limits in the table. Inside 0.55 R the rest key has .045 (cockpit) and .056 (hood) today: match the two swing keys to it. The studio needs a weight too, because alone it gives the ring a p95 of .018 in the cockpit. Then `img::cap_highlights` with knee .20 and cap .35. Let the recipe measure the face and stop above a limit. A missed limit then costs a minute of CPU, not a render.
+4. Lip: `SMOKE` of .16 to .19 lets less than a fifth of the light through one wall. Start at .45 and pick from three values on a 1024 px crop of the front rim. Build it with `Part::lathe` and a `Profile::round` of 2 px on top. The blotches are the square ends of soft boxes in a mirror-smooth wall: give the lip nine soft lamps 30° up, power .08 x `RIG_POWER`, one every 30° without the three behind the far rim, which the face mirrors (together p95 .002 on the sand's ring, computed).
 
-## Review commands
+## Motion plan
 
-| Command | Lock |
-|---|---|
-| `cargo test -p fh6-clusters --lib cymatic` and `cargo test -p asset-forge cymatic` | build lane (`gpu-lock run --lane build`) |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane, no GPU |
-| `cargo run --release -p preview-export -- --cluster CymaticResonanceField` (cockpit and hood, 4 states each, 60-frame sequence) | local GPU (`gpu.lock` through `gpu-lock run`) |
-| `cargo run --release -p visual-review -- flash mockups/CymaticResonanceField/sequence --frames 30-41`, and `glance` (both views, with `--anchor cockpit` and `--anchor hood`), `motion` (idle must settle), `static`, `stretch`, `cvd`, `blind`, `sheet` (beside the Psychedelic siblings), `diff`, `probe` as in [commands.md](../../../../../.claude/skills/fh6-visual-review/references/commands.md) | none (CPU) |
-| `FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters cymatic_resonance_field`, then twice without it | WSL lavapipe only ([docs/goldens.md](../../../../../docs/goldens.md)) |
-| `cargo run --release -p preview-export -- --osd` | local GPU |
-| Live bench: `cargo run --release -p mock-udp -- --scenario bmw_m4_cs --port 8000 --duration 120 --rate-hz 60` with `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster CymaticResonanceField --stats --bench-seconds 60 --bench-out mockups/CymaticResonanceField/live_bench.md`, a scaffold baseline, and `--scenario parked` | local GPU; tell TJX first |
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Lip cells | rpm over idle to limiter; `limiter_held` | up at once; down by decay, 25 ms; snap to the target under 1e-4; half their light while the limiter is held | kit polygons | built, to fix: `animating()` asks whether the level is between 0 and 1, so it stays true at any steady rpm. Compare the level with its target |
+| Ring light on the face | the lit cells of the far arm | no motion of its own: the cell's level times .27 (cockpit) or .39 (hood) at the far rim, gone 24 px nearer; at most .03 where sand lies | kit gradient, clipped to the face | proposal, board r1.3 |
+| Shift ring | `shift_rpm`, `no_shift_cue` | steady, released 120 rpm lower | kit, shift token | built in the pale `shift_lamp`; the board wants the saturated token |
+| Limiter jewel | `on_limiter` | 10 Hz, lit on frame 1; 2 Hz breath with reduced flash | kit, 28 px, no bloom | to build; the code strobes the whole ring, the worktree 4 cells an arm |
+| Sand warmth | `limiter_held` (PR 183) | linear, 0.25 s each way, 80% toward shift at equal luminance | tint | built on `on_limiter`: change it |
+| Mode change | rpm band, 120 rpm hysteresis | 0.3 s. Proposal: old figure out over the first 0.12 s, new one in after it, so that two never stand at half light | two images | built as one cross-fade |
+| Throw | `gear` | a grain leaves at the plate's own speed: height 34 px × W², time 0.12 s × \|W\|, W the new mode at its place; a grain on a new nodal line stays | circles, a pool of 600 | built with one height for all; lands on the old mode, because the rpm has not dropped yet on that frame |
+| Landing | the throw | two hops, 8 px in 0.06 s, then 2 px in 0.03 s, none past rest: restitution 0.5, a guess. 2 mm glass balls on brass give [0.76 to 0.80](https://pmc.ncbi.nlm.nih.gov/articles/PMC7079616/); for sand on aluminium no value was found | the same pool | proposal |
+| Figure angle | `g_lat`, latched | 20° at 1 g, in steps of 10° once the maps are baked upright | one map per step | built as one affine |
+| Light on the plate | `g_lat` | `VirtualLight`: 25° at 1.5 g, 0.150 s, critically damped | cross-fade of three keys | built, waits for the plates |
+| Gear, speed | `gear`, `speed` | `HeroGear`; hysteresis 0.6 | kit | built |
+
+At idle nothing moves. A rebuilt or re-shown dash snaps: no throw is replayed.
+
+**How a figure settles** (`settle()` in `sand.rs`, simulated 2026-12-22 with its own walk and 14,000 grains):
+
+1. **Drive.** A line of width w needs Γ = 2 ÷ (w × the slope of W across it). Take w = 0.028 R; at 0.015 R the figures with rings and spokes, (1,1), (2,1) and (2,2), read only 2.2 to 2.6:1. (2,0) 36, (3,0) 24, (4,0) 18, (5,0) 14, (6,0) 12; (0,1) 31, (0,2) 26, (1,1) 73, (2,1) 36, (2,2) 46. The drive stays fixed while the figure forms; the grains then lie densest on the line itself, not at its edges.
+2. **Sow** only where the plate throws, outside the radius at which Γ|W| reaches 1: (2,0) 0.15 R, (3,0) 0.29, (4,0) 0.40, (5,0) 0.48, (6,0) 0.55; ring figures everywhere.
+3. **Sow again** each grain that stops more than 0.027 R off its nodal line. At most three rounds leave under 3% off it.
+4. **Splat upright:** tilt the position, keep the dot round (σ about 0.85 px), at 1:1 in screen px. On a plate at .004 the lines then read 3.0:1 ((1,1)) to 3.9:1 ((2,0)) at the glance, as a median; the hood is within .2 of that. (2,2) needs 28,000 grains for 3.0:1 and has 2.6 with 14,000. The weakest quarter of a figure, the front and back of a ring or the inner end of a spoke, reads 2.2:1 or more.
+
+## Reuse
+
+- `common::HeroGear`, `TabularSpeed`, `VirtualLight`; `fh6_kit::StrobeClock` for the jewel; the kit's logo code.
+- Live grains are ruled out by the kit's instance limit (`RESEARCH.md` section 13): the sand is baked at load, one image per figure. Upright grains need one per view and angle step too: 84 MB of RGBA8 for five steps, 52 MB for three, against 29 MB today. Time the load, then choose.
+- `D:\FH6\dashes\cymatic_resonance_field\masters\prebuild-worktree\` holds an older anodised swatch and grain maps; origin not recorded, so do not ship them.
+
+## Commands
+
+Run each through its lane (shared rules). Boxes on the sand's ring for `probe`: 140,314,360,100 and 1040,106,280,90 on the cockpit master, 131,219,322,80 on the hood's.
+
+```
+cargo test -p fh6-clusters cymatic
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters cymatic_resonance_field build --set cymatic_resonance_field
+cargo run --release -p preview-export -- --cluster CymaticResonanceField --out D:\FH6\dashes\cymatic_resonance_field\renders\<date>_<label>
+cargo run --release -p visual-review -- probe <plate.png> --straight --region X,Y,W,H
+cargo run --release -p visual-review -- flash <render folder>\CymaticResonanceField\held_sequence --frames 45-71
+```
+
+## Gaps
+
+- Shared hero library: the tilted orthographic camera (`Frame::ortho_tilt`, `hero/frame.rs` and `hero/bpy.rs`) is only in the worktree. No light groups, and no lamp that stands still while the key swings. `Rig::hero` is made for a camera straight above: its `rim` (14° up) and `kick` (18°) stand where a plate tilted 76° to 80° mirrors.
+- No highlight knee in the library on `main`: `img::cap_highlights` is in commit 2e3b1a14.
+- Kit: no image can be made after load, because `upload_rgba8` needs the device and `update` gets none.
+- `RESEARCH.md` has no section "Housing in the wheel delete"; its section 17 says the plate floats on black.

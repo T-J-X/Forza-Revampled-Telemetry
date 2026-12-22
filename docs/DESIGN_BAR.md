@@ -16,6 +16,7 @@ Before drawing a single shape in Penpot (Step 2) or running any asset job, every
    - **`RetroCyber`** (`tests/golden/images/RetroCyber_01_idle.png` .. `04_drift_braking.png` and `RetroCyber_hood_01_idle.png` .. `04_drift_braking.png`) — authentic period VFD hardware cavity, phosphor emission, scanlines, filament wires.
 2. **Its own reference packet**: `RESEARCH.md` and Drive `<snake_name>/references/` (`G:\My Drive\FH6 WheelDash v2 - 4K Masters\<snake_name>\references\SOURCES.md` and every reference photo beside it).
 3. **Reuse inventory (`kit-and-prebuild-reuse-gate`)**: `crates/fh6-kit` shaders/modules, `assets/clusters/<snake_name>/prebuild/manifest.json`, `tools/asset-forge/src/hero/`, and `crates/fh6-clusters/src/common/` (plus `housing.rs` and `review.rs`).
+4. **For rendered hardware, the film stills**: `D:\FH6\shared\references\film-bar_2026-12-21\` (`README.md` there says what to look at) are the realism bar, taken from TJX's Tourbillon film. Load `film-grade-hardware` with `blender-hero-assets` before any plate; it says how to reach that bar.
 
 ---
 

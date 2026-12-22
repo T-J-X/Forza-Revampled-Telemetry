@@ -1,129 +1,78 @@
 # Gt7HoodPro: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: merged, rework
+- On `main` (this folder is the same at `9353666c` and at `aa0fb3a2`, 2026-12-22): the rebuild (`8251cbb`, 2026-11-28), the rev strip fix (PR 38, 2026-11-28) and the car-aware revs (`9e544ea0`, merged in `08a41d8d`, 2026-12-16). No rework branch exists. The code keeps running meanwhile.
+- The six-lead panel ran on the rev strip fix; what it left open stands in HANDOVER.md, "Open, already on `main` before the fix". The sign-off audit of 2026-12-01 said no, with 30 confirmed findings (issue 100).
+- The car-aware revs merged without a board, an R0 or a panel. They stay on `main` while they are reviewed (Project Lead, 2026-12-22): the coordinator draws before and after frames in `D:\FH6\orchestrators\reviewers\revs-adopt-r0\` (this dash's board is there, in `board\Gt7HoodPro\`), Lead · Design gives the R0, then orch-motorsport runs one change panel. A no is fixed or reverted on its own.
+- Two branches change this dash's `mod.rs`, and go to `main` in one push with PR 180 (`D:\FH6\orchestrators\MERGE-ORDER.md`, 2026-12-22, 09:34 UTC): PR 176 moves its keylines to `common/label.rs`, and PR 177 (`claude/limiter-style`, part 1) lets the driver choose strobe, breath or steady. Neither is meant to change the picture. Start the rework from a `main` that has both, and PR 183 with the kit's limiter hold. Part 2, the new limiter picture, needs a board first.
+- GPU 0.166 ms p50 and 0.247 ms p99 on the card (2026-12-01).
+- It has no chat of its own yet; it gets one when this rework starts.
+- Needs: research, then Penpot and a review, then the 3070, then WSL goldens, then a panel seat. Tests and release tools come from GitHub; only the live bench needs a build slot here.
+- These pages were rewritten on 2026-12-21 from `9cdcf267`; the old ones are in `D:\FH6\dashes\gt7_hood_pro\archive\pages_2026-12-21\`. On 2026-12-22 GT7's stills were measured: the numbers are in [AGENTS.md](AGENTS.md), "Who you are", and not yet in RESEARCH.md.
 
-- ✅ on `main`: the rebuild merged at `8251cbb` (PR #10) and the rev strip fix after it (PR #38, last commit `173ffb16`). Merged is not accepted: the "Design sign-off board" thread re-reviews every built dash cold, and a rework of a built dash runs on a `claude/rework-*` branch.
-- Exists: [RESEARCH.md](RESEARCH.md), the Penpot page with v3 boards (behind the code), the recipe with the plate and tile, the module, 4 lavapipe goldens, [HANDOVER.md](HANDOVER.md) with a review panel on the fix.
-- Open from the panel: materials at glance, ledger names, readability, type, the gear change, the product page, structure, the family spec (HANDOVER.md "Open, already on `main` before the fix").
-- No thread is working on it today; no rework branch exists yet.
+## Next action
 
-## Audit 2026-12-01
+Find one video of a full pull held on the limiter in GT7's Normal View, and look for one hour at most. There the numbered rev counter, its red zone and the strip stand in one frame; the Bonnet View has no rev counter. Write in RESEARCH.md at which share of the red line the strip starts, when it is full, and what it does on the limiter, with the link and the frame times. If the hour finds none, write "none found" and go on: the stills are enough for board v4.
 
-From `D:\FH6\audit\2026-12-01\findings.md` (one reviewer's first look at 4K crops, mid cruise and redline): items 1 to 6 below. GPU p50 0.166 ms, p99 0.247 ms, within the limit.
+## Left, in order
 
-Design sign-off issue: [#100](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/100), opened 2026-12-01 by the design sign-off board: `DESIGN SIGN-OFF Gt7HoodPro: no`, 30 confirmed findings on the build of `main` 5fbe5a14.
-
-## What is left, in order
-
-### 1. Decide what the bar shows in normal driving
-The audit: the rev bar is dark at 5200 rpm and lights only at the limiter, so the main instrument shows nothing in normal driving. That is GT7's behaviour as RESEARCH.md reads it (point 10) and what DESIGN_BAR §4 names, and TJX's praise was on the lit run before the fix. Settle it with the design sign-off board: confirm GT7's alert range from a race or pull video (RESEARCH.md gap; the panel suggested 85% against the tokens' 93%), and decide whether the dark bar needs a cue of its own in cruise. Record the decision and the reason.
-- Done when: the decision is quoted in HANDOVER.md with its video source, and the board and the code agree with it.
+### 1. The real strip, in RESEARCH.md
+Lane: research
+RESEARCH.md calls the bar straight (point 5), counts roughly 100 ticks and sees no panel (point 14); the stills say otherwise. The 93% start is a guess, and no source yet shows what the strip does on the limiter. Read so far on stills 08, 06, 07 and 09: dark at 4,889 rpm, 58% lit at 6,178, 58% at 6,556, 64% at 7,074, with red zones from 6,726, 6,711, 7,040 and 7,480 rpm.
+Done when: RESEARCH.md holds the bow, the ticks, the pod, the black digit, the tyres and the boost dial, each with its still; the four readings; the video's link and frame times, or "none found"; and the code's 0.93 is kept or changed from them.
 - Done: no
 
-### 2. A car and tyre icon that reads at a glance
-The audit: a dark mottled shape; the panel: the carbon chip is not nameable as carbon (no clear coat), the tyre lenses read as grey pills. Rebuild the chip and lenses in Blender so body and tyres read at 100%.
-- Done when: a cold reader names the car and its four tyres in the full 4K hood frame.
+### 2. Board v4: one page for everything you can see
+Lane: Penpot, a review
+The v3 boards still show thousand marks, a tinted zone and a violet alert. Put all of this on one page, so that R0 is asked once:
+- Form: 80 lenses on GT7's bow, a black digit on the tile, GT7's boost dial.
+- Rev pictures: rest, build-up, shift, limiter, and a top gear without the shift look. The last four lenses stay dark until the limiter, also at the shift point, then turn white-hot inside the 42 px box; the rest of the bar stays red and steady (Lead · Design, 2026-12-22). Today the whole bar strobes red, and its halo beats with it.
+- Hand-over: the frame at 0.05 s, where the tile's digit is already gone.
+- Sizes: car and tyres are 128 x 165 against GT7's 210 x 214, boost 123 px against 164. 348 px are free left of the lamp, so 90% of GT7's sizes is the most that fits (189 + 148 px).
+- Lettering: labels at 1.7 to 3.9:1 at the glance, the gap between the gear and THR, the wordmark that floats at the right end.
+- Ground: black and a white bonnet, with the keylines beside GT7's pod.
+- The car twice: the carbon body, and GT7's bare symbol.
+Done when: Lead · Design says yes (R0) to that page; it shows GT7's proportions beside GT7's still; shift and limiter differ in a grey still; the gear reads 7:1 and every live label 4.5:1 on both grounds; the Porsche logo or the name TJX reads at 1:1; and any no from the review of the car-aware revs is on it.
 - Done: no
 
-### 3. Give the BOOST arc a scale
-The audit: no scale, an empty bracket at mid cruise; the boost marks are 1 to 2 px (panel). GT7's own gauge carries a thin scale and no digits (RESEARCH.md point 2): mark it so it reads at a glance without breaking the static cap.
-- Done when: at 100% the arc reads as a boost gauge at cruise, and `visual-review static` stays at or under 0.20.
+### 3. Realism: panorama, plate and tile in one job
+Lane: the 3070, a review
+Flat in the render of 2026-12-01: the car (camouflage, a flat grey roof), the tyre pills (plain grey gradients), the lenses, the trip box (a grey fill), the plinth's even hairline. Rebuild them as the Blender plan in [SKILLS.md](SKILLS.md) says: real metal colours with the exposure lowered, four soft lights round the plate, a lip, ledge and wall on every rim, a different finish on each neighbour. Cut the render into one sprite per part (bar, car, gauge with its box, pedals, lamps): today it is one sprite, so moving a part means a new render. Panorama, plate and tile go to Tools · Asset check in one row.
+Done when: a 1:1 sheet of our car and bar beside the film's forged carbon and black titanium shows no flatter part, Tools · Asset check passes all three (plate and tile on every light key), and Lead · Design passes the look at 1:1.
 - Done: no
 
-### 4. Bring the odometer pill into the band's language
-The audit: a heavy bevel that nothing else shares. The panel measured the trip digits at 3.7:1, against the 4.5:1 the closing table claims.
-- Done when: the trip window matches the band's other hardware, and the trip digits measure 4.5:1 or more at the glance gate.
+### 4. Code: the board and the new plate
+Lane: none
+GitHub compiles and tests it at every push. Join the logic written while you waited to the plate: lenses on the bow, the alert's start, the limiter's four lenses, the black digit outside the bloom, the digit gone by 0.045 s in the hand-over, the boost dial, the snap after a pause, keylines without a stepped halo, the lit fill inside the lens so its glint stays. With it the panel's structure points: the rail and the dot in the `zones()` test, no grey faces without assets, a 1 px floor when `fit` scales down.
+Done when: the render matches board v4, the dash's tests and `dash_gates` pass, both flash audits (held shift, held limiter) show only the four lenses, and with Steady nothing changes over a limiter hold.
 - Done: no
 
-### 5. Readable telltales
-The audit: the two round icons beside BRK and THR are too small to read; the panel: the lit limiter lamp is mostly a hue change. Make both lamps read by shape and light, not hue alone.
-- Done when: a cold reader names both lamps, and the `cvd` sheet shows the limiter lamp's state.
+### 5. Verify: one export answers all of it
+Lane: a build slot, the 3070, WSL goldens
+Done when: a low-rev and a high-rev car, a top gear and reduced flash are rendered and read; the gear reads 7:1 and live labels 4.5:1 over a white bonnet; the live bench is inside the budget; the goldens match twice on WSL lavapipe.
 - Done: no
 
-### 6. Balance the right side
-The audit: a wide empty gap between the gear and THR, and the wordmark floats at the far right with nothing to anchor it. TJX's pins moved the tile right and the speed left; keep those spacings while closing the gap.
-- Done when: the board and the render show the right group anchored, with TJX's spacing kept.
+### 6. Closing review, panel, merge
+Lane: a review, a panel seat, WSL goldens
+Done when: every finding of issue 100 and every point the panel left open in HANDOVER.md is marked fixed or answered, orch-motorsport has run the six-lead panel, the coordinator has given the place in the merge line, and `MERGED Gt7HoodPro` is posted.
 - Done: no
 
-### 7. Close the panel's open findings
-From HANDOVER.md, "Open, already on `main` before the fix": black-glass faces an even lifted grey; doubled highlights when the light swings (L3); lit LEDs hiding the lens glint; data labels about 2.3:1; the tile's white digit about 2:1 on its salmon face (#FF5C67 against GT7's #E8090E); the steering dot always-on cyan; stamped keylines; speed and gear in two faces (cap ratio 0.66); the fading tile "^4" beside the new "4" reading "44" in frames 42 to 47 (TJX's approved hand-over, left for TJX); product page headline on llvmpipe times and a 0% base-hue badge; one plate sprite so parts cannot move apart; the rail and dot missing from the `zones()` test; opaque grey faces in the no-assets fallback; no 1 px floor when `fit` scales down; token values copied into constants.
-- Done when: each is fixed, or written in HANDOVER.md with the reason it stays.
-- Done: no
+## While you wait
 
-### 8. Fix the asset ledger
-Master names in `assets/clusters/gt7_hood_pro/ASSETS.md` do not match the Drive folders; the Drive carbon master is the raw ComfyUI output; the recipe duplicates `lane::write_previews` and drops a preview silently; retire `assets/gt7_hood_pro_plate.png` and its 4k copy (shared, through the coordinator).
-- Done when: the ledger names match the masters on the FH6 drive and the v1 plate is gone from `main`.
-- Done: no
+- Write the strip's logic on top of PR 177: the alert's start as a constant of this dash (today `RevBar::update` takes the shared `palette.stages[2]`), the last four lenses as the limiter's piece on `sig.on_limiter`, all else that changes there on `sig.limiter_held` (PR 183), and tests for a low-rev car, a V12 at 9,500 rpm, an EV and a rotary (issue 100, F27).
+- Write the bow as one function of x in `geom.rs` and the same in the recipe. `tick_rect`, `bar_rect`, `plinth_rect` and `rail_rect` read it; the test `the_recipe_renders_the_same_band` keeps both equal.
+- Write the snap after a pause and its test: gear 3, one frame of 0.09 s with gear 5, nothing still moving (F25).
+- Fill RESEARCH.md's missing sections, text only: benchmarks (F13), the boost scale's source (F15), constants without a source (F26), the sibling Gt7CockpitPro (F27), prebuild (F28).
+- Write one row to the coordinator for two shared gaps: a cluster render over a white bonnet (F9; `composite` in `tools/preview-export/src/fit.rs` has the maths) and a review state that steers (F7).
+- Prepare the FG1 sheet at one scale: our car and bar, `01-forged-carbon-G04083.png`, `03-black-titanium-G04621.png` and a photo of a real LED shift bar.
 
-### 9. Bring the Penpot boards up to the code, then keep the board first
-The v3 boards still show the thousand marks, the tinted alert zone, a lit run below the alert and the violet alert. Update them before any rework code ("never ever dont we always make in penpot first then code ?", TJX, 2026-11-28).
-- Done when: the boards match the code at the rework's start, and their timestamps precede its first code commit.
-- Done: no
+## Open questions
 
-### 10. Update the family spec and the 3B brief
-`docs/design/families/modern-digital.md`, its hero frames and root AGENTS.md's 3B text still describe the old gull-wing design. This is shared: ask the coordinator.
-- Done when: the family spec and the 3B text describe the Bonnet View band, cited by commit here.
-- Done: no
-
-### 11. Re-measure and re-read after the fix
-The rev strip fix was not timed on the PC's card, and V4, V5, V14, V15 and V16 predate it. Run a GPU time on the card (active and parked), a new blind read, the reference sheet and the board comparison.
-- Done when: each line has a fresh yes or no with evidence in HANDOVER.md.
-- Done: no
-
-### 12. Review telemetry for the steering dot
-`steer` is 0 in every review state, so the dot's travel can only be unit-tested (request 3). Shared: ask the coordinator for a steer value in `04_drift_braking` and a sweep in the sequence.
-- Done when: a render shows the dot off centre, or the coordinator's answer is recorded.
-- Done: no
-
-### 13. Boards and masters on the FH6 drive
-Export the boards to `D:\FH6\dashes\gt7_hood_pro\boards\` and copy the 4K masters (`plate/beauty_0..2.png`, `suggest/beauty_0..2.png`, the forged carbon) to `masters\`.
-- Done when: both folders hold the files, hash-checked against their sources.
-- Done: no
-
-### 14. Rework through the design sign-off board and merge
-Follow the board's cold findings on a `claude/rework-*` branch through steps 1 to 10 of CLUSTER_PROMPT.md, run the six-lead panel on that build, and merge by AGENTS.md rule 16.
-- Done when: the rework is on `main` and the board's sign-off is in HISTORY.md.
-- Done: no
-
-### 15. Fix the design sign-off board's findings (issue #100)
-The board reviewed the dash on 1:1 crops of the 4K review set of `main` 5fbe5a14 and confirmed 30 findings. Each is a checklist item on [issue #100](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/100), with its evidence and the fix asked; the one-line list below is a pointer, the issue is the record. Do this before the merge item above.
-
-- F1 (cold-reviewer, HMI/UX) The rev bar is dark below the alert, which starts at 93% of the shift point, so rpm cannot be read below the red state.
-- F2 (cold-reviewer) The bar has no numerals, scale marks or redline mark, and no rpm figure is shown anywhere (`c_02_left.png`).
-- F3 (cold-reviewer) On a still frame, "high" and "limiter" differ only in brightness.
-- F4 (cold-reviewer, design director, HMI/UX) The BOOST, BRK, THR, mph and trip labels fail the blur gate.
-- F5 (cold-reviewer, HMI/UX) The limiter telltale differs from its off state mostly by hue.
-- F6 (cold-reviewer, design director) The boost arc has four engraved marks and no numerals, so its reading cannot be told (`c_02_left.png`).
-- F7 (cold-reviewer, design director) The steering dot sits at the centre in every state and frame, and it has no label.
-- F8 (cold-reviewer, HMI/UX) The trip box reads "0.0 mi" in every image.
-- F9 (HMI/UX) Hood legibility over a bright backdrop has not been measured.
-- F10 (research scout) The tyre diagram (about 128x165 px) and the boost arc (about 123 px across) are smaller than GT7's (about 210x214 px and 164 px, `RESEARCH.md:19-20`).
-- F11 (cold-reviewer) The speed is set in a wide, thin face (Michroma) and the gear in a heavier one (Orbitron 600), so the two do not read as one weight (`c_02_left.png`).
-- F12 (cold-reviewer, in part) The left group (car chip, boost, trip box, lamp, BRK) is denser than the right group (THR, lamp, wordmark) (`c_02_left.png`, `c_02_right.png`).
-- F13 (design director, research scout) `RESEARCH.md` does not cite the five-golden benchmark inspection.
-- F14 (research scout) `RESEARCH.md:78` says the Drive folder `gt7_hood_pro\references\` holds `SOURCES.md`.
-- F15 (research scout) The boost scale "x100 kPa, -1 to 2, like GT7's boost gauge" (`RESEARCH.md:48`) has no citation.
-- F16 (design director) The family spec contradicts its own pattern-setter.
-- F17 (cold-reviewer, design director, technical artist) The forged-carbon car chip reads as marble or camouflage, with no clear coat: grey mottled patches of about 25 to 40 px with blue-teal flecks and no coat streak (`c_chip_02_4x.png`).
-- F18 (technical artist, design director) The flat black-glass faces (the chip's canopy, the trip face) are an even lifted grey with no reflection band.
-- F19 (technical artist, in part) A straight vertical line runs down the chip's centreline at the nose (`c_chip_02_4x.png`, `seat_artist\asset_car_nose_6x.png`).
-- F20 (technical artist) The source plate and tile clip to white. `probe --straight` gives max 1.0000 in `assets/clusters/gt7_hood_pro/plate_0.png` and `suggest_0.png`, and the recipe's comment at `:52` says the chamfers still clip. In the render the static parts peak at 0.649…
-- F21 (design director, research scout; in part) The black keyline is built from 8 or 12 offset glyph copies.
-- F22 (HMI/UX) The strip strobes from the shift point, about 97% of the limiter, not at the limiter.
-- F23 (cold-reviewer, design director) During the upshift hand-over the tile's "4" sits beside the new gear "4", and at frame 46 it touches it.
-- F24 (cold-reviewer) On the frame the gear is taken (frame 42) the tile turns pale pink and its figure washes out: `FLASH_ALPHA` 0.4 of white ink goes over the tile's face (`mod.rs:164-166`, `888-893`; `c_f42.png`).
-- F25 (HMI/UX, in part) There is no resume guard after the dash is hidden (OSD, menu, pause).
-- F26 (research scout) Two display constants have no source and no inference label.
-- F27 (research scout) The sibling check and the extreme-car tests are incomplete.
-- F28 (technical artist) There is no prebuild folder and no no-prebuild note.
-- F29 (technical artist) The master names in `assets/clusters/gt7_hood_pro/ASSETS.md` do not identify the Drive files.
-- F30 (technical artist, in part) Whether the recipe reproduces the runtime files byte for byte is not assessed; it needs an asset-forge job.
-
-- Done when: every item is ticked on issue #100, or listed there as an open no with its reason, and the board has posted `DESIGN SIGN-OFF Gt7HoodPro: yes` on the issue (or the remaining no's).
-- Done: no
-
-## Review loop (2026-12-09)
-
-One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+| Question | Who answers | Since |
+|---|---|---|
+| GT7's digits stand on a see-through grey pod (still 03); our rule says no panel. Board v4 shows both over a white bonnet. Proposal: keylines, if the gear reads 7:1 and the rest 4.5:1 there; else the pod, faint. | Lead · Design | 2026-12-22 |
+| Does the car keep its carbon body? TJX liked the plate with it, but a surface texture now needs a photo that shows it, and GT7's car is two arcs and a capsule. Proposal: keep the body, in real forged carbon, and let the tyres lead. | Lead · Design | 2026-12-22 |
+| DESIGN_BAR section 4 makes this dash's 93% the benchmark. If GT7's own strip starts at 81 to 85%, does only this dash change, or the benchmark too? Ask with item 1's result. | Lead · Design | 2026-12-22 |
+| May board v4's R0 and this rework's panel also cover the car-aware revs and part 2 of `claude/limiter-style`? Each waits for its own board, R0 and panel, on the same four pictures. | Project Lead | 2026-12-22 |
