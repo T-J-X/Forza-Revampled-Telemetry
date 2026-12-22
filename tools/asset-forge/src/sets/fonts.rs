@@ -67,7 +67,7 @@ const FAMILIES: &[Pick] = &[
     pick("inter", "Inter", &[], &[400, 500, 600, 700]),
     pick("archivonarrow", "Archivo Narrow", &[], &[400, 500, 600, 700]),
     pick("manrope", "Manrope", &[], &[400, 500, 600, 700]),
-    pick("jost", "Jost", &[], &[300, 400, 500, 600]),
+    pick("jost", "Jost", &[], &[300, 400, 500, 600, 800]),
     pick("bodonimoda", "Bodoni Moda", &[], &[500, 700]),
     pick("cinzel", "Cinzel", &[], &[400, 600]),
     pick("josefinsans", "Josefin Sans", &[], &[300, 400, 600]),

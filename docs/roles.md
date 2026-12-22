@@ -59,7 +59,7 @@ All four follow the `fh6-hmi-design-rules` skill: the 7 rules, the rank order, O
   - separate drops of clear synthetic sapphire (n_d 1.768, no frost) float over OLED black, one per instrument, each a real optical object (`fh6_kit::OpticalGlass`: exact Fresnel, Snell refraction and Beer-Lambert absorption, lit by one studio)
   - the light lives under the glass: the shift lights, the rev ribbon and the numerals are drawn first and the glass bends them; a dome over a numeral magnifies it (the pilot's gear about 1.15 times)
   - thin rims from one studio (a Blender environment with a ComfyUI panorama on its cyclorama, and the kit's analytic studio as the fallback) whose light swings with lateral G and leans to the palette's primary colour
-  - liquid behaviour by smooth union: the shift-light cabochons fuse into one bar on the limiter, the side pieces reach for the gear lens under braking, and an upshift ripple runs out through the gear lens's rim while the numeral stays still
+  - liquid behaviour by smooth union: the rev rod's two beads meet above the gear lens at the shift point and a neck of glass closes on the limiter, the side pieces reach for the gear lens under braking, and an upshift ripple runs out through the gear lens's rim while the numeral stays still
   - a graduated light-ribbon rod with a ray-traced liquid-light caustic and a meniscus bead, and OFL type: Saira Condensed for the gear, Saira for the figures, Titillium Web for the labels (Bahnschrift is not OFL, so it is not shipped)
 - Optical maths is in `docs/specs/optics.md`, which replaces card P8-1 of `docs/specs/phase-8-materials-and-shaders.md`. Never a frosted or tinted panel, a painted rim, sheen or fresnel band, or a texture inside the glass.
 

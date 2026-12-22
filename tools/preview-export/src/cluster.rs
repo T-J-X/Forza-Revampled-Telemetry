@@ -202,6 +202,7 @@ pub fn run(
     max_rpm: f32,
     limiter_style: LimiterStyle,
     face_light: FaceLight,
+    steer: i8,
 ) -> Result<()> {
     let Some(cat) = catalog::find(name) else {
         let mut names = String::new();
@@ -272,15 +273,16 @@ pub fn run(
         for (i, state, in_race) in runs {
             let started = Instant::now();
             let mut cluster = sh.build(entry, assets);
+            let mut driver = Driver::new().steering(steer);
             if in_race {
-                Driver::new().settle_race(cluster.as_mut(), i, &ctx, frames, DT);
+                driver.settle_race(cluster.as_mut(), i, &ctx, frames, DT);
             } else if wet.contains(state) {
-                Driver::new().settle_wet(cluster.as_mut(), state, &ctx, frames.max(WET_SETTLE_FRAMES), DT);
+                driver.settle_wet(cluster.as_mut(), state, &ctx, frames.max(WET_SETTLE_FRAMES), DT);
             } else if HELD_STATES.contains(state) {
                 let held = frames.max(HELD_SETTLE_FRAMES);
-                Driver::new().settle_for(cluster.as_mut(), state, &ctx, held, DT, max_rpm);
+                driver.settle_for(cluster.as_mut(), state, &ctx, held, DT, max_rpm);
             } else {
-                Driver::new().settle_for(cluster.as_mut(), state, &ctx, frames, DT, max_rpm);
+                driver.settle_for(cluster.as_mut(), state, &ctx, frames, DT, max_rpm);
             }
             let shot = sh.render(&layout, |p| cluster.draw(p, &layout))?;
             let stem = format!("{prefix}{}{}", if in_race { "race_" } else { "" }, state.name);
@@ -370,7 +372,7 @@ pub fn run(
     };
     fs::create_dir_all(dir.join("sequence"))?;
     let mut cluster = sh.build(entry, assets);
-    let mut driver = Driver::new();
+    let mut driver = Driver::new().steering(steer);
     let mut gpu_times = Vec::with_capacity(SEQUENCE_FRAMES as usize);
     for i in 0..SEQUENCE_FRAMES {
         driver.step(cluster.as_mut(), &sequence_frame(i), &ctx, SEQUENCE_DT);
@@ -385,7 +387,7 @@ pub fn run(
     // limiter hold of more than 21 frames. Not part of the GPU percentiles of the main sequence.
     fs::create_dir_all(dir.join("held_sequence"))?;
     let mut cluster = sh.build(entry, assets);
-    let mut driver = Driver::new();
+    let mut driver = Driver::new().steering(steer);
     for i in 0..HELD_SEQUENCE_FRAMES {
         driver.step(cluster.as_mut(), &held_sequence_frame(i, max_rpm), &ctx, SEQUENCE_DT);
         let shot = sh.render(&layout, |p| cluster.draw(p, &layout))?;
@@ -462,6 +464,7 @@ pub fn run_revs(
     name: &str,
     logo: &Logo,
     limiter_style: LimiterStyle,
+    steer: i8,
 ) -> Result<()> {
     let cat = catalog::find(name).ok_or_else(|| format!("unknown cluster {name:?}"))?;
     let entry = registry::entry(cat.theme).ok_or_else(|| format!("{} is not registered", cat.theme))?;
@@ -510,7 +513,7 @@ pub fn run_revs(
             let folder = format!("{prefix}{}", run.name);
             fs::create_dir_all(dir.join(&folder))?;
             let mut cluster = sh.build(entry, assets);
-            let mut driver = Driver::with_revs(revs);
+            let mut driver = Driver::with_revs(revs).steering(steer);
             let mut smoother = SignalSmoother::new();
             let mut written = 0_u32;
             for i in 0..run.frames {

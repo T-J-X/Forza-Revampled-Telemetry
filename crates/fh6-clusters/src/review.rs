@@ -164,6 +164,9 @@ pub const WET_SETTLE_FRAMES: u32 = 720;
 
 const G: f32 = 9.80665;
 const MPH_TO_MS: f32 = 1.0 / 2.236_936_3;
+/// `DrivetrainType` of the review car (0 front, 1 rear, 2 all wheels): the previews name it a
+/// Porsche 911 GT3, which is rear-driven, so a dash that names the driven wheels prints RWD.
+const REVIEW_DRIVETRAIN: i32 = 1;
 
 impl ReviewState {
     /// The telemetry packet for this state.
@@ -188,6 +191,7 @@ impl ReviewState {
             accel: (self.throttle * 255.0).round() as u8,
             brake: (self.brake * 255.0).round() as u8,
             car_ordinal: 0,
+            drivetrain_type: REVIEW_DRIVETRAIN,
             ..Default::default()
         }
     }
@@ -284,8 +288,8 @@ fn race_fields(mut t: FH6TelemetryData, race: &RaceState, lap: u16, x: f32, time
         t.tire_combined_slip_rr,
     ] = race.combined_slip;
     t.race_position = race.position;
-    // A rear-driven race car, as a DDU is fitted to, so rear wheelspin drives the TC column.
-    t.drivetrain_type = 1;
+    // Rear-driven, as the review car is, so rear wheelspin drives the TC column.
+    t.drivetrain_type = REVIEW_DRIVETRAIN;
     if race.grid {
         t.fuel = RACE_FUEL_LAP2 + RACE_FUEL_PER_LAP * 2.0;
         return t;
@@ -399,6 +403,7 @@ pub fn sequence_frame(i: u32) -> FH6TelemetryData {
         gear,
         accel: (throttle * 255.0).round() as u8,
         car_ordinal: 0,
+        drivetrain_type: REVIEW_DRIVETRAIN,
         ..Default::default()
     }
 }
@@ -733,6 +738,7 @@ pub struct Driver {
     smoother: SignalSmoother,
     t: f32,
     revs: CarRevs,
+    steer: i8,
 }
 
 impl Driver {
@@ -753,6 +759,15 @@ impl Driver {
         }
     }
 
+    /// This driver with the wheel held at `steer` (the packet's own scale, -127 full left to 127
+    /// full right) in every packet, for a dash whose parts turn with the wheel. The review states
+    /// and sequences steer straight ahead, and at 0 they are fed as they are.
+    #[must_use]
+    pub fn steering(mut self, steer: i8) -> Self {
+        self.steer = steer;
+        self
+    }
+
     /// Seconds fed so far.
     #[must_use]
     pub fn t(&self) -> f32 {
@@ -761,6 +776,16 @@ impl Driver {
 
     /// One `update` with `data`, then advances the clock by `dt`.
     pub fn step(&mut self, cluster: &mut dyn Cluster, data: &FH6TelemetryData, ctx: &DriveContext<'_>, dt: f32) {
+        let steered;
+        let data = if self.steer == 0 {
+            data
+        } else {
+            steered = FH6TelemetryData {
+                steer: self.steer,
+                ..data.clone()
+            };
+            &steered
+        };
         let mut signals = self
             .smoother
             .update_with_revs(data, ctx.config, ctx.tokens, &self.revs, dt);
@@ -900,6 +925,16 @@ mod tests {
 
     /// The packets a dash with `history` is fed on its way to a still of `state`.
     fn fed(history: Option<History>, state: &ReviewState, limiter_rpm: f32) -> Vec<FH6TelemetryData> {
+        fed_by(Driver::new(), history, state, limiter_rpm)
+    }
+
+    /// The same by a driver of the test's own.
+    fn fed_by(
+        mut driver: Driver,
+        history: Option<History>,
+        state: &ReviewState,
+        limiter_rpm: f32,
+    ) -> Vec<FH6TelemetryData> {
         let (config, tokens, logo) = (AppConfig::default(), Tokens::default(), Logo::default());
         let ctx = DriveContext {
             config: &config,
@@ -918,7 +953,6 @@ mod tests {
             history,
             fed: Vec::new(),
         };
-        let mut driver = Driver::new();
         if limiter_rpm == LIMITER_RPM {
             driver.settle(&mut probe, state, &ctx, 30, SEQUENCE_DT);
         } else {
@@ -934,6 +968,17 @@ mod tests {
             assert_eq!(fed(None, state, LIMITER_RPM), vec![state.telemetry(); 31]);
             assert_eq!(fed(None, state, 4500.0), vec![state.telemetry_for(4500.0); 31]);
         }
+    }
+
+    #[test]
+    fn a_driver_that_steers_changes_the_wheel_and_nothing_else() {
+        for steer in [-127, -30, 127] {
+            let turned = fed_by(Driver::new().steering(steer), None, &STATES[1], LIMITER_RPM);
+            let ahead = STATES[1].telemetry();
+            assert_eq!(turned, vec![FH6TelemetryData { steer, ..ahead }; 31]);
+        }
+        let ahead = fed_by(Driver::new().steering(0), None, &STATES[1], LIMITER_RPM);
+        assert_eq!(ahead, fed(None, &STATES[1], LIMITER_RPM));
     }
 
     #[test]
@@ -1044,6 +1089,15 @@ mod tests {
             .iter()
             .all(|p| p.end - p.start >= 21 && p.end <= REVS_BOUNCE_FRAMES));
         assert!(REVS_BOUNCE_PHASES.windows(2).all(|w| w[0].end <= w[1].start));
+    }
+
+    #[test]
+    fn the_review_car_is_rear_driven_on_every_page() {
+        for (state, race) in STATES.iter().zip(&RACE_STATES) {
+            assert_eq!(state.telemetry().drivetrain_type, REVIEW_DRIVETRAIN);
+            assert_eq!(state.race_telemetry(race).drivetrain_type, REVIEW_DRIVETRAIN);
+        }
+        assert!((0..SEQUENCE_FRAMES).all(|i| sequence_frame(i).drivetrain_type == REVIEW_DRIVETRAIN));
     }
 
     #[test]

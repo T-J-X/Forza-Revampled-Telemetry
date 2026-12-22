@@ -103,10 +103,25 @@ p.scoped(|p| {
     p.set_blend(BlendMode::Add);
     p.fill(&Shape::circle(vec2(150.0, 0.0), 60.0), pal.accent.with_alpha(0.3));
 });
+// A strip of an image along a path: one node for each cross-section.
+p.ribbon(
+    image,
+    (0..=12).map(|i| {
+        let t = i as f32 / 12.0;
+        let (sin, cos) = deg(200.0 + 140.0 * t).sin_cos();
+        RibbonNode {
+            ends: [230.0, 260.0].map(|r| vec2(r * cos, r * sin)),
+            depth: [1.0; 2],
+            uv: [vec2(t, 0.0), vec2(t, 1.0)],
+            tint: pal.accent.with_alpha(t),
+        }
+    }),
+);
 ```
 
 - Gradients: up to 8 stops, `Spread::{Pad, Repeat, Reflect}`, interpolated in linear premultiplied light. Two stops at the same offset make a hard edge. Coordinates are in the shape's local space, so gradients move with transforms.
 - Images: load once in your cluster's constructor with `setup.images.load_file(device, queue, path, svg_size)` (`.png`, `.ktx2` (RGBA8 or BC7, optionally zstd), `.svg` through resvg). Images get mips; `ImageWrap::Repeat` tiles. `p.nine_slice(rect, image, insets, uv_insets, tint)` keeps corners. `ImagePaint::relight(Relight { swing, center, half, ambient, pool, veil })` lights an image that holds one grey surface rendered under three key positions in its colour channels (red -160°, green -135° at rest, blue -110°): the kit mixes two neighbours by `swing` and adds a soft pool, so a still texture's glints travel with the key for one fill (the scrim's carbon plate).
+- Ribbons: `p.ribbon(image, nodes)` lays a strip of an image along a path: a road, a light trail, a wall in perspective. Each `RibbonNode` is one cross-section: its two `ends`, how far each is from the eye (`depth`; the same number everywhere for a flat strip), what each end reads (`uv`, 0..1: it does not tile, so a long strip starts again at the end of its cell) and its own `tint` (alpha 0 adds light). Neighbours share their two corners, so pieces meet without a seam and no light is added twice. Use it instead of a polygon for each piece: 4,096 nodes a frame, no paint each, and ribbons that follow each other with the same blend mode and image are one draw call.
 - Blend modes: `Normal` (default), `Add`, `Screen`, `Multiply`. A change of blend mode or image starts a new draw call: group draws by blend and image.
 
 ## 4. Light and material

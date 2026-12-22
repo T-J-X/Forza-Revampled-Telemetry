@@ -52,6 +52,10 @@
 //! `mockups/face-<choice>/` unless `--out` says otherwise. The OSD states set their own, and
 //! `--revs-motion` renders Real only.
 //!
+//! `--steer N` with `--cluster` holds the wheel at N, from -127 (full left) to 127 (full right), in
+//! every state and sequence, for a dash whose parts turn with the wheel; the review states steer
+//! straight ahead. The output goes to `mockups/steer-<N>/` unless `--out` says otherwise.
+//!
 //! `--frames N` sets the warm-up length (default 30 frames at 60 Hz).
 //! `--car ORDINAL` picks the car whose brand logo every logo zone shows, loaded from
 //! `assets/logos/` in one call (`LogoIndex::load_dial`; the app loads the same dial on a worker
@@ -130,6 +134,8 @@ struct Args {
     face_light: FaceLight,
     /// Only the car-aware revs sequence of `--cluster` (`--revs-motion`).
     revs_motion: bool,
+    /// Where the wheel is held (`--steer`; default 0, straight ahead).
+    steer: i8,
 }
 
 /// `EngineMaxRpm` of the review car every golden state uses.
@@ -173,6 +179,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
         limiter_style: LimiterStyle::Strobe,
         face_light: FaceLight::Real,
         revs_motion: false,
+        steer: 0,
     };
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -218,9 +225,13 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
                 let value = it.next().ok_or("--face-light needs real, dim or dark")?;
                 args.face_light = value.parse().map_err(|e| format!("--face-light {value:?}: {e}"))?;
             }
+            "--steer" => {
+                let value = it.next().ok_or("--steer needs -127 to 127")?;
+                args.steer = value.parse().map_err(|e| format!("--steer {value:?}: {e}"))?;
+            }
             "-h" | "--help" => {
                 println!(
-                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME [--stills]] [--frames N] [--out DIR] [--backdrop PNG] [--plate-study FILE] [--car ORDINAL] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--face-light real|dim|dark] [--logo-zone Brand|Name|Both] [--no-assets]"
+                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME [--stills]] [--frames N] [--out DIR] [--backdrop PNG] [--plate-study FILE] [--car ORDINAL] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--face-light real|dim|dark] [--logo-zone Brand|Name|Both] [--steer N] [--no-assets]"
                 );
                 std::process::exit(0);
             }
@@ -229,6 +240,9 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
     }
     if args.stills && args.cluster.is_none() {
         return Err("--stills needs --cluster NAME".into());
+    }
+    if args.steer != 0 && args.cluster.is_none() {
+        return Err("--steer needs --cluster NAME".into());
     }
     Ok(args)
 }
@@ -289,6 +303,9 @@ fn run() -> Result<()> {
         if args.other_face_light() {
             base = base.join(format!("face-{}", args.face_light.name().to_ascii_lowercase()));
         }
+        if args.steer != 0 {
+            base = base.join(format!("steer-{}", args.steer));
+        }
         base
     });
     if args.other_car_rpm() {
@@ -303,6 +320,9 @@ fn run() -> Result<()> {
     }
     if args.other_face_light() {
         println!("Face light: {} (--face-light)", args.face_light);
+    }
+    if args.steer != 0 {
+        println!("wheel held at {} of 127 (--steer)", args.steer);
     }
     fs::create_dir_all(&out)?;
 
@@ -368,7 +388,17 @@ fn run() -> Result<()> {
         if args.other_face_light() {
             return Err("--revs-motion renders the Real face light only; leave out --face-light".into());
         }
-        return cluster::run_revs(&ctx, &mut kit, &tokens, assets, &out, name, &logo, args.limiter_style);
+        return cluster::run_revs(
+            &ctx,
+            &mut kit,
+            &tokens,
+            assets,
+            &out,
+            name,
+            &logo,
+            args.limiter_style,
+            args.steer,
+        );
     }
     if let Some(name) = args.cluster.as_deref() {
         return cluster::run(
@@ -386,6 +416,7 @@ fn run() -> Result<()> {
             args.max_rpm,
             args.limiter_style,
             args.face_light,
+            args.steer,
         );
     }
     if let (true, Some(file)) = (args.fit, &args.plate_study) {
@@ -788,6 +819,17 @@ mod tests {
             args(&["--limiter-style"]).expect_err("no value").to_string(),
             "--limiter-style needs strobe, breath or steady"
         );
+    }
+
+    #[test]
+    fn steer_defaults_to_straight_ahead_and_takes_both_locks_of_one_dash() {
+        assert_eq!(args(&[]).expect("no arguments").steer, 0);
+        for (value, steer) in [("-127", -127), ("40", 40)] {
+            let a = args(&["--cluster", "KoenigseggGyro", "--steer", value]).expect("a lock");
+            assert_eq!(a.steer, steer);
+        }
+        assert!(args(&["--cluster", "KoenigseggGyro", "--steer", "200"]).is_err());
+        assert!(args(&["--steer", "40"]).is_err(), "one dash only");
     }
 
     #[test]

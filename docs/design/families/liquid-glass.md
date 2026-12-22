@@ -1,6 +1,6 @@
 # Family: Liquid Glass
 
-**Pattern-setter:** ★ `LiquidGlass` (the default cockpit theme and the design flagship), rebuilt on 2026-11-27 · **Members:** `LiquidGlass`, `VisionSpatialGlass`; new: `LumenEtch`, `VernierLoupe`, `DichroicLouvre`, `FibreOpticCorona` · **Reference build:** [`crates/fh6-clusters/src/clusters/liquid_glass/`](../../../crates/fh6-clusters/src/clusters/liquid_glass/) (its `README.md`, `RESEARCH.md` and `HANDOVER.md`) · **Optics:** [`docs/specs/optics.md`](../../specs/optics.md) · **Also owns:** the OSD material ([OSD_DIRECTION.md](../OSD_DIRECTION.md)), which still uses the legacy slab glass until it is rebuilt.
+**Pattern-setter:** ★ `LiquidGlass` (the default cockpit theme and the design flagship), rebuilt on 2026-11-27 · **Members:** `LiquidGlass`, `VisionSpatialGlass`; new: `CarplayIsland`, `LumenEtch`, `VernierLoupe`, `DichroicLouvre`, `FibreOpticCorona` · **Reference build:** [`crates/fh6-clusters/src/clusters/liquid_glass/`](../../../crates/fh6-clusters/src/clusters/liquid_glass/) (its `README.md`, `RESEARCH.md` and `HANDOVER.md`) · **Optics:** [`docs/specs/optics.md`](../../specs/optics.md) · **Also owns:** the OSD material ([OSD_DIRECTION.md](../OSD_DIRECTION.md)), which still uses the legacy slab glass until it is rebuilt.
 
 The hero frames in [`heroes/liquid-glass/`](../heroes/liquid-glass/) and the template image show the rejected first pilot (one capsule). Use the reference build's renders instead.
 
@@ -19,13 +19,14 @@ On OLED black, clear glass shows only where its edges mirror a light; studio pho
 - One piece per instrument, each its own zone in the `Geom` table, with its rise and base. No backing panel.
 - Numerals sit where their lens tilts less than 22°. The studio leaves a 44° cone round the viewer dark (a face tilted θ mirrors the direction 2θ off the view axis), so faces tilted under 22° mirror black and no reflection crosses a numeral. The pilot unit-tests this from the profile, and its recipe from the studio's lights.
 - Pieces at rest stand at least 3 blend lengths apart, so drawing them separately does not show. A smooth union bulges by k ln(1 + e^(−gap/k)), and two pieces touch at k = gap / (2 ln 2).
-- The strobing shift strip is at most 42 px tall.
+- What strobes on the limiter is at most 42 px on its longest side, glow included ([section 4 of the shared dash rules](../../../crates/fh6-clusters/src/clusters/AGENTS.md)).
 - See the pilot's zone table (the top of its `mod.rs`) for a worked cockpit and hood layout.
 
 ## Materials and light
 - Token block `glass.optics`: synthetic sapphire (n_d 1.768), clarity 0.96 over 80 px, a slight lean to the palette's primary, no frost. Start from `tokens.optical_glass(&palette)`.
 - Glass over numerals keeps the clarity but drops the hue lean (the pilot's `clear` material), so white stays white through 100 px of glass.
 - Environment: a studio map rendered in Blender (key strip, far strip, horizon ring, and a cyclorama carrying a softened ComfyUI panorama), with the kit's analytic studio as the fallback. The rig's light colour leans 40% to the palette's primary, like a cabin's ambient light.
+- **Glass may be a render where Lead · Design has said yes for that dash** (first CarplayIsland, 2026-12-22). The pieces come out of one Blender scene with the film's light, in three light keys that follow lateral G, as metal does. The gleam and the rim's shadow are a pass of their own over the figures, so that the figures stand behind the glass. No live `OpticalGlass` goes on top of a rendered piece.
 - A black core (alpha 0.92) under each piece that holds numerals keeps them readable over a bright cabin or bonnet. Smoked glass would dim the numerals as much as the picture behind them.
 - Dispersion is real but under a pixel at these thicknesses; do not fake it.
 
@@ -35,7 +36,7 @@ On OLED black, clear glass shows only where its edges mirror a light; studio pho
 - Palette roles: `primary` is the ribbon and the light rig's lean, `shift` is the limiter strobe (default violet `#978DFC`), `warning` is the redline and the hot bead. A numeral's colour never changes on the limiter.
 
 ## Motion and signature moments
-- **Shift and limiter are two states** (tokens `revStages.doc`, rev-limiter spec RL4–RL7): at the shift point the shift strip takes a steady shift light, with no strobe and no breath, released 120 rpm under the shift point; only on the limiter (`Signals::on_limiter`) does it strobe (10 Hz), on a clock that starts on the limiter so its first 50 ms are lit, and there its pieces fuse into one bar of glass. The shipped LiquidGlass still strobes from the shift point until it moves to the split in its own thread (`ShiftLights::update_split`). The steady cue is the bead: its light turns white with a warning halo. Every readout holds its digits by hysteresis (`fh6_kit::Hysteresis`, as the speed does), because the engine bounces about 50 rpm a frame on the limiter and a plain rounded readout flickers.
+- **Shift and limiter are two states** (tokens `revStages.doc`, rev-limiter spec RL4–RL7): at the shift point the rev light takes a steady shift colour, with no strobe and no breath, released 120 rpm under the shift point; only on the limiter does one small piece strobe (`Signals::limiter_light_on`, 10 Hz, its first 50 ms lit), and everything else that changes there holds steady. On LiquidGlass the rev rod carries it (Lead · Design, 2026-12-22): two beads meet at the crown at the shift point, and a neck of glass toward the gear lens closes on the limiter. The 16 cabochons of the first build go with its rework, and no new dash of the family starts from them. Every readout holds its digits by hysteresis (`fh6_kit::Hysteresis`, as the speed does), because the engine bounces about 50 rpm a frame on the limiter and a plain rounded readout flickers.
 - **Upshift:** a ripple runs out through the rim of the gear lens and wobbles its reflections; the numeral stays still for the glance that confirms the shift.
 - **Braking:** the side pieces reach for the centre piece and fuse with it, on the tokens' slosh spring.
 - **Show:** materialise over 200 ms by growing the thickness, never the opacity. **Hide:** 1 frame (the host).
@@ -47,10 +48,10 @@ Cockpit and hood. On the hood the scrim is off, so the black cores do the work o
 ## Do / Don't
 - Do draw every light first and all the glass in one `LayerOptions::glass(0.0)` layer: it bends the scene as it was when the layer began, and one layer keeps the pass count low.
 - Do use `Color::intensity` for segmented light (opaque, so joints do not double up) and radial gradients for halos on black (`p.glow` stops at 3 sigma, which shows as a square edge).
-- Don't let the ribbon or the bead outshine the gear; don't strobe anything but the shift strip.
+- Don't let the ribbon or the bead outshine the gear; don't strobe anything but the one piece the limiter owns.
 
 ## Assets
-The family's ComfyUI and Blender assets are environment, caustic and normal maps only (CLUSTER_PROMPT asset rules): no texture inside the glass. The pilot's are the Blender studio map with a ComfyUI panorama on its cyclorama, and a caustic ray traced in its recipe (SDXL could not draw one that tiles).
+The family's ComfyUI and Blender assets are environment, caustic and normal maps (CLUSTER_PROMPT asset rules), and the glass pieces themselves where they may be a render (above): no texture inside the glass. The pilot's are the Blender studio map with a ComfyUI panorama on its cyclorama, and a caustic ray traced in its recipe (SDXL could not draw one that tiles).
 
 ## References
 Apple Liquid Glass (WWDC25 sessions 219, 323 and 356; lensing, the travelling highlight, materialise), CarPlay Ultra themes, Lucid Clearview (a floating OLED), and *Light: Science & Magic* chapter 7 on lighting glass (bright-field and dark-field). See the pilot's `RESEARCH.md`.
