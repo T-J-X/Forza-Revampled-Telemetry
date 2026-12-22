@@ -48,6 +48,8 @@ pub const JEWEL: [f32; 2] = [TACH[0] + 51.0, TACH[1] + 78.0];
 /// Pivot of a small pointer under the centre of its dial, and where its ticks end.
 const PIVOT: f32 = 48.0;
 const REACH: f32 = 60.0;
+/// The raised plate over that pivot: its foot and its thickness.
+const PLATE: [f32; 2] = [8.5, 2.6];
 
 /// A dial's depth, seen from above: radius of the sheet, of the cone's end, of the bright ring, of the
 /// throat, of the lip and of the foot, and the height of the lip over the sheet.
@@ -102,8 +104,9 @@ pub struct Shown {
 }
 
 /// The names of the parts that are print.
-pub const PRINT: [&str; 6] = [
+pub const PRINT: [&str; 7] = [
     "print_white",
+    "plate_yellow",
     "print_yellow",
     "print_red",
     "counter_white",
@@ -359,10 +362,23 @@ fn print() -> Result<Vec<Part>> {
         arc(TACH, revs(SHIFT), revs(10_000.0)),
         arc(SPEEDO, speed(121.0), speed(160.0)),
     ];
+    // The names stand on the raised plates of the small dials, in yellow as on the GT-R.
+    let names: Vec<Mark> = SMALL
+        .iter()
+        .zip(["AMP", "OIL", "TEMP", "FUEL"])
+        .map(|(at, name)| Mark::word(name, [at[0], at[1] + 36.5], size(15.0)))
+        .collect();
     // The band is under the ticks: a hair lower.
     let paint = |name: &str, rgb: [f32; 3]| mat::ink(rgb).rough(0.55).named(name);
     Ok(vec![
         printed("print_white", &words, &light, |_, _| 0.0, white())?,
+        printed(
+            "plate_yellow",
+            &words,
+            &names,
+            |_, _| PLATE[0] + PLATE[1],
+            paint("plate_yellow", [0.80, 0.53, 0.011]),
+        )?,
         printed(
             "print_yellow",
             &words,
@@ -519,7 +535,7 @@ fn small_plate(name: &str, [x, y]: [f32; 2]) -> Part {
         [x + 54.0 * a.cos(), y + 54.0 * a.sin()]
     }));
     let satin = plastic("small_plate", 0.030, 0.42);
-    Part::extrude(name, Outline::closed(line), 8.5, 2.6, 1.0, satin)
+    Part::extrude(name, Outline::closed(line), PLATE[0], PLATE[1], 1.0, satin)
 }
 
 /// The slot of the gear: a padded edge round it, and the drum with its figure.
@@ -644,7 +660,7 @@ mod tests {
         assert_eq!((speed(0.0), speed(160.0)), (-135.0, 135.0));
         assert!((speed(118.0) - 64.125).abs() < 1e-3);
         // A pointer ends short of the ticks, and past the band's inner edge.
-        assert!(0.885 * T > BAND[0] && 0.885 * T < T);
+        const { assert!(0.885 * T > BAND[0] && 0.885 * T < T) };
     }
 
     #[test]
@@ -658,7 +674,7 @@ mod tests {
         assert!(gap(TACH, SMALL[0], BIG.foot + LITTLE.foot) >= 10.0);
         assert!(gap(TACH, SMALL[1], BIG.foot + LITTLE.foot) >= 10.0);
         // The slot stands between the hoods.
-        assert!(SPEEDO[0] - BIG.foot - 0.5 * SLOT[2] >= 9.9);
+        const { assert!(SPEEDO[0] - BIG.foot - 0.5 * SLOT[2] >= 9.9) };
     }
 
     /// The scenes are written for look tests: `HAKOSUKA_SCENES=<folder> cargo test -p asset-forge
@@ -674,7 +690,7 @@ mod tests {
                 .filter(|p| p.seen == crate::hero::part::Seen::Yes)
                 .count()
         };
-        assert_eq!((seen(&whole), seen(&print), seen(&glass)), (whole.parts.len(), 6, 6));
+        assert_eq!((seen(&whole), seen(&print), seen(&glass)), (whole.parts.len(), 7, 6));
         if let Some(dir) = std::env::var_os("HAKOSUKA_SCENES").map(std::path::PathBuf::from) {
             for s in [&whole, &print, &glass] {
                 let text = serde_json::to_string(&s.to_json(&dir)).unwrap();
