@@ -78,6 +78,12 @@ $VR motion mockups/$N/sequence                         # change per frame, stall
 
 `motion` labels each frame with its segment (also inside a `--frames` range) and flags a stall (nothing changed during a pull) or a spike (a frame changing far more than its neighbours, or changing while they are still: check it is an intended stage change). Its idle line is a finding only when a settled idle exists (SKILL.md section 8).
 
+Four checks the tools do not make for you:
+- **Shift against limiter, in numbers.** `diff` the shift frame with the limiter frame's lit phase and read the mean and the largest change. The same pixels, or a change of hue alone on a strip under about 5 px, is a no on RL4, RL12 and RL19. Do it again after every change to either.
+- **The build-up track keeps its colour at the limiter.** Recolouring the whole lit sweep is a no, even where the part from shift to limit is right.
+- **The held shift counts too.** Run `flash` on `held_sequence` frames 12 to 41 as well as on the limiter hold: a reading that is steadied only on the limiter flickers around the shift point (VernierLoupe, 8,470 against 8,530 rpm).
+- **A pattern that scrolls** (a chart, stripes, a grid) is judged on moving frames, at its real speed and size, never on a still. `flash` counts every line that passes a pixel, so there it reads too high: count the pairs of opposing changes per pixel within one second.
+
 ## Colour, black and static parts
 
 ```bash
@@ -90,6 +96,8 @@ $VR probe   mockups/$N/02_mid_cruise.png --anchor cockpit --region 400,60,200,60
 ```
 
 `static` compares each pixel on its own (no smoothing), so an edge next to a moving glyph is not counted as live. Give it the sequence folder with the states: four states alone count the strokes that different readouts share (the "1" of 118 and 152) as static, while the sequence's pull sweeps every readout; from the review sequence it takes frames 10 to 59, because 0 to 9 hold the start-up, where labels still fade in. It lists every static area over the 0.2 cap first (small ones included), then the 10 largest of the rest, each with its place and p95 brightness, and boxes every listed area on its map with the same number: name each area over the cap (a label, a unit, a digit that never changes, such as the last 0 of an rpm readout held by 100) and fix it or say why it stays. `--mask X,Y,W,H` leaves out a zone (the logo, when the rules let it be bright). It answers NOT ASSESSED when no lit pixel is the same in every picture. The sequence is drawn in the first view the dash is designed for, so the other view's run is the four states only: read its area list with the shared-stroke caveat in mind. `stretch` on a full frame counts every pixel that is not off outside the view's envelope plus 40 px, faint ones included: stray light the panel shows.
+
+Boards need the same care. A gear digit that is the same on every board counts as static, so vary it from state to state, or mask the live readouts. Print at the cap is `#7A7A7A` (0.195) or darker: `#7C7C7C` is 0.201 and fails. A thin glyph that fails the glance gate gets more size or weight, never more light. Write a level as linear luminance and name the tool that read it: 0.46 in sRGB is 0.18.
 
 ## Dials and needles
 
@@ -134,4 +142,4 @@ $VR annotate mockups/$N/02_mid_cruise_cockpit.png --view cockpit \
       --note "$N build 3: cruise" --out mockups/$N/review/progress_03.png
 ```
 
-Boxes, rings and arrows are numbered on the image; their labels go in a legend under it and the `--note` caption in a strip above it, so nothing covers the pixels (a narrow crop is widened to 480 px so the text can be read). Send the PNG with SendUserFile and attach it to the thread message.
+Boxes, rings and arrows are numbered on the image; their labels go in a legend under it and the `--note` caption in a strip above it, so nothing covers the pixels (a narrow crop is widened to 480 px so the text can be read). Send the PNG with SendUserFile and attach it to the thread message. A desktop capture (`tools/screen-capture`) does not see the overlay, which draws through DirectComposition: show `preview-export` renders, or ask TJX for a photo of the screen.

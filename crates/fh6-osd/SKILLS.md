@@ -12,7 +12,7 @@ The skill table of the root [SKILLS.md](../../SKILLS.md) applies. This file hold
 | 5. Motion | [instrument-motion](../../.claude/skills/instrument-motion/SKILL.md), `driver-glance-and-motion-audit` | Springs come from the tokens. A new stretch, light or colour change turns off with the Breath and Steady limiter styles (`LimiterStyle::reduced_flash`), as the built ones do |
 | 6. Code | `rust-best-practices`, `rust-skills`, `rust-testing` | New rows go in `model.rs`, holds and repeats in `nav.rs`, new motion in `anim.rs`, drawing in `draw.rs`. A hold or a repeat gets a unit test with the clock passed in |
 | 7. Review | `fh6-visual-review`, the agent `cold-reviewer`, `design:design-critique`, `design:accessibility-review`, `optical-oled-physics-audit` | Each once per round, on 1:1 tiles, over black and over the game picture in `D:\FH6\osd\standin\` |
-| 8. Merge | Root AGENTS.md rule 16 | Push on the coordinator's word, in the order of `D:\FH6\orchestrators\MERGE-ORDER.md`. The OSD has no goldens of its own. The dashes' goldens run twice on lavapipe in WSL ([docs/goldens.md](../../docs/goldens.md)), then the P6 post |
+| 8. Merge | Root AGENTS.md rule 16 | Push on the coordinator's word, in the order of `D:\FH6\orchestrators\MERGE-ORDER.md`. The OSD has no goldens of its own. The dashes' goldens run on GitHub, or twice on lavapipe in WSL ([docs/goldens.md](../../docs/goldens.md)), then the P6 post |
 
 ## Blender and textures
 
