@@ -64,6 +64,7 @@ You send it back when:
 | 2026-12-16 | Lead · Design | Batch 3: SemiBold help line; with the Cluster card open only the header names the dash; one slider per value; one lit marker for the default height, right of the dash |
 | 2026-12-16 | Project Lead | The scrim plate, the housing, the per-car stencil and PR #130 belong to Orchestrator · Scrim & dash fit |
 | 2026-12-22 | Lead · Design, Project Lead | Limiter light, board r1b: a help line for each choice, and the live dash holds its limiter while that row has focus. A press shows on the next frame and restarts the 1.6 s; three rounds without a press bring the sweep back; no other row does it. The row keeps two choices until all eleven shipped dashes have Steady, which holds lit one piece that is dark at the shift point |
+| 2026-12-22 | Lead · Design | The lower of the two Shift point rows is called "Shift point, every car": the list scrolls, so the label has to say it without the heading |
 
 ## TJX's words
 

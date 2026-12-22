@@ -8,8 +8,7 @@ The skill table of the root [SKILLS.md](../../SKILLS.md) applies. This file hold
 |---|---|---|
 | 1. Research | `game-ui-ux`, `tvos` (user skills on this PC) | Read `D:\FH6\osd\references\RESEARCH.md` first. The A, B, X, Y lock overrides any advice on a confirm button |
 | 2. Board | `fh6-hmi-design-rules`, `kit-and-prebuild-reuse-gate` | Penpot page `09 · OSD next`, with a seat from `gpu-lock take --lane penpot`. Refine it in several passes until it reads as finished. Then ask Lead · Design: a request file in `D:\FH6\orchestrators\reviewers\requests\` and a row in `mail\lead-design.md` |
-| 3. Textures | `comfyui-hero-textures` | Only the driving position uses one today |
-| 4. Blender | `blender-hero-assets`, [film-grade-hardware](../../.claude/skills/film-grade-hardware/SKILL.md) | Tools · Asset check passes a new render before a board or code uses it |
+| 3. Textures, 4. Blender | `comfyui-hero-textures`, `blender-hero-assets`, [film-grade-hardware](../../.claude/skills/film-grade-hardware/SKILL.md) | Only the driving position uses them today. Tools · Asset check passes a new render before a board or code uses it |
 | 5. Motion | [instrument-motion](../../.claude/skills/instrument-motion/SKILL.md), `driver-glance-and-motion-audit` | Springs come from the tokens. A new stretch, light or colour change turns off with `ReducedFlash`, as the built ones do |
 | 6. Code | `rust-best-practices`, `rust-skills`, `rust-testing` | New rows go in `model.rs`, holds and repeats in `nav.rs`, new motion in `anim.rs`, drawing in `draw.rs`. A hold or a repeat gets a unit test with the clock passed in |
 | 7. Review | `fh6-visual-review`, the agent `cold-reviewer`, `design:design-critique`, `design:accessibility-review`, `optical-oled-physics-audit` | Each once per round, on 1:1 tiles, over black and over the game picture in `D:\FH6\osd\standin\` |
@@ -26,8 +25,7 @@ The driving position on the camera rows is the only rendered hardware (built 202
 | Dash cutaway | Satin black, the cut a lighter satin | Studio light only | None | Built. A plain block with no instrument hood | `06_fit_fov_drive.png` |
 | Eye, default ring, field-of-view fan, legend | Flat kit shapes | The accent on the focused part | None | Flat by design. The legend is a 26 px cap, under the 34 px floor | The same three |
 | Tab bar, hint bar, focused row, focused key, notice | Clear `OpticalGlass`, live | The LiquidGlass studio, `assets/clusters/liquid_glass/studio_env.png` | None | Built. Reads flat over black, where it has nothing to bend (audit W8, W9). In the game it is the same: Glass refraction is off by default, and its capture covers only the cluster's area | `09_controls.png` |
-| Slider, switch | A thin line with a white dot; a phone-style pill | A glow on the slider's knob while the value changes; none on the switch | None | Flat. Round 1 proposed the LiquidGlass rod and cabochons (audit W11); no code | `09_controls.png` |
-| Keyboard keys, hold bar | Outlined boxes; a plain bar | The focused key is a lit accent face under a glass cap | None | Flat, the same open item | `10_keyboard.png`, `11_remap.png` |
+| Slider, switch; keyboard keys, hold bar | A thin line with a white dot, a phone-style pill; outlined boxes, a plain bar | A glow on the slider's knob while the value changes; the focused key is a lit accent face under a glass cap | None | Flat. Round 1 proposed the LiquidGlass rod and cabochons (audit W11); no code | `09_controls.png`, `10_keyboard.png`, `11_remap.png` |
 | Button hints, Gearbox row | Drawn glyphs and rings | Ink only | None | Built in batch 2, no art files | `27_controls_gearbox.png` |
 
 ## Motion
@@ -37,24 +35,16 @@ All live. The springs are the tokens' `fast`, `default` and `expressive` (`data/
 | Movement | Driven by | Model and constants | Status |
 |---|---|---|---|
 | Open | The held button | The glass grows from nothing in 200 ms, the column slides 64 px, the dash glides to x 1190 on `default`. Closing takes one frame | Built |
-| Focused row | D-pad up, down | Leading edge on `fast`, trailing edge on `expressive`, so it stretches and settles; the rows scroll on `default` | Built |
-| Tab underline | LB, RB | The same stretch; the rows crossfade in 150 ms | Built |
-| Keyboard focus | D-pad | The same stretch on all four edges of the glass cap | Built |
-| Change light | A new value | `default`, held 0.18 s after the last step | Built |
-| Breathing light | The live dash's revs | Luminance 0.15 to 0.19 on `default`; turns to the shift colour at the shift point, held 0.25 s | Built as a prototype; TJX's answer is not on file |
+| Focused row; tab underline; keyboard focus | D-pad; LB, RB | Leading edge on `fast`, trailing edge on `expressive`, so the light stretches and settles, on the keyboard on all four edges of the glass cap. The rows scroll on `default` and crossfade in 150 ms from tab to tab | Built |
+| Change light; breathing light | A new value; the live dash's revs | `default`, held 0.18 s after the last step; luminance 0.15 to 0.19 on `default`, turning to the shift colour at the shift point, held 0.25 s | Built; the breathing as a prototype, TJX's answer is not on file |
 | Glass highlights | The height of the focused row | The key light leans by up to 0.07 rad | Built |
 | Driving position | Seat height, Wheel offset, field of view | Rendered layers moved 0.545 px per mm; the fan opens to the angle; the value lifts 300 px on `default` | Built |
 | Live dash and thumbnails | The dyno | Six gears in 7.5 s; stays near the top of the revs while a revs row has focus | Built |
-| Scroll bar | Scrolling | Full for 1 s, then 45% | Built |
-| Charm in its row | A new charm | Swings up to 0.35 rad on the change light | Built; no dash shows it yet |
-| Hold bar | The held new button | Fills in 1 s | Built, flat |
+| Scroll bar; charm in its row | Scrolling; a new charm | Full for 1 s, then 45%; swings up to 0.35 rad on the change light | Built; no dash shows a charm yet |
+| Hold bar; text cursor; notice, such as "Name saved" | The held new button; the open keyboard; the end of an action | Fills in 1 s; blinks 1.6 times a second, on for 55% of it, also with `ReducedFlash`; shown for 2.2 s, on and off in one frame | Built, flat; built; static |
 | Idle dim | 3 minutes without an allowed button | Falls at 0.9 a second to `OledDimmerMinAlpha`; an allowed button brings the light back in one frame | Built, in `fh6-core` |
-| Text cursor | The keyboard is open | Blinks 1.6 times a second, on for 55% of it, also with `ReducedFlash` | Built |
-| Notice, such as "Name saved" | The end of an action | None: shown for 2.2 s, on and off in one frame | Static |
 | Held limiter | The Limiter light row has focus | The live dash stays on its limiter 1.6 s a round, at most three rounds without a press | In code on `claude/osd-limiter-light` (#184), not on `main` |
-| Carousel step | D-pad left, right | None: the three cards swap in one frame, and the new live dash is built in that same frame | Static |
-| Slider knob, switch knob, number beside the dash | A new value | None: each jumps to the new value | Static |
-| Key press on the keyboard | RB | None: the key does not answer | Static |
+| Carousel step; slider knob, switch knob, number beside the dash; key press on the keyboard | D-pad left, right; a new value; RB | None: the three cards swap in one frame, and the new live dash is built in that same frame; each knob and number jumps to its value; the key does not answer | Static |
 
 ## Numbers
 
@@ -88,11 +78,9 @@ Worked out on 2026-12-22 from the code at `9353666c` and the render `D:\FH6\osd\
 
 ## Commands
 
-`gpu-lock` and `visual-review` are the shared copies in `%USERPROFILE%\Documents\Dash_Tools\bin\`. `T` is your thread's name. The lanes and build folders are in section 10 of [the shared dash rules](../fh6-clusters/src/clusters/AGENTS.md). Run the release build before the renders and the bench, so that nothing compiles while it holds the card. Since 2026-12-22 the tests, clippy and the workspace gate run on GitHub at every push of a `claude/**` branch (`.github/workflows/check.yml`), and a green run on the exact head counts. It also builds the release `preview-export` and `visual-review`; how to use it is in `D:\FH6\orchestrators\BUILDS-ON-GITHUB.md`. The first two lines below are for when GitHub cannot.
+`gpu-lock` and `visual-review` are the shared copies in `%USERPROFILE%\Documents\Dash_Tools\bin\`. `T` is your thread's name. The lanes and build folders are in section 10 of [the shared dash rules](../fh6-clusters/src/clusters/AGENTS.md). Run the release build before the renders and the bench, so that nothing compiles while it holds the card. Since 2026-12-22 the tests, clippy and the workspace gate run on GitHub at every push of a `claude/**` branch (`.github/workflows/check.yml`), and a green run on the exact head counts. It also builds the release `preview-export` and `visual-review`; how to use it is in `D:\FH6\orchestrators\BUILDS-ON-GITHUB.md`. When GitHub cannot: `gpu-lock run --lane build --thread T --job "osd tests" -- cargo test -p fh6-osd`, and the same with `cargo clippy -p fh6-osd -p fh6-app -p preview-export --all-targets -- -D warnings`.
 
 ```
-gpu-lock run --lane build --thread T --job "osd tests" -- cargo test -p fh6-osd
-gpu-lock run --lane build --thread T --job "osd clippy" -- cargo clippy -p fh6-osd -p fh6-app -p preview-export --all-targets -- -D warnings
 gpu-lock run --lane build --thread T --job "osd release build" -- cargo build --release -p preview-export -p fh6-app
 gpu-lock run --thread T --job "osd renders" --minutes 30 -- cargo run --release -p preview-export -- --osd --backdrop <game picture> --out D:\FH6\osd\renders\<date>_<label>
 gpu-lock run --thread T --job "osd bench" -- cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --open-osd --bench-seconds 12 --bench-out <report>.md --config <a copy of data\config.json>
