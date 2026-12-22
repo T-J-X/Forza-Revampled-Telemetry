@@ -28,7 +28,7 @@
 use crate::ctx::Ctx;
 use crate::error::{io_err, Result};
 use crate::hero::frame::Frame;
-use crate::hero::geom::{self, Mesh, Outline};
+use crate::hero::geom::{Mesh, Outline};
 use crate::hero::mat::{self, metal, Mat};
 use crate::hero::part::Part;
 use crate::hero::texture::{self, Recipe};
@@ -47,30 +47,33 @@ const MASTERS_SUB: &str = "tread_seismograph";
 const SOOT_SIZE: usize = 4096;
 
 /// Shared positive prompt: the material only, flat-lit, from straight above.
-const SOOT_PROMPT: &str = "macro photograph of smoked paper, a thin even layer of matte carbon \
-    black soot deposited by a kerosene flame on fine paper, velvety micro grain, faint soft \
-    smoke density clouds, very low contrast, near black, flat top-down orthographic view filling \
-    the whole frame, even diffuse light, seamless tileable texture";
+const SOOT_PROMPT: &str = "macro photograph of a uniform matte coating of lamp black carbon soot \
+    on smooth paper, fine powdery velvety micro grain evenly spread over the whole surface, like \
+    black velvet or matte charcoal pigment, uniform even tone, very low contrast, near black, flat \
+    top-down orthographic view filling the whole frame, even diffuse light, seamless tileable texture";
 
 /// Shared negative prompt: anything the dash must draw itself, and anything that is not soot.
 const SOOT_NEGATIVE: &str = "text, numbers, letters, writing, scratches, lines, traces, graph, \
     grid, ruling, stripes, fibres, paper texture fibres, wrinkles, folds, burn holes, embers, fire, \
-    flame, sparks, glossy, specular highlight, vignette, colour, brown, sepia, blue, perspective, \
+    flame, sparks, smoke, clouds, fog, mist, swirls, plumes, billows, large shapes, blotches, \
+    gradient, glossy, specular highlight, vignette, colour, brown, sepia, blue, perspective, \
     edges, border, frame, watermark";
 
-/// The candidates: one prompt, two seeds, so the 1:1 vet has a choice.
+/// The candidates: one prompt, two seeds, so the 1:1 vet has a choice. Round 2 (2026-12-16):
+/// round 1's prompt asked for "smoke density clouds" and SDXL drew smoke clouds (seeds 630 101 and
+/// 630 102 rejected at the 1:1 vet), so the prompt now asks for a uniform powdery coat.
 const SOOT: [Recipe; 2] = [
     Recipe {
-        name: "tread_seismograph_soot_a",
+        name: "tread_seismograph_soot_c",
         prompt: SOOT_PROMPT,
         negative: SOOT_NEGATIVE,
-        seed: 630_101,
+        seed: 630_103,
     },
     Recipe {
-        name: "tread_seismograph_soot_b",
+        name: "tread_seismograph_soot_d",
         prompt: SOOT_PROMPT,
         negative: SOOT_NEGATIVE,
-        seed: 630_102,
+        seed: 630_104,
     },
 ];
 
@@ -298,6 +301,27 @@ const BEAM_LEFT: [Station; 7] = [
     st(-300.0, 7.0, BAR, false),
 ];
 
+/// The stylus needle: a turned rod along x, tip at −x; rotated 90° clockwise it points up the
+/// screen from the saddle.
+const NEEDLE: [Station; 4] = [
+    st(-28.0, 0.7, 0, true),
+    st(-14.0, 1.6, 0, false),
+    st(0.0, 2.6, 0, true),
+    st(2.0, 2.6, 0, true),
+];
+
+/// The pen arm: a tapered turned rod from the nib (−x) through the pivot (x = 0) to a short
+/// counterweight; rotated 90° clockwise it points up the screen with its pivot at the cell centre.
+const PEN_ARM: [Station; 7] = [
+    st(-118.0, 1.0, 0, true),
+    st(-60.0, 1.6, 0, false),
+    st(-6.0, 2.3, 0, true),
+    st(-6.0, 3.4, 0, true),
+    st(12.0, 3.4, 0, true),
+    st(12.0, 2.0, 0, true),
+    st(14.0, 2.0, 0, true),
+];
+
 /// The materials (linear colours; measured steel F0).
 fn turned_steel() -> Mat {
     mat::polished(metal::STEEL).rough(0.16).named("ts_turned_steel")
@@ -312,10 +336,12 @@ fn blackened() -> Mat {
     mat::polished(metal::GUNMETAL).rough(0.22).named("ts_blackened")
 }
 fn paper() -> Mat {
-    mat::matte([0.012, 0.012, 0.013]).named("ts_smoked_paper")
+    mat::matte([0.004, 0.004, 0.0045]).named("ts_smoked_paper")
 }
+/// Clear glass: transparent in the film, so a lens keeps only its reflections and the dash's
+/// colour, glow and strobe drawn under the sprite show through.
 fn lens() -> Mat {
-    mat::led_cap([0.86, 0.86, 0.9], 0.0).named("ts_clear_lens")
+    mat::glass([1.0, 1.0, 1.0]).named("ts_clear_lens")
 }
 
 /// The centre of a cell.
@@ -399,11 +425,19 @@ fn atlas_scene() -> Scene {
         brushed_steel(),
     ));
     sc.add(Part::extrude(
-        "stop_lens",
+        "stop_lens_well",
         Outline::rrect(cx, cy, 16.0, 68.0, 4.0, 6),
         6.0,
-        5.0,
-        2.0,
+        3.0,
+        0.6,
+        mat::piano_black(),
+    ));
+    sc.add(Part::extrude(
+        "stop_lens",
+        Outline::rrect(cx, cy, 16.0, 68.0, 4.0, 6),
+        9.0,
+        2.5,
+        1.2,
         lens(),
     ));
 
@@ -418,27 +452,22 @@ fn atlas_scene() -> Scene {
         ],
     };
     sc.add(Part::extrude("stylus_saddle", saddle, 0.0, 12.0, 2.5, brushed_steel()));
-    sc.add(Part::mesh(
-        "stylus_needle",
-        [cx, cy - 6.0],
-        12.0,
-        geom::blade(0.0, 30.0, 2.6, 0.2, 1.6, 0.0),
-        vec![knee_steel(), knee_steel(), turned_steel()],
-    ));
+    sc.add(
+        Part::mesh(
+            "stylus_needle",
+            [cx, cy - 6.0],
+            6.0,
+            turned(&NEEDLE, 24, 0),
+            vec![brushed_steel()],
+        )
+        .rotated(90.0),
+    );
 
     let [cx, cy] = at("stylus_tip");
     sc.add(Part::extrude(
-        "stylus_tip_rim",
-        Outline::rrect(cx, cy, 36.0, 64.0, 18.0, 10),
-        0.0,
-        3.0,
-        1.0,
-        knee_steel(),
-    ));
-    sc.add(Part::extrude(
         "stylus_tip",
         Outline::rrect(cx, cy, 32.0, 60.0, 16.0, 12),
-        3.0,
+        0.0,
         6.0,
         5.0,
         lens(),
@@ -446,13 +475,7 @@ fn atlas_scene() -> Scene {
 
     // The pen arm points up the screen from its pivot (the cell centre), as the kit's sprites do.
     let [cx, cy] = at("pen_arm");
-    sc.add(Part::mesh(
-        "pen_arm",
-        [cx, cy],
-        2.0,
-        geom::blade(-10.0, 118.0, 2.4, 0.18, 1.4, 0.0),
-        vec![knee_steel(), knee_steel(), turned_steel()],
-    ));
+    sc.add(Part::mesh("pen_arm", [cx, cy], 0.0, turned(&PEN_ARM, 24, 0), vec![brushed_steel()]).rotated(90.0));
     sc.add(Part::dome(
         "pen_arm_hub",
         [cx, cy],
@@ -587,10 +610,20 @@ mod tests {
 
     #[test]
     fn prompt_is_flat_lit_material_and_rejects_what_the_dash_draws() {
-        for word in ["smoked paper", "soot", "flat top-down", "seamless tileable"] {
+        for word in ["soot", "paper", "uniform", "flat top-down", "seamless tileable"] {
             assert!(SOOT_PROMPT.contains(word), "{word}");
         }
-        for word in ["text", "scratches", "lines", "traces", "grid", "glossy", "colour"] {
+        for word in [
+            "text",
+            "scratches",
+            "lines",
+            "traces",
+            "grid",
+            "glossy",
+            "colour",
+            "smoke",
+            "clouds",
+        ] {
             assert!(SOOT_NEGATIVE.contains(word), "{word}");
         }
     }
@@ -614,8 +647,13 @@ mod tests {
 
     #[test]
     fn turned_parts_are_closed_and_face_outwards() {
-        for left in [&DRUM_LEFT[..], &BEAM_LEFT[..]] {
-            let m = turned(&mirrored(left), 32, 0);
+        for profile in [
+            mirrored(&DRUM_LEFT),
+            mirrored(&BEAM_LEFT),
+            NEEDLE.to_vec(),
+            PEN_ARM.to_vec(),
+        ] {
+            let m = turned(&profile, 32, 0);
             assert_eq!(m.faces.len(), m.mats.len());
             // Closed once the split rings of the hard edges are welded: every edge is shared by
             // exactly two polygons, in opposite directions.
@@ -638,14 +676,15 @@ mod tests {
                 assert_eq!(n, 1, "edge {a:?}-{b:?} used twice the same way");
                 assert!(edges.contains_key(&(b, a)), "open edge {a:?}-{b:?}");
             }
-            // Outwards: every polygon of the middle band's upper half faces the camera (+z).
-            let lift = left.iter().fold(0.0_f32, |acc, s| acc.max(s.r));
+            // Outwards: every polygon of a band along x (not an end face) in the upper half faces
+            // the camera (+z).
+            let lift = profile.iter().fold(0.0_f32, |acc, s| acc.max(s.r));
             let mut upper = 0;
             for f in m.faces.iter().filter(|f| f.len() == 4) {
                 let p = |i: usize| m.verts[f[i] as usize];
                 let xs = [p(0)[0], p(1)[0], p(2)[0], p(3)[0]];
-                let straddles = xs.iter().any(|&x| x < 0.0) && xs.iter().any(|&x| x > 0.0);
-                if !straddles || (0..4).any(|i| p(i)[2] <= lift + 0.01) {
+                let span = xs.iter().fold(f32::MIN, |a, &x| a.max(x)) - xs.iter().fold(f32::MAX, |a, &x| a.min(x));
+                if span < 0.01 || (0..4).any(|i| p(i)[2] <= lift + 0.01) {
                     continue;
                 }
                 let (a, b, c) = (p(0), p(1), p(2));
