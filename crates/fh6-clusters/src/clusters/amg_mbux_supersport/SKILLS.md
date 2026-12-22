@@ -57,7 +57,6 @@ A constant marked (guess) has no source: replace it from the owner films (TASK.m
 | Joints and dots of the floor | speed | they carry it by distance driven, in place of the lane dashes, which go ([TASK.md](TASK.md), item 1) | kit | to board, then build; the code still has the dashes |
 | Horizon and hills | lateral and long G; throttle x rev share | rolls and lifts; their light eases over 0.4 s | sprites | built |
 | Light on rim, floor and ring | lateral G | `VirtualLight` between the keys -160, -135 and -110 degrees | plate, 3 keys | built |
-| Limiter flare on the red ends | `sig.limiter_held` (PR 183): on with the limiter and for 0.5 s after it | one steady rise in 0.12 s with `LimiterCue`, as `retro_cyber` has it (proposal) | kit | to board, then build |
 
 ## Reuse
 
