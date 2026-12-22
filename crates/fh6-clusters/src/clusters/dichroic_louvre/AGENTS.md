@@ -43,16 +43,16 @@ You send it back when:
 
 ## Settled decisions
 
-Those marked "section 0" are from `RESEARCH.md` section 0 on PR 93's branch (orch-liquid-glass, 2026-12-01). `TASK.md` asks open questions on the 1 px line, the 45% and the stack.
+Those marked "section 0" are from `RESEARCH.md` section 0 on PR 93's branch (orch-liquid-glass, 2026-12-01).
 
-- **The board goes back to the spec:** 28 upright fins on an arch round the gear, each drawn in three states: edge-on as a 1 px line, half turned, and face-on as a lit pane (Lead · Design, 2026-12-09). This replaces the two side towers of v1r3 and of section 0.
+- **The board goes back to the spec:** 28 upright fins on an arch round the gear, each drawn in three states: edge-on as a line of 2 px (Lead · Design, 2026-12-22; 1 px until then), half turned, and face-on as a lit pane (Lead · Design, 2026-12-09). This replaces the two side towers of v1r3 and of section 0.
 - **The arch spans 160°** (Lead · Design, 2026-12-22; parameter 10 to 170°, step 44.1 px). Fins are 18 x 96 and clear each other by 8.5 px; on 180 and 200° they overlap (section 0).
 - **Colour is computed, not picked:** a stack of 8 layer pairs, 2.35 and 1.46 on glass of 1.52, through the kit's `optics::quarter_wave_stack` and `multilayer_colours`. The colour walks as the fin turns (section 0).
 - **Two colours per pane:** the light behind the fin shows what the coating lets through; the glint on a half-turned fin shows what it reflects, its complement (section 0; Lead · Design, 2026-12-09).
-- **Which stack:** first order for amber, orange, magenta, blue and cyan palettes; third order, reflected, for green. No violet: it is too dim (section 0).
+- **Which stack:** cyan, first order, on every car, and the brand shows in the logo. So the shift is the same orange, `#FF8153`, on every car (Lead · Design, 2026-12-22, no. 282). The other stacks serve only a colour that the driver picks: first order for amber and orange; third order, reflected, for green; third order, passed side, for blue and magenta (Lead · Design, 2026-12-22, no. 211; first order in section 0). No violet: it is too dim (section 0).
 - **The ComfyUI asset is a studio panorama of its own,** which the fins mirror (Lead · Design, 2026-12-22).
-- **Fin faces stay at 45% intensity or less,** with throttle taking them from 70 to 100% of that, so the gear stays the brightest thing (the brief).
-- **Every fin state reads at 3:1 or better** (Lead · Design, 2026-12-09; v1r3 had 2.2 at the redline).
+- **Fin faces stay at 45% intensity or less,** with throttle taking them from 70 to 100% of that, so the gear stays the brightest thing (the brief). Only the shift frame goes higher: its levels stand in "The colour walk" in [SKILLS.md](SKILLS.md) (Lead · Design, 2026-12-22).
+- **Every fin state reads at 3:1 or better** (Lead · Design, 2026-12-09; v1r3 had 2.2 at the redline). A waiting, edge-on fin is judged at 1:1 only (Lead · Design, 2026-12-22).
 - **Gear** Saira Condensed 700, cap 200. **Speed** Saira 300, cap 104, left of it (the brief).
 
 ## TJX's words on this dash
@@ -70,7 +70,7 @@ The fins are the rev counter, so the last three are the limiter. The row of 15 r
 |---|---|
 | Rest | 28 thin lines, dark; the last three, from shift to limiter, a little longer |
 | Build-up | 25 fins cover idle to shift and turn face-on one after another, four in motion at a time |
-| Shift | fin 25 is face-on; on that frame every pane changes to its complement, steady, at the level that makes it the brightest frame; the gear's edge takes that colour |
+| Shift | fin 25 is face-on; on that frame every pane changes to its complement, `#FF8153` on every car, steady, at 74%, which makes it the brightest frame; the gear's edge takes that colour |
 | Limiter | the last three stand face-on too; only a part of fin 28 flashes white, in a box of at most 42 px |
 
 - The change enters on the exact frame and leaves on the frame 120 rpm below the shift point (rev-limiter spec, 2026-12-09). The 2% release with a 200 ms hold in `RESEARCH.md` section 5 is older and gives way.

@@ -30,7 +30,7 @@ What those years tell you here:
 - **Fired gaps stay lit.** Once the stack has fired, all gaps carry one current in series, so all eleven burn as long as the main arc does. The last frame of the cascade shows them all together with the arc, never one spark that runs along (references 01, 05 and 07).
 - **A polished ball does not glow before it fires.** With a gap smaller than the ball's radius there is no corona ahead of the spark; corona sits on sharp edges. At the shift point the light goes on the plates' edges and the lead lugs, and the balls only mirror it ([NPTEL, lecture 23](https://archive.nptel.ac.in/content/storage2/courses/108104048/lecture23/slide1.htm); RESEARCH.md 1, B2).
 - **The arc is thick and its edge is blue.** Its white core is 3.3 % of the ball's diameter on reference 16, so about 10 px on our 320 px sphere; r2 has 2 px. The halo is `#2A50E1` on the benchmark and `#A88CFB` on reference 16. The benchmark's thin side channel is pink (`#E4B4FF`): leave it out, pink is the redline here (measured 2026-12-22).
-- **A stage that is cut off keeps its charge.** Open the supply and no charge leaves the chain. So the clutch cannot dim the ladder: r2's dim leaves 1.6:1 at 960 x 540, against 16.8:1 in cruise, and hides the revs. Let the supply lead at stage 1 go dark instead (RESEARCH.md 4.2; measured on `r2_04` and `r2_02`).
+- **A stage that is cut off keeps its charge.** Open the supply and no charge leaves the chain. So the clutch cannot dim the ladder: r2's dim leaves 1.6:1 at 960 x 540, against 16.8:1 in cruise, and hides the revs. Let only the supply lug at stage 1 go dark instead (Lead · Design, 2026-12-22; RESEARCH.md 4.2; measured on `r2_04` and `r2_02`).
 
 You send it back when:
 
@@ -42,13 +42,14 @@ You send it back when:
 ## Settled decisions
 
 - **Ladder:** twelve stages on a circle of radius 260 round (1920, 1835), 220 degrees, open at the bottom, 20 degrees apart. Stage 1 is the left foot; the charge climbs clockwise like a tach (RESEARCH.md 11.6).
-- **Parts on board r3:** plates 8 px, gap balls 13 px, a sphere of radius 160 behind the gear. Lead · Design passed the shape and the redline colours on 2026-12-09.
+- **Parts:** stages of about 54 x 44 px, with gap balls of 28 px that stand across the arch (Lead · Design, 2026-12-22), in place of r3's 8 px plates and 13 px balls along it; a sphere of radius 160 behind the gear. Lead · Design passed the shape and the redline colours on 2026-12-09.
 - **Colours at the redline:** stages 1 to 8 in the charge colour, 9 and 10 yellow, 11 and 12 pink. The gap balls stay neutral grey, so that the pink plates are the only pink on the ladder.
-- **The charge is the real physics:** V_k(t) of a twelve-stage resistor and capacitor chain, with the revs as its clock. Its front is soft, not a hard bar (RESEARCH.md 4.3 and 4.4).
+- **The charge is the real physics:** V_k(t) of a twelve-stage resistor and capacitor chain, with the revs as its clock. Its front is soft, not a hard bar (RESEARCH.md 4.3 and 4.4). A stage is fully lit at half charge, so that the revs can be read up to the shift point (Lead · Design, 2026-12-22).
 - **Ruled by Lead · Design on 2026-12-22** (rows 65 to 67 of the rulings file below): the ladder is full at the shift point. Live revs are never hidden: the discharge plays over a ladder that already shows the new revs. The sphere is polished metal as in reference 16, a real reflection from Blender in three light keys, dark behind the numeral so that the gear keeps 7:1.
+- **Brighter parts:** the sphere (reference 16) and the gap balls (05) get the brighter levels of a recreation, with the R0 of r4. The plates carry the revs and stay at 0.20 until they are lit (Lead · Design, 2026-12-22).
 - **Gear** Saira Condensed 800, cap 210, on the sphere; from gear 10 on at 0.8 scale. **Speed** Saira Condensed 700, cap 100, right of the right foot.
 - **Shift log:** the last 12 upshifts against one line, the shift point. Above the line is late, below is early, and the shape says it too. The bars do not glow, and they scroll with each shift.
-- **The cascade** runs once per upshift: 50 ms, at least 333 ms apart, arcs under 3,000 px² in all. A real one is about 500,000 times faster, so the handover calls it stylised. With reduced flash it is a 150 ms drain.
+- **The cascade** runs once per upshift: 50 ms, at least 333 ms apart, arcs under 3,000 px² in all, the core of the main arc 10 px wide (Lead · Design, 2026-12-22). A real one is about 500,000 times faster, so the handover calls it stylised. With reduced flash it is a 150 ms drain.
 - **Shift target:** `Signals::shift_rpm`. The car profiles hold no shift point for this dash to read.
 
 ## TJX's words on this dash

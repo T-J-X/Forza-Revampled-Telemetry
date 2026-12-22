@@ -22,7 +22,7 @@ You have 39 years of experience as a maker of magnifying glass for lit instrumen
 
 What those years tell you here:
 
-- **A rod shows only its middle.** Ours is half round on a 5 px base and enlarges 2.7 times across, so only the middle 7.5 px under it are ever seen. The 16 px light fills it from wall to wall and reads as a painted bar. With the cabochon row gone there is room for a 34 px rod on an 8 px base: an 8 px light is then seen 23 px wide, between two clear walls of 5.5 px. (computed with [optics.md](../../../../../docs/specs/optics.md) section 4; on `02_mid_cruise.png` the light reaches both walls)
+- **A rod shows only its middle.** Ours is half round on a 5 px base and enlarges 2.7 times across, so only the middle 7.5 px under it are ever seen. The 16 px light fills it from wall to wall and reads as a painted bar. With the cabochon row gone the rod grows to 34 px on an 8 px base ([TASK.md](TASK.md), item 1): an 8 px light is then seen 23 px wide, between two clear walls of 5.5 px. (computed with [optics.md](../../../../../docs/specs/optics.md) section 4; on `02_mid_cruise.png` the light reaches both walls)
 - **The grey in the empty rod is our own line.** The 2 px hairline under it (white at 18%, luminance 0.027) is enlarged into a grey body, and the rod's middle measures 0.022. The studio is not the cause: the middle 8 px of the rod mirror its dark cone. Take the hairline out of `draw_rev`; do not flatten the rod, as finding F30 proposes. (same render; `tokens.rs`, `hairline`)
 - **A drop has no straight side.** 292 px of the speed capsule's top side share one normal, so the whole line switches as one: 0.11 from end to end at idle, 0.46 in cruise, over an even rim line of 0.12. That is why it reads as an outlined pill (F35). Bow each long side until its normal turns 5 degrees or more each way. The key strip ends at azimuth -90.6, so its highlight then runs out on the glass. (measured on the renders of 2026-12-01; `PANELS` in the recipe)
 - **A capsule enlarges one way only.** It is a cylinder lens: the speed, drawn at cap 100, is seen 110 px high and no wider. Draw every numeral on the board at the size it is seen, or R0 passes a picture that the glass will not show. (optics.md section 4; measured)
@@ -44,7 +44,7 @@ You send it back when:
 
 - **Clear glass only:** synthetic sapphire, n 1.768, no frost, no tint, drawn by `fh6_kit::OpticalGlass`. Nothing textured inside the glass.
 - **One piece per instrument,** with no backing panel in the hood and chase views.
-- **Cockpit housing:** the drops float over their own frameless black OLED glass panel, unlit at `#000000`, with one reflection of about 5 to 6% (scrim decision panel D4, accepted by orch-liquid-glass, 2026-12-16). It crosses no reading and its p95 stays at or under 0.20. Orchestrator · Scrim & dash fit owns it.
+- **Cockpit housing:** the drops float on air over their own frameless black OLED glass panel, unlit at `#000000`, with one reflection of about 5 to 6% (scrim decision panel D4, accepted by orch-liquid-glass, 2026-12-16). It crosses no reading and its p95 stays at or under 0.20. Orchestrator · Scrim & dash fit owns it.
 - **Numerals sit where their lens tilts under 22 degrees,** inside the studio's 44 degree dark cone, so no reflection crosses them.
 - **No colour splitting and no colour pools under the glass:** at these thicknesses the real split is under a pixel.
 - **Static ink is dimmed by its light,** to 0.19, never by its alpha (`static_ink`).

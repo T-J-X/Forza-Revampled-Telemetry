@@ -31,7 +31,7 @@ From the ground up:
 | Rail | polished sapphire rod, r 4 | one fine line on the key's side, dark below it | none | painted, round 6 | a rod with one highlight, not a grey stroke |
 | Ten beads on the rail | the same sapphire, half-balls of r 17, centred on the rail | a rim on the key's side; no light of their own, so no LED under them (ruling of 2026-12-22) | none | painted, round 6 | one drop with depth, not a grey disc; the ribbon 1.7 times as high in its middle |
 | Neck, rail to gear drop | the same rod, r 4 to 12, flaring at both feet | two fine side lines that run on into the rim of the drop | none | round 6: a tube with a kinked collar | no corner at 3x |
-| Gear drop | polished dome, r 125; rise 57 px for 1.10 times, 68 px for 1.15; no base | one thin rim from the key strip, one soft window reflection that ends on the drop, clear of the numeral | the numeral lies under it | missing; the first job | numeral enlarged by the amount set, nothing mirrored on it |
+| Gear drop | polished dome, r 125; rise 57 px, which gives 1.10 times (TASK.md, item 1); no base | one thin rim from the key strip, one soft window reflection that ends on the drop, clear of the numeral | the numeral lies under it | missing; the first job | numeral enlarged 1.10 times, nothing mirrored on it |
 | Speed and power drops | flat top, rounded bevel of 18 px, r 120 and 82 | as the gear drop, brightest on the key's side, gone on the other | their figures lie under the flat part | missing | figures not bent; no even ring |
 | Waist between two drops | the same stone, one joined skin | the rim runs on round it | none | round 6: a grey blur | a waist, no crease at its top, no old edge inside |
 | Thread at the shift | half-round rod, r 9.32, the same sapphire | a violet light 8 px wide under it | none | round 6: a flat bar | a bright core with 2 to 3 px of dark glass on each side |
@@ -48,7 +48,7 @@ Nothing is in code. The numbers are from board round 6, the design tokens and th
 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
-| Blend length of the three drops | braking and driving G | 30 at rest; 30 + 100 per g, up to 60; 30 + 45 per g braking, held at 75 (1 g); `ribbon` spring, 0.070 s, damping 0.9 | `Shape::Blob`, `smooth` | proposal; the stop at 75 is new: at 1.5 g the waist would be 237 px, as wide as the speed drop |
+| Blend length of the three drops | braking and driving G | 30 at rest; 30 + 100 per g, up to 60; 30 + 45 per g braking, held at 75 (1 g); `ribbon` spring, 0.070 s, damping 0.9 | `Shape::Blob`, `smooth` | proposal; the stop at 75 is ruled (TASK.md, item 2): at 1.5 g the waist would be 237 px, as wide as the speed drop |
 | Joined or apart | the blend length, not the g | join above 49 px, part below 42 px, so that it does not flicker at the touch point: 0.19 and 0.12 g under power, 0.42 and 0.27 g under braking; while joined, k stays at 47.5 or more | kit | proposal |
 | Waist opens | the join | no spring: k climbs evenly from 46.77, 0.1 px a ms, so the waist is 39 px after one frame, 67 px after 50 ms, 109 px at k 60 | kit | proposal; the root law is sourced (`RESEARCH.md` section 3), the rate is a guess |
 | Waist parts | the part | 120 ms from 25 px: width falls as (1 - t/T) to the power 2/3, k = 46.77 + (width / 30)²; it leaves one small drop, gone in 100 ms | kit, one more `Piece` | proposal; the 120 ms is a guess |

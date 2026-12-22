@@ -19,15 +19,15 @@ Commit the 49 files in slot-5-r34 first, with explicit paths and without the sha
 
 ### 1. Board v4.2: everything still open, in one R0
 Lane: Penpot, a review
-The board comes before the next render, because its answers decide the rings, the caps, the windows, the keys and the panel's outline: one render instead of two. It is drawn offline; only the copy onto the Penpot page, which still shows v3, needs a seat. It holds:
-- the pairs of the first open question, v4.1 on the left and the car on the right, each with its photo;
-- the speedometer in mph, because TJX drives in miles, with the digits going on past the last mark;
+The board comes before the next render, because its answers decide the caps, the windows, the keys and the panel's outline: one render instead of two. It is drawn offline; only the copy onto the Penpot page, which still shows v3, needs a seat. It holds:
+- the car in all five places where it differs from v4.1, each beside its photo: the bent rev scale; plain holes with a black wall; white 8, 9 and 10 with red ticks and no band; two dials of one size; the black lamp bay between them. The red ticks run from the live shift point to the limiter. Sign-off F26 asked for chrome rings; the photo has none, so F26 is answered (Lead · Design, 2026-12-22, no. 175);
+- the speedometer in mph, because TJX drives in miles: it ends at 180 mph on the stock face and at 200 mph on the Nismo presets. Past the end the needle rests on the last mark and the figure in the window goes on (Lead · Design, 2026-12-22, no. 176);
 - the Porsche logo or the name TJX in all four states, readable at 1:1: they print NISSAN today;
 - upright grain, wells with a wall, two screws on each face, the red bar over its cap, the gear behind its cut, the odometer's pointed frame, two joined key pairs, a smooth joystick ring, one lens, and no 8 px grid on the MFD;
 - the compact layout for the binnacle (`D:\FH6\orchestrators\scrim\compact\COMPACT-BOX.md`) and what stands round the panel in the wheel delete: neither has been drawn;
 - the four states, the rev stages, the presets and the 6,500 rpm car again, on what is new.
 
-Done when: Lead · Design has answered R0 for v4.2 with a yes or no on every pair, and the page holds what passed.
+Done when: Lead · Design has answered R0 for v4.2 with a yes or no on every point, and the page holds what passed.
 - Done: no
 
 ### 2. The recipe, every part in one edit
@@ -44,7 +44,7 @@ Done when: `VERDICTS.md` says PASS for the print and every sprite, and Lead · D
 
 ### 4. Code to the board, with the rev limiter in it
 Lane: a build slot
-Rewrite the drawing in `mod.rs`, `hardware.rs` and `mfd.rs`; keep `model.rs` and put the scale behind `TachScale::angle`. Remove the lamp row, the digital speed box and the pods. Add the OSD key for the MFD page. Red zone from the live shift rpm to `limiter_rpm`; strobe on `on_limiter` only; `no_shift_cue` read, so top gear shows no shift state (carried from R0).
+Rewrite the drawing in `mod.rs`, `hardware.rs` and `mfd.rs`; keep `model.rs` and put the scale behind `TachScale::angle`. Remove the lamp row, the digital speed box and the pods. Add the OSD key for the MFD page. Red ticks from the live shift rpm to `limiter_rpm`, every numeral white, no red band; strobe on `on_limiter` only; `no_shift_cue` read, so top gear shows no shift state (carried from R0).
 Done when: the dash tests, `dash_gates` and clippy pass, and RL1 to RL22 are answered.
 - Done: no
 
@@ -62,16 +62,14 @@ Done when: issue #105 (F1 to F44) is answered line by line, the six-lead panel h
 ## While you wait
 
 - Write the bent scale in the branch's `model.rs` with its tests. With E for the end of the scale and k for the knee, both in thousands, the upper part has s = 250 / (1/3 + (k - 1)/2 + (E - k)) degrees per 1,000 rpm; the first 1,000 take s/3, the next up to k take s/2 each. E 10 and k 3 give the car's 30, 10 and 15. For other cars k = 0.3 E, rounded, is our own rule: test E 5, 7, 10 and 14.
-- Find a photo of an R34 GT-R's mile dial, and note its last mark, its numerals and their steps. So far one text source names one, 180 mph, without the version of the car.
+- Find a photo of an R34 GT-R's mile dial, and note its last mark, its numerals and their steps. So far one text source names one, 180 mph, without the version of the car. Where our dials end is ruled (item 1).
 - Write the numbers of the real unit from AGENTS.md and SKILLS.md into `RESEARCH.md` as a new section, with the departures that stay, and the section "Housing in the wheel delete", which is missing.
 - Cut the photo half of the FG1 sheet at our size: panel edge with well, cap with needle, oil dial, odometer, joystick, REV. lamp. The plates then only have to be dropped in.
-- Mark each of F1 to F44 of issue #105 in a draft of `HANDOVER.md`: answered by the board, by the plate, or by the code.
+- Mark each of F1 to F44 of issue #105 in a draft of `HANDOVER.md`: answered by the board, by the plate, or by the code; F26 by the photo (item 1).
 - Write the dash's row for the telemetry matrix, and the tests for the red zone, the REV. LED and top gear.
 
 ## Open questions
 
 | Question | Who answers | Since |
 |---|---|---|
-| Where the car differs from board v4.1, which does v4.2 take? (a) the bent rev scale or the even 270 degrees; (b) plain holes with a black wall, or the chrome rings of sign-off F26; (c) white 8, 9 and 10 with red ticks and no band, or the red numerals and band of v4.1; (d) two dials of one size (the car's differ by 1.5 %) or 240 and 200; (e) the car's black lamp bay between the dials, or the V between two arches | Lead · Design, at R0 of v4.2 | 2026-12-21, not asked yet |
-| Does the mile dial end at 180, as our one text source has it for the GT-R, or at 200, which is the Nismo meter's 320 km/h? | Lead · Design, same R0 | 2026-12-21, not asked yet |
 | May `mat::brushed` get a direction key in the shared hero library? | Coordinator | 2026-12-21, not asked yet |

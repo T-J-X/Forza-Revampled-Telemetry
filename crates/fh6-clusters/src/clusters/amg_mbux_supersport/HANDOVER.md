@@ -235,3 +235,18 @@ Branch `claude/revs-adopt-11` (the coordinator, relaying TJX's order: the shippe
 - Shared code in the same pass (commit 374b7f35 and the fmt pass after it): a learned or limiter-only shift point is capped at `0.985 x limiter - 120 rpm` (`fh6_kit::auto_shift_cap`), so a steady shift state always comes before the limiter state; a profile or OSD Manual shift point keeps the driver's number (0.985 clamp only), and the 0.97 fallback is unchanged. `ShiftLights::update_split` shows no stage and no shift lamp under `Signals::no_shift_cue` (RL17) but still strobes on the limiter; `LimiterCue` is not gated by it (the limiter still shows).
 - Owed, not done in this pass: the Penpot before/after board (step 2 of the Project Lead's order) and Lead · Design's R0 on the adopted dash; the six-lead review panel did not run on this change. PorscheAnalog's adoption belongs to its rework branch `claude/rework-porsche_analog`.
 - The telemetry matrix row is unchanged: the gate probes packet inputs, and the dash reads the same ones (`limiter_rpm`, `shift_rpm` and `on_limiter` come from `max_rpm`, `rpm`, the car's profile and what was learned); `dash_gates` is green.
+
+## Limiter look (2026-12-22)
+
+Branch `claude/limiter-look` (PR 222), by the coordinator. Until now the shift and the limiter looked the same, and Lead · Design's R0 of the car-aware revs asked for a picture of its own for each.
+
+- **Shift:** the ring round the gear, the frame's rim and the gear burn white, steady. The white is the AMG family's shift colour, never the car brand's. In the top gear nothing turns white.
+- **Limiter:** both mouths turn red, the slot between the walls and the rim fills with red dots, and one cell a side flashes white-hot at the limiter mark, as the driver chose: strobe, breath or steady. All else holds for 0.5 s after the last limiter frame.
+- **Everywhere:** the tips of the fire burn deep orange, never red.
+- **R0:** the board passed at 13:58 UTC ("five times yes"), the frames from the code at 14:34 UTC ("Three times yes"). Both are in `D:\FH6\orchestrators\reviewers\limiter-style\board\supersport_review_lead-design\FINDINGS.md`.
+- **Flash audit, 192 frames at 60 Hz:** on the held limiter only the two cells flash, 29 x 35 px each, glow included. Lit against dark they read 5.3:1 and 5.4:1 at the glance gate. In Breath and Steady nothing flashes. In the bounces the fire moves with the revs, as before.
+- **Light of the whole frame:** rest 46.2k, build-up 53.3k, shift 67.3k, limiter 64.7k lit and 63.3k dark. The shift is the brightest.
+- **Glance gate:** gear 16.6:1, speed 12.6:1, torque 5.5:1, power 5.6:1. No part that stands still is over 0.20.
+- **Frames:** `D:\FH6\archive\limiter-look\AmgMbuxSupersport\` (stills, `revs_motion`, `_breath`, `_steady`), audits beside it in `_audit\`.
+- **Goldens:** all four are drawn again, with Lead · Design's yes. In rest, cruise and drift only the tips of the fire change, from red to orange; the limiter picture shows the new look.
+- **Left for board v6:** a label close under the shift point, the upshift rings in the shift colour, and the scale past the limiter.

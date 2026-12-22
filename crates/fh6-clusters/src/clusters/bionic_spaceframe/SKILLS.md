@@ -23,7 +23,7 @@ Recipe `tools/asset-forge/src/recipes/bionic_spaceframe.rs` on the branch: one l
 | Ten window lenses at z 25, four lamp lenses at 16 | smoked glass, `mat::piano_black` at .10, a 2.4 px pillow (`Part::mesh`) | one soft reflection; the lip's shadow on its upper left | none | v3; in v2 a flat dark fill | reads as glass when unlit |
 | Two pad plates at z 19 | black anodised, `mat::brushed` [.075, .076, .082] at .38 | the milled edge round it is the bright line | fine straight brushing | v3; not in v2 | logo and text on one even face |
 | Four tyre sockets, floor 8 px under a rim at 27 | `Part::lathe`: rim `mat::polished` at .15, floor `mat::spun` [.085, .086, .092] at .42 | lip, ledge, land, wall | turning rings | v3; in v2 the code covered the face with black | the rim is a real edge round the number |
-| Struts, axis at z 10 to 14 | printed aluminium, `mat::machined_alu` [.84, .88, .95] at .58; round, waisted, 1.45 times as thick at the ends | each turns from a lit crest to near black at its side | the ComfyUI skin through `RELIEF` | v3; v2 is one mid-grey | 8 to 1 from crest to underside, as on photo 25's strut; grain 2 to 3 % on a flat face |
+| Struts, axis at z 10 to 14 | printed aluminium, `mat::machined_alu` [.84, .88, .95] at .58; round, waisted, 1.45 times as thick at the ends; widths in [TASK.md](TASK.md), item 1 | each turns from a lit crest to near black at its side | the ComfyUI skin through `RELIEF` | v3, still 18, 16 and 14 px wide: change; v2 is one mid-grey | 8 to 1 from crest to underside, as on photo 25's strut; grain 2 to 3 % on a flat face |
 | Webs in the crotches | the same print, bridges 8 px wide at the middle that grow into the struts (`WEB_R`), fillets of up to 16 px that begin without a crease (`fillet`); their ends thin away inside the struts (`WEB_TIP`) | soft rolled lip, own wall in view, no cut edge | the same | v3 | the opening behind is a rounded triangle, never a jagged slit |
 | Fourteen bond joints (`JOINTS`) | collar cut to size, `mat::machined_alu` at .26; seal `mat::matte` [.24, .036, .014] | a dark gap with one lit side | none | v3; in v2 a jagged groove | 1 px of brick, at most 0.05 luminance, no pixel with R over 150 and over 1.8 times G. The car's seal is .30, .08 and .08 of the skin beside it in R, G and B: the recipe's is more orange |
 | Hub ring, z 2 to 24 | the casting outside, bore turned: `mat::spun` [.72, .74, .78] at .24 | a bright land at z 15, a polished inner lip | fine turning lines | v3 | the light moves along the ring between keys |
@@ -55,7 +55,7 @@ A printed frame has no moving part: what moves is the light on it, and the frame
 
 ## Reuse
 
-- `common::HeroGear`, `TabularSpeed`, `ShiftLights` (ten steps), `VirtualLight`, `label::logo_zone`, `lap::RaceFields`, and `race::tc_condition` and `abs_condition` for SPIN and LOCK.
+- `common::HeroGear`, `TabularSpeed`, `ShiftLights` (ten steps), `VirtualLight`, `label::logo_zone`, `lap::RaceFields`, `face_light` for metal and print ([TASK.md](TASK.md), item 2), and `race::tc_condition` and `abs_condition` for SPIN and LOCK.
 - `BoschDdu`'s race module is the pattern for tyre units and lap fields.
 - The pre-build swatch `brushed_titanium_strut` is for brushed struts; this casting is blasted, so it is not used.
 
