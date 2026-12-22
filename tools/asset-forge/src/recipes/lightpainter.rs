@@ -4,7 +4,7 @@
 //!
 //! What the dash lights live is made here once, neutral and unlit by any colour:
 //! - **The night asphalt and the verge** (ComfyUI, then [`ground`]): pictures of old asphalt and
-//!   gravel laid over 80 metres and raked by the car's low lamps.
+//!   of rubble laid over 80 metres and raked by the car's low lamps.
 //! - **The guard stones** (ComfyUI, [`masonry`], [`stones`], then Blender): eight blocks of rubble
 //!   masonry with their relief, their shadows and the iron bars between them.
 //! - **The light itself** (computed, [`cells`]): how a lamp pool, a stop lamp and a lamp line look
@@ -81,20 +81,21 @@ const GRAIN: Picture = Picture {
         flat even overcast light, photogrammetry material scan, 8k",
     negative: "grass, plants, leaves, moss, insects, road markings, paint, tyres, water, puddle, large \
         crack, person, bricks, tiles, sand",
-    seeds: &[71_201, 71_219],
+    seeds: &[71_207, 71_219],
 };
-/// The surface from above: stains, tracks and wear over metres.
+/// The surface from above: stains, cracks and wear over metres. A prompt with a road, a mountain
+/// or a drone in it draws a landscape.
 const WEAR: Picture = Picture {
-    name: "smooth",
-    prompt: "orthographic straight-down drone photograph of smooth fine-grained old asphalt on a mountain \
-        pass road filling the whole frame, about ten metres across, long faint polished wheel streaks \
-        running left to right, a few thin wandering dark cracks, subtle stains, flat even overcast light, \
-        photogrammetry orthophoto, 8k",
-    negative: "grass, trees, plants, road edge, kerb, road markings, white line, yellow line, paint, \
-        arrows, car, vehicle, person, shadow, manhole, water, tiles, bricks, patches, squares",
-    seeds: &[73_203, 73_221],
+    name: "wear",
+    prompt: "flat texture photograph of old dark grey asphalt surface seen from directly above, fine \
+        smooth grain, two or three thin wandering hairline cracks, soft cloudy mottling, faint darker \
+        stains, even overcast light, material scan filling the whole frame",
+    negative: "landscape, horizon, aerial view, hills, mountains, sky, street, road, lane, white line, \
+        paint, letters, tyre tracks, car, person, tree, deep shadow, perspective, tiles, bricks, paving \
+        stones, cracked mud, dry lake bed, moss, water, leaves, frame",
+    seeds: &[75_101, 75_107, 75_119],
 };
-/// The guard stones' masonry.
+/// The guard stones' masonry, and the loose stones beside the road.
 const RUBBLE: Picture = Picture {
     name: "rubble",
     prompt: "orthographic front photograph of an old alpine road guard wall, rough rubble masonry of \
@@ -104,15 +105,6 @@ const RUBBLE: Picture = Picture {
     negative: "brick wall, ashlar, rectangular blocks, tiles, regular pattern, grass, plants, moss, ivy, \
         sky, road, person, window, door, pebbles on the ground",
     seeds: &[72_201, 72_219],
-};
-/// The gravel beside the road.
-const GRAVEL: Picture = Picture {
-    name: "verge",
-    prompt: "orthographic straight-down drone photograph of a dry alpine road verge filling the whole \
-        frame, about five metres across, pale limestone gravel, scattered angular stones, sparse short dry \
-        grass tufts, flat even overcast light, photogrammetry orthophoto, 8k",
-    negative: "road, asphalt, tyre tracks, trees, flowers, person, car, water, snow, tiles, bricks, fence",
-    seeds: &[74_101, 74_119],
 };
 
 /// Draws a material's pictures (skipped when the same graph has drawn them already).
@@ -186,14 +178,14 @@ fn walls(ctx: &Ctx, scratch: &Path, rubble: &[Img]) -> Result<Vec<(&'static str,
         Ok(stones::join(&strips?, stones::View { behind }))
     };
     let [(seen, front), (hidden, back)] = stones::LEVELS;
-    let lit = stones::grade(&sheet("in", "key")?, &sheet("in", "sky")?, front);
+    let lit = stones::grade(&stones::beam(&sheet("in", "key")?), &sheet("in", "sky")?, front);
     let strong = stones::pressed(&lit, front[0]);
     Ok(vec![
         (seen, lit),
         ("hot", strong),
         (
             hidden,
-            stones::grade(&sheet("out", "sky")?, &sheet("out", "skim")?, back),
+            stones::bounced(&stones::grade(&sheet("out", "sky")?, &sheet("out", "skim")?, back)),
         ),
     ])
 }
@@ -342,9 +334,9 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let mut rows: Vec<String> = Vec::new();
     let mut masters: Vec<(PathBuf, String)> = Vec::new();
 
-    // 1. ComfyUI: the four materials.
+    // 1. ComfyUI: the three materials.
     let mut sets = Vec::new();
-    for p in [&GRAIN, &WEAR, &RUBBLE, &GRAVEL] {
+    for p in [&GRAIN, &WEAR, &RUBBLE] {
         let set = pictures(ctx, &drawn, p)?;
         masters.extend(set.iter().map(|path| {
             let what = format!(
@@ -377,13 +369,14 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         };
         roads.push(ground::road(class, &large, &small, [96, 6]));
     }
-    let gravel = material(&sets[3], 160, 0.45)?;
+    // Loose stones a hand to a foot long, half as large again as those in the masonry.
+    let loose = material(&sets[2], 160, 0.45)?;
     let verge = ground::verge(
         &Quilt {
-            pics: &gravel,
-            metres: 5.0,
-            cell: [4.0, 4.0],
-            fade: [0.6, 0.6],
+            pics: &loose,
+            metres: 3.6,
+            cell: [2.5, 2.5],
+            fade: [0.4, 0.4],
             seed: 30,
         },
         48,
@@ -401,7 +394,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     });
     img::write_file(&out_dir.join("road_atlas.json"), pretty(&table).as_bytes())?;
     rows.push(format!(
-        "| `road.ktx2`, places in `road_atlas.json` | road surface, verge, guard stones and lamp light, {n} cells (sRGB, premultiplied, one level) | {w}x{h} | {kb} KB | comfyui:lightpainter pictures (SDXL base 1.0 and refiner, 1024 px, dpmpp_2m karras 30 steps cfg 6.0, no seam pass and no upscale) seeds asphalt {a:?}, smooth {s:?}, rubble {r:?}, verge {v:?}; calc:lightpainter::ground, masonry, cells; blender:lightpainter_stones (Cycles {STONE_SAMPLES} samples, ortho from {down}) | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the lit road: the light is laid under and over these cells live, nothing of it is baked in |",
+        "| `road.ktx2`, places in `road_atlas.json` | road surface, verge, guard stones and lamp light, {n} cells (sRGB, premultiplied, one level) | {w}x{h} | {kb} KB | comfyui:lightpainter pictures (SDXL base 1.0 and refiner, 1024 px, dpmpp_2m karras 30 steps cfg 6.0, no seam pass and no upscale) seeds asphalt {a:?}, wear {s:?}, rubble {r:?}; calc:lightpainter::ground, masonry, cells; blender:lightpainter_stones (Cycles {STONE_SAMPLES} samples, ortho from {down}) | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the lit road: the light is laid under and over these cells live, nothing of it is baked in |",
         n = packed.slots.len(),
         w = packed.image.w,
         h = packed.image.h,
@@ -409,7 +402,6 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         a = GRAIN.seeds,
         s = WEAR.seeds,
         r = RUBBLE.seeds,
-        v = GRAVEL.seeds,
         down = "the road and from behind",
     ));
     let mut sheets: Vec<(String, Img, String)> = Vec::new();

@@ -40,9 +40,14 @@ const EDGE_ROW: usize = 186;
 /// The two iron bars across a gap: heights and radius, metres.
 pub const BARS: [f32; 2] = [0.35, 0.70];
 const BAR: f32 = 0.025;
-/// The light a stone returns on its face and on its top, seen from the road and from behind.
-/// The lamps are lower than the wall, so its top stays dark, and so does its back.
-pub const LEVELS: [(&str, [f32; 2]); 2] = [("in", [0.52, 0.24]), ("out", [0.014, 0.18])];
+/// The light a stone returns on its face and on its top, on average, seen from the road and from
+/// behind. The lamps are lower than the wall, so its top stays darker than its face (in the
+/// benchmark photo a third of it), and its back gets next to nothing.
+pub const LEVELS: [(&str, [f32; 2]); 2] = [("in", [0.43, 0.15]), ("out", [0.015, 0.30])];
+/// The lamps' light at the foot of a face and under its top: their beam ends at their own height.
+const BEAM: [f32; 2] = [1.2, 0.8];
+/// The colour of what the road and the slope throw back at the dark side: red, green, blue.
+const BOUNCE: [f32; 3] = [1.0, 0.72, 0.45];
 
 /// The exposure the pressed picture of the lit stones is made for.
 const STRONG: f32 = 2.2;
@@ -210,6 +215,15 @@ fn mean(img: &Img, rows: Range<usize>) -> f32 {
     (light / cover.max(1e-6)) as f32
 }
 
+/// The lamps' light on the stones' faces, which gets weaker upwards (see [`BEAM`]).
+pub fn beam(sheet: &Img) -> Img {
+    Img::from_fn(sheet.w, sheet.h, 4, |x, y| {
+        let up = ((sheet.h - 1 - y) as f32 / EDGE_ROW as f32).min(1.0);
+        let share = BEAM[0] + (BEAM[1] - BEAM[0]) * up;
+        [0, 1, 2, 3].map(|ch| sheet.get(x, y, ch) * if ch < 3 { share } else { 1.0 })
+    })
+}
+
 /// Mixes two lightings of one view (linear, premultiplied) so that the face and the top return
 /// `want` on average. Bright grains end softly under 1, as on film.
 pub fn grade(face: &Img, top: &Img, want: [f32; 2]) -> Img {
@@ -252,6 +266,17 @@ pub fn pressed(sheet: &Img, level: f32) -> Img {
         let v = if a > 1e-4 { sheet.get(x, y, 0) / a / level } else { 0.0 };
         let v = (level * film(v) / film(1.0)).min(1.0) * a;
         [v, v, v, a]
+    })
+}
+
+/// The side that the lamps never see: warm light on the faces, neutral light on the tops.
+pub fn bounced(sheet: &Img) -> Img {
+    Img::from_fn(sheet.w, sheet.h, 4, |x, y| {
+        let up = sheet.h - 1 - y;
+        [0, 1, 2, 3].map(|ch| {
+            let colour = BOUNCE.get(ch).filter(|_| up < EDGE_ROW);
+            sheet.get(x, y, ch) * colour.unwrap_or(&1.0)
+        })
     })
 }
 
@@ -514,6 +539,41 @@ mod tests {
             );
             assert!(g.data.iter().all(|v| (0.0..=1.0).contains(v)));
             assert_eq!(g.get(190, 100, 3), 0.0);
+        }
+    }
+
+    /// The benchmark photo, four stones, linear: the top returns 0.67, 0.22, 0.43 and 0.14 of the
+    /// face's light.
+    #[test]
+    fn the_top_is_darker_than_the_lit_face_as_in_the_photo() {
+        let (_, [face, top]) = LEVELS[0];
+        assert!((0.14..0.67).contains(&(top / face)), "{}", top / face);
+    }
+
+    /// In the same photo the face's upper third returns 0.90, 0.62, 0.94 and 0.21 of what its
+    /// lower third does; the median is 0.76.
+    #[test]
+    fn a_lit_face_gets_darker_upwards_as_in_the_photo() {
+        let even = Img::from_fn(8, PICTURE[1], 4, |x, _| if x < 4 { [0.5; 4] } else { [0.0; 4] });
+        let lit = beam(&even);
+        let third = |k: usize| mean(&lit, k * EDGE_ROW / 3..(k + 1) * EDGE_ROW / 3);
+        assert!((third(2) / third(0) - 0.76).abs() < 0.03, "{} {}", third(2), third(0));
+        assert!((mean(&lit, 0..EDGE_ROW) - 1.0).abs() < 0.01, "the mean stays");
+        assert!((0..even.w * even.h).all(|k| lit.data[k * 4 + 3] == even.data[k * 4 + 3]));
+    }
+
+    #[test]
+    fn the_dark_side_is_warm_and_its_top_neutral() {
+        let s = bounced(&Img::from_fn(2, PICTURE[1], 4, |_, _| [0.4, 0.4, 0.4, 0.8]));
+        let at = |up: usize| [0, 1, 2, 3].map(|ch| s.get(0, PICTURE[1] - 1 - up, ch));
+        for (got, want) in [
+            (at(20), [0.4, 0.288, 0.18, 0.8]),
+            (at(EDGE_ROW + 10), [0.4, 0.4, 0.4, 0.8]),
+        ] {
+            assert!(
+                got.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-5),
+                "{got:?} for {want:?}"
+            );
         }
     }
 

@@ -40,8 +40,10 @@ pub const MEAN: f32 = 0.50;
 /// the cell with 8 rows a metre, and narrower roads squeeze it to the real 12 to 15 cm.
 pub const LINE_IN: f32 = 0.3125;
 const LINE_WIDE: f32 = 0.17;
-/// The verge: its width, how fast its light and its cover fade out, and where it ends.
+/// Metres of verge beside the road.
 pub const VERGE_WIDE: f32 = 5.0;
+/// The share of the light the verge returns beside the road, and the metres to 1 / e of it.
+const VERGE_LIT: [f32; 2] = [0.376, 0.96];
 /// Texel densities of the verge.
 pub const VERGE: [f32; 3] = [12.0, 6.0, 3.0];
 /// Lamp heights over distance, degrees, and how much each adds: the car comes closer.
@@ -318,9 +320,9 @@ pub fn road_cell(sheet: &Img, class: usize, along: usize, halvings: usize) -> Im
     Img::from_fn(keeps.w, keeps.h, 4, |x, y| [0.0, 0.0, 0.0, 1.0 - keeps.get(x, y, 0)])
 }
 
-/// The verge, `density` texels a metre, row 0 at the road: gravel in raking light that fades
-/// into the night, premultiplied with its cover.
-pub fn verge(gravel: &Quilt, density: usize) -> Img {
+/// The verge, `density` texels a metre, row 0 at the road: stones in raking light that fade
+/// into the night, premultiplied with their cover.
+pub fn verge(rubble: &Quilt, density: usize) -> Img {
     let (w, h) = (PERIOD as usize * density, VERGE_WIDE as usize * density);
     let dx = 1.0 / density as f32;
     let mut out = Img::new(w, h, 4);
@@ -328,15 +330,19 @@ pub fn verge(gravel: &Quilt, density: usize) -> Img {
     for y in 0..h {
         let v = (y as f32 + 0.5) * dx;
         for (x, z) in height.iter_mut().enumerate() {
-            *z = 0.018 * (gravel.at((x as f32 + 0.5) * dx, v) - 1.0);
+            *z = 0.018 * (rubble.at((x as f32 + 0.5) * dx, v) - 1.0);
         }
         let (steep, low) = (rake(&height, dx, 11.0), rake(&height, dx, 6.0));
+        let row: Vec<f32> = (0..w)
+            .map(|x| (1.0 + 0.5 * height[x] / 0.018).max(0.1) * (0.12 + 0.44 * steep[x] + 0.44 * low[x]))
+            .collect();
+        // However rough the picture is, the row returns the light it should.
+        let level = VERGE_LIT[0] * w as f32 / row.iter().sum::<f32>().max(1e-6);
         let end = smoothstep(VERGE_WIDE, VERGE_WIDE - 1.5, v);
-        let (fall, cover) = ((-v / 1.25).exp() * end, (0.9 * (-v / 1.6).exp()).min(1.0) * end);
-        for x in 0..w {
-            let stone = (1.0 + 0.5 * height[x] / 0.018).max(0.1);
-            let lit = 0.44 * stone * (0.12 + 0.44 * steep[x] + 0.44 * low[x]) * fall;
-            let c = lit.min(cover);
+        let fall = (-v / VERGE_LIT[1]).exp() * end;
+        let cover = (0.9 * (-v / 1.6).exp()).min(1.0) * end;
+        for (x, light) in row.iter().enumerate() {
+            let c = (level * light * fall).min(cover);
             for (ch, value) in [c, c, c, cover].into_iter().enumerate() {
                 out.set(x, y, ch, value);
             }
@@ -545,7 +551,10 @@ mod tests {
         let s = verge(&gravel, 24);
         assert_eq!((s.w, s.h, s.c), (1920, 120, 4));
         let mean = |y: usize, ch: usize| (0..s.w).map(|x| s.get(x, y, ch)).sum::<f32>() / s.w as f32;
-        assert!(mean(4, 1) > 0.2 && mean(4, 1) > 4.0 * mean(60, 1));
+        // On the board it returns 0.37 of the light beside the road and 1 / e of it every 0.96 m.
+        assert!((mean(0, 1) - 0.37).abs() < 0.03, "beside the road: {}", mean(0, 1));
+        let fall = mean(12, 1) / mean(36, 1);
+        assert!((fall / 2.834 - 1.0).abs() < 0.08, "over a metre: {fall}");
         assert!(mean(4, 3) > 0.7 && mean(118, 3) < 0.01);
         assert!(s.data.chunks_exact(4).all(|p| p[..3].iter().all(|c| *c <= p[3] + 1e-6)));
         let c = verge_cell(&s, 1);
