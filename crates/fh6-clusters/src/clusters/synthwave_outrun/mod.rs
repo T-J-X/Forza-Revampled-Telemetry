@@ -728,7 +728,8 @@ impl Cluster for SynthwaveOutrun {
         if snap {
             self.gear.snap(sig.gear);
         } else {
-            self.gear.update_on_limiter(sig.gear, self.staging.limiter, dt);
+            // Only the lamp modulates. Keep gear entry motion without the independent glyph pulse.
+            self.gear.update(sig.gear, 0.0, dt);
         }
         self.speed.update(sig.speed);
         self.update_motion(input, dt);
