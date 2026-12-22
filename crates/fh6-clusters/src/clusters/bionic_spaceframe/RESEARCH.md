@@ -189,7 +189,27 @@ Layout-dependent (not gaps): the seeded lattice glTF and its baked 1440 × 560 R
 10. **Distinct from siblings.** `IsochromaticLoadPath` (Psychedelic) draws stress as photoelastic fringes: this dash shows stress only as geometry, never colour by stress or fringes. `BugattiTourbillon` is a skeleton movement with bridges, jewels and gear trains: no jewels, no gears here. `KoenigseggGyro` a turning ring and pendulum, `PaganiHorologerie` two dials and guilloché, `RattrapanteSector` a split-hand fan, `T50Floodlit` one floodlit dial, `ValkyrieLmp1` a carbon yoke, `AmgOneF1` F1 shift lights; `SapphireMystery` (Liquid Glass) a floating hand in clear sapphire. BionicSpaceframe is the only dash with no dial and no panel, whose open structure is the layout.
 11. **21C display in motion** (D7). Step 1 frame-steps an onboard lap for shift lights, rev bar and start-up before borrowing anything more.
 
-## 10. Sources
+## 10. Housing in the wheel delete
+
+TJX drives in the cockpit view with the wheel deleted, and the factory dials are always covered (2026-12-16: "i dont wanna see oem but our beatiful clustersw"; "each scrim and dash fit is custom for each dash we make"). This is our proposal; orch-scrim owns the housing and its fit, and builds it.
+
+**What it is.** The casting is the housing. The Spyder's NeuralNode is an exoskeleton that encases the instrument panel and reaches toward the driver on two arms (1.3), so nothing goes round our frame: no case, no bezel, no glass. It stands on its two column pads in front of a closing panel that fills the car's binnacle under the hood lip and covers the factory dials completely, on every car.
+
+**Hardware**
+- **Closing panel:** the scrim's forged-carbon blanking plate, as the 21C's nodes stand against a black carbon tub (S7, photos 1 to 5). Inside the hub ring and the two hexagon modules the panel is open to `#000000`, so the gear, the speed and the tiles stand on true black.
+- **Joint:** the two column pads bolt to the panel with the plate's own zinc flange bolts. Nothing else touches it; the frame stands about 30 px proud, and the light between the two is what gives it depth.
+- **Shadow:** the frame's contact shadow falls on the carbon only, never on a reading (Lead · Design ruling 4 in `FIT-RECORD-SPEC.md`).
+
+**Sources.** The exoskeleton and its two arms: the Spyder press release and Jalopnik (1.3). The black carbon behind pale nodes: photos 1 to 5 (S7). The blanking plate, the open wells and the bolted pads are **our design**; no source shows how Czinger closes the space behind the NeuralNode.
+
+**Departures.** The NeuralNode carries a screen and air vents; ours carries the readings in the frame itself. The real frame joins the car's structure; ours stands on a panel, because it has to cover a road car's dials.
+
+**Conditions**
+- The carbon behind the open bays stays under the static cap (p95 at most 0.20) and well under the frame, or the lattice stops reading as a silhouette: the struts are the lighter of the two everywhere.
+- The housing draws only where `housing::shown` says so. The hood view has none: there the frame floats, as on the board.
+- The compact layout (1200 x 540) is laid out again for the binnacle, not shrunk.
+
+## 11. Sources
 
 Czinger and Divergent
 - https://www.czinger.com/new-czinger-21c-spyder
