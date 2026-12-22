@@ -503,6 +503,7 @@ mod tests {
         host.set_revs(Box::new(gt3));
         host.open(&cfg, View::Cockpit, 1920.0);
         assert!(host.focus_row(Tab::Cluster, RowId::Relearn, &cfg));
+        let relearn = host.ctl.focus_index();
         let press = NavInput {
             held: RIGHT,
             pressed: RIGHT,
@@ -512,13 +513,13 @@ mod tests {
             hold_ms: cfg.osd_hold_ms,
         };
         assert!(host.step(&press, &mut cfg).revs);
-        assert!(
-            !host.focus_row(Tab::Cluster, RowId::Relearn, &cfg),
-            "nothing left to forget"
-        );
         let row = host.ctl.focused_row(&cfg, &ConfigOnlyFit);
         assert_eq!(row, Some(RowId::ShiftLights), "the row above it");
         assert_eq!(host.dyno_show(&cfg), DynoShow::Dwell);
+        // Relearn is gone, and the Limiter light stands in its place.
+        host.ctl.set_focus_index(relearn);
+        let row = host.ctl.focused_row(&cfg, &ConfigOnlyFit);
+        assert_eq!(row, Some(RowId::LimiterStyle));
     }
 
     #[test]
