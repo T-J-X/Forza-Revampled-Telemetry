@@ -8,8 +8,8 @@
 //!   and its width scales by `D / (D + s sin θ)`, with the eye `D` away and `e` along the body
 //!   (the far edge shrinks: a keystone, not just a shorter body).
 //! - **Light.** Lambert shade `max(0, cos(θ − 40°))` for the family's light at elevation 40°.
-//! - **Twist (TJX 2026-12-09, board v3.3 R0 PASS):** after the motor reaches open, the body
-//!   overshoots to 1.04 of its height and settles (board key frames f3 and f4).
+//! - **Stops.** Section 11.14 supersedes the early elastic settle. The film shows
+//!   the front tipping toward the driver and a two-second motorised turn.
 //!
 //! The timeline ([`Fold`]) moves a position `p` from 0 (folded, θ = 90°) to 1 (open, θ = 0°);
 //! a new target mid-move reverses from the current angle, over the share of the full time left.
@@ -18,12 +18,11 @@
 pub(super) const FULL_DEG: f32 = 90.0;
 /// The ramp share at each end of the trapezoid.
 pub(super) const RAMP: f32 = 0.15;
-/// The motor's full move (s): RESEARCH.md §4's placeholder until the film is measured (≤ 1 s
-/// with the settle).
-pub(super) const MOTOR_S: f32 = 0.6;
-/// The settle after an unfold (s) and its overshoot of the body's height (board f3: 1.04).
-pub(super) const SETTLE_S: f32 = 0.3;
-pub(super) const OVERSHOOT: f32 = 0.04;
+/// Manual mode change. From the first motion at 13.45 s to rest at 15.55 s.
+/// A 15% ramp at either end is 315 ms. Peak angular speed is 50.4 degrees/s.
+pub(super) const MOTOR_S: f32 = 2.10;
+/// Only the first race start uses the shorter welcome within the boot budget.
+pub(super) const WELCOME_S: f32 = 0.60;
 /// The eye distance as a multiple of the body's height, and the eye's place along the body as
 /// a share of it (RESEARCH.md §4: D = 7h, e = h/2).
 pub(super) const EYE_D: f32 = 7.0;
@@ -31,8 +30,7 @@ pub(super) const EYE_E: f32 = 0.5;
 /// The family light's elevation (degrees).
 pub(super) const LIGHT_EL_DEG: f32 = 40.0;
 
-// The whole unfold, motor and settle, stays inside the 1 s boot limit (TOKENS.md).
-const _: () = assert!(MOTOR_S + SETTLE_S <= 1.0);
+const _: () = assert!(WELCOME_S <= 1.0);
 
 /// θ (degrees) at normalised time `u` of a move of `full` degrees on the trapezoid profile.
 #[must_use]
@@ -99,8 +97,6 @@ pub(super) struct Fold {
     /// Time into the current motor move (s), and its length.
     t: f32,
     len: f32,
-    /// Time into the settle after an unfold (s); `None` when no settle runs.
-    settle: Option<f32>,
 }
 
 impl Fold {
@@ -113,7 +109,6 @@ impl Fold {
             to: p,
             t: 0.0,
             len: 0.0,
-            settle: None,
         }
     }
 
@@ -137,6 +132,15 @@ impl Fold {
     /// Moves towards `target` (0 or 1), from wherever it is now: the move takes the share of
     /// [`MOTOR_S`] that the distance left is of the full move.
     pub fn go(&mut self, target: f32) {
+        self.drive(target, MOTOR_S);
+    }
+
+    /// A single welcome at the race start. Never called for a driver request.
+    pub fn welcome(&mut self) {
+        self.drive(1., WELCOME_S);
+    }
+
+    fn drive(&mut self, target: f32, duration: f32) {
         let target = target.clamp(0.0, 1.0);
         if (target - self.to).abs() < 1e-6 && self.len > 0.0 {
             return;
@@ -146,8 +150,7 @@ impl Fold {
         self.from = now;
         self.to = target;
         self.t = 0.0;
-        self.len = MOTOR_S * dist;
-        self.settle = None;
+        self.len = duration * dist;
         if dist < 1e-6 {
             self.len = 0.0;
         }
@@ -158,35 +161,19 @@ impl Fold {
         let dt = if dt.is_finite() { dt.clamp(0.0, 0.25) } else { 0.0 };
         if self.len > 0.0 {
             self.t += dt;
-            if self.t >= self.len {
-                let opened = self.to >= 1.0 - 1e-6;
+            // Absorb roundoff on the last step at integral refresh rates.
+            if self.t + 1e-5 >= self.len {
                 self.from = self.to;
                 self.t = 0.0;
                 self.len = 0.0;
-                // An unfold ends with the board's overshoot and settle.
-                self.settle = opened.then_some(0.0);
-            }
-        } else if let Some(s) = self.settle.as_mut() {
-            *s += dt;
-            if *s >= SETTLE_S {
-                self.settle = None;
             }
         }
     }
 
-    /// The height multiplier of the settle: 1 + 0.04 at its middle, 1 outside it.
-    #[must_use]
-    pub fn overshoot(&self) -> f32 {
-        match self.settle {
-            Some(s) => 1.0 + OVERSHOOT * (core::f32::consts::PI * (s / SETTLE_S).clamp(0.0, 1.0)).sin(),
-            None => 1.0,
-        }
-    }
-
-    /// True while the motor runs or the body settles.
+    /// True only between the physical stops.
     #[must_use]
     pub fn moving(&self) -> bool {
-        self.len > 0.0 || self.settle.is_some()
+        self.len > 0.0
     }
 
     /// True while it unfolds (the motor runs towards open).
@@ -195,17 +182,13 @@ impl Fold {
         self.len > 0.0 && self.to > self.from
     }
 
-    /// The progress of the whole unfold, motor then settle, 0..1 (1 when not unfolding).
+    /// Progress follows the actual angle, also across a reversal.
     #[must_use]
     pub fn unfold_progress(&self) -> f32 {
-        let motor = MOTOR_S;
-        let total = motor + SETTLE_S;
         if self.opening() {
-            (self.position() * motor) / total
-        } else if let Some(s) = self.settle {
-            (motor + s) / total
+            self.position()
         } else {
-            1.0
+            1.
         }
     }
 }
@@ -291,35 +274,76 @@ mod tests {
     }
 
     #[test]
-    fn an_unfold_runs_the_motor_then_settles_and_a_reversal_starts_from_the_current_angle() {
-        let mut f = Fold::at(0.0);
+    fn reversal_is_continuous_and_takes_the_remaining_share_of_the_motor_time() {
+        let mut f = Fold::at(0.);
         assert!(!f.moving());
-        f.go(1.0);
-        let dt = 1.0 / 60.0;
-        for _ in 0..18 {
-            f.update(dt);
+        f.go(1.);
+        for _ in 0..63 {
+            f.update(1. / 60.);
         }
-        // 0.3 s into a 0.6 s move: half way, 45°.
-        assert!(close(f.theta(), 45.0, 0.6), "{}", f.theta());
-        // Reverse: the new move starts at the current angle and takes the share of time left.
+        assert!(close(f.theta(), 45., 0.001), "{}", f.theta());
         let now = f.position();
-        f.go(0.0);
+        f.go(0.);
         assert!(close(f.position(), now, 1e-6));
-        for _ in 0..40 {
-            f.update(dt);
+        for _ in 0..62 {
+            f.update(1. / 60.);
         }
-        assert!(close(f.theta(), 90.0, 1e-4) && !f.moving());
-        // A full unfold ends with the overshoot, then rest at 1.0.
-        f.go(1.0);
+        assert!(f.moving());
+        f.update(1. / 60.);
+        assert_eq!(f.theta(), 90.);
+        assert!(!f.moving());
+    }
+
+    #[test]
+    fn manual_turn_stops_without_a_second_move_on_all_refresh_rates() {
+        for hz in [60_f32, 120., 144.] {
+            for target in [0., 1.] {
+                let mut f = Fold::at(1. - target);
+                f.go(target);
+                let dt = 1. / hz;
+                let frames = (MOTOR_S * hz - 1e-4).ceil() as usize;
+                for _ in 0..frames {
+                    assert!(f.moving());
+                    let previous = f.position();
+                    f.update(dt);
+                    let step = (f.position() - previous) * (target - 0.5);
+                    assert!(step >= -1e-6);
+                    assert!((0.0..=1.0).contains(&f.position()));
+                    assert!((f.position() - previous).abs() * 90. / dt <= 50.5);
+                }
+                assert_eq!(f.position(), target);
+                assert!(!f.moving());
+                for _ in 0..hz as usize {
+                    f.update(dt);
+                    assert_eq!(f.position(), target);
+                    assert!(!f.moving());
+                }
+            }
+        }
+        assert!(close(peak_rate(90., MOTOR_S), 50.42, 0.01));
+    }
+
+    #[test]
+    fn only_the_welcome_has_the_short_travel_time() {
+        let mut f = Fold::at(0.);
+        f.welcome();
+        f.update(f32::NAN);
+        f.update(-1.);
+        assert_eq!(f.theta(), 90.);
+        for _ in 0..18 {
+            f.update(1. / 60.);
+        }
+        assert!(close(f.theta(), 45., 0.001));
+        for _ in 0..18 {
+            f.update(1. / 60.);
+        }
+        assert_eq!(f.position(), 1.);
+        assert!(!f.moving());
+        f.go(0.);
         for _ in 0..36 {
-            f.update(dt);
+            f.update(1. / 60.);
         }
-        let mut peak: f32 = 1.0;
-        for _ in 0..30 {
-            f.update(dt);
-            peak = peak.max(f.overshoot());
-        }
-        assert!(close(peak, 1.0 + OVERSHOOT, 0.002), "peak {peak}");
-        assert!(!f.moving() && f.overshoot() == 1.0 && close(f.theta(), 0.0, 1e-5));
+        assert!(f.moving());
+        assert!(f.theta() < 30.);
     }
 }

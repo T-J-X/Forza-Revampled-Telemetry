@@ -62,3 +62,8 @@ Board #159 superseded the metal exception before the first render. Use the film 
 
 ### 2026-12-22 · Track the last sample of a sweep
 29d2a2cb passed 519 cluster tests with one failure. At 60 Hz the rate reversed before the sample finished rising. The feed forward cancelled the last frame. Restricting the rate to the direction of travel passed all 22 local McLaren tests. The model still showed excess error with a 40 ms filtered rate. Readout now combines the current sample interval and the filtered rate only when they agree. Two tests cover a 1,100 to 8,100 rpm rise and fall at 14,000 rpm/s. Neither may overshoot or lag by 120 rpm or more. The motor test and artist checks on the finished panel remain separate.
+
+### 2026-12-22 · Turn the front towards the driver
+1fefef0e passed GitHub run 51161214767, including the readout tests. The new motor follows RESEARCH 11.14. A driver request takes 2.10 s with 315 ms ramps and no rebound. The welcome keeps 0.60 s. The new projection is under test beside the approved v4.2 sequence. Both faces share one joint and the strip owns gear and speed from 60 degrees. The film briefly shows two sets of numbers. We deliberately show them once. All 29 local tests passed. The drawing still awaits the v4.2 plates.
+
+TJX at 20:08 UTC, reported by the project lead on the board in 171, "keep going, make them all look like the blender renders". The cover glass, reflection and shadow now count in the same comparison as the housing. For the next look, compare at 1:1 with the film first and then the photos.

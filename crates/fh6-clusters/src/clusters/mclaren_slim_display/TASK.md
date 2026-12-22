@@ -16,9 +16,12 @@
 
 - The sweep at 29d2a2cb missed the top by a frame in the 60 Hz reversal test. The new readout blends the observed interval and the kit estimate when they agree. Test both the raw reversal and the 40 ms filtered signal against 120 rpm at 60, 120 and 144 Hz. See masters/v42/sweep-40ms.png for the model.
 
+- Readout 1fefef0e passed GitHub run 51161214767. The two-face geometry and revised motor pass all 29 local dash tests. A first start takes 0.60 s. A driver request takes 2.10 s from end to end. The projection tests use 901 angles. Wire the new geometry into the drawing when the actual surfaces are ready.
+- Message 171 extends the film requirement to every screen. Model the cover with the frame and capture its projected shadow in the look check. See masters/v42/fold-handoff.png for the six approved design frames. The design moves both main readings at 60 degrees.
+
 ## Next action
 
-Render and check the black Alcantara with the 1024 base in masters/v42. Use the verified tile and cut the cockpit ring, spear, Track brow and slim cowl from the approved shapes.
+Render and check the black Alcantara with the 1024 base in masters/v42. Review the shared film light and add actual cover glass to the measured frame before the proof run.
 
 ## Left, in order
 

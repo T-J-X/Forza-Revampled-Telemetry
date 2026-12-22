@@ -27,7 +27,10 @@
 //! The cockpit view draws the same layout scaled into its envelope until orch-supercar rules on
 //! the cockpit (mail row 2026-12-16 14:12).
 mod fold;
+// Exercise the two board surfaces while the physical plates are in review.
 mod hardware;
+#[cfg(test)]
+mod projection;
 mod readout;
 
 use readout::{Left, Readout};
@@ -326,7 +329,7 @@ impl Folder {
         } else {
             if race_on && !self.race_on && mode == Mode::Full && !welcomed.swap(true, Ordering::Relaxed) {
                 self.fold = Fold::at(0.0);
-                self.fold.go(1.0);
+                self.fold.welcome();
             }
             if mode != self.mode {
                 self.fold.go(mode.target());
@@ -585,11 +588,10 @@ impl MclarenSlimDisplay {
         }
     }
 
-    /// The body's projected height share now (its far edge from the hinge over its height),
-    /// with the settle's overshoot.
+    /// The body's projected height share at this motor angle.
     fn body_scale(&self) -> f32 {
         let (y, _) = fold::project(BODY_H, BODY_H, self.folder.fold.theta());
-        (y / BODY_H).max(0.0) * self.folder.fold.overshoot()
+        (y / BODY_H).max(0.0)
     }
 
     /// The body below the hinge, under the fold's projection.

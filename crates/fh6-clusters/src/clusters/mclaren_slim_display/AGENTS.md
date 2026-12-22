@@ -47,12 +47,12 @@ You send it back when:
 - **The twist is the unfold.** The display opens from the strip's hinge once at the first race start of a launch, or when the player changes the mode. It never moves by itself while driving.
 - **The mode** is `MclarenSlimDisplayMode` in `config.extra`, "full" or "slim". A change in the middle of a move reverses from where the display stands.
 - **The cockpit's ring follows the car:** the whole band is lit inside a white rim line, as above (Lead · Design, 2026-12-22, in place of the calm ring of 2026-12-15). Only the dim inner band is red-brown at the start of the scale, as on the car.
-- **No window glass on the strip, and no slab behind the open display** (Lead · Design, 2026-12-15). The one shell is the hood unit's own (yes of 2026-12-22). The dark face plate shows only while the display folds.
+- **A physical frame with a cover and its shadow**, on every screen (22 December, 20:24 UTC, board 171). The strip belongs to the same carbon case. See the film comparison before deciding on any finish.
 - **On a white bonnet** each live part has a 3 px black keyline and a soft dark pool behind it.
 - **Honest labels.** The gearbox letter and the drive mode of the real screen are gone, because the game sends neither. The drivetrain label is the packet's.
 - **Tyre temperatures** are white and turn amber from 100 °C; the real display also goes from white to amber (handbook, page 3.07).
 - **The cockpit has its own frame:** the whole 720S display without the strip, boost centred on 1.16 R and power on 2.57 R as on the car (orch-supercar, 2026-12-22 07:38 and 07:51; the re-fit of 2026-12-16 is withdrawn). The left panel is a fan that shows the drift angle; a G dish is refused (Lead · Design).
-- **Light:** white print at 0.75 at most, metal at 0.30 with highlights to 0.75 through a knee, and the Face light setting (Lead · Design, 2026-12-22).
+- **Light.** Fixed white print follows Face light and stays at or below 0.75. The drift fan is limited to 0.20. Use the common film limits for all hardware, p95 at most 0.20 and highlights at most 0.35 (22 December, board 159 and 171).
 
 ## TJX's words on this dash
 
@@ -65,7 +65,7 @@ All 2026-12-09, in the orch-supercar chat unless it says otherwise.
 
 ## The rev limiter
 
-Track and slim use three equal blocks. Green grows from 0.75 to 0.93 of shift rpm, red from 0.93 to 1.00 (RL21, original hardware). Blue lights in full on the shift frame. These colours stay fixed across brands. The end lamp alone flashes on the limiter, 26 x 22 on Track and 26 x 20 on slim. Read light_rpm() for the lights, limiter_held for the steady reduction and limiter_light_on(limiter_style) for the flash.
+Track and slim use three equal blocks. Green grows from 0.75 to 0.93 of shift rpm, red from 0.93 to 1.00 (RL21, original hardware). Blue lights in full on the shift frame. These colours stay fixed across brands. The end lamp alone flashes on the limiter, 26 x 22 on Track and 26 x 18 on slim. Read light_rpm() for the lights, limiter_held for the steady reduction and limiter_light_on(limiter_style) for the flash.
 
 Historical build v3.3, superseded by v4.2:
 
