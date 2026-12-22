@@ -224,7 +224,36 @@ R9 is settled as far as photos can: the arrows sit where turn signals would, and
 10. The still print is at 0.45 of full light, with the Face light setting for less (0.30, 0.195). On the car it is as bright as the digits.
 11. Tight binnacles get a compact layout: the display's own face without the frame, the G-meter, the scales and the trip pair.
 
+12. The frame leans round the middle of its own screen. On the car it turns round the wheel's axis, 627 px lower on this scale; from there 4° would push the screen 44 px sideways, off the level core. Put to Orchestrator · Hypercar on 2026-12-22.
+
 **Gaps (not verified).** The pendulum's real spring and damping (the dash uses 0.5 s at a damping of 0.6, a guess). What the pair of three-digit numbers shows on the car. The fourth corner gauge. How the ring, POWER and BOOST move with the engine running. The bezel's metal.
+
+## 12. Benchmarks and the reuse gate (2026-12-22)
+
+These lines come late. The board was drawn on section 8's inventory, and the answers were only written down now.
+
+**The five golden dashes** (`tests/golden/images/*_02_mid_cruise.png`, side by side at one scale):
+
+| Dash | What it does well | What this dash takes from it |
+|---|---|---|
+| LiquidGlass | One large white gear in the middle of true black, everything else smaller and dimmer | The gear and the live figures are the only full white on the glass; print stays at 0.45 |
+| PorscheAnalog | Black dials told apart by thin lit rims | Black metal needs a lit edge. TJX called this dash "amater hour" on 2026-12-01, so its even grey rims are the warning: a polished part must mirror something that can be named |
+| BoschDdu | A screen in a rounded frame, one accent colour, and only for what is live | Violet cells for live values, lime for lines and scale ends. Its frame is a single grey outline; ours has an edge, a flank, a lip and a recess |
+| Gt7HoodPro | Shift strip dark until the alert | The arrows stay dark until 92 % of the shift point |
+| RetroCyber | A display deep in its housing, with its unlit segments just visible | The unlit cells stay faintly visible, so an empty scale still reads as a scale |
+
+**Reuse gate**
+
+- `KPR1`: yes, `assets/clusters/koenigsegg_gyro/prebuild/manifest.json` was read. None of its three items is used. `instrument_ring_540` is the brief's round ring, which the car does not have (1.3). `carbon_twill_12` has tows of 12 px and no map of their direction; the recess needs 8 px (section 11). `brushed_titanium` has no counterpart on the car.
+- `KPR2`: yes. Shapes, gradients, glow and clip (`Painter`, `Shape`, `Paint`), MSDF text, `Spring`, `Smoothed`, `Hysteresis`, `Strobe` and `StrobeClock`, `Signals` for revs, shift and limiter, `Palette::family`, `LogoIndex`. No glass, fluid, particles, mesh or pools: the real display is a flat screen in a metal frame.
+- `KPR3`: yes. `common/`: `HeroGear`, `VirtualLight`, `face_light`, `label::logo_zone`. Left out, with the reason: `ShiftLights` and `draw_pod` (a row of pods beside the display breaks the rev-limiter law), `TachArc` (this ring fills from both sides up to the gear), `TabularSpeed` (the car's figures have leading zeros and no ghost digits), `GBall` (the car has a pendulum), `Bezel` (a round rim), `housing.rs` (the frame is the display's own body, so there is no switch for it).
+- `KPR4`: yes. The recipe builds on `hero::{Scene, Rig, Light, Part, geom, mat, texture}` and holds no bpy of its own. The shared chrome matcaps are not used: the metal is rendered by Blender, not shaded in the kit.
+- `KPR5`: yes, each helper of the recipe is there because the library has no such part:
+  - `Section`, `sweep`, `field` and `Rim`: cross-sections written as tilts. The frame's section changes from flank to crown round the corner and the G-meter's rim changes with the angle; `Part::lathe` and `Part::extrude` keep one section all the way.
+  - `wall`, `window` and `softbox`: lights given by what a mirror sees of them, between two elevations. The library's lamps are given by power and one middle.
+  - `tow_height` and the tow-direction map: the relief and the grain of the weave, on the texture's own phase.
+  - No new optical effect in the kit, so `docs/specs/optics.md` is untouched.
+- `KPR6` to `KPR9` are answered at the closing review. Already known for `KPR8`: the first carbon tile was damaged by our own seam pass and is made again (`HISTORY.md`, 2026-12-22).
 
 ## 10. Sources
 

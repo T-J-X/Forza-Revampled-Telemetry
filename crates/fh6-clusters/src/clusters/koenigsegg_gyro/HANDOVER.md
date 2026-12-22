@@ -1,0 +1,162 @@
+# HANDOVER: Dash · KoenigseggGyro (catalog row 11)
+
+Build #52, catalog row 11 · Hypercar · target `recreation` · Classic Analog family · cockpit, full and compact layout. Branch `claude/dash-koenigsegg_gyro`, draft PR T-J-X/Forza-Revampled-Telemetry#147.
+
+**Result: in build (2026-12-22).** Everything on the glass is in code and tested in both layouts. The metal (frame, airbag ring, G-meter) is being rendered again and is not in the build yet, so this page answers only what the code, the boards and GitHub's run already prove. "Open" means not answered yet; nothing is answered in advance.
+
+## Exit criteria
+
+| Criterion (CLUSTER_PROMPT.md) | Met? | Evidence |
+|---|---|---|
+| Introduction posted, chat not archived | yes | this dash's chat |
+| `RESEARCH.md` with sources, five-golden notes, reuse inventory | yes | sections 1 to 12; section 12 (benchmarks, KPR1 to KPR5) was written after the board, not before it |
+| Penpot page with its states, IDs in README and here | yes | "Penpot" below |
+| A bespoke ComfyUI and a bespoke Blender asset in use | open | the four sprites wait for the look test, Asset check and stage 4 |
+| Module complete, goldens pass | open | the glass is complete; `hardware.rs` still draws board v3's metal |
+| 4K renders, 60-frame sequence, product page | open | after stage 4 |
+| Live bench, GPU under 0.5 ms | open | after stage 4 (the withdrawn plates measured 0.762 ms p99) |
+| Direction check | open | after stage 4 |
+| Closing review, V1 to V26, the three audits | part | below |
+| Six-lead review panel | open | run by Orchestrator · Hypercar |
+| Draft PR since the first push | yes | PR #147 |
+
+## Penpot
+
+Page `07 · KoenigseggGyro` (`aafb1b1d-d2ca-802d-8009-07f32968a772`), board v5 final. Full layout at y 11600: 01 idle `22c762b5-3bf7-800c-8009-228d6e53b35b`, 02 cruise `…228d6f662dc2`, 03 build-up `…228d708a2fe7`, 04 shift `…228d7196a1a3`, 05 limiter on `…228d75b3320e`, 05b limiter off `…228d76d5d7a6`, 06 drift braking `…228d792547e0`. Compact layout at y 14000: the same seven and 07 tenth gear, IDs in `README.md`. Notes `…228d8669f336`.
+
+- Full layout: R0 PASS by Lead · Design, 2026-12-22 06:51 UTC (`D:\FH6\dashes\koenigsegg_gyro\boards\v5_review_orch-reviewers\FINDINGS.md`).
+- Compact layout: R0 PASS, 08:26 UTC (`…\boards\v5c_review_orch-reviewers\FINDINGS.md`), with three small changes, all three on the boards and in the code.
+
+## Departures
+
+**From the real car, each with its reason**
+
+| The Jesko | Here | Why |
+|---|---|---|
+| The screen turns with the wheel, up to ±522° | the frame leans steer × 0.1, ±4° at most, and the figures stay level | the cockpit envelope; Orchestrator · Hypercar's ruling of 2026-12-16. The full turn (variant B) is TJX's open question |
+| It turns about the wheel's axis, 627 px under the screen's middle | about its own middle | the same envelope; put to Orchestrator · Hypercar 2026-12-22, answer open |
+| Coolant, fuel, oil and pressure in the corners | throttle, brake, lateral and longitudinal G | the game sends none of the four; checked fields only (rule 1) |
+| Indicator arrows at both ends of the rpm band | they fill over the last 8 % before the shift point, stand whole at it, and are the only part that strobes on the limiter | the rev device is the screen's own (golden rule of the limiter spec); the game sends no indicators |
+| Lamp tell-tales in the dome | a pair of lime chevrons there from the shift point on (in the compact layout one pair on each side of the gear) | `RESEARCH.md`, departure 3; board v5b, R0 PASS |
+| "Koenigsegg" on the panel, "JESKO" on the crown | the current car's logo or the driver's name on the panel, the driver's name engraved on the crown (blank when the panel already shows it) | the logo zone rule |
+
+**From the board** (details the boards do not show): `README.md`, "Where the code departs from the board".
+
+## Telemetry
+
+`race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `steer`, `g_lat`, `g_long`, `car_ordinal`, `power`, `boost`; the row in `docs/TELEMETRY_USAGE_MATRIX.md`, held by `g2_g3_dashes_read_exactly_the_inputs_the_matrix_declares`. All of them are among the fields the synthetic packets cover. Derived, and nothing else is: the trip pair (distance since the drive began and since the car last stood, integrated from the speed), and the full scale of POWER and BOOST (the most this car has shown).
+
+## Closing review
+
+Run 51051646540 is GitHub's green check on 81401744 (lint, test-dashes, test-rest, forge, tools). Tests without a path are in this dash's `motion.rs`, `geom.rs` or `tests.rs`.
+
+**A. Hard rules**
+
+1. Yes. No button is read anywhere in the module.
+2. Yes for the glass (see "Telemetry"); open for `hardware.rs`, which is replaced whole.
+3. Yes. No `unwrap`, `expect`, `panic!` or `unsafe` outside tests; clippy denies them (`lint`).
+4. Yes. `format!`, `Box::new` and `tracing::warn!` stand only in `Art::load` and `make`; `warm_frames_do_not_allocate` passes.
+5. Open (GPU).
+6. Open (live bench).
+7. Yes. Gear, shift and limiter take their raw signal on the frame itself, the ring takes raw rpm, the digits only hold (60 rpm, 0.6 of a unit). `the_review_sequences_never_read_past_the_data`.
+8. Yes. The dash draws only when the host calls it.
+9. Yes. The recipe is Rust; the boards' generators are on the FH6 drive, not in git.
+10. Open: checked once more on the last head.
+11. Yes. Nothing was copied to the game.
+12. Yes. No new dependency.
+13. Yes on 81401744 (run 51051646540); again on the last head.
+
+**B. Rendering laws**
+
+14. Yes for the glass: kit colours only; dimming is `Color::intensity`, never alpha.
+15. Yes. `hostile_values_leave_every_part_finite`, `an_unknown_limiter_lights_nothing`, and `g5_hostile_telemetry_and_odd_targets_stay_finite` in `dash_gates`.
+16. Yes for the withdrawn sprites (`dashes_build_and_draw_without_assets`); again for the new ones.
+17. Yes. `a_wider_display_face_is_set_smaller`, `every_figure_holds_its_size_and_its_place`: the live figures take the driver's face, in cells that do not move.
+18. Yes for the compact layout (true black ground). The full layout's glass has the car's dark violet ground, `#08071A`, inside the frame only; nothing fills the canvas.
+19. Open (goldens).
+20. Yes. Every colour comes from this dash's family in `data/design_tokens.json`; the module holds no colour literal.
+21. Not applicable to the glass: no refraction or spectral effect.
+
+**C. Design**
+
+22. Open in the render; on the boards, at 960 × 540, the gear reads 11.4:1, the rpm 4.6:1 and the speed 5.6:1.
+23. Open (render).
+24. Yes. `a_layout_keeps_its_place_in_the_cockpit_and_shrinks_elsewhere`, `both_layouts_draw_every_state_of_every_car_inside_their_box`; the catalog lists the cockpit view only. Again with the new sprites at ±4°.
+25. Yes. `RESEARCH.md` sections 1 to 11; the departures are listed above.
+26. Yes. The frame is the real display's own; frame, G-meter and airbag ring are separate parts, and nothing stands behind them.
+27. Open (stage 4).
+28. Open in the renders; in the code, see F.
+29. Yes for the glass: no colour, font name choice or brand is fixed in `draw()`. The print is Russo One, the face closest to the car's lettering, and the live figures follow the driver's.
+
+**D. Workflow and assets**
+
+30. Yes so far: research, Penpot, ComfyUI, Blender. Board v5 came after TJX's film bar (2026-12-21), and the textures and plates are made again after it.
+31. Yes.
+32 and 33. Open.
+34. Yes. Every card job of this chat ran through `gpu-lock` on the PC's card.
+35 to 37. Open.
+38. Yes.
+39 and 40. Open.
+
+**E. Quality bar and reuse**
+
+41. No, for the order: the benchmark notes and KPR1 to KPR5 were written down after the board (`RESEARCH.md` section 12). Every line there is yes. KPR6 to KPR9 are open.
+42 to 44. Open.
+45. Open: no v2 master has been to Asset check yet.
+
+**F. Rev-limiter law**
+
+Golden rule: yes. The device is the screen's own ring, band and arrows; no light is added beside it.
+
+46. RL1 yes. The ring round the level core fills from the band's noses up to the gear; the arrows are the car's own.
+47. RL2 yes. All of it is one value, `Revs`, read from `Signals`; both sides show the same.
+48. RL3 not applicable: a screen's cells, not lamps behind lenses.
+49. RL4 yes on the boards 02, 03, 04 and 05.
+50. RL5 yes. `the_shift_is_steady_and_only_the_limiter_strobes`.
+51. RL6 yes by the kit's `Signals`; again at 0.80, 0.97 and 1.00 with the rendered states.
+52. RL7 yes, the same test: at the shift point for 2 s nothing changes.
+53. RL8 yes. The dash holds no threshold of its own for either state. Its two rev constants are the arrows' fill (the last 8 %) and the bounce band (8.5 %).
+54. RL9 yes. `a_lamp_is_whole_on_its_first_frame_and_goes_out`.
+55. RL10 yes. `the_shift_lets_go_a_hysteresis_under_its_point`, `an_upshift_ends_the_limiter_look_as_the_revs_fall`.
+56. RL11 open (render).
+57. RL12 open (render, blind read).
+58. RL13 yes in code and on the boards: 10 Hz, lit first, 36 × 36 px each in the full layout. In the compact layout the box is 44 × 44 local px, drawn at 0.90 or less, so 39.6 px at most on the screen. `only_a_small_piece_strobes`, `a_bounce_off_the_limiter_moves_nothing_but_the_strobe`. The flash audit over at least 21 frames is open.
+59. RL14 yes. `breath_never_goes_dark_and_steady_never_changes`, `only_the_arrows_heads_follow_the_limiter_style`, `the_steady_limiter_style_never_flashes_in_any_dash`.
+60 and 61. RL15, RL16 yes. `the_ring_and_its_lime_zone_follow_the_live_car`: the ring has no numerals, its full end is the limiter, and its lime cells begin at the live shift point.
+62. RL17 yes. `a_car_without_a_shift_cue_shows_none_but_still_shows_its_limiter`.
+63. RL18 open (probe of 01 and 02).
+64. RL19 open (cvd). By design each stage differs in shape or count: cells, arrows, chevrons, strobe.
+65. RL20 yes. The ring ends at the gear's tile, and the chevrons stand under it (compact: on both sides of it).
+66. RL21 yes. The car shows no shift cue of its own; the departure is above and in `RESEARCH.md`.
+67. RL22 yes in the unit tests; the pictures are open.
+
+## Instrument motion (IM1 to IM12)
+
+- IM1 yes. The motion plan is in `SKILLS.md`, one row a part; the pendulum's spring is marked there as a guess.
+- IM2 yes for the glass: frame, screen, corners and pointers take one tilt. Again with the sprites.
+- IM3 yes. `a_bounce_off_the_limiter_moves_nothing_but_the_strobe` (3, 5 and 8 % at 8 Hz), `a_lift_lets_go_at_once_and_the_limiter_look_ends_with_its_hold`.
+- IM4 and IM5 not applicable: nothing meshes and nothing turns freely.
+- IM6, IM7 and IM8 open (sprites).
+- IM9 yes. `the_frame_follows_the_wheel_without_passing_it_and_comes_to_rest_on_it`, `the_pendulum_hangs_at_45_degrees_at_one_g_and_comes_to_rest` (its small swing past is asked for).
+- IM10 yes: there is no start-up show; every part stands on its value on the first frame and after a gap of 0.09 s (`every_part_is_in_place_on_the_first_frame_and_after_a_gap`).
+- IM11 open (flash audit).
+- IM12 yes in code: `animating()` ends with the last movement, and there is no flourish to leave out.
+
+## Film-grade hardware (FG1 to FG12), visual review (V1 to V26), AHP, OOP and DGM
+
+Open. They are answered on the new plates and the first render with them.
+
+## Verification output
+
+- GitHub, 81401744, run 51051646540: `forge`, `test-rest`, `test-dashes`, `lint`, `tools` all success. This dash's 40 unit tests in `test-dashes` and 11 in `test-rest` are all `ok`; `dash_gates`: "17 passed; 0 failed".
+- The code against the boards, drawn as SVG at 4K: 0.09 to 0.81 % of the pixels of the full layout and 0.16 to 0.36 % of the compact one differ by more than 24 levels (font edges).
+
+## Known limits
+
+- The shared review states carry no steering, so no preview shows the frame leaning. The evidence is the unit tests and board state 06. A state with steering is asked of the coordinator.
+- The trip pair starts again when the host builds the dash anew after a camera change.
+- On an upshift whose first frame still has the revs on the limiter, the kit keeps the limiter look for that one frame.
+
+## Review panel
+
+Open. It runs once, on the final build, and Orchestrator · Hypercar runs it.
