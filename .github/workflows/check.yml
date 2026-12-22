@@ -27,6 +27,8 @@ concurrency:
 env:
   CARGO_INCREMENTAL: "0"
   CARGO_PROFILE_DEV_DEBUG: "0"
+  # The tests are the long part, not the compiler: dash_gates takes 111 s unoptimised and 13 s optimised.
+  CARGO_PROFILE_DEV_OPT_LEVEL: "1"
   CARGO_PROFILE_RELEASE_LTO: "off"
   CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
   CARGO_TERM_COLOR: never
@@ -113,7 +115,7 @@ jobs:
         with:
           name: asset-forge
           path: target/release/asset-forge.exe
-          retention-days: 3
+          retention-days: 1
 
   tools:
     needs: plan
@@ -130,4 +132,4 @@ jobs:
           path: |
             target/release/preview-export.exe
             target/release/visual-review.exe
-          retention-days: 3
+          retention-days: 1
