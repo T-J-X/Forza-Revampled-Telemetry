@@ -1,9 +1,13 @@
 //! The learned kerb (a MODEL, RESEARCH.md §16.2): where the kerbs are, from the four rumble-strip
-//! flags and the car's world position, and how far the car's nearest corner is from one.
+//! flags and the car's world position, and how far the tyre nearest to one is from it.
 //!
 //! The packet has no distance to a kerb. It says when a wheel is on one, exactly, so the dash
 //! remembers the places where that happened and measures from them. A kerb no wheel has touched is
 //! not shown.
+//!
+//! A kerb is measured from the tyre, never from the bodywork: the wing of a sliding car passes over
+//! a kerb, and the game reports the tyre. So the gap reads 0.0 on the frame a wheel's flag comes on,
+//! and on no other ([`KerbMap::gap`]).
 //!
 //! Only the position is read from the world, never the yaw: the direction of travel is the way the
 //! position moves, and the car stands at the side slip to it. Whether the game's map is seen from
@@ -29,12 +33,22 @@ const OVERRUN_M: f32 = 0.65;
 /// How fast the shown line follows the map (s), and how fast it comes and goes (s).
 const FOLLOW_TAU: f32 = 0.05;
 const FADE_S: f32 = 0.25;
-/// Where the wheels stand: half the track and half the wheelbase (m), and half a tyre's width,
-/// which lies between a touch and the kerb's near edge.
-const WHEEL_M: [f32; 2] = [0.79, 1.35];
-const HALF_TYRE_M: f32 = 0.13;
-/// The body's corners (m): half its width and half its length.
-const CORNER_M: [f32; 2] = [1.02, 2.3];
+/// Where the wheels stand (m): half the track in front and at the rear, and half the wheelbase. They
+/// are the sculpted car's own (67, 63.2 and 108 px of 80 to the metre in the recipe's `car.rs`), so
+/// the line on the picture starts at the tyre that is drawn.
+const TRACK_M: [f32; 2] = [0.8375, 0.79];
+const AXLE_M: f32 = 1.35;
+/// Half a tyre's width, and half the length of its foot on the road (m).
+const FOOT_M: [f32; 2] = [0.13, 0.075];
+/// The picture of the car turns about its roof, this far behind the car's middle (m), so that the
+/// gear stands still. Everything here is measured round that same point.
+const PIVOT_M: f32 = 0.325;
+/// The front wheels point where the car goes, up to this angle (degrees).
+const LOCK_DEG: f32 = 60.0;
+/// The least gap (m) while no wheel is on a kerb: 0.0 is kept for the touch.
+const CLEAR_M: f32 = 0.1;
+/// A touch must lie this much nearer to the road (m) to correct one that was noted before.
+const NEARER_M: f32 = 0.02;
 /// How sure the map's handedness must be before it may flip (rad²): about 50 m of a bend of 50 m
 /// radius, or 12 m of one of 25 m. The noise of a position in `f32` a few kilometres from the
 /// origin stays a tenth of this over a kilometre.
@@ -58,8 +72,8 @@ pub(super) struct Input {
     pub wheels: [bool; 4],
 }
 
-/// The kerb beside the car, in metres round the car's centre: x to the right of travel, y back
-/// along it (down the screen). Its near edge is `x = a + b·y + c·y²`.
+/// The kerb beside the car, in metres round the point its picture turns about: x to the right of
+/// travel, y back along it (down the screen). Its near edge is `x = a + b·y + c·y²`.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(super) struct Line {
     pub a: f32,
@@ -84,16 +98,30 @@ impl Line {
     pub fn slope(&self, y: f32) -> f32 {
         self.b + 2.0 * self.c * y
     }
+
+    /// How far `p` is from the near edge (m, negative beyond it), and the edge's nearest point, to
+    /// first order.
+    fn reach(&self, p: [f32; 2]) -> (f32, [f32; 2]) {
+        let y = p[1].clamp(self.from, self.to);
+        let slope = self.slope(y);
+        let long = (1.0 + slope * slope).sqrt();
+        let metres = self.side * (self.x(y) - p[0]) / long;
+        let across = self.side * metres / long;
+        (metres, [p[0] + across, p[1] - across * slope])
+    }
 }
 
 /// The gap between the car and the kerb.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(super) struct Gap {
-    /// Metres from the corner to the kerb's near edge; negative over it.
+    /// Metres from the nearest tyre to the kerb's near edge: 0 while a wheel is on a kerb, and at
+    /// least [`CLEAR_M`] otherwise.
     pub metres: f32,
-    /// The corner it is measured from, and the nearest point of the edge (m).
-    pub corner: [f32; 2],
-    pub foot: [f32; 2],
+    /// Where that tyre meets the road nearest to the kerb, and the nearest point of the edge (m).
+    pub tyre: [f32; 2],
+    pub edge: [f32; 2],
+    /// A wheel is on a kerb now.
+    pub touch: bool,
 }
 
 /// The map and the kerb beside the car.
@@ -127,6 +155,39 @@ impl Default for KerbMap {
 fn turned([u, v]: [f32; 2], side: f32) -> [f32; 2] {
     let (s, c) = side.to_radians().sin_cos();
     [u * c - v * s, u * s + v * c]
+}
+
+/// The corners of the foot of wheel `w` on the road, round the pivot in the travel frame (m), for the
+/// car at side slip `side` (degrees).
+fn foot(w: usize, side: f32) -> [[f32; 2]; 4] {
+    let (front, right) = (w < 2, w % 2 == 1);
+    let u = if right { 1.0 } else { -1.0 } * TRACK_M[usize::from(!front)];
+    let v = if front { -AXLE_M } else { AXLE_M } - PIVOT_M;
+    let at = turned([u, v], side);
+    let turn = if front {
+        side - side.clamp(-LOCK_DEG, LOCK_DEG)
+    } else {
+        side
+    };
+    [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]].map(|[a, b]| {
+        let p = turned([a * FOOT_M[0], b * FOOT_M[1]], turn);
+        [at[0] + p[0], at[1] + p[1]]
+    })
+}
+
+/// The corner of wheel `w` that meets a kerb first: the outermost one on the side of travel where the
+/// wheel stands, and that side (1 = right).
+fn outermost(w: usize, side: f32) -> ([f32; 2], f32) {
+    let foot = foot(w, side);
+    let k = if foot.iter().map(|p| p[0]).sum::<f32>() < 0.0 {
+        -1.0
+    } else {
+        1.0
+    };
+    let p = foot
+        .into_iter()
+        .fold(foot[0], |a, p| if k * p[0] > k * a[0] { p } else { a });
+    (p, k)
 }
 
 impl KerbMap {
@@ -169,15 +230,24 @@ impl KerbMap {
         let Some(dir) = self.dir else {
             return;
         };
+        // The packet gives the car's middle; the picture turns about the roof behind it.
+        let at = self.world(i.pos, dir, turned([0.0, PIVOT_M], self.side));
         for (w, &on) in i.wheels.iter().enumerate() {
             if on {
-                self.touch(w, i, dir);
+                self.touch(w, at, dir);
             } else {
                 self.last[w] = None;
             }
         }
-        let found = self.look(i.pos, dir);
+        let found = self.look(at, dir);
         self.follow(found, dt);
+        self.settle();
+    }
+
+    /// A point of the travel frame round `at` (m: right, back) on the map.
+    fn world(&self, at: [f32; 2], dir: [f32; 2], [u, v]: [f32; 2]) -> [f32; 2] {
+        let k = self.sign();
+        [at[0] + dir[1] * k * u - dir[0] * v, at[1] - dir[0] * k * u - dir[1] * v]
     }
 
     /// Reads the direction of travel from the way the position moves, and the map's handedness
@@ -233,23 +303,22 @@ impl KerbMap {
         }
     }
 
-    /// Remembers where wheel `w` stands.
-    fn touch(&mut self, w: usize, i: &Input, dir: [f32; 2]) {
-        let right = if w % 2 == 1 { 1.0 } else { -1.0 };
-        let back = if w < 2 { -1.0 } else { 1.0 };
-        let [u, v] = turned([right * WHEEL_M[0], back * WHEEL_M[1]], self.side);
-        let k = self.sign();
-        let p = [
-            i.pos[0] + dir[1] * k * u - dir[0] * v,
-            i.pos[1] - dir[0] * k * u - dir[1] * v,
-        ];
+    /// Remembers where wheel `w` met the kerb: the outermost corner of its tyre, with the pivot at
+    /// `at`. The kerb's near edge is there on the first frame, and nearer to the road after it.
+    fn touch(&mut self, w: usize, at: [f32; 2], dir: [f32; 2]) {
+        let (own, k) = outermost(w, self.side);
+        let p = self.world(at, dir, own);
         let near = |q: [f32; 2]| (p[0] - q[0]).hypot(p[1] - q[1]) < SPACING_M;
         if self.last[w].is_some_and(near) {
             return;
         }
         self.last[w] = Some(p);
-        // A second lap over the same kerb adds nothing.
-        if (0..self.len).any(|n| near([self.x[n], self.z[n]])) {
+        // A second lap over the same kerb adds nothing, unless it met the kerb nearer to the road.
+        if let Some(n) = (0..self.len).find(|&n| near([self.x[n], self.z[n]])) {
+            let (dx, dz) = (self.x[n] - p[0], self.z[n] - p[1]);
+            if k * self.sign() * (dx * dir[1] - dz * dir[0]) > NEARER_M {
+                (self.x[n], self.z[n]) = (p[0], p[1]);
+            }
             return;
         }
         self.x[self.head] = p[0];
@@ -258,7 +327,7 @@ impl KerbMap {
         self.len = (self.len + 1).min(POINTS);
     }
 
-    /// The touches round the car in the travel frame (m: right, back).
+    /// The touches round `pos` in the travel frame (m: right, back).
     fn around(&self, pos: [f32; 2], dir: [f32; 2]) -> impl Iterator<Item = [f32; 2]> + '_ {
         let k = self.sign();
         self.x[..self.len]
@@ -288,7 +357,6 @@ impl KerbMap {
         }
         let mid = 0.5 * (line.from + line.to);
         line.side = if line.x(mid.clamp(-1.0, 1.0)) < 0.0 { -1.0 } else { 1.0 };
-        line.a -= line.side * HALF_TYRE_M;
         line.from -= OVERRUN_M;
         line.to += OVERRUN_M;
         Some(line)
@@ -319,6 +387,44 @@ impl KerbMap {
         self.fade(true, dt);
     }
 
+    /// The flags know better than the map: a tyre on the kerb is over its edge, and a tyre beside it is
+    /// not. Moves the shown edge to where that is true.
+    fn settle(&mut self) {
+        let Some(line) = self.line else {
+            return;
+        };
+        let near = self.nearest(&line, self.side);
+        let by = if near.touch {
+            near.metres.max(0.0)
+        } else {
+            (near.metres - CLEAR_M).min(0.0)
+        };
+        let slope = line.slope(near.tyre[1].clamp(line.from, line.to));
+        if let Some(line) = &mut self.line {
+            line.a -= line.side * by * (1.0 + slope * slope).sqrt();
+        }
+    }
+
+    /// The tyre nearest to `line` as the map has it: of the wheels on a kerb if there are any, else of
+    /// all four.
+    fn nearest(&self, line: &Line, side: f32) -> Gap {
+        let touch = self.contact.contains(&true);
+        (0..4)
+            .filter(|&w| !touch || self.contact[w])
+            .flat_map(|w| foot(w, side))
+            .map(|tyre| {
+                let (metres, edge) = line.reach(tyre);
+                Gap {
+                    metres,
+                    tyre,
+                    edge,
+                    touch,
+                }
+            })
+            .min_by(|a, b| a.metres.total_cmp(&b.metres))
+            .unwrap_or_default()
+    }
+
     fn fade(&mut self, on: bool, dt: f32) {
         let step = dt.max(0.0) / FADE_S;
         self.shown = if on { self.shown + step } else { self.shown - step }.clamp(0.0, 1.0);
@@ -340,33 +446,32 @@ impl KerbMap {
         self.contact
     }
 
-    /// The gap from the body's nearest corner to the shown kerb, for the car drawn at side slip
-    /// `side` (degrees): the line and the figure are measured on the picture the driver sees.
+    /// The gap from the tyre nearest to the shown kerb, for the car drawn at side slip `side`
+    /// (degrees): the outer rear one on an outside kerb, the front one on an inside kerb. The line and
+    /// the figure are measured on the picture the driver sees.
+    ///
+    /// A wheel on a kerb is a gap of 0 on its own frame, also where the map knows nothing yet.
     #[must_use]
     pub fn gap(&self, side: f32) -> Option<Gap> {
-        let line = self.line?;
         let side = if side.is_finite() { side } else { 0.0 };
-        let corner = |u: f32, v: f32| {
-            let p = turned([u * CORNER_M[0], v * CORNER_M[1]], side);
-            let y = p[1].clamp(line.from, line.to);
-            let slope = line.slope(y);
-            let metres = line.side * (line.x(y) - p[0]) / (1.0 + slope * slope).sqrt();
-            // The foot of the perpendicular on the edge, to first order.
-            let across = line.side * metres / (1.0 + slope * slope).sqrt();
-            Gap {
-                metres,
-                corner: p,
-                foot: [p[0] + across, p[1] - across * slope],
+        let mut gap = match self.line {
+            Some(line) => self.nearest(&line, side),
+            None => {
+                let w = self.contact.iter().position(|&on| on)?;
+                let (tyre, _) = outermost(w, side);
+                Gap {
+                    tyre,
+                    touch: true,
+                    ..Gap::default()
+                }
             }
         };
-        [
-            corner(1.0, 1.0),
-            corner(-1.0, 1.0),
-            corner(1.0, -1.0),
-            corner(-1.0, -1.0),
-        ]
-        .into_iter()
-        .min_by(|a, b| a.metres.total_cmp(&b.metres))
+        if gap.touch {
+            (gap.metres, gap.edge) = (0.0, gap.tyre);
+        } else {
+            gap.metres = gap.metres.max(CLEAR_M);
+        }
+        Some(gap)
     }
 
     /// True while the strip comes or goes.
@@ -498,16 +603,16 @@ mod tests {
             assert_eq!(m.sign(), mirror);
             let (mut p, mut h) = ([0.0, 0.0], 0.0);
             drive(&mut m, &mut p, &mut h, (0.0, 30.0, 0.0, mirror), RIGHT);
-            // Again, 1.5 m further left and with the wheels off it: the wheel stood 0.79 m right
-            // of the centre and the body reaches 0.95 m.
+            // Again, 1.5 m further left and with the wheels off it. The rear wheels run nearer to the
+            // road than the front ones, so they gave the edge; the front tyre is the nearest now.
             let (mut p, mut h) = ([-1.5, 0.0], 0.0);
             drive(&mut m, &mut p, &mut h, (0.0, 15.0, 0.0, mirror), NONE);
             let (line, shown) = m.line().expect("a learned kerb");
             assert!(line.side > 0.0 && shown > 0.9, "mirror {mirror}: {line:?}");
             let gap = m.gap(0.0).expect("a gap");
-            let want = 1.5 + WHEEL_M[0] - HALF_TYRE_M - CORNER_M[0];
+            let want = 1.5 + TRACK_M[1] - TRACK_M[0];
             assert!(
-                (gap.metres - want).abs() < 0.1,
+                (gap.metres - want).abs() < 0.06,
                 "mirror {mirror}: {} m, not {want}",
                 gap.metres
             );
@@ -515,7 +620,7 @@ mod tests {
     }
 
     #[test]
-    fn a_slide_brings_the_rear_corner_nearer() {
+    fn a_slide_brings_the_rear_tyre_nearer() {
         let mut m = KerbMap::new();
         let (mut p, mut h) = ([0.0, 0.0], 0.0);
         drive(&mut m, &mut p, &mut h, (0.0, 30.0, 0.0, 1.0), RIGHT);
@@ -527,14 +632,14 @@ mod tests {
         };
         let (straight, slide) = (gap(0.0, &m), gap(-38.0, &m));
         assert!(
-            slide.metres < straight.metres - 0.5,
+            slide.metres < straight.metres - 0.3,
             "{} to {}",
             straight.metres,
             slide.metres
         );
-        // The nose is left of travel, so the tail's right corner leads towards the kerb.
-        assert!(slide.corner[0] > 0.0 && slide.corner[1] > 0.0);
-        assert!(slide.foot[0] > slide.corner[0]);
+        // The nose is left of travel, so the right rear tyre leads towards the kerb.
+        assert!(slide.tyre[0] > 0.0 && slide.tyre[1] > 0.0);
+        assert!(slide.edge[0] > slide.tyre[0]);
     }
 
     #[test]
@@ -549,8 +654,8 @@ mod tests {
         let (line, _) = m.line().expect("a learned kerb");
         // Ahead of the car (negative y) a right-hand bend curls to the right: x grows both ways.
         assert!(line.c > 0.008, "{line:?}");
-        let want = 1.0 + WHEEL_M[0] - HALF_TYRE_M - CORNER_M[0];
-        assert!((m.gap(0.0).expect("a gap").metres - want).abs() < 0.25);
+        let want = 1.0 + TRACK_M[1] - TRACK_M[0];
+        assert!((m.gap(0.0).expect("a gap").metres - want).abs() < 0.15);
     }
 
     #[test]
@@ -561,6 +666,117 @@ mod tests {
         assert!(m.line().is_some());
         drive(&mut m, &mut p, &mut h, (0.0, 40.0, 0.0, 1.0), NONE);
         assert!(m.line().is_none() && m.gap(0.0).is_none() && !m.animating());
+    }
+
+    /// A point of the sculpted car (px of 80 to the metre, y towards the tail) as the scene draws it:
+    /// turned about the roof, 26 px behind the car's middle. In metres.
+    fn drawn([u, v]: [f32; 2], side: f32) -> [f32; 2] {
+        let (s, c) = side.to_radians().sin_cos();
+        let v = v - 26.0;
+        [(u * c - v * s) / 80.0, (u * s + v * c) / 80.0]
+    }
+
+    #[test]
+    fn the_gap_starts_at_the_tyre_that_is_drawn_nearest_to_the_kerb() {
+        const PX: f32 = 1.0 / 80.0;
+        for side in [0.0, -38.0, -60.0, 38.0, 60.0] {
+            for kerb in [1.0, -1.0] {
+                let m = KerbMap {
+                    line: Some(Line {
+                        a: 2.5 * kerb,
+                        from: -6.0,
+                        to: 6.0,
+                        side: kerb,
+                        ..Line::default()
+                    }),
+                    shown: 1.0,
+                    side,
+                    ..KerbMap::new()
+                };
+                let gap = m.gap(side).expect("a gap");
+                // The slide throws the tail out to one side: the rear tyre is the nearest there, and
+                // the front one on the other. Straight ahead the front tyres stand a little wider.
+                let rear = side * kerb < 0.0;
+                let (track, axle) = if rear { (63.2, 108.0) } else { (67.0, -108.0) };
+                let hub = drawn([track * kerb, axle], side);
+                let turn = if rear { side } else { 0.0 };
+                let half = 10.4 * turn.to_radians().cos().abs() + 6.0 * turn.to_radians().sin().abs();
+                let want = hub[0] + kerb * half * PX;
+                assert!(
+                    (gap.tyre[0] - want).abs() < 2.0 * PX,
+                    "{side} at {kerb}: {gap:?}, not {want}"
+                );
+                assert!(
+                    (gap.tyre[1] - hub[1]).abs() < 13.0 * PX,
+                    "{side} at {kerb}: {gap:?}, hub {hub:?}"
+                );
+                assert!((gap.metres - kerb * (2.5 * kerb - gap.tyre[0])).abs() < 1e-4);
+                assert!((gap.edge[0] - 2.5 * kerb).abs() < 1e-4);
+            }
+        }
+    }
+
+    #[test]
+    fn the_gap_is_zero_on_the_frame_of_the_touch_and_on_no_other() {
+        // A car that slides out towards a straight kerb it knows, 0.02 m a frame, and back again.
+        let mut m = KerbMap::new();
+        let (mut p, mut h) = ([0.0, 0.0], 0.0);
+        drive(&mut m, &mut p, &mut h, (0.0, 60.0, 0.0, 1.0), RIGHT);
+        let kerb = TRACK_M[1] + FOOT_M[0];
+        let mut seen = 0;
+        for side in [-38.0, 38.0] {
+            let mut m = m.clone();
+            for n in 0..120 {
+                let x = -1.6 + 0.02 * (60.0 - (n as f32 - 60.0).abs());
+                // The game's own flags: the kerb's edge is where the first lap found it.
+                let at = drawn([0.0, 0.0], side);
+                let wheels = [0, 1, 2, 3].map(|w| foot(w, side).iter().any(|q| x + q[0] - at[0] >= kerb));
+                let i = Input {
+                    pos: [x, 10.0 + n as f32 * 0.4],
+                    side,
+                    speed: 24.0,
+                    normal: 0.0,
+                    wheels,
+                };
+                m.update(&i, 1.0 / 60.0);
+                let Some(gap) = m.gap(side) else { continue };
+                assert_eq!(gap.touch, wheels.contains(&true));
+                assert_eq!(gap.metres == 0.0, gap.touch, "frame {n}: {gap:?}");
+                assert!(gap.touch || gap.metres >= CLEAR_M);
+                seen += usize::from(gap.touch);
+            }
+        }
+        assert!(seen > 0, "it never touched");
+        // Also on the very first frame, with an empty map.
+        let mut m = KerbMap::new();
+        m.update(
+            &Input {
+                wheels: [false, false, false, true],
+                ..Input::default()
+            },
+            1.0 / 60.0,
+        );
+        let gap = m.gap(-38.0).expect("a touch");
+        assert!(gap.touch && gap.metres == 0.0 && gap.tyre[0] > 0.0);
+    }
+
+    #[test]
+    fn a_shallow_touch_corrects_a_kerb_that_was_ridden_deep() {
+        let mut m = KerbMap::new();
+        // First lap 0.4 m over the edge, second lap with the tyre just on it, third 1 m off it.
+        for (x, on) in [(0.4, RIGHT), (0.0, RIGHT), (-1.0, NONE)] {
+            let (mut p, mut h) = ([x, 0.0], 0.0);
+            drive(
+                &mut m,
+                &mut p,
+                &mut h,
+                (0.0, if on == NONE { 15.0 } else { 30.0 }, 0.0, 1.0),
+                on,
+            );
+        }
+        let gap = m.gap(0.0).expect("a gap").metres;
+        let want = 1.0 + TRACK_M[1] - TRACK_M[0];
+        assert!((gap - want).abs() < 0.08, "{gap}, not {want}");
     }
 
     #[test]
