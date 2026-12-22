@@ -1,5 +1,5 @@
-//! AmgMbuxClassic's layout and scales, from board v3.5
-//! (`D:\FH6\dashes\amg_mbux_classic\boards\v3_5\gen5.mjs.txt`). No `Painter` in here, so the tests
+//! AmgMbuxClassic's layout and scales, from board v3.7
+//! (`D:\FH6\dashes\amg_mbux_classic\boards\v3_7\`). No `Painter` in here, so the tests
 //! need no GPU.
 //!
 //! Board degrees run clockwise from 12 o'clock; the kit's angles run clockwise from 3 o'clock
@@ -44,15 +44,23 @@ pub(super) const BLOCK_GAP: f32 = 0.9;
 pub(super) const BLOCK_SWEEP: f32 = 6.6;
 
 /// The gauge in a ring's open bottom: its left end (empty, cold), its right end (full, hot), its
-/// radii and how far the hooks at its ends reach in.
+/// radii and how far the hooks at its ends reach in, as measured on the car.
 pub(super) const GAUGE_LEFT: f32 = 212.8;
 pub(super) const GAUGE_RIGHT: f32 = 147.2;
-pub(super) const GAUGE_IN: f32 = 205.6;
-pub(super) const GAUGE_OUT: f32 = 212.6;
-pub(super) const HOOK_IN: f32 = 201.6;
+pub(super) const GAUGE_IN: f32 = 204.6;
+pub(super) const GAUGE_OUT: f32 = 209.8;
+pub(super) const HOOK_IN: f32 = 200.7;
 /// Fuel under this and a tyre over this warn.
 pub(super) const FUEL_LOW: f32 = 0.15;
 pub(super) const TYRE_HOT: f32 = 0.8;
+
+/// The two lines round the open centre page: the height of each, and how far its ends bend away.
+pub(super) const PAGE_LINES: [[f32; 2]; 2] = [[-173.0, -30.0], [60.0, 32.0]];
+/// How far a page line reaches to each side, and where it starts to bend.
+pub(super) const PAGE_LINE_END: f32 = 252.0;
+const PAGE_LINE_BEND: f32 = 150.0;
+/// The points a page line is drawn through.
+pub(super) const PAGE_LINE_POINTS: usize = 18;
 
 /// The letters P R N D: the first one's centre and the pitch.
 pub(super) const STRIP_AT: Vec2 = Vec2::new(-99.0, 124.0);
@@ -67,6 +75,23 @@ pub(super) const LOGO: Rect = Rect {
 #[must_use]
 pub(super) fn kit_angle(deg: f32) -> f32 {
     (deg - 90.0).to_radians()
+}
+
+/// One of [`PAGE_LINES`], from left to right: straight in the middle, then bending ever faster.
+#[must_use]
+pub(super) fn page_line([y, bend]: [f32; 2]) -> [Vec2; PAGE_LINE_POINTS] {
+    const HALF: usize = PAGE_LINE_POINTS / 2;
+    std::array::from_fn(|i| {
+        let (side, step) = if i < HALF {
+            (-1.0, HALF - 1 - i)
+        } else {
+            (1.0, i - HALF)
+        };
+        let t = step as f32 / (HALF - 1) as f32;
+        let x = PAGE_LINE_BEND + (PAGE_LINE_END - PAGE_LINE_BEND) * t;
+        // The board's curve, to 0.4 px.
+        vec2(side * x, y + bend * t * t * t.sqrt())
+    })
 }
 
 /// The point at radius `r` along a board angle, from a dial's centre.
@@ -305,10 +330,11 @@ mod tests {
         }
     }
 
-    /// Half the box of a rev numeral: Saira figures of 30.5, slanted (a figure is 0.65 em at most).
+    /// Half the box of a rev numeral: Saira figures of 30.5, slanted by 15 degrees (a figure is
+    /// 0.65 em at most).
     fn half(n: u32) -> Vec2 {
         let figures = if n < 10 { 1.0 } else { 2.0 };
-        vec2(figures * 0.65 * 30.5 + 4.5, 21.0) * 0.5
+        vec2(figures * 0.65 * 30.5 + 5.7, 21.0) * 0.5
     }
 
     /// The board's numerals all stand on one circle, the 9 beside the limiter's block too.
@@ -385,6 +411,25 @@ mod tests {
             let [from, to] = s.zone(shift, limiter);
             assert!(near(to - from, ZONE_MIN, 1e-3), "{shift} {limiter}: {from}..{to}");
             assert!(from >= A0 - 1e-3);
+        }
+    }
+
+    /// The page's lines are the same to both sides, and no dial hides their ends.
+    #[test]
+    fn the_pages_lines_end_before_the_dials() {
+        for shape in PAGE_LINES {
+            let line = page_line(shape);
+            for (a, b) in line.iter().zip(line.iter().rev()) {
+                assert!(near(a.x, -b.x, 1e-4) && near(a.y, b.y, 1e-4), "{a:?} {b:?}");
+            }
+            assert!(line.windows(2).all(|w| w[1].x > w[0].x));
+            assert_eq!(line[0], vec2(-PAGE_LINE_END, shape[0] + shape[1]));
+            assert_eq!(line[PAGE_LINE_POINTS / 2].y, shape[0]);
+            for dial in [SPEEDO, TACH] {
+                for at in line {
+                    assert!((at - dial).length() > 211.0 * K, "{at:?} is on a dial");
+                }
+            }
         }
     }
 

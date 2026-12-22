@@ -10,8 +10,8 @@
 //!
 //! The shift point is the brightest state, and it stands still. On the limiter all of these step
 //! back, and one block just past the limiter, dark until then, is the only light that strobes. The
-//! block follows `Signals::on_limiter`. The table's last row follows `Signals::limiter_held`, so an
-//! engine that bounces off its limiter never makes the large lights flash.
+//! block follows `Signals::limiter_light_on`. The table's last row follows `Signals::limiter_held`,
+//! so an engine that bounces off its limiter never makes the large lights flash.
 
 use fh6_kit::math::finite_or;
 use fh6_kit::tokens::RevStages;

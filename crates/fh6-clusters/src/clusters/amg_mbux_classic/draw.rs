@@ -1,4 +1,4 @@
-//! How AmgMbuxClassic is drawn: the light and the print of board v3.5. Every size, place and level
+//! How AmgMbuxClassic is drawn: the light and the print of board v3.7. Every size, place and level
 //! is the board's; what belongs to a scale is in [`super::geom`].
 //!
 //! The board blends its opacities in sRGB and the kit blends in linear light, so a board opacity
@@ -18,13 +18,15 @@ use fh6_kit::{
 };
 use std::fmt::Write as _;
 
-/// The slant of the scales' figures and of the units (12 degrees).
-const SLANT: f32 = 0.212_557;
+/// The slant of the scales' figures and of the units (15 degrees, as measured on the car).
+const SLANT: f32 = 0.267_949;
 /// The red light of a scale dies away behind the needle: down to this share, over this many degrees.
 const FALL_TO: f32 = 0.30;
 const FALL_DEG: f32 = 26.0;
 /// The kit's gradients hold this many stops.
 const STOPS: usize = 8;
+/// The page's title stands over its upper line.
+const TITLE_Y: f32 = -198.0;
 /// The menu's rows; the Trip page is the one the driver is on.
 const MENU: [&str; 5] = ["Engine data", "Tyres", "G-force", "Trip", "Settings"];
 const MENU_AT: usize = 3;
@@ -53,6 +55,8 @@ pub(super) struct Inks {
     unit: Color,
     print: Color,
     logo: Color,
+    /// The two lines round the centre page.
+    line: Color,
     /// The unlit hairlines behind a scale.
     hairline: Color,
     /// A gauge: its light, its empty body and that body's inner edge; the last two and its print
@@ -87,6 +91,7 @@ impl Inks {
             unit: print(0.42),
             print: print(0.36),
             logo: print(0.18),
+            line: print(0.18),
             hairline: Color::linear(ink.r * 0.474, ink.g * 0.587, ink.b * 0.726, 1.0),
             tank: grey(0.62),
             body: grey(0.055),
@@ -243,7 +248,7 @@ impl AmgMbuxClassic {
         let ink = &self.inks;
         let deg = self.rev_scale.degrees(self.rev_hand.value());
         let lights = self.lamps.now();
-        self.draw_lines(p, self.rev_scale.lines(), deg, lights.lines);
+        self.draw_lines(p, self.rev_scale.lines(), deg.max(self.rev_light), lights.lines);
         self.draw_zone(p);
         self.draw_ticks(p, Some(self.zone));
         self.draw_tank(p, Tank::Tyre);
@@ -252,10 +257,11 @@ impl AmgMbuxClassic {
             rev_numeral(deg, n >= 10, half)
         });
         let gear = self.own_or_users(p, self.faces.gear);
-        self.gear.draw(p, vec2(0.0, -12.0), gear.id, 170.0 * gear.cap, ink.live);
-        slanted_text(p, vec2(0.0, 78.0), "x1000/min", self.faces.figure.at(24.0, ink.unit));
+        self.gear.draw(p, vec2(0.0, -10.0), gear.id, 170.0 * gear.cap, ink.live);
+        slanted_text(p, vec2(0.0, -92.0), "x1000/min", self.faces.figure.at(24.0, ink.unit));
+        slanted_text(p, vec2(0.0, 76.0), "gear", self.faces.figure.at(25.0, ink.unit));
         if lights.bar > 0.0 {
-            let bar = Rect::from_xywh(-40.0, 98.0, 80.0, 20.0);
+            let bar = Rect::from_xywh(-40.0, 101.0, 80.0, 20.0);
             p.fill(&Shape::round_rect(bar, 5.0), ink.bar.fade(lights.bar));
         }
     }
@@ -453,16 +459,39 @@ impl AmgMbuxClassic {
         p.text(vec2(15.0, name.1 + 0.6), name.0, &label);
     }
 
-    /// The centre page: this car's trip, or the menu until the car first moves.
+    /// The centre page, open between two thin lines: this car's trip, or the menu until the car
+    /// first moves.
     pub(super) fn draw_page(&self, p: &mut Painter<'_>) {
         let ink = &self.inks;
         let small = self.print_face();
+        let along = [
+            (0.0, 0.0),
+            (0.12, 0.4),
+            (0.24, 0.8),
+            (0.5, 1.0),
+            (0.76, 0.8),
+            (0.88, 0.4),
+            (1.0, 0.0),
+        ]
+        .into_iter()
+        .fold(
+            Gradient::linear(vec2(-PAGE_LINE_END, 0.0), vec2(PAGE_LINE_END, 0.0)),
+            |g, (t, opacity)| g.stop(t, thin(ink.line, opacity)),
+        );
+        for shape in PAGE_LINES {
+            let line = Shape::Polyline {
+                points: &page_line(shape),
+                width: 2.0,
+                closed: false,
+            };
+            p.fill(&line, along);
+        }
         let title = small.at(25.0, ink.print).tracking(2.2 / 25.0);
         match self.page {
             Page::Trip => {
                 let [distance, average, peak] = page::labels(self.sig.unit, self.sig.power_unit);
                 let figure = self.own_or_users(p, self.faces.figure);
-                p.text(vec2(0.0, -171.0), "TRIP", &title);
+                p.text(vec2(0.0, TITLE_Y), "TRIP", &title);
                 p.text(
                     vec2(0.0, -104.0),
                     self.trip.distance.as_str(),
@@ -482,7 +511,7 @@ impl AmgMbuxClassic {
                 }
             }
             Page::Menu => {
-                p.text(vec2(0.0, -171.0), "MENU", &title);
+                p.text(vec2(0.0, TITLE_Y), "MENU", &title);
                 for (i, row) in MENU.iter().enumerate() {
                     let y = -108.0 + 35.0 * i as f32;
                     let style = if i == MENU_AT {

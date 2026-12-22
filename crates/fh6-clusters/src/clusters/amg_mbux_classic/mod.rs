@@ -2,12 +2,12 @@
 //! Modern Digital 2027 family, cockpit.
 //!
 //! The Classic menu of the second-generation MBUX driver display on AMG cars, laid out after TJX's
-//! own twin-gauge picture and built to board v3.5 (`D:\FH6\dashes\amg_mbux_classic\boards\v3_5\`).
+//! own twin-gauge picture and built to board v3.7 (`D:\FH6\dashes\amg_mbux_classic\boards\v3_7\`).
 //! It is a screen, so everything on it is light or print. Speed stands in the left dial and the gear
 //! in the right one. A needle of red light runs over a fan of hairlines in each and leaves the lines
 //! behind it glowing. The open bottom of a ring holds a gauge, fuel on the left and the hottest tyre
-//! on the right. Between the dials are this car's trip (the menu until it first moves), P R N D and
-//! the car's logo.
+//! on the right. Between the dials are this car's trip (the menu until it first moves), open between
+//! two thin lines, P R N D and the car's logo.
 //!
 //! The rev limiter is part of the rev counter's scale (rev-limiter law). The red zone runs from the
 //! live shift point to the live limiter. It brightens in three steps, turns into one hot block at
@@ -25,7 +25,8 @@
 //! The rings, the faces and the page's picture are plates. They join when they have passed Lead ·
 //! Design's look check; until then a dial has no ring.
 //!
-//! No housing and AMG red by default (the `amgMbux` palette, while the driver has chosen no other).
+//! No housing and AMG red by default: the `amgMbux` palette, which the car's brand never changes
+//! ([`palette`]), so the shift light has the same red in every car, as on the real display.
 mod draw;
 mod geom;
 mod hands;
@@ -57,6 +58,15 @@ const SPEED_HYSTERESIS: f32 = 0.6;
 const GAUGE_TAU: f32 = 0.25;
 /// The housing's setting is read this often (s).
 const HOUSING_EVERY: f32 = 0.25;
+
+/// The palette the dash draws with: the driver's own, when they chose or rolled one, or else the
+/// dash's own `amg`. A car's brand colours never reach it.
+fn palette<'a>(frame: &'a Palette, amg: &'a Palette) -> &'a Palette {
+    match frame.source {
+        PaletteSource::Factory | PaletteSource::Family => amg,
+        PaletteSource::Custom | PaletteSource::Random(_) => frame,
+    }
+}
 
 /// A typeface as the board sets it: its sizes are font sizes, the kit's are cap heights.
 #[derive(Debug, Clone, Copy)]
@@ -163,6 +173,9 @@ pub struct AmgMbuxClassic {
     zone: [f32; 2],
     speed_hand: Hand,
     rev_hand: RevHand,
+    /// How far the rev counter's hairlines stay lit past the needle while the engine bounces off its
+    /// limiter (board angle).
+    rev_light: f32,
     stage: Stage,
     lamps: Lamps,
     strobe: StrobeClock,
@@ -210,6 +223,7 @@ impl AmgMbuxClassic {
             zone: [A0 + SWEEP; 2],
             speed_hand: Hand::new(t.springs.needle),
             rev_hand: RevHand::new(t.springs.needle),
+            rev_light: A0,
             stage: Stage::Rest,
             lamps: Lamps::default(),
             strobe: StrobeClock::default(),
@@ -234,12 +248,8 @@ impl Cluster for AmgMbuxClassic {
         let s = *input.signals;
         let snap = self.first || dt >= STALE_GAP || s.race_on != self.sig.race_on || s.unit != self.sig.unit;
 
-        let palette = match input.palette.source {
-            PaletteSource::Factory | PaletteSource::Family => &self.own_palette,
-            PaletteSource::Custom | PaletteSource::Random(_) => input.palette,
-        };
         self.face_light = face_light::chosen(input.config, ClusterTheme::AmgMbuxClassic);
-        self.inks = Inks::of(palette, self.face_light);
+        self.inks = Inks::of(palette(input.palette, &self.own_palette), self.face_light);
         self.users_font = (input.fonts.display != self.faces.role_display).then_some(input.fonts.display);
 
         // The scales: the driver's unit, and the car's own limiter.
@@ -272,6 +282,13 @@ impl Cluster for AmgMbuxClassic {
             );
         }
 
+        // The needle may bounce with the engine; the light behind it does not.
+        self.rev_light = if s.limiter_held {
+            self.rev_scale.degrees(s.light_rpm())
+        } else {
+            A0
+        };
+
         // The rev lights: one state sets them all, and only the limiter's own block strobes.
         self.stage = self.stage.next(&s, &input.tokens.rev_stages);
         let lights = self.stage.lights(s.no_shift_cue);
@@ -280,7 +297,7 @@ impl Cluster for AmgMbuxClassic {
         } else {
             self.lamps.update(lights, dt);
         }
-        self.strobe.update(s.on_limiter, dt);
+        self.strobe.update(s.limiter_light_on(input.limiter_style), dt);
         self.block = Strobe::LIMITER.limiter_light(&self.strobe, self.strobe.t(), input.limiter_style);
 
         // The figures.
@@ -326,6 +343,7 @@ impl Cluster for AmgMbuxClassic {
                 let plate = Rect::from_xywh(-712.0, -312.0, 1424.0, 544.0);
                 p.fill(&Shape::round_rect(plate, 36.0), self.inks.housing());
             }
+            self.draw_page(p);
             p.scoped(|p| {
                 p.translate(SPEEDO);
                 p.scale(K);
@@ -336,7 +354,6 @@ impl Cluster for AmgMbuxClassic {
                 p.scale(K);
                 self.draw_rev_counter(p);
             });
-            self.draw_page(p);
             self.draw_strip(p);
         });
     }
@@ -355,4 +372,30 @@ impl Cluster for AmgMbuxClassic {
 /// The registry constructor (`registry::REGISTRY`).
 pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
     Box::new(AmgMbuxClassic::new(setup))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fh6_kit::Tokens;
+
+    /// Rule F: the shift light never takes a car brand's colour. A palette the driver chose, or
+    /// rolled, stays theirs.
+    #[test]
+    fn a_cars_brand_never_colours_the_dash() {
+        let tokens = Tokens::default();
+        let amg = Palette::family(&tokens, PALETTE_KEY);
+        let of = |source: PaletteSource| Palette {
+            source,
+            primary: Color::WHITE,
+            shift: Color::WHITE,
+            ..amg
+        };
+        for source in [PaletteSource::Factory, PaletteSource::Family] {
+            assert_eq!(palette(&of(source), &amg), &amg);
+        }
+        for source in [PaletteSource::Custom, PaletteSource::Random(7)] {
+            assert_eq!(palette(&of(source), &amg), &of(source));
+        }
+    }
 }
