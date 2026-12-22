@@ -17,13 +17,15 @@
 //! scrim::draw_wash(p, &fit, wash);
 //! # }
 //! ```
+use crate::anim::Spring;
 use crate::cluster::{Layout, Setup};
 use crate::color::Color;
 use crate::math::{vec2, Affine, Rect, Vec2};
-use crate::paint::{Gradient, ImageId, ImagePaint};
+use crate::paint::{Gradient, ImageId, ImagePaint, Relight};
 use crate::painter::Painter;
 use crate::pool::{Pool, Pools};
 use crate::shape::{blob_distance, Dome, Glow, Piece, Shape, Stroke};
+use crate::tokens::Tokens;
 use fh6_core::config::{AppConfig, ScrimStyle};
 use fh6_core::fit::ScrimFit;
 use fh6_core::stencil::{ref_to_target, GaugeShape, Stencil, MAX_SHAPES};
@@ -60,86 +62,50 @@ pub fn dome(fit: &ScrimFit) -> Dome {
 /// smoothstep feather (dithered), steering-column void open. The carbon plate (Scrim v3): a
 /// bolted forged-carbon blanking plate cut to the car's own dials ([`ScrimFit::stencil`]), fixed
 /// on the factory binnacle (drawn in the cluster's local space through [`ScrimFit::to_local`], so
-/// it follows the cluster when the OSD moves it). Without its
-/// pieces loaded the plate is drawn flat in the cowl's tone (never the dome). Nothing is drawn at
-/// 0% or with the style off, nor for a car with no fit: its black cover is in [`pools`].
+/// it follows the cluster when the OSD moves it). Without its pieces loaded the plate is drawn flat
+/// and dark (never the dome). Nothing is drawn at 0% or with the style off, nor for a car with no
+/// fit: its black cover is in [`pools`].
 pub fn draw_scrim(p: &mut Painter<'_>, fit: &ScrimFit) {
     draw_scrim_with(p, fit, PlateLook::DEFAULT);
 }
 
-/// How dark and how faded the carbon plate reads (TJX, 2026-12-15: "dark faded forged carbon").
-/// The face is a flat dark base with the carbon laid over it at part strength, so the flakes
-/// stay as a faint weave instead of a bright grey camouflage.
+/// How the carbon plate is lit (TJX, 2026-12-15: "dark faded forged carbon", "frosted darkest").
+/// It sits in the dark of the binnacle: little light reaches it but for one soft pool under the
+/// hood lip, where the flakes that face the key glint and travel with it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PlateLook {
-    /// The face's median as a share of the cowl's luminance (darker than the dash around it).
-    pub dark: f32,
-    /// How much of the carbon shows over the flat base, 0..=1 (lower is more faded).
-    pub fade: f32,
+    /// The light on the face away from the pool, as a share of the brightest it was baked for.
+    pub ambient: f32,
+    /// What the pool adds at its centre. With `ambient` it stays at or below 1, so the face holds
+    /// the cap it was baked to (p95 at most 0.20, sparse glints at most 0.35).
+    pub pool: f32,
+    /// The clear coat's haze at the pool's centre (linear).
+    pub veil: f32,
+    /// Where the key stands: -1 swung left, 0 at rest, 1 swung right ([`KeySwing`]).
+    pub swing: f32,
     /// The machined edge's light at its brightest (linear).
     pub edge: f32,
-    /// Anodised Dzus: the colour the fasteners take (the dash's primary), or bare metal.
-    pub bolts: Option<Color>,
-    /// The blend the plate's pieces are joined with (4K reference px), or `None` for
-    /// [`plate_fuse`]'s choice. Reviews set it to compare a true cut round the dials with the
-    /// fused plate.
-    pub fuse: Option<f32>,
     /// The hood lip's shadow on the plate's top edge, 0..=1 (its alpha at the lip; 0 draws none).
     /// It fades out [`LIP_SHADOW`] below the lip.
     pub lip_shadow: f32,
 }
 
 impl PlateLook {
-    /// Dark: the face at 0.45 times the cowl, 40% carbon.
-    pub const DARK: Self = Self {
-        dark: 0.45,
-        fade: 0.40,
-        edge: 0.08,
-        bolts: None,
-        fuse: None,
-        lip_shadow: 0.0,
-    };
-    /// Darker: 0.30 times the cowl, 30% carbon.
-    pub const DARKER: Self = Self {
-        dark: 0.30,
-        fade: 0.30,
-        edge: 0.06,
-        bolts: None,
-        fuse: None,
-        lip_shadow: 0.0,
-    };
-    /// Darkest: 0.20 times the cowl, 22% carbon.
-    pub const DARKEST: Self = Self {
-        dark: 0.20,
-        fade: 0.22,
-        edge: 0.045,
-        bolts: None,
-        fuse: None,
-        lip_shadow: 0.0,
-    };
-    /// What the overlay draws: the darkest look (TJX, 2026-12-15: "frosted darkest") with the
-    /// hood lip's shadow across the plate's top at [`LIP_SHADOW_ALPHA`] (the recommended plate of
-    /// the opacity and shape study; Lead · Design accepted the static lip shadow, 2026-12-16).
+    /// What the overlay draws at rest.
     pub const DEFAULT: Self = Self {
+        ambient: 0.30,
+        pool: 0.70,
+        veil: 0.003,
+        swing: 0.0,
+        edge: 0.045,
         lip_shadow: LIP_SHADOW_ALPHA,
-        ..Self::DARKEST
     };
 
-    /// The same look with the fasteners anodised in `colour`.
+    /// The same look with the key swung to `swing` (-1 left ..= 1 right).
     #[must_use]
-    pub fn anodised(self, colour: Color) -> Self {
+    pub fn swung(self, swing: f32) -> Self {
         Self {
-            bolts: Some(colour),
-            ..self
-        }
-    }
-
-    /// The same look with the plate's pieces joined by a `fuse` blend (4K reference px; 0 is the
-    /// plain union).
-    #[must_use]
-    pub fn fused(self, fuse: f32) -> Self {
-        Self {
-            fuse: Some(fuse.max(0.0)),
+            swing: if swing.is_finite() { swing.clamp(-1.0, 1.0) } else { 0.0 },
             ..self
         }
     }
@@ -153,35 +119,61 @@ impl PlateLook {
         }
     }
 
-    /// The face's median (linear) for a cowl of `cowl_luma` (0 or less: [`DEFAULT_COWL`]).
+    /// The light on a part whose bounds run from `lo` to `hi`: the pool falls in from the upper
+    /// left, in the upper half of the part, and moves across with the key.
     #[must_use]
-    pub fn median(self, cowl_luma: f32) -> f32 {
-        let cowl = if cowl_luma.is_finite() && cowl_luma > 0.0 {
-            cowl_luma
-        } else {
-            DEFAULT_COWL
-        };
-        (self.dark.clamp(0.0, 1.0) * cowl).clamp(0.0, PLATE_EDGE_LIGHT)
+    pub fn light(self, lo: Vec2, hi: Vec2) -> Relight {
+        let size = hi - lo;
+        Relight {
+            swing: self.swing,
+            center: lo + vec2(size.x * (0.40 + 0.16 * self.swing), size.y * 0.30),
+            half: vec2(size.x * 0.46, size.y * 0.30),
+            ambient: self.ambient,
+            pool: self.pool,
+            veil: self.veil,
+        }
     }
 }
 
-/// [`draw_scrim`] with a chosen plate look (reviews compare looks with it).
+/// Lateral G at which the key has swung all the way, like the dashes' own light.
+const FULL_SWING_G: f32 = 1.5;
+
+/// The key's swing over the plate: lateral G on the tokens' `light` spring, as the dashes' own
+/// lights move, so the plate's glints travel with theirs.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct KeySwing(Spring);
+
+impl KeySwing {
+    /// At rest.
+    #[must_use]
+    pub fn new(tokens: &Tokens) -> Self {
+        Self(Spring::new(tokens.springs.light, 0.0))
+    }
+
+    /// Advances with the smoothed lateral G; returns the swing for [`PlateLook::swung`].
+    pub fn update(&mut self, g_lat: f32, dt: f32) -> f32 {
+        let target = if g_lat.is_finite() { g_lat / FULL_SWING_G } else { 0.0 };
+        self.0.update(target.clamp(-1.0, 1.0), dt).clamp(-1.0, 1.0)
+    }
+}
+
+/// [`draw_scrim`] with the plate lit by `look`: the overlay swings the key with lateral G.
 pub fn draw_scrim_with(p: &mut Painter<'_>, fit: &ScrimFit, look: PlateLook) {
     if !fit.visible() || fit.is_cover() {
         return;
     }
     let plates = *p.images().scrim_plates();
-    let (body, p50) = match fit.style {
+    let body = match fit.style {
         ScrimStyle::Off => return,
         ScrimStyle::Dome => {
             let o = fit.opacity.clamp(0.0, 1.0);
             p.fill(&Shape::Dome(dome(fit)), Color::BLACK.with_alpha(o));
             return;
         }
-        ScrimStyle::CarbonGloss => (plates.gloss, GLOSS_P50),
-        ScrimStyle::CarbonFrosted => (plates.frosted, FROSTED_P50),
+        ScrimStyle::CarbonGloss => plates.gloss,
+        ScrimStyle::CarbonFrosted => plates.frosted,
     };
-    draw_plate(p, fit, body, p50, plates.dzus, look);
+    draw_plate(p, fit, body, plates.dzus, look);
 }
 
 /// How far apart two dials may sit and still share one plate: the smooth-union blend length
@@ -218,30 +210,36 @@ pub const PLATE_TILE: f32 = 2048.0;
 pub const FASTENER: f32 = 22.0;
 /// How deep inside the plate a fastener's edge sits.
 pub const FASTENER_INSET: f32 = 10.0;
-/// Median linear luminance of the gloss face (`assets/scrim/plate/gloss/body.png` after the A10
-/// cap, measured 2026-12-15).
-pub const GLOSS_P50: f32 = 0.019;
-/// Median linear luminance of the frosted face (same measurement).
-pub const FROSTED_P50: f32 = 0.048;
-/// The cowl's luminance when the calibration has not sampled it: the reference cockpit's cowl
-/// next to the dials (Scrim v3 board, 0.040).
+/// How far a fastener's contact shadow reaches from its centre.
+pub const FASTENER_SHADOW: f32 = 28.0;
+/// The cowl's luminance in the reference cockpit, next to the dials (Scrim v3 board).
 pub const DEFAULT_COWL: f32 = 0.040;
-/// The plate's median sits at this share of the cowl's (the board: 0.6–0.9 times the cowl).
-pub const TONE_OF_COWL: f32 = 0.75;
+/// The plate's flat tone when its face is not loaded (linear).
+pub const FLAT_FACE: f32 = 0.008;
+/// The clear coat's faint cool cast on the face (linear, no brighter than white).
+const COAT: [f32; 3] = [0.985, 1.0, 1.03];
 
-/// The carbon's tone multiplier for a face whose median luminance is `p50`: it brings the face's
-/// median to [`TONE_OF_COWL`] times the cowl, and never brightens the face (the A10 cap holds).
+/// How much of its light the plate keeps beside a cowl that reads `cowl_luma` (linear; 0 or less:
+/// not measured). A cabin darker than the reference's takes the plate down with it, to half at the
+/// least; a brighter one never lifts it past the cap it was baked to.
 #[must_use]
-pub fn plate_tone(cowl_luma: f32, p50: f32) -> f32 {
-    let cowl = if cowl_luma.is_finite() && cowl_luma > 0.0 {
-        cowl_luma
+pub fn cabin_light(cowl_luma: f32) -> f32 {
+    if cowl_luma.is_finite() && cowl_luma > 0.0 {
+        (cowl_luma / DEFAULT_COWL).clamp(0.5, 1.0)
     } else {
-        DEFAULT_COWL
-    };
-    if !(p50.is_finite() && p50 > 0.0) {
-        return 1.0;
+        1.0
     }
-    (TONE_OF_COWL * cowl / p50).clamp(0.1, 1.0)
+}
+
+/// The carbon face as a paint: `body` laid over `tile` under `light`, at `cabin` of its light
+/// ([`cabin_light`]).
+#[must_use]
+pub fn face_paint(body: ImageId, tile: Rect, light: Relight, cabin: f32) -> ImagePaint {
+    let [r, g, b] = COAT.map(|c| c * cabin.clamp(0.0, 1.0));
+    ImagePaint::new(body, tile)
+        .repeat()
+        .tint(Color::linear(r, g, b, 1.0))
+        .relight(light)
 }
 
 /// The transform from 4K reference screen px into the cockpit cluster's local units.
@@ -308,26 +306,17 @@ pub fn fastener_centres(pieces: &[Piece], smooth: f32) -> Option<[Vec2; 4]> {
     ])
 }
 
-/// Draws the carbon plate in screen space: the shadow gap, the tiled face in the cowl's tone, the
-/// machined edge lit from the top left, then the four Dzus. It fades with the fit's opacity.
-fn draw_plate(
-    p: &mut Painter<'_>,
-    fit: &ScrimFit,
-    body: Option<ImageId>,
-    p50: f32,
-    dzus: Option<ImageId>,
-    look: PlateLook,
-) {
+/// Draws the carbon plate in screen space: the shadow gap, the lit face, the hood lip's shadow, the
+/// machined edge lit from the top left, then the four Dzus in their contact shadows. It fades with
+/// the fit's opacity.
+fn draw_plate(p: &mut Painter<'_>, fit: &ScrimFit, body: Option<ImageId>, dzus: Option<ImageId>, look: PlateLook) {
     let (pieces, n) = plate_pieces(&fit.stencil);
     let pieces = &pieces[..n];
     if pieces.is_empty() {
         return;
     }
     let o = fit.opacity.clamp(0.0, 1.0);
-    let smooth = look
-        .fuse
-        .filter(|f| f.is_finite())
-        .map_or_else(|| plate_fuse(&fit.stencil), |f| f.max(0.0));
+    let smooth = plate_fuse(&fit.stencil);
     let shape = Shape::Blob { pieces, smooth };
     let Some((lo, hi)) = blob_bounds(pieces) else { return };
     let centres = p
@@ -342,23 +331,21 @@ fn draw_plate(
             Color::BLACK.with_alpha(0.9 * o),
             Stroke::outer(PLATE_GAP.max(px)),
         );
-        // The flat dark base, then the carbon at `look.fade` over it with the same median: the
-        // flakes keep their pattern but lose most of their contrast.
-        let m = look.median(fit.cowl_luma);
-        p.fill(&shape, Color::linear(m, m, m, o));
-        if let Some(body) = body {
-            let tone = if p50.is_finite() && p50 > 0.0 {
-                (m / p50).clamp(0.0, 1.0)
-            } else {
-                1.0
-            };
+        let cabin = cabin_light(fit.cowl_luma);
+        match body {
             // One texel per device pixel at any screen size: the flakes keep the size the asset
-            // check passed.
-            // A plate wider than the tile stretches it instead of repeating it: the tile's edges do
-            // not match, so a repeat shows as a hard seam.
-            let tile = plate_tile(lo, hi, smooth, px);
-            let tint = Color::linear(tone, tone, tone, 1.0).fade(o * look.fade.clamp(0.0, 1.0));
-            p.fill(&shape, ImagePaint::new(body, tile).repeat().tint(tint));
+            // check passed. A plate wider than the tile stretches it instead of repeating it: the
+            // tile's light runs from its lit side to its far one, so a repeat shows as a hard seam.
+            Some(body) => {
+                let tile = plate_tile(lo, hi, smooth, px);
+                let mut face = face_paint(body, tile, look.light(lo, hi), cabin);
+                face.tint = face.tint.fade(o);
+                p.fill(&shape, face);
+            }
+            None => {
+                let flat = FLAT_FACE * cabin;
+                p.fill(&shape, Color::linear(flat, flat, flat, o));
+            }
         }
         let shadow = look.lip_shadow.clamp(0.0, 1.0) * o;
         if shadow > 0.0 {
@@ -387,14 +374,16 @@ fn draw_plate(
         p.stroke(&shape, edge, Stroke::inner(PLATE_EDGE.max(px)));
         if let (Some(dzus), Some(centres)) = (dzus, centres) {
             let size = vec2(FASTENER, FASTENER);
-            // Anodising tints the metal (a multiply: it never brightens the capped fastener).
-            let tint = look
-                .bolts
-                .map_or(Color::WHITE, |c| Color::WHITE.lerp(c.with_alpha(1.0), 0.85))
-                .fade(o);
+            let shade = |a: f32| Color::BLACK.with_alpha(a * o);
             for c in centres {
+                let seat = Gradient::radial(c, FASTENER_SHADOW)
+                    .stop(0.36, shade(0.62))
+                    .stop(0.52, shade(0.23))
+                    .stop(0.68, shade(0.085))
+                    .stop(1.0, shade(0.0));
+                p.fill(&Shape::circle(c, FASTENER_SHADOW), seat);
                 let r = Rect::from_center_size(c, size);
-                p.fill(&Shape::rect(r), ImagePaint::new(dzus, r).tint(tint));
+                p.fill(&Shape::rect(r), ImagePaint::new(dzus, r).tint(Color::WHITE.fade(o)));
             }
         }
     });
@@ -523,16 +512,16 @@ pub const POOL_HOUSED_CAP: f32 = 0.5;
 /// The carbon plate's pieces, loaded once per kit by [`load_plates`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ScrimPlates {
-    /// One repeat of the gloss face.
+    /// One repeat of the gloss face, under three positions of the key ([`Relight`]).
     pub gloss: Option<ImageId>,
-    /// One repeat of the frosted face.
+    /// One repeat of the frosted face, under three positions of the key.
     pub frosted: Option<ImageId>,
     /// The Dzus quarter-turn fastener.
     pub dzus: Option<ImageId>,
 }
 
 /// Loads the carbon plate's pieces from `assets/scrim/plate/` and keeps them in the kit's image
-/// store for [`draw_scrim`]. A missing face leaves its finish flat in the cowl's tone.
+/// store for [`draw_scrim`]. A missing face leaves its finish flat ([`FLAT_FACE`]).
 pub fn load_plates(setup: &mut Setup<'_>) -> ScrimPlates {
     let Some(dir) = setup.assets.map(|a| a.join("scrim").join("plate")) else {
         return ScrimPlates::default();
@@ -631,7 +620,6 @@ pub fn draw_wash(p: &mut Painter<'_>, fit: &ScrimFit, wash: Wash) {
 mod tests {
     use super::*;
     use crate::cluster::View;
-    use crate::tokens::Tokens;
     use fh6_core::fit::{speed_zoom, FitView, SCREEN_CENTRE};
     use fh6_core::stencil::MEASURED_CARS;
 
@@ -673,38 +661,57 @@ mod tests {
     }
 
     #[test]
-    fn plate_look_options_are_bounded() {
-        let d = PlateLook::DEFAULT;
-        assert_eq!(
-            (d.fuse, d.lip_shadow),
-            (None, LIP_SHADOW_ALPHA),
-            "the shipped look is the darkest plate with the hood lip's shadow"
-        );
-        assert_eq!(PlateLook { lip_shadow: 0.0, ..d }, PlateLook::DARKEST);
-        assert_eq!(d.fused(-3.0).fuse, Some(0.0));
-        assert_eq!(d.with_lip_shadow(2.0).lip_shadow, 1.0);
-        assert_eq!(d.with_lip_shadow(f32::NAN).lip_shadow, 0.0);
+    fn the_plates_light_never_passes_what_its_face_was_baked_for() {
+        let look = PlateLook::DEFAULT;
+        assert!(look.ambient + look.pool <= 1.0 + 1e-6);
+        assert!(look.edge <= PLATE_EDGE_LIGHT);
+        let coat = 0.2126 * COAT[0] + 0.7152 * COAT[1] + 0.0722 * COAT[2];
+        assert!(coat <= 1.0, "the coat's cast adds light: {coat}");
+        // Not measured, brighter than the reference, darker, much darker, broken.
+        let cabins = [(0.0, 1.0), (0.5, 1.0), (0.03, 0.75), (0.002, 0.5), (f32::NAN, 1.0)];
+        for (cowl, want) in cabins {
+            assert!((cabin_light(cowl) - want).abs() < 1e-6, "cowl {cowl}");
+        }
+        assert_eq!(look.with_lip_shadow(2.0).lip_shadow, 1.0);
+        assert_eq!(look.with_lip_shadow(f32::NAN).lip_shadow, 0.0);
     }
 
     #[test]
-    fn the_plate_tone_sits_under_the_cowl_and_never_brightens() {
-        // Frosted on the reference cowl: 0.75 x 0.040 / 0.048.
-        let t = plate_tone(0.0, FROSTED_P50);
-        assert!((t - 0.625).abs() < 1e-3, "{t}");
-        // A bright cowl never lifts the face past its capped light.
-        assert_eq!(plate_tone(0.5, GLOSS_P50), 1.0);
-        // A black interior takes the face right down.
-        assert!(plate_tone(0.002, FROSTED_P50) <= 0.1 + 1e-6);
-        assert!(plate_tone(f32::NAN, f32::NAN).is_finite());
-        // The plate looks are darker than the cowl, in order, and stay finite on a bad cowl.
-        let cowl = DEFAULT_COWL;
-        let looks = [PlateLook::DARK, PlateLook::DARKER, PlateLook::DARKEST];
-        for w in looks.windows(2) {
-            assert!(w[1].median(cowl) < w[0].median(cowl));
-            assert!(w[1].fade < w[0].fade);
+    fn the_pool_of_light_stays_on_the_plate_and_follows_the_key() {
+        let (lo, hi) = (vec2(1400.0, 1300.0), vec2(2440.0, 1900.0));
+        let at = |swing: f32| PlateLook::DEFAULT.swung(swing).light(lo, hi);
+        assert!(at(-1.0).center.x < at(0.0).center.x && at(0.0).center.x < at(1.0).center.x);
+        for swing in [-1.0, 0.0, 1.0] {
+            let c = at(swing).center;
+            assert!(
+                c.x > lo.x && c.x < hi.x && c.y > lo.y && c.y < 0.5 * (lo.y + hi.y),
+                "{c:?}"
+            );
         }
-        assert!(looks.iter().all(|l| l.median(cowl) < 0.5 * cowl));
-        assert!(PlateLook::DEFAULT.median(f32::NAN).is_finite());
+        assert_eq!(PlateLook::DEFAULT.swung(9.0).swing, 1.0);
+        assert_eq!(PlateLook::DEFAULT.swung(f32::NAN).swing, 0.0);
+    }
+
+    #[test]
+    fn the_key_swings_with_lateral_g_and_comes_back() {
+        let mut key = KeySwing::new(&Tokens::default());
+        let settle = |key: &mut KeySwing, g: f32| {
+            let mut swing = 0.0;
+            for _ in 0..120 {
+                swing = key.update(g, 1.0 / 60.0);
+            }
+            swing
+        };
+        assert!((settle(&mut key, 0.75) - 0.5).abs() < 1e-3);
+        assert!(
+            (settle(&mut key, -4.0) + 1.0).abs() < 1e-3,
+            "it stops at the last render"
+        );
+        assert!(
+            settle(&mut key, f32::NAN).abs() < 1e-3,
+            "a broken reading brings it to rest"
+        );
+        assert!(key.update(1.5, 1.0 / 60.0) < 0.9, "it moves there, it does not jump");
     }
 
     #[test]

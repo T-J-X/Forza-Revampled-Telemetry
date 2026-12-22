@@ -1,6 +1,6 @@
 # SCRIM_FIT: the OEM dash blocker
 
-The scrim is the domed, OLED-black shape that hides the game's own instrument binnacle in cockpit view `[3]`, so our cluster sits in a clean black field and two sets of dials never compete. Phase 8 implements and calibrates it; this file is its design spec.
+The scrim hides the game's own instrument binnacle in cockpit view `[3]`, so two sets of dials never compete. TJX, 2026-12-16: "see i ride in cockpit no steering wheel, i dont wanna see oem but our beatiful clusters": **no factory dial ever shows, on any car, fitted or not, parked or at speed.** What ships is Scrim v3, a forged-carbon blanking plate cut to the car (§2b). The dome of Phase 8 (§2) is still a style in the config. This file is the design spec of both.
 
 ![Annotated fit over the stock cockpit](scrim/scrim-fit-annotated.png)
 
@@ -29,7 +29,7 @@ Measured on `cockpit_with_wheel.jpg` with a 50 px grid:
 So the factory gauges sit **above** our cluster (around y 1335–1655) and our cluster sits over the wheel hub and column gap. The scrim must cover both: the factory binnacle above, and a black field behind the cluster.
 
 ## 2. The dome
-A **superellipse** (squircle-dome), not a rectangle, centred on the steering-column line.
+The first scrim, `OemDashStyle` "Dome". A **superellipse** (squircle-dome), not a rectangle, centred on the steering-column line.
 
 | Parameter | Value (4K px, scale 1.0) | Notes |
 |---|---|---|
@@ -45,9 +45,36 @@ Shape test at the envelope: at y 1515 the core half-width is 592 px; at y 1760 i
 
 **Why a dome:** a real binnacle is a hood. The dome's top edge replaces the cowl lip with a clean arc that reads as part of the car, and its sides fall away before they reach the A-pillar vent (x ≈ 1300–1460) and the centre screen (x ≈ 2540+).
 
+## 2b. The carbon plate (Scrim v3, what ships)
+`OemDashStyle` "CarbonFrosted" (the default) or "CarbonGloss". A blanking plate, as a race car closes its dash with, fills the binnacle under the hood lip. TJX chose it (2026-12-15: "dark faded forged carbon", "frosted darkest"); the six-lead panel and Lead · Design settled the rest on 2026-12-16: 100% opaque, filling the binnacle, with the lip's shadow on it. Code: `fh6_core::stencil`, `fh6_core::fit`, `fh6_kit::scrim`.
+
+**What covers the dials**
+
+| The car | What it gets |
+|---|---|
+| has its own stencil (`OemGaugeShapes`, at most 8 shapes in 4K px, in the config or the car's profile) | the carbon plate over those shapes, plus `OemGaugeMarginPx` (24) |
+| calibrated from the OSD | the calibration finds what moves with the revs. From its tallest round dial, `Stencil::binnacle_fill` cuts one plate for the whole set, as wide as the measured binnacles need: 1.65 dial heights to each side of the screen's middle, 0.10 below, under an arched lip |
+| calibrated without a round dial, or never fitted | `UNFITTED_COVER`: three soft-edged black rectangles over the whole binnacle, no carbon. They are sized to the five cars measured on game frames (`MEASURED_CARS`), from the GT-R's high, narrow one to the Skyline's low, wide one |
+
+**It stays on the dials**
+- `scrim::pinned` holds it on the factory binnacle when the clamp that keeps a cluster on the screen moves the cluster (a large scale, a low offset).
+- `ScrimFit::at_speed` stretches it from where the dials sit parked to where the game's wider view at speed puts them (nothing changes up to 20 mph).
+- Dial positions assume the wheel-less cockpit at the default seat. Real captures at TJX's own FOV and seat are still to come.
+
+**The face.** `body.png` holds one repeat of the plate as Cycles rendered it under three positions of the key, one grey render in each colour channel (left -160°, rest -135°, right -110°). The kit mixes two neighbours and lights them (`Relight`), in one fill:
+- **Swing:** lateral G over 1.5 g moves the key, on the tokens' `light` spring, the same swing as the dashes' own metal (Lead · Design, 2026-12-22). The flakes that face the key glint, and the glints travel.
+- **Pool:** 30% of the light everywhere, the other 70% in one soft pool under the hood lip, upper left at rest, that moves with the key. A clear coat's haze of 0.003 sits in the pool, dithered.
+- **Cap:** p95 at most 0.20, sparse glints at most 0.35 (linear), held by the bake (`asset-forge scrim-plate`): the pool never adds up to more than the bake's own light. A cabin darker than the reference (`OemCowlLuma`) takes the plate down with it, a brighter one never lifts it.
+- **Edges:** a 4 px shadow gap, a 2.5 px machined edge lit from the top left, the hood lip's shadow (72 px, 0.55 at the lip), and four Dzus fasteners, each in its contact shadow.
+- **Without the files** the plate is a flat dark face of the same outline, never the dome.
+
+**The wheel void.** With the wheel deleted, a soft black ellipse of 1800 × 720 (`VoidPoolPct` 82) stands behind the cluster, below the plate; behind a dash with a housing of its own it is at most half as strong.
+
+**Next, each in its own change:** a black glass panel behind each dash that has no case, reaching at least 12 px past every mark it draws (Lead · Design, 2026-12-22); the compact layouts that set a dash into the binnacle; a car that fits itself on its first drive.
+
 ## 3. Layering
 1. The game frame.
-2. **Scrim** (core plus feather), alpha × `OemDashOpaquePct`.
+2. **Scrim** (the plate, the cover or the dome), alpha × `OemDashOpaquePct`. The cover and the wheel void go to the kit as pools, under everything drawn, so glass refracts them too.
 3. **Binnacle ambient wash** (optional, the kit's wash, `fh6_kit::scrim::Wash`): a 1–2 px arc along the dome's top edge in the cluster's `primary` at alpha 12–35, brighter at night, like light spilling from the cluster onto the cowl lip. Never a fill.
 4. The cluster (its glass at alpha 28–64 sits over the scrim's black, so glass reads as glass, not as a grey box).
 5. The OSD, when open.
@@ -65,9 +92,10 @@ In the low-seat target view (`target_wide_cockpit_fov.jpg`, `Param.y = −0.045`
 2. measure the factory binnacle box in each, and
 3. store a per-car or per-class dome offset and scale, defaulting to the values above.
 
-## 6. Acceptance checks (Phase 8)
-- No factory needle or digit visible through the core at 100%, in day and night scenes.
-- No visible scrim edge: the feather has no banding at 4K (dither on).
+## 6. Acceptance checks
+- No factory needle or digit visible at 100%, in day and night scenes: through the plate or the cover, beside it, or inside a glass dash; fitted, calibrated and unfitted; parked and at speed.
+- The dome has no visible edge, and neither its feather nor the plate's pool of light bands at 4K (dither on).
+- The plate's face holds its cap (p95 at most 0.20, glints at most 0.35), with the key at rest and swung to either side.
 - The scrim never overlaps the side mirrors, the A-pillar vents or the centre screen at default scale.
 - Hidden within 1 frame with the cluster (menus, pause, stale telemetry, Forza not focused).
 - Hood view shows no scrim.

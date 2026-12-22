@@ -876,6 +876,16 @@ fn gpu_paint(paint: &Paint, images: &Images) -> GpuPaint {
             let straight = if images.is_straight(img.image) { 1.0 } else { 0.0 };
             g.g2 = [w as f32, h as f32, images.mip_count(img.image) as f32, straight];
             g.colors[0] = img.tint.to_array();
+            if let Some(light) = img.relight {
+                let share = |v: f32| finite_or(v, 0.0).max(0.0);
+                let per = |half: f32| 1.0 / finite_or(half, 1.0).abs().max(1e-3);
+                let [left, rest, right] = light.mix();
+                let c = light.center.sanitized();
+                g.head[1] = 1;
+                g.g3 = [left, rest, right, share(light.veil)];
+                g.colors[1] = [c.x, c.y, per(light.half.x), per(light.half.y)];
+                g.colors[2] = [share(light.ambient), share(light.pool), 0.0, 0.0];
+            }
         }
         Paint::Glass(gl) => {
             let (w, h) = gl.caustic.and_then(|c| images.size(c)).unwrap_or((1, 1));

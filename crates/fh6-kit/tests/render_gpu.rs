@@ -15,8 +15,8 @@ use fh6_kit::mesh::{MeshData, MeshDraw, MeshShading};
 use fh6_kit::perspective::Camera25;
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
 use fh6_kit::{
-    deg, vec2, Affine, Cap, Color, Glass, Glow, Gradient, Kit, LayerOptions, Layout, Logo, LogoZone, Painter, Pool,
-    Rect, SegmentedBar, Shadow, Shape, Stroke, TextStyle, TickRing, Tokens, Vec2,
+    deg, vec2, Affine, Cap, Color, Glass, Glow, Gradient, ImagePaint, Kit, LayerOptions, Layout, Logo, LogoZone,
+    Painter, Pool, Rect, Relight, SegmentedBar, Shadow, Shape, Stroke, TextStyle, TickRing, Tokens, Vec2,
 };
 
 const W: u32 = 960;
@@ -673,6 +673,45 @@ fn a_file_loads_once_until_it_changes() {
     assert_ne!(changed, first);
     assert_eq!(kit.images().size(changed), Some((4, 2)));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A relit image (the dash blocker's carbon) is one grey surface: each end of the key's swing and
+/// the rest position show their own render, brightest in the middle of the pool of light.
+#[test]
+fn a_relit_image_follows_the_key_and_its_pool() {
+    let (ctx, mut kit) = setup();
+    let image = kit.images_mut().upload_rgba8(
+        &ctx.device,
+        &ctx.queue,
+        4,
+        4,
+        &[200, 100, 50, 255].repeat(16),
+        "three keys",
+    );
+    let plate = Rect::from_center_size(Vec2::ZERO, vec2(800.0, 400.0));
+    let mut shown = |swing: f32, ambient: f32, pool: f32| {
+        let light = Relight {
+            swing,
+            center: Vec2::ZERO,
+            half: vec2(200.0, 100.0),
+            ambient,
+            pool,
+            veil: 0.0,
+        };
+        render(&mut kit, &ctx, |p| {
+            p.fill(&Shape::rect(plate), ImagePaint::new(image, plate).relight(light));
+        })
+    };
+    for (swing, level) in [(-1.0, 200_u8), (0.0, 100), (1.0, 50)] {
+        let px = at(&shown(swing, 1.0, 0.0), vec2(300.0, 100.0));
+        assert!(px[..3].iter().all(|v| v.abs_diff(level) <= 1), "key at {swing}: {px:?}");
+        assert_eq!(px[3], 255);
+    }
+    // A quarter of the light away from the pool: 100 of 255 falls to 50 (sRGB).
+    let lit = shown(0.0, 0.25, 0.75);
+    let (middle, corner) = (at(&lit, Vec2::ZERO)[1], at(&lit, vec2(390.0, 190.0))[1]);
+    assert!(middle.abs_diff(100) <= 1, "the middle of the pool: {middle}");
+    assert!(corner.abs_diff(50) <= 1, "away from it: {corner}");
 }
 
 /// The brand logo path the app takes on a car change: the index names the car's brand, its dial

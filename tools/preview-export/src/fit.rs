@@ -76,10 +76,8 @@ struct Ctx<'a> {
     assets: Option<&'a Path>,
     /// The logo zone of every cluster drawn.
     logo: &'a Logo,
-    /// How dark and faded the carbon plate is drawn.
+    /// How the carbon plate is lit.
     look: scrim::PlateLook,
-    /// Anodise the plate's fasteners in the dash's primary colour.
-    anodise: bool,
     /// Housing r2: the dash drawn in its housing (placement A or B).
     r2: Option<R2Frame>,
     /// The review state the dash is driven with.
@@ -153,11 +151,7 @@ impl Ctx<'_> {
         for _ in 0..2 {
             {
                 let mut p = self.kit.begin_frame(&layout);
-                let look = if self.anodise {
-                    self.look.anodised(palette.primary)
-                } else {
-                    self.look
-                };
+                let look = self.look;
                 match self.r2 {
                     Some(r) => {
                         scrim::draw_wash(&mut p, &fit, wash);
@@ -233,7 +227,6 @@ pub fn scrims(gpu: &GpuContext, kit: &mut Kit, tokens: &Tokens, assets: Option<&
         assets,
         logo: &no_logo,
         look: scrim::PlateLook::DEFAULT,
-        anodise: false,
         r2: None,
         state: STATES[1],
     };
@@ -321,7 +314,6 @@ pub fn run(
         assets,
         logo,
         look: scrim::PlateLook::DEFAULT,
-        anodise: false,
         r2: None,
         state: STATES[1],
     };
@@ -701,14 +693,13 @@ fn housing(p: &mut Painter<'_>, r: &R2Frame, fit: &ScrimFit, look: scrim::PlateL
     match r.finish {
         Finish::Glass | Finish::Smoked => p.fill(&panel, Color::BLACK),
         Finish::Race | Finish::Bonded => {
-            let m = look.median(fit.cowl_luma);
-            p.fill(&panel, grey(m));
+            let cabin = scrim::cabin_light(fit.cowl_luma);
             if let Some(body) = p.images().scrim_plates().frosted {
-                let tone = (m / scrim::FROSTED_P50).clamp(0.0, 1.0);
                 let tile_side = scrim::PLATE_TILE * p.device_px();
                 let tile = Rect::from_xywh(o.min.x, o.min.y, tile_side, tile_side);
-                let tint = grey(tone).fade(look.fade.clamp(0.0, 1.0));
-                p.fill(&panel, ImagePaint::new(body, tile).repeat().tint(tint));
+                p.fill(&panel, scrim::face_paint(body, tile, look.light(o.min, o.max), cabin));
+            } else {
+                p.fill(&panel, grey(scrim::FLAT_FACE * cabin));
             }
         }
         Finish::Retro => {
@@ -820,9 +811,9 @@ fn drawn_bounds(img: &RgbaImage, layout: &Layout, alpha: u8) -> Option<Rect> {
     Some(Rect::from_points(a, b))
 }
 
-/// The Scrim v3 carbon plate over a game frame (`--fit --backdrop PNG`): the default (frosted,
-/// darkest, 73%) alone and at 100%, under two clusters, with bare and anodised fasteners
-/// → `Scrim/plate/<name>.png` (4K) and a 1:1 crop of the binnacle.
+/// The Scrim v3 carbon plate over a game frame (`--fit --backdrop PNG`): the shipped look alone and
+/// under every shipped dash, and the raw layers of the housing study
+/// → `Scrim/plate/<name>.png` and a 1:1 crop of the binnacle.
 pub fn plates_over(
     gpu: &GpuContext,
     kit: &mut Kit,
@@ -843,7 +834,6 @@ pub fn plates_over(
         assets,
         logo: &no_logo,
         look: scrim::PlateLook::DEFAULT,
-        anodise: false,
         r2: None,
         state: STATES[1],
     };
@@ -1063,9 +1053,10 @@ fn plate_crop(hug: &fh6_core::Stencil, fill: &fh6_core::Stencil) -> Option<(u32,
 /// The plate study (`--fit --plate-study FILE`; TJX via the Project Lead, 2026-12-15: "OSD do
 /// way more research into the best way"). For every car in `FILE` (a JSON array of
 /// `{"name", "backdrop", "hug", "fill", "dashes"}`, the stencils in 4K reference px as in
-/// `car_profiles.json`): the stock binnacle, then the frosted plate cut to the car's dials (hug)
-/// and filling the binnacle (fill), each at 73% and 100%, alone and under the car's dashes at
-/// today's size and place (`"dashes": true` for the study's three, a list of dash names for
+/// `car_profiles.json`): the stock binnacle, the black cover of a car with no fit, the plate the
+/// calibration learns, and the frosted plate filling the binnacle (fill) and cut to the car's dials
+/// (hug), with its light at rest and swung, alone and under the car's dashes at today's size and
+/// place (`"dashes": true` for the study's three, a list of dash names for
 /// those, absent or `false` for none) →
 /// `plate-study/<car>/<option>_<dash>.png`, plus the overlay alone (premultiplied) as
 /// `ov_<option>.png` and each dash alone as `mask_<dash>.png` for measuring. A car with the
@@ -1092,7 +1083,6 @@ pub fn plate_study(
         assets,
         logo: &no_logo,
         look: scrim::PlateLook::DEFAULT,
-        anodise: false,
         r2: None,
         state: STATES[1],
     };
@@ -1146,16 +1136,13 @@ pub fn plate_study(
             ctx.frame(&cfg, Some(theme), 30)?.crop(x, y, w, h).save_png(&file)?;
             written.push(file.display().to_string());
         }
-        // The two questions (TJX via the Project Lead): 73% or 100%, and a plate round the dials
-        // or one filling the binnacle. "hug" is today's fused plate (the 56 px blend), "cut" a
-        // true cut round the dials (the lip's 12 px blend); fill runs through 85% and 95% to show
-        // where the factory dials stop reading; "fill100dark" is the next look up (out of the
-        // near-black band) for the OLED question; "fill100lip" adds the hood lip's shadow (the
-        // shipped look, `PlateLook::DEFAULT`). The options compare against the plate without it.
-        // "cover" is what this car gets before it has a fit, "learned" the plate it gets once the
-        // calibration has found its largest dial.
-        let base = scrim::PlateLook::DARKEST;
-        let cut = base.fused(scrim::LIP_FUSE);
+        // The questions of 2026-12-15 (73% or 100%, round the dials or filling the binnacle) are
+        // decided: 100% and filled, under the hood lip's shadow ("fill100lip", what ships). "cover"
+        // is what this car gets before it has a fit, "learned" the plate it gets once the
+        // calibration has found its largest dial, "left" and "right" the plate with the key swung
+        // all the way in a corner, "fill100" the plate without the lip's shadow.
+        let shipped = scrim::PlateLook::DEFAULT;
+        let empty = fh6_core::Stencil::EMPTY;
         let area = |s: &fh6_core::GaugeShape| {
             let (x0, y0, x1, y1) = s.bounds();
             (x1 - x0) * (y1 - y0)
@@ -1165,22 +1152,16 @@ pub fn plate_study(
             .and_then(|dial| fh6_core::Stencil::from_shapes(&[*dial]).binnacle_fill())
             .unwrap_or_default();
         let options = [
-            ("learned", learned, 100, scrim::PlateLook::DEFAULT),
-            ("stock", fh6_core::Stencil::EMPTY, 0, base),
-            ("cover", fh6_core::Stencil::EMPTY, 100, base),
-            ("hug73", hug, 73, base),
-            ("hug100", hug, 100, base),
-            ("cut73", hug, 73, cut),
-            ("cut100", hug, 100, cut),
-            ("fill73", fill, 73, base),
-            ("fill85", fill, 85, base),
-            ("fill95", fill, 95, base),
-            ("fill100", fill, 100, base),
-            ("fill100dark", fill, 100, scrim::PlateLook::DARK),
-            ("fill100lip", fill, 100, scrim::PlateLook::DEFAULT),
-            // The shipped look on a learned stencil's shapes (circles and rounded rectangles, no
-            // arch): the lip shadow falls back to its level band there.
-            ("hug100lip", hug, 100, scrim::PlateLook::DEFAULT),
+            ("stock", empty, 0, shipped),
+            ("cover", empty, 100, shipped),
+            ("learned", learned, 100, shipped),
+            ("fill100lip", fill, 100, shipped),
+            ("left", fill, 100, shipped.swung(-1.0)),
+            ("right", fill, 100, shipped.swung(1.0)),
+            ("fill100", fill, 100, shipped.with_lip_shadow(0.0)),
+            // The shipped look on the dials' own shapes (circles and rounded rectangles, no arch):
+            // the lip shadow falls back to its level band there.
+            ("hug100lip", hug, 100, shipped),
         ];
         for (option, stencil, pct, look) in options {
             ctx.look = look;

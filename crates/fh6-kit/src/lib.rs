@@ -62,8 +62,8 @@ pub use kit::{Kit, KitError};
 pub use math::{deg, vec2, Affine, Rect, Vec2};
 pub use paint::{
     BlendMode, Brushed, Environment, Glass, Gradient, GradientKind, Grooves, ImageId, ImagePaint, ImageWrap,
-    OpticalGlass, Paint, PlaneWave, Refraction, RingLight, Ripple, Spread, StandingWaves, Stop, LIGHT_REST_AZIMUTH,
-    MAX_STANDING_WAVES,
+    OpticalGlass, Paint, PlaneWave, Refraction, Relight, RingLight, Ripple, Spread, StandingWaves, Stop,
+    LIGHT_REST_AZIMUTH, MAX_STANDING_WAVES,
 };
 pub use painter::Painter;
 pub use palette::{Palette, PaletteSource};

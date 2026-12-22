@@ -14,7 +14,7 @@ use fh6_gpu::{FrameOutcome, GpuContext, GpuError, OverlaySurface};
 use fh6_input::InputShared;
 use fh6_kit::color::srgb_to_linear;
 use fh6_kit::logo::CarLogo;
-use fh6_kit::scrim::{self, Wash};
+use fh6_kit::scrim::{self, KeySwing, PlateLook, Wash};
 use fh6_kit::{
     vec2, Affine, Align, BlendMode, Cluster, Color, Family, FontId, FrameInput, FrameStats as KitFrameStats, Kit,
     Layout, Painter, Palette, Pools, Rect, Shape, SignalSmoother, StackStr, TextStyle, VAlign, View,
@@ -325,6 +325,15 @@ struct Fade {
     care: OledCare,
 }
 
+/// What covers the factory dials in a frame.
+#[derive(Debug, Clone, Copy)]
+struct DashBlocker {
+    fit: ScrimFit,
+    /// The carbon plate's light: the key swings with lateral G.
+    look: PlateLook,
+    wash: Wash,
+}
+
 /// Everything the dash lights, in cluster units: the cluster's envelope with `glow_reach` of
 /// room for glow that spills over it and, when a scrim is drawn, its dome or plate (the wash runs
 /// along the dome's top edge). The black cover of a car with no fit has no light to dim.
@@ -451,6 +460,8 @@ struct Loop {
     lost_since: Option<Instant>,
     active: Option<Active>,
     smoother: SignalSmoother,
+    /// The key light's swing over the dash blocker's carbon plate.
+    key: KeySwing,
     /// Palette cache: the config it came from (held, so its address cannot be reused by a newer
     /// config), the car ordinal and the family.
     palette_cache: Option<(Arc<AppConfig>, i32, Family)>,
@@ -804,7 +815,7 @@ impl Loop {
         layout: &Layout,
         draw: bool,
         stats_on: bool,
-        scrim: Option<(ScrimFit, Wash)>,
+        scrim: Option<DashBlocker>,
         osd: Option<&OsdFrame<'_>>,
     ) -> Option<(FrameOutcome, Duration, KitFrameStats)> {
         let draw_start = Instant::now();
@@ -847,7 +858,7 @@ impl Loop {
         // Under the live cluster while the OSD is open: the real dash blocker while a blocker
         // row has focus (it follows the cluster), else a soft pool.
         let blocker = match osd {
-            Some(o) if o.blocker => scrim.as_ref().map(|(fit, wash)| (fit, *wash)),
+            Some(o) if o.blocker => scrim.as_ref().map(|s| (&s.fit, s.wash)),
             _ => None,
         };
         // The soft black under the frame goes to the kit as well: it writes it without blending,
@@ -857,7 +868,7 @@ impl Loop {
         // own housing.
         let pools = match (osd, scrim.as_ref()) {
             (Some(o), _) if draw => o.host.pools(layout, o.frame, o.cfg, blocker.map(|(fit, _)| fit)),
-            (None, Some((fit, _))) if draw => {
+            (None, Some(DashBlocker { fit, .. })) if draw => {
                 let housed = self
                     .active
                     .as_ref()
@@ -878,9 +889,9 @@ impl Loop {
                 if osd.is_some() {
                     // The cluster glides to the OSD's live zone, over the blocker or the pool.
                     fh6_osd::draw::live_backing(&mut p, blocker);
-                } else if let Some((fit, wash)) = scrim {
+                } else if let Some(DashBlocker { fit, look, wash }) = scrim {
                     // Game frame, scrim, wash, cluster (SCRIM_FIT §3).
-                    scrim::draw_scrim(&mut p, &fit);
+                    scrim::draw_scrim_with(&mut p, &fit, look);
                     scrim::draw_wash(&mut p, &fit, wash);
                 }
                 if let Some(active) = self.active.as_ref() {
@@ -891,7 +902,7 @@ impl Loop {
                 let lit = lit_area(
                     layout,
                     p.tokens().glow.max_bloom_radius,
-                    scrim.as_ref().map(|(fit, _)| fit),
+                    scrim.as_ref().map(|s| &s.fit),
                 );
                 dim_dash(&mut p, lit, fade.care.dim);
                 if let Some(o) = osd {
@@ -1015,6 +1026,7 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
     };
     osd.host.set_revs(osd_setup.revs);
     let logo = CarLogo::start(&resources.logos);
+    let key = KeySwing::new(&resources.tokens);
     let mut lp = Loop {
         gpu: None,
         resources,
@@ -1051,6 +1063,7 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         lost_since: None,
         active: None,
         smoother: SignalSmoother::new(),
+        key,
         palette_cache: None,
         palette,
         logo,
@@ -1362,9 +1375,12 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
                 &cfg,
             );
         }
-        let scrim = scrim_fit
-            .visible()
-            .then(|| (scrim_fit, Wash::from_config(&cfg, lp.palette.primary)));
+        let swing = lp.key.update(signals.g_lat, update_dt);
+        let scrim = scrim_fit.visible().then(|| DashBlocker {
+            fit: scrim_fit,
+            look: PlateLook::DEFAULT.swung(swing),
+            wash: Wash::from_config(&cfg, lp.palette.primary),
+        });
         let built = build_start.elapsed();
 
         let stats_on = options.stats || cfg.show_stats;
