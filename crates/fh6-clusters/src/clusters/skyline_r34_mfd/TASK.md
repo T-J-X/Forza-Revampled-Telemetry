@@ -5,7 +5,7 @@
 - Stage: board v4.2, waiting for R0: the request is with orch-retro since 2026-12-22 (`D:\FH6\orchestrators\reviewers\requests\20261222-2018_SkylineR34Mfd_board_v4.2_R0.md`)
 - On `main`: the scaffold, four scaffold goldens and the prebuild kit. Nothing of the design is merged.
 - On the branch: the plate recipe for board v4.1 with 7 tests (`26dd9fec`) and the sprites of plate run 2 (`54fac489`, marked not passed; v4.2 replaces their parts). The cluster code is still the old v3 layout of 2026-11-29, now with the driver's limiter style: the centre pair of the lamp row is steady at the shift point and strobes, breathes or stays lit only on the limiter.
-- Board v4.2 is drawn and checked (2026-12-22): `D:\FH6\dashes\skyline_r34_mfd\boards\v4.2\`, generator `gen42.mjs`, 21 states in `png\`, sheets and printed checks in `check\`, the photo measurements in `measure\`. Board v4.1 passed R0 on 2026-12-16; v4.2 follows Lead · Design's answers 175 and 176.
+- Board v4.2 is drawn and checked (2026-12-22): `D:\FH6\dashes\skyline_r34_mfd\boards\v4.2\`, generator `gen42.mjs`, 22 states in `png\`, sheets and printed checks in `check\`, the photo measurements in `measure\`. Board v4.1 passed R0 on 2026-12-16; v4.2 follows Lead · Design's answers 175 and 176.
 - Not one of the eight dashes at work this week (BRIEFING, 2026-12-22): TJX asked for it in this chat. Work that needs no lane goes on; the 3070 goes to the eight first.
 - Needs: R0 for v4.2; then a build slot, the 3070, goldens and a panel seat.
 
@@ -65,8 +65,6 @@ Done when: its board has passed R0 and the glance gate holds at the size in the 
 
 ## While you wait
 
-- Write the bent scale in the branch's `model.rs` with its tests. With E for the end of the scale and k for the knee, both in thousands, the upper part has s = 250 / (1/3 + (k - 1)/2 + (E - k)) degrees per 1,000 rpm; the first 1,000 take s/3, the next up to k take s/2 each. E 10 and k 3 give the car's 30, 10 and 15. For other cars k = 0.3 E, rounded, is our own rule: test E 5, 7, 10 and 14.
-- Write the numbers of the real unit from AGENTS.md and SKILLS.md into `RESEARCH.md` as a new section, with the departures that stay, and the section "Housing in the wheel delete", which is missing.
 - Cut the photo half of the FG1 sheet at our size: panel edge with well, cap with needle, oil dial, odometer, joystick, REV. lamp. The plates then only have to be dropped in.
 - Mark each of F1 to F44 of issue #105 in a draft of `HANDOVER.md`: answered by the board, by the plate, or by the code; F26 by the photo (item 1).
 - Write the tests for the red zone, the REV. LED and top gear. (The dash's row in the telemetry matrix is right since 2026-12-22.)

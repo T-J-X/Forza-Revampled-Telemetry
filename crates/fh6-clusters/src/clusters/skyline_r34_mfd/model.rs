@@ -6,9 +6,13 @@ use core::f32::consts::{FRAC_PI_2, PI};
 use core::fmt::Write as _;
 use fh6_kit::StackStr;
 
-/// The stock tachometer sweeps 270°, from 0 at 7:30 to the scale's end at 4:30 (the straight night
-/// photo: 27° per 1,000 r/min on the 10,000 face).
-pub const SWEEP_DEG: f32 = 270.0;
+/// The V-Spec's tachometer sweeps 250°, from 0 at 145° clockwise of 3 o'clock to the scale's end at
+/// 395° (the straight-on photo, `RESEARCH.md` 21).
+pub const SWEEP_DEG: f32 = 250.0;
+/// Where 0 stands, in degrees clockwise from 3 o'clock.
+const ZERO_DEG: f32 = 145.0 - 360.0;
+/// The numerals stand close together up to this share of the scale: 3,000 of the R34's 10,000.
+const BEND_SHARE: f32 = 0.3;
 /// The red print starts at this share of the car's maximum rpm, rounded to 250 r/min: 8,000 on
 /// the review car's 8,700, as on the R34's own face.
 pub const RED_SHARE: f32 = 0.92;
@@ -20,6 +24,8 @@ pub struct TachScale {
     pub end: f32,
     /// Where the red print starts.
     pub red: f32,
+    /// Where the close numerals end and the whole steps begin (a whole thousand, at least one).
+    bend: f32,
 }
 
 impl TachScale {
@@ -34,18 +40,28 @@ impl TachScale {
         };
         let end = ((max / 1000.0).ceil() + 1.0).clamp(4.0, 20.0) * 1000.0;
         let red = ((max * RED_SHARE) / 250.0).round() * 250.0;
-        Self { end, red: red.min(end) }
+        let bend = (end / 1000.0 * BEND_SHARE).round().max(1.0) * 1000.0;
+        Self {
+            end,
+            red: red.min(end),
+            bend,
+        }
     }
 
-    /// Screen angle (radians, clockwise from 3 o'clock) of `rpm`, clamped to the scale.
+    /// Screen angle (radians, clockwise from 3 o'clock) of `rpm`, clamped to the scale. It bends as
+    /// the V-Spec's does: the first 500 r/min take a twelfth of a step, from there to the bend every
+    /// 1,000 a half, the rest a whole one.
     #[must_use]
     pub fn angle(&self, rpm: f32) -> f32 {
-        let f = if rpm.is_finite() {
-            (rpm / self.end.max(1.0)).clamp(0.0, 1.0)
+        let (end, bend) = (self.end.max(1000.0) / 1000.0, self.bend / 1000.0);
+        let close = |k: f32| k.min(0.5) / 6.0 + (k - 0.5).max(0.0) / 2.0;
+        let steps = |k: f32| close(k.min(bend)) + (k - bend).max(0.0);
+        let k = if rpm.is_finite() {
+            (rpm / 1000.0).clamp(0.0, end)
         } else {
             0.0
         };
-        (-90.0 - SWEEP_DEG * 0.5 + SWEEP_DEG * f).to_radians()
+        (ZERO_DEG + SWEEP_DEG * steps(k) / steps(end)).to_radians()
     }
 
     /// The number of numerals (0 to the end).

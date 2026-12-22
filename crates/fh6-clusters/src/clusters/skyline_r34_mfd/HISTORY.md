@@ -39,9 +39,11 @@ TJX in this chat: "do". Board v4 dropped the lamp row and the digital speed box:
 
 ### 2026-12-22 · Board v4.2, drawn from the real unit
 TJX in this chat: "Something went wrong while you were working. Please continue from where you left off." The dash is not one of the eight scheduled for the week; work without a lane goes on.
-- Measured on `stock_cluster_straight_on_lit_qest.jpg` and the two close-ups (`boards\v4.2\measure\`): both holes one size, their centres 2.38 R apart, no rings; the rev scale bends at 1,000 and 3,000 r/min over 250 degrees; the rev digits' width to height is 0.73, which is Saira SemiCondensed; the board's are 8 % smaller than the photo's, whose glow counts in.
+- Measured on `stock_cluster_straight_on_lit_qest.jpg` and the two close-ups (`boards\v4.2\measure\`): both holes one size, their centres 2.38 R apart, no rings; the rev scale bends at 500 and 3,000 r/min over 250 degrees; the rev digits' width to height is 0.73, which is Saira SemiCondensed; the board's are 8 % smaller than the photo's, whose glow counts in.
 - The UK V-Spec's mile dial runs 0 to 200 mph with a km/h ring inside, read off a replica maker's artwork (xtuners.com/R34-GTR-Vspec-200-MPH); Autocar's buying guide confirms an mph speedometer for the 80 UK cars. The first 10 mph take half a step.
 - Printed checks: gear 13.7 to 14.5:1, speed 9.2 to 10.1:1, MFD figures 4.7 to 7.8:1, rev print 5.3:1; one strobing mark of 30 x 17 px; every long tick within 0.8 degrees of the photo.
 - Beside its two photos the display's key strip was too wide (0.58 of the housing against 0.44) and was narrowed. The screen stays wider than the car's (0.68 against about 0.6) so that the figures can be read.
 - The R0 request went to orch-retro the same evening, with 7 yes/no questions.
 - GitHub's `test-dashes` was red on two gates, both this dash's old code: the matrix row lacked seven inputs, and the lamp row strobed from the shift point on, in every limiter style. Fixed with two tests of its own; the dash now also declares the 30 seconds its MFD graph shows, which the steady-limiter gate waits for.
+- The bent scale stands in `model.rs`, tests first, for every car from a 4,000 to a 20,000 end. Measuring for it showed that the car's tick at 500 stands 2.5 degrees after 0, not in the middle of the first 1,000 as the board had it; board and code follow the car. RESEARCH.md has the real unit's numbers (21) and the housing (22).
+- Board state 22: the housing switched off in the OSD.

@@ -43,7 +43,7 @@ Constants are in the branch code of 2026-11-29 (`model.rs`, `mod.rs`); the model
 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
-| Rev needle | `rpm` with `rpm_rate` | the token `needle` spring (0.070 s, ζ 0.75) runs on the rpm, and the scale comes last: on the bent scale a degree is worth 67 rpm from 1,000 to 3,000 and 33 above, so a spring in degrees reads false where the scale bends. Three rules: hold on the limiter, no lead for 0.15 s after a gear change, never past the data (`feed_needle` in `porsche_analog/mod.rs`) | sprite at 8 light angles, live shadow | spring in code; rules and scale to add |
+| Rev needle | `rpm` with `rpm_rate` | the token `needle` spring (0.070 s, ζ 0.75) runs on the rpm, and the scale comes last: on the bent scale a degree is worth 200 rpm up to 500, 67 from there to 3,000 and 33 above, so a spring in degrees reads false where the scale bends. Three rules: hold on the limiter, no lead for 0.15 s after a gear change, never past the data (`feed_needle` in `porsche_analog/mod.rs`) | sprite at 8 light angles, live shadow | spring in code; rules and scale to add |
 | Speed needle | speed | the token `needle` without a lead: 16.7 ms late (`instrument-motion`, section 3). Past the last mark it rests there and the digits go on | sprite at 8 light angles | new with v4.1 |
 | Needle light | the dash shows | steady in time; along the bar it falls from tail to tip (night photo: red 231 to 72) | the emission sprite | new |
 | Red ticks in the wall | the red zone's light | the tick's own value on the same frame, times 0.04 (measured in the tach close-up) | kit: short strokes at 0.97 to 0.985 R | v4.2 |
@@ -62,7 +62,7 @@ Constants are in the branch code of 2026-11-29 (`model.rs`, `mod.rs`); the model
 
 - `fh6_kit::logo::draw` for the logo zone, `common::ShiftLights::update_split` (its latch), `VirtualLight`, `fh6_kit::Hysteresis`.
 - The limiter hold of `porsche_analog/readout.rs`: the needle must rest on the limiter, not flicker.
-- `FTORQUE_SCALE` with `ftorque_deg` in the branch's `model.rs` already walks a table of knots. The bent rev scale is the same code behind `TachScale::angle`, so that print, red zone and needle cannot disagree.
+- `FTORQUE_SCALE` with `ftorque_deg` in the branch's `model.rs` already walks a table of knots. The bent rev scale stands in `TachScale::angle` since 2026-12-22 (RESEARCH.md 21); print, red zone and needle all read it, so they cannot disagree.
 - `img::cap_highlights` from commit `2e3b1a14` for the knee; `inner_distance`, `round_over` and `cast` from `git show ec65a6fa:tools/asset-forge/src/recipes/bugatti_tourbillon.rs` (l.501 to 618) for the sculpted panel.
 
 ## Commands

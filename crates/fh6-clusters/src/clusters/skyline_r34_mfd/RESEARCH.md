@@ -273,3 +273,61 @@ Sibling check (`DGM11`): `PorscheAnalog` is the other rendered-dial Retro dash (
 **Correction to section 9 (source A5):** the handbrake rule (front share forced to 0 with the handbrake) comes from an aftermarket controller, not the R34's own ATTESA E-TS Pro; the model does not use it.
 
 **Texture vetting (2026-11-29, recorded here):** the SDXL dial print and pod plastic failed 1:1 twice (v1: reptile scales and dune ridges; v2: fabric folds, sand patches, seam crosses); v3 (paint-macro wording) passed on the sprites. The v3 dial-print master came back orange (the "orange peel" wording); only its luminance reaches Blender. Both are re-vetted by Tools · Asset check with the v4 plates.
+
+## 21. The real meters, measured (2026-12-22)
+
+Read off `references\more\stock_cluster_straight_on_lit_qest.jpg` with the scripts in `boards\v4.2\measure\`. R is the radius of a dial's hole, 302 px (rev counter) and 306 px (speedometer) in the photo. Angles run clockwise from 3 o'clock, y downwards. The two close-ups were taken at an angle: they serve for light and parts, not for proportions.
+
+**The rev scale bends.** The camera's roll of 1.22 degrees is taken off.
+
+| r/min | 0 | 500 | 1,000 | 1,500 | 2,000 | 2,500 | 3,000 | 4,000 | 5,000 | 6,000 | 7,000 | 8,000 | 9,000 | 10,000 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Photo | 144.7 | 147.3 | 154.9 | 162.5 | 170.1 | 177.7 | 185.3 | 215.4 | 245.4 | 275.2 | 304.9 | 334.5 | 364.2 | 394.2 |
+| Ours | 145 | 147.5 | 155 | 162.5 | 170 | 177.5 | 185 | 215 | 245 | 275 | 305 | 335 | 365 | 395 |
+
+- The first 500 take 2.5 degrees, so the tick at 500 stands against the one at 0. Every further 500 up to 3,000 take 7.5, and from there every 1,000 take 30: 250 degrees in all. One short tick at each 500 up to 3,000, four in each 1,000 above.
+- The even 27 degrees per 1,000 over 270 that the code had until this date were a misreading.
+- **For other cars (our rule, not the car's):** the scale ends a thousand past the limiter's thousand, and the bend sits at 0.3 of that end, rounded to a whole thousand. The R34's 10,000 gives 3,000. All cars get the same 250 degrees.
+
+**The two dials, in R**
+
+| Part | The car |
+|---|---|
+| Holes | one size, centres 2.38 apart, no ring; a gloss black wall 0.03 wide |
+| Rev ticks | long 0.82 to 0.96, 0.037 wide; short from 0.87, 0.020 wide |
+| Rev numerals | centres at 0.73 to 0.76; 0.157 high and 0.115 wide with their glow; 0, 1 and 2 at 0.64 of that |
+| "x1000r/min" | 0.31 above the centre |
+| Speed ticks, km/h | long from 0.82, short from 0.845. As photographed, roll not taken off: 0 at 145.4, 10 at 152.4, 20 at 167.1, 40 at 193.9, 100 at 282.9, 140 at 342.2, 180 at 396.4 |
+| Speed numerals | 0.141 high and 0.107 wide with their glow; unit label 0.295 above the centre |
+| Odometer | window 0.883 x 0.187, centre 0.67 below the dial's; black frame with pointed ends, top 0.53 below, points 0.58 to each side at 0.71, bottom at 0.95 |
+| Oil dial's cut | top 0.52 below the centre, points 0.57 to each side at 0.65, bottom at 0.95 |
+| Face screws, cap | 0.29 to each side; cap radius 0.13 |
+| Needle | from 0.23 behind the centre to 0.85 |
+| Panel | arches up to 1.10 above the centres; floor of the lamp bay 0.85 above, 0.47 to each side of the middle; the column's arch up to 0.90 below |
+| Lit print by night | #ACB1B7, luminance 0.44: the brightest print in `night_stock_meters_bulbs_kanibari.jpg` |
+| MFD, shares of the housing's width | key strip 0.44, joystick ring 0.16 to 0.19, screen about 0.6; read by hand off two photos |
+| Nismo meters | black surround, red band from 9 to 11, scale to 11 |
+
+**The UK's mile face.** 0 at 143.8 degrees, 10 mph at 148.8, 20 at 161.8, then about 12.8 per 10 mph to 200 at 394.5: the first 10 mph take half a step. Read off a replica maker's artwork ([xtuners](https://xtuners.com/R34-GTR-Vspec-200-MPH)); no photo of an original dial was found. [Autocar](https://www.autocar.co.uk/car-news/used-cars-used-car-buying-guides/used-car-buying-guide-nissan-skyline-gt-r-r34) confirms an mph speedometer for the UK cars; an older text says 180 mph ([Supercar Nostalgia](https://supercarnostalgia.com/blog/nissan-r34-skyline-gt-r)).
+
+**What board v4.2 does differently on purpose**
+- The gear stands in the oil dial's cut, whose top is raised to 0.275 R below the centre. The speed stands in the odometer's window, made 0.80 x 0.285 R. The real car shows neither.
+- Red ticks run from the shift point to the limiter only, and a white mark stands at the limiter. The car's red runs from 8,000 to the end.
+- The scale follows the car, as above. The mile face stays at 200.
+- The MFD stands beside the meters, and its screen takes 0.68 of the housing's width so that the figures can be read. The brand stands in the lamp bay.
+- The Nismo faces change the colours, not the scale. The water and fuel dials are left out.
+
+Board v4.2 asks R0 for the print at 0.45 luminance and for the strobe on the limiter mark. Until that answer, section 20 stands on both points.
+
+## 22. Housing in the wheel delete (2026-12-22)
+
+**What it is.** The dash has a case of its own, so it needs no pane of black glass: an OEM cluster keeps its own finish (Lead · Design, 2026-12-16).
+- The meters: the brushed aluminium panel in its black shroud, under the lip of the hood. On board v4.2 974 x 514 px at 4K, x -254 to 719 and y -319 to 194 from the anchor.
+- The MFD: its charcoal housing at the left, 452 x 265 px, x -720 to -269 and y -179 to 85. There are 14 px of black between the two.
+- Both stay inside the cockpit envelope of 1440 x 560.
+
+**What it stands on.** The scrim's plate covers the factory dials on every car. On a carbon finish the case gets a dark gap of 2 px round its outline and a soft shadow below it, as Bosch DDU, Valkyrie LMP1 and Retro Cyber do ([SCRIM_FIT.md](../../../../../docs/design/SCRIM_FIT.md), section 2c). This dash has two outlines, so the scrim needs both.
+
+**On and off.** The driver can turn a housing off in the OSD. With it off, panel, shroud, hood and the MFD's housing with its keys and joystick go; the dials, the screen, the REV. LED and the logo stay and float on black. On is the default.
+
+**Not in the code yet:** the arm in `housing::default_for`, `housing::shown` in `update`, and the entry for `Stand` on the scrim's side. All three come with the code for v4.2.

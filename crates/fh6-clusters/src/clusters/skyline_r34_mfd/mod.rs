@@ -16,7 +16,7 @@
 //! |---|---|---|---|---|
 //! | Z1 | lamp row | y −293 | 740 × 28, 12 lamps (lens R 13) | rank 1: dark below 75 % of the shift rpm, outside-in to full at the shift rpm, the centre pair strobes on the limiter |
 //! | Z2 | gear window | in the tach's oil-pressure slot, 44 to 212 below the hub | 184 wide at the top, 160 at the bottom | rank 1: the gear, cap 150 ("10" at cap 109) |
-//! | Z3 | tachometer | (0, −23) | ring R 240, face R 226 | rank 3: 270° scale to the car's max + 1,000 (red print from 92 %), the needle (tail 42, tip 204), hub R 28 |
+//! | Z3 | tachometer | (0, −23) | ring R 240, face R 226 | rank 3: 250° scale to the car's max + 1,000, close below a third as on the V-Spec (red print from 92 %), the needle (tail 42, tip 204), hub R 28 |
 //! | Z4 | speed window | (−440, −170) | 340 × 150 | rank 2: tabular speed, cap 96, unit beside |
 //! | Z5 | MFD bar page | (−500, 80) | pod 440 × 250, screen 400 × 210 | rank 4: BOOST, THROTTLE, TORQUE rows with red zones and peak ticks |
 //! | Z6 | MFD history page | (500, 80) | as Z5 | rank 4: 30 s boost graph and the F-TORQUE dial (MODEL) with a white peak needle |

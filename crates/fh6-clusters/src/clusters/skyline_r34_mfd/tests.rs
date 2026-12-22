@@ -51,12 +51,13 @@ fn every_zone_stays_inside_the_cockpit_envelope() {
 fn the_gear_window_sits_in_the_dead_zone_and_holds_a_cap_of_150() {
     let g = &GEOM;
     // Its rounded bottom corners (radius 14, the recipe's) stay on the face, below the scale's
-    // ends (the dead zone is ±45° of 6).
+    // ends (the scale leaves 55° free on either side of 6).
     let r = 14.0 * (1.0 - core::f32::consts::FRAC_1_SQRT_2);
     let corner = vec2(g.win_half_bottom - r, g.win_bottom - r);
     assert!(corner.length() < g.face_r, "the window's corner leaves the face");
     let from_six = (corner.x / corner.y).atan().to_degrees();
-    assert!(from_six < 45.0, "the window reaches into the scale ({from_six}°)");
+    let free = 180.0 - model::SWEEP_DEG / 2.0;
+    assert!(from_six < free, "the window reaches into the scale ({from_six}°)");
     // Clear of the hub, and tall enough for the gear's cap with its padding.
     assert!(g.win_top > g.hub_r + 8.0);
     assert!(g.win_bottom - g.win_top - 2.0 * g.win_inset >= g.gear_cap);
@@ -70,10 +71,6 @@ fn the_tach_scale_follows_the_car() {
     let s = TachScale::for_max(8700.0);
     assert_eq!(s.end, 10_000.0);
     assert_eq!(s.red, 8000.0);
-    // 0 at 7:30 and the end at 4:30, 270° apart; 5,000 straight up on the 10,000 face.
-    assert!((s.angle(0.0).to_degrees() + 225.0).abs() < 1e-3);
-    assert!((s.angle(10_000.0).to_degrees() - 45.0).abs() < 1e-3);
-    assert!((s.angle(5000.0).to_degrees() + 90.0).abs() < 1e-3);
     // A diesel, a race engine and nonsense.
     assert_eq!(TachScale::for_max(4500.0).end, 6000.0);
     assert_eq!(TachScale::for_max(12_000.0).end, 13_000.0);
@@ -84,6 +81,66 @@ fn the_tach_scale_follows_the_car() {
         let s = TachScale::for_max(max);
         assert!(s.red <= s.end && s.red < max + 1.0, "{max}");
         assert!(s.thousands() as usize <= 20);
+    }
+}
+
+/// Degrees clockwise from 3 o'clock, counted on past 360 as `RESEARCH.md` 21 does.
+fn scale_deg(s: &TachScale, rpm: f32) -> f32 {
+    s.angle(rpm).to_degrees() + 360.0
+}
+
+#[test]
+fn the_rev_scale_bends_as_on_the_v_spec() {
+    // Read off the straight-on photo (RESEARCH.md 21): the first 500 r/min take 2.5 degrees, from
+    // there to 3,000 every 500 take 7.5, and above that every 1,000 take 30.
+    let car = TachScale::for_max(8700.0);
+    let low = [145.0, 147.5, 155.0, 162.5, 170.0, 177.5, 185.0];
+    let high = [215.0, 245.0, 275.0, 305.0, 335.0, 365.0, 395.0];
+    let low = (0u8..).zip(low).map(|(k, deg)| (f32::from(k) * 500.0, deg));
+    let high = (4u8..).zip(high).map(|(k, deg)| (f32::from(k) * 1000.0, deg));
+    for (rpm, want) in low.chain(high) {
+        let got = scale_deg(&car, rpm);
+        assert!((got - want).abs() < 0.01, "{rpm} at {got}, on the car at {want}");
+    }
+}
+
+#[test]
+fn every_car_gets_the_same_sweep_and_the_same_bend() {
+    // The limiter, the scale's end and its bend, and where 1,000 and the bend then stand (from
+    // the board's own drawing, boards/v4.2/gen42.mjs).
+    let cars = [
+        (3900.0, 5.0, 2.0, 166.74, 199.35),
+        (6000.0, 7.0, 2.0, 159.29, 180.71),
+        (8700.0, 10.0, 3.0, 155.0, 185.0),
+        (12_800.0, 14.0, 4.0, 152.04, 183.73),
+    ];
+    for (limiter, end, bend, first, at_bend) in cars {
+        let s = TachScale::for_max(limiter);
+        assert_eq!(s.end, end * 1000.0, "{limiter}");
+        let deg = |thousands: f32| scale_deg(&s, thousands * 1000.0);
+        for (thousands, want) in [(0.0, 145.0), (1.0, first), (bend, at_bend), (end, 395.0)] {
+            let got = deg(thousands);
+            assert!((got - want).abs() < 0.01, "{limiter}: {thousands} at {got}, not {want}");
+        }
+        // The first 500 a twelfth of a step, the first 1,000 a third, then halves up to the bend,
+        // then whole steps.
+        let step = deg(end) - deg(end - 1.0);
+        assert!((deg(0.5) - deg(0.0) - step / 12.0).abs() < 0.01, "{limiter}");
+        assert!((deg(1.0) - deg(0.0) - step / 3.0).abs() < 0.01, "{limiter}");
+        assert!((deg(bend) - deg(bend - 1.0) - step / 2.0).abs() < 0.01, "{limiter}");
+        assert!((deg(bend + 1.0) - deg(bend) - step).abs() < 0.01, "{limiter}");
+    }
+    // It never runs backwards or stands still, on any car, and stops at both ends.
+    for limiter in [0.0, 2500.0, 3900.0, 6500.0, 8700.0, 12_500.0, 19_000.0, 1.0e9] {
+        let s = TachScale::for_max(limiter);
+        let steps = s.thousands() * 4;
+        for k in 1..=steps {
+            let (a, b) = ((k - 1) as f32 * 250.0, k as f32 * 250.0);
+            assert!(s.angle(b) > s.angle(a), "{limiter}: {b} is not past {a}");
+        }
+        assert_eq!(s.angle(-500.0), s.angle(0.0));
+        assert_eq!(s.angle(s.end * 2.0), s.angle(s.end));
+        assert_eq!(s.angle(f32::NAN), s.angle(0.0));
     }
 }
 
