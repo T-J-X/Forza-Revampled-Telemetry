@@ -26,5 +26,5 @@ The realistic period hardware is the default (the R34's stock night meters); the
 | `SkylineR34MfdBacklight` | `#RRGGBB` | the preset's | the LCD backlight: gear, speed and the MFD's numerals |
 | `SkylineR34MfdFace` | `#RRGGBB` | the preset's | the printed dial faces (tach and mini speedometer), held under the static cap |
 | `SkylineR34MfdRedBoost` | number, ×100 kPa | 1.00 | the boost row's red zone (the real MFD's RED ZONE mode) |
-| `SkylineR34MfdRedTorque` | number, % | 98 | the torque-load row's red zone |
+| `SkylineR34MfdRedTorque` | number, % | 100 (none) | the torque-load row's red zone; at 100 the row never turns red, since full throttle at the torque peak is 100 by definition |
 | `SkylineR34MfdGraph` | `Boost`, `Throttle`, `Torque`, `G` | `Boost` | what the history page plots over 30 s |

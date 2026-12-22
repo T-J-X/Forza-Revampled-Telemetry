@@ -361,3 +361,94 @@ fn the_lamp_row_is_full_and_steady_at_the_shift_point_and_flashes_only_on_the_li
     });
     assert!(dark_on_the_limiter > 0, "the strobe has dark frames on the limiter");
 }
+
+/// Drives the held review pull (a climb, the shift point, the limiter, an upshift, a climb) and
+/// returns what `read` found after every frame.
+fn over_the_held_pull<T>(read: impl Fn(&SkylineR34Mfd) -> T) -> Vec<T> {
+    let mut seen = Vec::new();
+    crate::no_gpu::drive_held(
+        fh6_core::ClusterTheme::SkylineR34Mfd,
+        SkylineR34Mfd::new,
+        fh6_core::LimiterStyle::Strobe,
+        |_, dash, _| seen.push(read(dash)),
+    );
+    seen
+}
+
+#[test]
+fn the_needle_never_moves_past_the_engine() {
+    let mut runs = vec![over_the_held_pull(|d| (d.needle.value(), d.sig.rpm))];
+    let mut bounce = Vec::new();
+    crate::no_gpu::drive_bounce(
+        fh6_core::ClusterTheme::SkylineR34Mfd,
+        SkylineR34Mfd::new,
+        fh6_core::LimiterStyle::Strobe,
+        |_, d, _| bounce.push((d.needle.value(), d.sig.rpm)),
+    );
+    runs.push(bounce);
+    for frames in runs {
+        for (i, pair) in frames.windows(2).enumerate() {
+            let ((before, _), (now, rpm)) = (pair[0], pair[1]);
+            let (lo, hi) = (before.min(rpm) - 0.5, before.max(rpm) + 0.5);
+            assert!(
+                (lo..=hi).contains(&now),
+                "frame {}: the needle went from {before} to {now}, the engine runs at {rpm}",
+                i + 1
+            );
+        }
+    }
+}
+
+#[test]
+fn the_needle_rests_on_the_limiter_and_lets_go_on_the_upshift() {
+    use crate::review::HELD_LIMITER_FRAMES;
+    let seen = over_the_held_pull(|d| d.needle.value());
+    let end = HELD_LIMITER_FRAMES.end as usize;
+    let resting = &seen[HELD_LIMITER_FRAMES.start as usize + 3..end];
+    let (lo, hi) = resting
+        .iter()
+        .fold((f32::MAX, f32::MIN), |(lo, hi), v| (lo.min(*v), hi.max(*v)));
+    assert!(hi - lo < 1.0, "the needle shakes over {} r/min on the limiter", hi - lo);
+    // The revs are down at 6,900 on the third frame after the upshift; the needle follows at once.
+    assert!(seen[end + 5] < 7100.0, "still at {} after the upshift", seen[end + 5]);
+}
+
+#[test]
+fn torque_load_is_a_share_of_what_the_car_can_give() {
+    let near = |a: f32, b: f32| (a - b).abs() < 0.01;
+    let mut load = model::TorqueLoad::default();
+    // Just got in, at a cruise: the pedal tells the load.
+    assert!(near(load.update(168.0, 0.42), 42.0));
+    assert!(near(load.update(20.0, 0.05), 5.0));
+    assert!(near(load.update(-30.0, 0.0), 0.0));
+    // A pull: from now on the car's own most counts, on any throttle.
+    assert!(near(load.update(300.0, 1.0), 100.0));
+    assert!(near(load.update(400.0, 0.95), 100.0));
+    assert!(near(load.update(300.0, 1.0), 75.0));
+    assert!(near(load.update(100.0, 0.4), 25.0));
+    assert!(near(load.update(500.0, 0.8), 100.0));
+    assert!(near(load.update(100.0, 0.4), 20.0));
+    assert!(near(load.update(f32::NAN, f32::INFINITY), 0.0));
+}
+
+#[test]
+fn the_torque_row_is_never_red_unless_the_driver_sets_a_mark() {
+    let red = over_the_held_pull(|d| d.rows[2].mark.is_some() || d.rows[2].over);
+    assert_eq!(red.iter().position(|r| *r), None, "red on that frame");
+    let mut cfg = AppConfig::default();
+    cfg.extra.insert("SkylineR34MfdRedTorque".into(), "90".into());
+    assert_eq!(Options::from_config(&cfg).torque_mark(), Some(0.9));
+}
+
+#[test]
+fn a_figure_changes_at_most_five_times_a_second() {
+    let seen = over_the_held_pull(|d| [d.g_shown, d.rows[0].shown, d.rows[1].shown, d.rows[2].shown]);
+    for (k, name) in ["G", "boost", "throttle", "torque"].iter().enumerate() {
+        let changes: Vec<usize> = (1..seen.len()).filter(|&i| seen[i][k] != seen[i - 1][k]).collect();
+        assert!(!changes.is_empty(), "the {name} figure never moves");
+        assert!(
+            changes.windows(2).all(|w| w[1] - w[0] >= 12),
+            "the {name} figure changes on frames {changes:?}"
+        );
+    }
+}

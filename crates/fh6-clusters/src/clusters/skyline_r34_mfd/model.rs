@@ -4,7 +4,7 @@
 //! late MFD's unit, the 30 s history and a small number formatter that never allocates.
 use core::f32::consts::{FRAC_PI_2, PI};
 use core::fmt::Write as _;
-use fh6_kit::StackStr;
+use fh6_kit::{Spring, SpringSpec, StackStr};
 
 /// The V-Spec's tachometer sweeps 250°, from 0 at 145° clockwise of 3 o'clock to the scale's end at
 /// 395° (the straight-on photo, `RESEARCH.md` 21).
@@ -335,12 +335,19 @@ impl History {
     }
 }
 
-/// A digital readout held with display hysteresis in steps of `step` (the kit's `Hysteresis`
-/// works on whole numbers, so the value is counted in steps).
+/// The shortest time between two changes of a figure, in seconds: a faster one cannot be read.
+const FIGURE_EVERY_S: f32 = 0.2;
+
+/// A digital readout, held still in two ways: it moves only after `steps` steps of change, and at
+/// most every [`FIGURE_EVERY_S`]. After a quiet spell a change shows on its own frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Held {
-    hold: fh6_kit::Hysteresis,
+    /// The figure on show, counted in `step`s.
+    shown: f32,
     step: f32,
+    steps: f32,
+    since: f32,
+    waits: bool,
 }
 
 impl Held {
@@ -348,21 +355,175 @@ impl Held {
     #[must_use]
     pub fn new(step: f32, steps: f32) -> Self {
         Self {
-            hold: fh6_kit::Hysteresis::new(0.0, steps),
+            shown: 0.0,
             step: step.max(1e-6),
+            steps,
+            since: FIGURE_EVERY_S,
+            waits: false,
         }
     }
 
-    /// Feeds `value` and returns the value shown.
-    pub fn update(&mut self, value: f32) -> f32 {
-        let v = if value.is_finite() { value } else { 0.0 };
-        self.hold.update(v / self.step) as f32 * self.step
+    /// Feeds `value`, `dt` seconds after the last one, and returns the value shown.
+    pub fn update(&mut self, value: f32, dt: f32) -> f32 {
+        let v = if value.is_finite() { value / self.step } else { 0.0 };
+        self.since += dt;
+        self.waits = (v - self.shown).abs() >= self.steps;
+        if self.waits && self.since + 1e-4 >= FIGURE_EVERY_S {
+            self.shown = v.round();
+            self.since = 0.0;
+            self.waits = false;
+        }
+        self.shown * self.step
+    }
+
+    /// True while a change is due but not on show yet.
+    #[must_use]
+    pub fn waits(&self) -> bool {
+        self.waits
     }
 
     /// Starts over at `value`.
     pub fn reset(&mut self, value: f32) {
-        let v = if value.is_finite() { value } else { 0.0 };
-        self.hold = fh6_kit::Hysteresis::new(v / self.step, self.hold.threshold);
+        *self = Self::new(self.step, self.steps);
+        if value.is_finite() {
+            self.shown = (value / self.step).round();
+        }
+    }
+}
+
+/// How far under the limiter the needle still rests on the peak of a bounce, in r/min. A drop
+/// this deep is no bounce any more.
+const LIMITER_BAND: f32 = 200.0;
+/// How long a bounce leaves the needle where it is, in seconds.
+const BOUNCE_HOLD_S: f32 = 0.1;
+/// How fast it sinks after that, in r/min per second.
+const PIN_DECAY: f32 = 400.0;
+/// How long the needle takes no lead after a gear change, in seconds: the rate still tells of the
+/// old gear.
+const SHIFT_LEAD_OFF_S: f32 = 0.15;
+
+/// The rev needle: the tokens' needle spring with a lead, so it does not trail a climb, under
+/// three rules (the `instrument-motion` skill, as on `PorscheAnalog`). It rests on the peak while
+/// the engine bounces off its limiter, it takes no lead just after a gear change, and it never
+/// moves past the engine.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RevNeedle {
+    spring: Spring,
+    shown: f32,
+    /// The revs the needle runs to: the engine's, or the peak of a bounce.
+    pin: f32,
+    since_pin: f32,
+    /// Seconds left without a lead.
+    no_lead: f32,
+}
+
+impl RevNeedle {
+    /// A needle at rest on zero.
+    #[must_use]
+    pub fn new(spec: SpringSpec) -> Self {
+        Self {
+            spring: Spring::new(spec, 0.0),
+            shown: 0.0,
+            pin: 0.0,
+            since_pin: 0.0,
+            no_lead: 0.0,
+        }
+    }
+
+    /// The revs the needle points at.
+    #[must_use]
+    pub fn value(&self) -> f32 {
+        self.shown
+    }
+
+    /// Puts the needle on `rpm` at once.
+    pub fn reset(&mut self, rpm: f32) {
+        self.spring.reset(rpm);
+        *self = Self {
+            spring: self.spring,
+            shown: rpm,
+            pin: rpm,
+            since_pin: 0.0,
+            no_lead: 0.0,
+        };
+    }
+
+    /// True when the needle stands on `rpm`.
+    #[must_use]
+    pub fn settled(&self, rpm: f32) -> bool {
+        (self.shown - rpm).abs() <= 1.0 && self.spring.settled(rpm, 1.0)
+    }
+
+    /// Advances `dt` seconds towards `rpm`, which moves at `rate` r/min per second under
+    /// `limiter`. `shifted` is true on the frame the gear changes.
+    pub fn update(&mut self, rpm: f32, rate: f32, limiter: f32, shifted: bool, dt: f32) {
+        let near = limiter.is_finite() && limiter > LIMITER_BAND && rpm >= limiter - LIMITER_BAND;
+        let drop = self.pin - rpm;
+        let bounces = near && !shifted && drop > 0.0 && drop < LIMITER_BAND;
+        if bounces {
+            self.since_pin += dt;
+            if self.since_pin > BOUNCE_HOLD_S {
+                self.pin = (self.pin - PIN_DECAY * dt).max(rpm);
+            }
+        } else {
+            self.pin = rpm;
+            self.since_pin = 0.0;
+        }
+        self.no_lead = if shifted {
+            SHIFT_LEAD_OFF_S
+        } else if bounces {
+            self.no_lead.max(BOUNCE_HOLD_S)
+        } else {
+            (self.no_lead - dt).max(0.0)
+        };
+        let lead = if self.no_lead > 0.0 { 0.0 } else { rate };
+        let level = self.spring.update_tracking(self.pin, lead, dt);
+        self.shown = level.clamp(self.shown.min(rpm), self.shown.max(rpm));
+    }
+}
+
+/// From this much throttle on (0..=1) an engine gives all it has at its revs.
+const FULL_THROTTLE: f32 = 0.9;
+/// Under this much throttle the torque says too little about the full one to keep it.
+const SOME_THROTTLE: f32 = 0.25;
+
+/// The torque load: the engine's torque as a share of the most this car gives. The game does not
+/// send that, so it is measured at full throttle; until then the pedal tells it (torque ÷
+/// throttle), and a car just got into does not read 100 at a cruise.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct TorqueLoad {
+    /// The most torque seen since the first full throttle, in N·m.
+    full: f32,
+    /// The most the pedal has told of before that, in N·m.
+    guess: f32,
+}
+
+impl TorqueLoad {
+    /// Feeds the engine's torque (N·m) and the throttle (0..=1); returns the load in percent.
+    pub fn update(&mut self, torque: f32, throttle: f32) -> f32 {
+        let torque = if torque.is_finite() { torque.max(0.0) } else { 0.0 };
+        let throttle = if throttle.is_finite() {
+            throttle.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        if throttle >= FULL_THROTTLE || self.full > 0.0 {
+            self.full = self.full.max(torque);
+        }
+        let most = if self.full > 0.0 {
+            self.full
+        } else {
+            let now = self.guess.max(torque / throttle.max(0.01));
+            if throttle >= SOME_THROTTLE {
+                self.guess = now;
+            }
+            now
+        };
+        if most > 1.0 {
+            (torque / most * 100.0).min(100.0)
+        } else {
+            0.0
+        }
     }
 }
 

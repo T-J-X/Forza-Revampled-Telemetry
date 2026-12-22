@@ -39,7 +39,8 @@
 //! - `SkylineR34MfdBacklight`: `#RRGGBB`, the LCD backlight (gear, speed and the MFD's numerals).
 //! - `SkylineR34MfdFace`: `#RRGGBB`, the printed dial faces (held under the OLED static cap).
 //! - `SkylineR34MfdRedBoost`: boost red zone (×100 kPa, default 1.00).
-//! - `SkylineR34MfdRedTorque`: torque-load red zone (%, default 98).
+//! - `SkylineR34MfdRedTorque`: torque-load red zone (%, default 100: none. Full throttle at the
+//!   torque peak is 100 by definition, and no alarm).
 //! - `SkylineR34MfdGraph`: what the history page plots: `Boost` (default), `Throttle`, `Torque` or `G`.
 mod hardware;
 mod mfd;
@@ -56,7 +57,7 @@ use fh6_kit::{
     Vec2,
 };
 use hardware::{Part, Sprites};
-use model::{Attesa, AttesaInput, Drive, Held, History, TachScale};
+use model::{Attesa, AttesaInput, Drive, Held, History, RevNeedle, TachScale, TorqueLoad};
 
 /// The zone table as data (cockpit, local 4K px round the anchor).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -227,13 +228,18 @@ impl Default for Options {
             backlight: None,
             face: None,
             red_boost: 1.0,
-            red_torque: 98.0,
+            red_torque: 100.0,
             graph: GraphSource::Boost,
         }
     }
 }
 
 impl Options {
+    /// Where the torque row turns red (0..=1), if the driver set a mark under the full load.
+    fn torque_mark(&self) -> Option<f32> {
+        (self.red_torque < 100.0).then_some(self.red_torque / 100.0)
+    }
+
     /// Reads the options; anything missing or unreadable keeps its default. Never allocates.
     pub(crate) fn from_config(cfg: &AppConfig) -> Self {
         let get = |k: &str| cfg.extra.get(k).and_then(|v| v.as_str()).map(str::trim);
@@ -419,7 +425,7 @@ pub struct SkylineR34Mfd {
     fresh: bool,
     car: i32,
     scale: TachScale,
-    needle: Spring,
+    needle: RevNeedle,
     lamps_lit: usize,
     over: bool,
     strobe: StrobeClock,
@@ -435,7 +441,7 @@ pub struct SkylineR34Mfd {
     mini: Spring,
     rows: [Row; 3],
     held: [Held; 3],
-    torque_peak: f32,
+    load: TorqueLoad,
     history: History,
     history_mark: f32,
     attesa: Attesa,
@@ -494,7 +500,7 @@ impl SkylineR34Mfd {
             fresh: true,
             car: i32::MIN,
             scale: TachScale::for_max(0.0),
-            needle: Spring::new(t.springs.needle, 0.0),
+            needle: RevNeedle::new(t.springs.needle),
             lamps_lit: 0,
             over: false,
             strobe: StrobeClock::default(),
@@ -510,10 +516,10 @@ impl SkylineR34Mfd {
             rows: [
                 row(Some(model::boost_fraction(opts.red_boost))),
                 row(None),
-                row(Some(opts.red_torque / 100.0)),
+                row(opts.torque_mark()),
             ],
             held: [Held::new(0.01, 2.0), Held::new(0.1, 5.0), Held::new(1.0, 1.0)],
-            torque_peak: 0.0,
+            load: TorqueLoad::default(),
             history: History::default(),
             history_mark: model::boost_fraction(opts.red_boost),
             attesa: Attesa::default(),
@@ -538,7 +544,7 @@ impl SkylineR34Mfd {
 
     /// Resets what belongs to one car (a new car, a new build).
     fn reset_car(&mut self) {
-        self.torque_peak = 0.0;
+        self.load = TorqueLoad::default();
         self.ftq_peak = 0.0;
         self.history.clear();
         for r in &mut self.rows {
@@ -622,12 +628,13 @@ impl Cluster for SkylineR34Mfd {
         self.scale = TachScale::for_max(sig.max_rpm);
         self.drive = Drive::from_raw(tel.drivetrain_type);
 
-        // The needle: rpm on the tokens' needle spring with feed-forward.
+        // The needle, under its three rules.
         let rpm = if sig.rpm.is_finite() { sig.rpm.max(0.0) } else { 0.0 };
         if snap {
             self.needle.reset(rpm);
         } else {
-            self.needle.update_tracking(rpm, sig.rpm_rate, dt);
+            let shifted = sig.gear != self.gear;
+            self.needle.update(rpm, sig.rpm_rate, sig.limiter_rpm, shifted, dt);
         }
 
         // The gear: an LCD-style cross-fade from the exact frame it changes.
@@ -666,22 +673,20 @@ impl Cluster for SkylineR34Mfd {
             self.mini.update(mini_target, dt);
         }
 
-        // The MFD rows: boost (×100 kPa), throttle (%) and torque load (% of this car's peak).
+        // The MFD rows: boost (×100 kPa), throttle (%) and torque load (% of this car's most). With
+        // the race off (the OSD's live view) nothing is learned about the car.
         let boost = model::boost_x100kpa(tel.boost_psi);
         let torque = model::engine_torque(tel.power_watts, rpm);
+        let mut seen = self.load;
+        let load = seen.update(torque, sig.throttle);
         if sig.race_on {
-            self.torque_peak = self.torque_peak.max(torque);
+            self.load = seen;
         }
-        let load = if self.torque_peak > 1.0 {
-            (torque / self.torque_peak * 100.0).clamp(0.0, 100.0)
-        } else {
-            0.0
-        };
         let throttle = (sig.throttle * 100.0).clamp(0.0, 100.0);
         let values = [boost, throttle, load];
         let fills = [model::boost_fraction(boost), throttle / 100.0, load / 100.0];
         self.rows[0].mark = Some(model::boost_fraction(self.opts.red_boost));
-        self.rows[2].mark = Some(self.opts.red_torque / 100.0);
+        self.rows[2].mark = self.opts.torque_mark();
         self.history_mark = model::boost_fraction(self.opts.red_boost);
         for (k, row) in self.rows.iter_mut().enumerate() {
             row.target = fills[k];
@@ -693,7 +698,7 @@ impl Cluster for SkylineR34Mfd {
             }
             row.peak = row.peak.max(fills[k]);
             row.over = row.mark.is_some_and(|m| fills[k] > m);
-            row.shown = self.held[k].update(values[k]);
+            row.shown = self.held[k].update(values[k], dt);
         }
 
         // The history page: 30 s of the chosen value, on the boost scale's 0..1 for boost.
@@ -744,7 +749,7 @@ impl Cluster for SkylineR34Mfd {
         if snap {
             self.g_held.reset(mag);
         }
-        self.g_shown = self.g_held.update(mag);
+        self.g_shown = self.g_held.update(mag, dt);
 
         self.light.update(sig.g_lat, dt);
         self.splash.update(dt);
@@ -766,9 +771,11 @@ impl Cluster for SkylineR34Mfd {
         self.splash.running()
             || self.gear_fade.running()
             || self.strobe.running()
-            || !self.needle.settled(self.sig.rpm, 1.0)
+            || !self.needle.settled(self.sig.rpm)
             || !self.mini.settled(self.mini.value(), 1e-4)
             || self.rows.iter().any(|r| !r.bar.settled(r.target, 1e-3))
+            || self.held.iter().any(Held::waits)
+            || self.g_held.waits()
             || !self.g[0].settled(self.g_target[0], 0.002)
             || !self.g[1].settled(self.g_target[1], 0.002)
     }
