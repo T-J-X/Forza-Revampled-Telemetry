@@ -53,6 +53,12 @@ fn finite(v: f32) -> f32 {
     }
 }
 
+/// True while the engine bounces off its limiter: speed and power rest on their peak. A lift ends
+/// that at once, or the figures would lag behind the car.
+fn at_the_cut(sig: &Signals) -> bool {
+    sig.limiter_held && sig.throttle >= 0.5
+}
+
 /// A stack of [`CELLS`] cells. A cell changes only when the value is clearly past its edge.
 #[derive(Debug, Clone)]
 struct Stack(Hysteresis);
@@ -273,7 +279,7 @@ impl Power {
             PowerUnit::Hp => W_PER_HP,
             PowerUnit::Kw => 1000.0,
         };
-        let now = self.now.update(watts / unit, sig.on_limiter, 9999);
+        let now = self.now.update(watts / unit, at_the_cut(sig), 9999);
         self.most = self.most_shown.update(self.peak_w / unit).clamp(0, 9999).max(now);
         self.four_digits = self.best_w / unit >= 999.5;
 
@@ -380,7 +386,7 @@ impl Screens {
     /// dash that comes back from hidden.
     pub(super) fn update(&mut self, sig: &Signals, data: &FH6TelemetryData, dt: f32, snap: bool) {
         let dt = finite(dt).max(0.0);
-        self.speed.update(sig.speed, sig.on_limiter, 999);
+        self.speed.update(sig.speed, at_the_cut(sig), 999);
         self.tyres.update(
             [
                 data.tire_temp_fl,
@@ -610,7 +616,10 @@ mod tests {
         s.update(&sig(), &watts(1_010.0 * W_PER_HP), SEQUENCE_DT, false);
         assert!(s.power.four_digits && s.power.figure() == 1_010);
         s.update(&sig(), &watts(200.0 * W_PER_HP), SEQUENCE_DT, false);
-        assert!(s.power.four_digits, "the figures do not change size when the power drops");
+        assert!(
+            s.power.four_digits,
+            "the figures do not change size when the power drops"
+        );
         let other = Signals {
             car_ordinal: 9,
             ..sig()

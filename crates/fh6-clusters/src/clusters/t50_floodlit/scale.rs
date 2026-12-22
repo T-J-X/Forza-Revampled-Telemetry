@@ -5,7 +5,7 @@
 //! down. The figures stand upright, each pushed out along its own ray until its ink, stroke
 //! included, touches one circle: that is how the real dial sets them, and why a 4 sits closer in
 //! than a 1.
-use fh6_kit::{vec2, Vec2};
+use fh6_kit::{vec2, Rect, Vec2};
 
 /// Where 0 rpm stands: low on the right, so the scale's gap is at 3 o'clock as on the car.
 pub(super) const START: f32 = 137.0;
@@ -208,20 +208,20 @@ fn outline(q: u32) -> impl Iterator<Item = Vec2> + Clone {
     first.iter().map(|p| vec2(p[0], -p[1])).chain(second)
 }
 
-/// The middle of the figure's ink, in em from the pen, y down.
-fn ink_middle(q: u32) -> Vec2 {
-    let (mut lo, mut hi) = (vec2(f32::MAX, f32::MAX), vec2(f32::MIN, f32::MIN));
+/// The box round the figure's ink, in em from the pen, y down.
+fn ink_box(q: u32) -> Rect {
+    let (mut min, mut max) = (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN));
     for p in outline(q) {
-        lo = vec2(lo.x.min(p.x), lo.y.min(p.y));
-        hi = vec2(hi.x.max(p.x), hi.y.max(p.y));
+        min = min.min(p);
+        max = max.max(p);
     }
-    (lo + hi) * 0.5
+    Rect { min, max }
 }
 
 /// Where the pen starts (left end of the baseline) so that the ink of `q` is centred on the ray at
 /// `degrees` and its outermost point lies on the circle `r`.
 fn pen(q: u32, degrees: f32, em: f32, r: f32) -> Vec2 {
-    let (dir, mid) = (ray(degrees), ink_middle(q));
+    let (dir, mid) = (ray(degrees), ink_box(q).center());
     let mut out = r;
     for p in outline(q) {
         let v = (p - mid) * em;
@@ -289,7 +289,7 @@ impl Scale {
     /// Where `rpm` stands, held between the scale's ends.
     pub(super) fn angle(&self, rpm: f32) -> f32 {
         let part = rpm / (self.top.max(1) as f32 * 1000.0);
-        START + SWEEP * if part.is_finite() { part.clamp(0.0, 1.0) } else { 0.0 }
+        START + SWEEP * if part.is_nan() { 0.0 } else { part.clamp(0.0, 1.0) }
     }
 
     /// The circle no figure's ink crosses: the scale's marks begin outside it.
@@ -324,6 +324,18 @@ impl Scale {
         self.figures[..self.count]
             .iter()
             .filter_map(|(q, at)| FIGURES.get(*q as usize).map(|s| (*s, *at)))
+    }
+
+    /// The box round each printed figure's ink, stroke included.
+    pub(super) fn ink(&self) -> impl Iterator<Item = Rect> + '_ {
+        let (em, side) = (self.em(), Vec2::splat(self.stroke() * 0.5));
+        self.figures[..self.count].iter().map(move |(q, at)| {
+            let ink = ink_box(*q);
+            Rect {
+                min: *at + ink.min * em - side,
+                max: *at + ink.max * em + side,
+            }
+        })
     }
 
     /// The angles of the raised blocks: one at each thousand, none where the red zone runs from
@@ -388,6 +400,7 @@ mod tests {
         assert_eq!(s.angle(-10.0), 137.0);
         assert_eq!(s.angle(12_000.0), 408.0);
         assert_eq!(s.angle(f32::NAN), 137.0);
+        assert_eq!(s.angle(f32::INFINITY), 408.0);
     }
 
     #[test]
@@ -410,7 +423,7 @@ mod tests {
             let s = Scale::new(limiter, false);
             for (text, x, y) in board {
                 let (_, pen) = s.figures().find(|(t, _)| t == text).unwrap();
-                let at = pen + ink_middle(text.parse().unwrap()) * s.em();
+                let at = pen + ink_box(text.parse().unwrap()).center() * s.em();
                 assert!((at - vec2(*x, *y)).length() < 0.6, "{limiter} {text}: {at:?}");
             }
         }

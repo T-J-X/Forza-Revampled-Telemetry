@@ -145,7 +145,7 @@ impl Inks {
 }
 
 /// Lays a curve out as points, once, when the dash is made.
-struct Pen {
+pub(super) struct Pen {
     origin: Vec2,
     points: Vec<Vec2>,
 }
@@ -154,20 +154,20 @@ impl Pen {
     /// Points on each curved piece.
     const STEPS: u8 = 5;
 
-    fn at(origin: Vec2, x: f32, y: f32) -> Self {
+    pub(super) fn at(origin: Vec2, x: f32, y: f32) -> Self {
         Self {
             origin,
             points: vec![origin + vec2(x, y)],
         }
     }
 
-    fn line(mut self, x: f32, y: f32) -> Self {
+    pub(super) fn line(mut self, x: f32, y: f32) -> Self {
         self.points.push(self.origin + vec2(x, y));
         self
     }
 
     /// A cubic curve from where the pen stands, by its two handles and its end.
-    fn curve(mut self, a: [f32; 2], b: [f32; 2], end: [f32; 2]) -> Self {
+    pub(super) fn curve(mut self, a: [f32; 2], b: [f32; 2], end: [f32; 2]) -> Self {
         let from = self.points.last().map_or(Vec2::ZERO, |p| *p - self.origin);
         let [a, b, end] = [a, b, end].map(|[x, y]| vec2(x, y));
         for i in 1..=Self::STEPS {
@@ -180,12 +180,17 @@ impl Pen {
     }
 
     /// A curve with one handle.
-    fn bend(self, by: [f32; 2], end: [f32; 2]) -> Self {
+    pub(super) fn bend(self, by: [f32; 2], end: [f32; 2]) -> Self {
         let from = self.points.last().map_or(Vec2::ZERO, |p| *p - self.origin);
         let toward = |p: f32, by: f32| p + (by - p) * 2.0 / 3.0;
         let a = [toward(from.x, by[0]), toward(from.y, by[1])];
         let b = [toward(end[0], by[0]), toward(end[1], by[1])];
         self.curve(a, b, end)
+    }
+
+    /// The curve so far.
+    pub(super) fn points(&self) -> &[Vec2] {
+        &self.points
     }
 }
 
@@ -291,12 +296,7 @@ impl Symbol {
     /// The fuel stack's pump.
     fn pump(at: Vec2) -> Self {
         Self::new(2.0)
-            .open(
-                Pen::at(at, -8.0, 8.0)
-                    .line(-8.0, -8.0)
-                    .line(2.0, -8.0)
-                    .line(2.0, 8.0),
-            )
+            .open(Pen::at(at, -8.0, 8.0).line(-8.0, -8.0).line(2.0, -8.0).line(2.0, 8.0))
             .open(Pen::at(at, -10.0, 8.0).line(4.0, 8.0))
             .closed(
                 Pen::at(at, -5.0, -5.0)
@@ -551,7 +551,11 @@ impl Panels {
     fn pedal(&self, p: &mut Painter<'_>, x: f32, travel: f32, ink: Color) {
         let track = Rect::from_xywh(x, 44.0, 5.0, 150.0);
         p.fill(&Shape::round_rect(track, 2.5), self.inks.track);
-        let travel = if travel.is_finite() { travel.clamp(0.0, 1.0) } else { 0.0 };
+        let travel = if travel.is_finite() {
+            travel.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         let height = track.height() * travel;
         if height > 0.5 {
             let lit = Rect::from_xywh(x, track.max.y - height, track.width(), height);

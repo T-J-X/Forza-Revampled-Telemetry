@@ -8,7 +8,11 @@
 //! - [`Needle`]: a light aluminium hand on a spring. It never reads past the data, rests on the
 //!   peak of a bounce off the limiter, and does not lead for a moment after a gear change.
 //! - [`Held`]: a figure that rests on that same peak, so no digit flickers on the limiter.
-use fh6_kit::{Gear, Hysteresis, Signals, Spring, Strobe, StrobeClock, Tokens};
+//!
+//! On the limiter only the lamp at 12 o'clock follows the cut itself ([`Signals::on_limiter`]).
+//! Everything else follows the shared limiter look ([`Signals::limiter_held`]), which lasts through
+//! the bounce of an engine that drops out of the limiter state eight times a second.
+use fh6_kit::{Gear, Hysteresis, LimiterStyle, Signals, Spring, Strobe, StrobeClock, Tokens};
 
 /// The build-up starts at this share of the shift rpm.
 const BUILD_UP_FROM: f32 = 0.9;
@@ -70,7 +74,7 @@ pub(super) enum Stage {
 }
 
 /// The shift latch: on at the shift rpm, off once the rpm falls the hysteresis under it. The
-/// limiter has its own latch in [`Signals::on_limiter`].
+/// limiter has its own latch and hold in [`Signals::limiter_held`].
 #[derive(Debug, Clone, Copy, Default)]
 pub(super) struct RevLatch {
     shift: bool,
@@ -83,7 +87,7 @@ impl RevLatch {
         let cue = !sig.no_shift_cue && sig.shift_rpm > 1.0;
         let slack = if self.shift { hysteresis_rpm.max(0.0) } else { 0.0 };
         self.shift = cue && sig.rpm >= sig.shift_rpm - slack;
-        if sig.on_limiter {
+        if sig.limiter_held {
             Stage::Limiter
         } else if self.shift {
             Stage::Shift
@@ -146,7 +150,7 @@ pub(super) struct Flood {
 impl Flood {
     /// Advances by `dt`. Light has no inertia, so every lamp takes a rising level at once; a
     /// falling one decays. `snap` takes this frame's state as it is.
-    pub(super) fn update(&mut self, stage: Stage, sig: &Signals, dt: f32, reduced_flash: bool, snap: bool) {
+    pub(super) fn update(&mut self, stage: Stage, sig: &Signals, dt: f32, style: LimiterStyle, snap: bool) {
         // With no decay time every lamp lands on its goal at once.
         let dt = if snap { f32::INFINITY } else { finite(dt).max(0.0) };
         let t = build_up(stage, sig.rpm, sig.shift_rpm);
@@ -166,15 +170,16 @@ impl Flood {
             *shown = lamp(*shown, goal, dt);
             fading |= *shown != goal;
         }
-        self.clock.update(limiter, if snap { 0.0 } else { dt });
-        self.beacon = if !limiter {
-            lamp(self.beacon, 0.0, dt)
-        } else if reduced_flash {
-            Strobe::breath(self.clock.t())
-        } else if Strobe::LIMITER.lit(&self.clock) {
-            1.0
+        // The flashing lamp answers to the cut itself. One that breathes or stands lit holds with
+        // the rest of the limiter look: the engine's bounce would make it flash.
+        let cut = limiter && (sig.on_limiter || style != LimiterStyle::Strobe);
+        self.clock.update(cut, if snap { 0.0 } else { dt });
+        self.beacon = if limiter {
+            Strobe::LIMITER
+                .limiter_light(&self.clock, self.clock.t(), style)
+                .max(DARK_HALF)
         } else {
-            DARK_HALF
+            lamp(self.beacon, 0.0, dt)
         };
         self.fading = fading || (!limiter && self.beacon > 0.0);
     }
@@ -303,8 +308,8 @@ impl Needle {
     }
 }
 
-/// A figure that rests on its highest value while the engine is on the limiter, as the needle
-/// does, and otherwise changes only when the value has moved far enough.
+/// A figure that rests on its highest value while the engine bounces off the limiter, as the
+/// needle does, and otherwise changes only when the value has moved far enough.
 #[derive(Debug, Clone)]
 pub(super) struct Held {
     shown: Hysteresis,
@@ -322,10 +327,10 @@ impl Held {
         }
     }
 
-    /// The figure for `value`, between 0 and `most`.
-    pub(super) fn update(&mut self, value: f32, on_limiter: bool, most: i64) -> i64 {
+    /// The figure for `value`, between 0 and `most`. With `rest` it only climbs.
+    pub(super) fn update(&mut self, value: f32, rest: bool, most: i64) -> i64 {
         let value = finite(value).max(0.0);
-        self.top = if on_limiter { self.top.max(value) } else { value };
+        self.top = if rest { self.top.max(value) } else { value };
         self.figure = self.shown.update(self.top).clamp(0, most);
         self.figure
     }
@@ -346,6 +351,7 @@ mod tests {
     use super::*;
     use crate::review::{self, SEQUENCE_DT};
     use fh6_core::config::AppConfig;
+    use fh6_core::telemetry::FH6TelemetryData;
     use fh6_kit::SignalSmoother;
 
     const RATES: [f32; 3] = [60.0, 120.0, 144.0];
@@ -363,6 +369,7 @@ mod tests {
             limiter_rpm: 8700.0,
             shift_rpm: 8447.0,
             on_limiter: rpm >= 8570.0,
+            limiter_held: rpm >= 8570.0,
             gear: Gear::Forward(gear),
             ..Signals::default()
         }
@@ -417,16 +424,16 @@ mod tests {
         for hz in RATES {
             let dt = 1.0 / hz;
             let mut f = Flood::default();
-            f.update(Stage::Rest, &at(3000.0, 3), dt, false, true);
+            f.update(Stage::Rest, &at(3000.0, 3), dt, LimiterStyle::Strobe, true);
             assert_eq!((f.level, f.red, f.beacon), (LEVEL_REST, 0.0, 0.0));
             assert!(!f.animating());
-            f.update(Stage::Limiter, &at(8690.0, 3), dt, false, false);
+            f.update(Stage::Limiter, &at(8690.0, 3), dt, LimiterStyle::Strobe, false);
             assert_eq!((f.level, f.red, f.beacon, f.ring), (LEVEL_LIMITER, 1.0, 1.0, 1.0));
             assert_eq!(f.amber, [1.0; LAMPS]);
             // The upshift: two frames later (at 60 Hz) about a quarter of the light is left.
             let mut frames = 0;
             while f.animating() {
-                f.update(Stage::Rest, &at(6400.0, 4), dt, false, false);
+                f.update(Stage::Rest, &at(6400.0, 4), dt, LimiterStyle::Strobe, false);
                 frames += 1;
                 if (frames as f32 * dt - 1.0 / 30.0).abs() < 0.5 * dt {
                     assert!((f.red - 0.264).abs() < 0.08, "{hz} Hz: {}", f.red);
@@ -442,10 +449,10 @@ mod tests {
     #[test]
     fn the_shift_is_the_brightest_steady_level_and_flashes_nothing() {
         let mut f = Flood::default();
-        f.update(Stage::Shift, &at(8500.0, 4), SEQUENCE_DT, false, true);
+        f.update(Stage::Shift, &at(8500.0, 4), SEQUENCE_DT, LimiterStyle::Strobe, true);
         let first = f;
         for _ in 0..60 {
-            f.update(Stage::Shift, &at(8480.0, 4), SEQUENCE_DT, false, false);
+            f.update(Stage::Shift, &at(8480.0, 4), SEQUENCE_DT, LimiterStyle::Strobe, false);
             assert_eq!(
                 (f.level, f.amber, f.red, f.beacon),
                 (first.level, first.amber, 0.0, 0.0)
@@ -461,7 +468,7 @@ mod tests {
         let mut f = Flood::default();
         let mut lit = Vec::new();
         for _ in 0..24 {
-            f.update(Stage::Limiter, &at(8690.0, 4), SEQUENCE_DT, false, false);
+            f.update(Stage::Limiter, &at(8690.0, 4), SEQUENCE_DT, LimiterStyle::Strobe, false);
             assert_eq!((f.level, f.red, f.ring), (LEVEL_LIMITER, 1.0, 1.0));
             lit.push(f.beacon == 1.0);
             assert!(f.beacon >= DARK_HALF);
@@ -472,16 +479,59 @@ mod tests {
     }
 
     #[test]
-    fn reduced_flash_breathes_instead() {
-        let mut f = Flood::default();
-        let mut last: Option<f32> = None;
-        for _ in 0..120 {
-            f.update(Stage::Limiter, &at(8690.0, 4), SEQUENCE_DT, true, false);
-            assert!((0.6..=1.0).contains(&f.beacon));
-            if let Some(before) = last {
-                assert!((f.beacon - before).abs() < 0.05);
+    fn the_driver_can_have_a_breath_or_a_steady_lamp_instead() {
+        for (style, least) in [(LimiterStyle::Breath, 0.6), (LimiterStyle::Steady, 1.0)] {
+            let mut f = Flood::default();
+            let mut last: Option<f32> = None;
+            for i in 0..120 {
+                // The engine drops out of the limiter state for 3 frames in every 8.
+                let sig = Signals {
+                    on_limiter: i % 8 < 5,
+                    ..at(8690.0, 4)
+                };
+                f.update(Stage::Limiter, &sig, SEQUENCE_DT, style, false);
+                assert!((least..=1.0).contains(&f.beacon), "{style:?} {i}: {}", f.beacon);
+                if let Some(before) = last {
+                    assert!((f.beacon - before).abs() < 0.05, "{style:?} {i}");
+                }
+                last = Some(f.beacon);
             }
-            last = Some(f.beacon);
+        }
+    }
+
+    /// The gate's own case (REV-LIMITER-SPEC, the note under RL13): the revs fall 3, 5 and 8 %
+    /// under the limiter eight times a second.
+    #[test]
+    fn a_deep_bounce_moves_nothing_but_the_lamp_at_twelve() {
+        let (cfg, t) = (AppConfig::default(), tokens());
+        for hz in RATES {
+            for drop in [0.03, 0.05, 0.08] {
+                let mut s = SignalSmoother::new();
+                let (mut latch, mut f, mut power) = (RevLatch::default(), Flood::default(), Held::new(3.0));
+                let mut off = 0;
+                for i in 0..(2.0 * hz) as u32 {
+                    let low = (i as f32 / hz * 8.0).fract() >= 0.4;
+                    let data = FH6TelemetryData {
+                        is_race_on: 1,
+                        gear: 4,
+                        accel: 255,
+                        engine_max_rpm: 8700.0,
+                        current_engine_rpm: 8690.0 * if low { 1.0 - drop } else { 1.0 },
+                        ..Default::default()
+                    };
+                    let sig = s.update(&data, &cfg, &t, 1.0 / hz);
+                    off += u32::from(!sig.on_limiter);
+                    let stage = latch.update(&sig, t.rev_stages.hysteresis_rpm);
+                    f.update(stage, &sig, 1.0 / hz, LimiterStyle::Strobe, i == 0);
+                    let figure = power.update(if low { 20.0 } else { 490.0 }, sig.limiter_held, 9999);
+                    let at = format!("{hz} Hz, {drop}, frame {i}");
+                    assert_eq!(stage, Stage::Limiter, "{at}");
+                    assert_eq!((f.level, f.red, f.ring), (LEVEL_LIMITER, 1.0, 1.0), "{at}");
+                    assert_eq!((f.amber, figure), ([1.0; LAMPS], 490), "{at}");
+                    assert!(f.beacon >= DARK_HALF, "{at}");
+                }
+                assert!(off > 10, "the test must leave the limiter state, {off}");
+            }
         }
     }
 
@@ -591,7 +641,7 @@ mod tests {
             for dt in [0.0, SEQUENCE_DT, v] {
                 n.update(&sig, dt, false);
                 let stage = latch.update(&sig, v);
-                f.update(stage, &sig, dt, false, false);
+                f.update(stage, &sig, dt, LimiterStyle::Strobe, false);
                 assert!((0..=9999).contains(&held.update(v, true, 9999)));
                 assert!(n.rpm().is_finite());
                 assert!([f.level, f.red, f.ring, f.beacon]
@@ -627,7 +677,7 @@ mod tests {
             let before = n.rpm();
             n.update(&sig, SEQUENCE_DT, i == 0);
             let stage = latch.update(&sig, t.rev_stages.hysteresis_rpm);
-            f.update(stage, &sig, SEQUENCE_DT, false, i == 0);
+            f.update(stage, &sig, SEQUENCE_DT, LimiterStyle::Strobe, i == 0);
             if review::HELD_SHIFT_FRAMES.contains(&i) {
                 assert_eq!(stage, Stage::Shift, "frame {i}");
                 assert!(f.beacon == 0.0 && f.red == 0.0, "frame {i}");

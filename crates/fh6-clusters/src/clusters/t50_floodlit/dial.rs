@@ -1,0 +1,523 @@
+//! Draws what is printed on the dial and what shines on it by itself: the rail, the red zone, the
+//! figures and words, the tyre lamp, the ring that closes round the gear cap, the gear, and the
+//! lamp window at 12 o'clock. Where the figures stand is decided in [`super::scale`], how bright
+//! each light is in [`super::motion`]; here they only get their place and colour, as on board v5
+//! (`gen5.mjs`: `pod`).
+//!
+//! Every coordinate counts from the dial's centre, in local px, y down.
+
+use super::motion::Flood;
+use super::scale::{ray, Scale, START, SWEEP};
+use crate::common::bezel::on_screen;
+use crate::common::face_light::{self, FaceLight};
+use crate::common::hero_gear::HeroGear;
+use fh6_kit::{
+    deg, vec2, Align, Cap, Color, FontId, Painter, Palette, PaletteSource, Rect, Shadow, Shape, TextStyle, TickRing,
+    VAlign, Vec2,
+};
+
+/// Michroma's cap height over its em.
+const CAP: f32 = 0.75;
+/// The outer rail, where every mark ends, and the inner one, where the fine marks begin.
+const RAIL_OUT: f32 = 205.0;
+/// See [`RAIL_OUT`].
+const RAIL_IN: f32 = 196.5;
+/// The half thousands reach in to here, short of the figures.
+const HALF_IN: f32 = 188.0;
+/// The fine marks run over this many thousands at either end of the scale.
+const FINE_K: u32 = 2;
+/// The red zone's black ground, its red (it begins a little further out in the compact dial) and
+/// the limiter's mark: inner and outer radius.
+const RED_GROUND: [f32; 2] = [180.5, 209.5];
+/// See [`RED_GROUND`].
+const RED: [f32; 2] = [185.5, 206.0];
+/// See [`RED_GROUND`].
+const RED_COMPACT: [f32; 2] = [184.0, 206.0];
+/// See [`RED_GROUND`].
+const LIMITER_MARK: [f32; 2] = [183.5, 207.0];
+/// How far the black ground runs past the red at either end (degrees).
+const RED_CLEAR: [f32; 2] = [3.6, 3.8];
+/// The tyre lamp, where the real car keeps its oil lamp.
+const TYRE_LAMP: Vec2 = Vec2::new(0.0, -135.0);
+/// The lamp window at 12 o'clock and the lens in it: inner and outer radius.
+const WINDOW: [f32; 2] = [239.5, 253.5];
+/// See [`WINDOW`].
+const LENS: [f32; 2] = [242.0, 251.0];
+/// The lens's hottest part.
+const CORE: [f32; 2] = [243.5, 249.5];
+
+/// How a dial of one size is laid out.
+#[derive(Debug, Clone, Copy)]
+struct Size {
+    /// The gear cap's radius.
+    cap: f32,
+    /// The gear's cap height, and the middle of it.
+    gear: f32,
+    gear_y: f32,
+    /// Gear 10 is a little smaller so that it stays on the cap, and right of the middle because
+    /// its 0 is round.
+    ten: f32,
+    ten_x: f32,
+    /// Half the lens at 12 o'clock (degrees).
+    lens: f32,
+    /// The halo of the closed ring: its width and level.
+    halo: [f32; 2],
+}
+
+const FULL: Size = Size {
+    cap: 80.0,
+    gear: 110.0,
+    gear_y: 1.0,
+    ten: 0.95,
+    ten_x: 4.0,
+    lens: 4.0,
+    halo: [13.0, 0.35],
+};
+const COMPACT: Size = Size {
+    cap: 106.0,
+    gear: 168.6,
+    gear_y: 1.4,
+    ten: 0.87,
+    ten_x: 6.0,
+    lens: 4.9,
+    halo: [9.0, 0.22],
+};
+
+/// The lamps' light, linear, each led by its strongest channel.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Lamps {
+    /// While driving.
+    pub(super) drive: [f32; 3],
+    /// At the shift point.
+    pub(super) shift: [f32; 3],
+    /// On the limiter.
+    pub(super) limiter: [f32; 3],
+}
+
+impl Lamps {
+    /// The real dial's blue, the shift's amber and the limiter's red.
+    pub(super) const OWN: Self = Self {
+        drive: [0.085, 0.40, 1.0],
+        shift: [1.0, 0.27, 0.03],
+        limiter: [1.0, 0.035, 0.015],
+    };
+
+    /// The dash's own colours, or the driver's when they picked some. The limiter stays red.
+    pub(super) fn of(pal: &Palette) -> Self {
+        let lead = |c: Color, own: [f32; 3]| {
+            let (r, g, b) = c.straight_rgb();
+            let most = r.max(g).max(b);
+            if most > 1e-3 {
+                [r / most, g / most, b / most]
+            } else {
+                own
+            }
+        };
+        match pal.source {
+            PaletteSource::Factory | PaletteSource::Family => Self::OWN,
+            PaletteSource::Custom | PaletteSource::Random(_) => Self {
+                drive: lead(pal.secondary, Self::OWN.drive),
+                shift: lead(pal.primary, Self::OWN.shift),
+                limiter: Self::OWN.limiter,
+            },
+        }
+    }
+}
+
+/// `light` at `level`: strong light pales, to the eye as to a camera.
+pub(super) fn exposed(light: [f32; 3], level: f32) -> Color {
+    let [r, g, b] = light.map(|c| 1.0 - (-level.max(0.0) * c).exp());
+    Color::linear(r, g, b, 1.0)
+}
+
+/// Black that takes a dark ground down to `1 - share` of what it shows.
+pub(super) fn shade(share: f32) -> Color {
+    Color::BLACK.with_alpha(1.0 - on_screen(1.0 - share))
+}
+
+/// `ink` with its light scaled to the relative luminance `level`.
+fn at_level(ink: Color, level: f32) -> Color {
+    ink.intensity(level / ink.luminance().max(1e-3))
+}
+
+/// A band between two radii, over `sweep` degrees from `start` degrees clockwise from 12.
+fn band([inner, outer]: [f32; 2], start: f32, sweep: f32) -> Shape<'static> {
+    Shape::arc(
+        Vec2::ZERO,
+        (inner + outer) * 0.5,
+        outer - inner,
+        deg(start - 90.0),
+        deg(sweep),
+        Cap::Butt,
+    )
+}
+
+/// Text in Michroma, a thin face, with a stroke of `stroke` px laid round its outline.
+#[derive(Debug, Clone, Copy)]
+struct Heavy {
+    style: TextStyle,
+    /// What the kit's own weight cannot reach (px a side).
+    rest: f32,
+}
+
+impl Heavy {
+    /// The kit's heaviest weight adds this much of an em to each side.
+    const REACH: f32 = 1.0 / 32.0;
+
+    fn new(font: FontId, em: f32, stroke: f32, ink: Color) -> Self {
+        let (side, reach) = (stroke * 0.5, em * Self::REACH);
+        Self {
+            style: TextStyle {
+                weight: (side / reach).min(1.0),
+                ..TextStyle::new(font, em * CAP)
+                    .paint(ink)
+                    .align(Align::Left, VAlign::Baseline)
+            },
+            rest: (side - reach).max(0.0),
+        }
+    }
+
+    fn centred(mut self, tracking: f32) -> Self {
+        self.style.align = Align::Center;
+        self.style.tracking = tracking;
+        self
+    }
+
+    fn draw(&self, p: &mut Painter<'_>, pen: Vec2, text: &str) {
+        // Under a tenth of a px a side nobody sees.
+        if self.rest < 0.1 {
+            p.text(pen, text, &self.style);
+            return;
+        }
+        for d in [vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0)] {
+            p.text(pen + d * self.rest, text, &self.style);
+        }
+    }
+}
+
+/// The print's inks at the Face light the driver chose.
+#[derive(Debug, Clone, Copy)]
+struct Inks {
+    /// Figures and words.
+    print: Color,
+    /// The rail's outer line, its inner line, the half thousands and the fine marks, each lit by
+    /// the drive's light and by the shift's.
+    rail: [[Color; 2]; 4],
+}
+
+impl Inks {
+    fn new(light: FaceLight) -> Self {
+        let level = |ink: Color| at_level(ink, face_light::print(light, ink.luminance()));
+        let [cool, warm] = [0xBC_D3E8, 0xF2_D8C6].map(Color::rgb_u32);
+        // The light on the rail turns warm; how bright it is never changes with the revs.
+        let warm = at_level(warm, cool.luminance());
+        let rail = [0.85, 0.75, 0.90, 0.70].map(|share| [cool, warm].map(|ink| level(ink.intensity(on_screen(share)))));
+        Self {
+            print: level(Color::rgb_u32(0xC6_D0DA)),
+            rail,
+        }
+    }
+}
+
+/// The dial's print and lights.
+#[derive(Debug, Clone)]
+pub(super) struct Dial {
+    /// Michroma.
+    font: FontId,
+    compact: bool,
+    light: FaceLight,
+    inks: Inks,
+}
+
+impl Dial {
+    /// `font` is Michroma.
+    pub(super) fn new(font: FontId, compact: bool) -> Self {
+        Self {
+            font,
+            compact,
+            light: FaceLight::Real,
+            inks: Inks::new(FaceLight::Real),
+        }
+    }
+
+    /// The driver's Face light.
+    pub(super) fn set_light(&mut self, light: FaceLight) {
+        if light != self.light {
+            self.light = light;
+            self.inks = Inks::new(light);
+        }
+    }
+
+    fn size(&self) -> &'static Size {
+        if self.compact {
+            &COMPACT
+        } else {
+            &FULL
+        }
+    }
+
+    /// The gear cap's radius.
+    pub(super) fn cap(&self) -> f32 {
+        self.size().cap
+    }
+
+    /// The scale: the rail and its marks, the red zone from `red[0]` to `red[1]` rpm when the car
+    /// has one, the figures and the words.
+    pub(super) fn print(&self, p: &mut Painter<'_>, scale: &Scale, red: Option<[f32; 2]>, light: &Flood) {
+        self.rail(p, scale, light.ring);
+        if let Some(rpm) = red {
+            self.red_zone(p, rpm.map(|r| scale.angle(r)), light.red);
+        }
+        for ink in scale.ink() {
+            p.shadow(&Shape::round_rect(ink, 6.0), Shadow::new(Vec2::ZERO, 2.5, shade(0.55)));
+        }
+        let figure = Heavy::new(self.font, scale.em(), scale.stroke(), self.inks.print);
+        for (text, pen) in scale.figures() {
+            figure.draw(p, pen, text);
+        }
+        if self.compact {
+            return;
+        }
+        let word =
+            |em: f32, stroke: f32, tracking: f32| Heavy::new(self.font, em, stroke, self.inks.print).centred(tracking);
+        let small = word(15.5, 1.1, 0.0);
+        small.draw(p, vec2(0.0, -107.5), "TYRE");
+        small.draw(p, vec2(0.0, -90.5), "TEMP");
+        word(26.0, 2.0, 0.115).draw(p, vec2(-1.5, 116.0), "RPM");
+        word(16.5, 1.1, 0.0).draw(p, vec2(0.0, 136.0), "x1000");
+    }
+
+    fn rail(&self, p: &mut Painter<'_>, scale: &Scale, warm: f32) {
+        let [outer, inner, half, fine] = self.inks.rail.map(|[cool, amber]| cool.lerp(amber, warm));
+        let line = |r: f32, w: f32| Shape::arc(Vec2::ZERO, r, w, deg(START - 90.0), deg(SWEEP), Cap::Butt);
+        let marks = |from: u32, thousands: u32, each: u32, reach: f32, w: f32| {
+            let [a, b] = [from, from + thousands].map(|k| scale.angle(k as f32 * 1000.0));
+            Shape::Ticks(
+                TickRing::new(Vec2::ZERO, RAIL_OUT, deg(a - 90.0), deg(b - a), thousands * each + 1)
+                    .minor(RAIL_OUT - reach, w),
+            )
+        };
+        let top = scale.top();
+        if self.compact {
+            p.fill(&line(RAIL_OUT, 2.8), outer);
+            p.fill(&marks(0, top, 2, HALF_IN, 3.0), half);
+            return;
+        }
+        p.fill(&line(RAIL_OUT, 1.3), outer);
+        p.fill(&line(RAIL_IN, 1.1), inner);
+        if top <= 2 * FINE_K {
+            p.fill(&marks(0, top, 10, RAIL_IN, 1.0), fine);
+        } else {
+            p.fill(&marks(0, FINE_K, 10, RAIL_IN, 1.0), fine);
+            p.fill(&marks(top - FINE_K, FINE_K, 10, RAIL_IN, 1.0), fine);
+        }
+        p.fill(&marks(0, top, 2, HALF_IN, 1.5), half);
+    }
+
+    /// The rail's own squares filled with red from the live shift point to the live limiter, and
+    /// lit up while the engine is on it.
+    fn red_zone(&self, p: &mut Painter<'_>, [from, to]: [f32; 2], lit: f32) {
+        let [before, after] = RED_CLEAR;
+        p.fill(
+            &band(RED_GROUND, from - before, to - from + before + after),
+            Color::rgb_u32(0x03_0303),
+        );
+        // Printed red keeps under the house level for light that never moves.
+        let printed = Color::rgb_u32(0xDC_4235);
+        let red = printed.lerp(Color::rgb_u32(0xFF_6350), lit);
+        let reach = if self.compact { RED_COMPACT } else { RED };
+        p.fill(&band(reach, from - 0.3, to - from + 0.3), red);
+        let end = ray(to);
+        p.fill(
+            &Shape::line(end * LIMITER_MARK[0], end * LIMITER_MARK[1], 2.4),
+            self.inks.print,
+        );
+    }
+
+    /// The tyre lamp: lit while the tyres are cold.
+    pub(super) fn tyre_lamp(&self, p: &mut Painter<'_>, lit: bool) {
+        if self.compact {
+            return;
+        }
+        let at = TYRE_LAMP;
+        if lit {
+            p.shadow(
+                &Shape::circle(at, 15.0),
+                Shadow::new(Vec2::ZERO, 5.0, Color::rgb_u32(0xFF_6A2A).with_alpha(on_screen(0.35))),
+            );
+        }
+        p.fill(&Shape::circle(at, 9.4), Color::rgb_u32(0x05_070A));
+        p.fill(
+            &Shape::circle(at, 7.4),
+            Color::rgb_u32(if lit { 0xFF_5A1E } else { 0x33_231C }),
+        );
+        let (glint, r, ink) = if lit {
+            (vec2(-1.5, -2.0), 3.2, 0xFF_E2C4)
+        } else {
+            (vec2(-2.2, -2.4), 1.9, 0x7D_6B61)
+        };
+        p.fill(&Shape::circle(at + glint, r), Color::rgb_u32(ink));
+    }
+
+    /// The ring round the gear cap: it closes clockwise from 12 o'clock through the build-up and
+    /// is shut from the shift point on.
+    pub(super) fn ring(&self, p: &mut Painter<'_>, light: &Flood, lamps: &Lamps) {
+        let r = self.cap() + 5.0;
+        let closed = light.ring;
+        if closed <= 0.0 {
+            return;
+        }
+        let ink = exposed(lamps.shift, 2.0).lerp(exposed(lamps.limiter, 2.4), light.red);
+        if closed < 1.0 {
+            let sweep = (359.5 * closed).max(2.0);
+            p.fill(&Shape::arc(Vec2::ZERO, r, 4.5, deg(-90.0), deg(sweep), Cap::Round), ink);
+            return;
+        }
+        let [width, level] = self.size().halo;
+        p.shadow(
+            &Shape::ring(Vec2::ZERO, r, width),
+            Shadow::new(Vec2::ZERO, 5.0, ink.with_alpha(on_screen(level))),
+        );
+        p.fill(&Shape::ring(Vec2::ZERO, r, 6.0), ink);
+    }
+
+    /// The gear on its cap. `own` is false when the driver picked another face, whose figures can
+    /// be wider than the cap.
+    pub(super) fn gear(&self, p: &mut Painter<'_>, gear: &HeroGear, font: FontId, own: bool, ink: Color) {
+        let size = self.size();
+        let text = gear.gear().label();
+        let two = text.len() > 1;
+        let (k, x) = match (own, two) {
+            (true, false) => (1.0, 0.0),
+            (true, true) => (size.ten, size.ten_x),
+            (false, _) => {
+                let half = p.measure(text, &TextStyle::new(font, size.gear)).width * 0.5;
+                let corner = vec2(half, size.gear * 0.5).length();
+                (((size.cap - 7.0) / corner.max(1.0)).min(1.0), 0.0)
+            }
+        };
+        let (at, cap) = (vec2(x, size.gear_y), size.gear * k);
+        let edge = 2.0 * size.cap;
+        p.scoped(|p| {
+            // A new gear rolls in; it never leaves the cap.
+            p.clip(Rect::from_center_size(Vec2::ZERO, vec2(edge, edge)), size.cap);
+            for i in 1..=3 {
+                let d = vec2(1.0, 2.0) * i as f32;
+                gear.draw_with(p, at + d, font, cap, Color::BLACK.with_alpha(0.49));
+            }
+            gear.draw_with(p, at, font, cap, ink);
+        });
+    }
+
+    /// The lamp window at 12 o'clock, the only part that ever flashes. `lit` runs from 0, dark,
+    /// to 1, white-hot.
+    pub(super) fn window(&self, p: &mut Painter<'_>, lit: f32) {
+        let half = self.size().lens;
+        let part = |r: [f32; 2], half: f32| band(r, -half, 2.0 * half);
+        p.fill(
+            &part([WINDOW[0] - 0.5, WINDOW[1] + 0.5], half + 1.0),
+            Color::rgb_u32(0x6B_7580),
+        );
+        p.fill(
+            &part([WINDOW[0] + 0.5, WINDOW[1] - 0.5], half + 0.8),
+            Color::rgb_u32(0x02_0303),
+        );
+        let dark = Color::rgb_u32(0x15_181C);
+        p.fill(&part(LENS, half), dark.lerp(Color::rgb_u32(0xFF_F6E8), lit));
+        if lit > 0.5 {
+            p.shadow(
+                &part(CORE, half - 1.0),
+                Shadow::new(Vec2::ZERO, 1.0, Color::WHITE.with_alpha(lit)),
+            );
+        } else if lit <= 0.0 {
+            // The unlit lens catches the room.
+            p.fill(
+                &Shape::arc(Vec2::ZERO, 250.0, 1.0, deg(-93.4), deg(4.6), Cap::Butt),
+                Color::rgb_u32(0x5C_636A),
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fh6_kit::{FontRole, Fonts, Tokens};
+
+    #[test]
+    fn printed_light_keeps_one_level_whatever_the_revs() {
+        for light in FaceLight::ALL {
+            let inks = Inks::new(light);
+            for [cool, warm] in inks.rail {
+                assert!((cool.luminance() - warm.luminance()).abs() < 1e-3, "{light:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn print_has_the_levels_lead_design_ruled() {
+        let level = |light| Inks::new(light).print.luminance();
+        assert!((level(FaceLight::Real) - 0.62).abs() < 0.005);
+        assert!((level(FaceLight::Dim) - 0.35).abs() < 0.005);
+        assert!((level(FaceLight::Dark) - 0.195).abs() < 0.001);
+        for [cool, _] in Inks::new(FaceLight::Dark).rail {
+            assert!(cool.luminance() <= 0.196, "every mark keeps the house cap");
+        }
+    }
+
+    #[test]
+    fn printed_red_keeps_under_the_house_level_and_lights_up_on_the_limiter() {
+        assert!(Color::rgb_u32(0xDC_4235).luminance() < 0.2, "RL18");
+        assert!(Color::rgb_u32(0xFF_6350).luminance() > 0.3);
+    }
+
+    #[test]
+    fn the_lamps_take_the_drivers_colours_but_the_limiter_stays_red() {
+        let tokens = Tokens::default();
+        let own = Palette::family(&tokens, "t50Floodlit");
+        assert_eq!(Lamps::of(&own), Lamps::OWN);
+        let green = Color::rgb_u32(0x20_FF40);
+        let mine = Lamps::of(&Palette::custom(&tokens, green, Color::WHITE, Color::WHITE, None));
+        assert_eq!(mine.shift[1], 1.0, "led by its strongest channel");
+        assert_eq!(mine.limiter, Lamps::OWN.limiter);
+    }
+
+    #[test]
+    fn strong_light_pales() {
+        // The board's ring: #EFAD44.
+        let [r, g, b, _] = exposed(Lamps::OWN.shift, 2.0).to_srgb8();
+        for (got, want) in [(r, 0xEF_u8), (g, 0xAD), (b, 0x44)] {
+            assert!(got.abs_diff(want) <= 2, "{r:02X}{g:02X}{b:02X}");
+        }
+        assert_eq!(exposed(Lamps::OWN.drive, 0.0).luminance(), 0.0);
+    }
+
+    #[test]
+    fn a_heavy_face_is_as_heavy_as_the_boards() {
+        let font = Fonts::new().unwrap().role(FontRole::Wide);
+        // The three sizes of the scale: em and stroke, and what is left for the extra strikes.
+        for (em, stroke, rest) in [(34.72, 1.9, 0.0), (28.47, 3.1, 0.66), (60.0, 7.2, 1.725)] {
+            let h = Heavy::new(font, em, stroke, Color::WHITE);
+            let side = h.style.weight * em / 32.0 + h.rest;
+            assert!((side - stroke * 0.5).abs() < 1e-3, "{em}: {side}");
+            assert!((h.rest - rest).abs() < 0.01, "{em}: {}", h.rest);
+        }
+    }
+
+    #[test]
+    fn the_flashing_lamp_stays_under_42_px() {
+        for (size, scale) in [(FULL, 1.0), (COMPACT, 0.9)] {
+            let across = 2.0 * WINDOW[1] * size.lens.to_radians().sin() * scale;
+            assert!(across <= 42.0, "{across}");
+        }
+    }
+
+    #[test]
+    fn the_gear_and_its_ring_stay_clear_of_the_figures() {
+        // The nearest a figure comes to the centre: scale.rs, full and compact.
+        for (size, nearest) in [(FULL, 123.0), (COMPACT, 114.0)] {
+            assert!(size.cap + 5.0 + 3.0 <= nearest, "{size:?}");
+            assert!(size.gear * 0.5 + size.gear_y < size.cap - 7.0);
+        }
+    }
+}
