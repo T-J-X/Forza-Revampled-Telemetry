@@ -356,7 +356,8 @@ const RING_USE: &str = "drawn over each dial's face at its centre, and dimmed as
 /// How the cluster draws a dial face.
 const FACE_USE: &str = "the ground of the dial, under the live hairlines, ticks, numerals, needle and figures";
 /// How the cluster draws the page's picture.
-const PAGE_USE: &str = "the ground of the open centre page, under the dials and its live menu or trip figures";
+const PAGE_USE: &str =
+    "the ground of the open centre page, under the dials and its live menu or trip figures (dithered after its fade)";
 
 /// Builds the landscape and the pictures made from it, then the ring, measures every runtime file
 /// against its [`Level`], and writes the runtime files, the cluster's ledger and the previews.
@@ -992,7 +993,7 @@ fn pictures(land: &Img) -> Vec<Picture> {
             master: page_plate(land),
             dither: dither_faded,
             what: format!(
-                "the landscape between the dials, open and soft at its ends, dithered after its fade; local x {x0}..{x1}, y {y0}..{y1}",
+                "the landscape between the dials, open and soft at its ends; local x {x0}..{x1}, y {y0}..{y1}",
                 x0 = PAGE[0],
                 x1 = PAGE[0] + PAGE[2],
                 y0 = PAGE[1],
