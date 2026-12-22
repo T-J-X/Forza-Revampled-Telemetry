@@ -367,3 +367,14 @@ Walked line by line on the final tree (HEAD 9afae78 plus this thread's changes, 
 - Hold every readout's digits with `fh6_kit::Hysteresis`, and keep labels, units and logos under the 20% static cap by their light, not their alpha (`static_ink` in `mod.rs` is a pattern to copy). Probe the render: an ink at 22% alpha with nothing under it shows at 3%.
 - Pass `ShiftLights::update` the time since the shift point (the pilot's `Strip` keeps that clock), or the strip can go dark at the moment to shift.
 - Stopping a background GPU job on this PC leaves its child processes rendering; end every one of them before you release `gpu.lock` (this thread overlapped Phase B's lock for about two minutes that way). Build `asset-forge` from the current `main` before a cloud run.
+
+## Car-aware revs adoption (2026-12-15)
+
+Branch `claude/revs-adopt-11` (the coordinator, relaying TJX's order: the shipped dashes adopt car-aware revs, merged at 8cf4f0a3). The dash's marks now follow `Signals::shift_rpm`, `limiter_rpm`, `on_limiter`, `top_gear` and `no_shift_cue` (the rev-limiter spec, `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`); the form is unchanged (the golden rule: no device the reference lacks).
+
+- The cabochon strip: whole in the shift colour, steady, from `sig.shift_rpm` (120 rpm release), the strobe only on `sig.on_limiter` (its clock starts at the limiter), no shift light under `no_shift_cue`; the rod's scale, its spring and its graduations run to `limiter_rpm`; the bead's heat and the gear's pulse key on the limiter itself. Test `the_strobe_starts_on_at_the_shift_point` became `the_shift_is_steady_and_the_strobe_starts_on_at_the_limiter`.
+- Form unchanged. Goldens: none rewritten (lavapipe check passes; the changes are at noise level).
+- Owed (spec 6.x form items, not done): the one-rod form.
+- Shared code in the same pass (commit 374b7f35 and the fmt pass after it): a learned or limiter-only shift point is capped at `0.985 x limiter - 120 rpm` (`fh6_kit::auto_shift_cap`), so a steady shift state always comes before the limiter state; a profile or OSD Manual shift point keeps the driver's number (0.985 clamp only), and the 0.97 fallback is unchanged. `ShiftLights::update_split` shows no stage and no shift lamp under `Signals::no_shift_cue` (RL17) but still strobes on the limiter; `LimiterCue` is not gated by it (the limiter still shows).
+- Owed, not done in this pass: the Penpot before/after board (step 2 of the Project Lead's order) and Lead · Design's R0 on the adopted dash; the six-lead review panel did not run on this change. PorscheAnalog's adoption belongs to its rework branch `claude/rework-porsche_analog`.
+- The telemetry matrix row is unchanged: the gate probes packet inputs, and the dash reads the same ones (`limiter_rpm`, `shift_rpm` and `on_limiter` come from `max_rpm`, `rpm`, the car's profile and what was learned); `dash_gates` is green.
