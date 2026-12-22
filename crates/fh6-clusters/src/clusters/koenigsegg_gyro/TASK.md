@@ -5,22 +5,22 @@
 - Stage: plates
 - **Board v5 final is the board to build,** both parts with R0 by Lead · Design on 2026-12-22: v5b for the full layout (06:51 UTC, in place of v4; it is v5 with the recess open) and v5c for tight binnacles (08:26 UTC). The three changes of the second answer are in it: on the limiter the ring's lit cells at 0.50, the band's rim still, true black ground in the compact layout. It is on the Penpot page since 09:47 UTC. Answers and conditions: `D:\FH6\dashes\koenigsegg_gyro\boards\v5_review_orch-reviewers\FINDINGS.md` and `D:\FH6\dashes\koenigsegg_gyro\boards\v5c_review_orch-reviewers\FINDINGS.md`.
 - Measured on board v5 at 960x540, over seven states: gear at least 11.4:1, speed 5.6:1, rpm 4.6:1, printed scale 3.0:1.
-- **On the glass everything is in code,** for both layouts: `motion.rs` (all movement), `geom.rs` (the geometry) and `screen.rs`. Against the board at most 0.81% of the pixels differ in the full layout and 0.36% in the compact one. `draw_compact` waits for the host's flag (`layout.compact`, PR 130).
-- **The metal is being rendered again.** `hardware.rs` still draws board v3's and is replaced whole after stage 4. The recipe holds the four sprites of v5b, the G-meter's rim and pendulum measured off photo 02 at five times its size. Since look test 5 (13:04 UTC) the frame's light is measured off photo 03 face by face, and the G-meter's lime face is a satin dome that is brightest at its upper left, as on photo 02.
-- **The frame is real chrome** (Lead · Design, 2026-12-22 12:35 UTC): the ring's metal, exposure lowered, the crown dark, one long soft light on each flank. The first Blender look (14:08 UTC) holds for the G-meter and the ring; the frame is changed once more: points all along the lip, finer slats in the windows, brighter flanks, and the lamps over the carbon out of the corners' sight.
-- **The carbon tile is made again** (2026-12-22 14:06 UTC, seed 52011, a new weave in the recipe) with the mended seam pass. `asset-forge tile-vet` says sound; its base and the master show the same fibres. The stricter `check.py tile` still says no twice, for the weave itself: its rows end on the tile's edge, and it repeats by design.
+- **On the glass everything is in code,** for both layouts: `motion.rs` (all movement), `geom.rs` (the geometry) and `screen.rs`. Against the board at most 0.81% of the pixels differ in the full layout and 0.36% in the compact one. The dash draws the compact one when the host sets `layout.compact` (on `main` since 2026-12-22); the host does that once the dash has its row in `binnacle.rs`.
+- **The metal's four sprites are rendered** (`frame`, `ring`, `meter`, `pendulum`; masters on D:). The code does not draw them yet: `hardware.rs` still draws board v3's metal and is replaced whole after stage 4. The G-meter's rim and pendulum are measured off photo 02 at five times its size, the frame's light off photo 03 face by face.
+- **The frame is real chrome** (Lead · Design, 2026-12-22 12:35 UTC): the ring's metal, exposure lowered, the crown dark, one long soft light on each flank. Since then, each measured against photo 03: the crown fades towards the lip, the lip's two lines swell and break, single tows of the gloss carbon flash beside black ones, and the bar's right end fades into the dark.
+- **The carbon tile has its PASS** (seed 52011, Tools · Asset check, 2026-12-22 15:13 UTC; the no of `check.py tile` is a false alarm, for the weave itself). Asset check holds the frame's row on the carbon's light: gloss flashes, matte does not.
 - The frames and plates with the carbon on the hub (2026-12-16, in the worktree, not committed) are out of date: v5b has no carbon hub.
 - **Face light** came from this chat and is on `main` since 81325db3.
 - `HANDOVER.md` is drafted: what the code and the boards prove is answered, the rest says open.
-- GitHub's check is green on `43a7a05c` (five of five, 2026-12-22 14:43 UTC).
+- GitHub's check is green on `2d5cad5d` (run 51091873040, 2026-12-22); the commits after it carry the plates and the switch to the compact layout.
 - Not run yet: the direction check, the GPU time of the new sprites, goldens, the live bench.
 - Needs: the 3070, then Asset check and Lead · Design, then goldens, then a panel seat.
 
 ## Next action
 
-1. The last look at the plates at 1:1 beside photos 02 and 03, on all three lights.
-2. Two rows in Asset check's inbox: the plates with FG1 to FG12 and the printed pre-check, and the carbon tile with its 1024 px base. The evidence lies in `D:\FH6\dashes\koenigsegg_gyro\renders\stage4_2026-12-22\`.
-3. Stage 4 from Lead · Design on the same photo sheet, then the new `hardware.rs`.
+1. File the four plates in Asset check's inbox: FG1 to FG12, the printed pre-check, and the sheets in `D:\FH6\dashes\koenigsegg_gyro\renders\stage4_2026-12-22\`.
+2. Stage 4 from Lead · Design on the same photo sheets.
+3. The new `hardware.rs`, then the first look on three cars.
 
 ## Left, in order
 
@@ -40,9 +40,9 @@ Done when: one row in Asset check's inbox carries every master with its FG1 to F
 
 ### 3. The housing and the compact box, seen by Scrim & dash fit
 Lane: a review
-Both got their yes on 2026-12-22 14:03 UTC. The frame may lean by up to 4 degrees in the opening because it stands on black glass and not in a case cut to its outline: the dash's row in `binnacle.rs` is `pane(rect(..), least scale).or_compact(pane(..))`, never `cased(..)`. The full box is the same width left and right of the anchor and holds both stops and the G-meter: about x -608 to 608, y -315 to 240. The least scale of the full layout is measured here with `visual-review glance` (gear 7:1, live figures 4.5:1). `RESEARCH.md` section 11 describes the housing.
+Both got their yes on 2026-12-22 14:03 UTC. The frame may lean by up to 4 degrees in the opening because it stands on black glass and not in a case cut to its outline: the dash's row in `binnacle.rs` is `pane(rect(..), least scale).or_compact(pane(..))`, never `cased(..)`. The full box is the same width left and right of the anchor and holds both stops and the G-meter: about x -608 to 608, y -315 to 240. The least scales are measured (15:48 UTC, `visual-review glance`, seven states, each figure on its own ground): full 0.82, compact 0.42; `D:\FH6\dashes\koenigsegg_gyro\renders\least_scale_2026-12-22.txt`. Both are looked at again on the first render. `RESEARCH.md` section 11 describes the housing.
 Done when: Orchestrator · Scrim & dash fit says yes to the housing, with the frame at -4 and at +4 degrees in the picture, and to the compact box.
-- Done: yes; the row itself goes in with the metal part of the code, after PR 130
+- Done: yes; the row itself goes in with the goldens, because its test reads them (`docs/design/SCRIM_FIT.md` 2c, "A new dash")
 
 ### 4. Port both boards
 Lane: GitHub's check

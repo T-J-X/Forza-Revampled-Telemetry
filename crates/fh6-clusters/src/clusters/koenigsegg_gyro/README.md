@@ -6,7 +6,7 @@ Status: **in build** (2026-12-22): the Jesko SmartCluster recreation of board v5
 
 ## Files this dash owns
 - `crates/fh6-clusters/src/clusters/koenigsegg_gyro/`: the code below, `spec.md` (the catalog's brief), this README, and the dash's own rule pages.
-  - `mod.rs`: the `Cluster` impl, `make`, `draw_compact`, and the zone table of the full layout
+  - `mod.rs`: the `Cluster` impl, `make`, the choice between the two layouts, and the zone table of the full one
   - `geom.rs`: where everything stands, one table per layout, taken from the boards' generators
   - `motion.rs`: everything that moves or lights, one value per part (motion plan in [SKILLS.md](SKILLS.md))
   - `screen.rs`: what stands on the glass, for both layouts, and the colours at the board's levels

@@ -114,7 +114,15 @@ impl Bench {
     fn both(&mut self, dash: &KoenigseggGyro) -> [(Rect, u64); 2] {
         [
             self.record(vec2(1920.0, 1835.0), |p, layout| dash.draw(p, layout)),
-            self.record(vec2(1920.0, 1080.0), |p, _| dash.draw_compact(p)),
+            self.record(vec2(1920.0, 1080.0), |p, layout| {
+                dash.draw(
+                    p,
+                    &Layout {
+                        compact: true,
+                        ..*layout
+                    },
+                );
+            }),
         ]
     }
 }

@@ -22,8 +22,9 @@
 //! | Logo | the car's logo or the driver's name on its panel | 216 × 40 at (0, +53) | 5 |
 //! | Frame | turns 4° × tanh(steer / 40), and the glass's surround with it | round the glass, 640 × 384 | 5 |
 //!
-//! [`KoenigseggGyro::draw_compact`] draws the same frame for a car's own instrument opening
-//! (`geom::COMPACT`, 1200 × 540): 1.37 times larger, no metal, and only what still reads at that size.
+//! Where the host sets the dash into an opening too small for that ([`Layout::compact`]), it draws the
+//! same frame in `geom::COMPACT` (1200 × 540): 1.37 times larger, no metal, and only what still reads at
+//! that size.
 //!
 //! Signature moments: the frame turns while the core holds level (the Jesko's gyroscope); at the
 //! shift point both lime arrows stand solid and the chevrons under the gear light; on the limiter
@@ -117,12 +118,6 @@ impl KoenigseggGyro {
             light: VirtualLight::new(t),
         }
     }
-
-    /// Draws the compact layout, for a car's own instrument opening: 1200 × 540 px round the anchor.
-    /// The host asks for it where the full layout would be too small to read.
-    pub fn draw_compact(&self, p: &mut Painter<'_>) {
-        self.draw_screen(p, &geom::COMPACT);
-    }
 }
 
 impl Cluster for KoenigseggGyro {
@@ -157,8 +152,13 @@ impl Cluster for KoenigseggGyro {
         self.light.update(sig.g_lat, dt);
     }
 
-    /// The full layout: the car's screen in its frame, with the G-meter.
+    /// The full layout: the car's screen in its frame, with the G-meter. The compact one is the face of
+    /// the screen alone, 1200 × 540 px round the anchor.
     fn draw(&self, p: &mut Painter<'_>, layout: &Layout) {
+        if layout.compact {
+            self.draw_screen(p, &geom::COMPACT);
+            return;
+        }
         let g = &geom::FULL;
         let (scale, pivot) = g.place(layout);
         p.scoped(|p| {

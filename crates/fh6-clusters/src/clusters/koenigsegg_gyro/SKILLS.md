@@ -8,7 +8,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 |---|---|---|
 | Twill | `comfyui-hero-textures`, `film-grade-hardware` | The first master of seed 52011 was damaged by our own seam pass. It is made again from a new computed weave, in which every tow has its own tone and fibre; 8 px tows |
 | Recess, frame, lip, ring, glass, G-meter | `film-grade-hardware` (FG1 to FG12), `blender-hero-assets` | The table below; the bar is `03-black-titanium-G04621.png` beside photos 02 and 03 |
-| Compact layout | `automotive-hardware-parity`, `fh6-hmi-design-rules` | Board v5c has R0. In code (`geom::COMPACT`, `draw_compact`): the display at 1.37 times without its frame, the chevrons beside the gear. It waits for the host's `layout.compact` (PR 130) |
+| Compact layout | `automotive-hardware-parity`, `fh6-hmi-design-rules` | Board v5c has R0. In code (`geom::COMPACT`): the display at 1.37 times without its frame, the chevrons beside the gear. `draw` takes it when the host sets `layout.compact`, and the host does so once the dash has its row in `binnacle.rs` |
 | Movers and their tests | `instrument-motion` (IM1 and up), `rust-testing` | One file with no `Painter`, tested at 60, 120 and 144 Hz |
 | Direction check | `fh6-visual-review`, the cold reviewer, `design:design-critique` | Against the freeze list for v5b, in both orders |
 | Verify | `instrument-motion`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | A steering sweep from lock to lock, a held limiter, the live bench |

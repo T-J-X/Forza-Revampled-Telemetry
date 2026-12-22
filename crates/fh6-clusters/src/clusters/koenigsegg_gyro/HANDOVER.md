@@ -49,7 +49,7 @@ Page `07 · KoenigseggGyro` (`aafb1b1d-d2ca-802d-8009-07f32968a772`), board v5 f
 
 ## Checklist so far (the closing review itself comes after stage 4)
 
-Run 51051646540 is GitHub's green check on 81401744 (lint, test-dashes, test-rest, forge, tools). Tests without a path are in this dash's `motion.rs`, `geom.rs` or `tests.rs`.
+Run 51091873040 is GitHub's green check on 2d5cad5d (lint, test-dashes, test-rest, forge, tools). Tests without a path are in this dash's `motion.rs`, `geom.rs` or `tests.rs`.
 
 **A. Hard rules**
 
@@ -65,7 +65,7 @@ Run 51051646540 is GitHub's green check on 81401744 (lint, test-dashes, test-res
 10. Open: checked once more on the last head.
 11. Yes. Nothing was copied to the game.
 12. Yes. No new dependency.
-13. Yes on 81401744 (run 51051646540); again on the last head.
+13. Yes on 2d5cad5d (run 51091873040); again on the last head.
 
 **B. Rendering laws**
 
@@ -149,7 +149,8 @@ Open. They are answered on the new plates and the first render with them.
 
 ## Verification output
 
-- GitHub, 81401744, run 51051646540: `forge`, `test-rest`, `test-dashes`, `lint`, `tools` all success. This dash's 40 unit tests in `test-dashes` and 11 in `test-rest` are all `ok`; `dash_gates`: "17 passed; 0 failed".
+- GitHub, 2d5cad5d, run 51091873040: `forge`, `test-rest`, `test-dashes`, `lint`, `tools` all success. This dash's 42 tests in `test-dashes` and 18 in `test-rest` (the recipe's among them) are all `ok`; `dash_gates`: "19 passed; 0 failed".
+- Least scale in a binnacle, on the code's own pictures: full 0.82, compact 0.42 (gear 7:1, live figures 4.5:1, each on its own ground; `D:\FH6\dashes\koenigsegg_gyro\renders\least_scale_2026-12-22.txt`).
 - The code against the boards, drawn as SVG at 4K: 0.09 to 0.81 % of the pixels of the full layout and 0.16 to 0.36 % of the compact one differ by more than 24 levels (font edges).
 
 ## Known limits
