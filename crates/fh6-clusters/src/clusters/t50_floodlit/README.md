@@ -2,11 +2,14 @@
 
 Catalog row 63 · `ClusterTheme::T50Floodlit` (config value `"T50Floodlit"`) · Hypercar category · target `inspired` · Classic Analog family · cockpit.
 
-Status: **scaffold**. `mod.rs` draws the shared under-construction frame from `common::scaffold` until the dash thread replaces it. Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
+Status: **in work**, on `claude/t50-floodlit` (PR 142). It draws board v5; what is done and what comes next is in [TASK.md](TASK.md). Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
+
+## What it is
+One deep round dial that makes no light of its own, after the rev counter of the Gordon Murray T.50. Six lamps hidden under the rim flood its turned metal face, and the needle throws two computed shadows. As the shift point comes, the lamps turn from blue to amber, from the top down. On the limiter the wall burns red and one window at 12 o'clock strobes white. Speed and tyre temperatures stand on the left screen, G and power on the right, both under navy leather.
 
 ## Files this dash owns
-- `crates/fh6-clusters/src/clusters/t50_floodlit/`: `mod.rs` (the `Cluster` impl and `make`), `spec.md` (the brief), this README, `HANDOVER.md`, and any private submodules.
-- `assets/clusters/t50_floodlit/` (with its own `ASSETS.md`) and `tools/asset-forge/src/recipes/t50_floodlit.rs` (registered, empty until the dash needs bespoke assets).
+- `crates/fh6-clusters/src/clusters/t50_floodlit/`: `mod.rs` (the `Cluster` impl and `make`), `motion.rs` (needle, lamps, limiter), `scale.rs`, `dial.rs`, `hardware.rs`, `panels.rs` and `screens.rs` (what the two screens show), and the pages: `AGENTS.md`, `SKILLS.md`, `TASK.md`, `HISTORY.md`, `RESEARCH.md`, `spec.md` (the brief), `HANDOVER.md`.
+- `assets/clusters/t50_floodlit/` (with its own `ASSETS.md`), and the recipe that makes it: `tools/asset-forge/src/recipes/t50_floodlit.rs` with its folder `t50_floodlit/`.
 - `tests/golden/images/T50Floodlit_*.png` (its goldens) and its row in `docs/TELEMETRY_USAGE_MATRIX.md`.
 
 Everything else (catalog, registry, theme enum, `common/`, the golden harness, the tools) is shared: ask the coordinator in your handover.
@@ -15,9 +18,10 @@ Everything else (catalog, registry, theme enum, `common/`, the golden harness, t
 ```
 cargo run --release -p preview-export -- --cluster T50Floodlit
 cargo test -p fh6-clusters t50_floodlit
-FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters t50_floodlit
 cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster T50Floodlit --stats
 ```
+The goldens are written and checked on lavapipe only, never on the card ([docs/goldens.md](../../../../../docs/goldens.md)).
+
 `preview-export --cluster` writes `mockups/T50Floodlit/`: the 4 review states at 4K (cockpit), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
 
 ## Penpot board

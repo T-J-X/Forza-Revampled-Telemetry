@@ -7,7 +7,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 | Step | Load | For this dash |
 |---|---|---|
 | Board v5 (final since 2026-12-22 13:51 UTC) | `automotive-hardware-parity`, `fh6-hmi-design-rules`, `penpot` MCP on one writer | Any later change starts in `boards\v5\patch40.py`, runs every check of `p40\check\` and goes to Penpot page 07; `MEASURED.md` holds each part's place and size |
-| Suede | `comfyui-hero-textures` | Seamless, 4096 px, nap one way, local lane, seeds recorded. One master serves two places, black and the car's blue: make it neutral grey and let the material colour it |
+| Suede | `comfyui-hero-textures` | Seamless, 4096 px, nap one way, local lane, seeds recorded. One master serves two places, black and the car's blue: it is neutral grey and the material colours it. Passed on 2026-12-22 (seed 50141); not for a face higher than 380 px |
 | Plate | `film-grade-hardware`, `blender-hero-assets` | The table below. Plate v3.7 is one of that skill's two "ours" examples of what still reads flat |
 | Motion | `instrument-motion`, `rust-best-practices` | `motion.rs` has the needle, the lamps and the limiter, with tests; the drawing uses it since `ce1d62ad` |
 | Code | `rust-skills`, `optical-oled-physics-audit` | The lamp layers with `BlendMode::Add`; the logo zone; the compact box |
@@ -19,7 +19,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 The recipe (`tools/asset-forge/src/recipes/t50_floodlit.rs` and its folder) holds every size and value; this table says what each part has to look like and where that came from. Each metal keeps its real colour, the scene is exposed 1.6 stops down, and all parts stand at their true heights. Two kinds of pictures come out of it:
 
 - **The housing** (`housing_k0` to `_k2`, rows 1 to 7): one scene under three keys, at rest and with the lights turned 25 degrees either way for lateral G. Its light is no studio rig. Look test 7 rendered eleven lights one by one, and their powers were solved so that the pod's rim is as bright as on photo 08 all the way round. The frame's roughness, colour and curved section were solved with them. For a new view do the same with `mix7.py`, `tilt7.py` and `fit7.py` in `D:\FH6\dashes\t50_floodlit\look\`; `raster.mjs` and `shade8.py` show a shape without the graphics card.
-- **The dial as light** (`face`, `wall`, `cap`, `block`; rows 8, 10, 12 and 14): grey pictures of one white lamp with every other light off. The dash multiplies each with a lamp's live colour and level and adds it. The face's six cells already hold each streak's strength, so nothing weights them again.
+- **The dial as light** (`face`, `wall`, `cap`, `block`; rows 8, 10, 12 and 14): grey pictures of one white lamp with every other light off. The dash multiplies each with a lamp's live colour and level and adds it. The face's six cells already hold each streak's strength, so nothing weights them again. Their green follows the strength of the light, as on photo 01, and stands at full light's share (0.65 of the blue): the dash draws it 0.65 / 0.42 times the lamp's own green.
 
 Rows run from the back to the front. All of them are in the recipe; the picks and their numbers are in `look\DECISIONS4.md`.
 
@@ -36,7 +36,7 @@ Rows run from the back to the front. All of them are in the recipe; the picks an
 | 9 Redline step | a low step on the wall behind the rail, both ends bevelled (1.9 degrees); kit, `red_step` in `dial.rs` | red, printed at 0.194, brighter on the limiter; its ends follow the car's shift point and limiter | a step with bevelled ends, no black box |
 | 10 Dial face | turned, circular cuts of 0.35 to 0.7 px, shine across the cuts, neutral metal | one straight streak to each lamp and one opposite, each at the strength of photo 01 (.03 to .33) | unrolled: streaks in pairs, 2 to 4 degrees wide |
 | 11 Rail, figures | matt white print, two thin rings, rungs each 100 rpm in the first two and last two thousands; Michroma with an open 4 (`open_four` in `scale.rs`); kit | one level all round, no halo: 0.62, at Dim 0.35, at Dark 0.195 | the 4 beside photo 01 |
-| 12 Thousand blocks | steel bars from the wall across the rail | top dark (0.03), flanks lit from the side the lamp is on | they stand up from the face |
+| 12 Thousand blocks | steel bars from the wall across the rail | top dark (0.03); each upright edge mirrors the lit wall 27 degrees to its own side, so an edge between two lamps still shows a line of light | they stand up from the face; none goes dark |
 | 13 Tyre lamp | a domed red glass in a dark turned seat, where the car keeps its oil lamp | a glint when off, red-orange when lit | a dome, not a disc |
 | 14 Needle, gear cap | painted white flanks with a grey ridge, sides parallel, tip at 179 px, red tip; cap a grooved disc in a satin edge 6 px wide, which leans so that the driver sees the hidden lamp in it | both flanks alike (0.93), drawn untinted over the lamps; the cap's side lit, its top dark | straight edges at 3x; same look at four angles |
 
@@ -65,7 +65,8 @@ With both flanks alike, the needle needs one render, not the eight that `porsche
 ## Reuse
 
 - In use: `common::hero_gear::HeroGear`, `common::face_light`, `common::bezel::on_screen`, `common::gball::felt_force`, `common::race::{draw_fixed, abs_condition}` and `fh6_kit::logo`. `VirtualLight` comes back with the plate. The G ring is the car's climate ring, so the dash draws it itself. `common::needle_dial` cannot start its scale at 4:40, so the dash draws its own.
-- `img::cap_highlights` and `img::box_down` came with the branch; the first is not on `main`. Try a knee of 0.12 and a ceiling of 0.35 with the glint's p95 at most 0.20: today 243 px pile up at 0.19 to 0.195.
+- `hero::gate` and `hero::ship` in the recipe: knee 0.20, ceiling 0.34, dither, and the gate that refuses a picture over the caps. After a build put the four shared ledgers back (`git checkout -- assets/ASSETS.md assets/assets.json assets/contact-sheet.html assets/forge.lock.json`).
+- The recipe runs from its cached renders on the processor alone when only the finishing changed: `t50_plate_e.sh` in `look\draft_code\` points Blender at nothing, so a scene that is not cached fails instead of using the card without its place in line.
 - `porsche_analog/readout.rs`: the tests for a needle that rests on the limiter and lets go at once.
 - The slate sunburst in `assets/classic/` has rays from the hub. The real grain is circular, so do not use it for this face.
 
