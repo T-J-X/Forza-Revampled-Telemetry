@@ -451,7 +451,7 @@ mod tests {
         assert_eq!(
             host.ctl.edit.live_anchor_y,
             Some(1820.0),
-            "the default-height line follows the car"
+            "the default-height marker follows the car"
         );
 
         // A row the profile leaves alone keeps its own help; no profile, no note.
@@ -756,7 +756,8 @@ mod gates {
                 fonts,
                 logo: &logo,
                 view,
-                reduced_flash: cfg.reduced_flash,
+                limiter_style: cfg.limiter_style,
+                reduced_flash: cfg.limiter_style.reduced_flash(),
             };
             let info = allocation_counter::measure(|| {
                 host.prepare(&mut nk.kit, &nk.device, &nk.queue, assets, &cfg);

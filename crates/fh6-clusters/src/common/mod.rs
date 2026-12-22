@@ -24,13 +24,16 @@ pub mod type_sets;
 pub mod tyre_slip;
 
 use fh6_kit::{
-    vec2, Align, Color, FontId, Gear, LayerOptions, Painter, Palette, Rect, Shape, Signals, Spring, SpringSpec, Strobe,
-    StrobeClock, TextStyle, Tokens, VAlign,
+    vec2, Align, Color, FontId, Gear, LayerOptions, LimiterStyle, Painter, Palette, Rect, Shape, Signals, Spring,
+    SpringSpec, Strobe, StrobeClock, TextStyle, Tokens, VAlign,
 };
 
 /// Sequential shift lights (tokens `colorRoles.revStages`, `motion.shiftLights`,
 /// `motion.limiterStrobe`): fill outside-in onto the centre pod, 0 ms attack, <= 50 ms release,
 /// unlit pods neutral, the limiter strobes 10 Hz on the strip only.
+///
+/// The limiter light follows the driver's [`LimiterStyle`] (`FrameInput::limiter_style`): the
+/// 10 Hz strobe, the 2 Hz breath (RL14), or steady at the full shift-lamp level. Never off.
 ///
 /// Two update paths:
 /// - [`ShiftLights::update`] (today's behaviour, kept for every dash that has not moved yet):
@@ -54,10 +57,19 @@ pub struct ShiftLights {
     breath: f32,
     /// Time on the limiter: the strobe starts lit the moment the limiter is reached.
     strobe_clock: StrobeClock,
+    /// Release time constant (s): [`RELEASE_TAU`] unless [`ShiftLights::with_release`] sets it;
+    /// 0 drops a stage on the frame the rpm leaves it.
+    release: f32,
 }
 
 /// Release time constant of the shift lights (tokens: release <= 50 ms).
 const RELEASE_TAU: f32 = 0.025;
+
+/// The release lands on its target once it is this close: an exponential approach in `f32`
+/// stalls at the smallest subnormal above the target (round to nearest keeps it there), which
+/// left the outermost pods lit and `animating()` true for good after the first build-up
+/// (FaradayMandala v17g panel, U1).
+const RELEASE_SNAP: f32 = 1e-4;
 
 impl ShiftLights {
     /// A strip of `count` pods.
@@ -72,41 +84,62 @@ impl ShiftLights {
             strobe_on: false,
             breath: 1.0,
             strobe_clock: StrobeClock::default(),
+            release: RELEASE_TAU,
         }
+    }
+
+    /// The strip with release time constant `tau` (s; 0 or less, or not finite, releases at once:
+    /// a lamp goes out on the frame its stage is left, as a real LED does).
+    #[must_use]
+    pub fn with_release(mut self, tau: f32) -> Self {
+        self.release = if tau.is_finite() { tau.max(0.0) } else { 0.0 };
+        self
     }
 
     /// Moves the fill level toward `target`: 0 ms attack, the short release.
     fn follow(&mut self, target: f32, dt: f32) {
-        if target >= self.level {
+        if target >= self.level || self.release <= 0.0 {
             self.level = target;
         } else {
-            let k = 1.0 - (-dt.max(0.0) / RELEASE_TAU).exp();
+            let k = 1.0 - (-dt.max(0.0) / self.release).exp();
             self.level += (target - self.level) * k;
+            if self.level - target < RELEASE_SNAP {
+                self.level = target;
+            }
         }
     }
 
-    /// Runs the strobe clock on `strobing` and reads the strobe (or the reduced-flash breath).
-    fn run_strobe(&mut self, strobing: bool, t: f32, dt: f32, reduced_flash: bool) {
+    /// Runs the strobe clock on `strobing` and reads the limiter light in `style`: the 10 Hz
+    /// strobe, the reduced-flash breath, or steady at the full lamp level (no strobe, no breath).
+    fn run_strobe(&mut self, strobing: bool, t: f32, dt: f32, style: LimiterStyle) {
         self.strobe_clock.update(strobing, dt);
         self.strobe_on = Strobe::LIMITER.lit(&self.strobe_clock);
         self.breath = Strobe::breath(t);
-        if reduced_flash {
-            self.strobe_on = true;
-        } else {
-            self.breath = 1.0;
+        match style {
+            LimiterStyle::Strobe => self.breath = 1.0,
+            LimiterStyle::Breath => self.strobe_on = true,
+            LimiterStyle::Steady => {
+                self.strobe_on = true;
+                self.breath = 1.0;
+            }
         }
     }
 
     /// Advances with this frame's signals (today's behaviour: the strip strobes from the shift
     /// point; see [`ShiftLights::update_split`] for the split the tokens ask for).
-    pub fn update(&mut self, sig: &Signals, palette: &Palette, t: f32, dt: f32, reduced_flash: bool) {
+    ///
+    /// `style` is the driver's limiter style (`FrameInput::limiter_style`); a dash that still
+    /// passes the old `FrameInput::reduced_flash` gets the breath for `true` and the strobe for
+    /// `false`, as before.
+    pub fn update(&mut self, sig: &Signals, palette: &Palette, t: f32, dt: f32, style: impl Into<LimiterStyle>) {
+        let style = style.into();
         let start = palette.stages[0];
         let target = ((sig.shift_fraction - start) / (1.0 - start).max(1e-3)).clamp(0.0, 1.0);
         self.follow(target, dt);
         self.split = false;
         self.over_shift = sig.shift_fraction >= 1.0;
         self.limiter = self.over_shift;
-        self.run_strobe(self.limiter, t, dt, reduced_flash);
+        self.run_strobe(self.limiter, t, dt, style);
     }
 
     /// Advances with this frame's signals, with the shift and the limiter split (rev-limiter
@@ -114,6 +147,10 @@ impl ShiftLights {
     /// shift lamp (no strobe, no breath), released only once the rpm falls `hysteresis_rpm`
     /// (tokens `revStages.hysteresisRpm`) under the shift rpm; only `on_limiter` (normally
     /// [`Signals::on_limiter`]) strobes, lit on its first frame, and it implies the shift.
+    /// With [`Signals::no_shift_cue`] set (the top gear, or a car with no shift cue; RL17) the
+    /// strip shows no build-up stage and no shift lamp, only the limiter. On the limiter `style`
+    /// (`FrameInput::limiter_style`, or the old `FrameInput::reduced_flash`) picks the 10 Hz
+    /// strobe, the 2 Hz breath or the steady lamp at its full level.
     #[allow(clippy::too_many_arguments)]
     pub fn update_split(
         &mut self,
@@ -123,13 +160,23 @@ impl ShiftLights {
         palette: &Palette,
         t: f32,
         dt: f32,
-        reduced_flash: bool,
+        style: impl Into<LimiterStyle>,
     ) {
+        let style = style.into();
         let shift_rpm = fh6_kit::math::finite_or(sig.shift_rpm, 0.0);
         let rpm = fh6_kit::math::finite_or(sig.rpm, 0.0);
         let hysteresis = fh6_kit::math::finite_or(hysteresis_rpm, 0.0).max(0.0);
         self.split = true;
         self.limiter = on_limiter;
+        if sig.no_shift_cue {
+            // RL17: no gear to shift to (the top gear, or a car with no shift cue). No build-up
+            // stage and no steady shift lamp; the limiter still lights and strobes the strip
+            // (`Signals::no_shift_cue`: "the limiter state still shows").
+            self.over_shift = on_limiter;
+            self.follow(if on_limiter { 1.0 } else { 0.0 }, dt);
+            self.run_strobe(self.limiter, t, dt, style);
+            return;
+        }
         self.over_shift = if shift_rpm < 1.0 {
             on_limiter
         } else if on_limiter || rpm >= shift_rpm {
@@ -147,7 +194,7 @@ impl ShiftLights {
             ((fraction - start) / (1.0 - start).max(1e-3)).clamp(0.0, 1.0)
         };
         self.follow(target, dt);
-        self.run_strobe(self.limiter, t, dt, reduced_flash);
+        self.run_strobe(self.limiter, t, dt, style);
     }
 
     /// True while the limiter strobe runs (the host keeps rendering between packets).
@@ -397,6 +444,44 @@ mod tests {
     }
 
     #[test]
+    fn shift_lights_go_fully_dark_at_rest() {
+        // The exponential release must land on 0, not stall at a subnormal that keeps the
+        // outermost pods lit and the host redrawing (FaradayMandala v17g panel, U1).
+        let t = Tokens::default();
+        let pal = Palette::family(&t, "raceDash");
+        for hz in [60.0_f32, 120.0, 144.0] {
+            let mut s = ShiftLights::new(11);
+            s.update(&signals(0.95), &pal, 0.0, 1.0 / hz, false);
+            for _ in 0..(hz as usize) {
+                s.update(&signals(0.2), &pal, 0.0, 1.0 / hz, false);
+            }
+            assert_eq!(s.level, 0.0, "{hz} Hz: level {}", s.level);
+            assert!(!s.animating(), "{hz} Hz: still animating");
+            assert!(
+                (0..11).all(|i| s.color_of(i, &pal).is_none()),
+                "{hz} Hz: a pod stays lit"
+            );
+        }
+    }
+
+    #[test]
+    fn a_zero_release_drops_the_stage_on_the_same_frame() {
+        let t = Tokens::default();
+        let pal = Palette::family(&t, "raceDash");
+        let mut s = ShiftLights::new(11).with_release(0.0);
+        s.update(&signals(0.97), &pal, 0.0, 1.0 / 60.0, false);
+        let lit = (0..11).filter(|&i| s.color_of(i, &pal).is_some()).count();
+        s.update(&signals(0.9), &pal, 0.0, 1.0 / 60.0, false);
+        let after = (0..11).filter(|&i| s.color_of(i, &pal).is_some()).count();
+        let mut fresh = ShiftLights::new(11);
+        fresh.update(&signals(0.9), &pal, 0.0, 1.0 / 60.0, false);
+        let settled = (0..11).filter(|&i| fresh.color_of(i, &pal).is_some()).count();
+        assert!(lit > after, "the drop changes the count: {lit} -> {after}");
+        assert_eq!(after, settled, "the frame after the drop shows the settled stage");
+        assert!(ShiftLights::new(3).with_release(f32::NAN).release == 0.0);
+    }
+
+    #[test]
     fn gear_glyph_slides_up_on_upshift() {
         let t = Tokens::default();
         let mut g = GearGlyph::new(&t);
@@ -419,5 +504,40 @@ mod tests {
         assert_eq!(s.value(), 118);
         s.update(1500.0);
         assert_eq!(s.value(), 999);
+    }
+
+    #[test]
+    fn rl17_no_shift_cue_shows_no_stage_and_no_shift_lamp_but_the_limiter() {
+        let t = Tokens::default();
+        let pal = Palette::family(&t, "raceDash");
+        let at = |rpm: f32, no_shift_cue: bool| Signals {
+            rpm,
+            max_rpm: 8700.0,
+            limiter_rpm: 8700.0,
+            shift_rpm: 8439.0,
+            shift_fraction: rpm / 8439.0,
+            no_shift_cue,
+            ..Signals::default()
+        };
+        let hyst = t.rev_stages.hysteresis_rpm;
+        for rpm in [6500.0, 7800.0, 8450.0, 8560.0] {
+            let mut s = ShiftLights::new(15);
+            s.update_split(&at(rpm, true), false, hyst, &pal, 0.0, 1.0 / 60.0, false);
+            assert!(
+                !s.over_shift && (0..15).all(|i| s.pod_color(i, &pal).is_none()),
+                "{rpm}"
+            );
+            let mut cued = ShiftLights::new(15);
+            cued.update_split(&at(rpm, false), false, hyst, &pal, 0.0, 1.0 / 60.0, false);
+            assert!(
+                (0..15).any(|i| cued.pod_color(i, &pal).is_some()),
+                "{rpm} lights with a cue"
+            );
+        }
+        // On the limiter the strip still strobes, lit on its first frame.
+        let mut s = ShiftLights::new(15);
+        s.update_split(&at(8680.0, true), true, hyst, &pal, 0.0, 1.0 / 60.0, false);
+        assert!(s.over_shift && s.animating());
+        assert_eq!(s.pod_color(7, &pal), Some(pal.shift_lamp()));
     }
 }
