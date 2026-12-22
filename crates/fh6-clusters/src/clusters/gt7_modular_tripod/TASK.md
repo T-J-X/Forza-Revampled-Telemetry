@@ -79,5 +79,4 @@ Done when: `HANDOVER.md` lists every departure with Lead · Design's answer, eve
 | 6. The steering dot back above the strip, in white? In GT7 it shows the steering angle, and `steer` is a verified field; the rev-limiter audit took it out with the lamps. | Lead · Design | 2026-12-22 |
 | 7. The tyre block that TJX's override names: a page of its own, or dropped for good? | Lead · Design | 2026-12-22 |
 | 8. What turns the panel's pages? The code has a saved setting and one jump, to BRAKE on a locked wheel. Is that enough, as the game sends no D-pad? | the coordinator | 2026-12-01 |
-| 9. Does the computed matrix meet the rule of one own ComfyUI texture per dash? Asset check accepted it for the plate. Plate v3 now mirrors a garage made in ComfyUI: does that settle it? | Lead · Design | 2026-12-16 |
 | 10. When are the slip, kerb, fuel, distance, handbrake and lap fields checked in the real game? The throttle bar's red share waits for it. | the coordinator | 2026-12-22 |
