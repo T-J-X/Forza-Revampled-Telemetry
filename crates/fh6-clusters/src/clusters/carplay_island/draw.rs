@@ -26,7 +26,7 @@ const ISLAND_PX_PER_G: f32 = 4.0;
 /// Opacity of the black under a piece that holds figures.
 const CORE_ALPHA: f32 = 0.92;
 /// How high a glass piece rises for each px of its cut edge, and the glass under its rim.
-const GLASS_RISE: f32 = 0.86;
+const GLASS_RISE: f32 = 0.62;
 const GLASS_BASE: f32 = 6.0;
 /// The line that ends the light in a scale: its width, and how far it stands behind the front.
 const FRONT_LINE: f32 = 2.6;

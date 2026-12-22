@@ -185,7 +185,7 @@ packet carries it and its unit is not stated. Its `boost` shows on the `engine` 
 | `SkylineR34Mfd` | Skyline R34 MFD | `rpm`, `max_rpm`, `gear`, `speed` |
 | `VisionPetals` | Vision Petals | `rpm`, `max_rpm`, `gear`, `speed` |
 | `AmgOneF1` | AMG ONE F1 | `rpm`, `max_rpm`, `gear`, `speed` |
-| `CarplayIsland` | CarPlay Island | `rpm`, `max_rpm`, `gear`, `speed` |
+| `CarplayIsland` | CarPlay Island | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `brake`, `g_lat`, `g_long`, `tyre_temp`, `fuel` |
 | `Gt3RsApogee` | GT3 RS Apogee | `rpm`, `max_rpm`, `gear`, `speed` |
 | `Gt7CockpitPro` | GT7 Cockpit Pro | `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `steer`, `g_lat`, `g_long`, `velocity`, `power` |
 | `LiquidMorph` | Liquid Morph | `rpm`, `max_rpm`, `gear`, `speed` |

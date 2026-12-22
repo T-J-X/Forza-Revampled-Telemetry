@@ -50,7 +50,7 @@ use self::geom::{Geom, Scale, COCKPIT, COMPACT};
 use self::hardware::{Plates, Size};
 use self::light::Inks;
 use self::motion::{resumes, BrakeLamps, Island, RevCue, RevFront, Session, SpeedFront};
-use crate::clusters::liquid_glass::{aim_studio, studio_glass};
+use crate::clusters::liquid_glass::studio_glass;
 use crate::common::hero_gear::HeroGear;
 use crate::common::speed::TabularSpeed;
 use crate::common::VirtualLight;
@@ -64,9 +64,9 @@ use fh6_kit::{
 
 /// G at which the parallax and the light rig stop.
 const G_LIMIT: f32 = 1.5;
-/// The cut edge of the sapphire: a sharper shoulder than the tokens' (2), measured off the
-/// board's glass, so that its rim stays a thin line.
-const GLASS_EDGE: f32 = 1.55;
+/// The cut edge of the sapphire: nearly a flat facet, like the bevel of a watch crystal, where the
+/// tokens' 2 is a rounded one. A facet mirrors a whole lamp, so the edge reads as cut glass.
+const GLASS_EDGE: f32 = 1.2;
 /// Hold bands of the figures: a figure changes only once its value has moved this far.
 const RPM_HOLD: f32 = 100.0;
 const G_HOLD: f32 = 2.0;
@@ -119,7 +119,7 @@ pub struct CarplayIsland {
     view: View,
     limiter_style: LimiterStyle,
     sig: Signals,
-    /// The virtual light, the lean of its key light under G, and whether either still swings.
+    /// The virtual light, the lean of the studio under G, and whether either still swings.
     light: VirtualLight,
     lean: [Spring; 2],
     light_moving: bool,
@@ -263,7 +263,8 @@ impl CarplayIsland {
         self.fuel = fuel_level(car.fuel);
     }
 
-    /// Lateral G swings the light, and G in any direction leans its key light.
+    /// Lateral G turns the studio, and G in any direction leans it, so the light slides along the
+    /// cut edges of the glass and across them.
     fn light_the_glass(&mut self, input: &FrameInput<'_>, dt: f32) {
         let op = &input.tokens.optics;
         let before = (self.light.angle(), self.lean[0].value(), self.lean[1].value());
@@ -276,8 +277,11 @@ impl CarplayIsland {
         self.light_moving = moved(before.0, now.0) || moved(before.1, now.1) || moved(before.2, now.2);
 
         let sapphire = input.tokens.optical_glass(&self.palette);
-        let mut glass = studio_glass(sapphire, self.plates.studio, self.palette.primary);
-        aim_studio(&mut glass, now.0, op.key_elevation, vec2(now.1, now.2));
+        // Polished glass mirrors its lamps, and the soft boxes of the studio are all there are:
+        // a point light on top would haze the flat faces, and the black under them must stay off.
+        let mut glass = studio_glass(sapphire, self.plates.studio, self.palette.secondary);
+        glass.light = [0.0; 3];
+        glass.aim(now.0, op.key_elevation, vec2(now.1, now.2));
         glass.profile.exponent = GLASS_EDGE;
         glass.materialize = self.shown();
         // Clear glass over figures: no lean to the palette's hue.

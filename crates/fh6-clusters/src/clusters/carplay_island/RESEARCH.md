@@ -328,3 +328,56 @@ Board round 3 (`07 · CarplayIsland`, ids in `README.md`) follows the real clust
 - Round 5 (2026-12-08): the shift-point chevron of idea L3 is dropped (it hit the island's lip at 26 px); the ten lamps carry the shift point and the limiter is one fused bar with a near-white core, so the two states differ in form as well as colour. One key light for every glass piece: angle −135° + 16.7° per g of lateral G, in screen space.
 - Round 6 (2026-12-08): units are part of their readouts (the speed's "MPH" in the readout colour under the digits; the rpm unit only in the "RPM 4,300" readout, so the tach scale 0 to 8 carries no separate "×1000" label); the limiter bar's core is white at full opacity; the top-speed toast is white Titillium 700 at 28 px.
 - Round 6.1 (2026-12-09): the toast is in sentence case, "New top speed · 118 mph", 700 at 32 px, as Apple's own notices are. The board passed orch-reviewers. The glance gate for a line of text is the glyph box plus about a third of the cap height of margin on every side, at least 5% ground. A box cut to the glyphs measures blurred letter against blurred counter.
+
+### 10.7 Board R8.1: what it keeps, adds and drops (2026-12-22)
+
+Render r3 followed board R7 and was refused at the direction check: a reviewer who had not seen the dash before could not name the display, and nothing on it read as a real material. Board R8 went back to Apple's photo of the tyre-pressure page (`D:\FH6\dashes\carplay_island\references\Apple-CarPlay-Ultra-cluster-TPMS_big_2x.jpg`), and R8.1 passed R0.
+
+**Kept from the real cluster, measured on that photo:** two round dials of one size with a panel between them; speed left, revs right; a wide scale band that is lit up to the value, with the ticks and numerals standing in the light and turning dark there; a thin ring round the figure in the middle that follows the value; the gear in the middle of the rev dial; small printed scales (the speed scale has a numeral every 20 mph, cap 18.5 px, under the family's 22 px label floor because the real one does the same); white figures and grey labels; the car from above with a temperature at each wheel; no needle.
+
+**Added, each with its reason**
+
+| Part | Why |
+|---|---|
+| The island | the brief's idea: a glass capsule over the dials whose one bar of light opens towards the shift point |
+| The violet zone in the rev scale | from the car's live shift point to its live limiter, as a printed redline shows the end of a scale (RL15) |
+| The ring that closes round the gear at the shift point | the cue lands where the driver looks (RL20) |
+| Turned aluminium seats and a machined channel for the light | the dash has to read as hardware on an OLED that shows black as nothing |
+| Light on the ground under each tyre | the weight on it, see "Tyre load" |
+| A trip distance under the speed when the game sends no fuel level | the packet has no odometer |
+
+**How the real cluster marks the shift point is not documented** in any source of section 10, so the staging is this dash's own (RL21): rest, a build-up from 75 % of the shift rpm, the shift point, the limiter.
+
+**Dropped from the earlier rounds:** the ten lens seats and their fusing bar, the neck from the island to the card, the lens over each dial, the G dot, the three activity rings and the top-speed toast (a mark on the speed scale keeps the top speed). With them go the sums of section 4 for the seats (h(n), 760 px) and for the refraction of a lens rim; the spring of section 4 stays, as the closing of the island's glass.
+
+### 10.8 Tyre load
+
+The light under each tyre grows with the share of the car's weight that it carries. A rigid car on level ground moves, for each g, height ÷ track of its weight to the outside and height ÷ wheelbase to the rear (computed; the usual quasi-static weight transfer):
+
+- height of the centre of mass 0.46 m, track 1.60 m, wheelbase 2.62 m (our reading: a two-seat sports car's; the packet names none of them);
+- each outer tyre gains 0.5 × 0.46 ÷ 1.60 = 0.144 of the car's weight per g of cornering, each rear tyre 0.5 × 0.46 ÷ 2.62 = 0.088 per g of acceleration;
+- at rest each carries 0.25, and at 0.96 g to one side under 0.58 g of braking the front outer tyre carries 0.25 + 0.138 + 0.051 = 0.44.
+
+It is a picture of the G and never a figure: a real car also rolls, pitches and leans on its springs and its downforce.
+
+### 10.9 Motion constants
+
+| Constant | Value | Where it comes from |
+|---|---|---|
+| Fronts of the light | the tokens' `ribbon` spring | `data/design_tokens.json`; the rev front also follows the rpm rate, so it does not trail a pull |
+| Rest on the peak of a limiter bounce | 0.1 s, then it sinks at 400 rpm/s; a bounce is at most 200 rpm or 4 % of the limiter | our reading of a 3 % bounce at 8 Hz (rev-limiter spec, RL13): one period is 0.125 s |
+| No rpm rate after a gear change | 0.15 s | `Signals` averages the rate over the change, so it still holds the old gear's drop |
+| The island's glass closes | critically damped, 14 rad/s: within 5 % after 4.744 ÷ 14 = 0.339 s | section 4 |
+| Brake lamps | full on the first frame, off with a time constant of 25 ms | tokens `shiftLights`: at most 50 ms |
+| Stage release | 120 rpm under the point where it came on | tokens `revStages` |
+| Limiter look | held 0.5 s after the last limiter frame | the kit's `Signals::limiter_held` |
+
+## Housing in the wheel delete
+
+TJX drives in the cockpit view without a steering wheel, so the dash stands in the car's own instrument opening. This dash is a screen, and a screen gets black glass (Lead · Design, 2026-12-16). Orchestrator · Scrim owns the housing and builds it; this dash draws none itself.
+
+- **What it is:** a frameless panel of black cover glass under the hood lip that fills the car's instrument opening and hides the factory dials on every car. Its unlit face is `#000000`, which is the black the dials, the pane and the island are drawn for.
+- **What it must hold:** every mark of the layout, with at least 12 px of black to spare on each side. The dash uses its full layout (1440 × 560 px) where that reads, and its compact one (1200 × 540 px, corners 80 px) where the opening is too small.
+- **What it must not do:** put a reflection or a shadow on the gear, the speed, the revs, the tyre temperatures or the G.
+- **Fits checked on the board** (compact layout, scale = the smaller of opening width ÷ 1200 and height ÷ 540, at most 0.90): GT-R 0.438, 992 GT3 RS 0.448, Subaru Legacy 0.674, Skyline RS 0.870, Alpine 0.900. The overlays on the GT-R and the Subaru are in `D:\FH6\dashes\carplay_island\boards\R8_1\png\`.
+- **Open:** how a dash hands its compact layout to the housing in code (no crate has a hook for it yet).

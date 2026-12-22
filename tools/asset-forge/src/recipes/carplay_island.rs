@@ -16,9 +16,9 @@
 //! - **Plan-view car (Blender, [`car`]):** a generic grand tourer at the same three lights, and
 //!   its brake lamps alone.
 //!
-//! The studio script is Liquid Glass's (`liquid_glass::STUDIO`, panels as data) and so are the
-//! plate, softening and octahedral steps, so the two studios differ only in their lights and
-//! their plate. The dash draws a procedural fallback for every file that is missing.
+//! The studio script is Liquid Glass's (`liquid_glass::STUDIO`, panels as data, with boxes whose
+//! ends fade) and so are the plate, softening and octahedral steps, so the two studios differ
+//! only in their lights and their plate. The dash draws a procedural fallback for every file that is missing.
 //!
 //! `cargo run --release -p asset-forge -- --masters carplay_island build --set carplay_island`
 //! (hold the local GPU lock while a render is stale). The masters go to the `--masters` folder
@@ -66,51 +66,73 @@ const STUDIO_SAMPLES: u32 = 256;
 const BLENDER_SEED: u64 = 18_301;
 
 /// A soft box of the studio in the kit's environment frame (x right, y down the screen, z at the
-/// viewer): the direction of its centre, its long side, its half size in tangent units and its
-/// radiance.
+/// viewer): the direction of its centre, its long side, its half size in tangent units, how far in
+/// from its two ends its light has risen to full (tangent units), and its radiance.
 struct SoftBox {
     name: &'static str,
     centre: [f32; 3],
     along: [f32; 3],
     half: [f32; 2],
+    ends: f32,
     radiance: f32,
 }
 
 /// Board R8.1's studio: the key high on the left, the kick on the right that closes the far rims,
-/// and two weak fills, so a straight rim shows one long highlight that fades towards its ends. No
-/// box covers another: the dark border of one would cut a hard edge into its neighbour's light.
+/// and two weak fills. A straight rim mirrors one direction along its whole length, so a highlight
+/// can only begin and end where the rim turns: each box fades towards its ends, and the light dies
+/// away in the corners instead of being cut off. No box covers another, because the dark border of
+/// one would cut a hard edge into its neighbour's light.
 const PANELS: [SoftBox; 4] = [
+    // From 173 to -73 degrees round the screen (clockwise from 3 o'clock): the left rim, the
+    // corner it is brightest in and the top rim.
     SoftBox {
         name: "key",
-        centre: [-0.62, -0.74, 0.28],
-        along: [1.0, -0.4, 0.0],
-        half: [0.95, 0.28],
+        centre: [-0.602, -0.718, 0.45],
+        along: [0.766, -0.643, 0.0],
+        half: [1.55, 0.28],
+        ends: 1.0,
         radiance: 3.2,
     },
+    // From -62 to 22 degrees: the right rim.
     SoftBox {
         name: "kick",
-        centre: [0.93, -0.20, 0.28],
-        along: [0.0, 1.0, 0.0],
-        half: [0.80, 0.24],
+        centre: [0.893, -0.325, 0.42],
+        along: [0.342, 0.940, 0.0],
+        half: [0.90, 0.24],
+        ends: 0.6,
         radiance: 1.3,
     },
+    // From 118 to 172 degrees: the corner at the bottom left.
     SoftBox {
         name: "left",
-        centre: [-0.83, 0.48, 0.28],
-        along: [0.0, 1.0, 0.0],
-        half: [0.55, 0.24],
+        centre: [-0.778, 0.545, 0.42],
+        along: [0.574, 0.819, 0.0],
+        half: [0.51, 0.24],
+        ends: 0.4,
         radiance: 0.36,
     },
+    // From 26 to 114 degrees: the bottom rim.
     SoftBox {
         name: "low",
-        centre: [0.27, 0.92, 0.28],
-        along: [1.0, 0.0, 0.0],
-        half: [0.80, 0.24],
+        centre: [0.325, 0.893, 0.42],
+        along: [0.940, -0.342, 0.0],
+        half: [0.97, 0.24],
+        ends: 0.7,
         radiance: 0.55,
     },
 ];
-/// Softness of every box's edge, in tangent units.
-const PANEL_SOFT: f32 = 0.09;
+/// Softness of every box's two long edges, in tangent units.
+const PANEL_SOFT: f32 = 0.10;
+
+/// The one line of `liquid_glass::STUDIO` this studio changes, and what it becomes: the same soft
+/// border on the long edges, and ends that fade over `ends`.
+const EVEN_BORDER: &str = "    fade = smooth(0.0, 2.0 * float(p['soft']), edge)\n";
+const FADING_ENDS: &str = "    fade = (smooth(0.0, 2.0 * float(p['soft']), np.minimum(V, 1.0 - V) * 2.0 * hy)\n            * smooth(0.0, float(p['ends']), np.minimum(U, 1.0 - U) * 2.0 * hx))\n";
+
+/// Liquid Glass's studio script with boxes whose ends fade.
+fn studio_script() -> String {
+    liquid_glass::STUDIO.replacen(EVEN_BORDER, FADING_ENDS, 1)
+}
 
 /// The horizon ring: a faint outline on the steepest facets, its bright lobe at the key's azimuth
 /// and a cooler one at the kick's.
@@ -232,11 +254,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         "faces": FACES.iter().map(|(n, f, u)| json!([n, f, u])).collect::<Vec<_>>(),
     });
     let plate_bytes = crate::ctx::read(&soft_plate)?;
-    let fp = fingerprint(&[
-        liquid_glass::STUDIO.as_bytes(),
-        params.to_string().as_bytes(),
-        &plate_bytes,
-    ]);
+    let script = studio_script();
+    let fp = fingerprint(&[script.as_bytes(), params.to_string().as_bytes(), &plate_bytes]);
     let fp_path = scratch.join("studio.fp");
     let faces_exist = FACES
         .iter()
@@ -245,7 +264,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         println!("  = blender studio (fresh)");
     } else {
         println!("  blender studio ({FACE_SIZE} px x 6 faces, four soft boxes)");
-        blender::run(&ctx.paths, "carplay_island_studio", liquid_glass::STUDIO, &params)?;
+        blender::run(&ctx.paths, "carplay_island_studio", &script, &params)?;
         img::write_file(&fp_path, fp.as_bytes())?;
     }
 
@@ -425,9 +444,10 @@ impl SoftBox {
     /// The panel as `liquid_glass::STUDIO` reads it.
     fn json(&self) -> serde_json::Value {
         let [c, tx, ty] = self.frame();
+        let radiance = [self.radiance; 3];
         json!({
             "name": self.name, "c": c, "tx": tx, "ty": ty, "half": self.half,
-            "radiance": [self.radiance; 3], "soft": PANEL_SOFT, "grid": false,
+            "radiance": radiance, "soft": PANEL_SOFT, "ends": self.ends, "grid": false,
         })
     }
 }
@@ -644,6 +664,44 @@ mod tests {
                 assert!(corner[2] < 45.0_f32.to_radians().cos(), "{} corner {corner:?}", p.name);
             }
         }
+    }
+
+    #[test]
+    fn no_soft_box_reaches_into_its_neighbours_light() {
+        // Round the screen from the key's far end: where each box begins and ends, in degrees.
+        let span = |p: &SoftBox| {
+            let [c, tx, _] = p.frame();
+            let azimuth = |a: f32| {
+                let end = [0, 1].map(|i| c[i] + a * p.half[0] * tx[i]);
+                end[1].atan2(end[0]).to_degrees()
+            };
+            let middle = c[1].atan2(c[0]).to_degrees();
+            let turn = |to: f32| (to - middle + 540.0).rem_euclid(360.0) - 180.0;
+            let (a, b) = (turn(azimuth(-1.0)), turn(azimuth(1.0)));
+            (middle, a.min(b), a.max(b))
+        };
+        for (i, p) in PANELS.iter().enumerate() {
+            for q in &PANELS[i + 1..] {
+                let ((mp, _, _), (mq, _, _)) = (span(p), span(q));
+                let gap = (mq - mp + 540.0).rem_euclid(360.0) - 180.0;
+                let (near, far) = if gap > 0.0 { (p, q) } else { (q, p) };
+                let reach = span(near).2 - span(far).1;
+                assert!(
+                    reach < gap.abs(),
+                    "{} and {} overlap: {reach} of {gap} degrees",
+                    p.name,
+                    q.name
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_studio_script_has_its_one_changed_line() {
+        assert_eq!(liquid_glass::STUDIO.matches(EVEN_BORDER).count(), 1);
+        let script = studio_script();
+        assert_eq!(script.matches(FADING_ENDS).count(), 1);
+        assert_eq!(script.matches(EVEN_BORDER).count(), 0);
     }
 
     #[test]
