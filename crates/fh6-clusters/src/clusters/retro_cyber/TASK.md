@@ -6,18 +6,26 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 
 - `main` holds the first build (merged 2026-11-28, PR #9), which the design sign-off board turned down (issue #102, 36 findings).
 - The rework is on `claude/rework-retro_cyber`, draft PR #168, in the build chat "Build RetroCyber dash". `D:\FH6\dashes\retro_cyber\research\notes\PLAN.md` puts the 36 findings under workstreams W1 to W16; posts are logged in `D:\FH6\dashes\retro_cyber\POSTS.md`.
-- Done: the research measured on four photos of the real meter; board R2.3 (Lead · Design, R0 PASS, 2026-12-22 08:14 UTC); `mod.rs` to that board, with the print at 0.25 and the kit's limiter light and hold; the recipe with Asset check's three fixes.
+- Done: the research measured on four photos of the real meter; board R2.4 (Lead · Design, R0 PASS, 2026-12-22); `mod.rs` to that board and, as work in progress, to R2.5, with the print at 0.25 and the kit's limiter light and hold; the recipe with Asset check's three fixes. Findings F4 (scale figures at 18 px) and F19 (left out by ruling: the real lens bends nothing) are settled.
 - Not done: everything below that needs a render. The plates in the repo are still v2, which Asset check sent back.
 - `main` must first hold the shared limiter style and limiter hold this branch is built on (`D:\FH6\orchestrators\MERGE-ORDER.md`).
 
+## Where to pick up (saved 2026-12-22 11:25 UTC)
+
+1. Read `D:\FH6\orchestrators\mail\RetroCyber.md`. Lead · Design's answer on board R2.5 comes there (request `reviewers\requests\20261222-1055_RetroCyber_board_r2.5.md`). On a yes: change "waiting" to the yes with its time in `mod.rs`'s header, `RESEARCH.md`, `README.md`, `AGENTS.md`, `spec.md`, `HISTORY.md`, `HANDOVER.md` and here. On a no: revert the commit "RetroCyber, work in progress: board R2.5" and put R2.4's numbers back in the documents.
+2. Look at the GitHub run of the branch's head and fix what is red. The R2.5 code was never compiled on this PC.
+3. Three jobs of this chat stand in line and leave by themselves if they are not ready: the release build and the first pictures (build lane), the plates v3 (the card). Read their output first; do not queue them again.
+4. The coordinator's answer on `preview-export-motion.patch` (mailbox row of 11:12 UTC).
+
 ## Next steps, in order
 
-1. GitHub's checks green on the branch's head.
+1. GitHub's checks green on the branch's head (first green run: 51029528124 on `517ecea6`).
 2. Release builds of `asset-forge` and `preview-export` on the PC (one build lane).
 3. Plates v3 on the PC's card, their light measured key by key, then Tools · Asset check.
-4. Renders in both views with the default car (the Porsche shield) and `--car 460` (a Toyota), the GPU time of every state against 0.5 ms, and the real, board and render sheets.
-5. The shared Face light setting for the frames and the print, once it is on `main` (`face_light::print` in the two arguments of `Inks::new`).
-6. Direction check, Lead · Design's stage 4, the final board on the Penpot page, goldens on lavapipe in WSL, closing review, panel, merge.
+4. Findings F25 (a hood sequence) and F29 (the boot in the review set) need a change to the shared review tools. It is written and waits for the coordinator: `D:\FH6\dashes\retro_cyber\research\notes\preview-export-motion.patch`.
+5. Renders in both views with the default car (the Porsche shield) and `--car 460` (a Toyota), the GPU time of every state against 0.5 ms, and the real, board and render sheets.
+6. The shared Face light setting for the frames and the print, once it is on `main` (`face_light::print` in the two arguments of `Inks::new`).
+7. Direction check, Lead · Design's stage 4, the final board on the Penpot page, goldens on lavapipe in WSL, closing review, panel, merge.
 
 ## Audit 2026-12-01
 
@@ -28,7 +36,7 @@ Design sign-off issue: [#102](https://github.com/T-J-X/Forza-Revampled-Telemetry
 ## What is left, in order
 
 ### 1. Bring the GPU time back under 0.5 ms
-The audit measured p50 0.506 ms, p99 0.512 ms on `main` (limit 0.5). The rework's build of board R2 (2026-12-16) was slower still: 0.588 to 0.602 ms in the cockpit view, 0.536 to 0.545 ms in the hood. The build of board R2.3 draws the glass only along the lens's edge, one halo per run of cells and no second fill of the panel; it has not been measured yet.
+The audit measured p50 0.506 ms, p99 0.512 ms on `main` (limit 0.5). The rework's build of board R2 (2026-12-16) was slower still: 0.588 to 0.602 ms in the cockpit view, 0.536 to 0.545 ms in the hood. The build since board R2.3 draws the glass only along the lens's edge, one halo per run of cells and no second fill of the panel; it has not been measured yet.
 - Done when: every state of both views, parked and dimmed included, is under 0.5 ms p50 and p99 on the card, recorded in the handover.
 - Done: no
 

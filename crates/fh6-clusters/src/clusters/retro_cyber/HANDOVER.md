@@ -1,5 +1,7 @@
 # HANDOVER: Dash · RetroCyber (catalog row 19)
 
+> **The dash was reworked in December 2026.** The last section, "Rework of issue #102", describes what is built now. Everything between here and there is the handover of the first build (2026-11-28) and is kept as its record: the six shift pods, the magenta limiter, the SDXL phosphor plate, the ComfyUI graphite grain and `LimiterHold` no longer exist.
+
 **Thread / branch:** "Rebuild RetroCyber as the Supra A70 dash" (slot D), `claude/project-thread-191tnq`, draft PR #9  **Date:** 2026-11-28  **Result:** finished; the closing review is below, and the job is reported for the merge.
 
 Findings and yes/no answers only; there are no scores in this file. TJX is hands-off (AGENTS.md rule 12): the self-review stands in for TJX's direction check and sign-off. TJX's own words in the thread are quoted where they decided something.
@@ -236,3 +238,82 @@ Branch `claude/revs-adopt-11` (the coordinator, relaying TJX's order: the shippe
 - Shared code in the same pass (commit 374b7f35 and the fmt pass after it): a learned or limiter-only shift point is capped at `0.985 x limiter - 120 rpm` (`fh6_kit::auto_shift_cap`), so a steady shift state always comes before the limiter state; a profile or OSD Manual shift point keeps the driver's number (0.985 clamp only), and the 0.97 fallback is unchanged. `ShiftLights::update_split` shows no stage and no shift lamp under `Signals::no_shift_cue` (RL17) but still strobes on the limiter; `LimiterCue` is not gated by it (the limiter still shows).
 - Owed, not done in this pass: the Penpot before/after board (step 2 of the Project Lead's order) and Lead · Design's R0 on the adopted dash; the six-lead review panel did not run on this change. PorscheAnalog's adoption belongs to its rework branch `claude/rework-porsche_analog`.
 - The telemetry matrix row is unchanged: the gate probes packet inputs, and the dash reads the same ones (`limiter_rpm`, `shift_rpm` and `on_limiter` come from `max_rpm`, `rpm`, the car's profile and what was learned); `dash_gates` is green.
+
+## Rework of issue #102 (2026-12-16 to now)
+
+**Chat / branch:** "Build RetroCyber dash", `claude/rework-retro_cyber`, draft PR #168. **State:** in progress. Board R2.4 has passed and is in the code; R2.5 (the side gauges' lean) and its code wait for Lead · Design's answer. Nothing has been rendered since board R2, so every line below that needs a picture says so. The sign-off board's 36 findings are on [issue #102](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/102).
+
+### What is built now
+- `mod.rs`: the zone tables for both views (`Geom`: `COCKPIT`, `HOOD`), the tach scale (`Scale`: one bar per 100 rpm up to a scale of 12,000, per 200 up to 24,000 and per 250 up to 30,000), the rev states (`RevState`), the five leaning gauges (`Gauge`), the boot, the lens, the cluster and its tests.
+- `RESEARCH.md`: the real meter measured on four photos of it, a match table with the measured value beside each row, and the deliberate changes A to L with their reasons. Boards: `D:\FH6\dashes\retro_cyber\boards\`.
+- `tools/asset-forge/src/recipes/retro_cyber.rs` on the hero library: the moulding (`Part::extrude`, `mat::anodised`, `mat::polished`, `Rig::hero`) and a computed phosphor powder. There is no SDXL step left.
+- **OSD key:** `config.extra["RetroCyberPhosphor"]`, the tube colour: `a70` (default), `lime`, `amber`, `ice`.
+
+### The design rulings the build rests on (Lead · Design)
+- **Lit frames at 0.50, above the 0.20 cap of RL18** (R2.2, 2026-12-22 07:58 UTC): "take the bright ones, 0.50. This is a recreation, and a part that copies a photo may be as bright as the photo (rule A of the 83 rulings), one constant level, with the Face light setting: Dark takes them to 0.195. In the night photo the lime frames are the brightest thing on the dash". At the shift the tach's frame steps up to 0.80.
+- **Print at 0.25** (R2.3, 08:14 UTC): "the print is still half as bright as the frames, as on the night photo. In Dark it falls to 0.195 with the rest."
+- **The rev limiter is the scale arc's red zone** (R1 and R2, 2026-12-16): from the shift point its segments are steady; on the limiter only the last one flashes, at most 42 px with its glow.
+- **Amber gear** (R1, call 3): "Amber is the A70's own ECT/TEMS phosphor, the same slanted segment set as the speed".
+- **No lit part under the lens's edge** (R2.4, 10:22 UTC): "On the bench photo the lens is one clear sheet, and nothing behind it is bent."
+
+### Checks
+| Check | Where | Result |
+|---|---|---|
+| fmt, clippy, all tests, dash_gates, parity | GitHub run [51029528124](https://github.com/T-J-X/Forza-Revampled-Telemetry/actions/runs/51029528124) on `517ecea6` | green; the final head's own run is still to come |
+| Goldens, lavapipe in WSL, twice | PC | not run; the eight on `main` are the first build's and are rewritten at the close |
+| Live bench, CPU share | PC | not run |
+| Six-lead panel | | not run |
+
+### GPU time per state (3840x2160, the PC's RTX 3070 Ti Laptop, limit 0.5 ms)
+| Build | Cockpit | Hood | Command |
+|---|---|---|---|
+| First build, `a1fd67c` | 0.471 to 0.487 ms | 0.423 to 0.437 ms | `preview-export --cluster RetroCyber` |
+| The same on `main` 5fbe5a14 (2026-12-01) | 0.506 p50, 0.512 p99 over the sequence | | the same |
+| Rework, board R2, `434889e6` | 0.588 to 0.602 ms | 0.536 to 0.545 ms | the same |
+| Rework, board R2.3 on | not measured yet | not measured yet | |
+
+### The 36 findings
+"Picture" means the change is in the code and still has to be shown on a render.
+
+| Finding | What was done | State |
+|---|---|---|
+| F1 limiter light dimmer than the tach | the pods are gone; the cue's last segment is white at 0.95, the band falls to 65 % on the limiter | picture |
+| F2 print under 4.5:1 | print from 0.07 to 0.25 (6:1 on black) | picture |
+| F3 power and boost slants under 3:1 | their cells at 0.50, as all live cells | picture |
+| F4 power scale's figure too small | 18 px with a 14 px unit, both views | picture |
+| F5 hollow, too bright G readout | solid digits in the speed's segments at the speed's level | picture |
+| F6 tenth gear reads "0." | two cells from tenth gear on | picture |
+| F7 pod halo touches the numerals | no pods; the numerals stand 10 px over the cue, its halo reaches 9.6 px | picture |
+| F8 whose zero is it | the zero stands at the boost gauge's own tick | picture |
+| F9 tach shape, F10 red zone, F11 hues | a bowed band under a ticked scale arc, the arc itself red, white numerals, blue-green cells in lime frames, all measured | picture |
+| F12 no pictograms | five drawn: pedal, brake telltale, car over a skid line, engine, turbo | picture |
+| F13 shift bracket against the research | replaced by the red zone; `RESEARCH.md` change D | done |
+| F14 two digit styles | one segment set for speed, gear and G | done |
+| F15 no measured render values | the measured real values are in the match table; the render's follow here | open |
+| F16 family spec describes the old dash | `docs/design/families/sci-fi.md` and root `AGENTS.md`, Agent 3C, rewritten | done |
+| F17 the 2027 step does not show | taste; the reviewers left it to TJX's look at the cockpit composite | open |
+| F18 lens not visible as a material | one soft reflection across its face, a PMMA edge | picture |
+| F19 nothing bends under the lens | left out by ruling: the real lens bends nothing | done |
+| F20 sapphire lens | PMMA; the smoke is in the colours | done |
+| F21 phosphor plate of round domes, F22 blurred seam | a computed powder, seamless by construction; 3 % grain in the recipe, not rendered yet | open |
+| F23 surround 12 and 10 px wide | 21 and 17 px | picture |
+| F24 strokes always lit above 0.20 | bars below idle and a G readout at zero stand at 0.186 | picture |
+| F25 hood static audit on 4 pictures | needs a hood sequence: see "Requests for shared code" below | open |
+| F26 stale stages after an upshift | the rev state starts afresh on a gear change; a test drives it | done |
+| F27 halo pixels at their own phase | one flashing piece, one phase | picture |
+| F28 dark in the off phase | the off phase is a dim red, never dark | done |
+| F29 the boot is not in the review set | needs a race-start sequence: see below | open |
+| F30 no OSD colour key | `RetroCyberPhosphor` | done; its OSD row is still to come |
+| F31, F32 research sections and sources | goldens, reference packet, siblings, reuse inventory, `SOURCES.md`; attributions corrected | done |
+| F33 scale clamps at 12,000 rpm | follows the limiter up to 30,000 rpm; tested | done |
+| F34 no square emblem on a render | a Toyota's emblem alone fills the zone's height; render with `--car 460` | open |
+| F35 recipe bypasses the hero library | rebuilt on it | done |
+| F36 8-bit masters | 16-bit, named in the assets' `ASSETS.md` | done |
+
+### Shared places touched
+- `crates/fh6-clusters/tests/dash_gates.rs`: this dash left `STEADY_NOT_ADOPTED`; the list is empty now.
+- `docs/design/families/sci-fi.md` (the staging follows the A70, RL21), `program/phases/07-cluster-factory/PREBUILD.md` (the reuse entry, F31), `docs/TELEMETRY_USAGE_MATRIX.md` (this dash's row).
+- The branch also carries `claude/limiter-style` and `claude/limiter-hold`, which merge on their own.
+
+### Requests for shared code
+- `preview-export --motion` with a race-start sequence in `review.rs`, for F25 and F29: written as `D:\FH6\dashes\retro_cyber\research\notes\preview-export-motion.patch`, with the coordinator since 2026-12-22 11:12 UTC.

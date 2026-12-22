@@ -12,7 +12,7 @@ Both follow Oblivion and Tron's discipline: one graphic language, rationed greeb
 **Is not:** a flat framed rectangle, always-on scanlines over off pixels, rainbow bargraphs, cyan-magenta-yellow at equal weight everywhere.
 
 ## Layout grammar (cockpit, RetroCyber)
-RetroCyber recreates the Toyota Supra A70 Panoramic Digital Meter: a stepped smoked lens over a `#000000` VFD cavity, a bowed band of thin blue-green bars that grows to the right between a ticked lime scale arc and a lime baseline, with white numerals, the red-zone arc as the built-in shift and limiter cue (steady segments, only the last strobes), a ghost `888` seven-segment speed, an amber gear in the same segment set, leaning gauges between two ticked lime lines with A70 pictograms (Lead · Design ruling, 2026-12-16; colours and proportions as measured on the real meter, board R2.3, 2026-12-22). Its colours and its print (Inter) are the A70's, not the family's below.
+RetroCyber recreates the Toyota Supra A70 Panoramic Digital Meter: a stepped smoked lens over a `#000000` VFD cavity, a bowed band of thin blue-green bars that grows to the right between a ticked lime scale arc and a lime baseline, with white numerals, the red-zone arc as the built-in shift and limiter cue (steady segments, only the last strobes), a ghost `888` seven-segment speed, an amber gear in the same segment set, gauges leaning 15° between two ticked lime lines, the slip gauge mirrored, with A70 pictograms (Lead · Design ruling, 2026-12-16; colours and proportions as measured on the real meter, board R2.5, 2026-12-22). Its colours and its print (Inter) are the A70's, not the family's below.
 
 | Zone | Element | Geometry |
 |---|---|---|

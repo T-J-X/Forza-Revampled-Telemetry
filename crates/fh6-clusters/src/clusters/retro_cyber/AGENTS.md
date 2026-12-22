@@ -15,7 +15,7 @@ The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-f
 | Target | `recreation`: it rebuilds the Toyota Supra A70 "Panoramic Digital Meter" (1986 to 1993) as closely as the sources allow; every departure is listed in `RESEARCH.md` |
 | Views | cockpit and hood |
 | Pattern-setter | yes (★), for the Sci-Fi family's VFD dialect |
-| Status, 2026-12-22 | `main` holds the first build (merged 2026-11-28, PR #9). Its rework (issue #102) is on `claude/rework-retro_cyber`, draft PR #168: board R2.3 passed, code written; see [TASK.md](TASK.md) |
+| Status, 2026-12-22 | `main` holds the first build (merged 2026-11-28, PR #9). Its rework (issue #102) is on `claude/rework-retro_cyber`, draft PR #168: board R2.4 passed, R2.5 with Lead · Design, code written for both; see [TASK.md](TASK.md) |
 
 ## Who leads
 
@@ -69,7 +69,7 @@ Project-wide:
   - Signature moment: the ignition boot on the first `IsRaceOn` 0 → 1 (filaments warm 150 ms, 8 sectors left to right at 40 ms, all-segments self-test settling to ghost, gear and speed live from frame 1); at the shift point the arc's red zone, the band, the scale and the gear's halo step up on one frame, and on the limiter only the last red segment flashes.
   - Views: cockpit (1440 × 560 round (1920, 1835)) and hood (1760 × 400 round (1920, 1760)).
   - Values to assert in unit tests: ten bars per 1,000 rpm up to 12,000, each on its rpm; the scale's end at the first numeral at least 250 rpm over the limiter; red from the shift point with a mark on the limiter, at every limiter from 4,500 rpm to over 20,000; both states on their crossing frame and gone at an upshift; the flashing piece at most 42 px with its halo; the bounce hold of 0.1 s; the gear at 7:1 or more in every tube colour; at least 12 px of black between windows; the boot at 1 s or less.
-  - Recognisable parts: the stepped lens outline (low strip, raised centre, smooth shoulders), the four windows in the A70's order, the bowed band of thin bars between its ticked lime arc and baseline with the numerals and "TACH x1000r/min" over it, the arc's red zone, the leaning seven-segment speed with ghost `888`, gauges between two ticked lime lines, labels with pictograms over a rule that steps up once at the right.
+  - Recognisable parts: the stepped lens outline (low strip, raised centre, smooth shoulders), the four windows in the A70's order, the bowed band of thin bars between its ticked lime arc and baseline with the numerals and "TACH x1000r/min" over it, the arc's red zone, the leaning seven-segment speed with ghost `888`, gauges between two ticked lime lines, all leaning 15° and the slip gauge mirrored, labels with pictograms over a rule that steps up once, after the slip gauge.
 - Everything else: [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md), "Exit criteria".
 
 ## Where things are
@@ -87,7 +87,7 @@ Project-wide:
 | Goldens | `tests/golden/images/RetroCyber_*.png` and `RetroCyber_hood_*.png` (8) | yes |
 | Handover shots | `docs/handover-shots/cluster-retro_cyber-*.png` (9 files) | yes |
 | Renders | `mockups/RetroCyber/` (gitignored); `D:\FH6\dashes\retro_cyber\renders\`; audit renders `D:\FH6\audit\2026-12-01\renders\RetroCyber\` | yes |
-| Boards | `D:\FH6\dashes\retro_cyber\boards\`: `r1` to `r23`, each review beside them in `*_review_orch-reviewers\FINDINGS.md`, the generators in `gen\` | yes |
+| Boards | `D:\FH6\dashes\retro_cyber\boards\`: `r1` to `r25`, each review beside them in `*_review_orch-reviewers\FINDINGS.md`, the generators in `gen\` | yes |
 | Rework plan and posts | `D:\FH6\dashes\retro_cyber\research\notes\PLAN.md` (the 36 findings against W1 to W16), `D:\FH6\dashes\retro_cyber\POSTS.md` | yes |
 | FH6 drive folder | `D:\FH6\dashes\retro_cyber\` with `research\`, `boards\`, `masters\`, `renders\`, `review\` | yes |
 

@@ -78,3 +78,12 @@ R2.1 (yes at 07:50 UTC): a logo zone that reads at 1:1 and follows the car, even
 
 ### 2026-12-22 · Code to R2.3
 `a84cc865`, with the kit's limiter style and its half-second hold instead of a timer of the dash's own, and `9186c017`. `RESEARCH.md` rewritten against the four photos, with the measured value beside each row; the dash's other files follow it.
+
+### 2026-12-22 · Board R2.4
+Sent 10:18 UTC, answered 10:22 by Lead · Design: "yes to both, R0 PASS stands". The power scale's figure changes with the car, so it is a live readout: 18 px with its unit at 14, boost's the same (F4). No lit part goes under the lens's edge: the real lens bends nothing (F19). Code: `d33de189`.
+
+### 2026-12-22 · First green check on GitHub
+Run 51029528124 on `517ecea6`: lint, forge, tools, test-rest and test-dashes all green. The run before it (`9186c017`) was red on a clippy lint and on the lens edge's cover, which missed the 1.7 px by which the smooth outline lifts past its two pieces; both are fixed in `9b927573`.
+
+### 2026-12-22 · Board R2.5
+The gauges were measured on the bench photo again, each corrected by the lean of the upright print beside it: all four lean about 15°, temperature is the mirror image of the others, and the white rule steps up after it by 1.5 label heights. R2.4 had the pedals at 7°, slip at 8° and not mirrored, and the step before slip. Sheet: `D:\FH6\dashes\retro_cyber\boards\r25\SHEET_r24_vs_r25.png`. Sent 10:55 UTC, not answered when the chat saved its state at 11:25 UTC. The code for it is committed as work in progress, on its own, so that a no is one revert.
