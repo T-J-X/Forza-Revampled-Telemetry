@@ -3,7 +3,8 @@
 ## Now
 
 - Stage: **board R5 passed its R0** (Lead · Design, 2026-12-22 21:55, eight times yes; orch-retro 22:02 and 22:08). Layout, dial, row, pods, print, colours, shift and limiter are fixed. The findings: `D:\FH6\dashes\z_nismo_sport\boards\r5\review_lead-design\FINDINGS.md`.
-- **The dash rests.** In the plan it stands in group 6, after GtrNismoMfd and HakosukaS20; Lead · Efficiency rings when its turn comes (orch-retro, 22:02).
+- **At work since 2026-12-22 22:12 UTC, on TJX's words in orch-retro's chat: "start ZNismoSport blender round now".** Item 2 goes before item 1; the words cover the Blender round only (no merge, no deploy).
+- The housing stands as one scene in `tools/asset-forge/src/recipes/z_nismo_sport/housing.rs`, on the hero library with the film's parts (branch `claude/tools-blender-film`, PR 268, merged in here). Look test 1 is in line for the card: `D:\FH6\dashes\z_nismo_sport\renders\2026-12-22_look-housing-1\`, one light to a picture, so that their balance is settled on the CPU afterwards.
 - What passed is `boards\r5\v11\`, and Penpot shows it. `v13\`, made in the same hour, differs in four things: the red zone runs to the end tick at 8,500 as on `ref_02` and `ref_15` (v11 stopped it at 8), the lit grooves measure 0.48 instead of 0.51, the standard Z's white ring with a blue flare is one more light to choose, and at the shift the ring burns red in every light. Lead · Design was told by a row at 22:08; what counts is the answer to it.
 - On the branch, not on `main`: the pods v5 (`d719d09a`, 2026-12-16), then v5.1 of the pods and hub on top (rendered 2026-12-16 17:58 UTC, committed 2026-12-22), the plastic grain and their recipe. `mod.rs` is still the scaffold, on the branch and on `main`; `scale.rs` (the uneven rev scale, seven tests) stands beside it for the tests only.
 - v5.1 is a record, not a plate: its hub is too small, and its hoods cover the upper ticks and the 0.5 of the boost face. R5's numbers replace the recipe's.
@@ -12,7 +13,7 @@
 
 ## Next action
 
-When Lead · Efficiency rings: item 1, the picture v14 with Lead · Design's points. It needs no lane, so the 3070 can start on item 2 in the same turn.
+Item 2. When look test 1 has rendered: settle the light, lay it beside photos 01, 02 and 15 and beside the film (`beside_film.py`), then one row each in `mail\lead-design.md` and `mail\orch-retro.md`. The full plate round follows on Lead · Design's yes. While the card is busy: item 1, the picture v14.
 
 ## Left, in order
 
@@ -52,6 +53,7 @@ Done when: `dash_gates` passes, the flash audit passes on a held limiter, a low-
 
 ### 5. Handover, closing review, panel, merge
 Lane: a review, a panel seat, WSL goldens
+- The recipe uses the film's parts of the hero library, so `claude/tools-blender-film` (PR 268) has to be on `main` before this dash can merge.
 - Before `ready`: this branch still carries orch-retro's old batch (up to `10b28616`) with 37 files of other Retro dashes. Do not delete them here and merge this branch. Tried out on 2026-12-22: Git then puts the README, RESEARCH and spec of the other branches from that batch back to old text, and shows no conflict. Make a new branch from `origin/main` instead, bring over only this dash's paths (`git checkout claude/dash-z-nismo-sport-98858e -- <path>`) and open its pull request.
 - After every merge of `origin/main`: `RESEARCH.md` still has its section 11. If not, another Retro branch was merged the wrong way, and `git checkout 943f76d4 -- <path>` brings this dash's README, RESEARCH and spec back.
 
