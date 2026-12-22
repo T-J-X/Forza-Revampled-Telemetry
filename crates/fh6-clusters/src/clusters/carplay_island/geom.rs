@@ -1,6 +1,6 @@
 //! Where everything sits (local 4K px round the anchor, y down) and what the two scales read.
 //!
-//! One [`Geom`] per layout, measured off board R8.1: [`COCKPIT`] fills the cockpit envelope,
+//! One [`Geom`] per layout, measured off board R8.2: [`COCKPIT`] fills the cockpit envelope,
 //! [`COMPACT`] the 1200 x 540 box of a car's instrument opening. The compact one is drawn anew and
 //! never the big one shrunk: larger labels, two ticks per numeral step and no numerals.
 use fh6_kit::cluster::MIN_LIMITER_RPM;
@@ -11,8 +11,8 @@ use fh6_kit::{vec2, Rect, SpeedUnit, Vec2};
 pub(super) const SCALE_START: f32 = 139.5;
 pub(super) const SCALE_SWEEP: f32 = 261.0;
 /// The fuel arc at the foot of the speed dial fills from its left end (degrees).
-pub(super) const FUEL_START: f32 = 60.0;
-pub(super) const FUEL_SWEEP: f32 = 60.0;
+pub(super) const FUEL_START: f32 = 49.0;
+pub(super) const FUEL_SWEEP: f32 = 82.0;
 /// Half the angle of the top-speed mark (degrees).
 pub(super) const TOP_MARK_HALF: f32 = 0.8;
 
@@ -44,16 +44,16 @@ impl Tick {
     }
 }
 
-/// The ticks of a layout. `per_step` counts them from one numeral to the next, on the speed dial
-/// and on the rev dial. Each step's middle tick is the longer `mid`, where there is one: it stands
-/// on the same circle as the `minor` ones and has their ink, so the two are drawn as one ring.
+/// The ticks of a layout: `per_step` of them from one numeral to the next, on both dials. Every
+/// `long_every`th is a `long` one, and the first stands at 0.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Ticks {
-    pub major: Tick,
-    pub mid: Option<Tick>,
-    pub minor: Tick,
+    pub long: Tick,
+    pub short: Tick,
+    /// The fine ones round the inner edge of the scale.
     pub fine: Option<Tick>,
-    pub per_step: [u32; 2],
+    pub per_step: u32,
+    pub long_every: u32,
 }
 
 /// A band round a dial's centre.
@@ -68,6 +68,15 @@ pub(super) struct Band {
 pub(super) struct Line {
     pub cap: f32,
     pub y: f32,
+}
+
+/// The readout at the foot of a dial: the cap height of the value, that of its label and its unit,
+/// and the baseline all three stand on.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Foot {
+    pub value: f32,
+    pub label: f32,
+    pub baseline: f32,
 }
 
 /// What both dials share.
@@ -167,11 +176,13 @@ pub(super) struct Geom {
     dial_x: f32,
     dial_y: f32,
     pub dial: Dial,
-    /// The speed and its unit, the gear, and the readout at the foot of each dial.
+    /// The speed and its unit, the gear and the word under it, and the readout at the foot of each
+    /// dial.
     pub speed: Line,
     pub unit: Line,
     pub gear: Line,
-    pub foot: Option<Line>,
+    pub drive: Option<Line>,
+    pub foot: Option<Foot>,
     pub island: Capsule,
     pub pane: Option<Pane>,
     pub car: CarView,
@@ -202,7 +213,7 @@ const fn around(x: f32, y: f32, width: f32, height: f32) -> Rect {
     }
 }
 
-/// The full layout (board R8.1, cockpit).
+/// The full layout (board R8.2, cockpit).
 pub(super) const COCKPIT: Geom = Geom {
     dial_x: 472.0,
     dial_y: -30.0,
@@ -213,22 +224,27 @@ pub(super) const COCKPIT: Geom = Geom {
         core: 124.0,
         crystal: Band { r: 220.6, width: 3.0 },
         ticks: Ticks {
-            major: Tick::new(202.5, 14.0, 3.6),
-            mid: Some(Tick::faint(202.5, 10.0, 2.8)),
-            minor: Tick::faint(202.5, 7.0, 1.9),
+            long: Tick::new(202.5, 14.0, 3.6),
+            short: Tick::faint(202.5, 7.0, 1.9),
             fine: Some(Tick::faint(139.8, 5.6, 1.6)),
-            per_step: [4, 10],
+            per_step: 10,
+            long_every: 5,
         },
-        numerals: Some((161.0, [18.5, 23.0])),
+        numerals: Some((165.0, [18.5, 23.0])),
         accent: Band { r: 117.5, width: 5.0 },
         shift: Band { r: 115.5, width: 9.0 },
         fuel: (Band { r: 210.9, width: 7.0 }, 5.0),
         top_mark: Some((186.0, 206.5)),
     },
-    speed: Line { cap: 80.0, y: -4.0 },
-    unit: Line { cap: 22.0, y: 62.0 },
-    gear: Line { cap: 160.0, y: 0.0 },
-    foot: Some(Line { cap: 22.0, y: 168.0 }),
+    speed: Line { cap: 80.0, y: 0.0 },
+    unit: Line { cap: 22.0, y: 66.0 },
+    gear: Line { cap: 124.0, y: -22.0 },
+    drive: Some(Line { cap: 22.0, y: 66.0 }),
+    foot: Some(Foot {
+        value: 29.0,
+        label: 22.0,
+        baseline: 175.5,
+    }),
     island: Capsule {
         y: -290.0,
         height: 40.0,
@@ -257,7 +273,7 @@ pub(super) const COCKPIT: Geom = Geom {
     logo: around(0.0, 222.0, 220.0, 36.0),
 };
 
-/// The compact layout (board R8.1, compact), for a car's own instrument opening.
+/// The compact layout (board R8.2, compact), for a car's own instrument opening.
 pub(super) const COMPACT: Geom = Geom {
     dial_x: 352.0,
     dial_y: 38.0,
@@ -268,11 +284,11 @@ pub(super) const COMPACT: Geom = Geom {
         core: 136.0,
         crystal: Band { r: 205.7, width: 3.0 },
         ticks: Ticks {
-            major: Tick::new(186.0, 26.0, 7.0),
-            mid: None,
-            minor: Tick::new(186.0, 13.0, 4.5),
+            long: Tick::new(186.0, 26.0, 7.0),
+            short: Tick::new(186.0, 13.0, 4.5),
             fine: None,
-            per_step: [2, 2],
+            per_step: 2,
+            long_every: 2,
         },
         numerals: None,
         accent: Band { r: 129.0, width: 8.0 },
@@ -283,6 +299,7 @@ pub(super) const COMPACT: Geom = Geom {
     speed: Line { cap: 84.0, y: -18.0 },
     unit: Line { cap: 42.0, y: 62.0 },
     gear: Line { cap: 172.0, y: 0.0 },
+    drive: None,
     foot: None,
     island: Capsule {
         y: -238.0,
@@ -470,18 +487,41 @@ mod tests {
             }
         }
         assert!(g.gear.cap >= 168.0 && g.speed.cap >= 84.0 && g.unit.cap >= 42.0);
-        assert!(g.dial.ticks.minor.width >= 2.5 && g.dial.accent.width >= 2.5);
+        assert!(g.dial.ticks.short.width >= 2.5 && g.dial.accent.width >= 2.5);
         assert!(g.island.strobe.x <= 46.0 && g.island.strobe.y <= 46.0);
     }
 
     #[test]
-    fn the_middle_ticks_share_a_ring_with_the_minor_ones() {
+    fn the_scales_are_divided_as_the_real_display_s() {
+        // A tick every 2 mph and every 100 rpm, a long one every 10 mph and every 500 rpm, and as
+        // many fine ones round the inner edge.
+        let ticks = COCKPIT.dial.ticks;
+        let count = |s: &Scale| s.steps() * ticks.per_step;
+        let (mph, revs) = (Scale::speed(SpeedUnit::Mph), Scale::revs(8_700.0));
+        assert_eq!((count(&mph), count(&revs)), (110, 90));
+        assert_eq!((mph.fine, revs.fine), (110, 90));
         for ticks in [COCKPIT.dial.ticks, COMPACT.dial.ticks] {
-            let Some(mid) = ticks.mid else { continue };
-            assert_eq!((mid.r, mid.faint), (ticks.minor.r, ticks.minor.faint));
-            assert!(mid.length > ticks.minor.length);
-            assert!(ticks.per_step.iter().all(|n| n % 2 == 0));
+            assert_eq!(ticks.per_step % ticks.long_every, 0, "a long one at every numeral");
+            // A short one lies under every long one.
+            assert_eq!(ticks.long.r, ticks.short.r);
+            assert!(ticks.long.length > ticks.short.length && ticks.long.width > ticks.short.width);
         }
+    }
+
+    #[test]
+    fn the_speed_and_the_gear_stand_on_one_baseline_and_so_do_the_words_under_them() {
+        let g = &COCKPIT;
+        let baseline = |l: Line| l.y + 0.5 * l.cap;
+        assert_eq!(baseline(g.speed), baseline(g.gear));
+        assert_eq!(Some(g.unit), g.drive);
+        // Both words clear the figures, the ring round them and the light behind the foot.
+        assert!(g.unit.y - 0.5 * g.unit.cap - baseline(g.speed) >= 12.0);
+        let foot = g.foot.expect("the full layout has a foot");
+        let (top, r) = (foot.baseline - foot.value, |y: f32| y.hypot(70.0));
+        assert!(
+            r(top) > g.dial.floor.0 && r(foot.baseline) < g.dial.floor.1,
+            "inside the scale"
+        );
     }
 
     #[test]

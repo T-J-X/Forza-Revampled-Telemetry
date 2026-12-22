@@ -5,7 +5,7 @@
 //! Apple drew for Aston Martin (CarPlay Ultra, 2025): the speed on the left, the revs on the right
 //! with the gear in the middle, and between them a pane of clear glass with the car from above.
 //! Over them sits the island, a capsule of glass whose light is the shift light.
-//! Board: Penpot page `07 · CarplayIsland`, round R8.1 (ids in `README.md`). Research:
+//! Board: Penpot page `07 · CarplayIsland`, round R8.2 (ids in `README.md`). Research:
 //! `RESEARCH.md`.
 //!
 //! | Module | Holds |
@@ -20,11 +20,15 @@
 //!
 //! | Zone | Outline | Centre | Size | Holds |
 //! |---|---|---|---|---|
-//! | Speed dial | disc | (−472, −30) | r 244, sapphire r 220.6 | rank 2: the speed, cap 80; its scale to 220 mph or 360 km/h; the fuel, or the trip while the game sends no fuel; the top speed so far |
-//! | Rev dial | disc | (472, −30) | r 244, sapphire r 220.6 | rank 1: the gear, cap 160; rank 3: the revs as light, their figure, and the zone from the shift point to the limiter |
+//! | Speed dial | disc | (−472, −30) | r 244, sapphire r 220.6 | rank 2: the speed, cap 80; its scale to 220 mph or 360 km/h, a tick every 2 mph; the fuel, or the trip while the game sends no fuel; the top speed so far |
+//! | Rev dial | disc | (472, −30) | r 244, sapphire r 220.6 | rank 1: the gear, cap 124, on the speed's baseline, and which wheels are driven; rank 3: the revs as light, their figure, and the zone from the shift point to the limiter |
 //! | Pane | rounded rect, r 58 | (0, −18) | 426 × 396 | rank 4: the car, four tyre temperatures, the G |
 //! | Island | pill | (0, −290) | 184 to 800 × 40 | rank 1: the shift light |
 //! | Logo | – | (0, 222) | 220 × 36 | rank 5: the car's logo or the custom name |
+//!
+//! The light in a scale starts in the dark at the scale's end, runs through the foot of the dial and
+//! past the 0, and ends in a clean cut at the value: brighter all the way, as measured on Apple's
+//! own pictures. Numerals and ticks turn dark exactly where that cut crosses them.
 //!
 //! What the revs show (rev-limiter spec section 4), all of it on raw rpm and the shared
 //! [`Signals`] thresholds, so every part changes on the same frame:
@@ -33,19 +37,19 @@
 //! - **Shift:** the island is full and at its brightest, and a violet ring closes round the gear.
 //!   Steady.
 //! - **Limiter:** the island falls to about half that light and one small piece in its middle
-//!   strobes at 10 Hz, breathes or stays lit, as the driver's [`LimiterStyle`] says; the gear
-//!   takes the tokens' 2 Hz pulse. Only the strobe follows `on_limiter`. The bar, the gear and the
-//!   piece's two calm styles keep the look while the kit's `limiter_held` does, and the light in
-//!   the scale and its figure rest on the peak, so an engine that bounces off its limiter makes
-//!   none of them flicker (RL13, RL14).
+//!   strobes at 10 Hz, breathes or stays lit, as the driver's [`LimiterStyle`](fh6_kit::LimiterStyle) says; the gear
+//!   takes the tokens' 2 Hz pulse. The piece follows the kit's `limiter_light_on`. The bar, the
+//!   ring and the gear keep the look while `limiter_held` does, and the light in the scale and its
+//!   figure rest on `light_rpm`, so an engine that bounces off its limiter makes none of them
+//!   flicker (RL13, RL14).
 //!
 //! In the top gear, or in a car without a shift cue, only the piece in the middle speaks, and only
 //! on the limiter (RL17). One colour per meaning: the primary colour for speed and revs, `shift`
 //! for the shift and the limiter, `caution` for a hot tyre.
 //!
 //! The lit scales and the white print are as bright as on the photographed display, so they follow
-//! the driver's Face light (`common::face_light`). The figures, the rings, the line at the front of
-//! the light and the island never do.
+//! the driver's Face light (`common::face_light`). The figures, the rings and the island never do.
+//! The shift colour is the family's own and never the car brand's.
 mod draw;
 mod geom;
 mod hardware;
@@ -66,10 +70,12 @@ use fh6_kit::cluster::Setup;
 use fh6_kit::math::finite_or;
 use fh6_kit::optics::absorption_coefficient;
 use fh6_kit::{
-    vec2, Cluster, FontId, FontRole, FrameInput, Hysteresis, Layout, LimiterStyle, Logo, OpticalGlass, Painter,
-    Palette, Signals, SpeedUnit, Spring, Tween, View,
+    vec2, Cluster, FontId, FontRole, FrameInput, Hysteresis, Layout, Logo, OpticalGlass, Painter, Palette, Signals,
+    SpeedUnit, Spring, Tween, View,
 };
 
+/// The family whose palette and shift colour it takes.
+const FAMILY: &str = "liquidGlass";
 /// G at which the parallax and the light rig stop.
 const G_LIMIT: f32 = 1.5;
 /// The cut edge of the sapphire: nearly a flat facet, like the bevel of a watch crystal, where the
@@ -86,6 +92,9 @@ const RPM_STEP: f32 = 50.0;
 const FUEL_FULL: f32 = 0.995;
 /// The longest step a spring takes at once.
 const LONG_STEP: f32 = 0.25;
+/// Packets this far apart (ms) mean the dash was out of sight, in a camera that shows none, or the
+/// driver rewound: it then shows the live values at once.
+const PACKET_GAP_MS: u32 = 250;
 /// Hood: not in the catalog for this dash. If a user picks it there, the cockpit layout is scaled
 /// to the hood envelope's height.
 const HOOD_SCALE: f32 = 400.0 / 560.0;
@@ -96,11 +105,13 @@ struct Faces {
     gear: FontId,
     speed: FontId,
     figure: FontId,
+    /// The values in the lit feet of the dials.
+    value: FontId,
     label: FontId,
     wide: FontId,
     /// The gear is set in the dash's own face.
     own_gear: bool,
-    /// The display role these were chosen for: a user's own font replaces the first three.
+    /// The display role these were chosen for: a user's own font replaces the first four.
     role_display: FontId,
 }
 
@@ -116,6 +127,16 @@ fn tyres_celsius(fahrenheit: [f32; 4]) -> Option<[f32; 4]> {
     known.then(|| fahrenheit.map(|t| (finite_or(t, 32.0) - 32.0) / 1.8))
 }
 
+/// Which wheels are driven, from the packet's `DrivetrainType`.
+fn driven_wheels(kind: i32) -> Option<&'static str> {
+    match kind {
+        0 => Some("FWD"),
+        1 => Some("RWD"),
+        2 => Some("AWD"),
+        _ => None,
+    }
+}
+
 /// The CarPlay Island cluster.
 #[derive(Debug, Clone)]
 pub struct CarplayIsland {
@@ -129,7 +150,6 @@ pub struct CarplayIsland {
     glass: OpticalGlass,
     logo: Logo,
     view: View,
-    limiter_style: LimiterStyle,
     sig: Signals,
     /// The virtual light, the lean of the studio under G, and whether either still swings.
     light: VirtualLight,
@@ -153,8 +173,12 @@ pub struct CarplayIsland {
     tyre_held: [Hysteresis; 4],
     tyres: Option<[i64; 4]>,
     fuel: Option<f32>,
+    /// The word under the gear.
+    drive: Option<&'static str>,
     show: Tween,
     fresh: bool,
+    /// The clock of the last packet (ms).
+    stamp: u32,
 }
 
 impl CarplayIsland {
@@ -173,7 +197,7 @@ impl CarplayIsland {
     fn build(setup: &mut Setup<'_>, geom: &'static Geom, size: Size) -> Self {
         let plates = Plates::load(setup, size);
         let t = setup.tokens;
-        let palette = Palette::family(t, "liquidGlass");
+        let palette = Palette::family(t, FAMILY);
         let display = setup.fonts.role(FontRole::Display);
         let own = |weight: u16| setup.fonts.find("Inter Tight", weight, false);
         let face = |weight: u16| own(weight).unwrap_or(display);
@@ -181,6 +205,7 @@ impl CarplayIsland {
             gear: face(700),
             speed: face(if size == Size::Compact { 700 } else { 600 }),
             figure: face(600),
+            value: face(700),
             label: face(600),
             wide: setup.fonts.role(FontRole::Wide),
             own_gear: own(700).is_some(),
@@ -198,7 +223,6 @@ impl CarplayIsland {
             glass: t.optical_glass(&palette),
             logo: Logo::default(),
             view: View::Cockpit,
-            limiter_style: LimiterStyle::default(),
             sig: Signals::default(),
             light: VirtualLight::new(t),
             lean: [Spring::new(t.springs.light, 0.0); 2],
@@ -219,8 +243,10 @@ impl CarplayIsland {
             tyre_held: [Hysteresis::new(0.0, TYRE_HOLD); 4],
             tyres: None,
             fuel: None,
+            drive: None,
             show,
             fresh: true,
+            stamp: 0,
         }
     }
 
@@ -236,8 +262,9 @@ impl CarplayIsland {
         if resume {
             self.cue = RevCue::new();
         }
+        let hysteresis = input.tokens.rev_stages.hysteresis_rpm;
         self.cue
-            .update(&sig, self.palette.stages[0], input.tokens.rev_stages.hysteresis_rpm, dt);
+            .update(&sig, input.limiter_style, self.palette.stages[0], hysteresis, dt);
         if resume {
             self.rev_front.snap(&sig);
             self.speed_front.snap(&sig);
@@ -256,9 +283,8 @@ impl CarplayIsland {
         } else {
             self.g.update(g.min(999.0), dt);
         }
-        let pulse = sig.limiter_held && !sig.no_shift_cue;
         self.gear
-            .update_on_limiter_styled(sig.gear, pulse, input.limiter_style, dt);
+            .update_on_limiter_styled(sig.gear, sig.shift_look_holds(), input.limiter_style, dt);
         self.top_speed.update(&sig);
         self.show.update(dt);
     }
@@ -278,6 +304,7 @@ impl CarplayIsland {
             shown
         });
         self.fuel = fuel_level(car.fuel);
+        self.drive = driven_wheels(car.drivetrain_type);
     }
 
     /// Lateral G turns the studio, and G in any direction leans it, so the light slides along the
@@ -312,17 +339,20 @@ impl Cluster for CarplayIsland {
         let dt = finite_or(input.dt, 0.0).clamp(0.0, LONG_STEP);
         let sig = *input.signals;
         let race_edge = sig.race_on != self.sig.race_on;
-        let resume = resumes(self.fresh, race_edge, dt);
+        let stamp = input.telemetry.timestamp_ms;
+        let gap = stamp.wrapping_sub(self.stamp) > PACKET_GAP_MS;
+        self.stamp = stamp;
+        let resume = resumes(self.fresh || gap, race_edge, dt);
         if race_edge && sig.race_on && !self.show.running() {
             self.show.restart();
         }
         self.fresh = false;
         self.sig = sig;
         self.view = input.view;
-        self.limiter_style = input.limiter_style;
         let face_light = face_light::chosen(input.config, ClusterTheme::CarplayIsland);
-        if self.palette != *input.palette || self.face_light != face_light {
-            self.palette = *input.palette;
+        let palette = input.palette.with_family_shift(input.tokens, FAMILY);
+        if self.palette != palette || self.face_light != face_light {
+            self.palette = palette;
             self.face_light = face_light;
             self.inks = Inks::new(&self.palette, face_light);
         }
@@ -335,6 +365,7 @@ impl Cluster for CarplayIsland {
                 gear: display,
                 speed: display,
                 figure: display,
+                value: display,
                 own_gear: false,
                 role_display: display,
                 ..self.faces
@@ -370,6 +401,12 @@ impl Cluster for CarplayIsland {
             || self.g.moving()
             || self.light_moving
     }
+
+    /// One layout serves every view and nothing is loaded for one of them, so a change of camera
+    /// keeps the top speed.
+    fn keeps_over_view_change(&self) -> bool {
+        true
+    }
 }
 
 /// The registry constructor (`registry::REGISTRY`).
@@ -379,7 +416,35 @@ pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
 
 #[cfg(test)]
 mod tests {
+    use super::motion::Stage;
     use super::*;
+    use crate::no_gpu;
+    use fh6_kit::Color;
+
+    /// The lights that speak of the shift and the limiter: the ring round the gear, which closes
+    /// at the shift point and stays through a bounce, and the island's piece in the middle, which
+    /// is the limiter's own.
+    fn lights(dash: &CarplayIsland, _: &Palette) -> Vec<Option<Color>> {
+        let ring = (dash.cue.stage() >= Stage::Shift).then_some(dash.inks.ring_shift);
+        let piece = dash.cue.lamp().map(|level| Color::WHITE.intensity(level));
+        vec![ring, piece]
+    }
+
+    #[test]
+    fn the_limiter_look_follows_the_drivers_style_and_runs_through_a_bounce() {
+        let theme = ClusterTheme::CarplayIsland;
+        no_gpu::assert_follows_the_limiter_style(theme, CarplayIsland::new, |d, p| vec![lights(d, p)[1]]);
+        no_gpu::assert_holds_through_a_bounce(theme, CarplayIsland::new, lights);
+        no_gpu::assert_rev_light_stays_through_a_bounce(theme, CarplayIsland::new, |d| {
+            d.rev_front.value() / d.rev_scale.top
+        });
+    }
+
+    #[test]
+    fn the_word_under_the_gear_names_the_driven_wheels() {
+        assert_eq!([0, 1, 2].map(driven_wheels), [Some("FWD"), Some("RWD"), Some("AWD")]);
+        assert_eq!([-1, 3, i32::MAX].map(driven_wheels), [None; 3]);
+    }
 
     #[test]
     fn fuel_shows_only_while_it_says_something() {

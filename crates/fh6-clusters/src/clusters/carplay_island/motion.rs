@@ -3,9 +3,9 @@
 //!
 //! | Mover | Driven by | Model |
 //! |---|---|---|
-//! | [`RevFront`] | `rpm`, `rpm_rate` | the tokens' `ribbon` spring with feed-forward. It rests on the peak of a limiter bounce however deep it is, lets go of it 0.09 s into a lift, runs without feed-forward for 0.15 s after a gear change, and never passes the data |
+//! | [`RevFront`] | [`Signals::light_rpm`], `rpm_rate` | the tokens' `ribbon` spring with feed-forward. It rests on the peak of a limiter bounce as the kit says, runs without feed-forward there and for 0.15 s after a gear change, and never passes the data |
 //! | [`SpeedFront`] | `speed` | the same spring without feed-forward (`Signals` has no speed rate) |
-//! | [`RevCue`] | raw `rpm` against the shared `Signals` thresholds | none: rest, build-up, shift and limiter each start on their own frame (RL8, RL9). Off the limiter the strobe piece stops at once; its calm styles run on through a bounce |
+//! | [`RevCue`] | raw `rpm` against the shared `Signals` thresholds | none: rest, build-up, shift and limiter each start on their own frame (RL8, RL9). The piece in the middle follows [`Signals::limiter_light_on`]: off the limiter its strobe stops at once, its calm styles run on through a bounce |
 //! | [`Island`] | the light inside it | opens with the light, closes behind it on a critically damped spring at 14 rad/s |
 //! | [`BrakeLamps`] | `brake` | full on the first frame, off with a time constant of 25 ms |
 //! | [`tyre_loads`] | `g_lat`, `g_long` | the weight each tyre carries (`Signals` has smoothed the G already) |
@@ -37,33 +37,11 @@ pub(super) struct RevFront {
     spring: Spring,
     shown: f32,
     target: f32,
-    /// The revs of the last frame, how long they have been falling, and how long the engine has
-    /// been off its limiter.
-    rpm: f32,
-    falling: f32,
-    off_limiter: f32,
-    /// The highest revs of this stretch of a bounce and of the one before it, and the age of this
-    /// one.
-    peaks: [f32; 2],
-    stretch: f32,
-    /// Time left in which the revs count as bouncing, so their rate says nothing.
-    bouncing: f32,
     gear: Gear,
     since_gear: f32,
 }
 
 impl RevFront {
-    /// A bounce off the limiter is told from a lift by its time, not by its depth. At 8 Hz
-    /// (rev-limiter spec, RL13) the revs fall for 0.063 s and are back on the limiter 0.094 s
-    /// after they left it, 8 % deep. So revs that fall for longer than the first of these are a
-    /// lift, and off the limiter for longer than the second the bounce is over.
-    const LIFT_S: f32 = 0.09;
-    const OFF_LIMITER_S: f32 = 0.12;
-    /// Two cycles at 8 Hz: whatever the frame rate, the highest revs of two such stretches are the
-    /// same from one bounce to the next.
-    const STRETCH_S: f32 = 0.25;
-    /// The rate still holds a bounce for this long.
-    const RATE_SETTLE_S: f32 = 0.1;
     /// After a gear change the rate still holds the drop of the old gear.
     const GEAR_SETTLE_S: f32 = 0.15;
 
@@ -72,12 +50,6 @@ impl RevFront {
             spring: Spring::new(spec, 0.0),
             shown: 0.0,
             target: 0.0,
-            rpm: 0.0,
-            falling: 0.0,
-            off_limiter: Self::OFF_LIMITER_S,
-            peaks: [0.0; 2],
-            stretch: 0.0,
-            bouncing: 0.0,
             gear: Gear::Neutral,
             since_gear: Self::GEAR_SETTLE_S,
         }
@@ -85,31 +57,24 @@ impl RevFront {
 
     /// Shows the live rpm at once.
     pub fn snap(&mut self, sig: &Signals) {
-        let rpm = finite_or(sig.rpm, 0.0).max(0.0);
-        *self = Self {
-            spring: Spring::new(self.spring.spec, rpm),
-            shown: rpm,
-            target: rpm,
-            rpm,
-            peaks: [rpm; 2],
-            gear: sig.gear,
-            ..Self::new(self.spring.spec)
-        };
+        self.target = finite_or(sig.light_rpm(), 0.0).max(0.0);
+        self.shown = self.target;
+        self.spring.reset(self.target);
+        self.gear = sig.gear;
+        self.since_gear = Self::GEAR_SETTLE_S;
     }
 
     /// Advances by `dt`; returns the rpm the front stands at.
     pub fn update(&mut self, sig: &Signals, dt: f32) -> f32 {
-        let rpm = finite_or(sig.rpm, 0.0).max(0.0);
-        self.since_gear += dt;
-        if sig.gear != self.gear {
+        self.target = finite_or(sig.light_rpm(), 0.0).max(0.0);
+        if sig.gear == self.gear {
+            self.since_gear += dt;
+        } else {
             self.gear = sig.gear;
             self.since_gear = 0.0;
-            self.off_limiter = Self::OFF_LIMITER_S;
-            self.release(rpm);
-        } else {
-            self.rest_on_peak(rpm, sig.on_limiter, dt);
         }
-        let rate = if self.bouncing > 0.0 || self.since_gear < Self::GEAR_SETTLE_S {
+        // While the limiter look holds, the rate is that of the bounce.
+        let rate = if sig.limiter_held || self.since_gear < Self::GEAR_SETTLE_S {
             0.0
         } else {
             finite_or(sig.rpm_rate, 0.0)
@@ -119,47 +84,8 @@ impl RevFront {
         self.shown
     }
 
-    /// Sets the target: the peak of a bounce off the limiter, else the revs themselves.
-    fn rest_on_peak(&mut self, rpm: f32, on_limiter: bool, dt: f32) {
-        self.off_limiter = if on_limiter { 0.0 } else { self.off_limiter + dt };
-        self.falling = if rpm > self.rpm {
-            0.0
-        } else if rpm < self.rpm || self.falling > 0.0 {
-            // The same packet drawn twice does not end a fall.
-            self.falling + dt
-        } else {
-            0.0
-        };
-        self.rpm = rpm;
-        if self.off_limiter >= Self::OFF_LIMITER_S || self.falling >= Self::LIFT_S {
-            self.release(rpm);
-            return;
-        }
-        self.stretch += dt;
-        if self.stretch >= Self::STRETCH_S {
-            self.stretch = 0.0;
-            self.peaks = [rpm, self.peaks[0]];
-        }
-        self.peaks[0] = self.peaks[0].max(rpm);
-        self.target = self.peaks[0].max(self.peaks[1]);
-        self.bouncing = if rpm < self.target {
-            Self::RATE_SETTLE_S
-        } else {
-            (self.bouncing - dt).max(0.0)
-        };
-    }
-
-    /// Follows the revs from here on.
-    fn release(&mut self, rpm: f32) {
-        self.rpm = rpm;
-        self.target = rpm;
-        self.peaks = [rpm; 2];
-        self.stretch = 0.0;
-        self.bouncing = 0.0;
-    }
-
     /// Where the front is on its way to: the revs, or the peak of a bounce. The rpm figure shows
-    /// this one, so that its digits rest with the light.
+    /// this one, so that its digits rest with the light and do not flicker on the limiter.
     pub fn target(&self) -> f32 {
         self.target
     }
@@ -233,10 +159,9 @@ pub(super) struct RevCue {
     calls_shift: bool,
     /// How far the build-up has come: 0 where it starts, 1 at the shift point.
     share: f32,
-    /// Runs while the engine is on its limiter.
-    strobe: StrobeClock,
-    /// Runs while the limiter look holds, for the styles that never flash.
-    calm: StrobeClock,
+    /// Runs while the limiter's own piece speaks, and how that shows.
+    clock: StrobeClock,
+    style: LimiterStyle,
 }
 
 impl RevCue {
@@ -245,20 +170,20 @@ impl RevCue {
             stage: Stage::Rest,
             calls_shift: false,
             share: 0.0,
-            strobe: StrobeClock::default(),
-            calm: StrobeClock::default(),
+            clock: StrobeClock::default(),
+            style: LimiterStyle::default(),
         }
     }
 
     /// Advances by `dt`. The build-up starts at `stage1` of the shift point; every stage releases
     /// `hysteresis` rpm under the point where it came on (RL10). The limiter's own look is the
     /// kit's [`Signals::limiter_held`], so an engine that bounces off its limiter never makes the
-    /// bar flicker (RL13); the strobe alone follows [`Signals::on_limiter`].
-    pub fn update(&mut self, sig: &Signals, stage1: f32, hysteresis: f32, dt: f32) {
+    /// bar flicker (RL13); the piece in the middle speaks in the driver's `style`.
+    pub fn update(&mut self, sig: &Signals, style: LimiterStyle, stage1: f32, hysteresis: f32, dt: f32) {
         let rpm = finite_or(sig.rpm, 0.0);
         let shift = finite_or(sig.shift_rpm, 0.0);
-        self.strobe.update(sig.on_limiter, dt);
-        self.calm.update(sig.limiter_held, dt);
+        self.style = style;
+        self.clock.update(sig.limiter_light_on(style), dt);
 
         let cue = !sig.no_shift_cue && shift >= 1.0;
         self.calls_shift = cue;
@@ -299,17 +224,14 @@ impl RevCue {
         }
     }
 
-    /// The light of the strobe piece in the driver's `style`, or `None` while it does not speak.
-    /// The 10 Hz strobe stops on the frame the engine leaves its limiter. The 2 Hz breath and the
-    /// steady light run on through a bounce, or they would flash with it (RL13, RL14).
-    pub fn strobe(&self, style: LimiterStyle) -> Option<f32> {
-        let clock = match style {
-            LimiterStyle::Strobe => &self.strobe,
-            LimiterStyle::Breath | LimiterStyle::Steady => &self.calm,
-        };
+    /// The light of the piece in the middle, or `None` while it does not speak. The 10 Hz strobe
+    /// stops on the frame the engine leaves its limiter. The 2 Hz breath and the steady light run
+    /// on through a bounce, or they would flash with it (RL13, RL14).
+    pub fn lamp(&self) -> Option<f32> {
+        let clock = &self.clock;
         clock
             .running()
-            .then(|| Strobe::LIMITER.limiter_light(clock, clock.t(), style))
+            .then(|| Strobe::LIMITER.limiter_light(clock, clock.t(), self.style))
     }
 
     /// True while a picture of this cue changes on its own.
@@ -507,8 +429,7 @@ pub(super) fn trip_tenths(trip: &TripTotals, unit: SpeedUnit) -> i64 {
     (distance * 10.0).round().clamp(0.0, 99_999.0) as i64
 }
 
-/// The top speed since the dash came up. The trip computer keeps none, so another camera starts
-/// it again.
+/// The top speed since the dash came up. The shared trip computer keeps none.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(super) struct TopSpeed(f32);
 
@@ -532,66 +453,60 @@ impl TopSpeed {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fh6_kit::cluster::{effective_shift_rpm, LimiterHold, LimiterLatch, LIMITER_HOLD_S};
+    use fh6_core::{AppConfig, FH6TelemetryData};
+    use fh6_kit::cluster::{effective_shift_rpm, SignalSmoother, BOUNCE_DEPTH, LIMITER_HOLD_S};
+    use fh6_kit::Tokens;
 
     const RATES: [f32; 3] = [60.0, 120.0, 144.0];
     const LIMITERS: [f32; 9] = [
         4_500.0, 7_000.0, 7_050.0, 8_700.0, 9_500.0, 12_000.0, 18_000.0, 20_500.0, 22_000.0,
     ];
+    const STYLES: [LimiterStyle; 3] = [LimiterStyle::Strobe, LimiterStyle::Breath, LimiterStyle::Steady];
     const STAGE1: f32 = 0.75;
     const HYSTERESIS: f32 = 120.0;
     /// The tokens' `ribbon` spring.
     const RIBBON: SpringSpec = SpringSpec::new(0.070, 0.90);
 
-    /// A car: turns rpm into the signals a dash gets, with the shared limiter latch, its hold and
-    /// the smoothed rate, as `SignalSmoother` does.
+    /// A car whose packets go through the kit's own [`SignalSmoother`].
     struct Car {
-        latch: LimiterLatch,
-        hold: LimiterHold,
+        smoother: SignalSmoother,
+        config: AppConfig,
+        tokens: Tokens,
         limiter: f32,
         shift: f32,
         gear: u8,
-        last_gear: u8,
-        rate: f32,
-        last: Option<f32>,
     }
 
     impl Car {
         fn new(limiter: f32, shift_pct: f32) -> Self {
             Self {
-                latch: LimiterLatch::default(),
-                hold: LimiterHold::default(),
+                smoother: SignalSmoother::new(),
+                config: AppConfig {
+                    shift_point_pct: Some(shift_pct),
+                    ..AppConfig::default()
+                },
+                tokens: Tokens::default(),
                 limiter,
                 shift: effective_shift_rpm(limiter, shift_pct),
                 gear: 3,
-                last_gear: 3,
-                rate: 0.0,
-                last: None,
             }
         }
 
         fn at(&mut self, rpm: f32, dt: f32) -> Signals {
-            if let Some(last) = self.last {
-                let raw = (rpm - last) / dt;
-                self.rate += (raw - self.rate) * (1.0 - (-dt / 0.04).exp());
-            }
-            self.last = Some(rpm);
-            let on_limiter = self.latch.update(rpm, self.limiter);
-            let ends = self.gear != self.last_gear || rpm < STAGE1 * self.shift;
-            self.last_gear = self.gear;
-            Signals {
-                race_on: true,
-                rpm,
-                rpm_rate: self.rate,
-                max_rpm: self.limiter,
-                limiter_rpm: self.limiter,
-                shift_rpm: self.shift,
-                on_limiter,
-                limiter_held: self.hold.update(on_limiter, ends, dt),
-                gear: Gear::Forward(self.gear),
-                ..Signals::default()
-            }
+            let packet = FH6TelemetryData {
+                is_race_on: 1,
+                engine_max_rpm: self.limiter,
+                current_engine_rpm: rpm,
+                gear: self.gear,
+                ..FH6TelemetryData::default()
+            };
+            self.smoother.update(&packet, &self.config, &self.tokens, dt)
         }
+    }
+
+    /// The next frame of a cue in `style`.
+    fn step(cue: &mut RevCue, sig: &Signals, style: LimiterStyle, dt: f32) {
+        cue.update(sig, style, STAGE1, HYSTERESIS, dt);
     }
 
     /// A pull at 6,000 rpm/s to the limiter, a bounce of 50 rpm, an upshift that loses 2,250 rpm
@@ -618,7 +533,8 @@ mod tests {
                 let t = i as f32 * dt;
                 let (rpm, gear) = drive(t);
                 car.gear = gear;
-                let shown = front.update(&car.at(rpm, dt), dt);
+                let sig = car.at(rpm, dt);
+                let shown = front.update(&sig, dt);
                 peak = if gear == 3 { peak.max(rpm) } else { rpm };
                 assert!(
                     shown <= before.max(peak) + 0.01,
@@ -628,7 +544,7 @@ mod tests {
                     shown >= before.min(rpm) - 0.01,
                     "{hz} Hz, {t:.3} s: {shown} under {rpm}"
                 );
-                if (0.3..0.94).contains(&t) {
+                if (0.3..0.94).contains(&t) && !sig.limiter_held {
                     assert!(rpm - shown < 10.0, "{hz} Hz, {t:.3} s: {} rpm behind", rpm - shown);
                 }
                 before = shown;
@@ -679,22 +595,21 @@ mod tests {
                 for (depth, cut) in [0.03, 0.05, 0.08].into_iter().flat_map(|d| [(d, true), (d, false)]) {
                     let dt = 1.0 / hz;
                     let mut car = Car::new(limiter, 0.97);
-                    let (mut front, mut cue) = (RevFront::new(RIBBON), RevCue::new());
+                    let (mut front, mut steady, mut breath) = (RevFront::new(RIBBON), RevCue::new(), RevCue::new());
                     front.snap(&car.at(limiter, dt));
-                    let mut breath = None;
+                    let mut last = None;
                     for i in 0..(2.0 * hz) as usize {
                         let case = format!("{hz} Hz, limiter {limiter}, {depth} deep, cut {cut}, frame {i}");
                         let sig = car.at(bounce(limiter, depth, cut, i as f32 * dt), dt);
                         front.update(&sig, dt);
-                        cue.update(&sig, STAGE1, HYSTERESIS, dt);
-                        // Between two samples the sampled peak differs by a little.
-                        assert!(front.value() > 0.992 * limiter, "{case}: {}", front.value());
-                        assert!(front.target() > 0.992 * limiter, "{case}: {}", front.target());
-                        assert_eq!((cue.stage(), cue.light()), (Stage::Limiter, 1.0), "{case}");
-                        assert_eq!(cue.strobe(LimiterStyle::Steady), Some(1.0), "{case}");
+                        step(&mut steady, &sig, LimiterStyle::Steady, dt);
+                        step(&mut breath, &sig, LimiterStyle::Breath, dt);
+                        assert_eq!((front.value(), front.target()), (limiter, limiter), "{case}");
+                        assert_eq!((steady.stage(), steady.light()), (Stage::Limiter, 1.0), "{case}");
+                        assert_eq!(steady.lamp(), Some(1.0), "{case}");
                         // 40 % deep at 2 Hz: at most 0.4 x pi x 2 a second.
-                        let now = cue.strobe(LimiterStyle::Breath).unwrap_or_default();
-                        let before = breath.replace(now).unwrap_or(now);
+                        let now = breath.lamp().unwrap_or_default();
+                        let before = last.replace(now).unwrap_or(now);
                         assert!((now - before).abs() <= 2.6 * dt, "{case}: {before} to {now}");
                     }
                 }
@@ -703,22 +618,23 @@ mod tests {
     }
 
     #[test]
-    fn a_lift_lets_go_of_the_peak_within_a_tenth_of_a_second() {
+    fn a_lift_lets_go_of_the_peak_once_the_revs_leave_the_bounce() {
         for hz in RATES {
             for limiter in LIMITERS {
                 let dt = 1.0 / hz;
                 let mut car = Car::new(limiter, 0.97);
                 let mut front = RevFront::new(RIBBON);
                 front.snap(&car.at(limiter, dt));
-                let revs = |i: usize| limiter * (1.0 - 0.45 * i as f32 * dt);
-                let held = (1..60)
-                    .take_while(|&i| {
-                        front.update(&car.at(revs(i), dt), dt);
-                        front.target() > revs(i)
-                    })
-                    .count();
-                assert!(held as f32 * dt < 0.1, "{hz} Hz, limiter {limiter}: {held} frames");
-                assert!(front.moving(), "{hz} Hz, limiter {limiter}");
+                for i in 1..(0.6 * hz) as usize {
+                    let rpm = limiter * (1.0 - 0.45 * i as f32 * dt);
+                    front.update(&car.at(rpm, dt), dt);
+                    if rpm < (1.0 - BOUNCE_DEPTH) * limiter {
+                        assert_eq!(front.target(), rpm, "{hz} Hz, limiter {limiter}, frame {i}");
+                    }
+                }
+                // 0.3 s later the light is with the revs again.
+                let behind = (front.value() - front.target()) / limiter;
+                assert!((0.0..0.005).contains(&behind), "{hz} Hz, limiter {limiter}: {behind}");
             }
         }
     }
@@ -747,7 +663,7 @@ mod tests {
                 let mut cue = RevCue::new();
                 let (build, shift) = (STAGE1 * car.shift, car.shift);
                 let mut stage_at = |rpm: f32| {
-                    cue.update(&car.at(rpm, 0.01), STAGE1, HYSTERESIS, 0.01);
+                    step(&mut cue, &car.at(rpm, 0.01), LimiterStyle::Strobe, 0.01);
                     cue.stage()
                 };
                 let at = format!("limiter {limiter}, shift {shift}");
@@ -773,13 +689,9 @@ mod tests {
         let mut cue = RevCue::new();
         for i in 0..240 {
             let rpm = 8_500.0 + 30.0 * (i as f32 * 0.7).sin();
-            cue.update(&car.at(rpm, 1.0 / 120.0), STAGE1, HYSTERESIS, 1.0 / 120.0);
+            step(&mut cue, &car.at(rpm, 1.0 / 120.0), LimiterStyle::Strobe, 1.0 / 120.0);
             assert_eq!(cue.stage(), Stage::Shift, "frame {i}");
-            assert_eq!(
-                cue.strobe(LimiterStyle::Strobe),
-                None,
-                "frame {i}: the shift is steady (RL5)"
-            );
+            assert_eq!(cue.lamp(), None, "frame {i}: the shift is steady (RL5)");
         }
     }
 
@@ -794,7 +706,7 @@ mod tests {
                     for i in 0..(1.5 * hz) as usize {
                         let low = (i as f32 * dt * 16.0) as i32 % 2 == 1;
                         let rpm = limiter * if low { 0.97 } else { 1.0 };
-                        cue.update(&car.at(rpm, dt), STAGE1, HYSTERESIS, dt);
+                        step(&mut cue, &car.at(rpm, dt), LimiterStyle::Strobe, dt);
                         assert_eq!(cue.stage(), Stage::Limiter, "{hz} Hz, limiter {limiter}, frame {i}");
                         assert_eq!(cue.light(), 1.0);
                     }
@@ -806,18 +718,19 @@ mod tests {
     #[test]
     fn the_limiter_look_ends_after_the_hold_an_upshift_or_a_lift() {
         let dt = 1.0 / 60.0;
+        let strobe = LimiterStyle::Strobe;
         let on_limiter = || {
             let mut car = Car::new(8_700.0, 0.90);
             let mut cue = RevCue::new();
-            cue.update(&car.at(8_690.0, dt), STAGE1, HYSTERESIS, dt);
+            step(&mut cue, &car.at(8_690.0, dt), strobe, dt);
             assert_eq!(cue.stage(), Stage::Limiter);
             (car, cue)
         };
         // Just under the limiter: the look holds, then the shift is back.
         let (mut car, mut cue) = on_limiter();
         let frames = (1..60).take_while(|_| {
-            cue.update(&car.at(8_400.0, dt), STAGE1, HYSTERESIS, dt);
-            assert_eq!(cue.strobe(LimiterStyle::Strobe), None, "only the limiter strobes");
+            step(&mut cue, &car.at(8_400.0, dt), strobe, dt);
+            assert_eq!(cue.lamp(), None, "only the limiter strobes");
             cue.stage() == Stage::Limiter
         });
         let held = frames.count() as f32 * dt;
@@ -826,27 +739,32 @@ mod tests {
         // An upshift ends it on its frame.
         let (mut car, mut cue) = on_limiter();
         car.gear = 4;
-        cue.update(&car.at(7_500.0, dt), STAGE1, HYSTERESIS, dt);
+        step(&mut cue, &car.at(7_500.0, dt), strobe, dt);
         assert_eq!(cue.stage(), Stage::Build);
         // So do revs under the build-up: a rewind, a restart or a long lift.
         let (mut car, mut cue) = on_limiter();
-        cue.update(&car.at(5_000.0, dt), STAGE1, HYSTERESIS, dt);
+        step(&mut cue, &car.at(5_000.0, dt), strobe, dt);
         assert_eq!(cue.stage(), Stage::Rest);
     }
 
     #[test]
     fn the_limiter_piece_follows_the_drivers_style_and_starts_lit() {
         let dt = 1.0 / 60.0;
-        let mut car = Car::new(8_700.0, 0.97);
-        let mut cue = RevCue::new();
-        cue.update(&car.at(8_500.0, dt), STAGE1, HYSTERESIS, dt);
-        for i in 0..36 {
-            cue.update(&car.at(8_690.0, dt), STAGE1, HYSTERESIS, dt);
-            let want = if (i / 3) % 2 == 0 { 1.0 } else { 0.0 };
-            assert_eq!(cue.strobe(LimiterStyle::Strobe), Some(want), "limiter frame {i}");
-            let breath = cue.strobe(LimiterStyle::Breath).unwrap_or_default();
-            assert!((0.599..=1.001).contains(&breath), "limiter frame {i}: {breath}");
-            assert_eq!(cue.strobe(LimiterStyle::Steady), Some(1.0), "limiter frame {i}");
+        for style in STYLES {
+            let mut car = Car::new(8_700.0, 0.97);
+            let mut cue = RevCue::new();
+            step(&mut cue, &car.at(8_500.0, dt), style, dt);
+            assert_eq!(cue.lamp(), None, "{style:?}: dark until the limiter");
+            for i in 0..36 {
+                step(&mut cue, &car.at(8_690.0, dt), style, dt);
+                let light = cue.lamp().unwrap_or(f32::NAN);
+                let ok = match style {
+                    LimiterStyle::Strobe => light == f32::from(u8::from((i / 3) % 2 == 0)),
+                    LimiterStyle::Breath => (0.599..=1.001).contains(&light),
+                    LimiterStyle::Steady => light == 1.0,
+                };
+                assert!(ok, "{style:?}, limiter frame {i}: {light}");
+            }
         }
     }
 
@@ -861,14 +779,14 @@ mod tests {
                 no_shift_cue: true,
                 ..car.at(rpm, dt)
             };
-            cue.update(&sig, STAGE1, HYSTERESIS, dt);
+            step(&mut cue, &sig, LimiterStyle::Strobe, dt);
             let want = if sig.on_limiter { Stage::Limiter } else { Stage::Rest };
             assert_eq!(cue.stage(), want, "{rpm} rpm");
             assert_eq!(cue.light(), 0.0, "{rpm} rpm: the island stays closed");
             assert!(!cue.calls_shift(), "{rpm} rpm");
         }
         assert_eq!(cue.stage(), Stage::Limiter);
-        assert_eq!(cue.strobe(LimiterStyle::Strobe), Some(1.0), "its one piece speaks");
+        assert_eq!(cue.lamp(), Some(1.0), "its one piece speaks");
     }
 
     #[test]
@@ -925,7 +843,7 @@ mod tests {
             for i in 0..(2.0 * hz) as usize {
                 let (rpm, gear) = drive(i as f32 * dt);
                 car.gear = gear;
-                cue.update(&car.at(rpm, dt), STAGE1, HYSTERESIS, dt);
+                step(&mut cue, &car.at(rpm, dt), LimiterStyle::Strobe, dt);
                 island.update(cue.light(), dt);
                 assert!(island.open() >= cue.light(), "{hz} Hz, frame {i}");
                 assert!(island.open() <= 1.0, "{hz} Hz, frame {i}");

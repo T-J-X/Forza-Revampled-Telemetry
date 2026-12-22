@@ -7,10 +7,10 @@
 //! | 1 | the pane, the car and the figures in it | 2 px per g |
 //! | 2 | the island | 4 px per g |
 use super::geom::{
-    four, Capsule, Line, Pane, Scale, Tick, FUEL_START, FUEL_SWEEP, SCALE_START, SCALE_SWEEP, TOP_MARK_HALF,
+    four, Capsule, Foot, Pane, Scale, Tick, FUEL_START, FUEL_SWEEP, SCALE_START, SCALE_SWEEP, TOP_MARK_HALF,
 };
 use super::hardware::{car, dial_metal, light_the_channel, Part, LIGHT_EDGE};
-use super::light::{glow, strength, Zone, BLEED_SWEEP, TAIL_SWEEP};
+use super::light::{glow, Zone, LIGHT_START, MARK_EDGE};
 use super::motion::{trip_tenths, tyre_loads, Stage};
 use super::{CarplayIsland, G_LIMIT};
 use crate::common::label::{logo_zone, LogoVariant};
@@ -32,9 +32,13 @@ const CORE_INSET: f32 = 3.0;
 /// How high a glass piece rises for each px of its cut edge, and the glass under its rim.
 const GLASS_RISE: f32 = 0.62;
 const GLASS_BASE: f32 = 6.0;
-/// The line that ends the light in a scale: its width, and how far it stands behind the front.
-const FRONT_LINE: f32 = 2.6;
-const FRONT_LINE_BACK: f32 = 1.4;
+/// A scale lit to its end is lit all the way round. There this much of the circle stays dark
+/// (degrees), about one pixel, so that both ends of the light keep a clean edge.
+const LIGHT_GAP: f32 = 0.3;
+/// The foot of a dial: the space on each side of the split between label and value, and between a
+/// value and its unit.
+const FOOT_SPLIT: f32 = 5.0;
+const FOOT_UNIT: f32 = 6.0;
 /// The light under a tyre is this much longer than wide.
 const POOL_ASPECT: f32 = 1.3;
 /// The mark at the top speed shows once the light has fallen this far behind it (degrees).
@@ -63,9 +67,9 @@ struct Face<'a> {
 }
 
 impl Face<'_> {
-    /// The front, or `None` while the scale is dark.
+    /// The front, or `None` while no mark of the scale is lit.
     fn lit_to(&self) -> Option<f32> {
-        (strength(self.front) > 0.0).then_some(self.front)
+        (self.front > SCALE_START + MARK_EDGE).then_some(self.front)
     }
 }
 
@@ -77,6 +81,17 @@ fn write_grouped(out: &mut StackStr<16>, value: i64) {
         write!(out, "{},{:03}", v / 1000, v % 1000)
     } else {
         write!(out, "{v}")
+    };
+}
+
+/// Writes a trip of `tenths` of a mile or kilometre: from 100 on in whole ones, so that it keeps
+/// its place beside the label (`8.7`, `99.9`, `100`).
+fn write_trip(out: &mut StackStr<16>, tenths: i64) {
+    // 16 bytes hold every such number, so a write never fails.
+    let _ = if tenths < 1_000 {
+        write!(out, "{}.{}", tenths / 10, tenths % 10)
+    } else {
+        write!(out, "{}", (tenths + 5) / 10)
     };
 }
 
@@ -149,15 +164,14 @@ impl CarplayIsland {
             let left = FUEL_SWEEP * fuel;
             p.fill(&arc(FUEL_START + FUEL_SWEEP - left, left, fill), self.inks.figure);
             let _ = write!(buf, "{}%", (fuel * 100.0).round() as i64);
-            self.draw_foot(p, c, -24.0, "FUEL", buf.as_str());
+            self.draw_foot(p, c + vec2(-4.0, 0.0), "FUEL", buf.as_str(), "");
         } else {
             let unit = match self.sig.unit {
                 SpeedUnit::Mph => "mi",
                 SpeedUnit::Kmh => "km",
             };
-            let trip = trip_tenths(&self.sig.trip, self.sig.unit);
-            let _ = write!(buf, "{}.{} {unit}", trip / 10, trip % 10);
-            self.draw_foot(p, c, -24.0, "TRIP", buf.as_str());
+            write_trip(&mut buf, trip_tenths(&self.sig.trip, self.sig.unit));
+            self.draw_foot(p, c + vec2(-23.0, 0.0), "TRIP", buf.as_str(), unit);
         }
         buf.clear();
         let _ = write!(buf, "{}", self.speed.value().clamp(0, 999));
@@ -193,8 +207,12 @@ impl CarplayIsland {
         );
         let mut buf: StackStr<16> = StackStr::new();
         write_grouped(&mut buf, self.rpm_shown);
-        self.draw_foot(p, c, -14.0, "RPM", buf.as_str());
+        self.draw_foot(p, c + vec2(-23.0, 0.0), "RPM", buf.as_str(), "");
         self.draw_gear(p, c + vec2(0.0, g.gear.y));
+        if let (Some(line), Some(word)) = (g.drive, self.drive) {
+            let label = self.text(self.faces.label, line.cap, self.inks.label);
+            p.text(c + vec2(0.0, line.y), word, &label.tracking(0.03));
+        }
     }
 
     /// The gear, with the shared entry motion. A 4 in the dash's own face is drawn from its
@@ -253,67 +271,37 @@ impl CarplayIsland {
                 Cap::Butt,
             )
         };
-        let strength = strength(f.front);
         p.fill(&Shape::circle(c, d.body), inks.body(c, d, (inner, outer)));
         if let Some(zone) = f.zone.filter(|z| f.front < z.1) {
             p.fill(&band(f.front.max(zone.0), zone.1), inks.zone(c, zone, f.stage));
         }
+        let front = f.front.min(LIGHT_START + 360.0 - LIGHT_GAP);
+        let split = f.zone.map_or(front, |z| z.0.min(front));
         p.scoped(|p| {
             p.set_blend(BlendMode::Add);
-            if strength > 0.0 {
-                p.set_opacity(strength);
-                p.fill(&band(SCALE_START - TAIL_SWEEP, SCALE_START), inks.tail(c));
-                let split = f.zone.map_or(f.front, |z| z.0.min(f.front));
-                p.fill(&band(SCALE_START, split), inks.lit(c, f.front, false));
-                if f.front > split {
-                    p.fill(&band(split, f.front), inks.lit(c, f.front, true));
-                }
-                p.fill(&band(f.front, f.front + BLEED_SWEEP), inks.bleed(c, f.front));
+            p.fill(&band(LIGHT_START, split), inks.lit(c, front, false));
+            if front > split {
+                p.fill(&band(split, front), inks.lit(c, front, true));
             }
         });
         light_the_channel(p, self.plates.light, c, d);
-        if strength > 0.0 {
-            let (inner, outer) = d.floor;
-            let back = (FRONT_LINE_BACK / (0.5 * (inner + outer))).to_degrees();
-            let angle = deg(f.front - back);
-            let in_zone = f.zone.is_some_and(|z| f.front > z.0);
-            p.scoped(|p| {
-                p.set_blend(BlendMode::Add);
-                p.fill(
-                    &Shape::line(
-                        Vec2::polar(c, inner + 0.5 * FRONT_LINE, angle),
-                        Vec2::polar(c, outer - 0.5 * FRONT_LINE, angle),
-                        FRONT_LINE,
-                    ),
-                    inks.line[usize::from(in_zone)].fade(strength),
-                );
-            });
-        }
     }
 
     fn draw_ticks(&self, p: &mut Painter<'_>, f: &Face<'_>) {
         let (ticks, inks) = (&self.geom.dial.ticks, &self.inks);
-        let steps = f.scale.steps();
-        // `mid` is how often a longer tick stands in the ring, and that tick: they share an ink.
-        let mut ring = |tick: &Tick, spaces: u32, mid: Option<(u32, Tick)>, lit: Color| {
-            let plain = if tick.faint { inks.minor } else { inks.major };
-            let mut ring = TickRing::new(f.center, tick.r, deg(SCALE_START), deg(SCALE_SWEEP), spaces + 1)
+        let mut ring = |tick: &Tick, spaces: u32, lit: Color| {
+            let ring = TickRing::new(f.center, tick.r, deg(SCALE_START), deg(SCALE_SWEEP), spaces + 1)
                 .minor(tick.length, tick.width);
-            if let Some((every, mid)) = mid {
-                ring = ring.major(every, mid.length, mid.width);
-            }
-            p.fill(
-                &Shape::Ticks(ring),
-                inks.marks(f.center, f.lit_to(), f.zone, [lit, plain, inks.mark_zone]),
-            );
+            let ink = usize::from(tick.faint);
+            let colors = [lit, inks.mark[ink], inks.mark_zone[ink]];
+            p.fill(&Shape::Ticks(ring), inks.marks(f.center, f.lit_to(), f.zone, colors));
         };
         if let Some(fine) = &ticks.fine {
-            ring(fine, f.scale.fine, None, inks.fine_lit);
+            ring(fine, f.scale.fine, inks.fine_lit);
         }
-        let per_step = ticks.per_step[f.side as usize];
-        let mid = ticks.mid.map(|mid| (per_step / 2, mid));
-        ring(&ticks.minor, steps * per_step, mid, inks.mark_lit);
-        ring(&ticks.major, steps, None, inks.mark_lit);
+        let spaces = f.scale.steps() * ticks.per_step;
+        ring(&ticks.short, spaces, inks.mark_lit);
+        ring(&ticks.long, spaces / ticks.long_every, inks.mark_lit);
     }
 
     /// The numerals change from light to dark exactly where the front of the light crosses them,
@@ -365,22 +353,29 @@ impl CarplayIsland {
         }
     }
 
-    /// The readout at the foot of a dial: `label` and `value` meet `split` px from its middle.
-    fn draw_foot(&self, p: &mut Painter<'_>, c: Vec2, split: f32, label: &str, value: &str) {
-        let Some(Line { cap, y }) = self.geom.foot else {
+    /// The readout at the foot of a dial, on one baseline: `label` ends and `value` starts at `at`,
+    /// so the value's first digit never moves, and its `unit` follows it.
+    fn draw_foot(&self, p: &mut Painter<'_>, at: Vec2, label: &str, value: &str, unit: &str) {
+        let Some(foot) = &self.geom.foot else {
             return;
         };
-        let at = c + vec2(split, y);
-        let style = self
-            .text(self.faces.label, cap, self.inks.label)
-            .align(Align::Right, VAlign::CapMiddle)
-            .tracking(0.02);
-        p.text(at - vec2(6.0, 0.0), label, &style);
-        let style = self
-            .text(self.faces.figure, cap, self.inks.figure)
-            .align(Align::Left, VAlign::CapMiddle)
-            .tabular();
-        p.text(at + vec2(4.0, 0.0), value, &style);
+        let Foot {
+            value: cap,
+            label: small,
+            baseline,
+        } = *foot;
+        let word = self.text(self.faces.label, small, self.inks.label_lit).tracking(0.02);
+        let at = |x: f32| at + vec2(x, baseline);
+        let ends = word.align(Align::Right, VAlign::Baseline);
+        p.text(at(-FOOT_SPLIT), label, &ends);
+        let figure = self
+            .text(self.faces.value, cap, self.inks.figure)
+            .align(Align::Left, VAlign::Baseline);
+        let set = p.text(at(FOOT_SPLIT), value, &figure.tabular());
+        if !unit.is_empty() {
+            let starts = word.align(Align::Left, VAlign::Baseline);
+            p.text(at(FOOT_SPLIT + set.width() + FOOT_UNIT), unit, &starts);
+        }
     }
 
     /// Text centred on its cap height.
@@ -541,7 +536,7 @@ impl CarplayIsland {
                     p.fill(&bar(x0 + 0.35 * h, x1 - 0.35 * h, 0.62 * h), core);
                 }
                 // Between two touches of the limiter the piece keeps the bar's own light.
-                let ink = match self.cue.strobe(self.limiter_style) {
+                let ink = match self.cue.lamp() {
                     Some(level) => inks.dark.lerp(Color::WHITE, level),
                     None => core,
                 };
@@ -681,6 +676,22 @@ mod tests {
         assert!((level_transmission(&glass, 8.0) - 0.923).abs() < 0.001);
         glass.absorption = [fh6_kit::optics::absorption_coefficient(0.96, 80.0); 3];
         assert!((level_transmission(&glass, 80.0) - 0.923 * 0.96).abs() < 0.001);
+    }
+
+    #[test]
+    fn a_long_trip_drops_its_tenths() {
+        for (tenths, want) in [
+            (0, "0.0"),
+            (87, "8.7"),
+            (999, "99.9"),
+            (1_000, "100"),
+            (1_236, "124"),
+            (99_999, "10000"),
+        ] {
+            let mut b = StackStr::new();
+            write_trip(&mut b, tenths);
+            assert_eq!(b.as_str(), want);
+        }
     }
 
     #[test]
