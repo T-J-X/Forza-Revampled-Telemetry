@@ -778,7 +778,7 @@ pub fn render_all(
         host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
         let now = (state.setup)(&mut host, &mut cfg);
         let view = host.edit_view();
-        host.prepare(kit, &ctx.device, &ctx.queue, assets, &cfg);
+        while host.prepare(kit, &ctx.device, &ctx.queue, assets, &cfg) {}
         let charm_override = host.ctl.edit.charm_override;
         // Before a car the live dash shows no brand: its logo zone falls back to the custom name.
         let no_logo = Logo {

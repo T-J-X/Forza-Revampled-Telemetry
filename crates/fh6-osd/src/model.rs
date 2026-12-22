@@ -275,6 +275,12 @@ impl SliderSpec {
         }
     }
 
+    /// Steps from one end to the other, at least one.
+    #[must_use]
+    pub fn steps(&self) -> f32 {
+        ((self.max - self.min) / self.step.max(1e-6)).max(1.0)
+    }
+
     /// `v` as a 0..1 position along the track.
     #[must_use]
     pub fn fraction(&self, v: f32) -> f32 {
@@ -297,7 +303,7 @@ pub enum RowKind {
     Choice,
     /// A choice shown as live thumbnails.
     Carousel,
-    /// Left / right moves along a range (repeats with acceleration).
+    /// Left / right moves along a range; held, at a speed that follows the range.
     Slider(SliderSpec),
     /// Left / right flips it.
     Toggle,
@@ -856,7 +862,7 @@ pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
         RowId::CharmStyle => "Left and right pick this dash's charm",
         RowId::CharmSwing => "One choice for every charm; Still parks it",
         RowId::Weather => "Auto follows the game; one choice for all dashes",
-        RowId::ShiftPoint => "Auto: each car's own \u{b7} or a % of its rev limit",
+        RowId::ShiftPoint => "Auto: each car's own \u{b7} or a % of redline",
         RowId::FactorySwatches => "From the car's brand colours",
         RowId::Reroll => "Right rolls a new palette and keeps it",
         RowId::PaletteLock => "Off: a new palette for every car",
@@ -1140,6 +1146,27 @@ pub fn slider_value(row: RowId, ctx: Ctx<'_>) -> f32 {
         RowId::HoldTime => cfg.osd_hold_ms as f32,
         RowId::Scrim(i) => ctx.fit.scrim_rows().get(usize::from(i)).map_or(0.0, |f| (f.get)(cfg)),
         _ => 0.0,
+    }
+}
+
+/// The values a slider row starts from in a fresh config, where its track marks the default
+/// (the menu has no reset button: A, B, X and Y stay with the gearbox).
+fn defaults() -> &'static AppConfig {
+    static DEFAULTS: std::sync::OnceLock<AppConfig> = std::sync::OnceLock::new();
+    DEFAULTS.get_or_init(AppConfig::default)
+}
+
+/// Where a slider's track marks its default and a held one rests: the fresh config's value, or for
+/// the current car's Redline and Shift point what Auto would use (learned, else the game's
+/// figure); none for the colour rows.
+#[must_use]
+pub fn slider_default(row: RowId, ctx: Ctx<'_>) -> Option<f32> {
+    match (row, ctx.edit.revs.car()) {
+        // Auto is the Every car shift point's default, and it is no place on the scale.
+        (RowId::Hue | RowId::Saturation | RowId::Brightness | RowId::ShiftPoint, _) => None,
+        (RowId::Redline, Some(c)) => Some(c.learned_redline_rpm.unwrap_or(c.game_redline_rpm)),
+        (RowId::CarShift, Some(c)) => Some(c.learned_shift_rpm.unwrap_or(c.redline_rpm * revs::DEFAULT_SHIFT_SHARE)),
+        _ => Some(slider_value(row, Ctx { cfg: defaults(), ..ctx })),
     }
 }
 
@@ -1922,7 +1949,7 @@ mod tests {
         // itself: on our dashes the red zone begins at the shift point (Lead · Design, 2026-12-22).
         assert_eq!(
             help(RowId::ShiftPoint, &EditState::default()),
-            Some("Auto: each car's own \u{b7} or a % of its rev limit")
+            Some("Auto: each car's own \u{b7} or a % of redline")
         );
     }
 
