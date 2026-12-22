@@ -49,7 +49,7 @@ You send it back when:
 9. **Legible type.** No text under a 34 px cap; the driving position's 26 px legend is the one exception left ([TASK.md](TASK.md), item 9). Text reads at 4.5:1 and marks at 3:1 through the blur gate, in every state.
 10. **Budget.** The whole frame, live cluster included, stays under 1.5 ms of GPU at 4K, and the app under 1 ms of CPU. A warm frame allocates nothing (a test in `host.rs`).
 11. **What it writes.** `data/config.json`, 350 ms after the last edit, on a thread of its own; `data/car_profiles.json` for the This car rows. The camera files are the patcher's, and it writes them only while the game is closed.
-12. **Board first.** Every visible change is a board on Penpot page `09 · OSD next` with a PASS from Lead · Design before code. Each stage posts a PNG and a row in `D:\FH6\osd\POSTS.md`. Every board and render shows the Porsche logo or the name TJX, readable at 1:1.
+12. **Board first.** Every visible change is a board on Penpot page `09 · OSD next` with a PASS from Lead · Design before code. Each stage posts a PNG and a row in `D:\FH6\osd\POSTS.md`. Every board and render shows TJX's own logo in the brand zone, readable at 1:1.
 
 ## Settled decisions
 

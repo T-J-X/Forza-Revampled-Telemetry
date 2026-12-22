@@ -70,7 +70,7 @@
 //! that scale into the hood envelope.
 use crate::common::bezel::{level_alpha, on_screen};
 use crate::common::hero_gear::HeroGear;
-use crate::common::label::{logo_zone, LogoVariant};
+use crate::common::label::{logo_zone_at, LogoVariant};
 use crate::common::race::{AlarmColumn, AlarmLamp, AlarmSide};
 use crate::common::speed::TabularSpeed;
 use crate::common::{ShiftLights, VirtualLight};
@@ -1224,29 +1224,26 @@ impl ValkyrieLmp1 {
         let level = level_alpha(LABEL_ALPHA, self.face);
         if self.view == View::Hood {
             if !self.logo.loading {
-                p.scoped(|p| {
-                    p.set_opacity(level);
-                    logo_zone(p, g::LOGO, &self.logo, self.faces.wide, LogoVariant::Full, pal);
-                });
+                logo_zone_at(p, g::LOGO, &self.logo, self.faces.wide, LogoVariant::Full, pal, level);
             }
             return;
         }
         let loading = self.logo.loading;
         // Without a logo image or brand the logo zone shows the custom name itself: never twice.
         let zone_shows_name = !loading && self.logo.image.is_none() && self.logo.brand_name.trim().is_empty();
-        p.scoped(|p| {
-            p.set_opacity(level);
-            if !zone_shows_name {
+        if !zone_shows_name {
+            p.scoped(|p| {
+                p.set_opacity(level);
                 let style = LogoStyle {
                     text: pal.roles.ink_label.into(),
                     ..LogoStyle::new(self.faces.wide)
                 };
                 fh6_kit::logo::draw(p, g::NAME, &self.name, &style);
-            }
-            if !loading {
-                logo_zone(p, g::LOGO, &self.logo, self.faces.wide, LogoVariant::Full, pal);
-            }
-        });
+            });
+        }
+        if !loading {
+            logo_zone_at(p, g::LOGO, &self.logo, self.faces.wide, LogoVariant::Full, pal, level);
+        }
     }
 
     /// The encoders' data arcs and labels: pedals (throttle outer, brake inner) on the left,

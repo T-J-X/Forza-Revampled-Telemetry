@@ -69,12 +69,50 @@ pub enum LogoVariant {
 /// logo, else the brand name, else the custom name in the `wide` face.
 pub fn logo_zone(p: &mut Painter<'_>, zone: Rect, logo: &Logo, wide: FontId, variant: LogoVariant, palette: &Palette) {
     let (shadow, style) = logo_styles(wide, variant, palette);
+    draw_logo(p, zone, logo, shadow, &style);
+}
+
+/// [`logo_zone`] printed at `level` of its ink's light, as a dash prints its labels. A mark in
+/// the ink goes through the painter's opacity. A picture that keeps its own colour (TJX's logo)
+/// takes the level in the light it is painted with: the kit makes that light from the ink's
+/// (`fh6_kit::images::OWN_COLOUR_LIGHT`), which here is the ink's at `level`.
+#[allow(clippy::too_many_arguments)]
+pub fn logo_zone_at(
+    p: &mut Painter<'_>,
+    zone: Rect,
+    logo: &Logo,
+    wide: FontId,
+    variant: LogoVariant,
+    palette: &Palette,
+    level: f32,
+) {
+    let own_colour = logo.image.is_some_and(|image| p.images().keeps_colour(image));
+    let (shadow, style) = logo_styles(wide, variant, palette);
+    let (style, opacity) = at_level(style, level, own_colour);
+    p.scoped(|p| {
+        p.set_opacity(opacity);
+        draw_logo(p, zone, logo, shadow, &style);
+    });
+}
+
+fn draw_logo(p: &mut Painter<'_>, zone: Rect, logo: &Logo, shadow: Option<LogoStyle>, style: &LogoStyle) {
     if let Some(shadow) = shadow {
         // Engraved: a 1 px dark copy below-right first.
         let off = Rect::from_points(zone.min + Vec2::new(1.0, 1.0), zone.max + Vec2::new(1.0, 1.0));
         logo::draw(p, off, logo, &shadow);
     }
-    logo::draw(p, zone, logo, &style);
+    logo::draw(p, zone, logo, style);
+}
+
+/// How a logo printed at `level` of its ink's light is painted: its style and the painter's
+/// opacity.
+fn at_level(style: LogoStyle, level: f32, own_colour: bool) -> (LogoStyle, f32) {
+    if own_colour {
+        let tint = style.tint.intensity(level);
+        (LogoStyle { tint, ..style }, 1.0)
+    } else {
+        (style, level)
+    }
 }
 
 /// The logo zone's engraved shadow (the dial variant only) and its logo style. A logo image
@@ -200,6 +238,19 @@ pub fn keyline_number(
 mod tests {
     use super::*;
     use fh6_kit::{Palette, Tokens};
+
+    #[test]
+    fn a_dim_print_dims_the_light_of_a_logo_in_its_own_colour_and_not_its_opacity() {
+        let pal = Palette::family(&Tokens::default(), "raceDash");
+        let (_, full) = logo_styles(FontId::FALLBACK, LogoVariant::Full, &pal);
+        // A maker's logo and a name: the ink through the opacity, as every label.
+        assert_eq!(at_level(full, 0.19, false), (full, 0.19));
+        // TJX's logo: opaque, with the ink at that level, from which the kit makes its light.
+        let (own, opacity) = at_level(full, 0.19, true);
+        assert_eq!(opacity, 1.0);
+        let light = own.tint.luminance() / full.tint.luminance();
+        assert!((light - 0.19).abs() < 1e-3 && own.tint.a == full.tint.a, "{light}");
+    }
 
     #[test]
     fn shy_labels_are_quiet_until_active() {

@@ -5,7 +5,7 @@
 //! the overlay uses, with the live dyno feeding the live cluster and the carousel.
 use crate::cluster::{inline_html, PAGE_CSS};
 use crate::save::{self, Saver};
-use crate::{rel, Result, DT, H, MAX_GLYPH_PASSES, THUMB_FACTOR, W};
+use crate::{rel, Result, ReviewLogos, DT, H, MAX_GLYPH_PASSES, THUMB_FACTOR, W};
 use fh6_clusters::binnacle;
 use fh6_clusters::common::charm::{CharmDecl, CharmLane, Pendant};
 use fh6_clusters::placement;
@@ -184,9 +184,8 @@ fn custom_accent(host: &mut OsdHost, cfg: &mut AppConfig, hex: &str) -> Duration
     Duration::ZERO
 }
 
-/// The revs review states' car: the preview's default (`--car 3667`, whose logo the live dash
-/// shows), learned at a 9,000 rpm redline with its shift point at 8,900; or not learned yet, on
-/// the game's 9,000.
+/// The revs review states' car, learned at a 9,000 rpm redline with its shift point at 8,900; or
+/// not learned yet, on the game's 9,000.
 fn review_car(learned: bool) -> FixedRevs {
     FixedRevs::car(
         "2021 Porsche 911 GT3",
@@ -397,7 +396,7 @@ const STATES: &[OsdState] = &[
     },
     OsdState {
         name: "17_cluster_housing",
-        caption: "Cluster tab · an AMG MBUX dash: its Housing row, off by default (the cluster floats on black)",
+        caption: "Cluster tab · an AMG MBUX dash: its Outside frame row, off (the cluster floats on black)",
         drive: false,
         setup: |h, c| {
             c.cockpit_hud_style = ClusterTheme::AmgMbuxSuperscreen;
@@ -430,7 +429,7 @@ const STATES: &[OsdState] = &[
     },
     OsdState {
         name: "20_type_logo_both",
-        caption: "Type & logo tab · Logo shows: Brand + name (the brand logo with the custom name under it)",
+        caption: "Type & logo tab · Logo shows: Brand + name (the driven car's logo with the custom name under it)",
         drive: false,
         setup: |h, c| {
             c.logo_zone = LogoZone::Both;
@@ -548,7 +547,7 @@ const STATES: &[OsdState] = &[
     },
     OsdState {
         name: "33_revs_no_car",
-        caption: "Cluster tab · This car before a car is driven: quiet rows, the dyno's sample engine, no logo",
+        caption: "Cluster tab · This car before a car is driven: quiet rows and the dyno's sample engine",
         drive: false,
         setup: |h, c| revs_state(h, c, FixedRevs::no_car(), RowId::Revs),
     },
@@ -731,6 +730,26 @@ const STATES: &[OsdState] = &[
         drive: false,
         setup: |h, c| fit_row_state(h, c, LearnStatus::Failed(LearnFailure::NotWritten)),
     },
+    OsdState {
+        name: "58_type_logo_tjx",
+        caption: "Type & logo tab · Logo shows: TJX logo (in its own colours, whatever car is driven)",
+        drive: false,
+        setup: |h, c| {
+            c.logo_zone = LogoZone::Tjx;
+            focus(h, c, RowId::LogoZone);
+            Duration::ZERO
+        },
+    },
+    OsdState {
+        name: "59_type_logo_brand",
+        caption: "Type & logo tab · Logo shows: Brand (the driven car's logo)",
+        drive: false,
+        setup: |h, c| {
+            c.logo_zone = LogoZone::Brand;
+            focus(h, c, RowId::LogoZone);
+            Duration::ZERO
+        },
+    },
 ];
 
 /// One OSD render for the gallery and the perf report.
@@ -873,7 +892,7 @@ impl Live {
         tokens: &Tokens,
         assets: Option<&Path>,
         cars: &CarDatabase,
-        logo: &Logo,
+        logo: Logo,
         cfg: &AppConfig,
         view: View,
         charm_override: Option<(ClusterTheme, CharmDecl)>,
@@ -897,8 +916,7 @@ impl Live {
             cluster,
             charm,
             palette,
-            // As the app hands it to the dashes for the config's `LogoZone` (`CarLogo::show`).
-            logo: logo.clone().with_zone(cfg.logo_zone),
+            logo,
             fonts: kit.font_choice(None),
             smoother: SignalSmoother::new(),
             dyno,
@@ -956,7 +974,7 @@ pub fn render_all(
     out: &Path,
     timing: bool,
     backdrop: Option<&RgbaImage>,
-    logo: &Logo,
+    logos: &ReviewLogos,
     only: Option<&str>,
 ) -> Result<Vec<OsdRender>> {
     let target = Offscreen::new(&ctx.device, W, H);
@@ -971,7 +989,10 @@ pub fn render_all(
     // state is timed at the clocks it runs at while the menu is open.
     let mut warm_up = FIRST_WARM_UP;
     for state in STATES.iter().filter(|s| only.is_none_or(|o| s.name.contains(o))) {
-        let mut cfg = review_config();
+        let mut cfg = AppConfig {
+            logo_zone: logos.zone,
+            ..review_config()
+        };
         let mut host = review_host(tokens);
         host.set_fonts(kit.fonts().families());
         host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
@@ -979,14 +1000,8 @@ pub fn render_all(
         let view = host.edit_view();
         while host.prepare(kit, &ctx.device, &ctx.queue, assets, &cfg) {}
         let charm_override = host.ctl.edit.charm_override;
-        // Before a car the live dash shows no brand: its logo zone falls back to the custom name.
-        let no_logo = Logo {
-            custom_name: logo.custom_name.clone(),
-            zone: logo.zone,
-            ..Logo::default()
-        };
-        let live_logo = if host.revs() == RevsView::NoCar { &no_logo } else { logo };
-        let mut live = Live::new(ctx, kit, tokens, assets, cars, live_logo, &cfg, view, charm_override);
+        let logo = logos.shown(cfg.logo_zone, host.revs() != RevsView::NoCar);
+        let mut live = Live::new(ctx, kit, tokens, assets, cars, logo, &cfg, view, charm_override);
         // As the overlay does: the dyno runs on the current car's revs, near the top while a
         // revs row has focus and on the limiter while the Limiter light row has it. That row is
         // rendered 0.73 s after a press: from the other light to this one, on the limiter at once.
@@ -1163,11 +1178,11 @@ pub fn render_sequence(
     tokens: &Tokens,
     assets: Option<&Path>,
     cars: &CarDatabase,
-    logo: &Logo,
+    logos: &ReviewLogos,
     out: &Path,
 ) -> Result<Vec<String>> {
-    render_motion(ctx, kit, tokens, assets, cars, logo, out, &KEYBOARD_HOLD)?;
-    render_motion(ctx, kit, tokens, assets, cars, logo, out, &SEQUENCE)
+    render_motion(ctx, kit, tokens, assets, cars, logos, out, &KEYBOARD_HOLD)?;
+    render_motion(ctx, kit, tokens, assets, cars, logos, out, &SEQUENCE)
 }
 
 /// Renders `run` over OLED black into its folder, every frame at half size, and returns every
@@ -1181,14 +1196,18 @@ fn render_motion(
     tokens: &Tokens,
     assets: Option<&Path>,
     cars: &CarDatabase,
-    logo: &Logo,
+    logos: &ReviewLogos,
     out: &Path,
     run: &Motion,
 ) -> Result<Vec<String>> {
     let target = Offscreen::new(&ctx.device, W, H);
     let frame = Frame::new((W, H));
-    let mut cfg = run.config();
+    let mut cfg = AppConfig {
+        logo_zone: logos.zone,
+        ..run.config()
+    };
     let view = View::Cockpit;
+    let logo = logos.shown(cfg.logo_zone, true);
     let mut live = Live::new(ctx, kit, tokens, assets, cars, logo, &cfg, view, None);
     // The dash is already running when the menu opens.
     for _ in 0..45 {
@@ -1465,6 +1484,20 @@ mod tests {
             })
             .collect();
         assert_eq!(shown, LearnStatus::ALL);
+    }
+
+    #[test]
+    fn the_logo_shows_row_has_a_picture_of_each_choice() {
+        let mut shown = Vec::new();
+        for state in STATES.iter().filter(|s| s.name.contains("_type_logo_")) {
+            let mut cfg = review_config();
+            let mut host = review_host(&Tokens::default());
+            host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
+            (state.setup)(&mut host, &mut cfg);
+            shown.push(cfg.logo_zone);
+        }
+        shown.sort_by_key(|z| LogoZone::ALL.iter().position(|a| a == z));
+        assert_eq!(shown, LogoZone::ALL);
     }
 
     #[test]

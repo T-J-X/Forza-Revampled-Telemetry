@@ -89,7 +89,7 @@ mod race;
 
 use crate::common::gball::GBall;
 use crate::common::hero_gear::HeroGear;
-use crate::common::label::{logo_zone, LogoVariant};
+use crate::common::label::{logo_zone_at, LogoVariant};
 use crate::common::race::{draw_fixed, saturate_to_cells, TC_THROTTLE};
 use crate::common::speed::TabularSpeed;
 use crate::common::VirtualLight;
@@ -2264,10 +2264,7 @@ impl BoschDdu {
                     image: Some(image),
                     ..Logo::default()
                 };
-                p.scoped(|p| {
-                    p.set_opacity(LOGO_SHARE);
-                    logo_zone(p, g.logo, &only, self.faces.wide, LogoVariant::Full, pal);
-                });
+                logo_zone_at(p, g.logo, &only, self.faces.wide, LogoVariant::Full, pal, LOGO_SHARE);
             }
             return;
         }
@@ -2289,14 +2286,12 @@ impl BoschDdu {
         if loading {
             return;
         }
-        p.scoped(|p| {
-            p.set_opacity(if self.logo.image.is_some() {
-                LOGO_SHARE
-            } else {
-                PRINT_SHARE
-            });
-            logo_zone(p, g.logo, &self.logo, self.faces.wide, LogoVariant::Full, pal);
-        });
+        let share = if self.logo.image.is_some() {
+            LOGO_SHARE
+        } else {
+            PRINT_SHARE
+        };
+        logo_zone_at(p, g.logo, &self.logo, self.faces.wide, LogoVariant::Full, pal, share);
     }
 }
 

@@ -940,9 +940,9 @@ impl Gt7HoodPro {
         let style = |c: Color| LogoStyle {
             tint: c,
             text: Paint::Solid(c),
-            font,
             cap,
             tracking,
+            ..LogoStyle::new(font)
         };
         let key = style(pal.roles.oled_black.with_alpha(KEYLINE_ALPHA));
         let r = keyline_width(cap);

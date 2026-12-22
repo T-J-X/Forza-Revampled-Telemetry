@@ -4,7 +4,7 @@
 //! and decoded beside them ([`Images::load_in_background`]).
 use crate::arrivals::Workers;
 use crate::clock::Stamp;
-use crate::color::{linear_to_srgb, srgb_to_linear};
+use crate::color::{linear_to_srgb, srgb_to_linear, Color};
 use crate::paint::ImageId;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -55,6 +55,8 @@ struct Entry {
     mips: u32,
     /// Texels are straight alpha (premultiply in the shader).
     straight: bool,
+    /// Drawn in its own colour ([`Images::keeps_colour`]).
+    own_colour: bool,
 }
 
 /// A file that [`Images::load_file`] uploaded: its path, the SVG size it was rasterised at, and
@@ -296,6 +298,13 @@ impl Images {
         self.entries.get(id.0 as usize).is_some_and(|e| e.straight)
     }
 
+    /// Whether the picture is drawn in its own colour ([`MipChain::in_own_colour`]): a paint's
+    /// tint then only says how light it is, and how opaque.
+    #[must_use]
+    pub fn keeps_colour(&self, id: ImageId) -> bool {
+        self.entries.get(id.0 as usize).is_some_and(|e| e.own_colour)
+    }
+
     /// Number of images (including the white texel).
     #[must_use]
     pub fn len(&self) -> usize {
@@ -501,6 +510,7 @@ impl Images {
             source: size,
             mips: mip_count(size.0, size.1),
             straight: false,
+            own_colour: false,
         });
         let bytes = chain_bytes(size.0, size.1);
         background.coming.push(Coming {
@@ -758,7 +768,7 @@ impl Images {
     fn push_chain(&mut self, device: &wgpu::Device, texture: wgpu::Texture, chain: &MipChain) -> ImageId {
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         let mips = chain.len().max(1) as u32;
-        self.push(
+        let image = self.push(
             device,
             Some(texture),
             &view,
@@ -766,7 +776,11 @@ impl Images {
             chain.source_size(),
             mips,
             false,
-        )
+        );
+        if let Some(e) = self.entries.get_mut(image.0 as usize) {
+            e.own_colour = chain.keeps_colour();
+        }
+        image
     }
 
     /// Registers a view owned elsewhere (linear premultiplied, e.g. the fluid dye) so paints
@@ -827,6 +841,7 @@ impl Images {
             source,
             mips,
             straight,
+            own_colour: false,
         });
         ImageId((self.entries.len() - 1) as u32)
     }
@@ -977,6 +992,23 @@ fn chain_texture(device: &wgpu::Device, chain: &MipChain, label: &str) -> wgpu::
     })
 }
 
+/// How much more light a picture in its own colour ([`MipChain::in_own_colour`]) has than the ink
+/// that would paint another picture in its place. Most dashes print a car's logo at about 0.19,
+/// where a pearl is dull metal; three times that is white and stands no stronger at the glance
+/// than a small reading (Lead · Design, 2026-12-22, on Liquid Glass: 0.59 of the file's light,
+/// 5.5:1). A share of the ink and not a fixed light, so the logo goes down with its ink.
+pub const OWN_COLOUR_LIGHT: f32 = 3.0;
+/// The most light a picture in its own colour is drawn with, as a share of the light in its file.
+pub const OWN_COLOUR_MOST: f32 = 0.75;
+
+/// The tint that draws a picture in its own colour where `ink` would paint another: no hue, the
+/// ink's opacity, and [`OWN_COLOUR_LIGHT`] times its light, at most [`OWN_COLOUR_MOST`]. The dark
+/// copies behind a logo (an engraved shadow, a keyline) stay dark.
+pub(crate) fn light_of(ink: Color) -> Color {
+    let light = (ink.luminance() * OWN_COLOUR_LIGHT).min(OWN_COLOUR_MOST);
+    Color::linear(light, light, light, ink.a)
+}
+
 /// Premultiplied sRGB RGBA8 texels and their mip chain, built without a device and uploaded by
 /// [`Images::upload_mips`]. A loader builds it on a worker thread ([`decode_png_mips`]), so the
 /// render thread only copies the levels.
@@ -987,6 +1019,8 @@ pub struct MipChain {
     /// The size of the picture the chain was built from, which is larger than the first kept
     /// level when levels were left out.
     source: (u32, u32),
+    /// Drawn in its own colour ([`MipChain::in_own_colour`]).
+    own_colour: bool,
 }
 
 impl MipChain {
@@ -1013,7 +1047,24 @@ impl MipChain {
         Self {
             levels,
             source: (width, height),
+            own_colour: false,
         }
+    }
+
+    /// The same picture, to be drawn in its own colour: a logo whose colour is part of it (TJX's
+    /// pearl), where a maker's white logo takes the dash's ink. A paint's tint keeps two things
+    /// to say about it: its opacity, and how light the ink is that it stands in for. The picture
+    /// is as light as that ink, within [`OWN_COLOUR_LEAST`] and [`OWN_COLOUR_MOST`].
+    #[must_use]
+    pub fn in_own_colour(mut self) -> Self {
+        self.own_colour = true;
+        self
+    }
+
+    /// Whether it is drawn in its own colour ([`MipChain::in_own_colour`]).
+    #[must_use]
+    pub fn keeps_colour(&self) -> bool {
+        self.own_colour
     }
 
     /// The size of the largest kept level, which is the texture's size.

@@ -53,10 +53,11 @@
 //! `--revs-motion` renders Real only.
 //!
 //! `--frames N` sets the warm-up length (default 30 frames at 60 Hz).
-//! `--car ORDINAL` picks the car whose brand logo every logo zone shows, loaded from
-//! `assets/logos/` in one call (`LogoIndex::load_dial`; the app loads the same dial on a worker
-//! thread) (default 3667, the 2021 Porsche 911 GT3; 0 for no car,
-//! which shows the custom name).
+//! Every logo zone shows TJX's own logo (`assets/logos/own/`), as the game does for the menu's
+//! "TJX logo". `--car ORDINAL` shows that car's brand logo instead (0: no car, the custom name),
+//! and `--logo-zone Brand|Name|Both|TJX` another choice of the config's `LogoZone`; the brand is
+//! then that of `--car`, else of car 4122, the 2025 BMW M4 CS. A dial is loaded from
+//! `assets/logos/` in one call (`LogoIndex::load_dial`; the app loads it on a worker thread).
 //! `--no-assets` renders what a player without the asset folder sees: every dash and the OSD are
 //! built with no assets (`assets: None`, as `fh6-app` does when `assets/` is missing), no pack
 //! fonts are loaded, the OSD gets an empty car database and the logo zone shows only the custom
@@ -78,7 +79,7 @@ use fh6_clusters::review::{DriveContext, Driver, STATES};
 use fh6_clusters::{catalog, placement, registry};
 use fh6_core::{AppConfig, CarDatabase, FaceLight, LimiterStyle, LogoZone};
 use fh6_gpu::GpuContext;
-use fh6_kit::logo::{BrandId, LogoIndex};
+use fh6_kit::logo::{BrandId, LogoIndex, OWN_BRAND};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
 use fh6_kit::{Kit, Logo, Palette, Tokens, View};
 use gallery::{Badges, Render};
@@ -95,8 +96,9 @@ const THUMB_FACTOR: u32 = 4;
 const DT: f32 = 1.0 / 60.0;
 /// Most frames a render is repeated while glyphs are still being added to the atlas.
 const MAX_GLYPH_PASSES: usize = 16;
-/// The car whose logo the previews show unless `--car` says otherwise: the 2021 Porsche 911 GT3.
-const DEFAULT_CAR: i32 = 3667;
+/// The car whose brand a logo zone shows when it asks for one and no `--car` names it (`--logo-zone
+/// Both`, the OSD states that show a brand): the 2025 BMW M4 CS.
+const BRAND_CAR: i32 = 4122;
 /// The driver's custom name in every preview config: what a dash's greeting says, and what the
 /// logo zone falls back to.
 pub(crate) const DRIVER_NAME: &str = "TJX";
@@ -115,10 +117,11 @@ struct Args {
     osd: bool,
     osd_state: Option<String>,
     no_timing: bool,
-    car: i32,
+    /// The car whose brand to show (`--car`; 0 for no car).
+    car: Option<i32>,
     no_assets: bool,
-    /// What every logo zone shows (`--logo-zone`; the config's `LogoZone`).
-    logo_zone: LogoZone,
+    /// What every logo zone shows (`--logo-zone`; the config's `LogoZone`). See [`Args::zone`].
+    logo_zone: Option<LogoZone>,
     fonts: bool,
     /// The plate study's cars (`--plate-study FILE`, with `--fit`).
     plate_study: Option<PathBuf>,
@@ -150,6 +153,17 @@ impl Args {
     fn other_face_light(&self) -> bool {
         self.face_light != FaceLight::Real
     }
+
+    /// What the logo zones of the run show: `--logo-zone`, else the brand of `--car`, else TJX's
+    /// own logo (TJX, 2026-12-22: "For all dashes instead of using Porsche use my logo").
+    fn zone(&self) -> LogoZone {
+        let unnamed = if self.car.is_some() {
+            LogoZone::Brand
+        } else {
+            LogoZone::Tjx
+        };
+        self.logo_zone.unwrap_or(unnamed)
+    }
 }
 
 /// Reads the arguments after the program's name.
@@ -164,9 +178,9 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
         osd: false,
         osd_state: None,
         no_timing: false,
-        car: DEFAULT_CAR,
+        car: None,
         no_assets: false,
-        logo_zone: LogoZone::Brand,
+        logo_zone: None,
         fonts: false,
         plate_study: None,
         max_rpm: REVIEW_MAX_RPM,
@@ -196,11 +210,11 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
             }
             "--car" => {
                 let value = it.next().ok_or("--car needs an ordinal")?;
-                args.car = value.parse().map_err(|e| format!("--car {value:?}: {e}"))?;
+                args.car = Some(value.parse().map_err(|e| format!("--car {value:?}: {e}"))?);
             }
             "--logo-zone" => {
-                let value = it.next().ok_or("--logo-zone needs Brand, Name or Both")?;
-                args.logo_zone = value.parse().map_err(|e| format!("--logo-zone {value:?}: {e}"))?;
+                let value = it.next().ok_or("--logo-zone needs Brand, Name, Both or TJX")?;
+                args.logo_zone = Some(value.parse().map_err(|e| format!("--logo-zone {value:?}: {e}"))?);
             }
             "--max-rpm" => {
                 let value = it.next().ok_or("--max-rpm needs an rpm")?;
@@ -220,7 +234,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
             }
             "-h" | "--help" => {
                 println!(
-                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME [--stills]] [--frames N] [--out DIR] [--backdrop PNG] [--plate-study FILE] [--car ORDINAL] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--face-light real|dim|dark] [--logo-zone Brand|Name|Both] [--no-assets]"
+                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME [--stills]] [--frames N] [--out DIR] [--backdrop PNG] [--plate-study FILE] [--car ORDINAL] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--face-light real|dim|dark] [--logo-zone Brand|Name|Both|TJX] [--no-assets]"
                 );
                 std::process::exit(0);
             }
@@ -349,19 +363,19 @@ fn run() -> Result<()> {
     // The whole run draws the OSD states, which need the car database; `--cluster` and `--fit`
     // use it only to name the car's brand.
     let whole_run = args.cluster.is_none() && !args.fit;
+    let zone = args.zone();
     let cars = if args.no_assets {
         // The app's no-asset path: an empty database, so no brand palettes and no car names.
         whole_run.then(CarDatabase::default)
-    } else if whole_run || args.car != 0 {
+    } else if whole_run || (zone != LogoZone::Tjx && args.car != Some(0)) {
         load_cars(&asset_dir, whole_run)?
     } else {
         None
     };
-    let car = if args.no_assets { 0 } else { args.car };
-    // As the app hands it to the dashes (`CarLogo::show`): `Name` empties the brand.
-    let logo = car_logo(&ctx, &mut kit, &asset_dir, cars.as_ref(), car).with_zone(args.logo_zone);
-    if args.logo_zone != LogoZone::Brand {
-        println!("logo zone: {} (the custom name {DRIVER_NAME:?})", args.logo_zone);
+    let logos = ReviewLogos::load(&ctx, &mut kit, &asset_dir, cars.as_ref(), &args, whole_run);
+    let logo = logos.shown(zone, true);
+    if !matches!(zone, LogoZone::Brand | LogoZone::Tjx) {
+        println!("logo zone: {zone} (the custom name {DRIVER_NAME:?})");
     }
     if args.revs_motion {
         let name = args.cluster.as_deref().ok_or("--revs-motion needs --cluster NAME")?;
@@ -427,7 +441,7 @@ fn run() -> Result<()> {
             &out,
             timing,
             backdrop.as_ref(),
-            &logo,
+            &logos,
             only,
         )?;
         if let (Some(name), true) = (only, osd_renders.is_empty()) {
@@ -437,7 +451,7 @@ fn run() -> Result<()> {
         // The product page lists every state and plays the motion sequence, so a run of some
         // states leaves both alone.
         if only.is_none() {
-            let reel = osd::render_sequence(&ctx, &mut kit, &tokens, assets, cars, &logo, &out)?;
+            let reel = osd::render_sequence(&ctx, &mut kit, &tokens, assets, cars, &logos, &out)?;
             osd::write_page(&out, &osd_renders, &reel, ctx.adapter_summary().to_string().as_str())?;
         }
         println!(
@@ -558,13 +572,13 @@ fn run() -> Result<()> {
         &out,
         timing,
         backdrop.as_ref(),
-        &logo,
+        &logos,
         None,
     )?;
     fit::scrims(&ctx, &mut kit, &tokens, assets, &out)?;
     let adapter = ctx.adapter_summary().to_string();
     gallery::write_index(&out, &renders, &osd_renders, &adapter)?;
-    let reel = osd::render_sequence(&ctx, &mut kit, &tokens, assets, cars, &logo, &out)?;
+    let reel = osd::render_sequence(&ctx, &mut kit, &tokens, assets, cars, &logos, &out)?;
     osd::write_page(&out, &osd_renders, &reel, &adapter)?;
     verify(&out, &renders, &osd_renders)?;
     println!("Export complete: {} kit renders in {}", renders.len(), out.display());
@@ -592,7 +606,7 @@ fn with_cause(e: &dyn Error) -> String {
         .map_or_else(|| e.to_string(), |cause| format!("{e}: {cause}"))
 }
 
-/// What `--car` asks the logo zone to show, before any image is loaded.
+/// What a logo zone is asked to show, before any image is loaded.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct CarChoice {
     /// The car, as the "logo:" line names it: `car 3667 (2021 Porsche 911 GT3)`.
@@ -640,6 +654,96 @@ fn choose(cars: Option<&CarDatabase>, index: Option<&LogoIndex>, car: i32) -> Ca
     }
 }
 
+/// TJX's own logo, as the app picks it for a logo zone set to it ([`LogoIndex::zone_brand`]).
+fn own_choice(index: Option<&LogoIndex>) -> CarChoice {
+    let no_index = LogoIndex::default();
+    let brand = index
+        .unwrap_or(&no_index)
+        .zone_brand(&CarDatabase::default(), 0, LogoZone::Tjx);
+    CarChoice {
+        car: "TJX's own".to_string(),
+        dial: brand.logo,
+        brand_name: brand.name,
+        why_not: if index.is_some() {
+            " is not in logos.json"
+        } else {
+            ": logos.json was not read"
+        },
+    }
+}
+
+/// The logos of a run: TJX's own, and the brand of the car that is driven.
+pub(crate) struct ReviewLogos {
+    /// What a logo zone shows until a review state sets its own ([`Args::zone`]).
+    pub(crate) zone: LogoZone,
+    /// TJX's own logo.
+    own: Logo,
+    /// The brand of the driven car, with the driver's custom name.
+    car: Logo,
+}
+
+impl ReviewLogos {
+    /// Loads what the run draws, before any cluster is built: the logo its zone asks for, and
+    /// both when it draws the OSD states (`osd`), some of which set a zone of their own.
+    fn load(
+        ctx: &GpuContext,
+        kit: &mut Kit,
+        assets: &Path,
+        cars: Option<&CarDatabase>,
+        args: &Args,
+        osd: bool,
+    ) -> Self {
+        let zone = args.zone();
+        let names = |brand: &str| Logo {
+            brand_name: brand.to_string(),
+            custom_name: DRIVER_NAME.to_string(),
+            ..Logo::default()
+        };
+        let mut logos = Self {
+            zone,
+            own: names(OWN_BRAND),
+            car: names(""),
+        };
+        if args.no_assets {
+            println!("logo: none (--no-assets), the name {DRIVER_NAME:?}");
+            return logos;
+        }
+        let index = match LogoIndex::load(assets) {
+            Ok(index) => Some(index),
+            Err(e) => {
+                eprintln!("logos: {e}; the logo zone shows names");
+                None
+            }
+        };
+        let index = index.as_ref();
+        if osd || zone == LogoZone::Tjx {
+            logos.own = load_logo(ctx, kit, assets, index, own_choice(index));
+        }
+        if osd || zone != LogoZone::Tjx {
+            match args.car.unwrap_or(BRAND_CAR) {
+                0 => println!("logo: no car, the custom name {DRIVER_NAME:?}"),
+                car => logos.car = load_logo(ctx, kit, assets, index, choose(cars, index, car)),
+            }
+        }
+        logos
+    }
+
+    /// A logo zone set to `zone`, as the app fills it (`LogoIndex::zone_brand`,
+    /// `CarLogo::show`): `Name` empties the brand and `TJX` the custom name. Before a car is
+    /// `driven` there is no brand, and TJX's own logo shows all the same.
+    pub(crate) fn shown(&self, zone: LogoZone, driven: bool) -> Logo {
+        let logo = match zone {
+            LogoZone::Tjx => self.own.clone(),
+            _ if driven => self.car.clone(),
+            _ => Logo {
+                custom_name: self.car.custom_name.clone(),
+                ..Logo::default()
+            },
+        };
+        logo.with_zone(zone)
+    }
+}
+
 /// The "logo:" line for a car that shows a name instead of a logo: why ([`CarChoice::why_not`]),
 /// and the wordmark the zone draws for `names` ([`fh6_kit::logo::wordmark`]: the brand's name,
 /// else the custom name).
@@ -649,29 +753,12 @@ fn no_logo_line(car: &str, why: &str, names: &Logo) -> String {
     format!("logo: {car}{why}; the wordmark shows {shown:?}")
 }
 
-/// The logo zone for `car`, as the app fills it: the brand's dial image (loaded into `kit` once,
-/// before any cluster is built), the brand name it falls back to, and the custom name. Every
-/// case prints one "logo:" line on stdout. A logo index that cannot be read, or a dial that
-/// cannot be loaded, leaves the names, with the reason on stderr; so does a car database that
-/// could not be read (`cars` is `None`, and [`load_cars`] has said why).
-fn car_logo(ctx: &GpuContext, kit: &mut Kit, assets: &Path, cars: Option<&CarDatabase>, car: i32) -> Logo {
-    let custom_name = DRIVER_NAME.to_string();
-    if car == 0 {
-        println!("logo: no car, the custom name {custom_name:?}");
-        return Logo {
-            custom_name,
-            ..Logo::default()
-        };
-    }
-    let index = match LogoIndex::load(assets) {
-        Ok(index) => Some(index),
-        Err(e) => {
-            eprintln!("logos: {e}; the logo zone shows names");
-            None
-        }
-    };
-    let choice = choose(cars, index.as_ref(), car);
-    let loaded = index.as_ref().zip(choice.dial).map(|(index, id)| {
+/// The logo of `choice`: its dial image (loaded into `kit` once), the brand name it falls back to,
+/// and the custom name. Every case prints one "logo:" line on stdout. A logo index that could not
+/// be read, or a dial that cannot be loaded, leaves the names, with the reason on stderr; so does
+/// a car database that could not be read ([`load_cars`] has said why).
+fn load_logo(ctx: &GpuContext, kit: &mut Kit, assets: &Path, index: Option<&LogoIndex>, choice: CarChoice) -> Logo {
+    let loaded = index.zip(choice.dial).map(|(index, id)| {
         let path = index.dial_path(id).unwrap_or_default();
         (
             index.load_dial(kit.images_mut(), &ctx.device, &ctx.queue, id),
@@ -692,7 +779,7 @@ fn car_logo(ctx: &GpuContext, kit: &mut Kit, assets: &Path, cars: Option<&CarDat
     let logo = Logo {
         image,
         brand_name: choice.brand_name,
-        custom_name,
+        custom_name: DRIVER_NAME.to_string(),
         loading: false,
         zone: LogoZone::Brand,
     };
@@ -814,13 +901,76 @@ mod tests {
 
     #[test]
     fn car_takes_an_ordinal_and_names_a_bad_one() {
-        assert_eq!(args(&[]).expect("no arguments").car, DEFAULT_CAR);
-        assert_eq!(args(&["--car", "0"]).expect("--car 0").car, 0);
-        assert_eq!(args(&["--fit", "--car", "3595"]).expect("--car 3595").car, 3595);
+        assert_eq!(args(&[]).expect("no arguments").car, None);
+        assert_eq!(args(&["--car", "0"]).expect("--car 0").car, Some(0));
+        assert_eq!(args(&["--fit", "--car", "3595"]).expect("--car 3595").car, Some(3595));
         let bad = args(&["--car", "abc"]).expect_err("not a number").to_string();
         assert!(bad.starts_with("--car \"abc\": "), "{bad}");
         let none = args(&["--cluster", "PorscheAnalog", "--car"]).expect_err("no value");
         assert_eq!(none.to_string(), "--car needs an ordinal");
+    }
+
+    /// TJX, 2026-12-22: "For all dashes instead of using Porsche use my logo".
+    #[test]
+    fn every_picture_shows_tjx_s_own_logo_until_a_car_or_a_zone_is_named() {
+        let zone = |list: &[&str]| args(list).expect("arguments").zone();
+        assert_eq!(zone(&[]), LogoZone::Tjx);
+        assert_eq!(zone(&["--cluster", "KoenigseggGyro"]), LogoZone::Tjx);
+        assert_eq!(zone(&["--osd"]), LogoZone::Tjx);
+        assert_eq!(zone(&["--car", "3595"]), LogoZone::Brand, "that car's own");
+        assert_eq!(zone(&["--car", "0"]), LogoZone::Brand, "no car: the custom name");
+        assert_eq!(zone(&["--logo-zone", "Both"]), LogoZone::Both);
+        assert_eq!(zone(&["--logo-zone", "tjx", "--car", "3595"]), LogoZone::Tjx);
+        let bad = args(&["--logo-zone"]).expect_err("no value").to_string();
+        assert_eq!(bad, "--logo-zone needs Brand, Name, Both or TJX");
+    }
+
+    #[test]
+    fn a_logo_zone_is_filled_as_the_app_fills_it() {
+        let names = |brand: &str| Logo {
+            brand_name: brand.into(),
+            custom_name: DRIVER_NAME.into(),
+            ..Logo::default()
+        };
+        let logos = ReviewLogos {
+            zone: LogoZone::Tjx,
+            own: names("own"),
+            car: names("BMW M"),
+        };
+        for (zone, driven, brand, custom) in [
+            (LogoZone::Tjx, true, "own", ""),
+            (LogoZone::Tjx, false, "own", ""),
+            (LogoZone::Brand, true, "BMW M", "TJX"),
+            (LogoZone::Both, true, "BMW M", "TJX"),
+            (LogoZone::Name, true, "", "TJX"),
+            (LogoZone::Brand, false, "", "TJX"),
+        ] {
+            let logo = logos.shown(zone, driven);
+            assert_eq!(
+                (logo.brand_name.as_str(), logo.custom_name.as_str()),
+                (brand, custom),
+                "{zone}, a car is driven: {driven}"
+            );
+        }
+        assert_eq!(logos.shown(LogoZone::Both, true).zone, LogoZone::Both);
+    }
+
+    #[test]
+    fn tjx_s_own_logo_comes_from_its_own_folder() {
+        let (_, index, assets) = shipped();
+        let own = own_choice(Some(&index));
+        assert_eq!((own.car.as_str(), own.brand_name.as_str()), ("TJX's own", "TJX"));
+        let dial = own.dial.expect("the index has it");
+        assert_eq!(
+            rel(&assets, &index.dial_path(dial).expect("its file")),
+            "logos/own/tjx_dial.png"
+        );
+        let unread = own_choice(None);
+        assert_eq!(unread.dial, None);
+        assert_eq!(
+            line(&unread, unread.why_not),
+            "logo: TJX's own: logos.json was not read; the wordmark shows \"TJX\""
+        );
     }
 
     #[test]
@@ -908,14 +1058,14 @@ mod tests {
             "logo: car 999999 is not in car_brands.json; the wordmark shows \"TJX\""
         );
         // A database that was not read knows no car, whatever the index says.
-        let no_cars = choose(None, Some(&index), DEFAULT_CAR);
+        let no_cars = choose(None, Some(&index), 3667);
         assert_eq!(no_cars.dial, None);
         assert_eq!(
             line(&no_cars, no_cars.why_not),
             "logo: car 3667: car_brands.json was not read; the wordmark shows \"TJX\""
         );
         // Without the index the car keeps its brand palette's name.
-        let no_index = choose(Some(&cars), None, DEFAULT_CAR);
+        let no_index = choose(Some(&cars), None, 3667);
         assert_eq!(no_index.dial, None);
         assert_eq!(
             line(&no_index, no_index.why_not),

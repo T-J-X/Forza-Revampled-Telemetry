@@ -380,19 +380,22 @@ pub enum LogoZone {
     Name,
     /// The brand logo with the custom name on a line under it (`"Both"`).
     Both,
+    /// TJX's own logo in its own colour, whatever car is driven (`"TJX"`).
+    Tjx,
 }
 
 impl LogoZone {
     /// Every option, in the order the OSD steps through them.
-    pub const ALL: [LogoZone; 3] = [LogoZone::Brand, LogoZone::Name, LogoZone::Both];
+    pub const ALL: [LogoZone; 4] = [LogoZone::Brand, LogoZone::Name, LogoZone::Both, LogoZone::Tjx];
 
-    /// The config name (`"Brand"`, `"Name"`, `"Both"`).
+    /// The config name (`"Brand"`, `"Name"`, `"Both"`, `"TJX"`).
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             LogoZone::Brand => "Brand",
             LogoZone::Name => "Name",
             LogoZone::Both => "Both",
+            LogoZone::Tjx => "TJX",
         }
     }
 
@@ -439,7 +442,7 @@ impl fmt::Display for LogoZone {
     }
 }
 
-serde_by_name!(LogoZone, "a logo zone (Brand, Name or Both)");
+serde_by_name!(LogoZone, "a logo zone (Brand, Name, Both or TJX)");
 
 /// The weather a dash that can draw it shows (`Weather`): the driver's choice, global to every
 /// dash. Which dashes draw weather is `fh6_clusters::weather`.
@@ -2471,6 +2474,7 @@ mod tests {
         assert_eq!(load(r#"{"LogoZone":"Name"}"#).logo_zone, LogoZone::Name);
         assert_eq!(load(r#"{"LogoZone":" both "}"#).logo_zone, LogoZone::Both);
         assert_eq!(load(r#"{"LogoZone":"driver"}"#).logo_zone, LogoZone::Name);
+        assert_eq!(load(r#"{"LogoZone":"tjx"}"#).logo_zone, LogoZone::Tjx);
         // A value that is no option takes the default and the rest of the file still loads.
         let bad = load(r#"{"LogoZone":"Sticker","CustomDriverName":"TJX"}"#);
         assert_eq!(
@@ -2505,9 +2509,14 @@ mod tests {
         let err = "sticker".parse::<LogoZone>().expect_err("not a zone");
         assert_eq!(err.to_string(), "unknown logo zone");
         assert_eq!(LogoZone::Brand.step(1), LogoZone::Name);
-        assert_eq!(LogoZone::Both.step(1), LogoZone::Brand, "wraps forward");
-        assert_eq!(LogoZone::Brand.step(-1), LogoZone::Both, "wraps back");
-        assert_eq!(LogoZone::Name.step(3), LogoZone::Name);
+        assert_eq!(
+            LogoZone::Both.step(1),
+            LogoZone::Tjx,
+            "TJX's own logo is the last choice"
+        );
+        assert_eq!(LogoZone::Tjx.step(1), LogoZone::Brand, "wraps forward");
+        assert_eq!(LogoZone::Brand.step(-1), LogoZone::Tjx, "wraps back");
+        assert_eq!(LogoZone::Name.step(4), LogoZone::Name);
     }
 
     #[test]

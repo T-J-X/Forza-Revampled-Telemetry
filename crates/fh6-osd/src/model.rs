@@ -758,7 +758,8 @@ pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
         RowId::EditView => "Edit view",
         RowId::Category => "Category",
         RowId::Cluster => "Cluster",
-        RowId::Housing => "Housing",
+        // TJX's words for it (2026-12-22): "It doesn't always need a frame btw".
+        RowId::Housing => "Outside frame",
         RowId::Charm => "Charm",
         RowId::CharmStyle => "Charm style",
         RowId::CharmSwing => "Charm swing",
@@ -897,7 +898,7 @@ pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
         RowId::Reroll => "Right rolls a new palette and keeps it",
         RowId::PaletteLock => "Off: a new palette for every car",
         RowId::GlassRefraction => "Lets the game show through glass clusters",
-        RowId::LogoZone => "Name and Brand + name show your custom name",
+        RowId::LogoZone => "The car's brand, your name, both, or TJX's own logo",
         RowId::CustomName => "Right opens the keyboard",
         RowId::CameraPatch => "Writes FOV and seat to the game's camera files",
         RowId::ClusterHeight => "Applies now, to the view you edit",
@@ -1386,6 +1387,7 @@ pub fn logo_zone_label(zone: LogoZone) -> &'static str {
         LogoZone::Brand => "Brand",
         LogoZone::Name => "Name",
         LogoZone::Both => "Brand + name",
+        LogoZone::Tjx => "TJX logo",
     }
 }
 
@@ -2360,7 +2362,7 @@ mod tests {
         adjust(RowId::Housing, -1, 1, &mut cfg, &mut edit, &mut fit);
         assert_eq!(cfg.housing(ClusterTheme::ValkyrieLmp1), Some(false));
         assert_eq!(cfg.housing(ClusterTheme::AmgMbuxSuperscreen), Some(true), "per dash");
-        assert_eq!(label(RowId::Housing, &fit), "Housing");
+        assert_eq!(label(RowId::Housing, &fit), "Outside frame", "TJX's own words for it");
         assert_eq!(
             kind(RowId::Housing, ctx(&AppConfig::default(), &EditState::default())),
             RowKind::Toggle
@@ -2676,7 +2678,7 @@ mod tests {
     }
 
     #[test]
-    fn the_logo_shows_row_steps_brand_name_both_and_goes_with_the_logo() {
+    fn the_logo_shows_row_steps_brand_name_both_tjx_and_goes_with_the_logo() {
         let mut cfg = AppConfig::default();
         let mut edit = EditState::default();
         let mut fit = ConfigOnlyFit;
@@ -2692,12 +2694,17 @@ mod tests {
             RowKind::Choice
         );
         assert_eq!(label(RowId::LogoZone, &fit), "Logo shows");
-        assert!(help(RowId::LogoZone, &edit).is_some());
+        assert_eq!(
+            help(RowId::LogoZone, &edit),
+            Some("The car's brand, your name, both, or TJX's own logo")
+        );
         for (dir, zone, shown) in [
             (1, LogoZone::Name, "Name"),
             (1, LogoZone::Both, "Brand + name"),
+            // Not "TJX": that would read like the custom name in the row under it.
+            (1, LogoZone::Tjx, "TJX logo"),
             (1, LogoZone::Brand, "Brand"),
-            (-1, LogoZone::Both, "Brand + name"),
+            (-1, LogoZone::Tjx, "TJX logo"),
         ] {
             let e = adjust(RowId::LogoZone, dir, 1, &mut cfg, &mut edit, &mut fit);
             assert!(
@@ -2715,7 +2722,7 @@ mod tests {
             type_rows(&cfg, &edit),
             [RowId::Font, RowId::ShowLogo, RowId::CustomName]
         );
-        assert_eq!(cfg.logo_zone, LogoZone::Both, "the choice is kept");
+        assert_eq!(cfg.logo_zone, LogoZone::Tjx, "the choice is kept");
         assert!(adjust(RowId::ShowLogo, 1, 1, &mut cfg, &mut edit, &mut fit).rows);
         assert!(type_rows(&cfg, &edit).contains(&RowId::LogoZone));
     }

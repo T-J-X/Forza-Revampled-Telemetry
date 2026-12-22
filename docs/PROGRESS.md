@@ -54,7 +54,7 @@ What fix phase F added (finding 6 of the 2026-11-27 Rust assessment; `program/ph
 - **The load stays off the frame.** On a car change the brand's dial decodes on the `fh6-logos` worker thread, once per brand per kit. The render thread then uploads the levels from 512 px down a step a frame (`Images::upload_step`: the texture, then slices of at most 128 KiB; `logo::STEP_BUDGET_MS`; one dial at a time): at most 1.33 MiB a brand and 47 MiB for all 91 dials. On the PC the BMW M dial decodes in 10 to 13 ms on the worker and uploads over 14 frames, at most 0.14 ms in any one; the first version spent 9.75 ms in one frame. Steady frames are unchanged (p99 0.83 and 0.88 ms in the bench).
 - **`fh6_kit::logo::CarLogo` decides what the zone shows**: while the car's dial loads, the car's names marked `Logo::loading` (the zone draws nothing, and PorscheAnalog's greeting already names the brand), then the dial; the brand's name when there is no dial, when it fails, or when it has not come after 600 polls. A car never gets another car's dial, and a lost device takes the half-uploaded dial with it (Direct3D 12 makes no new device on a card while a removed one lives). A dial over 1024 px is refused from its header.
 - **A dial keeps its shape.** A zone lays a dial out by its file's size (`Images::source_size`), not by the 512 px texture's: 45 of the 91 dials have an odd side.
-- **`preview-export --car ORDINAL`** picks the car whose logo every logo zone shows (default 3667, the 2021 Porsche 911 GT3); `--car 0` renders as before.
+- **`preview-export --car ORDINAL`** picks the car whose logo every logo zone shows (since 2026-12-22 TJX's own logo without it); `--car 0` renders as before.
 
 ## State of the code (after Rust fix phase G, 2026-11-28)
 | Check | Result |

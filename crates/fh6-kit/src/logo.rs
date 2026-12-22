@@ -36,6 +36,9 @@ pub const INDEX_FILE: &str = "logos.json";
 /// The generic emblem's key in the index: the car list's own key for it. It stands for "no
 /// known brand" and is never shown as a brand's logo.
 pub const GENERIC_BRAND: &str = fh6_core::cars::DEFAULT_BRAND_KEY;
+/// The key of TJX's own logo in the index, and the name that stands in for it: what the zone shows
+/// for [`LogoZone::Tjx`], whatever car is driven. It is the one logo in its own colour.
+pub const OWN_BRAND: &str = "TJX";
 /// The longest side a dial file may have. The shipped dials are 1024 px; a bigger file (one of
 /// the 4096 px full logos named by mistake) is refused from its header, before decoding.
 pub const MAX_DIAL_SIDE: u32 = 1024;
@@ -59,6 +62,9 @@ pub struct LogoStyle {
     pub cap: f32,
     /// Wordmark tracking in em (tokens: +30%).
     pub tracking: f32,
+    /// The most light a picture in its own colour (TJX's logo) has here, 0.75 unless the dash says
+    /// otherwise. A dash with a Face light hands over what that leaves of it.
+    pub own_light: f32,
 }
 
 impl LogoStyle {
@@ -71,6 +77,7 @@ impl LogoStyle {
             font,
             cap: 18.0,
             tracking: 0.30,
+            own_light: images::OWN_COLOUR_MOST,
         }
     }
 }
@@ -226,6 +233,8 @@ struct Brand {
     /// The dial variant, relative to the logo folder. `None` when the entry names none, or names
     /// a path that leaves the folder.
     dial: Option<PathBuf>,
+    /// The dial is drawn in its own colour ([`MipChain::in_own_colour`]), not in the dash's ink.
+    own_colour: bool,
 }
 
 /// `logos.json` as read; every other field of an entry (`full`, `mono`, `aspect`, ...) is
@@ -244,6 +253,8 @@ struct IndexEntry {
     name: String,
     #[serde(default)]
     dial: String,
+    #[serde(default)]
+    own_colour: bool,
 }
 
 /// The brand logos listed in `assets/logos/logos.json`: which brand a car shows and where that
@@ -295,6 +306,7 @@ impl LogoIndex {
                     key,
                     name: entry.name.trim().to_string(),
                     dial,
+                    own_colour: entry.own_colour,
                 }
             })
             .collect();
@@ -370,6 +382,21 @@ impl LogoIndex {
         CarBrand { logo, name }
     }
 
+    /// What the logo zone shows for car `ordinal` when it is set to `zone`: TJX's own logo for
+    /// [`LogoZone::Tjx`], whatever car is driven (its name when the index does not list it), else
+    /// the car's brand ([`LogoIndex::car_brand`]). Allocates the name, as that does.
+    #[must_use]
+    pub fn zone_brand(&self, cars: &CarDatabase, ordinal: i32, zone: LogoZone) -> CarBrand {
+        if zone == LogoZone::Tjx {
+            CarBrand {
+                logo: self.by_key(OWN_BRAND),
+                name: OWN_BRAND.to_string(),
+            }
+        } else {
+            self.car_brand(cars, ordinal)
+        }
+    }
+
     /// The brand's index key (`"PORSCHE"`).
     #[must_use]
     pub fn key(&self, id: BrandId) -> Option<&str> {
@@ -382,7 +409,8 @@ impl LogoIndex {
         self.brands.get(id.0).map(|b| b.name.as_str())
     }
 
-    /// The brand's dial image: 1024 px, white with alpha, tuned for small sizes on dark dials.
+    /// The brand's dial image: 1024 px, white with alpha (TJX's own in its own colour), tuned for
+    /// small sizes on dark dials.
     #[must_use]
     pub fn dial_path(&self, id: BrandId) -> Option<PathBuf> {
         let dial = self.brands.get(id.0)?.dial.as_ref()?;
@@ -414,7 +442,9 @@ impl LogoIndex {
                 height,
             });
         }
-        Ok(images::decode_png_mips(&bytes, DIAL_TEXTURE_SIDE)?)
+        let chain = images::decode_png_mips(&bytes, DIAL_TEXTURE_SIDE)?;
+        let own_colour = self.brands.get(brand.0).is_some_and(|b| b.own_colour);
+        Ok(if own_colour { chain.in_own_colour() } else { chain })
     }
 
     /// Decodes the brand's dial ([`LogoIndex::decode_dial`]) and uploads it into `images` on
@@ -883,7 +913,7 @@ impl CarLogo {
         &self.shown
     }
 
-    /// Chooses what the car shows: its brand's dial ([`LogoIndex::car_brand`]), or the names
+    /// Chooses what the car shows: its brand's dial ([`LogoIndex::zone_brand`]), or the names
     /// when it has none. `None` is a logo zone that is switched off: nothing shows and nothing
     /// loads. Call it when the car or a setting changes, and after [`CarLogo::new_kit`]; never
     /// per frame. A car of the brand that is already awaited keeps the frames it has waited, so
@@ -891,7 +921,8 @@ impl CarLogo {
     ///
     /// `zone` is what the zone shows ([`Logo::zone`], [`Logo::with_zone`]). For
     /// [`LogoZone::Name`] with a custom name the brand's dial is neither shown nor loaded, and
-    /// the name shows at once.
+    /// the name shows at once. [`LogoZone::Tjx`] shows `brand`, which is TJX's own logo then,
+    /// alone: the custom name is left out.
     pub fn show(&mut self, brand: Option<CarBrand>, custom_name: &str, zone: LogoZone) {
         let awaited = if self.awaiting { self.dials.waiting } else { None };
         self.awaiting = false;
@@ -925,7 +956,8 @@ impl CarLogo {
             custom_name: custom_name.to_string(),
             loading: self.awaiting && self.waited < NAME_AFTER_FRAMES,
             zone,
-        };
+        }
+        .with_zone(zone);
     }
 
     /// Whether a dial is on its way ([`DialLoader::busy`]). A host calls [`CarLogo::poll`] only
@@ -1027,7 +1059,8 @@ fn draw_parts(p: &mut Painter<'_>, zone: Rect, image: Option<ImageId>, logo: &Lo
             let top = match sized {
                 Some((image, size)) => {
                     let (r, _) = fit_both(zone, size);
-                    p.fill(&Shape::rect(r), ImagePaint::new(image, r).tint(style.tint));
+                    let ink = image_ink(p, image, style);
+                    p.fill(&Shape::rect(r), ImagePaint::new(image, r).tint(ink));
                     r
                 }
                 None => {
@@ -1046,12 +1079,26 @@ fn draw_parts(p: &mut Painter<'_>, zone: Rect, image: Option<ImageId>, logo: &Lo
         _ => {
             if let Some((image, size)) = sized {
                 let r = fit(zone, size);
-                p.fill(&Shape::rect(r), ImagePaint::new(image, r).tint(style.tint));
+                let ink = image_ink(p, image, style);
+                p.fill(&Shape::rect(r), ImagePaint::new(image, r).tint(ink));
                 return r;
             }
             let text = wordmark(logo, &mut buf);
             set_line(p, zone.center(), inner_width, style.cap, text, style).unwrap_or(nothing)
         }
+    }
+}
+
+/// The ink `image` is painted with: the style's tint, taken down for a picture in its own colour
+/// that would come out lighter than [`LogoStyle::own_light`] (the painter draws it at
+/// [`images::OWN_COLOUR_LIGHT`] times the ink's light).
+fn image_ink(p: &Painter<'_>, image: ImageId, style: &LogoStyle) -> Color {
+    let most = style.own_light.max(0.0) / images::OWN_COLOUR_LIGHT;
+    let light = style.tint.luminance();
+    if light > most && p.images().keeps_colour(image) {
+        style.tint.intensity(most / light)
+    } else {
+        style.tint
     }
 }
 
@@ -1291,6 +1338,46 @@ mod tests {
         // No car, or one the database does not list.
         assert_eq!(ix.car_brand(&cars, 0), CarBrand::default());
         assert_eq!(ix.car_brand(&cars, -1), CarBrand::default());
+    }
+
+    #[test]
+    fn a_dial_in_its_own_colour_says_so() {
+        let dir = TempDir::new("own_colour");
+        write_png(&dir.0.join("ours.png"), 8, 4);
+        write_png(&dir.0.join("theirs.png"), 8, 4);
+        let json = r#"{
+            "logos": {
+                "OURS": { "name": "Ours", "dial": "ours.png", "own_colour": true },
+                "THEIRS": { "name": "Theirs", "dial": "theirs.png" }
+            }
+        }"#;
+        let ix = LogoIndex::from_json(json, &dir.0).expect("the index parses");
+        let keeps_colour = |key: &str| {
+            let brand = ix.resolve(key, "").expect("a listed brand");
+            ix.decode_dial(brand).expect("its dial decodes").keeps_colour()
+        };
+        assert!(keeps_colour("OURS"));
+        assert!(!keeps_colour("THEIRS"), "a maker's logo takes the dash's ink");
+    }
+
+    #[test]
+    fn tjx_s_logo_shows_whatever_car_is_driven() {
+        let (ix, cars) = (repo_index(), repo_cars());
+        let ours = ix.zone_brand(&cars, 3667, LogoZone::Tjx);
+        assert_eq!(key_of(&ix, ours.logo), Some("TJX"));
+        assert_eq!(ours.name, "TJX");
+        // A traffic car without a logo, no car, and one the database does not list.
+        for car in [2714, 0, -1] {
+            assert_eq!(ix.zone_brand(&cars, car, LogoZone::Tjx), ours, "car {car}");
+        }
+        for zone in [LogoZone::Brand, LogoZone::Name, LogoZone::Both] {
+            assert_eq!(ix.zone_brand(&cars, 3667, zone), ix.car_brand(&cars, 3667), "{zone}");
+        }
+        let dial = ix.decode_dial(ours.logo.expect("its logo")).expect("its dial decodes");
+        assert!(dial.keeps_colour(), "TJX's pearl, never the dash's ink");
+        // Without the logo folder the name shows.
+        let none = LogoIndex::default().zone_brand(&cars, 3667, LogoZone::Tjx);
+        assert_eq!((none.logo, none.name.as_str()), (None, "TJX"));
     }
 
     #[test]
@@ -2231,6 +2318,21 @@ mod tests {
         let kept = no_name.clone().with_zone(LogoZone::Name);
         assert_eq!((kept.image, kept.brand_name.as_str()), (Some(ImageId(7)), "Porsche"));
         assert_eq!(full.clone().with_zone(LogoZone::Brand), full);
+        // TJX's own logo stands alone, as a brand does: a dash with a second place for the
+        // driver's name leaves it empty, so no dash says a name twice.
+        let ours = Logo {
+            brand_name: "TJX".into(),
+            custom_name: "Night Shift".into(),
+            ..full.clone()
+        };
+        assert_eq!(
+            ours.clone().with_zone(LogoZone::Tjx),
+            Logo {
+                custom_name: String::new(),
+                zone: LogoZone::Brand,
+                ..ours
+            }
+        );
     }
 
     #[test]
@@ -2296,6 +2398,25 @@ mod tests {
         // The zone switched off stays empty whatever it was set to show.
         logo.show(None, "TJX", LogoZone::Name);
         assert_eq!(*logo.logo(), Logo::default());
+    }
+
+    #[test]
+    fn tjx_s_logo_loads_like_a_brand_and_leaves_the_drivers_name_out() {
+        let (ix, cars) = (repo_index(), repo_cars());
+        let mut logo = CarLogo::start(&ix);
+        let ours = ix.zone_brand(&cars, 3667, LogoZone::Tjx);
+        let dial = ours.logo.map(image_of);
+        assert!(dial.is_some());
+        logo.show(Some(ours), "Night Shift", LogoZone::Tjx);
+        assert_eq!(*logo.logo(), loading("TJX", ""));
+        frames_until_idle(&mut logo, image_of, |_| {});
+        assert_eq!(
+            *logo.logo(),
+            Logo {
+                image: dial,
+                ..named("TJX", "")
+            }
+        );
     }
 
     #[test]
