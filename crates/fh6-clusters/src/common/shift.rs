@@ -190,7 +190,10 @@ impl LimiterCue {
 
     /// Advances with the limiter itself (rev-limiter spec S2, opt-in): the cue rises while
     /// [`Signals::on_limiter`] holds, so [`LimiterCue::held`] counts time on the limiter, not
-    /// time past the shift point (RL7), and a steady shift never warms it.
+    /// time past the shift point (RL7), and a steady shift never warms it. It is the limiter
+    /// look, not a shift cue, so [`Signals::no_shift_cue`] (RL17) leaves it as it is: the limiter
+    /// state still shows in the top gear. A dash that drives the cue from the shift point
+    /// ([`LimiterCue::update`]) passes `false` while `no_shift_cue` is set.
     pub fn update_on_limiter(&mut self, sig: &Signals, ramp_s: f32, dt: f32) {
         self.update(sig.on_limiter, ramp_s, dt);
     }

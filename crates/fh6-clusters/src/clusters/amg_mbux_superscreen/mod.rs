@@ -130,8 +130,6 @@ const LIMITER_HORIZON: f32 = 3.0;
 const STROBE_FLOOR: f32 = 0.2;
 /// Added to the strobe's clock (s), so a phase edge that falls on a frame lands the same way.
 const STROBE_LEAD: f32 = 1e-4;
-/// The shift window before the limiter in which the gear's strip lights steady (fill share).
-const SHIFT_WINDOW: f32 = 0.08;
 /// The upshift ring: how long it runs down the tunnel (s) and its peak light.
 const PULSE_S: f32 = 0.32;
 const PULSE_LEVEL: f32 = 0.9;
@@ -266,7 +264,11 @@ struct Drive {
     gear: Gear,
     /// Fill of the rings (0 = empty, 1 = the limiter).
     fill: f32,
-    over_shift: bool,
+    /// From the car's shift point (`Signals::shift_rpm`, released 120 rpm under it): the gear's
+    /// strip lights steady. Never in the top gear (RL17).
+    shift: bool,
+    /// On the limiter (`Signals::on_limiter`): the strobing lines and the white-hot tunnel.
+    limiter: bool,
     /// Light of the strobing lines (1 on, the floor off; the breath in reduced flash).
     strobe_light: f32,
     /// How far the horizon leans (radians), the brake (0..1), and the sky's scroll (local px)
@@ -308,8 +310,10 @@ pub struct AmgMbuxSuperscreen {
     rev: f32,
     gear: HeroGear,
     readouts: Readouts,
-    /// Seconds since the shift point was reached (the strobe's own clock), while above it.
+    /// Seconds on the limiter (the strobe's own clock), while on it.
     strobe_t: f32,
+    /// The shift state's release under the shift point (tokens `revStages.hysteresisRpm`).
+    hyst: f32,
     g_x: Spring,
     g_y: Spring,
     /// The felt force, smoothed before the spring (a limiter cut's 10 Hz bumps never reach the
@@ -378,6 +382,7 @@ impl AmgMbuxSuperscreen {
             gear: HeroGear::new(t),
             readouts: Readouts::new(),
             strobe_t: 0.0,
+            hyst: t.rev_stages.hysteresis_rpm,
             g_x: Spring::new(t.springs.g_ball, 0.0),
             g_y: Spring::new(t.springs.g_ball, 0.0),
             felt: Vec2::ZERO,
@@ -396,7 +401,8 @@ impl AmgMbuxSuperscreen {
                 speed_unit: SpeedUnit::default(),
                 gear: Gear::Neutral,
                 fill: 0.0,
-                over_shift: false,
+                shift: false,
+                limiter: false,
                 strobe_light: 1.0,
                 tilt: 0.0,
                 brake: 0.0,
@@ -506,7 +512,12 @@ impl Cluster for AmgMbuxSuperscreen {
         if resume {
             self.rev = rpm;
         }
-        let max_rpm = s.max_rpm.max(1.0);
+        // The rings are full at the car's own limiter (`Signals::limiter_rpm`, car-aware revs).
+        let max_rpm = if s.limiter_rpm >= 1.0 {
+            s.limiter_rpm
+        } else {
+            s.max_rpm.max(1.0)
+        };
         let target = (self.rev / max_rpm).clamp(0.0, 1.0);
         if resume {
             self.fill.reset(target);
@@ -516,9 +527,21 @@ impl Cluster for AmgMbuxSuperscreen {
             .update_tracking(target, s.rpm_rate / max_rpm, dt)
             .clamp(0.0, 1.0);
 
-        // The limiter: the horizon line and the gear's strip strobe on their own clock.
-        let over_shift = s.shift_fraction >= 1.0;
-        self.strobe_t = if over_shift { self.strobe_t + dt } else { 0.0 };
+        // The shift point: the gear's strip lights steady (RL5), released 120 rpm under it (RL10);
+        // never in the top gear (RL17). The limiter (`Signals::on_limiter`, which implies the
+        // shift): the horizon line and the gear's strip strobe on their own clock (RL13).
+        let limiter = s.on_limiter;
+        let shift_rpm = s.shift_rpm;
+        let shift = limiter
+            || (!s.no_shift_cue
+                && shift_rpm >= 1.0
+                && s.rpm
+                    >= if self.drive.shift {
+                        shift_rpm - self.hyst
+                    } else {
+                        shift_rpm
+                    });
+        self.strobe_t = if limiter { self.strobe_t + dt } else { 0.0 };
         let strobe_light = if self.reduced_flash {
             Strobe::breath(self.strobe_t)
         } else if Strobe::LIMITER.on(self.strobe_t + STROBE_LEAD) {
@@ -532,8 +555,8 @@ impl Cluster for AmgMbuxSuperscreen {
             self.gear.snap(s.gear);
         }
         let before = self.gear.gear();
-        self.gear
-            .update(s.gear, if over_shift { self.strobe_t } else { 0.0 }, dt);
+        // A 2 Hz pulse after 0.5 s on the limiter itself (S4).
+        self.gear.update_on_limiter(s.gear, limiter, dt);
         self.strip_hold = (self.strip_hold - dt).max(0.0);
         if s.gear != before && self.gear.was_upshift() && !resume {
             self.since_upshift = 0.0;
@@ -596,7 +619,8 @@ impl Cluster for AmgMbuxSuperscreen {
             speed_unit: s.unit,
             gear: s.gear,
             fill,
-            over_shift,
+            shift,
+            limiter,
             strobe_light,
             tilt,
             brake: s.brake.clamp(0.0, 1.0),
@@ -654,7 +678,7 @@ impl Cluster for AmgMbuxSuperscreen {
         p.layer(LayerOptions::bloom(), |p| {
             self.draw_scale_fills(p, &pal);
             self.draw_g_dot(p, &pal);
-            if self.drive.over_shift {
+            if self.drive.limiter {
                 self.draw_strobe_line(p, &pal);
             }
         });
@@ -672,7 +696,7 @@ impl Cluster for AmgMbuxSuperscreen {
     fn animating(&self) -> bool {
         !self.fill.settled(self.fill.value(), 1e-4)
             || self.gear.animating()
-            || self.drive.over_shift
+            || self.drive.limiter
             || self.drive.pulse.is_some()
             || self.drive.moving
             || self.drive.rain > 0.0
@@ -706,7 +730,7 @@ impl AmgMbuxSuperscreen {
         CrescentLight {
             body: level(d.crescent),
             pipe: level(0.30 + 0.70 * heat),
-            pipe_white: if d.over_shift { 0.85 } else { 0.0 },
+            pipe_white: if d.limiter { 0.85 } else { 0.0 },
             hot: level(CRESCENT_HOT * d.crescent),
             glow: level((0.10 + 0.22 * heat) * d.crescent),
         }
@@ -767,7 +791,7 @@ impl AmgMbuxSuperscreen {
         let hot = (heat > 1e-3).then(|| {
             let r0 = self.ring_at((RINGS - RED_RINGS) as f32 - 1.0).1;
             let r1 = reveal.1.min(g.ring(RINGS - 1).1);
-            let color = if d.over_shift {
+            let color = if d.limiter {
                 pal.primary_text.lerp(pal.shift, 0.55)
             } else {
                 pal.primary_text
@@ -794,7 +818,7 @@ impl AmgMbuxSuperscreen {
             }
             let red = k >= RINGS - RED_RINGS;
             let u = (k as f32 + 1.0) / RINGS as f32;
-            let color = if d.over_shift && red {
+            let color = if d.limiter && red {
                 pal.shift
             } else {
                 pal.primary.intensity(share * (0.45 + 0.5 * u))
@@ -841,7 +865,7 @@ impl AmgMbuxSuperscreen {
         let span = g.floor_bottom - g.horizon;
         let glow = smoothstep(ROAD_GLOW_FROM, 1.0, d.fill);
         if glow > 1e-3 {
-            let front = g.horizon + span * if d.over_shift { 1.0 } else { glow };
+            let front = g.horizon + span * if d.limiter { 1.0 } else { glow };
             let tint = pal.primary.lerp(pal.shift, 0.15).fade(0.55 + 0.45 * glow);
             self.plates.draw_road_glow(p, g, front, tint);
         }
@@ -951,7 +975,7 @@ impl AmgMbuxSuperscreen {
     fn draw_horizon(&self, p: &mut Painter<'_>, pal: &Palette) {
         let g = &self.geom;
         let d = &self.drive;
-        if d.over_shift {
+        if d.limiter {
             return;
         }
         // Wider than the tube, so a tilted band never ends square inside it.
@@ -1246,13 +1270,12 @@ impl AmgMbuxSuperscreen {
     fn draw_gear_strip(&self, p: &mut Painter<'_>, pal: &Palette) {
         let g = &self.geom;
         let d = &self.drive;
-        let window = d.fill >= 1.0 - SHIFT_WINDOW - 0.07;
-        if !(window || d.over_shift) || self.strip_hold > 0.0 {
+        if !(d.shift || d.limiter) || self.strip_hold > 0.0 {
             return;
         }
         let half = g.gear_cap * 0.42;
         let y = g.gear.y + g.gear_cap * 0.5 + 15.0;
-        let color = if d.over_shift {
+        let color = if d.limiter {
             pal.shift.lerp(pal.primary_text, 0.4).intensity(d.strobe_light)
         } else {
             pal.primary_text.intensity(0.9)
@@ -1353,7 +1376,7 @@ impl AmgMbuxSuperscreen {
         });
         // The live digits stay in full white light, also on the glowing road; on the limiter a
         // steady hot underline under the unit says so (a thin strip, no flash).
-        if self.drive.over_shift {
+        if self.drive.limiter {
             let w = g.rpm_cap * 1.6;
             let y = g.rpm_unit.y + g.unit_cap * 0.5 + 5.0;
             p.fill(
