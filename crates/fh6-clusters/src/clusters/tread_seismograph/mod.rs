@@ -9,6 +9,13 @@ use fh6_core::ClusterTheme;
 use fh6_kit::cluster::Setup;
 use fh6_kit::{Cluster, FrameInput, Layout, Painter};
 
+// The record's logic comes ahead of the dash: it is compiled for its tests only until the plates
+// have passed Tools · Asset check and the drawing code lands.
+#[cfg(test)]
+mod quarter_car;
+#[cfg(test)]
+mod record;
+
 /// Tread Seismograph (scaffold).
 #[derive(Debug, Clone)]
 pub struct TreadSeismograph {
