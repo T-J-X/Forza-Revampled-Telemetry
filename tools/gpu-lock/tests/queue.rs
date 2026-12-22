@@ -295,6 +295,41 @@ fn the_lock_goes_to_whoever_asked_first_the_moment_it_is_released() {
     assert_eq!(folder.holder("gpu.lock"), None);
 }
 
+/// `where` is one of Windows' own programs too. Here the first one in PATH is a copy of `gpu-lock`,
+/// whose `where --help` ends well, and Windows' own does not know `--help`.
+#[cfg(windows)]
+#[test]
+fn a_program_without_a_folder_is_the_first_one_in_the_callers_path() {
+    let folder = Folder::new("path");
+    let bin = folder.0.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    fs::copy(GPU_LOCK, bin.join("where.exe")).unwrap();
+    let path = std::env::var_os("PATH").unwrap();
+    let path = std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(&path))).unwrap();
+    let mut command = folder.command(&["run", "--thread", "A", "--job", "renders", "--", "where", "--help"]);
+    let out = command.env("PATH", path).output().unwrap();
+    assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
+}
+
+/// With PowerShell's or cmd's PATH there is only WSL's `bash`. On 2026-12-22 such a job waited
+/// 3 h 20 min for the card and died the second it had it.
+#[cfg(windows)]
+#[test]
+fn a_job_for_wsls_bash_with_a_windows_path_is_refused_before_the_wait() {
+    let folder = Folder::new("wsl");
+    let system = PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32");
+    let mut command = folder.command(&["run", "--thread", "A", "--job", "renders", "--"]);
+    let out = command
+        .args(["bash", "C:/renders/job.sh"])
+        .env("PATH", system)
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(2), "{said}");
+    assert!(said.contains("C:/Program Files/Git/bin/bash.exe"), "{said}");
+    assert!(folder.log().is_empty(), "it never joined the line");
+}
+
 #[test]
 fn a_holder_whose_process_tree_dies_frees_the_lock_at_once() {
     let folder = Folder::new("crash");
