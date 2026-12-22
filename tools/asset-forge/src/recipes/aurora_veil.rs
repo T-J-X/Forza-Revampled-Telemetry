@@ -42,8 +42,8 @@ const SKY_FRAME: [usize; 4] = [1200, 1515, 1440, 560];
 const MASTER_SCALE: usize = 4;
 /// Cycles samples of the massif render.
 const SAMPLES: u32 = 256;
-/// Grid step of the grown land (4K px).
-const FINEST: f32 = 0.5;
+/// Grid step of the grown land (4K px), and of the far range before it is shrunk.
+const FINEST: [f32; 2] = [0.5, 2.0];
 
 /// The rising ground: a freestanding peak with a spur towards the fjord on either side.
 const BLOCKS: [Block; 6] = [
@@ -55,15 +55,29 @@ const BLOCKS: [Block; 6] = [
     block(686.0, 288.0, 40.0, 50.0, 0.74),
 ];
 /// The left peak's land.
-const LEFT: Spec = Spec {
+const LEFT: Spec<'static> = Spec {
     seed: 320_107,
+    size: [1600.0, 640.0],
     blocks: &BLOCKS,
+    bay: 480.0,
+    back: 440.0,
     repose: 0.80,
     snow_slope: 1.85,
     beds: 0.9,
 };
 /// The right peak's land: the same ground from another seed.
-const RIGHT: Spec = Spec { seed: 320_123, ..LEFT };
+const RIGHT: Spec<'static> = Spec { seed: 320_123, ..LEFT };
+
+/// Seed of the range across the fjord.
+const FAR_SEED: u32 = 320_137;
+/// Peaks in it.
+const FAR_PEAKS: u32 = 46;
+/// How much smaller distance makes it: its summits end 18 px above the ice, below the digits' feet.
+const FAR_SHRINK: f32 = 6.8;
+/// How far behind the near shore it begins (4K px).
+const FAR_EDGE: f32 = 482.0;
+/// Its width and depth at full size.
+const FAR_SIZE: [f32; 2] = [1500.0 * FAR_SHRINK, 440.0];
 
 /// The night sky's prompt: only the sky, with no aurora and nothing on the horizon.
 const SKY_PROMPT: &str = "long exposure astrophotograph of a clear polar night sky, thousands of tiny pinpoint \
@@ -126,13 +140,7 @@ fn once(dir: &Path, inputs: &[&[u8]], make: impl FnOnce() -> Result<()>) -> Resu
 }
 
 /// The night sky: one SDXL image, upscaled, then fitted to the envelope and faded at its edges.
-fn sky(
-    ctx: &Ctx,
-    dir: &Path,
-    out: &Path,
-    rows: &mut Vec<String>,
-    masters: &mut Vec<(PathBuf, &'static str)>,
-) -> Result<()> {
+fn sky(ctx: &Ctx, dir: &Path, out: &Path, rows: &mut Vec<String>, masters: &mut Vec<(PathBuf, String)>) -> Result<()> {
     let mut job = sdxl::Job::new(SKY_PROMPT, SKY_NEGATIVE, SKY_SEED);
     job.size = (1536, 640);
     job.steps = 32;
@@ -159,7 +167,7 @@ fn sky(
         "| `night_sky.png` | stars and airglow over the envelope (sRGB, straight alpha: the edge fade) | {w}x{h} | {} KB | comfyui:aurora_veil::SKY_PROMPT (SDXL base 1.0 + refiner, 1536x640, dpmpp_2m karras, 32 steps, CFG 5.5, 4x-UltraSharp) seed={SKY_SEED} | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the sky behind the curtain, tinted down to 8% at most |",
         bytes / 1024,
     ));
-    masters.push((master, "night sky (ComfyUI, 6144 px wide)"));
+    masters.push((master, "night sky (ComfyUI, 6144 px wide)".into()));
     Ok(())
 }
 
@@ -184,10 +192,18 @@ fn massif(
     dir: &Path,
     out: &Path,
     rows: &mut Vec<String>,
-    masters: &mut Vec<(PathBuf, &'static str)>,
+    masters: &mut Vec<(PathBuf, String)>,
 ) -> Result<()> {
     let [_, _, w, h] = MASSIF_FRAME;
-    let settings = format!("{LEFT:?} {RIGHT:?} {FINEST} {MASTER_SCALE} {SAMPLES}");
+    let far = [
+        FAR_SEED as f32,
+        FAR_PEAKS as f32,
+        FAR_SHRINK,
+        FAR_EDGE,
+        FAR_SIZE[0],
+        FAR_SIZE[1],
+    ];
+    let settings = format!("{LEFT:?} {RIGHT:?} {far:?} {FINEST:?} {MASTER_SCALE} {SAMPLES}");
     let inputs = [
         crate::recipes::PRELUDE.as_bytes(),
         scene::BODY.as_bytes(),
@@ -195,7 +211,7 @@ fn massif(
         settings.as_bytes(),
     ];
     once(dir, &inputs, || {
-        let land = land()?;
+        let land = land(FINEST)?;
         println!("  land grown: {:.0}% of it bare rock", land.rock_share() * 100.0);
         let raw = dir.join("land.f32");
         let bytes: Vec<u8> = land
@@ -244,27 +260,42 @@ fn massif(
     for (name, plate, what) in made {
         let bytes = img::save_png(plate, &out.join(name), false, true)?;
         rows.push(format!(
-            "| `{name}` | {what} | {w}x{h} | {} KB | rust:aurora_veil::terrain (stream-power erosion, rock beds, snow) seeds {}/{}, then blender:aurora_veil::scene (Cycles, {SAMPLES} samples, orthographic, {MASTER_SCALE} px per 4K px, averaged to 1:1) | MIT (asset-forge) | drawn in the curtain's live colour; the three groups share one scale, full white = {:.4} in the render |",
+            "| `{name}` | {what} | {w}x{h} | {} KB | rust:aurora_veil::terrain (stream-power erosion, rock beds, snow) seeds {}, {} and {FAR_SEED}, then blender:aurora_veil::scene (Cycles, {SAMPLES} samples, orthographic, {MASTER_SCALE} px per 4K px, averaged to 1:1) | MIT (asset-forge) | drawn in the curtain's live colour; the three groups share one scale, full white = {:.4} in the render |",
             bytes / 1024, LEFT.seed, RIGHT.seed, plates.white,
         ));
     }
     masters.push((
         lit,
-        "massif in the curtain's light: red outer, green middle, blue inner third (linear EXR)",
+        "massif in the curtain's light: red outer, green middle, blue inner third (linear EXR)".into(),
     ));
-    masters.push((night, "massif in the night sky's light (linear EXR)"));
+    masters.push((night, "massif in the night sky's light (linear EXR)".into()));
     Ok(())
 }
 
-/// Grows both halves side by side and joins them.
-fn land() -> Result<Land> {
+/// Grows the two peaks and the far range side by side, `finest` units (peaks, range) fine, and puts
+/// them together.
+fn land(finest: [f32; 2]) -> Result<Land> {
+    let peaks = terrain::chain(FAR_SEED, FAR_SIZE, FAR_PEAKS);
+    let range = Spec {
+        seed: FAR_SEED,
+        size: FAR_SIZE,
+        blocks: &peaks,
+        bay: f32::NEG_INFINITY,
+        back: f32::INFINITY,
+        ..LEFT
+    };
     std::thread::scope(|s| {
-        let right = s.spawn(|| terrain::grow(&RIGHT, FINEST));
-        let left = terrain::grow(&LEFT, FINEST);
-        let right = right
-            .join()
-            .map_err(|_| tool_err("aurora_veil", "growing the right peak failed"))?;
-        Ok(terrain::join(left, &right))
+        let right = s.spawn(|| terrain::grow(&RIGHT, finest[0]));
+        let range = s.spawn(|| terrain::grow(&range, finest[1]));
+        let left = terrain::grow(&LEFT, finest[0]);
+        let grown = |_| tool_err("aurora_veil", "growing the land failed");
+        let near = terrain::join(left, &right.join().map_err(grown)?);
+        Ok(terrain::behind(
+            near,
+            &range.join().map_err(grown)?,
+            FAR_SHRINK,
+            FAR_EDGE,
+        ))
     })
 }
 
@@ -330,7 +361,7 @@ fn average(src: &Img, scale: usize) -> Img {
 }
 
 /// The dash's own ledger.
-fn ledger(rows: &[String], masters: &[(PathBuf, &'static str)]) -> String {
+fn ledger(rows: &[String], masters: &[(PathBuf, String)]) -> String {
     let [mx, my, ..] = MASSIF_FRAME;
     let [sx, sy, ..] = SKY_FRAME;
     let mut md = format!(
@@ -352,50 +383,79 @@ fn ledger(rows: &[String], masters: &[(PathBuf, &'static str)]) -> String {
 mod tests {
     use super::*;
 
-    /// A coarse land is enough to check the model, and it grows in a debug build.
-    fn coarse(spec: &Spec) -> Land {
-        terrain::grow(spec, 4.0)
+    /// The coarsest grid is enough to check the model, and it grows in a debug build.
+    fn coarse(spec: &Spec<'_>) -> Land {
+        terrain::grow(spec, 8.0)
     }
 
-    fn at(land: &Land, x: f32, y: f32) -> f32 {
-        let i = ((x + terrain::WIDTH * 0.5) / land.step) as usize;
-        land.height[(y / land.step) as usize * land.nx + i]
+    /// The highest ground between two columns and two rows of a land (its own units).
+    fn highest(land: &Land, across: std::ops::Range<f32>, away: std::ops::Range<f32>) -> f32 {
+        let cells = land.height.iter().enumerate().filter(|(k, _)| {
+            let x = ((k % land.nx) as f32 + 0.5 - land.nx as f32 * 0.5) * land.step;
+            let y = ((k / land.nx) as f32 + 0.5) * land.step;
+            across.contains(&x) && away.contains(&y)
+        });
+        cells.map(|(_, h)| *h).fold(0.0, f32::max)
     }
 
     #[test]
     fn the_land_is_the_same_for_the_same_seed() {
-        let (a, b) = (coarse(&LEFT), coarse(&LEFT));
-        assert_eq!(a.height, b.height);
-        assert_ne!(a.height, coarse(&RIGHT).height);
-    }
-
-    #[test]
-    fn the_peaks_stand_at_the_sides_and_the_fjord_lies_open() {
-        let land = terrain::join(coarse(&LEFT), &coarse(&RIGHT));
-        let highest = |lo: f32, hi: f32, near: f32, far: f32| {
-            let mut top = 0.0_f32;
-            for (k, h) in land.height.iter().enumerate() {
-                let x = ((k % land.nx) as f32 + 0.5) * land.step - terrain::WIDTH * 0.5;
-                let y = ((k / land.nx) as f32 + 0.5) * land.step;
-                if (lo..hi).contains(&x) && (near..far).contains(&y) {
-                    top = top.max(*h);
-                }
-            }
-            top
+        let hill = [block(0.0, 170.0, 60.0, 50.0, 1.5)];
+        let small = Spec {
+            size: [400.0, 320.0],
+            blocks: &hill,
+            bay: f32::NEG_INFINITY,
+            ..LEFT
         };
-        assert!(highest(-720.0, -460.0, 0.0, 440.0) > 90.0);
-        assert!(highest(460.0, 720.0, 0.0, 440.0) > 90.0);
-        // Black ice in front of the gear, and a far range that ends below the digits' feet.
-        assert_eq!(at(&land, 0.0, 200.0), 0.0);
-        assert!(highest(-470.0, 470.0, 440.0, 640.0) < 30.0);
+        let (a, b) = (coarse(&small), coarse(&small));
+        assert_eq!(a.height, b.height);
+        assert_ne!(a.height, coarse(&Spec { seed: 7, ..small }).height);
     }
 
     #[test]
-    fn most_of_the_land_lies_under_snow() {
-        let land = coarse(&LEFT);
-        assert!((0.01..0.45).contains(&land.rock_share()), "{}", land.rock_share());
+    fn the_peaks_stand_at_the_sides_under_snow_and_the_ice_lies_open() {
+        let land = std::thread::scope(|s| {
+            let right = s.spawn(|| coarse(&RIGHT));
+            let left = coarse(&LEFT);
+            right.join().map(|r| terrain::join(left, &r)).ok()
+        });
+        let land = land.unwrap();
+        assert!(highest(&land, -720.0..-460.0, 0.0..440.0) > 90.0);
+        assert!(highest(&land, 460.0..720.0, 0.0..440.0) > 90.0);
+        assert_eq!(highest(&land, -300.0..300.0, 0.0..640.0), 0.0);
+        assert!((0.05..0.45).contains(&land.rock_share()), "{}", land.rock_share());
         assert!(land.snow.iter().all(|s| (0.0..=1.0).contains(s)));
         assert!(land.height.iter().all(|h| h.is_finite() && (0.0..140.0).contains(h)));
+    }
+
+    #[test]
+    fn the_far_range_is_a_whole_range_seen_smaller() {
+        let size = [1700.0, FAR_SIZE[1]];
+        let peaks = terrain::chain(FAR_SEED, size, 8);
+        let spec = Spec {
+            seed: FAR_SEED,
+            size,
+            blocks: &peaks,
+            bay: f32::NEG_INFINITY,
+            back: f32::INFINITY,
+            ..LEFT
+        };
+        let range = coarse(&spec);
+        let ice = Land {
+            nx: 500,
+            ny: 640,
+            step: 1.0,
+            height: vec![0.0; 320_000],
+            snow: vec![0.0; 320_000],
+        };
+        let land = terrain::behind(ice, &range, FAR_SHRINK, FAR_EDGE);
+        assert_eq!(highest(&land, -250.0..250.0, 0.0..FAR_EDGE), 0.0);
+        // Its summits end 18 px above the ice, below the digits' feet, and it has no gap.
+        let top = highest(&land, -250.0..250.0, FAR_EDGE..640.0);
+        assert!((14.0..20.0).contains(&top), "{top}");
+        for x in [-110.0, -60.0, -10.0, 40.0, 90.0] {
+            assert!(highest(&land, x..x + 20.0, FAR_EDGE..640.0) > 1.0, "{x}");
+        }
     }
 
     #[test]

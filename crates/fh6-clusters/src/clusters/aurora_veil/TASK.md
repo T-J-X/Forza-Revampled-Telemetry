@@ -6,7 +6,7 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 
 - Board r2.1 passed R0, full and compact (Lead · Design, 09:19 UTC; `boards\r21_review_orch-reviewers\FINDINGS.md`). One change goes into the code: the bead over the gear stays dark until the limiter. At the shift it is a dark hole in the violet border, as in cruise, and the dark half of the flash goes there too. The bead reads `on_limiter`; the 60% on curtain, border and mountains reads `limiter_held` (pull request 183).
 - Both plates are allowed. The land is grown in Rust (`tools/asset-forge/src/recipes/aurora_veil/terrain.rs`) and lit in Blender (`scene.rs` beside it); the recipe that makes the runtime plates is written. Its first look test and six SDXL sky tests wait in the local GPU line.
-- Next: judge the look test, tune the scene, render the masters with `asset-forge build --set aurora_veil`, then Tools · Asset check. No visual code before both plates pass.
+- Next: judge the look test, tune the scene, render the masters with `asset-forge build --set aurora_veil`, then Tools · Asset check. No code of the dash before both plates pass (the brief's rule).
 - Pull request: #160 (draft).
 
 ## State on 2026-12-16

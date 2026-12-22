@@ -8,14 +8,12 @@
 //! outcrops. The reference is the Icelandic massif in `ref_02` ("Aurora shapes", 2014): about
 //! four fifths snow, short dark bands of rock along the crest and the beds.
 //!
-//! One unit is one local 4K px. `x` runs across the dash from -800 to 800, `y` from the near shore
-//! (0) to the head of the fjord (640), and heights are above the ice. Everything is deterministic
-//! for a seed.
+//! The range across the fjord is the same land seen from far away: a long chain of the same peaks,
+//! grown at full size and then shrunk ([`behind`]), so its faces have ridges, beds and snow too.
+//!
+//! One unit is one local 4K px. `x` runs across the dash from its middle, `y` from the near shore
+//! (0) away from the driver, and heights are above the ice. Everything is deterministic for a seed.
 
-/// Width of the grown land (units).
-pub const WIDTH: f32 = 1600.0;
-/// Depth of the grown land (units).
-pub const DEPTH: f32 = 640.0;
 /// Height the summit is scaled to (units).
 pub const SUMMIT: f32 = 122.0;
 
@@ -36,11 +34,17 @@ pub struct Block {
 
 /// What to grow.
 #[derive(Debug, Clone, Copy)]
-pub struct Spec {
+pub struct Spec<'a> {
     /// Seed of every noise field.
     pub seed: u32,
+    /// Width and depth of the land (units).
+    pub size: [f32; 2],
     /// The rising blocks.
-    pub blocks: &'static [Block],
+    pub blocks: &'a [Block],
+    /// Half the width of the open ice in the middle of the land (units); 0 for none.
+    pub bay: f32,
+    /// Where the land ends again, away from the driver (units).
+    pub back: f32,
     /// Slope (rise over run) above which loose ground slides.
     pub repose: f32,
     /// Slope above which snow no longer holds.
@@ -78,6 +82,61 @@ impl Land {
     }
 }
 
+/// Peaks for a chain `size` wide and deep: a low front row and a higher one behind it, `count` of
+/// them in all, placed and sized by the seed.
+#[must_use]
+pub fn chain(seed: u32, size: [f32; 2], count: u32) -> Vec<Block> {
+    let pick = |i: u32, what: i32, lo: f32, hi: f32| lo + (hi - lo) * lattice(i.cast_signed(), what, seed + 501);
+    (0..count)
+        .map(|i| {
+            let back = i % 3 != 0;
+            Block {
+                x: ((i as f32 + pick(i, 1, 0.1, 0.9)) / count as f32 - 0.5) * size[0],
+                y: size[1]
+                    * if back {
+                        pick(i, 2, 0.50, 0.64)
+                    } else {
+                        pick(i, 2, 0.26, 0.34)
+                    },
+                half_x: pick(i, 3, 110.0, 210.0),
+                half_y: pick(i, 4, 55.0, 85.0),
+                rise: if back {
+                    pick(i, 5, 0.55, 1.35)
+                } else {
+                    pick(i, 5, 0.25, 0.65)
+                },
+            }
+        })
+        .collect()
+}
+
+/// Sets `far`, shrunk `shrink` times, behind `land` with its near edge at `edge`: a range seen
+/// from farther away.
+#[must_use]
+pub fn behind(mut land: Land, far: &Land, shrink: f32, edge: f32) -> Land {
+    let field = |v: &[f32]| Field {
+        nx: far.nx,
+        ny: far.ny,
+        step: far.step,
+        v: v.to_vec(),
+    };
+    let (height, snow) = (field(&far.height), field(&far.snow));
+    for k in 0..land.height.len() {
+        let x = ((k % land.nx) as f32 + 0.5 - land.nx as f32 * 0.5) * land.step * shrink / far.step;
+        let y = (((k / land.nx) as f32 + 0.5) * land.step - edge) * shrink / far.step;
+        if y < 0.0 || y > far.ny as f32 {
+            continue;
+        }
+        let (i, j) = (x + far.nx as f32 * 0.5 - 0.5, y - 0.5);
+        let h = height.at(i, j) / shrink;
+        if h > land.height[k] {
+            land.height[k] = h;
+            land.snow[k] = snow.at(i, j);
+        }
+    }
+    land
+}
+
 /// The left half of one land and the right half of another on the same grid, blended across the
 /// bay between them, so each massif can come from its own seed.
 #[must_use]
@@ -86,7 +145,7 @@ pub fn join(mut left: Land, right: &Land) -> Land {
     let step = left.step;
     let mix = |a: &mut Vec<f32>, b: &[f32]| {
         for (k, (a, b)) in a.iter_mut().zip(b).enumerate() {
-            let x = ((k % nx) as f32 + 0.5) * step - WIDTH * 0.5;
+            let x = ((k % nx) as f32 + 0.5 - nx as f32 * 0.5) * step;
             *a += (b - *a) * smooth((x + 160.0) / 320.0);
         }
     };
@@ -199,9 +258,9 @@ struct Field {
 }
 
 impl Field {
-    /// A field filled from each cell's centre.
-    fn from_fn(step: f32, f: impl Fn(f32, f32) -> f32) -> Self {
-        let (nx, ny) = ((WIDTH / step) as usize, (DEPTH / step) as usize);
+    /// A field over `size`, filled from each cell's centre.
+    fn from_fn(size: [f32; 2], step: f32, f: impl Fn(f32, f32) -> f32) -> Self {
+        let (nx, ny) = ((size[0] / step) as usize, (size[1] / step) as usize);
         let mut out = Self {
             nx,
             ny,
@@ -218,7 +277,10 @@ impl Field {
     /// Where the centre of cell `k` lies (units).
     fn place(&self, k: usize) -> (f32, f32) {
         let (i, j) = (k % self.nx, k / self.nx);
-        ((i as f32 + 0.5) * self.step - WIDTH * 0.5, (j as f32 + 0.5) * self.step)
+        (
+            (i as f32 + 0.5 - self.nx as f32 * 0.5) * self.step,
+            (j as f32 + 0.5) * self.step,
+        )
     }
 
     /// The same field on a grid twice as fine (bilinear).
@@ -309,14 +371,16 @@ impl Field {
 }
 
 /// How far the land has left the ice at a point: 0 on the ice, 1 inland.
-fn shore(spec: &Spec, x: f32, y: f32) -> f32 {
-    let bay = 400.0 * smooth((420.0 - (x - 8.0).abs()) / 150.0);
+fn shore(spec: &Spec<'_>, x: f32, y: f32) -> f32 {
+    let coves = (fbm(x / 70.0, y / 46.0, 5, spec.seed + 83) - 0.5) * 170.0;
+    let bay = 2.0 * spec.size[1] * smooth((spec.bay - (x - 8.0).abs() + coves) / 150.0);
     let edge = 62.0 + 70.0 * (fbm(x / 64.0, 2.0, 4, spec.seed + 79) - 0.5) + bay;
-    smooth((y - edge + (fbm(x / 55.0, y / 55.0, 4, spec.seed + 77) - 0.5) * 70.0) / 42.0)
+    let ragged = (fbm(x / 55.0, y / 55.0, 4, spec.seed + 77) - 0.5) * 70.0;
+    smooth((y - edge + ragged) / 42.0).min(smooth((spec.back - y + ragged) / 42.0))
 }
 
 /// How fast the ground rises at a point.
-fn uplift(spec: &Spec, x: f32, y: f32) -> f32 {
+fn uplift(spec: &Spec<'_>, x: f32, y: f32) -> f32 {
     let s = spec.seed;
     let wx = x + (fbm(x / 150.0 + 3.0, y / 150.0 + 9.0, 3, s + 11) - 0.5) * 110.0;
     let wy = y + (fbm(x / 150.0 + 31.0, y / 150.0 + 4.0, 3, s + 23) - 0.5) * 100.0;
@@ -325,9 +389,7 @@ fn uplift(spec: &Spec, x: f32, y: f32) -> f32 {
         .iter()
         .map(|b| b.rise * (-(((wx - b.x) / b.half_x).powi(2) + ((wy - b.y) / b.half_y).powi(2))).exp())
         .sum();
-    // The far range at the head of the fjord stays low: it ends below the feet of the digits.
-    let head = (-((wy - 545.0) / 40.0).powi(2)).exp() * (0.05 + 0.44 * fbm(x / 58.0, y / 90.0, 4, s + 51).powf(1.7));
-    (blocks + head) * (0.72 + 0.56 * fbm(x / 45.0, y / 45.0, 3, s + 61))
+    blocks * (0.72 + 0.56 * fbm(x / 45.0, y / 45.0, 3, s + 61))
 }
 
 /// Neighbour offsets and distances.
@@ -426,7 +488,7 @@ fn along_beds(seed: u32, x: f32, y: f32, height: f32) -> f32 {
 }
 
 /// Turns steep ground into cliff bands with benches between them, where the beds are hard.
-fn lay_beds(h: &mut Field, spec: &Spec) {
+fn lay_beds(h: &mut Field, spec: &Spec<'_>) {
     let soft = h.blurred(4.0);
     let old = h.clone();
     for k in 0..old.v.len() {
@@ -447,11 +509,11 @@ fn lay_beds(h: &mut Field, spec: &Spec) {
 
 /// Grows the land of `spec` down to a grid step of `finest` units (8, 4, 2, 1 or 0.5).
 #[must_use]
-pub fn grow(spec: &Spec, finest: f32) -> Land {
+pub fn grow(spec: &Spec<'_>, finest: f32) -> Land {
     let mut h: Option<Field> = None;
     for (n, level) in LEVELS.iter().enumerate().take_while(|(_, l)| l.step >= finest) {
-        let land = Field::from_fn(level.step, |x, y| shore(spec, x, y));
-        let mut rise = Field::from_fn(level.step, |x, y| uplift(spec, x, y));
+        let land = Field::from_fn(spec.size, level.step, |x, y| shore(spec, x, y));
+        let mut rise = Field::from_fn(spec.size, level.step, |x, y| uplift(spec, x, y));
         for (r, l) in rise.v.iter_mut().zip(&land.v) {
             *r *= l;
         }
@@ -463,7 +525,7 @@ pub fn grow(spec: &Spec, finest: f32) -> Land {
             |coarse| coarse.doubled(),
         );
         let salt = spec.seed + 90 + n as u32;
-        let grain = Field::from_fn(level.step, |x, y| {
+        let grain = Field::from_fn(spec.size, level.step, |x, y| {
             fbm(x / (level.step * 4.0), y / (level.step * 4.0), 3, salt) - 0.5
         });
         for ((g, s), l) in ground.v.iter_mut().zip(&grain.v).zip(&land.v) {
@@ -472,7 +534,7 @@ pub fn grow(spec: &Spec, finest: f32) -> Land {
         erode(&mut ground, &rise, &land, level, spec.repose);
         h = Some(ground);
     }
-    let mut ground = h.unwrap_or_else(|| Field::from_fn(8.0, |_, _| 0.0));
+    let mut ground = h.unwrap_or_else(|| Field::from_fn(spec.size, 8.0, |_, _| 0.0));
     let top = ground.v.iter().copied().fold(1.0, f32::max);
     for v in &mut ground.v {
         *v *= SUMMIT / top;
@@ -482,7 +544,7 @@ pub fn grow(spec: &Spec, finest: f32) -> Land {
 }
 
 /// Breaks the bare rock and lays old snow over it.
-fn snow(ground: &Field, spec: &Spec) -> Land {
+fn snow(ground: &Field, spec: &Spec<'_>) -> Land {
     let s = spec.seed;
     let (near, mid, wide) = (ground.blurred(1.0), ground.blurred(4.0), ground.blurred(12.0));
     let mut rock = ground.clone();
@@ -510,7 +572,8 @@ fn snow(ground: &Field, spec: &Spec) -> Land {
         let ledge = fbm(x / 13.0, level / 2.3, 4, s + 401) - 0.5;
         let chute = fbm((x + 0.4 * y) / 5.5, h / 36.0, 3, s + 411) - 0.5;
         // The heath by the water is blown nearly bare, with snow left in streaks.
-        let heath = smooth((13.0 - h) / 10.0) * (1.9 + (fbm(x / 26.0, y / 5.0, 5, s + 421) - 0.5) * 6.0);
+        let streaks = (fbm(x / 26.0, y / 5.0, 5, s + 421) - 0.5) * 9.0;
+        let heath = smooth((15.0 - h) / 11.0) * (spec.snow_slope / 0.30 - 0.4 + streaks);
         let hold = (spec.snow_slope - slope) / 0.30 + hollow * 0.8 + lee * 0.4 + ledge * 3.4 + chute * 2.4
             - crest * 0.8
             - heath;
