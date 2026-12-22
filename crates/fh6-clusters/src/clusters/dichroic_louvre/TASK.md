@@ -1,72 +1,74 @@
 # DichroicLouvre: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: board
+- Board v1r3 was reviewed by Lead · Design on 2026-12-09. Passed: gear at 19.2:1, speed at 8.2:1 or better, static parts under the cap. Not passed: the slats are flat painted bars, one hue per state, a bar meter, and two side towers in place of the spec's arch.
+- Lead · Design ruled on 2026-12-22: the arch stands at 160°, and the ComfyUI asset is a studio panorama of this dash's own.
+- On `claude/orch-liquid-glass-d0376d` (`8e469a0c`, 2026-12-15), not on `main`: research section 0. `mod.rs` is the shared scaffold there and on `main`; the goldens show the scaffold. No asset exists.
+- Its own chat has been in the start queue since 2026-12-16 09:10 UTC, and the queue is paused: nothing starts until 8 GB of RAM is free on two checks (`D:\FH6\orchestrators\BRIEFING.md`, read 2026-12-22 08:57 UTC). Until it starts, orch-liquid-glass can have the next action done: it needs no lane.
+- Needs: Penpot, then the 3070, then WSL goldens, then a panel seat.
+- No build slot is needed any more: GitHub runs the tests and builds the tools for a branch that holds `origin/main` (2026-12-22, shared rules).
+- These pages were rewritten on 2026-12-21 from `8e469a0c` and deepened on 2026-12-22: photos 03, 05, 12 and 16 measured, the colours computed at every angle. The old ones are in `D:\FH6\dashes\dichroic_louvre\archive\pages_2026-12-21\`.
 
-- Status on main: ☐ not started. [mod.rs](mod.rs) is the shared scaffold; no thread, branch or pull request exists.
-- Research: [RESEARCH.md](RESEARCH.md) pre-research of 2026-11-28. The kit gained the multilayer stack it asked for on 2026-11-28 (`f20d1e56`, optics.md §9).
-- Assets: no pre-build kit (procedural only by its brief), no bespoke asset, no masters.
-- Board: none. Goldens: four of the scaffold frame.
+## Next action
 
-## Audit 2026-12-01
+Draw the mid-cruise frame of board v1r4 at 1:1 as an SVG and render it with `visual-review.exe render-svg` (CPU, no lane). At 4,000 rpm on an 800 to 7,000 car it shows 28 upright fins on the 160° arch round the gear, leaned back 20°: fins 1 to 11 face-on, fins 12 to 15 turned 12, 35, 57 and 80°, the rest edge-on. Take the cyan row of "The colour walk" in [SKILLS.md](SKILLS.md), and give each lit fin its line of the complement. Put the frame beside photos 03, 05 and 12 on one sheet. The sheet shows turning blades where `v1r3_02_mid_cruise.png` has two stacks of bars; then the frame goes to Penpot page `07 · DichroicLouvre`.
 
-No findings recorded for this dash (`D:\FH6\audit\2026-12-01\findings.md` has no section for it).
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
-
-## What is left, in order
-
-### 1. Check and extend the research (step 1)
-Search the web first. Confirm B1 to B5 on the Sundberg photographs; look for Carpenter's dichroic louvre window and night photos of the Light Field as a second benchmark; re-read the Dielectric mirror angle formula on its page; re-run the stack numbers with the kit's `optics::multilayer` and replace RESEARCH.md §4.3's third-order band (510.5 to 596.0 nm) with optics.md's main band (519.2 to 584.7 nm); add the sibling check against `ShibuyaChromaticPrisma` and `KineticLiquidMetal`; save the fetched photos to `D:\FH6\dashes\dichroic_louvre\research\`.
-- Done when: RESEARCH.md holds the confirmed benchmark features, the corrected band and the sibling check, each with its source.
+### 1. Board v1r4, everything R0 needs in one set
+Lane: Penpot, the 3070
+First merge `origin/main` into the dash's new branch, push it and open its draft PR: GitHub then builds `asset-forge.exe` with the fin recipe. Seven frames, each with the logo filled: rest, mid-cruise, shift, limiter, drift braking, the two-digit gear, and the compact box with its housing. One round settles:
+- the arch: fins edge-on, half turned and face-on in one frame, and the wave rolling back after an upshift;
+- the limiter in the last three fins: rest, build-up, shift and limiter as the table in `AGENTS.md` proposes, no lamps;
+- the glass, flat on v1r3: a ground edge, a line of the complement, a lamp and one glint, on the tyre fins too. The five-angle fin strip from Blender lies beside the board as evidence. It is not a plate and nothing of it goes into code: the full sheet passes Asset check in step 3;
+- the logo, which stood beside the gear at the same height, at 0.074: its own quiet place, off the gear's line, readable at 1:1;
+- the compact box: the arch and all inside it span 1120 x 488 px, so one layout also fits the 1200 x 540 box. Only labels that must be read grow, to 42 px (`D:\FH6\orchestrators\scrim\compact\COMPACT-BOX.md`).
+Done when: a blind viewer calls it turning blades, not bars; the four limiter frames read as four pictures at 960x540, in luminance only and in the colour-vision views; the shift frame is at least as bright as the last build-up frame; a fin beside photos 05 and 12 and the film stills does not read flatter.
 - Done: no
 
-### 2. Benchmark and reuse gate (step 1b and DESIGN_BAR §1)
-Inspect the five shipped goldens at 1:1, with `LiquidGlass` as the family's finish; run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 over `fh6_kit::optics`, `OpticalGlass`, the `liquid_glass` studio map and `common/`; write the inventory into RESEARCH.md.
-- Done when: RESEARCH.md has the five-golden notes and the KPR1 to KPR5 inventory.
+### 2. R0, asked once
+Lane: a review
+Create `POSTS.md` in the dash's folder and post P1 first. Put every open question below into the same request.
+Done when: Lead · Design answers R0 with a pass and a line on each question, and orch-scrim agrees to the housing.
 - Done: no
 
-### 3. Penpot board (step 2)
-Create `07 · DichroicLouvre` and draw on the 3840 × 2160 board: the arch of 28 fins (18 × 96 px, equal arc spacing of about 49.4 px) with the end-fin overlap resolved (RESEARCH.md §9 item 1); the gear on its dimming pad at the arch's centre; speed left of the gear with ghost 8s; the 760 × 40 strip of 15 pods above the apex; four tyre fins in a car footprint under the gear and speed; Titillium labels. Show idle (28 hairlines), cruise, the pull, the shift state (the complement flip or the brief's step, one chosen), drift with the glint moved, the four review states and motion notes for the falling-rpm wave. Decide the stack order, backlighting, glint and throttle mapping of §9. Check AHP11 and the gear's 7:1 with every fin face-on. Write the zone table into `mod.rs` and the IDs into README.md.
-- Done when: the page exists with the states and the signature moment, IDs are in README.md, and exports are in `D:\FH6\dashes\dichroic_louvre\boards\`.
+### 3. The fin sheet through Asset check
+Lane: the 3070, a review
+The ComfyUI panorama that the fins mirror comes first. Then the recipe that made the strip renders all 46 angles in one Blender job, three light positions and three grey sheets.
+Done when: `VERDICTS.md` says PASS for the panorama and the sheet, and Lead · Design passes the look at 1:1.
 - Done: no
 
-### 4. ComfyUI asset (step 3)
-Decide with the reuse gate whether the pilot's studio panorama serves; if not, make this dash's own panorama for the studio's cyclorama on the cloud lane (raw-material prompt, KPR9) and vet it at 1:1 (KPR8). No texture goes inside the glass.
-- Done when: one bespoke ComfyUI asset used by the dash is in `assets/clusters/dichroic_louvre/` with its ledger row and master on D:.
+### 4. First build
+Lane: the 3070
+The modules and tests written while waiting go in first, then the fins, the shift change, gear, speed and the compact box. GitHub runs the tests and `dash_gates` at each push; the card is only for the look.
+Done when: `mod.rs` has no scaffold, the dash tests and `dash_gates` pass, and the direction check is answered.
 - Done: no
 
-### 5. Blender asset (step 4)
-Render the studio map the fins glint in (key strip placed where the 22° to 45° fins mirror it) through the hero library; add the uncoated fin turntable sheet only if the board finds the edge-on rim too thin to read as glass.
-- Done when: one bespoke Blender asset used by the dash is in `assets/clusters/dichroic_louvre/` with its ledger row and master on D:.
+### 5. Verify
+Lane: the 3070, WSL goldens
+Done when: the blind read gives the revs from the wave, the flash audit passes on a held limiter and on revs that hover at the shift point, the live bench is in budget active, parked and dimmed, and the goldens match twice on WSL lavapipe.
 - Done: no
 
-### 6. First build and direction check (step 5)
-Replace the scaffold with a first build: the backlit fins through the stack LUT, the glass in one layer after the lights, the live data roughed in. Render `02_mid_cruise`, post the first-build update, run the DC checklist with the `cold-reviewer` and the DC lines of the audit skills, compare with the benchmark photos and the Liquid Glass sibling sheet, and post `DIRECTION CHECK DichroicLouvre`.
-- Done when: the decision and every finding are in the handover draft and posted.
+### 6. Handover, closing review, panel, merge
+Lane: a review, a panel seat, WSL goldens
+Done when: every closing line is answered, orch-liquid-glass has run the panel, each confirmed finding is fixed, GitHub is green and the goldens match twice on the exact head, and `MERGED DichroicLouvre` is posted.
 - Done: no
 
-### 7. Build the dash (step 6)
-Implement the LUT bake at load (λ0 fitted to the palette's primary, both sides, 256 entries over cos θ), fin angles θ_i on the `ribbon` spring with feed-forward and a band of two steps, projected width w|cos θ| + t|sin θ|, the arch state with hysteresis (enter at the shift rpm, leave 2% of max rpm lower, hold 200 ms; a 150 ms ramp when the shift colour is within 15° of red), the strip, the glint from the G-driven light, the tyre fins (yaw from slip angle, thermal step, slip-ratio rim, brake caution rim; each decoded field noted for check C), the dimming pad; no allocation after warm-up.
-- Done when: `mod.rs` has no `Scaffold::new` and the unit tests of RESEARCH.md §4.7 (with the corrected band) pass without a GPU.
-- Done: no
+## While you wait
 
-### 8. Verify (step 7)
-Run preview-export, the goldens on WSL lavapipe twice without a rewrite, `dash_gates` (update the matrix row), clippy and fmt on the dash's files, the flash audit (only the strip flashes), the parked and active GPU cost under 0.5 ms, the live bench against a scaffold baseline; compare renders with the board.
-- Done when: every command's real output is in the handover and all pass.
-- Done: no
+- Write the colour table module, with no `Painter`: 256 angles, both sides, the level at the shift. Its tests: passed plus reflected light is 1, band centres at 0, 30 and 45°, the seven rows of the colour walk. GitHub runs them after a push.
+- Write the comb module, with no `Painter`: thresholds, angles, the four leaned corners, the glint's weight. Its tests: all fins edge-on at idle, fin 25 face-on at the shift point, all 28 at the limiter, limiters from 4,500 to over 20,000 rpm, a gap of 0 between shift and limiter.
+- Write the recipe for the fin sheet: the blade mesh at an angle, the five lights, the split into three grey sheets.
+- Time a real turn. Research step 1 asks for motion timed from video and this dash has none: read the seconds of a quarter turn off a film of iart's kinetic window (link in `AGENTS.md`).
+- Correct `RESEARCH.md` on the dash's branch: photo 12 shows dark ground edges, not bright ones (0.3), and an upright fin cannot mirror a key at −135° (0.2). Add its section "Housing in the wheel delete".
+- Lay out the FG1 sheet: a film still, photos 05 and 12 at one scale, and a free place for the fin.
 
-### 9. Product page and handover (steps 8 and 9)
-Generate `mockups/DichroicLouvre/index.html`; write `HANDOVER.md` with the before and after pair, perf, assets, masters, cloud spend and the departures (third-order stack, backlit fins, glint in place of the brief's sheen, the end-fin fix, the chosen shift state).
-- Done when: HANDOVER.md exists with every section of the template.
-- Done: no
+## Open questions
 
-### 10. Closing review, panel and merge (step 10)
-Walk the closing checklist; run the four quality-bar skills, design critique, accessibility review and `rust-review`; run the six-lead panel and the checker on the final build; fix or report each confirmed finding; merge by AGENTS.md rule 16 and post the `MERGED DichroicLouvre` line with the `origin/main` head in the dash thread and the chain thread.
-- Done when: the Done rule holds on `origin/main` and HISTORY.md records the merge.
-- Done: no
-
-## Review loop (2026-12-09)
-
-One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+| Question | Who answers | Since |
+|---|---|---|
+| May the shift frame go over the brief's 45%? At 45% a cyan or amber arch gets darker at the shift, 5.8:1 to 4.0:1 at the glance; it needs 74 and 72%. | Lead · Design | 2026-12-22 |
+| Is an edge-on fin 1 px (settled) or 2 px, the ratio in photo 12? And is its 3:1 read at 1:1? At the glance no line under the 0.20 cap reaches it: 2 px gives 1.5:1. The compact box asks for 2.5 px on a stroke that carries information. | Lead · Design | 2026-12-22 |
+| First-order blue and magenta panes pass 0.09 and 0.08, which is 1.7 and 1.6:1 at the glance, under the 3:1 line. Third order, passed side, gives 0.36 and 0.50 (last two rows of the colour walk). Use it for those palettes? | Lead · Design | 2026-12-22 |

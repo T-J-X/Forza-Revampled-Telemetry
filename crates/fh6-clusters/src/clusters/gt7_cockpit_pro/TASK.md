@@ -1,138 +1,71 @@
 # Gt7CockpitPro: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## Where it stopped (2026-12-09, about 09:40 UTC, STOP from the Project Lead)
+- Stage: merged, rework
+- On `main` (this folder is the same at `9353666c` and at `aa0fb3a2`, 2026-12-22): the dash (`ff2237e0`, 2026-12-09) and the car-aware revs (`15520f0c`, merged in `08a41d8d`, 2026-12-16). No rework branch exists; the old one still ends at `ff2237e0`.
+- Passed: the six-lead panel and its checker with the fixes in `ff2237e0`; Tools · Asset check on plate v11, which fails A10 as it is read today; goldens twice; GPU 0.135 to 0.328 ms.
+- Two open rows of 2026-12-22 in `D:\FH6\orchestrators\mail\Gt7CockpitPro.md`:
+  - Lead · Design, 06:51 UTC: every light key of the plate on `main` clips at 1.0. Take it to at most 0.35, p95 0.20, with new goldens and Asset check, not as a merge of its own.
+  - orch-motorsport, 07:46 UTC: nothing to start yet, because the PC is out of memory; it rings when there is room. Then one board, one plate pass, and code and goldens once, with whatever the R0 on the car-aware revs asks for.
+- Ruled by Lead · Design the same day (`D:\FH6\orchestrators\reviewers\requests\20261222-0635_83-open-rulings.md`): on the limiter the arch stays steady red and only the last lenses flash (row 5), the gear's pulse goes (row D), and no dash goes without a ComfyUI asset of its own (row B). This one has none (closing lines 30 and 32 of HANDOVER.md).
+- The coordinator has two changes to this dash under review (`D:\FH6\orchestrators\mail\coordinator.md`, 07:14 UTC):
+  - **The car-aware revs** merged without a board, R0 or a panel. They stay on `main` while they are reviewed (Project Lead, 2026-12-22). The before and after frames are drawn (`D:\FH6\orchestrators\reviewers\revs-adopt-r0\board\Gt7CockpitPro\`). Lead · Design's R0 judges when things light and what moves. A no is fixed or reverted on its own.
+  - **`claude/limiter-style`** merges in two parts. Part 1, PR 177, is the driver's choice of Strobe, Breath or Steady; it changes this `mod.rs` and goes to `main` in one push with PR 176 and PR 180 (`D:\FH6\orchestrators\MERGE-ORDER.md`, 09:34 UTC). Part 2 is the new limiter look: a board, R0, one change panel per dash that covers the revs too, then the merge.
+- Panel findings reported and still open: the mph label, the unused lens sprites, an EV that is offered gear 2 (it needs a shared signal), and a resting bar that differs across RB (an ink run here, a dark bar on the hood dash).
+- Owed: the compact layout, whose box was frozen on 2026-12-16, and TJX's wish of 2026-12-21 for the film's realism on every cluster.
+- Its chat, "Build Gt7CockpitPro dash" (`local_2aec5fd5-6baa-435c-af1d-6993530d1fba`), is idle in Finished. The dash has no `POSTS.md` yet: make it with the first PNG.
+- Needs: Penpot and a review, then the 3070, then WSL goldens, then a panel seat. Tests and release tools come from GitHub; only the live bench needs a build slot here.
+- These pages were rewritten on 2026-12-21 from `9cdcf267`. The old ones are in `D:\FH6\dashes\gt7_cockpit_pro\archive\pages_2026-12-21\`.
 
-- Branch `claude/dash-gt7-cockpit-pro-23c7d6`, draft PR #121. The work in progress is committed and pushed.
-- Done:
-  - Research and boards r1 to r10 (orch-motorsport, arch gate passed).
-  - Tile hand-off frames f0, f3 and f4 on the Penpot page (y 700). Not exported: Penpot exports timed out.
-  - Plate recipe:
-    - the r10 brushed-steel rim lip;
-    - a concave G-puck dish (asset check A2);
-    - the anti-glare ComfyUI texture dropped (asset check BACK).
-  - `mod.rs` written in full (no `Scaffold::new`), with `geom.rs` and `hardware.rs`. `cargo check -p fh6-clusters -p asset-forge --tests` was clean after the fixes.
-- Left to finish at the STOP: the dash's tests (`fh6-clusters`, `asset-forge`), clippy `-D warnings` and `cargo build --release -p asset-forge`. Their result is not recorded here, so rerun them first on RESUME.
-- Next on RESUME, in order:
-  1. Rerun those tests and clippy and fix any failures.
-  2. Re-render the plate on the local lane (`asset-forge --masters gt7_cockpit_pro build --set gt7_cockpit_pro`).
-  3. Vet the dish and the rim at 1:1. The rim's luminance target is about 0.133, the cap 0.20.
-  4. Send the plate path to Tools · Asset check.
-  5. First preview-export render, then `DIRECTION CHECK`.
-  6. Then items 5 to 9 below.
-- Before finishing the rev logic, check `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md` (missing on 2026-12-09).
+## Next action
 
-## State on 2026-12-01
+Now, without a lane or a ring: send the two rows and correct RESEARCH.md, the first two lines of "While you wait"; board r14 is drawn from those numbers. When orch-motorsport rings, draw board r14 in Penpot, the compact layout first: 1200 x 540 over the GT-R frame at 1:1, once with today's octagon and once with the pod hung from the arch. Both show speed, gear, tile, logo zone, and lenses 94 and 95 as the limiter's piece. The PNG at 1:1 with the gear at 72 px or more proves it.
 
-- Status on `main`: ☐ not started. `mod.rs` is the scaffold (`Scaffold::new`), so the dash is not done.
-- Exists: `RESEARCH.md` (pre-research of 2026-11-28), `spec.md`, `README.md`, four scaffold goldens, an empty recipe, nine GT7 reference pictures on `D:\FH6\dashes\gt7_cockpit_pro\references\`, the finished sibling `Gt7HoodPro` on `main` with its assets.
-- Does not exist: a Penpot board, bespoke assets, `assets/clusters/gt7_cockpit_pro/`, `HANDOVER.md`.
-- No thread, branch or pull request.
+## Left, in order
 
-## Audit 2026-12-01
-
-No findings recorded for this dash in `D:\FH6\audit\2026-12-01\findings.md`. The audit's section on `Gt7HoodPro` names faults in the parts this dash shares; item 2 below checks each of them on this dash's board.
-
-Design sign-off issue: not opened yet (2026-12-01)
-
-## What is left, in order
-
-### 1. Check and extend the research (step 1)
-Confirm the K1 to K9 measurements against the nine pictures on D: (about ±3 px error); watch a GT7 race start for the start-up; confirm that `cylinders` 0 means an EV; check every decoded field the dash wants (tyre temps, fuel, distance, puddles, rumble strip, AI brake difference, slip ratio) at check C; record the five-golden notes and the sibling check against `Gt7HoodPro` and `Gt7ModularTripod`; send the Chase View correction to the coordinator for `Gt7ModularTripod`.
-- Done when: every "unconfirmed" in RESEARCH.md is settled or carried with a reason.
+### 1. One board round for both layouts
+Lane: Penpot, a review, TJX
+Compact: gear cap at least 168, speed at least 84, anything read at least 42, strokes at least 2.5, all light inside. What cannot hold 42 goes. Starting sizes, computed from still 01: with the gear at 168 and the speed at 84, GT7's spacing from three digits to the box takes about 950 px. 95 ticks of 9 px with gaps of 2.6 px make an arch of 1,100 px, so a pod hung from it holds that. The limiter's piece may be 46 px there, because the box is never drawn above 0.90. The Porsche wordmark at 42 px is 580 px wide.
+Both layouts show rest, build-up, shift, limiter, top gear and an EV, with both pods, upright and fanned ticks, the dot on an arc, the black digit, the unit on black, a soft shadow under the glyphs in place of the outline, and the Porsche logo or the name TJX.
+Done when: Lead · Design gives R0 on both layouts beside GT7's still 01, with any no on the car-aware revs fixed on them; the blur gate reads the unit at 2.5:1 and the tile's digit at 4.5:1; shift and limiter differ in grey; and TJX has one PNG with both pods. Until TJX answers, the octagon stays and the work goes on.
 - Done: no
 
-### 2. Run the reuse gate and the sibling's audit check (step 1b)
-KPR1 to KPR5 in RESEARCH.md: the hood assets and recipe materials, `common/` parts, the D: grain and LUT. Then answer each audit finding on `Gt7HoodPro` for this dash: the strip lights in normal driving, the car and tyre icon reads at a glance (or is left out until the tyre fields pass check C), any boost arc has a scale, no part carries a bevel nothing else shares, every icon is large enough to read, no wide empty gap and no floating wordmark.
-- Done when: the KPR answers and the seven audit answers are in RESEARCH.md.
+### 2. One panorama, then one plate job for both frames
+Lane: the 3070, a review
+First the ComfyUI panorama that the chrome and glass mirror, through Asset check. Then build the Blender plan of [SKILLS.md](SKILLS.md) once and render 1440 x 560 and 1200 x 540 in the same job, three keys each. This also answers Lead · Design's order. If part 2 of `claude/limiter-style` is ready to merge first, render today's geometry again at the lower exposure and send that plate with part 2: its goldens change anyway.
+Done when: Tools · Asset check passes the panorama and every key of the plate (at most 0.35, p95 0.20, no flat top), and Lead · Design passes both plates at 1:1 beside the film's forged carbon and black titanium.
 - Done: no
 
-### 3. Draw the Penpot board (step 2)
-Page `07 · Gt7CockpitPro`: answers to RESEARCH.md §9 (no round dials or paged MFD; the hood's faces; GT7's readout sizes or the brief's caps; the arch rise; 95 ticks or a pitch-led count; the pod hidden until the braking tint; no diamonds); 60 px of true black between arch and gear; the right limb at 70%; pedals and G in the flanks; the shy lap line; the four states, the crest strobe and the tile hand-off; the cockpit board beside the hood board.
-- Done when: the page exists with four states and both signature moments, and its IDs are in README.md.
+### 3. Code: both layouts and the new plate
+Lane: none
+Branch from a `main` that holds PR 177 and PR 183. GitHub compiles and tests it at every push.
+Done when: the render matches the boards, the dash's tests and `dash_gates` pass, only lenses 94 and 95 change in the held limiter, no frame of the gear hand-over reads 44, the dot is tested at both locks, and the copied hood code is in `common/` or its request is answered.
 - Done: no
 
-### 4. ComfyUI and Blender assets (steps 3 and 4)
-ComfyUI: the anti-glare micro-matrix for the carrier at cockpit scale, raw material only, vetted at 1:1. Blender: the arch's LED carrier and smoked lenses on the board's curve (or the instanced lens sprite at −110°, −135° and −160°), the pod, the two machined feet, the gear rim relit for the cockpit, with the hood recipe's materials.
-- Done when: each asset is in `assets/clusters/gt7_cockpit_pro/` with an ASSETS.md row and its master on D:.
+### 4. Goldens and live checks
+Lane: a build slot, the 3070, WSL goldens
+Done when: a low-rev, a high-rev, a top-gear and an EV picture are read; RB to the hood dash keeps the language; the live bench is inside the budget; goldens match twice on WSL lavapipe.
 - Done: no
 
-### 5. First build and direction check (step 5)
-Replace the scaffold with the arch plate and the readout roughed in; render `02_mid_cruise` in the cockpit composite; put it beside `Gt7HoodPro`'s hood render and `ref_01`; post `DIRECTION CHECK Gt7CockpitPro`.
-- Done when: the decision and findings are in HANDOVER.md and the post is made.
+### 5. Closing review, panel, merge
+Lane: a review, a panel seat, WSL goldens
+Done when: RESEARCH.md holds the housing section with orch-scrim's yes, orch-motorsport has run the six-lead panel on the final build, with the car-aware revs in it if no change panel has covered them, and `MERGED Gt7CockpitPro` is posted.
 - Done: no
 
-### 6. Build the dash (step 6)
-The arch tick run (n = round(N × rpm ÷ max_rpm), dark below 1,000 rpm max); alert and strobe on the exact threshold frames with 120 rpm hysteresis; the suggestion tile (gear + 1 at the shift point, none for an EV or above gear 10); speed with ghost digits and the divider; `R` in `warning`, `N` at full ink; steering dot; brake and throttle bars with the MODEL lock and spin tops after check C; pedals and the G puck with its 500 ms trail; the shy lap line with acceleration timers in free roam; the replacements of RESEARCH.md §5 that the board keeps (kerb half-moons, grip lamps, horizon, power and torque); logo zone, custom name, OSD carousel entry. The gear, speed and strip keep their size and order across RB view changes.
-- Done when: `mod.rs` has no `Scaffold::new`, and update and draw allocate nothing after warm-up.
-- Done: no
+## While you wait
 
-### 7. Test the maths (step 7)
-The values of AGENTS.md "Done means", asserted without a GPU.
-- Done when: `cargo test -p fh6-clusters gt7_cockpit_pro` passes with them.
-- Done: no
+- Send two rows. To orch-motorsport, for Lead · Design's order: no float master exists and the 16-bit one clips, so the plate has to be rendered again. To the coordinator, for part 2: this arch's piece is lenses 94 and 95, 31 x 33 px, dark until `on_limiter`.
+- Correct RESEARCH.md from the stills: in the Cockpit View the strip is 792 x 28 px with a rise of 28 px (K4 holds the Normal View's 803 and 22), and the ticks stand 10 px apart, not 8. Add the dot, digit, unit and box numbers of AGENTS.md.
+- Write "Housing in the wheel delete" in RESEARCH.md: this dash is a frameless pane, and orch-scrim owns the plate behind it. Ask for orch-scrim's yes in its mailbox.
+- Write the recipe changes with their tests, without rendering: exposure, gain and knee, the spun lip, the crowned pod, straight ends, the arc rail, the second frame.
+- Write the limiter logic and its tests, to compile later: the run stops at lens 93 until `on_limiter`, the piece and its glow stay inside 42 px, the dot keeps its distance to the arch at both locks, the wordmark's 966:70 fits the logo zone.
+- Prepare the evidence sheets on the CPU: still 01, board and golden at one scale; film stills 01 and 03 beside our pod and lip.
 
-### 8. Verify (step 7)
-`preview-export` under 0.5 ms GPU p99 (est. 0.12 ms); goldens on WSL lavapipe twice; `dash_gates` with the matrix row updated; live bench with a scaffold baseline and `parked`; cockpit ↔ hood switches with no leak or re-upload (DGM12); glance, flash, strobe onset, static and cvd; the sibling sheet beside `Gt7HoodPro`.
-- Done when: every number is in HANDOVER.md with its output.
-- Done: no
+## Open questions
 
-### 9. Product page, handover, closing review and panel (steps 8 to 10)
-`mockups/Gt7CockpitPro/index.html`; HANDOVER.md with departures D1 to D6 and the brief's out-of-date parts; the closing checklist; the six-lead panel and checker; merge by root AGENTS.md rule 16 and post `MERGED Gt7CockpitPro · <sha>`.
-- Done when: the Done rule holds on `origin/main`.
-- Done: no
-
-## Where it stands (2026-12-09, about 21:30 UTC)
-
-- Plate v8f passed asset check 4 (Check 9). Committed as `61639a93`, merged with `origin/main` as `fc75342c`, and the workspace gate is green except `review_panel_gate`, which waits for the panel section.
-- The six-lead panel and its checker have answered (closing review, `HANDOVER.md` "Review panel").
-- In progress: plate v10 and code with the confirmed fixes:
-  - the alert LEDs' red cores;
-  - the cruise run at 3:1;
-  - the warning stage brighter than the ink run;
-  - the filled shift marker and fallback pod;
-  - the gear clipped to the pod;
-  - the tile digit's keyline;
-  - the satin dish;
-  - the plinth under the lip;
-  - the pod's glass edge, and its top corners clear of the arch;
-  - the resume rule, the run following the data, the g hold, the dead-front SLIDE legend and the taller logo zone;
-  - the carbon's true provenance (CPU procedural, the Project Lead's direction).
-- Next, in order:
-  1. Asset check on v10's pod.
-  2. Goldens on lavapipe.
-  3. Bench.
-  4. Handover and commit.
-  5. Gate.
-  6. Merge by rule 16.
-  7. PR #121 by rule 17.
-
-## Where it stands (2026-12-09, about 16:30 UTC, superseded)
-
-- Plate v6b is built: frosted Liquid Glass over frosted forged carbon on the pod, which is TJX's direction (HISTORY). The dish is deeper and the lit LEDs are inset.
-- Done: line 32 is yes; the board r12 note is written; the unit keyline is in.
-- Waiting:
-  - asset check 4 on v6b (Tools · Asset check);
-  - a slot on the local GPU lane for the last preview-export (the Project Lead moved this dash up).
-- Next, in order:
-  1. glance, static and stretch on the new renders;
-  2. goldens on lavapipe in WSL, written, checked twice and rewritten;
-  3. commit and push;
-  4. `READY FOR GATE` to orch-motorsport, then the six-lead panel;
-  5. merge by rule 16;
-  6. `MERGED` to the Project Lead (target 20:30 UTC).
-
-## Where it stands (2026-12-09, about 14:00 UTC)
-- Done:
-  - Plate v3 passed the asset check.
-  - Goldens r12 on lavapipe, byte-identical (`958d3262`).
-  - Live bench, active and parked.
-  - dash_gates 10/10 and the matrix row.
-  - The closing review: visual review V1–V26, the four audit skills, design critique, accessibility review and rust-review. Fixes are in `16c3e32e` and `0da65d6c`: the run timer's 3 g gate, the static units and timer, the halo kept inside the envelope.
-  - `HANDOVER.md` written.
-- Open:
-  - **Line 32:** no bespoke ComfyUI asset in use. Asked the Project Lead whether to add a ComfyUI forged carbon to the plate (about +2 h) or report it.
-  - The direction-check answer from orch-motorsport.
-  - `READY FOR GATE`, then the six-lead panel. `review_panel_gate` stays red until the panel is recorded.
-  - Merge (rule 16) and PR #121 (rule 17).
+| Question | Who answers | Since |
+|---|---|---|
+| Does the pod stay an octagon under the arch, or hang from the arch as GT7's does, so that the dash reads more as GT7? The Project Lead left this to TJX. Ask with the PNG of item 1. | TJX, through Lead · TJX desk | 2026-12-09 |
+| On the limiter the only change will be two white lenses, about 480 px right of the gear (14 degrees at 0.6 m), and about 14 px wide in the compact layout on the GT-R. Is that enough in Steady, now that the gear's pulse goes? | Lead · Design | 2026-12-22 |
+| GT7 sets speed and gear in one wide face and prints the box's digit black: 4.9:1 on its red (`ref_01`), where our white reads 3.3:1 on a pinker red (golden 03). May both GT7 dashes follow? The faces are settled and stay until there is a yes. | Lead · Design | 2026-12-22 |

@@ -23,6 +23,8 @@
 //! plus the held rev-limiter review (rev-limiter spec S7): the held "at shift, under limiter" and
 //! limiter states (`h1_shift_held`, `h2_limiter_held`) and the 96-frame held sequence
 //! (`held_sequence/`). These are extra review renders; the four golden states are unchanged.
+//! `--stills` leaves out both sequences and the page, for trying a look: in 27 sets the motion
+//! frames took 88% of the time. The flash audit, the gate and the panel need the full set.
 //!
 //! `--revs-motion` with `--cluster NAME` writes only the car-aware revs sequence
 //! (`fh6_clusters::review::revs_sequence_frame`: a car with a learned limiter, shift point and
@@ -39,6 +41,13 @@
 //! `--cluster`, so a review can see each style in motion (the sequences and the held sequence);
 //! with another style than Strobe the output goes to `mockups/limiter-<style>/` unless `--out`
 //! says otherwise. The OSD states set their own.
+//!
+//! `--face-light real|dim|dark` sets the driver's Face light (the config's `FaceLight`; default
+//! Real, the golden one) for the dashes of the whole run, of `--cluster` and of `--fit`: how
+//! bright a recreation dash shows its still print and metal
+//! (`fh6_clusters::common::face_light`). With another choice than Real the output goes to
+//! `mockups/face-<choice>/` unless `--out` says otherwise. The OSD states set their own, and
+//! `--revs-motion` renders Real only.
 //!
 //! `--frames N` sets the warm-up length (default 30 frames at 60 Hz).
 //! `--car ORDINAL` picks the car whose brand logo every logo zone shows, loaded from
@@ -60,7 +69,7 @@ mod osd;
 mod states;
 
 use fh6_clusters::{catalog, registry};
-use fh6_core::{AppConfig, CarDatabase, LimiterStyle, LogoZone};
+use fh6_core::{AppConfig, CarDatabase, FaceLight, LimiterStyle, LogoZone};
 use fh6_gpu::GpuContext;
 use fh6_kit::logo::{BrandId, LogoIndex};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
@@ -93,6 +102,8 @@ struct Args {
     frames: u32,
     out: Option<PathBuf>,
     cluster: Option<String>,
+    /// With `--cluster`: the states only, no motion sequences and no page.
+    stills: bool,
     backdrop: Option<PathBuf>,
     osd: bool,
     osd_state: Option<String>,
@@ -108,6 +119,8 @@ struct Args {
     max_rpm: f32,
     /// The driver's limiter style (`--limiter-style`; default Strobe, the golden one).
     limiter_style: LimiterStyle,
+    /// The driver's Face light (`--face-light`; default Real, the golden one).
+    face_light: FaceLight,
     /// Only the car-aware revs sequence of `--cluster` (`--revs-motion`).
     revs_motion: bool,
 }
@@ -125,6 +138,11 @@ impl Args {
     fn other_limiter_style(&self) -> bool {
         self.limiter_style != LimiterStyle::Strobe
     }
+
+    /// True when `--face-light` asks for another choice than the golden one (Real).
+    fn other_face_light(&self) -> bool {
+        self.face_light != FaceLight::Real
+    }
 }
 
 /// Reads the arguments after the program's name.
@@ -134,6 +152,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
         frames: 30,
         out: None,
         cluster: None,
+        stills: false,
         backdrop: None,
         osd: false,
         osd_state: None,
@@ -145,6 +164,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
         plate_study: None,
         max_rpm: REVIEW_MAX_RPM,
         limiter_style: LimiterStyle::Strobe,
+        face_light: FaceLight::Real,
         revs_motion: false,
     };
     while let Some(a) = it.next() {
@@ -161,6 +181,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
             "--backdrop" => args.backdrop = Some(PathBuf::from(it.next().ok_or("--backdrop needs a value")?)),
             "--osd" => args.osd = true,
             "--no-timing" => args.no_timing = true,
+            "--stills" => args.stills = true,
             "--revs-motion" => args.revs_motion = true,
             "--osd-state" => {
                 args.osd = true;
@@ -186,14 +207,21 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
                 let value = it.next().ok_or("--limiter-style needs strobe, breath or steady")?;
                 args.limiter_style = value.parse().map_err(|e| format!("--limiter-style {value:?}: {e}"))?;
             }
+            "--face-light" => {
+                let value = it.next().ok_or("--face-light needs real, dim or dark")?;
+                args.face_light = value.parse().map_err(|e| format!("--face-light {value:?}: {e}"))?;
+            }
             "-h" | "--help" => {
                 println!(
-                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME] [--frames N] [--out DIR] [--backdrop PNG] [--plate-study FILE] [--car ORDINAL] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--logo-zone Brand|Name|Both] [--no-assets]"
+                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME [--stills]] [--frames N] [--out DIR] [--backdrop PNG] [--plate-study FILE] [--car ORDINAL] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--face-light real|dim|dark] [--logo-zone Brand|Name|Both] [--no-assets]"
                 );
                 std::process::exit(0);
             }
             other => return Err(format!("unknown argument {other:?}").into()),
         }
+    }
+    if args.stills && args.cluster.is_none() {
+        return Err("--stills needs --cluster NAME".into());
     }
     Ok(args)
 }
@@ -241,7 +269,7 @@ fn run() -> Result<()> {
     let args = parse_args(std::env::args().skip(1))?;
     let root = workspace_root();
     let default_out = if args.no_assets { "mockups/no-assets" } else { "mockups" };
-    // Another car's rpm range, or another limiter style, writes beside the review car's renders,
+    // Another car's rpm range, limiter style or Face light writes beside the review car's renders,
     // never over them.
     let out = args.out.clone().unwrap_or_else(|| {
         let mut base = root.join(default_out);
@@ -250,6 +278,9 @@ fn run() -> Result<()> {
         }
         if args.other_limiter_style() {
             base = base.join(format!("limiter-{}", args.limiter_style.name().to_ascii_lowercase()));
+        }
+        if args.other_face_light() {
+            base = base.join(format!("face-{}", args.face_light.name().to_ascii_lowercase()));
         }
         base
     });
@@ -262,6 +293,9 @@ fn run() -> Result<()> {
             args.limiter_style,
             args.limiter_style.label()
         );
+    }
+    if args.other_face_light() {
+        println!("Face light: {} (--face-light)", args.face_light);
     }
     fs::create_dir_all(&out)?;
 
@@ -302,6 +336,7 @@ fn run() -> Result<()> {
         current_camera_index: 3,
         custom_driver_name: DRIVER_NAME.to_string(),
         limiter_style: args.limiter_style,
+        face_light: args.face_light,
         ..Default::default()
     };
     // The whole run draws the OSD states, which need the car database; `--cluster` and `--fit`
@@ -326,6 +361,9 @@ fn run() -> Result<()> {
         if args.other_limiter_style() {
             return Err("--revs-motion renders the Strobe limiter only; leave out --limiter-style".into());
         }
+        if args.other_face_light() {
+            return Err("--revs-motion renders the Real face light only; leave out --face-light".into());
+        }
         return cluster::run_revs(&ctx, &mut kit, &tokens, assets, &out, name, &logo);
     }
     if let Some(name) = args.cluster.as_deref() {
@@ -338,10 +376,12 @@ fn run() -> Result<()> {
             &out,
             name,
             args.frames,
+            args.stills,
             timing,
             &logo,
             args.max_rpm,
             args.limiter_style,
+            args.face_light,
         );
     }
     if let (true, Some(file)) = (args.fit, &args.plate_study) {
@@ -752,6 +792,28 @@ mod tests {
     }
 
     #[test]
+    fn face_light_defaults_to_real_and_takes_each_choice() {
+        let a = args(&[]).expect("no arguments");
+        assert_eq!(a.face_light, FaceLight::Real, "the golden choice");
+        assert!(!a.other_face_light());
+        for (name, light) in [
+            ("real", FaceLight::Real),
+            ("dim", FaceLight::Dim),
+            ("Dark", FaceLight::Dark),
+        ] {
+            let a = args(&["--cluster", "KoenigseggGyro", "--face-light", name]).expect("a choice");
+            assert_eq!(a.face_light, light);
+            assert_eq!(a.other_face_light(), light != FaceLight::Real);
+        }
+        let bad = args(&["--face-light", "off"]).expect_err("never off").to_string();
+        assert!(bad.starts_with("--face-light \"off\": "), "{bad}");
+        assert_eq!(
+            args(&["--face-light"]).expect_err("no value").to_string(),
+            "--face-light needs real, dim or dark"
+        );
+    }
+
+    #[test]
     fn car_takes_an_ordinal_and_names_a_bad_one() {
         assert_eq!(args(&[]).expect("no arguments").car, DEFAULT_CAR);
         assert_eq!(args(&["--car", "0"]).expect("--car 0").car, 0);
@@ -769,6 +831,18 @@ mod tests {
         assert!(a.no_assets);
         assert_eq!(a.cluster.as_deref(), Some("PorscheAnalog"));
         assert!(args(&["--fit", "--no-assets"]).expect("--fit --no-assets").no_assets);
+    }
+
+    #[test]
+    fn stills_need_a_cluster() {
+        assert!(!args(&["--cluster", "LiquidGlass"]).expect("the full set").stills);
+        assert!(
+            args(&["--stills", "--cluster", "LiquidGlass"])
+                .expect("--stills")
+                .stills
+        );
+        let bad = args(&["--stills"]).expect_err("no cluster").to_string();
+        assert_eq!(bad, "--stills needs --cluster NAME");
     }
 
     /// The shipped car database and logo index, and the assets folder.

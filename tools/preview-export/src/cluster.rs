@@ -17,6 +17,8 @@
 //!   limiter hold) as 1:1 envelope crops, for the flash audit and the motion profile;
 //! - `index.html`: the product page of the dash (no script): the cockpit view, the motion sequence
 //!   as a looping reel, every state, the measured badges and the GPU p50/p99.
+//!
+//! With `--stills` only the states are written: no sequences and no page.
 use crate::fit::{background, composite};
 use crate::gallery::Badges;
 use crate::{Result, DT, H, MAX_GLYPH_PASSES, THUMB_FACTOR, W};
@@ -28,7 +30,7 @@ use fh6_clusters::review::{
     HELD_SETTLE_FRAMES, HELD_STATES, RACE_PAGE, REVS_CUT_RPM, REVS_PHASES, REVS_SEQUENCE_FRAMES, SEQUENCE_DT,
     SEQUENCE_FRAMES, STATES, WET_SETTLE_FRAMES,
 };
-use fh6_core::{AppConfig, FitView, LimiterStyle, ScrimFit};
+use fh6_core::{AppConfig, FaceLight, FitView, LimiterStyle, ScrimFit};
 use fh6_gpu::GpuContext;
 use fh6_kit::scrim::{self, PlateLook, Wash};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
@@ -183,10 +185,12 @@ pub fn run(
     out: &Path,
     name: &str,
     frames: u32,
+    stills: bool,
     timing: bool,
     logo: &Logo,
     max_rpm: f32,
     limiter_style: LimiterStyle,
+    face_light: FaceLight,
 ) -> Result<()> {
     let Some(cat) = catalog::find(name) else {
         let mut names = String::new();
@@ -199,13 +203,13 @@ pub fn run(
     let theme = cat.theme.to_string();
     let dir = out.join(&theme);
     fs::create_dir_all(dir.join("_thumbs"))?;
-    fs::create_dir_all(dir.join("sequence"))?;
     let cfg = AppConfig {
         current_camera_index: 3,
         custom_driver_name: crate::DRIVER_NAME.to_string(),
         // The cockpit photo is the reference car's.
         oem_gauge_shapes: fh6_core::Stencil::reference_plate(),
         limiter_style,
+        face_light,
         ..Default::default()
     };
     let palette = Palette::family(tokens, entry.family.key());
@@ -327,6 +331,14 @@ pub fn run(
         }
     }
 
+    if stills {
+        println!(
+            "Cluster stills written to {} (no motion sequences, no page)",
+            dir.display()
+        );
+        return Ok(());
+    }
+
     // The motion sequence, in the first view the cluster is designed for.
     let (seq_view, _) = views(cat).first().copied().unwrap_or((View::Cockpit, ""));
     let layout = Layout::from_config(&cfg, tokens, seq_view, (W, H));
@@ -340,6 +352,7 @@ pub fn run(
         view: seq_view,
         limiter_style: cfg.limiter_style,
     };
+    fs::create_dir_all(dir.join("sequence"))?;
     let mut cluster = sh.build(entry, assets);
     let mut driver = Driver::new();
     let mut gpu_times = Vec::with_capacity(SEQUENCE_FRAMES as usize);
