@@ -2539,6 +2539,28 @@ mod tests {
     }
 
     #[test]
+    fn on_a_dash_without_a_limiter_light_the_help_line_says_so() {
+        // Lead · Design, 2026-12-22: a help line must be true on the dash that is on screen.
+        const NONE: &str = "Nothing flashes on this dash's limiter";
+        let mut cfg = AppConfig {
+            cockpit_hud_style: ClusterTheme::AmgMbuxSupersport,
+            ..AppConfig::default()
+        };
+        let mut edit = EditState::default();
+        let mut line = Line::new();
+        for style in LimiterStyle::ALL {
+            cfg.limiter_style = style;
+            edit.view = View::Cockpit;
+            assert!(help_line(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line));
+            assert_eq!(line.as_str(), NONE, "{style:?}");
+            // The hood view shows another dash.
+            edit.view = View::Hood;
+            assert!(help_line(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line));
+            assert_ne!(line.as_str(), NONE, "{style:?}");
+        }
+    }
+
+    #[test]
     fn the_current_cars_rows_edit_through_the_backend() {
         let mut gt3 = revs::FixedRevs::car("2021 Porsche 911 GT3", 950.0, 9000.0, Some((9000.0, 8900.0)));
         let mut edit = revs_edit(&gt3);

@@ -1537,6 +1537,29 @@ fn the_steady_limiter_style_never_flashes_in_any_dash() {
     assert!(failures.is_empty(), "steady limiter failures:\n{}", failures.join("\n"));
 }
 
+/// The OSD's Limiter light row says so when nothing flashes on a dash's limiter, and reads it from
+/// the dash's catalogue row (`CatalogEntry::limiter_light`). The 2 Hz breath settles which it is:
+/// a limiter light swells, and whatever else moves by itself rests with the reduced-flash flag that
+/// style sets, as the steady gate above shows.
+#[test]
+fn every_dash_says_in_the_catalogue_whether_it_has_a_limiter_light() {
+    let failures = for_each_dash(true, 2, |nk, entry| {
+        let theme = entry.theme;
+        let says = catalog::entry(theme).is_some_and(|row| row.limiter_light);
+        let mut failures = Vec::new();
+        for view in designed_views(entry) {
+            let has = !limiter_changes(nk, entry, view, LimiterStyle::Breath).is_empty();
+            if says != has {
+                failures.push(format!(
+                    "{theme}, {view:?}: its catalogue row says limiter_light: {says}, and the dash on its limiter says {has}"
+                ));
+            }
+        }
+        failures
+    });
+    assert!(failures.is_empty(), "limiter light failures:\n{}", failures.join("\n"));
+}
+
 // --- Warm frames allocate nothing ------------------------------------------------------------
 
 #[test]

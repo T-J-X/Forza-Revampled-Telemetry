@@ -2843,13 +2843,17 @@ mod tests {
             e.revs = revs.view;
             edits.push(e);
         }
-        // The Limiter light's value and help line follow its style.
-        let styles = fh6_core::LimiterStyle::ALL.map(|limiter_style| AppConfig {
+        // The Limiter light's value and help line follow its style, and the help line the dash.
+        let mut configs = vec![AppConfig {
+            cockpit_hud_style: ClusterTheme::AmgMbuxSupersport,
+            ..AppConfig::default()
+        }];
+        configs.extend(fh6_core::LimiterStyle::ALL.map(|limiter_style| AppConfig {
             limiter_style,
             ..AppConfig::default()
-        });
+        }));
         let mut help_line = Line::new();
-        for (cfg, edit) in styles.iter().flat_map(|c| edits.iter().map(move |e| (c, e))) {
+        for (cfg, edit) in configs.iter().flat_map(|c| edits.iter().map(move |e| (c, e))) {
             let ctx = Ctx { cfg, edit, fit: &fit };
             for tab in Tab::ALL {
                 for row in model::rows(tab, ctx).as_slice() {
