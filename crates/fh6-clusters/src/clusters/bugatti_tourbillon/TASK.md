@@ -60,6 +60,13 @@ Done when: Lead · Design says yes, and the hands read at 4.5:1 against the cros
 ### 11. The film's hardware (comes before items 8 and 9)
 Lane: the 3070, a review, TJX.
 The still plate rendered once from the film's own scene (its parts, metal, lights, exposure and view) at twice its size on the screen, without hands, lit stones or anything that changes. Hands, hub, stones and their red light as layers from the same scene in the same metal; the kit draws the hands' shadow by their height; no even outline round anything. Where the recipe has changed since the film (movement, rev ring, right dial, housing colour), the film's version comes back. Highlights at most .35 and p95 at most .20, held by a knee at the top, never by lifting the body. If the shift ring or the heat colour needs the metal ring lit, it is lit as a lamp over the dark ring.
+How (worked out on 2026-12-22; the proof's scripts and layers: `look/tjx_2026-12-22/`):
+- **Scene:** the part builders of recipe `ec65a6fa` (its `build_exploded`, floors in gunmetal) hold all 45 kinds of parts of the film's scene. The film adds: stones as pressed spheres (radius 7.8 and 5.4 px, height 0.62, clear coat, glow 3.2), four soft lamps round the plate, every lamp 2.2 times as far away and as large. Seen straight on without a lens, 3 stops down, as rendered: no grade, no lift.
+- **Layers,** each rendered with everything else present but unseen, so shadows and reflections are right: the still parts below the wheels; the wheels; the bridge with the rev ring, cocks and dark stones; the light of each stone (lit minus dark, added); hands; needles; hub.
+- **Turning parts under still lamps:** a strip of the same part at many angles, the camera turned with it. The code turns the picture and fades between two neighbours, so shape stays sharp and the light stays put. The light swing is an offset of that angle.
+- **Heat colour and rev line:** light added on the metal of the ring and its polished lip; the four steel tabs stand over it.
+- **Shadows of the hands:** two soft ones each, contact and cast, by the hand's height.
+- **With it, from orch-hypercar (20:05):** the gear steady on the limiter in `mod.rs`, `spec.md` and `RESEARCH.md` alike; the three speed digits on the dial's axis (`SPEED_AT.x`); one look at the small labels at the OSD's 70 % size.
 Done when: one sheet shows plate and hands in the cruise position beside `al-0900.png`, both 998 px wide and once at 1:1 of the master; orch-hypercar, Lead · Design and the Project Lead have it; TJX has seen it. Then the code, the goldens and one panel.
 - Done: no
 
