@@ -3,9 +3,10 @@
 //! kit (`fh6_kit::OpticalGlass`, `docs/specs/optics.md`); these assets are what it reflects.
 //!
 //! Order (ComfyUI first, Blender last):
-//! - **Cabin plate (ComfyUI, SDXL + 4x-UltraSharp):** a 4096 × 2048 seamless panorama of a dark
-//!   car cabin at night with a few warm practical lights. It hangs on the cyclorama of the
-//!   studio, so the glass shows it only as faint detail between the lights.
+//! - **Cabin plate (ComfyUI, SDXL):** a 4096 × 2048 seamless panorama of a dark car cabin at
+//!   night with a few warm practical lights, with the grain that SDXL drew ([`own_grain`]). It
+//!   hangs on the cyclorama of the studio, so the glass shows it only as faint detail between
+//!   the lights.
 //! - **Studio environment (Blender):** six 4096 px cube faces from the cluster's position,
 //!   resampled to one octahedral map: the four soft boxes of board R8.1 (key high on the left,
 //!   kick on the right, two weak fills) and the family's horizon ring with its lobe at the key.
@@ -35,6 +36,7 @@ use crate::ctx::Ctx;
 use crate::error::{io_err, tool_err, Result};
 use crate::hero::gate::{self, Level};
 use crate::hero::texture::{self, Recipe};
+use crate::hero::tile::{self, Wrap};
 use crate::img::{self, Img};
 use crate::ledger::fingerprint;
 use crate::procedural::blur;
@@ -60,6 +62,9 @@ const CABIN: Recipe = Recipe {
 };
 /// Width of the cabin plate in px; it is half as tall.
 const PLATE_WIDTH: usize = 4096;
+/// Half-width of the band round its seam that the cabin plate takes from the shared panorama
+/// step, as a share of the width: all that the step paints again (0.08), under the solid part.
+const SEAM_KEPT: f32 = 0.13;
 /// Radiance of the plate's white on the cyclorama: a second, fainter reflection inside the first
 /// one, which makes the cut edges read as thick glass. Well under the key's.
 const PLATE_RADIANCE: f32 = 1.5;
@@ -240,17 +245,19 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let mut master_rows = Vec::new();
 
     // 1. ComfyUI: the cabin plate.
-    let plate_path = texture::make_panorama(&ctx.paths, &CABIN, PLATE_WIDTH, &scratch)?;
+    let drawn = texture::make_panorama(&ctx.paths, &CABIN, PLATE_WIDTH, &scratch)?;
+    let base = scratch.join(format!("{}_base.png", CABIN.name));
+    let plate_path = cabin_plate(&drawn, &base, &scratch)?;
     copy_master(
         masters.as_deref(),
         &plate_path,
         "cabin_plate_master.png",
-        "the ComfyUI cabin panorama on the Blender cyclorama, sRGB",
+        "the ComfyUI cabin panorama on the Blender cyclorama, sRGB: SDXL's picture enlarged, its seam from the 4x upscale",
         &mut master_rows,
     );
     copy_master(
         masters.as_deref(),
-        &scratch.join(format!("{}_base.png", CABIN.name)),
+        &base,
         "cabin_plate_base.png",
         "the picture SDXL drew, before its seam and its upscale (1408 x 704 px, sRGB)",
         &mut master_rows,
@@ -438,7 +445,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     );
     let _ = writeln!(
         md,
-        "| `studio_env.png` | environment, octahedral (z at the viewer in the centre), sRGB, white = radiance 16 | 4096x4096 | {env_kb} KB | blender:liquid_glass::STUDIO via carplay_island (Cycles, 6 faces {FACE_SIZE} px, fov {FACE_FOV_DEG}°, {STUDIO_SAMPLES} samples, seed={BLENDER_SEED}): four soft boxes (key high on the left at radiance {}, kick on the right, two fills); horizon ring 0..{RING_ELEV_DEG}°; cyclorama with the ComfyUI cabin plate (comfyui:carplay_island::CABIN through hero::texture::make_panorama: SDXL base 1.0 + refiner when installed, 1408x704, joined across the wrap, 4x-UltraSharp, {PLATE_WIDTH}x{}, seed={}, prompt=\"{}\") softened by {PLATE_SOFTEN_PX} px, {}% of its colour kept, at radiance {PLATE_RADIANCE}; resampled to octahedral, cleared round the viewer | CreativeML Open RAIL++-M output (SDXL plate); MIT (asset-forge) | what the island, the pane and the dials' sapphire reflect (`OpticalGlass` environment, gain 16) |",
+        "| `studio_env.png` | environment, octahedral (z at the viewer in the centre), sRGB, white = radiance 16 | 4096x4096 | {env_kb} KB | blender:liquid_glass::STUDIO via carplay_island (Cycles, 6 faces {FACE_SIZE} px, fov {FACE_FOV_DEG}°, {STUDIO_SAMPLES} samples, seed={BLENDER_SEED}): four soft boxes (key high on the left at radiance {}, kick on the right, two fills); horizon ring 0..{RING_ELEV_DEG}°; cyclorama with the ComfyUI cabin plate (comfyui:carplay_island::CABIN through hero::texture::make_panorama: SDXL base 1.0 + refiner when installed, 1408x704, joined across the wrap, {PLATE_WIDTH}x{}, 4x-UltraSharp across the seam and a cubic filter elsewhere, seed={}, prompt=\"{}\") softened by {PLATE_SOFTEN_PX} px, {}% of its colour kept, at radiance {PLATE_RADIANCE}; resampled to octahedral, cleared round the viewer | CreativeML Open RAIL++-M output (SDXL plate); MIT (asset-forge) | what the island, the pane and the dials' sapphire reflect (`OpticalGlass` environment, gain 16) |",
         PANELS[0].radiance,
         PLATE_WIDTH / 2,
         CABIN.seed,
@@ -691,6 +698,70 @@ impl Part {
     }
 }
 
+/// The cabin plate: [`own_grain`] of the panorama `drawn` by the shared step and SDXL's first
+/// picture `base`, held to the same tests as every panorama.
+fn cabin_plate(drawn: &Path, base: &Path, scratch: &Path) -> Result<PathBuf> {
+    let base = img::load(base)?.to_channels(3);
+    let plate = own_grain(&base, &img::load(drawn)?.to_channels(3));
+    let mut report = tile::vet(&plate, Wrap::Panorama);
+    report.drift = Some(tile::drift(&base, &plate, SEAM_KEPT, Wrap::Panorama));
+    println!("  cabin_plate.png: {report}");
+    let faults = report.faults();
+    if !faults.is_empty() {
+        return Err(tool_err(
+            "carplay_island",
+            format!("cabin_plate.png: {}", faults.join("; ")),
+        ));
+    }
+    let out = scratch.join("cabin_plate.png");
+    img::save_png(&plate, &out, false, true)?;
+    Ok(out)
+}
+
+/// The panorama `drawn` with the grain that SDXL drew: `base`, enlarged, everywhere but round the
+/// seam, which only `drawn` has joined. The 4x upscaler makes hard ridges of a fine weave, such as
+/// that of the seats.
+fn own_grain(base: &Img, drawn: &Img) -> Img {
+    let own = enlarge(&tile::roll(base, Wrap::Panorama), drawn.w, drawn.h);
+    let seam = tile::seam_mask(drawn.w, drawn.h, SEAM_KEPT, Wrap::Panorama);
+    Img::from_fn(drawn.w, drawn.h, 3, |x, y| {
+        let k = seam.get(x, y, 0);
+        let [r, g, b] = [0, 1, 2].map(|ch| own.get(x, y, ch) * (1.0 - k) + drawn.get(x, y, ch) * k);
+        [r, g, b, 1.0]
+    })
+}
+
+/// A picture that repeats left to right, enlarged to `w` x `h` px by a Catmull-Rom filter.
+fn enlarge(src: &Img, w: usize, h: usize) -> Img {
+    // The source pixel before the centre of pixel `v` of `n`, and the weights of the four round it.
+    let taps = |v: usize, n: usize, from: usize| -> (isize, [f32; 4]) {
+        let at = (v as f32 + 0.5) * from as f32 / n as f32 - 0.5;
+        let t = at - at.floor();
+        let weights = [
+            ((-0.5 * t + 1.0) * t - 0.5) * t,
+            (1.5 * t - 2.5) * t * t + 1.0,
+            ((-1.5 * t + 2.0) * t + 0.5) * t,
+            (0.5 * t - 0.5) * t * t,
+        ];
+        (at.floor() as isize - 1, weights)
+    };
+    let columns: Vec<_> = (0..w).map(|x| taps(x, w, src.w)).collect();
+    let rows: Vec<_> = (0..h).map(|y| taps(y, h, src.h)).collect();
+    Img::from_fn(w, h, src.c, |x, y| {
+        let ((x0, across), (y0, down)) = (columns[x], rows[y]);
+        let mut out = [0.0_f32; 4];
+        for (j, ky) in (0..).zip(down) {
+            let sy = (y0 + j).clamp(0, src.h as isize - 1);
+            for (i, kx) in (0..).zip(across) {
+                for (ch, v) in out.iter_mut().enumerate().take(src.c) {
+                    *v += kx * ky * src.get_wrap(x0 + i, sy, ch);
+                }
+            }
+        }
+        out.map(|v| v.clamp(0.0, 1.0))
+    })
+}
+
 /// The cabin plate as the cyclorama shows it: blurred by [`PLATE_SOFTEN_PX`] in linear light, with
 /// [`PLATE_KEEP_COLOUR`] of its colour. A quarter of the plate's size holds all that is left of it.
 fn cabin_light(plate: &Path, scratch: &Path) -> Result<PathBuf> {
@@ -845,6 +916,33 @@ mod tests {
             assert!(v < LIGHT_WHITE && (k == 0 || v > last + 0.001), "{k}: {v}");
             last = v;
         }
+    }
+
+    #[test]
+    fn the_cabin_plate_keeps_the_grain_sdxl_drew_and_the_joined_seam() {
+        // SDXL drew a fine weave; the upscale is one even grey.
+        let weave = |x: usize, y: usize| if (x / 2 + y / 2) % 2 == 0 { 0.6 } else { 0.3 };
+        let base = Img::from_fn(352, 176, 3, |x, y| [weave(x, y); 4]);
+        let drawn = Img::from_fn(1024, 512, 3, |_, _| [0.9; 4]);
+        let plate = own_grain(&base, &drawn);
+        assert_eq!((plate.w, plate.h), (drawn.w, drawn.h));
+        let rolled = tile::roll(&base, Wrap::Panorama);
+        let (mut apart, mut n) = (0.0_f32, 0.0_f32);
+        for y in 0..plate.h {
+            assert!((plate.get(512, y, 0) - 0.9).abs() < 1e-3, "the seam at {y}");
+            for x in 0..300 {
+                // Bilinear reading of SDXL's own picture at the same place.
+                let at = |v: usize| (v as f32 + 0.5) * 352.0 / 1024.0;
+                apart += (plate.get(x, y, 0) - rolled.sample(at(x), at(y), 0, true)).abs();
+                n += 1.0;
+            }
+            // The two ends are neighbours: no step between them that the weave does not have.
+            assert!(
+                (plate.get(0, y, 0) - plate.get(1023, y, 0)).abs() < 0.2,
+                "the wrap at {y}"
+            );
+        }
+        assert!(apart / n < 0.05, "{} from SDXL's weave", apart / n);
     }
 
     #[test]
