@@ -79,3 +79,8 @@ The merge of `main` at `83503825` left two functions twice in `tools/asset-forge
 
 ### 2026-12-22 · Board v3.7 in code, and the recipe for it
 `bcd7b6db`: the open page's two lines, the lean, "gear" under the gear, the measured gauges, the lit lines that stand still through a bounce (`light_rpm`), and rule F: a car's brand never colours this dash. `c813f7bf`: the recipe makes one still ring in its tent, with the glass's bright line in the same file; the closed page frame and its lights are gone; the landscape runs on between the dials, soft at its ends.
+
+### 2026-12-22 · Look test 2 and plates v4
+Eight finishes of the ring in one Blender launch, beside photos 01 and 02. The one with roughness 0.10 on both faces won: one crisp line at the sides with black outside it, and a brightest 10 degrees 7.9 times the darkest. `ff9c1055` holds it; every check on GitHub is green.
+
+`f0b63eb6`: the four plates, built once with that head's own `asset-forge`. All four are inside the recreation limits. Beside the photos the ring's light follows the car round the dial (at 70 degrees 0.53 of the top, the car 0.56; at 100 degrees 0.14, the car 0.15), and the wall of the glass is as bright as the car's. The landscape is a little lighter than on the board, still far under the 0.20 of the page.
