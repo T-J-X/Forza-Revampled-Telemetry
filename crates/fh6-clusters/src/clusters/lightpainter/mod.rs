@@ -6,7 +6,7 @@
 //! (`program/phases/07-cluster-factory/CLUSTER_PROMPT.md`).
 //!
 //! The dash's own maths stand in their modules with their tests, and reach the build with its
-//! drawing: the road on film (`trail`, `odometer`), the camera (`lens`, `film`) and the rail's
+//! drawing: the road on film (`trail`, `odometer`, `shots`), the camera (`lens`, `film`) and the rail's
 //! scale (`stops`).
 #[cfg(test)]
 mod film;
@@ -14,6 +14,8 @@ mod film;
 mod lens;
 #[cfg(test)]
 mod odometer;
+#[cfg(test)]
+mod shots;
 #[cfg(test)]
 mod stops;
 #[cfg(test)]
