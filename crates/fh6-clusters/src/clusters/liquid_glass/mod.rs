@@ -741,7 +741,7 @@ impl LiquidGlass {
 
     /// Bead brightness and size: 0.35 at idle rising to 1 at the shift point.
     fn bead_level(&self) -> f32 {
-        let k = self.sig.rpm / self.sig.shift_rpm.max(1.0);
+        let k = self.sig.light_rpm() / self.sig.shift_rpm.max(1.0);
         0.35 + 0.65 * if k.is_finite() { k.clamp(0.0, 1.0) } else { 0.0 }
     }
 }
@@ -763,13 +763,15 @@ impl Cluster for LiquidGlass {
         self.palette = *input.palette;
         self.calm = input.reduced_flash;
         // The ribbon follows the rpm through a backlash: a pull moves it on every frame, and the
-        // engine's bounce on the limiter leaves it, and the bead, still. Built mid-race, it
-        // starts at the rpm itself.
+        // engine's bounce on the limiter leaves it, and the bead, still; a bounce deeper than the
+        // backlash leaves them at its peak (`Signals::light_rpm`). Built mid-race, it starts at the
+        // rpm itself.
         let was_rpm = self.rev_rpm;
-        self.rev_rpm = if self.fresh && sig.rpm.is_finite() {
-            sig.rpm
+        let rpm = sig.light_rpm();
+        self.rev_rpm = if self.fresh && rpm.is_finite() {
+            rpm
         } else {
-            backlash(self.rev_rpm, sig.rpm, REV_BAND)
+            backlash(self.rev_rpm, rpm, REV_BAND)
         };
         self.rev_target = Self::rev_fraction(&sig, self.rev_rpm);
         if input.view != self.view {
@@ -1930,5 +1932,6 @@ mod tests {
         let theme = fh6_core::ClusterTheme::LiquidGlass;
         crate::no_gpu::assert_follows_the_limiter_style(theme, LiquidGlass::new, lights);
         crate::no_gpu::assert_holds_through_a_bounce(theme, LiquidGlass::new, lights);
+        crate::no_gpu::assert_rev_light_stays_through_a_bounce(theme, LiquidGlass::new, |d| d.rev.value());
     }
 }

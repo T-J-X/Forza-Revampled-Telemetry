@@ -227,3 +227,27 @@ pub(crate) fn assert_holds_through_a_bounce<C: Cluster>(
         "{theme}: the shift light was seen"
     );
 }
+
+/// A light that shows the revs (a ribbon's head, the outermost lit ring) stays at the peak of an
+/// engine's bounce off its limiter ([`fh6_kit::Signals::light_rpm`]): over the 3, 5 and 8% bounces
+/// and the top gear's its `share` of the scale stands still, and when the driver lifts it goes down
+/// with the revs.
+pub(crate) fn assert_rev_light_stays_through_a_bounce<C: Cluster>(
+    theme: ClusterTheme,
+    make: impl FnOnce(&mut Setup<'_>) -> C,
+    share: impl Fn(&C) -> f32,
+) {
+    let mut seen = Vec::new();
+    drive_bounce(theme, make, LimiterStyle::Strobe, |_, dash, _| seen.push(share(dash)));
+    // The first 15 frames on each limiter are the climb to it.
+    for held in [&seen[27..102], &seen[165..180]] {
+        let low = held.iter().copied().fold(f32::MAX, f32::min);
+        let high = held.iter().copied().fold(f32::MIN, f32::max);
+        assert!(high - low <= 0.005, "{theme}: the light moves from {low} to {high}");
+    }
+    assert!(
+        seen[137] < seen[101] - 0.2,
+        "{theme}: the light stays up at {} after the lift",
+        seen[137]
+    );
+}

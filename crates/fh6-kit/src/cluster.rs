@@ -234,8 +234,12 @@ pub struct Signals {
     /// the latch's band leaves the limiter state several times a second, and any large part that
     /// followed `on_limiter` would flash with it (RL13). So the strobing piece keys on
     /// `on_limiter`, and everything else that changes on the limiter keys on this. It implies the
-    /// shift look, as the limiter state does.
+    /// shift look, as the limiter state does. Revs more than a bounce under the limiter
+    /// ([`BOUNCE_DEPTH`]) end it at once.
     pub limiter_held: bool,
+    /// The highest rpm since the limiter look began, in this gear; 0 while it does not hold. Read
+    /// it through [`Signals::light_rpm`].
+    pub limiter_peak_rpm: f32,
     /// Where [`Signals::shift_rpm`] comes from this frame: the car's profile, the global OSD
     /// shift point, the learned table, the known limiter alone, or today's fallback (car-aware revs,
     /// rev-limiter spec 5.5; [`fh6_core::shift_learn`]).
@@ -296,18 +300,31 @@ impl Signals {
     }
 
     /// Whether the shift look stays on although the revs dipped under the shift point: the engine
-    /// bounces off its limiter ([`Signals::limiter_held`]) and the revs are still within a bounce
-    /// ([`BOUNCE_DEPTH`]) of it. Without this a shift strip would drop to its build-up colours and
-    /// back several times a second. A driver who lifts gets the normal release a moment later.
-    /// Never with [`Signals::no_shift_cue`].
+    /// bounces off its limiter ([`Signals::limiter_held`]). Without this a shift strip would drop
+    /// to its build-up colours and back several times a second. Never with
+    /// [`Signals::no_shift_cue`].
     #[must_use]
     pub fn shift_look_holds(&self) -> bool {
-        self.limiter_held && !self.no_shift_cue && self.rpm >= (1.0 - BOUNCE_DEPTH) * self.limiter_rpm
+        self.limiter_held && !self.no_shift_cue
+    }
+
+    /// The revs as **light** shows them: the head of a ribbon, the outermost lit ring. They are
+    /// [`Signals::rpm`], and while the limiter look holds the highest point the engine reached
+    /// there, so the light does not jump back and forth with the bounce. Figures and hard
+    /// pointers show [`Signals::rpm`] itself.
+    #[must_use]
+    pub fn light_rpm(&self) -> f32 {
+        if self.limiter_held {
+            self.rpm.max(self.limiter_peak_rpm)
+        } else {
+            self.rpm
+        }
     }
 }
 
 /// How far under its limiter a bouncing engine's revs still count as the bounce, as a share of the
 /// limiter: the deepest bounce the review runs is 8% (`fh6_clusters::review::REVS_BOUNCE_PHASES`).
+/// Lower revs are a lift, and everything [`Signals::limiter_held`] holds ends on that frame.
 pub const BOUNCE_DEPTH: f32 = 0.10;
 
 /// The limiter state comes on at this fraction of [`Signals::limiter_rpm`] (the shared fallback
@@ -434,6 +451,7 @@ pub struct SignalSmoother {
     last_rpm: Option<f32>,
     limiter: LimiterLatch,
     limiter_hold: LimiterHold,
+    limiter_peak: f32,
     /// The car revs in use (taken on a gear or car change, or under the first stage).
     held_revs: Option<CarRevs>,
     last_gear: Option<Gear>,
@@ -458,6 +476,7 @@ impl SignalSmoother {
             last_rpm: None,
             limiter: LimiterLatch::default(),
             limiter_hold: LimiterHold::default(),
+            limiter_peak: 0.0,
             held_revs: None,
             last_gear: None,
             last_shift_rpm: 0.0,
@@ -510,9 +529,15 @@ impl SignalSmoother {
             no_shift_cue,
         } = rev_thresholds(&revs, gear, data.engine_max_rpm, osd_pct, tokens.rev_stages.shift_pct);
         let on_limiter = self.limiter.update(rpm, limiter_rpm);
-        // Under the first stage no bounce is left to bridge: a rewind, a restart or a long lift.
-        let below_stages = rpm < finite_or(tokens.rev_stages.stage1, 0.75) * shift_rpm;
-        let limiter_held = self.limiter_hold.update(on_limiter, shifted || below_stages, dt);
+        // Deeper than a bounce there is none left to bridge: the driver lifts, a rewind, a restart.
+        let lifted = rpm < (1.0 - BOUNCE_DEPTH) * limiter_rpm;
+        let limiter_held = self.limiter_hold.update(on_limiter, shifted || lifted, dt);
+        // After a gear change made on the limiter the revs fall: no peak to keep.
+        self.limiter_peak = if limiter_held && !self.limiter_hold.falling {
+            self.limiter_peak.max(rpm)
+        } else {
+            0.0
+        };
         self.last_shift_rpm = shift_rpm;
         Signals {
             race_on: data.is_race_on == 1,
@@ -532,6 +557,7 @@ impl SignalSmoother {
             limiter_rpm,
             on_limiter,
             limiter_held,
+            limiter_peak_rpm: self.limiter_peak,
             shift_source,
             top_gear,
             no_shift_cue,
@@ -1005,8 +1031,8 @@ mod tests {
         for hz in [60.0_f32, 120.0, 144.0] {
             let mut s = SignalSmoother::new();
             assert_eq!(limiter_frames(&mut s, 4, &[8690.0], hz), [(true, true)]);
-            // A lift that stays over the first stage.
-            let after = limiter_frames(&mut s, 4, &vec![7800.0; hz as usize], hz);
+            // A lift that stays within a bounce of the limiter.
+            let after = limiter_frames(&mut s, 4, &vec![7900.0; hz as usize], hz);
             assert!(after.iter().all(|f| !f.0));
             let held = after.iter().take_while(|f| f.1).count() as f32 / hz;
             assert!((held - LIMITER_HOLD_S).abs() <= 2.0 / hz, "{hz} Hz: held {held} s");
@@ -1036,16 +1062,40 @@ mod tests {
         assert!(!Signals::default().limiter_light_on(LimiterStyle::Steady));
     }
 
+    /// One 60 Hz frame at `rpm` in `gear`, on a car with its limiter at 8,700.
+    fn at(s: &mut SignalSmoother, gear: u8, rpm: f32) -> Signals {
+        let data = FH6TelemetryData {
+            gear,
+            ..packet(rpm, 8700.0)
+        };
+        s.update(&data, &AppConfig::default(), &Tokens::default(), 1.0 / 60.0)
+    }
+
+    #[test]
+    fn light_that_shows_the_revs_stays_at_the_peak_of_a_bounce() {
+        let mut s = SignalSmoother::new();
+        // Under the limiter the light shows the revs as they are.
+        assert_eq!(at(&mut s, 4, 8000.0).light_rpm(), 8000.0);
+        let mut peak = 0.0_f32;
+        for i in 0..60 {
+            let cut = (i as f32 / 60.0 * 8.0).fract() >= 0.4;
+            let rpm = if cut { 8000.0 } else { 8600.0 + i as f32 };
+            let sig = at(&mut s, 4, rpm);
+            peak = peak.max(rpm);
+            assert_eq!((sig.rpm, sig.light_rpm()), (rpm, peak), "frame {i}");
+        }
+        // Lifting: the light goes with the revs on the frame that ends the look.
+        let sig = at(&mut s, 4, 7700.0);
+        assert_eq!((sig.limiter_held, sig.light_rpm()), (false, 7700.0));
+        // A gear change made on the limiter: the light falls with the revs, although the limiter
+        // state is still on for a moment.
+        at(&mut s, 4, 8690.0);
+        let sig = at(&mut s, 5, 8600.0);
+        assert_eq!((sig.limiter_held, sig.light_rpm()), (true, 8600.0));
+    }
+
     #[test]
     fn the_shift_look_stays_through_a_bounce_and_goes_when_the_driver_lifts() {
-        let (t, cfg) = (Tokens::default(), AppConfig::default());
-        let at = |s: &mut SignalSmoother, gear: u8, rpm: f32| {
-            let data = FH6TelemetryData {
-                gear,
-                ..packet(rpm, 8700.0)
-            };
-            s.update(&data, &cfg, &t, 1.0 / 60.0)
-        };
         let mut s = SignalSmoother::new();
         // Under the limiter nothing holds, past the shift point or not.
         assert!(!at(&mut s, 4, 8000.0).shift_look_holds());
@@ -1056,7 +1106,7 @@ mod tests {
         }
         // Lifting: the revs fall through the bounce's depth, long before the half second is over.
         let sig = at(&mut s, 4, 0.89 * 8700.0);
-        assert!(sig.limiter_held && !sig.shift_look_holds());
+        assert!(!sig.limiter_held && !sig.shift_look_holds());
         // No gear left to shift to: the limiter look holds, the shift look never shows.
         let top = Signals {
             no_shift_cue: true,
@@ -1086,11 +1136,14 @@ mod tests {
     }
 
     #[test]
-    fn the_limiter_look_ends_under_the_first_stage() {
-        // A rewind or a restart from the limiter: no limiter look at 3,000 rpm.
-        let mut s = SignalSmoother::new();
-        limiter_frames(&mut s, 4, &[8690.0; 20], 60.0);
-        assert_eq!(limiter_frames(&mut s, 4, &[3000.0], 60.0), [(false, false)]);
+    fn the_limiter_look_ends_on_the_frame_the_revs_leave_the_bounce() {
+        // 9.5% under the limiter is still a bounce; 10.5% is a lift, and 3,000 rpm a rewind or a
+        // restart from the limiter.
+        for (rpm, held) in [(0.905 * 8700.0, true), (0.895 * 8700.0, false), (3000.0, false)] {
+            let mut s = SignalSmoother::new();
+            limiter_frames(&mut s, 4, &[8690.0; 20], 60.0);
+            assert_eq!(limiter_frames(&mut s, 4, &[rpm], 60.0), [(false, held)], "{rpm}");
+        }
     }
 
     #[test]

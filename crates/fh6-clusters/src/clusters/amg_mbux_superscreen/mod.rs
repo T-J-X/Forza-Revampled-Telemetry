@@ -528,8 +528,10 @@ impl Cluster for AmgMbuxSuperscreen {
         self.reduced_flash = input.reduced_flash;
         self.housing = housing::shown(input.config, ClusterTheme::AmgMbuxSuperscreen);
 
-        // The rings: rpm through a backlash, then the ribbon spring with feed-forward.
-        let rpm = s.rpm.max(0.0);
+        // The rings: rpm through a backlash, then the ribbon spring with feed-forward. While the
+        // engine bounces off its limiter they stay at its peak (`Signals::light_rpm`).
+        let rpm = s.light_rpm().max(0.0);
+        let rate = if rpm > s.rpm { 0.0 } else { s.rpm_rate };
         if rpm > self.rev + REV_BAND * 0.5 {
             self.rev = rpm - REV_BAND * 0.5;
         } else if rpm < self.rev - REV_BAND * 0.5 {
@@ -548,10 +550,7 @@ impl Cluster for AmgMbuxSuperscreen {
         if resume {
             self.fill.reset(target);
         }
-        let fill = self
-            .fill
-            .update_tracking(target, s.rpm_rate / max_rpm, dt)
-            .clamp(0.0, 1.0);
+        let fill = self.fill.update_tracking(target, rate / max_rpm, dt).clamp(0.0, 1.0);
 
         // The shift point: the rings turn pale, the crescents' inner edges and the gear's strip
         // light, steady (RL5), released 120 rpm under it (RL10); never in the top gear (RL17). The

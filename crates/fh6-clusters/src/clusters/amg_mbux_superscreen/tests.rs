@@ -228,7 +228,14 @@ fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
     };
     let theme = fh6_core::ClusterTheme::AmgMbuxSuperscreen;
     crate::no_gpu::assert_follows_the_limiter_style(theme, AmgMbuxSuperscreen::new, lights);
-    crate::no_gpu::assert_holds_through_a_bounce(theme, AmgMbuxSuperscreen::new, lights);
+    // The shift light: the pale rings, the crescents' edges and the strip, all on one switch.
+    let with_shift = |dash: &AmgMbuxSuperscreen, pal: &Palette| -> Vec<Option<Color>> {
+        let mut all = lights(dash, pal);
+        all.push(dash.drive.pale().then_some(pal.roles.ink));
+        all
+    };
+    crate::no_gpu::assert_holds_through_a_bounce(theme, AmgMbuxSuperscreen::new, with_shift);
+    crate::no_gpu::assert_rev_light_stays_through_a_bounce(theme, AmgMbuxSuperscreen::new, |d| d.drive.fill);
 }
 
 /// The shift look, the lines that strobe, the road's reach and the first pale ring on each frame of
