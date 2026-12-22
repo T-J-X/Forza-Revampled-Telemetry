@@ -617,15 +617,19 @@ fn halve(master: &Path) -> Result<Img> {
     ))
 }
 
-/// Bends every pixel brighter than `knee` towards `cap` (relative luminance). One factor for the
-/// three channels, so the metal keeps its hue.
+/// Bends every pixel brighter than `knee` towards `cap` (relative luminance). One factor on the
+/// linear light of the three channels, so the metal keeps its hue. Darker pixels stay as they are.
 fn knee(src: &Img, knee: f32, cap: f32) -> Img {
     Img::from_fn(src.w, src.h, 4, |x, y| {
         let px = [src.get(x, y, 0), src.get(x, y, 1), src.get(x, y, 2)];
         let a = if src.c >= 4 { src.get(x, y, 3) } else { 1.0 };
         let l = img::luma(px[0], px[1], px[2]);
-        let k = if l > knee { knee_curve(l, knee, cap) / l } else { 1.0 };
-        [px[0] * k, px[1] * k, px[2] * k, a]
+        if l <= knee {
+            return [px[0], px[1], px[2], a];
+        }
+        let k = knee_curve(l, knee, cap) / l;
+        let [r, g, b] = px.map(|v| img::srgb_encode(img::srgb_decode(v) * k));
+        [r, g, b, a]
     })
 }
 
@@ -836,17 +840,18 @@ mod tests {
         }
         let bright = Img::from_fn(2, 1, 4, |x, _| {
             if x == 0 {
-                [2.0, 1.8, 1.6, 1.0]
+                [1.0, 0.92, 0.84, 1.0]
             } else {
                 [0.2, 0.2, 0.2, 0.5]
             }
         });
         let out = knee(&bright, KNEE, CAP);
         assert!(img::luma(out.get(0, 0, 0), out.get(0, 0, 1), out.get(0, 0, 2)) <= CAP + 1e-4);
-        assert!(
-            (out.get(0, 0, 0) / out.get(0, 0, 2) - 2.0 / 1.6).abs() < 1e-3,
-            "the hue holds"
-        );
+        let light = |m: &Img, ch: usize| img::srgb_decode(m.get(0, 0, ch));
+        for ch in 0..2 {
+            let ratio = |m: &Img| light(m, ch) / light(m, 2);
+            assert!((ratio(&out) - ratio(&bright)).abs() < 1e-3, "the hue holds");
+        }
         assert!((out.get(1, 0, 0) - 0.2).abs() < 1e-6 && (out.get(1, 0, 3) - 0.5).abs() < 1e-6);
     }
 

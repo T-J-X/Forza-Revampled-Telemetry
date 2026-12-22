@@ -8,12 +8,16 @@
 //! `scale`, `revs`, `motion` and `readouts` hold the dash's finished logic. Until the dash draws
 //! with them they are compiled for their tests only.
 #[cfg(test)]
+#[allow(dead_code, reason = "the dash does not draw with it yet")]
 mod motion;
 #[cfg(test)]
+#[allow(dead_code, reason = "the dash does not draw with it yet")]
 mod readouts;
 #[cfg(test)]
+#[allow(dead_code, reason = "the dash does not draw with it yet")]
 mod revs;
 #[cfg(test)]
+#[allow(dead_code, reason = "the dash does not draw with it yet")]
 mod scale;
 
 use crate::common::scaffold::Scaffold;
