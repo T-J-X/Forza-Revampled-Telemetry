@@ -4,14 +4,16 @@ Thread `Build PaganiHorologerie dash`, branch `claude/laughing-goldwasser-e3ac26
 
 ## State
 
-| Item | State on 2026-12-16 |
+| Item | State on 2026-12-22 |
 |---|---|
-| Board | v3 (R0 PASS, Lead · Design, `D:\FH6\dashes\pagani_horologerie\boards\v3_review_orch-reviewers\FINDINGS.md`), v3.1 (OIL becomes TORQUE, the mode label is removed), v3.2 (RL13 (c)), v3.3 and v3.4 (the R1 fixes; IDs in `README.md`), v3.5 (Lead · Design R3 and gate round 2) |
-| Board order | Stated plainly (gate round 2, R8): board v3.4 was drawn **after** the R1 code. Its file times show the code's renders first; the board recorded what the code already did, so the R1 round did not follow "board first". Board v3.5 was drawn and posted (P1, 08:08 UTC) before any of this round's code or plate v6. |
-| Plate | v3 BACK; v4.2 (`7a9593c0`) PASS at Tools · Asset check (Check 2) and Lead · Design's stage-4 look (`plates_v42_stage4_review_orch-reviewers\FINDINGS.md`); v4.3 BACK (Check 3: the disc's grooves crossed the porthole with a hard chord); **v5.1** (`b17d3a80`) PASS at Tools · Asset check (Check 4, 2026-12-16: the porthole bored through the face and cone, a flat dark floor at face level, a polished ring with a key-side shadow; plate static 0.061, max 0.197), in at `d63b679b`. The floor is a flat dark fill: its bead grain is under one 8-bit code, so no bead-blast texture is claimed |
-| Sprites | v5.2 (`cdf3c1f0`) PASS at Tools · Asset check (Check 5): the hub as its own sprite, a blade-only needle, the ring-lit crown wheel |
-| Code | first build on plate v4.2 (`67fa1333`, `4a0bd4fb`); RL13 option (c) (`fdf982dd`); plate v5.1 and the sweep fix (`d63b679b`); the R1 fixes (`68e9eb50` and this head) |
-| Goldens | 4, on WSL lavapipe on the R1-fix build (2026-12-16): written twice (byte-identical), checked twice; they replace the v5.1 set of `182a5b4d` |
+| Order | The hold of 2026-12-16 ended on 2026-12-22 with the film-bar order: compare every plate with the seven film stills and with photos of the real thing |
+| Board | **v4.1** (Penpot page 07, rows y 40600 and 43000): v4.0, R0 PASS by Lead · Design (2026-12-22, `boards\v4.0_review_orch-reviewers\FINDINGS.md`) and yes from orch-hypercar on the same terms, with the dials corrected by fits on photos of real cars (`RESEARCH.md`, "Measured on real cars"). Both were told; the photo wins over the earlier answer (mailbox, 2026-12-22 09:33) |
+| Plate | v6.1 was BACK at Tools · Asset check (Check 6) and at Lead · Design's stage 4, on the silver centre. **v7** replaces the plate and every sprite: one modelled assembly (`tools/asset-forge/src/recipes/pagani_horologerie/shape.rs`) from the measurements, in the light aluminium of the R0. It waits for the local GPU lane; the ComfyUI milling macro waits for the tile fix (PR 194) to reach `main` |
+| Code | follows board v4.1; it draws on plate v7's sizes, so `every_ledger_file_exists_at_its_size` stays red until v7 is rendered |
+| Goldens | those of 2026-12-16 are stale; new ones after plate v7 passes |
+| Checks | GitHub runs the Windows half of rule 16 step 3 on every push. Run 51035858268 on `7eb8089b`: tools, lint, forge and test-rest green; test-dashes red on that ledger test and on a gear-ratio test since fixed |
+
+Older plates, for the record: v3 BACK; v4.2 (`7a9593c0`) PASS; v4.3 BACK; v5.1 (`b17d3a80`) PASS; sprites v5.2 (`cdf3c1f0`) PASS. Board v3.4 was drawn **after** the R1 code (gate round 2, R8); every board since came first.
 
 ## Exit criteria
 
@@ -19,17 +21,17 @@ The Done rule of `CATALOG.md` on `origin/main`; `CLUSTER_PROMPT.md` "Exit criter
 
 ## What was built
 
-- `geom.rs`: the zone table from board v3 (`gen4.mjs`), in board px with the plate origin `(-720, -320)` from the anchor; tests check it against `*.layers.json` and the envelope.
-- `scale.rs`: the 270° rev scale from −135°, ending one step above the live limiter (RL15, RL16); the speed scale (0–360 km/h step 40, 0–240 mph step 30); the live red zone.
-- `stages.rs`: the four rev stages on Signals (rest, build-up from 0.85 × shift, steady shift, strobing limiter), the ring's level, the drum lip, the hub lamp and the board v3.1 look per stage (`Look`, `Hue`).
-- `drum.rs`: the gear drum (R, N, 1–10), rolling one place on a change.
-- `porthole.rs`: the porthole wheels geared 28:30 (tach) and 48:30 (speed), still when the needle is still, fading before they alias.
-- `readout.rs`: the six screen figures (BOOST, TORQUE, POWER; FUEL, TYRES, TRIP) in both unit systems, refreshed four times a second; TYRES and TRIP become LAT G and LONG G when the game sends neither, and a figure too wide for its column shrinks (board v3.3).
-- `needles.rs`: the needle springs with feed-forward and the first-race-start sweep (350 ms up, 300 ms down), run only on an observed `race_on` false → true after launch: a dash built while racing (a rebuild, the OSD, a review still) takes the car as it is, as RetroCyber's boot and PorscheAnalog's panel finding 1.
-- `hardware.rs`: the plate and the needle, crown-wheel and bridge sprites, three keys each, loaded once and cross-faded by the virtual light; a test checks every ledger file's PNG size.
-- `draw.rs`: the plate (or the procedural plate), the screen (drum, lip and six figures), the tach (red zone from the live shift, the chapter-ring fill, ticks and numerals per car, the porthole, the needle and the hub lamp), the speedometer, and the logo zone (the car's brand or the custom name). A crown wheel that spins too fast for its teeth blurs round its own axis from a smoothed speed ([`porthole::teeth`], [`porthole::spread`]).
-- `docs/TELEMETRY_USAGE_MATRIX.md`: the row reads `rpm`, `max_rpm`, `gear`, `speed`, `g_lat`, `g_long`, `power`, `boost`, `tyre_temp`, `fuel`, `race_progress` (dash_gates G2/G3).
-- Still open: the `config.extra` options (bezel and dial-centre finish, porthole), the knurl specular cap (v4.3 bakes the cap), the product page review.
+- `geom.rs`: the zone table of board v4.1 (`gen51.mjs`), in px round the cockpit anchor; tests check it against the envelope and the plate's own shapes.
+- `scale.rs`: both dials sweep 270° from −135°, as fitted on the car. Revs per car (RL15, RL16): one step above the live limiter, red from the live shift rpm. Speed: the car's print, 0, 20, then every 30 to 350, and 370 km/h; in mph 0, 20, then every 30 to 230. Numerals keep clear of the two pins and the porthole's plate as on the car.
+- `numerals.rs`: the car's slim stencil numerals as strokes. The driver's own font replaces them when one is picked.
+- `needles.rs`: both hands on the `needle` spring, never past the data. The rev hand rests on its peak while the engine bounces at the limiter and takes no lead for 0.15 s after a gear change. The start-up sweep (350 ms up, 300 ms down) runs only on an observed `race_on` edge after launch.
+- `stages.rs`: the rev stages on Signals (rest, build-up from 0.85 × shift, steady shift, limiter) and what each lights: the band on the tach's bevel, the gear's two bowed lines, the hub lamp. Only the band's 31 px tip strobes. No cue in top gear or on an EV (RL17).
+- `drum.rs`: the gear on its drum (R, N, 1 to 10), rolling one place on a change, the new gear readable from its first frame.
+- `porthole.rs`: the wheels geared to their hands, 28:30 (tach) and 48:30 (speed); still when the hand is still, blurred round their axis before the teeth alias.
+- `readout.rs`: the speed (held by 0.6), boost and fuel bars, TORQUE and POWER, TYRES and TRIP in both unit systems; LAT G and LONG G when the game sends no tyre or trip data. A figure too wide for its column shrinks.
+- `hardware.rs`: the plate and the hand, hub, wheel and bearing sprites, loaded once and mixed by the light's angle: three keys for the plate, eight for the hand, so its light stays put while it turns. A test checks every ledger file's PNG size.
+- `draw.rs`: the drawing order: plate, screen, tach, speedometer. Live shadows lie under each hand, away from the light. Without assets it draws a plain plate.
+- `docs/TELEMETRY_USAGE_MATRIX.md`: the row reads what `dash_gates` G2 and G3 check.
 
 ## Verification output
 

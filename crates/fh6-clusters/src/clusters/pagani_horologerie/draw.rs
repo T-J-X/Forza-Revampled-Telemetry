@@ -109,9 +109,9 @@ const FALLBACK_PRINT: f32 = 0.012;
 /// The fonts the dash uses.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Faces {
-    /// The gear, the speed and the strip (Saira Condensed 700).
+    /// The gear, the speed, the strip and the rows' figures (Saira Condensed 700).
     pub bold: FontId,
-    /// Dial numerals and the rows' figures (Saira Condensed 600, slim and narrow as the car's).
+    /// The rows' units (Saira Condensed 600), and the dials' numerals when the driver picks a font.
     pub figure: FontId,
     /// The rows' labels (Titillium Web 700).
     pub label: FontId,
@@ -611,17 +611,18 @@ impl PaganiHorologerie {
                 } else {
                     ROW_UNIT_CAP
                 };
-                let style = |size: f32| {
-                    TextStyle::new(self.faces.figure, size)
+                let style = |face: FontId, size: f32| {
+                    TextStyle::new(face, size)
                         .paint(Color::rgb_u32(colour))
                         .align(Align::Left, VAlign::Baseline)
                 };
+                let (big, slim) = (self.faces.bold, self.faces.figure);
                 // A figure too wide for its column shrinks to fit, so it never reaches the gear's line.
-                let whole = p.measure(fig.as_str(), &style(ROW_CAP)).width
+                let whole = p.measure(fig.as_str(), &style(big, ROW_CAP)).width
                     + ROW_UNIT_GAP
-                    + p.measure(unit, &style(unit_cap)).width;
+                    + p.measure(unit, &style(slim, unit_cap)).width;
                 let k = fit_scale(whole, geom::ROW_ROOM);
-                let (value, small) = (style(ROW_CAP * k), style(unit_cap * k));
+                let (value, small) = (style(big, ROW_CAP * k), style(slim, unit_cap * k));
                 let fig_w = p.measure(fig.as_str(), &value).width + ROW_UNIT_GAP;
                 let left = match align {
                     Align::Right => x - fig_w - p.measure(unit, &small).width,

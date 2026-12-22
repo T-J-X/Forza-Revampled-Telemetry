@@ -1,6 +1,6 @@
 # PaganiHorologerie: research note
 
-> **Read the section "Step 1 completed ahead" first.** Its corrections (the rev scale at 40° per 1,000 from −150°, numerals 0 to 7, the speed scale 0, 20, then every 30 to 380, rev counter left and speed right, the gear drum in place of a date window) replace the older text in sections 1 to 9.
+> **Read "Measured on real cars (build thread, 2026-12-22)" near the end first: it wins over everything above it.** The section "Step 1 completed ahead" comes second (dial sides, the gear drum in place of a date window, the console gauges); its angles and scales are superseded. Both replace the older text in sections 1 to 9.
 
 Build #34, catalog row 8, category Hypercar, Target `recreation`, family Classic Analog, view cockpit only. Pre-researched 2026-11-28 by the thread 'Research the upcoming dashes ahead' before this dash's own thread started. The dash thread checks every point at step 1 and extends it. Facts, maths and ideas only: the layout is designed on the Penpot board after LIBRARY DONE.
 
@@ -342,3 +342,86 @@ Board v3 (orch-hypercar, R0 PASS by Lead · Design on 2026-12-15) and v3.1 (orch
 | Each needle carries a lit cream-white core (#F6F0E2, 7.2 px at the root to 3.2 px at the tip, to 144.5 px) drawn by the kit over the Blender blade (board v3.5) | Gate round 2 DGM1, OOP5 and V10: the 3.5 to 4 px blade (peak Y 0.47) faded at the blur gate before the screen figures and was out-lit by the static print (Y 0.74); the core (Y 0.86) leads both. The Utopia's pointers are white |
 | The binnacle grows a filleted lobe below the left dial that carries the LIFTER button, engraved "LIFTER" (plate v6, R3 ruling 4) | ref_01: the button sits on the binnacle; on plate v5.1 its boss hung over the outline onto black (AHP12, 02_lifter_3x.png) |
 | The base-hue budget is not met: the tokens' `colorRoles.budget.baseHueMinPctOfLit` asks for 80%; the product page shows 0% in every state (V12) | The recreation's lit ink is the Utopia's own: white or cream dial print and cyan and yellow screen figures (ref_01, ref_02). Red is used only for the red zone and the limiter; the colour-vision views read the stages by the lip's and tip's position |
+
+## Measured on real cars (build thread, 2026-12-22)
+
+This section wins over every older text above it. The film-bar order of 2026-12-22 sent the thread back to the car. The older readings came straight off slanted photos, where an angle can be 15° out; here each dial was fitted in perspective.
+
+### Photos
+
+Opened in the PC browser and measured there. Crops stay on the FH6 drive (`D:\FH6\dashes\pagani_horologerie\references\views_2026-12-22\`, links in `references\SOURCES.md`), never in git.
+
+| Views | Car | What it settles | Source |
+|---|---|---|---|
+| A1 to A10 | Roadster, driver's view, daylight, light aluminium | the whole binnacle nearly head-on: outline, brow, warning windows, lines, dials, both buttons | [photo](https://www.thedrive.com/wp-content/uploads/2026/08/pagani-utopia-roadster-test-jerry-perez-36.jpeg), [The Drive, J. Perez, 2026](https://www.thedrive.com/car-reviews/pagani-utopia-roadster-review) |
+| B1, B2 | the same car from the passenger's side | how far the collars, the screen and the windows stand up or sink | photo 34 of the same review |
+| C1 to C4 | Coupe, door open, 3,840 px | the porthole's plate and wheel, the hand's loop, two lit warning lights | [photo](https://images.evo.co.uk/evo/2025/03%20March/Pagani%20Utopia%20drive%20final-8.jpg), [evo, 2025](https://www.evo.co.uk/pagani/utopia/207610/pagani-utopia-2025-review-ps22m-huayra-successor-nails-the-hypercar-formula) |
+| D1, D2 | Coupe on the road in SPORT | the live screen: figures, bars, the gear between two light lines | photo 4 of the same review |
+| F1 | a customer's coupe | the dark binnacle finish | [duPont Registry](https://news.dupontregistry.com/blogs/reviews/first-drive-review-the-2024-pagani-utopia) |
+| G1 to G3 | Coupe, chassis 12, at night | the sharpest dial: ticks, numerals, pins, hand | [RM Sotheby's, 2025](https://rmsothebys.com/auctions/id25/lots/r0036-2024-pagani-utopia) |
+
+### The dials
+
+A plane-to-picture fit (8 parameters) on the inner ends of the ticks, or on the numerals' middles where no tick is sharp. The two pins on the print are the level line.
+
+| Dial | Photo | Points | Residual (rms) | Result |
+|---|---|---|---|---|
+| Speedometer | G (close-up) | 21 ticks | 1.24 px of 1,920 | 0 to 370 km/h = 270.4°, zero at −135.2° from 12, pins at ±90.4° |
+| Speedometer | A3 | numerals | 2.6 px at 4.5x | 273° through the numerals (the end ones stand outside their ticks); pins at −90.2° and +91.2° |
+| Rev counter | RM interior photo | 16 ticks, 3.5 to 7.0 | 0.18 px | 38.57° per 1,000 rpm = 270° for 0 to 7,000 |
+| Rev counter | G, out of focus behind the screen | 16 ticks, 0 to 3.75 | 1.4 px | agrees with 270° |
+
+| Part | On the car | On the dash |
+|---|---|---|
+| Sweep | 270°, half past seven to half past four, both dials | the same |
+| Km/h print | 0, 20, 50, 80, 110, 140, 170, 200, 230, 260, 290, 320, 350, 370; a tick every 10 | the same |
+| Rev print | 0 to 7, a tick every 250; the 7 and the last ticks red | per car (RL15, RL16): one step above the live limiter; red from the live shift rpm once the shift is due |
+| Ticks | one inner end for all; the numbered ones reach further out | inner 140.4 px, outer 150.2 and 154 px |
+| Numerals | a slim upright stencil face, cap 23 to 26 px at our size, stroke 0.09 of the cap; between the ticks and the silver centre | the same forms drawn as strokes; cap 29 px (revs) and 25 px (speed), stroke 0.115 |
+| Numerals beside a pin | 50, 80, 290 and 320 stand 11.4° to 12.1° off the pins, their ticks 8.5° to 13.4° | within 14° of a pin a numeral stands 11.8° off it |
+| End numerals | the 7 about 5° inside its tick, clear of the porthole's plate; the 370 about 3° outside | the same |
+| Pins | one at 9 and one at 3 o'clock on the print, dark hexagon sockets | r 116.4 px, 6.5 px |
+| Hand | two bars with an open slot, a slim neck, a white baton 6 px wide on the print, a looped counterweight | the same, the baton 7 px |
+| Silver centre | flat spun plate, a turned step, a polished bevel, two socket screws; 0.51 of the lip | the same, no dome |
+| Hub | 0.155 of the lip, spun, with a bevel | the same |
+| Porthole | 0.275 of the lip, 0.295 below the pivot, in a bell-shaped plate held by two small screws; an open toothed wheel with five spokes over a bearing | the same |
+| Collar | 1.07 of the lip, smooth satin with a polished lip; only the inner bevel is dark | the same |
+| Body | vertical machined lines, pitch 0.02 of the lip; screws beside the brow and at the foot | lines every 8 px, the same screws |
+| Brow | carbon, rounded over at both ends, dropping beside the screws | the same |
+| Screen | 1.15 lips wide, a machined crossbar a quarter of the way down | the same |
+| Buttons | LIFTER low left, a second one low right (its word is half hidden: "SOF", our reading SOFT) | the same, each word on a smooth pad |
+
+### Answers to open questions
+- **The two dark slots** (Step 1, item 11) are warning-light windows: C1 and C4 show a red P and an amber engine light in them. They stay black here, because the game sends no warning light.
+- **Counterweight and tail:** an open loop behind the hub. **Hands:** white batons on slotted metal bars.
+- **Typeface:** the dials' own stencil numerals; no font on the PC has them, so the dash draws them.
+- **Second finish:** the light aluminium (A, B, D) is the default by Lead · Design's R0 (2026-12-22); the dark binnacle (F1, photo 1) is a customer's choice.
+- **Still open:** what turns the porthole's wheel, a start-up sweep, and an mph face. No photo of one was found.
+
+### Superseded
+- Step 1, items 2 and 3: "about 285° from −150°", "0.75° per km/h", "380". Item 4: "conical centre". Item 5: "no visible tail or counterweight", hub "0.17". Item 12: Saira for the numerals.
+- Rows of the table above: the sweep as a departure (the car sweeps 270° too), "Speed scale 0 to 360", critically damped needles (now the instrument-motion rules, `needles.rs`), diagonal flutes, the polished dome, the hub's 0.17, Saira Semi Condensed numerals, the needle's lit core, the unit plaques.
+- Reuse gate: the speedometer's scale is the car's; `common/speed.rs` is still not used, because its digit cells are 0.60 em wide and Saira Condensed's are narrower, so the figure draws each digit in its own measured cell.
+
+### Departures of boards v4.0 and v4.1
+Lead · Design's R0 of v4.0: PASS (2026-12-22, `boards\v4.0_review_orch-reviewers\FINDINGS.md`).
+
+| Departure | Why |
+|---|---|
+| The body is 2.57 times as wide as high, the car's 1.72 | The cockpit envelope (1,440 × 560). The arc, the brow and the button lobes are flattened; everything else keeps its proportion |
+| The mph face: 0, 20, then every 30 to 230, a tick every 5 | The dash defaults to mph (TJX, 2026-12-16: "we do mph") and no photo shows a real mph face. It follows the car's own rule, and 230 mph is 370 km/h, so the hand stands at one angle for one speed |
+| Numerals 25 and 29 px high with a stroke of 0.115, the car's 24 and 0.09 | The blur gate for print (2.5:1) at 960 × 540 |
+| No PAGANI plaque on the silver centre | It would bake a maker into the plate. The car's oval at the screen's foot became the logo zone: the driven car's logo |
+| The gear is about three times the car's | Rank 1 of every dash |
+| The speed also stands in figures over the crossbar, white and larger than the car's | On the car too (D2); the glance gate |
+| Boost where the car shows coolant; TORQUE, POWER, TYRES and TRIP where it shows clock, date, consumption and range | The game sends none of those |
+| The gear's two light lines warm at the shift and hold red on the limiter; the tach's band and its strobing 31 px tip | The car draws the lines red in SPORT (D2). RL1 to RL3: the cue sits in the car's own parts |
+| Warning windows stay black, no drive mode is named | Nothing true to show |
+
+## Housing in the wheel delete (draft by the build thread, 2026-12-22, for Orchestrator · Scrim & dash fit)
+
+- **What it is.** This dash brings its own case: the Utopia's binnacle. With no wheel in the car, the crescent stands free on the column's end under its carbon brow, and what covers the factory dials behind it is the scrim's plate, not a second frame round the crescent.
+- **Hardware.** The binnacle keeps its own finish (light aluminium, vertical lines). It needs a foot: on the car the cut-out at the crescent's bottom arches over the steering column's dark boot, with a bolt at each end (D1). So the plate behind should show the end of that boot in the cut-out and the binnacle's own soft shadow, nothing more.
+- **Keep clear.** Everything between the button lobes and over the brow is outline against black: no panel edge may run within 12 px of it.
+- **Sources.** A1, B1 and D1 for the case and its foot. How it would sit in another car's binnacle is our own design.
+- **Open.** The compact layout for tight binnacles (`COMPACT-BOX.md`) has no board yet; no dash waits for it.
