@@ -64,3 +64,9 @@ TJX in this chat: "merge main and queue the look test again".
 - Measured at one exposure (p95 0.20 over the lit pixels, brightest 0.23): front 1.84 to 2.1:1, body 1.65 to 1.8:1, rear 1.67 to 2.0:1 at the glance, and 2.5:1 is needed. An edge gives 0.6 to 0.8 px of light at 0.20; the board draws 1.7 to 2.9.
 - Beside the ring photo and TJX's film: not real. A real cut part shows its wall, wide on one side and gone on the other. This edge has the same two lines all round, like a stroke.
 - So the sheet becomes a solid with a tilt. A small tracer (`strip.py`) compared 14 cuts on seven sides of a strip: 33 px thick, 12 degrees, 6 px at 45 above and 8 px at 35 below is the only one that keeps 2.5:1 on every side.
+
+### 2026-12-22 23:50 UTC · Look test 2 is a no, look test 3 in design
+- It ran in 2.2 minutes at 23:27 UTC, nine clean pictures. Under one exposure (gain 0.19, highlights rolled off, p95 0.20, brightest 0.32) the outline reads 2.27 to 2.41:1 at its weakest point under the three lights and 2.8:1 in the middle; 6 to 7% of it is under 2.5:1.
+- Beside TJX's film: a grey tube. The 6 and 8 px cuts are flat, and a tent of even light fills each one with a single value (0.13 to 0.24 all across 11 px). The real ring has a thin bright line, a darker wall with cutter marks and a second line.
+- The rule behind it: 2.5:1 at the glance needs about 1.1 px of light at every point of the edge, and the p95 cap of 0.20 allows no line brighter than that. A band of 5.6 px at the cap is always even. Light and shade along the edge cost contrast on the shaded sides.
+- Edges were then tried in a preview that lays traced paths round the whole outline (`2026-12-22_look-sheet3`). A small foot under a leaning satin wall gives the second line.
