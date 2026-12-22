@@ -7,8 +7,8 @@
 - The design sign-off of 2026-12-01 says no: 33 findings, all open in [issue 99](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/99). `3a2eff0b` has answered F24 since: the strip lights from the raw rpm (read in the code, not yet seen in a render). TJX on 2026-12-15: "the mbux fit in so badly".
 - Passed before the merge: the closing review and the six-lead panel (see [HANDOVER.md](HANDOVER.md)). GPU 0.404 ms at the median, 0.434 at p99; CPU 0.133 ms.
 - The rework has not started, checked on 2026-12-22 at 09:35 UTC: no rework branch, no `POSTS.md`, no board after v6, no render after the car-aware revs.
-- The coordinator is changing this dash's `mod.rs` now, on `claude/limiter-style` (PR 177, head `1015367c`). Part 1 passes the driver's limiter style through (Strobe, Breath or Steady) and is ready (row b of the stack in `D:\FH6\orchestrators\MERGE-ORDER.md`). Part 2 brings the limiter's new look after a board, an R0 and one change panel (Project Lead, 2026-12-22 07:14 UTC). Do not edit that branch.
-- The car-aware revs are on `main` without a design review. The coordinator draws their before and after frames, Lead · Design does the R0, and the change panel of part 2 covers them too. A no is fixed or reverted. This chat does not draw that board.
+- The coordinator changed the limiter in this dash's `mod.rs` on 2026-12-22. The driver's limiter style and the hold through a bounce are on `main`. The new look is on `claude/limiter-look-screen` (PR 242): its board passed Lead · Design's R0 at 16:03 UTC, and its frames, goldens and one change panel follow. Do not edit that branch.
+- The car-aware revs passed Lead · Design's R0 on 2026-12-22, after a fix of the shift point and the bounce. The change panel of PR 242 covers them too. This chat does not draw that board.
 - Needs: Penpot, the 3070, a build slot, WSL goldens, a panel seat.
 - On 2026-12-22 the real display was measured on two photos, engine off and at 1,400 rpm. The numbers are in [AGENTS.md](AGENTS.md) and [SKILLS.md](SKILLS.md); `RESEARCH.md` still holds the old ones.
 - These pages were rewritten on 2026-12-21 from `origin/main` (dash code last changed at `3a2eff0b`). The old ones are in `D:\FH6\dashes\amg_mbux_superscreen\archive\pages_2026-12-21\`.
@@ -42,7 +42,7 @@ Done when: Tools · Asset check passes every master, and Lead · Design passes t
 
 ### 3. Code
 Lane: a build slot
-Start from a `main` that holds both parts of `claude/limiter-style`. The band, the tube out to the crescents, the front ring, the scales and the type of item 1; walls 0 to 10 to the shift point, wall 11 to the limiter; one small limiter piece in the three styles, its first phase as long as the rest (F25); near-wall heat and road glow from the shift point; the new plates, both layouts, light that follows lateral G. With it F21, F26 and F27, and idle rpm, velocity and the puddle flags in the telemetry matrix row. F22 sits in the kit's bloom shader: ask the coordinator.
+Start from a `main` that holds PR 242. The band, the tube out to the crescents, the front ring, the scales and the type of item 1; walls 0 to 10 to the shift point, wall 11 to the limiter; the limiter's two cells and its red as PR 242 has them (it answers F25: the first flash is as long as the rest); near-wall heat and road glow from the shift point; the new plates, both layouts, light that follows lateral G. With it F21, F26 and F27, and idle rpm, velocity and the puddle flags in the telemetry matrix row. F22 sits in the kit's bloom shader: ask the coordinator.
 Done when: `cargo test -p fh6-clusters amg_mbux_superscreen` and `dash_gates` pass.
 - Done: no
 
@@ -66,7 +66,7 @@ Done when: TJX's words on it are in `HISTORY.md`.
 ## While you wait
 
 - Rework `plates.rs`, a recipe, so it may go on before the plates pass: `lune()` becomes two arcs with a light mask by angle, `wall_screen` takes one angle step for all rows and runs out to 243 px, a front glow and a scale haze are added.
-- Write the two-part map of the walls and its tests, with gear 10 (F26), a 20,000 rpm car and an EV (F27). None of it draws. Leave the strobe lines of `mod.rs` alone until `claude/limiter-style` is on `main`: it changes them, and F25 follows it.
+- Write the two-part map of the walls and its tests, with gear 10 (F26), a 20,000 rpm car and an EV (F27). None of it draws. Leave the limiter's lines of `mod.rs` alone until PR 242 is on `main`: it changes them.
 - Port `ASSEMBLY_BPY` to the hero library as one `Scene` with five ribs, road and dome (F29), and put the recipe's records right: unused files (F30), where the masters go (F31), which asphalt went in (F32), the sky's wrap seam (F33). It renders later, in item 2.
 - Find a driving video of the Sporty style (W206, X254 or W214) and note the lit ring's radius against the rpm figure, frame by frame. It sets the front ring's path, closes gap 1 of `RESEARCH.md` and the open point of the rev-limiter spec.
 - Correct `RESEARCH.md` from the two photos: bands of one width, scales of 48 degrees with no ticks, a smooth disc, figures that lean 15 degrees. Answer F8 and F10 to F12 with it, find a source for water's index of 1.333 (F28), and store both photos with their links in `references\SOURCES.md`.

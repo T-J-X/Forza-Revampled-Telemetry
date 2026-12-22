@@ -710,7 +710,7 @@ impl Cluster for AmgMbuxSuperscreen {
         });
         self.draw_horizon(p, &pal);
         self.draw_rain(p, &pal);
-        self.plates.draw_crescents(p, g, &pal, self.crescent_light());
+        self.plates.draw_crescents(p, g, &pal, self.crescent_light(&pal));
         self.draw_edges(p, &pal);
         self.draw_gap(p, &pal);
         self.draw_scales(p, &pal, numerals);
@@ -762,7 +762,7 @@ impl AmgMbuxSuperscreen {
     /// The crescents' light this frame: the body follows the throttle, the light pipe heats over
     /// the top of the rev range and turns white at the shift point and red on the limiter, the glow
     /// follows the body.
-    fn crescent_light(&self) -> CrescentLight {
+    fn crescent_light(&self, pal: &Palette) -> CrescentLight {
         let d = &self.drive;
         let heat = d.heat();
         // Each level through `level_alpha`, so the crescents keep their light over the slab.
@@ -770,7 +770,13 @@ impl AmgMbuxSuperscreen {
         CrescentLight {
             body: level(d.crescent),
             pipe: level(0.30 + 0.70 * heat),
-            pipe_white: if d.pale() { 0.85 } else { 0.0 },
+            pipe_color: if d.held {
+                pal.roles.warning
+            } else if d.pale() {
+                pal.primary_text.lerp(pal.shift, 0.85)
+            } else {
+                pal.primary_text
+            },
             hot: level(CRESCENT_HOT * d.crescent),
             glow: level((0.10 + 0.22 * heat) * d.crescent),
         }

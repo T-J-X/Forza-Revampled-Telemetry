@@ -68,14 +68,14 @@ You send it back when:
 
 ## The rev limiter
 
-The light on the tunnel's walls, in twelve steps (the walls 0 to 11 below), and the road between them; nothing beside them. The tube itself has five rings ([TASK.md](TASK.md), item 1). The code today, and the change the rev-limiter spec asks for (`D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, section 6.4):
+The light on the tunnel's walls, in twelve steps (the walls 0 to 11 below), the road between them and, on the limiter, the gap round the tube; nothing beside them. The tube itself has five rings ([TASK.md](TASK.md), item 1). The code today, and the change the rev-limiter spec asks for (`D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, section 6.4):
 
 | State | On `main` today | To change |
 |---|---|---|
 | Rest | walls dark, a dim `00` | keep; the `00` also at 10,000 rpm and over |
 | Build-up | walls light far to near, full at the limiter; the road glows from 0.80 | walls 0 to 10 run to the shift point, wall 11 from shift to limiter; a hot ring leads the fill |
-| Shift | a steady strip under the gear | shift light on the near wall's side arcs, inside the crescents' 60 degrees; a steady mark beside the gear |
-| Limiter | the horizon line (about 404 px) and the gear strip (94 px) strobe at 10 Hz; the walls white-hot | one piece of 42 px or less, dark at the shift point, strobes at 10 Hz, breathes at 2 Hz or stays lit, as the driver chose (Lead · Design, 2026-12-22); the line, the strip and the gear hold steady (general rule D) |
+| Shift | the near walls pale, the crescents' inner edges and the strip under the gear white, all steady | shift light on the near wall's side arcs, inside the crescents' 60 degrees; a steady mark beside the gear |
+| Limiter | the near walls, the crescents' inner edges and the gear strip red; the gap between the tube and the crescents, black until then, fills with red dots; in it one cell of 18 x 42 px at 9 and 3 o'clock burns white. Only the two cells flash: 10 Hz, a 2 Hz breath or steady, as the driver chose. The rest holds for half a second after the last limiter frame (PR 242; board passed by Lead · Design, 2026-12-22 16:03 UTC) | keep it in board v7. No red pixel may flash: a cell's light ends before the red line on the crescent |
 
 ## What must be recognisable
 
