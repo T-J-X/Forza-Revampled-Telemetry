@@ -1,12 +1,15 @@
-//! The hardware of the dash, part by part (reference 03: a Lange double-split movement; reference
-//! 06: its rose-gold batons and hands; the thin-ply carbon: Richard Mille's RM 50-03). Radii are px
-//! from the hidden pivot, heights px over the chapter track. Parts of the dial and the hands are
-//! drawn round the pivot, those of the movement round their own centre or the anchor.
+//! The hardware of the dash, part by part. The batons and the hands follow reference 06 (Lange
+//! Triple Split); the movement references 03 (Lange L001) and 12 (Patek CHR 29-535 PS): a broad
+//! ring of a split-seconds wheel, two clamp arms with their blade springs, a column wheel, and a
+//! bridge whose hump carries the ruby; the main plate Richard Mille's RM 50-03: thin-ply carbon,
+//! and a scale printed on a plain black flange. Radii are px from the hidden pivot, heights px over
+//! the chapter track. Parts of the dial and the hands are drawn round the pivot, those of the
+//! movement round their own centre or the anchor.
 use super::metals as m;
 use super::ply::PlyMap;
 use super::shape::{
-    angle, band, chamfered, crowned, facet_bar, inset, moved, outline, placed, polar, poly_field, ring, section, smax,
-    smin, stroke, sweep, teeth, turned, zoned, Bar, Sweep, Teeth, Zone,
+    angle, band, chamfered, crowned, facet_bar, inset, moved, outline, placed, polar, poly_field, ring, roof_bar,
+    section, smax, smin, stroke, sweep, turned, zoned, Bar, Roof, Sweep, Zone,
 };
 use super::View;
 use crate::hero::geom::{Mesh, Outline, Profile};
@@ -26,30 +29,31 @@ const ORIGIN: [f32; 2] = [0.0, 0.0];
 pub mod mech {
     /// The hidden pivot under the anchor.
     pub const PIVOT: f32 = 640.0;
-    /// The main plate's outer radius, and that of the opening the wheels stand in.
-    pub const PLATE: [f32; 2] = [548.0, 492.0];
+    /// The main plate's outer radius, and that of the opening the wheel stands in.
+    pub const PLATE: [f32; 2] = [548.0, 487.5];
     /// The plate's lower edge (the bridge covers it).
     pub const BOTTOM: f32 = 239.2;
     /// Column wheel: centre and radius.
     pub const COLUMN: [f32; 3] = [-300.0, 190.0, 34.0];
-    /// The clamp levers' pivots, left and right.
-    pub const LEVERS: [[f32; 2]; 2] = [[-238.0, 173.0], [300.0, 196.0]];
-    /// The split-seconds wheel's rim and its land.
-    pub const RIM: f32 = 480.0;
-    pub const LAND: [f32; 2] = [447.0, 473.5];
-    /// The angle of the clamp's shoes either side of 12 o'clock.
-    pub const SHOE: f32 = 18.5;
-    /// The wheel's spokes: their pitch, and the radius and half width of the ring of bosses.
-    pub const SPOKE: f32 = 22.5;
-    pub const BOSS: [f32; 2] = [454.0, 20.0];
-    /// Tooth pitch of the split-seconds and of the chronograph wheel (degrees).
-    pub const PITCH: [f32; 2] = [0.9, 1.2];
-    /// The gilt chronograph wheel under it: inner edge, root and tip.
-    pub const GILT: [f32; 3] = [424.0, 437.0, 443.0];
+    /// The clamp arms' pivots, left and right.
+    pub const ARMS: [[f32; 2]; 2] = [[-238.0, 173.0], [300.0, 196.0]];
+    /// The clamp's noses: their angle either side of 12 o'clock, half their width and their top.
+    pub const NOSE: [f32; 3] = [16.9, 13.0, 509.0];
+    /// The foot of an arm's blade spring, on either side, and the radius of its eye.
+    pub const FOOT: [f32; 3] = [222.0, 135.0, 6.2];
+    /// The split-seconds wheel: its teeth's tips and roots, and its ring's inner edge.
+    pub const WHEEL: [f32; 3] = [480.0, 471.0, 410.0];
+    /// Its height, and the pitch of its 180 teeth (degrees).
+    pub const WHEEL_Z: f32 = -5.0;
+    pub const PITCH: f32 = 2.0;
+    /// Its pins: their radius, and half the angle between the two of a pair.
+    pub const PINS: [f32; 2] = [444.0, 3.4];
     /// The bridge along the bottom: top, bottom (the envelope's edge cuts it) and half length.
-    pub const BRIDGE: [f32; 3] = [224.5, 254.0, 392.0];
-    /// Its lobes round the screws, both sides alike: centre and radius.
-    pub const LOBES: [[f32; 3]; 2] = [[374.0, 228.0, 13.0], [196.0, 229.0, 12.0]];
+    pub const BRIDGE: [f32; 3] = [221.0, 256.0, 392.0];
+    /// Its lobes round the screws, both sides alike, and the hump that holds the ruby: centre and
+    /// radius.
+    pub const LOBES: [[f32; 3]; 2] = [[374.0, 228.0, 14.0], [212.0, 230.0, 14.0]];
+    pub const HUMP: [f32; 3] = [0.0, 217.0, 26.0];
 }
 
 fn part(name: &str, z: f32, mesh: Mesh, mats: Vec<Mat>) -> Part {
@@ -183,16 +187,13 @@ fn track_fillet(v: &View) -> Part {
     )
 }
 
-/// The chapter track: thin-ply carbon. The sector from 12 o'clock to the limiter is a part of its
-/// own, of the red ply ([`super::dye`] tints it).
-pub fn track(v: &View, map: &PlyMap) -> Vec<Part> {
-    let at = [0.0, v.piv];
-    let black = || m::ply("ply_track", map, at, 0.30);
-    let red = m::ply("ply_red", map, at, 0.85);
+/// The chapter track: a plain satin flange, so that nothing lies behind the print. The sector from
+/// 12 o'clock to the limiter is a part of its own, in oxblood.
+pub fn track(v: &View) -> Vec<Part> {
     vec![
-        flange_run(v, "track_black", [-FAN, -0.05], 1.2, black()),
-        flange_run(v, "track_red", [0.05, LIMIT - 0.1], 1.2, red),
-        flange_run(v, "track_after", [LIMIT + 0.1, FAN], 1.2, black()),
+        flange_run(v, "track_black", [-FAN, -0.05], 1.2, m::lacquer_black()),
+        flange_run(v, "track_red", [0.05, LIMIT - 0.1], 1.2, m::lacquer_red()),
+        flange_run(v, "track_after", [LIMIT + 0.1, FAN], 1.2, m::lacquer_black()),
         track_fillet(v),
     ]
 }
@@ -200,14 +201,13 @@ pub fn track(v: &View, map: &PlyMap) -> Vec<Part> {
 /// The dial with its lamps burning, each in a colour channel of its own: red the track up to the
 /// shift point, green the sector up to the limiter, blue the sapphire's bevel, which carries the
 /// light of its setting. Round them stands the metal that catches their light.
-pub fn lit_dial(v: &View, map: &PlyMap) -> Vec<Part> {
-    let dead = || m::ply("ply_track", map, [0.0, v.piv], 0.30);
+pub fn lit_dial(v: &View) -> Vec<Part> {
     let mut out = vec![
         rail(v),
-        flange_run(v, "lit_before", [-FAN, BUILD - 0.05], 0.4, dead()),
+        flange_run(v, "lit_before", [-FAN, BUILD - 0.05], 0.4, m::lacquer_black()),
         flange_run(v, "lit_shift", [BUILD, -0.05], 0.4, m::lamp(0)),
         flange_run(v, "lit_red", [0.05, LIMIT - 0.1], 0.4, m::lamp(1)),
-        flange_run(v, "lit_after", [LIMIT + 0.1, FAN], 0.4, dead()),
+        flange_run(v, "lit_after", [LIMIT + 0.1, FAN], 0.4, m::lacquer_black()),
         track_fillet(v),
     ];
     out.extend(double_baton(v));
@@ -266,16 +266,17 @@ fn rose() -> Vec<Mat> {
     vec![m::rose(), m::rose_edge(), m::wall()]
 }
 
-/// One applied baton at 12 o'clock: a satin flat between polished bevels.
+/// One applied baton at 12 o'clock: a roof, two long facets that meet on a sharp ridge, its ends
+/// hipped (reference 06).
 pub fn baton(v: &View) -> Part {
     let [r0, r1, width] = v.baton;
-    let bar = Bar {
+    let roof = Roof {
         r: [r0, r1],
         width,
-        height: [3.0, 5.4],
-        chamfer: [0.30 * width, 0.34 * width],
+        height: [3.0, 3.0 + 0.27 * width],
+        hip: 0.42 * width,
     };
-    part("baton", 1.0, facet_bar(bar), rose())
+    part("baton", 1.0, roof_bar(roof), rose())
 }
 
 /// The double baton at 12 o'clock, each bar with the black channel its inlay light lies in.
@@ -372,13 +373,16 @@ fn screw(name: &str, z: f32, s: Screw, mat: &Mat) -> Vec<Part> {
 }
 
 /// The distance to the main plate's border, anchor-relative: a band round the pivot that swells
-/// round the column wheel and the right lever's pivot, open in the middle for the wheels.
+/// round the column wheel, the right arm's pivot and the feet of the blade springs, open in the
+/// middle for the wheel.
 pub fn plate_field(x: f32, y: f32) -> f32 {
     let r = x.hypot(y - mech::PIVOT);
     let [cx, cy, cr] = mech::COLUMN;
-    let [sx, sy] = mech::LEVERS[1];
+    let [ax, ay] = mech::ARMS[1];
+    let [fx, fy, _] = mech::FOOT;
     let mut o = smax(mech::PLATE[0] - r, cr + 13.0 - (x - cx).hypot(y - cy), 20.0);
-    o = smax(o, 25.0 - (x - sx).hypot(y - sy), 18.0);
+    o = smax(o, 25.0 - (x - ax).hypot(y - ay), 18.0);
+    o = smax(o, 11.5 - (x.abs() - fx).hypot(y - fy), 14.0);
     smin(o, mech::BOTTOM - y, 6.0).min(r - mech::PLATE[1])
 }
 
@@ -415,71 +419,124 @@ pub fn main_plate(map: &PlyMap) -> Vec<Part> {
         &chamfered(0.0, 3.2, 0.55),
         2,
     );
-    let mats = vec![m::ply("ply_plate", map, ORIGIN, 0.85), m::titanium_edge(), m::wall()];
+    let mats = vec![m::ply("ply_plate", map, ORIGIN, 0.30), m::titanium_edge(), m::wall()];
     out.push(part("main_plate", 0.0, mesh, mats));
     out
 }
 
-/// Which clamp lever.
+/// Which clamp arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Side {
     Left,
     Right,
 }
 
-/// A clamp lever closed on the split-seconds wheel's rim, anchor-relative, with its pivot screw.
-/// The left one ends in the beak that the column wheel lifts.
-pub fn lever(side: Side) -> Vec<Part> {
-    let (sg, pivot, hub, slot, bounds) = match side {
-        Side::Left => (-1.0, mech::LEVERS[0], 15.5, 28.0, [-286.0, 130.0, -128.0, 200.0]),
-        Side::Right => (1.0, mech::LEVERS[1], 17.0, -18.0, [128.0, 128.0, 328.0, 222.0]),
+impl Side {
+    /// Its sign along x, and the end of its parts' names.
+    fn of(self) -> (f32, &'static str) {
+        match self {
+            Side::Left => (-1.0, "l"),
+            Side::Right => (1.0, "r"),
+        }
+    }
+}
+
+/// A clamp arm closed on the split-seconds wheel, anchor-relative, with its pivot screw: one curved
+/// piece, broadest at its square nose, which stands on the wheel's teeth. The left one ends in the
+/// beak that the column wheel lifts, the right one in a tail that runs under the bridge.
+pub fn arm(side: Side) -> Vec<Part> {
+    let (sg, tag) = side.of();
+    let (pivot, hub, slot, bounds) = match side {
+        Side::Left => (mech::ARMS[0], 16.0, 28.0, [-286.0, 126.0, -122.0, 200.0]),
+        Side::Right => (mech::ARMS[1], 17.5, -18.0, [122.0, 126.0, 328.0, 247.0]),
     };
-    let shoe = polar(mech::RIM + 9.0, sg * mech::SHOE);
-    let shoe = [shoe[0], shoe[1] + mech::PIVOT, 5.6];
-    let [px, py] = pivot;
-    let arm = match side {
+    let ([px, py], rim, [jaw, half, top]) = (pivot, mech::WHEEL[0], mech::NOSE);
+    let on_rim = |out: f32, turn: f32, half: f32| {
+        let p = polar(rim + out, sg * (jaw + turn));
+        [p[0], p[1] + mech::PIVOT, half]
+    };
+    let nose = [
+        on_rim(33.0, 2.6, 11.4),
+        on_rim(24.0, 0.55, 12.4),
+        on_rim(12.0, 0.0, 12.4),
+    ];
+    let along = |mut run: Vec<[f32; 3]>| {
+        run.extend(nose);
+        stroke(&run)
+    };
+    let body: Box<dyn Fn(f32, f32) -> f32> = match side {
         Side::Left => {
             let [cx, cy, _] = mech::COLUMN;
             let k = 27.5 / (px - cx).hypot(py - cy);
             let beak = [cx + (px - cx) * k, cy + (py - cy) * k];
-            stroke(&[
+            Box::new(along(vec![
                 [beak[0], beak[1], 1.8],
                 [0.5 * (beak[0] + px), 0.5 * (beak[1] + py), 5.5],
-                [px, py, 8.5],
-                [-208.0, 156.0, 8.2],
-                [-180.0, 149.0, 7.4],
-                [-160.0, 156.0, 6.4],
-                shoe,
-            ])
+                [px, py, 9.5],
+                [-207.0, 156.0, 10.4],
+            ]))
         }
-        Side::Right => stroke(&[
-            [px, py, 9.5],
-            [268.0, 176.0, 9.0],
-            [232.0, 157.0, 8.6],
-            [200.0, 147.0, 8.0],
-            [175.0, 148.0, 7.0],
-            [159.0, 158.0, 6.2],
-            shoe,
-        ]),
+        Side::Right => {
+            let run = along(vec![
+                [px, py, 10.5],
+                [270.0, 173.0, 10.6],
+                [232.0, 155.0, 10.6],
+                [199.0, 148.0, 10.8],
+            ]);
+            let tail = stroke(&[[px, py, 10.0], [289.0, 212.0, 9.4], [268.0, 236.0, 8.8]]);
+            Box::new(move |x, y| smax(run(x, y), tail(x, y), 6.0).min(246.0 - y))
+        }
     };
     let field = |x: f32, y: f32| {
         let r = x.hypot(y - mech::PIVOT);
-        let body = smax(arm(x, y), hub - (x - px).hypot(y - py), 9.0);
-        // The shoe: a pad along the rim.
-        let across = 4.6 - (r - mech::RIM - 5.2).abs();
-        let along = (2.0 - (sg * angle(x, y - mech::PIVOT) - mech::SHOE).abs()).to_radians() * r;
-        smax(body, smin(across, along, 2.5), 7.0).min(r - mech::RIM - 0.5)
+        let turn = sg * angle(x, y - mech::PIVOT);
+        let nose = smin(half - (turn - jaw).abs().to_radians() * r, top - r, 9.0);
+        smax(smax(body(x, y), hub - (x - px).hypot(y - py), 9.0), nose, 5.0).min(r - rim - 0.4)
     };
-    let mesh = zoned(bounds, 0.4, 5.0, field, &crowned(11.5, 2.4, 0.75, 5.5), 2);
-    let tag = if side == Side::Left { "l" } else { "r" };
-    let mats = vec![m::steel(), m::steel_edge(), m::wall()];
-    let mut out = vec![part(&format!("lever_{tag}"), 0.0, mesh, mats)];
+    let mesh = zoned(bounds, 0.4, -4.0, field, &crowned(11.5, 2.2, 0.7, 7.0), 2);
+    let mats = vec![m::arm(), m::steel_edge(), m::wall()];
+    let mut out = vec![part(&format!("arm_{tag}"), 0.0, mesh, mats)];
     let head = Screw { r: 9.0, h: 3.0, slot };
     out.extend(set_down(
-        screw(&format!("lever_screw_{tag}"), 11.6, head, &m::blued()),
+        screw(&format!("arm_screw_{tag}"), 11.6, head, &m::blued()),
         0.0,
         pivot,
     ));
+    out
+}
+
+/// The blade spring that shuts an arm, round the screw at its foot: an eye, then a thin polished
+/// blade that lies on the arm's back above its nose.
+pub fn blade(side: Side) -> Vec<Part> {
+    let (sg, tag) = side.of();
+    let ([fx, fy, eye], [jaw, _, top]) = (mech::FOOT, mech::NOSE);
+    let on_arm = |out: f32, turn: f32| {
+        let p = polar(top + out, sg * (jaw + turn));
+        [p[0] - sg * fx, p[1] + mech::PIVOT - fy]
+    };
+    let (tip, back) = (on_arm(1.6, 2.1), on_arm(9.5, 4.4));
+    let strip = stroke(&[
+        [0.0, 0.0, 2.6],
+        [-14.0 * sg, -3.4, 2.0],
+        [back[0], back[1], 1.75],
+        [tip[0], tip[1], 1.5],
+    ]);
+    let field = |x: f32, y: f32| smax(strip(x, y), eye - x.hypot(y), 5.0);
+    let bounds = [
+        tip[0].min(0.0) - 9.0,
+        back[1].min(0.0) - 10.0,
+        tip[0].max(0.0) + 9.0,
+        tip[1].max(0.0) + 9.0,
+    ];
+    let mesh = zoned(bounds, 0.3, 3.0, field, &chamfered(8.5, 1.9, 0.6), 2);
+    let mats = vec![m::steel_edge(), m::steel_edge(), m::wall()];
+    let mut out = vec![part(&format!("blade_{tag}"), 0.0, mesh, mats)];
+    let head = Screw {
+        r: 4.4,
+        h: 1.8,
+        slot: if side == Side::Left { -35.0 } else { 50.0 },
+    };
+    out.extend(screw(&format!("blade_screw_{tag}"), 8.6, head, &m::blued()));
     out
 }
 
@@ -546,65 +603,94 @@ pub fn column_screw() -> Vec<Part> {
     screw("column_screw", 9.5, head, &m::blued())
 }
 
-/// The split-seconds wheel round the pivot, `span` degrees either side of 12 o'clock: a crowned
-/// steel land on spokes that swell into bosses, a ruby on every other one and a screw between
-/// them, so the picture repeats every 45 degrees.
-pub fn split_wheel(span: f32) -> Vec<Part> {
-    const INNER: f32 = 396.0;
-    let ([l0, l1], [boss, half], step) = (mech::LAND, mech::BOSS, mech::SPOKE);
+/// The split-seconds wheel round the pivot, `span` degrees either side of 12 o'clock: one broad flat
+/// ring of turned steel, both rims polished, its teeth cut into it. Without them only the ring.
+pub fn split_wheel(span: f32, toothed: bool) -> Part {
+    // Half a tooth's width at its foot and at its top.
+    const TOOTH: [f32; 2] = [5.3, 3.9];
+    const LAND: f32 = 2.6;
+    let [rim, root, inner] = mech::WHEEL;
+    let lean = (TOOTH[0] - TOOTH[1]) / (rim - root);
     let field = |x: f32, y: f32| {
         let r = x.hypot(y);
-        let a = angle(x, y);
-        let near = (a / step).round() * step;
-        let spoke = (6.4 - (a - near).abs().to_radians() * r).min(470.0 - r);
-        let b = polar(boss, near);
-        let d = smax((l1 - r).min(r - l0), spoke, 9.0);
-        smax(d, half - (x - b[0]).hypot(y - b[1]), 8.0)
-            .min(l1 - r)
-            .min(r - INNER)
+        let mut d = root - r;
+        if toothed && r > root - 6.0 {
+            let a = angle(x, y);
+            let off = (a - (a / mech::PITCH).round() * mech::PITCH).abs().to_radians() * r;
+            let flank = (TOOTH[0] - (r - root) * lean - off) / 1.0_f32.hypot(lean);
+            // Rounded at its top, with a fillet at its foot.
+            d = smax(d, smin(rim - r, flank, 2.6), 2.2);
+        }
+        d.min(r - inner)
     };
-    let (s, c) = span.to_radians().sin_cos();
-    let bounds = [-l1 * s, -l1 - 1.0, l1 * s, -INNER * c];
-    let mats = vec![m::steel_spun(), m::steel_edge(), m::wall()];
-    let mut out = vec![
-        part(
-            "split_land",
-            0.0,
-            zoned(bounds, 0.5, -3.0, field, &crowned(2.6, 1.8, 0.7, 11.0), 2),
-            mats,
-        ),
-        part(
-            "split_teeth",
-            0.0,
-            teeth(Teeth {
-                r: [l1 - 1.6, 474.0, mech::RIM],
-                pitch: mech::PITCH[0],
-                span,
-                z: [-3.0, 1.4],
-            }),
-            vec![m::steel_spun(), m::steel_edge()],
-        ),
+    // The land lies a hair under a narrow outer band, as the lathe leaves it: one fine line of
+    // light all round.
+    let zones = [
+        Zone {
+            to: 1.0,
+            height: Box::new(|_, _, d| LAND - (1.0 - d) * 0.7),
+            mat: 1,
+        },
+        Zone {
+            to: 6.5,
+            height: Box::new(|_, _, _| LAND),
+            mat: 0,
+        },
+        Zone {
+            to: 7.3,
+            height: Box::new(|_, _, d| LAND - (d - 6.5) * 0.9),
+            mat: 1,
+        },
+        Zone {
+            to: f32::INFINITY,
+            height: Box::new(|_, _, _| LAND - 0.72),
+            mat: 0,
+        },
     ];
-    let reach = (span / step).floor() as i32;
-    for k in -reach..=reach {
-        let a = k as f32 * step;
-        let own = if k % 2 == 0 {
-            ruby(k)
-        } else {
-            let pin = Screw {
-                r: 5.6,
-                h: 2.0,
-                slot: 35.0,
-            };
-            screw(&format!("pin{k}"), 2.6, pin, &m::steel_edge())
-        };
-        out.extend(set_down(own, a, polar(boss, a)));
-    }
-    out
+    let (s, c) = span.to_radians().sin_cos();
+    let bounds = [-rim * s, -rim - 1.0, rim * s, -inner * c];
+    let mats = vec![m::wheel(), m::steel_edge(), m::wall()];
+    part("wheel", mech::WHEEL_Z, zoned(bounds, 0.4, -6.0, field, &zones, 2), mats)
 }
 
-/// A ruby in a rose-gold chaton held by three blued screws, round its own centre.
-fn ruby(tag: i32) -> Vec<Part> {
+/// What the wheel carries on its ring, at 12 o'clock: a pair of steel pins in polished sinks
+/// (reference 03), one flat, one domed.
+pub fn wheel_pins() -> Vec<Part> {
+    let ([r, half], z) = (mech::PINS, mech::WHEEL_Z + 1.9);
+    let sink = section(&[
+        (11.2, 0.1, 0, true),
+        (10.4, 0.2, 0, true),
+        (7.6, -1.5, 0, true),
+        (7.4, -2.0, 1, true),
+        (5.6, -2.0, 1, false),
+    ]);
+    let pin = section(&[
+        (5.6, 0.0, 1, true),
+        (5.6, 1.9, 1, true),
+        (4.6, 2.7, 0, true),
+        (0.0, 2.9, 0, false),
+    ]);
+    let (flat, domed) = (polar(r, -half), polar(r, half));
+    let polished = || vec![m::steel_edge(), m::recess()];
+    vec![
+        Part::lathe("sink_flat", flat, z, sink.clone(), polished()),
+        Part::lathe("pin_flat", flat, z - 2.0, pin, vec![m::steel_mirror(), m::steel_edge()]),
+        Part::lathe("sink_domed", domed, z, sink, polished()),
+        Part::dome(
+            "pin_domed",
+            domed,
+            z - 2.0,
+            5.6,
+            1.9,
+            1.6,
+            [m::steel_edge(), m::steel_edge()],
+        ),
+    ]
+}
+
+/// The ruby the wheel's staff turns in: a rose-gold chaton held by three blued screws, round its
+/// own centre and `z` px up.
+fn ruby(z: f32) -> Vec<Part> {
     let mut cup = vec![
         (14.6, 0.0, 1, true),
         (14.6, 2.0, 1, true),
@@ -618,21 +704,13 @@ fn ruby(tag: i32) -> Vec<Part> {
     cup.push((7.6, 0.5, 1, false));
     let mut out = vec![
         Part::lathe(
-            &format!("chaton{tag}"),
+            "chaton",
             ORIGIN,
-            2.6,
+            z + 2.6,
             section(&cup),
             vec![m::rose(), m::rose_edge()],
         ),
-        Part::dome(
-            &format!("ruby{tag}"),
-            ORIGIN,
-            3.0,
-            8.4,
-            4.1,
-            0.5,
-            [m::ruby(), m::recess()],
-        ),
+        Part::dome("ruby", ORIGIN, z + 3.0, 8.4, 3.6, 0.5, [m::ruby(), m::recess()]),
     ];
     for k in 0..3 {
         let head = Screw {
@@ -640,46 +718,10 @@ fn ruby(tag: i32) -> Vec<Part> {
             h: 2.2,
             slot: 40.0 + 70.0 * k as f32,
         };
-        let own = screw(&format!("chaton{tag}_screw{k}"), 2.8, head, &m::blued());
+        let own = screw(&format!("chaton_screw{k}"), z + 2.8, head, &m::blued());
         out.extend(set_down(own, 0.0, polar(17.2, 180.0 + 120.0 * k as f32)));
     }
     out
-}
-
-/// The gilt chronograph wheel's rim round the pivot, under the split-seconds wheel.
-pub fn chrono_wheel(span: f32) -> Vec<Part> {
-    let [r0, r1, tip] = mech::GILT;
-    let land = section(&[
-        (r0, -2.0, 2, true),
-        (r0, 0.8, 1, true),
-        (r0 + 2.4, 2.1, 0, true),
-        (r1 - 2.0, 2.1, 1, true),
-        (r1, 1.0, 1, true),
-        (r1, -2.0, 2, true),
-    ]);
-    let s = Sweep {
-        from: -span,
-        to: span,
-        steps: (span * 8.0) as usize,
-        cap: 0,
-        bottom: 2,
-        chamfer: 0.0,
-    };
-    let rim = teeth(Teeth {
-        r: [r1 - 1.0, r1, tip],
-        pitch: mech::PITCH[1],
-        span,
-        z: [-2.0, 1.0],
-    });
-    vec![
-        part(
-            "chrono_land",
-            -15.0,
-            sweep(&land, s),
-            vec![m::gilt(), m::gilt_edge(), m::wall()],
-        ),
-        part("chrono_teeth", -15.0, rim, vec![m::gilt(), m::gilt_edge()]),
-    ]
 }
 
 /// The distance to the lens sector's border (pivot-relative, positive inside).
@@ -764,17 +806,20 @@ fn bridge_field(x: f32, y: f32) -> f32 {
     let (cy, hh) = (0.5 * (top + bottom) + 1.0, 0.5 * (bottom - top) - 1.0);
     let (qx, qy) = (x.abs() - (half - CORNER), (y - cy).abs() - (hh - CORNER));
     let bar = CORNER - qx.max(0.0).hypot(qy.max(0.0)) - qx.max(qy).min(0.0);
-    mech::LOBES
+    let lobed = mech::LOBES
         .iter()
-        .fold(bar, |f, &[sx, sy, r]| smax(f, r - (x.abs() - sx).hypot(y - sy), 16.0))
+        .fold(bar, |f, &[sx, sy, r]| smax(f, r - (x.abs() - sx).hypot(y - sy), 16.0));
+    let [hx, hy, hr] = mech::HUMP;
+    smax(lobed, hr - (x - hx).hypot(y - hy), 40.0)
 }
 
-/// The bridge along the bottom, over the wheels' lower halves and the roots of the hands.
+/// The bridge along the bottom, over the wheel's lower half and the roots of the hands, with the
+/// ruby in its hump.
 pub fn bridge() -> Vec<Part> {
-    let [top, bottom, half] = mech::BRIDGE;
-    let bounds = [-half - 1.0, top - 24.0, half + 1.0, bottom + 1.0];
-    let mats = vec![m::setting(), m::titanium_edge(), m::wall()];
-    let mesh = zoned(bounds, 0.45, 0.0, bridge_field, &crowned(9.0, 2.4, 0.7, 6.0), 2);
+    let [top, _, half] = mech::BRIDGE;
+    let bounds = [-half - 1.0, top - 34.0, half + 1.0, 257.0];
+    let mats = vec![m::bridge(), m::titanium_edge(), m::wall()];
+    let mesh = zoned(bounds, 0.45, 0.0, bridge_field, &crowned(9.0, 2.2, 0.6, 9.0), 2);
     let mut out = vec![part("bridge", 14.0, mesh, mats)];
     let slots = [[20.0, 75.0], [-30.0, 50.0]];
     for (i, ([x, y, _], turns)) in mech::LOBES.iter().zip(slots).enumerate() {
@@ -784,6 +829,8 @@ pub fn bridge() -> Vec<Part> {
             out.extend(set_down(own, 0.0, [sg * x, *y]));
         }
     }
+    let [hx, hy, _] = mech::HUMP;
+    out.extend(set_down(ruby(20.6), 0.0, [hx, hy]));
     out
 }
 

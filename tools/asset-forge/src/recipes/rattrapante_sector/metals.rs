@@ -12,9 +12,6 @@ const STEEL_EDGE: [f32; 3] = [0.88, 0.865, 0.835];
 /// 5N rose gold (reference 06): the reflection itself is copper, not grey with a tint.
 const ROSE: [f32; 3] = [0.88, 0.42, 0.235];
 const ROSE_EDGE: [f32; 3] = [0.99, 0.56, 0.35];
-/// Gilt brass.
-const GILT: [f32; 3] = [0.92, 0.60, 0.24];
-const GILT_EDGE: [f32; 3] = [0.98, 0.76, 0.42];
 
 /// The rail's satin land.
 pub fn rail() -> Mat {
@@ -36,7 +33,7 @@ pub fn rail_slope() -> Mat {
 pub fn titanium_edge() -> Mat {
     mat::polished(TITANIUM_EDGE).rough(0.12).named("titanium_polished")
 }
-/// The satin top of the lens setting and of the movement bar.
+/// The satin top of the lens setting.
 pub fn setting() -> Mat {
     mat::brushed(TITANIUM)
         .rough(0.27)
@@ -50,6 +47,14 @@ pub fn groove() -> Mat {
         .rough(0.6)
         .set("spec", 0.3)
         .named("groove")
+}
+/// The chapter track's flange, satin black.
+pub fn lacquer_black() -> Mat {
+    mat::matte([0.0035, 0.0035, 0.004]).rough(0.40).named("lacquer_black")
+}
+/// Its sector from the shift point to the limiter, in oxblood.
+pub fn lacquer_red() -> Mat {
+    mat::matte([0.20, 0.004, 0.008]).rough(0.40).named("lacquer_red")
 }
 /// Walls in shadow.
 pub fn wall() -> Mat {
@@ -90,7 +95,7 @@ pub fn rose() -> Mat {
 pub fn rose_edge() -> Mat {
     mat::polished(ROSE_EDGE).rough(0.13).named("rose_polished")
 }
-/// Steel, straight-grained: the levers.
+/// Steel, straight-grained: the limiter's stop.
 pub fn steel() -> Mat {
     mat::brushed(STEEL)
         .rough(0.30)
@@ -98,7 +103,7 @@ pub fn steel() -> Mat {
         .set("grain", 0.7)
         .named("steel_satin")
 }
-/// Steel, turned: the wheels.
+/// Steel, turned: the column wheel.
 pub fn steel_spun() -> Mat {
     mat::spun(STEEL)
         .rough(0.28)
@@ -106,9 +111,37 @@ pub fn steel_spun() -> Mat {
         .set("grain", 0.7)
         .named("steel_spun")
 }
+/// Steel, turned: the split-seconds wheel's ring.
+pub fn wheel() -> Mat {
+    mat::spun(STEEL)
+        .rough(0.30)
+        .set("aniso", 0.88)
+        .set("grain", 0.8)
+        .named("steel_wheel")
+}
+/// Steel, straight-grained: the clamp's arms.
+pub fn arm() -> Mat {
+    mat::brushed(STEEL)
+        .rough(0.40)
+        .set("aniso", 0.75)
+        .set("grain", 0.8)
+        .named("arm_grain")
+}
+/// Titanium, straight-grained: the bridge.
+pub fn bridge() -> Mat {
+    mat::brushed(TITANIUM)
+        .rough(0.36)
+        .set("aniso", 0.8)
+        .set("grain", 0.9)
+        .named("bridge_grain")
+}
 /// Steel, polished edges.
 pub fn steel_edge() -> Mat {
     mat::polished(STEEL_EDGE).rough(0.14).named("steel_polished")
+}
+/// Steel, polished to a mirror: the flat pin.
+pub fn steel_mirror() -> Mat {
+    mat::polished(STEEL_EDGE).rough(0.10).named("steel_mirror")
 }
 /// Heat-blued steel: the screws.
 pub fn blued() -> Mat {
@@ -117,14 +150,6 @@ pub fn blued() -> Mat {
 /// Heat-blued steel, brighter: the split hand.
 pub fn blued_edge() -> Mat {
     mat::polished([0.10, 0.27, 0.95]).rough(0.15).named("blued_edge")
-}
-/// Gilt brass, turned: the chronograph wheel.
-pub fn gilt() -> Mat {
-    mat::spun(GILT).rough(0.28).set("aniso", 0.8).named("gilt")
-}
-/// Gilt brass, polished edges.
-pub fn gilt_edge() -> Mat {
-    mat::polished(GILT_EDGE).rough(0.14).named("gilt_polished")
 }
 /// One pearl of the pearled floor.
 pub fn pearl() -> Mat {

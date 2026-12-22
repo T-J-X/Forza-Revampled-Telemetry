@@ -1,5 +1,5 @@
 //! Shapes the hero library has no builder for: sections swept round the hidden pivot, bodies cut
-//! from a distance field with crisp machined edges, faceted bars and arcs of teeth. Units are
+//! from a distance field with crisp machined edges, faceted bars and roofs. Units are
 //! local 4K px with y down; angles are degrees clockwise from 12 o'clock.
 use crate::hero::geom::{Mesh, Outline, Profile, ProfilePoint};
 use std::collections::HashMap;
@@ -460,64 +460,43 @@ pub fn facet_bar(b: Bar) -> Mesh {
     }
 }
 
-/// An arc of watch-wheel teeth.
+/// A roof along −y.
 #[derive(Debug, Clone, Copy)]
-pub struct Teeth {
-    /// Inner edge of the ring they stand on, their root and their tip (px).
-    pub r: [f32; 3],
-    /// Pitch (degrees).
-    pub pitch: f32,
-    /// How far they reach either side of 12 o'clock (degrees).
-    pub span: f32,
-    /// Bottom and top.
-    pub z: [f32; 2],
+pub struct Roof {
+    /// Inner and outer end (px from the pivot).
+    pub r: [f32; 2],
+    /// Width.
+    pub width: f32,
+    /// Height of the walls, and of the ridge.
+    pub height: [f32; 2],
+    /// How far the ridge stops short of either end.
+    pub hip: f32,
 }
 
-/// The mesh of [`Teeth`]: slot 0 their top, 1 their flanks. A tooth stands at 12 o'clock.
-pub fn teeth(t: Teeth) -> Mesh {
-    // One pitch: the root, a flank, the tip, a flank (fractions of the pitch and of the height).
-    const TOOTH: [(f32, f32); 7] = [
-        (-0.5, 0.0),
-        (-0.30, 0.0),
-        (-0.19, 0.78),
-        (-0.10, 1.0),
-        (0.10, 1.0),
-        (0.19, 0.78),
-        (0.30, 0.0),
+/// The mesh of a [`Roof`], flat shaded. Slots: 0 the two long facets, 1 the hips, 2 the walls and
+/// the underside.
+pub fn roof_bar(b: Roof) -> Mesh {
+    let ([r0, r1], hw, [wall, h]) = (b.r, 0.5 * b.width, b.height);
+    let ring = |z: f32| [[-hw, -r0, z], [hw, -r0, z], [hw, -r1, z], [-hw, -r1, z]];
+    let mut verts = Vec::with_capacity(10);
+    verts.extend(ring(0.0));
+    verts.extend(ring(wall));
+    verts.extend([[0.0, -(r0 + b.hip), h], [0.0, -(r1 - b.hip), h]]);
+    let faces: [&[u32]; 9] = [
+        &[4, 8, 9, 7],
+        &[5, 6, 9, 8],
+        &[4, 5, 8],
+        &[7, 9, 6],
+        &[0, 1, 5, 4],
+        &[1, 2, 6, 5],
+        &[2, 3, 7, 6],
+        &[3, 0, 4, 7],
+        &[3, 2, 1, 0],
     ];
-    let ([r_in, root, tip], [z0, z1]) = (t.r, t.z);
-    let count = (t.span / t.pitch).round() as i32;
-    let mut edge = Vec::new();
-    for i in -count..=count {
-        edge.extend(
-            TOOTH
-                .iter()
-                .map(|&(a, h)| (root + (tip - root) * h, (i as f32 + a) * t.pitch)),
-        );
-    }
-    let n = edge.len();
-    let mut verts = Vec::with_capacity(3 * n);
-    let ring = |r: &dyn Fn(f32) -> f32, z: f32, verts: &mut Vec<[f32; 3]>| {
-        for &(rr, a) in &edge {
-            let p = polar(r(rr), a);
-            verts.push([p[0], p[1], z]);
-        }
-    };
-    ring(&|r| r, z1, &mut verts);
-    ring(&|_| r_in, z1, &mut verts);
-    ring(&|r| r, z0, &mut verts);
-    let (mut faces, mut mats) = (Vec::new(), Vec::new());
-    let n = n as u32;
-    for k in 0..n - 1 {
-        faces.push(vec![k, k + 1, n + k + 1, n + k]);
-        mats.push(0);
-        faces.push(vec![2 * n + k, 2 * n + k + 1, k + 1, k]);
-        mats.push(1);
-    }
     Mesh {
         verts,
-        faces,
-        mats,
+        faces: faces.iter().map(|f| f.to_vec()).collect(),
+        mats: vec![0, 0, 1, 1, 2, 2, 2, 2, 2],
         smooth: false,
     }
 }
@@ -634,25 +613,33 @@ pub mod tests {
     }
 
     #[test]
-    fn a_bar_and_teeth_hold_their_size() {
+    fn a_bar_and_a_roof_hold_their_size() {
+        let size = |m: &Mesh, k: usize| m.verts.iter().map(|v| v[k]).fold(f32::MIN, f32::max);
         let b = facet_bar(Bar {
             r: [790.0, 822.0],
-            width: 14.0,
-            height: [3.0, 5.4],
-            chamfer: [4.2, 4.8],
+            width: 9.0,
+            height: [3.6, 5.0],
+            chamfer: [2.4, 3.4],
         });
         check(&b);
-        let x = b.verts.iter().map(|v| v[0]).fold(f32::MIN, f32::max);
-        let z = b.verts.iter().map(|v| v[2]).fold(f32::MIN, f32::max);
-        assert!((x - 7.0).abs() < 1e-4 && (z - 5.4).abs() < 1e-4);
-        let t = teeth(Teeth {
-            r: [472.0, 474.0, 480.0],
-            pitch: 0.9,
-            span: 53.0,
-            z: [-3.0, 1.4],
+        assert!((size(&b, 0) - 4.5).abs() < 1e-4 && (size(&b, 2) - 5.0).abs() < 1e-4);
+        let r = roof_bar(Roof {
+            r: [790.0, 822.0],
+            width: 14.0,
+            height: [3.0, 6.8],
+            hip: 5.9,
         });
-        check(&t);
-        assert!(t.verts.iter().all(|v| v[0].hypot(v[1]) < 480.0 + 1e-2));
+        check(&r);
+        assert!((size(&r, 0) - 7.0).abs() < 1e-4 && (size(&r, 2) - 6.8).abs() < 1e-4);
+        // No face of a roof lies level, and its ridge ends inside its hips.
+        for (f, slot) in r.faces.iter().zip(&r.mats).filter(|(_, &s)| s < 2) {
+            let z = f.iter().map(|&i| r.verts[i as usize][2]);
+            assert!(
+                z.clone().fold(f32::MIN, f32::max) > z.fold(f32::MAX, f32::min) + 3.0,
+                "{slot}"
+            );
+        }
+        assert!(r.verts[8][1] < -790.0 - 5.0 && r.verts[9][1] > -822.0 + 5.0);
     }
 
     #[test]

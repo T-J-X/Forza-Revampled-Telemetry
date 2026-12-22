@@ -1,8 +1,7 @@
 //! The dash's bespoke ComfyUI texture: thin-ply carbon (Richard Mille's RM 50-03 split-seconds
 //! chronograph), whose plies of about 30 microns, each turned 45 degrees on the one below, are
 //! milled through so that they surface as wavy bands. The bands are those of this dash's own
-//! parts: along the chapter track they run with the scale, on the main plate they ring the
-//! screws.
+//! main plate: they ring its screws.
 //!
 //! The plies are computed first ([`luma`], the layout), SDXL then draws them as photographed
 //! composite over that layout, 4x upscaled to a 4096 px master, and Blender lights the result
@@ -84,28 +83,16 @@ fn noise(x: f32, y: f32, seed: i32) -> f32 {
 
 /// How deep in the stack the surface lies at a point (anchor-relative), in plies: the integer part
 /// is the ply on show.
-fn depth(v: &View, x: f32, y: f32) -> f32 {
-    let dy = y - v.piv;
-    let r = x.hypot(dy);
-    let [ri, ro] = v.track;
-    if r > ri - 6.0 && r < ro + 6.0 {
-        let along = x.atan2(-dy) * 0.5 * (ri + ro);
-        let (p, q) = (along / 170.0, r / 70.0);
-        let slow = noise(p, q, 3) + 0.5 * noise(2.03 * p + 7.1, 2.03 * q - 3.7, 4);
-        return 40.0 + 4.2 * (r - ri) / (ro - ri) + 2.6 * slow + 0.45 * noise(along / 44.0, r / 18.0, 9);
-    }
+fn depth(x: f32, y: f32) -> f32 {
     let d = 10.0
         + 0.137 * y
         + 0.047 * x
         + 3.9 * noise(x / 130.0, y / 84.0, 21)
         + 1.5 * noise(x / 58.0, y / 40.0, 22)
         + 0.35 * noise(x / 33.0, y / 24.0, 31);
-    if !v.mech {
-        return d;
-    }
     // The cutter dips round each screw and pivot, so the plies ring it.
     let [cx, cy, _] = mech::COLUMN;
-    let [[lx, ly], [sx, sy]] = mech::LEVERS;
+    let [[lx, ly], [sx, sy]] = mech::ARMS;
     [[cx, cy, 46.0], [lx, ly, 26.0], [sx, sy, 28.0]]
         .iter()
         .fold(d, |d, &[px, py, reach]| {
@@ -125,13 +112,13 @@ struct Ply {
     tone: f32,
 }
 
-fn ply(v: &View, x: f32, y: f32) -> Ply {
+fn ply(x: f32, y: f32) -> Ply {
     let along = |k: usize| {
         let (s, c) = FIBRE[k].to_radians().sin_cos();
         (x * c + y * s, y * c - x * s)
     };
     let lie = |d: f32| (d.floor() as i32).rem_euclid(4) as usize;
-    let mut d = depth(v, x, y);
+    let mut d = depth(x, y);
     // A border frays along the fibres.
     let (u, w) = along(lie(d));
     d += 0.10 * noise(u / 7.0, w / 1.3, 41) + 0.05 * noise(u / 3.0, w / 0.8, 43);
@@ -148,8 +135,8 @@ fn ply(v: &View, x: f32, y: f32) -> Ply {
 }
 
 /// How bright the layout is at a point (0 to 1).
-fn luma(v: &View, x: f32, y: f32) -> f32 {
-    let p = ply(v, x, y);
+fn luma(x: f32, y: f32) -> f32 {
+    let p = ply(x, y);
     let tone = TONE[p.lie] + 0.16 * (p.tone - 0.5);
     (tone * (1.0 + 0.34 * p.grain) - 0.10 * (1.0 - ease(0.0, 0.05, p.edge))).clamp(0.02, 1.0)
 }
@@ -162,7 +149,7 @@ fn layout(v: &View) -> Img {
         let mut sum = 0.0;
         for k in 0..N * N {
             let [a, b] = [k % N, k / N].map(|q| (q as f32 + 0.5) / N as f32);
-            sum += luma(v, x0 + i as f32 + a, y0 + j as f32 + b);
+            sum += luma(x0 + i as f32 + a, y0 + j as f32 + b);
         }
         let l = sum / (N * N) as f32;
         [l, l, l, 1.0]
@@ -180,7 +167,7 @@ fn directions(v: &View) -> Img {
         let mut d = [0.0_f32; 2];
         if j < rows {
             for (a, b) in [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)] {
-                let (s, c) = unit[ply(v, x0 + (i as f32 + a) * k, y0 + (j as f32 + b) * k).lie];
+                let (s, c) = unit[ply(x0 + (i as f32 + a) * k, y0 + (j as f32 + b) * k).lie];
                 d[0] += 0.125 * c;
                 d[1] += 0.125 * s;
             }
@@ -260,7 +247,7 @@ pub fn make(paths: &Paths, v: &View, dir: &Path) -> Result<PlyMap> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{COCKPIT, HOOD};
+    use super::super::{parts, COCKPIT};
     use super::*;
 
     #[test]
@@ -282,22 +269,21 @@ mod tests {
     }
 
     #[test]
-    fn every_ply_shows_on_the_track_and_the_plate() {
-        for v in [COCKPIT, HOOD] {
-            let mut seen = [0u32; 4];
-            let mid = 0.5 * (v.track[0] + v.track[1]);
-            for k in -540..=540 {
-                let a = (k as f32 * 0.1).to_radians();
-                seen[ply(&v, mid * a.sin(), v.piv - mid * a.cos()).lie] += 1;
+    fn every_ply_shows_on_the_plate() {
+        let mut seen = [0u32; 4];
+        for (i, j) in (0..150).flat_map(|i| (0..31).map(move |j| (i, j))) {
+            let (x, y) = (-374.0 + 5.0 * i as f32, 86.0 + 5.0 * j as f32);
+            if parts::plate_field(x, y) > 0.0 {
+                seen[ply(x, y).lie] += 1;
             }
-            assert!(seen.iter().all(|&n| n > 40), "{} {seen:?}", v.tag);
         }
+        assert!(seen.iter().all(|&n| n > 40), "{seen:?}");
     }
 
     #[test]
     fn the_layout_has_the_views_size_and_keeps_its_greys() {
-        let im = layout(&HOOD);
-        assert_eq!((im.w, im.h, im.c), (1760, 400, 3));
+        let im = layout(&COCKPIT);
+        assert_eq!((im.w, im.h, im.c), (1440, 560, 3));
         let n = (im.w * im.h) as f32;
         let mean = im.data.iter().step_by(3).sum::<f32>() / n;
         assert!((0.25..0.70).contains(&mean), "{mean}");
@@ -305,11 +291,9 @@ mod tests {
 
     #[test]
     fn the_map_covers_the_envelope() {
-        for v in [COCKPIT, HOOD] {
-            let m = PlyMap::at(&v, Path::new("x"), String::new());
-            let [x, y, w, h] = v.anchor.envelope;
-            assert_eq!(m.corner, [x, y]);
-            assert!(m.tile >= w && m.tile >= h);
-        }
+        let m = PlyMap::at(&COCKPIT, Path::new("x"), String::new());
+        let [x, y, w, h] = COCKPIT.anchor.envelope;
+        assert_eq!(m.corner, [x, y]);
+        assert!(m.tile >= w && m.tile >= h);
     }
 }

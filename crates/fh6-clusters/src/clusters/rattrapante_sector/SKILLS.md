@@ -81,19 +81,41 @@ One value per part per frame. "Token" is `data/design_tokens.json`, "spec" REV-L
 | Part | Driven by | Model | Constants and their source |
 |---|---|---|---|
 | Main hand (`motion::MainHand`) | `rpm` | spring with feed-forward; shown value always between its last place and the data | `needle` 0.070 s, zeta 0.75 (token); rests on the peak of a bounce within 200 rpm of the limiter, 0.1 s still, then 400 rpm/s; no feed-forward for 0.15 s after a gear change (skill) |
-| Split hand (`catchup::CatchUp`) | the rpm of the frame before the gear edge, then the main hand | held 1.2 s, then a snap onto the main hand, no overshoot | 1.2 s (board); `snap` 0.102 s, zeta 1.0 (token) |
-| Gilt chronograph wheel | the main hand's angle, 1:1 (same arbor) | none of its own; teeth blur | tooth pitch 1.2 degrees; blur from a quarter to half a pitch a frame, speed smoothed over 0.1 s (skill) |
-| Split-seconds wheel | the split hand's angle, 1:1 | as above | tooth pitch 0.9 degrees; the picture repeats every 45 degrees |
-| Clamp levers | the clamp state | `snap` spring | open by 6 degrees left, 3.6 right (*guess*: enough to see daylight at the shoe) |
+| Split hand (`catchup::CatchUp`) | the angle it had on the last frame in the gear that was left, then the main hand | held 1.2 s to the pixel, also while the scale turns under it; the jaws open one frame before it leaves, then a snap onto the main hand, no overshoot | 1.2 s (board); `snap` 0.102 s, zeta 1.0 (token) |
+| Split-seconds wheel: teeth and pins | the split hand's angle, 1:1 (hand and wheel are one piece) | none of its own; the teeth blur at speed and are sharp from the capture's own frame | 180 teeth, pitch 2 degrees (Lead · Design, 2026-12-22); blur from a quarter to half a pitch a frame, speed smoothed over 0.1 s (skill); a pair of pins every 60 degrees. The ring under the teeth stands still: turned steel looks the same at any angle |
+| Clamp arms | the clamp state: shut on the capture's own frame | shut at once, open on the `snap` spring | open by 5 degrees left, 3.2 right, about 9 px of daylight at the nose (*guess*, judged on the film strip) |
+| Blade springs | their arm's opening | bend with it: turned about their foot by a fixed ratio | -6.4 degrees left, 7.6 right, so the tip stays on the arm's back (computed from the two pivots) |
 | Column wheel | captures and catch-ups counted | `snap` spring, one tooth a step | 360/14 degrees: 14 ratchet teeth, seven columns |
 | Scale: ticks, batons, numerals, coach marks, light on the track | idle, shift point and limiter of the live car | critically damped, all on one spring; at once for another car | 0.9 s (skill) |
-| Shadows of hands, split-seconds wheel, levers | their part's angle and the light | drawn live, thrown away from the light | 12, 15, 20 and 11 px: 1.28 px for each px of height (film-grade-hardware) |
+| Shadows of the hands, arms and blades | their part's angle and the light | drawn live, thrown away from the light | 1.28 px for each px of height (film-grade-hardware): main hand 9 px, split hand 13 px and softer on the dial and 4 px on the main hand, arms 11, blades 6 |
 | Light on every metal part | `g_lat` | `VirtualLight` spring; keys cross-faded, a turning part by its own angle | -135 degrees, 25 degrees of swing at 1.5 g (token) |
 | Shift light: track, lume, lens setting | rpm at or over the shift point | whole on the crossing frame, off by decay; at 0.4 while the red sector is lit, so the shift stays the brightest state (RL11) | time constant 25 ms, 0 under 1e-4 (skill; token `motion.shiftLights` wants it gone in about 50 ms); lets go 120 rpm under (token `revStages`, RL10) |
 | Red sector | `on_limiter` | as above | in at 98.5 %, out at 97.5 % of the limiter (shared Signals) |
 | Double baton's inlay | `on_limiter` | dark until then (Lead · Design, 2026-12-22: the limiter lights one piece that is dark at the shift point); 10 Hz, lit on its first frame, its dark half at a fifth of the light | spec, RL13, RL14 (reduced flash: a 2 Hz breath 40 % deep) |
 | Start-up sweep, both hands | the race flag, once | up 0.35 s, back 0.30 s, never under the live value | token `motion.ignitionSweep` |
 | Speed digits | `speed` | hysteresis | token `speedDisplay` |
-| Shot group | each upshift's distance from the shift point | a dot lands on the frame of the capture | board |
+| Coach marks and the split hand's verdict | the capture's distance from the shift point of the gear that was left | on from the frame that confirms the shift to the end of the catch-up | go within 100 rpm, caution within 300, warning beyond (board) |
+| Ticks between the shift point and the limiter | the live car's red sector | redrawn with the scale | one per 20 rpm where that leaves 12 px, else per 50 or 100, every 100 longer (Lead · Design, 2026-12-22) |
+| Shot group | each upshift's distance from the shift point | a dot lands on the frame that confirms the shift | board |
 
 Every mover snaps on the first frame, for another car, on a change of the race flag and after a gap of 0.09 s or more.
+
+## Review states beyond the board's car (RL15, RL16, RL22)
+
+Held states, both views: cruise, build-up, at the shift under the limiter, on the limiter, a held catch-up.
+
+| Car | Idle, shift, limiter (rpm) | What it must show |
+|---|---|---|
+| Board's car | 900, 7,760, 8,000 | the red sector's 240 rpm at 83 px for each 100, a tick per 20 |
+| Low revs (a diesel) | 700, 4,200, 4,500 | five numerals with room between them, no tick closer than 12 px in the red sector |
+| High revs | 2,000, 11,600, 12,500 | the red sector's 900 rpm at 22 px for each 100: a tick per 100; no numeral hangs over the envelope |
+| EV or a car with no shift cue (`no_shift_cue`) | 0, none, 16,000 | no build-up, no shift light, no coach; the limiter still lights its one piece |
+
+Rev-limiter lines that need no render:
+
+- **RL8** yes: `lights.rs` and `catchup.rs` read the raw `rpm`, `shift_rpm`, `on_limiter` and `limiter_held`; no spring decides a stage.
+- **RL9** yes: `Lights::update` puts a stage's light on whole on the frame of the crossing; the strobe's first frame is lit (tests in `lights.rs`).
+- **RL10** yes: the shift stage lets go 120 rpm under its threshold and on an upshift's own frame (tests).
+- **RL15** yes in code: 12 o'clock is `shift_rpm` and the stop is `limiter_rpm` of the live car, on no rounded scale end (tests in `geom.rs`).
+- **RL16**: the places of the numerals are tested; whether they read is answered on the renders of the four cars above.
+- **RL17** yes: with `no_shift_cue` neither the stages nor the coach run, and the limiter still lights (tests).
