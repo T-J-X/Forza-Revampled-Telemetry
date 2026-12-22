@@ -302,14 +302,18 @@ fn sail(ctx: &Ctx, films: &Path, sky: &Sky, scratch: &Path) -> Result<PathBuf> {
     Ok(out)
 }
 
-/// Grades the renders and packs them: cell `2 * step + wing` (0 left, 1 right), [`COLS`] in a row.
-fn bake(renders: &Path) -> Result<Img> {
-    let picture = |i: usize| img::load(&render_path(renders, i / 2, &WINGS[i % 2]));
-    let shot = |render, i: usize| Shot {
+/// Cell `i` of the sheet, seen in its render: fold step `i / 2`, the left wing first.
+fn shot(render: &Img, i: usize) -> Shot<'_> {
+    Shot {
         render,
         fold: Fold::at(i / 2),
         side: WINGS[i % 2].side,
-    };
+    }
+}
+
+/// Grades the renders and packs them: cell `2 * step + wing` (0 left, 1 right), [`COLS`] in a row.
+fn bake(renders: &Path) -> Result<Img> {
+    let picture = |i: usize| img::load(&render_path(renders, i / 2, &WINGS[i % 2]));
     let mut grades = Vec::with_capacity(2 * STEPS);
     for i in 0..2 * STEPS {
         grades.push(shot(&picture(i)?, i).grade());

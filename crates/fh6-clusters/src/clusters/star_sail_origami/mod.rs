@@ -1410,7 +1410,7 @@ mod tests {
                 }
             }
         }
-        assert!(FILM_PEAK * FILM_RELIGHT[1] <= 0.35 + 1e-6);
+        const { assert!(FILM_PEAK * FILM_RELIGHT[1] <= 0.35 + 1e-6) }
     }
 
     #[test]
