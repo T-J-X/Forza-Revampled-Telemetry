@@ -2,7 +2,7 @@
 
 ## Now
 
-- Stage: the board of the new metal, before a new READY FOR GATE.
+- Stage: board r13 has both its yeses; the new metal is code (v26); the lamp's picture and plate v23 are next, then one gate.
 - **Numbering:** the board this page called r12 is **r13**. r12 is the five-digit rpm (v25), drawn and built on 2026-12-22 before these pages arrived. "Rows marked r12" in the motion plan are r13's too.
 - On the branch: board r12, plate v22b and code v25 (`90e256ad`: the rpm of a car that revs past 10,000 stays in its window), green on GitHub at `6690997c` (run 51054214203, 1,775 tests), and `main` at `97d7bf02` merged in. `main` holds the scaffold, its four goldens and the prebuilt studio maps.
 - Item 1 is closed: the flash audit over a bounce passes in Strobe (5% and 8%), Breath and Steady (`HANDOVER.md`, "Limiter hold").
@@ -12,7 +12,7 @@
 
 ## Next action
 
-Post board r13 (P1), run PRE-CHECK's commands over it, and send it to Orchestrator · Abstract, then to Lead · Design. Until R0 the recipe of plate v23, the panorama's graph and the tests of the ring go on; no drawing code.
+Choose the lamp's picture from the third sheet (`renders\2026-12-22_lamp-head\`), put its drawing and seed into the recipe, and run the final card job once: lamp, plate v23 and brim. Then PRE-CHECK, Tools · Asset check, and Lead · Design's stage 4 with the pictures it named (the lamp beside its 1024 px base; squares, cruise and held shift at 1:1 and 3x; the hood at 0.68).
 
 ## Left, in order
 
@@ -29,17 +29,17 @@ Done when: the flash audit passes over a bounce in Strobe, Breath and Steady.
 Lane: Penpot, a review
 The panels of v15 (finding 5), v16d (D16) and `f58ac408` (G12) each sent the metal back for hooks and nuts, and the cruise render of 2026-12-22 still shows them. One board settles every visible point, beside the laboratory photograph and a film still: the net, the line at the wall, the panel the metal mirrors, the band without speckle, the lip, the pods and necks. Show rest, cruise, shift, limiter, and 3,000 rpm with the throttle open, where the squares must read. The brim round the gear is a variant B.
 Done when: P1 is posted and R0 is yes, with a yes or no on the brim.
-- Done: no
+- Done: yes, 2026-12-22: Orchestrator · Abstract 14:07 UTC, Lead · Design 14:21, both with the brim. Conditions P1 to P4 and C1 to C4 are in `review\R0_board_r13.md` on the drive
 
 ### 3. Panorama and plate v23
 Lane: the 3070, a review
-The ComfyUI panorama first, then one plate with every change of the Blender plan. The etch leaves the band.
+The lamp the metal mirrors first, then one plate with every change of the Blender plan. The etch leaves the band. The recipe is written.
 Done when: Tools · Asset check says PASS on both, with FG1 to FG12 answered, and Lead · Design passes stage 4.
 - Done: no
 
 ### 4. The metal in code
 Lane: a build slot, the 3070
-The changes are the rows marked "r12" in the motion plan. Board r13 settles the numbers.
+Written on 2026-12-22 (v26); the measurements wait for the plate.
 Done when: at cruise the largest joined piece of light holds over half of the lit area, `flash` passes on the pull and on both held stretches, the gear keeps 7:1, and the GPU stays under 0.5 ms.
 - Done: no
 
@@ -85,7 +85,6 @@ Done when: PR 131 is merged or closed with a reason, and Orchestrator · Abstrac
 
 | Question | Who answers | Since |
 |---|---|---|
-| The brim round the still middle (variant B) or the soft black fade (A)? | Lead · Design, at R0 of board r13 | 2026-12-22 |
 | Ruling A took the lamps off and lets the dish be the rev counter. Is that what "Isn't the Rev counter the animation ?" meant? | TJX | 2026-12-15 |
 | May the dash's chat download the `preview-export.exe` that GitHub builds for its head? Until then it builds the same head on the PC. | TJX, asked in the dash's chat | 2026-12-22 |
 | Is the packet's cylinder count right in the real game, and what do electric cars and rotaries send? | whoever runs the next in-game test | 2026-12-01 |

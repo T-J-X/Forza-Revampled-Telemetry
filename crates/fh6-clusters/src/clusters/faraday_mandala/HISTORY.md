@@ -152,3 +152,11 @@ Orchestrator · Abstract's ROUND 11 GO (08:20 UTC) on Lead · Design's ruling A.
 ## 2026-12-22, the specialist's pages
 
 - `AGENTS.md`, `SKILLS.md` and `TASK.md` were written new on `main` (`7ac3db52`) and replace this branch's versions (merge of `97d7bf02`). The old task log, with rounds 10 and 11, v23, v24 and v25 step by step, is in `git show da69e2aa:crates/fh6-clusters/src/clusters/faraday_mandala/TASK.md`.
+
+### 2026-12-22 · Board r13 passes, and the new metal is code (v26)
+
+- R0 is yes twice, with the brim (variant B): Orchestrator · Abstract at 14:07 UTC with four conditions for the plate and four for the code, Lead · Design at 14:21 with two changes. Both are in: the two lights of the metal run softly into each other, and the orange gets brighter along its own hue, never towards white, where it turns pink and has passed the alarm red.
+- The first cure for the hooks (a lamp in the middle of the metal's picture) made a new fault: level metal is then the brightest, and the dish flared to twice its light as the throttle closed. The lamps now go out with the waves. Lesson: look at the frames between two states, not only at the states.
+- At 4 crests a second, right for v25's thin contours, a first-gear pull flashed over twice the allowed area in the new net (computed). It is 1.6 now.
+- Brands within 60° of hue of the shift orange, 17 of 37 with Porsche among them, build up in the family's pale blue (Lead · Design, rule G). The shift is the family's on every car (rule F).
+- The recipe of plate v23 is written: black acrylic for the band, a lathed lip, crowned pods, dark joints at the necks, the brim as a plate of its own, and the lamp the metal mirrors. `main` (`cee624a3`) is merged in.

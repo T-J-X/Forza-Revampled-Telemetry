@@ -26,8 +26,9 @@ This number says whether the metal looks like the photograph. On the 4K render t
 | Computed: ring at 10 degrees, base 0.04, 0.35 or 0.6 | 0.02 | 107 to 113 |
 | Computed: ring at 5 degrees, base 0.04 | 0.08 | 151 |
 | Computed: ring at 5 degrees, base 0.35 | 0.88 | 78 |
+| Computed: board r13, lamp overhead and ring at 4 degrees, soft 3, at 10, 42 and 100% throttle | 0.90, 0.92, 0.93 | |
 
-The sum is the slope of the six waves put into the formula of `RingLight::radiance_toward`; it takes seconds on the CPU. Squares never join: in Fig. 1b too they are separate marks in a grid. The twelve-fold weave breaks into fine lines above 70% throttle.
+The sum is the slope of the six waves put into the formula of `RingLight::radiance_toward`; it takes seconds on the CPU; `light_tests.rs` does it in the build. Squares never join: in Fig. 1b too they are separate marks in a grid. The twelve-fold weave breaks into fine lines above 70% throttle.
 
 ## Blender plan
 
@@ -47,17 +48,17 @@ Recipe `tools/asset-forge/src/recipes/faraday_mandala.rs` on the branch: Cycles 
 
 ## Motion plan
 
-Constants from the branch's `mod.rs`. Those of the r12 rows are computed; board r12 settles them.
+Constants from the branch's `mod.rs`, `metal.rs` and `physics.rs`.
 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
-| Wavelength | held rpm x cylinders | dispersion relation; a crest at the dish's edge moves at most 4 lines a second, half of that with reduced flash; rests while the shift is held | kit, recomputed | built |
-| Wave height | throttle | stands from 7%, falls from 5%; grows in 0.12 s, decays in 0.25 s; tilt at most 12° | kit | built |
-| Light of the waves | tilt, and the band's arc and colour | ring 5° off the axis, 3° wide, soft 1°, base 0.35 of the lit arc; below 6° of tilt times (tilt / 6°)²; 0.7 in the build-up, 0.40 from the shift. Mean light on hexagons, full ring as 1: 0.06 at 10% throttle, 0.15 at 20, 0.13 at 42, 0.07 at 100 | `RingLight::new`, `.arc`, `.soft`, `.base` | r12; today 10° and base 0.04 |
-| Line at the wall | the band's arc and colour, on the same frame | none of its own: reads `arc_fraction` and `band_color`; its unlit part takes the ring's base | the rings of `MENISCUS`, closed | r12; today 76° on the key's side |
-| Mirrored panel | lateral g, longitudinal g | azimuth from the shared `VirtualLight`; leans 0.02 rad per g up to 1.5 g, token spring `fluidSlosh` | `Environment::Map` turned by `OpticalGlass::aim`; `light` at 0 | r12; today a key with a lobe of 0.14 |
-| Edge of the still middle | wavelength | full height a quarter wavelength outside R 94, 6 to 30 px | `StandingWaves::still`, no veil | r12; today one wavelength, 30 to 90 px, under a veil |
-| Gear change | gear | the waves turn into their negative in 0.08 s; the new pattern grows inward from 0.55 of the radius in 0.2 s | kit | built |
+| Wavelength | held rpm x cylinders | dispersion relation; a crest at the wall moves at most 1.6 lines a second, half of that with reduced flash; rests while the shift is held | kit, recomputed | built, v26 |
+| Wave height | throttle | stands from 7%, falls from 5%; grows in 0.12 s, decays in 0.25 s; steepest tilt from the onset to full throttle: squares 6.5 to 10°, hexagons 7 to 10°, twelve-fold 7.5 to 9.5° | kit | built, v26 |
+| Light of the waves | the waves' height and steepness, and the band's arc and colour | ring 4° off the axis, 5° wide, soft 3°, base 0.12 of the lit arc; lamp 0.15 at the zenith, gone 13° off it; both times height^2.8 and (tilt / full tilt)^1.4 to 2.6; 0.7 in the twelve-fold, 0.9 from the shift | `metal.rs`: `RingLight` and the lamp's picture in `Environment::Map` | built, v26 |
+| Line at the wall | the band's arc and colour, on the same frame | reads the band's arc; luminance 0.34 beside the lit arc, 0.12 beside the rest | a closed ring at R 200, sigma 1.2 px | built, v26 |
+| Mirrored lamp | lateral g, longitudinal g | azimuth from the shared `VirtualLight`; leans 0.02 rad per g up to 1.5 g, token spring `fluidSlosh` | `Environment::Map` turned by `OpticalGlass::aim`; `light` at 0 | built, v26 |
+| Edge of the still middle | none | the waves run to the brim at R 94 | a black disc and the brim's plate | built, v26 |
+| Gear change | gear | the waves turn into their negative in 0.08 s; the new pattern grows inward from 0.55 of the radius in 0.2 s behind a dark front | kit | built, v26 |
 | Limiter look and cut | `limiter_held` | band white-hot and metal flat from the first limiter frame until 0.5 s after the last; a new gear ends both at once; no timer in the dash | kit | built, v24 |
 | End strobe | `on_limiter`; as a breath or steady light, `limiter_held` | the band's last 9° on `Strobe::LIMITER` in the driver's `LimiterStyle`: 10 Hz, a 2 Hz breath that never goes dark, or steady | kit | built, v24 |
 | Rpm digits | rpm | hold of 100 rpm, the surface 60; both only rise while the limiter look holds | text | built, v24 |

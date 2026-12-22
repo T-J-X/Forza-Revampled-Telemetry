@@ -13,7 +13,7 @@ Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), 
 | Target | `concept`; benchmark: a laboratory photograph of Faraday waves |
 | Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
 | Design hat | 3C |
-| Penpot page | `07 · FaradayMandala`, `65dba100-933b-8017-8009-03d1c9ad1b9b`; board r11 `516d8991-3899-8088-8009-1aba0f0597de` |
+| Penpot page | `07 · FaradayMandala`, `65dba100-933b-8017-8009-03d1c9ad1b9b`; board r11 `516d8991-3899-8088-8009-1aba0f0597de`; r13 is the one the metal, the rig and the brim follow |
 | Branch and PR | `claude/project-thread-hqrmcu`, PR 25 |
 | Chat | `local_c1f69d34-cb96-4999-91fb-fa3a4be93ea7` |
 
@@ -28,7 +28,7 @@ What those years tell you here:
 - **A liquid has no brushed gleam.** A soft highlight on it is a large soft lamp, sharply mirrored. Our key is blurred in the metal instead (`METAL_ROUGHNESS` 0.14). That lifts even the darkest twentieth of the waves to 0.011, and they read as rubber. Take the lobe away and put the softness into what the metal mirrors. (Measured on the cruise render of `6da2adaa`; `mod.rs` on the branch)
 - **The dish sees only the 24 degrees above it.** A wave of 12 degrees mirrors what stands 24 degrees off the camera's axis, and nothing lower. The studio map it mirrors today is black out to 44 degrees, so none of it has ever reached the waves. The light of the new panorama stands between 8 and 22 degrees, on one side only: under an even ring a wave and its negative look the same, and the gear change would vanish. (Measured on `prebuild/computed/liquid_metal_studio_env.png`; `RESEARCH.md` section 9)
 - **Clean metal stands proud at the wall.** It meets glass at 146.8 degrees (advancing), so its edge is a round shoulder about one capillary length wide, 2.9 mm or 22 px at the review car's zoom, and some facet of it always mirrors the lamps. The laboratory photograph has a thin line of light round two thirds of its wall. Ours has a crescent of 76 degrees on the key's side. Draw the line all round, in the band's light where the band is lit. ([Galinstan measured in nitrogen](https://engineering.purdue.edu/oxidemems/conferences/mems2010/pdf/papers/MP61.pdf); measured on Fig. 1a)
-- **Nothing stands still by itself.** Only an edge that holds the metal keeps it still: the wave is nothing at the edge and full a quarter wavelength on. Ours fades under a black veil up to 90 px wide. At 1,500 rpm 47 px of waves are left, 0.6 of a wavelength, and at 2,500 rpm 1.3, so the squares never read as a grid. Run the waves up to the still middle within a quarter wavelength, and ask for a thin brim there for them to end on. (Computed from `still_w` and `VEIL` in `mod.rs`)
+- **Nothing stands still by itself.** Only an edge that holds the metal keeps it still: the wave is nothing at the edge and full a quarter wavelength on. Ours fades under a black veil up to 90 px wide. At 1,500 rpm 47 px of waves are left, 0.6 of a wavelength, and at 2,500 rpm 1.3, so the squares never read as a grid. Since v26 the waves run to a thin brim round the still middle and end there. (Computed from v25's `still_w` and `VEIL`)
 - **0.534 N/m is a measurement.** It is clean Galinstan in nitrogen, 534.6 ± 10.7 mN/m; `RESEARCH.md` calls it a design value. Above 1 ppm of oxygen the metal grows a skin and stops moving like a liquid, so a wrinkle, a dull patch or a film on the dish is a fault, never character. (Same paper; `RESEARCH.md` section 2.2)
 - **A diffuser hides its grain.** The speckle on our unlit band is about 4 px, half a millimetre at the same zoom, so the band reads as stone. For a band that must go dark, the real part is black-and-white acrylic: black when off, the lamp's colour when on, 17% transmission, the diffusing pigment inside. Smooth satin, no etch. (Measured on the idle render; [data sheet of the 9H001 grade](https://www.zenit.cz/public/media/Plasty/Zenit_Technicky_List_Plasty_Plexiglas_LED_9H001_AJ.pdf))
 
@@ -48,6 +48,9 @@ You send it back when:
 - **Layout** (board r11): dish Ø406 with the gear in its still middle (radius 94), rpm in the left pod, speed in the right, logo at the lower right (320 x 56 px).
 - **Revs per car:** arc, ticks, numerals and red line end at the car's own limiter; the wave zoom stays on the engine's maximum. In top gear the band never takes the shift colour, but the limiter still shows.
 - **Cylinders:** the setting `FaradayMandalaCylinders` wins, then the packet's count (not yet checked against the real game), then 4.
+- **The metal's light** (board r13): one round lamp straight above and the band as a soft ring, no key light. Level metal is the brightest, so the lamps go out with the waves: on no frame of a lift, a throttle-on, a gear change or the limiter's cut is the metal brighter than before or after it (Orchestrator · Abstract, C1).
+- **The brim** round the still middle is in (variant B, both R0s): 3 px of the lip's chrome, one glint on the key's side, darker than the gear and the lit band. **The band is black-and-white acrylic,** black when off (Lead · Design, no. 271).
+- **Colour:** the shift is the family's orange on every car, and it gets brighter along its own hue, never towards white (Lead · Design, rules F and G).
 - **The flash count over the whole 60-frame sequence** shows a 115 px strip from the moving waves and digits. Lead · Design ruled it no blocker (2026-12-15).
 
 ## TJX's words on this dash
@@ -66,7 +69,7 @@ Built. The metal mirrors the band, so every cue runs through the waves as well. 
 
 | State | What shows |
 |---|---|
-| Rest | an unlit opal band; the lit arc ends at the revs, in the palette's primary; throttle shut, the metal is a flat mirror |
+| Rest | the unlit band, black when off (acrylic from plate v23 on, opal until then); the lit arc ends at the revs, in the palette's primary, or in the family's pale blue when that primary lies within 60 degrees of hue of the shift orange; throttle shut, the metal is a flat mirror |
 | Build-up | the arc brightens towards its middle but stays under the shift's light; an amber mark at the shift point |
 | Shift | the whole arc in the steady shift colour `#FF5A1F`; the waves take it too and stand still |
 | Limiter | the metal is cut flat and goes black; the band is steady white-hot; only its last 9 degrees (27 px) strobe, with no red; they breathe or stay lit if the driver's limiter style says so |
