@@ -1820,13 +1820,15 @@ pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
     Box::new(AmgMbuxSupersport::new(setup))
 }
 
-/// The red gate's state this frame: lit from `red` (the shift point) or on the limiter, dark
+/// The red gate's state this frame: lit from `red` (the shift point) or while the limiter look
+/// holds (`Signals::limiter_held`, so an engine bouncing off the limiter never flickers it), dark
 /// again `GATE_HYSTERESIS_RPM` under `red`; with no gear to shift to (RL17) only the limiter lights
 /// it.
 fn gate_state(was: bool, s: &Signals, red: f32) -> bool {
+    let limiter = s.on_limiter || s.limiter_held;
     if s.no_shift_cue {
-        s.on_limiter
-    } else if s.rpm >= red || s.on_limiter {
+        limiter
+    } else if s.rpm >= red || limiter {
         true
     } else if s.rpm < red - GATE_HYSTERESIS_RPM {
         false

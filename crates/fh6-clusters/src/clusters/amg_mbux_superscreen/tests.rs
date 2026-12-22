@@ -223,9 +223,83 @@ fn static_parts_stay_under_the_static_light_cap() {
 
 #[test]
 fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
-    crate::no_gpu::assert_follows_the_limiter_style(
+    let lights = |dash: &AmgMbuxSuperscreen, pal: &Palette| -> Vec<Option<Color>> {
+        vec![dash.drive.limiter.then(|| pal.shift.intensity(dash.drive.strobe_light))]
+    };
+    let theme = fh6_core::ClusterTheme::AmgMbuxSuperscreen;
+    crate::no_gpu::assert_follows_the_limiter_style(theme, AmgMbuxSuperscreen::new, lights);
+    // The shift light: the pale rings, the crescents' edges and the strip, all on one switch.
+    let with_shift = |dash: &AmgMbuxSuperscreen, pal: &Palette| -> Vec<Option<Color>> {
+        let mut all = lights(dash, pal);
+        all.push(dash.drive.pale().then_some(pal.roles.ink));
+        all
+    };
+    crate::no_gpu::assert_holds_through_a_bounce(theme, AmgMbuxSuperscreen::new, with_shift);
+    crate::no_gpu::assert_rev_light_stays_through_a_bounce(theme, AmgMbuxSuperscreen::new, |d| d.drive.fill);
+}
+
+/// The shift look, the lines that strobe, the road's reach and the first pale ring on each frame of
+/// the bounce sequence.
+fn bounce_frames() -> Vec<(bool, bool, bool, f32)> {
+    let mut frames = Vec::new();
+    crate::no_gpu::drive_bounce(
         fh6_core::ClusterTheme::AmgMbuxSuperscreen,
         AmgMbuxSuperscreen::new,
-        |dash, pal| vec![dash.drive.limiter.then(|| pal.shift.intensity(dash.drive.strobe_light))],
+        LimiterStyle::Strobe,
+        |_, dash, _| {
+            let d = &dash.drive;
+            frames.push((d.pale(), d.limiter, d.held, dash.hot_from()));
+        },
     );
+    frames
+}
+
+#[test]
+fn the_pale_rings_hold_from_the_shift_point_through_a_bounce() {
+    // Lead Design, 2026-12-22: pale and steady from the shift point on, also while the engine
+    // bounces off its limiter; only the horizon line and the strip follow the limiter itself.
+    let frames = bounce_frames();
+    let first = frames.iter().position(|f| f.0).expect("the shift point is crossed");
+    assert!(
+        !frames[first].1 && !frames[first].2,
+        "the shift point, under the limiter"
+    );
+    // 4th gear: from the shift point to the end of the 8% bounce.
+    assert!(frames[first..102].iter().all(|f| f.0), "the shift look drops");
+    assert!(frames[12..102].iter().all(|f| f.2), "the road and the underline drop");
+    let switches = frames[12..102].windows(2).filter(|w| w[0].1 != w[1].1).count();
+    assert!(switches >= 18, "the limiter's own lines follow the bounce: {switches}");
+    // The revs fall in the same gear: gone by the first stage, and no pale ring is left over.
+    assert!(!frames[137].0 && !frames[137].2);
+    // The top gear: nothing at the shift point (RL17), then the limiter look, held.
+    let top = 138 + frames[138..].iter().position(|f| f.0).expect("the limiter is reached");
+    assert!(frames[top].1, "the top gear shows only the limiter");
+    assert!(frames[top..].iter().all(|f| f.0 && f.2));
+}
+
+#[test]
+fn a_car_that_shifts_far_under_its_limiter_shows_the_pale_rings_too() {
+    let mut dash = None;
+    crate::no_gpu::drive_bounce(
+        fh6_core::ClusterTheme::AmgMbuxSuperscreen,
+        AmgMbuxSuperscreen::new,
+        LimiterStyle::Strobe,
+        |i, d, _| {
+            if i == 0 {
+                dash = Some(d.clone());
+            }
+        },
+    );
+    let mut dash = dash.expect("one frame");
+    // The learned table and the driver's profile both go down to 80% of the limiter and less.
+    for fill in [0.55, 0.80, 0.90, 0.944, 1.0] {
+        dash.drive.fill = fill;
+        dash.drive.shift = true;
+        assert_eq!(dash.drive.heat(), 1.0, "{fill}: full strength at the shift point");
+        let rings = fill * RINGS as f32 - dash.hot_from();
+        assert!(rings >= 2.0 - 1e-3, "{fill}: {rings} pale rings");
+        dash.drive.shift = false;
+        assert_eq!(dash.hot_from(), 9.0, "{fill}: the red zone below the shift point");
+    }
+    assert!(dash.drive.heat() > 0.99, "the heat builds under the shift point");
 }
