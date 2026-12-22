@@ -37,6 +37,10 @@ pub fn layout(theme: ClusterTheme, config: &AppConfig, tokens: &Tokens, view: Vi
 /// The scrim to draw with [`layout`]'s layout. It covers the same part of the screen whichever
 /// dash is shown, because the factory dials it hides stay where they are: a raised dash moves up
 /// and its scrim does not.
+///
+/// A host then holds a plate on the dials with [`fh6_kit::scrim::pinned`] and gives it room for the
+/// dash with [`Placed::scrim`](crate::binnacle::Placed::scrim), in that order: `pinned` sets where
+/// the plate goes, and what comes before it moves the dome.
 #[must_use]
 pub fn scrim(theme: ClusterTheme, config: &AppConfig, tokens: &Tokens, view: View, target: (u32, u32)) -> ScrimFit {
     let fit = ScrimFit::from_config(config, view.fit_view());
@@ -49,7 +53,10 @@ pub fn scrim(theme: ClusterTheme, config: &AppConfig, tokens: &Tokens, view: Vie
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::binnacle;
     use crate::catalog::CATALOG;
+    use fh6_core::FitView;
+    use fh6_kit::scrim::{bounds, pinned};
     use fh6_kit::vec2;
 
     const VIEWS: [View; 3] = [View::Cockpit, View::Hood, View::Chase];
@@ -167,7 +174,7 @@ mod tests {
             for target in TARGETS {
                 let at = |theme| {
                     let l = layout(theme, cfg, &tokens, View::Cockpit, target);
-                    let s = scrim(theme, cfg, &tokens, View::Cockpit, target);
+                    let s = pinned(scrim(theme, cfg, &tokens, View::Cockpit, target), &l);
                     let centre = l.to_target(vec2(s.center.0, s.center.1));
                     let void = l.to_target(vec2(s.center.0, s.void_top));
                     (centre, void, s.semi_axes.0 * l.scale, s.opacity)
@@ -176,6 +183,36 @@ mod tests {
                 assert!((own.0 - raised.0).length() < 0.01, "{target:?}: {own:?} {raised:?}");
                 assert!((own.1 - raised.1).length() < 0.01, "{target:?}: {own:?} {raised:?}");
                 assert_eq!((own.2, own.3), (raised.2, raised.3), "{target:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_plate_stays_on_the_factory_dials_when_the_dash_is_raised() {
+        let tokens = Tokens::default();
+        for cfg in &configs() {
+            for target in TARGETS {
+                // Where the plate's corners and its soft black land on the screen.
+                let at = |theme, hold: bool| {
+                    let own = layout(theme, cfg, &tokens, View::Cockpit, target);
+                    let placed = binnacle::place(theme, cfg, own);
+                    assert_eq!(placed.layout, own, "{theme} floats above the binnacle");
+                    let fit = scrim(theme, cfg, &tokens, View::Cockpit, target);
+                    let fit = placed.scrim(if hold { pinned(fit, &own) } else { fit });
+                    let plate = bounds(&fit);
+                    (own.to_target(plate.min), own.to_target(plate.max))
+                };
+                // Pinned, it lies on the same dials as with the dash at the driver's own place. A
+                // host that forgets to pin it still gets the plate that dash would have had.
+                let own = Layout::from_config(cfg, &tokens, View::Cockpit, target);
+                let fit = ScrimFit::from_config(cfg, FitView::Cockpit);
+                for (hold, fit) in [(true, pinned(fit, &own)), (false, fit)] {
+                    let plate = bounds(&fit);
+                    let want = (own.to_target(plate.min), own.to_target(plate.max));
+                    let got = at(ClusterTheme::WindshieldHud, hold);
+                    assert!((got.0 - want.0).length() < 0.02, "{target:?} {hold}: {got:?} {want:?}");
+                    assert!((got.1 - want.1).length() < 0.02, "{target:?} {hold}: {got:?} {want:?}");
+                }
             }
         }
     }

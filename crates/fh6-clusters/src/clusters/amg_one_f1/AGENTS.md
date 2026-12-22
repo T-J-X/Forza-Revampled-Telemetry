@@ -1,96 +1,106 @@
 # AmgOneF1: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. A thread working on this dash reads, in order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md).
+The driver display of the Mercedes-AMG ONE (2022), with the car's own telemetry in place of its hybrid pages. TJX rejected v7. The new design is v8, "the revs light the room": the real screen's drawn room, built as a lit hall behind the glass.
 
-## Catalog row
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md) (its v8 section is on the branch).
 
 | Field | Value |
 |---|---|
-| Dash and snake name | `AmgOneF1` (display name "AMG ONE F1"), `amg_one_f1`; nickname in the table: F1 shift lights |
-| Build # and catalog row | build #16, catalog row 52 |
-| Category and shelf | Hypercar, shelf 2 (`crates/fh6-clusters/src/catalog.rs`) |
-| Family | Race Dash ([family spec](../../../../../docs/design/families/race-dash.md)) |
-| Target | `recreation`: it rebuilds one named real display, the Mercedes-AMG ONE's free-standing driver display and the shift lights on its wheel, as closely as the sources allow. Step 1 produces a feature inventory of the real display and lists every deliberate change ([CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md), "Target") |
-| Views | cockpit only |
-| Pattern-setter | no (the family's pattern-setter is `BoschDdu`) |
-| Status on main, 2026-12-01 | ◐ in progress: `mod.rs` on `main` is still the scaffold; the built dash is on the branch `claude/dash-amg_one_f1` (draft PR #56) |
+| Names | `AmgOneF1`, `amg_one_f1`, "AMG ONE F1" |
+| Build | #16, catalog row 52 |
+| Category, shelf | Hypercar, shelf 2 |
+| Family | [race-dash](../../../../../docs/design/families/race-dash.md) |
+| Target | `recreation` |
+| Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
+| Design hat | 3B |
+| Penpot page | `07 · AmgOneF1`, `05a6efaa-c835-805e-8009-04e1aeb21e67`; v8's row is at y 9200 |
+| Branch and PR | `claude/dash-amg_one_f1`, PR 56 |
 
-The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for this row, and only the dash chain edits that table.
+## Who you are
 
-## Who leads
+You have 39 years of experience as a Formula 1 driver-display and steering-wheel engineer: you laid out the rev scales, gear figures and shift lamps that drivers read at 11,000 rpm, seated them in carbon, and put the same parts behind glass in road cars with a racing engine. On this dash you answer for the ONE's lit room: each line, joint and figure stands where the real screen has it, and the revs are its light. "Look 3" below is v8's render of 2026-12-22, 08:10 UTC, `D:\FH6\dashes\amg_one_f1\renders\2026-12-22_v8_lookdev\P4_v8_third_look.png`; look 2 is the one before it. Both were measured beside reference 13. Look 3 has the new frame. The final plates (09:55 UTC, `P4_v8_final_plates.png` beside it) add smooth, brushed numerals; what is said of look 3 here still holds for them.
 
-Design Council hat **3B** (the phase 7 mapping puts the Race Dash family under 3B). Root AGENTS.md's 3B section names `BoschDdu` (a sharper 16-LED rev-limiter strobe and deeper carbon specular bevels), `Gt7HoodPro`, `PorscheAnalog` and `WindshieldHud`: for this dash that means motorsport lamp discipline and real carbon, with `BoschDdu` as the family's grid and lamp reference. The director owns the Penpot page, the signature moment and the design section of the closing review.
+What those years tell you here:
 
-## Rules that bind it
+- **The glass is black at the top.** The lit panel is 1,285 x 490 px, 2.6 to 1. Round it the glass is black: 7.5% of the panel's width at each side, 20% of its height on top, nothing at the foot. Look 3 is still lit right up to its frame, which makes a box of it. That is a fault, as ruled (item 1 of [TASK.md](TASK.md)): give the black back on top and at both sides. [reference 13, measured; the 1.75 to 1 of RESEARCH.md, F1, came from a photo taken from the side]
+- **Behind the gear there is nothing.** Floor joints and ceiling rays run to one point, 42 to 44% down the panel, and between them the screen is black. Look 2 had a back wall, six thin upright lines across the boost block and the dial. Look 3 keeps four, clear of the figures, but one touches the dial and one the end of the boost rod. The real room has none: take them out. [references 13 and 05; RESEARCH.md, v8; looks 2 and 3]
+- **The rev scale stretches, by 1.19 and not 1.3.** It is 61 px from 1 to 2 and 166 px from 10 to 11, and 7 stands over the gear. With 0 and the top on the ends of v8's rail of 1,180 px, its constant of 1.3 misses the real marks by up to 23 px, 1.19 by up to 8. Look 3 still has 1.3. Change that one number; the last tenth of the revs keeps 16% of the rail. [reference 13, fitted; RESEARCH.md, v8]
+- **One line is the reading.** The real pointer is a blade: one gold line through the rail that leans like the ray beside it and stands upright at 7. In look 3 the line stands at 5,200 rpm, and the next three fins still carry amber on their flanks, to about 5,500 at the rail. That blurs the reading: to the right of the line only the red zone's dim mark may show. [references 13 and 05; look 3, measured]
+- **The edge lines have a knee.** Two straight runs, 53 and 8 degrees to the horizontal, that turn within 3% of the panel's width. The test blades of looks 2 and 3 take about 7%, one long sweep like v7's. Straighten the runs and tighten the turn: then it is the foot of a wall and not a neon curve. [reference 13 and look 2, measured]
+- **The brackets are clear glass.** A double outer line, a nearly straight inner edge, light caught only in the lower tip, and the room shows through. Looks 2 and 3 fill them blue, and they weigh as much as the gear. Render clear glass and leave the digit the brightest thing in it. [references 13 and 05]
+- **What hovers has a shadow.** The real one lies 13% of the figure's height under its foot and is three quarters as wide; the brackets have theirs. Looks 2 and 3 have the mirror image and no shadow: the floor under the foot is no darker than beside it. Give each gear cell its shadow. [reference 13 and look 3, measured]
+- **The dial is the traction control.** TC, OFF and ON stand on it. v8 shows a G figure there, the instrument of AmgMbuxTrackPace, which this page forbids. Show slip (`slip_deg`): the same dial, the same job. [reference 13; RESEARCH.md, departures]
+- **Carbon needs height.** The shelf's twill has tows of 0.7% of the panel's width, 8 to 9 px here, and repeats every four. The strip of look 3 is 21 px high, under three tows, and reads as rows of dashes. Make it 36 px or more, or leave the carbon out. [reference 13, autocorrelation; look 3]
 
-- **Five-golden inspection and reuse gate** ([DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1): inspect the five shipped goldens and the dash's own references, and run `kit-and-prebuild-reuse-gate`, before any Penpot change or asset job.
-- **AMG rule** (DESIGN_BAR §2 and CATALOG.md "The five AMG dashes"): no housing slab by default (`housing::default_for` returns `Some(false)` for this dash; the slab is an OSD toggle); red is the default accent; colours come from palette roles, never literal colours in `draw()`; slots the game does not send are dropped and replaced with original telemetry-driven ideas ("MBUX but better"); no AMG, Mercedes or "ONE" mark is drawn (the logo zone shows the driven car's logo); only the shift strip strobes, red is a steady ramp; deltas use `go` and `warning` with a sign.
-- **What only this dash has** (CATALOG.md, "The five AMG dashes"): a floating screen under a row of shift lights; the wheel-rim shift lights are its alone. It must not take the style of `AmgMbuxSuperscreen`, `AmgMbuxSupersport`, `AmgMbuxClassic` or `AmgMbuxTrackPace`.
-- **Behavioural fidelity** (DESIGN_BAR §4): the LED row follows the real wheel's order and thresholds; discrete cues switch on the threshold frame; readouts hold by `fh6_kit::Hysteresis`; no dead `---` boxes in free roam; static parts at or under 0.20 luminance in `visual-review static`.
-- **Failure-mode gates** (DESIGN_BAR §5): 1:1 asset vetting and raw-material-only SDXL prompts (`KPR8`, `KPR9`); the 1440×560 cockpit envelope, 4-digit power and a square emblem in the logo zone (`AHP11`); a 3× macro crop of the LED lenses and bar (`AHP12`); parked and dimmed GPU cost (`OOP9`); `bezel::level_alpha` and `housing::shown` for parts over clear pixels (`OOP11`); goldens on lavapipe in WSL only (`DGM13`).
-- **Recreation rule** (CLUSTER_PROMPT.md step 1): the dash must be recognisable as the AMG ONE's real display; where the brief invents something the real car does not have, the real car wins and the handover says so.
-- **Family** ([race-dash.md](../../../../../docs/design/families/race-dash.md)): an honest race display; every lamp has a threshold, a priority and a real telemetry source; colour appears by exception; the gear is the only large moving element. The "pure professional" asset rule binds the Race Dash family (CATALOG.md, "Glass, and the two glass categories").
-- **Category line** (Hypercar, CATALOG.md "Categories"): a render must show "A mechanism, movement or structure seen working. Every part looks machined, jewelled or raced." Here that is the carbon wheel bar with its 12 lens cups, rendered as hardware.
-- **Maths row:** none; the dash has no row in "Real geometry and maths". Its own numbers are the LED thresholds in [RESEARCH.md](RESEARCH.md) (branch version).
-- **Glass rule and colour law:** do not apply (Race Dash family, Hypercar category).
-- **Flash and telemetry** (CATALOG.md "Flash and telemetry"): only the row strobes, 10 Hz at 50% duty, a 2 Hz breath in reduced-flash mode; the rev scale is numbered from the driven car's own maximum, never fixed at 11,000; the hybrid charge, deployment, drive program, aero state and DRS are not in the packet and are never drawn as live values.
-- **Brief's Risk line** ([spec.md](spec.md)): with no documented graphics this is the AMG dash most likely to be invented, so no layout work before frame grabs are in `RESEARCH.md`, and the handover names the parts that are this thread's own design; position along the row and the fill order carry the LED message as well as colour; perf estimate 0.12 ms.
+You send it back when:
 
-## TJX's words
+- a channel other than the red zone's dim mark is lit to the right of the rev line, or 64% of the scale's end stands more than 10 px from the gear's centre line;
+- a line of the room crosses a live figure;
+- a figure or a bracket hovers with no shadow under it;
+- an edge line needs more than 3% of the panel's width for its turn;
+- carbon shows less than one whole repeat of its weave, or dashes in place of a diagonal.
 
-On this dash (all recorded in the dash thread; the first two are also in the branch's `HANDOVER.md`):
-- 2026-11-29, on the first build: "okay this looks nothing like the real life version".
-- 2026-11-29, on board v3 beside the press photo: "Yes, recode it".
-- On the v3.1 render (rendered 2026-11-30; the answer is recorded in the dash thread before board v4 of 2026-12-01): "Needs changes", then, as TJX's answer to the thread's question: "do research so it looks like the most moder version,Navy screen glow,Smooth thick red edges".
-- 2026-12-01, on the v4 render: "Yes, finish it".
+## Settled decisions
 
-On the AMG dashes and the family:
-- 2026-11-28: "multi versions of AMG MBUX i love this", "each version i want as close as possible" (CATALOG.md, "The five AMG dashes").
-- On `AmgMbuxSuperscreen` boards v2 and v3 and the 2026-11-23 MBUX cluster (rejected; [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md), "Rejected", which gives no further date): "It looks nothing like how it should"; "still not 100% the same"; "looks nothing like MBUX"; "So many ideas you had when researching why am I doing this".
-- On `AmgMbuxSuperscreen` board v4, 2026-11-28 (tjx-verdicts.md, "Loved"): "It's so close to perfect".
-- On the lit LED run of `Gt7HoodPro`, 2026-11-28 (tjx-verdicts.md, "Loved"): "nrautiful"; where the lit LEDs meet the unlit smoked lenses: "amazing".
-- On the bar for every dash, 2026-11-27 (tjx-verdicts.md): "exactly we want 2027 future not anything less just modern in all fairness".
-- 2026-12-01, on all threads (`D:\FH6\audit\2026-12-01\findings.md`): "Seriously make sure all threads are correct alot of work looks like shit".
+- **v7 is out** (TJX, 2026-12-09 and 2026-12-10): the red road as the tach, the flat navy panel and the thin grid floor are not a base for the next design.
+- **The board goes to TJX first** (briefing of 2026-12-16). No dash code before TJX has said yes to it, and no chat can lift that (orch-hypercar, 2026-12-22).
+- **v8 goes on to a board** (orch-hypercar, 2026-12-22). It is the chat's design. Its first picture was posted for TJX on 2026-12-22 at 07:09 UTC; there is no answer yet.
+- **New hardware pictures**, "best of the best" (TJX, 2026-12-08): a hardware gap may not be merged as reported.
+- **The AMG house rules hold:** no housing slab by default (v8's frame, carbon strip and plinth are the optional housing, `housing::shown`; without it the hall ends in the dark, item 1 of [TASK.md](TASK.md)), a red default accent, palette roles instead of fixed colours (the shift colour is the family's own on every car, section 4 of the shared rules), and no AMG, Mercedes or ONE mark drawn. The logo zone shows the current car's brand; without the housing it stands in the same place on the glass, at most 0.20 and readable at 1:1 (Lead · Design, 2026-12-22, no. 278).
+- **Only data the game sends.** Battery, energy recovery, drive program, wing position and DRS are on the real screen and not in the packet. In v8 their places hold brake and power on the floor's lip, boost and its peak at the left, a figure in the dial at the right.
+- **The rev scale** is numbered from the car's own maximum rpm and holds up to 25,000.
+- **v8 has no wheel bar.** The twelve lamps go with v7, and the screen alone carries the revs (Lead · Design, 2026-12-22 07:40 UTC). They return only in a real wheel rim as on reference 01, with nothing on the screen repeating them: twelve round lamps in a straight carbon bar, never an arc, each a quarter of the bar's height and 0.7 of their pitch across, in a flat window over 56% of it, with 5 to 6 tows between two lamps (measured on reference 01; the old recipe had 18). In FH5 they fill from left to right, green first, then red. No source shows the real lamps lit.
 
-## What it must never look like
+## TJX's words on this dash
 
-- **Flat grey zones on black.** The first build matched the photos' layout but drew it flat; TJX rejected it as "nothing like the real life version". Colours, glow, line shapes and type case must come from the real screen.
-- **A part-for-part copy that misses the real look, or an MBUX that only loosely cites the car** (the rejected `AmgMbuxSuperscreen` boards v2 and v3).
-- **Placeholder hardware.** The audit of 2026-12-01 found the grey slabs and the strip of grey studs under the screen read as placeholder hardware, and the teal floor glow as a flat gradient. The cold reviewer at the closing review (2026-12-01) found the carbon strip a flat repeated tile and the grey wings flat and untextured.
-- **Glow outside the glass.** The cold reviewer saw the red road-edge glow spill past the screen's edge onto the surround; a real screen cannot light outside its glass.
-- **Decoration that outshines data.** The cold reviewer found the red side curves the brightest, thickest element, carrying no data and heavier than on the real screen.
-- **An always-lit red block** that reads as the limiter at low rpm (cold reviewer, glance_04).
-- **Duplicated neighbours:** the next and previous gears shown in both the selector row and the bracket boxes (cold reviewer).
-- **Invented hybrid data:** no battery, ERS, drive-program, aero or DRS values.
-- **Sibling looks:** not the Superscreen's wide glass band and dusk sky, not the Supersport's round counter between wings, not the Classic's two tubes, not Track Pace's G-meter and timing column; not `BoschDdu`'s hooded body and outside LED columns ([RESEARCH.md](RESEARCH.md), branch version, five-golden notes).
-- **Flat modern widgets** instead of a 2027 production car or a film's hero prop (tjx-verdicts.md, "What separates the two").
+- 2026-11-29, on the first build: "okay this looks nothing like the real life version"
+- 2026-11-30 or 2026-12-01, on render v3.1: "Needs changes", then "do research so it looks like the most moder version,Navy screen glow,Smooth thick red edges"
+- 2026-12-01, on render v4: "Yes, finish it"
+- 2026-12-08: "New hardware images we want best of the best"
+- 2026-12-09, on v6: "do you see the issue. the rev limiter looks so out of place. it should be built into the aesthetic instead of just dots." Of three directions TJX picked "A: road is tach", which became v7
+- 2026-12-09, on v7: "wtf is this", then "give up on this for now move onto next"
+- 2026-12-09, relayed by the Project Lead, an order that ended with the restart: "i just wanted a simple comfy ui test and blender test. then penpot setup nice for now then everything stop."
+- 2026-12-10, why: "it kind of looks ridiculous and nothing like any of the other dashes. It almost looks a little bit retro, but isn't. It's lacking a lot of depth and textures that the others have, but also creativity. It's rather basic and kind of not really what we want going on."
+- 2026-11-28, on the AMG dashes: "each version i want as close as possible"
 
-## Done means
+## The rev limiter
 
-- The Done rule (CATALOG.md, "The auto-chain"): on a freshly fetched `origin/main`, this folder holds both `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- This dash's own bar:
-  - Signature moment: lights on the bar. The 12 LEDs fill left to right in their stages, all 12 take `shift` at the shift rpm, only the row strobes at the limiter (10 Hz, lit first frame; 2 Hz breath in reduced flash), and on an upshift the row clears and the gear enters with no other motion.
-  - LED thresholds as computed in `RESEARCH.md` (branch): LED k lights at shift × (0.75 + 0.25 × k ÷ 12); the off-hysteresis is 120 rpm and a gear change drops it.
-  - The rev scale is numbered from the car's own maximum and the drawn scale is capped (25,000 rpm on the branch), so a hostile `max_rpm` cannot loop thousands of dots.
-  - Recognisable parts of the real screen: the straight top rail with its red block, the gear between bracket arcs with the selector row, the speed under the crest, the left three-row stack, the round right meter, the bottom bars, the teal floor and the red road edges; above all, the carbon bar with 12 domed lenses.
-  - Cockpit view only.
-- Everything else: [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md), "Exit criteria".
+v8's four pictures, proposed until TJX has seen the board. The light is the ceiling of the real screen's own room, so nothing is added beside the design.
+
+| State | What shows |
+|---|---|
+| Rest | almost dark: the first channels at the left, the navy pool, the numeral |
+| Build-up | the lit part of the ceiling grows up to the rev line, at most 0.20 in cruise; near the shift point the new channels are red |
+| Shift | the whole ceiling lit in the shift colour on the frame of the shift point, steady for at least 0.15 s, the brightest it gets; the next gear lights in its bracket |
+| Limiter | the ceiling and the light it casts drop by 7%; both side blades burn red from the driver's corners up to the gear; only the next gear's digit strobes, 10 Hz, lit first, in a box of at most 42 px |
+
+The room itself never flashes. The moving head of light brightens a place and leaves it, and the shift then lights it again: with the first light mix that failed the flash audit on quick upshifts. Two limits cured it, measured by the chat on 2026-12-22: the head stands out from the lit channels by less than 0.10 of relative luminance, and the light in the haze stays under 0.10. Measure both again on the final plates.
+
+orch-hypercar measured the first look at glance size (2026-12-22): the gear reads 12.9 to 15.1 to 1, and shift and limiter differ by 2 to 1 or more on 531 px, all in the blades, so they can be told apart without colour. The limiter was the brighter picture of the two, 80.5k against 78.4k. Hence the drop: orch-hypercar asked for about 6%, the chat took 7% (a lit channel goes from 0.97 to 0.90). It puts the shift on top and stays under the 10% step that counts as a flash. The GPU time at 4K is still open.
+
+## What must be recognisable
+
+- The screen (reference 13; 05 is the same screen in 2022): near-black, a pool of light on a dotted floor, italic numerals under the rail, a small speed below the floor's lip, and on that lip a meter with its zero in the middle.
+- Figures wide and squared, not condensed: a 0 is 0.71 as wide as it is high.
+- At the left a figure, its unit between two tapering amber lines, a second figure. At the right a dial of nine segments, open at the foot. In the bottom edge, with the housing on, an arched plinth, here with the logo.
+- Depth: a room behind the glass and, with the housing on, the glass on a carbon shelf. Two layers, not one picture.
+
+## Never
+
+- AmgMbuxSuperscreen's sky and glass band, AmgMbuxSupersport's round counter, AmgMbuxClassic's two tubes, AmgMbuxTrackPace's G-meter and timing, or a BoschDdu grid.
+- A flat navy fill, a faux-retro neon curve, or a grid floor with nothing standing on it.
+- Carbon drawn as rows of dashes; grips as smooth grey slabs.
 
 ## Where things are
 
-| What | Where | State on 2026-12-01 |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) on `main` (pre-research of 2026-11-28); the step-1 and board v4 version is on the branch `claude/dash-amg_one_f1` | branch version is the current one |
-| Sources | `RESEARCH.md` §10 and "The most modern screen"; Drive `amg_one_f1\references\` with `SOURCES.md` (link in CATALOG.md "Pre-research") | Drive not mounted on 2026-12-01; unverified here |
-| Reference photos | Drive `amg_one_f1\references\` (press photos 22C0211_054 and _047 and copies); game cockpit frames kept uncommitted in the dash worktree's `mockups/AmgOneF1/refs/` | not in git (third-party images) |
-| Penpot page | `07 · AmgOneF1`, IDs in the branch's `README.md` | exists |
-| Masters | `D:\FH6\dashes\amg_one_f1\masters\` (31 files copied); Drive `FH6 WheelDash v2 - 4K Masters\amg_one_f1\` | D: copy exists; Drive unverified |
-| Runtime assets | `assets/clusters/amg_one_f1/prebuild/` on `main`; `wheel_bar_0.png`, `wheel_bar_1.png`, `wheel_bar_2.png` and `ASSETS.md` on the branch only | branch-only files not on `main` |
-| Ledger rows | `assets/ASSETS.md` (prebuild rows only on `main`); the per-folder `ASSETS.md` on the branch | the coordinator regenerates the shared ledger after a merge |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | `main` has the scaffold row (`rpm`, `max_rpm`, `gear`, `speed`); the branch lists every input the dash reads |
-| Goldens | `tests/golden/images/AmgOneF1_*.png` | `main`: the scaffold's 4; the branch's lavapipe goldens are in local commit `20707721`, not pushed |
-| Renders | the dash worktree's `mockups/AmgOneF1/`; `D:\FH6\dashes\amg_one_f1\renders\` (86 files); handover shots `docs/handover-shots/cluster-amg_one_f1-*.png` on the branch | exist |
-| Review images | `D:\FH6\dashes\amg_one_f1\review\` | exist |
-| Boards | `D:\FH6\dashes\amg_one_f1\boards\` | empty: no board export copied yet |
-| Research copy | `D:\FH6\dashes\amg_one_f1\research\` | exists |
-| Scratch | `E:\fh6-scratch\amg_one_f1\` (before render, measurements, golden SHA) | exists |
+| What | Where |
+|---|---|
+| Photos and game frames | `D:\FH6\dashes\amg_one_f1\research\references\` (13 is the screen from the front, 05 the screen of 2022, 01 the wheel) |
+| v8's looks and how they are made; the last render of v7 | `D:\FH6\dashes\amg_one_f1\renders\2026-12-22_v8_lookdev\`, `D:\FH6\dashes\amg_one_f1\boards\v8\NOTES.md`; `D:\FH6\dashes\amg_one_f1\renders\2026-12-09_v7\` |
+| Rejected boards, for what not to repeat | `D:\FH6\dashes\amg_one_f1\boards\v7\`, v1 to v6 one level up |
+| Mailbox, asset check record | `D:\FH6\orchestrators\mail\AmgOneF1.md`, `D:\FH6\orchestrators\tools\asset-checks\amg_one_f1.md` |
+| Recipe | `tools/asset-forge/src/recipes/amg_one_f1.rs` on the branch: still v6's wheel bar |
+
+## Done means
+
+The shared Done rule, and: TJX has seen the new board before code; the five reasons of 2026-12-10 (out of place among the others, faux-retro, no depth, no texture, no idea) are each answered in one line with a crop; the screen stands beside reference 13 at one scale; every shift and limiter state lives inside the design's own form.

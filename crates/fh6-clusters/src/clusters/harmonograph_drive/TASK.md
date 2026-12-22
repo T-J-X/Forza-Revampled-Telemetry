@@ -1,82 +1,76 @@
 # HarmonographDrive: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: plates
+- Board r3.1 has R0 PASS, cockpit and compact (Lead · Design, 2026-12-22 09:32 UTC). r3.3 carries the three changes asked for, and its two additions, the throttle that opens the eye and the five short ghosts, got a yes at 10:20 UTC: `D:\FH6\dashes\harmonograph_drive\boards\r3_1_review_orch-reviewers\FINDINGS.md`. Wanted next: the first Blender look test beside the Newton & Co. photo.
+- The look test is written and waits for the 3070: light passes for polished brass, and six trials of the studio panorama (`hd_parts.py` and `make_look.py` in `D:\FH6\dashes\harmonograph_drive\boards\gen\`). At 10:49 UTC the chat posted a light study of the brass from its own quick preview, `D:\FH6\dashes\harmonograph_drive\renders\2026-12-22_look-brass\light_study_1.png`.
+- The branch holds notes only, 6 commits ahead of `main`: `263797df` on GitHub, and `074f21aa`, a merge of `main`, on this PC. New in its `RESEARCH.md`: the form of r3.3 (9.1), the line budget (4.6) and the reuse gate (8.1). `main` has the scaffold (`Scaffold::new`) and its four goldens. No asset, no recipe, no dash code.
+- Measured for this page and in no request yet: 3rd gear turns 393 degrees while it is drawn, the pen's light stands at the wrong end of the line, crossings are 1.46 times as bright as the line (r3.1), the rods end at the bobs, and nothing hangs in a gimbal.
+- Needs: the 3070 and a review, then a build slot, WSL goldens, a panel seat.
+- These pages were rewritten on 2026-12-21 and brought up to board r3.3 on 2026-12-22. The branch has a `TASK.md` and a `README.md` of its own: join them at the next merge. The old pages are in `D:\FH6\dashes\harmonograph_drive\archive\pages_2026-12-21\`.
 
-- Status on `main`: ☐ not started; `mod.rs` is the scaffold.
-- Research: the pre-research `RESEARCH.md` of 2026-11-28; step 1 checks are open.
-- Board: none. Assets: none (no pre-build kit, no bespoke asset). Code: the scaffold. Goldens: 4, drawing the scaffold.
-- Thread, branch, pull request: none.
+## Next action
 
-## Audit 2026-12-01
+While the look test waits for the card, draw the maker's sheet; it needs no lane. Row one: the seven figures as the passed board draws them. Row two: the same seven, tuned. Then the shift frame with the tuned 3rd. In a copy of `D:\FH6\dashes\harmonograph_drive\boards\gen\hd_r3.py` only the `k` that goes to `harmono` changes: 1st 4.969 (5:1), 2nd 2.992 (3:1), 3rd 2.018 (2:1), 4th 1.658 (5:3), 5th 1.345 (4:3), 6th 1.013 (1:1), reverse 4.977 (5:1, both swings the same way). Each then turns by 60 degrees or less while it is drawn. It would change a passed figure, so it is a question to Lead · Design and goes out with the look test. No plate waits for it.
 
-No findings recorded for this dash in `D:\FH6\audit\2026-12-01\findings.md`.
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
-
-## What is left, in order
-
-### 1. Open the thread
-Post the introduction with `DASH HarmonographDrive` as its first line, the rule files of this folder (the Psychedelic rules among them), and what done looks like; open a draft pull request with the first push, its title starting with `HarmonographDrive`.
-- Done when: the introduction is posted and the draft pull request is open.
+### 1. The look test, and the maker's sheet with it
+Lane: the 3070, a review
+Lay the look test beside the Newton & Co. photo at one scale, and send both sheets in one request. Beside the tuning, the maker's sheet shows what else a harmonograph maker would change on the passed board: the pen's light in the eye, crossings level with the line, rods of 20 px or more that run on below the bobs, a gimbal where each rod meets the rail, the two feet that hold nothing gone, and "one lobe a second" true in every gear because the law is divided by q.
+Done when: Lead · Design has said yes to the brass and has answered each question of the sheet; under each of its figures stand p:q, the points counted on the picture and its turn in degrees.
 - Done: no
 
-### 2. Step 1: check and extend the research
-Confirm each Cited point of [RESEARCH.md](RESEARCH.md); get a direct image of RS.11169; read the 1909 twin-elliptic chapter; check EV overall ratios in game. Add the five-golden benchmark notes, the sibling check against `LorenzButterfly` and the Psychedelic dashes (`DGM11`), and the pre-flight charts (figures per gear for a 4-cylinder, V8, V12 and EV car; vertex budget; slope law) (`DGM15`).
-- Done when: each "unconfirmed" item is answered or marked still open with the reason, and the images are in the Drive references and `D:\FH6\dashes\harmonograph_drive\research\`.
+### 2. The studio panorama
+Lane: the 3070, a review
+A dark workshop with tall windows, which brass, steel and glass mirror: this dash's one ComfyUI asset. Pick the best of the six trials, make it at 4096 px, and send it to Tools · Asset check the hour it is made. A master that has not passed may not go into the recipe.
+Done when: `VERDICTS.md` has PASS for it, and its windows can be named in the brass at 1:1.
 - Done: no
 
-### 3. Step 1b: reuse gate
-Run `kit-and-prebuild-reuse-gate` `KPR1` to `KPR5` (no kit; other kits' matcaps and brushed steel, the blue-noise tile, `common/`, the hero library) and write it into `RESEARCH.md`. Send the `LIBRARY GAP` lines (brass bob, smoked-glass card, steel U-channel, optional pen nib) to the pre-build thread through the coordinator.
-- Done when: the inventory is in `RESEARCH.md` and the coordinator has the gap lines.
+### 3. The machine at the film's bar (Blender)
+Lane: the 3070, a review
+One scene with every part of the Blender plan. The cockpit and the compact renders come out of it in one job; the lamp rings and the two strobe windows are light passes of their own. Look at both at 1:1 beside the Newton photo and film still 04 before you send them, with the FG answers.
+Done when: `VERDICTS.md` has PASS on all three keys, Lead · Design's look check is yes, and beside still 04 and the photo at one size no metal part reads flatter.
 - Done: no
 
-### 4. Step 2: Penpot board
-On page `07 · HarmonographDrive`, decide RESEARCH §9: the rotary form, precession from tyre slip with clutch slip as the smear, k = r_gear ÷ 3.0, a taller card (at least about 165 px, 3:2), a white line on smoked glass, the interval caption, the ink-density model kept or dropped. Draw the 4 cockpit states as separate pieces with grip-is-stillness, the new card and the limiter in the motion notes; check the envelope, gear 10 and a square emblem (`AHP11`). Write the zone table at the top of `mod.rs` and the IDs in `README.md`; export to `D:\FH6\dashes\harmonograph_drive\boards\`.
-- Done when: the page has 4 states and the motion notes, the IDs are in `README.md`, and the exports are on D:.
+### 4. Research left over
+Lane: research
+Find a photo of a trace on smoked glass, a harmonograph lantern slide or a smoked seismograph record: Lead · Design wants it with the plates, and there is no soot edge until then. Write "Housing in the wheel delete" and the golden dash notes into `RESEARCH.md`. Correct table 4.5: at `k` 1.048, 6th gear is no ellipse. Get a direct image of the benchmark figure RS.11169.
+Done when: the sections are in `RESEARCH.md`, and both images, or the reason they cannot be had, are in `SOURCES.md`.
 - Done: no
 
-### 5. Step 3: ComfyUI
-The smoked-glass card texture (4096² seamless, soot on glass, 3% luminance modulation or less), raw-material prompt only, vetted at 1:1 (`KPR8`, `KPR9`).
-- Done when: it has an `ASSETS.md` row, is visible under the figure, and its master is in `D:\FH6\dashes\harmonograph_drive\masters\`.
+### 5. First build, both layouts
+Lane: a build slot, the 3070
+Not before the plates have passed. Put the drawing on the tested modules of "While you wait". Include top gear (`no_shift_cue`) and a car whose ratios are not learned. Check wheel speeds, clutch and drivetrain against the real game, or use the fallback of `RESEARCH.md` section 5. Update the telemetry matrix row.
+Done when: `cargo test -p fh6-clusters harmonograph_drive` and `dash_gates` pass, and the first 4K render is posted beside board r3.3 (P6).
 - Done: no
 
-### 6. Step 4: Blender
-The polished brass bob (and its steel variant), the machined steel U-channel strip for the arcs, the optional glass pen nib, at three light keys, all 4K.
-- Done when: the runtime files are in `assets/clusters/harmonograph_drive/` with `ASSETS.md` rows and the masters are on D:.
+### 6. Verify
+Lane: WSL goldens, the 3070, a build slot
+One render set for all of it: goldens, live bench, flash audit, glance, and a low-rev, a high-rev and an electric car.
+Done when: the goldens pass twice in WSL, the GPU stays under 0.5 ms, and only the two end pieces are flagged as `3 on / 3 off`.
 - Done: no
 
-### 7. Step 5: first build and direction check
-Replace the scaffold with a first build: the arcs and bobs at full strength, the card, the figure from the rotary model, gear and speed live; render `02_mid_cruise` in the cockpit composite; run the direction check against RS.11169; post `DIRECTION CHECK HarmonographDrive`.
-- Done when: the decision and every finding are in the handover draft and the post is made.
+### 7. Handover, closing review, panel, merge
+Lane: a review, a panel seat, a build slot
+Done when: `HANDOVER.md` has both review sections with no open hardware gap, and the merge follows the shared rules.
 - Done: no
 
-### 8. Step 6: build
-Finish the `Cluster`: the learned `[f32; 10]` ratio table (learn when |r − r̄| < 1% for 0.5 s with the clutch at 0), k per gear, precession dφ/dt = 2π s ÷ 0.10 from tyre slip with a 1.5% deadband, the `fast` spring and a ±0.30 clamp, reverse as the co-rotating form, neutral with the pen lifted at 35%, damping from throttle, the airborne hold, the caption once learned, the `config.extra` keys. Unit tests: the values in [AGENTS.md](AGENTS.md), "Done means".
-- Done when: `mod.rs` holds no `Scaffold::new` and `cargo test -p fh6-clusters harmonograph_drive` passes.
-- Done: no
+## While you wait
 
-### 9. Step 7: verify
-`preview-export` under 0.5 ms GPU (the brief estimates about 0.03 ms); goldens written and checked twice on lavapipe in WSL; `dash_gates` green with the matrix row updated (throttle, G, wheel speeds, drivetrain, clutch); the colour budget measured outside the figure; clippy and `rustfmt --check`; the live bench against a scaffold dash and the parked scenario; extreme cars.
-- Done when: every output is in the handover.
-- Done: no
+- **`figure.rs`, maths and tests only.** Points from two phasors, the eye opened by the throttle, the slip turn, the five ghosts; the nearest p:q with q up to 3 and p + q up to 8, the turn held to 60 degrees, behind a switch until Lead · Design has answered. Tests: 5:1 gives 6 points, 5:3 gives 8, reverse 5:1 gives 4 inner loops; one cycle of phase moves q points; a throttle change moves the radii and nothing else; line and ghosts take at most 13,050 points in every gear. A build slot is needed only to run them.
+- **The ratio learner and its tests,** on the review telemetry: a car with six gears, an electric car with one, a gear never held for 0.5 s.
+- **A tuning table for real gearboxes,** from makers' published ratios: the 2021 911 GT3 first, because the board draws it with the GR86's, then a four-cylinder, a V8 and a V12. `k`, p:q, points, and the turn that is left. A close-ratio box can put two top gears on 1:1; that case has no rule yet.
+- **The Newton photo in rod widths,** at 4x, for the Blender scene: gimbal, flange, clamp screw, slot, ring step. Known so far, in px: rod 9, weight 73, gimbal 38, a ring every 68 on the right rod.
+- **The recipe's text,** `tools/asset-forge/src/recipes/harmonograph_drive.rs`: materials and parts from `hd_parts.py`, in the order of the Blender plan.
+- **The FG1 sheet:** crops of the Newton photo and film still 04 at one scale, with the third column left for our render.
 
-### 10. Step 8: product page and OSD
-`mockups/HarmonographDrive/index.html` from `preview-export`; the dash in the OSD carousel with its thumbnail and option rows; the logo zone follows the driven car's brand and shows the custom name (`preview-export --osd`).
-- Done when: the page exists and the OSD live view shows all three.
-- Done: no
+## Open questions
 
-### 11. Step 9: handover
-`HANDOVER.md` from the template, with the before and after pair, perf numbers, assets, masters, the departures of RESEARCH §9, and the maths-row and brief corrections for the lead.
-- Done when: `HANDOVER.md` is committed on the branch.
-- Done: no
+All for Lead · Design, on the maker's sheet of item 1. Until they are answered, the passed board stands.
 
-### 12. Step 10: closing review, panel and merge
-Walk the fixed checklist line by line, run the six-lead panel and its checker, post `REVIEW PANEL HarmonographDrive`, then merge by root `AGENTS.md` rule 16 and post `MERGED HarmonographDrive · <sha>`.
-- Done when: the Done rule holds on `origin/main`.
-- Done: no
-
-## Review loop (2026-12-09)
-
-One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+- May the figure be tuned to the nearest p:q, with at most 60 degrees of the gear's own turn left in? `RESEARCH.md` section 4.5 turned this down because the counts jump from gear to gear. They jump on the passed board too, and there 3rd gear does not read.
+- Which ratio does the caption print: the gear's own (4.97 : 1 in the GR86's 4th) or the figure's? The board prints 1 : 1.66, a number no driver knows.
+- A black gimbal at the rail and rods of 20 px or more that run on below the bobs: yes or no, before Blender models them?
+- The pen's light: in the eye, where the line ends, or at the outer end, where the passed board has it?

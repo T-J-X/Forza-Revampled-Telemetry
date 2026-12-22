@@ -14,7 +14,7 @@ use crate::images::Images;
 use crate::math::Rect;
 use crate::mesh::Meshes;
 use crate::paint::BlendMode;
-use crate::pool::{Pool, PoolBlock, MAX_POOLS};
+use crate::pool::{Pool, PoolBlock, MAX_POOLS, NO_POOL};
 use crate::scene::{
     DrawCmd, GpuClip, GpuPaint, Instance, Scene, MAX_CLIPS, MAX_INSTANCES, MAX_PAINTS, MAX_POINTS, MAX_SEGMENTS,
 };
@@ -948,11 +948,22 @@ impl Renderer {
         }
         let old = self.targets.as_ref().map_or((0, 0), |t| t.cap);
         let cap = (grow(need.0.max(old.0), max.0), grow(need.1.max(old.1), max.1));
+        self.allocate_targets(device, cap);
+    }
+
+    /// Allocates the work targets with `cap` pixels, whatever size they had.
+    pub(crate) fn allocate_targets(&mut self, device: &wgpu::Device, cap: (u32, u32)) {
         tracing::debug!(?cap, "fh6-kit work targets (re)allocated");
         self.targets = Some(Targets::new(device, cap));
         self.shape_group = None;
         self.post_groups.clear();
         self.bloom_groups.clear();
+    }
+
+    /// The size of the work targets, once there are any.
+    #[cfg(all(test, not(target_arch = "wasm32")))]
+    pub(crate) fn targets_size(&self) -> Option<(u32, u32)> {
+        self.targets.as_ref().map(|t| t.cap)
     }
 
     /// The height of the glyph atlas texture the last frame sampled.
@@ -1829,7 +1840,8 @@ impl Renderer {
                     }
                 }
             }
-            scene_cleared = true;
+            // A blurred layer went into its own target: the scene is cleared when it is put there.
+            scene_cleared |= !into_layer;
             emissive_cleared = true;
             // A blurred layer is blurred and composited only round what it drew (nothing when
             // it drew nothing), not over the whole work rectangle.
@@ -1870,11 +1882,12 @@ impl Renderer {
                     src,
                     V::Scene,
                     (ww, wh),
-                    false,
+                    !scene_cleared,
                     params,
                     offs.post,
                     Some(scissor_at(region, 1, (ww, wh))),
                 );
+                scene_cleared = true;
             }
         }
         if bloom_on {
@@ -2191,13 +2204,6 @@ fn make_pools(device: &wgpu::Device, upload: &wgpu::Buffer) -> (wgpu::RenderPipe
     });
     (pipeline, group)
 }
-
-/// A pool slot that holds nothing.
-const NO_POOL: Pool = Pool::Ellipse {
-    center: crate::math::Vec2::ZERO,
-    radii: crate::math::Vec2::ZERO,
-    alpha: 0.0,
-};
 
 /// The caller's target, cleared to the premultiplied black underlay (`alpha` 0 = transparent).
 fn output_attachment(view: &wgpu::TextureView, alpha: f32) -> wgpu::RenderPassColorAttachment<'_> {
