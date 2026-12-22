@@ -1,8 +1,8 @@
 //! GeodesicWell's bespoke assets (`assets/clusters/geodesic_well/`, ledger
 //! `assets/clusters/geodesic_well/ASSETS.md`). The well, the lattice, the rim and every figure are
-//! drawn live by the kit; the one physical object is the puck, a polished steel ball bearing that
+//! drawn live by the kit; the physical objects are the puck, a polished steel ball bearing that
 //! rolls in the well (board R2, R0 passed 2026-12-16: "a steel ball-bearing puck reflecting the
-//! rim colour").
+//! rim colour"), and the limiter's jewel, one lens in a steel seat on the rim's far point.
 //!
 //! Order (ComfyUI first, Blender last):
 //! - **Studio plate (ComfyUI, SDXL + 4x-UltraSharp):** a 4096 × 2048 panorama of a pitch-black
@@ -17,6 +17,10 @@
 //!   highlight glides with lateral G instead of cross-fading between baked keys. `well` is the
 //!   lattice and the rim in the steel, the reference the cluster's live mirror is checked against
 //!   (it ships no sprite: the rim's fill, stage colour and flow are live).
+//! - **Jewel (Blender, the same scene):** a smoked cabochon over a white die, bezel-set in steel,
+//!   seen at the angle each view sees the rim's far point from. Unlit under the plate and the lamps
+//!   at the three light keys, and once with only its die alight: the kit adds that layer for the
+//!   strobe's lit half, so the light is inside the lens and spills onto its seat (RL3).
 //! - **Knees (here):** each layer's linear luminance rolls off under its own ceiling, and the two
 //!   ceilings sum to the 0.35 cap, so the cap holds at every light angle.
 //!
@@ -79,6 +83,25 @@ const BLENDER_SEED: u64 = 145_301;
 /// every light angle, because the cluster adds them in linear light.
 const WORLD_KNEE: Knee = Knee { from: 0.05, to: 0.10 };
 const LIGHTS_KNEE: Knee = Knee { from: 0.12, to: 0.25 };
+/// The unlit jewel is one static layer, so it has the whole cap to itself.
+const JEWEL_KNEE: Knee = Knee { from: 0.12, to: 0.35 };
+/// The lit jewel is live light: its body sits at [`JEWEL_BODY`] and its core rolls off to white.
+const JEWEL_LIT_KNEE: Knee = Knee { from: 0.70, to: 1.0 };
+/// Linear luminance of the lit lens's median, inside the glass.
+const JEWEL_BODY: f32 = 0.50;
+
+/// The jewel's frame in seat radii (across, up): the seat is 2 wide. Half as high as the master is
+/// wide.
+const JEWEL_FRAME: [f32; 2] = [2.6, 1.3];
+/// The glass's radius at the seat, in seat radii.
+const JEWEL_GLASS: f32 = 0.80;
+/// The smoked glass passes this much of the light that crosses it once: the cup under it stays dark
+/// under the studio (two crossings) and lights up from its own die (one).
+const JEWEL_SMOKE: f32 = 0.35;
+/// The die's radiance in the lit pass ([`lit_jewel`] sets the final level).
+const JEWEL_DIE: f32 = 20.0;
+/// The light keys: the kit's virtual light at rest and at its two ends.
+const KEYS: [(&str, f32); 3] = [("rest", SWING[0]), ("left", SWING[1]), ("right", SWING[2])];
 
 /// One studio lamp in the camera's frame: azimuth offset from the key (degrees, clockwise on
 /// screen), elevation above the screen plane towards the viewer (degrees; a negative one stands
@@ -200,6 +223,14 @@ impl View {
         self.depth() / self.radius() * (1.0 - (-0.5_f32).exp()) - 1.0
     }
 
+    /// The angle the camera sees the floor at the rim's far point from (degrees): how far down it
+    /// looks there, plus how far the well's wall leans towards it.
+    fn jewel_tilt(&self) -> f32 {
+        let down = (self.eye + self.depth() * (-0.5_f32).exp()) / (self.dist + self.sigma);
+        let wall = self.depth() / self.sigma * (-0.5_f32).exp();
+        (down.atan() + wall.atan()).to_degrees()
+    }
+
     /// The well round the ball in ball radii, for the `well` pass.
     fn well(&self) -> Value {
         let r = self.radius();
@@ -214,9 +245,11 @@ impl View {
     }
 }
 
-/// The ball's Blender scene. Reads `ARGS` (see [`build`]): one render per entry of `passes`, each
-/// `{name, mode, tilt}` with `mode` `world`, `lights` or `well` (the last with its `well` block).
-/// Lengths are ball radii; the ball's centre is the origin, z up, the camera on the −y side.
+/// The Blender scene. Reads `ARGS` (see [`build`]): one render per entry of `passes`, each
+/// `{name, mode, tilt}` with `mode` `world`, `lights` or `well` (the ball; the last with its `well`
+/// block), `jewel` (with the key's azimuth `az`) or `jewel_lit`. Lengths are ball radii with the
+/// ball's centre at the origin, or seat radii with the floor at z 0; z is up and the camera stands
+/// on the −y side.
 pub const BALL: &str = r#"
 import numpy as np
 P = ARGS
@@ -243,6 +276,84 @@ for f in bm.faces:
     f.smooth = True
 ball = mesh_obj('ball', bm)
 ball.data.materials.append(steel())
+
+def lathe(name, prof, mat, segs=256):
+    # A closed or open profile of (r, z) turned about z.
+    bm = bmesh.new()
+    rings = []
+    for (r, z) in prof:
+        if r < 1e-6:
+            rings.append([bm.verts.new((0.0, 0.0, z))])
+        else:
+            rings.append([bm.verts.new((r * math.cos(2 * math.pi * k / segs), r * math.sin(2 * math.pi * k / segs), z)) for k in range(segs)])
+    for a, b in zip(rings, rings[1:]):
+        for k in range(segs):
+            j = (k + 1) % segs
+            if len(a) == 1:
+                vs = (a[0], b[k], b[j])
+            elif len(b) == 1:
+                vs = (a[k], a[j], b[0])
+            else:
+                vs = (a[k], a[j], b[j], b[k])
+            bm.faces.new(vs).smooth = True
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    ob = mesh_obj(name, bm)
+    ob.data.materials.append(mat)
+    return ob
+
+def rounded(corners, n=8):
+    # Corners (r, z, fillet) as a polyline; each fillet has a flat's own points just outside it, so the
+    # flats stay flat under smooth shading.
+    out = []
+    for i, (r, z, f) in enumerate(corners):
+        if f <= 0.0 or i == 0 or i == len(corners) - 1:
+            out.append((r, z))
+            continue
+        a = Vector((corners[i - 1][0] - r, corners[i - 1][1] - z)).normalized()
+        b = Vector((corners[i + 1][0] - r, corners[i + 1][1] - z)).normalized()
+        c = Vector((r, z))
+        p0, p1 = c + a * f, c + b * f
+        out.append(tuple(c + a * f * 1.12))
+        for k in range(n + 1):
+            t = k / n
+            out.append(tuple(p0 * (1 - t) ** 2 + c * (2 * t * (1 - t)) + p1 * t * t))
+        out.append(tuple(c + b * f * 1.12))
+    return out
+
+def surface(name, color, metallic, rough, transmission=0.0, ior=1.5, emit=0.0):
+    m, nt = new_mat(name)
+    b = node(nt, 'ShaderNodeBsdfPrincipled')
+    b.inputs['Base Color'].default_value = (color[0], color[1], color[2], 1.0)
+    b.inputs['Metallic'].default_value = metallic
+    b.inputs['Roughness'].default_value = rough
+    b.inputs['IOR'].default_value = ior
+    b.inputs['Transmission Weight'].default_value = transmission
+    b.inputs['Emission Color'].default_value = (1.0, 1.0, 1.0, 1.0)
+    b.inputs['Emission Strength'].default_value = emit
+    o = node(nt, 'ShaderNodeOutputMaterial')
+    lk(nt, b.outputs[0], o.inputs['Surface'])
+    return m, b
+
+def jewel():
+    # A lens bezel-set in steel on the floor (z 0): the seat, a smoked cabochon, a satin cup, a white die.
+    g = P['glass']
+    h = 0.5 * g
+    ball_r = (g * g + h * h) / (2.0 * h)
+    cap = []
+    for i in range(49):
+        a = math.asin(g / ball_r) * i / 48.0
+        cap.append((ball_r * math.sin(a), h - ball_r + ball_r * math.cos(a)))
+    seat_m, _ = surface('seat', P['f0'], 1.0, 0.09)
+    lens_m, _ = surface('lens', (P['smoke'],) * 3, 0.0, 0.0, transmission=1.0, ior=1.52)
+    cup_m, _ = surface('cup', (0.60, 0.60, 0.61), 1.0, 0.38)
+    die_m, die = surface('die', (0.16, 0.15, 0.11), 0.0, 0.5)
+    seat = lathe('seat', rounded([
+        (1.0, 0.0, 0.0), (1.0, 0.07, 0.025), (0.955, 0.115, 0.025), (g + 0.055, 0.115, 0.02),
+        (g - 0.005, 0.03, 0.01), (g - 0.01, -0.06, 0.0)]), seat_m)
+    lens = lathe('lens', cap + [(g, -0.03), (0.0, -0.03)], lens_m)
+    cup = lathe('cup', rounded([(g - 0.01, -0.03, 0.0), (0.44, -0.16, 0.12), (0.20, -0.20, 0.05), (0.0, -0.20, 0.0)]), cup_m)
+    chip = lathe('die', [(0.0, -0.185), (0.17, -0.185), (0.17, -0.20)], die_m, 64)
+    return [seat, lens, cup, chip], die
 
 cd = bpy.data.cameras.new('cam')
 cd.type = 'ORTHO'
@@ -388,15 +499,25 @@ try:
 except Exception:
     pass
 
+stone, die = jewel()
 made = []
 for q in P['passes']:
     for ob in made:
         bpy.data.objects.remove(ob, do_unlink=True)
     R, U, V = aim(q['tilt'])
-    bg.inputs['Strength'].default_value = P['world_strength'] if q['mode'] == 'world' else 0.0
+    on_stone = q['mode'].startswith('jewel')
+    ball.hide_render = on_stone
+    for ob in stone:
+        ob.hide_render = not on_stone
+    cd.ortho_scale = P['jewel_ortho'] if on_stone else P['ortho']
+    resolution(sc, P['size'], P['size'] // 2 if on_stone else P['size'])
+    bg.inputs['Strength'].default_value = P['world_strength'] if q['mode'] in ('world', 'jewel') else 0.0
+    die.inputs['Emission Strength'].default_value = P['die'] if q['mode'] == 'jewel_lit' else 0.0
     made = []
     if q['mode'] == 'lights':
         made = [lamp(p, P['rest_az'], R, U, V) for p in P['lamps']]
+    elif q['mode'] == 'jewel':
+        made = [lamp(p, q['az'], R, U, V) for p in P['lamps']]
     elif q['mode'] == 'well':
         made = well(q['well'])
     save(sc, os.path.join(OUT, q['name'] + '.exr'), exr=True)
@@ -464,13 +585,19 @@ impl Knee {
     }
 }
 
-/// The passes Blender renders: the steel under the plate and in the well, once per view, and the
-/// steel under the lamps, once for both (that layer has no up or down of its own).
+/// The passes Blender renders: the steel under the plate and in the well, once per view, the steel
+/// under the lamps, once for both (that layer has no up or down of its own), and the jewel, per view
+/// under the three light keys and once with its die alight.
 fn passes() -> Vec<Value> {
     let mut out = Vec::new();
     for v in &VIEWS {
         out.push(json!({"name": format!("world_{}", v.name), "mode": "world", "tilt": v.tilt()}));
         out.push(json!({"name": format!("well_{}", v.name), "mode": "well", "tilt": v.tilt(), "well": v.well()}));
+        let tilt = v.jewel_tilt();
+        for (key, az) in KEYS {
+            out.push(json!({"name": format!("jewel_{}_{key}", v.name), "mode": "jewel", "tilt": tilt, "az": az}));
+        }
+        out.push(json!({"name": format!("jewel_{}_lit", v.name), "mode": "jewel_lit", "tilt": tilt}));
     }
     out.push(json!({"name": "lights", "mode": "lights", "tilt": VIEWS[0].tilt()}));
     out
@@ -498,21 +625,35 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     // 3. Knees, masters, sprites.
     let load = |name: &str| -> Result<Img> { Ok(straight(&img::load_exr(&render_dir.join(format!("{name}.exr")))?)) };
     let lights = LIGHTS_KNEE.apply(&load("lights")?);
-    let mut layers = vec![("lights".to_string(), lights.clone())];
+    let mut layers = vec![("ball_lights".to_string(), lights.clone())];
     let mut stats = Vec::new();
     let mut reviews = Vec::new();
     for v in &VIEWS {
         let world = WORLD_KNEE.apply(&load(&format!("world_{}", v.name))?);
-        for (key, az) in [("rest", SWING[0]), ("left", SWING[1]), ("right", SWING[2])] {
+        for (key, az) in KEYS {
             let lit = add(&world, &turned(&lights, az - SWING[0]));
             let s = luminance_stats(&lit);
-            println!("  {} {key} ({az} deg): {s}", v.name);
-            stats.push((v.name, key, s));
+            println!("  ball {} {key} ({az} deg): {s}", v.name);
+            stats.push(format!("| ball, {} | {key} | {s} |", v.name));
             if preview || v.name == VIEWS[0].name {
-                reviews.push((format!("beauty_{}_{key}", v.name), lit));
+                reviews.push((format!("ball_beauty_{}_{key}", v.name), lit));
             }
         }
-        layers.push((format!("world_{}", v.name), world));
+        layers.push((format!("ball_world_{}", v.name), world));
+        for (key, az) in KEYS {
+            let name = format!("jewel_{}_{key}", v.name);
+            let unlit = JEWEL_KNEE.apply(&load(&name)?);
+            let s = luminance_stats(&unlit);
+            println!("  jewel {} {key} ({az} deg): {s}", v.name);
+            stats.push(format!("| jewel, {} | {key} | {s} |", v.name));
+            layers.push((name, unlit));
+        }
+        let name = format!("jewel_{}_lit", v.name);
+        let (lit, gain) = lit_jewel(&load(&name)?, v.jewel_tilt());
+        let s = luminance_stats(&lit);
+        println!("  jewel {} lit (gain {gain:.3}): {s}", v.name);
+        stats.push(format!("| jewel, {} | its own die | {s} |", v.name));
+        layers.push((name, lit));
     }
 
     let out_dir = if preview { render_dir.clone() } else { ctx.abs(DIR) };
@@ -522,22 +663,25 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let mut sprite_rows = Vec::new();
     for (name, im) in &layers {
         let enc = encode_srgb(im);
-        let master = render_dir.join(format!("ball_{name}_master.png"));
+        let master = render_dir.join(format!("{name}_master.png"));
         img::save_png(&enc, &master, true, true)?;
-        let sprite = out_dir.join(format!("ball_{name}.png"));
-        let bytes = img::save_png(&img::box_down(&enc, size / SPRITE), &sprite, false, true)?;
-        sprite_rows.push(sprite_row(name, bytes));
+        let sprite = out_dir.join(format!("{name}.png"));
+        let small = img::box_down(&enc, size / SPRITE);
+        let bytes = img::save_png(&small, &sprite, false, true)?;
+        sprite_rows.push(sprite_row(name, (small.w, small.h), bytes));
+        let render = render_dir.join(format!("{}.exr", name.trim_start_matches("ball_")));
         for (file, src) in [
-            (format!("ball_{name}_master.png"), &master),
-            (format!("ball_{name}.exr"), &render_dir.join(format!("{name}.exr"))),
+            (format!("{name}_master.png"), &master),
+            (format!("{name}.exr"), &render),
         ] {
             copy_master(masters.as_deref(), src, &file, &mut master_rows);
         }
     }
     for (name, im) in &reviews {
-        let path = render_dir.join(format!("{name}.png"));
+        let file = format!("{name}.png");
+        let path = render_dir.join(&file);
         img::save_png(&encode_srgb(im), &path, true, true)?;
-        copy_master(masters.as_deref(), &path, &format!("ball_{name}.png"), &mut master_rows);
+        copy_master(masters.as_deref(), &path, &file, &mut master_rows);
     }
     for v in &VIEWS {
         let file = format!("well_{}.exr", v.name);
@@ -581,6 +725,10 @@ fn render_ball(ctx: &Ctx, dir: &Path, world: &Path, world_p99: f32, preview: boo
         "world_strength": WORLD_PEAK / world_p99.max(1e-3),
         "world_rot": WORLD_ROT_DEG,
         "rest_az": SWING[0],
+        "jewel_ortho": JEWEL_FRAME[0],
+        "glass": JEWEL_GLASS,
+        "smoke": JEWEL_SMOKE,
+        "die": JEWEL_DIE,
         "lamp_dist": LAMP_DIST,
         "lamps": LAMPS.iter().map(|p| json!({
             "name": p.name, "az_off": p.az_off, "el": p.el, "size": p.size,
@@ -607,26 +755,30 @@ fn render_ball(ctx: &Ctx, dir: &Path, world: &Path, world_p99: f32, preview: boo
 }
 
 /// The cluster's own ledger.
-fn ledger_text(sprites: &[String], stats: &[(&str, &str, Lum)], masters: &[String]) -> String {
+fn ledger_text(sprites: &[String], stats: &[String], masters: &[String]) -> String {
     let mut md = String::from(
-        "# GeodesicWell assets\n\nBuilt by `cargo run --release -p asset-forge -- build --set geodesic_well` (recipe `tools/asset-forge/src/recipes/geodesic_well.rs`), on the PC's card under `gpu-lock run --lane local`. The well, the lattice, the rim and the figures are drawn live by the kit; these are the steel ball bearing that rolls in the well. The cluster draws a procedural steel ball when a file is missing.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# GeodesicWell assets\n\nBuilt by `cargo run --release -p asset-forge -- build --set geodesic_well` (recipe `tools/asset-forge/src/recipes/geodesic_well.rs`), on the PC's card under `gpu-lock run --lane local`. The well, the lattice, the rim and the figures are drawn live by the kit; these are the steel ball bearing that rolls in the well and the limiter's jewel on the rim. The cluster draws both by itself when a file is missing.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     for r in sprites {
         let _ = writeln!(md, "{r}");
     }
     let _ = writeln!(
         md,
-        "\nThe studio plate (no runtime file) is the world of the `world` layers: comfyui:geodesic_well::studio_plate (SDXL base 1.0 + refiner when installed, 1408x704, dpmpp_2m karras 32 steps cfg 6, seam column repainted at denoise 0.55, 4x-UltraSharp, {}x{}) seed={PLATE_SEED} prompt=\"{PLATE_PROMPT}\"; CreativeML Open RAIL++-M output (SDXL). Its contrast is raised (gamma {WORLD_GAMMA}) and everything below the horizon is its mirror image in a black glass table (Fresnel, F0 0.04).\n\nKnees on linear relative luminance, `L` up to `k`, then `k + (c - k)(1 - exp(-(L - k)/(c - k)))`: world k {} c {}, lights k {} c {}. The layers are added in linear light, so no pixel passes {:.2} at any light angle.\n\n## Measured (both layers together, over the ball)\n\n| View | Light | Linear luminance |\n|---|---|---|",
+        "\nThe studio plate (no runtime file) is the world of the `world` layers: comfyui:geodesic_well::studio_plate (SDXL base 1.0 + refiner when installed, 1408x704, dpmpp_2m karras 32 steps cfg 6, seam column repainted at denoise 0.55, 4x-UltraSharp, {}x{}) seed={PLATE_SEED} prompt=\"{PLATE_PROMPT}\"; CreativeML Open RAIL++-M output (SDXL). Its contrast is raised (gamma {WORLD_GAMMA}) and everything below the horizon is its mirror image in a black glass table (Fresnel, F0 0.04).\n\nKnees on linear relative luminance, `L` up to `k`, then `k + (c - k)(1 - exp(-(L - k)/(c - k)))`: world k {} c {}, lights k {} c {}, unlit jewel k {} c {}. The ball's two layers are added in linear light, so no pixel passes {:.2} at any light angle. The lit jewel is live light, not a static part: its glass has a median of {JEWEL_BODY} and rolls off to white (k {} c {}).\n\n## Measured (over the part; the ball with both layers together)\n\n| Part, view | Light | Linear luminance |\n|---|---|---|",
         PLATE_SIZE.0,
         PLATE_SIZE.1,
         WORLD_KNEE.from,
         WORLD_KNEE.to,
         LIGHTS_KNEE.from,
         LIGHTS_KNEE.to,
-        WORLD_KNEE.to + LIGHTS_KNEE.to
+        JEWEL_KNEE.from,
+        JEWEL_KNEE.to,
+        WORLD_KNEE.to + LIGHTS_KNEE.to,
+        JEWEL_LIT_KNEE.from,
+        JEWEL_LIT_KNEE.to
     );
-    for (view, key, s) in stats {
-        let _ = writeln!(md, "| {view} | {key} | {s} |");
+    for r in stats {
+        let _ = writeln!(md, "{r}");
     }
     let _ = write!(
         md,
@@ -638,15 +790,40 @@ fn ledger_text(sprites: &[String], stats: &[(&str, &str, Lum)], masters: &[Strin
     md
 }
 
-fn sprite_row(name: &str, bytes: u64) -> String {
-    let (what, used, licence) = if name == "lights" {
+fn sprite_row(name: &str, (w, h): (usize, usize), bytes: u64) -> String {
+    let plate = "CreativeML Open RAIL++-M output (SDXL plate); MIT (asset-forge)";
+    if let Some(rest) = name.strip_prefix("jewel_") {
+        let (view, key) = rest.split_once('_').unwrap_or((rest, ""));
+        let tilt = VIEWS.iter().find(|v| v.name == view).map_or(0.0, View::jewel_tilt);
+        let (what, used, licence) = if key == "lit" {
+            (
+                "only its die alight".to_string(),
+                "added over the unlit jewel for the lit half of the limiter strobe",
+                "MIT (asset-forge)",
+            )
+        } else {
+            let az = KEYS.iter().find(|k| k.0 == key).map_or(SWING[0], |k| k.1);
+            (
+                format!("unlit, under the plate and the lamps, key at {az} deg"),
+                "the jewel at the rim's far point, cross-faded by the virtual light (lateral G)",
+                plate,
+            )
+        };
+        return format!(
+            "| `{name}.png` | beauty layer, sRGB, straight alpha | {w}x{h} | {:.1} KB | blender:geodesic_well::BALL (Cycles, {BALL_SIZE}x{} px, {BALL_SAMPLES} samples, seed={BLENDER_SEED}; smoked glass n 1.52 over a satin cup, seat stainless F0 {:?}; ortho, {tilt:.1} deg to the floor), {what} | {licence} | {used}. Master `{name}_master.png` (16-bit) and `{name}.exr` |",
+            bytes as f32 / 1024.0,
+            BALL_SIZE / 2,
+            metal::STEEL
+        );
+    }
+    let (what, used, licence) = if name == "ball_lights" {
         (
             format!("the studio lamps alone, key at {} deg", SWING[0]),
             "added over the ball and turned about its centre by the virtual light (lateral G)",
             "MIT (asset-forge)",
         )
     } else {
-        let view = name.trim_start_matches("world_");
+        let view = name.trim_start_matches("ball_world_");
         let tilt = VIEWS.iter().find(|v| v.name == view).map_or(0.0, View::tilt);
         (
             format!("the shaped studio plate alone, seen {tilt:.1} deg from above"),
@@ -655,11 +832,11 @@ fn sprite_row(name: &str, bytes: u64) -> String {
             } else {
                 "the ball in the hood view"
             },
-            "CreativeML Open RAIL++-M output (SDXL plate); MIT (asset-forge)",
+            plate,
         )
     };
     format!(
-        "| `ball_{name}.png` | beauty layer, sRGB, straight alpha | {SPRITE}x{SPRITE} | {:.1} KB | blender:geodesic_well::BALL (Cycles, {BALL_SIZE} px, {BALL_SAMPLES} samples, seed={BLENDER_SEED}; stainless F0 {:?}, roughness {BALL_ROUGHNESS}; ortho), {what} | {licence} | {used}. Master `ball_{name}_master.png` (16-bit) and `ball_{name}.exr` |",
+        "| `{name}.png` | beauty layer, sRGB, straight alpha | {w}x{h} | {:.1} KB | blender:geodesic_well::BALL (Cycles, {BALL_SIZE} px, {BALL_SAMPLES} samples, seed={BLENDER_SEED}; stainless F0 {:?}, roughness {BALL_ROUGHNESS}; ortho), {what} | {licence} | {used}. Master `{name}_master.png` (16-bit) and `{name}.exr` |",
         bytes as f32 / 1024.0,
         metal::STEEL
     )
@@ -702,6 +879,40 @@ fn copy_master(masters: Option<&Path>, src: &Path, name: &str, rows: &mut Vec<St
         None => " (not copied: FH6 drive not mounted)",
     };
     rows.push(format!("| `{name}` | {what}{state} |"));
+}
+
+/// The lit jewel, scaled so that the median inside its glass is [`JEWEL_BODY`], with its core rolled
+/// off to white. The glass is the part of the frame inside the seat's opening, seen `tilt` degrees
+/// above the floor. Returns the layer and the gain.
+fn lit_jewel(raw: &Img, tilt: f32) -> (Img, f32) {
+    let (sin, cos) = tilt.to_radians().sin_cos();
+    let px = raw.w as f32 / JEWEL_FRAME[0];
+    let (cx, cy) = (raw.w as f32 * 0.5, raw.h as f32 * 0.5);
+    // Half the dome's height up from the floor: the middle of the glass on screen.
+    let rise = 0.25 * JEWEL_GLASS * cos;
+    let r = 0.85 * JEWEL_GLASS;
+    let mut inside: Vec<f32> = Vec::new();
+    for y in 0..raw.h {
+        for x in 0..raw.w {
+            let u = (x as f32 + 0.5 - cx) / px / r;
+            let v = ((cy - y as f32 - 0.5) / px - rise) / (r * sin.max(0.05));
+            if u * u + v * v < 1.0 && raw.get(x, y, 3) > 0.5 {
+                inside.push(luma(raw.get(x, y, 0), raw.get(x, y, 1), raw.get(x, y, 2)));
+            }
+        }
+    }
+    inside.sort_by(f32::total_cmp);
+    let mid = inside.get(inside.len() / 2).copied().unwrap_or(0.0);
+    let gain = if mid > 1e-5 { JEWEL_BODY / mid } else { 1.0 };
+    let scaled = Img::from_fn(raw.w, raw.h, 4, |x, y| {
+        [
+            raw.get(x, y, 0) * gain,
+            raw.get(x, y, 1) * gain,
+            raw.get(x, y, 2) * gain,
+            raw.get(x, y, 3),
+        ]
+    });
+    (JEWEL_LIT_KNEE.apply(&scaled), gain)
 }
 
 /// Relative luminance of linear RGB.
@@ -912,7 +1123,7 @@ mod tests {
 
     #[test]
     fn a_knee_keeps_the_body_and_never_passes_its_ceiling() {
-        for k in [WORLD_KNEE, LIGHTS_KNEE] {
+        for k in [WORLD_KNEE, LIGHTS_KNEE, JEWEL_KNEE, JEWEL_LIT_KNEE] {
             assert_eq!(k.at(k.from * 0.5), k.from * 0.5);
             assert_eq!(k.at(k.from), k.from);
             let mut last = 0.0;
@@ -930,6 +1141,7 @@ mod tests {
     #[test]
     fn the_two_ceilings_together_hold_the_highlight_cap() {
         const { assert!(WORLD_KNEE.to + LIGHTS_KNEE.to <= 0.351) };
+        const { assert!(JEWEL_KNEE.to <= 0.351) };
     }
 
     #[test]
@@ -961,6 +1173,41 @@ mod tests {
         near(hood.sigma / hood.radius(), 11.31, 0.02);
         near(hood.rim_height(), 0.42, 0.01);
         near(hood.tilt(), 11.7, 0.1);
+    }
+
+    #[test]
+    fn the_jewel_leans_towards_the_eye_and_fits_its_frame() {
+        let [cockpit, hood] = &VIEWS;
+        assert!(
+            (cockpit.jewel_tilt() - 28.9).abs() < 0.1,
+            "cockpit {}",
+            cockpit.jewel_tilt()
+        );
+        assert!((hood.jewel_tilt() - 20.2).abs() < 0.1, "hood {}", hood.jewel_tilt());
+        for v in &VIEWS {
+            let (sin, cos) = v.jewel_tilt().to_radians().sin_cos();
+            // The seat's far lip, the dome's top and the seat's near foot (seat radii, up the screen).
+            let top = (sin + 0.115 * cos).max(0.5 * JEWEL_GLASS * cos);
+            assert!(top < 0.5 * JEWEL_FRAME[1] && sin < 0.5 * JEWEL_FRAME[1]);
+            // The cup's floor never shows below the seat's foot.
+            assert!(0.44 * sin + 0.16 * cos < sin + 0.02, "{}", v.name);
+            assert!(0.20 * sin + 0.20 * cos < sin, "{}", v.name);
+        }
+    }
+
+    #[test]
+    fn the_lit_jewels_glass_has_its_level_and_its_core_never_clips() {
+        // A flat lens of 0.02 with a hot middle: the median goes to the body level, the core under 1.
+        let raw = Img::from_fn(256, 128, 4, |x, y| {
+            let hot = (x as f32 - 128.0).hypot(y as f32 - 56.0) < 6.0;
+            let v = if hot { 0.4 } else { 0.02 };
+            [v, v, v, 1.0]
+        });
+        let (lit, gain) = lit_jewel(&raw, 28.9);
+        assert!((gain - JEWEL_BODY / 0.02).abs() < 1e-3, "{gain}");
+        assert!((lit.get(100, 60, 1) - JEWEL_BODY).abs() < 1e-3);
+        let core = lit.get(128, 56, 1);
+        assert!(core > 0.99 && core <= 1.0, "{core}");
     }
 
     #[test]
@@ -998,10 +1245,10 @@ mod tests {
     fn every_pass_has_its_own_name_and_the_well_its_numbers() {
         let p = passes();
         let mut names: Vec<_> = p.iter().filter_map(|q| q["name"].as_str()).collect();
-        assert_eq!(names.len(), 5);
+        assert_eq!(names.len(), 13);
         names.sort_unstable();
         names.dedup();
-        assert_eq!(names.len(), 5);
+        assert_eq!(names.len(), 13);
         assert!(p
             .iter()
             .filter(|q| q["mode"] == "well")
