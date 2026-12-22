@@ -3,10 +3,10 @@
 ## Now
 
 - Stage: merged, rework
-- On `main`: the dash (`41900f12`, 2026-12-01) and the car-aware revs (`fbd98eac`, 2026-12-16). No branch is in work (checked 2026-12-22). The code keeps running while the rework is drawn.
+- On `main`: the dash (`41900f12`, 2026-12-01) and the car-aware revs (`fbd98eac`, 2026-12-16). No branch of its own is in work (checked 2026-12-22). The code keeps running while the rework is drawn.
 - Passed: the six-lead panel on 2026-12-01; four goldens rewritten on WSL lavapipe for the revs change. GPU 0.28 to 0.37 ms a state on 2026-12-08.
 - Not passed: Lead · Design's sign-off. The re-check of 2026-12-08 found 13 of 40 points done, 27 left and 1 step back; issue #110 is open. The F numbers below are its points.
-- The revs change stays on `main` without a design review. Ruling of the Project Lead, 2026-12-22: the coordinator draws its before and after frames, Lead · Design does the R0, then orch-supercar runs a panel on that change alone (`HANDOVER.md`, "Change panel: car-aware revs"). A no is fixed or reverted. This chat does not draw that board.
+- The revs change passed Lead · Design's R0 on 2026-12-22. The same day the shift and the limiter got a look of their own, on the coordinator's `claude/limiter-look` (PR 222): the ring round the gear, the rim and the gear light white at the shift; on the limiter ring and rim turn red and hold, and one white cell a side flashes. Lead · Design passed it as a board and as frames, orch-supercar's panel looked at both changes the same day, and its points are fixed (`HANDOVER.md`, "Change panel: car-aware revs"). This chat has nothing to build for it.
 - TJX sent the fit back on 2026-12-15 ("fit in so badly"). orch-supercar queues this dash after its six active ones.
 - Needs: Penpot, the 3070, a build slot, WSL goldens, a panel seat.
 - The dash has no `POSTS.md` and no mailbox file yet (2026-12-22). The first post starts `POSTS.md`: without it Lead · Design and Asset check take no request.
@@ -23,7 +23,7 @@ Lane: Penpot, a review
 
 One request for R0 holds all of it, so that no part goes twice:
 
-- the cockpit page in four states (rest, build-up, shift, limiter), on a low-rev and a high-rev car, as "The rev limiter" in [AGENTS.md](AGENTS.md) asks: ring, rim and gear light at the shift; on the limiter the walls fuse with the red ends, which flare;
+- the cockpit page in four states (rest, build-up, shift, limiter), on a low-rev and a high-rev car, as "The rev limiter" in [AGENTS.md](AGENTS.md) asks. The ring, the rim, the gear and the limiter's red band are built since 2026-12-22: draw them as they are;
 - the red as on the photo, from the live shift point to the last tick. The scale then ends no more than 500 rpm past the limiter, so nobody reads spare revs there. The rev-limiter spec has this as an exception under RL15; the limiter mark stays at the limiter (Lead · Design, 2026-12-22, nos. 149 and 281);
 - walls, lines, dots, ribs, numbers, rim and floor as under "Who you are". The walls are no brighter than the gear (today 1.0 against 0.9). The Porsche wordmark stands in the logo zone, readable at 1:1 (v5 has an empty box);
 - the rim over the 0.20 cap, with the GT 63 photo named in the request: base 0.30, highlights 0.75 through a knee. Lead · Design confirms it with the R0 of v6 (Lead · Design, 2026-12-22, no. 150);
@@ -48,7 +48,7 @@ Done when: the masters pass Asset check and stage 4 beside the photo and the fil
 ### 3. Board and plates into code, on one branch
 Lane: a build slot, the 3070
 
-Both layouts and all pages. Two rulings of item 1 change the code: `RevScale` rounds the limiter up to the next full thousand, up to 999 rpm past it, and the floor still has its lane dashes. From the re-check also: the straight top cut near y 1536, the power arc's 1 px steps on the limiter, the colours of floor and arcs. `shift_rpm`, `on_limiter` and `no_shift_cue` go into the dash's row of the telemetry matrix: the code reads them, the row does not name them.
+Both layouts and all pages. Two rulings of item 1 change the code: `RevScale` rounds the limiter up to the next full thousand, up to 999 rpm past it, and the floor still has its lane dashes. From the re-check also: the straight top cut near y 1536, the power arc's 1 px steps on the limiter, the colours of floor and arcs. The telemetry matrix names packet fields only (`dash_gates` checks it), so `shift_rpm`, `on_limiter` and `no_shift_cue`, which the kit works out, do not go into the dash's row.
 Closes F15 and F30.
 Done when: the code render matches board v6 at 1:1 in the four states, the held shift and limiter differ without colour, and on the GT-R the compact gear is at least 72 px and the speed 36 px high.
 - Done: no
