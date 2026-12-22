@@ -48,9 +48,22 @@ The no-go on r3 changed the look, so these lines of the inventory change with th
 | F10 | the fuel arc inside the speed dial's rim with its value in the foot, or the trip there | present | r3's arc hung outside the dial without a figure |
 | F11 | the scales' light white; primary only in the two accent rings and the island's build-up; the family's violet from the shift point on; orange only for hot tyres | as frozen | the real display's light is white, its only colour the thin ring |
 | F12 | the island: one bar of light in one capsule, 184 px at rest, 800 px at the shift point; on the limiter the bar at half its level and only the 36 x 14 px centre piece strobes; no neck | width ±8 px | r3's ten seats read as beads and its neck as a coat hanger; Lead · Design on R8 |
-| F13 | clear sapphire n 1.768: two crystals of radius 220.6, the card, the island, each with a cut edge (3, 15 and 10 px) | no tint or frost | r3's lenses read as outlines |
+| F13 | clear sapphire n 1.768: two crystals of radius 220.6, the card, the island, each with a cut edge (3.5, 4 and 4 px; until 17:50 UTC this line said 3, 15 and 10) | no tint or frost | r3's lenses read as outlines; the wide cuts of the pane and the island read as outlines too (Lead · Design, stage 4, 16:40 UTC), before r4 was drawn |
 
 **Rank order now:** 1 the gear and the island's light; 2 the speed; 3 the two bands of light and their fronts; 4 the card and the figures in the dials' feet; 5 ticks, numerals, metal, glass edges, logo. **Key frames now:** as frozen, but the centre piece strobes at 10 Hz in the limiter hold (frames 30 to 41), lit on its first frame.
+
+## Decisions, departures and gaps
+
+- **Typeface:** Inter Tight for every figure and label, in place of the family's Saira and Titillium. Lead · Design on the running code (2026-12-22 16:40 UTC): "It is what makes the dials read as Apple's. Log it as the departure from the family's Saira and Titillium."
+- **The passed numerals stay dark** in the lit ring, as on Apple's display (Lead · Design, 11:19 UTC). They measure 1.2 to 1.6 : 1 by design; the figure in the centre and the one in the foot carry the reading.
+- **The ComfyUI asset** is the cabin scene inside the studio picture. The crystals' cut edges mirror it at half its strength, over an even light that keeps the 3.5 px line free of steps. The pane and the island mirror an even light only.
+- **The Blender assets** are the two dials' bodies with their light in three positions, the channel's light masks, and the car with its brake lamps.
+- **The G figure** is the length of the lateral and longitudinal G together; the fuel arc shows only while the game sends a fuel level between 0 and 0.995, else the foot shows the trip.
+- **The rpm figure rests on the limiter** (`Signals::light_rpm`), so it does not flicker while the engine bounces; the scale's light rests with it.
+- **KIT GAP:** no shared ring scale with a ramp, an ink swap at its front and a hard head; `geom.rs` and `light.rs` hold it here.
+- **KIT GAP:** the kit's glass mirrors a room without end and has no lamp near it, so a straight edge shows one level from corner to corner; `edge.rs` gives each place its share. Its cut edges need 4 px: on a narrower one the outermost facet mirrors the black under the glass and shows as dots.
+- **KIT GAP:** the shared letter atlas nicks figures built from overlapping contours at large sizes; the gear's 4 is drawn from its own outline (`geom::four`).
+- **Shared code this branch changes:** the dash's row in `binnacle.rs`, with `docs/design/SCRIM_FIT.md`; `dash_gates`, which draws both layouts and checks that a dash with a compact layout draws it; the race page in `review.rs`.
 
 ## Direction check (render r3, 2026-12-22): no-go on this look
 

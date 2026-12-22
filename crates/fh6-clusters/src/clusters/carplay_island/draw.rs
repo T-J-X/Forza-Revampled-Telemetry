@@ -628,7 +628,7 @@ impl CarplayIsland {
         // The even light round every piece, down to the share of each place.
         let azimuth = self.light.angle();
         for c in [g.speed_center(), g.rev_center()] {
-            shade_ring(p, c, crystal, azimuth);
+            shade_ring(p, c, crystal, azimuth, self.shown());
         }
         if let Some(pane) = &g.pane {
             let rect = pane.rect.translate(vec2(pane_x, 0.0));
@@ -743,8 +743,8 @@ fn shade_edge(p: &mut Painter<'_>, outline: &Shape<'_>, bevel: f32, sides: &[Lit
 /// The same for the cut edge of a crystal, and the gap between the crystal and its seat. The edge's
 /// outermost half pixel stands so steep that it mirrors the black under it, which would show as a
 /// row of dots; the gap is as dark all the way round. Both reach one pixel beyond the crystal and
-/// no further: the metal lip begins there.
-fn shade_ring(p: &mut Painter<'_>, c: Vec2, crystal: Band, azimuth: f32) {
+/// no further: the metal lip begins there. `shown` lets the gap come and go with the dash.
+fn shade_ring(p: &mut Painter<'_>, c: Vec2, crystal: Band, azimuth: f32, shown: f32) {
     let bounds = Rect::from_center_size(c, Vec2::splat(2.0 * crystal.r));
     let cut = Shape::circle(c, crystal.r - 0.5 * crystal.width);
     let light = edge::round(c, azimuth);
@@ -755,7 +755,7 @@ fn shade_ring(p: &mut Painter<'_>, c: Vec2, crystal: Band, azimuth: f32) {
             p.set_blend(BlendMode::Multiply);
             p.stroke(&cut, light, Stroke::new(crystal.width + 2.0));
             p.set_blend(BlendMode::Normal);
-            p.stroke(&gap, Color::BLACK, Stroke::new(SEAT_GAP));
+            p.stroke(&gap, Color::BLACK.with_alpha(shown), Stroke::new(SEAT_GAP));
         });
     }
 }
