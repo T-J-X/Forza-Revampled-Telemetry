@@ -1,0 +1,789 @@
+//! The dash's numbers without a GPU: the layout, the rev instrument against
+//! `REV-LIMITER-SPEC.md`, the learned scale, the lamps and the pages. `dash_gates` draws it.
+use super::display::lap_time;
+use super::gauges::{boost_x100kpa, speed_end, speed_major, Fuel, Inset, Odometer, SpeedScale};
+use super::geom::{dial_deg, numeral_reach, Geom, COCKPIT, GAP_LENS, HOOD, LENSES, START_DEG, SWEEP_DEG, TIP};
+use super::lamps::{driven_slip, Telltales, LAMPS, SPIN, THROTTLE_CUT};
+use super::pages::{torque_nm, LapTable, LockBias, Page, Pager, PowerMeter, SlipMeter, Trail};
+use super::rev::{progress, rev_scale, Revs, Stage, MAX_MAJORS};
+use crate::review::{LIMITER_RPM, STATES};
+use fh6_core::{AppConfig, FH6TelemetryData};
+use fh6_kit::{
+    effective_shift_rpm, vec2, Gear, LimiterLatch, PowerUnit, Shape, Signals, SpeedUnit, Tokens, Vec2, View,
+    LIMITER_IN_PCT, LIMITER_OUT_PCT,
+};
+
+const DT: f32 = 1.0 / 60.0;
+/// The limiters the rev spec asks for (RL15).
+const LIMITERS: [f32; 8] = [4500.0, 7000.0, 7050.0, 8700.0, 9500.0, 12_000.0, 18_000.0, 21_500.0];
+
+fn near(a: f32, b: f32, eps: f32) -> bool {
+    (a - b).abs() <= eps
+}
+
+/// The rev instrument fed as the host feeds it: the shared latch and the effective shift point.
+struct Rig {
+    revs: Revs,
+    latch: LimiterLatch,
+    fresh: bool,
+    gear: Gear,
+    no_cue: bool,
+}
+
+impl Rig {
+    fn new() -> Self {
+        Self {
+            revs: Revs::new(&Tokens::default()),
+            latch: LimiterLatch::default(),
+            fresh: true,
+            gear: Gear::Forward(4),
+            no_cue: false,
+        }
+    }
+
+    fn feed(&mut self, rpm: f32, max: f32, pct: f32) -> &Revs {
+        let sig = Signals {
+            rpm,
+            max_rpm: max,
+            limiter_rpm: max,
+            on_limiter: self.latch.update(rpm, max),
+            idle_rpm: 900.0,
+            shift_rpm: effective_shift_rpm(max, pct),
+            gear: self.gear,
+            no_shift_cue: self.no_cue,
+            ..Signals::default()
+        };
+        self.revs.update(&sig, DT, self.fresh);
+        self.fresh = false;
+        &self.revs
+    }
+
+    fn at(&mut self, rpm: f32) -> &Revs {
+        self.feed(rpm, LIMITER_RPM, 0.97)
+    }
+}
+
+#[test]
+fn the_dials_turn_gt7s_276_degrees() {
+    // RESEARCH: 67 mph on a 200 mph ring stands 92.5° past the start.
+    assert!(near(dial_deg(67.0, 200.0) - START_DEG, 92.46, 0.01));
+    for (steps, pitch) in [(10.0, 27.6), (7.0, 39.43), (8.0, 34.5)] {
+        assert!(near(SWEEP_DEG / steps, pitch, 0.01));
+    }
+    assert!(near(dial_deg(0.0, 200.0), 222.0, 1e-3) && near(dial_deg(900.0, 200.0), 498.0, 1e-3));
+    assert!(near(dial_deg(5.0, 0.0), START_DEG, 1e-3), "no scale rests at the start");
+}
+
+#[test]
+fn a_numeral_clears_its_tick_by_the_same_air_all_round() {
+    let half = vec2(23.0, 9.5);
+    // Along the ray, from the numeral's centre to its box: the height at 12, half the width at 3.
+    assert!(near(numeral_reach(360.0, half, 8.0), 17.5, 1e-3));
+    assert!(near(numeral_reach(90.0, half, 8.0), 31.0, 1e-3));
+    for i in 0..=20 {
+        let deg = START_DEG + SWEEP_DEG * i as f32 / 20.0;
+        let r = numeral_reach(deg, half, 8.0) - 8.0;
+        let (s, c) = deg.to_radians().sin_cos();
+        let at = vec2(r * s, r * c);
+        // The point 8 px inside the tick lies on the box's edge, never in it.
+        assert!(near((at.x.abs() / half.x).max(at.y.abs() / half.y), 1.0, 1e-3), "{deg}");
+    }
+}
+
+#[test]
+fn both_views_keep_every_part_in_their_envelope() {
+    assert_eq!(Geom::of(View::Cockpit), &COCKPIT);
+    assert_eq!(Geom::of(View::Chase), &COCKPIT);
+    assert_eq!(Geom::of(View::Hood), &HOOD);
+    for g in [&COCKPIT, &HOOD] {
+        assert_eq!(g.fit(g.frame), (1.0, Vec2::ZERO));
+        let held = |at: Vec2, r: f32| {
+            let f = g.frame;
+            at.x - r >= f.min.x && at.x + r <= f.max.x && at.y - r >= f.min.y && at.y + r <= f.max.y
+        };
+        for p in g.pod.outline() {
+            assert!(held(p, 4.0), "pod {p:?}");
+        }
+        for i in [0, LENSES / 2, LENSES - 1] {
+            assert!(held(g.pod.lens(i).0, 2.1));
+        }
+        // The rings and their red zone; the lamps; the pedal bars.
+        assert!(held(g.speedo, g.dial_r + 12.0) && held(g.tach(), g.dial_r + 12.0));
+        for i in 0..LAMPS {
+            assert!(
+                held(super::hardware::lamp_at(g, i), g.lamps.r + 12.5),
+                "a lamp and its light"
+            );
+        }
+        for side in [-1.0, 1.0] {
+            let b = g.mfd.bar(side);
+            assert!(held(b.min, 9.0) && held(b.max, 9.0));
+            // The bars stand clear of the dials.
+            assert!(b.center().x.abs() + 20.0 < g.tach().x - g.dial_r);
+        }
+        // The gear box stays inside the pod with a two-figure gear.
+        let b = g.gear_box(2.0 * 1.02 * g.gear_cap);
+        assert!(b.max.x < g.pod.wb * 0.5 && b.max.y < g.pod.top + g.pod.h);
+    }
+}
+
+#[test]
+fn rl13_the_strobe_changes_a_box_of_at_most_42_px() {
+    for g in [&COCKPIT, &HOOD] {
+        let run = g.pod.run((LENSES - TIP) as f32, (LENSES - 1) as f32, 2.0, g.pod.lens_h);
+        // The arc's own bounds are its circle's: take its ends.
+        let Shape::Arc {
+            center,
+            radius,
+            thickness,
+            start,
+            sweep,
+            ..
+        } = run
+        else {
+            panic!("the run is an arc");
+        };
+        let a = Vec2::polar(center, radius, start);
+        let b = Vec2::polar(center, radius, start + sweep);
+        // The tip's glow fades out in three sigmas of 2 px, and is under the audit's delta of 12
+        // grey levels from the first.
+        let w = (b.x - a.x).abs() + 2.0 * 2.0;
+        let h = (b.y - a.y).abs() + thickness + 2.0 * 2.0;
+        assert!(w <= 42.0 && h <= 42.0, "{w} x {h}");
+        // The dark lens keeps the steady run apart from the strobe.
+        assert_eq!(GAP_LENS + 1, LENSES - TIP);
+    }
+}
+
+#[test]
+fn the_alert_progress_is_gt7s() {
+    let shift = effective_shift_rpm(8000.0, 0.97);
+    let from = 0.93 * shift;
+    assert!(near(shift, 7760.0, 0.5) && near(from, 7216.8, 0.5));
+    for (rpm, share) in [(7000.0, 0.0), (7300.0, 0.153), (7500.0, 0.521), (7760.0, 1.0)] {
+        assert!(near(progress(rpm, from, shift), share, 0.002), "{rpm}");
+    }
+}
+
+#[test]
+fn the_four_stages_land_on_their_frames_and_let_go_120_rpm_under() {
+    let mut g = Rig::new();
+    let shift = effective_shift_rpm(LIMITER_RPM, 0.97);
+    let from = 0.93 * shift;
+    let (lim_in, lim_out) = (LIMITER_IN_PCT * LIMITER_RPM, LIMITER_OUT_PCT * LIMITER_RPM);
+    // Rest: dark, no alert on the ring, no gear named (RL18).
+    let r = g.at(5200.0);
+    assert!(r.strip.stage() == Stage::Rest && r.strip.lit() == 0 && !r.strip.alert());
+    assert!(!g.at(from - 1.0).strip.alert());
+    // Build-up: the strip and the ring turn on the crossing frame (RL2, RL9).
+    let r = g.at(from + 0.5);
+    assert!(r.strip.stage() == Stage::BuildUp && r.strip.alert() && r.strip.lit() == 1);
+    assert_eq!(r.slot.digit(), None);
+    let r = g.at((from + shift) * 0.5);
+    assert_eq!(r.strip.lit(), LENSES / 2);
+    // Shift: the whole strip, steady, and the box with it.
+    let r = g.at(shift + 0.5);
+    assert!(r.strip.stage() == Stage::Shift && r.strip.lit() == LENSES);
+    assert_eq!((r.slot.digit(), r.slot.level()), (Some(5), 1.0));
+    // Two seconds short of the limiter never show its look (RL5, RL7).
+    for _ in 0..120 {
+        let r = g.at(lim_in - 1.0);
+        assert!(r.strip.stage() == Stage::Shift && r.strip.tip(false) == 0.0);
+    }
+    // Limiter: on its frame, the strobe lit first.
+    let r = g.at(lim_in + 0.5);
+    assert!(r.strip.stage() == Stage::Limiter && r.strip.tip(false) == 1.0);
+    assert!(g.at(lim_out + 5.0).strip.stage() == Stage::Limiter);
+    assert!(g.at(lim_out - 5.0).strip.stage() == Stage::Shift);
+    // Release: 50 under the shift point it stays, 130 under it lets go (RL10).
+    assert!(g.at(shift - 50.0).strip.stage() == Stage::Shift);
+    assert!(g.at(shift - 130.0).strip.stage() == Stage::BuildUp);
+    assert!(g.at(from - 50.0).strip.alert());
+    assert!(!g.at(from - 130.0).strip.alert());
+}
+
+#[test]
+fn rl6_the_limiter_implies_the_shift_at_any_osd_point() {
+    for pct in [0.80, 0.97, 1.00] {
+        let mut g = Rig::new();
+        let shift = effective_shift_rpm(LIMITER_RPM, pct);
+        for i in (0..=900).chain((0..=900).rev()) {
+            let rpm = LIMITER_RPM * i as f32 / 900.0;
+            let stage = g.feed(rpm, LIMITER_RPM, pct).strip.stage();
+            if stage == Stage::Limiter {
+                assert!(rpm + 120.0 >= shift, "pct {pct} rpm {rpm}");
+            }
+            if rpm >= shift {
+                assert!(stage >= Stage::Shift, "pct {pct} rpm {rpm}");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_strobe_is_10_hz_and_breathes_at_2_hz_when_calm() {
+    let mut g = Rig::new();
+    g.at(8000.0);
+    let mut lit = Vec::new();
+    let mut calm = Vec::new();
+    for _ in 0..60 {
+        let r = g.at(LIMITER_RPM);
+        lit.push(r.strip.tip(false) > 0.5);
+        calm.push(r.strip.tip(true));
+    }
+    let turns = lit.windows(2).filter(|w| w[0] != w[1]).count();
+    assert!((18..=20).contains(&turns), "{turns} turns in a second");
+    assert!(lit[0]);
+    let step = calm.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
+    assert!(step < 0.15, "the calm tip never flashes: {step}");
+    assert!(calm.iter().all(|v| (0.0..=1.0).contains(v)));
+}
+
+#[test]
+fn rl17_no_gear_to_shift_to_shows_only_the_limiter() {
+    let mut g = Rig::new();
+    g.no_cue = true;
+    let shift = effective_shift_rpm(LIMITER_RPM, 0.97);
+    for rpm in [0.95 * shift, shift + 0.5, LIMITER_IN_PCT * LIMITER_RPM - 1.0] {
+        let r = g.at(rpm);
+        assert!(r.strip.stage() == Stage::Rest && r.slot.digit().is_none(), "{rpm}");
+    }
+    let r = g.at(LIMITER_RPM);
+    assert!(r.strip.stage() == Stage::Limiter && r.slot.digit().is_none());
+}
+
+#[test]
+fn rl15_the_scale_fits_any_limiter_and_marks_the_cars_own_rpm() {
+    for max in LIMITERS {
+        let s = rev_scale(max);
+        assert!(s.end >= max && s.end < max + s.major, "{max}: {s:?}");
+        assert!(s.end / s.major <= MAX_MAJORS && near((s.end / s.major).fract(), 0.0, 1e-4));
+        // The red zone runs from the shift point to the limiter on the car's own numbers.
+        let shift = effective_shift_rpm(max, 0.97);
+        let (a, b) = (dial_deg(shift, s.end), dial_deg(max, s.end));
+        assert!(b > a && near(b - START_DEG, SWEEP_DEG * max / s.end, 1e-2), "{max}");
+        let mut g = Rig::new();
+        assert!(g.feed(max * 0.5, max, 0.97).strip.stage() == Stage::Rest);
+        assert!(g.feed(shift + 0.5, max, 0.97).strip.stage() == Stage::Shift, "{max}");
+        assert!(g.feed(max, max, 0.97).strip.stage() == Stage::Limiter, "{max}");
+    }
+    assert_eq!(rev_scale(8700.0).end, 9000.0);
+    assert_eq!(rev_scale(18_000.0).major, 2000.0);
+    // No limiter in the packet: the ring and its numerals stay, and nothing lights.
+    let mut g = Rig::new();
+    let r = g.feed(4000.0, 0.0, 0.97);
+    assert!(r.scale.end == 8000.0 && r.strip.stage() == Stage::Rest);
+    assert_eq!(rev_scale(f32::NAN).end, 8000.0);
+}
+
+#[test]
+fn an_engine_idling_in_the_alert_range_stays_dark_until_it_revs() {
+    let mut revs = Revs::new(&Tokens::default());
+    let mut sig = Signals {
+        rpm: 3200.0,
+        limiter_rpm: 3400.0,
+        max_rpm: 3400.0,
+        shift_rpm: 3298.0,
+        idle_rpm: 3200.0,
+        gear: Gear::Forward(1),
+        ..Signals::default()
+    };
+    revs.update(&sig, DT, true);
+    assert_eq!(revs.strip.stage(), Stage::Rest);
+    sig.rpm = 3270.0;
+    revs.update(&sig, DT, false);
+    assert_eq!(revs.strip.stage(), Stage::BuildUp);
+}
+
+#[test]
+fn taking_the_shift_drains_the_box_and_the_revs_have_to_fall_before_it_asks_again() {
+    let mut g = Rig::new();
+    let up = effective_shift_rpm(LIMITER_RPM, 0.97) + 5.0;
+    g.at(6000.0);
+    assert_eq!(g.at(up).slot.digit(), Some(5));
+    g.gear = Gear::Forward(5);
+    // The gear lands: its number leaves the box at once and the red drains in five frames.
+    let r = g.at(up);
+    assert!(r.slot.digit().is_none() && r.slot.level() < 1.0 && r.animating());
+    let left: Vec<f32> = (0..5).map(|_| g.at(6500.0).slot.level()).collect();
+    assert!(left[2] > 0.0 && left[3] == 0.0, "empty on the fifth frame: {left:?}");
+    assert_eq!(g.at(up).slot.digit(), Some(6));
+    // The tenth gear is the last a box can name.
+    g.gear = Gear::Forward(10);
+    g.at(6000.0);
+    assert_eq!(g.at(up).slot.digit(), None);
+    // Neutral and reverse name nothing.
+    g.gear = Gear::Neutral;
+    g.at(6000.0);
+    assert_eq!(g.at(up).slot.digit(), None);
+}
+
+#[test]
+fn the_ring_reads_raw_and_rests_on_the_limiters_peak() {
+    let mut g = Rig::new();
+    for rpm in [900.0, 5200.0, 5150.0, 7999.0] {
+        assert_eq!(g.at(rpm).fill.rpm(), rpm);
+    }
+    // The review sequence's bounce, 8,690 and 8,640: the ring's end does not shiver.
+    for i in 0..12 {
+        let r = g.at(if i % 2 == 0 { 8690.0 } else { 8640.0 });
+        assert!(near(r.fill.rpm(), 8690.0, 1e-3), "{i}");
+    }
+    // An upshift takes the ring down on its frame.
+    assert_eq!(g.at(6400.0).fill.rpm(), 6400.0);
+}
+
+#[test]
+fn the_review_states_show_the_four_looks() {
+    let stages: Vec<Stage> = STATES
+        .iter()
+        .map(|s| {
+            let mut g = Rig::new();
+            g.at(s.rpm).strip.stage()
+        })
+        .collect();
+    assert_eq!(stages, [Stage::Rest, Stage::Rest, Stage::Limiter, Stage::Rest]);
+}
+
+#[test]
+fn a_speedometer_ends_five_per_cent_over_the_top_speed() {
+    assert_eq!(speed_end(273.6, SpeedUnit::Kmh), 320.0);
+    assert_eq!(speed_end(170.0, SpeedUnit::Mph), 180.0);
+    assert_eq!(speed_end(f32::NAN, SpeedUnit::Mph), 100.0);
+    assert_eq!(speed_end(900.0, SpeedUnit::Mph), 480.0);
+    for unit in [SpeedUnit::Mph, SpeedUnit::Kmh] {
+        for i in 0..60 {
+            let end = speed_end(10.0 * i as f32, unit);
+            let major = speed_major(unit, end);
+            assert!(
+                end / major <= MAX_MAJORS && (end / major).fract() == 0.0,
+                "{end} by {major}"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_scale_learns_a_cars_gearing_and_never_shrinks() {
+    let t = FH6TelemetryData {
+        car_ordinal: 7,
+        car_class: 1,
+        ..Default::default()
+    };
+    let mut sig = Signals {
+        rpm: 6000.0,
+        limiter_rpm: 8000.0,
+        idle_rpm: 900.0,
+        speed_ms: 60.0,
+        throttle: 1.0,
+        gear: Gear::Forward(6),
+        ..Signals::default()
+    };
+    let mut s = SpeedScale::new(&Tokens::default());
+    s.update(&t, &sig, DT, true);
+    assert_eq!(s.scale().end, 160.0, "a class C car's first guess");
+    for _ in 0..120 {
+        s.update(&t, &sig, DT, false);
+    }
+    // 60 m/s at 6,000 rpm is 80 m/s (179 mph) at the limiter: 5% over it is 188, so 200.
+    assert!(near(s.scale().end, 200.0, 0.1), "{}", s.scale().end);
+    sig.gear = Gear::Forward(1);
+    sig.speed_ms = 12.0;
+    for _ in 0..120 {
+        s.update(&t, &sig, DT, false);
+    }
+    assert!(near(s.scale().end, 200.0, 0.1));
+    // Another car starts from its own class at once.
+    let other = FH6TelemetryData {
+        car_ordinal: 8,
+        car_class: 6,
+        ..t
+    };
+    s.update(&other, &sig, DT, false);
+    assert_eq!(s.scale().end, 280.0);
+    // A slipping clutch or a spinning wheel teaches nothing.
+    let mut s = SpeedScale::new(&Tokens::default());
+    for i in 0..240 {
+        sig.gear = Gear::Forward(3);
+        sig.speed_ms = 20.0 + i as f32 * 0.2;
+        s.update(&t, &sig, DT, i == 0);
+    }
+    assert!(s.scale().end <= 160.0 + 0.1, "{}", s.scale().end);
+}
+
+#[test]
+fn the_odometer_counts_the_driven_distance() {
+    let mut o = Odometer::default();
+    // A minute at 72 mph is 1.2 miles, 1.93 km.
+    for _ in 0..6010 {
+        o.update(32.18688, 0.01);
+    }
+    assert_eq!(o.tenths(SpeedUnit::Mph), 12);
+    assert_eq!(o.tenths(SpeedUnit::Kmh), 19);
+}
+
+#[test]
+fn fuel_shows_no_level_until_the_game_sends_one() {
+    let mut f = Fuel::default();
+    f.update(0.0);
+    assert_eq!(f.level(), None);
+    f.update(0.6);
+    assert_eq!(f.level(), Some(0.6));
+    f.update(0.0);
+    assert_eq!(f.level(), Some(0.0), "a tank run dry reads empty");
+}
+
+#[test]
+fn the_inset_is_boost_until_a_full_pull_says_the_car_makes_none() {
+    assert!(near(boost_x100kpa(14.7), 1.0135, 1e-3));
+    let mut t = FH6TelemetryData {
+        car_ordinal: 3,
+        power_watts: 300_000.0,
+        ..Default::default()
+    };
+    let sig = Signals {
+        rpm: 7000.0,
+        limiter_rpm: 8000.0,
+        throttle: 1.0,
+        gear: Gear::Forward(3),
+        ..Signals::default()
+    };
+    let mut inset = Inset::default();
+    for _ in 0..50 {
+        inset.update(&t, &sig, DT, false);
+    }
+    assert_eq!(inset.mix(), 1.0);
+    for _ in 0..60 {
+        inset.update(&t, &sig, DT, false);
+    }
+    assert_eq!(inset.mix(), 0.0);
+    // 402 hp on a scale of three steps of 200.
+    let (step, share) = inset.power(PowerUnit::Hp);
+    assert!(step == 2 && near(share, 402.3 / 600.0, 0.01), "{step} {share}");
+    // Another car starts on boost; the first car's finding is there when it comes back, on the
+    // first frame.
+    t.car_ordinal = 4;
+    inset.update(&t, &sig, DT, false);
+    assert_eq!(inset.mix(), 1.0);
+    t.car_ordinal = 3;
+    inset.update(&t, &sig, DT, false);
+    assert_eq!(inset.mix(), 0.0);
+    // One that turns out boosted (a swapped engine) returns to the boost gauge, and stays there.
+    t.boost_psi = 14.7;
+    for _ in 0..60 {
+        inset.update(&t, &sig, DT, false);
+    }
+    assert!(inset.mix() == 1.0 && near(inset.boost(), 1.0135, 0.01));
+    t.car_ordinal = 4;
+    inset.update(&t, &sig, DT, false);
+    t.car_ordinal = 3;
+    t.boost_psi = 0.0;
+    inset.update(&t, &sig, DT, false);
+    assert_eq!(inset.mix(), 1.0);
+}
+
+#[test]
+fn the_inset_keeps_what_thirty_cars_showed() {
+    let mut t = FH6TelemetryData {
+        power_watts: 300_000.0,
+        ..Default::default()
+    };
+    let sig = Signals {
+        rpm: 7000.0,
+        limiter_rpm: 8000.0,
+        throttle: 1.0,
+        gear: Gear::Forward(3),
+        ..Signals::default()
+    };
+    let mut inset = Inset::default();
+    for car in 1..=40 {
+        t.car_ordinal = car;
+        for _ in 0..70 {
+            inset.update(&t, &sig, DT, false);
+        }
+    }
+    let mut first_look = |car: i32| {
+        t.car_ordinal = car;
+        inset.update(&t, &sig, DT, false);
+        inset.mix()
+    };
+    // The list holds the last 32 cars; a car with no number is never remembered.
+    assert!((9..=40).all(|car| first_look(car) == 0.0));
+    assert!((1..=8).chain([0]).all(|car| first_look(car) == 1.0));
+}
+
+#[test]
+fn torque_comes_from_the_power_and_the_revs() {
+    assert!(near(torque_nm(300_000.0, 7000.0), 409.3, 0.1));
+    assert_eq!(torque_nm(300_000.0, 0.0), 0.0);
+    let t = FH6TelemetryData {
+        power_watts: 1_014_000.0,
+        ..Default::default()
+    };
+    let sig = Signals {
+        rpm: 6400.0,
+        power_unit: PowerUnit::Kw,
+        ..Signals::default()
+    };
+    let mut m = PowerMeter::default();
+    m.update(&t, &sig, DT, true);
+    assert_eq!(m.figures(), [1014, 1513]);
+    assert_eq!(m.share(), 1.0);
+}
+
+/// A packet and its signals with the car rolling straight at 40 m/s.
+fn rolling() -> (FH6TelemetryData, Signals) {
+    (
+        FH6TelemetryData {
+            is_race_on: 1,
+            drivetrain_type: 1,
+            fuel: 0.6,
+            ..Default::default()
+        },
+        Signals {
+            speed_ms: 40.0,
+            gear: Gear::Forward(4),
+            ..Signals::default()
+        },
+    )
+}
+
+#[test]
+fn a_lamp_is_full_on_its_first_frame_and_never_flashes() {
+    let (mut t, mut sig) = rolling();
+    sig.brake = 0.8;
+    let mut l = Telltales::default();
+    l.update(&t, &sig, Some(0.6), DT, true);
+    assert!((0..LAMPS).all(|i| l.lamp(i).level() == 0.0));
+    let mut changes = 0;
+    let mut was = 0.0;
+    for i in 0..60 {
+        // A tyre at the end of its grip that locks and frees 15 times a second.
+        t.tire_slip_ratio_fl = if i % 4 < 2 { -1.2 } else { -0.4 };
+        l.update(&t, &sig, Some(0.6), DT, false);
+        let now = l.lamp(0).level();
+        if i == 0 {
+            assert_eq!(now, 1.0, "lit on its first frame");
+        }
+        changes += i32::from((now > 0.5) != (was > 0.5));
+        was = now;
+    }
+    assert_eq!(changes, 1);
+    // Off the brake it holds its minimum, then lets go to nothing.
+    sig.brake = 0.0;
+    let mut dark = 0;
+    for _ in 0..60 {
+        l.update(&t, &sig, Some(0.6), DT, false);
+        dark += i32::from(l.lamp(0).level() == 0.0);
+    }
+    assert!((20..=40).contains(&dark), "{dark}");
+    assert!(!l.animating());
+}
+
+#[test]
+fn each_lamp_has_its_own_condition() {
+    let (mut t, mut sig) = rolling();
+    // The driven axle spins under power: rear drive lights on the rears alone.
+    sig.throttle = 1.0;
+    t.tire_slip_ratio_fl = 2.0;
+    assert_eq!(driven_slip(&t), 0.0);
+    t.tire_slip_ratio_rr = 1.4;
+    assert!(near(driven_slip(&t), 1.4, 1e-6));
+    sig.handbrake = 1.0;
+    sig.slip_deg = -12.0;
+    t.wheel_on_rumble_strip_fl = 1;
+    let mut l = Telltales::default();
+    l.update(&t, &sig, Some(0.05), DT, false);
+    let lit: Vec<bool> = (0..LAMPS).map(|i| l.lamp(i).level() == 1.0).collect();
+    assert_eq!(lit, [false, true, true, true, true, true]);
+    assert_eq!((l.kerb(0), l.kerb(1)), (1.0, 0.0));
+    // The throttle bar's red share waits for the slip field's check in the real game.
+    assert!((l.cut(1) > 0.0) == THROTTLE_CUT && l.cut(0) == 0.0);
+    assert!(l.lamp(SPIN).level() == 1.0 && !l.locked());
+    // Fuel the game has not sent lights nothing.
+    let mut l = Telltales::default();
+    l.update(&t, &sig, None, DT, false);
+    assert_eq!(l.lamp(LAMPS - 1).level(), 0.0);
+}
+
+#[test]
+fn the_pod_turns_red_only_on_a_braking_cue_the_game_moves() {
+    let (mut t, sig) = rolling();
+    let mut l = Telltales::default();
+    // A field that never changes is not a cue, whatever it holds.
+    t.normalized_ai_brake_difference = 90;
+    for _ in 0..60 {
+        l.update(&t, &sig, None, DT, false);
+    }
+    assert_eq!(l.tint(), 0.0);
+    t.normalized_ai_brake_difference = 0;
+    l.update(&t, &sig, None, DT, false);
+    t.normalized_ai_brake_difference = 60;
+    let mut steps = Vec::new();
+    for _ in 0..40 {
+        l.update(&t, &sig, None, DT, false);
+        steps.push(l.tint());
+    }
+    assert!(steps[39] > 0.99 && steps[0] < 0.4, "it eases in: {steps:?}");
+}
+
+#[test]
+fn the_page_turns_to_the_brakes_at_most_once_in_five_seconds() {
+    let tokens = Tokens::default();
+    let mut p = Pager::new(&tokens);
+    p.update(Page::Trail, false, 0.0, false, false, DT, true);
+    assert!(p.page() == Page::Trail && !p.animating());
+    // The front locks under heavy braking: the title turns on the frame, the page slides after.
+    p.update(Page::Trail, false, 0.9, true, false, DT, false);
+    assert_eq!(p.page(), Page::Brake);
+    let (from, way, left) = p.turning().expect("it slides");
+    assert!(from == Page::Trail && way == -1.0 && left > 0.5);
+    let mut back = 0.0;
+    while p.page() == Page::Brake {
+        p.update(Page::Trail, false, 0.0, false, false, DT, false);
+        back += DT;
+        assert!(back < 4.0);
+    }
+    assert!(near(back, 2.0, 0.1), "{back}");
+    // A second lock inside the five seconds does not turn it again.
+    p.update(Page::Trail, false, 0.9, true, false, DT, false);
+    assert_eq!(p.page(), Page::Trail);
+    for _ in 0..240 {
+        p.update(Page::Trail, false, 0.0, false, false, DT, false);
+    }
+    // On the limiter the page holds still.
+    p.update(Page::Trail, false, 0.9, true, true, DT, false);
+    assert_eq!(p.page(), Page::Trail);
+    // LAP needs a race.
+    let mut p = Pager::new(&tokens);
+    p.update(Page::Lap, false, 0.0, false, false, DT, true);
+    assert_eq!(p.page(), Page::Gg);
+    p.update(Page::Lap, true, 0.0, false, false, DT, false);
+    assert_eq!(p.page(), Page::Lap);
+}
+
+#[test]
+fn the_driver_picks_the_page_by_its_title() {
+    let mut cfg = AppConfig::default();
+    assert_eq!(Page::from_config(&cfg), Page::Gg);
+    for page in Page::ALL {
+        cfg.extra
+            .insert(super::pages::PAGE_KEY.into(), page.title().to_lowercase().into());
+        assert_eq!(Page::from_config(&cfg), page);
+    }
+    cfg.extra.insert(super::pages::PAGE_KEY.into(), "radar".into());
+    assert_eq!(Page::from_config(&cfg), Page::Gg);
+}
+
+#[test]
+fn the_slip_figure_is_the_peak_of_the_last_two_seconds() {
+    let (mut t, _) = rolling();
+    let mut m = SlipMeter::default();
+    t.tire_slip_ratio_rl = 1.8;
+    m.update(&t, DT, true);
+    t.tire_slip_ratio_rl = 0.4;
+    for _ in 0..100 {
+        m.update(&t, DT, false);
+    }
+    assert!(m.tenths() == 18 && near(m.now(), 0.4, 1e-6));
+    for _ in 0..30 {
+        m.update(&t, DT, false);
+    }
+    assert_eq!(m.tenths(), 4);
+}
+
+#[test]
+fn the_lock_bias_is_the_fronts_share_and_stands_off_the_brake() {
+    let (mut t, _) = rolling();
+    let mut b = LockBias::default();
+    b.update(&t, 1.0, DT);
+    assert_eq!(b.front(), None, "nothing seen yet");
+    t.tire_slip_ratio_fl = -0.6;
+    t.tire_slip_ratio_rr = -0.4;
+    b.update(&t, 0.8, DT);
+    assert_eq!(b.front().map(|f| f.1), Some(60));
+    t.tire_slip_ratio_fl = 0.0;
+    b.update(&t, 0.0, DT);
+    assert_eq!(b.front().map(|f| f.1), Some(60));
+    assert!(!b.animating());
+}
+
+#[test]
+fn the_trail_lies_behind_a_car_that_drives_up_the_page() {
+    let mut trail = Trail::default();
+    let mut t = FH6TelemetryData::default();
+    // East at 40 m/s for ten seconds, braking over the last two.
+    for i in 0..600 {
+        t.position_x = 40.0 * i as f32 * DT;
+        trail.update(&t, if i > 480 { 1.0 } else { 0.0 }, DT, i == 0);
+    }
+    let points: Vec<(Vec2, bool)> = trail.points().collect();
+    assert!((38..=42).contains(&points.len()), "{}", points.len());
+    let (last, braking) = points[points.len() - 1];
+    assert!(near(last.x, 0.0, 0.5) && last.y > 125.0 && !braking, "{last:?}");
+    assert!(points[2].1 && points[2].0.y > 0.0);
+    // Heading east, north lies to the left.
+    let north = trail.north();
+    assert!(north.x < -0.99 && north.y.abs() < 0.1, "{north:?}");
+    // A teleport starts a new trail.
+    t.position_x = 9000.0;
+    trail.update(&t, 0.0, DT, false);
+    assert_eq!(trail.points().count(), 1);
+}
+
+#[test]
+fn a_rewind_starts_a_new_trail_and_a_turn_or_reverse_gear_does_not() {
+    /// Drives `secs` from `at` on a velocity (east, north, m/s) that changes with the time.
+    fn drive(trail: &mut Trail, at: &mut Vec2, secs: f32, velocity: impl Fn(f32) -> Vec2) -> usize {
+        for i in 0..(secs / DT) as usize {
+            *at += velocity(i as f32 * DT) * DT;
+            let t = FH6TelemetryData {
+                position_x: at.x,
+                position_z: at.y,
+                ..Default::default()
+            };
+            trail.update(&t, 0.0, DT, false);
+        }
+        trail.points().count()
+    }
+    let (mut trail, mut at) = (Trail::default(), Vec2::ZERO);
+    let long = drive(&mut trail, &mut at, 5.0, |_| vec2(40.0, 0.0));
+    assert!(long > 18);
+    // The game runs the car back down the road at speed.
+    assert!(drive(&mut trail, &mut at, 0.1, |_| vec2(-40.0, 0.0)) <= 2);
+    let (mut trail, mut at) = (Trail::default(), Vec2::ZERO);
+    drive(&mut trail, &mut at, 5.0, |_| vec2(12.0, 0.0));
+    // A U-turn in two seconds at 12 m/s keeps the trail.
+    let turn = drive(&mut trail, &mut at, 2.0, |s| {
+        let (n, e) = (s * core::f32::consts::FRAC_PI_2).sin_cos();
+        vec2(e, n) * 12.0
+    });
+    assert!(turn > 26, "{turn}");
+    // So does stopping and reversing out at 5 m/s.
+    drive(&mut trail, &mut at, 1.0, |_| Vec2::ZERO);
+    assert!(drive(&mut trail, &mut at, 2.0, |_| vec2(5.0, 0.0)) > turn);
+}
+
+#[test]
+fn lap_times_read_as_gt7_prints_them() {
+    for (secs, text) in [
+        (92.4, "1'32.400"),
+        (41.208, "0'41.208"),
+        (3599.5, "59'59.500"),
+        (0.0, "--'--.---"),
+        (f32::NAN, "--'--.---"),
+    ] {
+        assert_eq!(lap_time(secs).as_str(), text);
+    }
+    let mut laps = LapTable::default();
+    laps.update(&FH6TelemetryData::default());
+    assert!(!laps.racing && laps.gap().is_none());
+    laps.update(&FH6TelemetryData {
+        lap_number: 2,
+        race_position: 3,
+        last_lap: 93.1,
+        best_lap: 92.4,
+        ..Default::default()
+    });
+    assert!(laps.racing && near(laps.gap().unwrap_or(0.0), 0.7, 1e-3));
+}

@@ -116,6 +116,8 @@ Dash scenarios (`DASH_SCENARIOS`):
 | Valkyrie LMP1 | power oversteer, front drive | `drivetrain` (TC: throttle and growing body slip, not front drive) |
 | Valkyrie LMP1 | power on, rear drive, straight | `velocity` (TC: the body slip grows) |
 | AMG MBUX Supersport | lugging under the idle, power on | `idle_rpm` (the torque model's floor of n) |
+| GT7 Modular Tripod | power on, rear drive, tyres near the limit | `tyre_slip_ratio` (SPIN: throttle and a driven tyre past its grip) |
+| GT7 Modular Tripod | front wheels lock on the brake | No new input. LOCK turns the display to the BRAKE page, so the warm-frame allocation gate runs that page, the slide between two pages and the brake bar's red share. |
 
 Every other dash's inputs are reachable in the common scenarios.
 
@@ -130,6 +132,10 @@ AMG MBUX Supersport shows torque derived from `power`, `rpm` and `idle_rpm` (τ 
 idle as the floor of n). It does not read the packet's `torque`, which is unverified: no golden
 packet carries it and its unit is not stated. Its `boost` shows on the `engine` centre page
 (`config.extra["AmgMbuxSupersportCentre"]`), which no gate scenario picks, so `boost` is not in its row.
+
+GT7 Modular Tripod shows one of six pages (`config.extra["Gt7ModularTripodPage"]`), and the gate
+runs the default, G-G. `position` shows on TRAIL and `race_progress` on LAP, which no gate scenario
+picks, so neither is in its row; the dash's own tests draw every page.
 
 | Theme | Dash | Reads |
 |---|---|---|
