@@ -204,9 +204,23 @@ This replaces "a narrow band with 12 through-slots" in R4 and section 8.
 - The outer line is the ring's own outline slid sideways by 0.39. It has horizontal hooks at its ends and, at the top, a red shoulder that turns in to the last label.
 - The fill is a bar 0.048 wide with horizontal ends, just inside that line. Labels with short dash ticks, and the icon, sit between the bar and the ring.
 - Label cap 0.048 for the end values and 0.037 for the ones between; the middle reading is 0.066.
+- Brightness: the outline is dim (luminance 0.02 to 0.10) and its red shoulder dimmer still (0.04 to 0.06); the bars and the lettering carry the light. Nothing dark stands behind the empty part of a bar.
+- The fuel pump is a solid sign with a window, its hose on the right and an arrow to the filler side.
 
 ### 11.5 Type
-Matched on the photos' own glyphs: **Saira 500** for the thin set (SPORT numerals 600, speed, unit, stopwatch, side labels) and **Geist 600** for the bold set (gear, SPORT, AUTO numerals). Both are OFL and in the pack.
+Every family of the pack was laid over the photos' own glyphs and ranked by overlap (0 to 1). All three choices are OFL.
+- **Thin set, Saira 500:** the speed (overlap 0.85, first of all families) and the numerals of the white and the red face (stem 0.14 to 0.16 of the cap on photo 14; Saira 500 has 0.164). Labels and the stopwatch take Saira 600, for the glance size.
+- **Bold set, Inter Tight 700:** the gear, the R N D row and AUTO's numerals. Geist 800 comes first (0.85) and Inter Tight 800 next (0.83), but the kit loads Geist only up to 600, and the photos' bloom thickens the strokes.
+- **SPORT, Saira Semi Condensed 700:** cap 14.9 px and 59.5 px wide on the board; it is as bright as the gear.
+- The lettering is blue-white on SPORT (photo 1) and white on AUTO (`ref_13`, photo 3).
+
+### 11.6 The red face (`ref_14`)
+- A flat, deep red: sRGB (187, 0, 1), luminance 0.11. No gradient and no orange.
+- Black numerals with the thin set's stem, each in a white edge as wide as the stem (0.16 of the cap on every side). The numbered ticks have the same edge, the half ticks a pink one, and there are no 100 rpm ticks. With this edge the numerals pass at the glance size (2.9 to 5.0:1); with the thin edge of the first drawing they did not.
+- The needle turns red there and vanishes over the face. Ours stays blue.
+
+### 11.7 The ring's marks at rest
+On photos 1 and 3 and on `ref_13` the pipes are lit white from the scale's start to its end, red at its end and dark past it. They are the brightest thing on the ring in every light.
 
 ## 12. Housing in the wheel delete
 TJX, 2026-12-16: "each scrim and dash fit is custom for each dash we make". An OEM cluster keeps its own finish (Lead · Design, 2026-12-16), so the housing is the LFA's own binnacle.

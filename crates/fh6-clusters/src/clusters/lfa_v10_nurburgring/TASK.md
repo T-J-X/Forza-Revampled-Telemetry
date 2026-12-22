@@ -2,17 +2,35 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
-## State on 2026-12-22
+## State on 2026-12-22, 11:20 UTC
 
-- Chat "Build LfaV10Nurburgring dash" owns the dash (orchestrator orch-supercar), branch `claude/dash-lfa-v10-nurburgring-e63f20`, draft pull request #152. Tests and release tools build on GitHub (`gh-check.sh`), not in the local build line.
-- Board v3.3 passed R0 with orch-supercar and Lead · Design on 2026-12-16. Board v4 (`D:\FH6\dashes\lfa_v10_nurburgring\boards\v4\`) redraws it from the photos and is in work; it goes through R0 again because the look changes. The drawn display is finished in all 25 states; the ring waits for look test 3.
-- The recipe in `tools/asset-forge` draws the measured ring with look test 2's metal and lights; look test 3's winner replaces those numbers.
-- Logic with tests, compiled for tests only until the dash draws with it: `scale.rs`, `revs.rs`, `motion.rs`, `readouts.rs`.
-- Next: ring look test 3, compose and check all states, R0 for the full and the compact board, Penpot, plates at 2x in three keys, Tools · Asset check, Lead · Design stage 4, visual code.
-- Lead · Design's yes needed on v4: metal base at 0.30 or less and highlights at 0.75 or less; printed scales outside the face at one constant 0.60; white-face numerals at the real weight, 1.6 to 2.0:1 at the glance size, and black with a white edge on the red face; the dial centre 40 px above the anchor; the dial at 540 px; trip and race values instead of the clock.
-- Waiting for shared code on main: `FaceLight` (`common/face_light.rs`), `LimiterStyle` (replaces `reduced_flash` in `Revs::update`), and the trip computer (`Signals::trip`: replaces `Trip` in `readouts.rs`, and its peak power sets the SPORT top).
-- To ask for before the goldens: this dash in `review::RACE_PAGE`, so that its review states also run in a race.
-- Carried to code: no shift cue in top gear or an EV, OLED orbit and parked idle dim from `fh6_core::oled_care`, a flash audit of at least 21 frames, the AUTO needle white or logged as D8, the `needle_dial.rs` request.
+Stopped on Lead · Efficiency's "save state"; carry on after its ring (13:00 UTC or later). Chat "Build LfaV10Nurburgring dash" owns the dash (orchestrator orch-supercar), branch `claude/dash-lfa-v10-nurburgring-e63f20`, draft pull request #152. Checks and release tools build on GitHub (`gh-check.sh`).
+
+**Board v4 is ready for its R0** in `D:\FH6\dashes\lfa_v10_nurburgring\boards\v4\`: full layout (25 states) and compact layout (8 states), with ring look test 2 as a declared stand-in. Sheets: `v4_real_vs_board.png`, `v4_states.png`, `v4_numerals_A_B.png`; compact pictures in `compact\`. Working files are copied to `work\2026-12-22\` (ring look tests, cabin prompts, the recipe's working copy, the rev logic for the shared hold, the composed states in `v4\comp8\`).
+
+Next, in this order:
+
+1. **File the R0** (request in `D:\FH6\orchestrators\reviewers\requests\`, row in `mail\orch-supercar.md`, doorbell; orch-supercar first, then Lead · Design). It answers questions 159 to 165 of `20261222-1040_open-rulings-2.md` and asks whether drawing code may start on BRIEFING's four terms:
+   - 159, the ring at 540 px with 43 px of metal and its centre 40 px above the anchor: the real share of its radius.
+   - 160, one mark of the ring is one step of 500, 1,000 or 2,000 rpm on every car: recommended, drawn (`gen_v4.mjs`, `CAR=` and `LAW=`, `laws.sh`). The review car's face does not change. The scale then needs no learned peak power. If yes: `scale.rs` follows.
+   - 161, black numerals with a white edge in the bath: recommended; they pass now that the edge is as wide as the photo's.
+   - 162, the white face's numerals: A at the photo's weight (1.5 to 2.2:1 at the glance size) or B, Saira Semi Condensed 900 at 36 px (2.5 to 4.0:1).
+   - 163, print at 0.60, metal 0.30 with highlights at 0.75, marks lit at rest: photos 1, 13 and 3.
+   - 164, the menu: the OSD already glides the whole dash aside for its panel, and no dash is told that the OSD is open. Recommended: no slide of the ring's own; otherwise the side gauges go out first, as drawn in `06_osd_ring_slide`, and the kit needs a flag.
+   - 165, the ComfyUI asset is the cabin that the ring's metal mirrors; no paper grain.
+   - Also: neutral satin aluminium instead of titanium; the needle stays blue on the red face; the steady red glow behind the gear on the limiter, keep or drop (rule D); the 12 marks under rule C; torque in lb-ft; the car icon on AUTO only; the compact logo under 42 px.
+2. **Graphics card, one job of about 12 minutes** (cancelled at 11:15 with the save-state, so queue it again): six scenes of ring look test 3, then six cabin pictures at 1408x704, all in `work\2026-12-22\grain\seeds.py`. Judge them beside photo 13 and the film bar, put the winner's metal, lug and gasket numbers and the prompt into `recipe\recipe_wip.rs`, then into `tools/asset-forge/src/recipes/lfa_v10_nurburgring.rs`. The 4K cabin picture waits for Tools · ComfyUI's tile fix on `main`.
+3. **Penpot:** v4 full and compact on page `07 · LfaV10Nurburgring`.
+4. **Push the recipe**, wait for `ALL GREEN`, render the plates at 2x in three keys, post P3 and P4, Tools · Asset check, Lead · Design stage 4.
+5. **When on `main`:** `limiter_held` and `LimiterStyle` (the new `revs.rs` with 9 tests is in `work\2026-12-22\revs_hold\`), `FaceLight`, `Signals::trip` (replaces `Trip` in `readouts.rs`), keyline text.
+6. **Visual code**, then goldens, gates, bench, handover, closing review, panel, merge.
+
+Measured on v4 (stand-in ring): every live figure passes at the glance size down to 0.80 of full size (gear 13:1, speed 8:1), smaller openings take the compact layout; compact at the GT-R's 0.438x: gear 12.8 to 16.4:1, speed 10.9 to 12.3:1, all printed numerals 2.5:1 or more. Limiter flash: 29x29 px (compact 28x28), 10 Hz, no red. Dark: static p95 0.194.
+
+Settled for the code:
+- The ring's reflection of the face takes the lit state in both strobe frames; drawn from the live face it made the flash box 70x70 px.
+- `review::RACE_PAGE`: yes from the coordinator (2026-12-22 10:59). One line in catalog order, the review race as it is, race goldens in the same run as the first goldens, the race page named in the matrix row.
+- Carried: no shift cue in top gear or an EV, OLED orbit and parked idle dim from `fh6_core::oled_care`, a flash audit of at least 21 frames, the AUTO needle white or logged as D8, the `needle_dial.rs` request.
 
 ## State on 2026-12-01
 
