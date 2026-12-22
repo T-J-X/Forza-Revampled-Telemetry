@@ -42,7 +42,7 @@ pub(crate) fn drive_held<C: Cluster>(
     probe: impl FnMut(u32, &C, &Palette),
 ) {
     let packets = (0..HELD_SEQUENCE_FRAMES).map(|i| held_sequence_frame(i, LIMITER_RPM));
-    drive(theme, make, style, Driver::new(), packets, probe);
+    drive(theme, make, style, None, Driver::new(), packets, probe);
 }
 
 /// [`drive_held`] over the bounce sequence ([`revs_bounce_frame`]): an engine that drops off its
@@ -54,15 +54,36 @@ pub(crate) fn drive_bounce<C: Cluster>(
     probe: impl FnMut(u32, &C, &Palette),
 ) {
     let packets = (0..REVS_BOUNCE_FRAMES).map(revs_bounce_frame);
-    drive(theme, make, style, Driver::with_revs(revs_car()), packets, probe);
+    drive(theme, make, style, None, Driver::with_revs(revs_car()), packets, probe);
 }
 
-/// Builds the dash with `make`, feeds it `packets` through `driver` with the limiter in `style`,
-/// and calls `probe` after every update.
+/// The bounce sequence with its end: the driver lifts off the limiter in the top gear too, in frames
+/// `REVS_BOUNCE_FRAMES..`, as the `falling` phase does it in 4th. In `palette`, or the family's own.
+pub(crate) fn drive_bounce_to_its_end<C: Cluster>(
+    theme: ClusterTheme,
+    make: impl FnOnce(&mut Setup<'_>) -> C,
+    palette: Option<Palette>,
+    probe: impl FnMut(u32, &C, &Palette),
+) {
+    let falling = &REVS_BOUNCE_PHASES[3];
+    let top = revs_bounce_frame(REVS_BOUNCE_FRAMES - 1);
+    let lift = (falling.start..falling.end).map(|i| FH6TelemetryData {
+        timestamp_ms: top.timestamp_ms + (i + 1 - falling.start) * 16,
+        gear: top.gear,
+        ..revs_bounce_frame(i)
+    });
+    let packets = (0..REVS_BOUNCE_FRAMES).map(revs_bounce_frame).chain(lift);
+    let driver = Driver::with_revs(revs_car());
+    drive(theme, make, LimiterStyle::Strobe, palette, driver, packets, probe);
+}
+
+/// Builds the dash with `make`, feeds it `packets` through `driver` with the limiter in `style`, in
+/// `palette` (`None`: the family's own), and calls `probe` after every update.
 fn drive<C: Cluster>(
     theme: ClusterTheme,
     make: impl FnOnce(&mut Setup<'_>) -> C,
     style: LimiterStyle,
+    palette: Option<Palette>,
     mut driver: Driver,
     packets: impl Iterator<Item = FH6TelemetryData>,
     mut probe: impl FnMut(u32, &C, &Palette),
@@ -81,7 +102,7 @@ fn drive<C: Cluster>(
         ..AppConfig::default()
     };
     let entry = registry::entry(theme).expect("registered");
-    let palette = Palette::family(&tokens, entry.family.key());
+    let palette = palette.unwrap_or_else(|| Palette::family(&tokens, entry.family.key()));
     let logo = Logo::default();
     let ctx = DriveContext {
         config: &config,
@@ -295,6 +316,59 @@ pub(crate) fn assert_strip_on_the_limiter<C: Cluster>(
             "{theme}: {style}: {dark} dark frames"
         );
     }
+}
+
+/// What every single lamp of a strip with the limiter look ([`LimiterLamps`]) shows, from the build-up
+/// to a lift in the top gear ([`drive_bounce_to_its_end`]). `lamp` is the steady light the dash draws
+/// under lamp `i` of `count`; `core` are the lamps whose white core flashes. At the shift point all are
+/// lit, in one colour. On the limiter all are the strip's red but the core's, which are dark lenses,
+/// and once it is over none stays red. In the top gear only the limiter lights a lamp: none before it
+/// and none from the frame its look ends (RL17).
+pub(crate) fn assert_every_lamp_on_the_limiter<C: Cluster>(
+    theme: ClusterTheme,
+    make: impl FnOnce(&mut Setup<'_>) -> C,
+    count: usize,
+    core: &[usize],
+    lamps: impl Fn(&C) -> LimiterLamps,
+    lamp: impl Fn(&C, &Palette, usize) -> Option<Color>,
+) {
+    let top_gear = REVS_BOUNCE_PHASES[3].end;
+    let (mut before, mut red) = (Vec::new(), None);
+    let (mut held, mut held_in_top, mut after) = (0_u32, 0_u32, 0_u32);
+    drive_bounce_to_its_end(theme, make, None, |i, dash, pal| {
+        let seen: Vec<Option<Color>> = (0..count).map(|k| lamp(dash, pal, k)).collect();
+        if let Some(now) = lamps(dash).red(pal) {
+            if held == 0 {
+                assert!(
+                    before.first().is_some_and(Option::is_some) && before.iter().all(|c| *c == before[0]),
+                    "{theme}: the last frame before the limiter is not the shift: {before:?}"
+                );
+            }
+            for (k, light) in seen.iter().enumerate() {
+                let want = (!core.contains(&k)).then_some(now);
+                assert_eq!(*light, want, "{theme}: frame {i}: lamp {k} on the limiter");
+            }
+            red = Some(now);
+            held += 1;
+            held_in_top += u32::from(i >= top_gear);
+        } else if i >= top_gear {
+            assert!(
+                seen.iter().all(Option::is_none),
+                "{theme}: frame {i}: a lamp off the limiter in the top gear: {seen:?}"
+            );
+            after += u32::from(held_in_top > 0);
+        } else {
+            assert!(
+                red.is_none() || seen.iter().all(|c| *c != red),
+                "{theme}: frame {i}: a lamp stays red after the lift"
+            );
+        }
+        before = seen;
+    });
+    assert!(
+        held > held_in_top && held_in_top > 0 && after > 0,
+        "{theme}: {held} frames on the limiter, {held_in_top} in the top gear, {after} after it"
+    );
 }
 
 /// A light that shows the revs (a ribbon's head, the outermost lit ring) stays at the peak of an

@@ -175,8 +175,8 @@ impl ShiftLights {
     }
 }
 
-/// The red of a strip on the limiter, as a share of `warning`'s light: under the shift lamps
-/// before it (RL11) and far under the white core beside it.
+/// The red of a strip on the limiter, as a share of `warning`'s light, unless the dash has its own
+/// ([`LimiterLamps::with_red`]).
 const LIMITER_RED: f32 = 0.45;
 /// The breath's clock runs a quarter of a period ahead, so it starts at its peak: the core is at
 /// full light on the limiter's first frame in every style.
@@ -210,14 +210,34 @@ impl LimiterCore {
 ///
 /// [`ShiftLights::update_split`] keeps the build-up and the shift; hand it [`LimiterStyle::Steady`],
 /// since nothing of its own strobe is drawn then.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LimiterLamps {
     held: bool,
     clock: StrobeClock,
     light: f32,
+    red: f32,
+}
+
+impl Default for LimiterLamps {
+    fn default() -> Self {
+        Self::with_red(LIMITER_RED)
+    }
 }
 
 impl LimiterLamps {
+    /// The look with its red at `share` of `warning`'s light. The dash's own render decides it: on its
+    /// ground the red reads 3:1 or more at the glance, the white core 3:1 or more over the red, and
+    /// the shift before it stays the brightest (RL11).
+    #[must_use]
+    pub fn with_red(share: f32) -> Self {
+        Self {
+            held: false,
+            clock: StrobeClock::default(),
+            light: 0.0,
+            red: share,
+        }
+    }
+
     /// Advances with this frame's signals in the driver's limiter style.
     pub fn update(&mut self, sig: &Signals, dt: f32, style: impl Into<LimiterStyle>) {
         let style = style.into();
@@ -241,7 +261,7 @@ impl LimiterLamps {
     /// The red every lamp but the core's holds, or `None` off the limiter.
     #[must_use]
     pub fn red(&self, palette: &Palette) -> Option<Color> {
-        self.held.then(|| palette.roles.warning.intensity(LIMITER_RED))
+        self.held.then(|| palette.roles.warning.intensity(self.red))
     }
 
     /// The core's white at this frame's light, or `None` while it is dark.

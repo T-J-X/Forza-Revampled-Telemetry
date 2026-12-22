@@ -32,6 +32,8 @@ The camera, with your car at 102, 130 and 160 px, tinted in a pale and in a dark
 - The posts carry white reflectors on the left at 120 cm and orange ones on the right at 90 cm, as the Japanese standard has them: the game is in Japan (Lead · Design, 2026-12-22, no. 227).
 - The road is a flat lit ground with no grain (Lead · Design, 2026-12-22, no. 228).
 - The gear carries a steady sign on the limiter, at 3:1 at the glance (RL20 as changed on 2026-12-22), and the end of the rev line may rest in a bounce as a needle may (RL13, the notes on needles) (Lead · Design, 2026-12-22 21:34, on the frames of PR 231).
+- **The last build-up, the shift and the limiter stand on this board once more in the palette of a red brand,** the Porsche one, because the game gives `primary` the car's own colour (Lead · Design, 2026-12-22 22:55). The light under the car keeps the family's blue in the build-up on every car: today a red brand's car stands in red light before the limiter too (the blind reader and the change panel of PR 231, 2026-12-22).
+- The new rev line reads as full on the limiter: today's row closes in the middle while its white lights sit at the right end, so with the flash dark it looks like a bar that is not full yet. The light under the car is not a flat pad, no van floats, and the captions grow (the blind reader and the change panel of PR 231, 2026-12-22).
 - The lit D is blue as in R1, #1B6FFF, because this dash copies that display. The path keeps its own blue (Lead · Design, 2026-12-22, no. 229).
 
 Done when: Lead · Design says yes in one R0 to cockpit, hood and compact, with rest, build-up, shift and limiter side by side.
@@ -45,7 +47,7 @@ Done when: one row in Asset check's inbox covers them all and each passes, and L
 
 ### 4. The board and the renders in code
 Lane: a build slot, the 3070
-The pills leave `mod.rs`, and F3, F5 and F30 to F32 go with them. The rev line reads the live car's shift point, limiter, top gear and limiter setting. The yaw no longer steps (F35), no light leaves the envelope plus 40 px (F23), and the see-through car on pull-away is gone (F33). The family spec says what the dash draws (F18), so it no longer asks for a light that follows G (F22). In F37 the brake dive stands as a no, with no. 226 as its reason. Covers also F24 to F26, F29, F34, F36, F37, F42.
+The pills leave `mod.rs`, and F3, F5 and F30 to F32 go with them. The rev line reads the live car's shift point, limiter, top gear and limiter setting. The yaw no longer steps (F35), no light leaves the envelope plus 40 px (F23), and the see-through car on pull-away is gone (F33). The family spec says what the dash draws (F18), so it no longer asks for a light that follows G (F22). In F37 the brake dive stands as a no, with no. 226 as its reason. Covers also F24 to F26, F29, F34, F36, F37, F42. In a bounce: the power figure changes at 8.6 Hz in a deep bounce: hold it at its highest while `sig.limiter_held` (the blind reader and the change panel of PR 231, 2026-12-22).
 Done when: each of the 48 is ticked in issue 103, or stands there as an open no with its reason.
 - Done: no
 

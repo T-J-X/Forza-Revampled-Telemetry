@@ -184,9 +184,10 @@ impl ShiftLights {
         if sig.no_shift_cue {
             // RL17: no gear to shift to (the top gear, or a car with no shift cue). No build-up
             // stage and no steady shift lamp; the limiter still lights and strobes the strip
-            // (`Signals::no_shift_cue`: "the limiter state still shows").
+            // (`Signals::no_shift_cue`: "the limiter state still shows"). It goes dark at once: a
+            // release would run back through the build-up's stages.
             self.over_shift = on_limiter;
-            self.follow(if on_limiter { 1.0 } else { 0.0 }, dt);
+            self.level = if on_limiter { 1.0 } else { 0.0 };
             self.run_strobe(self.limiter, t, dt, style);
             return;
         }
@@ -574,5 +575,8 @@ mod tests {
         s.update_split(&at(8680.0, true), true, hyst, &pal, 0.0, 1.0 / 60.0, false);
         assert!(s.over_shift && s.animating());
         assert_eq!(s.pod_color(7, &pal), Some(pal.shift_lamp()));
+        // The frame after it every pod is dark: no stage lights up on the way down.
+        s.update_split(&at(8500.0, true), false, hyst, &pal, 0.0, 1.0 / 60.0, false);
+        assert!((0..15).all(|i| s.pod_color(i, &pal).is_none()) && !s.animating());
     }
 }

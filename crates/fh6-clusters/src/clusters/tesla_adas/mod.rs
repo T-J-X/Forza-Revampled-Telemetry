@@ -53,7 +53,7 @@ use fh6_kit::cluster::Setup;
 use fh6_kit::math::{finite_or, smoothstep};
 use fh6_kit::StackStr;
 use fh6_kit::{
-    vec2, Align, Cap, Cluster, FontId, FontRole, FrameInput, Gear, Glow, Hysteresis, Layout, LimiterStyle, Logo,
+    vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Hysteresis, Layout, LimiterStyle, Logo,
     Painter, Palette, PowerUnit, Rect, Shape, Spring, TextStyle, Tokens, VAlign, Vec2, View,
 };
 use scene::{Scene, SceneGeom, SceneInput};
@@ -64,13 +64,19 @@ use std::fmt::Write as _;
 const G: f32 = 9.80665;
 /// Pills in the shift line.
 const SEGMENTS: u32 = 16;
-/// The last pills on the right, where the fill ends, whose white core is the only light that flashes
-/// on the limiter ([`LimiterLamps`]), and that core.
+/// The strip's red on the limiter, and the red light it throws under the ego car, as shares of
+/// `warning`'s light (Lead · Design, 2026-12-22).
+const LIMITER_RED: f32 = 0.6;
+const FLOOR_RED: f32 = 0.45;
+/// The last pills on the right, the nearest to the gear, whose white core is the only light that
+/// flashes on the limiter ([`LimiterLamps`]), that core, and the black behind it: the hood view has
+/// no scrim, and a bonnet in the sun leaves the core nothing to stand on.
 const CORE_PILLS: u32 = 2;
 const LIMITER_CORE: LimiterCore = LimiterCore {
     hot: vec2(22.0, 6.0),
     sigma: 2.8,
 };
+const CORE_BLACK: f32 = 0.92;
 /// How bright a pill is while it only shows the revs (below the first shift stage): an opaque
 /// grey of this share of the ink's light, so it reads the same over the scrim and on the hood
 /// and stays 3:1 against black.
@@ -454,7 +460,7 @@ impl TeslaAdas {
             logo: Logo::default(),
             scene: Scene::new(sprites),
             shift: ShiftLights::new(SEGMENTS),
-            limiter: LimiterLamps::default(),
+            limiter: LimiterLamps::with_red(LIMITER_RED),
             hyst: t.rev_stages.hysteresis_rpm,
             cue: LimiterCue::new(),
             gear: HeroGear::new(t),
@@ -557,7 +563,10 @@ impl Cluster for TeslaAdas {
                 brake: sig.brake,
                 shift_level: self.shift.level(),
                 over_shift: self.shift.over_shift(),
-                limiter: self.limiter.red(&self.palette),
+                limiter: self
+                    .limiter
+                    .held()
+                    .then(|| self.palette.roles.warning.intensity(FLOOR_RED)),
                 line_m: scene::driving_line_offset(tm.normalized_driving_line),
                 brake_cue: scene::brake_cue(tm.normalized_ai_brake_difference),
                 rumble: [
@@ -608,9 +617,18 @@ impl Cluster for TeslaAdas {
 }
 
 impl TeslaAdas {
-    /// The shift line. Unlit pills carry the rev fill; the shared `ShiftLights` decides the
-    /// stage colours. On the limiter it is red and steady, with a white core flashing in the last
-    /// two pills, where the fill ends ([`LimiterLamps`]).
+    /// The steady light in pill `i`: the stage colours and the shift lamp of the shared `ShiftLights`,
+    /// red on the limiter. `None` for a dark pill, and for the two whose core flashes there.
+    fn pill(&self, i: u32, pal: &Palette) -> Option<Color> {
+        match self.limiter.red(pal) {
+            Some(_) if i + CORE_PILLS >= SEGMENTS => None,
+            Some(red) => Some(red),
+            None => self.shift.color_of(i as usize, pal),
+        }
+    }
+
+    /// The shift line, pill by pill ([`Self::pill`]). Unlit pills carry the rev fill. On the limiter a
+    /// white core flashes in the last two, the nearest to the gear ([`LimiterLamps`]).
     fn draw_shift(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let style = PodStyle {
             glow_sigma: 5.0,
@@ -619,22 +637,21 @@ impl TeslaAdas {
             unlit_rim: 0.05,
             ..PodStyle::default()
         };
-        let red = self.limiter.red(pal);
         for i in 0..SEGMENTS {
             let rect = g.pill_rect(i);
-            if let Some(red) = red {
-                let round = rect.height() * 0.5;
-                if i + CORE_PILLS >= SEGMENTS {
-                    draw_pod(p, rect, None, &style, pal);
-                    self.limiter.draw_core(p, rect.center(), &LIMITER_CORE, pal);
-                } else {
-                    let shape = Shape::round_rect(rect, round);
+            let color = self.pill(i, pal);
+            if self.limiter.held() {
+                let shape = Shape::round_rect(rect, rect.height() * 0.5);
+                if let Some(red) = color {
                     p.glow(&shape, red, Glow::new(style.glow_sigma, style.glow));
                     p.fill(&shape, LimiterLamps::red_lens(red, rect));
+                } else {
+                    p.fill(&shape, pal.roles.oled_black.with_alpha(CORE_BLACK));
+                    draw_pod(p, rect, None, &style, pal);
+                    self.limiter.draw_core(p, rect.center(), &LIMITER_CORE, pal);
                 }
                 continue;
             }
-            let color = self.shift.color_of(i as usize, pal);
             draw_pod(p, rect, color, &style, pal);
             if color.is_none() && !self.shift.over_shift() {
                 let fill = rev_fill(i, self.rev);
@@ -963,5 +980,13 @@ mod tests {
             |dash, pal| dash.shift.color_of(0, pal),
         );
         assert!(LIMITER_CORE.reach().x <= 42.0, "RL13: {:?}", LIMITER_CORE.reach());
+        crate::no_gpu::assert_every_lamp_on_the_limiter(
+            theme,
+            TeslaAdas::new,
+            SEGMENTS as usize,
+            &[14, 15],
+            |dash| dash.limiter,
+            |dash, pal, i| dash.pill(i as u32, pal),
+        );
     }
 }

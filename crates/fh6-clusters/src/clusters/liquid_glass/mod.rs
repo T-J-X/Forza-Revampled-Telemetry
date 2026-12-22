@@ -886,7 +886,7 @@ impl Cluster for LiquidGlass {
 impl LiquidGlass {
     /// A black core under each piece that holds numerals (and under the G lens), soft towards
     /// the rim: the numerals keep their contrast over a bright cabin or bonnet, and the rim
-    /// stays clear.
+    /// stays clear. On the limiter the two lenses with the white core have one too.
     fn draw_cores(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         // At full strength and at rest from the first frame: the numerals over them are live
         // from the first frame too (tokens `motion.boot`).
@@ -906,6 +906,15 @@ impl LiquidGlass {
             }
         }
         p.glow(&Shape::circle(g.lens, g.lens_r * 0.45), black, soft(g.lens_r * 0.5));
+        // On the limiter the two lenses of the white core are black as well: in the hood view the core
+        // is the only light that flashes, and a bonnet in the sun leaves it nothing to stand on.
+        if self.strip.limiter.held() {
+            let centers = g.pill_centers();
+            for i in CORE_PILLS {
+                let lens = Rect::from_center_size(centers[i], g.pill - Vec2::splat(6.0));
+                p.fill(&Shape::round_rect(lens, lens.height() * 0.5), black);
+            }
+        }
     }
 
     /// Rank 3: the scale hairline under the whole rod, the ribbon of liquid light from idle to
@@ -1919,6 +1928,14 @@ mod tests {
             |dash, pal| dash.strip.lights.color_of(0, pal),
         );
         assert!(LIMITER_CORE.reach().x <= 42.0, "RL13: {:?}", LIMITER_CORE.reach());
+        crate::no_gpu::assert_every_lamp_on_the_limiter(
+            theme,
+            LiquidGlass::new,
+            PILLS,
+            &CORE_PILLS,
+            |dash| dash.strip.limiter,
+            |dash, pal, i| dash.strip.light(i, pal),
+        );
         crate::no_gpu::assert_rev_light_stays_through_a_bounce(theme, LiquidGlass::new, |d| d.rev.value());
     }
 }

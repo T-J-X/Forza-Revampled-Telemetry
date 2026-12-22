@@ -27,6 +27,8 @@ One R0 request with both views, in four states each and in top gear.
 - The rod grows from 22 to 34 px, on the 8 px base (Lead · Design, 2026-12-22, no. 195). Its lower edge stays where it is, so the gaps to the gear lens stay 29 px in the cockpit and 14 px on the hood; it grows into the room of the cabochon row. Two beads run in from both ends, and their front edges meet at the crown at `shift_rpm`. On the limiter only the neck is white-hot, at most 42 px.
 - The drops: bowed sides, every numeral at the size it is seen, and at 0.75 g necks that leave the gear lens round.
 - The gear carries a steady sign on the limiter, at 3:1 at the glance (RL20 as changed on 2026-12-22): the neck is that sign only where it sits right beside the gear lens, so show the glance. The beads' front edges may rest in a bounce as a needle may (RL13, the notes on needles) (Lead · Design, 2026-12-22 21:34, on the frames of PR 231).
+- **The last build-up, the shift and the limiter stand on this board once more in the palette of a red brand,** the Porsche one, because the game gives `primary` the car's own colour (Lead · Design, 2026-12-22 22:55).
+- The G bead at the bottom says what it shows, and the captions grow: both were not understood at a glance (the blind reader and the change panel of PR 231, 2026-12-22).
 - The readings: rpm without the grey 0 (F2). The labels measure 2.1 to 2.3:1 and need 2.5:1. The rpm figure and the logo hang loose under the drops: give each a drop or a clear anchor. A name for the G lens. Gear 10 at cap 122 and 107. The Porsche logo or the name TJX at 1:1.
 - The compact box, 1200 x 540, over the GT-R at 1:1: gear cap at least 168, speed at least 84, anything read at least 42, the gear at 7:1 and the speed at 4.5:1, all light inside. Of the five cars measured only the GT-R and the 992 need it (orch-scrim, 2026-12-22 07:41), so a no on this part does not hold the rest.
 Done when: the board passes Lead · Design's R0 on RL1 to RL22 with each contrast written beside it, and the coordinator has the brief change for `CATALOG.md`.
@@ -42,7 +44,7 @@ Done when: `studio_env.png` and `liquid_light.png` pass Asset check in one reque
 ### 3. Code in one pass
 Lane: a build slot
 Start from a `main` that holds PR 177 and PR 231, because they change the same functions of `mod.rs`. The build slot is for short checks while you write; GitHub runs the tests at each push. The board in both views: no hairline, the new rod and its light, the front edges as the reading and never past the data, the beads apart until the shift point, one neck piece for each joint, bowed drops, gear 10 at its own cap, the numeral still on an upshift (F36), dim marks by light and not alpha (F28), black behind the open parts on the hood (F10), the limiter style on the neck alone. The compact layout may land after the merge.
-The rim of the glass runs in small steps between the lamps today (Lead · Design, 2026-12-22 21:34, on the frames of PR 231). The lamps go; look at the new rod's rim at 3x, so that the steps do not stay.
+The rim of the glass runs in small steps between the lamps today (Lead · Design, 2026-12-22 21:34, on the frames of PR 231). The lamps go; look at the new rod's rim at 3x, so that the steps do not stay. In a bounce: the power figure changes at 8.6 Hz in a deep bounce: hold it at its highest while `sig.limiter_held` (the blind reader and the change panel of PR 231, 2026-12-22).
 Done when: each is in `mod.rs` with a test, and one test runs over limiters of 6,000 to 20,000 rpm (F41).
 - Done: no
 

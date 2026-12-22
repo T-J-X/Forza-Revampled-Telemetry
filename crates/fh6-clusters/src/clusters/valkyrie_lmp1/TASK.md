@@ -33,11 +33,13 @@ Done when: the seven photos and `SOURCES.md` are in the folder, and the sheet na
 
 ### 3. Board v4: cockpit, hood, compact and housing-off, one R0
 Lane: Penpot, a review
-One request holds all four layouts, P1 and R2 beside them, and the three open questions, each drawn both ways.
+One request holds all four layouts, P1 and R2 beside them, and the three open questions, each drawn both ways. Its first two points are the gear's steady sign on the limiter and the build-up: eight blue lights with two dark were read as "change gear now", and so was the limiter while its flash is dark. So the build-up is at least 1.5:1 weaker than the shift at the glance, and the blind read is repeated on this board (Lead · Design, 2026-12-22 22:55).
+- **The last build-up, the shift and the limiter stand on this board once more in the palette of a red brand,** the Porsche one, because the game gives `primary` the car's own colour (Lead · Design, 2026-12-22 22:55).
 - Lights: five pairs; the shift steady and the brightest; the row still reads at 960x540, where it had 4.3:1.
 - Limiter: as built since 2026-12-22, on the five pairs: eight lights red and steady, a white core of at most 42 px in each of the two over the gear.
 - Counter: 270 degrees, the red zone from shift to limiter, the tunnel closing on the gear with the lights at the shift point. The gear's entry clears "RPM x1000".
 - The gear carries a steady sign on the limiter, at 3:1 at the glance (RL20 as changed on 2026-12-22): the two lights over it are that sign only while they sit right beside it, so show the glance. The end of the counter may rest in a bounce as a needle may (RL13, the notes on needles) (Lead · Design, 2026-12-22 21:34, on the frames of PR 231).
+- The speed's last digit keeps clear of the dial's ring (the blind reader and the change panel of PR 231, 2026-12-22).
 - Figures: labels at least 17.7 px; the trace larger than its caption; brake and steering differ in brightness; no green for a normal state; the logo or the name reads at 1:1, centred under the window.
 - Hood: no 0.7 copy. Compact: the sizes in `AGENTS.md`; the compact layout of `T50Floodlit` passed R0 on 2026-12-22, so look at it first. Housing-off: a rail or panel for the lights.
 Done when: Lead · Design gives R0 on all states of all four, with the limiter on and off frames compared, and has answered the three questions.
@@ -45,13 +47,13 @@ Done when: Lead · Design gives R0 on all states of all four, with the limiter o
 
 ### 4. Plates, both views in one recipe run
 Lane: the 3070, a review
-As the Blender plan says. Both plates and their lit layers go to Asset check in one row, then to Lead · Design in one look.
+As the Blender plan says. Both plates and their lit layers go to Asset check in one row, then to Lead · Design in one look. Today's carbon reads flat and blotchy beside the knobs, which look real (the blind reader and the change panel of PR 231, 2026-12-22).
 Done when: they pass Asset check and Lead · Design's 1:1 look, beside P2, S1 and `D:\FH6\shared\references\film-bar_2026-12-21\01-forged-carbon-G04083.png`.
 - Done: no
 
 ### 5. Code
 Lane: a build slot
-The lenses: a few single bright pixels stand at their corners in every state, older than the limiter's look (Lead · Design, 2026-12-22 21:34, on the frames of PR 231). Find the cause at 3x and draw them clean.
+The lenses: a few single bright pixels stand at their corners in every state, older than the limiter's look (Lead · Design, 2026-12-22 21:34, on the frames of PR 231). Find the cause at 3x and draw them clean. In a bounce: the power figure changes at 8.6 Hz in a deep bounce: hold it at its highest while `sig.limiter_held` (the blind reader and the change panel of PR 231, 2026-12-22).
 Done when: every layout matches board v4; the counter lights from the idle rpm; no still part is over 0.20 (the ticks' p95 was 0.212, the gold rings' 0.42); the lit lights move with the face; TC and ABS use the slip limit 1.0 of [race-dash](../../../../../docs/design/families/race-dash.md), not the 0.15 planned in `RESEARCH.md`; and the three layout tests and `dash_gates` pass.
 - Done: no
 

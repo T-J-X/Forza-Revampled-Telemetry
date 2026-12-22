@@ -239,6 +239,9 @@ const SHIFT_CORE: f32 = 0.8;
 /// A lit LED's inner rim, 1 device px: alpha of ink (tokens `pod.innerRimAlphaPct` 50). It keeps
 /// neighbouring lit lenses apart.
 const LED_RIM: f32 = 0.5;
+/// The strip's red on the limiter, as a share of `warning`'s light. The lenses are 26 px wide: with
+/// more of it the white core beside it falls under 3:1 (Lead · Design, 2026-12-22).
+const LIMITER_RED: f32 = 0.6;
 /// The two LEDs over the gear, whose white core is the only light that flashes on the limiter
 /// ([`LimiterLamps`]), and that core.
 const CORE_LEDS: [usize; 2] = [TOP_LEDS / 2 - 1, TOP_LEDS / 2];
@@ -760,7 +763,7 @@ impl TopLeds {
         Self {
             level: 0.0,
             over: false,
-            limiter: LimiterLamps::default(),
+            limiter: LimiterLamps::with_red(LIMITER_RED),
             releasing: false,
         }
     }
@@ -770,7 +773,7 @@ impl TopLeds {
         if snap {
             // A snapped frame starts from the car's state: no latch or flash carries over.
             self.over = false;
-            self.limiter = LimiterLamps::default();
+            self.limiter = LimiterLamps::with_red(LIMITER_RED);
         }
         let known = limiter_known(sig);
         let own = Signals {
@@ -806,7 +809,9 @@ impl TopLeds {
         } else {
             0.0
         };
-        self.level = if target >= self.level || snap {
+        // In the top gear the limiter's look ends dark at once: a release would run back through the
+        // stages (RL17).
+        self.level = if target >= self.level || snap || !cue {
             target
         } else {
             // A linear release: even a full strip is dark within [`RELEASE_S`].
@@ -3492,5 +3497,13 @@ mod tests {
             |dash, pal| dash.rev.leds.color_of(0, pal),
         );
         assert!(LIMITER_CORE.reach().x <= 42.0, "RL13: {:?}", LIMITER_CORE.reach());
+        crate::no_gpu::assert_every_lamp_on_the_limiter(
+            theme,
+            BoschDdu::new,
+            TOP_LEDS,
+            &CORE_LEDS,
+            |dash| dash.rev.leds.limiter,
+            |dash, pal, i| dash.rev.leds.color_of(i, pal),
+        );
     }
 }

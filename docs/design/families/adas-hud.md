@@ -12,7 +12,7 @@ A state machine, not scenery (Tesla FSD): a grey world, one saturated hue for wh
 ## Layout grammar (cockpit)
 | Zone | Element | Geometry |
 |---|---|---|
-| Z1 | 10 pods (the strip): steady shift colour at the shift point; on the limiter red and steady, with a white core flashing in the two pods where the fill ends. Under the rev-limiter law (RL1) the Z3 rev line is to carry the stages instead; TeslaAdas sets that pattern in its own thread | 64 × 24, 20 px gaps, 820 px span, y −326 |
+| Z1 | 10 pods (the strip): steady shift colour at the shift point; on the limiter red and steady, with a white core flashing in the two pods nearest the gear. Under the rev-limiter law (RL1) the Z3 rev line is to carry the stages instead; TeslaAdas sets that pattern in its own thread | 64 × 24, 20 px gaps, 820 px span, y −326 |
 | Z3 | rev line | 1240 × 4 px at y −282, redline segment |
 | Z1 | frameless gear | `display` 800 cap 164 at (0, −92) on a dimming halo |
 | Z2 | light speed | `light` 300 cap 90 at (−360, −92), no ghost 8s |
@@ -28,7 +28,7 @@ A state machine, not scenery (Tesla FSD): a grey world, one saturated hue for wh
 
 ## Motion and signature moments
 - **Signature:** in a drift the ego yaws into the bend while the carpet turns amber; HUD members separate the flight-path marker from the boresight by the slip angle (14 px/°, clamped ±35°, hidden below 5 m/s).
-- **Shift and limiter are two states** (tokens `revStages.doc`, rev-limiter spec RL4–RL7): at the shift point the rev element takes a steady shift colour (no strobe); only on the limiter does it turn red, steady, and the underglow with it, while a white core of at most 42 px flashes where the fill ends (`common::shift::LimiterLamps`).
+- **Shift and limiter are two states** (tokens `revStages.doc`, rev-limiter spec RL4–RL7): at the shift point the rev element takes a steady shift colour (no strobe); only on the limiter does it turn red, steady, and the underglow with it, while a white core of at most 42 px flashes in the two lamps nearest the gear (`common::shift::LimiterLamps`).
 - Proximity and assists change in steps with a 150 ms crossfade.
 
 ## Views

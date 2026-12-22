@@ -177,6 +177,8 @@ const BEAD_R: f32 = 8.0;
 /// Width of the rpm backlash (as the Liquid Glass pilot): wider than the engine's bounce on the
 /// limiter, so the tunnel holds still there.
 const REV_BAND: f32 = 60.0;
+/// The strip's red on the limiter, as a share of `warning`'s light (Lead · Design, 2026-12-22).
+const LIMITER_RED: f32 = 0.6;
 /// The pod over the gear, whose white core is the only light that flashes on the limiter
 /// ([`LimiterLamps`]), and that core.
 const CORE_POD: usize = PODS / 2;
@@ -436,7 +438,7 @@ impl Strip {
     fn new() -> Self {
         Self {
             lights: ShiftLights::new(PODS as u32),
-            limiter: LimiterLamps::default(),
+            limiter: LimiterLamps::with_red(LIMITER_RED),
         }
     }
 
@@ -1053,6 +1055,16 @@ impl VisionSpatialGlass {
         });
     }
 
+    /// Where the shift colour starts on the rev scale (0..=1); past its end with no gear to shift to,
+    /// where nothing says shift (RL17).
+    fn shift_share(&self) -> f32 {
+        if self.sig.no_shift_cue {
+            f32::INFINITY
+        } else {
+            rev_fraction(&self.sig, self.sig.shift_rpm)
+        }
+    }
+
     /// Rank 3: the rev tunnel. Ring `i` lights once the rpm passes `(i + 1) / RINGS` of the span,
     /// back to front; the ring being reached fades in. Lit rings lean from the primary colour to
     /// a pale sky blue towards the driver, rings past the shift point take the shift colour, and
@@ -1061,7 +1073,7 @@ impl VisionSpatialGlass {
         let roles = pal.roles;
         let v = g.vanish + vec2(self.shear_px(None), 0.0);
         let fill = self.tunnel.fill() * RINGS as f32;
-        let shift_at = rev_fraction(&self.sig, self.sig.shift_rpm) * RINGS as f32;
+        let shift_at = self.shift_share() * RINGS as f32;
         let near = pal.secondary;
         let mut lit: [Option<Color>; RINGS] = [None; RINGS];
         for (i, slot) in lit.iter_mut().enumerate() {
@@ -1455,7 +1467,7 @@ impl VisionSpatialGlass {
         let dx = self.shear_px(Some(0));
         let near = pal.secondary;
         let fill = self.rev.fill();
-        let shift_at = rev_fraction(&self.sig, self.sig.shift_rpm);
+        let shift_at = self.shift_share();
         let shift = self.limiter_hue(pal.shift, pal);
         // On the limiter the bars burn the whole alarm red and grow by a third: red gives little
         // light, and as thin as before they read 2.8:1 at a glance where a graphic needs 3:1.
@@ -1532,10 +1544,11 @@ impl VisionSpatialGlass {
             let Some(x) = g.numeral_at(n, idle, max) else { continue };
             let over_shift = rpm >= self.sig.shift_rpm;
             let paint = if self.tunnel.rpm >= rpm {
-                let hue = if over_shift {
-                    self.limiter_hue(pal.shift, pal)
-                } else {
-                    pal.primary.lerp(near, rev_fraction(&self.sig, rpm))
+                let revs = pal.primary.lerp(near, rev_fraction(&self.sig, rpm));
+                let hue = match (over_shift, self.sig.no_shift_cue) {
+                    (true, false) => self.limiter_hue(pal.shift, pal),
+                    (true, true) => self.limiter_hue(revs, pal),
+                    (false, _) => revs,
                 };
                 hue.lerp(roles.ink, 0.5).intensity(NUMERAL_LIT)
             } else if over_shift {
@@ -1948,7 +1961,28 @@ mod tests {
             |dash, pal| dash.strip.lights.color_of(0, pal),
         );
         assert!(LIMITER_CORE.reach().x <= 42.0, "RL13: {:?}", LIMITER_CORE.reach());
+        crate::no_gpu::assert_every_lamp_on_the_limiter(
+            theme,
+            VisionSpatialGlass::new,
+            PODS,
+            &[CORE_POD],
+            |dash| dash.strip.limiter,
+            |dash, pal, i| dash.strip.light(i, pal),
+        );
         crate::no_gpu::assert_rev_light_stays_through_a_bounce(theme, VisionSpatialGlass::new, |d| d.tunnel.fill());
+    }
+
+    #[test]
+    fn nothing_says_shift_in_the_top_gear() {
+        // RL17: the tunnel, the rev bars and their numerals take the shift colour past this share.
+        let theme = fh6_core::ClusterTheme::VisionSpatialGlass;
+        let mut seen = [0_u32; 2];
+        crate::no_gpu::drive_bounce_to_its_end(theme, VisionSpatialGlass::new, None, |i, dash, _| {
+            let top = i >= crate::review::REVS_BOUNCE_PHASES[3].end;
+            assert_eq!(dash.shift_share() > 1.0, top, "frame {i}: {}", dash.shift_share());
+            seen[usize::from(top)] += 1;
+        });
+        assert!(seen.iter().all(|&n| n > 40), "{seen:?}");
     }
 
     #[test]

@@ -466,7 +466,7 @@ Branch `claude/limiter-look-strip` (PR 231), by the coordinator. Until now the s
 
 - **Shift:** all ten pods in the shift lamp, steady, as before. **Limiter:** eight turn red and hold, and in the two over the gear a white core flashes, as the driver chose: strobe, breath or steady. The gear stands still.
 - **What flashes:** the two white cores, 38 x 30 px each, light included. Lit against dark they read 10.0:1 at the glance gate, and 4.7:1 against the red beside them.
-- **Flash audit, 192 frames at 60 Hz:** 1,664 px flash on the held limiter, against 31,211 before. In bounces of 3, 5 and 8% it is 3,675, 4,333 and 5,875 px, against 33,222, 33,880 and 35,422; the no that stays there comes from the dial's hand and the rolling digits, as before. In Breath and Steady only digits change on the held limiter (344 px).
+- **Flash audit, 192 frames at 60 Hz:** 1,664 px flash on the held limiter, against 31,211 before. In bounces of 3, 5 and 8% it is 3,675, 4,333 and 5,875 px, against 33,222, 33,880 and 35,422; the no that stays there comes from the dial's hand and the rolling digits, as before. In Breath and Steady only the head of the throttle trace moves on the held limiter (344 px).
 - **Light of the whole frame:** rest 44.7k, build-up 52.3k, shift 58.9k, limiter 47.1k lit and 46.4k dark. The shift is the brightest.
 - **Glance gate:** gear 16.3:1 at the shift and 15.4:1 on the limiter, speed 17.4:1.
 - **R0:** the drawing passed on 2026-12-22 at 14:24 UTC, with five terms for the code, all met here. They are in `D:\FH6\orchestrators\reviewers\limiter-style\board\strip_review_lead-design\FINDINGS.md`.

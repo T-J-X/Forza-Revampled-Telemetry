@@ -309,7 +309,7 @@ pub struct SceneInput {
     pub shift_level: f32,
     /// At or above the shift point.
     pub over_shift: bool,
-    /// The shift line's red while the limiter look holds (`LimiterLamps::red`).
+    /// The red under the ego car while the limiter look holds.
     pub limiter: Option<Color>,
     /// Where the game's driving line lies from the car (m, positive to the right).
     pub line_m: f32,
@@ -1276,8 +1276,8 @@ impl Scene {
     }
 
     /// The glow under the ego car, the shift light's second voice: dark below the first shift
-    /// stage, growing in the primary through the stages, the shift colour at the shift point and
-    /// the shift line's red on the limiter. It is steady: only the line's core flashes.
+    /// stage, growing in the primary through the stages, the shift colour at the shift point and red
+    /// on the limiter. It is steady: only the line's core flashes.
     fn draw_glow(&self, p: &mut Painter<'_>, f: &Frame, pal: &Palette) {
         let level = if self.over_shift || self.limiter.is_some() {
             GLOW_LEVEL

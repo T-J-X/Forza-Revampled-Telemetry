@@ -45,7 +45,7 @@ The real display is a small screen on a wheel, so by step 1's rule the dash take
 | Carbon F1-style wheel face, screen at its centre | Matched: a forged-carbon wheel face (Blender, on the pre-built ComfyUI forged carbon) with angled shoulders round a true-black window. The weave is not established; forged carbon follows the brief. |
 | "Huge rendered rev counter" numbered to 12 | Matched: a round rev counter that fills the window, numbered in thousands from the car's own limiter (0 to 12 on an 11,100 rpm car), lit arc in `primary`. |
 | Blue tachometer | Matched by the family palette: Race Dash's `primary` is blue (#00B4FF). A user palette changes it. |
-| Ten blue shift lights, 1 + 8 + 1 | Matched: ten LED lens pods above the window, the eight in a centre partition and one on each shoulder. They fill outside-in in `primary` (blue) and take the `shift` role at the shift point (house rule: the shift colour is a palette role). |
+| Ten blue shift lights, 1 + 8 + 1 | Matched: ten LED lens pods above the window, the eight in a centre partition and one on each shoulder. They fill outside-in in the family's blue, as on the real wheel, and take its violet at the shift point, on a car of any brand; a colour the driver chose in the OSD stays. In a red brand's own colour the last lights before the shift would look like the limiter (change panel, 2026-12-22). |
 | Gear and speed on the screen | Matched: the gear inside the dial's centre (rank 1), tabular speed beside the dial (rank 2). |
 | ABS and TC indicators | Kept as derived lamps from body slip, deceleration and the pedals: thresholds of this thread's own (TC 3° of body slip growing at 8°/s under throttle; ABS 0.85 g under braking), not sourced and not hardware behaviour; labelled derived on screen and in the handover until real-game check C confirms the slip-ratio fields. |
 | Rotary dials beside the screen | Matched: knurled anodised encoder rings on the shoulders (the knurl rendered inside the Blender face plate, gold-anodised as on the real wheel; the pre-build's knurl sprite is not used), carrying data arcs. |
@@ -59,7 +59,7 @@ The real display is a small screen on a wheel, so by step 1's rule the dash take
 - **The engineer trace stays** (throttle, brake, steer over the last 4 s, 3 s in the hood view): it is the brief's rank 4 and reads only verified fields.
 
 ### House rules that outrank the real display
-Rank order (gear and shift lights, then speed, then the tach), OLED black outside the hardware, palette roles instead of fixed colours, the swappable font (`race` Saira Condensed by default), the flash rule (at the limiter only the LED strip strobes at 10 Hz; the dial's red-zone rim holds a steady `shift` and never flashes), and telemetry honesty (nothing shown without a decoded or derived source).
+Rank order (gear and shift lights, then speed, then the tach), OLED black outside the hardware, palette roles instead of fixed colours, the swappable font (`race` Saira Condensed by default), the flash rule (at the limiter only the LED strip strobes at 10 Hz; the dial's red-zone rim holds a steady `warning` and never flashes), and telemetry honesty (nothing shown without a decoded or derived source).
 
 ## Second pass, 28 Nov 09:10: reference photos and the texture plan
 
@@ -101,7 +101,7 @@ No board change came out of this pass, so Penpot stays as v2.
 | Element | Motion | Timing |
 |---|---|---|
 | Shift lights | fill outside-in with rpm, all `shift` at the shift point; on the limiter eight are red and steady, and a white core flashes in the two over the gear | per frame; 10 Hz, 3 on / 3 off (the only flashing element), a 2 Hz breath or steady, as the driver chose |
-| Rev arc and tunnel | arc head follows rpm; rings light back to front up to the limiter, all `shift` on it | per frame, no smoothing (the packet is already 60 Hz) |
+| Rev arc and tunnel | arc head follows rpm; rings light back to front up to the limiter, all in a steady `primary` on it | per frame, no smoothing (the packet is already 60 Hz) |
 | Gear | swaps on the frame the packet changes | instant (a slow real shift must not be made to look slower) |
 | Speed | tabular, no roll | per frame |
 | Power readout | hysteresis step 5 so it stands still on the limiter | per frame |
