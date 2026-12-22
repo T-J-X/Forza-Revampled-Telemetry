@@ -182,8 +182,8 @@ const LIMITER_CORE: LimiterCore = LimiterCore {
     hot: vec2(20.0, 10.0),
     sigma: 3.2,
 };
-/// The tunnel, the rev bars and the wings' edges on the limiter: the strip's red (`warning`), at
-/// this share of its light.
+/// The tunnel and the wings' edges on the limiter: the strip's red (`warning`), at this share of
+/// its light. The rev bars take all of it (`draw_ribbons`).
 const LIMITER_LINES: f32 = 0.8;
 /// Brightness of the floor glow, the horizon and the clouds: ambient, far under the static cap.
 const SKY_LEVEL: f32 = 0.05;
@@ -1455,8 +1455,14 @@ impl VisionSpatialGlass {
         let fill = self.rev.fill();
         let shift_at = rev_fraction(&self.sig, self.sig.shift_rpm);
         let h = g.ribbon_h;
-        let lit = self.limiter_hue(pal.primary.lerp(near, fill), pal);
         let shift = self.limiter_hue(pal.shift, pal);
+        // On the limiter the bars burn the whole alarm red: at the tunnel's share of it they read
+        // 2.5:1 at a glance, and a graphic needs 3:1.
+        let (lit, late, level) = if self.strip.limiter.held() {
+            (roles.warning, roles.warning, 1.0)
+        } else {
+            (pal.primary.lerp(near, fill), pal.shift, RIBBON_LEVEL)
+        };
         // Left wing span from a to b (a nearer the pane); the right wing mirrors it.
         let bar = |a: f32, b: f32, sign: f32, extra: f32| {
             let (x0, x1) = (a * -sign + dx, b * -sign + dx);
@@ -1481,10 +1487,10 @@ impl VisionSpatialGlass {
                 let (halo, hr) = bar(a, b, sign, RIBBON_HALO.1);
                 p.fill(&Shape::round_rect(halo, hr), color.intensity(RIBBON_HALO.0).fade(0.6));
                 let (core, cr) = bar(a, b, sign, 0.0);
-                p.fill(&Shape::round_rect(core, cr), color.intensity(RIBBON_LEVEL));
+                p.fill(&Shape::round_rect(core, cr), color.intensity(level));
             };
             segment(g.ribbon_in, split, lit);
-            segment(split, head, shift);
+            segment(split, head, late);
             let bead = vec2(head * -sign + dx, g.ribbon_y);
             if heat > 0.01 && self.strip.limiter.held() {
                 // The bead's warning halo on the limiter (family spec): a soft disc of the strip's
