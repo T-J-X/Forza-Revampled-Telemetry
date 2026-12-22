@@ -19,7 +19,7 @@ use crate::hero::geom::{self, Mesh, Outline, Profile};
 use crate::hero::lens::{Form, Glass, LensSpec};
 use crate::hero::mat::{self, Mat};
 use crate::hero::part::Part;
-use crate::hero::rig::Rig;
+use crate::hero::rig::{Light, Rig};
 use crate::hero::{Passes, Scene};
 use serde_json::json;
 use std::f32::consts::{FRAC_PI_2, PI};
@@ -304,8 +304,8 @@ fn skin(rows: &[Vec<[f32; 3]>], closed: bool) -> Mesh {
     m
 }
 
-/// A shroud between two right halves, mirrored at `x`: a rolled outer edge and a slope that falls to the
-/// hole at height `low`. The wider it is the higher it stands (0.85 of its width, at most `rise`), so over
+/// A shroud between two right halves, mirrored at `x`: a rolled outer edge and a hollow that falls to the
+/// hole at height `low`, steep outside and flat at the hole, so a band of it always mirrors a light. The wider it is the higher it stands (0.85 of its width, at most `rise`), so over
 /// the dials it is a hood and beside them a rim.
 fn shroud(name: &str, [outer, hole]: [&[[f32; 2]]; 2], x: f32, low: f32, rise: f32, mat: Mat) -> Part {
     // Three skins, so the shading breaks where the metal does: outside, roll and slope, inside.
@@ -328,7 +328,7 @@ fn shroud(name: &str, [outer, hole]: [&[[f32; 2]]; 2], x: f32, low: f32, rise: f
             .collect();
         slope.extend((1..=14).map(|k| {
             let t = k as f32 / 14.0;
-            at(roll + (w - 1.0 - roll) * t, low + (top - low) * (1.0 - t).powf(1.25))
+            at(roll + (w - 1.0 - roll) * t, low + (top - low) * (1.0 - t).powf(1.7))
         }));
         slope.extend([at(w - 0.35, low - 0.3), at(w, low - 1.0)]);
         skins[1].push(slope);
@@ -354,6 +354,16 @@ fn plastic(name: &str, grey: f32, rough: f32) -> Mat {
         .rough(rough)
 }
 
+/// Moulded plastic with the fine grain of its tool: the bead finish of the metal, without the metal.
+fn moulded(name: &str, grey: f32, rough: f32) -> Mat {
+    Mat::new("metal", name)
+        .color([0.96 * grey, grey, 1.08 * grey])
+        .rough(rough)
+        .set("metallic", 0.0)
+        .set("finish", "bead")
+        .set("grain", 1.3)
+}
+
 /// `o` turned back by a quarter, for a part that is then [rotated](Part::rotated) by 90 degrees: the
 /// library's hairlines run along a part's own x, and the car's panel is brushed upright.
 fn upright(o: &Outline) -> Outline {
@@ -370,19 +380,31 @@ fn panel() -> Result<Part> {
     }
     let edge = mat::polished([0.80, 0.81, 0.82]).rough(0.22).named("panel_edge");
     let wall = mat::matte([0.02, 0.02, 0.022]).named("panel_wall");
-    let face = mat::brushed([0.78, 0.785, 0.79]).rough(0.34).named("panel");
+    // Less stretched than the library's stock, so the light also falls off along the panel. The part is
+    // turned, but the shine is not: it already lies across the lines, as on a real brushed sheet.
+    let face = mat::brushed([0.78, 0.785, 0.79])
+        .rough(0.30)
+        .set("aniso", 0.72)
+        .named("panel");
     let mats = [edge.clone(), edge.clone(), edge, wall, face];
     Ok(Part::machined("panel", 0.0, &plate, &mats)?.rotated(90.0))
 }
 
-/// The black wall of a dial's well: it leans in from the metal to the face, glossy, so one side gleams.
+/// The black ring of a dial's well: a glossy lip that rolls in from the metal and falls to the face, so a
+/// thin gleam runs along it where it turns to a light.
 fn wall(name: &str, at: [f32; 2]) -> Part {
-    let p = Profile::new()
-        .sharp(R - 0.2, PANEL - 1.6, 0)
-        .sharp(FACE, 0.0, 0)
-        .build();
-    let gloss = mat::piano_black().rough(0.2).set("coat_rough", 0.12).named("well_wall");
-    Part::lathe(name, at, 0.0, p, vec![gloss])
+    let (out, top) = (R - 0.2, PANEL - 1.2);
+    let (wide, deep) = (out - FACE, 7.0);
+    let mut p = Profile::new();
+    for k in 0..=12 {
+        let a = FRAC_PI_2 * k as f32 / 12.0;
+        p = p.line(out - wide * a.sin(), top - deep * (1.0 - a.cos()), 0, false);
+    }
+    let gloss = mat::piano_black()
+        .rough(0.24)
+        .set("coat_rough", 0.16)
+        .named("well_wall");
+    Part::lathe(name, at, 0.0, p.sharp(FACE, 0.0, 0).build(), vec![gloss])
 }
 
 /// A dial's face: a black printed sheet, with a cut or without.
@@ -395,8 +417,8 @@ fn face(name: &str, at: [f32; 2], cut: Option<Outline>) -> Result<Part> {
     }
     let edge = plastic("face_edge", 0.02, 0.3);
     let print = Mat::new("dielectric", "dial_print")
-        .color([0.0062, 0.0062, 0.0066])
-        .rough(0.5);
+        .color([0.018, 0.018, 0.0195])
+        .rough(0.42);
     let mats = [edge.clone(), edge.clone(), edge.clone(), edge, print];
     Part::machined(name, -4.0, &plate, &mats)
 }
@@ -410,7 +432,7 @@ fn cap(name: &str, at: [f32; 2]) -> Part {
         .round(r, h, 0, 1.8)
         .sharp(r, 0.0, 0)
         .build();
-    Part::lathe(name, at, 0.0, p, vec![plastic("cap", 0.017, 0.38)])
+    Part::lathe(name, at, 0.0, p, vec![plastic("cap", 0.034, 0.36)])
 }
 
 /// An outline drawn round the origin, turned to `deg` (clockwise) and moved to `at`. An extruded part
@@ -473,7 +495,7 @@ fn needle(name: &str, at: [f32; 2], deg: f32, light: f32) -> Vec<Part> {
         z,
         2.6,
         0.6,
-        plastic("carrier", 0.011, 0.36),
+        plastic("carrier", 0.016, 0.36),
     );
     // The bar: a half round that closes at both ends.
     let foot = z + 2.2;
@@ -500,12 +522,24 @@ fn needle(name: &str, at: [f32; 2], deg: f32, light: f32) -> Vec<Part> {
         .rough(0.24)
         .set("coat", 0.9)
         .set("coat_rough", 0.07)
-        .set("emit", json!([1.0, 0.045, 0.034]))
-        .set("emit_strength", light);
-    vec![
-        carrier,
-        Part::mesh(name, at, 0.0, skin(&rows, false), vec![red]).rotated(deg),
-    ]
+        .set("emit", json!([1.0, 0.045, 0.034]));
+    // A light pipe is brightest along its middle: the outer strips of the half round hold less light.
+    let glow = |part: &str, k: f32| red.clone().named(part).set("emit_strength", k * light);
+    let mats = vec![
+        glow("needle_red", 1.0),
+        glow("needle_flank", 0.62),
+        glow("needle_edge", 0.34),
+    ];
+    let mut bar = skin(&rows, false);
+    let strips = rows[0].len() - 1;
+    for (i, m) in bar.mats.iter_mut().enumerate() {
+        *m = match (i % strips).min(strips - 1 - i % strips) {
+            0..=2 => 2,
+            3..=4 => 1,
+            _ => 0,
+        };
+    }
+    vec![carrier, Part::mesh(name, at, 0.0, bar, mats).rotated(deg)]
 }
 
 /// The odometer's frame on the speedometer's face and the glass in it.
@@ -514,7 +548,7 @@ fn odometer() -> Result<Vec<Part>> {
         .border(EdgeSpec::rolled(1.0))
         .opening(speed_window(0.0), EdgeSpec::rolled(1.5))
         .crowned(0.0, 0.0);
-    let black = plastic("odometer_frame", 0.014, 0.33);
+    let black = plastic("odometer_frame", 0.026, 0.33);
     Ok(vec![
         Part::machined("odometer_frame", 0.0, &plate, &[0; 5].map(|_| black.clone()))?,
         Part::extrude("odometer_glass", speed_window(0.6), 0.1, 1.0, 0.0, cover_glass()),
@@ -557,11 +591,8 @@ fn display(rev: bool) -> Result<Vec<Part>> {
     let hole = recess(SLOPE, 11.0);
     // A stone's red under the lens, so the unlit lamp shows what it is.
     let lamp = LensSpec::new(Form::Round(11.0), Glass::Stone([0.11, 0.004, 0.005]));
-    let grain = mat::leather([0.0235, 0.0245, 0.027], 2.4)
-        .rough(0.46)
-        .set("sheen", 0.0)
-        .named("fascia");
-    let smooth = plastic("fascia_edge", 0.026, 0.36);
+    let grain = moulded("fascia", 0.046, 0.42);
+    let smooth = plastic("fascia_edge", 0.046, 0.34);
     let trap = mat::matte([0.004, 0.004, 0.0045]).named("housing_gap");
     let plate = Plate::new(front.clone(), FASCIA)
         .border(EdgeSpec::rolled(0.8))
@@ -577,7 +608,7 @@ fn display(rev: bool) -> Result<Vec<Part>> {
             COWL[0] + 0.5 * COWL[2],
             FASCIA + 1.0,
             13.0,
-            plastic("cowl", 0.0185, 0.40),
+            moulded("cowl", 0.042, 0.38),
         ),
         Part::machined(
             "fascia",
@@ -602,7 +633,7 @@ fn display(rev: bool) -> Result<Vec<Part>> {
         .zip(&foot.points)
         .map(|(a, b)| vec![[a[0], a[1], FASCIA - 1.4], [b[0], b[1], PICTURE]])
         .collect();
-    let slope = plastic("recess", 0.0195, 0.34);
+    let slope = plastic("recess", 0.036, 0.32);
     parts.push(Part::mesh("recess", [0.0, 0.0], 0.0, skin(&rows, true), vec![slope]));
     parts.push(Part::extrude(
         "screen_glass",
@@ -635,7 +666,7 @@ fn display(rev: bool) -> Result<Vec<Part>> {
             [x0, y0, x1, y1],
             3.4,
             1.5,
-            plastic("key", 0.021, 0.36),
+            plastic("key", 0.042, 0.34),
         ));
     }
     let gap = kx + 2.0 * kw + 1.0 + 0.5 * (PAIRS + 1.0);
@@ -668,7 +699,7 @@ fn button(name: &str, at: [f32; 2], r: f32, top: f32, round: f32) -> Part {
         .round(r, top, 0, round)
         .sharp(r, 1.5, 0)
         .build();
-    Part::lathe(name, at, 0.0, p, vec![plastic("button", 0.018, 0.32)])
+    Part::lathe(name, at, 0.0, p, vec![plastic("button", 0.036, 0.32)])
 }
 
 /// The stick: a satin ring with four black marks, a black dish and a button in it.
@@ -694,7 +725,7 @@ fn stick() -> Vec<Part> {
         .named("stick_ring");
     let mut parts = vec![
         Part::lathe("stick_ring", STICK, 0.0, ring, vec![satin]),
-        Part::lathe("stick_dish", STICK, 0.0, dish, vec![plastic("stick_dish", 0.008, 0.45)]),
+        Part::lathe("stick_dish", STICK, 0.0, dish, vec![plastic("stick_dish", 0.014, 0.42)]),
         button("stick_button", STICK, 11.5, 18.6, 2.2),
     ];
     for (k, [dx, dy]) in [[0.0, -1.0], [1.0, 0.0], [0.0, 1.0], [-1.0, 0.0]]
@@ -708,6 +739,18 @@ fn stick() -> Vec<Part> {
     parts
 }
 
+/// What a flat instrument panel needs beside the film's light, which was made for round bodies. A sheet of
+/// light over the panel's upper left, whose mirror image fades down and across the brushed metal, and a
+/// long bar above and below, which draw a soft line along every rolled edge of the black plastic.
+fn own_lights() -> [Light; 3] {
+    let far = 6000.0;
+    [
+        Light::soft("sheet", -83.7, 81.0, 6277.0, 1800.0, 0.31).tint([1.0, 0.985, 0.96]),
+        Light::strip("bar_n", -90.0, 42.0, far, 6000.0, 900.0, 2.6).tint([0.93, 0.97, 1.0]),
+        Light::strip("bar_s", 96.0, 20.0, far, 5000.0, 800.0, 1.6).tint([0.90, 0.95, 1.0]),
+    ]
+}
+
 /// The whole unit with its needles at `turn` (rev counter and speedometer, degrees clockwise from 12).
 pub fn unit(turn: [f32; 2], lit: Lit) -> Result<Scene> {
     let mut s = Scene::new(
@@ -715,6 +758,7 @@ pub fn unit(turn: [f32; 2], lit: Lit) -> Result<Scene> {
         Frame::rect(-728.0, -326.0, 1456.0, 532.0).scaled(2.0),
     );
     s.rig = Rig::film(1456.0).at(0.0, -60.0, 0.0);
+    s.rig.lights.extend(own_lights());
     s.eye = Some([0.0, -60.0, 1400.0]);
     s.passes = Passes::BEAUTY;
     s.swing.clear();
@@ -725,12 +769,12 @@ pub fn unit(turn: [f32; 2], lit: Lit) -> Result<Scene> {
         MID,
         PANEL + 1.5,
         31.0,
-        plastic("shroud", 0.0165, 0.42),
+        moulded("shroud", 0.036, 0.38),
     ));
     s.add(panel()?);
     let bay = Mat::new("dielectric", "lamp_bay")
-        .color([0.006, 0.006, 0.0065])
-        .rough(0.16);
+        .color([0.012, 0.012, 0.013])
+        .rough(0.22);
     s.add(Part::extrude("lamp_bay", bay_outline(), 0.5, 8.0, 1.0, bay));
     let hole = mirrored(&shroud_hole(), MID);
     s.add(Part::extrude("floor", hole, -14.0, 1.0, 0.0, void()));
