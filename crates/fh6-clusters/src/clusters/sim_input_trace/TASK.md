@@ -2,18 +2,19 @@
 
 The dash's chat keeps this page current. "Done" is `yes` or `no`, and only with the evidence in hand.
 
-## Now (2026-12-22, 09:50 UTC)
+## Now (2026-12-22, 10:50 UTC)
 
 - Stage: plates, with a small board round (r5.2) beside them. No visual code before the plates pass stage 4.
-- Boards r5.1 and compact have the R0 pass (Lead · Design, 07:48 UTC, four yes). r5.2 changes only what moves on the chart and goes to Lead · Design today.
-- Branch `claude/dash-sim-input-trace`, draft PR 186, holds the logic (`trace.rs`, `revs.rs`, `geom.rs`, 48 tests) and the plate recipe. GitHub's run 51020789693 on `60f3d9d8` is green but for the TeslaAdas test that PR 177 has since corrected.
-- Shared code: PR 179 (`claude/keep-dash-over-view`) and PR 182 (`claude/review-run-up`, holds 179 and Face light's head) go to `main` in one push, directly after the stack of PR 176, 177 and 180, and only on the Coordinator's word.
-- In line: the 3070 for the hard-coat seed test (8 pictures), one build slot for `asset-forge.exe`.
+- Boards r5.1 and compact have the R0 pass (Lead · Design, 07:48 UTC, four yes). r5.2 changes only what moves on the chart; it went to Lead · Design at 10:48 UTC with five yes/no questions.
+- Branch `claude/dash-sim-input-trace`, draft PR 186, holds the logic (`trace.rs`, `revs.rs`, `geom.rs`, `line.rs`, 57 tests) and the plate recipe.
+- Shared code: PR 179 (`claude/keep-dash-over-view`) and PR 182 (`claude/review-run-up`, holds 179 and Face light's head; GitHub's run 51022421122 is green) go to `main` in one push, directly after the stack of PR 176, 177 and 180, and only on the Coordinator's word.
+- In line on the 3070: the look test (8 ComfyUI pictures of the hard coat, then 7 Blender scenes with the best of them), and behind it a place for the full plate set, which leaves at once if it is not ready.
+- Every ComfyUI tile made since 2026-11-27 carries leftover noise. The full set waits for the correction (`claude/tools-comfy-tile-join`) on `main`; the look test uses 1024 px pictures and may run.
 - On `main`: the scaffold, its eight goldens, the prebuild kit and an empty recipe.
 
 ## Next action
 
-Post board r5.2 beside r5.1 with the flash audit of its moving frames, and send Lead · Design one request with one question: may a left turn go up?
+When the look test has run: grade its pictures as the recipe does, look at them at 1:1 beside `ddu10_press.jpg`, put the best prompt and seed into `HARD_COAT`, and post the sheet (P3). Until then: carry r5.2 into `geom.rs` and `trace.rs`, with its tests.
 
 ## Left, in order
 
@@ -21,8 +22,8 @@ Items 1 to 3 can run side by side. Item 4 needs 1 and 3; item 5 needs 2 and 4.
 
 ### 1. Board r5.2: what moves
 Lane: a review, Penpot
-In all three layouts: shading along the travel (limiter lane, trail braking), second lines still on the glass, shift marks 2 px wide at a lower level, a left turn up with its mark in the legend, no line or dot for a pedal that is up, the chart begins 6 px inside the glass, no dot pattern on the glass, and state 06: a flat upshift, then both pedals down at once.
-Done when: Lead · Design has passed it, the audit on moving frames finds nothing but the last lens, the boards are on Penpot, and the P2 post is up.
+Sent 10:48 UTC: `D:\FH6\orchestrators\reviewers\requests\20261222-1048_SimInputTrace_board_r5.2.md`. In all three layouts: shading along the travel (limiter lane, trail braking), second lines still on the glass, shift marks 2 px wide at a lower level, a left turn up with its mark in the legend, no line or dot for a pedal that is up, the chart begins 6 px inside the glass, no dot pattern on the glass, pedal numbers at four readings a second, a shift number that fades before it meets `LIMIT`, and state 06: a flat upshift, then both pedals down at once.
+Done when: Lead · Design has passed it. The other three are there: the count on moving frames (`RESEARCH.md` 12.3), 27 boards on Penpot, the P2 post.
 - Done: no
 
 ### 2. The two shared changes
@@ -33,7 +34,7 @@ Done when: both are on `main`, the row with the sha is in the Coordinator's mail
 
 ### 3. Plates and light sprites to the film's bar
 Lane: the 3070, a review
-First the macro: pick the prompt and seed from the test (`renders\2026-12-22_look-hard-coat\`), at 1:1 and 4x, and put them into `HARD_COAT`. Then a Blender look test at 3x: a stretch of rim, one lens, a piece of glass. If lip, ledge, land and wall cannot be counted, ask Lead · Design for a wider rim before the full render. Then one booking for all three layouts and their light sprites, one row to Tools · Asset check with FG1 to FG12 and `ddu10_press.jpg` as the photo, and one stage 4 request.
+First the macro: pick the prompt and seed from the test (`renders\2026-12-22_look-hard-coat\`), at 1:1 and 4x, and put them into `HARD_COAT`. Then a Blender look test at 3x: a stretch of rim, one lens, a piece of glass. If lip, ledge, land and wall cannot be counted, ask Lead · Design for a wider rim before the full render. Then merge the corrected tile step from `main`, build `asset-forge.exe`, and make all three layouts and their light sprites in one booking; one row to Tools · Asset check with FG1 to FG12, the 1024 px base picture beside the master at 1:1 (A12) and `ddu10_press.jpg` as the photo, and one stage 4 request.
 Done when: Asset check passes the macro, the plates and the sprites, an unlit cap measures 0.20 or less, the flat metal's p95 lies clearly above its p5, and Lead · Design passes stage 4 at 1:1 beside `D:\FH6\shared\references\film-bar_2026-12-21\03-black-titanium-G04621.png`.
 - Done: no
 
@@ -56,7 +57,7 @@ Done when: every closing line has its answer, IM1 to IM12 are answered in `HANDO
 
 ## While you wait
 
-- `geom.rs` follows r5.2 once it has passed: the live end 6 px inside, left up, the second lines counted from the live end, the shift mark 2 px wide, the overlap's bracket. Two tests with it: marks 8 s apart stay 1000 px apart, and traces, marks and zones move the same distance in a frame at 60, 120 and 144 Hz.
+- `geom.rs` and `trace.rs` follow r5.2: the live end 6 px inside, left up (one sign, if Lead · Design says no), the second lines counted from the live end, the shift mark 2 px wide, the overlap's bracket, the pedal numbers' four readings a second. Two tests with it: marks 8 s apart stay 1000 px apart, and traces, marks and zones move the same distance in a frame at 60, 120 and 144 Hz.
 - The telemetry matrix row (`accel`, `brake`, `steer`, position, timestamp) and the RL and FG lines that the board and the recipe already settle.
 - The KPR inventory of `kit-and-prebuild-reuse-gate` for the handover.
 

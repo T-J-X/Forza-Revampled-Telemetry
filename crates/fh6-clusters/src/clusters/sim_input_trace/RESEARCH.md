@@ -456,7 +456,23 @@ Where this section differs from sections 1 to 11, this one wins. Boards r4, r5, 
 
 ### 12.3 What a moving chart shows and a still board does not
 
-- A stripe that crosses the direction of travel flickers. Its rate in one pixel is the chart speed divided by the stripes' distance along the travel: r5.1's limiter lane, 7 px at 45 degrees, 125 / 9.9 = 12.6 times a second; its trail braking, 9 px at 45 degrees, 125 / 12.7 = 9.8 times. **Computed**; the measured result of `visual-review flash` on 78 moving frames is in `D:\FH6\dashes\sim_input_trace\boards\r5.2\`. Board r5.2 shades along the travel instead: two lines in the limiter lane, 3 px lines of the brake's own red in trail braking.
+- A stripe that crosses the direction of travel flickers. Its rate in one pixel is the chart speed divided by the stripes' distance along the travel: r5.1's limiter lane, 7 px at 45 degrees, 125 / 9.9 = 12.6 times a second; its trail braking, 9 px at 45 degrees, 125 / 12.7 = 9.8 times. **Computed**. Board r5.2 shades along the travel instead: two lines in the limiter lane, 3 px lines of the brake's own red in trail braking.
+- Counted on 78 moving frames at 60 fps, in WCAG 2.3.1's words (pairs of opposing changes in a pixel in any one second, and the share of a 10 degree field with more than three; the limit is 25%). **Measured**
+
+| Clip | r5.1's stripes: red pixels over 3 | r5.2: red | r5.2: all | r5.2: largest share of a field |
+|---|---|---|---|---|
+| Cockpit, limiter | 1,948 | 0 | 3,251 | 3.2% |
+| Cockpit, trail braking | 7,153 | 0 | 5,091 | 5.7% |
+| Cockpit, both pedals | 9 | 9 | 2,300 | 2.7% |
+| Hood, limiter | 2,321 | 95 | 9,363 | 8.5% |
+| Hood, trail braking | 4,252 | 0 | 4,049 | 4.6% |
+| Hood, both pedals | 6 | 6 | 2,329 | 2.7% |
+| Compact, limiter | not made | 0 | 437 | 0.5% |
+| Compact, trail braking | not made | 0 | 3,786 | 4.4% |
+| Compact, both pedals | not made | 27 | 2,914 | 3.4% |
+
+  What is left over three a second is the last lens, which may strobe, and lines, blips and letters that pass a pixel.
+- `visual-review flash` counts each line that passes as a flash, so on a scrolling chart its own number is not WCAG's.
 - A stripe pattern that stands still while its area moves does not flicker, but it swims inside the shape. Lines along the travel do neither.
 - A line of 1 px that scrolls at 2.08 px a frame lands on whole and half pixels in turn and pulses. Shift marks are 2 px wide at L 0.17, which carries the light of r5.1's 1.2 px at 0.28.
 - irdashies and ISO 8855 count a left turn as positive, so a left turn goes up. FH6 documents `Steer` only as -127 to 127; that right is positive is assumed until check C. **Our reading**

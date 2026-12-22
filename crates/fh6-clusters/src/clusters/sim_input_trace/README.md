@@ -14,13 +14,16 @@ Everything else (catalog, registry, theme enum, `common/`, the golden harness, t
 ## Penpot
 File `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · SimInputTrace` (`d7533802-800c-8041-8009-10e25c22e32a`). The boards on it, by the first part of their id and the rest per state:
 
-| Board | Id starts with | 01 cruise | 02 build-up | 03 shift | 04 limiter, lit | 04, dark | 05 braking | fit, gear 10 | 02 with the name |
-|---|---|---|---|---|---|---|---|---|---|
-| r5.1 cockpit | `9a70d257-0afb-80e0-8009-226d5` | `07887b1` | `0fd516c` | `166fa34` | `1b9ca0e` | `2100f15` | `268e81b` | `2c70e23` | `31fb421` |
-| r5.1 hood | `9a70d257-0afb-80e0-8009-226d5` | `377a584` | `3c85a4c` | `41e91c5` | `47777b2` | `4cb3aa8` | `52d0135` | `5840483` | `5d86665` |
-| compact | `e4c3ddce-1088-8023-8009-226a` | `2fbf0c97` | `3005461a` | `3048e902` | `308c1bab` | `30ce5c95` | `3112a8cd` | `315836ae` | `319e4b6d` |
+| Board | Id starts with | 01 cruise | 02 build-up | 03 shift | 04 limiter, lit | 04, dark | 05 braking | 06 both pedals | fit, gear 10 | 02 with the name |
+|---|---|---|---|---|---|---|---|---|---|---|
+| r5.2 cockpit | `30c7f905-7ef4-8013-8009-229a` | `65a4ba22` | `671b8488` | `68168bdb` | `69ee02d5` | `6b1df18b` | `6d89394c` | `6f1b41d3` | `7070bfe2` | `716cb74c` |
+| r5.2 hood | `30c7f905-7ef4-8013-8009-229a` | `7bfd3bb3` | `7d258f30` | `7e8ccd1e` | `7fbbdd0d` | `80ed0c7a` | `82055dc6` | `82f189fa` | `83e4a453` | `852e8853` |
+| r5.2 compact | `30c7f905-7ef4-8013-8009-229a` | `88d1a857` | `89c4e2be` | `8adb9dc7` | `8c13afec` | `8d021e75` | `8de4b895` | `8ee4f0d4` | `90458fba` | `91791729` |
+| r5.1 cockpit | `9a70d257-0afb-80e0-8009-226d5` | `07887b1` | `0fd516c` | `166fa34` | `1b9ca0e` | `2100f15` | `268e81b` | none | `2c70e23` | `31fb421` |
+| r5.1 hood | `9a70d257-0afb-80e0-8009-226d5` | `377a584` | `3c85a4c` | `41e91c5` | `47777b2` | `4cb3aa8` | `52d0135` | none | `5840483` | `5d86665` |
+| r5.1 compact | `e4c3ddce-1088-8023-8009-226a` | `2fbf0c97` | `3005461a` | `3048e902` | `308c1bab` | `30ce5c95` | `3112a8cd` | none | `315836ae` | `319e4b6d` |
 
-Compact on two cars at their real size: GT-R `31e29475`, Subaru Legacy `3229518a` (same start as compact). Pictures and generators of every round are in `D:\FH6\dashes\sim_input_trace\boards\`.
+Compact on two cars at their real size: GT-R `31e29475`, Subaru Legacy `3229518a` (same start as r5.1 compact). Pictures and generators of every round are in `D:\FH6\dashes\sim_input_trace\boards\`.
 
 ## Commands
 ```
