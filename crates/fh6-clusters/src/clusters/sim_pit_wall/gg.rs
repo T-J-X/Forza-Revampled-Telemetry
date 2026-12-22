@@ -132,7 +132,8 @@ impl<T: Copy + Default, const N: usize> Default for Newest<T, N> {
 }
 
 impl<T: Copy, const N: usize> Newest<T, N> {
-    fn push(&mut self, item: T) {
+    /// Adds `item` as the newest. It takes the place of the oldest once there are `N`.
+    pub fn push(&mut self, item: T) {
         self.items[self.next] = item;
         self.next = (self.next + 1) % N;
         self.len = (self.len + 1).min(N);

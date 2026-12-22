@@ -4,13 +4,15 @@
 //!   and picks its marks so that they stay legible from a 3,400 rpm diesel to a 24,000 rpm motor.
 //! - [`Revs`]: the stage the revs are in, and the limiter's strobe.
 //!
-//! The strip fills with the raw rpm, and the arm stands where it ends. On the limiter it rests on
-//! the highest point the engine reached there ([`Signals::light_rpm`]), because a bright end that
-//! bounces is a flash. Only the limiter strobes. What else the limiter changes (the pipe and the
+//! The strip fills with the rpm, and the arm stands where it ends. A bright end that shakes is a
+//! flash, so it goes up with the engine on the same frame but does not answer a small, short dip
+//! ([`Crest`]), and on the limiter it rests on the highest point the engine reached there
+//! ([`Signals::light_rpm`]). Only the limiter strobes. What else the limiter changes (the pipe and the
 //! fill turn grey, index marks take the place of the shift cursors beside the gear) keeps that look
 //! for as long as the shared signals hold it
 //! ([`Signals::limiter_held`]), so that bouncing revs cannot make the whole strip flicker; an
 //! upshift ends it at once (rev-limiter spec, note under RL13).
+use super::gg::Newest;
 use fh6_kit::{Gear, LimiterStyle, Signals, Strobe, StrobeClock, MIN_LIMITER_RPM};
 
 /// The width the ruler is laid out for (px), which decides how fine its marks may be.
@@ -24,6 +26,12 @@ const MAX_LIMITER_RPM: f32 = 30_000.0;
 /// After an upshift the old gear's shift and limiter looks stay off until the revs have fallen
 /// out of them, or for this long at most (s).
 const UPSHIFT_QUIET_S: f32 = 0.3;
+/// The arm does not answer a dip of the revs that is over within this time (s) and no deeper than
+/// this share of the ruler (13 px of 1,340).
+const DIP_S: f32 = 0.1;
+const DIP_DEPTH: f32 = 0.01;
+/// Readings kept for it: enough for [`DIP_S`] at 300 frames a second.
+const READINGS: usize = 32;
 
 /// `v`, or 0 when it is not finite.
 fn finite(v: f32) -> f32 {
@@ -31,6 +39,37 @@ fn finite(v: f32) -> f32 {
         v
     } else {
         0.0
+    }
+}
+
+/// The revs on one frame, and the time since the frame before it (s).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Reading {
+    rpm: f32,
+    after: f32,
+}
+
+/// The highest revs of the last [`DIP_S`].
+///
+/// An engine held at one speed shakes by a few rpm from packet to packet. An arm that shook with
+/// it would flicker over its whole height, so it stands on the crest of the shake.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Crest(Newest<Reading, READINGS>);
+
+impl Crest {
+    /// Takes this frame's revs and returns the crest: `rpm` itself while the engine climbs, and
+    /// once it has rested for [`DIP_S`].
+    fn over(&mut self, rpm: f32, dt: f32) -> f32 {
+        self.0.push(Reading { rpm, after: dt });
+        let (mut top, mut age) = (rpm, 0.0);
+        for reading in self.0.newest_first() {
+            if age > DIP_S {
+                break;
+            }
+            top = top.max(reading.rpm);
+            age += reading.after;
+        }
+        top
     }
 }
 
@@ -175,6 +214,9 @@ pub(super) struct Revs {
     stages: Stages,
     stage: Stage,
     fill: f32,
+    crest: Crest,
+    /// The light's end is still on its way down to the revs.
+    falling: bool,
     /// The clock and the style of the limiter's light.
     strobe: StrobeClock,
     style: LimiterStyle,
@@ -248,6 +290,7 @@ impl Revs {
     /// frame.
     pub fn update(&mut self, sig: &Signals, rule: StageRule, dt: f32, snap: bool) {
         let rpm = finite(sig.rpm).max(0.0);
+        let dt = finite(dt).max(0.0);
         let release = if snap { 0.0 } else { finite(rule.release_rpm).max(0.0) };
         self.scale = Scale::new(finite(sig.max_rpm).max(finite(sig.limiter_rpm)));
         self.stages = Stages::new(sig, rule.starts);
@@ -265,8 +308,12 @@ impl Revs {
         } else if upshift {
             UPSHIFT_QUIET_S
         } else {
-            (self.quiet - finite(dt).max(0.0)).max(0.0)
+            (self.quiet - dt).max(0.0)
         };
+        if snap || upshift {
+            self.crest = Crest::default();
+        }
+        let crest = self.crest.over(rpm, dt);
 
         self.stage = if !known {
             Stage::Rest
@@ -293,8 +340,10 @@ impl Revs {
         self.fill = if self.held {
             finite(sig.light_rpm()).max(rpm)
         } else {
-            rpm
+            let depth = DIP_DEPTH * self.scale.map_or(0.0, |scale| scale.top);
+            crest.min(rpm + depth)
         };
+        self.falling = self.fill > rpm;
         let release = if self.near { release } else { 0.0 };
         self.near = known && (self.held || rpm + release >= self.stages.ready);
         self.style = rule.limiter;
@@ -303,7 +352,7 @@ impl Revs {
 
     /// True while the strip changes with no new packet.
     pub fn animating(&self) -> bool {
-        self.limiter_look()
+        self.limiter_look() || self.falling
     }
 }
 
@@ -451,6 +500,55 @@ mod tests {
         sig.limiter_rpm = 8300.0;
         feed(&mut revs, &sig);
         assert_eq!(revs.scale().map(|s| s.top), Some(8300.0));
+    }
+
+    #[test]
+    fn a_shake_of_the_revs_does_not_move_the_arm() {
+        for limiter in LIMITERS {
+            for hz in [60.0_f32, 144.0, 240.0] {
+                let mut revs = Revs::default();
+                let (held, shake) = (0.6 * limiter, 0.0035 * limiter);
+                for frame in 0..hz as u32 {
+                    // Sixty packets a second, up and down in turn.
+                    let packet = (frame as f32 / hz * 60.0) as u32;
+                    let rpm = held + if packet.is_multiple_of(2) { shake } else { -shake };
+                    revs.update(&signals(rpm, limiter, 3), RULE, 1.0 / hz, false);
+                    assert_eq!(revs.fill(), held + shake, "{limiter} rpm, {hz} Hz, frame {frame}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_arm_climbs_with_the_engine_and_rests_on_it_again_after_a_fall() {
+        let limiter = 8000.0;
+        let mut revs = Revs::default();
+        for rpm in (2000..7000).step_by(70).map(|rpm| rpm as f32) {
+            feed(&mut revs, &signals(rpm, limiter, 3));
+            assert_eq!(revs.fill(), rpm, "late on the way up");
+        }
+        for rpm in (3000..7000).rev().step_by(45).map(|rpm| rpm as f32) {
+            feed(&mut revs, &signals(rpm, limiter, 3));
+            let behind = revs.fill() - rpm;
+            assert!(
+                (0.0..=0.01 * limiter + 0.01).contains(&behind),
+                "{behind} rpm behind at {rpm}"
+            );
+            assert!(revs.animating() || behind == 0.0);
+        }
+        for _ in 0..8 {
+            feed(&mut revs, &signals(3000.0, limiter, 3));
+        }
+        assert_eq!(revs.fill(), 3000.0);
+        assert!(!revs.animating());
+    }
+
+    #[test]
+    fn an_upshift_takes_the_arm_to_the_new_gear_at_once() {
+        let mut revs = Revs::default();
+        feed(&mut revs, &signals(7000.0, 8000.0, 3));
+        feed(&mut revs, &signals(6980.0, 8000.0, 4));
+        assert_eq!(revs.fill(), 6980.0);
     }
 
     #[test]

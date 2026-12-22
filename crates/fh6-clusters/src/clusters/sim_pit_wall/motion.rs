@@ -2,7 +2,7 @@
 //!
 //! The arm has no motion of its own. It stands where the lit strip ends
 //! ([`Revs::fill`](super::revs::Revs::fill)), so the light, the arm, its index and the figure
-//! beside it say the same revs on every frame. A pen follows the data as a recorder's servo does:
+//! beside it say the same revs on every frame, and none of them shakes with the engine. A pen follows the data as a recorder's servo does:
 //! quickly, never past the data, and still while the engine bounces off its limiter, because a
 //! bright part that shakes is a flash.
 use fh6_kit::{vec2, Vec2};
