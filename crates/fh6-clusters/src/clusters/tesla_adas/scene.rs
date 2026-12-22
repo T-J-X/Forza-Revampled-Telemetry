@@ -309,6 +309,8 @@ pub struct SceneInput {
     pub shift_level: f32,
     /// At or above the shift point.
     pub over_shift: bool,
+    /// The shift line's red while the limiter look holds (`LimiterLamps::red`).
+    pub limiter: Option<Color>,
     /// Where the game's driving line lies from the car (m, positive to the right).
     pub line_m: f32,
     /// How much harder the game would be braking (0..1).
@@ -698,6 +700,7 @@ pub struct Scene {
     is_parked: bool,
     glow: f32,
     over_shift: bool,
+    limiter: Option<Color>,
     /// The driving line's offset (m) and the brake cue (0..1).
     line: Smoothed<f32>,
     cue: Smoothed<f32>,
@@ -734,6 +737,7 @@ impl Scene {
             is_parked: true,
             glow: 0.0,
             over_shift: false,
+            limiter: None,
             line: Smoothed::new(0.0, 0.25),
             cue: Smoothed::new(0.0, 0.10),
             targets: [0.0; 2],
@@ -825,6 +829,7 @@ impl Scene {
         self.traffic.update(dt, v);
         self.glow = finite_or(input.shift_level, 0.0).clamp(0.0, 1.0);
         self.over_shift = input.over_shift;
+        self.limiter = input.limiter;
     }
 
     /// True while the road scrolls or a fade runs between packets.
@@ -1271,10 +1276,10 @@ impl Scene {
     }
 
     /// The glow under the ego car, the shift light's second voice: dark below the first shift
-    /// stage, growing in the primary through the stages, the shift colour at the shift point.
-    /// It is steady: only the shift line strobes.
+    /// stage, growing in the primary through the stages, the shift colour at the shift point and
+    /// the shift line's red on the limiter. It is steady: only the line's core flashes.
     fn draw_glow(&self, p: &mut Painter<'_>, f: &Frame, pal: &Palette) {
-        let level = if self.over_shift {
+        let level = if self.over_shift || self.limiter.is_some() {
             GLOW_LEVEL
         } else {
             self.glow * GLOW_LEVEL * 0.8
@@ -1285,7 +1290,9 @@ impl Scene {
         let Some(rect) = Self::ego_rect(f) else {
             return;
         };
-        let color = if self.over_shift { pal.shift } else { pal.primary };
+        let color = self
+            .limiter
+            .unwrap_or(if self.over_shift { pal.shift } else { pal.primary });
         match self.sprites.glow {
             Some(img) => p.layer(LayerOptions::bloom(), |p| {
                 p.set_blend(BlendMode::Add);
@@ -1737,6 +1744,7 @@ mod tests {
             brake: 0.0,
             shift_level: 0.0,
             over_shift: false,
+            limiter: None,
             line_m: 0.0,
             brake_cue: 0.0,
             rumble: [false; 2],
@@ -1769,6 +1777,7 @@ mod tests {
             brake: 0.0,
             shift_level: 0.0,
             over_shift: false,
+            limiter: None,
             line_m: 0.0,
             brake_cue: 0.0,
             rumble: [false; 2],

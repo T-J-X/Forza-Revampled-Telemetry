@@ -17,7 +17,7 @@
 //! | Zone | Part | Where | Holds |
 //! |---|---|---|---|
 //! | H | housing | x ±405, y −316..232 (arch crest −316, corners −306), top corners R 120, bottom R 44 | anodised body, black glass face, light sensor (359, 24) R 8 |
-//! | L·T | top LEDs | 10 lenses 28 × 10, centres y −284 on the arch, x ±19, ±57, ±95 (6) and ±161, ±199 (2 + 2) | rank 1: shift lights, left to right from the first rev stage to the shift point (the tenth lights at it), two green, six amber, two red (the palette's stage colours), then all ten in the shift lamp (`shift`, lifted toward ink to at least the amber stage's light, so that state is the brow's brightest for any palette) with a hotter core; the middle six strobe at 10 Hz from the shift point |
+//! | L·T | top LEDs | 10 lenses 28 × 10, centres y −284 on the arch, x ±19, ±57, ±95 (6) and ±161, ±199 (2 + 2) | rank 1: shift lights, left to right from the first rev stage to the shift point (the tenth lights at it), two green, six amber, two red (the palette's stage colours), then all ten in the shift lamp (`shift`, lifted toward ink to at least the amber stage's light, so that state is the brow's brightest for any palette) with a hotter core; on the limiter red and steady, with a white core flashing at 10 Hz in the two over the gear |
 //! | L·S | side LEDs | 5 lenses 28 × 10 per side at x ±359, centres y −70 up to −222 (pitch 38) | left: brake (fifths, `warning`), on the brake bar's side; right: traction control as BMW's M4 GT3 column shows it, from the driven wheels' slip ratio under throttle (one LED at 0.6, one more every 0.2, the third at the grip limit 1.0), or body slip (one per 2.5°) when the game sends no slip ratios; `caution`; a halo, no bloom |
 //! | S | screen | x ±312, y −204..170 | true black |
 //! | Z | horizon | y 9, across both panel columns and the gauge's disc | a tinted line with a soft band of light over it: it splits the rows, cuts the disc flat and carries the beam's apex |
@@ -768,7 +768,7 @@ impl TopLeds {
     /// Feeds the rpm. A car that sends no limiter or shift point leaves the strip dark.
     fn update(&mut self, sig: &Signals, pal: &Palette, dt: f32, style: impl Into<LimiterStyle>, snap: bool) {
         if snap {
-            // A snapped frame starts from the car's state: no latch or strobe phase carries over.
+            // A snapped frame starts from the car's state: no latch or flash carries over.
             self.over = false;
             self.limiter = LimiterLamps::default();
         }
@@ -2881,8 +2881,6 @@ mod tests {
             assert!(light(lamp) >= light(pal.roles.caution) - 1e-4 || lamp == pal.shift);
             assert!(light(lamp) >= light(pal.shift) - 1e-4);
         }
-        // The outer pairs alone (the strobe's dark phase) do not have to beat the staged fill:
-        // the cue there is the strobe itself.
     }
 
     #[test]

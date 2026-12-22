@@ -1119,7 +1119,7 @@ impl VisionSpatialGlass {
                     let on = (fill - u).clamp(0.0, 1.0);
                     let full = c.intensity(HEAD_LEVEL / (TUNNEL_LEVEL * on * fog(i)).max(1e-3));
                     // On the limiter the head holds the tunnel's steady colour, neither whiter
-                    // nor wider, so the strobing pods stay the brightest thing (rank 1).
+                    // nor wider, so the blade's white core stays the brightest thing (rank 1).
                     let white = HEAD_WHITE * (1.0 - heat);
                     let widen = HEAD_WIDEN * (1.0 - heat);
                     ring(p, g, v, u, full.lerp(roles.ink, white).fade(on), widen);

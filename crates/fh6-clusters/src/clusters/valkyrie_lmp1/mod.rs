@@ -721,8 +721,8 @@ impl Cluster for ValkyrieLmp1 {
         let light_before = self.light.angle();
         self.light.update(sig.g_lat, dt);
         self.light_moving = (self.light.angle() - light_before).abs() > 1e-5;
-        // A steady shift lamp from the shift point, the strobe only on the limiter, nothing of the
-        // shift in the top gear (car-aware revs; RL5, RL13, RL17).
+        // A steady shift lamp from the shift point and nothing of the shift in the top gear (car-aware
+        // revs; RL5, RL17). The limiter's look is `limiter_lamps`'s.
         self.shift.update_split(
             &sig,
             sig.on_limiter,
@@ -955,7 +955,7 @@ impl ValkyrieLmp1 {
     /// The rev tunnel (replaces the brief's predictive lap-delta crown and sector strip, which
     /// need lap data the game does not send): rings recede into the dial behind the gear and
     /// light from the back (the centre) to the front (the arc) as the revs climb to the limiter.
-    /// On the limiter every ring holds a steady `shift`; only the LED strip flashes.
+    /// On the limiter every ring is lit in `primary`, steady; only the strip's core flashes.
     fn draw_tunnel(&self, p: &mut Painter<'_>, pal: &Palette) {
         let roles = pal.roles;
         let limiter = self.on_limiter();

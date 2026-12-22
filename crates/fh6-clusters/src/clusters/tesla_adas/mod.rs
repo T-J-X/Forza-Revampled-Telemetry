@@ -25,8 +25,8 @@
 //! The shift line is steady at the shift point. On the limiter it is red and steady, and a white
 //! core flashes at 10 Hz in its last two pills (`LimiterLamps`), the only light that flashes. Below
 //! the first shift stage its pills fill dimly with the revs; the stage colours then replace them
-//! from the outside in. The glow under the ego car follows the same stages and holds the shift
-//! colour, steady, at the shift point.
+//! from the outside in. The glow under the ego car follows the same stages, steady: the shift
+//! colour at the shift point, the line's red on the limiter.
 //!
 //! Telemetry: rpm, idle and limiter → shift line, rev fill, rpm figure; gear → gear and the
 //! R · N · D row; speed → figure, road scroll, parked view; brake and longitudinal acceleration →
@@ -494,8 +494,8 @@ impl Cluster for TeslaAdas {
             self.faces.role_display = input.fonts.display;
         }
 
-        // A steady shift lamp from the shift point, the strobe only on the limiter, nothing of the
-        // shift in the top gear (car-aware revs; RL5, RL13, RL17).
+        // A steady shift lamp from the shift point and nothing of the shift in the top gear (car-aware
+        // revs; RL5, RL17). The limiter's look is `limiter`'s.
         self.shift.update_split(
             &sig,
             sig.on_limiter,
@@ -557,6 +557,7 @@ impl Cluster for TeslaAdas {
                 brake: sig.brake,
                 shift_level: self.shift.level(),
                 over_shift: self.shift.over_shift(),
+                limiter: self.limiter.red(&self.palette),
                 line_m: scene::driving_line_offset(tm.normalized_driving_line),
                 brake_cue: scene::brake_cue(tm.normalized_ai_brake_difference),
                 rumble: [
