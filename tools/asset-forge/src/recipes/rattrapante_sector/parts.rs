@@ -8,8 +8,8 @@
 use super::metals as m;
 use super::ply::PlyMap;
 use super::shape::{
-    angle, arched, band, chamfered, crowned, facet_bar, inset, moved, outline, placed, polar, poly_field, ring,
-    roof_bar, section, smax, smin, stroke, sweep, turned, zoned, Bar, Roof, Sweep, Zone,
+    angle, arched, band, bevelled_end, chamfered, crowned, facet_bar, inset, moved, outline, placed, polar, poly_field,
+    ring, roof_bar, section, smax, smin, stroke, sweep, turned, zoned, Bar, Roof, Sweep, Zone,
 };
 use super::View;
 use crate::hero::geom::{Mesh, Outline, Profile};
@@ -27,6 +27,9 @@ const ORIGIN: [f32; 2] = [0.0, 0.0];
 /// How the flats of the applied batons and of the hands are bent: in how many pieces, and by how
 /// many px over their length ([`arched`]).
 pub const BATON_BOW: (u32, f32) = (16, 1.2);
+/// The small facet at the inner end of a baton: how far it reaches along the ridge (in widths of the
+/// baton), and how steep it is (degrees).
+const BATON_END: [f32; 2] = [0.36, 33.0];
 const HAND_BOW: (u32, f32) = (36, 9.0);
 
 /// The cockpit's movement, relative to the anchor.
@@ -270,18 +273,25 @@ fn rose() -> Vec<Mat> {
     vec![m::rose(), m::rose_edge(), m::wall()]
 }
 
-/// One applied baton at 12 o'clock: a roof, two long facets that meet on a sharp ridge, its ends
-/// hipped (reference 06). Its flats are bent a little, so that each runs from bright to dark.
+/// One applied baton at 12 o'clock: a roof, two long facets that meet on a sharp ridge, cut square
+/// where it meets the track, with one small facet at its inner end (reference 06). Its flats are bent a
+/// little, so that each runs from bright to dark.
 pub fn baton(v: &View) -> Part {
     let [r0, r1, width] = v.baton;
     let (pieces, rise) = BATON_BOW;
-    let roof = Roof {
+    let top = 3.0 + 0.27 * width;
+    let roof = roof_bar(Roof {
         r: [r0, r1],
         width,
-        height: [3.0, 3.0 + 0.27 * width],
-        hip: 0.42 * width,
-    };
-    part("baton", 1.0, arched(&roof_bar(roof), [r0, r1], pieces, rise), rose())
+        height: [3.0, top],
+    });
+    // The end facet starts on the ridge, which has bent down a little by there.
+    let [reach, steep] = BATON_END;
+    let start = r0 + reach * width;
+    let bend = 2.0 * (start - r0) / (r1 - r0) - 1.0;
+    let at = [start, top - rise * bend * bend];
+    let mesh = bevelled_end(&arched(&roof, [r0, r1], pieces, rise), at, steep.to_radians().tan(), 1);
+    part("baton", 1.0, mesh, rose())
 }
 
 /// The double baton at 12 o'clock, each bar with the black channel its inlay light lies in.
@@ -394,13 +404,19 @@ pub fn plate_field(x: f32, y: f32) -> f32 {
 
 /// The movement's floor and its main plate, anchor-relative: a plain dark floor, seen only in the
 /// gaps of the wheel's teeth, so that each tooth stands out, and over it the thin-ply carbon plate
-/// with a polished titanium chamfer.
+/// with a polished titanium chamfer. The floor ends under the edge of the plate's opening.
 pub fn main_plate(map: &PlyMap) -> Vec<Part> {
     const EXTENT: [f32; 4] = [-374.0, 86.0, 374.0, 241.0];
-    let [x0, y0, x1, y1] = EXTENT;
+    const CORNERS: u32 = 48;
+    let reach = mech::PLATE[1] + 5.5;
+    let half = ((mech::PIVOT - EXTENT[3]) / reach).acos().to_degrees();
+    let corner = |i: u32| {
+        let [x, y] = polar(reach, half * (1.0 - 2.0 * i as f32 / CORNERS as f32));
+        [x, y + mech::PIVOT, 0.0]
+    };
     let floor = Mesh {
-        verts: vec![[x0, y0, 0.0], [x1, y0, 0.0], [x1, y1, 0.0], [x0, y1, 0.0]],
-        faces: vec![vec![0, 1, 2, 3]],
+        verts: (0..=CORNERS).map(corner).collect(),
+        faces: vec![(0..=CORNERS).collect()],
         mats: vec![0],
         smooth: false,
     };

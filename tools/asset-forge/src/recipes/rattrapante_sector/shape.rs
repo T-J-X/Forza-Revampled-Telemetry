@@ -469,34 +469,30 @@ pub struct Roof {
     pub width: f32,
     /// Height of the walls, and of the ridge.
     pub height: [f32; 2],
-    /// How far the ridge stops short of either end.
-    pub hip: f32,
 }
 
-/// The mesh of a [`Roof`], flat shaded. Slots: 0 the two long facets, 1 the hips, 2 the walls and
-/// the underside.
+/// The mesh of a [`Roof`], flat shaded, its ends cut square. Slots: 0 the two long facets, 2 the walls
+/// and the underside.
 pub fn roof_bar(b: Roof) -> Mesh {
     let ([r0, r1], hw, [wall, h]) = (b.r, 0.5 * b.width, b.height);
     let ring = |z: f32| [[-hw, -r0, z], [hw, -r0, z], [hw, -r1, z], [-hw, -r1, z]];
     let mut verts = Vec::with_capacity(10);
     verts.extend(ring(0.0));
     verts.extend(ring(wall));
-    verts.extend([[0.0, -(r0 + b.hip), h], [0.0, -(r1 - b.hip), h]]);
-    let faces: [&[u32]; 9] = [
+    verts.extend([[0.0, -r0, h], [0.0, -r1, h]]);
+    let faces: [&[u32]; 7] = [
         &[4, 8, 9, 7],
         &[5, 6, 9, 8],
-        &[4, 5, 8],
-        &[7, 9, 6],
-        &[0, 1, 5, 4],
+        &[0, 1, 5, 8, 4],
         &[1, 2, 6, 5],
-        &[2, 3, 7, 6],
+        &[2, 3, 7, 9, 6],
         &[3, 0, 4, 7],
         &[3, 2, 1, 0],
     ];
     Mesh {
         verts,
         faces: faces.iter().map(|f| f.to_vec()).collect(),
-        mats: vec![0, 0, 1, 1, 2, 2, 2, 2, 2],
+        mats: vec![0, 0, 2, 2, 2, 2, 2],
         smooth: false,
     }
 }
@@ -562,6 +558,56 @@ pub fn arched(m: &Mesh, r: [f32; 2], pieces: u32, rise: f32) -> Mesh {
             }
         }
         out.verts.extend(own.iter().map(|p| [p[0], p[1], p[2] + bend(p[1])]));
+    }
+    out
+}
+
+/// What of a convex part along −y lies under a plane that passes `at` (radius, height) and falls by
+/// `fall` px for each px towards the pivot: where the plane cut it, it has one flat facet of slot
+/// `mat`.
+pub fn bevelled_end(m: &Mesh, at: [f32; 2], fall: f32, mat: u8) -> Mesh {
+    let over = |p: [f32; 3]| p[2] - at[1] + fall * (at[0] + p[1]);
+    let mut out = Mesh {
+        verts: m.verts.clone(),
+        smooth: m.smooth,
+        ..Mesh::default()
+    };
+    // One new corner on every edge that is cut; the faces of a flat share it, as they share the rest.
+    let mut made: HashMap<(u32, u32), u32> = HashMap::new();
+    let mut rim: Vec<[f32; 3]> = Vec::new();
+    for (f, &slot) in m.faces.iter().zip(&m.mats) {
+        let mut kept = Vec::with_capacity(f.len() + 1);
+        for (i, &a) in f.iter().enumerate() {
+            let b = f[(i + 1) % f.len()];
+            let (p, q) = (m.verts[a as usize], m.verts[b as usize]);
+            let (u, v) = (over(p), over(q));
+            if u <= 0.0 {
+                kept.push(a);
+            }
+            if (u <= 0.0) != (v <= 0.0) {
+                let corner = *made.entry((a.min(b), a.max(b))).or_insert_with(|| {
+                    let t = u / (u - v);
+                    out.verts.push([0, 1, 2].map(|k| p[k] + (q[k] - p[k]) * t));
+                    out.verts.len() as u32 - 1
+                });
+                kept.push(corner);
+                rim.push(out.verts[corner as usize]);
+            }
+        }
+        if kept.len() >= 3 {
+            out.faces.push(kept);
+            out.mats.push(slot);
+        }
+    }
+    let mid = [0, 1].map(|k| rim.iter().map(|p| p[k]).sum::<f32>() / rim.len().max(1) as f32);
+    let round = |p: &[f32; 3]| (mid[1] - p[1]).atan2(p[0] - mid[0]);
+    rim.sort_by(|p, q| round(p).total_cmp(&round(q)));
+    rim.dedup_by(|p, q| (0..2).all(|k| (p[k] - q[k]).abs() < 1e-3));
+    if rim.len() >= 3 {
+        let first = out.verts.len() as u32;
+        out.faces.push((first..first + rim.len() as u32).collect());
+        out.mats.push(mat);
+        out.verts.extend(rim);
     }
     out
 }
@@ -692,11 +738,10 @@ pub mod tests {
             r: [790.0, 822.0],
             width: 14.0,
             height: [3.0, 6.8],
-            hip: 5.9,
         });
         check(&r);
         assert!((size(&r, 0) - 7.0).abs() < 1e-4 && (size(&r, 2) - 6.8).abs() < 1e-4);
-        // No face of a roof lies level, and its ridge ends inside its hips.
+        // No facet of a roof lies level, and its ridge runs from end to end.
         for (f, slot) in r.faces.iter().zip(&r.mats).filter(|(_, &s)| s < 2) {
             let z = f.iter().map(|&i| r.verts[i as usize][2]);
             assert!(
@@ -704,7 +749,40 @@ pub mod tests {
                 "{slot}"
             );
         }
-        assert!(r.verts[8][1] < -790.0 - 5.0 && r.verts[9][1] > -822.0 + 5.0);
+        assert_eq!([r.verts[8][1], r.verts[9][1]], [-790.0, -822.0]);
+    }
+
+    /// The area of the facets (slots 0 and 1), seen from above.
+    fn top(m: &Mesh) -> f32 {
+        let up = m.faces.iter().zip(&m.mats).filter(|(_, &s)| s < 2);
+        up.map(|(f, _)| area(m, f).abs()).sum()
+    }
+
+    #[test]
+    fn a_bevelled_end_is_one_flat_facet() {
+        let roof = roof_bar(Roof {
+            r: [794.0, 822.0],
+            width: 14.0,
+            height: [3.0, 6.8],
+        });
+        let bent = arched(&roof, [794.0, 822.0], 16, 1.2);
+        let cut = bevelled_end(&bent, [799.0, 6.3], 0.65, 1);
+        check(&cut);
+        let facets: Vec<_> = cut.faces.iter().zip(&cut.mats).filter(|(_, &s)| s == 1).collect();
+        assert_eq!(facets.len(), 1);
+        let facet = facets[0].0;
+        let size = area(&cut, facet);
+        assert!((15.0..35.0).contains(&size), "{size}");
+        for &i in facet {
+            let [_, y, z] = cut.verts[i as usize];
+            assert!((z - 6.3 + 0.65 * (799.0 + y)).abs() < 1e-3, "{y} {z}");
+            assert!((-799.2..=-794.0 + 1e-3).contains(&y), "{y}");
+        }
+        // Seen from above, the facet only takes the place of the ends of the two flats.
+        assert!((top(&cut) - top(&bent)).abs() < 0.05, "{} {}", top(&cut), top(&bent));
+        // A plane that passes over the part leaves it as it was.
+        let whole = bevelled_end(&bent, [799.0, 99.0], 0.0, 1);
+        assert_eq!((whole.faces, whole.verts), (bent.faces, bent.verts));
     }
 
     #[test]
@@ -713,14 +791,9 @@ pub mod tests {
             r: [790.0, 822.0],
             width: 14.0,
             height: [3.0, 6.8],
-            hip: 5.9,
         });
         let bent = arched(&roof, [790.0, 822.0], 16, 1.2);
         check(&bent);
-        let top = |m: &Mesh| -> f32 {
-            let up = m.faces.iter().zip(&m.mats).filter(|(_, &s)| s < 2);
-            up.map(|(f, _)| area(m, f).abs()).sum()
-        };
         assert!((top(&bent) - top(&roof)).abs() < 0.05, "{} {}", top(&bent), top(&roof));
         // Highest half way, 1.2 px lower at both ends: the ridge no longer lies level.
         let ridge = |y: f32| {

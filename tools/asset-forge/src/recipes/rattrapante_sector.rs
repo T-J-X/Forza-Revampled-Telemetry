@@ -83,7 +83,8 @@ const HEADROOM: f32 = 2.0;
 /// How strong a lamp burns: just under white in a master.
 const LAMP: f32 = 7.0;
 
-/// One view's geometry, in 4K px (board v3 `VIEWS`).
+/// One view's geometry, in 4K px: board v3's, with 10 px of air between baton, numeral, lens and gear
+/// (board v4).
 #[derive(Debug, Clone, Copy)]
 struct View {
     /// File-name tag.
@@ -118,9 +119,9 @@ const COCKPIT: View = View {
     piv: mech::PIVOT,
     rail: [878.0, 22.0],
     track: [826.0, 852.0],
-    baton: [790.0, 822.0, 14.0],
+    baton: [794.0, 822.0, 14.0],
     double: [9.0, 7.0],
-    lens: [500.0, 740.0, 13.0],
+    lens: [500.0, 730.0, 13.0],
     tip: 842.0,
     root: 380.0,
     count: [-455.0, 170.0],
@@ -134,9 +135,9 @@ const HOOD: View = View {
     piv: 644.0,
     rail: [844.0, 20.0],
     track: [796.0, 820.0],
-    baton: [762.0, 792.0, 12.0],
+    baton: [766.0, 792.0, 12.0],
     double: [8.0, 6.0],
-    lens: [516.0, 712.0, 13.0],
+    lens: [510.0, 702.0, 13.0],
     tip: 812.0,
     root: 444.0,
     count: [-385.0, 112.0],
@@ -149,7 +150,8 @@ fn studio(span: f32, key: f32, aim: [f32; 2]) -> Rig {
     // colour. A baton or a hand at `a` degrees turns its left facet to `a` - 45 from the key and its
     // right one to `a` + 135. So the fan's bright facets look at 260 to 335 degrees, where three
     // narrow strips stand (`ring3` to `ring5`), and the others at 80 to 155, where one long weak
-    // one does (`ring1`). `ring_key` and `ring0` light the top of the rail and draw the fan of
+    // one does (`ring1`). The small facet at a baton's inner end looks at `a` + 225, into the low
+    // `ring2`. `ring_key` and `ring0` light the top of the rail and draw the fan of
     // light on the turned wheel. The `sheet` is the flats' light, the `sheen` the track's.
     type Lamp = (&'static str, f32, f32, f32, [f32; 2], f32, [f32; 3]);
     const LAMPS: [Lamp; 10] = [
@@ -157,7 +159,7 @@ fn studio(span: f32, key: f32, aim: [f32; 2]) -> Rig {
         ("ring_key", 5.0, 32.0, 1.7, [1.0, 0.42], 0.75, [1.0, 0.98, 0.94]),
         ("ring0", 45.0, 32.0, 1.7, [0.8, 0.16], 0.11, [1.0, 0.98, 0.95]),
         ("ring1", 118.0, 31.0, 1.7, [1.7, 0.14], 0.09, [0.92, 0.96, 1.0]),
-        ("ring2", 207.0, 31.0, 1.7, [1.1, 0.14], 0.08, [0.86, 0.93, 1.0]),
+        ("ring2", 212.0, 25.0, 1.7, [1.5, 0.20], 0.15, [0.95, 0.975, 1.0]),
         ("ring3", 263.0, 30.5, 1.7, [0.417, 0.28], 0.17, [1.0, 0.985, 0.96]),
         ("ring4", 304.0, 30.5, 1.7, [0.478, 0.28], 0.19, [1.0, 0.985, 0.96]),
         ("ring5", 334.0, 30.5, 1.7, [0.297, 0.28], 0.08, [1.0, 0.985, 0.96]),
@@ -1102,8 +1104,9 @@ mod tests {
                 assert_eq!(rigs.len(), keys.len());
                 for (r, key) in rigs.iter().zip(keys) {
                     assert!((r.lights[0].az - key).abs() < 1e-3);
-                    // The sheet and the ring keep their places round the key.
-                    assert!((r.lights[2].az - key - 78.0).abs() < 1e-3);
+                    // The strips keep their places round the key.
+                    let strip = r.lights.iter().find(|l| l.name == "ring1").expect("a strip");
+                    assert!((strip.az - key - 118.0).abs() < 1e-3);
                     assert!((r.target[0] + origin[0]).abs() < 1e-3);
                     assert!((r.target[1] + origin[1] + 40.0).abs() < 1e-3);
                 }
