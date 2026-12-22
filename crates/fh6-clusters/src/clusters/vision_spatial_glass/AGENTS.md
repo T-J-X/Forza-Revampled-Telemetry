@@ -30,13 +30,14 @@ What those years tell you here (y is down from the anchor, in 4K px; the renders
 - **A car leans out of the corner.** The sky tilts the way an aircraft banks, the puck's line the way a car rolls. In the drift state, a left-hander at 0.96 g, the horizon stands 3.9 degrees clockwise and the puck's line about 8 degrees anticlockwise. Turn the sky round and give both one angle. [`draw_sky`, `draw_puck`; `04_drift_braking.png`]
 - **An ornament overlaps by an angle.** A visionOS point is an angle: [60 points are about 2.5 degrees](https://developer.apple.com/videos/play/wwdc2025/303/), so the [20 points](https://developer.apple.com/videos/play/wwdc2023/10076/) of a bottom ornament are 34 px on this panel at 0.75 m. The puck's 34 px are right. Do not cut them to the 11 px of RESEARCH.md 10.1, and do not melt the puck into the pane: run its black core out to its rim, so that it hides the pane's edge and the rings. [F20]
 - **A thin line gets brighter by getting wider.** Ring 15 is 6 px wide: at 960 x 540 its 0.201 falls to about 0.14, under the 0.158 of ring 14. A 12 px line keeps its level there. The shift colour is 0.291 on the pods, so the tunnel has to come down to 0.145 for ring 15 to be twice as bright. Its glow falls inwards, like light behind a lip: it stands 5 px from the envelope's edge, and the kit's bloom reaches 160 px. [`BLOOM_REACH`; `03_redline_strobe.png`]
-- **A straight side mirrors one point.** The kit looks at every pane from infinity ("The viewer is orthographic", [optics.md](../../../../../docs/specs/optics.md)), so all of a straight side reflects the same spot of the studio: the pane's top and left are 0.094 from corner to corner, its right and bottom 0.18. No new studio can change that. Draw the sides with a bow of 18 px, corners in: with a lower horizon ring one end of the top side is then 4.5 times the other. Lead · Design decides on sheet D. [`01_idle.png`; the ratio is computed from `RING_BASE` and its lobes]
+- **A straight side mirrors one point.** The kit looks at every pane from infinity ("The viewer is orthographic", [optics.md](../../../../../docs/specs/optics.md)), so all of a straight side reflects the same spot of the studio: the pane's top and left are 0.094 from corner to corner, its right and bottom 0.18. No new studio can change that. Draw the sides with a bow, corners in: at 18 px and with a lower horizon ring one end of the top side is then 4.5 times the other. Both have their yes; Lead · Design chooses the pane by eye on sheet D (TASK.md, item 1). [`01_idle.png`; the ratio is computed from `RING_BASE` and its lobes]
 
 You send it back when:
 
 - a ring can be followed through the pane's flat middle or through the puck;
 - the stills at -1 g and +1 g, laid over each other, show two layers or two rings that moved by the same amount;
 - a side of the pane has one brightness from corner to corner: the rim of the glass dome in film still 06 falls to a quarter between its side and its top;
+- the bow of the pane's sides is seen as a bulge;
 - a soft disc of light stands behind the gear: clear glass has nothing in it that could scatter light.
 
 ## Settled decisions

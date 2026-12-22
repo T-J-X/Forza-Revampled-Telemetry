@@ -18,10 +18,12 @@ use crate::painter::Painter;
 use crate::palette::Palette;
 use crate::text::{FontId, Fonts};
 use crate::tokens::Tokens;
+use fh6_core::binnacle::DashFace;
 use fh6_core::config::{SafeZone, SHIFT_POINT_MAX, SHIFT_POINT_MIN};
-use fh6_core::fit::{clamp_anchor, FitView, ViewPlacement};
+use fh6_core::fit::{clamp_anchor, FitView, ViewPlacement, COCKPIT_ANCHOR};
 use fh6_core::shift_learn::LIMITER_ONLY_PCT;
 pub use fh6_core::shift_learn::{CarRevs, ShiftSource};
+use fh6_core::stencil::ref_to_target;
 use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData};
 
 /// Reference height of the authoring space (4K).
@@ -80,6 +82,9 @@ pub struct Layout {
     pub safe: Rect,
     /// Target size in pixels.
     pub target: (u32, u32),
+    /// The dash draws its compact layout: the car's opening is too small to read its full one in
+    /// (`docs/design/SCRIM_FIT.md` §2c). Only ever set for a dash whose binnacle row names one.
+    pub compact: bool,
 }
 
 impl Layout {
@@ -122,7 +127,66 @@ impl Layout {
                 vec2(w - safe.side_px, h - safe.bottom_px),
             ),
             target,
+            compact: false,
         }
+    }
+
+    /// This cockpit layout with the dash set into the car's own binnacle
+    /// ([`DashFace::in_binnacle`]). `None` where it keeps its own placement: another view, a car
+    /// with no fit, or a binnacle too small for the dash's figures.
+    ///
+    /// The driver's anchor, height and scale still move and size it from there (the scale about
+    /// the middle of the dash). What has to stay in the safe zone is what the dash lights, which
+    /// is smaller than the view's envelope.
+    #[must_use]
+    pub fn in_binnacle(&self, config: &AppConfig, face: &DashFace) -> Option<Self> {
+        if self.view != View::Cockpit {
+            return None;
+        }
+        let (k, dx) = ref_to_target(self.target);
+        let at = face.in_binnacle(config, self.safe.max.y / k)?;
+        let place = ViewPlacement::from_config(config, FitView::Cockpit);
+        let scale = at.scale * place.scale;
+        let (x0, y0, x1, y1) = face.marks;
+        let shrink = at.scale - scale;
+        let anchor = (
+            at.anchor.0 + 0.5 * (x0 + x1) * shrink + place.anchor.0 - COCKPIT_ANCHOR.0,
+            at.anchor.1 + 0.5 * (y0 + y1) * shrink + place.anchor.1 - COCKPIT_ANCHOR.1,
+        );
+        let (w, h) = (self.target.0.max(1) as f32, self.target.1.max(1) as f32);
+        let (ax, ay) = clamp_anchor(
+            (anchor.0 * k + dx, anchor.1 * k),
+            face.marks,
+            scale * k,
+            self.height_offset,
+            (w, h),
+            SafeZone {
+                side_px: self.safe.min.x,
+                top_px: self.safe.min.y,
+                bottom_px: h - self.safe.max.y,
+            },
+        );
+        Some(Self {
+            anchor: vec2(ax, ay),
+            scale: scale * k,
+            ..*self
+        })
+    }
+
+    /// The least plate that holds `face` drawn through this layout, with `carbon` px of it
+    /// showing all round: `(x0, y0, x1, y1)` in 4K reference px, for `ScrimFit::holding`.
+    #[must_use]
+    pub fn plate_box(&self, face: &DashFace, carbon: f32) -> (f32, f32, f32, f32) {
+        let (k, dx) = ref_to_target(self.target);
+        let (x0, y0, x1, y1) = face.marks;
+        let (lo, hi) = (self.to_target(vec2(x0, y0)), self.to_target(vec2(x1, y1)));
+        let edge = face.clear_px() + carbon;
+        (
+            (lo.x - dx) / k - edge,
+            lo.y / k - edge,
+            (hi.x - dx) / k + edge,
+            hi.y / k + edge,
+        )
     }
 
     /// A layout centred at `anchor` (target px) with `scale` px per local unit (tests, tools).
@@ -138,6 +202,7 @@ impl Layout {
             envelope: Rect::from_xywh(-720.0, -320.0, 1440.0, 560.0),
             safe: Rect::from_points(vec2(160.0 * k, 0.0), vec2(target.0 as f32 - 160.0 * k, h - 40.0 * k)),
             target,
+            compact: false,
         }
     }
 
@@ -854,6 +919,7 @@ pub fn find_entry(table: &'static [ClusterEntry], theme: ClusterTheme) -> Option
 #[cfg(test)]
 mod tests {
     use super::*;
+    use fh6_core::binnacle::CARBON_PX;
 
     #[test]
     fn layout_from_config_scales_from_4k() {
@@ -866,6 +932,112 @@ mod tests {
         assert!((l1.scale * 2.0 - l4.scale).abs() < 1e-5);
         let p = l4.to_target(Vec2::ZERO);
         assert!((p - l4.anchor).length() < 1e-3);
+    }
+
+    /// Liquid Glass's bounds.
+    const FACE: DashFace = DashFace {
+        marks: (-696.0, -364.0, 697.0, 226.0),
+        least_scale: 0.52,
+        own_case: false,
+    };
+
+    /// A car whose fit has a 1265 x 388 opening (a Subaru Legacy's).
+    fn fitted() -> AppConfig {
+        let body = fh6_core::GaugeShape::round_rect(1290.0, 1577.0, 2550.0, 1965.0, 4.0);
+        AppConfig {
+            oem_gauge_shapes: fh6_core::Stencil::from_shapes(&[body]),
+            ..AppConfig::default()
+        }
+    }
+
+    /// The dash's marks on a 4K screen, in px, from a layout on any 16:9 target.
+    fn marks_4k(l: &Layout) -> Rect {
+        let up = 2160.0 / l.target.1 as f32;
+        let (x0, y0, x1, y1) = FACE.marks;
+        let r = l.transform().apply_rect(&Rect::from_points(vec2(x0, y0), vec2(x1, y1)));
+        Rect::from_points(r.min * up, r.max * up)
+    }
+
+    #[test]
+    fn a_fitted_car_takes_the_dash_into_its_binnacle_on_any_screen() {
+        let t = Tokens::default();
+        let cfg = fitted();
+        for target in [(3840, 2160), (1920, 1080), (2560, 1440)] {
+            let own = Layout::from_config(&cfg, &t, View::Cockpit, target);
+            let l = own.in_binnacle(&cfg, &FACE).expect("room for the dash");
+            let m = marks_4k(&l);
+            // The opening's 1260 px less 12 of glass and 20 of carbon a side, on the screen's
+            // centre line, with the same carbon over it.
+            assert!((m.width() - 1196.0).abs() < 0.1, "{target:?}: {m:?}");
+            assert!((m.center().x - 1920.0).abs() < 0.1, "{target:?}: {m:?}");
+            assert!((m.min.y - (1577.0 + 32.0)).abs() < 0.1, "{target:?}: {m:?}");
+            let (x0, y0, x1, y1) = l.plate_box(&FACE, CARBON_PX);
+            for (got, want) in [(x0, 1290.0), (y0, 1577.0), (x1, 2550.0), (y1, m.max.y + 32.0)] {
+                assert!((got - want).abs() < 0.1, "{target:?}: {got}, not {want}");
+            }
+            assert_eq!(l.envelope, own.envelope, "the dash's own space does not change");
+        }
+        // An ultrawide keeps the binnacle on its centre line, as the plate does.
+        let wide = Layout::from_config(&cfg, &t, View::Cockpit, (5120, 2160));
+        let wide = wide.in_binnacle(&cfg, &FACE).expect("room for the dash");
+        let m = marks_4k(&wide);
+        assert!((m.center().x - 2560.0).abs() < 0.1, "{m:?}");
+        let (x0, _, x1, _) = wide.plate_box(&FACE, CARBON_PX);
+        assert!((0.5 * (x0 + x1) - 1920.0).abs() < 0.1, "{x0} to {x1}");
+    }
+
+    #[test]
+    fn the_drivers_own_rows_still_move_and_size_a_dash_in_the_binnacle() {
+        let t = Tokens::default();
+        let at = |cfg: &AppConfig| {
+            let own = Layout::from_config(cfg, &t, View::Cockpit, (3840, 2160));
+            marks_4k(&own.in_binnacle(cfg, &FACE).expect("room for the dash"))
+        };
+        let rest = at(&fitted());
+        let moved = at(&AppConfig {
+            cockpit_anchor_x: 1950,
+            cockpit_anchor_y: 1825,
+            ..fitted()
+        });
+        assert!((moved.center() - rest.center() - vec2(30.0, -10.0)).length() < 0.1);
+        let smaller = at(&AppConfig {
+            cluster_scale: 0.8,
+            ..fitted()
+        });
+        assert!((smaller.width() / rest.width() - 0.8).abs() < 1e-3);
+        assert!(
+            (smaller.center() - rest.center()).length() < 0.1,
+            "it shrinks about its middle"
+        );
+        let raised = at(&AppConfig {
+            cockpit_height_offset_px: 100.0,
+            ..fitted()
+        });
+        assert!(raised.center().y < rest.center().y - 50.0);
+        // It never leaves the screen.
+        let low = at(&AppConfig {
+            cockpit_anchor_y: 2160,
+            ..fitted()
+        });
+        assert!(low.max.y <= 2160.0 - 40.0, "{low:?}");
+    }
+
+    #[test]
+    fn only_a_cockpit_with_a_fit_and_room_takes_the_dash_in() {
+        let t = Tokens::default();
+        let cfg = fitted();
+        for view in [View::Hood, View::Chase] {
+            let own = Layout::from_config(&cfg, &t, view, (3840, 2160));
+            assert_eq!(own.in_binnacle(&cfg, &FACE), None, "{view:?}");
+        }
+        let own = |cfg: &AppConfig| Layout::from_config(cfg, &t, View::Cockpit, (3840, 2160));
+        let bare = AppConfig::default();
+        assert_eq!(own(&bare).in_binnacle(&bare, &FACE), None, "no fit");
+        let small = AppConfig {
+            oem_gauge_shapes: fh6_core::Stencil::reference_plate(),
+            ..AppConfig::default()
+        };
+        assert_eq!(own(&small).in_binnacle(&small, &FACE), None, "a GT-R's is too small");
     }
 
     #[test]

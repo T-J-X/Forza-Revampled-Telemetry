@@ -14,7 +14,7 @@ use crate::images::Images;
 use crate::math::Rect;
 use crate::mesh::Meshes;
 use crate::paint::BlendMode;
-use crate::pool::{Pool, PoolBlock, MAX_POOLS};
+use crate::pool::{Pool, PoolBlock, MAX_POOLS, NO_POOL};
 use crate::scene::{
     DrawCmd, GpuClip, GpuPaint, Instance, Scene, MAX_CLIPS, MAX_INSTANCES, MAX_PAINTS, MAX_POINTS, MAX_SEGMENTS,
 };
@@ -2193,13 +2193,6 @@ fn make_pools(device: &wgpu::Device, upload: &wgpu::Buffer) -> (wgpu::RenderPipe
     });
     (pipeline, group)
 }
-
-/// A pool slot that holds nothing.
-const NO_POOL: Pool = Pool::Ellipse {
-    center: crate::math::Vec2::ZERO,
-    radii: crate::math::Vec2::ZERO,
-    alpha: 0.0,
-};
 
 /// The caller's target, cleared to the premultiplied black underlay (`alpha` 0 = transparent).
 fn output_attachment(view: &wgpu::TextureView, alpha: f32) -> wgpu::RenderPassColorAttachment<'_> {
