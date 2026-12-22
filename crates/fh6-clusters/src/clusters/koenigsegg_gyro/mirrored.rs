@@ -7,6 +7,7 @@
 //! picture moved to where the light stands now, and the two lights fall on one place.
 use core::f32::consts::FRAC_PI_2;
 
+use fh6_kit::math::smoothstep;
 use fh6_kit::{vec2, Cap, Color, ImageId, ImagePaint, Painter, Rect, Shape, Vec2};
 
 /// The light's swing from its rest key to the outer ones (degrees).
@@ -41,21 +42,27 @@ struct Run {
 }
 
 const TALL: [f32; 2] = [-195.0, 330.0];
-const LIP: [f32; 2] = [-178.0, 183.0];
 
-/// From left to right: the outer edge, the flank and the glass's lip; on the other side the lip, the
-/// rounded edge beside it, the flank in two steps, because its light runs slower on the inside, and the
-/// outer edge.
-const RUNS: [Run; 8] = [
+/// From left to right: the outer edge, the flank and the glass's lip; on the other side the rounded edge
+/// beside the lip, the flank in two steps, because its light runs slower on the inside, and the outer
+/// edge. The light on the right lip is so soft that it may fade over in place.
+const RUNS: [Run; 7] = [
     run(-378.8, -371.5, TALL, [81.0, -86.0]),
     run(-371.5, -342.0, TALL, [74.0, -74.0]),
-    run(-342.0, -317.0, LIP, [-85.0, 145.0]),
-    run(317.0, 333.0, LIP, [82.0, -76.0]),
-    run(333.0, 340.5, LIP, [-45.0, 41.0]),
+    run(-330.0, -321.0, [TIP.max.y, 183.0], [-145.0, 145.0]),
+    run(333.0, 340.5, [-178.0, 183.0], [-45.0, 41.0]),
     run(340.5, 350.0, TALL, [-57.0, 57.0]),
     run(350.0, 371.0, TALL, [-73.0, 73.0]),
     run(371.0, 378.8, TALL, [-86.0, 86.0]),
 ];
+
+/// The left lip's mitred end. The light stands on it only in picture 1, and it gets there last: between
+/// these two shares.
+const TIP: Rect = Rect {
+    min: vec2(-330.0, -180.0),
+    max: vec2(-321.0, -171.0),
+};
+const TIP_LIT: [f32; 2] = [0.25, 0.75];
 
 const fn run(left: f32, right: f32, y: [f32; 2], down: [f32; 2]) -> Run {
     Run {
@@ -171,6 +178,10 @@ impl Mix {
                 });
             }
         }
+        if self.pair[1] == 1 {
+            let paint = ImagePaint::new(set[1], frame).tint(tint(level * tip_lit(self.share), true));
+            p.fill(&Shape::rect(TIP), paint);
+        }
     }
 
     /// A `round` piece once more, over [`Mix::lay`]: `rect` is where its pictures lie.
@@ -211,6 +222,11 @@ impl Mix {
             }
         }
     }
+}
+
+/// How much of its light the lip's end has while the light is on its way to picture 1.
+fn tip_lit(share: f32) -> f32 {
+    smoothstep(TIP_LIT[0], TIP_LIT[1], share)
 }
 
 /// A picture at `light`, over what lies below it or added to it.
@@ -349,6 +365,22 @@ mod tests {
                 assert!((drawn[0] - far * mix.share).abs() < 1e-3, "{run:?} {swing}: {drawn:?}");
             }
         }
+    }
+
+    /// The end is dark at rest and as bright as picture 1 has it at the end, with no jump between.
+    #[test]
+    fn the_light_reaches_the_lips_end_last() {
+        assert_eq!(
+            [tip_lit(0.0), tip_lit(0.2), tip_lit(0.8), tip_lit(1.0)],
+            [0.0, 0.0, 1.0, 1.0]
+        );
+        for i in 0..100 {
+            let step = tip_lit((i + 1) as f32 * 0.01) - tip_lit(i as f32 * 0.01);
+            assert!((0.0..0.04).contains(&step), "{i}: {step}");
+        }
+        assert!(RUNS
+            .iter()
+            .any(|run| run.x == [TIP.min.x, TIP.max.x] && run.y[0] == TIP.max.y));
     }
 
     /// A moved picture must not carry a corner of the frame into its straight side.
