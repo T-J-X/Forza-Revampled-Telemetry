@@ -17,6 +17,8 @@ Two round dials in turned aluminium seats, with a wide band of light in each sca
 | `light.rs` | every colour and light level, read off the board |
 | `motion.rs` | everything that moves, as plain numbers |
 | `hardware.rs` | the rendered plates and their drawn stand-ins |
+| `edge.rs` | which share of the light stays where along the cut edges of the pane and the island |
+| `tiles.rs` | how the ring-shaped pictures are cut into pieces that hug the ring, so that the graphics card computes no empty corners |
 | `draw.rs` | the drawing, back to front |
 
 Also its documents here; `assets/clusters/carplay_island/` with its `ASSETS.md`; `tools/asset-forge/src/recipes/carplay_island.rs` with `carplay_island/dial.rs` and `car.rs`; `tests/golden/images/CarplayIsland_*.png`; and its row in `docs/TELEMETRY_USAGE_MATRIX.md`. Everything else (catalog, registry, theme enum, `common/`, the golden harness, the tools) is shared: ask the coordinator in your handover.
