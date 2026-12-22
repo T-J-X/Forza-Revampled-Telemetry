@@ -164,6 +164,9 @@ pub const WET_SETTLE_FRAMES: u32 = 720;
 
 const G: f32 = 9.80665;
 const MPH_TO_MS: f32 = 1.0 / 2.236_936_3;
+/// `DrivetrainType` of the review car (0 front, 1 rear, 2 all wheels): the previews name it a
+/// Porsche 911 GT3, which is rear-driven, so a dash that names the driven wheels prints RWD.
+const REVIEW_DRIVETRAIN: i32 = 1;
 
 impl ReviewState {
     /// The telemetry packet for this state.
@@ -188,6 +191,7 @@ impl ReviewState {
             accel: (self.throttle * 255.0).round() as u8,
             brake: (self.brake * 255.0).round() as u8,
             car_ordinal: 0,
+            drivetrain_type: REVIEW_DRIVETRAIN,
             ..Default::default()
         }
     }
@@ -284,8 +288,8 @@ fn race_fields(mut t: FH6TelemetryData, race: &RaceState, lap: u16, x: f32, time
         t.tire_combined_slip_rr,
     ] = race.combined_slip;
     t.race_position = race.position;
-    // A rear-driven race car, as a DDU is fitted to, so rear wheelspin drives the TC column.
-    t.drivetrain_type = 1;
+    // Rear-driven, as the review car is, so rear wheelspin drives the TC column.
+    t.drivetrain_type = REVIEW_DRIVETRAIN;
     if race.grid {
         t.fuel = RACE_FUEL_LAP2 + RACE_FUEL_PER_LAP * 2.0;
         return t;
@@ -399,6 +403,7 @@ pub fn sequence_frame(i: u32) -> FH6TelemetryData {
         gear,
         accel: (throttle * 255.0).round() as u8,
         car_ordinal: 0,
+        drivetrain_type: REVIEW_DRIVETRAIN,
         ..Default::default()
     }
 }
@@ -1084,6 +1089,15 @@ mod tests {
             .iter()
             .all(|p| p.end - p.start >= 21 && p.end <= REVS_BOUNCE_FRAMES));
         assert!(REVS_BOUNCE_PHASES.windows(2).all(|w| w[0].end <= w[1].start));
+    }
+
+    #[test]
+    fn the_review_car_is_rear_driven_on_every_page() {
+        for (state, race) in STATES.iter().zip(&RACE_STATES) {
+            assert_eq!(state.telemetry().drivetrain_type, REVIEW_DRIVETRAIN);
+            assert_eq!(state.race_telemetry(race).drivetrain_type, REVIEW_DRIVETRAIN);
+        }
+        assert!((0..SEQUENCE_FRAMES).all(|i| sequence_frame(i).drivetrain_type == REVIEW_DRIVETRAIN));
     }
 
     #[test]
