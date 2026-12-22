@@ -102,9 +102,13 @@ Run 51091873040 is GitHub's green check on 2d5cad5d (lint, test-dashes, test-res
 
 **E. Quality bar and reuse**
 
-41. No, for the order: the benchmark notes and KPR1 to KPR5 were written down after the board (`RESEARCH.md` section 12). Every line there is yes. KPR6 to KPR9 are open.
+41. No, for the order: the benchmark notes and KPR1 to KPR5 were written down after the board (`RESEARCH.md` section 12). Every line there is yes, and these are the closing ones:
+    - KPR6 yes. Each part has its plain shape for a missing picture (`dashes_build_and_draw_without_assets`), and `dash_gates` is green on GitHub.
+    - KPR7 no, for one point: the pre-build's `instrument_ring_540` (three files, 0.3 MB) is not used, because the car has no round ring. It is the pre-build thread's kit, no code loads it, and it stays in its folder as with the dashes before this one. Everything else in the recipe and the module is in use; clippy finds no dead code.
+    - KPR8 yes. Every picture was looked at 1:1 and at x3 to x5 beside its photo (`renders\stage4b_2026-12-22\`). Two came back and were made again: the first carbon tile (our own seam pass had damaged it) and a weave whose repeat showed every 192 px.
+    - KPR9 yes. The one ComfyUI prompt names only the material (2x2 twill, 3K tows, clear epoxy), and the raw 4096 px tile was read at 1:1 by Tools · Asset check: no glyphs, no fibre pattern twice.
 42 to 44. Open.
-45. Open: no v2 master has been to Asset check yet.
+45. Open for the frame and the airbag's ring (with Tools · Asset check since 2026-12-22 19:07 UTC). PASS: the carbon tile, seed 52011 (15:13 UTC), the G-meter and the pendulum (16:57 UTC).
 
 **F. Rev-limiter law**
 
