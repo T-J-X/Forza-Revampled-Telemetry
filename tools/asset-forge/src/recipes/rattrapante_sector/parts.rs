@@ -299,17 +299,20 @@ pub fn baton(v: &View) -> Part {
     part("baton", 1.0, gold_bar([r0, r1], width, 3.0), rose())
 }
 
+/// How deep the double baton's lume is, from its outer end: 0.3 of the bar, as on reference 06.
+const LUME_DEPTH: f32 = 9.0;
+
 /// The double baton at 12 o'clock (reference 06): two gold bars, each with a block of lume at its
-/// outer end, as deep as the bar is wide. The block is the dash's one flash, dark until the limiter.
+/// outer end. The block is the dash's one flash, dark until the limiter.
 pub fn double_baton(v: &View) -> Vec<Part> {
     let ([r0, r1, _], [width, gap]) = (v.baton, v.double);
     let r1 = r1 + 2.0;
     let mut out = Vec::new();
     for (tag, side) in [("l", -1.0_f32), ("r", 1.0)] {
         let x = side * 0.5 * (width + gap);
-        let bar = moved(gold_bar([r0, r1 - width], width, 3.6), [x, 0.0]);
+        let bar = moved(gold_bar([r0, r1 - LUME_DEPTH], width, 3.6), [x, 0.0]);
         out.push(part(&format!("double_{tag}"), 1.0, bar, rose()));
-        let block = Outline::rrect(x, 0.5 * width - r1, width, width, 1.0, 4);
+        let block = Outline::rrect(x, 0.5 * LUME_DEPTH - r1, width, LUME_DEPTH, 1.0, 4);
         out.push(Part::extrude(
             &format!("inlay_{tag}"),
             outline(block.points),
