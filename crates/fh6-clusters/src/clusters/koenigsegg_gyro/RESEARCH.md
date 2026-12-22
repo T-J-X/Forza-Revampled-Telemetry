@@ -16,7 +16,7 @@ Build #52, catalog row 11, category Hypercar, Target `recreation`, family Classi
 | R2 | **What turns and what stays level.** "While the screen physically rotates with the steering wheel, the central zone, and the key information within it, always remains at level as the steering wheel turns." Qt: the UI "follows the steering wheel orientation in real-time and keeps its contents in alignment against the rotation". In photo 2 the frame is tilted about 30° while the rpm band and the speed are close to level. | Cited: [Qt press release via Automotive World, 2019](https://www.automotiveworld.com/news/qt-brings-digital-cockpit-to-koenigsegg-hypercars/); [Qt, built with Qt](https://www.qt.io/koenigsegg-built-with-qt). Photo 2 |
 | R3 | **Sensor.** The Drive says "the cluster uses a gyroscope to rotate the important information inversely to the wheel's movement". Qt and Koenigsegg do not name the sensor (it could equally be the steering-angle sensor). | Cited: The Drive; **unconfirmed** which sensor |
 | R4 | **Screen geometry.** 108 x 64.8 mm is exactly 5:3, diagonal 125.9 mm (4.96 in). A 5:3 panel of that size is commonly 800 x 480. | Computed: hypot(108, 64.8) = 125.95 mm; 108 / 64.8 = 1.667. The resolution is Our reading, **unconfirmed** |
-| R5 | **Bezel.** A polished bright-metal frame with "Jesko" engraved in script on its top edge, on a polished post over a gloss carbon-twill hub cylinder. | Photo 1, 2. Steel or chrome-plated, **unconfirmed** |
+| R5 | **Bezel.** A black chrome frame with a polished edge and an arched crown, "Jesko" engraved in script on the crown. Two legs run down from it behind the airbag's stepped chrome ring, whose inner field is black leather; between the legs, under the screen, an open recess shows gloss carbon twill (corrected 2026-12-22, section 11). The carbon cylinder of Photo 1 is the hub behind that ring: the driver does not see it. | Photo 1, 2, 3. Steel or chrome-plated, **unconfirmed** |
 | R6 | **The level central zone is round.** A large circle fills the screen height: an outer ring of thick rectangular segments (two rows deep on the left), inside it thin concentric lime-green arcs. The circle's diameter is about the screen height, so it can turn inside the rectangle without being cut. | Photo 1, 2. Segment count is roughly 30 to 40 per side, **unconfirmed**: step 1 counts on a sharper frame |
 | R7 | **Gear.** A large white bold "N" at 12 o'clock inside the ring, with a soft glow. | Photo 1, 2, 3 |
 | R8 | **Engine speed.** A digital "0000" with a small "rpm" unit, white bold digits on a lighter horizontal pill band across the circle's centre. Whether the segment ring also fills with rpm is not visible on a parked car (Photo 1 shows the segments grey, Photo 2 purple). | Photo 1, 2. The ring as a rev bar is Our reading, **unconfirmed** |
@@ -45,7 +45,7 @@ Build #52, catalog row 11, category Hypercar, Target `recreation`, family Classi
 |---|---|---|
 | Outer part turns with steering, a core stays level | Screen and frame turn; the round central zone stays level (R2) | **Matches** in principle |
 | Ring turns ±32° at full lock | The wheel turns ±1.45 turns, ±522° (R18, section 4) | **Invention**; ±32° is 6.1% of the real angle |
-| Ø540 carbon-and-titanium ring | A 5:3 rectangle in a polished bezel with an engraved "Jesko", over a carbon hub (R4, R5); the round thing that turns is the Alcantara rim with its 12 o'clock stripe (R16) | **Invention** in shape and material |
+| Ø540 carbon-and-titanium ring | A 5:3 rectangle in a black chrome bezel with a polished edge and an engraved "Jesko", over an open carbon recess and the airbag's chrome ring (R4, R5); the round thing that turns is the Alcantara rim with its 12 o'clock stripe (R16) | **Invention** in shape and material |
 | Gear in a fixed W reference symbol; horizon and pitch ladder | "N" at 12 in the level circle (R7); no attitude display on the car | **Invention** (aircraft) |
 | 13 chevron pods on a level shelf | No shift lights on the wheel or screen in any photo | **Invention** (the house rule needs a strip; section 7) |
 | Rev arc on the rotating ring, shift at the ring's 12 | Rev segments are inside the level circle (R6, R8); the rim's 12 o'clock stripe turns with the wheel (R16) | Arc placement is an **invention**; a turning 12 o'clock mark is **real** |
@@ -167,7 +167,7 @@ Computed (`python3`). Our reading: whether FH6 reduces steer input with speed is
 ## 8. What it needs from the 4K library
 
 **The kit made for this dash** (PREBUILD.md and `kits.rs` on `origin/claude/project-thread-ib67x9`, manifest in `assets/clusters/koenigsegg_gyro/prebuild/manifest.json`):
-- `carbon_twill_12` (Blender swatch, 4096²): the gloss carbon of the hub post and lower rim (R5, R16).
+- `carbon_twill_12` (Blender swatch, 4096²): the gloss carbon of the lower rim (R16). The recess under the screen (R5) has its own finer weave, tows of 8 px, made for this dash.
 - `brushed_titanium` (Blender swatch, 4096²): no real counterpart on the wheel; keep for the G-meter case side.
 - `instrument_ring_540` (Blender sprite, 556 px, three light keys): the brief's ring. The real turning part is a 5:3 bezel and an Alcantara rim, so this ring only survives if the board keeps a round frame (section 9).
 
@@ -188,6 +188,43 @@ LIBRARY GAP: an engraved-line normal strip, 2048 × 64, for the polished bezel's
 7. **Fonts.** Michroma or another square extended face for digits, against the brief's Saira and B612; the swappable font still applies.
 8. **Colour.** Real lime and violet or grey; the family's orange `primary` matches the orange G-meter (Top Gear). Lime goes to `accent` so palettes still recolour it.
 9. **Siblings.** ValkyrieLmp1 is a carbon yoke with a blue round rev counter and ten LEDs; PaganiHorologerie two dials in a tonneau; BugattiTourbillon a skeleton movement; T50Floodlit one floodlit dial. This dash is the only one whose frame turns with the wheel, the only 5:3 window, and the only one with a pendulum: keep all three.
+
+## 11. What the build thread measured (2026-12-16 to 2026-12-22)
+
+Measured on photos 1, 2, 3 and 13 at 4x or more, squared up so that the screen is 5:3. Lengths are in board px: 1 mm on the car is 5.93 px, and the screen is 640 × 384. This is what board v5 follows.
+
+| Part | Measured on the car | Photo |
+|---|---|---|
+| Frame, from outside in | Polished edge 5 to 7 px along the crown and both flanks; crown face 57 px tall, almost black, with the script; flanks 41 px, their outer half taking one broad, very bright reflection that starts in a point a fifth of the way down; polished chamfer 10 to 14 px round the glass, mostly dark, with thin bright lines and bright corners; a black bar under the screen | 3 |
+| Below the screen | Open recess with gloss twill, strong light and dark tows, legs on both sides, then the airbag's ring | 3 |
+| Airbag ring | About 48 px wide: dark outer steps with thin bright lines, one broad polished band that mirrors a window, a dark line, a light satin band, then black leather | 2, 3 |
+| Level circle | 60 % of the screen's width, as computed in 1.1; ring of cells about 9° each, a trapezoid tile for the gear at 12 and one for the speed at the foot | 1, 2, 3 |
+| Band | A pill with pointed ends across the whole circle, one arrow inside each end; pointers on the frame's side meet it from outside | 2, 3 |
+| Lower quarters | Two rows of cells, the inner row half as wide; POWER (kW) and BOOST (bar) set letter by letter on the curve inside them | 1, 2 |
+| Corner gauges | Six cells each on a curve round the circle, an icon in a lime ring, numerals at both ends | 1, 2, 3 |
+| Digits | Width 0.81 of the cap height, stems 0.27, counters 0.28 × 0.5. Russo One is the closest open face; Michroma only fits the wordmark and the crown | 1, 3 |
+| G-meter | Broad near-white polished ring with dark patches, white-silver scale ring with black marks, bright lime satin face, a flat polished bar across the full diameter, a thin black needle with arrowheads at right angles to it, black housing | 2, 13 |
+| Colours | Violet cells, lime lines and numerals, near-white digits on blue-black (photos 2 and 3); photo 1 is the same screen in another light | 1, 2, 3 |
+
+R9 is settled as far as photos can: the arrows sit where turn signals would, and photo 3 shows both lit with the lamp tell-tales in the dome. R12's fourth gauge stays unknown. R13 is settled for the scales, which turn with the frame; the icons were not seen level in any photo.
+
+**Housing in the wheel delete.** The dash is for the cockpit without a steering wheel. The real display is part of the wheel, so with the wheel gone nothing in the car holds it, and the game's own instruments are covered by the scrim. The dash therefore brings its own housing: the frame with its legs, the carbon recess and the top of the airbag's ring, cut level at the foot of the envelope and faded to black over the last 27 px, so nothing floats. The G-meter keeps its own arm beside the frame.
+
+**Departures from the car, all on the approved board.**
+
+1. The frame turns by a tenth of the steering angle and at most 4° (the car: the full wheel angle). A frame that turns freely fits only at 480 × 288 (4.2). The level part stays level, as on the car.
+2. The turn-signal arrows are the shift arrows. They fill over the last 8 % before the shift point, stand solid at it, and their heads strobe on the limiter. The game sends no turn signals.
+3. A lime chevron pair lights in the dome at the shift point, where the car shows its lamp tell-tales.
+4. The rev cells fill from the band up to the gear on both sides. No photo shows the ring with the engine running.
+5. The corner gauges show throttle, brake, lateral G and longitudinal G. The game sends no coolant, oil or fuel-pressure figures.
+6. The wordmark's panel shows the driven car's own brand, and the crown carries the driver's name, left blank when the panel already shows it.
+7. The speed follows the unit setting: mph on this PC, km/h on the car's photos. Power and boost follow it too.
+8. The trip pair shows the distance since the drive began (left) and since the last standstill (right), in miles or kilometres.
+9. The G-meter stands left of the frame, not on top of the dashboard, and is smaller against the screen than on the car. Its bar hangs along the felt force.
+10. The still print is at 0.45 of full light, with the Face light setting for less (0.30, 0.195). On the car it is as bright as the digits.
+11. Tight binnacles get a compact layout: the display's own face without the frame, the G-meter, the scales and the trip pair.
+
+**Gaps (not verified).** The pendulum's real spring and damping (the dash uses 0.5 s at a damping of 0.6, a guess). What the pair of three-digit numbers shows on the car. The fourth corner gauge. How the ring, POWER and BOOST move with the engine running. The bezel's metal.
 
 ## 10. Sources
 

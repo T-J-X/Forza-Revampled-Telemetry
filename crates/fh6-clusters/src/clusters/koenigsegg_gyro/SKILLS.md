@@ -21,7 +21,7 @@ The root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agen
 
 ## Reuse from the kit and common/
 
-- Pre-build kit: `carbon_twill_12` (gloss carbon of the hub post and lower rim), `brushed_titanium` (the G-meter case side), `instrument_ring_540` (only for a round frame).
+- Pre-build kit: `carbon_twill_12` (gloss carbon of the lower rim; the recess under the screen has its own weave), `brushed_titanium` (the G-meter case side), `instrument_ring_540` (only for a round frame).
 - Shared kits: `chrome_matcap` and `chrome_fresnel` (KineticLiquidMetal) for the polished bezel and hub ring; `alcantara_black` (McLarenSlimDisplay) for a rim band; the Koenigsegg dial logo; Michroma MSDF (`assets/fonts/michroma`) for square digits. `antiglare_matte_grain` is not wanted: the real cover glass is glossy.
 - `common::needle_dial` for the pendulum G-meter and any Chronocluster satellite; `common::bezel` (`bezel::over_clear` / `bezel::level_alpha`, never `bezel::on_screen`) and `housing::shown`.
 - `common::shift` (`ShiftLights`) for the strip; `common::hero_gear`, `common::speed`, `common::label` (`LogoZone` for the car's logo or the custom name).
