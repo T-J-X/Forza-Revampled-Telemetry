@@ -344,8 +344,8 @@ The whole hood strip is 1440 x 190, 82% of the 1760 width and 48% of the 400 hei
 - The corrections in the earlier sections (spring timing, projection, section 4 test values): carry them over unchanged.
 
 **Still open (and why):**
-1. The fold itself (hinge, direction, duration, overshoot): no video frames could be saved from here. A frame-by-frame pass of McLaren's film (`PUHm-rzsbsI`) is the only way; do it with a screen capture on the PC.
-2. The Comfort, Sport and Track layouts of the full display: only one lit mode is seen in the photos (orange). Do not guess; draw one look and let the palette carry the rest.
+1. **Answered on 2026-12-22, see 11.14.** The fold itself (hinge, direction, duration, overshoot): no video frames could be saved from here. A frame-by-frame pass of McLaren's film (`PUHm-rzsbsI`) is the only way; do it with a screen capture on the PC.
+2. **Track answered on 2026-12-22, see 11.14; Comfort and Sport are still open.** The Comfort, Sport and Track layouts of the full display: only one lit mode is seen in the photos (orange). Do not guess; draw one look and let the palette carry the rest.
 3. The 765LT's own display: no lit 765LT photo was found, and its press release was not readable on 2026-12-08. The 720S photos are used as the family reference.
 4. Hex values in 11.3 are by eye. Sample them from photos 09 and 05 in a pixel tool before the palette is fixed.
 5. The typeface: McLaren names none. Use Saira at a wider cut or Michroma after a type test on the board.
@@ -395,3 +395,25 @@ So the panel is nine blades on one pivot, like a hand fan. They lie stacked when
 ### 11.13 The left gauge on a car without a turbo
 
 Boost stays at 0.0 on every naturally aspirated and every electric car, the default 911 GT3 included, so the gauge would be dead on them. It shows boost once the car has shown any, and torque until then. Torque is power divided by the engine's angular speed, both already in the matrix, so no new packet field is needed.
+
+### 11.14 McLaren's film measured (2026-12-22; answers 11.7 items 1 and 2, corrects the fold of board v4.1)
+
+[The film](https://www.youtube.com/watch?v=PUHm-rzsbsI) runs 21.26 s at 1080p and 25 fps. The frames are private references on the FH6 drive (`research\references\film_1` to `film_5`, listed in `SOURCES.md`), and the fit is `research\fold\fit_fold.py`. Orchestrator · Supercar measured the same film on its own; where the two readings differ, both are given.
+
+**The fold**
+- **Direction:** the hinge is the lower edge and the top tips **towards the driver**, so the glass ends up facing down. Board v4.1 had it tip away.
+- **Time:** it starts at 13.45 to 13.55 s and lands at about 15.55 s, so 2.0 to 2.1 s. A soft start of 0.2 to 0.4 s, then a constant speed of about 42 to 50 degrees a second. The total is about 90 to 100 degrees; the fit cannot pin it closer.
+- **The two pictures:** the big one squeezes down to its lower edge and fades, gone by about 15.0 s. The strip is lit from the start, first shows as a line of light at 14.2 to 14.4 s and is half open at 14.7 s. So the gear and the speed can be read at every moment.
+- **After landing (not settled):** my fit shows the head easing back about 4 degrees over 1.3 s; the orchestrator reads that as the camera moving, with no bounce. Measure a fixed cabin point again before any settle is drawn; until then there is none.
+
+**Track mode, full display**
+- There is no ring. The rev scale is a wide band across the top whose ends hang lower than its middle: two white rails, a dark channel, ticks like clips, a white blade with an orange-brown wedge behind it, and 8 and 9 in red.
+- Above it stands the car's own shift bar: one flat bar of three equal parts, green, red and blue.
+- The gear is large with no ring round it, and the speed stands at its lower right.
+- **The mode change unrolls the ring into the band** in about 0.5 to 0.6 s: the needle and the side panels go first, the ring opens and flattens with its numerals travelling along, and the bar, the blade and the panels fade in last.
+
+**The strip at rest**
+- In order: gear, START/STOP with M, the three-part bar over a thin scale line, speed.
+- The bar is 1.52 times as wide as the distance from 1 to 9, and its height is 4.5% of its width. The blade starts under it and never touches it.
+- The scale and the numerals are white, red from about 7,700. No orange fills it; behind the blade there is only a short grey fill.
+- The lit parts show as soft streaks in the gloss ledge under the glass.

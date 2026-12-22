@@ -42,3 +42,6 @@ Cockpit, hood, slim and compact redrawn to those terms, with the fold as one mec
 
 ### 2026-12-22 · Board v4.1 on the Penpot page, sent to R0
 41 boards on page `07 · MclarenSlimDisplay` ([README.md](README.md)). Orchestrator · Scrim agreed the cockpit opening (x +/-710 from the envelope's centre) and corrected the size a fitted car gives the dash: 0.74 in the Alpine, 0.84 in the Subaru, 0.85 in the Skyline. So the live figures grew to a 24 px cap (boost and power 25), which is 17.8 px at 0.74, and the pedal bar and the tab text got brighter. Two faults found on the way and fixed: the torque figure of the default 911 GT3 stood 3 px from the limiter lamp, and an electric car had a red end on its scale although it has no shift point.
+
+### 2026-12-22 · McLaren's film measured, R0 on v4.1, v4.2 begun
+The film answers what the photos could not ([RESEARCH.md](RESEARCH.md) 11.14): the display tips towards the driver, the Track screen has a wide band and no ring, and the ring unrolls into that band. Board v4.1 had the first two wrong, so its hood, slim and fold boards are out of use. Orchestrator · Supercar's R0 (11:01 UTC, `review\R0_v4_1\R0.md`): cockpit and compact pass with five small points; hood, slim and fold wait for v4.2. The v4.2 drafts were begun the same morning and stopped at 11:15 UTC on the save-state order (weekly usage).

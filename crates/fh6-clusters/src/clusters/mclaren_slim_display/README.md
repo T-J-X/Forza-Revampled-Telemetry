@@ -2,7 +2,7 @@
 
 Catalog row 70 · `ClusterTheme::MclarenSlimDisplay` (config value `"MclarenSlimDisplay"`) · Supercar category · target `inspired` · Modern Digital 2027 family · cockpit+hood.
 
-Status: **board v4.1 in review (2026-12-22)**. `mod.rs` still draws the first build (`a9ff648f`, board v3.3), whose look is replaced by board v4.1 once the board and the plates pass; what is next stands in [TASK.md](TASK.md). Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
+Status: **board v4.1: cockpit and compact passed R0; hood, slim and fold are being redrawn as v4.2 (2026-12-22)**. `mod.rs` still draws the first build (`a9ff648f`, board v3.3), whose look is replaced by board v4.1 once the board and the plates pass; what is next stands in [TASK.md](TASK.md). Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
 
 ## Files this dash owns
 - `crates/fh6-clusters/src/clusters/mclaren_slim_display/`: `mod.rs` (the `Cluster` impl and `make`), `spec.md` (the brief), this README, `HANDOVER.md`, and any private submodules.
@@ -34,7 +34,9 @@ Page `07 · MclarenSlimDisplay` (`38e3645b-0ebb-80a7-8009-10f1217f55a6`), from y
 | real 720S beside the board | 1 | 1500 x 750 | `ae66f733-eed6-80dd-8009-229706424af7` |
 | notes: sizes, colours, packet fields, timing | 1 | 1500 wide | `ae66f733-eed6-80dd-8009-22904a6de811` |
 
-Exports, view pictures, scripts and checks are in `D:\FH6\dashes\mclaren_slim_display\boards\v4\` (`work\README.txt` says which script does what). The measurements of the real display behind it are in [RESEARCH.md](RESEARCH.md) 11.10 to 11.13.
+The hood, slim, fold and hood-view boards above are out of use: McLaren's film shows another Track screen and another fold ([RESEARCH.md](RESEARCH.md) 11.14). Nothing of v4.2 is in Penpot yet.
+
+Exports, view pictures, scripts and checks are in `D:\FH6\dashes\mclaren_slim_display\boards\v4\` (`work\README.txt` says which script does what). The measurements of the real display behind it are in [RESEARCH.md](RESEARCH.md) 11.10 to 11.14.
 
 ## Older boards (v1 to v3.3, history)
 - Round v1, direction A "Folding Binnacle" of `RESEARCH.md` §11.6: the cockpit view shows the full binnacle and the hood view the slim strip. Renders are in `D:\FH6\dashes\mclaren_slim_display\boards\v1\`:
