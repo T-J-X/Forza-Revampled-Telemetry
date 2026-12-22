@@ -67,7 +67,7 @@ A plate that would end within 60 px of the screen's bottom edge runs off it with
 | "BlackOled" | the outline in plain `#000000`, a screen that is off: no carbon, no edge light |
 | "SoftShadow" | no plate, only black that is opaque over the outline and fades out within about 90 px of it (sigma 16), at the same distance all round, the arched lip included. It goes to the kit as one pool (`Pool::Arched`) |
 
-"Dome" and "Off" are in the same row. Off, and any finish below 100% opacity, let the car's own dials show: that is the driver's choice.
+"Dome" and "Off" are in the same row. Below 100% opacity the car's display is only dimmed: every finish is then the same plain black with a soft edge (§2c, "Over a dimmed display"). Off covers nothing.
 
 **It stays on the dials**
 - The plate is stored in 4K reference pixels of the screen and drawn in the cluster's local units (`ScrimFit::to_local`), so it stays on the binnacle in the game and follows the cluster in the OSD's live view. The wheel void's pool stays below its lower edge.
@@ -101,8 +101,14 @@ In the cockpit of a car with a fit, a dash is set into the opening instead of fl
 **A dash that does not go in** (neither layout reads, or the car has no fit)
 - It keeps its own size and place, on the same stand as in the opening.
 - The plate grows round it (`ScrimFit::holding`): 24 px of plate past the dash's glass or case on every side, room for a fastener in each corner, over the car's dials as before. The lip keeps its height above the screen's bottom unless the dash comes within 30 px of it. So a plate's corners never look out from under a larger dash.
-- Only at 100% opacity with a plate finish. Through a thinner plate or the dome the driver wants to see the car's own dials, so the dash stands on nothing there, as before.
+- Only at 100% opacity with a plate finish.
 - WindshieldHud, a raised head-up dash, floats over the plate and never stands on it.
+
+**Over a dimmed display** (any finish below 100%, and the dome; TJX, 2026-12-22: "sometimes we just dim the original display or dash cluster in place of mine it might need oiled background / housing with some bevel like carbon or other material or it might flow nice without", where "oiled" is read as OLED)
+- The dash keeps its own size and place, and its ground stays under it at full strength, at every opacity: its glass, the glass round its dials, or its own case. A dash that flows well with nothing behind it says so in its row (`Row::bare_when_dimmed`); on the plate it stands on its glass all the same.
+- The cover is plain black with a soft edge (the "SoftShadow" pool): no carbon and no fasteners, whatever the finish. The dome stays the dome.
+- No numeral or hand of the car can be read beside a dash that is narrower than the car's display. So the driver's 1 to 99% runs from 90% black to all of it (`fh6_core::binnacle::dimmed`). The stencil knows the binnacle, not each dial in it, so the whole cover gets that black. On the five measured cars the best lit digit keeps at most 1.34:1 through the glance blur at 70% black, and 1.06:1 at 90%.
+- Under a head-up dash the opacity stays the driver's own: nothing stands in front of the display there.
 
 **Its own cover** (`Row::cover`, `own_cover`), drawn while Blocker style is "ClusterOwn". The finish follows the object (Lead · Design, 2026-12-15 to 12-22; TJX, 2026-12-16: "each scrim and dash fit is custom for each dash we make"):
 
