@@ -72,6 +72,23 @@ fn own_slot() -> Option<String> {
     std::env::var("GPU_LOCK_SLOT").ok().map(|slot| slot.trim().to_owned())
 }
 
+/// Refuses this PC's ComfyUI and Blender to a run that `gpu-lock` started on another lane (`light`,
+/// `build`): one of their jobs fills the card, so it needs the card's own lock file.
+pub fn require_card() -> Result<()> {
+    card_slot(own_slot().as_deref())
+}
+
+/// [`require_card`] with this run's own lock file (`own`) passed in.
+fn card_slot(own: Option<&str>) -> Result<()> {
+    match own {
+        Some(slot) if !slot.is_empty() && !Lane::Local.lock_names().contains(&slot) => Err(tool_err(
+            "gpu-lock",
+            format!("ComfyUI and Blender fill the card, and this run only holds {slot}: start it with --lane local"),
+        )),
+        _ => Ok(()),
+    }
+}
+
 /// A lane's lock file as the threads write it: `thread:`, `started:` and `job:` lines.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Lock {
@@ -447,6 +464,21 @@ mod tests {
             Lane::Cloud.lock_names().len(),
             crate::cloud::MAX_PODS as usize * crate::cloud::SEATS_PER_POD
         );
+    }
+
+    #[test]
+    fn a_run_on_another_lane_does_not_get_the_card() {
+        for slot in ["light-1.lock", "light-2.lock", "build-1.lock", "gpu-cloud.lock"] {
+            let err = card_slot(Some(slot)).map_err(|e| e.to_string());
+            assert!(
+                err.as_ref()
+                    .is_err_and(|e| e.contains(slot) && e.contains("--lane local")),
+                "{slot}: {err:?}"
+            );
+        }
+        assert!(card_slot(Some("gpu.lock")).is_ok());
+        // A run that gpu-lock did not start.
+        assert!(card_slot(None).is_ok() && card_slot(Some("")).is_ok());
     }
 
     #[test]

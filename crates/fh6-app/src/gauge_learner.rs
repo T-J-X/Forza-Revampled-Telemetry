@@ -17,10 +17,10 @@ use fh6_core::profiles::{CarProfilesFile, ProfilesError};
 use fh6_core::stencil::{fill_half, ref_to_target, Stencil};
 use fh6_core::udp::TelemetryReader;
 use fh6_core::{AppConfig, CarDatabase};
-use fh6_osd::LearnStatus;
+use fh6_osd::{LearnFailure, LearnStatus};
 use fh6_win::wgc::{self, CaptureFrame, CaptureRegion, Readback, WindowCapture};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -37,7 +37,8 @@ pub const FRAMES: usize = 90;
 const FRAME_GAP: Duration = Duration::from_millis(33);
 /// The longest the capture may take before it gives up.
 const CAPTURE_LIMIT: Duration = Duration::from_secs(8);
-/// How long an armed learn waits for the cockpit view before it is dropped.
+/// How long an armed learn waits for the cockpit view, from when the menu closes, before it is
+/// dropped.
 const ARMED_LIMIT: Duration = Duration::from_secs(120);
 
 /// What the render loop knows this frame.
@@ -51,7 +52,7 @@ pub struct TickInput {
     pub race_on: bool,
     /// The game is the foreground window.
     pub foreground: bool,
-    /// The car being driven.
+    /// The car being driven, or the one last driven while the game is paused.
     pub car_ordinal: i32,
     /// The overlay's target size (the game's client size for a borderless game).
     pub target: (u32, u32),
@@ -60,6 +61,10 @@ pub struct TickInput {
 #[derive(Debug)]
 struct Shared {
     status: Mutex<LearnStatus>,
+    /// The car that a result in `status` is about.
+    result_car: AtomicI32,
+    /// The car of the last tick.
+    car: AtomicI32,
     armed_at: Mutex<Option<Instant>>,
     busy: AtomicBool,
 }
@@ -81,6 +86,8 @@ impl GaugeLearner {
         Self {
             shared: Arc::new(Shared {
                 status: Mutex::new(LearnStatus::Idle),
+                result_car: AtomicI32::new(0),
+                car: AtomicI32::new(0),
                 armed_at: Mutex::new(None),
                 busy: AtomicBool::new(false),
             }),
@@ -101,25 +108,41 @@ impl GaugeLearner {
         self.set(LearnStatus::Armed);
     }
 
-    /// The state for the OSD row (never blocks: a busy lock reads as capturing).
+    /// The state for the OSD row (never blocks: a busy lock reads as capturing). A result is about
+    /// the car it ran in: in another car the row offers to run it.
     #[must_use]
     pub fn status(&self) -> LearnStatus {
-        self.shared.status.try_lock().map_or(LearnStatus::Capturing, |s| *s)
+        let Ok(status) = self.shared.status.try_lock() else {
+            return LearnStatus::Capturing;
+        };
+        let car = self.shared.car.load(Ordering::Relaxed);
+        match *status {
+            LearnStatus::Saved | LearnStatus::Failed(_) if self.shared.result_car.load(Ordering::Relaxed) != car => {
+                LearnStatus::Idle
+            }
+            status => status,
+        }
     }
 
     /// Called once a frame by the render loop: starts the worker when armed and ready. `cars` says
     /// which car it is, whose plate may need more width.
     pub fn tick(&self, input: TickInput, cfg: &AppConfig, cars: &CarDatabase) {
+        self.shared.car.store(input.car_ordinal, Ordering::Relaxed);
         let Ok(mut armed) = self.shared.armed_at.try_lock() else {
             return;
         };
         let Some(at) = *armed else { return };
-        if at.elapsed() > ARMED_LIMIT {
-            *armed = None;
-            self.set(LearnStatus::Failed("Not in the cockpit view in time"));
+        if !input.osd_closed {
+            // Nothing can run before the menu closes, so the wait starts there.
+            *armed = Some(Instant::now());
             return;
         }
-        let ready = input.osd_closed && input.cockpit && input.race_on && input.foreground && input.car_ordinal > 0;
+        if at.elapsed() > ARMED_LIMIT {
+            *armed = None;
+            self.finish(input.car_ordinal, LearnStatus::Failed(LearnFailure::NoCockpit));
+            return;
+        }
+        let ready = input.cockpit && input.race_on && input.foreground && input.car_ordinal > 0;
         if !ready || self.shared.busy.swap(true, Ordering::AcqRel) {
             return;
         }
@@ -140,7 +163,7 @@ impl GaugeLearner {
         if let Err(error) = spawned {
             tracing::warn!(%error, "the gauge calibration thread did not start");
             self.shared.busy.store(false, Ordering::Release);
-            self.set(LearnStatus::Failed("Could not start"));
+            self.finish(input.car_ordinal, LearnStatus::Failed(LearnFailure::NoPicture));
         }
     }
 
@@ -148,6 +171,12 @@ impl GaugeLearner {
         if let Ok(mut status) = self.shared.status.lock() {
             *status = s;
         }
+    }
+
+    /// Sets what a learn came to, for the car it was about.
+    fn finish(&self, car_ordinal: i32, result: LearnStatus) {
+        self.shared.result_car.store(car_ordinal, Ordering::Relaxed);
+        self.set(result);
     }
 }
 
@@ -193,28 +222,29 @@ struct Job {
 impl Job {
     fn run(self) {
         let status = match self.capture_and_learn() {
-            Ok(confidence) => LearnStatus::Saved {
-                confidence_pct: (confidence * 100.0).round().clamp(0.0, 100.0) as u8,
-            },
-            Err(reason) => {
+            Ok(()) => LearnStatus::Saved,
+            Err((why, reason)) => {
                 tracing::warn!(reason, car = self.car_ordinal, "gauge calibration failed");
-                LearnStatus::Failed(reason)
+                LearnStatus::Failed(why)
             }
         };
-        self.learner.set(status);
+        self.learner.finish(self.car_ordinal, status);
         self.learner.shared.busy.store(false, Ordering::Release);
     }
 
-    fn capture_and_learn(&self) -> Result<f32, &'static str> {
+    /// Fits the plate and saves it, or says why not: for the row, and in words for the log.
+    fn capture_and_learn(&self) -> Result<(), (LearnFailure, &'static str)> {
+        let no_picture = |reason| (LearnFailure::NoPicture, reason);
         if !wgc::is_supported() {
-            return Err("Screen capture is not supported");
+            return Err(no_picture("screen capture is not supported"));
         }
-        let hwnd = wgc::find_process_window(&self.learner.game_process).ok_or("Game window not found")?;
+        let hwnd =
+            wgc::find_process_window(&self.learner.game_process).ok_or_else(|| no_picture("game window not found"))?;
         let (region, ref_per_client) = search_region(self.target);
         let max = (region.width.div_ceil(DOWNSCALE), region.height.div_ceil(DOWNSCALE));
         let mut capture = WindowCapture::start(hwnd, region, max).map_err(|error| {
             tracing::warn!(%error, "gauge calibration capture failed to start");
-            "Capture did not start"
+            no_picture("the capture did not start")
         })?;
         capture.set_readback(Readback::Blocking);
         let mut frame = CaptureFrame::with_capacity(region.width, region.height);
@@ -229,25 +259,25 @@ impl Job {
                 Ok(false) => continue,
                 Err(error) => {
                     tracing::warn!(%error, "gauge calibration capture failed");
-                    return Err("Capture failed");
+                    return Err(no_picture("the capture failed"));
                 }
             }
             let (w, h) = (frame.width as usize, frame.height as usize);
             if *size.get_or_insert((w, h)) != (w, h) {
-                return Err("The game window changed size");
+                return Err(no_picture("the game window changed size"));
             }
             if luma.is_empty() {
                 luma.reserve_exact(w * h * FRAMES);
             }
             let Some(px) = frame.pixels.get(..w * h * 4) else {
-                return Err("Capture failed");
+                return Err(no_picture("a frame was too short"));
             };
             luma.extend(px.chunks_exact(4).map(|p| linear_luma(p[0], p[1], p[2])));
             rpm.push(self.learner.reader.latest().data.current_engine_rpm);
         }
         drop(capture);
         let Some((w, h)) = size else {
-            return Err("No frames captured");
+            return Err(no_picture("no frames captured"));
         };
         let (x0, y0, _, _) = SEARCH_WINDOW;
         let frames = Frames {
@@ -261,19 +291,19 @@ impl Job {
         };
         let learned = gauge_learn::learn(&frames, &LearnParams::default()).map_err(|error| {
             tracing::warn!(%error, "gauge calibration found no dials");
-            "No dials found: blip the throttle"
+            (LearnFailure::NoDials, "no dials found")
         })?;
         if learned.confidence < MIN_CONFIDENCE {
-            return Err("Not sure enough: try again, parked, blipping");
+            return Err((LearnFailure::Unsure, "not sure enough"));
         }
         // The revs show the rev counter, not the dials beside it: the plate takes them in too.
         let plate = learned
             .stencil
-            .binnacle_fill(self.fill_half)
-            .ok_or("No round dial: the plain plate stays")?;
+            .binnacle_fill(self.fill_half, learned.recess_px)
+            .ok_or((LearnFailure::NoRoundDial, "no round dial"))?;
         self.save(&learned, plate).map_err(|error| {
             tracing::warn!(%error, "gauge calibration could not save the car profile");
-            "Could not save"
+            (LearnFailure::NotWritten, "could not save")
         })?;
         tracing::info!(
             car = self.car_ordinal,
@@ -281,9 +311,10 @@ impl Job {
             confidence = learned.confidence,
             margin = learned.margin_px,
             cowl = learned.cowl_luma,
+            recess = learned.recess_px,
             "gauge calibration saved"
         );
-        Ok(learned.confidence)
+        Ok(())
     }
 
     fn save(&self, learned: &gauge_learn::Learned, plate: Stencil) -> std::io::Result<()> {
@@ -346,8 +377,11 @@ mod tests {
     #[test]
     fn the_search_window_holds_every_measured_dial() {
         let (x0, y0, x1, y1) = SEARCH_WINDOW;
-        for (car, dials) in fh6_core::stencil::MEASURED_CARS {
+        for (car, dials, _) in fh6_core::stencil::MEASURED_CARS {
             for (dx0, dy0, dx1, dy1) in dials.iter().map(|d| d.bounds()) {
+                // The highest recess the calibration measures over a dial ends in the window too.
+                let cowl = dy0 - gauge_learn::RECESS_MOST * (dy1 - dy0);
+                assert!(cowl >= y0, "{car}: a recess up to {cowl}");
                 // Clear of the window's outer ring, which samples the cowl, too. The screen ends
                 // where the window does.
                 assert!(dx0 >= x0 + 40.0 && dx1 <= x1 - 40.0, "{car}: x {dx0} to {dx1}");
@@ -369,22 +403,72 @@ mod tests {
         assert!((linear_luma(188, 188, 188) - 0.5).abs() < 0.01);
     }
 
+    /// The menu is open over the game, which stands in the cockpit view.
+    const IN_THE_MENU: TickInput = TickInput {
+        osd_closed: false,
+        cockpit: true,
+        race_on: true,
+        foreground: true,
+        car_ordinal: 3781,
+        target: (3840, 2160),
+    };
+
+    fn learner() -> GaugeLearner {
+        GaugeLearner::new(TelemetryReader::new(), "none.exe".into(), PathBuf::from("unused.json"))
+    }
+
+    /// The state the row shows after a frame with `input`.
+    fn tick(learner: &GaugeLearner, input: TickInput) -> LearnStatus {
+        learner.tick(input, &AppConfig::default(), &CarDatabase::default());
+        learner.status()
+    }
+
+    fn let_the_wait_run_out(learner: &GaugeLearner) {
+        let asked = Instant::now().checked_sub(ARMED_LIMIT + Duration::from_secs(1));
+        *learner.shared.armed_at.lock().expect("the lock") = asked;
+    }
+
     #[test]
-    fn an_armed_learn_waits_for_the_cockpit_and_times_out_quietly() {
-        let learner = GaugeLearner::new(TelemetryReader::new(), "none.exe".into(), PathBuf::from("unused.json"));
+    fn an_armed_learn_waits_for_the_cockpit_view_from_when_the_menu_closes() {
+        let learner = learner();
         assert_eq!(learner.status(), LearnStatus::Idle);
         learner.arm();
-        assert_eq!(learner.status(), LearnStatus::Armed);
-        let input = TickInput {
-            osd_closed: false,
-            cockpit: true,
-            race_on: true,
-            foreground: true,
-            car_ordinal: 3781,
-            target: (3840, 2160),
+        assert_eq!(tick(&learner, IN_THE_MENU), LearnStatus::Armed);
+        // Two minutes on the sliders below the row: the driver is in the cockpit view all along.
+        let_the_wait_run_out(&learner);
+        assert_eq!(
+            tick(&learner, IN_THE_MENU),
+            LearnStatus::Armed,
+            "the menu is still open"
+        );
+        // The menu closes in another view. Two minutes there, and the row asks for the cockpit.
+        let hood = TickInput {
+            osd_closed: true,
+            cockpit: false,
+            ..IN_THE_MENU
         };
-        learner.tick(input, &AppConfig::default(), &CarDatabase::default());
-        assert_eq!(learner.status(), LearnStatus::Armed, "not while the OSD is open");
+        assert_eq!(tick(&learner, hood), LearnStatus::Armed, "the wait has only begun");
+        let_the_wait_run_out(&learner);
+        assert_eq!(tick(&learner, hood), LearnStatus::Failed(LearnFailure::NoCockpit));
+    }
+
+    #[test]
+    fn a_result_shows_in_its_own_car_alone() {
+        // "The plate now fits this car's own dash" is not true of the next car.
+        let learner = learner();
+        let next = TickInput {
+            car_ordinal: 3667,
+            ..IN_THE_MENU
+        };
+        for result in [LearnStatus::Saved, LearnStatus::Failed(LearnFailure::NoRoundDial)] {
+            learner.finish(IN_THE_MENU.car_ordinal, result);
+            assert_eq!(tick(&learner, IN_THE_MENU), result);
+            assert_eq!(tick(&learner, next), LearnStatus::Idle, "nothing ran in this car");
+            assert_eq!(tick(&learner, IN_THE_MENU), result, "back in the first car");
+        }
+        // One that is asked for runs in whichever car is driven when the menu closes.
+        learner.arm();
+        assert_eq!(tick(&learner, next), LearnStatus::Armed);
     }
 
     #[test]

@@ -11,6 +11,7 @@
 //!
 //! It also renders the kit scrim alone at 0/50/100% over black into `Scrim/OemScrim_<pct>pct.png`
 //! (replacing the v1 tiny-skia scrim renders).
+use super::save::{self, Saver};
 use super::{Result, DT, H, MAX_GLYPH_PASSES, W};
 use fh6_clusters::binnacle;
 use fh6_clusters::registry;
@@ -25,7 +26,8 @@ use fh6_kit::{
 };
 use std::fmt::Write as _;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// Scrim opacities reviewed.
 pub const OPACITIES: [i32; 3] = [0, 50, 100];
@@ -83,6 +85,7 @@ struct Ctx<'a> {
     r2: Option<R2Frame>,
     /// The review state the dash is driven with.
     state: ReviewState,
+    saver: Saver,
 }
 
 impl Ctx<'_> {
@@ -222,11 +225,12 @@ pub fn scrims(gpu: &GpuContext, kit: &mut Kit, tokens: &Tokens, assets: Option<&
         look: scrim::PlateLook::DEFAULT,
         r2: None,
         state: STATES[1],
+        saver: Saver::new()?,
     };
     for pct in OPACITIES {
         let img = ctx.frame(&config(pct, 0.0, 1.0), None, 0)?;
-        img.over([0, 0, 0])
-            .save_png(&out.join(format!("Scrim/OemScrim_{pct}pct.png")))?;
+        let path = out.join(format!("Scrim/OemScrim_{pct}pct.png"));
+        ctx.saver.save(move || save::png(&img.over([0, 0, 0]), &path))?;
     }
     // The plate styles at full strength, with a cluster on top as it would sit.
     for (style, stem) in [
@@ -240,13 +244,13 @@ pub fn scrims(gpu: &GpuContext, kit: &mut Kit, tokens: &Tokens, assets: Option<&
             oem_dash_style: style,
             ..config(100, 0.0, 1.0)
         };
-        ctx.frame(&cfg, None, 0)?
-            .over([0, 0, 0])
-            .save_png(&out.join(format!("Scrim/OemScrim_{stem}.png")))?;
-        ctx.frame(&cfg, Some(ClusterTheme::LiquidGlass), 30)?
-            .over([0, 0, 0])
-            .save_png(&out.join(format!("Scrim/OemScrim_{stem}_LiquidGlass.png")))?;
+        for (cluster, frames, end) in [(None, 0, ""), (Some(ClusterTheme::LiquidGlass), 30, "_LiquidGlass")] {
+            let img = ctx.frame(&cfg, cluster, frames)?;
+            let path = out.join(format!("Scrim/OemScrim_{stem}{end}.png"));
+            ctx.saver.save(move || save::png(&img.over([0, 0, 0]), &path))?;
+        }
     }
+    ctx.saver.finish()?;
     Ok(())
 }
 
@@ -255,7 +259,7 @@ pub fn scrims(gpu: &GpuContext, kit: &mut Kit, tokens: &Tokens, assets: Option<&
 fn shoot(
     ctx: &mut Ctx<'_>,
     dir: &Path,
-    bg: &RgbaImage,
+    bg: &Arc<RgbaImage>,
     cfg: &AppConfig,
     theme: ClusterTheme,
     stem: &str,
@@ -264,19 +268,23 @@ fn shoot(
     cards: &mut String,
 ) -> Result<()> {
     let overlay = ctx.frame(cfg, Some(theme), frames)?;
-    let shown = composite(&overlay, bg);
-    shown.save_png(&dir.join(format!("{stem}.png")))?;
     let layout = Layout::from_config(cfg, ctx.tokens, View::Cockpit, (W, H));
     let origin = layout.to_target(fh6_kit::vec2(0.0, -75.0));
     let (cx, cy) = (origin.x.max(0.0) as u32, origin.y.max(0.0) as u32);
-    let crop = shown.crop(
-        cx.saturating_sub(1000),
-        cy.saturating_sub(620).min(H - 1125),
-        2000,
-        1125,
-    );
-    crop.save_png(&dir.join(format!("{stem}_crop.png")))?;
-    crop.downsample(2).save_png(&dir.join(format!("{stem}_thumb.png")))?;
+    let bg = Arc::clone(bg);
+    let [full, crop_path, thumb] = ["", "_crop", "_thumb"].map(|part| dir.join(format!("{stem}{part}.png")));
+    ctx.saver.save(move || {
+        let shown = composite(&overlay, &bg);
+        save::png(&shown, &full)?;
+        let crop = shown.crop(
+            cx.saturating_sub(1000),
+            cy.saturating_sub(620).min(H - 1125),
+            2000,
+            1125,
+        );
+        save::png(&crop, &crop_path)?;
+        save::png(&crop.downsample(2), &thumb)
+    })?;
     let _ = write!(
         cards,
         "<figure><a href=\"{stem}.png\"><img src=\"{stem}_thumb.png\" alt=\"{stem}\"></a>\
@@ -297,8 +305,8 @@ pub fn run(
     frames: u32,
     logo: &Logo,
 ) -> Result<()> {
-    let bg = background(root, "cockpit_with_wheel.jpg")?;
-    let low_seat = background(root, "target_wide_cockpit_fov.jpg")?;
+    let bg = Arc::new(background(root, "cockpit_with_wheel.jpg")?);
+    let low_seat = Arc::new(background(root, "target_wide_cockpit_fov.jpg")?);
     let dir = out.join("fit");
     fs::create_dir_all(&dir)?;
     let target = Offscreen::new(&gpu.device, W, H);
@@ -312,6 +320,7 @@ pub fn run(
         look: scrim::PlateLook::DEFAULT,
         r2: None,
         state: STATES[1],
+        saver: Saver::new()?,
     };
     let mut cards = String::new();
     for (name, theme, scale) in CLUSTERS {
@@ -344,6 +353,7 @@ pub fn run(
             &mut cards,
         )?;
     }
+    ctx.saver.finish()?;
     let html = format!(
         "<!doctype html><html><head><meta charset=\"utf-8\"><title>FH6 cockpit fit</title>\
          <style>body{{background:#000;color:#ddd;font:14px Bahnschrift,sans-serif;padding:24px}}\
@@ -807,6 +817,18 @@ fn drawn_bounds(img: &RgbaImage, layout: &Layout, alpha: u8) -> Option<Rect> {
     Some(Rect::from_points(a, b))
 }
 
+/// Hands the picture `make` returns to the workers and notes its file in `written`.
+fn put(
+    saver: &Saver,
+    written: &mut Vec<String>,
+    file: PathBuf,
+    make: impl FnOnce() -> RgbaImage + Send + 'static,
+) -> Result<()> {
+    written.push(file.display().to_string());
+    saver.save(move || save::png(&make(), &file))?;
+    Ok(())
+}
+
 /// The Scrim v3 carbon plate over a game frame (`--fit --backdrop PNG`): the shipped look alone and
 /// under every shipped dash, and the raw layers of the housing study
 /// → `Scrim/plate/<name>.png` and a 1:1 crop of the binnacle.
@@ -818,7 +840,7 @@ pub fn plates_over(
     backdrop: &RgbaImage,
     out: &Path,
 ) -> Result<Vec<String>> {
-    let bg = super::osd::fit_backdrop(backdrop);
+    let bg = Arc::new(super::osd::fit_backdrop(backdrop));
     let world = super::osd::attach_world(gpu, kit, &bg);
     let target = Offscreen::new(&gpu.device, W, H);
     let no_logo = Logo::default();
@@ -832,6 +854,7 @@ pub fn plates_over(
         look: scrim::PlateLook::DEFAULT,
         r2: None,
         state: STATES[1],
+        saver: Saver::new()?,
     };
     let plate = |style, pool, margin| AppConfig {
         oem_dash_style: style,
@@ -852,23 +875,35 @@ pub fn plates_over(
     let dashes = dir.join("dashes");
     fs::create_dir_all(&dashes)?;
     let mut written = Vec::new();
-    let mut shoot = |ctx: &mut Ctx<'_>, file: &Path, cfg: &AppConfig, cluster: Option<ClusterTheme>| -> Result<()> {
-        let img = ctx.frame(cfg, cluster, 30)?;
-        let shown = super::osd::over_image(&img, &bg);
-        let (x, y, w, h) = VIEW;
-        shown.crop(x, y, w, h).downsample(2).save_png(file)?;
-        written.push(file.display().to_string());
-        Ok(())
+    // A housed dash: its 1:1 crop, and the whole view at half size where `view` names a file.
+    let housed = |ctx: &Ctx<'_>, written: &mut Vec<String>, img: RgbaImage, close: PathBuf, view: Option<PathBuf>| {
+        written.push(close.display().to_string());
+        written.extend(view.as_ref().map(|file| file.display().to_string()));
+        let bg = Arc::clone(&bg);
+        ctx.saver.save(move || {
+            let shown = super::osd::over_image(&img, &bg);
+            save::png(&shown.crop(1180, 1250, 1500, 850), &close)?;
+            let (x, y, w, h) = VIEW;
+            view.map_or(Ok(()), |file| save::png(&shown.crop(x, y, w, h).downsample(2), &file))
+        })
+    };
+    let mut shoot = |ctx: &mut Ctx<'_>, file: PathBuf, cfg: &AppConfig, cluster: Option<ClusterTheme>| -> Result<()> {
+        let (img, bg) = (ctx.frame(cfg, cluster, 30)?, Arc::clone(&bg));
+        put(&ctx.saver, &mut written, file, move || {
+            let (x, y, w, h) = VIEW;
+            super::osd::over_image(&img, &bg).crop(x, y, w, h).downsample(2)
+        })
     };
     ctx.look = PlateLook::DEFAULT;
-    shoot(&mut ctx, &dir.join("00_stock.png"), &config(0, 0.0, 1.0), None)?;
-    shoot(&mut ctx, &dir.join("01_plate.png"), &frosted(0.0), None)?;
+    shoot(&mut ctx, dir.join("00_stock.png"), &config(0, 0.0, 1.0), None)?;
+    shoot(&mut ctx, dir.join("01_plate.png"), &frosted(0.0), None)?;
     {
-        let cfg = frosted(0.0);
-        let img = ctx.frame(&cfg, None, 0)?;
-        super::osd::over_image(&img, &bg)
-            .crop(1380, 1180, 1080, 640)
-            .save_png(&dir.join("01_plate_crop.png"))?;
+        let (img, bg) = (ctx.frame(&frosted(0.0), None, 0)?, Arc::clone(&bg));
+        let path = dir.join("01_plate_crop.png");
+        ctx.saver.save(move || {
+            let shown = super::osd::over_image(&img, &bg);
+            save::png(&shown.crop(1380, 1180, 1080, 640), &path)
+        })?;
     }
     // The shipped dashes only (the rest still draw the under-construction scaffold).
     let built = fh6_clusters::registry::REGISTRY
@@ -877,7 +912,7 @@ pub fn plates_over(
     for (i, entry) in built.enumerate() {
         let h = HEIGHTS[i % HEIGHTS.len()];
         let file = dashes.join(format!("{:02}_{:?}_h{:+.0}.png", i + 1, entry.theme, h));
-        shoot(&mut ctx, &file, &frosted(h), Some(entry.theme))?;
+        shoot(&mut ctx, file, &frosted(h), Some(entry.theme))?;
     }
     // Housing r2 (TJX, 2026-12-15: "i think we can do way better so research this"): the raw
     // layers the r2 housing study composites, at full 4K. Each shipped dash before (as the
@@ -892,27 +927,27 @@ pub fn plates_over(
         .collect();
     for (i, theme) in shipped.iter().enumerate() {
         let h = HEIGHTS[i % HEIGHTS.len()];
-        let img = super::osd::over_image(&ctx.frame(&frosted(h), Some(*theme), 30)?, &bg);
+        let (img, bg) = (ctx.frame(&frosted(h), Some(*theme), 30)?, Arc::clone(&bg));
         let file = r2.join(format!("before_{theme:?}_h{h:+.0}.png"));
-        img.save_png(&file)?;
-        written.push(file.display().to_string());
+        put(&ctx.saver, &mut written, file, move || {
+            super::osd::over_image(&img, &bg)
+        })?;
     }
     super::osd::clear_backing(ctx.kit);
     let bare = AppConfig {
         void_pool_pct: 0,
         ..frosted(0.0)
     };
-    let file = r2.join("plate_alone.png");
-    ctx.frame(&bare, None, 0)?.save_png(&file)?;
-    written.push(file.display().to_string());
+    let img = ctx.frame(&bare, None, 0)?;
+    put(&ctx.saver, &mut written, r2.join("plate_alone.png"), move || img)?;
     let alone = AppConfig {
         oem_dash_opaque_pct: 0,
         ..bare
     };
     for theme in &shipped {
+        let img = ctx.frame(&alone, Some(*theme), 30)?;
         let file = r2.join(format!("alone_{theme:?}.png"));
-        ctx.frame(&alone, Some(*theme), 30)?.save_png(&file)?;
-        written.push(file.display().to_string());
+        put(&ctx.saver, &mut written, file, move || img)?;
     }
     // The dashes with a housing option, drawn the other way: Valkyrie's own slab off (the panel
     // houses it), the MBUX dashes' 12.3-inch slab on (AHP6's driver option).
@@ -924,8 +959,8 @@ pub fn plates_over(
         let mut cfg = alone.clone();
         fh6_clusters::housing::set(&mut cfg, theme, on);
         let file = r2.join(format!("alone_{theme:?}_housing_{}.png", if on { "on" } else { "off" }));
-        ctx.frame(&cfg, Some(theme), 30)?.save_png(&file)?;
-        written.push(file.display().to_string());
+        let img = ctx.frame(&cfg, Some(theme), 30)?;
+        put(&ctx.saver, &mut written, file, move || img)?;
     }
     // Placement A drawn by the kit: every shipped dash scaled into the binnacle under the hood;
     // placement B: today's size and place, the panel and the plate one part. Gt7HoodPro is a
@@ -984,16 +1019,10 @@ pub fn plates_over(
             });
             for (state, frames, _) in looks {
                 ctx.state = state;
-                let img = super::osd::over_image(&ctx.frame(&cfg, Some(*theme), frames)?, &bg);
-                let file = kit_a.join(format!("A_{theme:?}_{}_1to1.png", state.name));
-                img.crop(1180, 1250, 1500, 850).save_png(&file)?;
-                written.push(file.display().to_string());
-                if state == STATES[1] {
-                    let (x, y, w, h) = VIEW;
-                    let file = kit_a.join(format!("A_{theme:?}_view.png"));
-                    img.crop(x, y, w, h).downsample(2).save_png(&file)?;
-                    written.push(file.display().to_string());
-                }
+                let img = ctx.frame(&cfg, Some(*theme), frames)?;
+                let close = kit_a.join(format!("A_{theme:?}_{}_1to1.png", state.name));
+                let view = (state == STATES[1]).then(|| kit_a.join(format!("A_{theme:?}_view.png")));
+                housed(&ctx, &mut written, img, close, view)?;
             }
             let placed = place_b(&bin, &layout, finish, content, unit);
             ctx.r2 = Some(R2Frame {
@@ -1003,14 +1032,10 @@ pub fn plates_over(
                 column: true,
             });
             ctx.state = STATES[1];
-            let img = super::osd::over_image(&ctx.frame(&cfg, Some(*theme), 30)?, &bg);
-            let file = kit_b.join(format!("B_{theme:?}_1to1.png"));
-            img.crop(1180, 1250, 1500, 850).save_png(&file)?;
-            written.push(file.display().to_string());
-            let (x, y, w, h) = VIEW;
-            let file = kit_b.join(format!("B_{theme:?}_view.png"));
-            img.crop(x, y, w, h).downsample(2).save_png(&file)?;
-            written.push(file.display().to_string());
+            let img = ctx.frame(&cfg, Some(*theme), 30)?;
+            let close = kit_b.join(format!("B_{theme:?}_1to1.png"));
+            let view = kit_b.join(format!("B_{theme:?}_view.png"));
+            housed(&ctx, &mut written, img, close, Some(view))?;
             ctx.r2 = None;
         }
         ctx.state = STATES[1];
@@ -1020,6 +1045,7 @@ pub fn plates_over(
     }
     super::osd::clear_backing(ctx.kit);
     drop(world);
+    ctx.saver.finish()?;
     Ok(written)
 }
 
@@ -1050,7 +1076,8 @@ fn plate_crop(hug: &fh6_core::Stencil, fill: &fh6_core::Stencil) -> Option<(u32,
 /// way more research into the best way"). For every car in `FILE` (a JSON array of
 /// `{"name", "backdrop", "hug", "fill", "dashes"}`, the stencils in 4K reference px as in
 /// `car_profiles.json`): the stock binnacle, the plate of a car with no fit, the plate the
-/// calibration learns, and the plate filling the binnacle (fill) and cut to the car's dials (hug),
+/// calibration learns, and the plate filling the binnacle (fill) and cut to the car's dials (hug,
+/// its rev counter first: the dial the calibration finds),
 /// with its light at rest and swung, alone and under the car's dashes, each where the app puts it:
 /// set into the binnacle where it reads at that size, else at its own size and place
 /// (`"dashes": true` for the study's three, a list of dash names for those, absent or `false` for
@@ -1084,6 +1111,7 @@ pub fn plate_study(
         look: scrim::PlateLook::DEFAULT,
         r2: None,
         state: STATES[1],
+        saver: Saver::new()?,
     };
     let mut written = Vec::new();
     for car in cars {
@@ -1094,7 +1122,7 @@ pub fn plate_study(
         let hug: fh6_core::Stencil = serde_json::from_value(car["hug"].clone())?;
         let fill: fh6_core::Stencil = serde_json::from_value(car["fill"].clone())?;
         let (width, height, pixels) = fh6_kit::images::decode_png(&fs::read(backdrop)?)?;
-        let bg = super::osd::fit_backdrop(&RgbaImage { width, height, pixels });
+        let bg = Arc::new(super::osd::fit_backdrop(&RgbaImage { width, height, pixels }));
         let world = super::osd::attach_world(gpu, ctx.kit, &bg);
         let dir = out.join("plate-study").join(name);
         fs::create_dir_all(&dir)?;
@@ -1134,25 +1162,25 @@ pub fn plate_study(
                 void_pool_pct: 0,
                 ..config(0, 0.0, 1.0)
             };
+            let img = ctx.frame(&cfg, Some(theme), 30)?;
             let file = dir.join(format!("mask_{theme:?}.png"));
-            ctx.frame(&cfg, Some(theme), 30)?.crop(x, y, w, h).save_png(&file)?;
-            written.push(file.display().to_string());
+            put(&ctx.saver, &mut written, file, move || img.crop(x, y, w, h))?;
         }
         // The questions of 2026-12-15 (73% or 100%, round the dials or filling the binnacle) are
         // decided: 100% and filled, under the hood lip's shadow ("fill100lip", what ships). "nofit"
         // is what this car gets before it has a fit, "learned" the plate it gets once the
-        // calibration has found its largest dial, "left" and "right" the plate with the key swung
+        // calibration has found its rev counter, "left" and "right" the plate with the key swung
         // all the way in a corner, "fill100" the plate without the lip's shadow.
         let shipped = scrim::PlateLook::DEFAULT;
         let empty = fh6_core::Stencil::EMPTY;
-        let area = |s: &fh6_core::GaugeShape| {
-            let (x0, y0, x1, y1) = s.bounds();
-            (x1 - x0) * (y1 - y0)
-        };
-        let largest = hug.shapes().iter().max_by(|a, b| area(a).total_cmp(&area(b)));
         let half = fh6_core::stencil::fill_half(car["model"].as_str().unwrap_or_default());
-        let learned = largest
-            .and_then(|dial| fh6_core::Stencil::from_shapes(&[*dial]).binnacle_fill(half))
+        let learned = hug
+            .shapes()
+            .first()
+            .and_then(|dial| {
+                let recess = recess_over(&bg, dial.bounds());
+                fh6_core::Stencil::from_shapes(&[*dial]).binnacle_fill(half, recess)
+            })
             .unwrap_or_default();
         let style: ScrimStyle = match car["style"].as_str() {
             Some(style) => style.parse().map_err(|e| format!("plate study: {name}: {e}"))?,
@@ -1187,24 +1215,40 @@ pub fn plate_study(
                 void_pool_pct: 82,
                 ..config(pct, 0.0, 1.0)
             };
-            let alone = ctx.frame(&cfg, None, 0)?;
-            let file = dir.join(format!("ov_{option}.png"));
-            alone.crop(x, y, w, h).save_png(&file)?;
-            written.push(file.display().to_string());
-            let file = dir.join(format!("{option}_plate.png"));
-            super::osd::over_image(&alone, &bg).crop(x, y, w, h).save_png(&file)?;
-            written.push(file.display().to_string());
+            let alone = Arc::new(ctx.frame(&cfg, None, 0)?);
+            let (img, file) = (Arc::clone(&alone), dir.join(format!("ov_{option}.png")));
+            put(&ctx.saver, &mut written, file, move || img.crop(x, y, w, h))?;
+            let (under, file) = (Arc::clone(&bg), dir.join(format!("{option}_plate.png")));
+            put(&ctx.saver, &mut written, file, move || {
+                super::osd::over_image(&alone, &under).crop(x, y, w, h)
+            })?;
             for &theme in dashes {
-                let img = super::osd::over_image(&ctx.frame(&cfg, Some(theme), 30)?, &bg);
+                let (img, under) = (ctx.frame(&cfg, Some(theme), 30)?, Arc::clone(&bg));
                 let file = dir.join(format!("{option}_{theme:?}.png"));
-                img.crop(x, y, w, h).save_png(&file)?;
-                written.push(file.display().to_string());
+                put(&ctx.saver, &mut written, file, move || {
+                    super::osd::over_image(&img, &under).crop(x, y, w, h)
+                })?;
             }
         }
         super::osd::clear_backing(ctx.kit);
         drop(world);
     }
+    ctx.saver.finish()?;
     Ok(written)
+}
+
+/// How far the dark recess round `dial` reaches over it in the 4K backdrop `bg`, as the calibration
+/// measures it in the game ([`fh6_core::gauge_learn::recess_over`]).
+fn recess_over(bg: &RgbaImage, dial: (f32, f32, f32, f32)) -> f32 {
+    let luma: Vec<f32> = bg
+        .pixels
+        .chunks_exact(4)
+        .map(|px| {
+            let [r, g, b] = [px[0], px[1], px[2]].map(|c| fh6_kit::color::srgb_to_linear(f32::from(c) / 255.0));
+            0.2126 * r + 0.7152 * g + 0.0722 * b
+        })
+        .collect();
+    fh6_core::gauge_learn::recess_over(dial, &luma, bg.width as usize, (0.0, 0.0), 1.0)
 }
 
 #[cfg(test)]

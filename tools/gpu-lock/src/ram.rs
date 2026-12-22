@@ -18,6 +18,12 @@ const FRESH: Duration = Duration::from_secs(60);
 /// the next one.
 const SETTLE_SECS: u64 = 90;
 
+/// An amount of RAM for people, in GB with one decimal.
+#[must_use]
+pub fn gb(mb: u64) -> String {
+    format!("{}.{} GB", mb / 1024, mb % 1024 * 10 / 1024)
+}
+
 /// The free RAM, as the run whose turn it is follows it.
 #[derive(Debug, Default)]
 pub struct Ram {

@@ -5,10 +5,12 @@
 //! studio and the driving-position layers mid-session. After the kit is replaced (a lost
 //! device), [`OsdHost::device_changed`] and then `load_assets` again.
 //!
+//! While nothing is on the screen: [`OsdHost::warm`], so the first open finds the dashes of its card.
+//!
 //! Per frame, while the OSD is open:
 //! 1. [`OsdHost::step`] with the controller input (edits land in the working config).
-//! 2. [`OsdHost::prepare`] before `Kit::begin_frame` (creates thumbnail clusters on a
-//!    carousel change; nothing on other frames).
+//! 2. [`OsdHost::prepare`] before `Kit::begin_frame` (builds the Cluster card's pictures, one
+//!    a frame, in the frames after the card moved; nothing on other frames).
 //! 3. [`OsdHost::update`] with the frame input the live cluster got.
 //! 4. `kit.begin_frame(&host.live_layout(..))`, then [`draw::backdrop`], the live cluster,
 //!    then [`OsdHost::draw`].
@@ -22,7 +24,7 @@ use crate::nav::{Mode, NavInput, NavOutput, OsdController};
 use crate::revs::{NoRevs, RevsBackend, RevsNow, RevsView};
 use fh6_clusters::clusters::liquid_glass;
 use fh6_core::{oled_care, AppConfig, ClusterTheme, ScrimFit};
-use fh6_kit::{wgpu, CarRevs, Cluster, Color, FrameInput, ImageId, Kit, Layout, Painter, Pools, Tokens, View};
+use fh6_kit::{wgpu, CarRevs, Cluster, Color, FrameInput, ImageId, Kit, Layout, Painter, Pools, Setup, Tokens, View};
 use std::path::Path;
 use std::time::Duration;
 
@@ -44,6 +46,8 @@ pub struct OsdHost {
     live_rpm: f32,
     thumbs: Vec<(ClusterTheme, Box<dyn Cluster>)>,
     order: [Option<ClusterTheme>; THUMBS],
+    /// Frames since the card last moved ([`OsdHost::prepare`]).
+    still: u8,
     last_tab: Tab,
     /// The studio the OSD's glass mirrors (the Liquid Glass cluster's, so both look like one
     /// material); `None` falls back to the kit's analytic studio.
@@ -70,6 +74,13 @@ impl std::fmt::Debug for OsdHost {
     }
 }
 
+/// The dashes the Cluster card shows for `view`: the chosen one between the shipped ones beside it.
+fn card(cfg: &AppConfig, view: View) -> [Option<ClusterTheme>; THUMBS] {
+    let selected = model::theme_for_view(cfg, view);
+    let [before, after] = [-1, 1].map(|step| model::theme_step(selected, step));
+    [Some(before), Some(selected), Some(after)]
+}
+
 impl OsdHost {
     /// A closed OSD using `fit` for camera changes and the scrim rows.
     #[must_use]
@@ -82,6 +93,7 @@ impl OsdHost {
             live_rpm: 0.0,
             thumbs: Vec::with_capacity(THUMB_CACHE + THUMBS),
             order: [None; THUMBS],
+            still: 0,
             last_tab: Tab::Cluster,
             env: None,
             drive: None,
@@ -156,6 +168,12 @@ impl OsdHost {
         self.ctl.focus_row(tab, row, cfg, &*self.fit)
     }
 
+    /// Focuses `row` on the tab that lists it.
+    #[cfg(test)]
+    fn focus(&mut self, row: RowId, cfg: &AppConfig) -> bool {
+        Tab::ALL.into_iter().any(|tab| self.focus_row(tab, row, cfg))
+    }
+
     /// Whether a dash-blocker row has focus (the live view then shows the real blocker under
     /// the cluster, see [`draw::live_backing`]).
     #[must_use]
@@ -196,13 +214,20 @@ impl OsdHost {
 
     /// The OSD opened: browse mode, editing `view`; the cluster glides from `anchor_x_4k`.
     pub fn open(&mut self, cfg: &AppConfig, view: View, anchor_x_4k: f32) {
+        self.closed();
         self.ctl.open(cfg, view);
-        self.ctl.edit.revs = self.revs.view();
         // The camera rows say from the start whether the camera patch will write them.
         self.ctl.edit.camera = self.fit.camera_changed(cfg);
         self.anim.reset(anchor_x_4k);
         self.last_tab = self.ctl.tab();
         self.last_input = None;
+    }
+
+    /// The OSD closed: what Left could still bring back is final. Opening it does the same, for a
+    /// host that never said so.
+    pub fn closed(&mut self) {
+        self.revs.settle();
+        self.ctl.edit.revs = self.revs.view();
     }
 
     /// The view the live cluster should show (the one being edited).
@@ -262,8 +287,18 @@ impl OsdHost {
         self.loaded = false;
     }
 
-    /// Creates the Cluster card's clusters if the selection moved while its row has focus, and
-    /// loads the OSD's assets if [`OsdHost::load_assets`] has not. Call before `begin_frame`.
+    /// Loads the OSD's assets if [`OsdHost::load_assets`] has not, and builds the Cluster card's
+    /// pictures while its row has focus: the chosen dash and the shipped one at either side. Call
+    /// before `begin_frame`.
+    ///
+    /// Building a dash can take many refreshes, and a press must show at once. So the frame in
+    /// which the card moves builds nothing: it shows the new name and count. The next frame is the
+    /// live view's, which builds the chosen dash then, and after it each picture that is missing
+    /// has a frame of its own. Steps that come faster than that show their names alone. The menu
+    /// opens on this card and fades in first: a dash that [`OsdHost::warm`] did not build waits
+    /// until the menu stands.
+    ///
+    /// Returns true while a picture may be missing; a preview calls it until it is false.
     pub fn prepare(
         &mut self,
         kit: &mut Kit,
@@ -271,29 +306,40 @@ impl OsdHost {
         queue: &wgpu::Queue,
         assets: Option<&Path>,
         cfg: &AppConfig,
-    ) {
+    ) -> bool {
         self.load_assets(kit, device, queue, assets);
         if !self.carousel_visible(cfg) {
-            return;
+            return false;
         }
-        let selected = model::theme_for_view(cfg, self.ctl.edit.view);
-        let mut order = [None; THUMBS];
-        for (i, slot) in order.iter_mut().enumerate() {
-            *slot = Some(model::theme_step(selected, i as i32 - 1));
+        let order = card(cfg, self.ctl.edit.view);
+        if order != self.order {
+            self.order = order;
+            self.still = 0;
+            return true;
         }
-        if order == self.order {
-            return;
+        self.still = self.still.saturating_add(1);
+        let Some(theme) = self.missing(order) else {
+            return false;
+        };
+        if self.anim.opening() || (self.still == 1 && Some(theme) != order[1]) {
+            return true;
         }
-        self.order = order;
-        for theme in order.into_iter().flatten() {
-            if !self.thumbs.iter().any(|(t, _)| *t == theme) {
-                let cluster = {
-                    let mut setup = kit.setup(device, queue, assets);
-                    fh6_clusters::registry::create(theme, &mut setup)
-                };
-                self.thumbs.push((theme, cluster));
-            }
-        }
+        self.build(theme, order, &mut kit.setup(device, queue, assets));
+        true
+    }
+
+    /// The dash of `order` to build next: the chosen one, then its neighbours.
+    fn missing(&self, [before, selected, after]: [Option<ClusterTheme>; THUMBS]) -> Option<ClusterTheme> {
+        let built = |theme: &ClusterTheme| self.thumbs.iter().any(|(t, _)| t == theme);
+        [selected, after, before]
+            .into_iter()
+            .flatten()
+            .find(|theme| !built(theme))
+    }
+
+    /// Builds `theme` small. A full cache drops one that `order` does not show.
+    fn build(&mut self, theme: ClusterTheme, order: [Option<ClusterTheme>; THUMBS], setup: &mut Setup<'_>) {
+        self.thumbs.push((theme, fh6_clusters::registry::create(theme, setup)));
         while self.thumbs.len() > THUMB_CACHE {
             match self.thumbs.iter().position(|(t, _)| !order.contains(&Some(*t))) {
                 Some(i) => {
@@ -302,6 +348,26 @@ impl OsdHost {
                 None => break,
             }
         }
+    }
+
+    /// Builds one of the dashes the Cluster card shows when the menu opens on `view`. A dash seen for
+    /// the first time takes 0.2 to 1.2 s to load, so a render loop calls this while nothing is on
+    /// the screen, and the first opening finds them. True while one was missing.
+    pub fn warm(
+        &mut self,
+        kit: &mut Kit,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        assets: Option<&Path>,
+        cfg: &AppConfig,
+        view: View,
+    ) -> bool {
+        let order = card(cfg, view);
+        let Some(theme) = self.missing(order) else {
+            return false;
+        };
+        self.build(theme, order, &mut kit.setup(device, queue, assets));
+        true
     }
 
     /// Advances motion and the thumbnail clusters with the frame the live cluster got.
@@ -517,24 +583,49 @@ mod tests {
     }
 
     #[test]
-    fn relearn_hands_the_focus_to_a_row_a_second_press_leaves_alone() {
-        // The row goes once the car's revs are forgotten, and nobody chose the one that takes its
-        // focus: Right on the Shift lights above it turns them off in this car, and the Limiter
-        // light under it makes the dash flash.
+    fn relearn_keeps_its_row_until_the_menu_closes() {
+        // Left there brings the car's revs back (board Fewer presses r1, 5). The next opening has
+        // no such row, and nobody chose the one that takes its focus: Right on the Shift lights
+        // above it turns them off in this car, and the Limiter light under it makes the dash flash.
         let mut cfg = AppConfig::default();
         let mut host = OsdHost::new(&Tokens::default(), Box::new(ConfigOnlyFit));
         host.set_revs(gt3(true));
         host.open(&cfg, View::Cockpit, 1920.0);
-        assert!(host.focus_row(Tab::Cluster, RowId::Relearn, &cfg));
+        assert!(host.focus(RowId::Relearn, &cfg));
         assert!(press_right(&mut host, &mut cfg, 16).revs);
-        let row = host.ctl.focused_row(&cfg, &ConfigOnlyFit);
-        assert_eq!(row, Some(RowId::CarShift));
-        assert_eq!(host.dyno_show(&cfg), DynoShow::Dwell);
+        let row = |host: &OsdHost, cfg: &AppConfig| host.ctl.focused_row(cfg, &ConfigOnlyFit);
+        assert_eq!(row(&host, &cfg), Some(RowId::Relearn));
 
         let before = (host.revs(), cfg.clone());
         let again = press_right(&mut host, &mut cfg, 400);
         assert!(!again.revs && !again.changed, "a second press: {again:?}");
-        assert_eq!((host.revs(), cfg), before);
+        assert_eq!((host.revs(), cfg.clone()), before);
+
+        host.closed();
+        host.open(&cfg, View::Cockpit, 1920.0);
+        assert_eq!(row(&host, &cfg), Some(RowId::CarShift));
+        assert_eq!(host.dyno_show(&cfg), DynoShow::Dwell);
+        assert_eq!(
+            host.revs().car().map(|c| (c.learned(), c.forgotten)),
+            Some((false, false))
+        );
+    }
+
+    #[test]
+    fn a_new_palette_is_kept_once_the_menu_closes() {
+        let mut cfg = AppConfig {
+            color_mode: fh6_core::ColorMode::Random,
+            ..AppConfig::default()
+        };
+        let mut host = OsdHost::new(&Tokens::default(), Box::new(ConfigOnlyFit));
+        host.open(&cfg, View::Cockpit, 1920.0);
+        assert!(host.focus(RowId::Reroll, &cfg));
+        assert!(press_right(&mut host, &mut cfg, 16).changed);
+        let says = |host: &OsdHost| model::help(RowId::Reroll, &host.ctl.edit);
+        assert_eq!(says(&host), Some("New palette \u{b7} Left brings the last one back"));
+        host.closed();
+        host.open(&cfg, View::Cockpit, 1920.0);
+        assert_eq!(says(&host), Some("Right rolls a new palette and keeps it"));
     }
 
     #[test]
@@ -569,7 +660,7 @@ mod tests {
     #[test]
     fn the_limiter_light_row_speaks_of_the_dash_in_the_live_view() {
         // A car's profile can have its own dash, which the live view shows and the row does not.
-        const NONE: &str = "For your other dashes; this one stays lit on the limiter";
+        const NONE: &str = "For your other clusters; this one stays lit on the limiter";
         const STROBE: &str = "Flashes ten times a second on the limiter";
         let global = AppConfig::default();
         let own = AppConfig {
@@ -633,7 +724,7 @@ mod tests {
             camera_patch_auto: true,
             ..base.clone()
         };
-        assert!(host.focus_row(Tab::Fit, RowId::CameraPatch, &base));
+        assert!(host.focus(RowId::CameraPatch, &base));
         host.note_profile(&base, &auto);
         assert_eq!(
             model::help(RowId::CameraPatch, &host.ctl.edit),
@@ -797,12 +888,9 @@ mod gates {
         host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
         host.sync_revs(&now);
         let rows = model::rows(Tab::Cluster, host.ctl.ctx(&cfg, host.fit()));
-        let revs_at = rows
-            .as_slice()
-            .iter()
-            .position(|r| *r == RowId::Revs)
-            .expect("a Revs row");
-        let ups = rows.as_slice().len() - revs_at;
+        let at = |id| rows.as_slice().iter().position(|r| *r == id).expect("the row");
+        // The menu opens on the Cluster card; Up past the first row comes round to the last.
+        let ups = at(RowId::Cluster) + rows.as_slice().len() - at(RowId::Revs);
         let mut t = 1000;
         for _ in 0..ups {
             press(&mut host, &mut cfg, t, crate::nav::UP, crate::nav::UP);
@@ -851,12 +939,12 @@ mod gates {
             Duration::ZERO
         }),
         ("the cockpit FOV and the driving position", |h, c| {
-            assert!(h.focus_row(Tab::Fit, RowId::FovCockpit, c));
+            assert!(h.focus(RowId::FovCockpit, c));
             Duration::ZERO
         }),
         ("the seat height", |h, c| {
             c.driver_seat_height_m = 0.020;
-            assert!(h.focus_row(Tab::Fit, RowId::SeatHeight, c));
+            assert!(h.focus(RowId::SeatHeight, c));
             Duration::ZERO
         }),
         ("the cluster height and its default line", |h, c| {
@@ -886,7 +974,7 @@ mod gates {
 
     /// Frames before the measured ones: the scene's buffers reach their size, the thumbnail
     /// clusters exist, every glyph is in the atlas and the springs have moved.
-    const WARM_FRAMES: u32 = 24;
+    const WARM_FRAMES: u32 = 40;
     const MEASURED_FRAMES: u32 = 8;
 
     /// Heap allocations of the OSD's own share of a warm frame, at their worst over
@@ -1026,6 +1114,122 @@ mod gates {
     }
 
     #[test]
+    fn the_menu_stands_before_it_builds_the_dashes_of_its_card() {
+        // It opens on the Cluster card. A dash seen for the first time takes 0.2 to 1.2 s to load,
+        // and a menu that stops half faded in looks like one that did not open.
+        let mut nk = NoopKit::new();
+        let cfg = AppConfig::default();
+        let mut host = OsdHost::new(&nk.tokens, Box::new(ConfigOnlyFit));
+        host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
+        let palette = Palette::family(&nk.tokens, "liquidGlass");
+        let logo = Logo::default();
+        let fonts = nk.kit.font_choice(None);
+        let data = LiveDynoGenerator::new().tick(DT);
+        let signals = SignalSmoother::new().update(&data, &cfg, &nk.tokens, DT);
+        let input = FrameInput {
+            telemetry: &data,
+            signals: &signals,
+            dt: DT,
+            t: 0.0,
+            config: &cfg,
+            palette: &palette,
+            tokens: &nk.tokens,
+            fonts,
+            logo: &logo,
+            view: View::Cockpit,
+            limiter_style: cfg.limiter_style,
+            reduced_flash: cfg.limiter_style.reduced_flash(),
+        };
+        let mut open_at_each = Vec::new();
+        for _ in 0..30 {
+            let had = host.thumbs.len();
+            host.prepare(&mut nk.kit, &nk.device, &nk.queue, None, &cfg);
+            if host.thumbs.len() > had {
+                open_at_each.push(host.anim.open.progress());
+            }
+            host.update(&input, &nk.kit, Frame::new(TARGET), &cfg);
+        }
+        assert_eq!(open_at_each, [1.0; THUMBS]);
+    }
+
+    #[test]
+    fn a_menu_finds_the_dashes_that_were_built_while_it_was_closed() {
+        let mut nk = NoopKit::new();
+        let cfg = AppConfig::default();
+        let mut host = OsdHost::new(&nk.tokens, Box::new(ConfigOnlyFit));
+        // One at a time: the dash itself may have to come up in between.
+        let mut calls = 0;
+        while host.warm(&mut nk.kit, &nk.device, &nk.queue, None, &cfg, View::Cockpit) {
+            calls += 1;
+            assert_eq!(host.thumbs.len(), calls);
+        }
+        assert_eq!(calls, THUMBS);
+        host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
+        while host.prepare(&mut nk.kit, &nk.device, &nk.queue, None, &cfg) {}
+        assert!(host.order.iter().all(Option::is_some), "the card shows them");
+        assert_eq!(host.thumbs.len(), THUMBS, "none was missing");
+    }
+
+    #[test]
+    fn a_step_on_the_cluster_card_shows_its_name_before_a_dash_is_built() {
+        // Lead · Design, 2026-12-22: a dash that comes late shows its name and count at once. The
+        // card draws both itself, so the frame of a step builds nothing; the live view then has
+        // the next frame, and each picture that is missing has one of its own.
+        let mut nk = NoopKit::new();
+        let mut cfg = AppConfig::default();
+        let mut host = OsdHost::new(&nk.tokens, Box::new(ConfigOnlyFit));
+        host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
+        assert!(host.focus_row(Tab::Cluster, RowId::Cluster, &cfg));
+        // The dashes each of the next `frames` frames builds, and whether the last one leaves some.
+        let mut frames = |host: &mut OsdHost, cfg: &AppConfig, frames: usize| {
+            let mut built = Vec::new();
+            let mut more = true;
+            for _ in 0..frames {
+                let had: Vec<ClusterTheme> = host.thumbs.iter().map(|(t, _)| *t).collect();
+                more = host.prepare(&mut nk.kit, &nk.device, &nk.queue, None, cfg);
+                let new = host.thumbs.iter().map(|(t, _)| *t).filter(|t| !had.contains(t));
+                built.push(new.collect::<Vec<_>>());
+            }
+            (built, more)
+        };
+        let dash = |cfg: &AppConfig, step| model::theme_step(model::theme_for_view(cfg, View::Cockpit), step);
+
+        // The row takes the focus: the names, then the chosen dash with the live view's, then
+        // the ones beside it.
+        let (built, more) = frames(&mut host, &cfg, 5);
+        assert_eq!(
+            built,
+            [
+                vec![],
+                vec![dash(&cfg, 0)],
+                vec![dash(&cfg, 1)],
+                vec![dash(&cfg, -1)],
+                vec![]
+            ]
+        );
+        assert!(!more, "all there");
+
+        // One step to the right: the chosen dash's picture is there, only the next one is new.
+        let mut t = 1000;
+        press(&mut host, &mut cfg, t, RIGHT, RIGHT);
+        press(&mut host, &mut cfg, t + 50, 0, 0);
+        let (built, more) = frames(&mut host, &cfg, 4);
+        assert_eq!(built, [vec![], vec![], vec![dash(&cfg, 1)], vec![]]);
+        assert!(!more, "all there");
+
+        // Steps that come faster than that show their names and build nothing.
+        for _ in 0..3 {
+            t += 1000;
+            press(&mut host, &mut cfg, t, RIGHT, RIGHT);
+            press(&mut host, &mut cfg, t + 50, 0, 0);
+            assert_eq!(frames(&mut host, &cfg, 1), (vec![vec![]], true));
+        }
+        // Then the chosen dash comes first.
+        let (built, _) = frames(&mut host, &cfg, 1);
+        assert_eq!(built, [vec![dash(&cfg, 0)]]);
+    }
+
+    #[test]
     fn a_new_kit_gets_its_own_assets_and_thumbnails() {
         let dir = stand_in_assets("device");
         let assets = Some(dir.as_path());
@@ -1042,7 +1246,7 @@ mod gates {
         // `prepare` finds them loaded and reads nothing again; it builds the Cluster card: the
         // selected dash and its neighbours (fewer while fewer than three dashes have shipped).
         let shown = fh6_clusters::catalog::shipped().len().clamp(1, THUMBS);
-        host.prepare(&mut old.kit, &old.device, &old.queue, assets, &cfg);
+        while host.prepare(&mut old.kit, &old.device, &old.queue, assets, &cfg) {}
         assert_eq!((host.env, host.drive), loaded);
         assert_eq!(host.thumbs.len(), shown);
 
@@ -1053,7 +1257,7 @@ mod gates {
 
         // The new kit gets its own images and its own carousel.
         let mut new = NoopKit::new();
-        host.prepare(&mut new.kit, &new.device, &new.queue, assets, &cfg);
+        while host.prepare(&mut new.kit, &new.device, &new.queue, assets, &cfg) {}
         let env = host.env.expect("the studio loads into the new kit");
         let drive = host.drive.expect("the layers load into the new kit");
         for image in [
@@ -1076,10 +1280,10 @@ mod gates {
         // Only the focused Cluster row shows its card: with another row focused no thumbnail is
         // made, and the card's three come when the row takes focus.
         assert!(host.focus_row(Tab::Cluster, RowId::Category, &cfg));
-        host.prepare(&mut new.kit, &new.device, &new.queue, None, &cfg);
+        assert!(!host.prepare(&mut new.kit, &new.device, &new.queue, None, &cfg));
         assert!(host.thumbs.is_empty() && host.order == [None; THUMBS]);
         assert!(host.focus_row(Tab::Cluster, RowId::Cluster, &cfg));
-        host.prepare(&mut new.kit, &new.device, &new.queue, None, &cfg);
+        while host.prepare(&mut new.kit, &new.device, &new.queue, None, &cfg) {}
         assert_eq!(host.thumbs.len(), shown);
         let selected = model::theme_for_view(&cfg, View::Cockpit);
         assert_eq!(
