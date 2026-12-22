@@ -285,16 +285,16 @@ const STEP: f32 = 0.3;
 /// elevation and strength: the key behind the plate on the left, the strip across from it in
 /// front, the one on the right; then the sky.
 const LAMPS: [([f32; 2], f32); 3] = [([-135.0, 38.0], 1.0), ([45.0, 14.0], 0.5), ([-40.0, 18.0], 0.3)];
-const SKY: f32 = 0.3;
+const SKY: f32 = 0.6;
 /// A lamp is a soft box this many degrees from its middle to its edge.
 const SOFT: f32 = 12.0;
 /// Quartz grains are broken, not round: the share of a grain's own facet in where it faces, and
 /// how much their brightness differs, 95th over 5th percentile.
-const FACET: f32 = 0.5;
-const SPREAD: f32 = 1.7;
+const FACET: f32 = 0.25;
+const SPREAD: f32 = 1.5;
 /// Keeps the 95th percentile of the lit px under 0.667 (0.20 of the cluster's 0.30); above
 /// `KNEE` the light rolls off towards 1, the brightest glint.
-const LIGHT: f32 = 0.89;
+const LIGHT: f32 = 0.83;
 const KNEE: f32 = 0.7;
 /// Sub-pixels to a px, each way.
 const FINE: usize = 4;
