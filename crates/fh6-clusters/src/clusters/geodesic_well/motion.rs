@@ -11,7 +11,7 @@ use crate::common::gball::felt_force;
 use fh6_core::telemetry::FH6TelemetryData;
 use fh6_kit::cluster::MIN_LIMITER_RPM;
 use fh6_kit::math::smoothstep;
-use fh6_kit::{vec2, Easing, Signals, Spring, SpringSpec, Strobe, StrobeClock, Tokens, Vec2};
+use fh6_kit::{vec2, Easing, LimiterStyle, Signals, Spring, SpringSpec, Strobe, StrobeClock, Tokens, Vec2};
 
 /// A frame at least this long (s) is a stall or a resume: everything takes its place at once.
 const SNAP_DT: f32 = 0.09;
@@ -70,8 +70,9 @@ pub struct Rules {
     pub build: f32,
     /// A stage lets go this many rpm under its threshold (tokens `revStages.hysteresisRpm`).
     pub release: f32,
-    /// Reduced flash: the strobe breathes, and start-up and gear changes have no flourish.
-    pub calm: bool,
+    /// How the driver wants the limiter's light. With any style but the strobe, start-up and gear
+    /// changes have no flourish either.
+    pub style: LimiterStyle,
     /// The comfort switch: the lattice stands still.
     pub still: bool,
 }
@@ -86,7 +87,8 @@ pub enum Stage {
     Build,
     /// The rim is closed and white hot, and steady.
     Shift,
-    /// The cup has turned red, and the jewel strobes.
+    /// The cup has turned red, and the jewel strobes. The red outlasts this stage
+    /// ([`Rev::red`]).
     Limiter,
 }
 
@@ -131,9 +133,10 @@ pub struct Rev {
     pub red_from: f32,
     /// How white hot the closed rim is: 1 from the shift on, then the afterglow.
     pub closed: f32,
-    /// How far the cup has turned red: 1 on the limiter, then the afterglow.
+    /// How far the cup has turned red: 1 while the limiter's look holds, then the afterglow. An
+    /// engine that bounces off its limiter does not make the cup flash (RL13).
     pub red: f32,
-    /// The jewel's light, the dash's only strobe.
+    /// The jewel's light, the dash's only strobe: it alone follows the limiter itself.
     pub jewel: f32,
     clock: StrobeClock,
 }
@@ -158,17 +161,16 @@ impl Rev {
             Stage::Cruise
         };
         let limiter = self.stage == Stage::Limiter;
+        let held = known && sig.limiter_held;
+        self.closed = lamp(self.closed, held || self.stage >= Stage::Shift, dt);
+        self.red = lamp(self.red, held, dt);
         self.clock.update(limiter, dt);
-        self.closed = lamp(self.closed, self.stage >= Stage::Shift, dt);
-        self.red = lamp(self.red, limiter, dt);
-        self.jewel = if !limiter {
-            lamp(self.jewel, false, dt)
-        } else if rules.calm {
-            Strobe::breath(self.clock.t())
-        } else if Strobe::LIMITER.lit(&self.clock) {
-            1.0
+        self.jewel = if limiter {
+            Strobe::LIMITER
+                .limiter_light(&self.clock, self.clock.t(), rules.style)
+                .max(JEWEL_DARK)
         } else {
-            JEWEL_DARK
+            lamp(self.jewel, false, dt)
         };
     }
 
@@ -562,7 +564,7 @@ impl Motion {
     pub fn update(&mut self, sig: &Signals, data: &FH6TelemetryData, rules: &Rules, dt: f32) {
         let snap = self.race_on != Some(sig.race_on) || dt >= SNAP_DT;
         self.race_on = Some(sig.race_on);
-        self.boot.update(sig.race_on, rules.calm, dt);
+        self.boot.update(sig.race_on, rules.style.reduced_flash(), dt);
         self.rev.update(sig, rules, dt, snap);
         self.load.update(sig, data, dt, snap);
         self.road.update(sig, data, rules, dt, snap);
@@ -600,7 +602,7 @@ mod tests {
     const RULES: Rules = Rules {
         build: 0.85,
         release: 120.0,
-        calm: false,
+        style: LimiterStyle::Strobe,
         still: false,
     };
 
@@ -686,13 +688,20 @@ mod tests {
             let m = rig.step(&data, SEQUENCE_DT);
             let (stage, rev) = (m.rev.stage, m.rev);
             let want = match i {
-                0..=26 | 44..=59 => {
+                0..=26 | 43..=59 => {
                     assert!(stage < Stage::Shift, "frame {i}: {stage:?} at {rpm}");
+                    // The upshift is on frame 42, with the revs still on the limiter; on 43 they
+                    // have dropped, and what is left is an afterglow.
+                    let most = if i == 43 { 0.6 } else { 0.3 };
+                    assert!(
+                        rev.closed < most && rev.red < most && rev.jewel < most,
+                        "frame {i}: {rev:?}"
+                    );
                     continue;
                 }
                 27 => Stage::Shift,
-                28..=41 => Stage::Limiter,
-                _ => continue,
+                28..=42 => Stage::Limiter,
+                _ => unreachable!(),
             };
             assert_eq!(stage, want, "frame {i} at {rpm}");
             assert_eq!(rev.closed, 1.0, "the rim closes on the frame, not after it");
@@ -725,6 +734,58 @@ mod tests {
             }
             assert!((10..=15).contains(&dark), "{limiter} rpm: {dark} of 27 frames dark");
         }
+    }
+
+    #[test]
+    fn two_seconds_past_the_shift_point_never_look_like_the_limiter() {
+        let mut rig = Rig::new();
+        for i in 0..120 {
+            let rev = rig.step(&at_rpm(8800.0, 9000.0), DT).rev;
+            assert_eq!((rev.stage, rev.red, rev.jewel), (Stage::Shift, 0.0, 0.0), "frame {i}");
+        }
+    }
+
+    #[test]
+    fn an_engine_bouncing_off_its_limiter_flashes_only_the_jewel() {
+        // RL13's note: a cut that drops 3, 5 or 8 % of the revs, eight times a second.
+        for drop in [0.03, 0.05, 0.08] {
+            for hz in [60.0, 120.0, 144.0] {
+                let what = format!("{drop} at {hz} Hz");
+                let mut rig = Rig::new();
+                rig.step(&at_rpm(8000.0, 9000.0), 1.0 / hz);
+                let mut left = 0;
+                for i in 0..(2.0 * hz) as usize {
+                    let cut = (i as f32 / hz * 8.0).fract() >= 0.4;
+                    let rpm = 8990.0 * if cut { 1.0 - drop } else { 1.0 };
+                    let rev = rig.step(&at_rpm(rpm, 9000.0), 1.0 / hz).rev;
+                    assert_eq!((rev.closed, rev.red), (1.0, 1.0), "{what}, frame {i}");
+                    left += u32::from(rev.stage < Stage::Limiter);
+                }
+                assert!(left > 30, "{what}: the limiter itself comes and goes");
+                // The driver lifts a little: half a second later the red goes.
+                let mut held = 0;
+                while rig.step(&at_rpm(8200.0, 9000.0), 1.0 / hz).rev.red == 1.0 {
+                    held += 1;
+                    assert!(held < 200, "{what}: it never ends");
+                }
+                let held = held as f32 / hz;
+                assert!((0.3..=0.52).contains(&held), "{what}: held {held} s");
+            }
+        }
+    }
+
+    #[test]
+    fn a_gear_change_ends_the_limiters_look_at_once() {
+        let mut rig = Rig::new();
+        rig.hold(&at_rpm(8950.0, 9000.0), 0.5);
+        let next = |rpm: f32| FH6TelemetryData {
+            gear: 4,
+            ..at_rpm(rpm, 9000.0)
+        };
+        let rev = rig.step(&next(7000.0), DT).rev;
+        assert!(rev.stage < Stage::Shift && rev.closed < 0.6 && rev.red < 0.6, "{rev:?}");
+        let rev = rig.hold(&next(7000.0), 0.3).rev;
+        assert_eq!((rev.closed, rev.red, rev.jewel), (0.0, 0.0, 0.0));
     }
 
     #[test]
@@ -816,14 +877,19 @@ mod tests {
     }
 
     #[test]
-    fn reduced_flash_breathes_and_leaves_out_the_flourishes() {
-        let mut rig = Rig::new();
-        rig.rules.calm = true;
-        rig.step(&FH6TelemetryData::default(), DT);
-        for i in 0..60 {
-            let m = rig.step(&at_rpm(8950.0, 9000.0), DT);
-            assert!((0.6..=1.0).contains(&m.rev.jewel), "frame {i}: {}", m.rev.jewel);
-            assert_eq!((m.boot.laid(), m.boot.sweep()), (1.0, 0.0), "no start-up show");
+    fn the_calm_styles_breathe_or_hold_and_leave_out_the_flourishes() {
+        for (style, least) in [(LimiterStyle::Breath, 0.6), (LimiterStyle::Steady, 1.0)] {
+            let mut rig = Rig::new();
+            rig.rules.style = style;
+            rig.step(&FH6TelemetryData::default(), DT);
+            let mut low = f32::MAX;
+            for i in 0..60 {
+                let m = rig.step(&at_rpm(8950.0, 9000.0), DT);
+                low = low.min(m.rev.jewel);
+                assert!(m.rev.jewel <= 1.0, "{style} frame {i}: {}", m.rev.jewel);
+                assert_eq!((m.boot.laid(), m.boot.sweep()), (1.0, 0.0), "no start-up show");
+            }
+            assert!(near(low, least, 0.01), "{style}: down to {low}");
         }
     }
 
