@@ -48,6 +48,8 @@ pub struct GpuContext {
 pub(crate) fn new_instance() -> wgpu::Instance {
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
     desc.backends = wgpu::Backends::DX12;
+    desc.flags.remove(wgpu::InstanceFlags::VALIDATION);
+    desc.flags = desc.flags.with_env();
     desc.backend_options.dx12.presentation_system = wgpu::Dx12SwapchainKind::DxgiFromVisual;
     desc.backend_options.dx12.latency_waitable_object = wgpu::Dx12UseFrameLatencyWaitableObject::Wait;
     wgpu::Instance::new(desc)

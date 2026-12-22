@@ -1,0 +1,78 @@
+# A trial, not for main: does Windows' Direct3D debug layer report corruption where there is none?
+name: debug-layer-trial
+
+on:
+  push:
+    branches: [claude/check-debug-layer]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_TERM_COLOR: never
+
+jobs:
+  # Devices come and go beside each other for 8 s, eight times over.
+  stress:
+    name: stress (layer ${{ matrix.layer }}, ${{ matrix.threads }} threads)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { layer: "1", threads: "4" }
+          - { layer: "0", threads: "4" }
+          - { layer: "1", threads: "1" }
+    env:
+      WGPU_VALIDATION: ${{ matrix.layer }}
+      TRIAL_THREADS: ${{ matrix.threads }}
+      TRIAL_SECONDS: "8"
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.100 --profile minimal; rustup default 1.100
+      - run: cargo test -p fh6-kit --locked --no-run --test debug_layer_trial
+      - run: |
+          Add-Type -Namespace Crash -Name Win -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
+          [void][Crash.Win]::SetErrorMode(0x8001)
+          New-Item -Force 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps' | Out-Null
+          $exe = (Get-ChildItem target/debug -Recurse -Filter 'debug_layer_trial-*.exe')[0].FullName
+          foreach ($n in 1..8) {
+            $out = & $exe --nocapture 2>&1 | Out-String
+            "TRIAL run ${n}: exit 0x$('{0:x8}' -f $LASTEXITCODE) $([regex]::Match($out, 'devices: \d+').Value)"
+          }
+          exit 0
+      - run: |
+          $dumps = Get-ChildItem "$env:LOCALAPPDATA\CrashDumps" -ErrorAction SilentlyContinue
+          "TRIAL dumps: $(@($dumps).Count)"
+          foreach ($dump in $dumps) {
+            "TRIAL --- $($dump.Name)"
+            & 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe' -y 'srv*' -z $dump.FullName -c '.ecxr; k 12; q' |
+              Select-String ' - code |\+0x' | ForEach-Object { "TRIAL $($_.Line)" }
+          }
+
+  # What the layer says about the kit's own frames, which no test shows today.
+  messages:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [glass_gpu, render_gpu]
+    env:
+      WGPU_VALIDATION: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.100 --profile minimal; rustup default 1.100
+      - run: cargo test -p fh6-kit --locked --no-run --test ${{ matrix.test }}
+      - run: |
+          $exe = (Get-ChildItem target/debug -Recurse -Filter '${{ matrix.test }}-*.exe')[0].FullName
+          $log = & 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe' -g -G -c 'k 20; q' $exe 2>&1 | ForEach-Object { "$_" }
+          "TRIAL lines: $($log.Count)"
+          $log | Select-String 'test result' | ForEach-Object { "TRIAL $($_.Line)" }
+          $log | Select-String 'D3D12 (CORRUPTION|ERROR|WARNING)|DXGI (CORRUPTION|ERROR|WARNING)' |
+            Group-Object { if ($_.Line -match '\[ ([A-Z_ ]+#\d+: \w+)') { $Matches[1] } else { 'other' } } |
+            Sort-Object Count -Descending | ForEach-Object { "TRIAL $($_.Count) x $($_.Name)"; "TRIAL     $($_.Group[0].Line)" }
+          exit 0
