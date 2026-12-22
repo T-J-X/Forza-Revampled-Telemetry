@@ -164,7 +164,18 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
     Ok(args)
 }
 
+/// The checkout to work in: the nearest folder at or above the current one that holds the design
+/// tokens and the fonts, so an exe built elsewhere (GitHub's `check` workflow) works in any
+/// worktree. Without one, the checkout this exe was built from.
 fn workspace_root() -> PathBuf {
+    let is_repo = |d: &&Path| d.join("data/design_tokens.json").is_file() && d.join("assets/fonts").is_dir();
+    if let Some(found) = std::env::current_dir()
+        .ok()
+        .as_deref()
+        .and_then(|cwd| cwd.ancestors().find(is_repo))
+    {
+        return found.to_path_buf();
+    }
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     manifest
         .parent()
