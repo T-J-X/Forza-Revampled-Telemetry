@@ -6,13 +6,13 @@
 use crate::cluster::{inline_html, PAGE_CSS};
 use crate::{rel, Result, DT, H, MAX_GLYPH_PASSES, THUMB_FACTOR, W};
 use fh6_clusters::common::charm::{CharmDecl, CharmLane, Pendant};
-use fh6_clusters::registry;
 use fh6_clusters::review::trip_so_far;
-use fh6_core::{AppConfig, CarDatabase, CharmId, ClusterTheme, ColorMode, LimiterStyle, LogoZone, ScrimFit};
+use fh6_clusters::{placement, registry};
+use fh6_core::{AppConfig, CarDatabase, CharmId, ClusterTheme, ColorMode, LimiterStyle, LogoZone};
 use fh6_gpu::GpuContext;
 use fh6_kit::scrim::Wash;
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
-use fh6_kit::{Cluster, FontChoice, FrameInput, Kit, Layout, Logo, Palette, SignalSmoother, Tokens, View};
+use fh6_kit::{Cluster, FontChoice, FrameInput, Kit, Logo, Palette, SignalSmoother, Tokens, View};
 use fh6_osd::model::{self, RowId, Tab};
 use fh6_osd::nav::{NavInput, DOWN, LB, RB, RIGHT, VIEW};
 use fh6_osd::{
@@ -762,7 +762,8 @@ pub fn render_all(
         }
         live.dyno.set_engine(host.dyno_engine(), show);
         let palette = live.palette;
-        let base = Layout::from_config(&cfg, tokens, view, (W, H));
+        let theme = model::theme_for_view(&cfg, view);
+        let base = placement::layout(theme, &cfg, tokens, view, (W, H));
         for i in 0..45 {
             live.tick(tokens, &cfg, |input| {
                 if i == 44 {
@@ -776,7 +777,7 @@ pub fn render_all(
         let name = live.name;
         // As in the overlay: the real dash blocker under the live cluster while a blocker row
         // has focus (Hood and chase resolve to opacity 0, so the soft pool stays).
-        let blocker = Some(ScrimFit::from_config(&cfg, view.fit_view()))
+        let blocker = Some(placement::scrim(theme, &cfg, tokens, view, (W, H)))
             .filter(|fit| host.blocker_focused(&cfg) && fit.visible())
             .map(|fit| (fit, Wash::from_config(&cfg, palette.primary)));
         let mut img = RgbaImage {
@@ -931,7 +932,7 @@ pub fn render_sequence(
     host.set_fonts(kit.fonts().families());
     host.open(&cfg, view, cfg.cockpit_anchor_x as f32);
     focus(&mut host, &cfg, Tab::Fit, RowId::FovCockpit);
-    let base = Layout::from_config(&cfg, tokens, view, (W, H));
+    let base = placement::layout(model::theme_for_view(&cfg, view), &cfg, tokens, view, (W, H));
     let dir = out.join("osd").join("sequence");
     let thumbs = out.join("_thumbs/osd/sequence");
     std::fs::create_dir_all(&dir)?;

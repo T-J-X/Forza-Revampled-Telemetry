@@ -23,13 +23,14 @@ use crate::fit::{background, composite};
 use crate::gallery::Badges;
 use crate::{Result, DT, H, MAX_GLYPH_PASSES, THUMB_FACTOR, W};
 use fh6_clusters::catalog::{self, CatalogEntry};
+use fh6_clusters::placement;
 use fh6_clusters::registry;
 use fh6_clusters::review::{
     self, held_sequence_frame, revs_bounce_frame, revs_sequence_frame, sequence_frame, DriveContext, Driver, RevsPhase,
     HELD_SEQUENCE_FRAMES, HELD_SETTLE_FRAMES, HELD_STATES, RACE_PAGE, REVS_BOUNCE_FRAMES, REVS_BOUNCE_PHASES,
     REVS_CUT_RPM, REVS_PHASES, REVS_SEQUENCE_FRAMES, SEQUENCE_DT, SEQUENCE_FRAMES, STATES, WET_SETTLE_FRAMES,
 };
-use fh6_core::{AppConfig, FH6TelemetryData, FaceLight, FitView, LimiterStyle, ScrimFit};
+use fh6_core::{AppConfig, FH6TelemetryData, FaceLight, LimiterStyle};
 use fh6_gpu::GpuContext;
 use fh6_kit::scrim::{self, Wash};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
@@ -229,7 +230,7 @@ pub fn run(
 
     let mut rows = Vec::new();
     for (view, prefix) in views(cat) {
-        let layout = Layout::from_config(&cfg, tokens, view, (W, H));
+        let layout = placement::layout(cat.theme, &cfg, tokens, view, (W, H));
         let crop = envelope_crop(&layout, 48.0);
         let ctx = DriveContext {
             config: &cfg,
@@ -280,7 +281,7 @@ pub fn run(
             let mut cockpit = None;
             if let (View::Cockpit, Some(bg)) = (view, photo.as_ref()) {
                 // The driver's view: OEM scrim at 100% and the wash under the cluster.
-                let fit = ScrimFit::from_config(&cfg, FitView::Cockpit);
+                let fit = placement::scrim(cat.theme, &cfg, tokens, view, (W, H));
                 let wash = Wash::from_config(&cfg, palette.primary);
                 let over = sh.render(&layout, |p| {
                     scrim::draw_scrim(p, &fit);
@@ -332,7 +333,7 @@ pub fn run(
 
     // The motion sequence, in the first view the cluster is designed for.
     let (seq_view, _) = views(cat).first().copied().unwrap_or((View::Cockpit, ""));
-    let layout = Layout::from_config(&cfg, tokens, seq_view, (W, H));
+    let layout = placement::layout(cat.theme, &cfg, tokens, seq_view, (W, H));
     let crop = envelope_crop(&layout, 48.0);
     let ctx = DriveContext {
         config: &cfg,
@@ -472,7 +473,7 @@ pub fn run_revs(
     let mut key =
         String::from("run,frame,phase,gear,rpm,shift_rpm,limiter_rpm,on_limiter,no_shift_cue,source,limiter_held\n");
     for (n, (view, prefix)) in views.into_iter().enumerate() {
-        let layout = Layout::from_config(&cfg, tokens, view, (W, H));
+        let layout = placement::layout(cat.theme, &cfg, tokens, view, (W, H));
         let crop = envelope_crop(&layout, 48.0);
         let ctx = DriveContext {
             config: &cfg,
