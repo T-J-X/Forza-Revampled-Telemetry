@@ -2,7 +2,7 @@
 
 ## Now
 
-- Stage: **board R5 passed its R0** (Lead · Design, 2026-12-22 21:55, eight times yes; orch-retro 22:02). Layout, dial, row, pods, print, colours, shift and limiter are fixed. The findings: `D:\FH6\dashes\z_nismo_sport\boards\r5\review_lead-design\FINDINGS.md`.
+- Stage: **board R5 passed its R0** (Lead · Design, 2026-12-22 21:55, eight times yes; orch-retro 22:02 and 22:08). Layout, dial, row, pods, print, colours, shift and limiter are fixed. The findings: `D:\FH6\dashes\z_nismo_sport\boards\r5\review_lead-design\FINDINGS.md`.
 - **The dash rests.** In the plan it stands in group 6, after GtrNismoMfd and HakosukaS20; Lead · Efficiency rings when its turn comes (orch-retro, 22:02).
 - What passed is `boards\r5\v11\`, and Penpot shows it. `v13\`, made in the same hour, differs in four things: the red zone runs to the end tick at 8,500 as on `ref_02` and `ref_15` (v11 stopped it at 8), the lit grooves measure 0.48 instead of 0.51, the standard Z's white ring with a blue flare is one more light to choose, and at the shift the ring burns red in every light. Lead · Design was told by a row at 22:08; what counts is the answer to it.
 - On the branch, not on `main`: the pods v5 (`d719d09a`, 2026-12-16), then v5.1 of the pods and hub on top (rendered 2026-12-16 17:58 UTC, committed 2026-12-22), the plastic grain and their recipe. `mod.rs` is still the scaffold, on the branch and on `main`; `scale.rs` (the uneven rev scale, seven tests) stands beside it for the tests only.
@@ -23,9 +23,14 @@ In `D:\FH6\dashes\z_nismo_sport\boards\r5\`: `NOTES.md` says what each file does
 - The pods run out on strong cars: POWER ends at 400 kW (536 hp), BOOST and G at 1.5. Same face with doubled figures, chosen from the car's own values at a car change and never under way (ruling 181, HakosukaS20).
 - The housing is far too light. On `ref_02` the walls beside the screen measure 0.0003 to 0.001 and only a thin line of metal shines; the board's walls have 0.035 to 0.063, their lower corners 0.18, the dash top between the pods an even 0.12. Wanted: black leather with one sheen that dies away, walls black down into the corners, one thin bright line along the metal edge.
 - A name whose letters would be under 8 px high in the centre (BAC's full name: 5) takes the maker's short mark or emblem.
+- From orch-retro's second look at v13 (2026-12-22 22:08):
+  - Red past the limiter needs Lead · Design's exception to RL15. Asked for on HakosukaS20's terms: full light from the shift to `limiter_rpm`, a weaker spill from there to the end tick, so that the scale marks the limiter again. Draw it so unless the answer says otherwise.
+  - **Gear 10 does not fit.** Its figures are 129 px wide at 88 px high, the box has 96, and the shift row starts 76 px from the gear's middle; the narrowest cut of the font still needs 103. Find its size or place, and draw a picture of it.
+  - In cruise the rev needle reads 2.2:1 at the glance and the lit grooves 2.0:1. Lift the live reading to 3:1, with 0.50 as the cap.
+  - The pods' needles read 1.6 to 2.3:1. Whether small gauges need 3:1 is asked of Lead · Design, for HakosukaS20 too.
 - Then bring Penpot up to v14.
 
-Done when: `rerun.sh` says yes on v14 in mph, the walls measure under 0.005, Lead · Design has seen the red zone and the housing, and Penpot shows the same picture.
+Done when: `rerun.sh` says yes on v14 in mph, with zones for the rev needle and the grooves and with a picture in gear 10, the walls measure under 0.005, Lead · Design has seen the red zone and the housing, and Penpot shows the same picture.
 - Done: no
 
 ### 2. Plates, all in one render session
@@ -62,4 +67,9 @@ Done when: every closing line is answered, orch-retro has run the six-lead panel
 
 ## Open questions
 
-None. The eight questions of R5 are answered in the findings file.
+| Question | Who answers | Since |
+|---|---|---|
+| May the red zone run past the limiter to the end tick, full up to `limiter_rpm` and weaker past it (RL15)? | Lead · Design, asked by orch-retro | 2026-12-22 |
+| Do the needles of small gauges need 3:1 at the glance? | Lead · Design, asked by orch-retro | 2026-12-22 |
+
+The eight questions of R5 are answered in the findings file.
