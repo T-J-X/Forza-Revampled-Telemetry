@@ -921,7 +921,7 @@ mod tests {
     #[test]
     fn the_cabin_plate_keeps_the_grain_sdxl_drew_and_the_joined_seam() {
         // SDXL drew a fine weave; the upscale is one even grey.
-        let weave = |x: usize, y: usize| if (x / 2 + y / 2) % 2 == 0 { 0.6 } else { 0.3 };
+        let weave = |x: usize, y: usize| if (x / 2 + y / 2).is_multiple_of(2) { 0.6 } else { 0.3 };
         let base = Img::from_fn(352, 176, 3, |x, y| [weave(x, y); 4]);
         let drawn = Img::from_fn(1024, 512, 3, |_, _| [0.9; 4]);
         let plate = own_grain(&base, &drawn);
