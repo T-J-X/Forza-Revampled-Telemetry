@@ -1000,8 +1000,8 @@ pub fn render_sequence(
     let thumbs = out.join("_thumbs/osd/sequence");
     std::fs::create_dir_all(&dir)?;
     std::fs::create_dir_all(&thumbs)?;
-    let mut reel = Vec::new();
     let saver = Saver::new()?;
+    let mut reel = Vec::new();
     let mut before = 0;
     for f in 0..SEQUENCE_FRAMES {
         let held = sequence_held(f);
