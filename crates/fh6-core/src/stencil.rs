@@ -4,7 +4,8 @@
 //! The dash blocker's carbon plate is cut to this outline, so only the factory dial glass is
 //! covered and the wheel void below it belongs to the custom cluster. A car's shapes are
 //! learned once by the calibration ([`crate::gauge_learn`]) and kept in its profile
-//! (`OemGaugeShapes`); a car with none gets [`Stencil::default_plate`].
+//! (`OemGaugeShapes`); a car with none gets [`Stencil::unfitted_cover`], black over its whole
+//! binnacle, so the factory dials never show (TJX, 2026-12-16).
 //!
 //! The shapes are kept as fitted, without padding: [`Stencil::grown`] adds the margin when the
 //! plate is drawn. Everything here is `Copy` and has a fixed size, so the render path never
@@ -20,26 +21,97 @@ pub const MAX_SHAPES: usize = 8;
 
 /// The factory dial cavity on the reference cockpit at 4K: x 1705–2150, y 1405–1585
 /// (Scrim v3 board, measured on the reference photo, ±8 px; re-measure on real-game captures).
-pub const DEFAULT_DIALS: (f32, f32, f32, f32) = (1705.0, 1405.0, 2150.0, 1585.0);
-/// Corner radius of the default plate's outline before the margin.
-pub const DEFAULT_RADIUS: f32 = 36.0;
+pub const REFERENCE_DIALS: (f32, f32, f32, f32) = (1705.0, 1405.0, 2150.0, 1585.0);
 /// Padding around a car's dials when the plate is drawn (the board's 24 px).
 pub const DEFAULT_MARGIN: f32 = 24.0;
 /// Largest margin the config accepts.
 pub const MARGIN_MAX: f32 = 120.0;
-/// The reference binnacle's hood lip over the dials, for the default plate's top edge: an arch
-/// rising 25 px over the plate's width, so the plate tucks under the lip as on the Scrim v3
-/// clean-pass board (measured on that board's GT-R composite, ±8 px; before the margin).
-pub const DEFAULT_LIP: GaugeShape = GaugeShape::Arch {
+/// The reference binnacle's hood lip over the dials, for its plate's top edge: an arch rising
+/// 25 px over the plate's width, so the plate tucks under the lip as on the Scrim v3 clean-pass
+/// board (measured on that board's GT-R composite, ±8 px; before the margin).
+pub const REFERENCE_LIP: GaugeShape = GaugeShape::Arch {
     cx: 1930.0,
     cy: 2455.5,
     r: 1030.5,
     w: 16.0,
     a: 0.2052,
 };
-/// The default plate's body below the lip (before the margin): x 1672–2188 and y 1415–1620 once
-/// the margin is added, as on the board.
-pub const DEFAULT_BODY: (f32, f32, f32, f32) = (1696.0, 1439.0, 2164.0, 1596.0);
+/// The reference plate's body below the lip (before the margin): x 1672–2188 and y 1415–1620
+/// once the margin is added, as on the board.
+pub const REFERENCE_BODY: (f32, f32, f32, f32) = (1696.0, 1439.0, 2164.0, 1596.0);
+
+/// What hides the binnacle of a car that has no fit yet: `(x0, y0, x1, y1, radius)` before the
+/// margin. Three rounded rectangles, narrow and high over wide and low, because the binnacles
+/// that sit lower on the screen are the wider ones; the last two run off its bottom edge. Drawn
+/// opaque black with a soft edge they hide every dial of [`MEASURED_CARS`], parked and at speed.
+pub const UNFITTED_COVER: [(f32, f32, f32, f32, f32); 3] = [
+    (1520.0, 1344.0, 2332.0, 1880.0, 140.0),
+    (1384.0, 1496.0, 2460.0, 2280.0, 140.0),
+    (1052.0, 1596.0, 2804.0, 2376.0, 110.0),
+];
+
+/// The factory dials of five cars, measured on game frames (±4 px, before any margin), from the
+/// highest and narrowest binnacle to the lowest and widest: what [`UNFITTED_COVER`] is sized to.
+pub const MEASURED_CARS: [(&str, &[GaugeShape]); 5] = [
+    (
+        "Nissan GT-R R35",
+        &[
+            rect(1707.0, 1403.0, 1840.0, 1579.0, 66.0),
+            circle(1928.0, 1489.0, 92.0),
+            rect(2017.0, 1407.0, 2150.0, 1578.0, 30.0),
+        ],
+    ),
+    (
+        "Porsche 992 GT3 RS",
+        &[
+            rect(1553.0, 1476.0, 1775.0, 1708.0, 100.0),
+            rect(1789.0, 1456.0, 2052.0, 1677.0, 105.0),
+            rect(2064.0, 1482.0, 2297.0, 1703.0, 100.0),
+        ],
+    ),
+    (
+        "Subaru Legacy",
+        &[
+            circle(1512.0, 1768.0, 92.0),
+            circle(1730.0, 1728.0, 176.0),
+            circle(2064.0, 1724.0, 186.0),
+            circle(2314.0, 1753.0, 100.0),
+        ],
+    ),
+    (
+        "Alpine A110",
+        &[
+            circle(1717.0, 1880.0, 176.0),
+            circle(2092.0, 1880.0, 176.0),
+            rect(1828.0, 1700.0, 1982.0, 2015.0, 24.0),
+        ],
+    ),
+    (
+        "Nissan Skyline 2000 Turbo RS",
+        &[
+            circle(1630.0, 1900.0, 255.0),
+            circle(2206.0, 1902.0, 248.0),
+            rect(1110.0, 1735.0, 1390.0, 2080.0, 16.0),
+            rect(2465.0, 1675.0, 2745.0, 2080.0, 16.0),
+        ],
+    ),
+];
+
+/// Half the width of a learned car's plate, in heights of its tallest round dial
+/// ([`Stencil::binnacle_fill`]): the widest measured set of dials needs 1.61.
+pub const FILL_HALF: f32 = 1.65;
+/// How far below that dial the plate reaches, in the same heights: a neighbour may sit lower.
+pub const FILL_DOWN: f32 = 0.10;
+/// Width over height of a dial that counts as round.
+pub const ROUND_ASPECT: (f32, f32) = (0.8, 1.25);
+
+const fn circle(cx: f32, cy: f32, r: f32) -> GaugeShape {
+    GaugeShape::Circle { cx, cy, r }
+}
+
+const fn rect(x0: f32, y0: f32, x1: f32, y1: f32, r: f32) -> GaugeShape {
+    GaugeShape::RoundRect { x0, y0, x1, y1, r }
+}
 
 /// The 4K reference screen (3840 x 2160) mapped onto a `target` of any size: uniform by height
 /// (`k` target px per reference px), with the reference centre line on the target's centre line
@@ -199,6 +271,65 @@ impl GaugeShape {
         }
     }
 
+    /// A shape of the same kind that covers this one where it is, where a zoom by `k` about
+    /// `(ox, oy)` puts it, and everywhere between: the cabin slides toward the screen's centre as
+    /// the game widens its view with speed ([`crate::fit::speed_zoom`]).
+    #[must_use]
+    pub fn swept(&self, (ox, oy): (f32, f32), k: f32) -> Self {
+        if !k.is_finite() || k <= 0.0 || (k - 1.0).abs() < 1e-6 {
+            return *self;
+        }
+        match *self {
+            Self::Circle { cx, cy, r } => {
+                // The smallest circle round both ends.
+                let (dx, dy) = ((ox - cx) * (1.0 - k), (oy - cy) * (1.0 - k));
+                let (d, end) = ((dx * dx + dy * dy).sqrt(), r * k);
+                if d <= (r - end).abs() {
+                    return if end > r {
+                        self.transformed((ox, oy), (k, k), (0.0, 0.0))
+                    } else {
+                        *self
+                    };
+                }
+                let radius = 0.5 * (d + r + end);
+                let t = (radius - r) / d;
+                Self::Circle {
+                    cx: cx + dx * t,
+                    cy: cy + dy * t,
+                    r: radius,
+                }
+            }
+            Self::RoundRect { x0, y0, x1, y1, r } => {
+                let end = |v: f32, o: f32| o + (v - o) * k;
+                Self::round_rect(
+                    x0.min(end(x0, ox)),
+                    y0.min(end(y0, oy)),
+                    x1.max(end(x1, ox)),
+                    y1.max(end(y1, oy)),
+                    r * k.min(1.0),
+                )
+            }
+            Self::Arch { cx, cy, r, w, a } => {
+                // The band halfway, widened by half the way its farthest point travels.
+                let (dx, dy) = (cx - ox, cy - oy);
+                let at = |t: f32| ((dx + r * t.sin()).powi(2) + (dy - r * t.cos()).powi(2)).sqrt();
+                let far = if dx.atan2(-dy).abs() <= a {
+                    (dx * dx + dy * dy).sqrt() + r
+                } else {
+                    at(-a).max(at(a))
+                };
+                let mid = 0.5 * (1.0 + k);
+                Self::Arch {
+                    cx: ox + dx * mid,
+                    cy: oy + dy * mid,
+                    r: r * mid,
+                    w: w * k.max(1.0) + 0.5 * (1.0 - k).abs() * far,
+                    a,
+                }
+            }
+        }
+    }
+
     /// Signed distance from `(x, y)` to the outline (negative inside).
     #[must_use]
     pub fn distance(&self, x: f32, y: f32) -> f32 {
@@ -227,8 +358,8 @@ impl GaugeShape {
     }
 }
 
-/// One to [`MAX_SHAPES`] [`GaugeShape`]s (none means "not learned": draw
-/// [`Stencil::default_plate`]). In JSON it is a plain list; extra or invalid shapes are dropped on
+/// One to [`MAX_SHAPES`] [`GaugeShape`]s (none means "not learned": hide the binnacle with
+/// [`Stencil::unfitted_cover`]). In JSON it is a plain list; extra or invalid shapes are dropped on
 /// load with a warning.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Stencil {
@@ -269,12 +400,71 @@ impl Stencil {
         s
     }
 
-    /// The plate an unlearned car gets: over the reference dial cavity, its top edge arched to
-    /// tuck under the binnacle's lip ([`DEFAULT_BODY`] and [`DEFAULT_LIP`]).
+    /// The reference car's plate (the GT-R of the Scrim v3 board): over its dial cavity, the top
+    /// edge arched to tuck under the binnacle's lip ([`REFERENCE_BODY`] and [`REFERENCE_LIP`]).
     #[must_use]
-    pub fn default_plate() -> Self {
-        let (x0, y0, x1, y1) = DEFAULT_BODY;
-        Self::from_shapes(&[GaugeShape::round_rect(x0, y0, x1, y1, 4.0), DEFAULT_LIP])
+    pub fn reference_plate() -> Self {
+        let (x0, y0, x1, y1) = REFERENCE_BODY;
+        Self::from_shapes(&[GaugeShape::round_rect(x0, y0, x1, y1, 4.0), REFERENCE_LIP])
+    }
+
+    /// The plate for a car whose rev-linked dials these are: a body over its whole set of
+    /// instruments under an arched lip, with the dials themselves. The calibration only finds what
+    /// moves with the revs, so the speedometer and the small gauges beside it are placed by the
+    /// proportions of the measured binnacles ([`MEASURED_CARS`]): centred on the screen and
+    /// [`FILL_HALF`] times the tallest round dial to each side. `None` without a round dial, which
+    /// says nothing about the rest: such a car keeps its cover.
+    #[must_use]
+    pub fn binnacle_fill(&self) -> Option<Self> {
+        let round = |b: (f32, f32, f32, f32)| {
+            let aspect = (b.2 - b.0) / (b.3 - b.1).max(1e-3);
+            (ROUND_ASPECT.0..=ROUND_ASPECT.1).contains(&aspect)
+        };
+        let tallest = self
+            .shapes()
+            .iter()
+            .map(GaugeShape::bounds)
+            .filter(|b| round(*b))
+            .max_by(|a, b| (a.3 - a.1).total_cmp(&(b.3 - b.1)))?;
+        let (x0, y0, x1, y1) = self.bounds()?;
+        let (cx, _) = crate::fit::SCREEN_CENTRE;
+        let h = tallest.3 - tallest.1;
+        let half = (FILL_HALF * h).max(cx - x0).max(x1 - cx);
+        let bottom = y1.max(tallest.3 + FILL_DOWN * h);
+        // The lip as on the reference plate: its top 30 px over the body's in the middle, its ends
+        // tucked into the body's top corners.
+        let (chord, sag) = (half - 24.0, 22.0);
+        let r = (chord * chord + sag * sag) / (2.0 * sag);
+        let mut fill = Self::from_shapes(&[
+            rect(cx - half, y0, cx + half, bottom, 4.0),
+            GaugeShape::Arch {
+                cx,
+                cy: y0 - 14.0 + r,
+                r,
+                w: 16.0,
+                a: (chord / r).clamp(-1.0, 1.0).asin(),
+            },
+        ]);
+        for dial in self.shapes() {
+            fill.push(*dial);
+        }
+        Some(fill)
+    }
+
+    /// What a car with no fit gets: [`UNFITTED_COVER`].
+    #[must_use]
+    pub fn unfitted_cover() -> Self {
+        Self::from_shapes(&UNFITTED_COVER.map(|(x0, y0, x1, y1, r)| rect(x0, y0, x1, y1, r)))
+    }
+
+    /// Every shape swept over a zoom by `k` about `(ox, oy)` ([`GaugeShape::swept`]).
+    #[must_use]
+    pub fn swept(&self, centre: (f32, f32), k: f32) -> Self {
+        let mut out = *self;
+        for shape in &mut out.shapes[..usize::from(self.len)] {
+            *shape = shape.swept(centre, k);
+        }
+        out
     }
 
     /// Adds a shape; false when the stencil is full or the shape is invalid.
@@ -421,7 +611,7 @@ mod tests {
             cy: 1500.0,
             r: 80.0,
         };
-        let mut s = Stencil::default_plate();
+        let mut s = Stencil::reference_plate();
         for x in [1400.0, 1700.0, 2100.0, 2400.0] {
             assert!(s.push(dial(x)), "the dial at {x} fits beside the body and the lip");
         }
@@ -432,9 +622,9 @@ mod tests {
     }
 
     #[test]
-    fn the_default_plate_covers_the_reference_dials_with_the_margin() {
-        let p = Stencil::default_plate().grown(DEFAULT_MARGIN);
-        let (x0, y0, x1, y1) = DEFAULT_DIALS;
+    fn the_reference_plate_covers_the_reference_dials_with_the_margin() {
+        let p = Stencil::reference_plate().grown(DEFAULT_MARGIN);
+        let (x0, y0, x1, y1) = REFERENCE_DIALS;
         for (x, y) in [
             (x0, y0 + 40.0),
             (x1, y1 - 40.0),
@@ -451,6 +641,64 @@ mod tests {
     }
 
     #[test]
+    fn a_learned_rev_counter_gives_a_plate_over_every_dial() {
+        for (car, dials) in MEASURED_CARS {
+            // The calibration may find any of the large round dials, or several.
+            let height = |d: &GaugeShape| d.bounds().3 - d.bounds().1;
+            let tallest = dials.iter().map(height).fold(0.0, f32::max);
+            let round: Vec<GaugeShape> = dials
+                .iter()
+                .filter(|d| height(d) >= 0.9 * tallest)
+                .filter(|d| Stencil::from_shapes(&[**d]).binnacle_fill().is_some())
+                .copied()
+                .collect();
+            assert!(!round.is_empty(), "{car} has a round dial");
+            let mut learned: Vec<Vec<GaugeShape>> = round.iter().map(|d| vec![*d]).collect();
+            learned.push(round);
+            for found in learned {
+                let fill = Stencil::from_shapes(&found).binnacle_fill().unwrap();
+                assert!(fill.shapes().iter().all(GaugeShape::is_valid), "{car}: {fill:?}");
+                let plate = fill.grown(DEFAULT_MARGIN);
+                for dial in dials {
+                    let (x0, y0, x1, y1) = dial.bounds();
+                    for i in 0..=40 {
+                        for j in 0..=40 {
+                            let x = x0 + (x1 - x0) * i as f32 / 40.0;
+                            let y = y0 + (y1 - y0) * j as f32 / 40.0;
+                            if dial.distance(x, y) <= 0.0 {
+                                let d = plate.distance(x, y);
+                                assert!(d <= -8.0, "{car}, learned {found:?}: ({x}, {y}) has {} px", -d);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_fill_needs_a_round_dial_and_keeps_the_boards_lip() {
+        assert_eq!(Stencil::EMPTY.binnacle_fill(), None);
+        // A bar of light says nothing about the instruments round it.
+        let bar = Stencil::from_shapes(&[rect(1700.0, 1480.0, 2140.0, 1530.0, 6.0)]);
+        assert_eq!(bar.binnacle_fill(), None);
+        // The lip keeps the reference plate's shape: 30 px over the body, its ends inside it.
+        let fill = Stencil::from_shapes(&[circle(1928.0, 1489.0, 92.0)])
+            .binnacle_fill()
+            .unwrap();
+        let [GaugeShape::RoundRect { x0, y0, x1, .. }, lip @ GaugeShape::Arch { .. }, _] = fill.shapes() else {
+            panic!("a body, its lip and the dial: {fill:?}");
+        };
+        let (lx0, top, lx1, ends) = lip.bounds();
+        assert!((y0 - top - 30.0).abs() < 0.5, "top {top}, body {y0}");
+        assert!(lx0 >= *x0 && lx1 <= *x1 && ends > *y0, "{lip:?}");
+        // A dial far to one side still sits under the plate.
+        let side = Stencil::from_shapes(&[circle(1300.0, 1600.0, 90.0)]);
+        let fill = side.binnacle_fill().unwrap();
+        assert!(fill.bounds().unwrap().0 <= 1210.0);
+    }
+
+    #[test]
     fn json_is_a_list_and_bad_shapes_are_dropped() {
         let json = r#"[{"Kind":"Circle","Cx":1800,"Cy":1500,"R":90},
             {"Kind":"Triangle"},
@@ -461,6 +709,58 @@ mod tests {
         let back = serde_json::to_string(&s).unwrap();
         let again: Stencil = serde_json::from_str(&back).unwrap();
         assert_eq!(s, again);
+    }
+
+    #[test]
+    fn a_swept_shape_covers_every_step_of_the_zoom() {
+        let o = (1920.0, 1080.0);
+        let shapes = [
+            GaugeShape::Circle {
+                cx: 1510.0,
+                cy: 1725.0,
+                r: 88.0,
+            },
+            GaugeShape::Circle {
+                cx: 1920.0,
+                cy: 1090.0,
+                r: 300.0,
+            },
+            GaugeShape::round_rect(1110.0, 1840.0, 1385.0, 2156.0, 14.0),
+            REFERENCE_LIP,
+            GaugeShape::Arch {
+                cx: 1900.0,
+                cy: 700.0,
+                r: 200.0,
+                w: 12.0,
+                a: 0.9,
+            },
+        ];
+        for shape in shapes {
+            for k in [0.91_f32, 0.9256, 0.98, 1.05] {
+                let cover = shape.swept(o, k);
+                assert!(cover.is_valid(), "{cover:?}");
+                for step in 0..=8 {
+                    let z = 1.0 + (k - 1.0) * step as f32 / 8.0;
+                    let at = shape.transformed(o, (z, z), (0.0, 0.0));
+                    let (x0, y0, x1, y1) = at.bounds();
+                    for i in 0..=60 {
+                        for j in 0..=60 {
+                            let x = x0 + (x1 - x0) * i as f32 / 60.0;
+                            let y = y0 + (y1 - y0) * j as f32 / 60.0;
+                            if at.distance(x, y) <= 0.0 {
+                                let d = cover.distance(x, y);
+                                assert!(
+                                    d <= 0.02,
+                                    "{shape:?} at zoom {z}: ({x}, {y}) is {d} px outside {cover:?}"
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+            assert_eq!(shape.swept(o, 1.0), shape, "no zoom changes nothing");
+            assert_eq!(shape.swept(o, f32::NAN), shape, "a bad zoom changes nothing");
+        }
     }
 
     #[test]
@@ -496,10 +796,10 @@ mod tests {
     }
 
     #[test]
-    fn the_default_plate_tucks_under_the_lip_as_on_the_board() {
+    fn the_reference_plate_tucks_under_the_lip_as_on_the_board() {
         // The board's plate: x 1672–2188, top 1385 at the middle and about 1410 at the corners,
         // bottom 1620 (±8 px).
-        let p = Stencil::default_plate().grown(DEFAULT_MARGIN);
+        let p = Stencil::reference_plate().grown(DEFAULT_MARGIN);
         let (x0, y0, x1, y1) = p.bounds().unwrap();
         assert!((x0 - 1672.0).abs() < 8.0 && (x1 - 2188.0).abs() < 8.0, "{x0} {x1}");
         assert!((y0 - 1385.0).abs() < 2.0, "top {y0}");
@@ -512,7 +812,7 @@ mod tests {
 
     #[test]
     fn an_arch_has_a_signed_distance_and_round_trips() {
-        let a = DEFAULT_LIP;
+        let a = REFERENCE_LIP;
         assert!(a.is_valid());
         let (x0, y0, x1, y1) = a.bounds();
         assert!(

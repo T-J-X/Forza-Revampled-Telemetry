@@ -67,7 +67,7 @@ pub use paint::{
 };
 pub use painter::Painter;
 pub use palette::{Palette, PaletteSource};
-pub use pool::{Pool, MAX_POOLS};
+pub use pool::{Pool, Pools, MAX_POOLS};
 pub use renderer::{FrameStats, GpuPassKind, GpuPassTime};
 pub use scene::{Backdrop, Bloom, LayerOptions, Scene};
 pub use shape::{

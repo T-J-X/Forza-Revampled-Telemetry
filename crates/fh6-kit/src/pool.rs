@@ -54,6 +54,43 @@ pub enum Pool {
     },
 }
 
+/// A frame's pools, in the order they lie over each other: a list of at most [`MAX_POOLS`] that
+/// allocates nothing.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Pools {
+    list: [Pool; MAX_POOLS],
+    len: usize,
+}
+
+impl Pools {
+    /// No pools.
+    pub const NONE: Pools = Pools {
+        list: [NO_POOL; MAX_POOLS],
+        len: 0,
+    };
+
+    /// The pools.
+    #[must_use]
+    pub fn as_slice(&self) -> &[Pool] {
+        self.list.get(..self.len).unwrap_or(&[])
+    }
+
+    /// Adds a pool over the others; a full list drops it.
+    pub fn push(&mut self, pool: Pool) {
+        if let Some(slot) = self.list.get_mut(self.len) {
+            *slot = pool;
+            self.len += 1;
+        }
+    }
+}
+
+/// A pool slot that holds nothing.
+pub(crate) const NO_POOL: Pool = Pool::Ellipse {
+    center: Vec2::ZERO,
+    radii: Vec2::ZERO,
+    alpha: 0.0,
+};
+
 impl Pool {
     /// True when the pool can darken something: a finite shape with some area and alpha.
     #[must_use]

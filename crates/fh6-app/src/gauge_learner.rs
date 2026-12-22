@@ -4,8 +4,8 @@
 //! and the game in front, the render loop starts one worker thread. It captures a window around
 //! the factory binnacle of the game window (Windows.Graphics.Capture, its own session on its own
 //! thread) for about 3 s while the player blips the throttle, with the telemetry RPM beside each
-//! frame. It finds the dials with [`fh6_core::gauge_learn::learn`] and saves them in the car's
-//! profile in `car_profiles.json`, which the config watcher then reloads. Nothing runs at drive
+//! frame. It finds the dials with [`fh6_core::gauge_learn::learn`] and saves the plate that covers
+//! them and the instruments beside them ([`Stencil::binnacle_fill`]) in the car's profile in `car_profiles.json`, which the config watcher then reloads. Nothing runs at drive
 //! time: the capture stops when the learn ends.
 //!
 //! The render thread only calls [`GaugeLearner::tick`] and [`GaugeLearner::status`]. They wait
@@ -13,7 +13,7 @@
 //! change takes the status lock, which every holder keeps only to copy one value.
 use fh6_core::gauge_learn::{self, Frames, LearnParams};
 use fh6_core::profiles::{CarProfilesFile, ProfilesError};
-use fh6_core::stencil::ref_to_target;
+use fh6_core::stencil::{ref_to_target, Stencil};
 use fh6_core::udp::TelemetryReader;
 use fh6_core::AppConfig;
 use fh6_osd::LearnStatus;
@@ -24,9 +24,12 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-/// The search window around the factory binnacle, in 4K reference screen px (the calibration
-/// spec: x 1500–2350, y 1250–1800).
-pub const SEARCH_WINDOW: (f32, f32, f32, f32) = (1500.0, 1250.0, 2350.0, 1800.0);
+/// The search window around the factory binnacle, in 4K reference screen px. It holds every dial
+/// of [`fh6_core::stencil::MEASURED_CARS`]: a low, wide binnacle runs to the screen's bottom edge.
+pub const SEARCH_WINDOW: (f32, f32, f32, f32) = (1060.0, 1250.0, 2800.0, 2160.0);
+/// Client pixels per captured sample, each way: a needle stays over a sample wide at 4K, and the
+/// capture of the whole window stays under 64 MB.
+const DOWNSCALE: u32 = 3;
 /// Frames the learn wants (about 3 s at 30 Hz).
 pub const FRAMES: usize = 90;
 /// The wait between two captured frames.
@@ -199,7 +202,7 @@ impl Job {
         }
         let hwnd = wgc::find_process_window(&self.learner.game_process).ok_or("Game window not found")?;
         let (region, ref_per_client) = search_region(self.target);
-        let max = (region.width.div_ceil(2), region.height.div_ceil(2));
+        let max = (region.width.div_ceil(DOWNSCALE), region.height.div_ceil(DOWNSCALE));
         let mut capture = WindowCapture::start(hwnd, region, max).map_err(|error| {
             tracing::warn!(%error, "gauge calibration capture failed to start");
             "Capture did not start"
@@ -254,7 +257,12 @@ impl Job {
         if learned.confidence < MIN_CONFIDENCE {
             return Err("Not sure enough: try again, parked, blipping");
         }
-        self.save(&learned).map_err(|error| {
+        // The revs show the rev counter, not the dials beside it: the plate takes them in too.
+        let plate = learned
+            .stencil
+            .binnacle_fill()
+            .ok_or("No round dial: the black cover stays")?;
+        self.save(&learned, plate).map_err(|error| {
             tracing::warn!(%error, "gauge calibration could not save the car profile");
             "Could not save"
         })?;
@@ -269,7 +277,7 @@ impl Job {
         Ok(learned.confidence)
     }
 
-    fn save(&self, learned: &gauge_learn::Learned) -> std::io::Result<()> {
+    fn save(&self, learned: &gauge_learn::Learned, plate: Stencil) -> std::io::Result<()> {
         let path = &self.learner.profiles_path;
         // A file that exists but does not parse is never overwritten: that would lose every other
         // car's profile.
@@ -282,7 +290,7 @@ impl Job {
         };
         let mut profile = file.get(self.car_ordinal).cloned().unwrap_or_default();
         profile.car_ordinal = self.car_ordinal;
-        profile.oem_gauge_shapes = Some(learned.stencil);
+        profile.oem_gauge_shapes = Some(plate);
         // The player's own margin wins over the measured one when it is larger.
         profile.oem_gauge_margin_px = Some(learned.margin_px.max(self.margin_px));
         profile.oem_gauge_confidence = Some(learned.confidence);
@@ -316,14 +324,33 @@ mod tests {
     #[test]
     fn the_search_window_maps_to_client_pixels() {
         let (r, s) = search_region((3840, 2160));
-        assert_eq!((r.x, r.y, r.width, r.height), (1500, 1250, 850, 550));
+        assert_eq!((r.x, r.y, r.width, r.height), (1060, 1250, 1740, 910));
         assert!((s - 1.0).abs() < 1e-6);
         let (r, s) = search_region((1920, 1080));
-        assert_eq!((r.x, r.y, r.width, r.height), (750, 625, 425, 275));
+        assert_eq!((r.x, r.y, r.width, r.height), (530, 625, 870, 455));
         assert!((s - 2.0).abs() < 1e-6);
         // An ultrawide keeps the window on the centre line.
         let (r, _) = search_region((5120, 2160));
-        assert_eq!(r.x, 1500 + 640);
+        assert_eq!(r.x, 1060 + 640);
+    }
+
+    #[test]
+    fn the_search_window_holds_every_measured_dial() {
+        let (x0, y0, x1, y1) = SEARCH_WINDOW;
+        for (car, dials) in fh6_core::stencil::MEASURED_CARS {
+            for (dx0, dy0, dx1, dy1) in dials.iter().map(|d| d.bounds()) {
+                // Clear of the window's outer ring, which samples the cowl, too. The screen ends
+                // where the window does.
+                assert!(dx0 >= x0 + 40.0 && dx1 <= x1 - 40.0, "{car}: x {dx0} to {dx1}");
+                assert!(dy0 >= y0 + 40.0 && dy1 <= y1, "{car}: y {dy0} to {dy1}");
+            }
+        }
+        let (r, _) = search_region((3840, 2160));
+        let samples = (r.width.div_ceil(DOWNSCALE) * r.height.div_ceil(DOWNSCALE)) as usize;
+        assert!(
+            samples * FRAMES * size_of::<f32>() < 64 << 20,
+            "{samples} samples a frame"
+        );
     }
 
     #[test]

@@ -27,6 +27,38 @@ pub const COLUMN_VOID_TOP_DY: f32 = 300.0;
 /// Softness of the column void's edge (px).
 pub const COLUMN_VOID_FEATHER: f32 = 24.0;
 
+/// The middle of the 4K reference screen, which the cabin slides toward as the view widens.
+pub const SCREEN_CENTRE: (f32, f32) = (1920.0, 1080.0);
+/// The game's driver camera widens its field of view with speed: `SpeedMPH` to `FOV` in the
+/// `DriverCam` block of `data/CameraPhysics.xml`, unsprung. The curve is (mph, share of
+/// [`SPEED_FOV_DEG`]).
+pub const SPEED_FOV_CURVE: [(f32, f32); 3] = [(20.0, 0.0), (100.0, 0.7), (200.0, 1.0)];
+/// The degrees the speed layer adds at the end of its curve.
+pub const SPEED_FOV_DEG: f32 = 4.4;
+/// The speed layer's input clamp (mph).
+pub const SPEED_FOV_MAX_MPH: f32 = 261.0;
+/// The degrees the same block always adds (`ConstantOne` to `FOV`).
+pub const CONSTANT_FOV_DEG: f32 = 0.8;
+
+/// How much smaller the cabin looks at `mph` than parked (1 = the same), for a cockpit camera set
+/// to `fov_deg`. The file does not say whether the curve holds or runs on past its last point, so
+/// it runs on: the larger zoom covers both.
+#[must_use]
+pub fn speed_zoom(mph: f32, fov_deg: f32) -> f32 {
+    let mph = finite_clamp(mph, 0.0, 0.0, SPEED_FOV_MAX_MPH);
+    let [(m0, s0), (m1, s1), (m2, s2)] = SPEED_FOV_CURVE;
+    let share = if mph <= m0 {
+        return 1.0;
+    } else if mph <= m1 {
+        s0 + (s1 - s0) * (mph - m0) / (m1 - m0)
+    } else {
+        s1 + (s2 - s1) * (mph - m1) / (m2 - m1)
+    };
+    let rest = finite_clamp(fov_deg, 80.0, 40.0, 110.0) + CONSTANT_FOV_DEG;
+    let half = |deg: f32| (0.5 * deg).to_radians().tan();
+    half(rest) / half(rest + SPEED_FOV_DEG * share)
+}
+
 /// The camera view families the overlay places a cluster in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
 pub enum FitView {
@@ -76,11 +108,12 @@ pub struct ScrimFit {
     pub void_top: f32,
     /// Softness of the void edge.
     pub void_feather: f32,
-    /// Scrim v3: the carbon plate's outline, the car's learned dials (or the default plate) with
-    /// the margin and the nudge applied, in 4K reference screen px. The plate stays on the factory
-    /// binnacle: it does not follow the cluster's anchor, height or scale.
+    /// Scrim v3: the carbon plate's outline, the car's learned dials (or, for a car with no fit,
+    /// the black cover over its binnacle: [`ScrimFit::is_cover`]) with the margin and the nudge
+    /// applied, in 4K reference screen px. It stays on the factory binnacle: it does not follow
+    /// the cluster's anchor, height or scale.
     pub stencil: Stencil,
-    /// True when `stencil` came from a calibration, false for the default plate.
+    /// True when `stencil` is the car's own fit, false for the cover of a car that has none.
     pub learned: bool,
     /// The cowl's luminance next to the dials (linear; 0 = not sampled).
     pub cowl_luma: f32,
@@ -124,7 +157,7 @@ impl ScrimFit {
         let dials = if learned {
             cfg.oem_gauge_shapes
         } else {
-            Stencil::default_plate()
+            Stencil::unfitted_cover()
         };
         let margin = finite_clamp(cfg.oem_gauge_margin_px, DEFAULT_MARGIN, 0.0, MARGIN_MAX);
         // The dome's nudge rows move and size the plate as well (about the plate's centre).
@@ -162,6 +195,25 @@ impl ScrimFit {
                 FitView::Hood | FitView::Chase => 0.0,
             },
         }
+    }
+
+    /// The fit at `mph`: the plate reaches from where the factory dials sit parked to where the
+    /// game's wider view at speed puts them ([`speed_zoom`]), so none slides out from under it.
+    /// Up to 20 mph nothing changes.
+    #[must_use]
+    pub fn at_speed(mut self, mph: f32, cfg: &AppConfig) -> Self {
+        self.stencil = self
+            .stencil
+            .swept(SCREEN_CENTRE, speed_zoom(mph, cfg.wheel_less_cockpit_fov));
+        self
+    }
+
+    /// True while the car has no fit of its own: the stencil is then black over its whole binnacle
+    /// ([`Stencil::unfitted_cover`]) and no carbon plate is drawn. The factory dials sit in a
+    /// different place in every car, so a plate cut for another one would leave them lit.
+    #[must_use]
+    pub fn is_cover(&self) -> bool {
+        !self.learned && matches!(self.style, ScrimStyle::CarbonGloss | ScrimStyle::CarbonFrosted)
     }
 
     /// A point on the 4K reference screen in the cockpit cluster's local units.
@@ -366,6 +418,103 @@ pub fn clamp_anchor(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::stencil::MEASURED_CARS;
+
+    #[test]
+    fn the_speed_zoom_is_the_games_own_camera_layer() {
+        // The layer as the game's file has it: enabled, unsprung, with this curve and strength.
+        let xml = include_str!("../../../data/CameraPhysics.xml");
+        let driver = xml
+            .split("<DriverCam")
+            .nth(1)
+            .unwrap()
+            .split("</DriverCam>")
+            .next()
+            .unwrap();
+        let layer = driver
+            .split("<Layer")
+            .find(|l| {
+                [
+                    "Enabled=\"1\"",
+                    "InputType=\"SpeedMPH\"",
+                    "OutputType=\"FOV\"",
+                    "Sprung=\"0\"",
+                ]
+                .iter()
+                .all(|key| l.contains(key))
+            })
+            .expect("the speed layer");
+        let value = |key: &str| -> f32 {
+            let rest = layer
+                .split(&format!(" {key}=\""))
+                .nth(1)
+                .unwrap_or_else(|| panic!("{key}"));
+            rest.split('"').next().unwrap().parse().unwrap()
+        };
+        for (i, (mph, share)) in SPEED_FOV_CURVE.into_iter().enumerate() {
+            assert_eq!(value(&format!("InputToParamCurveInput{i}")), mph);
+            assert_eq!(value(&format!("InputToParamCurveOutput{i}")), share);
+        }
+        assert_eq!(value("Param.x"), SPEED_FOV_DEG);
+        assert_eq!(value("InputClampMax"), SPEED_FOV_MAX_MPH);
+
+        assert_eq!(speed_zoom(0.0, 80.0), 1.0);
+        assert_eq!(speed_zoom(20.0, 80.0), 1.0);
+        assert!(
+            (speed_zoom(200.0, 80.0) - 0.9256).abs() < 5e-4,
+            "{}",
+            speed_zoom(200.0, 80.0)
+        );
+        let mut last = 1.0;
+        for mph in 20..=300 {
+            let k = speed_zoom(mph as f32, 80.0);
+            assert!(k <= last && k > 0.89, "{mph} mph: {k}");
+            last = k;
+        }
+        for bad in [f32::NAN, f32::INFINITY, -5.0] {
+            assert_eq!(speed_zoom(bad, 80.0), 1.0);
+        }
+        assert!(speed_zoom(200.0, f32::NAN).is_finite());
+    }
+
+    #[test]
+    fn no_dial_slides_out_from_under_the_plate_at_speed() {
+        for (car, dials) in MEASURED_CARS {
+            let cfg = AppConfig {
+                oem_gauge_shapes: Stencil::from_shapes(dials),
+                ..AppConfig::default()
+            };
+            let parked = ScrimFit::from_config(&cfg, FitView::Cockpit);
+            assert_eq!(
+                parked.at_speed(0.0, &cfg),
+                parked,
+                "parked, the plate is the learned one"
+            );
+            for mph in (0..=260).step_by(20) {
+                let mph = mph as f32;
+                let plate = parked.at_speed(mph, &cfg).stencil;
+                let k = speed_zoom(mph, cfg.wheel_less_cockpit_fov);
+                // Whether or not the game applies the layer, the dials stay under the plate with
+                // most of the margin left.
+                for zoom in [1.0, k] {
+                    for dial in dials {
+                        let at = dial.transformed(SCREEN_CENTRE, (zoom, zoom), (0.0, 0.0));
+                        let (x0, y0, x1, y1) = at.bounds();
+                        for i in 0..=40 {
+                            for j in 0..=40 {
+                                let x = x0 + (x1 - x0) * i as f32 / 40.0;
+                                let y = y0 + (y1 - y0) * j as f32 / 40.0;
+                                if at.distance(x, y) <= 0.0 {
+                                    let d = plate.distance(x, y);
+                                    assert!(d <= -20.0, "{car}, {mph} mph, zoom {zoom}: ({x}, {y}) has {} px", -d);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     /// The dome at full strength (the dome's own spec; the default is the carbon plate).
     fn cockpit() -> ScrimFit {
@@ -386,11 +535,11 @@ mod tests {
     }
 
     #[test]
-    fn the_plate_is_the_default_until_a_car_is_learned() {
-        let s = cockpit();
-        assert!(!s.learned);
-        let want = Stencil::default_plate().grown(DEFAULT_MARGIN);
-        assert_eq!(s.stencil, want);
+    fn a_car_with_no_fit_gets_the_cover_until_it_is_learned() {
+        let s = ScrimFit::from_config(&AppConfig::default(), FitView::Cockpit);
+        assert!(!s.learned && s.is_cover());
+        assert_eq!(s.stencil, Stencil::unfitted_cover().grown(DEFAULT_MARGIN));
+        assert!(!cockpit().is_cover(), "the dome is its own cover");
         assert!((s.pool - 0.82).abs() < 1e-6);
         let hood = ScrimFit::from_config(&AppConfig::default(), FitView::Hood);
         assert_eq!(hood.pool, 0.0);
@@ -406,7 +555,7 @@ mod tests {
             ..AppConfig::default()
         };
         let s = ScrimFit::from_config(&cfg, FitView::Cockpit);
-        assert!(s.learned);
+        assert!(s.learned && !s.is_cover());
         assert_eq!(
             s.stencil.shapes(),
             &[crate::stencil::GaugeShape::Circle {

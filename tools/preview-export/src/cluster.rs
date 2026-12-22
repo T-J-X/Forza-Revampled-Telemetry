@@ -202,6 +202,8 @@ pub fn run(
     let cfg = AppConfig {
         current_camera_index: 3,
         custom_driver_name: crate::DRIVER_NAME.to_string(),
+        // The cockpit photo is the reference car's.
+        oem_gauge_shapes: fh6_core::Stencil::reference_plate(),
         ..Default::default()
     };
     let palette = Palette::family(tokens, entry.family.key());

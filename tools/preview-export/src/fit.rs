@@ -89,11 +89,12 @@ struct Ctx<'a> {
 impl Ctx<'_> {
     /// One kit frame: scrim + wash, then (optionally) a kit cluster warmed up on `state`.
     fn frame(&mut self, cfg: &AppConfig, cluster: Option<ClusterTheme>, frames: u32) -> Result<RgbaImage> {
+        let base = Layout::from_config(cfg, self.tokens, View::Cockpit, (W, H));
         let layout = match self.r2 {
             Some(r) if !r.column => Layout::centered(r.placed.anchor, r.placed.scale, (W, H)),
-            _ => Layout::from_config(cfg, self.tokens, View::Cockpit, (W, H)),
+            _ => base,
         };
-        let mut fit = ScrimFit::from_config(cfg, FitView::Cockpit);
+        let mut fit = scrim::pinned(ScrimFit::from_config(cfg, FitView::Cockpit), &base);
         if let Some(r) = self.r2.filter(|r| !r.column) {
             // Reference px map 1:1 to the target through the dash's own layout.
             fit.cluster_origin = (r.placed.anchor.x, r.placed.anchor.y);
@@ -140,8 +141,13 @@ impl Ctx<'_> {
             .and_then(fh6_clusters::catalog::entry)
             .is_some_and(|e| e.category == fh6_clusters::catalog::Category::Retro);
         let cap = if housed { scrim::POOL_HOUSED_CAP } else { 1.0 };
-        let pool = built.as_ref().and_then(|_| scrim::void_pool(&fit, &layout, cap));
-        self.kit.set_pools(pool.as_slice());
+        // Without a cluster there is no wheel-void pool, but a car with no fit keeps its cover.
+        let pools = if built.is_some() {
+            scrim::pools(&fit, &layout, cap)
+        } else {
+            scrim::cover(&fit, &layout)
+        };
+        self.kit.set_pools(pools.as_slice());
         let mut img = None;
         // Twice: glyphs queued on the first frame appear on the second.
         for _ in 0..2 {
@@ -205,6 +211,8 @@ fn config(pct: i32, height: f32, scale: f32) -> AppConfig {
         current_camera_index: 3,
         custom_driver_name: super::DRIVER_NAME.to_string(),
         oem_dash_opaque_pct: pct,
+        // The review's cockpit photo is the reference car's.
+        oem_gauge_shapes: fh6_core::Stencil::reference_plate(),
         cockpit_height_offset_px: height,
         cluster_scale: scale,
         ambient_glow_enabled: true,
@@ -1144,10 +1152,22 @@ pub fn plate_study(
         // where the factory dials stop reading; "fill100dark" is the next look up (out of the
         // near-black band) for the OLED question; "fill100lip" adds the hood lip's shadow (the
         // shipped look, `PlateLook::DEFAULT`). The options compare against the plate without it.
+        // "cover" is what this car gets before it has a fit, "learned" the plate it gets once the
+        // calibration has found its largest dial.
         let base = scrim::PlateLook::DARKEST;
         let cut = base.fused(scrim::LIP_FUSE);
+        let area = |s: &fh6_core::GaugeShape| {
+            let (x0, y0, x1, y1) = s.bounds();
+            (x1 - x0) * (y1 - y0)
+        };
+        let largest = hug.shapes().iter().max_by(|a, b| area(a).total_cmp(&area(b)));
+        let learned = largest
+            .and_then(|dial| fh6_core::Stencil::from_shapes(&[*dial]).binnacle_fill())
+            .unwrap_or_default();
         let options = [
+            ("learned", learned, 100, scrim::PlateLook::DEFAULT),
             ("stock", fh6_core::Stencil::EMPTY, 0, base),
+            ("cover", fh6_core::Stencil::EMPTY, 100, base),
             ("hug73", hug, 73, base),
             ("hug100", hug, 100, base),
             ("cut73", hug, 73, cut),

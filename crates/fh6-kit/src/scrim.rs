@@ -11,6 +11,7 @@
 //! # use fh6_core::{AppConfig, FitView, ScrimFit};
 //! # fn draw(p: &mut Painter<'_>, cfg: &AppConfig) {
 //! let fit = ScrimFit::from_config(cfg, FitView::Cockpit);
+//! // The soft black (a car with no fit is all in it): `kit.set_pools(scrim::pools(...))`.
 //! scrim::draw_scrim(p, &fit);
 //! let wash = scrim::Wash::from_config(cfg, p.palette().primary);
 //! scrim::draw_wash(p, &fit, wash);
@@ -21,7 +22,7 @@ use crate::color::Color;
 use crate::math::{vec2, Affine, Rect, Vec2};
 use crate::paint::{Gradient, ImageId, ImagePaint};
 use crate::painter::Painter;
-use crate::pool::Pool;
+use crate::pool::{Pool, Pools};
 use crate::shape::{blob_distance, Dome, Glow, Piece, Shape, Stroke};
 use fh6_core::config::{AppConfig, ScrimStyle};
 use fh6_core::fit::ScrimFit;
@@ -61,7 +62,7 @@ pub fn dome(fit: &ScrimFit) -> Dome {
 /// on the factory binnacle (drawn in the cluster's local space through [`ScrimFit::to_local`], so
 /// it follows the cluster when the OSD moves it). Without its
 /// pieces loaded the plate is drawn flat in the cowl's tone (never the dome). Nothing is drawn at
-/// 0% or with the style off.
+/// 0% or with the style off, nor for a car with no fit: its black cover is in [`pools`].
 pub fn draw_scrim(p: &mut Painter<'_>, fit: &ScrimFit) {
     draw_scrim_with(p, fit, PlateLook::DEFAULT);
 }
@@ -166,7 +167,7 @@ impl PlateLook {
 
 /// [`draw_scrim`] with a chosen plate look (reviews compare looks with it).
 pub fn draw_scrim_with(p: &mut Painter<'_>, fit: &ScrimFit, look: PlateLook) {
-    if !fit.visible() {
+    if !fit.visible() || fit.is_cover() {
         return;
     }
     let plates = *p.images().scrim_plates();
@@ -435,14 +436,66 @@ pub fn bounds(fit: &ScrimFit) -> Rect {
     }
 }
 
+/// The fit held on the factory binnacle for a cluster drawn through `base`, the cockpit's own
+/// layout (before the OSD glides it or the pixel orbit moves it): the clamp that keeps a scaled or
+/// lowered cluster on the screen moves the cluster, never what covers the dials.
+#[must_use]
+pub fn pinned(mut fit: ScrimFit, base: &Layout) -> ScrimFit {
+    let (k, dx) = ref_to_target(base.target);
+    let origin = base.to_target(vec2(0.0, 0.0));
+    fit.cluster_origin = ((origin.x - dx) / k, origin.y / k);
+    fit.cluster_scale = base.scale / k;
+    fit
+}
+
+/// The scrim's soft black for `Kit::set_pools`, under everything drawn (so glass refracts it as
+/// well): the [`cover`] of a car with no fit, or the [`void_pool`] behind the cluster.
+#[must_use]
+pub fn pools(fit: &ScrimFit, layout: &Layout, cap: f32) -> Pools {
+    let mut pools = cover(fit, layout);
+    if let Some(pool) = void_pool(fit, layout, cap) {
+        pools.push(pool);
+    }
+    pools
+}
+
+/// Softness of the cover's edge (4K reference px).
+pub const COVER_SIGMA: f32 = 24.0;
+
+/// Black over the whole binnacle of a car with no fit ([`ScrimFit::is_cover`]), opaque at the
+/// fit's opacity. Empty for a fitted car, for the dome and when the scrim is off.
+#[must_use]
+pub fn cover(fit: &ScrimFit, layout: &Layout) -> Pools {
+    let mut pools = Pools::NONE;
+    if !fit.is_cover() || !fit.visible() {
+        return pools;
+    }
+    let k = layout.scale / fit.cluster_scale.max(1e-3);
+    let at = |x: f32, y: f32| {
+        let (x, y) = fit.to_local((x, y));
+        layout.to_target(vec2(x, y))
+    };
+    for shape in fit.stencil.shapes() {
+        if let GaugeShape::RoundRect { x0, y0, x1, y1, r } = *shape {
+            pools.push(Pool::RoundRect {
+                rect: Rect::from_points(at(x0, y0), at(x1, y1)),
+                radius: r * k,
+                sigma: COVER_SIGMA * k,
+                alpha: fit.opacity,
+            });
+        }
+    }
+    pools
+}
+
 /// The wheel-void pool behind the cluster (Scrim v3 §2b): a soft ellipse 1800 × 720 (4K px) under
 /// the cluster, kept clear of the plate, at `fit.pool` (capped by `cap` for dashes with their own
-/// housing). `None` when off. Give it to `Kit::set_pools` with the frame's other pools.
+/// housing). `None` when off, and for a car with no fit, whose [`cover`] backs the cluster.
 #[must_use]
 pub fn void_pool(fit: &ScrimFit, layout: &Layout, cap: f32) -> Option<Pool> {
     let alpha = fit.pool.min(cap).clamp(0.0, 1.0) * fit.opacity.clamp(0.0, 1.0);
     let plate = matches!(fit.style, ScrimStyle::CarbonGloss | ScrimStyle::CarbonFrosted);
-    if alpha <= 0.0 || !plate {
+    if alpha <= 0.0 || !plate || fit.is_cover() {
         return None;
     }
     let (k, _) = ref_to_target(layout.target);
@@ -577,7 +630,10 @@ pub fn draw_wash(p: &mut Painter<'_>, fit: &ScrimFit, wash: Wash) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fh6_core::fit::FitView;
+    use crate::cluster::View;
+    use crate::tokens::Tokens;
+    use fh6_core::fit::{speed_zoom, FitView, SCREEN_CENTRE};
+    use fh6_core::stencil::MEASURED_CARS;
 
     #[test]
     fn the_plate_face_never_repeats_inside_a_wide_plate() {
@@ -605,8 +661,10 @@ mod tests {
         assert_eq!(d.void_half_width, 110.0);
     }
 
+    /// The reference car's plate.
     fn carbon() -> ScrimFit {
         let cfg = AppConfig {
+            oem_gauge_shapes: Stencil::reference_plate(),
             oem_dash_style: ScrimStyle::CarbonFrosted,
             oem_dash_opaque_pct: 100,
             ..AppConfig::default()
@@ -654,7 +712,7 @@ mod tests {
         let fit = carbon();
         let (pieces, n) = plate_pieces(&fit.stencil);
         let smooth = plate_fuse(&fit.stencil);
-        assert_eq!(smooth, LIP_FUSE, "the default plate has a hood lip");
+        assert_eq!(smooth, LIP_FUSE, "the reference plate has a hood lip");
         let centres = fastener_centres(&pieces[..n], smooth).unwrap();
         for c in centres {
             let d = blob_distance(&pieces[..n], smooth, c);
@@ -706,6 +764,96 @@ mod tests {
         };
         let dome = ScrimFit::from_config(&dome, FitView::Cockpit);
         assert!(void_pool(&dome, &layout, 1.0).is_none());
+    }
+
+    #[test]
+    fn a_car_with_no_fit_never_shows_a_factory_dial() {
+        // TJX, 2026-12-16: in the cockpit without a wheel the factory dash never shows. Every dial
+        // measured so far, on three screens, parked and at speed, whether or not the game widens
+        // its view.
+        let cfg = AppConfig {
+            oem_dash_opaque_pct: 100,
+            ..AppConfig::default()
+        };
+        for target in [(3840, 2160), (1920, 1080), (5120, 2160)] {
+            let base = Layout::from_config(&cfg, &Tokens::default(), View::Cockpit, target);
+            let (px, dx) = ref_to_target(target);
+            let parked = pinned(ScrimFit::from_config(&cfg, FitView::Cockpit), &base);
+            for mph in [0.0, 60.0, 130.0, 200.0, 261.0] {
+                let fit = parked.at_speed(mph, &cfg);
+                let pools = pools(&fit, &base, 1.0);
+                assert_eq!(pools.as_slice().len(), 3, "the cover, and no wheel-void pool");
+                let zoom = speed_zoom(mph, cfg.wheel_less_cockpit_fov);
+                for (car, dials) in MEASURED_CARS {
+                    for (dial, z) in dials.iter().flat_map(|d| [(d, 1.0), (d, zoom)]) {
+                        let at = dial.transformed(SCREEN_CENTRE, (z, z), (0.0, 0.0));
+                        let (x0, y0, x1, y1) = at.bounds();
+                        for i in 0..=24 {
+                            for j in 0..=24 {
+                                let x = x0 + (x1 - x0) * i as f32 / 24.0;
+                                let y = y0 + (y1 - y0) * j as f32 / 24.0;
+                                if at.distance(x, y) > 0.0 {
+                                    continue;
+                                }
+                                let p = vec2(x * px + dx, y * px);
+                                let a = Pool::combined_alpha(pools.as_slice(), p);
+                                assert!(a >= 0.998, "{car} at {mph} mph: ({x}, {y}) is {a} covered");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // A fitted car, the dome, 0% and the hood view have no cover.
+        let layout = Layout::centered(vec2(1920.0, 1835.0), 1.0, (3840, 2160));
+        let off = AppConfig {
+            oem_dash_opaque_pct: 0,
+            ..AppConfig::default()
+        };
+        let dome = AppConfig {
+            oem_dash_style: ScrimStyle::Dome,
+            ..AppConfig::default()
+        };
+        for fit in [
+            carbon(),
+            ScrimFit::from_config(&dome, FitView::Cockpit),
+            ScrimFit::from_config(&off, FitView::Cockpit),
+            ScrimFit::from_config(&cfg, FitView::Hood),
+        ] {
+            assert!(cover(&fit, &layout).as_slice().is_empty(), "{fit:?}");
+        }
+        assert_eq!(
+            pools(&carbon(), &layout, 1.0).as_slice().len(),
+            1,
+            "the wheel-void pool"
+        );
+    }
+
+    #[test]
+    fn the_scrim_stays_on_the_dials_when_the_cluster_is_clamped() {
+        // Lowered all the way and at full size, the cluster stops at the safe zone. What covers
+        // the dials must not stop with it.
+        for (height, scale) in [(0.0, 1.0), (-240.0, 1.0), (0.0, 1.4), (-240.0, 1.4), (240.0, 1.4)] {
+            let cfg = AppConfig {
+                cockpit_height_offset_px: height,
+                cluster_scale: scale,
+                ..AppConfig::default()
+            };
+            for target in [(3840, 2160), (1920, 1080), (5120, 2160)] {
+                let base = Layout::from_config(&cfg, &Tokens::default(), View::Cockpit, target);
+                let fit = pinned(ScrimFit::from_config(&cfg, FitView::Cockpit), &base);
+                let (px, dx) = ref_to_target(target);
+                for (x, y) in [(1672.0, 1385.0), (1920.0, 1500.0), (2746.0, 2156.0)] {
+                    let (lx, ly) = fit.to_local((x, y));
+                    let at = base.to_target(vec2(lx, ly));
+                    let want = vec2(x * px + dx, y * px);
+                    assert!(
+                        (at - want).length() < 0.05,
+                        "{height} px at {scale}: {at:?}, not {want:?}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

@@ -17,7 +17,7 @@ use fh6_kit::logo::CarLogo;
 use fh6_kit::scrim::{self, Wash};
 use fh6_kit::{
     vec2, Affine, Align, BlendMode, Cluster, Color, Family, FontId, FrameInput, FrameStats as KitFrameStats, Kit,
-    Layout, Painter, Palette, Rect, Shape, SignalSmoother, StackStr, TextStyle, VAlign, View,
+    Layout, Painter, Palette, Pools, Rect, Shape, SignalSmoother, StackStr, TextStyle, VAlign, View,
 };
 use fh6_osd::nav::NavInput;
 use fh6_osd::{
@@ -326,8 +326,8 @@ struct Fade {
 }
 
 /// Everything the dash lights, in cluster units: the cluster's envelope with `glow_reach` of
-/// room for glow that spills over it and, when a scrim is drawn, its dome (the wash runs along
-/// the dome's top edge).
+/// room for glow that spills over it and, when a scrim is drawn, its dome or plate (the wash runs
+/// along the dome's top edge). The black cover of a car with no fit has no light to dim.
 fn lit_area(layout: &Layout, glow_reach: f32, scrim: Option<&ScrimFit>) -> Rect {
     // A broken token must not turn the area inside out or make it infinite.
     let reach = if glow_reach.is_finite() {
@@ -336,7 +336,9 @@ fn lit_area(layout: &Layout, glow_reach: f32, scrim: Option<&ScrimFit>) -> Rect 
         0.0
     };
     let cluster = layout.envelope.expand(reach);
-    scrim.map_or(cluster, |fit| cluster.union(&scrim::bounds(fit)))
+    scrim
+        .filter(|fit| !fit.is_cover())
+        .map_or(cluster, |fit| cluster.union(&scrim::bounds(fit)))
 }
 
 /// Whether `dim` (an [`OledCare::dim`](fh6_core::oled_care::OledCare::dim)) dims a frame at
@@ -848,30 +850,24 @@ impl Loop {
             Some(o) if o.blocker => scrim.as_ref().map(|(fit, wash)| (fit, *wash)),
             _ => None,
         };
-        // The OSD's soft black pools go to the kit as well: it writes them without blending,
-        // where painting them cost about 0.4 ms of GPU time in a 4K frame.
-        let pools = match osd {
-            Some(o) if draw => o.host.pools(layout, o.frame, o.cfg, blocker.is_none()),
-            _ => fh6_osd::draw::Pools::NONE,
-        };
-        // In the game the carbon plate's wheel-void pool backs the cluster (Scrim v3 §2b), softer
-        // behind a dash with its own housing.
-        let void = match (osd, scrim.as_ref()) {
+        // The soft black under the frame goes to the kit as well: it writes it without blending,
+        // where painting it cost about 0.4 ms of GPU time in a 4K frame. With the OSD open that is
+        // the OSD's. In the game it is the scrim's: the cover of a car with no fit, or the carbon
+        // plate's wheel-void pool behind the cluster (Scrim v3 §2b), softer behind a dash with its
+        // own housing.
+        let pools = match (osd, scrim.as_ref()) {
+            (Some(o), _) if draw => o.host.pools(layout, o.frame, o.cfg, blocker.map(|(fit, _)| fit)),
             (None, Some((fit, _))) if draw => {
                 let housed = self
                     .active
                     .as_ref()
                     .and_then(|a| fh6_clusters::catalog::entry(a.theme))
                     .is_some_and(|e| e.category == fh6_clusters::catalog::Category::Retro);
-                let cap = if housed { scrim::POOL_HOUSED_CAP } else { 1.0 };
-                scrim::void_pool(fit, layout, cap)
+                scrim::pools(fit, layout, if housed { scrim::POOL_HOUSED_CAP } else { 1.0 })
             }
-            _ => None,
+            _ => Pools::NONE,
         };
-        match void {
-            Some(pool) => kit.set_pools(&[pool]),
-            None => kit.set_pools(pools.as_slice()),
-        }
+        kit.set_pools(pools.as_slice());
         // No draw can dim bloom (see `dim_dash`), so a dimmed frame has none: the dash's idle
         // dim or the open OSD's.
         let osd_dim = osd.map_or(1.0, |o| o.host.idle_dim(o.now, o.cfg));
@@ -1347,7 +1343,12 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
             }
         }
         // Cockpit: scrim + wash under the cluster. Hood and chase: scrim 0 (`ScrimFit` gives 0).
-        let scrim_fit = ScrimFit::from_config(&cfg, view.fit_view());
+        // It stays on the factory dials when the cluster is clamped to the screen, and reaches as
+        // far as the game's wider view at speed moves them. The OSD holds the game still, and the
+        // dyno's speed is not the car's.
+        let sway_mph = if osd_open || synthetic { 0.0 } else { data.speed_mph() };
+        let scrim_fit =
+            scrim::pinned(ScrimFit::from_config(&cfg, view.fit_view()), &base_layout).at_speed(sway_mph, &cfg);
         if let Some(learner) = learner.as_ref() {
             learner.tick(
                 crate::gauge_learner::TickInput {
@@ -1683,6 +1684,7 @@ mod tests {
         // beside a dimmed dash.
         let cfg = AppConfig {
             oem_dash_opaque_pct: 100,
+            oem_gauge_shapes: fh6_core::Stencil::reference_plate(),
             ..AppConfig::default()
         };
         assert_eq!(cfg.oem_dash_style, fh6_core::ScrimStyle::CarbonFrosted);
@@ -1699,6 +1701,10 @@ mod tests {
             lit,
             "the dimmed area {lit:?} holds the plate {plate:?}"
         );
+        // The black cover of a car with no fit gives no light: nothing more to dim.
+        let cover = ScrimFit::from_config(&AppConfig::default(), View::Cockpit.fit_view());
+        assert!(cover.is_cover() && cover.visible());
+        assert_eq!(lit_area(&layout, 96.0, Some(&cover)), lit_area(&layout, 96.0, None));
     }
 
     /// A stand-in for the render thread: `body` holds the watch as the render loop does.

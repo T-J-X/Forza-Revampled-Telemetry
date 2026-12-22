@@ -9,7 +9,7 @@ use fh6_clusters::common::charm::{CharmDecl, CharmLane, Pendant};
 use fh6_clusters::registry;
 use fh6_core::{AppConfig, CarDatabase, CharmId, ClusterTheme, ColorMode, LogoZone, ScrimFit};
 use fh6_gpu::GpuContext;
-use fh6_kit::scrim::Wash;
+use fh6_kit::scrim::{self, Wash};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
 use fh6_kit::{Cluster, FontChoice, FrameInput, Kit, Layout, Logo, Palette, SignalSmoother, Tokens, View};
 use fh6_osd::model::{self, RowId, Tab};
@@ -751,7 +751,7 @@ pub fn render_all(
         let name = live.name;
         // As in the overlay: the real dash blocker under the live cluster while a blocker row
         // has focus (Hood and chase resolve to opacity 0, so the soft pool stays).
-        let blocker = Some(ScrimFit::from_config(&cfg, view.fit_view()))
+        let blocker = Some(scrim::pinned(ScrimFit::from_config(&cfg, view.fit_view()), &base))
             .filter(|fit| host.blocker_focused(&cfg) && fit.visible())
             .map(|fit| (fit, Wash::from_config(&cfg, palette.primary)));
         let mut img = RgbaImage {
@@ -778,7 +778,10 @@ pub fn render_all(
             kit.set_underlay(host.underlay(now, &cfg));
             kit.set_world_veil(host.world_veil());
             kit.set_bloom(host.idle_dim(now, &cfg) >= 1.0);
-            kit.set_pools(host.pools(&layout, frame, &cfg, blocker.is_none()).as_slice());
+            kit.set_pools(
+                host.pools(&layout, frame, &cfg, blocker.as_ref().map(|(fit, _)| fit))
+                    .as_slice(),
+            );
             let mut encoder = ctx.device.create_command_encoder(&Default::default());
             let stats = kit.render(
                 &ctx.device,
@@ -928,7 +931,7 @@ pub fn render_sequence(
         }
         kit.set_underlay(host.underlay(now, &cfg));
         kit.set_world_veil(host.world_veil());
-        kit.set_pools(host.pools(&layout, frame, &cfg, true).as_slice());
+        kit.set_pools(host.pools(&layout, frame, &cfg, None).as_slice());
         let mut encoder = ctx.device.create_command_encoder(&Default::default());
         kit.render(
             &ctx.device,

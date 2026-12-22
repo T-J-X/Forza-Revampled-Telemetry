@@ -269,6 +269,7 @@ fn main() -> Result<()> {
 
     let scrim_cfg = AppConfig {
         oem_dash_opaque_pct: 100,
+        oem_gauge_shapes: fh6_core::Stencil::reference_plate(),
         ..AppConfig::default()
     };
     let mut rows = Vec::new();
