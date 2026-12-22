@@ -178,16 +178,21 @@ impl KoenigseggGyro {
                 }
                 self.draw_surround(p, g, &c);
             });
-            let figure = self.figure_fit(p);
-            self.draw_revs(p, g, &c);
-            self.draw_fans(p, g, &c);
-            self.draw_gear(p, g, &c, figure);
-            self.draw_panel(p, g, &c);
-            self.draw_speed(p, g, &c, figure);
-            self.draw_chevrons(p, g, &c);
-            self.draw_band(p, g, &c, figure);
-            self.draw_arrows(p, g, &c);
+            self.draw_core(p, g, &c);
         });
+    }
+
+    /// What stays level while the frame leans: the ring and all that stands in it.
+    pub(super) fn draw_core(&self, p: &mut Painter<'_>, g: &Geom, c: &Colors) {
+        let figure = self.figure_fit(p);
+        self.draw_revs(p, g, c);
+        self.draw_fans(p, g, c);
+        self.draw_gear(p, g, c, figure);
+        self.draw_panel(p, g, c);
+        self.draw_speed(p, g, c, figure);
+        self.draw_chevrons(p, g, c);
+        self.draw_band(p, g, c, figure);
+        self.draw_arrows(p, g, c);
     }
 
     /// How much smaller the driver's own display face is set, so that a wider one than Russo One keeps

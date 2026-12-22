@@ -959,6 +959,20 @@ mod tests {
         }
     }
 
+    /// The glass turns about the ring's own middle, so its upper edge keeps one distance to the gear's
+    /// tile, which stands still.
+    #[test]
+    fn the_glass_turns_over_the_gears_tile_at_one_distance() {
+        for deg in [-4.0_f32, 0.0, 4.0] {
+            let (s, c) = deg.to_radians().sin_cos();
+            let top = FULL.gear_tile.outline(FULL.revs.r[1]).into_iter();
+            // The tile as the leaning glass sees it: turned back.
+            let highest = top.map(|q| q.y * c - q.x * s).fold(f32::INFINITY, f32::min);
+            let gap = highest - FULL.glass.min.y;
+            assert!((gap - 3.7).abs() < 0.05, "{deg}: {gap}");
+        }
+    }
+
     #[test]
     fn the_lime_circle_is_cut_level() {
         for g in [FULL, COMPACT] {

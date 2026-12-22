@@ -59,6 +59,19 @@ impl Bench {
     /// A dash that has seen `packet` for a second.
     fn settled(&mut self, packet: &FH6TelemetryData, config: &AppConfig) -> KoenigseggGyro {
         let mut dash = KoenigseggGyro::new(&mut self.kit.setup(&self.device, &self.queue, None));
+        self.drive(&mut dash, &mut Driver::new(), packet, config, 61);
+        dash
+    }
+
+    /// Shows `dash` the same `packet` for some `frames` more.
+    fn drive(
+        &self,
+        dash: &mut KoenigseggGyro,
+        driver: &mut Driver,
+        packet: &FH6TelemetryData,
+        config: &AppConfig,
+        frames: usize,
+    ) {
         let palette = Palette::family(&self.tokens, crate::registry::entry(THEME).unwrap().family.key());
         let logo = Logo {
             custom_name: "TJX".to_owned(),
@@ -74,11 +87,9 @@ impl Bench {
             view: View::Cockpit,
             limiter_style: LimiterStyle::Strobe,
         };
-        let mut driver = Driver::new();
-        for _ in 0..=60 {
-            driver.step(&mut dash, packet, &ctx, SEQUENCE_DT);
+        for _ in 0..frames {
+            driver.step(dash, packet, &ctx, SEQUENCE_DT);
         }
-        dash
     }
 
     /// Records the frame `draw` makes at `anchor`, once every glyph in it is in the atlas, and returns
@@ -191,6 +202,38 @@ fn both_layouts_show_every_live_value() {
             assert_ne!(now[k].1, then[k].1, "{name} does not show in the {layout} layout");
         }
     }
+}
+
+/// Level has no lag: on every frame of a sweep from lock to lock, while the frame is still on its way
+/// too, the ring and all that stands in it is drawn just as with the wheel straight.
+#[test]
+fn the_core_stays_level_while_the_wheel_sweeps_from_lock_to_lock() {
+    let mut bench = Bench::new();
+    let config = AppConfig::default();
+    // Standing, so that no trip figure counts on.
+    let mut packet = STATES[0].telemetry();
+    let mut dash = KoenigseggGyro::new(&mut bench.kit.setup(&bench.device, &bench.queue, None));
+    let mut driver = Driver::new();
+    bench.drive(&mut dash, &mut driver, &packet, &config, 61);
+    let layouts = [geom::FULL, geom::COMPACT];
+    let core = |bench: &mut Bench, dash: &KoenigseggGyro| {
+        layouts.map(|g| {
+            let c = Colors::new(&dash.palette, dash.face, &g);
+            bench.record(vec2(1920.0, 1080.0), |p, _| dash.draw_core(p, &g, &c)).1
+        })
+    };
+    // Once round fills the atlas.
+    core(&mut bench, &dash);
+    let level = core(&mut bench, &dash);
+    let (mut least, mut most) = (0.0_f32, 0.0_f32);
+    for steer in (-127..=127).step_by(8).chain((-127..=127).rev().step_by(16)) {
+        packet.steer = steer;
+        bench.drive(&mut dash, &mut driver, &packet, &config, 1);
+        assert_eq!(core(&mut bench, &dash), level, "steer {steer}");
+        let lean = dash.motion.frame.angle().to_degrees();
+        (least, most) = (least.min(lean), most.max(lean));
+    }
+    assert!(least < -2.0 && most > 2.0, "the frame leaned {least} to {most}");
 }
 
 /// The driver's own display face keeps to the cells of the car's: a wider one is set smaller.

@@ -18,7 +18,7 @@
 
 ## Next action
 
-1. File the four plates in Asset check's inbox: FG1 to FG12, the printed pre-check, and the sheets in `D:\FH6\dashes\koenigsegg_gyro\renders\stage4_2026-12-22\`.
+1. Tools · Asset check has the four plates since 16:39 UTC (commit 9eca8f9f, sheets in `D:\FH6\dashes\koenigsegg_gyro\renders\stage4_2026-12-22\`); fix what comes back.
 2. Stage 4 from Lead · Design on the same photo sheets.
 3. The new `hardware.rs`, then the first look on three cars.
 
