@@ -32,7 +32,7 @@ use fh6_core::theme::ClusterTheme;
 use fh6_kit::cluster::Setup;
 use fh6_kit::tokens::RevStages;
 use fh6_kit::{Cluster, FontId, FontRole, FrameInput, Layout, Logo, Painter, Signals};
-use needles::{Needle, RevHand, Sweep};
+use needles::{Needle, Rest, RevHand, Sweep};
 use porthole::Spin;
 use readout::Readouts;
 use scale::Scale;
@@ -174,7 +174,12 @@ impl Cluster for PaganiHorologerie {
             self.drum.snap(sig.gear);
         } else {
             let rate = if sweeping { 0.0 } else { sig.rpm_rate };
-            self.tach.update(rpm, rate, self.rev.top() && !sweeping, shifted, dt);
+            let rest = if sweeping {
+                Rest::Never
+            } else {
+                Rest::of(&sig, self.rev.top(), input.telemetry.throttle_pct())
+            };
+            self.tach.update(rpm, rate, rest, shifted, dt);
             self.speed.update(speed, 0.0, dt);
             self.drum.update(sig.gear, dt);
         }

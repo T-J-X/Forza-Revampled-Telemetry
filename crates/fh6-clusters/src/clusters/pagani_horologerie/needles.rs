@@ -2,8 +2,8 @@
 //!
 //! Both hands ride the tokens' `needle` spring (0.070 s, ζ 0.75; family spec) and never read past
 //! the data ([`Needle`]). The rev hand adds the instrument-motion skill's other two rules
-//! ([`RevHand`]): it rests on the peak while the engine bounces at the top, and it takes no lead just
-//! after a gear change. `Signals` has no rate for the speed, so that hand runs without a lead,
+//! ([`RevHand`]): it rests on the peak while the engine bounces at the top ([`Rest`]), and it takes no
+//! lead just after a gear change. `Signals` has no rate for the speed, so that hand runs without a lead,
 //! 16.7 ms behind on a steady climb.
 //!
 //! The sweep is the family's one start-up move, up to the scale's end and back on the first race start
@@ -13,6 +13,7 @@
 
 use fh6_kit::anim::{Spring, SpringSpec};
 use fh6_kit::math::finite_or;
+use fh6_kit::Signals;
 
 /// Each way of the sweep (s): a dial's 270° at the 600° a second a common gauge motor (the X27) turns at
 /// most, with a run-up and a stop of [`SWEEP_EASE_S`].
@@ -26,8 +27,10 @@ pub const REST_BAND_RPM: f32 = 200.0;
 pub const PEAK_HOLD_S: f32 = 0.1;
 /// How fast it then sinks to the engine (rpm/s).
 pub const PEAK_SINK_RPM_S: f32 = 400.0;
-/// The rev hand takes no lead for this long after a gear change (s).
+/// The rev hand takes no lead and no rest for this long after a gear change (s).
 pub const LEAD_OFF_S: f32 = 0.15;
+/// The rev hand rests only with the throttle above this: a driver who lifts sees the revs fall at once.
+pub const REST_THROTTLE: f32 = 0.5;
 
 /// A hand on a spring that only ever moves toward the data: each frame it shows the spring's value
 /// held between where it was and the target. When the spring leaves that span (the lead of a
@@ -88,19 +91,53 @@ impl Needle {
     }
 }
 
-/// The rev counter's hand. While the engine bounces at the top it rests on the peak: a drop under
-/// [`REST_BAND_RPM`] is held for [`PEAK_HOLD_S`], then sinks at [`PEAK_SINK_RPM_S`]. A larger drop, a
-/// gear change or a lift out of the band lets go on its own frame.
+/// Whether the rev hand may rest on the highest point it reached, or follows the engine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Rest {
+    /// It follows the engine.
+    #[default]
+    Never,
+    /// At the top of the revs: a dip under [`REST_BAND_RPM`] is held for a moment.
+    Dips,
+    /// On the limiter: it stands still however far the engine bounces off it. A real hand is damped and
+    /// cannot follow such a bounce, and a bright one that swings eight times a second flickers a larger
+    /// area than the limiter's light may (rev-limiter spec, the note on needles under RL13).
+    Limiter,
+}
+
+impl Rest {
+    /// The rest this frame allows; `top` is true at the top of the revs
+    /// ([`RevState::top`](super::stages::RevState::top)), `throttle` runs from 0 to 1.
+    #[must_use]
+    pub fn of(sig: &Signals, top: bool, throttle: f32) -> Self {
+        if finite_or(throttle, 0.0) <= REST_THROTTLE {
+            Self::Never
+        } else if sig.limiter_held {
+            Self::Limiter
+        } else if top {
+            Self::Dips
+        } else {
+            Self::Never
+        }
+    }
+}
+
+/// The rev counter's hand. While the engine bounces at the top it rests on the peak ([`Rest`]): on the
+/// limiter for as long as the limiter look holds, elsewhere a dip is held for [`PEAK_HOLD_S`] and then
+/// sinks at [`PEAK_SINK_RPM_S`]. A gear change, a lift and the end of the hold let go on their own frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RevHand {
     needle: Needle,
     /// What the hand follows: the engine, or the peak it rests on.
     peak: f32,
     rpm: f32,
+    rest: Rest,
     /// How long the engine has been under the peak (s).
     since_peak: f32,
     /// How long the lead stays off (s).
     lead_off: f32,
+    /// How long no rest begins after a gear change (s).
+    changing: f32,
 }
 
 impl RevHand {
@@ -111,8 +148,10 @@ impl RevHand {
             needle: Needle::new(spec, 0.5),
             peak: 0.0,
             rpm: 0.0,
+            rest: Rest::Never,
             since_peak: 0.0,
             lead_off: 0.0,
+            changing: 0.0,
         }
     }
 
@@ -123,26 +162,39 @@ impl RevHand {
             needle: self.needle,
             peak: rpm,
             rpm,
+            rest: Rest::Never,
             since_peak: 0.0,
             lead_off: 0.0,
+            changing: 0.0,
         };
         self.needle.snap(rpm);
     }
 
-    /// Advances with the engine at `rpm`, moving at `rate` rpm/s. `top` is true where the hand may
-    /// rest (from the shift cue on, or near the limiter), `shifted` on the frame of a gear change.
-    pub fn update(&mut self, rpm: f32, rate: f32, top: bool, shifted: bool, dt: f32) {
+    /// Advances with the engine at `rpm`, moving at `rate` rpm/s. `rest` says whether the hand may rest,
+    /// `shifted` is true on the frame of a gear change.
+    pub fn update(&mut self, rpm: f32, rate: f32, rest: Rest, shifted: bool, dt: f32) {
         let rpm = finite_or(rpm, 0.0).max(0.0);
         let dt = finite_or(dt, 0.0).max(0.0);
-        self.lead_off = if shifted {
+        self.changing = if shifted {
             LEAD_OFF_S
         } else {
-            (self.lead_off - dt).max(0.0)
+            (self.changing - dt).max(0.0)
         };
+        self.lead_off = (self.lead_off - dt).max(self.changing);
+        // The revs still up there in the new gear start no rest, and the end of a rest on the limiter
+        // starts no other.
+        let ends = self.changing > 0.0 || (self.rest == Rest::Limiter && rest != Rest::Limiter);
+        self.rest = if ends { Rest::Never } else { rest };
         let drop = self.peak - rpm;
-        if top && !shifted && drop > 0.0 && drop < REST_BAND_RPM {
+        let rests = drop > 0.0
+            && match self.rest {
+                Rest::Never => false,
+                Rest::Dips => drop < REST_BAND_RPM,
+                Rest::Limiter => true,
+            };
+        if rests {
             self.since_peak += dt;
-            if self.since_peak > PEAK_HOLD_S {
+            if self.rest == Rest::Dips && self.since_peak > PEAK_HOLD_S {
                 self.peak = (self.peak - PEAK_SINK_RPM_S * dt).max(rpm);
             }
             // The next frame back up is no climb.
@@ -162,7 +214,7 @@ impl RevHand {
         self.needle.value()
     }
 
-    /// True while the hand still moves, or rests above the engine and will sink.
+    /// True while the hand still moves, or rests above the engine and will come down.
     #[must_use]
     pub fn animating(&self) -> bool {
         self.peak > self.rpm || self.needle.animating()
@@ -245,33 +297,50 @@ impl Sweep {
 
 #[cfg(test)]
 mod tests {
+    use super::super::stages::RevState;
     use super::*;
-    use crate::review::{held_sequence_frame, sequence_frame, HELD_SHIFT_FRAMES, SEQUENCE_FRAMES};
+    use crate::review::{
+        held_sequence_frame, revs_bounce_frame, revs_car, sequence_frame, HELD_SHIFT_FRAMES, REVS_BOUNCE_FRAMES,
+        SEQUENCE_FRAMES,
+    };
     use fh6_core::config::AppConfig;
     use fh6_core::telemetry::FH6TelemetryData;
+    use fh6_kit::cluster::CarRevs;
     use fh6_kit::tokens::Tokens;
-    use fh6_kit::SignalSmoother;
+    use fh6_kit::{LimiterStyle, SignalSmoother};
 
     const DT: f32 = 1.0 / 60.0;
 
     /// Drives a rev hand with 60 Hz review telemetry on a display of `fps`, as the dash does, and
     /// returns `(review frame, engine rpm, hand rpm)` for each display frame.
     fn drive(frames: u32, fps: f32, telemetry: impl Fn(u32) -> FH6TelemetryData) -> Vec<(u32, f32, f32)> {
+        drive_car(&CarRevs::default(), frames, fps, telemetry)
+    }
+
+    /// The same for a car whose shift point and limiter are known.
+    fn drive_car(
+        car: &CarRevs,
+        frames: u32,
+        fps: f32,
+        telemetry: impl Fn(u32) -> FH6TelemetryData,
+    ) -> Vec<(u32, f32, f32)> {
         let (config, tokens) = (AppConfig::default(), Tokens::default());
         let mut smoother = SignalSmoother::new();
+        let mut rev = RevState::new();
         let mut hand = RevHand::new(tokens.springs.needle);
         let mut gear = None;
         let dt = 1.0 / fps;
         (0..(frames as f32 * fps / 60.0) as u32)
             .map(|k| {
                 let i = (k as f32 * dt * 60.0 + 1e-3) as u32;
-                let sig = smoother.update(&telemetry(i), &config, &tokens, dt);
-                let top = sig.rpm >= (sig.shift_rpm - 120.0).min(sig.limiter_rpm - REST_BAND_RPM);
+                let data = telemetry(i);
+                let sig = smoother.update_with_revs(&data, &config, &tokens, car, dt);
+                rev.update(&sig, &tokens.rev_stages, LimiterStyle::Strobe, dt);
                 if gear.is_none() {
                     hand.snap(sig.rpm);
                 } else {
-                    let shifted = gear != Some(sig.gear);
-                    hand.update(sig.rpm, sig.rpm_rate, top, shifted, dt);
+                    let rest = Rest::of(&sig, rev.top(), data.throttle_pct());
+                    hand.update(sig.rpm, sig.rpm_rate, rest, gear != Some(sig.gear), dt);
                 }
                 gear = Some(sig.gear);
                 (i, sig.rpm, hand.value())
@@ -436,26 +505,112 @@ mod tests {
         let resting = || {
             let mut h = RevHand::new(spec);
             h.snap(8_690.0);
-            h.update(8_640.0, -3_000.0, true, false, DT);
+            h.update(8_640.0, -3_000.0, Rest::Dips, false, DT);
             assert_eq!(h.value(), 8_690.0, "the first dip is held");
             assert!(h.animating(), "it will sink without new telemetry");
             h
         };
         let mut shifted = resting();
-        shifted.update(8_600.0, 0.0, true, true, DT);
+        shifted.update(8_600.0, 0.0, Rest::Dips, true, DT);
         assert!(shifted.value() < 8_690.0, "a gear change");
         let mut lifted = resting();
-        lifted.update(8_400.0, 0.0, true, false, DT);
+        lifted.update(8_400.0, 0.0, Rest::Dips, false, DT);
         assert!(lifted.value() < 8_690.0, "a drop of more than the band");
         let mut below = resting();
-        below.update(8_300.0, 0.0, false, false, DT);
-        assert!(below.value() < 8_690.0, "out of the band");
+        below.update(8_630.0, 0.0, Rest::Never, false, DT);
+        assert!(below.value() < 8_690.0, "out of the band, or the throttle lifted");
         let mut dip = resting();
         for _ in 0..60 {
-            dip.update(8_640.0, 0.0, true, false, DT);
+            dip.update(8_640.0, 0.0, Rest::Dips, false, DT);
         }
         assert!((dip.value() - 8_640.0).abs() < 0.5, "a dip that stays: {}", dip.value());
         assert!(!dip.animating());
+    }
+
+    /// Lead · Design, 2026-12-22: the hand may rest through a hard bounce, and the wheel it drives with it.
+    #[test]
+    fn a_bounce_of_3_5_or_8_percent_leaves_the_hand_still_and_a_lift_lets_go() {
+        for fps in [60.0, 120.0, 144.0] {
+            let run = drive_car(&revs_car(), REVS_BOUNCE_FRAMES, fps, revs_bounce_frame);
+            let mut held: Option<f32> = None;
+            let mut before = 0.0;
+            for &(i, rpm, hand) in &run {
+                match i {
+                    // The three bounces in 4th, 270 to 720 rpm deep, once the hand is up.
+                    20..=101 => {
+                        let was = *held.get_or_insert(hand);
+                        assert!((hand - was).abs() < 1.5, "{fps} fps, frame {i}: {was} to {hand}");
+                        before = hand;
+                    }
+                    // The throttle closes: down on that frame, then at most three review frames behind.
+                    102 => {
+                        assert!(hand < before, "{fps} fps: it still rests at {hand}");
+                        before = hand;
+                    }
+                    103..=137 => {
+                        let old = revs_bounce_frame(i - 3).current_engine_rpm;
+                        assert!(
+                            hand >= rpm - 0.5 && hand <= old + 0.5,
+                            "{fps} fps, frame {i}: {hand} for {rpm}"
+                        );
+                        held = None;
+                    }
+                    // The same in the top gear.
+                    158.. => {
+                        let was = *held.get_or_insert(hand);
+                        assert!((hand - was).abs() < 1.5, "{fps} fps, frame {i}: {was} to {hand}");
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_rest_on_the_limiter_ends_on_the_frame_of_a_shift_a_lift_or_the_end_of_the_hold() {
+        let resting = || {
+            let mut h = RevHand::new(Tokens::default().springs.needle);
+            h.snap(8_690.0);
+            for rpm in [8_300.0, 7_990.0, 8_300.0, 8_600.0] {
+                h.update(rpm, -9_000.0, Rest::Limiter, false, DT);
+                assert_eq!(h.value(), 8_690.0, "it rests over {rpm}");
+            }
+            h
+        };
+        for (what, rest, shifted) in [
+            ("a gear change", Rest::Limiter, true),
+            ("a lift", Rest::Never, false),
+            ("the end of the hold", Rest::Dips, false),
+        ] {
+            let mut h = resting();
+            h.update(8_600.0, 0.0, rest, shifted, DT);
+            assert!(h.value() < 8_690.0, "{what}");
+        }
+        // The revs that are still up there in the new gear start no new rest.
+        let mut h = resting();
+        h.update(8_600.0, 0.0, Rest::Limiter, true, DT);
+        let shown = h.value();
+        h.update(8_500.0, -6_000.0, Rest::Limiter, false, DT);
+        assert!(h.value() < shown, "it falls with the engine: {shown} to {}", h.value());
+    }
+
+    #[test]
+    fn the_hand_rests_only_at_the_top_and_under_power() {
+        let held = Signals {
+            limiter_held: true,
+            ..Signals::default()
+        };
+        let free = Signals::default();
+        for (sig, top, throttle, want) in [
+            (&held, true, 1.0, Rest::Limiter),
+            (&held, true, 0.5, Rest::Never),
+            (&held, true, f32::NAN, Rest::Never),
+            (&free, true, 0.9, Rest::Dips),
+            (&free, true, 0.2, Rest::Never),
+            (&free, false, 1.0, Rest::Never),
+        ] {
+            assert_eq!(Rest::of(sig, top, throttle), want, "throttle {throttle}, top {top}");
+        }
     }
 
     #[test]
@@ -469,7 +624,7 @@ mod tests {
         ];
         let (mut prev, mut shown) = (8_600.0f32, 8_600.0f32);
         for (f, &rpm) in climb.iter().enumerate() {
-            h.update(rpm, (rpm - prev) / DT, false, f == 0, DT);
+            h.update(rpm, (rpm - prev) / DT, Rest::Never, f == 0, DT);
             assert!(h.value() <= shown.max(rpm) + 1e-3, "frame {f}: past the data");
             if f > 3 {
                 assert!(h.value() > shown, "frame {f}: it stands at {shown}");
