@@ -20,10 +20,10 @@
 //! | Gear | text | (0, 0), in the dish's still zone (R 94, easing out to 124) | cap 116 | rank 1: the gear (Saira Condensed 700) |
 //! | Speed | text | right pod window, unit's right edge x 595 | cap 60 | rank 2: tabular speed (Exo 2 400), its unit (cap 26) right-aligned in the window and the digits to its left |
 //! | Lamp band | arc band | (0, 0) | R 222..238, 270° from 7:30 clockwise | rank 3, rank 1 from the shift: the lit arc is the rpm, 0 to `EngineMaxRpm`, in the palette's primary (held under the shift colour's light from the first stage), the steady shift colour from the shift point, white-hot on the limiter with its end strobing |
-//! | Rpm | text | left pod window, right edge x −353 | cap 44 | rank 3: the rpm to the unit, held through the limiter bounce by a 100 rpm hysteresis |
+//! | Rpm | text | left pod window, right edge of "RPM" x −353 | cap 44 | rank 3: the rpm to the unit, held through the limiter bounce by a 100 rpm hysteresis, and "RPM" (cap 26) after it. A car that revs to 10,000 or more: x −336, cap 40, five cells (`RPM_FIVE`) |
 //! | Scale | text | R 264 | cap 20 | rank 5: thousands of rpm, "×1000" under the 0; no numeral on a neck |
 //! | Dish | disc | (0, 0) | R 203, chrome lip to R 216 | rank 4: the liquid metal and its standing waves, still round the gear |
-//! | Response | text | left pod window, bottom line | cap 22 | rank 5: "RPM", then the surface's response frequency and the cylinder count when the count is known |
+//! | Response | text | left pod window, bottom line | cap 22 | rank 5: the surface's response frequency and the cylinder count, when the count is known |
 //! | Logo | rect | (440, 182) | 320 × 56 | rank 5: the car's logo or the custom name |
 //!
 //! Signature moments:
@@ -88,7 +88,8 @@ struct Geom {
     still_w: f32,
     speed: Vec2,
     speed_cap: f32,
-    /// The rpm digits' right edge and middle, and their cap.
+    /// The right edge of "RPM" and the digits' middle, and their cap (four digits; five take
+    /// `RPM_FIVE`).
     rpm: Vec2,
     rpm_cap: f32,
     /// The response label's centre and cap, and the logo zone.
@@ -360,6 +361,13 @@ const LEGEND_WEIGHT: f32 = 0.8;
 /// the glance blur at the static print cap (DGM2).
 const PRINT_WEIGHT: f32 = 0.6;
 const UNIT_GAP: f32 = 10.0;
+/// The rpm line of a car that revs to 10,000 or more (board r12): the right edge of "RPM" and the
+/// digits' cap. At four digits' cap five cells and "RPM" are 287 px, so the first digit left the
+/// window (296 px less its margins); at this cap the line is centred there, 19 px of glass on each
+/// side of its ink.
+const RPM_FIVE: (f32, f32) = (-336.0, 40.0);
+/// The first five-digit rpm.
+const FIVE_DIGITS: i64 = 10_000;
 /// The scale's legend under its 0: the numerals are thousands of rpm.
 const LEGEND: &str = "×1000";
 /// The legend's drop under the 0 numeral's middle (px).
@@ -544,6 +552,13 @@ impl FaradayMandala {
         } else {
             sig.max_rpm
         }
+    }
+
+    /// Whether the rpm readout takes its five-digit layout (`RPM_FIVE`). It belongs to the car (its
+    /// limiter or its engine's max), so nothing moves when the revs pass 10,000. Revs that are there
+    /// already take it too (an over-rev on any other car), so no digit ever leaves the window.
+    fn five_digit_rpm(&self) -> bool {
+        Self::scale_top(&self.sig).max(self.sig.max_rpm) >= FIVE_DIGITS as f32 || self.rpm_shown >= FIVE_DIGITS
     }
 
     /// Where `rpm` sits on the rev arc: 0 rpm is 0, the car's limiter 1 (0 with no range).
@@ -1255,20 +1270,18 @@ impl FaradayMandala {
             &digits,
             None,
         );
-        // The rpm to the unit through its hysteresis (`RPM_HOLD`), right-aligned in the left pod.
-        let rpm = TextStyle {
-            cap: g.rpm_cap,
-            ..digits
-        }
-        .paint(rpm_ink);
+        // The rpm to the unit through its hysteresis (`RPM_HOLD`), right-aligned in the left pod, in
+        // the layout of the car's four or five digits.
+        let five = self.five_digit_rpm();
+        let (rpm_x, rpm_cap) = if five { RPM_FIVE } else { (g.rpm.x, g.rpm_cap) };
+        let rpm = TextStyle { cap: rpm_cap, ..digits }.paint(rpm_ink);
         // "RPM" sits after the digits on their line, as the speed's unit does (v16d panel, D14):
         // right-aligned at the digits' old right edge, the digits ending `UNIT_GAP` left of it.
-        let shown = self.rpm_shown;
-        let rpm_unit = p.text(vec2(g.rpm.x, g.rpm.y + (g.rpm_cap - UNIT_CAP) * 0.5), "RPM", &label);
+        let rpm_unit = p.text(vec2(rpm_x, g.rpm.y + (rpm_cap - UNIT_CAP) * 0.5), "RPM", &label);
         p.number(
             vec2(rpm_unit.min.x - UNIT_GAP, g.rpm.y),
-            shown,
-            if shown >= 10_000 { 5 } else { 4 },
+            self.rpm_shown,
+            if five { 5 } else { 4 },
             &rpm,
             None,
         );

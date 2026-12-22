@@ -76,12 +76,25 @@ fn the_readouts_sit_in_their_windows_and_the_gear_in_the_still_zone() {
         "speed's left edge with km/h"
     );
     assert!(g.speed.y - g.speed_cap * 0.5 > right.min.y && g.speed.y + g.speed_cap * 0.5 < right.max.y);
-    assert!(g.rpm.x - rpm_width() > left.min.x, "rpm's left edge");
-    assert!(g.rpm.x < left.max.x && g.rpm.y - g.rpm_cap * 0.5 > left.min.y);
-    assert!(
-        g.rpm.y + g.rpm_cap * 0.5 < g.response.y - g.label_cap * 0.5,
-        "rpm over the response line"
-    );
+    // The rpm line in both layouts, measured in the faces it is set in: the digits end `UNIT_GAP`
+    // left of "RPM", so the label counts too (it did not until board r12, and the fifth digit of a
+    // 12,000 rpm car stood on the pod's frame).
+    let (fonts, digits, label) = exo2();
+    let label = TextStyle {
+        weight: PRINT_WEIGHT,
+        ..TextStyle::new(label, UNIT_CAP)
+    };
+    for (x, cap, cells) in [(g.rpm.x, g.rpm_cap, 4.0), (RPM_FIVE.0, RPM_FIVE.1, 5.0)] {
+        let cell = fonts.tabular_cell(&TextStyle::new(digits, cap));
+        let edge = x - fonts.measure("RPM", &label).width - UNIT_GAP - cells * cell;
+        assert!(edge > left.min.x + 6.0, "{cells} digits start at {edge}");
+        assert!(x < left.max.x - 16.0, "{cells} digits: the unit's right edge");
+        assert!(g.rpm.y - cap * 0.5 > left.min.y);
+        assert!(
+            g.rpm.y + cap * 0.5 < g.response.y - g.label_cap * 0.5,
+            "rpm over the response line"
+        );
+    }
     assert!(g.response.x > left.min.x && g.response.y + g.label_cap * 0.5 < left.max.y);
     // The scale's numerals stay inside the plate's frame, the redline outside the ticks.
     assert!(g.dish.y - g.scale_r - g.scale_cap * 0.5 > hardware::FRAME.min.y);
@@ -149,9 +162,14 @@ fn speed_width() -> f32 {
     3.0 * 615.0 / 690.0 * COCKPIT.speed_cap
 }
 
-/// Five tabular Exo 2 cells at the rpm's cap: the widest the rpm can be (99,950).
-fn rpm_width() -> f32 {
-    5.0 * 615.0 / 690.0 * COCKPIT.rpm_cap
+/// The readouts' own faces, Exo 2 at 400 and 600, as the kit loads them (no GPU).
+fn exo2() -> (fh6_kit::Fonts, FontId, FontId) {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/fonts/exo-2/Exo2[wght].ttf");
+    let bytes = std::fs::read(path).expect("Exo 2 is in git");
+    let mut fonts = fh6_kit::Fonts::new().expect("the kit's embedded fonts load");
+    let digits = fonts.load(bytes.clone(), Some(400)).expect("Exo 2 at 400");
+    let label = fonts.load(bytes, Some(600)).expect("Exo 2 at 600");
+    (fonts, digits, label)
 }
 
 #[test]
@@ -828,6 +846,41 @@ fn the_rpm_readout_shows_the_packet_to_the_unit_and_holds_through_the_bounce() {
         d.step(&mut c, &revs(r), 1.0 / 60.0);
         assert_eq!(c.rpm_shown, held, "frame {i}: the rpm digits moved on the bounce");
     }
+}
+
+#[test]
+fn the_five_digit_rpm_layout_belongs_to_the_car() {
+    // Board r12: a car whose limiter or engine max is 10,000 rpm or more has five cells from idle
+    // on, so nothing moves when the revs pass 10,000; any other car keeps four.
+    let high = |rpm: f32| Signals {
+        max_rpm: 12_000.0,
+        limiter_rpm: 12_000.0,
+        shift_rpm: 11_640.0,
+        on_limiter: false,
+        limiter_held: false,
+        ..revs(rpm)
+    };
+    let (mut c, d) = (bare(), Drive::new());
+    for rpm in [900.0, 9_990.0, 10_010.0, 11_500.0, 2_000.0] {
+        d.step(&mut c, &high(rpm), 1.0 / 60.0);
+        assert!(c.five_digit_rpm(), "a 12,000 rpm car at {rpm}");
+    }
+    // The learned cut under 10,000 with the engine's max at it: still the one layout.
+    let learned = Signals {
+        max_rpm: 10_000.0,
+        limiter_rpm: 9_700.0,
+        ..revs(5_000.0)
+    };
+    d.step(&mut c, &learned, 1.0 / 60.0);
+    assert!(c.five_digit_rpm(), "an engine max of 10,000");
+    let (mut c, d) = (bare(), Drive::new());
+    for rpm in [900.0, 5_000.0, 8_700.0] {
+        d.step(&mut c, &revs(rpm), 1.0 / 60.0);
+        assert!(!c.five_digit_rpm(), "an 8,700 rpm car at {rpm}");
+    }
+    // An over-rev past 10,000 (a missed downshift) takes it, so the fifth digit has its cell.
+    d.step(&mut c, &revs(10_240.0), 1.0 / 60.0);
+    assert!(c.rpm_shown >= FIVE_DIGITS && c.five_digit_rpm());
 }
 
 #[test]
