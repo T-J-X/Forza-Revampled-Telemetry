@@ -934,7 +934,7 @@ mod tests {
             let got = light_of(&tone(&key, car_tone(light_of(&key).0))).0;
             assert!((got - CAR_P95).abs() < 0.002, "{bright}: {got}");
         }
-        assert!(CAR_P95 < STATIC_P95);
+        const { assert!(CAR_P95 < STATIC_P95) };
     }
 
     #[test]
