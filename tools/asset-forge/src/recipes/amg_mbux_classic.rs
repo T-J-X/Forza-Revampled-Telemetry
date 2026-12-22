@@ -1159,6 +1159,7 @@ fn ring_scene() -> Scene {
         hdri_rot: 0.0,
         target: [0.0, 0.0, 0.0],
         exposure: 0.0,
+        env: None,
     };
     s.swing.clear();
     s.samples = SPRITE_SAMPLES;
