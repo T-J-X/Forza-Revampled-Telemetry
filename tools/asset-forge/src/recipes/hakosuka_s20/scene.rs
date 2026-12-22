@@ -15,6 +15,7 @@ use crate::hero::edge::{EdgeSpec, Plate};
 use crate::hero::film::{cover_glass, void};
 use crate::hero::frame::Frame;
 use crate::hero::geom::{Mesh, Outline, Profile};
+use crate::hero::lens::channel;
 use crate::hero::lettering::{Face, Mark};
 use crate::hero::mat::{self, metal, Mat};
 use crate::hero::part::Part;
@@ -336,6 +337,13 @@ fn print() -> Result<Vec<Part>> {
     for i in 0..=16 {
         light.push(tick(SPEEDO, speed(i as f32 * 10.0), i % 2 == 0));
     }
+    // The car has a thin second line beside the 0.
+    let (s, c) = speed(0.0).to_radians().sin_cos();
+    let beside = |r: f32| {
+        let [x, y] = polar(SPEEDO, r, speed(0.0));
+        [x + 0.058 * T * c, y + 0.058 * T * s]
+    };
+    light.push(Mark::line(beside(0.863 * T), beside(T), 0.0126 * T + MORE + 0.2));
     for (i, r) in MPH.iter().enumerate() {
         let deg = speed(i as f32 * 20.0);
         light.push(figure(&(i * 20).to_string(), polar(SPEEDO, *r, deg), FIGURE, MORE));
@@ -613,6 +621,90 @@ pub fn unit(shown: &Shown) -> Result<Scene> {
     Ok(s)
 }
 
+/// The lamps, in the groups of [`lamps`]: what burns alone in the red channel, in the green, in the blue.
+/// Two lamps of one group stand so far apart that a crop takes each on its own.
+const RED: usize = 0;
+const GREEN: usize = 1;
+const BLUE: usize = 2;
+/// The piece of the coloured band that [`lamps`] lights, degrees round the rev counter's 12 o'clock. The
+/// cluster turns the picture round the pivot and lays piece beside piece from the zone's start to its end.
+pub const ZONE_PIECE: f32 = 12.5;
+
+/// Something that glows with `strength` in the channel of its group.
+fn glows(name: &str, group: usize, strength: f32) -> Mat {
+    mat::emissive(channel(group, 0), strength).named(name)
+}
+
+/// The lamps at both ends of the gear's slot, under its lip, and the line of light round the figure.
+fn slot_lamps() -> Vec<Part> {
+    let [x, y, w, h] = SLOT;
+    let mut parts = Vec::new();
+    for (name, side) in [("slot_lamp_n", -1.0), ("slot_lamp_s", 1.0)] {
+        let bar = Outline::rrect(x, y + side * (0.5 * h - 11.0), w - 34.0, 7.0, 3.5, 8);
+        parts.push(Part::extrude(name, bar, 2.0, 4.0, 1.2, glows("slot_lamp", RED, 1.0)));
+    }
+    // A clear guide just inside the opening takes the lamps' light round the figure: strongest beside
+    // them, weakest half way up the sides.
+    const STEPS: usize = 16;
+    let (gw, gh) = (w - 19.0, h - 19.0);
+    let level = |t: f32| 0.50 + 0.50 * t.abs().powf(1.6);
+    for i in 0..STEPS {
+        let (a, b) = (i as f32 / STEPS as f32, (i + 1) as f32 / STEPS as f32);
+        let mid = a + b - 1.0;
+        let glow = glows(&format!("slot_line_{i}"), GREEN, level(mid));
+        for (side, dx) in [("w", -0.5 * gw), ("e", 0.5 * gw)] {
+            let piece = Outline::rrect(x + dx, y + 0.5 * mid * gh, 4.2, (b - a) * gh + 0.02, 0.0, 1);
+            let name = format!("slot_line_{side}_{i}");
+            parts.push(Part::extrude(&name, piece, 22.0, 2.0, 0.0, glow.clone()));
+        }
+    }
+    for (name, side) in [("slot_line_n", -0.5), ("slot_line_s", 0.5)] {
+        let piece = Outline::rrect(x, y + side * gh, gw + 4.2, 4.2, 1.6, 4);
+        parts.push(Part::extrude(
+            name,
+            piece,
+            22.0,
+            2.0,
+            0.0,
+            glows("slot_line_end", GREEN, 1.0),
+        ));
+    }
+    parts
+}
+
+/// What the lamps add to the plate, one group to a channel ([`crate::img::split_groups`]): the jewel and the
+/// two lamps of the gear's slot in red, the BRAKE lens and the line round the gear in green, and in blue
+/// what [`ZONE_PIECE`] degrees of the band throw on the sheet, the cone, the ring and the hood. The band
+/// itself is not in it: the cluster prints it.
+pub fn lamps(shown: &Shown) -> Result<Scene> {
+    let mut s = unit(shown)?;
+    s.name = "hakosuka_s20_lamps".to_owned();
+    // Pointers and print are live, and lie over this layer or take its colour themselves.
+    s.parts
+        .retain(|p| !p.name.ends_with("_pointer") && !PRINT.contains(&p.name.as_str()));
+    for p in &mut s.parts {
+        let (group, radius) = match p.name.as_str() {
+            "jewel_lens" => (RED, 14.0),
+            "brake_lens" => (GREEN, 9.6),
+            _ => continue,
+        };
+        if let Some(glass) = p.mats.first_mut() {
+            *glass = mat::led_cap([0.0; 3], 0.45)
+                .set("emit", serde_json::json!(channel(group, 0)))
+                .set("radius", radius)
+                .named(&format!("{}_lit", p.name));
+        }
+    }
+    s.parts.extend(slot_lamps());
+    // The band lies in the sheet's plane: lit from there it would throw nothing on the sheet. The light
+    // that comes through real print spreads in the plastic, so the lamp stands a little over it.
+    let words = Face::new("Barlow Condensed", 600)?;
+    let piece = [arc(TACH, -0.5 * ZONE_PIECE, 0.5 * ZONE_PIECE)];
+    let band = printed("zone_lamp", &words, &piece, |_, _| 2.5, glows("zone_lamp", BLUE, 1.0))?;
+    s.add(band.unseen());
+    Ok(s.light_pass())
+}
+
 /// What the glass of the six dials mirrors: the same room, with nothing under the glass.
 pub fn glass(shown: &Shown) -> Result<Scene> {
     let mut s = unit(shown)?;
@@ -677,6 +769,37 @@ mod tests {
         const { assert!(SPEEDO[0] - BIG.foot - 0.5 * SLOT[2] >= 9.9) };
     }
 
+    /// Every lamp burns in one channel, and no print or pointer is left in the light layer.
+    #[test]
+    fn each_lamp_has_a_group_of_its_own() {
+        let s = lamps(&CRUISE).unwrap();
+        let names: HashSet<&str> = s.parts.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names.len(), s.parts.len());
+        assert!(!names.iter().any(|n| PRINT.contains(n) || n.ends_with("_pointer")));
+        let light = |name: &str| {
+            let m = s.parts.iter().find(|p| p.name == name).unwrap().mats[0].to_json();
+            let c = if m["kind"] == "emission" {
+                &m["color"]
+            } else {
+                &m["emit"]
+            };
+            assert!(m["emit_strength"].as_f64().unwrap() > 0.0, "{name}");
+            [0, 1, 2].map(|i| c[i].as_f64().unwrap())
+        };
+        for (name, want) in [
+            ("jewel_lens", [1.0, 0.0, 0.0]),
+            ("slot_lamp_n", [1.0, 0.0, 0.0]),
+            ("brake_lens", [0.0, 1.0, 0.0]),
+            ("slot_line_w_7", [0.0, 1.0, 0.0]),
+            ("zone_lamp", [0.0, 0.0, 1.0]),
+        ] {
+            assert_eq!(light(name), want, "{name}");
+        }
+        // Twenty pieces cover the whole scale.
+        assert_eq!(20.0 * ZONE_PIECE, revs(10_000.0) - revs(0.0));
+        assert_eq!(s.rig.exposure, 0.0);
+    }
+
     /// The scenes are written for look tests: `HAKOSUKA_SCENES=<folder> cargo test -p asset-forge
     /// hakosuka` and then `asset-forge hero-scene`.
     #[test]
@@ -692,7 +815,8 @@ mod tests {
         };
         assert_eq!((seen(&whole), seen(&print), seen(&glass)), (whole.parts.len(), 7, 6));
         if let Some(dir) = std::env::var_os("HAKOSUKA_SCENES").map(std::path::PathBuf::from) {
-            for s in [&whole, &print, &glass] {
+            let lamps = lamps(&CRUISE).unwrap();
+            for s in [&whole, &print, &glass, &lamps] {
                 let text = serde_json::to_string(&s.to_json(&dir)).unwrap();
                 std::fs::write(dir.join(format!("hero_{}.json", s.name)), text).unwrap();
             }

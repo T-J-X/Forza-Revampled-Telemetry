@@ -42,27 +42,27 @@ Glass only as a weak layer of light of its own, on cone and rim: no reflection f
 
 ## Motion plan
 
-Nothing is in code: every row is a proposal from `instrument-motion`, the design tokens or RESEARCH.md.
+"Code, tested" means the model and its tests are in this folder; nothing is drawn yet. The other rows are proposals from `instrument-motion`, the design tokens or RESEARCH.md.
 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
-| Tach needle | `rpm` with `rpm_rate` | token `needle`, 0.070 s, damping 0.75, feed-forward; no lead for 0.15 s after a gear change; rests on the peak at the limiter; never past the data | sprite in 8 light renders, live shadow | proposal |
-| Speed needle | `speed` | the same spring without feed-forward: `Signals` has no speed rate. Lag 16.7 ms (`instrument-motion`, section 3). Past the end of the scale it rests on the last mark | the same | proposal |
-| Speed figures, single or doubled | the car's own stored top speed | change only at a standstill or with the next car | the printed face | proposal |
-| AMP and OIL pointers | `g_long`; torque | AMP: token `needle`, the quick one. OIL: token `default`, 0.237 s, on torque smoothed over 0.10 s and worked out from power, because the packet value is not verified | sprite | proposal |
-| TEMP and FUEL pointers | tyre temperature; fuel | critically damped, 0.6 s (a guess, no source): a heated strip creeps and does not overshoot | sprite | proposal |
-| Gear drum, 12 faces (R, N, 1 to 10) | gear | critically damped, 0.080 s; the new gear starts 0.35 of a face (62 px) out, so it reads on its first frame; a skip rolls one face. RESEARCH.md section 4 has the older 0.102 s | drum mesh, or a strip bent in the kit | proposal |
-| Trip's yellow wheel | `distance_traveled`; speed x time until that offset is checked in the game | turns smoothly, 3.6 s a figure at 100 km/h | wheel strip | proposal |
-| Every other counter wheel | the wheel on its right | one figure, only while that wheel passes 9 to 0 | wheel strips | proposal |
-| Zone heat | rpm against the live shift point | rises with rpm, no spring; about 40 ms lamp decay (Our reading), ended on 0 below 1e-4 | kit light under the print | proposal |
+| Tach needle | `rpm` with `rpm_rate` | token `needle`, 0.070 s, damping 0.75, feed-forward; no lead for 0.15 s after a gear change; rests on the peak at the limiter; never past the data | sprite in 8 light renders, live shadow | `needles.rs`: code, tested |
+| Speed needle | `speed` | the same spring without feed-forward: `Signals` has no speed rate. Lag 16.7 ms (`instrument-motion`, section 3). Past the end of the scale it rests on the last mark | the same | `needles.rs`, `scale.rs`: code, tested |
+| Figures of both faces, single, doubled or (revs) tripled | the limiter; the fastest speed this car has shown, until its top speed is stored | change only at a standstill or with the next car; another unit shows at once, with the same doubling | the printed face | `scale.rs`: code, tested |
+| AMP and OIL pointers | `g_long`; torque | AMP: token `needle`, the quick one. OIL: token `default`, 0.237 s, on torque smoothed over 0.10 s and worked out from power, because the packet value is not verified | sprite | `needles.rs`: code, tested |
+| TEMP and FUEL pointers | tyre temperature; fuel | critically damped, 0.6 s (a guess, no source): a heated strip creeps and does not overshoot | sprite | `needles.rs`: code, tested |
+| Gear drum, 12 faces (R, N, 1 to 10) | gear | critically damped, 0.080 s; the new gear starts 0.35 of a face (62 px) out, so it reads on its first frame; a skip rolls one face. RESEARCH.md section 4 has the older 0.102 s | drum mesh, or a strip bent in the kit | `drum.rs`: code, tested |
+| Trip's yellow wheel | the shared trip counter, `Signals::trip` | turns smoothly, 3.6 s a figure at 100 km/h | wheel strip | `counter.rs`: code, tested |
+| Every other counter wheel | the wheel on its right; the odometer's last one a hidden wheel of tenths, from `distance_traveled` or, where that is smaller, the trip | one figure, only while that wheel passes 9 to 0 | wheel strips | `counter.rs`: code, tested |
+| Zone heat | rpm against the live shift point | rises with rpm, no spring; about 40 ms lamp decay (Our reading), ended on 0 below 1e-4 | kit light under the print | `lamps.rs`: code, tested |
 | Colour on cone and wall | the zone's heat | the same value on the same frame, at most a tenth of the zone's level | emission pass, `BlendMode::Add` | new with r6 |
-| BRAKE lens | the handbrake | on the exact frame; BEAM and CHG stay dark | kit light on the lens | proposal |
-| Lamps at the ends of the gear slot | rpm past the live shift point, dark on the limiter | on the exact frame, no spring; steady | emission pass, `BlendMode::Add` | new with r6 |
-| Line round the gear, and the zone's step to 55 % | `limiter_held` | on the exact frame; ends with the hold of 0.5 s, on an upshift at once | emission pass, `BlendMode::Add` | new with r6 |
-| Jewel | `on_limiter` only | 10 Hz, half on, lit on its first frame | off and on sprites | sprites exist |
+| BRAKE lens | the handbrake | on the exact frame; BEAM and CHG stay dark | kit light on the lens | `lamps.rs`: code, tested |
+| Lamps at the ends of the gear slot | rpm past the live shift point, dark on the limiter | on the exact frame, no spring; steady | emission pass, `BlendMode::Add` | `lamps.rs`: code, tested |
+| Line round the gear, and the zone's step to 55 % | `limiter_held` | on the exact frame; ends with the hold of 0.5 s, on an upshift at once | emission pass, `BlendMode::Add` | `lamps.rs`: code, tested |
+| Jewel | `on_limiter` only | 10 Hz, half on, lit on its first frame; the driver's limiter style decides (breath, steady) | off and on sprites | `lamps.rs`: code, tested |
 | Reflection in the throat | lateral G | the two keys cross-faded; board: 28 degrees for each g from -40 | sprites | sprites exist |
 
-Left out on purpose: the idle tremble and the cable flutter of RESEARCH.md section 3. Both would show values the car never had.
+Left out on purpose: a start-up sweep, because the pointers of 1971 had no motor; the idle tremble and the cable flutter of RESEARCH.md section 3. The last two would show values the car never had.
 
 ## Reuse
 

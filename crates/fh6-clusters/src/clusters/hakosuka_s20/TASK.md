@@ -2,9 +2,9 @@
 
 ## Now
 
-- Stage: Blender round, first look test. Board r6 has its R0 PASS (Lead · Design, 2026-12-22 21:55 UTC, six times yes; `boards\r6\review_lead-design\FINDINGS.md`), with three sizes changed at 22:07 UTC (item 1).
-- TJX, in this dash's chat: "start board r6 now" (2026-12-22, about 20:05 UTC) and "Yeah" to the Blender round as the next step (about 22:00 UTC). So this dash may put one look test of up to 5 minutes in line with merge priority (BRIEFING section 3). The full plate round still waits for a place from Lead · Efficiency and orch-retro.
-- On the branch, not on `main`: the whole instrument set as one 3D scene, `tools/asset-forge/src/recipes/hakosuka_s20/scene.rs`, with `print.rs` for the car's figures; and Tools · Blender's film library, merged from `claude/tools-blender-film` (draft PR 268), which has to reach `main` before this dash. The recipe file itself still draws the parts at r5 sizes. The dash is not written: `mod.rs` is the scaffold on the branch and on `main` (`9cdcf267`).
+- Stage: Blender round, first look test (in line for the card since 22:25 UTC on 2026-12-22). Board r6 has its R0 PASS (Lead · Design, 2026-12-22 21:55 UTC, six times yes; `boards\r6\review_lead-design\FINDINGS.md`), with three sizes changed at 22:07 UTC (item 1).
+- TJX, in this dash's chat: "start board r6 now" (2026-12-22, about 20:05 UTC) and "Yeah" to the Blender round as the next step (about 22:00 UTC). So this dash may put one look test of up to 5 minutes in line with merge priority (BRIEFING section 3). After Lead · Design's yes to the look test the full plate round goes at merge priority too, in runs of at most 20 minutes (Lead · Efficiency, 22:29 UTC).
+- On the branch, not on `main`: the whole instrument set as one 3D scene, `tools/asset-forge/src/recipes/hakosuka_s20/scene.rs`, with `print.rs` for the car's figures; and Tools · Blender's film library, merged from `claude/tools-blender-film` (draft PR 268), which has to reach `main` before this dash. The recipe file itself still draws the parts at r5 sizes. The dash's models are written and tested (`scale.rs`, `counter.rs`, `drum.rs`, `needles.rs`, `lamps.rs`); nothing draws them, so `mod.rs` still shows the scaffold, as on `main` (`9cdcf267`).
 - GitHub's check of `d017c5b6` (run 51152872969, 2026-12-22): every test and every build green; `lint` red on the formatting of two inherited recipes, `glyph_dot_matrix.rs` and `synthwave_outrun.rs`. Leave both as they are: they do not come along to the final branch.
 - Needs: the 3070, then a build slot, WSL goldens and a panel seat.
 
@@ -17,12 +17,13 @@ Look at the look test in `D:\FH6\dashes\hakosuka_s20\renders\` beside TJX's film
 ### 1. Board r6
 
 R0 PASS on 2026-12-22. All places and sizes: `boards\r6\NOTES.md`. Changed or settled after it (both reviews in `boards\r6\`; no new R0):
-- large pointers 8 px wide, small ones 5.6; trip counter 17.9 px and odometer 19.6 px high, weight 700, both at 4.5:1 as live figures;
-- the "10" of the gear drum narrower at the same height (as drawn it is 113.6 px wide, the opening 86);
+- large pointers 8 px wide, small ones 5.6; trip counter 17.9 px and odometer 19.6 px high, weight 700 with 0.7 px of extra stroke: at white 0.915 the glance gives 4.6 to 5.4:1 and 5.7 to 6.0:1 (without the stroke the trip had 4.3);
+- the "10" of the gear drum narrower at the same height: 0.8 of the width, 13 instead of 25 units between the figures, 78 px in an opening of 86; 8.3:1 at the glance;
 - above 10,000 rpm the rev face has doubled figures (0 to 200), above 20,000 tripled ones (0 to 300), chosen at a car change or a standstill, never under way; the speedometer's doubled figures follow the same rule;
+- on a doubled or tripled face the yellow patch keeps its printed width, 12.5 degrees, so it covers 1,000 or 1,500 rpm (own choice, on the picture);
 - the gear's white on the limiter at least as light as the cream before it; the line round the gear is light from the two lamps, weakest place 3:1.
 
-The next picture shows cruise, shift, limiter, a 10 and one car above 10,000 rpm, with TJX's own logo in the brand zone.
+The picture with cruise, shift, limiter, a 10 and a car to 12,400 rpm, with TJX's own logo (112 x 46 px, light 0.45): `boards\r6\after_pass\four_states_tjx_logo.png` (22:55 UTC). It goes to Lead · Design with the first proof. The same once more over a dimmed car display is still to do.
 - Done: yes, `278d7746`
 
 ### 2. All parts in one Blender round
@@ -62,11 +63,10 @@ The 1200 x 540 layout with a board and an R0 of its own (shared rules, 2026-12-2
 
 ## While you wait
 
-- Write `scale.rs` without a `Painter`: rpm and speed to angle, numerals by their nearest edge, the zone from the live shift point. Test a car that shifts at 6,000 rpm, one at 12,000, an EV with no shift cue, 0 and 240 km/h on their ticks, and the doubled figures of item 1.
-- Write `counter.rs`: the yellow wheel from the distance, every other wheel by carry. Test 099.9 to 100.0, a jump in distance and a pause, at 60, 120 and 144 Hz.
-- Bring in the drum of PaganiHorologerie and the needle of `porsche_analog/readout.rs` with their tests (SKILLS.md, "Reuse").
-- Add to the scene: the light behind the zone, the two slot lamps and the jewel, each as an emission pass, and the PVC at tile 890.
-- Put the fields of the small gauges and the counters into this dash's row of the telemetry matrix.
+- Done 2026-12-22: the five models without a `Painter`, and the lamps in the scene (`scene.rs`, `lamps`: jewel and slot lamps in red, BRAKE and the line round the gear in green, one 12.5 degree piece of the zone in blue).
+- Turn the car's 15 outlines (`print.rs`) into a small font of the dash's own, so that the kit draws figures with holes; the distances of the figures are in `scale.rs`.
+- Cut the scene into the layers of the full round: still parts, what lies over the pointers, shade of slot and counter windows, pointers in 8 lights, glass, lamps. The PVC at tile 890 needs the card.
+- The telemetry row changes in the commit that draws the dash, not before: `dash_gates` compares it with what is drawn.
 - Build the FG1 sheet with a free place for our render: `ref_13`, `ref_21` and the film's `07-gear-train-wheels.png` at one scale.
 
 ## Open questions
