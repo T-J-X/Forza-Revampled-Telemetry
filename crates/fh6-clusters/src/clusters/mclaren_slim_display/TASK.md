@@ -2,6 +2,9 @@
 
 ## Now
 
+- 2026-12-22, 19:28 UTC. Lead Design passed the Track page, slim display, opening and fold in v4.2. The revised strip has a continuous 9 px sweep to the blade. Use 60% linear light for **all three** blocks during the hold. Check the red block on the first render. The last board picture still has it at 95%. The printed white copied from the car is capped at 0.75 with Face light. The fan stays at 0.20. Only the 26 px warm-white lamp flashes.
+- Source of truth after R0 is the post_r0 sheet under boards/v4_2_codex/review and the two findings there and under review/R0_v4_1_review_orch-reviewers. The main merge at c85185e2 includes the fixed tile path, batch Blender, and five optional features in the scene builder. See the shared approvals in HISTORY.md.
+
 - 2026-12-22. Cockpit and compact passed R0 with Supercar at 11:01 and Lead Design at 11:55. See D:\FH6\dashes\mclaren_slim_display\review\R0_v4_1_review_orch-reviewers\FINDINGS.md. The five minor terms apply without resubmission. Preserve the 12 px needle clearance, 16.5 px labels, TRIP, fixed orange and 24 px figures down to 0.74 scale.
 - Board v4.2 is in boards\v4_2_codex. The first 32 boards are on Penpot page 07 with exports under penpot\export. The one-piece fold carries gear and speed on the main face through 59 degrees and on the strip from 60. Check review\handoff.png. The film comparison is review\film.png.
 - First blind storyboard reading recovered gear, speed and shift state on all eight frames, rev band on five. The reader could not name the make. The follow-up in work\candidate.py enlarges the pointer, makes the blocks nearly contiguous, moves speed and HP inward and quiets the folded cowl. See review\feedback.png and review\candidate2.log. This is still a board. The live motion read and final gates remain open.
@@ -9,7 +12,7 @@
 
 ## Next action
 
-Export the revised v4.2 hood, slim, fold and unroll on page 07 and submit their combined R0 with printed checks through the board. Cockpit and compact have their own pass.
+Render and check the black Alcantara with the 1024 base in masters/v42. Use the verified tile and cut the cockpit ring, spear, Track brow and slim cowl from the approved shapes.
 
 ## Left, in order
 
@@ -17,7 +20,7 @@ Export the revised v4.2 hood, slim, fold and unroll on page 07 and submit their 
 Lane: Penpot, a review
 One request holds the hood and the cockpit at idle, cruise, shift and limiter; the folded state; the fold's key frames, with gear and speed on exactly one face in each; free roam with no lap and no tyre values, never dashes; a car with boost and one without; the compact layout of 1200 x 540; and the Porsche logo or TJX, readable at 1:1, in every frame. Beside it: photo 05, photo 09, a film still and crops of the drawn hardware at one scale. The same request asks the rulings under "Open questions", so that nobody has to ask twice. Not on the sheet of 09:48: free roam, a car without boost, the three blocks beside the swelling band, the name TJX.
 Done when: every zone passes its glance line (gear 7:1, live 4.5:1, printed 2.5:1), a blind read names build-up, shift and limiter, the strobe box is at most 42 px, and orch-supercar and then Lead · Design say yes.
-- Done: no
+- Done: yes, v4.1 and v4.2, 2026-12-22.
 
 ### 2. Plates v4, one batch
 Lane: the 3070, a review

@@ -45,3 +45,9 @@ Cockpit, hood, slim and compact redrawn to those terms, with the fold as one mec
 
 ### 2026-12-22 · McLaren's film measured, R0 on v4.1, v4.2 begun
 The film answers what the photos could not ([RESEARCH.md](RESEARCH.md) 11.14): the display tips towards the driver, the Track screen has a wide band and no ring, and the ring unrolls into that band. Board v4.1 had the first two wrong, so its hood, slim and fold boards are out of use. Orchestrator · Supercar's R0 (11:01 UTC, `review\R0_v4_1\R0.md`): cockpit and compact pass with five small points; hood, slim and fold wait for v4.2. The v4.2 drafts were begun the same morning and stopped at 11:15 UTC on the save-state order (weekly usage).
+
+## 2026-12-22 – full set passed design review
+
+The cockpit and compact passed at 11:55 UTC. The Track band, slim face, folding sequence and opening passed at 19:12. The revised scale and blade passed at 19:28 with one change at implementation, the red block must dim to the same 0.60 linear light as green and blue. New look checks start with the first render from code.
+
+The coordinator cleared the visibility-only change for the shared recipe helpers (#102). Tools approved the optional carbon floats (#104) after measuring the original shared shader fingerprint f56a9099db9e3f45 for all existing variants. The five-name option list from #103 was retained on merge. The closed speed box of v3 is gone from the design, because the apparent box in photo 09 is the digit zero. In the full and folded views the screens select the speed and gear together at 60 degrees.
