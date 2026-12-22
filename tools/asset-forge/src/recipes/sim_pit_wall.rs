@@ -1,7 +1,7 @@
 //! SimPitWall's bespoke assets (`assets/clusters/sim_pit_wall/`, ledger
 //! `assets/clusters/sim_pit_wall/ASSETS.md`): the pit-wall analysis screen built as a laboratory
-//! X-Y recorder, from board r5b (`D:\FH6\dashes\sim_pit_wall\boards\src\r5b\`, with the changes
-//! Lead · Design asked for on 2026-12-22). The reference is a real Coulter X-Y Recorder II
+//! X-Y recorder, from board r5c (`D:\FH6\dashes\sim_pit_wall\boards\src\r5c\`: r5b with what
+//! Lead · Design asked for and answered on 2026-12-22). The reference is a real Coulter X-Y Recorder II
 //! (`D:\FH6\dashes\sim_pit_wall\research\references\ref_14_coulter_xy_recorder_ii.jpg`): a ruler
 //! beam across the top, a brushed lower rail, and an arm that slides along both.
 //!
@@ -65,7 +65,7 @@ const PLATE: [f32; 4] = [-720.0, -320.0, 1440.0, 560.0];
 const COMPACT: [f32; 4] = [-600.0, -270.0, 1200.0, 540.0];
 
 // ------------------------------------------------------------------------------------------------
-// Geometry: board r5b in local px (its frame px minus the anchor (1920, 1835))
+// Geometry: board r5c in local px (its frame px minus the anchor (1920, 1835))
 // ------------------------------------------------------------------------------------------------
 
 /// A rounded rectangle in local px: left, top, width, height and corner radius.
@@ -124,6 +124,11 @@ impl Rect {
             points.push([last[0] + after[0], last[1] + after[1]]);
         }
         points
+    }
+
+    /// True when the point lies in it.
+    fn holds(self, [x, y]: [f32; 2]) -> bool {
+        (self.x..=self.x + self.w).contains(&x) && (self.y..=self.y + self.h).contains(&y)
     }
 
     /// `x, y, w, h`.
@@ -185,10 +190,11 @@ const REV: RevBench = RevBench {
     beam_edge: [2.6, 1.3],
     rail_edge: [1.5, 0.8],
     screws: &[
-        [-684.0, -238.0, 6.5],
-        [-684.0, -182.0, 6.5],
-        [684.0, -238.0, 6.5],
-        [684.0, -182.0, 6.5],
+        // Off the end blocks' middle, so that the cluster's two power ticks fit beside them.
+        [-687.0, -238.0, 6.5],
+        [-687.0, -182.0, 6.5],
+        [687.0, -238.0, 6.5],
+        [687.0, -182.0, 6.5],
         [-687.0, -147.0, 5.0],
         [687.0, -147.0, 5.0],
     ],
@@ -238,6 +244,34 @@ mod gg {
     pub const TOP: Rect = Rect::new(-698.0, -129.0, 368.0, 48.0, 6.0);
     pub const TOP_TAPE: Rect = Rect::new(-640.0, -124.0, 302.0, 39.0, 2.0);
     pub const SCREW: [f32; 3] = [-671.0, -105.0, 7.0];
+}
+
+/// The hold-down slots milled into the g-g bed's rim (Lead · Design, 2026-12-22, no. 92). The
+/// Coulter's are 23 by 7 px and 81 px apart on a bed 836 px wide (`ref_14`); this bed is 306 px.
+mod slot {
+    pub const LENGTH: f32 = 9.0;
+    pub const WIDTH: f32 = 3.0;
+    pub const PITCH: f32 = 29.6;
+    /// The width of the fine cut round it, and how deep it is.
+    pub const CUT: f32 = 0.6;
+    pub const DEPTH: f32 = 8.0;
+}
+
+/// Where the slots are: half a pitch off the plot's axes, along the middle of each side of the rim.
+/// None is under or beside a figure of the two rulers, or beside a word in the plot's corners.
+fn gg_slots() -> Vec<Rect> {
+    let (s, b) = (gg::STONE, gg::BED);
+    let [cx, cy] = [b.x + b.w * 0.5 + 0.5, b.y + b.h * 0.5 + 0.5];
+    let along = |k: i8| (f32::from(k) + 0.5) * slot::PITCH;
+    let (l, w) = (slot::LENGTH, slot::WIDTH);
+    let lying = |k: i8, y: f32| Rect::new(cx + along(k) - l * 0.5, y - w * 0.5, l, w, w * 0.5);
+    let standing = |k: i8, x: f32| Rect::new(x - w * 0.5, cy + along(k) - l * 0.5, w, l, w * 0.5);
+    let ([right, bottom], [far_right, far_bottom]) = ([b.x + b.w, b.y + b.h], [s.x + s.w, s.y + s.h]);
+    let top = [-2, -1, 0, 1].map(|k| lying(k, (s.y + b.y) * 0.5));
+    let foot = [-5, -4, -3, -2, -1, 0, 1, 2].map(|k| lying(k, (bottom + far_bottom) * 0.5));
+    let left = [-4, -2, 1, 3, 4].map(|k| standing(k, (s.x + b.x) * 0.5));
+    let side = [-4, -3, -2, -1, 1, 2].map(|k| standing(k, (right + far_right) * 0.5));
+    top.into_iter().chain(foot).chain(left).chain(side).collect()
 }
 
 /// The channel report's clamp bar (board `C`), its tape and its screw.
@@ -423,6 +457,85 @@ impl Block {
     }
 }
 
+/// Adds the faces of `more` to `mesh`.
+fn append(mesh: &mut Mesh, more: Mesh) {
+    let first = mesh.verts.len() as u32;
+    mesh.verts.extend(more.verts);
+    mesh.faces.extend(
+        more.faces
+            .into_iter()
+            .map(|f| f.into_iter().map(|i| i + first).collect()),
+    );
+    mesh.mats.extend(more.mats);
+}
+
+/// `block`'s mesh, standing on `floor`, with `slots` milled into the flat face round its pocket. The
+/// face is laid again in pieces: one strip for each side, cut between two slots, so that every
+/// piece has one slot in it at most.
+fn milled(block: &Block, floor: f32, slots: &[Rect]) -> Mesh {
+    let mut m = block.mesh(floor);
+    let Some(pocket) = block.pocket else { return m };
+    let faces = std::mem::take(&mut m.faces)
+        .into_iter()
+        .zip(std::mem::take(&mut m.mats));
+    (m.faces, m.mats) = faces.filter(|(_, slot)| *slot != BODY).unzip();
+    let z = block.top;
+    let ring = |a: Rect, b: Rect| Band {
+        slot: BODY,
+        through: vec![(a, z), (b, z)],
+    };
+    // Two thin rings carry the rounded corners over to square ones.
+    let square = |r: Rect, d: f32| Rect { r: 0.0, ..r.inset(d) };
+    let (face, lip) = (block.rect.inset(block.roll), pocket.rect.inset(-pocket.cut));
+    let (a, b) = (square(face, 0.4), square(lip, -0.4));
+    append(&mut m, loft(&[ring(face, a), ring(b, lip)], None));
+    let ([ar, ab], [br, bb]) = ([a.x + a.w, a.y + a.h], [b.x + b.w, b.y + b.h]);
+    for side in [
+        Rect::new(a.x, a.y, a.w, b.y - a.y, 0.0),
+        Rect::new(a.x, bb, a.w, ab - bb, 0.0),
+        Rect::new(a.x, b.y, b.x - a.x, b.h, 0.0),
+        Rect::new(br, b.y, ar - br, b.h, 0.0),
+    ] {
+        let lying = side.w > side.h;
+        let middle = |s: &Rect| [s.x + s.w * 0.5, s.y + s.h * 0.5];
+        let along = |s: &Rect| middle(s)[usize::from(!lying)];
+        let mut mine: Vec<Rect> = slots.iter().copied().filter(|s| side.holds(middle(s))).collect();
+        mine.sort_by(|p, q| along(p).total_cmp(&along(q)));
+        let (mut from, end) = if lying {
+            (side.x, side.x + side.w)
+        } else {
+            (side.y, side.y + side.h)
+        };
+        for (i, s) in mine.iter().enumerate() {
+            let to = mine.get(i + 1).map_or(end, |next| 0.5 * (along(s) + along(next)));
+            let piece = if lying {
+                Rect::new(from, side.y, to - from, side.h, 0.0)
+            } else {
+                Rect::new(side.x, from, side.w, to - from, 0.0)
+            };
+            from = to;
+            let mouth = s.inset(-slot::CUT);
+            let sill = z - slot::CUT * CUT_FALL;
+            let bands = [
+                ring(piece, mouth),
+                Band {
+                    slot: EDGE,
+                    through: vec![(mouth, z), (*s, sill)],
+                },
+                Band {
+                    slot: WALL,
+                    through: vec![(*s, sill), (*s, z - slot::DEPTH)],
+                },
+            ];
+            append(&mut m, loft(&bands, Some((*s, z - slot::DEPTH, SUNK))));
+        }
+        if mine.is_empty() {
+            append(&mut m, loft(&[], Some((side, z, BODY))));
+        }
+    }
+    m
+}
+
 /// A flat plate at height `z`.
 fn flat(name: &str, rect: Rect, z: f32, m: Mat) -> Part {
     Part::mesh(name, [0.0, 0.0], 0.0, loft(&[], Some((rect, z, 0))), vec![m])
@@ -464,22 +577,33 @@ fn screw(name: &str, [x, y, r]: [f32; 3], z: f32, deg: f32) -> Vec<Part> {
 // Materials
 // ------------------------------------------------------------------------------------------------
 
-/// The materials. Touching parts never share a finish (film-grade rule): beaded beams, cast end
-/// blocks, a brushed rail, polished cuts and rods, beaded steel carriages, a turned bronze bush.
+/// The materials. Touching parts never share both finish and grain (film-grade rule): the beams and
+/// the rail are brushed along their length, the end blocks and the side ruler upright, the g-g tray
+/// is cast; the cuts and the rods are polished, the carriages beaded steel, the bush turned bronze.
 mod m {
     use super::{mat, metal, Mat};
 
     /// Black titanium, the metal of the bench (film still 03).
     const BLACK_TITANIUM: [f32; 3] = [0.085, 0.086, 0.096];
 
-    /// Beaded black titanium: the beams and the clamp bar.
-    pub fn titanium() -> Mat {
-        mat::machined_alu()
+    /// Black titanium with straight brush marks as wide as `grain` px, along x or upright.
+    fn brushed(name: &str, rough: f32, grain: f32, upright: bool) -> Mat {
+        Mat::new("spw_brushed", name)
             .color(BLACK_TITANIUM)
-            .rough(0.36)
-            .named("spw_titanium")
+            .rough(rough)
+            .set("aniso", 0.85)
+            .set("grain", grain)
+            .set("upright", upright)
     }
-    /// The same metal with a coarser, darker cast skin: the end blocks and the g-g tray.
+    /// The beams across the top and the clamp bar: a fine grain along them.
+    pub fn titanium() -> Mat {
+        brushed("spw_titanium", 0.36, 0.7, false)
+    }
+    /// The end blocks and the ruler down the side: the same grain, upright.
+    pub fn upright() -> Mat {
+        brushed("spw_upright", 0.36, 0.7, true)
+    }
+    /// The same metal with a coarser, darker cast skin: the g-g tray.
     pub fn cast() -> Mat {
         mat::machined_alu()
             .color([0.062, 0.063, 0.070])
@@ -487,13 +611,9 @@ mod m {
             .set("grain", 1.8)
             .named("spw_cast")
     }
-    /// The same metal brushed straight along the rail.
+    /// The lower rail: a coarser grain and a little more shine.
     pub fn rail() -> Mat {
-        Mat::new("spw_brushed", "spw_rail")
-            .color(BLACK_TITANIUM)
-            .rough(0.30)
-            .set("aniso", 0.85)
-            .set("grain", 1.0)
+        brushed("spw_rail", 0.30, 1.0, false)
     }
     /// Its polished cuts and rolled edges.
     pub fn edge() -> Mat {
@@ -623,11 +743,15 @@ const GRANITE_MAP: &[u8] = b"sim_pit_wall granite normal scores v2";
 /// helpers (`principled`, `coords`, `M`, `vec3`, `node`, `lk`, `noise`, `bump`, `setin`).
 pub const BPY_MATERIALS: &str = r#"
 def mat_spw_brushed(d):
-    # Straight-brushed metal, the grain along x. A brushed face throws its highlight across the
-    # grain, and Cycles stretches the lobe along the tangent, so the tangent runs along y: a light
-    # then draws one band across the bar where it stands, instead of a veil along the whole bar.
+    # Straight-brushed metal, the grain along x, or along y when it is 'upright'. A brushed face
+    # throws its highlight across the grain, and Cycles stretches the lobe along the tangent, so the
+    # tangent runs across the grain: a light then draws one band across the bar where it stands,
+    # instead of a veil along the whole bar.
     m, nt, bs = principled(d['name'])
     x, y, z, r, th = coords(nt)
+    upright = bool(d.get('upright', False))
+    if upright:
+        x, y = y, x
     base = d.get('color', (0.1, 0.1, 0.1))
     rough = float(d.get('rough', 0.3))
     g = max(float(d.get('grain', 1.0)), 0.5)
@@ -645,7 +769,8 @@ def mat_spw_brushed(d):
     setin(bs, 'Metallic', 1.0)
     lk(nt, M(nt, 'MAXIMUM', M(nt, 'MULTIPLY_ADD', M(nt, 'SUBTRACT', h, 0.5), 0.3, rough), 0.05), bs.inputs['Roughness'])
     setin(bs, 'Anisotropic', float(d.get('aniso', 0.85)))
-    lk(nt, vec3(nt, 0.0, 1.0, 0.0), bs.inputs['Tangent'])
+    across = (1.0, 0.0, 0.0) if upright else (0.0, 1.0, 0.0)
+    lk(nt, vec3(nt, *across), bs.inputs['Tangent'])
     bump(nt, bs, h, 0.3, g * 0.4)
     return m
 
@@ -956,7 +1081,7 @@ fn rev_parts(b: &RevBench, stone: &Path, tile: Tile) -> Vec<Part> {
         v.push(metal_part(
             &format!("rev_cheek_{i}"),
             block(r, z::CHEEK, 2.4),
-            m::cast(),
+            m::upright(),
             m::black(),
         ));
     }
@@ -979,8 +1104,14 @@ fn gg_parts(stone: &Path, tile: Tile) -> Vec<Part> {
     let [tray, rim, side, top] = gg_blocks();
     let mut v = vec![
         metal_part("gg_tray", tray, m::cast(), m::black()),
-        rim.part("gg_stone", floor, [g.clone(), g, m::wall(), m::black()]),
-        metal_part("gg_side_beam", side, m::titanium(), m::tape()),
+        Part::mesh(
+            "gg_stone",
+            [0.0, 0.0],
+            0.0,
+            milled(&rim, floor, &gg_slots()),
+            vec![g.clone(), g, m::wall(), m::black()],
+        ),
+        metal_part("gg_side_beam", side, m::upright(), m::tape()),
         metal_part("gg_top_beam", top, m::titanium(), m::tape()),
     ];
     v.extend(screw("gg_screw", gg::SCREW, z::BEAM, 11.0));
@@ -1106,7 +1237,7 @@ fn pieces(stone: &Stone) -> Vec<Piece> {
     vec![
         Piece {
             file: "plate",
-            what: "the bench's fixed hardware, full layout: the rev recorder (ruler beam, end blocks, channel with the unlit light pipe, brushed rail with its window), the g-g recorder (tray, granite rim, two ruler beams) and the report's clamp bar",
+            what: "the bench's fixed hardware, full layout: the rev recorder (ruler beam, end blocks, channel with the unlit light pipe, brushed rail with its window), the g-g recorder (tray, granite rim with its hold-down slots, two ruler beams) and the report's clamp bar",
             frame: PLATE,
             scale: PLATE_SCALE,
             light: FULL_LIGHT,
@@ -1317,7 +1448,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 
     // 3. The cluster's own ledger.
     let mut md = String::from(
-        "# SimPitWall assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters sim_pit_wall build --set sim_pit_wall` (recipe `tools/asset-forge/src/recipes/sim_pit_wall.rs`, hero library `tools/asset-forge/src/hero/`) from board r5b. The pre-built kit is in `prebuild/` (`asset-forge prebuild sim_pit_wall`). `_0` is the rest key (−135°), `_1` the key at −160°, `_2` at −110°. The cluster draws its procedural hardware when a file is missing.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# SimPitWall assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters sim_pit_wall build --set sim_pit_wall` (recipe `tools/asset-forge/src/recipes/sim_pit_wall.rs`, hero library `tools/asset-forge/src/hero/`) from board r5c. The pre-built kit is in `prebuild/` (`asset-forge prebuild sim_pit_wall`). `_0` is the rest key (−135°), `_1` the key at −160°, `_2` at −110°. The cluster draws its procedural hardware when a file is missing.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     for r in &rows {
         let _ = writeln!(md, "{r}");
@@ -1677,7 +1808,13 @@ mod tests {
 
     /// Twice the signed area of a face seen from above in Blender (y up): positive when it looks up.
     fn looks_up(m: &Mesh, face: &[u32]) -> f32 {
-        let p: Vec<[f32; 3]> = face.iter().map(|&i| m.verts[i as usize]).collect();
+        // From its first corner: far from the origin a single float loses small faces.
+        let first = m.verts[face[0] as usize];
+        let p: Vec<[f32; 2]> = face
+            .iter()
+            .map(|&i| m.verts[i as usize])
+            .map(|v| [v[0] - first[0], v[1] - first[1]])
+            .collect();
         (0..p.len())
             .map(|i| {
                 let (a, b) = (p[i], p[(i + 1) % p.len()]);
@@ -1687,8 +1824,8 @@ mod tests {
     }
 
     #[test]
-    fn the_full_layout_sits_where_board_r5b_draws_it() {
-        // Board r5b, frame px: A { x 1222, y 1517, w 1396, beam 54, yTop 1571, yLip 1643, yS 1648,
+    fn the_full_layout_sits_where_board_r5c_draws_it() {
+        // Board r5c, frame px: A { x 1222, y 1517, w 1396, beam 54, yTop 1571, yLip 1643, yS 1648,
         // yB 1670, rail 1674, railH 28 }, B { x 1222, y 1706, x0 1286, y0 1764, size 284, rim 12,
         // lip 8 }, C { x 2190, y 1706, w 428, beam 36 }; the anchor is (1920, 1835).
         let local = |x: f32, y: f32| [x - 1920.0, y - 1835.0];
@@ -1822,6 +1959,66 @@ mod tests {
         let heights = |want: f32| mesh.verts.iter().any(|v| (v[2] - want).abs() < 1e-4);
         assert!(heights(20.0) && heights(20.0 - 1.2 * CUT_FALL) && heights(14.0) && heights(-5.0));
         assert!(mesh.verts.iter().all(|v| v[2] <= 20.0 + 1e-4));
+    }
+
+    #[test]
+    fn the_slots_keep_the_coulter_s_size_and_pitch_and_stay_clear_of_every_figure() {
+        let bed = gg::STONE.w / 836.0;
+        for (real, ours) in [(23.0, slot::LENGTH), (7.0, slot::WIDTH), (81.0, slot::PITCH)] {
+            assert!((ours - real * bed).abs() < 0.7, "{ours} for {}", real * bed);
+        }
+        let slots = gg_slots();
+        assert_eq!(slots.len(), 23);
+        // The rulers' figures: -1, 0 and 1 g stand 70 px apart, over the top side and beside the left
+        // one; the widest is 22 px across and all are 28 px tall.
+        let middle = [gg::BED.x + gg::BED.w * 0.5, gg::BED.y + gg::BED.h * 0.5];
+        for s in &slots {
+            let at = [s.x + s.w * 0.5 - middle[0], s.y + s.h * 0.5 - middle[1]];
+            let (side, half) = if at[1] < -gg::BED.h * 0.5 {
+                (at[0], [7.0, 11.0])
+            } else if at[0] < -gg::BED.w * 0.5 {
+                (at[1], [14.0, 14.0])
+            } else {
+                continue;
+            };
+            for (figure, half) in [(-70.0, half[1]), (0.0, half[0]), (70.0, half[1])] {
+                let gap = (side - figure).abs() - half - slot::LENGTH * 0.5;
+                assert!(gap >= 2.0, "{s:?} is {gap} px from the figure at {figure}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_milled_face_is_whole_but_for_its_slots() {
+        let [_, rim, ..] = gg_blocks();
+        let slots = gg_slots();
+        let (plain, mesh) = (rim.mesh(z::FLOOR), milled(&rim, z::FLOOR, &slots));
+        assert_eq!(mesh.faces.len(), mesh.mats.len());
+        assert!(mesh.faces.iter().flatten().all(|&i| (i as usize) < mesh.verts.len()));
+        let area = |m: &Mesh, slot: u8| -> f32 {
+            let faces = m.faces.iter().zip(&m.mats).filter(|(_, &s)| s == slot);
+            faces.map(|(f, _)| looks_up(m, f) * 0.5).sum()
+        };
+        let stadium = |r: Rect| r.w * r.h - (4.0 - std::f32::consts::PI) * r.r * r.r;
+        let mouths: f32 = slots.iter().map(|s| stadium(s.inset(-slot::CUT))).sum();
+        let left = area(&plain, BODY) - area(&mesh, BODY);
+        assert!((left - mouths).abs() < 4.0, "{left} px² are open, {mouths} are slots");
+        let floors: f32 = slots.iter().map(|&s| stadium(s)).sum();
+        assert!((area(&mesh, SUNK) - area(&plain, SUNK) - floors).abs() < 3.0);
+        for (f, &slot) in mesh.faces.iter().zip(&mesh.mats) {
+            assert!(slot == WALL || looks_up(&mesh, f) > -1e-3, "slot {slot}");
+        }
+        // Stone is left on both sides of every slot.
+        let p = rim.pocket.expect("a pocket");
+        let (face, lip) = (rim.rect.inset(rim.roll), p.rect.inset(-p.cut));
+        for s in slots {
+            let mouth = s.inset(-slot::CUT);
+            assert!(inside(mouth.inset(-1.0), face), "{s:?}");
+            let [r, b] = far(mouth);
+            let clear =
+                r + 1.0 < lip.x || b + 1.0 < lip.y || mouth.x > far(lip)[0] + 1.0 || mouth.y > far(lip)[1] + 1.0;
+            assert!(clear, "{s:?} runs into the plot");
+        }
     }
 
     #[test]
