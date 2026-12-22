@@ -24,6 +24,7 @@ Lane: Penpot, a review
 Draw all of it before you ask, so that the gate is asked once:
 - the four states in the real light. Today the crescents look like inflated plastic, with a pale stripe that outshines the speed; the road is a flat grey wedge with black corners at its far end; the walls stop on a grey-brown band; the ribs are even grey hairlines; a dark stain sits behind "mph"; the engine dial is a flat disc beside a glass one;
 - rest, build-up, shift and limiter, as the table in [AGENTS.md](AGENTS.md) asks, the limiter in its three styles;
+- on the limiter a steady sign at the gear, a ring, its own colour or a lit line right beside it, 3:1 or more at the glance; the gear itself neither pulses nor goes darker (RL20 as reworded on 2026-12-22, 20:51 UTC; this dash passed with the older line);
 - the compact layout in its 1200 x 540 box, over the GT-R and the Subaru at 1:1, inside the black glass pane: gear at least 168 high, speed at least 84, anything read at least 42, all light inside the box;
 - speed, rpm and scale figures in Saira 450 slanted 0.28: the digits on the W214 photo are wide and lean that far. Gear and speed must still reach 7:1 and 4.5:1 at the glance; add weight, not height, if they do not (Lead · Design, 2026-12-22, no. 156);
 - five rings in the tube, as on the display. The twelve steps are told by the light and its front ring (Lead · Design, 2026-12-22, no. 157);
