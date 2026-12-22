@@ -64,6 +64,74 @@ pub mod mech {
     pub const HUMP: [f32; 3] = [0.0, 217.0, 26.0];
 }
 
+/// The dash's own case in the wheel-delete cockpit, anchor-relative: a black field that follows the
+/// rail, the two ends of the fan and the bridge, with one machined chamfer round it.
+pub mod case {
+    use super::{mech, smin, View, FAN};
+
+    /// How far the black runs on outside the rail and past the ends of the fan.
+    pub const AIR: f32 = 12.0;
+    /// The rail's end face and the hands' play stand this much past the fan's end.
+    const END: f32 = 6.5;
+    /// Its lower edge, under the bridge.
+    pub const FLOOR: f32 = 252.0;
+    /// The radius of its upper corners, and how softly its ends run into the lower edge.
+    const CORNER: f32 = 12.0;
+    const BLEND: f32 = 60.0;
+    /// The chamfer lies outside the black: its width, and its rise for each px of it. It leans 29
+    /// degrees, as every machined edge of the dash does.
+    pub const CHAMFER: f32 = 3.0;
+    pub const SLOPE: f32 = 0.55;
+
+    /// The distance to the case's outer edge, positive inside.
+    pub fn field(v: &View, x: f32, y: f32) -> f32 {
+        let (s, c) = FAN.to_radians().sin_cos();
+        let (px, py) = (x.abs(), mech::PIVOT - y);
+        let disc = v.rail[0] + AIR - px.hypot(py);
+        let side = s * py - c * px + AIR + END;
+        let top = if disc < CORNER && side < CORNER {
+            CORNER - (CORNER - disc).hypot(CORNER - side)
+        } else {
+            disc.min(side)
+        };
+        smin(top, FLOOR - y, BLEND) + CHAMFER
+    }
+
+    /// Its outer edge: `n` points, evenly spaced, clockwise from 12 o'clock.
+    pub fn edge(v: &View, n: usize) -> Vec<[f32; 2]> {
+        /// Rays from a point well inside find the edge, many more than there are points.
+        const RAYS: usize = 40_000;
+        const FROM: f32 = 60.0;
+        let fine: Vec<[f32; 2]> = (0..=RAYS)
+            .map(|i| {
+                let (s, c) = (i as f32 / RAYS as f32 * core::f32::consts::TAU).sin_cos();
+                let (mut near, mut far) = (0.0_f32, 900.0_f32);
+                for _ in 0..24 {
+                    let r = 0.5 * (near + far);
+                    if field(v, r * s, FROM - r * c) > 0.0 {
+                        near = r;
+                    } else {
+                        far = r;
+                    }
+                }
+                [near * s, FROM - near * c]
+            })
+            .collect();
+        let step = |w: &[[f32; 2]]| f64::from((w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]));
+        let total: f64 = fine.windows(2).map(step).sum();
+        let (mut out, mut run) = (Vec::with_capacity(n), 0.0);
+        for w in fine.windows(2) {
+            let len = step(w);
+            while out.len() < n && total * out.len() as f64 / n as f64 <= run + len {
+                let t = ((total * out.len() as f64 / n as f64 - run) / len.max(1e-9)) as f32;
+                out.push([0, 1].map(|k| w[0][k] + (w[1][k] - w[0][k]) * t));
+            }
+            run += len;
+        }
+        out
+    }
+}
+
 fn part(name: &str, z: f32, mesh: Mesh, mats: Vec<Mat>) -> Part {
     Part::mesh(name, ORIGIN, z, mesh, mats)
 }
@@ -746,6 +814,28 @@ fn ruby(z: f32) -> Vec<Part> {
         out.extend(set_down(own, 0.0, polar(17.2, 180.0 + 120.0 * k as f32)));
     }
     out
+}
+
+/// The edge of the dash's case: the chamfer, and the first px of the black glass inside it.
+pub fn case_rim(v: &View) -> Part {
+    /// How far in the glass is drawn: its light has died away by there.
+    const GLASS: f32 = 14.0;
+    const POINTS: usize = 3200;
+    const TOP: f32 = 4.0;
+    let outer = case::edge(v, POINTS);
+    let crease = inset(&outer, case::CHAMFER);
+    let mut mesh = Mesh {
+        smooth: true,
+        ..Mesh::default()
+    };
+    // Two rings on the crease: the chamfer's normals and the glass's do not blend.
+    let foot = ring(&mut mesh, &outer, TOP - case::CHAMFER * case::SLOPE);
+    let rise = ring(&mut mesh, &crease, TOP);
+    let sill = ring(&mut mesh, &crease, TOP);
+    let end = ring(&mut mesh, &inset(&outer, GLASS), TOP);
+    band(&mut mesh, foot, rise, POINTS, 1);
+    band(&mut mesh, sill, end, POINTS, 0);
+    part("case_rim", 0.0, mesh, vec![m::case_glass(), m::case_edge()])
 }
 
 /// The distance to the lens sector's border (pivot-relative, positive inside).

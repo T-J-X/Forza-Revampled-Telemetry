@@ -188,6 +188,15 @@ pub fn ruby() -> Mat {
         .set("emit", serde_json::json!([1.0, 0.19, 0.48]))
         .named("ruby")
 }
+/// The chamfer of the dash's case: titanium, its edge broken on the stone, so that its light runs round
+/// it softly.
+pub fn case_edge() -> Mat {
+    mat::polished(TITANIUM).rough(0.30).named("case_edge")
+}
+/// The black glass inside it.
+pub fn case_glass() -> Mat {
+    mat::matte([0.0035, 0.0035, 0.004]).rough(0.10).named("case_glass")
+}
 /// The sapphire: black, so a render of it holds only what it reflects.
 pub fn crystal() -> Mat {
     Mat::new("dielectric", "crystal")

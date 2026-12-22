@@ -140,7 +140,7 @@ const HOOD: View = View {
     lens: [510.0, 702.0, 13.0],
     tip: 812.0,
     root: 444.0,
-    count: [-385.0, 112.0],
+    count: [-369.0, 112.0],
     mech: false,
 };
 
@@ -182,6 +182,21 @@ const MARKERS: &[Lamp] = &[
     ("ring_end1", 215.0, 10.0, 1.7, [1.5, 0.20], 0.36, [1.0, 0.985, 0.96]),
     ("ring_end2", 262.0, 10.0, 1.7, [1.5, 0.20], 0.36, [1.0, 0.985, 0.96]),
     ("ring_dark", 112.0, 33.0, 1.7, [2.0, 0.30], 0.02, [0.95, 0.975, 1.0]),
+];
+
+/// The studio of the case's edge. Its chamfer mirrors what stands 32 degrees up all the way round, so
+/// a soft ring stands there, brighter on the key's side, with one short strip over the key: the edge is
+/// a steady 0.10, and at most 0.35 only on the arc that faces the light (Lead · Design's ruling G29).
+const CASE: &[Lamp] = &[
+    ("ring_key", 5.0, 32.0, 1.7, [0.40, 0.30], 0.30, [1.0, 0.98, 0.94]),
+    ("ring0", 0.0, 32.0, 1.7, [1.42, 0.42], 0.55, [1.0, 0.985, 0.96]),
+    ("ring1", 45.0, 32.0, 1.7, [1.42, 0.42], 0.52, [1.0, 0.985, 0.96]),
+    ("ring2", 90.0, 32.0, 1.7, [1.42, 0.42], 0.50, [1.0, 0.985, 0.96]),
+    ("ring3", 135.0, 32.0, 1.7, [1.42, 0.42], 0.42, [0.95, 0.975, 1.0]),
+    ("ring4", 180.0, 32.0, 1.7, [1.42, 0.42], 0.38, [0.95, 0.975, 1.0]),
+    ("ring5", 225.0, 32.0, 1.7, [1.42, 0.42], 0.42, [0.95, 0.975, 1.0]),
+    ("ring6", 270.0, 32.0, 1.7, [1.42, 0.42], 0.50, [1.0, 0.985, 0.96]),
+    ("ring7", 315.0, 32.0, 1.7, [1.42, 0.42], 0.52, [1.0, 0.985, 0.96]),
 ];
 
 /// The studio of `lamps`, `span` px wide, its key at azimuth `key`, aimed at `aim`.
@@ -394,6 +409,11 @@ fn teeth_only(v: &View, x: f32, y: f32) -> [f32; 4] {
         1.0,
         shape::ease(root - TOOTH_BAND, root - 3.0, x.hypot(y - v.piv)),
     ]
+}
+/// The case's glass is the dash's own black: the light on it dies away inside its chamfer.
+fn rim_only(v: &View, x: f32, y: f32) -> [f32; 4] {
+    let k = 1.0 - shape::ease(parts::case::CHAMFER + 0.5, 13.0, parts::case::field(v, x, y));
+    [k, k, k, 1.0]
 }
 /// How far under the teeth's roots their picture begins.
 const TOOTH_BAND: f32 = 4.5;
@@ -826,6 +846,19 @@ fn movement(v: &View) -> Vec<Picture> {
         ),
     ];
     blades.iter_mut().for_each(|p| p.shadows = BLADE_SHADOW);
+    let mut case = of(
+        "case",
+        "the chamfer of the dash's own case, for the wheel-delete cockpit, and the first px of its black glass",
+        Frame::rect(-740.0, -256.0, 1480.0, 514.0),
+        anchor,
+        &STILL,
+        vec![parts::case_rim(v)],
+    );
+    case.lamps = CASE;
+    case.grade = Grade {
+        tint: rim_only,
+        ..SETTING
+    };
     let mut out = vec![
         teeth,
         of(
@@ -857,6 +890,7 @@ fn movement(v: &View) -> Vec<Picture> {
             parts::column_screw(),
         ),
         bridge,
+        case,
     ]);
     out
 }
@@ -1142,6 +1176,56 @@ mod tests {
     }
 
     #[test]
+    fn the_case_is_one_even_chamfer_clear_of_the_dial() {
+        let edge = parts::case::edge(&COCKPIT, 3200);
+        // The size that the scrim's fit was worked out with.
+        let b = edge.iter().fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, q| {
+            [b[0].min(q[0]), b[1].min(q[1]), b[2].max(q[0]), b[3].max(q[1])]
+        });
+        for (got, want) in b.into_iter().zip([-737.8, -253.0, 737.8, 255.0]) {
+            assert!((got - want).abs() < 0.2, "{b:?}");
+        }
+        let gaps: Vec<f32> = (0..edge.len())
+            .map(|i| {
+                let (p, q) = (edge[i], edge[(i + 1) % edge.len()]);
+                (q[0] - p[0]).hypot(q[1] - p[1])
+            })
+            .collect();
+        let (least, most) = gaps.iter().fold((f32::MAX, 0.0_f32), |(a, b), &g| (a.min(g), b.max(g)));
+        assert_eq!(edge.len(), 3200);
+        assert!(least > 0.9 * most, "{least} to {most} px");
+        // Whatever stands on the dial lies inside the black, with air round it.
+        let v = &COCKPIT;
+        let mut dial = vec![parts::rail(v), parts::limiter_stop(v)];
+        dial.extend(parts::track(v));
+        for p in parts::set_down(dial, 0.0, [0.0, v.piv]) {
+            let Shape::Mesh(m) = &p.shape else { continue };
+            for q in &m.verts {
+                let d = parts::case::field(v, q[0] + p.at[0], q[1] + p.at[1]) - parts::case::CHAMFER;
+                assert!(d > 11.5, "{} stands {d} px inside", p.name);
+            }
+        }
+        // Each facet of the chamfer looks up and outwards, by the same lean.
+        let rim = parts::case_rim(v);
+        let Shape::Mesh(m) = &rim.shape else {
+            panic!("the case is a mesh")
+        };
+        let want = parts::case::SLOPE.atan().cos();
+        for (f, _) in m.faces.iter().zip(&m.mats).filter(|(_, &s)| s == 1) {
+            let [a, b, c] = [f[0], f[1], f[2]].map(|i| m.verts[i as usize]);
+            let (u, w) = ([0, 1, 2].map(|k| b[k] - a[k]), [0, 1, 2].map(|k| c[k] - b[k]));
+            let n = [
+                u[1] * w[2] - u[2] * w[1],
+                u[2] * w[0] - u[0] * w[2],
+                u[0] * w[1] - u[1] * w[0],
+            ];
+            // Local y runs down, so a face that looks up has its normal turned.
+            let up = n[2].abs() / n.iter().map(|k| k * k).sum::<f32>().sqrt();
+            assert!((up - want).abs() < 0.02, "a facet leans by {}", up.acos().to_degrees());
+        }
+    }
+
+    #[test]
     fn a_marker_mirrors_a_bright_strip_left_and_at_its_end_and_a_dark_one_right() {
         // Whether a facet that looks `d` degrees from the key sees one of the strips `name`.
         let sees = |name: &str, d: f32| {
@@ -1190,6 +1274,7 @@ mod tests {
             ("column_wheel", 5),
             ("column_screw", 3),
             ("bridge", 3),
+            ("case", 3),
         ] {
             cockpit.push((n.into(), k));
         }

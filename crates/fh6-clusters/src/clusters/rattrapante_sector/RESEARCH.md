@@ -231,32 +231,32 @@ Not needed: any glass texture for the lens (the kit computes it, optics.md).
 
 **Repo**: `program/phases/07-cluster-factory/CATALOG.md` (brief, category, flash rules); `docs/design/families/classic-analog.md`; `docs/design/TOKENS.md` and `data/design_tokens.json` (springs, lume, layout envelopes); `docs/specs/optics.md` §4, §6, §8, §9, §11; `docs/TELEMETRY_USAGE_MATRIX.md`; `crates/fh6-kit/src/cluster.rs` (`Signals`, `Gear::from_raw`); the SapphireMystery, VernierLoupe, PaganiHorologerie and KoenigseggGyro notes; PR #18 branch `claude/project-thread-ib67x9` (`PREBUILD.md`, the kit manifest).
 
-## 11. Housing in the wheel delete (draft, 2026-12-22, for Scrim & fit's review)
+## 11. Housing in the wheel delete (Scrim & fit: yes, 2026-12-22)
 
 TJX, 2026-12-16: "yes each scrim and dash fit is custom for each dash we make". The shared rule is that the finish follows the object. This object is a watch dial with its own bezel, so it gets no second one.
 
-**What it is.** In the cockpit view the fan sits in a sector-shaped opening in the car's blanking plate, like a dial in its case. The plate and the opening cover the factory dials on every car.
+**What it is.** In the cockpit view the fan stands in a case of its own: a black field in the shape of the fan, set into the car's carbon blanking plate. The plate and the case cover the factory dials on every car.
 
-- **The opening follows the fan**, 12 px outside the titanium rail and 18 px outside its cut ends (the first numeral hangs over the end of the fan and needs the room), and closes along the bottom under the bridge. A rounded rectangle would leave empty glass above both ends of the fan; Lead · Design ruled the same for round dials (PorscheAnalog, 2026-12-22: "its opening follows the five dials, 12 px outside them").
-- **Its face is black lacquer, `#000000`**, with no reflection: the sapphire over the gear is the only glass on this dash, and a second reflection would lie over the hands.
-- **The rail is the bezel.** The opening's edge is one 3 px chamfer, bright at the top left and dark at the bottom right, and nothing else: a lit second line beside the rail would read as a doubled rim.
-- **The plate round it** is the car's carbon blanking plate. The dash's own thin-ply carbon stays inside the opening, on the main plate only (Lead · Design, 2026-12-22), so the two weaves never touch.
+- **The case follows the fan**, 12 px outside the titanium rail and 18 px outside its cut ends (the first numeral hangs over the end of the fan and needs the room), and closes along the bottom under the bridge. A rounded rectangle would leave empty glass above both ends of the fan; Lead · Design ruled the same for round dials (PorscheAnalog, 2026-12-22: "its opening follows the five dials, 12 px outside them").
+- **Its face is black, `#000000`**, with no reflection: the sapphire over the gear is the only glass on this dash, and a second reflection would lie over the hands.
+- **The rail is the bezel.** The case's edge is one 3 px chamfer, bright at the top left and dark at the bottom right, and nothing else: a lit second line beside the rail would read as a doubled rim. It is rendered in Blender, in a studio of its own (ruling G29): a base of about 0.10, p95 under 0.20 and at most 0.35 where it faces the light.
+- **The plate round it** is the car's carbon blanking plate. The dash's own thin-ply carbon stays inside, on the main plate only (Lead · Design, 2026-12-22), so the two weaves never touch.
 
-**It fits every measured car but one as it is.** The marks are 1437 x 477 px. Scaled into the five openings of `COMPACT-BOX.md`:
+**The full layout fits every measured car.** The case's outer box is -738, -253 to 738, 255 round the anchor, its 3 px chamfer included (`fit_calc.py` of Scrim & fit, mode `case`, 2026-12-22):
 
 | Car | Scale | Gear (floor 72 px) | Speed (floor 36 px) |
 |---|---|---|---|
-| GT-R R35 | 0.366 | 71.7 px | 36.6 px |
-| Porsche 992 GT3 RS | 0.507 | 99 px | 51 px |
-| Subaru Legacy | 0.763 | 150 px | 76 px |
-| Skyline RS 1983 | 0.985 | 193 px | 98 px |
-| Alpine A110 | 0.825 | 162 px | 82 px |
+| GT-R R35 | 0.384 | 75 px | 38 px |
+| Porsche 992 GT3 RS | 0.707 | 139 px | 71 px |
+| Subaru Legacy | 0.760 | 149 px | 76 px |
+| Alpine A110 | 0.789 | 155 px | 79 px |
+| Skyline RS 1983 | 0.878 | 172 px | 88 px |
 
-At the GT-R's size `visual-review glance` reads the gear at 12.3:1 and the speed at 4.8:1 at the shift point, the brightest state. Its gear is a hair under the floor of 72 px since board v4 made it 196 instead of 210 px for air, so that car gets the compact layout after the merge (`DASH-PIPELINE.md`, 2026-12-22); the scale numerals and the logo are static print and shrink with the dash.
+So there is no compact layout. The scale numerals and the logo are static print and shrink with the dash.
 
-**Departure.** No watch has a carbon plate round its dial. The blanking plate is ours, because it has to cover a road car's factory dials.
+**Departure.** No watch has a carbon plate round its case. The blanking plate is ours, because it has to cover a road car's factory dials.
 
-**Open, owned by Scrim & fit:** the opening's outline per car, the chamfer's graded catch, and its GPU cost. **Open here:** nothing until that outline exists. The dash draws no housing of its own, so `housing::default_for` needs no entry for it.
+**Who draws what.** The dash draws the black field and its chamfer (picture `case`), only when `housing::shown` says so. Scrim & fit draws the plate, the gap and the shadow (`Stand::Case`), from the outline in the dash's row of `crates/fh6-clusters/src/binnacle.rs`.
 
 ## 12. Step 1 completed ahead (orch-hypercar, 2026-12-01; corrected from the photos 2026-12-22)
 

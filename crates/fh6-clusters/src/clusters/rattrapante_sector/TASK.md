@@ -2,20 +2,19 @@
 
 ## Now
 
-- Stage: board. v4 has been with the reviewers since 2026-12-22, 15:10 UTC.
+- Stage: board. v4.1 has been with Lead · Design for R0 since 2026-12-22, 15:59 UTC: `D:\FH6\orchestrators\reviewers\requests\20261222-1559_RattrapanteSector_board_v4.1_R0.md`. Orchestrator · Hypercar said yes to it at 15:21.
 - The chat "Build RattrapanteSector dash" (Orchestrator · Hypercar) is at work. Draft pull request #143.
-- Board v4 is finished (2026-12-22, 15:10 UTC): both views in seven states at 4K, the sheets beside the photos and the film, the catch-up strip, and a car each with low, high and electric revs. In `D:\FH6\dashes\rattrapante_sector\boards\v4\` and in Penpot (ids in its `README.md`).
-- The R0 request is with Orchestrator · Hypercar and Lead · Design: `D:\FH6\orchestrators\reviewers\requests\20261222-1509_RattrapanteSector_board_v4_R0.md`. It asks for the recreation terms part by part, and for the hand on a deep bounce of the limiter.
+- Board v4.1 is in `D:\FH6\dashes\rattrapante_sector\boards\v4.1\` and in Penpot: both views in seven states at 4K, a car each with low, high and electric revs, the housing, and v4 beside v4.1.
+- Before the final plates three parts of the movement get a last look test, as the orchestrator asked: small pins in wide sinks, a gold bowl round the ruby, broad flat carbon bands.
 - On the branch, not on `main` (which holds the scaffold): the recipe of plate v2 with the board's shapes and light, code v2 without its look (`mod.rs`, `geom.rs`, `art.rs`, `motion.rs`, `catchup.rs`, `lights.rs`), and still plate v1.4 as the runtime files.
-- The drawing code for the new pictures lies in a scratch copy; it comes onto the branch after stage 4.
-- Code v2 loads the pictures of plate v2 by their new names, and those are not committed yet: two picture tests stay red until they are. All others pass (GitHub, `300eaf79`).
+- The drawing code for the new pictures lies in a scratch copy; it comes onto the branch after stage 4. It already has board v4.1's geometry and the hands' rest on the limiter.
+- Code v2 loads the pictures of plate v2 by their new names, and those are not committed yet: two picture tests stay red until they are. All others pass (GitHub, `1bf4a3ad`).
 - Code v1's GPU cost was 0.67 to 0.71 ms in the cockpit view, over the 0.5 ms budget. Code v2 draws the hardware only where a picture shows something; not measured yet. The goldens have not run.
 - The worktree has changed files of plate v1.5 under `assets/`, and the shared ledgers must stay out of any commit.
-- These pages were rewritten on 2026-12-21 and checked against `00f3bc7e` on 2026-12-22. The old ones are in `D:\FH6\dashes\rattrapante_sector\archive\pages_2026-12-21\`.
 
 ## Next action
 
-The final plates: build `asset-forge`, render every part of both views once through the recipe (`asset-forge --masters rattrapante_sector build --set rattrapante_sector`), hold them against the board's pictures at 1:1, run `asset-forge gate --level recreation`, and put the row in Asset check's inbox. They count as final only with the yes on board v4. Proof: the row in `D:\FH6\orchestrators\asset-check\INBOX.md`.
+The final plates: build `asset-forge`, render every part of both views and the case once through the recipe (`asset-forge --masters rattrapante_sector build --set rattrapante_sector`), hold them against the board's pictures at 1:1, run `asset-forge gate --level recreation` (`normal` for the gear's setting and the case), and put the row in Asset check's inbox. They count as final only with the yes on board v4.1. Proof: the row in `D:\FH6\orchestrators\asset-check\INBOX.md`.
 
 ## Left, in order
 
@@ -29,8 +28,11 @@ Done when: each has a test at 60, 120 and 144 Hz; a shift at 7,750 rpm out of a 
 ### 2. The housing, drawn
 Lane: research, a review
 
-`RESEARCH.md` section 11 has it: a black opening 12 px outside the rail, with one 3 px chamfer. The compact layout comes after the merge (`D:\FH6\orchestrators\DASH-PIPELINE.md`, 2026-12-22). When it is drawn: the box keeps the split wheel and its clamp, the levers and the column wheel go (Lead · Design, 2026-12-22 07:40 UTC), the gear is at least 168 and the speed at least 84 units high.
+`RESEARCH.md` section 11 has it: a black case 12 px outside the rail, with one 3 px chamfer. No compact layout: the full one fits all five tight cars in this case.
 Done when: board v4 shows the opening round the fan, and Orchestrator · Scrim & dash fit says yes.
+- Done: yes (on the board; orch-scrim's yes 2026-12-22, 15:20 UTC)
+
+Then, with the look code: the dash draws its black field and its chamfer (picture `case`) when `housing::shown` says so, `housing::default_for` gets its arm (shared: a request), and the row `cased(..)` with `Shape::Polygon` goes into `crates/fh6-clusters/src/binnacle.rs` and its test list `ROWS`.
 - Done: no
 
 ### 3. The texture
@@ -44,13 +46,13 @@ Done when: at 1:1 it reads as its material with no repeat and no stripes, Asset 
 Lane: the 3070, a review
 
 Every view and the housing in one run, with the parts and checks of SKILLS.md. The recipe has the corrections: the baton is a roof with no flat, the steel wheel, its ring, teeth and pins and the ruby follow Lead · Design's answers, the arms are 26 px or more wide at the jaw, the right one has a tail, and each has its blade spring. Look at one draft at 1:1 beside the stills before the full run.
-Done when: a sheet of the plate beside film stills 02, 04 and 07 and photo 03 at the same size shows no flatter part, no key passes a p95 of 0.20 or a peak of 0.35, and Asset check says PASS. The recipe now goes to 0.30 and 0.75, Lead · Design's terms of 2026-12-22 for a part that copies a photo: they hold only for parts whose photo is named in board v4's R0.
+Done when: a sheet of the plate beside film stills 02, 04 and 07 and photo 03 at the same size shows no flatter part, no key passes a p95 of 0.20 or a peak of 0.35, and Asset check says PASS. The recipe now goes to 0.30 and 0.75, Lead · Design's terms of 2026-12-22 for a part that copies a photo: they hold only for parts whose photo is named in board v4.1's R0.
 - Done: no
 
 ### 5. Board v4: one round for everything the driver sees
 Lane: Penpot, a review
 
-Board v3 shows "DRIVER", a test mark and km/h, and has no housing. Put plate v2 on the board at 1:1 and add a strip of the catch-up: capture, held, release, and one late shift.
+Finished as v4, corrected as v4.1 after the orchestrator's and Lead · Design's findings, and sent.
 Done when: board v4 shows the plate at 1:1 beside the references, the Porsche logo and the name TJX readable at 1:1 in every view, mph, the lens as glass and the housing; and Lead · Design gives R0 and passes stage 4.
 - Done: no
 
@@ -81,10 +83,7 @@ Done when: every closing line is answered, orch-hypercar has run the six-lead pa
 
 ## Open questions
 
-| Question | Who answers | Since |
-|---|---|---|
-| May the main hand rest at the limiter through a bounce of up to 10 % of the revs while the driver stays on the throttle, and follow at once when they lift? Today it rests within 200 rpm, and an 8 % bounce drops 640 | Lead · Design | goes with board v4 |
-| Is a compact layout needed at all? In the tightest car the full layout keeps the gear at 72 px and the speed at 37; the ruled compact box has 74 and 37 | Orchestrator · Scrim & dash fit | after the merge |
+None. Both of 2026-12-22 are answered: the hands rest on the limiter through a bounce (Lead · Design, 15:38 UTC), and no compact layout is needed (Orchestrator · Scrim & dash fit, 15:20 UTC).
 
 ## Next round
 
