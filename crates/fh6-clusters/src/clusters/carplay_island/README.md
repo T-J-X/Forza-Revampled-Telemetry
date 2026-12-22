@@ -2,18 +2,18 @@
 
 Catalog row 53 · `ClusterTheme::CarplayIsland` (config value `"CarplayIsland"`) · Apple Vision category · target `inspired` · Liquid Glass family · cockpit.
 
-Status: **in build** on `claude/dash-carplay_island` (PR #144). Board R8.2 is in force (R8.1 passed R0 on 2026-12-22) and the code follows it; the Blender plates are next. The current step is in [TASK.md](TASK.md), the build order in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order).
+Status: **in build** on `claude/dash-carplay_island` (PR #144). Board R8.2 is in force (R8.1 passed R0 on 2026-12-22) and the code follows it, both layouts with the final plates. The current step is in [TASK.md](TASK.md), the build order in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order).
 
 ## What it shows
 
-Two round dials in turned aluminium seats, with a wide band of light in each scale that rises out of the dark foot and ends in a clean cut at the value (speed left, revs right with the gear and the driven wheels in its middle); a clear pane between them with the car from above, its tyre temperatures and the G; and the island over them, a glass capsule that opens with one bar of light towards the shift point. Fuel shows as an arc under the speed when the game sends a fuel level, and the trip distance when it does not.
+Two round dials in turned aluminium seats, with a wide band of light in each scale that rises out of the dark foot and ends in a clean cut at the value (speed left, revs right with the gear and the driven wheels in its middle); a clear pane between them with the car from above, its tyre temperatures and the G; and the island over them, a glass capsule that opens with one bar of light towards the shift point. Fuel shows as an arc under the speed when the game sends a fuel level, and the trip distance when it does not. In an instrument opening that is too small for all this the compact layout goes in: two dials without numerals, larger figures, and the car without its pane.
 
 ## Files this dash owns
 
 | File | What it holds |
 |---|---|
 | `mod.rs` | the `Cluster` impl, `make`, the figures and the glass |
-| `geom.rs` | every size and place, for the full layout (1440 × 560 px) and the compact one (1200 × 540 px), and the two scales |
+| `geom.rs` | every size and place, for the full layout (1440 × 560 px) and the compact one (1200 × 540 px), and the two scales; `Layout::compact` picks the one that is drawn |
 | `light.rs` | every colour and light level, read off the board |
 | `motion.rs` | everything that moves, as plain numbers |
 | `hardware.rs` | the rendered plates and their drawn stand-ins |

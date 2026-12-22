@@ -5,13 +5,14 @@
 - Stage: plates
 - **Board R8.2 is in force:** R8.1 (R0 yes, Lead · Design, 2026-12-22 07:48 UTC) with three corrections measured on Apple's photo: the light runs through the foot of the dial, speed and gear stand on one baseline, and the speed scale has a tick every 2 mph. It is on the Penpot page and in `D:\FH6\dashes\carplay_island\boards\R8_2\`; `P2_R8_2_vs_apple.png` there lays it under Apple's display at one size.
 - **The code follows R8.2** since `6a2646e3` (2026-12-22): unit tests green here, the first picture in `D:\FH6\dashes\carplay_island\renders\2026-12-22_code4\`, drawn with small preview plates.
-- **The recipe is final** since `e915dacc`: the ring's lip is dark nickel with a flat 51 degree bevel that mirrors the lit part of the scale, the light in the channel is even, the car stands under a dim key and two thin strips, and every still picture must pass the shared plate gate or the build says why. The card job writes its log to `boards\R8_2\plates_r8_2.log`.
-- Passed so far: board R8.1 (R0, 2026-12-22). No plate of R8.2 yet: the studio plate that passed on 2026-12-15 is made again, because its ComfyUI panorama had damaged tiles.
-- Needs: the 3070 for the plates, then Asset check, Lead · Design (stage 4), GitHub's goldens and a panel seat. Tests and clippy run on GitHub.
+- **The plates are final** since `3260bb88` (third card visit, 16:12 UTC) and lie at Asset check since 16:14 UTC: the last row but later ones in `D:\FH6\orchestrators\asset-check\INBOX.md`. Sheets and printed checks are in `D:\FH6\dashes\carplay_island\renders\2026-12-22_plates\`.
+- **Both layouts are in one dash** since `7b660874`, with its row in `crates/fh6-clusters/src/binnacle.rs`.
+- Passed so far: board R8.1 (R0, 2026-12-22).
+- Needs: Asset check's answer, Lead · Design (stage 4), the 3070 for the timing, the goldens and a panel seat. Tests and clippy run on GitHub.
 
 ## Next action
 
-Run the set on the card (`D:\FH6\dashes\carplay_island\boards\R8_2\chain_plates.sh` builds the tool and queues the job), look at every plate at 1:1, answer FG1 to FG12, run `asset-forge tile-vet` on the new cabin plate, and put the row in `D:\FH6\orchestrators\asset-check\INBOX.md`.
+Render r4 with `C:\fh6-targets\carplay_island\ready\preview-export4.exe` (built by `build_preview4.cmd` beside it) on the light lane, and answer item 3 on it. Read Asset check's row at the start of every turn: on PASS write the stage 4 request to Lead · Design (`D:\FH6\orchestrators\reviewers\requests\`, with a POSTS.md row and the printed pre-checks); on BACK fix the plate from its named photo first.
 
 ## Left, in order
 
@@ -21,7 +22,7 @@ The light through the foot, one baseline and the 2 mph ticks are on board R8.2 a
 
 ### 2. The plates, in one visit to the 3070
 Lane: the 3070, a review
-One queue entry makes the cabin plate and the studio, the three dials' bodies with the light in their channel, and the car from above. One row at Asset check with the named real photo and the plate's 1024 px base beside its master, then one stage 4 request.
+All of them are made and in git: the cabin scene and the studio, the three dials' bodies with the light in their channel, the car from above and its brake lamps. One row is at Asset check, with the named real photos and the scene's 1024 px base beside its master; one stage 4 request follows.
 Done when: each plate has its PASS on A1 to A12 with its FG answers, and Lead · Design says yes to glass, metal and car beside film still `06-white-ceramic-G05692.png` and the car of reference 04.
 - Done: no
 
@@ -62,5 +63,4 @@ Done when: fuel, tyre temperature, tyre load, trip and cylinders are checked on 
 
 ## Next round
 
-- The compact layout's hand-over to the housing: once `layout.compact` is on `main` (PR 130, orch-scrim), the dash's row in `crates/fh6-clusters/src/binnacle.rs` becomes `cased(...).or_compact(cased(...))`, box 1200 x 540.
 - A top speed in the shared trip computer (`TripTotals`), so that the mark on the speed scale outlives a restart of the dash.

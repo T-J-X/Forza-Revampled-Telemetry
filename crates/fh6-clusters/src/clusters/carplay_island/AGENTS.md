@@ -49,6 +49,7 @@ You send it back when:
 - **Four yes on R8** (Lead · Design, 2026-12-22): a rendered car in the pane, with no maker's shape and no badge; the wide lit scale, its front constant at 0.75 at most, above the 0.20 cap because it copies a photographed display, and dimmed by Face light; a turned aluminium seat of 15 px round each lens; no neck.
 - **Three changes, done on R8.1:** one continuous light in the island instead of ten lenses; the limiter bar at about half its shift level; unlit numerals and labels at a constant 0.45 or more.
 - **On the compact layout** the logo stands under the car, about 240 units wide (the same R0; put in at 08:00 UTC).
+- **One dash carries both layouts.** `fh6_clusters::binnacle` chooses and sets `Layout::compact`; `draw_dash` then takes the compact table and plates. The dash stands on black glass, full from 0.72 of its size, else compact from 0.43: the smallest sizes at which the blur test still gives the gear 7:1 and every live figure 4.5:1 (measured with the final plates, 2026-12-22). Full in the Alpine, the Subaru and the Skyline, compact in the 992 and the GT-R.
 - **Layout** in local 4K px: lenses of radius 223 at (±473.5, -30), 2.12 lens diameters apart, as measured on reference 01; scales over 261 degrees from 139.5. Card 430 x 396 on R8 (446 x 352 on R7). Island 40 high at y -290.
 - **The gear sits in the tach's centre** (cap 124), the speed in the left dial's (cap 80), on one baseline; under them the unit and the driven wheels, cap 22. The compact layout keeps its larger gear (cap 172) and has no numerals, no foot and no word under the gear.
 - **The numerals the light has passed stay dark,** as on Apple's own display; the 2.5:1 line of the blur test does not apply to them (Lead · Design, 2026-12-22 11:19 UTC).
@@ -57,7 +58,7 @@ You send it back when:
 - **Three colours:** blue `#38BDF8` for the accent rings and the build-up, violet `#978DFC` for the shift and the limiter, orange for hot tyres only. The scale's own light is white. The violet is the family's shift colour in every car (`Palette::with_family_shift`), because the palette's own turns into the car brand's colour in the game.
 - **Fuel** is an arc on the speed dial's rim with its value in the foot; without fuel use from the game the foot shows the trip, from the shared trip computer (`Signals::trip`; never sum a distance here). The packet offsets of fuel and tyre temperature are not confirmed on the real game yet (RESEARCH.md section 10.3.1 on the branch).
 - **The island's light grows with its glass.** The target of the island's spring leads by the rpm rate, so the light does not trail the revs by 143 ms.
-- **Studio plate:** passed Asset check and Lead · Design's stage 4 on 2026-12-15. Its two follow-up checks were answered yes on render r2.
+- **Studio plate:** made again on 2026-12-22, because the ComfyUI scene that passed on 2026-12-15 had damaged edges. It went to Asset check at 16:14 UTC with every other plate.
 
 ## TJX's words on this dash
 

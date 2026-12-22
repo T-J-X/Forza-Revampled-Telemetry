@@ -71,3 +71,6 @@ Five minutes, 16:07 to 16:12 UTC, with the tool built from the source, nothing c
 - **The cabin scene:** wrap step 0.35, border copy 1.37, no repeat; worst block 0.93 against SDXL's picture. **The studio:** mean 0.0150, brightest 0.178, neutral.
 - **The ring:** the seat runs from 0.0105 to 0.186 round the dial, its brightest 10 degrees are 17 times its darkest, and they turn from 210 to 260 degrees with the light.
 Sheets and printed checks: `D:\FH6\dashes\carplay_island\renders\2026-12-22_plates\`.
+
+### 2026-12-22 · One dash, two layouts
+`main` brought `Layout::compact` and a table of dashes in the binnacle (`fh6_clusters::binnacle`), so the compact layout no longer needs a constructor of its own: the dash loads both sets of plates and `draw_dash` picks one (`7b660874`). Seven pictures drawn before and after are the same to the byte. The compact layout also takes over the heavier speed figure from its own table instead of from a flag in the call. The dash's row in that table went in with it, on black glass, because this dash is a screen without a case. It is the first dash with a compact layout, so `dash_gates` now draws both layouts of such a dash: hostile packets, one field at a time, and frames without a heap allocation. GitHub's clippy found one remark in the recipe's tests (`29a8007a`).
