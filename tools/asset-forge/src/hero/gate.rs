@@ -30,14 +30,15 @@ const PILE_SHARE: f32 = 0.04;
 const PILE_BAND: f32 = 0.95;
 /// A lit area is an even card when more than this share of the part is brighter than
 /// [`FLAT_LUMA`], its 5x5 neighbours all lie within [`FLAT_SPREAD`] of each other, and so does
-/// more than [`FLAT_MOST`] of the smooth area it belongs to. Refused plates 0.6 to 5.2 %, passed
+/// more than [`FLAT_MOST`] of the smooth area it belongs to. Refused plates 0.3 to 5.2 %, passed
 /// ones up to 0.12 %.
 const FLAT_SHARE: f32 = 0.0025;
 const FLAT_LUMA: f32 = 0.10;
 const FLAT_SPREAD: f32 = 0.08;
 /// Light that runs slowly over a turned disc is even over 5 px too, but only 7 to 22 % of the disc
-/// share one tone (PaganiHorologerie v7.10). On a card it is 62 to 94 %.
-const FLAT_MOST: f32 = 0.5;
+/// share one tone (PaganiHorologerie v7.10). On the refused plates it is 34 to 96 % of an area (one
+/// has 19 %). The limit is a disc whose light runs about 1.5 to 1.
+const FLAT_MOST: f32 = 0.3;
 /// A smooth area ends at an edge, a step of more than [`FLAT_SPREAD`] to the next pixel, and where
 /// it gets darker than this.
 const FLAT_DARK: f32 = 0.02;
@@ -565,23 +566,30 @@ mod tests {
     }
 
     #[test]
-    fn a_turned_disc_is_no_card_until_its_light_is_cut_off() {
-        // PaganiHorologerie v7.10: a smooth silver centre whose light runs 4 to 1 round it, on a
-        // dark plate. Cut off at one tone it is v6.1's grey card.
-        let disc = |ceiling: f32| {
+    fn a_turned_disc_is_no_card_unless_its_light_hardly_changes() {
+        // A smooth silver centre on a dark plate, its light running from `low` to `high` round it.
+        let disc = |low: f32, high: f32| {
             Img::from_fn(300, 300, 4, |x, y| {
                 let (dx, dy) = (x as f32 - 150.0, y as f32 - 150.0);
                 let turn = dy.atan2(dx).cos().powi(2);
-                let l = if dx.hypot(dy) < 75.0 { 0.10 + 0.30 * turn } else { 0.004 };
-                let v = img::srgb_encode(l.min(ceiling));
+                let l = if dx.hypot(dy) < 75.0 {
+                    low + (high - low) * turn
+                } else {
+                    0.004
+                };
+                let v = img::srgb_encode(l);
                 [v, v, v, 1.0]
             })
         };
-        let turned = check(&disc(1.0), Level::Recreation);
+        // PaganiHorologerie v7.10: 4 to 1.
+        let turned = check(&disc(0.10, 0.40), Level::Recreation);
         assert_eq!((turned.flat, turned.faults()), (0.0, Vec::new()), "{turned}");
-        let card = check(&disc(0.15), Level::Recreation);
-        assert!(card.flat > 0.05, "{card}");
-        assert!(card.faults().iter().any(|f| f.contains("one even lit tone")));
+        // One tone, as on v6.1, and light that hardly changes.
+        for card in [disc(0.15, 0.15), disc(0.25, 0.30)] {
+            let card = check(&card, Level::Recreation);
+            assert!(card.flat > 0.05, "{card}");
+            assert!(card.faults().iter().any(|f| f.contains("one even lit tone")));
+        }
     }
 
     #[test]
