@@ -1,97 +1,102 @@
 # AeroSmokeTunnel: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. Read in this order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md). Then read [RESEARCH.md](RESEARCH.md) in full before any other work.
+A wind tunnel seen from above. A small clay model of the car stands on a turntable in a black window; eleven smoke threads from a rake flow round it. The threads are an exact flow solution, turned by the car's real slip angle.
 
-## Catalog row
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md).
 
 | Field | Value |
 |---|---|
-| Dash, snake name | `AeroSmokeTunnel`, `aero_smoke_tunnel` (`ClusterTheme::AeroSmokeTunnel`) |
-| Build #, catalog row | 59, catalog row 35 |
-| Category, shelf | Psychedelic, shelf 8 of 8 |
-| Family | Modern Digital 2027, spec [modern-digital.md](../../../../../docs/design/families/modern-digital.md) |
-| Target | `concept`: no real car; `RESEARCH.md` names the benchmark, Van Dyke's *An Album of Fluid Motion* Fig. 1, Hele-Shaw flow past a circle (photograph by D. H. Peregrine) |
-| Views | cockpit only |
-| Pattern-setter | no (the Modern Digital pattern-setter is `Gt7HoodPro`) |
-| Status on `main`, 2026-12-01 | ☐ not started: `mod.rs` is the scaffold, `RESEARCH.md` is the pre-research note |
+| Names | `AeroSmokeTunnel`, `aero_smoke_tunnel`, "Aero Smoke Tunnel" |
+| Build | #59, catalog row 35 |
+| Category, shelf | Psychedelic, shelf 8 |
+| Family | [modern-digital](../../../../../docs/design/families/modern-digital.md) |
+| Target | `concept`; benchmark: Van Dyke, *An Album of Fluid Motion*, Fig. 1, flow past a circle (photo D. H. Peregrine) |
+| Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
+| Design hat | 3B |
+| Penpot page | `07 · AeroSmokeTunnel`, `a1a8b5f5-0db9-8072-8009-1ad33b52b0e2` |
+| Branch and PR | `claude/dash-aero-smoke-tunnel-d67de8`, draft pull request #188 |
 
-The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order) is the source for this row, and only the dash chain edits it.
+## Who you are
 
-## Who leads
+You have 39 years of experience as a smoke-tunnel engineer: you built the rakes and smoke generators of low-speed tunnels, stood clay car models on their turntables at every yaw angle, and lit, photographed and measured the threads. On this dash you answer for smoke that another tunnel engineer takes for a photograph, and for a rake, a car and threads that obey one stream.
 
-Design Council hat **3B** (the phase 7 [AGENTS.md](../../../../../program/phases/07-cluster-factory/AGENTS.md) maps Modern Digital 2027 there). Root `AGENTS.md` Agent 3B owns `Gt7HoodPro`, the family pattern-setter: a frameless swept tach, a central gear and speed pod, GT7 discipline. This dash takes the family's frameless discipline and the crown ribbon over modern11 diamonds; its Psychedelic figure is the flow.
+What those years tell you here:
 
-## Rules that bind it
+- **Only the wake widens a thread.** In a photo of a real rake the threads are 3.3 px wide at half height before the body. Behind it the outer ones are 1.1 to 1.7 times that, the one beside the wake 3.4 times. Board r2 fattened all eleven alike. The r3 draft reads 2.5 to 2.8 px at the tips and 3.5 to 8 px near the bottom, close to the photo. Its note says 3.4 and 10 to 14 px: that is the spread of its strands. Measure at half height in linear light, and write that on the board. (measured 2026-12-22 on [Virginia Tech's Fig. 12](https://borgoltz.aoe.vt.edu/aoe3054/manual/expt1/SampleSmokeFig.jpg), a picture 348 px wide, and on the draft's `s02_cruise_scene.png`)
+- **A thread carries a fixed load of smoke.** When it spreads, it dims by the same factor: 4 px at 0.35 holds as much as 12 px at 0.12. In the r3 draft the light summed across a thread grows from 0.85 at the tips to 1.10 near the bottom, 30% more smoke than left the tube. Hold that sum from tube to lip. Slow air is the exception: there a thread widens by 1 ÷ \|u\| and keeps its brightness. (measured 2026-12-22; RESEARCH.md sections 1, B4, and 4.6)
+- **An ellipse is not a car.** The r3 draft solves the air round an ellipse and then pushes the smoke sideways, by up to 16 px, to clear the car's corners (`show()` in `smoke.mjs`). The push kinks the two threads beside the car by 13° within 10 px, and on the slide draft of 09:21 UTC two kinks show at 1:1. The car-shaped map in SKILLS.md lies within 1.7 px of the outline, needs no push and bends 2° there. Put it into `flow.rs`, and keep the ellipse for the tests. (computed 2026-12-22 from `car.mjs`)
+- **Air does not close behind a blunt tail.** Behind the body in the photo lies an even grey, 0.13 to 0.23, without a thread or a curl. In the r3 draft the split thread runs down both sides, round the tail and shut: a thin line round the whole car, and Lead · Design wants no outline. Let the two halves soften along the sides, leave at the tail's corners and melt into a faint haze. A standing pair of eddies does not do it: it blows the smoke into a balloon 100 px wide behind a car of 91 px. (measured on the same photo, and computed, 2026-12-22)
+- **Smoke starts at a tube or on the skin.** In the draft's slide two threads begin in mid-air with round ends, one 3 px behind the tail, one beside the front corner. What rolls up in a wake is the smoke of the split thread, and it leaves the skin at an edge. Start both on the outline (`LIFT` is 1.06 radii now), so that the car covers the start. (seen at 3x on both slide drafts of 2026-12-22)
+- **A rake feeds only what stands downstream of it.** Eleven tubes 62 px apart, 164 px ahead of the car's middle: above 62° of slip the thread that should meet the car would start beyond the last tube, and in reverse the smoke runs back into the tubes. A spin passes both. Draw 75°, 90° and 180° on r3. The proposal is a row of tubes in every lip, and the side that faces the wind blows. (computed 2026-12-22 from `geo.mjs`; RESEARCH.md section 3, "Reverse")
+- **At true speed, marks run backwards.** At 118 mph the car's scale, 50 px to a metre, moves the smoke 44 px in a 60 Hz frame. The bright spots in the draft's density stand about 59 px apart, so they would seem to run back 15 px a frame. Carry the smoke at true speed up to 39 mph, then hold it at 880 px/s, a quarter of that distance a frame. (computed 2026-12-22 from `smoke.mjs`)
+- **A manifold has no level.** The draft hangs the eleven tubes on the glass rev tube, as its smoke manifold. Smoke fills a manifold from end to end; here it stops at the revs. At 3,000 of 9,000 rpm two tubes have smoke behind them, and all eleven blow. The clear tube on a tunnel that does have a level is the manometer, a column of water that shows the tunnel's speed. Water climbs glass, so its head is hollow; the draft's head is round, like mercury's. Look test 1 has rendered the eleven taps on the glass: take them out of the next one, and either reading fits. ([NASA](https://www.grc.nasa.gov/WWW/K-12/WindTunnel/WTExpKids/tsld027.htm), [the two heads](https://en.wikipedia.org/wiki/Meniscus_(liquid)); `scene.mjs`)
+- **Clay has no grain.** The small CPU test of the car had streaks along bonnet and roof, and they read as carved wood. The first Blender plate (look test 1, 10:57 UTC) has none, but it is lit flat. A clay model is scraped smooth: under a hard key it shows form, shut lines and a shadow on the disc. Look test 2 has to show that; measure the brown at 1:1, p95 at 0.20 or less. (seen on `out\car_cpu2.png` and on `draft3\cockpit_s02_cruise_crop.png`, 2026-12-22)
 
-- [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1: the five goldens and Drive `aero_smoke_tunnel\references\` before Penpot; `kit-and-prebuild-reuse-gate`.
-- DESIGN_BAR §4: only the diamond strip strobes; streamline ink is live data, but the silhouette and any static rake must stay at or below 0.20 relative luminance.
-- DESIGN_BAR §5: asset vetting at 1:1 (the smoke grain must never draw the lines), envelope 1440×560, the fluid pre-flight charts (DGM15: per-car zoom, aliasing, slope law and GPU budget) and the sibling check (DGM11), lavapipe goldens.
-- Family spec `modern-digital.md`: frameless, gear the largest glyph, red only for limits, one contrast hue, shy micro-labels, the arch mapped to the car's shift rpm; "Is not" a SimHub template or glossy gradient slabs.
-- Target `concept`: one benchmark (Van Dyke Fig. 1); the thread searches the web first, including for a plan-view car smoke image (RESEARCH.md §1).
-- Psychedelic category, "A render must show": a figure that is the solution of a named equation, driven by telemetry and still at idle; symmetry, interference or morphing; colour only where the model produces it. Category note: Psychedelic through a closed-form flow, family stays Modern Digital 2027.
-- Psychedelic and Abstract colour law (CATALOG): hue may vary only on the rank-4 figure and only for a physical quantity of the model; the lines are ink at ≤22% luminance, the stagnation fan `warning` at ≤30%, red never used. Baked assets dress the surface and never draw the figure.
-- "Real geometry and maths" row: Joukowski potential flow round an ellipse, ζ = z + c² ÷ z, F(z) = U(z e^(−iα) + a² e^(iα) ÷ z) + iΓ ÷ (2π) · ln(z ÷ a), smoke lines ψ = Im F = constant. For semi-axes 90 and 36: ψ constant on the ellipse, shoulder speed 1.4 U, uniform far field.
-- Pre-research corrections that win over the brief: α = −β in the body frame and positive Γ is clockwise; "line spacing as 1/U" is a mapping and needs a clamp; the yaw-rate vortex is negligible (1.15°), the exact replacement is the rotating-frame term; the Föppl pair's strength is fixed by its position, not yaw rate; a 180 px car does not fit the 900×200 window; Forza's yaw sign needs check C.
-- The glass rule does not apply (Modern Digital family, Psychedelic category).
-- Brief's Risk line: flowing dashes in peripheral vision can pull attention from ranks 1–3 and be mistaken for real aero data. ≤22% luminance, no emissive, contours still at constant β, dashes stop at rest, hidden in the race and zen density tiers, an explicit FLOW · MODEL tag.
+You send it back when:
 
-## TJX's words
+- a thread bends more than 3° within 10 px beside the car while it runs straight;
+- a closed line of smoke runs round the whole car;
+- a thread dims before the lower lip (the draft falls to 40% over its last 38 px): it runs on under the metal at full strength;
+- smoke begins where there is neither a tube nor the car's edge, or runs into a tube;
+- two frames at the same slip angle below 5°, where nothing leaves the car yet, show a thread in two places.
 
-On this dash: none recorded (no thread; tjx-verdicts names no verdict on it).
+## Settled decisions
 
-On its family, Modern Digital 2027 ([tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md)):
-- `Gt7HoodPro`, 2026-11-28: "i like what you made"; "nrautiful"; "amazing"; "this design is clean the two befores are so bad". The old `Gt7HoodPro`: "shit".
-- `AmgMbuxSuperscreen` board v4, 2026-11-28: "It's so close to perfect"; "Just don't lose the clouds they look sick and will animate nice". Rejected boards v2 and v3 and the 2026-11-23 MBUX cluster: "It looks nothing like how it should"; "still not 100% the same"; "looks nothing like MBUX"; "So many ideas you had when researching why am I doing this".
+Lead · Design answered board r2 on 2026-12-22 with HOLD, narrow. What stands now:
 
-On its category, Psychedelic (CATALOG.md, "Psychedelic and Abstract", 2026-11-28): "the fluid ones i want real geomatry and maths going on"; the psychedelic and abstract ones "will be insane", with "very complex geomatry on some". On the Psychedelic pattern-setter's first board (CATALOG.md, `KineticLiquidMetal` brief, 2026-11-28 08:13): "looks not abstract enough it's boring".
+- **The window is the main object,** 980 x 430 on r2. The r3 draft gives it a tunnel's own plan, 814 to 862 px wide and 413 high; Lead · Design has yet to answer that. The frame becomes one milled part, and the readouts sit on it.
+- **The tube that runs to the gear is the rev form.** The eleven tips stay as the tunnel's own hardware and never light (ruling 53). The shift amber is #FFD36A at 100%.
+- **The smoke:** a thread of 3 to 4 px at the nozzle, up to 0.35, widening to 10 to 14 px and thinning downstream, with small unevenness in its density. In a slide the threads roll up behind the car. No bloom.
+- **The car:** a real clay model from Blender, about 240 px long, inside the turntable ring, lit from the light's side. No outline and no gold line.
+- **Out:** the amber fan at the nose (amber belongs to the shift), PEAK \|u\| (ruling 54), FLOW · MODEL and TURNTABLE. Their room goes to the brand's real logo and to larger print.
+- **Up 36 px:** r2's frame ended at y 2109, and the envelope ends at 2075.
+- **The maths** (pre-research, 2026-11-28; it wins over [spec.md](spec.md)): the air arrives at minus the slip angle; the pattern does not change with speed; yaw bends the threads round the turn's centre through the rotating-frame term, not through a vortex. The turning term and the eddies are a model: RESEARCH.md and the handover say so. No drag, lift or pressure figure.
+- **Reverse is shown,** with the air from the tail.
 
-On all work (`D:\FH6\audit\2026-12-01\findings.md`, the audit of 2026-12-01): "Seriously make sure all threads are correct alot of work looks like shit". On every concept dash (CATALOG.md, Target, 2026-11-28): "it doesnt need a real car target take inspiration from my catagories". On every dash (tjx-verdicts.md): "exactly we want 2027 future not anything less just modern in all fairness" (2026-11-27); "force it to use blender and comfyui, we want the best not subpar" (2026-11-23).
+## TJX's words on this dash
 
-## What it must never look like
+No quote about this dash is on file. These bind it through its category (2026-11-28):
 
-- A screensaver: lines that move at idle or whose contours wobble at constant β. Only the dashes move, and they stop at rest.
-- Fake CFD or aero data: no Cd, lift or pressure numbers; every modelled part (spacing, fan brightness, Föppl pair, bound Γ) carries MODEL.
-- A texture drawing the smoke lines. The ComfyUI grain is alpha modulation of ≤3% along computed lines.
-- Glow on the flow: the lines are ink at ≤22%, no emissive.
-- A SimHub template (thin arc, rounded-square gear box, candy pills) or glossy gradient slabs (family "Is not"); the old `Gt7HoodPro`'s swept cyan ribbons.
-- Its siblings (RESEARCH.md §9 item 7): `AeroPlasmaBlade` (Sci-Fi, hood) draws nine hairlines over a delta-wing chord peeling off a tip; `IsochromaticLoadPath` draws loops inside a plan outline at the tyres; `SuminagashiMarble`'s yaw vortex winds ink rings. Here every line is outside the body, closed-form ψ, with a stagnation fan and no glow. CATALOG's dropped concept `VortexStreetWake` was "the same smoke tunnel as `AeroSmokeTunnel`".
-- The audit of 2026-12-01 has no section for this dash. Its "Seen across the concept dashes" lines apply as warnings: one repeated skeleton, bare type on black, large empty black areas, unlit shift lights as formless grey beads.
+- "the fluid ones i want real geomatry and maths going on"; the psychedelic ones "will be insane", with "very complex geomatry on some".
+- On the category's first dash, KineticLiquidMetal, its first board: "looks not abstract enough it's boring".
 
-## Done means
+## The rev limiter
 
-- The Done rule of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#the-auto-chain), "The auto-chain": `RESEARCH.md` and `HANDOVER.md` on a freshly fetched `origin/main`, and no `Scaffold::new` in `mod.rs`.
-- Signature moment "Crossflow" in `mockups/AeroSmokeTunnel/sequence/` and the drift state: the free stream swings to α = −β while the silhouette keeps its heading, the stagnation point walks to the windward flank, the lines bend round the turn centre (rotating-frame term); heavy braking shows the pale amber stagnation fan (steady, ≤30%); dashes stop at standstill; at the limiter only the diamonds strobe.
-- Gear change: the smoke-wire pulse timeline (RESEARCH.md §7, G1) or the option the board picks.
-- Cockpit view only, inside 1440×560; the flow window sized so the car has upstream and wake (RESEARCH.md recommends 900×420).
-- Unit tests assert, without a GPU: a = 63, c² = 1701; ψ spread on the ellipse ≤ 1.1 × 10⁻¹³ for α ∈ {0°, 20°, 90°}, Γ ∈ {0, 150}; max surface speed 1.400000 U at (0, ±36); 3.500000 U at α = 90°; 2.12897 U at α = 30°; far field |u| = 0.99991 at (5000, 300); the ψ values of RESEARCH.md §4.2; stagnation points (±84.5723, ±12.3127) at α = 20°; θ_s = −10.92° at Γ = 150.
-- Recognisable parts: a 1 px brand-tinted plan silhouette by class, smoke streamlines as ψ contours with 1 ÷ |u| weight, drifting dashes, the crown ribbon tach (7→14 px) over modern11 diamonds, Saira Condensed 800 gear at cap 200, speed at cap 112, a shy FLOW · MODEL tag.
-- The rest is [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md#exit-criteria), "Exit criteria".
+One part shows the revs: the tube in the frame, along the header, round the corner and down beside the gear. The tips never react to revs. The draft of 10:20 UTC turns the smoke amber with the tube from the shift point; whether it may is asked with r3 (TASK.md). In the code only the plug reads `on_limiter`; tube and smoke read `limiter_held` (orch-psychedelic, 2026-12-22 11:12 UTC; PR 183). The levels are the proposal for r3.
+
+| State | What shows |
+|---|---|
+| Rest and cruise | the column stands at the revs, cool white at 0.20 or less in a dark bore of 16 px (0.46 in the r3 draft) |
+| Build-up | from 0.75 of the shift point its light climbs with the revs to 0.65, and it turns the corner towards the gear |
+| Shift | the whole column steady amber, ending beside the gear at the red sector |
+| Limiter | the column stays amber and steady; only the lens at the limiter mark strobes at 10 Hz, white-hot, in a box of at most 42 px. The gear keeps a steady cue: no 2 Hz pulse beside a strobe (RL20) |
+
+## What must be recognisable
+
+Threads evenly spaced at the rake, parted by the car, crowded at its shoulders, wide and slow at its nose. The outer ones close behind the car as they open in front of it when it runs straight. In a drift the whole stream swings while the car keeps its heading. The car: a matt clay model with real volume. One tube for each thread.
+
+## Never
+
+- Smoke that moves at a standstill, or wobbles outside the wake while the slip angle holds.
+- A texture that draws the smoke. The threads are computed, and so is their unevenness.
+- A flat outline sheet: thin dashed lines round a thin outline of a car. That was board r1.
+- Blurred tubes: bands 25 to 30 px wide, equally soft from end to end. That was board r2.
+- Gear and speed in a block that nothing ties to the window.
+- The look of its siblings: AeroPlasmaBlade's lines peeling off a wing, IsochromaticLoadPath's loops inside the car.
+- The first Gt7HoodPro's swept cyan ribbons, a SimHub template, glossy slabs.
 
 ## Where things are
 
-| What | Where | Today (2026-12-01) |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | pre-research of 2026-11-28 |
-| Brief copy, readme | [spec.md](spec.md), [README.md](README.md) | on `main` |
-| Sources and reference photos | Drive `FH6 WheelDash v2 - 4K Masters\aero_smoke_tunnel\references\` with `SOURCES.md` (link in RESEARCH.md §2) | not verified on 2026-12-01 (Drive app not mounted); RESEARCH.md says no image bytes were saved |
-| Penpot page | `07 · AeroSmokeTunnel` ([PENPOT.md](../../../../../docs/design/PENPOT.md)) | none yet |
-| Masters | `D:\FH6\dashes\aero_smoke_tunnel\masters\` (Drive as fallback) | empty |
-| Runtime assets | `assets/clusters/aero_smoke_tunnel/` with its `ASSETS.md` | none (folder does not exist) |
-| Recipe | `tools/asset-forge/src/recipes/aero_smoke_tunnel.rs` | registered, empty body |
-| Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | none |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row: `rpm`, `max_rpm`, `gear`, `speed` |
-| Goldens | `tests/golden/images/AeroSmokeTunnel_*.png` | 4 scaffold goldens (cockpit) |
-| Handover shots | `docs/handover-shots/cluster-aero_smoke_tunnel-*` | none |
-| Renders | `mockups/AeroSmokeTunnel/` (gitignored) | none |
-| FH6 drive | `D:\FH6\dashes\aero_smoke_tunnel\` | `research\` holds copies of `README.md`, `RESEARCH.md`, `spec.md`; `renders\goldens-main\` holds the 4 scaffold goldens; `boards\` and `masters\` empty |
+| What | Where |
+|---|---|
+| Board r3, in the making | `D:\FH6\dashes\aero_smoke_tunnel\boards\gen\r3\` (`geo.mjs` the layout, `car.mjs`, `smoke.mjs`, `scene.mjs` the Blender jobs, `compose.mjs` the pictures); drafts and jobs in `D:\FH6\dashes\aero_smoke_tunnel\renders\2026-12-22_look\`; `flow.rs`, the smoke's code, is on the branch |
+| Board r2 and its answer | `D:\FH6\dashes\aero_smoke_tunnel\boards\r2\` and `D:\FH6\dashes\aero_smoke_tunnel\boards\r2_review_orch-reviewers\FINDINGS.md`; board ids are in `README.md` on the branch |
+| Rulings 53 and 54 | `D:\FH6\orchestrators\reviewers\requests\20261222-0635_83-open-rulings.md` |
+| The reference maths, checked against RESEARCH.md | `D:\FH6\dashes\aero_smoke_tunnel\boards\gen\flow.mjs` |
+| Photo links (no photo is saved) | `D:\FH6\dashes\aero_smoke_tunnel\references\SOURCES.md` |
+| Film stills to compare the plates with | `D:\FH6\shared\references\film-bar_2026-12-21\` |
+| Masters; recipe | none yet; `tools/asset-forge/src/recipes/aero_smoke_tunnel.rs` is an empty stub on `main`; on the branch (`6bc5e0ae`) it builds the plate and the rev light of both layouts, with 10 tests; one look test is rendered, no master |
 
-## Organisation and gates (2026-12-09)
+## Done means
 
-- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
-- Category priority (TJX): Motorsport, Hypercar, Apple Vision, Supercar come first; Psychedelic follows in catalog order, on spare lane time.
-- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
-- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
-- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
-- **Pipeline and review loop:** One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
-- **Done line:** every line RL1 to RL22 is answered yes, NOT ASSESSED with its reason, or reported in the handover; none is a silent no.
+The shared Done rule, and: the values of RESEARCH.md section 4.2 are green unit tests, and the stream function is constant along each car's own outline; in the drift sequence the stream swings while the car holds its heading, and it stops at a standstill; smoke leaves a tube at every slip angle, reverse included; the sign of the game's yaw is confirmed in the game or named as unconfirmed; frame, rake and car stand beside a film still at 1:1 and none reads flatter.

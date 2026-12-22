@@ -1,80 +1,82 @@
-# SapphireMystery: skills, tools and reuse
+# SapphireMystery: skills, Blender plan and motion plan
 
-Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and its section 5 holds the GPU, Penpot and build lock rules; the phase 7 [SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md) maps the steps.
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step | Load | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) | Read [RESEARCH.md](RESEARCH.md), [optics.md](../../../../../docs/specs/optics.md) §1, §2, §4, §6 to §9 and §11, [classic-analog.md](../../../../../docs/design/families/classic-analog.md), and the `LiquidGlass` pilot's [HANDOVER.md](../liquid_glass/HANDOVER.md) for the glass conventions. |
-| 1. R&D | web search, `anthropic-skills:built-in-browser` | Confirm which aBlogtoWatch and SJX photos show what (no captions), look for the disc edge in photo 7, check whether watch crystals are c-cut (patent lead in §10), the lume decay law (power law or exponentials), the 80 nm lume band width. Fetch the photo URLs into the Drive references and `D:\FH6\dashes\sapphire_mystery\research\`. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (`KPR1` to `KPR5`) | No kit exists; inventory the kit's optics (`OpticalGlass`, `Profile::magnifier`, `env_gain`), `common/` and the hero library. Send the three `LIBRARY GAP` lines through the coordinator; the thin-film coating is kit code (route d), so it goes in the handover for the coordinator. |
-| 2. Penpot | `penpot-<n>` tools after `gpu-lock take --lane penpot`; `driver-glance-and-motion-audit` (board checks), `automotive-hardware-parity` (`AHP11`) | Page `07 · SapphireMystery`: the floating lance and counterweight, the Ø520 disc shown only by its crescent, 48 indices on three parallax layers with quarter numerals, the cabochon (×1.15 oblate with the gear at cap about 165, or a hemisphere with the gear drawn after the glass: the board picks), the 13-dot strip, the speed on its dimming pad, the ringless G-dot, the Michroma name; 4 cockpit states and the wake, rim-light and refocus motion notes. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (`KPR1`, `KPR4`, `KPR5`, `KPR8`, `KPR9`), then `comfyui-hero-textures` | Glass family rule: ComfyUI adds environment, caustic or normal detail only, never a texture inside the glass. At least one bespoke ComfyUI asset, visibly used. |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (`KPR4`, `KPR5`), then `blender-hero-assets` | The applied-lume index sprite (24 px at 1:1, 48 px master, day colour `#E3EBC4` plus a lit pass) and the lance's metal; the horizon-ring-only studio environment is computed in `tools/asset-forge/src/prebuild/` like the liquid-metal studio. |
-| 5. Direction check | `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (`AHP1`–`AHP7`, `AHP11`), `optical-oled-physics-audit` (`OOP1`–`OOP4`, `OOP11`), `driver-glance-and-motion-audit` (`DGM1`, `DGM2`, `DGM8`, `DGM10`, `DGM15`), `design:design-critique` | Reference set: Rotonde Mysterious Hour photos 5 to 8 and the Model A photos 1 to 4 beside the render; the sibling sheet against the finished Liquid Glass dashes. |
-| 6. Build | `rust-best-practices` first, `rust-skills`, `rust-patterns` | A fixed `[f32; 48]` charge array decayed by `FrameInput` dt; `config.extra` keys `SapphireMysteryLume`, `SapphireMysteryLens`, `SapphireMysteryWakeMs` and the stone and index-style options (RESEARCH §5). |
-| 7. Verify | `rust-testing`, `optical-oled-physics-audit` (`OOP9`), `driver-glance-and-motion-audit` | Commands below; extreme cars (wake length at 7,000, 9,000 and 12,000 rpm per RESEARCH §4.5; an EV; max rpm 0). |
-| 8. Product page | built by `preview-export` | Read the Penpot page `10 · Configurator` first. |
-| 9. Handover | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | Departures 1 to 8 of RESEARCH §9 with reasons; the family-spec drift for the lead. |
-| 10. Closing review | step 5 in full, `kit-and-prebuild-reuse-gate` (`KPR1`–`KPR9`), `design:accessibility-review`, `rust-review` with `rust-skills`, then the six-lead panel (`hmi-design-director` with hat 3B and the 3A glass rules, `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`) and `review-panel-checker` ([panel.md](../../../../../.claude/skills/fh6-visual-review/references/panel.md)) | Findings and yes/no only. |
+| Board v1r7 | `fh6-hmi-design-rules`, `optical-oled-physics-audit`, then the `penpot` MCP on one writer | Draft it as SVG with `visual-review render-svg`, read it with `visual-review glance` (both CPU, no seat), then draw it once in Penpot |
+| Kit study | `rust-best-practices`; `docs/specs/optics.md` sections 4 and 7 | Stone and lit rim in one test and one GPU run |
+| ComfyUI | `comfyui-hero-textures` | One asset: the studio panorama that the stone, the disc's edge and the hand mirror. No texture (Lead · Design, 2026-12-22) |
+| Blender | `film-grade-hardware`, `blender-hero-assets` | The whole hand in three light keys, and the dots, in one scene |
+| Code | `rust-best-practices`, `instrument-motion` | Scale, hand, wake, dots, stone, rim |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Blind read of the hand without a face behind it; the wake at 60, 120 and 144 Hz |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3B) | Run by orch-liquid-glass; ApertureNine beside it |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `fh6_kit::optics` and the `OpticalGlass` paint: the disc and the cabochon; `Profile::magnifier(115, m, 1.7682)` is the contact magnifier RESEARCH §4.2 recommends; `env_gain` at zero keeps light off the rims except at the limiter.
-- `common::VirtualLight` (optics.md §7): the light azimuth −135° + 25° × clamp(gLat ÷ 1.5) that moves the crescent and the cabochon's highlight.
-- `common::gball`: the G-dot, drawn ringless.
-- `common::shift` (`ShiftLights`, `RevLimiterStrobe`): the 13-dot strip, strobing on its own clock.
-- `common::hero_gear`: the gear numeral in the cabochon and its change timing.
-- `common::speed` (`TabularSpeed`, hysteresis) and `common::label` (`LogoZone`, the Michroma name).
-- `fh6_kit::anim` springs, `text` (MSDF), `palette` and `tokens` (`colorRoles.lume.nightGreen` `#7DFF8A` and `nightBlue` `#5FD8FF`), `logo::CarLogo`.
-- Shared files: `assets/glass/blue_noise_128.png` (the brief's dither tile); the MSDF fonts for Saira, Saira Condensed, Barlow Semi Condensed and Michroma in `assets/fonts/`; `polished_steel_matcap` from the `pagani_horologerie` kit for the lance's metal edge and counterweight.
-- Not reusable: the `liquid_glass` studio plate (its horizon ring breaks the "no light round the rims" rule); the brief's sapphire-dome normal pair and painted caustic crescent (the kit computes both).
-- What the kit lacks ([RESEARCH.md](RESEARCH.md) §8): a horizon-ring-only studio environment; a thin-film coating field on `OpticalGlass`; an applied-lume index sprite.
+The parts stand in the order of their layers, from the driver's eye back. The kit draws those marked live; the dots and the whole hand are modelled, the hand in three light keys (Lead · Design, 2026-12-22). The hand's widths are shares of its length (240 px), so that they hold if R0 changes it.
 
-## Assets
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Stone, live; it stands still | clear sapphire dome, 63 px high, 0 px at its edge | one small sharp glint 75 px from its centre, up and left, that ends on the stone; dark only in the last pixel or two | none, ever | kit study to do | beside `06-white-ceramic-G05692.png` for the glint |
+| Gear on the stone's flat back, live | white figure, Saira Condensed 700, cap 165 | no fringe, no outline | none | kit study to do | reads as cap 190 through the stone |
+| Hand, top face | flat steel, satin with no grain direction, neutral in the render and tinted by the kit to the palette's colour, as a blued hand is; 6.5 % of its length wide at 15 %, 8 % half way, 9.4 % at 88 %, then the point | one even tone, 0.44 to 0.50, from the stone to the tip, the same in all three light keys. It comes from the rig's overhead sky, so it does not change as the hand turns | none: a brushed grain would change tone as the hand turns | thin and tapered the wrong way on v1r6; not modelled | beside `14_worldtempus_2013_1.jpg` |
+| Hand, bevels, in the same sprite | the same steel, polished, 2 to 3 px wide along both sides and the point, cut at 43° | they mirror the studio's horizon ring, brightest on the side towards the light. Proposal for the three keys: the light as it falls on the hand at 7:30, at 10:30 and at 1:30 | none | not modelled | no bevel goes dark between two keys; a thin line that changes along the hand, not an outline of one tone; `15_cle_mysterious_hour_4.jpg` |
+| Hand, root under the stone | the same hand, unbroken, with a round end at the pivot | it darkens evenly from the stone's edge to 0.07 behind the gear, so that a gear at 17.2:1 on black keeps 7:1 | none | v1r6 stops it at r 112 | no gap, no step, no black core |
+| Disc edge, live; it turns with the hand | clear sapphire, bevel of 2 to 4 px; 360 teeth, 4.5 px apart, 3.3 px high | below the limiter a crescent about 48 px long at the light; the teeth show only on the limiter | none: no dust, no scratch | to build | visible for a moment in a turn, else nothing |
+| Lume dots (`lume_index_24_off`, `lume_index_24_on`) | domed paint, a 24 px sprite drawn at 16 px, day colour `#E3EBC4`; mean luminance 0.17 to 0.20, or it misses 2.5:1 or the cap | a soft shadow side and a small sheen, so each is a drop of paint | none | recipe written, not rendered | a raised drop, not a flat disc |
+| Housing behind it all | black, `#000000`, with no edge | no shadow and no mirror image of the hand: nothing lies behind a mystery hand | none | not drawn yet | the disc cannot be found on it |
 
-- **Pre-build kit:** none.
-- **Recipe:** [sapphire_mystery.rs](../../../../../tools/asset-forge/src/recipes/sapphire_mystery.rs), registered and empty. Replace the body of its `build`.
-- **Commands:**
-  - `cargo run --release -p asset-forge -- --lane cloud --masters sapphire_mystery build --set sapphire_mystery`
-  - `cargo run --release -p asset-forge -- --lane cloud prebuild sapphire_mystery` only if a kit is added for it
-- **Work the research calls for:** the horizon-ring-only environment (octahedral, 2048² runtime, 4096² master, ring at 0° to 9° elevation only), computed; the applied-lume index sprite in Blender; at least one bespoke ComfyUI asset for the environment or a normal detail (never inside the glass). Every asset at 4K, a row in `assets/clusters/sapphire_mystery/ASSETS.md`.
-- **Masters:** `D:\FH6\dashes\sapphire_mystery\masters\` (`--masters` writes there first); Google Drive `FH6 WheelDash v2 - 4K Masters\sapphire_mystery\` is the fallback.
+## Motion plan
 
-## Penpot
+No dash code exists yet, so every constant below is a proposal from the design tokens, `RESEARCH.md` or `instrument-motion`. The scale has two rates, in degrees clockwise from 3 o'clock: `135 + 135 x (rpm - idle) / (shift - idle)` up to the shift point, then `270 + 45 x (rpm - shift) / (limiter - shift)`, held at 315. Dots count from 1 at idle; the 28th is the shift point, the 37th the limiter.
 
-- Page `07 · SapphireMystery` in the master file (ID in [PENPOT.md](../../../../../docs/design/PENPOT.md)). Page and board IDs: not recorded (none in `README.md`; no `HANDOVER.md`).
-- Take a copy with `gpu-lock take --lane penpot` and use only that copy's tools. Export every board to `D:\FH6\dashes\sapphire_mystery\boards\`.
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Hand | rpm with its rate | the spring runs on rpm and the scale comes after it, because the slope jumps at 12: with 500 rpm from shift to limiter, 6,000 rpm/s is 2.2° a frame below 12 and 9° above. Token needle spring, 0.070 s at 0.75, with feed-forward; no lead for 0.15 s after a gear change; never past the live value | the sprite, turned | to build |
+| Bevels of the hand | its angle against the light | the long bevel towards the light is the brighter; the two change places when the hand points at it, at 10:30 at rest, up to 25° earlier or later with G | the two nearest of the three light keys, cross-faded | to build |
+| Hand on the limiter | bouncing rpm | rest on the peak while it drops less than 200 rpm for 0.1 s, then sink at 400 rpm/s | hand only | to build |
+| Wake | the dots the hand passes | charge every dot between the last angle and this one: with shift and limiter 1.5 % apart that is all ten above 12 in a frame or two. Fade x 0.959 a frame at 60 Hz (400 ms), computed from the frame time; ends on 0 below 1e-4 | sprite tint, array of 37 | to build |
+| Dot layers | lateral G | 0, 2 and 4 px, critically damped at 12 rad/s; the 1st, 28th and 37th on the still layer | sprite offset | to build |
+| Crescent and glints | lateral G | `VirtualLight`: 25° at 1.5 g, critically damped, 0.150 s; they never turn with the hand | light angle of the glass | to build |
+| Gear change | gear | `HeroGear`, and the stone's power eases 1.15 to 1 and back over 180 ms | `OpticalGlass` profile | to build |
+| Disc rim | `limiter_held` | lit on its exact frame, steady; the kit's `limiter_held` keeps it 0.5 s after the last limiter frame and ends it at once on an upshift (note to RL13, 2026-12-22). The teeth stand still while lit: turning teeth change all round the dial, against the 42 px box of the flash rule | 360 teeth as `Shape::Ticks`, or `OpticalGlass::ring` with a `RingLight` on a black map: the kit study shows both | to build |
+| Shift dots, flash of the last dot | `shift_rpm`, `on_limiter` | on the exact frame; the 37th dot at 10 Hz (`StrobeClock`), a 2 Hz breath with reduced flash | sprite tint | to build |
+| G dot | lateral and braking G | the token spring 0.168 s at 0.9 | kit | to build |
+| Start-up | the first race start it sees | the stone grows in over 200 ms (`materialize`) and the disc stays hidden; the hand sweeps up in 0.35 s and back in 0.30 s and charges each dot; gear and speed are live from the first frame | kit | to build |
+| After a gap of 0.09 s or more | the dash was hidden | everything stands on the live value at once | none | to build |
 
-## Review commands
+## Reuse
 
-Run from the repo root. `gpu-lock` is `"$USERPROFILE/Documents/Dash_Tools/bin/gpu-lock.exe"`; the thread name is `Build SapphireMystery dash`.
+- `fh6_kit::OpticalGlass` with `Profile::magnifier` for the stone, `OpticalGlass::ring` for the rim. In `Rig::hero`'s studio a polished flat face mirrors black, as every face tilted under 22° does, so only the bevels are polished and the top is satin.
+- `Shape::Ticks` with `TickRing::new(.., 360).minor(3.3, 2.2)`: its sweep runs from the first tooth to the last, so it is 359°.
+- `fh6_kit::optics::contact_image_radius` gives where the stone shows a point: use it to draw the hand under the stone on the board.
+- Copy with their tests, both are private: `LimiterHold` ([porsche_analog/readout.rs](../porsche_analog/readout.rs)) and `light_weights` ([porsche_analog/hardware.rs](../porsche_analog/hardware.rs)), which blends three light keys.
+- The two-rate scale is written here, in the module: no dash has one, and `common`'s own dial scale lets the hand cross the speed. `Signals` keeps `shift_rpm` at or under 0.985 of `limiter_rpm`, so the upper part never closes.
+- `common::HeroGear`, `TabularSpeed`, `VirtualLight`, `LogoZone`; `fh6_kit::StrobeClock`; `common::gball` without its ring.
+- The hero library's `Rig::hero`, `Part::mesh` for the hand, `Part::dome` for the dots, `mat::lume`, and `mat::polished` with `.rough` raised for the satin top. Not `mat::brushed` (it has a grain), and not PaganiHorologerie's steel matcap (`RESEARCH.md` section 0).
+- A hanging charm fits this dash: `D:\FH6\orchestrators\reviewers\charm\FIT-LIST.md`, sapphire drop or titanium piston.
 
-| Command | Lane |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster SapphireMystery` (cockpit) | GPU: `gpu-lock run` (local card) |
-| `cargo run --release -p visual-review -- glance` (gear 7:1, speed 4.5:1 on the cockpit composite), `stretch` (the disc's dimming and the true-black floor), `static` (the indices at idle), `flash mockups/SapphireMystery/sequence --frames 30-41`, `motion` (the wake and idle stillness), `cvd`, `tiles --zoom 3` on the cabochon, `blind`, `sheet`, `annotate` ([commands.md](../../../../../.claude/skills/fh6-visual-review/references/commands.md)) | no GPU lock; the cargo run takes `--lane build` |
-| `cargo test -p fh6-clusters sapphire_mystery` (goldens on lavapipe in WSL, [goldens.md](../../../../../docs/goldens.md)) | `--lane build`; never a card golden |
-| `cargo test -p fh6-clusters --test dash_gates` | `--lane build`, no GPU |
-| `cargo clippy -p fh6-clusters -p asset-forge --all-targets -- -D warnings`; `rustfmt --edition 2021 --check` on this folder and the recipe | `--lane build` (`rustfmt` needs no lock) |
-| Live bench: `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster SapphireMystery --stats --bench-seconds 60 --bench-out mockups/SapphireMystery/live_bench.md` with `mock-udp --scenario bmw_m4_cs`, then with `--scenario parked`, and once on a scaffold dash | GPU: `gpu-lock run`; tell TJX first |
+## Commands
 
-## Who to ask, and the asset gate (2026-12-09)
+Run each through its lane (shared rules). The first two need none; the zones fit a 3840 x 2160 draft with the disc's centre at (1920, 1815).
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
+```
+"%USERPROFILE%\Documents\Dash_Tools\bin\visual-review.exe" render-svg <draft>.svg --guide --out <folder>
+"%USERPROFILE%\Documents\Dash_Tools\bin\visual-review.exe" glance <draft>.png --zone gear:1805,1700,230,230:7 --zone dots:1600,1755,80,120:2.5 --out <folder>
+cargo test -p fh6-clusters sapphire_mystery
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters sapphire_mystery build --set sapphire_mystery
+cargo run --release -p preview-export -- --cluster SapphireMystery --out D:\FH6\dashes\sapphire_mystery\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\SapphireMystery\sequence --frames 30-41
+```
 
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+## Gaps
 
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+- No tool renders one `OpticalGlass` over a chosen figure for a board, and all six boards of this wave need it. Until there is one, the study is a test in this folder that copies the `render` helper of `crates/fh6-kit/tests/glass_gpu.rs`; with `FH6_KIT_DUMP` set to a folder it saves PNGs.
+- `OpticalGlass` has no anti-reflection coating. A drawn face would dim the game by about 9 of 255, so only the disc's edge is drawn (open question in `TASK.md`).
+- The rim light may need no studio map: try the kit's `RingLight` in the study first (`RESEARCH.md` section 0).
+- The 0.5 s hold is the kit's `limiter_held`, never a timer of this dash. It is on `claude/limiter-hold` (PR 183) and not on `main` yet (2026-12-22).
+- The recipe `tools/asset-forge/src/recipes/sapphire_mystery.rs` is a stub.

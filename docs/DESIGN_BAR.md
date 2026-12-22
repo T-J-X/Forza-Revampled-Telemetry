@@ -16,6 +16,7 @@ Before drawing a single shape in Penpot (Step 2) or running any asset job, every
    - **`RetroCyber`** (`tests/golden/images/RetroCyber_01_idle.png` .. `04_drift_braking.png` and `RetroCyber_hood_01_idle.png` .. `04_drift_braking.png`) — authentic period VFD hardware cavity, phosphor emission, scanlines, filament wires.
 2. **Its own reference packet**: `RESEARCH.md` and Drive `<snake_name>/references/` (`G:\My Drive\FH6 WheelDash v2 - 4K Masters\<snake_name>\references\SOURCES.md` and every reference photo beside it).
 3. **Reuse inventory (`kit-and-prebuild-reuse-gate`)**: `crates/fh6-kit` shaders/modules, `assets/clusters/<snake_name>/prebuild/manifest.json`, `tools/asset-forge/src/hero/`, and `crates/fh6-clusters/src/common/` (plus `housing.rs` and `review.rs`).
+4. **For rendered hardware, the film stills**: `D:\FH6\shared\references\film-bar_2026-12-21\` (`README.md` there says what to look at) are the realism bar, taken from TJX's Tourbillon film. Load `film-grade-hardware` with `blender-hero-assets` before any plate; it says how to reach that bar.
 
 ---
 
@@ -71,7 +72,7 @@ Every failure mode below was hit in real FH6 WheelDash builds and is enforced as
    - Verify edge state transitions: OSD close never replays a gear shift, shift lights stay dark over a newly shifted gear, and double-digit gear `10` fits its window without clipping (`DGM14`).
    - For fluid/generative dashes, require maths/optics pre-flight charts in `RESEARCH.md` (per-car zoom across 4-cyl/V8/V12/EV, emitter aliasing, slope-law + GPU budget) before coding, and post visual progress updates every 20–30 minutes even during research (`DGM15`).
 5. **Lavapipe-Golden Discipline (Verification Gate — `DGM13` & `CLUSTER_PROMPT.md` Step 7):**
-   - Goldens (`tests/golden/images/*.png`) are written and checked on lavapipe (Mesa's software Vulkan driver) in WSL on the PC only (`docs/goldens.md`; TJX, 2026-11-29: "Cloud lavapipe only", and 2026-11-30, choosing "WSL lavapipe here" when no cloud session could start). Card goldens are no longer the reference: never write or overwrite a golden with a Windows RTX card (DX12) render, which differs from lavapipe by `0.5–0.8%` on near-black steps. On the card `golden_images` renders without comparing and refuses `FH6_UPDATE_GOLDEN` (unless `FH6_GOLDEN_STRICT=1`).
+   - Goldens (`tests/golden/images/*.png`) are written and checked on lavapipe (Mesa's software Vulkan driver) only, on GitHub or in WSL on the PC, which draw the same bytes (`docs/goldens.md`). Card goldens are no longer the reference: never write or overwrite a golden with a Windows RTX card (DX12) render, which differs from lavapipe by `0.5–0.8%` on near-black steps. On the card `golden_images` renders without comparing and refuses `FH6_UPDATE_GOLDEN` (unless `FH6_GOLDEN_STRICT=1`).
    - Always delete `tests/golden/images/*.actual.png` before staging commits.
 
 ---

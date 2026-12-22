@@ -1,84 +1,83 @@
-# SimPitWall: skills, tools and reuse
+# SimPitWall: skills, Blender plan and motion plan
 
-Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU, cloud and build lock rules (section 5); the phase table is [phase 7 SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step | Load | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md) | Freeze expectations: the Motorsport line (exact data, strict grid, real shift-light behaviour, nothing decorative), the 35% cap on rank 4 |
-| 1. R&D | web search, the built-in browser | Measure the i2 dark scheme from `D:\FH6\dashes\sim_pit_wall\references\ref_01` to `ref_05` (plot colour, grid colour and weight, channel palette, UI font, tabular figures); watch the HP Academy g-g videos; compare ATLAS and Pi Toolbox screenshots (RESEARCH.md §9 item 10) |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1 to KPR5) | Inventory the four kit items, `blue_noise_128.png`, the fonts, `common::gball`, `common::race`, `common::shift` |
-| 2. Penpot | Penpot MCP through a local copy (`gpu-lock take --lane penpot`), `driver-glance-and-motion-audit` | Board the strict grid: gear, speed, LED row, rev bar over the curve, g-g diagram, channel table; the envelope growth and the landing marker; the empty-curve first pull |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | Etched anti-glare cover glass macro, 4096² seamless (LIBRARY GAP), raw-material prompt |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | The anodised frame-edge strip at three light azimuths (LIBRARY GAP); the LED carrier from `carbon_twill_carrier`; lit LEDs at the swing keys if they must swing |
-| 5. First build and direction check | `fh6-visual-review` (DC lines, `cold-reviewer`), `automotive-hardware-parity` (AHP1 to AHP7, AHP11), `optical-oled-physics-audit` (OOP1 to OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Real-versus-render against `ref_01` and `ref_05`; the Motorsport sibling sheet |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | Fixed arrays for the envelope `[f32; 24]`, the curve `[f32; 48]`, the trail and the lap delta `[f32; 1024]`; growth gates |
-| 7. Verify | `rust-testing`, `gpu-lock` | The §4 tests; hostile telemetry (6 g spikes); goldens on WSL lavapipe |
-| 8. Product page | `preview-export` | `mockups/SimPitWall/index.html` |
-| 9. Handover | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | Departures: acceleration (not felt force) on the g-g, band width, tyre circles and Δ BEST gated by check C |
-| 10. Closing review | the four quality-bar skills, `design:design-critique`, `design:accessibility-review`, `rust-review` with `rust-skills`, `requesting-code-review`, the six-lead panel and `review-panel-checker` | Panel hat 3B |
+| Learning logic | `rust-best-practices`, `instrument-motion` section 6 | Each part in a file with no `Painter`, with tests. Six files are written; TASK.md item 1 says what they still lack |
+| Board r5b, full and compact | `fh6-hmi-design-rules`, `automotive-hardware-parity`, `penpot` MCP on one writer | R0 passed on 2026-12-22. One sheet is left: the open questions of TASK.md at 1:1, r5b beside the change and `ref_14` |
+| Stone | `comfyui-hero-textures` | One picture of lapped black diabase, `GRANITE` in the recipe: satin, not polished, crystals 1 to 2 px on screen. The beds are cut from the inside of its 4096 px, so it needs no seamless edge. Two SDXL etches failed here before (seam cross, dot grid, cracks): look at 4x and at 8 times the gain |
+| Plates round 4 | `film-grade-hardware`, `blender-hero-assets` | The table below. Compare at 1:1 with `03-black-titanium-G04621.png`: a thin line of light on the top edge, one soft pool, the rest nearly black |
+| Visual code | `rust-best-practices`, `instrument-motion` | After the plates pass, never before |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | A limiter hold of 21 frames or more with the pen in the picture |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel | Benchmark crops: refs 05, 10, 12 and 14 |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `common::gball` (GBall: rings at 0.5, 1.0, 1.5 g) as the base of the g-g diagram, with this dash's 24-sector envelope, trail and engineer's axis convention added.
-- `common::race` (alarm lamps and data tiles) for the channel table's tiles and alignment; `common::shift` for the 14 LEDs and their strobe; `common::hero_gear`; `common::speed`; `common::tach` (`bar`) for the rev bar; `common::label` for labels, `MAX` tags and LogoZone.
-- `fh6_kit::shape` (polylines of at most 8 segments for the curve and envelope), `fh6_kit::Hysteresis`, `fh6_kit::stack_str` for allocation-free figures; `Signals` (`g_lat`, `g_long`, `shift_rpm`, `unit`, `power_unit`).
-- `assets/glass/blue_noise_128.png` ([file](../../../../../assets/glass/blue_noise_128.png)) to dither the trail fade.
-- `housing.rs`, `review.rs`.
-- Kit lacks (RESEARCH.md §8, LIBRARY GAP lines): the anodised frame-edge profile strip; a bespoke ComfyUI anti-glare cover-glass texture; lit LEDs at the swing keys (only if needed).
+The recipe `tools/asset-forge/src/recipes/sim_pit_wall.rs` on the branch was rewritten for board r5b on 2026-12-22 (`4e383a16`): both layouts, the moving parts as sprites, keys at -135, -160 and -110 degrees. Nothing of it is rendered yet. The plates of round 3 (`9ce54c96`), made for r4, passed, and at 1:1 they read as two black rectangles with a grey outline. Every row below is for r5b, from the bed up, with the sizes of its generator; "vector" is what the board shows. The rulings are Lead · Design's of 2026-12-22.
 
-## Assets
+The plate stays blank where the kit prints: the rpm scale ends at each car's own limit, the g scale steps to 3 g, and the rail's title follows the player's unit.
 
-- Pre-build kit ([manifest.json](../../../../../assets/clusters/sim_pit_wall/prebuild/manifest.json), [PREBUILD.md](../../../../../program/phases/07-cluster-factory/PREBUILD.md)): `carbon_twill_carrier` (Blender tile, the LED carrier), `shift_led_32_off` and `_on` (40 px caps, the same design as `SimInputTrace`'s), `antiglare_matte_grain` (computed micro-grain, luminance modulation of 4% at most).
-- Recipe: [sim_pit_wall.rs](../../../../../tools/asset-forge/src/recipes/sim_pit_wall.rs), registered and empty.
-- Commands (each through `gpu-lock run --lane cloud`):
-  - `cargo run --release -p asset-forge -- --lane cloud --masters sim_pit_wall build --set sim_pit_wall`
-  - `cargo run --release -p asset-forge -- --lane cloud prebuild sim_pit_wall`
-- Brief's Phase 6 line: Blender for the LED row in a machined carrier and thin anodised frame edges with three light azimuths; ComfyUI for the anti-glare matrix and a carbon surface for the carrier; MSDF atlases for Saira Condensed 600 and 800, Chakra Petch 500 and Titillium Web 600; a procedural fallback for every part.
-- Masters go to `D:\FH6\dashes\sim_pit_wall\masters\`; the Drive folder is the fallback.
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Beds of both plots | black granite (diabase), lapped satin, on a rim 12 px wide | light falls off from the edge: rim p50 0.02 to 0.05, specks at most 0.20; inside the plots p99 at most 0.002 | ComfyUI stone | vector (rim 0.022, 0.0003 under the data) | stone on the rim, black under the data |
+| Light pipe | smoked diffuser in a milled channel with a polished land | lit: a bright core that falls off, with 5 px of spill on the channel's lips | none | vector | a pipe in a groove, not a strip |
+| End cheeks | brushed black titanium, grain upright; each screw in a dark seat | polished lip; the left cheek's inner edge stays plain, so that two power ticks fit there | none | vector | the grain turns where a cheek meets the beam |
+| Lower rail, 28 px tall | straight-brushed titanium, bare face p50 at most 0.045, with a black window let into its right half | the grain breaks the light up along the rail | none | vector (face p50 0.038) | the widest metal of the dash, brushed along its length |
+| Top beam | brushed black titanium, grain along the beam (07:09 UTC, not bead-blasted as the r5 draft said) | polished rolled lip; its light is a pool that fades, never one line from end to end | none | vector | metal with a face, not an outline |
+| Ruler in the beam | matte black scale tape, baked blank; the kit draws the numerals at cap 31 and the ticks (11, 8 and 5 px on r5b) | the tape sits lower than the lip | none | vector | the tenths can be counted; print 2.5:1 at the glance |
+| g-g rulers, and the clamp bar of the report | as the beam, their tapes blank too; spun screws on the bar | as the beam | none | vector | no frame round the rows |
+| Rev arm, two rods | polished steel, ending on the channel's upper lip; a top shoe with an index that touches the ticks, a bottom shoe on that lip | one thin streak on each rod | none | vector | the limiter piece stays one block |
+| g-g arm | one steel rod of 4 px, 16 px beside the tip; its bracket holds the index over the tip | as the rods | none | vector | the braking trail stays visible |
+| Pen carriages | beaded aluminium, spun bronze bush, clear tip | bright upper edge; a black bed shows no shadow, so the height shows where the carriage covers its rod | none | vector | a small part with thickness |
 
-## Penpot
+- Values from `film-grade-hardware` section 3: black titanium [.085, .086, .096] at .36, here with `mat::brushed`; its lips `mat::polished` [.24, .24, .265] at .15; carriages `mat::machined_alu`; rods `mat::polished(metal::STEEL)`. The library has no bronze: measure it on a photo and log it.
+- Rails, cheeks and the channel are `Part::mesh` with one material per band. A rod that lies in the picture is `Part::extrude` with a bevel of half its width, because `Part::lathe` turns round the view axis; bush and screws are `Part::lathe`.
+- Two parts that touch never share both finish and grain direction. Keep each metal's real colour and lower the exposure instead of darkening the material.
+- One run holds the full and the compact layout, the three keys and every sprite (arm, rod, shoes, carriages), at double size (`Frame::envelope(..).scaled(2.0)`, then `img::box_down`). Asset check and stage 4 then see one request.
+- The round 3 plate has one pixel at 0.362 in the -160 key: the next plate rolls it off to 0.35 or less with a knee (`img::cap_highlights`, commit `2e3b1a14`, not on `main`).
 
-- Page `07 · SimPitWall` in the master file; see [PENPOT.md](../../../../../docs/design/PENPOT.md).
-- Page and board IDs: not recorded. Write them into [README.md](README.md) and `HANDOVER.md` when made.
-- Export the boards to `D:\FH6\dashes\sim_pit_wall\boards\`.
+## Motion plan
 
-## Review commands
+Values are from `RESEARCH.md`, board r4 and Lead · Design's r5 answer unless the row names another source. "Written" means a type with its tests on the dash's branch (`3c6c97df`, 2026-12-22).
 
-Every cargo command goes through the build lane, for example `"$USERPROFILE/Documents/Dash_Tools/bin/gpu-lock.exe" run --lane build --thread "Build SimPitWall dash" --job "dash gates" -- cargo test -p fh6-clusters --test dash_gates`. A command that renders builds first under the build lane, then runs under `gpu.lock`.
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Rev light, arm, index, hairline and pen in x | `rpm` | one value for all, raw, no spring (RL2, RL8); on the limiter it rests on the peak of the bounce. A real X axis covers 45 px a frame on this ruler (HP 7045A: 76 cm/s on 38 cm) and the review upshift (8,600 to 6,420 rpm in two frames) asks about 170: a deliberate departure, because the reading comes first | light in the pipe; arm sprite | written, but the arm has a spring of its own: give it the light's value |
+| Power pen on the arm | `power_watts` | a recorder's servo: 3 full scales a second, dead stop, no ease, no overshoot (HP 7045A, 76 cm/s on 25 cm; link in AGENTS.md). Held on the limiter, as a recorder's servo mute does. At no power it parks above the pipe | carriage sprite | written as an exponential of 0.06 s: replace it; its hold of 0.6 s stays |
+| Power curve | `rpm`, `power_watts` at full throttle | bands of max(250, max rpm / 48); learns at throttle 0.95 or more, gear 1 or more, over 3 m/s, from 0.15 s after a gear change; no line and no area where no band is known | kit line, 6 px on r5b (8 asked) | written, without the clutch limit of 0.1 that `RESEARCH.md` section 4 asks for |
+| Raised bands | the pull that raised them | `accent`, steady for 1.5 s, out in 0.15 s, as the grown edge of the g-g (asked, see TASK.md) | kit line on the curve | not built |
+| g-g pen, arm | `g_lat`, `g_long` | the 60 ms smoothing that `Signals` already has; no spring on top | rod and carriage sprites | written; on the limiter it adds 0.25 s fore and aft |
+| Trail and scatter | the same, coloured by speed | 32 points over 500 ms; 256 points at 64 Hz, 4 s | kit marks | written |
+| Limit outline | the best g per sector | 24 sectors of 15 degrees; grows after 3 samples in a row, ignores more than 3.5 g, waits 0.5 s after a crash | kit line 1.5 px; the new edge 3 px for 1.5 s with its tag | written |
+| Landing mark | an upshift | placed when the revs land, held 1.5 s, out in 0.15 s; the tag gives the power left and the power found (asked, see TASK.md) | kit mark and text | written; `Landing` keeps `left_rpm`, so the power left is one more lookup |
+| Shift cursors | `rpm` at or over `shift_rpm` | on and off on the exact frame | two 8 px lines | not built |
+| Limiter piece | `on_limiter`, also for a car with `no_shift_cue` (RL17, answered 2026-12-22) | `Strobe::LIMITER` on a `StrobeClock`: 10 Hz, half on, lit on its first frame; reduced flash is a 2 Hz breath. Pipe and curve read `sig.limiter_held`, which the kit keeps for 0.5 s after the last limiter frame and ends at once on an upshift (RL13) | kit rectangle, 39 x 27 px with its spill | written (`3c6c97df`) |
+| Gear, LIVE and MAX figures, rpm flag | `gear`; the seven channels; `rpm` | `HeroGear` with its 2 Hz pulse on the limiter; `Hysteresis` on the raw value; a new maximum shows on its frame. The rail's peak and POWER MAX come from one source, and the rpm flag changes side with hysteresis (orch-motorsport, 07:46 UTC) | text | figures written |
+| Light on the metal | `g_lat` | `VirtualLight`: up to 25 degrees at 1.5 g, 0.150 s | cross-fade of the three plates | plates of r5 to come |
 
-| Command | Lock |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster SimPitWall` (cockpit) | build lane, then `gpu.lock` |
-| `cargo test -p fh6-clusters sim_pit_wall` | build lane, then `gpu.lock` for the golden render |
-| `FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters --test golden_images sim_pit_wall` in WSL with lavapipe ([goldens.md](../../../../../docs/goldens.md)) | build lane |
-| `cargo test -p fh6-clusters --test dash_gates` (hostile telemetry, warm-frame allocation) | build lane only |
-| `cargo run --release -p visual-review -- glance mockups/SimPitWall/02_mid_cruise_cockpit.png --anchor cockpit --zone gear:-110,-180,220,240` (gear cap 200 at (0, −60); add speed and table zones from the board's `Geom`) | build lane |
-| `cargo run --release -p visual-review -- sheet D:/FH6/dashes/sim_pit_wall/references/ref_05_i2_rfactor_2_workspace.jpg mockups/SimPitWall/02_mid_cruise.png@cockpit --labels "real\|render" --out mockups/SimPitWall/review/real_vs_render.png` | build lane |
-| `cargo run --release -p visual-review -- flash mockups/SimPitWall/sequence --frames 30-41` (only the LED row) | build lane |
-| `cargo run --release -p visual-review -- static mockups/SimPitWall/01_idle.png mockups/SimPitWall/02_mid_cruise.png mockups/SimPitWall/03_redline_strobe.png mockups/SimPitWall/04_drift_braking.png mockups/SimPitWall/sequence` (grid, rings and labels under 0.20) | build lane |
-| `cargo run --release -p visual-review -- probe mockups/SimPitWall/02_mid_cruise.png --anchor cockpit` with the table's region from the board (rank 4 under 35%) | build lane |
-| `cargo run --release -p visual-review -- cvd mockups/SimPitWall/04_drift_braking.png` (growth shown by line weight and tag, not colour alone) | build lane |
-| Live bench: `mock-udp --scenario bmw_m4_cs` with `FH6_WheelDash -- --demo --cluster SimPitWall --stats --bench-seconds 60 --bench-out mockups/SimPitWall/live_bench.md`, and once with `--scenario parked` | build lane, then `gpu.lock`; tell TJX first |
+## Reuse
 
-Worked forms of every `visual-review` command: [commands.md](../../../../../.claude/skills/fh6-visual-review/references/commands.md).
+- `common::HeroGear`, `common::speed::TabularSpeed`, `common::VirtualLight`, `StrobeClock`, `Hysteresis`, `common::race::draw_fixed` for the figures with decimals, `common::label` for the logo or name.
+- `Signals::clutch` (0 to 1), not the raw clutch byte. `Signals` has no power or boost: take `power_watts` and `boost_psi` from the packet and check them for finite values.
+- The dotted grid is about 1,650 dots, so do not draw it dot by dot. Try one tile 4 px long with `ImagePaint`'s `repeat`, one draw per line.
+- Not `common::gball::GBall`: it plots the felt force. `PathRibbon` holds a fixed path of 129 points, so check it before you use it for the curve.
 
-## Who to ask, and the asset gate (2026-12-09)
+## Commands
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
+Run each through its lane (shared rules).
 
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+```
+cargo test -p fh6-clusters sim_pit_wall
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters sim_pit_wall build --set sim_pit_wall
+cargo run --release -p preview-export -- --cluster SimPitWall --out D:\FH6\dashes\sim_pit_wall\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\SimPitWall\held_sequence --frames 45-71
+```
 
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+## Gaps
+
+- No shared part for a lipped, milled rail. SimInputTrace's recipe (on its branch, PR 186) has `moulding`, `cap_part` and `smoked` for one: ask that chat before you write a second.
+- No shared mover with a constant speed: `Smoothed` is an exponential and `Spring` a spring. Write the pen's servo in this folder, with its tests, and name it in `HANDOVER.md`.

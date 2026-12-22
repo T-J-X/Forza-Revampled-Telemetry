@@ -99,8 +99,8 @@ use fh6_kit::cluster::Setup;
 use fh6_kit::logo::LogoStyle;
 use fh6_kit::{
     vec2, Align, Bloom, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient, Hysteresis,
-    LayerOptions, Layout, Logo, LogoZone, Painter, Palette, PowerUnit, Rect, Shape, Signals, SpeedUnit, Strobe, Stroke,
-    TextStyle, Tokens, Tween, VAlign, Vec2, View, LIMITER_OUT_PCT,
+    LayerOptions, Layout, LimiterStyle, Logo, LogoZone, Painter, Palette, PowerUnit, Rect, Shape, Signals, SpeedUnit,
+    Strobe, Stroke, TextStyle, Tokens, Tween, VAlign, Vec2, View, LIMITER_OUT_PCT,
 };
 use hardware::Sprites;
 use race::{FuelUse, LapTracker, Tyres};
@@ -770,7 +770,8 @@ impl TopLeds {
     }
 
     /// Feeds the rpm. A car that sends no limiter or shift point leaves the strip dark.
-    fn update(&mut self, sig: &Signals, pal: &Palette, dt: f32, calm: bool, snap: bool) {
+    fn update(&mut self, sig: &Signals, pal: &Palette, dt: f32, style: impl Into<LimiterStyle>, snap: bool) {
+        let style = style.into();
         if snap {
             // A snapped frame starts from the car's state: no latch or strobe phase carries over.
             self.over = false;
@@ -779,8 +780,8 @@ impl TopLeds {
         }
         let known = limiter_known(sig);
         // The limiter implies the shift (RL6); with no gear to shift to (RL17) only the limiter
-        // lights the strip.
-        let limiter = known && sig.on_limiter;
+        // lights the strip. The breath and the steady light run through a bounce off it.
+        let limiter = known && sig.limiter_light_on(style);
         let cue = !sig.no_shift_cue;
         let rpm = sig.rpm.max(0.0);
         let frac = if known && cue { sig.shift_fraction.max(0.0) } else { 0.0 };
@@ -789,7 +790,8 @@ impl TopLeds {
         } else {
             frac >= 1.0
         };
-        let over = limiter || (known && cue && crossed);
+        // Between two bounces off the limiter the strip keeps its steady shift look.
+        let over = limiter || (known && cue && (crossed || sig.shift_look_holds()));
         self.strobe_t = if limiter && self.limiter {
             self.strobe_t + dt
         } else {
@@ -817,15 +819,15 @@ impl TopLeds {
             (self.level - dt.max(0.0) / RELEASE_S).max(target)
         };
         self.releasing = self.level > target;
-        if calm {
-            // A breath from the peak: full on the frame the limiter is reached.
-            self.strobe_on = true;
-            let dip = 0.5 - 0.5 * (self.strobe_t * TAU * BREATH_HZ).cos();
-            self.breath = 1.0 - BREATH_DEPTH * dip;
-        } else {
-            self.strobe_on = Strobe::LIMITER.on(self.strobe_t);
-            self.breath = 1.0;
-        }
+        (self.strobe_on, self.breath) = match style {
+            LimiterStyle::Strobe => (Strobe::LIMITER.on(self.strobe_t), 1.0),
+            LimiterStyle::Breath => {
+                // A breath from the peak: full on the frame the limiter is reached.
+                let dip = 0.5 - 0.5 * (self.strobe_t * TAU * BREATH_HZ).cos();
+                (true, 1.0 - BREATH_DEPTH * dip)
+            }
+            LimiterStyle::Steady => (true, 1.0),
+        };
     }
 
     /// The colour of LED `i` (0 at the left), or `None` when it is dark or strobed off. LED `i`
@@ -1049,9 +1051,9 @@ impl Rev {
         }
     }
 
-    fn update(&mut self, sig: &Signals, pal: &Palette, dt: f32, calm: bool, snap: bool) {
+    fn update(&mut self, sig: &Signals, pal: &Palette, dt: f32, style: LimiterStyle, snap: bool) {
         let was_over = self.leds.over;
-        self.leds.update(sig, pal, dt, calm, snap);
+        self.leds.update(sig, pal, dt, style, snap);
         let over = self.leds.over;
         self.arc.update(over, over && !was_over, dt, snap);
         let rpm = sig.rpm.max(0.0);
@@ -1340,9 +1342,11 @@ impl Cluster for BoschDdu {
             self.flare = Tween::new(FLARE_S);
         } else {
             let changed = sig.gear != self.gear.gear();
-            // The gear counts its own time on the limiter: a 2 Hz pulse after 0.5 s there (S4).
+            // The gear counts its own time on the limiter: a 2 Hz pulse after 0.5 s there (S4),
+            // none in the steady limiter style.
+            let on_limiter = limiter_known(&sig) && sig.on_limiter;
             self.gear
-                .update_on_limiter(sig.gear, limiter_known(&sig) && sig.on_limiter, dt);
+                .update_on_limiter_styled(sig.gear, on_limiter, input.limiter_style, dt);
             if changed && !self.calm {
                 self.flare.restart();
             }
@@ -1352,7 +1356,7 @@ impl Cluster for BoschDdu {
         // Shift lights, the rev band's colour and the rpm digits (over the shift point and on a
         // limiter bounce they and the band show the peak of the last 0.3 s, so a bounce never
         // moves them), then the side columns.
-        self.rev.update(&sig, &self.palette, dt, self.calm, snap);
+        self.rev.update(&sig, &self.palette, dt, input.limiter_style, snap);
         if snap {
             self.slip_lit = 0;
             self.brake_lit = 0;
@@ -3055,7 +3059,13 @@ mod tests {
                 for frame in 0..480 {
                     let phase = (frame % period) as f32 / period as f32;
                     let rpm = top(frame / period) - depth * phase;
-                    rev.update(&signals_at(rpm, 9000.0, shift_rpm), &pal, dt, false, frame == 0);
+                    rev.update(
+                        &signals_at(rpm, 9000.0, shift_rpm),
+                        &pal,
+                        dt,
+                        LimiterStyle::Strobe,
+                        frame == 0,
+                    );
                     dropped_out |= !rev.leds.over;
                     shown.push(rev.digits.shown);
                     band.push(rev.digits.held);
@@ -3081,21 +3091,63 @@ mod tests {
         // An upshift's drop releases the digits on its first frame, and an old peak never comes
         // back as the rpm climbs again.
         let mut rev = Rev::new();
-        rev.update(&signals_at(9000.0, 9000.0, 9000.0), &pal, dt, false, true);
-        rev.update(&signals_at(9000.0, 9000.0, 9000.0), &pal, dt, false, false);
+        rev.update(
+            &signals_at(9000.0, 9000.0, 9000.0),
+            &pal,
+            dt,
+            LimiterStyle::Strobe,
+            true,
+        );
+        rev.update(
+            &signals_at(9000.0, 9000.0, 9000.0),
+            &pal,
+            dt,
+            LimiterStyle::Strobe,
+            false,
+        );
         assert_eq!(rev.digits.shown, 9000);
-        rev.update(&signals_at(6500.0, 9000.0, 9000.0), &pal, dt, false, false);
+        rev.update(
+            &signals_at(6500.0, 9000.0, 9000.0),
+            &pal,
+            dt,
+            LimiterStyle::Strobe,
+            false,
+        );
         assert_eq!(rev.digits.shown, 6500, "an upshift shows the new rpm at once");
-        rev.update(&signals_at(8600.0, 9000.0, 9000.0), &pal, dt, false, false);
+        rev.update(
+            &signals_at(8600.0, 9000.0, 9000.0),
+            &pal,
+            dt,
+            LimiterStyle::Strobe,
+            false,
+        );
         assert_eq!(
             rev.digits.shown, 8600,
             "released until the shift point is reached again"
         );
         // A climb that has not reached the shift point is never held.
         let mut rev = Rev::new();
-        rev.update(&signals_at(8000.0, 9000.0, 8730.0), &pal, dt, false, true);
-        rev.update(&signals_at(8600.0, 9000.0, 8730.0), &pal, dt, false, false);
-        rev.update(&signals_at(8400.0, 9000.0, 8730.0), &pal, dt, false, false);
+        rev.update(
+            &signals_at(8000.0, 9000.0, 8730.0),
+            &pal,
+            dt,
+            LimiterStyle::Strobe,
+            true,
+        );
+        rev.update(
+            &signals_at(8600.0, 9000.0, 8730.0),
+            &pal,
+            dt,
+            LimiterStyle::Strobe,
+            false,
+        );
+        rev.update(
+            &signals_at(8400.0, 9000.0, 8730.0),
+            &pal,
+            dt,
+            LimiterStyle::Strobe,
+            false,
+        );
         assert_eq!(rev.digits.shown, 8400);
     }
 
@@ -3434,5 +3486,15 @@ mod tests {
             5.0 * fonts.tabular_cell(&rpm) <= 2.0 * inner - 8.0,
             "five rpm cells in the disc"
         );
+    }
+
+    #[test]
+    fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
+        let lights = |dash: &BoschDdu, pal: &Palette| -> Vec<Option<Color>> {
+            (0..TOP_LEDS).map(|i| dash.rev.leds.color_of(i, pal)).collect()
+        };
+        let theme = fh6_core::ClusterTheme::BoschDdu;
+        crate::no_gpu::assert_follows_the_limiter_style(theme, BoschDdu::new, lights);
+        crate::no_gpu::assert_holds_through_a_bounce(theme, BoschDdu::new, lights);
     }
 }

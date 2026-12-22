@@ -18,12 +18,16 @@
 //! - [`lens`]: lenses, lamp caps and stones, unlit and as a light layer.
 //! - [`part`]: bezels, faces, rings, crystals, domes, housings, needles, stitches.
 //! - [`bpy`]: the Blender side, a Rust string constant.
+//! - [`ship`]: a render's light keys to runtime files, finished and measured; [`gate`]: the
+//!   limits Tools · Asset check reads, also as `asset-forge gate <png>...`.
 //! - [`sdxl`] and [`texture`]: ComfyUI graphs (txt2img, refiner, ControlNet, seamless, detail
 //!   pass) and the per-material prompt cookbook.
+//! - [`tile`]: joining a texture's wrap, and the test a tile passes before it is filed.
 pub mod bpy;
 pub mod demo;
 pub mod edge;
 pub mod frame;
+pub mod gate;
 pub mod geom;
 pub mod hand;
 pub mod lens;
@@ -32,8 +36,10 @@ pub mod part;
 pub mod rig;
 pub mod scrim;
 pub mod sdxl;
+pub mod ship;
 pub mod smoke;
 pub mod texture;
+pub mod tile;
 
 use crate::error::{io_err, Result};
 use crate::img::{self, Img};

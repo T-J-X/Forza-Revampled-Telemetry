@@ -416,6 +416,41 @@ impl Outline {
         }
     }
 
+    /// Px to the border as the whole outline makes itself felt at `(x, y)`: the distance to a lone
+    /// straight side, and less near a corner or between two sides. Smooth on either side of the
+    /// border, where the distance to the nearest side has a crease half way between two sides, which
+    /// a polished face shows as a line. (The pull of a side falls off with the fourth power.)
+    #[must_use]
+    pub fn feel(&self, x: f32, y: f32) -> f32 {
+        let mut pull = 0.0_f64;
+        for (k, a) in self.points.iter().enumerate() {
+            let b = self.points[(k + 1) % self.points.len()];
+            let [ax, ay, bx, by] = [a[0] - x, a[1] - y, b[0] - x, b[1] - y].map(f64::from);
+            let (dx, dy) = (bx - ax, by - ay);
+            // Not hypot: that call alone made a cockpit plate take seconds.
+            let len = (dx * dx + dy * dy).sqrt();
+            if len < 1e-9 {
+                continue;
+            }
+            let mid = (0.5 * (ax + bx)).powi(2) + (0.5 * (ay + by)).powi(2);
+            if len * len < 0.01 * mid {
+                pull += len / (mid * mid);
+                continue;
+            }
+            // The integral of ds / (h^2 + s^2)^2 along the side, h px off its line.
+            let (s0, s1) = ((ax * dx + ay * dy) / len, (bx * dx + by * dy) / len);
+            let h = ((ax * dy - ay * dx) / len).abs();
+            pull += if s0 * s1 > 0.0 && h < 0.02 * s0.abs().min(s1.abs()) {
+                (s0.powi(-3) - s1.powi(-3)).abs() / 3.0
+            } else {
+                let h = h.max(1e-6);
+                let part = |s: f64| s / (2.0 * h * h * (h * h + s * s)) + (s / h).atan() / (2.0 * h.powi(3));
+                part(s1) - part(s0)
+            };
+        }
+        (std::f64::consts::FRAC_PI_2 / pull.max(1e-30)).cbrt() as f32
+    }
+
     /// A rounded rectangle centred on `(cx, cy)`.
     #[must_use]
     pub fn rrect(cx: f32, cy: f32, w: f32, h: f32, r: f32, segs: usize) -> Self {
