@@ -9,10 +9,12 @@
 //! 2026-12-09, after a tool job took the card ahead of a merge render that had waited an hour:
 //! "never let this happen again"). A holder whose process dies frees the lock at once, and every hold has
 //! a time limit, so a crashed or forgotten holder cannot block the others. The same queue also
-//! hands out the Penpot copies and, three at a time, the threads' cargo builds.
+//! hands out the Penpot copies and the threads' cargo builds: two at a time, and a third while
+//! enough RAM is free.
 
 mod clock;
 mod queue;
+mod ram;
 
 use std::fmt;
 use std::io::Write;
@@ -20,7 +22,7 @@ use std::path::PathBuf;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::Duration;
 
-use queue::{Hold, Home, Kind, Lane, Place, Priority, Slot, Tick, View, Wait, Who};
+use queue::{Hold, Home, Kind, Lane, Pause, Place, Priority, Slot, Tick, View, Wait, Who};
 
 const USAGE: &str = "\
 gpu-lock: the queue for the GPU, Penpot and build lock files (SKILLS.md section 5): first come,
@@ -58,9 +60,15 @@ log records the class of every queue, take and release, with the thread and the 
 The local lane is the PC's card (gpu.lock); the cloud lane is the pool of up to five pods with
 two jobs each (gpu-cloud.lock, gpu-cloud-2.lock to gpu-cloud-10.lock); the penpot lane is the ten
 local Penpot MCP copies (penpot-1.lock to penpot-10.lock: slot n is the MCP server penpot-n;
-docs/design/PENPOT.md); the build lane is three cargo builds at a time (build-1.lock to
-build-3.lock), so that the threads' compiles do not run the PC out of memory:
+docs/design/PENPOT.md); the build lane is the cargo builds (build-1.lock to build-3.lock), so
+that the threads' compiles do not run the PC out of memory:
   gpu-lock run --lane build --thread <name> --job <what> -- cargo test -p <crate>
+Two builds run at a time, and a third starts only with 8 GB of RAM free. A normal build starts
+beside another one only with 3 GB free. At most two golden runs go at once (a job that names
+goldens or lavapipe); the next other build in line goes first. So a build slot can be free while
+builds wait; the waiting run says why.
+--wait-minutes gives up after N minutes. The place is kept for 15 minutes: the thread's next run
+or take on the lane, in the same class, comes back to it.
 Without --lane, wait, release and cancel look at the GPU lanes only, and status shows every lane. The files are in %USERPROFILE%\\Documents\\Dash_Tools\\, and the log of every take
 and release is gpu-queue\\log.txt there.
 
@@ -284,7 +292,7 @@ struct Progress {
 }
 
 impl Progress {
-    fn show(&mut self, view: &View, id: &str) {
+    fn show(&mut self, view: &View, id: &str, pause: Option<Pause>) {
         let Some(place) = view.place_of(id) else {
             return;
         };
@@ -296,8 +304,10 @@ impl Progress {
                 Slot::Stale(..) | Slot::Free => None,
             })
             .collect();
+        // The kind of pause, without its number, so that not every reading is a new line.
+        let paused = pause.map(|why| std::mem::discriminant(&why));
         let key = format!(
-            "{place} {}",
+            "{place} {paused:?} {}",
             holders
                 .iter()
                 .map(|(name, lock)| format!("{name}={}", lock.who.thread))
@@ -320,11 +330,14 @@ impl Progress {
             })
             .collect::<Vec<_>>()
             .join("; ");
-        let line = if place == 1 {
+        let mut line = if place == 1 {
             "next in line".to_owned()
         } else {
             format!("{} ahead in line", place - 1)
         };
+        if let Some(why) = pause {
+            line.push_str(&format!("; a slot is free, but {why}"));
+        }
         let separator = if held.is_empty() { "" } else { "; " };
         let class = if view.tickets.iter().any(|t| t.id == id && t.priority == Priority::Merge) {
             " with merge priority"
@@ -342,14 +355,39 @@ impl Progress {
     }
 }
 
+/// Joins `lane`'s line, or comes back to the place kept for the thread when its last run gave up
+/// waiting, and logs it.
+fn join(home: &Home, opts: &Opts, who: Who, kind: Kind, limit: u64) -> Result<Place, Fail> {
+    let (lane, priority) = (opts.lane(), opts.priority());
+    let back = queue::kept_place(home, lane, &who.thread, priority);
+    let again = if back.is_some() { "; back in its old place" } else { "" };
+    let place =
+        Place::join(home, lane, who, kind, priority, back).map_err(|error| Fail::io("joining the queue", &error))?;
+    home.log(
+        lane,
+        "-",
+        "queued",
+        &place.who,
+        &format!(
+            "{}, limit {}; priority {}{again}",
+            kind.name(),
+            clock::span(limit),
+            priority.name()
+        ),
+    );
+    Ok(place)
+}
+
 /// Waits in line for `place`, showing progress. A wait that ends without the lock is an error
 /// with its own exit code.
 fn wait_in_line(home: &Home, place: &mut Place, limit: u64, give_up_at: Option<u64>) -> Result<Hold, Fail> {
     let id = place.id().to_owned();
     let lane = place.lane;
     let mut progress = Progress::default();
-    let waited = queue::wait_turn(home, place, limit, give_up_at, &mut |view| progress.show(view, &id))
-        .map_err(|error| Fail::io("taking the lock", &error))?;
+    let waited = queue::wait_turn(home, place, limit, give_up_at, &mut |view, pause| {
+        progress.show(view, &id, pause);
+    })
+    .map_err(|error| Fail::io("taking the lock", &error))?;
     match waited {
         Wait::Took(hold) => Ok(hold),
         Wait::Asked => {
@@ -360,10 +398,14 @@ fn wait_in_line(home: &Home, place: &mut Place, limit: u64, give_up_at: Option<u
             })
         }
         Wait::GaveUp => {
+            place.keep();
             home.log(lane, "-", "left", &place.who, "gave up waiting (--wait-minutes)");
             Err(Fail {
                 code: EXIT_GAVE_UP,
-                message: "gave up waiting (--wait-minutes); nothing ran".to_owned(),
+                message: format!(
+                    "gave up waiting (--wait-minutes); nothing ran. Start it again within {} and it has its old place in line",
+                    clock::span(queue::KEPT_SECS)
+                ),
             })
         }
     }
@@ -389,15 +431,7 @@ fn run(home: &Home, opts: &Opts) -> Result<i32, Fail> {
         let mut child = spawn(program, args, slot)?;
         return under_own_hold(&mut child, until);
     }
-    let mut place = Place::join(home, lane, who, Kind::Run, opts.priority(), None)
-        .map_err(|error| Fail::io("joining the queue", &error))?;
-    home.log(
-        lane,
-        "-",
-        "queued",
-        &place.who,
-        &format!("run, limit {}; priority {}", clock::span(limit), place.priority.name()),
-    );
+    let mut place = join(home, opts, who, Kind::Run, limit)?;
     let hold = wait_in_line(home, &mut place, limit, opts.give_up_at())?;
     println!(
         "LOCKED {} for \"{}\": {} (limit {}, until {}; released when the command ends)",
@@ -473,15 +507,7 @@ fn take(home: &Home, opts: &Opts) -> Result<i32, Fail> {
         println!("LOCKED {slot} (\"{}\" already holds it)", who.thread);
         return Ok(0);
     }
-    let mut place = Place::join(home, lane, who, Kind::Take, opts.priority(), None)
-        .map_err(|error| Fail::io("joining the queue", &error))?;
-    home.log(
-        lane,
-        "-",
-        "queued",
-        &place.who,
-        &format!("take, limit {}; priority {}", clock::span(limit), place.priority.name()),
-    );
+    let mut place = join(home, opts, who, Kind::Take, limit)?;
     let hold = wait_in_line(home, &mut place, limit, opts.give_up_at())?;
     println!(
         "LOCKED {} for \"{}\": {} (until {}); held until `gpu-lock release --thread \"{}\"`",
@@ -544,10 +570,15 @@ fn wait_for_take(home: &Home, opts: &Opts) -> Result<i32, Fail> {
     let thread = opts.thread()?;
     let lanes = opts.lanes();
     let give_up_at = opts.give_up_at();
+    let late = || give_up_at.is_some_and(|at| clock::now_secs() >= at);
     let started = std::time::Instant::now();
     let mut progress = Progress::default();
     loop {
         let mut in_line = false;
+        let mut near = false;
+        let glances = || lanes.iter().map(|&lane| queue::glance(home, lane)).collect::<Vec<_>>();
+        // Before the look, so that whatever moves during it counts as new.
+        let seen = glances();
         for &lane in &lanes {
             let view = queue::scan(home, lane, None);
             if let Some(slot) = view.held_by_hand_or_take(&thread) {
@@ -560,7 +591,9 @@ fn wait_for_take(home: &Home, opts: &Opts) -> Result<i32, Fail> {
                 .map(|ticket| ticket.id.clone());
             if let Some(id) = waiting {
                 in_line = true;
-                progress.show(&view, &id);
+                near |= view.near(&id);
+                // The take itself follows the free RAM; here it is only said what it waits for.
+                progress.show(&view, &id, view.pause(&id, 0, &mut || None));
             }
         }
         if !in_line && started.elapsed() > WAIT_FOR_TAKE_TO_JOIN {
@@ -571,11 +604,15 @@ fn wait_for_take(home: &Home, opts: &Opts) -> Result<i32, Fail> {
                 ),
             });
         }
-        if give_up_at.is_some_and(|at| clock::now_secs() >= at) {
+        if late() {
             eprintln!("gpu-lock: gave up waiting (--wait-minutes); the take is still in line");
             return Ok(EXIT_GAVE_UP);
         }
-        std::thread::sleep(queue::POLL);
+        if near || !in_line {
+            std::thread::sleep(queue::POLL);
+        } else {
+            queue::rest(|| late() || glances() != seen);
+        }
     }
 }
 
@@ -694,6 +731,8 @@ fn status(home: &Home, opts: &Opts) -> Result<i32, Fail> {
         let waiting: Vec<&queue::Ticket> = view.waiting().collect();
         if waiting.is_empty() {
             println!("  nobody waits for the {} lane", lane.name());
+        } else if lane == Lane::Build && view.open() > 0 {
+            println!("  {}", queue::build_rules());
         }
         for (at, ticket) in waiting.iter().enumerate() {
             println!(
