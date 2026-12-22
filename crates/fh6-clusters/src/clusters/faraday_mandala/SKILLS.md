@@ -62,7 +62,7 @@ Constants from the branch's `mod.rs`, `metal.rs` and `physics.rs`.
 | Gear change | gear | the waves turn into their negative in 0.08 s; the new pattern grows inward from 0.55 of the radius in 0.2 s behind a dark front. The numeral plays the shared entry (`HeroGear`) at 0.7 of its slide and growth, a tenth gear at 0.15, so it stays inside the brim (`entry_share`) | kit | built, v26 |
 | Limiter look and cut | `limiter_held` | band white-hot and metal flat from the first limiter frame until 0.5 s after the last; a new gear ends both at once; no timer in the dash | kit | built, v24 |
 | End strobe | `on_limiter`; as a breath or steady light, `limiter_held` | the band's last 9° on `Strobe::LIMITER` in the driver's `LimiterStyle`: 10 Hz, a 2 Hz breath that never goes dark, or steady | kit | built, v24 |
-| Rpm digits | rpm | hold of 100 rpm, the surface 60; both only rise while the limiter look holds | text | built, v24 |
+| Rpm digits | rpm | a band of 10 rpm in a pull and 100 from the shift point on (the surface 60); under power on the limiter they rest on the peak the arc holds, and a lift, an upshift or the end of the hold lets go on its frame (RL13, the note on rev figures) | text | built, 2026-12-22 |
 | Resume after a gap of 0.09 s | host | every spring starts at its target, nothing replays | | built |
 
 ## Reuse

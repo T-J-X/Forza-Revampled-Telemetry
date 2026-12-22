@@ -687,8 +687,13 @@ impl Road {
         }
     }
 
-    /// One frame at `rpm` in `gear`.
+    /// One frame at `rpm` in `gear` with the throttle open.
     fn step(&mut self, c: &mut FaradayMandala, rpm: f32, gear: u8) {
+        self.pedal(c, rpm, gear, u8::MAX);
+    }
+
+    /// One frame at `rpm` in `gear` with the throttle at `accel` of 255.
+    fn pedal(&mut self, c: &mut FaradayMandala, rpm: f32, gear: u8, accel: u8) {
         let d = &self.drive;
         let packet = FH6TelemetryData {
             is_race_on: 1,
@@ -696,7 +701,7 @@ impl Road {
             engine_idle_rpm: 800.0,
             current_engine_rpm: rpm,
             gear,
-            accel: 255,
+            accel,
             ..FH6TelemetryData::default()
         };
         let ctx = DriveContext {
@@ -728,10 +733,10 @@ impl Road {
     }
 }
 
-/// Everything the drawing reads that revs can move, but the strobe's stretch and the rpm digits, which follow
-/// the packet.
+/// Everything the drawing reads that revs can move, but the strobe's stretch.
 #[derive(Debug, PartialEq)]
 struct Look {
+    rpm: i64,
     arc: TubeLight,
     thin: Option<Color>,
     lit: f32,
@@ -743,6 +748,7 @@ struct Look {
 
 fn look(c: &FaradayMandala) -> Look {
     Look {
+        rpm: c.rpm_shown,
         arc: c.arc_light(),
         thin: c.thin_light(),
         lit: c.lit_sweep(&COCKPIT),
@@ -1231,22 +1237,54 @@ fn the_rpm_digits_keep_up_in_a_pull_and_stand_still_from_the_shift_on() {
         assert_eq!(c.rpm_shown, rpm as i64, "pull at {rpm}");
         rpm += 55.0;
     }
-    // Revs held at the shift point and a small bounce off the limiter (about 50 rpm a frame) leave the
-    // digits still.
-    for (from, to) in [(8470.0, 8530.0), (8690.0, 8640.0)] {
-        for i in 0..30 {
-            d.step(&mut c, &revs(if i % 2 == 0 { from } else { to }), 1.0 / 60.0);
-        }
-        let held = c.rpm_shown;
-        for i in 0..60 {
-            let rpm = if i % 2 == 0 { from } else { to };
-            d.step(&mut c, &revs(rpm), 1.0 / 60.0);
-            assert_eq!(c.rpm_shown, held, "frame {i} of {from} to {to}: the digits moved");
+    // Revs held at the shift point leave the digits still.
+    let wobble = |i: u32| revs(if i.is_multiple_of(2) { 8470.0 } else { 8530.0 });
+    for i in 0..30 {
+        d.step(&mut c, &wobble(i), 1.0 / 60.0);
+    }
+    let held = c.rpm_shown;
+    for i in 0..60 {
+        d.step(&mut c, &wobble(i), 1.0 / 60.0);
+        assert_eq!(c.rpm_shown, held, "frame {i}: the digits moved");
+    }
+}
+
+#[test]
+fn the_rpm_digits_rest_on_the_limiters_peak_and_let_go_on_a_lift() {
+    // RL13, the note on rev figures: under power a bounce would turn the last places over up to 30 times a
+    // second, so the digits rest on the highest rpm the engine reached there, as the arc does.
+    crate::no_gpu::assert_rev_light_stays_through_a_bounce(
+        fh6_core::ClusterTheme::FaradayMandala,
+        FaradayMandala::new,
+        |dash| dash.rpm_shown as f32 / 9000.0,
+    );
+    for hz in [60.0, 120.0] {
+        for drop in [0.03, 0.05, 0.08] {
+            let mut on_limiter = || {
+                let (mut c, mut road) = (bare(), Road::new(LimiterStyle::Strobe, hz));
+                road.step(&mut c, 8690.0, 3);
+                road.bounce(&mut c, 1.0, drop, |i, c| {
+                    assert_eq!(c.rpm_shown, 8690, "{hz} Hz, {drop}, frame {i}");
+                });
+                (c, road)
+            };
+            let low = 8690.0 * (1.0 - drop);
+            let truth = low.round() as i64;
+            // The lift's own frame shows the engine's rpm, though the limiter look still holds.
+            let (mut c, mut road) = on_limiter();
+            road.pedal(&mut c, low, 3, 0);
+            assert!(c.limiter_look(), "{hz} Hz, {drop}: the look ended with the lift");
+            assert_eq!(c.rpm_shown, truth, "{hz} Hz, {drop}: the lift");
+            // So does the frame on which the hold ends with the throttle open.
+            let (mut c, mut road) = on_limiter();
+            for i in 0..hz as usize {
+                road.step(&mut c, low, 3);
+                let want = if c.sig.limiter_held { 8690 } else { truth };
+                assert_eq!(c.rpm_shown, want, "{hz} Hz, {drop}, frame {i} after the bounce");
+            }
+            assert!(!c.sig.limiter_held, "{hz} Hz, {drop}: the hold never ended");
         }
     }
-    // A deep cut is a reading, not a wobble: the digits follow the engine down.
-    d.step(&mut c, &revs(8250.0), 1.0 / 60.0);
-    assert_eq!(c.rpm_shown, 8250);
 }
 
 #[test]

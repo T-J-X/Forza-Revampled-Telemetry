@@ -2247,7 +2247,7 @@ The pictures at 10 and 100% throttle, those in the hood and the `lift` run come 
 - RL2 yes: tests `the_band_turns_on_the_shift_latch_frame`, `the_limiter_implies_the_shift_at_every_osd_shift_point`.
 - RL3 NOT ASSESSED: no lens. The lit band is light behind acrylic, with a hot middle and a glow.
 - RL4 yes: rest (the primary, or the family's pale blue), build-up (the same, held under the shift's light), shift (the family's orange on band, lamp and metal), limiter (a white-hot band over the flat black dish, its end strobing). Pictures 01, 02, h1 and h2.
-- RL5 yes: while the shift is held (held frames 12–41) nothing flashes, and no frame changes more than 0.07% of the picture (`rm45.log`, "held flash 12-41" and "held motion").
+- RL5 yes: while the shift is held (held frames 12–41) nothing flashes, and no frame changes more than 0.07% of the picture (`rm45.log`, "held flash 12-41" and "held motion"). Over two whole seconds at the shift point: test `the_band_is_steady_at_the_shift_point_and_only_its_end_strobes_on_the_limiter` (120 frames).
 - RL6, RL7 yes: tests `the_limiter_implies_the_shift_at_every_osd_shift_point`, `the_shift_holds_until_the_rpm_falls_the_hysteresis_under_the_shift_point`.
 - RL8 yes: every threshold is `shift_rpm`, `limiter_rpm` or a signal of the kit.
 - RL9 yes: lit on the first limiter frame (test `the_band_is_steady_at_the_shift_point_and_only_its_end_strobes_on_the_limiter`).
@@ -2266,7 +2266,7 @@ The pictures at 10 and 100% throttle, those in the hood and the `lift` run come 
 - RL17 yes: test `with_no_shift_cue_the_band_never_takes_the_shift_yet_the_limiter_strobes`; the revs run's top-gear phase.
 - RL18 yes: static p95 0.194 (cap 0.20).
 - RL19 yes: in the colour-blind panels of 02, 03 and h1 the shift and the limiter differ by brightness, by the flat dish and by the end's strobe.
-- RL20 yes: the gear's pulse is the shared one, and the band wraps the gear.
+- RL20 no in this build, found by the panel: the gear's pulse was counted and never drawn (`HeroGear::update`), so the gear carried no sign on the limiter. The band does wrap the gear. Since the film round the thin tube round the gear is the sign: orange at the shift, white on the limiter.
 - RL21 yes: departures 30 to 32 in `RESEARCH.md`, `spec.md` and the family spec.
 - RL22 yes: h1, h2, `held_sequence/`, `revs_motion/` and the two limiter sets.
 

@@ -23,7 +23,7 @@
 //! | Thin tube | ring | (0, 0) | R 94.3..99.1 | rank 1 from the shift: dark glass, lit in the shift colour from the shift point and white on the limiter, always steady |
 //! | Speed | text | right window, the line round x 465 | cap 60 | rank 2: tabular speed (Exo 2 400) and its unit (cap 26) |
 //! | Rev arc | tube | (0, 0) | R 219.9..234.9, 270° from 7:30 clockwise | rank 3, rank 1 from the shift: the lit tube is the rpm, 0 to the car's limiter, in the palette's primary (held under the shift colour's light), the steady shift colour from the shift point, white on the limiter with its end strobing |
-//! | Rpm | text | left window, the line round x −465 | cap 44 | rank 3: the packet's rpm to the unit (`RPM_STEP`, `RPM_HOLD`) and "RPM" (cap 26). A car that revs to 10,000 or more: cap 38, five cells |
+//! | Rpm | text | left window, the line round x −465 | cap 44 | rank 3: the packet's rpm to the unit (`RPM_STEP`, `RPM_HOLD`), under power on the limiter the peak it reached, and "RPM" (cap 26). A car that revs to 10,000 or more: cap 38, five cells |
 //! | Scale | text, marks | figures round R 274, ticks and zones in the track R 244..257.5 | cap 25.6 | rank 5: thousands of rpm, "×1000" before the 0, the amber zone from the first stage to the shift and the red one from there to the limiter |
 //! | Dish | disc | (0, 0) | R 101..199.5 | rank 4: the liquid metal and its standing waves, from the gear's collar to the bezel |
 //! | Response | text | left window, under the rpm | cap 22 | rank 5: the surface's response frequency and the cylinder count, when the count is known |
@@ -245,8 +245,8 @@ const ONSET_OFF: f32 = 0.05;
 fn stands(was: bool, throttle: f32) -> bool {
     throttle > if was { ONSET_OFF } else { ONSET_ON }
 }
-/// The gear change: the sign slips over `FLIP_S` (G1), then the new pattern runs in from the rim over
-/// `REGROW_S` (G2) behind a dark front that clears over `FRONT_W`. The front is shade, not still
+/// The gear change: the sign slips over `FLIP_S` (G1), then the new pattern runs inwards from
+/// `REGROW_FROM` of the metal's radius over `REGROW_S` (G2) behind a dark front that clears over `FRONT_W`. The front is shade, not still
 /// metal: still metal mirrors the lamp.
 const FLIP_S: f32 = 0.08;
 /// 0.2 s, with the front starting at `REGROW_FROM` of the metal's radius (`GearChange::front`),
@@ -313,10 +313,13 @@ const FIVE_DIGITS: i64 = 10_000;
 const LEGEND: &str = "×1000";
 /// The rpm digits follow the packet's rpm and turn over only when it leaves this band round the shown value
 /// (rpm). In a pull the band is narrow, so the digits keep up. From the shift point on it is wider than the
-/// wobble of revs held there (60 rpm) and than a small bounce off the limiter, so the digits stand still
-/// (panel of 2026-12-22: with the wide band everywhere a pull read up to 99 rpm low).
+/// wobble of revs held there (60 rpm), so the digits stand still (panel of 2026-12-22: with the wide band
+/// everywhere a pull read up to 99 rpm low).
 const RPM_STEP: f32 = 10.0;
 const RPM_HOLD: f32 = 100.0;
+/// On the limiter the digits rest on its peak while the throttle is open further than this (RL13, the note on
+/// rev figures): below it the driver has lifted.
+const RPM_REST_THROTTLE: f32 = 0.5;
 /// The response readout's live digits, as a share of the ink (rank 5, but live data).
 const RESPONSE_LEVEL: f32 = 1.0;
 /// The rpm band the surface holds still through (the limiter bounces about 50 rpm a frame), as the
@@ -401,10 +404,11 @@ pub struct FaradayMandala {
     /// so a pull moves it every frame and the limiter's small bounce leaves it still. A deep one
     /// leaves it still too: it takes the kit's `light_rpm`, the peak while the limiter look holds.
     rpm_held: f32,
-    /// The rpm readout: the packet's rpm to the unit through a hysteresis (`RPM_STEP`, `RPM_HOLD`), and
-    /// its value.
+    /// The rpm readout: the packet's rpm to the unit through a hysteresis (`RPM_STEP`, `RPM_HOLD`), its
+    /// value, and whether it rests on the limiter's peak.
     rpm_readout: Hysteresis,
     rpm_shown: i64,
+    rpm_rests: bool,
     /// The car's zoom ([`physics::px_per_mm`]) and the max rpm and cylinder count it was solved
     /// for: it depends only on the car, so it is solved again only when they change.
     zoom: Option<f64>,
@@ -477,6 +481,7 @@ impl FaradayMandala {
             rpm_held: 0.0,
             rpm_readout: Hysteresis::new(0.0, RPM_STEP),
             rpm_shown: 0,
+            rpm_rests: false,
             zoom: None,
             zoom_for: (f32::NAN, 0),
             logo: Logo::default(),
@@ -733,7 +738,7 @@ impl Cluster for FaradayMandala {
 
         // The gear and its change. A new gear starts the flip (G1): every wave slips half a wave,
         // so the old pattern turns into its negative at full height; at the slip's midpoint the new
-        // pattern starts to regrow from the rim (G2). A change while the flip runs lets it run on
+        // pattern starts to regrow inwards (G2, `REGROW_FROM`). A change while the flip runs lets it run on
         // (the shown phase never jumps) and re-arms the regrowth. On a resume the gear snaps and nothing replays.
         if resume {
             self.gear.snap(sig.gear);
@@ -754,13 +759,16 @@ impl Cluster for FaradayMandala {
         } else {
             self.rpm_held.clamp(rpm - REV_BAND * 0.5, rpm + REV_BAND * 0.5)
         };
-        // The digits show the packet's own rpm (`RPM_STEP`, `RPM_HOLD`): on the limiter they follow the engine
-        // down when it drops by more than their band.
-        let shown = if sig.rpm.is_finite() { sig.rpm } else { 0.0 };
-        let hold = if self.at_shift() { RPM_HOLD } else { RPM_STEP };
-        if resume {
+        // The digits show the packet's own rpm (`RPM_STEP`, `RPM_HOLD`). Under power on the limiter they rest on
+        // the peak the arc holds, because a bounce would turn their last places over up to 30 times a second.
+        // A lift, an upshift and the end of the hold let them go on their own frame.
+        let rests = sig.limiter_held && sig.throttle > RPM_REST_THROTTLE;
+        let shown = if rests || !sig.rpm.is_finite() { rpm } else { sig.rpm };
+        let hold = if self.at_shift() && !rests { RPM_HOLD } else { RPM_STEP };
+        if resume || self.rpm_rests && !rests {
             self.rpm_readout = Hysteresis::new(shown, hold);
         }
+        self.rpm_rests = rests;
         self.rpm_readout.threshold = hold;
         self.rpm_shown = self.rpm_readout.update(shown).clamp(0, 99_999);
         let max = sig.max_rpm.max(sig.idle_rpm + 1.0);
@@ -1165,7 +1173,7 @@ impl FaradayMandala {
 /// by half a wave over `FLIP_S`, so the old pattern turns into its negative through its quadrature
 /// and keeps its height the whole way (v16c: scaling the height through 0 left the dish a flat black
 /// mirror on frames 43–44 of the review upshift). At the slip's midpoint the new pattern starts to
-/// regrow from the rim (G2) over `REGROW_S`, so nothing is ever cut. A change while the flip runs
+/// regrow inwards from `REGROW_FROM` of the radius (G2) over `REGROW_S`; the metal outside it stays waved. A change while the flip runs
 /// lets it run on (the shown phase never jumps) and re-arms the regrowth. Under reduced flash the
 /// phase does not slip; the regrowth alone marks the change. A resume (the first frame, or
 /// a frame after a gap) cancels both, so showing the dash again replays nothing; closing the OSD is

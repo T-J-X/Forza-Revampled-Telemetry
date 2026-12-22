@@ -352,7 +352,7 @@ pub fn run(
     // idle state, its light turned down to the config's dim floor by a multiply over the envelope,
     // and no bloom, which no draw can dim. Its GPU time is the parked and dimmed cost.
     if let (Some(idle), Some((view, _))) = (STATES.first(), views(cat).first().copied()) {
-        let layout = Layout::from_config(&cfg, tokens, view, (W, H));
+        let layout = placement::layout(cat.theme, &cfg, tokens, view, (W, H));
         let crop = envelope_crop(&layout, 48.0);
         let ctx = DriveContext {
             config: &cfg,
