@@ -72,7 +72,7 @@ A fifth photo shows a real tube up close: ["Vacuum Fluorescent Digit", Wikimedia
 15. **The panel lights segment by segment from black** when the ignition comes on; VFD segments switch, they do not fade like bulbs (owner videos of the swap; general VFD behaviour).
 
 ### What the first version had wrong
-Until 2026-12-22 this note, the build on `main` and boards R1 to R2.1 took the lime scales for the live bars. So they had yellow-green bars of one height or rising to the right, four per 1,000 rpm, grey printed frames, red numerals, and labels under the rule in a lighter face. The photos of the two cars, where the band is lit, settled it. Board R2.2 corrected the colours and proportions and R2.3 the digits. R2.4 brought the scale figures to a readable size. R2.5 corrected the side gauges: until then the pedals leaned 7° and slip 8°, slip was drawn like the others and not mirrored, and the rule stepped up before it and by less than half as much. Lead · Design passed the first three on 2026-12-22; R2.5 waits for its answer.
+Until 2026-12-22 this note, the build on `main` and boards R1 to R2.1 took the lime scales for the live bars. So they had yellow-green bars of one height or rising to the right, four per 1,000 rpm, grey printed frames, red numerals, and labels under the rule in a lighter face. The photos of the two cars, where the band is lit, settled it. Board R2.2 corrected the colours and proportions and R2.3 the digits. R2.4 brought the scale figures to a readable size. R2.5 corrected the side gauges: until then the pedals leaned 7° and slip 8°, slip was drawn like the others and not mirrored, and the rule stepped up before it and by less than half as much. Lead · Design passed all four on 2026-12-22.
 
 ## How the dash matches each feature
 

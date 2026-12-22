@@ -241,7 +241,7 @@ Branch `claude/revs-adopt-11` (the coordinator, relaying TJX's order: the shippe
 
 ## Rework of issue #102 (2026-12-16 to now)
 
-**Chat / branch:** "Build RetroCyber dash", `claude/rework-retro_cyber`, draft PR #168. **State:** in progress. Board R2.4 has passed and is in the code; R2.5 (the side gauges' lean) and its code wait for Lead · Design's answer. Nothing has been rendered since board R2, so every line below that needs a picture says so. The sign-off board's 36 findings are on [issue #102](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/102).
+**Chat / branch:** "Build RetroCyber dash", `claude/rework-retro_cyber`, draft PR #168. **State:** in progress. Board R2.5 has passed and is in the code, which nothing has compiled or checked yet. Nothing has been rendered since board R2, so every line below that needs a picture says so. The sign-off board's 36 findings are on [issue #102](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/102).
 
 ### What is built now
 - `mod.rs`: the zone tables for both views (`Geom`: `COCKPIT`, `HOOD`), the tach scale (`Scale`: one bar per 100 rpm up to a scale of 12,000, per 200 up to 24,000 and per 250 up to 30,000), the rev states (`RevState`), the five leaning gauges (`Gauge`), the boot, the lens, the cluster and its tests.

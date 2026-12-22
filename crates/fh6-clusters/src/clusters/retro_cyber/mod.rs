@@ -1,7 +1,6 @@
 //! Retro Cyber (`ClusterTheme::RetroCyber`), catalog row 19: the Sci-Fi family's pattern-setter
 //! (VFD dialect), cockpit + hood, build #6; reworked against the design sign-off's 36 findings
-//! (issue #102). Board R2.4 passed Lead · Design's R0 on 2026-12-22; R2.5, the side gauges' lean,
-//! is with them.
+//! (issue #102). Board R2.5 passed Lead · Design's R0 on 2026-12-22.
 //!
 //! A recreation of the **Toyota Supra A70 "Panoramic Digital Meter"** (1986–1993), the full-width
 //! vacuum-fluorescent panel Toyota's catalogue sold with "large VFD tubes in five colours" and a

@@ -15,7 +15,7 @@ The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-f
 | Target | `recreation`: it rebuilds the Toyota Supra A70 "Panoramic Digital Meter" (1986 to 1993) as closely as the sources allow; every departure is listed in `RESEARCH.md` |
 | Views | cockpit and hood |
 | Pattern-setter | yes (★), for the Sci-Fi family's VFD dialect |
-| Status, 2026-12-22 | `main` holds the first build (merged 2026-11-28, PR #9). Its rework (issue #102) is on `claude/rework-retro_cyber`, draft PR #168: board R2.4 passed, R2.5 with Lead · Design, code written for both; see [TASK.md](TASK.md) |
+| Status, 2026-12-22 | `main` holds the first build (merged 2026-11-28, PR #9). Its rework (issue #102) is on `claude/rework-retro_cyber`, draft PR #168: board R2.5 passed, code written, not checked yet; see [TASK.md](TASK.md) |
 
 ## Who leads
 

@@ -6,16 +6,16 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 
 - `main` holds the first build (merged 2026-11-28, PR #9), which the design sign-off board turned down (issue #102, 36 findings).
 - The rework is on `claude/rework-retro_cyber`, draft PR #168, in the build chat "Build RetroCyber dash". `D:\FH6\dashes\retro_cyber\research\notes\PLAN.md` puts the 36 findings under workstreams W1 to W16; posts are logged in `D:\FH6\dashes\retro_cyber\POSTS.md`.
-- Done: the research measured on four photos of the real meter; board R2.4 (Lead · Design, R0 PASS, 2026-12-22); `mod.rs` to that board and, as work in progress, to R2.5, with the print at 0.25 and the kit's limiter light and hold; the recipe with Asset check's three fixes. Findings F4 (scale figures at 18 px) and F19 (left out by ruling: the real lens bends nothing) are settled.
+- Done: the research measured on four photos of the real meter; board R2.5 (Lead · Design, R0 PASS, 2026-12-22 11:19 UTC); `mod.rs` to that board, with the print at 0.25 and the kit's limiter light and hold; the recipe with Asset check's three fixes. Findings F4 (scale figures at 18 px) and F19 (left out by ruling: the real lens bends nothing) are settled.
 - Not done: everything below that needs a render. The plates in the repo are still v2, which Asset check sent back.
 - `main` must first hold the shared limiter style and limiter hold this branch is built on (`D:\FH6\orchestrators\MERGE-ORDER.md`).
 
-## Where to pick up (saved 2026-12-22 11:25 UTC)
+## Where to pick up (saved 2026-12-22, for after the usage reset at 13:00 UTC)
 
-1. Read `D:\FH6\orchestrators\mail\RetroCyber.md`. Lead · Design's answer on board R2.5 comes there (request `reviewers\requests\20261222-1055_RetroCyber_board_r2.5.md`). On a yes: change "waiting" to the yes with its time in `mod.rs`'s header, `RESEARCH.md`, `README.md`, `AGENTS.md`, `spec.md`, `HISTORY.md`, `HANDOVER.md` and here. On a no: revert the commit "RetroCyber, work in progress: board R2.5" and put R2.4's numbers back in the documents.
-2. Look at the GitHub run of the branch's head and fix what is red. The R2.5 code was never compiled on this PC.
-3. Three jobs of this chat stand in line and leave by themselves if they are not ready: the release build and the first pictures (build lane), the plates v3 (the card). Read their output first; do not queue them again.
-4. The coordinator's answer on `preview-export-motion.patch` (mailbox row of 11:12 UTC).
+1. Read `D:\FH6\orchestrators\mail\RetroCyber.md`: the coordinator's answer on `preview-export-motion.patch` comes there (asked 11:12 UTC).
+2. **Before any render or build:** read the three pages a specialist in this instrument has rewritten for this dash after measuring it against the real meter. They are on `main`, or until then in the worktree `project-folder-org-7c7149`, in this same folder. Named as still missing: bars 83 % of the pitch, slants at 17 degrees, no upper left segment in the unlit hundreds cell, cream and ochre unlit cells, the moulding's profile. Check each on the photos. What holds goes on one board (R2.6), with one R0 request that names the two passed calls it changes, before the plates are rendered. The moulding's profile is in the recipe, so the plates v3 wait for it.
+3. Start GitHub's check of the branch's head (`gh-check.sh` asks for one). The code of board R2.5 (`fd5c35e0`) has never been compiled; its run was stopped to leave the seats to the merges.
+4. Nothing of this chat stands in a line. After step 2: one build ticket for `asset-forge` and `preview-export`, one card job for the plates, one "kit render" in the build lane for the pictures.
 
 ## Next steps, in order
 
