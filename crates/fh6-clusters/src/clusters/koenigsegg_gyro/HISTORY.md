@@ -64,3 +64,13 @@ TJX at 20:08 UTC, for every dash: "keep going, make them all look like the blend
 - **The metal is developed darker, not rendered again.** One factor a part (frame 0.50, airbag's ring 0.415, G-meter 0.40, its bar 0.70), the lime face left alone. Highest p95 of still metal 0.195, brightest 0.309. Tools · Asset check passed the light at 20:33 UTC (Check 6).
 - **The picture lies behind glass** (`glass.rs`, board v5e, ordered by the Project Lead at 20:10 UTC): the frame's shadow on the upper and left edge, and one soft window. Its first place, x 148 to 268, belonged to no lamp of the frame: the upper lip is lit at x 60 to 150. It now comes in right beside that light (128 to 246) and slides the way the lip's light does, so the two read as one lamp that breaks at the edge. While the frame leans it stays where it is in the room.
 - **No white line at a cell's end.** The cold reviewer saw one, the first pixel of a cell that had just begun to fill. A cell's light now comes up over its first 1.5 degrees.
+
+### 2026-12-22 · The light runs along the metal
+Between two of the light's three pictures each reflection stood twice: once where it was going, once faintly where it had been. Lead · Design's list asks for each light once (materials L3), and so does TJX's film.
+
+- **Straight sides:** both pictures are moved to one place before they are mixed (`mirrored.rs`). How far the light travels was read off the pictures, strip by strip: 74 px on the flanks, 86 on the outer edges, 145 on the left lip. The crown's edge and the airbag ring turn instead.
+- **The left lip took two goes.** Its light was first moved 85 px, too short: the second picture set in with a step, and the lip's mitred tip kept a bright speck (look 8). With 145 px it runs all the way off, and the tip lights up last (look 9).
+- **What still fades:** the upper lip, the right lip and the G-meter. Their light is too soft to be seen twice.
+- **Two faults found on the way:** a one pixel line where an arrow's tail meets its head, and the screen's line in the ring's shoulder, at 0.51 beside lit cells (now 0.34 of the cell's light).
+
+The direction check says go; its answers and those of the three audits are in [HANDOVER.md](HANDOVER.md). TJX asked at 21:50 UTC what a dash stands on when the car's own display is only dimmed: this one brings its own case and a solid screen, and needs nothing more.

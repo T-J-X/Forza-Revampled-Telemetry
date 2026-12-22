@@ -8,15 +8,17 @@
 - **Every plate has passed** (`frame`, `ring`, `meter`, `pendulum`, the carbon tile): Tools · Asset check 15:13, 16:57, 19:12 and, for the light one stop darker, 20:33 UTC; Lead · Design 17:00, 19:15 and 20:13 UTC. No plate is open. Nothing is rendered again for the darker light: the recipe develops the same renders at 0.50 (frame), 0.415 (ring), 0.40 (G-meter) and 0.70 (its bar).
 - **The first look from the code has its yes** (Orchestrator · Hypercar 20:10 UTC, Lead · Design 20:12 UTC), beside TJX's film too ("yes, as real", 20:06 UTC). Lead · Design wants no further picture before the panel.
 - **Face light** came from this chat and is on `main` since 81325db3.
-- GitHub's check is green on `04356810` (run 51144797091, 2026-12-22). The commits after it carry the box on black glass, whose tests read this dash's goldens: they go up together with the goldens.
-- **GPU time** before the cover glass: p99 0.19 ms in the full layout, 0.18 in the compact one, 0.20 with the frame at its stop (budget 0.5; `D:\FH6\dashes\koenigsegg_gyro\renders\gpu_2026-12-22.txt`). Once more with the glass.
-- Not run yet: goldens, the live bench.
+- **Look 9 (4b10b2d8) is the final picture:** `D:\FH6\dashes\koenigsegg_gyro\renders\look9_2026-12-22\`. The direction check says go; V1 to V26 and the audits are answered in [HANDOVER.md](HANDOVER.md), but for the goldens and the live bench.
+- Pushed: 5014d6ac, with `main` 6acf8631 in it. The heads since 04356810 (green, run 51144797091) carry the box on black glass, whose tests read this dash's goldens: they go green together with them.
+- **GPU time** before the cover glass: p99 0.19 ms full, 0.18 compact, 0.20 with the frame at its stop (budget 0.5; `D:\FH6\dashes\koenigsegg_gyro\renders\gpu_2026-12-22.txt`). The run with glass and running light is in line.
+- **Over the car's own display, only dimmed** (TJX, 21:50 UTC): the dash needs nothing more; its case and screen are solid.
 
 ## Next action
 
-1. The pictures of the last code (`renders\look6_2026-12-22\`), `PRE-CHECK.md`, and the direction check into `HANDOVER.md` against `renders\FREEZE_b5.md`.
-2. The goldens, drawn by GitHub (`gh-check.sh --goldens --pictures <new folder>`, by the Project Lead's order of 19:48 UTC never in WSL); every picture is opened before it goes to `tests/golden/images/`.
-3. The live bench (dash, scaffold, parked), then `R1-READY` to Orchestrator · Hypercar.
+1. The goldens: GitHub's run 51183052569 on 5014d6ac draws them. Lead · TJX desk puts the four pictures into `D:\FH6\dashes\koenigsegg_gyro\renders\goldens_5014d6ac\`. Open each one, copy it to `tests/golden/images/`, run the binnacle tests, commit, push; then a second run has to be green.
+2. The GPU time (`--alone`), then the live bench on the release programs of 4b10b2d8: dash, scaffold, parked, 60 s each. Tell TJX first, it draws on the main display.
+3. `design:design-critique` and `design:accessibility-review`, once each, into the handover.
+4. `R1-READY` to Orchestrator · Hypercar, with V4, V10, V11, V13 and RL11 as they stand. The panel is the orchestrator's.
 
 ## Left, in order
 
@@ -48,7 +50,7 @@ Done when: the render matches the board, the leading rev cell fills in part, the
 ### 5. Direction check, with the tilt in the picture
 Lane: the 3070, a review
 Done when: every row of the freeze list for v5b (`D:\FH6\dashes\koenigsegg_gyro\renders\FREEZE_b5.md`, written on 2026-12-22 before the first render) has a yes, no or NOT ASSESSED with a crop; a render or a live capture shows the frame at -4 and at +4 degrees with the zone level; orch-hypercar has said yes to the look.
-- Done: the look has its yes (20:10 UTC); the list is being answered on the last pictures
+- Done: yes, 2026-12-22 22:18 UTC: go, on look 9 (`HANDOVER.md`, "Direction check")
 
 ### 6. Verify
 Lane: the 3070, a build slot, GitHub's goldens

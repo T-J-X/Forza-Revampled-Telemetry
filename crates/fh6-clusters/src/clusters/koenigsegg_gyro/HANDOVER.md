@@ -2,7 +2,7 @@
 
 Build #52, catalog row 11 · Hypercar · target `recreation` · Classic Analog family · cockpit, full and compact layout. Branch `claude/dash-koenigsegg_gyro`, draft PR T-J-X/Forza-Revampled-Telemetry#147.
 
-**Result: in build (2026-12-22).** The screen, its cover glass and the metal are in code and tested in both layouts. Every plate has its PASS from Tools · Asset check (19:12 UTC, and 20:33 UTC for its darker light) and from Lead · Design (19:15 and 20:13 UTC), and the first look from the code has its yes (Orchestrator · Hypercar 20:10 UTC, Lead · Design 20:12 UTC). This page answers only what the code, the boards and GitHub's run already prove. "Open" means not answered yet; nothing is answered in advance.
+**Result: built, in verification (2026-12-22).** The screen, its cover glass and the metal are in code and tested in both layouts; the direction check says go. Every plate has its PASS from Tools · Asset check (19:12 UTC, and 20:33 UTC for its darker light) and from Lead · Design (19:15 and 20:13 UTC), and the first look from the code has its yes (Orchestrator · Hypercar 20:10 UTC, Lead · Design 20:12 UTC). Pictures: `D:\FH6\dashes\koenigsegg_gyro\renders\look9_2026-12-22\`, drawn from 4b10b2d8; the merge after it (5014d6ac) moves another dash only. "Open" means not answered yet; nothing is answered in advance.
 
 ## Exit criteria
 
@@ -13,10 +13,10 @@ Build #52, catalog row 11 · Hypercar · target `recreation` · Classic Analog f
 | Penpot page with its states, IDs in README and here | yes | "Penpot" below |
 | A bespoke ComfyUI and a bespoke Blender asset in use | yes | the carbon tile (seed 52011, ComfyUI) and four Blender sprites (`frame`, `ring`, `meter`, `pendulum`). All PASS at Tools · Asset check (2026-12-22, 15:13, 16:57, 19:12 and 20:33 UTC) and at Lead · Design (stage 4, 17:00 and 19:15 UTC, `…\renders\stage4b_2026-12-22\review_lead-design\FINDINGS.md`) |
 | Module complete, goldens pass | open | the module is complete; the goldens are next |
-| 4K renders, 60-frame sequence, product page | open | after stage 4 |
+| 4K renders, 60-frame sequence, product page | yes | `renders\look9_2026-12-22\`: ten sets of the four states (three cars; limiters 4,500, 8,500, 8,700, 18,000 and 20,500; two leans; the compact layout; Face light Dark), the sequence, the held shift and limiter, `1_porsche_8700\KoenigseggGyro\index.html` |
 | Live bench, GPU under 0.5 ms | GPU yes, live bench open | p99 over the sequence: full 0.190 ms, compact 0.181, frame at its stop 0.196 (`renders\gpu_2026-12-22.txt`); the withdrawn plates took 0.762 |
-| Direction check | open | after stage 4 |
-| Closing review, V1 to V26, the three audits | open | what the code and the boards already answer is below |
+| Direction check | yes: go | "Direction check" below |
+| Closing review, V1 to V26, the three audits | answered, but for the goldens and the live bench | below |
 | Six-lead review panel | open | run by Orchestrator · Hypercar |
 | Draft PR since the first push | yes | PR #147 |
 
@@ -45,13 +45,98 @@ Page `07 · KoenigseggGyro` (`aafb1b1d-d2ca-802d-8009-07f32968a772`), board v5 f
 | Photo 02 has a hard strip of light across the lower right of the glass, photo 01 a soft patch at its right edge | one soft reflection from the upper right, beside the light of the frame's upper lip, that fades out above the trip figures (0.024 at most); the frame's shadow on the upper and left edge | the picture has to lie behind glass (Project Lead, 2026-12-22 20:10 UTC, after TJX's film). The strip of photo 02 would lie across the speed |
 | Chrome as bright as the room makes it (photo 03: 0.43 to 0.95) | the metal developed about one stop darker: 95 % of every still part at or under 0.20, its brightest point under 0.35 | TJX's film decides light and exposure, and the house caps hold for still metal again (Orchestrator · Hypercar 20:11 UTC, Lead · Design 20:13 UTC) |
 
-**From the board:** state 06 (steer 55) shows the frame at 4.0°; the code leans 3.5° there. Deliberate, with Orchestrator · Hypercar's yes (2026-12-22 13:14 UTC), and no new board. Details the boards do not show: `README.md`, "Where the code departs from the board".
+**From the board:** state 06 (steer 55) shows the frame at 4.0°; the code leans 3.5° there. Deliberate, with Orchestrator · Hypercar's yes (2026-12-22 13:14 UTC), and no new board. The figures' white is the kit's ink, `#F4F7FB` (board `#F2EEF8`), and the glass's ground `#09061F` (board `#08071A`, 5 levels less blue). Details the boards do not show: `README.md`, "Where the code departs from the board".
 
 ## Telemetry
 
 `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `steer`, `g_lat`, `g_long`, `car_ordinal`, `power`, `boost`; the row in `docs/TELEMETRY_USAGE_MATRIX.md`, held by `g2_g3_dashes_read_exactly_the_inputs_the_matrix_declares`. All of them are among the fields the synthetic packets cover. Derived, and nothing else is: the trip pair (distance since the drive began and since the car last stood, integrated from the speed), and the full scale of POWER and BOOST (the most this car has shown).
 
-## Checklist so far (the closing review itself comes after stage 4)
+## Direction check (2026-12-22, look 9, 4b10b2d8)
+
+Pictures `D:\FH6\dashes\koenigsegg_gyro\renders\look9_2026-12-22\`: a Porsche (8,700 rpm), a Koenigsegg (8,500), a Toyota, limiters at 4,500, 18,000 and 20,500 rpm, both leans whole and half way, the compact layout, Face light Dark. Sheets in `sheets\`, readings in `checks\`, `audit\`, `INVENTORY.txt` and `PRECHECK.txt`. The frozen expectations are `…\renders\FREEZE_b5.md` (15:05 UTC, before the first picture; each changed tolerance is logged there with its reason and time). The cold look and the cold reviewer ran once, on look 4 (`ef8a2c07`, `…\look4_2026-12-22\direction\`).
+
+**Rejection patterns**, each against a crop of this look:
+
+- (a) Nothing like the real display: no. On `sheets\6_photo_and_code.png` photo 03 and the code hold the same masses, in both orders.
+- (b) Material that shows only at 2x: no. Weave, brushed flanks and the steel ring read at 1:1 (`sheets\7_cockpit.png`).
+- (c) A slab, or a panel the car has not: no. The black glass round the dash is the shared housing's; the dash draws no panel of its own.
+- (d) Flat widgets: no. The screen is flat as the car's is; it lies behind glass, in the frame's shadow.
+- (e) Lettering slapped on: no. POWER and BOOST follow their curve, and every word stands where the board has it (`sheets\d_words_x4.png` of look 6).
+- (f) Less real than the film: no (`sheets\beside_film.png`; Lead · Design 20:12 UTC on look 4: "yes, as real").
+
+**The cold reviewer's findings** (seed 28417) and what was done:
+
+| It said | Done |
+|---|---|
+| A white sliver at the edge of the first dark cell | fixed (`61fec393`): a cell's light rises over its first 1.5 degrees |
+| Flat violet "with no glass or reflection" | fixed (`61fec393`, `4400c072`): cover glass with the frame's shadow and one reflection. The violet itself is photo 02's |
+| 008 and 000 beside POWER (hp) and BOOST (bar) read as 8 hp and 0 bar | kept: the car has the pair there without a unit (photos 02 and 03) |
+| 118 mph at 5,200 rpm, 103 mph at 7,336 rpm in one gear | the shared review states, not the dash |
+| On the limiter the ring goes grey | kept: Lead · Design's ruling on board v5c, so that the shift look is the brightest |
+| Arrows like turn signals; unlit like stains | kept: they are the car's indicator arrows, and the boards that passed show them unlit |
+| No numbers on the ring, one-block markers in the corners, small print, a crowded lower half | kept: the car's own layout (photos 01 to 03) |
+| No fuel, temperature or pressure | the game sends none of them |
+| The dial has no number, its stalk no mount | kept: the car's G-meter has none; the arm runs behind the frame |
+| Carbon "matte and even"; side rails "soft gradients"; bright hooks at the corners | kept: all three passed Tools · Asset check and Lead · Design beside the photos and the film |
+| The ring below is cut | kept: variant A, the level foot of the envelope |
+| Coarse flakes, a thin edge, a pale screen at the right | the shared housing and the game's photo |
+
+Three of my own since: a one pixel line where an arrow's tail meets its head, and the screen's line in the ring's shoulder at 0.51 beside lit cells (both fixed in `8c1916d3`); and between two of the light's three pictures each reflection stood twice, once faintly where it had been (fixed in `a2693706` and `4b10b2d8`: the light runs along the metal, `sheets\a_light_drift.png`).
+
+**Measured**
+
+- Glance, over every car and state: gear 12.2:1 or more (7), rpm 6.4, trip 7.5, speed 6.3 (4.5); compact gear 13.7, rpm 7.4, speed 9.6. Print 3.1 to 4.9 (2.5; the board 2.6 to 4.2), with the boxes the board was measured with; boxes cut to the letters give 1.7 to 2.5, the same for look 4 and now.
+- Flash: only the two arrow heads, 10 Hz, 3 frames on and 3 off, 35 x 36 px each; worst field 1,294 of 21,526 px²; no red; 0 px over a held shift. Compact 44 x 44 px at 1:1, 39.6 px at the largest scale it stands at (0.90, `COMPACT-BOX.md`).
+- Light over the whole picture, shift, limiter lit, limiter dark: 45.6k, 40.4k, 39.6k; compact 67.2k, 61.5k, 60.2k. The shift is the brightest.
+- Static parts: p95 0.405 over eight pictures, 0.439 over the four states, because the print stands at one constant 0.45 and the lime face at 0.27, both ruled on board v5b. The metal alone, live lines in it included: p95 0.200, brightest point 0.319. Part by part it is 0.199 to 0.203 for the frame, 0.194 to 0.195 for the ring and 0.203 to 0.205 for the G-meter's rim; the plates passed with 0.195, measured on the recipe's own regions.
+- 0 px lit outside the envelope plus 40 px; the frame's corners are off.
+
+**Feature inventory** (reference, then this look; `INVENTORY.txt`)
+
+| # | Expected | Measured | |
+|---|---|---|---|
+| F1 | 640 x 384 px | ±320, ±192 | yes |
+| F2 | leans 4 degrees at most, figures level | ±3.97 degrees; inside the ring 0.000 % of the pixels change by over 24 levels | yes |
+| F3 | half width 379, crown at -266 | 379, -266 | yes |
+| F4 | edge 6 px, brightest a little left of the middle | 6 px over the crown; 0.276, 0.254, 0.223 from left to right | yes |
+| F5 | crown lighter at its top, 1.9 to 3.6 times | 0.0052 to 0.0021, 2.5 times | yes |
+| F6 | half-peak 20 px left, 26 right | left 19, 17, 15; right 17, 26, 17 at y 40, 100, 160 | in part: the light has one brightest place at mid height by Lead · Design's list, so it is narrower at both ends |
+| F7 | thin lines that swell and break, one dash right of the middle, bright corners | the same (`audit\joinery_x3.png`) | yes |
+| F8 | twill reads as 2 x 2 at 1:1 | yes; Asset check 15:13 UTC | yes |
+| F9 | ring's top at 221 | 222 | yes |
+| F10 | ring 169.2 to 188.3, 10 cells a side | 169.5 to 188.2, 10 | yes |
+| F11 | arcs at 210.9, cut at 176.6 | 209.0 to 212.8, end at 177 | yes |
+| F12 | band half height 23.7; strobing part at most 42 px | -24 to 23; 35 x 36 px | yes |
+| F13 | gear 7:1, speed 4.5:1 at 960 x 540 | above | yes |
+| F14 | words on the curve at radius 147 | the same as the board at 4x | yes |
+| F15 | two figures of three digits | 008, 000 | yes |
+| F16 | corner gauges 233.8 to 257.2 | 233.8 to 257.2 | yes |
+| F17 | ground #08071A, cell #5B45B8, ink #F2EEF8 | #09061F, #5B45B8, #F4F7FB | cell yes; ground and ink logged ("Departures") |
+| F18 | print at 0.45 | #98C134, the board's | yes |
+| F19 | radius 100, face 66.4, p95 at most 0.28 | 100, 66, 0.272 | yes |
+| F20 | the screen in the ring, dimmer than the glass | thin line, 0.34 of the cell's light | yes; Orchestrator · Hypercar 20:10 UTC |
+
+**The DC lines**
+
+- V1 yes. V2 yes. V3 yes (one reviewer, once).
+- **V4 no, by the letter.** It named "the purple and lime screen with its white blocks" first and the rpm band second. The blocks are the rev ring, this dash's shift light; the gear came later. The gear's size and place are the car's, and for a recreation TJX puts the real look over the house rules. In the compact layout, which is ours, the gear is the largest thing by far.
+- V6 yes (above).
+- **V10 in part.** Labels and metal fade first, and the arrows and chevrons stay to the end in both layouts. The gear stays to the end in the compact layout; in the full one it fades with the rpm figures, before the ring's lit cells. Same cause as V4.
+- **V13 no.** "Don't know." With the photos beside it, it called the layouts the same in both orders. The dash cannot mend that line.
+- V14 yes, with F6 and F17 as logged. V15 yes (`audit\ref_coarse.png`). V16 yes (`sheets\1_board_and_code.png`; the logo reads at 1:1 on all three cars; the metal is richer than the board's).
+- V17 yes: the film first (above), then every part's material has a name without zooming: brushed steel, gloss carbon, chrome ring, satin lime.
+- V19 NOT ASSESSED: no glass that bends what lies behind it. The cover glass is a flat pane: a shadow and one soft reflection.
+- V20 yes.
+
+**The audits' DC lines**
+
+- AHP1 in part: the five goldens were looked at and cited (`RESEARCH.md` 12), but after the board, not before it. AHP2 yes for the layout; naming is V13. AHP3 yes (inventory). AHP4 yes (V17, Asset check). AHP5 yes: one figure to a cell, and the driver's own font is honoured. AHP6 and AHP7 NOT ASSESSED (no AMG, no retro dash). AHP11 yes: 0 px outside the envelope; power and boost are bars without figures; the Toyota badge stands 37 px tall and reads at 1:1.
+- OOP1 yes: light is scaled with `intensity`, coverage stays; `fade` is used for black and for a halo's end only. OOP2 yes. OOP3 yes (`audit\joinery_x3.png`). OOP4 and V19 NOT ASSESSED, same reason. OOP11 yes: nothing translucent is drawn over open pixels; the dash has no optional housing.
+- DGM1 as V4 and V10. DGM2 yes for figures (trip 24 px tall, rpm 39, speed 43, gear 52; compact 50, 88 and 168; the floors are 17.7 and 40); the print follows the 2.5 of `PRE-CHECK.md` line 6. DGM8 yes (`checks\cvd_03_redline_strobe`: shift and limiter are told by shape, place and light). DGM10 yes (`RESEARCH.md`: the pendulum and the G range; no optics). DGM15: charts NOT ASSESSED (no fluid); posts every 20 minutes, `POSTS.md`.
+
+**Decision: go**, with V4, V10 and V13 put to Orchestrator · Hypercar as they stand, for the gate R1 to R12.
+
+## Checklist (the closing review's lines; goldens and live bench are open)
 
 Run 51091873040 is GitHub's green check on 2d5cad5d (lint, test-dashes, test-rest, forge, tools). Tests without a path are in this dash's `motion.rs`, `geom.rs` or `tests.rs`.
 
@@ -61,15 +146,15 @@ Run 51091873040 is GitHub's green check on 2d5cad5d (lint, test-dashes, test-res
 2. Yes (see "Telemetry"); the metal reads the lateral G, the steering and what the gauges show.
 3. Yes. No `unwrap`, `expect`, `panic!` or `unsafe` outside tests; clippy denies them (`lint`).
 4. Yes. `format!`, `Box::new` and `tracing::warn!` stand only in `Art::load` and `make`; `warm_frames_do_not_allocate` passes.
-5. Yes, 2026-12-22 16:48 UTC on the RTX 3070 Ti with the card to itself: p99 0.190 ms in the full layout, 0.181 in the compact one, 0.196 with the frame at 4 degrees; again on the last head.
+5. Yes, 2026-12-22 16:48 UTC on the RTX 3070 Ti with the card to itself: p99 0.190 ms in the full layout, 0.181 in the compact one, 0.196 with the frame at 4 degrees. With the cover glass and the running light: open, measured on the final code.
 6. Open (live bench).
 7. Yes. Gear, shift and limiter take their raw signal on the frame itself, the ring climbs with the raw rpm on its frame and lets go 0.8 % of the limiter under it, the digits only hold (the same 0.8 %, 60 rpm at least; 0.6 of a speed unit). `the_review_sequences_never_read_past_the_data`, `a_held_shift_point_moves_nothing`.
 8. Yes. The dash draws only when the host calls it.
 9. Yes. The recipe is Rust; the boards' generators are on the FH6 drive, not in git.
-10. Open: checked once more on the last head.
+10. Yes. No name, path or address in the diff against `main`; every commit is by TJX, without a trailer.
 11. Yes. Nothing was copied to the game.
 12. Yes. No new dependency.
-13. Yes on 2d5cad5d (run 51091873040); again on the last head.
+13. Yes. On 4b10b2d8: 60 tests of this dash, clippy with `-D warnings` and rustfmt; the whole workspace on GitHub, last green on 04356810 (run 51144797091). Again on the last head, with the goldens.
 
 **B. Rendering laws**
 
@@ -77,31 +162,35 @@ Run 51091873040 is GitHub's green check on 2d5cad5d (lint, test-dashes, test-res
 15. Yes. `hostile_values_leave_every_part_finite`, `an_unknown_limiter_lights_nothing`, and `g5_hostile_telemetry_and_odd_targets_stay_finite` in `dash_gates`.
 16. Yes (`dashes_build_and_draw_without_assets`): each part has its plain shape for a missing set.
 17. Yes. `a_wider_display_face_is_set_smaller`, `every_figure_holds_its_size_and_its_place`: the live figures take the driver's face, in cells that do not move.
-18. Yes for the compact layout (true black ground). The full layout's glass has the car's dark violet ground, `#08071A`, inside the frame only; nothing fills the canvas.
+18. Yes for the compact layout (true black ground). The full layout's glass has the car's dark violet ground, `#09061F`, inside the frame only; nothing fills the canvas.
 19. Open (goldens).
 20. Yes. Every colour comes from this dash's family in `data/design_tokens.json`; the module holds no colour literal.
 21. Not applicable: the cover glass is flat, so it only reflects and shades; nothing refracts.
 
 **C. Design**
 
-22. Open in the render; on the boards, at 960 × 540, the gear reads 11.4:1, the rpm 4.6:1 and the speed 5.6:1.
-23. Open (render).
-24. Yes. `a_layout_keeps_its_place_in_the_cockpit_and_shrinks_elsewhere`, `both_layouts_draw_every_state_of_every_car_inside_their_box`; the catalog lists the cockpit view only. The pictures at both stops of the frame: `renders\look5_2026-12-22\`.
+22. In part, as V10: gear, shift and rev ring lead in the compact layout; in the full one the gear is as small as the car's and fades with the rpm figures. The recreation decides (TJX: the real look over the house rules).
+23. Yes. `sheets\7_cockpit.png`, at 100 % in the cockpit picture.
+24. Yes. `a_layout_keeps_its_place_in_the_cockpit_and_shrinks_elsewhere`, `both_layouts_draw_every_state_of_every_car_inside_their_box`; the catalog lists the cockpit view only. The pictures at both stops of the frame and half way there: `5_wheel_right`, `6_wheel_left`, `11_lean_right`, `12_lean_left`.
 25. Yes. `RESEARCH.md` sections 1 to 11; the departures are listed above.
 26. Yes. The frame is the real display's own; frame, G-meter and airbag ring are separate parts, and nothing stands behind them.
-27. Open (stage 4).
-28. Open in the renders; in the code, see F.
+27. Yes. Steel frame, gloss twill, chrome ring and G-meter read in the full 4K frame (`sheets\7_cockpit.png`, `sheets\beside_film.png`).
+28. Yes. `sheets\2_before_and_at_the_shift.png`, `sheets\3_shift_and_limiter.png`, `sheets\f_gear_change_1to1.png`. The car has no shift light and no race page; no slot is empty or faked in free roam.
 29. Yes for the glass: no colour, font name choice or brand is fixed in `draw()`. The print is Russo One, the face closest to the car's lettering, and the live figures follow the driver's.
 
 **D. Workflow and assets**
 
 30. Yes so far: research, Penpot, ComfyUI, Blender. Board v5 came after TJX's film bar (2026-12-21), and the textures and plates are made again after it.
 31. Yes.
-32 and 33. Open.
+32. Yes. The carbon tile (ComfyUI) and four sprites (Blender), each with its row in this dash's `ASSETS.md`.
+33. Yes. Masters at 4K, 16 bit, in `D:\FH6\dashes\koenigsegg_gyro\masters\`; the runtime files are in git.
 34. Yes. Every card job of this chat ran through `gpu-lock` on the PC's card.
-35 to 37. Open.
+35. Yes. "Direction check" below.
+36. Yes. `1_porsche_8700\KoenigseggGyro\index.html` in the look's folder.
+37. Open (live bench). The sequence itself shows no jitter: no stall, and one jump, the limiter's first frame (V21).
 38. Yes.
-39 and 40. Open.
+39. Yes. "Visual review" below.
+40. Open. Orchestrator · Hypercar runs the panel.
 
 **E. Quality bar and reuse**
 
@@ -111,7 +200,7 @@ Run 51091873040 is GitHub's green check on 2d5cad5d (lint, test-dashes, test-res
     - KPR5 yes. The cover glass is this dash's own (`glass.rs`, 80 lines): neither the kit nor `common/` has a reflection for a flat screen (`Glass` is a slab that bends what lies under it). It is made of kit parts only: two gradients, one soft-edged polygon, added light.
     - KPR8 yes. Every picture was looked at 1:1 and at x3 to x5 beside its photo (`renders\stage4b_2026-12-22\`). Two came back and were made again: the first carbon tile (our own seam pass had damaged it) and a weave whose repeat showed every 192 px.
     - KPR9 yes. The one ComfyUI prompt names only the material (2x2 twill, 3K tows, clear epoxy), and the raw 4096 px tile was read at 1:1 by Tools · Asset check: no glyphs, no fibre pattern twice.
-42 to 44. Open.
+42 to 44. Answered below, but for the goldens and the parked bench.
 45. Yes. Tools · Asset check, all 2026-12-22: the carbon tile, seed 52011, PASS 15:13 UTC; the G-meter and the pendulum, PASS 16:57 UTC; the frame, the airbag's ring and the lime face, PASS 19:12 UTC on 04356810; the darker light of all metal, PASS 20:33 UTC on ebc55985 (`D:\FH6\orchestrators\tools\asset-checks\koenigsegg_gyro.md`, Checks 3 to 6).
 
 **F. Rev-limiter law**
@@ -128,17 +217,17 @@ Golden rule: yes. The device is the screen's own ring, band and arrows; no light
 53. RL8 yes. The dash holds no threshold of its own for either state. Its one rev constant is the arrows' fill (the last 8 %); the bounce is the kit's (`BOUNCE_DEPTH`).
 54. RL9 yes. `a_lamp_is_whole_on_its_first_frame_and_goes_out`.
 55. RL10 yes. `the_shift_lets_go_a_hysteresis_under_its_point`, `an_upshift_ends_the_limiter_look_as_the_revs_fall`.
-56. RL11 open (render).
-57. RL12 open (render, blind read).
-58. RL13 yes in code and on the boards: 10 Hz, 36 × 36 px each in the full layout. Not "lit first": the car's lime heads are lit from the shift on, so the limiter's first frame turns them off; in top gear, where they are dark, it turns them on (Lead · Design, 2026-12-22 14:24 UTC, with the flashing heads as passed on v5b and v5c: the arrows are the car's own on ref_01 and ref_03). In the compact layout the box is 44 × 44 local px, drawn at 0.90 or less, so 39.6 px at most on the screen. `only_a_small_piece_strobes`, `a_bounce_off_the_limiter_moves_nothing_but_the_strobe`. The flash audit over at least 21 frames is open.
+56. RL11 in part. The light of the whole element: shift 45.6k, limiter lit 40.4k, dark 39.6k (compact 67.2k, 61.5k, 60.2k), so the shift is the brightest. At the glance size the arrows reach 6.3:1 at the shift, but 3.6:1 while the limiter lights them (4.5 wanted; board v5 final 4.2 to 4.8), because the band's lit rim, one of the board review's changes, stands beside them. The chevrons hold 6.5:1 throughout. Put to Orchestrator · Hypercar; a change would need a board.
+57. RL12 yes for the shape: two chevrons, 57 px wide, appear at the shift (`sheets\e_stages_glance_squint.png`). The blind reader told build-up and limiter apart on every frame; the draw held no frame at the shift point, so for that stage NOT ASSESSED.
+58. RL13 yes in code and on the boards: 10 Hz, 36 × 36 px each in the full layout. Not "lit first": the car's lime heads are lit from the shift on, so the limiter's first frame turns them off; in top gear, where they are dark, it turns them on (Lead · Design, 2026-12-22 14:24 UTC, with the flashing heads as passed on v5b and v5c: the arrows are the car's own on ref_01 and ref_03). In the compact layout the box is 44 × 44 local px, drawn at 0.90 or less, so 39.6 px at most on the screen. `only_a_small_piece_strobes`, `a_bounce_off_the_limiter_moves_nothing_but_the_strobe`. Flash audit over 27 frames of the held limiter: 3 on, 3 off, 35 × 36 px each, worst field 1,294 of 21,526 px², no red; 0 px over 30 frames of the held shift. `check.py board` prints 43 × 39 px because it adds single pixels beside the head that move by at most 25 of 255 levels; at 1:1 the head is 36 × 36.
 59. RL14 yes. `breath_never_goes_dark_and_steady_never_changes`, `only_the_arrows_heads_follow_the_limiter_style`, `the_steady_limiter_style_never_flashes_in_any_dash`.
 60 and 61. RL15, RL16 yes. `the_ring_and_its_lime_zone_follow_the_live_car`: the ring has no numerals, its full end is the limiter, and its lime cells begin at the live shift point.
 62. RL17 yes. `a_car_without_a_shift_cue_shows_none_but_still_shows_its_limiter`.
-63. RL18 open (probe of 01 and 02).
-64. RL19 open (cvd). By design each stage differs in shape or count: cells, arrows, chevrons, strobe.
+63. RL18 yes, with one ruling: unlit cells 0.10 to 0.11, dark heads 0.06, no red; the live cells stand at the car's white in every state up to the shift (Lead · Design, board v5c, 2026-12-22 08:26 UTC: "the photo decides and not the 0.50 for live readings").
+64. RL19 yes (`checks\cvd_03_redline_strobe`). Each stage differs in shape or count: cells, arrows, chevrons, strobe.
 65. RL20 yes. The ring ends at the gear's tile, and the chevrons stand under it (compact: on both sides of it).
 66. RL21 yes. The car shows no shift cue of its own; the departure is above and in `RESEARCH.md`.
-67. RL22 yes in the unit tests; the pictures are open.
+67. RL22 yes: `held_sequence\` (shift 12 to 41, limiter 45 to 71), `h1_shift_held.png`, `h2_limiter_held.png`, and limiters at 4,500, 18,000 and 20,500 rpm.
 
 ## Instrument motion (IM1 to IM12)
 
@@ -147,11 +236,11 @@ Golden rule: yes. The device is the screen's own ring, band and arrows; no light
 - IM3 yes. `a_bounce_off_the_limiter_moves_nothing_but_the_strobe_and_the_figures` (3, 5 and 8 % at 8 Hz), `a_lift_ends_the_limiter_look_at_once_and_a_smaller_drop_with_its_hold`, and the shared `assert_holds_through_a_bounce` and `assert_rev_light_stays_through_a_bounce`.
 - IM4 and IM5 not applicable: nothing meshes and nothing turns freely.
 - IM6 yes. The pendulum's shape is centred on its pivot to 0.001 px in all five pictures (`renders\stage4_2026-12-22\10_pendulum_pivot_and_light.txt`); the frame turns about the ring's own middle (`the_glass_turns_over_the_gears_tile_at_one_distance`).
-- IM7 yes. The light on the pendulum's cap stays on the room's upper side at all five turns (same file), and the frame's room stands still while it leans (`the_room_stands_still_while_the_frame_leans`; its pictures end at 3 degrees of the 4).
+- IM7 yes. The light on the pendulum's cap stays on the room's upper side at all five turns (same file), and the frame's room stands still while it leans (`the_room_stands_still_while_the_frame_leans`; its pictures end at 3 degrees of the 4). Between two pictures the light runs along the flanks, the edges and the left lip and turns in the crown and the ring, so it shows in one place and not twice (`mirrored.rs`; `sheets\a_light_drift.png`).
 - IM8 yes for the pendulum: a live shadow away from the key light, none baked in. The frame lies on black glass, where a shadow cannot show.
 - IM9 yes. `the_frame_follows_the_wheel_without_passing_it_and_comes_to_rest_on_it`, `the_pendulum_hangs_at_45_degrees_at_one_g_and_comes_to_rest` (its small swing past is asked for).
 - IM10 yes: there is no start-up show; every part stands on its value on the first frame and after a gap of 0.09 s (`every_part_is_in_place_on_the_first_frame_and_after_a_gap`).
-- IM11 open (flash audit).
+- IM11 yes: only the two arrow heads flash (V22).
 - IM12 yes in code: `animating()` ends with the last movement, and there is no flourish to leave out.
 
 ## Film-grade hardware (FG1 to FG12)
@@ -169,25 +258,73 @@ On the plates of 2026-12-22 19:01 UTC, over all three lights, and on their darke
 - FG9 yes. The left window with its two posts and its sunlit half, the right window and the windscreen's two bars can be named, and each light ends or fades on its part.
 - FG10 yes. The recipe's own gate passes every file at the house level (the lime face at the level of a printed dial): even areas at most 0.24 % (limit 0.25), no contour rings. `check.py plate` says no to the G-meter, for the lime face alone.
 - FG11 yes. 16-bit masters at twice the size on screen, box-filtered down.
-- FG12 yes. No depth of field, bloom, vignette or baked lamp. On `8_composed_with_the_screen.png` the gear, the rpm and the speed read first; once more on the first render.
+- FG12 yes. No depth of field, bloom, vignette or baked lamp. On `8_composed_with_the_screen.png` the gear, the rpm and the speed read first, and again on look 9 (`sheets\7_cockpit.png`).
 
-## Visual review (V1 to V26), AHP, OOP and DGM
+## Visual review (V1 to V26)
 
-Open. They are answered on the first render with the new plates.
+On look 9. V1 to V4, V6, V10, V13 to V17, V19 and V20 are answered under "Direction check".
+
+- V5 yes. Seed 28417, one reader: gear, rpm zone and lights right on all eight frames; 75, 86, 92 and 103 mph against 75.4, 85.8, 92.5 and 103.0.
+- V7 yes (`sheets\e_stages_glance_squint.png`). In the squint view too: a violet ring at idle, partly white in cruise and build-up, whole and white with chevrons at the shift, grey on the limiter, and the arrow heads lit or dark.
+- V8 yes. Trip 24 px, rpm 38.8, speed 43, gear 52; compact 50, 88 and 168 (floors 17.7 and 40). The thinnest stroke is 2.9 px.
+- V9 yes. The limiter's flash map holds the two arrow heads and no digit.
+- V11 no by the letter, by rulings: `static` joins all still parts into one area, p95 0.439 (cap 0.20). In it are the print at its one constant 0.45 (board v5b, R0 PASS), the lime face at 0.27 (0.28 allowed, a printed dial) and figures that are the same in all four states. The metal alone: p95 0.200, brightest 0.319; what never changes in it 0.095. Static is dimmer than live (p95 0.927). Face light Dim and Dark take the print to 0.30 and 0.195.
+- V12 yes. No red; white 4 to 7 % of the picture (`index.html`); every stage reads without its colour (`checks\cvd_03_redline_strobe`).
+- V18 yes for each part the dash has (`audit\cruise_drift_1to1.png`, `audit\joinery_x3.png`):
+  - Light: L1 to L3 yes, one room for all parts, each light once since a2693706 (L3 was a no before). L5 yes. L4 not applicable, no needle; the pendulum's bar keeps its light on the room's upper side.
+  - Shadow and edge: S1 to S4 yes: the frame's shadow on the glass, the ring's in the recess, the pendulum's own that moves with it; no fringes.
+  - Metal: M1 to M8 yes. Carbon: C1 to C3 yes, tows 5 to 6 px. T1 yes, the crown. T2 not assessed: only a near black strip of the airbag's leather is in the picture.
+  - E4 yes: the cover glass adds 0.024 at most. N1 skipped, as its own text says (the sequence holds the lateral G). N2 yes. W1 to W3 yes.
+  - Not applicable, no such part: G1 to G23, E1 to E3, T3, N3 to N5.
+- V21 yes. No stall. One jump, at frame 28: the limiter's first frame, on which the ring's lit cells calm to 0.50. Gear, cells, arrows and strobe change on the frame the data does.
+- V22 yes. 10 Hz, 3 frames on and 3 off, 35 × 36 px each; worst field 1,294 of 21,526 px²; no red; 0 px over the held shift. Slower flashing is not in the pictures: the code has one strobe (10 Hz) and one breath (2 Hz).
+- V23 yes (`sheets\f_gear_change_1to1.png`). The 4 stands on frame 42, the first one of the new gear; its tile brightens for that frame. Nothing blank, nothing double.
+- V24 yes. Every change follows the data; at idle frames 6 to 9 stand still (under 0.1 %).
+- V25 yes. Before is `main`'s placeholder (`renders\goldens-main\`: "UNDER CONSTRUCTION", a bar and a row of dots). Nothing of it was worth keeping.
+- V26 open (goldens).
+
+**Automotive hardware parity.** AHP1 to AHP7 and AHP11: "Direction check".
+
+- AHP8 yes. The ring's lime cells begin at the live car's own shift point, the arrows fill over the last 8 % before it, the heads strobe on its limiter; drawn at 4,500, 8,500, 8,700, 18,000 and 20,500 rpm. The real car has no shift light to copy (`RESEARCH.md` section 3).
+- AHP9 yes. No race or lap slot; every value is checked telemetry, and before the car has moved the trips read 000.
+- AHP10 as V25. AHP12 yes (`audit\joinery_x3.png`): corners, feet, the ring over the recess, the G-meter's hub.
+
+**Optical and OLED physics.** OOP1 to OOP4 and OOP11: "Direction check".
+
+- OOP5 as V11. OOP6 not assessed: the catalog lists the cockpit view only.
+- OOP7 yes, no dark or pale fringe at x3. OOP8 yes: no bloom; the chevrons' halo (4 px, 0.02 of their light) is the only glow and ends in black.
+- OOP9 open (parked bench). OOP10 yes: no fuel, no race page.
+
+**Driver glance and motion.** DGM1, DGM2, DGM8, DGM10 and DGM15: "Direction check".
+
+- DGM3 as V5, DGM4 as V21, DGM5 as V23, DGM6 as V9 and V22, DGM9 as V24.
+- DGM7 yes. `only_the_arrows_heads_follow_the_limiter_style`, `breath_never_goes_dark_and_steady_never_changes`; nothing else alternates.
+- DGM11 yes. Limiters from 4,500 to 20,500 drawn; `hostile_values_leave_every_part_finite`; siblings in `RESEARCH.md` section 9, point 9.
+- DGM12 yes. One view, so no switch between two; the pictures load once in `make`, and `warm_frames_do_not_allocate` passes.
+- DGM13 open (goldens).
+- DGM14 yes. Nothing replays after a gap (`every_part_is_in_place_on_the_first_frame_and_after_a_gap`); the arrows are dark on the second frame of the new gear, and the chevrons go out within five (0.69 to 0.03); gear 10 fits (board 07, `every_figure_holds_its_size_and_its_place`).
 
 ## Verification output
 
 - GitHub, 2d5cad5d, run 51091873040: `forge`, `test-rest`, `test-dashes`, `lint`, `tools` all success. This dash's 42 tests in `test-dashes` and 18 in `test-rest` (the recipe's among them) are all `ok`; `dash_gates`: "19 passed; 0 failed".
+- On this PC, 4b10b2d8: clippy exit 0; "60 passed; 0 failed" for this dash. GitHub, 04356810, run 51144797091: all green. The box on black glass reads the goldens in its tests, so the heads after it go green together with them.
 - Least scale in a binnacle, on the code's own pictures: full 0.82, compact 0.42 (gear 7:1, live figures 4.5:1, each on its own ground; `D:\FH6\dashes\koenigsegg_gyro\renders\least_scale_2026-12-22.txt`).
 - The code against the boards, drawn as SVG at 4K: 0.09 to 0.81 % of the pixels of the full layout and 0.16 to 0.36 % of the compact one differ by more than 24 levels (font edges).
 
+## Over the car's own display, only dimmed
+
+TJX, 2026-12-22 21:50 UTC: "sometimes we just dim the original display or dash cluster in place of mine it might need oiled background / housing with some bevel like carbon or other material or it might flow nice without".
+
+This dash flows without. It brings its own case (the bevelled steel frame) and a solid screen, so nothing shows through it, and it always stands there in its full layout: the compact one, which has no case, is set in only where the car's dials are covered whole. Looked at over an Alpine and a Subaru dimmed by 50, 75 and 90 % (`renders\dimmed_2026-12-22\sheet.png`, composed from the still and two game frames). What stays in sight beside it, such as the Subaru's fuel gauge up to about 90 %, belongs to the cover (Orchestrator · Scrim & dash fit).
+
 ## Known limits
 
-- The shared review states carry no steering, so no preview shows the frame leaning. The evidence is the unit tests and board state 06. A state with steering is asked of the coordinator.
+- The shared review states carry no steering. The leaning pictures come from a scratch switch that is not in git; a state with steering is asked of the coordinator.
 - The second trip figure, the distance since the last stop, starts again when the host builds the dash anew after a camera change. The first one does not.
 - On an upshift whose first frame still has the revs on the limiter, the kit keeps the limiter look for that one frame.
 - The end of the ring's light and the rpm figures hold within 0.8 % of the limiter, so that nothing flickers while the revs stand at the shift point. When the revs fall, the light may stand up to 0.8 % (2 px) over them. It climbs without a delay.
 - The logo on the panel is the shared dial art of `assets/logos/`: a word mark 206 px long as on board v5b, a badge 37 px tall. The strokes of that art are bolder than the lettering on the board. All dashes share it, so it was not changed here. On a Koenigsegg the maker's lettering is cut out of the same art and the car's line and high i are drawn to it; should that picture ever change its size, the dash shows it whole until the letters are measured again (a test says so).
+- On the upper lip, the right lip and the G-meter the light still fades from one picture to the next. It is too soft there to show twice.
 - The metal's light follows the lean only up to 3 degrees, while the frame leans up to 4: the plates have three keys and end there.
 
 ## Review panel
