@@ -185,7 +185,7 @@ pub mod m {
     }
     /// The glass's ground edge.
     pub fn edge() -> Mat {
-        polished("edge", [0.14, 0.143, 0.153], 0.24)
+        polished("edge", [0.05, 0.051, 0.055], 0.24)
     }
     /// The turned face. The cuts are real ([`super::face_profile`]), so the library's own grain is
     /// stretched until it is flat, and the shine lies across the cuts, as on turned metal.
@@ -248,7 +248,7 @@ pub mod m {
     }
     /// The frame round the screens: bar, rail and strut are one blasted plate.
     pub fn blast() -> Mat {
-        blasted("blast", [0.34, 0.35, 0.38], 0.50)
+        blasted("blast", [0.14, 0.144, 0.156], 0.42)
     }
     /// The tray the screen sits in.
     pub fn tray() -> Mat {
@@ -652,33 +652,103 @@ fn brow() -> Mesh {
     })
 }
 
-/// The underside slopes from the leather down to the vent.
+/// The underside lies back under the leather's edge, in its shadow, and slopes down to the vent.
 fn roof() -> Mesh {
     let o = ROOF.outline(3.0);
     let (top, foot) = (BROW_LOW.points(4.0), ROOF_LOW.points(4.0));
     body(&o, 1.6, 0.0, |x, y, _| {
         let (p, q) = (near(&top, x, y), near(&foot, x, y));
-        18.0 + 30.0 * ease(q / (p + q + 0.01))
+        16.0 + 6.0 * ease(q / (p + q + 0.01))
     })
 }
 
-/// The housing's blasted metal, `lit` px from an opening and `foot` px from its other edges. It is
-/// rounded over `round` px towards the opening and leans back a little from there on, so it mirrors
-/// the windscreen below an opening, falls off slowly further down and stays dark above (photo 08).
-fn leaning(lit: f32, foot: f32, round: f32) -> f32 {
-    let lit = lit.max(0.0);
-    round_over(lit, round) + 0.13 * lit.min(32.0) + round_over(foot.max(0.0), 1.0) - 1.0
+/// How far the frame's metal leans towards the opening beside it: px from the opening, degrees. The
+/// brightness across the car's bar, strut and vent lip on photo 08, solved for these angles under the
+/// light of [`super::film`]. Each starts with a small round edge.
+const BAR_LEAN: [P2; 12] = [
+    [0.0, 60.0],
+    [1.2, 6.0],
+    [2.0, 4.5],
+    [5.0, 3.1],
+    [8.0, 0.0],
+    [11.0, -1.0],
+    [14.0, -1.8],
+    [17.0, -2.8],
+    [21.0, -3.4],
+    [25.0, -5.9],
+    [29.0, -8.0],
+    [45.0, 0.0],
+];
+/// See [`BAR_LEAN`]: the strut is rounder and falls off faster.
+const STRUT_LEAN: [P2; 10] = [
+    [0.0, 60.0],
+    [0.8, 22.0],
+    [1.5, 16.0],
+    [4.5, 10.2],
+    [7.5, 6.0],
+    [10.5, 3.4],
+    [14.0, 1.4],
+    [20.0, -0.8],
+    [26.0, -6.7],
+    [31.0, -10.0],
+];
+/// See [`BAR_LEAN`]: over the vent the panel slopes into the opening and stays dark.
+const LIP_LEAN: [P2; 5] = [[0.0, 60.0], [1.2, 13.9], [34.0, 13.9], [50.0, 7.0], [90.0, 7.0]];
+
+/// The height of a surface that leans as such a table says, px above the opening's edge.
+struct Section(Vec<f32>);
+
+impl Section {
+    /// Table steps in one px.
+    const FINE: f32 = 8.0;
+
+    fn new(lean: &[P2]) -> Self {
+        let last = lean.last().copied().unwrap_or_default();
+        let mut z = 0.0;
+        let heights = (0..=(last[0] * Self::FINE) as usize).map(|k| {
+            let at = (k as f32 + 0.5) / Self::FINE;
+            let deg = lean.windows(2).find(|w| at <= w[1][0]).map_or(last[1], |w| {
+                lerp(w[0][1], w[1][1], (at - w[0][0]) / (w[1][0] - w[0][0]))
+            });
+            let here = z;
+            z += deg.to_radians().tan() / Self::FINE;
+            here
+        });
+        Self(heights.collect())
+    }
+
+    /// The height `d` px from the opening; past the table's end it stays level.
+    fn at(&self, d: f32) -> f32 {
+        let last = self.0.len().saturating_sub(1);
+        let u = (d.max(0.0) * Self::FINE).min(last as f32);
+        let k = u as usize;
+        let get = |k: usize| self.0.get(k.min(last)).copied().unwrap_or_default();
+        lerp(get(k), get(k + 1), u.fract())
+    }
 }
 
-/// The panel round the vent and the bar over the screen: one pressed part.
+/// The small round edge of the frame on every side but the opening's: `foot` px from it.
+fn foot_edge(foot: f32) -> f32 {
+    round_over(foot.max(0.0), 1.0) - 1.0
+}
+
+/// The panel round the vent and the bar over the screen: one pressed part, which leans one way over
+/// the opening and the other way under it.
 fn panel() -> Mesh {
     let (o, v) = (PANEL.outline(3.0), VENT.outline(1.5));
+    let (bar, lip) = (Section::new(&BAR_LEAN), Section::new(&LIP_LEAN));
+    let lit = |x: f32, y: f32| -inner(&v, x, y);
     cast(
         bounds(&o, 2.0),
         0.6,
         -44.0,
-        |x, y| inner(&o, x, y).min(-inner(&v, x, y)).min(x.hypot(y) - CLEAR),
-        |x, y, _| 8.0 + leaning(-inner(&v, x, y), (-36.0 - y).min(642.0 - x), 5.5),
+        |x, y| inner(&o, x, y).min(lit(x, y)).min(x.hypot(y) - CLEAR),
+        |x, y, _| {
+            let d = lit(x, y);
+            // Measured 12 px up and down, or every facet of the opening's round corners shows as a ray.
+            let over = ease(0.5 - (lit(x, y + 12.0) - lit(x, y - 12.0)) / 48.0);
+            8.0 + lerp(bar.at(d), lip.at(d) - 6.0, over) + foot_edge((-36.0 - y).min(642.0 - x))
+        },
         |_| 0,
     )
 }
@@ -698,10 +768,10 @@ fn cavity() -> Mesh {
 fn vanes() -> Mesh {
     const SECTION: [Edge; 6] = [
         (-1.7, -44.0, 0, true),
-        (-1.7, 5.0, 1, true),
-        (-0.9, 6.0, 1, true),
-        (0.9, 6.0, 1, true),
-        (1.7, 5.0, 0, true),
+        (-1.7, 0.0, 1, true),
+        (-0.9, 1.0, 1, true),
+        (0.9, 1.0, 1, true),
+        (1.7, 0.0, 0, true),
         (1.7, -44.0, 0, true),
     ];
     let mut all = empty();
@@ -728,6 +798,7 @@ fn rail() -> Mesh {
     let off = |x: f32, y: f32| ((x - a[0]) * dy - (y - a[1]) * dx) / l;
     let lit = |x: f32, y: f32| round_max(15.0 - off(x, y), y - 251.0, 16.0);
     let foot = |x: f32, y: f32| (off(x, y) + 15.0).min(266.0 - y).min(640.0 - x);
+    let (bar, round) = (Section::new(&BAR_LEAN), Section::new(&STRUT_LEAN));
     cast(
         [90.0, 170.0, 642.0, 268.0],
         0.5,
@@ -735,7 +806,8 @@ fn rail() -> Mesh {
         |x, y| lit(x, y).min(foot(x, y)).min(x.hypot(y) - CLEAR),
         |x, y, _| {
             let strut = ease((15.0 - off(x, y) - (y - 251.0)) / 24.0 + 0.5);
-            14.0 + leaning(lit(x, y), foot(x, y), lerp(5.5, 8.0, strut))
+            let d = lit(x, y);
+            14.0 + lerp(bar.at(d), round.at(d), strut) + foot_edge(foot(x, y))
         },
         |_| 0,
     )

@@ -17,7 +17,7 @@
 
 ## Next action
 
-Look test 6 (`D:\FH6\dashes\t50_floodlit\look\`, scene `plate6b`, log `look6.log`): the housing in six lights after photo 08, with satin bars, a darker vent frame, and on the left brow fine tucks and a softer shine. Test 5's bars and rim shone like chrome because light came from the sides and from below. Pick one light and one leather with `cmp08.py` and a sheet beside photos 02 and 08, write why in `DECISIONS4.md`, and put the values into `film()` and the materials of `plate.rs`. Then build `asset-forge` in the build lane, render suede and plate v4 once at full size, compose the dial with `compose_plate.py`, and make the sheets with `stage4.py`.
+Look test 7 is judged (`D:\FH6\dashes\t50_floodlit\look\DECISIONS4.md`): the light, the frame's metal and its curved sections are solved from photo 08 and stand in the recipe. Plate v4 is in line for the card in two short jobs, `plate_v4_a.log` (suede and housing) and `plate_v4_b.log` (dial, caps, blocks, small parts). Then: `tile-vet` on the suede, `asset-forge gate` and the PLATE lines of `PRE-CHECK.md`, compose cruise, shift and limiter with `compose_plate.py`, sheets with `stage4.py`, FG1 to FG12, Asset check, and Lead · Design's stage 4 with the hood area and the redline.
 
 ## Left, in order
 

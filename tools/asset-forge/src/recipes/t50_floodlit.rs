@@ -171,16 +171,22 @@ const RESTYLE: f32 = 0.35;
 const SUEDE_SIZE: usize = 4096;
 /// The neutral copy: its window (px) and the spread of one deviation. The window is wide, so the long
 /// strokes stay.
-const NAP: (usize, f32) = (1400, 0.08);
+const NAP: (usize, f32) = (1400, 0.05);
 
-/// The housing's light, solved against photo 08 from single-light renders: two windows high on the
-/// left and the right, and next to nothing from the sides or from below.
+/// The housing's light. Look test 7 rendered every light alone, and their powers were solved so that
+/// the pod's rim is as bright all the way round as on photo 08, together with the frame's metal and
+/// its section: two windows and two doors, high on the left and the right.
 fn film() -> Rig {
     let span = COCKPIT[2];
     let lights = [
-        ("left", -122.0, 30.0, [1.20, 0.80], 0.100),
-        ("right", -58.0, 30.0, [1.20, 0.80], 0.100),
-        ("sky", -115.0, 76.0, [1.60, 1.60], 0.100),
+        ("window_l", -122.0, 30.0, [1.20, 0.80], 0.267),
+        ("window_r", -58.0, 30.0, [1.20, 0.80], 0.392),
+        ("window_m", -90.0, 30.0, [0.50, 0.80], 0.278),
+        ("door_l", -142.0, 55.0, [0.90, 0.90], 0.776),
+        ("door_r", -38.0, 55.0, [0.90, 0.90], 0.533),
+        ("sky", -115.0, 76.0, [1.76, 1.76], 0.046),
+        ("key", -135.0, 38.0, [0.35, 0.35], 0.054),
+        ("floor", 90.0, 30.0, [1.30, 0.80], 0.008),
     ];
     let light = |(name, az, el, [w, h], power): (&'static str, f32, f32, [f32; 2], f32)| {
         Light::strip(name, az, el, span * 2.2, span * w, span * h, power)
