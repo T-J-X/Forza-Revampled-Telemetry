@@ -1385,34 +1385,39 @@ fn pillow(o: &RoundPoly, z: f32, rise: f32, over: f32) -> Mesh {
     m
 }
 
-/// A hexagon bolt head `r` px across its corners' radius and `h` px high: a shallow dish, the
-/// flat, and the 30° chamfer that cuts the six corners to a circle.
+/// A hexagon bolt head, `r` px from its centre to a corner and `h` px high: a flat top, an edge
+/// rolled over all round, so that its six sides show from above, and the 30° chamfer that takes
+/// the six corners down.
 fn hex_head(r: f32, h: f32) -> Mesh {
     const N: usize = 72;
+    const ROLL: usize = 6;
     let flat = r * FRAC_PI_6.cos();
-    let edge = |k: usize| {
-        let a = (k as f32 * TAU / N as f32) % FRAC_PI_3 - FRAC_PI_6;
-        flat / a.cos()
-    };
-    let ring = |rho: &dyn Fn(usize) -> f32, z: &dyn Fn(f32) -> f32| -> Vec<[f32; 3]> {
+    let bevel = 0.20 * r;
+    // The hexagon grown by `by` px at the height `z`, its corners cut down.
+    let ring = |by: f32, z: f32| -> Vec<[f32; 3]> {
         (0..N)
             .map(|k| {
-                let (s, c) = (k as f32 * TAU / N as f32).sin_cos();
-                let q = rho(k);
-                [q * c, q * s, z(q)]
+                let a = k as f32 * TAU / N as f32;
+                let q = flat / (a % FRAC_PI_3 - FRAC_PI_6).cos() + by;
+                [q * a.cos(), q * a.sin(), z - 0.62 * (q - 0.95 * flat).max(0.0)]
             })
             .collect()
     };
-    let cut = 0.95 * flat;
-    let rings = [
-        ring(&|_| 0.02, &|_| h - 0.5),
-        ring(&|_| 0.48 * flat, &|_| h - 0.45),
-        ring(&|_| 0.58 * flat, &|_| h),
-        ring(&|_| cut, &|_| h),
-        ring(&edge, &|q| h - (q - cut) * 0.62),
-        ring(&edge, &|_| 0.0),
-    ];
-    let stations: Vec<Station> = (0..rings.len()).map(|_| (0.0, 0.0, 0, true)).collect();
+    let middle = (0..N)
+        .map(|k| {
+            let (s, c) = (k as f32 * TAU / N as f32).sin_cos();
+            [0.02 * c, 0.02 * s, h]
+        })
+        .collect();
+    let mut rings = vec![middle];
+    let mut stations: Vec<Station> = vec![(0.0, 0.0, 0, true)];
+    for k in 0..=ROLL {
+        let (s, c) = (k as f32 / ROLL as f32 * FRAC_PI_2).sin_cos();
+        rings.push(ring(-bevel * (1.0 - s), h - bevel * (1.0 - c)));
+        stations.push((0.0, 0.0, 0, k == 0 || k == ROLL));
+    }
+    rings.push(ring(0.0, 0.0));
+    stations.push((0.0, 0.0, 0, true));
     bands(&rings, &stations, true)
 }
 
@@ -2002,7 +2007,7 @@ mod tests {
     }
 
     #[test]
-    fn a_bolt_head_is_cut_to_a_circle() {
+    fn a_bolt_head_has_six_rolled_sides_and_its_corners_cut_down() {
         let h = hex_head(8.0, 7.0);
         let top = h.verts.iter().map(|v| v[2]).fold(0.0_f32, f32::max);
         assert!((top - 7.0).abs() < 1e-3);
@@ -2016,6 +2021,16 @@ mod tests {
                 .unwrap()
         };
         assert!(z(0.0) < z(30.0) - 0.4, "{} {}", z(0.0), z(30.0));
+        // Seen from above it is the hexagon: a corner reaches `r`, a side its flat.
+        let reach = |deg: f32| {
+            h.verts
+                .iter()
+                .filter(|v| (v[1].atan2(v[0]).to_degrees() - deg).abs() < 1.0)
+                .map(|v| v[0].hypot(v[1]))
+                .fold(0.0_f32, f32::max)
+        };
+        assert!((reach(0.0) - 8.0).abs() < 0.01, "{}", reach(0.0));
+        assert!((reach(30.0) - 8.0 * FRAC_PI_6.cos()).abs() < 0.01, "{}", reach(30.0));
     }
 
     #[test]
