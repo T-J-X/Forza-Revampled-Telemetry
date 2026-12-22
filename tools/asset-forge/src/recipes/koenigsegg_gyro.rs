@@ -180,9 +180,14 @@ mod m {
     pub fn ring() -> Mat {
         mat::polished(CHROME).rough(0.07).named("ring_chrome")
     }
-    /// The G-meter's scale ring: turned silver, so its sheen stands in fans.
+    /// The G-meter's scale ring: polished silver with a trace of its turning, so the studio stands in
+    /// it in bright and dark patches (ref_02, ref_13).
     pub fn scale() -> Mat {
-        mat::spun([0.62, 0.62, 0.63]).rough(0.24).named("scale_silver")
+        mat::spun([0.80, 0.80, 0.80])
+            .rough(0.14)
+            .set("aniso", 0.35)
+            .set("grain", 0.3)
+            .named("scale_silver")
     }
     /// The airbag ring's thin inner band: satin aluminium beside the polished one.
     pub fn satin() -> Mat {
@@ -717,8 +722,8 @@ fn meter_section() -> Section {
             (14.6, -34.0),
             (15.2, -66.0),
             (16.0, 0.0),
-            (16.6, -7.0),
-            (32.0, -10.0),
+            (16.6, -11.0),
+            (32.0, -14.0),
             (33.0, -50.0),
             (33.5, -80.0),
             (34.4, -9.0),
@@ -830,7 +835,11 @@ fn meter_parts() -> Vec<Part> {
 /// it, and the cap.
 fn pendulum_parts() -> Vec<Part> {
     let [hw, hl] = g::BAR;
-    let across = Section::new(&[(0.0, 66.0), (0.7, 46.0), (2.0, 33.0), (5.0, 15.0), (hw, 0.0)], 0.0);
+    // Flat across, with a narrow chamfer (ref_02).
+    let across = Section::new(
+        &[(0.0, 60.0), (0.6, 45.0), (1.5, 28.0), (2.1, 4.0), (2.6, 0.0), (hw, 0.0)],
+        0.0,
+    );
     // The bar arches along its length, so its two halves mirror different parts of the studio (ref_02:
     // the upper half white, the lower dark) and the light slides along it as it turns.
     const ARCH: f32 = 8.0;
@@ -881,7 +890,7 @@ fn pendulum_parts() -> Vec<Part> {
 }
 
 /// One row a light, one column a sprite.
-type Levels = [(&'static str, [f32; 4]); 13];
+type Levels = [(&'static str, [f32; 4]); 16];
 
 /// How bright each light is (linear radiance as a mirror sees it after the exposure, before the grade)
 /// for the frame, the ring, the meter and the pendulum.
@@ -889,7 +898,10 @@ const LEVELS: Levels = [
     ("window left", [2.0, 2.0, 2.0, 2.0]),
     ("window right", [2.0, 2.0, 2.0, 2.0]),
     ("horizon", [1.15, 1.15, 1.15, 1.15]),
+    ("horizon side", [0.0, 1.15, 1.15, 1.15]),
+    ("low strip", [0.8, 0.0, 0.0, 0.0]),
     ("pane", [2.3, 2.3, 2.3, 2.3]),
+    ("roof", [0.0, 0.0, 0.1, 0.75]),
     ("sky", [0.12, 0.12, 0.12, 0.12]),
     ("dome", [0.03, 0.03, 0.03, 0.03]),
     ("cabin", [0.9, 0.9, 0.9, 0.9]),
@@ -1046,16 +1058,41 @@ fn studio(levels: &Levels, sprite: &str, key: f32, slide: f32) -> Rig {
         k("window left"),
     );
     window(&mut b, "window right", slide, [1.0, 0.955, 0.87], k("window right"));
-    // The horizon all round but behind the driver: the polished outer edge mirrors it from end to end.
-    for (az, x) in [
-        (-90.0, [-1500.0, 1500.0]),
-        (-135.0, [-1300.0, 1300.0]),
-        (-45.0, [-1300.0, 1300.0]),
-        (180.0, [-300.0, 700.0]),
-        (0.0, [-700.0, 300.0]),
+    // The horizon round the front: the polished outer edge mirrors it from end to end. Its two side
+    // walls have a level of their own, because on the frame they would lie over the flanks and hide
+    // the point in which the windows' reflection begins (ref_03).
+    for (name, az, x) in [
+        ("horizon", -90.0, [-1500.0, 1500.0]),
+        ("horizon", -135.0, [-1300.0, 1300.0]),
+        ("horizon", -45.0, [-1300.0, 1300.0]),
+        ("horizon side", 180.0, [-300.0, 700.0]),
+        ("horizon side", 0.0, [-700.0, 300.0]),
     ] {
-        b.push(wall("horizon", az + slide, [9.0, 22.0], 2700.0, x, k("horizon"), COOL));
+        b.push(wall(name, az + slide, [9.0, 22.0], 2700.0, x, k(name), COOL));
     }
+    // Under it, a strip that only the lip round the screen is steep enough to see (ref_03: the
+    // bright line inside each flank).
+    for (az, x) in [(180.0, [-300.0, 700.0]), (0.0, [-700.0, 300.0])] {
+        b.push(wall(
+            "low strip",
+            az + slide,
+            [3.0, 9.0],
+            2700.0,
+            x,
+            k("low strip"),
+            COOL,
+        ));
+    }
+    // The roof's edge over the windscreen: the flat bar's upper half mirrors it (ref_02).
+    b.push(wall(
+        "roof",
+        slide - 90.0,
+        [67.0, 87.0],
+        1700.0,
+        [-420.0, 420.0],
+        k("roof"),
+        CREAM,
+    ));
     // The window over the windscreen in three panes of two rows, brightest on the left: ref_02 shows
     // its bars in the ring.
     for (x, share) in [
