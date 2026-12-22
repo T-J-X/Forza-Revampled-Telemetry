@@ -123,8 +123,8 @@ Every other dash's inputs are reachable in the common scenarios.
 
 ## Dashes
 
-Ten dashes have their own code today (Liquid Glass, Bonnet Line, Porsche Analog, Bosch DDU,
-Tesla ADAS, Retro Cyber, Valkyrie LMP1, Vision Spatial Glass, AMG MBUX Superscreen, AMG MBUX Supersport). The other 64 (39 from the first catalog, the 23 still to build of the 24 added on 2026-11-28,
+Eleven dashes have their own code today (Liquid Glass, Bonnet Line, Porsche Analog, Bosch DDU,
+Tesla ADAS, Retro Cyber, Valkyrie LMP1, Vision Spatial Glass, AMG MBUX Superscreen, AMG MBUX Supersport, GT7 Modular Tripod). The other 63 (38 from the first catalog, the 23 still to build of the 24 added on 2026-11-28,
 the liquid-metal dash added later that day and the Retro dash added on 2026-12-09, at the end of the table) draw the shared scaffold (`common::scaffold`), which reads rpm, the
 limiter, gear and speed.
 
@@ -135,7 +135,9 @@ packet carries it and its unit is not stated. Its `boost` shows on the `engine` 
 
 GT7 Modular Tripod shows one of six pages (`config.extra["Gt7ModularTripodPage"]`), and the gate
 runs the default, G-G. `position` shows on TRAIL and `race_progress` on LAP, which no gate scenario
-picks, so neither is in its row; the dash's own tests draw every page.
+picks, so neither is in its row; the dash's own tests cover every page. `power` shows on POWER and,
+for a car that made no boost over a full pull of a second, on the tachometer's inset; no gate
+scenario pulls that long.
 
 | Theme | Dash | Reads |
 |---|---|---|
@@ -152,7 +154,7 @@ picks, so neither is in its row; the dash's own tests draw every page.
 | `KoenigseggGyro` | Koenigsegg Gyro | `rpm`, `max_rpm`, `gear`, `speed` |
 | `BoschDdu` | Bosch DDU | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `velocity`, `drivetrain`, `power`, `boost`, `tyre_slip_ratio`, `tyre_combined_slip`, `tyre_temp`, `fuel`, `race_progress` |
 | `ValkyrieLmp1` | Valkyrie LMP1 | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `steer`, `g_lat`, `g_long`, `velocity`, `drivetrain`, `car_ordinal`, `power` |
-| `Gt7ModularTripod` | GT7 Modular Tripod | `rpm`, `max_rpm`, `gear`, `speed` |
+| `Gt7ModularTripod` | GT7 Modular Tripod | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `clutch`, `handbrake`, `g_lat`, `g_long`, `velocity`, `car_ordinal`, `drivetrain`, `boost`, `tyre_slip_ratio`, `rumble_strip`, `car_class`, `fuel`, `driving_line` |
 | `TeslaAdas` | Tesla ADAS | `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `brake`, `g_lat`, `g_long`, `velocity`, `power`, `rumble_strip`, `puddle`, `tyre_combined_slip`, `race_progress`, `driving_line` |
 | `WindshieldHud` | Windshield HUD | `rpm`, `max_rpm`, `gear`, `speed` |
 | `ArNavWayfinder` | AR Nav Wayfinder | `rpm`, `max_rpm`, `gear`, `speed` |

@@ -284,9 +284,10 @@ fn rl13_an_engine_that_bounces_off_its_limiter_flashes_only_the_tip() {
                 );
                 tips.push(r.strip.tip());
             }
-            assert_eq!(tips[0], 1.0, "{style}: lit on its first frame");
+            // Lit on its first frame; the breath starts in its middle, at 0.8.
+            assert!(tips[0] >= 0.8, "{style}: {}", tips[0]);
             // Only the strobe goes dark with the cut.
-            let dark = tips.iter().any(|v| *v == 0.0);
+            let dark = tips.contains(&0.0);
             assert_eq!(dark, style == LimiterStyle::Strobe, "{style} {drop}");
         }
     }
@@ -304,13 +305,16 @@ fn the_limiter_light_follows_the_drivers_style() {
     );
 }
 
+/// A printed part and its light in the three Face light choices.
+type Print = (fn(&Look) -> Color, [f32; 3]);
+
 #[test]
 fn the_face_light_takes_down_the_print_and_no_live_light() {
     let tokens = Tokens::default();
     let palette = Palette::new(&tokens, [tokens.roles.ink; 4], PaletteSource::Family);
     let [real, dim, dark] = FaceLight::ALL.map(|face| Look::new(&tokens, &palette, face));
     // The board's levels, and the shared rule's two steps under them.
-    let parts: [(fn(&Look) -> Color, [f32; 3]); 6] = [
+    let parts: [Print; 6] = [
         (Look::numeral, [0.70, 0.369, 0.195]),
         (Look::scale, [0.45, 0.296, 0.195]),
         (Look::major, [0.366, 0.267, 0.195]),

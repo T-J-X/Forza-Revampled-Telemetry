@@ -181,7 +181,8 @@ const KEY_RED: f32 = 0.78;
 const LOGO: [f32; 5] = [0.0, -27.0, 196.0, 40.0, 9.0];
 const ODOMETER: [f32; 5] = [0.0, 93.5, 124.0, 31.0, 6.0];
 const DRIVETRAIN: [f32; 5] = [-72.0, -22.0, 56.0, 26.0, 13.0];
-/// The page buttons' radius and the pedal slots' width.
+/// The MFD window's corner radius, the page buttons' radius and the pedal slots' width.
+const MFD_R: f32 = 16.0;
 const BUTTON_R: f32 = 14.0;
 const SLOT_W: f32 = 18.0;
 
@@ -770,9 +771,9 @@ fn plate(v: &View, relief: &str, lights: &Path) -> Scene {
     let m = v.mfd;
     let [x0, x1, y0, y1] = m.win;
     let (c, wh) = ([(x0 + x1) * 0.5, (y0 + y1) * 0.5], [x1 - x0, y1 - y0]);
-    let trim = trim::frame(&frame_section(5.6, 5.4, 0.0, MFD_Z - 0.1), wh, 16.0);
+    let trim = trim::frame(&frame_section(5.6, 5.4, 0.0, MFD_Z - 0.1), wh, MFD_R);
     s.add(Part::mesh("mfd_frame", c, 0.0, trim, frame_mats()));
-    let face = Outline::rrect(c[0], c[1], wh[0], wh[1], 16.0, 16);
+    let face = Outline::rrect(c[0], c[1], wh[0], wh[1], MFD_R, 16);
     s.add(flat("mfd_glass", &face, MFD_Z, smoked("mfd", v.mfd_glass())));
     for (i, dir) in [-1.0_f32, 1.0].into_iter().enumerate() {
         lens(&mut s, &format!("page_{i}"), [dir * m.bx, m.title_y - 7.0], BUTTON_R);
@@ -1007,13 +1008,27 @@ mod tests {
             for (i, (a, p)) in boxes.iter().enumerate() {
                 for (b, q) in &boxes[i + 1..] {
                     let apart = p[2] < q[0] || q[2] < p[0] || p[3] < q[1] || q[3] < p[1];
-                    assert!(apart, "{}: {a} meets {b}", v.name);
+                    // The page buttons sit at the window's round corners: measured below.
+                    let corner = a.starts_with("mfd") && b.starts_with("page");
+                    assert!(apart || corner, "{}: {a} meets {b}", v.name);
                 }
+            }
+            let of = |name: &str| boxes.iter().find(|(n, _)| n == name).map(|(_, r)| *r).expect(name);
+            let frame = of("mfd_frame");
+            let round = MFD_R + frame[2] - v.mfd.win[1];
+            for button in ["page_0_bezel", "page_1_bezel"] {
+                let b = of(button);
+                // From the button's centre to the middle of the frame's nearest corner.
+                let [x, y] = [0, 1].map(|i| {
+                    let (at, mid) = ((b[i] + b[i + 2]) * 0.5, (frame[i] + frame[i + 2]) * 0.5);
+                    ((at - mid).abs() - (frame[i + 2] - frame[i]) * 0.5 + round).max(0.0)
+                });
+                let air = x.hypot(y) - round - (b[2] - b[0]) * 0.5;
+                assert!(air > 2.5, "{}: {button} {air}", v.name);
             }
             // The windows' corners stay inside the ring's glass side.
             for (dial, name) in [(0, "logo_frame"), (0, "odometer_frame"), (1, "drivetrain_frame")] {
-                let r = boxes.iter().find(|(n, _)| n == name).map(|(_, r)| *r).expect(name);
-                let c = v.dials[dial];
+                let (r, c) = (of(name), v.dials[dial]);
                 for (x, y) in [(r[0], r[1]), (r[2], r[1]), (r[0], r[3]), (r[2], r[3])] {
                     assert!((x - c[0]).hypot(y - c[1]) < v.dial_r - 15.1, "{} {name}", v.name);
                 }
