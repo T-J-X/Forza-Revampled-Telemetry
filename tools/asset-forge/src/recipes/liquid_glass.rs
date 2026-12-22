@@ -717,64 +717,22 @@ fn soften_plate(plate: &Path, scratch: &Path) -> Result<PathBuf> {
     Ok(out)
 }
 
-/// One seamless SDXL panorama for a cyclorama: what to ask for, its seed, the ComfyUI file
-/// prefix (also the upload names), the cached file name in the scratch, the final size and the
-/// label printed in the build log.
-pub(crate) struct PlateSpec<'a> {
-    pub prompt: &'a str,
-    pub negative: &'a str,
-    pub seed: u64,
-    pub prefix: &'a str,
-    pub file: &'a str,
-    pub size: (usize, usize),
-    pub label: &'a str,
-    /// The seam repaint: its denoise, and the half-width of its band as a fraction of the width.
-    pub seam: (f32, f32),
-}
-
-/// Liquid Glass's seam repaint, which its ledger row records.
-pub(crate) const SEAM_DEFAULT: (f32, f32) = (0.55, 0.06);
-
-/// Generates the studio panorama of Liquid Glass (see [`panorama_plate`]).
+/// Generates the studio panorama: txt2img near 1 MP, roll by half the width, repaint the seam
+/// column, 4x upscale, resize to [`PLATE_SIZE`].
 fn studio_plate(ctx: &Ctx, scratch: &Path) -> Result<PathBuf> {
-    panorama_plate(
-        ctx,
-        scratch,
-        &PlateSpec {
-            prompt: PLATE_PROMPT,
-            negative: PLATE_NEGATIVE,
-            seed: PLATE_SEED,
-            prefix: "fh6_liquid_glass_plate",
-            file: "studio_plate.png",
-            size: PLATE_SIZE,
-            label: "studio plate",
-            seam: SEAM_DEFAULT,
-        },
-    )
-}
-
-/// Generates a seamless panorama: txt2img near 1 MP, roll by half the width, repaint the seam
-/// column, 4x upscale, resize to `spec.size`. Cached by fingerprint in the scratch.
-pub(crate) fn panorama_plate(ctx: &Ctx, scratch: &Path, spec: &PlateSpec<'_>) -> Result<PathBuf> {
-    let out = scratch.join(spec.file);
-    let mut job = Job::new(spec.prompt, spec.negative, spec.seed);
+    let out = scratch.join("studio_plate.png");
+    let mut job = Job::new(PLATE_PROMPT, PLATE_NEGATIVE, PLATE_SEED);
     job.size = (1408, 704);
     job.steps = 32;
-    job.prefix = spec.prefix.into();
+    job.prefix = "fh6_liquid_glass_plate".into();
     let graph = serde_json::to_string(&sdxl::build(&job)).unwrap_or_default();
-    // The default seam adds no part, so Liquid Glass's cached plate stays fresh.
-    let seam_tag = format!("{:?}", spec.seam);
-    let mut parts: Vec<&[u8]> = vec![graph.as_bytes(), b"x-seam v1"];
-    if spec.seam != SEAM_DEFAULT {
-        parts.push(seam_tag.as_bytes());
-    }
-    let fp = fingerprint(&parts);
+    let fp = fingerprint(&[graph.as_bytes(), b"x-seam v1"]);
     let fp_path = out.with_extension("fp");
     if out.is_file() && std::fs::read_to_string(&fp_path).is_ok_and(|s| s == fp) {
-        println!("  = comfyui {} (fresh)", spec.label);
+        println!("  = comfyui studio plate (fresh)");
         return Ok(out);
     }
-    println!("  comfyui {} (SDXL, {}x{})", spec.label, spec.size.0, spec.size.1);
+    println!("  comfyui studio plate (SDXL, {}x{})", PLATE_SIZE.0, PLATE_SIZE.1);
     let c = Comfy::connect(&ctx.paths)?;
     let models = Models::probe(&c);
     job.refiner = models.refiner.clone().map(|m| (m, 0.8));
@@ -795,30 +753,24 @@ pub(crate) fn panorama_plate(ctx: &Ctx, scratch: &Path, spec: &PlateSpec<'_>) ->
         [base.get(sx, y, 0), base.get(sx, y, 1), base.get(sx, y, 2), 1.0]
     });
     let mask = Img::from_fn(w, h, 3, |x, _| {
-        let dx = (x as f32 + 0.5 - w as f32 * 0.5).abs() / (w as f32 * spec.seam.1);
+        let dx = (x as f32 + 0.5 - w as f32 * 0.5).abs() / (w as f32 * 0.06);
         let v = 1.0 - img::smoothstep(0.6, 1.0, dx);
         [v, v, v, 1.0]
     });
-    let up = c.upload_image(
-        &format!("{}_rolled.png", spec.prefix),
-        &img::encode_png(&rolled, false, true)?,
-    )?;
-    let mk = c.upload_image(
-        &format!("{}_mask.png", spec.prefix),
-        &img::encode_png(&mask, false, false)?,
-    )?;
+    let up = c.upload_image("fh6_lg_plate_rolled.png", &img::encode_png(&rolled, false, true)?)?;
+    let mk = c.upload_image("fh6_lg_plate_seam.png", &img::encode_png(&mask, false, false)?)?;
     let mut seam = job.clone();
-    seam.init = Some((up, spec.seam.0));
+    seam.init = Some((up, 0.55));
     seam.mask = Some(mk);
     seam.upscale = Some(crate::paths::UPSCALER.into());
-    seam.prefix = format!("{}_seam", spec.prefix);
+    seam.prefix = "fh6_liquid_glass_plate_seam".into();
     let big = decode(
         c.run_retry(&sdxl::build(&seam), Duration::from_secs(900))?,
         "plate_seam",
     )?
     .to_channels(3);
     c.free();
-    let plate = big.resize(spec.size.0, spec.size.1, false);
+    let plate = big.resize(PLATE_SIZE.0, PLATE_SIZE.1, false);
     // A last guard on the outer seam: cross-fade the edge columns with the half-shifted copy.
     let (pw, ph) = (plate.w, plate.h);
     let band = pw as f32 * 0.02;

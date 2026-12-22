@@ -456,7 +456,7 @@ impl CarplayIsland {
         let g = self.g.shown();
         let _ = write!(buf, "{}.{:02}", g / 100, g % 100);
         let value = self
-            .text(self.faces.figure, pane.g.cap, inks.figure)
+            .text(self.faces.value, pane.g.cap, inks.figure)
             .align(Align::Right, VAlign::CapMiddle)
             .tabular();
         p.text(vec2(10.0, pane.g.y), buf.as_str(), &value);

@@ -105,7 +105,7 @@ struct Faces {
     gear: FontId,
     speed: FontId,
     figure: FontId,
-    /// The values in the lit feet of the dials.
+    /// The values in the lit feet of the dials, and the G figure.
     value: FontId,
     label: FontId,
     wide: FontId,

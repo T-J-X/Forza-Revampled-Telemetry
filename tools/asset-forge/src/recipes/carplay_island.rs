@@ -19,9 +19,10 @@
 //! Every picture that never moves is held to the shared plate gate (`hero::gate`), and a build with
 //! a fault ends in an error that names them all.
 //!
-//! The studio script is Liquid Glass's (`liquid_glass::STUDIO`, panels as data, with boxes whose
-//! ends fade) and so are the plate, softening and octahedral steps, so the two studios differ
-//! only in their lights and their plate. The dash draws a procedural fallback for every file that is missing.
+//! The studio script and the octahedral step are Liquid Glass's (`liquid_glass::STUDIO`, panels as
+//! data, with boxes whose ends fade), so the two studios differ only in their lights and their
+//! plate; the plate is a panorama of the shared texture step (`hero::texture::make_panorama`). The
+//! dash draws a procedural fallback for every file that is missing.
 //!
 //! `cargo run --release -p asset-forge -- --masters carplay_island build --set carplay_island`
 //! (hold the local GPU lock while a render is stale). The masters go to the `--masters` folder
@@ -33,10 +34,11 @@ use crate::blender;
 use crate::ctx::Ctx;
 use crate::error::{io_err, tool_err, Result};
 use crate::hero::gate::{self, Level};
+use crate::hero::texture::{self, Recipe};
 use crate::img::{self, Img};
 use crate::ledger::fingerprint;
 use crate::procedural::blur;
-use crate::recipes::liquid_glass::{self, PlateSpec};
+use crate::recipes::liquid_glass;
 use serde_json::json;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -45,18 +47,19 @@ use std::path::{Path, PathBuf};
 const DIR: &str = "assets/clusters/carplay_island";
 
 /// The cabin plate.
-const PLATE_PROMPT: &str = "360 degree panorama of the inside of a dark luxury car cabin at night, \
-    black leather seats and dashboard, black headliner, a few small warm amber practical lights, \
-    faint city lights far away through tinted glass, low key, cinematic, photographic, wide \
-    equirectangular panorama";
-const PLATE_NEGATIVE: &str = "people, driver, text, logo, watermark, screen, display, bright window, \
-    daylight, sun, frame, border, vignette, cartoon, illustration, blurry, jpeg artifacts, tan, brown, orange, cognac leather, beige, badge, emblem, steering wheel, spokes";
-const PLATE_SEED: u64 = 18_203;
-/// The cabin plate's seam repaint (denoise, band half-width as a fraction of the width): SDXL's
-/// cabin is not wrap-consistent, so the band is wider and repainted harder than Liquid Glass's.
-const CABIN_SEAM: (f32, f32) = (0.85, 0.12);
-/// Plate size (2:1).
-const PLATE_SIZE: (usize, usize) = (4096, 2048);
+const CABIN: Recipe = Recipe {
+    name: "carplay_island_cabin",
+    prompt: "360 degree panorama of the inside of a dark luxury car cabin at night, \
+             black leather seats and dashboard, black headliner, a few small warm amber practical lights, \
+             faint city lights far away through tinted glass, low key, cinematic, photographic, wide \
+             equirectangular panorama",
+    negative: "people, driver, text, logo, watermark, screen, display, bright window, daylight, sun, \
+               frame, border, vignette, cartoon, illustration, blurry, jpeg artifacts, tan, brown, \
+               orange, cognac leather, beige, badge, emblem, steering wheel, spokes",
+    seed: 18_203,
+};
+/// Width of the cabin plate in px; it is half as tall.
+const PLATE_WIDTH: usize = 4096;
 /// Radiance of the plate's white on the cyclorama: a second, fainter reflection inside the first
 /// one, which makes the cut edges read as thick glass. Well under the key's.
 const PLATE_RADIANCE: f32 = 1.5;
@@ -235,26 +238,19 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let mut master_rows = Vec::new();
 
     // 1. ComfyUI: the cabin plate.
-    let plate_path = liquid_glass::panorama_plate(
-        ctx,
-        &scratch,
-        &PlateSpec {
-            prompt: PLATE_PROMPT,
-            negative: PLATE_NEGATIVE,
-            seed: PLATE_SEED,
-            prefix: "fh6_carplay_island_plate",
-            file: "cabin_plate.png",
-            size: PLATE_SIZE,
-            label: "cabin plate",
-            // The cabin is not wrap-consistent out of SDXL: a wider band, repainted harder.
-            seam: CABIN_SEAM,
-        },
-    )?;
+    let plate_path = texture::make_panorama(&ctx.paths, &CABIN, PLATE_WIDTH, &scratch)?;
     copy_master(
         masters.as_deref(),
         &plate_path,
         "cabin_plate_master.png",
         "the ComfyUI cabin panorama on the Blender cyclorama, sRGB",
+        &mut master_rows,
+    );
+    copy_master(
+        masters.as_deref(),
+        &scratch.join(format!("{}_base.png", CABIN.name)),
+        "cabin_plate_base.png",
+        "the picture SDXL drew, before its seam and its upscale (1408 x 704 px, sRGB)",
         &mut master_rows,
     );
 
@@ -440,12 +436,11 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     );
     let _ = writeln!(
         md,
-        "| `studio_env.png` | environment, octahedral (z at the viewer in the centre), sRGB, white = radiance 16 | 4096x4096 | {env_kb} KB | blender:liquid_glass::STUDIO via carplay_island (Cycles, 6 faces {FACE_SIZE} px, fov {FACE_FOV_DEG}°, {STUDIO_SAMPLES} samples, seed={BLENDER_SEED}): four soft boxes (key high on the left at radiance {}, kick on the right, two fills); horizon ring 0..{RING_ELEV_DEG}°; cyclorama with the ComfyUI cabin plate (comfyui:carplay_island::cabin_plate, SDXL base 1.0 + refiner when installed, 1408x704, 32 steps, seam band ±{}% repainted at denoise {}, 4x-UltraSharp, {}x{}, seed={PLATE_SEED}, prompt=\"{PLATE_PROMPT}\") softened by {PLATE_SOFTEN_PX} px, {}% of its colour kept, at radiance {PLATE_RADIANCE}; resampled to octahedral, cleared round the viewer | CreativeML Open RAIL++-M output (SDXL plate); MIT (asset-forge) | what the island, the pane and the dials' sapphire reflect (`OpticalGlass` environment, gain 16) |",
+        "| `studio_env.png` | environment, octahedral (z at the viewer in the centre), sRGB, white = radiance 16 | 4096x4096 | {env_kb} KB | blender:liquid_glass::STUDIO via carplay_island (Cycles, 6 faces {FACE_SIZE} px, fov {FACE_FOV_DEG}°, {STUDIO_SAMPLES} samples, seed={BLENDER_SEED}): four soft boxes (key high on the left at radiance {}, kick on the right, two fills); horizon ring 0..{RING_ELEV_DEG}°; cyclorama with the ComfyUI cabin plate (comfyui:carplay_island::CABIN through hero::texture::make_panorama: SDXL base 1.0 + refiner when installed, 1408x704, joined across the wrap, 4x-UltraSharp, {PLATE_WIDTH}x{}, seed={}, prompt=\"{}\") softened by {PLATE_SOFTEN_PX} px, {}% of its colour kept, at radiance {PLATE_RADIANCE}; resampled to octahedral, cleared round the viewer | CreativeML Open RAIL++-M output (SDXL plate); MIT (asset-forge) | what the island, the pane and the dials' sapphire reflect (`OpticalGlass` environment, gain 16) |",
         PANELS[0].radiance,
-        CABIN_SEAM.1 * 100.0,
-        CABIN_SEAM.0,
-        PLATE_SIZE.0,
-        PLATE_SIZE.1,
+        PLATE_WIDTH / 2,
+        CABIN.seed,
+        CABIN.prompt,
         PLATE_KEEP_COLOUR * 100.0
     );
     for part in &parts {

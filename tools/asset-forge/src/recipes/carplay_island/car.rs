@@ -235,13 +235,14 @@ def soft_box(name, loc, size, power, rot=(0.0, 0.0, 0.0), colour=(1.0, 1.0, 1.0)
 
 
 COOL = (.86, .93, 1.0)
-# A broad key models the bonnet and the roof, dim enough that no panel comes out as one even grey;
-# two long, thin strips over the car's flanks draw the crests as crisp lines. The three move
-# together, so in a corner the lines run over the body.
-MOVING = [(soft_box('key', (.95, .10, 3.0), (2.2, 8.2), .66, (math.pi, 0, 0)), .95),
-          (soft_box('strip_right', (1.30, .10, 3.0), (.28, 8.2), 9.5, (math.pi, 0, 0)), 1.30),
-          (soft_box('strip_left', (-1.30, .10, 3.0), (.28, 8.2), 6.0, (math.pi, 0, 0), COOL), -1.30)]
-studio = [ob for ob, _ in MOVING] + [
+# A broad, weak key models the whole body from the dark side to the light one. It stays under a
+# tenth of white after the tone curve: brighter, the roof would come out as one even grey card. Two
+# long, thin strips over the car's flanks draw the crests as crisp lines, which run over the body in
+# a corner. Each light: its place, and its share of the swing.
+MOVING = [(soft_box('key', (.70, .10, 3.0), (3.20, 8.2), .34, (math.pi, 0, 0)), .70, .60),
+          (soft_box('strip_right', (1.30, .10, 3.0), (.28, 8.2), 9.5, (math.pi, 0, 0)), 1.30, 1.0),
+          (soft_box('strip_left', (-1.30, .10, 3.0), (.28, 8.2), 6.0, (math.pi, 0, 0), COOL), -1.30, 1.0)]
+studio = [ob for ob, _, _ in MOVING] + [
           soft_box('left', (-3.3, 0, 2.1), (1.2, 9.0), 1.5, (0, math.radians(-122), 0), COOL),
           soft_box('right', (3.3, 0, 2.1), (1.2, 9.0), 3.0, (0, math.radians(122), 0), COOL),
           soft_box('nose', (0, 4.6, 2.4), (4.4, 2.2), 1.3, (math.radians(118), 0, 0)),
@@ -256,8 +257,8 @@ cam = ortho_cam(sc, VIEW[0], z=9.0, clip_end=30.0)
 # Two stops under, so that the strips keep their shape in the picture; the tone curve lifts it.
 view(sc, 'Standard', exposure=-2.0)
 for i, shift in enumerate(ARGS['swings']):
-    for ob, x in MOVING:
-        ob.location.x = x + float(shift)
+    for ob, x, share in MOVING:
+        ob.location.x = x + share * float(shift)
     save(sc, os.path.join(OUT, 'car_%d.png' % i))
 for ob in studio:
     ob.hide_render = True
