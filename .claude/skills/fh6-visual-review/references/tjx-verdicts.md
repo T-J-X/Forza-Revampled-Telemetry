@@ -12,6 +12,8 @@ Every reviewer of the six-lead panel ([panel.md](panel.md)) and the orchestra's 
 | `AmgMbuxSuperscreen` board v4 (2026-11-28) | An SDXL dusk sky inside a tunnel whose ring ribs are the rev counter, filling back to front; a warm sky at redline; the horizon tilts with G. TJX's own idea, built from the research: "subtle clouds and horizon tunnel background and the tunnel from the back to front being the rev limiter". | "It's so close to perfect"; "Just don't lose the clouds they look sick and will animate nice" | Drive `amg_mbux_superscreen\board_v4_exports\v4_0*.png`, `runtime_v4\sky.png` |
 | `VisionSpatialGlass` Penpot boards (2026-11-28) | Layered visionOS glass (wings, pane, puck, blade) at real depths, a 16-ring rev tunnel filling back to front, a dim sky and horizon tilted by lateral G, outlined-glyph lettering. | "This is on path to being insane holy! Love this how it's going" | Drive `vision_spatial_glass\penpot_v4\0*.png` |
 | `LiquidGlass` pilot direction (2026-11-27) | Every piece a real lens: the gear under a dome that magnifies it, a surface ripple on upshift, pieces that fuse under braking. The direction was right; the bar is higher than "modern". | "exactly we want 2027 future not anything less just modern in all fairness" | `tests/golden/images/LiquidGlass_*.png`, `docs/handover-shots/cluster-liquid_glass-after_02_mid_cruise_cockpit.png` |
+| The Blender film of the `BugattiTourbillon` cluster (2026-12-21) | Our own asset-forge recipe at double size: 80 % of the metal lit, the exposure lowered instead of the metal darkened, four soft lights, machined edges, another finish on each neighbour | "insane realistic compared to what you did"; "the dashes looked so much more realistic than what we did or atleast the bugatti" | the stills in `D:\FH6\shared\references\film-bar_2026-12-21\`; the `film-grade-hardware` skill |
+| The frameless car of `DriftGlass` (2026-12-09) | The drifting car from above with its swept drift lines as the hero, the data floating round it | "if you can make it not a slab and incorperate the drifiting car cheffs kisss" | `D:\FH6\dashes\drift_glass\boards\` |
 
 ## Rejected: never ship these
 
@@ -26,20 +28,24 @@ Every reviewer of the six-lead panel ([panel.md](panel.md)) and the orchestra's 
 | `AmgOneF1` first build (2026-11-29, its build thread) | The real display's zones drawn flat grey on black, not in the real screen's blue, red and yellow light | "this looks nothing like the real life version" |
 | The merged `PorscheAnalog` (2026-12-01, design sign-off board chat) | Overlapping dark dials, plastic bezels, flat faces; one of the five golden benchmarks | "i looked back at the porshe cluster and thats amater hour". A merged or golden dash is not proof TJX accepts it |
 | The built dashes as a whole (2026-12-01, quality audit chat) | The 18 built and in-progress dashes | "Seriously make sure all threads are correct alot of work looks like shit" |
+| `DriftGlass` boards v3 and v4 (2026-12-09) | A tile grid with a small window; then an angle wedge on a banded half-round gauge | "giant slab"; "okay no this is some bs" |
+| `AmgOneF1` v7 (2026-12-10) | Red road edges arching over the gear as the tach: flat strokes with a glow | "looks ridiculous and nothing like any of the other dashes. It almost looks a little bit retro, but isn't. It's lacking a lot of depth and textures that the others have, but also creativity. It's rather basic." |
+| The first `BugattiTourbillon` boards and renders (2026-12-16) | Labels placed by guess, straight lettering on round rings, dull grey housing, a flat movement | "alot of the text is just been slapped on not careflly placed"; "it looks like it misses alot of materials also" |
+| Rev limiters added beside a design (2026-12-09) | A row of dots or pods that belongs to no part of the dash | "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad."; "it should be built into the aesthetic instead of just dots" |
 
 ## What separates the two (our reading of the lists above)
 
 - **Rendered physical hardware, kept dim, with live data on top.** The loved Gt7HoodPro plate is Blender and ComfyUI hardware at low luminance; the lit run against the unlit lenses is what TJX pinned. Flat vector fills and procedural-only parts read as "factory".
 - **Telemetry that fills space with depth.** The rev tunnel filling back to front and the sky or horizon moving with G turned empty space into the instrument. Boxes of numbers, ornamental glow and swept ribbons did not.
 - **Real glass in clear, separate pieces.** Thickness, rims and a lip, each piece its own object over OLED black; never one murky slab, never frost or tint.
-- **Original ideas from the research.** TJX wants the thread to bring several ideas built on the reference, not trace the real car part for part, and not wait for TJX to supply them.
+- **A recreation is true to the real one; every other dash has an idea of its own.** On the dashes whose catalog target is Recreation, TJX wants the car itself: "yoo nice dont drift from the real one needs 1:1 we do mph" (2026-12-16). Proportions, finishes, light, colour, lettering and the real mph scale come from the named photo. Where TJX put an own idea on top (the Superscreen's sky tunnel), that idea wins. On inspired and concept dashes TJX wants several ideas built on the reference, not a traced car, and does not want to have to supply them.
 - **Beyond today's products.** A layout that matches a current phone or car UI falls short; the bar is a 2027 production car or a film's hero prop.
 
 ## Lines
 
 - **TV1.** Beside the five shipped goldens at 1:1 (`docs/DESIGN_BAR.md` §1), does the dash hold its own on its family's axis: finish, hardware depth, light, legibility?
-- **TV2.** Does it avoid every rejected pattern above? Name the closest one and say why the dash is not that.
-- **TV3.** Is its hero part rendered physical hardware (Blender, ComfyUI) or real optics (`docs/specs/optics.md`), and not flat vector fills or procedural-only?
+- **TV2.** Does it avoid every rejected pattern above? Name the closest one and say why the dash is not that. A faithful copy is no rejected pattern on a recreation; a copy that misses the car is.
+- **TV3.** Is its hero part rendered physical hardware (Blender, ComfyUI) or real optics (`docs/specs/optics.md`), and not flat vector fills or procedural-only? Does rendered metal hold beside the film's stills (FG1 to FG12 of the `film-grade-hardware` skill)?
 - **TV4.** Does live telemetry drive a signature moment of the dash's own, beyond numbers in boxes, the way the rev tunnel or the lit LED run did?
-- **TV5.** Is the core idea the dash's own, from its research: neither a part-for-part copy of a real display nor a repeat of a sibling dash?
+- **TV5.** On a recreation: is it true to the real one on the named photo, part by part, and is each departure listed with its reason and TJX's words? On any other dash: is the core idea its own, from its research, and not a traced car? On every dash: is it no repeat of a sibling?
 - **TV6.** Next to a current production phone or car UI, does it read as 2027-future rather than merely modern?
