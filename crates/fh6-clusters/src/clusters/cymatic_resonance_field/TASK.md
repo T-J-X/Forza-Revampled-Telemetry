@@ -2,10 +2,10 @@
 
 ## Now
 
-- Stage: plates (the recipe is written, its render waits in the local lane)
+- Stage: plates (rendered lamp by lamp on 2026-12-22, being balanced; board r1.3 has passed)
 - On the branch, not on `main`: the ring's four states as on board r1.2 (the jewel at the seam strobes, the ring holds at half its light), the settled sand as files out of the recipe, the sand macro, the plate recipe that renders lamp by lamp. `main` was merged in on 2026-12-22 20:1x UTC (`0329c5e2`), no conflict.
-- Four sand sheets wait for Asset check and stay out of git until then (`masters\sand_cockpit.png`, `sand_hood.png`, `sand_ring_cockpit.png`, `sand_ring_hood.png`). Without them the cluster draws 2,400 still grains for each figure.
-- Board r1.3 is in Penpot (rows y 19200 and 21600, panels y 24000) and waits for its R0: request `reviewers\requests\20261222-2254_CymaticResonanceField_board_r1.3_R0.md`, row of 22:55 UTC in `mail\lead-design.md`. Its plate, lip and cells are computed stand-ins.
+- Out of git until Asset check passes them: the cockpit's plates, cells and jewel, and the sand sheets (`assets/clusters/cymatic_resonance_field/*.png`, untracked). Without them the cluster draws its procedural plate and 2,400 still grains for each figure.
+- **Board r1.3: R0 PASS from Lead · Design, cockpit and hood, 2026-12-22 23:08 UTC, no new board.** Its ten points for the code: `D:\FH6\dashes\cymatic_resonance_field\boards\r1.3\review_lead-design\FINDINGS.md` (sand 1.9 times lighter, the ring lights the bars' outer third, the limiter's sand at the ring's hue, a figure holds until 3 % past its border, the lip brightest at the upper left and at least 5 times its lower right, the pane's edges from light to dark, TJX's logo from the file, the hood once over a light bonnet).
 - Passed: board r1.2 (R0, Lead · Design, 2026-12-16 11:40); sand macro b (Tools · Asset check, 2026-12-16). Render of `a90aa5e4`: GPU p50 0.198 ms, p99 0.230 ms; its flash audit said no (the whole ring strobes). Whether the unit tests and `dash_gates` pass on that head is not recorded.
 - Kept out of git on purpose: the six runtime plates of 2026-12-16, because they never passed Asset check. Copies: `D:\FH6\dashes\cymatic_resonance_field\renders\2026-12-16_plates-r1_runtime\`. The next render replaces them; until it passes, the cluster draws its procedural plate.
 - From Asset check, 2026-12-22 06:35: the sand keeps its PASS; real grains vary more in brightness, p95/p5 2.7 against our 2.0. The new sheets use 2.7.
@@ -16,7 +16,12 @@
 
 ## Next action
 
-Look at the first render of the lamp groups (item 1). The recipe leaves the joined masters and the sheets `plate_cockpit_1to1.png` and `plate_hood_1to1.png` in `D:\FH6\dashes\cymatic_resonance_field\masters\`, also when a plate is over a limit. The balance of the light (`GROUP_STOPS`, the aims in `compose.rs`, the share of the edge lamps) is then changed on the CPU: the renders are cached, so `build` joins them again without the card. Only geometry, glass and lamp places need a new render.
+Get the second plate render into the card's line. The first one (23:13 to 23:21 UTC) reads as a photo at 1:1, but these faults need the recipe:
+
+1. **The lip:** no lamp reaches its upper left in the cockpit view, and in the hood the front wall's lamps show through the back of the glass as an even grey card with a hard end at the middle (1.6 % of the part in one tone, so the gate wrote no hood files). Give the edges an even band of light all round and let the flag of `compose.rs` shape it by angle.
+2. **The nut** is mirror chrome with hard black and white bars. The real one (Commons, `Chladni plate 10.jpg`) is satin steel with a fine diamond knurl.
+
+Done on the processor, in `compose.rs`: `Groups::soften` spreads the still lamps on the face (their mirror image was a hard grey rectangle), and `Flag` weights the rim's light by angle. In the cluster, not in the plate: the glass goes darker under a lit cell, the jewel's streak ends 24 px down the face.
 
 ## Left, in order
 
