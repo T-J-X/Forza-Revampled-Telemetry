@@ -601,11 +601,11 @@ mod tests {
     fn a_heavy_face_is_as_heavy_as_the_boards() {
         let font = Fonts::new().unwrap().role(FontRole::Wide);
         // The three sizes of the scale: em and stroke, and what is left for the extra strikes.
-        for (em, stroke, rest) in [(34.72, 1.9, 0.0), (28.47, 3.1, 0.66), (60.0, 7.2, 1.725)] {
-            let h = Heavy::new(font, em, stroke, Color::WHITE);
-            let side = h.style.weight * em / 32.0 + h.rest;
+        for (em, stroke, extra) in [(34.72, 1.9, 0.0), (28.47, 3.1, 0.66), (60.0, 7.2, 1.725)] {
+            let (weight, rest) = Heavy::new(font, em, stroke, Color::WHITE).split(1.0);
+            let side = weight * em / 32.0 + rest;
             assert!((side - stroke * 0.5).abs() < 1e-3, "{em}: {side}");
-            assert!((h.rest - rest).abs() < 0.01, "{em}: {}", h.rest);
+            assert!((rest - extra).abs() < 0.01, "{em}: {rest}");
         }
     }
 
