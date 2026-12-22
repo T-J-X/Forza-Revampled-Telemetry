@@ -11,9 +11,10 @@ use crate::paint::{
     BlendMode, Environment, GradientKind, Grooves, ImageId, ImageWrap, OpticalGlass, Paint, Refraction, Spread,
 };
 use crate::palette::Palette;
+use crate::ribbon::{self, RibbonNode, Strip};
 use crate::scene::{
     pack_bloom, Bloom, DrawCmd, GpuClip, GpuPaint, Instance, LayerOptions, Scene, Segment, MAX_CLIPS, MAX_INSTANCES,
-    MAX_MESHES, MAX_MISSING, MAX_PAINTS, MAX_POINTS, MAX_SEGMENTS,
+    MAX_MESHES, MAX_MISSING, MAX_NODES, MAX_PAINTS, MAX_POINTS, MAX_SEGMENTS,
 };
 use crate::shape::{
     encode_piece, encode_simple, flag, kind, mode, Encoded, Glow, Piece, Shadow, Shape, Stroke, StrokeAlign,
@@ -388,6 +389,60 @@ impl<'f> Painter<'f> {
         self.push(enc, rect, &paint, mode::FILL, [0.0; 4]);
     }
 
+    /// Lays `image` along a path: a strip through the cross-sections `nodes`, such as a road, a
+    /// trail of light or a wall seen in perspective.
+    ///
+    /// Neighbours meet without a seam or a line drawn twice, also when they add light, so one
+    /// strip may be cut into several calls that share a node. Its two long sides are soft; its
+    /// two ends are not. Ribbons with
+    /// the same blend mode and image share one draw call.
+    ///
+    /// A node behind the eye (a depth of 0 or less), far off the screen or with a value that is
+    /// no number ends the strip there; the next one starts another. When the frame's list of
+    /// nodes is full the rest is left out and counted ([`Scene::dropped`]).
+    pub fn ribbon(&mut self, image: ImageId, nodes: impl IntoIterator<Item = RibbonNode>) {
+        if self.state.opacity <= 0.0 {
+            return;
+        }
+        let first = self.scene.nodes.len();
+        let strip = Strip {
+            xf: self.state.xf,
+            opacity: self.state.opacity,
+            clip: self.state.clip,
+            bloom: pack_bloom(self.state.bloom),
+            straight: self.images.is_straight(image),
+        };
+        let (mut bounds, dropped) = ribbon::record(&mut self.scene.nodes, MAX_NODES, &strip, nodes.into_iter());
+        self.scene.dropped += u32::from(dropped);
+        if let Some(clip) = self.state.clip_rect {
+            bounds = bounds.intersect(&clip.expand(1.0));
+        }
+        if bounds.is_empty() || !self.ensure_segment() {
+            self.scene.nodes.truncate(first);
+            return;
+        }
+        self.mark_drawn(&bounds);
+        self.scene.bloom_used |= strip.bloom != 0;
+        let blend = self.state.blend;
+        let added = first as u32..self.scene.nodes.len() as u32;
+        let open = self.last_draw_is_open();
+        match self.scene.draws.last_mut() {
+            Some(DrawCmd::Ribbon {
+                nodes,
+                blend: b,
+                image: i,
+            }) if open && *b == blend && *i == image => nodes.end = added.end,
+            _ => self.scene.draws.push(DrawCmd::Ribbon {
+                nodes: added,
+                blend,
+                image,
+            }),
+        }
+        if let Some(seg) = self.scene.segments.last_mut() {
+            seg.draws.end = self.scene.draws.len() as u32;
+        }
+    }
+
     /// Records a mesh draw (glTF car) at the current layer. The mesh pass is depth-tested and
     /// unlit / matcap with a rim light.
     pub fn mesh(&mut self, draw: &MeshDraw) {
@@ -602,6 +657,14 @@ impl<'f> Painter<'f> {
         }
     }
 
+    /// Whether the last draw call is the open segment's, so that more of the same may join it.
+    fn last_draw_is_open(&self) -> bool {
+        self.scene
+            .segments
+            .last()
+            .is_some_and(|s| s.draws.end == self.scene.draws.len() as u32 && s.draws.start < s.draws.end)
+    }
+
     fn push(&mut self, enc: Encoded, bbox: Rect, paint: &Paint, coverage_mode: u32, style: [f32; 4]) {
         if self.scene.instances.len() >= MAX_INSTANCES {
             self.scene.dropped += 1;
@@ -696,11 +759,7 @@ impl<'f> Painter<'f> {
         let extend = matches!(
             self.scene.draws.last(),
             Some(DrawCmd::Shapes { instances, blend: b, image: i }) if *b == blend && *i == image && instances.end == index
-        ) && self
-            .scene
-            .segments
-            .last()
-            .is_some_and(|s| s.draws.end == self.scene.draws.len() as u32 && s.draws.start < s.draws.end);
+        ) && self.last_draw_is_open();
         if extend {
             if let Some(DrawCmd::Shapes { instances, .. }) = self.scene.draws.last_mut() {
                 instances.end = index + 1;

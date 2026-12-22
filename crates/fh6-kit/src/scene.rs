@@ -4,6 +4,7 @@
 use crate::math::{finite_or, Rect};
 use crate::mesh::MeshCmd;
 use crate::paint::{BlendMode, ImageId};
+use crate::ribbon::GpuNode;
 use bytemuck::{Pod, Zeroable};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::Range;
@@ -16,6 +17,8 @@ pub const MAX_PAINTS: usize = 2_048;
 pub const MAX_CLIPS: usize = 256;
 /// Most polyline / polygon points per frame.
 pub const MAX_POINTS: usize = 16_384;
+/// Most ribbon cross-sections per frame ([`crate::Painter::ribbon`]).
+pub const MAX_NODES: usize = 4_096;
 /// Most mesh draws per frame.
 pub const MAX_MESHES: usize = 64;
 /// Most layer segments per frame.
@@ -171,6 +174,12 @@ pub(crate) enum DrawCmd {
         blend: BlendMode,
         image: Option<ImageId>,
     },
+    /// Ribbons: a quad from each node to the next, but for the last of every strip.
+    Ribbon {
+        nodes: Range<u32>,
+        blend: BlendMode,
+        image: ImageId,
+    },
     /// One mesh draw (index into `Scene::meshes`).
     Mesh(u32),
 }
@@ -241,6 +250,7 @@ pub struct Scene {
     pub(crate) paints: Vec<GpuPaint>,
     pub(crate) clips: Vec<GpuClip>,
     pub(crate) points: Vec<[f32; 2]>,
+    pub(crate) nodes: Vec<GpuNode>,
     pub(crate) draws: Vec<DrawCmd>,
     pub(crate) segments: Vec<Segment>,
     pub(crate) meshes: Vec<MeshCmd>,
@@ -297,6 +307,7 @@ impl Scene {
             paints: Vec::with_capacity(MAX_PAINTS),
             clips: Vec::with_capacity(MAX_CLIPS),
             points: Vec::with_capacity(MAX_POINTS),
+            nodes: Vec::with_capacity(MAX_NODES),
             draws: Vec::with_capacity(MAX_INSTANCES.min(4096)),
             segments: Vec::with_capacity(MAX_SEGMENTS),
             meshes: Vec::with_capacity(MAX_MESHES),
@@ -320,6 +331,7 @@ impl Scene {
             params: [0.0; 4],
         });
         self.points.clear();
+        self.nodes.clear();
         self.draws.clear();
         self.segments.clear();
         self.meshes.clear();
@@ -379,13 +391,13 @@ impl Scene {
             self.segments.capacity(),
             self.meshes.capacity(),
             self.missing_glyphs.capacity(),
-            0,
+            self.nodes.capacity(),
         ]
     }
 
     /// A hash of what this frame draws, so a test can tell whether an input reached the frame
     /// without a GPU readback. It covers every visible instance with the paint and clip it uses,
-    /// the point lists, the draw runs, the layer segments and the mesh draws, bit for bit, with
+    /// the point lists, the ribbons with the clips they use, the draw runs, the layer segments and the mesh draws, bit for bit, with
     /// three normalisations: instances and meshes at zero opacity are left out (they draw
     /// nothing), mesh handles count by first use (a rebuilt cluster uploads its meshes again
     /// under new handles), and `-0.0` hashes as `0.0`. Images and meshes hash by handle, so a
@@ -415,6 +427,19 @@ impl Scene {
         self.instance_prints().hash(&mut h);
         h.write_usize(self.points.len());
         hash_floats(&mut h, bytemuck::cast_slice(&self.points));
+        h.write_usize(self.nodes.len());
+        for n in &self.nodes {
+            for v in [n.ends, n.uv, n.tint] {
+                hash_floats(&mut h, &v);
+            }
+            hash_floats(&mut h, &n.depth);
+            h.write_u32(n.ids[0] >> 16);
+            h.write_u32(n.ids[1]);
+            if let Some(c) = self.clips.get((n.ids[0] & 0xFFFF) as usize) {
+                hash_floats(&mut h, &c.rect);
+                hash_floats(&mut h, &c.params);
+            }
+        }
         h.write_usize(self.draws.len());
         for d in &self.draws {
             match d {
@@ -426,6 +451,13 @@ impl Scene {
                     h.write_u8(0);
                     h.write_u32(at(&instance_ranks, instances.start));
                     h.write_u32(at(&instance_ranks, instances.end));
+                    blend.hash(&mut h);
+                    image.hash(&mut h);
+                }
+                DrawCmd::Ribbon { nodes, blend, image } => {
+                    h.write_u8(2);
+                    h.write_u32(nodes.start);
+                    h.write_u32(nodes.end);
                     blend.hash(&mut h);
                     image.hash(&mut h);
                 }
@@ -563,10 +595,11 @@ impl Scene {
         self.for_each_float(|v| n += usize::from(!v.is_finite()));
         n + self.instances.iter().map(|i| halves(i.ids[3])).sum::<usize>()
             + self.meshes.iter().map(|m| halves(m.bloom)).sum::<usize>()
+            + self.nodes.iter().map(|n| halves(n.ids[1])).sum::<usize>()
     }
 
-    /// Calls `f` with every float the GPU reads: instance, paint, clip and point data, layer
-    /// blur and frost sigmas, and the mesh draws.
+    /// Calls `f` with every float the GPU reads: instance, paint, clip, point and ribbon data,
+    /// layer blur and frost sigmas, and the mesh draws.
     fn for_each_float(&self, mut f: impl FnMut(f32)) {
         let mut all = |vs: &[f32]| vs.iter().copied().for_each(&mut f);
         for i in &self.instances {
@@ -586,6 +619,12 @@ impl Scene {
             all(&c.params);
         }
         all(bytemuck::cast_slice(&self.points));
+        for n in &self.nodes {
+            for v in [n.ends, n.uv, n.tint] {
+                all(&v);
+            }
+            all(&n.depth);
+        }
         for s in &self.segments {
             all(&[s.blur_px, s.backdrop_px.unwrap_or(0.0)]);
         }
