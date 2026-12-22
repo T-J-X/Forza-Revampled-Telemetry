@@ -492,10 +492,13 @@ fn edge(d: f64, r: f64) -> f64 {
 // The car
 // ---------------------------------------------------------------------------------------------
 
-/// Half the gap between two panels.
-const GAP: f64 = 0.3;
+/// Half the gap between two panels. Thin on purpose: one car px is 13 mm, a real gap is 4 mm, and a
+/// line of 2 px reads as ink at the dash's own size (look test 1).
+const GAP: f64 = 0.14;
 /// The rounded edge of a pressed panel.
-const LIP: f64 = 0.65;
+const LIP: f64 = 0.35;
+/// Half the width of a line pressed through the paint: door cuts, flap, bumper joints, flare joint.
+const CUT: f64 = 0.2;
 
 /// The body: its lines and the borders of its panels.
 #[derive(Debug)]
@@ -815,7 +818,7 @@ impl Car {
         let bumper_rear = segment(ax, y, [72.8, 123.0], [78.5, 122.0]);
         let flap = ((x + 62.5).hypot(y - 72.0) - 4.4).abs();
         let handle = segment(ax, y, [64.0, 20.0], [64.2, 29.0]) - 0.6;
-        0.3 - door_front
+        CUT - door_front
             .min(door_rear)
             .min(bumper_front)
             .min(bumper_rear)
@@ -838,7 +841,7 @@ impl Car {
             &self.tail_lamp,
         ];
         // The rear flares are bolted on: their joint runs a hand's breadth in from the edge.
-        let joint = 0.28 - (self.outline.depth(x, y) - 9.0).abs();
+        let joint = CUT - (self.outline.depth(x, y) - 9.0).abs();
         let joint = joint.min(y - 50.0).min(121.0 - y);
         let mut open = Self::slots(x, y).max(Self::cuts(x, y)).max(joint);
         for p in panels {
@@ -882,7 +885,7 @@ impl Car {
         let paint = Panel {
             name: "body",
             bounds: b,
-            step: 0.45,
+            step: 0.3,
             floor: 2.0,
             finish: vec![Finish::Paint, Finish::Void],
             field: Box::new(move |x, y| c3.outline.depth(x, y).min(-c3.openings(x, y))),
@@ -1021,7 +1024,8 @@ impl Car {
         }
     }
 
-    /// Windscreen, side glass and rear screen. The cage behind them shows as a second finish.
+    /// Windscreen, side glass and rear screen. What shows behind the glass, the cage and the dash
+    /// top, lies on it as parts of their own, so that it has clean borders.
     fn glazing(self: &Arc<Self>) -> Vec<Panel> {
         const FRONT_CAGE: [[[f64; 2]; 2]; 3] = [
             [[-48.0, -40.0], [-37.0, -8.0]],
@@ -1034,36 +1038,55 @@ impl Car {
             [[-42.0, 74.0], [-40.0, 104.0]],
             [[42.0, 74.0], [40.0, 104.0]],
         ];
-        let glass = |name: &'static str, l: Loop, cage: &'static [[[f64; 2]; 2]], dash: bool| -> Panel {
+        let glass = |name: &'static str, l: Loop| -> Panel {
             let c = Arc::clone(self);
             Panel {
                 name,
                 bounds: l.bounds(1.0),
                 step: 0.4,
                 floor: 55.0,
-                finish: vec![Finish::Glass, Finish::Cage, Finish::Void],
+                finish: vec![Finish::Glass, Finish::Void],
                 field: Box::new(move |x, y| l.depth(x, y)),
                 height: Box::new(move |x, y, d| c.skin(x, y) - 0.35 - edge(d, 0.4)),
-                slot: Box::new(move |x, y, d| {
-                    // The printed black border hides what lies behind the glass's edge.
-                    if d < 2.6 {
-                        return 0;
-                    }
-                    let tube = cage.iter().any(|s| segment(x, y, s[0], s[1]) < 1.35);
+                slot: Box::new(|_, _, _| 0),
+            }
+        };
+        let behind = |name: &'static str, l: Loop, cage: &'static [[[f64; 2]; 2]], dash: bool| -> Panel {
+            let c = Arc::clone(self);
+            Panel {
+                name,
+                bounds: l.bounds(1.0),
+                step: 0.3,
+                floor: 55.0,
+                finish: vec![Finish::Cage, Finish::Void],
+                field: Box::new(move |x, y| {
+                    let tubes = cage
+                        .iter()
+                        .map(|s| 1.35 - segment(x, y, s[0], s[1]))
+                        .fold(f64::MIN, f64::max);
                     // The dash top, with the binnacle's hood on the driver's side.
                     let hood = 4.5 * (-((x + 21.0) / 10.0).powi(4)).exp();
-                    let top = dash && y < cowl(x.abs()) + 12.0 + hood;
-                    u8::from(tube || top)
+                    let top = if dash {
+                        cowl(x.abs()) + 12.0 + hood - y
+                    } else {
+                        f64::MIN
+                    };
+                    // The printed black border hides what lies behind the glass's edge.
+                    tubes.max(top).min(l.depth(x, y) - 2.6)
                 }),
+                height: Box::new(move |x, y, _| c.skin(x, y) - 0.33),
+                slot: Box::new(|_, _, _| 0),
             }
         };
         vec![
-            glass("windscreen", self.windscreen.clone(), &FRONT_CAGE, true),
-            glass("rear_screen", self.rear_screen.clone(), &REAR_CAGE, false),
-            glass("door_glass_right", self.door_glass.clone(), &[], false),
-            glass("door_glass_left", self.door_glass.mirrored(), &[], false),
-            glass("quarter_glass_right", self.quarter_glass.clone(), &[], false),
-            glass("quarter_glass_left", self.quarter_glass.mirrored(), &[], false),
+            glass("windscreen", self.windscreen.clone()),
+            behind("behind_windscreen", self.windscreen.clone(), &FRONT_CAGE, true),
+            glass("rear_screen", self.rear_screen.clone()),
+            behind("behind_rear_screen", self.rear_screen.clone(), &REAR_CAGE, false),
+            glass("door_glass_right", self.door_glass.clone()),
+            glass("door_glass_left", self.door_glass.mirrored()),
+            glass("quarter_glass_right", self.quarter_glass.clone()),
+            glass("quarter_glass_left", self.quarter_glass.mirrored()),
         ]
     }
 
