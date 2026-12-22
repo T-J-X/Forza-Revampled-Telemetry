@@ -129,8 +129,9 @@ const FAR_POWER: f32 = 0.06;
 /// The same lamp as the wall, the blocks and the cap see it: strips close under the lip at this
 /// radius and height, this many degrees apart.
 const NEAR: [f32; 3] = [205.0, 62.0, 8.0];
-/// The strips' power.
+/// The strips' power, for the wall and for the cap, whose edge mirrors them.
 const NEAR_POWER: f32 = 0.45;
+const CAP_POWER: f32 = 0.010;
 /// How bright the wall's lit lip and the cap's side are on the photo, against the brightest streak:
 /// the measure for [`deep`].
 const WALL_LIGHT: f32 = 0.48;
@@ -240,19 +241,21 @@ fn bell(off: f32) -> f32 {
     1.75 * (-(off / 19.0).powi(2)).exp() + 0.26 * (-(off / 50.0).powi(2)).exp()
 }
 
-/// The hidden lamp at twelve for the wall and everything that stands up from the face.
-fn near_lamp() -> Value {
+/// The hidden lamp at twelve for what stands up from the face: strips under the lip, each turned to
+/// `aim` (radius and height, px) at its own angle. A strip shines to its front only, so the wall
+/// outside it and the cap inside it need a lamp each.
+fn near_lamp(aim: [f32; 2], power: f32) -> Value {
     let [r, z, step] = NEAR;
-    let strips = (-8_i8..=8).map(|k| {
+    let strips = (-15_i8..=15).map(|k| {
         let off = f32::from(k) * step;
-        let ([x, y], [u, v]) = (polar(r, off), polar(plate::WALL - 1.4, off));
+        let ([x, y], [u, v]) = (polar(r, off), polar(aim[0], off));
         let width = step.to_radians() * r;
         lamp(
             &format!("near_{k}"),
             [x, y, z],
-            [u, v, 50.0],
+            [u, v, aim[1]],
             [width, 5.0],
-            NEAR_POWER * bell(off),
+            power * bell(off),
         )
     });
     lit(strips.collect())
@@ -734,12 +737,14 @@ fn dial_light(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
         "each lamp's streaks on the turned face, tinted and added live",
     )?;
     let sc = scene("t50_wall", Frame::square(0.0, 0.0, POD), MASTER, plate::pod());
-    let Some(wall) = render(ctx, &sc, vec![near_lamp()])?.pop() else {
+    let hidden = near_lamp([plate::WALL - 1.4, 50.0], NEAR_POWER);
+    let Some(wall) = render(ctx, &sc, vec![hidden])?.pop() else {
         return Err(tool_err("blender", "the wall has no picture"));
     };
     let field = turned(&wall, 0.0, WALL_CELL);
     let gain = full_scale(&field, WALL_CELL, [plate::FACE + 1.0, plate::WALL - 1.0]);
-    let band = [plate::FACE - 0.5, GLASS];
+    // The face's own edge catches this lamp too; the face has a picture of its own.
+    let band = [plate::FACE + 1.0, GLASS];
     rows.save(
         ctx,
         "wall.png",
@@ -764,7 +769,7 @@ fn caps(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
             MASTER,
             vec![plate::cap(r)],
         );
-        let Some(im) = render(ctx, &sc, vec![near_lamp()])?.pop() else {
+        let Some(im) = render(ctx, &sc, vec![near_lamp([r - 3.0, 3.0], CAP_POWER)])?.pop() else {
             continue;
         };
         let field = turned(&im, 0.0, side);
@@ -1131,8 +1136,11 @@ mod tests {
     #[test]
     fn a_lamp_is_brightest_at_its_own_place() {
         assert!((-8_i8..8).all(|k| (bell(f32::from(k) * 8.0) < bell(f32::from(k + 1) * 8.0)) == (k < 0)));
-        let near = near_lamp();
-        assert_eq!(near["lights"].as_array().map(Vec::len), Some(17));
+        // Lit at the wall outside the strips, then at the cap inside them.
+        for aim in [[plate::WALL - 1.4, 50.0], [plate::CAP - 3.0, 3.0]] {
+            let near = near_lamp(aim, NEAR_POWER);
+            assert_eq!(near["lights"].as_array().map(Vec::len), Some(31));
+        }
         // A streak as bright at the cap as at the rim needs a lamp many dials away.
         const { assert!(FAR[0] > 30.0 * plate::FACE) };
     }

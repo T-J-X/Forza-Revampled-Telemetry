@@ -32,11 +32,11 @@ pub const BLOCK: [f32; 2] = [190.0, 217.0];
 /// Nothing of a wing stands inside this radius, which the pod's ring covers.
 const CLEAR: f32 = 246.0;
 
-/// The leather brow.
+/// The leather brow. Its end at the pod is a blunt point, sewn to the pod's shoulder (photo 08).
 const BROW: Curve = Curve(
-    [186.0, -208.0],
+    [211.0, -213.0],
     &[
-        C([212.0, -234.0], [236.0, -243.0], [268.0, -242.0]),
+        C([214.0, -222.0], [232.0, -240.0], [262.0, -242.4]),
         C([420.0, -238.0], [556.6, -224.0], [643.3, -200.0]),
         C([703.7, -182.0], [737.6, -146.0], [741.4, -100.0]),
         L([742.4, -82.0]),
@@ -45,9 +45,32 @@ const BROW: Curve = Curve(
         C([650.9, -47.0], [641.5, -58.0], [635.8, -78.0]),
         C([618.8, -134.0], [573.6, -166.0], [509.4, -179.0]),
         C([426.0, -193.0], [330.0, -199.0], [250.0, -200.0]),
-        L([186.0, -200.0]),
+        L([228.0, -200.0]),
+        C([219.0, -200.0], [212.0, -206.0], [211.0, -213.0]),
     ],
 );
+/// The upper edge of the pod's leather shoulder, from behind the rim to the brow's crest (photo 08).
+const SHOULDER_TOP: Curve = Curve(
+    [110.0, -209.0],
+    &[
+        C([130.0, -214.0], [160.0, -224.0], [190.0, -232.5]),
+        C([208.0, -236.5], [230.0, -239.8], [256.0, -242.2]),
+    ],
+);
+/// The shoulder. It runs on under the brow's end and behind the rim.
+const SHOULDER: Curve = Curve(
+    [110.0, -209.0],
+    &[
+        C([130.0, -214.0], [160.0, -224.0], [190.0, -232.5]),
+        C([208.0, -236.5], [230.0, -239.8], [256.0, -242.2]),
+        L([262.0, -226.0]),
+        L([256.0, -201.0]),
+        L([110.0, -201.0]),
+    ],
+);
+/// How the shoulder leans, by px below y = -243: up to the windscreen, which lights it, then under
+/// itself into the dark.
+const SHOULDER_LEAN: [P2; 5] = [[0.0, 35.0], [29.0, 25.0], [34.0, 10.0], [39.0, -14.0], [44.0, -34.0]];
 /// The brow's lower edge, where the suede starts.
 const BROW_LOW: Curve = Curve(
     [150.0, -200.0],
@@ -208,11 +231,17 @@ pub mod m {
             .set("aniso", 1.0)
             .set("across", true)
     }
-    /// The gear cap and its chamfer.
+    /// The gear cap's top, turned steel. It is dark because it faces the driver and not a lamp.
     pub fn cap() -> Mat {
-        metal("cap", [0.1125, 0.1155, 0.1275], 0.34, "spun", 0.8).set("aniso", 0.9)
+        metal("cap", [0.46, 0.47, 0.50], 0.40, "spun", 0.8)
+            .set("aniso", 1.0)
+            .set("across", true)
     }
-    /// See [`cap`].
+    /// The gear cap's satin edge.
+    pub fn cap_side() -> Mat {
+        polished("cap_side", [0.40, 0.405, 0.42], 0.30)
+    }
+    /// The polished edge of a knob and of the switch plate.
     pub fn cap_edge() -> Mat {
         polished("cap_edge", [0.40, 0.405, 0.42], 0.15)
     }
@@ -228,6 +257,10 @@ pub mod m {
     /// lit crest, so it is a smooth skin; its folds are modelled.
     pub fn leather() -> Mat {
         paint("leather", [0.012, 0.025, 0.072], 0.50, 0.5)
+    }
+    /// The same hide drawn tight over the pod's shoulder, where it shines.
+    pub fn shoulder() -> Mat {
+        paint("shoulder", [0.012, 0.025, 0.072], 0.30, 1.0)
     }
     /// The suede, tinted: `nap` is the neutral ComfyUI texture, whose mid grey is 0.214 linear.
     fn suede(name: &str, nap: &Path, tint: [f32; 3]) -> Mat {
@@ -579,17 +612,23 @@ pub fn shroud() -> Part {
     )
 }
 
-/// The gear cap, a low spun disc of radius `r` with a polished chamfer.
+/// The gear cap, a low disc of radius `r`: a grooved top inside a satin edge 6 px wide, which leans so
+/// that it shows the driver the hidden lamp under the lip.
 pub fn cap(r: f32) -> Part {
+    let [lamp, height, _] = super::NEAR;
+    let sight = (height - 3.0).atan2(lamp + 3.0 - r);
+    // A little steeper than a mirror would stand: the shine is then as wide as on the board.
+    let lean = 0.5 * (std::f32::consts::FRAC_PI_2 - sight) + 2.4_f32.to_radians();
+    let top = 1.2 + 6.0 * lean.tan();
     let p = Profile::new()
         .sharp(r, -1.0, 1)
         .round(r, 1.2, 1, 0.5)
-        .round(r - 6.0, 6.0, 1, 1.0)
-        .round(r - 7.4, 5.6, 0, 0.6)
-        .round(r - 9.0, 4.9, 0, 0.6)
-        .sharp(0.0, 4.9, 0)
+        .round(r - 6.0, top, 1, 1.0)
+        .round(r - 7.4, top - 0.4, 0, 0.6)
+        .round(r - 9.0, top - 1.1, 0, 0.6)
+        .sharp(0.0, top - 1.1, 0)
         .build();
-    Part::lathe("gear_cap", [0.0, 0.0], 0.0, p, vec![m::cap(), m::cap_edge()])
+    Part::lathe("gear_cap", [0.0, 0.0], 0.0, p, vec![m::cap(), m::cap_side()])
 }
 
 /// The small lamp over the gear at `at`, where the car keeps its oil lamp: a domed lens in a dark
@@ -710,6 +749,15 @@ fn brow() -> Mesh {
     body(&o, 0.6, 20.0, |x, y, d| {
         let fold = FOLD * folds(x, y, near(&low, x, y)) * (d / 3.0).clamp(0.0, 1.0);
         40.0 + 1.15 * pad.at(x, y) - fold
+    })
+}
+
+/// The pod's leather shoulder. It lies lower than the brow's end, which stands on it.
+fn shoulder() -> Mesh {
+    let (o, top) = (SHOULDER.outline(3.0), SHOULDER_TOP.points(3.0));
+    let lean = Section::new(&SHOULDER_LEAN);
+    body(&o, 0.6, 0.0, |x, y, _| {
+        17.0 + lean.at(y + 243.0) + round_over(near(&top, x, y), 3.0)
     })
 }
 
@@ -1143,6 +1191,11 @@ pub fn wings(nap: &Path) -> Vec<Part> {
     let [nacelle, plate_lip, plate] = switch_block();
     let right: Vec<(&str, Mesh, Vec<Mat>)> = vec![
         ("brow", brow(), vec![m::leather(), m::leather(), m::leather()]),
+        (
+            "shoulder",
+            shoulder(),
+            vec![m::shoulder(), m::shoulder(), m::shoulder()],
+        ),
         ("roof", roof(), vec![m::roof(nap), m::roof(nap), m::roof(nap)]),
         ("panel", panel(), vec![m::blast(), m::blast(), m::black()]),
         ("cavity", cavity(), vec![m::black()]),

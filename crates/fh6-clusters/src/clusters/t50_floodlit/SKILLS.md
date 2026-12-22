@@ -28,7 +28,7 @@ Rows run from the back to the front. All of them are in the recipe; the picks an
 | 1 Hood underside, vents | black suede that lies back under the leather; the vent's surround and the bar over the screen are one pressed, blasted panel; three thin vanes | in the leather's shadow; the panel is dark over the opening (.011) and lit under it (.096 falling to .032) | the opening has a depth; the nap shows no blotch and does not repeat |
 | 2 Lower dash | the car's blue suede with one stitched seam | the darkest part of the housing | even stitches, no streaks like denim |
 | 3 Screens | black, with a thin chamfer | no reflection over live data | black at rest |
-| 4 Brows | smooth navy leather, about 45 px thick, rolled; 84 hair-fine folds round the bend that thin out along the straight (photo 02) | one soft broad highlight along the crest | the folds are fine and close, not scratched |
+| 4 Brows | smooth navy leather, about 45 px thick, rolled; 84 hair-fine folds round the bend that thin out along the straight (photo 02). At the pod it ends in a blunt point, sewn to a shoulder of the same hide drawn tight, which runs on behind the rim (photo 08) | one soft broad highlight along the crest; the shoulder shines at about .16 and falls into the dark below | the folds are fine and close, not scratched; no gap between leather and rim |
 | 5 Rail and struts | the same blasted metal; the strut is rounder than the bar and runs into the rail in a round corner | a lit edge towards the screen (.225), dark after 26 px (.020) | the falloff across the strut |
 | 6 Switches | three black knobs a side with straight flutes on a blasted plate with a bright lip | a glint per flute; a thin white-lit ring at each base | flutes can be counted at 3x |
 | 7 Tube and rim | dark blasted tube; the rim from the outside in, as on photo 08 at 6x: a fine machined edge, a blasted band with 160 notches, a dark crest that faces the driver, a polished roll; a smooth key at 12 o'clock; the inner wall nearly black | .33 at 30 and 45 degrees, .11 at 12 o'clock, .008 in the lower half | notches square, even and dark inside; the roll shines at the upper left only; no light line on the glass edge |
@@ -38,7 +38,7 @@ Rows run from the back to the front. All of them are in the recipe; the picks an
 | 11 Rail, figures | matt white print, two thin rings, rungs each 100 rpm in the first two and last two thousands; Michroma with an open 4 (`open_four` in `scale.rs`); kit | one level all round, no halo: 0.62, at Dim 0.35, at Dark 0.195 | the 4 beside photo 01 |
 | 12 Thousand blocks | steel bars from the wall across the rail | top dark (0.03), flanks lit from the side the lamp is on | they stand up from the face |
 | 13 Tyre lamp | a domed red glass in a dark turned seat, where the car keeps its oil lamp | a glint when off, red-orange when lit | a dome, not a disc |
-| 14 Needle, gear cap | painted white flanks with a grey ridge, sides parallel, tip at 179 px, red tip; cap a spun disc with a polished chamfer | both flanks alike (0.93), drawn untinted over the lamps; the cap's side lit, its top dark | straight edges at 3x; same look at four angles |
+| 14 Needle, gear cap | painted white flanks with a grey ridge, sides parallel, tip at 179 px, red tip; cap a grooved disc in a satin edge 6 px wide, which leans so that the driver sees the hidden lamp in it | both flanks alike (0.93), drawn untinted over the lamps; the cap's side lit, its top dark | straight edges at 3x; same look at four angles |
 
 ## Motion plan
 

@@ -17,7 +17,7 @@
 
 ## Next action
 
-Look test 7 is judged (`D:\FH6\dashes\t50_floodlit\look\DECISIONS4.md`): the light, the frame's metal and its curved sections are solved from photo 08 and stand in the recipe. The first render of the housing (15:09, `plate_v4_a.log`) kept the leather, the panels and the switches, but its rim was wrong, so the rim's section was solved again. The whole plate is in line for the card in one job (`plate_v4_c.log`, about 4.5 minutes; the suede is done and tiles). Then: `tile-vet` on the suede, `asset-forge gate` and the PLATE lines of `PRE-CHECK.md`, compose cruise, shift and limiter with `compose_plate.py`, sheets with `stage4.py`, FG1 to FG12, Asset check, and Lead · Design's stage 4 with the hood area and the redline.
+Look test 7 is judged (`D:\FH6\dashes\t50_floodlit\look\DECISIONS4.md`): the light, the frame's metal and its curved sections are solved from photo 08 and stand in the recipe. The housing's second full render (15:38) passes the gate on all three keys and matches photo 08. One job renders the rest and the housing's last change: the leather shoulder that shines beside the pod, and the gear cap under a lamp of its own (`plate_v4_c.log`). Then: `tile-vet` on the suede, `asset-forge gate` and the PLATE lines of `PRE-CHECK.md`, compose cruise, shift and limiter with `compose_plate.py`, sheets with `stage4.py`, FG1 to FG12, Asset check, and Lead · Design's stage 4 with the hood area and the redline.
 
 ## Left, in order
 

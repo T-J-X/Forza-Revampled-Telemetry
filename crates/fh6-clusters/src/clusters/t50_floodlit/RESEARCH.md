@@ -450,7 +450,7 @@ TJX, 2026-12-16: "each scrim and dash fit is custom for each dash we make".
 
 **Hardware, all in one Blender scene**
 - **Pod:** a satin-black tube with a finely toothed lip, a conical inner wall and a recessed, turned face.
-- **Brows:** padded navy leather over a black suede underside.
+- **Brows:** padded navy leather over a black suede underside. Each ends at the pod in a blunt point against the leather of the pod's shoulder, which shines and runs on behind the rim (ref_08).
 - **Vents:** a satin frame, a black opening and three thin vanes on each side.
 - **Rail and struts:** satin aluminium, with blue suede below.
 - **Switches:** bead-blasted aluminium carriers behind black plates, three ribbed knobs each.
