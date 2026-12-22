@@ -6,7 +6,7 @@
 //! | Stage | Comes on | Red end | Rev band | Gear lines | Hub lamp |
 //! |---|---|---|---|---|---|
 //! | Rest | | print, dark red | dark | cool white, thin and dim | dark |
-//! | Build-up | `stage2` (0.85) × the live shift rpm | the same | cream, from there to the rpm, 85% | the same | dark |
+//! | Build-up | `stage2` (0.85) × the live shift rpm | the same | cream, from there to the rpm, 73% | the same | dark |
 //! | Shift | the live shift rpm | lit, steady | warm, full, steady | warm, steady | warm, steady |
 //! | Limiter | `Signals::limiter_held` | lit, steady | red, steady; only its tip strobes (below) | red, steady | red, steady |
 //!
@@ -31,8 +31,8 @@ use fh6_kit::tokens::RevStages;
 use fh6_kit::{LimiterStyle, Signals, Strobe, StrobeClock};
 
 /// The build-up's light, as a share of the shift's: it reads against rest at a squint (R1 gate,
-/// V7), and the shift frame is the brightest the band shows (RL11).
-pub const BUILD_LEVEL: f32 = 0.85;
+/// V7), and the shift frame is the brightest the band shows (RL11). The board's opacity 0.85, as light.
+pub const BUILD_LEVEL: f32 = 0.73;
 /// The rev band's width (px), and the black bed that sets its strobing tip off.
 pub const BAND_W: f32 = 11.0;
 /// The black bed under the tip (px).
@@ -206,7 +206,7 @@ pub enum Hue {
     Cool,
     /// The shift's warm, `#FFE9C2`, steady.
     Warm,
-    /// The limiter's red, `#FF2A1E`, steady (only the white-hot tip strobes).
+    /// The limiter's red, the palette's warning `#FF2D3A`, steady (only the white-hot tip strobes).
     Red,
 }
 
@@ -218,12 +218,12 @@ impl Hue {
             Self::Ink => 0x00E8_DEC8,
             Self::Cool => 0x00C9_CCD6,
             Self::Warm => 0x00FF_E9C2,
-            Self::Red => 0x00FF_2A1E,
+            Self::Red => 0x00FF_2D3A,
         }
     }
 }
 
-/// The board's lights, strokes (px) and opacities for one stage.
+/// The board's lights and strokes (px) for one stage.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Look {
     /// The rev band's light, `None` at rest.
@@ -234,8 +234,8 @@ pub struct Look {
     pub line: Hue,
     /// The gear lines' stroke.
     pub line_width: f32,
-    /// The gear lines' opacity.
-    pub line_opacity: f32,
+    /// The gear lines' light, as a share of their hue's.
+    pub line_level: f32,
     /// The hub lamp's light (R0), `None` below the shift; it never strobes.
     pub hub: Option<Hue>,
     /// From the shift on, the red end, the band and the lines glow.
@@ -246,8 +246,8 @@ pub struct Look {
 pub const RED_PRINT: u32 = 0x00E0_241A;
 /// The same print lit, from the shift on.
 pub const RED_LIT: u32 = 0x00FF_5B45;
-/// The gear lines at rest: their stroke (px) and opacity.
-pub const LINE_REST: [f32; 2] = [2.8, 0.55];
+/// The gear lines at rest: their stroke (px) and their light (the board's opacity 0.55), under RL18's 0.20.
+pub const LINE_REST: [f32; 2] = [2.8, 0.27];
 /// The gear lines' stroke from the shift on (px).
 pub const LINE_LIT_W: f32 = 5.0;
 
@@ -262,10 +262,10 @@ impl Look {
             Stage::Shift => Some(Hue::Warm),
             Stage::Limiter => Some(Hue::Red),
         };
-        let [rest_w, rest_opacity] = LINE_REST;
-        let (line, line_width, line_opacity) = match cue {
+        let [rest_w, rest_level] = LINE_REST;
+        let (line, line_width, line_level) = match cue {
             Some(hue) => (hue, LINE_LIT_W, 1.0),
-            None => (Hue::Cool, rest_w, rest_opacity),
+            None => (Hue::Cool, rest_w, rest_level),
         };
         Self {
             ring: match stage {
@@ -275,7 +275,7 @@ impl Look {
             red: if cue.is_some() { RED_LIT } else { RED_PRINT },
             line,
             line_width,
-            line_opacity,
+            line_level,
             hub: cue,
             glow: cue.is_some(),
         }
@@ -575,7 +575,9 @@ mod tests {
     fn the_look_follows_the_board_stage_by_stage() {
         let rest = Look::of(Stage::Rest);
         assert_eq!((rest.ring, rest.hub, rest.glow), (None, None, false));
-        assert_eq!((rest.line, rest.line_width, rest.line_opacity), (Hue::Cool, 2.8, 0.55));
+        assert_eq!((rest.line, rest.line_width, rest.line_level), (Hue::Cool, 2.8, 0.27));
+        let line = Color::rgb_u32(Hue::Cool.rgb()).luminance() * rest.line_level;
+        assert!(line <= 0.20, "RL18: the lines rest dark: {line}");
         assert_eq!(rest.red, RED_PRINT, "the red end is dark print at rest");
         let build = Look::of(Stage::Build);
         assert_eq!(build.ring, Some(Hue::Ink));
@@ -583,12 +585,12 @@ mod tests {
         for (stage, hue) in [(Stage::Shift, Hue::Warm), (Stage::Limiter, Hue::Red)] {
             let l = Look::of(stage);
             assert_eq!((l.ring, l.line, l.hub), (Some(hue), hue, Some(hue)), "RL12: one colour");
-            assert_eq!((l.line_width, l.line_opacity, l.glow), (LINE_LIT_W, 1.0, true));
+            assert_eq!((l.line_width, l.line_level, l.glow), (LINE_LIT_W, 1.0, true));
             assert_eq!(l.red, RED_LIT, "the red end lights with the shift cue and stays lit");
         }
         assert_eq!(
             [Hue::Ink, Hue::Cool, Hue::Warm, Hue::Red].map(Hue::rgb),
-            [0xE8_DEC8, 0xC9_CCD6, 0xFF_E9C2, 0xFF_2A1E]
+            [0xE8_DEC8, 0xC9_CCD6, 0xFF_E9C2, 0xFF_2D3A]
         );
     }
 

@@ -30,6 +30,9 @@ const fn cap(px: f32) -> f32 {
 /// yellow-green.
 const PRINT_INK: u32 = 0x00E8_DEC8;
 const LABEL_INK: u32 = 0x00A2_B24C;
+/// The live figures and bars on the screen: the same cream at a figure's full light, so the smallest of
+/// them ("0.05") still reads 4.5:1 through the blur gate, and a reading outshines the print beside it.
+const LIVE_INK: u32 = 0x00FF_F4DC;
 /// The empty part of a bar.
 const TRACK: u32 = 0x0023_262B;
 /// The strip: its scale figures, the units beside its glyphs, the speed and its unit, and the ticks
@@ -40,22 +43,31 @@ const SPEED_CAP: f32 = cap(60.0);
 const SPEED_UNIT_CAP: f32 = cap(19.0);
 const BAR_TICK: [f32; 2] = [1.6, 5.0];
 
-/// The glow behind the gear (D2): its light at the middle and at 0.55 of the way out.
-const DRUM_GLOW: [f32; 2] = [0.27, 0.09];
+// The board is an SVG, whose opacities mix colours as encoded numbers; the kit mixes light. So the levels
+// below are the light that gives the board's picture on the ground each one lies on, with the board's own
+// opacity in brackets (`the_lights_give_the_boards_picture`).
+
+/// The glow behind the gear (D2): its light at the middle and at 0.55 of the way out (0.27, 0.09).
+const DRUM_GLOW: [f32; 2] = [0.067, 0.012];
 /// The figures turn away over a tenth of the window at its top and bottom.
 const DRUM_FADE: f32 = 0.1;
 /// The gear lines run out over this share of their length at each end (D2).
 const LINE_FADE: f32 = 0.16;
+/// The light left halfway through an even run to nothing on the board (0.5).
+const HALF_WAY: f32 = 0.22;
 /// From one gear to the next on the drum: a neighbour's whole glyph stands in the window (cold
 /// reviewer, 2026-12-16).
 const DRUM_PITCH: f32 = 102.0;
-/// A neighbour's size and its ink's opacity.
+/// A neighbour's size and its light (0.62).
 const NEIGHBOUR_CAP: f32 = cap(46.0);
-const NEIGHBOUR_OPACITY: f32 = 0.62;
+const NEIGHBOUR_LIGHT: f32 = 0.354;
 /// The width a gear may take in the window (a tenth gear's two figures).
 const GEAR_ROOM: f32 = 140.0;
-/// The lit gear lines' halo: width and opacity.
-const LINE_HALO: [f32; 2] = [18.0, 0.2];
+/// The lit gear lines' halo: width and light (0.2).
+const LINE_HALO: [f32; 2] = [18.0, 0.036];
+/// The strip's quiet print, as shares of the cream's light: the ticks under a bar, the turbine, the pump
+/// (0.7, 0.8, 0.85).
+const STRIP_PRINT: [f32; 3] = [0.45, 0.61, 0.69];
 
 /// A row: its label, its figure, its unit, and the space between the two.
 const ROW_LABEL_CAP: f32 = cap(20.0);
@@ -63,24 +75,25 @@ const ROW_CAP: f32 = cap(34.0);
 const ROW_UNIT_CAP: f32 = cap(17.0);
 const ROW_UNIT_GAP: f32 = 3.0;
 
-/// The rev band's halo: its width and its opacity.
-const BAND_HALO: [f32; 2] = [24.0, 0.18];
+/// The rev band's halo: its width and its light on the black ring (0.18).
+const BAND_HALO: [f32; 2] = [24.0, 0.054];
 /// The limiter tip's white core.
 const TIP_CORE_W: f32 = 5.0;
 /// The hub lamp (Lead · Design R0), a ring of light on the hub's bevel: its radius, its width, its
-/// halo's width and opacity.
-const HUB_LAMP: [f32; 4] = [27.0, 3.0, 11.0, 0.18];
+/// halo's width and light on the metal (0.18).
+const HUB_LAMP: [f32; 4] = [27.0, 3.0, 11.0, 0.11];
 /// The lit outer rim (Lead · Design R3): a 3 px ring on the bevel outside the print, white at the top to
-/// lavender at the bottom, at 0.19 (under the 0.20 static cap; the dash has no lit night state).
+/// lavender at the bottom, faint on the black wall (0.19; under the 0.20 static cap, and the dash has no
+/// lit night state).
 const LIT_RIM_W: f32 = 3.0;
-const LIT_RIM_LEVEL: f32 = 0.19;
+const LIT_RIM_LEVEL: f32 = 0.042;
 const LAVENDER: u32 = 0x00B9_A8FF;
 
-/// The units cut into the silver centre (A8, A9): the ink, the turn, the drop to the second line, and
+/// The units cut into the silver centre (A8, A9): the ink (0.9), the turn, the drop to the second line, and
 /// the smallest cap height drawn (screen px): under it MSDF glyphs fill their quads (light boxes in
 /// the 1080p goldens, gate round 2 V26), and nobody could read them.
 const CUT_INK: u32 = 0x0005_0506;
-const CUT_OPACITY: f32 = 0.9;
+const CUT_OPACITY: f32 = 0.98;
 const CUT_TURN_DEG: f32 = -17.0;
 const CUT_LINE: f32 = 12.0;
 const CUT_MIN_PX: f32 = 6.0;
@@ -95,15 +108,15 @@ const LIT_W: f32 = 6.4;
 const HAND_W: [f32; 2] = [9.0, 8.0];
 const LOOP: [f32; 3] = [41.5, 10.0, 3.8];
 /// The shadow the light throws: its length (the hand stands about 4 px over the dial, and the key
-/// throws 1.28 px per px), its softness, its strength.
-const CAST: [f32; 3] = [5.0, 2.6, 0.5];
+/// throws 1.28 px per px), its softness, its spread and its strength (0.75).
+const CAST: [f32; 4] = [5.0, 3.0, 1.0, 0.9];
 /// The shade round the bars that keeps them apart from the silver under them (gate round 2, item 3):
 /// spread, softness, strength.
 const SHADE: [f32; 3] = [2.5, 4.0, 0.6];
-/// The crown wheel's shadow on the gilt wheel and the floor behind it: its length, softness and strength;
+/// The crown wheel's shadow on the gilt wheel and the floor behind it: its length, softness and strength (0.55);
 /// the radius and width of the wheel's rim; the reach and width of its four spokes, and where the first
 /// one stands on the sprite (radians clockwise from 12 o'clock; `shape.rs`, `wheel`).
-const WHEEL_CAST: [f32; 3] = [3.0, 1.4, 0.55];
+const WHEEL_CAST: [f32; 3] = [3.0, 1.4, 0.79];
 const WHEEL_RIM: [f32; 2] = [27.6, 6.0];
 const WHEEL_SPOKE: [f32; 3] = [26.0, 4.4, 0.435];
 
@@ -166,13 +179,13 @@ impl Still {
     }
 }
 
-/// The ticks, numbered and plain: how far out they reach, their width and their opacity.
-const TICKS: [[f32; 3]; 2] = [[geom::TICK_LONG, 3.3, 0.95], [geom::TICK_SHORT, 2.4, 0.7]];
+/// The ticks, numbered and plain: how far out they reach, their width and their light (0.95, 0.7).
+const TICKS: [[f32; 3]; 2] = [[geom::TICK_LONG, 3.3, 0.9], [geom::TICK_SHORT, 2.4, 0.5]];
 /// The ticks of the rev scale's red end, all heavy and long, as on the car (E1, C2).
 const TICK_RED: [f32; 3] = [geom::TICK_LONG, 4.2, 1.0];
-/// The lit red end's glow: round a tick (its softness and strength), and behind a figure (its radius
-/// and its light in the middle).
-const RED_GLOW: [f32; 4] = [4.5, 0.34, 26.0, 0.26];
+/// The lit red end's glow: round a tick (its softness and light; the board's five strokes of 0.055), and
+/// behind a figure (its radius and its light in the middle; 0.26).
+const RED_GLOW: [f32; 4] = [2.7, 0.07, 26.0, 0.075];
 
 /// The rev scale's red end: every mark from `from` up.
 #[derive(Debug, Clone, Copy)]
@@ -383,7 +396,7 @@ impl PaganiHorologerie {
         for i in 0..s.ticks() {
             let (v, numbered) = s.tick(i);
             let end = end(v);
-            let [out, width, opacity] = match end {
+            let [out, width, light] = match end {
                 Some(_) => TICK_RED,
                 None => TICKS[usize::from(!numbered)],
             };
@@ -397,7 +410,7 @@ impl PaganiHorologerie {
                 };
                 p.glow(&tick, r.ink, glow);
             }
-            p.fill(&tick, end.map_or(print, |r| r.ink).fade(opacity));
+            p.fill(&tick, end.map_or(print, |r| r.ink).fade(light));
         }
         let mut text: StackStr<8> = StackStr::default();
         for i in 0..s.numerals() {
@@ -462,8 +475,13 @@ impl PaganiHorologerie {
                 color: Color::BLACK.fade(strength),
             },
         );
-        let [length, sigma, strength] = CAST;
-        let cast = Shadow::new(polar(Vec2::ZERO, -length, light), sigma, Color::BLACK.fade(strength));
+        let [length, sigma, spread, strength] = CAST;
+        let cast = Shadow {
+            offset: polar(Vec2::ZERO, -length, light),
+            sigma,
+            spread,
+            color: Color::BLACK.fade(strength),
+        };
         for part in [&weight, &bars, &baton] {
             p.shadow(part, cast);
         }
@@ -586,7 +604,7 @@ impl PaganiHorologerie {
         });
         let [prev, cur, next] = self.drum.labels(self.sig.top_gear);
         let roll = self.drum.roll();
-        let (bright, dim) = (pal.roles.ink, glow.fade(NEIGHBOUR_OPACITY));
+        let (bright, dim) = (pal.roles.ink, glow.fade(NEIGHBOUR_LIGHT));
         p.scoped(|p| {
             p.clip(drum, 0.0);
             for (label, place) in [(prev, roll - 1.0), (cur, roll), (next, roll + 1.0)] {
@@ -604,13 +622,15 @@ impl PaganiHorologerie {
                 p.text(drum.center() + vec2(0.0, place * DRUM_PITCH), t, &style(size));
             }
             // The cylinder turns away at the window's ends: the figures darken into it.
-            let clear = Color::BLACK.fade(0.0);
+            let (clear, half) = (Color::BLACK.fade(0.0), Color::BLACK.fade(1.0 - HALF_WAY));
             p.fill(
                 &Shape::rect(drum),
                 Gradient::linear(vec2(0.0, drum.min.y), vec2(0.0, drum.max.y))
                     .stop(0.0, Color::BLACK)
+                    .stop(DRUM_FADE / 2.0, half)
                     .stop(DRUM_FADE, clear)
                     .stop(1.0 - DRUM_FADE, clear)
+                    .stop(1.0 - DRUM_FADE / 2.0, half)
                     .stop(1.0, Color::BLACK),
             );
         });
@@ -625,10 +645,7 @@ impl PaganiHorologerie {
                 p.fill(&line(width), faded(drum, light.fade(glow)));
             }
             let level = if look.glow { 1.0 } else { self.still.lines };
-            p.fill(
-                &line(look.line_width),
-                faded(drum, light.fade(look.line_opacity * level)),
-            );
+            p.fill(&line(look.line_width), faded(drum, light.fade(look.line_level * level)));
         }
     }
 
@@ -646,7 +663,8 @@ impl PaganiHorologerie {
             |k: f32| inked(PRINT_INK, k * self.still.print),
             inked(LABEL_INK, self.still.label),
         );
-        let live = inked(PRINT_INK, 1.0);
+        let live = inked(LIVE_INK, 1.0);
+        let [tick_print, turbine_print, pump_print] = STRIP_PRINT;
         let bar = |p: &mut Painter<'_>, x: f32, share: f32, light: Color, marks: [&str; 3]| {
             let block = |x: f32, y: f32, w: f32, h: f32| Shape::rect(Rect::from_xywh(x, y, w, h));
             p.fill(&block(x, y, width, height), Color::rgb_u32(TRACK));
@@ -660,7 +678,10 @@ impl PaganiHorologerie {
                 .zip(0u8..)
             {
                 let k = 0.5 * f32::from(k);
-                p.fill(&block(x + (width - tick) * k, y + height, tick, long), print(0.7));
+                p.fill(
+                    &block(x + (width - tick) * k, y + height, tick, long),
+                    print(tick_print),
+                );
                 p.text(vec2(x + width * k, y - 8.0), mark, &text(STRIP_CAP, align, print(1.0)));
             }
         };
@@ -668,7 +689,7 @@ impl PaganiHorologerie {
         let x = sx + geom::INSET;
         let (_, marks, unit) = readout::boost_scale(self.sig.unit);
         bar(p, x, self.readouts.boost(), live, marks);
-        turbine(p, vec2(x + 32.0, y - 37.0), print(0.8));
+        turbine(p, vec2(x + 32.0, y - 37.0), print(turbine_print));
         let beside = text(STRIP_UNIT_CAP, Align::Left, small);
         p.text(vec2(x + 52.0, y - 32.0), unit, &beside);
 
@@ -690,7 +711,7 @@ impl PaganiHorologerie {
             let (level, glyph) = if v.fuel_low() {
                 (pal.roles.warning, pal.roles.warning)
             } else {
-                (live, print(0.85))
+                (live, print(pump_print))
             };
             bar(p, x, fuel, level, ["E", "1/2", "F"]);
             pump(p, vec2(x + width - 34.0, y - 39.0), glyph);
@@ -708,7 +729,7 @@ impl PaganiHorologerie {
                 .paint(ink)
                 .align(Align::Left, VAlign::Baseline)
         };
-        let (live, print) = (inked(PRINT_INK, 1.0), inked(PRINT_INK, self.still.print));
+        let (live, print) = (inked(LIVE_INK, 1.0), inked(PRINT_INK, self.still.print));
         let label_ink = inked(LABEL_INK, self.still.label);
         for (rows, x, align) in [
             (readout::LEFT, sx + geom::INSET, Align::Left),
@@ -753,11 +774,13 @@ fn tip_light(lit: f32) -> Color {
 
 /// `light` down a gear line, run out at both its ends ([`LINE_FADE`]).
 fn faded(drum: Rect, light: Color) -> Gradient {
-    let none = light.fade(0.0);
+    let (none, half) = (light.fade(0.0), light.fade(HALF_WAY));
     Gradient::linear(vec2(0.0, drum.min.y), vec2(0.0, drum.max.y))
         .stop(0.0, none)
+        .stop(LINE_FADE / 2.0, half)
         .stop(LINE_FADE, light)
         .stop(1.0 - LINE_FADE, light)
+        .stop(1.0 - LINE_FADE / 2.0, half)
         .stop(1.0, none)
 }
 
@@ -844,6 +867,7 @@ fn fallback_plate(p: &mut Painter<'_>, pal: &Palette) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use fh6_kit::color::{linear_to_srgb, srgb_to_linear};
 
     #[test]
     fn a_row_too_wide_for_its_column_shrinks_and_one_that_fits_does_not() {
@@ -879,6 +903,43 @@ mod tests {
             print <= 0.75 && (print * dark.print - face_light::STILL_DARK).abs() < 1e-4,
             "{print}"
         );
+    }
+
+    /// The board mixes encoded colours, the kit mixes light: every level gives the board's luminance on the
+    /// ground it lies on.
+    #[test]
+    fn the_lights_give_the_boards_picture() {
+        // The light of `ink` over a grey `ground` that looks like the board's `opacity`.
+        let seen = |ink: u32, opacity: f32, ground: f32| {
+            let (ink, under) = (Color::rgb_u32(ink), (1.0 - opacity) * linear_to_srgb(ground));
+            let mix = |c: f32| srgb_to_linear(opacity * linear_to_srgb(c) + under);
+            let out = 0.2126 * mix(ink.r) + 0.7152 * mix(ink.g) + 0.0722 * mix(ink.b);
+            (out - ground) / (ink.luminance() - ground)
+        };
+        let (black, wall, ring, bevel, silver) = (0.0, 0.007, 0.014, 0.115, 0.28);
+        let warm = Hue::Warm.rgb();
+        for (name, light, board) in [
+            ("drum, middle", DRUM_GLOW[0], seen(LABEL_INK, 0.27, black)),
+            ("drum, further out", DRUM_GLOW[1], seen(LABEL_INK, 0.09, black)),
+            ("neighbour", NEIGHBOUR_LIGHT, seen(LABEL_INK, 0.62, black)),
+            ("line at rest", stages::LINE_REST[1], seen(Hue::Cool.rgb(), 0.55, black)),
+            ("line halo", LINE_HALO[1], seen(warm, 0.2, black)),
+            ("band halo", BAND_HALO[1], seen(warm, 0.18, ring)),
+            ("band, building up", stages::BUILD_LEVEL, seen(PRINT_INK, 0.85, ring)),
+            ("hub halo", HUB_LAMP[3], seen(warm, 0.18, bevel)),
+            ("lit rim", LIT_RIM_LEVEL, seen(0x00FF_FFFF, 0.19, wall)),
+            ("long tick", TICKS[0][2], seen(PRINT_INK, 0.95, ring)),
+            ("short tick", TICKS[1][2], seen(PRINT_INK, 0.7, ring)),
+            ("bar tick", STRIP_PRINT[0], seen(PRINT_INK, 0.7, black)),
+            ("turbine", STRIP_PRINT[1], seen(PRINT_INK, 0.8, black)),
+            ("pump", STRIP_PRINT[2], seen(PRINT_INK, 0.85, black)),
+            ("cut units", CUT_OPACITY, seen(CUT_INK, 0.9, silver)),
+            ("wheel's shadow", WHEEL_CAST[2], seen(0, 0.55, 0.1)),
+            ("halfway", HALF_WAY, seen(PRINT_INK, 0.5, black)),
+        ] {
+            let off = (light - board).abs();
+            assert!(off <= 0.1 * board + 0.005, "{name}: {light}, the board {board}");
+        }
     }
 
     #[test]
