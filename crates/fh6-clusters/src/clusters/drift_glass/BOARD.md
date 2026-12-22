@@ -9,7 +9,7 @@ History on the page, all kept and renamed:
 - v5 (the first frameless car, one state, board `b477b883-3ad1-8041-8009-11c852bdd978` at y 13200): superseded by v6, which adds the rev-limiter law.
 - v6 (six cockpit states at y 15600, IDs below): passed R0 at Orchestrator · Motorsport except two lines, the rank order (the gear roundel read smaller than the speed) and the views (only the cockpit drawn). v7 fixes both and keeps v6 as it was.
 - v7 (gear the largest numeral after the angle; hood and chase drawn): passed R0 at Orchestrator · Motorsport on 2026-12-15. Its flat lines on black gave way to v8's lit scene; its reading order stays.
-- v8.3 (the lit scene in four layouts): passed R0 at Lead · Design (10:13 UTC) and at Orchestrator · Motorsport (10:40 UTC) on 2026-12-22, with points for one more pass. v8.4 (the rev ring in one violet, y 36300 and 38800): passed at Lead · Design at 11:19 UTC. Both keep their pass.
+- v8.3 (the lit scene in four layouts): passed R0 at Lead · Design (10:13 UTC) and at Orchestrator · Motorsport (10:40 UTC) on 2026-12-22, with points for one more pass. v8.4 (the rev ring in one violet, y 36300 and 38800): passed at Lead · Design at 11:19 UTC. Both keep their pass. v8.5 passed at Lead · Design at 21:18 UTC in all five layouts, with four points for the code (`TASK.md`, item 4); Orchestrator · Motorsport's answer is out.
 - v8.5 (this one) draws those points in one round. Its drafts at y 40600 to 48600 were never sent.
 
 All coordinates are 4K px on a 3840×2160 board. Cockpit: anchor (1920, 1835), envelope 1440×560. Hood: anchor (1920, 1760), envelope 1760×400, scrim 0. Chase: the cockpit's layout at 0.8 round (3080, 1800), beside the player's car. Compact: 1200×540, corner radius 80, for narrow binnacles (`COMPACT-BOX.md`).
@@ -60,7 +60,7 @@ Car px are the scene's own unit, 80 to the metre; box px are local 4K px round t
 | D5 | Angle arc from the line of travel to the nose: radius in car px, stroke | 240, 6 | 245, 5 | 240, 6 | 216, 6 |
 | D6 | Angle figure, right edge x, size, unsigned; PEAK or SPIN under it: size at baseline | 690, 270; 46 at 140 | 640, 230; 42 at 114 | 630, 250; 52 at 128 | 545, 168; 60 at 146 |
 | D7 | Speed, left edge x, size; unit (Titillium Web 900, as every unit) | −690, 110; 40 at 94 | −640, 92; 44 at 65 | −630, 130, 24 above the middle; 56 at 67 | −545, 130; none |
-| D8 | The learned kerb (MODEL), 44 car px wide (0.55 m). At speed one long streak in the mean of its two paints; blocks of 52 car px only at walking pace | same | same | same | same |
+| D8 | The learned kerb (MODEL), 44 car px wide (0.55 m). At speed one long streak in the mean of its two paints; sharp blocks of 52 car px up to 3.9 m/s, a soft change up to 8.9 m/s | same | same | same | same |
 | | It fades out over 26 car px, up to 5 car px before the figures: box x on the right and on the left | 364, −424 | 362, −374 | 337, −350 | 342, −300 |
 | D9 | Gap: a dot on the outermost corner of the tyre nearest to the kerb, a line to the paint, the figure in metres (size at baseline; unit) | 80 at 200, on the left 170; 40 | 66 at the line's own height; 40 | 84 at 172, on the left 206; 50 | 84 at 224; 60 |
 | D10 | Score for 4 s after a slide, in the angle's place; its label; LAST and BEST outside a slide | 176; 46 at 140; 40 at 142 and 190 | 150; 42 at 118 | 170; 52 at 112 | 100; 60 at 140 and 202, two lines |
@@ -72,7 +72,7 @@ In a spin the word SPIN (Saira Condensed 800) stands in the angle's place: 176, 
 
 The gap's colours: ink, a thin line and the metres up to 2.0 m while the car slides; amber (`#FFB020`) within 1.0 m; orange (`#FF7A1A`) within 0.5 m; red (`#FF2D3A`) at the touch and nowhere else. The light lies on the dark road beside the paint, never on it. Letters in red are `#FF4A55`, so that they keep 4.5:1 over the lit road.
 
-The angle's colour is the car brand's, lifted by the kit to 7:1 (`palette.primary_text`), unless its hue lies within 25° of the kerb's red, orange or amber or of the shift's violet, or it has no hue; then it is the default cyan `#2EE6FF`. Of the 37 brands 16 keep their own colour ([RESEARCH.md](RESEARCH.md) §17.6). The boards show the cyan, with Porsche's wordmark.
+The angle's colour is the car brand's, lifted along its own hue to the cyan's luminance (0.64), unless that hue lies within 25° of the kerb's red, orange or amber or within 30° of the shift's violet, or it has no hue; then it is the default cyan `#2EE6FF`. Of the 37 brands 14 keep their own colour ([RESEARCH.md](RESEARCH.md) §17.6). The boards show the cyan, with Porsche's wordmark.
 
 Light, in scene-linear gain: pool 0.10 (hood 0.085); beams 0.30; brake pool 0.55 × 1.6 at full brake; build-up 1.75 × `#978DFC` (compact 2.1); shift 3.81 × (0.75 × `shift` + 0.25 white); limiter ring 0.85 × white (compact 0.9), half of the shift's light; cabin 0.50 at the shift (0.24 compact) and 0.16 grey on the limiter; the kerb's own light 0.085; the gap's light at the paint 0.75, at the touch 1.5 times that, with a core line of 0.9; pops 1.7 in the core and 0.42 in the glow, inside a radius of 17 car px in the cockpit, 26 on the hood, 21.8 in the chase view and 17.6 in the compact layout. The road's texture multiplies all of it. A soft black shade under the gear: 0.62, compact 0.94.
 

@@ -3,7 +3,7 @@
 ## Now
 
 - Stage: board
-- Board v8.5 was sent for R0 on 2026-12-22 (Lead · Design and Orchestrator · Motorsport; `D:\FH6\orchestrators\reviewers\requests\`, `20261222-2109_DriftGlass_board_v8.5_R0.md`). It draws in one round what the R0 of v8.3 (10:13 and 10:40 UTC) and of v8.4 (11:19) still asked: 70 boards in four layouts and two cars' own panels, still with stand-in art. Sizes, lights and measurements: `BOARD.md`.
+- Board v8.5 passed R0 at Lead · Design on 2026-12-22 at 21:18 UTC, ten times yes, in all five layouts; no new board. Its four points for the code are in item 4. Orchestrator · Motorsport's answer is still out (request: `D:\FH6\orchestrators\reviewers\requests\20261222-2109_DriftGlass_board_v8.5_R0.md`). It draws in one round what the R0 of v8.3 (10:13 and 10:40 UTC) and of v8.4 (11:19) still asked: 70 boards in four layouts and two cars' own panels, still with stand-in art. Sizes, lights and measurements: `BOARD.md`.
 - TJX was asked in this chat how to go on, with the hold and this week's usage in view, and answered on 2026-12-22 (about 19:35 UTC): "Carry on now". That covered the kerb distance and these boards. The look itself is still open (item 2).
 - `kerb.rs` measures from the tyre nearest to the kerb since `4befe8dd`, with 14 tests; GitHub's check is green on that head (20:19 UTC), the recipe included. `motion.rs`, `rev.rs` and `smoke.rs` hold the logic (`015bedf4`) and are not declared yet. Nothing draws from the four, and `rev.rs` still has v8.3's green and amber steps.
 - The recipe for car, wheel, kerb, road, smoke and light is on the branch (PR 24). No render of it exists. Look test 1 is ready in `C:\fh6-work\slot-8-drift\look\` and out of the card's line until TJX has said yes.
@@ -13,7 +13,7 @@
 
 ## Next action
 
-Take the answers to the R0 of v8.5. A yes moves on to item 2; a point that comes back is drawn in one more round. Once TJX has said yes to the look, item 3 starts with look test 1: `build_forge.sh`, then `run_look.sh` through `gpu-lock run --lane local --priority merge --minutes 15` (Lead · Efficiency allowed the merge class for it, 2026-12-22, 20:41 UTC).
+Take Orchestrator · Motorsport's answer to the R0 of v8.5, and TJX's to the look (item 2). A point that comes back is drawn in one more round. Once TJX has said yes to the look, item 3 starts with look test 1: `build_forge.sh`, then `run_look.sh` through `gpu-lock run --lane local --priority merge --minutes 15` (Lead · Efficiency allowed the merge class for it, 2026-12-22, 20:41 UTC).
 
 ## Left, in order
 
@@ -27,7 +27,7 @@ Drawn as v8.5 and measured on 2026-12-22:
 - the logo at a luminance of 0.20 at most; the chase and hood views on one soft shade;
 - the angle's colour never near the kerb's or the shift's: worked out for the 37 brands.
 Done when: `D:\FH6\dashes\drift_glass\POSTS.md` has the P2 row, each contrast is measured on the board, and Orchestrator · Motorsport and Lead · Design have passed v8 (R0).
-- Done: no (posted and measured; R0 is asked)
+- Done: no (posted and measured; Lead · Design has passed it, Orchestrator · Motorsport's answer is out)
 
 ### 2. TJX looks at the board
 Lane: TJX
@@ -37,13 +37,18 @@ Done when: their words are in `HISTORY.md` and in AGENTS.md.
 
 ### 3. A car that looks real
 Lane: the 3070, a review
-First a trial of the car at 0 and at -38 degrees beside reference 26 and `D:\FH6\shared\references\film-bar_2026-12-21\01-forged-carbon-G04083.png`. Then the whole set in one launch: 24 yaws, front wheel, brake lamps, the sharp and the blurred kerb. The recipe's jobs, in order: `lights`, `pictures`, then `car`, `brake`, `cabin`, `wheel`, `kerb`. One sheet with the answers to FG1 to FG12 serves both checks. The first question of each look is the film bar: the trial at the dash's own size beside TJX's film (`python -I D:/FH6/orchestrators/reviewers/film-bar/beside_film.py <4K still> <sheet.png>`), and one no means that the plate is rendered again.
+First a trial of the car at 0 and at -38 degrees beside reference 26 and `D:\FH6\shared\references\film-bar_2026-12-21\01-forged-carbon-G04083.png`. Then the whole set in one launch: 24 yaws, front wheel, brake lamps, the sharp and the blurred kerb. The recipe's jobs, in order: `lights`, `pictures`, then `car`, `brake`, `cabin`, `wheel`, `kerb`. One sheet with the answers to FG1 to FG12 serves both checks. The first question of each look is the film bar: the trial at the dash's own size beside TJX's film (`python -I D:/FH6/orchestrators/reviewers/film-bar/beside_film.py <4K still> <sheet.png>`), and one no means that the plate is rendered again. Lead · Design looks there for five things (`D:\FH6\dashes\drift_glass\boards\v8\v8.5\review_lead-design\FINDINGS.md`): light that travels along the lacquered body, a gleam on shoulders, roof and wing with dark between; real heights, with the wing's shadow on the tail and the front wheels steered against the slide; a tight dark shadow under the sills and the ring's light on them; smoke with volume, lit by ring and brake lamps, over asphalt with grain; figures, arc and gap line drawn and sharp.
 Done when: Lead · Design or the Project Lead has said yes on that sheet, and Asset check (A1 to A12) and Lead · Design (stage 4) pass every sprite.
 - Done: no
 
 ### 4. Code the new dash
 Lane: the 3070
 Keep `drift.rs` and `kerb.rs`, wire in `motion.rs`, `rev.rs` (one colour) and `smoke.rs`, and replace the v3 drawing in `mod.rs`. The compact layout's code waits until after the merge (item 6); its board stays as it passed. The shift's violet is the family's (`Palette::with_family_shift` with `modernDigital`), never the brand's. The angle's colour rule gets a test over the 37 brands of `assets/car_brands/car_brands.json`. One size and one pivot for car and gap. Take the v3 assets out of the module and the ledger.
+From the R0 of v8.5 (Lead · Design, 2026-12-22):
+- lift the brand's colour along its own hue to the cyan's luminance, 0.64, and keep 30 degrees from the violet: 14 brands keep their own colour ([RESEARCH.md](RESEARCH.md) 17.6);
+- chase and hood: a soft shade round the figures, 3 px wider than the letter and blurred by 7, in place of the hard black outline; MPH stays at weight 900. The kit draws outlines as ring copies (`common/label.rs`) and has no soft one: look there first;
+- the limiter's ring 10 to 15 % brighter on the hood and in the compact layout, so that its weakest place reaches 3:1; the shift stays the brightest;
+- the kerb's blocks stay sharp up to 3.9 m/s (9 mph), then change softly to one streak from 8.9 m/s (20 mph) on.
 Done when: the dash's tests and `dash_gates` pass, one test finds the start of the gap's line at the tyre nearest to the kerb within 2 px at 0, 38 and 60 degrees, on an outside and on an inside kerb, another finds a gap of zero on the frame of a wheel's flag, and the first render lies beside v8 at 1:1.
 - Done: no
 
@@ -82,5 +87,4 @@ Orchestrator · Motorsport passed v7 (R0, 2026-12-15) with these five points and
 | Question | Who answers | Since |
 |---|---|---|
 | Is the newest board the look, so that the real 3D car and the code can start? | TJX | 2026-12-15 |
-| The kerb at speed: one streak, or v8.3's sharp blocks? | R0 of v8.5 | 2026-12-22 |
 | Do the four rumble flags and the world position read right in the game, and which point of the car do velocity and position belong to? | a check against the real game | 2026-12-09 |
