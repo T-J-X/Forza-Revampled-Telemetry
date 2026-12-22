@@ -2,7 +2,7 @@
 
 ## Now
 
-- Stage: plates
+- Stage: plates, in review (stage 4)
 - Board v5 and its compact layout passed R0 on 2026-12-22 at 07:12 UTC: Lead · Design, all six questions yes (`D:\FH6\dashes\t50_floodlit\boards\v5_review_orch-reviewers\FINDINGS.md`). At 07:58 UTC they confirmed it for the final frames, and orch-hypercar said yes too. The suede and the plate may start.
 - Every note of both is on the board since 08:22 UTC (`P2_board_after_fixes.png`): a gap before the peak figure and before HP, the brows inside x 1176 to 2664, the 12 o'clock window dark until the limiter, and at the shift a black ground with amber only in the rays and on a brighter rim. The plate has to follow that ground.
 - Lead · Design answered the five photo questions on 2026-12-22 at 13:07 UTC (`boards\v5_review_orch-reviewers\FINDINGS.md`, last section): needle tip at 179 with parallel sides, straight streaks each at its own strength, the redline as red cells in the unbroken rail with the car's step behind them, block tops steel at 0.03, shadows as deep as their lamp's share. Also yes: the open 4 and the blue (.012, .42, 1). "The plate can go"; no new board round, the redline is looked at once, with the plate at stage 4. All of it is on the board (patch 40, `boards\v5\p40\`, every check printed yes; redline 2.6:1 at worst, print needs 2.5) and in the code.
@@ -12,12 +12,12 @@
 - Round 4c passed the plate's 1:1 look (Lead · Design, 2026-12-16), Asset check, 20 dash tests, `dash_gates`, clippy, fmt, and goldens twice on WSL lavapipe (`b2adc340`). Board v5 replaces its hardware, so all of it runs again.
 - Measured on round 4c: GPU p99 0.287 ms; flash audit yes over 27 limiter frames; gear 13.5:1 or better, speed 6.8:1 or better, printed scale 2.2:1. Board v5 gives the scale 3.0 to 5.3:1 (the chat's numbers, in its R0 request).
 - Answered no at the direction check: a cold reader did not recognise the car, and the face, lenses and panes read as flat layers.
-- Needs: the 3070, then a build slot, then WSL goldens, then a panel seat.
+- Needs: two reviews, then a build slot, then goldens (GitHub), then a panel seat.
 - These pages were rewritten on 2026-12-21 and checked against `037fbb83` on 2026-12-22. The old ones are in `D:\FH6\dashes\t50_floodlit\archive\pages_2026-12-21\`.
 
 ## Next action
 
-The whole plate was rendered at 16:01 UTC and looked at part by part (`D:\FH6\dashes\t50_floodlit\look\DECISIONS4.md`, last section). One job in line renders the housing again (a rolled leather shoulder, the car's stronger blue suede, the right suede moved off the left one's pattern) and the raised blocks; the light pictures take their new colour from the cache (`plate_v4_d.log`). Then: `asset-forge gate`, `fg.py` and `check.py plate` on the new files, `settle.py` for the strength of each light, cruise, shift and limiter with `compose_plate.py`, sheets with `stage4.py`, `measure10.py` for PRE-CHECK 10, FG1 to FG12, a row in Asset check's inbox, and Lead · Design's stage 4 with the hood area and the redline.
+The plate is final and on the branch since `0f346520` (16:40 UTC, 2026-12-22). Two reviews are open: a row in Asset check's inbox, and stage 4 with Lead · Design (`D:\FH6\orchestrators\reviewers\requests\20261222-1641_T50Floodlit_plate_v4_stage4.md`: metal, hood area, the dial's light, the redline). Sheets and numbers: `D:\FH6\dashes\t50_floodlit\look\stage4\`. After stage 4's yes: `look\draft_code\plates_patch.py` puts the drawing of the metal into the code, then rustfmt, the old plate files out, the housing, and the new direction check against `renders\2026-12-22_dc_expectations.md`. A no opens only the part it names.
 
 ## Left, in order
 
@@ -37,7 +37,7 @@ Done when: Lead · Design has answered and `gen5.mjs` follows the answers; Penpo
 Lane: the 3070, a review
 In round 4c the tube is a black cut-out, the brows are flat strips, the face has thin even rays, the blocks are printed and the lenses are flat. One build makes all of it: the housing under the studio, the dial under its lamps ([SKILLS.md](SKILLS.md), "Blender plan"). Look at a small, low-sample render of the lamp layers first: it shows wrong tops, bent streaks and a dark foot in minutes.
 Done when: the plate passes Asset check and Lead · Design's 1:1 look, beside photos 01, 02 and 08 and `D:\FH6\shared\references\film-bar_2026-12-21\03-black-titanium-G04621.png`; on the lamp layers every top is darker than its flanks, and the unrolled streaks come in pairs.
-- Done: no
+- Done: no. Rendered, measured and committed (`0f346520`); Asset check and Lead · Design have it since 16:41 UTC
 
 ### 4. Code for board v5
 Lane: a build slot, the 3070, a review
