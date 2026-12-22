@@ -39,3 +39,11 @@ Branch `claude/revs-adopt-11`. The red gate starts at the car's shift point (`si
 
 ### 2026-12-22 · The limiter look holds through a bounce
 Branch `claude/limiter-held` (Lead · Design, 2026-12-22 11:03 and 11:19 UTC; rev-limiter spec, the note under RL13). An engine that drops off its limiter by 5 or 8% leaves the limiter state several times a second. The red gate reads `Signals::limiter_held`, so in the top gear, where only the limiter lights it, it no longer goes out and on with the bounce. The limiter still looks like the shift point here; its own look comes with part 2 of the limiter style. No golden is meant to change.
+
+### 2026-12-22 · The limiter gets its own picture
+Branch `claude/limiter-look`, part 2 of the limiter light (rev-limiter spec 6.4, points 4 to 7; Lead · Design, 2026-12-22 13:58 UTC: "R0 PASS, five times yes. No new board, code it."). Until now the shift and the limiter looked the same.
+- Shift: the ring round the gear, the frame's rim and the gear burn white, steady. The white is the AMG family's own shift colour, never the car brand's.
+- Limiter: both turn red, the slot between the walls and the rim fills with red dots, and one cell a side (27 x 34 px) flashes white-hot at the limiter mark. It follows the driver's limiter light: strobe, breath or steady. The gate's bar and ticks go out, its figures stay, in ink.
+- The tips of the walls burn deep orange, never red.
+- In the top gear nothing turns white, because there is no gear to shift to; the limiter shows as in the other gears.
+Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\supersport\`, Penpot page "08 · Limiter look".

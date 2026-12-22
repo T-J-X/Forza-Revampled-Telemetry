@@ -11,6 +11,8 @@
 //! | rev scales | rays at 4.3° below, from r 195 to r 560, mirrored | 365 px each |
 //! | walls (fire) | arcs centred on the vanishing point, −26° .. +17.4°, at the rpm's radius | |
 //! | frame | circle r 590, clipped at y −300 | |
+//! | mouths (shift, limiter) | arcs r 183 to 188, −50° .. +17.4°, and r 588 to 593, −27° .. +17.4° | 5 wide |
+//! | limiter cell | from the limiter's radius 24.5 px outwards, 3.5° .. 6.7° below, mirrored | 27 x 34 |
 //! | floor | between the 17.4° rays, mesh → y 145 (sag 8) | 1054 px at the front |
 //! | torque / power arcs | r 640, −24° .. +4°, left / right | |
 //! | speed | centre (0, −246), cap 74 | 3 cells |
@@ -35,6 +37,21 @@ pub struct Geom {
     pub r_frame: f32,
     /// Torque and power arc radius.
     pub r_arc: f32,
+    /// The tunnel's far mouth, the ring round the gear: its light's inner radius.
+    pub r_ring: f32,
+    /// The tunnel's near mouth, the frame's rim: its light's inner radius.
+    pub r_rim: f32,
+    /// How wide the light of both mouths is.
+    pub mouth_w: f32,
+    /// The top ends of the ring's and the rim's light above the horizontal (degrees).
+    pub ring_top_deg: f32,
+    /// The rim's top end (degrees above the horizontal): under the top clip's fade.
+    pub rim_top_deg: f32,
+    /// The limiter's flashing cell: its two ends below the horizontal (degrees).
+    pub cell_deg: (f32, f32),
+    /// The cell's width, from the limiter's radius outwards. It ends short of the rim's light for
+    /// every limiter, so no pixel of the rim changes with it.
+    pub cell_w: f32,
     /// The rev scale ray below the horizontal (degrees).
     pub scale_deg: f32,
     /// The floor ray below the horizontal (degrees).
@@ -78,6 +95,13 @@ pub const COCKPIT: Geom = Geom {
     r_end: 560.0,
     r_frame: 590.0,
     r_arc: 640.0,
+    r_ring: 183.0,
+    r_rim: 588.0,
+    mouth_w: 5.0,
+    ring_top_deg: 50.0,
+    rim_top_deg: 27.0,
+    cell_deg: (3.5, 6.7),
+    cell_w: 24.5,
     scale_deg: 4.3,
     floor_deg: 17.4,
     wall_top_deg: 26.0,
@@ -138,6 +162,15 @@ impl Geom {
     pub fn top_deg(&self, r: f32) -> f32 {
         let s = ((self.vp.y - self.clip_top) / r.max(1.0)).min(1.0);
         -s.asin().to_degrees()
+    }
+
+    /// The outer radius of the red band at `ang` degrees when its inner edge is at `r_limit`: a
+    /// crescent that opens from the walls' top tip and fills the slot to the rim from just above
+    /// the horizontal down.
+    #[must_use]
+    pub fn band_outer(&self, ang: f32, r_limit: f32) -> f32 {
+        let t = (ang + self.wall_top_deg) / (self.floor_deg + self.wall_top_deg).max(1.0);
+        r_limit + (self.r_rim - r_limit).max(0.0) * (1.7 * t).clamp(0.0, 1.0).powf(0.7)
     }
 
     /// The half-width of the floor's front edge.
@@ -317,6 +350,48 @@ mod tests {
         for (deg, cells) in [(g.arc_top_deg, 4.0), (VALUE_LOW_DEG, 4.0), (VALUE_LOW_DEG_3, 3.0)] {
             let value_end = g.at(g.r_arc + g.value_off, deg, -1.0).x - cells * 0.6 * g.value_cap / 0.7;
             assert!(value_end >= env.min.x, "{cells} digits at {deg}° reach {value_end}");
+        }
+    }
+
+    /// The box (width, height) of the limiter's cell when the limiter stands at radius `r_limit`.
+    fn cell_box(g: &Geom, r_limit: f32) -> Vec2 {
+        let (a, b) = (g.cell_deg.0.to_radians(), g.cell_deg.1.to_radians());
+        let far = r_limit + g.cell_w;
+        vec2(far * a.cos() - r_limit * b.cos(), far * b.sin() - r_limit * a.sin())
+    }
+
+    #[test]
+    fn rl13_the_limiter_cell_is_small_and_never_reaches_the_rim() {
+        let g = COCKPIT;
+        // From the lowest limiter a scale can carry to the scale's end.
+        for r in [g.r_mesh, 380.0, 505.0, 549.0, g.r_end] {
+            let size = cell_box(&g, r);
+            // 42 px is the law; 4 are left for the anti-aliased edge.
+            assert!(size.x <= 38.0 && size.y <= 38.0, "limiter at r {r}: {size:?}");
+            assert!(size.x > 20.0 && size.y > 8.0, "limiter at r {r}: {size:?}");
+            assert!(
+                r + g.cell_w <= g.r_rim - 3.0,
+                "limiter at r {r}: the cell reaches the rim"
+            );
+        }
+        // The two mouths clear the mesh, the scale's end and the frame's own line.
+        assert!(g.r_ring + g.mouth_w < g.r_mesh);
+        assert!(g.r_rim > g.r_end && g.at(g.r_rim + g.mouth_w, -g.rim_top_deg, 1.0).y > g.clip_top);
+    }
+
+    #[test]
+    fn the_red_band_opens_from_the_walls_tip_to_the_rim() {
+        let g = COCKPIT;
+        for r in [505.0, 549.0, g.r_end] {
+            assert!((g.band_outer(-g.wall_top_deg, r) - r).abs() < 1e-3);
+            assert!((g.band_outer(g.scale_deg, r) - g.r_rim).abs() < 1e-3);
+            assert!((g.band_outer(g.floor_deg, r) - g.r_rim).abs() < 1e-3);
+            let mut last = r;
+            for i in 0..=20 {
+                let now = g.band_outer(-g.wall_top_deg + 1.5 * i as f32, r);
+                assert!(now >= last && now <= g.r_rim + 1e-3);
+                last = now;
+            }
         }
     }
 

@@ -948,7 +948,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         build_order: 11,
         pattern_setter: false,
         // The red gate burns steady (TJS, 2026-11-28).
-        limiter_light: false,
+        limiter_light: true,
     },
     CatalogEntry {
         row: 50,

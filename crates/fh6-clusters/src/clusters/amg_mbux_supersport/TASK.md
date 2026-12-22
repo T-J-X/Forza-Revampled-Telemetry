@@ -23,7 +23,7 @@ Lane: Penpot, a review
 
 One request for R0 holds all of it, so that no part goes twice:
 
-- the cockpit page in four states (rest, build-up, shift, limiter), on a low-rev and a high-rev car, as "The rev limiter" in [AGENTS.md](AGENTS.md) asks: ring, rim and gear light at the shift; on the limiter the walls fuse with the red ends, which flare;
+- the cockpit page in four states (rest, build-up, shift, limiter), on a low-rev and a high-rev car, as "The rev limiter" in [AGENTS.md](AGENTS.md) asks. The ring, the rim, the gear and the limiter's red band are built since 2026-12-22: draw them as they are;
 - walls, lines, dots, ribs, numbers, rim and floor as under "Who you are". At the blur gate printed labels and scale figures reach 2.5:1 and live figures 4.5:1 (today mph 2.1, M 2.2, lb ft 1.9, MODEL 1.6, x1000/min 1.5, scale figures 1.7 to 3.4). The walls are no brighter than the gear (today 1.0 against 0.9). The Porsche wordmark stands in the logo zone, readable at 1:1 (v5 has an empty box);
 - hills and ground out to 720 px a side, black there, over the dead-front glass pane in the wheel delete, with orch-scrim;
 - the compact page in its 1200 x 540 box in the same four states, over the GT-R at 1:1 and the Subaru: gear at least 168 high, speed 84, anything read 42. On the Subaru the full page shrinks to 0.71 and its small live figures read 4.3:1, so the compact page goes there too (Lead · Design, 2026-12-22);

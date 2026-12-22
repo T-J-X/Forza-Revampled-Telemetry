@@ -1532,7 +1532,7 @@ fn limiter_changes(nk: &mut NoopKit, entry: &ClusterEntry, view: View, style: Li
 /// telemetry at a standstill nothing in the frame may change. It does not see what only moves or
 /// flashes while the car is moving, or an animation inside a shader; the flash audit of the held
 /// sequence covers those. The same hold in Strobe must change, so the gate is known to see change
-/// in that dash (for AmgMbuxSupersport that change is its sparks: it has no strobing light).
+/// in that dash.
 #[test]
 fn the_steady_limiter_style_never_flashes_in_any_dash() {
     let failures = for_each_dash(true, 2, |nk, entry| {
