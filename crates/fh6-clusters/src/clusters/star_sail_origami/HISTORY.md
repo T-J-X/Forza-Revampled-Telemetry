@@ -33,3 +33,17 @@ By the thread "Dash docs + FH6 drive", on TJX's request of 2026-12-01 (recorded 
 
 ### 2026-12-01 · Google Drive masters folder checked and copied to the FH6 drive
 The Google Drive desktop app was mounted later the same day (TJX, 2026-12-01, in the thread "Dash docs + FH6 drive": "open google drive if needed", "for copy"). That thread began copying the Drive folder `FH6 WheelDash v2 - 4K Masters\star_sail_origami\` to the FH6 drive at 16:25 UTC: its `references\` folder to `D:\FH6\dashes\star_sail_origami\research\references\`, and everything else to `D:\FH6\dashes\star_sail_origami\masters\google-drive\`. On Drive the folder held: `hero_prebuild_star_sail_origami_brushed_film_hairline`, `prebuild`, `references`. Each file is checked by SHA-256, and no source is moved or deleted; the result is in `D:\FH6\INDEX.md` and `D:\FH6\shared\copy-manifest-drive-*.tsv`. This entry replaces the "Drive not mounted" and "unverified" notes about Google Drive in this dash's four files: look in those two `D:` folders before treating a Drive master or reference photo as missing.
+
+### 2026-12-16 · Board R3.1 passes R0, first build, four films sent back
+- Board: the rev-limiter redraw R3.1 (ids in README.md) got R0 PASS from Lead · Design.
+- Code: commits 996325f9, 17c07f19, a147f0e7 and e468426f. Self-check renders 1 and 2 showed torn gear digits (a glass dome creases on a rounded square) and MPH cut off at the chip's edge. Both are fixed in code.
+- Film: v3c passed Asset check but Lead · Design sent it back (it read as plaster). v4 went back from Asset check (ruler-straight shards). v5 was dropped before a build. The Project Lead then asked for a Blender cloth sim. The cloth prototype v6b was reported here as "reads right"; that was wrong, at 1:1 it was soft cloth and not foil.
+- Paused the same day on the Project Lead's order; the work in progress is a91f9edf.
+
+### 2026-12-22 · The film becomes a folded sail
+- Lead · Design said yes to a folded sail rendered at each fold step (07:12 UTC), with three terms: long tension folds from the mast and the tip across the creases, with the short crinkle only between them; near-black beside the bright streak inside one facet; and no double image in a slow rev sweep.
+- Method (`film_sail_v7` in the recipe): the long folds come from a thin-plate solver, the short crinkle from a small Blender cloth crumple (CPU only). Blender's cloth alone never buckled into long folds. Cycles renders both wings at 32 fold steps from 80 degrees to flat, and the bake packs them into one sheet. The dash blends the two steps next to the live fold angle.
+- The sky that the film mirrors follows the folds, so every panel is dark with narrow bright creases at every fold angle. Near flat the film pulls taut (its wrinkles fall to 62 % of their height).
+- The one ComfyUI asset is the orbit panorama that the film and the capsule mirror (Lead · Design, 07:40 UTC).
+- The limiter follows the kit's new hold: the locked sail reads `limiter_held`, the apex jewel reads `on_limiter` and the driver's `limiter_style`. Branch `claude/limiter-hold` is merged here ahead of `main`.
+- Tests, clippy and the tool builds run on GitHub from today. Before that day's first push, none of this code had been compiled.

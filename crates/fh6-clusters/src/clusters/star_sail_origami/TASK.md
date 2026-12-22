@@ -10,6 +10,21 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 - Goldens: eight scaffold goldens (cockpit and hood), which the real dash replaces.
 - Thread, branch, pull request: none.
 
+## State on 2026-12-22 (at work)
+
+- **Board:** R3.1 has R0 PASS. R3.2 is owed before the final render: the folded film, the tip bars, the flat-topped capsule with the larger gear, and the logo zone that reads at 1:1. Then R0 at Lead · Design.
+- **Film (`film_sail_v7`):** a folded sail rendered in Blender at 32 fold steps (HISTORY.md, 2026-12-22). The old note that the cloth prototype v6b "reads right" was wrong. Lead · Design's terms for stage 4: long folds from the mast and the tip across the creases; near-black beside the bright streak inside one facet; no double image in a slow rev sweep.
+- **Code:** the dash blends the film steps, has tip bars, the capsule's own studio map, and the kit's limiter hold and style.
+- **Next, in order:**
+  1. GitHub's check green on the pushed head.
+  2. The look test on the 3070 (roughness, fold strength, orbit panorama), then the full recipe: heights, panorama, 64 renders, bake.
+  3. Self-check A1 to A11 and FG1 to FG12 beside `ref_07`, then Asset check, then Lead · Design's stage 4.
+  4. Board R3.2 and its R0.
+  5. Render 3, crops at 1:1, then visual-review, the flash audit, a slow sweep for double images, goldens twice, HANDOVER.md, the panel and the merge.
+- **Commands to reuse** (`GL` is `~/Documents/Dash_Tools/bin/gpu-lock.exe`):
+  - Checks and tools: `git push`, then in the background `bash ~/Documents/Dash_Tools/bin/gh-check.sh --exes C:/fh6-targets/star_sail_origami/gh`.
+  - The 3070: `MSYS_NO_PATHCONV=1 $GL run --thread StarSailOrigami --job "<what, how long>" --lane local --minutes 9 --wait-minutes 240 -- <program> <arguments>`. One job per hold.
+
 ## State on 2026-12-16 (paused: Lead · Efficiency, "Bugatti finishes today"; resume at the 12-22 reset or when the Project Lead rings)
 
 - **Board:** R3.1 has R0 PASS (Lead · Design). The Penpot ids are in README.md.
@@ -20,7 +35,7 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
   - v3c passed Asset check, but Lead · Design sent it back at stage 4 (plaster).
   - v4 was sent back by Asset check (A11, A4: straight shards). v5 (curved hand-drawn tents) was dropped unbuilt.
   - The Project Lead changed the method: a Blender cloth sim. Lead · Efficiency allows CPU-only runs outside `gpu.lock` (`-b -t 4`, one at a time, commit < 72 GB, each run logged in `D:\FH6\dashes\star_sail_origami\STATUS.md`).
-  - Prototype v6b (scratch run) reads right: soft tension folds fanning from 2 pinned patches, darkest diffuse 0.098, spec lit on 3 %.
+  - Prototype v6b (scratch run): soft tension folds fanning from 2 pinned patches, darkest diffuse 0.098, spec lit on 3 %. It was noted here as right; at 1:1 it reads as soft cloth, not foil.
   - The v6 recipe (`CLOTH_BPY` + Rust bake/seamless/shade) is in the WIP commit, **not yet built or run**.
 - **Next, in order:**
   1. Build slot: `build_ss.sh fmt af run dash clippy pe` (recipe tests, the sim with the dash's own cache, the dash tests, clippy, preview-export). Fix whatever fails.

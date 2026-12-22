@@ -11,9 +11,10 @@
 //!   primary from the wing tips inward, one more per step, converging on the capsule;
 //! - **shift** (steady, RL5): every crease and the middle ridge take the shift colour, and the
 //!   capsule's inner bevel takes a steady shift ring at the gear;
-//! - **limiter** (`on_limiter`): the deploy lock: the sail goes flat and its film pulls taut, the
-//!   rims hold white-hot, and only the 34 px apex jewel on the capsule top strobes at 10 Hz
-//!   (2 Hz breath with reduced flash), RL13.
+//! - **limiter** (`limiter_held`, so a cut that bounces the revs never flaps the sail): the deploy
+//!   lock: the sail goes flat and its film pulls taut, and the rims hold white-hot. Only the 34 px
+//!   apex jewel on the capsule top follows the cut itself (`on_limiter`), in the driver's limiter
+//!   style: a 10 Hz strobe, a 2 Hz breath or steady (RL13).
 //!
 //! The film is real: aluminised sheets, wrinkled by their own tension, folded along the creases and
 //! rendered in Blender at [`FILM_STEPS`] fold angles ([`Film`]). The dash lays the two renders next
@@ -33,6 +34,7 @@ use crate::common::hero_gear::HeroGear;
 use crate::common::label::{logo_zone, LogoVariant};
 use crate::common::speed::TabularSpeed;
 use crate::common::VirtualLight;
+use fh6_core::LimiterStyle;
 use fh6_kit::cluster::Setup;
 use fh6_kit::{
     deg, vec2, Affine, Cluster, Color, Environment, FontId, FontRole, FrameInput, Glow, Gradient, ImageId, ImagePaint,
@@ -319,7 +321,7 @@ enum Stage {
     Build { lit: usize },
     /// At the shift point (steady).
     Shift,
-    /// On the limiter (deploy lock).
+    /// On the limiter and through the kit's hold after it (deploy lock).
     Limiter,
 }
 
@@ -576,10 +578,10 @@ impl StarSailOrigami {
         finite_or((rpm - sig.idle_rpm) / span, 0.0).clamp(0.0, 1.0)
     }
 
-    /// The stage for this frame. Reads only Signals (RL8): the limiter latch, the shift point and
-    /// the palette's first stage.
+    /// The stage for this frame. Reads only Signals (RL8): the kit's limiter hold, the shift point
+    /// and the palette's first stage.
     fn stage_of(sig: &Signals, shift_on: bool, first_stage: f32) -> Stage {
-        if sig.on_limiter {
+        if sig.limiter_held {
             return Stage::Limiter;
         }
         if shift_on {
@@ -667,23 +669,23 @@ impl Cluster for StarSailOrigami {
         } else {
             sig.max_rpm
         };
-        let rate = finite_or(sig.rpm_rate / (top - sig.idle_rpm).max(1.0), 0.0);
-        self.rev.update_tracking(self.rev_target, rate, dt);
-
         self.shift_on = Self::shift_latch(self.shift_on, &sig);
         self.stage = Self::stage_of(&sig, self.shift_on, self.palette.stages[0]);
-        // The jewel: lit on the strobe's first frame (RL9), a 2 Hz breath with reduced flash.
-        let limiter = self.stage == Stage::Limiter;
-        self.strobe.update(limiter, dt);
-        self.jewel = if !limiter {
-            0.0
-        } else if input.reduced_flash {
-            Strobe::breath(self.strobe.t())
-        } else if Strobe::LIMITER.lit(&self.strobe) {
-            1.0
+        if self.stage == Stage::Limiter {
+            // Locked flat: when the lock lets go, the wings fold back from here.
+            self.rev.reset(1.0);
         } else {
-            0.0
+            let rate = finite_or(sig.rpm_rate / (top - sig.idle_rpm).max(1.0), 0.0);
+            self.rev.update_tracking(self.rev_target, rate, dt);
+        }
+        // The jewel: lit on the strobe's first frame (RL9). The strobe follows the cut itself; the
+        // breath and the steady light run through the hold, so a bouncing cut never flashes them.
+        let cut = match input.limiter_style {
+            LimiterStyle::Strobe => sig.on_limiter,
+            LimiterStyle::Breath | LimiterStyle::Steady => sig.limiter_held,
         };
+        self.strobe.update(cut, dt);
+        self.jewel = Strobe::LIMITER.limiter_light(&self.strobe, self.strobe.t(), input.limiter_style);
 
         if self.fresh {
             // Built mid-race: shown as it is, no materialise, no unfold, no sweep from idle.
@@ -1126,9 +1128,16 @@ mod tests {
         assert_eq!(StarSailOrigami::stage_of(&at_shift, on, first), Stage::Shift);
         let lim = Signals {
             on_limiter: true,
+            limiter_held: true,
             ..sig(8680.0)
         };
         assert_eq!(StarSailOrigami::stage_of(&lim, true, first), Stage::Limiter);
+        // The cut has let go for a moment, the kit still holds: the sail stays locked.
+        let held = Signals {
+            on_limiter: false,
+            ..lim
+        };
+        assert_eq!(StarSailOrigami::stage_of(&held, true, first), Stage::Limiter);
     }
 
     #[test]
@@ -1146,7 +1155,7 @@ mod tests {
 
     #[test]
     fn holding_between_shift_and_limiter_never_shows_the_limiter() {
-        // RL7: the limiter look comes from on_limiter only.
+        // RL7: the limiter look comes from the kit's limiter state only.
         let held = sig(8500.0);
         let on = StarSailOrigami::shift_latch(true, &held);
         assert_eq!(StarSailOrigami::stage_of(&held, on, 0.75), Stage::Shift);
@@ -1169,8 +1178,41 @@ mod tests {
         };
         assert!(!StarSailOrigami::shift_latch(false, &s));
         assert_eq!(StarSailOrigami::stage_of(&s, false, 0.75), Stage::Rest);
-        let lim = Signals { on_limiter: true, ..s };
+        let lim = Signals {
+            on_limiter: true,
+            limiter_held: true,
+            ..s
+        };
         assert_eq!(StarSailOrigami::stage_of(&lim, false, 0.75), Stage::Limiter);
+    }
+
+    #[test]
+    fn the_jewel_follows_the_drivers_limiter_style() {
+        crate::no_gpu::assert_follows_the_limiter_style(
+            fh6_core::ClusterTheme::StarSailOrigami,
+            StarSailOrigami::new,
+            |dash, _| vec![(dash.jewel > 0.0).then(|| Color::WHITE.intensity(dash.jewel))],
+        );
+    }
+
+    #[test]
+    fn on_the_limiter_the_sail_stays_locked_and_only_the_jewel_moves() {
+        let mut lit = Vec::new();
+        crate::no_gpu::drive_held(
+            fh6_core::ClusterTheme::StarSailOrigami,
+            StarSailOrigami::new,
+            LimiterStyle::Strobe,
+            |i, dash, _| {
+                if crate::review::HELD_LIMITER_FRAMES.contains(&i) {
+                    assert_eq!(dash.stage, Stage::Limiter, "frame {i}");
+                    let full = COCKPIT.tip_full - COCKPIT.root;
+                    assert!((dash.span_px(&COCKPIT) - full).abs() < 1e-3, "frame {i}: flat");
+                    lit.push(dash.jewel > 0.0);
+                }
+            },
+        );
+        assert!(lit[0], "lit on its first frame (RL9)");
+        assert!(lit.contains(&false), "the strobe has dark frames");
     }
 
     #[test]
