@@ -155,6 +155,18 @@ fn envelope_crop(layout: &Layout, margin: f32) -> (u32, u32, u32, u32) {
     (x0, y0, x1.saturating_sub(x0).max(1), y1.saturating_sub(y0).max(1))
 }
 
+/// Writes a motion frame: the crop `(x, y, width, height)` of `img` over OLED black. The crop
+/// comes first, so the rest of the 4K frame is not composited for nothing.
+fn save_frame(img: &RgbaImage, crop: (u32, u32, u32, u32), path: &Path) -> Result<()> {
+    framed(img, crop).save_png(path)?;
+    Ok(())
+}
+
+/// The crop of `img` over OLED black.
+fn framed(img: &RgbaImage, (x, y, w, h): (u32, u32, u32, u32)) -> RgbaImage {
+    img.crop(x, y, w, h).over([0, 0, 0])
+}
+
 fn percentile(sorted: &[f64], q: f64) -> Option<f64> {
     if sorted.is_empty() {
         return None;
@@ -353,10 +365,7 @@ pub fn run(
         if let Some(ms) = shot.gpu_ms {
             gpu_times.push(ms);
         }
-        shot.img
-            .over([0, 0, 0])
-            .crop(crop.0, crop.1, crop.2, crop.3)
-            .save_png(&dir.join("sequence").join(format!("frame_{i:02}.png")))?;
+        save_frame(&shot.img, crop, &dir.join("sequence").join(format!("frame_{i:02}.png")))?;
     }
     // The held rev-limiter sequence (spec S7), for the flash audit over a held shift and a
     // limiter hold of more than 21 frames. Not part of the GPU percentiles of the main sequence.
@@ -366,10 +375,11 @@ pub fn run(
     for i in 0..HELD_SEQUENCE_FRAMES {
         driver.step(cluster.as_mut(), &held_sequence_frame(i, max_rpm), &ctx, SEQUENCE_DT);
         let shot = sh.render(&layout, |p| cluster.draw(p, &layout))?;
-        shot.img
-            .over([0, 0, 0])
-            .crop(crop.0, crop.1, crop.2, crop.3)
-            .save_png(&dir.join("held_sequence").join(format!("frame_{i:02}.png")))?;
+        save_frame(
+            &shot.img,
+            crop,
+            &dir.join("held_sequence").join(format!("frame_{i:02}.png")),
+        )?;
     }
     println!("  held sequence: {HELD_SEQUENCE_FRAMES} frames (EngineMaxRpm {max_rpm:.0})");
     gpu_times.sort_by(f64::total_cmp);
@@ -516,10 +526,7 @@ pub fn run_revs(
                     continue;
                 }
                 let shot = sh.render(&layout, |p| cluster.draw(p, &layout))?;
-                shot.img
-                    .over([0, 0, 0])
-                    .crop(crop.0, crop.1, crop.2, crop.3)
-                    .save_png(&dir.join(&folder).join(format!("frame_{i:03}.png")))?;
+                save_frame(&shot.img, crop, &dir.join(&folder).join(format!("frame_{i:03}.png")))?;
                 written += 1;
             }
             println!("  {} revs {folder}: {written} frames", cat.theme);
@@ -777,6 +784,20 @@ fn write_page(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_frame_cropped_first_is_the_same_frame() {
+        // Every byte value and alpha, so that each rounding of the compositing is met.
+        let img = RgbaImage {
+            width: 64,
+            height: 32,
+            pixels: (0..64 * 32 * 4_u32).map(|i| (i * 7 + i / 256) as u8).collect(),
+        };
+        for crop in [(0, 0, 64, 32), (5, 3, 40, 20), (60, 30, 64, 32)] {
+            let whole = img.over([0, 0, 0]).crop(crop.0, crop.1, crop.2, crop.3);
+            assert_eq!(framed(&img, crop), whole, "{crop:?}");
+        }
+    }
 
     #[test]
     fn readme_text_becomes_safe_html() {
