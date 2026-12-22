@@ -112,3 +112,6 @@ TJX, 19:52 UTC, on another dash's live bench: "thsat bugatti just on my creen be
 - **A flat face under a parallel camera mirrors one spot of the room,** so the whole body had one grey, whatever the lamps did.
 
 What the photos decide stands: shapes, parts, colours, lettering, layout, and board v4.4 with its shift and limiter. Light, exposure and depth come again in plate v8.
+
+### 2026-12-22 · The rev hand rests on the limiter
+In a bounce of 8% the white hand swung eight times a second over an area 56 px high, more than the limiter's own light may flash (42 px). Lead · Design allowed it to rest (20:12 UTC): only while the limiter look holds and the throttle is over half. It stands still through bounces of 3, 5 and 8% now, the porthole wheel with it, and it lets go on the frame of a lift, a gear change or the end of the hold. Before, a slow lift at the top was held back for up to three frames; that is gone too.
