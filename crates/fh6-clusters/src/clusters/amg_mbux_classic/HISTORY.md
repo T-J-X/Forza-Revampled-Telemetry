@@ -65,3 +65,17 @@ The first render of the v3.5 code (without plates) was laid over the board in tw
 - **The digital speed read "1 1 8".** Every figure had the cell of the widest one, and a 1 is narrow in this face. The number is now set close, as the board has it, and centred as if it ended in a 0.
 - **The 9 beside the limiter's block stood 12 px too far in.** The entry "First full check on GitHub" above is wrong there: the board only moves that figure in its compact layout. All ten now stand on one circle, and only a figure of two digits, or one in a wider font, moves in.
 - **A sliver of the red zone flickered beside the needle at the shift point**, because the needle shook with the revs. It now rests on the peak of a bounce in the whole red zone, and only once per climb, so a coast does not stutter.
+
+### 2026-12-22 · Boards v3.6 and v3.7
+Lead · Design passed v3.6 with five times yes (R0, 13:07): the unit over the gear with "gear" under it, the open page between two lines, 15 degrees of lean, the speed scale that waits for a standstill, the digital speed set close. The page lines went from 0.36 to 0.18 at their word. An answer of 12:35 had put "mph" over the speed; no. 272 put it back under it, where the car has it.
+
+Then the ring was measured again, this time against the circle of the ticks: the inner edge is the one that stands still, and the ring swells outwards. Boards v3.4 to v3.6 and the first recipe had it the other way round. The dull line on the glass's inner side was wrong too (the bright one is outside), and the small gauges were too wide. v3.7 draws all three as measured. Lead · Design, 14:34: "Yes, build the plate this way: the photo wins", with one point for the plate: the ring's band ends black at 85 degrees.
+
+### 2026-12-22 · Look test 1
+On the local lane: nine landscapes and a first ring. The landscape i1 was chosen, dunes under a thin bright horizon. The ring did not pass our own look: stripes where its lamps overlapped, and sides far too dark. The next one stands in a tent of small panels that has no lamp edge.
+
+### 2026-12-22 · A red run after a merge
+The merge of `main` at `83503825` left two functions twice in `tools/asset-forge/src/img.rs` (run 51058010839). `312b02a7` takes the file of `main`; green on every job in run 51060231205.
+
+### 2026-12-22 · Board v3.7 in code, and the recipe for it
+`bcd7b6db`: the open page's two lines, the lean, "gear" under the gear, the measured gauges, the lit lines that stand still through a bounce (`light_rpm`), and rule F: a car's brand never colours this dash. `c813f7bf`: the recipe makes one still ring in its tent, with the glass's bright line in the same file; the closed page frame and its lights are gone; the landscape runs on between the dials, soft at its ends.
