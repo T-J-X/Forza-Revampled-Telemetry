@@ -1,6 +1,6 @@
 //! RattrapanteSector's bespoke assets (`assets/clusters/rattrapante_sector/`, ledger
 //! `assets/clusters/rattrapante_sector/ASSETS.md`), set `rattrapante_sector`, plate v2: the
-//! geometry of board v3 (R0 PASS, Lead · Design 2026-12-16; board, look tests and references in
+//! geometry of board v4 (2026-12-22; board, look tests and references in
 //! `D:\FH6\dashes\rattrapante_sector\`), built as real watch hardware.
 //!
 //! The dash is a split-seconds chronograph sector: the hands turn round a pivot hidden 640 px
@@ -84,8 +84,7 @@ const HEADROOM: f32 = 2.0;
 /// How strong a lamp burns: just under white in a master.
 const LAMP: f32 = 7.0;
 
-/// One view's geometry, in 4K px: board v3's, with 10 px of air between baton, numeral, lens and gear
-/// (board v4).
+/// One view's geometry, in 4K px: board v4's, with 10 px of air between baton, numeral, lens and gear.
 #[derive(Debug, Clone, Copy)]
 struct View {
     /// File-name tag.
@@ -1070,7 +1069,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         ));
     }
     let mut md = String::from(
-        "# RattrapanteSector assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters rattrapante_sector build --set rattrapante_sector` (recipe `tools/asset-forge/src/recipes/rattrapante_sector.rs`, plate v2 on board v3's geometry). Each plate covers its view's envelope at 1:1 (cockpit 1440x560 from (-720, -320), hood 1760x400 from (-880, -220), anchor-relative px; the hands' pivot is 640 px under the cockpit anchor and 644 under the hood's). Hand, split, baton, setting, crystal and wheel frames are relative to the pivot with 12 o'clock up, the column wheel's to its centre, the blade springs' to their screws, the others to the anchor. `_k0` to `_k2` are the key light at rest and at the ends of its swing; the five of a part that turns are 30 degrees apart. The cluster draws its vector hardware when the files are missing.\n\nThe thin-ply carbon of the cockpit's main plate is the dash's ComfyUI texture: SDXL over a computed ply layout, 4x upscaled (master `rattrapante_ply_cockpit` in `D:\\FH6\\dashes\\rattrapante_sector\\masters\\`); Blender lights it, so it ships inside the plate.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# RattrapanteSector assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters rattrapante_sector build --set rattrapante_sector` (recipe `tools/asset-forge/src/recipes/rattrapante_sector.rs`, plate v2 on board v4's geometry). Each plate covers its view's envelope at 1:1 (cockpit 1440x560 from (-720, -320), hood 1760x400 from (-880, -220), anchor-relative px; the hands' pivot is 640 px under the cockpit anchor and 644 under the hood's). Hand, split, baton, setting, crystal and wheel frames are relative to the pivot with 12 o'clock up, the column wheel's to its centre, the blade springs' to their screws, the others to the anchor. `_k0` to `_k2` are the key light at rest and at the ends of its swing; the five of a part that turns are 30 degrees apart. The cluster draws its vector hardware when the files are missing.\n\nThe thin-ply carbon of the cockpit's main plate is the dash's ComfyUI texture: SDXL over a computed ply layout, 4x upscaled (master `rattrapante_ply_cockpit` in `D:\\FH6\\dashes\\rattrapante_sector\\masters\\`); Blender lights it, so it ships inside the plate.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     for r in rows {
         let _ = writeln!(md, "{r}");
