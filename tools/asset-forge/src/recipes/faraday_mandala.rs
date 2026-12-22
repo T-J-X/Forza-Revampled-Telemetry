@@ -26,7 +26,8 @@
 //!   the lit band carries the revs, the shift and the limiter.
 //!
 //! **The lamp head (ComfyUI):** [`LAMP_HEAD`], one round lamp of milky glass with twelve small lamps
-//! behind it, seen straight up from the dish in a dark room. It is our own lamp: the laboratory of the
+//! behind it, seen straight up from the dish in a dark room, painted over the drawing
+//! [`lamp_drawing`]. It is our own lamp: the laboratory of the
 //! benchmark photograph (Kudrolli and Gollub 1996, Fig. 1) lights the dish from a ring at its side,
 //! and there level liquid is dark. Ours stands straight above, so level metal shows it, and that is
 //! what joins the lines of the hexagons into one net. [`lamp_env`] turns it into the octahedral map
@@ -150,19 +151,30 @@ const LIMIT_P95: f32 = 0.2;
 
 /// The ComfyUI picture the metal mirrors: one round lamp behind milky glass, brightest in its
 /// middle. A lamp with a dark middle would draw a small ring on every crest, where the metal lies
-/// level. The negative keeps out daylight, colour, a room and a tilted or off-centre view, since the
-/// map needs the lamp round its own middle.
+/// level. SDXL paints it over [`lamp_drawing`] at [`LAMP_DENOISE`]: from words alone it drew whole
+/// fields of lamps, and over the drawing at 0.6 or more a hole or a screw in the middle (three look
+/// sheets, 2026-12-22). The negative keeps out daylight, colour, a room and such fittings.
 const LAMP_HEAD: Recipe = Recipe {
     name: "faraday_mandala_lamp_head",
-    prompt: "night photograph, view straight up at one round lamp of milky frosted glass in a completely \
-             black room, perfectly centred, twelve small round lamps glowing dimly behind the glass, \
-             brightest in the middle, the light fading softly to black towards the edge, underexposed, \
-             deep black surroundings, monochrome, physics laboratory equipment, sharp",
+    prompt: "night photograph, one round diffuser of milky opal glass seen straight on, evenly lit from \
+             behind, twelve small bulbs glowing softly in a ring through the frosted glass, brightest in \
+             the middle, the light fading softly to black towards the edge, thin black metal rim, fine \
+             dust and faint streaks on the smooth glass, completely black room, underexposed, black and \
+             white, sharp",
     negative: "white background, grey background, bright background, daylight, person, camera, table, \
                wall, window, colour, blue, orange, lens flare, haze, smoke, bokeh, tilted, cropped, \
-               off-centre, spiral, blurry, dark middle, hole",
-    seed: 81_202,
+               off-centre, spiral, rows of lamps, many lamps, dark middle, hole, finial, screw, knob, \
+               button, hub, lens, bowl, bottle, stains",
+    seed: 81_213,
 };
+/// How much of the drawing SDXL paints again: enough for real bulbs and glass, too little to move
+/// anything.
+const LAMP_DENOISE: f32 = 0.36;
+/// The drawing, in shares of half its side: the glass disc's radius, how far the bulbs stand from
+/// the middle, and how wide each one glows (one standard deviation).
+const LAMP_DISC: f32 = 0.84;
+const LAMP_BULBS: f32 = 0.5;
+const LAMP_GLOW: f32 = 0.075;
 /// Size of the picture's master (px).
 const TEXTURE_SIZE: usize = 4096;
 /// The runtime map: its file, its size (px; one px is about 0.2 degrees at the zenith) and the
@@ -208,7 +220,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 
     // 1. ComfyUI: the lamp head, then the map the metal mirrors.
     let tex_dir = scratch.join("textures");
-    let head = texture::make_patch(&ctx.paths, &LAMP_HEAD, TEXTURE_SIZE, &tex_dir)?;
+    let drawing = lamp_drawing();
+    let head = texture::restyle_patch(&ctx.paths, &drawing, &LAMP_HEAD, LAMP_DENOISE, TEXTURE_SIZE, &tex_dir)?;
     if let Some(m) = &ctx.paths.masters {
         let dest = m.join("comfyui");
         std::fs::create_dir_all(&dest).map_err(|e| io_err(&dest, e))?;
@@ -220,7 +233,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     }
     let bytes = img::save_png(&lamp_env(&img::load(&head)?), &out_dir.join(LAMP_ENV_FILE), false, true)?;
     rows.push(format!(
-        "| `{LAMP_ENV_FILE}` | what the liquid metal mirrors: one lamp of milky glass straight above the dish, twelve dim lamps behind it, in the dark | {n}x{n} | {kb} KB | comfyui:faraday_mandala::LAMP_HEAD (SDXL base 1.0 and refiner 1.0, 1024², dpmpp_2m karras, 4x-UltraSharp, not tiled) seed={seed} prompt=\"{prompt}\", then `lamp_env` (octahedral, z at the viewer in the middle, full light to {full}° of the zenith, none from {none}°, black outside; white = {LAMP_RANGE} times the light in its middle) | CreativeML Open RAIL++-M output (SDXL); 4x-UltraSharp upscaler (CC BY-NC-SA 4.0, non-commercial; kept by TJX 2026-12-09, not for resale); MIT (asset-forge) | the environment of the metal's glass. Master `comfyui/{file}` |",
+        "| `{LAMP_ENV_FILE}` | what the liquid metal mirrors: one lamp of milky glass straight above the dish, twelve dim lamps behind it, in the dark | {n}x{n} | {kb} KB | comfyui:faraday_mandala::LAMP_HEAD (SDXL base 1.0 and refiner 1.0 over the drawing `lamp_drawing` at denoise {LAMP_DENOISE}, ControlNet canny on the drawing, 1024², dpmpp_2m karras, 4x-UltraSharp, not tiled) seed={seed} prompt=\"{prompt}\", then `lamp_env` (octahedral, z at the viewer in the middle, full light to {full}° of the zenith, none from {none}°, black outside; white = {LAMP_RANGE} times the light in its middle) | CreativeML Open RAIL++-M output (SDXL); 4x-UltraSharp upscaler (CC BY-NC-SA 4.0, non-commercial; kept by TJX 2026-12-09, not for resale); MIT (asset-forge) | the environment of the metal's glass. Master `comfyui/{file}` |",
         n = LAMP_ENV_SIZE,
         full = LAMP_FADE_DEG.0,
         none = LAMP_FADE_DEG.1,
@@ -717,6 +730,29 @@ fn brim_scene() -> Scene {
     s
 }
 
+/// The drawing that [`LAMP_HEAD`] is painted over, at SDXL's own size: a disc of milky glass,
+/// brightest in its middle and dark at its edge, twelve bulbs glowing through it, and a thin rim, in
+/// the dark.
+fn lamp_drawing() -> Img {
+    const SIDE: usize = 1024;
+    let bell = |d: f32, sigma: f32| (-0.5 * (d / sigma).powi(2)).exp();
+    let across = |i: usize| (i as f32 + 0.5) / SIDE as f32 * 2.0 - 1.0;
+    Img::from_fn(SIDE, SIDE, 3, |x, y| {
+        let (u, v) = (across(x), across(y));
+        let r = u.hypot(v);
+        let t = (r / LAMP_DISC).min(1.0);
+        let glass = 0.012 + 0.3 * (1.0 - t * t * (3.0 - 2.0 * t));
+        let bulbs: f32 = (0_u8..12)
+            .map(|k| (f32::from(k) * std::f32::consts::TAU / 12.0).sin_cos())
+            .map(|(sin, cos)| bell((u - LAMP_BULBS * cos).hypot(v - LAMP_BULBS * sin), LAMP_GLOW))
+            .sum();
+        let inside = ((LAMP_DISC - r) * SIDE as f32 * 0.5 + 0.5).clamp(0.0, 1.0);
+        let rim = 0.05 * bell(r - LAMP_DISC - 0.01, 0.006);
+        let light = img::srgb_encode(((glass + 0.16 * bulbs) * inside + rim).clamp(0.0, 1.0));
+        [light, light, light, 1.0]
+    })
+}
+
 /// The mean light of `src` round its middle, from the centre (0) to the edge (1) in [`RINGS`] steps.
 fn radial_light(src: &Img) -> [f32; RINGS] {
     let (cx, cy) = (src.w as f32 * 0.5, src.h as f32 * 0.5);
@@ -1111,9 +1147,24 @@ mod tests {
     }
 
     #[test]
-    fn the_lamps_words_ask_for_one_centred_light_in_the_dark() {
+    fn the_lamp_is_one_centred_light_with_twelve_bulbs() {
+        let d = lamp_drawing();
+        let at = |u: f32, v: f32| {
+            let px = |c: f32| ((c + 1.0) * 0.5 * d.w as f32) as usize;
+            img::srgb_decode(d.get(px(u), px(v), 0))
+        };
+        // Brightest near the middle, no hole in it, black outside the glass.
+        assert!(at(0.0, 0.0) > 0.3 && at(0.0, 0.0) > at(0.15, 0.0) && at(0.15, 0.0) > at(0.3, 0.0));
+        assert!(at(0.9, 0.0) < 0.01 && at(0.7, 0.7) < 0.01);
+        // Twelve bulbs, each brighter than the glass beside it.
+        let ring: Vec<f32> = (0_u8..24)
+            .map(|k| (f32::from(k) * std::f32::consts::PI / 12.0).sin_cos())
+            .map(|(sin, cos)| at(LAMP_BULBS * cos, LAMP_BULBS * sin))
+            .collect();
+        assert!(ring.chunks(2).all(|c| c[0] > 1.15 * c[1]), "{ring:?}");
+        // The words ask for the same lamp, under a seed and a name of its own.
         let p = LAMP_HEAD.prompt.to_ascii_lowercase();
-        assert!(p.contains("centred") && p.contains("twelve") && p.contains("black room"));
+        assert!(p.contains("one round") && p.contains("twelve") && p.contains("black room"));
         assert!(p.contains("brightest in the middle") && LAMP_HEAD.negative.contains("dark middle"));
         assert!(LAMP_HEAD.negative.contains("off-centre") && LAMP_HEAD.negative.contains("colour"));
         assert!(texture::COOKBOOK

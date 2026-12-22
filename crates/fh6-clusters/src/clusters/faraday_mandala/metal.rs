@@ -11,7 +11,7 @@
 //! Level metal is therefore the brightest metal, and waves that merely shrank would flash the whole
 //! dish as they lay down. The lamps follow the waves instead ([`HEIGHT_POWER`]): on no frame of a
 //! lift, a throttle-on, a gear change or the limiter's cut is the metal brighter than before or
-//! after it (`the_metal_never_flares`). Nothing here knows a `Painter`.
+//! after it (`light_tests.rs`). Nothing here knows a `Painter`.
 use super::physics::Mix;
 use fh6_kit::{deg, Color, OpticalGlass, RingLight};
 
@@ -33,7 +33,7 @@ const LEAST_TINT: f32 = 1e-3;
 /// The steepest tilt of the settled waves (degrees), just past the onset and at full throttle, for
 /// the squares, the hexagons and the twelve-fold pattern. The first is steep enough that the net
 /// stands clear of its slopes as soon as there are waves; the second is the most each pattern takes
-/// before its net breaks into single marks (`the_waves_join_into_one_net`).
+/// before its net breaks into single marks (`light_tests.rs`).
 const TILT_DEG: [(f32, f32); 3] = [(6.5, 10.0), (7.0, 10.0), (7.5, 9.5)];
 /// The lamps brighten with this power of the waves' steepness, for the squares, the hexagons and the
 /// twelve-fold pattern: steeper waves turn less metal to the lamp, and without it a closing throttle
