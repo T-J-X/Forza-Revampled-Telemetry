@@ -88,10 +88,15 @@ const FACE_RAYS: usize = 120;
 const TURNED: [f32; 2] = [0.18, 0.56];
 const TURNED_SILVER: [f32; 2] = [0.18, 0.40];
 const TURNED_PRINT: [f32; 2] = [0.18, 0.26];
-/// The machined lines: pitch, half a rib's width, the slope of its side, how far it is crowned and
-/// how deep the line is cut (each line has its own depth, [`own`]).
+/// The machined lines: their pitch, how far the rib between two of them is crowned, how deep a line is
+/// cut ([`own`] varies it), half its floor's width and how steep its walls are. On the car they are thin
+/// dark cuts in light metal (A4, A5, A10): the ribs stay almost flat, or one flank of each mirrors a
+/// lamp, and the face reads as bright lines on grey.
 pub const PITCH: f32 = 6.0;
-const RIB: f32 = 1.95;
+const CROWN: f32 = 0.12;
+const CUT: f32 = 1.6;
+const FLOOR: f32 = 0.4;
+const STEEP: f32 = 3.5;
 /// The words' pads take the macro this many times finer and this much shallower than the lines: a
 /// satin blast, smooth beside the lines (A5, A10).
 const PAD_GRAIN: [f32; 2] = [4.0, 0.2];
@@ -99,9 +104,6 @@ const PAD_GRAIN: [f32; 2] = [4.0, 0.2];
 /// under their ends.
 const RUN_OUT: f32 = 4.0;
 const PAD_UNDER: f32 = 0.4;
-const RIB_SIDE: f32 = 0.35;
-const CROWN: f32 = 0.5;
-const CUT: f32 = 1.25;
 /// The lips of the screen and of the warning-light windows.
 const SCREEN_LIP: f32 = 11.0;
 const WINDOW_LIP: f32 = 9.0;
@@ -125,8 +127,6 @@ const TWILL: f32 = 3.1;
 pub enum Finish {
     /// The body's face: natural aluminium, milled in fine upright lines.
     Milled,
-    /// The smooth strips under the words: the same metal, blasted satin.
-    Satin,
     /// Polished aluminium: edges, lips, bevels.
     Polished,
     /// The crossbar, a rod polished softer than the lips, so its light runs round it (D2).
@@ -512,19 +512,13 @@ fn own(k: i32) -> f32 {
     0.75 + 0.5 * (k.cast_unsigned().wrapping_mul(0x9E37_79B1) % 1009) as f32 / 1008.0
 }
 
-/// The height of the upright lines over their rib's top, at `x`.
+/// The height of the machined face at `x`, below the ribs' tops. A deeper line is a wider one, as the
+/// cutter leaves it.
 fn rib(x: f32) -> f32 {
     let t = x / PITCH;
-    let k = t.floor();
-    let d = (t - k - 0.5).abs() * PITCH;
-    let crown = CROWN * own(k as i32);
-    if d <= RIB {
-        -crown * (d / RIB).powi(2)
-    } else {
-        // The line belongs to the ribs on both its sides.
-        let line = 7000 + (t.round() as i32);
-        -crown - CUT * own(line) * ((d - RIB) / RIB_SIDE).min(1.0)
-    }
+    let off = (t - t.round()).abs() * PITCH;
+    let line = CUT * own(t.round() as i32) - STEEP * (off - FLOOR).max(0.0);
+    -CROWN * (1.0 - 2.0 * off / PITCH).powi(2) - line.max(0.0)
 }
 
 /// How far a point lies inside a smooth pad, the strip along the collar that the lines leave free for
@@ -547,23 +541,26 @@ fn pad(word: usize, x: f32, y: f32) -> f32 {
 /// pads. `relief` is the milling macro's own height. The meshes are drawn a quarter turn back, so a
 /// part turned by 90 degrees has the brushed finish's grain upright.
 fn face(relief: &dyn Fn(f32, f32) -> f32) -> [Mesh; 3] {
-    // Grid lines run along every edge of every rib.
-    const ACROSS: [f32; 9] = [
-        -RIB - RIB_SIDE,
-        -RIB,
-        -RIB + 0.25,
-        -RIB * 0.5,
-        0.0,
-        RIB * 0.5,
-        RIB - 0.25,
-        RIB,
-        RIB + RIB_SIDE,
-    ];
     let (body, sight, glass) = (outline(), screen(), window());
     let [x0, y0, x1, y1] = body.bounds();
     let (first, last) = ((x0 / PITCH).floor() as i32, (x1 / PITCH).ceil() as i32);
-    let xs: Vec<f32> = (first..last)
-        .flat_map(|k| ACROSS.map(|d| (k as f32 + 0.5) * PITCH + d))
+    // Grid lines on both edges of each line's walls, one close outside, and three on the rib.
+    let xs: Vec<f32> = (first..=last)
+        .flat_map(|k| {
+            let wall = FLOOR + CUT * own(k) / STEEP;
+            [
+                -wall - 0.25,
+                -wall,
+                -FLOOR,
+                FLOOR,
+                wall,
+                wall + 0.25,
+                PITCH / 3.0,
+                PITCH / 2.0,
+                PITCH / 1.5,
+            ]
+            .map(|d| k as f32 * PITCH + d)
+        })
         .collect();
     // Every opening is the same on both sides, so the left half stands for both.
     let field = |x: f32, y: f32| {
@@ -1050,10 +1047,10 @@ pub fn binnacle(relief: &dyn Fn(f32, f32) -> f32) -> Vec<Cut> {
         let t = (y - y0) / (y1 - y0);
         FACE - 8.5 - (y1 - y0) * (0.01 * t + 0.075 * t * t)
     });
-    let machined = [("face", Milled), ("pad_lifter", Satin), ("pad_soft", Satin)];
-    cuts.extend(face(relief).into_iter().zip(machined).map(|(m, (name, of))| Cut {
+    let machined = face(relief).into_iter().zip(["face", "pad_lifter", "pad_soft"]);
+    cuts.extend(machined.map(|(m, name)| Cut {
         turn: 90.0,
-        ..Cut::plain(name, o, m, of)
+        ..Cut::plain(name, o, m, Milled)
     }));
     cuts.extend([
         Cut::new("window_lip_l", o, lip.clone(), [Polished, Wall, Ledge]),

@@ -69,7 +69,7 @@ const MILL_TILE: f32 = 1024.0;
 const MILL_WINDOW: usize = 6;
 const MILL_SPREAD: f32 = 0.1;
 /// How far one deviation moves the metal (px).
-const MILL_DEPTH: f32 = 0.12;
+const MILL_DEPTH: f32 = 0.06;
 
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/pagani_horologerie";
@@ -129,8 +129,7 @@ fn material(f: Finish) -> Mat {
     const SILVER: [f32; 3] = [0.88, 0.89, 0.91];
     const NICKEL: [f32; 3] = [0.63, 0.645, 0.67];
     match f {
-        Finish::Milled => mat::brushed(ALU).rough(0.30).set("aniso", 0.0),
-        Finish::Satin => mat::brushed(ALU).rough(0.37).set("aniso", 0.0),
+        Finish::Milled => mat::brushed(ALU).rough(0.36).set("aniso", 0.0),
         Finish::Polished => mat::polished(metal::ALUMINIUM).rough(0.19),
         Finish::Lip => mat::polished(metal::ALUMINIUM).rough(0.24),
         Finish::Rod => mat::polished(metal::ALUMINIUM).rough(0.30),
