@@ -645,6 +645,7 @@ impl Panels {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use fh6_core::telemetry::FH6TelemetryData;
 
     #[test]
     fn a_curve_ends_where_the_board_ends_it() {
@@ -680,7 +681,14 @@ mod tests {
 
     #[test]
     fn the_g_dot_stays_inside_the_ring() {
-        // At the ring's 1.5 g the dot's edge still clears the inner line at 70.5.
-        assert!(super::super::screens::RING_G * G_PX + 9.5 < 70.5);
+        let sig = Signals {
+            g_lat: 9.0,
+            g_long: -9.0,
+            ..Signals::default()
+        };
+        let mut screens = Screens::new();
+        screens.update(&sig, &FH6TelemetryData::default(), 0.0, true);
+        // Its edge clears the inner line at 70.5.
+        assert!(screens.g.length() * G_PX + 9.5 < 70.5, "{:?}", screens.g);
     }
 }

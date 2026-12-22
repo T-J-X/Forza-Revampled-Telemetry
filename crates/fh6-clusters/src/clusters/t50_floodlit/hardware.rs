@@ -300,11 +300,9 @@ mod tests {
 
     #[test]
     fn the_lamps_turn_red_only_on_the_limiter() {
-        let light = Flood {
-            level: 1.0,
-            amber: [1.0; LAMPS],
-            ..Flood::default()
-        };
+        let mut light = Flood::default();
+        light.level = 1.0;
+        light.amber = [1.0; LAMPS];
         assert_eq!(seat_light(1, &light, &Lamps::OWN, 0.0), Lamps::OWN.shift);
         assert_eq!(seat_light(1, &light, &Lamps::OWN, 1.0), Lamps::OWN.limiter);
     }
