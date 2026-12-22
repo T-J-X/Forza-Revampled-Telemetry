@@ -341,7 +341,7 @@ mod tests {
             [v, v, v, 1.0]
         });
         let report = vet(&stamped, Wrap::Tile);
-        assert!(report.x.repeat < 0.01 && report.x.every % 32 == 0, "{report}");
+        assert!(report.x.repeat < 0.01 && report.x.every.is_multiple_of(32), "{report}");
         assert!(
             report.faults().iter().any(|f| f.contains("one stamp repeats")),
             "{report}"

@@ -40,10 +40,6 @@ pub struct Recipe {
 pub const NEGATIVE: &str = "text, watermark, logo, signature, frame, border, vignette, perspective, \
     shadow gradient, lighting falloff, object, seam, blurry, jpeg artifacts, cartoon, illustration";
 
-/// What every panorama prompt rejects.
-pub const PANORAMA_NEGATIVE: &str = "text, watermark, logo, signature, people, frame, border, seam, blurry, \
-    jpeg artifacts, cartoon, illustration";
-
 /// Default prompt for the detail pass over rendered instrument hardware.
 pub const DETAIL_PROMPT: &str = "macro product photograph of a luxury sports car instrument cluster, \
     machined titanium bezels with fine knurling, brushed sunburst metal dial faces, black pebble-grain \
@@ -100,13 +96,15 @@ pub fn recipe(name: &str) -> Option<Recipe> {
     COOKBOOK.iter().copied().find(|r| r.name == name)
 }
 
-/// Environments for [`make_panorama`].
+/// Environments for [`make_panorama`]. Their negative prompt is the whole one: [`NEGATIVE`] is for
+/// flat surfaces and rejects the light an environment is made of.
 pub const PLATES: &[Recipe] = &[Recipe {
     name: "vision_studio_plate",
     prompt: "wide photograph of a minimal white architectural studio cyclorama, soft diffuse skylight \
              from above, gentle warm-to-cool light gradient across seamless curved walls, calm, \
              high dynamic range environment, photoreal",
-    negative: "furniture, objects, windows, harsh shadows, clutter",
+    negative: "text, watermark, logo, people, furniture, objects, windows, harsh shadows, clutter, frame, \
+               border, seam, blurry, cartoon, illustration",
     seed: 61_961,
 }];
 
@@ -321,7 +319,7 @@ pub fn make_patch(paths: &Paths, r: &Recipe, size: usize, dir: &Path) -> Result<
 /// Generates the environment `r` as a 2:1 panorama of `width` px that repeats left to right (sRGB
 /// PNG in `dir`), for the cyclorama of a Blender studio.
 pub fn make_panorama(paths: &Paths, r: &Recipe, width: usize, dir: &Path) -> Result<PathBuf> {
-    let mut job = Job::new(r.prompt, &format!("{PANORAMA_NEGATIVE}, {}", r.negative), r.seed);
+    let mut job = Job::new(r.prompt, r.negative, r.seed);
     job.size = (1408, 704);
     generate(paths, r, job, (width, width / 2), Wrap::Panorama, dir)
 }
