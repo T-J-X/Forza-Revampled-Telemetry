@@ -21,3 +21,15 @@ The thread "Dash docs + FH6 drive" wrote `AGENTS.md`, `SKILLS.md`, `HISTORY.md` 
 
 ### 2026-12-01 · Google Drive masters folder checked and copied to the FH6 drive
 The Google Drive desktop app was mounted later the same day (TJX, 2026-12-01, in the thread "Dash docs + FH6 drive": "open google drive if needed", "for copy"). That thread began copying the Drive folder `FH6 WheelDash v2 - 4K Masters\mclaren_slim_display\` to the FH6 drive at 16:25 UTC: its `references\` folder to `D:\FH6\dashes\mclaren_slim_display\research\references\`, and everything else to `D:\FH6\dashes\mclaren_slim_display\masters\google-drive\`. On Drive the folder held: `comfyui`, `prebuild`, `references`. Each file is checked by SHA-256, and no source is moved or deleted; the result is in `D:\FH6\INDEX.md` and `D:\FH6\shared\copy-manifest-drive-*.tsv`. This entry replaces the "Drive not mounted" and "unverified" notes about Google Drive in this dash's four files: look in those two `D:` folders before treating a Drive master or reference photo as missing.
+
+### 2026-12-09 · TJX's words on this dash
+In Orchestrator · Supercar's chat TJX picked the "Real display + slim strip photo" direction: "Yes but as we know we make a big twist and customise them way better than original", then "Yes animation wild crazy unique". On the hood view (`LEAD-STATE.md`, 11:35): "i want both for mclaren, and the others no add more", so the hood shows the full display and the slim strip.
+
+### 2026-12-15 and 12-16 · Board v3.3, plates v3.2, first build
+Hood board v3.3 passed R0. Plates v3.2 (`33e18007`) passed Asset check and Lead · Design's stage 4. The first build of both views is `a9ff648f`: live limiter, fold, strobe and 13 unit tests; `dash_gates` 15 of 15. On 12-16 Orchestrator · Supercar ruled that the cockpit is v3.3 re-fit into 1440 x 560, board first.
+
+### 2026-12-22 · Direction check on the first build: no-go on the look
+The files are in `D:\FH6\dashes\mclaren_slim_display\review\direction_check_2026-12-21\`. The code structure stays. The look goes: board v3.3 came from a misreading of the photo ([RESEARCH.md](RESEARCH.md) 11.10), so its ring is about a third of the real size and has no numerals. It also predates the film bar of 12-21.
+
+### 2026-12-22 · Board v4 drafted
+The real 720S display as hardware, for cockpit, hood, folded hood and compact box, drawn on the CPU from the measurements (`D:\FH6\dashes\mclaren_slim_display\boards\v4\`). The direction question went to Lead · Design and Orchestrator · Supercar; Penpot follows their answer.

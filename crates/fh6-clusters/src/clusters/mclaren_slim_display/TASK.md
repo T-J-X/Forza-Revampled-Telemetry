@@ -2,6 +2,13 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
+## State on 2026-12-22
+
+- Code: `a9ff648f` has the first build of both views. Its structure stays, its look goes (direction check: no-go; [HISTORY.md](HISTORY.md)).
+- Board: v4 is drafted in `D:\FH6\dashes\mclaren_slim_display\boards\v4\` (cockpit, hood, folded hood, compact box) and measured. It waits for a yes on the direction from Lead · Design and Orchestrator · Supercar.
+- **Next step:** after the yes, draw v4 on the Penpot page `07 · MclarenSlimDisplay` with the logo zone filled, then R0 from both. New plates follow (ring at two sizes, wedges, needle, G dish, car, hood shell, fold flipbook, an Alcantara grain from ComfyUI). Code comes last.
+- Also open in the code: the digits and the needle flicker at 30 Hz on the limiter (spring and hysteresis), and the hood envelope starts at y 1540, not 1560.
+
 ## State on 2026-12-01
 
 - Status on `main`: ☐ not started; `mod.rs` is the scaffold (`Scaffold::new`).

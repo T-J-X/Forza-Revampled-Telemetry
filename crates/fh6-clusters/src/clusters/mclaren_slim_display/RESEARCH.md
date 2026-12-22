@@ -262,6 +262,8 @@ Not found: any lit photo of the Track or Sport Full Display screens, any lit pho
 
 ### 11.3 What the photos show (not in the text above)
 
+Corrected by 11.10: the speed's "outline" is the digit 0, and the orange band is constant.
+
 Hex values are by eye (no pixel tool); a pixel pass on the board is open item 4.
 
 - **Slim strip (photo 05).** A black window about 5:1 wide (500 x 105 px in the image, measured on a view from the passenger side, so the true ratio is at least that; Our reading is 5:1 to 6:1), set into a carbon-fibre cowl that is higher than the window and wraps it with a lip, like a visor. White ink on black, no colour except red. Left: a large grey-white "N" (about 55% of the window height) with a tiny "M" beside its foot. Centre: a thin horizontal scale line with a short vertical marker at the left end, numerals 1 to 9 in a row under it, each about 30% of the window height, 8 and 9 in red; above the line a thin band that is white at both ends with a red section at the right third (our reading: the shift-light code). Right: the speed in a rounded-square outline, about 40% of the window height, with a tiny unit under it. No other content.
@@ -362,3 +364,15 @@ Every link in 11.1 was opened again with WebFetch. Results:
   4. 750S "does not fold" row: relabelled Our reading; the Wikimedia page does not mention folding.
 - Not Cited rows (Our reading, Computed or dropped) were not checked against pages.
 - Reference images: all 10 image files exist and their sha256 match `SOURCES.md`; `FETCHED.md` is a non-image file and was not hashed.
+
+### 11.10 The real display measured (2026-12-22; corrects 11.3)
+
+Measured on photo 09 at 3x and 4x, in units of the ring's radius R. The full table is `D:\FH6\dashes\mclaren_slim_display\boards\v4\MEASURED.md`. Where 11.3 differs, this section wins.
+
+- **The speed has no box.** What 11.3 calls "a rounded-square outline" is the digit 0 of the speed itself, drawn in a wide face with a thick stroke. Photo 05's speed is a 0 as well.
+- **The orange band does not fill with the revs.** It is lit all the way round at any rpm. The revs are the needle and a glow of about 30 degrees behind it. The rim turns from white to red at about 7,700.
+- **The ring is large.** It is as tall as the screen, which cuts it at 0.90 R below the centre. Numerals 1 to 9 stand inside it at 0.74 R with a cap of 0.119 R; there is no 0. One thousand is 30 degrees, with 9 at 3 o'clock.
+- **Hairlines, not frames.** Two orange lines a side run in from the edge, turn about 21 degrees with a soft bend and fade out at the rim.
+- **Right panel:** the car from above between two curved gauges (oil and coolant temperature), the fuel bar under them. The packet sends neither temperature, so the dash puts boost and power there, and the pedals in the fuel bar's place.
+
+TJX on this dash, 2026-12-09 (Orchestrator · Supercar's chat and `LEAD-STATE.md`): "Yes but as we know we make a big twist and customise them way better than original"; "Yes animation wild crazy unique"; on the hood view, "i want both for mclaren, and the others no add more" (the full display and the slim strip together).
