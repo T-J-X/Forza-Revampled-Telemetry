@@ -1,6 +1,6 @@
 # T50Floodlit: research note
 
-> **Read the section "Step 1 completed ahead" first.** It replaces the older text in sections 1 to 9 ("No photo was viewed", the matt black face, two visible hooded lamps, the Ø200 cap, 300 × 220 panes): the real face is a gunmetal sunburst lit from hidden rim lamps, the scale runs 0 to 13 from about 4:40 clockwise with its gap at 3 o'clock, and the panes are about as wide as the pod. The board's choices are in "Board v2 and its departures" at the end.
+> **Read "Board v5 and its departures" (2026-12-22) first: it is the current design.** Before it, "Step 1 completed ahead" replaces the older text in sections 1 to 9 ("No photo was viewed", the matt black face, two visible hooded lamps, the Ø200 cap, 300 × 220 panes): the real face is a gunmetal sunburst lit from hidden rim lamps, the scale runs 0 to 13 from about 4:40 clockwise with its gap at 3 o'clock, and the panes are about as wide as the pod. The board's choices are in "Board v2 and its departures" at the end.
 
 Build #43, catalog row 63, category Hypercar, Target `inspired`, family Classic Analog, view cockpit only. Pre-researched 2026-11-28 by the thread 'Research the upcoming dashes ahead' before this dash's own thread started. The dash thread checks every point at step 1 and extends it. Facts, maths and ideas only: the layout is designed on the Penpot board after LIBRARY DONE.
 
@@ -377,3 +377,67 @@ Departures:
 - The RPM label is drawn with a 1.3 px stroke for the same gate.
 - The cap is the spec's Ø200, much larger than the real car's small hub (the gear needs it; logged since v1).
 - The lamp positions are inferred from ref_01's glow; the lamps themselves are not visible on the car.
+
+### Board v5 and its departures (T50Floodlit, 2026-12-22)
+
+Board v5 replaces v4.1. Next to the film stills and the photos, plate v3.7 was 20% lit where the film's hardware is 80%, and the board itself missed most of the car. v5 is redrawn from measurements of ref_01, ref_02, ref_08 and ref_09. Lead · Design's R0 answer: six times yes (2026-12-22). Source `gen5.mjs`, renders and checks: `D:\FH6\dashes\t50_floodlit\boards\v5\`.
+
+**Measured on the photos, and used.** Photo px divided by the pod's outer radius, times our 264.
+
+| Part | Car (ref_08) | Ours |
+|---|---|---|
+| Pod's outer radius | 211 photo px | 264 |
+| Foot of the inner wall | 206 | 207 |
+| Printed rail | 196 to 205 | 196.5 to 205 |
+| Raised block at each thousand | 190 to 215, 9 wide | 190 to 217, 9.8 wide |
+| Numeral circle | 168 to 170 | 166 |
+| Brow's crest above the dial centre | 231 | 242 |
+| Vent opening above the centre | 154 to 66 | 155 to 66 |
+| Vanes, from the centre | 319, 420, 525 | 319, 420, 521 |
+
+The rail has a rung every 100 rpm at both ends of the scale only, as on the car.
+
+**Corrections to the sections above**
+- **Face:** the grain is turned (circular), not a radial sunburst. ref_01 unrolled shows twelve streaks that bend by 3 to 15° from rim to hub; a turned face lights one streak toward each lamp and one opposite it. Our reading: six lamps in the lip. No source gives the number (R3).
+- **Inner wall:** at night it is the brightest large area of the dial, so the lamps light a conical wall, not only a lip.
+- **Thousand marks:** raised metal blocks that stand from the wall across the rail, not printed ticks.
+- **Brows:** smooth navy leather (ref_09). Dark suede lines the hood's underside, blue suede the lower dash (ref_02, ref_06, ref_08).
+- **Switches:** they stand beside the screens in every press photo, so they are part of the binnacle here.
+
+| Departure from the car | Why |
+|---|---|
+| The gear stands on a Ø160 cap; the car's hub is about Ø38 and it shows no gear | Rank 1 in the glance order |
+| Numerals 25 px high; to scale they would be 17.5 | They must pass the 960 × 540 glance |
+| The lens at 12 o'clock stands 135 px above the centre (the car's: 63) and reads `TYRE TEMP`; it lights while the tyres are cold | The gear cap covers the real place, and the game sends no oil temperature |
+| The lamps' light turns from blue to amber, lamp by lamp, before the shift point; the wall turns red on the limiter | The car has no shift cue; the house rule needs one |
+| One lamp window in the lip's flat at 12 o'clock is dark until the limiter, then flashes at 10 Hz | The car has no limiter cue; it is the only flashing part |
+| The screens are 0.7 of their real width | The binnacle is about 2,200 px wide at this scale and the envelope is 1,440 |
+| Left screen: tyre temperatures, speed, fuel, tyre heat (the car's coolant bar). Right: a G meter in the climate ring, power and peak in place of the clock and outside temperature, and the brand | What the game sends |
+| The brand stands on the right screen, not on the dial's 3 o'clock | Readable at 1:1 there |
+| The red dot under `AUTO` on the right switch stays dark | Red means an alarm here |
+| The scale follows the driven car: 0 to 13 on the T.50, 0 to 8 or 9 on most | House rule |
+
+## Housing in the wheel delete
+
+TJX, 2026-12-16: "each scrim and dash fit is custom for each dash we make".
+
+**What it is.** The car's own binnacle, not a case round a screen: the pod on its stalk, two leather brows with vents under them, two screens, a satin rail with struts up to the pod, and a switch plate at each end. In the cockpit view it stands where the wheel's column would be.
+
+**Hardware, all in one Blender scene**
+- **Pod:** a satin-black tube with a finely toothed lip, a conical inner wall and a recessed, turned face.
+- **Brows:** padded navy leather over a black suede underside.
+- **Vents:** a satin frame, a black opening and three thin vanes on each side.
+- **Rail and struts:** satin aluminium, with blue suede below.
+- **Switches:** bead-blasted aluminium carriers behind black plates, three ribbed knobs each.
+
+**Sources.** Every part is on the car: ref_01, ref_02, ref_06, ref_08 and ref_09. The measurements are in the table above.
+
+**What is ours, not the car's**
+- The factory dials behind it are covered by the scrim, on every car, so the space round the binnacle is black.
+- The binnacle is 1,488 px wide, narrower than the real one, with its parts closer together.
+
+**In a tight binnacle** (`D:\FH6\orchestrators\scrim\compact\COMPACT-BOX.md`): the pod alone, with a larger gear cap (Ø212) and every second numeral, speed at its left, power and the brand at its right. Brows, vents, switches and suede are left out.
+
+**Turned off in the OSD** (once `housing::default_for` lists this dash): the light, the scale, the needle, the gear and the readouts stay, on black.
+
+**Open:** the row in `housing::default_for` and the compact layout's registration are shared code (requested in `HANDOVER.md`).

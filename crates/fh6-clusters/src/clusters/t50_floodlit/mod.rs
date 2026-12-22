@@ -44,6 +44,10 @@
 //! | Z4 | power | right pane, right edge x 646, cap middle 53; peak bar from x 556, y 109.2 |
 //! | Z4 | pedals | brake x −296 and throttle x 292, y −2.8..185.2, 4 px |
 //! | Z5 | logo zone | 56 × 56 centred 140 px from the dial centre at 92° |
+// The drawing moves over to these rules with the new plate.
+#[cfg(test)]
+mod motion;
+
 use crate::common::bezel::on_screen;
 use crate::common::gball::GBall;
 use crate::common::hero_gear::HeroGear;
