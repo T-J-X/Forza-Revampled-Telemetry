@@ -8,14 +8,14 @@
 - **The plates are final** since `3260bb88` (third card visit, 16:12 UTC) and lie at Asset check since 16:14 UTC: the last row but later ones in `D:\FH6\orchestrators\asset-check\INBOX.md`. Sheets and printed checks are in `D:\FH6\dashes\carplay_island\renders\2026-12-22_plates\`.
 - **Both layouts are in one dash** since `7b660874`, with its row in `crates/fh6-clusters/src/binnacle.rs`.
 - Passed so far: board R8.1 (R0, 2026-12-22).
-- Needs: Asset check's answer, Lead · Design (stage 4), the 3070 for the timing, the goldens and a panel seat. Tests and clippy run on GitHub.
+- Needs: the 3070 for the timing, the goldens and a panel seat. Tests and clippy run on GitHub.
 
 ## Next action
 
-Stage 4 of R8.2 is answered (Lead · Design 16:40, Asset check 16:30, 2026-12-22): dials, scale light, cabin scene, studio, metal, crystals and Inter Tight pass. Two parts came back, and both are fixed in the source: the cut edge of the pane and the island (`edge.rs`), and the car's light (`car.rs`).
-1. Render the car's four pictures on the 3070 with `ready\asset-forge5.exe` (built by `build5.cmd` beside it), run the gate, and file only those four at Asset check.
-2. Draw one sheet for Lead · Design with these two parts only (edge beside the sketch `renders\2026-12-22_stage4\review_lead-design\pane_now_and_direction.png`, car beside the board).
-3. Then render r4 with `ready\preview-export5.exe` on the light lane and answer item 3 on it. The second direction check waits until both parts have their yes.
+Stage 4 of R8.2 has passed whole (Lead · Design, 2026-12-22 18:39 UTC), and Asset check has passed every picture (18:29). What is left before r4 is the graphics time.
+1. Bring every state under 0.5 ms on the empty card. It was 0.60 at the shift with the new glass edge; `aade9895` draws the same picture with 30 draw calls in place of 91 and much smaller boxes. `renders\2026-12-22_r4\ab2.log` holds its time beside the one before, and what each part costs.
+2. Merge `main`, build `preview-export` with `--release`, render r4 (`renders\2026-12-22_r4\r4.sh`: `set`, `revs`, `looks`, and `time` with `--alone`) and answer item 3 on it.
+3. Then the second direction check with its fresh reviewer (item 4).
 
 ## Left, in order
 
@@ -27,7 +27,7 @@ The light through the foot, one baseline and the 2 mph ticks are on board R8.2 a
 Lane: the 3070, a review
 All of them are made and in git: the cabin scene and the studio, the three dials' bodies with the light in their channel, the car from above and its brake lamps. One row is at Asset check, with the named real photos and the scene's 1024 px base beside its master; one stage 4 request follows.
 Done when: each plate has its PASS on A1 to A12 with its FG answers, and Lead · Design says yes to glass, metal and car beside film still `06-white-ceramic-G05692.png` and the car of reference 04.
-- Done: no
+- Done: yes (2026-12-22, Asset check 16:30 and 18:29 UTC, Lead · Design 16:40 and 18:39 UTC)
 
 ### 3. The dash with the final plates, in one build
 Lane: a build slot, the 3070
@@ -59,7 +59,7 @@ Done when: fuel, tyre temperature, tyre load, trip and cylinders are checked on 
 
 ## Open questions
 
-- The typeface: R8 sets every figure in Inter Tight; R7 and the family use Saira and Titillium Web. The request on R8 lists this as a change without asking, and the answer does not name it. The R0 of R8.1 does not name it either. Lead · Design decides, at stage 4.
+- The typeface is answered: Inter Tight passed at stage 4 (Lead · Design, 2026-12-22 16:40 UTC).
 - The gear at cap 124 beside the speed at 80, with the driven wheels as a word under it: asked in orch-apple-vision's mailbox (2026-12-22 12:41 UTC); it stands unless the answer is no.
 - The gear keeps its slow 2 Hz pulse on the limiter while only the 36 x 14 px centre piece strobes: the same question to orch-apple-vision.
 - The review telemetry sets the driven wheels only on the race page, so the plain review states read FWD (`review.rs`, shared): ask its owner before the goldens.
