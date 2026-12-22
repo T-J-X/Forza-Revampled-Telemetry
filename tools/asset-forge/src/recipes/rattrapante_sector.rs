@@ -318,6 +318,17 @@ const HARDWARE: Grade = Grade {
     tint: |_, _, _| [1.0; 4],
     cast: |_, _, _| None,
 };
+/// The column wheel turns under a light that stands still, so one of its keys sees its faces look
+/// straight into the studio's strips. There too they stay under 0.30, and only its edges go on.
+const COLUMN: Grade = Grade {
+    gain: 1.94,
+    shoulder: Shoulder::Glints {
+        knee: 0.20,
+        even: 0.42,
+        spot: 0.75,
+    },
+    ..HARDWARE
+};
 /// Rose gold pales as it brightens: on the real markers (reference 06) its green is 0.45 of its red in
 /// the dark facets and 0.61 in the lit ones, its blue 0.22 and 0.36.
 const ROSE_PALE: f32 = 0.87;
@@ -341,7 +352,7 @@ const SETTING: Grade = Grade {
 /// The case's edge, as an invented part: a steady 0.10 round its studio's soft ring, and what faces the
 /// key stands out of it, to about 0.23.
 const CASING: Grade = Grade {
-    gain: 0.3,
+    gain: 0.29,
     shoulder: Shoulder::Even { knee: 0.10, cap: 0.34 },
     tint: rim_only,
     ..HARDWARE
@@ -352,8 +363,6 @@ const HANDS: Grade = Grade {
     shoulder: Shoulder::Even { knee: 0.50, cap: 0.95 },
     ..HARDWARE
 };
-/// The split-seconds hand's blued steel is too dark to clip.
-const BLUED: Grade = Grade { stops: STOPS, ..HANDS };
 /// What the sapphire reflects lies over the gear, so it stays faint.
 const GLASS: Grade = Grade {
     stops: STOPS,
@@ -587,7 +596,7 @@ fn pictures(v: &View, map: Option<&PlyMap>) -> Vec<Picture> {
         "the split-seconds hand at 12 o'clock: blued steel, two facets",
         hand(6.0),
         &TURNING,
-        BLUED,
+        HANDS,
         SPLIT_SHADOWS,
         vec![parts::split_hand(v)],
     );
@@ -875,17 +884,19 @@ fn movement(v: &View) -> Vec<Picture> {
             parts::wheel_pins(),
         ),
     ];
+    let mut column = of(
+        "column_wheel",
+        "the column wheel: 14 ratchet teeth, seven columns",
+        Frame::square(0.0, 0.0, 76.0),
+        [cx, cy],
+        &TURNING,
+        parts::column_wheel(),
+    );
+    column.grade = COLUMN;
     out.extend(arms);
     out.extend(blades);
     out.extend([
-        of(
-            "column_wheel",
-            "the column wheel: 14 ratchet teeth, seven columns",
-            Frame::square(0.0, 0.0, 76.0),
-            [cx, cy],
-            &TURNING,
-            parts::column_wheel(),
-        ),
+        column,
         of(
             "column_screw",
             "the column wheel's blued screw, which stands still",

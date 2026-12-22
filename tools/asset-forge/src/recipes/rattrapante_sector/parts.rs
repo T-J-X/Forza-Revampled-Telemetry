@@ -733,30 +733,31 @@ pub fn split_wheel(span: f32, toothed: bool) -> Part {
 }
 
 /// The one pair of steel pins the wheel carries on its ring, drawn at 12 o'clock, 40 px apart. As on
-/// reference 03 each stands in a wide sink with a dark wall and a light floor, a dark gap round it and
-/// light on its low head.
+/// reference 03 each stands in a wide sink with a dark wall and a light floor, a dark gap round it, and
+/// its flat polished head is light all over. The wall leans half way, so it mirrors the dark round the
+/// light and not its own floor. The gap has a floor of its own: the wheel's face lies under this picture.
 pub fn wheel_pins() -> Vec<Part> {
     let ([r, half], z) = (mech::PINS, mech::WHEEL_Z + 1.9);
     let sink = section(&[
         (14.8, 0.05, 0, true),
-        (12.9, -2.2, 1, true),
-        (7.9, -2.5, 2, true),
-        (7.8, -5.0, 2, false),
+        (12.9, -2.4, 1, true),
+        (8.2, -2.4, 2, true),
+        (8.1, -5.0, 2, true),
+        (0.0, -5.0, 2, false),
     ]);
     let pin = section(&[
         (6.4, -4.0, 1, true),
-        (6.4, 0.2, 1, true),
-        (5.5, 1.0, 0, true),
-        (4.2, 1.22, 0, false),
-        (2.4, 1.36, 0, false),
-        (0.0, 1.42, 0, false),
+        (6.4, 0.1, 1, true),
+        (6.0, 0.5, 0, true),
+        (5.2, 0.8, 0, false),
+        (0.0, 0.82, 0, false),
     ]);
     let mut out = Vec::new();
     for (tag, side) in [("l", -half), ("r", half)] {
         let at = polar(r, side);
-        let hole = vec![m::smooth("sink_wall", 0.34), m::smooth("sink_floor", 0.32), m::recess()];
+        let hole = vec![m::smooth("sink_wall", 0.22), m::smooth("sink_floor", 0.28), m::recess()];
         out.push(Part::lathe(&format!("sink_{tag}"), at, z, sink.clone(), hole));
-        let head = vec![m::smooth("pin_head", 0.30), m::smooth("pin_edge", 0.34)];
+        let head = vec![m::smooth("pin_head", 0.28), m::smooth("pin_edge", 0.24)];
         out.push(Part::lathe(&format!("pin_{tag}"), at, z, pin.clone(), head));
     }
     out

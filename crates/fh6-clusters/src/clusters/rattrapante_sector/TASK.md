@@ -2,19 +2,19 @@
 
 ## Now
 
-- Stage: plates. Board v4.1 has its R0 PASS (Lead · Design, 2026-12-22, 16:00 UTC): `D:\FH6\dashes\rattrapante_sector\boards\v4.1_review_orch-reviewers\FINDINGS.md`.
+- Stage: plates, final. Board v4.1 has its R0 PASS (Lead · Design, 2026-12-22, 16:00 UTC): `D:\FH6\dashes\rattrapante_sector\boards\v4.1_review_orch-reviewers\FINDINGS.md`.
 - The chat "Build RattrapanteSector dash" (Orchestrator · Hypercar) is at work. Draft pull request #143.
 - Board v4.1 is in `D:\FH6\dashes\rattrapante_sector\boards\v4.1\` and in Penpot: both views in seven states at 4K, a car each with low, high and electric revs, the housing, and v4 beside v4.1.
-- The four parts the orchestrator and the R0 asked for are chosen beside their photos and in the recipe: pins in wide sinks, the ruby's gold bowl, flat waved carbon bands, clamp arms with a flat face, a sharp corner and a thin even bevel (`D:\FH6\dashes\rattrapante_sector\renders\2026-12-22_look_test_2\sheet_chosen.png`).
-- On the branch, not on `main` (which holds the scaffold): the recipe of plate v2 with the board's shapes and light, code v2 without its look (`mod.rs`, `geom.rs`, `art.rs`, `motion.rs`, `catchup.rs`, `lights.rs`), and still plate v1.4 as the runtime files.
-- The drawing code for the new pictures lies in a scratch copy; it comes onto the branch after stage 4. It already has board v4.1's geometry, the hands' rest on the limiter, the hand that fades into dark shade but covers what lies behind it (the R0's term for the hood at idle) and the case of its own.
-- Code v2 loads the pictures of plate v2 by their new names, and those are not committed yet: two picture tests stay red until they are. All others pass (GitHub, `1bf4a3ad`).
-- Code v1's GPU cost was 0.67 to 0.71 ms in the cockpit view, over the 0.5 ms budget. Code v2 draws the hardware only where a picture shows something; not measured yet. The goldens have not run.
-- The worktree has changed files of plate v1.5 under `assets/`, and the shared ledgers must stay out of any commit.
+- Plate v2 is rendered once for good: 113 pictures in `assets/clusters/rattrapante_sector/`, 30 scenes of 16-bit masters at twice their size on D:. Beside the photos: `D:\FH6\dashes\rattrapante_sector\renders\2026-12-22_final_plates\board\P1_sheet.png` and `terms_beside_photos.png` (pins, ruby's bowl, carbon, clamp arms).
+- On the branch, not on `main` (which holds the scaffold): plate v2 with its recipe, and code v2 without its look (`mod.rs`, `geom.rs`, `art.rs`, `motion.rs`, `catchup.rs`, `lights.rs`). The pictures of plate v1 that code v2 no longer needs (`clamp_*`, `lens_setting_*`, `ruby_k*`) go with the drawing code.
+- The drawing code for the new pictures lies in a scratch copy, where lint, 91 tests and the 19 shared gates pass; it comes onto the branch after stage 4. It has board v4.1's geometry, the hands' rest on the limiter, the hand that fades into dark shade but covers what lies behind it (the R0's term for the hood at idle), the case of its own, a black dial of its own under the hood view, and numerals that follow the driver's font.
+- Two picture tests are red on the branch until the drawing code lands: the code there still has board v3's sizes. All others pass.
+- Code v1's GPU cost was 0.67 to 0.71 ms in the cockpit view, over the 0.5 ms budget. The new drawing code draws the metal only where a picture shows something; its cost is measured next. The goldens have not run.
+- The shared ledgers under `assets/` stay out of every commit.
 
 ## Next action
 
-The final plates: build `asset-forge`, render every part of both views and the case once through the recipe (`asset-forge --masters rattrapante_sector build --set rattrapante_sector`), hold them against the board's pictures at 1:1, run `asset-forge gate --level recreation` (`normal` for the gear's setting and the case), and put the row in Asset check's inbox. Proof: the row in `D:\FH6\orchestrators\asset-check\INBOX.md`.
+The final plates at Asset check, then stage 4: the row in `D:\FH6\orchestrators\asset-check\INBOX.md` with the answers to FG1 to FG12 and A1 to A12, and Lead · Design's look at the same sheet. Proof: PASS in `VERDICTS.md` and in Lead · Design's row. Then the drawing code comes onto the branch.
 
 ## Left, in order
 
