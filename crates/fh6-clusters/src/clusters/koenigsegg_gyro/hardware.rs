@@ -42,8 +42,9 @@ const RING_AT: Vec2 = Vec2 { x: 0.0, y: 669.0 };
 const RING_R: f32 = 448.0;
 const SHOULDER: f32 = RING_R - 10.1;
 const SHOULDER_WIDE: f32 = 1.2;
-/// The share of the light that chrome mirrors.
-const CHROME: f32 = 0.55;
+/// The share of the screen's light that the shoulder gives back. Real chrome mirrors over half of it,
+/// but no glint on the metal may pass 0.35 (Lead · Design, 2026-12-22), a white cell's neither.
+const CHROME: f32 = 0.34;
 
 /// The light's rest key and the swing to the outer ones (degrees).
 const REST_DEG: f32 = -135.0;
@@ -394,6 +395,12 @@ mod tests {
             assert_eq!(Mix::key(swing), Mix { pair, share }, "{swing}");
         }
         assert_eq!(Mix::key(f32::NAN).share, 0.0);
+    }
+
+    #[test]
+    fn the_screen_in_the_ring_stays_under_the_glints_cap() {
+        // White is the brightest a cell can be; the shoulder itself is nearly black there (0.004).
+        assert!(Color::WHITE.intensity(CHROME).luminance() + 0.004 <= 0.35);
     }
 
     /// The room turns by [`SLIDE_DEG`] between the frame's pictures. Drawn at the frame's lean it must

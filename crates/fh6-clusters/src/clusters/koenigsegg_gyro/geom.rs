@@ -143,6 +143,9 @@ pub(super) struct Arrow {
     pub chamfer: f32,
 }
 
+/// How far an arrow's tail runs under its head (px): over one pixel on the screen at the least scale of
+/// either layout. With less, both soft edges are thin at the join and the band shows through as a line.
+const UNDER: f32 = 3.0;
 /// Points on one flank of an arrow's head.
 const HEAD_STEPS: usize = 8;
 /// Points on the head's outline.
@@ -179,9 +182,9 @@ impl Arrow {
         out
     }
 
-    /// The tail's outline on `side`. It runs 0.4 px under the head, so no gap shows.
+    /// The tail's outline on `side`. It runs under the head by [`UNDER`].
     pub fn tail_outline(self, side: f32) -> [Vec2; 6] {
-        let (near, far) = (self.foot() + 0.4, self.far());
+        let (near, far) = (self.foot() + UNDER, self.far());
         [
             vec2(side * near, -self.neck),
             vec2(side * (far + self.chamfer), -self.back),
@@ -972,6 +975,8 @@ mod tests {
                 // Head and tail meet, and the arrow stands inside the band.
                 let t = bounds(&g.arrow.tail_outline(side));
                 assert!(t.width() > g.arrow.tail && t.height() < b.height());
+                // Over a whole pixel at the host's least scale (`binnacle.rs`), and hidden there.
+                assert!((t.width() - g.arrow.tail) * 0.42 > 1.0 && UNDER < 0.2 * g.arrow.head);
                 assert!(g.arrow.tip < g.band.tip && g.arrow.half < g.band.half);
             }
         }
