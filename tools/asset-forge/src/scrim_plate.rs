@@ -224,7 +224,7 @@ impl Fibres {
         let mut rng = Rng::new(seed);
         let mut source = vec![0.0; n * n];
         for (width, part) in LINE_NOISE {
-            let white: Vec<f32> = (0..n * n).map(|_| normal(&mut rng)).collect();
+            let white: Vec<f32> = (0..n * n).map(|_| rng.normal()).collect();
             let mut soft = gauss_wrap(&white, n, width * FINE as f32);
             to_unit(&mut soft);
             for (s, v) in source.iter_mut().zip(&soft) {
@@ -331,12 +331,6 @@ fn grey(path: &Path) -> Result<Vec<f32>> {
         }
     }
     Ok(out)
-}
-
-/// A normally distributed number (Box and Muller).
-fn normal(rng: &mut Rng) -> f32 {
-    let (u, v) = (1.0 - rng.f32(), rng.f32());
-    (-2.0 * u.ln()).sqrt() * (TAU * v).cos()
 }
 
 /// A Gaussian blur of an `n` x `n` field that wraps at its edges.

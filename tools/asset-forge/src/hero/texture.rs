@@ -83,13 +83,6 @@ pub const COOKBOOK: &[Recipe] = &[
         negative: "numerals, hands, indices",
         seed: 61_523,
     },
-    Recipe {
-        name: "carbon_forged",
-        prompt: "macro photograph of forged carbon fibre composite, marbled chopped fibre flakes \
-                 under clear resin, flat top-down, seamless tileable texture, even light",
-        negative: "woven pattern, twill",
-        seed: 61_631,
-    },
 ];
 
 /// Finds a cookbook entry.

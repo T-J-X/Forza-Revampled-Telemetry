@@ -115,11 +115,13 @@ CPU, with every repeat dividing the tile's size, and use SDXL at most to add lif
   Blotches go by dividing by a wide blur of the luminance, in linear light.
 - **A regular weave can pass every number and still jump in phase.** Look at the corner where four tiles
   meet, at 1:1.
-- **Forged carbon** is computed whole: `D:\FH6\orchestrators\scrim\forged_carbon\harness\fc3.py`
-  passed. Soft chip edges from their distance, each chip with its own stripe pitch and slightly bent
-  fibres, no tilt per pixel, and a sheen of cos² to the power 7 over near-black resin. Compare it with
-  the photo by the share of area brighter than half of the picture's own 99th percentile (15% on the
-  real part), never by multiples of the median.
+- **Forged carbon** is computed whole, by `hero/carbon.rs`: `asset-forge texture carbon_forged <dir>
+  4096 <seed>`, in seconds and without the card. Take a seed of your own. In a recipe:
+  `carbon::file(dir, 4096, SEED)`, then `mat::forged(&layout, tile_px).set("direction", direction)` with
+  `dark` 0.003 and `light` 0.32, the scrim plate's numbers. A middling flake comes out `tile_px` / 58
+  long. The `_gloss` and `_frosted` pictures have the light baked in: for boards, not for Blender.
+  Compare a finished plate with the photo by the share of area brighter than half of the picture's own
+  99th percentile (15% on the real part), never by multiples of the median.
 
 Use the tile in Blender with `mat::leather(..).set("texture", path).set("tile_px", 520.0)`.
 
@@ -134,7 +136,6 @@ objects, seams, blur, cartoon. Per material:
 | `leather_cognac` | cognac aniline, natural grain, tan variation | stitching, plastic | 61311 |
 | `alcantara_black` | black alcantara microfibre, soft nap, directional sheen | leather pores | 61419 |
 | `enamel_grand_feu` | deep blue grand-feu enamel, glassy depth, suspended bubbles | numerals, hands | 61523 |
-| `carbon_forged` | draws stones, so do not use it: see "A regular or flaked surface" | woven, twill | 61631 |
 
 Prompt rules: always "macro photograph … flat top-down … even diffuse light … seamless tileable
 texture"; lighting comes from Blender, so the texture must be flat-lit. Never put a brand or
