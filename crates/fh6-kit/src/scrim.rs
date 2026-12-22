@@ -2,9 +2,9 @@
 //! (`docs/design/SCRIM_FIT.md` §2 and §3).
 //!
 //! Both draw in cluster local space (4K px at scale 1.0 around the anchor), so they follow the
-//! cluster's anchor and scale; `ScrimFit` cancels the cockpit height offset, so the dome stays
-//! on the factory binnacle when the user raises or lowers the cluster. Draw them before the cluster: game frame, scrim,
-//! wash, cluster, OSD.
+//! cluster's anchor and scale; `ScrimFit` cancels the cockpit height offset and [`pinned`] the
+//! screen clamp, so they stay on the factory binnacle when the user raises, lowers or scales the
+//! cluster. Draw them before the cluster: game frame, scrim, wash, cluster, OSD.
 //!
 //! ```no_run
 //! # use fh6_kit::{scrim, Painter, Color};

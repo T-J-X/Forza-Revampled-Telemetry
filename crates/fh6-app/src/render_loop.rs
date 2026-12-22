@@ -899,11 +899,7 @@ impl Loop {
                     active.charm.draw(&mut p, self.logo.logo());
                 }
                 // The OSD keeps the dash awake, so the dim only ever meets the plain dash.
-                let lit = lit_area(
-                    layout,
-                    p.tokens().glow.max_bloom_radius,
-                    scrim.as_ref().map(|s| &s.fit),
-                );
+                let lit = lit_area(layout, p.tokens().glow.max_bloom_radius, scrim.as_ref().map(|s| &s.fit));
                 dim_dash(&mut p, lit, fade.care.dim);
                 if let Some(o) = osd {
                     let name = self.active.as_ref().map_or("", |a| model::theme_label(a.theme));

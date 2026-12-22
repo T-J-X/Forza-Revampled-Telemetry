@@ -5,8 +5,9 @@
 //! the factory binnacle of the game window (Windows.Graphics.Capture, its own session on its own
 //! thread) for about 3 s while the player blips the throttle, with the telemetry RPM beside each
 //! frame. It finds the dials with [`fh6_core::gauge_learn::learn`] and saves the plate that covers
-//! them and the instruments beside them ([`Stencil::binnacle_fill`]) in the car's profile in `car_profiles.json`, which the config watcher then reloads. Nothing runs at drive
-//! time: the capture stops when the learn ends.
+//! them and the instruments beside them ([`Stencil::binnacle_fill`]) in the car's profile in
+//! `car_profiles.json`, which the config watcher then reloads. Nothing runs at drive time: the
+//! capture stops when the learn ends.
 //!
 //! The render thread only calls [`GaugeLearner::tick`] and [`GaugeLearner::status`]. They wait
 //! on nothing the worker does: the arm time and the status read are a `try_lock`, and a status

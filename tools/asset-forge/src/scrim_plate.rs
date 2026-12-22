@@ -318,7 +318,7 @@ fn gauss_wrap(src: &[f32], n: usize, sigma: f32) -> Vec<f32> {
     let sum: f32 = kernel.iter().sum();
     kernel.iter_mut().for_each(|k| *k /= sum);
     let pass = |src: &[f32], at: &dyn Fn(usize, usize) -> usize| -> Vec<f32> {
-        let mut out = vec![0.0; src.len()];
+        let mut out: Vec<f32> = vec![0.0; src.len()];
         for line in 0..n {
             for i in 0..n {
                 out[at(line, i)] = kernel
@@ -599,10 +599,7 @@ mod tests {
             }
             sum / ((n - 16) * (x1 - x0)) as f32
         };
-        assert!(
-            step(4, 24, 4, 0) < 0.5 * step(4, 24, 0, 4),
-            "left flake: lines along x"
-        );
+        assert!(step(4, 24, 4, 0) < 0.5 * step(4, 24, 0, 4), "left flake: lines along x");
         assert!(
             step(36, 56, 0, 4) < 0.5 * step(36, 56, 4, 0),
             "right flake: lines along y"
