@@ -1854,19 +1854,23 @@ fn milled_edge(t: f32, w: f32, deg: f32, far: f32) -> f32 {
 /// The step of the openings' milled edges (px): at the housing's own step they came out beaded.
 const MILLED_STEP: f32 = 0.35;
 
-/// The polished chamfer round a lower opening (px), its slope and that of the wall below it (degrees): they mirror
-/// the lamps low in the cabin, so one side is bright and the next dark.
-const LOWER_CHAMFER: f32 = 6.6;
-/// See [`LOWER_CHAMFER`].
+/// The slope of the polished chamfer round a lower opening (degrees): it mirrors the lamps low in the cabin, so one
+/// side is bright and the next dark.
 const LOWER_SLOPE: f32 = 32.0;
-/// See [`LOWER_CHAMFER`].
-const WALL: f32 = 38.0;
 
-/// The edge of a lower opening under the face, `into` px in from its border: the polished chamfer, then the wall
-/// down to the hole (reference 02 at 9x).
-fn walled_edge(into: f32) -> f32 {
-    -into.min(LOWER_CHAMFER) * LOWER_SLOPE.to_radians().tan()
-        - (into - LOWER_CHAMFER).max(0.0) * WALL.to_radians().tan()
+/// How wide that chamfer counts at most in an opening's tip beside the main dial (px), and where this starts and is
+/// full (px out from the dial's axis). The band is twice as wide in the tip: at the full slope the hole's short edge
+/// there climbed so fast along itself that it shone as a speck.
+const TIP_WIDTH: f32 = 8.5;
+/// See [`TIP_WIDTH`].
+const TIP_RUN: [f32; 2] = [150.0, 120.0];
+
+/// The edge of a lower opening under the face, at the share `t` of its width `w` (px) from its border and `out` px
+/// from the main dial's axis: one polished chamfer down to the hole (reference 02 at 9x).
+fn chamfered_edge(t: f32, w: f32, out: f32) -> f32 {
+    let tip = ease(TIP_RUN[0], TIP_RUN[1], out);
+    let wide = w + (smin(w, TIP_WIDTH, 3.0) - w) * tip;
+    -t * wide * LOWER_SLOPE.to_radians().tan()
 }
 
 /// The left carrier (px): the radius of a sub-dial's hole in it, the black seam round each raised plate, how high a
@@ -2756,9 +2760,9 @@ fn housing_scene(name: &str) -> Scene {
     for (k, (pocket, hole)) in holes.iter().zip(&voids).enumerate() {
         let band = Band::new(pocket, hole);
         let (x0, y0, x1, y1) = pocket.bounds();
-        // The lower pair is cut another way than the upper: one wide chamfer and a sloping wall. The car has a steel
-        // pin in one of their corners and a small block in the other; at this size both read as errors, so the
-        // openings are simply black (Lead · Design, 2026-12-22).
+        // The lower pair is cut another way than the upper: one wide polished chamfer. The car has a steel pin in one
+        // of their corners and a small block in the other; at this size both read as errors, so the openings are
+        // simply black (Lead · Design, 2026-12-22).
         let lower = k % 2 == 1;
         let sx = if k < 2 { 1.0 } else { -1.0 };
         let milled = cast(
@@ -2770,24 +2774,21 @@ fn housing_scene(name: &str) -> Scene {
             |x, y, _| {
                 let (t, w, [gx, gy]) = band.at(x, y);
                 let under = if lower {
-                    walled_edge(t * w)
+                    chamfered_edge(t, w, (x - g::C[0]).abs())
                 } else {
                     let far = ease(LIP_RUN[0], LIP_RUN[1], (x - g::C[0]).abs());
                     milled_edge(t, w, gy.atan2(sx * gx).to_degrees(), far)
                 };
                 body(x, y) - 0.02 + under
             },
-            |x, y, _| {
-                let (t, w, _) = band.at(x, y);
-                u8::from(!lower || t * w <= LOWER_CHAMFER)
-            },
+            |_, _, _| 0,
         );
         sc.add(Part::mesh(
             &format!("opening_{k}"),
             [0.0, 0.0],
             0.0,
             milled,
-            vec![m::housing(), m::opening_edge(), m::wall()],
+            vec![m::opening_edge(), m::wall(), m::wall()],
         ));
     }
     sc
