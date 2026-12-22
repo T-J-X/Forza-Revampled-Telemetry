@@ -51,8 +51,10 @@ pub mod tokens;
 
 pub use anim::{Easing, Hysteresis, Smoothed, Spring, SpringSpec, Strobe, StrobeClock, Tween};
 pub use cluster::{
-    effective_shift_rpm, Cluster, ClusterEntry, FontChoice, FrameInput, Gear, Layout, LimiterLatch, Logo, LogoZone,
-    PowerUnit, Setup, SignalSmoother, Signals, SpeedUnit, View, LIMITER_IN_PCT, LIMITER_OUT_PCT, MIN_LIMITER_RPM,
+    auto_shift_cap, effective_shift_rpm, CarRevs, Cluster, ClusterEntry, FontChoice, FrameInput, Gear, Layout,
+    LimiterHold, LimiterLatch, LimiterStyle, Logo, LogoZone, PowerUnit, Setup, ShiftSource, SignalSmoother, Signals,
+    SpeedUnit, TripTotals, View, AUTO_SHIFT_WINDOW_RPM, LIMITER_HOLD_S, LIMITER_IN_PCT, LIMITER_OUT_PCT,
+    MIN_LIMITER_RPM,
 };
 pub use color::Color;
 pub use family::Family;

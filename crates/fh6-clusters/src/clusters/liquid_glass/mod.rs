@@ -35,9 +35,11 @@
 //! labels sit under all of it.
 //!
 //! Signature moments:
-//! - **Limiter:** from the shift point only the cabochon strip strobes (10 Hz,
-//!   `common::ShiftLights`), on its own clock that starts lit, so the strip never goes dark at the
-//!   moment to shift, and its dark phase keeps a fifth of the light; the 16 cabochons fuse into
+//! - **Shift point:** the cabochon strip lights whole in the shift colour, steady (car-aware revs:
+//!   `Signals::shift_rpm`, released 120 rpm under it; never in the top gear).
+//! - **Limiter:** on the limiter (`Signals::on_limiter`) only the cabochon strip strobes (10 Hz,
+//!   `common::ShiftLights`), on its own clock that starts lit, and its dark phase keeps a fifth of
+//!   the light; the 16 cabochons fuse into
 //!   one bar of glass. The upper rim of the gear lens
 //!   mirrors them. The steady cue is the bead: its light turns white with a warning halo. The
 //!   ribbon and the numerals keep their colours.
@@ -68,8 +70,9 @@ use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::optics::{absorption_coefficient, normal_reflectance};
 use fh6_kit::{
     deg, vec2, Align, BlendMode, Bloom, Cap, Cluster, Color, Environment, FontId, FontRole, FrameInput, Gear, Glow,
-    Gradient, Hysteresis, ImageId, ImagePaint, LayerOptions, Layout, Logo, OpticalGlass, Painter, Palette, Piece, Rect,
-    Refraction, Ripple, Shape, Signals, Smoothed, Spring, Strobe, Stroke, TextStyle, Tokens, Tween, VAlign, Vec2, View,
+    Gradient, Hysteresis, ImageId, ImagePaint, LayerOptions, Layout, LimiterStyle, Logo, OpticalGlass, Painter,
+    Palette, Piece, Rect, Refraction, Ripple, Shape, Signals, Smoothed, Spring, Strobe, Stroke, TextStyle, Tokens,
+    Tween, VAlign, Vec2, View,
 };
 
 /// The 16 cabochons (catalog brief).
@@ -420,6 +423,8 @@ pub struct LiquidGlass {
     gear: HeroGear,
     speed: TabularSpeed,
     strip: Strip,
+    /// The strip's release under the shift point (tokens `revStages.hysteresisRpm`).
+    hyst: f32,
     cue: LimiterCue,
     /// The upshift flex and the ring light's lap.
     flex: Tween,
@@ -505,15 +510,16 @@ fn static_ink(ink: Color, transmission: f32) -> Color {
 }
 
 /// The 16 cabochons' lights: `common::ShiftLights` (the stages, the fill order and the 10 Hz
-/// limiter strobe) run on the strip's own clock, which starts at the shift point.
+/// limiter strobe) split (car-aware revs): steady from the shift point, strobing on the strip's own
+/// clock, which starts on the limiter.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Strip {
     lights: ShiftLights,
-    /// Seconds since the shift point was reached, wrapped at 1 s (a whole number of periods of
-    /// both the 10 Hz strobe and the 2 Hz breath); `None` below the shift point.
+    /// Seconds on the limiter, wrapped at 1 s (a whole number of periods of both the 10 Hz strobe
+    /// and the 2 Hz breath); `None` off it.
     since: Option<f32>,
-    /// Reduced-flash mode: the strobe is a breath.
-    calm: bool,
+    /// The driver's limiter style.
+    style: LimiterStyle,
 }
 
 impl Strip {
@@ -521,24 +527,23 @@ impl Strip {
         Self {
             lights: ShiftLights::new(PILLS as u32),
             since: None,
-            calm: false,
+            style: LimiterStyle::Strobe,
         }
     }
 
-    /// Advances one frame. The frame on which the shift point is reached reads 0 on the strip's
+    /// Advances one frame. The frame on which the limiter is reached reads 0 on the strip's
     /// clock, so the strobe starts on its lit phase whatever the app's clock reads, and every
-    /// later frame adds its own `dt` (a long frame before the shift point shortens nothing).
-    fn update(&mut self, sig: &Signals, palette: &Palette, dt: f32, reduced_flash: bool) {
-        // The same test `ShiftLights` makes.
-        let over = sig.shift_fraction >= 1.0;
+    /// later frame adds its own `dt` (a long frame before the limiter shortens nothing).
+    fn update(&mut self, sig: &Signals, palette: &Palette, hyst: f32, dt: f32, style: impl Into<LimiterStyle>) {
         let dt = if dt.is_finite() { dt.max(0.0) } else { 0.0 };
-        self.since = match (over, self.since) {
+        self.since = match (sig.on_limiter, self.since) {
             (false, _) => None,
             (true, None) => Some(0.0),
             (true, Some(t)) => Some((t + dt).rem_euclid(1.0)),
         };
-        self.calm = reduced_flash;
-        self.lights.update(sig, palette, self.clock(), dt, reduced_flash);
+        self.style = style.into();
+        self.lights
+            .update_split(sig, sig.on_limiter, hyst, palette, self.clock(), dt, self.style);
     }
 
     /// The time the strobe and the breath read. `STROBE_LEAD` keeps a phase edge that falls on a
@@ -547,30 +552,39 @@ impl Strip {
         self.since.map_or(0.0, |t| t + STROBE_LEAD)
     }
 
-    fn over_shift(&self) -> bool {
-        self.lights.over_shift()
-    }
-
     fn animating(&self) -> bool {
         self.lights.animating()
     }
 
-    /// The light under cabochon `i` this frame. Past the shift point the strobe's dark phase
-    /// keeps `STROBE_FLOOR` of the shift colour, so a still frame of the limiter never reads as
+    /// The light under cabochon `i` this frame: the shift colour, steady from the shift point. On
+    /// the limiter the strobe's dark phase keeps `STROBE_FLOOR` of the shift colour, so a still frame of the limiter never reads as
     /// "off" and the strip is never as dark as at idle; in reduced-flash mode the breath scales
     /// the light, not the coverage (see `static_ink`).
     fn light(&self, i: usize, pal: &Palette) -> Option<Color> {
         if !self.lights.over_shift() {
             return self.lights.color_of(i, pal);
         }
-        let level = if self.calm {
-            Strobe::breath(self.clock()).max(STROBE_FLOOR)
-        } else if self.lights.color_of(i, pal).is_some() {
+        let level = if !self.lights.strobing() {
             1.0
         } else {
-            STROBE_FLOOR
+            match self.style {
+                LimiterStyle::Strobe if self.lights.color_of(i, pal).is_some() => 1.0,
+                LimiterStyle::Strobe => STROBE_FLOOR,
+                LimiterStyle::Breath => Strobe::breath(self.clock()).max(STROBE_FLOOR),
+                LimiterStyle::Steady => 1.0,
+            }
         };
         Some(pal.shift.intensity(level))
+    }
+}
+
+/// The top of the rod: the car's own limiter (`Signals::limiter_rpm`, car-aware revs), or
+/// `EngineMaxRpm` when none is known.
+fn rev_top(sig: &Signals) -> f32 {
+    if sig.limiter_rpm >= 1.0 {
+        sig.limiter_rpm
+    } else {
+        sig.max_rpm
     }
 }
 
@@ -677,6 +691,7 @@ impl LiquidGlass {
             gear: HeroGear::new(t),
             speed: TabularSpeed::new(),
             strip: Strip::new(),
+            hyst: t.rev_stages.hysteresis_rpm,
             cue: LimiterCue::new(),
             flex: Tween::new(FLEX_S),
             show,
@@ -698,9 +713,9 @@ impl LiquidGlass {
         }
     }
 
-    /// Where `rpm` sits on the rod: idle is 0, the limiter is 1.
+    /// Where `rpm` sits on the rod: idle is 0, the car's limiter is 1.
     fn rev_fraction(sig: &Signals, rpm: f32) -> f32 {
-        let span = (sig.max_rpm - sig.idle_rpm).max(1.0);
+        let span = (rev_top(sig) - sig.idle_rpm).max(1.0);
         let f = (rpm - sig.idle_rpm) / span;
         if f.is_finite() {
             f.clamp(0.0, 1.0)
@@ -774,13 +789,15 @@ impl Cluster for LiquidGlass {
 
         // The ribbon follows rpm on the tokens' ribbon spring, with feed-forward while the
         // backlash moves (none while it holds, so the bounce gives the spring no push).
-        let span = (sig.max_rpm - sig.idle_rpm).max(1.0);
+        let span = (rev_top(&sig) - sig.idle_rpm).max(1.0);
         let rate = if self.rev_rpm == was_rpm { 0.0 } else { sig.rpm_rate };
         self.rev.update_tracking(self.rev_target, rate / span, dt);
-        // The strip strobes on its own clock from the frame the shift point is reached, so that
-        // frame and the next two are lit: it never goes dark at the moment the driver must shift.
-        self.strip.update(&sig, &self.palette, dt, input.reduced_flash);
-        self.cue.update(self.strip.over_shift(), 0.25, dt);
+        // The strip is steady from the shift point and strobes on its own clock from the frame the
+        // limiter is reached, so that frame and the next two are lit (RL5, RL9, RL13).
+        self.strip
+            .update(&sig, &self.palette, self.hyst, dt, input.limiter_style);
+        // The limiter heat warms on the limiter itself, never on time past the shift (RL7).
+        self.cue.update_on_limiter(&sig, 0.25, dt);
         if self.fresh {
             // Built mid-race: the gear and the ribbon are shown as they are, with no entry
             // slide, no upshift ripple and no sweep from idle.
@@ -788,7 +805,8 @@ impl Cluster for LiquidGlass {
             self.rev.reset(self.rev_target);
             self.fresh = false;
         }
-        self.gear.update(sig.gear, self.cue.held(), dt);
+        self.gear
+            .update_on_limiter_styled(sig.gear, sig.on_limiter, input.limiter_style, dt);
         if self.gear.since_change() == 0.0 && self.gear.was_upshift() && !self.calm {
             self.flex.restart();
         }
@@ -942,7 +960,7 @@ impl LiquidGlass {
         }
         // Graduations every 1000 rpm, like the marks on a thermometer: light where the rod is
         // empty, dark where the light has reached them. The rod and the bead magnify them.
-        let span = (self.sig.max_rpm - self.sig.idle_rpm).max(1.0);
+        let span = (rev_top(&self.sig) - self.sig.idle_rpm).max(1.0);
         let first = (self.sig.idle_rpm / 1000.0).floor().clamp(0.0, 100.0) as i32 + 1;
         let graduation = |p: &mut Painter<'_>, i: usize, lit: bool| {
             let rpm = (first + i as i32) as f32 * 1000.0;
@@ -1735,43 +1753,58 @@ mod tests {
         assert_eq!(static_ink(dim, 1.0), dim);
     }
 
-    /// Runs the strip that `update` runs over `frames` (shift fraction, frame time) and returns,
-    /// for each frame, what the OLED shows of cabochon 0 (0 when it is dark).
+    /// Runs the strip that `update` runs over `frames` (rpm of the review car, frame time) and
+    /// returns, for each frame, what the OLED shows of cabochon 0 (0 when it is dark). The review
+    /// car shifts at 8,439 and is on the limiter from 0.985 x 8,700 = 8,569.5 (a stateless
+    /// stand-in for the shared latch, outside its bounce band).
     fn strip_run(frames: impl IntoIterator<Item = (f32, f32)>, calm: bool) -> Vec<f32> {
         let t = Tokens::default();
         let pal = Palette::family(&t, "liquidGlass");
         let mut strip = Strip::new();
         frames
             .into_iter()
-            .map(|(shift_fraction, dt)| {
+            .map(|(rpm, dt)| {
                 let sig = Signals {
-                    shift_fraction,
+                    rpm,
+                    max_rpm: 8700.0,
+                    limiter_rpm: 8700.0,
+                    on_limiter: rpm >= fh6_kit::LIMITER_IN_PCT * 8700.0,
+                    shift_rpm: 8439.0,
+                    shift_fraction: rpm / 8439.0,
                     ..Signals::default()
                 };
-                strip.update(&sig, &pal, dt, calm);
+                strip.update(&sig, &pal, t.rev_stages.hysteresis_rpm, dt, calm);
                 strip.light(0, &pal).map_or(0.0, shown_on_black)
             })
             .collect()
     }
 
     #[test]
-    fn the_strobe_starts_on_at_the_shift_point() {
+    fn the_shift_is_steady_and_the_strobe_starts_on_at_the_limiter() {
         // The first build strobed on the app's clock, so the strip could go dark for 50 ms on
         // the very frame the shift point came (the review sequence did, at frame 27). Now the
-        // shift point frame and the rest of its first 50 ms are lit, at any refresh rate, even
+        // shift point is steady (car-aware revs, RL5), and the limiter's first frame and the rest
+        // of its first 50 ms are lit, at any refresh rate, even
         // after a long frame, and the pattern holds through a long stay on the limiter.
         let t = Tokens::default();
         let full = shown_on_black(Palette::family(&t, "liquidGlass").shift);
         let lit = |v: f32| v > 0.9 * full;
         for hz in [60.0_f32, 120.0, 144.0, 300.0] {
             let dt = 1.0 / hz;
-            // Five frames below the first stage, the last one a 50 ms hitch, then 25 s past the
-            // shift point.
+            // Five frames below the first stage, the last one a 50 ms hitch, half a second at the
+            // shift point under the limiter, then 25 s on the limiter.
+            let steady = (hz * 0.5) as usize;
             let frames = (0..5)
-                .map(|i| (0.5, if i == 4 { 0.05 } else { dt }))
-                .chain((0..(hz * 25.0) as usize).map(|_| (1.0, dt)));
+                .map(|i| (4000.0, if i == 4 { 0.05 } else { dt }))
+                .chain((0..steady).map(|_| (8500.0, dt)))
+                .chain((0..(hz * 25.0) as usize).map(|_| (8680.0, dt)));
             let shown = strip_run(frames, false);
-            let over = &shown[5..];
+            // The shift point: every frame lit, no strobe (RL5).
+            assert!(
+                shown[5..5 + steady].iter().all(|&v| lit(v)),
+                "{hz} Hz: steady at the shift"
+            );
+            let over = &shown[5 + steady..];
             // 10 Hz: lit through the first 50 ms, at the floor through the next, lit again.
             let at = |s: f32| (s * hz - 1e-3).ceil() as usize;
             assert!(
@@ -1801,14 +1834,14 @@ mod tests {
         let t = Tokens::default();
         let full = shown_on_black(Palette::family(&t, "liquidGlass").shift);
         let dt = 1.0 / 60.0;
-        let shown = strip_run((0..12).map(|_| (1.0, dt)), false);
+        let shown = strip_run((0..12).map(|_| (8680.0, dt)), false);
         assert!((shown[0] - full).abs() < 0.02 * full, "lit {}", shown[0]);
         assert!(
             (shown[4] - STROBE_FLOOR * full).abs() < 0.02 * full,
             "dark {}",
             shown[4]
         );
-        let calm = strip_run((0..60).map(|_| (1.0, dt)), true);
+        let calm = strip_run((0..60).map(|_| (8680.0, dt)), true);
         let (low, high) = calm.iter().fold((f32::MAX, 0.0_f32), |(l, h), &v| (l.min(v), h.max(v)));
         assert!(low >= 0.34 * full && high <= full * 1.001, "breath {low} to {high}");
     }
@@ -1887,5 +1920,14 @@ mod tests {
         // Bad telemetry never reaches a shader.
         assert_eq!(LiquidGlass::rev_fraction(&sig, f32::NAN), 0.0);
         assert_eq!(LiquidGlass::rev_fraction(&Signals::default(), 0.0), 0.0);
+    }
+
+    #[test]
+    fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
+        crate::no_gpu::assert_follows_the_limiter_style(
+            fh6_core::ClusterTheme::LiquidGlass,
+            LiquidGlass::new,
+            |dash, pal| (0..PILLS).map(|i| dash.strip.light(i, pal)).collect(),
+        );
     }
 }
