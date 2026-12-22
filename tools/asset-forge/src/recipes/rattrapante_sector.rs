@@ -171,22 +171,76 @@ fn studio(span: f32, key: f32, aim: [f32; 2]) -> Rig {
     }
 }
 
-/// How a master becomes its runtime picture: exposure, the shoulder its highlights roll off on
-/// (from `knee` to under `cap`, linear luminance), and what happens to its colour at an
-/// anchor-relative point.
+/// How highlights roll off, in linear luminance.
+#[derive(Clone, Copy)]
+enum Shoulder {
+    /// From `knee` to under `cap`, whatever lies round them.
+    Even { knee: f32, cap: f32 },
+    /// From `knee`, by how far they outshine the lit metal round them: a broad band or an even edge
+    /// stays under 0.20, and only a small hot spot on it goes on towards 0.35. Both are Lead ·
+    /// Design's caps for a highlight that stands still (2026-12-15).
+    Glints { knee: f32 },
+}
+
+impl Shoulder {
+    /// Rolls off the highlights of `im`, which holds linear light.
+    fn roll_off(self, im: &mut Img) {
+        let luma = |px: &[f32]| 0.2126 * px[0] + 0.7152 * px[1] + 0.0722 * px[2];
+        let dim = |px: &mut [f32], k: f32| px.iter_mut().take(3).for_each(|p| *p *= k);
+        match self {
+            Shoulder::Even { knee, cap } => {
+                let span = cap - knee;
+                for px in im.data.chunks_exact_mut(4) {
+                    let over = luma(px) - knee;
+                    if over > 0.0 {
+                        dim(px, (knee + span * (1.0 - (-over / span).exp())) / (knee + over));
+                    }
+                }
+            }
+            Shoulder::Glints { knee } => {
+                // The light over the knee, and that light weighted by itself: blurred, one over the
+                // other is how bright the lit metal nearby is.
+                let lit = Img::from_fn(im.w, im.h, 2, |x, y| {
+                    let px = [0, 1, 2, 3].map(|c| im.get(x, y, c));
+                    let over = (luma(&px) - knee).max(0.0) * px[3];
+                    [over, over * (luma(&px) - knee), 0.0, 0.0]
+                });
+                let near = soften(&lit, 4.0 * MASTER as f32);
+                for (px, near) in im.data.chunks_exact_mut(4).zip(near.data.chunks_exact(2)) {
+                    let over = luma(px) - knee;
+                    if over > 0.0 {
+                        let mean = if near[0] > 1e-9 { near[1] / near[0] } else { over };
+                        dim(px, (knee + over / (1.0 + 0.8 * over + 8.2 * mean)) / (knee + over));
+                    }
+                }
+            }
+        }
+    }
+
+    /// What it does, for the ledger.
+    fn describe(self) -> String {
+        match self {
+            Shoulder::Even { knee, cap } => format!("highlights rolled off from {knee} to under {cap}"),
+            Shoulder::Glints { knee } => {
+                format!("highlights rolled off from {knee}: even ones under 0.20, hot spots under 0.35")
+            }
+        }
+    }
+}
+
+/// How a master becomes its runtime picture: exposure, the shoulder its highlights roll off on,
+/// and what happens to its colour at an anchor-relative point.
 #[derive(Clone, Copy)]
 struct Grade {
     gain: f32,
-    knee: f32,
-    cap: f32,
+    shoulder: Shoulder,
     tint: fn(&View, f32, f32) -> [f32; 3],
 }
 
-/// Hardware that stands still (Lead · Design's cap for baked highlights, 2026-12-15).
+/// Hardware that stands still.
 const HARDWARE: Grade = Grade {
     gain: 1.0,
-    knee: 0.12,
-    cap: 0.35,
+    shoulder: Shoulder::Glints { knee: 0.095 },
     tint: |_, _, _| [1.0; 3],
 };
 /// The batons' rose gold, over [`HARDWARE`]'s exposure: on the real dial (reference 06) the gold
@@ -195,15 +249,13 @@ const GOLD: f32 = 1.8;
 /// The hands: they turn every frame, and they are what is read.
 const HANDS: Grade = Grade {
     gain: 3.0,
-    knee: 0.45,
-    cap: 0.80,
+    shoulder: Shoulder::Even { knee: 0.45, cap: 0.80 },
     ..HARDWARE
 };
 /// What the sapphire reflects lies over the gear, so it stays faint.
 const GLASS: Grade = Grade {
     gain: 1.0,
-    knee: 0.02,
-    cap: 0.05,
+    shoulder: Shoulder::Even { knee: 0.02, cap: 0.05 },
     ..HARDWARE
 };
 
@@ -244,21 +296,13 @@ impl Grade {
         let mut im = master.to_channels(4);
         for (n, px) in im.data.chunks_exact_mut(4).enumerate() {
             let [x, y] = at(n % master.w, n / master.w);
-            let tint = (self.tint)(v, x, y);
-            let mut lin = [0.0; 3];
-            for ((l, p), t) in lin.iter_mut().zip(px.iter()).zip(tint) {
-                *l = img::srgb_decode(*p) * self.gain * t;
+            for (p, t) in px.iter_mut().zip((self.tint)(v, x, y)) {
+                *p = img::srgb_decode(*p) * self.gain * t;
             }
-            let luma = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
-            let k = if luma > self.knee {
-                let span = self.cap - self.knee;
-                (self.knee + span * (1.0 - (-(luma - self.knee) / span).exp())) / luma
-            } else {
-                1.0
-            };
-            for (p, l) in px.iter_mut().zip(lin) {
-                *p = img::srgb_encode(l * k);
-            }
+        }
+        self.shoulder.roll_off(&mut im);
+        for px in im.data.chunks_exact_mut(4) {
+            px.iter_mut().take(3).for_each(|p| *p = img::srgb_encode(*p));
         }
         img::box_down(&im, MASTER)
     }
@@ -523,11 +567,11 @@ fn track_shade(v: &View, map: &PlyMap) -> Result<(Frame, Img)> {
 /// The plate of a view: what stands still, and black under every moving part.
 fn plate(v: &View, map: &PlyMap) -> Picture {
     let pivot = [0.0, v.piv];
-    let mut dial = vec![parts::rail(v)];
-    dial.extend(parts::track(v, map));
-    dial.extend(parts::double_baton(v));
-    dial.push(parts::limiter_stop(v));
-    let mut all = parts::set_down(dial, 0.0, pivot);
+    let mut fan = vec![parts::rail(v)];
+    fan.extend(parts::track(v, map));
+    fan.extend(parts::double_baton(v));
+    fan.push(parts::limiter_stop(v));
+    let mut all = parts::set_down(fan, 0.0, pivot);
     all.push(parts::counter(v));
     if v.mech {
         all.extend(parts::main_plate(map));
@@ -661,22 +705,32 @@ impl Picture {
     }
 }
 
-/// The soft black silhouette of `im`, for the shadow it throws while it moves.
-fn silhouette(im: &Img, blur: f32) -> Img {
-    const DARK: f32 = 0.62;
+/// `im` blurred by a Gaussian of `blur` px, its edge pixels held.
+fn soften(im: &Img, blur: f32) -> Img {
     let reach = (3.0 * blur).ceil() as isize;
     let bell: Vec<(isize, f32)> = (-reach..=reach)
         .map(|k| (k, (-0.5 * (k as f32 / blur).powi(2)).exp()))
         .collect();
     let total: f32 = bell.iter().map(|b| b.1).sum();
-    let soften = |src: &Img, step: [isize; 2], top: f32| {
-        Img::from_fn(src.w, src.h, 4, |x, y| {
-            let at = |k: isize| src.get_clamp(x as isize + k * step[0], y as isize + k * step[1], 3);
-            let sum: f32 = bell.iter().map(|&(k, w)| w * at(k)).sum();
-            [0.0, 0.0, 0.0, top * sum / total]
+    let pass = |src: &Img, step: [isize; 2]| {
+        Img::from_fn(src.w, src.h, src.c, |x, y| {
+            let mut out = [0.0; 4];
+            for (c, o) in out.iter_mut().enumerate().take(src.c) {
+                let at = |k: isize| src.get_clamp(x as isize + k * step[0], y as isize + k * step[1], c);
+                *o = bell.iter().map(|&(k, w)| w * at(k)).sum::<f32>() / total;
+            }
+            out
         })
     };
-    soften(&soften(im, [1, 0], 1.0), [0, 1], DARK)
+    pass(&pass(im, [1, 0]), [0, 1])
+}
+
+/// The soft black silhouette of `im`, for the shadow it throws while it moves.
+fn silhouette(im: &Img, blur: f32) -> Img {
+    const DARK: f32 = 0.62;
+    let alpha = Img::from_fn(im.w, im.h, 1, |x, y| [im.get(x, y, 3), 0.0, 0.0, 0.0]);
+    let soft = soften(&alpha, blur);
+    Img::from_fn(im.w, im.h, 4, |x, y| [0.0, 0.0, 0.0, DARK * soft.get(x, y, 0)])
 }
 
 /// Adds a ±0.5 LSB triangular dither to the colour channels (encoded, 0..1) before the 8-bit
@@ -754,8 +808,8 @@ fn keep(ctx: &Ctx, v: &View, mut pic: Picture, scratch: &std::path::Path, rows: 
         }
         dither(&mut im, i as u32);
         let how = format!(
-            "blender:hero (Cycles {SAMPLES} samples, seed 0, master `D:\\FH6\\dashes\\rattrapante_sector\\masters\\hero_{}\\beauty_{i}.png` at {MASTER}x, frame ({:.0}, {:.0}) {:.0}x{:.0} px, key {key:.0}°; exposure x{}, highlights rolled off from {} to under {}, dithered)",
-            sc.name, fr.x, fr.y, fr.w, fr.h, g.gain, g.knee, g.cap
+            "blender:hero (Cycles {SAMPLES} samples, seed 0, master `D:\\FH6\\dashes\\rattrapante_sector\\masters\\hero_{}\\beauty_{i}.png` at {MASTER}x, frame ({:.0}, {:.0}) {:.0}x{:.0} px, key {key:.0}°; exposure x{}, {}, dithered)",
+            sc.name, fr.x, fr.y, fr.w, fr.h, g.gain, g.shoulder.describe()
         );
         row(&format!("{}_k{i}.png", pic.file), &im, &how, pic.what)?;
     }
@@ -914,27 +968,57 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_grade_keeps_hue_and_stays_under_its_cap() {
-        let master = Img::from_fn(8, 2, 4, |x, _| {
-            let l = x as f32 / 7.0;
-            [
-                img::srgb_encode(l),
-                img::srgb_encode(0.5 * l),
-                img::srgb_encode(0.25 * l),
-                1.0,
-            ]
+    /// A picture of one warm hue, as bright as `level` says, developed by `grade`; its luminance at
+    /// a pixel, once its hue has been checked.
+    fn developed(
+        grade: Grade,
+        w: usize,
+        h: usize,
+        level: impl Fn(usize, usize) -> f32,
+    ) -> impl Fn(usize, usize) -> f32 {
+        let master = Img::from_fn(w, h, 4, |x, y| {
+            let [r, g, b] = [1.0, 0.5, 0.25].map(|k| img::srgb_encode(k * level(x, y)));
+            [r, g, b, 1.0]
         });
-        let im = HARDWARE.develop(&COCKPIT, &master, |_, _| [0.0, 0.0]);
-        assert_eq!((im.w, im.h), (4, 1));
-        let mut last = -1.0;
-        for x in 0..4 {
-            let [r, g, b] = [0, 1, 2].map(|c| img::srgb_decode(im.get(x, 0, c)));
-            let y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-            assert!(y > last && y < HARDWARE.cap, "{y}");
+        let im = grade.develop(&COCKPIT, &master, |_, _| [0.0, 0.0]);
+        assert_eq!((im.w, im.h), (w / MASTER, h / MASTER));
+        move |x, y| {
+            let [r, g, b] = [0, 1, 2].map(|c| img::srgb_decode(im.get(x, y, c)));
             assert!((g - 0.5 * r).abs() < 2e-3 && (b - 0.25 * r).abs() < 2e-3);
-            last = y;
+            0.2126 * r + 0.7152 * g + 0.0722 * b
         }
+    }
+
+    #[test]
+    fn a_grade_keeps_hue_and_order_and_stays_under_its_cap() {
+        let live = developed(HANDS, 8, 2, |x, _| x as f32 / 7.0);
+        let still = developed(HARDWARE, 80, 40, |x, _| x as f32 / 79.0);
+        for x in 1..4 {
+            assert!(live(x, 0) > live(x - 1, 0) && live(x, 0) < 0.80);
+        }
+        for x in 1..40 {
+            assert!(
+                still(x, 10) > still(x - 1, 10) && still(x, 10) < 0.20,
+                "{}",
+                still(x, 10)
+            );
+        }
+    }
+
+    #[test]
+    fn only_a_small_hot_spot_outshines_an_even_highlight() {
+        let even = developed(HARDWARE, 80, 80, |_, _| 1.0);
+        assert!(even(20, 20) < 0.20, "{}", even(20, 20));
+        let spot = developed(HARDWARE, 80, 80, |x, y| {
+            let near = (x as f32 - 39.5).hypot(y as f32 - 39.5) < 2.5;
+            if near {
+                1.0
+            } else {
+                0.2
+            }
+        });
+        assert!(spot(20, 20) > 1.15 * even(20, 20), "{}", spot(20, 20));
+        assert!(spot(20, 20) < 0.35 && spot(5, 5) < 0.20);
     }
 
     #[test]

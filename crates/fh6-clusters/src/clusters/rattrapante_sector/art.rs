@@ -181,6 +181,9 @@ pub fn turning(p: &mut Painter<'_>, set: &[ImageId; 5], rect: Rect, light: f32, 
     });
 }
 
+/// Calls its argument with every angle a part is drawn at.
+pub type Angles<'a> = dyn FnMut(&mut dyn FnMut(f32)) + 'a;
+
 /// Draws the same turning part at many angles. `each` calls its argument with every angle, once a
 /// render: all copies of one render make one run, which the kit merges into one draw.
 pub fn turning_run(
@@ -189,7 +192,7 @@ pub fn turning_run(
     rect: Rect,
     light: f32,
     pivot: Vec2,
-    each: &mut dyn FnMut(&mut dyn FnMut(f32)),
+    each: &mut Angles<'_>,
 ) {
     for (i, image) in set.iter().enumerate() {
         each(&mut |turn| {

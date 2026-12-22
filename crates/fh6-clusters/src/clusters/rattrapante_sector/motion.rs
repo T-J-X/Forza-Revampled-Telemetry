@@ -504,14 +504,13 @@ mod tests {
             l.update(true, 1.0 / rate);
             assert_eq!(l.level(), 1.0, "whole on its first frame");
             assert!(!l.animating());
-            for _ in 0..(rate / 30.0) as u32 {
+            let frames = (rate / 30.0) as u32;
+            for _ in 0..frames {
                 l.update(false, 1.0 / rate);
             }
-            assert!(
-                (l.level() - 0.26).abs() < 0.03,
-                "26% after two 60 Hz frames: {}",
-                l.level()
-            );
+            // A decay of 25 ms: 26% of the light is left after two frames at 60 Hz.
+            let left = (-(frames as f32) / rate / 0.025).exp();
+            assert!((l.level() - left).abs() < 1e-3, "{} at {rate} Hz", l.level());
             for _ in 0..(rate * 0.25) as u32 {
                 l.update(false, 1.0 / rate);
             }

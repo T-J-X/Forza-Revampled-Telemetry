@@ -38,8 +38,8 @@ use catchup::{band, Band, CatchUp};
 use fh6_kit::cluster::Setup;
 use fh6_kit::{
     vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient, Layout, Logo, Painter,
-    Palette, Rect, Shape, Signals, SpeedUnit, Spring, Strobe, StrobeClock, Stroke, TextStyle, TickRing, VAlign, Vec2,
-    View, MIN_LIMITER_RPM,
+    Palette, Rect, Shape, Signals, SpeedUnit, Spring, Strobe, StrobeClock, Stroke, TextStyle, TickRing, VAlign, View,
+    MIN_LIMITER_RPM,
 };
 use geom::{kit_angle, mech, Geom, Scale, FAN_DEG, LIMIT_DEG, RAIL_DEG};
 use motion::{Lamp, MainHand, ScaleTurn, Sweep, Wheel, CHRONO_PITCH, RESUME_DT, SPLIT_PERIOD, SPLIT_PITCH};

@@ -168,7 +168,7 @@ packet carries it and its unit is not stated. Its `boost` shows on the `engine` 
 | `FibreOpticCorona` | Fibre-Optic Corona | `rpm`, `max_rpm`, `gear`, `speed` |
 | `ApertureNine` | Aperture Nine | `rpm`, `max_rpm`, `gear`, `speed` |
 | `AeroSmokeTunnel` | Aero Smoke Tunnel | `rpm`, `max_rpm`, `gear`, `speed` |
-| `RattrapanteSector` | Rattrapante Sector | `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `g_lat` |
+| `RattrapanteSector` | Rattrapante Sector | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `g_lat`, `car_ordinal` |
 | `SapphireMystery` | Sapphire Mystery | `rpm`, `max_rpm`, `gear`, `speed` |
 | `RackFocus` | Rack Focus | `rpm`, `max_rpm`, `gear`, `speed` |
 | `BionicSpaceframe` | Bionic Spaceframe | `rpm`, `max_rpm`, `gear`, `speed` |

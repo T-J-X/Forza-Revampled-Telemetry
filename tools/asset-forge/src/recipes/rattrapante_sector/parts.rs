@@ -571,7 +571,7 @@ pub fn split_wheel(span: f32) -> Vec<Part> {
             teeth(Teeth {
                 r: [l1 - 1.6, 474.0, mech::RIM],
                 pitch: mech::PITCH[0],
-                span: [-span, span],
+                span,
                 z: [-3.0, 1.4],
             }),
             vec![m::steel_spun(), m::steel_edge()],
@@ -660,7 +660,7 @@ pub fn chrono_wheel(span: f32) -> Vec<Part> {
     let rim = teeth(Teeth {
         r: [r1 - 1.0, r1, tip],
         pitch: mech::PITCH[1],
-        span: [-span, span],
+        span,
         z: [-2.0, 1.0],
     });
     vec![
