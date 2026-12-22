@@ -9,8 +9,10 @@ TJX on 2026-12-21 about the Blender renders of the Bugatti Tourbillon film: "it 
 you did" (`DASH\FILM.md`). Those renders are the bar for the hardware of every dash.
 
 The film is our own recipe: SCENE loads the parts, materials and lights that the Bugatti recipe hands to Blender (l.919 to
-936, 978) and adds its own rubies, cameras and sampling. So each step below works in your own recipe with
-`tools/asset-forge/src/hero/`, except where a line says LIBRARY GAP. Write what you choose for each part into the Blender
+936, 978) and adds its own rubies, cameras and sampling. **Its light, its metals and its parts are ready calls in the
+library: `Rig::film`, `hero::film` and `Ship::film` (`blender-hero-assets`, "The film's build"). Start from those; the steps
+below say why each one is there and what to look for.** Where a line says LIBRARY GAP you write it in your own recipe. Write
+what you choose for each part into the Blender
 plan of your dash's `SKILLS.md`, and render through `gpu-lock run` on the local lane (root `SKILLS.md` section 5). To compare
 lights or materials without a build, read "Look tests without a build" in `D:\FH6\orchestrators\tools\BLENDER.md`.
 
@@ -65,11 +67,11 @@ What the film shows at 1:1 and our plates do not (measured, settings.md sections
   keeps 8.3 to 13.8 times over the three keys, the body lands at .025 and the highlight is 8 times the body or more (house
   rule: about 7, UPDATES l.160). But the lip's p95 is .21 on two keys: where yours is over .20 too, go to -4.75 stops, which
   gave .19 and 8.7 to 14.7 times. -4 stops with .10 to .195 gives a lighter body, .036, but only 5.1 to 7.8 times.
-- **A part that copies a named photo of real hardware** may go brighter once the board's R0 says yes: metal base up to .30,
-  highlights up to .75 (the shared rules, section 8). -3 stops with a knee from .45 to .75 keeps 8.2 to 13.3 times.
-- **asset-forge:** `sc.rig.exposure = -4.5;` on the plate's scene (RECIPE l.974) and on its sprites' (the hands, l.2584) saves
-  the glints that would clip at 1.0; it darkens `emission.png` too. Reduce the master with `img::box_down`, then apply the
-  knee. LIBRARY GAP: none on `main`: copy `img::cap_highlights(&mut im, knee, cap)` from commit 2e3b1a14 into your recipe.
+- **No exception for metal:** the brighter terms for a part that copies a named photo ended on 2026-12-22, for they made plates
+  light grey (TJX on the live Bugatti). Print alone may go up to .75: `Scene::print_pass` renders it as a layer of its own.
+- **asset-forge:** `Rig::film(span)` starts at -4.5 stops, for the plate and for its sprites; `Ship::film()` (or `ship::film` in a
+  recipe that puts layers together) reduces the master and applies the knee. `ship` prints how many stops of light a plate has
+  left under the caps: `Ship::gain(stops)` adds them without another render, never past the film's own -3.
 - **See:** round a rim the brightest 10 degrees are at least 7 times the darkest (commands in settings.md section 11), with no
   flat band at the top. T.50's bezel went back as matte at 2.6 to 3.5 times and passed at 4.6 to 7 on the body with 15 to 25
   on its polished edge (VERDICTS l.16, l.17).
@@ -87,13 +89,13 @@ What the film shows at 1:1 and our plates do not (measured, settings.md sections
 - **Do:** metal shows only what stands round it. Add four large soft lights round the plate for the rims, and keep the hard
   key and the two thin strips of `Rig::hero` for the glints.
 - **Value:** `sc.rig.lights.push(Light::soft(name, az, 30.0, span * 2.2, span * 1.3, 0.30))` at azimuth -90, 0, 90 and 180
-  (RECIPE l.978; `span` is the frame's longer side). Without it "the pods' rims fell to black". LIBRARY GAP: no preset for it.
+  (RECIPE l.978; `span` is the frame's longer side). Without it "the pods' rims fell to black". `Rig::film` has all of it.
 - **Angles (computed):** from straight above, a face tilted t degrees mirrors elevation 90 - 2t: 26 the key, 36 and 38 the two
   strips, 22 to 38 the surround, on every side. The 45 degree chamfers of `BezelSpec` mirror the horizon, where only the dim
   HDRI stands, and just their thin fillets catch a light: roll the edge, or cut it at about 30 degrees with `Part::lathe`.
 - **Flat faces** mirror only what stands straight above them: in `Rig::hero` one even box, so one value, a grey card (Pagani
-  v6.1, VERDICTS l.37). Crown them: the housing rises 4 px over its outer 30 px (RECIPE l.1031). LIBRARY GAP: `Scene.eye`
-  (commit 2373af0c, BugattiTourbillon's branch) makes each spot of a flat face mirror the room as the driver's eye would see
+  v6.1, VERDICTS l.37). Crown them: the housing rises 4 px over its outer 30 px (RECIPE l.1031): `Plate::domed(4.0, 30.0)`. And
+  set `Scene::eye`: each spot of a flat face then mirrors the room as the driver's eye would see
   it. Under a flat clear coat dim the sky boxes and the HDRI, or they leave a veil of .063 (UPDATES l.78).
 - **See:** you can name the light's shape in a polished edge or a stone, and each highlight fades or ends on the part.
 
@@ -102,9 +104,10 @@ What the film shows at 1:1 and our plates do not (measured, settings.md sections
 - **Value:** opening, 10 px wide: rolls down 6 px over 52 %, dark ledge from 50 to 78 %, land up 1.6 px from 76 to 88 %, then a
   black wall (RECIPE l.1055 to 1085). Lip and land are the body's own satin (.30), the ledge `brushed` [.16, .165, .18] at .34,
   the wall `matte` [.012, .012, .014]. Only bridge, carrier, tick ring and hub have a polished edge (.15).
-- **asset-forge:** round parts: `Part::bezel` with `BezelSpec::ring`, or `Part::lathe` with a `Profile`, one material slot per
-  band. Other shapes: `Part::mesh` with `Mesh.mats`. LIBRARY GAP: `Part::extrude` has one round bevel and one material, and
-  the helpers that sculpt a body (`cast`, `round_over`, `inner_distance`, RECIPE l.501 to 618) are not in the library.
+- **asset-forge:** `Plate` cuts these edges into any outline and `Rim` turns them on a lathe: `EdgeSpec::opening` for a milled
+  hole and for the lip round a dial, `railed` for a housing's outer border, `rolled` for a frame that lies flush, `swell` for a
+  rim that rises out of the face. A wide soft roll reads as plastic: the film's bright line is 2 to 3 px at 1:1.
+  `Part::extrude` has one round bevel and one material: for glass and tabs, not for an edge that should gleam.
 - **Mesh step:** .35 px at cut edges. At .6 px "these edges came out beaded" (l.1059); the bridge, at 1 px, has saw teeth.
 - **See at 3x:** four tones from lip to wall, bright on the lit side and dark on the other.
 
@@ -120,8 +123,8 @@ What the film shows at 1:1 and our plates do not (measured, settings.md sections
 - **Value:** radius 7.8 px, height .62 of the radius, glow 3.2, in a dark seat (SCENE l.956 to 1025; settings.md section 6).
 - **asset-forge:** `Part::dome` with `mat::jewel([0.42, 0.004, 0.022], glow, 7.8).set("emit", json!([1.0, 0.006, 0.005]))`;
   without `emit` it glows white. A beauty render keeps every emitter lit, so render the plate with glow 0 and the light in a
-  second scene, and draw that scene's `emission.png` over the plate with `BlendMode::Add` (RECIPE l.1398, l.2551 to 2564).
-  LIBRARY GAP: one pass holds all lamps; RECIPE lights three groups at once, as its red, green and blue (l.110, l.886).
+  second scene, and draw that scene's `emission.png` over the plate with `BlendMode::Add`. `Metals::stone` is the stone in its
+  setting, `LensSpec` a lamp behind glass, `Scene::light_pass` the second scene, and `channel` parts the lamps into groups.
 - **See:** panes in the stone, and its colour on the nearest polished edge.
 
 ### 7. Smaller gains
@@ -136,8 +139,9 @@ What the film shows at 1:1 and our plates do not (measured, settings.md sections
 ## 3. Materials
 
 From RECIPE l.696 to 912; more in settings.md sections 1 and 2. Metallic is 1 unless the row says so. Keys for `.set(..)`: `aniso`,
-`coat`, `coat_rough`, `metallic`, `grain` (on `spun`, `sunray` and `brushed` under 2 px counts as 2). LIBRARY GAP: on `main` these
-three shine a quarter turn off; a real turned ring shines in line with the lamp. PR 189 (draft) adds `.set("across", true)`.
+`coat`, `coat_rough`, `metallic`, `grain` (on `spun`, `sunray` and `brushed` under 2 px counts as 2). Add `.set("across", true)` to
+these three: a real turned ring shines in line with the lamp, not a quarter turn off. `hero::film::Metals` has the whole table,
+every metal under a name of its own: `Metals::black_titanium()`, `rose_gold()` and so on.
 
 | Material | Builder | Colour | Roughness | Coat, its roughness | Anisotropy | Texture | Polished edge at .15 (bridge, carrier, hub) |
 |---|---|---|---|---|---|---|---|
