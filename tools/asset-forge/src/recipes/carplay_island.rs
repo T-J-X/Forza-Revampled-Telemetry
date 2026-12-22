@@ -154,9 +154,11 @@ const CAR_VIEW_M: [f32; 2] = [2.308, 4.90];
 const DIAL_SEED: u64 = 18_411;
 const CAR_SEED: u64 = 18_401;
 const PART_SAMPLES: u32 = 512;
-/// The virtual light's swing, rest first: degrees for the dials, metres of the key for the car.
+/// The virtual light's swing, rest first: degrees for the dials, metres of the key for the car,
+/// whose light rests right of the centre line. A wider swing would flatten the car on one side
+/// and lose it on the other.
 const DIAL_SWINGS_DEG: [f32; 3] = [0.0, -25.0, 25.0];
-const CAR_SWINGS_M: [f32; 3] = [0.0, -0.9, 0.9];
+const CAR_SWINGS_M: [f32; 3] = [0.0, -0.35, 0.35];
 /// The legend engraved on the rev dial's seat, in the dash's face.
 const LEGEND: &str = "RPM \u{d7} 1000";
 const LEGEND_FONT: &str = "assets/fonts/inter-tight/InterTight[wght].ttf";
@@ -178,20 +180,29 @@ struct Tone {
     top: f32,
 }
 const METAL_TONE: Tone = Tone {
-    gain: 0.78,
+    gain: 0.95,
     knee: 0.12,
     top: 0.35,
 };
 const CAR_TONE: Tone = Tone {
-    gain: 0.58,
+    gain: 0.50,
     knee: 0.0,
     top: 0.35,
 };
-/// The rule for static parts (WOLED burn-in): 95 % of a part's lit pixels at most this bright.
-const STATIC_P95: f32 = 0.20;
+/// The rule for static parts (WOLED burn-in, 0.20): 95 % of a part's lit pixels at most this
+/// bright. It is the dashes' own Dark level (`common::face_light::STILL_DARK`), so the metal and
+/// the car are the same in every Face light.
+const STATIC_P95: f32 = 0.195;
 /// White of a light picture, as a multiple of the lit floor's median: the walls and the caustics
 /// have room above it.
 const LIGHT_WHITE: f32 = 1.10;
+/// The roll-off of a light picture round that median, which it leaves where it is: the crests of
+/// the caustics come to rest under white and keep their shape, where a cut would make them flat.
+const LIGHT_TONE: Tone = Tone {
+    gain: 1.079,
+    knee: 0.85,
+    top: LIGHT_WHITE,
+};
 
 /// Cube faces in Blender's frame (x right, y up the screen, z at the viewer): name, forward, up.
 const FACES: [(&str, [f32; 3], [f32; 3]); 6] = [
@@ -354,7 +365,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
                 format!("dial_{name}_{k}.png")
             };
             let what = if is_light {
-                "the scale's own light on the channel's floor and walls, white = 1.25 x the floor's median; the dash multiplies its live light with it"
+                "the scale's own light on the channel's floor and walls, white = 1.10 x the floor's median; the dash multiplies its live light with it"
             } else {
                 "dial body under one light key (rest, -25 deg, +25 deg), cross-faded by the virtual light"
             };
@@ -376,6 +387,9 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     });
     let files = ["car_0.png", "car_1.png", "car_2.png", "car_brake.png"].map(str::to_owned);
     render(ctx, &scratch, "carplay_island_car", car::SCRIPT, &params, &files)?;
+    // Every light key is exposed to the brightness of the light at rest: in a corner the light
+    // moves over the car, and the car never gets brighter or darker.
+    let mut rest = None;
     for file in &files {
         let master = scratch.join(file);
         copy_master(
@@ -387,6 +401,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         );
         let brake = file == "car_brake.png";
         let down = img::box_down(&img::load(&master)?, CAR_SCALE);
+        let level = light_of(&down).0;
+        let rest = *rest.get_or_insert(level);
         let (im, what) = if brake {
             (
                 down,
@@ -394,7 +410,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             )
         } else {
             (
-                tone(&down, CAR_TONE),
+                tone(&down, car_tone(level, rest)),
                 "plan-view car under one light key (rest, left, right), cross-faded by the virtual light",
             )
         };
@@ -505,8 +521,18 @@ fn tone(im: &Img, t: Tone) -> Img {
     })
 }
 
+/// The car's exposure for a light key whose lit pixels reach `level`, so that they come out as
+/// bright as those of the key at `rest`.
+fn car_tone(level: f32, rest: f32) -> Tone {
+    Tone {
+        gain: CAR_TONE.gain * rest / level.max(1e-4),
+        ..CAR_TONE
+    }
+}
+
 /// The scale's light as a neutral picture at 1:1, normalised to the median of the lit floor
-/// between the crests `ro` and `ri` (4K px), white at [`LIGHT_WHITE`] times that.
+/// between the crests `ro` and `ri` (4K px), white at [`LIGHT_WHITE`] times that and rolled off
+/// by [`LIGHT_TONE`].
 fn light_picture(master: &Img, ro: f32, ri: f32) -> Img {
     let down = img::box_down(master, DIAL_SCALE);
     let luma_at = |x: usize, y: usize| {
@@ -523,9 +549,9 @@ fn light_picture(master: &Img, ro: f32, ri: f32) -> Img {
             }
         }
     }
-    let white = percentile(&mut floor, 0.5).max(1e-4) * LIGHT_WHITE;
+    let median = percentile(&mut floor, 0.5).max(1e-4);
     Img::from_fn(down.w, down.h, 3, |x, y| {
-        let v = img::srgb_encode((luma_at(x, y) / white).min(1.0));
+        let v = img::srgb_encode(shoulder(luma_at(x, y) / median, LIGHT_TONE) / LIGHT_WHITE);
         [v, v, v, 1.0]
     })
 }
@@ -535,6 +561,23 @@ fn percentile(values: &mut [f32], q: f32) -> f32 {
     values.sort_unstable_by(f32::total_cmp);
     let last = values.len().saturating_sub(1);
     values.get((last as f32 * q).round() as usize).copied().unwrap_or(0.0)
+}
+
+/// How bright a picture's lit pixels are: the luminance 95 % of them stay under, and the
+/// brightest one.
+fn light_of(im: &Img) -> (f32, f32) {
+    let mut lit = Vec::new();
+    for y in 0..im.h {
+        for x in 0..im.w {
+            let lin = [0, 1, 2].map(|c| img::srgb_decode(im.get(x, y, c)));
+            let l = img::luma(lin[0], lin[1], lin[2]);
+            if (im.c < 4 || im.get(x, y, 3) > 0.5) && l > 0.002 {
+                lit.push(l);
+            }
+        }
+    }
+    let p95 = percentile(&mut lit, 0.95);
+    (p95, lit.last().copied().unwrap_or(0.0))
 }
 
 /// One runtime picture and what the ledger says about it.
@@ -553,18 +596,7 @@ impl Part {
     /// rule, or the build fails: the fix is its [`Tone`], never a looser rule.
     fn save(ctx: &Ctx, file: &str, im: &Img, is_static: bool, what: &'static str) -> Result<Self> {
         let path = ctx.abs(&format!("{DIR}/{file}"));
-        let mut lit = Vec::new();
-        for y in 0..im.h {
-            for x in 0..im.w {
-                let lin = [0, 1, 2].map(|c| img::srgb_decode(im.get(x, y, c)));
-                let l = img::luma(lin[0], lin[1], lin[2]);
-                if (im.c < 4 || im.get(x, y, 3) > 0.5) && l > 0.002 {
-                    lit.push(l);
-                }
-            }
-        }
-        let p95 = percentile(&mut lit, 0.95);
-        let max = lit.last().copied().unwrap_or(0.0);
+        let (p95, max) = light_of(im);
         if is_static && (p95 > STATIC_P95 || max > METAL_TONE.top + 0.005) {
             return Err(tool_err(
                 "carplay_island",
@@ -724,13 +756,37 @@ mod tests {
     }
 
     #[test]
-    fn the_light_picture_puts_the_floor_at_four_fifths_of_white() {
+    fn every_light_key_of_the_car_comes_out_equally_bright() {
+        let car = |bright: f32| {
+            Img::from_fn(64, 4, 4, |x, _| {
+                let v = img::srgb_encode(bright * (x as f32 + 1.0) / 64.0);
+                [v, v, v, 1.0]
+            })
+        };
+        let at_rest = car(0.45);
+        let rest = light_of(&at_rest).0;
+        let want = light_of(&tone(&at_rest, car_tone(rest, rest))).0;
+        for bright in [0.3, 0.6, 0.9] {
+            let key = car(bright);
+            let got = light_of(&tone(&key, car_tone(light_of(&key).0, rest))).0;
+            assert!((got - want).abs() < 0.002, "{bright}: {got} against {want}");
+        }
+    }
+
+    #[test]
+    fn the_light_picture_keeps_its_floor_and_the_shape_of_its_crests() {
         // A flat grey master: every floor pixel is the median, so it lands at 1 / LIGHT_WHITE.
         let side = DIAL_PX * DIAL_SCALE;
         let master = Img::from_fn(side, side, 3, |_, _| [0.5, 0.5, 0.5, 1.0]);
         let im = light_picture(&master, 207.9, 127.9);
         let v = img::srgb_decode(im.get(DIAL_PX / 2, 80, 0));
         assert!((v - 1.0 / LIGHT_WHITE).abs() < 0.01, "{v}");
+        let mut last = 0.0;
+        for k in 0..=16 {
+            let v = shoulder(0.1 * k as f32, LIGHT_TONE);
+            assert!(v < LIGHT_WHITE && (k == 0 || v > last + 0.001), "{k}: {v}");
+            last = v;
+        }
     }
 
     #[test]

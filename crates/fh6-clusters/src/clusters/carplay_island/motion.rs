@@ -9,10 +9,10 @@
 //! | [`Island`] | the light inside it | opens with the light, closes behind it on a critically damped spring at 14 rad/s |
 //! | [`BrakeLamps`] | `brake` | full on the first frame, off with a time constant of 25 ms |
 //! | [`tyre_loads`] | `g_lat`, `g_long` | the weight each tyre carries (`Signals` has smoothed the G already) |
-//! | [`Session`] | `speed_ms`, `speed` | the distance driven and the top speed reached |
+//! | [`TopSpeed`] | `speed_ms` | the mark at the top speed reached since the dash came up |
 use fh6_kit::cluster::MIN_LIMITER_RPM;
 use fh6_kit::math::finite_or;
-use fh6_kit::{Gear, LimiterStyle, Signals, SpeedUnit, Spring, SpringSpec, Strobe, StrobeClock};
+use fh6_kit::{Gear, LimiterStyle, Signals, SpeedUnit, Spring, SpringSpec, Strobe, StrobeClock, TripTotals};
 
 /// A step this long means the dash was hidden (the host caps `dt` at 0.1 s): everything shows its
 /// live value at once instead of sweeping to it. The same limit as the other dashes.
@@ -396,42 +396,38 @@ pub(super) fn tyre_loads(g_lat: f32, g_long: f32) -> [f32; 4] {
     .map(|load| load.clamp(0.0, 1.0))
 }
 
-/// The distance driven and the top speed since the dash was built.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub(super) struct Session {
-    metres: f32,
-    top_ms: f32,
+const METRES_PER_MILE: f64 = 1609.344;
+const MPH_PER_MS: f32 = 2.236_936_3;
+const KMH_PER_MS: f32 = 3.6;
+
+/// The distance of the trip in tenths of a mile or kilometre.
+pub(super) fn trip_tenths(trip: &TripTotals, unit: SpeedUnit) -> i64 {
+    let distance = trip.distance_m
+        / match unit {
+            SpeedUnit::Mph => METRES_PER_MILE,
+            SpeedUnit::Kmh => 1000.0,
+        };
+    (distance * 10.0).round().clamp(0.0, 99_999.0) as i64
 }
 
-impl Session {
-    const METRES_PER_MILE: f32 = 1609.344;
-    const MPH_PER_MS: f32 = 2.236_936_3;
-    const KMH_PER_MS: f32 = 3.6;
+/// The top speed since the dash came up. The trip computer keeps none, so another camera starts
+/// it again.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(super) struct TopSpeed(f32);
 
-    /// Advances by `dt` while the race runs.
-    pub fn update(&mut self, sig: &Signals, dt: f32) {
+impl TopSpeed {
+    pub fn update(&mut self, sig: &Signals) {
         if sig.race_on {
-            let speed = finite_or(sig.speed_ms, 0.0).max(0.0);
-            self.metres += speed * dt;
-            self.top_ms = self.top_ms.max(speed);
+            self.0 = self.0.max(finite_or(sig.speed_ms, 0.0));
         }
     }
 
-    /// The distance in tenths of a mile or kilometre.
-    pub fn trip_tenths(&self, unit: SpeedUnit) -> i64 {
-        let distance = match unit {
-            SpeedUnit::Mph => self.metres / Self::METRES_PER_MILE,
-            SpeedUnit::Kmh => self.metres / 1000.0,
-        };
-        (distance * 10.0).clamp(0.0, 99_999.0) as i64
-    }
-
-    /// The top speed in display units.
-    pub fn top_speed(&self, unit: SpeedUnit) -> f32 {
-        self.top_ms
+    /// In display units.
+    pub fn value(self, unit: SpeedUnit) -> f32 {
+        self.0
             * match unit {
-                SpeedUnit::Mph => Self::MPH_PER_MS,
-                SpeedUnit::Kmh => Self::KMH_PER_MS,
+                SpeedUnit::Mph => MPH_PER_MS,
+                SpeedUnit::Kmh => KMH_PER_MS,
             }
     }
 }
@@ -815,21 +811,37 @@ mod tests {
 
     #[test]
     fn the_trip_is_the_same_road_in_both_units() {
-        let mut session = Session::default();
-        let sig = Signals {
-            race_on: true,
-            speed_ms: 50.0,
-            ..Signals::default()
+        let trip = |distance_m: f64| TripTotals {
+            distance_m,
+            ..TripTotals::default()
         };
-        for _ in 0..600 {
-            session.update(&sig, 0.1);
+        for (metres, mph, kmh) in [
+            (0.0, 0, 0),
+            (3_000.0, 19, 30),
+            (14_001.0, 87, 140),
+            (1e12, 99_999, 99_999),
+        ] {
+            assert_eq!(trip_tenths(&trip(metres), SpeedUnit::Mph), mph, "{metres} m");
+            assert_eq!(trip_tenths(&trip(metres), SpeedUnit::Kmh), kmh, "{metres} m");
         }
-        // 3 km.
-        assert_eq!(session.trip_tenths(SpeedUnit::Kmh), 30);
-        assert_eq!(session.trip_tenths(SpeedUnit::Mph), 18);
-        assert!((session.top_speed(SpeedUnit::Mph) - 111.85).abs() < 0.01);
-        session.update(&Signals { race_on: false, ..sig }, 0.1);
-        assert_eq!(session.trip_tenths(SpeedUnit::Kmh), 30, "nothing counts in a menu");
+    }
+
+    #[test]
+    fn the_top_speed_only_rises_and_only_while_racing() {
+        let mut top = TopSpeed::default();
+        let mut drive = |speed_ms: f32, race_on: bool| {
+            top.update(&Signals {
+                race_on,
+                speed_ms,
+                ..Signals::default()
+            });
+            (top.value(SpeedUnit::Mph), top.value(SpeedUnit::Kmh))
+        };
+        let (mph, kmh) = drive(50.0, true);
+        assert!((mph - 111.85).abs() < 0.01 && (kmh - 180.0).abs() < 0.01);
+        for (speed, race_on) in [(20.0, true), (90.0, false), (f32::NAN, true), (-90.0, true)] {
+            assert_eq!(drive(speed, race_on), (mph, kmh), "{speed} m/s, racing {race_on}");
+        }
     }
 
     #[test]

@@ -4,8 +4,13 @@
 //! Every colour keeps the hue of one of the palette's colours and takes a share of its chroma, so
 //! a custom palette changes the hues and never the order of the lights. Levels are relative
 //! luminances as the driver sees them, read off board R8.1.
+//!
+//! What stands still for long and is over the house level follows the driver's Face light: the
+//! lit floors, the white marks and the labels. The live light is the same in all three choices.
 use super::geom::{Dial, SCALE_START};
 use super::motion::Stage;
+use crate::common::face_light;
+use fh6_core::FaceLight;
 use fh6_kit::color::Oklch;
 use fh6_kit::{deg, vec2, Color, Gradient, Palette, Vec2};
 
@@ -19,7 +24,7 @@ const CRYSTAL: f32 = 0.92;
 /// The front of the light never passes this (Lead · Design, board R8: "0.75 at most").
 const FRONT_CAP: f32 = 0.75;
 /// The fine line that ends the light, on top of the floor under it.
-const LINE: f32 = 0.08;
+const LINE: f32 = 0.05;
 /// The lit floor at its front and at the start of the scale.
 const EDGE: f32 = (FRONT_CAP - LINE) / LIGHT_WHITE;
 const TAIL: f32 = 0.092;
@@ -150,7 +155,7 @@ pub(super) struct IslandInks {
     pub dark: Color,
 }
 
-/// Every colour of the dash, worked out once per palette.
+/// Every colour of the dash, worked out once per palette and Face light.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Inks {
     /// The lit floor at [`STOPS`], and the same inside the shift zone.
@@ -187,8 +192,12 @@ pub(super) struct Inks {
 }
 
 impl Inks {
-    pub fn new(pal: &Palette) -> Self {
+    pub fn new(pal: &Palette, face: FaceLight) -> Self {
         let (blue, violet, amber) = (pal.primary, pal.shift, pal.roles.caution);
+        // The level a still part shows at. The floor's is that of its brightest spot, where the
+        // rendered picture is white.
+        let still = |real: f32| face_light::print(face, real);
+        let floor = |d: f32| still(LIGHT_WHITE * run(d)) / LIGHT_WHITE;
         // Seen at `y` through the crystal.
         let tone = |of: Color, share: f32, y: f32| tone(of, share, (y / CRYSTAL).min(1.0));
         let grey = |y: f32| tone(blue, 0.045, y);
@@ -200,8 +209,8 @@ impl Inks {
         let lit_zone = |y: f32| tone(violet, 0.96, y).lerp(tone(violet, 0.13, y), 0.28);
         let mark_lit = Color::rgb_u32(0x04_07_0A);
         Self {
-            run: STOPS.map(|d| lit(run(d))),
-            run_zone: STOPS.map(|d| lit_zone(run(d))),
+            run: STOPS.map(|d| lit(floor(d))),
+            run_zone: STOPS.map(|d| lit_zone(floor(d))),
             line: [tone(blue, 0.09, LINE), tone(violet, 0.30, LINE)],
             bleed: lit(BLEED),
             track: tone(blue, 0.61, TRACK),
@@ -209,13 +218,13 @@ impl Inks {
             mark_lit,
             // 0.45 on the board.
             fine_lit: mark_lit.fade(1.0 - seen(0.55)),
-            major: grey(0.32),
+            major: grey(still(0.32)),
             minor: tone(blue, 0.11, 0.12),
-            numeral: grey(0.48),
-            mark_zone: tone(violet, 0.90, 0.32),
-            numeral_zone: tone(violet, 0.74, 0.48),
+            numeral: grey(still(0.48)),
+            mark_zone: tone(violet, 0.90, still(0.32)),
+            numeral_zone: tone(violet, 0.74, still(0.48)),
             figure: pal.roles.ink,
-            label: grey(0.34),
+            label: grey(still(0.34)),
             hot: tone(amber, 0.85, 0.52),
             ring: [tone(blue, 1.0, 0.030), tone(blue, 1.0, 0.45)],
             ring_shift: tone(violet, 0.90, 0.50),
@@ -376,7 +385,7 @@ mod tests {
     #[test]
     fn the_front_never_passes_its_cap() {
         // White in the light picture is the most it lets through.
-        let inks = Inks::new(&palette());
+        let inks = Inks::new(&palette(), FaceLight::Real);
         let g = inks.lit(Vec2::ZERO, SCALE_START + SCALE_SWEEP, false);
         let peak = g.stops().iter().map(|s| s.color.luminance()).fold(0.0, f32::max);
         let seen = (peak + inks.line[0].luminance()) * CRYSTAL;
@@ -385,7 +394,7 @@ mod tests {
 
     #[test]
     fn the_light_rises_to_its_front_and_follows_the_board_between_its_stops() {
-        let inks = Inks::new(&palette());
+        let inks = Inks::new(&palette(), FaceLight::Real);
         let front = SCALE_START + 200.0;
         let g = inks.lit(Vec2::ZERO, front, false);
         let mut last = 0.0;
@@ -400,7 +409,7 @@ mod tests {
 
     #[test]
     fn the_pieces_of_the_light_meet_without_a_step() {
-        let inks = Inks::new(&palette());
+        let inks = Inks::new(&palette(), FaceLight::Real);
         let front = SCALE_START + 100.0;
         let start = at(&inks.lit(Vec2::ZERO, front, false), SCALE_START, SCALE_START).luminance();
         let tail = inks.tail(Vec2::ZERO);
@@ -416,7 +425,7 @@ mod tests {
     #[test]
     fn at_rest_no_rev_part_but_the_light_is_bright() {
         // RL18: 0.20 at most. Printed numerals and ticks follow the real display (R0, R8.1).
-        let inks = Inks::new(&palette());
+        let inks = Inks::new(&palette(), FaceLight::Real);
         let zone = (SCALE_START + 230.0, SCALE_START + 252.0);
         for stage in [Stage::Rest, Stage::Build, Stage::Shift, Stage::Limiter] {
             let g = inks.zone(Vec2::ZERO, zone, stage);
@@ -430,8 +439,63 @@ mod tests {
     }
 
     #[test]
+    fn the_face_light_turns_down_the_still_parts_and_never_the_live_ones() {
+        let [real, dim, dark] = FaceLight::ALL.map(|f| Inks::new(&palette(), f));
+        let still = |i: &Inks| {
+            let floors = i.run.iter().chain(&i.run_zone).map(|c| c.intensity(LIGHT_WHITE));
+            let print = [i.major, i.minor, i.numeral, i.mark_zone, i.numeral_zone, i.label];
+            floors.chain(print).map(|c| c.luminance() * CRYSTAL).collect::<Vec<_>>()
+        };
+        let (r, m, d) = (still(&real), still(&dim), still(&dark));
+        for (i, ((r, m), d)) in r.iter().zip(&m).zip(&d).enumerate() {
+            assert!(*d <= face_light::STILL_DARK + 0.002 && *d > 0.0, "part {i}: {d}");
+            if *r > face_light::STILL_DARK + 0.002 {
+                assert!(r > m && m > d, "part {i}: {r} {m} {d}");
+            } else {
+                assert!((r - m).abs() < 0.002 && (r - d).abs() < 0.002, "part {i}: {r} {m} {d}");
+            }
+        }
+        for i in [&dim, &dark] {
+            let live = |i: &Inks| {
+                (
+                    i.figure,
+                    i.hot,
+                    i.line,
+                    i.ring,
+                    i.ring_shift,
+                    i.pool,
+                    i.pool_hot,
+                    i.island,
+                )
+            };
+            assert_eq!(live(i), live(&real));
+        }
+    }
+
+    #[test]
+    fn the_scale_reads_in_every_face_light() {
+        // Printed scale: 2.5:1 (tokens, blur gate), black marks where the light is and white ones
+        // ahead of it.
+        let ratio = |a: f32, b: f32| (a.max(b) + 0.05) / (a.min(b) + 0.05);
+        for face in FaceLight::ALL {
+            let i = Inks::new(&palette(), face);
+            let seen = |c: Color| c.luminance() * CRYSTAL;
+            for ground in i.run {
+                let r = ratio(seen(ground), seen(i.mark_lit));
+                assert!(r >= 2.5, "{face:?}: {r} on the lit floor");
+            }
+            for mark in [i.numeral, i.major] {
+                let r = ratio(seen(mark), seen(i.track));
+                assert!(r >= 2.5, "{face:?}: {r} on the dark floor");
+            }
+            let front = ratio(seen(i.run[STOPS.len() - 1]), seen(i.track));
+            assert!(front >= 3.0, "{face:?}: the front of the light is an edge of {front}");
+        }
+    }
+
+    #[test]
     fn marks_change_at_the_front_and_only_the_zone_is_violet() {
-        let inks = Inks::new(&palette());
+        let inks = Inks::new(&palette(), FaceLight::Real);
         let [lit, plain, violet] = [Color::BLACK, Color::WHITE, Color::rgb_u32(0x00_FF_00)];
         let colors = [lit, plain, violet];
         let zone = (SCALE_START + 230.0, SCALE_START + 252.0);
@@ -464,7 +528,7 @@ mod tests {
 
     #[test]
     fn the_track_covers_the_channel() {
-        let g = Inks::new(&palette()).track(Vec2::ZERO, &COCKPIT.dial);
+        let g = Inks::new(&palette(), FaceLight::Real).track(Vec2::ZERO, &COCKPIT.dial);
         let stops = g.stops();
         assert!(stops[0].color.luminance() > stops[1].color.luminance());
         assert!(stops[0].color.luminance() < 0.02);

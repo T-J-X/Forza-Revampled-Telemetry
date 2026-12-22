@@ -372,6 +372,16 @@ It is a picture of the G and never a figure: a real car also rolls, pitches and 
 | Stage release | 120 rpm under the point where it came on | tokens `revStages` |
 | Limiter look | held 0.5 s after the last limiter frame | the kit's `Signals::limiter_held` |
 
+### 10.10 Light levels
+
+| Decision | Where it comes from |
+|---|---|
+| Numerals the light has passed are black, those ahead of it white, and the one at the edge is split | Apple's own picture (`ref_01`): both dials read so, black down to the 0. Lead · Design, 2026-12-22 11:19: "the numerals the light has passed stay dark", and the 2.5:1 line of the blur test does not apply to them. At full size they read 2.8:1 at the 0 and more towards the front |
+| The front of the light at 0.75 at most, and constant | Lead · Design on board R8, 2026-12-22: it copies a photographed display, so it may pass the 0.20 cap for still light and the 0.50 of RL18 |
+| The light, the white marks and the labels follow the driver's Face light, each at its own level through `face_light::print`; the figures, the rings, the line at the front and the island never do | the same ruling ("Face light dims it"); `common::face_light` |
+| Metal and car at 0.195 (95th percentile) and 0.35 (highlights) at most | the same levels as Face light's Dark, so they are the same in all three choices |
+| The trip is the shared trip computer's | `Signals::trip`: a dash is built again on every camera change. The mark at the top speed is the dash's own, so it starts again with the camera |
+
 ## Housing in the wheel delete
 
 TJX drives in the cockpit view without a steering wheel, so the dash stands in the car's own instrument opening. This dash is a screen, and a screen gets black glass (Lead · Design, 2026-12-16). Orchestrator · Scrim owns the housing and builds it; this dash draws none itself.

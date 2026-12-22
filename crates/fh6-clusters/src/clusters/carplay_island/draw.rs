@@ -11,7 +11,7 @@ use super::geom::{
 };
 use super::hardware::{car, dial_metal, light_the_channel, Part, LIGHT_EDGE};
 use super::light::{glow, strength, Zone, BLEED_SWEEP, TAIL_SWEEP};
-use super::motion::{tyre_loads, Stage};
+use super::motion::{trip_tenths, tyre_loads, Stage};
 use super::{CarplayIsland, G_LIMIT};
 use crate::common::label::{logo_zone, LogoVariant};
 use core::fmt::Write as _;
@@ -123,7 +123,7 @@ impl CarplayIsland {
                 stage: Stage::Rest,
             },
         );
-        let top = scale.angle(self.session.top_speed(self.sig.unit));
+        let top = scale.angle(self.top_speed.value(self.sig.unit));
         if let Some((inner, outer)) = g.dial.top_mark.filter(|_| top - front > TOP_MARK_CLEAR) {
             let from = top - TOP_MARK_HALF;
             p.fill(
@@ -153,7 +153,7 @@ impl CarplayIsland {
                 SpeedUnit::Mph => "mi",
                 SpeedUnit::Kmh => "km",
             };
-            let trip = self.session.trip_tenths(self.sig.unit);
+            let trip = trip_tenths(&self.sig.trip, self.sig.unit);
             let _ = write!(buf, "{}.{} {unit}", trip / 10, trip % 10);
             self.draw_foot(p, c, -24.0, "TRIP", buf.as_str());
         }

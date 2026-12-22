@@ -25,6 +25,8 @@ Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or
 - `common::VirtualLight`: the studio turns with lateral G, for the glass, the dial seats and the car alike.
 - `fh6_kit::Spring`, `Hysteresis`, `Strobe`, `StrobeClock`, `LimiterStyle`, and `Signals::{shift_rpm, limiter_rpm, on_limiter, limiter_held, no_shift_cue}`: every threshold and every limiter look comes from the kit.
 - `common::hero_gear::HeroGear` for the gear, `common::label::logo_zone` for the logo or the name.
+- `common::face_light::{chosen, print}`: how bright the driver wants the lit scales, the white marks and the labels. Live light never follows it.
+- `Signals::trip` for the distance: never sum it here.
 - Own files: `studio_env.png` and the dial, light and car plates in `assets/clusters/carplay_island/`; type is Inter Tight 600 and 700 from `assets/fonts`, the free face closest to the one on the real cluster.
 - `common::glass_plate` is the legacy slab glass: do not use it.
 

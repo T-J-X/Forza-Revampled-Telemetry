@@ -40,6 +40,10 @@
 //! In the top gear, or in a car without a shift cue, only the piece in the middle speaks, and only
 //! on the limiter (RL17). One colour per meaning: the primary colour for speed and revs, `shift`
 //! for the shift and the limiter, `caution` for a hot tyre.
+//!
+//! The lit scales and the white print are as bright as on the photographed display, so they follow
+//! the driver's Face light (`common::face_light`). The figures, the rings, the line at the front of
+//! the light and the island never do.
 mod draw;
 mod geom;
 mod hardware;
@@ -49,11 +53,13 @@ mod motion;
 use self::geom::{Geom, Scale, COCKPIT, COMPACT};
 use self::hardware::{Plates, Size};
 use self::light::Inks;
-use self::motion::{resumes, BrakeLamps, Island, RevCue, RevFront, Session, SpeedFront};
+use self::motion::{resumes, BrakeLamps, Island, RevCue, RevFront, SpeedFront, TopSpeed};
 use crate::clusters::liquid_glass::studio_glass;
+use crate::common::face_light;
 use crate::common::hero_gear::HeroGear;
 use crate::common::speed::TabularSpeed;
 use crate::common::VirtualLight;
+use fh6_core::{ClusterTheme, FaceLight};
 use fh6_kit::cluster::Setup;
 use fh6_kit::math::finite_or;
 use fh6_kit::optics::absorption_coefficient;
@@ -115,6 +121,8 @@ pub struct CarplayIsland {
     faces: Faces,
     plates: Plates,
     palette: Palette,
+    /// How bright the driver wants the still parts.
+    face_light: FaceLight,
     inks: Inks,
     glass: OpticalGlass,
     logo: Logo,
@@ -132,7 +140,7 @@ pub struct CarplayIsland {
     cue: RevCue,
     island: Island,
     brake: BrakeLamps,
-    session: Session,
+    top_speed: TopSpeed,
     gear: HeroGear,
     speed: TabularSpeed,
     /// The figures: rpm, G in hundredths, tyre temperatures in °C (front left, front right, rear
@@ -184,7 +192,8 @@ impl CarplayIsland {
             faces,
             plates,
             palette,
-            inks: Inks::new(&palette),
+            face_light: FaceLight::Real,
+            inks: Inks::new(&palette, FaceLight::Real),
             glass: t.optical_glass(&palette),
             logo: Logo::default(),
             view: View::Cockpit,
@@ -200,7 +209,7 @@ impl CarplayIsland {
             cue: RevCue::new(),
             island: Island::new(),
             brake: BrakeLamps::default(),
-            session: Session::default(),
+            top_speed: TopSpeed::default(),
             gear: HeroGear::new(t),
             speed: TabularSpeed::new(),
             rpm_held: Hysteresis::new(0.0, RPM_HOLD),
@@ -244,7 +253,7 @@ impl CarplayIsland {
         let pulse = sig.limiter_held && !sig.no_shift_cue;
         self.gear
             .update_on_limiter_styled(sig.gear, pulse, input.limiter_style, dt);
-        self.session.update(&sig, dt);
+        self.top_speed.update(&sig);
         self.show.update(dt);
     }
 
@@ -307,9 +316,11 @@ impl Cluster for CarplayIsland {
         self.sig = sig;
         self.view = input.view;
         self.limiter_style = input.limiter_style;
-        if self.palette != *input.palette {
+        let face_light = face_light::chosen(input.config, ClusterTheme::CarplayIsland);
+        if self.palette != *input.palette || self.face_light != face_light {
             self.palette = *input.palette;
-            self.inks = Inks::new(&self.palette);
+            self.face_light = face_light;
+            self.inks = Inks::new(&self.palette, face_light);
         }
         if self.logo != *input.logo {
             self.logo.clone_from(input.logo);

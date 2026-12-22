@@ -75,7 +75,9 @@ def body(s, x):
     z += .020 * gauss(s, 4.40, .045) * (1 - ss(.60, .80, ax))
     belt, top, r, b = HOOD(s) - .02, ROOF(s), RAIL_X(s), BELT_X(s)
     g = np.clip((ax - r) / (b - r), 0, 1.6)
-    cab = top - .030 * (ax / np.maximum(r, .1)) ** 2 - (top - belt) * g ** 1.25
+    # The glass falls away from its rail even where the roof line starts under the belt, so the
+    # greenhouse grows out of the body and never stands up at the wing's edge.
+    cab = top - .030 * (ax / np.maximum(r, .1)) ** 2 - np.maximum(top - belt, .10) * g ** 1.25
     cab = np.where((s > 1.45) & (s < 4.25), cab, -1)
     return np.logaddexp(z * 46.0, cab * 46.0) / 46.0, z, cab
 
