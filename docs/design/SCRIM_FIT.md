@@ -78,7 +78,7 @@ A plate that would end within 60 px of the screen's bottom edge runs off it, so 
 - **Swing:** lateral G over 1.5 g moves the key, on the tokens' `light` spring, the same swing as the dashes' own metal (Lead · Design, 2026-12-22). The flakes that face the key glint, and the glints travel.
 - **Pool:** 30% of the light everywhere, the other 70% in one soft pool under the hood lip, upper left at rest, that moves with the key. A clear coat's haze of 0.003 sits in the pool, dithered.
 - **Cap:** p95 at most 0.20, sparse glints at most 0.35 (linear), held by the bake (`asset-forge scrim-plate`): the pool never adds up to more than the bake's own light. A cabin darker than the reference (`OemCowlLuma`) takes the plate down with it, a brighter one never lifts it.
-- **Edges:** a 4 px shadow gap, a 2.5 px machined edge lit from the top left, the hood lip's shadow (72 px, 0.55 at the lip), and four Dzus fasteners, each in its contact shadow.
+- **Edges:** a 4 px shadow gap, a 2.5 px machined edge lit from the top left (its light swings with the face's), the hood lip's shadow (72 px, 0.55 at the lip), and four Dzus fasteners, each in its contact shadow. A fastener keeps at least 5 px of carbon to the plate's edge and to what the dash stands on; where there is less, both of that row are hidden under the dash.
 - **Without the files** the plate is a flat dark face of the same outline, never the dome.
 
 **The wheel void.** With the wheel deleted, a soft black ellipse of 1800 × 720 (`VoidPoolPct` 82) stands behind the cluster, below the plate; behind a dash with a housing of its own it is at most half as strong.

@@ -64,12 +64,11 @@ struct FileKey {
     modified: Option<SystemTime>,
 }
 
-/// One plate shape's fastener centres (see [`Images::scrim_fasteners`]).
+/// One plate's fasteners and what they were found for (see [`Images::scrim_fasteners`]).
 #[derive(Debug, Clone, Copy)]
 struct ScrimFasteners {
-    stencil: fh6_core::Stencil,
-    smooth: f32,
-    centres: Option<[crate::math::Vec2; 4]>,
+    plate: crate::scrim::FastenerPlate,
+    places: crate::scrim::Fasteners,
 }
 
 /// Every image the kit can draw. Slot 0 is a 1x1 white texel used by draws without an image.
@@ -85,8 +84,8 @@ pub struct Images {
     bc: bool,
     /// The dash blocker's carbon plate pieces (`scrim::load_plates`), none until loaded.
     scrim: crate::scrim::ScrimPlates,
-    /// The plate's fastener centres with the stencil and blend they were found for: finding them
-    /// walks the plate's distance field, so it runs once per plate shape, not every frame.
+    /// The plate's fasteners with the plate and dash they were found for: finding them walks the
+    /// distance fields of both, so it runs when one changes, not every frame.
     scrim_fasteners: std::cell::Cell<Option<ScrimFasteners>>,
 }
 
@@ -145,26 +144,20 @@ impl Images {
         self.scrim = plates;
     }
 
-    /// The fastener centres for `stencil` and the blend `smooth`, found with `find` only when the
-    /// plate's shape changed since the last call.
+    /// The fasteners of `plate`, found with `find` only when it changed since the last call.
     pub(crate) fn scrim_fasteners(
         &self,
-        stencil: &fh6_core::Stencil,
-        smooth: f32,
-        find: impl FnOnce() -> Option<[crate::math::Vec2; 4]>,
-    ) -> Option<[crate::math::Vec2; 4]> {
+        plate: crate::scrim::FastenerPlate,
+        find: impl FnOnce() -> crate::scrim::Fasteners,
+    ) -> crate::scrim::Fasteners {
         if let Some(c) = self.scrim_fasteners.get() {
-            if c.stencil == *stencil && c.smooth.to_bits() == smooth.to_bits() {
-                return c.centres;
+            if c.plate == plate {
+                return c.places;
             }
         }
-        let centres = find();
-        self.scrim_fasteners.set(Some(ScrimFasteners {
-            stencil: *stencil,
-            smooth,
-            centres,
-        }));
-        centres
+        let places = find();
+        self.scrim_fasteners.set(Some(ScrimFasteners { plate, places }));
+        places
     }
 
     /// Size in texels.

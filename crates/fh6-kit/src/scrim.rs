@@ -28,7 +28,7 @@ use crate::math::{deg, vec2, Affine, Rect, Vec2};
 use crate::paint::{Gradient, ImageId, ImagePaint, Relight};
 use crate::painter::Painter;
 use crate::pool::{Pool, Pools};
-use crate::shape::{blob_distance, Dome, Glow, Outline, Piece, Shadow, Shape, Stroke};
+use crate::shape::{blob_distance, polygon_distance, Dome, Glow, Outline, Piece, Shadow, Shape, Stroke};
 use crate::tokens::Tokens;
 use fh6_core::binnacle::GLASS_CLEAR_PX;
 use fh6_core::config::{AppConfig, ScrimStyle};
@@ -185,7 +185,7 @@ pub fn draw_scrim_with(p: &mut Painter<'_>, fit: &ScrimFit, look: PlateLook, sea
         ScrimStyle::CarbonFrosted | ScrimStyle::CarbonShadow => plates.frosted,
     };
     let hidden = seat.map_or(Holes::NONE, |seat| seat.covers().through(&p.current_transform()));
-    draw_plate(p, fit, body, plates.dzus, look, &hidden);
+    draw_plate(p, fit, body, plates.dzus, look, seat, &hidden);
 }
 
 /// How far apart two dials may sit and still share one plate: the smooth-union blend length
@@ -220,12 +220,19 @@ pub const PLATE_SHADOW: (f32, f32, f32) = (10.0, 20.0, 0.62);
 pub const PLATE_EDGE: f32 = 2.5;
 /// The machined edge's light at its brightest (linear; under the 0.20 cap for static parts).
 pub const PLATE_EDGE_LIGHT: f32 = 0.16;
+/// Where the key over the plate stands at rest and how far it swings to either side with lateral G
+/// (degrees, clockwise from 3 o'clock): the three keys its face is baked with.
+const PLATE_KEY: (f32, f32) = (-135.0, 25.0);
 /// One repeat of the plate face (one texel per device pixel at 4K).
 pub const PLATE_TILE: f32 = 2048.0;
 /// Size of a Dzus fastener (clean pass: 22 px).
 pub const FASTENER: f32 = 22.0;
 /// How deep inside the plate a fastener's edge sits.
 pub const FASTENER_INSET: f32 = 10.0;
+/// The least carbon between a fastener and the plate's edge or what the dash stands on.
+pub const FASTENER_CLEAR: f32 = 5.0;
+/// Over how much more room than that a fastener fades in, so none pops up as the plate grows.
+const FASTENER_FADE: f32 = 0.5;
 /// How far a fastener's contact shadow reaches from its centre.
 pub const FASTENER_SHADOW: f32 = 28.0;
 /// The cowl's luminance in the reference cockpit, next to the dials (Scrim v3 board).
@@ -285,41 +292,69 @@ pub fn plate_pieces(stencil: &Stencil) -> ([Piece; MAX_SHAPES], usize) {
     (pieces, n)
 }
 
-/// The four Dzus fasteners: one in each corner of the plate, found by walking from each corner of
-/// the plate's bounds towards its centre until the fastener sits [`FASTENER_INSET`] inside.
+/// The four Dzus fasteners (top left, top right, bottom left, bottom right): the centre of each and
+/// how much of it shows (0 to 1).
+pub type Fasteners = [(Vec2, f32); 4];
+
+/// What the places of a plate's fasteners depend on: its shape, and what the dash on it stands on
+/// with where that is (`cluster_origin`, `cluster_scale`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct FastenerPlate {
+    stencil: Stencil,
+    dash: Option<(Seat, (f32, f32), f32)>,
+}
+
+/// The fasteners of a plate, one in each of its corners: found by walking from the corner of the
+/// plate's bounds towards its centre until [`FASTENER_INSET`] of carbon lies between the fastener
+/// and the plate's edge. `dash` is the distance (4K px) from a point to what the dash stands on,
+/// `f32::MAX` for a plate with none. A fastener closer to that than to the plate's edge moves to the
+/// middle of the carbon between the two; where less than [`FASTENER_CLEAR`] is left on either side,
+/// the dash hides it, and with it its neighbour across the plate, so both sides match.
 #[must_use]
-pub fn fastener_centres(pieces: &[Piece], smooth: f32) -> Option<[Vec2; 4]> {
-    let (mut lo, mut hi) = (
-        vec2(f32::INFINITY, f32::INFINITY),
-        vec2(f32::NEG_INFINITY, f32::NEG_INFINITY),
-    );
-    for piece in pieces {
-        let b = piece.outline.bounds();
-        lo = vec2(lo.x.min(b.min.x), lo.y.min(b.min.y));
-        hi = vec2(hi.x.max(b.max.x), hi.y.max(b.max.y));
-    }
-    if !(lo.x.is_finite() && hi.x.is_finite()) {
-        return None;
-    }
+pub fn fastener_centres(pieces: &[Piece], smooth: f32, dash: impl Fn(Vec2) -> f32) -> Fasteners {
+    let Some((lo, hi)) = blob_bounds(pieces) else {
+        return [(Vec2::ZERO, 0.0); 4];
+    };
     let centre = (lo + hi) * 0.5;
-    let need = -(FASTENER * 0.5 + FASTENER_INSET);
-    let corner = |c: Vec2| -> Vec2 {
-        // 64 steps along the diagonal: the plate's corner region is reached within a few.
-        for i in 0..=64 {
-            let t = i as f32 / 64.0;
-            let q = c + (centre - c) * t;
-            if blob_distance(pieces, smooth, q) <= need {
-                return q;
+    // The carbon between a fastener at `q` and the plate's edge, and between it and the dash.
+    let to_edge = |q: Vec2| -blob_distance(pieces, smooth, q) - 0.5 * FASTENER;
+    let to_dash = |q: Vec2| dash(q) - 0.5 * FASTENER;
+    let place = |corner: Vec2| {
+        let span = centre - corner;
+        let length = span.length().max(1e-3);
+        let at = |s: f32| corner + span * (s / length);
+        // No distance grows faster than one walks, so a step of what is still missing never passes
+        // the place, and the place moves smoothly with a plate that grows at speed.
+        let mut s = 0.0;
+        for _ in 0..48 {
+            let missing = FASTENER_INSET - to_edge(at(s));
+            if missing < 0.02 || s >= length {
+                break;
+            }
+            s = (s + missing).min(length);
+        }
+        if to_dash(at(s)) < to_edge(at(s)) {
+            let mut out = 0.0;
+            for _ in 0..16 {
+                let mid = 0.5 * (out + s);
+                if to_edge(at(mid)) < to_dash(at(mid)) {
+                    out = mid;
+                } else {
+                    s = mid;
+                }
             }
         }
-        centre
+        let q = at(s);
+        let room = to_edge(q).min(to_dash(q)) - FASTENER_CLEAR;
+        (q, (room / FASTENER_FADE).clamp(0.0, 1.0))
     };
-    Some([
-        corner(vec2(lo.x, lo.y)),
-        corner(vec2(hi.x, lo.y)),
-        corner(vec2(lo.x, hi.y)),
-        corner(vec2(hi.x, hi.y)),
-    ])
+    let row = |y: f32| {
+        let (left, right) = (place(vec2(lo.x, y)), place(vec2(hi.x, y)));
+        let shown = left.1.min(right.1);
+        ((left.0, shown), (right.0, shown))
+    };
+    let (top, foot) = (row(lo.y), row(hi.y));
+    [top.0, top.1, foot.0, foot.1]
 }
 
 /// Draws the plate's outline in plain black: a screen that is off.
@@ -341,14 +376,15 @@ fn draw_panel(p: &mut Painter<'_>, fit: &ScrimFit) {
 
 /// Draws the carbon plate in screen space: its shadow in the style that has one, the shadow gap, the
 /// lit face, the hood lip's shadow, the machined edge lit from the top left, then the four Dzus in
-/// their contact shadows. It fades with the fit's opacity. Nothing is drawn in `hidden` (target
-/// pixels), which something opaque covers.
+/// their contact shadows, clear of `seat`. It fades with the fit's opacity. Nothing is drawn in
+/// `hidden` (target pixels), which something opaque covers.
 fn draw_plate(
     p: &mut Painter<'_>,
     fit: &ScrimFit,
     body: Option<ImageId>,
     dzus: Option<ImageId>,
     look: PlateLook,
+    seat: Option<&Seat>,
     hidden: &Holes,
 ) {
     let (pieces, n) = plate_pieces(&fit.stencil);
@@ -360,11 +396,18 @@ fn draw_plate(
     let smooth = plate_fuse(&fit.stencil);
     let shape = Shape::Blob { pieces, smooth };
     let Some((lo, hi)) = blob_bounds(pieces) else { return };
-    let centres = p
-        .images()
-        .scrim_fasteners(&fit.stencil, smooth, || fastener_centres(pieces, smooth));
+    let to_local = reference_to_local(fit);
+    let plate = FastenerPlate {
+        stencil: fit.stencil,
+        dash: seat.map(|seat| (*seat, fit.cluster_origin, fit.cluster_scale)),
+    };
+    let fasteners = p.images().scrim_fasteners(plate, || {
+        fastener_centres(pieces, smooth, |q| {
+            seat.map_or(f32::MAX, |seat| seat.distance(to_local.apply(q)) / seat.px)
+        })
+    });
     p.scoped(|p| {
-        p.transform(&reference_to_local(fit));
+        p.transform(&to_local);
         // Strokes that carry an edge keep at least one device pixel at any screen size.
         let px = p.device_px();
         let (gap, line) = (PLATE_GAP.max(px), PLATE_EDGE.max(px));
@@ -433,15 +476,16 @@ fn draw_plate(
             });
         }
         let e = look.edge.clamp(0.0, PLATE_EDGE_LIGHT);
-        let edge = Gradient::linear(lo, hi)
+        let edge = from_key(lo, hi, deg(PLATE_KEY.0 + PLATE_KEY.1 * look.swing))
             .stop(0.0, Color::linear(e, e, e, o))
             .stop(0.45, Color::linear(e * 0.35, e * 0.35, e * 0.35, o))
             .stop(1.0, Color::linear(e * 0.12, e * 0.12, e * 0.12, o));
         around(p, area, &middle, |p| p.stroke(&shape, edge, Stroke::inner(line)));
-        if let (Some(dzus), Some(centres)) = (dzus, centres) {
+        if let Some(dzus) = dzus {
             let size = vec2(FASTENER, FASTENER);
-            let shade = |a: f32| Color::BLACK.with_alpha(a * o);
-            for c in centres {
+            for (c, shown) in fasteners.into_iter().filter(|(_, shown)| *shown > 0.0) {
+                let o = o * shown;
+                let shade = |a: f32| Color::BLACK.with_alpha(a * o);
                 let seat = Gradient::radial(c, FASTENER_SHADOW)
                     .stop(0.36, shade(0.62))
                     .stop(0.52, shade(0.23))
@@ -453,6 +497,17 @@ fn draw_plate(
             }
         }
     });
+}
+
+/// A gradient over a part with the bounds `lo`..`hi`, from its side towards the key at `azimuth`
+/// (radians, clockwise from 3 o'clock) to the far one. Its width and height count alike, so a wide
+/// part is lit from corner to corner as a square one would be.
+fn from_key(lo: Vec2, hi: Vec2, azimuth: f32) -> Gradient {
+    let (centre, half) = ((lo + hi) * 0.5, (hi - lo) * 0.5);
+    let (kx, ky) = (azimuth.cos(), azimuth.sin());
+    let towards = vec2(kx / half.x.max(1e-3), ky / half.y.max(1e-3));
+    let reach = (kx.abs() + ky.abs()) / towards.dot(towards).max(1e-12);
+    Gradient::linear(centre + towards * reach, centre - towards * reach)
 }
 
 /// What a dash stands on in the cockpit, on a plate of carbon, in its local units
@@ -554,6 +609,23 @@ impl Seat {
         let (pieces, n, smooth) = self.glass();
         (n > 0).then(|| blob_distance(&pieces[..n], smooth, at))
     }
+
+    /// How far `at` lies from the edge of what the dash stands on, its glass or its case, in local
+    /// units (negative on it).
+    #[must_use]
+    pub fn distance(&self, at: Vec2) -> f32 {
+        match self.stand {
+            Stand::Case(Shape::Blob { pieces, smooth }) => blob_distance(pieces, smooth, at),
+            Stand::Case(Shape::Polygon { points }) => polygon_distance(points, at),
+            // No dash has a case of another kind; its bounds would hold it.
+            Stand::Case(other) => Outline::RoundRect {
+                rect: other.bounds(),
+                radius: 0.0,
+            }
+            .distance(at),
+            Stand::Pane(_) | Stand::Dials(_) => self.glass_distance(at).unwrap_or(f32::MAX),
+        }
+    }
 }
 
 /// Draws what a dash stands on, after the scrim and before the dash: for a dash with its own case
@@ -604,17 +676,10 @@ pub fn draw_seat(p: &mut Painter<'_>, seat: &Seat, look: PlateLook) {
     });
     let ground = Stroke::inner((GLASS_CHAMFER * px).max(p.device_px()));
     let light = |v: f32, a: f32| Color::linear(v, v, v, a);
-    // Light by how far the edge lies towards the key, with the pane's width and height counted
-    // alike, so a wide pane is lit from corner to corner as a square one would be.
     let key = deg(CHAMFER_KEY.0 + CHAMFER_KEY.1 * look.swing);
-    let (centre, half) = ((lo + hi) * 0.5, (hi - lo) * 0.5);
-    let (kx, ky) = (key.cos(), key.sin());
-    let towards = vec2(kx / half.x.max(1e-3), ky / half.y.max(1e-3));
-    let reach = (kx.abs() + ky.abs()) / (towards.x * towards.x + towards.y * towards.y).max(1e-12);
-    let along = CHAMFER_LIGHT.iter().fold(
-        Gradient::linear(centre + towards * reach, centre - towards * reach),
-        |g, (at, v)| g.stop(*at, light(*v, 1.0)),
-    );
+    let along = CHAMFER_LIGHT
+        .iter()
+        .fold(from_key(lo, hi, key), |g, (at, v)| g.stop(*at, light(*v, 1.0)));
     around(p, area, &covered, |p| p.stroke(&pane, along, ground));
     // The short stretch of each corner or dial that faces the key straight on.
     for (i, piece) in pieces.iter().enumerate() {
@@ -1042,16 +1107,16 @@ mod tests {
         let (pieces, n) = plate_pieces(&fit.stencil);
         let smooth = plate_fuse(&fit.stencil);
         assert_eq!(smooth, LIP_FUSE, "the reference plate has a hood lip");
-        let centres = fastener_centres(&pieces[..n], smooth).unwrap();
-        for c in centres {
-            let d = blob_distance(&pieces[..n], smooth, c);
-            assert!(d <= -(FASTENER * 0.5), "fastener at {c:?} is {d} from the edge");
+        for (c, shown) in fastener_centres(&pieces[..n], smooth, |_| f32::MAX) {
+            let d = blob_distance(&pieces[..n], smooth, c) + 0.5 * FASTENER + FASTENER_INSET;
+            assert!(d.abs() < 0.05, "fastener at {c:?} is {d} from its place");
+            assert_eq!(shown, 1.0);
         }
         // The plate's sides (x 1672 and 2188) run straight up to its corners under the lip.
         for y in [1455.0, 1470.0, 1500.0, 1560.0] {
             for (x, out) in [(1672.0, -1.0), (2188.0, 1.0)] {
                 let past = |by: f32| blob_distance(&pieces[..n], smooth, vec2(x + out * by, y));
-                assert!(past(1.6) > 0.0 && past(-0.1) < 0.0, "({x}, {y})");
+                assert!(past(0.5) > 0.0 && past(-0.1) < 0.0, "({x}, {y})");
             }
         }
         // Two dials far apart still get four fasteners on the plate.
@@ -1069,8 +1134,79 @@ mod tests {
         ]);
         let (pieces, n) = plate_pieces(&two);
         assert_eq!(plate_fuse(&two), PLATE_FUSE);
-        for c in fastener_centres(&pieces[..n], PLATE_FUSE).unwrap() {
-            assert!(blob_distance(&pieces[..n], PLATE_FUSE, c) < 0.0, "{c:?}");
+        for (c, shown) in fastener_centres(&pieces[..n], PLATE_FUSE, |_| f32::MAX) {
+            assert!(
+                shown == 1.0 && blob_distance(&pieces[..n], PLATE_FUSE, c) < -0.5 * FASTENER,
+                "{c:?}"
+            );
+        }
+        assert_eq!(fastener_centres(&[], PLATE_FUSE, |_| f32::MAX), [(Vec2::ZERO, 0.0); 4]);
+    }
+
+    #[test]
+    fn a_fastener_keeps_clear_of_the_dash_or_is_left_out() {
+        let fit = carbon();
+        let (pieces, n) = plate_pieces(&fit.stencil);
+        let (pieces, smooth) = (&pieces[..n], plate_fuse(&fit.stencil));
+        let alone = fastener_centres(pieces, smooth, |_| f32::MAX);
+        let (x0, y0, x1, y1) = fit.stencil.bounds().unwrap();
+        let (mut moved, mut hidden) = (0, 0);
+        // A pane that leaves `band` px of the plate round it, a little off the middle.
+        for band in 4..90 {
+            let band = band as f32;
+            let pane = Piece::round_rect(
+                Rect::from_points(vec2(x0 + band, y0 + band), vec2(x1 - band - 3.0, y1 - band)),
+                48.0,
+            );
+            let dash = |q: Vec2| pane.outline.distance(q);
+            let places = fastener_centres(pieces, smooth, dash);
+            for (i, (c, shown)) in places.into_iter().enumerate() {
+                assert_eq!(shown, places[i ^ 1].1, "{band}: both sides of a row match");
+                if shown == 0.0 {
+                    hidden += 1;
+                    continue;
+                }
+                let least = 0.5 * FASTENER + FASTENER_CLEAR - 0.05;
+                assert!(dash(c) >= least, "{band}: {c:?} is {} from the dash", dash(c));
+                let edge = -blob_distance(pieces, smooth, c);
+                assert!(edge >= least, "{band}: {c:?} is {edge} from the edge");
+                moved += usize::from((c - alone[i].0).length() > 1.0);
+            }
+        }
+        assert!(moved > 8 && hidden > 8, "{moved} moved, {hidden} hidden");
+        let far = fastener_centres(pieces, smooth, |q| q.x.abs() + 1e3);
+        assert_eq!(far, alone, "a dash far from the corners moves none");
+    }
+
+    #[test]
+    fn no_fastener_hops_or_pops_as_the_plate_grows_at_speed() {
+        let cfg = AppConfig::default();
+        let parked = carbon();
+        let (x0, y0, x1, y1) = parked.stencil.bounds().unwrap();
+        for band in [f32::INFINITY, 34.0, 40.0] {
+            let pane = Piece::round_rect(
+                Rect::from_points(vec2(x0 + band, y0 + band), vec2(x1 - band, y1 - band)),
+                48.0,
+            );
+            let mut last: Option<Fasteners> = None;
+            // The view widens with the speed: a tenth of a mph is more than a frame ever adds.
+            for tenth in 0..2500 {
+                let fit = parked.at_speed(tenth as f32 * 0.1, &cfg);
+                let (pieces, n) = plate_pieces(&fit.stencil);
+                let places = fastener_centres(&pieces[..n], plate_fuse(&fit.stencil), |q| {
+                    if band.is_finite() {
+                        pane.outline.distance(q)
+                    } else {
+                        f32::MAX
+                    }
+                });
+                for ((c, shown), (was, before)) in places.into_iter().zip(last.unwrap_or(places)) {
+                    let step = (c - was).length();
+                    assert!(step < 0.6, "{band}, {tenth}: a hop of {step} px at {c:?}");
+                    assert!((shown - before).abs() < 0.9, "{band}, {tenth}: one pops up");
+                }
+                last = Some(places);
+            }
         }
     }
 

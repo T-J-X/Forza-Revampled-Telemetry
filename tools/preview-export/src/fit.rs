@@ -780,17 +780,17 @@ fn housing(p: &mut Painter<'_>, r: &R2Frame, fit: &ScrimFit, look: scrim::PlateL
         if let Some(dzus) = p.images().scrim_plates().dzus {
             let size = vec2(scrim::FASTENER, scrim::FASTENER);
             let centres = if r.column {
-                scrim::fastener_centres(&pieces, smooth)
+                scrim::fastener_centres(&pieces, smooth, |_| f32::MAX).map(|(c, _)| c)
             } else {
                 let (x0, x1) = (bin.x0 + DZUS_INSET, bin.x1 - DZUS_INSET);
-                Some([
+                [
                     vec2(x0, bin.top(x0) + DZUS_INSET + 6.0),
                     vec2(x1, bin.top(x1) + DZUS_INSET + 6.0),
                     vec2(x0, r.placed.bottom - DZUS_INSET),
                     vec2(x1, r.placed.bottom - DZUS_INSET),
-                ])
+                ]
             };
-            for c in centres.into_iter().flatten() {
+            for c in centres {
                 let rr = Rect::from_center_size(c, size);
                 p.fill(&Shape::rect(rr), ImagePaint::new(dzus, rr));
             }
