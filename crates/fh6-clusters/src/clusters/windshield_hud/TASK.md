@@ -21,7 +21,7 @@ Items 1, 3 and 4 run side by side: the 3070, web research, and Penpot.
 
 ### 1. Blade p4: two panes, three keys each
 Lane: the 3070, a review
-Done when: the three keys of the cockpit pane and of the bonnet pane (1640 x 381 px) match target v2 at 1:1, the bottom edge is under its cap, one sheet shows the edge beside the real glass, P4 is posted, Asset check says PASS (A1 to A11), and Lead · Design's look check of the plates is a yes.
+Done when: the three keys of the cockpit pane and of the bonnet pane (1640 x 381 px) match target v2 at 1:1, the bottom edge is under its cap, one sheet shows the edge beside the real glass, P4 is posted, Asset check says PASS (A1 to A12), and Lead · Design's look check of the plates is a yes.
 - Done: no
 
 ### 2. Pull request 176: the trail and the keyline text

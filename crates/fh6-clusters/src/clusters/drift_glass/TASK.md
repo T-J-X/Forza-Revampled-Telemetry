@@ -39,7 +39,7 @@ Done when: their words are in `HISTORY.md` and in AGENTS.md.
 ### 3. A car that looks real
 Lane: the 3070, a review
 First a trial of the car at 0 and at -38 degrees beside reference 26 and `D:\FH6\shared\references\film-bar_2026-12-21\01-forged-carbon-G04083.png`. Then the whole set in one launch: 24 yaws, front wheel, brake lamps, the sharp and the blurred kerb. One sheet with the answers to FG1 to FG12 serves both checks.
-Done when: Asset check (A1 to A11) and Lead · Design (stage 4) pass every sprite.
+Done when: Asset check (A1 to A12) and Lead · Design (stage 4) pass every sprite.
 - Done: no
 
 ### 4. Code the new dash

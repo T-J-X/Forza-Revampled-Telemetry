@@ -67,7 +67,7 @@ GitHub's free machines run the checks: push your branch, and a green `check` run
     - Where TJX does answer, TJX's own words win and are quoted in the handover; no session answers for TJX.
 13. **Chats.** Every phase and every dash runs in its own chat. A chat opens with an introduction (the task, the rule files that apply, what done looks like), posts a short update with a render or screenshot at each milestone, at least every 20 to 30 minutes, and closes only after a line-by-line review against this file and `SKILLS.md`. A dash chat is never archived. A helper chat whose work is finished or replaced may be archived on TJX's word, after a check that nothing in it is unsaved.
 14. **Order for every dash:** R&D on the web → 5-golden benchmark inspection (`docs/DESIGN_BAR.md`) and `kit-and-prebuild-reuse-gate` → Penpot → ComfyUI → final 3D in Blender. All assets are 4K. A dash's 4K masters, boards, review renders and research go to `D:\FH6\dashes\<snake_name>\`, with the one Google Drive folder as the fallback for masters when the disk is absent. Git keeps the compressed runtime assets.
-15. **One GPU lane: the PC's card.** Every asset-forge ComfyUI and Blender job runs on the RTX 3070 Ti (8 GB), one job at a time, holding `gpu.lock` through `gpu-lock` only while it runs (`SKILLS.md` section 5). The card also keeps the kit's work (`preview-export`, the live bench).
+15. **One GPU lane: the PC's card.** Every asset-forge ComfyUI and Blender job runs on the RTX 3070 Ti (8 GB), one job at a time, holding `gpu.lock` through `gpu-lock` only while it runs (`SKILLS.md` section 5). The live bench takes the same lock. Kit renders (`preview-export`) go through the build lane, with a job text that starts "kit render" (2026-12-22).
     - The image goldens are written and checked on lavapipe in WSL on the PC only (`docs/goldens.md`).
     - The rented cloud lane is closed since 2026-12-08: never use `--lane cloud`, `asset-forge cloud up` or `cloud cpu up`, the cloud lanes of `gpu-lock`, or the Runpod plugin or MCP tools to start anything. Reopening it, or any other provider, needs TJX first.
 16. **Merging.** A finished chat merges its own branch into `main`, never another chat's. Follow [docs/merging.md](docs/merging.md) step by step, all of it on the same head. In short:
@@ -80,7 +80,7 @@ GitHub's free machines run the checks: push your branch, and a green `check` run
     - An orchestrator builds no dash, edits no other chat's branch, answers for nobody, and deletes nothing without TJX's yes in its own chat.
     - Design and rule calls go to Lead · Design or the category orchestrator, not to TJX. Merges, deploys, deletes, spend and the "best of the best" bar for hardware stay TJX's.
     - **Priority (TJX):** Motorsport, Hypercar, Apple Vision, Supercar, in that order; the other five categories follow in catalog order. A priority job goes first in the `gpu-lock` local queue.
-    - **The asset gate:** every new 4K master and plate passes Tools · Asset check (A1 to A11; PASS or BACK with crops). One that has not passed is not used in a board, a recipe or code.
+    - **The asset gate:** every new 4K master and plate passes Tools · Asset check (A1 to A12; PASS or BACK with crops). One that has not passed is not used in a board, a recipe or code.
     - The OSD lists only shipped dashes (the Done rule of `CATALOG.md`, computed at build time), in the priority order above.
     - Every built dash is reworked and made lighter on the GPU with no loss of quality (`program/orchestrators/REWORK.md`).
 

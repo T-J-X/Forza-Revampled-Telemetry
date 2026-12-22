@@ -49,7 +49,7 @@ Done when: TJX's answer is quoted in `HISTORY.md` with its date.
 ### 4. Plates
 Lane: the 3070, a review
 The ComfyUI haze plate first. Then the approved scene at twice its size on screen: hall, gear cells with their shadows, light steps, frame, plinth.
-Done when: Tools · Asset check says PASS on A1 to A11 for every master, FG1 to FG12 are answered, and Lead · Design says yes to the plate at 1:1.
+Done when: Tools · Asset check says PASS on A1 to A12 for every master, FG1 to FG12 are answered, and Lead · Design says yes to the plate at 1:1.
 - Done: no
 
 ### 5. The new build

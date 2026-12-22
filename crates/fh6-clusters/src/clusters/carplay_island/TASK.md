@@ -26,7 +26,7 @@ Done when: each of the three corrections is on the board, or logged as deliberat
 ### 2. The plates, in one visit to the 3070
 Lane: the 3070, a review
 This runs beside item 1. One queue entry makes the car from above, the dial's body (seat, lip, light channel lit all the way round) and a preview of cruise and limiter with the new lens section. One row at Asset check, then one stage 4 request.
-Done when: each plate has its PASS on A1 to A11 with its FG answers, and Lead · Design says yes to glass, metal and car beside film still `06-white-ceramic-G05692.png` and the car of reference 04.
+Done when: each plate has its PASS on A1 to A12 with its FG answers, and Lead · Design says yes to glass, metal and car beside film still `06-white-ceramic-G05692.png` and the car of reference 04.
 - Done: no
 
 ### 3. Code R8.1, in one build

@@ -36,7 +36,7 @@ Done when: Lead · Design passes r7 in the cockpit and in the box, and has answe
 ### 2. One render for every plate
 Lane: the 3070, a review
 `cell.rs` goes into the recipe, takes the place of the old sprites, and renders the rest plate in three keys and all light plates from the passed mesh (SKILLS.md, "Rest plate" and "Light plates"). Answer Asset check's 06:35 row with this set. The row carries FG1 to FG12 and the sheet with the two real cells and the film still.
-Done when: Asset check passes A1 to A11 on every key, and Lead · Design passes the look at 1:1 beside `06-white-ceramic-G05692.png`.
+Done when: Asset check passes A1 to A12 on every key, and Lead · Design passes the look at 1:1 beside `06-white-ceramic-G05692.png`.
 - Done: no
 
 ### 3. Code for r7

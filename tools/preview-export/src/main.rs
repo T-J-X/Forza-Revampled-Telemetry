@@ -24,7 +24,7 @@
 //! limiter states (`h1_shift_held`, `h2_limiter_held`) and the 96-frame held sequence
 //! (`held_sequence/`). These are extra review renders; the four golden states are unchanged.
 //! `--stills` leaves out both sequences and the page, for trying a look: in 27 sets the motion
-//! frames took 88% of the card time. The flash audit, the gate and the panel need the full set.
+//! frames took 88% of the time. The flash audit, the gate and the panel need the full set.
 //!
 //! `--max-rpm RPM` sets the review car's `EngineMaxRpm` (default 8,700, the golden review car)
 //! for a low- or high-rpm car: every state's rpm scale with it, and the output goes to
