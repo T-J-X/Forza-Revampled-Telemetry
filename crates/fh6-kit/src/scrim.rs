@@ -1283,9 +1283,9 @@ mod tests {
         // TJX, 2026-12-16: in the cockpit without a wheel the factory dash never shows. Every dial
         // measured so far, parked and at speed: before the car is fitted, as the app learns it (one
         // plate over the dials, or the dials alone), and with a large dash on each of these.
-        for (car, dials) in MEASURED_CARS {
+        for (car, dials, recess) in MEASURED_CARS {
             let measured = Stencil::from_shapes(dials);
-            let learned = measured.binnacle_fill(fill_half(car)).unwrap_or(measured);
+            let learned = measured.binnacle_fill(fill_half(car), recess).unwrap_or(measured);
             for shapes in [Stencil::EMPTY, learned, measured] {
                 let cfg = |style| AppConfig {
                     oem_dash_style: style,

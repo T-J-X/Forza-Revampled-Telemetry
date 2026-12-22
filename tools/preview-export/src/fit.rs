@@ -1152,7 +1152,10 @@ pub fn plate_study(
         let largest = hug.shapes().iter().max_by(|a, b| area(a).total_cmp(&area(b)));
         let half = fh6_core::stencil::fill_half(car["model"].as_str().unwrap_or_default());
         let learned = largest
-            .and_then(|dial| fh6_core::Stencil::from_shapes(&[*dial]).binnacle_fill(half))
+            .and_then(|dial| {
+                let recess = recess_over(&bg, dial.bounds());
+                fh6_core::Stencil::from_shapes(&[*dial]).binnacle_fill(half, recess)
+            })
             .unwrap_or_default();
         let style: ScrimStyle = match car["style"].as_str() {
             Some(style) => style.parse().map_err(|e| format!("plate study: {name}: {e}"))?,
@@ -1205,6 +1208,20 @@ pub fn plate_study(
         drop(world);
     }
     Ok(written)
+}
+
+/// How far the dark recess round `dial` reaches over it in the 4K backdrop `bg`, as the calibration
+/// measures it in the game ([`fh6_core::gauge_learn::recess_over`]).
+fn recess_over(bg: &RgbaImage, dial: (f32, f32, f32, f32)) -> f32 {
+    let luma: Vec<f32> = bg
+        .pixels
+        .chunks_exact(4)
+        .map(|px| {
+            let [r, g, b] = [px[0], px[1], px[2]].map(|c| fh6_kit::color::srgb_to_linear(f32::from(c) / 255.0));
+            0.2126 * r + 0.7152 * g + 0.0722 * b
+        })
+        .collect();
+    fh6_core::gauge_learn::recess_over(dial, &luma, bg.width as usize, (0.0, 0.0), 1.0)
 }
 
 #[cfg(test)]

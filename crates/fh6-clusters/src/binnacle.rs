@@ -508,6 +508,16 @@ mod tests {
         }
     }
 
+    /// The Alpine's plate up to its cowl, over the recess and its trim: how the calibration cuts it.
+    fn raised_alpine() -> AppConfig {
+        let (car, dials, recess) = MEASURED_CARS[3];
+        let plate = Stencil::from_shapes(&dials[..1]).binnacle_fill(fill_half(car), recess);
+        AppConfig {
+            oem_gauge_shapes: plate.expect("a round dial"),
+            ..AppConfig::default()
+        }
+    }
+
     /// Points all over what `seat` stands on (local units), each with how far it lies in from the
     /// edge.
     fn on_stand(seat: &Seat, marks: (f32, f32, f32, f32)) -> Vec<(Vec2, f32)> {
@@ -532,7 +542,7 @@ mod tests {
     #[test]
     fn nothing_a_dash_lights_ever_stands_on_bare_carbon() {
         let tokens = Tokens::default();
-        for cfg in [fitted(), alpine(), AppConfig::default()] {
+        for cfg in [fitted(), alpine(), raised_alpine(), AppConfig::default()] {
             for target in [(3840, 2160), (1920, 1080), (5120, 2160)] {
                 let own = Layout::from_config(&cfg, &tokens, View::Cockpit, target);
                 let to_4k = |p: Vec2| {
@@ -576,9 +586,9 @@ mod tests {
     #[test]
     fn a_plates_fasteners_stand_clear_of_the_dash_and_of_its_edge() {
         let tokens = Tokens::default();
-        let learned = MEASURED_CARS.iter().map(|(car, dials)| {
+        let learned = MEASURED_CARS.iter().map(|(car, dials, recess)| {
             let dials = Stencil::from_shapes(dials);
-            (*car, dials.binnacle_fill(fill_half(car)).unwrap_or(dials))
+            (*car, dials.binnacle_fill(fill_half(car), *recess).unwrap_or(dials))
         });
         for (car, stencil) in learned.chain([("a car with no fit", Stencil::EMPTY)]) {
             let cfg = AppConfig {
