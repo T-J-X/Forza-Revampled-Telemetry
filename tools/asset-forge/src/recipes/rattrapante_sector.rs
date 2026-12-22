@@ -231,7 +231,6 @@ impl Shoulder {
                 px.iter_mut().take(3).for_each(|p| *p *= bent / top);
             }
         };
-        let luma = |px: &[f32]| 0.2126 * px[0] + 0.7152 * px[1] + 0.0722 * px[2];
         match self {
             Shoulder::Even { knee, cap } => {
                 im.data.chunks_exact_mut(4).for_each(|px| bend(px, knee, cap));
@@ -284,6 +283,8 @@ struct Grade {
     /// How far its colour goes towards [`WARM`], for each 1.0 of luminance ([`ROSE_PALE`]).
     pale: f32,
     tint: fn(&View, f32, f32) -> [f32; 4],
+    /// True where the metal must not take the room's blue-green ([`uncool`]).
+    neutral: fn(&View, f32, f32) -> bool,
 }
 
 /// Hardware that stands still, on Lead · Design's terms for a part that copies a photo of the real
@@ -294,11 +295,12 @@ const HARDWARE: Grade = Grade {
     gain: 2.2,
     shoulder: Shoulder::Glints {
         knee: 0.20,
-        even: 0.42,
+        even: 0.62,
         spot: 0.75,
     },
     pale: 0.0,
     tint: |_, _, _| [1.0; 4],
+    neutral: |_, _, _| false,
 };
 /// Rose gold pales as it brightens: on the real markers (reference 06) its green is 0.45 of its red in
 /// the dark facets and 0.61 in the lit ones, its blue 0.22 and 0.36.
@@ -335,6 +337,30 @@ const GLASS: Grade = Grade {
     shoulder: Shoulder::Even { knee: 0.03, cap: 0.07 },
     ..HARDWARE
 };
+
+/// The luminance of a linear pixel.
+fn luma(px: &[f32]) -> f32 {
+    0.2126 * px[0] + 0.7152 * px[1] + 0.0722 * px[2]
+}
+
+/// True on the rail. Blender's room picture has a blue-green window low on one side and the rail's rim
+/// mirrors it, though titanium under white light is never cooler than grey.
+fn on_rail(v: &View, x: f32, y: f32) -> bool {
+    x.hypot(y - v.piv) > v.track[1] + 1.0
+}
+
+/// Green and blue at most as bright as red, the luminance kept.
+fn uncool(px: &mut [f32]) {
+    let bright = luma(px);
+    px[1] = px[1].min(px[0]);
+    px[2] = px[2].min(px[0]);
+    let left = luma(px);
+    if left > 0.0 {
+        for p in px.iter_mut().take(3) {
+            *p *= bright / left;
+        }
+    }
+}
 
 /// The plate's tint: where the setting of the gear's sapphire lies under its own picture, as dark as
 /// that one, so no bright edge looks out from under it.
@@ -380,8 +406,12 @@ impl Grade {
             px[3] *= tint[3];
         }
         self.shoulder.roll_off(&mut im);
-        for px in im.data.chunks_exact_mut(4) {
-            let luma = 0.2126 * px[0] + 0.7152 * px[1] + 0.0722 * px[2];
+        for (n, px) in im.data.chunks_exact_mut(4).enumerate() {
+            let [x, y] = at(n % master.w, n / master.w);
+            if (self.neutral)(v, x, y) {
+                uncool(px);
+            }
+            let luma = luma(px);
             let pale = (self.pale * (luma - 0.02)).clamp(0.0, 0.6);
             for (p, warm) in px.iter_mut().zip(WARM) {
                 *p = img::srgb_encode(*p + pale * (luma * warm - *p));
@@ -700,7 +730,11 @@ fn plate(v: &View, map: Option<&PlyMap>) -> Picture {
         origin: [0.0, 0.0],
         lamps: STUDIO,
         keys: &STILL,
-        grade: Grade { tint: dial, ..HARDWARE },
+        grade: Grade {
+            tint: dial,
+            neutral: on_rail,
+            ..HARDWARE
+        },
         shadows: &[],
         teeth: None,
         spills: Vec::new(),
@@ -1235,10 +1269,39 @@ mod tests {
         }
         for x in 1..40 {
             assert!(
-                still(x, 10) > still(x - 1, 10) && still(x, 10) < 0.42,
+                still(x, 10) > still(x - 1, 10) && still(x, 10) < 0.62,
                 "{}",
                 still(x, 10)
             );
+        }
+    }
+
+    #[test]
+    fn the_rail_takes_no_colour_from_the_room() {
+        let grade = Grade {
+            stops: STOPS,
+            gain: 1.0,
+            shoulder: Shoulder::Even { knee: 1.0, cap: 2.0 },
+            neutral: on_rail,
+            ..HARDWARE
+        };
+        // A pixel `r` px from the pivot that mirrors a blue-green window, and a warm one.
+        let seen = |r: f32, light: [f32; 3]| {
+            let master = Img::from_fn(2, 2, 4, |_, _| {
+                let [r, g, b] = light.map(img::srgb_encode);
+                [r, g, b, 1.0]
+            });
+            let im = grade.develop(&COCKPIT, &master, |_, _| [0.0, COCKPIT.piv - r]);
+            [0, 1, 2].map(|c| img::srgb_decode(im.get(0, 0, c)))
+        };
+        let (cool, warm) = ([0.10, 0.15, 0.14], [0.20, 0.19, 0.18]);
+        let rail = seen(COCKPIT.rail[0] - 2.0, cool);
+        assert!(rail[1] <= rail[0] + 1e-3 && rail[2] <= rail[0] + 1e-3, "{rail:?}");
+        assert!((luma(&rail) - luma(&cool)).abs() < 2e-3, "{rail:?}");
+        for (r, light) in [(COCKPIT.rail[0] - 2.0, warm), (COCKPIT.track[0], cool)] {
+            for (is, was) in seen(r, light).iter().zip(light) {
+                assert!((is - was).abs() < 2e-3, "{r}: {is} for {was}");
+            }
         }
     }
 
@@ -1271,7 +1334,7 @@ mod tests {
     #[test]
     fn only_a_small_hot_spot_outshines_an_even_highlight() {
         let even = developed(HARDWARE, 80, 80, |_, _| 1.0);
-        assert!(even(20, 20) < 0.42, "{}", even(20, 20));
+        assert!(even(20, 20) < 0.62, "{}", even(20, 20));
         let spot = developed(HARDWARE, 80, 80, |x, y| {
             let near = (x as f32 - 39.5).hypot(y as f32 - 39.5) < 2.5;
             if near {
@@ -1280,8 +1343,8 @@ mod tests {
                 0.2
             }
         });
-        assert!(spot(20, 20) > 1.15 * even(20, 20), "{}", spot(20, 20));
-        assert!(spot(20, 20) < 0.75 && spot(5, 5) < 0.42);
+        assert!(spot(20, 20) > 1.05 * even(20, 20), "{}", spot(20, 20));
+        assert!(spot(20, 20) < 0.75 && spot(5, 5) < 0.62);
     }
 
     #[test]

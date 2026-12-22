@@ -242,17 +242,17 @@ TJX, 2026-12-16: "yes each scrim and dash fit is custom for each dash we make". 
 - **The rail is the bezel.** The opening's edge is one 3 px chamfer, bright at the top left and dark at the bottom right, and nothing else: a lit second line beside the rail would read as a doubled rim.
 - **The plate round it** is the car's carbon blanking plate. The dash's own thin-ply carbon stays inside the opening, on the main plate only (Lead · Design, 2026-12-22), so the two weaves never touch.
 
-**It fits every measured car as it is.** The marks are 1429 x 471 px. Scaled into the five openings of `COMPACT-BOX.md`:
+**It fits every measured car but one as it is.** The marks are 1437 x 477 px. Scaled into the five openings of `COMPACT-BOX.md`:
 
 | Car | Scale | Gear (floor 72 px) | Speed (floor 36 px) |
 |---|---|---|---|
-| GT-R R35 | 0.368 | 77 px | 37 px |
-| Porsche 992 GT3 RS | 0.514 | 108 px | 51 px |
-| Subaru Legacy | 0.773 | 162 px | 77 px |
-| Skyline RS 1983 | 0.998 | 210 px | 100 px |
-| Alpine A110 | 0.830 | 174 px | 83 px |
+| GT-R R35 | 0.366 | 71.7 px | 36.6 px |
+| Porsche 992 GT3 RS | 0.507 | 99 px | 51 px |
+| Subaru Legacy | 0.763 | 150 px | 76 px |
+| Skyline RS 1983 | 0.985 | 193 px | 98 px |
+| Alpine A110 | 0.825 | 162 px | 82 px |
 
-At the GT-R's size `visual-review glance` reads the gear at 13.8:1 and the speed at 4.9:1 at the shift point, the brightest state. So no compact layout is planned; the scale numerals and the logo are static print and shrink with the dash.
+At the GT-R's size `visual-review glance` reads the gear at 12.3:1 and the speed at 4.8:1 at the shift point, the brightest state. Its gear is a hair under the floor of 72 px since board v4 made it 196 instead of 210 px for air, so that car gets the compact layout after the merge (`DASH-PIPELINE.md`, 2026-12-22); the scale numerals and the logo are static print and shrink with the dash.
 
 **Departure.** No watch has a carbon plate round its dial. The blanking plate is ours, because it has to cover a road car's factory dials.
 
@@ -390,5 +390,10 @@ LIBRARY GAP lines, checked:
 | Steel flats against the bright bevels | ref_12 | flats about sRGB 130 (0.22 linear), fine straight grain | arms and ring at a median of about 0.15, highlights up to 0.75 |
 | Gold border against the lume of the minute hand, at its widest | ref_06, at 6x | lume 65 % of the hand's width, about 18 % of gold on either side | lume 58 %, 21 % of gold: at 22 px a border of 18 % would leave the flat under 1.5 px between its bevel and the slot's edge |
 | Batons | ref_06, at 2x | two long facets on one ridge, hipped ends, no flat top | the same |
+| Double baton, luminance of the lit and the dark facet | ref_06, at 3x | 0.71 and 0.05 | 0.37 and 0.05: gold may have a median of 0.30 |
+| Its ends | ref_06, at 3x | the inner one a small bright facet; the outer one a block of white lume as deep as the bar is wide | the same; the lume is dark until the limiter |
+| Rose gold, green and blue as a share of red, by luminance | ref_06 | 0.47 and 0.25 at 0.05; 0.58 and 0.33 at 0.25; 0.61 and 0.36 at 0.37; 0.72 and 0.54 at 0.70 | 0.48 and 0.25 at 0.05; 0.56 and 0.32 at 0.37 |
+| Steel flat, luminance and tint | ref_12 | 0.18, green 1.07 and blue 1.08 of its red | ring 0.14, 1.04 and 1.06 |
+| Ruby, green and blue as a share of red | ref_03, ref_12 | 0.20 to 0.22, 0.38 to 0.57, at a luminance of 0.19 to 0.23 | set to 0.19 and 0.48 |
 
 Lead · Design confirmed the ring, the still ruby, two steel pins on the wheel and the 180 teeth on 2026-12-22. The carbon is on the main plate only; the scale is printed on a plain satin flange, as on the RM 50-03.

@@ -496,7 +496,8 @@ pub fn arm(side: Side) -> Vec<Part> {
         let nose = smin(half - (turn - jaw).abs().to_radians() * r, top - r, 9.0);
         smax(smax(body(x, y), hub - (x - px).hypot(y - py), 9.0), nose, 5.0).min(r - rim - 0.4)
     };
-    let mesh = zoned(bounds, 0.4, -4.0, field, &crowned(11.5, 2.2, 0.7, 7.0), 2);
+    // A flat brushed face and a broad polished edge, as on photo 12: a cushion reads as clay.
+    let mesh = zoned(bounds, 0.4, -4.0, field, &crowned(11.5, 2.8, 0.2, 4.0), 2);
     let mats = vec![m::arm(), m::steel_edge(), m::wall()];
     let mut out = vec![part(&format!("arm_{tag}"), 0.0, mesh, mats)];
     let head = Screw { r: 9.0, h: 3.0, slot };
@@ -844,7 +845,7 @@ pub fn bridge() -> Vec<Part> {
     let [top, _, half] = mech::BRIDGE;
     let bounds = [-half - 1.0, top - 34.0, half + 1.0, 257.0];
     let mats = vec![m::bridge(), m::titanium_edge(), m::wall()];
-    let mesh = zoned(bounds, 0.45, 0.0, bridge_field, &crowned(9.0, 2.2, 0.6, 9.0), 2);
+    let mesh = zoned(bounds, 0.45, 0.0, bridge_field, &crowned(9.0, 2.6, 0.2, 5.0), 2);
     let mut out = vec![part("bridge", 14.0, mesh, mats)];
     let slots = [[20.0, 75.0], [-30.0, 50.0]];
     for (i, ([x, y, _], turns)) in mech::LOBES.iter().zip(slots).enumerate() {
@@ -923,7 +924,8 @@ pub fn main_hand(v: &View) -> Vec<Part> {
 
 /// The split hand, upright round the pivot: blued steel, two bent facets that meet on a ridge.
 pub fn split_hand(v: &View) -> Part {
-    let (r0, r1) = (v.root, v.tip + 3.0);
+    // Shorter than the main hand, whose gold point does the reading.
+    let (r0, r1) = (v.root, v.tip - 11.0);
     let stations = [
         (r0, 2.9),
         (r0 + 0.55 * (r1 - r0), 2.3),
