@@ -295,7 +295,7 @@ impl Scale {
     /// The circle no figure's ink crosses: the scale's marks begin outside it.
     fn ink_r(&self) -> f32 {
         if self.compact {
-            184.0
+            185.0
         } else {
             182.5
         }
@@ -313,7 +313,7 @@ impl Scale {
     /// The stroke laid round each figure's outline, which makes a thin face read at a glance.
     pub(super) fn stroke(&self) -> f32 {
         match (self.compact, self.top) {
-            (true, _) => 6.4,
+            (true, _) => 7.2,
             (false, 0..=10) => 1.9,
             (false, _) => 3.1,
         }

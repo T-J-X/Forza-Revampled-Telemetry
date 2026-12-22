@@ -2,7 +2,20 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
-## State on 2026-12-16
+## State on 2026-12-22 (round 5, film-grade hardware)
+
+- **Board v5 is the design** (R0 PASS, Lead · Design, 2026-12-22 07:20 and 07:58; patches 31 to 36 after it are fixes, listed in HISTORY.md). Files and generator: `D:\FH6\dashes\t50_floodlit\boards\v5\` (`gen5.mjs`, then `runall.sh` renders every state and runs every check; last run `check\runall_p36.txt`: no contrast miss, strobe box 36 x 10 px, the shift is the brightest state). Penpot page `07 · T50Floodlit` still shows an older v5: import the frames again.
+- **Code so far, no drawing yet:** `motion.rs` (rev stages, floodlight, needle), `scale.rs` (any rev limit, full and compact), `screens.rs` (what the two screens show). They are test-only modules until the drawing uses them; `mod.rs` still draws round 4.
+- **Plate v4 recipe:** `tools/asset-forge/src/recipes/t50_floodlit.rs` and its two modules. Nothing is rendered yet. A look test decides the turned face, the lamps' power and the suede seed: `D:\FH6\dashes\t50_floodlit\look\` (`look2.sh`, log `look2.log`; results in `podtest\`, `pod\`, `suede\`, `plate1\`).
+
+### Next steps, in order
+
+1. Read the look test at 1:1 beside refs 01, 02, 08 and 09. Pick the face, the lamps' power, `HEAT` and the suede seed; at the shift only the streaks and the rim turn amber and the ground stays black metal (Lead · Design, 07:58). Put the values into the recipe.
+2. Merge `main` once PR 194 (the seam fix for ComfyUI tiles) is on it, then render plate v4 on the local lane, then `FG1` to `FG12`, Tools · Asset check and Lead · Design's stage 4.
+3. Draw what touches no plate now (BRIEFING section 2: numerals, rail, the screens' contents); the rest after stage 4. The compact layout reads `layout.compact` from PR 130; T50's row there is `cased(..).or_compact(cased(..))`.
+4. Verify, closing review, the orchestrator's gate, the panel, the merge.
+
+## State on 2026-12-16 (history)
 
 - Branch `claude/t50-floodlit`, draft PR #142, owned by the chat "Build T50Floodlit dash" (directed by Orchestrator · Hypercar).
 - Board v4.1 (R0 PASS) and plate v3.7 (Asset check PASS, Lead · Design stage 4 PASS) came from Orchestrator · Hypercar's work on `claude/orch-hypercar-aefcbe`; items 1 to 5 below were done there (their Done lines are that thread's to confirm; `D:\FH6\dashes\t50_floodlit\STATUS.md`).
