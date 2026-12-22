@@ -1447,7 +1447,13 @@ fn g5_hostile_telemetry_and_odd_targets_stay_finite() {
 /// cue's ramp and the gear's 0.5 s pulse delay are all over.
 const STEADY_LEAD: u32 = 600;
 /// Frames the steady gate compares: one second, two whole periods of the 2 Hz breath.
-const STEADY_FRAMES: u32 = 60;
+const STEADY_FRAMES: u32 = 40;
+/// The steady gate's time step: the G ball's trail step (`common::gball`, one dot every 25 ms).
+/// The trail's dots age between two samples, also when they all lie still under the opaque ball
+/// (TeslaAdas), and at 60 Hz that hidden ageing repeats every three frames. At this step every
+/// frame lands on a sample, so the trail holds still. The 10 Hz strobe still gets four frames a
+/// period and the 2 Hz breath twenty.
+const STEADY_DT: f32 = 0.025;
 /// Dashes that have not adopted `FrameInput::limiter_style`, so Steady shows as the 2 Hz breath.
 /// RetroCyber's change is in its rework; the gate fails once it is adopted, so the name goes.
 const STEADY_NOT_ADOPTED: [ClusterTheme; 1] = [ClusterTheme::RetroCyber];
@@ -1478,12 +1484,12 @@ fn limiter_changes(nk: &mut NoopKit, entry: &ClusterEntry, view: View, style: Li
         let ctx = drive.ctx(view);
         let mut driver = Driver::new();
         for _ in 0..STEADY_LEAD {
-            driver.step(cluster.as_mut(), &packet, &ctx, SEQUENCE_DT);
+            driver.step(cluster.as_mut(), &packet, &ctx, STEADY_DT);
         }
         let mut first = None;
         let mut changed = Vec::new();
         for i in 0..STEADY_FRAMES {
-            driver.step(cluster.as_mut(), &packet, &ctx, SEQUENCE_DT);
+            driver.step(cluster.as_mut(), &packet, &ctx, STEADY_DT);
             nk.draw_complete(cluster.as_ref(), &layout);
             let print = nk.kit.scene().fingerprint();
             if *first.get_or_insert(print) != print {
