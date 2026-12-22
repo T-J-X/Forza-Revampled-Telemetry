@@ -107,7 +107,7 @@ use race::{FuelUse, LapTracker, Tyres};
 
 /// The hood view draws the cockpit table's large parts at this scale (housing 548 px tall → 373,
 /// inside the hood's 400 px envelope); [`shows`] says what it leaves out.
-const HOOD_SCALE: f32 = 0.68;
+const HOOD_SCALE: f32 = 0.6801;
 /// Top LEDs.
 const TOP_LEDS: usize = 10;
 /// The outer LEDs at each end of the brow (the 2 of the 2-6-2 groups) stay steady over the
