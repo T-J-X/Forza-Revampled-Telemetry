@@ -80,9 +80,13 @@ const SINK_R: f32 = 13.0;
 /// carry the lathe's marks.
 const RAYS: usize = 720;
 const FACE_RAYS: usize = 180;
-/// The lathe's marks: how far apart and how steep they are on the silver and on the printed ring.
-/// They are finer than a pixel, so the eye sees no rings, only the fan of light they add up to.
+/// The lathe's marks: how far apart and how steep they are on the buttons and the gilt wheel, on the
+/// silver centre and its hub, and on the printed ring. They are finer than a pixel, so the eye sees no
+/// rings, only the fan of light they add up to. The silver's are shallower: from 0.45 on, its bright
+/// wedges mirror the whole key light, stand far over the grade's knee and end in one even tone, and at
+/// 0.56 the light strikes twice in its deepest furrows and leaves broken glints.
 const TURNED: [f32; 2] = [0.12, 0.56];
+const TURNED_SILVER: [f32; 2] = [0.12, 0.38];
 const TURNED_PRINT: [f32; 2] = [0.15, 0.26];
 /// The machined lines: pitch, half a rib's width, the slope of its side, how far it is crowned and
 /// how deep the line is cut (each line has its own depth, [`own`]).
@@ -117,8 +121,10 @@ const TWILL: f32 = 3.1;
 pub enum Finish {
     /// The body's face: natural aluminium, milled in fine upright lines.
     Milled,
-    /// Polished aluminium: edges, lips, bevels, the crossbar.
+    /// Polished aluminium: edges, lips, bevels.
     Polished,
+    /// The crossbar, a rod polished softer than the lips, so its light runs round it (D2).
+    Rod,
     /// The dials' lip, polished a little softer.
     Lip,
     /// The ledge inside an opening.
@@ -139,12 +145,12 @@ pub enum Finish {
     Collar,
     /// The silver centre and the buttons, spun.
     Silver,
-    /// The hub's face, spun steel, and its rolled edge.
+    /// The hub's face, turned, cooler than the silver round it (A8, A9), and rolled edges.
     Steel,
     Rolled,
     /// The blank plate over the hub.
     Almond,
-    /// The porthole's bolted plate, satin: darker than the silver, much lighter than the print.
+    /// The porthole's bolted plate, bead-blasted: darker than the silver, much lighter than the print.
     Blasted,
     /// The gear train.
     Train,
@@ -814,9 +820,10 @@ fn dial(side: f32, out: &mut Vec<Cut>) {
     // The centre: the hand's black shaft hole, which the hub covers, a turned face, a fine step, a
     // turned land and a polished bevel rolled over its edge.
     let mut centre = vec![Rail::soft(0.0, 10.4, 2)];
-    centre.extend(face_to([HUB - 7.0, 10.4], [STEP - 0.6, 10.4], TURNED, 2));
+    centre.extend(face_to([HUB - 7.0, 10.4], [STEP - 0.6, 10.4], TURNED_SILVER, 2));
     centre.extend([Rail::soft(STEP - 0.6, 9.2, 2), Rail::soft(STEP + 0.6, 9.2, 2)]);
-    centre.extend(marks([STEP + 0.6, 10.9], [CENTRE - 6.4, 10.9], TURNED[0], TURNED[1], 0));
+    let [pitch, steep] = TURNED_SILVER;
+    centre.extend(marks([STEP + 0.6, 10.9], [CENTRE - 6.4, 10.9], pitch, steep, 0));
     let centre = faceted(turned(&centre, bore, FACE_RAYS));
     add("centre", at, centre, [Silver, Wall, Wall]);
     let mut bevel: Vec<Rail> = (0..=8)
@@ -1012,7 +1019,7 @@ pub fn binnacle(relief: &dyn Fn(f32, f32) -> f32) -> Vec<Cut> {
             opening(&sight, SCREEN_LIP, |_| 1.0),
             [Polished, Wall, Ledge],
         ),
-        Cut::plain("crossbar", o, crossbar(), Polished),
+        Cut::plain("crossbar", o, crossbar(), Rod),
     ];
     let lip = opening(&glass, WINDOW_LIP, |s| {
         lip_share(s.at, [-s.inward[0], -s.inward[1]], WINDOW_LIP)
@@ -1209,7 +1216,13 @@ pub fn needle() -> Vec<Cut> {
 #[must_use]
 pub fn hub() -> Vec<Cut> {
     let mut face = vec![Rail::soft(0.0, 5.6, 0)];
-    face.extend(marks([0.4, 5.6], [HUB - 3.0, 5.3], TURNED[0], TURNED[1], 0));
+    face.extend(marks(
+        [0.4, 5.6],
+        [HUB - 3.0, 5.3],
+        TURNED_SILVER[0],
+        TURNED_SILVER[1],
+        0,
+    ));
     let edge = [
         Rail::soft(HUB - 3.1, 5.3, 0),
         Rail::soft(HUB - 2.3, 5.0, 0),

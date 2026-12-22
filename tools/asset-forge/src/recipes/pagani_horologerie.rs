@@ -125,10 +125,12 @@ impl Grade {
 fn material(f: Finish) -> Mat {
     const ALU: [f32; 3] = [0.84, 0.88, 0.95];
     const SILVER: [f32; 3] = [0.88, 0.89, 0.91];
+    const NICKEL: [f32; 3] = [0.63, 0.645, 0.67];
     match f {
         Finish::Milled => mat::brushed(ALU).rough(0.30).set("aniso", 0.0),
         Finish::Polished => mat::polished(metal::ALUMINIUM).rough(0.15),
         Finish::Lip => mat::polished(metal::ALUMINIUM).rough(0.24),
+        Finish::Rod => mat::polished(metal::ALUMINIUM).rough(0.30),
         Finish::Ledge => mat::brushed([0.16, 0.165, 0.18]).rough(0.34).set("aniso", 0.0),
         Finish::Wall => mat::matte([0.012, 0.012, 0.014]),
         // No shading at all: a black with a coat mirrors the studio and reads grey.
@@ -139,10 +141,10 @@ fn material(f: Finish) -> Mat {
         Finish::Bevel => mat::polished([0.10, 0.10, 0.11]).rough(0.36),
         Finish::Collar => mat::polished([0.29, 0.30, 0.32]).rough(0.34),
         Finish::Silver => mat::polished(SILVER).rough(0.24),
-        Finish::Almond => mat::polished(SILVER).rough(0.26),
-        Finish::Steel => mat::polished(metal::STEEL).rough(0.22),
-        Finish::Rolled => mat::polished(metal::STEEL).rough(0.30),
-        Finish::Blasted => mat::polished([0.40, 0.405, 0.425]).rough(0.36),
+        Finish::Almond => mat::brushed(SILVER).rough(0.26).set("aniso", 0.0),
+        Finish::Steel => mat::polished(NICKEL).rough(0.22),
+        Finish::Rolled => mat::polished(NICKEL).rough(0.30),
+        Finish::Blasted => mat::machined_alu().color([0.40, 0.405, 0.425]).rough(0.36),
         Finish::Train => mat::spun([0.42, 0.43, 0.45]).rough(0.27),
         Finish::Gilt => mat::polished([0.72, 0.50, 0.18]).rough(0.24),
         Finish::Carbon => mat::polished([0.075, 0.076, 0.082]).rough(0.30),
@@ -471,14 +473,24 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         prompt = MILLING.prompt.split_whitespace().collect::<Vec<_>>().join(" "),
         file = file_name(&macro_png),
     )];
-    // 2. Blender: the plate, then the sprites.
+    // 2. Blender: the plate, then the sprites. `--only plate` renders that one part and keeps it in the
+    // scratch folder, where the next full build finds it: two short turns on the card for one long one.
+    let only = ctx.only.clone();
     for job in jobs(&height) {
+        if only.as_deref().is_some_and(|o| !job.file.starts_with(o)) {
+            continue;
+        }
         println!("  blender {} ({} parts)", job.file, job.scene.parts.len());
         let out = job.scene.render(&ctx.paths, &scratch.join(job.file))?;
-        keep(ctx, &job, &out, &mut rows)?;
+        if only.is_none() {
+            keep(ctx, &job, &out, &mut rows)?;
+        }
+    }
+    if only.is_some() {
+        return Ok(());
     }
     let mut md = String::from(
-        "# PaganiHorologerie assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters pagani_horologerie build --set pagani_horologerie` (recipe `tools/asset-forge/src/recipes/pagani_horologerie.rs`, from board v4.2). The plate covers the cockpit envelope at 1:1 (1440x560 from (-720, -320), local 4K px); each sprite is a square frame with the pivot at its centre, the turning ones at 2x. The plate's, the hub's and the bearing's `_k0` is the rest key and `_k1` and `_k2` are the G-swing keys; the needle's `_k0` to `_k7` are the light from eight sides, 45 degrees apart from -135. The cluster draws its procedural hardware when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# PaganiHorologerie assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters pagani_horologerie build --set pagani_horologerie` (recipe `tools/asset-forge/src/recipes/pagani_horologerie.rs`, from board v4.3). The plate covers the cockpit envelope at 1:1 (1440x560 from (-720, -320), local 4K px); each sprite is a square frame with the pivot at its centre, the turning ones at 2x. The plate's, the hub's and the bearing's `_k0` is the rest key and `_k1` and `_k2` are the G-swing keys; the needle's `_k0` to `_k7` are the light from eight sides, 45 degrees apart from -135. The cluster draws its procedural hardware when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     for r in rows {
         let _ = writeln!(md, "{r}");
