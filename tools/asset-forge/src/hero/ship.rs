@@ -56,6 +56,14 @@ impl<'a> Ship<'a> {
         self
     }
 
+    /// Finished as the film is, for a part rendered under [`super::rig::Rig::film`]: the highlights roll
+    /// off from [`FILM_KNEE`], well under the lip of a rim, so the lip keeps its shape under the cap.
+    #[must_use]
+    pub fn film(mut self) -> Self {
+        self.roll_off = Some(FILM_KNEE);
+        self
+    }
+
     /// Names the files `<stem>_0.png` instead of `<stem>_k0.png`.
     #[must_use]
     pub fn plain_names(mut self) -> Self {
@@ -68,12 +76,25 @@ impl<'a> Ship<'a> {
     }
 }
 
+/// The film's roll-off: from 0.12 towards 0.34, just under the cap (0.35 once dithered). At -4.5 stops the
+/// body of real metal lies far below the knee, so only the glints are touched.
+pub const FILM_KNEE: (f32, f32) = (0.12, 0.34);
+
+/// A master rendered at twice its size on the screen under [`super::rig::Rig::film`], brought to its
+/// runtime picture in one call: box-filtered to 1:1 in linear light, its glints rolled off as
+/// [`FILM_KNEE`] says, dithered. For a recipe that puts layers together itself; [`ship`] with
+/// [`Ship::film`] does the same and also checks, stores and lists the files.
+#[must_use]
+pub fn film(master: &Img, seed: u32) -> Img {
+    finish(&master.to_channels(4), 2, Some(FILM_KNEE), seed)
+}
+
 /// The roll-off each level starts from. A lower knee flattens the crest (RattrapanteSector v1.4,
 /// knee 0.10 under a ceiling of 0.20); a cap at the limit itself would pass it once dithered.
 pub(super) fn roll_off(level: Level) -> Option<(f32, f32)> {
     match level {
         Level::Normal => Some((0.20, 0.34)),
-        Level::Recreation => Some((0.55, 0.74)),
+        Level::Print => Some((0.55, 0.74)),
         Level::Live => None,
     }
 }
@@ -92,6 +113,9 @@ pub fn ship(ctx: &Ctx, scene: &Scene, out: &Rendered, s: &Ship) -> Result<Vec<St
         println!("  {}: {report}", s.file(i));
         for note in report.notes() {
             println!("    look: {note}");
+        }
+        for line in rims(scene, &im) {
+            println!("    {line}");
         }
         keys.push((im, report));
     }
@@ -137,6 +161,19 @@ pub fn ship(ctx: &Ctx, scene: &Scene, out: &Rendered, s: &Ship) -> Result<Vec<St
         rows.push(row(scene, s, i, factor, &made, report, azimuths.get(i).copied()));
     }
     Ok(rows)
+}
+
+/// One line for each round rim of `scene`, measured on `im`, its picture at 1:1.
+pub(super) fn rims(scene: &Scene, im: &Img) -> Vec<String> {
+    let (x0, y0) = (scene.frame.x, scene.frame.y);
+    let seen = scene.parts.iter().filter(|p| p.seen == super::part::Seen::Yes);
+    seen.flat_map(|p| p.lips.iter().map(move |l| (p, l)))
+        .filter(|(_, l)| l.r[0] >= 12.0)
+        .filter_map(|(p, l)| {
+            let times = gate::rim(im, [l.at[0] - x0, l.at[1] - y0], l.r)?;
+            Some(gate::rim_line(&format!("{} r {:.0}", p.name, l.r[0]), times))
+        })
+        .collect()
 }
 
 /// One Markdown row: file, kind, size and bytes (`made`), generator, licence, used for.
@@ -239,12 +276,14 @@ mod tests {
     use crate::hero::frame::Frame;
     use std::path::PathBuf;
 
-    /// A 2x master of a turned bar, 480x400: a dark body with a bright, narrow crest.
+    /// A 2x master of a turned bar, 480x400: a dark body with a bright, narrow crest, in a light that dies
+    /// away to a half along it.
     fn master(peak: f32) -> Img {
         Img::from_fn(480, 400, 4, |x, y| {
             let d = (y as f32 - 200.0) / 4.0;
             let grain = 1.0 + 0.1 * (img::hash_unit(x as u32, y as u32, 0, 9) - 0.5);
-            let v = img::srgb_encode((0.012 + peak * (-0.5 * d * d).exp()) * grain);
+            let along = 1.0 - 0.5 * x as f32 / 480.0;
+            let v = img::srgb_encode((0.012 + peak * (-0.5 * d * d).exp()) * grain * along);
             [v, v, v, if x < 440 { 1.0 } else { 0.0 }]
         })
     }
@@ -341,8 +380,23 @@ mod tests {
     }
 
     #[test]
+    fn the_films_finish_keeps_the_body_and_brings_the_glints_under_the_cap() {
+        let lit = |x: usize| if x < 20 { 0.05 } else { 0.9 };
+        let master = Img::from_fn(40, 40, 4, |x, _| {
+            let v = img::srgb_encode(lit(x));
+            [v, v, v, 1.0]
+        });
+        let im = film(&master, 1);
+        assert_eq!((im.w, im.h), (20, 20));
+        let at = |x: usize| img::luma(im.get(x, 9, 0), im.get(x, 9, 1), im.get(x, 9, 2));
+        assert!((at(3) - 0.05).abs() < 0.003, "{}", at(3));
+        assert!((0.32..0.35).contains(&at(15)), "{}", at(15));
+        assert_eq!(Ship::new("d", "s", "w").film().roll_off, Some(FILM_KNEE));
+    }
+
+    #[test]
     fn each_level_starts_from_a_roll_off_that_stays_under_its_limit() {
-        for level in [Level::Normal, Level::Recreation] {
+        for level in [Level::Normal, Level::Print] {
             let (knee, cap) = Ship::new("d", "s", "w").level(level).roll_off.unwrap();
             assert!(knee < cap && cap < level.max().unwrap());
         }
