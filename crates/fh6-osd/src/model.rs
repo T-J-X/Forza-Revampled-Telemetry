@@ -1809,8 +1809,10 @@ mod tests {
         let (mut cfg, edit) = (AppConfig::default(), EditState::default());
         let box_of = ["Blocker strength", "Blocker width", "Blocker height"];
         let place = ["Blocker left / right", "Blocker up / down"];
-        for cover in ScrimStyle::ALL {
+        let strengths = [100, 95];
+        for (cover, strength) in ScrimStyle::ALL.into_iter().flat_map(|c| strengths.map(|s| (c, s))) {
             cfg.oem_dash_style = cover;
+            cfg.oem_dash_opaque_pct = strength;
             let mut want = vec!["Cluster height", "Cluster scale", "Blocker style"];
             match cover {
                 ScrimStyle::Off => {}
@@ -1824,10 +1826,14 @@ mod tests {
                     want.push("Fit factory dash");
                     want.extend(box_of);
                     want.extend(place);
-                    want.extend(["Plate margin", "Shadow behind cluster"]);
+                    want.push("Plate margin");
+                    // At full strength the dash stands on the plate, which needs no shadow.
+                    if strength < 100 {
+                        want.push("Shadow behind cluster");
+                    }
                 }
             }
-            assert_eq!(labels("Fit", &cfg, &edit), want, "{cover:?}");
+            assert_eq!(labels("Fit", &cfg, &edit), want, "{cover:?} at {strength}%");
         }
         assert_eq!(section(RowId::BlockerStyle), Some("Factory dash blocker"));
         // The tab starts with the row itself, as on the board: its label says "Cluster" already.
@@ -1835,6 +1841,37 @@ mod tests {
         // The rows change with the cover, at once.
         let (mut edit, mut fit) = (edit, EveryRowFit);
         assert!(adjust(RowId::BlockerStyle, 1, 1, &mut cfg, &mut edit, &mut fit).rows);
+    }
+
+    #[test]
+    fn the_shadow_slider_shows_where_the_overlay_draws_a_shadow() {
+        use fh6_kit::{scrim, Layout};
+        let (edit, tokens) = (EditState::default(), fh6_kit::Tokens::default());
+        for cover in ScrimStyle::ALL {
+            for strength in [100, 99, 50] {
+                let cfg = AppConfig {
+                    oem_dash_style: cover,
+                    oem_dash_opaque_pct: strength,
+                    ..AppConfig::default()
+                };
+                let theme = theme_for_view(&cfg, View::Cockpit);
+                let own = Layout::from_config(&cfg, &tokens, View::Cockpit, (3840, 2160));
+                let placed = fh6_clusters::binnacle::place(theme, &cfg, own);
+                let fit = placed.scrim(fh6_core::ScrimFit::from_config(&cfg, View::Cockpit.fit_view()));
+                let shadow = scrim::void_pool(&fit, &placed.layout, placed.void_cap(theme));
+                let row = labels("Fit", &cfg, &edit).contains(&"Shadow behind cluster");
+                assert_eq!(row, shadow.is_some(), "{cover:?} at {strength}%");
+            }
+        }
+    }
+
+    #[test]
+    fn fit_factory_dash_is_offered_only_where_its_result_is_used() {
+        // It writes the car's profile, and with the profiles off the overlay uses none.
+        let (mut cfg, edit) = (AppConfig::default(), EditState::default());
+        assert!(labels("Fit", &cfg, &edit).contains(&"Fit factory dash"));
+        cfg.per_car_profile_enabled = false;
+        assert!(!labels("Fit", &cfg, &edit).contains(&"Fit factory dash"));
     }
 
     #[test]

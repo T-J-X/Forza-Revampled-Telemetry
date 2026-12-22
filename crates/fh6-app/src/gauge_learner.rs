@@ -116,7 +116,7 @@ impl GaugeLearner {
         let Some(at) = *armed else { return };
         if at.elapsed() > ARMED_LIMIT {
             *armed = None;
-            self.set(LearnStatus::Failed(LearnFailure::NoCockpit));
+            self.finish(input.car_ordinal, LearnStatus::Failed(LearnFailure::NoCockpit));
             return;
         }
         let ready = input.osd_closed && input.cockpit && input.race_on && input.foreground && input.car_ordinal > 0;
@@ -140,7 +140,7 @@ impl GaugeLearner {
         if let Err(error) = spawned {
             tracing::warn!(%error, "the gauge calibration thread did not start");
             self.shared.busy.store(false, Ordering::Release);
-            self.set(LearnStatus::Failed(LearnFailure::NoPicture));
+            self.finish(input.car_ordinal, LearnStatus::Failed(LearnFailure::NoPicture));
         }
     }
 
@@ -148,6 +148,11 @@ impl GaugeLearner {
         if let Ok(mut status) = self.shared.status.lock() {
             *status = s;
         }
+    }
+
+    /// Sets what a learn came to, for the car it was about.
+    fn finish(&self, _car_ordinal: i32, result: LearnStatus) {
+        self.set(result);
     }
 }
 
@@ -199,7 +204,7 @@ impl Job {
                 LearnStatus::Failed(why)
             }
         };
-        self.learner.set(status);
+        self.learner.finish(self.car_ordinal, status);
         self.learner.shared.busy.store(false, Ordering::Release);
     }
 
@@ -374,27 +379,72 @@ mod tests {
         assert!((linear_luma(188, 188, 188) - 0.5).abs() < 0.01);
     }
 
-    #[test]
-    fn an_armed_learn_waits_for_the_cockpit_and_times_out_quietly() {
-        let learner = GaugeLearner::new(TelemetryReader::new(), "none.exe".into(), PathBuf::from("unused.json"));
-        assert_eq!(learner.status(), LearnStatus::Idle);
-        learner.arm();
-        assert_eq!(learner.status(), LearnStatus::Armed);
-        let input = TickInput {
-            osd_closed: false,
-            cockpit: true,
-            race_on: true,
-            foreground: true,
-            car_ordinal: 3781,
-            target: (3840, 2160),
-        };
+    /// The menu is open over the game, which stands in the cockpit view.
+    const IN_THE_MENU: TickInput = TickInput {
+        osd_closed: false,
+        cockpit: true,
+        race_on: true,
+        foreground: true,
+        car_ordinal: 3781,
+        target: (3840, 2160),
+    };
+
+    fn learner() -> GaugeLearner {
+        GaugeLearner::new(TelemetryReader::new(), "none.exe".into(), PathBuf::from("unused.json"))
+    }
+
+    /// The state the row shows after a frame with `input`.
+    fn tick(learner: &GaugeLearner, input: TickInput) -> LearnStatus {
         learner.tick(input, &AppConfig::default(), &CarDatabase::default());
-        assert_eq!(learner.status(), LearnStatus::Armed, "not while the OSD is open");
-        // Two minutes without the cockpit view: the row asks for it.
+        learner.status()
+    }
+
+    fn let_the_wait_run_out(learner: &GaugeLearner) {
         let asked = Instant::now().checked_sub(ARMED_LIMIT + Duration::from_secs(1));
         *learner.shared.armed_at.lock().expect("the lock") = asked;
-        learner.tick(input, &AppConfig::default(), &CarDatabase::default());
-        assert_eq!(learner.status(), LearnStatus::Failed(LearnFailure::NoCockpit));
+    }
+
+    #[test]
+    fn an_armed_learn_waits_for_the_cockpit_view_from_when_the_menu_closes() {
+        let learner = learner();
+        assert_eq!(learner.status(), LearnStatus::Idle);
+        learner.arm();
+        assert_eq!(tick(&learner, IN_THE_MENU), LearnStatus::Armed);
+        // Two minutes on the sliders below the row: the driver is in the cockpit view all along.
+        let_the_wait_run_out(&learner);
+        assert_eq!(
+            tick(&learner, IN_THE_MENU),
+            LearnStatus::Armed,
+            "the menu is still open"
+        );
+        // The menu closes in another view. Two minutes there, and the row asks for the cockpit.
+        let hood = TickInput {
+            osd_closed: true,
+            cockpit: false,
+            ..IN_THE_MENU
+        };
+        assert_eq!(tick(&learner, hood), LearnStatus::Armed, "the wait has only begun");
+        let_the_wait_run_out(&learner);
+        assert_eq!(tick(&learner, hood), LearnStatus::Failed(LearnFailure::NoCockpit));
+    }
+
+    #[test]
+    fn a_result_shows_in_its_own_car_alone() {
+        // "The plate now fits this car's own dash" is not true of the next car.
+        let learner = learner();
+        let next = TickInput {
+            car_ordinal: 3667,
+            ..IN_THE_MENU
+        };
+        for result in [LearnStatus::Saved, LearnStatus::Failed(LearnFailure::NoRoundDial)] {
+            learner.finish(IN_THE_MENU.car_ordinal, result);
+            assert_eq!(tick(&learner, IN_THE_MENU), result);
+            assert_eq!(tick(&learner, next), LearnStatus::Idle, "nothing ran in this car");
+            assert_eq!(tick(&learner, IN_THE_MENU), result, "back in the first car");
+        }
+        // One that is asked for runs in whichever car is driven when the menu closes.
+        learner.arm();
+        assert_eq!(tick(&learner, next), LearnStatus::Armed);
     }
 
     #[test]

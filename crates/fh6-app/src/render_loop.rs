@@ -319,6 +319,11 @@ fn live_dyno(
     synthetic.then(|| dyno_frame(dyno, dt, last_raced_car))
 }
 
+/// The revs the dash uses for its car: `saved` (the car's profile and what was learned of it).
+fn dash_revs(_menu: Option<&OsdHost>, saved: CarRevs) -> CarRevs {
+    saved
+}
+
 /// `layout` moved by the OLED orbit `offset` (whole target pixels). A move that would push the
 /// cluster's envelope out of the layout's safe zone is cut back, so the clamp of
 /// [`Layout::from_config`] still holds.
@@ -1290,13 +1295,16 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         // allocation.
         let car_revs = match (synthetic && osd_open).then(|| osd.host.car_revs()).flatten() {
             Some(revs) => revs,
-            None => CarRevs::resolve(
-                base_cfg
-                    .per_car_profile_enabled
-                    .then(|| profiles_now.get(data.car_ordinal))
-                    .flatten(),
-                &frame.learned,
-                data.car_ordinal,
+            None => dash_revs(
+                osd_open.then_some(&osd.host),
+                CarRevs::resolve(
+                    base_cfg
+                        .per_car_profile_enabled
+                        .then(|| profiles_now.get(data.car_ordinal))
+                        .flatten(),
+                    &frame.learned,
+                    data.car_ordinal,
+                ),
             ),
         };
         let vis = visibility.update(
@@ -1586,6 +1594,34 @@ fn refresh_stat_lines(lp: &mut Loop) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn with_the_menu_open_the_dash_uses_the_revs_its_rows_show() {
+        // Also while the game goes on behind the menu (`OsdAutoPauseGame` off): a car forgotten
+        // there would keep its learned redline on the dash until the menu closed.
+        struct Rows(CarRevs);
+        impl fh6_osd::RevsBackend for Rows {
+            fn view(&self) -> fh6_osd::RevsView {
+                fh6_osd::RevsView::Hidden
+            }
+            fn apply(&mut self, _edit: fh6_osd::RevsEdit) {}
+            fn car_revs(&self) -> Option<CarRevs> {
+                Some(self.0)
+            }
+        }
+        let forgotten = CarRevs {
+            car_ordinal: 3667,
+            ..CarRevs::default()
+        };
+        let mut saved = forgotten;
+        saved.learned.car_ordinal = 3667;
+        saved.learned.cut_rpm = 8900.0;
+        let mut host = OsdHost::new(&Tokens::default(), Box::new(fh6_osd::ConfigOnlyFit));
+        assert_eq!(dash_revs(Some(&host), saved), saved, "a menu without such rows");
+        host.set_revs(Box::new(Rows(forgotten)));
+        assert_eq!(dash_revs(Some(&host), saved), forgotten);
+        assert_eq!(dash_revs(None, saved), saved, "the menu is closed");
+    }
 
     #[test]
     fn theme_follows_the_view() {

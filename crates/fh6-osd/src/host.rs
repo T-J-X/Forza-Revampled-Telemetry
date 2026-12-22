@@ -332,6 +332,21 @@ impl OsdHost {
         true
     }
 
+    /// Builds one of the dashes the Cluster card shows when the menu opens on `view`. True while one
+    /// was missing.
+    #[allow(clippy::too_many_arguments, reason = "`prepare`'s arguments and the view")]
+    pub fn warm(
+        &mut self,
+        _kit: &mut Kit,
+        _device: &wgpu::Device,
+        _queue: &wgpu::Queue,
+        _assets: Option<&Path>,
+        _cfg: &AppConfig,
+        _view: View,
+    ) -> bool {
+        false
+    }
+
     /// Advances motion and the thumbnail clusters with the frame the live cluster got.
     pub fn update(&mut self, input: &FrameInput<'_>, kit: &Kit, frame: Frame, cfg: &AppConfig) {
         self.live_rpm = input.telemetry.current_engine_rpm;
@@ -1073,6 +1088,63 @@ mod gates {
             assert!((tint - colour).abs() < 0.01, "{row:?}: {tint} of the shift colour");
             assert!(light > 0.95, "{row:?}: lit by the revs: {light}");
         }
+    }
+
+    #[test]
+    fn the_menu_stands_before_it_builds_the_dashes_of_its_card() {
+        // It opens on the Cluster card. A dash seen for the first time takes 0.2 to 1.2 s to load,
+        // and a menu that stops half faded in looks like one that did not open.
+        let mut nk = NoopKit::new();
+        let cfg = AppConfig::default();
+        let mut host = OsdHost::new(&nk.tokens, Box::new(ConfigOnlyFit));
+        host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
+        let palette = Palette::family(&nk.tokens, "liquidGlass");
+        let logo = Logo::default();
+        let fonts = nk.kit.font_choice(None);
+        let data = LiveDynoGenerator::new().tick(DT);
+        let signals = SignalSmoother::new().update(&data, &cfg, &nk.tokens, DT);
+        let input = FrameInput {
+            telemetry: &data,
+            signals: &signals,
+            dt: DT,
+            t: 0.0,
+            config: &cfg,
+            palette: &palette,
+            tokens: &nk.tokens,
+            fonts,
+            logo: &logo,
+            view: View::Cockpit,
+            limiter_style: cfg.limiter_style,
+            reduced_flash: cfg.limiter_style.reduced_flash(),
+        };
+        let mut open_at_each = Vec::new();
+        for _ in 0..30 {
+            let had = host.thumbs.len();
+            host.prepare(&mut nk.kit, &nk.device, &nk.queue, None, &cfg);
+            if host.thumbs.len() > had {
+                open_at_each.push(host.anim.open.progress());
+            }
+            host.update(&input, &nk.kit, Frame::new(TARGET), &cfg);
+        }
+        assert_eq!(open_at_each, [1.0; THUMBS]);
+    }
+
+    #[test]
+    fn a_menu_finds_the_dashes_that_were_built_while_it_was_closed() {
+        let mut nk = NoopKit::new();
+        let cfg = AppConfig::default();
+        let mut host = OsdHost::new(&nk.tokens, Box::new(ConfigOnlyFit));
+        // One at a time: the dash itself may have to come up in between.
+        let mut calls = 0;
+        while host.warm(&mut nk.kit, &nk.device, &nk.queue, None, &cfg, View::Cockpit) {
+            calls += 1;
+            assert_eq!(host.thumbs.len(), calls);
+        }
+        assert_eq!(calls, THUMBS);
+        host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
+        while host.prepare(&mut nk.kit, &nk.device, &nk.queue, None, &cfg) {}
+        assert!(host.order.iter().all(Option::is_some), "the card shows them");
+        assert_eq!(host.thumbs.len(), THUMBS, "none was missing");
     }
 
     #[test]
