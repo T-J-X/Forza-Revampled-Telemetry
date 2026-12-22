@@ -16,8 +16,9 @@ use fh6_kit::color::srgb_to_linear;
 use fh6_kit::logo::CarLogo;
 use fh6_kit::scrim::{self, KeySwing, PlateLook, Seat, Wash};
 use fh6_kit::{
-    vec2, Affine, Align, BlendMode, Cluster, Color, Family, FontId, FrameInput, FrameStats as KitFrameStats, ImageId,
-    Kit, Layout, Logo, Painter, Palette, Pools, Rect, Shape, SignalSmoother, StackStr, TextStyle, VAlign, View,
+    vec2, wgpu, Affine, Align, Awaited, BlendMode, Cluster, Color, Family, FontChoice, FontId, FrameInput,
+    FrameStats as KitFrameStats, Kit, Layout, Logo, Painter, Palette, Pools, Rect, Shape, SignalSmoother, Signals,
+    StackStr, TextStyle, Tokens, VAlign, View,
 };
 use fh6_osd::nav::NavInput;
 use fh6_osd::{
@@ -27,6 +28,7 @@ use fh6_osd::{
 use fh6_win::{ForegroundReader, OverlayHandle};
 use std::fmt::Write as _;
 use std::io;
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::thread::{self, JoinHandle, Thread};
@@ -37,13 +39,14 @@ const REF_H: f32 = 2160.0;
 /// Wait between checks while hidden (packets and focus changes wake the thread sooner).
 const IDLE_WAIT: Duration = Duration::from_millis(50);
 /// What a frame spends on taking in pictures and letters that were loaded beside it, in
-/// milliseconds ([`Kit::arrive`]): with the menu open or nothing on the screen, where a dash is
+/// milliseconds ([`Kit::arrive`]): with the menu open or no dash on the screen, where one is
 /// waited for, and on the road (AGENTS.md rule 7: under 1 ms of CPU for all of it).
 const ARRIVE_WAITING_MS: f64 = 2.0;
 const ARRIVE_DRIVING_MS: f64 = 0.3;
-/// Longest wait for a dash to be complete. After it the dash shows as it is and the rest comes in
-/// later: a disk that hangs must not keep what the driver chose off the screen.
-const LONGEST_WAIT: Duration = Duration::from_secs(2);
+/// The longest that a dash waits without anything coming in, in seconds. After it the dash shows as
+/// it is and the rest comes in later: a disk that hangs must not keep what the driver chose off
+/// the screen, and one that is only slow must not bring it on with holes.
+const LONGEST_WAIT: f32 = 4.0;
 /// Fallback refresh interval when DWM timing is unavailable.
 const FALLBACK_REFRESH: Duration = Duration::from_micros(16_667);
 /// Benchmarks discard this much warm-up.
@@ -481,13 +484,42 @@ struct Active {
     /// dash declares no lane (every dash today).
     charm: Pendant,
     born: Instant,
-    /// Its pictures that are still on their way ([`Kit::load_in_background`]).
-    awaited: Vec<ImageId>,
-    /// It has every picture and letter it shows (or has waited [`LONGEST_WAIT`] for them).
-    complete: bool,
+    /// What is on its way for it ([`Kit::awaiting`]).
+    awaited: Awaited,
+    /// For how many seconds nothing has come in while it waited.
+    waited: f32,
 }
 
 impl Active {
+    /// Builds `theme` for `view`. What it shows for the first time comes in beside the frames
+    /// ([`Kit::load_in_background`]).
+    fn build(
+        (theme, view): (ClusterTheme, View),
+        kit: &mut Kit,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        assets: Option<&Path>,
+    ) -> Self {
+        let entry = fh6_clusters::registry::resolve(theme);
+        let mut charm = Pendant::new(theme);
+        let (cluster, awaited) = kit.awaiting(|kit| {
+            let mut setup = kit.setup(device, queue, assets);
+            charm.load_sprites(&mut setup);
+            (entry.make)(&mut setup)
+        });
+        tracing::info!(%theme, cluster = entry.name, ?view, "cluster selected");
+        Self {
+            theme,
+            view,
+            family: entry.family,
+            cluster,
+            charm,
+            born: Instant::now(),
+            awaited,
+            waited: 0.0,
+        }
+    }
+
     /// Moves this dash to `theme` in `view` if it can go on as it is: the same dash, in the same
     /// view or one that keeps its build over a camera change
     /// ([`Cluster::keeps_over_view_change`]). `false` means it has to be built again.
@@ -504,62 +536,108 @@ impl Active {
         self.charm.update(input);
     }
 
-    /// Looks whether the dash has what it shows in `layout`, and asks for the letters it lacks.
-    /// Call it after [`Active::update`] and before `begin_frame`.
-    fn rehearse(&mut self, kit: &mut Kit, layout: &Layout, logo: &Logo) {
-        self.awaited.retain(|&picture| !kit.images().is_in(picture));
-        let letters = kit.rehearse(layout, |p| {
+    /// Looks whether the dash can show: it has every picture and letter it draws in `layout`, or
+    /// nothing has come in for [`LONGEST_WAIT`]. Asks for the letters it lacks. `news` says whether
+    /// anything came in for this frame, `dt` is the time since the last one. Call it after
+    /// [`Active::update`] and before `begin_frame`.
+    fn rehearse(&mut self, kit: &mut Kit, layout: &Layout, logo: &Logo, news: bool, dt: f32) -> bool {
+        self.waited = if news { 0.0 } else { self.waited + dt };
+        let ready = kit.rehearse(&mut self.awaited, layout, |p| {
             self.cluster.draw(p, layout);
             self.charm.draw(p, logo);
         });
-        self.complete = (letters && self.awaited.is_empty()) || self.born.elapsed() >= LONGEST_WAIT;
-    }
-
-    /// Waits until the dash has all it shows, the letters of a chosen `font` included: at the
-    /// start and on a new device there is no other dash to stay on the screen meanwhile.
-    fn complete_now(&mut self, gpu: &mut Gpu, layout: &Layout, logo: &Logo, font: Option<FontId>) {
-        let Some(kit) = gpu.kit.as_mut() else { return };
-        let started = Instant::now();
-        loop {
-            let has_font = font.is_none_or(|font| kit.fonts_mut().ensure_preloaded(font));
-            self.rehearse(kit, layout, logo);
-            if (self.complete && has_font) || started.elapsed() >= LONGEST_WAIT {
-                break;
-            }
-            thread::sleep(Duration::from_millis(1));
-            kit.arrive(&gpu.ctx.device, &gpu.ctx.queue, f64::MAX);
-        }
-        let ms = started.elapsed().as_secs_f64() * 1000.0;
-        tracing::info!(theme = %self.theme, complete = self.complete, ms, "first dash ready");
-        self.complete = true;
+        ready || self.waited >= LONGEST_WAIT
     }
 }
 
-/// Turns the `live` dash to `theme` in `view`, and says whether another dash is live now. One that
-/// has to be built for that (`build`) is built beside the frames: it is the one `coming`, and the
-/// live dash goes on until it is complete. Without a live dash it is live at once.
-fn turn_to(
+/// The values of one frame, for the live dash and for the one that is coming.
+struct Now<'a> {
+    data: &'a FH6TelemetryData,
+    signals: &'a Signals,
+    cfg: &'a AppConfig,
+    dt: f32,
+}
+
+impl<'a> Now<'a> {
+    fn input(
+        &self,
+        palette: &'a Palette,
+        tokens: &'a Tokens,
+        fonts: FontChoice,
+        logo: &'a Logo,
+        view: View,
+        t: f32,
+    ) -> FrameInput<'a> {
+        FrameInput {
+            telemetry: self.data,
+            signals: self.signals,
+            dt: self.dt,
+            t,
+            config: self.cfg,
+            palette,
+            tokens,
+            fonts,
+            logo,
+            view,
+            limiter_style: self.cfg.limiter_style,
+            reduced_flash: self.cfg.limiter_style.reduced_flash(),
+        }
+    }
+}
+
+/// Turns the `live` dash to `theme` in `view`, and says whether another dash is live now.
+///
+/// One that has to be built for that is built beside the frames: it is the one `coming`, and it is
+/// live from the frame whose `rehearse` finds that it has all it shows, which can be the one that
+/// builds it. Until then the live dash goes on. A dash of another view goes on only while the menu
+/// is open: with it closed the camera has moved, what the dash stood on is gone, and the frame
+/// shows the dash blocker of the new view alone.
+fn turn_to<K>(
     live: &mut Option<Active>,
     coming: &mut Option<Active>,
     (theme, view): (ClusterTheme, View),
-    build: impl FnOnce() -> Option<Active>,
+    menu_open: bool,
+    kit: &mut K,
+    build: impl FnOnce(&mut K) -> Active,
+    rehearse: impl FnOnce(&mut K, &mut Active) -> bool,
 ) -> bool {
     if live.as_mut().is_some_and(|dash| dash.move_to(theme, view)) {
         *coming = None;
         return false;
     }
-    if !coming.as_mut().is_some_and(|dash| dash.move_to(theme, view)) {
-        *coming = build();
+    if !menu_open && live.as_ref().is_some_and(|dash| dash.view != view) {
+        *live = None;
     }
-    if live.is_some() && !coming.as_ref().is_some_and(|dash| dash.complete) {
+    // The threads find out that a picture cannot be read after the dash was built. Built again it
+    // is told so, and draws what it draws without the picture.
+    let goes_on = |dash: &mut Active| !dash.awaited.has_failed() && dash.move_to(theme, view);
+    if !coming.as_mut().is_some_and(goes_on) {
+        *coming = Some(build(kit));
+    }
+    let shows = |dash: &mut Active| rehearse(kit, dash) && !dash.awaited.has_failed();
+    if !coming.as_mut().is_some_and(shows) {
         return false;
     }
     let Some(dash) = coming.take() else { return false };
+    let ms = dash.born.elapsed().as_secs_f64() * 1000.0;
+    tracing::info!(theme = %dash.theme, view = ?dash.view, ms, "dash live");
     *live = Some(Active {
         born: Instant::now(),
         ..dash
     });
     true
+}
+
+/// The face the dash is drawn in: the `chosen` one once it has its letters, and the one before
+/// (`now`) until then. A face from the pack or the user folder is rasterised at its first use.
+/// Without a live dash there is none to stay in: the one that is coming waits for its letters.
+fn turned_font(kit: &mut Kit, now: Option<FontId>, chosen: Option<FontId>, live: bool) -> Option<FontId> {
+    let has_letters = |font| kit.fonts_mut().ensure_preloaded(font);
+    if now == chosen || !live || chosen.is_none_or(has_letters) {
+        chosen
+    } else {
+        now
+    }
 }
 
 /// The dash and view the menu has named and the live view has not built yet.
@@ -632,6 +710,10 @@ struct Loop {
     /// How many kits this loop has had: one at start-up and one more after each lost device.
     /// What is built for a kit remembers the number it was built at ([`Osd::kit_seen`]).
     kits: u32,
+    /// Whether a picture or letter came in for this frame ([`Kit::arrive`]).
+    news: bool,
+    /// Whether the last hidden step handed some over ([`Loop::hand_over`]).
+    handed_over: bool,
 }
 
 /// The OSD as the render thread runs it: the host, the working config being edited, the
@@ -754,8 +836,9 @@ fn new_kit(ctx: &GpuContext, resources: &KitResources) -> Option<Kit> {
                 frosted = plates.frosted.is_some(),
                 "dash blocker carbon plate"
             );
-            // No frame waits for a dash that is shown for the first time.
-            kit.load_in_background(&ctx.device, &ctx.queue);
+            // No frame waits for a dash that is shown for the first time, and the game's own
+            // threads do not wait for the ones that load it.
+            kit.load_in_background(&ctx.device, &ctx.queue, fh6_win::system::step_back);
             Some(kit)
         }
         Err(err) => {
@@ -820,53 +903,62 @@ impl Loop {
         }
     }
 
-    /// Turns to `theme` in `view` ([`turn_to`]), and returns the dash and view this frame shows.
-    fn show_dash(&mut self, theme: ClusterTheme, view: View) -> (ClusterTheme, View) {
-        let (gpu, assets) = (self.gpu.as_mut(), self.resources.assets.as_deref());
-        let build = || {
-            let gpu = gpu?;
-            let kit = gpu.kit.as_mut()?;
-            let entry = fh6_clusters::registry::resolve(theme);
-            let mut charm = Pendant::new(theme);
-            // What was asked for before this dash is not its own.
-            kit.images_mut().take_awaited();
-            let cluster = {
-                let mut setup = kit.setup(&gpu.ctx.device, &gpu.ctx.queue, assets);
-                charm.load_sprites(&mut setup);
-                (entry.make)(&mut setup)
-            };
-            tracing::info!(%theme, cluster = entry.name, ?view, "cluster selected");
-            Some(Active {
-                theme,
-                view,
-                family: entry.family,
-                cluster,
-                charm,
-                born: Instant::now(),
-                awaited: kit.images_mut().take_awaited(),
-                complete: false,
-            })
+    /// Turns to the `chosen` dash and view ([`turn_to`]), and returns the ones this frame shows:
+    /// the live dash's, or the chosen ones while none is live, so that the dash blocker stands
+    /// before its dash does.
+    fn show_dash(&mut self, chosen: (ClusterTheme, View), menu_open: bool, now: &Now<'_>) -> (ClusterTheme, View) {
+        let Some(gpu) = self.gpu.as_mut() else { return chosen };
+        let Some(kit) = gpu.kit.as_mut() else { return chosen };
+        let (ctx, resources) = (&gpu.ctx, &self.resources);
+        let build = |kit: &mut Kit| Active::build(chosen, kit, &ctx.device, &ctx.queue, resources.assets.as_deref());
+        let rehearse = |kit: &mut Kit, next: &mut Active| {
+            // In its own view and place, though the live dash may still be in another.
+            let (fonts, logo) = (kit.font_choice(self.font_override), self.logo.logo());
+            next.update(&now.input(&self.palette, &resources.tokens, fonts, logo, next.view, 0.0));
+            let own = Layout::from_config(now.cfg, &resources.tokens, next.view, self.size);
+            next.rehearse(kit, &own, logo, self.news, now.dt)
         };
-        if turn_to(&mut self.active, &mut self.coming, (theme, view), build) {
+        if turn_to(
+            &mut self.active,
+            &mut self.coming,
+            chosen,
+            menu_open,
+            kit,
+            build,
+            rehearse,
+        ) {
             self.palette_cache = None;
         }
-        self.active
-            .as_ref()
-            .map_or((theme, view), |live| (live.theme, live.view))
+        self.active.as_ref().map_or(chosen, |live| (live.theme, live.view))
     }
 
     /// One frame's share of the pictures and letters that were loaded beside the frames, for
     /// before `begin_frame`. Returns whether more is on its way.
     fn arrive(&mut self, budget_ms: f64) -> bool {
+        self.news = false;
         let Some(gpu) = self.gpu.as_mut() else { return false };
         let Some(kit) = gpu.kit.as_mut() else { return false };
-        kit.arrive(&gpu.ctx.device, &gpu.ctx.queue, budget_ms);
+        self.news = kit.arrive(&gpu.ctx.device, &gpu.ctx.queue, budget_ms);
         kit.is_loading()
+    }
+
+    /// Hands the card what came in while the overlay is hidden and submits no frame: until a submit
+    /// the driver keeps a copy of each picture in the PC's memory, which the game needs. It gives a
+    /// copy back with the submit after the one that used it, so the step after the last arrival
+    /// makes one too.
+    fn hand_over(&mut self) {
+        if self.news || self.handed_over {
+            if let Some(gpu) = self.gpu.as_ref() {
+                gpu.ctx.queue.submit([]);
+            }
+        }
+        self.handed_over = self.news;
     }
 
     /// Refreshes the palette and logo when the config, car or family changed.
     fn ensure_palette(&mut self, cfg: &Arc<AppConfig>, car_ordinal: i32) {
-        let Some(family) = self.active.as_ref().map(|a| a.family) else {
+        let dash = self.active.as_ref().or(self.coming.as_ref());
+        let Some(family) = dash.map(|dash| dash.family) else {
             return;
         };
         if self
@@ -899,23 +991,11 @@ impl Loop {
         self.palette_cache = Some((Arc::clone(cfg), car_ordinal, family));
     }
 
-    /// Draws in the chosen `ClusterFont` once the face has its letters: one from the pack or the
-    /// user folder is rasterised at its first use, and the face before stays until every digit is
-    /// there. The first dash waits for them itself ([`Active::complete_now`]).
+    /// Draws in the chosen `ClusterFont` once the face has its letters ([`turned_font`]).
     fn turn_font(&mut self) {
-        if self.font_override == self.font_chosen {
-            return;
-        }
         let Some(gpu) = self.gpu.as_mut() else { return };
         let Some(kit) = gpu.kit.as_mut() else { return };
-        let first = self.active.as_ref().is_some_and(|live| !live.complete);
-        if first
-            || self
-                .font_chosen
-                .is_none_or(|font| kit.fonts_mut().ensure_preloaded(font))
-        {
-            self.font_override = self.font_chosen;
-        }
+        self.font_override = turned_font(kit, self.font_override, self.font_chosen, self.active.is_some());
     }
 
     /// Hands the OSD this loop's kit: the font families it offers, and its studio and
@@ -1278,6 +1358,8 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         font_chosen: None,
         font_override: None,
         kits: 0,
+        news: false,
+        handed_over: false,
     };
     lp.adopt(gpu, surface);
     if options.open_osd {
@@ -1307,7 +1389,8 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
     let _watch = watch;
     while !control.stopped() {
         if let Some(limit) = options.bench {
-            if !warmed_up && start.elapsed() >= BENCH_WARMUP {
+            // A dash can take longer than the warm-up to load, and frames without it are no measure.
+            if !warmed_up && start.elapsed() >= BENCH_WARMUP && lp.active.is_some() {
                 warmed_up = true;
                 measured_from = Instant::now();
                 lp.stats.clear();
@@ -1485,6 +1568,7 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
             // is loading comes in meanwhile: decoded pictures take memory the game needs. Then the
             // menu's first small dashes, one after the other.
             let loading = lp.arrive(ARRIVE_WAITING_MS);
+            lp.hand_over();
             let idle = blank_presented && !loading;
             let more = idle && !osd_open && lp.warm_osd(&mut osd.host, &base_cfg, camera_view);
             keep_ticking = !idle || more;
@@ -1523,10 +1607,27 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         // The OSD's live view shows the view being edited, gliding into the live zone.
         let view = if osd_open { osd.host.edit_view() } else { camera_view };
         let chosen = (cfg.theme(view.fit_view()), view);
-        let (theme, view) = lp.named.shown(lp.active.as_mut(), chosen, osd_open);
-        lp.arrive(if osd_open { ARRIVE_WAITING_MS } else { ARRIVE_DRIVING_MS });
-        // Until that dash is complete, the one before it goes on.
-        let (theme, view) = lp.show_dash(theme, view);
+        let chosen = lp.named.shown(lp.active.as_mut(), chosen, osd_open);
+        let waited_for = osd_open || lp.active.is_none();
+        lp.arrive(if waited_for {
+            ARRIVE_WAITING_MS
+        } else {
+            ARRIVE_DRIVING_MS
+        });
+        let update_dt = (build_start - lp.last_update).as_secs_f32().min(MAX_DT);
+        lp.last_update = build_start;
+        let mut signals = lp
+            .smoother
+            .update_with_revs(data, &cfg, &lp.resources.tokens, &car_revs, update_dt);
+        // The trip of the last real packet: under the OSD's dyno the live view keeps its figures.
+        signals.trip = frame.trip;
+        let now = Now {
+            data,
+            signals: &signals,
+            cfg: &cfg,
+            dt: update_dt,
+        };
+        let (theme, view) = lp.show_dash(chosen, osd_open, &now);
         // With a fit for the car, the cockpit's dash is set into that car's own binnacle.
         let own_layout = Layout::from_config(&cfg, &lp.resources.tokens, view, lp.size);
         let placed = fh6_clusters::binnacle::place(theme, &cfg, own_layout);
@@ -1542,54 +1643,24 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         lp.turn_font();
         lp.poll_logos();
         lp.update_refraction(&cfg, &layout, &game_process);
-        let update_dt = (build_start - lp.last_update).as_secs_f32().min(MAX_DT);
-        lp.last_update = build_start;
-        let mut signals = lp
-            .smoother
-            .update_with_revs(data, &cfg, &lp.resources.tokens, &car_revs, update_dt);
-        // The trip of the last real packet: under the OSD's dyno the live view keeps its figures.
-        signals.trip = frame.trip;
-        let font_override = lp.font_override;
-        let fonts = lp
-            .gpu
-            .as_ref()
-            .and_then(|g| g.kit.as_ref())
-            .map(|k| k.font_choice(font_override));
-        if let (Some(active), Some(fonts)) = (lp.active.as_mut(), fonts) {
-            let input_frame = FrameInput {
-                telemetry: data,
-                signals: &signals,
-                dt: update_dt,
-                t: (build_start - active.born).as_secs_f32(),
-                config: &cfg,
-                palette: &lp.palette,
-                tokens: &lp.resources.tokens,
-                fonts,
-                logo: lp.logo.logo(),
+        if let Some(kit) = lp.gpu.as_mut().and_then(|gpu| gpu.kit.as_mut()) {
+            let live_for = lp
+                .active
+                .as_ref()
+                .map_or(Duration::ZERO, |live| build_start - live.born);
+            let input_frame = now.input(
+                &lp.palette,
+                &lp.resources.tokens,
+                kit.font_choice(lp.font_override),
+                lp.logo.logo(),
                 view,
-                limiter_style: cfg.limiter_style,
-                reduced_flash: cfg.limiter_style.reduced_flash(),
-            };
-            active.update(&input_frame);
-            if let Some(gpu) = lp.gpu.as_mut() {
-                if !active.complete {
-                    active.complete_now(gpu, &layout, lp.logo.logo(), font_override);
-                }
-                if let Some(kit) = gpu.kit.as_mut() {
-                    if let Some(next) = lp.coming.as_mut() {
-                        // In its own view and place, though the live dash is still in another.
-                        next.update(&FrameInput {
-                            view: next.view,
-                            t: 0.0,
-                            ..input_frame
-                        });
-                        let own = Layout::from_config(&cfg, &lp.resources.tokens, next.view, lp.size);
-                        next.rehearse(kit, &own, lp.logo.logo());
-                    }
-                    if osd_open {
-                        osd.host.update(&input_frame, kit, osd_frame, &rows_cfg);
-                    }
-                }
+                live_for.as_secs_f32(),
+            );
+            if let Some(active) = lp.active.as_mut() {
+                active.update(&input_frame);
+            }
+            if osd_open {
+                osd.host.update(&input_frame, kit, osd_frame, &rows_cfg);
             }
         }
         // Cockpit: scrim + wash under the cluster. Hood and chase: scrim 0 (`ScrimFit` gives 0).
@@ -1828,9 +1899,45 @@ mod tests {
             cluster: Box::new(Blank { serves_every_view }),
             charm: Pendant::new(theme),
             born: Instant::now(),
-            awaited: Vec::new(),
-            complete: false,
+            awaited: Awaited::default(),
+            waited: 0.0,
         }
+    }
+
+    /// Waits for wgpu's no-op device, which answers at once.
+    fn block_on<F: std::future::Future>(future: F) -> F::Output {
+        let mut future = std::pin::pin!(future);
+        let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+        loop {
+            if let std::task::Poll::Ready(value) = future.as_mut().poll(&mut cx) {
+                return value;
+            }
+        }
+    }
+
+    fn repo_root() -> std::path::PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    /// A kit on the no-op device that loads beside the frames, with the repository's faces.
+    fn background_kit() -> (wgpu::Device, wgpu::Queue, Kit) {
+        let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
+        desc.backends = wgpu::Backends::NOOP;
+        desc.backend_options.noop.enable = true;
+        let instance = wgpu::Instance::new(desc);
+        let adapter = block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default())).unwrap();
+        let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())).unwrap();
+        let tokens = Tokens::load(&repo_root().join("data/design_tokens.json")).unwrap();
+        let mut kit = Kit::new(&device, &queue, tokens).unwrap();
+        kit.fonts_mut().load_dir(&repo_root().join("assets/fonts")).unwrap();
+        kit.bind_font_roles();
+        kit.load_in_background(&device, &queue, || {});
+        (device, queue, kit)
+    }
+
+    /// The layout of a dash on the 4K screen.
+    fn layout_of(kit: &Kit) -> Layout {
+        Layout::from_config(&AppConfig::default(), kit.tokens(), View::Cockpit, (3840, 2160))
     }
 
     #[test]
@@ -1863,45 +1970,229 @@ mod tests {
     #[test]
     fn the_live_dash_goes_on_until_the_next_one_is_complete() {
         let is = |dash: &Option<Active>| dash.as_ref().map(|d| (d.theme, d.view));
-        let mut built = 0;
-        let (mut live, mut coming) = (None, None);
-        let mut turn = |live: &mut Option<Active>, coming: &mut Option<Active>, theme, view| {
-            turn_to(live, coming, (theme, view), || {
-                built += 1;
-                let mut dash = active(false);
-                (dash.theme, dash.view) = (theme, view);
-                Some(dash)
-            });
-            built
-        };
         let first = (ClusterTheme::SimInputTrace, View::Cockpit);
         let next = (ClusterTheme::BoschDdu, View::Cockpit);
         let hood = (ClusterTheme::SimInputTrace, View::Hood);
-
-        // The first dash has nothing to wait behind.
-        assert_eq!(turn(&mut live, &mut coming, first.0, first.1), 1);
-        assert_eq!((is(&live), is(&coming)), (Some(first), None));
-
+        // With the menu open, which lets a dash of the other view go on too.
+        let (mut live, mut coming, mut built) = (Some(active(false)), None, 0);
+        let mut turn = |chosen, complete| {
+            let is_new = turned(&mut live, &mut coming, &mut built, (chosen, true, complete));
+            (is(&live), is(&coming), built, is_new)
+        };
+        assert_eq!(turn(first, false), (Some(first), None, 0, false));
         // The next one is built once and waits for its pictures and letters.
         for _ in 0..3 {
-            assert_eq!(turn(&mut live, &mut coming, next.0, next.1), 2);
-            assert_eq!((is(&live), is(&coming)), (Some(first), Some(next)));
+            assert_eq!(turn(next, false), (Some(first), Some(next), 1, false));
         }
         // Chosen away from before it was complete, it is dropped.
-        assert_eq!(turn(&mut live, &mut coming, first.0, first.1), 2);
-        assert_eq!((is(&live), is(&coming)), (Some(first), None));
+        assert_eq!(turn(first, false), (Some(first), None, 1, false));
         // The same dash in the other view waits the same way.
-        assert_eq!(turn(&mut live, &mut coming, hood.0, hood.1), 3);
-        assert_eq!((is(&live), is(&coming)), (Some(first), Some(hood)));
-        if let Some(dash) = coming.as_mut() {
-            dash.complete = true;
+        assert_eq!(turn(hood, false), (Some(first), Some(hood), 2, false));
+        assert_eq!(turn(hood, true), (Some(hood), None, 2, true), "it takes its place");
+    }
+
+    fn is(dash: &Option<Active>) -> Option<(ClusterTheme, View)> {
+        dash.as_ref().map(|dash| (dash.theme, dash.view))
+    }
+
+    /// [`turn_to`] for blank dashes that are found complete or not, counting the ones it builds.
+    fn turned(
+        live: &mut Option<Active>,
+        coming: &mut Option<Active>,
+        built: &mut u32,
+        (chosen, menu_open, complete): ((ClusterTheme, View), bool, bool),
+    ) -> bool {
+        let build = |built: &mut u32| {
+            *built += 1;
+            let mut dash = active(false);
+            (dash.theme, dash.view) = chosen;
+            dash
+        };
+        turn_to(live, coming, chosen, menu_open, built, build, |_, _| complete)
+    }
+
+    #[test]
+    fn a_dash_that_has_all_it_shows_is_live_in_the_frame_that_builds_it() {
+        // Seen before, everything of it is there: a camera change shows no frame without a dash.
+        let next = (ClusterTheme::BoschDdu, View::Hood);
+        for menu_open in [false, true] {
+            let (mut live, mut coming, mut built) = (Some(active(false)), None, 0);
+            assert!(turned(&mut live, &mut coming, &mut built, (next, menu_open, true)));
+            assert_eq!((is(&live), is(&coming), built), (Some(next), None, 1));
         }
-        assert_eq!(turn(&mut live, &mut coming, hood.0, hood.1), 3);
+    }
+
+    #[test]
+    fn a_camera_change_takes_the_dash_of_the_other_view_away_at_once() {
+        // From the hood to the cockpit the car's own dials come into view: the blocker has to stand
+        // on them now, not once the cockpit's dash is there. The frame shows it for the chosen view
+        // as soon as no other dash is live.
+        let (mut live, mut coming, mut built) = (Some(active(false)), None, 0);
+        let hood = (ClusterTheme::BoschDdu, View::Hood);
+        for _ in 0..3 {
+            assert!(!turned(&mut live, &mut coming, &mut built, (hood, false, false)));
+            assert_eq!((is(&live), is(&coming), built), (None, Some(hood), 1));
+        }
+        assert!(turned(&mut live, &mut coming, &mut built, (hood, false, true)));
+        assert_eq!((is(&live), is(&coming), built), (Some(hood), None, 1));
+
+        // Another dash for the same view (the next car's profile) comes in behind the live one.
+        let other = (ClusterTheme::LiquidGlass, View::Hood);
+        assert!(!turned(&mut live, &mut coming, &mut built, (other, false, false)));
+        assert_eq!((is(&live), is(&coming)), (Some(hood), Some(other)));
+    }
+
+    #[test]
+    fn the_first_dash_shows_once_it_has_all_it_shows() {
+        // No frame waits for it: until then the blocker stands alone.
+        let (mut live, mut coming, mut built) = (None, None, 0);
+        let first = (ClusterTheme::BoschDdu, View::Cockpit);
+        for _ in 0..3 {
+            assert!(!turned(&mut live, &mut coming, &mut built, (first, false, false)));
+            assert_eq!((is(&live), is(&coming), built), (None, Some(first), 1));
+        }
+        assert!(turned(&mut live, &mut coming, &mut built, (first, false, true)));
+        assert_eq!((is(&live), is(&coming), built), (Some(first), None, 1));
+    }
+
+    /// A PNG that says it is 1 x 1, and whose one row is damaged.
+    const BROKEN_PNG: [u8; 49] = [
+        0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, // the signature
+        0, 0, 0, 13, b'I', b'H', b'D', b'R', 0, 0, 0, 1, 0, 0, 0, 1, 8, 0, 0, 0, 0, 0x3a, 0x7e, 0x9b, 0x55, //
+        0, 0, 0, 4, b'I', b'D', b'A', b'T', 0, 0, 0, 0, 0xea, 0x23, 0xe7, 0x07,
+    ];
+
+    #[test]
+    fn a_dash_whose_picture_cannot_be_read_is_built_again_without_it() {
+        // The threads learn only after the dash was built that the file is broken. Built again it is
+        // told so, and draws what it draws without the picture (the plate's carbon falls back to
+        // its dome); else it would stand there with a hole.
+        let (device, queue, mut kit) = background_kit();
+        let path = std::env::temp_dir().join(format!("fh6-app-broken-{}.png", std::process::id()));
+        std::fs::write(&path, BROKEN_PNG).unwrap();
+        let layout = layout_of(&kit);
+        let (mut live, mut coming, mut has_picture) = (None, None, Vec::new());
+        let chosen = (ClusterTheme::SimInputTrace, View::Cockpit);
+        let started = Instant::now();
+        while live.is_none() {
+            let news = kit.arrive(&device, &queue, ARRIVE_WAITING_MS);
+            let build = |kit: &mut Kit| {
+                let (is_there, awaited) = kit.awaiting(|kit| kit.load_image(&device, &queue, &path).is_ok());
+                has_picture.push(is_there);
+                Active {
+                    awaited,
+                    ..active(false)
+                }
+            };
+            let rehearse =
+                |kit: &mut Kit, next: &mut Active| next.rehearse(kit, &layout, &Logo::default(), news, 0.001);
+            turn_to(&mut live, &mut coming, chosen, false, &mut kit, build, rehearse);
+            assert!(started.elapsed().as_secs() < 60, "it never got complete");
+            thread::sleep(Duration::from_millis(1));
+        }
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(has_picture, [true, false]);
+    }
+
+    #[test]
+    fn a_dash_waits_as_long_as_anything_comes_in() {
+        // A disk that hangs must not keep the dash away, and one that is only slow must not bring it
+        // on with holes. This picture never comes in: nobody calls `arrive`.
+        let (device, queue, mut kit) = background_kit();
+        let picture = repo_root().join("assets/logos/porsche_dial.png");
+        let ((), awaited) = kit.awaiting(|kit| {
+            kit.load_image(&device, &queue, &picture).unwrap();
+        });
+        let mut dash = Active {
+            awaited,
+            ..active(false)
+        };
+        let layout = layout_of(&kit);
+        let mut shows = |news, dt| dash.rehearse(&mut kit, &layout, &Logo::default(), news, dt);
+        for _ in 0..20 {
+            assert!(!shows(true, 1.0), "the disk is slow");
+        }
+        for _ in 0..3 {
+            assert!(!shows(false, LONGEST_WAIT / 4.0));
+        }
+        assert!(!shows(true, 1.0), "it goes on");
+        for _ in 0..3 {
+            assert!(!shows(false, LONGEST_WAIT / 4.0));
+        }
+        assert!(shows(false, LONGEST_WAIT / 4.0), "the disk hangs");
+    }
+
+    #[test]
+    fn the_dash_turns_to_a_chosen_face_once_that_has_its_letters() {
+        let (device, queue, mut kit) = background_kit();
+        let now = kit.fonts().find("Michroma", 400, false);
+        let chosen = kit.fonts().find("Orbitron", 600, false);
+        assert!(now.is_some() && chosen.is_some() && now != chosen);
+        assert_eq!(turned_font(&mut kit, now, now, true), now);
         assert_eq!(
-            (is(&live), is(&coming)),
-            (Some(hood), None),
-            "complete: it takes its place"
+            turned_font(&mut kit, now, None, true),
+            None,
+            "back to the dash's own face"
         );
+        assert_eq!(
+            turned_font(&mut kit, now, chosen, true),
+            now,
+            "its letters are on their way"
+        );
+        assert_eq!(
+            turned_font(&mut kit, now, chosen, false),
+            chosen,
+            "nothing is drawn yet"
+        );
+        let started = Instant::now();
+        while turned_font(&mut kit, now, chosen, true) == now {
+            kit.arrive(&device, &queue, ARRIVE_WAITING_MS);
+            assert!(started.elapsed().as_secs() < 60, "it never got its letters");
+            thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    #[test]
+    fn a_real_dash_comes_in_beside_the_frames_and_then_lacks_nothing() {
+        let (device, queue, mut kit) = background_kit();
+        let assets = repo_root().join("assets");
+        let cfg = AppConfig::default();
+        let tokens = kit.tokens().clone();
+        let palette = Palette::family(&tokens, "raceDash");
+        let logo = Logo::default();
+        let data = LiveDynoGenerator::new().tick(1.0 / 60.0);
+        let signals = SignalSmoother::new().update(&data, &cfg, &tokens, 1.0 / 60.0);
+        let now = Now {
+            data: &data,
+            signals: &signals,
+            cfg: &cfg,
+            dt: 1.0 / 60.0,
+        };
+        let layout = layout_of(&kit);
+        let chosen = (ClusterTheme::BoschDdu, View::Cockpit);
+        let (mut live, mut coming, mut frames) = (None, None, 0);
+        let started = Instant::now();
+        while live.is_none() {
+            let news = kit.arrive(&device, &queue, ARRIVE_WAITING_MS);
+            let build = |kit: &mut Kit| Active::build(chosen, kit, &device, &queue, Some(&assets));
+            let rehearse = |kit: &mut Kit, next: &mut Active| {
+                next.update(&now.input(&palette, &tokens, kit.font_choice(None), &logo, next.view, 0.0));
+                next.rehearse(kit, &layout, &logo, news, 0.001)
+            };
+            turn_to(&mut live, &mut coming, chosen, false, &mut kit, build, rehearse);
+            frames += 1;
+            assert!(started.elapsed().as_secs() < 60, "it never got complete");
+            thread::sleep(Duration::from_millis(1));
+        }
+        assert!(frames > 3, "it was loaded while a frame waited: {frames}");
+        let live = live.as_mut().unwrap();
+        assert!(live.awaited.is_empty() && !live.awaited.has_failed());
+        assert!(
+            live.rehearse(&mut kit, &layout, &logo, false, 0.0),
+            "a letter is missing"
+        );
+        live.cluster.draw(&mut kit.begin_frame(&layout), &layout);
+        assert!(kit.scene().instance_count() > 100, "it draws");
     }
 
     #[test]

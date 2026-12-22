@@ -74,26 +74,48 @@ struct ScrimFasteners {
     places: crate::scrim::Fasteners,
 }
 
-/// A PNG file for a thread to read and decode, and the image it becomes.
+/// What a thread does for a picture.
 #[derive(Debug)]
-struct PictureJob {
-    image: ImageId,
-    path: PathBuf,
+enum PictureJob {
+    /// Reads and decodes the PNG file of `image`, whose texels take `bytes`.
+    Read {
+        image: ImageId,
+        path: PathBuf,
+        bytes: usize,
+    },
+    /// Frees the texels of a picture that is on the card: up to 85 MiB, which takes a while too.
+    Free(MipChain),
 }
 
-/// A [`PictureJob`] as it comes back.
+impl PictureJob {
+    /// The memory its result takes until it is on the card.
+    fn weight(&self) -> usize {
+        match self {
+            Self::Read { bytes, .. } => *bytes,
+            Self::Free(_) => 0,
+        }
+    }
+}
+
+/// A picture as it comes back.
 #[derive(Debug)]
 struct Decoded {
     image: ImageId,
     result: Result<MipChain, ImageError>,
 }
 
-fn read_picture(job: PictureJob) -> Decoded {
-    let PictureJob { image, path } = job;
+fn do_picture_job(job: PictureJob) -> Option<Decoded> {
+    let (image, path) = match job {
+        PictureJob::Read { image, path, .. } => (image, path),
+        PictureJob::Free(chain) => {
+            drop(chain);
+            return None;
+        }
+    };
     // Whoever asked is waiting for an answer: a decoder that gives up in a panic is one too.
     let result = std::panic::catch_unwind(|| decode_file(&path))
         .unwrap_or_else(|_| Err(ImageError::Png(format!("the decoder failed on {}", path.display()))));
-    Decoded { image, result }
+    Some(Decoded { image, result })
 }
 
 fn decode_file(path: &Path) -> Result<MipChain, ImageError> {
@@ -110,6 +132,8 @@ struct Coming {
     image: ImageId,
     label: String,
     asked: Stamp,
+    /// Of its texels ([`PictureJob::weight`]).
+    bytes: usize,
     /// The texels, once a thread has decoded them.
     chain: Option<MipChain>,
     /// The texture they are being copied into.
@@ -119,8 +143,8 @@ struct Coming {
 /// The pictures that are read and decoded beside the frames ([`Images::load_in_background`]).
 #[derive(Debug)]
 struct Background {
-    workers: Workers<PictureJob, Decoded>,
-    /// In the order they were asked for.
+    workers: Workers<PictureJob, Option<Decoded>>,
+    /// In the order they were asked for last.
     coming: Vec<Coming>,
     /// See [`Images::take_awaited`].
     awaited: Vec<ImageId>,
@@ -129,9 +153,16 @@ struct Background {
 }
 
 impl Background {
-    /// Notes that `image` was handed out, if it is still on its way.
+    /// Notes that `image` was handed out, if it is still on its way: then it comes before
+    /// everything that was asked for since.
     fn hand_out(&mut self, image: ImageId) {
-        if self.coming.iter().any(|c| c.image == image) && !self.awaited.contains(&image) {
+        let Some(i) = self.coming.iter().position(|c| c.image == image) else {
+            return;
+        };
+        self.coming[i..].rotate_left(1);
+        self.workers
+            .raise(|job| matches!(job, PictureJob::Read { image: of, .. } if *of == image));
+        if !self.awaited.contains(&image) {
             self.awaited.push(image);
         }
     }
@@ -145,6 +176,9 @@ pub struct Images {
     /// changes, and the cluster loads its files in `new()`: this hands it the textures it already
     /// has instead of decoding and uploading them again (and keeping both copies).
     files: Vec<(FileKey, ImageId)>,
+    /// The files that turned out to be damaged after their image was handed out: whoever asks for
+    /// one again is told so at once.
+    failed: Vec<(FileKey, ImageId)>,
     background: Option<Background>,
     layout: wgpu::BindGroupLayout,
     max_dim: u32,
@@ -162,6 +196,10 @@ pub const MAX_IMAGES: usize = 4096;
 /// Most threads that decode pictures ([`Images::load_in_background`]). A 4096 px picture takes up
 /// to 250 MiB while it is decoded, and the game needs the memory more.
 const PICTURE_THREADS: usize = 3;
+/// The most texels, in bytes, that are being decoded or wait for the card: two of the largest
+/// pictures there are. A driver who holds the button asks for one dash after the other, 0.6 GiB
+/// for them all.
+const PICTURES_HELD: usize = 172 << 20;
 
 impl Images {
     pub(crate) fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
@@ -181,6 +219,7 @@ impl Images {
         let mut images = Self {
             entries: Vec::with_capacity(64),
             files: Vec::new(),
+            failed: Vec::new(),
             background: None,
             layout,
             max_dim: device.limits().max_texture_dimension_2d,
@@ -298,6 +337,9 @@ impl Images {
             }
             return Ok(id);
         }
+        if self.failed.iter().any(|(k, _)| *k == key) {
+            return Err(ImageError::Png(format!("{} is damaged", path.display())));
+        }
         let ext = path
             .extension()
             .and_then(|e| e.to_str())
@@ -329,15 +371,17 @@ impl Images {
     /// From now on a frame never waits for a PNG file: [`Images::load_file`] hands out its id at
     /// once, with its size, and threads read and decode it. It draws nothing until it is in. The
     /// host gives [`Images::arrive`] a share of every frame, and shows a dash once everything it
-    /// was built with is in ([`Images::take_awaited`], [`Images::is_in`]).
+    /// was built with is in ([`crate::Kit::awaiting`]).
     ///
-    /// Where no thread can start (`wasm32`), files load as before.
-    pub fn load_in_background(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+    /// Each thread runs `begin` first. Where no thread can start (`wasm32`), files load as before.
+    pub fn load_in_background(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, begin: fn()) {
         if self.background.is_some() {
             return;
         }
         let threads = std::thread::available_parallelism().map_or(1, |n| n.get() / 4);
-        let Some(workers) = Workers::start("fh6-pictures", threads.clamp(1, PICTURE_THREADS), read_picture) else {
+        let limit: (usize, fn(&PictureJob) -> usize) = (PICTURES_HELD, PictureJob::weight);
+        let threads = threads.clamp(1, PICTURE_THREADS);
+        let Some(workers) = Workers::start_limited("fh6-pictures", threads, begin, limit, do_picture_job) else {
             tracing::warn!("no picture thread started: a dash holds the frame while its files load");
             return;
         };
@@ -354,32 +398,43 @@ impl Images {
 
     /// The pictures handed out since the last call that are not in yet: what the dash built in
     /// between has to wait for.
-    pub fn take_awaited(&mut self) -> Vec<ImageId> {
+    pub(crate) fn take_awaited(&mut self) -> Vec<ImageId> {
         self.background
             .as_mut()
             .map_or_else(Vec::new, |background| std::mem::take(&mut background.awaited))
     }
 
     /// Whether nothing more will come of `id`: its texels are in, or its file could not be decoded.
-    #[must_use]
-    pub fn is_in(&self, id: ImageId) -> bool {
+    pub(crate) fn is_in(&self, id: ImageId) -> bool {
         !self
             .background
             .as_ref()
             .is_some_and(|background| background.coming.iter().any(|c| c.image == id))
     }
 
+    /// Whether the file of `id` could not be decoded: it draws nothing, now and later.
+    pub(crate) fn has_failed(&self, id: ImageId) -> bool {
+        self.failed.iter().any(|&(_, failed)| failed == id)
+    }
+
     /// One frame's share of the pictures on their way: copies what is decoded to the card, a step
     /// at a time until `budget_ms` has gone, the picture asked for last first. Never waits.
-    pub fn arrive(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, budget_ms: f64) {
+    ///
+    /// Returns whether anything of them came in.
+    pub fn arrive(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, budget_ms: f64) -> bool {
         let started = Stamp::now();
         let Some(mut background) = self.background.take() else {
-            return;
+            return false;
         };
-        while let Some(Decoded { image, result }) = background.workers.try_next() {
+        let mut any = false;
+        while let Some(done) = background.workers.try_next() {
+            let Some(Decoded { image, result }) = done else {
+                continue;
+            };
             let Some(i) = background.coming.iter().position(|c| c.image == image) else {
                 continue;
             };
+            any = true;
             let result = result.and_then(|chain| match self.size(image) {
                 Some(size) if size == chain.size() => Ok(chain),
                 _ => Err(ImageError::Png("the file changed while it was read".into())),
@@ -388,13 +443,16 @@ impl Images {
                 Ok(chain) => background.coming[i].chain = Some(chain),
                 Err(error) => {
                     let coming = background.coming.remove(i);
+                    background.workers.release(coming.bytes);
                     tracing::warn!(%error, picture = coming.label, "a picture did not load; its place stays empty");
-                    // The next dash that asks for the file has it read again.
-                    self.files.retain(|&(_, id)| id != image);
+                    if let Some(i) = self.files.iter().position(|&(_, id)| id == image) {
+                        self.failed.push(self.files.swap_remove(i));
+                    }
                 }
             }
         }
         while let Some(i) = background.coming.iter().rposition(|c| c.chain.is_some()) {
+            any = true;
             let coming = &mut background.coming[i];
             let copied = coming.chain.as_ref().and_then(|chain| {
                 copy_step(
@@ -409,6 +467,10 @@ impl Images {
             if let Some(texture) = copied {
                 let coming = background.coming.remove(i);
                 self.fill(device, coming.image, texture);
+                background.workers.release(coming.bytes);
+                if let Some(chain) = coming.chain {
+                    background.workers.ask(PictureJob::Free(chain));
+                }
                 let ms = coming.asked.elapsed().as_secs_f64() * 1000.0;
                 tracing::debug!(picture = coming.label, ms, "picture in");
             }
@@ -417,6 +479,7 @@ impl Images {
             }
         }
         self.background = Some(background);
+        any
     }
 
     /// Whether a picture that was handed out is still on its way.
@@ -438,16 +501,19 @@ impl Images {
             mips: mip_count(size.0, size.1),
             straight: false,
         });
+        let bytes = chain_bytes(size.0, size.1);
         background.coming.push(Coming {
             image,
             label: label.to_owned(),
             asked: Stamp::now(),
+            bytes,
             chain: None,
             upload: None,
         });
-        background.workers.ask(PictureJob {
+        background.workers.ask(PictureJob::Read {
             image,
             path: path.to_path_buf(),
+            bytes,
         });
         background.hand_out(image);
         Some(image)
@@ -884,6 +950,11 @@ fn write_rows(queue: &wgpu::Queue, texture: &wgpu::Texture, slice: &Slice<'_>) {
 /// The levels of a full mip chain, down to 1 x 1.
 fn mip_count(width: u32, height: u32) -> u32 {
     width.max(height).max(1).ilog2() + 1
+}
+
+/// What the texels of a full mip chain take, about.
+fn chain_bytes(width: u32, height: u32) -> usize {
+    width as usize * height as usize * 4 * 4 / 3
 }
 
 /// The empty texture for `chain`: its largest level's size, with all its levels.
@@ -1450,7 +1521,7 @@ mod background_tests {
             let adapter = block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default())).unwrap();
             let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())).unwrap();
             let mut images = Images::new(&device, &queue);
-            images.load_in_background(&device, &queue);
+            images.load_in_background(&device, &queue, || {});
             let dir = std::env::temp_dir().join(format!("fh6-kit-background-{}-{name}", std::process::id()));
             std::fs::create_dir_all(&dir).unwrap();
             Self {
@@ -1480,6 +1551,11 @@ mod background_tests {
         fn arrive(&mut self, budget_ms: f64) -> bool {
             self.images.arrive(&self.device, &self.queue, budget_ms);
             self.images.is_loading()
+        }
+
+        /// The bytes of the pictures that are being read, or wait for the card.
+        fn held(&self) -> usize {
+            self.images.background.as_ref().map_or(0, |b| b.workers.held())
         }
 
         /// Frames until nothing is on its way.
@@ -1569,9 +1645,20 @@ mod background_tests {
         std::fs::write(&path, &whole[..whole.len() * 2 / 3]).unwrap();
         let cut = store.load(&path).unwrap();
         assert_eq!(store.images.take_awaited(), [cut], "its header is fine");
+        assert!(!store.images.has_failed(cut), "nobody has read it");
         store.settle();
         assert!(store.images.is_in(cut), "nothing more will come of it");
-        assert_ne!(store.load(&path).unwrap(), cut, "and the next dash has it read again");
+        assert!(store.images.has_failed(cut));
+        // Whoever asks again is told at once, and draws what it draws without the picture.
+        for _ in 0..2 {
+            assert!(matches!(store.load(&path), Err(ImageError::Png(_))));
+        }
+        assert_eq!(store.held(), 0, "it took no room for longer than it was read");
+        // Until the file is another one.
+        std::fs::write(&path, &whole).unwrap();
+        let mended = store.load(&path).unwrap();
+        store.settle();
+        assert!(!store.images.has_failed(mended));
         // What the header tells already is an error at once.
         std::fs::write(store.dir.join("text.png"), "not a picture").unwrap();
         assert!(matches!(
@@ -1582,6 +1669,26 @@ mod background_tests {
             store.load(&store.dir.join("none.png")),
             Err(ImageError::Io { .. })
         ));
+    }
+
+    /// Back at a dash that was passed: its pictures come before those of the dashes after it.
+    #[test]
+    fn a_picture_asked_for_again_does_not_wait_behind_the_others() {
+        let mut store = Store::new("again");
+        let paths: Vec<PathBuf> = (0..12).map(|i| store.png(&format!("{i}.png"), 1024, 1024)).collect();
+        let ids: Vec<ImageId> = paths.iter().map(|path| store.load(path).unwrap()).collect();
+        // The threads have begun the first ones; this one lies beneath seven others.
+        let again = 4;
+        assert_eq!(store.load(&paths[again]).unwrap(), ids[again]);
+        let started = Instant::now();
+        while !store.images.is_in(ids[again]) {
+            store.arrive(0.0);
+            assert!(started.elapsed() < Duration::from_secs(20), "it never came in");
+        }
+        let left = ids.iter().filter(|&&id| !store.images.is_in(id)).count();
+        assert!(left > 5, "it came in with the last {left} of 12");
+        store.settle();
+        assert_eq!(store.held(), 0, "every picture on the card gave its room back");
     }
 
     #[test]

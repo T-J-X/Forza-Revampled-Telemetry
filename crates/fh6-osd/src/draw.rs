@@ -16,9 +16,9 @@ use fh6_core::{AppConfig, ClusterTheme, ScrimFit};
 use fh6_kit::optics::absorption_coefficient;
 use fh6_kit::scrim::{self, Wash};
 use fh6_kit::{
-    vec2, Affine, Align, BlendMode, Cap, Cluster, Color, FontId, FontRole, Fonts, Glow, Gradient, ImageId, Kit,
-    LayerOptions, Layout, OpticalGlass, Painter, Palette, Piece, Pool, Pools, Rect, Shape, Stroke, TextStyle, VAlign,
-    Vec2, View,
+    vec2, Affine, Align, Awaited, BlendMode, Cap, Cluster, Color, FontId, FontRole, Fonts, Glow, Gradient, ImageId,
+    Kit, LayerOptions, Layout, OpticalGlass, Painter, Palette, Piece, Pool, Pools, Rect, Shape, Stroke, TextStyle,
+    VAlign, Vec2, View,
 };
 use std::fmt::Write as _;
 use std::time::Duration;
@@ -1950,12 +1950,14 @@ fn thumb_dash(p: &mut Painter<'_>, t: &Thumb<'_>, rect: Rect, min_text_px: f32, 
     t.cluster.draw(p, &layout);
 }
 
-/// Whether the next frame has every letter of `t` on the middle card, the largest of the three
-/// ([`Kit::rehearse`]).
-pub(crate) fn rehearse_thumb(kit: &mut Kit, t: &Thumb<'_>, frame: Frame) -> bool {
+/// Whether the next frame has every picture and letter of `t` on the middle card, the largest of
+/// the three ([`Kit::rehearse`]).
+pub(crate) fn rehearse_thumb(kit: &mut Kit, awaited: &mut Awaited, t: &Thumb<'_>, frame: Frame) -> bool {
     let card = Rect::from_center_size(vec2(0.0, 0.0), vec2(CENTRE_W, CENTRE_H));
     let world = Layout::centered(vec2(0.0, 0.0), 1.0, frame.size);
-    kit.rehearse(&world, |p| thumb_dash(p, t, card, CENTRE_LOOK.min_text_px, frame))
+    kit.rehearse(awaited, &world, |p| {
+        thumb_dash(p, t, card, CENTRE_LOOK.min_text_px, frame);
+    })
 }
 
 /// The view and envelope a thumbnail of `theme` draws in: the hood's for a dash whose catalog row

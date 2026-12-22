@@ -16,7 +16,7 @@ use windows::Win32::System::Threading::{
     AvRevertMmThreadCharacteristics, AvSetMmThreadCharacteristicsW, CreateMutexW, GetCurrentThread,
     SetThreadInformation, SetThreadPriority, SetThreadSelectedCpuSets, ThreadPowerThrottling,
     THREAD_POWER_THROTTLING_CURRENT_VERSION, THREAD_POWER_THROTTLING_EXECUTION_SPEED, THREAD_POWER_THROTTLING_STATE,
-    THREAD_PRIORITY_ABOVE_NORMAL, THREAD_PRIORITY_NORMAL,
+    THREAD_PRIORITY_ABOVE_NORMAL, THREAD_PRIORITY_BELOW_NORMAL, THREAD_PRIORITY_NORMAL,
 };
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
@@ -289,6 +289,14 @@ pub fn raise_frame_thread() -> FrameThreadGuard {
     }
 }
 
+/// Puts the calling thread behind the game's: for one that loads what no frame waits for.
+pub fn step_back() {
+    // SAFETY: `GetCurrentThread` is a pseudo-handle that is always valid for the calling thread.
+    if let Err(err) = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL) } {
+        tracing::debug!(error = %err.message(), "a loading thread keeps its priority");
+    }
+}
+
 /// The CPU-set ids of the fastest cores, when the CPU has cores of more than one efficiency class.
 /// Empty on a CPU whose cores are all alike, or when Windows does not report its CPU sets.
 fn performance_cpu_sets() -> Vec<u32> {
@@ -416,6 +424,18 @@ mod tests {
         assert!(names.iter().all(|n| *n == n.to_ascii_lowercase()));
         assert!(is_process_running("explorer.exe") || is_process_running("svchost.exe"));
         assert!(!is_process_running("definitely-not-a-real-process-fh6.exe"));
+    }
+
+    #[test]
+    fn a_loading_thread_steps_back() {
+        let priority = std::thread::spawn(|| {
+            step_back();
+            // SAFETY: `GetCurrentThread` is always valid for the calling thread.
+            unsafe { windows::Win32::System::Threading::GetThreadPriority(GetCurrentThread()) }
+        })
+        .join()
+        .expect("the test thread ran");
+        assert_eq!(priority, THREAD_PRIORITY_BELOW_NORMAL.0);
     }
 
     #[test]

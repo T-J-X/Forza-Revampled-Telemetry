@@ -8,6 +8,8 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 #[derive(Debug)]
 struct Pile<J> {
     jobs: Vec<J>,
+    /// What the jobs that have begun weigh, until [`Shared::release`].
+    held: usize,
     closed: bool,
 }
 
@@ -15,17 +17,23 @@ struct Pile<J> {
 struct Shared<J> {
     pile: Mutex<Pile<J>>,
     more: Condvar,
+    /// The most that may be held, and what a job adds to it.
+    most: usize,
+    weight: fn(&J) -> usize,
 }
 
 impl<J> Shared<J> {
-    fn new() -> Self {
+    fn new(most: usize, weight: fn(&J) -> usize) -> Self {
         let pile = Pile {
             jobs: Vec::new(),
+            held: 0,
             closed: false,
         };
         Self {
             pile: Mutex::new(pile),
             more: Condvar::new(),
+            most,
+            weight,
         }
     }
 
@@ -49,16 +57,30 @@ impl<J> Shared<J> {
         self.pile().jobs.sort_by_cached_key(wanted);
     }
 
-    /// The top of the pile, waiting for one while it is empty; `None` once it is closed.
+    /// The top of the pile, waiting for one while it is empty, or while too much is held for this
+    /// one; `None` once it is closed.
     fn next(&self) -> Option<J> {
         let mut pile = self.pile();
         while !pile.closed {
-            if let Some(job) = pile.jobs.pop() {
-                return Some(job);
+            let weight = pile.jobs.last().map(self.weight);
+            let fits = |weight: &usize| *weight == 0 || pile.held == 0 || pile.held + weight <= self.most;
+            if let Some(weight) = weight.filter(fits) {
+                pile.held += weight;
+                let job = pile.jobs.pop();
+                // A thread that found this one too heavy may have room for the next.
+                self.more.notify_one();
+                return job;
             }
             pile = self.more.wait(pile).unwrap_or_else(PoisonError::into_inner);
         }
         None
+    }
+
+    /// A job of this `weight` holds nothing any more.
+    fn release(&self, weight: usize) {
+        let mut pile = self.pile();
+        pile.held = pile.held.saturating_sub(weight);
+        self.more.notify_all();
     }
 
     fn close(&self) {
@@ -76,16 +98,30 @@ pub(crate) struct Workers<J, D> {
 }
 
 impl<J: Send + 'static, D: Send + 'static> Workers<J, D> {
-    /// Starts up to `threads` threads called `name`, which run `work` on every job; `None` where
-    /// no thread can start (`wasm32`). `work` answers every job, also one it cannot do: whoever
-    /// asked is waiting.
-    pub(crate) fn start(name: &str, threads: usize, work: fn(J) -> D) -> Option<Self> {
-        let shared = Arc::new(Shared::new());
+    /// Starts up to `threads` threads called `name`, which run `begin` and then `work` on every
+    /// job; `None` where no thread can start (`wasm32`). `work` answers every job, also one it
+    /// cannot do: whoever asked is waiting.
+    pub(crate) fn start(name: &str, threads: usize, begin: fn(), work: fn(J) -> D) -> Option<Self> {
+        Self::start_limited(name, threads, begin, (usize::MAX, |_| 0), work)
+    }
+
+    /// [`Workers::start`] for results that take memory until they are taken: a job begins only
+    /// while those that have begun, and were not released ([`Workers::release`]), weigh `most`
+    /// with it. Alone, every job begins; one that weighs nothing always does.
+    pub(crate) fn start_limited(
+        name: &str,
+        threads: usize,
+        begin: fn(),
+        (most, weight): (usize, fn(&J) -> usize),
+        work: fn(J) -> D,
+    ) -> Option<Self> {
+        let shared = Arc::new(Shared::new(most, weight));
         let (outbox, done) = mpsc::channel();
         let mut started = 0;
         for _ in 0..threads {
             let (shared, outbox) = (Arc::clone(&shared), outbox.clone());
             let spawned = std::thread::Builder::new().name(name.to_owned()).spawn(move || {
+                begin();
                 while let Some(job) = shared.next() {
                     if outbox.send(work(job)).is_err() {
                         break;
@@ -113,6 +149,17 @@ impl<J, D> Workers<J, D> {
         self.shared.raise(wanted);
     }
 
+    /// The result of a job of this `weight` takes no memory any more.
+    pub(crate) fn release(&self, weight: usize) {
+        self.shared.release(weight);
+    }
+
+    /// The weight of the jobs that have begun and were not released.
+    #[cfg(test)]
+    pub(crate) fn held(&self) -> usize {
+        self.shared.pile().held
+    }
+
     /// The next result that is done, without waiting for one.
     pub(crate) fn try_next(&self) -> Option<D> {
         self.done.try_recv().ok()
@@ -133,7 +180,7 @@ mod tests {
 
     #[test]
     fn what_was_asked_for_last_is_done_first() {
-        let shared = Shared::new();
+        let shared = Shared::new(usize::MAX, |_| 0);
         for job in 1..=3 {
             shared.put(job);
         }
@@ -145,7 +192,7 @@ mod tests {
 
     #[test]
     fn what_can_wait_is_done_last_and_what_is_asked_for_again_first() {
-        let shared = Shared::new();
+        let shared = Shared::new(usize::MAX, |_| 0);
         for job in 1..=5 {
             shared.put(job);
         }
@@ -156,8 +203,38 @@ mod tests {
     }
 
     #[test]
+    fn no_job_begins_while_too_much_waits_for_its_taker() {
+        let shared = Arc::new(Shared::new(10, |job: &u32| *job as usize));
+        for job in [4, 5, 0, 30] {
+            shared.put(job);
+        }
+        assert_eq!(shared.next(), Some(30), "alone, every job begins");
+        assert_eq!(shared.next(), Some(0), "one that takes nothing always does");
+        let (outbox, begun) = mpsc::channel();
+        let thread = {
+            let shared = Arc::clone(&shared);
+            std::thread::spawn(move || {
+                while let Some(job) = shared.next() {
+                    outbox.send(job).unwrap();
+                }
+            })
+        };
+        let soon = Duration::from_millis(60);
+        assert!(begun.recv_timeout(soon).is_err(), "30 of 10 are taken");
+        shared.release(30);
+        assert_eq!(begun.recv_timeout(Duration::from_secs(20)), Ok(5));
+        assert_eq!(begun.recv_timeout(Duration::from_secs(20)), Ok(4), "both have room");
+        shared.put(2);
+        assert!(begun.recv_timeout(soon).is_err(), "9 of 10 are taken");
+        shared.release(4);
+        assert_eq!(begun.recv_timeout(Duration::from_secs(20)), Ok(2));
+        shared.close();
+        thread.join().unwrap();
+    }
+
+    #[test]
     fn every_job_is_answered_and_the_threads_end_with_their_owner() {
-        let workers = Workers::start("fh6-test", 3, |n: u32| n * 2).expect("threads");
+        let workers = Workers::start("fh6-test", 3, || {}, |n: u32| n * 2).expect("threads");
         for n in 0..20 {
             workers.ask(n);
         }

@@ -437,6 +437,7 @@ dependencies = [
  "thiserror",
  "tracing",
  "tracing-subscriber",
+ "wgpu",
 ]
 
 [[package]]

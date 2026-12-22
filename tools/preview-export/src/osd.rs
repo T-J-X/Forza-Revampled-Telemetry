@@ -655,6 +655,8 @@ const STATES: &[OsdState] = &[
             c.palette_seed = Some(4242);
             focus(h, c, RowId::Reroll);
             press(h, c, 0, RIGHT, RIGHT);
+            // The roll is random, and two exports of one build have to be equal.
+            c.palette_seed = Some(2112);
             Duration::from_millis(400)
         },
     },

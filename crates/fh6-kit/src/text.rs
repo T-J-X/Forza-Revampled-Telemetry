@@ -904,12 +904,12 @@ impl Fonts {
     }
 
     /// From now on threads rasterise the glyphs, 6 to 20 ms each, and asking for one returns at
-    /// once: it is there after an [`Fonts::arrive`]. Where no thread can start (`wasm32`), they
-    /// are rasterised as before.
-    pub fn rasterise_in_background(&mut self) {
+    /// once: it is there after an [`Fonts::arrive`]. Each thread runs `begin` first. Where no
+    /// thread can start (`wasm32`), they are rasterised as before.
+    pub fn rasterise_in_background(&mut self, begin: fn()) {
         if self.background.is_none() {
             let threads = std::thread::available_parallelism().map_or(1, |n| n.get() / 2);
-            let workers = Workers::start("fh6-glyphs", threads.clamp(1, GLYPH_THREADS), make_glyphs);
+            let workers = Workers::start("fh6-glyphs", threads.clamp(1, GLYPH_THREADS), begin, make_glyphs);
             self.background = workers.map(|workers| Background {
                 workers,
                 coming: HashSet::new(),
@@ -957,8 +957,12 @@ impl Fonts {
 
     /// Puts the glyphs the threads have made in the atlas. Never waits for one. Never call it
     /// between recording a frame and rendering it: the recorded text would sample another atlas.
-    pub fn arrive(&mut self) {
+    ///
+    /// Returns whether any came in.
+    pub fn arrive(&mut self) -> bool {
+        let mut any = false;
         while let Some(batch) = self.background.as_ref().and_then(|b| b.workers.try_next()) {
+            any = true;
             let GlyphsMade { face, chars, made } = batch;
             self.place(face, &made);
             for ch in chars {
@@ -975,6 +979,7 @@ impl Fonts {
                 }
             }
         }
+        any
     }
 
     /// Asks the background for glyphs that are missing, and beneath them for the rest of the
@@ -2167,7 +2172,7 @@ mod tests {
         let mut f = fonts();
         f.load_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts"))
             .unwrap();
-        f.rasterise_in_background();
+        f.rasterise_in_background(|| {});
         f
     }
 
@@ -2269,7 +2274,7 @@ mod tests {
     fn with_a_background_the_atlas_has_its_full_height_from_the_start() {
         let mut f = fonts();
         let before = f.glyph(0, 'I').unwrap().1.texels;
-        f.rasterise_in_background();
+        f.rasterise_in_background(|| {});
         assert_eq!(f.atlas.height, ATLAS_MAX_HEIGHT);
         assert_eq!(
             f.glyph(0, 'I').unwrap().1.texels,
