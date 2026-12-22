@@ -1252,7 +1252,7 @@ pub fn bearing() -> Vec<Cut> {
     cap.push(Rail::soft(9.0, 4.6, 0));
     vec![
         Cut::plain("bearing_collar", o, turned(&collar, None, 128), Finish::Rolled),
-        Cut::plain("bearing_cap", o, turned(&cap, None, 128), Finish::Lip),
+        Cut::plain("bearing_cap", o, turned(&cap, None, 128), Finish::Rolled),
     ]
 }
 

@@ -7,7 +7,7 @@ use super::numerals;
 use super::porthole::{self, Spin};
 use super::readout::{self, Figure};
 use super::scale::{self, Scale};
-use super::stages::{self, Hue, Stage};
+use super::stages::{self, Hue};
 use super::PaganiHorologerie;
 use crate::common::face_light::{self, FaceLight};
 use crate::common::label::{logo_zone, LogoVariant};
@@ -15,8 +15,8 @@ use core::f32::consts::{FRAC_PI_2, PI};
 use core::fmt::Write as _;
 use fh6_kit::math::smoothstep;
 use fh6_kit::{
-    deg, vec2, Affine, Align, BlendMode, Cap, Color, FontId, Gradient, ImageId, ImagePaint, Painter, Palette, Rect,
-    Shadow, Shape, SpeedUnit, StackStr, Stroke, TextStyle, VAlign, Vec2,
+    deg, vec2, Affine, Align, BlendMode, Cap, Color, FontId, Glow, Gradient, ImageId, ImagePaint, Painter, Palette,
+    Rect, Shadow, Shape, SpeedUnit, StackStr, Stroke, TextStyle, VAlign, Vec2,
 };
 
 /// A board font size as a cap height.
@@ -27,7 +27,7 @@ const fn cap(px: f32) -> f32 {
 /// The screen's two print colours, off the car's own screen (D2, A7, reference 01; board `C.ink`,
 /// `C.green`; no token carries them): the figures and scales in warm cream, which the dials' print
 /// shares, not the palette's cool white (R1 gate), and the labels, units and neighbouring gears in
-/// yellow-green. Red prints take the palette's warning role.
+/// yellow-green.
 const PRINT_INK: u32 = 0x00E8_DEC8;
 const LABEL_INK: u32 = 0x00A2_B24C;
 /// The empty part of a bar.
@@ -63,8 +63,7 @@ const ROW_CAP: f32 = cap(34.0);
 const ROW_UNIT_CAP: f32 = cap(17.0);
 const ROW_UNIT_GAP: f32 = 3.0;
 
-/// The rev band's red zone and its halo: width, and the halo's opacity.
-const ZONE_W: f32 = 8.0;
+/// The rev band's halo: its width and its opacity.
 const BAND_HALO: [f32; 2] = [24.0, 0.18];
 /// The limiter tip's white core.
 const TIP_CORE_W: f32 = 5.0;
@@ -163,6 +162,21 @@ impl Still {
 
 /// The ticks, numbered and plain: how far out they reach, their width and their opacity.
 const TICKS: [[f32; 3]; 2] = [[geom::TICK_LONG, 3.3, 0.95], [geom::TICK_SHORT, 2.4, 0.7]];
+/// The ticks of the rev scale's red end, all heavy and long, as on the car (E1, C2).
+const TICK_RED: [f32; 3] = [geom::TICK_LONG, 4.2, 1.0];
+/// The lit red end's glow: round a tick (its softness and strength), and behind a figure (its radius
+/// and its light in the middle).
+const RED_GLOW: [f32; 4] = [4.5, 0.34, 26.0, 0.26];
+
+/// The rev scale's red end: every mark from `from` up.
+#[derive(Debug, Clone, Copy)]
+struct RedEnd {
+    /// The live shift point (rpm).
+    from: f32,
+    ink: Color,
+    /// Lit, with a glow: from the shift on.
+    lit: bool,
+}
 
 /// The board's colour of a stage hue, through the palette's role where one exists.
 fn hue(pal: &Palette, h: Hue) -> Color {
@@ -274,40 +288,35 @@ impl PaganiHorologerie {
         });
     }
 
-    /// The rev counter: the red zone and the rev band on the printed ring, the marks, the porthole,
-    /// the hand and the hub lamp.
+    /// The rev counter: the rev band on the printed ring, the marks with their red end, the porthole, the
+    /// hand and the hub lamp.
     fn draw_rev_counter(&self, p: &mut Painter<'_>, pal: &Palette, w: &[f32; KEYS]) {
         let c = at(geom::TACH_C);
         lit_rim(p, c);
         self.draw_band(p, pal, c);
-        // From the shift on, the marks past it turn red (RL18).
-        let red = (self.rev.stage() >= Stage::Shift).then_some(self.sig.shift_rpm - 1e-3);
-        let ink = |v: f32| match red {
-            Some(from) if v >= from => pal.roles.warning,
-            _ => inked(PRINT_INK, self.still.print),
-        };
-        self.draw_marks(p, c, &self.rev_scale, geom::NUMERAL_CAP[0], ink, scale::rev_label);
+        // Red print from the live shift point to the scale's end, lit from the shift on (RL15, RL18).
+        let look = self.rev.look();
+        let red = scale::red_from(self.sig.shift_rpm, self.sig.limiter_rpm).map(|from| RedEnd {
+            from,
+            ink: inked(look.red, if look.glow { 1.0 } else { self.still.print }),
+            lit: look.glow,
+        });
+        self.draw_marks(p, c, &self.rev_scale, geom::NUMERAL_CAP[0], red, scale::rev_label);
         self.engrave(p, c + vec2(-45.0, 24.0), cap(13.0), &["RPM", "\u{d7}1000"]);
         self.draw_porthole(p, pal, geom::TACH_C, self.tach_wheel, &self.tach_spin, w);
         self.draw_hand(p, pal, c, self.tach_angle, w);
-        if let Some(h) = self.rev.look().hub {
+        if let Some(h) = look.hub {
             let ([r, width, halo, glow], light) = (HUB_LAMP, hue(pal, h));
             p.fill(&Shape::ring(c, r, halo), light.fade(glow));
             p.fill(&Shape::ring(c, r, width), light);
         }
     }
 
-    /// The red zone from the live shift rpm to the live limiter (RL15), and over it the rev band: the
-    /// build-up from `stage2` × shift to the rpm, warm at the shift, red on the limiter.
+    /// The rev band: the build-up from `stage2` × shift to the rpm, warm at the shift, red on the limiter,
+    /// where it ends at the live limiter (RL15).
     fn draw_band(&self, p: &mut Painter<'_>, pal: &Palette, c: Vec2) {
         let (s, look, level) = (self.rev_scale, self.rev.look(), self.rev.level());
         let arc = |a0: f32, a1: f32, width: f32| Shape::arc(c, geom::RING_R, width, a0, (a1 - a0).max(0.0), Cap::Butt);
-        if let Some((from, to)) = scale::red_zone(self.sig.shift_rpm, self.sig.limiter_rpm) {
-            p.fill(
-                &arc(s.angle(from), s.angle(to), ZONE_W),
-                pal.roles.warning.fade(look.zone_opacity),
-            );
-        }
         let (Some(h), Some((from, to))) = (look.ring, self.rev.fill()) else {
             return;
         };
@@ -341,8 +350,7 @@ impl PaganiHorologerie {
         let c = at(geom::SPEED_C);
         lit_rim(p, c);
         let s = Scale::speed(self.sig.unit);
-        let print = |_: f32| inked(PRINT_INK, self.still.print);
-        self.draw_marks(p, c, &s, geom::NUMERAL_CAP[1], print, |v| v.round().max(0.0) as u32);
+        self.draw_marks(p, c, &s, geom::NUMERAL_CAP[1], None, |v| v.round().max(0.0) as u32);
         let unit = match self.sig.unit {
             SpeedUnit::Kmh => "Km/h",
             SpeedUnit::Mph => "Mph",
@@ -352,30 +360,52 @@ impl PaganiHorologerie {
         self.draw_hand(p, pal, c, self.speed_angle, w);
     }
 
-    /// One dial's ticks and its numerals, `cap` px high; `ink` and `label` by value. The numerals are the
-    /// car's own type ([`numerals`]) until the driver picks a font.
+    /// One dial's ticks and its numerals, `cap` px high, with its `red` end; `label` by value. The numerals
+    /// are the car's own type ([`numerals`]) until the driver picks a font.
     fn draw_marks(
         &self,
         p: &mut Painter<'_>,
         c: Vec2,
         s: &Scale,
         cap: f32,
-        ink: impl Fn(f32) -> Color,
+        red: Option<RedEnd>,
         label: impl Fn(f32) -> u32,
     ) {
+        let print = inked(PRINT_INK, self.still.print);
+        let end = |v: f32| red.filter(|r| v >= r.from - 1e-3);
+        let [soft, strong, halo, middle] = RED_GLOW;
         for i in 0..s.ticks() {
             let (v, numbered) = s.tick(i);
-            let [out, width, opacity] = TICKS[usize::from(!numbered)];
+            let end = end(v);
+            let [out, width, opacity] = match end {
+                Some(_) => TICK_RED,
+                None => TICKS[usize::from(!numbered)],
+            };
             let a = s.angle(v);
-            p.fill(
-                &Shape::line(polar(c, geom::TICK_IN, a), polar(c, out, a), width),
-                ink(v).fade(opacity),
-            );
+            let tick = Shape::line(polar(c, geom::TICK_IN, a), polar(c, out, a), width);
+            if let Some(r) = end.filter(|r| r.lit) {
+                let glow = Glow {
+                    sigma: soft,
+                    intensity: strong,
+                    fill_inside: true,
+                };
+                p.glow(&tick, r.ink, glow);
+            }
+            p.fill(&tick, end.map_or(print, |r| r.ink).fade(opacity));
         }
         let mut text: StackStr<8> = StackStr::default();
         for i in 0..s.numerals() {
             let v = s.numeral(i);
-            let (at, value, ink) = (polar(c, geom::NUMERAL_R, s.numeral_angle(i)), label(v), ink(v));
+            let (at, value, end) = (polar(c, geom::NUMERAL_R, s.numeral_angle(i)), label(v), end(v));
+            let ink = end.map_or(print, |r| r.ink);
+            if let Some(r) = end.filter(|r| r.lit) {
+                p.fill(
+                    &Shape::circle(at, halo),
+                    Gradient::radial(at, halo)
+                        .stop(0.0, r.ink.fade(middle))
+                        .stop(1.0, r.ink.fade(0.0)),
+                );
+            }
             if self.faces.figure == self.own.figure {
                 numerals::print(p, at, value, cap, ink);
                 continue;

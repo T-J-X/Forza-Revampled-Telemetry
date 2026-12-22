@@ -4,8 +4,8 @@
 //! 30 km/h, and 370 at the end, with a tick every 10.
 //!
 //! The rev scale is set per car (rev-limiter spec RL15, RL16): its end is the next whole step
-//! above the limiter, numerals every step, ticks every quarter step. The red zone runs from the
-//! live shift rpm to the live limiter, never from a fixed numeral. The speed scale is fixed per
+//! above the limiter, numerals every step, ticks every quarter step. Its red end starts at the live
+//! shift rpm, never at a fixed numeral. The speed scale is fixed per
 //! unit, as on the real car. No photograph shows a face in mph, so that one is this dash's own by the
 //! car's rule: 0, 20, then every 30 to 230. 230 mph is 370 km/h, so the hand stands at the same angle
 //! for the same speed on both.
@@ -55,7 +55,7 @@ pub fn rev_step(limiter_rpm: f32) -> f32 {
 }
 
 /// The rev scale's end: the next whole step above the limiter (AGENTS.md "Done means": 6,700
-/// rpm gives 7,000; a limiter on a step goes one step further so the red zone stays on the face).
+/// rpm gives 7,000; a limiter on a step goes one step further so its mark stays on the face).
 #[must_use]
 pub fn rev_full(limiter_rpm: f32) -> f32 {
     let l = finite_or(limiter_rpm, 0.0).clamp(0.0, MAX_FULL_RPM);
@@ -174,12 +174,13 @@ impl Scale {
     }
 }
 
-/// The red zone on the rev scale: from the live shift rpm to the live limiter (RL15). `None`
-/// until both are known and the shift sits under the limiter.
+/// Where the rev scale's red end starts: at the live shift rpm, never at a rounded place (RL15). Every
+/// mark from there to the end of the scale is red print, as on the car. `None` until the shift and the
+/// limiter are known and the shift sits under the limiter.
 #[must_use]
-pub fn red_zone(shift_rpm: f32, limiter_rpm: f32) -> Option<(f32, f32)> {
+pub fn red_from(shift_rpm: f32, limiter_rpm: f32) -> Option<f32> {
     let (s, l) = (finite_or(shift_rpm, 0.0), finite_or(limiter_rpm, 0.0));
-    (l >= MIN_LIMITER_RPM && s > 0.0 && s < l).then_some((s, l))
+    (l >= MIN_LIMITER_RPM && s > 0.0 && s < l).then_some(s)
 }
 
 /// The numeral's printed text for a rev value: thousands (×1000 rpm), so 7,000 prints "7".
@@ -238,19 +239,24 @@ mod tests {
         }
     }
 
-    /// RL15 and RL16 at the spec's limiters: the red zone is the live shift to the live limiter,
-    /// both on the face; the numerals stay at most 11, at least 24° apart, and never under the
-    /// porthole (the 90° gap round 6 o'clock).
+    /// RL15 and RL16 at the spec's limiters: the red end starts at the live shift point and holds the last
+    /// tick and the last figure, the limiter stands on the face; the numerals stay at most 11, at least
+    /// 24° apart, and never under the porthole (the 90° gap round 6 o'clock).
     #[test]
-    fn red_zone_and_numerals_hold_at_every_spec_limiter() {
+    fn the_red_end_and_numerals_hold_at_every_spec_limiter() {
         for limiter in [
             4_500.0, 7_000.0, 7_050.0, 8_700.0, 9_500.0, 12_000.0, 18_000.0, 24_000.0,
         ] {
             let shift = limiter * 0.97;
             let s = Scale::rev(limiter);
-            let (from, to) = red_zone(shift, limiter).expect("known limiter");
-            assert_eq!((from, to), (shift, limiter), "never a rounded scale end or a numeral");
-            assert!(s.angle(to) < s.angle(s.full), "limiter mark on the face at {limiter}");
+            let from = red_from(shift, limiter).expect("known limiter");
+            assert_eq!(from, shift, "never a rounded scale end or a numeral");
+            let red = (0..s.ticks()).filter(|&i| s.tick(i).0 >= from).count();
+            assert!((1..=8).contains(&red), "{limiter}: {red} red ticks");
+            assert!(
+                s.angle(limiter) < s.angle(s.full),
+                "limiter mark on the face at {limiter}"
+            );
             assert!(s.numerals() <= MAX_NUMERALS, "{limiter}: {}", s.numerals());
             let gap = (s.angle(s.step) - s.angle(0.0)).to_degrees();
             assert!(gap >= 24.0, "{limiter}: numerals {gap}° apart");
@@ -274,9 +280,9 @@ mod tests {
             assert!(s.angle(f32::NAN).is_finite());
         }
         assert_eq!(Scale::rev(1e9).full, MAX_FULL_RPM);
-        assert!(red_zone(6_000.0, 0.0).is_none());
-        assert!(red_zone(7_000.0, 6_700.0).is_none());
-        assert!(red_zone(f32::NAN, 6_700.0).is_none());
+        assert!(red_from(6_000.0, 0.0).is_none());
+        assert!(red_from(7_000.0, 6_700.0).is_none());
+        assert!(red_from(f32::NAN, 6_700.0).is_none());
     }
 
     /// The car's own km/h face, 0, 20, 50, 80 … 350 and 370 with a tick every 10, and the mph face made

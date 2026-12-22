@@ -7,7 +7,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 | Step | Load | For this dash |
 |---|---|---|
 | Needle, porthole, compact board | `penpot` MCP on one writer, `automotive-hardware-parity`, `driver-glance-and-motion-audit` | Beside A2, C2 and E1 at one size, in mph. `visual-review glance` on the needles and the screen figures, over the light silver |
-| Milling texture | `comfyui-hero-textures` | One macro for the crescent, 4096 px, seamless: `MILLING` in the recipe, seed 34216. Its prompt asks for no grooves, so it serves the upright lines as it stands; it varies their depth by 20% at most. The lines stay procedural, because SDXL cannot hold an exact pitch |
+| Milling texture | `comfyui-hero-textures` | One macro for the crescent, 4096 px, seamless: `MILLING` in the recipe, seed 40221: sandblasted aluminium, a fine even grain without grooves, so it serves the upright lines; it varies their depth by 20% at most. The first one (seed 34216) carried the damage of the old seam repaint. The lines stay procedural, because SDXL cannot hold an exact pitch |
 | Plate v7 and its sprites | `film-grade-hardware`, `blender-hero-assets` | One job in the light finish of R0, built from `shape.rs` (every form at its measured size) and `sculpt.rs` |
 | Code | `rust-best-practices`, `instrument-motion` | `limiter_held` (PR 183), then the marks that the final plate moves |
 | Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Squint measure of the needles, `held_sequence` for the flash audit |

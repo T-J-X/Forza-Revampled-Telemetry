@@ -132,8 +132,8 @@ fn material(f: Finish) -> Mat {
         // No shading at all: a black with a coat mirrors the studio and reads grey.
         Finish::Black => mat::emissive([0.0, 0.0, 0.0], 0.0),
         Finish::Glass => mat::ink([0.004, 0.004, 0.005]).rough(0.18).set("spec", 0.25),
-        Finish::Print => mat::polished([0.045, 0.046, 0.05]).rough(0.42),
-        Finish::Ticks => mat::polished([0.062, 0.063, 0.068]).rough(0.38),
+        Finish::Print => mat::polished([0.034, 0.035, 0.038]).rough(0.42),
+        Finish::Ticks => mat::polished([0.047, 0.048, 0.052]).rough(0.38),
         Finish::Bevel => mat::polished([0.10, 0.10, 0.11]).rough(0.36),
         Finish::Collar => mat::polished([0.29, 0.30, 0.32]).rough(0.34),
         Finish::Silver => mat::polished(SILVER).rough(0.24),
@@ -414,6 +414,11 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let looking = ctx.only.as_deref().is_some_and(|o| o.starts_with("look"));
     // 1. ComfyUI: the milling macro.
     let macro_png = texture::make_texture(&ctx.paths, &MILLING, MILL_SIZE, &scratch.join("textures"));
+    if let (Some(m), Ok(tile)) = (&ctx.paths.masters, &macro_png) {
+        // Asset check lays the tile beside the picture SDXL drew (A12).
+        copy_master(m, "comfyui", tile)?;
+        copy_master(m, "comfyui", &tile.with_file_name(format!("{}_base.png", MILLING.name)))?;
+    }
     let relief = match macro_png.as_deref().map(Relief::load) {
         Ok(r) => Some(r?),
         Err(e) if looking => {
@@ -429,9 +434,6 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let macro_png = macro_png?;
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
-    if let Some(m) = &ctx.paths.masters {
-        copy_master(m, "comfyui", &macro_png)?;
-    }
     let mut rows = vec![format!(
         "| (no runtime file: cut into the plate's face) | seamless milling macro | {MILL_SIZE}x{MILL_SIZE} | master | comfyui:pagani_horologerie::MILLING (SDXL base 1.0 + refiner when installed, 1024², dpmpp_2m karras, half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed={seed} prompt=\"{prompt}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the machined face's grain: it lifts the lines by {MILL_DEPTH} px per deviation, one repeat per {MILL_TILE} px. Master `D:\\FH6\\dashes\\pagani_horologerie\\masters\\comfyui\\{file}` |",
         seed = MILLING.seed,

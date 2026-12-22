@@ -9,8 +9,8 @@
 //! The rev indication lives in two parts the car has (TJX's golden rule): the band on the rev
 //! counter's printed ring, which fills from `stage2` × the live shift rpm, and the two bowed light lines
 //! round the gear, warm and steady at the shift and red on the limiter; the hub lamp warms with them.
-//! Only the band's tip strobes, and only on the limiter ([`stages`]). The red zone runs from the live
-//! shift rpm to the live limiter and the rev scale ends one step above the limiter ([`scale`]).
+//! Only the band's tip strobes, and only on the limiter ([`stages`]). The rev scale ends one step above
+//! the limiter; its red end is print from the live shift rpm up, lit from the shift on ([`scale`]).
 //!
 //! Modules: [`geom`] (the zone table), [`hardware`] (the plate and sprites), [`scale`], [`numerals`],
 //! [`stages`], [`needles`], [`drum`], [`porthole`], [`readout`] and `draw`.

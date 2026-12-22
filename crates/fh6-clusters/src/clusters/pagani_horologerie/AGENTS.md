@@ -29,7 +29,7 @@ What those years tell you here:
 - **Light metal, black ring.** In daylight the crescent's face is 13 times as bright as the printed ring. Board v4.0 has 3 times, which is why it reads as one dark plate. R0 sets the body at 0.22 to 0.30; the car's ratio then puts the ring at 0.017 to 0.023. Keep it there or darker, so that the print keeps its contrast. [JPEG medians: A2 0.415 to 0.032, board 0.031 to 0.0097; R0, point 5]
 - **Machined lines need light metal.** They stand upright, 6 px apart, each with its own depth (A10): E1 (reference 01) shows 3.05 to 3.12 of its own px to a line, which is 6.0 to 6.2 px here. A2 to A4 and B2 show wider bands that are moiré of the camera, not lines, and the 8 px of board v4.0 came from them. The coupe of C2 has no lines: its face is bead-blasted. [E1; measured 2026-12-22]
 - **The almond belongs to the dial.** Over each hub lies a pointed almond plate, about 93 x 17 px, its middle about 45 px above the hub's. R0 passed the board without it, because the name on it would bake in a maker. Cut blank it bakes in none: board v4.2 draws it blank and asks. [A8, A9, C3, E1]
-- **The red is print.** With the needle at 0 the car shows a red 7 and three heavy red ticks at the end of its rev scale. We print them in cream until the shift (RL18, board v3.3) and show a dim red band, which R0 passed. Our #E0241A is 0.17, under the limit for rest, so the car's way would pass too, and the arc that grows would have no rival: an open question. [E1 for the red, C2 for the three ticks; `draw.rs`]
+- **The red is print.** With the needle at 0 the car shows a red 7 and three heavy red ticks at the end of its rev scale. So does ours (Lead · Design, 2026-12-22): every figure and tick from the live shift point to the end of the scale is print in #E0241A, relative luminance 0.17, under the 0.20 for rest, and the ticks are heavy and long. At the shift the same print lights up (#FF5B45, with a glow) and stays steady. No red band is drawn beside it, so the arc that grows has no rival. [E1 for the red, C2 for the three ticks; `stages.rs`, `draw.rs`]
 - **A gauge motor has a top speed.** The X27, a common one, turns at most 600 degrees a second. A sweep over our 270 degrees takes it 0.45 s, 0.47 s with its run-up and stop: 0.47 s each way, 0.94 s in all (`needles.rs`). That the Utopia sweeps at all is not proven. [[X27 motor specification](https://4tronix.co.uk/zeropoint/x27_spec.pdf), read as a search extract; RESEARCH.md, "Step 1 completed ahead", item 14]
 - **Silver shows a fan, not a tone.** Centre and hub are turned: on A8 the angle alone explains 85% of the light on the centre's lower part and 84% on the hub (A9 gives 38% and 77%, under a reflection in the glass). v6.1 had polished silver with no turned grain and came back as an even grey disc. Give it the grain and one key, and let the fan move with lateral G. [A8, A9; stage 4 of plate v6.1]
 - **The screen has its own type and its own two colours.** A wide geometric sans, with a round one-storey a and a circle for the o; of the repo's fonts Outfit comes closest (measured beside D2 and A7). Labels are yellow-green in mixed case, figures and scales warm cream, the neighbouring gears yellow-green on a faint glow, the unit small and close behind its figure; the two lines fade out at both ends. Nothing on it is cyan or yellow, as our boards had it up to v4.1. [D2, A7, E1; board v4.2]
@@ -70,12 +70,12 @@ The chapter ring of the rev dial is the instrument. The two bowed light lines ro
 
 | State | What shows |
 |---|---|
-| Rest | the two lines white; the red zone dim, from the car's shift point to its limiter |
+| Rest | the two lines white; the scale's red end as dark print, from the car's shift point up |
 | Build-up | a cream arc grows on the chapter ring from 85% of the shift point |
-| Shift | the ring full in the warm shift colour, lines and hub lamp warm, all steady |
+| Shift | the red end lights up; the arc full in the warm shift colour, lines and hub lamp warm, all steady |
 | Limiter | ring sector, lines and hub lamp steady red; only the last 11 degrees (31 px) strobe at 10 Hz, white-hot and lit first, behind a thin black seam. Reduced flash: a 2 Hz breath |
 
-In top gear, where no shift is due, the shift look stays off (`no_shift_cue`). The tip follows the driver's limiter style: strobe, breath or steady.
+The limiter look holds for half a second after the last limiter frame (`limiter_held`), so an engine that bounces off its limiter moves only the tip, which reads `on_limiter`. In top gear, where no shift is due, the shift look stays off (`no_shift_cue`). The tip follows the driver's limiter style: strobe, breath or steady.
 
 ## What must be recognisable
 

@@ -1,13 +1,14 @@
 //! The rev indication's four stages (rev-limiter spec section 4; board v4.2). It lives in
-//! two parts the car has: the band outside the rev counter's ticks, and the two bowed light lines
-//! round the gear (the real screen draws them red in SPORT). No lamp row.
+//! parts the car has: the red end of the rev scale (its figure and its heavy ticks, print), the band
+//! outside the ticks, and the two bowed light lines round the gear (the real screen draws them red in
+//! SPORT). No lamp row.
 //!
-//! | Stage | Comes on | Rev band | Gear lines | Hub lamp |
-//! |---|---|---|---|---|
-//! | Rest | | the red zone, dim | cool white, thin and dim | dark |
-//! | Build-up | `stage2` (0.85) × the live shift rpm | cream, from there to the rpm, 85% | the same | dark |
-//! | Shift | the live shift rpm | warm, full, steady | warm, steady | warm, steady |
-//! | Limiter | `Signals::on_limiter` | red, steady; only its tip strobes (below) | red, steady | red, steady |
+//! | Stage | Comes on | Red end | Rev band | Gear lines | Hub lamp |
+//! |---|---|---|---|---|---|
+//! | Rest | | print, dark red | dark | cool white, thin and dim | dark |
+//! | Build-up | `stage2` (0.85) × the live shift rpm | the same | cream, from there to the rpm, 85% | the same | dark |
+//! | Shift | the live shift rpm | lit, steady | warm, full, steady | warm, steady | warm, steady |
+//! | Limiter | `Signals::limiter_held` | lit, steady | red, steady; only its tip strobes (below) | red, steady | red, steady |
 //!
 //! With nothing to shift to (`Signals::no_shift_cue`: the top gear, or a car without the cue) the
 //! build-up runs on to the limiter and the shift stage stays out (RL17).
@@ -17,7 +18,10 @@
 //! when off, at 10 Hz from its first frame, behind a black seam so it never flashes red. That keeps the
 //! flashing area under the 42 px shift-strip line. The driver's limiter style can turn the strobe into a
 //! 2 Hz breath or a steady light ([`LimiterStyle`]).
-//! Every stage reads Signals (raw rpm, `shift_rpm`, `on_limiter`) and lands on the crossing
+//! The strobe reads `on_limiter`, so it is dark while the engine bounces under its limiter; everything
+//! else, the breath and the steady light with it, reads `limiter_held`, which the kit keeps on for half
+//! a second, so no large part flickers with the bounce (the note under RL13).
+//! Every stage reads Signals (raw rpm, `shift_rpm`, the limiter's two flags) and lands on the crossing
 //! frame; build-up and shift release `revStages.hysteresisRpm` under their thresholds (RL8–RL10).
 //! The hub lamp is Lead · Design's R0 item: a ring of light on the hub that never strobes.
 
@@ -65,7 +69,10 @@ pub enum Stage {
 pub struct RevState {
     build: bool,
     shift: bool,
+    /// The limiter look holds.
     limiter: bool,
+    /// The engine is on the limiter this frame.
+    cut: bool,
     rpm: f32,
     shift_rpm: f32,
     limiter_rpm: f32,
@@ -97,10 +104,12 @@ impl RevState {
             self.build = false;
             self.shift = false;
             self.limiter = false;
+            self.cut = false;
         } else {
             self.shift_rpm = shift;
             self.build_from = build_pct * shift;
-            self.limiter = sig.on_limiter;
+            self.limiter = sig.limiter_held;
+            self.cut = sig.on_limiter;
             let past_shift = latch(self.shift, rpm, shift, hyst) && !sig.no_shift_cue;
             self.shift = past_shift || self.limiter;
             self.build = latch(self.build, rpm, self.build_from, hyst) || self.shift;
@@ -108,7 +117,11 @@ impl RevState {
         if limiter > 0.0 {
             self.limiter_rpm = limiter;
         }
-        self.clock.update(self.limiter, dt);
+        let lamp = match style {
+            LimiterStyle::Strobe => self.cut,
+            LimiterStyle::Breath | LimiterStyle::Steady => self.limiter,
+        };
+        self.clock.update(lamp, dt);
     }
 
     /// True at the top of the revs: from the shift cue on, or within [`REST_BAND_RPM`] of the
@@ -164,10 +177,17 @@ impl RevState {
 
     /// The limiter tip's light, 0 (red-dark [`TIP_OFF`]) to 1 (white-hot [`TIP_ON`]), or `None` off
     /// the limiter: the 10 Hz strobe lit on its first frame, the 2 Hz breath or a steady light, as the
-    /// driver chose (RL9, RL13, RL14).
+    /// driver chose (RL9, RL13, RL14). The strobe is dark while the engine is under its limiter.
     #[must_use]
     pub fn tip(&self) -> Option<f32> {
-        (self.stage() == Stage::Limiter).then(|| Strobe::LIMITER.limiter_light(&self.clock, self.clock.t(), self.style))
+        let dark = self.style == LimiterStyle::Strobe && !self.cut;
+        (self.stage() == Stage::Limiter).then(|| {
+            if dark {
+                0.0
+            } else {
+                Strobe::LIMITER.limiter_light(&self.clock, self.clock.t(), self.style)
+            }
+        })
     }
 
     /// True while something here changes without new telemetry (the tip's strobe or breath).
@@ -214,8 +234,8 @@ impl Hue {
 pub struct Look {
     /// The rev band's light, `None` at rest.
     pub ring: Option<Hue>,
-    /// The red zone's opacity (live shift to live limiter).
-    pub zone_opacity: f32,
+    /// The red end's colour (sRGB): [`RED_PRINT`] or [`RED_LIT`].
+    pub red: u32,
     /// The gear lines' light.
     pub line: Hue,
     /// The gear lines' stroke.
@@ -224,12 +244,14 @@ pub struct Look {
     pub line_opacity: f32,
     /// The hub lamp's light (R0), `None` below the shift; it never strobes.
     pub hub: Option<Hue>,
-    /// From the shift on, the band and the lines glow.
+    /// From the shift on, the red end, the band and the lines glow.
     pub glow: bool,
 }
 
-/// The red zone's opacity off the limiter.
-pub const ZONE_DIM: f32 = 0.5;
+/// The red end of the rev scale at rest: dark red print, relative luminance 0.17 (under RL18's 0.20).
+pub const RED_PRINT: u32 = 0x00E0_241A;
+/// The same print lit, from the shift on.
+pub const RED_LIT: u32 = 0x00FF_5B45;
 /// The gear lines at rest: their stroke (px) and opacity.
 pub const LINE_REST: [f32; 2] = [2.8, 0.55];
 /// The gear lines' stroke from the shift on (px).
@@ -256,7 +278,7 @@ impl Look {
                 Stage::Build => Some(Hue::Ink),
                 _ => cue,
             },
-            zone_opacity: if matches!(stage, Stage::Limiter) { 1.0 } else { ZONE_DIM },
+            red: if cue.is_some() { RED_LIT } else { RED_PRINT },
             line,
             line_width,
             line_opacity,
@@ -280,14 +302,16 @@ fn latch(was: bool, rpm: f32, on: f32, hyst: f32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fh6_kit::cluster::{effective_shift_rpm, LimiterLatch};
+    use fh6_kit::cluster::{effective_shift_rpm, LimiterHold, LimiterLatch};
+    use fh6_kit::Color;
 
     const DT: f32 = 1.0 / 60.0;
     const LIMITER: f32 = 6_700.0;
 
-    /// Feeds rpm the way the host does: the shared shift point and limiter latch.
+    /// Feeds rpm the way the host does: the shared shift point, limiter latch and limiter hold.
     struct Feed {
         latch: LimiterLatch,
+        hold: LimiterHold,
         rev: RevState,
         pct: f32,
         style: LimiterStyle,
@@ -297,6 +321,7 @@ mod tests {
         fn new(pct: f32) -> Self {
             Self {
                 latch: LimiterLatch::default(),
+                hold: LimiterHold::default(),
                 rev: RevState::new(),
                 pct,
                 style: LimiterStyle::Strobe,
@@ -304,12 +329,16 @@ mod tests {
         }
 
         fn at(&mut self, rpm: f32) -> &RevState {
+            let shift_rpm = effective_shift_rpm(LIMITER, self.pct);
+            let on_limiter = self.latch.update(rpm, LIMITER);
+            let below_stages = rpm < RevStages::default().stage1 * shift_rpm;
             let sig = Signals {
                 rpm,
                 max_rpm: LIMITER,
                 limiter_rpm: LIMITER,
-                shift_rpm: effective_shift_rpm(LIMITER, self.pct),
-                on_limiter: self.latch.update(rpm, LIMITER),
+                shift_rpm,
+                on_limiter,
+                limiter_held: self.hold.update(on_limiter, below_stages, DT),
                 ..Signals::default()
             };
             self.rev.update(&sig, &RevStages::default(), self.style, DT);
@@ -446,12 +475,15 @@ mod tests {
         let shift = effective_shift_rpm(LIMITER, 0.97);
         let mut rev = RevState::new();
         let mut latch = LimiterLatch::default();
+        let mut hold = LimiterHold::default();
         let mut at = |rpm: f32| {
+            let on_limiter = latch.update(rpm, LIMITER);
             let sig = Signals {
                 rpm,
                 limiter_rpm: LIMITER,
                 shift_rpm: shift,
-                on_limiter: latch.update(rpm, LIMITER),
+                on_limiter,
+                limiter_held: hold.update(on_limiter, false, DT),
                 no_shift_cue: true,
                 ..Signals::default()
             };
@@ -463,7 +495,54 @@ mod tests {
             assert_eq!(at(shift + 20.0), Stage::Build, "no shift cue");
         }
         assert_eq!(at(LIMITER), Stage::Limiter, "the limiter still shows");
+        let held = (0..60).take_while(|_| at(shift + 20.0) == Stage::Limiter).count();
+        assert!(
+            (28..=31).contains(&held),
+            "the look holds half a second, got {held} frames"
+        );
         assert_eq!(at(shift + 20.0), Stage::Build, "and leaves no shift behind it");
+    }
+
+    /// The note under RL13: an engine that bounces off its limiter flickers nothing but the tip.
+    #[test]
+    fn a_bounce_of_3_5_or_8_percent_at_8_hz_moves_only_the_tip() {
+        for style in [LimiterStyle::Strobe, LimiterStyle::Breath, LimiterStyle::Steady] {
+            for depth in [0.03, 0.05, 0.08] {
+                let mut f = Feed::new(0.97);
+                f.style = style;
+                f.at(LIMITER);
+                let (look, fill) = (f.rev.look(), f.rev.fill());
+                let mut last = f.rev.tip().expect("on the limiter");
+                for i in 1..=120 {
+                    // 8 Hz: half of each cycle on the limiter, half of it `depth` under it.
+                    let under = (i as f32 * DT * 8.0).fract() >= 0.5;
+                    let rev = f.at(if under { LIMITER * (1.0 - depth) } else { LIMITER });
+                    let at = format!("{style:?}, {depth}, frame {i}");
+                    assert_eq!((rev.stage(), rev.level()), (Stage::Limiter, 1.0), "{at}");
+                    assert_eq!((rev.look(), rev.fill()), (look, fill), "{at}");
+                    let tip = rev.tip().expect("the limiter look holds");
+                    match style {
+                        LimiterStyle::Strobe => assert!(!(under && depth > 0.03) || tip == 0.0, "{at}: dark under it"),
+                        LimiterStyle::Breath => {
+                            assert!((tip - last).abs() < 0.06, "{at}: {last} to {tip} is a jump");
+                        }
+                        LimiterStyle::Steady => assert_eq!(tip, 1.0, "{at}"),
+                    }
+                    last = tip;
+                }
+            }
+        }
+    }
+
+    /// The limiter look outlasts the limiter by half a second, but never an upshift.
+    #[test]
+    fn the_limiter_look_holds_through_a_bounce_and_ends_with_a_lift() {
+        let mut f = Feed::new(0.97);
+        f.at(LIMITER);
+        assert_eq!(f.at(0.95 * LIMITER).stage(), Stage::Limiter);
+        assert_eq!(f.rev.tip(), Some(0.0), "the strobe is dark under the limiter");
+        assert_eq!(f.at(3_000.0).stage(), Stage::Rest, "a lift ends it on its frame");
+        assert_eq!((f.rev.tip(), f.rev.look().red), (None, RED_PRINT));
     }
 
     #[test]
@@ -503,20 +582,28 @@ mod tests {
         let rest = Look::of(Stage::Rest);
         assert_eq!((rest.ring, rest.hub, rest.glow), (None, None, false));
         assert_eq!((rest.line, rest.line_width, rest.line_opacity), (Hue::Cool, 2.8, 0.55));
-        assert_eq!(rest.zone_opacity, ZONE_DIM, "the red zone is printed dim at rest");
+        assert_eq!(rest.red, RED_PRINT, "the red end is dark print at rest");
         let build = Look::of(Stage::Build);
         assert_eq!(build.ring, Some(Hue::Ink));
         assert_eq!(Look { ring: None, ..build }, rest, "only the band builds");
-        for (stage, hue, zone) in [(Stage::Shift, Hue::Warm, ZONE_DIM), (Stage::Limiter, Hue::Red, 1.0)] {
+        for (stage, hue) in [(Stage::Shift, Hue::Warm), (Stage::Limiter, Hue::Red)] {
             let l = Look::of(stage);
             assert_eq!((l.ring, l.line, l.hub), (Some(hue), hue, Some(hue)), "RL12: one colour");
             assert_eq!((l.line_width, l.line_opacity, l.glow), (LINE_LIT_W, 1.0, true));
-            assert_eq!(l.zone_opacity, zone, "the zone lights only on the limiter");
+            assert_eq!(l.red, RED_LIT, "the red end lights with the shift cue and stays lit");
         }
         assert_eq!(
             [Hue::Ink, Hue::Cool, Hue::Warm, Hue::Red].map(Hue::rgb),
             [0xE8_DEC8, 0xC9_CCD6, 0xFF_E9C2, 0xFF_2A1E]
         );
+    }
+
+    /// RL18: printed red counts at rest, and has to stay under 0.20. Lit, it is far brighter.
+    #[test]
+    fn the_red_print_is_dark_at_rest() {
+        let [print, lit] = [RED_PRINT, RED_LIT].map(|rgb| Color::rgb_u32(rgb).luminance());
+        assert!((0.15..0.18).contains(&print), "{print}");
+        assert!(lit > 1.7 * print, "{lit} over {print}");
     }
 
     #[test]

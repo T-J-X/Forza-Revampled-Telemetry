@@ -26,7 +26,7 @@ pub const TACH_C: [f32; 2] = [-459.0, 17.0];
 pub const SPEED_C: [f32; 2] = [459.0, 17.0];
 /// The printed ring's edges.
 pub const PRINT: [f32; 2] = [100.0, 168.0];
-/// The radius of the rev band and the red zone, outside the ticks.
+/// The radius of the rev band, outside the ticks.
 pub const RING_R: f32 = 162.35;
 /// The ticks' inner end, which they share.
 pub const TICK_IN: f32 = 140.4;
