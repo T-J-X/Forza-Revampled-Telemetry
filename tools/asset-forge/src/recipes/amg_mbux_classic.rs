@@ -949,8 +949,8 @@ fn face_plate(land: &Img, at: [f32; 2]) -> Img {
 }
 
 /// The page's picture: the graded landscape between the dials, soft at its ends. At
-/// [`MASTER_SCALE`]. The board fades it in encoded sRGB and the kit blends in linear light, so the
-/// alpha is the fade's own light.
+/// [`MASTER_SCALE`]. Nothing lies under it, and the overlay is mixed with what is behind it in sRGB,
+/// as the board mixes its layers: so the alpha is the board's own fade.
 fn page_plate(land: &Img) -> Img {
     let [x0, y0, w, h] = PAGE;
     let (left, top) = (x0 - ENVELOPE[0], y0 - ENVELOPE[1]);
@@ -959,7 +959,7 @@ fn page_plate(land: &Img) -> Img {
         let shown = ramp(&PAGE_ACROSS, px / w)[0] * ramp(&PAGE_DOWN, py / h)[0];
         let (lx, ly) = ((left + px) * MASTER_SCALE, (top + py) * MASTER_SCALE);
         let c = [0, 1, 2].map(|ch| land.sample(lx, ly, ch, false));
-        [c[0], c[1], c[2], img::srgb_decode(shown)]
+        [c[0], c[1], c[2], shown]
     })
 }
 
@@ -1446,6 +1446,8 @@ mod tests {
         }
         assert_eq!(alpha(0.5, 0.5), 1.0);
         assert!((im.get(im.w / 2, im.h / 2, 0) - 0.4).abs() < 1e-3);
+        // Its fade is the board's, not the fade's light in linear terms.
+        assert!((alpha(0.5, 0.16) - 0.4157).abs() < 0.01 && (alpha(0.5, 0.82) - 0.4784).abs() < 0.01);
         // No step anywhere along its middle row and column.
         for i in 1..im.w {
             assert!((im.get(i, im.h / 2, 3) - im.get(i - 1, im.h / 2, 3)).abs() < 0.02);

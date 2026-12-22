@@ -3,12 +3,13 @@
 //!
 //! The board blends its opacities in sRGB and the kit blends in linear light, so a board opacity
 //! goes through [`thin`], which gives the same light over black. Over a ground that is lit itself it
-//! goes through [`cover`] (a light ink) or [`dyed`] (an ink that takes a bright ground away).
+//! goes through [`cover`] (a light ink) or [`dyed`] (an ink that takes a bright ground away), and
+//! where the frame is open under it through [`open`].
 
 use super::geom::*;
 use super::lights::Stage;
 use super::page::{self, Page};
-use super::plates::GLASS_END;
+use super::plates::{Dial, GLASS_END};
 use super::{AmgMbuxClassic, Face};
 use crate::common::face_light;
 use fh6_core::{FaceLight, LogoZone};
@@ -39,7 +40,7 @@ const LOGO_DEPTH: u8 = 8;
 const LOGO_GAP: f32 = 5.0;
 const LOGO_BORDER: f32 = 29.0 / 1024.0;
 /// The kit's gradients hold this many stops.
-const STOPS: usize = 8;
+pub(super) const STOPS: usize = 8;
 /// The gear's middle in its dial, and its font size. A 10 is set smaller: at the size of one figure
 /// its corners would reach the needle.
 const GEAR_Y: f32 = -10.0;
@@ -54,6 +55,10 @@ const UNIT_SIZE: f32 = 22.0;
 const SPEED_UNIT_Y: f32 = 54.0;
 const UNIT_OVER_Y: f32 = -92.0;
 const UNIT_UNDER_Y: f32 = 76.0;
+/// What lies under the page's two lines where they fade out: how much of a pixel the landscape covers
+/// there, and its light. Under the upper one it is the last of the sky, under the lower one the
+/// black end of the dunes.
+const UNDER_LINES: [[f32; 2]; 2] = [[0.75, 0.037], [0.22, 0.0]];
 /// The page's title stands over its upper line.
 const TITLE_Y: f32 = -198.0;
 /// The menu's rows; the Trip page is the one the driver is on.
@@ -184,6 +189,26 @@ pub(super) fn dyed(color: Color, opacity: f32, ground: f32) -> Color {
     Color { r, g, b, a: 1.0 - left }
 }
 
+/// `color` at a board opacity where the frame is open: what lies under it covers only `share` of a
+/// pixel, with the light `ground`. Such a pixel leaves the kit as a colour and its coverage, and is
+/// mixed with the picture behind the overlay in sRGB. [`thin`] would lose most of its light there.
+pub(super) fn open(color: Color, opacity: f32, share: f32, ground: f32) -> Color {
+    let opacity = opacity.clamp(0.0, 1.0);
+    let left = (1.0 - opacity) * share.clamp(0.0, 1.0);
+    let all = (opacity + left).max(1e-4);
+    let light = |own: f32| {
+        let shown = linear_to_srgb(own) * opacity + linear_to_srgb(ground) * left;
+        (srgb_to_linear(shown / all) * all - ground * left).max(0.0)
+    };
+    let (r, g, b) = color.straight_rgb();
+    Color {
+        r: light(r),
+        g: light(g),
+        b: light(b),
+        a: opacity,
+    }
+}
+
 /// A soft light (or dark) round a shape. The board blurs in sRGB, where the kit's shadow keeps to
 /// linear light: a blur of the board is a `sigma` of about 0.8 of it here, drawn in by `spread`.
 pub(super) fn soft(p: &mut Painter<'_>, shape: &Shape<'_>, sigma: f32, spread: f32, color: Color) {
@@ -256,13 +281,13 @@ fn slanted_text(p: &mut Painter<'_>, at: Vec2, text: &str, style: TextStyle) {
     p.text(at, text, &style);
 }
 
-/// A red rule 2 px high that fades from `x` towards `end`.
-fn fading_rule(p: &mut Painter<'_>, x: f32, end: f32, y: f32, color: Color) {
-    let paint = Gradient::linear(vec2(x, y), vec2(end, y))
-        .stop(0.0, color)
-        .stop(0.33, thin(color, 0.67))
-        .stop(0.67, thin(color, 0.33))
-        .stop(1.0, Color::TRANSPARENT);
+/// A rule 2 px high that fades evenly from `x` towards `end`; `ink` gives its ink at a board
+/// opacity.
+fn fading_rule(p: &mut Painter<'_>, x: f32, end: f32, y: f32, ink: impl Fn(f32) -> Color) {
+    let paint = (0..STOPS).fold(Gradient::linear(vec2(x, y), vec2(end, y)), |g, i| {
+        let t = i as f32 / (STOPS - 1) as f32;
+        g.stop(t, ink(1.0 - t))
+    });
     p.fill(&Shape::rect(Rect::from_points(vec2(x, y), vec2(end, y + 2.0))), paint);
 }
 
@@ -300,10 +325,28 @@ pub(super) enum Tank {
 }
 
 impl AmgMbuxClassic {
+    /// The board angle a dial's needle stands at.
+    pub(super) fn points_at(&self, dial: Dial) -> f32 {
+        match dial {
+            Dial::Speed => self.speed_scale.degrees(self.speed_hand.value()),
+            Dial::Revs => self.rev_scale.degrees(self.rev_hand.value()),
+        }
+    }
+
+    /// `color` at a board opacity on the page, where the landscape covers `share` of a pixel with the
+    /// light `ground` (none of it: 0). The housing covers all of it.
+    fn on_page(&self, color: Color, opacity: f32, share: f32, ground: f32) -> Color {
+        match (self.housing, self.plates.has_land()) {
+            (true, _) => thin(color, opacity),
+            (false, true) => open(color, opacity, share, ground),
+            (false, false) => open(color, opacity, 0.0, 0.0),
+        }
+    }
+
     /// The left dial: speed.
     pub(super) fn draw_speedometer(&self, p: &mut Painter<'_>) {
         let ink = &self.inks;
-        let deg = self.speed_scale.degrees(self.speed_hand.value());
+        let deg = self.points_at(Dial::Speed);
         self.draw_lines(p, self.speed_scale.lines(), deg, 1.0);
         self.draw_halo(p, deg, 1.0);
         self.draw_ticks(p, None);
@@ -327,7 +370,7 @@ impl AmgMbuxClassic {
     /// The right dial: revs, with the rev limiter built into its scale.
     pub(super) fn draw_rev_counter(&self, p: &mut Painter<'_>) {
         let ink = &self.inks;
-        let deg = self.rev_scale.degrees(self.rev_hand.value());
+        let deg = self.points_at(Dial::Revs);
         let lights = self.lamps.now();
         self.draw_lines(p, self.rev_scale.lines(), deg.max(self.rev_light), lights.lines);
         self.draw_halo(p, deg, lights.lines);
@@ -589,21 +632,21 @@ impl AmgMbuxClassic {
         self.draw_page_ground(p);
         let ink = &self.inks;
         let small = self.print_face();
-        let along = [
-            (0.0, 0.0),
-            (0.12, 0.4),
-            (0.24, 0.8),
-            (0.5, 1.0),
-            (0.76, 0.8),
-            (0.88, 0.4),
-            (1.0, 0.0),
-        ]
-        .into_iter()
-        .fold(
-            Gradient::linear(vec2(-PAGE_LINE_END, 0.0), vec2(PAGE_LINE_END, 0.0)),
-            |g, (t, opacity)| g.stop(t, thin(ink.line, opacity)),
-        );
-        for shape in PAGE_LINES {
+        for (shape, [share, ground]) in PAGE_LINES.into_iter().zip(UNDER_LINES) {
+            let along = [
+                (0.0, 0.0),
+                (0.12, 0.4),
+                (0.24, 0.8),
+                (0.5, 1.0),
+                (0.76, 0.8),
+                (0.88, 0.4),
+                (1.0, 0.0),
+            ]
+            .into_iter()
+            .fold(
+                Gradient::linear(vec2(-PAGE_LINE_END, 0.0), vec2(PAGE_LINE_END, 0.0)),
+                |g, (t, opacity)| g.stop(t, self.on_page(ink.line, opacity, share, ground)),
+            );
             let line = Shape::Polyline {
                 points: &page_line(shape),
                 width: 2.0,
@@ -623,8 +666,12 @@ impl AmgMbuxClassic {
                     &figure.digits(58.0, ink.figure),
                 );
                 p.text(vec2(0.0, -57.0), distance, &self.bold_face().at(27.0, ink.print));
-                fading_rule(p, -32.0, -158.0, -58.0, ink.red);
-                fading_rule(p, 32.0, 158.0, -58.0, ink.red);
+                // The landscape covers every pixel here.
+                for side in [-1.0, 1.0] {
+                    fading_rule(p, 32.0 * side, 158.0 * side, -58.0, |opacity| {
+                        self.on_page(ink.red, opacity, 1.0, 0.0)
+                    });
+                }
                 let label = small.at(24.0, ink.print).tracking(0.3 / 24.0);
                 for (x, value, name) in [
                     (-119.0, self.trip.time.as_str(), "drive time"),
@@ -641,7 +688,8 @@ impl AmgMbuxClassic {
                     let y = -108.0 + 35.0 * i as f32;
                     let style = if i == MENU_AT {
                         let row = Shape::round_rect(Rect::from_xywh(-172.0, y - 16.0, 344.0, 32.0), 8.0);
-                        p.fill(&row, thin(ink.red, 0.22));
+                        // The dunes run out under this row.
+                        p.fill(&row, self.on_page(ink.red, 0.22, 0.70, 0.0));
                         p.stroke(&row, ink.red, Stroke::new(1.5));
                         self.faces.bold[0].at(28.0, ink.live).tracking(0.4 / 28.0)
                     } else {
@@ -669,8 +717,11 @@ impl AmgMbuxClassic {
             };
             p.text(STRIP_AT + vec2(STRIP_PITCH * i as f32, 0.0), letter, &style);
         }
-        fading_rule(p, -150.0, -190.0, STRIP_AT.y - 1.0, ink.red);
-        fading_rule(p, 150.0, 190.0, STRIP_AT.y - 1.0, ink.red);
+        for side in [-1.0, 1.0] {
+            fading_rule(p, 150.0 * side, 190.0 * side, STRIP_AT.y - 1.0, |opacity| {
+                self.on_page(ink.red, opacity, 0.0, 0.0)
+            });
+        }
         let style = LogoStyle {
             tint: ink.logo,
             text: ink.logo.into(),
@@ -680,7 +731,7 @@ impl AmgMbuxClassic {
         // Without the picture's texture its name stands there instead, and names have no mirror image.
         let loaded = |image: &ImageId| p.images().source_size(*image).is_some();
         if let Some(image) = self.logo_alone().filter(loaded) {
-            mirror_logo(p, image, at, ink.logo);
+            mirror_logo(p, image, at, |opacity| self.on_page(ink.logo, opacity, 0.0, 0.0));
         }
     }
 
@@ -786,8 +837,8 @@ fn floor_light(foot: f32, light: Color, dark: Color) -> (Gradient, Gradient) {
 }
 
 /// The foot of the logo `image`, drawn at `at`, in the display's floor: the car shows its AMG
-/// letters like that (photos 01 and 02).
-fn mirror_logo(p: &mut Painter<'_>, image: ImageId, at: Rect, ink: Color) {
+/// letters like that (photos 01 and 02). `ink` gives its ink at a board opacity.
+fn mirror_logo(p: &mut Painter<'_>, image: ImageId, at: Rect, ink: impl Fn(f32) -> Color) {
     let foot = logo_foot(at);
     p.scoped(|p| {
         p.transform(&mirror(foot + 0.5 * LOGO_GAP));
@@ -797,7 +848,7 @@ fn mirror_logo(p: &mut Painter<'_>, image: ImageId, at: Rect, ink: Color) {
             let slice = Rect::from_points(vec2(at.min.x, y - 1.0), vec2(at.max.x, y));
             p.fill(
                 &Shape::rect(slice),
-                ImagePaint::new(image, at).tint(thin(ink, LOGO_TOP * fade)),
+                ImagePaint::new(image, at).tint(ink(LOGO_TOP * fade)),
             );
         }
     });
@@ -926,10 +977,16 @@ mod tests {
     #[test]
     fn the_floor_shows_a_foot_faintly_and_clear_of_the_print_under_it() {
         let ink = inks(FaceLight::Real);
-        let (sign, logo) = (thin(ink.print, FLOOR_TOP), thin(ink.logo, LOGO_TOP));
-        for (faint, own) in [(sign, 0.36), (logo, 0.18)] {
-            // `luminance` is the straight colour's; over black its coverage makes it light.
-            let share = faint.luminance() * faint.a / own;
+        // `luminance` is the straight colour's; over black its coverage makes it light.
+        let sign = thin(ink.print, FLOOR_TOP);
+        for (faint, own) in [
+            (sign.luminance() * sign.a, 0.36),
+            (
+                srgb_to_linear(seen(open(ink.logo, LOGO_TOP, 0.0, 0.0), 0.0, 0.0)[1]),
+                0.18,
+            ),
+        ] {
+            let share = faint / own;
             assert!((0.05..0.20).contains(&share), "{share}");
         }
         // The 1/2 under the pump: its capitals are 0.70 of its size.
@@ -963,6 +1020,38 @@ mod tests {
         for (c, board) in [(rest.r, 54.3), (rest.g, 5.3), (rest.b, 14.2)] {
             assert!((linear_to_srgb(c) * 255.0 - board).abs() < 4.0);
         }
+    }
+
+    /// What the kit's last step makes of `ink` over a ground of the light `ground` that covers `share`
+    /// of a pixel (`fs_resolve`), over black: the sRGB values that show.
+    fn seen(ink: Color, share: f32, ground: f32) -> [f32; 3] {
+        let left = (1.0 - ink.a) * share;
+        let a = ink.a + left;
+        [ink.r, ink.g, ink.b].map(|c| linear_to_srgb(((c + ground * left) / a.max(1e-4)).min(1.0)) * a)
+    }
+
+    /// Where the frame is open an ink keeps the board's sRGB mix, whatever covers a part of the pixel;
+    /// [`thin`] loses most of its light there.
+    #[test]
+    fn an_ink_on_an_open_frame_gives_the_boards_light() {
+        for color in [Color::rgb_u32(0xE3_12_2E), Color::WHITE.intensity(0.18), Color::WHITE] {
+            let (r, g, b) = color.straight_rgb();
+            for (share, ground) in [(0.0, 0.0), (0.22, 0.0), (0.75, 0.037), (1.0, 0.0), (1.0, 0.012)] {
+                for opacity in [0.05, 0.2, 0.4, 0.8, 1.0] {
+                    let shown = seen(open(color, opacity, share, ground), share, ground);
+                    for (shown, own) in shown.into_iter().zip([r, g, b]) {
+                        let board = linear_to_srgb(own) * opacity + linear_to_srgb(ground) * (1.0 - opacity) * share;
+                        // An ink darker than its ground cannot take light away.
+                        if own >= ground {
+                            assert!((shown - board).abs() < 2e-3, "{share} {opacity}: {shown} {board}");
+                        }
+                    }
+                }
+            }
+        }
+        let [_, lost, _] = seen(thin(Color::WHITE, 0.3), 0.0, 0.0);
+        assert!(lost < 0.1, "{lost}: the reason for `open`");
+        assert_eq!(open(Color::WHITE, 0.0, 0.0, 0.0), Color::TRANSPARENT);
     }
 
     /// What an ink gives over a lit ground is the board's own sRGB mix: exactly with [`dyed`], and

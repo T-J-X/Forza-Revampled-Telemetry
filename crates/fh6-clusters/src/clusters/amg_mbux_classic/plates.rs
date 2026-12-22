@@ -5,7 +5,7 @@
 //! anchor. The car shows them on a screen, so their light stands still. A file that is missing is
 //! drawn plainly.
 
-use super::draw::{band, dyed, soft, thin, turned, upright};
+use super::draw::{band, dyed, soft, thin, turned, upright, STOPS};
 use super::geom::*;
 use super::AmgMbuxClassic;
 use crate::common::face_light;
@@ -102,6 +102,11 @@ impl Plates {
 }
 
 impl Plates {
+    /// Whether the page's landscape is there.
+    pub fn has_land(&self) -> bool {
+        self.land.is_some()
+    }
+
     /// The light of the glass under the fine lines, or none where the face is drawn plainly.
     pub fn glass(&self) -> f32 {
         if self.face_speed.is_some() {
@@ -116,6 +121,10 @@ impl AmgMbuxClassic {
     /// A dial's face with its glass, and the ring round it. In px round the dial's centre.
     pub(super) fn draw_dial(&self, p: &mut Painter<'_>, dial: Dial) {
         let ink = &self.inks;
+        p.scoped(|p| {
+            p.scale(K);
+            self.draw_star_outside(p, self.points_at(dial));
+        });
         let face = match dial {
             Dial::Speed => self.plates.face_speed,
             Dial::Revs => self.plates.face_revs,
@@ -199,21 +208,47 @@ impl AmgMbuxClassic {
         });
     }
 
-    /// The white star where the needle meets the ring. Its two flares keep level and upright.
+    /// The white star where the needle meets the ring, as far as the dial reaches.
     pub(super) fn draw_star(&self, p: &mut Painter<'_>, deg: f32) {
+        p.scoped(|p| {
+            p.clip(square(RING_R), RING_R);
+            self.star(p, deg, |ink| ink);
+        });
+    }
+
+    /// The star's light beyond the ring; the dial is drawn over the rest of it. The frame is open
+    /// there, and a thin ink that covers an open pixel loses most of its light, so this is light that
+    /// covers nothing.
+    fn draw_star_outside(&self, p: &mut Painter<'_>, deg: f32) {
+        self.star(p, deg, |ink| Color { a: 0.0, ..ink });
+    }
+
+    /// The star with its two flares, which keep level and upright.
+    fn star(&self, p: &mut Painter<'_>, deg: f32, light: impl Fn(Color) -> Color) {
         let ink = &self.inks;
         p.scoped(|p| {
             p.translate(polar(STAR_AT, deg));
-            soft(p, &Shape::circle(Vec2::ZERO, 11.0), 3.44, -3.2, ink.lit.fade(0.31));
-            soft(p, &Shape::circle(Vec2::ZERO, 5.0), 1.6, -1.6, ink.star.fade(0.728));
-            p.fill(&Shape::circle(Vec2::ZERO, 3.2), ink.star);
+            soft(
+                p,
+                &Shape::circle(Vec2::ZERO, 11.0),
+                3.44,
+                -3.2,
+                light(ink.lit.fade(0.31)),
+            );
+            soft(
+                p,
+                &Shape::circle(Vec2::ZERO, 5.0),
+                1.6,
+                -1.6,
+                light(ink.star.fade(0.728)),
+            );
+            p.fill(&Shape::circle(Vec2::ZERO, 3.2), light(ink.star));
             for (half, thick, opacity) in [(vec2(34.0, 0.0), 1.6, 0.8), (vec2(0.0, 15.0), 1.4, 0.7)] {
-                let paint = Gradient::linear(-half, half)
-                    .stop(0.0, Color::TRANSPARENT)
-                    .stop(0.25, thin(ink.star, 0.5 * opacity))
-                    .stop(0.5, thin(ink.star, opacity))
-                    .stop(0.75, thin(ink.star, 0.5 * opacity))
-                    .stop(1.0, Color::TRANSPARENT);
+                // It fades evenly from the middle to both of its ends.
+                let paint = (0..STOPS).fold(Gradient::radial(Vec2::ZERO, half.length()), |g, i| {
+                    let t = i as f32 / (STOPS - 1) as f32;
+                    g.stop(t, light(thin(ink.star, opacity * (1.0 - t))))
+                });
                 p.fill(&Shape::line(-half, half, thick), paint);
             }
         });
