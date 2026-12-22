@@ -1185,6 +1185,8 @@ fn render_motion(
     }
     let mut host = review_host(tokens);
     host.set_fonts(kit.fonts().families());
+    // The overlay builds the first card's dashes while it is hidden.
+    while host.warm(kit, &ctx.device, &ctx.queue, assets, &cfg, view) {}
     run.open(&mut host, &cfg);
     let base = Layout::from_config(&cfg, tokens, view, (W, H));
     let dir = out.join("osd").join(run.dir);

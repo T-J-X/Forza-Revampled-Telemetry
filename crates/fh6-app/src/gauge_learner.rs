@@ -20,7 +20,7 @@ use fh6_core::{AppConfig, CarDatabase};
 use fh6_osd::{LearnFailure, LearnStatus};
 use fh6_win::wgc::{self, CaptureFrame, CaptureRegion, Readback, WindowCapture};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -37,7 +37,8 @@ pub const FRAMES: usize = 90;
 const FRAME_GAP: Duration = Duration::from_millis(33);
 /// The longest the capture may take before it gives up.
 const CAPTURE_LIMIT: Duration = Duration::from_secs(8);
-/// How long an armed learn waits for the cockpit view before it is dropped.
+/// How long an armed learn waits for the cockpit view, from when the menu closes, before it is
+/// dropped.
 const ARMED_LIMIT: Duration = Duration::from_secs(120);
 
 /// What the render loop knows this frame.
@@ -51,7 +52,7 @@ pub struct TickInput {
     pub race_on: bool,
     /// The game is the foreground window.
     pub foreground: bool,
-    /// The car being driven.
+    /// The car being driven, or the one last driven while the game is paused.
     pub car_ordinal: i32,
     /// The overlay's target size (the game's client size for a borderless game).
     pub target: (u32, u32),
@@ -60,6 +61,10 @@ pub struct TickInput {
 #[derive(Debug)]
 struct Shared {
     status: Mutex<LearnStatus>,
+    /// The car that a result in `status` is about.
+    result_car: AtomicI32,
+    /// The car of the last tick.
+    car: AtomicI32,
     armed_at: Mutex<Option<Instant>>,
     busy: AtomicBool,
 }
@@ -81,6 +86,8 @@ impl GaugeLearner {
         Self {
             shared: Arc::new(Shared {
                 status: Mutex::new(LearnStatus::Idle),
+                result_car: AtomicI32::new(0),
+                car: AtomicI32::new(0),
                 armed_at: Mutex::new(None),
                 busy: AtomicBool::new(false),
             }),
@@ -101,25 +108,41 @@ impl GaugeLearner {
         self.set(LearnStatus::Armed);
     }
 
-    /// The state for the OSD row (never blocks: a busy lock reads as capturing).
+    /// The state for the OSD row (never blocks: a busy lock reads as capturing). A result is about
+    /// the car it ran in: in another car the row offers to run it.
     #[must_use]
     pub fn status(&self) -> LearnStatus {
-        self.shared.status.try_lock().map_or(LearnStatus::Capturing, |s| *s)
+        let Ok(status) = self.shared.status.try_lock() else {
+            return LearnStatus::Capturing;
+        };
+        let car = self.shared.car.load(Ordering::Relaxed);
+        match *status {
+            LearnStatus::Saved | LearnStatus::Failed(_) if self.shared.result_car.load(Ordering::Relaxed) != car => {
+                LearnStatus::Idle
+            }
+            status => status,
+        }
     }
 
     /// Called once a frame by the render loop: starts the worker when armed and ready. `cars` says
     /// which car it is, whose plate may need more width.
     pub fn tick(&self, input: TickInput, cfg: &AppConfig, cars: &CarDatabase) {
+        self.shared.car.store(input.car_ordinal, Ordering::Relaxed);
         let Ok(mut armed) = self.shared.armed_at.try_lock() else {
             return;
         };
         let Some(at) = *armed else { return };
+        if !input.osd_closed {
+            // Nothing can run before the menu closes, so the wait starts there.
+            *armed = Some(Instant::now());
+            return;
+        }
         if at.elapsed() > ARMED_LIMIT {
             *armed = None;
             self.finish(input.car_ordinal, LearnStatus::Failed(LearnFailure::NoCockpit));
             return;
         }
-        let ready = input.osd_closed && input.cockpit && input.race_on && input.foreground && input.car_ordinal > 0;
+        let ready = input.cockpit && input.race_on && input.foreground && input.car_ordinal > 0;
         if !ready || self.shared.busy.swap(true, Ordering::AcqRel) {
             return;
         }
@@ -151,7 +174,8 @@ impl GaugeLearner {
     }
 
     /// Sets what a learn came to, for the car it was about.
-    fn finish(&self, _car_ordinal: i32, result: LearnStatus) {
+    fn finish(&self, car_ordinal: i32, result: LearnStatus) {
+        self.shared.result_car.store(car_ordinal, Ordering::Relaxed);
         self.set(result);
     }
 }

@@ -1,6 +1,6 @@
 # OSD: what to do now
 
-State checked on 2026-12-22 at 17:02 UTC, with `origin/main` at `8f974ca6` and #238 ready for the merge train; on `main` this page means that it has merged. The OSD chat is at work, so look at the last rows of `mail\orch-osd.md` first. The rules are in [AGENTS.md](AGENTS.md), the how in [SKILLS.md](SKILLS.md), the past in [HISTORY.md](HISTORY.md). Whoever finishes a step updates this page in the same commit and adds a line to HISTORY.md.
+State checked on 2026-12-22 at 17:50 UTC, with `origin/main` at `8f974ca6` and #238 ready for the merge train; on `main` this page means that it has merged. The OSD chat is at work, so look at the last rows of `mail\orch-osd.md` first. The rules are in [AGENTS.md](AGENTS.md), the how in [SKILLS.md](SKILLS.md), the past in [HISTORY.md](HISTORY.md). Whoever finishes a step updates this page in the same commit and adds a line to HISTORY.md.
 
 ## Now
 
@@ -13,9 +13,9 @@ State checked on 2026-12-22 at 17:02 UTC, with `origin/main` at `8f974ca6` and #
 
 ## Next action
 
-Item 14, the slow start, on a small branch of its own from `main`. One shader takes nearly all of it, and what makes it slow is known.
+The first visit of a dash (item 4) on `claude/osd-first-visit`, #245, and the slow start (item 14): Microsoft's newer shader compiler, a file beside the program, takes 1.4 s for what the old one takes 27 s for. The Project Lead said yes to it on 2026-12-22 at 17:14, once the frame times with both are equal, and puts it beside the programs.
 
-**Done when** item 14's own line below is met, GitHub's `check` run is green on the exact head and the coordinator has the `ready` row. A merge goes with the merge train (`D:\FH6\orchestrators\merge-train\README.md`).
+**Done when** the lines of both items below are met, GitHub's `check` run is green on the exact head and the coordinator has the `ready` row. A merge goes with the merge train (`D:\FH6\orchestrators\merge-train\README.md`).
 
 ## Left, in order
 
@@ -51,7 +51,7 @@ Round 1's spec: 100, 115 or 130 % on the Controls tab (WCAG 1.4.4). 100 % is for
 
 ### 12. Defects and old records
 Lane: a build slot
-`docs/PROGRESS.md`: 14 (ESC on open is judged on a packet up to 250 ms old, and a face counts as loaded even when the glyph atlas was full), 19 (Power units changes nothing on LiquidGlass and PorscheAnalog), 20 (an OSD edit in a `--cluster` run saves the forced dash); 22 is fixed in the code but not struck. `docs/design/OSD.md` still measures its contrast for 2.2 m, not for the 1 m TJX sits at. The 18 pictures in `docs/design/osd/` are from 2026-11-28; `docs/design/PENPOT.md` does not list `09 · OSD next`. **Done when** each defect is fixed with a test or struck with the reason, and each record matches `main`. A calibration that failed after the menu was closed shows only when the menu is opened again (Fit factory dash, #238).
+`docs/PROGRESS.md`: 14 (ESC on open is judged on a packet up to 250 ms old, and a face counts as loaded even when the glyph atlas was full), 19 (Power units changes nothing on LiquidGlass and PorscheAnalog), 20 (an OSD edit in a `--cluster` run saves the forced dash); 22 is fixed in the code but not struck. `docs/design/OSD.md` still measures its contrast for 2.2 m, not for the 1 m TJX sits at. The 18 pictures in `docs/design/osd/` are from 2026-11-28; `docs/design/PENPOT.md` does not list `09 · OSD next`. **Done when** each defect is fixed with a test or struck with the reason, and each record matches `main`. Three more from #238: a calibration that failed after the menu was closed shows only when the menu is opened again; with a `car_profiles.json` that cannot be read (an edit by hand) Fit factory dash says "press Right again", which cannot help, so it needs a sentence of its own from Lead · Design; and Relearn is lost when the app is quit while the menu is still open, because the learned revs are forgotten when it closes (`OsdHost::closed`, then the `fh6-shift-save` thread, which looks every 2 s).
 
 ### 13. Every newly merged dash, and Steady
 Lane: the 3070
@@ -77,7 +77,7 @@ A second part: the kit makes a new face's letters inside `Kit::render`, before t
 
 These asks have no answer on file. A new ask goes through Lead · TJX desk.
 
-1. **GO to install a newer build.** The game folder has none of the work since 2026-12-10. The test version of 2026-12-22 (`%USERPROFILE%\Documents\FH6_WheelDash_test\299f060c`, with its `TEST.md`) has everything up to #218. The OSD chat told TJX on 2026-12-16 that an install needs a GO. `LEAD-STATE.md` (2026-12-15 09:28) says an earlier GO stands; install nothing on that. Say with the question that the car-aware revs of ten dashes on `main` (`08a41d8d`) still owe their R0 and panel (Project Lead, 2026-12-22 06:00).
+1. **Nothing for a newer build.** TJX said yes on 2026-12-22 to new versions going into the game's WheelDash folder by themselves; the Project Lead's script does it after a merge, and the OSD chat installs nothing. `main` at `b9da7e1b` went in at 16:32 that day. The car-aware revs of ten dashes on `main` (`08a41d8d`) still owe their R0 and panel (Project Lead, 2026-12-22 06:00).
 2. **One native 4K picture of the game after the OSD has paused it** (asked 2026-12-08). Item 7 is judged on a stand-in until then: `D:\FH6\osd\standin\STAND-IN_cockpit_with_wheel_4k.png`.
 3. **A yes or no to the breathing light.** TJX's "Yes to all" of 2026-12-08 was for a prototype to be shown first: `D:\FH6\osd\batch1\review\tv4_platter_v2.png`. It is already in `main`.
 4. **A check in the real game:** is Forza's field-of-view number horizontal or vertical, does the pause on open work over the real pause menu, and does that menu move behind the OSD when the D-pad, LB or RB is pressed? The game reads the same pad.

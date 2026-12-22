@@ -593,13 +593,13 @@ pub fn rows(tab: Tab, ctx: Ctx<'_>) -> RowList {
             r.push(RowId::ClusterHeight);
             r.push(RowId::ClusterScale);
             r.push(RowId::BlockerStyle);
-            // The rows that act on the chosen cover, and no others.
-            let cover = ctx.cfg.oem_dash_style;
-            if cover.is_plate() && ctx.fit.can_learn() {
+            // The rows that act on the chosen cover, and no others. The calibration writes the car's
+            // profile, so it is offered only while profiles apply.
+            if ctx.cfg.oem_dash_style.is_plate() && ctx.cfg.per_car_profile_enabled && ctx.fit.can_learn() {
                 r.push(RowId::LearnGauges);
             }
             for (i, slider) in ctx.fit.scrim_rows().iter().enumerate() {
-                if slider.acts.on(cover) {
+                if slider.acts.on(ctx.cfg) {
                     r.push(RowId::Scrim(i as u8));
                 }
             }
@@ -1847,20 +1847,26 @@ mod tests {
     fn the_shadow_slider_shows_where_the_overlay_draws_a_shadow() {
         use fh6_kit::{scrim, Layout};
         let (edit, tokens) = (EditState::default(), fh6_kit::Tokens::default());
-        for cover in ScrimStyle::ALL {
-            for strength in [100, 99, 50] {
-                let cfg = AppConfig {
+        let head_up = catalog::CATALOG.iter().find(|dash| dash.views.raised_hud);
+        let dashes = [
+            theme_for_view(&AppConfig::default(), View::Cockpit),
+            head_up.expect("a head-up dash").theme,
+        ];
+        let strengths = [100, 99, 50];
+        for (cover, strength) in ScrimStyle::ALL.into_iter().flat_map(|c| strengths.map(|s| (c, s))) {
+            for theme in dashes {
+                let mut cfg = AppConfig {
                     oem_dash_style: cover,
                     oem_dash_opaque_pct: strength,
                     ..AppConfig::default()
                 };
-                let theme = theme_for_view(&cfg, View::Cockpit);
+                set_theme_for_view(&mut cfg, View::Cockpit, theme);
                 let own = Layout::from_config(&cfg, &tokens, View::Cockpit, (3840, 2160));
                 let placed = fh6_clusters::binnacle::place(theme, &cfg, own);
                 let fit = placed.scrim(fh6_core::ScrimFit::from_config(&cfg, View::Cockpit.fit_view()));
                 let shadow = scrim::void_pool(&fit, &placed.layout, placed.void_cap(theme));
                 let row = labels("Fit", &cfg, &edit).contains(&"Shadow behind cluster");
-                assert_eq!(row, shadow.is_some(), "{cover:?} at {strength}%");
+                assert_eq!(row, shadow.is_some(), "{cover:?} at {strength}%, {theme:?}");
             }
         }
     }

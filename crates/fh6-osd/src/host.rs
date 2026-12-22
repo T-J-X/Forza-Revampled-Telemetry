@@ -5,6 +5,8 @@
 //! studio and the driving-position layers mid-session. After the kit is replaced (a lost
 //! device), [`OsdHost::device_changed`] and then `load_assets` again.
 //!
+//! While nothing is on the screen: [`OsdHost::warm`], so the first open finds the dashes of its card.
+//!
 //! Per frame, while the OSD is open:
 //! 1. [`OsdHost::step`] with the controller input (edits land in the working config).
 //! 2. [`OsdHost::prepare`] before `Kit::begin_frame` (builds the Cluster card's pictures, one
@@ -22,7 +24,7 @@ use crate::nav::{Mode, NavInput, NavOutput, OsdController};
 use crate::revs::{NoRevs, RevsBackend, RevsNow, RevsView};
 use fh6_clusters::clusters::liquid_glass;
 use fh6_core::{oled_care, AppConfig, ClusterTheme, ScrimFit};
-use fh6_kit::{wgpu, CarRevs, Cluster, Color, FrameInput, ImageId, Kit, Layout, Painter, Pools, Tokens, View};
+use fh6_kit::{wgpu, CarRevs, Cluster, Color, FrameInput, ImageId, Kit, Layout, Painter, Pools, Setup, Tokens, View};
 use std::path::Path;
 use std::time::Duration;
 
@@ -70,6 +72,13 @@ impl std::fmt::Debug for OsdHost {
             .field("thumbs", &self.thumbs.len())
             .finish_non_exhaustive()
     }
+}
+
+/// The dashes the Cluster card shows for `view`: the chosen one between the shipped ones beside it.
+fn card(cfg: &AppConfig, view: View) -> [Option<ClusterTheme>; THUMBS] {
+    let selected = model::theme_for_view(cfg, view);
+    let [before, after] = [-1, 1].map(|step| model::theme_step(selected, step));
+    [Some(before), Some(selected), Some(after)]
 }
 
 impl OsdHost {
@@ -285,7 +294,9 @@ impl OsdHost {
     /// Building a dash can take many refreshes, and a press must show at once. So the frame in
     /// which the card moves builds nothing: it shows the new name and count. The next frame is the
     /// live view's, which builds the chosen dash then, and after it each picture that is missing
-    /// has a frame of its own. Steps that come faster than that show their names alone.
+    /// has a frame of its own. Steps that come faster than that show their names alone. The menu
+    /// opens on this card and fades in first: a dash that [`OsdHost::warm`] did not build waits
+    /// until the menu stands.
     ///
     /// Returns true while a picture may be missing; a preview calls it until it is false.
     pub fn prepare(
@@ -300,27 +311,35 @@ impl OsdHost {
         if !self.carousel_visible(cfg) {
             return false;
         }
-        let selected = model::theme_for_view(cfg, self.ctl.edit.view);
-        let [before, after] = [-1, 1].map(|step| model::theme_step(selected, step));
-        let order = [Some(before), Some(selected), Some(after)];
+        let order = card(cfg, self.ctl.edit.view);
         if order != self.order {
             self.order = order;
             self.still = 0;
             return true;
         }
         self.still = self.still.saturating_add(1);
-        let missing = |theme: &ClusterTheme| !self.thumbs.iter().any(|(t, _)| t == theme);
-        let Some(theme) = [selected, after, before].into_iter().find(missing) else {
+        let Some(theme) = self.missing(order) else {
             return false;
         };
-        if self.still == 1 && theme != selected {
+        if self.anim.opening() || (self.still == 1 && Some(theme) != order[1]) {
             return true;
         }
-        let cluster = {
-            let mut setup = kit.setup(device, queue, assets);
-            fh6_clusters::registry::create(theme, &mut setup)
-        };
-        self.thumbs.push((theme, cluster));
+        self.build(theme, order, &mut kit.setup(device, queue, assets));
+        true
+    }
+
+    /// The dash of `order` to build next: the chosen one, then its neighbours.
+    fn missing(&self, [before, selected, after]: [Option<ClusterTheme>; THUMBS]) -> Option<ClusterTheme> {
+        let built = |theme: &ClusterTheme| self.thumbs.iter().any(|(t, _)| t == theme);
+        [selected, after, before]
+            .into_iter()
+            .flatten()
+            .find(|theme| !built(theme))
+    }
+
+    /// Builds `theme` small. A full cache drops one that `order` does not show.
+    fn build(&mut self, theme: ClusterTheme, order: [Option<ClusterTheme>; THUMBS], setup: &mut Setup<'_>) {
+        self.thumbs.push((theme, fh6_clusters::registry::create(theme, setup)));
         while self.thumbs.len() > THUMB_CACHE {
             match self.thumbs.iter().position(|(t, _)| !order.contains(&Some(*t))) {
                 Some(i) => {
@@ -329,22 +348,26 @@ impl OsdHost {
                 None => break,
             }
         }
-        true
     }
 
-    /// Builds one of the dashes the Cluster card shows when the menu opens on `view`. True while one
-    /// was missing.
-    #[allow(clippy::too_many_arguments, reason = "`prepare`'s arguments and the view")]
+    /// Builds one of the dashes the Cluster card shows when the menu opens on `view`. A dash seen for
+    /// the first time takes 0.2 to 1.2 s to load, so a render loop calls this while nothing is on
+    /// the screen, and the first opening finds them. True while one was missing.
     pub fn warm(
         &mut self,
-        _kit: &mut Kit,
-        _device: &wgpu::Device,
-        _queue: &wgpu::Queue,
-        _assets: Option<&Path>,
-        _cfg: &AppConfig,
-        _view: View,
+        kit: &mut Kit,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        assets: Option<&Path>,
+        cfg: &AppConfig,
+        view: View,
     ) -> bool {
-        false
+        let order = card(cfg, view);
+        let Some(theme) = self.missing(order) else {
+            return false;
+        };
+        self.build(theme, order, &mut kit.setup(device, queue, assets));
+        true
     }
 
     /// Advances motion and the thumbnail clusters with the frame the live cluster got.
@@ -951,7 +974,7 @@ mod gates {
 
     /// Frames before the measured ones: the scene's buffers reach their size, the thumbnail
     /// clusters exist, every glyph is in the atlas and the springs have moved.
-    const WARM_FRAMES: u32 = 24;
+    const WARM_FRAMES: u32 = 40;
     const MEASURED_FRAMES: u32 = 8;
 
     /// Heap allocations of the OSD's own share of a warm frame, at their worst over

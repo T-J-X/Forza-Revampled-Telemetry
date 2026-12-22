@@ -319,9 +319,11 @@ fn live_dyno(
     synthetic.then(|| dyno_frame(dyno, dt, last_raced_car))
 }
 
-/// The revs the dash uses for its car: `saved` (the car's profile and what was learned of it).
-fn dash_revs(_menu: Option<&OsdHost>, saved: CarRevs) -> CarRevs {
-    saved
+/// The revs the dash uses for its car: what the rows of the open `menu` show, so an edit that is not
+/// saved yet and a car forgotten there count at once, and else `saved` (the car's profile and what
+/// was learned of it).
+fn dash_revs(menu: Option<&OsdHost>, saved: CarRevs) -> CarRevs {
+    menu.and_then(OsdHost::car_revs).unwrap_or(saved)
 }
 
 /// `layout` moved by the OLED orbit `offset` (whole target pixels). A move that would push the
@@ -838,6 +840,20 @@ impl Loop {
         );
     }
 
+    /// Builds one of the dashes the menu shows first, while the overlay is hidden ([`OsdHost::warm`]).
+    fn warm_osd(&mut self, host: &mut OsdHost, cfg: &AppConfig, view: View) {
+        let Some(gpu) = self.gpu.as_mut() else { return };
+        let Some(kit) = gpu.kit.as_mut() else { return };
+        host.warm(
+            kit,
+            &gpu.ctx.device,
+            &gpu.ctx.queue,
+            self.resources.assets.as_deref(),
+            cfg,
+            view,
+        );
+    }
+
     /// Starts, polls or stops the optional refraction capture (`"GlassRefraction": true`).
     fn update_refraction(&mut self, cfg: &AppConfig, layout: &Layout, game_process: &str) {
         let on = cfg.glass_refraction;
@@ -1293,20 +1309,17 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         // thread has learned of it. The dyno names the last raced car, so the live view shows its
         // marks too, with the OSD's revs edits before their file reloads. Copy values; no
         // allocation.
-        let car_revs = match (synthetic && osd_open).then(|| osd.host.car_revs()).flatten() {
-            Some(revs) => revs,
-            None => dash_revs(
-                osd_open.then_some(&osd.host),
-                CarRevs::resolve(
-                    base_cfg
-                        .per_car_profile_enabled
-                        .then(|| profiles_now.get(data.car_ordinal))
-                        .flatten(),
-                    &frame.learned,
-                    data.car_ordinal,
-                ),
+        let car_revs = dash_revs(
+            osd_open.then_some(&osd.host),
+            CarRevs::resolve(
+                base_cfg
+                    .per_car_profile_enabled
+                    .then(|| profiles_now.get(data.car_ordinal))
+                    .flatten(),
+                &frame.learned,
+                data.car_ordinal,
             ),
-        };
+        );
         let vis = visibility.update(
             VisibilityInputs {
                 race_on,
@@ -1351,6 +1364,9 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
             // A skipped blank frame (timeout, occluded, reconfigured) is retried on the next
             // refresh, so the last visible frame never lingers; once it is on screen, idle.
             keep_ticking = !blank_presented;
+            if blank_presented && !osd_open {
+                lp.warm_osd(&mut osd.host, &base_cfg, camera_view);
+            }
             continue;
         }
         blank_presented = false;
@@ -1451,7 +1467,7 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
                     cockpit: camera_view == View::Cockpit,
                     race_on: race_on && fresh,
                     foreground: game_foreground,
-                    car_ordinal: frame.data.car_ordinal,
+                    car_ordinal: last_car_ordinal,
                     target: lp.size,
                 },
                 &cfg,

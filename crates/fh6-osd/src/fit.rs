@@ -5,7 +5,8 @@
 //! service, never while the game runs) and the camera-ring resync. The cover's sliders bind
 //! straight to Phase 8's `OemDash*` keys ([`SCRIM_ROWS`]). [`ConfigOnlyFit`] keeps every value in
 //! `config.json` (previews and tests); the app passes its patcher-backed implementation.
-use fh6_core::{AppConfig, ScrimStyle};
+use fh6_clusters::catalog;
+use fh6_core::{binnacle, AppConfig, FitView, ScrimStyle};
 
 /// What a camera change (FOV, seat height, wheel offset) will do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -115,7 +116,7 @@ impl LearnStatus {
     }
 }
 
-/// The covers a slider moves something on: the tab shows it for those and no others.
+/// The covers a slider moves something on: the tab shows it with those and no others.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Acts {
     /// Every cover: the dome and the plates.
@@ -124,17 +125,25 @@ pub enum Acts {
     Dome,
     /// The plates alone ([`ScrimStyle::is_plate`]).
     Plates,
+    /// The shadow behind the dash, with a plate. At 100% strength the dash stands on the plate and
+    /// has none (`fh6_clusters::binnacle::Placed::void_cap`), but a head-up dash floats.
+    Shadow,
 }
 
 impl Acts {
-    /// Whether the slider moves something on `cover`.
+    /// Whether the slider moves something on the cover that `cfg` has now.
     #[must_use]
-    pub fn on(self, cover: ScrimStyle) -> bool {
+    pub fn on(self, cfg: &AppConfig) -> bool {
+        let cover = cfg.oem_dash_style;
         let dome = cover == ScrimStyle::Dome;
         match self {
             Self::EveryCover => dome || cover.is_plate(),
             Self::Dome => dome,
             Self::Plates => cover.is_plate(),
+            Self::Shadow => {
+                let floats = catalog::entry(cfg.theme(FitView::Cockpit)).is_some_and(|dash| dash.views.raised_hud);
+                cover.is_plate() && (floats || !binnacle::dials_covered(cfg))
+            }
         }
     }
 }
@@ -379,7 +388,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
     },
     FitRow {
         label: "Shadow behind cluster",
-        acts: Acts::Plates,
+        acts: Acts::Shadow,
         unit: "%",
         min: 0.0,
         max: 100.0,
