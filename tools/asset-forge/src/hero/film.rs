@@ -23,6 +23,7 @@
 use super::edge::{EdgeSpec, Plate, Rim};
 use super::geom::{Outline, Profile};
 use super::lens::Form;
+use super::lettering::Cut;
 use super::mat::{self, metal, Mat};
 use super::part::Part;
 use crate::error::Result;
@@ -61,6 +62,8 @@ pub struct Metals {
     pub steel: Mat,
     /// Screw heads and tabs.
     pub screw: Mat,
+    /// Wheels and springs that lie open in a gap.
+    pub gear: Mat,
 }
 
 impl Metals {
@@ -74,7 +77,8 @@ impl Metals {
         };
         let named = |m: Mat, what: &str| m.named(&format!("{name}_{what}"));
         let turned = |c: [f32; 3], rough: f32| mat::spun(c).rough(rough).set("across", true);
-        let satin = |c: [f32; 3], rough: f32| mat::machined_alu().color(tone(c)).rough(rough);
+        // Small parts have no bead: at 1 to 2 px a grain it reads as noise on a hand.
+        let satin = |c: [f32; 3], rough: f32| mat::polished(tone(c)).rough(rough);
         Self {
             rim: named(rim.unwrap_or_else(|| body.clone()), "rim"),
             body: named(body, "body"),
@@ -98,11 +102,13 @@ impl Metals {
             hub: named(turned(tone(metal::STEEL), 0.20), "hub"),
             steel: named(satin([0.88, 0.90, 0.94], 0.34), "steel"),
             screw: named(satin([0.50, 0.508, 0.525], 0.34), "screw"),
+            gear: named(satin([0.46, 0.468, 0.49], 0.32), "gear"),
         }
     }
 
+    /// Blasted with fine beads and left so.
     fn satin(c: [f32; 3], rough: f32) -> Mat {
-        mat::machined_alu().color(c).rough(rough)
+        mat::machined_alu().color(c).rough(rough).set("grain", 0.9)
     }
 
     /// Natural aluminium.
@@ -175,13 +181,17 @@ impl Metals {
         [rim.clone(), ledge, rim, wall, body]
     }
 
-    /// The housing: `plate` in these metals, its base on the dial plane. Lettering cut into it is the
-    /// body's own metal at a lower roughness: light draws it, not paint.
+    /// The housing: `plate` in these metals, its base on the dial plane. Letters of [`Cut::Vee`] are the
+    /// body's own metal, smoother, so light draws them; the floor of [`Cut::Flat`] is dark, as in the
+    /// film: take that one for words under 25 px.
     pub fn shell(&self, name: &str, plate: &Plate) -> Result<Part> {
         let mut mats = self.slots().to_vec();
-        if plate.words.is_some() {
-            let cut = format!("{}_cut", self.body.name());
-            mats.push(self.body.clone().rough(0.20).named(&cut));
+        if let Some((_, cut)) = &plate.words {
+            let floor = match cut {
+                Cut::Vee(_) => self.body.clone().rough(0.20),
+                Cut::Flat(_) => mat::matte([0.010, 0.010, 0.012]).set("spec", 0.2),
+            };
+            mats.push(floor.named(&format!("{}_cut", self.body.name())));
         }
         Part::machined(name, 0.0, plate, &mats)
     }
@@ -317,7 +327,7 @@ impl Metals {
         let grip = mat::knurled([0.30, 0.302, 0.315], 3.6, true)
             .rough(0.28)
             .named(&format!("{}_grip", self.body.name()));
-        let (cut, dish) = (r * 0.12, r * 0.05);
+        let (cut, dish) = (r * 0.12, r * 0.10);
         // Slots: top, chamfer, side, joint.
         let mut p = Profile::new();
         for i in 0..=12 {
@@ -557,7 +567,9 @@ impl Screen {
             .border(EdgeSpec::rolled((self.frame * 0.2).min(3.0)))
             .opening(self.form.outline(0.0).moved(at), self.edge())
             .crowned(0.0, 0.0);
-        let [rim, ledge, land, wall, _] = m.slots();
+        // The frame's face is flat, so its lips are what catches the light: they are polished.
+        let [rim, ledge, _, wall, _] = m.slots();
+        let lip = m.edge.clone();
         let glass = self.picture_z();
         Ok(vec![
             Part::extrude(
@@ -572,7 +584,7 @@ impl Screen {
                 &format!("{name}_frame"),
                 base,
                 &frame,
-                &[rim.clone(), ledge, land, wall, rim],
+                &[lip.clone(), ledge, lip, wall, rim],
             )?,
             Part::extrude(
                 &format!("{name}_glass"),
@@ -613,10 +625,10 @@ mod tests {
         ]
     }
 
-    fn all(m: &Metals) -> [&Mat; 12] {
+    fn all(m: &Metals) -> [&Mat; 13] {
         [
             &m.body, &m.rim, &m.edge, &m.ledge, &m.wall, &m.bright, &m.dark, &m.grey, &m.bridge, &m.hub, &m.steel,
-            &m.screw,
+            &m.screw, &m.gear,
         ]
     }
 
@@ -629,7 +641,7 @@ mod tests {
         names.dedup();
         assert_eq!(
             (names.len(), n),
-            (72, 72),
+            (78, 78),
             "a scene keeps the first material of each name only"
         );
         // Turned and brushed metal shines the way real grooves do.
@@ -742,10 +754,29 @@ mod tests {
         let parts = json["parts"].as_array().unwrap();
         assert!(parts[..n].iter().all(|p| p["unseen"] == true && p["catcher"].is_null()));
         assert_eq!(parts[n]["catcher"], true);
+        let over = s.parts[n].top() - screen.picture_z();
         assert!(
-            (s.parts[n].top() - screen.picture_z()).abs() < 1e-4,
-            "it lies where the picture lies"
+            over > 0.0 && over < 0.5,
+            "it lies a hair over the glass, or that would shade it: {over}"
         );
         assert!(s.passes.beauty && !s.passes.emission);
+    }
+
+    #[test]
+    fn a_print_pass_shows_the_print_and_cuts_what_lies_over_it() {
+        let m = Metals::aluminium();
+        let mut s = Scene::new("dial", Frame::square(0.0, 0.0, 200.0).scaled(2.0));
+        s.parts = Well::closed(90.0).parts("dial", [0.0, 0.0], &m);
+        s.add(Part::face("mark", [0.0, -60.0], 14.0, 4.0, lacquer()));
+        s.parts.extend(m.hub("hub", [0.0, 0.0], 14.0, 12.0));
+        let exposure = s.rig.exposure;
+        let n = s.parts.len();
+        let s = s.print_pass(&["mark"], 2.0);
+        assert_eq!((s.name.as_str(), s.rig.exposure), ("dial_print", exposure + 2.0));
+        let json = s.to_json(std::path::Path::new("out"));
+        let parts = json["parts"].as_array().unwrap();
+        assert_eq!(parts.iter().filter(|p| p["holdout"] == true).count(), n - 1);
+        let mark = parts.iter().find(|p| p["name"] == "mark").unwrap();
+        assert!(mark["holdout"].is_null() && mark["unseen"].is_null());
     }
 }

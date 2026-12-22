@@ -63,9 +63,13 @@ writes nothing and gives the numbers. Don't write your own roll-off or export.
 - Static print measured off the real car (numerals, marks), once Lead · Design's yes stands in the
   dash's `FINDINGS.md`: `.level(Level::Print)`, up to 0.75. Metal, glass and leather are held to the
   normal limits on every dash: 0.35, and 95 % of the part under 0.20.
-- Files that already exist: `asset-forge gate <png or folder>... [--level normal|print|live]`
-  (no GPU, a second per file). Run it before you file the plate in `INBOX.md`. An "ok" is not Asset
-  check's PASS: it cannot see the material, the shape or the real photo.
+- Files that already exist: `asset-forge gate <png or folder>... [--level normal|print|live]
+  [--rim cx,cy,inner,outer]` (no GPU, a second per file). Run it before you file the plate in
+  `INBOX.md`. An "ok" is not Asset check's PASS: it cannot see the material, the shape or the real photo.
+- **The film's numbers are on every line:** the lit part's median (film 0.034 at 1.5 stops more than the
+  caps allow), its share over 0.20 (film 7 %) and "even faces", the share of the lit part in long faces
+  whose light does not travel (film 1 %, a pod that reads as drawn 14 %; over 8 % is refused). `ship`
+  also prints each round rim: its brightest 10 degrees against its darkest (film 13.7, at least 7).
 
 ### Try a look without a build
 
@@ -211,6 +215,37 @@ s.rig = Rig::film(span);
   says which one.
 - `geom::cast` sculpts any other body from a distance field and a height; it is not for cut edges.
 - Proof: `asset-forge hero-proof machined_edge <dir>`.
+
+### The film's build (`hero/film.rs`): start here
+
+The metals and parts of TJX's Tourbillon film, each at its own height over the dial plane. Put them into
+**one** scene under `Rig::film`: they shade and mirror each other, and most of what reads as real is that.
+
+```rust
+let m = Metals::black_titanium(); // aluminium, burnt_titanium, rose_gold, white_ceramic, forged_carbon(..)
+let (dial, screen) = (Well::open(205.0), Screen::new(Form::Rect { w: 310.0, h: 200.0, corner: 22.0 }));
+let plate = Plate::new(outline, HOUSING)
+    .border(EdgeSpec::railed())                                 // the fine rail along the outer edge
+    .opening(Outline::circle(at, dial.r), EdgeSpec::swell(8.0)) // the rolled rim round a dial
+    .opening(screen.hole(there), EdgeSpec::rolled(1.4))         // the seat of the screen's frame
+    .opening(window, EdgeSpec::opening(10.0));                  // a milled hole
+s.rig = Rig::film(span);
+s.eye = Some([0.0, -40.0, 1300.0]);
+s.add(m.shell("housing", &plate)?);
+s.parts.extend(dial.parts("tach", at, &m));                     // rings, gap, raised inner ring
+s.parts.extend(screen.parts("info", there, &m)?);               // frame, joint, cover glass
+```
+
+- `Outline::traced(origin, reach, n, field)` makes a housing out of circles and boxes joined with `smin`.
+- Small parts: `m.hub`, `m.screw`, `m.stone` (in its setting, its light on the metal beside it), `m.knob`,
+  `slab` (one thick piece of glass), `HandSpec::parts` with `m.steel` and an inlay of `lacquer()`.
+- Three layers come out of the same scene, so they fit: `print_pass(names, stops)` is the numerals alone,
+  white and with real sides, cut where a hand lies over them; `shadow_pass(z)` is the frame's shadow on a
+  live picture; `light_pass()` is what the lamps throw.
+- `Well::open` is the film's main dial, `Well::closed` a plain one. `numbers_top()`, `ticks_top()` and
+  `inner_top()` are the heights for raised lettering.
+- Proof and example: `hero/film_proof.rs`, `asset-forge hero-proof film <dir>`; `film.png` there is the
+  picture to lay beside the film (`D:\FH6\orchestrators\reviewers\film-bar\beside_film.py`).
 
 ### Lettering and scales in the metal (`hero/lettering.rs`)
 

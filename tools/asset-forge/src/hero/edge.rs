@@ -70,6 +70,8 @@ pub struct EdgeSpec {
     pub rise: f32,
     /// How far the swell runs out into the face, on top of [`EdgeSpec::width`].
     pub flank: f32,
+    /// Height of a fine rail along the edge, with a groove inside it (0: none).
+    pub rail: f32,
     /// Longest step of the mesh across the edge.
     pub step: f32,
 }
@@ -98,6 +100,7 @@ impl EdgeSpec {
             wall: width * 0.3,
             rise: 0.0,
             flank: 0.0,
+            rail: 0.0,
             step: 0.35,
         }
     }
@@ -113,6 +116,7 @@ impl EdgeSpec {
             wall: 0.0,
             rise: 0.0,
             flank: 0.0,
+            rail: 0.0,
             step: 0.35,
         }
     }
@@ -130,10 +134,31 @@ impl EdgeSpec {
         }
     }
 
+    /// The outer border of the film's housing: rolled over 7 px, with a rail 2 px high along it and a
+    /// groove inside the rail. Three fine lines of light run round the housing then, not one soft edge.
+    #[must_use]
+    pub fn railed() -> Self {
+        Self {
+            rail: 2.0,
+            ..Self::rolled(7.0)
+        }
+    }
+
     /// Px from the hole to where the flat face begins.
     #[must_use]
     pub fn reach(&self) -> f32 {
-        self.width + self.flank.max(0.0)
+        (self.width + self.flank.max(0.0)).max(4.75 * self.rail)
+    }
+
+    /// Height of the rail and depth of its groove `d` px in from the hole. A rail 2 px high stands on
+    /// the first 2 px, is gone at 5, and the middle of its groove lies at 7.
+    fn railing(&self, d: f32) -> f32 {
+        if self.rail <= 0.0 {
+            return 0.0;
+        }
+        let d = 2.0 * d / self.rail;
+        let groove = 1.0 - smoothstep(0.0, 2.5, (d - 7.0).abs());
+        self.rail * (1.0 - smoothstep(2.0, 5.0, d) - 1.1 * groove)
     }
 
     /// The hairline lip of a thin metal frame round a screen. Give it a metal of roughness 0.20
@@ -160,6 +185,17 @@ impl EdgeSpec {
             v.extend((0..n).map(|k| k as f32 / n as f32).map(|t| Station {
                 d: width + flank * (1.0 - t),
                 z: rise * 0.5 * (1.0 - (PI * t).cos()),
+                slot: LIP,
+                sharp: false,
+            }));
+        }
+        // The flat strip a rail's groove takes beyond the roll.
+        let strip = self.reach() - width - flank;
+        if strip > 1e-3 && flank <= 0.0 {
+            let n = steps(strip, 4);
+            v.extend((0..n).map(|k| Station {
+                d: width + strip * (1.0 - k as f32 / n as f32),
+                z: 0.0,
                 slot: LIP,
                 sharp: false,
             }));
@@ -199,6 +235,9 @@ impl EdgeSpec {
                     sharp: q >= 1.0,
                 });
             }
+        }
+        for s in &mut v {
+            s.z += self.railing(s.d);
         }
         v.reverse();
         // Two lines on one spot would leave a facet with no width.
@@ -766,6 +805,23 @@ mod tests {
         let round = EdgeSpec::rolled(7.0).stations();
         assert!(round.iter().all(|q| q.slot == LIP));
         assert!((round[0].z + 7.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn a_rail_runs_along_the_border_with_a_groove_inside_it() {
+        let (e, plain) = (EdgeSpec::railed(), EdgeSpec::rolled(7.0));
+        assert_eq!((e.reach(), plain.reach()), (9.5, 7.0));
+        for (d, up) in [(0.5, 2.0), (1.8, 2.0), (3.5, 1.0), (7.0, -2.2), (9.5, 0.0)] {
+            assert!((e.height(d) - plain.height(d) - up).abs() < 0.08, "{up} px at {d}");
+        }
+        let plate = Plate::new(Outline::circle([0.0, 0.0], 60.0), 20.0)
+            .border(e)
+            .crowned(0.0, 0.0);
+        let m = plate.mesh().unwrap();
+        for (r, z) in [(53.0, 17.8), (50.0, 20.0), (40.0, 20.0)] {
+            let (got, _) = seen(&m, r, 0.0).unwrap();
+            assert!((got - z).abs() < 0.1, "at {r}: {got}, not {z}");
+        }
     }
 
     #[test]

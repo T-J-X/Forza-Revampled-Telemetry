@@ -485,6 +485,21 @@ impl Outline {
         )
     }
 
+    /// Centre and radius when the outline is a circle.
+    #[must_use]
+    pub fn as_circle(&self) -> Option<([f32; 2], f32)> {
+        let n = self.points.len() as f32;
+        if self.points.len() < 24 {
+            return None;
+        }
+        let sum = self.points.iter().fold([0.0, 0.0], |s, p| [s[0] + p[0], s[1] + p[1]]);
+        let c = [sum[0] / n, sum[1] / n];
+        let far = |p: &[f32; 2]| (p[0] - c[0]).hypot(p[1] - c[1]);
+        let r = self.points.iter().map(far).sum::<f32>() / n;
+        let round = self.points.iter().all(|p| (far(p) - r).abs() < 0.05 + 0.001 * r);
+        round.then_some((c, r))
+    }
+
     /// The same outline `by` px further on.
     #[must_use]
     pub fn moved(mut self, by: [f32; 2]) -> Self {

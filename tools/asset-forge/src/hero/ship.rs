@@ -114,6 +114,9 @@ pub fn ship(ctx: &Ctx, scene: &Scene, out: &Rendered, s: &Ship) -> Result<Vec<St
         for note in report.notes() {
             println!("    look: {note}");
         }
+        for line in rims(scene, &im) {
+            println!("    {line}");
+        }
         keys.push((im, report));
     }
     let faults: Vec<String> = keys
@@ -158,6 +161,19 @@ pub fn ship(ctx: &Ctx, scene: &Scene, out: &Rendered, s: &Ship) -> Result<Vec<St
         rows.push(row(scene, s, i, factor, &made, report, azimuths.get(i).copied()));
     }
     Ok(rows)
+}
+
+/// One line for each round rim of `scene`, measured on `im`, its picture at 1:1.
+pub(super) fn rims(scene: &Scene, im: &Img) -> Vec<String> {
+    let (x0, y0) = (scene.frame.x, scene.frame.y);
+    let seen = scene.parts.iter().filter(|p| p.seen == super::part::Seen::Yes);
+    seen.flat_map(|p| p.lips.iter().map(move |l| (p, l)))
+        .filter(|(_, l)| l.r[0] >= 12.0)
+        .filter_map(|(p, l)| {
+            let times = gate::rim(im, [l.at[0] - x0, l.at[1] - y0], l.r)?;
+            Some(gate::rim_line(&format!("{} r {:.0}", p.name, l.r[0]), times))
+        })
+        .collect()
 }
 
 /// One Markdown row: file, kind, size and bytes (`made`), generator, licence, used for.
@@ -260,12 +276,14 @@ mod tests {
     use crate::hero::frame::Frame;
     use std::path::PathBuf;
 
-    /// A 2x master of a turned bar, 480x400: a dark body with a bright, narrow crest.
+    /// A 2x master of a turned bar, 480x400: a dark body with a bright, narrow crest, in a light that dies
+    /// away to a half along it.
     fn master(peak: f32) -> Img {
         Img::from_fn(480, 400, 4, |x, y| {
             let d = (y as f32 - 200.0) / 4.0;
             let grain = 1.0 + 0.1 * (img::hash_unit(x as u32, y as u32, 0, 9) - 0.5);
-            let v = img::srgb_encode((0.012 + peak * (-0.5 * d * d).exp()) * grain);
+            let along = 1.0 - 0.5 * x as f32 / 480.0;
+            let v = img::srgb_encode((0.012 + peak * (-0.5 * d * d).exp()) * grain * along);
             [v, v, v, if x < 440 { 1.0 } else { 0.0 }]
         })
     }

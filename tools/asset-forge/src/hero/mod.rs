@@ -201,8 +201,27 @@ impl Scene {
         let [cx, cy] = f.centre();
         let plane = geom::Outline::rrect(cx, cy, f.w * 1.5, f.h * 1.5, 0.0, 1);
         let white = mat::matte([0.8, 0.8, 0.8]).named("shadow_plane");
+        // A hair over the glass that lies there, or the glass would shade it.
         self.parts
-            .push(Part::extrude("shadow_plane", plane, z - 1.0, 1.0, 0.0, white).shadow_only());
+            .push(Part::extrude("shadow_plane", plane, z - 0.7, 1.0, 0.0, white).shadow_only());
+        self.passes = Passes {
+            swing: self.passes.swing,
+            ..Passes::BEAUTY
+        };
+        self
+    }
+
+    /// The named parts alone, `stops` brighter, in the light and the shadows of this scene: numerals and
+    /// marks that read white on a dark plate, with real sides. What lies in front of them cuts its hole,
+    /// so the kit lays this layer over the plate. Leave the same parts in the plate: then no edge shows.
+    /// Print is held to [`gate::Level::Print`].
+    #[must_use]
+    pub fn print_pass(mut self, names: &[&str], stops: f32) -> Self {
+        self.name.push_str("_print");
+        for p in self.parts.iter_mut().filter(|p| !names.contains(&p.name.as_str())) {
+            p.seen = part::Seen::Hole;
+        }
+        self.rig.exposure += stops;
         self.passes = Passes {
             swing: self.passes.swing,
             ..Passes::BEAUTY
@@ -313,9 +332,11 @@ impl Scene {
             convert_passes(out)?;
             // A plate with nothing in it (camera off the parts, film or alpha lost) is a failed
             // render, not a master: refuse it here, before a dash composites blank film.
+            // The one picture that is black by nature is a shadow: there only the alpha counts.
+            let shadow = self.parts.iter().any(|p| p.seen == part::Seen::Shadow);
             for b in &beauty {
                 let st = plate_stats(&img::load(b)?);
-                if let Some(why) = st.fault() {
+                if let Some(why) = st.fault().filter(|_| !shadow || st.coverage < 1e-5) {
                     return Err(crate::error::tool_err(
                         "blender",
                         format!("{}: {why} ({st})", b.display()),
