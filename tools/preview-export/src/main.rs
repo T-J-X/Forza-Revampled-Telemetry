@@ -75,12 +75,12 @@ mod osd;
 mod save;
 
 use fh6_clusters::review::{DriveContext, Driver, STATES};
-use fh6_clusters::{catalog, registry};
+use fh6_clusters::{catalog, placement, registry};
 use fh6_core::{AppConfig, CarDatabase, FaceLight, LimiterStyle, LogoZone};
 use fh6_gpu::GpuContext;
 use fh6_kit::logo::{BrandId, LogoIndex};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
-use fh6_kit::{Kit, Layout, Logo, Palette, Tokens, View};
+use fh6_kit::{Kit, Logo, Palette, Tokens, View};
 use gallery::{Badges, Render};
 use save::Saver;
 use std::error::Error;
@@ -448,7 +448,6 @@ fn run() -> Result<()> {
         return Ok(());
     }
     let target = Offscreen::new(&ctx.device, W, H);
-    let layout = Layout::from_config(&cfg, &tokens, View::Cockpit, (W, H));
     let fonts = kit.font_choice(None);
     let mut renders = Vec::new();
     let saver = Saver::new()?;
@@ -457,6 +456,7 @@ fn run() -> Result<()> {
     for cat in catalog::in_browse_order() {
         let entry = registry::resolve(cat.theme);
         let name = entry.theme.to_string();
+        let layout = placement::layout(cat.theme, &cfg, &tokens, View::Cockpit, (W, H));
         let palette = Palette::family(&tokens, entry.family.key());
         for state in &STATES {
             let started = Instant::now();
