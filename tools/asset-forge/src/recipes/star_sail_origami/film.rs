@@ -18,6 +18,10 @@ const GAMMA: f64 = std::f64::consts::FRAC_PI_3;
 /// Fold steps, in equal steps of the fold angle from [`FOLDED_DEG`] (step 0) to flat.
 pub const STEPS: usize = 32;
 pub const FOLDED_DEG: f64 = 80.0;
+/// Folded past these angles (deg) the panels press the film's wrinkles down, to this share of their
+/// height when packed.
+const PACKED_DEG: [f64; 2] = [46.0, 74.0];
+const PACKED: f64 = 0.55;
 /// Below this fold angle the film pulls taut, down to this share of its wrinkles' height when flat.
 const TAUT_FROM_DEG: f64 = 32.0;
 const TAUT_FLAT: f64 = 0.62;
@@ -88,14 +92,15 @@ impl Fold {
 
     /// 1 while the sail is folded, falling to 0 as it is pulled flat (below [`TAUT_FROM_DEG`]).
     fn folded(&self) -> f64 {
-        let q = (self.theta.to_degrees() / TAUT_FROM_DEG).clamp(0.0, 1.0);
-        q * q * (3.0 - 2.0 * q)
+        ease(self.theta.to_degrees() / TAUT_FROM_DEG)
     }
 
-    /// How far the film's wrinkles stand up: all the way while the sail is folded, less once it is
-    /// pulled flat (the limiter's lock).
+    /// How far the film's wrinkles stand up: all the way half folded, less while the packed panels
+    /// press on them and once the sail is pulled flat (the limiter's lock).
     pub fn taut(&self) -> f64 {
-        TAUT_FLAT + (1.0 - TAUT_FLAT) * self.folded()
+        let [from, to] = PACKED_DEG;
+        let packed = ease((self.theta.to_degrees() - from) / (to - from));
+        (TAUT_FLAT + (1.0 - TAUT_FLAT) * self.folded()) * (1.0 - (1.0 - PACKED) * packed)
     }
 
     /// Height of a wing on screen (px).
@@ -127,7 +132,7 @@ impl Fold {
     /// The unit normal of a facet family on the left (`side` -1) or right (1) wing.
     fn normal(&self, side: f64, family: usize) -> V3 {
         let across = if family < 2 { side } else { -side };
-        let up = if family % 2 == 0 { 1.0 } else { -1.0 };
+        let up = if family.is_multiple_of(2) { 1.0 } else { -1.0 };
         unit([across * up * self.v * self.h, -up * self.s * self.h, self.s * self.l])
     }
 }
@@ -149,23 +154,30 @@ pub struct Sky {
 }
 
 impl Sky {
-    /// Contrast (the log of the peak over the mean level) and the bright bands in the round.
-    const CONTRAST: f64 = 2.8;
-    const BANDS: f64 = 3.6;
+    /// The broad light that the panels look into: whole up to the first swing (deg) from its middle,
+    /// gone from the second, and its level. Film that tilts further mirrors the dark round it.
+    const PANE: [f64; 3] = [18.0, 31.0, 0.85];
+    /// The dark round it.
+    const DARK: f64 = 0.025;
+    /// The key light and the sun in the pane, which light the flakes and the sharpest creases: middle
+    /// and half width (deg), and light.
+    const LIGHTS: [[f64; 3]; 2] = [[9.0, 5.0, 0.80], [20.0, 0.9, 2.6]];
+    /// The next panes, this far apart (deg).
+    const APART: f64 = 100.0;
     /// The share of the panels' swing that the lights follow.
-    const FOLLOW: f64 = 0.88;
-    /// Rounding of the bright peaks and of the dark troughs (share of a band).
-    const ROUND: [f64; 2] = [0.02, 0.22];
+    const FOLLOW: f64 = 0.92;
     /// The bands' lean (deg of swing per deg to the side), how far they wander (deg), and the seed.
     const LEAN: f64 = 0.12;
     const WANDER_DEG: f64 = 9.0;
     const SEED: u64 = 700_208;
     /// The clouds' contrast (gamma) and limits before it.
-    const CLOUD_GAMMA: f32 = 0.4;
+    const CLOUD_GAMMA: f32 = 0.75;
     const CLOUD_RANGE: [f32; 2] = [0.2, 2.4];
     /// Colour of the light above (sunlit cloud tops) and below (blue earthshine).
     const ABOVE: V3 = [1.012, 1.0, 0.98];
     const BELOW: V3 = [0.951, 1.0, 1.060];
+    /// The coating's colour from one edge of a pane to the other: cyan to violet.
+    const COAT: [V3; 2] = [[0.91, 1.02, 1.08], [1.05, 0.965, 1.10]];
 
     /// The sky with the clouds of `plate` (an sRGB panorama), read from the rows `deck`.
     pub fn new(plate: &Img, deck: Deck) -> Self {
@@ -191,15 +203,15 @@ impl Sky {
         Self { clouds }
     }
 
-    /// The broad bands at phase `u` (whole numbers are peaks): 1 at a peak, -1 between two.
-    fn band(u: f64) -> f64 {
-        let soft = |x: f64, r: f64| if x < r { 0.5 * r + x * x / (2.0 * r) } else { x };
-        let d = ((u + 0.5).rem_euclid(1.0) - 0.5).abs();
-        if d < 0.25 {
-            1.0 - 4.0 * soft(d, Self::ROUND[0])
-        } else {
-            4.0 * soft(0.5 - d, Self::ROUND[1]) - 1.0
-        }
+    /// The light at `swing` degrees from the middle of the nearest pane.
+    fn pane(swing: f64) -> f64 {
+        let d = (swing / Self::APART + 0.5).rem_euclid(1.0) * Self::APART - 0.5 * Self::APART;
+        let [whole, gone, level] = Self::PANE;
+        let lights: f64 = Self::LIGHTS
+            .iter()
+            .map(|[middle, half, light]| light * (1.0 - ease(((d - middle).abs() / half - 0.3) / 1.4)))
+            .sum();
+        Self::DARK + level * (1.0 - ease((d.abs() - whole) / (gone - whole))) + lights
     }
 
     /// The light that arrives from the unit direction `d` while the panels' mirrors look `swing`
@@ -208,10 +220,8 @@ impl Sky {
         let swing = (-d[1]).atan2(d[2]).to_degrees();
         let side = d[0].clamp(-1.0, 1.0).asin().to_degrees();
         let wander = pnoise((swing / 90.0) as f32, (side / 56.0) as f32, 4, Self::SEED);
-        let from_trough =
-            swing.abs() - Self::FOLLOW * panels - Self::LEAN * side + Self::WANDER_DEG * f64::from(wander);
-        let bands = Self::band(from_trough * Self::BANDS / 360.0 + 0.5);
-        let level = (Self::CONTRAST * bands).exp() * Self::CONTRAST / Self::CONTRAST.sinh();
+        let off = swing.abs() - Self::FOLLOW * panels - Self::LEAN * side + Self::WANDER_DEG * f64::from(wander);
+        let level = Self::pane(off);
         let (x, y) = (
             (swing / 360.0 + 0.5) * self.clouds.w as f64,
             (side / 180.0 + 0.5) * self.clouds.h as f64,
@@ -224,7 +234,13 @@ impl Sky {
         if swing.abs() > 150.0 {
             above = 0.5 + (above - 0.5) * (180.0 - swing.abs()) / 30.0;
         }
-        std::array::from_fn(|c| (level * (above * Self::ABOVE[c] + (1.0 - above) * Self::BELOW[c])) as f32)
+        // One side of a wrinkle leans to cyan, the other to violet, as on the coated film.
+        let coat = 0.5 + 0.5 * (off / Self::PANE[0]).clamp(-1.0, 1.0);
+        std::array::from_fn(|c| {
+            let tint = above * Self::ABOVE[c] + (1.0 - above) * Self::BELOW[c];
+            let coat = Self::COAT[0][c] + (Self::COAT[1][c] - Self::COAT[0][c]) * coat;
+            (level * tint * coat) as f32
+        })
     }
 
     /// The whole sphere round the sail at `fold`: `h` rows of `2 * h` RGB texels in the layout of
@@ -241,6 +257,12 @@ impl Sky {
         }
         out
     }
+}
+
+/// The smooth step from 0 (at `q` 0) to 1 (at 1).
+fn ease(q: f64) -> f64 {
+    let q = q.clamp(0.0, 1.0);
+    q * q * (3.0 - 2.0 * q)
 }
 
 /// Rec. 709 luminance of linear RGB.
@@ -428,10 +450,10 @@ mod tests {
         for k in [0, 9, 22, STEPS - 1] {
             let f = Fold::at(k);
             for side in [-1.0, 1.0] {
-                for family in 0..4 {
+                for family in 0..4_usize {
                     // From the facet's own corners: along the panel, then down the row.
                     let slope = if family < 2 { f.v } else { -f.v };
-                    let climb = if family % 2 == 0 { f.h } else { -f.h };
+                    let climb = if family.is_multiple_of(2) { f.h } else { -f.h };
                     let (a, b) = ([side * f.s, slope, 0.0], [0.0, f.l, climb]);
                     let c = [
                         a[1] * b[2] - a[2] * b[1],
@@ -469,7 +491,7 @@ mod tests {
     }
 
     #[test]
-    fn every_panel_is_dark_with_a_bright_band_near_its_mirror() {
+    fn every_panel_looks_into_its_light_with_the_dark_beside_it() {
         let sky = Sky::new(&plate(), [0.6, 0.95]);
         for k in 0..STEPS {
             let panels = Fold::at(k).swing();
@@ -478,23 +500,31 @@ mod tests {
                     let (e, s) = (swing.to_radians(), f64::to_radians(side));
                     luminance(sky.light([s.sin(), -s.cos() * e.sin(), s.cos() * e.cos()], panels))
                 };
-                // The creases swing the reflection by up to 60 deg to both sides of the panel's own.
+                // The folds swing the reflection by up to 60 deg to both sides of the panel's own.
                 let seen: Vec<f32> = (-60..=60).map(|i| at(row * panels + f64::from(i))).collect();
                 let (lo, hi) = seen
                     .iter()
                     .fold((f32::MAX, 0.0_f32), |(l, h), v| (l.min(*v), h.max(*v)));
                 assert!(lo > 0.0 && hi < 1.6, "step {k}: {lo} {hi}");
                 assert!(hi / lo > 15.0, "step {k}: {lo} {hi}");
-                assert!(
-                    seen[60] < 0.45 * hi,
-                    "step {k}: the panel itself is bright ({} of {hi})",
-                    seen[60]
-                );
+                let own = seen[50..=70].iter().sum::<f32>() / 21.0;
+                assert!(own > 4.0 * lo, "step {k}: the panel itself is dark ({own} over {lo})");
             }
         }
-        // Warm above, cool below.
+        // Warmer above than below.
         let (up, down) = (sky.light([0.0, -0.8, 0.6], 0.0), sky.light([0.0, 0.8, 0.6], 0.0));
-        assert!(up[0] > up[2] && down[0] < down[2], "{up:?} {down:?}");
+        assert!(up[0] / up[2] > down[0] / down[2], "{up:?} {down:?}");
+    }
+
+    #[test]
+    fn the_wrinkles_lie_down_in_the_packed_and_in_the_flat_sail() {
+        let taut: Vec<f64> = (0..STEPS).map(|k| Fold::at(k).taut()).collect();
+        assert!((taut[0] - PACKED).abs() < 1e-9 && (taut[STEPS - 1] - TAUT_FLAT).abs() < 1e-9);
+        assert!((taut[STEPS / 2] - 1.0).abs() < 1e-9, "half folded they stand up whole");
+        assert!(
+            taut.windows(2).all(|w| (w[1] - w[0]).abs() < 0.08),
+            "no jump between two steps: {taut:?}"
+        );
     }
 
     #[test]

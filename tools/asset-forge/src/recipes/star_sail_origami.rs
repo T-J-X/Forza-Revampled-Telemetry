@@ -7,12 +7,13 @@
 //! laid a flat crinkle tile under each facet, and every one was sent back; the dash's `HISTORY.md`
 //! says why. The steps of the build:
 //! 1. **Heights** ([`bpy::HEIGHTS`], [`heights`]): headless Blender on the CPU, with no render and no
-//!    GPU device. A thin-plate solver pulls each wing's film from its mast and tip fittings, so it
-//!    buckles into long folds that fan out of them; a cloth sheet that grows inside a fixed border
-//!    gives the short crinkle between the folds. Cached beside the masters. `--only heights` stops here.
+//!    GPU device. Tension folds fan out of each wing's mast and tip fittings, kink a little, cross
+//!    the creases and die out ([`WINGS`]); a cloth sheet that grows inside a fixed border gives the
+//!    short crinkle between them. Cached beside the masters. `--only heights` stops here.
 //! 2. **Orbit panorama** ([`ORBIT`]): SDXL, seam repaint, 4x upscale.
-//! 3. **Sky** ([`film::Sky`]): what the film mirrors at each step, dark with narrow bright bands whose
-//!    lights follow the folds, over the clouds of the panorama.
+//! 3. **Sky** ([`film::Sky`]): what the film mirrors at each step: a broad pane that follows the folds,
+//!    with a key light and a small sun in it and the dark round it, over the clouds of the panorama.
+//!    The film is silver, and black where a fold turns it away.
 //! 4. **Sail** ([`bpy::SAIL`], [`sail`]): Cycles, one 16-bit picture per wing and step at
 //!    [`film::SS`] samples per px, with one film sheet per wing and the folds rounded over 1 px.
 //! 5. **Bake** ([`film::Shot`], [`bake`]): each facet family at the design's tone, one exposure per
@@ -32,6 +33,7 @@ use crate::img::{self, Img};
 use crate::ledger::fingerprint;
 use film::{Fold, Shot, Sky, CELL, COLS, STEPS};
 use serde_json::{json, Value};
+use std::f32::consts::FRAC_1_SQRT_2;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
@@ -46,13 +48,15 @@ struct Wing {
     /// The letter in its file names, and its side (-1 left, 1 right).
     name: &'static str,
     side: f64,
-    /// The solver's seed, and the fittings that pull the film: px outward from the mast, px down from
-    /// the centre line, and the pull (negative at the tip).
+    /// The seed of its folds.
     seed: u64,
-    pulls: &'static [[f64; 3]],
-    /// Its part of the crinkle sheet: the seed of the patches, whether the sheet is turned half way
-    /// round, and the first column.
-    patches: u64,
+    /// The fans of tension folds, one per fitting: the fitting (px outward from the mast, px down from
+    /// the centre line), how many folds, the first and the last angle (deg, 0 outward, 90 down), and
+    /// the shortest and the longest fold (px).
+    fans: [[f64; 7]; 4],
+    /// The folds that start on the open film.
+    free: u32,
+    /// Its part of the crinkle sheet: whether the sheet is turned half way round, and the first column.
     turned: bool,
     from: f64,
 }
@@ -61,31 +65,28 @@ const WINGS: [Wing; 2] = [
     Wing {
         name: "l",
         side: -1.0,
-        seed: 44,
-        pulls: &[
-            [-8.0, -72.0, 1.0],
-            [-8.0, -14.0, 0.9],
-            [-8.0, 58.0, 1.0],
-            [648.0, -60.0, -1.2],
-            [648.0, 8.0, -0.6],
-            [648.0, 64.0, -1.1],
+        seed: 97,
+        fans: [
+            [-6.0, -84.0, 7.0, 4.0, 55.0, 110.0, 380.0],
+            [-6.0, 54.0, 8.0, -55.0, 3.0, 110.0, 420.0],
+            [646.0, -84.0, 8.0, 124.0, 176.0, 70.0, 350.0],
+            [646.0, 54.0, 9.0, 184.0, 238.0, 70.0, 300.0],
         ],
-        patches: 9,
+        free: 12,
         turned: true,
         from: 8.0,
     },
     Wing {
         name: "r",
         side: 1.0,
-        seed: 41,
-        pulls: &[
-            [-8.0, -66.0, 1.0],
-            [-8.0, 0.0, 0.9],
-            [-8.0, 66.0, 1.0],
-            [648.0, -56.0, -1.45],
-            [648.0, 56.0, -1.45],
+        seed: 71,
+        fans: [
+            [-6.0, -84.0, 8.0, 3.0, 58.0, 110.0, 400.0],
+            [-6.0, 54.0, 7.0, -52.0, 4.0, 110.0, 400.0],
+            [646.0, -84.0, 9.0, 122.0, 177.0, 70.0, 330.0],
+            [646.0, 54.0, 8.0, 183.0, 240.0, 70.0, 330.0],
         ],
-        patches: 3,
+        free: 13,
         turned: false,
         from: 2.0,
     },
@@ -95,8 +96,8 @@ const SEED: u64 = 700_311;
 /// The height grids: samples per px and the margin round the flat wing (px).
 const PPX: u32 = 2;
 const MARGIN: f64 = 8.0;
-/// Rms slope of the folds, the crinkle and the slow billow of a film sheet.
-const SLOPES: [f64; 3] = [0.15, 0.11, 0.10];
+/// Rms slope of the crinkle and of the slow billow of a film sheet.
+const SLOPES: [f64; 2] = [0.075, 0.07];
 
 /// Rows of the sky pictures (twice as many columns).
 const SKY_ROWS: usize = 512;
@@ -165,12 +166,7 @@ fn heights_args(out: &Path) -> Value {
     let wings: serde_json::Map<String, Value> = WINGS
         .iter()
         .map(|w| {
-            let folds = json!({
-                "seed": w.seed, "src": w.pulls, "steps": 300, "lam": 15, "lam_end": 8, "reach": 120,
-                "ec": 0.012, "ec_end": 0.085, "et": 0.012, "ecrit": 0.0012, "patch": 0.2, "vary": 0.15,
-                "swirl": 0.06,
-            });
-            let wing = json!({ "folds": folds, "patches": w.patches, "turn": w.turned, "from": w.from });
+            let wing = json!({ "seed": w.seed, "fans": w.fans, "free": w.free, "turn": w.turned, "from": w.from });
             (w.name.to_owned(), wing)
         })
         .collect();
@@ -179,8 +175,7 @@ fn heights_args(out: &Path) -> Value {
         "out": posix(out), "seed": SEED, "span": film::SPAN, "tall": flat.tall(), "ppx": PPX, "margin": MARGIN,
         "crumple": { "seed": SEED, "nx": 504, "ny": 156, "frames": 5, "growth": 0.03, "bending": 2 },
         "mix": {
-            "crest": 1.1, "cell": [1.35, 1.755], "soft": 0.3, "patch": 0.7,
-            "fold": SLOPES[0], "crinkle": SLOPES[1], "billow": SLOPES[2],
+            "cell": [1.35, 1.755], "soft": 0.3, "patch": 0.7, "crinkle": SLOPES[0], "billow": SLOPES[1],
         },
         "wings": wings,
     })
@@ -198,7 +193,7 @@ fn heights(blender: &Path, dir: &Path) -> Result<PathBuf> {
         println!("  = film sheets (fresh)");
         return Ok(dir.to_owned());
     }
-    println!("  film sheets: thin-plate folds and cloth crinkle (Blender on the CPU, -t {THREADS})");
+    println!("  film sheets: tension folds and cloth crinkle (Blender on the CPU, -t {THREADS})");
     simulate(blender, dir, &args)?;
     std::fs::write(&stamp, key).map_err(|e| io_err(&stamp, e))?;
     Ok(dir.to_owned())
@@ -364,22 +359,22 @@ fn kit_studio(d: V3) -> V3 {
     let key = softbox(
         d,
         [-0.5417, -0.5417, 0.6428],
-        [0.7071, -0.7071, 0.0],
+        [FRAC_1_SQRT_2, -FRAC_1_SQRT_2, 0.0],
         [0.4545, 0.4545, 0.7660],
         [0.75, 0.08],
     );
     let strip = softbox(
         d,
         [0.6409, 0.6409, 0.4226],
-        [-0.7071, 0.7071, 0.0],
+        [-FRAC_1_SQRT_2, FRAC_1_SQRT_2, 0.0],
         [-0.2988, -0.2988, 0.9063],
         [1.30, 0.06],
     );
     let sky = 0.10 * img::smoothstep(0.0, 1.0, -d[1]) * img::smoothstep(-0.1, 0.4, d[2]);
     let band = img::smoothstep(-0.01, 0.01, d[2]) * (1.0 - img::smoothstep(0.1464, 0.1664, d[2]));
     let len = d[0].hypot(d[1]).max(1e-4);
-    let to_key = (-0.7071 * (d[0] + d[1]) / len).max(0.0).powi(6);
-    let to_far = (0.7071 * (d[0] + d[1]) / len).max(0.0).powi(6);
+    let to_key = (-FRAC_1_SQRT_2 * (d[0] + d[1]) / len).max(0.0).powi(6);
+    let to_far = (FRAC_1_SQRT_2 * (d[0] + d[1]) / len).max(0.0).powi(6);
     let (strip_rgb, far_rgb) = ([4.2, 4.7, 5.2], [1.98, 2.2, 2.46]);
     std::array::from_fn(|c| 8.0 * key + strip_rgb[c] * strip + sky + band * (0.9 + 5.0 * to_key + far_rgb[c] * to_far))
 }
@@ -436,7 +431,7 @@ fn assets_md(steps: &Path, studio: &Path) -> String {
     );
     let _ = writeln!(
         md,
-        "| `film_sail_steps.png` | flipbook, 8-bit sRGB, opaque: cell `2 * step + wing` (0 left, 1 right), {COLS} cells in a row | {}x{} ({}x{} a cell) | {} KB | blender:star_sail_origami_sail (one aluminised film sheet per wing, folded along the Miura creases at {STEPS} fold angles from {} deg to flat; Cycles, {SAMPLES} samples at {}x, no denoise; the film's folds from a thin-plate solver, seeds {} and {}, its crinkle from a Blender cloth sheet, seed {SEED}), graded and packed by `film.rs` | MIT (asset-forge) | the sail's film: the dash draws the steps before and after the live fold, facet by facet |",
+        "| `film_sail_steps.png` | flipbook, 8-bit sRGB, opaque: cell `2 * step + wing` (0 left, 1 right), {COLS} cells in a row | {}x{} ({}x{} a cell) | {} KB | blender:star_sail_origami_sail (one aluminised film sheet per wing, folded along the Miura creases at {STEPS} fold angles from {} deg to flat; Cycles, {SAMPLES} samples at {}x, no denoise; the film's tension folds modelled as height fields, seeds {} and {}, its crinkle from a Blender cloth sheet, seed {SEED}), graded and packed by `film.rs` | MIT (asset-forge) | the sail's film: the dash draws the steps before and after the live fold, facet by facet |",
         COLS * CELL[0],
         rows * CELL[1],
         CELL[0],
@@ -475,8 +470,16 @@ mod tests {
     #[test]
     fn the_height_script_gets_what_it_reads_and_never_renders() {
         let a = heights_args(Path::new("x"));
-        assert_eq!(a["wings"]["l"]["folds"]["src"].as_array().map(Vec::len), Some(6));
-        assert_eq!(a["wings"]["r"]["folds"]["seed"], 41);
+        assert_eq!(a["wings"]["l"]["fans"].as_array().map(Vec::len), Some(4));
+        assert_eq!(a["wings"]["r"]["seed"], 71);
+        // The fans open over the wing: outward from the mast, inward from the tip.
+        for [x, _, _, from, to, short, long] in WINGS.iter().flat_map(|w| w.fans) {
+            let across = |deg: f64| deg.to_radians().cos() * if x < 0.0 { 1.0 } else { -1.0 };
+            assert!(
+                across(from) > 0.4 && across(to) > 0.4 && from < to && short < long,
+                "{x} {from} {to}"
+            );
+        }
         assert!(
             (a["tall"].as_f64().unwrap_or(0.0) - 170.8).abs() < 0.05,
             "{}",
@@ -518,8 +521,8 @@ mod tests {
         let at = |u: f32, v: f32| map.get((u * 128.0) as usize, (v * 128.0) as usize, 0) * STUDIO_WHITE;
         assert!(at(0.5, 0.5) < 0.05, "a flat face mirrors nothing: {}", at(0.5, 0.5));
         assert!(kit_studio([-0.5417, -0.5417, 0.6428])[0] > 7.9, "the key");
-        // Behind the screen (the map's outer triangles): clouds below, nothing above.
-        let (below, above) = (at(0.5, 0.97), at(0.5, 0.03));
+        // Behind the screen (the map's corners): clouds below, nothing above.
+        let (below, above) = (at(0.9, 0.9), at(0.9, 0.1));
         assert!((below - ORBIT_LIGHT).abs() < 0.1, "{below}");
         assert!(above < 0.05, "{above}");
     }

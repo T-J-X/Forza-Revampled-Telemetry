@@ -2,8 +2,8 @@
 //! the numpy that Blender ships.
 
 /// The film of both wings as height grids: `film_l.npy` and `film_r.npy`, rows down and columns
-/// outward from the mast. The long folds come from a thin-plate solver, the short crinkle from
-/// Blender's cloth. CPU only: no render, no GPU device.
+/// outward from the mast. The long folds are drawn as tension makes them, fanning out of the
+/// fittings; the short crinkle comes from Blender's cloth. CPU only: no render, no GPU device.
 pub const HEIGHTS: &str = r##"
 # The film of both wings as height grids (no render, no GPU). Lengths are screen px of the flat
 # wing: x from the mast, y down, 0 on the wing's centre line.
@@ -14,47 +14,37 @@ SPAN, TALL, PPX, MARGIN = float(ARGS['span']), float(ARGS['tall']), int(ARGS['pp
 def f4(a):
     return np.asarray(a, 'f4')
 
-def noise(shape, corr, rng, along=1.0):
-    """A smooth random field, sd 1: correlated over `corr` px, and `along` times that in x."""
-    ky, kx = 2 * np.pi * fftfreq(shape[0])[:, None], 2 * np.pi * rfftfreq(shape[1])[None]
-    f = irfft2(rfft2(f4(rng.standard_normal(shape))) * f4(np.exp(-((kx * along) ** 2 + ky ** 2) * corr * corr / 4)), s=shape)
-    return f4(f / f.std())
+def step(a, b, v):
+    q = np.clip((v - a) / (b - a), 0, 1); return q * q * (3 - 2 * q)
 
-def folds(p, nx=768, ny=256):
-    """The long folds: a thin plate (Foeppl-von Karman) pulled from its fittings `src` (x, y, pull).
-    The film is a little too long across the pull (`ec`, and `ec_end` more within `reach` of a
-    fitting) and a little too short along it (`et`), so it buckles into folds that fan out of the
-    fittings, `lam` px wide in the field and `lam_end` at a fitting. Preconditioned descent."""
-    rng = np.random.default_rng(p['seed']); shape = (ny, nx)
-    X, Y = np.meshgrid(f4(np.arange(nx) + 0.5 - (nx - SPAN) / 2), f4(np.arange(ny) + 0.5 - ny / 2))
-    dx, dy, near = np.zeros(shape), np.zeros(shape), np.full(shape, 1e9)
-    for x0, y0, q in p['src']:
-        ax, ay = X - x0, Y - y0; r2 = ax * ax + ay * ay + 9.0
-        dx += q * ax / r2; dy += q * ay / r2; near = np.minimum(near, np.sqrt(r2))
-    n = np.maximum(np.hypot(dx, dy), 1e-9); dx, dy = dx / n, dy / n
-    a = p['swirl'] * noise(shape, 60.0, rng); dx, dy = np.cos(a) * dx - np.sin(a) * dy, np.sin(a) * dx + np.cos(a) * dy
-    lam, reach, et = p['lam'], p['reach'], p['et']
-    e = (p['ec'] + p['ec_end'] * np.exp(-near / reach)) * np.clip(1 + p['patch'] * 0.7 * (noise(shape, 0.9 * lam, rng, 7.0) + noise(shape, 40.0, rng, 2.0)), 0.03, 2.8)
-    grow = [f4(e * dy * dy - et * dx * dx), f4(e * dx * dx - et * dy * dy), f4(-(e + et) * dx * dy)]
-    q = (lam / (2 * np.pi)) ** 4; K0 = p['ecrit'] / 2 / math.sqrt(q); B = K0 * q
-    end = np.clip(np.exp(-np.maximum(X[0] + 20, 0) / reach) + np.exp(-np.maximum(SPAN + 20 - X[0], 0) / reach), 0, 1)
-    K = f4(K0 * (1 + ((lam / p['lam_end']) ** 4 - 1) * end)[None] * np.exp(p['vary'] * noise(shape, 1.6 * lam, rng, 5.0)))
-    kx, ky = f4(2 * np.pi * rfftfreq(nx))[None], f4(2 * np.pi * fftfreq(ny))[:, None]
-    k2 = kx * kx + ky * ky; ik4 = 1 / np.maximum(k2 * k2, 1e-12); ik4[0, 0] = 0
-    keep = (np.abs(kx) < 2 / 3 * np.pi) & (np.abs(ky) < 2 / 3 * np.pi); inv = lambda s: irfft2(s, s=shape)
-    gh, gm, nu = [rfft2(g) for g in grow], [float(g.mean()) for g in grow], 0.3
-    wh = rfft2(f4(0.02 * noise(shape, 3.0, rng))) * keep; v = np.zeros_like(wh)
-    for it in range(int(p['steps'])):
-        wx, wy, w = inv(1j * kx * wh), inv(1j * ky * wh), inv(wh); s = [0.5 * wx * wx, 0.5 * wy * wy, 0.5 * wx * wy]; load = min(1.0, (it + 1) / 80)
-        ex, ey, exy = [rfft2(c) - load * g for c, g in zip(s, gh)]; mx, my, mxy = [float(c.mean()) - load * g for c, g in zip(s, gm)]
-        ph = (ky * ky * ex + kx * kx * ey - 2 * kx * ky * exy) * ik4
-        sxx = inv(ky * ky * ph) + (mx + nu * my) / (1 - nu * nu); syy = inv(kx * kx * ph) + (my + nu * mx) / (1 - nu * nu); sxy = -inv(kx * ky * ph) + mxy / (1 + nu)
-        f = 1j * kx * rfft2(sxx * wx + sxy * wy) + 1j * ky * rfft2(sxy * wx + syy * wy) - B * k2 * k2 * wh - rfft2(K * w)
-        stiff = float(max(np.abs(sxx).max(), np.abs(syy).max(), np.abs(sxy).max())) + 0.35 * float((s[0] + s[1]).max())
-        v = 0.9 * v + 0.5 * keep / (B * k2 * k2 + stiff * k2 + 4 * K0) * f; wh = wh + v
-        if not np.isfinite(mx):
-            raise RuntimeError('the fold solver diverged at step %d' % it)
-    return inv(wh).astype(float)
+def crease(z, X, Y, x0, y0, angle, length, width, steep, rng, free):
+    """Adds one tension fold to the heights `z`: from (x0, y0) at `angle` over `length` px. It bends
+    and kinks a little, widens from its start to `width` px and more, and dies out. One side is a
+    steep wall of slope `steep`, the other a long shallow flank. `free` folds also grow in slowly."""
+    c, s = math.cos(angle), math.sin(angle); u, v = (X - x0) * c + (Y - y0) * s, (Y - y0) * c - (X - x0) * s
+    m = (u > 0) & (u < length) & (np.abs(v) < 0.16 * length + 3 * width); u, v = u[m], v[m]
+    kinks, turns = np.sort(rng.uniform(0.12, 0.9, 3)) * length, rng.normal(0, 0.055, 3); line = rng.normal(0, 0.05) / length * u * u
+    for at, turn in zip(kinks, turns):
+        line = line + turn * np.maximum(u - at, 0)
+    q, t = u / length, v - line; w = width * (0.35 + q ** 0.6) * (1 - 0.55 * q ** 3)
+    grow = step(0, 0.30, q) * (1 - step(0.55, 1, q)) if free else step(0, 0.10, q) * (1 - q ** 1.7)
+    wall, flank = np.maximum(0.30 * w, 0.8), np.maximum(w, 1.6)
+    z[m] += steep * grow * wall * np.maximum(np.where(t > 0, 1 - t / flank, 1 + t / wall), 0) * (1 if rng.random() < 0.62 else -1)
+
+def tension(p, X, Y, rng):
+    """The folds of one wing: a fan out of each fitting (x, y, count, first and last angle in deg,
+    shortest and longest), the ones along the wing the longest, and free folds between them."""
+    z = np.zeros(X.shape)
+    for x0, y0, n, a0, a1, short, long in p['fans']:
+        for j in range(int(n)):
+            a = math.radians(a0 + (a1 - a0) * (j + rng.uniform(0.15, 0.85)) / n)
+            along = max(1 - abs(math.degrees(math.atan2(math.sin(a), abs(math.cos(a))))) / 75, 0)
+            size = (short + (long - short) * along ** 1.5) * rng.uniform(0.6, 1.15)
+            crease(z, X, Y, x0 + rng.normal(0, 2.5), y0 + rng.normal(0, 3), a, size, rng.uniform(4, 9), rng.uniform(0.28, 0.62), rng, False)
+    for _ in range(int(p['free'])):
+        x0, y0 = rng.uniform(60, 560), rng.uniform(-70, 70); a = math.radians(rng.choice([-1, 1]) * rng.uniform(6, 34))
+        crease(z, X, Y, x0, y0, a, rng.uniform(45, 150), rng.uniform(3.5, 8), rng.uniform(0.22, 0.5), rng, True)
+    return z
 
 def crumple(p):
     """The short crinkle: a sheet with a jittered mesh that grows by `growth` inside a fixed border
@@ -110,23 +100,20 @@ def patchy(shape, sy, sx, rng):
 def slope(z):
     gy, gx = np.gradient(z, 1.0 / PPX); return float(np.sqrt((gx * gx + gy * gy).mean()))
 
-def sheet(fold, crinkle, p, m):
-    """One wing's film: the folds with sharp crests, the crinkle in patches, and a slow billow.
-    Each part is scaled to its rms slope in `m`."""
+def sheet(crinkle, p, m):
+    """One wing's film: the tension folds, the crinkle in patches, and a slow billow. The last two
+    are scaled to their rms slopes in `m`."""
     nx, ny = int((SPAN + 2 * MARGIN) * PPX), int((TALL + 2 * MARGIN) * PPX)
-    x, y = (np.arange(nx) + 0.5) / PPX - MARGIN, (np.arange(ny) + 0.5) / PPX - MARGIN
-    def crest(w):
-        a = np.percentile(w, 99); return a * np.exp(m['crest'] * (np.minimum(w / a, 1.25) - 1))
-    q = crest(fold) - 0.7 * crest(-fold); q = cubic(q, y - TALL / 2 + q.shape[0] / 2 - 0.5, x + (q.shape[1] - SPAN) / 2 - 0.5)
+    x, y = (np.arange(nx) + 0.5) / PPX, (np.arange(ny) + 0.5) / PPX; rng = np.random.default_rng(p['seed'])
+    X, Y = np.meshgrid(x - MARGIN, y - MARGIN - TALL / 2); z = wide(tension(p, X, Y, rng), 0.55 * PPX)
     c = crinkle[::-1, ::-1] if p['turn'] else crinkle; cy, cx = m['cell']
-    g = cubic(wide(c, m['soft']), (y + MARGIN) / cy + (c.shape[0] - 1 - (TALL + 2 * MARGIN) / cy) / 2, (x + MARGIN) / cx + p['from'])
-    g = g - wide(g, 40.0); g = g / slope(g); rng = np.random.default_rng(p['patches']); g = g * np.clip(1 + m['patch'] * patchy((ny, nx), 26, 60, rng), 0.5, 2.0)
-    b = patchy((ny, nx), 90, 150, rng)
-    return q * (m['fold'] / slope(q)) + g * (m['crinkle'] / slope(g)) + b * (m['billow'] / slope(b))
+    g = cubic(wide(c, m['soft']), y / cy + (c.shape[0] - 1 - (TALL + 2 * MARGIN) / cy) / 2, x / cx + p['from'])
+    g = g - wide(g, 40.0); g = g * np.clip(1 + m['patch'] * patchy((ny, nx), 26, 60, rng), 0.6, 2.0); b = patchy((ny, nx), 70, 60, rng)
+    return z + g * (m['crinkle'] / slope(g)) + b * (m['billow'] / slope(b))
 
 t0 = time.time(); fine = crumple(ARGS['crumple']); log('crinkle', fine.shape, round(time.time() - t0, 1), 's')
 for name in ('l', 'r'):
-    p = ARGS['wings'][name]; z = sheet(folds(p['folds']), fine, p, ARGS['mix']); np.save(os.path.join(OUT, 'film_%s.npy' % name), f4(z))
+    z = sheet(fine, ARGS['wings'][name], ARGS['mix']); np.save(os.path.join(OUT, 'film_%s.npy' % name), f4(z))
     log('film', name, z.shape, 'rms slope', round(slope(z), 3), 'range', round(float(z.min()), 1), round(float(z.max()), 1), 'px', round(time.time() - t0, 1), 's')
 print('FORGE-OK')
 "##;
