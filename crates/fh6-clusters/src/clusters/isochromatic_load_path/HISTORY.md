@@ -46,3 +46,9 @@ Drawn after the r3 verdict (`boards\r3_review_orch-reviewers\FINDINGS.md`: the t
 - The compact is its own drawing with its own stress solution: a wider body, 42 px MPH, 46 px numerals, a 580 x 42 px logo; RPM, the half ticks and the sidepod lines are gone.
 - The edge is two thin lines with clear material between them, 2.51:1 or better at the glance at all 2,522 points in eight frames.
 - Below the numbers asked for: the logo at the glance, 2.4:1 in full and 1.7:1 in the GT-R.
+
+## 2026-12-22 11:17 UTC: board r3.1, R0 PASS (Lead · Design)
+
+- All five points of the r3 verdict are yes, measured by Lead · Design on the frames. The logo stays as it is: a logo needs about 1.8:1 at the glance, 2.5:1 is for scale print.
+- Yes to the pale blue wing on the 13 brands near the shift orange, with its test, and to the two thin edge lines.
+- Light and print may be coded now; the sheet, its edge and what is seen through it wait for stage 4. Motion, flash rate and colour-vision views come with the build.
