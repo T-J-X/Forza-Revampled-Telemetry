@@ -75,3 +75,7 @@ The first cockpit opening left just 5.8 px for 1877 HP. Moving the upper corner 
 ### 2026-12-22 · Put stationary parts behind the cover
 
 The first layout put the channel and relief car in separate renders, so neither could shade the screen. Set the backing 14 px down for both dial layouts and seat the parts there. Keep the axle tab, ring and car below the pane. Only the two moving needles need independent light keys. The smaller opening has a 252 px ring 2 px below centre, a taller gear and no car. Its spear reaches inward to 0.56 R, the main one to 0.43 R. Both have the same 0.845 R shoulder and 0.985 R root. Five compact images join the first 25 in the fit check. The last live build still draws the earlier face.
+
+### 2026-12-22 · First film light trials
+
+Board 195 cleared the shared draft d3eadb37 for comparison. Keep both optional features in bpy.rs, floats and unseen. The six output scenes use the shared film rig at the centre of their camera frame. The study compares twill at 0.21, 0.29 and 0.37 paired with satin gunmetal at 0.24, 0.33 and 0.42. The lamp drive preserves its lit core while the enamel uses the same exposure as the dial. The full set must wait for PR 268 on main. The geometry tests and 33 dash tests passed before the rig change.

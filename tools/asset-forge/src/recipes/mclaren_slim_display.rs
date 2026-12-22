@@ -13,7 +13,7 @@ use crate::hero::gate::Level;
 use crate::hero::geom::{Mesh, Outline};
 use crate::hero::mat::{self, metal, Mat};
 use crate::hero::part::Part;
-use crate::hero::rig::Light;
+use crate::hero::rig::Rig;
 use crate::hero::ship::{self, Ship};
 use crate::hero::{texture, Passes, Scene};
 use crate::img;
@@ -34,21 +34,19 @@ struct Piece {
     scene: Scene,
 }
 
-fn stage(stem: &str, [x, y, w, h]: [f32; 4], ev: f32) -> Scene {
+fn stage(stem: &str, [x, y, w, h]: [f32; 4]) -> Scene {
     let mut sc = Scene::new(&format!("{DASH}_42_{stem}"), Frame::rect(x, y, w, h).scaled(2.0));
     let span = w.max(h);
-    sc.rig.exposure = ev;
+    let [cx, cy] = sc.frame.centre();
+    sc.rig = Rig::film(span).at(cx, cy, 0.);
+    // The camera stays parallel. The driver's eye puts a different part
+    // of the room into each patch of glass while keeping the printed fit.
+    sc.eye = Some([cx, cy - 280., 2_400.]);
     sc.passes = Passes {
         swing: true,
         ..Passes::BEAUTY
     };
     sc.samples = 320;
-    // The slopes reflect the room even on the side away from the hard key.
-    for (name, az) in [("over", -90.), ("right", 0.), ("under", 90.), ("left", 180.)] {
-        sc.rig
-            .lights
-            .push(Light::soft(name, az, 30., span * 2.2, span * 1.3, 0.30));
-    }
     sc
 }
 
@@ -84,35 +82,34 @@ fn ledger(rows: &[String]) -> String {
     )
 }
 
-// Keep the proof and runtime under the same highlight curve. Never lift a plate
-// after rendering. In particular there is no extra gain on the dark lacquer.
-const KNEE: (f32, f32) = (0.12, 0.34);
-
 fn proof(scene: &Scene, paths: &crate::paths::Paths, folder: &Path, level: Level) -> Result<()> {
     let out = scene.render(paths, folder)?;
-    let mut im = img::box_down(&img::load(&out.beauty[0])?, 2);
-    if level == Level::Normal {
-        img::cap_highlights(&mut im, KNEE.0, KNEE.1);
-    }
-    img::dither_8bit(&mut im, 0);
+    let master = img::load(&out.beauty[0])?;
+    let im = if level == Level::Normal {
+        ship::film(&master, 0)
+    } else {
+        let mut im = img::box_down(&master, 2);
+        img::dither_8bit(&mut im, 0);
+        im
+    };
     img::save_png(&im, &folder.join("one.png"), false, true)?;
     Ok(())
 }
 
 /// The actual shoulder at two pixels per unit, with the production light rig
 /// still aimed at the whole cowl. Only the camera window changes. Compare the
-/// nine combinations of exposure and key size with photo 05 and the film.
+/// nine material pairings at fixed exposure with photo 05 and the film.
 fn shoulder(scene: &mut Scene, paths: &crate::paths::Paths, folder: &Path) -> Result<()> {
     let name = scene.name.clone();
-    let size = scene.rig.lights[0].size;
     scene.frame = Frame::rect(-730., 54., 260., 146.).scaled(2.);
-    for (row, ev) in [-4.0, -4.5, -4.75].into_iter().enumerate() {
-        for (col, width) in [0.70, 1.0, 1.35].into_iter().enumerate() {
+    for (row, twill) in [0.21_f32, 0.29, 0.37].into_iter().enumerate() {
+        for (col, land) in [0.24_f32, 0.33, 0.42].into_iter().enumerate() {
             let n = 1 + row * 3 + col;
-            scene.rig.exposure = ev;
-            scene.rig.lights[0].size = size.map(|x| x * width);
+            let finishes = &mut scene.parts[0].mats;
+            finishes[0] = finishes[0].clone().rough(twill);
+            finishes[3] = finishes[3].clone().rough(land);
             scene.name = format!("{name}_{n}");
-            println!("  shoulder {n}: exposure {ev:.2}, key width {width:.2}");
+            println!("  shoulder {n}: twill {twill:.2}, gunmetal land {land:.2}");
             proof(scene, paths, &folder.join(format!("shoulder_{n}")), Level::Normal)?;
         }
     }
@@ -171,7 +168,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             let out = scene.render(&ctx.paths, &scratch.join("42").join(stem))?;
             let mut s = Ship::new(DASH, stem, what).level(level);
             if level == Level::Normal {
-                s.roll_off = Some(KNEE);
+                s = s.film();
             }
             rows.extend(ship::ship(ctx, &scene, &out, &s)?);
         }
@@ -215,9 +212,9 @@ mod tests {
                     Level::Normal
                 }
             );
-            if piece.level == Level::Normal {
-                assert!(sc.rig.exposure <= -4.0);
-            }
+            let [x, y] = f.centre();
+            assert_eq!(sc.rig, Rig::film(f.w.max(f.h)).at(x, y, 0.));
+            assert_eq!(sc.eye, Some([x, y - 280., 2_400.]));
             assert_eq!(sc.name, format!("{DASH}_42_{name}"));
             for p in &sc.parts {
                 if let crate::hero::part::Shape::Mesh(m) = &p.shape {

@@ -24,9 +24,12 @@
 
 - The two compact and full dials now sit behind the cover. Each has its own seated axle tab and pointer. The full one shares its light with the car. The five compact board images clear the inner edge by 7 px. See masters/v42/compact-clearance.txt and needle-fit.png. The last GitHub pass at c1336575 predates the glass. Run the assembly tests again on the new head.
 
+- All 11 assembly tests pass, including the cabin air gap, the compact and both needles. All 33 movement, calibration and readout tests pass. At 0, 90, 200, 330 and 450 ms, the model is within 0.225 px of the printed arc on median. See masters/v42/rail-fit.log and mc-calibrate1.log. Integrate the new calibration with the live face after the material review.
+- Board 195 cleared d3eadb37 for light trials in the draft. PR 268 must reach main before the production run. The six proofs use the same Rig::film and the same virtual eye offset. The nine shoulder crops isolate the roughness of the twill and satin land under fixed lighting.
+
 ## Next action
 
-Use the shared film rig for the six Blender parts, check the numbered 1:1 trials beside the film and photo 05, then check the housing shadow, ring and spear before the production run. Board 187 covers the shared commit.
+Run `--only look` from the exact checked build. Put the rest keys beside the film before measuring the aperture, shadow, ring, tips, car and plane of the glass. Compare the numbered shoulder tests to photo 05.
 
 ## Left, in order
 

@@ -397,7 +397,7 @@ pub(super) fn housing(panel: Panel, tex: &Path) -> Piece {
             "720S dial and car behind coated glass, black polariser and Alcantara return",
         ),
     };
-    let mut scene = stage(name, rect, -4.5);
+    let mut scene = stage(name, rect);
     scene.add(Part::mesh("rolled_bezel", [0., 0.], 0., shell(panel), finishes(tex)));
     display_stack(&mut scene, panel);
     if panel == Panel::Track {

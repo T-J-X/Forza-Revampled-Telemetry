@@ -225,7 +225,7 @@ pub(super) fn spear(compact: bool) -> Piece {
     } else {
         ("spear", [-14., -249., 28., 146.])
     };
-    let mut scene = stage(stem, rect, -1.8);
+    let mut scene = stage(stem, rect);
     scene.swing = vec![-90., -45., 0., 45., 90., 135., 180.];
     scene.add(Part::mesh(
         "hanging_spear",
@@ -237,7 +237,9 @@ pub(super) fn spear(compact: bool) -> Piece {
                 .named("white_lacquer")
                 .set("sss", 0.008)
                 .set("coat_rough", 0.22)
-                .set("emit_strength", 1.38),
+                // Keep the lit core at the same drive as the 1.38 lamp
+                // at -1.8 EV. The lacquer and its edge use the film rig.
+                .set("emit_strength", 8.97),
             mat::brushed(metal::BLACK_CHROME).named("dark_edge").rough(0.28),
         ],
     ));
