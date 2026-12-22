@@ -10,11 +10,11 @@ Read first: the `Shared AMG MBUX notes` in `amg_mbux_superscreen/RESEARCH.md` (b
 
 The catalog's AMG rules ask every AMG note to open with these.
 
-1. **No flashing area outside the shift strip.** Only the 12-cell upshift bar strobes (10 Hz, 50% duty; 2 Hz breath in reduced flash). The rev counter's red area, the needles and the `PARK` lamp stay steady.
+1. **One small piece flashes, and nothing else.** The limiter's own block, just past the limiter on the rev counter's scale, strobes at 10 Hz with half the time lit, or breathes at 2 Hz, or stays lit, as the driver chooses. The red zone, the needles, the hairlines and the warm bar never flash.
 2. **Deltas by role, with a sign.** Classic shows no lap delta. Any faster or slower cue (none is planned) uses `go` and `warning` with a sign and a direction.
-3. **No maker's marks.** The real speedometer carries the AMG wordmark below its centre (R1). The dash puts the logo zone exactly there and shows the driven car's logo or the custom name. No AMG, Mercedes or star mark is drawn, and no asset carries one.
-4. **Palette roles.** Default palette is the shared `amgMbux` family default. Classic is not a red style: red appears only where the real one has it (the two needles, the rev counter's red area, the red ends of the engine-data ladders, the `PARK` lamp). Scale numerals use the text role, the `M` tag uses `primary_text`, as the shared notes say.
-5. **A swappable font.** The real numerals are a light, slanted grotesque (R1); the dash uses Barlow Semi Condensed, the AMG family face from the shared notes, with the 0.10 slant, in place of the brief's Saira and Titillium. The user's display font replaces the numerals.
+3. **No maker's marks.** The real speedometer carries the AMG wordmark under its centre (R1). The dash shows the logo of the car being driven, or the driver's own name, under the centre page. No AMG, Mercedes or star mark is drawn, and no asset carries one.
+4. **Palette roles.** The default palette is the shared `amgMbux` one. Red stands where the real display has it: the two needles, the glow they leave on the hairlines, the red zone, the hot end of the tyre gauge and the thin rules on the centre page. Everything else is print in the ink role, and a gauge that warns is amber.
+5. **A swappable font.** The numerals are Saira at its normal width and weight 400, slanted by 12 degrees: 99 to 102 % of the width of the car's own. The gear is Saira Condensed, and units and trip figures are Saira Semi Condensed. The driver's own font replaces every figure. The speed keeps each digit in a cell of its own, so it does not jump about as it counts; the board sets it as plain text.
 6. **No housing slab.** The real 12.3-inch screen sits in a visor; the dash floats on OLED black with `bezel::over_clear`, as Supersport (its change 6).
 7. **What the game cannot send is dropped and replaced** (section 5): coolant or oil temperature, outside temperature, range, the drive-program box, speed-limit marks, navigation, audio and assistance pages.
 

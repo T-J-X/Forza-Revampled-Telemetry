@@ -13,7 +13,7 @@ This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER
 | Target | `recreation`: it rebuilds one real display, the **Classic** menu of the second-generation MBUX driver display on AMG cars (AMG GT C192, SL R232, C 43 / C 63, CLE 53), as closely as the sources allow, with a feature inventory and every deliberate change listed. The key photo is a 3000 × 2000 Car and Driver photo of a 2025 AMG GT 63 Pro in Classic (R1 in [RESEARCH.md](RESEARCH.md)). |
 | Views | cockpit only: anchor (1920, 1835), envelope 1440 × 560 from (1200, 1515). No hood variant. |
 | Pattern-setter | no (the family's is `Gt7HoodPro`; the AMG dashes start from `AmgMbuxSuperscreen`'s shared notes) |
-| Status on `main`, 2026-12-01 | ☐ not started: `mod.rs` is the scaffold, `RESEARCH.md` is the pre-research, there is no `HANDOVER.md` |
+| Status, 2026-12-22 | in build on `claude/dash-amg-mbux-classic` (PR 145): board v3.5 has its R0 PASS, plates v4 and the code are in work. `main` still holds the scaffold. |
 
 The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source of these values. Only the dash chain edits that table.
 
@@ -26,13 +26,13 @@ Design Council hat **3B** (the phase 7 `AGENTS.md` maps Modern Digital 2027 to 3
 - **[DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1:** inspect the five goldens, the Drive `amg_mbux_classic\references\` folder and R1, and run `kit-and-prebuild-reuse-gate`, before Penpot.
 - **DESIGN_BAR §2, the AMG MBUX rule:** no housing slab by default (`housing::default_for` is `Some(false)`; the slab is an OSD toggle only); detached elements on `#000000`; **red is the default accent**; palette roles stay swappable with no literal colour in `draw()`; red is a steady ramp and only the shift strip strobes; slots Forza does not send are dropped and replaced by original telemetry-driven ideas ("MBUX but better"), never dead spacers or fake numbers.
 - **[CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md), "The five AMG dashes":** this dash recreates the Classic menu only, told apart by two tube dials, and only it has the two tubes with light needles. The logo zone shows the driven car's logo, so no AMG or Mercedes mark is drawn. Its `RESEARCH.md` opens with its deliberate changes (it does). It reads the `Shared AMG MBUX notes` in [amg_mbux_superscreen/RESEARCH.md](../amg_mbux_superscreen/RESEARCH.md) before searching.
-- **DESIGN_BAR §4:** the 12-cell upshift bar fills outside-in on per-car, per-gear thresholds and is the only thing that strobes; the rev counter's red area and the needles stay steady. The tube rings, ticks and hairlines are static parts: `visual-review static` must keep them at or below 0.20 relative luminance.
-- **DESIGN_BAR §5:** envelope 1440 × 560 and a 4-digit power figure on the Engine Data ladder (`AHP11`); a square emblem where the real AMG wordmark sits (`AHP11`); a fuel arc that hides at `fuel >= 0.995` in free roam (`OOP10`); goldens on lavapipe in WSL (`DGM13`).
+- **DESIGN_BAR §4, the rev limiter:** it is part of the rev counter's scale. The red zone from the live shift point to the live limiter brightens in three steps and turns into one hot, still block at the shift point. On the limiter it steps back, and one warm white block just past it strobes; nothing else ever does. Still light follows Lead · Design's terms for a recreation (scale print at one level of 0.75 or less, the ring at 0.68), so the dash is on the Face light list (`common::face_light`), which takes both down at Dim and Dark.
+- **DESIGN_BAR §5:** envelope 1440 × 560 and a 4-digit peak power on the Trip page (`AHP11`); a square emblem in the logo zone under the page (`AHP11`); a fuel gauge that stays dim and empty when the game sends no fuel, or free roam's full tank that never moves (`OOP10`); goldens on lavapipe in WSL (`DGM13`).
 - **Family spec:** map every scale to the car's shift and redline; red for structure is allowed only because this is an AMG MBUX dash.
 - **Target `recreation`:** the real display leads. Features 1.1 to 1.18 of RESEARCH §1 are matched or listed as departures.
 - **Category Supercar, "A render must show":** a named car whose recognisable display parts are there; a production screen or dial, not a race logger.
 - **Real geometry and maths:** this dash has no row. The dial maths of RESEARCH §4 still get unit tests.
-- **Flash and telemetry:** only the upshift bar strobes (10 Hz at 50% duty; 2 Hz breath in gentle mode). rpm, speed, gear, power, boost and G are verified; `fuel`, `torque` and the handbrake are decoded, not verified (the pre-research corrects the brief's "no telemetry"): confirm at check C or fall back, and say which in the handover.
+- **Flash and telemetry:** only the limiter's block strobes (10 Hz at 50% duty, a 2 Hz breath or steady: the driver's `LimiterStyle`). rpm, speed, gear and power are verified; `fuel` and the tyre temperatures are decoded, not verified: confirm them at check C, and say so in the handover.
 - **Brief's Risk line:** two equal dials pull the eye from the gear: the gear numeral is the brightest thing on screen and the dial faces stay under 20% luminance. Twin round dials are also what `PorscheAnalog` and `PaganiHorologerie` use, so this one must read as a Mercedes screen, not as hardware: follow the frame grabs for the lens, the needle and the type. The scale numerals carry the reading without colour. Estimated 0.15 ms.
 
 ## TJX's words
@@ -55,25 +55,25 @@ Design Council hat **3B** (the phase 7 `AGENTS.md` maps Modern Digital 2027 to 3
 ## Done means
 
 - The Done rule ([CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md), "The auto-chain"): on a fresh `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- Its own bar (board v3.3, Lead · Design R0 PASS 2026-12-15; it replaces the pre-research bar of 2026-11-28): an AMG GT owner recognises Classic: speedometer left, rev counter right, 270° sweeps from −135° to +135°, smooth navy faces in satin-chrome lips (the Blender plates), a lit scale band up to the value, light-blade needles with no hub, the speed inside the speedometer and the gear inside the rev counter, side arcs outside the lips (hottest tyre left, fuel right; an empty track with a dim label when the game sends neither), a centre page with the car's own driven trail, dead-reckoned from speed and lateral G (the menu while parked) and a PRNDS strip; housing off and AMG red by default.
-- Signature moments: the light needles leave an afterglow across the ticks (τ 66.8 ms, 5% left at 200 ms), so an upshift shows the size of the rev drop. The rev device is the rev counter's red sector from the live shift rpm to the live limiter across the tick zone: three build-up steps (0.75, 0.85, 0.93 of the shift rpm), steady and hot at the shift point with a warm pill under the gear, and only on the limiter does it strobe (10 Hz; a 2 Hz breath with reduced flash).
-- Unit tests assert, without a GPU (`geom.rs`): θ(v) = −135° + 270° × v ÷ v_end; the rev end ceil((limiter + 250) ÷ 1000) × 1000 (8,700 gives the board's 9,000 with the red sector from +118.2° to +126.0°; 7,000 gives 8,000; 9,000 gives 10,000; a 4,500 diesel gives 5,000); 100 mph at −38.6° on the 280 mph dial; the afterglow constant; the build-up steps on four shift points (RL15) with their hysteresis and RL17. The torque and gear run-out lines of the pre-research bar went with board v3.3, which has no engine-data page and no run-out tick (`HISTORY.md`, 2026-12-16).
+- Its own bar (board v3.5, R0 PASS by Lead · Design and orch-supercar on 2026-12-22, full and compact): an AMG GT owner recognises Classic. Speedometer left and rev counter right, both sweeping 261° from −130.5°. A thin bright ring round a dark face that mirrors a dusk landscape. Slanted figures at the width of the car's own. A needle of red light, with no hub, over a fan of hairlines. Speed inside the left dial, gear inside the right one. Fuel and the hottest tyre in the open bottoms of the rings. Between the dials the car's Trip page (the menu until it first moves), P R N D and the logo of the car being driven. Housing off and AMG red by default.
+- Signature moments: the hairlines behind the needle keep glowing over 26°, so a pull lights the dial and an upshift shows how far the revs fell. And the rev limiter is the scale itself; the table at the top of [lights.rs](lights.rs) has its states and levels.
+- Unit tests assert, without a GPU: the scales of every car, with the red zone and the limiter's block on them at limiters from 4,500 to 60,000 rpm ([geom.rs](geom.rs); 8,700 gives the board's 9,000, with the zone from 114.2° to 121.8°); the rev states, RL2, RL5 to RL11, RL13 and RL15 to RL17 ([lights.rs](lights.rs)); the needles at 60, 120 and 144 Hz ([hands.rs](hands.rs)); the trip's figures ([page.rs](page.rs)); the inks against the board's colours ([draw.rs](draw.rs)).
 - Everything else: CLUSTER_PROMPT.md, "Exit criteria".
 
 ## Where things are
 
-| What | Where | State on 2026-12-16 |
+| What | Where | State on 2026-12-22 |
 |---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | pre-research of 2026-11-28 |
-| Board | `D:\FH6\dashes\amg_mbux_classic\boards\v3_3\` (generator `gen_v3_3.mjs.txt`, 9 states, 60-frame sequence, flash and CVD reads) | v3.3, Lead · Design R0 PASS 2026-12-15 (`boards\v3.2_review_orch-reviewers\FINDINGS.md`) |
-| Recipe | [amg_mbux_classic.rs](../../../../../tools/asset-forge/src/recipes/amg_mbux_classic.rs) | Blender plates and blade; highlights rolled off under 0.35, dithered before the quantise |
-| Runtime assets and `ASSETS.md` | [assets/clusters/amg_mbux_classic/](../../../../../assets/clusters/amg_mbux_classic/) | plates v3 (`4724eab7`): speedo, tach, arc_tyre, arc_fuel, page at 3 keys; blade at 8 keys; Tools · Asset check PASS (Check 2) |
-| Masters | `D:\FH6\dashes\amg_mbux_classic\masters\hero_amg_mbux_classic_*\` (v1 in `masters\plates_v1\`) | v3 |
-| Code | [mod.rs](mod.rs), [geom.rs](geom.rs) | board v3.3 build on the branch `claude/dash-amg-mbux-classic` (PR 145) |
+| Research note | [RESEARCH.md](RESEARCH.md) | measured off the photos for board v3.5; its two lists of deliberate changes are current |
+| Board | `D:\FH6\dashes\amg_mbux_classic\boards\v3_5\` (generator `gen5.mjs.txt`, 11 states, `compact\`, `dim\`) | v3.5, R0 PASS 2026-12-22 (`review\R0_v3_5\R0.md`) |
+| Recipe | [amg_mbux_classic.rs](../../../../../tools/asset-forge/src/recipes/amg_mbux_classic.rs) | plates v4: the dusk landscape (ComfyUI), the ring, the two dial faces that mirror the landscape, the page's picture and its frame (Blender) |
+| Runtime assets and `ASSETS.md` | `assets/clusters/amg_mbux_classic/` | empty until plates v4 pass Tools · Asset check and Lead · Design's look check; plates v3 left git with the code that loaded them |
+| Masters | `D:\FH6\dashes\amg_mbux_classic\masters\hero_amg_mbux_classic_*\` (v1 in `masters\plates_v1\`) | v3; v4 is in the graphics queue |
+| Code | [mod.rs](mod.rs) lists its files | board v3.5: every part that is light or print. The ring, the faces, the page's picture and all glow that falls on them wait for the plates |
 | Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | updated with the build |
 | Goldens | `tests/golden/images/AmgMbuxClassic_*.png` | the scaffold's until they are rewritten on WSL lavapipe |
-| Posts and status | `D:\FH6\dashes\amg_mbux_classic\POSTS.md`, `STATUS.md` | P4, P5 posted |
-| Reviews | `D:\FH6\dashes\amg_mbux_classic\review\` | plates v1/v2/v3 sheets |
+| Posts and status | `D:\FH6\dashes\amg_mbux_classic\POSTS.md`, `STATUS.md` | P1 and P2 posted |
+| Reviews | `D:\FH6\dashes\amg_mbux_classic\review\` | R0 of v3.5, plates v1 to v3 sheets |
 
 ## Organisation and gates (2026-12-09)
 

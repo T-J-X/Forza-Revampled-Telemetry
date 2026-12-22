@@ -40,3 +40,11 @@ Recipe `6dc53738` on `claude/orch-supercar-a5cb30`. Orch-supercar's 1:1 read did
 ### 2026-12-16 · This dash's own chat; plates v2 and v3
 TJX in the build chat: "work". Worktree `dash-amg-mbux-classic`, branch `claude/dash-amg-mbux-classic`, draft PR 145. Plates v2 (`7713088f`): smooth navy faces graded to the rim (2.5x), the blade at −2 stops; Tools · Asset check BACK (A10 lips clip, A11 face banding). Plates v3 (`4724eab7`): `img::cap_highlights` (peak 0.342) and `img::dither_8bit`; Asset check PASS (Check 2). Then the board v3.3 build replaced the scaffold. `AGENTS.md` "Done means" now follows board v3.3: ±135° sweeps, the rev end rounded from the limiter plus 250 rpm (the board's 8,700 gives 9,000), and no torque or run-out tests (neither is on the board). The shared trail buffer (`fh6_core::trail`) got an allocation-free `node(i)` and `Debug`/`Clone` so the dash can draw it.
 
+### 2026-12-22 · Boards v3.4 and v3.5, R0 PASS
+The dials were measured off photos 01 and 02 and drawn again: 261° sweeps, a thin ring, slanted figures at the car's width, light needles over a fan of hairlines. The trail page became the real display's Trip page (Lead · Design, 12-16), fed by the shared trip counter (PR 178). Fuel and tyre temperature moved into the open bottoms of the rings. The limiter got a block of its own just past the red zone, dark until the limiter. Lead · Design (09:38) and orch-supercar (09:41) passed v3.5, full and compact, with small changes for the code: the block in warm white, and the 1 of the fuel gauge a step brighter.
+
+### 2026-12-22 · Plates v4 recipe
+`4c7c4ea2`: a dusk landscape from ComfyUI that the glass of both faces mirrors, a thin polished ring, the page's picture and its frame. It compiles and its tests pass on GitHub (run 51026782931). The renders wait in the graphics queue.
+
+### 2026-12-22 · Board v3.5 in code
+`bb53a7da` and `0b23131b`: the parts that are light or print, in `geom.rs`, `lights.rs`, `hands.rs`, `page.rs` and `draw.rs`. They replace build 1 and build 2 of board v3.3. Plates v3 left git with the code that loaded them.

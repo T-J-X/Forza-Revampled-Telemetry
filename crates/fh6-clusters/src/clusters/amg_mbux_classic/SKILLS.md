@@ -9,11 +9,11 @@ Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or
 | Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §2 | Read [RESEARCH.md](RESEARCH.md) (its "Deliberate changes" first), the `Shared AMG MBUX notes` in [amg_mbux_superscreen/RESEARCH.md](../amg_mbux_superscreen/RESEARCH.md), [amg_mbux_track_pace/RESEARCH.md](../amg_mbux_track_pace/RESEARCH.md), the Supersport note on `claude/project-thread-yw1el9`, and [modern-digital.md](../../../../../docs/design/families/modern-digital.md). |
 | 1. R&D | web search, `anthropic-skills:built-in-browser` | Grab frames F1 to F12 (RESEARCH §2.1) from videos V1 to V8, in order of value: F1 (Classic at rest, square to the lens) unblocks the ring, face and needle assets; F3 and F4 settle the upshift bar and where the gear and yellow `M` sit; F5 the Engine Data caps; F6 the start-up; F9 the km/h scale end. Save frames to the Drive references and `D:\FH6\dashes\amg_mbux_classic\research\`; never commit them. |
 | 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (`KPR1` to `KPR5`) | No kit yet (it waits for the frame grabs). Inventory the kit, `common/`, Supersport's `horizon_haze` and the shared fonts; send the five `LIBRARY GAP` lines through the coordinator once F1 and F5 fix their sizes. |
-| 2. Penpot | `penpot-<n>` tools after `gpu-lock take --lane penpot`; `driver-glance-and-motion-audit` (board checks), `automotive-hardware-parity` (`AHP11`) | Page `07 · AmgMbuxClassic`: two tubes (about Ø459 at ±446 by R1's proportions, or the brief's Ø430 at ±400), speed at the top centre, the gear and `M` (placement from F4), the 12-cell bar, the centre content (Engine Data by default), the bottom-gap gauges and status row with the replacements of RESEARCH §5; 4 cockpit states; housing off; red default palette. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (`KPR1`, `KPR4`, `KPR5`, `KPR8`, `KPR9`), then `comfyui-hero-textures` | The brief's ComfyUI asset: the AMG dial-face material that the frame grabs show (prompt the raw surface only, never "dial" or "gauge"). |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (`KPR4`, `KPR5`), then `blender-hero-assets` | The brief's Blender assets: the two dial tubes (ring, face, lens) at three light azimuths and the needle blade, kept a screen's thin bright ring, not machined hardware. |
+| 2. Penpot | `penpot-<n>` tools after `gpu-lock take --lane penpot`; `driver-glance-and-motion-audit` (board checks), `automotive-hardware-parity` (`AHP11`) | Page `07 · AmgMbuxClassic`. The board is v3.5; its generator, `D:\FH6\dashes\amg_mbux_classic\boards\v3_5\gen5.mjs.txt`, holds every size, place and level. |
+| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (`KPR1`, `KPR4`, `KPR5`, `KPR8`, `KPR9`), then `comfyui-hero-textures` | One picture: the dusk landscape behind the Trip page, which the glass of both dials mirrors. No texture for its own sake (Lead · Design, 2026-12-22). |
+| 4. Blender | `kit-and-prebuild-reuse-gate` (`KPR4`, `KPR5`), then `blender-hero-assets` and the shared skill `film-grade-hardware` (FG1 to FG12) | The thin polished ring at three lights, the two dial faces with the landscape in their glass, the page's picture and its frame. A screen's bright ring, not machined hardware. |
 | 5. Direction check | `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (`AHP1`–`AHP7`, `AHP11`, AMG MBUX rule), `optical-oled-physics-audit` (`OOP1`–`OOP4`, `OOP11`), `driver-glance-and-motion-audit` (`DGM1`, `DGM2`, `DGM8`, `DGM10`, `DGM15`), `design:design-critique` | Reference set: R1 and F1 beside the render, both orders; the sibling sheet against every finished AMG dash and the finished Supercar dashes. |
-| 6. Build | `rust-best-practices` first, `rust-skills`, `rust-patterns` | `housing::default_for` off; the OSD option `AmgMbuxClassicCentre`; `config.extra` keys `amg_classic_ring` and `amg_classic_afterglow` (RESEARCH §5). |
+| 6. Build | `rust-best-practices` first, `rust-skills`, `rust-patterns`, and the shared skill `instrument-motion` (IM1 to IM12) | The files are listed at the top of [mod.rs](mod.rs). `housing::default_for` is off, and the dash has no OSD options of its own. |
 | 7. Verify | `rust-testing`, `optical-oled-physics-audit` (`OOP9`, `OOP10`) | Commands below; a car change rebuilds the scales and clears the run-out table; extreme cars (max rpm under 1,500, 12,000+, a 4,500 diesel, an EV). |
 | 8. Product page | built by `preview-export` | Shows the dash under its red default palette; read the Penpot page `10 · Configurator` first. |
 | 9. Handover | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | The deliberate changes, every drop and its replacement, and the catalog correction of RESEARCH §9 item 8. |
@@ -22,16 +22,13 @@ Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or
 ## Reuse from the kit and common/
 
 - `housing.rs`: `housing::default_for` returns `Some(false)` for the MBUX dashes; floating parts use `bezel::over_clear` (RESEARCH, deliberate change 6).
-- `common::shift` (`ShiftLights`, `RevLimiterStrobe`): the 12-cell upshift bar, outside-in, the only strobe.
-- `common::hero_gear` (`HeroGear`): the gear numeral, `R` in `warning`, and the gear-change timing.
-- `common::speed` (`TabularSpeed`, 0.6 hysteresis): the top-centre digital speed.
-- `common::gball` (rings at 0.5, 1.0 and 1.5 g): the G-force centre content.
-- `common::label` (`MicroLabel`, `LogoZone`): units, labels, and the logo zone where the real AMG wordmark sits.
-- `fh6_kit::perspective`: the Engine Data ladders run on a perspective road to a horizon.
-- `fh6_kit::anim` (the `needle` spring T 0.07 s, ζ 0.75 with feed-forward), `text` (MSDF Barlow Semi Condensed with the 0.10 slant from the shared notes), `palette` (the `amgMbux` family default), `logo::CarLogo`.
-- Shared files: `assets/glass/blue_noise_128.png`; Supersport's `horizon_haze` for the Engine Data sky, tinted blue; Supersport's `flame_front_loop` only if F5 shows the caps flicker.
+- `fh6_kit::{Strobe, StrobeClock}` with `Signals::on_limiter`: the limiter's block, the only light that strobes. `Signals::limiter_held` moves everything else on the limiter.
+- `common::GearGlyph`: the gear and its entry motion.
+- `common::face_light`: print and metal at the driver's Face light (Real, Dim or Dark).
+- `Signals::trip` (`fh6_core::trip`): the figures of the Trip page.
+- `fh6_kit::logo`: the logo of the car being driven, or the driver's name, under the page.
+- `fh6_kit::anim` (the `needle` spring, 0.070 s and ζ 0.75, `Hysteresis`, `Smoothed`), `text` (Saira, Saira Condensed, Saira Semi Condensed) and `palette` (the `amgMbux` family default).
 - Not to use: T50Floodlit's `dial_ring_480`, LFA's `titanium_ring_480` (machined hardware).
-- What the kit lacks ([RESEARCH.md](RESEARCH.md) §8), all computed after the frames: a tube ring (Ø460), a tube face plate with radial hairlines, a light-needle profile (512 × 32), a needle-tip flare and ±15° ring halo LUT, an Engine Data cap glow.
 
 ## Assets
 
