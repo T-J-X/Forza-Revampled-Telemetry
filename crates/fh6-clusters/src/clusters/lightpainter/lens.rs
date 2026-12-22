@@ -375,14 +375,55 @@ impl View {
     /// the lens: not to be drawn.
     #[must_use]
     pub fn project(&self, p: [f32; 3]) -> (Vec2, f32) {
-        let d = [p[0] - self.car[0], p[1] - self.car[1], p[2] - self.car[2]];
+        self.picture(self.space(p))
+    }
+
+    /// A world point in the lens' own space: metres right of it, up and ahead.
+    #[must_use]
+    pub fn space(&self, p: [f32; 3]) -> [f32; 3] {
+        let d = self.turn([p[0] - self.car[0], p[1] - self.car[1], p[2] - self.car[2]]);
+        std::array::from_fn(|i| d[i] + self.stand[i])
+    }
+
+    /// A direction in the world as the lens sees it.
+    #[must_use]
+    pub fn turn(&self, d: [f32; 3]) -> [f32; 3] {
         let ((sy, cy), (sp, cp)) = (self.yaw, self.pitch);
         let ahead = d[0] * cy + d[2] * sy;
-        let right = d[2] * cy - d[0] * sy + self.stand[0];
-        let up = ahead * sp + d[1] * cp + self.stand[1];
-        let depth = ahead * cp - d[1] * sp + self.stand[2];
-        let k = self.spec.focal / depth.max(Self::NEAR);
-        (vec2(self.spec.centre.x + right * k, self.spec.centre.y - up * k), depth)
+        [d[2] * cy - d[0] * sy, ahead * sp + d[1] * cp, ahead * cp - d[1] * sp]
+    }
+
+    /// Local px and depth (m) of a point in the lens' own space.
+    #[must_use]
+    pub fn picture(&self, q: [f32; 3]) -> (Vec2, f32) {
+        let k = self.scale(q[2]);
+        (vec2(self.spec.centre.x + q[0] * k, self.spec.centre.y - q[1] * k), q[2])
+    }
+
+    /// Local px of a metre at `depth`.
+    #[must_use]
+    pub fn scale(&self, depth: f32) -> f32 {
+        self.spec.focal / depth.max(Self::NEAR)
+    }
+
+    /// Where the lens stands in the world.
+    #[must_use]
+    pub fn eye(&self) -> [f32; 3] {
+        let ((sy, cy), (sp, cp)) = (self.yaw, self.pitch);
+        let [right, up, depth] = self.stand;
+        let ahead = -up * sp - depth * cp;
+        [
+            self.car[0] + ahead * cy + right * sy,
+            self.car[1] - up * cp + depth * sp,
+            self.car[2] + ahead * sy - right * cy,
+        ]
+    }
+
+    /// How much of the road at `p` the frame shows (0..=1), and its depth (m).
+    #[must_use]
+    pub fn shows(&self, p: [f32; 3], half: f32, behind: f32) -> (f32, f32) {
+        let seen = self.road(p, half, behind);
+        (self.spec.frame.shows(&seen, self.stand[2]), seen.depth)
     }
 
     /// The road at `p`, `half` metres wide to each side, as the frame sees it: its near stones
@@ -608,6 +649,26 @@ mod tests {
 
     fn part(sorted: &[f32], share: f32) -> f32 {
         sorted[((sorted.len() - 1) as f32 * share) as usize]
+    }
+
+    #[test]
+    fn the_lens_stands_where_everything_starts() {
+        let mut l = Lens::default();
+        (l.yaw, l.distance, l.ready) = (2.1, 47.0, true);
+        let view = l.view(&COCKPIT, [310.0, 42.0, -95.0]);
+        let eye = view.eye();
+        assert!(view.space(eye).iter().all(|v| v.abs() < 1e-3), "{:?}", view.space(eye));
+        // It stands over the road, and a point ahead of it is in the middle of the picture.
+        assert!(eye[1] > 42.0 + 5.0, "{eye:?}");
+        let ahead = std::array::from_fn(|i| eye[i] + 10.0 * view_ahead(&view)[i]);
+        let (p, depth) = view.project(ahead);
+        assert!((p - COCKPIT.centre).length() < 0.05 && (depth - 10.0).abs() < 1e-3);
+    }
+
+    /// The way the lens looks, in the world.
+    fn view_ahead(view: &View) -> [f32; 3] {
+        let axis = |i: usize| view.turn(std::array::from_fn(|k| f32::from(k == i)))[2];
+        [axis(0), axis(1), axis(2)]
     }
 
     const VIEWS: [(&str, Spec); 3] = [

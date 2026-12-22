@@ -220,6 +220,29 @@ pub struct Place {
 }
 
 impl Place {
+    /// No road and no light.
+    pub const NONE: Self = Self {
+        tone: LOW,
+        lamp: LOW,
+        cover: 0.0,
+        seen: 0.0,
+        toward: 0.0,
+        slide: 0.0,
+        shift: 0.0,
+        red: 0.0,
+        rear: 0.0,
+        peak: 0.0,
+        open: 0.0,
+        plain: 0.0,
+        close: 1.0,
+        turn: 0.0,
+        glow: 0.0,
+        brake: 0.0,
+        left: 0.0,
+        colour: [0.0; 3],
+        dim: 1.0,
+    };
+
     /// The light at `shot`, `behind` the car. `facing` is the cosine between the way the car drove
     /// and the way to the lens, `shows` how much of the place the frame shows.
     #[must_use]
