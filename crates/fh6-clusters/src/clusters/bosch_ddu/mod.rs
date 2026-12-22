@@ -1044,8 +1044,9 @@ impl Rev {
         let rpm = sig.rpm.max(0.0);
         // The digits and the band hold a bounce's peak on the limiter itself (car-aware revs),
         // and through a bounce that dips under the limiter latch's release.
-        let limiter = self.leds.limiter;
-        let near = limiter_known(sig) && rpm >= LIMITER_OUT_PCT * sig.limiter_rpm;
+        let known = limiter_known(sig);
+        let limiter = known && sig.on_limiter;
+        let near = known && rpm >= LIMITER_OUT_PCT * sig.limiter_rpm;
         self.digits.update(rpm, limiter, near, dt, snap);
     }
 }
