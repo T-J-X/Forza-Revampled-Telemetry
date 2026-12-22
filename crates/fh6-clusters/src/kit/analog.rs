@@ -82,7 +82,7 @@ impl Cluster for AnalogSample {
         self.gear.update(self.sig.gear, dt);
         self.speed.update(self.sig.speed);
         self.shift
-            .update(&self.sig, &self.palette, input.t, dt, input.reduced_flash);
+            .update(&self.sig, &self.palette, input.t, dt, input.limiter_style);
     }
 
     fn draw(&self, p: &mut Painter<'_>, _layout: &Layout) {

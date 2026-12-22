@@ -71,8 +71,8 @@ use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::math::smoothstep;
 use fh6_kit::{
     vec2, Affine, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Gradient, Hysteresis, LayerOptions,
-    Layout, Logo, Painter, Palette, PaletteSource, PowerUnit, Rect, Shape, SpeedUnit, Spring, Strobe, TextStyle,
-    TickRing, VAlign, Vec2,
+    Layout, LimiterStyle, Logo, Painter, Palette, PaletteSource, PowerUnit, Rect, Shape, SpeedUnit, Spring, Strobe,
+    TextStyle, TickRing, VAlign, Vec2,
 };
 
 /// The tokens' family key of the AMG MBUX default palette.
@@ -269,7 +269,8 @@ struct Drive {
     shift: bool,
     /// On the limiter (`Signals::on_limiter`): the strobing lines and the white-hot tunnel.
     limiter: bool,
-    /// Light of the strobing lines (1 on, the floor off; the breath in reduced flash).
+    /// Light of the limiter lines (1 on, the floor off; the breath, or 1 throughout in the steady
+    /// limiter style).
     strobe_light: f32,
     /// How far the horizon leans (radians), the brake (0..1), and the sky's scroll (local px)
     /// and the lane dashes' phase (0..1).
@@ -542,12 +543,11 @@ impl Cluster for AmgMbuxSuperscreen {
                         shift_rpm
                     });
         self.strobe_t = if limiter { self.strobe_t + dt } else { 0.0 };
-        let strobe_light = if self.reduced_flash {
-            Strobe::breath(self.strobe_t)
-        } else if Strobe::LIMITER.on(self.strobe_t + STROBE_LEAD) {
-            1.0
-        } else {
-            STROBE_FLOOR
+        let strobe_light = match input.limiter_style {
+            LimiterStyle::Strobe if Strobe::LIMITER.on(self.strobe_t + STROBE_LEAD) => 1.0,
+            LimiterStyle::Strobe => STROBE_FLOOR,
+            LimiterStyle::Breath => Strobe::breath(self.strobe_t),
+            LimiterStyle::Steady => 1.0,
         };
 
         // Gear and the upshift ring.
@@ -555,8 +555,9 @@ impl Cluster for AmgMbuxSuperscreen {
             self.gear.snap(s.gear);
         }
         let before = self.gear.gear();
-        // A 2 Hz pulse after 0.5 s on the limiter itself (S4).
-        self.gear.update_on_limiter(s.gear, limiter, dt);
+        // A 2 Hz pulse after 0.5 s on the limiter itself (S4); none in the steady limiter style.
+        self.gear
+            .update_on_limiter_styled(s.gear, limiter, input.limiter_style, dt);
         self.strip_hold = (self.strip_hold - dt).max(0.0);
         if s.gear != before && self.gear.was_upshift() && !resume {
             self.since_upshift = 0.0;
