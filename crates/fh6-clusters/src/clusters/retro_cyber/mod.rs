@@ -306,6 +306,10 @@ const LABEL_GAP: f32 = 8.0;
 const LABEL_ICON: (f32, f32) = (1.75, 0.8);
 /// Between a scale figure and its unit, and between a gauge and its figure (local px).
 const FIGURE_GAP: (f32, f32) = (5.0, 7.0);
+/// Caps of the power and boost scales' figures and of their units (local px). The power scale
+/// re-ranges to the car, so its figure is a live readout: 17.7 px or more (ISO 15008's 20 arcmin
+/// at 0.9 m). The units are smaller than the figures, as on the real meter.
+const SCALE_CAP: (f32, f32) = (18.0, 14.0);
 /// The figures over the slanted gauges stand this far over their cells (local px).
 const FIGURE_RISE: f32 = 14.0;
 /// The pictograms over the pedal gauges stand this far over their cells (local px).
@@ -884,7 +888,7 @@ const COCKPIT: Geom = Geom {
         pedal(-612.0, (-108.0, 136.0), 4.0),
         slip(382.0, (-136.0, 126.0), 52.0, 4.0),
         slant(460.0, (-114.0, 126.0), 48.0, 4.0, &[0.0, 0.5, 1.0]),
-        slant(552.0, (-114.0, 126.0), 48.0, 4.0, &[0.0, BOOST_ZERO, 1.0]),
+        slant(556.0, (-114.0, 126.0), 48.0, 4.0, &[0.0, BOOST_ZERO, 1.0]),
     ],
     rule_y: 190.0,
     rule_step: 330.0,
@@ -2690,18 +2694,19 @@ impl RetroCyber {
             &figure,
         );
         p.text(vec2(beside(slip, foot), foot + FRAME_OVER), "0", &figure);
-        let digit = p.measure("0", &figure).width;
+        let (ends, units) = (left(SCALE_CAP.0), left(SCALE_CAP.1));
+        let digit = p.measure("0", &ends).width;
         for (gauge, value, unit) in [
             (power, self.power_scale.top, self.sig.power_unit.label()),
             (boost, BOOST_MAX_PSI, "psi"),
         ] {
             let value = (value as i64).max(1);
             let cells = value.ilog10() as u8 + 1;
-            let width = digit * f32::from(cells) + FIGURE_GAP.0 + p.measure(unit, &figure).width;
+            let width = digit * f32::from(cells) + FIGURE_GAP.0 + p.measure(unit, &units).width;
             let y = gauge.y.0;
             let at = vec2(gauge.x_at(y) + (gauge.w - width) * 0.5, y - FIGURE_RISE);
-            let r = p.number(at, value, cells, &figure, None);
-            p.text(vec2(r.max.x + FIGURE_GAP.0, at.y), unit, &figure);
+            let r = p.number(at, value, cells, &ends, None);
+            p.text(vec2(r.max.x + FIGURE_GAP.0, at.y), unit, &units);
         }
         let [zero, _] = boost.ticks(BOOST_ZERO);
         let y = zero.center().y;
@@ -3060,6 +3065,15 @@ mod tests {
                 let (a, b) = (&g.gauges[a], &g.gauges[b]);
                 assert!(b.x - a.x - a.w >= 12.0);
             }
+            // A four-digit power scale's figure ("1500 kW") keeps clear of the boost's ("20 psi")
+            // and that one of the lens's edge. Widths in caps: Inter 700's figure, kW and psi.
+            const _: () = assert!(SCALE_CAP.0 >= 17.7);
+            let half = |cells: f32, unit: f32| 0.5 * (cells * 0.93 * SCALE_CAP.0 + FIGURE_GAP.0 + unit * SCALE_CAP.1);
+            let [.., power, boost] = &g.gauges;
+            let middle = |gauge: &Gauge| gauge.x_at(gauge.y.0) + gauge.w * 0.5;
+            let (power, boost) = (middle(power) + half(4.0, 2.23), middle(boost));
+            assert!(boost - half(2.0, 2.02) - power >= 10.0, "{power} and {boost}");
+            assert!(boost + half(2.0, 2.02) <= g.lens.max.x - LENS_SECTION.1);
         }
     }
 
