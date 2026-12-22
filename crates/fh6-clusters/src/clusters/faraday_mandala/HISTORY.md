@@ -142,6 +142,12 @@ Orchestrator · Abstract's ROUND 11 GO (08:20 UTC) on Lead · Design's ruling A.
 - Found by looking through the 12,000 rpm review set at 1:1: the first of five digits stood on the pod's frame. It dates from v17, when "RPM" moved behind the digits and the fit test did not follow.
 - Such a car now has five fixed cells at cap 40, centred; every other car is unchanged. The test measures the label and the digits in the real font.
 - Lesson: look at every extra set (4,500 and 12,000 rpm, no assets) at 1:1 in each round, not only at the four states.
+- Green on GitHub (`6690997c`, then `b87011db` with `main` merged in). Every picture but the 12,000 rpm set is byte-identical to v24.
+
+### 2026-12-22 · The metal is drawn anew before the gate (board r13)
+- Three panels had sent the metal back for "hooks" and "nuts". Counted beside Fig. 1a of Kudrolli and Gollub, the largest joined piece of light holds 0.60 of all light in the photograph and 0.02, in 109 pieces, in v25's cruise. Orchestrator · Abstract let it in before the gate on six terms (`TASK.md`).
+- The cause was the light, not the waves. A thin ring lamp and a key light at 42° draw contours round each cell. A filled lamp head straight above, as in the laboratory, is mirrored wherever the metal is nearly level: the web between the cells joins, the flanks stay black, and each cell keeps one small dot.
+- A soft panel off the zenith, tried first, makes balls or grey pads of the cells: every slope that faces it lights up.
 
 ## 2026-12-22, the specialist's pages
 
