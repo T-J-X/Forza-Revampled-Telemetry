@@ -1291,7 +1291,8 @@ mod tests {
 
     #[test]
     fn the_gold_takes_no_colour_from_the_room_and_the_lume_keeps_its_own() {
-        // The dark end of a bar that mirrors the blue-green window reads as olive without this.
+        // Whatever cool thing a bar mirrors (a lume block that stood over its end, the blue-green window)
+        // reads as olive without this.
         let grade = Grade {
             stops: STOPS,
             gain: 1.0,
