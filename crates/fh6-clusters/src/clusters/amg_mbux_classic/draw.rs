@@ -563,11 +563,16 @@ fn tread(p: &mut Painter<'_>, at: Vec2, color: Color, dark: Color) {
 
 #[cfg(test)]
 mod tests {
+    use super::super::PALETTE_KEY;
     use super::*;
     use fh6_kit::Tokens;
+    use std::path::Path;
 
+    /// The inks of the repository's own tokens: the AMG palette is not in `Tokens::default`.
     fn inks(light: FaceLight) -> Inks {
-        Inks::of(&Palette::family(&Tokens::default(), super::super::PALETTE_KEY), light)
+        let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/design_tokens.json");
+        let tokens = Tokens::load(&file).expect("data/design_tokens.json loads");
+        Inks::of(&Palette::family(&tokens, PALETTE_KEY), light)
     }
 
     fn close(a: Color, rgb: [u8; 3], within: i32) -> bool {
