@@ -16,7 +16,7 @@ Build #52, catalog row 11 · Hypercar · target `recreation` · Classic Analog f
 | 4K renders, 60-frame sequence, product page | open | after stage 4 |
 | Live bench, GPU under 0.5 ms | open | after stage 4 (the withdrawn plates measured 0.762 ms p99) |
 | Direction check | open | after stage 4 |
-| Closing review, V1 to V26, the three audits | part | below |
+| Closing review, V1 to V26, the three audits | open | what the code and the boards already answer is below |
 | Six-lead review panel | open | run by Orchestrator · Hypercar |
 | Draft PR since the first push | yes | PR #147 |
 
@@ -33,20 +33,21 @@ Page `07 · KoenigseggGyro` (`aafb1b1d-d2ca-802d-8009-07f32968a772`), board v5 f
 
 | The Jesko | Here | Why |
 |---|---|---|
-| The screen turns with the wheel, up to ±522° | the frame leans steer × 0.1, ±4° at most, and the figures stay level | the cockpit envelope; Orchestrator · Hypercar's ruling of 2026-12-16. The full turn (variant B) is TJX's open question |
+| The screen turns with the wheel, up to ±522° | the frame leans 4° × tanh(steer / 40), and the figures stay level | the cockpit envelope; Orchestrator · Hypercar's rulings of 2026-12-16 (4° at most) and 2026-12-22 13:14 UTC (it eases into its stop). The full turn (variant B) is TJX's open question |
 | It turns about the wheel's axis, 627 px under the screen's middle | about its own middle | the digits must stand still; at 4° the wheel's axis would carry them 44 px sideways. Yes from Lead · Design, 2026-12-22 12:35 UTC |
 | Coolant, fuel, oil and pressure in the corners | throttle, brake, lateral and longitudinal G | the game sends none of the four; checked fields only (rule 1) |
 | Indicator arrows at both ends of the rpm band | they fill over the last 8 % before the shift point, stand whole at it, and are the only part that strobes on the limiter | the rev device is the screen's own (golden rule of the limiter spec); the game sends no indicators |
 | Lamp tell-tales in the dome | a pair of lime chevrons there from the shift point on (in the compact layout one pair on each side of the gear) | `RESEARCH.md`, departure 3; board v5b, R0 PASS |
 | "Koenigsegg" on the panel, "JESKO" on the crown | the current car's logo or the driver's name on the panel, the driver's name engraved on the crown (blank when the panel already shows it) | the logo zone rule |
+| Photo 03 has a soft streak of light across the crown | the crown stays dark | Lead · Design allows it (2026-12-22 12:35 UTC: "The crown may go dark, because it mirrors the dark roof"); a streak there drew a stray curl where the crown's section changes |
 
-**From the board** (details the boards do not show): `README.md`, "Where the code departs from the board".
+**From the board:** state 06 (steer 55) shows the frame at 4.0°; the code leans 3.5° there. Deliberate, with Orchestrator · Hypercar's yes (2026-12-22 13:14 UTC), and no new board. Details the boards do not show: `README.md`, "Where the code departs from the board".
 
 ## Telemetry
 
 `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `steer`, `g_lat`, `g_long`, `car_ordinal`, `power`, `boost`; the row in `docs/TELEMETRY_USAGE_MATRIX.md`, held by `g2_g3_dashes_read_exactly_the_inputs_the_matrix_declares`. All of them are among the fields the synthetic packets cover. Derived, and nothing else is: the trip pair (distance since the drive began and since the car last stood, integrated from the speed), and the full scale of POWER and BOOST (the most this car has shown).
 
-## Closing review
+## Checklist so far (the closing review itself comes after stage 4)
 
 Run 51051646540 is GitHub's green check on 81401744 (lint, test-dashes, test-rest, forge, tools). Tests without a path are in this dash's `motion.rs`, `geom.rs` or `tests.rs`.
 

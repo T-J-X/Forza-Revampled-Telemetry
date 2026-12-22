@@ -43,7 +43,7 @@ As the skill `instrument-motion` asks (IM1). The code is [motion.rs](motion.rs):
 
 | Part | Fixed to | Driven by | Model and constants | Drawn | Status |
 |---|---|---|---|---|---|
-| Frame, screen, lime circle, shields, four corner gauges | one piece, turning round the pivot | `steer` | x 0.1, 4 degrees at most (orch-hypercar, 2026-12-16), critically damped at 12 rad/s (`FRAME_SPRING`) | frame sprite in three light keys, the rest live, all by one angle | built; no review state steers |
+| Frame, screen, lime circle, shields, four corner gauges | one piece, turning round the pivot | `steer` | `4 x tanh(steer / 40)` degrees (orch-hypercar, 2026-12-22), critically damped at 12 rad/s (`FRAME_SPRING`) | frame sprite in three light keys, the rest live, all by one angle | built; no review state steers |
 | Core: rev ring, POWER and BOOST, gear, band, logo, trip, speed; the hub ring below | the car's body | nothing | no spring and no correction: never inside the frame's rotation | live; the hub ring a sprite over the frame | built, the ring with the plates |
 | Light on the frame | the room | lateral G, less the tilt | the windows turn 3 degrees (`SLIDE`) for 25 of light: blend at `0.12 x light angle - tilt`, held at 3 degrees; a test at -4 and +4 settles the sign | three renders cross-faded | with the plates |
 | Light on ring, G-meter and glass | the room | lateral G | `VirtualLight`: -135 degrees, up to 25 either way, 0.150 s | three renders cross-faded | with the plates |
@@ -71,7 +71,7 @@ Start-up: none. The first frame, a race start and a gap of 0.09 s or more snap e
 
 ## Commands
 
-Run each through its lane (shared rules). `camera_sync` steers from lock to lock at 0.64 Hz with 2.5 g; `bmw_m4_cs` gives 3 degrees of tilt.
+Run each through its lane (shared rules). `camera_sync` steers from lock to lock at 0.64 Hz with 2.5 g; `bmw_m4_cs` gives 2.5 degrees of tilt.
 
 ```
 cargo test -p fh6-clusters koenigsegg_gyro

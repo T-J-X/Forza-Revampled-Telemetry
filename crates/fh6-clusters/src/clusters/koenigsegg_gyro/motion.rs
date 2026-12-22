@@ -4,7 +4,7 @@
 //!
 //! | Part | Driven by | Model |
 //! |---|---|---|
-//! | [`Motion::frame`]: frame, screen, corners, pointers | steer | × 0.1, ±4°, critically damped at 12 rad/s (orch-hypercar, 2026-12-16; token `parallax`) |
+//! | [`Motion::frame`]: frame, screen, corners, pointers | steer | 4° × tanh(steer / 40), critically damped at 12 rad/s (orch-hypercar, 2026-12-22; token `parallax`) |
 //! | [`Motion::pendulum`]: the G-meter's bar, needle and shadow | lateral G | hangs along the felt force, ±70° (RESEARCH 4.3), 0.5 s, ζ 0.6 (a guess, marked so there) |
 //! | [`Revs`]: ring cells, arrows, chevrons, noses' rim | raw rpm, shift point, limiter | none: light has no inertia; the chevrons go out in 25 ms |
 //! | [`Gauge`]: POWER and BOOST | power, boost | `Smoothed`, 0.10 s |
@@ -23,9 +23,11 @@ use fh6_kit::{
 
 use super::finite;
 
-/// Degrees of frame tilt per unit of steer (−127..=127), and the most it tilts.
-pub(super) const TILT_PER_STEER: f32 = 0.1;
+/// The most the frame leans (degrees), and the steer (−127..=127) that sets how it gets there: a tenth
+/// of a degree per unit at first, then easing into its stop, so full lock still leans further than a
+/// fast bend.
 pub(super) const TILT_MAX: f32 = 4.0;
+const TILT_STEER: f32 = 40.0;
 /// The most the pendulum swings (degrees).
 pub(super) const SWING_MAX: f32 = 70.0;
 /// The arrows fill over the last 8 % up to the shift point.
@@ -66,9 +68,7 @@ const PENDULUM_SPRING: SpringSpec = SpringSpec { period: 0.5, zeta: 0.6 };
 
 /// The frame tilt (radians) the raw steer asks for.
 pub(super) fn tilt_target(steer: i8) -> f32 {
-    (f32::from(steer) * TILT_PER_STEER)
-        .clamp(-TILT_MAX, TILT_MAX)
-        .to_radians()
+    (TILT_MAX * (f32::from(steer) / TILT_STEER).tanh()).to_radians()
 }
 
 /// The pendulum's turn (radians, clockwise) under `g_lat`: it hangs along the felt force, so a
@@ -532,10 +532,22 @@ mod tests {
     }
 
     #[test]
-    fn the_frame_turns_a_tenth_of_the_steer_up_to_four_degrees() {
-        for (steer, deg) in [(0, 0.0), (20, 2.0), (45, 4.0), (127, 4.0), (-127, -4.0), (-128, -4.0)] {
-            assert!((tilt_target(steer).to_degrees() - deg).abs() < 1e-4, "{steer}");
+    fn the_frame_leans_a_tenth_of_the_steer_and_eases_into_its_stop() {
+        for (steer, deg) in [
+            (0, 0.0),
+            (4, 0.399),
+            (45, 3.237),
+            (55, 3.519),
+            (127, 3.986),
+            (-127, -3.986),
+        ] {
+            assert!((tilt_target(steer).to_degrees() - deg).abs() < 1e-3, "{steer}");
         }
+        // Every step of the wheel moves it, and none takes it past the stop.
+        for steer in i8::MIN..i8::MAX {
+            assert!(tilt_target(steer) < tilt_target(steer + 1), "{steer}");
+        }
+        assert!(tilt_target(i8::MIN).to_degrees() > -TILT_MAX);
     }
 
     #[test]

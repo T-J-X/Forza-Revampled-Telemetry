@@ -20,7 +20,7 @@
 //! | Corners | throttle, brake, lateral and longitudinal G: one lit cell of six, a pictogram, the scale's ends | radius 234 to 257 | 4 |
 //! | G-meter | level housing and pendulum | left of the frame | 4 |
 //! | Logo | the car's logo or the driver's name on its panel | 216 × 40 at (0, +53) | 5 |
-//! | Frame | turns steer × 0.1, clamped to ±4°, and the glass's surround with it | round the glass, 640 × 384 | 5 |
+//! | Frame | turns 4° × tanh(steer / 40), and the glass's surround with it | round the glass, 640 × 384 | 5 |
 //!
 //! [`KoenigseggGyro::draw_compact`] draws the same frame for a car's own instrument opening
 //! (`geom::COMPACT`, 1200 × 540): 1.37 times larger, no metal, and only what still reads at that size.

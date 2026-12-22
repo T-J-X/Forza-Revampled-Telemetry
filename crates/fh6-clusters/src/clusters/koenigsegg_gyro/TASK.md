@@ -6,7 +6,7 @@
 - **Board v5 final is the board to build,** both parts with R0 by Lead · Design on 2026-12-22: v5b for the full layout (06:51 UTC, in place of v4; it is v5 with the recess open) and v5c for tight binnacles (08:26 UTC). The three changes of the second answer are in it: on the limiter the ring's lit cells at 0.50, the band's rim still, true black ground in the compact layout. It is on the Penpot page since 09:47 UTC. Answers and conditions: `D:\FH6\dashes\koenigsegg_gyro\boards\v5_review_orch-reviewers\FINDINGS.md` and `D:\FH6\dashes\koenigsegg_gyro\boards\v5c_review_orch-reviewers\FINDINGS.md`.
 - Measured on board v5 at 960x540, over seven states: gear at least 11.4:1, speed 5.6:1, rpm 4.6:1, printed scale 3.0:1.
 - **On the glass everything is in code,** for both layouts: `motion.rs` (all movement), `geom.rs` (the geometry) and `screen.rs`. Against the board at most 0.81% of the pixels differ in the full layout and 0.36% in the compact one. `draw_compact` waits for the host's flag (`layout.compact`, PR 130).
-- **The metal is being rendered again.** `hardware.rs` still draws board v3's and is replaced whole after stage 4. The recipe holds the four sprites of v5b, the G-meter's rim and pendulum measured off photo 02 at five times its size. Look test 5 (13:04 UTC) shows photo 03's pointed reflection on the flanks.
+- **The metal is being rendered again.** `hardware.rs` still draws board v3's and is replaced whole after stage 4. The recipe holds the four sprites of v5b, the G-meter's rim and pendulum measured off photo 02 at five times its size. Since look test 5 (13:04 UTC) the frame's light is measured off photo 03 face by face, and the G-meter's lime face is a satin dome that is brightest at its upper left, as on photo 02.
 - **The frame is real chrome** (Lead · Design, 2026-12-22 12:35 UTC): the ring's metal, exposure lowered, the crown dark, one long soft light on each flank.
 - **The carbon tile** of 2026-12-16 was damaged by our own seam pass. The mended pass is on `main` (PR 194) and the recipe's weave is rewritten; the tile is made again next.
 - The frames and plates with the carbon on the hub (2026-12-16, in the worktree, not committed) are out of date: v5b has no carbon hub.
@@ -18,9 +18,9 @@
 
 ## Next action
 
-1. Put look test 5's light and the chrome into the recipe (`LEVELS`), widen the right flank's window (photo 03's band is twice as wide as ours) and take the dark smudge off the crown's corner.
-2. Delete the tile's `.fp` in `target/asset-forge/koenigsegg_gyro/textures/`, build the tile, check it 2 x 2.
-3. Render the masters as two short jobs, look at them beside photos 02 and 03, then Asset check.
+1. The plates in one hold of the card, `--priority merge`: the carbon tile, every sprite in the rest light, a look at 1:1 beside photos 02 and 03, then the other lights. The recipe has the frame's chrome and the light measured off photo 03.
+2. The tile: `asset-forge tile-vet`, 2 x 2, and its 1024 px base beside the master (check A12).
+3. FG1 to FG12, the pre-check, one row in Asset check's inbox, then stage 4 on the same photo sheet.
 
 ## Left, in order
 
@@ -77,7 +77,6 @@ Done when: `HANDOVER.md` answers every closing line, the panel has run, each con
 | Question | Who answers | Since |
 |---|---|---|
 | Variant B: a smaller screen, at its life size, whose frame turns up to 25 degrees, in place of 4 degrees? It does not block the build | TJX | 2026-12-16 |
-| May the tilt ease into its stop, `4 x tanh(steer / 40)`? Steering x 0.1 stands still from 31% of the lock | orch-hypercar | 2026-12-22 |
 | The full layout brings its own housing, and its frame turns by up to 4 degrees; a housing does not turn. May it stand in the opening like that? The compact layout has no frame | Orchestrator · Scrim & dash fit | 2026-12-22 |
 
-Answered on 2026-12-22 by Lead · Design: the frame is real chrome with the exposure lowered (118), and it keeps turning about its own centre (119).
+Answered on 2026-12-22 by Lead · Design: the frame is real chrome with the exposure lowered (118), and it keeps turning about its own centre (119). By orch-hypercar at 13:14 UTC: the tilt eases into its stop, `4 x tanh(steer / 40)`, and look test 4 beside photo 03 counts as the look test that (118) asks for: the rest light first, a look at 1:1 beside the photo, then the other lights in the same hold.
