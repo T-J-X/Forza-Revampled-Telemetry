@@ -6,17 +6,19 @@
 //! after a gear change. `Signals` has no rate for the speed, so that hand runs without a lead,
 //! 16.7 ms behind on a steady climb.
 //!
-//! The sweep is the family's one start-up move, 350 ms up to the scale's end and 300 ms back, on the
-//! first race start only (`classic-analog.md`, "Sweep"). It moves the hands and so the porthole
-//! wheels; the rev stages read Signals, never a hand, so it lights nothing (rev-limiter spec RL8).
+//! The sweep is the family's one start-up move, up to the scale's end and back on the first race start
+//! only (`classic-analog.md`, "Sweep"), at the pace a real gauge motor can turn: 0.47 s each way
+//! (`AGENTS.md`), not the family's 350 ms and 300 ms. It moves the hands and so the porthole wheels; the
+//! rev stages read Signals, never a hand, so it lights nothing (rev-limiter spec RL8).
 
 use fh6_kit::anim::{Spring, SpringSpec};
-use fh6_kit::math::{finite_or, smoothstep};
+use fh6_kit::math::finite_or;
 
-/// The sweep's climb to full scale (s).
-pub const SWEEP_UP_S: f32 = 0.35;
-/// The sweep's fall back to the live value (s).
-pub const SWEEP_DOWN_S: f32 = 0.30;
+/// Each way of the sweep (s): a dial's 270° at the 600° a second a common gauge motor (the X27) turns at
+/// most, with a run-up and a stop of [`SWEEP_EASE_S`].
+pub const SWEEP_LEG_S: f32 = 0.47;
+/// The run-up and the stop of each way (s).
+pub const SWEEP_EASE_S: f32 = 0.02;
 /// This close to the limiter the rev hand rests on its peak, and a drop this large ends the rest
 /// (rpm).
 pub const REST_BAND_RPM: f32 = 200.0;
@@ -167,6 +169,21 @@ impl RevHand {
     }
 }
 
+/// How far one way of the sweep has come after `t` seconds, 0 to 1: a run-up, an even speed, a stop.
+fn leg(t: f32) -> f32 {
+    let speed = 1.0 / (SWEEP_LEG_S - SWEEP_EASE_S);
+    let left = SWEEP_LEG_S - t;
+    if t <= 0.0 {
+        0.0
+    } else if t < SWEEP_EASE_S {
+        speed * t * t / (2.0 * SWEEP_EASE_S)
+    } else if left > SWEEP_EASE_S {
+        speed * (t - SWEEP_EASE_S / 2.0)
+    } else {
+        1.0 - speed * left.max(0.0) * left.max(0.0) / (2.0 * SWEEP_EASE_S)
+    }
+}
+
 /// The first-race-start sweep: up and down once on the first observed `race_on` false → true
 /// after launch. A dash built while racing (a rebuild, the OSD, a review still) never saw the
 /// false, so it takes the car as it is and never sweeps (RetroCyber's boot, PorscheAnalog's
@@ -194,40 +211,29 @@ impl Sweep {
             self.seen_off = true;
         } else {
             self.started = true;
-            self.t = if self.seen_off && !calm {
-                0.0
-            } else {
-                SWEEP_UP_S + SWEEP_DOWN_S
-            };
+            self.t = if self.seen_off && !calm { 0.0 } else { 2.0 * SWEEP_LEG_S };
         }
     }
 
-    /// The share of full scale the sweep holds a needle at (1 at the top), with how much it
-    /// overrides the live value (1 during the climb, falling to 0 over the return); `None` once
-    /// it is over or before it starts.
+    /// The share of full scale the sweep holds a needle at (1 at the top); `None` before it starts and
+    /// once it is over.
     #[must_use]
-    pub fn hold(&self) -> Option<(f32, f32)> {
-        if !self.started || self.t >= SWEEP_UP_S + SWEEP_DOWN_S {
-            return None;
-        }
-        if self.t < SWEEP_UP_S {
-            Some((smoothstep(0.0, SWEEP_UP_S, self.t), 1.0))
+    pub fn hold(&self) -> Option<f32> {
+        if !self.started || self.t >= 2.0 * SWEEP_LEG_S {
+            None
+        } else if self.t < SWEEP_LEG_S {
+            Some(leg(self.t))
         } else {
-            let k = smoothstep(SWEEP_UP_S, SWEEP_UP_S + SWEEP_DOWN_S, self.t);
-            Some((1.0 - k, 1.0 - k))
+            Some(1.0 - leg(self.t - SWEEP_LEG_S))
         }
     }
 
-    /// `live` with the sweep laid over it, for a scale that ends at `full`.
+    /// `live` with the sweep laid over it, for a scale that ends at `full`: the hand leaves the live
+    /// value when the sweep passes it and comes to rest on it on the way back.
     #[must_use]
     pub fn apply(&self, live: f32, full: f32) -> f32 {
-        match self.hold() {
-            Some((share, weight)) => {
-                let swept = share * finite_or(full, 0.0).max(0.0);
-                live + (swept.max(live) - live) * weight
-            }
-            None => live,
-        }
+        let swept = self.hold().unwrap_or(0.0) * finite_or(full, 0.0).max(0.0);
+        live.max(swept)
     }
 
     /// True while the sweep runs.
@@ -274,21 +280,25 @@ mod tests {
     }
 
     #[test]
-    fn the_sweep_runs_once_up_in_350_ms_and_back_in_300() {
+    fn the_sweep_runs_once_at_the_pace_of_a_gauge_motor() {
         let mut s = Sweep::new();
         s.update(false, false, DT);
         assert_eq!(s.apply(800.0, 7_000.0), 800.0, "nothing before the race starts");
         s.update(true, false, DT);
-        let mut top = 0.0f32;
-        let mut frames = 0;
+        let (mut top, mut was, mut frames) = (0.0f32, 800.0f32, 0);
         while s.animating() {
-            top = top.max(s.apply(800.0, 7_000.0));
+            let shown = s.apply(800.0, 7_000.0);
+            top = top.max(shown);
+            // 270° over the scale: never faster than the motor's 600° a second.
+            let turned = (shown - was).abs() / 7_000.0 * 270.0;
+            assert!(turned <= 600.0 * DT + 0.01, "frame {frames}: {turned} degrees");
+            was = shown;
             s.update(true, false, DT);
             frames += 1;
-            assert!(frames < 60, "the sweep ends");
+            assert!(frames < 60, "the sweep ends within a second");
         }
-        assert!((top - 7_000.0).abs() < 50.0, "it reaches the scale's end: {top}");
-        assert!((37..=40).contains(&frames), "650 ms at 60 fps: {frames}");
+        assert!((top - 7_000.0).abs() < 100.0, "it reaches the scale's end: {top}");
+        assert!((56..=58).contains(&frames), "0.94 s at 60 fps: {frames}");
         assert_eq!(s.apply(800.0, 7_000.0), 800.0, "then the live value");
         // A second race start (after a menu) never sweeps again.
         s.update(false, false, DT);

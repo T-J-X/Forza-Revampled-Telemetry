@@ -1,4 +1,4 @@
-//! The rev indication's four stages (rev-limiter spec section 4; board v4.0, R0 PASS). It lives in
+//! The rev indication's four stages (rev-limiter spec section 4; board v4.2). It lives in
 //! two parts the car has: the band outside the rev counter's ticks, and the two bowed light lines
 //! round the gear (the real screen draws them red in SPORT). No lamp row.
 //!
@@ -14,8 +14,9 @@
 //!
 //! On the limiter only the band's tip strobes (RL13 option (c), Lead · Design 2026-12-15): its last
 //! [`TIP_DEG`], ending at the limiter mark, white-hot [`TIP_ON`] when lit and red-dark [`TIP_OFF`]
-//! when off, at 10 Hz from its first frame (the 2 Hz breath when calm), behind a black seam so it never
-//! flashes red. That keeps the flashing area under the 42 px shift-strip line.
+//! when off, at 10 Hz from its first frame, behind a black seam so it never flashes red. That keeps the
+//! flashing area under the 42 px shift-strip line. The driver's limiter style can turn the strobe into a
+//! 2 Hz breath or a steady light ([`LimiterStyle`]).
 //! Every stage reads Signals (raw rpm, `shift_rpm`, `on_limiter`) and lands on the crossing
 //! frame; build-up and shift release `revStages.hysteresisRpm` under their thresholds (RL8–RL10).
 //! The hub lamp is Lead · Design's R0 item: a ring of light on the hub that never strobes.
@@ -23,7 +24,7 @@
 use super::needles::REST_BAND_RPM;
 use fh6_kit::math::finite_or;
 use fh6_kit::tokens::RevStages;
-use fh6_kit::{Signals, Strobe, StrobeClock};
+use fh6_kit::{LimiterStyle, Signals, Strobe, StrobeClock};
 
 /// The build-up's light, as a share of the shift's: it reads against rest at a squint (R1 gate,
 /// V7), and the shift frame is the brightest the band shows (RL11).
@@ -70,7 +71,7 @@ pub struct RevState {
     limiter_rpm: f32,
     build_from: f32,
     clock: StrobeClock,
-    calm: bool,
+    style: LimiterStyle,
 }
 
 impl RevState {
@@ -81,15 +82,16 @@ impl RevState {
     }
 
     /// Advances with this frame's signals. `stages` are the tokens' rev stages (build-up at
-    /// `stage2`, release at `hysteresis_rpm`); `reduced_flash` turns the strobe into the breath.
-    pub fn update(&mut self, sig: &Signals, stages: &RevStages, reduced_flash: bool, dt: f32) {
+    /// `stage2`, release at `hysteresis_rpm`); `style` is how the driver wants the tip to show the
+    /// limiter.
+    pub fn update(&mut self, sig: &Signals, stages: &RevStages, style: LimiterStyle, dt: f32) {
         let rpm = finite_or(sig.rpm, 0.0).max(0.0);
         let shift = finite_or(sig.shift_rpm, 0.0).max(0.0);
         let limiter = finite_or(sig.limiter_rpm, 0.0).max(0.0);
         let hyst = finite_or(stages.hysteresis_rpm, RevStages::DEFAULT_HYSTERESIS_RPM).max(0.0);
         let build_pct = finite_or(stages.stage2, 0.85).clamp(0.0, 1.0);
         self.rpm = rpm;
-        self.calm = reduced_flash;
+        self.style = style;
         if shift <= 0.0 {
             // No shift point (menus, an unknown car): nothing is staged.
             self.build = false;
@@ -161,25 +163,17 @@ impl RevState {
     }
 
     /// The limiter tip's light, 0 (red-dark [`TIP_OFF`]) to 1 (white-hot [`TIP_ON`]), or `None` off
-    /// the limiter: the 10 Hz strobe lit on its first frame, or the 2 Hz breath when calm (RL9, RL13, RL14).
+    /// the limiter: the 10 Hz strobe lit on its first frame, the 2 Hz breath or a steady light, as the
+    /// driver chose (RL9, RL13, RL14).
     #[must_use]
     pub fn tip(&self) -> Option<f32> {
-        if self.stage() != Stage::Limiter {
-            return None;
-        }
-        Some(if self.calm {
-            Strobe::breath(self.clock.t())
-        } else if Strobe::LIMITER.lit(&self.clock) {
-            1.0
-        } else {
-            0.0
-        })
+        (self.stage() == Stage::Limiter).then(|| Strobe::LIMITER.limiter_light(&self.clock, self.clock.t(), self.style))
     }
 
     /// True while something here changes without new telemetry (the tip's strobe or breath).
     #[must_use]
     pub fn animating(&self) -> bool {
-        self.limiter
+        self.limiter && self.style != LimiterStyle::Steady
     }
 
     /// The board's look for every lit part at this stage.
@@ -296,7 +290,7 @@ mod tests {
         latch: LimiterLatch,
         rev: RevState,
         pct: f32,
-        calm: bool,
+        style: LimiterStyle,
     }
 
     impl Feed {
@@ -305,7 +299,7 @@ mod tests {
                 latch: LimiterLatch::default(),
                 rev: RevState::new(),
                 pct,
-                calm: false,
+                style: LimiterStyle::Strobe,
             }
         }
 
@@ -318,7 +312,7 @@ mod tests {
                 on_limiter: self.latch.update(rpm, LIMITER),
                 ..Signals::default()
             };
-            self.rev.update(&sig, &RevStages::default(), self.calm, DT);
+            self.rev.update(&sig, &RevStages::default(), self.style, DT);
             &self.rev
         }
     }
@@ -399,7 +393,7 @@ mod tests {
     }
 
     #[test]
-    fn the_limiter_tip_strobes_at_10_hz_and_breathes_when_calm() {
+    fn the_limiter_tip_strobes_at_10_hz_and_breathes_or_stands_as_the_driver_chose() {
         let mut f = Feed::new(0.97);
         let mut lit = [false; 30];
         for l in &mut lit {
@@ -411,7 +405,7 @@ mod tests {
         assert_eq!(lit.iter().filter(|l| **l).count(), 15);
 
         let mut c = Feed::new(0.97);
-        c.calm = true;
+        c.style = LimiterStyle::Breath;
         for _ in 0..60 {
             let v = c.at(LIMITER).tip().expect("on the limiter");
             assert!((0.6 - 1e-4..=1.0 + 1e-4).contains(&v), "RL14: 40% breath, got {v}");
@@ -422,6 +416,13 @@ mod tests {
             1.0,
             "RL14: the shift stays steady when calm"
         );
+
+        let mut s = Feed::new(0.97);
+        s.style = LimiterStyle::Steady;
+        for _ in 0..60 {
+            assert_eq!(s.at(LIMITER).tip(), Some(1.0));
+            assert!(!s.rev.animating(), "steady: nothing moves without new telemetry");
+        }
     }
 
     #[test]
@@ -454,7 +455,7 @@ mod tests {
                 no_shift_cue: true,
                 ..Signals::default()
             };
-            rev.update(&sig, &RevStages::default(), false, DT);
+            rev.update(&sig, &RevStages::default(), LimiterStyle::Strobe, DT);
             rev.stage()
         };
         assert_eq!(at(shift - 10.0), Stage::Build);
@@ -491,14 +492,14 @@ mod tests {
                 on_limiter: false,
                 ..Signals::default()
             };
-            rev.update(&sig, &RevStages::default(), false, v);
+            rev.update(&sig, &RevStages::default(), LimiterStyle::Strobe, v);
             assert_eq!(rev.stage(), Stage::Rest);
             assert!(rev.level().is_finite());
         }
     }
 
     #[test]
-    fn the_look_follows_board_v4_0_stage_by_stage() {
+    fn the_look_follows_the_board_stage_by_stage() {
         let rest = Look::of(Stage::Rest);
         assert_eq!((rest.ring, rest.hub, rest.glow), (None, None, false));
         assert_eq!((rest.line, rest.line_width, rest.line_opacity), (Hue::Cool, 2.8, 0.55));

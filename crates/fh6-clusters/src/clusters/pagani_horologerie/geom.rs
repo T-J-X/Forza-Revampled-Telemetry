@@ -71,7 +71,7 @@ pub const CROSSBAR: [f32; 2] = [-180.0, -169.0];
 pub const INSET: f32 = 26.0;
 
 /// The boost and fuel bars: width, height and top.
-pub const BAR: [f32; 3] = [104.0, 6.0, -196.0];
+pub const BAR: [f32; 3] = [96.0, 6.0, -196.0];
 /// The speed figure's right end and baseline.
 pub const SPEED: [f32; 2] = [28.0, -189.0];
 /// Its unit's left end: a third of the figure's height further on, as on the car (0.38 on D2, which has
@@ -216,6 +216,6 @@ mod tests {
         assert!((SPEED_UNIT_X - SPEED[0] - 14.0).abs() < 0.1);
         // Three digits (35.4 px each) clear the boost bar, and the unit (36 px) the fuel bar.
         let bar = SCREEN[0] + INSET + BAR[0];
-        assert!(SPEED[0] - 3.0 * 35.4 > bar + 10.0 && SPEED_UNIT_X + 36.0 < -bar - 10.0);
+        assert!(SPEED[0] - 3.0 * 35.4 > bar + 15.0 && SPEED_UNIT_X + 37.0 < -bar - 15.0);
     }
 }

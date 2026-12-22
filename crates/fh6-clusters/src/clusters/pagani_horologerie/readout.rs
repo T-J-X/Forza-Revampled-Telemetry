@@ -310,7 +310,7 @@ impl Readouts {
         self.boost.value()
     }
 
-    /// True while the boost bar still moves (a quarter pixel of its 104).
+    /// True while the boost bar still moves (a fifth of a pixel of its 96).
     #[must_use]
     pub fn animating(&self) -> bool {
         (self.boost.value() - self.boost_to).abs() > 0.002

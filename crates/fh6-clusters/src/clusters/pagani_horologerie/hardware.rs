@@ -25,6 +25,11 @@ pub const REST_DEG: f32 = -135.0;
 /// The swing: `_k1` at −160°, `_k2` at −110°.
 pub const SWING_DEG: f32 = 25.0;
 
+/// The light on the plate at rest as rendered: its 95th percentile and its brightest highlight, relative
+/// luminance (`visual-review probe` on `plate_cockpit_k0.png`). The Face light setting measures its steps
+/// from them.
+pub const PLATE_LIGHT: [f32; 2] = [0.60, 0.75];
+
 /// The folder under `assets/clusters/`.
 const DIR: &str = "pagani_horologerie";
 /// File stems; the key's digit and `.png` follow.
@@ -42,14 +47,14 @@ pub type Keys<const N: usize> = [Option<ImageId>; N];
 pub struct Sprites {
     /// The binnacle: body, openings, brow, crossbar, buttons, screws and both dials.
     pub plate: Keys<KEYS>,
-    /// The needle: two bevelled bars joined into a square blade, and its looped counterweight.
+    /// The needle: two bevelled bars joined into a square baton, and its looped counterweight.
     pub needle: Keys<HAND_KEYS>,
     /// The needle's hub, drawn unturned over the blade, so its highlight stays with the light (R1
     /// gate, OOP3: baked into the needle, it turned with the needle).
     pub hub: Keys<KEYS>,
     /// The porthole's wheel, which turns.
     pub wheel: Keys<1>,
-    /// What stands over the wheel: its polished bearing and the gilt cock.
+    /// What stands over the wheel: its turned collar and the one domed cap on its axis.
     pub bearing: Keys<KEYS>,
 }
 

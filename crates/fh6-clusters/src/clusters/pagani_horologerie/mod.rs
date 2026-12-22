@@ -25,9 +25,10 @@ pub(crate) mod readout;
 pub(crate) mod scale;
 pub(crate) mod stages;
 
-use crate::common::VirtualLight;
-use draw::Faces;
+use crate::common::{face_light, VirtualLight};
+use draw::{Faces, Still};
 use drum::Drum;
+use fh6_core::theme::ClusterTheme;
 use fh6_kit::cluster::Setup;
 use fh6_kit::tokens::RevStages;
 use fh6_kit::{Cluster, FontId, FontRole, FrameInput, Layout, Logo, Painter, Signals};
@@ -69,6 +70,8 @@ pub struct PaganiHorologerie {
     drum: Drum,
     readouts: Readouts,
     light: VirtualLight,
+    /// How bright the driver wants the parts that never change (the Face light setting).
+    still: Still,
     logo: Logo,
     fresh: bool,
 }
@@ -111,6 +114,7 @@ impl PaganiHorologerie {
             drum: Drum::new(drum::ROLL_SPRING),
             readouts: Readouts::new(),
             light: VirtualLight::new(t),
+            still: Still::REAL,
             logo: Logo::default(),
             fresh: true,
         }
@@ -144,6 +148,7 @@ impl Cluster for PaganiHorologerie {
         };
         let sig = *input.signals;
         self.choose_faces(input.fonts.display);
+        self.still = Still::of(face_light::chosen(input.config, ClusterTheme::PaganiHorologerie));
         if self.logo != *input.logo {
             self.logo.clone_from(input.logo);
         }
@@ -158,7 +163,7 @@ impl Cluster for PaganiHorologerie {
         let shifted = !snap && sig.gear != self.sig.gear;
         (self.sig, self.rev_scale, self.fresh) = (sig, rev_scale, false);
 
-        self.rev.update(&sig, &self.stages, input.reduced_flash, dt);
+        self.rev.update(&sig, &self.stages, input.limiter_style, dt);
         self.sweep.update(sig.race_on, input.reduced_flash, dt);
         let sweeping = self.sweep.animating();
         let rpm = self.sweep.apply(sig.rpm.max(0.0), rev_scale.full);

@@ -9,6 +9,7 @@ use super::readout::{self, Figure};
 use super::scale::{self, Scale};
 use super::stages::{self, Hue, Stage};
 use super::PaganiHorologerie;
+use crate::common::face_light::{self, FaceLight};
 use crate::common::label::{logo_zone, LogoVariant};
 use core::f32::consts::{FRAC_PI_2, PI, TAU};
 use core::fmt::Write as _;
@@ -114,12 +115,50 @@ pub(super) struct Faces {
     /// The speed, the strip and the units (Outfit 500), and the dials' numerals when the driver picks a
     /// font.
     pub figure: FontId,
-    /// The rows' labels and the neighbouring gears (Outfit 500).
+    /// The rows' labels (Outfit 500).
     pub label: FontId,
     /// The units cut into the silver (STIX Two Text 600; the car's are seriffed capitals).
     pub cut: FontId,
     /// The logo zone's wordmark.
     pub wide: FontId,
+}
+
+/// How bright the parts that never change stand, as shares of the board's levels (the Face light
+/// setting, [`face_light`]). Live light does not follow it: the gear, the figures, the bars, the hands'
+/// lit batons, and every light of the rev indication from the build-up on.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Still {
+    /// The rendered hardware.
+    pub metal: f32,
+    /// The cream print: the dials' marks, the strip's scales and glyphs, the rows' units.
+    pub print: f32,
+    /// The yellow-green labels and units.
+    pub label: f32,
+    /// The gear lines at rest.
+    pub lines: f32,
+}
+
+impl Still {
+    /// The board's own levels.
+    pub const REAL: Self = Self {
+        metal: 1.0,
+        print: 1.0,
+        label: 1.0,
+        lines: 1.0,
+    };
+
+    /// The levels for the driver's choice.
+    pub fn of(light: FaceLight) -> Self {
+        let share = |real: f32| face_light::print(light, real) / real;
+        let lines = Color::rgb_u32(Hue::Cool.rgb()).luminance() * stages::LINE_REST[1];
+        let [p95, peak] = hardware::PLATE_LIGHT;
+        Self {
+            metal: face_light::metal(light, p95, peak),
+            print: share(Color::rgb_u32(PRINT_INK).luminance()),
+            label: share(Color::rgb_u32(LABEL_INK).luminance()),
+            lines: share(lines),
+        }
+    }
 }
 
 /// The ticks, numbered and plain: how far out they reach, their width and their opacity.
@@ -152,8 +191,8 @@ pub(super) fn fit(envelope: Rect) -> (f32, Vec2) {
 /// The first key drawn covers what lies under it, its colour scaled to its weight and its alpha whole;
 /// the others add only their colour. So the colour is the weighted mean, and a part stays opaque
 /// however the light swings (gate round 2, AHP12). The keys share one outline: one render, several
-/// lights. False when no key with a weight is loaded.
-fn mix(p: &mut Painter<'_>, keys: &[Option<ImageId>], w: &[f32], rect: Rect) -> bool {
+/// lights. `level` scales the colour alone ([`Still::metal`]). False when no key with a weight is loaded.
+fn mix(p: &mut Painter<'_>, keys: &[Option<ImageId>], w: &[f32], rect: Rect, level: f32) -> bool {
     let total: f32 = keys.iter().zip(w).filter(|(k, _)| k.is_some()).map(|(_, w)| *w).sum();
     if !total.is_finite() || total < 1e-3 {
         return false;
@@ -167,10 +206,11 @@ fn mix(p: &mut Painter<'_>, keys: &[Option<ImageId>], w: &[f32], rect: Rect) -> 
                 continue;
             }
             // The tint multiplies the premultiplied texel component by component.
+            let share = k * level;
             let tint = Color {
-                r: k,
-                g: k,
-                b: k,
+                r: share,
+                g: share,
+                b: share,
                 a: if covered { 0.0 } else { 1.0 },
             };
             p.fill(&Shape::rect(rect), ImagePaint::new(image, rect).tint(tint));
@@ -184,10 +224,10 @@ fn mix(p: &mut Painter<'_>, keys: &[Option<ImageId>], w: &[f32], rect: Rect) -> 
 }
 
 /// [`mix`] turned by `angle` (radians, clockwise) about the frame's centre.
-fn mix_turned(p: &mut Painter<'_>, keys: &[Option<ImageId>], w: &[f32], rect: Rect, angle: f32) -> bool {
+fn mix_turned(p: &mut Painter<'_>, keys: &[Option<ImageId>], w: &[f32], rect: Rect, angle: f32, level: f32) -> bool {
     p.scoped(|p| {
         p.rotate_about(angle, rect.center());
-        mix(p, keys, w, rect)
+        mix(p, keys, w, rect, level)
     })
 }
 
@@ -196,9 +236,9 @@ fn hw(pal: &Palette, k: f32) -> Color {
     pal.roles.ink.intensity(k).with_alpha(1.0)
 }
 
-/// The printed cream at `k` of its light, opaque, so strokes that cross do not add up.
-fn print_ink(k: f32) -> Color {
-    Color::rgb_u32(PRINT_INK).intensity(k).with_alpha(1.0)
+/// `ink` at `k` of its light, opaque, so strokes that cross do not add up.
+fn inked(ink: u32, k: f32) -> Color {
+    Color::rgb_u32(ink).intensity(k).with_alpha(1.0)
 }
 
 /// The point at kit angle `a` (radians) and radius `r` round `c`.
@@ -215,7 +255,7 @@ impl PaganiHorologerie {
             p.translate(off);
             p.scale(k);
             let w = hardware::light_weights(self.light.angle());
-            if !mix(p, &self.sprites.plate, &w, hardware::plate_rect()) {
+            if !mix(p, &self.sprites.plate, &w, hardware::plate_rect(), self.still.metal) {
                 fallback_plate(p, &pal);
             }
             self.draw_strip(p, &pal);
@@ -244,7 +284,7 @@ impl PaganiHorologerie {
         let red = (self.rev.stage() >= Stage::Shift).then_some(self.sig.shift_rpm - 1e-3);
         let ink = |v: f32| match red {
             Some(from) if v >= from => pal.roles.warning,
-            _ => Color::rgb_u32(PRINT_INK),
+            _ => inked(PRINT_INK, self.still.print),
         };
         self.draw_marks(p, c, &self.rev_scale, geom::NUMERAL_CAP[0], ink, scale::rev_label);
         self.engrave(p, c + vec2(-45.0, 24.0), cap(13.0), &["RPM", "\u{d7}1000"]);
@@ -288,8 +328,7 @@ impl PaganiHorologerie {
                 &arc(t0 - deg(stages::TIP_SEAM_DEG), a1, stages::TIP_BED_W),
                 Color::BLACK,
             );
-            let (off, on) = (Color::rgb_u32(stages::TIP_OFF), Color::rgb_u32(stages::TIP_ON));
-            p.fill(&arc(t0, a1, stages::BAND_W), off.lerp(on, lit));
+            p.fill(&arc(t0, a1, stages::BAND_W), tip_light(lit));
             let inset = deg(stages::TIP_CORE_INSET_DEG);
             if lit > 0.0 && a1 - t0 > 2.0 * inset {
                 p.fill(&arc(t0 + inset, a1 - inset, TIP_CORE_W), Color::WHITE.fade(lit));
@@ -302,7 +341,7 @@ impl PaganiHorologerie {
         let c = at(geom::SPEED_C);
         lit_rim(p, c);
         let s = Scale::speed(self.sig.unit);
-        let print = |_: f32| Color::rgb_u32(PRINT_INK);
+        let print = |_: f32| inked(PRINT_INK, self.still.print);
         self.draw_marks(p, c, &s, geom::NUMERAL_CAP[1], print, |v| v.round().max(0.0) as u32);
         let unit = match self.sig.unit {
             SpeedUnit::Kmh => "Km/h",
@@ -393,7 +432,14 @@ impl PaganiHorologerie {
             p.shadow(part, cast);
         }
         let keys = hardware::hand_weights(light, turn);
-        if !mix_turned(p, &self.sprites.needle, &keys, frame(c, geom::NEEDLE_SIDE), turn) {
+        if !mix_turned(
+            p,
+            &self.sprites.needle,
+            &keys,
+            frame(c, geom::NEEDLE_SIDE),
+            turn,
+            self.still.metal,
+        ) {
             for part in [&weight, &bars, &baton] {
                 p.fill(part, hw(pal, FALLBACK_SILVER));
             }
@@ -404,7 +450,7 @@ impl PaganiHorologerie {
             let bar = Rect::from_xywh(c.x - LIT_W / 2.0, c.y - to, LIT_W, to - from);
             p.fill(&Shape::round_rect(bar, 1.0), Color::rgb_u32(LIT));
         });
-        if !mix(p, &self.sprites.hub, w, frame(c, geom::HUB_SIDE)) {
+        if !mix(p, &self.sprites.hub, w, frame(c, geom::HUB_SIDE), self.still.metal) {
             p.fill(&Shape::circle(c, geom::HUB_R), hw(pal, FALLBACK_SILVER));
             p.stroke(&Shape::circle(c, geom::HUB_R), Color::BLACK, Stroke::rim_px(1.0));
         }
@@ -436,7 +482,14 @@ impl PaganiHorologerie {
             };
             drawn &= p.scoped(|p| {
                 p.set_opacity(1.0 / (k + 1) as f32);
-                mix_turned(p, &self.sprites.wheel, &[1.0], rect, wheel + spread * share)
+                mix_turned(
+                    p,
+                    &self.sprites.wheel,
+                    &[1.0],
+                    rect,
+                    wheel + spread * share,
+                    self.still.metal,
+                )
             });
         }
         if !drawn {
@@ -447,7 +500,13 @@ impl PaganiHorologerie {
                 p.fill(&Shape::line(c, polar(c, r, a), 4.4), hw(pal, 0.10));
             }
         }
-        if !mix(p, &self.sprites.bearing, w, frame(c, geom::BEARING_SIDE)) {
+        if !mix(
+            p,
+            &self.sprites.bearing,
+            w,
+            frame(c, geom::BEARING_SIDE),
+            self.still.metal,
+        ) {
             p.fill(&Shape::circle(c, 9.0), hw(pal, FALLBACK_SILVER));
         }
     }
@@ -508,7 +567,11 @@ impl PaganiHorologerie {
                 let [width, glow] = LINE_HALO;
                 p.fill(&line(width), faded(drum, light.fade(glow)));
             }
-            p.fill(&line(look.line_width), faded(drum, light.fade(look.line_opacity)));
+            let level = if look.glow { 1.0 } else { self.still.lines };
+            p.fill(
+                &line(look.line_width),
+                faded(drum, light.fade(look.line_opacity * level)),
+            );
         }
     }
 
@@ -522,7 +585,11 @@ impl PaganiHorologerie {
                 .paint(ink)
                 .align(align, VAlign::Baseline)
         };
-        let (ink, small) = (print_ink(1.0), Color::rgb_u32(LABEL_INK));
+        let (print, small) = (
+            |k: f32| inked(PRINT_INK, k * self.still.print),
+            inked(LABEL_INK, self.still.label),
+        );
+        let live = inked(PRINT_INK, 1.0);
         let bar = |p: &mut Painter<'_>, x: f32, share: f32, light: Color, marks: [&str; 3]| {
             let block = |x: f32, y: f32, w: f32, h: f32| Shape::rect(Rect::from_xywh(x, y, w, h));
             p.fill(&block(x, y, width, height), Color::rgb_u32(TRACK));
@@ -536,15 +603,15 @@ impl PaganiHorologerie {
                 .zip(0u8..)
             {
                 let k = 0.5 * f32::from(k);
-                p.fill(&block(x + (width - tick) * k, y + height, tick, long), print_ink(0.7));
-                p.text(vec2(x + width * k, y - 8.0), mark, &text(STRIP_CAP, align, ink));
+                p.fill(&block(x + (width - tick) * k, y + height, tick, long), print(0.7));
+                p.text(vec2(x + width * k, y - 8.0), mark, &text(STRIP_CAP, align, print(1.0)));
             }
         };
 
         let x = sx + geom::INSET;
         let (_, marks, unit) = readout::boost_scale(self.sig.unit);
-        bar(p, x, self.readouts.boost(), ink, marks);
-        turbine(p, vec2(x + 32.0, y - 37.0), print_ink(0.8));
+        bar(p, x, self.readouts.boost(), live, marks);
+        turbine(p, vec2(x + 32.0, y - 37.0), print(0.8));
         let beside = text(STRIP_UNIT_CAP, Align::Left, small);
         p.text(vec2(x + 52.0, y - 32.0), unit, &beside);
 
@@ -566,7 +633,7 @@ impl PaganiHorologerie {
             let (level, glyph) = if v.fuel_low() {
                 (pal.roles.warning, pal.roles.warning)
             } else {
-                (ink, print_ink(0.85))
+                (live, print(0.85))
             };
             bar(p, x, fuel, level, ["E", "1/2", "F"]);
             pump(p, vec2(x + width - 34.0, y - 39.0), glyph);
@@ -579,11 +646,13 @@ impl PaganiHorologerie {
         let [sx, _, sw, _] = geom::SCREEN;
         let v = self.readouts.values();
         let mut fig = Figure::default();
-        let style = |face: FontId, size: f32, ink: u32| {
+        let style = |face: FontId, size: f32, ink: Color| {
             TextStyle::new(face, size)
-                .paint(Color::rgb_u32(ink))
+                .paint(ink)
                 .align(Align::Left, VAlign::Baseline)
         };
+        let (live, print) = (inked(PRINT_INK, 1.0), inked(PRINT_INK, self.still.print));
+        let label_ink = inked(LABEL_INK, self.still.label);
         for (rows, x, align) in [
             (readout::LEFT, sx + geom::INSET, Align::Left),
             (readout::RIGHT, sx + sw - geom::INSET, Align::Right),
@@ -591,11 +660,11 @@ impl PaganiHorologerie {
             for (row, y) in rows.into_iter().zip(geom::ROWS) {
                 let row = readout::shown(row, v);
                 let unit = readout::format(row, v, self.sig.unit, self.sig.power_unit, &mut fig);
-                let label = style(self.faces.label, ROW_LABEL_CAP, LABEL_INK).align(align, VAlign::Baseline);
+                let label = style(self.faces.label, ROW_LABEL_CAP, label_ink).align(align, VAlign::Baseline);
                 p.text(vec2(x, y), row.label(), &label);
                 let set = |p: &Painter<'_>, k: f32| {
-                    let value = style(self.faces.bold, ROW_CAP * k, PRINT_INK);
-                    let small = style(self.faces.figure, ROW_UNIT_CAP * k, PRINT_INK);
+                    let value = style(self.faces.bold, ROW_CAP * k, live);
+                    let small = style(self.faces.figure, ROW_UNIT_CAP * k, print);
                     let left = p.measure(fig.as_str(), &value).width + ROW_UNIT_GAP;
                     (value, small, left, left + p.measure(unit, &small).width)
                 };
@@ -618,6 +687,11 @@ fn fit_scale(width: f32, room: f32) -> f32 {
     } else {
         1.0
     }
+}
+
+/// The limiter tip's colour at `lit` of its light ([`stages::RevState::tip`]).
+fn tip_light(lit: f32) -> Color {
+    Color::rgb_u32(stages::TIP_OFF).lerp(Color::rgb_u32(stages::TIP_ON), lit)
 }
 
 /// `light` down a gear line, run out at both its ends ([`LINE_FADE`]).
@@ -731,6 +805,32 @@ mod tests {
         let centre = hardware::plate_rect().center() * k + off;
         assert!((centre - vec2(60.0, 0.0)).length() < 1e-3, "{centre:?}");
         assert_eq!(fit(Rect::from_xywh(0.0, 0.0, f32::NAN, 0.0)).0, 1.0);
+    }
+
+    /// The Face light setting: Real is the board's own light bit for bit; Dark brings every still part to
+    /// the house level and leaves none of them off.
+    #[test]
+    fn dim_and_dark_turn_down_the_print_and_the_metal() {
+        assert_eq!(Still::of(FaceLight::Real), Still::REAL);
+        let (dim, dark) = (Still::of(FaceLight::Dim), Still::of(FaceLight::Dark));
+        let parts = |s: Still| [s.metal, s.print, s.label, s.lines];
+        for (dim, dark) in parts(dim).into_iter().zip(parts(dark)) {
+            assert!(1.0 > dim && dim > dark && dark > 0.1, "{dim} {dark}");
+        }
+        let print = Color::rgb_u32(PRINT_INK).luminance();
+        assert!(
+            print <= 0.75 && (print * dark.print - face_light::STILL_DARK).abs() < 1e-4,
+            "{print}"
+        );
+    }
+
+    #[test]
+    fn the_limiter_tip_follows_the_drivers_style() {
+        crate::no_gpu::assert_follows_the_limiter_style(
+            fh6_core::theme::ClusterTheme::PaganiHorologerie,
+            PaganiHorologerie::new,
+            |dash, _| vec![dash.rev.tip().map(tip_light)],
+        );
     }
 
     /// The light lies on the baton's own face (`shape.rs`: 8 px wide, a bevel of 1.1 px round it), and the
