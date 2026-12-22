@@ -71,6 +71,12 @@ const RELEASE_TAU: f32 = 0.025;
 /// (FaradayMandala v17g panel, U1).
 const RELEASE_SNAP: f32 = 1e-4;
 
+/// Under the first stage the strip is dark from here down: what is left of a full strip after the
+/// tokens' `releaseMaxMs` (50 ms, two time constants). The outermost pods burn at any level above
+/// 0, so without it they stay at full light for 230 ms after an upshift (RL10). It is under 1/7,
+/// where their neighbours go out on the widest strip in use (16 pods), so only they change.
+const RELEASE_DARK: f32 = 0.14;
+
 impl ShiftLights {
     /// A strip of `count` pods.
     #[must_use]
@@ -103,7 +109,8 @@ impl ShiftLights {
         } else {
             let k = 1.0 - (-dt.max(0.0) / self.release).exp();
             self.level += (target - self.level) * k;
-            if self.level - target < RELEASE_SNAP {
+            let left = self.level - target;
+            if left < RELEASE_SNAP || (target <= 0.0 && left < RELEASE_DARK) {
                 self.level = target;
             }
         }
@@ -461,6 +468,28 @@ mod tests {
                 (0..11).all(|i| s.color_of(i, &pal).is_none()),
                 "{hz} Hz: a pod stays lit"
             );
+        }
+    }
+
+    #[test]
+    fn every_pod_is_dark_50_ms_after_the_rpm_leaves_the_first_stage() {
+        // RL10 and the tokens' `releaseMaxMs`: an upshift off the limiter drops the rpm under the
+        // first stage, and the outermost pods go out with the rest of the strip.
+        let t = Tokens::default();
+        let pal = Palette::family(&t, "raceDash");
+        for count in [6_u32, 10, 11, 15, 16] {
+            for frames in [3_usize, 6] {
+                let dt = 0.05 / frames as f32;
+                let mut s = ShiftLights::new(count);
+                s.update(&signals(1.0), &pal, 0.0, dt, false);
+                let lit = |s: &ShiftLights| (0..count as usize).filter(|&i| s.color_of(i, &pal).is_some()).count();
+                assert_eq!(lit(&s), count as usize, "{count} pods: all lit at the shift point");
+                for f in 1..=frames {
+                    assert!(lit(&s) > 0, "{count} pods, frame {f} of {frames}: still releasing");
+                    s.update(&signals(0.2), &pal, 0.0, dt, false);
+                }
+                assert_eq!(lit(&s), 0, "{count} pods, {frames} frames: level {}", s.level);
+            }
         }
     }
 
