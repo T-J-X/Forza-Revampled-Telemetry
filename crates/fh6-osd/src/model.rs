@@ -1871,7 +1871,8 @@ mod tests {
 
     #[test]
     fn the_shadow_slider_shows_where_the_overlay_draws_a_shadow() {
-        use fh6_kit::{scrim, Layout};
+        use fh6_clusters::placement;
+        use fh6_kit::scrim;
         let (edit, tokens) = (EditState::default(), fh6_kit::Tokens::default());
         let head_up = catalog::CATALOG.iter().find(|dash| dash.views.raised_hud);
         let dashes = [
@@ -1887,9 +1888,9 @@ mod tests {
                     ..AppConfig::default()
                 };
                 set_theme_for_view(&mut cfg, View::Cockpit, theme);
-                let own = Layout::from_config(&cfg, &tokens, View::Cockpit, (3840, 2160));
+                let own = placement::layout(theme, &cfg, &tokens, View::Cockpit, (3840, 2160));
                 let placed = fh6_clusters::binnacle::place(theme, &cfg, own);
-                let fit = placed.scrim(fh6_core::ScrimFit::from_config(&cfg, View::Cockpit.fit_view()));
+                let fit = placed.scrim(placement::scrim(theme, &cfg, &tokens, View::Cockpit, (3840, 2160)));
                 let shadow = scrim::void_pool(&fit, &placed.layout, placed.void_cap(theme));
                 let row = labels("Fit", &cfg, &edit).contains(&"Shadow behind cluster");
                 assert_eq!(row, shadow.is_some(), "{cover:?} at {strength}%, {theme:?}");

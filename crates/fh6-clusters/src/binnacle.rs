@@ -304,7 +304,7 @@ impl Placed {
         matches!(self.behind, Behind::Plate(_))
     }
 
-    /// `fit` (`ScrimFit::from_config`) as this dash needs it.
+    /// `fit` (`placement::scrim`) as this dash needs it.
     #[must_use]
     pub fn scrim(&self, fit: ScrimFit) -> ScrimFit {
         let fit = ScrimFit {
@@ -334,7 +334,7 @@ impl Placed {
 
 /// Where `theme` is drawn under `cfg`, and on what. In the cockpit, with the factory's dials covered,
 /// it is set into the car's own binnacle if the car has a fit and room for the dash's figures (its
-/// full layout, or else its compact one). Otherwise it keeps `own` (`Layout::from_config`), and the
+/// full layout, or else its compact one). Otherwise it keeps `own` (`placement::layout`), and the
 /// plate grows round it. A head-up dash floats above the binnacle and is left alone.
 #[must_use]
 pub fn place(theme: ClusterTheme, cfg: &AppConfig, own: Layout) -> Placed {

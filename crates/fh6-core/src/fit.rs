@@ -187,6 +187,20 @@ impl ScrimFit {
         }
     }
 
+    /// The same scrim, `dx` and `dy` local units further from the cluster's origin (y down), dome and
+    /// plate alike. The factory binnacle does not move when a dash is drawn higher than the cockpit's
+    /// own place, so a host that raises the dash moves its scrim down by as much.
+    #[must_use]
+    pub fn shifted(self, dx: f32, dy: f32) -> Self {
+        let ((x, y), s) = (self.cluster_origin, self.cluster_scale);
+        Self {
+            center: (self.center.0 + dx, self.center.1 + dy),
+            void_top: self.void_top + dy,
+            cluster_origin: (x - dx * s, y - dy * s),
+            ..self
+        }
+    }
+
     /// The fit at `mph`: the plate reaches from where the factory dials sit parked to where the
     /// game's wider view at speed puts them ([`speed_zoom`]), so none slides out from under it.
     /// Up to 20 mph nothing changes.
@@ -663,6 +677,32 @@ mod tests {
             ..AppConfig::default()
         };
         assert_eq!(ScrimFit::from_config(&wild, FitView::Cockpit).center.1, -75.0 + 240.0);
+    }
+
+    #[test]
+    fn a_shifted_scrim_covers_the_same_shape_further_along() {
+        let (at, moved) = (cockpit(), cockpit().shifted(-30.0, 240.0));
+        for y in (-700..900).step_by(20) {
+            for x in (-900..900).step_by(20) {
+                let (x, y) = (x as f32, y as f32);
+                assert_eq!(moved.coverage(x - 30.0, y + 240.0), at.coverage(x, y), "at ({x}, {y})");
+            }
+        }
+        assert_eq!(moved.opacity, at.opacity);
+        assert_eq!(at.shifted(0.0, 0.0), at);
+        // The plate, whose outline is in screen px, moves by as much at every scale.
+        for scale in [0.85, 1.0, 1.4] {
+            let at = ScrimFit {
+                cluster_scale: scale,
+                ..at
+            };
+            let (own, moved) = (
+                at.to_local((1500.0, 1700.0)),
+                at.shifted(-30.0, 240.0).to_local((1500.0, 1700.0)),
+            );
+            assert!((moved.0 - own.0 + 30.0).abs() < 1e-3, "{own:?} {moved:?}");
+            assert!((moved.1 - own.1 - 240.0).abs() < 1e-3, "{own:?} {moved:?}");
+        }
     }
 
     #[test]
