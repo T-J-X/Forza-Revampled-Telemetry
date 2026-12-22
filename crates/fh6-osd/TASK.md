@@ -1,6 +1,6 @@
 # OSD: what to do now
 
-State checked on 2026-12-22 at 14:00 UTC, with `origin/main` at `67dfd12a`, #213 ready for the merge train and #218 after it; on `main` this page means that both have merged. The OSD chat is at work, so look at the last rows of `mail\orch-osd.md` first. The rules are in [AGENTS.md](AGENTS.md), the how in [SKILLS.md](SKILLS.md), the past in [HISTORY.md](HISTORY.md). Whoever finishes a step updates this page in the same commit and adds a line to HISTORY.md.
+State checked on 2026-12-22 at 15:00 UTC, with `origin/main` at `c1dbc7da` and #218 ready for the merge train; on `main` this page means that it has merged. The OSD chat is at work, so look at the last rows of `mail\orch-osd.md` first. The rules are in [AGENTS.md](AGENTS.md), the how in [SKILLS.md](SKILLS.md), the past in [HISTORY.md](HISTORY.md). Whoever finishes a step updates this page in the same commit and adds a line to HISTORY.md.
 
 ## Now
 
@@ -8,12 +8,12 @@ State checked on 2026-12-22 at 14:00 UTC, with `origin/main` at `67dfd12a`, #213
 |---|---|
 | Stage | On `main`: the rebuild, batches 1 to 3, the revs rows, the glyph-atlas fix (#175), the Limiter light row and the new name of the lower Shift point row (#184), the Face light row (#213) and, with this page, holds you can stop (#218) |
 | Branch | `claude/osd-holds` (#218) ends with its merge. The next item starts a branch of its own from `main` |
-| Board at work | None. Item 2 starts with the next board |
+| Board at work | None. `fewer-presses` r1 (items 2, 3, 9 and 11) has passed and waits for its code |
 | Installed in the game folder | `main` at `4540c821`, put there on 2026-12-10. It has batch 1 and the shipped-only carousel. It has no Charm rows, batch 2, revs rows, batch 3 or atlas fix |
 
 ## Next action
 
-Item 2, fewer presses, with the dash's name back under the middle card: agree the order of the Fit & camera rows with Orchestrator · Scrim & dash fit, draw the next board on Penpot page `09 · OSD next`, and ask Lead · Design with a request file in `D:\FH6\orchestrators\reviewers\requests\`. Tests first once it has passed, then the code.
+Item 2, fewer presses: the code of board `fewer-presses` r1 (`D:\FH6\osd\boards\fewer-presses\`, passed on 2026-12-22 at 14:34, five times yes; the terms are in `r1_review_orch-reviewers\FINDINGS.md`), on a branch of its own from `main`. First the test that counts the presses to every row, then the rows, then the five screens of the board from the code and one short run of LB held, for Lead · Design. Item 14, the font start, is a small branch beside it.
 
 **Done when** item 2's own line below is met, GitHub's `check` run is green on the exact head and the coordinator has the `ready` row. A merge goes with the merge train (`D:\FH6\orchestrators\merge-train\README.md`).
 
@@ -23,15 +23,15 @@ Every item keeps its number, because other pages and requests name it. Item 1, h
 
 ### 2. Fewer presses
 Lane: Penpot, a review, a build slot
-On the same board, from Lead · Design (2026-12-22): the dash's name goes back under the middle card, SemiBold, and the header drops it while the Cluster card is open. Open a fresh start on the Cluster row, not on Edit view. On Fit & camera, put the rows that act at once before the five camera rows; agree it with Orchestrator · Scrim & dash fit, whose PR #130 adds four rows there (the farthest would be 12 presses away). Let Font repeat while held (47 choices, up to 23 presses) and LB on the keyboard (14 presses to clear a full name). **Done when** a test counts the presses to every row from a fresh start, and Lead · Design has said how the last rows come within six: a sixth tab, or L3 and R3, which the button lock leaves free, as a jump between sections.
+The board has passed. 13 of 51 settings take more than six presses, the farthest 13. The board: six tabs (Cluster, Fit, Colour, Type & logo, Camera, Controls); a cover shows only the sliders that act on it, and Fit factory dash only with a plate; the units go to Controls under a heading "Units"; the menu opens on the Cluster card, with the dash's name under the middle card and the header down to its status line; Font repeats every 0.3 s while held, and LB on the keyboard every 0.1 s after 0.4 s. Orchestrator · Scrim & dash fit has said yes to its rows. **Done when** a test counts the presses to every row from a fresh start, none is over six but one Dome slider at seven, and Lead · Design has seen the five screens from the code.
 
 ### 3. Left puts it back
 Lane: Penpot, a review, a build slot
-Right on Relearn this car forgets its learned revs, and Right on Re-roll loses the palette; Left does nothing on either row. Keep the old value until the OSD closes and let Left restore it, with a help line that says so. **Done when** a test undoes both with one Left and the help lines pass the blur gate.
+On the same board, passed. Right on Relearn this car forgets its learned revs, and Right on Re-roll loses the palette; Left does nothing on either row. Keep the old value until the OSD closes and let Left restore it, with a help line that says so. **Done when** a test undoes both with one Left and the help lines pass the blur gate.
 
 ### 4. Time from thumb to light
 Lane: the 3070, a build slot
-The last run that timed every state (batch 1, 2026-12-09) had three of 21 over 1.5 ms: 13 at 1.83, 14 at 1.59, 06 at 1.51. The CPU was last measured on 2026-11-28: p50 under 1 ms, p99 up to 1.25. Nobody has timed a carousel step, which builds the new dash and often a neighbour in that frame. If a step is longer than a frame, show the name and count at once and build when the presses rest. **Done when** `docs/perf/osd.md` has two timed runs of all states and the live bench on one commit, every GPU median is under 1.5 ms, the CPU p50 is under 1 ms, and the slowest frame of eleven steps, tapped and held, is written down.
+The last run that timed every state (batch 1, 2026-12-09) had three of 21 over 1.5 ms: 13 at 1.83, 14 at 1.59, 06 at 1.51. The CPU was last measured on 2026-11-28: p50 under 1 ms, p99 up to 1.25. The carousel step is timed and answers at once (#218, `docs/perf/osd.md`), but a dash seen for the first time still holds the menu for 0.2 to 1 s while its files are read and decoded, and two taps in one direction inside such a frame count as one, because the pad's presses are kept as bits (`InputShared::take_edges`). Decode on a worker thread, or count the presses. **Done when** `docs/perf/osd.md` has two timed runs of all states and the live bench on one commit, every GPU median is under 1.5 ms, the CPU p50 is under 1 ms, and no tap of eleven is lost.
 
 ### 5. Rows for a dash's own options
 Lane: Penpot, a review, a build slot
@@ -51,7 +51,7 @@ Carousel step, slider and switch knobs, key press, notice (SKILLS.md, "Motion").
 
 ### 9. Driving position
 Lane: Penpot, a review; the 3070 for the later render only
-The legend is a 26 px cap, under the 34 px floor: 34 px at 4.5:1 now, and that closes this item (Lead · Design, 2026-12-22). A new render of seat, wheel and dash is wanted too, but it waits until the first eight dashes have their plates: at 1:1 the dash is a bare block with flat facets and the seat's quilting hardly shows. It starts with one look test beside a named photo of a real bucket seat and wheel, and gets an item of its own then. For that day: its ComfyUI alcantara of 2026-11-28 (seed 90101) is damaged: only the cross through its middle is suede, the rest is hatched shards (Tools · Asset check, 2026-12-22 12:24). In the sprites it is shrunk 31 times and does not show, so the seat and wheel that ship may stay. Build it again with the seam fix of #194 (delete its `.fp` file first), look at seat and wheel rim at 1:1 before and after, and send it to Tools · Asset check with its `_base.png`; no new render of the position before that. **Done when** the legend is at least 34 px and 4.5:1 in states 06, 12 and 13.
+The legend is a 26 px cap, under the 34 px floor: 34 px at 4.5:1 is on board `fewer-presses` r1, and its code closes this item (Lead · Design, 2026-12-22). A new render of seat, wheel and dash is wanted too, but it waits until the first eight dashes have their plates: at 1:1 the dash is a bare block with flat facets and the seat's quilting hardly shows. It starts with one look test beside a named photo of a real bucket seat and wheel, and gets an item of its own then. For that day: its ComfyUI alcantara of 2026-11-28 (seed 90101) is damaged: only the cross through its middle is suede, the rest is hatched shards (Tools · Asset check, 2026-12-22 12:24). In the sprites it is shrunk 31 times and does not show, so the seat and wheel that ship may stay. Build it again with the seam fix of #194 (delete its `.fp` file first), look at seat and wheel rim at 1:1 before and after, and send it to Tools · Asset check with its `_base.png`; no new render of the position before that. **Done when** the legend is at least 34 px and 4.5:1 in states 06, 12 and 13.
 
 ### 10. Text size row
 Lane: Penpot, a review, a build slot
@@ -69,12 +69,14 @@ Lane: a build slot
 Lane: the 3070
 TJX, 2026-11-29 (AGENTS.md): the new dash's thumbnail fills the card, its name fits, and its logo zone shows the car's brand and a custom name. Steady joins the Limiter light row when the coordinator says all eleven shipped dashes have it and have passed (Project Lead, 2026-12-22 06:35). RetroCyber's Steady still breathes and waits for that dash's rework. **Done when** both hold on `main`.
 
+### 14. The font start
+Lane: a build slot
+Every start of the app, every kit render and every test that loads the font pack first measures the letter spacing of all 175 faces (`kerning_in_parallel` in `crates/fh6-kit/src/text.rs`): 7 s on a quiet PC, 16 to 23 s on a busy one, before the first picture. Given to the OSD chat by Lead · Efficiency on 2026-12-22. Measure a face when it is first used, with the loading of its glyphs. That first use must not hold a frame back: today the kit makes a new face's letters inside `Kit::render`, before the frame goes out, which most likely is why VisionSpatialGlass and AmgMbuxSupersport show their names 83 to 244 ms late on a first visit (`docs/perf/osd.md`). **Done when** the goldens are the same byte for byte, the test that compares the tables passes, `dash_gates` finds no allocation in a warm frame, every step of the Cluster card names its dash in time, and the start time before and after is written down.
+
 ## While you wait
 
 - Write the test of item 2 that counts the presses to every row, with a housing, a learned car and custom colours. It starts red at ten.
-- Write the pad script of item 4, eleven carousel steps tapped and then held, for `--pad-script` when the card is free.
 - Bring `docs/design/OSD.md` up to date (item 12): words only, no lane.
-- Lay out the next board from SKILLS.md, "Numbers": the order of the Fit & camera rows, the help lines of item 3, the header at 192.
 
 ## Open questions
 
@@ -82,7 +84,6 @@ TJX, 2026-11-29 (AGENTS.md): the new dash's thumbnail fills the card, its name f
 |---|---|
 | What do the slider, switch, keys and hold bar become? Round 1 proposed the LiquidGlass rod and cabochons | Lead · Design, on the board |
 | Who writes the option lists in `fh6-clusters`, the OSD or the coordinator? | The coordinator |
-| Which lands first, item 2 or PR #130? The draft edits `model.rs`, `fit.rs`, `host.rs` and `lib.rs` and adds Blocker style, Plate margin, Shadow behind dash and Fit factory dash | Orchestrator · Scrim & dash fit |
 
 ## Waits on TJX
 

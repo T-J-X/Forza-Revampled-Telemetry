@@ -481,19 +481,32 @@ impl Active {
     }
 }
 
-/// The dash the menu has named and the live view has not built yet.
+/// The dash and view the menu has named and the live view has not built yet.
 #[derive(Debug, Default)]
 struct Named(Option<(ClusterTheme, View)>);
 
 impl Named {
-    /// What the live view shows in this frame: the dash and view that are `chosen`.
+    /// What the live view shows in this frame: the dash and view that are `chosen`. While the
+    /// menu is open, a dash that has to be built for that waits one frame, in which the
+    /// `active` one stays: building can take many refreshes, and what a press chose is named on
+    /// its row before that.
     fn shown(
         &mut self,
         active: Option<&mut Active>,
         chosen: (ClusterTheme, View),
         menu_open: bool,
     ) -> (ClusterTheme, View) {
-        let _ = (&self.0, active, menu_open);
+        let Some(active) = active.filter(|_| menu_open) else {
+            self.0 = None;
+            return chosen;
+        };
+        if active.move_to(chosen.0, chosen.1) {
+            self.0 = None;
+        } else if self.0 != Some(chosen) {
+            tracing::debug!(theme = %chosen.0, "named in the menu, built in the next frame");
+            self.0 = Some(chosen);
+            return (active.theme, active.view);
+        }
         chosen
     }
 }

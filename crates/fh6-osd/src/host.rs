@@ -7,8 +7,8 @@
 //!
 //! Per frame, while the OSD is open:
 //! 1. [`OsdHost::step`] with the controller input (edits land in the working config).
-//! 2. [`OsdHost::prepare`] before `Kit::begin_frame` (creates thumbnail clusters on a
-//!    carousel change; nothing on other frames).
+//! 2. [`OsdHost::prepare`] before `Kit::begin_frame` (builds the Cluster card's pictures, one
+//!    a frame, in the frames after the card moved; nothing on other frames).
 //! 3. [`OsdHost::update`] with the frame input the live cluster got.
 //! 4. `kit.begin_frame(&host.live_layout(..))`, then [`draw::backdrop`], the live cluster,
 //!    then [`OsdHost::draw`].
@@ -44,6 +44,8 @@ pub struct OsdHost {
     live_rpm: f32,
     thumbs: Vec<(ClusterTheme, Box<dyn Cluster>)>,
     order: [Option<ClusterTheme>; THUMBS],
+    /// Frames since the card last moved ([`OsdHost::prepare`]).
+    still: u8,
     last_tab: Tab,
     /// The studio the OSD's glass mirrors (the Liquid Glass cluster's, so both look like one
     /// material); `None` falls back to the kit's analytic studio.
@@ -82,6 +84,7 @@ impl OsdHost {
             live_rpm: 0.0,
             thumbs: Vec::with_capacity(THUMB_CACHE + THUMBS),
             order: [None; THUMBS],
+            still: 0,
             last_tab: Tab::Cluster,
             env: None,
             drive: None,
@@ -262,9 +265,16 @@ impl OsdHost {
         self.loaded = false;
     }
 
-    /// Creates the Cluster card's clusters if the selection moved while its row has focus, and
-    /// loads the OSD's assets if [`OsdHost::load_assets`] has not. Call before `begin_frame`.
-    /// Returns true while a picture is still to come.
+    /// Loads the OSD's assets if [`OsdHost::load_assets`] has not, and builds the Cluster card's
+    /// pictures while its row has focus: the chosen dash and the shipped one at either side. Call
+    /// before `begin_frame`.
+    ///
+    /// Building a dash can take many refreshes, and a press must show at once. So the frame in
+    /// which the card moves builds nothing: it shows the new name and count. The next frame is the
+    /// live view's, which builds the chosen dash then, and after it each picture that is missing
+    /// has a frame of its own. Steps that come faster than that show their names alone.
+    ///
+    /// Returns true while a picture may be missing; a preview calls it until it is false.
     pub fn prepare(
         &mut self,
         kit: &mut Kit,
@@ -278,23 +288,26 @@ impl OsdHost {
             return false;
         }
         let selected = model::theme_for_view(cfg, self.ctl.edit.view);
-        let mut order = [None; THUMBS];
-        for (i, slot) in order.iter_mut().enumerate() {
-            *slot = Some(model::theme_step(selected, i as i32 - 1));
+        let [before, after] = [-1, 1].map(|step| model::theme_step(selected, step));
+        let order = [Some(before), Some(selected), Some(after)];
+        if order != self.order {
+            self.order = order;
+            self.still = 0;
+            return true;
         }
-        if order == self.order {
+        self.still = self.still.saturating_add(1);
+        let missing = |theme: &ClusterTheme| !self.thumbs.iter().any(|(t, _)| t == theme);
+        let Some(theme) = [selected, after, before].into_iter().find(missing) else {
             return false;
+        };
+        if self.still == 1 && theme != selected {
+            return true;
         }
-        self.order = order;
-        for theme in order.into_iter().flatten() {
-            if !self.thumbs.iter().any(|(t, _)| *t == theme) {
-                let cluster = {
-                    let mut setup = kit.setup(device, queue, assets);
-                    fh6_clusters::registry::create(theme, &mut setup)
-                };
-                self.thumbs.push((theme, cluster));
-            }
-        }
+        let cluster = {
+            let mut setup = kit.setup(device, queue, assets);
+            fh6_clusters::registry::create(theme, &mut setup)
+        };
+        self.thumbs.push((theme, cluster));
         while self.thumbs.len() > THUMB_CACHE {
             match self.thumbs.iter().position(|(t, _)| !order.contains(&Some(*t))) {
                 Some(i) => {
@@ -303,7 +316,7 @@ impl OsdHost {
                 None => break,
             }
         }
-        false
+        true
     }
 
     /// Advances motion and the thumbnail clusters with the frame the live cluster got.

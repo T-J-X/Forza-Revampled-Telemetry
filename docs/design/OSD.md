@@ -84,7 +84,7 @@ On the camera rows of the Fit & camera tab (the three FOV rows, Seat height and 
 
 ## Start-up loading
 
-The studio and the five driving-position layers are files to read and decode (the studio is a 4096 px map), so the app loads them when its kit is ready (`OsdHost::load_assets`), not on the first open; `OsdHost::prepare` loads them only if that was never called. A lost device calls `OsdHost::device_changed`, which forgets everything made for the old kit. A carousel thumbnail leaves out text under 12 px (`Painter::set_min_text_px`), where labels would read as grey bars; its gear, speed and shapes still draw.
+The studio and the five driving-position layers are files to read and decode (the studio is a 4096 px map), so the app loads them when its kit is ready (`OsdHost::load_assets`), not on the first open; `OsdHost::prepare` loads them only if that was never called. A lost device calls `OsdHost::device_changed`, which forgets everything made for the old kit. A step of the Cluster card shows its name and count in its own frame and builds nothing there: the next frame builds the live dash (the app's `render_loop::Named`, for the rows Edit view and Category too), and each picture that is missing has a frame of its own after that. A carousel thumbnail leaves out text under 12 px (`Painter::set_min_text_px`), where labels would read as grey bars; its gear, speed and shapes still draw.
 
 ## Rows
 
