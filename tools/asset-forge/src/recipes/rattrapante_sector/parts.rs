@@ -657,39 +657,33 @@ pub fn split_wheel(span: f32, toothed: bool) -> Part {
     part("wheel", mech::WHEEL_Z, zoned(bounds, 0.4, -6.0, field, &zones, 2), mats)
 }
 
-/// The one pair of steel pins the wheel carries on its ring, in polished sinks (reference 03), one
-/// flat, one domed; drawn at 12 o'clock.
+/// The one pair of steel pins the wheel carries on its ring, in polished sinks (reference 03), drawn
+/// at 12 o'clock. Their heads are satin: a mirror shows the black above it, and reads as a hole.
 pub fn wheel_pins() -> Vec<Part> {
     let ([r, half], z) = (mech::PINS, mech::WHEEL_Z + 1.9);
     let sink = section(&[
         (11.2, 0.1, 0, true),
         (10.4, 0.2, 0, true),
-        (7.6, -1.5, 0, true),
-        (7.4, -2.0, 1, true),
+        (6.7, -1.5, 0, true),
+        (6.5, -2.0, 1, true),
         (5.6, -2.0, 1, false),
     ]);
     let pin = section(&[
         (5.6, 0.0, 1, true),
-        (5.6, 1.9, 1, true),
-        (4.6, 2.7, 0, true),
-        (0.0, 2.9, 0, false),
+        (5.6, 2.2, 1, true),
+        (4.7, 2.9, 0, true),
+        (2.6, 3.3, 0, false),
+        (0.0, 3.4, 0, false),
     ]);
-    let (flat, domed) = (polar(r, -half), polar(r, half));
-    let polished = || vec![m::steel_edge(), m::recess()];
-    vec![
-        Part::lathe("sink_flat", flat, z, sink.clone(), polished()),
-        Part::lathe("pin_flat", flat, z - 2.0, pin, vec![m::steel_mirror(), m::steel_edge()]),
-        Part::lathe("sink_domed", domed, z, sink, polished()),
-        Part::dome(
-            "pin_domed",
-            domed,
-            z - 2.0,
-            5.6,
-            1.9,
-            1.6,
-            [m::steel_edge(), m::steel_edge()],
-        ),
-    ]
+    let mut out = Vec::new();
+    for (tag, side) in [("l", -half), ("r", half)] {
+        let at = polar(r, side);
+        let polished = vec![m::steel_edge(), m::recess()];
+        out.push(Part::lathe(&format!("sink_{tag}"), at, z, sink.clone(), polished));
+        let head = vec![m::steel_spun(), m::steel_edge()];
+        out.push(Part::lathe(&format!("pin_{tag}"), at, z - 2.0, pin.clone(), head));
+    }
+    out
 }
 
 /// The ruby the wheel's staff turns in: a flat ring with an oil sink, the staff's polished end in its

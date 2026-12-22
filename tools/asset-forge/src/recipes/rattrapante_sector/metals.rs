@@ -140,10 +140,6 @@ pub fn steel_edge() -> Mat {
 pub fn wheel_edge() -> Mat {
     mat::polished(STEEL_EDGE).rough(0.24).named("wheel_edge")
 }
-/// Steel, polished to a mirror: the flat pin.
-pub fn steel_mirror() -> Mat {
-    mat::polished(STEEL_EDGE).rough(0.10).named("steel_mirror")
-}
 /// Heat-blued steel, as measured on reference 03: the screws.
 pub fn blued() -> Mat {
     mat::polished([0.075, 0.20, 0.56]).rough(0.18).named("blued")
