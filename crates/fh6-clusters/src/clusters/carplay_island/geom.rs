@@ -179,6 +179,8 @@ pub(super) struct Geom {
     /// The speed and its unit, the gear and the word under it, and the readout at the foot of each
     /// dial.
     pub speed: Line,
+    /// The speed is set in the heavier face, for a dash drawn at less than half its size.
+    pub heavy_speed: bool,
     pub unit: Line,
     pub gear: Line,
     pub drive: Option<Line>,
@@ -237,6 +239,7 @@ pub(super) const COCKPIT: Geom = Geom {
         top_mark: Some((186.0, 206.5)),
     },
     speed: Line { cap: 80.0, y: 0.0 },
+    heavy_speed: false,
     unit: Line { cap: 22.0, y: 66.0 },
     gear: Line { cap: 124.0, y: -22.0 },
     drive: Some(Line { cap: 22.0, y: 66.0 }),
@@ -297,6 +300,7 @@ pub(super) const COMPACT: Geom = Geom {
         top_mark: None,
     },
     speed: Line { cap: 84.0, y: -18.0 },
+    heavy_speed: true,
     unit: Line { cap: 42.0, y: 62.0 },
     gear: Line { cap: 172.0, y: 0.0 },
     drive: None,

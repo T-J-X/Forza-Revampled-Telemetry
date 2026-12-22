@@ -40,6 +40,7 @@
     reason = "test harness: a setup step that fails should stop the test with its message"
 )]
 
+use fh6_clusters::binnacle;
 use fh6_clusters::catalog;
 use fh6_clusters::common::{charm, face_light};
 use fh6_clusters::registry::REGISTRY;
@@ -876,6 +877,15 @@ fn designed_views(entry: &ClusterEntry) -> Vec<View> {
     views
 }
 
+/// The layouts `entry` draws in `view`: the view's own, and in the cockpit the compact one of a
+/// dash that has one (`fh6_clusters::binnacle`).
+fn layouts(entry: &ClusterEntry, config: &AppConfig, tokens: &Tokens, view: View) -> Vec<Layout> {
+    let own = Layout::from_config(config, tokens, view, TARGET);
+    let has_compact = binnacle::row(entry.theme, config).is_some_and(|row| row.compact.is_some());
+    let compact = (view == View::Cockpit && has_compact).then_some(Layout { compact: true, ..own });
+    std::iter::once(own).chain(compact).collect()
+}
+
 fn panic_text(payload: &(dyn Any + Send)) -> String {
     payload
         .downcast_ref::<&str>()
@@ -1361,7 +1371,7 @@ fn robustness(
         ("chase", View::Chase, false, LimiterStyle::Strobe),
     ] {
         drive.set_units_and_limiter(kmh, style);
-        let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
+        let layouts = layouts(entry, &drive.config, &nk.tokens, view);
         for (name, packet) in whole {
             let what = format!("{theme}, {name}, {variant}");
             stage.replace(what.clone());
@@ -1373,8 +1383,10 @@ fn robustness(
                 driver.step(cluster.as_mut(), packet, &ctx, SEQUENCE_DT);
             }
             std::hint::black_box(cluster.animating());
-            nk.draw_complete(cluster.as_ref(), &layout);
-            check_frame(nk, &format!("{what}, cold"), since, failures);
+            for layout in &layouts {
+                nk.draw_complete(cluster.as_ref(), layout);
+                check_frame(nk, &format!("{what}, cold"), since, failures);
+            }
             let since = repairs();
             driver.step(cluster.as_mut(), &base_packet(), &ctx, SEQUENCE_DT);
             // A zero dt is two packets in one frame; 5 s is a hitch.
@@ -1382,14 +1394,16 @@ fn robustness(
                 driver.step(cluster.as_mut(), packet, &ctx, dt);
             }
             std::hint::black_box(cluster.animating());
-            nk.draw_complete(cluster.as_ref(), &layout);
-            check_frame(nk, &format!("{what}, after a reading"), since, failures);
+            for layout in &layouts {
+                nk.draw_complete(cluster.as_ref(), layout);
+                check_frame(nk, &format!("{what}, after a reading"), since, failures);
+            }
         }
     }
     drive.set_units_and_limiter(false, LimiterStyle::Strobe);
     // One field at a time on a warm dash, in each view it is designed for.
     for view in designed_views(entry) {
-        let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
+        let layouts = layouts(entry, &drive.config, &nk.tokens, view);
         let ctx = drive.ctx(view);
         let mut cluster = nk.make(entry, true);
         let mut driver = Driver::new();
@@ -1403,8 +1417,10 @@ fn robustness(
             driver.step(cluster.as_mut(), packet, &ctx, SEQUENCE_DT);
             driver.step(cluster.as_mut(), packet, &ctx, 0.0);
             std::hint::black_box(cluster.animating());
-            nk.draw_complete(cluster.as_ref(), &layout);
-            check_frame(nk, &what, since, failures);
+            for layout in &layouts {
+                nk.draw_complete(cluster.as_ref(), layout);
+                check_frame(nk, &what, since, failures);
+            }
             driver.step(cluster.as_mut(), &base_packet(), &ctx, SEQUENCE_DT);
         }
     }
@@ -1761,13 +1777,15 @@ fn warm_frames_do_not_allocate() {
             .collect();
         for view in designed_views(entry) {
             let mut cluster = nk.make(entry, true);
-            let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
+            let layouts = layouts(entry, &drive.config, &nk.tokens, view);
             let ctx = drive.ctx(view);
             let mut driver = Driver::new();
             // Pass 1 warms caches and the glyph atlas on every frame.
             for packet in &frames {
                 driver.step(cluster.as_mut(), packet, &ctx, SEQUENCE_DT);
-                nk.draw_complete(cluster.as_ref(), &layout);
+                for layout in &layouts {
+                    nk.draw_complete(cluster.as_ref(), layout);
+                }
             }
             // Pass 2 is measured.
             let mut worst = (0, 0);
@@ -1775,8 +1793,10 @@ fn warm_frames_do_not_allocate() {
                 let info = allocation_counter::measure(|| {
                     driver.step(cluster.as_mut(), packet, &ctx, SEQUENCE_DT);
                     std::hint::black_box(cluster.animating());
-                    let mut p = nk.kit.begin_frame(&layout);
-                    cluster.draw(&mut p, &layout);
+                    for layout in &layouts {
+                        let mut p = nk.kit.begin_frame(layout);
+                        cluster.draw(&mut p, layout);
+                    }
                 });
                 if info.count_total > worst.1 {
                     worst = (i, info.count_total);

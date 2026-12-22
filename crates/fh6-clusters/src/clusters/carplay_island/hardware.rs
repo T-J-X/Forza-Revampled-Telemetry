@@ -19,25 +19,25 @@ const FAINT: f32 = 0.003;
 /// that masks it ends.
 pub(super) const LIGHT_EDGE: f32 = 1.5;
 
-/// The size a dial is rendered at.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Size {
-    Full,
-    Compact,
-}
-
 /// A part under the three key lights (`None` where a file is missing): rest, then the swing to
 /// each side.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(super) struct Part([Option<ImageId>; 3]);
 
+/// The pictures of the two dials at the size of one layout.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(super) struct Dials {
+    pub speed: Part,
+    pub rev: Part,
+    /// The scale's light on both.
+    pub light: Option<ImageId>,
+}
+
 /// Every picture of the dash.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(super) struct Plates {
-    pub speed: Part,
-    pub rev: Part,
-    /// The scale's light on both dials.
-    pub light: Option<ImageId>,
+    pub full: Dials,
+    pub compact: Dials,
     pub car: Part,
     /// The car's brake lamps and what they light, alone.
     pub brake: Option<ImageId>,
@@ -100,28 +100,23 @@ fn add_picture(p: &mut Painter<'_>, shape: &Shape<'_>, rect: Rect, image: ImageI
 }
 
 impl Plates {
-    /// Loads the pictures of one layout.
-    pub fn load(setup: &mut Setup<'_>, size: Size) -> Self {
-        let (speed, rev, light) = match size {
-            Size::Full => (
-                ["dial_speed_0.png", "dial_speed_1.png", "dial_speed_2.png"],
-                ["dial_rev_0.png", "dial_rev_1.png", "dial_rev_2.png"],
-                "light_speed.png",
-            ),
-            Size::Compact => {
-                let both = ["dial_compact_0.png", "dial_compact_1.png", "dial_compact_2.png"];
-                (both, both, "light_compact.png")
-            }
-        };
-        let speed = Part::load(setup, speed);
+    /// Loads the pictures of both layouts. The compact one's dials are alike.
+    pub fn load(setup: &mut Setup<'_>) -> Self {
+        let small = Part::load(
+            setup,
+            ["dial_compact_0.png", "dial_compact_1.png", "dial_compact_2.png"],
+        );
         Self {
-            speed,
-            rev: if size == Size::Compact {
-                speed
-            } else {
-                Part::load(setup, rev)
+            full: Dials {
+                speed: Part::load(setup, ["dial_speed_0.png", "dial_speed_1.png", "dial_speed_2.png"]),
+                rev: Part::load(setup, ["dial_rev_0.png", "dial_rev_1.png", "dial_rev_2.png"]),
+                light: load(setup, "light_speed.png"),
             },
-            light: load(setup, light),
+            compact: Dials {
+                speed: small,
+                rev: small,
+                light: load(setup, "light_compact.png"),
+            },
             car: Part::load(setup, ["car_0.png", "car_1.png", "car_2.png"]),
             brake: load(setup, "car_brake.png"),
             studio: load(setup, "studio_env.png"),

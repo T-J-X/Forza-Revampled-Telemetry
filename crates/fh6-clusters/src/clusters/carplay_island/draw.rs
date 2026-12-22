@@ -7,9 +7,10 @@
 //! | 1 | the pane, the car and the figures in it | 2 px per g |
 //! | 2 | the island | 4 px per g |
 use super::geom::{
-    four, Capsule, Foot, Pane, Scale, Tick, FUEL_START, FUEL_SWEEP, SCALE_START, SCALE_SWEEP, TOP_MARK_HALF,
+    four, Capsule, CarView, Dial, Foot, Geom, Pane, Scale, Tick, COCKPIT, COMPACT, FUEL_START, FUEL_SWEEP, SCALE_START,
+    SCALE_SWEEP, TOP_MARK_HALF,
 };
-use super::hardware::{car, dial_metal, light_the_channel, Part, LIGHT_EDGE};
+use super::hardware::{car, dial_metal, light_the_channel, Dials, Part, LIGHT_EDGE};
 use super::light::{glow, Zone, LIGHT_START, MARK_EDGE};
 use super::motion::{trip_tenths, tyre_loads, Stage};
 use super::{CarplayIsland, G_LIMIT};
@@ -19,8 +20,8 @@ use fh6_kit::math::finite_or;
 use fh6_kit::optics::{normal_reflectance, transmittance};
 use fh6_kit::shape::TickRing;
 use fh6_kit::{
-    deg, vec2, Affine, Align, BlendMode, Cap, Color, FontId, Gear, Gradient, LayerOptions, OpticalGlass, Paint,
-    Painter, Piece, Rect, Shape, SpeedUnit, StackStr, TextStyle, VAlign, Vec2,
+    deg, vec2, Affine, Align, BlendMode, Cap, Color, FontId, Gear, Gradient, ImageId, LayerOptions, Layout,
+    OpticalGlass, Paint, Painter, Piece, Rect, Shape, SpeedUnit, StackStr, TextStyle, VAlign, Vec2,
 };
 
 /// Parallax of the two upper depths (px per g of lateral G).
@@ -57,8 +58,11 @@ enum Side {
 #[derive(Debug, Clone, Copy)]
 struct Face<'a> {
     side: Side,
+    dial: &'a Dial,
     center: Vec2,
     metal: &'a Part,
+    /// The picture of the scale's light.
+    light: Option<ImageId>,
     scale: Scale,
     /// Where the light in the scale ends (degrees).
     front: f32,
@@ -96,35 +100,32 @@ fn write_trip(out: &mut StackStr<16>, tenths: i64) {
 }
 
 impl CarplayIsland {
-    /// Draws the whole dash in its own coordinates.
-    pub(super) fn draw_dash(&self, p: &mut Painter<'_>) {
+    /// Draws the whole dash in its own coordinates: the compact layout where the host asks for it.
+    pub(super) fn draw_dash(&self, p: &mut Painter<'_>, layout: &Layout) {
+        let (g, dials) = if layout.compact {
+            (&COMPACT, &self.plates.compact)
+        } else {
+            (&COCKPIT, &self.plates.full)
+        };
         let drift = finite_or(self.sig.g_lat, 0.0).clamp(-G_LIMIT, G_LIMIT);
         let (pane_x, island_x) = (drift * PANE_PX_PER_G, drift * ISLAND_PX_PER_G);
-        self.draw_speed_dial(p);
-        self.draw_rev_dial(p);
+        self.draw_speed_dial(p, g, dials);
+        self.draw_rev_dial(p, g, dials);
         p.scoped(|p| {
             p.translate(vec2(pane_x, 0.0));
-            self.draw_pane(p);
+            self.draw_pane(p, g);
         });
         p.scoped(|p| {
             p.translate(vec2(island_x, 0.0));
-            self.draw_island(p);
+            self.draw_island(p, &g.island);
         });
-        self.draw_glass(p, pane_x, island_x);
-        logo_zone(
-            p,
-            self.geom.logo,
-            &self.logo,
-            self.faces.wide,
-            LogoVariant::Full,
-            &self.palette,
-        );
+        self.draw_glass(p, g, pane_x, island_x);
+        logo_zone(p, g.logo, &self.logo, self.faces.wide, LogoVariant::Full, &self.palette);
     }
 
     // ------------------------------------------------------------------------------- the dials
 
-    fn draw_speed_dial(&self, p: &mut Painter<'_>) {
-        let g = self.geom;
+    fn draw_speed_dial(&self, p: &mut Painter<'_>, g: &Geom, dials: &Dials) {
         let c = g.speed_center();
         let scale = self.speed_scale;
         let front = scale.angle(self.speed_front.value());
@@ -132,8 +133,10 @@ impl CarplayIsland {
             p,
             &Face {
                 side: Side::Speed,
+                dial: &g.dial,
                 center: c,
-                metal: &self.plates.speed,
+                metal: &dials.speed,
+                light: dials.light,
                 scale,
                 front,
                 zone: None,
@@ -164,18 +167,23 @@ impl CarplayIsland {
             let left = FUEL_SWEEP * fuel;
             p.fill(&arc(FUEL_START + FUEL_SWEEP - left, left, fill), self.inks.figure);
             let _ = write!(buf, "{}%", (fuel * 100.0).round() as i64);
-            self.draw_foot(p, c + vec2(-4.0, 0.0), "FUEL", buf.as_str(), "");
+            self.draw_foot(p, g.foot, c + vec2(-4.0, 0.0), "FUEL", (buf.as_str(), ""));
         } else {
             let unit = match self.sig.unit {
                 SpeedUnit::Mph => "mi",
                 SpeedUnit::Kmh => "km",
             };
             write_trip(&mut buf, trip_tenths(&self.sig.trip, self.sig.unit));
-            self.draw_foot(p, c + vec2(-23.0, 0.0), "TRIP", buf.as_str(), unit);
+            self.draw_foot(p, g.foot, c + vec2(-23.0, 0.0), "TRIP", (buf.as_str(), unit));
         }
         buf.clear();
         let _ = write!(buf, "{}", self.speed.value().clamp(0, 999));
-        let figure = self.text(self.faces.speed, g.speed.cap, self.inks.figure);
+        let face = if g.heavy_speed {
+            self.faces.value
+        } else {
+            self.faces.speed
+        };
+        let figure = self.text(face, g.speed.cap, self.inks.figure);
         p.text(
             c + vec2(0.0, g.speed.y),
             buf.as_str(),
@@ -185,16 +193,17 @@ impl CarplayIsland {
         p.text(c + vec2(0.0, g.unit.y), self.sig.unit.label(), &label.tracking(0.03));
     }
 
-    fn draw_rev_dial(&self, p: &mut Painter<'_>) {
-        let g = self.geom;
+    fn draw_rev_dial(&self, p: &mut Painter<'_>, g: &Geom, dials: &Dials) {
         let c = g.rev_center();
         let scale = self.rev_scale;
         self.draw_face(
             p,
             &Face {
                 side: Side::Rev,
+                dial: &g.dial,
                 center: c,
-                metal: &self.plates.rev,
+                metal: &dials.rev,
+                light: dials.light,
                 scale,
                 front: scale.angle(self.rev_front.value()),
                 zone: self.rev_zone(),
@@ -207,8 +216,8 @@ impl CarplayIsland {
         );
         let mut buf: StackStr<16> = StackStr::new();
         write_grouped(&mut buf, self.rpm_shown);
-        self.draw_foot(p, c + vec2(-23.0, 0.0), "RPM", buf.as_str(), "");
-        self.draw_gear(p, c + vec2(0.0, g.gear.y));
+        self.draw_foot(p, g.foot, c + vec2(-23.0, 0.0), "RPM", (buf.as_str(), ""));
+        self.draw_gear(p, c + vec2(0.0, g.gear.y), g.gear.cap);
         if let (Some(line), Some(word)) = (g.drive, self.drive) {
             let label = self.text(self.faces.label, line.cap, self.inks.label);
             p.text(c + vec2(0.0, line.y), word, &label.tracking(0.03));
@@ -217,8 +226,7 @@ impl CarplayIsland {
 
     /// The gear, with the shared entry motion. A 4 in the dash's own face is drawn from its
     /// outline (see [`four`]); its counter is black, as the middle of the dial is.
-    fn draw_gear(&self, p: &mut Painter<'_>, at: Vec2) {
-        let cap = self.geom.gear.cap;
+    fn draw_gear(&self, p: &mut Painter<'_>, at: Vec2, cap: f32) {
         if !self.faces.own_gear || self.gear.gear() != Gear::Forward(4) {
             self.gear.draw(p, at, self.faces.gear, cap, &self.palette);
             return;
@@ -244,9 +252,16 @@ impl CarplayIsland {
 
     /// The body, the light in its scale, the metal over it, and the marks.
     fn draw_face(&self, p: &mut Painter<'_>, f: &Face<'_>) {
-        let d = &self.geom.dial;
         self.draw_light(p, f);
-        dial_metal(p, f.metal, f.center, d, &self.palette, self.light.angle(), self.shown());
+        dial_metal(
+            p,
+            f.metal,
+            f.center,
+            f.dial,
+            &self.palette,
+            self.light.angle(),
+            self.shown(),
+        );
         self.draw_ticks(p, f);
         self.draw_numerals(p, f);
         self.draw_ring(p, f);
@@ -255,8 +270,8 @@ impl CarplayIsland {
     /// The black body and the scale's light: added up on it, then taken through the rendered
     /// picture of the channel, which spreads it over the walls and the lips.
     fn draw_light(&self, p: &mut Painter<'_>, f: &Face<'_>) {
-        let (d, c, inks) = (&self.geom.dial, f.center, &self.inks);
-        let (inner, outer) = if self.plates.light.is_some() {
+        let (d, c, inks) = (f.dial, f.center, &self.inks);
+        let (inner, outer) = if f.light.is_some() {
             (d.core, d.body - LIGHT_EDGE)
         } else {
             d.floor
@@ -284,11 +299,11 @@ impl CarplayIsland {
                 p.fill(&band(split, front), inks.lit(c, front, true));
             }
         });
-        light_the_channel(p, self.plates.light, c, d);
+        light_the_channel(p, f.light, c, d);
     }
 
     fn draw_ticks(&self, p: &mut Painter<'_>, f: &Face<'_>) {
-        let (ticks, inks) = (&self.geom.dial.ticks, &self.inks);
+        let (ticks, inks) = (&f.dial.ticks, &self.inks);
         let mut ring = |tick: &Tick, spaces: u32, lit: Color| {
             let ring = TickRing::new(f.center, tick.r, deg(SCALE_START), deg(SCALE_SWEEP), spaces + 1)
                 .minor(tick.length, tick.width);
@@ -307,7 +322,7 @@ impl CarplayIsland {
     /// The numerals change from light to dark exactly where the front of the light crosses them,
     /// as the real display's do.
     fn draw_numerals(&self, p: &mut Painter<'_>, f: &Face<'_>) {
-        let Some((r, caps)) = self.geom.dial.numerals else {
+        let Some((r, caps)) = f.dial.numerals else {
             return;
         };
         let inks = &self.inks;
@@ -334,7 +349,7 @@ impl CarplayIsland {
 
     /// The ring round the figure follows the value. At the shift point it closes round the gear.
     fn draw_ring(&self, p: &mut Painter<'_>, f: &Face<'_>) {
-        let (d, c, inks) = (&self.geom.dial, f.center, &self.inks);
+        let (d, c, inks) = (f.dial, f.center, &self.inks);
         if f.stage >= Stage::Shift {
             p.fill(&Shape::ring(c, d.shift.r, d.shift.width), inks.ring_shift);
             return;
@@ -353,17 +368,17 @@ impl CarplayIsland {
         }
     }
 
-    /// The readout at the foot of a dial, on one baseline: `label` ends and `value` starts at `at`,
-    /// so the value's first digit never moves, and its `unit` follows it.
-    fn draw_foot(&self, p: &mut Painter<'_>, at: Vec2, label: &str, value: &str, unit: &str) {
-        let Some(foot) = &self.geom.foot else {
-            return;
-        };
-        let Foot {
+    /// The readout at the foot of a dial, on one baseline: `label` ends and the value starts at
+    /// `at`, so its first digit never moves, and its unit follows it. The compact layout has none.
+    fn draw_foot(&self, p: &mut Painter<'_>, foot: Option<Foot>, at: Vec2, label: &str, (value, unit): (&str, &str)) {
+        let Some(Foot {
             value: cap,
             label: small,
             baseline,
-        } = *foot;
+        }) = foot
+        else {
+            return;
+        };
         let word = self.text(self.faces.label, small, self.inks.label_lit).tracking(0.02);
         let at = |x: f32| at + vec2(x, baseline);
         let ends = word.align(Align::Right, VAlign::Baseline);
@@ -387,8 +402,7 @@ impl CarplayIsland {
 
     // -------------------------------------------------------------------- the pane and the car
 
-    fn draw_pane(&self, p: &mut Painter<'_>) {
-        let g = self.geom;
+    fn draw_pane(&self, p: &mut Painter<'_>, g: &Geom) {
         if let Some(pane) = &g.pane {
             // Black under the figures, so they keep their contrast over a bright cabin.
             p.fill(
@@ -399,7 +413,7 @@ impl CarplayIsland {
         let loads = tyre_loads(self.sig.g_lat, self.sig.g_long);
         for (i, load) in loads.into_iter().enumerate() {
             let hot = self.tyres.is_some_and(|t| t[i] >= TYRE_HOT_C);
-            self.draw_pool(p, g.car.tyre(i), (2.0 * load - 0.25).clamp(0.0, 1.0), hot);
+            self.draw_pool(p, &g.car, i, (2.0 * load - 0.25).clamp(0.0, 1.0), hot);
         }
         car(
             p,
@@ -411,13 +425,12 @@ impl CarplayIsland {
             self.shown(),
         );
         if let Some(pane) = &g.pane {
-            self.draw_pane_figures(p, pane);
+            self.draw_pane_figures(p, pane, &g.car);
         }
     }
 
-    /// The light on the ground under a tyre: wider and brighter the more weight it carries.
-    fn draw_pool(&self, p: &mut Painter<'_>, at: Vec2, load: f32, hot: bool) {
-        let car = &self.geom.car;
+    /// The light on the ground under tyre `i`: wider and brighter the more weight it carries.
+    fn draw_pool(&self, p: &mut Painter<'_>, car: &CarView, i: usize, load: f32, hot: bool) {
         let r = 26.0 + car.pool_grow * load;
         let level = car.pool_rest + (1.0 - car.pool_rest) * load;
         let (ink, peak) = if hot {
@@ -426,18 +439,18 @@ impl CarplayIsland {
             (self.inks.pool, 0.62)
         };
         p.scoped(|p| {
-            p.translate(at);
+            p.translate(car.tyre(i));
             p.transform(&Affine::scale_xy(1.0, POOL_ASPECT));
             p.fill(&Shape::circle(Vec2::ZERO, r), glow(ink, peak * level, r));
         });
     }
 
-    fn draw_pane_figures(&self, p: &mut Painter<'_>, pane: &Pane) {
+    fn draw_pane_figures(&self, p: &mut Painter<'_>, pane: &Pane, car: &CarView) {
         let inks = &self.inks;
         let mut buf: StackStr<16> = StackStr::new();
         if let Some(tyres) = self.tyres {
             for (i, t) in tyres.into_iter().enumerate() {
-                let tyre = self.geom.car.tyre(i);
+                let tyre = car.tyre(i);
                 let at = vec2(pane.temp_x.copysign(tyre.x), tyre.y);
                 let (figure, unit) = if t >= TYRE_HOT_C {
                     (inks.hot, inks.hot)
@@ -471,8 +484,7 @@ impl CarplayIsland {
     /// The light in the island: a dim guide at rest, a bar that grows from the middle in the
     /// build-up, full and brightest at the shift point, and on the limiter the bar at half its
     /// light with one small piece in the middle that strobes (RL13).
-    fn draw_island(&self, p: &mut Painter<'_>) {
-        let i: &Capsule = &self.geom.island;
+    fn draw_island(&self, p: &mut Painter<'_>, i: &Capsule) {
         let inks = &self.inks.island;
         let glass = i.half.0 + (i.half.1 - i.half.0) * self.island.open();
         let core = Rect::from_center_size(vec2(0.0, i.y), vec2(2.0 * glass, i.height)).inset(CORE_INSET);
@@ -553,8 +565,7 @@ impl CarplayIsland {
     /// Over the level middle of a piece the glass does nothing but dim what lies under it, and
     /// costs as much per pixel as at its cut edge. So the glass itself is drawn round that middle,
     /// and one black fill as faint as the glass is dark dims the middle.
-    fn draw_glass(&self, p: &mut Painter<'_>, pane_x: f32, island_x: f32) {
-        let g = self.geom;
+    fn draw_glass(&self, p: &mut Painter<'_>, g: &Geom, pane_x: f32, island_x: f32) {
         let edge = |piece: Piece, bevel: f32| piece.section(GLASS_RISE * bevel, bevel, GLASS_BASE);
         let crystal = g.dial.crystal;
         let round = |c: Vec2| {

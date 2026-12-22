@@ -56,8 +56,8 @@ mod hardware;
 mod light;
 mod motion;
 
-use self::geom::{Geom, Scale, COCKPIT, COMPACT};
-use self::hardware::{Plates, Size};
+use self::geom::Scale;
+use self::hardware::Plates;
 use self::light::Inks;
 use self::motion::{resumes, BrakeLamps, CalmFigure, Island, RevCue, RevFront, SpeedFront, TopSpeed};
 use crate::clusters::liquid_glass::studio_glass;
@@ -105,7 +105,8 @@ struct Faces {
     gear: FontId,
     speed: FontId,
     figure: FontId,
-    /// The values in the lit feet of the dials, and the G figure.
+    /// The heavier one: the values in the lit feet of the dials, the G figure, and the speed of
+    /// the compact layout.
     value: FontId,
     label: FontId,
     wide: FontId,
@@ -140,7 +141,6 @@ fn driven_wheels(kind: i32) -> Option<&'static str> {
 /// The CarPlay Island cluster.
 #[derive(Debug, Clone)]
 pub struct CarplayIsland {
-    geom: &'static Geom,
     faces: Faces,
     plates: Plates,
     palette: Palette,
@@ -182,20 +182,11 @@ pub struct CarplayIsland {
 }
 
 impl CarplayIsland {
-    /// The full layout, for the cockpit view.
+    /// The dash with the pictures of both its layouts: [`Layout::compact`] picks the one it draws,
+    /// from one frame to the next.
     #[must_use]
     pub fn new(setup: &mut Setup<'_>) -> Self {
-        Self::build(setup, &COCKPIT, Size::Full)
-    }
-
-    /// The compact layout, for a car's own instrument opening: 1200 × 540 px round the anchor.
-    #[must_use]
-    pub fn compact(setup: &mut Setup<'_>) -> Self {
-        Self::build(setup, &COMPACT, Size::Compact)
-    }
-
-    fn build(setup: &mut Setup<'_>, geom: &'static Geom, size: Size) -> Self {
-        let plates = Plates::load(setup, size);
+        let plates = Plates::load(setup);
         let t = setup.tokens;
         let palette = Palette::family(t, FAMILY);
         let display = setup.fonts.role(FontRole::Display);
@@ -203,7 +194,7 @@ impl CarplayIsland {
         let face = |weight: u16| own(weight).unwrap_or(display);
         let faces = Faces {
             gear: face(700),
-            speed: face(if size == Size::Compact { 700 } else { 600 }),
+            speed: face(600),
             figure: face(600),
             value: face(700),
             label: face(600),
@@ -214,7 +205,6 @@ impl CarplayIsland {
         let mut show = Tween::new(t.durations.materialize);
         show.restart();
         Self {
-            geom,
             faces,
             plates,
             palette,
@@ -379,14 +369,14 @@ impl Cluster for CarplayIsland {
         self.light_the_glass(input, if resume { LONG_STEP } else { dt });
     }
 
-    fn draw(&self, p: &mut Painter<'_>, _layout: &Layout) {
+    fn draw(&self, p: &mut Painter<'_>, layout: &Layout) {
         p.scoped(|p| {
             if self.view == View::Hood {
                 p.translate(vec2(0.0, -20.0));
                 p.scale(HOOD_SCALE);
                 p.translate(vec2(0.0, 40.0));
             }
-            self.draw_dash(p);
+            self.draw_dash(p, layout);
         });
     }
 
@@ -402,8 +392,7 @@ impl Cluster for CarplayIsland {
             || self.light_moving
     }
 
-    /// One layout serves every view and nothing is loaded for one of them, so a change of camera
-    /// keeps the top speed.
+    /// Every view draws from the same pictures, so a change of camera keeps the top speed.
     fn keeps_over_view_change(&self) -> bool {
         true
     }

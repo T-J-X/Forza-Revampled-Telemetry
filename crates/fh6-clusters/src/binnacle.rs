@@ -195,6 +195,9 @@ pub fn row(theme: ClusterTheme, cfg: &AppConfig) -> Option<Row> {
                 smooth: 0.0,
             },
         ),
+        ClusterTheme::CarplayIsland => {
+            pane(rect(-717.0, -312.0, 717.0, 241.0), 0.72).or_compact(pane(rect(-583.0, -267.0, 583.0, 269.0), 0.43))
+        }
         ClusterTheme::Gt7CockpitPro => pane(rect(-654.0, -303.0, 659.0, 194.0), 0.98),
         ClusterTheme::LiquidGlass => pane(rect(-696.0, -364.0, 697.0, 226.0), OWN_SIZE),
         ClusterTheme::PorscheAnalog => {
@@ -521,10 +524,12 @@ mod tests {
     #[test]
     fn who_goes_in_where_is_what_the_spec_says() {
         // The table of docs/design/SCRIM_FIT.md, 2c, in its order: Alpine, Subaru, Skyline, 992, GT-R.
-        const SPEC: [(ClusterTheme, [bool; 5]); 10] = [
+        // It is about the full layouts; where one stays out, a compact one goes in if there is one.
+        const SPEC: [(ClusterTheme, [bool; 5]); 11] = [
             (ClusterTheme::AmgMbuxSuperscreen, [true, true, true, true, false]),
             (ClusterTheme::AmgMbuxSupersport, [true, false, true, false, false]),
             (ClusterTheme::BoschDdu, [true; 5]),
+            (ClusterTheme::CarplayIsland, [true, true, true, false, false]),
             (ClusterTheme::Gt7CockpitPro, [false; 5]),
             (ClusterTheme::LiquidGlass, [false; 5]),
             (ClusterTheme::PorscheAnalog, [false; 5]),
@@ -539,12 +544,18 @@ mod tests {
                 let (name, cfg) = (MEASURED_CARS[car].0, calibrated(car));
                 let own = Layout::from_config(&cfg, &Tokens::default(), View::Cockpit, (3840, 2160));
                 let mut any_size = row(theme, &cfg).expect("a row");
-                let fits = place_row(&any_size, &cfg, own).layout != own;
+                let at = place_row(&any_size, &cfg, own).layout;
+                let fits = at != own && !at.compact;
                 any_size.face.least_scale = 0.0;
                 let size = place_row(&any_size, &cfg, own).layout.scale;
-                println!("{theme} in {name}: {size:.3} {}", if fits { "in" } else { "-" });
-                if fits != spec {
-                    wrong.push(format!("{theme} in {name}: {size:.3}"));
+                let stands = match (fits, at.compact) {
+                    (true, _) => String::from("in"),
+                    (false, true) => format!("-, its compact layout at {:.3}", at.scale),
+                    (false, false) => String::from("-"),
+                };
+                println!("{theme} in {name}: {size:.3} {stands}");
+                if fits != spec || (!fits && any_size.compact.is_some() && !at.compact) {
+                    wrong.push(format!("{theme} in {name}: {size:.3} {stands}"));
                 }
             }
         }
