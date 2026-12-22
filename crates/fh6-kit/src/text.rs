@@ -865,7 +865,14 @@ impl Fonts {
     /// once: it is there after an [`Fonts::arrive`]. Where no thread can start (`wasm32`), they
     /// are rasterised as before.
     pub fn rasterise_in_background(&mut self) {
-        self.frame += 0;
+        if self.background.is_none() {
+            let threads = std::thread::available_parallelism().map_or(1, |n| n.get() / 2);
+            let workers = Workers::start("fh6-glyphs", threads.clamp(1, GLYPH_THREADS), make_glyphs);
+            self.background = workers.map(|workers| Background {
+                workers,
+                coming: HashSet::new(),
+            });
+        }
     }
 
     /// Whether threads rasterise the glyphs ([`Fonts::rasterise_in_background`]).
@@ -933,7 +940,35 @@ impl Fonts {
     ///
     /// Never call it between recording a frame and rendering it.
     pub(crate) fn make_room(&mut self) {
-        self.forget_glyphs();
+        let mut order: Vec<usize> = (0..self.faces.len()).collect();
+        // The embedded face first: it stands in for the letters the others lack.
+        order.sort_by_key(|&i| (i != 0, std::cmp::Reverse(self.faces[i].drawn.get())));
+        let full = std::mem::replace(&mut self.atlas, Atlas::new());
+        // A new generation makes the renderer start a new texture and upload all of it.
+        self.atlas.generation = full.generation.wrapping_add(1);
+        for i in order {
+            let Some(face) = self.faces.get_mut(i) else { continue };
+            let mut glyphs: Vec<(char, Glyph)> = face.glyphs.drain().collect();
+            if i != 0 && (face.drawn.get() == 0 || self.atlas.shelf_y >= ATLAS_MAX_HEIGHT / 2) {
+                face.preloaded = false;
+                continue;
+            }
+            // A letter that found no room is asked for again.
+            glyphs.retain(|(_, g)| !g.is_blank());
+            face.preloaded &= !face.short;
+            face.short = false;
+            glyphs.sort_unstable_by_key(|&(ch, g)| (g.texels[1], g.texels[0], ch));
+            for (ch, mut glyph) in glyphs {
+                if glyph.visible {
+                    let Some(texels) = self.atlas.take(&full, glyph.texels) else {
+                        face.short = true;
+                        continue;
+                    };
+                    glyph.texels = texels;
+                }
+                face.glyphs.insert(ch, glyph);
+            }
+        }
     }
 
     /// Empties the glyph atlas, so that what is drawn next depends on nothing drawn before it: every

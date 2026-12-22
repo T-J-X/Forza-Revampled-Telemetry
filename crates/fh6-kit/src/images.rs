@@ -333,7 +333,23 @@ impl Images {
     ///
     /// Where no thread can start (`wasm32`), files load as before.
     pub fn load_in_background(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
-        let _ = (device, queue);
+        if self.background.is_some() {
+            return;
+        }
+        let threads = std::thread::available_parallelism().map_or(1, |n| n.get() / 4);
+        let Some(workers) = Workers::start("fh6-pictures", threads.clamp(1, PICTURE_THREADS), read_picture) else {
+            tracing::warn!("no picture thread started: a dash holds the frame while its files load");
+            return;
+        };
+        let clear = MipChain::from_premultiplied(1, 1, vec![0; 4], u32::MAX);
+        let texture = whole_texture(device, queue, &clear, "clear");
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        self.background = Some(Background {
+            workers,
+            coming: Vec::new(),
+            awaited: Vec::new(),
+            clear: self.make_bind_group(device, &view),
+        });
     }
 
     /// The pictures handed out since the last call that are not in yet: what the dash built in

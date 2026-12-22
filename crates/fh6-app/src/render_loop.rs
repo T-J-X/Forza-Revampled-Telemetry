@@ -538,10 +538,20 @@ fn turn_to(
     build: impl FnOnce() -> Option<Active>,
 ) -> bool {
     if live.as_mut().is_some_and(|dash| dash.move_to(theme, view)) {
+        *coming = None;
         return false;
     }
-    *coming = None;
-    *live = build();
+    if !coming.as_mut().is_some_and(|dash| dash.move_to(theme, view)) {
+        *coming = build();
+    }
+    if live.is_some() && !coming.as_ref().is_some_and(|dash| dash.complete) {
+        return false;
+    }
+    let Some(dash) = coming.take() else { return false };
+    *live = Some(Active {
+        born: Instant::now(),
+        ..dash
+    });
     true
 }
 
