@@ -14,6 +14,8 @@
 - Readout logic now follows one peak for the pointer and all three shift blocks. Pressure latches on a positive reading and only replaces torque with the pedal shut. The display in this checkpoint is still the old layout while the hardware is in review. Recheck the final appearance on the new plates.
 - Board #152 permits the McLaren name in both lists in common/face_light.rs. Board #153 asks for a cased row in binnacle.rs in the same commit as the first verified goldens. Measure the lit bounds and prove 0.74 before adding it.
 
+- The sweep at 29d2a2cb missed the top by a frame in the 60 Hz reversal test. The new readout blends the observed interval and the kit estimate when they agree. Test both the raw reversal and the 40 ms filtered signal against 120 rpm at 60, 120 and 144 Hz. See masters/v42/sweep-40ms.png for the model.
+
 ## Next action
 
 Render and check the black Alcantara with the 1024 base in masters/v42. Use the verified tile and cut the cockpit ring, spear, Track brow and slim cowl from the approved shapes.

@@ -57,6 +57,7 @@ impl Stage {
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Readout {
     needle: Spring,
+    previous_target: f32,
     car: Option<i32>,
     gear: Gear,
     racing: bool,
@@ -78,6 +79,7 @@ impl Readout {
     pub fn new(spec: SpringSpec) -> Self {
         Self {
             needle: Spring::new(spec, 0.),
+            previous_target: 0.,
             car: None,
             gear: Gear::default(),
             racing: false,
@@ -103,6 +105,7 @@ impl Readout {
     fn update_pointer(&mut self, s: &Signals, raw: f32, dt: f32, reset: bool) {
         let held = s.limiter_held || s.on_limiter;
         let target = if held { finite(s.light_rpm()).max(raw) } else { raw };
+        let last = core::mem::replace(&mut self.previous_target, target);
         // Do not spend a frame tracking through an upshift or through the cue.
         // An actual lift releases the kit peak, even before a gear change.
         if reset || held || self.stage.white_gear || !s.race_on || dt <= 0. || dt > 0.1 {
@@ -110,7 +113,19 @@ impl Readout {
             return;
         }
         let before = self.needle.value();
-        let projected = self.needle.update_tracking(target, s.rpm_rate, dt);
+        // The kit smooths rpm_rate over 40 ms. Blend that estimate with
+        // this interval only while they agree. At a reversal rely on the
+        // actual interval. Never predict through a pause or a falling tip.
+        let step = (target - last) / dt;
+        let filtered = finite(s.rpm_rate);
+        let rate = if step * (target - before) <= 0. {
+            0.
+        } else if step * filtered > 0. {
+            0.5 * (step + filtered.clamp(step.min(0.), step.max(0.)))
+        } else {
+            step
+        };
+        let projected = self.needle.update_tracking(target, rate, dt);
         let within = projected.clamp(before.min(target), before.max(target));
         if projected != within || (target - within).abs() < 0.5 {
             self.needle
@@ -259,12 +274,14 @@ mod tests {
     fn limiter_bounce_is_one_steady_instrument_in_both_phases_of_the_lamp() {
         for hz in [60., 120., 144.] {
             let mut r = reader();
-            let mut tm = FH6TelemetryData::default();
+            let mut tm = FH6TelemetryData {
+                power_watts: 700. * W_PER_HP,
+                boost_psi: 1.1 / PSI_TO_BAR,
+                ..FH6TelemetryData::default()
+            };
             let mut s = car(8650.);
             s.limiter_held = true;
             s.limiter_peak_rpm = 8665.;
-            tm.power_watts = 700. * W_PER_HP;
-            tm.boost_psi = 1.1 / PSI_TO_BAR;
             r.update(&s, &tm, 1. / hz);
             for i in 0..hz as usize {
                 s.on_limiter = i % 2 == 0;
@@ -304,10 +321,50 @@ mod tests {
                 let before = r.rpm();
                 r.update(&s, &tm, 1. / hz);
                 assert!((before.min(s.rpm)..=before.max(s.rpm)).contains(&r.rpm()));
-                assert!((r.rpm() - s.rpm).abs() < 230.);
+                let lag = (r.rpm() - s.rpm).abs();
+                assert!(lag < 120., "{hz} Hz, frame {i}, {lag} rpm behind");
             }
             r.update(&car(8439.), &tm, 1. / hz);
             assert_eq!(r.rpm(), 8439.);
+        }
+    }
+
+    #[test]
+    fn a_smoothed_signal_does_not_hide_the_start_of_the_return_sweep() {
+        for hz in [60., 120., 144.] {
+            let mut r = reader();
+            let mut smoothed = fh6_kit::Smoothed::new(0., 0.04);
+            let tm = FH6TelemetryData::default();
+            let mut previous = 1100.;
+            for i in 0..=hz as usize {
+                let t = i as f32 / hz;
+                let mut s = car(8100. - (t - 0.5).abs() * 14000.);
+                s.rpm_rate = smoothed.update((s.rpm - previous) * hz, 1. / hz);
+                previous = s.rpm;
+                let before = r.rpm();
+                r.update(&s, &tm, 1. / hz);
+                let lag = (r.rpm() - s.rpm).abs();
+                assert!(lag < 120., "{hz} Hz, frame {i}, {lag} rpm behind");
+                assert!((before.min(s.rpm)..=before.max(s.rpm)).contains(&r.rpm()));
+            }
+        }
+    }
+
+    #[test]
+    fn an_early_reversal_cannot_cancel_the_last_frame_of_a_rise_or_fall() {
+        let tm = FH6TelemetryData::default();
+        for hz in [60., 120., 144.] {
+            for sign in [-1., 1.] {
+                let mut zero = reader();
+                zero.update(&car(6000.), &tm, 1. / hz);
+                let mut s = car(6000. + sign * 14000. / hz);
+                let mut reverse = zero;
+                zero.update(&s, &tm, 1. / hz);
+                s.rpm_rate = -sign * 14000.;
+                reverse.update(&s, &tm, 1. / hz);
+                assert_eq!(reverse.rpm(), zero.rpm());
+                assert!((reverse.rpm() - 6000.) * sign > 0.);
+            }
         }
     }
 
