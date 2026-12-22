@@ -222,6 +222,8 @@ Everything else on the dials is measured off the photos. These are the places wh
 | Trip page with consumption and range | Distance, driving time, average speed, peak power | Only figures the game sends or that follow from them |
 | P R N D and S or M | P R N D | The game sends no gearbox mode |
 
+The two lines the car does not have, the limiter block and the warm bar, follow TJX's golden rule of 2026-12-09: "if built in like mbux we use that but better." The red zone stays the car's own device, and both cues sit on the dial it belongs to.
+
 ## 10. Sources
 
 Mercedes material: [MY24 AMG C Sedan supplement](https://Mbusa.Com/content/dam/mb-nafta/us/owners/manuals/2024/2024-owners-manuals/MY24_AMG%20C%20Sedan%20Owners%20Manual.pdf); [MY24 AMG CLE Coupe supplement](https://mbusa.com/content/dam/mb-nafta/us/owners/manuals/2024/2024-owners-manuals/MY24_AMG%20CLE%20Coupe%20Owners%20Manual.pdf); [W206 C-Class release (Brand Spur)](https://brandspurng.com/2021/02/24/the-new-mercedes-benz-c-class-saloon-and-estate-this-is-how-inspiring-the-comfort-zone-can-be/); [MBUSA S-Class release](https://media.mbusa.com/releases/the-new-mercedes-benz-s-class-2021); [AMG GT Coupé press kit, Aug 2023](https://media.mercedes-benz.ch/download/9595ea6c-ddc6-465b-aaac-1d1fc4e7fc57/20230819-en-pi-mercedes-amg-gt-coupeacute.pdf) (GT 63: 430 kW, 800 N·m; "integrated into a three-dimensional visor"); [Mercedes online manual, red mark](https://moba.i.mercedes-benz.com/baix/cars/118.3_mbux-high_2021_b/en_GB/page/ID_87d5596c493762d8354ae365689e58e4-eb9741d4571e5e22354ae365157ca12b-en-GB.html).

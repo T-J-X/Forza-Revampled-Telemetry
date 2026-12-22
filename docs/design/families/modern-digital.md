@@ -26,6 +26,7 @@ Gear and speed `display`; labels `text` caps. `primary` = wing fill (fading from
 ## Motion and signature moments
 - **Signature, "Apex lock":** both wings fill from their outer ends and **fuse at the apex exactly at the car's shift rpm**; an axis-lock blade (3 px, white) lights above the apex at fusion. Two comet heads converge outside-in, mirroring the diamonds.
 - **Limiter:** only the diamonds strobe; the fused arch holds the shift colour steadily at 85%.
+- **`AmgMbuxClassic` keeps the car's own device instead:** the red zone on the rev counter's scale. It brightens in three steps and turns into one hot block at the shift point, with a warm bar under the gear, both steady. On the limiter they step back, and one small block just past it strobes (the dash's `RESEARCH.md`, section 9).
 - **Gear change:** token motion plus a light sweep across the pod rim.
 
 ## Views

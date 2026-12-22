@@ -2,6 +2,18 @@
 
 Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#briefs) (catalog row 61) by the code re-cut of 2026-11-28. The catalog stays the source of truth: where this copy and the catalog differ, the catalog wins, and the thread's web search comes first ([Rules for every dash](../../../../../program/phases/07-cluster-factory/CATALOG.md#rules-for-every-dash)).
 
+## As built (board v3.5, 2026-12-22)
+
+The brief below is where this dash started. The approved board replaced its starting layout with what the photos of the car show and with what must read first at a glance. Every departure has its reason in [RESEARCH.md](RESEARCH.md), "Deliberate changes" and section 9. What changed against the brief:
+
+- The gear stands in the middle of the rev counter and the speed in the middle of the speedometer. Nothing stands between the crowns of the dials.
+- There is no upshift bar. The rev counter's own red zone carries the revs: three steps, one hot block at the shift point with a warm bar under the gear, and a small block just past the limiter that flashes.
+- The centre page is the Trip page, or the Classic menu until the car first moves.
+- The small gauges hold fuel and tyre temperature, both decoded from the packet, not boost and throttle.
+- The type is Saira (numerals), Saira Condensed (gear, labels) and Saira Semi Condensed (units, trip figures).
+
+## The brief
+
 - **Category:** Supercar · **Target:** `recreation` · **Kind:** new · **View:** cockpit
 - **Family:** Modern Digital 2027 (Design Council 3B), spec [docs/design/families/modern-digital.md](../../../../../docs/design/families/modern-digital.md), hero frames [docs/design/heroes/modern-digital/](../../../../../docs/design/heroes/modern-digital/)
 
