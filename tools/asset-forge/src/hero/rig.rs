@@ -37,6 +37,12 @@ pub struct Light {
     pub color: [f32; 3],
     /// Rotate the softbox's long side to face the target tangentially (strips).
     pub strip: bool,
+    /// Light linking (Blender's receiver collection), by material name: when set, the light lights
+    /// only the objects that carry one of these materials ([`Light::only`]).
+    pub only: &'static [&'static str],
+    /// Light linking: the light lights every object except those that carry one of these
+    /// materials ([`Light::skip`]). Empty lists light everything, as before.
+    pub skip: &'static [&'static str],
 }
 
 impl Light {
@@ -52,6 +58,8 @@ impl Light {
             power,
             color: [1.0, 1.0, 1.0],
             strip: false,
+            only: &[],
+            skip: &[],
         }
     }
 
@@ -67,6 +75,8 @@ impl Light {
             power,
             color: [1.0, 1.0, 1.0],
             strip: true,
+            only: &[],
+            skip: &[],
         }
     }
 
@@ -74,6 +84,21 @@ impl Light {
     #[must_use]
     pub fn tint(mut self, rgb: [f32; 3]) -> Self {
         self.color = rgb;
+        self
+    }
+
+    /// Lights only the objects carrying one of `mats` (by material name): a card one part
+    /// mirrors without changing how anything else is lit.
+    #[must_use]
+    pub fn only(mut self, mats: &'static [&'static str]) -> Self {
+        self.only = mats;
+        self
+    }
+
+    /// Lights everything except the objects carrying one of `mats` (by material name).
+    #[must_use]
+    pub fn skip(mut self, mats: &'static [&'static str]) -> Self {
+        self.skip = mats;
         self
     }
 
@@ -94,6 +119,7 @@ impl Light {
             "target": [target[0] * PX, -target[1] * PX, z * PX],
             "size": [self.size[0] * PX, self.size[1] * PX],
             "energy": energy, "color": self.color, "strip": self.strip,
+            "only": self.only, "skip": self.skip,
         })
     }
 }

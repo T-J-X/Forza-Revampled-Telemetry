@@ -15,17 +15,18 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 ## 2026-12-16 (gate round 2 NO at 1023ebf6, and Lead · Design's R3 ruling; GO from orch-hypercar 08:20)
 
 - Gate report: `D:\FH6\dashes\pagani_horologerie\review\r1_regate_1023ebf6\GATE-R1-R12-round2.md`; ruling: `D:\FH6\dashes\pagani_horologerie\review\r1_gate_182a5b4d\LEAD-DESIGN-R3-RULING.md`.
-- (1) blend(): the rest key covers once with full alpha and the swing keys add colour only, so the hub and bridge stay opaque in every key. Done: yes (code); renders pending.
+- (1) blend(): the rest key covers once with full alpha and the swing keys add colour only, so the hub and bridge stay opaque in every key. Done: yes (code; v6.1 review renders at 241bf232 show no see-through hub).
 - (2) Needle freeze after the upshift: the spring is re-seated when it leaves the span between the shown value and the data. Done: yes (unit test `after_the_upshift_drop_the_needle_follows_the_climb_on_the_next_frame`).
-- (3) Needles fade before the figures; print brighter than the needle: a lit cream-white core on each needle (board v3.5). Done: yes (code); the blur-gate measurement is pending the renders.
+- (3) Needles fade before the figures; print brighter than the needle: a lit cream-white core on each needle (board v3.5). Measured on the v6.1 renders: the needle is brighter than the print (0.45 against 0.32 at the blur gate), but at the squint the needles only tied the screen figures over the silver centre (02: 3.4 against 3.2; 04: 2.9-3.0 against 3.05). So board v3.6 adds a soft needle shadow on the dial (lume outline +3 px, sigma 4, black 0.8, no offset), and the code draws it with `Painter::shadow` under the blade. Done: board yes, code yes; the squint re-measure is pending the v6.2 renders.
 - (4) Build-up arc in the board's cream (`Hue::Ink` = #E8DEC8). Done: yes.
 - (5) Plaque glyph boxes at 1080p: the plaque is not drawn under 6 px cap. Done: yes (code); goldens pending.
 - (6) Drum glyphs under the lip: an opaque bed under the lip band, clipped to the window. Done: yes (code).
 - (7) Parked GPU: no tool times a dimmed frame; the handover labels the proxy and marks the dimmed p50/p99 NOT ASSESSED with the gap. Done: no (pending the handover).
-- (8) Fresh blind read with build-up, shift and limiter frames: pending the renders. Done: no.
+- (8) Fresh blind read (seed 2216: 8 drawn frames + seq 23-26 + h1 + h2, shuffled, one `cold-reviewer` run on the v6.1 renders): gear right on all 14; both limiter frames read as limiter (RL12 fixed); zone wrong on seq 23 and 53 (83% and 80.3%, at the 80% line); speed from the needle to 0-7 mph. Done: yes (`D:\FH6\dashes\pagani_horologerie\review\blind_2216\RESULT.md`).
 - (9) Docs: family spec RL13 (c), geom zone table, faces, RESEARCH departures. Done: yes; HANDOVER lines pending.
 - (10) Recipe on this branch (`cdf3c1f0`'s `pagani_horologerie.rs` and the IOR line in `bpy.rs`); the thread owns it now. Done: yes.
 - R3 ruling: board v3.5 (Penpot page 07, rows y 26200 and 28600; P1 posted), then plate v6 in the recipe (satin-black spun ring, polished silver dome centre, hub radius 36, plaque at 62 px, fluted crescent with the new hero `flute` pattern, LIFTER lobe) and the lit rim and LIFTER engraving in code. Done: board yes; plate v6 render, Asset check, Lead · Design stage 4: no.
+- Closing line 32 (orch-hypercar 14:22: a bespoke ComfyUI asset cannot be a reported no): plate v6.2 adds an SDXL milling macro (`MILLING`, seed 34216, seamless 4096 px master, made neutral) under the crescent's procedural flutes: it varies the flutes' depth (±20 % per deviation) and the roughness like tool chatter. The 3.54 px flutes stay procedural (SDXL cannot hold an exact pitch). Done: recipe yes; render, Asset check and stage 4: no.
 - Then: goldens, workspace gate, HANDOVER, R1-READY for gate round 3.
 
 ## 2026-12-16 (R1 gate fixes, after NOT READY at 182a5b4d)

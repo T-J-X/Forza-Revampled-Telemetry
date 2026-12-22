@@ -13,8 +13,8 @@ use crate::common::label::{logo_zone, LogoVariant};
 use core::fmt::Write as _;
 use fh6_kit::math::smoothstep;
 use fh6_kit::{
-    vec2, Align, BlendMode, Cap, Color, FontId, Glow, Gradient, ImagePaint, Painter, Palette, Rect, Shape, SpeedUnit,
-    StackStr, Stroke, TextStyle, VAlign, Vec2,
+    vec2, Align, BlendMode, Cap, Color, FontId, Glow, Gradient, ImagePaint, Painter, Palette, Rect, Shadow, Shape,
+    SpeedUnit, StackStr, Stroke, TextStyle, VAlign, Vec2,
 };
 
 /// The screen's readout colours (the Utopia's cyan and yellow, board v3.1 `C.cyan`, `C.yel`;
@@ -66,6 +66,13 @@ const LUME: u32 = 0x00F6_F0E2;
 const LUME_LEN: f32 = 144.5;
 const LUME_ROOT_W: f32 = 7.2;
 const LUME_TIP_W: f32 = 3.2;
+/// The needle's soft shadow on the dial (board v3.6, gate round 2 item 3: at the squint the needles
+/// only tied the screen figures over the silver centre). The lume needle's outline grown by
+/// `NEEDLE_SHADOW_SPREAD` px and blurred at `NEEDLE_SHADOW_SIGMA`, black at `NEEDLE_SHADOW_ALPHA`,
+/// with no offset: the softbox is overhead. Drawn under the blade.
+const NEEDLE_SHADOW_SIGMA: f32 = 4.0;
+const NEEDLE_SHADOW_SPREAD: f32 = 3.0;
+const NEEDLE_SHADOW_ALPHA: f32 = 0.8;
 /// The lit outer rim (Lead · Design R3): a 3 px light ring at the dial's edge, white at the top to
 /// lavender at the bottom, at 0.19 (under the 0.20 static cap; the dash has no lit night state).
 const LIT_RIM_R: f32 = 171.0;
@@ -350,15 +357,22 @@ impl PaganiHorologerie {
     /// line and hub.
     fn draw_needle(&self, p: &mut Painter<'_>, pal: &Palette, frame: Rect, hub: Rect, angle: f32, w: &[f32; KEYS]) {
         let turn = angle + core::f32::consts::FRAC_PI_2;
-        let blade = blend_turned(p, &self.sprites.needle, frame, w, turn);
         let c = frame.center();
+        let lume = Shape::needle(c, angle, LUME_LEN, 0.0, LUME_ROOT_W, LUME_TIP_W);
+        p.shadow(
+            &lume,
+            Shadow {
+                offset: Vec2::ZERO,
+                sigma: NEEDLE_SHADOW_SIGMA,
+                spread: NEEDLE_SHADOW_SPREAD,
+                color: Color::rgb_u32(0).fade(NEEDLE_SHADOW_ALPHA),
+            },
+        );
+        let blade = blend_turned(p, &self.sprites.needle, frame, w, turn);
         if !blade {
             p.fill(&Shape::line(c, polar(c, R * 0.92, angle), 3.0), pal.roles.ink);
         }
-        p.fill(
-            &Shape::needle(c, angle, LUME_LEN, 0.0, LUME_ROOT_W, LUME_TIP_W),
-            Color::rgb_u32(LUME),
-        );
+        p.fill(&lume, Color::rgb_u32(LUME));
         // The hub stays put under the key light while the blade turns beneath it.
         if !blend(p, &self.sprites.hub, hub, w) && !blade {
             p.fill(&Shape::circle(frame.center(), 9.0), hw(pal, 0.5));
