@@ -74,11 +74,18 @@ pub fn seam_mask(w: usize, h: usize, band: f32, wrap: Wrap) -> Img {
     })
 }
 
+/// The repainted part put into the picture: `painted`, with the picture's own grain and tone,
+/// where `mask` is white, and nothing but `base` where it is black.
+#[must_use]
+pub fn join(base: &Img, painted: &Img, mask: &Img, wrap: Wrap) -> Img {
+    let grained = match_grain(base, painted, mask, wrap);
+    keep_outside(base, &match_tone(base, &grained, mask, wrap), mask)
+}
+
 /// `painted` where `mask` is white, `base` where it is black. SDXL's trip through the latent
 /// space changes every pixel, not only those under its mask, so without this the borders that
 /// [`roll`] joined come apart again.
-#[must_use]
-pub fn keep_outside(base: &Img, painted: &Img, mask: &Img) -> Img {
+fn keep_outside(base: &Img, painted: &Img, mask: &Img) -> Img {
     Img::from_fn(base.w, base.h, base.c, |x, y| {
         let k = mask.get(x, y, 0);
         let mut px = [0.0_f32; 4];
@@ -89,34 +96,133 @@ pub fn keep_outside(base: &Img, painted: &Img, mask: &Img) -> Img {
     })
 }
 
+/// One channel of a picture, row by row.
+fn plane(i: &Img, ch: usize) -> Vec<f32> {
+    (0..i.w * i.h).map(|k| i.get(k % i.w, k / i.w, ch)).collect()
+}
+
+/// [`img::box_blur_wrap`], but a panorama's top and bottom rows are not neighbours: each goes on
+/// outwards as it is.
+fn blur(src: &[f32], (w, h): (usize, usize), r: usize, wrap: Wrap) -> Vec<f32> {
+    let more = r - wrap.down(r);
+    let mut tall = Vec::with_capacity(w * (h + 2 * more));
+    for y in 0..h + 2 * more {
+        let y = y.saturating_sub(more).min(h - 1);
+        tall.extend_from_slice(&src[y * w..(y + 1) * w]);
+    }
+    img::box_blur_wrap(&tall, w, h + 2 * more, r)[more * w..(more + h) * w].to_vec()
+}
+
 /// `painted` with the fine detail that the trip through SDXL took from it, or it gave too much of.
 /// Where `mask` is black, `base` and `painted` are one picture before and after that trip, so the
 /// ratio of their detail there is what the repainted part lost too. On a fine, even grain that
-/// part showed as a soft cross (`bugatti_tourbillon_sub_grain`: a quarter of its detail gone).
-#[must_use]
-pub fn match_grain(base: &Img, painted: &Img, mask: &Img) -> Img {
-    let (w, h) = (base.w, base.h);
-    let plane = |i: &Img, ch: usize| -> Vec<f32> { (0..w * h).map(|k| i.get(k % w, k / w, ch)).collect() };
-    let outside: Vec<usize> = (0..w * h).filter(|k| mask.get(k % w, k / w, 0) < 0.01).collect();
+/// part showed as a smooth cross (`bugatti_tourbillon_sub_grain`: a quarter of its detail gone).
+fn match_grain(base: &Img, painted: &Img, mask: &Img, wrap: Wrap) -> Img {
+    let size = (base.w, base.h);
+    let outside: Vec<usize> = plane(mask, 0)
+        .iter()
+        .enumerate()
+        .filter_map(|(k, v)| (*v < 0.01).then_some(k))
+        .collect();
     let mut out = painted.clone();
     for ch in 0..painted.c {
         let (mut b, mut p) = (plane(base, ch), plane(painted, ch));
         // Three sizes of detail, each what a wider blur takes away.
         for r in [1, 2, 4] {
-            let (b_low, p_low) = (img::box_blur_wrap(&b, w, h, r), img::box_blur_wrap(&p, w, h, r));
+            let (b_low, p_low) = (blur(&b, size, r, wrap), blur(&p, size, r, wrap));
             let energy =
                 |v: &[f32], low: &[f32]| -> f64 { outside.iter().map(|&k| f64::from(v[k] - low[k]).powi(2)).sum() };
             let (want, have) = (energy(&b, &b_low), energy(&p, &p_low));
             if want > 0.0 && have > 0.0 {
                 let more = (want / have).sqrt().clamp(0.5, 2.0) as f32 - 1.0;
                 for (k, (v, low)) in p.iter().zip(&p_low).enumerate() {
-                    out.set(k % w, k / w, ch, out.get(k % w, k / w, ch) + more * (v - low));
+                    let (x, y) = (k % size.0, k / size.0);
+                    out.set(x, y, ch, out.get(x, y, ch) + more * (v - low));
                 }
             }
             (b, p) = (b_low, p_low);
         }
     }
     out
+}
+
+/// Cells across the small pictures that [`match_tone`] compares: 8 px each at 1024 px.
+const TONE_CELLS: usize = 128;
+
+/// `painted` with its tone under `mask` held to the ups and downs that the picture has elsewhere.
+/// SDXL paints the cross a little lighter or darker than what it joins, and on an even material
+/// that shows as straight edges (`alcantara_black`: three times its own changes). Clouds keep
+/// what was painted: their own changes are as large.
+fn match_tone(base: &Img, painted: &Img, mask: &Img, wrap: Wrap) -> Img {
+    let cell = base.w.max(base.h).div_ceil(TONE_CELLS);
+    let size = (base.w.div_ceil(cell), base.h.div_ceil(cell));
+    let round = wrap == Wrap::Tile;
+    let small = |i: &Img| i.resize(size.0, size.1, round);
+    let (b, p, m) = (small(base), small(painted), plane(&small(mask), 0));
+    let under: Vec<bool> = m.iter().map(|k| *k > 0.0).collect();
+    // The same cross a quarter of the picture away, where nothing was repainted.
+    let away = window(
+        &b,
+        (size.0 / 4) as isize,
+        wrap.down(size.1 / 4) as isize,
+        size.0,
+        size.1,
+    );
+    let mut fix = Img::new(size.0, size.1, painted.c);
+    for ch in 0..painted.c {
+        let tone = |i: &Img| blur(&plane(i, ch), size, 2, wrap);
+        // How far the tone under the mask is from the one that the picture round it leads to.
+        let off = |i: &Img, round_it: &Img| -> Vec<f32> {
+            let led = bridge(&tone(round_it), &under, size, wrap);
+            tone(i).iter().zip(led).map(|(t, l)| t - l).collect()
+        };
+        let energy = |v: &[f32]| -> f64 {
+            let full = v.iter().zip(&m).filter(|(_, k)| **k > 0.99);
+            full.map(|(v, _)| f64::from(*v).powi(2)).sum()
+        };
+        let new = off(&p, &b);
+        let (has, may) = (energy(&new), energy(&off(&away, &away)));
+        if has > may {
+            let less = (may / has).sqrt() as f32 - 1.0;
+            for (k, v) in new.iter().enumerate().filter(|(k, _)| under[*k]) {
+                fix.set(k % size.0, k / size.0, ch, less * v);
+            }
+        }
+    }
+    let fix = fix.resize(painted.w, painted.h, round);
+    let mut out = painted.clone();
+    for (v, f) in out.data.iter_mut().zip(&fix.data) {
+        *v += f;
+    }
+    out
+}
+
+/// `low` with the part `under` the mask replaced by the smooth surface that joins what is round it
+/// (Laplace's equation, by over-relaxation).
+fn bridge(low: &[f32], under: &[bool], (w, h): (usize, usize), wrap: Wrap) -> Vec<f32> {
+    let (sum, n) = low
+        .iter()
+        .zip(under)
+        .filter(|(_, u)| !**u)
+        .fold((0.0_f32, 0.0_f32), |(s, n), (v, _)| (s + v, n + 1.0));
+    let mut f = low.to_vec();
+    let cells: Vec<usize> = (0..w * h).filter(|k| under[*k]).collect();
+    for &k in &cells {
+        f[k] = sum / n.max(1.0);
+    }
+    for _ in 0..60 {
+        for &k in &cells {
+            let (x, y) = (k % w, k / w);
+            // A panorama ends at its top and bottom rows.
+            let (above, below) = match wrap {
+                Wrap::Tile => ((y + h - 1) % h, (y + 1) % h),
+                Wrap::Panorama => (y.saturating_sub(1), (y + 1).min(h - 1)),
+            };
+            let round = f[above * w + x] + f[below * w + x] + f[y * w + (x + w - 1) % w] + f[y * w + (x + 1) % w];
+            f[k] += 1.7 * (0.25 * round - f[k]);
+        }
+    }
+    f
 }
 
 /// The texture laid 2x2 (a panorama 2x1) at up to 1024 px a copy: the sheet that shows a wrap or
@@ -363,30 +469,91 @@ mod tests {
         );
     }
 
+    /// `v` for every pixel, in grey.
+    fn grey(n: usize, mut v: impl FnMut(usize, usize) -> f32) -> Img {
+        Img::from_fn(n, n, 3, |x, y| {
+            let v = v(x, y);
+            [v, v, v, 1.0]
+        })
+    }
+
+    /// The trip through SDXL as half a blur: the same picture, softer.
+    fn softer(src: &Img, wrap: Wrap) -> Img {
+        let low = blur(&plane(src, 0), (src.w, src.h), 1, wrap);
+        grey(src.w, |x, y| 0.5 * (low[y * src.w + x] + src.get(x, y, 0)))
+    }
+
     #[test]
     fn the_repainted_cross_gets_its_grain_back() {
         let base = picture(256, 16, 1);
         let mask = seam_mask(256, 256, 0.08, Wrap::Tile);
-        // The trip through SDXL as half a blur: the same picture, softer.
-        let grey: Vec<f32> = (0..256 * 256).map(|k| base.get(k % 256, k / 256, 0)).collect();
-        let soft = img::box_blur_wrap(&grey, 256, 256, 1);
-        let painted = Img::from_fn(256, 256, 3, |x, y| {
-            let v = 0.5 * (soft[y * 256 + x] + grey[y * 256 + x]);
-            [v, v * 0.9, v * 0.8, 1.0]
+        let soft = softer(&base, Wrap::Tile);
+        // What SDXL painted into the cross is three times as rough as the picture.
+        let painted = grey(256, |x, y| {
+            soft.get(x, y, 0) + 2.0 * mask.get(x, y, 0) * (soft.get(x, y, 0) - 0.45)
         });
-        // The fine detail inside the cross: the mean step between neighbours.
-        let grain = |i: &Img| -> f32 { (0..256).map(|y| (i.get(128, y, 0) - i.get(129, y, 0)).abs()).sum() };
-        let joined = keep_outside(&base, &match_grain(&base, &painted, &mask), &mask);
-        assert!(grain(&painted) < 0.75 * grain(&base), "the blur took it away");
-        assert!(
-            grain(&joined) > 0.9 * grain(&base),
-            "{} of {}",
-            grain(&joined),
-            grain(&base)
+        // The fine detail down a column where the big shapes are level: the steps between neighbours.
+        let grain = |i: &Img, x: usize| -> f32 { (0..256).map(|y| (i.get(x, y, 0) - i.get(x + 1, y, 0)).abs()).sum() };
+        let back = match_grain(&base, &painted, &mask, Wrap::Tile);
+        let lost = grain(&base, 48) / grain(&painted, 48);
+        let (beside, inside) = (
+            grain(&back, 48) / grain(&painted, 48),
+            grain(&back, 128) / grain(&painted, 128),
         );
-        // Nothing to compare, nothing to change.
-        let flat = Img::from_fn(64, 64, 3, |_, _| [0.3, 0.3, 0.3, 1.0]);
-        assert_eq!(match_grain(&flat, &flat, &seam_mask(64, 64, 0.08, Wrap::Tile)), flat);
+        assert!(lost > 1.3, "the blur took {lost}");
+        assert!(
+            (beside / lost - 1.0).abs() < 0.25,
+            "beside the cross {beside} of {lost}"
+        );
+        assert!(
+            (inside / beside - 1.0).abs() < 0.1,
+            "in the cross {inside}, beside it {beside}"
+        );
+    }
+
+    #[test]
+    fn an_even_surface_shows_no_cross_and_clouds_keep_what_was_painted() {
+        let mask = seam_mask(256, 256, 0.08, Wrap::Tile);
+        let core: Vec<(usize, usize)> = (0..256 * 256)
+            .map(|k| (k % 256, k / 256))
+            .filter(|&(x, y)| mask.get(x, y, 0) > 0.99)
+            .collect();
+        let mean = |i: &Img| core.iter().map(|&(x, y)| i.get(x, y, 0)).sum::<f32>() / core.len() as f32;
+        let apart = |a: &Img, b: &Img| -> f32 {
+            let sum: f32 = core
+                .iter()
+                .map(|&(x, y)| (a.get(x, y, 0) - b.get(x, y, 0)).powi(2))
+                .sum();
+            (sum / core.len() as f32).sqrt()
+        };
+        // SDXL painted the cross a quarter darker than the even surface it joins.
+        let even = grey(256, |x, y| 0.4 + 0.05 * hash(x, y, 3));
+        let darker = grey(256, |x, y| even.get(x, y, 0) - 0.1 * mask.get(x, y, 0));
+        let joined = join(&even, &darker, &mask, Wrap::Tile);
+        assert!(
+            (mean(&joined) - mean(&even)).abs() < 0.01,
+            "{} beside {}",
+            mean(&joined),
+            mean(&even)
+        );
+        // Clouds painted into clouds go up and down as much as the rest, and stay.
+        let sky = picture(256, 32, 1);
+        let level = mean(&sky);
+        let flat = grey(256, |_, _| level);
+        let (moved, own) = (apart(&join(&sky, &sky, &mask, Wrap::Tile), &sky), apart(&sky, &flat));
+        assert!(moved < 0.3 * own, "moved by {moved}, its own changes are {own}");
+    }
+
+    #[test]
+    fn a_panoramas_sky_takes_nothing_from_its_ground() {
+        let base = grey(256, |x, y| 0.1 + 0.6 * y as f32 / 256.0 + 0.05 * hash(x, y, 5));
+        let mask = seam_mask(256, 256, 0.08, Wrap::Panorama);
+        let joined = join(&base, &softer(&base, Wrap::Panorama), &mask, Wrap::Panorama);
+        let row = |i: &Img, y: usize| (118..138).map(|x| i.get(x, y, 0)).sum::<f32>() / 20.0;
+        for y in [0, 255] {
+            let (new, old) = (row(&joined, y), row(&base, y));
+            assert!((new - old).abs() < 0.02, "row {y}: {new} for {old}");
+        }
     }
 
     #[test]
