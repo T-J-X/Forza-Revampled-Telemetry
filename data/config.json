@@ -64,7 +64,7 @@
   "ShowLogo": true,
   "LogoZone": "Brand",
   "ShowStats": false,
-  "ReducedFlash": false,
+  "LimiterStyle": "Strobe",
   "GlassRefraction": false,
   "Weather": "Auto",
   "CharmSwing": "Calm",

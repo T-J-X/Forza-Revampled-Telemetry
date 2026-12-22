@@ -756,7 +756,8 @@ mod gates {
                 fonts,
                 logo: &logo,
                 view,
-                reduced_flash: cfg.reduced_flash,
+                limiter_style: cfg.limiter_style,
+                reduced_flash: cfg.limiter_style.reduced_flash(),
             };
             let info = allocation_counter::measure(|| {
                 host.prepare(&mut nk.kit, &nk.device, &nk.queue, assets, &cfg);

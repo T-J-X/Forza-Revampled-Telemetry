@@ -955,6 +955,12 @@ impl Renderer {
         self.bloom_groups.clear();
     }
 
+    /// The height of the glyph atlas texture the last frame sampled.
+    #[cfg(all(test, not(target_arch = "wasm32")))]
+    pub(crate) fn atlas_texture_height(&self) -> u32 {
+        self.atlas.size.1
+    }
+
     fn upload_atlas(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, fonts: &mut Fonts) {
         let atlas = &mut fonts.atlas;
         if atlas.generation != self.atlas_generation || self.atlas.size.1 != atlas.height {

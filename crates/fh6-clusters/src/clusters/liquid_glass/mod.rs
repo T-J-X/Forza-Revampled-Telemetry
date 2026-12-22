@@ -70,8 +70,9 @@ use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::optics::{absorption_coefficient, normal_reflectance};
 use fh6_kit::{
     deg, vec2, Align, BlendMode, Bloom, Cap, Cluster, Color, Environment, FontId, FontRole, FrameInput, Gear, Glow,
-    Gradient, Hysteresis, ImageId, ImagePaint, LayerOptions, Layout, Logo, OpticalGlass, Painter, Palette, Piece, Rect,
-    Refraction, Ripple, Shape, Signals, Smoothed, Spring, Strobe, Stroke, TextStyle, Tokens, Tween, VAlign, Vec2, View,
+    Gradient, Hysteresis, ImageId, ImagePaint, LayerOptions, Layout, LimiterStyle, Logo, OpticalGlass, Painter,
+    Palette, Piece, Rect, Refraction, Ripple, Shape, Signals, Smoothed, Spring, Strobe, Stroke, TextStyle, Tokens,
+    Tween, VAlign, Vec2, View,
 };
 
 /// The 16 cabochons (catalog brief).
@@ -517,8 +518,8 @@ struct Strip {
     /// Seconds on the limiter, wrapped at 1 s (a whole number of periods of both the 10 Hz strobe
     /// and the 2 Hz breath); `None` off it.
     since: Option<f32>,
-    /// Reduced-flash mode: the strobe is a breath.
-    calm: bool,
+    /// The driver's limiter style.
+    style: LimiterStyle,
 }
 
 impl Strip {
@@ -526,23 +527,23 @@ impl Strip {
         Self {
             lights: ShiftLights::new(PILLS as u32),
             since: None,
-            calm: false,
+            style: LimiterStyle::Strobe,
         }
     }
 
     /// Advances one frame. The frame on which the limiter is reached reads 0 on the strip's
     /// clock, so the strobe starts on its lit phase whatever the app's clock reads, and every
     /// later frame adds its own `dt` (a long frame before the limiter shortens nothing).
-    fn update(&mut self, sig: &Signals, palette: &Palette, hyst: f32, dt: f32, reduced_flash: bool) {
+    fn update(&mut self, sig: &Signals, palette: &Palette, hyst: f32, dt: f32, style: impl Into<LimiterStyle>) {
         let dt = if dt.is_finite() { dt.max(0.0) } else { 0.0 };
         self.since = match (sig.on_limiter, self.since) {
             (false, _) => None,
             (true, None) => Some(0.0),
             (true, Some(t)) => Some((t + dt).rem_euclid(1.0)),
         };
-        self.calm = reduced_flash;
+        self.style = style.into();
         self.lights
-            .update_split(sig, sig.on_limiter, hyst, palette, self.clock(), dt, reduced_flash);
+            .update_split(sig, sig.on_limiter, hyst, palette, self.clock(), dt, self.style);
     }
 
     /// The time the strobe and the breath read. `STROBE_LEAD` keeps a phase edge that falls on a
@@ -565,12 +566,13 @@ impl Strip {
         }
         let level = if !self.lights.strobing() {
             1.0
-        } else if self.calm {
-            Strobe::breath(self.clock()).max(STROBE_FLOOR)
-        } else if self.lights.color_of(i, pal).is_some() {
-            1.0
         } else {
-            STROBE_FLOOR
+            match self.style {
+                LimiterStyle::Strobe if self.lights.color_of(i, pal).is_some() => 1.0,
+                LimiterStyle::Strobe => STROBE_FLOOR,
+                LimiterStyle::Breath => Strobe::breath(self.clock()).max(STROBE_FLOOR),
+                LimiterStyle::Steady => 1.0,
+            }
         };
         Some(pal.shift.intensity(level))
     }
@@ -793,7 +795,7 @@ impl Cluster for LiquidGlass {
         // The strip is steady from the shift point and strobes on its own clock from the frame the
         // limiter is reached, so that frame and the next two are lit (RL5, RL9, RL13).
         self.strip
-            .update(&sig, &self.palette, self.hyst, dt, input.reduced_flash);
+            .update(&sig, &self.palette, self.hyst, dt, input.limiter_style);
         // The limiter heat warms on the limiter itself, never on time past the shift (RL7).
         self.cue.update_on_limiter(&sig, 0.25, dt);
         if self.fresh {
@@ -803,7 +805,8 @@ impl Cluster for LiquidGlass {
             self.rev.reset(self.rev_target);
             self.fresh = false;
         }
-        self.gear.update_on_limiter(sig.gear, sig.on_limiter, dt);
+        self.gear
+            .update_on_limiter_styled(sig.gear, sig.on_limiter, input.limiter_style, dt);
         if self.gear.since_change() == 0.0 && self.gear.was_upshift() && !self.calm {
             self.flex.restart();
         }
@@ -1917,5 +1920,14 @@ mod tests {
         // Bad telemetry never reaches a shader.
         assert_eq!(LiquidGlass::rev_fraction(&sig, f32::NAN), 0.0);
         assert_eq!(LiquidGlass::rev_fraction(&Signals::default(), 0.0), 0.0);
+    }
+
+    #[test]
+    fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
+        crate::no_gpu::assert_follows_the_limiter_style(
+            fh6_core::ClusterTheme::LiquidGlass,
+            LiquidGlass::new,
+            |dash, pal| (0..PILLS).map(|i| dash.strip.light(i, pal)).collect(),
+        );
     }
 }
