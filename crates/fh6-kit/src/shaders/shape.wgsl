@@ -1426,6 +1426,16 @@ fn fs_main(in: VsOut) -> FsOut {
         }
     } else if (mode == M_FILL) {
         cov = clamp(0.5 - d * px, 0.0, 1.0);
+        if (kind == K_GLYPH) {
+            // A letter's field ends half its range outside the strokes. Small on the screen, or
+            // with an added weight, that end lies less than half a pixel out: it would still be
+            // covered and light the letter's whole box, so what it covers is taken off.
+            let end = (0.5 * in.p1.y - 2.0 * in.p1.z) * in.p1.x;
+            let floor_cov = clamp(0.5 - end * px, 0.0, 1.0);
+            if (floor_cov > 0.0) {
+                cov = max(cov - floor_cov, 0.0) / max(1.0 - floor_cov, 1e-4);
+            }
+        }
     } else if (mode == M_STROKE) {
         var w = in.style.x;
         if ((flags & F_STROKE_PX) != 0u) {

@@ -18,8 +18,8 @@ use fh6_kit::perspective::Camera25;
 use fh6_kit::scrim::{draw_scrim, draw_scrim_with, draw_seat, pools, PlateLook, ScrimPlates, Seat, Stand};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
 use fh6_kit::{
-    deg, vec2, Affine, Cap, Color, Glass, Glow, Gradient, ImagePaint, Kit, LayerOptions, Layout, Logo, LogoZone,
-    Painter, Pool, Rect, Relight, SegmentedBar, Shadow, Shape, Stroke, TextStyle, TickRing, Tokens, Vec2,
+    deg, vec2, Affine, Align, Cap, Color, Glass, Glow, Gradient, ImagePaint, Kit, LayerOptions, Layout, Logo, LogoZone,
+    Painter, Pool, Rect, Relight, SegmentedBar, Shadow, Shape, Stroke, TextStyle, TickRing, Tokens, VAlign, Vec2,
 };
 
 const W: u32 = 960;
@@ -223,6 +223,48 @@ fn text_under_the_least_size_is_left_out_but_keeps_its_bounds() {
     );
     assert_eq!(inked[2], 0, "under it nothing draws");
     assert_eq!(bounds[0], bounds[2], "the bounds stay the same either way");
+}
+
+/// A letter's distance field ends 4 texels outside its strokes, and an added weight takes 2 of them.
+/// Small on the screen, that end lies less than half a pixel out, was still covered, and the letter
+/// stood in a grey box (T50Floodlit's labels, 2026-12-22).
+#[test]
+fn a_small_or_heavy_letter_does_not_light_its_box() {
+    let (ctx, mut kit) = setup();
+    let font = kit.fonts().role(fh6_kit::FontRole::Display);
+    // Caps of 5 to 14 target pixels: ems of about 7 to 20.
+    let caps = [10.0_f32, 14.0, 20.0, 28.0];
+    let mut faults = Vec::new();
+    for weight in [0.0, 1.0] {
+        let mut style = TextStyle::new(font, 10.0)
+            .paint(Color::WHITE)
+            .align(Align::Left, VAlign::CapTop);
+        style.weight = weight;
+        let mut bounds = [Rect::from_xywh(0.0, 0.0, 0.0, 0.0); 4];
+        // Twice: the first frame queues the glyphs.
+        let mut img = None;
+        for _ in 0..2 {
+            img = Some(render(&mut kit, &ctx, |p| {
+                for (i, cap) in caps.into_iter().enumerate() {
+                    style.cap = cap;
+                    bounds[i] = p.text(vec2(-300.0 + 160.0 * i as f32, 0.0), "L", &style);
+                }
+            }));
+        }
+        let img = img.expect("rendered");
+        for (cap, b) in caps.into_iter().zip(bounds) {
+            // Between the L's two arms, well clear of both; and on its stem.
+            let clear = at(&img, vec2(b.min.x + 0.85 * b.width(), b.min.y + 0.2 * cap))[3];
+            let stem = (0..8)
+                .map(|x| at(&img, vec2(b.min.x + x as f32 * 0.1 * b.width(), b.min.y + 0.5 * cap))[3])
+                .max();
+            assert!(stem > Some(60), "cap {cap}, weight {weight}: the stem reads {stem:?}");
+            if clear > 0 {
+                faults.push(format!("cap {cap}, weight {weight}: {clear} of 255 beside the stem"));
+            }
+        }
+    }
+    assert!(faults.is_empty(), "{faults:#?}");
 }
 
 #[test]
