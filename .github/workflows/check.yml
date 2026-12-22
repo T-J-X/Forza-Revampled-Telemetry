@@ -7,7 +7,7 @@
 # test-dashes    every test of fh6-clusters but its pictures, dash_gates included; after a change of pages or recipes only, the tests that read them
 # test-pictures  draws every dash (golden_images.rs), half of them on each of two machines, so that a wgpu error or a panic fails.
 #                Nothing is compared here: goldens.yml does that, on request.
-# test-kit       every test of fh6-kit: more than half of the time that the other crates' tests take
+# test-kit       every test of fh6-kit, those that draw one at a time in each program
 # test-rest      every test of all other crates, and parity-dump; after a change of recipes only, asset-forge's tests
 # forge          asset-forge.exe, to download (built quickly: no LTO)
 # tools          preview-export.exe and visual-review.exe, to download (the same)
@@ -164,13 +164,29 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     env:
-      TESTS: -p fh6-kit
+      TESTS: -p fh6-kit --lib
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install 1.100 --profile minimal; rustup default 1.100
       - *crates
       - *compiler
       - *tests
+      # The kit's other test programs draw, and each of their tests starts a kit of its own. When two start in one program at the same moment,
+      # the software graphics card of these machines can crash (d3d10warp.dll, while it compiles shaders): three red runs on 2026-12-22.
+      # So each program runs one test at a time, and the programs run side by side. The list comes from the folder.
+      - if: ${{ !cancelled() }}
+        run: |
+          Add-Type -Namespace Crash -Name Win -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
+          [void][Crash.Win]::SetErrorMode(0x8001)
+          cargo test -p fh6-kit --locked --no-run --tests
+          if ($LASTEXITCODE) { exit 1 }
+          $parts = @('--doc') + (Get-ChildItem crates/fh6-kit/tests/*.rs | ForEach-Object { '--test ' + $_.BaseName })
+          $runs = $parts | ForEach-Object -Parallel {
+            $out = cargo test -p fh6-kit --locked (-split $_) -- --test-threads=1 2>&1 | ForEach-Object { "$_" }
+            [pscustomobject]@{ Red = $LASTEXITCODE; Out = $out }
+          }
+          $runs | Sort-Object Red | ForEach-Object Out # a red one last: gh-check.sh shows the end
+          if ($runs.Red -ne 0) { exit 1 }
       - *dumps
 
   test-rest:
