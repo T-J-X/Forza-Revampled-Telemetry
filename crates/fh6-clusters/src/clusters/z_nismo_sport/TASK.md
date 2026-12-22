@@ -52,7 +52,8 @@ Done when: `dash_gates` passes, the flash audit passes on a held limiter, a low-
 
 ### 5. Handover, closing review, panel, merge
 Lane: a review, a panel seat, WSL goldens
-- Before `ready`: take out the 39 files of other dashes that came with orch-retro's batch (GlyphDotMatrix, GtrNismoMfd, SynthwaveOutrun, HakosukaS20, `categories/retro/`). The merge train takes only what the dash owns (`codex\BOARD.md`, the desk's answer of 2026-12-22 16:14 UTC). All 39 lie byte for byte on `claude/orch-retro-7267b8`, so nothing gets lost.
+- Before `ready`: this branch still carries orch-retro's old batch (up to `10b28616`) with 37 files of other Retro dashes. Do not delete them here and merge this branch. Tried out on 2026-12-22: Git then puts the README, RESEARCH and spec of the other branches from that batch back to old text, and shows no conflict. Make a new branch from `origin/main` instead, bring over only this dash's paths (`git checkout claude/dash-z-nismo-sport-98858e -- <path>`) and open its pull request.
+- After every merge of `origin/main`: `RESEARCH.md` still has its section 11. If not, another Retro branch was merged the wrong way, and `git checkout 943f76d4 -- <path>` brings this dash's README, RESEARCH and spec back.
 
 Done when: every closing line is answered, orch-retro has run the six-lead panel, each confirmed finding is fixed, and `MERGED ZNismoSport` is posted.
 - Done: no
