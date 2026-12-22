@@ -14,7 +14,7 @@ The pre-research could not see a picture. The dash thread looked at the press ph
 
 | # | Question | Answer | Source |
 |---|---|---|---|
-| F1 | Screen aspect, housing | About 1.75:1 inside a thin satin-metal frame with small corner radii; the frame is a few px wide at the photo's scale and the screen face is a dark navy-black. The display stands free on a stalk above the dash wing. | Seen, ref_02 (6x crop), ref_05 |
+| F1 | Screen aspect, housing | About 1.75:1 on ref_02, which was taken from the side; 2.5:1 from the front (1478 x 589 px on ref_13, measured 2026-12-22). It sits inside a thin satin-metal frame with small corner radii; the frame is a few px wide at the photo's scale and the screen face is a dark navy-black. The display stands free on a stalk above the dash wing. | Seen, ref_02 (6x crop), ref_05 |
 | F2 | Gear | The screen's centre, white, the largest figure on the screen (P at rest), between two thin bracket arcs `(` `)`. Each arc carries a small neighbour letter at its middle: R on the left arc, D on the right. A small selector row `R N D` sits above the gear. In the game's cockpit the gear reads `3` / `4` the same way. | Seen, ref_02, ref_05; game frames |
 | F3 | Rev counter | A straight horizontal scale across the whole top of the screen, numbered 1 to 9 in white under fine ticks, then a boxed red zone with 10 and 11 in red. The fill (game frames) is a thin-to-thick wedge that grows from the left along the scale, yellow-white in the game; at rest (ref_02) the rail is a thin blue-white line with a small yellow pointer at its left end beside `OFF`. | Seen, ref_02; game frames |
 | F4 | Speed | Bottom centre, under a shallow blue horizon curve: `0 km/h` (game: `148 km/h`), white, smaller than the gear. | Seen, ref_02; game frames |
@@ -427,36 +427,56 @@ TJX on the v6 render's top rev rail (the part TJX boxed): "do you see the issue.
 
 TJX on v7: "it kind of looks ridiculous and nothing like any of the other dashes. It almost looks a little bit retro, but isn't. It's lacking a lot of depth and textures that the others have, but also creativity. It's rather basic and kind of not really what we want going on." So v8 is a new design. It starts from the real screen again, measured, and takes one idea of its own.
 
-**The idea.** The real ONE's screen draws a room in one-point perspective: rays on the ceiling, a dotted floor, side walls, the gear hovering in the middle. v8 builds that room as a real, ray-traced hall behind the glass. The ceiling is the tachometer: light channels between machined fins, lit from left to right as the revs climb, so the revs light the room. The gear is a solid machined numeral standing in that light. The head of the light is the needle: from it a beam falls through thin haze onto the numeral, amber as on the real screen. The beam and the numeral's shadow swing across the hall as the revs climb and snap back on an upshift. That is the signature moment.
+**The idea.** The real ONE's screen draws a room in one-point perspective: rays on the ceiling, a dotted floor, side walls, the gear hovering in the middle. v8 builds that room as a real, ray-traced hall behind the glass. The ceiling is the tachometer: light channels between machined fins, lit from left to right as the revs climb, so the revs light the room. The gear is a solid machined numeral standing in that light. The head of the light is the needle: an amber pointer on the scale line, as on the real screen, and from it a white beam falls through thin haze onto the numeral. The beam and the numeral's shadow swing across the hall as the revs climb and snap back on an upshift. That is the signature moment.
 
 ### The real screen, measured
 Source: a 1920 x 1440 press photo in `D:\FH6\dashes\amg_one_f1\research\references\`, read at 4x or more. All numbers are its pixels.
 
 | Part | Measured | In v8 |
 |---|---|---|
-| Tablet | 1480 x 600 (2.47 to 1), large top radii, a thin polished aluminium edge, brightest along the top | housing 1412 x 558 local px, the same proportions |
+| Tablet | 1480 x 600 (2.47 to 1), large top radii, a thin polished aluminium edge, brightest along the top; a wide black border inside the glass | housing 1412 x 558 local px, the same proportions. The plates so far fade to black only 9 to 27 px inside the glass: a fault, see "The black border and what it moves" |
 | Vanishing point | (957, 690), shared by the floor seams and the ceiling rays | (0, -64) local; everything in the hall runs to it |
-| Rev scale | a line at y 520, numerals under it; the steps grow toward the redline (62 px from 1 to 2, 168 px from 10 to 11) | the same opening scale: `x = -590 + 1180 * (e^(1.3 r) - 1) / (e^1.3 - 1)`, r = rpm / this car's limiter |
+| Rev scale | a line at y 520, numerals under it; the steps grow toward the redline (62 px from 1 to 2, 168 px from 10 to 11) | the same opening scale: `x = -590 + 1180 * (e^(k r) - 1) / (e^k - 1)`, r = rpm / this car's limiter, k = 1.19 from the next pass on. The plates so far have 1.3, which misses the real marks by up to 23 px (1.19 by up to 8). The steps say the same: 168 over 62 is 2.7; 1.19 gives 2.65, 1.3 gives 2.9 |
 | Rays | each thousand is a pair of thin lines fanning up and out from the vanishing point | light channels that run to the same point, a brighter pair at each thousand |
-| Rev pointer | a shaft of amber light aimed through the vanishing point | the head of the light, aimed at the gear |
+| Rev pointer | a shaft of amber light aimed through the vanishing point | an amber pointer on the scale line (6 x 23 px, in every state), amber channels behind it and a white beam aimed at the gear |
 | Gear | cap 123, stem .21 and width .79 of the cap, hovers 17 px over its contact shadow | cap 196, Saira 720 (its face inside the bevel measures about 640), hovers 12 px |
-| Side glasses | two glass crescents that hold R and D: a bright rim, clear inside | two glass crescents that hold the gear before and the gear after: the light sits in the rim, the middle is clear |
-| Floor | dot mesh, five seams to the vanishing point, a teal pool under the gear | black anodised plates with slots that read as dots, lit from below by a navy pool (TJX: "Navy screen glow") |
-| Side lines | thin bright lines, thick and red in the sport programs | red anodised blades with a light channel (TJX: "Smooth thick red edges") |
+| Side glasses | two glass crescents that hold R and D: a bright rim, clear inside | two glass crescents that hold the gear before and the gear after: the light sits in the rim, the middle is clear; a soft contact shadow under each, as on the real screen |
+| Floor | a fine dot mesh, five seams to the vanishing point, a teal pool under the gear | black anodised plates with a fine perforation (pitch 5.5 px at the gear), lit from below by a navy pool (TJX: "Navy screen glow") that takes the room's colour at the shift and on the limiter |
+| Side lines | thin bright lines, thick and red in the sport programs | red anodised blades with a light channel that glows softly in every state, under 0.20 (TJX: "Smooth thick red edges") |
 | Ledge | two lips with a segmented band, CHARGE, 0 and POWER | a machined lip with an inlaid channel: BRAKE, 0, POWER (charge is not in the packet) |
-| Right ring | nine segments, a bright inner edge, a gap at the bottom | nine glass blocks: the segment facing the load lights, the G figure in the middle |
-| Left block | a figure, a unit between two tapering amber lines, a figure | the same layout: boost now, psi, this run's peak |
+| Right ring | nine segments, a bright inner edge, a gap at the bottom | nine slim glass blocks with a faint level and a bright inner line each: the segment facing the load lights, the G figure in the middle |
+| Left block | a figure, a unit between two tapering amber lines, a figure | the same layout: boost now in psi, the word BOOST between two glass rods, this run's peak |
 | Plinth | an arch in the bottom bezel with the maker's wordmark | the same arch with the driven car's logo or the driver's name |
+
+### The black border and what it moves
+Three rulings of Lead · Design, 2026-12-22, for the board and for every plate after it:
+- **No. 112, a fault and no departure:** the top fifth and 7.5% at each side stay black, as on photo 13. That black is what takes the box away.
+- **No. 113:** without the housing the hall ends in the dark. The light dies before the glass does, and the floor's front edge closes the foot. So the room is complete without its frame, and a housing, when it is switched on, stands outside that black.
+- **No. 278:** the logo stands on its plinth with the housing, and without it in the same place on the glass, at most 0.20 and readable at 1:1.
+
+A mask over the present room does not do it. Measured again on reference 13: the glass runs from x 222 to 1700 and from y 373 to 962, and its lit panel is 1,285 px wide (x 316 to 1601). In v8's local pixels the glass runs from (-688, -301) to (688, 239).
+
+| | The real screen | v8 so far |
+|---|---|---|
+| Black on top | 17% of the glass, a fifth of the lit panel; here that is down to y -211 | 9 to 27 px |
+| Black at each side | 6.5% of the glass, 7.5% of the panel; here that is from x 599 outwards | 9 to 27 px |
+| Rev line, below the glass's top edge | 25% of the glass's height | 13% (y -232) |
+| Vanishing point | 54% | 44% (y -64) |
+| Cap of the gear | 21% | 36% (196 px) |
+
+v8's lit ceiling (y -308 to -232) and its rev line lie inside the part that must be black. So the whole room has to come down: with the real proportions the rev line stands at y -167 and the vanishing point at y -11. The rail of 1,180 px still fits between the black sides. The gear (cap 196, y -168 to 28), the ledge (y 84) and the speed (baseline 187) then need new places, and the gear a smaller cap. Compose that in outline beside the photo before the card renders anything.
 
 ### The four rev pictures (RL4)
 | State | What the hall shows |
 |---|---|
 | Rest | almost dark: the first channels lit at the left, the navy pool, the numeral |
-| Build-up | the lit part of the ceiling grows and brightens; in cruise it stays at or under 0.20 (RL18); from stage 3 the new channels are red |
-| Shift | the whole ceiling lights in the shift colour on one frame, steady, the brightest it ever gets (RL11); the next gear lights in its crescent (RL20) |
-| Limiter | the ceiling goes 7% down, so the shift stays the brightest picture (RL11), and the channels in both blades burn red from the driver's corners up to the gear; only the tips of the two blades strobe, white-hot, 10 Hz, each in a box under 42 px with its glow, dark until the limiter (RL13); no digit flashes |
+| Build-up | the lit part of the ceiling grows and brightens in ice white behind the amber head; in cruise it stays at or under 0.20 (RL18); the navy floor fades as the revs climb; no red but the zone at the end of the scale |
+| Shift | the whole room lights in the shift colour on one frame, white by default: ceiling, walls and floor; steady, the brightest it ever gets (RL11); the next gear lights in its crescent (RL20) |
+| Limiter | the whole room turns red on one frame and stays steady: ceiling, walls, floor and both blades up to the gear; the numeral, the scale and the next gear stay white; only the tips of the two blades strobe, white-hot, 10 Hz, each in a box under 42 px with its glow, dark until the limiter (RL13); no digit flashes |
 
-Why the ceiling does not turn red on the limiter: the shared `on_limiter` turns off again when the revs bounce 1% under it, so a room that turned red would flash red over a large area several times a second. The blades are small, and they read as two lines without colour (RL19). The 7% step is under the 10% change that counts as a flash. The blades and the step read `limiter_held`, which the kit keeps for 0.5 s after the last limiter frame (RL13, Lead · Design's note of 2026-12-22; branch `claude/limiter-hold` until it is on main); the tips alone read `on_limiter`. Orchestrator · Hypercar asked for this step on 2026-12-22, because the first pictures had the limiter 2.6% brighter than the shift.
+Why the whole room turns red (changed on 2026-12-22 after the cold review). The first version kept the ceiling white on the limiter, 7% under the shift, with only the blades in red. The reviewer could tell shift and limiter apart only by how bright the side lines were, and found the build-up with its red beam more alarming than the limiter itself. Orchestrator · Hypercar had asked the same question. Now red means one thing: too late. The build-up has no red, the shift is white, the limiter is red.
+
+Its reason to stay white was that the shared `on_limiter` turns off again when the revs bounce 1% under it, so a red room would have flashed over a large area. The kit's `limiter_held` removes that: it is held for 0.5 s after the last limiter frame and ends on a gear change, or when the revs fall more than 10% under the limiter (RL13, Lead · Design's note of 2026-12-22; on `main` since that day). The room and the blades read `limiter_held`; the tips alone follow `on_limiter`, through `limiter_light_on(limiter_style)`. Orchestrator · Hypercar's limit of 10% between shift and limiter was for a signal that toggles. Red at full strength has a luminance of 0.23, so the shift stays the brightest picture by a wide margin (RL11), and without colour the two differ by brightness, blades and tips (RL19).
 
 The strobe moved from the next gear's digit to the blade tips on 2026-12-22. Lead · Design's general ruling D of that day asks for a piece that stays dark until the limiter, also at the shift, and sits where the fill ends; a digit that flashes is hard to read; and in top gear there is no next digit, so nothing would have flashed.
 
@@ -467,17 +487,19 @@ Any car (RL15): the ceiling's channels are baked without marks. The numerals, th
 ### Departures from the real screen
 1. **No row of LEDs and no wheel bar.** TJX on v6: "the rev limiter looks so out of place. it should be built into the aesthetic instead of just dots." The bar's carbon also failed Asset check three times.
 2. **The ceiling is a tach.** On the real screen the rays are a still pattern and only the pointer moves.
-3. **Previous and next gear** stand in the crescents in place of R and D: they are what a manual driver uses, and the gear is shown once.
-4. **BRAKE, 0, POWER** replaces CHARGE, 0, POWER; **G** replaces the energy ring's value; **boost and its peak** replace the trip block. None of the real values is in the packet.
-5. **No selector row, no battery and fuel bars, no clock.**
+3. **The light changes the room's colour.** On the real screen the drive program sets one colour (teal, red or yellow) and it stays. Here the revs set it: navy, white at the shift, red on the limiter.
+4. **Previous and next gear** stand in the crescents in place of R and D: they are what a manual driver uses, and the gear is shown once.
+5. **BRAKE, 0, POWER** replaces CHARGE, 0, POWER; **G** replaces the energy ring's value; **boost and its peak** replace the trip block. None of the real values is in the packet.
+6. **No selector row, no battery and fuel bars, no clock.**
+7. **The gear is larger:** its cap is 36% of the glass's height, on the real screen 21%. It is the first thing a manual driver reads. The black border takes part of that back.
 
 ### Motion plan (instrument-motion IM1)
 | Part | Driven by | Moves |
 |---|---|---|
-| Lit channels, their head, the beam, the shadow | raw rpm, no smoothing | the channels and the beam are drawn at the exact rpm; the room's light mixes the two nearest baked steps |
+| Lit channels, their head, the beam, the shadow | raw rpm, no smoothing; the lit channels `light_rpm()` | the line and the beam are drawn at the exact rpm; while the limiter look holds, the channels stay at the highest revs of the bounce; the room's light mixes the two nearest baked steps |
 | Shift: ceiling, next gear's crescent and digit | `shift_rpm` | on the crossing frame, 0 ms, then steady; off 120 rpm under it |
-| Limiter: red blades, ceiling 7% down | `limiter_held` | on the crossing frame; held for 0.5 s after the last limiter frame, ended by an upshift, so a bouncing limiter does not flash them |
-| The two blade tips | `on_limiter`, `StrobeClock` | 10 Hz, lit first, both together; reduced flash: 2 Hz breath at 40%; steady when flashing is off |
+| Limiter: the red room and the blades | `limiter_held` | on the crossing frame; held for 0.5 s after the last limiter frame, ended by a gear change or a fall of more than 10%, so a bouncing limiter does not flash the room |
+| The two blade tips | `limiter_light_on(limiter_style)`, `StrobeClock` | 10 Hz, lit first, both together; reduced flash: 2 Hz breath at 40%; steady when flashing is off |
 | Numeral on an upshift | gear | whole on its first frame; the light falls back along the ceiling with the revs, nothing else moves |
 | Depth | lateral G | ceiling 2 px and housing 4 px per g against the numeral, critically damped at 12 rad/s |
 | Everything | telemetry holds | still |
@@ -491,15 +513,26 @@ Tool: `visual-review flash` on 60 Hz frames, at the panel's 200 nits peak.
 | Upshifts, 0.5 s per gear, 90 frames, first light mix | no | 23,657 px, 100 px tall against 42 allowed: the head and its beam sweep over a place and leave it again before each shift |
 | The same after the two limits below | yes | 560 px, 10 px tall |
 
-A place that the moving head crosses gets brighter and darker again, and then the shift lights it a second time. Two flashes per gear break the limit when gears follow within half a second. So the head stands out from the lit channels by less than 0.10 of relative luminance, and the light in the haze is rolled off below 0.10. The climb is then one flash per gear, however fast the gears come. Both numbers are measured again on the final plates.
+A place that the moving head crosses gets brighter and darker again, and then the shift lights it a second time. Two flashes per gear break the limit when gears follow within half a second. So the head stands out from the lit channels by less than 0.10 of relative luminance, and the light in the haze is rolled off below 0.10. The climb is then one flash per gear, however fast the gears come. Both numbers are measured again on the final plates. Nothing in this table has been run on the red room yet.
 
 ### Light levels (2026-12-22)
-Relative luminance of a lit channel: 0.138 up to 75% of the shift point, 0.180 to 85%, 0.235 to 93%, 0.30 above; the head adds 0.035; the shift 0.97, the limiter 0.90. The first mix had 0.150 at rest and in cruise, and 894 pixels of the ceiling were over the 0.20 of RL18: the light that each channel throws on the fins beside it was as bright as the channel. That light now has a soft knee baked into each step (0.40, cap 0.72 of the channel), and the fins' own glints stay under 0.035. Rest measures 0.185 at most, cruise 0.201.
+Relative luminance of a lit channel: 0.138 up to 75% of the shift point, 0.180 to 85%, 0.235 to 93%, 0.30 above; the head adds 0.035; the shift 0.97, the limiter 0.23 in red. The first mix had 0.150 at rest and in cruise, and 894 pixels of the ceiling were over the 0.20 of RL18: the light that each channel throws on the fins beside it was as bright as the channel. The lamps' own mirror images on the fins are left out of the steps now (they also made bright patches at the left end), and the fins' own glints stay under 0.035. Rest measures 0.185 at most, cruise 0.201.
+
+These are the levels up to 10:55 UTC. The mix of 11:20 UTC (white room at the shift, red room on the limiter, an amber pointer in every state) has only the mixer's own numbers so far:
+
+| | Rest | Cruise | Build-up | Shift | Limiter | Drift |
+|---|---|---|---|---|---|---|
+| Brightest pixel of the ceiling's part, linear, before the picture is clipped at 1 | 0.461 (the pointer, limit 0.50) | 0.461 | 0.582 | 1.445 | 0.994 | not noted |
+| 95th percentile of the whole picture | 0.170 | 0.172 | 0.232 | 0.670 | 0.265 | 0.178 |
+
+The glance test, the strobe boxes, the flash audit, the static parts, the light sums and the colour-vision views have not been run on it.
 
 ### The compact layout
-The frozen box is 1200 x 540 local px with corners of 80, shown at 0.438 (GT-R) to 0.674 (Subaru Legacy). It is a layout of its own and not the big dash made smaller: the same hall, rendered again without the ring and the boost rods, the gear at cap 196, the neighbours' digits at cap 43, the speed at cap 87, thousand marks of 4 x 16 px without numerals, brake and power as lines without words, no frame. The hall fades to black over the last 40 px. The first try kept the scale numerals and small digits, and 12 readings missed the glance test at the GT-R's size; without them none does.
+The frozen box is 1200 x 540 local px with corners of 80, shown at 0.438 (GT-R) to 0.674 (Subaru Legacy). It is a layout of its own and not the big dash made smaller: the same hall, rendered again without the ring and the boost rods, the gear at cap 196, the neighbours' digits at cap 43, the speed at cap 87, thousand marks of 4 x 16 px without numerals, brake and power as lines without words, no frame. The hall fades to black over the last 40 px; whether ruling 112 asks for more in this box is a question for the board. The first try kept the scale numerals and small digits, and 12 readings missed the glance test at the GT-R's size; without them none does.
 
 ### Housing in the wheel delete
+The housing is optional and off by default, as the AMG rule asks. By rulings 113 and 278 the dash has to be complete without it, logo included; no picture shows that yet. This is what it is when it is on.
+
 TJX drives in the cockpit view with no steering wheel, so nothing stands in front of the dash. The real display is a tablet that stands free on the column. v8 draws it so: black glass in a slim polished edge, a lower lip of twill carbon, and the arched plinth in brushed dark titanium that carries it, with a pocket of black glass for the brand. The edge is darker than on the real tablet, for two reasons: the film stills' metal is dark and peaks at one place along an edge, and an evenly bright edge would stand at the static cap all the way round. The hall sits behind the glass. Everything unlit is `#000000`.
 
 ### Five-golden inspection for v8
@@ -510,6 +543,35 @@ Looked at on one sheet: `LiquidGlass` 02 and 03, `PorscheAnalog` 02, `BoschDdu` 
 - `BoschDdu`: a family sibling with a blue wedge under its gear and an even grey frame line. The hall's floor must read as a floor with seams and dots, not as a wedge, and the frame needs a lit side and a dark side.
 - `Gt7HoodPro`: dark until needed. The ceiling follows that.
 - `RetroCyber`: the frame, the cavity and the light belong to one device.
+
+### Cold review of the draft board (2026-12-22, 11:00 UTC; it runs once for this round)
+A fresh reviewer saw nine neutral pictures of the draft with the logo masked, and after that two photos of the real screen. It noticed the gear first, then "the blue-lit room with red light lines curving up at both sides", then the speed. Car or maker: "Don't know". The layout was the same as on both photos, in both orders. All eight gears and speeds were read right. Two rpm zones differ from the key: 7,100 rpm was read as mid (key: high), and the shift frame at 8,500 rpm as high (key: limiter).
+
+"Mixed" below means seen in the half-size pictures of 11:20 UTC; "written" means in the scene for the next pass (`hall9.py`, `house9.py`, `chisel3.py`) and seen at most in a partial preview.
+
+| What the reviewer said | What became of it |
+|---|---|
+| With everything lit the revs cannot be read; the tick at the true value is tiny | mixed: a pointer on the scale line in every state |
+| Shift and limiter differ only in the side lines; the build-up looks more alarming than the limiter | mixed: white room, red room, no red in the build-up |
+| The beam is muddy brown over the blue, with a hard edge, and leans away from the rev value | mixed: white, 13 degrees wide, soft. It still leans, because it points at the gear; the pointer marks the value |
+| The scale's numerals are among the weakest text; no mark where the red zone starts | mixed: the numeral nearest the head lights up; a red line from the shift point on, with a taller tick |
+| A patchy white pattern at the ceiling's left end | mixed: the lamps' mirror images are left out |
+| Blue, red, purple, amber and white together look like gaming-PC lighting | mixed: the navy fades as the revs climb |
+| Side lines look unlit; the tips look like stuck-on lens flare | mixed: a soft glow under 0.20; a gradient from red to white with a small halo. Contrast and box not measured again |
+| BRAKE stays off-white while its bar is long and red; the short amber bar reads as a stray line | mixed: the words follow their bars, on one track in four parts |
+| "mph" stands apart from a single 0 | mixed: it follows the digits |
+| The N stays cold silver in the amber haze | mixed: better in the white beam; look again on the new plates |
+| Black triangles where ceiling and walls should meet; thin upright lines on the walls | written: the ceiling runs out to the walls, the walls are one piece |
+| The floor looks like a disco floor | written: perforation of half the pitch |
+| The gear looks like stock 3D chrome lettering, with a dotted fringe under its edges | written: a slim satin edge; an even glow for what mirrors the floor |
+| Its reflection is a stray grey mark on the floor | set in `st9p.json`, not mixed |
+| The lit crescent looks like frosted plastic | contrast mixed, new rim written; the brackets have to become clear glass anyway ([AGENTS.md](AGENTS.md)) |
+| Beside psi the live figure is unclear, and the thin bars are decoration | the layout with the word BOOST between two rods is mixed; the thicker rods are written |
+| The ring looks broken, heavy and crowded by the side line | written: slimmer, further in, a bright inner line on every block |
+| At 0.4 G two separate blocks light up and nothing says why | kept: the real ring is open at the foot, and the shared code shows the force the driver feels. The question whether the dial shows slip instead is open ([TASK.md](TASK.md)) |
+| The speed is squeezed between the ledge and the plinth; the carbon is coarse and evenly lit | written in `h9.json` |
+| The picture runs right up to the rim, "like a window or a game HUD" | open: ruling 112, "The black border and what it moves" |
+| 4th gear shows 118 mph at 5,200 rpm and 109 mph at 8,000 | only the extra pictures of the blind read; the board's own states keep one ratio per gear |
 
 ### How the code can draw it, and what it costs (Orchestrator · Hypercar's check (c), 2026-12-22)
 Every light in the hall is rendered on its own, so the kit adds the passes up in linear light and tints each one with a palette role. Nothing in a plate carries a state.
