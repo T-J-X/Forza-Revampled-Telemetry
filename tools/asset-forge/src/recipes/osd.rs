@@ -1,5 +1,5 @@
 //! The OSD's bespoke assets (`assets/osd/`, ledger `assets/osd/ASSETS.md`): the driving
-//! position the Fit & camera tab shows while a camera row has focus (`docs/design/OSD.md`),
+//! position the Camera tab shows while a camera row has focus (`docs/design/OSD.md`),
 //! as rendered hardware the OSD moves live: the seat with the seat height, the wheel with its
 //! offset, the dash fixed.
 //!
