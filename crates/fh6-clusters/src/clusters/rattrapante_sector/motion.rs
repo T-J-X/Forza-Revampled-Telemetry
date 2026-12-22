@@ -1,5 +1,5 @@
 //! What moves and how, with no painter: the main hand, the scale that turns when the shift point
-//! changes, the start-up sweep and the two wheels under the hands.
+//! changes, the start-up sweep, the two wheels under the hands, the clamp and the light.
 //!
 //! The main hand is the tokens' `needle` spring with feed-forward under three rules, so that it
 //! never shows a value the engine never had:
@@ -9,11 +9,14 @@
 //! 3. what it shows lies between where it stood and the data, on every frame.
 //!
 //! The split hand rides the split-seconds wheel and the main hand the chronograph wheel, as in a
-//! real rattrapante: each pair shares one arbor, so a wheel takes its hand's angle as it is.
+//! real rattrapante: each pair shares one arbor, so a wheel takes its hand's angle as it is. Cause
+//! comes before effect: the clamp is shut on the frame the split hand stops, and it opens on the
+//! frame before the hand leaves (`catchup`).
 
 use super::geom::Scale;
+use crate::common::VirtualLight;
 use fh6_kit::math::{finite_or, smoothstep};
-use fh6_kit::{Gear, Signals, Spring, SpringSpec};
+use fh6_kit::{Gear, Signals, Spring, SpringSpec, Tokens};
 
 /// A drop of less than this (rpm) near the limiter is a bounce off it.
 pub const LIMITER_BAND: f32 = 200.0;
@@ -42,6 +45,8 @@ const LAMP_TAU: f32 = 0.025;
 const LAMP_OUT: f32 = 1e-4;
 /// Time constant of the speed the teeth blur by (s): an uneven step never flicks them.
 const BLUR_TAU: f32 = 0.1;
+/// The light turns while a frame moves it by more than this (degrees).
+const LIGHT_STILL_DEG: f32 = 1e-3;
 
 /// The main hand.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -289,11 +294,14 @@ impl Wheel {
         }
     }
 
-    /// Takes the hand's angle (degrees).
-    pub fn update(&mut self, hand: f32, dt: f32) {
+    /// Takes the hand's angle (degrees). While the clamp holds the wheel (`held`) its teeth are
+    /// sharp, from the clamp's first frame: sharp teeth are what shows that it stands.
+    pub fn update(&mut self, hand: f32, held: bool, dt: f32) {
         let hand = finite_or(hand, 0.0);
         let dt = finite_or(dt, 0.0).max(0.0);
-        if let (Some(was), true) = (self.hand, dt > 1e-4) {
+        if held {
+            self.speed = 0.0;
+        } else if let (Some(was), true) = (self.hand, dt > 1e-4) {
             let now = (hand - was).abs() / self.pitch / (dt * 60.0);
             self.speed += (now - self.speed) * (1.0 - (-dt / BLUR_TAU).exp());
             if self.speed < 1e-3 {
@@ -301,6 +309,12 @@ impl Wheel {
             }
         }
         self.hand = Some(hand);
+    }
+
+    /// Takes the hand's angle at once: another car, the first frame after a gap.
+    pub fn snap(&mut self, hand: f32) {
+        self.hand = Some(finite_or(hand, 0.0));
+        self.speed = 0.0;
     }
 
     /// The sprite's turn, within half a period of its rendered pose, so its light stays where it
@@ -322,6 +336,95 @@ impl Wheel {
     #[must_use]
     pub fn animating(&self) -> bool {
         self.speed > 0.0
+    }
+}
+
+/// The clamp's two arms on the split-seconds wheel. They are shut on the very frame the hand
+/// stops, and they open on a spring from the frame before it leaves.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Jaws {
+    open: Spring,
+}
+
+impl Jaws {
+    /// Open and at rest, on `spec` (the tokens' `snap` spring).
+    #[must_use]
+    pub fn new(spec: SpringSpec) -> Self {
+        Self {
+            open: Spring::new(spec, 1.0),
+        }
+    }
+
+    /// Advances one frame; `shut` while the clamp holds the wheel.
+    pub fn update(&mut self, shut: bool, dt: f32) {
+        if shut {
+            self.open.reset(0.0);
+        } else {
+            self.open.update(1.0, dt);
+        }
+    }
+
+    /// Takes the state at once.
+    pub fn snap(&mut self, shut: bool) {
+        self.open.reset(if shut { 0.0 } else { 1.0 });
+    }
+
+    /// How far the arms stand off the wheel: 0 on it, 1 at rest.
+    #[must_use]
+    pub fn open(&self) -> f32 {
+        self.open.value().clamp(0.0, 1.0)
+    }
+
+    /// True while they open.
+    #[must_use]
+    pub fn animating(&self) -> bool {
+        self.open.value() > 0.0 && !self.open.settled(1.0, 1e-3)
+    }
+}
+
+/// The one light over the hardware: [`VirtualLight`], and whether this frame turned it.
+#[derive(Debug, Clone)]
+pub struct KeyLight {
+    light: VirtualLight,
+    turning: bool,
+}
+
+impl KeyLight {
+    /// The light at rest.
+    #[must_use]
+    pub fn new(tokens: &Tokens) -> Self {
+        Self {
+            light: VirtualLight::new(tokens),
+            turning: false,
+        }
+    }
+
+    /// Advances with the lateral G.
+    pub fn update(&mut self, g_lat: f32, dt: f32) {
+        let was = self.deg();
+        self.light.update(finite_or(g_lat, 0.0), dt);
+        self.turning = (self.deg() - was).abs() > LIGHT_STILL_DEG;
+    }
+
+    /// Takes the lateral G at once: a dash that starts in a corner is lit from its side.
+    pub fn snap(&mut self, g_lat: f32) {
+        // The spring takes a quarter of a second at a time; the token's light is at rest in two.
+        for _ in 0..4 {
+            self.light.update(finite_or(g_lat, 0.0), 0.25);
+        }
+        self.turning = false;
+    }
+
+    /// The light's azimuth (degrees; −135 at rest).
+    #[must_use]
+    pub fn deg(&self) -> f32 {
+        self.light.angle().to_degrees()
+    }
+
+    /// True while it turns: every part it lights changes with it.
+    #[must_use]
+    pub fn animating(&self) -> bool {
+        self.turning
     }
 }
 
@@ -523,7 +626,7 @@ mod tests {
         let mut w = Wheel::new(SPLIT_PERIOD, SPLIT_PITCH);
         for k in -110..=40 {
             let a = k as f32 * 0.5;
-            w.update(a, SEQUENCE_DT);
+            w.update(a, false, SEQUENCE_DT);
             assert!(w.turn().abs() <= 0.5 * SPLIT_PERIOD + 1e-3);
             let teeth = (a - w.turn()) / SPLIT_PERIOD;
             assert!((teeth - teeth.round()).abs() < 1e-3, "whole periods only: {teeth}");
@@ -536,22 +639,84 @@ mod tests {
         let mut a = 0.0;
         for _ in 0..60 {
             a += 0.6 * SPLIT_PITCH;
-            w.update(a, SEQUENCE_DT);
+            w.update(a, false, SEQUENCE_DT);
         }
         assert!(w.blur() > 0.99, "over half a pitch a frame: {}", w.blur());
         for _ in 0..60 {
             a += 0.2 * SPLIT_PITCH;
-            w.update(a, SEQUENCE_DT);
+            w.update(a, false, SEQUENCE_DT);
         }
         assert!(w.blur() < 0.01, "under a quarter pitch a frame: {}", w.blur());
         // One uneven step does not flick them.
         a += 1.0 * SPLIT_PITCH;
-        w.update(a, SEQUENCE_DT);
+        w.update(a, false, SEQUENCE_DT);
         assert!(w.blur() < 0.35, "{}", w.blur());
         for _ in 0..120 {
-            w.update(a, SEQUENCE_DT);
+            w.update(a, false, SEQUENCE_DT);
         }
         assert!(!w.animating(), "a wheel at rest stops asking for frames");
+    }
+
+    #[test]
+    fn the_teeth_are_sharp_from_the_frame_the_clamp_holds_them() {
+        for hz in [60.0f32, 120.0, 144.0] {
+            // The split hand rides on a pull of 9,000 rpm a second, then it is caught.
+            let mut w = Wheel::new(SPLIT_PERIOD, SPLIT_PITCH);
+            let mut a = -30.0;
+            for _ in 0..(hz * 0.4) as u32 {
+                a += 72.0 / hz;
+                w.update(a, false, 1.0 / hz);
+            }
+            assert!(w.blur() > 0.99, "{hz} Hz: a blur on the pull: {}", w.blur());
+            for _ in 0..3 {
+                w.update(a + 0.05, true, 1.0 / hz);
+                assert_eq!(w.blur(), 0.0, "{hz} Hz: sharp on the clamp's own frame");
+                assert!(!w.animating());
+            }
+        }
+    }
+
+    #[test]
+    fn the_jaws_shut_on_their_frame_and_open_on_the_spring() {
+        let snap = Tokens::default().springs.snap;
+        for hz in [60.0f32, 120.0, 144.0] {
+            let mut j = Jaws::new(snap);
+            assert!(j.open() == 1.0 && !j.animating());
+            j.update(true, 1.0 / hz);
+            assert_eq!(j.open(), 0.0, "{hz} Hz: shut on the frame the hand stops");
+            assert!(!j.animating(), "and nothing in the clamp still moves");
+            let mut last = 0.0;
+            for i in 0..(hz * 0.3) as u32 {
+                j.update(false, 1.0 / hz);
+                assert!(j.open() > last || j.open() > 0.999, "{hz} Hz, frame {i}: they open");
+                assert!(j.open() <= 1.0);
+                last = j.open();
+            }
+            assert!(last > 0.999 && !j.animating(), "{hz} Hz: at rest, open {last}");
+        }
+    }
+
+    #[test]
+    fn a_turning_light_asks_for_frames_until_it_stands() {
+        let t = Tokens::default();
+        for hz in [60.0f32, 120.0, 144.0] {
+            let mut l = KeyLight::new(&t);
+            l.update(0.0, 1.0 / hz);
+            assert!(!l.animating() && (l.deg() + 135.0).abs() < 1e-3);
+            // Into a corner of 1.5 g: the light swings 25 degrees.
+            l.update(1.5, 1.0 / hz);
+            assert!(l.animating(), "{hz} Hz: on its first frame");
+            let mut frames = 1;
+            while l.animating() {
+                l.update(1.5, 1.0 / hz);
+                frames += 1;
+                assert!(frames < 200, "{hz} Hz: it comes to rest");
+            }
+            assert!((l.deg() + 110.0).abs() < 0.05, "{hz} Hz: at rest at {}", l.deg());
+            let mut started = KeyLight::new(&t);
+            started.snap(1.5);
+            assert!((started.deg() + 110.0).abs() < 0.01 && !started.animating());
+        }
     }
 
     #[test]

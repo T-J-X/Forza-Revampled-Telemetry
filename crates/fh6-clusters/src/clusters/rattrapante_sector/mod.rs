@@ -8,10 +8,11 @@
 //! The chapter track carries the revs: a cream build-up fill from 0.9 × the shift point, the amber
 //! shift fill, the steady red sector on the limiter, and the double baton's inlay at 12 o'clock,
 //! dark until the limiter and the dash's only strobe (white-hot, 10 Hz, on `Signals::on_limiter`;
-//! a breath with reduced flash). On an upshift the blued split hand freezes at the rpm of the frame before the gear edge,
-//! the coach band fills from it to 12 o'clock by band (go ±100, caution ±300, warning beyond), the
-//! clamp closes on the split-seconds wheel, a shot lands in the group, and after 1.2 s the hand
-//! snaps down onto the main hand (`catchup`).
+//! a breath with reduced flash). On an upshift the clamp shuts on the split-seconds wheel and the
+//! blued split hand stands at the angle of the frame before the gear edge, whatever the dial does
+//! under it. The coach band fills from it to the shift point of the gear that was left, by band (go
+//! ±100, caution ±300, warning beyond), a shot lands in the group, and after 1.2 s the jaws open and
+//! the hand flies back onto the main hand (`catchup`).
 //!
 //! The movement works as a rattrapante's does: the main hand turns the gilt chronograph wheel, the
 //! split hand the steel split-seconds wheel over it, and when the clamp holds the one the other
@@ -33,9 +34,9 @@ mod motion;
 mod tiles;
 
 use crate::common::label::{logo_zone, LogoVariant};
-use crate::common::{SpeedReadout, VirtualLight};
+use crate::common::SpeedReadout;
 use art::{Art, Pose, Turned};
-use catchup::{band, Band, CatchUp};
+use catchup::{band, Band, CatchUp, CAUTION_RPM, GO_RPM};
 use fh6_kit::cluster::Setup;
 use fh6_kit::text::ATLAS_EM;
 use fh6_kit::{
@@ -44,7 +45,9 @@ use fh6_kit::{
     MIN_LIMITER_RPM,
 };
 use geom::{kit_angle, mech, Geom, Scale, FAN_DEG, LIMIT_DEG, RAIL_DEG};
-use motion::{Lamp, MainHand, ScaleTurn, Sweep, Wheel, CHRONO_PITCH, RESUME_DT, SPLIT_PERIOD, SPLIT_PITCH};
+use motion::{
+    Jaws, KeyLight, Lamp, MainHand, ScaleTurn, Sweep, Wheel, CHRONO_PITCH, RESUME_DT, SPLIT_PERIOD, SPLIT_PITCH,
+};
 use tiles::{Area, Tiles};
 
 /// Numerals and gear strings, without allocation.
@@ -70,8 +73,10 @@ const SHIFT_ON_LIMITER: f32 = 0.4;
 const STROBE_FLOOR: f32 = 0.2;
 /// Air between the tabular speed digits (em).
 const DIGIT_AIR: f32 = 0.035;
-/// Numerals within this angle of 12 o'clock give way to the double baton.
-const TWELVE_KEEP_OUT_DEG: f32 = 1.9;
+/// A thousand within this angle of 12 o'clock gives way to the double baton. A shift just before the
+/// point parks the blue hand in the double baton's gap, and that picture needs a full baton's width
+/// free on both sides.
+const TWELVE_KEEP_OUT_DEG: f32 = 2.4;
 /// Keyline offset round the gear (local px).
 const GEAR_KEYLINE: f32 = 3.0;
 
@@ -174,20 +179,19 @@ pub struct RattrapanteSector {
     split_deg: f32,
     chrono: Wheel,
     split: Wheel,
-    light: VirtualLight,
+    light: KeyLight,
     strobe: StrobeClock,
     /// The shift light (the fill, the setting, the lume) and the red sector.
     shift_lamp: Lamp,
     red_lamp: Lamp,
-    /// The clamp's jaws: 0 open, 1 closed.
-    jaw: Spring,
+    /// The clamp's arms on the split-seconds wheel.
+    jaws: Jaws,
     /// The column wheel's turn (degrees).
     column: Spring,
     column_wheel: Wheel,
     speed: SpeedReadout,
     unit: SpeedUnit,
     gear: Gear,
-    no_shift_cue: bool,
     reduced_flash: bool,
     t: f32,
     logo: Logo,
@@ -229,17 +233,16 @@ impl RattrapanteSector {
             split_deg: -FAN_DEG,
             chrono: Wheel::new(CHRONO_PITCH, CHRONO_PITCH),
             split: Wheel::new(SPLIT_PERIOD, SPLIT_PITCH),
-            light: VirtualLight::new(t),
+            light: KeyLight::new(t),
             strobe: StrobeClock::default(),
             shift_lamp: Lamp::default(),
             red_lamp: Lamp::default(),
-            jaw: Spring::new(t.springs.snap, 0.0),
+            jaws: Jaws::new(t.springs.snap),
             column: Spring::new(t.springs.snap, 0.0),
             column_wheel: Wheel::new(mech::COLUMN_PERIOD_DEG, mech::COLUMN_PERIOD_DEG),
             speed: SpeedReadout::new(),
             unit: SpeedUnit::default(),
             gear: Gear::Neutral,
-            no_shift_cue: false,
             reduced_flash: false,
             t: 0.0,
             logo: Logo::default(),
@@ -253,11 +256,6 @@ impl RattrapanteSector {
 
     fn geom(&self) -> &'static Geom {
         Geom::of(self.view)
-    }
-
-    /// The light's azimuth in degrees (−135° at rest).
-    fn light_deg(&self) -> f32 {
-        self.light.angle().to_degrees()
     }
 
     /// How bright the shift lamps are: whole at the shift point, sunk while the red sector is lit.
@@ -296,7 +294,7 @@ impl RattrapanteSector {
         match &self.art.of(self.view).plate {
             Some(set) => {
                 let tiles = Tiles::new(&p.current_transform(), g.env, g.plate, 30);
-                art::fixed_tiled(p, set, g.env, &tiles, self.light_deg());
+                art::fixed_tiled(p, set, g.env, &tiles, self.light.deg());
             }
             None => self.draw_plate_vectors(p, g, pal),
         }
@@ -305,7 +303,7 @@ impl RattrapanteSector {
     /// The movement under the hands, from the floor up: the chronograph wheel, the split-seconds
     /// wheel, the clamp and the column wheel, each with its own shadow.
     fn draw_movement(&self, p: &mut Painter<'_>, g: &Geom) {
-        let light = self.light_deg();
+        let light = self.light.deg();
         let piv = g.pivot();
         let m = &self.art.movement;
         // A wheel whose teeth pass faster than the eye follows shows them as one even ring.
@@ -332,7 +330,7 @@ impl RattrapanteSector {
                 art::turning_tiled(p, set, rect, &shown(areas), light, at, share);
             }
         }
-        let open = 1.0 - self.jaw.value().clamp(0.0, 1.0);
+        let open = self.jaws.open();
         for (set, dark, rect, at, deg) in [
             (
                 &m.lever_l,
@@ -369,7 +367,7 @@ impl RattrapanteSector {
     /// The movement's bridge, over the hands' roots.
     fn draw_bridge(&self, p: &mut Painter<'_>, pal: &Palette) {
         match &self.art.movement.bridge {
-            Some(set) => art::fixed(p, set, mech::BRIDGE, self.light_deg()),
+            Some(set) => art::fixed(p, set, mech::BRIDGE, self.light.deg()),
             None => p.fill(
                 &Shape::round_rect(Rect::from_points(vec2(-390.0, 224.0), vec2(390.0, 239.6)), 6.0),
                 pal.roles.ink.intensity(0.10),
@@ -449,10 +447,11 @@ impl RattrapanteSector {
             let warning = pal.roles.warning;
             band_fill(p, 0.0, LIMIT_DEG, warning.fade(red).into(), warning.fade(0.5 * red));
         }
-        if let (Some(d), false) = (coach, self.no_shift_cue) {
-            let col = band_color(band(d), pal).intensity(0.95);
-            let a = self.split_deg;
-            band_fill(p, a.min(0.0), a.max(0.0), col.into(), col.fade(0.5));
+        if let Some(shift) = coach {
+            // From the held hand to the shift point of the gear that was left.
+            let col = band_color(band(shift.miss()), pal).intensity(0.95);
+            let (a, b) = (shift.deg(), shift.mark(0.0));
+            band_fill(p, a.min(b), a.max(b), col.into(), col.fade(0.5));
         }
         // The double baton's inlay: dark until the limiter, and the only strobe.
         let lit = self.strobe_level();
@@ -515,20 +514,19 @@ impl RattrapanteSector {
             };
             p.fill(&mark, color);
         }
-        // Coach marks at −300, −100 and +100 rpm of the shift point.
-        let live = self.catchup.coach().is_some();
-        for (d, b) in [(-300.0, Band::Caution), (-100.0, Band::Go), (100.0, Band::Go)] {
-            let a = s.angle(s.shift + d);
-            let col = if live {
-                band_color(b, pal).intensity(0.7)
-            } else {
-                tick_mid
+        // Coach marks at −300, −100 and +100 rpm of the shift point: of the gear that was left while a
+        // shift is held, because the dial may already have turned to the next one's.
+        let held = self.catchup.coach();
+        for (d, b) in [(-CAUTION_RPM, Band::Caution), (-GO_RPM, Band::Go), (GO_RPM, Band::Go)] {
+            let (a, col) = match held {
+                Some(shift) => (shift.mark(d), band_color(b, pal).intensity(0.7)),
+                None => (s.angle(s.shift + d), tick_mid),
             };
             p.fill(&Shape::line(g.at(g.track[0], a), g.at(g.track[1] + 4.0, a), 2.2), col);
         }
         // Applied batons at each 1,000 rpm, then the numerals inside them (each a run of its own,
         // so the kit merges them).
-        let light = self.light_deg();
+        let light = self.light.deg();
         let first = ((s.idle / 1000.0).ceil() as u32).max(1);
         let last = ((s.limit / 1000.0).floor() as u32).min(NUMERALS.len() as u32 - 1);
         let marks = |f: &mut dyn FnMut(u32, f32)| {
@@ -563,7 +561,7 @@ impl RattrapanteSector {
         let (Some(main), Some(split)) = (&art.hand, &art.split) else {
             return self.draw_hands_vectors(p, g, pal);
         };
-        let light = self.light_deg();
+        let light = self.light.deg();
         let pose = |frame: Rect, turn: f32| Pose {
             rect: g.placed(frame),
             pivot: g.pivot(),
@@ -648,7 +646,7 @@ impl RattrapanteSector {
     fn draw_lens(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let art = self.art.of(self.view);
         let [r0, r1, half, cap] = g.lens;
-        let light = self.light_deg();
+        let light = self.light.deg();
         let frame = g.placed(g.lens_frame);
         let gear = match self.gear {
             Gear::Reverse => "R",
@@ -812,7 +810,8 @@ impl Cluster for RattrapanteSector {
         // The dash takes the car as it is on its first frame, for another car, on a change of the
         // race flag and after a gap in which it was hidden; it never sweeps to catch up.
         let race_edge = s.race_on != self.race_on;
-        let snap = self.fresh || race_edge || s.car_ordinal != self.car || input.dt >= RESUME_DT;
+        let new_car = self.fresh || s.car_ordinal != self.car;
+        let snap = new_car || race_edge || input.dt >= RESUME_DT;
         self.fresh = false;
         self.car = s.car_ordinal;
         self.race_on = s.race_on;
@@ -825,14 +824,29 @@ impl Cluster for RattrapanteSector {
         }
         self.scale = self.turn.scale();
         self.sweep.update(s.race_on, dt);
-        self.catchup.update(s, self.hand.value(), dt);
         // One value a frame for each hand: its wheel, its shadow and its light all read it.
-        let full = self.scale.limit;
-        self.main_deg = self.scale.angle(self.sweep.apply(self.hand.value(), full));
-        self.split_deg = self.scale.angle(self.sweep.apply(self.catchup.shown_rpm(), full));
-        self.chrono.update(self.main_deg, dt);
-        self.split.update(self.split_deg, dt);
-        self.light.update(if s.g_lat.is_finite() { s.g_lat } else { 0.0 }, dt);
+        self.main_deg = self.scale.angle(self.sweep.apply(self.hand.value(), self.scale.limit));
+        if snap {
+            self.catchup.snap(s, self.scale, self.main_deg, new_car);
+        } else {
+            self.catchup.update(s, self.scale, self.main_deg, dt);
+        }
+        self.split_deg = self.catchup.shown_deg();
+        let shut = self.catchup.clamped();
+        if snap {
+            self.chrono.snap(self.main_deg);
+            self.split.snap(self.split_deg);
+            self.jaws.snap(shut);
+            self.column.reset(self.column_target());
+            self.light.snap(s.g_lat);
+        } else {
+            self.chrono.update(self.main_deg, false, dt);
+            self.split.update(self.split_deg, shut, dt);
+            self.jaws.update(shut, dt);
+            self.column.update(self.column_target(), dt);
+            self.light.update(s.g_lat, dt);
+        }
+        self.column_wheel.update(self.column.value(), false, dt);
         self.stage = stage_of(s, self.stage, self.hysteresis);
         self.strobe.update(self.stage == Stage::Limiter, dt);
         let shifting = matches!(self.stage, Stage::Shift | Stage::Limiter);
@@ -842,14 +856,10 @@ impl Cluster for RattrapanteSector {
             self.shift_lamp.snap(shifting);
             self.red_lamp.snap(self.stage == Stage::Limiter);
         }
-        self.jaw.update(if self.catchup.clamped() { 1.0 } else { 0.0 }, dt);
-        self.column.update(self.column_target(), dt);
-        self.column_wheel.update(self.column.value(), dt);
         self.speed
             .update(if s.speed.is_finite() { s.speed.max(0.0) } else { 0.0 });
         self.unit = s.unit;
         self.gear = s.gear;
-        self.no_shift_cue = s.no_shift_cue;
         self.hero = if input.fonts.display != self.faces.role_display {
             [input.fonts.display, input.fonts.display]
         } else {
@@ -887,15 +897,15 @@ impl Cluster for RattrapanteSector {
     }
 
     fn animating(&self) -> bool {
-        let jaw_target = if self.catchup.clamped() { 1.0 } else { 0.0 };
         self.hand.animating()
             || self.turn.animating()
             || self.sweep.running()
             || self.catchup.animating()
-            || !self.jaw.settled(jaw_target, 1e-3)
+            || self.jaws.animating()
             || !self.column.settled(self.column_target(), 1e-2)
             || self.chrono.animating()
             || self.split.animating()
+            || self.light.animating()
             || self.stage == Stage::Limiter
             || self.shift_lamp.animating()
             || self.red_lamp.animating()
