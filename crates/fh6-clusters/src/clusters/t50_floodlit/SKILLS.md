@@ -6,7 +6,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 | Step | Load | For this dash |
 |---|---|---|
-| Board v5's open points | `automotive-hardware-parity`, `fh6-hmi-design-rules`, `penpot` MCP on one writer | One picture for Lead · Design, the dial beside photos 01 and 08 ([TASK.md](TASK.md), "While you wait"); `MEASURED.md` holds each part's place and size |
+| Board v5 (final since 2026-12-22 13:51 UTC) | `automotive-hardware-parity`, `fh6-hmi-design-rules`, `penpot` MCP on one writer | Any later change starts in `boards\v5\patch40.py`, runs every check of `p40\check\` and goes to Penpot page 07; `MEASURED.md` holds each part's place and size |
 | Suede | `comfyui-hero-textures` | Seamless, 4096 px, nap one way, local lane, seeds recorded. One master serves two places, black and the car's blue: make it neutral grey and let the material colour it |
 | Plate | `film-grade-hardware`, `blender-hero-assets` | The table below. Plate v3.7 is one of that skill's two "ours" examples of what still reads flat |
 | Motion | `instrument-motion`, `rust-best-practices` | `motion.rs` has the needle, the lamps and the limiter, with tests; the drawing uses it since `ce1d62ad` |

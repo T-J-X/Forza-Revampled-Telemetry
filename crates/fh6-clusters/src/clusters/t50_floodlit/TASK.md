@@ -17,7 +17,7 @@
 
 ## Next action
 
-Look test 5 (`D:\FH6\dashes\t50_floodlit\look\`, `look5.log`): the suede at three strengths over the computed start picture, the face's last four cuts, and the housing with every picked value at two keys. Pick beside photos 01, 02 and 08, write why in `DECISIONS4.md`, and put the numbers into the recipe: `RESTYLE`, `SKIRT`, `MARKS`, the light and the materials. Then build `asset-forge` in the build lane and render suede and plate v4 once, at full size.
+Look test 6 (`D:\FH6\dashes\t50_floodlit\look\`, scene `plate6b`, log `look6.log`): the housing in six lights after photo 08, with satin bars, a darker vent frame, and on the left brow fine tucks and a softer shine. Test 5's bars and rim shone like chrome because light came from the sides and from below. Pick one light and one leather with `cmp08.py` and a sheet beside photos 02 and 08, write why in `DECISIONS4.md`, and put the values into `film()` and the materials of `plate.rs`. Then build `asset-forge` in the build lane, render suede and plate v4 once at full size, compose the dial with `compose_plate.py`, and make the sheets with `stage4.py`.
 
 ## Left, in order
 

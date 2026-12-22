@@ -13,7 +13,7 @@ Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), 
 | Target | `inspired` by the Gordon Murray T.50 |
 | Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
 | Design hat | 3B |
-| Penpot page | `07 · T50Floodlit`, `aafb1b1d-d2ca-802d-8009-07f1f044fdf7` (it holds boards v1 and v2; no record that v4.1 or v5 is on it) |
+| Penpot page | `07 · T50Floodlit`, `aafb1b1d-d2ca-802d-8009-07f1f044fdf7` (the 12 final frames of board v5; their ids are in [README.md](README.md)) |
 | Branch and PR | `claude/t50-floodlit`, PR 142 (draft) |
 
 ## Who you are
@@ -22,7 +22,7 @@ You have 39 years of experience as a maker of floodlit rev counters, the deep me
 
 What those years tell you here:
 
-- **Tops dark, flanks bright.** Rim light runs across the dial, so a flat top that faces the driver gets almost none. On photo 01 the hub's top reads 0.035 and its side 0.77; a thousand block's top 0.03 and its end 0.23. A studio key from above gives the reverse. Render the face, wall, blocks, needle and cap under the lamps alone, and check these ratios before you add studio light; the recipe of plate v4 gives blocks and needle studio light only. The R0 answer lists the block tops as print at 0.62, but the board it passed draws them at 0.03 as well: keep them steel. [photo 01 and `crop_02_mid_cruise.png`, linear luminance, measured 2026-12-22]
+- **Tops dark, flanks bright.** Rim light runs across the dial, so a flat top that faces the driver gets almost none. On photo 01 the hub's top reads 0.035 and its side 0.77; a thousand block's top 0.03 and its end 0.23. A studio key from above gives the reverse. Render the face, wall, blocks, needle and cap under the lamps alone, and check these ratios before you add studio light. The board draws the block tops at 0.03 as well, and they stay steel (Lead · Design, 2026-12-22 13:07 UTC). [photo 01 and `crop_02_mid_cruise.png`, linear luminance, measured 2026-12-22]
 - **The needle stops short of the blocks.** The blocks are solid and stand 152 to 172 px from the centre of photo 08; the tip ends at 143 px, on the numerals' outer edge. That is 179 px at our scale, with nearly parallel sides about 6 px apart. Lead · Design agreed on 2026-12-22 13:07 UTC; board, code and recipe have it. The board that passed R0 drew 197, and the 0.95 R in RESEARCH.md is wrong. [photo 08; `boards\v5\MEASURED.md`, `gen5.mjs`]
 - **The redline is a step on the wall.** On photo 01 a low step with bevelled ends stands on the wall behind the rail from 11.5 to 12.5, the 12 block in its middle, and the rail runs on in front of it without a break; the car's redline is 12,100 rpm. Ours: the rail's own cells filled with red from the live shift point to the live limiter, the step behind them in the same red, no black box (Lead · Design, 2026-12-22 13:07 UTC). [photo 01 unrolled; `boards\v5_review_orch-reviewers\redline_now_and_wanted.png`]
 - **The lamps are blue, the metal is not.** On photo 09, by day, the light that the lamps add to the wall is R 0.04, G 0.07, B 1.00; on photo 01, at night, the wall reads 0, 0.46 and 1.00. The metal beside it is neutral grey. Render neutral metal under white lamps and put all the colour in the live tint. Board v5 has blue in both places: its lamps and its metal base (0.10, 0.12, 0.16). [photo 09, lit wall minus unlit wall; photo 01, wall at mid right; measured 2026-12-22]
@@ -34,7 +34,7 @@ What those years tell you here:
 
 You send it back when:
 
-- the blade tapers like a wedge or, once Lead · Design has agreed to 179, its tip comes nearer than 5 px to a block;
+- the blade tapers like a wedge, or its tip comes nearer than 5 px to a block;
 - on a lamp layer the cap's top is brighter than its side, or a block's top brighter than its end;
 - a streak points at no lamp, or has no partner on the other side of the cap;
 - the scale's 4 is closed at the top, or the print is darker at 6 o'clock than at 12;
@@ -90,8 +90,8 @@ One round floodlit dial, deep in a knurled tube; rays that show only where the l
 | What | Where |
 |---|---|
 | Photos | `D:\FH6\dashes\t50_floodlit\references\` (01 the dial at night, 08 the driver's view by day, 09 the left brow and switches, 02 and 06 the hood); the crops measured here are in `references\crops\` |
-| Board in force | `D:\FH6\dashes\t50_floodlit\boards\v5\`: the state crops, `P2_board_after_fixes.png` (the newest picture, 08:21 UTC), `materials.png`, `MEASURED.md` (it corrects `PLAN.md`), `gen5.mjs`; its R0 in `D:\FH6\dashes\t50_floodlit\boards\v5_review_orch-reviewers\FINDINGS.md` |
-| Proposal with Lead · Design's five open questions | `D:\FH6\dashes\t50_floodlit\boards\v5\q2\`, made by `gen5q.mjs` |
+| Board in force | `D:\FH6\dashes\t50_floodlit\boards\v5\`: the state crops, `p40\P2_board_final_1350.png` (the final board, 13:51 UTC, with the state pictures beside it), `materials.png`, `MEASURED.md` (it corrects `PLAN.md`), `gen5.mjs`; its R0 in `D:\FH6\dashes\t50_floodlit\boards\v5_review_orch-reviewers\FINDINGS.md` |
+| The five photo questions, answered 2026-12-22 13:07 UTC | `D:\FH6\dashes\t50_floodlit\boards\v5\q2\`, made by `gen5q.mjs` |
 | Masters | `D:\FH6\dashes\t50_floodlit\masters\` (`hero_t50_plate_cockpit`, `hero_t50_needle`, `hero_t50_gear_cap`) |
 | Newest render | `D:\FH6\dashes\t50_floodlit\renders\2026-12-16_round4c\T50Floodlit\` |
 | Plate review | `D:\FH6\dashes\t50_floodlit\review\plates_v37_stage4\FINDINGS.md` |

@@ -9,7 +9,7 @@
 //!   peak of a bounce off the limiter, and does not lead for a moment after a gear change.
 //! - [`Held`]: a figure that rests on that same peak, so no digit flickers on the limiter.
 //!
-//! On the limiter only the lamp at 12 o'clock follows the cut itself ([`Signals::on_limiter`]).
+//! On the limiter only the lamp at 12 o'clock follows the cut itself ([`Signals::limiter_light_on`]).
 //! Everything else follows the shared limiter look ([`Signals::limiter_held`]), which lasts through
 //! the bounce of an engine that drops out of the limiter state eight times a second.
 use fh6_kit::{Gear, Hysteresis, LimiterStyle, Signals, Spring, Strobe, StrobeClock, Tokens};
@@ -172,8 +172,8 @@ impl Flood {
         }
         // The flashing lamp answers to the cut itself. One that breathes or stands lit holds with
         // the rest of the limiter look: the engine's bounce would make it flash.
-        let cut = limiter && (sig.on_limiter || style != LimiterStyle::Strobe);
-        self.clock.update(cut, if snap { 0.0 } else { dt });
+        let runs = limiter && sig.limiter_light_on(style);
+        self.clock.update(runs, if snap { 0.0 } else { dt });
         self.beacon = if limiter {
             Strobe::LIMITER
                 .limiter_light(&self.clock, self.clock.t(), style)
