@@ -17,7 +17,7 @@ How it came to this:
 
 ## On GitHub
 
-From your worktree in Git Bash, on a pushed head that holds `origin/main` (in the background, 4 to 13 minutes so far, most of it building):
+From your worktree in Git Bash, on a pushed head that holds `origin/main` (in the background, about 15 minutes, most of it drawing):
 
 ```
 bash ~/Documents/Dash_Tools/bin/gh-check.sh --goldens --pictures <an empty folder>
@@ -25,7 +25,7 @@ bash ~/Documents/Dash_Tools/bin/gh-check.sh --goldens --pictures <an empty folde
 
 It asks for the run (`gh workflow run goldens.yml --ref <branch>`), waits and prints the verdict. The run does three things on one machine:
 
-1. **Twice:** your branch draws every picture two times, the second time with the dashes in another order. The bytes must be the same.
+1. **Twice:** your branch draws every picture two times: each dash alone in a program of its own, then after other dashes (four programs, each with every fourth dash). The bytes must be the same.
 2. **Check:** where git holds other bytes for a picture, the test compares the two within its own tolerance.
 3. **Main:** `main`'s code is built in the same place and draws them too. A picture whose bytes your branch changes must be in git with exactly the new bytes. So a change in shared code can no longer move another dash's picture unnoticed.
 
@@ -34,7 +34,7 @@ It asks for the run (`gh workflow run goldens.yml --ref <branch>`), waits and pr
 | `GOLDENS GREEN <sha>` | on exactly your head it replaces both golden runs of rule 16 |
 | `not-in-git`, your own dash | the new pictures are in your folder: open every one and check it like a render (`fh6-visual-review`), copy them to `tests/golden/images/`, commit them by explicit path, push, ask again |
 | `not-in-git`, another dash | your shared code changes that dash: take the change back, or show it to its chat first |
-| `unstable` | the picture depends on something that is not the state (time, a random seed, the order of threads): fix that |
+| `unstable` | the picture depends on something that is not the state (time, a random seed, what was drawn before it): fix that |
 | `gone` | a golden in git that nothing draws any more: delete it with the code that drew it |
 | "older than main's own code" | an old drift within the tolerance, not yours: leave it alone |
 
@@ -97,7 +97,7 @@ From the worktree root in Git Bash (WSL starts in the same folder), with the bui
 gpu-lock.exe run --lane build --thread "<thread>" --job "lavapipe goldens <snake_name>" -- wsl.exe -u root -e bash -lc 'set -eo pipefail; . ~/.cargo/env; command -v cargo; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json CARGO_TARGET_DIR=/mnt/d/fh6-targets/wsl-<worktree> CARGO_BUILD_JOBS=4; FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters --test golden_images <snake_name> -- --nocapture'
 ```
 
-- **One dash by its name, or the whole set: the bytes are the same.** Every dash's test starts with an empty glyph atlas (`Fonts::forget_glyphs`, since 2026-12-22). Before that all dashes shared one, and what a dash drew depended on the dashes before it: two typefaces added to one dash changed 14 pictures of five others, and the atlas was so full that ValkyrieLmp1 lost letters.
+- **One dash by its name, or the whole set: the bytes are the same.** The dashes share one kit, so each dash's test first forgets what the others left in it: the letters in the glyph atlas (`Fonts::forget_glyphs`) and the size of the work textures (`Kit::reset_work_size`), both since 2026-12-22. Before that, two typefaces added to one dash changed 14 pictures of five others, the atlas was so full that ValkyrieLmp1 lost letters, and FaradayMandala drawn alone differed in 4 to 13 pixels from FaradayMandala drawn after another dash. GitHub's run draws both ways every time.
 
 - **Run it as root (`-u root`).** The toolchain is installed for root only (`/root/.cargo/bin`), and since 2026-12-08 WSL's default user is no longer root. Without `-u root`, cargo is not found. A script that then prints SHA-256 lines shows the old PNGs and can still exit 0, so nothing is written or checked (seen on 2026-12-08). `set -eo pipefail` and `command -v cargo` make a missing toolchain fail the job.
 - **Proof that it ran:** the log shows cargo `Compiling` or `Finished` lines and the `image goldens:` line below. A SHA-256 list alone proves nothing.
