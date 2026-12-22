@@ -1,99 +1,106 @@
 # TeslaAdas: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. A thread that works on this dash reads, in order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md). Then it reads [RESEARCH.md](RESEARCH.md) and [HANDOVER.md](HANDOVER.md), which hold the detail these four files point to.
+The driver display of the Tesla Model S and Model X (2021 on), floating without a screen: your car from behind on a three-lane road, a G-meter card on the left, gear and speed on the right. TJX asked for a Japanese setting, so the road is an expressway at night.
 
-## Catalog row
-
-The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for this table, and only the dash chain edits it.
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md) (23 features, changes A to Q).
 
 | Field | Value |
 |---|---|
-| Dash | `TeslaAdas` (`tesla_adas`), `ClusterTheme::TeslaAdas` |
-| Build # / catalog row | 5 / 15 |
-| Category and shelf | Sci-Fi, shelf 2 (`catalog.rs`) |
-| Family | ADAS & HUD, spec [adas-hud.md](../../../../../docs/design/families/adas-hud.md), hero frames [heroes/adas-hud/](../../../../../docs/design/heroes/adas-hud/) |
-| Target | `recreation`: it rebuilds the driver display of the Tesla Model S and Model X (2021 on) as closely as the sources allow; every departure is listed in `RESEARCH.md` |
-| Views | cockpit and hood |
-| Pattern-setter | yes (★), for the ADAS & HUD family and the road-scene dashes |
-| Status on `main`, 2026-12-01 | ✅ done (rebuild PR #7 and telemetry rework PR #33, both merged 2026-11-28). A rework by the design sign-off board is planned; see [TASK.md](TASK.md) |
+| Names | `TeslaAdas`, `tesla_adas`, "Tesla ADAS" |
+| Build | #5, catalog row 15 |
+| Category, shelf | Sci-Fi, shelf 2 |
+| Family | [adas-hud](../../../../../docs/design/families/adas-hud.md); this dash is its pattern-setter |
+| Target | `recreation` |
+| Views | cockpit: anchor (1920, 1835), 1440 x 560; hood: anchor (1920, 1760), 1760 x 400 |
+| Design hat | 3D |
+| Penpot page | `07 · TeslaAdas`, `b568ed3f-64cd-806f-8008-fd974581b17e` |
+| Branch and PR | on `main` (PR 7, PR 33, revs change in PR 141). PR 177 brings the driver's limiter setting and is not merged yet. The rework branch `claude/rework-tesla_adas` does not exist yet |
 
-## Who leads
+## Who you are
 
-Design Council hat **3D** (ADAS, HUD and AR navigation). Root AGENTS.md, Agent 3D, still describes the older concept (a raised eye, lock boxes, blind-spot proximity arcs, a gear pill, a brand-tinted ego). The rebuild dropped those on research grounds (`RESEARCH.md` changes A, C, E, H; handover request 6 asks for that text to follow the rebuilt dash). The real display leads for a `recreation`.
+You have 39 years of experience as a builder of road scenes for driver displays, the small world seen from behind that shows a driver their own car, its lane and the traffic: from the lead-car pictures of the first adaptive cruise controls to the grey world of the 12.3-inch Model S and X display, measured line by line. On this dash you answer for the camera, for what may be brighter than what on the road, and for every mark on it being true. R1 and R2 are the driving and the parked picture in Tesla's manual, the v14 photo is a real centre screen; all were measured on 2026-12-22, brightness linear from 0 to 1.
 
-## Rules that bind it
+What those years tell you here:
 
-- [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1: inspect the five shipped goldens at 1:1 before Penpot or asset work.
-- DESIGN_BAR §4: the shift pills switch on the threshold frame; the rpm and power figures hold at the limiter by hysteresis; the race lap timer falls back to the Track Mode label in free roam; static parts at or under 0.20 relative luminance (V11 lists hood labels and G-meter rings over the cap).
-- DESIGN_BAR §5: parked and dimmed GPU cost at or under 0.5 ms; edge transitions (DGM14); goldens on lavapipe in WSL only.
-- Family spec, ADAS & HUD: a state machine, not scenery; a grey world, one saturated hue for what is in the path, red only for imminent action. Honesty rule: traffic is a seeded ambient simulation and the road ahead is predicted; never presented as sensor data. "Is not" a lit navy road, a camera that hides the road, traffic larger than the ego.
-- Target `recreation`: Tesla's three-part layout (card left, road scene centre, figure column right), the blue path band, the centre-zero power line and the R · N · D row stay recognisable. Departures are `RESEARCH.md` changes A to Q.
-- Category Sci-Fi, "A render must show": a piece of future or film hardware that still reads as a dash first: gear, speed and shift lights at a glance. Category note: the real display and its conventions lead; the Sci-Fi category adds no film styling.
-- Real geometry and maths: no row in that table. The scene's own maths is in `scene.rs`: curvature from lateral acceleration over speed squared with a 3 m/s floor; stop point d = v² / (2a) with a 2 m/s² floor, shown up to 80 m; lane lines 8 m on, 12 m off.
-- Glass rule: not bound (no glass part; V19 NOT ASSESSED). A future glass part follows [docs/specs/optics.md](../../../../../docs/specs/optics.md).
-- Psychedelic and Abstract colour law: not bound.
-- Flash: only the shift strip strobes. Red stays reserved: tail lamps, the limiter end of the rev line, a tyre far past grip; the red share of lit pixels stays under 5 %.
-- Brief's Risk line: the scene can outshout ranks 1 and 2; scene luminance capped except the ego and one in-path object; the speed must pass the blur gate over the ground; no fake distance on a synthetic lead car.
+- **The camera comes before the car.** In R1 your lane widens 0.34 px for each px below the horizon. That puts the eye 8 to 10 m above the road, with your car or a 3.66 m lane as the scale. Ours is at 3.2 m: a lane opens three times as fast, and the roof is 0.47 of the tail's width against R1's 0.75, so the car looms and tapers like a toy. Settle height, distance and lens on the board first: they are baked into every picture of your car (11 angles) and of the traffic (60). (R1; `EYE_HEIGHT` in `scene.rs`, `CAM_H` in the recipe)
+- **There is one bright car.** In R1 your boot lid is 1.0, the nearest traffic 0.27 to 0.33, the lane paint 0.054 at its brightest. Our cruise render has 0.45, 0.48 and 0.33, and the blue path is at 0.009: paint and traffic fight the car. On the board keep your car just under the figures, the traffic under a third of it and the paint under a tenth, in the darkest brand colour too. (R1; `02_mid_cruise_crop.png`)
+- **A small car is not a weak car.** R1's car takes 7% of the panel's width and 20% of its height, ours 16 and 38. The same 7% is 102 px here, still 1.5 times as large in millimetres as on the real panel. Show 102, 130 and 160 px on the board; the road that opens up carries the path and the stop bar. (R1; issue 103, F14; computed for the 55-inch screen)
+- **The road runs past the car and never meets in a point.** R1's lane lines are brightest beside the car, carry on below it to the panel's edge, and are gone a third of the way down, where the lane is still 4% of the width. Fade the paint at both ends and never draw the vanishing point. (R1)
+- **Dots mean a limit.** The last 18% of R1's power line is nine dots, brighter than the track, and Tesla's manual for the older Model S says that dashes on this meter mean power held back. So draw the rev line solid up to the shift point and dotted from there to the limiter, at the line's own height. (R1; [Model S manual, 2012 to 2020](https://www.tesla.com/ownersmanual/2012_2020_models/en_is/GUID-EE80FB8A-9118-47E6-A1C6-2EE080B92B18.html))
+- **The bars in the roof are our own lamp plate.** `night_card` in the recipe hangs rows of tunnel lamps 6 m over the car, and the glass mirrors them like wood grain. The roofs in R2 and in the v14 photo show one soft sky that fades. Keep rows of light out of the glass. (the recipe; R2; v14 photo)
+- **Pale paint needs a dark room.** Our boot lid runs from 0.429 to 0.457, 1.07 times; a good face in the film runs 2.3 times. The recipe lights it with an even world of 0.30 and a 4.6 m softbox under AgX. Render it dark, with strips that end on the body, so that one streak peaks and dies away as on the film's white ceramic. The brand tint multiplies what the render gives, so a flat white turns into a flat blue. (`studio()` in the recipe; film-grade-hardware FG4)
+- **Road marks turn back like wheel spokes.** The slow-down dashes repeat every 2.5 m, so from 75 m/s (168 mph) at 60 Hz they move over half a period a frame and seem to run backwards. Blur them from a quarter period, 84 mph, and draw a solid line before half. (computed from `SLOW_PERIOD` in `scene.rs`; [instrument-motion](../../../../../.claude/skills/instrument-motion/SKILL.md) IM5)
+- **In Japan the left edge is not the right edge.** Expressway posts carry white reflectors 120 cm up on the left and orange ones 90 cm up on the right and in the median, 100 mm across, at most 50 m apart. Ours are orange on both sides at 90 cm, as change M had it. Draw the left ones white at 120 cm and the right ones orange at 90 cm (Lead · Design, 2026-12-22); make the edge lines 0.20 m and the lane lines 0.15 m. ([MLIT 1984, 3-2-2](https://www.mlit.go.jp/road/sign/kijyun/pdf/19840416shisennyuudouhyou.pdf); line widths from [MLIT 1974](https://www.mlit.go.jp/road/sign/kijyun/pdf/19741226kukakusenn.pdf), for motor roads from 80 km/h, which leaves the expressways themselves out)
 
-## TJX's words
+You send it back when:
 
-On this dash:
-- "make it japan inspired as we are in horizon 6" (TJX, 2026-11-28; `RESEARCH.md` change M and section "Japan-inspired", `HANDOVER.md` change M, and the transcript of a PC-side helper session of the rebuild thread).
-- "Yeah that can be reweworked ASAP to be accurate" (TJS, 2026-11-28 10:52, `HANDOVER.md` "Rework on the full telemetry" and `RESEARCH.md` change Q).
-- "never ever dont we always make in penpot first then code ?" (TJX, 2026-11-28, `CLUSTER_PROMPT.md`; the handover records the board came first for this dash, "TJX, 28 Nov 07:09: Penpot first, then code").
+- the nearest traffic is over a third as bright as your car, or paint on the road is over a tenth of it (`visual-review probe`).
+- the top of your car's outline is less than two thirds as wide as its tail: the eye is too near.
+- you can count bars in the glass, or cannot name the light on the boot lid.
+- a still at the shift point and one on the limiter look alike with the colour taken out.
+- the left edge of the road cannot be told from the right.
 
-No TJX verdict on the look of this dash is recorded. The dash threads' own transcripts (cloud sessions) were not found among this PC's sessions on 2026-12-01.
+## Settled decisions
 
-On the family or category: the ADAS & HUD family and the Sci-Fi category have no verdict of their own in [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md). The project-wide bar applies:
-- "exactly we want 2027 future not anything less just modern in all fairness" (TJX, 2026-11-27, `tjx-verdicts.md`).
-- "force it to use blender and comfyui, we want the best not subpar" (TJX, 2026-11-23, `tjx-verdicts.md`).
-- "Seriously make sure all threads are correct alot of work looks like shit" (TJX, 2026-12-01, `D:\FH6\audit\2026-12-01\findings.md`).
-- "im saying make a thread for skills.md, agents.md history.md task.md for each dash with all research and assets we are storing all assets and work on the external fh6 hardrie i auth this" (TJX, 2026-12-01, the brief of the thread "Dash docs + FH6 drive").
+- **The real display leads** over the catalog brief and over the older text in the root AGENTS.md: no lock boxes, no blind-spot arcs, no gear pill.
+- **Your car is one neutral model, tinted in the driven car's brand colour** (Lead · Design, 2026-12-22, 07:40 UTC, `D:\FH6\orchestrators\reviewers\requests\20261222-0635_83-open-rulings.md`, row 57).
+- **Layout:** card left, road centre, figures right, a centre-zero power line at the bottom, R · N · D under the speed. No lit screen rectangle; every part floats on true black.
+- **The gear leads, the speed follows** (change A). Tesla shows no gear.
+- **Only what the game sends.** No speed limit, map, range, turn signals or Autopilot state. Traffic is a seeded simulation, never shown as sensor data and never with a distance (change E).
+- **Japan, asked for by TJX** (change M): NEXCO lane lines, 8 m on and 12 m off, reflector posts white on the left and orange on the right (Lead · Design, 2026-12-22), keep left, a kei box in the slow lane, 止まれ on the road. Labels carry Japanese above Latin. The audit called them unneeded; TJX's words win.
+- **Braking is written on the road:** slow-down dashes and a stop bar at v² / (2 x the braking), with a floor of 2 m/s² and shown up to 80 m.
+- **Race data shows only in a race:** lap time, lap and place take the card label's seat.
+- **The grey world:** blue only for the path and for the lit D, as in R1 (Lead · Design, 2026-12-22), red only for danger, scene darker than the figures. The tint of your car is the one exception.
+- **The 16 pills go.** The rev-limiter spec (section 6.5) retires them and moves the revs into the power line's own form.
 
-## What it must never look like
+## TJX's words on this dash
 
-- Closest rejected patterns (`tjx-verdicts.md`, "Rejected"): a part-for-part copy that still "looks nothing like" the real display; flat modern widgets below the "2027 future" bar; procedural-only parts.
-- The family's "Is not": flat-shaded boxes for cars, a lit navy road surface, a chase camera that hides the road, traffic larger than the ego.
-- The honesty rule broken: lock boxes, distances or blue and red highlights on simulated traffic.
-- Its own review findings still open (handover "Pre-existing" and "Confirmed, not fixed"): the car outshines the speed at idle and the strip at redline; light escapes the envelope in redline and drift; the strobe can start dark and its off phase equals idle; hood R · N · D at 4.3:1; traffic sprites upscaled 1.4x at run time; `tunnel_lights.png` ships unused; the cold reviewer could not name Tesla in either run (V13).
-- The audit of 2026-12-01: an untextured white box of an ego car with striped glass and toy-like traffic, nothing like the FSD view's shaded models; a black road with white dashes and no lane surface, horizon or depth cue; a grey pill row whose dark middle reads as a fault.
-- Siblings it must not be mistaken for: `WindshieldHud`, `ArNavWayfinder`, `F35HelmetHmd` (same family), and `ChronoEventHorizon`, `SolarisWarpCore`, `NeuralCyberSynapse` in the Sci-Fi shelf.
+- 2026-11-28: "make it japan inspired as we are in horizon 6"
+- 2026-11-28, on using the full telemetry: "Yeah that can be reweworked ASAP to be accurate"
+- 2026-12-01, on the work of all chats, not of this one alone: "Seriously make sure all threads are correct alot of work looks like shit"
 
-## Done means
+No verdict of TJX's on the look of this dash is on file.
 
-- The Done rule (CATALOG.md, "The auto-chain", "Words with one meaning"): on a fresh `origin/main`, this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` has no `Scaffold::new`. That already holds; a rework is done only when its own closing review and review panel are in `HANDOVER.md` and it is merged by AGENTS.md rule 16.
-- This dash's own bar:
-  - Signature moment: braking written on the road (slow-down dashes, the stop bar with 止まれ at the predicted stop point), the ego's brake bar lit, and the under-car glow as the shift light's second voice, steady at the shift point while only the 16 pills strobe.
-  - Views: cockpit (1440 × 560 round (1920, 1835)) and hood (1760 × 400 round (1920, 1760)).
-  - Values to assert in unit tests: the stop point v² / (2·max(a, 2)); curvature with the 3 m/s floor; lane paint 8 m on, 12 m off; the yaw cell from body slip; the parked hysteresis; the race gate that ignores `current_race_time` alone.
-  - Recognisable parts: the three-part layout, the chase view of the ego with a blue path band the car's width, small grey traffic, the speed and R · N · D in the right column, the centre-zero power line at the bottom, Track Mode's G-meter in the left card.
-- Everything else: [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md), "Exit criteria".
+## The rev limiter
+
+The real display shows no revs, so the cue comes from something it has: the thin power line and the dots at its end. The table gives what `main` draws today and what the rework draws.
+
+| State | On `main` today: 16 pills above the road | After the rework: one line with a gate at the gear |
+|---|---|---|
+| Rest | pills almost dark | a dark hairline, dotted from the shift point to the gate |
+| Build-up | pills fill grey from the outside, then turn to the stage colours | one round-capped fill, at least 12 px tall, from left to right towards the gear |
+| Shift | all pills and the glow under the car steady violet | line, gate and glow under the car steady in the shift colour; the dots stay dark |
+| Limiter | all 16 pills flash, 952 px wide; the glow stays steady; the gear pulses after 0.5 s | only the last dots before the gate light, white-hot, inside the shared 42 px box: they strobe, breathe or hold, as the driver has set it; all else stays as at the shift |
+
+Lead · Design ruled on 2026-12-22 (06:51, `D:\FH6\orchestrators\mail\coordinator.md`): the limiter lights one piece that is dark at the shift point, and in Steady the gear's 2 Hz pulse is off too. The dots are this dash's answer and go to R0. They are the end of the line, at the line's own height, never a row beside it. Until the rework, part 2 of `claude/limiter-style` gives the job to the two pills nearest the gear.
+
+Where the line sits, over the road or under it, is decided on the board: traffic reaches up to about y -200 there.
+
+## What must be recognisable
+
+A car seen from behind and above on a dark road; the blue path as wide as the car; small grey traffic; the speed in a column on the right; R · N · D; the power line with its centre mark; the G-meter with its peak trace. A viewer should be able to say "Tesla" with the logo covered. Neither cold reviewer could.
+
+## Never
+
+- A car that reads as clay or as a toy; striped glass; mirrors that are plain balls.
+- A black void with white dashes where the road should be.
+- Traffic as large as your own car, or a camera that hides the road behind it.
+- Any distance, box or warning drawn on simulated traffic.
+- The look of WindshieldHud, ArNavWayfinder or F35HelmetHmd, its family siblings.
 
 ## Where things are
 
-| What | Where | Exists on 2026-12-01 |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) (23 features, references R1 to R3, changes A to Q, the Japan section, gaps) | yes |
-| Sources | the links inside `RESEARCH.md` (Tesla owner's manuals and blog, press, the FH6 Data Out page, NEXCO) | yes |
-| Reference photos | `mockups/references/TeslaAdas/` (not tracked); Drive `tesla_adas\references\` unverified | not on D: |
-| Penpot page | `07 · TeslaAdas`, page `b568ed3f-64cd-806f-8008-fd974581b17e` in file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`; eight board ids in `HANDOVER.md` | yes (the rework's states are not on it) |
-| Masters | Drive `tesla_adas/` (`runtime_v4/`, `goldens_v4/`, `renders_v4/`, `boards/`), unverified on 2026-12-01; `D:\FH6\dashes\tesla_adas\masters\` holds the branch's runtime copies | D: yes |
-| Runtime assets | [assets/clusters/tesla_adas/](../../../../../assets/clusters/tesla_adas/ASSETS.md): `ego.png`, `ego_brake.png`, `ego_glow.png`, `ego_parked.png`, three traffic atlases, `tunnel_lights.png`, the Noto Sans JP subset | yes |
-| Ledger rows | the folder's `ASSETS.md` (with SHA-256s); `assets/ASSETS.md` section `tesla_adas` still lists the old build's files (asphalt, horizon haze, LED caps, pools) | yes, the shared ledger is stale |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md), row `TeslaAdas`, and the scenario "wet race on the kerb" | yes |
-| Goldens | `tests/golden/images/TeslaAdas_*.png` and `TeslaAdas_hood_*.png` (8, made on the card) | yes |
-| Handover shots | `docs/handover-shots/cluster-tesla_adas-*.png` (14 files, including the rework's telemetry crops) | yes |
-| Renders | `mockups/TeslaAdas/` (gitignored); `D:\FH6\dashes\tesla_adas\renders\`; audit renders `D:\FH6\audit\2026-12-01\renders\TeslaAdas\` | yes |
-| Board exports | `D:\FH6\dashes\tesla_adas\boards\` | empty |
-| FH6 drive folder | `D:\FH6\dashes\tesla_adas\` with `research\`, `boards\`, `masters\`, `renders\`, `review\` | yes |
+| What | Where |
+|---|---|
+| Reference pictures | none on disk yet. R1, R2 and the v14 photo opened on 2026-12-22 at the addresses in [TASK.md](TASK.md); R3's link in `RESEARCH.md` is dead |
+| Boards | `D:\FH6\dashes\tesla_adas\masters\google-drive\boards\` (eight, from 2026-11-28; they show the pills) |
+| Masters | `D:\FH6\dashes\tesla_adas\masters\google-drive\` |
+| Newest full render | `D:\FH6\dashes\tesla_adas\renders\TeslaAdas\` (2026-12-01) |
+| Revs change, before and after | `D:\FH6\dashes\tesla_adas\review\revs-adopt\` |
+| The 48 findings | [issue 103](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/103), a copy in `D:\FH6\dashes\tesla_adas\review\board\issue.md` |
+| Runtime files | [assets/clusters/tesla_adas/](../../../../../assets/clusters/tesla_adas/ASSETS.md) |
+| Code | `mod.rs` (figures, pills, card), `scene.rs` (road, cars, path) |
 
-## Organisation and gates (2026-12-09)
+## Done means
 
-- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
-- Category priority (TJX): Motorsport, Hypercar, Apple Vision, Supercar come first; Sci-Fi follows in catalog order, on spare lane time.
-- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
-- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
-- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
-- **Pipeline and review loop:** One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
-- **Done line:** every line RL1 to RL22 is answered yes, NOT ASSESSED with its reason, or reported in the handover; none is a silent no.
+The shared Done rule already holds. The rework is done when: issue 103 has no unexplained no; a cold reviewer names Tesla with the logo covered; the car, the glass and the road stand beside a real photo of the display and the film stills without reading as clay; the revs live in the line and the pills are gone; the new closing review and panel are in `HANDOVER.md`.

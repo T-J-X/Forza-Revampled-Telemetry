@@ -1,110 +1,82 @@
-# GeodesicWell: skills, tools and reuse
+# GeodesicWell: skills, Blender plan and motion plan
 
-Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU, cloud and build lock rules (section 5); the phase table is [phase 7 SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step | Load | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md) | Freeze expectations: the Apple Vision line (world-fixed graphics, parallax), the family's honesty rule, the comfort rules |
-| 1. R&D | web search, the built-in browser | Fetch the GP-B concept art and logo, check B1 to B6 at 1:1, confirm the Gaussian-curvature formula in a printed text if one is found, open the leads of RESEARCH.md §10 (Quilez filterable grids, NASA's GP-B page), measure the benchmark camera pitch |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1 to KPR5) | Inventory `fh6_kit::perspective`, `shape` polylines, springs, `blue_noise_128.png`, `common/`; record that there is no kit |
-| 2. Penpot | Penpot MCP through a local copy (`gpu-lock take --lane penpot`), `driver-glance-and-motion-audit`, `instrument-motion` | Done: board R2.5, cockpit, hood and compact. Audit a moving run of a board (24 frames at 60 Hz through `visual-review flash`), never only its stills (RESEARCH.md 12.2) |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | The studio panorama that the steel ball mirrors (SDXL and 4x-UltraSharp, seed 145211) |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets`, `film-grade-hardware` (FG1 to FG12) | The polished steel ball, layer by layer (the panorama, the sheet, the lamps), and the limiter's jewel |
-| 5. First build and direction check | `fh6-visual-review` (DC lines, `cold-reviewer`), `automotive-hardware-parity` (AHP1 to AHP7, AHP11), `optical-oled-physics-audit` (OOP1 to OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Real-versus-render sheet against the GP-B image; the Apple Vision sibling sheet; both views |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | Lattice pieces of about 60 px as `Shape::Line` with butt caps, from the maths in [field.rs](field.rs) and the movers in [motion.rs](motion.rs); no path |
-| 7. Verify | `rust-testing`, `gpu-lock` | Maths tests; CPU bench of the polyline chunks; moiré and flow checks; goldens on WSL lavapipe for both views |
-| 8. Product page | `preview-export` | `mockups/GeodesicWell/index.html` |
-| 9. Handover | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | Departures: κ_g path, well direction, ring at ρ = s, cell LOD, comfort switch |
-| 10. Closing review | the four quality-bar skills, `design:design-critique`, `design:accessibility-review`, `rust-review` with `rust-skills`, `requesting-code-review`, the six-lead panel and `review-panel-checker` | Panel hat 3D |
+| Studio plate | `comfyui-hero-textures` | One panorama for the ball to mirror: black room, thin strip lights, nothing else |
+| Ball and jewel | `film-grade-hardware`, `blender-hero-assets` | One run makes both. FG2, FG9, FG10 and FG11 decide. Compare with film stills 03 and 06 |
+| R2.4 on the Penpot page | `penpot` MCP on one writer, `optical-oled-physics-audit` | The passed ball and jewel in place, every kit part of the table below, the housing, the three rulings of item 2 in [TASK.md](TASK.md) |
+| Code | `rust-best-practices`, `instrument-motion` | `field.rs` and `motion.rs` are written; the loop in the ball and the three rulings of item 2 are left, in files with no `Painter`, tests first |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Parallax pair, tear against labels, flash audit of the moving lattice |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3D) | Requests go through orch-apple-vision |
+
+## Blender plan
+
+The layers from the floor up. Blender makes the ball and the jewel in one scene (`BALL` in the recipe, 13 passes): Cycles, 4096 px masters, 256 samples, orthographic at the angle each view sees them from (ball 21.6 degrees in the cockpit and 13.7 in the hood, jewel 28.9 and 21.8; the hood's computed for its eye at 296 units). The kit draws the rest. R is the ball's radius. "Proposal" means no board or review has asked for it yet.
+
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Studio plate | black room, three thin strip softboxes, one large side softbox, contrast raised by gamma 1.8 | below the horizon its mirror image in a black glass table: all of it at a graze, 7% at 30 degrees down, none from 72 | SDXL, enlarged to 4096 x 2048, seed 145211 | version 1 was a bright room with ceiling trusses; the new prompt is not rendered | no wall, beam, floor or window anywhere in the ball |
+| Lattice | printed line of light, drawn by the kit; 2 px near the driver, fainter with distance (M1) | lit from the rim: 1 / (1 + (d / h)²), d the distance to the rim, h 72 units to start with; one brightness where two lines cross | `assets/glass/blue_noise_128.png` against banding | R2.3 lights the threads next to the rim; the falloff is a proposal | brightest beside the rim, no dots at the crossings |
+| Rim groove | a channel pressed into the sheet, drawn by the kit | near wall dark, far wall lit by the arms; lattice lines break at its lip | none | two flat lines on the board. Proposal | the channel has a depth when the arms are dark |
+| Arms of light | a lamp lying in the groove, in the stage colour, 9 px near to 5 px far | hot along the far wall of the groove, soft toward the near wall | none | a stroke with a 2 px white line down its middle on the board. Proposal | a lamp in a channel, not a stroke on top of the floor |
+| Limiter jewel, four parts | steel seat, roughness 0.09; smoked glass cabochon, index 1.52; satin cup, roughness 0.38; white die | dark: the plate and the ball's lamps, at three light keys, knee 0.12 to 0.35. Lit: its own die only, so the light stands inside the glass and spills on the seat | none | in the recipe since 2026-12-22, not rendered | a stone set into the rim, also when it is dark |
+| Contact shade | the lattice under the ball made fainter by the kit; no black shape | dimmed by 1 / (1 + (r / R)²)^1.5: all at the contact, 35% at 1 R, 9% at 2 R, on the floor plane | none | a black ellipse on a black floor on the board. Proposal | you can point to where the ball touches |
+| Steel ball, world layer, one per view | polished stainless, colour [0.672, 0.637, 0.585], roughness 0.05; no scratch, seam, grain or mark | the plate alone, knee 0.05 to 0.10: a dark lower half | studio plate | preview 1 not used; this version not rendered | beside `06-white-ceramic-G05692.png`: dark, with a thin lit edge |
+| Steel ball, lamp layer, one for both views | the same steel | key softbox 38 degrees up with a thin strip beside it, a dim bank overhead, a cool and a warm lamp behind for the two edges; knee 0.12 to 0.25, so both layers together stay at or under 0.35 | none | not rendered | you can name each light, and none is a flat patch |
+| Rim and lattice in the ball | live, drawn by the kit in the stage colour | a closed loop: near point 0.20 R under the centre, sides 0.74 R out level with it, then up along the outline to the top. True width half a pixel: draw 2 px in the true place | reference only: `well_cockpit.exr`, `well_hood.exr` | on the board an arc 0.48 R under the centre, 4 px wide | lit as far as the arms; it closes at the shift |
+| Torn edge | cut ends of single lines beside true black, drawn by the kit | amber on each end, fading along its line; no lip, no zigzag | none | single cut ends that glow on R2.2 (yes, Lead · Design) | you can count the cut lines |
+| Housing | frameless pane over the covered factory dials (a HUD) | no edge light on live data; unlit parts `#000000` | none | not drawn; TASK.md item 2 | nothing of the factory dash shows |
 
 ## Motion plan
 
-The movers live in [motion.rs](motion.rs), with no painter and no clock of their own; each has one value a frame, and every part that belongs to it reads that value. "Code" means written and tested; nothing is drawn yet.
+The sheet and the movers are written and tested (`field.rs`, `motion.rs`); nothing is drawn. A constant with no source in brackets is from the board; "proposal" is not settled. k is the rim radius divided by 150.
 
-| What moves | Driven by | Model and constants (source) | Drawn | Status |
+| What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
-| The well under the ball | the felt force, from `g_lat` and `g_long` | Spring 0.168 s, ζ 0.9 on each axis (token `gBall`). Sets off at half a sigma per g (the brief) and eases off toward the view's limit (RESEARCH.md 12.3, computed from the board). A jump over 3 g between two packets holds it 0.2 s (guess) | the sheet, the rim, the jewel, the bowl and the ball's mirror | Code |
-| The well's depth | the size of the same force | 0.32 s, + 0.107 s per g, at most 0.427 s (RESEARCH.md section 4) | the same | Code |
-| The rim's two arms | raw `rpm` between `idle_rpm` and `limiter_rpm` | None: a lit scale follows the raw revs (`instrument-motion`, bar) | light in the rim's channel, from the near point to the far point | Code |
-| The build-up | raw `rpm` from 0.85 of `shift_rpm` (token `revStages`) | Straight line from 0.35 of its light at the first frame to 1 at the shift (guess, seen on the board) | the halo, the core and the arms' heads | Code |
-| The shift | `shift_rpm`; lets go 120 rpm lower (token) | Full on its frame, then an afterglow of 25 ms (token `shiftLights`) | rim white, bowl and halo blue, steady | Code |
-| The limiter's red | `Signals::limiter_held` | Full on its frame, held 0.5 s by the kit, then 25 ms | bowl and halo red, steady | Code |
-| The jewel | `on_limiter` | `Strobe::LIMITER`, 10 Hz, lit on its first frame, a fifth of its light in the dark half (token `limiterStrobe`); a 2 Hz breath or a steady light by `limiter_style` | the lens at the rim's far point, the only strobe | Code |
-| The lattice | `velocity_x`, `velocity_z` | Squares of (v + 8) / 10 m, so at most 10 lines a second (RESEARCH.md 12.1). A family of lines gives its light to a steady glow between 1.5 and 2.5 lines a second (12.2). Still under 0.05 m/s, and with the comfort switch | faint grey lines; the lit threads in the bowl | Code |
-| The slip chevron | the same two | `atan2`, above 5 m/s and moving forward; fades in between 2 and 6 degrees (blind read) | a mark on the sheet beside the ball | Code (angle); the fade comes with the drawing |
-| The tear | `tire_combined_slip_*` over 1.0, heals under 0.9; the drift angle over 6 degrees when the packet has no slip | Opens on 0.102 s, ζ 1 (token `snap`), heals on 0.168 s, ζ 0.9 (token `fast`); one side at a time | the rift, its amber edges and torn threads, the gap in the rim | Code |
-| The upshift's wave | `HeroGear::since_change`, upshifts only | One ridge from the ball to the rim in 0.2 s, 0.027 s high (guess) | the sheet | Code (shape); the clock is the kit's |
-| Start-up | the first `race_on` the dash sees | The sheet is laid outward in 0.6 s (guess, on token `emphasizedDecelerate`); the light runs round the rim and back in 0.35 and 0.30 s (token `ignitionSweep`) | the lattice and the rim | Code |
-| The lamps on the ball, the rim's lips and the shadow | `g_lat` | `common::VirtualLight`: -135° and up to 25° at 1.5 g, 0.150 s, ζ 1 (token `light`) | the ball's lamp layer turns about its centre; lips and shadow are live | With the plates |
-| Speed | `speed` | `Hysteresis` 0.6 (`common::speed`) | figures | With the drawing |
+| Dent, rim and jewel, one value | `felt_force(g_lat, g_long)` | token `gBall`: 0.168 s, damping 0.9; half a rim radius per g at most; to the side eased: the arms close at most 60 px beside the gear's centre, about 45 at 1 g, and more G tilts the ring ([TASK.md](TASK.md), item 2) | lattice points displaced; the rim by its angle | the spring is written in `motion.rs`; the limits and the tilt are new |
+| Depth of the dent | size of the same G | 48k + 16k per g, at most 64k, same spring | with the lattice | written in `motion.rs` |
+| Ball | the dent's value | it lies at the lowest point of the dent and goes with it ([TASK.md](TASK.md), item 2); it shows no roll | sprite, its foot on the sheet | new: on R2.4 it stands still |
+| Light on the ball and the jewel | `g_lat` | the one dash light: up to 25 degrees at 1.5 g, critically damped, 0.150 s (token `light`) | ball: the lamp layer turned about its centre (`Painter::rotate_about`), added with `BlendMode::Add`; jewel: cross-fade of its three keys | planned |
+| Arms on the rim | rpm with its rate | token `ribbon`: 0.070 s, damping 0.9, feed-forward, never past the data (proposal); shift and limiter switch on their own frame | polyline by angle on the floor, 9 px near to 5 px far | written in `motion.rs` |
+| Loop in the ball | the arms' angle and the dent's value | no spring of its own. A rim point shows where the ball's normal lies halfway between the way to the eye and the way to that point | polyline inside the ball's circle | left: TASK.md item 3 |
+| Lattice flow | speed and yaw rate | true ground speed; the cell is (speed + 8 m/s) / 10 metres, so that fewer than 10 lines pass a second; a line keeps its light only while fewer than 1.5 to 2.5 of its kind do | polylines of at most 8 segments a chunk; the same lines in the ball | written; the drawing is left |
+| Beta mark at the ball | local velocity | hidden under 5 m/s, amber over 6 degrees | kit chevron on the floor | planned |
+| Tear | combined slip over 1.0 on any wheel; without it, beta over 6 degrees | opens on its own frame, lets go under a slip of 0.9 or 5 degrees, then heals on token `fast`: 0.168 s, damping 0.9 | rim gap, black rift, single cut ends pulled back, the next lines crowded at the tip | written in `motion.rs`, without a shortest time |
+| Limiter jewel | `on_limiter`; cup, rim and halo `limiter_held` | 10 Hz, half on, lit on its first frame; 2 Hz breath 40% deep with reduced flash | the lit layer added over the dark one | written in `motion.rs` |
+| Gear and speed | `gear`, `speed` | gear whole on its first frame; speed held by 0.6 | `HeroGear`, `TabularSpeed` | planned |
+| Upshift ripple | gear change | 4 units high, from the ball to the rim in 200 ms (RESEARCH), 220 units long: eight frames at 60 Hz. The 60 units of RESEARCH fitted a rim of 150; at 330 they pass a line in 2.2 frames and only flicker (computed) | lattice only; left out with reduced flash | 200 ms written; the width is a proposal |
+| Start-up | first race start | the lattice grows outward from the ball in 600 ms; gear and speed live from frame 1 | alpha by radius | written in `motion.rs` |
+| Jump or crash | tyres off the ground; G step over 3 g in a frame | relax on token `slow`; hold 200 ms (RESEARCH) | with the dent | written in `motion.rs` |
 
-Everything takes its place at once on the first frame, when the race starts or stops, and after a frame of 0.09 s or more. With reduced flash there is no start-up show and no wave. KIT GAP: a layout hook for the compact view.
+- **The tear can flash.** On the board it is 604 x 116 px with 7.5k px at 0.10 or more, and nothing taller than the 42 px strip may flash (`instrument-motion` section 5). Slip that hovers round the limit would open and close it many times a second. `motion.rs` opens at 1.0 and lets go at 0.9; add a shortest time of 0.35 s (proposal).
+- The lit cup is a large bright mark, blue at the shift and red on the limiter. Since R2.4 it is an even bowl of light. A change counts as a flash from 0.10 in linear light: measure it in `held_sequence` 12-41 before you raise it.
+- After a gap of 0.09 s or more every part snaps to the live value.
 
-## Reuse from the kit and common/
+## Reuse
 
-- `fh6_kit::perspective` (the pinhole camera and road-curvature model ported from the ADAS cluster) for the floor camera in both views.
-- `fh6_kit::shape` (`Shape::Polyline` in chunks of at most 8 segments, SDF circles for the puck and pods) and `fh6_kit::anim` (`gBall` spring for well offset and depth, `fast` for the tear's healing, `slow` for the airborne relax).
-- `common::hero_gear` for the floating gear; `common::speed` (0.6 hysteresis); `common::label` for boost, lap and LogoZone.
-- `common::adas_road` is the family's road scene; this dash has no road, so take only its camera and fade conventions if they fit, never its road.
-- `assets/glass/blue_noise_128.png` ([file](../../../../../assets/glass/blue_noise_128.png)) to dither the lattice's far fade.
-- `housing.rs`, `review.rs` (both views in the review states).
-- Kit lacks: nothing named; RESEARCH.md §8 has no LIBRARY GAP line. If the lattice exceeds the CPU budget, the fallback is a kit lattice paint (route (d) of the maths rules), which is shared code the coordinator schedules.
+- `fh6_kit::perspective::Camera25` (pitch 0), `Shape::Polyline`, `Hysteresis`, `StrobeClock`.
+- `common::gball::felt_force`, `common::adas_road::curvature` (the function only, never its road), `HeroGear`, `TabularSpeed`, `ShiftLights` (its latch only), `VirtualLight`, the shared logo code.
+- Camera, depth law and masks: the script in R2.4's `sources\` folder, where the hood's eye is still at 240 units.
 
-## Assets
+## Commands
 
-- Pre-build kit: none ([PREBUILD.md](../../../../../program/phases/07-cluster-factory/PREBUILD.md): procedural only by its brief).
-- Recipe: [geodesic_well.rs](../../../../../tools/asset-forge/src/recipes/geodesic_well.rs): the panorama, 13 Blender passes, the knees and the sprites.
-- Commands (the card's jobs through `gpu-lock run --lane local`, rule 15), with the release `asset-forge`:
-  - `GEODESIC_WELL_PREVIEW=1 asset-forge build --set geodesic_well`: a small test render, no runtime files
-  - `GEODESIC_WELL_STAGE=render asset-forge build --set geodesic_well`: the card's part of the full run; the same command without it then does the CPU's part outside the lane
-  - The dash has no pre-build kit, so `prebuild geodesic_well` has nothing to make.
-- The brief's Phase 6 line is procedural only. The two bespoke assets are the panorama and the steel ball that mirrors it (Lead · Design's general rule B, 2026-12-22, allows exactly this).
-- Masters go to `D:\FH6\dashes\geodesic_well\masters\`; the Drive folder is the fallback.
+Run each through its lane (shared rules). `GEODESIC_WELL_PREVIEW=1` before the forge command gives a 512 px, 64-sample preview. `GEODESIC_WELL_STAGE=render` stops after the GPU work: run the command again without it, outside the local lane, for the knees and sprites.
 
-## Penpot
+```
+cargo test -p fh6-clusters geodesic_well
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- build --set geodesic_well
+cargo run --release -p preview-export -- --cluster GeodesicWell --out D:\FH6\dashes\geodesic_well\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\GeodesicWell\held_sequence --frames 45-71
+```
 
-- Page `07 · GeodesicWell` in the master file; see [PENPOT.md](../../../../../docs/design/PENPOT.md).
-- Page and board IDs: [README.md](README.md). Board R2.5 is on D: and waits for a Penpot seat.
-- Export the boards to `D:\FH6\dashes\geodesic_well\boards\`.
+## Gaps
 
-## Review commands
-
-Every cargo command goes through the build lane, for example `"$USERPROFILE/Documents/Dash_Tools/bin/gpu-lock.exe" run --lane build --thread "Build GeodesicWell dash" --job "dash gates" -- cargo test -p fh6-clusters --test dash_gates`. A command that renders builds first under the build lane, then runs under `gpu.lock`.
-
-| Command | Lock |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster GeodesicWell` (cockpit and hood) | build lane, then `gpu.lock` |
-| `cargo test -p fh6-clusters geodesic_well` | build lane, then `gpu.lock` for the golden render |
-| `FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters --test golden_images geodesic_well` in WSL with lavapipe ([goldens.md](../../../../../docs/goldens.md)), cockpit and hood goldens | build lane |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane only |
-| `cargo run --release -p visual-review -- glance mockups/GeodesicWell/02_mid_cruise_cockpit.png --anchor cockpit --zone gear:-110,-260,220,200` (gear cap 180 at (0, −160); add the speed zone from the board's `Geom`) | build lane |
-| `cargo run --release -p visual-review -- glance mockups/GeodesicWell/hood_02_mid_cruise.png --anchor hood` with the hood zones from the board | build lane |
-| `cargo run --release -p visual-review -- motion mockups/GeodesicWell/sequence` (still at 0 m/s; no whole-field oscillation) | build lane |
-| `cargo run --release -p visual-review -- flash mockups/GeodesicWell/sequence --frames 30-41` | build lane |
-| `cargo run --release -p visual-review -- tiles mockups/GeodesicWell/02_mid_cruise_cockpit.png` (lattice moiré and line width at 1:1) | build lane |
-| `cargo run --release -p visual-review -- static mockups/GeodesicWell/01_idle.png mockups/GeodesicWell/02_mid_cruise.png mockups/GeodesicWell/03_redline_strobe.png mockups/GeodesicWell/04_drift_braking.png mockups/GeodesicWell/sequence` and the same for the four `hood_*` states | build lane |
-| `cargo run --release -p visual-review -- cvd mockups/GeodesicWell/04_drift_braking.png` (the tear is a gap, not only a hue) | build lane |
-| Live bench: `mock-udp --scenario bmw_m4_cs` with `FH6_WheelDash -- --demo --cluster GeodesicWell --stats --bench-seconds 60 --bench-out mockups/GeodesicWell/live_bench.md`, and once with `--scenario parked` | build lane, then `gpu.lock`; tell TJX first |
-
-Worked forms of every `visual-review` command: [commands.md](../../../../../.claude/skills/fh6-visual-review/references/commands.md).
-
-## Who to ask, and the asset gate (2026-12-09)
-
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
-
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
-
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+- No shared paint for a lattice: about 512 polyline chunks are planned, and translucent strokes add up where they cross (`BlendMode` has no "brighter of the two"). Until there is one, end each rail 1 px short of the line it crosses. If the chunks cost over 0.3 ms of CPU, ask the coordinator for a paint that draws both directions in one go.
+- No hidden-line step in the kit. With the hood's eye at 296 units none is needed ([TASK.md](TASK.md), item 2).
+- No highlight knee in the hero library on `main`; this recipe carries its own (`Knee`).
+- Tyre slip, yaw rate and lap fields are decoded but not checked in the real game. What a combined slip of 1.0 means is not confirmed.

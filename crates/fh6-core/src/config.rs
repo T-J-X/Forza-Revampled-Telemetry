@@ -32,6 +32,7 @@ use serde_json::{Map, Value};
 use crate::fit::FitView;
 use crate::oled_care::DEFAULT_MIN_ALPHA;
 use crate::serde_str::serde_by_name;
+use crate::stencil::Stencil;
 use crate::theme::ClusterTheme;
 
 /// The file name the overlay looks for next to its executable.
@@ -516,6 +517,123 @@ impl fmt::Display for WeatherMode {
 
 serde_by_name!(WeatherMode, "a weather (Auto, Clear or Rain)");
 
+/// What hides the factory dash in the cockpit view (`OemDashStyle`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum ScrimStyle {
+    /// Nothing (`"Off"`).
+    Off,
+    /// The feathered black dome (`"Dome"`).
+    #[default]
+    Dome,
+    /// A bolted forged-carbon blanking plate with a gloss clear coat (`"CarbonGloss"`).
+    CarbonGloss,
+    /// The same plate with a frosted coat (`"CarbonFrosted"`).
+    CarbonFrosted,
+    /// The frosted plate with a soft shadow round it on the cabin (`"CarbonShadow"`).
+    CarbonShadow,
+    /// A crisp panel of pure black in the plate's outline, like a screen that is off
+    /// (`"BlackOled"`).
+    BlackOled,
+    /// The same black with a soft edge that fades into the cabin (`"SoftShadow"`).
+    SoftShadow,
+}
+
+impl ScrimStyle {
+    /// Every style, in the order the OSD steps through them.
+    pub const ALL: [ScrimStyle; 7] = [
+        ScrimStyle::Off,
+        ScrimStyle::Dome,
+        ScrimStyle::CarbonGloss,
+        ScrimStyle::CarbonFrosted,
+        ScrimStyle::CarbonShadow,
+        ScrimStyle::BlackOled,
+        ScrimStyle::SoftShadow,
+    ];
+
+    /// True for the styles that cover the car's own dials in the outline of its plate
+    /// ([`crate::stencil`]): all but off and the dome.
+    #[must_use]
+    pub const fn is_plate(self) -> bool {
+        !matches!(self, ScrimStyle::Off | ScrimStyle::Dome)
+    }
+
+    /// True for the plates of carbon, on which a dash needs glass or a case of its own. The others
+    /// are black, like the dash's own ground.
+    #[must_use]
+    pub const fn is_carbon(self) -> bool {
+        matches!(
+            self,
+            ScrimStyle::CarbonGloss | ScrimStyle::CarbonFrosted | ScrimStyle::CarbonShadow
+        )
+    }
+
+    /// The config name, the variant's own (`"CarbonFrosted"`).
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            ScrimStyle::Off => "Off",
+            ScrimStyle::Dome => "Dome",
+            ScrimStyle::CarbonGloss => "CarbonGloss",
+            ScrimStyle::CarbonFrosted => "CarbonFrosted",
+            ScrimStyle::CarbonShadow => "CarbonShadow",
+            ScrimStyle::BlackOled => "BlackOled",
+            ScrimStyle::SoftShadow => "SoftShadow",
+        }
+    }
+
+    /// The label the OSD shows.
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            ScrimStyle::Off => "Off",
+            ScrimStyle::Dome => "Dome",
+            ScrimStyle::CarbonGloss => "Carbon plate gloss",
+            ScrimStyle::CarbonFrosted => "Carbon plate frosted",
+            ScrimStyle::CarbonShadow => "Carbon plate shadow",
+            ScrimStyle::BlackOled => "Black OLED",
+            ScrimStyle::SoftShadow => "Soft shadow",
+        }
+    }
+
+    /// The style `steps` along [`ScrimStyle::ALL`], wrapping.
+    #[must_use]
+    pub fn step(self, steps: i32) -> ScrimStyle {
+        let idx = Self::ALL.iter().position(|s| *s == self).unwrap_or(1) as i64;
+        let next = (idx + i64::from(steps)).rem_euclid(Self::ALL.len() as i64);
+        Self::ALL[next as usize]
+    }
+}
+
+impl FromStr for ScrimStyle {
+    type Err = ParseSettingError;
+
+    /// A style's config name, in any case and with surrounding spaces ignored.
+    ///
+    /// # Errors
+    ///
+    /// [`ParseSettingError`] for any other name.
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let s = s.trim();
+        ScrimStyle::ALL
+            .into_iter()
+            .find(|m| m.name().eq_ignore_ascii_case(s))
+            .ok_or(ParseSettingError {
+                setting: "dash blocker style",
+            })
+    }
+}
+
+impl fmt::Display for ScrimStyle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+serde_by_name!(
+    ScrimStyle,
+    "a dash blocker style (Off, Dome, CarbonGloss, CarbonFrosted, CarbonShadow, BlackOled or SoftShadow)"
+);
+
 /// One of the six charms a dash may hang in its charm lane (`CharmStyle`; spec
 /// `docs/specs/charm.md`, charms C1 to C6). Which charms a dash offers is the fit list in
 /// `fh6_clusters::common::charm`.
@@ -794,6 +912,75 @@ impl fmt::Display for LimiterStyle {
 
 serde_by_name!(LimiterStyle, "a limiter style (Strobe, Breath or Steady)");
 
+/// How bright a recreation dash shows the parts the real car lights all the time: its still print
+/// and its metal (`FaceLight`; Lead · Design, 2026-12-22). One global choice for every dash. Which
+/// dashes have such parts, and the level each choice gives, is `fh6_clusters::common::face_light`.
+///
+/// Live light never changes with it: the gear, the speed, hands and live figures, the shift and
+/// limiter lights and the warning lamps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum FaceLight {
+    /// The real car's own levels, the ones the dash's board passed with (the default, `"Real"`).
+    #[default]
+    Real,
+    /// Halfway between Real and Dark as the eye sees it (`"Dim"`).
+    Dim,
+    /// The house level for light that never moves on an OLED; print stays on (`"Dark"`).
+    Dark,
+}
+
+impl FaceLight {
+    /// Every choice, in the order the OSD steps through them.
+    pub const ALL: [FaceLight; 3] = [FaceLight::Real, FaceLight::Dim, FaceLight::Dark];
+
+    /// The config name, which the OSD shows too (`"Real"`, `"Dim"`, `"Dark"`).
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            FaceLight::Real => "Real",
+            FaceLight::Dim => "Dim",
+            FaceLight::Dark => "Dark",
+        }
+    }
+
+    /// The choice `steps` along [`FaceLight::ALL`], wrapping.
+    #[must_use]
+    pub fn step(self, steps: i32) -> FaceLight {
+        let idx: i64 = match self {
+            FaceLight::Real => 0,
+            FaceLight::Dim => 1,
+            FaceLight::Dark => 2,
+        };
+        let next = (idx + i64::from(steps)).rem_euclid(Self::ALL.len() as i64);
+        Self::ALL[next as usize]
+    }
+}
+
+impl FromStr for FaceLight {
+    type Err = ParseSettingError;
+
+    /// A choice's config name, in any case and with surrounding spaces ignored.
+    ///
+    /// # Errors
+    ///
+    /// [`ParseSettingError`] for any other name.
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let s = s.trim();
+        FaceLight::ALL
+            .into_iter()
+            .find(|m| m.name().eq_ignore_ascii_case(s))
+            .ok_or(ParseSettingError { setting: "face light" })
+    }
+}
+
+impl fmt::Display for FaceLight {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+serde_by_name!(FaceLight, "a face light (Real, Dim or Dark)");
+
 /// Every user setting of the overlay, as stored in `config.json`.
 ///
 /// Load it with [`AppConfig::try_load`], [`AppConfig::load`] or [`AppConfig::from_json_str`].
@@ -859,6 +1046,8 @@ pub struct AppConfig {
     // The dome scrim that hides the OEM dash (4K px at user scale 1.0).
     /// Core opacity of the scrim in the cockpit (0..=100; the hood and chase force 0).
     pub oem_dash_opaque_pct: i32,
+    /// What hides the factory dash: off, the dome, or the carbon plate (gloss or frosted).
+    pub oem_dash_style: ScrimStyle,
     /// Vertical dome offset (px, ±600).
     pub oem_dash_binnacle_offset_y: i32,
     /// Dome width multiplier (0.5–1.6).
@@ -875,6 +1064,18 @@ pub struct AppConfig {
     pub oem_dash_feather_px: f32,
     /// Width of the steering-column void cut below the cluster in px (0 = no void).
     pub oem_dash_column_void_px: f32,
+    /// The car's own dials, learned by the gauge calibration (Scrim v3): the carbon plate is cut
+    /// to them. Empty means not learned, and the default plate is drawn. Usually per car, from
+    /// `car_profiles.json`.
+    pub oem_gauge_shapes: Stencil,
+    /// Padding around the learned dials when the plate is drawn (px, 0–120).
+    pub oem_gauge_margin_px: f32,
+    /// The cowl's median luminance next to the dials, sampled by the calibration (linear 0..1;
+    /// 0 = not sampled). The plate's tone sits just under it.
+    pub oem_cowl_luma: f32,
+    /// Strength of the soft shadow pool behind the cluster in the wheel void (0..=100; Scrim v3:
+    /// 82 for frameless dashes; the host caps housed dashes at 50).
+    pub void_pool_pct: i32,
 
     // The ambient wash on the binnacle lip.
     /// Draw the ambient wash.
@@ -935,6 +1136,10 @@ pub struct AppConfig {
     /// The weather for every dash that draws it (`"Weather": "Rain"`; Auto, Clear or Rain). Read
     /// it with [`AppConfig::weather`]; which dashes draw weather is `fh6_clusters::weather`.
     pub weather: WeatherMode,
+    /// How bright the recreation dashes show their still print and metal (`"FaceLight": "Real"`;
+    /// Real, Dim or Dark). Which dashes have it, and each choice's levels, is
+    /// `fh6_clusters::common::face_light`.
+    pub face_light: FaceLight,
     /// The charm pendant per dash, by dash name (`"Charm": {"LiquidGlass": true}`): on or off,
     /// off for a dash with no entry. Only a dash that can take a charm shows it
     /// (`fh6_clusters::common::charm`). Read it with [`AppConfig::charm`].
@@ -1055,7 +1260,10 @@ impl Default for AppConfig {
             chase_hud_style: None,
             resync_camera_index: 3,
             resync_hold_ms: 1000,
+            // TJX, 2026-12-15: "frosted darkest" (the carbon plate, not the dome); full strength
+            // until the 73% he named is confirmed (at 73% the factory dials show through).
             oem_dash_opaque_pct: 100,
+            oem_dash_style: ScrimStyle::CarbonFrosted,
             oem_dash_binnacle_offset_y: 0,
             oem_dash_width_scale: 1.0,
             oem_dash_offset_x: 0,
@@ -1064,6 +1272,10 @@ impl Default for AppConfig {
             oem_dash_corner_softness: 0.7,
             oem_dash_feather_px: 96.0,
             oem_dash_column_void_px: 220.0,
+            oem_gauge_shapes: Stencil::EMPTY,
+            oem_gauge_margin_px: crate::stencil::DEFAULT_MARGIN,
+            oem_cowl_luma: 0.0,
+            void_pool_pct: 82,
             ambient_glow_enabled: true,
             ambient_glow_intensity: 0.25,
             night_ambient_glow_enabled: false,
@@ -1115,6 +1327,7 @@ impl Default for AppConfig {
             game_install_dir: String::new(),
             housing: BTreeMap::new(),
             weather: WeatherMode::Auto,
+            face_light: FaceLight::Real,
             charm: BTreeMap::new(),
             charm_style: BTreeMap::new(),
             charm_swing: CharmSwing::Calm,
@@ -1348,6 +1561,14 @@ impl AppConfig {
         fix(&mut self.oem_dash_corner_softness, d.oem_dash_corner_softness, 0.0, 1.0);
         fix(&mut self.oem_dash_feather_px, d.oem_dash_feather_px, 8.0, 240.0);
         fix(&mut self.oem_dash_column_void_px, d.oem_dash_column_void_px, 0.0, 600.0);
+        fix(
+            &mut self.oem_gauge_margin_px,
+            d.oem_gauge_margin_px,
+            0.0,
+            crate::stencil::MARGIN_MAX,
+        );
+        fix(&mut self.oem_cowl_luma, d.oem_cowl_luma, 0.0, 1.0);
+        self.void_pool_pct = self.void_pool_pct.clamp(0, 100);
 
         // Camera. The patcher keeps each offset inside the game's own limits; here a value that is
         // not a number (or too large for an f32, which would save as null) takes its default.
@@ -2351,6 +2572,33 @@ mod tests {
     }
 
     #[test]
+    fn the_dash_blocker_steps_through_every_style_and_loads_each() {
+        let mut style = AppConfig::default().oem_dash_style;
+        for next in [
+            ScrimStyle::CarbonShadow,
+            ScrimStyle::BlackOled,
+            ScrimStyle::SoftShadow,
+            ScrimStyle::Off,
+            ScrimStyle::Dome,
+            ScrimStyle::CarbonGloss,
+            ScrimStyle::CarbonFrosted,
+        ] {
+            assert_eq!(next.step(-1), style, "back from {next}");
+            style = style.step(1);
+            assert_eq!(style, next);
+            let cfg = load(&format!(r#"{{"OemDashStyle": "{}"}}"#, next.name().to_lowercase()));
+            assert_eq!(cfg.oem_dash_style, next);
+            assert_eq!(next.name().parse(), Ok(next));
+            let twins = ScrimStyle::ALL.iter().filter(|s| s.label() == next.label());
+            assert_eq!(twins.count(), 1, "{next}'s label is its own");
+            assert!(next.is_plate() || !next.is_carbon(), "{next}");
+        }
+        assert_eq!(ScrimStyle::ALL.len(), 7);
+        assert_eq!(ScrimStyle::ALL.iter().filter(|s| s.is_plate()).count(), 5);
+        assert_eq!(ScrimStyle::ALL.iter().filter(|s| s.is_carbon()).count(), 3);
+    }
+
+    #[test]
     fn weather_defaults_to_auto_reads_any_case_and_a_bad_value_drops_alone() {
         assert_eq!(AppConfig::default().weather(), WeatherMode::Auto);
         assert_eq!(load(r#"{"Weather": "Rain"}"#).weather(), WeatherMode::Rain);
@@ -2366,6 +2614,47 @@ mod tests {
         let json = serde_json::to_string(&cfg).expect("serializes");
         assert!(json.contains(r#""Weather":"Clear""#), "{json}");
         assert_eq!(load(&json).weather(), WeatherMode::Clear);
+    }
+
+    #[test]
+    fn face_light_defaults_to_real_reads_any_case_and_a_bad_value_drops_alone() {
+        assert_eq!(AppConfig::default().face_light, FaceLight::Real);
+        assert_eq!(load("{}").face_light, FaceLight::Real, "a file from before it existed");
+        for light in FaceLight::ALL {
+            assert_eq!(light.name().parse(), Ok(light));
+            assert_eq!(light.to_string(), light.name());
+            let text = format!(r#"{{"FaceLight":" {} "}}"#, light.name().to_uppercase());
+            assert_eq!(load(&text).face_light, light);
+            let cfg = AppConfig {
+                face_light: light,
+                ..AppConfig::default()
+            };
+            let json = serde_json::to_string(&cfg).expect("serialises");
+            assert!(json.contains(&format!("\"FaceLight\":\"{}\"", light.name())), "{json}");
+            assert_eq!(load(&json), cfg);
+        }
+        for bad in ["\"Off\"", "2", "null"] {
+            let cfg = load(&format!(r#"{{"FaceLight":{bad},"ShowStats":true}}"#));
+            assert_eq!(cfg.face_light, FaceLight::Real, "{bad} is dropped with a warning");
+            assert!(cfg.show_stats, "the rest of the file still loads");
+            assert!(!cfg.extra.contains_key("FaceLight"), "{:?}", cfg.extra);
+        }
+        assert_eq!(
+            "off".parse::<FaceLight>().map_err(|e| e.setting()),
+            Err("face light"),
+            "print is never off"
+        );
+    }
+
+    #[test]
+    fn face_light_steps_wrap_both_ways() {
+        assert_eq!(FaceLight::Real.step(1), FaceLight::Dim);
+        assert_eq!(FaceLight::Dim.step(1), FaceLight::Dark);
+        assert_eq!(FaceLight::Dark.step(1), FaceLight::Real);
+        assert_eq!(FaceLight::Real.step(-1), FaceLight::Dark);
+        // i32::MAX is 1 more than a multiple of 3, and i32::MIN is 1 more than one too.
+        assert_eq!(FaceLight::Real.step(i32::MAX), FaceLight::Dim);
+        assert_eq!(FaceLight::Real.step(i32::MIN), FaceLight::Dim);
     }
 
     #[test]

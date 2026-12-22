@@ -6,6 +6,7 @@
 //! weight, uses, tabular fit and reason.
 //!
 //! Each sheet gets a fresh kit, so one sheet's faces never crowd the next sheet's glyph atlas.
+use super::save::{self, Saver};
 use super::{Result, H, MAX_GLYPH_PASSES, W};
 use fh6_clusters::catalog::Category;
 use fh6_clusters::common::type_sets::{TypeFace, TypeSet, TypeUse};
@@ -32,6 +33,7 @@ pub fn run(ctx: &GpuContext, tokens: &Tokens, assets: &Path, out: &Path) -> Resu
     std::fs::create_dir_all(&dir)?;
     let target = Offscreen::new(&ctx.device, W, H);
     let mut written = Vec::new();
+    let saver = Saver::new()?;
     for category in Category::ALL {
         let mut kit = Kit::new(&ctx.device, &ctx.queue, tokens.clone())?;
         let faces = kit.fonts_mut().load_dir(&assets.join("fonts"))?;
@@ -39,7 +41,8 @@ pub fn run(ctx: &GpuContext, tokens: &Tokens, assets: &Path, out: &Path) -> Resu
         let set = TypeSet::of(category);
         let img = sheet(ctx, &mut kit, tokens, &target, set)?;
         let path = dir.join(format!("{}.png", category.label().replace(' ', "")));
-        img.save_png(&path)?;
+        let file = path.clone();
+        saver.save(move || save::png(&img, &file))?;
         println!(
             "  {} ({} faces in the pack): {}",
             category.label(),
@@ -48,6 +51,7 @@ pub fn run(ctx: &GpuContext, tokens: &Tokens, assets: &Path, out: &Path) -> Resu
         );
         written.push(path);
     }
+    saver.finish()?;
     Ok(written)
 }
 

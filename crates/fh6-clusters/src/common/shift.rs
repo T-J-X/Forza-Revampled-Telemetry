@@ -173,7 +173,7 @@ impl ShiftLights {
 }
 
 /// The family's one steady limiter cue (§5): a 0..1 ramp that rises over `ramp_s` seconds once
-/// the shift point is reached and falls back as fast when it is left. It never flashes; use it
+/// the shift point is reached and falls back twice as fast when it is left. It never flashes; use it
 /// to warm a rim, a meniscus or a wash. Because it never flashes it is steady in every
 /// `LimiterStyle`, Steady included; only the strobing parts (the strip, the gear pulse) change
 /// with the style.
@@ -190,14 +190,17 @@ impl LimiterCue {
         Self::default()
     }
 
-    /// Advances with the limiter itself (rev-limiter spec S2, opt-in): the cue rises while
-    /// [`Signals::on_limiter`] holds, so [`LimiterCue::held`] counts time on the limiter, not
-    /// time past the shift point (RL7), and a steady shift never warms it. It is the limiter
-    /// look, not a shift cue, so [`Signals::no_shift_cue`] (RL17) leaves it as it is: the limiter
-    /// state still shows in the top gear. A dash that drives the cue from the shift point
-    /// ([`LimiterCue::update`]) passes `false` while `no_shift_cue` is set.
+    /// Advances with the limiter itself (rev-limiter spec S2, opt-in): the cue rises while the
+    /// limiter look holds ([`Signals::limiter_held`]: the limiter and half a second after its last
+    /// frame), so [`LimiterCue::held`] counts time on the limiter, not time past the shift point
+    /// (RL7), and a steady shift never warms it. It runs through an engine's bounce off the limiter:
+    /// on [`Signals::on_limiter`] it would climb a quarter and drop back eight times a second, a
+    /// flicker over everything it warms (RL13). It is the limiter look, not a shift cue, so
+    /// [`Signals::no_shift_cue`] (RL17) leaves it as it is: the limiter state still shows in the top
+    /// gear. A dash that drives the cue from the shift point ([`LimiterCue::update`]) passes `false`
+    /// while `no_shift_cue` is set.
     pub fn update_on_limiter(&mut self, sig: &Signals, ramp_s: f32, dt: f32) {
-        self.update(sig.on_limiter, ramp_s, dt);
+        self.update(sig.on_limiter || sig.limiter_held, ramp_s, dt);
     }
 
     /// Advances: `over` is true while the cue's state holds. Today's dashes pass "at or above
@@ -342,6 +345,60 @@ mod tests {
             c.update_on_limiter(&at(8680.0, true), 0.25, DT);
         }
         assert!(c.held() > 0.45 && c.level() > 0.99);
+    }
+
+    #[test]
+    fn limiter_cue_runs_through_a_deep_bounce() {
+        // The note under RL13: 4 frames on the limiter, 4 just under it. The cue climbs to full
+        // and stays there; on the limiter state alone it would fall back to nothing every time.
+        let mut c = LimiterCue::new();
+        let mut last = 0.0;
+        for i in 0..120 {
+            let sig = Signals {
+                limiter_held: true,
+                ..at(if i % 8 < 4 { 8680.0 } else { 8350.0 }, i % 8 < 4)
+            };
+            c.update_on_limiter(&sig, 0.25, DT);
+            assert!(c.level() >= last, "frame {i}: the cue dips");
+            last = c.level();
+        }
+        assert_eq!(c.level(), 1.0);
+        assert!(c.held() > 1.9, "one stay on the limiter");
+    }
+
+    #[test]
+    fn the_breath_and_the_steady_strip_run_through_a_deep_bounce_in_the_top_gear() {
+        // The top gear shows only the limiter (RL17), so a strip that followed the limiter state
+        // would go dark with every bounce. The strobe's light still does; the breath runs on from
+        // the first limiter frame, and the steady strip never changes.
+        let t = Tokens::default();
+        let pal = Palette::family(&t, "liquidGlass");
+        let hyst = t.rev_stages.hysteresis_rpm;
+        let bounce = |style: LimiterStyle| -> Vec<Option<Color>> {
+            let mut s = ShiftLights::new(15);
+            (0..120)
+                .map(|i| {
+                    let on = i % 8 < 4;
+                    let sig = Signals {
+                        top_gear: true,
+                        no_shift_cue: true,
+                        limiter_held: true,
+                        ..at(if on { 8680.0 } else { 8350.0 }, on)
+                    };
+                    s.update_split(&sig, on, hyst, &pal, i as f32 * DT, DT, style);
+                    s.color_of(7, &pal)
+                })
+                .collect()
+        };
+        assert!(bounce(LimiterStyle::Strobe).iter().any(Option::is_none));
+        assert!(bounce(LimiterStyle::Steady)
+            .iter()
+            .all(|c| *c == Some(pal.shift_lamp())));
+        let breath = bounce(LimiterStyle::Breath);
+        for (i, w) in breath.windows(2).enumerate() {
+            let (a, b) = (w[0].map_or(0.0, |c| c.a), w[1].map_or(0.0, |c| c.a));
+            assert!(a >= 0.59 && b >= 0.59 && (a - b).abs() < 0.05, "frame {i}: {a} to {b}");
+        }
     }
 
     #[test]
