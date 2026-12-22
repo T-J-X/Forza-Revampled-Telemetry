@@ -2,6 +2,16 @@
 
 How the program runs since 2026-12-01: the pinned Project manager chat, its three assistants, the orchestrators, the coordinator and the design sign-off board. AGENTS.md rule 18 points here. The chats live in the Claude desktop app on the PC, and their status files are on the FH6 drive under `D:\FH6\orchestrators\` (`docs/storage.md`). The chats and their jobs were checked against their transcripts on 2026-12-08. `REWORK.md` records TJX's ask from the cloud chat, which has not reached them yet.
 
+> **2026-12-21: nine helper chats were closed,** each finished or replaced (TJX: "all other open chats to be closed if not needed"; AGENTS.md rule 13):
+> - Design sign-off board: its pull request #113 is merged, and Lead · Design took over its job.
+> - The old Project manager: replaced by the Project Lead.
+> - Parked kit text fix: its fix is merged; the parked extra stays in draft pull request #94.
+> - Design review staffing: replaced by Lead · Design.
+> - Tracker auto-update: replaced by Lead · Tracking.
+> - Board building workflow, thread validation, PC usage and WinMgmt restart: finished.
+>
+> The chart and the tables below show the roster of 2026-12-08. Since 2026-12-09 the Project Lead and its staff do the work of the Project manager and the `pm-` assistants (root `AGENTS.md`, "Organisation (2026-12-09)"). Who to ask now, with session ids: section 11 of [the rules every dash shares](../../crates/fh6-clusters/src/clusters/AGENTS.md).
+
 ## TJX's words
 
 - Project manager chat, 2026-12-01: "Perfect you are project manager"; "okay your inchare"; "get an assistant to do tracking for you"; "The tracking Assistant has aassistant and that queues jobns"; "give it a section called assistants to the manager"; "and an assistant that ensures that everything has a model that it needs higher if struggle"; "Get also an orchestrator for the OSD"; "Clusters need sub sections with there catagoreys, they should be placed in there".
@@ -40,7 +50,7 @@ Status files are under `D:\FH6\orchestrators\` unless the row says otherwise.
 | Orchestrator · OSD | `orch-osd` | The OSD (`crates/fh6-osd`): an audit, the benchmark, boards for `orch-reviewers`, then the batches TJX picks. | `orch-osd\STATUS.md` |
 | Orchestrator · Pipeline R&D | `orch-pipeline` | Getting a dash from start to merged faster with tools in Rust, without lowering the bar or skipping a review; first `visual-review render-svg` (on `main` since 2026-12-08), which draws an SVG board to a 4K PNG on the CPU, with no browser, Penpot writer or GPU lock. | `orch-pipeline\STATUS.md` |
 | Documents | the coordinator | Starting and resuming dash threads (`CATALOG.md`, "The auto-chain"), the ledger, and the chores after each merge. | `%USERPROFILE%\Documents\Dash_Tools\dash-chain\state.json` |
-| Design sign-off board | the board | Re-reviews every built dash on 1:1 tiles (one GitHub issue each, #95 to #112) and reworks the merged ones, one dash at a time, starting with `PorscheAnalog`. Its bar for GPU time is "not slower than now"; `REWORK.md` records TJX's "lighter", which has not reached it yet. | `signoff\STATUS.md`, `D:\FH6\board\` |
+| Design sign-off board (closed 2026-12-21) | the board | Re-reviewed every built dash on 1:1 tiles (one GitHub issue each, #95 to #112, which keep the findings) and planned the reworks of the merged ones, `PorscheAnalog` first. Its bar for GPU time was "not slower than now"; `REWORK.md` records TJX's "lighter", which had not reached it. A rework is now the dash's own chat's. | `signoff\STATUS.md`, `signoff\board\` |
 | Penpot and cloud tools monitoring | the tools monitor | The ten Penpot writers and their export, call and hold helpers, the fixes for Penpot problems other chats report, and an hourly tool health round (writers, lanes, disks, RAM). | `cloud\STATUS.md` |
 
 Other chats work beside these, such as kit fix threads, the quality audit chat and the disk clean-up chat; `pm-tracker`'s status file lists every chat.
@@ -54,7 +64,7 @@ Other chats work beside these, such as kit fix threads, the quality audit chat a
 | Starting, pausing or resuming a dash thread | The coordinator. |
 | Shared code: the kit, `common/`, `fh6-core` | The coordinator, as a note in your thread (CLUSTER_PROMPT.md, "Messages"). |
 | A review of a board, a direction or a fix | `orch-reviewers`, on its `REQUEST.md` form. |
-| A merged dash's sign-off or rework | The design sign-off board, on the dash's issue. |
+| A merged dash's sign-off or rework | Its category orchestrator: the rework runs in the dash's own chat (CLUSTER_PROMPT.md, "The dash pipeline and the review loop"), from the findings on the dash's issue. A design call goes to Lead · Design. |
 | A lane that waits too long | `pm-queue`, which nudges the holder; it never releases another chat's lock. |
 | A dead Penpot lock, a Penpot writer that hangs, or an export that fails | The tools monitor. |
 | A branch, a pull request, a worktree or the drive layout | `orch-github`. |
@@ -92,7 +102,7 @@ In the Claude desktop app on the PC:
 
 ## Limits for every orchestrator
 
-- It builds no dash: dash code is the dash thread's, and a merged dash's rework is the board's.
+- It builds no dash: dash code is the dash thread's, and so is the rework of a merged dash.
 - It edits no other chat's branch, and merges only its own (rule 16).
 - It answers for nobody, and quotes TJX's words with the date and the chat.
 - It deletes nothing (file, branch, worktree, Penpot page, chat) without TJX's yes in its own chat.
@@ -102,4 +112,4 @@ In the Claude desktop app on the PC:
 
 1. A number for "lighter on the gpu" (`REWORK.md`). Until there is one, a rework must measure lower than its own baseline.
 2. The Runpod network volume costs about $28 a month and nothing has used it since the lane closed on 2026-12-08: keep it or delete it?
-3. Rule 13 says no thread is ever archived, but on 2026-12-08 TJX said yes to archiving idle chats, and the desktop app archives a chat when its pull request closes. Should rule 13 change?
+3. Answered on 2026-12-21: rule 13 now lets a helper chat that is finished or replaced be archived on TJX's word, after a check that nothing in it is unsaved. A dash chat is never archived.

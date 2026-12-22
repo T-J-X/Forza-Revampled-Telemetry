@@ -14,10 +14,12 @@ Code lives in `tools/asset-forge/src/hero/` (Rust; bpy is a Rust string constant
 `hero/bpy.rs`). Never write `.py` files into the repo. Run Blender through `asset-forge` with
 the **Bash** tool, never PowerShell. One 8 GB RTX 3070 Ti is shared with every thread: one GPU
 job at a time, holding `%USERPROFILE%\Documents\Dash_Tools\gpu.lock` for the job through `gpu-lock` (root
-`SKILLS.md`, section 5), and `Scene::render` already retries once on failure. Renders go to the
-rented 24 GB pod by default (TJX, 2026-11-27: cloud first): put `--lane cloud` before the
-asset-forge command and queue with `gpu-lock run --lane cloud`, which holds one of the ten cloud lock files (same section;
-`docs/cloud-gpu.md`). The 8 GB rules here apply when a render has to run on this PC.
+`SKILLS.md`, section 5), and `Scene::render` already retries once on failure. Every render runs on
+this card, through `gpu-lock run` on the local lane: the rented cloud lane closed on 2026-12-08 (root
+`AGENTS.md` rule 15), so never put `--lane cloud` before an asset-forge command. The 8 GB rules here
+apply to every render.
+
+The realism bar, the steps that reach it and checklist FG1 to FG12 are in `film-grade-hardware`: read it before you light a plate.
 
 Where it sits (TJX, 2026-11-27): the order for every dash is R&D on the web → Penpot → ComfyUI →
 **final 3D in Blender**. Blender is the last image step. The ComfyUI textures are made first and
