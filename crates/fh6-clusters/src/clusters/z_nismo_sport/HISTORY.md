@@ -38,3 +38,7 @@ TJX, typed in the Retro orchestrator's chat at 22:12 UTC: "start ZNismoSport ble
 Board picture v14 has Lead · Design's points of 22:19: mph with a psi and an hp face, doubled figures for a strong car, clearer needles, the red zone at 0.4 past the limiter, room for gear 10, and the first word of four long wordmarks. TJX's own pearl logo took the Porsche's place in the picture (TJX, 21:52 UTC). The rev needle reads 3.1:1 at its tip and 3.5:1 in its middle in a zone of 40 x 40 px; v13 read 2.6 and 3.0.
 Evidence: commits `95206da0` and `421ad243`; `D:\FH6\dashes\z_nismo_sport\boards\r5\v14\` (`measure.txt`, `gaps.txt`, `check\`), `logos14\`; look test in `renders\2026-12-22_look-housing-1\`.
 Lesson: a contrast figure for a thin needle depends on the size of the zone it is read in, so write the zone beside the number.
+
+### 2026-12-22 · Correction: v13's needle figures
+The entry above gives v13's rev needle as 2.6 and 3.0. The 3.0 came from a zone of another size. In the same two zones of 40 x 40 px v13 reads 2.6:1 at the tip and 2.2:1 in the middle, and v14 reads 3.1:1 and 3.5:1 (measured again at 23:08 UTC).
+Checked at the same time: the final board script draws the v14 cruise picture without one pixel of difference; 56 glance zones in the seven standard states say yes and none says no; shift and limiter stay apart in protanopia, deuteranopia, tritanopia and in brightness alone.
