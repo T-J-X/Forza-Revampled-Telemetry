@@ -1,0 +1,471 @@
+//! Textures that repeat: rolling, masking and padding a picture across its wrap, and the test a
+//! tile has to pass before a build files it ([`vet`]).
+use crate::img::{self, Img};
+use std::fmt;
+
+/// Which ways a texture repeats.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Wrap {
+    /// Both ways: a surface.
+    Tile,
+    /// Left to right only: a 360 degree environment.
+    Panorama,
+}
+
+impl Wrap {
+    /// `v` for a texture that repeats up and down too, else 0.
+    fn down(self, v: usize) -> usize {
+        match self {
+            Wrap::Tile => v,
+            Wrap::Panorama => 0,
+        }
+    }
+}
+
+/// `w` x `h` px of the endlessly repeated `src`, from (x0, y0).
+fn window(src: &Img, x0: isize, y0: isize, w: usize, h: usize) -> Img {
+    Img::from_fn(w, h, src.c, |x, y| {
+        let mut px = [0.0_f32; 4];
+        for (ch, v) in px.iter_mut().enumerate().take(src.c) {
+            *v = src.get_wrap(x0 + x as isize, y0 + y as isize, ch);
+        }
+        px
+    })
+}
+
+/// Rolls an image by half its size the ways it repeats: its wrap moves to the centre, and what
+/// were neighbours in its middle meet at the borders.
+#[must_use]
+pub fn roll(src: &Img, wrap: Wrap) -> Img {
+    let (dx, dy) = (src.w / 2, wrap.down(src.h / 2));
+    window(src, dx as isize, dy as isize, src.w, src.h)
+}
+
+/// `src` with `by` px of its far side added on every side it repeats.
+#[must_use]
+pub fn pad(src: &Img, by: usize, wrap: Wrap) -> Img {
+    let (px, py) = (by, wrap.down(by));
+    window(src, -(px as isize), -(py as isize), src.w + 2 * px, src.h + 2 * py)
+}
+
+/// Cuts the padding of [`pad`] off again after an upscale by `scale`. `None` when `big` is not
+/// the padded `w` x `h` picture at that scale.
+#[must_use]
+pub fn unpad(big: &Img, (w, h): (usize, usize), by: usize, scale: usize, wrap: Wrap) -> Option<Img> {
+    let (px, py) = (by, wrap.down(by));
+    let fits = big.w == (w + 2 * px) * scale && big.h == (h + 2 * py) * scale;
+    fits.then(|| big.crop(px * scale, py * scale, w * scale, h * scale))
+}
+
+/// The repaint mask for the seam pass over a rolled image: white in a soft band round the lines
+/// where its wrap now runs (a cross for a tile, a column for a panorama), black elsewhere. `band`
+/// is the half-width of the band as a share of the size.
+#[must_use]
+pub fn seam_mask(w: usize, h: usize, band: f32, wrap: Wrap) -> Img {
+    Img::from_fn(w, h, 3, |x, y| {
+        let dx = (x as f32 + 0.5 - w as f32 * 0.5).abs() / (w as f32 * band);
+        let dy = (y as f32 + 0.5 - h as f32 * 0.5).abs() / (h as f32 * band);
+        let d = match wrap {
+            Wrap::Tile => dx.min(dy),
+            Wrap::Panorama => dx,
+        };
+        let v = 1.0 - img::smoothstep(0.6, 1.0, d);
+        [v, v, v, 1.0]
+    })
+}
+
+/// `painted` where `mask` is white, `base` where it is black. SDXL's trip through the latent
+/// space changes every pixel, not only those under its mask, so without this the borders that
+/// [`roll`] joined come apart again.
+#[must_use]
+pub fn keep_outside(base: &Img, painted: &Img, mask: &Img) -> Img {
+    Img::from_fn(base.w, base.h, base.c, |x, y| {
+        let k = mask.get(x, y, 0);
+        let mut px = [0.0_f32; 4];
+        for (ch, v) in px.iter_mut().enumerate().take(base.c) {
+            *v = base.get(x, y, ch) * (1.0 - k) + painted.get(x, y, ch) * k;
+        }
+        px
+    })
+}
+
+/// `painted` with the fine detail that the trip through SDXL took from it, or it gave too much of.
+/// Where `mask` is black, `base` and `painted` are one picture before and after that trip, so the
+/// ratio of their detail there is what the repainted part lost too. On a fine, even grain that
+/// part showed as a soft cross (`bugatti_tourbillon_sub_grain`: a quarter of its detail gone).
+#[must_use]
+pub fn match_grain(base: &Img, painted: &Img, mask: &Img) -> Img {
+    let (w, h) = (base.w, base.h);
+    let plane = |i: &Img, ch: usize| -> Vec<f32> { (0..w * h).map(|k| i.get(k % w, k / w, ch)).collect() };
+    let outside: Vec<usize> = (0..w * h).filter(|k| mask.get(k % w, k / w, 0) < 0.01).collect();
+    let mut out = painted.clone();
+    for ch in 0..painted.c {
+        let (mut b, mut p) = (plane(base, ch), plane(painted, ch));
+        // Three sizes of detail, each what a wider blur takes away.
+        for r in [1, 2, 4] {
+            let (b_low, p_low) = (img::box_blur_wrap(&b, w, h, r), img::box_blur_wrap(&p, w, h, r));
+            let energy =
+                |v: &[f32], low: &[f32]| -> f64 { outside.iter().map(|&k| f64::from(v[k] - low[k]).powi(2)).sum() };
+            let (want, have) = (energy(&b, &b_low), energy(&p, &p_low));
+            if want > 0.0 && have > 0.0 {
+                let more = (want / have).sqrt().clamp(0.5, 2.0) as f32 - 1.0;
+                for (k, (v, low)) in p.iter().zip(&p_low).enumerate() {
+                    out.set(k % w, k / w, ch, out.get(k % w, k / w, ch) + more * (v - low));
+                }
+            }
+            (b, p) = (b_low, p_low);
+        }
+    }
+    out
+}
+
+/// The texture laid 2x2 (a panorama 2x1) at up to 1024 px a copy: the sheet that shows a wrap or
+/// a repeat to the eye.
+#[must_use]
+pub fn sheet(t: &Img, wrap: Wrap) -> Img {
+    let k = (t.w / 1024).max(1);
+    let small = t.resize(t.w / k, t.h / k, false);
+    window(&small, 0, 0, small.w * 2, small.h + wrap.down(small.h))
+}
+
+/// The limits of [`vet`], set on tiles Tools · Asset check had already judged (2026-12-22): sound
+/// ones have a step of 1.07 at most, a copy of 0.76 and a repeat of 0.41 at least; faulty ones
+/// have a step of 2.0 at least, a copy of 0.00 and a repeat of 0.09.
+const MAX_STEP: f32 = 1.5;
+/// See [`MAX_STEP`].
+const MIN_COPY: f32 = 0.1;
+/// See [`MAX_STEP`].
+const MIN_REPEAT: f32 = 0.25;
+
+/// What [`vet`] measured along one axis.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Axis {
+    /// The step across the wrap over the 99th percentile of the steps between neighbours inside.
+    pub step: f32,
+    /// How far the borders are from the centre, over how far any two places half a texture apart
+    /// are. 0 when the centre was pasted over the borders.
+    pub copy: f32,
+    /// How far the texture is from itself at the shift that matches best, over the mean of all
+    /// shifts. 0 for one stamp repeated.
+    pub repeat: f32,
+    /// That shift in px.
+    pub every: usize,
+}
+
+/// What [`vet`] measured.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Report {
+    /// Left to right.
+    pub x: Axis,
+    /// Top to bottom; `None` for a panorama.
+    pub y: Option<Axis>,
+}
+
+impl Report {
+    /// What is wrong, in words. Empty for a sound texture.
+    #[must_use]
+    pub fn faults(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        for (edges, axis) in [("left and right", Some(self.x)), ("top and bottom", self.y)] {
+            let Some(a) = axis else { continue };
+            if a.step > MAX_STEP {
+                out.push(format!(
+                    "the {edges} edges do not meet (step {:.2}, limit {MAX_STEP})",
+                    a.step
+                ));
+            }
+            if a.copy < MIN_COPY {
+                out.push(format!(
+                    "the {edges} edges are a copy of the centre ({:.2}, limit {MIN_COPY})",
+                    a.copy
+                ));
+            }
+            // A panorama may be symmetric (two equal softboxes); a surface may not be a stamp.
+            if self.y.is_some() && a.repeat < MIN_REPEAT {
+                out.push(format!(
+                    "one stamp repeats every {} px between the {edges} edges ({:.2}, limit {MIN_REPEAT})",
+                    a.every, a.repeat
+                ));
+            }
+        }
+        out
+    }
+}
+
+impl fmt::Display for Report {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for (name, axis) in [("x", Some(self.x)), ("; y", self.y)] {
+            let Some(a) = axis else { continue };
+            write!(
+                f,
+                "{name}: wrap step {:.2}, border copy {:.2}, repeat {:.2} at {} px",
+                a.step, a.copy, a.repeat, a.every
+            )?;
+        }
+        Ok(())
+    }
+}
+
+/// Measures the three faults that sent tiles back from Tools · Asset check: borders that do not
+/// meet, borders that are a copy of the centre, and one stamp repeated inside the tile.
+#[must_use]
+pub fn vet(t: &Img, wrap: Wrap) -> Report {
+    // Brightness as stored: the eye sees a seam in the encoded picture.
+    let grey = |x: usize, y: usize| match t.c {
+        0..=2 => t.get(x, y, 0),
+        _ => 0.2126 * t.get(x, y, 0) + 0.7152 * t.get(x, y, 1) + 0.0722 * t.get(x, y, 2),
+    };
+    let rows: Vec<f32> = (0..t.w * t.h).map(|i| grey(i % t.w, i / t.w)).collect();
+    let y = (wrap == Wrap::Tile).then(|| {
+        let cols: Vec<f32> = (0..t.w * t.h).map(|i| rows[(i % t.h) * t.w + i / t.h]).collect();
+        axis(&cols, t.h)
+    });
+    Report { x: axis(&rows, t.w), y }
+}
+
+/// [`vet`] along lines of `n` px.
+fn axis(px: &[f32], n: usize) -> Axis {
+    let half = n / 2;
+    if half < 8 {
+        return Axis {
+            step: 0.0,
+            copy: 1.0,
+            repeat: 1.0,
+            every: 0,
+        };
+    }
+    // Per position: the summed difference to the neighbour before it (position 0 is the wrap),
+    // and to the place half a texture on.
+    let mut step = vec![0.0_f64; n];
+    let mut far = vec![0.0_f64; half];
+    for line in px.chunks_exact(n) {
+        let mut before = line[n - 1];
+        for (s, &v) in step.iter_mut().zip(line) {
+            *s += f64::from((v - before).abs());
+            before = v;
+        }
+        for (d, (a, b)) in far.iter_mut().zip(line.iter().zip(&line[half..])) {
+            *d += f64::from((a - b).abs());
+        }
+    }
+    let at = |values: &[f64], share: f64| {
+        let mut sorted = values.to_vec();
+        sorted.sort_by(f64::total_cmp);
+        sorted[((sorted.len() - 1) as f64 * share) as usize]
+    };
+    // Closer than this is equal on 8 bits, so a flat texture is sound and not a division by zero.
+    let lines = px.len() / n;
+    let equal = lines as f64 * 1e-4;
+    let strip = (n / 512).max(1);
+    let border = (far[..strip].iter().sum::<f64>() + far[half - strip..].iter().sum::<f64>()) / (2 * strip) as f64;
+    let middle = at(&far, 0.5);
+
+    // The texture against itself at every shift up to half of it, on a grid of samples.
+    let (skip, stride) = ((lines / 64).max(1), (n / 256).max(1));
+    let mut shift = vec![0.0_f64; half + 1];
+    let mut samples = 0.0;
+    for line in px.chunks_exact(n).step_by(skip) {
+        for i in (0..n).step_by(stride) {
+            samples += 1.0;
+            for (s, d) in shift.iter_mut().enumerate() {
+                let j = if i + s < n { i + s } else { i + s - n };
+                *d += f64::from((line[i] - line[j]).abs());
+            }
+        }
+    }
+    let tail = &shift[half / 4..];
+    let mean = tail.iter().sum::<f64>() / tail.len() as f64;
+    // Every texture matches itself at a small shift: a repeat counts from where it first does not.
+    let from = shift.iter().position(|&d| d > 0.8 * mean).unwrap_or(half);
+    let every = (from..=half)
+        .min_by(|&a, &b| shift[a].total_cmp(&shift[b]))
+        .unwrap_or(half);
+    Axis {
+        step: (step[0] / at(&step[1..], 0.99).max(equal)) as f32,
+        copy: if middle > equal { (border / middle) as f32 } else { 1.0 },
+        repeat: if mean > samples * 1e-4 {
+            (shift[every] / mean) as f32
+        } else {
+            1.0
+        },
+        every,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A repeatable value in 0..1 for a grid point.
+    fn hash(x: usize, y: usize, seed: u32) -> f32 {
+        let mut h = (x as u32).wrapping_mul(0x9E37_79B1) ^ (y as u32).wrapping_mul(0x85EB_CA77) ^ seed;
+        h = (h ^ (h >> 15)).wrapping_mul(0x2C1B_3C6D);
+        h = (h ^ (h >> 12)).wrapping_mul(0x297A_2D39);
+        (h ^ (h >> 15)) as f32 / u32::MAX as f32
+    }
+
+    /// Smooth random blobs of `cell` px with a little grain, and no wrap: what SDXL returns.
+    fn picture(n: usize, cell: usize, seed: u32) -> Img {
+        let mix = |a: f32, b: f32, t: f32| a + (b - a) * t * t * (3.0 - 2.0 * t);
+        Img::from_fn(n, n, 3, |x, y| {
+            let (cx, cy) = (x / cell, y / cell);
+            let (tx, ty) = ((x % cell) as f32 / cell as f32, (y % cell) as f32 / cell as f32);
+            let top = mix(hash(cx, cy, seed), hash(cx + 1, cy, seed), tx);
+            let low = mix(hash(cx, cy + 1, seed), hash(cx + 1, cy + 1, seed), tx);
+            let v = 0.2 + 0.5 * mix(top, low, ty) + 0.05 * hash(x, y, seed ^ 7);
+            [v, v * 0.9, v * 0.8, 1.0]
+        })
+    }
+
+    /// What SDXL hands back for a rolled picture: the cross repainted, and every other pixel moved
+    /// as well, smoothly inside but not across the wrap.
+    fn repainted(rolled: &Img, mask: &Img) -> Img {
+        let (other, drift) = (picture(rolled.w, 16, 99), picture(rolled.w, 8, 5));
+        Img::from_fn(rolled.w, rolled.h, 3, |x, y| {
+            let k = mask.get(x, y, 0);
+            let moved = drift.get(x, y, 0) - 0.475;
+            let v = |ch: usize| (rolled.get(x, y, ch) + moved) * (1.0 - k) + other.get(x, y, ch) * k;
+            [v(0), v(1), v(2), 1.0]
+        })
+    }
+
+    #[test]
+    fn a_picture_that_was_never_joined_is_refused_for_its_edges() {
+        let faults = vet(&picture(256, 16, 1), Wrap::Tile).faults();
+        assert_eq!(faults.len(), 2, "{faults:?}");
+        assert!(faults.iter().all(|f| f.contains("do not meet")), "{faults:?}");
+    }
+
+    #[test]
+    fn the_new_join_passes_where_the_old_one_is_refused() {
+        let rolled = roll(&picture(256, 16, 1), Wrap::Tile);
+        let mask = seam_mask(256, 256, 0.08, Wrap::Tile);
+        let painted = repainted(&rolled, &mask);
+
+        // The old way: the repainted picture as it came, then its edges covered with its centre.
+        let faults = vet(&painted, Wrap::Tile).faults();
+        assert_eq!(faults.len(), 2, "{faults:?}");
+        assert!(faults.iter().all(|f| f.contains("do not meet")), "{faults:?}");
+        let faults = vet(&img::make_seamless(&painted, 0.04), Wrap::Tile).faults();
+        assert_eq!(faults.len(), 2, "{faults:?}");
+        assert!(faults.iter().all(|f| f.contains("copy of the centre")), "{faults:?}");
+
+        // The new way: the picture's own pixels everywhere but in the cross.
+        let joined = keep_outside(&rolled, &painted, &mask);
+        assert_eq!(vet(&joined, Wrap::Tile).faults(), Vec::<String>::new());
+        for (x, y) in [(0, 0), (255, 40), (60, 255), (60, 60)] {
+            assert_eq!(joined.get(x, y, 0), rolled.get(x, y, 0), "({x}, {y})");
+        }
+        assert_eq!(
+            joined.get(128, 60, 0),
+            painted.get(128, 60, 0),
+            "the cross is repainted"
+        );
+    }
+
+    #[test]
+    fn the_repainted_cross_gets_its_grain_back() {
+        let base = picture(256, 16, 1);
+        let mask = seam_mask(256, 256, 0.08, Wrap::Tile);
+        // The trip through SDXL as half a blur: the same picture, softer.
+        let grey: Vec<f32> = (0..256 * 256).map(|k| base.get(k % 256, k / 256, 0)).collect();
+        let soft = img::box_blur_wrap(&grey, 256, 256, 1);
+        let painted = Img::from_fn(256, 256, 3, |x, y| {
+            let v = 0.5 * (soft[y * 256 + x] + grey[y * 256 + x]);
+            [v, v * 0.9, v * 0.8, 1.0]
+        });
+        // The fine detail inside the cross: the mean step between neighbours.
+        let grain = |i: &Img| -> f32 { (0..256).map(|y| (i.get(128, y, 0) - i.get(129, y, 0)).abs()).sum() };
+        let joined = keep_outside(&base, &match_grain(&base, &painted, &mask), &mask);
+        assert!(grain(&painted) < 0.75 * grain(&base), "the blur took it away");
+        assert!(
+            grain(&joined) > 0.9 * grain(&base),
+            "{} of {}",
+            grain(&joined),
+            grain(&base)
+        );
+        // Nothing to compare, nothing to change.
+        let flat = Img::from_fn(64, 64, 3, |_, _| [0.3, 0.3, 0.3, 1.0]);
+        assert_eq!(match_grain(&flat, &flat, &seam_mask(64, 64, 0.08, Wrap::Tile)), flat);
+    }
+
+    #[test]
+    fn a_stamp_is_refused_and_a_weave_that_varies_is_not() {
+        let unit = picture(32, 8, 3);
+        let stamped = Img::from_fn(256, 256, 3, |x, y| {
+            let v = unit.get(x % 32, y % 32, 0);
+            [v, v, v, 1.0]
+        });
+        let report = vet(&stamped, Wrap::Tile);
+        assert!(report.x.repeat < 0.01 && report.x.every.is_multiple_of(32), "{report}");
+        assert!(
+            report.faults().iter().any(|f| f.contains("one stamp repeats")),
+            "{report}"
+        );
+        // The same grid of tows, each with its own tone.
+        let woven = Img::from_fn(256, 256, 3, |x, y| {
+            let v = 0.5 * unit.get(x % 32, y % 32, 0) + 0.4 * hash(x / 32, y / 32, 11);
+            [v, v, v, 1.0]
+        });
+        let report = vet(&woven, Wrap::Tile);
+        assert!(
+            !report.faults().iter().any(|f| f.contains("one stamp repeats")),
+            "{report}"
+        );
+    }
+
+    #[test]
+    fn a_flat_tile_and_a_tiny_one_are_sound() {
+        let flat = Img::from_fn(64, 64, 3, |_, _| [0.3, 0.3, 0.3, 1.0]);
+        assert_eq!(vet(&flat, Wrap::Tile).faults(), Vec::<String>::new());
+        assert_eq!(vet(&Img::new(8, 8, 1), Wrap::Tile).faults(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_panorama_wraps_left_to_right_only() {
+        // Dark ground, light sky: top and bottom never meet, and need not.
+        let sky = picture(256, 16, 21);
+        let base = Img::from_fn(256, 128, 3, |x, y| {
+            let v = 0.4 * sky.get(x, y, 0) + 0.5 * y as f32 / 128.0;
+            [v, v, v, 1.0]
+        });
+        let rolled = roll(&base, Wrap::Panorama);
+        assert_eq!(rolled.get(0, 5, 0), base.get(128, 5, 0));
+        let mask = seam_mask(256, 128, 0.08, Wrap::Panorama);
+        assert!(mask.get(128, 3, 0) > 0.99 && mask.get(20, 64, 0) < 0.01);
+        let report = vet(&rolled, Wrap::Panorama);
+        assert!(report.y.is_none());
+        assert_eq!(report.faults(), Vec::<String>::new());
+        assert_eq!(
+            vet(&base, Wrap::Panorama).faults().len(),
+            1,
+            "unrolled, its sides do not meet"
+        );
+        assert!(
+            !vet(&rolled, Wrap::Tile).faults().is_empty(),
+            "as a surface it would fail"
+        );
+        let two = sheet(&rolled, Wrap::Panorama);
+        assert_eq!((two.w, two.h), (512, 128));
+    }
+
+    #[test]
+    fn padding_shows_the_far_side_and_comes_off_after_the_upscale() {
+        // An upscale that repeats each pixel: the cut has to bring the texture back whole.
+        let twice = |i: &Img| {
+            Img::from_fn(i.w * 2, i.h * 2, 3, |x, y| {
+                [0, 1, 2, 2].map(|ch| i.get(x / 2, y / 2, ch))
+            })
+        };
+        let t = picture(64, 8, 4);
+        let padded = pad(&t, 4, Wrap::Tile);
+        assert_eq!((padded.w, padded.h), (72, 72));
+        assert_eq!(padded.get(0, 0, 0), t.get(60, 60, 0));
+        assert_eq!(padded.get(71, 10, 1), t.get(3, 6, 1));
+        assert_eq!(unpad(&twice(&padded), (64, 64), 4, 2, Wrap::Tile), Some(twice(&t)));
+        assert_eq!(unpad(&padded, (64, 64), 4, 2, Wrap::Tile), None, "not upscaled");
+        let wide = pad(&t, 4, Wrap::Panorama);
+        assert_eq!((wide.w, wide.h), (72, 64));
+        assert_eq!(unpad(&twice(&wide), (64, 64), 4, 2, Wrap::Panorama), Some(twice(&t)));
+    }
+}
