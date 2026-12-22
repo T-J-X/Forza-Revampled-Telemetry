@@ -57,26 +57,29 @@ fn only_the_arrows_follow_the_limiter_style() {
     });
 }
 
-/// The shift is the brightest moment: on the limiter no lit cell is above 0.50, and the cells keep
-/// one light through the whole hold in every style.
+/// The shift is the brightest moment: while the limiter look holds no lit cell is above 0.50, and
+/// that light is the same on all its frames, in every style.
 #[test]
 fn the_rings_lit_cells_calm_down_on_the_limiter() {
     for style in fh6_kit::LimiterStyle::ALL {
+        let (mut calm, mut full) = (0, 0);
         crate::no_gpu::drive_held(
             ClusterTheme::KoenigseggGyro,
             KoenigseggGyro::new,
             style,
             |i, dash, _| {
-                let pal = dash.palette;
-                for color in [pal.roles.ink, pal.accent] {
+                let held = dash.sig.limiter_held;
+                *(if held { &mut calm } else { &mut full }) += 1;
+                for color in [dash.palette.roles.ink, dash.palette.accent] {
                     let light = dash.cell_light(color).luminance();
-                    if (45..72).contains(&i) {
-                        assert!((light - CALM).abs() < 0.01, "{style}, frame {i}: {light}");
-                    } else if i < 45 {
-                        assert_eq!(light, color.luminance(), "{style}, frame {i}");
-                    }
+                    let want = if held { CALM } else { color.luminance() };
+                    assert!((light - want).abs() < 0.01, "{style}, frame {i}: {light}, not {want}");
                 }
             },
+        );
+        assert!(
+            calm >= 27 && full >= 27,
+            "{style}: {calm} frames on the limiter, {full} off it"
         );
     }
 }

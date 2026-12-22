@@ -30,6 +30,8 @@ pub(super) const TILT_MAX: f32 = 4.0;
 pub(super) const SWING_MAX: f32 = 70.0;
 /// The arrows fill over the last 8 % up to the shift point.
 const ARROW_FROM: f32 = 0.92;
+/// The breath starts this far into its cycle (s), at the top: meeting the limiter is no step down.
+const BREATH_TOP: f32 = 0.125;
 /// The dark half of the strobe keeps a fifth of the light, so a still never looks like idle.
 const STROBE_FLOOR: f32 = 0.2;
 /// Within this share of the limiter a drop is a bounce off it (the spec tests up to 8 %); a bigger
@@ -198,7 +200,7 @@ impl Revs {
         // The strobe starts lit each time the limiter is met; the breath runs on through a bounce.
         self.strobe.update(sig.on_limiter, step.dt);
         self.breath.update(self.held, step.dt);
-        let t = self.breath.t();
+        let t = self.breath.t() + BREATH_TOP;
         self.heads = match style {
             LimiterStyle::Strobe if sig.on_limiter => {
                 Strobe::LIMITER.limiter_light(&self.strobe, t, style).max(STROBE_FLOOR)
@@ -429,7 +431,7 @@ impl Motion {
 mod tests {
     use super::*;
     use crate::review::{held_sequence_frame, sequence_frame, HELD_SEQUENCE_FRAMES, SEQUENCE_DT, SEQUENCE_FRAMES};
-    use fh6_core::AppConfig;
+    use fh6_core::{AppConfig, FH6TelemetryData};
     use fh6_kit::{Gear, LimiterHold, LimiterLatch, SignalSmoother, Tokens, LIMITER_HOLD_S};
 
     const MAX: f32 = 8_500.0;
@@ -701,8 +703,11 @@ mod tests {
             assert_eq!(b.motion.digits.rpm, rpm.round() as i64, "{hz} Hz");
             assert!(r.look && r.heads == 1.0, "{hz} Hz");
             // The rim and the calmer cells are the limiter's own look: they go with the hold.
-            for _ in 0..b.frames(LIMITER_HOLD_S) + 1 {
+            for _ in 0..b.frames(LIMITER_HOLD_S) - 2 {
                 assert!(b.motion.moving(), "{hz} Hz");
+                b.step(rpm);
+            }
+            for _ in 0..3 {
                 b.step(rpm);
             }
             assert!(!b.motion.revs.look && !b.motion.moving(), "{hz} Hz");
@@ -863,7 +868,8 @@ mod tests {
     #[test]
     fn the_review_sequences_never_read_past_the_data() {
         let (config, tokens) = (AppConfig::default(), Tokens::default());
-        let frames: [(u32, fn(u32) -> fh6_core::FH6TelemetryData); 2] = [
+        type Frame = fn(u32) -> FH6TelemetryData;
+        let frames: [(u32, Frame); 2] = [
             (SEQUENCE_FRAMES, sequence_frame),
             (HELD_SEQUENCE_FRAMES, |i| held_sequence_frame(i, 8_700.0)),
         ];
