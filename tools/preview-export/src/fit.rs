@@ -11,14 +11,14 @@
 //!
 //! It also renders the kit scrim alone at 0/50/100% over black into `Scrim/OemScrim_<pct>pct.png`
 //! (replacing the v1 tiny-skia scrim renders).
-use super::states::STATES;
-use super::{Result, DT, H, W};
+use super::{Result, DT, H, MAX_GLYPH_PASSES, W};
 use fh6_clusters::registry;
+use fh6_clusters::review::{DriveContext, Driver, STATES};
 use fh6_core::{AppConfig, ClusterTheme, FitView, ScrimFit};
 use fh6_gpu::GpuContext;
 use fh6_kit::scrim::{self, Wash};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
-use fh6_kit::{Family, FrameInput, Kit, Layout, Logo, Palette, SignalSmoother, Tokens, View};
+use fh6_kit::{Family, Kit, Layout, Logo, Palette, Tokens, View};
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
@@ -93,31 +93,20 @@ impl Ctx<'_> {
             None => None,
         };
         if let Some(c) = built.as_mut() {
-            let fonts = self.kit.font_choice(None);
-            let data = STATES[1].telemetry();
-            let mut smoother = SignalSmoother::new();
-            let mut t = 0.0;
-            for _ in 0..=frames {
-                let signals = smoother.update(&data, cfg, self.tokens, DT);
-                c.update(&FrameInput {
-                    telemetry: &data,
-                    signals: &signals,
-                    dt: DT,
-                    t,
-                    config: cfg,
-                    palette: &palette,
-                    tokens: self.tokens,
-                    fonts,
-                    logo: self.logo,
-                    view: View::Cockpit,
-                    reduced_flash: false,
-                });
-                t += DT;
-            }
+            let drive = DriveContext {
+                config: cfg,
+                palette: &palette,
+                tokens: self.tokens,
+                fonts: self.kit.font_choice(None),
+                logo: self.logo,
+                view: View::Cockpit,
+                limiter_style: cfg.limiter_style,
+            };
+            Driver::new().settle(c.as_mut(), &STATES[1], &drive, frames, DT);
         }
         let mut img = None;
-        // Twice: glyphs queued on the first frame appear on the second.
-        for _ in 0..2 {
+        // Glyphs queued on one frame appear on the next: repeat until every glyph is in the atlas.
+        for _ in 0..MAX_GLYPH_PASSES {
             {
                 let mut p = self.kit.begin_frame(&layout);
                 scrim::draw_scrim(&mut p, &fit);
@@ -139,6 +128,9 @@ impl Ctx<'_> {
             self.target.copy_out(&mut encoder);
             self.gpu.queue.submit(Some(encoder.finish()));
             img = Some(self.target.read(&self.gpu.device)?);
+            if self.kit.scene().missing_glyph_count() == 0 {
+                break;
+            }
         }
         if self.gpu.has_failed() {
             return Err("wgpu reported an error in the fit render".into());

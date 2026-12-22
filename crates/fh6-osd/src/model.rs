@@ -9,7 +9,7 @@ use crate::revs::{self, RevsBackend, RevsEdit, RevsMode, RevsView};
 use fh6_clusters::catalog::{self, Category, CAROUSEL_CATEGORIES};
 use fh6_clusters::common::charm::{self, CharmDecl, CharmFit, CharmLane};
 use fh6_core::config::FOV_RANGE;
-use fh6_core::{AppConfig, CharmId, ClusterTheme, ColorMode, LogoZone, PowerUnit, SpeedUnit};
+use fh6_core::{AppConfig, CharmId, ClusterTheme, ColorMode, LimiterStyle, LogoZone, PowerUnit, SpeedUnit};
 use fh6_kit::View;
 use std::fmt::{self, Write as _};
 
@@ -180,7 +180,7 @@ pub enum RowId {
     Relearn,
     /// The Every car shift point: Auto, or a share of each car's redline.
     ShiftPoint,
-    /// 10 Hz strobe or gentle pulse.
+    /// Every dash's limiter light: 10 Hz strobe or 2 Hz breath (Steady only from a file today).
     LimiterStyle,
     /// Factory, custom, random.
     ColourMode,
@@ -429,6 +429,9 @@ pub struct EditState {
     /// The anchor height the live view really uses for the edited view (a car profile may move
     /// it); `None` = the config's own anchor.
     pub live_anchor_y: Option<f32>,
+    /// The dash the live view really shows for the edited view (a car profile can have its own);
+    /// `None` = the config's own.
+    pub live_dash: Option<ClusterTheme>,
     /// A charm declaration that replaces one dash's own ([`charm::declaration`]) for previews and
     /// tests only (`preview-export`'s charm review states): the overlay never sets it.
     pub charm_override: Option<(ClusterTheme, CharmDecl)>,
@@ -447,6 +450,7 @@ impl Default for EditState {
             camera: CameraApply::NextLaunch,
             profile_override: false,
             live_anchor_y: None,
+            live_dash: None,
             charm_override: None,
             revs: RevsView::Hidden,
         }
@@ -711,7 +715,8 @@ pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
         RowId::PowerUnit => "Power units",
         RowId::Revs => "Revs",
         RowId::Redline => "Redline",
-        RowId::CarShift | RowId::ShiftPoint => "Shift point",
+        RowId::CarShift => "Shift point",
+        RowId::ShiftPoint => "Shift point, every car",
         RowId::ShiftLights => "Shift lights",
         RowId::Relearn => "Relearn this car",
         RowId::LimiterStyle => "Limiter light",
@@ -834,7 +839,6 @@ pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
         RowId::CharmSwing => "One choice for every charm; Still parks it",
         RowId::Weather => "Auto follows the game; one choice for all dashes",
         RowId::ShiftPoint => "Auto: each car's own \u{b7} a % here replaces learned ones",
-        RowId::LimiterStyle => "Breathes at 2 Hz instead of the 10 Hz strobe; never off",
         RowId::FactorySwatches => "From the car's brand colours",
         RowId::Reroll => "Right rolls a new palette and keeps it",
         RowId::PaletteLock => "Off: a new palette for every car",
@@ -855,6 +859,18 @@ pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
 /// current car's rows say where their values come from and how to change them.
 pub fn help_line(row: RowId, ctx: Ctx<'_>, out: &mut Line) -> bool {
     out.clear();
+    if row == RowId::LimiterStyle && !ctx.edit.profile_override {
+        // What the chosen light does on the dash in the live view, which is on its limiter now.
+        let shown = ctx.edit.live_dash;
+        let dash = catalog::entry(shown.unwrap_or_else(|| theme_for_view(ctx.cfg, ctx.edit.view)));
+        let light = match ctx.cfg.limiter_style {
+            _ if dash.is_some_and(|d| !d.limiter_light) => "Nothing flashes on this dash's limiter",
+            LimiterStyle::Strobe => "Flashes ten times a second on the limiter",
+            LimiterStyle::Breath => "Swells twice a second on the limiter, never dark",
+            LimiterStyle::Steady => "Stays fully lit on the limiter; nothing flashes",
+        };
+        return out.write_str(light).is_ok();
+    }
     if !is_revs_row(row) {
         return help(row, ctx.edit).is_some_and(|h| out.write_str(h).is_ok());
     }
@@ -1192,13 +1208,9 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
                 PowerUnit::Kw => "kW",
             }),
             // The set (board OSD revs round 1d, Lead · Design C1): 10 Hz strobe (RL13) or the 2 Hz
-            // breath, which is reduced_flash (RL14); never off. Steady joins when the host
-            // carries a limiter style.
-            RowId::LimiterStyle => out.write_str(if cfg.reduced_flash {
-                "2 Hz breath"
-            } else {
-                "10 Hz strobe"
-            }),
+            // breath (RL14); never off. The host carries Steady too (`LimiterStyle`), and a file
+            // that holds it shows it; the row offers it once its board passes (orch-osd).
+            RowId::LimiterStyle => out.write_str(cfg.limiter_style.label()),
             RowId::ColourMode => out.write_str(ColourMode::of(cfg).label()),
             RowId::ColourRole => out.write_str(edit.colour_target.label()),
             RowId::Preset => out.write_str(PRESETS[edit.preset % PRESETS.len()].name),
@@ -1529,7 +1541,11 @@ fn adjust_choice(row: RowId, d: i32, cfg: &mut AppConfig, edit: &mut EditState) 
             Effect::CHANGED
         }
         RowId::LimiterStyle => {
-            cfg.reduced_flash = !cfg.reduced_flash;
+            // The two the row offers today: the strobe and the breath (Steady steps to the strobe).
+            cfg.limiter_style = match cfg.limiter_style {
+                LimiterStyle::Strobe => LimiterStyle::Breath,
+                LimiterStyle::Breath | LimiterStyle::Steady => LimiterStyle::Strobe,
+            };
             Effect::CHANGED
         }
         RowId::LogoZone => {
@@ -1632,6 +1648,23 @@ mod tests {
             }
         }
         assert_eq!(Tab::Cluster.step(-1), Tab::Controls);
+    }
+
+    #[test]
+    fn no_two_rows_of_a_tab_share_a_name() {
+        // The list scrolls, so a label says what it is without the heading of its section.
+        let cfg = AppConfig::default();
+        let gt3 = revs::FixedRevs::car("2021 Porsche 911 GT3", 950.0, 9000.0, Some((9000.0, 8900.0)));
+        for edit in [EditState::default(), revs_edit(&gt3)] {
+            for tab in Tab::ALL {
+                let rows = rows(tab, ctx(&cfg, &edit));
+                let names: Vec<&str> = rows.as_slice().iter().map(|r| label(*r, &ConfigOnlyFit)).collect();
+                for (i, name) in names.iter().enumerate() {
+                    assert!(!names[..i].contains(name), "{tab:?}: two rows are called \"{name}\"");
+                }
+            }
+        }
+        assert_eq!(label(RowId::ShiftPoint, &ConfigOnlyFit), "Shift point, every car");
     }
 
     #[test]
@@ -2286,7 +2319,7 @@ mod tests {
         adjust(RowId::PowerUnit, 1, 1, &mut cfg, &mut edit, &mut fit);
         assert_eq!(cfg.power_unit, PowerUnit::Kw);
         adjust(RowId::LimiterStyle, 1, 1, &mut cfg, &mut edit, &mut fit);
-        assert!(cfg.reduced_flash);
+        assert_eq!(cfg.limiter_style, LimiterStyle::Breath);
 
         // The Every car shift point starts at Auto (each car's own), its stop below 80%.
         assert_eq!(cfg.shift_point_pct, None);
@@ -2477,18 +2510,61 @@ mod tests {
     }
 
     #[test]
-    fn the_limiter_light_set_is_named_and_never_off() {
-        // Lead · Design C1: 10 Hz strobe (RL13) or the 2 Hz breath, which is reduced_flash (RL14).
+    fn the_limiter_light_set_is_named_and_says_what_each_choice_looks_like() {
+        // Lead · Design C1: 10 Hz strobe (RL13) or the 2 Hz breath (RL14); Steady only from a
+        // file today. The help lines are board Limiter light r1b.
         let mut cfg = AppConfig::default();
-        let edit = EditState::default();
+        let mut edit = EditState::default();
+        for (style, value, help) in [
+            (
+                LimiterStyle::Strobe,
+                "10 Hz strobe",
+                "Flashes ten times a second on the limiter",
+            ),
+            (
+                LimiterStyle::Breath,
+                "2 Hz breath",
+                "Swells twice a second on the limiter, never dark",
+            ),
+            (
+                LimiterStyle::Steady,
+                "Steady",
+                "Stays fully lit on the limiter; nothing flashes",
+            ),
+        ] {
+            cfg.limiter_style = style;
+            let mut line = Line::new();
+            format_value(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line);
+            assert_eq!(line.as_str(), value);
+            assert!(help_line(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line));
+            assert_eq!(line.as_str(), help);
+        }
+        edit.profile_override = true;
         let mut line = Line::new();
-        format_value(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line);
-        assert_eq!(line.as_str(), "10 Hz strobe");
-        cfg.reduced_flash = true;
-        format_value(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line);
-        assert_eq!(line.as_str(), "2 Hz breath");
         assert!(help_line(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line));
-        assert!(line.as_str().contains("never off"), "{}", line.as_str());
+        assert_eq!(line.as_str(), PROFILE_OVERRIDE_NOTE, "the car's profile still says so");
+    }
+
+    #[test]
+    fn on_a_dash_without_a_limiter_light_the_help_line_says_so() {
+        // Lead · Design, 2026-12-22: a help line must be true on the dash that is on screen.
+        const NONE: &str = "Nothing flashes on this dash's limiter";
+        let mut cfg = AppConfig {
+            cockpit_hud_style: ClusterTheme::AmgMbuxSupersport,
+            ..AppConfig::default()
+        };
+        let mut edit = EditState::default();
+        let mut line = Line::new();
+        for style in LimiterStyle::ALL {
+            cfg.limiter_style = style;
+            edit.view = View::Cockpit;
+            assert!(help_line(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line));
+            assert_eq!(line.as_str(), NONE, "{style:?}");
+            // The hood view shows another dash.
+            edit.view = View::Hood;
+            assert!(help_line(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line));
+            assert_ne!(line.as_str(), NONE, "{style:?}");
+        }
     }
 
     #[test]

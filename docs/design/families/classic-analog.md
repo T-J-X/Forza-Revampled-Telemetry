@@ -20,7 +20,7 @@ Horology rendered for a transparent OLED. Every finish is a height or tangent fi
 The default face is the symmetric 270° sweep. **Track mode** (optional, per car) rotates the scale so the shift rpm stands at 12 o'clock (`layout.classicDial.trackMode`).
 
 ## Materials and light
-`materials.brushedTitanium` (≤ 24% luminance, two anisotropic lobes facing `light`), `guilloche` (≤ 14 alpha, baked to mip-mapped normals to avoid WRGB moiré), domed sapphire (fresnel to 40/255, crescent 18/255, AR rim `#7B6CFF`), dauphine needle (lit facet ink, shadow facet `#8C929C`, swapped by `n·L`; 6 px lume insert in `primary` with a 2 px black keyline; shadow 3 px away from the light, σ 2, 40%).
+`materials.brushedTitanium` (≤ 24% luminance, two anisotropic lobes facing `light`), `guilloche` (≤ 14 alpha, baked to mip-mapped normals to avoid WRGB moiré), domed sapphire (fresnel to 40/255, crescent 18/255, AR rim `#9E51FF`), dauphine needle (lit facet ink, shadow facet `#8C929C`, swapped by `n·L`; 6 px lume insert in `primary` with a 2 px black keyline; shadow 3 px away from the light, σ 2, 40%).
 
 ## Type and colour
 Dial numerals `dial` (Barlow Semi Condensed); gear and speed `display`; wordmark `wide`. `primary` = lume insert and speed pointer (family default `#FF7A1A`, ≥ 25° from warning); `secondary` = logo-zone rule; operating band in lume day at 35%; red only for the red sector, numerals 8–9 and the hub ring from stage 3. Throttle ink, brake warning.

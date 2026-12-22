@@ -832,7 +832,7 @@ impl Cluster for PorscheAnalog {
             ..sig
         };
         self.shift
-            .update(&ring, &self.palette, self.strobe_t, dt, input.reduced_flash);
+            .update(&ring, &self.palette, self.strobe_t, dt, input.limiter_style);
         self.rim_flash.update(dt);
         self.show.update(dt);
 
