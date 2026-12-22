@@ -13,6 +13,9 @@
 //! - Car-aware revs: every dash is driven through model cars' pulls (`fh6_core::shift_sim`) with a
 //!   learned table or a profile (limiters from 3,400 to 24,000 rpm, a top gear, an EV with no shift
 //!   cue): its frames stay finite with no repairs, and its warm frames allocate nothing.
+//! - Steady limiter: held on the limiter at a standstill with one constant packet, no dash's frame
+//!   changes at all in `LimiterStyle::Steady` over one second (see
+//!   [`the_steady_limiter_style_never_flashes_in_any_dash`] for what that does and does not see).
 //! - Every dash builds and draws with no asset folder (the fallback path), hostile packets
 //!   included.
 //! - Charm lane: every dash's charm declaration (`common::charm::declaration`) passes CH2 of the
@@ -1433,6 +1436,102 @@ fn g5_hostile_telemetry_and_odd_targets_stay_finite() {
         failures
     });
     assert!(failures.is_empty(), "G5 failures:\n{}", failures.join("\n"));
+}
+
+// --- The steady limiter style ---------------------------------------------------------------
+
+/// Updates on the limiter before the steady gate looks: the springs, the gear's entry, the limiter
+/// cue's ramp and the gear's 0.5 s pulse delay are all over.
+const STEADY_LEAD: u32 = 600;
+/// Frames the steady gate compares: one second, two whole periods of the 2 Hz breath.
+const STEADY_FRAMES: u32 = 60;
+/// Dashes that have not adopted `FrameInput::limiter_style`, so Steady shows as the 2 Hz breath.
+/// RetroCyber's change is in its rework; the gate fails once it is adopted, so the name goes.
+const STEADY_NOT_ADOPTED: [ClusterTheme; 1] = [ClusterTheme::RetroCyber];
+/// Dashes with no strobing part, whose frame is also still in Strobe.
+const NEVER_STROBES: [ClusterTheme; 1] = [ClusterTheme::AmgMbuxSupersport];
+
+/// The frames (of [`STEADY_FRAMES`]) that differ from the first, for `entry` held on the limiter
+/// at a standstill in `style`. Measured again when the glyph atlas grew on the way.
+fn limiter_changes(nk: &mut NoopKit, entry: &ClusterEntry, view: View, style: LimiterStyle) -> Vec<u32> {
+    // Standing still: the surfaces that travel with the car's speed do not move.
+    let packet = FH6TelemetryData {
+        is_race_on: 1,
+        engine_max_rpm: 8_700.0,
+        engine_idle_rpm: 900.0,
+        current_engine_rpm: 8_680.0,
+        gear: 4,
+        accel: 255,
+        ..FH6TelemetryData::default()
+    };
+    let mut drive = Drive::new(nk, entry);
+    drive.set_units_and_limiter(false, style);
+    let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
+    for _ in 0..4 {
+        let start = nk.kit.fonts().atlas_generation();
+        let mut cluster = nk.make(entry, true);
+        let ctx = drive.ctx(view);
+        let mut driver = Driver::new();
+        for _ in 0..STEADY_LEAD {
+            driver.step(cluster.as_mut(), &packet, &ctx, SEQUENCE_DT);
+        }
+        let mut first = None;
+        let mut changed = Vec::new();
+        for i in 0..STEADY_FRAMES {
+            driver.step(cluster.as_mut(), &packet, &ctx, SEQUENCE_DT);
+            nk.draw_complete(cluster.as_ref(), &layout);
+            let print = nk.kit.scene().fingerprint();
+            if *first.get_or_insert(print) != print {
+                changed.push(i);
+            }
+        }
+        if nk.kit.fonts().atlas_generation() == start {
+            return changed;
+        }
+    }
+    panic!("the glyph atlas grew on four runs of the same hold");
+}
+
+/// Every registry dash, so one that merges later is covered too. The recorder cannot tell a light
+/// that flashes from a surface that moves with time, so the gate allows neither: with constant
+/// telemetry at a standstill nothing in the frame may change. It does not see what only moves or
+/// flashes while the car is moving, or an animation inside a shader; the flash audit of the held
+/// sequence covers those. The same hold in Strobe must change, so the gate is known to see a flash.
+#[test]
+fn the_steady_limiter_style_never_flashes_in_any_dash() {
+    let failures = for_each_dash(true, 2, |nk, entry| {
+        let theme = entry.theme;
+        let mut failures = Vec::new();
+        for view in designed_views(entry) {
+            let steady = limiter_changes(nk, entry, view, LimiterStyle::Steady);
+            if STEADY_NOT_ADOPTED.contains(&theme) {
+                if steady.is_empty() {
+                    failures.push(format!(
+                        "{theme}, {view:?}: steady now, so take it out of STEADY_NOT_ADOPTED"
+                    ));
+                }
+            } else if !steady.is_empty() {
+                failures.push(format!(
+                    "{theme}, {view:?}: {} of {STEADY_FRAMES} frames change on the limiter in Steady (first {:?})",
+                    steady.len(),
+                    &steady[..steady.len().min(6)]
+                ));
+            }
+            let strobes = !limiter_changes(nk, entry, view, LimiterStyle::Strobe).is_empty();
+            if strobes == NEVER_STROBES.contains(&theme) {
+                failures.push(format!(
+                    "{theme}, {view:?}: the Strobe control {}",
+                    if strobes {
+                        "changes, so take it out of NEVER_STROBES"
+                    } else {
+                        "never changes, so this gate would miss a flash"
+                    }
+                ));
+            }
+        }
+        failures
+    });
+    assert!(failures.is_empty(), "steady limiter failures:\n{}", failures.join("\n"));
 }
 
 // --- Warm frames allocate nothing ------------------------------------------------------------
