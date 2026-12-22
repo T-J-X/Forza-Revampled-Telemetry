@@ -4,8 +4,8 @@
 //! board, photos and masters in `D:\FH6\dashes\pagani_horologerie\`).
 //!
 //! - **Milling macro (ComfyUI, SDXL):** the uneven grain of a blasted aluminium face, seamless and
-//!   grey. It is no picture of the metal: it moves the tops of the machined lines up and down by
-//!   about a tenth of a px, so the light runs unevenly along them as on a real cut.
+//!   grey. It is no picture of the metal: it moves the ribs between the machined lines up and
+//!   down by a fraction of a px, drawn out along them, so the light runs unevenly as on a real cut.
 //! - **Binnacle plate (Blender, Cycles, the hero library):** the cockpit view's static hardware at
 //!   1:1 over the whole envelope, one assembly with real heights ([`shape`]): the milled light
 //!   aluminium body with its rolled edge and lobes, the openings' polished lips, the carbon brow, the
@@ -69,7 +69,7 @@ const MILL_TILE: f32 = 1024.0;
 const MILL_WINDOW: usize = 6;
 const MILL_SPREAD: f32 = 0.1;
 /// How far one deviation moves the metal (px).
-const MILL_DEPTH: f32 = 0.12;
+const MILL_DEPTH: f32 = 0.16;
 
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/pagani_horologerie";
@@ -129,8 +129,8 @@ fn material(f: Finish) -> Mat {
     const SILVER: [f32; 3] = [0.88, 0.89, 0.91];
     const NICKEL: [f32; 3] = [0.63, 0.645, 0.67];
     match f {
-        Finish::Milled => mat::polished(ALU).rough(0.36),
-        Finish::Groove => mat::polished(ALU.map(|c| c * 0.34)).rough(0.45),
+        Finish::Milled => mat::polished(ALU).rough(0.32),
+        Finish::Groove => mat::polished(ALU.map(|c| c * 0.51)).rough(0.45),
         Finish::Polished => mat::polished(metal::ALUMINIUM).rough(0.19),
         Finish::Lip => mat::polished(metal::ALUMINIUM).rough(0.24),
         Finish::Rod => mat::polished(metal::ALUMINIUM).rough(0.30),
@@ -143,15 +143,18 @@ fn material(f: Finish) -> Mat {
         Finish::Ticks => mat::polished([0.047, 0.048, 0.052]).rough(0.38),
         Finish::Bevel => mat::polished([0.10, 0.10, 0.11]).rough(0.36),
         Finish::Collar => mat::polished([0.29, 0.30, 0.32]).rough(0.34),
-        Finish::Silver => mat::polished(SILVER).rough(0.22),
+        Finish::Silver => mat::machined_alu().color(SILVER).rough(0.26).set("grain", 1.0),
         Finish::Almond => mat::brushed(SILVER).rough(0.26).set("aniso", 0.0),
-        Finish::Steel => mat::polished(NICKEL).rough(0.22),
+        Finish::Steel => mat::machined_alu()
+            .color([0.82, 0.86, 0.94])
+            .rough(0.30)
+            .set("grain", 1.0),
         Finish::Rolled => mat::polished(NICKEL).rough(0.30),
         Finish::Blasted => mat::machined_alu()
             .color([0.40, 0.405, 0.425])
             .rough(0.36)
             .set("grain", 0.6),
-        Finish::Train => mat::spun([0.42, 0.43, 0.45]).rough(0.27),
+        Finish::Train => mat::spun([0.42, 0.43, 0.45]).rough(0.27).set("across", true),
         Finish::Gilt => mat::polished([0.72, 0.50, 0.18]).rough(0.24),
         Finish::Carbon => mat::polished([0.075, 0.076, 0.082]).rough(0.30),
         Finish::Lacquer => mat::ink([0.006, 0.006, 0.007])
@@ -472,7 +475,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
     let mut rows = vec![format!(
-        "| (no runtime file: cut into the plate's face) | seamless milling macro | {MILL_SIZE}x{MILL_SIZE} | master | comfyui:pagani_horologerie::MILLING (SDXL base 1.0 + refiner when installed, 1024², dpmpp_2m karras, half-offset seam repaint at denoise 0.55, 4x-UltraSharp, its light evened out over {MILL_LEVEL} px) seed={seed} prompt=\"{prompt}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the machined face's grain: it lifts the lines by {MILL_DEPTH} px per deviation, one repeat per {MILL_TILE} px. Master `D:\\FH6\\dashes\\pagani_horologerie\\masters\\comfyui\\{file}` |",
+        "| (no runtime file: cut into the plate's face) | seamless milling macro | {MILL_SIZE}x{MILL_SIZE} | master | comfyui:pagani_horologerie::MILLING (SDXL base 1.0 + refiner when installed, 1024², dpmpp_2m karras, half-offset seam repaint at denoise 0.55, 4x-UltraSharp, its light evened out over {MILL_LEVEL} px) seed={seed} prompt=\"{prompt}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the machined face's grain: it moves the ribs by {MILL_DEPTH} px per deviation, drawn out along the lines like a cutter's streaks; one repeat per {MILL_TILE} px. Master `D:\\FH6\\dashes\\pagani_horologerie\\masters\\comfyui\\{file}` |",
         seed = MILLING.seed,
         prompt = MILLING.prompt.split_whitespace().collect::<Vec<_>>().join(" "),
         file = file_name(&macro_png),

@@ -18,9 +18,9 @@
 //! when off, at 10 Hz from its first frame, behind a black seam so it never flashes red. That keeps the
 //! flashing area under the 42 px shift-strip line. The driver's limiter style can turn the strobe into a
 //! 2 Hz breath or a steady light ([`LimiterStyle`]).
-//! The strobe reads `on_limiter`, so it is dark while the engine bounces under its limiter; everything
-//! else, the breath and the steady light with it, reads `limiter_held`, which the kit keeps on for half
-//! a second, so no large part flickers with the bounce (the note under RL13).
+//! The tip runs on `Signals::limiter_light_on`: the strobe is dark while the engine bounces under its
+//! limiter, the breath and the steady light go on. Everything else reads `limiter_held`, which the kit
+//! keeps on for half a second, so no large part flickers with the bounce (the note under RL13).
 //! Every stage reads Signals (raw rpm, `shift_rpm`, the limiter's two flags) and lands on the crossing
 //! frame; build-up and shift release `revStages.hysteresisRpm` under their thresholds (RL8–RL10).
 //! The hub lamp is Lead · Design's R0 item: a ring of light on the hub that never strobes.
@@ -117,11 +117,7 @@ impl RevState {
         if limiter > 0.0 {
             self.limiter_rpm = limiter;
         }
-        let lamp = match style {
-            LimiterStyle::Strobe => self.cut,
-            LimiterStyle::Breath | LimiterStyle::Steady => self.limiter,
-        };
-        self.clock.update(lamp, dt);
+        self.clock.update(self.limiter && sig.limiter_light_on(style), dt);
     }
 
     /// True at the top of the revs: from the shift cue on, or within [`REST_BAND_RPM`] of the

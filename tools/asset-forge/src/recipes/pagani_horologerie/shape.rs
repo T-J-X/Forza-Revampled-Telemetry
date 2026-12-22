@@ -96,14 +96,14 @@ const TURNED_PRINT: [f32; 2] = [0.18, 0.26];
 /// no darker than the ribs.
 pub const PITCH: f32 = 6.0;
 const CROWN: f32 = 0.12;
-const CUT: f32 = 2.1;
+const CUT: f32 = 1.8;
 const CUT_DEEP: f32 = 1.2;
 const CUT_WALL: f32 = 0.45;
 /// How much longer the macro's grain is drawn along the lines than across them: the cutter's streaks.
 const STREAK: f32 = 6.0;
 /// The words' pads take the macro this many times finer and this much shallower than the lines: a
 /// satin blast, smooth beside the lines (A5, A10).
-const PAD_GRAIN: [f32; 2] = [4.0, 0.1];
+const PAD_GRAIN: [f32; 2] = [4.0, 0.075];
 /// How far from a pad the lines start to run out (the cutter lifts off, A5), and how far the pad reaches
 /// under their ends.
 const RUN_OUT: f32 = 4.0;
