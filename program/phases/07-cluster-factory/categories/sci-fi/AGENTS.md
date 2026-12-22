@@ -1,6 +1,6 @@
 # Sci-Fi category: agents and rules
 
-Written by `orch-sci-fi` on 2026-12-01 (TJX, Project manager chat: "Clusters need sub sections with there catagoreys ... install all agents.md needed , skills , mcps etc"). Read with the repo's `AGENTS.md` (17 global rules), `program/phases/07-cluster-factory/AGENTS.md`, `CATALOG.md`, `CLUSTER_PROMPT.md` and `docs/DESIGN_BAR.md`. Where this file and those disagree, those win.
+Written by `orch-sci-fi` on 2026-12-01 (TJX, Project manager chat: "Clusters need sub sections with there catagoreys ... install all agents.md needed , skills , mcps etc"). Read with the repo's `AGENTS.md` (18 global rules), `crates/fh6-clusters/src/clusters/AGENTS.md` (the rules every dash shares, 2026-12-21), `program/phases/07-cluster-factory/AGENTS.md`, `CATALOG.md`, `CLUSTER_PROMPT.md` and `docs/DESIGN_BAR.md`. Where this file and those disagree, those win.
 
 ## The category rule
 From `CATALOG.md`, "Categories": film props and real hardware that looks like the future: self-driving vision, a fighter helmet, bio-monitors, warp cores, plasma and high-voltage machines.
@@ -24,7 +24,7 @@ Family languages: the FUI / film dialect of `docs/design/families/sci-fi.md` (ha
 | `AeroPlasmaBlade` | #55 | concept | Sci-Fi | 3C | not started; hood only; research partial, paused |
 | `ArcLadderCascade` | #71 | concept | Sci-Fi | 3C | not started; research partial, paused |
 
-Each dash's research is in its `RESEARCH.md` section 11. Its board ids are in its `README.md`, and the exports and photos are under `D:\FH6\dashes\<snake_name>\` (`D:\FH6\LAYOUT.md`).
+Each dash's research is in its `RESEARCH.md` section 11. Its board ids are in its `README.md`, and the exports and photos are under `D:\FH6\dashes\<snake_name>\` (`docs/storage.md`).
 
 ## Keeping the eight apart (CATALOG.md, "Tell it apart from its siblings")
 Each has its own skeleton. Keep them so at every board round:
@@ -43,13 +43,13 @@ The shared risk is "round gear low, structure rising to a straight crown strip" 
 - **hmi-design-director (3C hat for the concepts, 3D for TeslaAdas and F35HelmetHmd):** one graphic language, with greeble rationed; magenta only on the strip and the limiter cue; the machine's physics visible at a glance; a recreation reads as its real display at thumbnail size.
 - **hmi-ux-lead:** gear, speed and the shift lights read in under 150 ms. Large glowing masses (disk, plasma, tree) stay rank 3 and never out-shout the gear. Unlit lights carry form (a rim), not nothing.
 - **research-scout-lead:** every number in the board's geometry traces to `RESEARCH.md`, labelled Cited, Computed or Our reading. A concept names its real benchmark (EHT M87*, the Gas Dynamic Trap, Park et al. 2025, the Marx generator, Werlé's water tunnel, the IntelliVue MX800). A recreation has its reference sheet.
-- **tech-artist-lead:** hardware reads as material at 1:1 (titanium hoops, sphere electrode, ceramic insulators), never flat grey slabs. A ComfyUI grain is vetted at 1:1 (ChronoEventHorizon's prebuilt accretion texture failed KPR8 and KPR9: lattice artefact). Prompts name raw materials only.
-- **rust-systems-lead:** the physics tables are built at load or prebuilt and tested against the research's numbers (deflection table, mirror field, Rall widths, RC ladder), with no per-frame allocation. Reuse the kit (`Painter::glow`, `SegmentedBar`, springs, `Hysteresis`) and `common/` (`ShiftLights`, `HeroGear`). The dash's CPU share stays under 0.3 ms.
+- **tech-artist-lead:** hardware reads as material at 1:1 (titanium hoops, sphere electrode, ceramic insulators), never flat grey slabs: make it with `film-grade-hardware` and hold it to the stills in `D:\FH6\shared\references\film-bar_2026-12-21\`. A ComfyUI grain is vetted at 1:1 (ChronoEventHorizon's prebuilt accretion texture failed KPR8 and KPR9: lattice artefact). Prompts name raw materials only.
+- **rust-systems-lead:** the physics tables are built at load or prebuilt and tested against the research's numbers (deflection table, mirror field, Rall widths, RC ladder), with no per-frame allocation. Motion is designed and built with `instrument-motion`. Reuse the kit (`Painter::glow`, `SegmentedBar`, springs, `Hysteresis`) and `common/` (`ShiftLights`, `HeroGear`). The dash's CPU share stays under 0.3 ms.
 - **qa-release-lead:** goldens on lavapipe in WSL, byte-identical twice; `dash_gates`; the telemetry matrix row (yaw, pitch, roll and the velocity signs are unverified until a real-game capture, so every use of them has a fallback); the review panel section in `HANDOVER.md`.
 
 ## Who owns what
 - **Coordinator** (`local_af54e728-ae15-415e-8ee2-55a235a1033d`): creates and resumes build threads, one per merge; post-merge chores; shared-code requests in `common/`.
-- **Design sign-off board** (`local_38403eb1-f5fa-4834-93f9-9e871005c602`): reworks of merged dashes (`TeslaAdas`, on `claude/rework-*`).
+- **Reworks of merged dashes** (`TeslaAdas`, on `claude/rework-*`): the dash's own chat, from the findings on issue #103 (`program/orchestrators/REWORK.md`). The design sign-off board closed on 2026-12-21.
 - **orch-reviewers**: reviews on request through `D:\FH6\orchestrators\reviewers\requests\`. Every cloud-returned build or rework goes there first (TJX, 2026-12-01).
 - **orch-sci-fi**: the state table (`D:\FH6\orchestrators\orch-sci-fi\STATUS.md`), research and boards ahead, and findings to building threads. It never edits a dash thread's branch and never starts or stops a thread.
 
@@ -63,4 +63,4 @@ The shared risk is "round gear low, structure rising to a straight crown strip" 
 
 - **Priority (TJX, 2026-12-09):** The first four categories, in order, are Motorsport, Hypercar, Apple Vision, Supercar; every other category follows in catalog order, on spare 3070 lane time. Sci-Fi is not one of the first four.
 - **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own. For this category that means the limiter lives in the dash's own motif (its rings, arcs, glyphs or light); a row of dots or pods beside the motif fails the Done line. TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad."
-- **Asset gate:** every 4K master passes Tools · Asset check (A1 to A10) before a dash uses it.
+- **Asset gate:** every 4K master passes Tools · Asset check (A1 to A12) before a dash uses it.

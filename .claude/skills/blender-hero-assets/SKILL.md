@@ -14,10 +14,12 @@ Code lives in `tools/asset-forge/src/hero/` (Rust; bpy is a Rust string constant
 `hero/bpy.rs`). Never write `.py` files into the repo. Run Blender through `asset-forge` with
 the **Bash** tool, never PowerShell. One 8 GB RTX 3070 Ti is shared with every thread: one GPU
 job at a time, holding `%USERPROFILE%\Documents\Dash_Tools\gpu.lock` for the job through `gpu-lock` (root
-`SKILLS.md`, section 5), and `Scene::render` already retries once on failure. Renders go to the
-rented 24 GB pod by default (TJX, 2026-11-27: cloud first): put `--lane cloud` before the
-asset-forge command and queue with `gpu-lock run --lane cloud`, which holds one of the ten cloud lock files (same section;
-`docs/cloud-gpu.md`). The 8 GB rules here apply when a render has to run on this PC.
+`SKILLS.md`, section 5), and `Scene::render` already retries once on failure. Every render runs on
+this card, through `gpu-lock run` on the local lane: the rented cloud lane closed on 2026-12-08 (root
+`AGENTS.md` rule 15), so never put `--lane cloud` before an asset-forge command. The 8 GB rules here
+apply to every render.
+
+The realism bar, the steps that reach it and checklist FG1 to FG12 are in `film-grade-hardware`: read it before you light a plate.
 
 Where it sits (TJX, 2026-11-27): the order for every dash is R&D on the web → Penpot → ComfyUI →
 **final 3D in Blender**. Blender is the last image step. The ComfyUI textures are made first and
@@ -116,7 +118,7 @@ their paths. Don't restore the whole folder: other threads keep their shots ther
   −135° = upper-left = the kit's rest key. Elevation in degrees above the dial plane.
 - Power is calibrated: power 1.0 straight above a white diffuse plane ≈ 0.8 linear, at any
   distance (energy = power × 10 × d²). Think in stops, not watts.
-- `Rig::hero(span, key_az)`: hard key (el 38°, power 2.6), overhead sky softbox (el 76°, 1.6 ×
+- `Rig::hero(span, key_az)`: hard key (el 38°, power 1.6), overhead sky softbox (el 76°, power 0.14, 2.0 ×
   span), second smaller sky opposite (sheen gradient), cool low rim strip opposite the key, warm
   low kicker at +95°, dim `studio.exr` HDRI (camera-invisible) for curved reflections.
 - `Rig::raking(span, az)`: one low light for relief proofs (guilloché, leather grain).
@@ -137,7 +139,7 @@ procedural in object space round the part's own centre — no UVs.
 | `machined_alu()` | housings, bead-blasted parts | rough 0.28, isotropic grain bump |
 | `anodised(tint)` | coloured alloy (red calipers, blue trims) | metal + tinted coat (Coat Tint), coat rough 0.18 |
 | `brushed(base)` | linear grain plates | anisotropic 0.85, tangent +x, streak noise |
-| `sunray(base)` | dial faces | radial tangent, aniso 0.95, rough 0.22 — **full strength, it is the dial** |
+| `sunray(base)` | dial faces | radial tangent, aniso 0.95, rough 0.17 — **full strength, it is the dial** |
 | `spun(base)` | lathe-turned bezel tops | concentric tangent, aniso 0.9 |
 | `polished(base)` | chamfers, needles, hubs | rough 0.05 + 0.02 variation |
 | `knurled(base, pitch, reeded)` | bezel outer chamfer, knobs | diamond / reeded bump round the axis |
@@ -171,8 +173,8 @@ the kit after the needle), as `hero-demo` does.
 ## Cycles and colour
 
 - `gpu_cycles`: OptiX → CUDA → CPU, OptiX denoise, 16 bounces, caustics on, indirect clamp 20.
-- Samples: 384 for 4K beauty, 64 for `--preview`, 16 for data passes (no denoise).
-- View transform **Standard**, look None, exposure 0; never AgX for plates that must hit exact
+- Samples: 256 is a scene's default, 384 for a final 4K beauty, 64 for `--preview`, 16 for data passes (no denoise).
+- View transform **Standard**, look None, exposure 0 (the swatch rig sits at −0.8 stops); never AgX for plates that must hit exact
   colours. Display sRGB.
 - Film transparent + `film_transparent_glass` (roughness ≤ 0.1): glass over nothing stays clear,
   so crystals contribute only their reflections.

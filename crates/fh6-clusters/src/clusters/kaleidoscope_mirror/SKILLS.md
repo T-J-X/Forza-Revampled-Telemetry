@@ -1,85 +1,85 @@
-# KaleidoscopeMirror: skills, tools and reuse
+# KaleidoscopeMirror: skills, Blender plan and motion plan
 
-The root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU lock and build lock rules (section 5); the phase list is in [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md). "Brewster" is the book linked in [AGENTS.md](AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step of CLUSTER_PROMPT.md | Load | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) | Freeze expectations: an eyepiece field of mirror copies, 2n points, still at idle, the gear in a true-black core. |
-| 1. R&D | web search, built-in browser | Start from [RESEARCH.md](RESEARCH.md). Read the 1819 kaleidoscope treatise (Gutenberg was down on 2026-11-28) for light loss and the polyangular scope; find a photo taken through a Bush eyepiece; check a protected-aluminium angle curve for R. Fetch the 14 reference images to `D:\FH6\dashes\kaleidoscope_mirror\research\`. Pre-flight charts (`DGM15`): chip frequencies at 0, 1 and 2 g, copies per gear, the 1-to-10-gear and EV cases. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (`KPR1`–`KPR5`) | Inventory the pre-build kit (`eyepiece_ring_380`, `chip_glass_inclusions`), the shared studio plate and the lamp sprites below. |
-| 2. Penpot | Penpot copy from `gpu-lock take --lane penpot`, `driver-glance-and-motion-audit` | Page `07 · KaleidoscopeMirror`: the figure at gears 1, 2, 3 and 6 (brief), plus the four states. Decide RESEARCH.md §9 items 1, 2, 3, 5, 7 and 9 on the board. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (`KPR8`, `KPR9`), `comfyui-hero-textures` | The ground-glass diffuser disc, 4096² seamless, at most 3% luminance modulation (RESEARCH.md §8). Raw material only in the prompt. |
-| 4. Blender | `blender-hero-assets` | The eight cut-glass chips in three shapes (rod, faceted lozenge, round bead), 256 px masters with normal and thickness maps; the two Bush ampoules with a separate bubble sprite if the board keeps them. |
-| 5. First build and direction check | `fh6-visual-review` (DC lines), `cold-reviewer` agent, `automotive-hardware-parity` (`AHP1`–`AHP7`, `AHP11`), `optical-oled-physics-audit` (`OOP1`–`OOP4`, `OOP11`), `driver-glance-and-motion-audit` (`DGM1`, `DGM2`, `DGM8`, `DGM10`, `DGM15`), `design:design-critique` | Reference: the Bush kaleidoscope photos and the 1819 figures. Blur gate on gear and lamps with the figure at full light. |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | Pendulums on a fixed 2 ms substep with a remainder accumulator (RESEARCH.md §4.4), copies instanced. |
-| 7. Verify | `rust-testing`, `gpu-lock` | Goldens on lavapipe in WSL ([docs/goldens.md](../../../../../docs/goldens.md)); `motion` must show a still idle and no step above 1 Hz. |
-| 8. Product page | `preview-export` | `mockups/KaleidoscopeMirror/index.html`. |
-| 9. Handover | [HANDOVER_TEMPLATE](../../../../../program/HANDOVER_TEMPLATE.md) | Departures: chip lengths, R, neutral and reverse, EV virtual gear, one shift rpm per car. |
-| 10. Closing review and panel | all of the above plus `design:accessibility-review`, `rust-review`, `requesting-code-review`, the six panel agents and `review-panel-checker` | Panel hat for the design director: 3C. |
+| Figure script | `fh6-hmi-design-rules`, `instrument-motion` | One cell and two mirrors at 4K, gears 1, 2, 3, 6 and 10, before Penpot |
+| Test pieces | `film-grade-hardware`, `blender-hero-assets` | One Blender job: a cut stone, a twisted cane, an ampoule and the ring. The review wants cut glass shown on the board, not promised |
+| Board round 2 | `kit-and-prebuild-reuse-gate`, `fh6-hmi-design-rules`, `penpot` MCP on one writer | Place the figure as one PNG with `import_image`; gear, speed, force and scale are live Penpot shapes |
+| Board check | `fh6-visual-review`, `driver-glance-and-motion-audit` | A blurred sheet beside VisionPetals and FaradayMandala, never done so far |
+| Ground glass | `comfyui-hero-textures` | One 4096 px seamless master, at most 3% light and dark |
+| Code | `rust-best-practices`, `instrument-motion` | `figure.rs` (cell, cut at the mirrors, copies) and `swing.rs` (springs), both without the painter |
+| Verify | `optical-oled-physics-audit`, `fh6-visual-review`, `driver-glance-and-motion-audit` | Gear 10 at 1 g, a gear change frame by frame, held shift, held limiter |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- Pre-build sprite `eyepiece_ring_380` (keys `_0` rest at −135°, `_1` and `_2` at −160° and −110°): the knurled eyepiece ring, which also satisfies the bespoke Blender rule (RESEARCH.md §8).
-- Pre-build `chip_glass_inclusions` (seed 510001, 4096² master): the grain inside the chips; it must be downsized 8 to 16 times, so step 1 checks the bubbles still read.
-- The `liquid_glass` studio plate (seed 77203), shared, as the dim studio the mirrors reflect (PREBUILD.md).
-- `jewel_lamp_28_off` and `_on` from the `hakosuka_s20` kit for the ten lamps on 760 × 28 (made for 740 × 28; only the pitch differs).
-- `common::shift` (`ShiftLights`): the ten lamps, outside-in, strobe on the strip's own clock.
-- `common::hero_gear`, `common::speed` (`TabularSpeed`), `common::label` (`MicroLabel`, `LogoZone`): gear, speed, labels, the car's logo or the custom name.
-- `fh6_kit::Hysteresis`: the felt-force number (0.05 g) and the lamps.
-- `fh6_kit::Signals`: `g_lat` already smoothed, `shift_rpm` (one per car).
-- `review.rs` for states and sequence.
-- Exo 2 and Barlow Semi Condensed are in `assets/fonts/`.
-- Library gaps named in RESEARCH.md §8: the eight cut-glass chips (Blender); two Bush-style liquid ampoules with a separate bubble (Blender, optional); the ground-glass diffuser disc (ComfyUI).
+Recipe `tools/asset-forge/src/recipes/kaleidoscope_mirror.rs`: registered, still empty. The rows run from the light to the eye. Masters of at least 2x reduced with `box_down`.
 
-## Assets
+**Clear glass.** `mat::jewel` is opaque by design, and `mat::glass` (IOR 1.5) comes out transparent in a sprite. So give each piece a round lit card inside the scene, a little below it: `Part::face` with `mat::emissive([1.0, 1.0, 1.0], 1.0)`, the front lights off with `Rig::power(0.0)`, exposure 0. The picture is the light that the glass lets through. It is the same at every turn of the piece, so one render does; draw it with `BlendMode::Multiply`. Render the glint apart, without the card, in the three light keys, for `BlendMode::Add`. Try all this on one stone first.
 
-- Pre-build kit on `main`: `eyepiece_ring_380` sprites and `chip_glass_inclusions` (`prebuild/manifest.json`). Rebuild with `cargo run --release -p asset-forge -- --lane cloud prebuild kaleidoscope_mirror`.
-- Recipe: [kaleidoscope_mirror.rs](../../../../../tools/asset-forge/src/recipes/kaleidoscope_mirror.rs), empty body today.
-- Build: `cargo run --release -p asset-forge -- --lane cloud --masters kaleidoscope_mirror build --set kaleidoscope_mirror`, queued with `gpu-lock run --lane cloud`.
-- ComfyUI: the ground-glass diffuser disc (the brief also names seeds, bubbles and striae, which the computed inclusion map covers).
-- Blender: the chips and, if kept, the ampoules.
-- Masters go to `D:\FH6\dashes\kaleidoscope_mirror\masters\` (Google Drive `FH6 WheelDash v2 - 4K Masters\kaleidoscope_mirror\` is the fallback). Runtime files go to `assets/clusters/kaleidoscope_mirror/` with an `ASSETS.md` row each.
+**Depth.** An object cell is at most an eighth of an inch deep (Brewster, p. 64 and 68). If R 210 stands for a mirror 1.25 in broad, that is 21 px: no piece is thicker, and no more than two lie over each other.
 
-## Penpot
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Ground-glass disc, the outer plate | frosted on its outer face | it is the light: lit from behind, falling off to the edge, 0.20 at most | ComfyUI master | missing | an even glow with no pattern |
+| Canes, three shapes or more: an S, an 8 or 3, a ring | clear drawn glass with one or two coloured threads twisted in, ends melted round | a bright core line between two dark edges | none | missing; `hero/geom.rs` has no swept tube, so the recipe writes the `Mesh` | the thread winds round the cane, no flat faces |
+| Cut stones: round and lozenge | clear cut glass, a flat table, front facets near 30°, back facets at 45° | each facet another grey, the back facets dark round the rim, one small glint | `chip_glass_inclusions` (seed 510001) for bubbles and streaks | missing; `Part::jewel` has a flat back, so no dark rim: use `Part::mesh` | a stone with depth beside film still 07; bubbles still visible after reduction |
+| Round beads and flat fragments | `Part::dome` in clear glass; sheet glass with a broken edge | a bead gathers the light in one half and has a dark rim; a fragment is even, its edge bright | the same | missing | the bead stands beside the blue beads of reference 10 |
+| Two sealed ampoules | thin clear tube with melted ends, a coloured liquid, a bubble or a second liquid | a dark meniscus and one glint | none | option, from Bush's patents | the bubble runs to the inside of the corner at 1 g |
+| Thickness maps | front minus back of the same meshes, computed in the recipe | none | none | missing | the palette colour deepens where the glass is thick |
+| Mirror seam strip | polished front-surface metal, seen edge on (`mat::polished`) | a line of light 1 to 2 px wide that fades toward the core and is never brighter than the ground beside it | none | missing | the seam reads as an edge of a mirror |
+| Eyepiece ring | knurled black steel (`mat::knurled`), a polished inner lip, then a smooth black cup as on Bush's eyepiece (reference 14, photo 07) | glint on the light's side only, black opposite; teeth in relief | none | `eyepiece_ring_380` exists for Ø380; with the larger core of TASK.md, item 1, the layout needs about 484 px | teeth at 1:1, no scaled, soft copy |
+| Index ring | black ring with cut graduations, the same on both halves, and a thin index mark for each; own lit pass | light in the far wall of each cut | none | missing | the scale reads dark at rest and sits in the ring, not on it |
 
-- Page `07 · KaleidoscopeMirror` in the master file (see [PENPOT.md](../../../../../docs/design/PENPOT.md)); page and board IDs: not recorded (no board yet).
-- Export every board to `D:\FH6\dashes\kaleidoscope_mirror\boards\`.
+## Motion plan
 
-## Review commands
+All live constants here are a proposal until the code has them.
 
-| Command | Lane |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster KaleidoscopeMirror` | local `gpu.lock` via `gpu-lock run` |
-| `cargo test -p fh6-clusters kaleidoscope_mirror` (goldens on lavapipe in WSL) | build lane; lavapipe per `docs/goldens.md` |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane, no GPU |
-| `VR="cargo run --release -p visual-review --"`; `$VR glance mockups/KaleidoscopeMirror/<state>_cockpit.png --anchor cockpit --zone gear:... --zone speed:...` | none (CPU) |
-| `$VR motion mockups/KaleidoscopeMirror/sequence` (idle still, no flicker) | none |
-| `$VR flash mockups/KaleidoscopeMirror/sequence --frames 30-41` (only the lamps flash) | none |
-| `$VR sheet mockups/KaleidoscopeMirror/sequence/frame_{39..50}.png --anchor cockpit ...` (the mirror turn) | none |
-| `$VR static` over the four states and `sequence` (arc and ring ≤ 0.20) | none |
-| `$VR cvd mockups/KaleidoscopeMirror/03_redline_strobe.png` | none |
-| `$VR sheet` of the `02_mid_cruise` render beside every finished Abstract dash (sibling check) | none |
-| Live bench: `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster KaleidoscopeMirror --stats --bench-seconds 60 --bench-out mockups/KaleidoscopeMirror/live_bench.md` with `mock-udp` | local card, tell TJX first |
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Pieces' lean | `g_lat`, with `g_long` in the clamp: the vector stops at 1 g, not each axis, or 1 g on both runs the shortest piece at 1.09 Hz | rest is straight down; eight springs, L 0.36 to 1.0 m, shared by the 35 pieces; target atan(g_lat), period 2π√(L / g_eff) set each frame, damping 0.3 (RESEARCH.md 4.4) | sprites, cut and copied by the mirrors | to build |
+| Pieces' slide along the arm | `g_long`, `g_lat` | drawn arm × √(1 + lat²) / √(1 + lat² + long²), 0.707 at 1 g; the same under power and braking | sprites | to build |
+| Mirror angle | gear | both mirrors turn about the junction and the middle of the direct wedge stays at 6 o'clock. Constant speed between two short ramps, about 250 ms, ending on exactly 180° / n; fallback a 150 ms fade. The first seam moves 45° from first to second, 3° from fifth to sixth | the copies follow the live angle; a new pair enters at 12 o'clock | R0 chooses |
+| Quick shifts through neutral | gear | 80 ms wait before neutral opens the mirrors | none | to build |
+| Light behind the glass | throttle | smoothed over 0.10 s, inside the 35% cap | disc and chips | to build |
+| Light round the circle | mirror angle | R to the power of (angle from 6 o'clock / mirror angle) | one `Gradient::conic` by `Multiply`, at most 8 stops | to build |
+| Bubble of an ampoule | `g_lat` | against the pieces, to the inside of the corner; critically damped, 0.6 s, a guess | its own sprite | with the ampoules |
+| Index ring, both halves from one value | rpm to `limiter_rpm` | the token ribbon spring, 0.070 s, damping 0.9, with feed-forward and the three rules of `instrument-motion` section 3 | kit over the plate | to build |
+| Shift | `shift_rpm`, `no_shift_cue` | on and off on the exact frame, raw rpm | lit pass | to build |
+| Limiter piece of the ring, at the crown | `on_limiter` | dark until the limiter, also at the shift; then white-hot at 10 Hz, 3 frames on and 3 off at 60 Hz, lit on the first frame; a 2 Hz breath with reduced flash; simply lit in Steady (Lead · Design, 2026-12-22) | lit pass | to build |
+| Dark star on the limiter | `limiter_held` (PR 183, not on `main` on 2026-12-22) | out for 0.5 s after the last limiter frame, back at once on an upshift; no timer of your own. Test bounces of 3, 5 and 8% at 8 Hz | disc and chips | to build |
+| Glint on ring and chips | `g_lat` | `VirtualLight` between the three keys. In a mirrored copy the light side is mirrored too | sprites | after the plates |
 
-View: cockpit only.
+A 0.3 damped chip overshoots by 37% and settles in 2.5 to 4.2 s. At constant speed the glass hangs still and `animating()` is false.
 
-## Who to ask, and the asset gate (2026-12-09)
+## Reuse
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
+- `common::HeroGear`, `TabularSpeed`, `PathRibbon`, `VirtualLight`, `logo_zone`, and `ShiftLights` for its latch only.
+- `common/type_sets.rs`, the Abstract set, for all type; `Painter::measure` to test that a "10" and three digits stand inside the core.
+- `Palette::with_distinct_shift` for the shift colour: 15 of the 22 brands with a coloured shift have their own primary within 60° of it.
+- `fh6_kit::Spring` for the swings: its `spec` is public and it solves each step in closed form, so no substeps. Not `common::charm::Pendulum`, which is fixed at 1.1 Hz with a clamp of 28°.
+- The studio plate `assets/clusters/liquid_glass/studio_env.png` as the dim room in the mirrors.
+- VisionPetals' branch (PR 58) for a figure that carries the revs without lamps, and to stay apart from it.
+- The prebuild kit in [assets/clusters/kaleidoscope_mirror/prebuild/](../../../../../assets/clusters/kaleidoscope_mirror/prebuild/README.md).
 
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+## Commands
 
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+Run each through its lane (shared rules).
+
+```
+cargo test -p fh6-clusters kaleidoscope_mirror
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters kaleidoscope_mirror build --set kaleidoscope_mirror
+cargo run --release -p preview-export -- --cluster KaleidoscopeMirror --out D:\FH6\dashes\kaleidoscope_mirror\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\KaleidoscopeMirror\sequence --frames 30-41
+```
+
+## Gaps
+
+- `Painter::clip` cuts to a rounded rectangle only, and pieces must cross the mirrors. Way round it: cut the piece's square by the two mirror lines, six corners at most, and fill that `Shape::Polygon` with the sprite as `ImagePaint`.
+- A mirrored sprite works in the kit: AmgMbuxSuperscreen draws its right crescent with `Affine::scale_xy(-1.0, 1.0)` (`hardware.rs`, `draw_crescents`). A sprite cut by a polygon under that transform is not proven: test one before anything is built on it.
+- Two cut edges leave an antialiasing hairline at each seam: draw the seam strip last, over it.
+- Coloured glass by `BlendMode::Multiply` needs light under it: draw the lit ground-glass disc first, then the chips. On bare black they would vanish. Multiply leaves alpha alone, so the disc must be opaque or the game shows through the star.
