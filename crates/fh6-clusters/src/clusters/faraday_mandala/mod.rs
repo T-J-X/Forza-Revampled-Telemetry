@@ -167,18 +167,18 @@ const REST_LIGHT: (f32, f32) = (0.2, 0.48);
 const BUILD_HOLD: f32 = 0.98;
 const BUILD_TOP: f32 = 0.6;
 /// From the shift point the arc's colour is the shift colour at its fullest, and its hot top is that
-/// orange brightened along its own hue ([`brighten`], rule G: mixed with white it turns pink half way,
-/// past the alarm red).
+/// orange brightened and turned this far towards yellow (degrees of hue). The top's light lies over the
+/// tube's own, and in between the two slide towards red: along the orange's own hue they meet at 32
+/// degrees, a pink; with the turn they keep to its 38 (rule G; gate, 2026-12-22).
 const SHIFT_TOP: f32 = 0.75;
-/// The metal mirrors the whole tube, its hot top too: the orange brightened along its own hue to this
-/// luminance. In the shift colour itself the dish could keep its light only with crests whose red clips.
-const METAL_SHIFT: f32 = 0.4;
-/// On the limiter the arc is white, and darker than at the shift: the thin tube round the gear lights up
-/// white then, brighter than the orange one, and the two states together must not outshine the shift (RL11).
-const LIMIT_LIGHT: (f32, f32) = (0.14, 0.66);
-/// The thin tube round the gear: dark glass until the shift, then this light, in the shift colour, and in
-/// white on the limiter. Each stands 3:1 at the glance.
-const THIN_SHIFT: f32 = 0.56;
+const TOP_TURN: f32 = 30.0;
+/// On the limiter the arc is a tube full of white light. The liquid goes black then, so the whole element
+/// still stays under the shift's light (RL11).
+const LIMIT_LIGHT: (f32, f32) = (0.45, 1.0);
+/// The thin tube round the gear: dark glass until the shift, then this light, in the shift colour turned a
+/// little towards yellow, and in white on the limiter. Each stands 3:1 at the glance.
+const THIN_SHIFT: f32 = 0.58;
+const THIN_TURN: f32 = 9.0;
 const THIN_LIMIT: f32 = 0.62;
 /// The lamps' picture is dark before the arc's own start, so the lit stretch is uncovered from this far
 /// before it (degrees) and the tube's round end shows.
@@ -572,7 +572,7 @@ impl FaradayMandala {
         if self.limiter_look() {
             (self.tubes.metal_limit, 1.0, metal::SHIFT_LEVEL)
         } else if self.at_shift() {
-            (self.tubes.metal_shift, 1.0, metal::SHIFT_LEVEL)
+            (self.palette.shift, 1.0, metal::SHIFT_LEVEL)
         } else {
             (self.palette.primary, LAMP_TINT, metal::level(self.mix))
         }
@@ -1272,15 +1272,21 @@ fn at_luminance(c: Color, target: f32) -> Color {
     c.intensity((target / l).min(1.0 / top))
 }
 
-/// `c` brightened along its own hue until its luminance reaches `luma`: its lightness climbs to
-/// `ink`'s while its chroma falls to nothing in step, so an orange goes through peach to white and
-/// never through pink. A colour already that bright stays as it is.
-fn brighten(c: Color, ink: Color, luma: f32) -> Color {
+/// `c`, its hue turned by `turn` degrees, brightened until its luminance reaches `luma`: its lightness
+/// climbs to `ink`'s while its chroma falls to nothing in step, so an orange goes through peach to white
+/// and never through pink. A colour already that bright stays as it is.
+fn brighten(c: Color, ink: Color, luma: f32, turn: f32) -> Color {
     if c.luminance() >= luma {
         return c;
     }
     let (from, top) = (c.to_oklch(), ink.to_oklch().l);
-    let at = |t: f32| Color::from_oklch(Oklch::new(from.l + (top - from.l) * t, from.c * (1.0 - t), from.h));
+    let at = |t: f32| {
+        Color::from_oklch(Oklch::new(
+            from.l + (top - from.l) * t,
+            from.c * (1.0 - t),
+            from.h + turn,
+        ))
+    };
     let (mut low, mut high) = (0.0_f32, 1.0_f32);
     for _ in 0..16 {
         let mid = 0.5 * (low + high);
@@ -1342,9 +1348,8 @@ struct Tubes {
     strobe: TubeLight,
     thin_shift: Color,
     thin_limit: Color,
-    /// What the metal mirrors of the arc at the shift, and on the limiter: white of the same light, so
-    /// the cut's first frame is no flare.
-    metal_shift: Color,
+    /// What the metal mirrors of the arc on the limiter: white of the shift colour's light, so the cut's
+    /// first frame is no flare.
     metal_limit: Color,
     /// The amber and the red zone's rods.
     zones: [ZoneLight; 2],
@@ -1406,21 +1411,19 @@ impl Tubes {
         let ink = pal.roles.ink;
         let lit = |c: Color, body: f32, top: f32| {
             let body = at_luminance(c, body);
-            TubeLight::new(body, brighten(body, ink, top))
+            TubeLight::new(body, brighten(body, ink, top, 0.0))
         };
         // Under the shift colour's own light, whichever that is.
         let build = BUILD_HOLD * pal.shift.luminance();
-        let metal_shift = brighten(pal.shift, ink, METAL_SHIFT);
         Self {
             rest: lit(pal.primary, REST_LIGHT.0.min(build), REST_LIGHT.1),
             build: lit(pal.primary, build, BUILD_TOP),
-            shift: TubeLight::new(pal.shift, brighten(pal.shift, ink, SHIFT_TOP)),
+            shift: TubeLight::new(pal.shift, brighten(pal.shift, ink, SHIFT_TOP, TOP_TURN)),
             limit: lit(ink, LIMIT_LIGHT.0, LIMIT_LIGHT.1),
             strobe: lit(ink, STROBE_LIGHT, ink.luminance()),
-            thin_shift: brighten(pal.shift, ink, THIN_SHIFT),
+            thin_shift: brighten(pal.shift, ink, THIN_SHIFT, THIN_TURN),
             thin_limit: at_luminance(ink, THIN_LIMIT),
-            metal_shift,
-            metal_limit: at_luminance(ink, metal_shift.luminance()),
+            metal_limit: at_luminance(ink, pal.shift.luminance()),
             zones: [pal.roles.caution, pal.roles.warning].map(|c| ZoneLight {
                 tint: at_luminance(c, ZONE_TINT),
                 light: lit(c, ZONE_LIGHT.0, ZONE_LIGHT.1),

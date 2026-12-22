@@ -43,12 +43,12 @@ const TILT_DEG: [(f32, f32); 3] = [(6.5, 10.0), (7.0, 10.0), (7.5, 9.5)];
 /// would light the dish up (worked out on the CPU: 2.57, 1.38 and 1.56 hold the light level).
 const SPARK_POWER: [f32; 3] = [2.6, 1.4, 1.6];
 /// The metal's share of the light in the twelve-fold pattern: it turns more metal to the lamp than
-/// the hexagons do, and from the first shift stage on the arc leads the metal.
-const TWELVE_LEVEL: f32 = 0.7;
-/// The metal's share of the light from the shift point on. The orange has less light than the pale blue
-/// before it, and the dish must step up with the arc (RL11), so it mirrors a brighter orange (`METAL_SHIFT`
-/// in `mod.rs`); with this share the red of its crests stays under 250 of 255 (`light_tests.rs`).
-pub(super) const SHIFT_LEVEL: f32 = 1.03;
+/// the hexagons do, and from the first shift stage on the arc leads the metal. With this share the orange
+/// of the shift steps up from it on every brand (`light_tests.rs`).
+const TWELVE_LEVEL: f32 = 0.62;
+/// The metal's share of the light from the shift point on, when it mirrors the shift colour itself: the
+/// most that keeps the red of its crests under 250 of 255 (`light_tests.rs`).
+pub(super) const SHIFT_LEVEL: f32 = 0.88;
 /// The lamps' light goes with this power of the waves' height. The flatter the waves, the more
 /// metal faces the lamp: the squares need 2.7 for their light to fall as they lie down, the other
 /// patterns less.

@@ -431,22 +431,23 @@ fn under_reduced_flash_the_phase_does_not_slip_and_the_sign_holds() {
 }
 
 #[test]
-fn the_orange_brightens_along_its_own_hue() {
+fn the_orange_brightens_through_peach() {
     // Rule G: on the way to white an orange turns pink, past the alarm red, so it goes through peach.
     let pal = Palette::family(&Tokens::default(), FAMILY);
     let hue = pal.shift.to_oklch().h;
     let tubes = Tubes::of(&pal);
-    for (c, luma) in [
-        (tubes.shift.hot(), SHIFT_TOP),
-        (tubes.thin_shift, THIN_SHIFT),
-        (tubes.metal_shift, METAL_SHIFT),
-    ] {
+    let top = brighten(pal.shift, pal.roles.ink, SHIFT_TOP, TOP_TURN);
+    for (c, luma, turn) in [(top, SHIFT_TOP, TOP_TURN), (tubes.thin_shift, THIN_SHIFT, THIN_TURN)] {
         assert!((c.luminance() - luma).abs() < 2e-3, "{c}: {} for {luma}", c.luminance());
-        let off = Oklch::hue_distance(c.to_oklch().h, hue);
-        assert!(off < 2.0, "{c} is {off} degrees off the orange");
+        let off = c.to_oklch().h - hue;
+        assert!((off - turn).abs() < 2.0, "{c} is turned by {off} degrees, not {turn}");
     }
+    // The top's light lies over a red that is already full, so the tube shows it a little brighter.
+    let drawn = tubes.shift.hot();
+    let (red, green, blue) = drawn.straight_rgb();
+    assert!(red == 1.0 && (green, blue) == (top.g, top.b) && drawn.luminance() < SHIFT_TOP + 0.02);
     // A colour already that bright stays as it is.
-    assert_eq!(brighten(Color::WHITE, pal.roles.ink, 0.5), Color::WHITE);
+    assert_eq!(brighten(Color::WHITE, pal.roles.ink, 0.5, 0.0), Color::WHITE);
 }
 
 #[test]
@@ -458,18 +459,20 @@ fn the_lit_tube_holds_its_hue_from_its_side_to_its_top() {
         let tubes = Tubes::of(&own_palette(&given, &Tokens::default()));
         for (state, light) in [("rest", tubes.rest), ("build-up", tubes.build), ("shift", tubes.shift)] {
             let hue = light.body.to_oklch();
-            // Mixed in light, a colour turns a little on its way to its hot top: the orange by up to 5.7 degrees, a
-            // saturated blue (Lexus) by up to 7.
-            let most = if state == "shift" { 6.0 } else { 7.5 };
+            // Mixed in light, a colour turns a little on its way to its hot top, a saturated blue (Lexus) by up
+            // to 7 degrees. The orange never turns back towards the alarm red, and it has gone to peach (less
+            // than half its colour) before it has turned by 6.
             let mut before = 0.0;
             for i in 0..=10_u8 {
                 let k = f32::from(i) / 10.0;
                 let c = light.body.lerp(light.hot(), k);
-                let off = Oklch::hue_distance(c.to_oklch().h, hue.h);
-                assert!(
-                    hue.c < GREY_CHROMA || off < most,
-                    "{name}, {state}, {k} of the way: {c} is {off} degrees off"
-                );
+                let (off, now) = (Oklch::hue_distance(c.to_oklch().h, hue.h), c.to_oklch());
+                let held = if state == "shift" {
+                    now.h > hue.h - 2.0 && (off < 6.0 || now.c < 0.45 * hue.c)
+                } else {
+                    hue.c < GREY_CHROMA || off < 7.5
+                };
+                assert!(held, "{name}, {state}, {k} of the way: {c} is {off} degrees off");
                 assert!(c.luminance() > before, "{name}, {state}: the tube dips at {k}");
                 before = c.luminance();
             }
@@ -898,7 +901,7 @@ fn the_band_is_steady_at_the_shift_point_and_only_its_end_strobes_on_the_limiter
         assert!(c.at_shift() && !c.sig.on_limiter, "frame {i}");
         assert_eq!(
             (c.arc_light(), c.thin_light(), c.metal_light().0),
-            (c.tubes.shift, Some(c.tubes.thin_shift), c.tubes.metal_shift),
+            (c.tubes.shift, Some(c.tubes.thin_shift), c.palette.shift),
             "frame {i}"
         );
         assert_eq!(c.strobe_light(), 0.0, "frame {i}: the strobe ran at the shift point");
@@ -919,7 +922,7 @@ fn the_band_is_steady_at_the_shift_point_and_only_its_end_strobes_on_the_limiter
 fn the_strobe_is_a_short_white_end_of_the_arc() {
     // Ruling A: the strobe is a stretch of the arc at the limiter end, at most 42 px either way with the
     // tube's round end (RL13), lit white (no saturated red). The limiter's arc is white too, apart from the
-    // shift by more than hue (RL19), and steps down for the thin tube round the gear (RL11).
+    // shift by more than hue (RL19): the liquid goes black, and its light with it (RL11).
     let g = COCKPIT;
     let end = g.arc_start + g.arc_sweep;
     let from = end - deg(STROBE_DEG);
@@ -938,8 +941,6 @@ fn the_strobe_is_a_short_white_end_of_the_arc() {
     let (wide, tall) = (span(|p| p.x), span(|p| p.y));
     assert!(wide <= 42.0 && tall <= 42.0, "the strobe stands {wide} by {tall} px");
     let (mut c, d) = (bare(), Drive::new());
-    d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
-    let shift = c.arc_light();
     d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
     assert!(c.sig.on_limiter);
     let limit = c.arc_light();
@@ -947,8 +948,11 @@ fn the_strobe_is_a_short_white_end_of_the_arc() {
         let (r, g, b) = colour.straight_rgb();
         assert!(b > 0.9 * r && g > 0.9 * r, "white, not warm: {r} {g} {b}");
     }
-    assert!(limit.body.luminance() < shift.body.luminance() && limit.hot().luminance() < shift.hot().luminance());
-    assert!(c.tubes.strobe.hot().luminance() > 0.85, "the strobe's lit half leads");
+    let strobe = c.tubes.strobe;
+    assert!(
+        strobe.hot().luminance() > 0.85 && strobe.body.luminance() > limit.body.luminance(),
+        "the strobe's lit half leads"
+    );
 }
 
 #[test]
@@ -1227,7 +1231,7 @@ fn the_metal_takes_the_bands_colour_and_all_of_it_from_the_shift() {
     assert_eq!((colour, tint), (c.palette.primary, LAMP_TINT));
     assert!(build < 0.75, "the metal keeps {build} of its light");
     d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
-    let shift = c.tubes.metal_shift;
+    let shift = c.palette.shift;
     assert_eq!(c.metal_light(), (shift, 1.0, metal::SHIFT_LEVEL));
     // The limiter's first frame gives the metal no more light than the shift did.
     d.step(&mut c, &revs(8650.0), 1.0 / 60.0);

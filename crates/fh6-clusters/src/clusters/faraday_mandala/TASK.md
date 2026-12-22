@@ -5,14 +5,16 @@
 - Stage: the hardware is being rebuilt to the bar of TJX's film. v26 (board r13, plate v23) passed Orchestrator · Abstract's gate on 2026-12-22, 19:24 UTC. The panel of that evening sent back a list, and at 20:08 UTC TJX said about every dash: "keep going, make them all look like the blender renders". Both are answered in one round. The order, with its six points, is `ORDER.md` in `review\film-bar_2026-12-22\` on the drive; the panel's list is `review\panel_r3\FINDINGS.md`.
 - **Numbering:** board **r14**, version B, is this hardware: one cast body, a rev arc and a thin ring round the gear as lit glass tubes, the amber and red zones as a rod of tinted glass, and a shade on the liquid. Its code is v27.
 - On the branch: the code and the recipe of r14 with their tests. **The plates in `assets/` are still those of r13**, so the dash's own pictures are wrong until the final render; the draft plates that the look checks use are never committed.
-- Two of the three lights have a yes. The Project Lead on look render "housing 3", 2026-12-22, 22:01 UTC: "this is the step we wanted", yes to the lit tube, its light on the rim and the cells of the liquid. Three points come before the final plate: lift the two shoulders and the arms (.13 to .16, about .04 in the middle, one broad light that fades along each arm); make the zone from 7 to 9 the same glass tube; and TJX's pearl logo instead of the Porsche (`shared\logos\tjx\tjx_dial.png` on the drive).
-- The yes on "as real as the film" comes on look 2, first from Orchestrator · Abstract, then from Lead · Design. The final plate waits for both. Asked with it: may the orange turn a little towards yellow as it gets brighter? In its own hue it looks coral.
+- The Project Lead on look render "housing 3", 2026-12-22, 22:01 UTC: "this is the step we wanted", yes to the lit tube, its light on the rim and the cells of the liquid. Three points come before the final plate: lift the two shoulders and the arms (.13 to .16, about .04 in the middle, one broad light that fades along each arm); make the zone from 7 to 9 the same glass tube; and TJX's pearl logo instead of the Porsche (`shared\logos\tjx\tjx_dial.png` on the drive).
+- Beside the film, Orchestrator · Abstract said yes to the ring, the tube, its light on the rim, the liquid and the collar (22:30 UTC, last section of `ORDER.md`). The whole dash gets its yes or no on the sheet of the final plate, with no test round in between.
+- Taken up in the code: the liquid mirrors the shift colour itself; the arc's hot top turns 30 degrees towards yellow and the thin tube 9, so that neither goes pink; the limiter's tube is full of white light. The two turns leave the wording of rule G, so Lead · Design says yes or no to them, and to the question whether orange to white in the thin tube is sign enough at the limiter (RL20). All of it is numbers in the code, nothing in the plate.
+- For the plate: the light belongs on the outer shoulder (its outer 20 px: the film .135 left and .109 right, look 2 .063 and .053) and on the left display, clearly lighter than the right one. The faces stay near .04. The straight edge 113 px beside the middle came from the draft step, not from the render.
 
 ## Next action
 
-1. Judge the look render `renders\2026-12-22_look-film-housing-4` against the three points, export it to draft pictures, draw the dash with it and post the sheet of `beside_film.py`.
+1. Weigh the single lights of the look render `renders\2026-12-22_look-film-housing-4` against those numbers, put the result into `plate_rig` of the recipe, and draw the dash once with a draft of it.
 2. Board r14b in Penpot: the plate and the rod as rendered, the pearl logo, and what the dash stands on over a dimmed car display (an OLED-black ground, a housing with a bevel, or nothing).
-3. With both yeses: merge `main`, render the final plate, `asset-forge gate`, Tools · Asset check, then the evidence of `FINDINGS.md` sections 1 and 3.
+3. Merge `main`, render the final plate, `asset-forge gate`, Tools · Asset check, the sheet of `beside_film.py` for the gate's yes, then the evidence of `FINDINGS.md` sections 1 and 3.
 
 ## Left, in order
 
