@@ -1,0 +1,927 @@
+//! What moves on the Koenigsegg Gyro, and how: the motion plan of `SKILLS.md` as code. One value
+//! per part and frame, taken from this frame's telemetry; nothing here draws, keeps a clock of
+//! its own or allocates.
+//!
+//! | Part | Driven by | Model |
+//! |---|---|---|
+//! | [`Motion::frame`]: frame, screen, corners, pointers | steer | × 0.1, ±4°, critically damped at 12 rad/s (orch-hypercar, 2026-12-16; token `parallax`) |
+//! | [`Motion::pendulum`]: the G-meter's bar, needle and shadow | lateral G | hangs along the felt force, ±70° (RESEARCH 4.3), 0.5 s, ζ 0.6 (a guess, marked so there) |
+//! | [`Revs`]: ring cells, arrows, chevrons, noses' rim | raw rpm, shift point, limiter | none: light has no inertia; the chevrons go out in 25 ms |
+//! | [`Gauge`]: POWER and BOOST | power, boost | `Smoothed`, 0.10 s |
+//! | [`Digits`] | rpm, speed | hysteresis, 60 rpm and 0.6; the rpm rests on the peak of a bounce |
+//!
+//! **On the limiter only the two arrow heads strobe.** They read `on_limiter`; the rim round the
+//! band's noses and the ring's calmer cells read `limiter_held`, the kit's hold of 0.5 s past the
+//! last limiter frame (rev-limiter spec, the note under RL13). While it holds, a drop of a few
+//! percent is the engine bouncing: the ring, the arrows, the chevrons and the rpm rest through it.
+//!
+//! Every part snaps to the telemetry on the first frame, when the race starts or stops, and after
+//! a gap of [`RESUME_DT`]: the dash was hidden, so nothing sweeps to catch up.
+use fh6_kit::{
+    Hysteresis, LimiterStyle, Signals, Smoothed, SpeedUnit, Spring, SpringSpec, Strobe, StrobeClock, MIN_LIMITER_RPM,
+};
+
+use super::finite;
+
+/// Degrees of frame tilt per unit of steer (−127..=127), and the most it tilts.
+pub(super) const TILT_PER_STEER: f32 = 0.1;
+pub(super) const TILT_MAX: f32 = 4.0;
+/// The most the pendulum swings (degrees).
+pub(super) const SWING_MAX: f32 = 70.0;
+/// The arrows fill over the last 8 % up to the shift point.
+const ARROW_FROM: f32 = 0.92;
+/// The dark half of the strobe keeps a fifth of the light, so a still never looks like idle.
+const STROBE_FLOOR: f32 = 0.2;
+/// Within this share of the limiter a drop is a bounce off it (the spec tests up to 8 %); a bigger
+/// one is a lift, and lets go of all that rests at once.
+const BOUNCE_BAND: f32 = 0.085;
+/// Time constant of a lamp going out (s; token `shiftLights`) and of power and boost.
+const LAMP_TAU: f32 = 0.025;
+const GAUGE_TAU: f32 = 0.10;
+/// A part this close to its target is on it.
+const REST: f32 = 1e-4;
+/// A gap in updates at least this long (s) ends in a snapped frame.
+pub(super) const RESUME_DT: f32 = 0.09;
+/// The rpm digits hold within this (rpm), the speed digits within 0.6 of a unit.
+const RPM_HOLD: f32 = 60.0;
+const SPEED_HOLD: f32 = 0.6;
+/// The smallest full scales: 100 kW and 1 bar, so the first frames do not fill a gauge.
+const POWER_FLOOR_W: f32 = 100_000.0;
+const BOOST_FLOOR_BAR: f32 = 1.0;
+const PSI_PER_BAR: f32 = 14.503_77;
+/// G at the end of the corner scales.
+const G_FULL: f32 = 2.0;
+/// Under this speed (m/s) the car stands, and the stint starts again.
+const STANDING: f32 = 0.5;
+
+/// The frame's spring: critically damped at 12 rad/s.
+const FRAME_SPRING: SpringSpec = SpringSpec {
+    period: core::f32::consts::TAU / 12.0,
+    zeta: 1.0,
+};
+/// The pendulum's: a little lively, as the real one looks.
+const PENDULUM_SPRING: SpringSpec = SpringSpec { period: 0.5, zeta: 0.6 };
+
+/// The frame tilt (radians) the raw steer asks for.
+pub(super) fn tilt_target(steer: i8) -> f32 {
+    (f32::from(steer) * TILT_PER_STEER)
+        .clamp(-TILT_MAX, TILT_MAX)
+        .to_radians()
+}
+
+/// The pendulum's turn (radians, clockwise) under `g_lat`: it hangs along the felt force, so a
+/// right turn throws its foot to the left.
+pub(super) fn swing_target(g_lat: f32) -> f32 {
+    let max = SWING_MAX.to_radians();
+    finite(g_lat).atan2(1.0).clamp(-max, max)
+}
+
+/// A part on a spring that comes to rest exactly on its target.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Turn {
+    spring: Spring,
+    to: f32,
+}
+
+impl Turn {
+    fn new(spec: SpringSpec) -> Self {
+        Self {
+            spring: Spring::new(spec, 0.0),
+            to: 0.0,
+        }
+    }
+
+    fn update(&mut self, to: f32, dt: f32, snap: bool) {
+        self.to = to;
+        if !snap {
+            self.spring.update(to, dt);
+        }
+        if snap || self.spring.settled(to, REST) {
+            self.spring.reset(to);
+        }
+    }
+
+    /// The angle this frame (radians, clockwise).
+    pub fn angle(&self) -> f32 {
+        self.spring.value()
+    }
+
+    fn moving(&self) -> bool {
+        self.spring.value() != self.to
+    }
+}
+
+/// A light that comes on whole on its frame and goes out in a few.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(super) struct Lamp(f32);
+
+impl Lamp {
+    fn update(&mut self, lit: bool, dt: f32, snap: bool) {
+        self.0 = if lit {
+            1.0
+        } else if snap {
+            0.0
+        } else {
+            let left = self.0 * (-dt / LAMP_TAU).exp();
+            if left < REST {
+                0.0
+            } else {
+                left
+            }
+        };
+    }
+
+    /// Its light, 0 to 1.
+    pub fn level(self) -> f32 {
+        self.0
+    }
+}
+
+/// The rev device: the screen's own ring cells, indicator arrows, chevrons and band rim. Both
+/// sides show the same (RL2).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(super) struct Revs {
+    /// How far the ring has filled: 0 at the band's noses, 1 at the gear's tile.
+    pub fill: f32,
+    /// Where the shift point stands on the same scale: the cells that hold it or follow it light
+    /// lime. 1 with no shift cue (RL17).
+    pub zone: f32,
+    /// How far the arrows have filled from the tail: whole at the shift point.
+    pub arrows: f32,
+    /// The light of the filled arrow heads: 1, and the driver's limiter light on the limiter.
+    pub heads: f32,
+    /// The upshift chevrons under the gear.
+    pub chevrons: Lamp,
+    /// At the shift point.
+    pub shift: bool,
+    /// The limiter look: the rim round the band's noses is lit and the ring's cells calm down.
+    pub look: bool,
+    /// The ring, the arrows, the shift state and the rpm digits rest on the peak of a bounce.
+    pub held: bool,
+    strobe: StrobeClock,
+    breath: StrobeClock,
+}
+
+impl Revs {
+    /// Advances one frame on the shared rev signals; the shift state lets go `hyst` rpm under the
+    /// shift point.
+    fn update(&mut self, sig: &Signals, style: LimiterStyle, hyst: f32, step: Step) {
+        if step.snap {
+            *self = Self::default();
+        }
+        let max = finite(sig.limiter_rpm);
+        let known = max >= MIN_LIMITER_RPM;
+        let rpm = finite(sig.rpm).max(0.0);
+        let shift = finite(sig.shift_rpm);
+        let cue = known && !sig.no_shift_cue && shift > 0.0;
+
+        self.look = sig.limiter_held;
+        self.held = self.look && rpm >= (1.0 - BOUNCE_BAND) * max;
+        let hyst = if self.shift { finite(hyst).max(0.0) } else { 0.0 };
+        self.shift = cue && (self.held || rpm >= shift - hyst);
+
+        self.fill = match (known, self.held) {
+            (false, _) => 0.0,
+            (true, true) => 1.0,
+            (true, false) => (rpm / max).clamp(0.0, 1.0),
+        };
+        self.zone = if cue { (shift / max).clamp(0.0, 1.0) } else { 1.0 };
+        self.arrows = if self.shift || self.held {
+            1.0
+        } else if cue {
+            ((rpm / shift - ARROW_FROM) / (1.0 - ARROW_FROM)).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        self.chevrons.update(self.shift, step.dt, step.snap);
+
+        // The strobe starts lit each time the limiter is met; the breath runs on through a bounce.
+        self.strobe.update(sig.on_limiter, step.dt);
+        self.breath.update(self.held, step.dt);
+        let t = self.breath.t();
+        self.heads = match style {
+            LimiterStyle::Strobe if sig.on_limiter => {
+                Strobe::LIMITER.limiter_light(&self.strobe, t, style).max(STROBE_FLOOR)
+            }
+            LimiterStyle::Breath if self.held => Strobe::breath(t),
+            LimiterStyle::Strobe | LimiterStyle::Breath | LimiterStyle::Steady => 1.0,
+        };
+    }
+
+    fn moving(&self) -> bool {
+        self.look || (self.chevrons.level() > 0.0 && !self.shift)
+    }
+}
+
+/// The figures that hold still while their value wobbles.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Digits {
+    pub rpm: i64,
+    pub speed: i64,
+    rpm_hold: Hysteresis,
+    speed_hold: Hysteresis,
+}
+
+impl Default for Digits {
+    fn default() -> Self {
+        Self {
+            rpm: 0,
+            speed: 0,
+            rpm_hold: Hysteresis::new(0.0, RPM_HOLD),
+            speed_hold: Hysteresis::new(0.0, SPEED_HOLD),
+        }
+    }
+}
+
+impl Digits {
+    fn update(&mut self, sig: &Signals, held: bool, snap: bool) {
+        let rpm = finite(sig.rpm).clamp(0.0, 99_999.0);
+        let speed = finite(sig.speed).clamp(0.0, 999.0);
+        if snap {
+            self.rpm_hold = Hysteresis::new(rpm, RPM_HOLD);
+            self.speed_hold = Hysteresis::new(speed, SPEED_HOLD);
+        }
+        // The rpm bounces off the limiter every frame: the figure rests on its peak.
+        let resting = held && rpm < self.rpm as f32;
+        if snap || !resting {
+            self.rpm = self.rpm_hold.update(rpm);
+        }
+        self.speed = self.speed_hold.update(speed);
+    }
+}
+
+/// A gauge filled to a share of the most this car has shown.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Gauge {
+    floor: f32,
+    peak: f32,
+    shown: Smoothed<f32>,
+    to: f32,
+}
+
+impl Gauge {
+    fn new(floor: f32) -> Self {
+        Self {
+            floor,
+            peak: floor,
+            shown: Smoothed::new(0.0, GAUGE_TAU),
+            to: 0.0,
+        }
+    }
+
+    fn update(&mut self, value: f32, step: Step) {
+        if step.new_car {
+            self.peak = self.floor;
+        }
+        let value = finite(value).max(0.0);
+        self.peak = self.peak.max(value);
+        self.to = (value / self.peak).clamp(0.0, 1.0);
+        if !step.snap {
+            self.shown.update(self.to, step.dt);
+        }
+        if step.snap || (self.shown.value() - self.to).abs() < REST {
+            self.shown.reset(self.to);
+        }
+    }
+
+    /// The share shown, 0 to 1.
+    pub fn share(&self) -> f32 {
+        self.shown.value()
+    }
+
+    fn moving(&self) -> bool {
+        self.shown.value() != self.to
+    }
+}
+
+/// The trip pair, integrated from the speed.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(super) struct Trip {
+    /// Metres since the dash started.
+    pub total: f64,
+    /// Metres since the car last stood.
+    pub stint: f64,
+}
+
+impl Trip {
+    fn update(&mut self, speed_ms: f32, dt: f32) {
+        let v = finite(speed_ms).abs();
+        // What was driven while the dash was hidden is unknown, so a gap counts as one long frame.
+        let step = f64::from(v * dt.min(RESUME_DT));
+        self.total += step;
+        self.stint = if v < STANDING { 0.0 } else { self.stint + step };
+    }
+
+    /// `metres` in whole display units, as the three cells show them.
+    pub fn shown(metres: f64, unit: SpeedUnit) -> i64 {
+        let per = match unit {
+            SpeedUnit::Kmh => 1000.0,
+            SpeedUnit::Mph => 1609.344,
+        };
+        ((metres / per) as i64).clamp(0, 999)
+    }
+}
+
+/// The four corner scales, 0 to 1: raw, because a lit cell has no inertia (the G comes smoothed).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(super) struct Corners {
+    pub throttle: f32,
+    pub brake: f32,
+    pub lateral: f32,
+    pub longitudinal: f32,
+}
+
+impl Corners {
+    fn read(sig: &Signals) -> Self {
+        let g = |v: f32| (finite(v).abs() / G_FULL).clamp(0.0, 1.0);
+        Self {
+            throttle: finite(sig.throttle).clamp(0.0, 1.0),
+            brake: finite(sig.brake).clamp(0.0, 1.0),
+            lateral: g(sig.g_lat),
+            longitudinal: g(sig.g_long),
+        }
+    }
+}
+
+/// The packet values [`Signals`] does not carry.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(super) struct Raw {
+    pub steer: i8,
+    pub watts: f32,
+    pub psi: f32,
+}
+
+/// One frame's time and the events every part follows.
+#[derive(Debug, Clone, Copy)]
+struct Step {
+    dt: f32,
+    snap: bool,
+    new_car: bool,
+}
+
+/// Every moving part of the dash.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Motion {
+    pub revs: Revs,
+    pub digits: Digits,
+    pub power: Gauge,
+    pub boost: Gauge,
+    pub corners: Corners,
+    pub trip: Trip,
+    /// The frame's tilt with the wheel.
+    pub frame: Turn,
+    /// The G-meter's pendulum.
+    pub pendulum: Turn,
+    /// The last frame's race flag and car; `None` before the first frame.
+    last: Option<(bool, i32)>,
+}
+
+impl Default for Motion {
+    fn default() -> Self {
+        Self {
+            revs: Revs::default(),
+            digits: Digits::default(),
+            power: Gauge::new(POWER_FLOOR_W),
+            boost: Gauge::new(BOOST_FLOOR_BAR),
+            corners: Corners::default(),
+            trip: Trip::default(),
+            frame: Turn::new(FRAME_SPRING),
+            pendulum: Turn::new(PENDULUM_SPRING),
+            last: None,
+        }
+    }
+}
+
+impl Motion {
+    /// Advances every part by one frame. Returns true when they snapped, so that the gear does
+    /// not play a change nobody saw.
+    pub fn update(&mut self, sig: &Signals, raw: Raw, style: LimiterStyle, hyst: f32, dt: f32) -> bool {
+        let dt = finite(dt).max(0.0);
+        let now = (sig.race_on, sig.car_ordinal);
+        let step = Step {
+            dt,
+            snap: dt >= RESUME_DT || self.last.is_none_or(|last| last.0 != now.0),
+            new_car: self.last.is_some_and(|last| last.1 != now.1),
+        };
+        self.last = Some(now);
+        self.revs.update(sig, style, hyst, step);
+        self.digits.update(sig, self.revs.held, step.snap);
+        self.power.update(raw.watts, step);
+        self.boost.update(raw.psi / PSI_PER_BAR, step);
+        self.corners = Corners::read(sig);
+        self.trip.update(sig.speed_ms, dt);
+        self.frame.update(tilt_target(raw.steer), dt, step.snap);
+        self.pendulum.update(swing_target(sig.g_lat), dt, step.snap);
+        step.snap
+    }
+
+    /// True while any part is on its way, so false at rest.
+    pub fn moving(&self) -> bool {
+        self.revs.moving()
+            || self.power.moving()
+            || self.boost.moving()
+            || self.frame.moving()
+            || self.pendulum.moving()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::review::{held_sequence_frame, sequence_frame, HELD_SEQUENCE_FRAMES, SEQUENCE_DT, SEQUENCE_FRAMES};
+    use fh6_core::AppConfig;
+    use fh6_kit::{Gear, LimiterHold, LimiterLatch, SignalSmoother, Tokens, LIMITER_HOLD_S};
+
+    const MAX: f32 = 8_500.0;
+    const SHIFT: f32 = 8_200.0;
+    const HYST: f32 = 120.0;
+    /// The refresh rates the overlay runs at.
+    const RATES: [f32; 3] = [60.0, 120.0, 144.0];
+
+    /// The dash's motion behind the kit's own limiter latch and hold.
+    struct Bench {
+        motion: Motion,
+        latch: LimiterLatch,
+        hold: LimiterHold,
+        gear: Gear,
+        sig: Signals,
+        raw: Raw,
+        style: LimiterStyle,
+        dt: f32,
+    }
+
+    impl Bench {
+        fn new(hz: f32) -> Self {
+            Self {
+                motion: Motion::default(),
+                latch: LimiterLatch::default(),
+                hold: LimiterHold::default(),
+                gear: Gear::Forward(4),
+                sig: Signals {
+                    race_on: true,
+                    shift_rpm: SHIFT,
+                    limiter_rpm: MAX,
+                    gear: Gear::Forward(4),
+                    ..Signals::default()
+                },
+                raw: Raw::default(),
+                style: LimiterStyle::Strobe,
+                dt: 1.0 / hz,
+            }
+        }
+
+        fn styled(hz: f32, style: LimiterStyle) -> Self {
+            Self { style, ..Self::new(hz) }
+        }
+
+        /// One frame at `rpm`; true when the parts snapped.
+        fn step(&mut self, rpm: f32) -> bool {
+            self.sig.rpm = rpm;
+            self.sig.on_limiter = self.latch.update(rpm, self.sig.limiter_rpm);
+            let shifted = core::mem::replace(&mut self.gear, self.sig.gear) != self.sig.gear;
+            self.sig.limiter_held = self.hold.update(self.sig.on_limiter, shifted, self.dt);
+            self.motion.update(&self.sig, self.raw, self.style, HYST, self.dt)
+        }
+
+        fn frames(&self, seconds: f32) -> usize {
+            (seconds / self.dt).round() as usize
+        }
+    }
+
+    /// What the rev device shows apart from its strobe.
+    fn still(m: &Motion) -> (f32, f32, bool, f32, i64, bool) {
+        let r = m.revs;
+        (r.fill, r.arrows, r.shift, r.chevrons.level(), m.digits.rpm, r.look)
+    }
+
+    #[test]
+    fn every_part_is_in_place_on_the_first_frame_and_after_a_gap() {
+        let mut b = Bench::new(60.0);
+        b.raw = Raw {
+            steer: -127,
+            watts: 400_000.0,
+            psi: 20.0,
+        };
+        (b.sig.g_lat, b.sig.speed) = (1.0, 88.0);
+        let placed = |m: &Motion| {
+            assert_eq!(m.frame.angle(), tilt_target(-127));
+            assert_eq!(m.pendulum.angle(), swing_target(1.0));
+            assert_eq!((m.power.share(), m.boost.share()), (1.0, 1.0));
+            assert_eq!((m.digits.rpm, m.digits.speed), (4_000, 88));
+            assert!(!m.moving());
+        };
+        assert!(b.step(4_000.0));
+        placed(&b.motion);
+        assert!(!b.step(4_000.0));
+        // Hidden for a while with everything elsewhere, and then the same place again.
+        let shown = (b.raw, b.sig);
+        b.raw = Raw::default();
+        (b.sig.g_lat, b.sig.speed) = (0.0, 0.0);
+        b.step(900.0);
+        assert!(b.motion.moving());
+        (b.raw, b.sig) = shown;
+        b.dt = RESUME_DT;
+        assert!(b.step(4_000.0));
+        placed(&b.motion);
+        // The race flag does the same.
+        b.dt = 1.0 / 60.0;
+        b.sig.race_on = false;
+        assert!(b.step(4_000.0));
+    }
+
+    #[test]
+    fn the_frame_turns_a_tenth_of_the_steer_up_to_four_degrees() {
+        for (steer, deg) in [(0, 0.0), (20, 2.0), (45, 4.0), (127, 4.0), (-127, -4.0), (-128, -4.0)] {
+            assert!((tilt_target(steer).to_degrees() - deg).abs() < 1e-4, "{steer}");
+        }
+    }
+
+    #[test]
+    fn the_frame_follows_the_wheel_without_passing_it_and_comes_to_rest_on_it() {
+        for hz in RATES {
+            let mut b = Bench::new(hz);
+            b.step(3_000.0);
+            b.raw.steer = 30;
+            let to = tilt_target(30);
+            let mut last = 0.0;
+            for i in 0..b.frames(1.5) {
+                b.step(3_000.0);
+                let at = b.motion.frame.angle();
+                assert!(at >= last && at <= to, "{hz} Hz, frame {i}: {at} after {last}");
+                last = at;
+            }
+            assert_eq!(last, to, "{hz} Hz");
+            assert!(!b.motion.moving(), "{hz} Hz");
+        }
+    }
+
+    #[test]
+    fn the_pendulum_hangs_at_45_degrees_at_one_g_and_comes_to_rest() {
+        assert_eq!(swing_target(0.0), 0.0);
+        assert!((swing_target(1.0).to_degrees() - 45.0).abs() < 1e-3);
+        assert!((swing_target(-50.0).to_degrees() + SWING_MAX).abs() < 1e-3);
+        // Where a clockwise turn takes the foot (y down): accelerating to the right throws it left.
+        assert!(-swing_target(1.0).sin() < 0.0);
+        for hz in RATES {
+            let mut b = Bench::new(hz);
+            b.step(3_000.0);
+            b.sig.g_lat = 1.0;
+            let mut furthest = 0.0_f32;
+            for _ in 0..b.frames(3.0) {
+                b.step(3_000.0);
+                furthest = furthest.max(b.motion.pendulum.angle());
+            }
+            assert_eq!(b.motion.pendulum.angle(), swing_target(1.0), "{hz} Hz");
+            let over = (furthest / swing_target(1.0) - 1.0) * 100.0;
+            assert!((5.0..12.0).contains(&over), "{hz} Hz: it swings {over} % past, once");
+            assert!(!b.motion.moving(), "{hz} Hz");
+        }
+    }
+
+    #[test]
+    fn the_ring_and_its_lime_zone_follow_the_live_car() {
+        for limiter in [
+            4_500.0, 7_000.0, 7_050.0, 8_700.0, 9_500.0, 12_000.0, 18_000.0, 21_000.0,
+        ] {
+            let mut b = Bench::new(60.0);
+            (b.sig.limiter_rpm, b.sig.shift_rpm) = (limiter, limiter * 0.93);
+            b.step(limiter * 0.5);
+            assert!((b.motion.revs.fill - 0.5).abs() < 1e-5, "{limiter}");
+            assert!((b.motion.revs.zone - 0.93).abs() < 1e-5, "{limiter}");
+            assert_eq!((b.motion.revs.arrows, b.motion.revs.shift), (0.0, false), "{limiter}");
+            b.step(limiter);
+            assert_eq!(b.motion.revs.fill, 1.0, "{limiter}");
+            assert!(b.motion.revs.shift && b.motion.revs.look, "{limiter}");
+        }
+    }
+
+    #[test]
+    fn the_arrows_fill_over_the_last_eight_percent_and_stand_whole_at_the_shift() {
+        let mut b = Bench::new(60.0);
+        for (rpm, fill) in [(0.92, 0.0), (0.96, 0.5), (1.0, 1.0), (1.01, 1.0)] {
+            b.step(SHIFT * rpm);
+            assert!((b.motion.revs.arrows - fill).abs() < 1e-3, "{rpm}");
+        }
+    }
+
+    #[test]
+    fn the_shift_is_steady_and_only_the_limiter_strobes() {
+        for hz in RATES {
+            let mut b = Bench::new(hz);
+            b.step(8_250.0);
+            let shift = still(&b.motion);
+            assert!(b.motion.revs.shift && !shift.5);
+            for i in 0..b.frames(2.0) {
+                // The arrows and the chevrons hold; the ring follows the rpm.
+                b.step(if i % 2 == 0 { 8_270.0 } else { 8_230.0 });
+                let r = b.motion.revs;
+                assert_eq!((r.arrows, r.heads, r.chevrons.level()), (1.0, 1.0, 1.0));
+                assert!(r.shift && !r.look, "time past the shift point is not the limiter");
+            }
+            let (mut lit, mut dark) = (0_i32, 0_i32);
+            for i in 0..b.frames(1.0) {
+                b.step(MAX);
+                let r = b.motion.revs;
+                assert!(i > 0 || r.heads == 1.0, "{hz} Hz: the strobe starts lit");
+                assert!(r.heads == 1.0 || r.heads == STROBE_FLOOR, "{hz} Hz: {}", r.heads);
+                assert_eq!(
+                    still(&b.motion),
+                    (1.0, 1.0, true, 1.0, 8_500, true),
+                    "{hz} Hz, frame {i}"
+                );
+                if r.heads == 1.0 {
+                    lit += 1;
+                } else {
+                    dark += 1;
+                }
+            }
+            assert!((lit - dark).abs() <= 2, "{hz} Hz: {lit} frames lit, {dark} dark");
+        }
+    }
+
+    #[test]
+    fn breath_never_goes_dark_and_steady_never_changes() {
+        for hz in RATES {
+            let mut b = Bench::styled(hz, LimiterStyle::Breath);
+            let mut m = Bench::styled(hz, LimiterStyle::Steady);
+            m.step(MAX);
+            let first = m.motion;
+            for _ in 0..b.frames(1.5) {
+                b.step(MAX);
+                assert!(b.motion.revs.heads >= 0.6 - 1e-6);
+                m.step(MAX);
+                assert_eq!(m.motion.revs.heads, 1.0);
+                assert_eq!(still(&m.motion), still(&first));
+            }
+        }
+    }
+
+    #[test]
+    fn a_bounce_off_the_limiter_moves_nothing_but_the_strobe() {
+        for hz in RATES {
+            for style in LimiterStyle::ALL {
+                for drop in [0.03, 0.05, 0.08] {
+                    let mut b = Bench::styled(hz, style);
+                    b.step(MAX);
+                    let (first, mut heads, mut off) = (still(&b.motion), 1.0_f32, 0);
+                    for i in 0..b.frames(2.0) {
+                        // At 8 Hz: the shared limiter state goes off and on with it.
+                        let t = i as f32 * b.dt;
+                        let depth = 0.5 - 0.5 * (core::f32::consts::TAU * 8.0 * t).cos();
+                        b.step(MAX * (1.0 - drop * depth));
+                        off += usize::from(!b.sig.on_limiter);
+                        let what = format!("{hz} Hz, {style}, {drop}, frame {i}");
+                        assert_eq!(still(&b.motion), first, "{what}");
+                        // Breath stays slow through it, and Steady steady.
+                        let step = (b.motion.revs.heads - heads).abs();
+                        heads = b.motion.revs.heads;
+                        match style {
+                            LimiterStyle::Strobe => {}
+                            LimiterStyle::Breath => assert!(step < 0.06, "{what}: {step}"),
+                            LimiterStyle::Steady => assert_eq!(step, 0.0, "{what}"),
+                        }
+                    }
+                    assert!(off > 10, "{hz} Hz: the bounce leaves the limiter ({off} frames)");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_lift_lets_go_at_once_and_the_limiter_look_ends_with_its_hold() {
+        for hz in RATES {
+            let mut b = Bench::new(hz);
+            for _ in 0..b.frames(0.4) {
+                b.step(MAX);
+            }
+            let rpm = MAX * 0.90;
+            b.step(rpm);
+            let r = b.motion.revs;
+            assert!((r.fill - 0.90).abs() < 1e-5 && !r.shift, "{hz} Hz");
+            assert_eq!(b.motion.digits.rpm, rpm.round() as i64, "{hz} Hz");
+            assert!(r.look && r.heads == 1.0, "{hz} Hz");
+            // The rim and the calmer cells are the limiter's own look: they go with the hold.
+            for _ in 0..b.frames(LIMITER_HOLD_S) + 1 {
+                assert!(b.motion.moving(), "{hz} Hz");
+                b.step(rpm);
+            }
+            assert!(!b.motion.revs.look && !b.motion.moving(), "{hz} Hz");
+        }
+    }
+
+    #[test]
+    fn an_upshift_ends_the_limiter_look_as_the_revs_fall() {
+        let mut b = Bench::new(60.0);
+        for _ in 0..20 {
+            b.step(MAX);
+        }
+        b.sig.gear = Gear::Forward(5);
+        b.step(6_300.0);
+        let r = b.motion.revs;
+        assert!(!r.look && !r.held && !r.shift);
+        assert_eq!((r.heads, r.arrows), (1.0, 0.0));
+        assert!((r.fill - 6_300.0 / MAX).abs() < 1e-5);
+        assert_eq!(b.motion.digits.rpm, 6_300);
+        for _ in 0..14 {
+            b.step(6_300.0);
+        }
+        assert_eq!(b.motion.revs.chevrons.level(), 0.0);
+        assert!(!b.motion.moving());
+    }
+
+    #[test]
+    fn a_car_without_a_shift_cue_shows_none_but_still_shows_its_limiter() {
+        let mut b = Bench::new(60.0);
+        b.sig.no_shift_cue = true;
+        b.step(8_300.0);
+        let r = b.motion.revs;
+        assert!(!r.shift && !r.look);
+        assert_eq!((r.arrows, r.zone, r.chevrons.level()), (0.0, 1.0, 0.0));
+        let mut dark = false;
+        for _ in 0..30 {
+            b.step(MAX);
+            let r = b.motion.revs;
+            assert!(r.look && !r.shift && r.arrows == 1.0 && r.chevrons.level() == 0.0);
+            dark |= r.heads < 1.0;
+        }
+        assert!(dark);
+        // Between two bounces the arrows stand: only the heads strobe.
+        b.step(MAX * 0.97);
+        assert!(!b.sig.on_limiter && b.motion.revs.arrows == 1.0);
+    }
+
+    #[test]
+    fn the_shift_lets_go_a_hysteresis_under_its_point() {
+        let mut b = Bench::new(60.0);
+        for (rpm, on) in [
+            (8_199.0, false),
+            (8_200.0, true),
+            (8_081.0, true),
+            (8_079.0, false),
+            (8_150.0, false),
+        ] {
+            b.step(rpm);
+            assert_eq!(b.motion.revs.shift, on, "{rpm}");
+        }
+    }
+
+    #[test]
+    fn an_unknown_limiter_lights_nothing() {
+        let mut b = Bench::new(60.0);
+        (b.sig.limiter_rpm, b.sig.shift_rpm) = (0.0, 0.0);
+        b.step(3_000.0);
+        let r = b.motion.revs;
+        assert_eq!((r.fill, r.arrows, r.shift, r.look), (0.0, 0.0, false, false));
+        assert_eq!(b.motion.digits.rpm, 3_000);
+    }
+
+    #[test]
+    fn a_lamp_is_whole_on_its_first_frame_and_goes_out() {
+        for hz in RATES {
+            let (dt, mut lamp) = (1.0 / hz, Lamp::default());
+            lamp.update(true, dt, false);
+            assert_eq!(lamp.level(), 1.0);
+            let mut frames = 0;
+            while lamp.level() > 0.0 {
+                let last = lamp.level();
+                lamp.update(false, dt, false);
+                assert!(lamp.level() < last);
+                frames += 1;
+            }
+            assert!((frames as f32 * dt) < 0.25, "{hz} Hz: {frames} frames");
+        }
+    }
+
+    #[test]
+    fn power_and_boost_ease_onto_their_share_of_what_the_car_has_shown() {
+        for hz in RATES {
+            let mut b = Bench::new(hz);
+            b.raw.watts = 400_000.0;
+            b.step(5_000.0);
+            b.raw.watts = 100_000.0;
+            let n = b.frames(GAUGE_TAU);
+            for _ in 0..n {
+                b.step(5_000.0);
+            }
+            let want = 0.25 + 0.75 * (-(n as f32) * b.dt / GAUGE_TAU).exp();
+            assert!((b.motion.power.share() - want).abs() < 1e-3, "{hz} Hz");
+            for _ in 0..b.frames(1.2) {
+                b.step(5_000.0);
+            }
+            assert_eq!(b.motion.power.share(), 0.25, "{hz} Hz: it ends on its target");
+            // Another car starts its own scale; boost never reads under nothing.
+            b.sig.car_ordinal = 7;
+            b.raw.psi = -9.0;
+            for _ in 0..b.frames(1.2) {
+                b.step(5_000.0);
+            }
+            assert_eq!((b.motion.power.share(), b.motion.boost.share()), (1.0, 0.0), "{hz} Hz");
+        }
+    }
+
+    #[test]
+    fn twelve_psi_is_083_of_the_smallest_boost_scale() {
+        let mut b = Bench::new(60.0);
+        b.raw.psi = 12.0;
+        b.step(5_000.0);
+        assert!((b.motion.boost.share() - 0.827).abs() < 1e-3);
+    }
+
+    #[test]
+    fn the_corner_scales_take_the_raw_values() {
+        let mut b = Bench::new(60.0);
+        (b.sig.throttle, b.sig.brake, b.sig.g_lat, b.sig.g_long) = (0.4, 2.0, -1.0, 3.0);
+        b.step(5_000.0);
+        let c = b.motion.corners;
+        assert_eq!((c.throttle, c.brake, c.lateral, c.longitudinal), (0.4, 1.0, 0.5, 1.0));
+    }
+
+    #[test]
+    fn the_trip_is_the_same_at_every_refresh_rate() {
+        for hz in RATES {
+            let mut b = Bench::new(hz);
+            b.sig.speed_ms = 50.0;
+            for _ in 0..b.frames(60.0) {
+                b.step(5_000.0);
+            }
+            assert!(
+                (b.motion.trip.total - 3_000.0).abs() < 1.0,
+                "{hz} Hz: {}",
+                b.motion.trip.total
+            );
+            assert_eq!(Trip::shown(b.motion.trip.total + 1.0, SpeedUnit::Kmh), 3, "{hz} Hz");
+            assert_eq!(Trip::shown(b.motion.trip.total, SpeedUnit::Mph), 1, "{hz} Hz");
+            b.sig.speed_ms = 0.0;
+            b.step(900.0);
+            assert_eq!(b.motion.trip.stint, 0.0, "{hz} Hz: standing starts a new stint");
+        }
+        assert_eq!(Trip::shown(9e9, SpeedUnit::Mph), 999);
+    }
+
+    /// The ring and the figures never show an rpm the car did not have: on the review pull, the
+    /// limiter bounce, the upshift and the next climb.
+    #[test]
+    fn the_review_sequences_never_read_past_the_data() {
+        let (config, tokens) = (AppConfig::default(), Tokens::default());
+        let frames: [(u32, fn(u32) -> fh6_core::FH6TelemetryData); 2] = [
+            (SEQUENCE_FRAMES, sequence_frame),
+            (HELD_SEQUENCE_FRAMES, |i| held_sequence_frame(i, 8_700.0)),
+        ];
+        for (n, frame) in frames {
+            let (mut smoother, mut m) = (SignalSmoother::default(), Motion::default());
+            let mut peak = 0.0_f32;
+            for i in 0..n {
+                let sig = smoother.update(&frame(i), &config, &tokens, SEQUENCE_DT);
+                m.update(&sig, Raw::default(), LimiterStyle::Strobe, HYST, SEQUENCE_DT);
+                let (r, share) = (m.revs, sig.rpm / sig.limiter_rpm);
+                peak = if r.held { peak.max(sig.rpm) } else { sig.rpm };
+                assert!(
+                    r.fill >= share.min(1.0) - 1e-6 && r.fill - share <= BOUNCE_BAND,
+                    "{n}/{i}"
+                );
+                assert!(
+                    (m.digits.rpm as f32 - peak).abs() < RPM_HOLD,
+                    "{n}/{i}: {} at a peak of {peak}",
+                    m.digits.rpm
+                );
+                assert_eq!(r.look, sig.limiter_held, "{n}/{i}");
+                assert!((m.digits.speed as f32 - sig.speed).abs() <= SPEED_HOLD, "{n}/{i}");
+            }
+        }
+    }
+
+    #[test]
+    fn hostile_values_leave_every_part_finite() {
+        let mut b = Bench::new(60.0);
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, f32::MAX, f32::MIN, -1.0] {
+            let s = &mut b.sig;
+            (s.rpm, s.limiter_rpm, s.shift_rpm) = (bad, bad, bad);
+            (s.speed, s.speed_ms) = (bad, bad);
+            (s.g_lat, s.g_long, s.throttle, s.brake) = (bad, bad, bad, bad);
+            (s.on_limiter, s.limiter_held) = (true, true);
+            (b.raw.watts, b.raw.psi) = (bad, bad);
+            for dt in [1.0 / 60.0, bad] {
+                b.motion.update(&b.sig, b.raw, LimiterStyle::Breath, bad, dt);
+                let m = &b.motion;
+                for v in [
+                    m.revs.fill,
+                    m.revs.zone,
+                    m.revs.arrows,
+                    m.revs.heads,
+                    m.revs.chevrons.level(),
+                    m.power.share(),
+                    m.boost.share(),
+                    m.corners.throttle,
+                    m.corners.brake,
+                    m.corners.lateral,
+                    m.corners.longitudinal,
+                ] {
+                    assert!((0.0..=1.0).contains(&v), "{bad}: {m:?}");
+                }
+                assert!(m.frame.angle().is_finite() && m.pendulum.angle().is_finite(), "{bad}");
+                assert!((0..=999).contains(&m.digits.speed) && (0..=99_999).contains(&m.digits.rpm));
+                assert!((0..=999).contains(&Trip::shown(m.trip.total, SpeedUnit::Kmh)), "{bad}");
+            }
+        }
+    }
+}

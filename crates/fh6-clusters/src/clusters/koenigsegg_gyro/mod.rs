@@ -20,9 +20,10 @@
 //! | G-meter | level housing and pendulum | (−488, −23), r 88 | 4 |
 //!
 //! Signature moments: the frame turns while the core holds level (the Jesko's gyroscope); at the
-//! shift point both lime arrows stand solid and the cue under the gear lights; only on the limiter
-//! do the arrows strobe (10 Hz, lit first) while the band's lime rim breathes (2 Hz). Reduced flash
-//! gives both the 2 Hz breath. Colours: the dash's own tokens (`koenigseggGyro`) while the palette
+//! shift point both lime arrows stand solid and the cue under the gear lights; on the limiter only
+//! the arrows strobe (10 Hz, lit first), the band's lime rim lights and the ring's lit cells calm
+//! down, so that the shift stays the brightest moment. The driver's limiter style can turn the
+//! strobe into a 2 Hz breath or hold it. What moves, on what and how is `motion.rs`. Colours: the dash's own tokens (`koenigseggGyro`) while the palette
 //! is factory or family; Custom and Random override them.
 //!
 //! Honesty: tyre temperature, fuel and oil are not in the verified telemetry, so the real screen's
@@ -30,14 +31,16 @@
 //! distance integrated from the verified speed (since the dash started, and since the last stop).
 use fh6_kit::cluster::Setup;
 use fh6_kit::{
-    vec2, Align, BlendMode, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Hysteresis, ImageId, ImagePaint,
-    Layout, Logo, Painter, Palette, PaletteSource, PowerUnit, Rect, Shape, Signals, Spring, SpringSpec, Strobe, Stroke,
-    TextStyle, Tokens, VAlign, Vec2, MIN_LIMITER_RPM,
+    vec2, Align, BlendMode, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, ImageId, ImagePaint, Layout, Logo,
+    Painter, Palette, PaletteSource, PowerUnit, Rect, Shape, Signals, Stroke, TextStyle, Tokens, VAlign, Vec2,
 };
 
 use crate::common::hero_gear::HeroGear;
 use crate::common::label::{logo_zone, LogoVariant};
 use crate::common::VirtualLight;
+
+mod motion;
+use motion::{Motion, Raw, Trip};
 
 /// The token family holding this dash's own colours (`data/design_tokens.json`).
 const PALETTE_KEY: &str = "koenigseggGyro";
@@ -62,9 +65,6 @@ mod geom {
     /// The rpm band.
     pub const BAND_W: f32 = 0.93 * CR * 2.0;
     pub const BAND_H: f32 = 0.14 * H;
-    /// Frame tilt per steer unit (degrees) and its clamp (variant A, orch-hypercar 2026-12-16).
-    pub const TILT_PER_STEER: f32 = 0.1;
-    pub const TILT_MAX: f32 = 4.0;
     /// The carbon-twill hub under the post, round the pivot (the recipe's `g::HUB_*`): its arc's
     /// top, the chord where the envelope cuts it, and half that chord.
     pub const HUB_TOP: f32 = H * 0.5 + 8.0;
@@ -112,190 +112,18 @@ use geom::{polar, C, CR, H, W};
 
 /// Cells on each side of the rev ring.
 const SIDE_CELLS: usize = 10;
-/// The arrows fill over this share of the shift point (board v3: the last 8%).
-const ARROW_FROM: f32 = 0.92;
 /// Power and boost fan cells.
 const FAN_CELLS: usize = 7;
-/// Boost's smallest full scale (bar) and psi per bar.
-const BOOST_FLOOR_BAR: f32 = 1.0;
-const PSI_PER_BAR: f32 = 14.503_77;
-/// Boost below this share of a psi over the run is a naturally aspirated car.
-const BOOSTED_PSI: f32 = 1.0;
-/// Power's smallest full scale (W), so the first frames do not fill the fan.
-const POWER_FLOOR_W: f32 = 100_000.0;
-/// The last rpm digit holds within this (rpm).
-const RPM_HOLD: f32 = 60.0;
-/// G scale full (g) and the pendulum's clamp (degrees).
-const G_FULL: f32 = 2.0;
-const PHI_MAX: f32 = 70.0;
-/// A gap in updates at least this long (s) ends in a snapped frame.
-const RESUME_DT: f32 = 0.09;
-/// The frame spring: critically damped at 12 rad/s.
-const FRAME_SPRING: SpringSpec = SpringSpec {
-    period: core::f32::consts::TAU / 12.0,
-    zeta: 1.0,
-};
-/// The pendulum's spring: a little lively, as the real one.
-const PENDULUM_SPRING: SpringSpec = SpringSpec { period: 0.5, zeta: 0.6 };
-/// Strobe lead, so its first frame reads lit.
-const STROBE_LEAD: f32 = 1e-4;
 /// Relative light of the static print and of the unlit parts (linear; static cap 0.20).
 const STATIC_LIME: f32 = 0.27;
 const UNLIT_ARROW: f32 = 0.04;
 const UNLIT_CELL: f32 = 0.65;
 const UNLIT_FAN: f32 = 0.6;
 const GROUND: f32 = 0.02;
-
-/// The rev device: the screen's own segment ring and indicator arrows.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-struct Revs {
-    /// Cells lit on each side (0..=10).
-    lit: usize,
-    /// The first red-zone (lime) cell index, from the bottom.
-    zone_from: usize,
-    /// The arrows' fill from the tail (0..1).
-    arrows: f32,
-    /// At the shift point: arrows solid, the gear's cue lit.
-    shift: bool,
-    /// On the limiter.
-    limiter: bool,
-    /// Seconds on the limiter, wrapped at 1 s.
-    since: Option<f32>,
-}
-
-impl Revs {
-    /// Advances one frame on the shared rev signals (`REV-LIMITER-SPEC.md`): the shift state
-    /// releases `hyst` rpm under the shift point; a car with no shift cue shows none (RL17).
-    fn update(&mut self, sig: &Signals, hyst: f32, dt: f32, fresh: bool) {
-        let max = finite(sig.limiter_rpm);
-        let known = max >= MIN_LIMITER_RPM;
-        let rpm = finite(sig.rpm).max(0.0);
-        let shift = finite(sig.shift_rpm);
-        let cue = known && !sig.no_shift_cue && shift > 0.0;
-        let h = if fresh { 0.0 } else { finite(hyst).max(0.0) };
-        self.limiter = known && sig.on_limiter;
-        self.shift = cue && (self.limiter || rpm >= if self.shift { shift - h } else { shift });
-        let share = if known { (rpm / max).clamp(0.0, 1.0) } else { 0.0 };
-        self.lit = if self.limiter {
-            SIDE_CELLS
-        } else {
-            (share * SIDE_CELLS as f32).round() as usize
-        };
-        self.zone_from = if cue {
-            (((shift / max).clamp(0.0, 1.0) * SIDE_CELLS as f32) as usize).min(SIDE_CELLS - 1)
-        } else {
-            SIDE_CELLS
-        };
-        self.arrows = if self.shift {
-            1.0
-        } else if cue {
-            ((rpm / shift - ARROW_FROM) / (1.0 - ARROW_FROM)).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        self.since = match (self.limiter, self.since) {
-            (false, _) => None,
-            (true, None) => Some(0.0),
-            (true, Some(t)) => Some((t + finite(dt).max(0.0)).rem_euclid(1.0)),
-        };
-    }
-
-    /// The arrows' light this frame: the 10 Hz strobe on the limiter (the 2 Hz breath with
-    /// reduced flash), else 1.
-    fn arrow_level(&self, calm: bool) -> f32 {
-        match self.since {
-            None => 1.0,
-            Some(t) if calm => Strobe::breath(t + STROBE_LEAD),
-            Some(t) => {
-                if Strobe::LIMITER.on(t + STROBE_LEAD) {
-                    1.0
-                } else {
-                    0.0
-                }
-            }
-        }
-    }
-
-    /// The band rim's light on the limiter: a 2 Hz breath in both modes (it is 55 px tall, over
-    /// the 42 px a 10 Hz part may be, RL13).
-    fn rim_level(&self) -> Option<f32> {
-        self.since.map(|t| Strobe::breath(t + STROBE_LEAD))
-    }
-}
-
-/// The level readouts and needles' state.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Readout {
-    rpm: Hysteresis,
-    rpm_shown: i64,
-    speed: Hysteresis,
-    speed_shown: i64,
-    /// Power as a share of the most seen; boost likewise (`None` until the car boosts).
-    peak_w: f32,
-    power: f32,
-    peak_bar: f32,
-    boost: Option<f32>,
-    /// Metres since the dash started and since the last stop.
-    trip_m: f32,
-    stint_m: f32,
-}
-
-impl Default for Readout {
-    fn default() -> Self {
-        Self {
-            rpm: Hysteresis::new(0.0, RPM_HOLD),
-            rpm_shown: 0,
-            speed: Hysteresis::new(0.0, 0.6),
-            speed_shown: 0,
-            peak_w: POWER_FLOOR_W,
-            power: 0.0,
-            peak_bar: BOOST_FLOOR_BAR,
-            boost: None,
-            trip_m: 0.0,
-            stint_m: 0.0,
-        }
-    }
-}
-
-impl Readout {
-    fn update(&mut self, sig: &Signals, watts: f32, psi: f32, dt: f32) {
-        // On the limiter the rpm bounces off the cut every frame: the digits hold, so only the
-        // arrows strobe (DGM, flash isolation).
-        let limiter = sig.on_limiter && finite(sig.limiter_rpm) >= MIN_LIMITER_RPM;
-        if !limiter || self.rpm_shown == 0 {
-            self.rpm_shown = self.rpm.update(finite(sig.rpm).clamp(0.0, 99_999.0));
-        }
-        self.speed_shown = self.speed.update(finite(sig.speed).clamp(0.0, 999.0));
-        let watts = finite(watts).max(0.0);
-        self.peak_w = self.peak_w.max(watts);
-        self.power = (watts / self.peak_w).clamp(0.0, 1.0);
-        let psi = finite(psi);
-        if psi >= BOOSTED_PSI {
-            self.peak_bar = self.peak_bar.max(psi / PSI_PER_BAR);
-            self.boost.get_or_insert(0.0);
-        }
-        if let Some(b) = self.boost.as_mut() {
-            *b = (psi.max(0.0) / PSI_PER_BAR / self.peak_bar).clamp(0.0, 1.0);
-        }
-        let v = finite(sig.speed_ms).abs();
-        let step = v * finite(dt).clamp(0.0, 0.1);
-        self.trip_m += step;
-        if v < 0.5 {
-            self.stint_m = 0.0;
-        } else {
-            self.stint_m += step;
-        }
-    }
-
-    /// The distance readout in the display unit (km or miles).
-    fn distance(sig: &Signals, metres: f32) -> i64 {
-        let per = match sig.unit {
-            fh6_kit::SpeedUnit::Kmh => 1000.0,
-            fh6_kit::SpeedUnit::Mph => 1609.344,
-        };
-        ((metres / per) as i64).clamp(0, 999)
-    }
-}
+/// The limiter look (Lead · Design, 2026-12-22): the ring's lit cells at this relative luminance at
+/// most, and the band's rim at this share of its colour.
+const CALM: f32 = 0.50;
+const RIM: f32 = 0.6;
 
 /// The frame sprite and the G-meter plate at the light's three keys.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -369,18 +197,6 @@ fn swing_weights(angle: f32) -> [f32; 2] {
     [(-d).max(0.0), d.max(0.0)]
 }
 
-/// The frame tilt (radians) the raw steer asks for.
-fn tilt_target(steer: i8) -> f32 {
-    (f32::from(steer) * geom::TILT_PER_STEER)
-        .clamp(-geom::TILT_MAX, geom::TILT_MAX)
-        .to_radians()
-}
-
-/// The pendulum's angle (radians) under `g_lat`: it hangs along the felt force (RESEARCH 4.3).
-fn pendulum_target(g_lat: f32) -> f32 {
-    (-finite(g_lat).atan2(1.0)).clamp(-PHI_MAX.to_radians(), PHI_MAX.to_radians())
-}
-
 /// The faces, resolved once in `new()`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Faces {
@@ -401,19 +217,11 @@ pub struct KoenigseggGyro {
     palette: Palette,
     sig: Signals,
     logo: Logo,
-    calm: bool,
-    fresh: bool,
-    revs: Revs,
+    motion: Motion,
+    /// How far under the shift point its cue lets go (rpm; token `revStages`).
     hyst: f32,
-    out: Readout,
     gear: HeroGear,
-    tilt: Spring,
-    tilt_to: f32,
-    pendulum: Spring,
-    pendulum_to: f32,
     light: VirtualLight,
-    throttle: f32,
-    brake: f32,
 }
 
 impl KoenigseggGyro {
@@ -441,19 +249,10 @@ impl KoenigseggGyro {
             palette: own_palette,
             sig: Signals::default(),
             logo: Logo::default(),
-            calm: false,
-            fresh: true,
-            revs: Revs::default(),
+            motion: Motion::default(),
             hyst: t.rev_stages.hysteresis_rpm,
-            out: Readout::default(),
             gear: HeroGear::new(t),
-            tilt: Spring::new(FRAME_SPRING, 0.0),
-            tilt_to: 0.0,
-            pendulum: Spring::new(PENDULUM_SPRING, 0.0),
-            pendulum_to: 0.0,
             light: VirtualLight::new(t),
-            throttle: 0.0,
-            brake: 0.0,
         }
     }
 }
@@ -471,7 +270,6 @@ impl Cluster for KoenigseggGyro {
             PaletteSource::Factory | PaletteSource::Family => self.own_palette,
             PaletteSource::Custom | PaletteSource::Random(_) => *input.palette,
         };
-        self.calm = input.reduced_flash;
         let display = input.fonts.display;
         if display != self.seen_display {
             self.seen_display = display;
@@ -487,28 +285,15 @@ impl Cluster for KoenigseggGyro {
         if self.logo != *input.logo {
             self.logo.clone_from(input.logo);
         }
-        let fresh = self.fresh || dt >= RESUME_DT;
-        self.fresh = false;
-
-        self.revs.update(&sig, self.hyst, dt, fresh);
-        self.out
-            .update(&sig, input.telemetry.power_watts, input.telemetry.boost_psi, dt);
-        if fresh {
+        let raw = Raw {
+            steer: input.telemetry.steer,
+            watts: input.telemetry.power_watts,
+            psi: input.telemetry.boost_psi,
+        };
+        if self.motion.update(&sig, raw, input.limiter_style, self.hyst, input.dt) {
             self.gear.snap(sig.gear);
         }
         self.gear.update(sig.gear, 0.0, dt);
-        self.throttle = finite(sig.throttle).clamp(0.0, 1.0);
-        self.brake = finite(sig.brake).clamp(0.0, 1.0);
-
-        self.tilt_to = tilt_target(input.telemetry.steer);
-        self.pendulum_to = pendulum_target(sig.g_lat);
-        if fresh {
-            self.tilt.reset(self.tilt_to);
-            self.pendulum.reset(self.pendulum_to);
-        } else {
-            self.tilt.update(self.tilt_to, dt);
-            self.pendulum.update(self.pendulum_to, dt);
-        }
         self.light.update(sig.g_lat, dt);
     }
 
@@ -525,7 +310,7 @@ impl Cluster for KoenigseggGyro {
             self.draw_gmeter(p, &pal);
             // Everything that turns with the wheel.
             p.scoped(|p| {
-                p.rotate_about(finite(self.tilt.value()), C);
+                p.rotate_about(self.motion.frame.angle(), C);
                 let side = Rect::from_center_size(C, Vec2::splat(geom::FRAME_SIDE));
                 if !Art::blend(p, &self.art.frame, side, weights) {
                     fallback_frame(p, &pal);
@@ -539,10 +324,7 @@ impl Cluster for KoenigseggGyro {
     }
 
     fn animating(&self) -> bool {
-        self.revs.limiter
-            || self.gear.animating()
-            || !self.tilt.settled(self.tilt_to, 1e-4)
-            || !self.pendulum.settled(self.pendulum_to, 1e-4)
+        self.motion.moving() || self.gear.animating()
     }
 }
 
@@ -626,14 +408,13 @@ impl KoenigseggGyro {
     /// lit, each with its own tag in a ring.
     fn draw_corners(&self, p: &mut Painter<'_>, pal: &Palette) {
         let lime = pal.accent.intensity(STATIC_LIME);
-        let lat = (finite(self.sig.g_lat).abs() / G_FULL).clamp(0.0, 1.0);
-        let lon = (finite(self.sig.g_long).abs() / G_FULL).clamp(0.0, 1.0);
+        let v = self.motion.corners;
         // (first cell angle, last, icon offset, tag, value, lit from the high end)
         let corners = [
-            (-70.0, -42.0, [-0.41, -0.37], "THR", self.throttle, false, ["0", "100"]),
-            (42.0, 70.0, [0.41, -0.37], "BRK", self.brake, true, ["100", "0"]),
-            (-132.0, -104.0, [-0.41, 0.37], "LAT", lat, false, ["0", "2"]),
-            (104.0, 132.0, [0.41, 0.37], "LON", lon, true, ["0", "2"]),
+            (-70.0, -42.0, [-0.41, -0.37], "THR", v.throttle, false, ["0", "100"]),
+            (42.0, 70.0, [0.41, -0.37], "BRK", v.brake, true, ["100", "0"]),
+            (-132.0, -104.0, [-0.41, 0.37], "LAT", v.lateral, false, ["0", "2"]),
+            (104.0, 132.0, [0.41, 0.37], "LON", v.longitudinal, true, ["0", "2"]),
         ];
         for (a0, a1, at, tag, v, reverse, ends) in corners {
             let idx = (v * 7.0).round() as usize;
@@ -692,17 +473,32 @@ impl KoenigseggGyro {
         logo_zone(p, logo, &self.logo, self.faces.wide, LogoVariant::Full, pal);
     }
 
+    /// A lit ring cell of `color`: the car's own white and lime, calmer on the limiter.
+    fn cell_light(&self, color: Color) -> Color {
+        if self.motion.revs.look {
+            color.intensity((CALM / color.luminance().max(CALM)).min(1.0))
+        } else {
+            color
+        }
+    }
+
+    /// The filled part of the arrows: the one light that strobes, breathes or stands on the limiter.
+    fn arrow_light(&self, pal: &Palette) -> Color {
+        pal.accent.intensity(self.motion.revs.heads)
+    }
+
     /// Both sides fill from the bottom up to the gear (RL20); the cells past the shift point
     /// are lime.
     fn draw_revs(&self, p: &mut Painter<'_>, pal: &Palette) {
-        let r = self.revs;
+        let r = self.motion.revs;
+        let cells_at = |share: f32| share * SIDE_CELLS as f32;
         let color = |from_bottom: usize| {
-            if from_bottom >= r.lit {
+            if from_bottom >= cells_at(r.fill).round() as usize {
                 pal.primary.intensity(UNLIT_CELL)
-            } else if from_bottom >= r.zone_from {
-                pal.accent
+            } else if (from_bottom + 1) as f32 > cells_at(r.zone) {
+                self.cell_light(pal.accent)
             } else {
-                pal.roles.ink
+                self.cell_light(pal.roles.ink)
             }
         };
         cells(p, CR * 0.82, CR * 0.94, -80.0, -22.0, SIDE_CELLS, 1.6, color);
@@ -718,11 +514,10 @@ impl KoenigseggGyro {
             PowerUnit::Kw => "kW",
         };
         let fans = [
-            (-1.0_f32, Some(self.out.power), "POWER", power_unit),
-            (1.0, self.out.boost, "BOOST", "bar"),
+            (-1.0_f32, self.motion.power.share(), "POWER", power_unit),
+            (1.0, self.motion.boost.share(), "BOOST", "bar"),
         ];
-        for (side, value, name, unit) in fans {
-            let Some(v) = value else { continue };
+        for (side, v, name, unit) in fans {
             let lit = (v * FAN_CELLS as f32).round() as usize;
             let (a0, a1) = if side < 0.0 { (-140.0, -104.0) } else { (104.0, 140.0) };
             for (r0, r1) in [(0.82, 0.94), (0.66, 0.78)] {
@@ -765,7 +560,7 @@ impl KoenigseggGyro {
                 p.text(Vec2::ZERO, text, &label(self.faces.digits, 82.0, color));
             });
         });
-        let cue = if self.revs.shift {
+        let cue = if self.motion.revs.shift {
             pal.accent
         } else {
             pal.accent.intensity(UNLIT_ARROW)
@@ -788,11 +583,11 @@ impl KoenigseggGyro {
         let band = Rect::from_center_size(C, vec2(geom::BAND_W, geom::BAND_H));
         let shape = Shape::round_rect(band, geom::BAND_H * 0.5);
         p.fill(&shape, pal.secondary);
-        if let Some(level) = self.revs.rim_level() {
-            p.stroke(&shape, pal.accent.intensity(level), Stroke::rim_px(3.0));
+        if self.motion.revs.look {
+            p.stroke(&shape, pal.accent.intensity(RIM), Stroke::rim_px(3.0));
         }
         let mut buf = [0u8; 5];
-        let rpm = padded(self.out.rpm_shown, 4, &mut buf);
+        let rpm = padded(self.motion.digits.rpm, 4, &mut buf);
         let digits = TextStyle::new(self.faces.digits, 36.0)
             .paint(pal.roles.ink)
             .tabular()
@@ -810,8 +605,7 @@ impl KoenigseggGyro {
     fn draw_arrows(&self, p: &mut Painter<'_>, pal: &Palette) {
         // 40 px long so the arrow with its edge AA stays within RL's 42 px strobe limit.
         let (ah, al, tail, head) = (32.0_f32, 40.0_f32, 13.0_f32, 18.0_f32);
-        let fill = finite(self.revs.arrows).clamp(0.0, 1.0);
-        let level = self.revs.arrow_level(self.calm);
+        let (fill, light) = (self.motion.revs.arrows, self.arrow_light(pal));
         for side in [-1.0_f32, 1.0] {
             let tip = C.x + side * (geom::BAND_W * 0.5 - 10.0);
             let back = tip - side * al;
@@ -828,12 +622,12 @@ impl KoenigseggGyro {
             ];
             let arrow = Shape::Polygon { points: &pts };
             p.fill(&arrow, pal.accent.intensity(UNLIT_ARROW));
-            if fill > 0.0 && level > 0.0 {
+            if fill > 0.0 {
                 let far = back + side * al * fill;
                 let clip = Rect::from_points(vec2(back.min(far), y - ah), vec2(back.max(far), y + ah));
                 p.scoped(|p| {
                     p.clip(clip, 0.0);
-                    p.fill(&arrow, pal.accent.intensity(level));
+                    p.fill(&arrow, light);
                 });
             }
         }
@@ -845,9 +639,10 @@ impl KoenigseggGyro {
             .paint(pal.roles.ink.intensity(0.8))
             .tabular()
             .align(Align::Center, VAlign::CapMiddle);
-        for (dx, metres) in [(-44.0, self.out.trip_m), (44.0, self.out.stint_m)] {
+        let trip = self.motion.trip;
+        for (dx, metres) in [(-44.0, trip.total), (44.0, trip.stint)] {
             let mut buf = [0u8; 5];
-            let text = padded(Readout::distance(&self.sig, metres), 3, &mut buf);
+            let text = padded(Trip::shown(metres, self.sig.unit), 3, &mut buf);
             p.text(C + vec2(dx, 109.0), text, &small);
         }
         let (dist, speed) = match self.sig.unit {
@@ -864,7 +659,7 @@ impl KoenigseggGyro {
             .tabular()
             .align(Align::Center, VAlign::CapMiddle);
         let mut buf = [0u8; 5];
-        let text = padded(self.out.speed_shown, 3, &mut buf);
+        let text = padded(self.motion.digits.speed, 3, &mut buf);
         p.text(C + vec2(0.0, 144.0), text, &big);
         p.text(
             C + vec2(92.0, 150.0),
@@ -889,8 +684,8 @@ impl KoenigseggGyro {
             );
         }
         p.text(c + vec2(0.0, -r * 0.5), "G", &label(self.faces.label, 13.0, lime));
-        let phi = finite(self.pendulum.value());
-        let bob = pivot + vec2(phi.sin(), phi.cos()) * (r * 0.52);
+        let turn = self.motion.pendulum.angle();
+        let bob = pivot + vec2(-turn.sin(), turn.cos()) * (r * 0.52);
         p.fill(&Shape::line(pivot, bob, 2.4), pal.roles.ink.intensity(0.75));
         p.fill(&Shape::circle(bob, 7.0), pal.accent);
         p.fill(&Shape::circle(pivot, 4.5), pal.roles.ink.intensity(0.75));
