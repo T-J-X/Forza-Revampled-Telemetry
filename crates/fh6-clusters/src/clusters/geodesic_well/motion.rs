@@ -5,7 +5,7 @@
 //! No painter, no clock of its own (every step takes the frame's `dt`) and no allocation. Each
 //! mechanism has one value per frame, and whatever belongs to it reads that value. The rows of
 //! the motion plan are in the dash's `SKILLS.md`.
-use super::field::{cell_metres, Floor, Well};
+use super::field::{cell_metres, Course, Floor, Well};
 use crate::common::adas_road::curvature;
 use crate::common::gball::felt_force;
 use fh6_core::telemetry::FH6TelemetryData;
@@ -27,8 +27,13 @@ const LAMP_OUT: f32 = 1e-4;
 /// The jewel keeps this share of its light in the dark half of the strobe, so a still frame of
 /// the limiter does not look like an unlit jewel.
 const JEWEL_DARK: f32 = 0.2;
-/// The road ahead is this many seconds of travel long.
+/// The road ahead keeps this frame's turn for this many seconds of travel, then runs straight on.
 const AHEAD_S: f32 = 1.5;
+/// It never leaves the car's nose by more than this (radians, 80 degrees): nobody can say more
+/// of a corner than that.
+const MOST_TURN: f32 = 1.4;
+/// Its length against the sheet's reach: enough to pass the horizon, or the side of the view.
+const ROAD_REACH: f32 = 2.0;
 /// Points of the trail, one every [`TRAIL_STEP`]: 1.1 s of travel.
 const TRAIL_POINTS: usize = 22;
 /// See [`TRAIL_POINTS`].
@@ -350,12 +355,19 @@ impl Road {
         floor.cell / self.cell
     }
 
-    /// The road ahead for [`Well::roll`]: its geodesic curvature (1/u, positive to the right) and
-    /// its length (u).
+    /// The road ahead for [`Well::roll`], from the ball to the sheet's horizon. It sets off the
+    /// way the car moves, not the way its nose points.
     #[must_use]
-    pub fn course(&self, floor: &Floor) -> (f32, f32) {
+    pub fn course(&self, floor: &Floor) -> Course {
         let scale = self.units_per_metre(floor);
-        (self.bend.value() / scale, AHEAD_S * self.speed * scale)
+        let bend = self.bend.value() / scale;
+        let room = (MOST_TURN - self.drift.abs()).max(0.0);
+        Course {
+            heading: self.drift,
+            bend,
+            hold: (AHEAD_S * self.speed * scale).min(room / bend.abs().max(1e-9)),
+            length: ROAD_REACH * floor.reach,
+        }
     }
 
     /// The drift angle in degrees, or `None` while the car is too slow for one.
@@ -935,28 +947,65 @@ mod tests {
         }
     }
 
-    #[test]
-    fn the_road_ahead_is_a_second_and_a_half_long_and_bends_with_the_yaw_rate() {
-        let floor = Floor::COCKPIT;
+    /// The road ahead of a car at `v` m/s turning at `yaw` rad/s, on `well`.
+    fn road_ahead(floor: &Floor, well: &Well, v: Vec2, yaw: f32) -> (Course, [Vec2; 97]) {
         let mut rig = Rig::new();
-        rig.hold(&car(vec2(0.0, 32.0), 0.4), 2.0);
-        let road = rig.motion.road;
-        let scale = road.units_per_metre(&floor);
-        assert!(near(scale, 9.0, 1e-3), "one square is 4 m at 32 m/s");
-        let (bend, length) = road.course(&floor);
-        assert!(near(length, 1.5 * 32.0 * scale, 0.1));
-        assert!(near(bend * scale, 0.4 / 32.0, 1e-5), "to the right, as the car turns");
-        assert_eq!((road.ahead, road.behind), (1.0, 1.0));
-        // On a flat sheet it is the mirror image of the trail of a steady corner.
-        let flat = Well {
+        rig.hold(&car(v, yaw), 2.0);
+        let course = rig.motion.road.course(floor);
+        let mut out = [Vec2::ZERO; 97];
+        well.roll(floor.ball(), &course, &mut out);
+        (course, out)
+    }
+
+    fn flat(floor: &Floor) -> Well {
+        Well {
             depth: 0.0,
-            ..Well::under(&floor, Vec2::ZERO)
-        };
-        let mut out = [Vec2::ZERO; 31];
-        flat.roll(floor.ball(), road.drift, bend, length, &mut out);
-        let radius = 32.0 / 0.4 * scale;
-        let r = (out[30] - floor.ball() - vec2(radius, 0.0)).length();
-        assert!(near(r / radius, 1.0, 2e-3), "{r} against {radius}");
+            ..Well::under(floor, Vec2::ZERO)
+        }
+    }
+
+    #[test]
+    fn the_road_ahead_keeps_the_turn_for_a_second_and_a_half_then_runs_straight() {
+        let floor = Floor::COCKPIT;
+        let (course, out) = road_ahead(&floor, &flat(&floor), vec2(0.0, 32.0), 0.4);
+        // One square is 4 m at 32 m/s, so a metre is 9 units.
+        assert!(near(course.hold, 1.5 * 32.0 * 9.0, 0.1), "{course:?}");
+        assert!(
+            near(course.bend * 9.0, 0.4 / 32.0, 1e-5),
+            "to the right, as the car turns"
+        );
+        // It leaves on the circle the car drives, the mirror image of the trail behind it.
+        let radius = 32.0 / 0.4 * 9.0;
+        for p in &out[..9] {
+            let r = (*p - floor.ball() - vec2(radius, 0.0)).length();
+            assert!(near(r / radius, 1.0, 1e-3), "{r} against {radius}");
+        }
+        let d = out[96] - out[95];
+        assert!(near(d.x.atan2(d.y), 0.4 * 1.5, 2e-3), "the turn of 1.5 s, and no more");
+    }
+
+    #[test]
+    fn the_road_ahead_reaches_the_horizon_or_the_side_of_the_view_and_never_comes_back() {
+        // Half of each view's width, in px.
+        for (floor, half) in [(Floor::COCKPIT, 720.0), (Floor::HOOD, 880.0), (Floor::COMPACT, 600.0)] {
+            for speed in [5.0, 15.0, 32.0, 60.0, 110.0] {
+                for yaw in [0.0, 0.02, -0.2, 0.5, -1.2, 3.0] {
+                    for drift in [0.0f32, 0.3, -0.6, 1.2] {
+                        let v = vec2(drift.sin(), drift.cos()) * speed;
+                        let what = format!("{speed} m/s, {yaw} rad/s, {drift} rad");
+                        let (course, out) = road_ahead(&floor, &flat(&floor), v, yaw);
+                        assert!(near(course.heading, drift, 1e-5), "it sets off the way the car moves");
+                        let end = out[96];
+                        let side = (end.x * floor.px_per_unit(end.y)).abs();
+                        assert!(end.y >= floor.ball_z + floor.reach || side >= half, "{what}: {end:?}");
+                        assert!(
+                            out.windows(2).all(|p| p[1].y > p[0].y),
+                            "{what}: always further from the eye"
+                        );
+                    }
+                }
+            }
+        }
     }
 
     #[test]
@@ -1108,9 +1157,11 @@ mod tests {
             for i in 0..240 {
                 let data = if i % 4 == 1 { &calm } else { &wild };
                 let m = rig.step(data, DT);
-                let (well, (bend, length)) = (m.well(&floor), m.road.course(&floor));
+                let well = m.well(&floor);
+                let mut road = [Vec2::ZERO; 33];
+                well.roll(floor.ball(), &m.road.course(&floor), &mut road);
                 assert!(
-                    well.centre.is_finite() && bend.is_finite() && length.is_finite(),
+                    well.centre.is_finite() && road.iter().all(|p| p.is_finite()),
                     "frame {i}"
                 );
                 assert!((0.0..=1.0).contains(&m.rev.fill) && (0.0..=1.0).contains(&m.tear.open()));
