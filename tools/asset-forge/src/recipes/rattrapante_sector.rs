@@ -1044,17 +1044,20 @@ mod tests {
     fn blurred_teeth_are_one_even_ring() {
         let fr = Frame::square(0.0, 0.0, 128.0);
         let radius = |c: usize, r: usize| (fr.x + c as f32 + 0.5).hypot(fr.y + r as f32 + 0.5);
-        // White teeth from 40 to 60 px, five degrees wide and five apart.
+        // White teeth from 40 to 60 px, five degrees wide and five apart, their flanks soft over
+        // a pixel as a render's are.
         let wheel = Img::from_fn(128, 128, 4, |c, r| {
             let turn = shape::angle(fr.x + c as f32 + 0.5, fr.y + r as f32 + 0.5);
-            let tooth = (40.0..60.0).contains(&radius(c, r)) && turn.rem_euclid(10.0) < 5.0;
-            [1.0, 1.0, 1.0, f32::from(u8::from(tooth))]
+            let from_tooth = ((turn + 5.0).rem_euclid(10.0) - 5.0).abs() - 2.5;
+            let flank = (0.5 - from_tooth.to_radians() * radius(c, r)).clamp(0.0, 1.0);
+            let on = (40.0..60.0).contains(&radius(c, r));
+            [1.0, 1.0, 1.0, if on { flank } else { 0.0 }]
         });
         let ring = blur_teeth(&wheel, &fr, [44.0, 10.0]);
         for (c, r) in (0..128).flat_map(|r| (0..128).map(move |c| (c, r))) {
             let (d, light, cover) = (radius(c, r), img::srgb_decode(ring.get(c, r, 0)), ring.get(c, r, 3));
             if (46.0..58.0).contains(&d) {
-                assert!(cover > 0.99 && (light - 0.5).abs() < 0.1, "{d}: {light} {cover}");
+                assert!(cover > 0.99 && (light - 0.5).abs() < 0.06, "{d}: {light} {cover}");
             } else if !(43.0..62.0).contains(&d) {
                 assert_eq!(cover, 0.0, "{d}");
             }

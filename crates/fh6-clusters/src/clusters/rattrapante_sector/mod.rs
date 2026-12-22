@@ -30,19 +30,22 @@ mod art;
 mod catchup;
 mod geom;
 mod motion;
+mod tiles;
 
 use crate::common::label::{logo_zone, LogoVariant};
 use crate::common::{SpeedReadout, VirtualLight};
-use art::{Art, Pose};
+use art::{Art, Pose, Turned};
 use catchup::{band, Band, CatchUp};
 use fh6_kit::cluster::Setup;
+use fh6_kit::text::ATLAS_EM;
 use fh6_kit::{
     vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient, Layout, Logo, Painter,
-    Palette, Rect, Shape, Signals, SpeedUnit, Spring, Strobe, StrobeClock, Stroke, TextStyle, TickRing, VAlign, View,
+    Palette, Rect, Shape, Signals, SpeedUnit, Spring, Strobe, StrobeClock, Stroke, TextStyle, VAlign, View,
     MIN_LIMITER_RPM,
 };
 use geom::{kit_angle, mech, Geom, Scale, FAN_DEG, LIMIT_DEG, RAIL_DEG};
 use motion::{Lamp, MainHand, ScaleTurn, Sweep, Wheel, CHRONO_PITCH, RESUME_DT, SPLIT_PERIOD, SPLIT_PITCH};
+use tiles::{Area, Tiles};
 
 /// Numerals and gear strings, without allocation.
 const NUMERALS: [&str; 26] = [
@@ -65,8 +68,6 @@ const HAND_THROW: [f32; 2] = [12.0, 15.0];
 const SHIFT_ON_LIMITER: f32 = 0.4;
 /// What the strobe keeps of its light in its dark half, so that a still never looks unlit.
 const STROBE_FLOOR: f32 = 0.2;
-/// Copies of a wheel drawn over one tooth pitch when its teeth are too fast to follow.
-const SMEAR_COPIES: u32 = 6;
 /// Air between the tabular speed digits (em).
 const DIGIT_AIR: f32 = 0.035;
 /// Numerals within this angle of 12 o'clock give way to the double baton.
@@ -279,19 +280,13 @@ impl RattrapanteSector {
     }
 }
 
-/// Draws a wheel turned by `turn` degrees; its teeth smear over one pitch as `blur` goes to 1.
-fn smeared(p: &mut Painter<'_>, turn: f32, pitch: f32, blur: f32, draw: &mut dyn FnMut(&mut Painter<'_>, f32)) {
-    if blur <= 0.02 {
-        draw(p, turn);
-        return;
-    }
-    for k in 0..SMEAR_COPIES {
-        let at = (k as f32 + 0.5) / SMEAR_COPIES as f32 - 0.5;
-        p.scoped(|p| {
-            // Copy k at 1/(k + 1): every copy weighs the same in the end.
-            p.set_opacity(1.0 / (k + 1) as f32);
-            draw(p, turn + at * pitch * blur);
-        });
+/// `style` with every edge of its glyphs moved out by `px`, for a keyline under them. A weight of 1
+/// moves an edge by two texels of the kit's glyph atlas.
+fn outlined(p: &Painter<'_>, style: TextStyle, px: f32) -> TextStyle {
+    let texel = p.measure("0", &style).em.max(1.0) / ATLAS_EM;
+    TextStyle {
+        weight: style.weight + px / (2.0 * texel),
+        ..style
     }
 }
 
@@ -299,7 +294,10 @@ impl RattrapanteSector {
     /// The plate: rail, track, double baton, limiter stop and, in the cockpit, the movement's plate.
     fn draw_plate(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         match &self.art.of(self.view).plate {
-            Some(set) => art::fixed(p, set, g.env, self.light_deg()),
+            Some(set) => {
+                let tiles = Tiles::new(&p.current_transform(), g.env, g.plate, 30);
+                art::fixed_tiled(p, set, g.env, &tiles, self.light_deg());
+            }
             None => self.draw_plate_vectors(p, g, pal),
         }
     }
@@ -310,20 +308,29 @@ impl RattrapanteSector {
         let light = self.light_deg();
         let piv = g.pivot();
         let m = &self.art.movement;
-        if let Some(set) = &m.chrono {
-            let rect = g.placed(mech::CHRONO);
-            smeared(p, self.chrono.turn(), CHRONO_PITCH, self.chrono.blur(), &mut |p, a| {
-                art::fixed_turned(p, set, rect, light, piv, a);
-            });
-        }
-        if let Some(set) = &m.split {
-            let rect = g.placed(mech::SPLIT);
-            if let Some(dark) = m.split_shadow {
-                art::shadow(p, dark, rect, piv, self.split.turn(), light, mech::WHEEL_THROW);
+        // A wheel whose teeth pass faster than the eye follows shows them as one even ring.
+        let rect = g.placed(mech::CHRONO);
+        let at = Turned::about(piv, self.chrono.turn());
+        for (set, share) in [(&m.chrono, 1.0), (&m.chrono_teeth, self.chrono.blur())] {
+            if let Some(set) = set {
+                art::fixed_turned(p, set, rect, light, at, share);
             }
-            smeared(p, self.split.turn(), SPLIT_PITCH, self.split.blur(), &mut |p, a| {
-                art::turning(p, set, rect, light, piv, a);
-            });
+        }
+        let rect = g.placed(mech::SPLIT);
+        let at = Turned::about(piv, self.split.turn());
+        let to = p.current_transform();
+        let shown = |areas: &[Area]| Tiles::new(&to, mech::SHOWN, areas, 12);
+        if let Some(dark) = m.split_shadow {
+            let tiles = shown(&mech::SPLIT_SHADOW);
+            art::shadow_tiled(p, dark, rect, &tiles, light, at, mech::WHEEL_THROW);
+        }
+        for (set, areas, share) in [
+            (&m.split, &mech::SPLIT_DISC, 1.0),
+            (&m.split_teeth, &mech::SPLIT_TEETH, self.split.blur()),
+        ] {
+            if let Some(set) = set {
+                art::turning_tiled(p, set, rect, &shown(areas), light, at, share);
+            }
         }
         let open = 1.0 - self.jaw.value().clamp(0.0, 1.0);
         for (set, dark, rect, at, deg) in [
@@ -343,21 +350,16 @@ impl RattrapanteSector {
             ),
         ] {
             let Some(set) = set else { continue };
+            let at = Turned::about(at, deg * open);
             if let Some(dark) = dark {
-                art::shadow(p, dark, rect, at, deg * open, light, mech::LEVER_THROW);
+                art::shadow(p, dark, rect, light, at, mech::LEVER_THROW);
             }
-            art::fixed_turned(p, set, rect, light, at, deg * open);
+            art::fixed_turned(p, set, rect, light, at, 1.0);
         }
         let square = |half: f32| Rect::from_center_size(mech::COLUMN, vec2(2.0 * half, 2.0 * half));
         if let Some(set) = &m.column {
-            art::turning(
-                p,
-                set,
-                square(mech::COLUMN_HALF),
-                light,
-                mech::COLUMN,
-                self.column_wheel.turn(),
-            );
+            let at = Turned::about(mech::COLUMN, self.column_wheel.turn());
+            art::turning(p, set, square(mech::COLUMN_HALF), light, at);
         }
         if let Some(set) = &m.column_screw {
             art::fixed(p, set, square(mech::COLUMN_SCREW_HALF), light);
@@ -480,40 +482,38 @@ impl RattrapanteSector {
         let tick = ink.intensity(0.05);
         let tick_mid = ink.intensity(0.11);
         let tick_major = ink.intensity(0.20);
-        // Rails.
-        for r in [g.track[0] + 3.0, g.track[1] - 3.0] {
-            p.fill(
-                &Shape::arc(
-                    piv,
-                    r,
-                    1.3,
-                    kit_angle(-FAN_DEG),
-                    fh6_kit::deg(FAN_DEG + LIMIT_DEG),
-                    Cap::Butt,
-                ),
-                tick,
-            );
-        }
-        // Ticks every 100 rpm on each piece of the scale: minor, then 500s and 1,000s over them.
-        let inner = g.track[0] + 3.0;
-        for (lo, hi) in [(s.idle, s.shift), (s.shift + 1.0, s.limit)] {
-            for (step, color, w, outer) in [
-                (100.0, tick, 1.3, g.track[1] - 9.0),
-                (500.0, tick_mid, 2.0, g.track[1] - 3.0),
-                (1000.0, tick_major, 2.6, g.track[1] - 3.0),
-            ] {
-                let first = (lo / step).ceil() * step;
-                if first > hi {
-                    continue;
+        // The kit paints the whole box round a shape, and the box round a fan is mostly empty. So
+        // the two rails are cut under the ticks that cross them, and each tick is drawn by itself:
+        // a `TickRing` would paint the square round its full circle.
+        let rails = [g.track[0] + 3.0, g.track[1] - 3.0];
+        let hundred = |rpm: f32| (rpm / 100.0).clamp(0.0, (10 * (NUMERALS.len() - 1)) as f32);
+        let ticks = hundred(s.idle).ceil() as u32..=hundred(s.limit).floor() as u32;
+        let angle = |n: u32| s.angle(n as f32 * 100.0);
+        let crossing = ticks.clone().filter(|n| n % 5 == 0).map(angle);
+        let mut from = -FAN_DEG;
+        for to in crossing.chain([LIMIT_DEG]) {
+            if to - from > 0.01 {
+                let sweep = fh6_kit::deg(to - from);
+                for r in rails {
+                    p.fill(&Shape::arc(piv, r, 1.3, kit_angle(from), sweep, Cap::Butt), tick);
                 }
-                let count = ((hi - first) / step).floor() as u32 + 1;
-                let last = first + step * (count - 1) as f32;
-                let a0 = s.angle(first);
-                let a1 = s.angle(last);
-                let ring =
-                    TickRing::new(piv, outer, kit_angle(a0), fh6_kit::deg(a1 - a0), count).minor(outer - inner, w);
-                p.fill(&Shape::Ticks(ring), color);
             }
+            from = to;
+        }
+        for n in ticks {
+            let (color, width, outer) = match (n % 10, n % 5) {
+                (0, _) => (tick_major, 2.6, rails[1]),
+                (_, 0) => (tick_mid, 2.0, rails[1]),
+                _ => (tick, 1.3, rails[1] - 6.0),
+            };
+            let mark = Shape::Line {
+                a: g.at(rails[0], angle(n)),
+                b: g.at(outer, angle(n)),
+                width_a: width,
+                width_b: width,
+                cap: Cap::Butt,
+            };
+            p.fill(&mark, color);
         }
         // Coach marks at −300, −100 and +100 rpm of the shift point.
         let live = self.catchup.coach().is_some();
@@ -568,7 +568,8 @@ impl RattrapanteSector {
             rect: g.placed(frame),
             pivot: g.pivot(),
             turn,
-            root: g.hand_root(turn),
+            fade: g.hand_fade,
+            leaves: g.hand_leaves(turn),
         };
         let at = pose(g.hand_frame, self.main_deg);
         if let Some(dark) = art.hand_shadow {
@@ -619,8 +620,11 @@ impl RattrapanteSector {
         let piv = g.pivot();
         let (b0, b1) = (LANCE[0] * g.tip, LANCE[1] * g.tip);
         let at = |w: f32, r: f32| vec2(w, g.piv - r);
-        // Both start where the fade would end.
-        let root = |a: f32| g.hand_root(a)[1].clamp(g.root, g.tip - 1.0);
+        // Both start where the fade would.
+        let root = |a: f32| {
+            let start = (g.piv - g.hand_fade[0]) / a.to_radians().cos().max(0.1);
+            if g.hand_leaves(a) > 0.0 { start } else { g.root }.clamp(g.root, g.tip - 1.0)
+        };
         let r = root(self.main_deg);
         p.scoped(|p| {
             p.rotate_about(fh6_kit::deg(self.main_deg), piv);
@@ -657,24 +661,18 @@ impl RattrapanteSector {
         } else {
             cap
         };
-        let key = TextStyle::new(self.hero[0], cap)
-            .paint(pal.roles.oled_black)
+        let face = TextStyle::new(self.hero[0], cap)
+            .paint(pal.roles.ink)
             .align(Align::Center, VAlign::CapMiddle);
-        for (dx, dy) in [
-            (-1.0, 0.0),
-            (1.0, 0.0),
-            (0.0, -1.0),
-            (0.0, 1.0),
-            (-0.7, -0.7),
-            (0.7, -0.7),
-            (-0.7, 0.7),
-            (0.7, 0.7),
-        ] {
-            p.text(c + vec2(dx, dy) * GEAR_KEYLINE, gear, &key);
-        }
-        p.text(c, gear, &key.paint(pal.roles.ink));
+        let key = outlined(p, face, GEAR_KEYLINE).paint(pal.roles.oled_black);
+        p.text(c, gear, &key);
+        p.text(c, gear, &face);
+        let to = p.current_transform();
         match &art.crystal {
-            Some(set) => art::reflection(p, set, frame, light),
+            Some(set) => {
+                let tiles = Tiles::new(&to, frame, &g.sapphire(), 15);
+                art::reflection(p, set, frame, &tiles, light);
+            }
             None => {
                 // The sapphire's inner bevel as a faint keyline.
                 let hi = half - 6.2 / (r0 / 57.3);
@@ -682,7 +680,10 @@ impl RattrapanteSector {
             }
         }
         match &art.setting {
-            Some(set) => art::fixed(p, set, frame, light),
+            Some(set) => {
+                let tiles = Tiles::new(&to, frame, &g.setting(), 15);
+                art::fixed_tiled(p, set, frame, &tiles, light);
+            }
             None => sector_outline(p, g, r0, r1, half, 6.0, pal.roles.ink.intensity(0.25)),
         }
         let amber = self.shift_level();

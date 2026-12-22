@@ -2,6 +2,7 @@
 //! piecewise rpm scale. Local 4K px around the anchor, y down; dial angles in degrees clockwise
 //! from 12 o'clock about the hidden pivot `(0, piv)`.
 
+use super::tiles::Area;
 use fh6_kit::{deg, vec2, Rect, Vec2};
 
 /// The fan's left end: idle sits here (degrees from 12 o'clock).
@@ -30,9 +31,9 @@ pub struct Geom {
     pub lens: [f32; 4],
     /// Where the hands fade out at the envelope's bottom (top, bottom).
     pub hand_fade: [f32; 2],
-    /// Out to this angle (degrees) the movement's bridge covers the hands' roots, so they need no
-    /// fade (0 where there is no bridge).
-    pub bridge_deg: f32,
+    /// The movement's bridge covers the hands' roots, so they need no fade there: it comes on
+    /// between these angles (degrees), where the bridge ends. Equal where there is no bridge.
+    pub bridge_deg: [f32; 2],
     /// Hand tip radius (the main hand) and root radius.
     pub tip: f32,
     /// Hand root radius (out of the envelope at 12 o'clock).
@@ -57,6 +58,9 @@ pub struct Geom {
     pub baton_frame: Rect,
     /// The frame of the sapphire and its setting.
     pub lens_frame: Rect,
+    /// What the plate's picture shows, the parts with a picture of their own left out
+    /// (anchor-relative).
+    pub plate: &'static [Area],
 }
 
 /// The cockpit view (board v3 `VIEWS.cockpit`).
@@ -69,7 +73,7 @@ pub const COCKPIT: Geom = Geom {
     num: [770.0, 25.2],
     lens: [500.0, 740.0, 13.0, 210.0],
     hand_fade: [206.0, 240.0],
-    bridge_deg: 42.0,
+    bridge_deg: [39.5, 42.5],
     tip: 842.0,
     root: 380.0,
     mech: true,
@@ -100,6 +104,13 @@ pub const COCKPIT: Geom = Geom {
         min: Vec2 { x: -182.0, y: -752.0 },
         max: Vec2 { x: 182.0, y: -472.0 },
     },
+    plate: &[
+        fan([787.0, 881.0], 640.0),
+        // The movement's plate, its boss round the right lever's pivot, and the shift counter.
+        disc(0.0, 640.0, 551.0),
+        disc(300.0, 196.0, 56.0),
+        disc(-455.0, 170.0, 62.0),
+    ],
 };
 
 /// The hood view (board v3 `VIEWS.hood`): no mechanism, wider and lower.
@@ -112,7 +123,7 @@ pub const HOOD: Geom = Geom {
     num: [742.0, 22.0],
     lens: [516.0, 712.0, 13.0, 160.0],
     hand_fade: [150.0, 180.0],
-    bridge_deg: 0.0,
+    bridge_deg: [0.0, 0.0],
     tip: 812.0,
     root: 444.0,
     mech: false,
@@ -143,12 +154,29 @@ pub const HOOD: Geom = Geom {
         min: Vec2 { x: -176.0, y: -724.0 },
         max: Vec2 { x: 176.0, y: -488.0 },
     },
+    plate: &[fan([759.0, 847.0], 644.0), disc(-385.0, 112.0, 62.0)],
 };
+
+/// A band of the whole fan round a pivot `piv` under the anchor.
+const fn fan(r: [f32; 2], piv: f32) -> Area {
+    Area::Fan {
+        center: Vec2 { x: 0.0, y: piv },
+        r,
+        turn: [0.0, FAN_DEG + 0.4],
+    }
+}
+
+const fn disc(x: f32, y: f32, radius: f32) -> Area {
+    Area::Disc {
+        center: Vec2 { x, y },
+        radius,
+    }
+}
 
 /// The cockpit's movement. Rectangles are the sprites' frames: the wheels' are pivot-relative, the
 /// others anchor-relative.
 pub mod mech {
-    use fh6_kit::{Rect, Vec2};
+    use super::{disc, Area, Rect, Vec2, COCKPIT};
 
     const fn rect(x0: f32, y0: f32, x1: f32, y1: f32) -> Rect {
         Rect {
@@ -185,6 +213,18 @@ pub mod mech {
     pub const COLUMN_STEP_DEG: f32 = COLUMN_PERIOD_DEG / 2.0;
     /// The bridge along the bottom, over the hands' roots.
     pub const BRIDGE: Rect = rect(-396.0, 208.0, 396.0, 240.0);
+    /// Where the split-seconds wheel and its shadow show (anchor-relative): above the bridge.
+    pub const SHOWN: Rect = rect(-306.0, 128.0, 306.0, 228.0);
+    /// What of the wheel, of its shadow and of its teeth lies there (anchor-relative).
+    pub const SPLIT_DISC: [Area; 1] = [disc(0.0, COCKPIT.piv, 488.0)];
+    /// See [`SPLIT_DISC`].
+    pub const SPLIT_SHADOW: [Area; 1] = [disc(0.0, COCKPIT.piv, 488.0 + WHEEL_THROW)];
+    /// See [`SPLIT_DISC`].
+    pub const SPLIT_TEETH: [Area; 1] = [Area::Fan {
+        center: Vec2 { x: 0.0, y: COCKPIT.piv },
+        r: [471.0, 488.0],
+        turn: [0.0, 40.0],
+    }];
     /// How far a lever throws its shadow onto the split-seconds wheel (px): the key stands 38
     /// degrees up, so 1.28 px for each px of height.
     pub const LEVER_THROW: f32 = 11.0;
@@ -215,15 +255,47 @@ impl Geom {
         vec2(r * t.sin(), self.piv - r * t.cos())
     }
 
-    /// Where the root of a hand at dial angle `a` is gone, and from where it is whole (radii): under
-    /// the bridge it needs no fade, elsewhere it leaves before the envelope's bottom edge does.
+    /// How far the root of a hand at dial angle `a` fades before the envelope's bottom edge: 1 is all
+    /// the way, 0 (behind the bridge, which covers it) not at all.
     #[must_use]
-    pub fn hand_root(&self, a: f32) -> [f32; 2] {
-        if a.abs() <= self.bridge_deg {
-            return [0.0; 2];
+    pub fn hand_leaves(&self, a: f32) -> f32 {
+        let [on, all] = self.bridge_deg;
+        if all > on {
+            ((a.abs() - on) / (all - on)).clamp(0.0, 1.0)
+        } else {
+            1.0
         }
-        let c = a.to_radians().cos().max(0.1);
-        [(self.piv - self.hand_fade[1]) / c, (self.piv - self.hand_fade[0]) / c]
+    }
+
+    /// What the picture of the sapphire's setting shows: a frame 14 px wide on the sector's border.
+    #[must_use]
+    pub fn setting(&self) -> [Area; 3] {
+        const HALF: f32 = 8.5;
+        let [r0, r1, half, _] = self.lens;
+        // The sides are as wide as the arcs, so their edges stand off by an angle that shrinks
+        // outwards.
+        let side = (HALF / r0).to_degrees();
+        let band = |r: [f32; 2], from: f32| Area::Fan {
+            center: self.pivot(),
+            r,
+            turn: [from, half + side],
+        };
+        [
+            band([r0 - HALF, r0 + HALF], 0.0),
+            band([r1 - HALF, r1 + HALF], 0.0),
+            band([r0 - HALF, r1 + HALF], half - side),
+        ]
+    }
+
+    /// What the picture of the sapphire's reflections shows: the sector inside its setting.
+    #[must_use]
+    pub fn sapphire(&self) -> [Area; 1] {
+        let [r0, r1, half, _] = self.lens;
+        [Area::Fan {
+            center: self.pivot(),
+            r: [r0 + 5.0, r1 - 5.0],
+            turn: [0.0, half],
+        }]
     }
 
     /// A pivot-relative frame placed in anchor space (unrotated).
@@ -308,17 +380,29 @@ mod tests {
     }
 
     #[test]
-    fn a_hand_is_gone_before_the_envelopes_edge() {
-        assert_eq!(COCKPIT.hand_root(-20.0), [0.0; 2], "under the bridge");
-        for (g, a) in [(COCKPIT, -55.0), (COCKPIT, -43.0), (HOOD, -30.0), (HOOD, 20.0)] {
-            let [gone, solid] = g.hand_root(a);
-            assert!(solid > gone);
-            assert!((g.at(gone, a).y - g.env.max.y).abs() < 0.01, "{a}: gone at the edge");
-            assert!(
-                (g.at(solid, a).y - g.hand_fade[0]).abs() < 0.01,
-                "{a}: whole above the fade"
-            );
+    fn the_plate_starts_inside_the_batons_and_ends_outside_the_rail() {
+        for g in [COCKPIT, HOOD] {
+            let Some(Area::Fan { center, r, .. }) = g.plate.first() else {
+                panic!("the fan comes first");
+            };
+            assert_eq!(*center, g.pivot());
+            assert!(r[0] < g.baton[0] - 2.0 && r[1] > g.rail[0] + 2.0);
         }
+    }
+
+    #[test]
+    fn a_hand_is_gone_before_the_envelopes_edge() {
+        for g in [COCKPIT, HOOD] {
+            assert_eq!(g.hand_fade[1], g.env.max.y, "gone at the edge");
+        }
+        for a in [-55.0, -43.0] {
+            assert_eq!(COCKPIT.hand_leaves(a), 1.0, "{a}: beside the bridge");
+        }
+        assert_eq!(COCKPIT.hand_leaves(-20.0), 0.0, "behind the bridge");
+        assert_eq!(HOOD.hand_leaves(0.0), 1.0, "the hood has none");
+        // A hand has left all the way before its root comes out beside the bridge.
+        let clear = (mech::BRIDGE.max.x / (COCKPIT.piv - 228.0)).atan().to_degrees();
+        assert!(COCKPIT.bridge_deg[1] < clear, "{clear}");
     }
 
     #[test]
