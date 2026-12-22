@@ -48,7 +48,7 @@ The eight being built (`DriftGlass` #104, `SkylineR34Mfd` #105, `CymaticResonanc
 
 ## The order
 
-The design sign-off board set the order: `PorscheAnalog` first (TJX rejected it), then worst first by the board's findings. Since 2026-12-09 the Project Lead grants the build slots, by TJX's category order (root `AGENTS.md`, "Organisation (2026-12-09)"). One case is the GPU's own: `RetroCyber` is over rule 7's limit on `main`, and its step 1 below (lighter, with the pixels unchanged) need not wait for its design rework.
+The design sign-off board set the order: `PorscheAnalog` first (TJX rejected it), then worst first by the board's findings. Since 2026-12-09 the Project Lead grants the build slots, by TJX's category order (root `AGENTS.md` rule 18). One case is the GPU's own: `RetroCyber` is over rule 7's limit on `main`, and its step 1 below (lighter, with the pixels unchanged) need not wait for its design rework.
 
 ## Two steps, kept apart
 

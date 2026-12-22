@@ -1,6 +1,6 @@
 # SKILLS.md: skills, MCPs and Rust rendering laws
 
-This sits alongside [AGENTS.md](AGENTS.md), which holds the council, the hard rules and the commands. If the two conflict, AGENTS.md and TJX win.
+This sits alongside [AGENTS.md](AGENTS.md), which holds the hard rules and the commands. If the two conflict, AGENTS.md and TJX win.
 
 ## 1. Which skill when
 
@@ -83,7 +83,7 @@ Token flow: `data/design_tokens.json` (the source of truth) → `fh6-kit::tokens
 
 Where files go (TJX, 2026-12-01 and 2026-12-21): renders, masters, references, board exports and ComfyUI or Blender outputs go on the external drive `D:\FH6\` (`dashes\<snake_name>\{research,references,boards,masters,renders,review,archive}`, the OSD's in `osd\`, or `shared\`), as [docs/storage.md](docs/storage.md) lays out. `D:` is the masters' home and the Google Drive folder their fallback when the disk is absent. Cargo targets go on `C:\fh6-targets\` since 2026-12-09 (TJX: "do it on c for speed"; `D:\fh6-targets` is a junction to it), worktrees stay on `C:`, and `E:` takes no dash work.
 
-Who to ask for what (2026-12-09; session ids are in [AGENTS.md](AGENTS.md), "Organisation (2026-12-09)"). Send a tool problem straight to its owner, never to the Project Lead or TJX:
+Who to ask for what (2026-12-09; session ids are in [program/orchestrators/README.md](program/orchestrators/README.md)). Send a tool problem straight to its owner, never to the Project Lead or TJX:
 
 | Problem | Ask |
 |---|---|

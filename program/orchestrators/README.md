@@ -10,7 +10,7 @@ How the program runs since 2026-12-01: the pinned Project manager chat, its thre
 > - Tracker auto-update: replaced by Lead · Tracking.
 > - Board building workflow, thread validation, PC usage and WinMgmt restart: finished.
 >
-> The chart and the tables below show the roster of 2026-12-08. Since 2026-12-09 the Project Lead and its staff do the work of the Project manager and the `pm-` assistants (root `AGENTS.md`, "Organisation (2026-12-09)"). Who to ask now, with session ids: section 11 of [the rules every dash shares](../../crates/fh6-clusters/src/clusters/AGENTS.md).
+> The chart and the tables below show the roster of 2026-12-08. Since 2026-12-09 the Project Lead and its staff do the work of the Project manager and the `pm-` assistants ("Chat ids" below). Who to ask now, with session ids: section 11 of [the rules every dash shares](../../crates/fh6-clusters/src/clusters/AGENTS.md).
 
 ## TJX's words
 
@@ -18,6 +18,22 @@ How the program runs since 2026-12-01: the pinned Project manager chat, its thre
 - Design sign-off board chat, 2026-12-01: "i want the master project manager orchestrator pinned only. any new penpot orchestrators replace the old so can be archived. The research and dev for a faster pipeline and in rust should be going".
 - Cloud chat "Project pruning and orchestrator setup", 2026-12-01: "the cluster catagorey will now have its own orchestrator. that will have its own orchestrator for queing"; "Cluster chats should now me moved into there sub section catagogoreys also. github should be updated"; "everyone needs rework and everyone needs to be lighter on the gpu with no quality loss" (`REWORK.md`).
 - Project manager chat, 2026-12-08: "okay so as project manager we are no longer using runpod. we will do all modelling through comfyu ui and blender the same process as before on my local gpu as my funds ran out".
+
+## Chat ids: the Project Lead, its staff and the Tools chats
+
+Since 2026-12-09. The details are Update 14 in `D:\FH6\orchestrators\BRIEFING.md`.
+
+- **The Project Lead** (`local_1a189479-5b76-4e10-9a4a-914b7869ff52`, pinned) runs the programme and replaces the Project manager. Message it only with `MERGED <Name> · <sha>`, a finished master or board (with its path), or a blocker you cannot clear, in one line each.
+- **Its staff** (sidebar section `Lead · Staff`):
+  - Lead · TJX desk (`local_83e4f933-0f62-41ca-b1b5-ca6543a20344`): TJX's one inbox; it routes TJX's requests to owners and chases them.
+  - Lead · Design, the reviewers (`local_f45e33f9-14da-420c-a00f-2cff2fd3017a`): the visual bar, delegated design calls and the rev-limiter rule.
+  - Lead · Tracking (`local_64e3ce70-7fe4-4a71-ad66-6cc6068e6227`): the 2-hourly ship board.
+  - Lead · Efficiency & models (`local_f13c08aa-5db3-43c9-96ff-edcad616d1cf`): usage, models and effort, the 3070 lane, RAM and disk. It replaces pm-models and pm-queue; the Disk space chat reports to it.
+- **The Tools chats** (send tool problems straight to the owner, never to the lead or TJX):
+  - Tools · ComfyUI (`local_dd5fc23a-89b3-44cb-a174-4a80f6b91461`): 127.0.0.1:8188, models, nodes, VRAM, stuck jobs.
+  - Tools · Blender (`local_a50511dd-b6d1-4c28-a7e8-9c3bd105d30e`): Blender 5.3, the hero library, the MCP bridge (127.0.0.1:9876), stuck jobs.
+  - Tools · Penpot (`local_845d9ca2-5cd1-4c87-8a63-7f5c71d49267`): the writers, seats and the MCP version.
+  - Tools · Asset check (`local_e82be6bc-7686-4b01-b637-ca924d5f6c2f`): the asset gate below.
 
 ## The chart
 
