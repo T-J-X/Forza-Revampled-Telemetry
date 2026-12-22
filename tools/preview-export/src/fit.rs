@@ -12,7 +12,7 @@
 //! It also renders the kit scrim alone at 0/50/100% over black into `Scrim/OemScrim_<pct>pct.png`
 //! (replacing the v1 tiny-skia scrim renders).
 use super::states::STATES;
-use super::{Result, DT, H, W};
+use super::{Result, DT, H, MAX_GLYPH_PASSES, W};
 use fh6_clusters::registry;
 use fh6_core::{AppConfig, ClusterTheme, FitView, ScrimFit};
 use fh6_gpu::GpuContext;
@@ -116,8 +116,8 @@ impl Ctx<'_> {
             }
         }
         let mut img = None;
-        // Twice: glyphs queued on the first frame appear on the second.
-        for _ in 0..2 {
+        // Glyphs queued on one frame appear on the next: repeat until every glyph is in the atlas.
+        for _ in 0..MAX_GLYPH_PASSES {
             {
                 let mut p = self.kit.begin_frame(&layout);
                 scrim::draw_scrim(&mut p, &fit);
@@ -139,6 +139,9 @@ impl Ctx<'_> {
             self.target.copy_out(&mut encoder);
             self.gpu.queue.submit(Some(encoder.finish()));
             img = Some(self.target.read(&self.gpu.device)?);
+            if self.kit.scene().missing_glyph_count() == 0 {
+                break;
+            }
         }
         if self.gpu.has_failed() {
             return Err("wgpu reported an error in the fit render".into());
