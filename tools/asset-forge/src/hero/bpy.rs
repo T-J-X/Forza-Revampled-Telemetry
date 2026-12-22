@@ -13,7 +13,7 @@
 /// option's code is an `if` that names its key in quotes, or a function called `<key>_...`: that
 /// code stays out of the fingerprint of every scene that does not use the option
 /// ([`script_for`]). (`eye` comes with BugattiTourbillon.)
-const OPTIONS: &[&str] = &["across", "eye"];
+const OPTIONS: &[&str] = &["across", "eye", "floats"];
 
 /// The part of [`HERO`] that the scene `params` can run: the text without the options it does
 /// not use. A render's fingerprint covers this, so a new option renders no finished plate again,
@@ -276,9 +276,10 @@ def mat_carbon(d):
         lk(nt, vec3(nt, M(nt, 'MULTIPLY', lit, base[0]), M(nt, 'MULTIPLY', lit, base[1]), M(nt, 'MULTIPLY', lit, base[2])), bs.inputs['Base Color'])
         r0 = d.get('rough', 0.3)
         lk(nt, M(nt, 'SUBTRACT', r0 * 1.4, M(nt, 'MULTIPLY', along, r0 * 0.5)), bs.inputs['Roughness'])
-    # A softer bump with tapered floats: where a float's side meets a cross tow the height steps,
-    # and at full strength those steps catch the key as bright T-shaped edges.
-    bump(nt, bs, h, 0.3 if d.get('floats') else 0.6, t * 0.15)
+    bump(nt, bs, h, 0.6, t * 0.15)
+    if d.get('floats'):
+        # The softer normal replaces the standard link where tapered tows cross.
+        bump(nt, bs, h, 0.3, t * 0.15)
     setin(bs, 'Anisotropic', d.get('aniso', 0.8))
     lk(nt, vec3(nt, o, M(nt, 'SUBTRACT', 1.0, o), 0.0), bs.inputs['Tangent'])
     setin(bs, 'Coat Weight', 1.0)
@@ -732,6 +733,9 @@ mod tests {
                      def make(d):\n    m = metal(d)\n    return m\n";
         assert_eq!(without(with, &["across", "eye"]), plain);
         assert_eq!(without(with, &[]), with);
+        let tapered = "bump(nt, bs, h, 0.3, t * 0.15)";
+        assert!(!script_for(r#"{"material":"carbon"}"#).contains(tapered));
+        assert!(script_for(r#"{"floats":true}"#).contains(tapered));
         let turned = "setin(bs, 'Anisotropic Rotation', 0.25)";
         assert!(script_for(r#"{"across":true}"#).contains(turned));
         assert!(!script_for(r#"{"finish":"spun"}"#).contains(turned));

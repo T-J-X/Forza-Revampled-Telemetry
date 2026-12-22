@@ -123,3 +123,17 @@ fn the_cockpit_envelope_scales_the_band_down_and_the_hood_draws_it_one_to_one() 
     assert!((k - 1440.0 / 1760.0).abs() < 1e-5);
     assert!(off.x.abs() < 1e-3 && off.y.abs() < 1e-3);
 }
+
+#[test]
+fn a_limiter_dip_holds_the_look_but_only_the_strobe_goes_dark() {
+    let mut s = signals(8100.0, 8439.0, 8700.0);
+    s.limiter_held = true;
+    s.limiter_peak_rpm = 8680.0;
+    assert_eq!(phase_of(&s, false), Phase::LimOff);
+    assert_eq!(phase_of(&s, true), Phase::LimOn);
+    assert!(!s.limiter_light_on(LimiterStyle::Strobe));
+    assert!(s.limiter_light_on(LimiterStyle::Breath));
+    assert!(s.limiter_light_on(LimiterStyle::Steady));
+    s.limiter_held = false;
+    assert_eq!(phase_of(&s, false), Phase::Below);
+}

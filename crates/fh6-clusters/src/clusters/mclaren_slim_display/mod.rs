@@ -34,7 +34,7 @@ use crate::common::VirtualLight;
 use core::fmt::Write as _;
 use core::sync::atomic::{AtomicBool, Ordering};
 use fh6_core::config::PowerUnit;
-use fh6_core::{AppConfig, SpeedUnit};
+use fh6_core::{AppConfig, LimiterStyle, SpeedUnit};
 use fh6_kit::cluster::{Gear, Setup, Signals};
 use fh6_kit::{
     deg, vec2, Affine, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gradient, Layout, Painter, Rect,
@@ -206,7 +206,7 @@ pub struct MclarenSlimDisplay {
     light: VirtualLight,
     speed: TabularSpeed,
     strobe: StrobeClock,
-    calm: bool,
+    limiter_style: LimiterStyle,
     t: f32,
     folder: Folder,
     /// Metres driven since this view was entered, while racing.
@@ -245,7 +245,7 @@ impl MclarenSlimDisplay {
             light: VirtualLight::new(setup.tokens),
             speed: TabularSpeed::new(),
             strobe: StrobeClock::default(),
-            calm: false,
+            limiter_style: LimiterStyle::default(),
             t: 0.0,
             folder: Folder::new(),
             trip_m: 0.0,
@@ -267,7 +267,11 @@ impl MclarenSlimDisplay {
     }
 
     fn phase(&self) -> Phase {
-        phase_of(&self.sig, Strobe::LIMITER.lit(&self.strobe))
+        phase_of(&self.sig, self.lamp_level() > 0.0)
+    }
+
+    fn lamp_level(&self) -> f32 {
+        Strobe::LIMITER.limiter_light(&self.strobe, self.strobe.t(), self.limiter_style)
     }
 
     /// The scale's top (rpm): the limiter rounded up to a whole thousand, 9,000 when unknown.
@@ -278,7 +282,7 @@ impl MclarenSlimDisplay {
 
 /// The strip's phase: the limiter (`lit` is the strobe's on phase) wins, then the shift.
 fn phase_of(s: &Signals, lit: bool) -> Phase {
-    if s.on_limiter {
+    if s.on_limiter || s.limiter_held {
         if lit {
             Phase::LimOn
         } else {
@@ -355,11 +359,11 @@ impl Cluster for MclarenSlimDisplay {
         };
         let sig = *input.signals;
         self.sig = sig;
-        self.calm = input.reduced_flash;
+        self.limiter_style = input.limiter_style;
         self.t = input.t;
         self.folder
             .update(sig.race_on, Mode::from_config(input.config), &WELCOMED, dt);
-        self.strobe.update(sig.on_limiter, dt);
+        self.strobe.update(sig.limiter_light_on(self.limiter_style), dt);
         self.speed.update(sig.speed);
         self.light.update(sig.g_lat, dt);
 
@@ -402,7 +406,7 @@ impl Cluster for MclarenSlimDisplay {
     }
 
     fn animating(&self) -> bool {
-        self.folder.fold.moving() || self.strobe.running()
+        self.folder.fold.moving() || (self.strobe.running() && self.limiter_style != LimiterStyle::Steady)
     }
 }
 
@@ -495,6 +499,7 @@ impl MclarenSlimDisplay {
         self.sprites.draw_strip(p, w);
         let s = &self.sig;
         let rpm = finite(s.rpm).max(0.0);
+        let light_rpm = finite(s.light_rpm()).max(0.0);
         let shift = if s.shift_rpm > 0.0 {
             s.shift_rpm
         } else {
@@ -512,11 +517,11 @@ impl MclarenSlimDisplay {
         );
         p.fill(&Shape::rect(Rect::from_xywh(xs, y, xl - xs, TRACK_H)), rgb(SECTOR_DIM));
         // Fill: white, then amber from stage 2, orange from stage 3; never into the sector.
-        if rpm > 50.0 {
-            let end = self.x_of(rpm.min(shift));
-            let ink = if rpm >= STAGES[2] * shift {
+        if light_rpm > 50.0 {
+            let end = self.x_of(light_rpm.min(shift));
+            let ink = if light_rpm >= STAGES[2] * shift {
                 STAGE3
-            } else if rpm >= STAGES[1] * shift {
+            } else if light_rpm >= STAGES[1] * shift {
                 CAUTION
             } else {
                 FILL_WHITE
@@ -529,7 +534,7 @@ impl MclarenSlimDisplay {
         // Stage marks, lit as each stage is reached.
         for (st, ink) in STAGES.iter().zip([0xE8ECF4, CAUTION, STAGE3]) {
             let x = self.x_of(st * shift);
-            let lit = rpm >= st * shift;
+            let lit = light_rpm >= st * shift;
             let r = Rect::from_xywh(x - 2.0, y - 9.0, 4.0, SECTOR_H);
             if lit {
                 key_fill(p, &Shape::round_rect(r, 1.0), rgb(ink));
@@ -543,9 +548,9 @@ impl MclarenSlimDisplay {
         match self.phase() {
             Phase::Below => {}
             Phase::Shift => key_fill(p, &sector, rgb(SHIFT_INK)),
-            // Reduced flash: the tokens' 2 Hz breath between the off and on colours.
-            Phase::LimOn | Phase::LimOff if self.calm => {
-                let b = Strobe::breath(self.strobe.t());
+            // The kit selects the steady, breathing or strobing light.
+            Phase::LimOn if self.limiter_style == LimiterStyle::Breath => {
+                let b = self.lamp_level();
                 key_fill(p, &sector, rgb(LIM_OFF).lerp(rgb(LIM_ON), b));
             }
             Phase::LimOn => key_fill(p, &sector, rgb(LIM_ON)),
@@ -705,8 +710,9 @@ impl MclarenSlimDisplay {
             rgb(RED).with_alpha(0.35),
         );
         let rpm = finite(s.rpm).max(0.0);
-        if rpm > 50.0 {
-            let live = self.ring_angle(rpm) - start;
+        let light_rpm = finite(s.light_rpm()).max(0.0);
+        if light_rpm > 50.0 {
+            let live = self.ring_angle(light_rpm) - start;
             let turn = SWEEP_DEG / 360.0;
             let grad = Gradient::conic(RING_C, start)
                 .stop(0.0, rgb(RED))
