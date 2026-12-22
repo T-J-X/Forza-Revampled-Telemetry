@@ -2,14 +2,16 @@
 //!
 //! A hand turns under a light that stands still, so its sprite needs the light from several sides:
 //! seen from the hand, the light is at (the light's azimuth - the hand's angle), and the kit mixes the
-//! two sprites on either side of that. The two flanks of a blade meet in a crisp ridge, so one is
-//! bright while the other is dark and they swap as the hand passes the light. A flat blade mirrors
-//! one spot of the room and reads as paper.
+//! two sprites on either side of that. The two flanks of a blade are flat planes that meet in a crisp
+//! ridge, and the studio is brighter on the key's side, so one flank is bright while the other is dark
+//! and they swap as the hand passes the light. A flat blade mirrors one spot of the room and reads as
+//! paper.
+use super::edge::{sweep, EdgeSpec};
 use super::frame::Frame;
-use super::geom::{cast, round_over, Outline, Profile};
+use super::geom::{cast, round_over, Mesh, Outline, Profile};
 use super::mat::{self, Mat};
 use super::part::Part;
-use super::rig::Rig;
+use super::rig::{Rig, SWING};
 use super::{Passes, Scene};
 use crate::error::{tool_err, Result};
 use crate::img::{self, Img};
@@ -19,8 +21,10 @@ use std::path::{Path, PathBuf};
 
 /// Empty px round a hand's sprite.
 const MARGIN: f32 = 2.0;
-/// The lowest point of a hand's blade over its base (px): what the wall round it shows.
+/// Height of the flanks' foot over the hand's base (px).
 const THICK: f32 = 1.4;
+/// How much of the surround is left on the side away from the key.
+const FAR_SIDE: f32 = 0.15;
 
 /// A hand, pointing up, its pivot at the origin (local px).
 #[derive(Debug, Clone, PartialEq)]
@@ -38,7 +42,8 @@ pub struct HandSpec {
     pub point: f32,
     /// Radius of the cap over the pivot (0 for none).
     pub hub: f32,
-    /// How far the ridge along the middle stands over the edges.
+    /// How far the ridge along the middle stands over the edges where the blade is widest. It falls
+    /// with the blade's width, so the flanks keep one angle.
     pub ridge: f32,
     /// An opening along the middle: where it starts, where it ends, its width.
     pub slot: Option<[f32; 3]>,
@@ -108,9 +113,67 @@ impl HandSpec {
         a[0] + (b[0] - a[0]) * t
     }
 
-    /// Height of the flanks at `(x, y)`.
-    fn flank(&self, x: f32, y: f32) -> f32 {
-        THICK + self.ridge * (1.0 - x.abs() / self.half(y)).max(0.0)
+    /// Height of the flanks at `(x, y)`; `core` is the line where they begin.
+    fn flank(&self, core: &Outline, x: f32, y: f32) -> f32 {
+        THICK + self.ridge / (0.5 * self.width) * (reach(core, y) - x.abs()).max(0.0)
+    }
+
+    /// One flank (`side` 1 right, -1 left): the strip from the ridge, or from the slot, out to the
+    /// rolled edge, with the walls of the slot and of both ends. Slots: metal, painted tip, walls. A
+    /// body of its own per flank keeps the ridge crisp.
+    fn flank_mesh(&self, core: &Outline, slot: Option<&Outline>, side: f32) -> Mesh {
+        let (_, top, _, bottom) = core.bounds();
+        let mut ys: Vec<f32> = core.points.iter().map(|p| p[1]).collect();
+        ys.extend(slot.iter().flat_map(|o| o.points.iter().map(|p| p[1])));
+        ys.extend(self.tip_colour.map(|(from, _)| -from));
+        ys.retain(|y| (top..=bottom).contains(y));
+        ys.sort_by(f32::total_cmp);
+        ys.dedup_by(|b, a| *b - *a < 1e-3);
+        let mut m = Mesh {
+            smooth: true,
+            ..Mesh::default()
+        };
+        // Per row: where the strip starts and ends, and the same two points for the walls.
+        let rows: Vec<(f32, f32, f32)> = ys
+            .iter()
+            .map(|&y| (y, slot.map_or(0.0, |o| reach(o, y)).min(reach(core, y)), reach(core, y)))
+            .collect();
+        for &(y, a, b) in &rows {
+            m.verts.push([side * a, y, self.flank(core, a, y)]);
+            m.verts.push([side * b, y, THICK]);
+        }
+        let mut quad = |v: [[f32; 3]; 4]| {
+            let first = m.verts.len() as u32;
+            m.verts.extend(v);
+            m.faces.push((first..first + 4).collect());
+            m.mats.push(2);
+        };
+        for w in rows.windows(2) {
+            let ((y0, a0, _), (y1, a1, _)) = (w[0], w[1]);
+            if a0.max(a1) > 0.0 {
+                quad([
+                    [side * a0, y0, self.flank(core, a0, y0)],
+                    [side * a1, y1, self.flank(core, a1, y1)],
+                    [side * a1, y1, 0.0],
+                    [side * a0, y0, 0.0],
+                ]);
+            }
+        }
+        for &(y, a, b) in rows.first().iter().chain(&rows.last()) {
+            quad([
+                [side * a, *y, self.flank(core, *a, *y)],
+                [side * b, *y, THICK],
+                [side * b, *y, 0.0],
+                [side * a, *y, 0.0],
+            ]);
+        }
+        let from = self.tip_colour.map_or(f32::MAX, |(from, _)| from);
+        for (k, w) in rows.windows(2).enumerate() {
+            let k = 2 * k as u32;
+            m.faces.push(vec![k, k + 1, k + 3, k + 2]);
+            m.mats.push(u8::from(-0.5 * (w[0].0 + w[1].0) > from));
+        }
+        m
     }
 
     /// The hand's parts, its base `z` px over the dial.
@@ -129,39 +192,33 @@ impl HandSpec {
             }
         }
         let step = (self.width / 24.0).clamp(0.2, 0.8);
-        let roll = (self.width * 0.08).min(0.6);
-        let field = |x: f32, y: f32| {
-            let d = o.inner(x, y);
-            slot.as_ref().map_or(d, |s| d.min(-s.inner(x, y)))
+        // The outer edge is rolled for a hairline of light; the flanks begin inside it.
+        let roll = EdgeSpec::rolled((self.width * 0.06).clamp(0.2, 0.6));
+        let mut rim = Mesh {
+            smooth: true,
+            ..Mesh::default()
         };
-        let paint = self.tip_colour;
-        let (_, top, right, bottom) = o.bounds();
-        let mut parts = Vec::new();
-        // One body for each flank, so that the ridge between them stays crisp.
-        for (side, s) in [("right", 1.0_f32), ("left", -1.0)] {
-            let bounds = if s > 0.0 {
-                [-step, top - step, right + step, bottom + step]
-            } else {
-                [-(right / step).ceil() * step - step, top - step, step, bottom + step]
-            };
-            let m = cast(
-                bounds,
-                step,
-                Some((0.0, 2)),
-                |x, y| field(x, y).min(s * x),
-                |x, y, _| self.flank(x, y) - roll + round_over(field(x, y).max(0.0), roll),
-                |_, y, _| u8::from(paint.is_some_and(|(from, _)| -y > from)),
-            );
-            let tip = paint.map_or_else(
-                || self.metal.clone(),
-                |(_, c)| mat::enamel(c).named(&format!("{name}_tip_paint")),
-            );
+        let Some(core) = sweep(&mut rim, &o, false, &roll, THICK, 0.0) else {
+            return fault("it is too narrow for its rolled edge");
+        };
+        let mut parts = vec![Part::mesh(
+            &format!("{name}_rim"),
+            [0.0, 0.0],
+            z,
+            rim,
+            vec![self.metal.clone(); 5],
+        )];
+        let paint = self.tip_colour.map_or_else(
+            || self.metal.clone(),
+            |(_, c)| mat::enamel(c).named(&format!("{name}_tip_paint")),
+        );
+        for (side, s) in [("right", 1.0), ("left", -1.0)] {
             parts.push(Part::mesh(
                 &format!("{name}_{side}"),
                 [0.0, 0.0],
                 z,
-                m,
-                vec![self.metal.clone(), tip, self.metal.clone()],
+                self.flank_mesh(&core, slot.as_ref(), s),
+                vec![self.metal.clone(), paint.clone(), self.metal.clone()],
             ));
         }
         if let (Some(s), Some(fill), Some([_, _, w])) = (&slot, &self.inlay, self.slot) {
@@ -171,7 +228,7 @@ impl HandSpec {
                 step,
                 Some((0.0, 0)),
                 |x, y| s.inner(x, y) - 0.12,
-                |_, y, d| self.flank(0.5 * w, y) - 0.7 + 0.5 * round_over(d, 0.8),
+                |_, y, d| self.flank(&core, 0.5 * w, y) - 0.7 + 0.5 * round_over(d, 0.8),
                 |_, _, _| 0,
             );
             parts.push(Part::mesh(
@@ -243,8 +300,7 @@ impl HandSpec {
         let (up, down) = (self.tip.ceil() + MARGIN, self.tail.max(self.hub).ceil() + MARGIN);
         let mut s = Scene::new(name, Frame::rect(-half, -up, 2.0 * half, up + down).scaled(2.0));
         let span = up + down;
-        s.rig = Rig::hero(span, first).surround(span).at(0.0, 0.5 * (down - up), 0.0);
-        s.rig.exposure = -3.0;
+        s.rig = studio(span, first).at(0.0, 0.5 * (down - up), 0.0);
         s.swing = rest.to_vec();
         s.passes = Passes {
             swing: !rest.is_empty(),
@@ -255,13 +311,40 @@ impl HandSpec {
     }
 }
 
+/// Half the outline's width at `y`.
+fn reach(o: &Outline, y: f32) -> f32 {
+    let n = o.points.len();
+    (0..n)
+        .map(|i| (o.points[i], o.points[(i + 1) % n]))
+        .filter(|(a, b)| (a[1] - y) * (b[1] - y) <= 0.0)
+        .map(|(a, b)| {
+            let t = if a[1] == b[1] { 1.0 } else { (y - a[1]) / (b[1] - a[1]) };
+            (a[0] + (b[0] - a[0]) * t).max(a[0].min(b[0]))
+        })
+        .fold(0.0, f32::max)
+}
+
+/// The hands' studio: the hero rig with its key at `key`, and a surround that is bright on the key's
+/// side only. Lit evenly from all four sides both flanks would shine alike.
+#[must_use]
+pub fn studio(span: f32, key: f32) -> Rig {
+    let mut r = Rig::hero(span, SWING[0]).surround(span);
+    for l in &mut r.lights {
+        if ["cyc_e", "cyc_s"].contains(&l.name) {
+            l.power *= FAR_SIDE;
+        }
+        l.az += key - SWING[0];
+    }
+    r.hdri_rot += key - SWING[0];
+    r.exposure = -3.0;
+    r
+}
+
 /// `n` light azimuths all round, starting at the rest key.
 #[must_use]
 pub fn all_round(n: usize) -> Vec<f32> {
     let n = n.max(1);
-    (0..n)
-        .map(|k| super::rig::SWING[0] + 360.0 * k as f32 / n as f32)
-        .collect()
+    (0..n).map(|k| SWING[0] + 360.0 * k as f32 / n as f32).collect()
 }
 
 /// Where a hand set landed.
@@ -295,7 +378,6 @@ pub fn hand_set(paths: &Paths, out: &Path, name: &str, spec: &HandSpec, azimuths
 
 #[cfg(test)]
 mod tests {
-    use super::super::geom::Mesh;
     use super::super::part::Shape;
     use super::*;
 
@@ -332,22 +414,32 @@ mod tests {
     fn the_two_flanks_meet_in_a_crisp_ridge_that_leans_both_ways() {
         let h = HandSpec::new(180.0, 9.0, mat::machined_alu());
         let parts = h.parts("needle", 2.0).unwrap();
-        let (right, left) = (mesh(&parts[0]), mesh(&parts[1]));
+        let (right, left) = (mesh(&parts[1]), mesh(&parts[2]));
         for (m, s) in [(right, 1.0), (left, -1.0)] {
             assert!(m.verts.iter().all(|v| v[0] * s >= -1e-4), "a flank stays on its side");
             assert!(m.faces.iter().flatten().all(|&i| (i as usize) < m.verts.len()));
-            let ridge: Vec<f32> = m
+            // The ridge falls with the width, so the flank keeps its angle all the way.
+            let slope = h.ridge / (0.5 * h.width);
+            let ridge: Vec<[f32; 3]> = m
                 .verts
                 .iter()
-                .filter(|v| v[0].abs() < 1e-4 && v[1] < -2.0 && v[1] > -170.0 && v[2] > 0.0)
-                .map(|v| v[2])
+                .filter(|v| v[0].abs() < 1e-4 && v[1] < -2.0 && v[1] > -176.0 && v[2] > 0.0)
+                .copied()
                 .collect();
-            assert!(ridge.len() > 100);
-            assert!(ridge.iter().all(|z| (z - THICK - h.ridge).abs() < 1e-3), "{ridge:?}");
+            assert!(ridge.len() >= 2 && ridge.iter().any(|v| v[1] < -160.0), "{ridge:?}");
+            for v in &ridge {
+                let want = THICK + slope * (h.half(v[1]) - 0.54);
+                assert!((v[2] - want).abs() < 0.02, "{v:?}, not {want}");
+            }
         }
-        // Half way out, half the height is gone.
-        let mid = 0.5 * h.half(-60.0);
-        assert!((h.flank(mid, -60.0) - THICK - 0.5 * h.ridge).abs() < 1e-3);
+        // The key's side is the bright one.
+        let rig = studio(200.0, 20.0);
+        let power = |az: f32| {
+            let near = |l: &&super::super::rig::Light| (l.az - az).abs() < 1e-3 && l.name.starts_with("cyc");
+            rig.lights.iter().find(near).map(|l| l.power)
+        };
+        assert_eq!(rig.lights[0].az, 20.0);
+        assert!(power(65.0) > power(155.0) && power(65.0).is_some());
         assert!(right.faces.len() + left.faces.len() < 40_000);
     }
 
@@ -368,15 +460,15 @@ mod tests {
             })
         };
         let filled = h.parts("hour", 2.0).unwrap();
-        assert_eq!(filled.len(), 4, "two flanks, the inlay and the cap");
-        assert!(covers(&filled[2], 0.3, -120.0) && !covers(&filled[0], 0.3, -120.0));
-        assert!(covers(&filled[0], 0.3, -170.0), "metal past the slot");
+        assert_eq!(filled.len(), 5, "the rim, two flanks, the inlay and the cap");
+        assert!(covers(&filled[3], 0.3, -120.0) && !covers(&filled[1], 0.3, -120.0));
+        assert!(covers(&filled[1], 0.3, -170.0), "metal past the slot");
         h.inlay = None;
-        assert_eq!(h.parts("hour", 2.0).unwrap().len(), 3);
+        assert_eq!(h.parts("hour", 2.0).unwrap().len(), 4);
         h.slot = Some([90.0, 190.0, 4.0]);
         assert!(h.parts("hour", 2.0).is_err(), "no metal left beside it at the tip");
         // The painted tip starts where it says.
-        let m = mesh(&filled[0]);
+        let m = mesh(&filled[1]);
         for (f, slot) in m.faces.iter().zip(&m.mats) {
             let y = f.iter().map(|&i| m.verts[i as usize][1]).fold(f32::MIN, f32::max);
             assert!(*slot != 1 || y < -179.0, "paint at {y}");

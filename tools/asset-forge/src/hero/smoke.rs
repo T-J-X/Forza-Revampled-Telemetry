@@ -62,8 +62,9 @@ pub fn run(paths: &Paths, cpu_ok: bool) -> Result<()> {
 /// The proof renders (`asset-forge hero-proof <name> <out_dir>`), 256 samples, the hero rig: five
 /// cookbook materials, each on the part it is made for, 4096 × 4096, rest key; and the machined edge,
 /// 512 px of a dash at 4x under all three light keys ([`SWUNG`]); and the lens set, unlit under the
-/// three keys and as a light pass ([`LENSES`]).
-pub const PROOFS: [&str; 7] = [
+/// three keys and as a light pass ([`LENSES`]); and three hands with the light from three sides
+/// ([`HANDS`]).
+pub const PROOFS: [&str; 8] = [
     "polished_bezel",
     "sunray_dial",
     "knurled_crown",
@@ -71,6 +72,7 @@ pub const PROOFS: [&str; 7] = [
     "led_cap",
     SWUNG,
     LENSES,
+    HANDS,
 ];
 
 /// The proof that is also rendered at both swing keys: an edge has to be judged as the light moves.
@@ -78,6 +80,9 @@ const SWUNG: &str = "machined_edge";
 
 /// The proof with a light pass: one lamp group for each kind of glass.
 const LENSES: &str = "lens_set";
+
+/// The proof whose light goes round: a hand's flanks have to swap.
+const HANDS: &str = "hand_set";
 
 /// Local px across the proof frame; the output is 4096 px, so 4 output px per local px.
 const PROOF_SPAN: f32 = 1024.0;
@@ -224,6 +229,7 @@ fn proof_scene(name: &str) -> Option<(super::Scene, &'static str)> {
         }
         SWUNG => (machined_edge().ok()?, "Part::machined with a traced opening (EdgeSpec::opening 10 px), a rolled border and a 4 px crown in satin aluminium [0.84, 0.88, 0.95] at 0.30 (ledge brushed at 0.34, walls matte black); Part::rim r 74-98 with a polished lip at 0.15 round a dark dial; a 5 px screen frame with EdgeSpec::lip at 0.20; Rig::hero with Rig::surround at -3 stops"),
         LENSES => (lens_proof(false).ok()?, "LensSpec::new in one Plate, a row each of smoked (r 20, 84x22 bar, hexagon 24), clear over a reflector (r 24, 76x28 pill, hexagon 24) and stone lenses (ruby r 16, sapphire drop, emerald r 9), domes 0.3 of the half width, seats 0.4 of it (10 px at most), in satin aluminium at 0.30; Rig::hero with Rig::surround at -4.5 stops; light/ is the light pass, a channel per row"),
+        HANDS => (hand_proof().ok()?, "HandSpec three times on a dark spun dial: a needle 180 px long and 9 wide with a painted tip, an open baton 200 px long and 14 wide with a lume inlay, and a dauphine 170 px long and 18 wide in polished steel; hand::studio at -3 stops, the light at -135, -45 and 45 deg (beauty_0 to beauty_2)"),
         _ => return None,
     };
     Some((s, recipe))
@@ -371,6 +377,54 @@ fn lens_proof(lit: bool) -> Result<super::Scene> {
     Ok(s)
 }
 
+/// Three hands side by side on a dark dial, at their real size (272 px of it).
+fn hand_proof() -> Result<super::Scene> {
+    use super::frame::Frame;
+    use super::geom::Outline;
+    use super::hand::{studio, HandSpec};
+    use super::mat::{self, metal};
+    use super::part::Part;
+    use super::rig::SWING;
+    let satin = mat::machined_alu().rough(0.2).named("hand_satin");
+    let steel = mat::polished(metal::STEEL).rough(0.12).named("hand_steel");
+    let dark = mat::spun([0.05, 0.05, 0.055]).rough(0.3).named("hand_cap");
+    let needle = HandSpec {
+        tip_colour: Some((150.0, [0.62, 0.02, 0.01])),
+        cap: dark.clone(),
+        ..HandSpec::new(180.0, 9.0, satin.clone())
+    };
+    let baton = HandSpec {
+        from: 60.0,
+        slot: Some([90.0, 150.0, 4.0]),
+        inlay: Some(mat::lume([0.9, 0.88, 0.78], 0.0)),
+        cap: dark,
+        ..HandSpec::new(200.0, 14.0, satin)
+    };
+    let dauphine = HandSpec::new(170.0, 18.0, steel);
+    let frame = Frame::rect(-136.0, -220.0, 272.0, 272.0);
+    let mut s = super::Scene::new(HANDS, frame.scaled(4.0));
+    s.rig = studio(272.0, SWING[0]).at(0.0, -84.0, 0.0);
+    s.swing = vec![SWING[0] + 90.0, SWING[0] + 180.0];
+    s.add(Part::extrude(
+        "dial",
+        Outline::rrect(0.0, -84.0, 268.0, 268.0, 12.0, 8),
+        -2.0,
+        2.0,
+        0.0,
+        mat::matte([0.02, 0.02, 0.022]),
+    ));
+    for (k, (name, h)) in [("needle", needle), ("baton", baton), ("dauphine", dauphine)]
+        .iter()
+        .enumerate()
+    {
+        for mut p in h.parts(name, 5.0)? {
+            p.at[0] += (k as f32 - 1.0) * 84.0;
+            s.add(p);
+        }
+    }
+    Ok(s)
+}
+
 /// Renders proof `name` into `<out_dir>/<name>/`, copies the plate to `<out_dir>/<name>.png`
 /// and writes `<out_dir>/<name>.txt` with recipe, seed, device, time and plate stats.
 pub fn proof(paths: &Paths, name: &str, out_dir: &std::path::Path) -> Result<()> {
@@ -382,7 +436,7 @@ pub fn proof(paths: &Paths, name: &str, out_dir: &std::path::Path) -> Result<()>
     })?;
     s.samples = 256;
     s.passes = Passes {
-        swing: [SWUNG, LENSES].contains(&name),
+        swing: [SWUNG, LENSES, HANDS].contains(&name),
         ..Passes::BEAUTY
     };
     if !s.passes.swing {

@@ -12,7 +12,7 @@
 //! [`crate::img::split_groups`]).
 use super::edge::{EdgeSpec, Plate};
 use super::frame::Frame;
-use super::geom::{cast, Mesh, Outline};
+use super::geom::{cast, on_border, Mesh, Outline};
 use super::mat::{self, metal, Mat};
 use super::part::Part;
 use super::rig::{Rig, SWING};
@@ -336,7 +336,10 @@ impl Film {
         let nx = ((bounds[2] - bounds[0]) / step).ceil() as usize + 1;
         let ny = ((bounds[3] - bounds[1]) / step).ceil() as usize + 1;
         let d: Vec<f32> = (0..nx * ny)
-            .map(|k| o.inner(bounds[0] + (k % nx) as f32 * step, bounds[1] + (k / nx) as f32 * step))
+            .map(|k| {
+                let (x, y) = (bounds[0] + (k % nx) as f32 * step, bounds[1] + (k / nx) as f32 * step);
+                on_border(o.inner(x, y), step)
+            })
             .collect();
         // Per inside node its four neighbours: which one, and how far off, or the border before it.
         let mut nodes: Vec<(usize, [usize; 4], [f32; 4])> = Vec::new();
@@ -348,7 +351,7 @@ impl Film {
                     if d[n] > 0.0 {
                         1.0
                     } else {
-                        (here / (here - d[n])).max(0.02)
+                        (here / (here - d[n])).max(1e-4)
                     }
                 });
                 nodes.push((k, near, far));
