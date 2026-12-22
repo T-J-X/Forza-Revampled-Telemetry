@@ -8,7 +8,8 @@
 //! - `<finish>/body.png`: one 2048 px repeat of the plate's face under three positions of the key
 //!   light, each a grey render in its own colour channel (red: swung left, green: at rest, blue:
 //!   swung right), which the kit mixes and lights (`fh6_kit::Relight`). Each flake gets the fine
-//!   lines of its own fibres, its darks go down and its glints stay ([`Tone`]);
+//!   lines of its own fibres, its darks go down and its glints stay ([`Tone`]). All of that is
+//!   worked out at the masters' 4096 px and box-filtered last;
 //! - `<finish>/frame.png`: a 192 px 9-slice of the plate's rim (64 px corners and edges: 16 px
 //!   of shadow gap and transparency outside, the machined edge, then about 10 px of plate that
 //!   fades out so the tiled face shows through), with the centre empty;
@@ -105,6 +106,11 @@ fn inside_corner(x: f32, y: f32) -> f32 {
 
 /// Texels of one repeat of the plate's face (the kit's `scrim::PLATE_TILE`).
 const TILE: usize = 2048;
+/// Working texels to one texel of the face, each way. Lines drawn at the final size step from
+/// texel to texel and read as rows of beads.
+const FINE: usize = 2;
+/// Texels a side that the face is worked out at.
+const WORK: usize = TILE * FINE;
 /// The key's positions in the masters, in the order of the face's colour channels: the render's
 /// number and its azimuth in degrees (swung left, at rest, swung right).
 const KEYS: [(usize, f32); 3] = [(1, -160.0), (0, -135.0), (2, -110.0)];
@@ -112,8 +118,11 @@ const KEYS: [(usize, f32); 3] = [(1, -160.0), (0, -135.0), (2, -110.0)];
 const LINES_SEED: u64 = 20_261_222;
 /// How far the fibre lines lift and lower the face (per standard deviation of the lines).
 const LINES: f32 = 0.38;
-/// Steps of the fibre lines each way along the fibre, and the texels per step.
-const LINE_STEPS: (usize, f32) = (12, 2.0);
+/// Steps of the fibre lines each way along the fibre, and the working texels per step.
+const LINE_STEPS: (usize, f32) = (32, 1.5);
+/// The noise that is drawn out into lines, as its width in texels of the face and its share:
+/// single filaments and tow bundles.
+const LINE_NOISE: [(f32, f32); 2] = [(0.42, 0.95), (2.2, 0.50)];
 /// A line ends where the fibre turns by more than this from one step to the next (cosine).
 const LINE_TURN: f32 = 0.93;
 /// The light the curve of [`Tone`] turns round: darks below it go down, glints above it stay.
@@ -183,20 +192,20 @@ impl Fibres {
     /// from the middle of the tile, with Blender's y pointing up.
     fn load(path: &Path) -> Result<Self> {
         let map = img::load(path)?;
-        let k = whole_tiles(path, &map)?;
-        let half = TILE as f32 * 0.5;
+        let k = whole_texels(path, &map)?;
+        let half = WORK as f32 * 0.5;
         let from = |v: usize, origin: f32| {
-            let texel = (v as f32 - half - origin).rem_euclid(TILE as f32) as usize;
+            let texel = (v as f32 - half - origin * FINE as f32).rem_euclid(WORK as f32) as usize;
             // The middle texel of each block: a mean would blend two flakes at their edge.
-            texel.min(TILE - 1) * k + k / 2
+            texel.min(WORK - 1) * k + k / 2
         };
         let mut out = Self {
-            n: TILE,
-            dir: Vec::with_capacity(TILE * TILE),
-            share: Vec::with_capacity(TILE * TILE),
+            n: WORK,
+            dir: Vec::with_capacity(WORK * WORK),
+            share: Vec::with_capacity(WORK * WORK),
         };
-        for y in 0..TILE {
-            for x in 0..TILE {
+        for y in 0..WORK {
+            for x in 0..WORK {
                 let (sx, sy) = (from(x, ORIGIN[0]), from(y, -ORIGIN[1]));
                 let (c, s) = (map.get(sx, sy, 0) * 2.0 - 1.0, map.get(sx, sy, 1) * 2.0 - 1.0);
                 let len = c.hypot(s);
@@ -208,19 +217,20 @@ impl Fibres {
     }
 
     /// Fine lines along the fibres, in standard deviations (at most 2.2 either way) and 0 on bare
-    /// resin: noise at two widths, single filaments and tow bundles, smeared along each flake's own
-    /// direction until the flake ends.
+    /// resin: noise at two widths ([`LINE_NOISE`]), smeared along each flake's own direction until
+    /// the flake ends.
     fn lines(&self, seed: u64) -> Vec<f32> {
         let n = self.n;
         let mut rng = Rng::new(seed);
-        let mut noise = |sigma: f32| -> Vec<f32> {
+        let mut source = vec![0.0; n * n];
+        for (width, part) in LINE_NOISE {
             let white: Vec<f32> = (0..n * n).map(|_| normal(&mut rng)).collect();
-            let mut soft = gauss_wrap(&white, n, sigma);
+            let mut soft = gauss_wrap(&white, n, width * FINE as f32);
             to_unit(&mut soft);
-            soft
-        };
-        let (fine, wide) = (noise(0.55), noise(2.2));
-        let source: Vec<f32> = fine.iter().zip(&wide).map(|(f, w)| 0.75 * f + 0.65 * w).collect();
+            for (s, v) in source.iter_mut().zip(&soft) {
+                *s += part * v;
+            }
+        }
         let (steps, stride) = LINE_STEPS;
         let mut out = vec![0.0; n * n];
         for y in 0..n {
@@ -233,15 +243,13 @@ impl Fibres {
                     for _ in 0..steps {
                         px += stride * d[0];
                         py += stride * d[1];
-                        let wrap = |v: f32| (v.round() as i64).rem_euclid(n as i64) as usize;
-                        let at = wrap(py) * n + wrap(px);
-                        let next = self.dir[at];
+                        let next = self.dir[wrap(py.round(), n) * n + wrap(px.round(), n)];
                         let turn = d[0] * next[0] + d[1] * next[1];
                         if turn.abs() <= LINE_TURN {
                             break;
                         }
                         d = next.map(|v| v * turn.signum());
-                        sum += source[at];
+                        sum += between(&source, n, px, py);
                         count += 1.0;
                     }
                 }
@@ -259,8 +267,8 @@ impl Fibres {
     /// its light with the angle between the fibre and a key at `azimuth` degrees.
     fn agreement(&self, face: &[f32], azimuth: f32) -> f32 {
         let (s, c) = azimuth.to_radians().sin_cos();
-        let pairs = (0..self.n).step_by(4).flat_map(|y| {
-            (0..self.n).step_by(4).filter_map(move |x| {
+        let pairs = (0..self.n).step_by(4 * FINE).flat_map(|y| {
+            (0..self.n).step_by(4 * FINE).filter_map(move |x| {
                 let i = y * self.n + x;
                 let along = self.dir[i][0] * c + self.dir[i][1] * s;
                 (self.share[i] > 0.5).then(|| ((face[i].max(0.0) + 0.004).ln(), along * along))
@@ -270,14 +278,36 @@ impl Fibres {
     }
 }
 
-/// How many texels of `src` make one of a [`TILE`] texel square.
-fn whole_tiles(path: &Path, src: &Img) -> Result<usize> {
-    let k = src.w / TILE;
-    if k == 0 || src.w != k * TILE || src.h != src.w {
+/// A whole texel position on an axis of `n` texels that wraps. `v` lies less than `n` outside it:
+/// a line is far shorter than the tile.
+fn wrap(v: f32, n: usize) -> usize {
+    let (v, n) = (v as i64, n as i64);
+    (if v < 0 {
+        v + n
+    } else if v >= n {
+        v - n
+    } else {
+        v
+    }) as usize
+}
+
+/// An `n` x `n` field between its texels; it wraps at its edges.
+fn between(field: &[f32], n: usize, x: f32, y: f32) -> f32 {
+    let (left, top) = (x.floor(), y.floor());
+    let (fx, fy) = (x - left, y - top);
+    let (x0, x1) = (wrap(left, n), wrap(left + 1.0, n));
+    let row = |y: usize| field[y * n + x0] * (1.0 - fx) + field[y * n + x1] * fx;
+    row(wrap(top, n)) * (1.0 - fy) + row(wrap(top + 1.0, n)) * fy
+}
+
+/// How many texels of `src` make one of a [`WORK`] texel square.
+fn whole_texels(path: &Path, src: &Img) -> Result<usize> {
+    let k = src.w / WORK;
+    if k == 0 || src.w != k * WORK || src.h != src.w {
         return Err(image_err(
             path,
             format!(
-                "expected a square of {TILE} px or a whole multiple of it, found {} x {}",
+                "expected a square of {WORK} px or a whole multiple of it, found {} x {}",
                 src.w, src.h
             ),
         ));
@@ -285,13 +315,13 @@ fn whole_tiles(path: &Path, src: &Img) -> Result<usize> {
     Ok(k)
 }
 
-/// The luminance of a square master at [`TILE`] texels a side, box-filtered in linear light.
+/// The luminance of a square master at [`WORK`] texels a side, box-filtered in linear light.
 fn grey(path: &Path) -> Result<Vec<f32>> {
     let src = img::load(path)?;
-    let k = whole_tiles(path, &src)?;
+    let k = whole_texels(path, &src)?;
     let share = 1.0 / (k * k) as f32;
-    let mut out = vec![0.0; TILE * TILE];
-    for (y, row) in out.chunks_exact_mut(TILE).enumerate() {
+    let mut out = vec![0.0; WORK * WORK];
+    for (y, row) in out.chunks_exact_mut(WORK).enumerate() {
         for (x, v) in row.iter_mut().enumerate() {
             for sy in y * k..(y + 1) * k {
                 for sx in x * k..(x + 1) * k {
@@ -317,21 +347,29 @@ fn gauss_wrap(src: &[f32], n: usize, sigma: f32) -> Vec<f32> {
         .collect();
     let sum: f32 = kernel.iter().sum();
     kernel.iter_mut().for_each(|k| *k /= sum);
-    let pass = |src: &[f32], at: &dyn Fn(usize, usize) -> usize| -> Vec<f32> {
-        let mut out: Vec<f32> = vec![0.0; src.len()];
-        for line in 0..n {
-            for i in 0..n {
-                out[at(line, i)] = kernel
-                    .iter()
-                    .enumerate()
-                    .map(|(j, k)| k * src[at(line, (i + n * (1 + reach / n) + j - reach) % n)])
-                    .sum();
+    // How far on the texel under tap `j` lies, counted forwards round the tile.
+    let on = |j: usize| (j + n * (1 + reach / n) - reach) % n;
+    // Down the columns: whole rows are added up, so the pass reads memory in order.
+    let mut down = vec![0.0_f32; src.len()];
+    for (y, to) in down.chunks_exact_mut(n).enumerate() {
+        for (j, k) in kernel.iter().enumerate() {
+            let from = (y + on(j)) % n * n;
+            for (t, v) in to.iter_mut().zip(&src[from..from + n]) {
+                *t += k * v;
             }
         }
-        out
-    };
-    let across = pass(src, &|line, i| line * n + i);
-    pass(&across, &|line, i| i * n + line)
+    }
+    let mut out = vec![0.0_f32; src.len()];
+    for (to, row) in out.chunks_exact_mut(n).zip(down.chunks_exact(n)) {
+        for (j, k) in kernel.iter().enumerate() {
+            let (start, rest) = row.split_at(on(j));
+            let (before, after) = to.split_at_mut(rest.len());
+            for (t, v) in before.iter_mut().zip(rest).chain(after.iter_mut().zip(start)) {
+                *t += k * v;
+            }
+        }
+    }
+    out
 }
 
 /// Scales a field to a mean of 0 and a standard deviation of 1.
@@ -382,11 +420,13 @@ fn face(masters: &Path, tone: Tone, fibres: &Fibres, lines: &[f32]) -> Result<(I
                 format!("the fibre map does not line up with this render (correlation {fits:.2}): was it rendered with another texture or origin?"),
             ));
         }
-        let mut lit: Vec<f32> = render
-            .iter()
-            .zip(lines)
-            .map(|(v, line)| tone.apply(*v, *line))
-            .collect();
+        let mut lit = vec![0.0_f32; TILE * TILE];
+        for (y, (light, line)) in render.chunks_exact(WORK).zip(lines.chunks_exact(WORK)).enumerate() {
+            let row = &mut lit[y / FINE * TILE..][..TILE];
+            for (x, (v, l)) in light.iter().zip(line).enumerate() {
+                row[x / FINE] += tone.apply(*v, *l) / (FINE * FINE) as f32;
+            }
+        }
         for (texel, v) in out.data.chunks_exact_mut(3).zip(&lit) {
             texel[channel] = img::srgb_encode(*v);
         }
@@ -586,10 +626,10 @@ mod tests {
 
     #[test]
     fn the_fibre_lines_run_along_each_flakes_own_fibres() {
-        let n = 64;
+        let n = 128;
         let lines = two_flakes(n).lines(LINES_SEED);
         assert!(lines.iter().all(|v| v.abs() <= 2.2));
-        // Four texels on, a line is still itself along the fibre and another line across it.
+        // Eight texels on, a line is still itself along the fibre and another line across it.
         let step = |x0: usize, x1: usize, dx: usize, dy: usize| {
             let mut sum = 0.0;
             for y in 8..n - 8 {
@@ -599,9 +639,9 @@ mod tests {
             }
             sum / ((n - 16) * (x1 - x0)) as f32
         };
-        assert!(step(4, 24, 4, 0) < 0.5 * step(4, 24, 0, 4), "left flake: lines along x");
+        assert!(step(8, 48, 8, 0) < 0.5 * step(8, 48, 0, 8), "left flake: lines along x");
         assert!(
-            step(36, 56, 0, 4) < 0.5 * step(36, 56, 4, 0),
+            step(72, 112, 0, 8) < 0.5 * step(72, 112, 8, 0),
             "right flake: lines along y"
         );
         // The same seed gives the same lines, and bare resin has none.
@@ -609,6 +649,42 @@ mod tests {
         let mut resin = two_flakes(n);
         resin.share.fill(0.0);
         assert!(resin.lines(LINES_SEED).iter().all(|v| *v == 0.0));
+    }
+
+    #[test]
+    fn a_slanted_fibre_line_has_no_beads() {
+        // One flake with its fibres at a slope of 1 in 3. Along a line the light changes slowly;
+        // drawn from whole texels it would jump at every step of the slope.
+        let n = 128;
+        let (c, s) = (3.0 / 10f32.sqrt(), 1.0 / 10f32.sqrt());
+        let flake = Fibres {
+            n,
+            dir: vec![[c, s]; n * n],
+            share: vec![1.0; n * n],
+        };
+        let lines = flake.lines(LINES_SEED);
+        let change = |dx: f32, dy: f32| {
+            let mut sum = 0.0;
+            for y in 0..n {
+                for x in 0..n {
+                    let (x, y) = (x as f32, y as f32);
+                    sum += (between(&lines, n, x + dx, y + dy) - between(&lines, n, x, y)).abs();
+                }
+            }
+            sum / (n * n) as f32
+        };
+        assert!(change(3.0, 1.0) < 0.25 * change(-1.0, 3.0));
+    }
+
+    #[test]
+    fn a_field_reads_smoothly_between_its_texels_and_wraps() {
+        let n = 4;
+        let field: Vec<f32> = (0..n * n).map(|i| (i % n) as f32).collect();
+        assert_eq!(between(&field, n, 1.0, 2.0), 1.0);
+        assert_eq!(between(&field, n, 1.25, 2.5), 1.25);
+        assert_eq!(between(&field, n, 3.5, 0.0), 1.5, "from the last texel to the first");
+        assert_eq!(between(&field, n, -1.0, -1.0), 3.0);
+        assert_eq!((wrap(-1.0, n), wrap(0.0, n), wrap(4.0, n)), (3, 0, 0));
     }
 
     #[test]
