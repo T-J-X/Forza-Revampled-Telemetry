@@ -1,49 +1,45 @@
 //! TreadSeismograph's bespoke assets (`assets/clusters/tread_seismograph/`), set
-//! `tread_seismograph`.
+//! `tread_seismograph`: the smoked paper's grain (ComfyUI) and the recorder's hardware (Blender).
 //!
-//! Step 1 of the dash's asset order (ComfyUI first, Blender last): the smoked-paper soot ground
-//! of the four wheel records and the rpm strip (board R2, `D:\FH6\dashes\tread_seismograph\boards\R2\`;
-//! `RESEARCH.md` §8 LIBRARY GAP 1 and §1 B1, B7: Wiechert's record is written on an endless sheet
-//! of smoked paper, fixed in shellac). SDXL makes the organic part only: the carbon-black deposit,
-//! its fine grain and faint smoke-density swirls, flat-lit. The dash takes the luminance, scales
-//! its modulation to at most 3% (DESIGN_BAR §4) and lays it on each strip in world units, so the
-//! grain scrolls with the record. Nothing here draws a trace, a line or a figure.
+//! **Step 1, ComfyUI.** A coat of lamp black on paper, flat-lit, two seeds. The dash takes only
+//! its fine grain, as a tile it scrolls with the paper while the car is parked or creeping; at
+//! speed the grain runs together and only what is constant along the belt is left.
 //!
-//! The candidates are masters only (no runtime file yet): they go to the dash's masters folder
-//! (`D:\FH6\dashes\tread_seismograph\masters\comfyui\` when the FH6 drive is connected) with a
-//! 1024 px preview each, for the 1:1 vet and Tools · Asset check before one is picked.
+//! **Step 2, Blender.** Four drum recorders in two rows with their pens, the rpm rail with its
+//! stylus, and the limiter stop: one lit assembly ([`scene::SCENE`]), modelled after the Weston and
+//! Wiechert drums and the Kinemetrics pen box (`D:\FH6\dashes\tread_seismograph\references\`). The
+//! dash is a perspective picture, so the plates are rendered through its own pinhole, one per view,
+//! and land on the same pixels (Lead · Design, 2026-12-22 07:12: yes to this for FG12). Still parts
+//! are lit by one studio in three positions the dash blends by lateral g; parts that move are
+//! plates of their own.
 //!
-//! Step 2, Blender: the recorder's steel hardware as one ortho sprite atlas (board R2, Lead ·
-//! Design's stage-4 checks of 2026-12-16): the four drums with turned ends and a polished knee,
-//! the two bridge beams (one drawn bar, scaled per row by the dash), the pen carriage, the pen
-//! arm with its ink nib, the rpm stylus head, its PMMA tip and the limiter end-stop with its lens.
-//! The parts are modelled at twice their on-screen size in the cockpit view and rendered at
-//! [`SPRITE_SCALE`], so each master is four times its on-screen size; the runtime files are box
-//! filtered down by [`RUNTIME_DOWN`]. Each sprite has a rest key and the two G-swing keys. Lenses
-//! and the tip are clear and unlit: the dash adds the stage colour, the glow and the strobe.
+//! Every master is 16 bit at [`SCALE`] times its size on screen. Its highlights are rolled off
+//! under the static caps ([`KNEE`]), it is measured at its size on screen ([`CAPS`]; a plate over
+//! a cap stops the build), box filtered to [`RUNTIME`] times and packed into one atlas per view.
+//! `plates.json` says where each plate lies in the atlas and on the screen.
 //!
 //! `cargo run --release -p asset-forge -- --masters tread_seismograph build --set
-//! tread_seismograph` (hold the local GPU lock; `--only soot` or `--only sprites` runs one step).
-//! Each texture is cached by its fingerprint, so a rebuild with nothing changed uses no GPU.
+//! tread_seismograph` (hold the local GPU lock; `--only soot` or `--only plates` runs one step).
+//! Each step is cached by its fingerprint, so a rebuild with nothing changed uses no GPU.
+mod scene;
+
 use crate::ctx::Ctx;
-use crate::error::{io_err, Result};
-use crate::hero::frame::Frame;
-use crate::hero::geom::{Mesh, Outline};
-use crate::hero::mat::{self, metal, Mat};
-use crate::hero::part::Part;
+use crate::error::{io_err, tool_err, Result};
 use crate::hero::texture::{self, Recipe};
-use crate::hero::{Passes, Scene};
 use crate::img::{self, Img};
+use serde_json::{json, Value};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 /// The dash's runtime asset folder (repo-relative).
 const DIR: &str = "assets/clusters/tread_seismograph";
 
-/// This dash's folder name inside the masters store.
-const MASTERS_SUB: &str = "tread_seismograph";
+/// This dash's folder name inside the scratch and masters stores.
+const NAME: &str = "tread_seismograph";
 
-/// Size of each candidate master (px).
+// ---------------------------------------------------------------- the paper's grain (ComfyUI)
+
+/// Size of each soot master (px).
 const SOOT_SIZE: usize = 4096;
 
 /// Shared positive prompt: the material only, flat-lit, from straight above.
@@ -59,9 +55,8 @@ const SOOT_NEGATIVE: &str = "text, numbers, letters, writing, scratches, lines, 
     gradient, glossy, specular highlight, vignette, colour, brown, sepia, blue, perspective, \
     edges, border, frame, watermark";
 
-/// The candidates: one prompt, two seeds, so the 1:1 vet has a choice. Round 2 (2026-12-16):
-/// round 1's prompt asked for "smoke density clouds" and SDXL drew smoke clouds (seeds 630 101 and
-/// 630 102 rejected at the 1:1 vet), so the prompt now asks for a uniform powdery coat.
+/// The candidates: one prompt, two seeds, so the 1:1 vet has a choice. (Seeds 630 101 and 630 102
+/// of 2026-12-16 asked for "smoke density clouds" and got smoke clouds: rejected.)
 const SOOT: [Recipe; 2] = [
     Recipe {
         name: "tread_seismograph_soot_c",
@@ -77,539 +72,789 @@ const SOOT: [Recipe; 2] = [
     },
 ];
 
-/// Builds the soot-ground candidates, then the steel sprite atlas.
-pub fn build(ctx: &mut Ctx) -> Result<()> {
-    build_soot(ctx)?;
-    if ctx.only.as_deref().is_none_or(|o| SPRITES_NAME.contains(o)) {
-        build_sprites(ctx)?;
-    }
-    Ok(())
+/// Which candidate the grain tile is made from.
+const GRAIN_FROM: usize = 0;
+
+/// The grain tile's size (px); the dash lays it at twice the front pens' screen scale, so it
+/// repeats every 1.87 m of paper.
+const GRAIN_SIZE: usize = 1024;
+
+/// Blur radius of the shading taken out of the soot (px of the tile), and the opacity of one
+/// standard deviation of its grain, lighter (soot rubbed thin, the paper's cream) and darker.
+const GRAIN_FLAT: usize = 6;
+const GRAIN_OPACITY: (f32, f32) = (0.045, 0.16);
+const GRAIN_LIGHT: [f32; 3] = [1.0, 0.96, 0.89];
+
+// ---------------------------------------------------------------- the picture's geometry
+
+/// Model px per metre: the size on screen of a part at the front pens in the cockpit view.
+const PX_PER_M: f32 = 820.0 / 3.0;
+
+/// Heights in the model (px down the screen): the road, the drums' axles, the pens' rod.
+const GROUND: f32 = 206.0;
+const AXLE_Y: f32 = 217.0;
+const ROD_Y: f32 = 171.0;
+
+/// The two rows, rear first (drawn first): name, half track and distance behind the front row (m).
+const ROWS: [(&str, f32, f32); 2] = [("rear", 0.9, 2.6), ("front", 2.0, 0.0)];
+
+/// Poses of the needle bar: on the paper, half way, up.
+const LIFTS: usize = 3;
+
+/// Places along the rail the stylus is rendered at; the dash blends the two next to the value, so
+/// the head keeps its own perspective all the way along.
+const PLACES: usize = 9;
+
+/// Studio positions of the still parts (degrees about the vertical): rest, then the two ends of
+/// the swing.
+const SWING: [f32; 3] = [0.0, 24.0, -24.0];
+
+/// One camera view of the dash: its envelope, the pinhole and the rpm rail (screen px round the
+/// view's anchor).
+struct View {
+    name: &'static str,
+    env: [f32; 4],
+    focal: f32,
+    horizon: f32,
+    /// Height of the eye over the road and its distance to the front pens (m).
+    eye: [f32; 2],
+    /// The rpm scale: 0 rpm, the limiter, the scale's line and the rail under it.
+    scale: [f32; 4],
+    /// Height of the stop's block and of the stylus head.
+    heights: [f32; 2],
 }
 
-/// Builds the soot-ground candidates and copies them, with previews, to the masters folder.
-fn build_soot(ctx: &mut Ctx) -> Result<()> {
-    let scratch = ctx.paths.scratch.join(MASTERS_SUB);
-    let tex_dir = scratch.join("textures");
-    let preview_dir = scratch.join("previews");
-    for d in [&tex_dir, &preview_dir] {
-        std::fs::create_dir_all(d).map_err(|e| io_err(d, e))?;
+/// The approved board's views (R2.1). The hood's front row stands 3.15 m away instead of 2.89, so
+/// that the modelled drums and uprights fit over the envelope's lower edge.
+const VIEWS: [View; 2] = [
+    View {
+        name: "cockpit",
+        env: [-720.0, -320.0, 1440.0, 560.0],
+        focal: 820.0,
+        horizon: -122.0,
+        eye: [1.2, 3.0],
+        scale: [-612.0, -96.0, -206.0, -188.0],
+        heights: [40.0, 30.0],
+    },
+    View {
+        name: "hood",
+        env: [-880.0, -220.0, 1760.0, 400.0],
+        focal: 900.0,
+        horizon: -112.0,
+        eye: [0.9, 3.15],
+        scale: [-760.0, -78.0, -164.0, -150.0],
+        heights: [32.0, 26.0],
+    },
+];
+
+impl View {
+    /// Where a point of the model (px; x right, y down, z towards the eye) lands on the screen.
+    fn project(&self, [x, y, z]: [f32; 3]) -> [f32; 2] {
+        let far = self.eye[1] * PX_PER_M - z;
+        [
+            self.focal * x / far,
+            self.horizon + self.focal * (y - GROUND + self.eye[0] * PX_PER_M) / far,
+        ]
     }
-    let masters = crate::lane::masters_dir(MASTERS_SUB).ok().map(|d| d.join("comfyui"));
-    if let Some(d) = &masters {
-        std::fs::create_dir_all(d).map_err(|e| io_err(d, e))?;
-    }
-    for r in &SOOT {
-        if ctx.only.as_deref().is_some_and(|o| !r.name.contains(o)) {
-            continue;
+
+    /// The whole-px screen rect `[x, y, w, h]` round a box of the model, 3 px wider all round and
+    /// kept inside the envelope.
+    fn rect(&self, lo: [f32; 3], hi: [f32; 3]) -> [i32; 4] {
+        let (mut min, mut max) = ([f32::MAX; 2], [f32::MIN; 2]);
+        for corner in 0..8 {
+            let pick = |axis: usize| if corner >> axis & 1 == 0 { lo[axis] } else { hi[axis] };
+            let p = self.project([pick(0), pick(1), pick(2)]);
+            for axis in 0..2 {
+                min[axis] = min[axis].min(p[axis]);
+                max[axis] = max[axis].max(p[axis]);
+            }
         }
+        let side = |axis: usize| {
+            let a = (min[axis].floor() - 3.0).max(self.env[axis]);
+            let b = (max[axis].ceil() + 3.0).min(self.env[axis] + self.env[axis + 2]);
+            (a as i32, (b - a) as i32)
+        };
+        let ((x, w), (y, h)) = (side(0), side(1));
+        [x, y, w, h]
+    }
+}
+
+/// One plate: a group of parts in one view, cut to its screen rect.
+struct Plate {
+    name: String,
+    view: usize,
+    rect: [i32; 4],
+    /// Layers of the scene to show, and those that are not there at all (a trailing `*` matches
+    /// any ending); the rest still throw their shadows and reflections.
+    show: Vec<String>,
+    hide: Vec<String>,
+    /// One master per studio position.
+    keys: &'static [f32],
+    light: Light,
+}
+
+/// How a plate is lit.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Light {
+    Studio,
+    /// In the studio, with the running wheels averaged over one spoke pitch.
+    Running,
+    /// Only by the lamp inside it: the dash adds this over the unlit part.
+    Lamp,
+}
+
+/// Every layer whose name starts with `stem`.
+fn all(stem: &str) -> String {
+    format!("{stem}*")
+}
+
+/// The plates of view `v`, back to front.
+fn plates(v: usize) -> Vec<Plate> {
+    let view = &VIEWS[v];
+    let plate = |name: String, rect, show: Vec<String>, hide: Vec<String>, light| Plate {
+        name,
+        view: v,
+        rect,
+        show,
+        hide,
+        keys: &SWING[..1],
+        light,
+    };
+    let movers = || vec![all("front_pen"), all("rear_pen"), all("rpm_"), all("stylus_")];
+    let with = |mut hide: Vec<String>, more: &[&str]| {
+        hide.extend(more.iter().map(ToString::to_string));
+        hide
+    };
+    let mut out = Vec::new();
+
+    let edge = ROWS[1].1 * PX_PER_M + 61.0;
+    out.push(plate(
+        "belts".into(),
+        view.rect([-edge, GROUND, -34_000.0], [edge, GROUND, 5.0]),
+        vec!["belts".into(), "lip".into()],
+        movers(),
+        Light::Studio,
+    ));
+    for (row, lane, back) in ROWS {
+        let (lane, z) = (lane * PX_PER_M, -back * PX_PER_M);
+        let end = lane + 95.0;
+        out.push(Plate {
+            keys: &SWING,
+            ..plate(
+                format!("row_{row}"),
+                view.rect([-end, ROD_Y - 10.0, z - 13.0], [end, AXLE_Y + 13.0, z + 16.0]),
+                vec![
+                    row.into(),
+                    format!("{row}_wrap"),
+                    format!("{row}_flangeL"),
+                    format!("{row}_flangeR"),
+                ],
+                with(movers(), &["lip"]),
+                Light::Studio,
+            )
+        });
+        for (side, sign) in [("L", -1.0), ("R", 1.0)] {
+            let x = sign * lane;
+            let (a, b) = (x - sign * 60.0, x - sign * 72.0);
+            out.push(plate(
+                format!("spun_{row}{side}"),
+                view.rect([a.min(b), AXLE_Y - 13.4, z - 13.4], [a.max(b), AXLE_Y + 13.4, z + 13.4]),
+                vec![format!("{row}_flange{side}")],
+                with(movers(), &["lip"]),
+                Light::Running,
+            ));
+            for lift in 0..LIFTS {
+                let pen = format!("{row}_pen{side}");
+                let bar = |i: usize| format!("{pen}_bar{i}");
+                let others = ["front_penL", "front_penR", "rear_penL", "rear_penR"];
+                let mut hide: Vec<String> = others.iter().filter(|p| **p != pen).map(|p| all(p)).collect();
+                hide.extend((0..LIFTS).filter(|i| *i != lift).map(bar));
+                hide.extend([all("rpm_"), all("stylus_"), "lip".into()]);
+                out.push(plate(
+                    format!("pen_{row}{side}_{lift}"),
+                    view.rect([x - 21.5, ROD_Y - 26.0, z - 14.0], [x + 21.5, GROUND + 1.0, z + 16.0]),
+                    vec![pen.clone(), bar(lift)],
+                    hide,
+                    Light::Studio,
+                ));
+            }
+        }
+    }
+
+    let [x0, x1, line, rail] = view.scale;
+    let [stop, head] = view.heights;
+    let (unit, pens) = (format!("rpm_{}", view.name), [all("front_pen"), all("rear_pen")]);
+    let top = (line - stop / 2.0) as i32 - 4;
+    let rect = [
+        x0 as i32 - 22,
+        top,
+        (x1 - x0) as i32 + 48,
+        (rail - line + stop / 2.0) as i32 + 18,
+    ];
+    let away = |more: &[String]| more.iter().chain(&pens).cloned().collect::<Vec<_>>();
+    out.push(plate(
+        "rpm".into(),
+        rect,
+        vec![unit.clone(), format!("{unit}_lens")],
+        away(&[all("stylus_"), format!("{unit}_lamp")]),
+        Light::Studio,
+    ));
+    out.push(plate(
+        "stop_lit".into(),
+        [x1 as i32 + 2, top, 24, stop as i32 + 8],
+        vec![unit.clone(), format!("{unit}_lens"), format!("{unit}_lamp")],
+        away(&[all("stylus_")]),
+        Light::Lamp,
+    ));
+    for i in 0..PLACES {
+        let x = x0 + (x1 - x0) * i as f32 / (PLACES - 1) as f32;
+        let one = format!("stylus_{}_{i}", view.name);
+        let rect = [
+            x.round_ties_even() as i32 - 24,
+            (line - head / 2.0) as i32 - 5,
+            48,
+            (rail - line + head / 2.0) as i32 + 19,
+        ];
+        let shown = vec![one.clone(), format!("{one}_glass")];
+        let hide = away(&[all("stylus_"), all("rpm_")]);
+        out.push(plate(
+            format!("stylus_{i}"),
+            rect,
+            shown.clone(),
+            hide.clone(),
+            Light::Studio,
+        ));
+        if i == PLACES / 2 {
+            let lit = [shown, vec![format!("{one}_lamp")]].concat();
+            out.push(plate("head_lit".into(), rect, lit, hide, Light::Lamp));
+        }
+    }
+    out
+}
+
+// ---------------------------------------------------------------- light and materials
+
+/// A soft box: where it stands and what it points at (model px), its size, its power (1 over a
+/// white plane = 0.8) and its colour.
+struct Card {
+    name: &'static str,
+    at: [f32; 3],
+    aim: [f32; 3],
+    size: [f32; 2],
+    power: f32,
+    color: [f32; 3],
+}
+
+const fn card(name: &'static str, at: [f32; 3], size: [f32; 2], power: f32, color: [f32; 3]) -> Card {
+    Card {
+        name,
+        at,
+        aim: [0.0, 190.0, 0.0],
+        size,
+        power,
+        color,
+    }
+}
+
+/// The studio.
+const CARDS: [Card; 9] = [
+    // Hard key, upper left and in front: chamfers, flange rims, the shadows.
+    card(
+        "key",
+        [-1500.0, -1500.0, 1500.0],
+        [420.0, 420.0],
+        3.0,
+        [1.0, 0.97, 0.92],
+    ),
+    // A long strip over the row: the line of light on every rod, drum and rim.
+    card(
+        "strip",
+        [-250.0, -1150.0, 520.0],
+        [2300.0, 90.0],
+        2.4,
+        [1.0, 0.99, 0.97],
+    ),
+    // Overhead sky: the body of every top and shoulder.
+    card("sky", [0.0, -1500.0, 100.0], [3600.0, 1100.0], 0.9, [0.97, 0.98, 1.0]),
+    // Behind the far end, over the horizon: top faces and the paper's sheen.
+    Card {
+        aim: [0.0, 206.0, -300.0],
+        ..card("back", [0.0, -760.0, -2700.0], [3000.0, 330.0], 0.62, [0.90, 0.95, 1.0])
+    },
+    // Broad soft cards in front, left and right, 30 degrees up, for the flat faces.
+    card(
+        "front",
+        [-300.0, -900.0, 2000.0],
+        [2600.0, 1100.0],
+        0.9,
+        [1.0, 1.0, 1.0],
+    ),
+    card(
+        "left",
+        [-2300.0, -900.0, 500.0],
+        [1500.0, 1100.0],
+        0.5,
+        [0.95, 0.97, 1.0],
+    ),
+    card(
+        "right",
+        [2300.0, -900.0, 500.0],
+        [1500.0, 1100.0],
+        0.5,
+        [0.95, 0.97, 1.0],
+    ),
+    // Cool strip low on the right: the far side of every edge.
+    card("rim", [1700.0, 120.0, 700.0], [90.0, 1300.0], 1.4, [0.82, 0.91, 1.0]),
+    // Low front strip: the underside of the drums, as a light table would.
+    card("under", [200.0, 1000.0, 900.0], [2400.0, 90.0], 0.7, [0.85, 0.92, 1.0]),
+];
+
+/// The materials (linear colours; the bare metals are measured ones).
+fn materials() -> Vec<Value> {
+    let steel = crate::hero::mat::metal::STEEL;
+    let turned = |name: &str, color: [f32; 3], rough: f32, aniso: f32, grain: f32, bump: f32| json!({"kind": "turned", "name": name, "color": color, "rough": rough, "aniso": aniso, "grain": grain, "bump": bump});
+    let metal = |name: &str, color: [f32; 3], rough: f32, finish: &str, aniso: f32, grain: f32| json!({"kind": "metal", "name": name, "color": color, "rough": rough, "finish": finish, "aniso": aniso, "grain": grain});
+    let mut all = vec![
+        turned("turned_steel", [0.60, 0.585, 0.56], 0.24, 0.78, 0.45, 0.22),
+        turned("straw_axle", [0.74, 0.60, 0.40], 0.20, 0.78, 0.35, 0.22),
+        turned("ground_rod", steel, 0.13, 0.45, 0.30, 0.10),
+        turned("pen_alu", [0.86, 0.87, 0.89], 0.30, 0.4, 0.35, 0.08),
+        metal("knee", [0.80, 0.79, 0.77], 0.12, "polished", 0.0, 0.0),
+        metal("edge", [0.70, 0.70, 0.70], 0.16, "polished", 0.0, 0.0),
+        metal("edge_dark", [0.30, 0.30, 0.325], 0.17, "polished", 0.0, 0.0),
+        metal("bright", [0.72, 0.72, 0.72], 0.20, "polished", 0.0, 0.0),
+        metal("black_iron", [0.085, 0.086, 0.094], 0.40, "bead", 0.0, 0.8),
+        metal("black_box", [0.10, 0.101, 0.112], 0.36, "bead", 0.0, 0.8),
+        metal("cast", [0.46, 0.465, 0.48], 0.36, "bead", 0.0, 0.5),
+        metal("pocket", [0.10, 0.10, 0.11], 0.45, "bead", 0.0, 0.9),
+        metal("brushed_cover", [0.40, 0.405, 0.42], 0.32, "linear", 0.8, 0.5),
+        metal("spun_ring", [0.50, 0.505, 0.52], 0.24, "spun", 0.85, 0.4),
+        metal("ledge", [0.16, 0.165, 0.18], 0.34, "bead", 0.0, 0.5),
+        json!({"kind": "glass", "name": "lens", "color": [1.0, 1.0, 1.0], "rough": 0.0, "ior": 1.52}),
+        json!({"kind": "emission", "name": "lamp_white", "color": [1.0, 0.95, 0.92], "emit_strength": 9.0}),
+        json!({"kind": "dielectric", "name": "void", "color": [0.0015, 0.0015, 0.0017], "rough": 0.8, "spec": 0.1}),
+        json!({"kind": "dielectric", "name": "paper_core", "color": [0.40, 0.355, 0.285], "rough": 0.7, "spec": 0.2}),
+    ];
+    all.extend((0..4).map(|i| {
+        json!({"kind": "smoked", "name": format!("smoked{i}"), "seed": 11 * i + 1, "rough": 0.55, "spec": 0.5, "coat": 0.35, "coat_rough": 0.40})
+    }));
+    all
+}
+
+/// Master px per screen px, runtime px per screen px, samples and seed.
+const SCALE: usize = 4;
+const RUNTIME: usize = 2;
+const SAMPLES: u32 = 256;
+const SEED: u32 = 0;
+
+/// Exposure (stops): real metal colours in a studio, exposed for a dark cockpit.
+const EXPOSURE: f32 = -3.0;
+
+/// Everything [`scene::SCENE`] reads.
+fn params(out: &Path, plates: &[Plate]) -> Value {
+    let views: serde_json::Map<String, Value> = VIEWS
+        .iter()
+        .map(|v| {
+            let [x, y, w, h] = v.env;
+            let view = json!({"x": x, "y": y, "w": w, "h": h, "f": v.focal, "yh": v.horizon,
+                "eye_px": v.eye[0] * PX_PER_M, "dist_px": v.eye[1] * PX_PER_M});
+            (v.name.to_owned(), view)
+        })
+        .collect();
+    let rpm: serde_json::Map<String, Value> = VIEWS
+        .iter()
+        .map(|v| {
+            let ([x0, x1, line, rail], [stop, head]) = (v.scale, v.heights);
+            let unit = json!({"x0": x0, "x1": x1, "line": line, "rail": rail, "stop_h": stop, "head_h": head, "steps": PLACES});
+            (v.name.to_owned(), unit)
+        })
+        .collect();
+    let lights: Vec<Value> = CARDS
+        .iter()
+        .map(|c| json!({"name": c.name, "at": c.at, "aim": c.aim, "size": c.size, "power": c.power, "color": c.color}))
+        .collect();
+    let jobs: Vec<Value> = plates
+        .iter()
+        .map(|p| {
+            json!({"view": VIEWS[p.view].name, "name": file_stem(p), "scale": SCALE, "rect": p.rect,
+                "layers": p.show, "hide": p.hide, "swing": p.keys,
+                "lamps": p.light == Light::Lamp, "spin": p.light == Light::Running})
+        })
+        .collect();
+    json!({
+        "out": out.to_string_lossy(), "seed": SEED, "samples": SAMPLES, "exposure": EXPOSURE,
+        "hdri": 0.05, "hdri_rot": -135.0,
+        "wheelbase_px": ROWS[0].2 * PX_PER_M, "lane_front_px": ROWS[1].1 * PX_PER_M, "lane_rear_px": ROWS[0].1 * PX_PER_M,
+        "views": views, "rpm": rpm, "materials": materials(), "lights": lights, "jobs": jobs,
+    })
+}
+
+/// A plate's file name without its key: its own name, then its view's.
+fn file_stem(p: &Plate) -> String {
+    format!("{}_{}", p.name, VIEWS[p.view].name)
+}
+
+/// The master of key `k` of a plate.
+fn master_file(p: &Plate, k: usize) -> String {
+    format!("{}_{k}.png", file_stem(p))
+}
+
+// ---------------------------------------------------------------- build
+
+/// Builds the grain tile, then the hardware's plates, then the dash's own ledger.
+pub fn build(ctx: &mut Ctx) -> Result<()> {
+    let wants = |step: &str| ctx.only.as_deref().is_none_or(|o| step.contains(o) || o.contains(step));
+    let (soot, hardware) = (wants("soot"), wants("plates"));
+    if soot {
+        build_grain(ctx)?;
+    }
+    if hardware {
+        build_plates(ctx)?;
+    }
+    write_ledger(ctx)
+}
+
+/// The masters folder of one step, when a masters store is there.
+fn masters(step: &str) -> Result<Option<PathBuf>> {
+    let Ok(dir) = crate::lane::masters_dir(NAME) else {
+        return Ok(None);
+    };
+    let dir = dir.join(step);
+    std::fs::create_dir_all(&dir).map_err(|e| io_err(&dir, e))?;
+    Ok(Some(dir))
+}
+
+/// Paints the soot candidates and cuts the grain tile from the chosen one.
+fn build_grain(ctx: &Ctx) -> Result<()> {
+    let dir = ctx.scratch(NAME)?.join("textures");
+    std::fs::create_dir_all(&dir).map_err(|e| io_err(&dir, e))?;
+    let store = masters("comfyui")?;
+    for (i, r) in SOOT.iter().enumerate() {
         println!("  texture {} (seed {})", r.name, r.seed);
-        let path = texture::make_texture(&ctx.paths, r, SOOT_SIZE, &tex_dir)?;
+        let path = texture::make_texture(&ctx.paths, r, SOOT_SIZE, &dir)?;
         let im = img::load(&path)?.to_channels(3);
         println!(
-            "    {} {}x{}, tile seam score {:.4}",
-            path.display(),
+            "    {}x{}, tile seam score {:.4}",
             im.w,
             im.h,
             img::tile_seam_score(&im)
         );
-        let preview = write_preview(&im, &path, &preview_dir)?;
-        if let Some(d) = &masters {
-            for src in [&path, &preview] {
-                let dst = d.join(file_name(src));
-                std::fs::copy(src, &dst).map_err(|e| io_err(&dst, e))?;
-                println!("    master {}", dst.display());
+        if let Some(d) = &store {
+            let dst = d.join(format!("{}.png", r.name));
+            std::fs::copy(&path, &dst).map_err(|e| io_err(&dst, e))?;
+        }
+        if i == GRAIN_FROM {
+            let bytes = img::save_png(&grain_tile(&im), &ctx.abs(&format!("{DIR}/grain.png")), false, true)?;
+            println!("    {DIR}/grain.png, {} KB", bytes / 1024);
+        }
+    }
+    Ok(())
+}
+
+/// The soot's fine grain alone, as light and dark specks of straight alpha: the paper's own colour
+/// and its bands are in the plates.
+fn grain_tile(soot: &Img) -> Img {
+    let small = img::box_down(soot, (soot.w / GRAIN_SIZE).max(1));
+    let (w, h) = (small.w, small.h);
+    let light: Vec<f32> = small
+        .data
+        .chunks_exact(4)
+        .map(|p| img::luma(p[0], p[1], p[2]))
+        .collect();
+    let mut shade = light.clone();
+    for _ in 0..3 {
+        shade = img::box_blur_wrap(&shade, w, h, GRAIN_FLAT);
+    }
+    let grain: Vec<f32> = light.iter().zip(&shade).map(|(a, b)| a - b).collect();
+    let spread = (grain.iter().map(|g| g * g).sum::<f32>() / grain.len().max(1) as f32)
+        .sqrt()
+        .max(1e-9);
+    Img::from_fn(w, h, 4, |x, y| {
+        let g = (grain[y * w + x] / spread).clamp(-3.0, 3.0);
+        if g > 0.0 {
+            [GRAIN_LIGHT[0], GRAIN_LIGHT[1], GRAIN_LIGHT[2], g * GRAIN_OPACITY.0]
+        } else {
+            [0.0, 0.0, 0.0, -g * GRAIN_OPACITY.1]
+        }
+    })
+}
+
+/// The caps on still parts in relative luminance (AGENTS.md 3A to 3D, Asset check A10, read on
+/// every key and sprite): 95 % of a part under the first, nothing over the second.
+const CAPS: (f32, f32) = (0.20, 0.35);
+
+/// Highlights bend from the first luminance towards the second, which they never reach.
+const KNEE: (f32, f32) = (0.10, 0.34);
+
+/// Rolls the highlights of a straight-alpha, sRGB-encoded image off under the caps; colour keeps
+/// its hue.
+fn roll_off(im: &mut Img) {
+    let (knee, top) = KNEE;
+    for p in im.data.chunks_exact_mut(4) {
+        let y = img::luma(p[0], p[1], p[2]);
+        if y > knee {
+            let rolled = knee + (top - knee) * (1.0 - (-(y - knee) / (top - knee)).exp());
+            for v in &mut p[..3] {
+                *v = img::srgb_encode(img::srgb_decode(*v) * rolled / y);
             }
         }
     }
+}
+
+/// Luminance of a part at its size on screen.
+#[derive(Debug, Clone, Copy)]
+struct Lit {
+    p5: f32,
+    p50: f32,
+    p95: f32,
+    max: f32,
+    /// Share of the part the eye can see (over 0.01).
+    share: f32,
+}
+
+/// Measures a master box filtered to 1:1, where the part covers over half a pixel.
+fn measure(master: &Img) -> Option<Lit> {
+    let small = img::box_down(master, SCALE);
+    let mut y: Vec<f32> = small
+        .data
+        .chunks_exact(4)
+        .filter(|p| p[3] > 0.5)
+        .map(|p| img::luma(p[0], p[1], p[2]))
+        .collect();
+    y.sort_by(f32::total_cmp);
+    let at = |q: f32| y.get(((y.len().max(1) - 1) as f32 * q).round() as usize).copied();
+    Some(Lit {
+        p5: at(0.05)?,
+        p50: at(0.50)?,
+        p95: at(0.95)?,
+        max: at(1.0)?,
+        share: y.iter().filter(|v| **v > 0.01).count() as f32 / y.len() as f32,
+    })
+}
+
+/// To 8 bit with a dither, so the paper's near-black gradients do not break into steps. Black stays
+/// black.
+fn dithered(im: &Img) -> Img {
+    let mut out = im.clone();
+    for (i, p) in out.data.chunks_exact_mut(4).enumerate() {
+        let mut h = i as u32 ^ 0x9E37_79B9;
+        for _ in 0..2 {
+            h = (h ^ (h >> 16)).wrapping_mul(0x45d9_f3b5);
+        }
+        let threshold = (h >> 8) as f32 / 16_777_216.0;
+        for v in &mut p[..3] {
+            *v = (*v * 255.0 + threshold).floor().clamp(0.0, 255.0) / 255.0;
+        }
+    }
+    out
+}
+
+/// Clear px between two plates of an atlas: enough for the two mip levels the dash can reach.
+const PAD: usize = 8;
+
+/// Lays boxes on shelves, tallest first, in an atlas `width` px wide. Returns each box's corner, in
+/// the order given, and the atlas's height.
+fn shelves(boxes: &[[usize; 2]], width: usize) -> (Vec<[usize; 2]>, usize) {
+    let mut order: Vec<usize> = (0..boxes.len()).collect();
+    order.sort_by_key(|i| (std::cmp::Reverse(boxes[*i][1]), *i));
+    let mut at = vec![[0, 0]; boxes.len()];
+    let (mut x, mut y, mut tall) = (PAD, PAD, 0);
+    for i in order {
+        let [w, h] = boxes[i];
+        if x > PAD && x + w + PAD > width {
+            (x, y, tall) = (PAD, y + tall + PAD, 0);
+        }
+        at[i] = [x, y];
+        x += w + PAD;
+        tall = tall.max(h);
+    }
+    (at, y + tall + PAD)
+}
+
+/// The scene's script: the hero library's helpers and materials, then this dash's scene.
+fn script() -> Result<String> {
+    let hero = crate::hero::bpy::HERO;
+    let (library, _) = hero.split_once("\nsc = reset()").ok_or_else(|| {
+        tool_err(
+            NAME,
+            "the hero bpy changed: its scene no longer starts with `sc = reset()`",
+        )
+    })?;
+    Ok(format!("{library}\n{}", scene::SCENE))
+}
+
+/// Renders the masters into `out`, unless the same scene is already there; retried once, as another
+/// job may have held the card.
+fn render(ctx: &Ctx, out: &Path, plates: &[Plate]) -> Result<()> {
+    std::fs::create_dir_all(out).map_err(|e| io_err(out, e))?;
+    let (source, params) = (script()?, params(out, plates));
+    let text = params.to_string();
+    let fp = crate::ledger::fingerprint(&[source.as_bytes(), crate::recipes::PRELUDE.as_bytes(), text.as_bytes()]);
+    let fp_path = out.join(".fp");
+    let there = plates
+        .iter()
+        .all(|p| (0..p.keys.len()).all(|k| out.join(master_file(p, k)).is_file()));
+    if there && std::fs::read_to_string(&fp_path).is_ok_and(|s| s.trim() == fp) {
+        println!("  plates: cached");
+        return Ok(());
+    }
+    println!("  blender: {} plates, {SAMPLES} samples", plates.len());
+    if let Err(first) = crate::blender::run(&ctx.paths, NAME, &source, &params) {
+        eprintln!("  retrying once after: {first}");
+        std::thread::sleep(std::time::Duration::from_secs(20));
+        crate::blender::run(&ctx.paths, NAME, &source, &params)?;
+    }
+    std::fs::write(&fp_path, &fp).map_err(|e| io_err(&fp_path, e))
+}
+
+/// Renders the hardware, keeps the graded masters, and packs each view's atlas and the table.
+fn build_plates(ctx: &Ctx) -> Result<()> {
+    let out = ctx.scratch(NAME)?.join("plates");
+    let store = masters("blender")?;
+    let all: Vec<Plate> = (0..VIEWS.len()).flat_map(plates).collect();
+    render(ctx, &out, &all)?;
+
+    let mut table = serde_json::Map::new();
+    let mut over = Vec::new();
+    println!("  luminance at 1:1          p5    p50    p95    max  lit");
+    for (v, view) in VIEWS.iter().enumerate() {
+        let (mut names, mut rects, mut runtime) = (Vec::new(), Vec::new(), Vec::new());
+        for p in all.iter().filter(|p| p.view == v) {
+            for k in 0..p.keys.len() {
+                let mut master = img::load(&out.join(master_file(p, k)))?.to_channels(4);
+                let want = [p.rect[2] as usize * SCALE, p.rect[3] as usize * SCALE];
+                if [master.w, master.h] != want {
+                    let got = [master.w, master.h];
+                    return Err(tool_err(
+                        NAME,
+                        format!("{} is {got:?}, not {want:?}", master_file(p, k)),
+                    ));
+                }
+                if p.light != Light::Lamp {
+                    roll_off(&mut master);
+                    if let Some(l) = measure(&master) {
+                        let file = master_file(p, k);
+                        println!(
+                            "    {file:<24} {:.4} {:.4} {:.3} {:.3} {:3.0}%",
+                            l.p5,
+                            l.p50,
+                            l.p95,
+                            l.max,
+                            l.share * 100.0
+                        );
+                        if l.p95 > CAPS.0 || l.max > CAPS.1 {
+                            over.push(file);
+                        }
+                    }
+                }
+                if let Some(d) = &store {
+                    img::write_file(&d.join(master_file(p, k)), &img::encode_png(&master, true, true)?)?;
+                }
+                names.push(if p.keys.len() > 1 {
+                    format!("{}_k{k}", p.name)
+                } else {
+                    p.name.clone()
+                });
+                rects.push(p.rect);
+                runtime.push(img::box_down(&master, SCALE / RUNTIME));
+            }
+        }
+        let sizes: Vec<[usize; 2]> = runtime.iter().map(|m| [m.w, m.h]).collect();
+        let width = sizes.iter().map(|s| s[0]).max().unwrap_or(0) + 2 * PAD;
+        let (at, height) = shelves(&sizes, width);
+        let mut atlas = Img::new(width, height, 4);
+        for (m, [x, y]) in runtime.iter().zip(&at) {
+            atlas.paste(m, *x, *y);
+        }
+        let rows: Vec<Value> = (0..names.len())
+            .map(|i| json!({"name": names[i], "px": [at[i][0], at[i][1], sizes[i][0], sizes[i][1]], "rect": rects[i]}))
+            .collect();
+        table.insert(view.name.into(), json!({"size": [width, height], "plates": rows}));
+        if over.is_empty() {
+            let rel = format!("{DIR}/{}.png", view.name);
+            let bytes = img::save_png(&dithered(&atlas), &ctx.abs(&rel), false, true)?;
+            println!("    {rel}, {width}x{height}, {} KB", bytes / 1024);
+        }
+    }
+    if !over.is_empty() {
+        let list = over.join(", ");
+        return Err(tool_err(NAME, format!("over the static caps {CAPS:?}: {list}")));
+    }
+    let text = serde_json::to_string_pretty(&table).map_err(|e| tool_err(NAME, e.to_string()))?;
+    img::write_file(&ctx.abs(&format!("{DIR}/plates.json")), text.as_bytes())?;
     Ok(())
 }
 
-/// The sprite step's name (for `--only`).
-const SPRITES_NAME: &str = "tread_seismograph_sprites";
-
-/// Output px per local px of the atlas render (the parts are already modelled at twice their
-/// on-screen size, so a master is four times it).
-const SPRITE_SCALE: f32 = 2.0;
-
-/// Box-filter factor from a master to its runtime file (twice the on-screen size).
-const RUNTIME_DOWN: usize = 2;
-
-/// Cycles samples for the atlas.
-const SPRITE_SAMPLES: u32 = 384;
-
-/// The atlas frame (local px of the render, not screen positions).
-const ATLAS: [f32; 4] = [-720.0, -200.0, 1440.0, 400.0];
-
-/// One sprite of the atlas: its file stem, its cell `(x, y, w, h)` in atlas px, and where the
-/// dash anchors it (the cell centre is the anchor for every sprite).
-struct Cell {
-    name: &'static str,
-    rect: [f32; 4],
-    what: &'static str,
-}
-
-/// The cells. Each holds one part with at least 8 px of clear margin.
-const CELLS: [Cell; 7] = [
-    Cell {
-        name: "beam",
-        rect: [-690.0, -180.0, 1380.0, 40.0],
-        what: "bridge beam: a drawn steel bar with turned end bosses; the dash scales it per bridge row (front pens, rear pens)",
-    },
-    Cell {
-        name: "drum",
-        rect: [-640.0, -96.0, 340.0, 72.0],
-        what: "record drum: the smoked paper wrapped round a steel roller with turned ends, a polished chamfer and knee, clamp rings and axle stubs; centre = the paper's contact line",
-    },
-    Cell {
-        name: "pen_carriage",
-        rect: [-244.0, -96.0, 88.0, 72.0],
-        what: "pen carriage: brushed-steel block on the bridge, blackened cap screws, polished pivot boss",
-    },
-    Cell {
-        name: "stop_block",
-        rect: [-104.0, -108.0, 48.0, 96.0],
-        what: "limiter end-stop: steel block with a clear lens (the dash strobes the lens only, RL15 at the live limiter_rpm)",
-    },
-    Cell {
-        name: "stylus_head",
-        rect: [8.0, -90.0, 64.0, 80.0],
-        what: "rpm stylus head: steel saddle riding the rail, needle up to the trace line; centre = the rail contact point",
-    },
-    Cell {
-        name: "stylus_tip",
-        rect: [124.0, -100.0, 52.0, 80.0],
-        what: "rpm stylus tip: clear PMMA capsule in a polished rim; the dash lights it in the stage colour and locks it violet from shift_rpm",
-    },
-    Cell {
-        name: "pen_arm",
-        rect: [288.0, -92.0, 264.0, 264.0],
-        what: "pen arm: faceted steel arm with a counterweight and an ink nib; points up, pivot at the image centre (the kit rotates it)",
-    },
-];
-
-/// One station of a turned profile along the screen's x axis: position `x` and radius `r` (px),
-/// the material slot of the band from here to the next station, and whether the surface breaks
-/// here (a hard edge gets its own ring, so smooth shading does not round it).
-#[derive(Debug, Clone, Copy)]
-struct Station {
-    x: f32,
-    r: f32,
-    mat: u8,
-    hard: bool,
-}
-
-/// Shorthand for a station.
-const fn st(x: f32, r: f32, mat: u8, hard: bool) -> Station {
-    Station { x, r, mat, hard }
-}
-
-/// A left half profile mirrored about x = 0 into the whole part (the last left station's band
-/// crosses the middle).
-fn mirrored(left: &[Station]) -> Vec<Station> {
-    let n = left.len();
-    let mut all = left.to_vec();
-    for m in 0..n {
-        let src = left[n - 1 - m];
-        let mat = if m + 1 < n { left[n - 2 - m].mat } else { src.mat };
-        all.push(Station { x: -src.x, mat, ..src });
-    }
-    all
-}
-
-/// Revolves a profile about an axis along the screen's x, resting on the dial plane (the lowest
-/// point at z = 0, the crown at z = 2 × the largest radius, seen from above along the centre
-/// line). Both ends are closed by flat caps in slot `cap`. Polygons face outwards.
-fn turned(profile: &[Station], segs: usize, cap: u8) -> Mesh {
-    let segs = segs.max(8);
-    let lift = profile.iter().fold(0.0_f32, |m, s| m.max(s.r));
-    let mut mesh = Mesh {
-        smooth: true,
-        ..Mesh::default()
-    };
-    let ring = |mesh: &mut Mesh, s: &Station| -> u32 {
-        let base = mesh.verts.len() as u32;
-        for j in 0..segs {
-            let a = std::f32::consts::TAU * j as f32 / segs as f32;
-            mesh.verts.push([s.x, s.r * a.cos(), lift + s.r * a.sin()]);
-        }
-        base
-    };
-    let n = profile.len();
-    // Ring entering and leaving each station (the same ring unless the station is hard).
-    let mut rings = Vec::with_capacity(n);
-    for (i, s) in profile.iter().enumerate() {
-        let inn = ring(&mut mesh, s);
-        let out = if s.hard && i > 0 && i + 1 < n {
-            ring(&mut mesh, s)
-        } else {
-            inn
-        };
-        rings.push((inn, out));
-    }
-    let k = segs as u32;
-    for i in 0..n.saturating_sub(1) {
-        let (a, b) = (rings[i].1, rings[i + 1].0);
-        for j in 0..k {
-            let j1 = (j + 1) % k;
-            mesh.faces.push(vec![a + j, a + j1, b + j1, b + j]);
-            mesh.mats.push(profile[i].mat);
-        }
-    }
-    // Flat caps on rings of their own: the left one faces −x, the right one +x.
-    if let (Some(first), Some(last)) = (profile.first(), profile.last()) {
-        let l = ring(&mut mesh, first);
-        mesh.faces.push((0..k).rev().map(|j| l + j).collect());
-        mesh.mats.push(cap);
-        let r = ring(&mut mesh, last);
-        mesh.faces.push((0..k).map(|j| r + j).collect());
-        mesh.mats.push(cap);
-    }
-    mesh
-}
-
-/// Slots of the turned parts.
-const TURN: u8 = 0;
-const KNEE: u8 = 1;
-const PAPER: u8 = 2;
-const AXLE: u8 = 3;
-const BAR: u8 = 2;
-
-/// The record drum's left half (twice on-screen px): axle stub, end face, chamfer into a
-/// rounded knee, the turned shoulder, a raised clamp ring, then the paper over the barrel.
-const DRUM_LEFT: [Station; 11] = [
-    st(-156.0, 6.5, AXLE, true),
-    st(-142.0, 6.5, TURN, true),
-    st(-142.0, 17.0, KNEE, true),
-    st(-138.6, 20.9, KNEE, false),
-    st(-137.7, 21.75, KNEE, false),
-    st(-136.5, 22.0, TURN, true),
-    st(-124.0, 22.0, TURN, true),
-    st(-124.0, 22.8, KNEE, true),
-    st(-120.0, 22.8, TURN, true),
-    st(-120.0, 22.4, PAPER, true),
-    st(-60.0, 22.4, PAPER, false),
-];
-
-/// The bridge beam's left half: a turned end boss with a chamfered knee, then the drawn bar.
-const BEAM_LEFT: [Station; 7] = [
-    st(-668.0, 5.0, TURN, true),
-    st(-668.0, 9.0, KNEE, true),
-    st(-666.6, 10.2, KNEE, false),
-    st(-665.0, 10.5, TURN, true),
-    st(-654.0, 10.5, TURN, true),
-    st(-654.0, 7.0, BAR, true),
-    st(-300.0, 7.0, BAR, false),
-];
-
-/// The stylus needle: a turned rod along x, tip at −x; rotated 90° clockwise it points up the
-/// screen from the saddle.
-const NEEDLE: [Station; 4] = [
-    st(-28.0, 0.7, 0, true),
-    st(-14.0, 1.6, 0, false),
-    st(0.0, 2.6, 0, true),
-    st(2.0, 2.6, 0, true),
-];
-
-/// The pen arm: a tapered turned rod from the nib (−x) through the pivot (x = 0) to a short
-/// counterweight; rotated 90° clockwise it points up the screen with its pivot at the cell centre.
-const PEN_ARM: [Station; 7] = [
-    st(-118.0, 1.0, 0, true),
-    st(-60.0, 1.6, 0, false),
-    st(-6.0, 2.3, 0, true),
-    st(-6.0, 3.4, 0, true),
-    st(12.0, 3.4, 0, true),
-    st(12.0, 2.0, 0, true),
-    st(14.0, 2.0, 0, true),
-];
-
-/// The materials (linear colours; measured steel F0).
-fn turned_steel() -> Mat {
-    mat::polished(metal::STEEL).rough(0.16).named("ts_turned_steel")
-}
-fn knee_steel() -> Mat {
-    mat::polished(metal::STEEL).named("ts_knee_steel")
-}
-fn brushed_steel() -> Mat {
-    mat::brushed(metal::STEEL).named("ts_brushed_steel")
-}
-fn blackened() -> Mat {
-    mat::polished(metal::GUNMETAL).rough(0.22).named("ts_blackened")
-}
-fn paper() -> Mat {
-    mat::matte([0.004, 0.004, 0.0045]).named("ts_smoked_paper")
-}
-/// Clear glass: transparent in the film, so a lens keeps only its reflections and the dash's
-/// colour, glow and strobe drawn under the sprite show through.
-fn lens() -> Mat {
-    mat::glass([1.0, 1.0, 1.0]).named("ts_clear_lens")
-}
-
-/// The centre of a cell.
-fn centre(c: &Cell) -> [f32; 2] {
-    [c.rect[0] + c.rect[2] * 0.5, c.rect[1] + c.rect[3] * 0.5]
-}
-
-/// The atlas scene: every part in its cell.
-fn atlas_scene() -> Scene {
-    let [x, y, w, h] = ATLAS;
-    let mut sc = Scene::new(
-        "tread_seismograph_sprites",
-        Frame::rect(x, y, w, h).scaled(SPRITE_SCALE),
-    );
-    sc.samples = SPRITE_SAMPLES;
-    sc.passes = Passes {
-        beauty: true,
-        swing: true,
-        data: false,
-        ao: false,
-        rmh: false,
-        emission: false,
-    };
-    let at = |name: &str| CELLS.iter().find(|c| c.name == name).map_or([0.0, 0.0], centre);
-
-    let beam = at("beam");
-    sc.add(Part::mesh(
-        "beam",
-        [beam[0], beam[1]],
-        0.0,
-        turned(&mirrored(&BEAM_LEFT), 48, KNEE),
-        vec![turned_steel(), knee_steel(), brushed_steel()],
-    ));
-
-    let drum = at("drum");
-    sc.add(Part::mesh(
-        "drum",
-        [drum[0], drum[1]],
-        0.0,
-        turned(&mirrored(&DRUM_LEFT), 64, AXLE),
-        vec![turned_steel(), knee_steel(), paper(), blackened()],
-    ));
-
-    let [cx, cy] = at("pen_carriage");
-    sc.add(Part::extrude(
-        "pen_carriage",
-        Outline::rrect(cx, cy, 60.0, 36.0, 6.0, 8),
-        0.0,
-        16.0,
-        3.0,
-        brushed_steel(),
-    ));
-    sc.add(Part::dome(
-        "pen_pivot",
-        [cx, cy + 10.0],
-        16.0,
-        6.0,
-        3.0,
-        1.5,
-        [knee_steel(), turned_steel()],
-    ));
-    for sx in [-1.0, 1.0] {
-        sc.add(Part::dome(
-            "pen_screw",
-            [cx + sx * 20.0, cy - 9.0],
-            16.0,
-            3.2,
-            1.6,
-            0.6,
-            [blackened(), blackened()],
-        ));
-    }
-
-    let [cx, cy] = at("stop_block");
-    sc.add(Part::extrude(
-        "stop_block",
-        Outline::rrect(cx, cy, 24.0, 80.0, 4.0, 6),
-        0.0,
-        10.0,
-        2.0,
-        brushed_steel(),
-    ));
-    sc.add(Part::extrude(
-        "stop_lens_well",
-        Outline::rrect(cx, cy, 16.0, 68.0, 4.0, 6),
-        6.0,
-        3.0,
-        0.6,
-        mat::piano_black(),
-    ));
-    sc.add(Part::extrude(
-        "stop_lens",
-        Outline::rrect(cx, cy, 16.0, 68.0, 4.0, 6),
-        9.0,
-        2.5,
-        1.2,
-        lens(),
-    ));
-
-    // The stylus head: a saddle wider at the rail, its needle up to the trace line.
-    let [cx, cy] = at("stylus_head");
-    let saddle = Outline {
-        points: vec![
-            [cx + 20.0, cy + 22.0],
-            [cx - 20.0, cy + 22.0],
-            [cx - 14.0, cy - 8.0],
-            [cx + 14.0, cy - 8.0],
-        ],
-    };
-    sc.add(Part::extrude("stylus_saddle", saddle, 0.0, 12.0, 2.5, brushed_steel()));
-    sc.add(
-        Part::mesh(
-            "stylus_needle",
-            [cx, cy - 6.0],
-            6.0,
-            turned(&NEEDLE, 24, 0),
-            vec![brushed_steel()],
-        )
-        .rotated(90.0),
-    );
-
-    let [cx, cy] = at("stylus_tip");
-    sc.add(Part::extrude(
-        "stylus_tip",
-        Outline::rrect(cx, cy, 32.0, 60.0, 16.0, 12),
-        0.0,
-        6.0,
-        5.0,
-        lens(),
-    ));
-
-    // The pen arm points up the screen from its pivot (the cell centre), as the kit's sprites do.
-    let [cx, cy] = at("pen_arm");
-    sc.add(Part::mesh("pen_arm", [cx, cy], 0.0, turned(&PEN_ARM, 24, 0), vec![brushed_steel()]).rotated(90.0));
-    sc.add(Part::dome(
-        "pen_arm_hub",
-        [cx, cy],
-        2.0,
-        4.6,
-        2.4,
-        1.0,
-        [knee_steel(), turned_steel()],
-    ));
-    sc.add(Part::dome(
-        "pen_nib",
-        [cx, cy - 118.0],
-        0.0,
-        4.2,
-        3.2,
-        1.0,
-        [mat::piano_black(), knee_steel()],
-    ));
-    sc
-}
-
-/// A cell's pixel box in the atlas render.
-fn cell_px(c: &Cell) -> [usize; 4] {
-    let px = |v: f32| (v * SPRITE_SCALE).round().max(0.0) as usize;
-    [
-        px(c.rect[0] - ATLAS[0]),
-        px(c.rect[1] - ATLAS[1]),
-        px(c.rect[2]),
-        px(c.rect[3]),
-    ]
-}
-
-/// Renders the atlas, writes each sprite's runtime file per key and the masters, and the dash's
-/// own ledger.
-fn build_sprites(ctx: &mut Ctx) -> Result<()> {
-    let out_dir = ctx.abs(DIR);
-    std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
-    let scratch = ctx.scratch(MASTERS_SUB)?.join("sprites");
-    let masters = crate::lane::masters_dir(MASTERS_SUB).ok().map(|d| d.join("blender"));
-    if let Some(d) = &masters {
-        std::fs::create_dir_all(d).map_err(|e| io_err(d, e))?;
-    }
-    let sc = atlas_scene();
-    println!(
-        "  blender sprite atlas ({} parts, {SPRITE_SAMPLES} samples)",
-        sc.parts.len()
-    );
-    let out = sc.render(&ctx.paths, &scratch)?;
-    let keys: Vec<f32> = core::iter::once(crate::hero::rig::SWING[0])
-        .chain(sc.swing.iter().copied())
-        .collect();
-    let mut rows = Vec::new();
-    for (k, beauty) in out.beauty.iter().enumerate() {
-        let im = img::load(beauty)?.to_channels(4);
-        if let Some(d) = &masters {
-            let dst = d.join(format!("atlas_k{k}.png"));
-            std::fs::copy(beauty, &dst).map_err(|e| io_err(&dst, e))?;
-            println!("    master {}", dst.display());
-        }
-        for c in &CELLS {
-            let [x0, y0, w, h] = cell_px(c);
-            let (w, h) = (w.min(im.w.saturating_sub(x0)), h.min(im.h.saturating_sub(y0)));
-            let master = im.crop(x0, y0, w, h);
-            let small = img::box_down(&master, RUNTIME_DOWN);
-            let file = format!("{}_k{k}.png", c.name);
-            let rel = format!("{DIR}/{file}");
-            let bytes = img::save_png(&small, &ctx.abs(&rel), false, true)?;
-            rows.push(format!(
-                "| `{file}` | colour, straight alpha | {}x{} | {} KB | blender:hero (Cycles {SPRITE_SAMPLES} samples, seed 0 (Blender's default), ortho atlas at {SPRITE_SCALE}x, cell {:?}, box-filtered /{RUNTIME_DOWN}; master `masters\\blender\\atlas_k{k}.png`) key azimuth {:.0}° | MIT (asset-forge) | {} |",
-                small.w,
-                small.h,
-                bytes / 1024,
-                c.rect,
-                keys.get(k).copied().unwrap_or(0.0),
-                c.what,
-            ));
-        }
-    }
+/// Writes the dash's own ledger from the files that are there.
+fn write_ledger(ctx: &Ctx) -> Result<()> {
     let mut md = String::from(
-        "# TreadSeismograph assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters tread_seismograph build --set tread_seismograph` (recipe `tools/asset-forge/src/recipes/tread_seismograph.rs`). The sprites are cut from one ortho Blender atlas; each runtime file is twice its on-screen size in the cockpit view, and `_k0` is the rest key, `_k1` and `_k2` the G-swing keys the dash blends by lateral G. Lenses and the stylus tip are clear and unlit: the dash adds colour, glow and the limiter strobe. The dash draws its procedural parts when a file is missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# TreadSeismograph assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters tread_seismograph build --set tread_seismograph` (recipe `tools/asset-forge/src/recipes/tread_seismograph.rs`). The dash draws a plain procedural part for each when a file is missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
-    for r in &SOOT {
+    let blender = format!(
+        "blender:recipes/tread_seismograph/scene.rs (Cycles {SAMPLES} samples, seed {SEED}, {SCALE}x masters in 16 bit, highlights rolled off from {} to {}, box filtered to {RUNTIME}x, dithered); masters `masters\\blender\\`",
+        KNEE.0, KNEE.1
+    );
+    let soot = &SOOT[GRAIN_FROM];
+    let comfy = format!(
+        "comfyui:hero::texture::make_texture (SDXL base 1.0 + refiner, seam pass, 4x-UltraSharp) seed={} prompt=\"{}\" → grain only (high pass), {GRAIN_SIZE} px; master `masters\\comfyui\\{}.png`",
+        soot.seed, soot.prompt, soot.name
+    );
+    let files = [
+        (
+            "cockpit.png",
+            "colour, straight alpha, atlas",
+            &blender,
+            "MIT (asset-forge)",
+            "belts, rows, wheels, pens, rpm rail, stylus and stop of the cockpit view",
+        ),
+        (
+            "hood.png",
+            "colour, straight alpha, atlas",
+            &blender,
+            "MIT (asset-forge)",
+            "the same parts of the hood view",
+        ),
+        (
+            "grain.png",
+            "light and dark specks, straight alpha, tile",
+            &comfy,
+            "CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge)",
+            "the paper's grain while the car is parked or creeping",
+        ),
+    ];
+    for (file, kind, generator, licence, used) in files {
+        let path = ctx.abs(&format!("{DIR}/{file}"));
+        let Ok(bytes) = std::fs::read(&path) else { continue };
+        let (w, h) = crate::lane::png_size(&bytes).unwrap_or_default();
         let _ = writeln!(
             md,
-            "| `{}.png` (master only: `masters\\comfyui\\`) | colour, seamless | {SOOT_SIZE}x{SOOT_SIZE} | master | comfyui:hero::texture::make_texture (SDXL base 1.0 + refiner, seam pass, 4x-UltraSharp) seed={} prompt=\"{}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | soot ground candidate for the paper strips (pending the 1:1 vet and Asset check) |",
-            r.name, r.seed, r.prompt,
+            "| `{file}` | {kind} | {w}x{h} | {} KB | {generator} | {licence} | {used} |",
+            bytes.len() / 1024
         );
     }
-    for r in rows {
-        let _ = writeln!(md, "{r}");
-    }
-    let ledger = ctx.abs(&format!("{DIR}/ASSETS.md"));
-    img::write_file(&ledger, md.as_bytes())?;
-    println!("  wrote {DIR}/ (sprites + ASSETS.md)");
+    md.push_str("| `plates.json` | table | | | the same recipe | MIT (asset-forge) | where each plate lies in its atlas (`px`) and on the screen (`rect`, round the view's anchor); the dash's tests hold its own table against it |\n");
+    img::write_file(&ctx.abs(&format!("{DIR}/ASSETS.md")), md.as_bytes())?;
+    println!("  wrote {DIR}/ASSETS.md");
     Ok(())
-}
-
-/// Writes a 1024 px preview of one master; returns its path.
-fn write_preview(src: &Img, path: &Path, dir: &Path) -> Result<PathBuf> {
-    let scale = (1024.0 / src.w.max(1) as f32).min(1.0);
-    let (w, h) = (
-        ((src.w as f32 * scale).round() as usize).max(1),
-        ((src.h as f32 * scale).round() as usize).max(1),
-    );
-    let small = src.resize(w, h, false);
-    let stem = path
-        .file_stem()
-        .map_or_else(|| "master".into(), |s| s.to_string_lossy().to_string());
-    let out = dir.join(format!("{stem}_preview.png"));
-    img::save_png(&small, &out, false, true)?;
-    Ok(out)
-}
-
-/// A path's file name.
-fn file_name(p: &Path) -> String {
-    p.file_name()
-        .map_or_else(String::new, |s| s.to_string_lossy().to_string())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn near(a: f32, b: f32) -> bool {
+        (a - b).abs() < 0.06
+    }
+
     #[test]
     fn candidates_have_distinct_names_and_seeds() {
         assert_ne!(SOOT[0].name, SOOT[1].name);
         assert_ne!(SOOT[0].seed, SOOT[1].seed);
-        for r in &SOOT {
-            assert!(r.name.starts_with("tread_seismograph_"));
-        }
+        assert!(SOOT.iter().all(|r| r.name.starts_with(NAME)));
     }
 
     #[test]
-    fn prompt_is_flat_lit_material_and_rejects_what_the_dash_draws() {
+    fn the_prompt_asks_for_soot_and_rejects_what_the_dash_draws() {
         for word in ["soot", "paper", "uniform", "flat top-down", "seamless tileable"] {
             assert!(SOOT_PROMPT.contains(word), "{word}");
         }
@@ -627,106 +872,168 @@ mod tests {
             assert!(SOOT_NEGATIVE.contains(word), "{word}");
         }
     }
+
     #[test]
-    fn cells_sit_inside_the_atlas_and_do_not_overlap() {
-        let [ax, ay, aw, ah] = ATLAS;
-        for c in &CELLS {
-            let [x, y, w, h] = c.rect;
-            assert!(x >= ax && y >= ay && x + w <= ax + aw && y + h <= ay + ah, "{}", c.name);
-        }
-        for (i, a) in CELLS.iter().enumerate() {
-            for b in &CELLS[i + 1..] {
-                let apart = a.rect[0] + a.rect[2] <= b.rect[0]
-                    || b.rect[0] + b.rect[2] <= a.rect[0]
-                    || a.rect[1] + a.rect[3] <= b.rect[1]
-                    || b.rect[1] + b.rect[3] <= a.rect[1];
-                assert!(apart, "{} overlaps {}", a.name, b.name);
-            }
+    fn the_pinhole_is_the_boards() {
+        // Front and rear pens on the paper (board R2.1; hood after its row moved to 3.15 m).
+        let pens = |v: &View, row: (&str, f32, f32)| v.project([row.1 * PX_PER_M, GROUND, -row.2 * PX_PER_M]);
+        let [cockpit, hood] = &VIEWS;
+        let at = [
+            pens(cockpit, ROWS[1]),
+            pens(cockpit, ROWS[0]),
+            pens(hood, ROWS[1]),
+            pens(hood, ROWS[0]),
+        ];
+        let board = [[546.67, 206.0], [131.79, 53.71], [571.43, 145.14], [140.87, 28.87]];
+        for (a, b) in at.iter().zip(&board) {
+            assert!(near(a[0], b[0]) && near(a[1], b[1]), "{a:?} is not {b:?}");
         }
     }
 
     #[test]
-    fn turned_parts_are_closed_and_face_outwards() {
-        for profile in [
-            mirrored(&DRUM_LEFT),
-            mirrored(&BEAM_LEFT),
-            NEEDLE.to_vec(),
-            PEN_ARM.to_vec(),
+    fn every_plate_is_whole_and_inside_its_view() {
+        for (v, view) in VIEWS.iter().enumerate() {
+            let plates = plates(v);
+            assert_eq!(plates.len(), 1 + 2 * (1 + 2 * (1 + LIFTS)) + 2 + PLACES + 1);
+            let mut names: Vec<&str> = plates.iter().map(|p| p.name.as_str()).collect();
+            names.sort_unstable();
+            names.dedup();
+            assert_eq!(names.len(), plates.len(), "every name once");
+            let [ex, ey, ew, eh] = view.env.map(|n| n as i32);
+            for p in &plates {
+                let [x, y, w, h] = p.rect;
+                assert!(w > 0 && h > 0, "{}", p.name);
+                assert!(
+                    x >= ex && y >= ey && x + w <= ex + ew && y + h <= ey + eh,
+                    "{} {:?}",
+                    p.name,
+                    p.rect
+                );
+            }
+            // Nothing of the machine is cut off at the envelope's lower edge.
+            let low = view.project([0.0, AXLE_Y + 13.0, 16.0])[1];
+            assert!(low + 2.0 < (ey + eh) as f32, "{low}");
+        }
+    }
+
+    #[test]
+    fn the_scene_knows_every_layer_and_material_the_recipe_names() {
+        let scene = scene::SCENE;
+        for m in materials() {
+            let name = m["name"].as_str().unwrap().trim_end_matches(char::is_numeric);
+            assert!(scene.contains(name), "{name}");
+        }
+        for layer in [
+            "_wrap", "_flange", "_pen", "_bar%d", "_lens", "_lamp", "_glass", "'belts'", "'lip'", "'rpm_'", "'stylus_",
         ] {
-            let m = turned(&profile, 32, 0);
-            assert_eq!(m.faces.len(), m.mats.len());
-            // Closed once the split rings of the hard edges are welded: every edge is shared by
-            // exactly two polygons, in opposite directions.
-            let key = |v: u32| {
-                let p = m.verts[v as usize];
-                [
-                    (p[0] * 1000.0).round() as i64,
-                    (p[1] * 1000.0).round() as i64,
-                    (p[2] * 1000.0).round() as i64,
-                ]
+            assert!(scene.contains(layer), "{layer}");
+        }
+        assert!(scene.trim_end().ends_with("done()"));
+        assert!(scene.contains("LIFTS = (0.0, 4.4, 8.8)"), "three poses, as LIFTS says");
+        assert!(
+            script().unwrap().contains("def principled"),
+            "the hero library comes first"
+        );
+    }
+
+    #[test]
+    fn highlights_roll_off_under_the_cap_and_the_rest_is_untouched() {
+        let mut last = -1.0;
+        for i in 0..=100 {
+            let v = i as f32 / 100.0;
+            let mut im = Img::from_fn(1, 1, 4, |_, _| [v, v, v, 0.5]);
+            roll_off(&mut im);
+            let (before, after) = (img::srgb_decode(v), img::srgb_decode(im.data[0]));
+            assert!(after > last && after < CAPS.1, "{after}");
+            assert!(before > KNEE.0 || im.data[0] == v);
+            assert_eq!(im.data[3], 0.5);
+            last = after;
+        }
+    }
+
+    #[test]
+    fn a_part_is_measured_where_it_covers_the_pixel() {
+        let grey = img::srgb_encode(0.18);
+        // Half the image is the part, the rest is clear; one screen pixel in 32 is brighter.
+        let im = Img::from_fn(8 * SCALE, 8 * SCALE, 4, |x, y| {
+            let (px, py) = (x / SCALE, y / SCALE);
+            let v = if px == 0 && py == 0 {
+                img::srgb_encode(0.30)
+            } else {
+                grey
             };
-            let mut edges = std::collections::HashMap::new();
-            for f in &m.faces {
-                for i in 0..f.len() {
-                    let (a, b) = (key(f[i]), key(f[(i + 1) % f.len()]));
-                    *edges.entry((a, b)).or_insert(0) += 1;
+            [v, v, v, if px < 4 { 1.0 } else { 0.0 }]
+        });
+        let l = measure(&im).unwrap();
+        assert!(near(l.p50, 0.18) && near(l.max, 0.30) && l.p95 < 0.2, "{l:?}");
+        assert!(measure(&Img::new(SCALE, SCALE, 4)).is_none(), "nothing there");
+    }
+
+    #[test]
+    fn the_dither_keeps_the_mean_and_true_black() {
+        let v = 20.3 / 255.0;
+        let out = dithered(&Img::from_fn(256, 256, 4, |x, _| {
+            if x < 128 {
+                [v, v, v, 1.0]
+            } else {
+                [0.0, 0.0, 0.0, 1.0]
+            }
+        }));
+        let lit: Vec<f32> = out
+            .data
+            .chunks_exact(4)
+            .enumerate()
+            .filter(|(i, _)| i % 256 < 128)
+            .map(|(_, p)| p[0] * 255.0)
+            .collect();
+        let mean = lit.iter().sum::<f32>() / lit.len() as f32;
+        assert!((mean - 20.3).abs() < 0.02, "{mean}");
+        assert!(lit.iter().all(|p| (p - 20.0).abs() < 0.01 || (p - 21.0).abs() < 0.01));
+        assert!(out
+            .data
+            .chunks_exact(4)
+            .enumerate()
+            .all(|(i, p)| i % 256 < 128 || p[0] == 0.0));
+    }
+
+    #[test]
+    fn plates_do_not_touch_in_the_atlas() {
+        for v in 0..VIEWS.len() {
+            let boxes: Vec<[usize; 2]> = plates(v)
+                .iter()
+                .flat_map(|p| {
+                    p.keys
+                        .iter()
+                        .map(|_| [p.rect[2] as usize * RUNTIME, p.rect[3] as usize * RUNTIME])
+                })
+                .collect();
+            let width = boxes.iter().map(|b| b[0]).max().unwrap() + 2 * PAD;
+            let (at, height) = shelves(&boxes, width);
+            assert!(width <= 4096 && height <= 4096, "{width}x{height}");
+            for i in 0..boxes.len() {
+                let ([x, y], [w, h]) = (at[i], boxes[i]);
+                assert!(x >= PAD && y >= PAD && x + w + PAD <= width && y + h + PAD <= height);
+                for j in 0..i {
+                    let ([u, t], [a, b]) = (at[j], boxes[j]);
+                    let apart = x + w + PAD <= u || u + a + PAD <= x || y + h + PAD <= t || t + b + PAD <= y;
+                    assert!(apart, "{i} and {j}");
                 }
             }
-            for (&(a, b), &n) in &edges {
-                assert_eq!(n, 1, "edge {a:?}-{b:?} used twice the same way");
-                assert!(edges.contains_key(&(b, a)), "open edge {a:?}-{b:?}");
-            }
-            // Outwards: every polygon of a band along x (not an end face) in the upper half faces
-            // the camera (+z).
-            let lift = profile.iter().fold(0.0_f32, |acc, s| acc.max(s.r));
-            let mut upper = 0;
-            for f in m.faces.iter().filter(|f| f.len() == 4) {
-                let p = |i: usize| m.verts[f[i] as usize];
-                let xs = [p(0)[0], p(1)[0], p(2)[0], p(3)[0]];
-                let span = xs.iter().fold(f32::MIN, |a, &x| a.max(x)) - xs.iter().fold(f32::MAX, |a, &x| a.min(x));
-                if span < 0.01 || (0..4).any(|i| p(i)[2] <= lift + 0.01) {
-                    continue;
-                }
-                let (a, b, c) = (p(0), p(1), p(2));
-                let e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-                let e2 = [c[0] - b[0], c[1] - b[1], c[2] - b[2]];
-                assert!(e1[0] * e2[1] - e1[1] * e2[0] > 0.0, "an upper polygon faces down");
-                upper += 1;
-            }
-            assert!(upper > 0);
         }
     }
 
     #[test]
-    fn mirrored_profile_is_symmetric() {
-        let all = mirrored(&DRUM_LEFT);
-        let n = all.len();
-        for i in 0..n {
-            assert!((all[i].x + all[n - 1 - i].x).abs() < 1e-4);
-            assert!((all[i].r - all[n - 1 - i].r).abs() < 1e-4);
-        }
-        // The band k from the left and the band k from the right use the same material.
-        for k in 0..n - 1 {
-            assert_eq!(all[k].mat, all[n - 2 - k].mat, "band {k}");
-        }
-    }
-
-    #[test]
-    fn atlas_holds_every_part() {
-        let sc = atlas_scene();
-        for name in [
-            "beam",
-            "drum",
-            "pen_carriage",
-            "stop_block",
-            "stop_lens",
-            "stylus_saddle",
-            "stylus_tip",
-            "pen_arm",
-            "pen_nib",
-        ] {
-            assert!(sc.parts.iter().any(|p| p.name == name), "{name}");
-        }
-        assert!(sc.passes.swing);
+    fn the_grain_is_specks_only() {
+        let soot = Img::from_fn(256, 256, 3, |x, y| {
+            let v = 0.2 + 0.1 * (x as f32 / 256.0) + if (x * 7 + y * 13) % 5 == 0 { 0.05 } else { 0.0 };
+            [v, v, v, 1.0]
+        });
+        let t = grain_tile(&soot);
+        let over = |light: bool| {
+            let part = t.data.chunks_exact(4).filter(|p| (p[0] > 0.5) == light);
+            part.map(|p| p[3]).fold(0.0_f32, f32::max)
+        };
+        assert!(over(true) <= 3.0 * GRAIN_OPACITY.0 + 1e-4 && over(false) <= 3.0 * GRAIN_OPACITY.1 + 1e-4);
+        assert!(over(true) > 0.0 && over(false) > 0.0);
     }
 }

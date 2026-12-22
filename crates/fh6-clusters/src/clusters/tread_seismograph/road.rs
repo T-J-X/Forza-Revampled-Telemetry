@@ -25,13 +25,14 @@ const BUMPS: [(f32, [f32; 2]); 5] = [
 ];
 /// The answer to a bump of height 1: how far (share of the stroke), how fast it swings (Hz) and
 /// how fast it dies (1/s), for the wheel and then for the body (`quarter_car.rs`, damped modes).
-const SWINGS: [(f32, f32, f32); 2] = [(0.30, 11.374, 19.24), (0.09, 1.3506, 2.015)];
+const SWINGS: [(f32, f32, f32); 2] = [(0.25, 11.374, 19.24), (0.08, 1.3506, 2.015)];
 /// The surface between the bumps: wavelength (m), height, and where the left and the right track
 /// stand in the wave (turns).
-const SURFACE: [(f32, f32, [f32; 2]); 3] = [
-    (23.0, 0.022, [0.0, 0.31]),
-    (8.7, 0.013, [0.4, 0.05]),
-    (3.1, 0.007, [0.15, 0.72]),
+const SURFACE: [(f32, f32, [f32; 2]); 4] = [
+    (23.0, 0.026, [0.0, 0.31]),
+    (8.7, 0.018, [0.4, 0.05]),
+    (3.1, 0.013, [0.15, 0.72]),
+    (1.7, 0.009, [0.62, 0.2]),
 ];
 /// Rough surface under all wheels, kerb under the left ones, puddle under the right ones (m before
 /// the end of the run, from and to).

@@ -20,7 +20,7 @@ pub enum Stage {
     Build(u8),
     /// At the shift point: the head is locked on the notch and its lens is lit, steady.
     Shift,
-    /// On the limiter: the lens in the stop strobes as well.
+    /// On the limiter: the head has run on to the stop, still lit, and the lens in the stop strobes.
     Limiter,
 }
 
@@ -62,6 +62,7 @@ const LEAD_OFF_S: f32 = 0.15;
 struct Head {
     spring: Spring,
     shown: f32,
+    goal: f32,
     peak: f32,
     rest_s: f32,
     since_gear_s: f32,
@@ -73,6 +74,7 @@ impl Head {
             // Token `springs.needle`.
             spring: Spring::new(SpringSpec::new(0.070, 0.75), 0.0),
             shown: 0.0,
+            goal: 0.0,
             peak: 0.0,
             rest_s: 0.0,
             since_gear_s: LEAD_OFF_S,
@@ -81,7 +83,15 @@ impl Head {
 
     fn put(&mut self, rpm: f32) {
         self.spring.reset(rpm);
-        self.shown = rpm;
+        (self.shown, self.goal) = (rpm, rpm);
+    }
+
+    /// Travels to `goal`: never past it, and never away from it.
+    fn go(&mut self, goal: f32, rate: f32, dt: f32) {
+        self.goal = goal;
+        self.spring.update_tracking(goal, rate, dt);
+        let (lo, hi) = (self.shown.min(goal), self.shown.max(goal));
+        self.shown = self.spring.value().clamp(lo, hi);
     }
 
     /// The rpm with the limiter's bounce taken out.
@@ -99,13 +109,10 @@ impl Head {
         }
     }
 
-    /// Follows the rpm: never past it, and never away from it.
+    /// Follows the rpm, led by how fast it climbs, but not into a gear change or the stop.
     fn follow(&mut self, rate: f32, limiter: f32, dt: f32) {
         let calm = self.since_gear_s < LEAD_OFF_S || self.peak >= limiter - BOUNCE_RPM;
-        self.spring
-            .update_tracking(self.peak, if calm { 0.0 } else { rate }, dt);
-        let (lo, hi) = (self.shown.min(self.peak), self.shown.max(self.peak));
-        self.shown = self.spring.value().clamp(lo, hi);
+        self.go(self.peak, if calm { 0.0 } else { rate }, dt);
     }
 }
 
@@ -217,15 +224,19 @@ impl Motion {
         let rpm = finite_or(s.rpm, 0.0).max(0.0);
         let limiter = finite_or(s.limiter_rpm, 0.0);
 
-        self.stage = if snap { Stage::Rest } else { self.stage }.next(s, tokens, changed_gear);
-        let locked = self.locked(s);
+        let was = if snap { Stage::Rest } else { self.stage };
+        self.stage = was.next(s, tokens, changed_gear);
+        let cue = !s.no_shift_cue && finite_or(s.shift_rpm, 0.0) >= 1.0;
         self.head.since_gear_s = if changed_gear { 0.0 } else { self.head.since_gear_s + dt };
         if snap {
             self.head.peak = rpm;
         }
         self.head.feel(rpm, limiter, dt);
-        if locked {
+        if self.stage == Stage::Shift && was < Stage::Shift {
             self.head.put(s.shift_rpm);
+        } else if self.stage == Stage::Shift {
+            // Back from the stop, or already there.
+            self.head.go(s.shift_rpm, 0.0, dt);
         } else if snap {
             self.head.put(rpm);
         } else {
@@ -238,7 +249,11 @@ impl Motion {
             self.line.write(self.head.peak, self.stage, dt);
         }
 
-        self.lens = if locked { 1.0 } else { afterglow(self.lens, dt) };
+        self.lens = if cue && self.stage >= Stage::Shift {
+            1.0
+        } else {
+            afterglow(self.lens, dt)
+        };
         let limiting = self.stage == Stage::Limiter;
         let t = self.clock.update(limiting, dt);
         self.stop = if !limiting {
@@ -267,11 +282,6 @@ impl Motion {
                 self.step.reset(self.step_to);
             }
         }
-    }
-
-    /// The head stands locked on the shift notch.
-    fn locked(&self, s: &Signals) -> bool {
-        self.stage >= Stage::Shift && !s.no_shift_cue && finite_or(s.shift_rpm, 0.0) >= 1.0
     }
 
     /// What the revs show this frame.
@@ -338,7 +348,7 @@ impl Motion {
     #[must_use]
     pub fn animating(&self) -> bool {
         self.stage == Stage::Limiter
-            || (self.head.shown != self.head.peak && self.stage < Stage::Shift)
+            || self.head.shown != self.head.goal
             || !self.line.straight(self.head.peak)
             || (self.lens > 0.0 && self.lens < 1.0)
             || self.stop > 0.0
@@ -405,9 +415,13 @@ mod tests {
                     let cue = s.rpm >= s.shift_rpm;
                     assert_eq!(m.stage() >= Stage::Shift, cue, "{limiter} at {pct}: {} rpm", s.rpm);
                     assert_eq!(m.stage() == Stage::Limiter, s.on_limiter);
+                    if m.stage() == Stage::Shift {
+                        assert_eq!(m.head_rpm(), s.shift_rpm, "locked on this car's own notch");
+                    }
                     last = m.stage();
                 }
-                assert_eq!(m.head_rpm(), limiter * pct.min(0.985), "locked on this car's own notch");
+                run(&mut m, &at(limiter, limiter, pct), 1.0 / 60.0, 20);
+                assert_eq!(m.head_rpm(), limiter, "against the stop");
             }
         }
     }
@@ -446,6 +460,34 @@ mod tests {
         assert!(m.lens() < 0.6);
         run(&mut m, &up, 1.0 / 60.0, 20);
         assert_eq!((m.lens(), m.stop()), (0.0, 0.0), "both lamps go right out");
+    }
+
+    #[test]
+    fn on_the_limiter_the_head_runs_on_to_the_stop_and_comes_back_to_the_notch() {
+        for fps in RATES {
+            let dt = 1.0 / fps;
+            let mut m = Motion::new();
+            run(&mut m, &at(8500.0, 8700.0, 0.97), dt, 60);
+            let mut last = m.head_rpm();
+            assert_eq!(last, 8439.0);
+            for i in 0..(0.12 * fps) as u32 {
+                run(&mut m, &at(8690.0, 8700.0, 0.97), dt, 1);
+                assert!(m.head_rpm() >= last && m.head_rpm() <= 8690.0, "frame {i} at {fps}");
+                assert!(
+                    m.lens() == 1.0 && m.stop() > 0.0,
+                    "the glow and the strobe are there at once"
+                );
+                last = m.head_rpm();
+            }
+            assert_eq!(last, 8690.0, "at {fps}");
+            for i in 0..(0.12 * fps) as u32 {
+                run(&mut m, &at(8470.0, 8700.0, 0.97), dt, 1);
+                assert_eq!((m.stage(), m.lens()), (Stage::Shift, 1.0));
+                assert!(m.head_rpm() <= last && m.head_rpm() >= 8439.0, "frame {i} at {fps}");
+                last = m.head_rpm();
+            }
+            assert_eq!(last, 8439.0, "at {fps}");
+        }
     }
 
     #[test]
