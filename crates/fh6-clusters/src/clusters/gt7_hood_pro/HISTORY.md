@@ -70,3 +70,10 @@ Branch `claude/limiter-look-gt7` (PR 240), part 2 of the limiter light. Lead · 
 - The gear stands still on the limiter, as before.
 - In the top gear the limiter shows the same picture without the tile.
 Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\gt7\Gt7HoodPro\`, Penpot page "08 · Limiter look".
+
+### 2026-12-22 · After the change panel of the limiter look
+Branch `claude/limiter-look-gt7` (PR 240). The panel (orch-motorsport, 20:48 UTC, `D:\FH6\orchestrators\reviewers\limiter-style\panel\gt7\ANSWER.md`) found that the look holds and named six points for the two GT7 dashes; Lead · Design answered its questions at 20:55 UTC.
+- After an upshift the red run is dark on that very frame (RL10). Until now 15 and then 2 of its LEDs stayed lit for two more frames, a release from before the car-aware revs.
+- The bar reads the release hysteresis from the tokens and the lowest limiter from the kit. Both were copies.
+- New tests: the bar follows the limiters RL15 names, from 4,500 to 21,000 rpm; through bounces of 3, 5 and 8% and in the top gear nothing of the run changes while the limiter look holds, and the tile lights on the same frame as the run (`common::gt7::assert_the_run_rests_on_the_limiter`).
+- What was older than the look stands in TASK.md.

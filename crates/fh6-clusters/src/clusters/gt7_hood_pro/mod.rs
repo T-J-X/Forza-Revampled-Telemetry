@@ -75,7 +75,7 @@ use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::{
     vec2, Align, BlendMode, Bloom, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient,
     LayerOptions, Layout, LimiterStyle, Logo, Paint, Painter, Palette, Rect, Shape, Signals, Smoothed, SpeedUnit,
-    Spring, Stroke, TextStyle, Tokens, VAlign,
+    Spring, Stroke, TextStyle, Tokens, VAlign, MIN_LIMITER_RPM,
 };
 use geom::{rect, Geom, HOOD};
 use hardware::Sprites;
@@ -85,28 +85,15 @@ use hardware::Sprites;
 const MICHROMA_TRACKING: f32 = 0.36;
 /// The lit LEDs' share of the light below the head LED, so the bar never outshines the gear.
 const TICK_BODY: f32 = 0.78;
-/// Release of the LED run (tokens `motion.shiftLights`: release within 50 ms). The time
-/// constant is set from the bar's length so that a whole bar falls under [`RELEASE_FLOOR`] LEDs
-/// in this time (clear of the half-LED rounding edge): after an upshift the revs drop out of the alert and the bar goes dark within 50 ms, as
-/// GT7's does.
-const TICK_RELEASE_S: f32 = 0.05;
-const RELEASE_FLOOR: f32 = 0.4;
 /// The alert range never starts below this share above idle (GT7 note, "idle near max"), so an
 /// engine that idles high does not light the bar at rest.
 const IDLE_MARGIN: f32 = 1.02;
-/// Off-hysteresis of the shift point and of the alert (tokens' shift hysteresis, rpm, as
-/// PorscheAnalog): an rpm hovering on a threshold neither flashes the tile nor restarts the
-/// strobe's clock.
-const SHIFT_HYSTERESIS_RPM: f32 = fh6_kit::tokens::RevStages::DEFAULT_HYSTERESIS_RPM;
-/// Below this limiter (rpm) the telemetry has not named the car's limiter (a zero packet gives
-/// 1 rpm): the bar stays dark and no alert runs.
-const MIN_LIMITER_RPM: f32 = 1000.0;
 /// The kit's tabular cell (em): a user face's tracking is its widest digit less this.
 const TABULAR_CELL_EM: f32 = 0.6;
 /// The last LEDs of the bar: dark up to the limiter, also at the shift point, then white-hot. They
 /// are the one piece that flashes (RL13).
 const LIMITER_LENSES: usize = 4;
-/// The soft edge of a white LED: sigma (px) and strength. Gone within 4 px, so the four and their
+/// The soft edge of a white LED: sigma (px) and strength. It ends early enough that the four and their
 /// light stay inside 42 px.
 const HOT_EDGE: (f32, f32) = (1.1, 0.5);
 /// An LED's fill while the limiter holds. With the bloom round it a lens has 60% of its mean light at
@@ -207,15 +194,14 @@ struct Faces {
     tracking: Option<f32>,
 }
 
-/// The rev bar's state: GT7's rev alert and the strobe's clock. The bar is no tach: it is dark
-/// below the warning stage and lights across the alert range only.
+/// The rev bar's state: GT7's rev alert, the shift point and the limiter look. The bar is no tach:
+/// it is dark below the warning stage and lights across the alert range only.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 struct RevBar {
     /// The rpm the run shows (the raw rpm; not a number reads 0).
     rpm: f32,
-    /// LEDs lit (fractional while a release runs) and where the run is going.
+    /// LEDs of the run lit this frame (its head LED counts from a half).
     lit: f32,
-    target: f32,
     /// From the warning stage the bar lights, in the warning red.
     alert: bool,
     /// From the shift point the whole bar is lit, steady.
@@ -229,9 +215,11 @@ struct RevBar {
 impl RevBar {
     /// Advances one frame on the shared rev signals (car-aware revs): steady and full from the
     /// shift point, and the shared limiter look ([`LimiterLamps`]) on the limiter, where a bounce
-    /// changes nothing in the run. With `no_shift_cue` (RL17) neither the alert nor the shift state
-    /// shows; the limiter still does.
-    fn update(&mut self, sig: &Signals, palette: &Palette, ticks: usize, dt: f32, fresh: bool) {
+    /// changes nothing in the run. Both states release `hyst` rpm (tokens
+    /// `revStages.hysteresisRpm`) under their thresholds. With `no_shift_cue` (RL17) neither the
+    /// alert nor the shift state shows; the limiter still does. With no limiter named (under
+    /// [`MIN_LIMITER_RPM`]) the bar stays dark.
+    fn update(&mut self, sig: &Signals, palette: &Palette, hyst: f32, ticks: usize, dt: f32, fresh: bool) {
         // No backlash: inside the 590 rpm alert range a held rpm would draw a pull LEDs behind.
         self.rpm = finite(sig.rpm);
         let known = finite(sig.limiter_rpm) >= MIN_LIMITER_RPM;
@@ -239,11 +227,10 @@ impl RevBar {
         let cue = !sig.no_shift_cue;
         // Same-frame attack; a crossing back releases only 120 rpm below the threshold.
         let h = if known && !fresh {
-            SHIFT_HYSTERESIS_RPM / finite(sig.shift_rpm).max(MIN_LIMITER_RPM)
+            finite(hyst).max(0.0) / finite(sig.shift_rpm).max(MIN_LIMITER_RPM)
         } else {
             0.0
         };
-        let was_held = self.lamps.held();
         if known {
             self.lamps.update(sig, dt, self.style);
         } else {
@@ -253,22 +240,15 @@ impl RevBar {
         let stage = palette.stages[2];
         self.alert = known && (self.over || (cue && shift >= if self.alert { stage - h } else { stage }));
         // GT7's strip: dark below the alert, lit across the alert range, full from the shift point.
+        // It is the revs of this very frame, up and down: after an upshift it is dark at once (RL10).
         let run = ticks.saturating_sub(LIMITER_LENSES) as f32;
-        self.target = if self.over {
+        self.lit = if self.over {
             run
         } else if self.alert {
             alert_progress(self.rpm, stage, sig.shift_rpm, sig.idle_rpm) * run
         } else {
             0.0
         };
-        // The pale run goes out on its frame; only the red one falls back.
-        if fresh || was_held || self.target >= self.lit {
-            self.lit = self.target;
-        } else {
-            let tau = TICK_RELEASE_S / (ticks.max(1) as f32 / RELEASE_FLOOR).ln().max(1.0);
-            let k = 1.0 - (-dt / tau).exp();
-            self.lit += (self.target - self.lit) * k;
-        }
     }
 
     /// LEDs of the run lit this frame (the white ones are [`LimiterLamps::light`]'s).
@@ -303,7 +283,7 @@ impl RevBar {
     }
 
     fn animating(&self) -> bool {
-        self.lamps.held() || (self.lit - self.target).abs() > 0.01
+        self.lamps.held()
     }
 }
 
@@ -409,6 +389,8 @@ pub struct Gt7HoodPro {
     fresh: bool,
     logo: Logo,
     light: VirtualLight,
+    /// The tokens' release hysteresis for the rev states (rpm).
+    hyst: f32,
     rev: RevBar,
     gear: HeroGear,
     speed: TabularSpeed,
@@ -457,6 +439,7 @@ impl Gt7HoodPro {
             fresh: true,
             logo: Logo::default(),
             light: VirtualLight::new(t),
+            hyst: t.rev_stages.hysteresis_rpm,
             rev: RevBar::default(),
             gear: HeroGear::new(t),
             speed: TabularSpeed::new(),
@@ -505,7 +488,7 @@ impl Cluster for Gt7HoodPro {
         let fresh = self.fresh;
 
         self.rev.style = input.limiter_style;
-        self.rev.update(&sig, input.palette, g.ticks, dt, fresh);
+        self.rev.update(&sig, input.palette, self.hyst, g.ticks, dt, fresh);
         if fresh {
             self.gear.snap(sig.gear);
         }
@@ -1034,6 +1017,11 @@ pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::common::gt7::RunState;
+    use fh6_kit::{effective_shift_rpm, LIMITER_IN_PCT};
+
+    /// The tokens' shift hysteresis (`revStages.hysteresisRpm`).
+    const HYST: f32 = 120.0;
 
     /// The review car as the host feeds it: the limiter state is the shared latch's entry
     /// (0.985 x 8,700; these tests never sit in its 0.975..0.985 bounce band).
@@ -1067,12 +1055,12 @@ mod tests {
         let mut rev = RevBar::default();
         // GT7's strip is dark at idle, at cruise and right up to the alert.
         for rpm in [900.0, 4000.0, 7000.0, lo() - 5.0] {
-            rev.update(&signals(rpm), &pal, 95, 1.0 / 60.0, true);
+            rev.update(&signals(rpm), &pal, HYST, 95, 1.0 / 60.0, true);
             assert_eq!(rev.count(95), 0, "{rpm} rpm");
             assert!(!rev.alert);
         }
         // Inside the alert range: same-frame attack, at the revs.
-        rev.update(&signals(8150.0), &pal, 95, 1.0 / 60.0, false);
+        rev.update(&signals(8150.0), &pal, HYST, 95, 1.0 / 60.0, false);
         let f = (8150.0 - lo()) / (8439.0 - lo());
         assert_eq!(rev.count(95), (f * 91.0 + 0.5).floor() as usize);
         assert!(rev.alert && !rev.over);
@@ -1080,38 +1068,65 @@ mod tests {
         // last four LEDs are not part of it.
         for k in 0..12 {
             let rpm = if k % 2 == 0 { 8640.0 } else { 8500.0 };
-            rev.update(&signals(rpm), &pal, 95, 1.0 / 60.0, false);
+            rev.update(&signals(rpm), &pal, HYST, 95, 1.0 / 60.0, false);
             assert_eq!(rev.count(95), 91, "frame {k}");
         }
-        // The gear change drops the revs under the alert: the whole run is dark within 50 ms,
-        // three frames at 60 fps, and off the limiter on that very frame.
-        let mut off = rev;
-        off.update(&signals(8690.0), &pal, 95, 1.0 / 60.0, false);
-        off.update(&signals(6500.0), &pal, 95, 1.0 / 60.0, false);
-        assert!(off.count(95) == 0 && off.lamps.light() == 0.0);
-        let mut counts = Vec::new();
-        for _ in 0..3 {
-            rev.update(&signals(6500.0), &pal, 95, 1.0 / 60.0, false);
-            counts.push(rev.count(95));
+        // RL10: an upshift drops the revs under the alert, from the shift point as from the limiter,
+        // and on that very frame the bar is dark.
+        for rpm in [8500.0, 8690.0] {
+            rev.update(&signals(rpm), &pal, HYST, 95, 1.0 / 60.0, false);
+            assert_eq!(rev.count(95), 91, "{rpm} rpm");
+            rev.update(&signals(6500.0), &pal, HYST, 95, 1.0 / 60.0, false);
+            assert!(rev.count(95) == 0 && rev.lamps.light() == 0.0, "after {rpm} rpm");
         }
-        assert_eq!(counts[2], 0, "{counts:?}");
-        assert!(counts[0] < 95 / 2, "{counts:?}");
+    }
+
+    #[test]
+    fn rl15_the_bar_follows_every_cars_own_limiter() {
+        let pal = palette();
+        for max in [4500.0, 7000.0, 7050.0, 8700.0, 9500.0, 12_000.0, 18_000.0, 21_000.0] {
+            let shift = effective_shift_rpm(max, 0.97);
+            let at = |rpm: f32| Signals {
+                max_rpm: max,
+                limiter_rpm: max,
+                on_limiter: rpm >= LIMITER_IN_PCT * max,
+                shift_rpm: shift,
+                shift_fraction: rpm / shift,
+                rpm_fraction: rpm / max,
+                ..signals(rpm)
+            };
+            let mut rev = RevBar::default();
+            rev.update(&at(pal.stages[2] * shift - 1.0), &pal, HYST, 95, 1.0 / 60.0, true);
+            assert!(!rev.alert && rev.count(95) == 0, "{max}: dark under its warning stage");
+            rev.update(&at(shift + 1.0), &pal, HYST, 95, 1.0 / 60.0, false);
+            assert!(rev.over && !rev.lamps.held(), "{max}: its own shift point");
+            assert!(
+                rev.count(95) == 91 && rev.lamps.light() == 0.0,
+                "{max}: whole, no white"
+            );
+            assert_eq!(rev.colors(&pal).0, pal.roles.warning, "{max}");
+            rev.update(&at(LIMITER_IN_PCT * max + 1.0), &pal, HYST, 95, 1.0 / 60.0, false);
+            assert!(rev.lamps.held() && rev.count(95) == 91, "{max}: its own limiter");
+            assert_eq!(rev.lamps.light(), 1.0, "{max}: white on the first frame");
+            let pink = rev.colors(&pal).0.luminance();
+            assert!((pink - PALE_LIGHT).abs() < 1e-3, "{max}: the pale run");
+        }
     }
 
     #[test]
     fn the_shift_is_steady_only_the_limiter_flashes_and_no_shift_cue_shows_only_the_limiter() {
         let pal = palette();
         let mut rev = RevBar::default();
-        rev.update(&signals(6000.0), &pal, 95, 1.0 / 60.0, true);
+        rev.update(&signals(6000.0), &pal, HYST, 95, 1.0 / 60.0, true);
         // RL5, RL7: two seconds between the shift point and the limiter: full, steady, and the
         // last four LEDs dark.
         for _ in 0..120 {
-            rev.update(&signals(8500.0), &pal, 95, 1.0 / 60.0, false);
+            rev.update(&signals(8500.0), &pal, HYST, 95, 1.0 / 60.0, false);
             assert!(rev.over && !rev.lamps.held() && rev.lamps.light() == 0.0 && rev.count(95) == 91);
             assert_eq!(rev.colors(&pal).1, pal.roles.warning);
         }
         // RL13: the four flash on the limiter, lit on its first frame.
-        rev.update(&signals(8690.0), &pal, 95, 1.0 / 60.0, false);
+        rev.update(&signals(8690.0), &pal, HYST, 95, 1.0 / 60.0, false);
         assert!(rev.lamps.held() && rev.lamps.light() == 1.0);
         // RL17: no warning stage and no shift state in the top gear; the limiter still shows.
         let top = |rpm: f32| Signals {
@@ -1121,17 +1136,17 @@ mod tests {
         };
         let mut rev = RevBar::default();
         for rpm in [8000.0, 8450.0, 8560.0] {
-            rev.update(&top(rpm), &pal, 95, 1.0 / 60.0, false);
+            rev.update(&top(rpm), &pal, HYST, 95, 1.0 / 60.0, false);
             assert!(!rev.alert && !rev.over && rev.count(95) == 0, "{rpm}");
         }
-        rev.update(&top(8690.0), &pal, 95, 1.0 / 60.0, false);
+        rev.update(&top(8690.0), &pal, HYST, 95, 1.0 / 60.0, false);
         assert!(rev.lamps.held() && rev.over && rev.count(95) == 91);
         // The engine bounces 8% off it: the run holds, although the revs are under the alert.
         let bounce = Signals {
             limiter_held: true,
             ..top(0.92 * 8700.0)
         };
-        rev.update(&bounce, &pal, 95, 1.0 / 60.0, false);
+        rev.update(&bounce, &pal, HYST, 95, 1.0 / 60.0, false);
         assert!(rev.lamps.held() && rev.count(95) == 91, "the run lets go in a bounce");
     }
 
@@ -1139,10 +1154,10 @@ mod tests {
     fn the_bar_is_red_then_pale_on_the_limiter_and_the_flash_starts_lit() {
         let pal = palette();
         let mut rev = RevBar::default();
-        rev.update(&signals(6000.0), &pal, 95, 1.0 / 60.0, true);
+        rev.update(&signals(6000.0), &pal, HYST, 95, 1.0 / 60.0, true);
         assert_eq!(rev.count(95), 0, "no white run below the alert");
         // The warning stage: the run lights red-pink from the left, steady.
-        rev.update(&signals(8000.0), &pal, 95, 1.0 / 60.0, false);
+        rev.update(&signals(8000.0), &pal, HYST, 95, 1.0 / 60.0, false);
         assert!(rev.alert && !rev.over && rev.count(95) > 0);
         let (body, head) = rev.colors(&pal);
         assert_eq!(head, pal.roles.warning);
@@ -1151,7 +1166,7 @@ mod tests {
         // is one flat pink that does not move.
         let mut lit = Vec::new();
         for _ in 0..12 {
-            rev.update(&signals(8690.0), &pal, 95, 1.0 / 60.0, false);
+            rev.update(&signals(8690.0), &pal, HYST, 95, 1.0 / 60.0, false);
             let (body, head) = rev.colors(&pal);
             assert!(body == head && (body.luminance() - PALE_LIGHT).abs() < 1e-3);
             lit.push(rev.lamps.light() == 1.0);
@@ -1241,19 +1256,19 @@ mod tests {
     fn the_shift_point_holds_through_a_dip_and_an_unknown_limiter_stays_dark() {
         let pal = palette();
         let mut rev = RevBar::default();
-        rev.update(&signals(8000.0), &pal, 95, 1.0 / 60.0, true);
-        rev.update(&signals(8500.0), &pal, 95, 1.0 / 60.0, false);
+        rev.update(&signals(8000.0), &pal, HYST, 95, 1.0 / 60.0, true);
+        rev.update(&signals(8500.0), &pal, HYST, 95, 1.0 / 60.0, false);
         // The shift point is steady: no limiter look until the limiter (RL5).
         assert!(rev.over && !rev.lamps.held());
         // The revs hover 60 rpm under the shift point: the shift state holds (RL10).
         for _ in 0..4 {
-            rev.update(&signals(8380.0), &pal, 95, 1.0 / 60.0, false);
+            rev.update(&signals(8380.0), &pal, HYST, 95, 1.0 / 60.0, false);
             assert!(rev.over && !rev.lamps.held());
         }
         // Well under it, the shift point and then the alert let go.
-        rev.update(&signals(8200.0), &pal, 95, 1.0 / 60.0, false);
+        rev.update(&signals(8200.0), &pal, HYST, 95, 1.0 / 60.0, false);
         assert!(!rev.over && rev.alert);
-        rev.update(&signals(6000.0), &pal, 95, 1.0 / 60.0, false);
+        rev.update(&signals(6000.0), &pal, HYST, 95, 1.0 / 60.0, false);
         assert!(!rev.alert);
         // A zero packet's limiter (1 rpm): no run, no alert, no limiter look.
         let zero = Signals {
@@ -1266,8 +1281,8 @@ mod tests {
             ..Signals::default()
         };
         let mut dark = RevBar::default();
-        dark.update(&zero, &pal, 95, 1.0 / 60.0, true);
-        dark.update(&zero, &pal, 95, 1.0 / 60.0, false);
+        dark.update(&zero, &pal, HYST, 95, 1.0 / 60.0, true);
+        dark.update(&zero, &pal, HYST, 95, 1.0 / 60.0, false);
         assert!(!dark.over && !dark.alert && dark.count(95) == 0 && !dark.lamps.held());
     }
 
@@ -1326,11 +1341,11 @@ mod tests {
         let pal = palette();
         let mut rev = RevBar::default();
         for rpm in [8000.0, 8500.0] {
-            rev.update(&signals(rpm), &pal, 95, 1.0 / 60.0, true);
+            rev.update(&signals(rpm), &pal, HYST, 95, 1.0 / 60.0, true);
             let core = rev.core(&pal).map_or(0.0, Color::luminance);
             assert!(core > pal.roles.warning.luminance(), "{rpm}");
         }
-        rev.update(&signals(8690.0), &pal, 95, 1.0 / 60.0, false);
+        rev.update(&signals(8690.0), &pal, HYST, 95, 1.0 / 60.0, false);
         assert!(rev.core(&pal).is_none());
     }
 
@@ -1353,6 +1368,17 @@ mod tests {
             },
             |dash, pal| Some(dash.rev.colors(pal).0),
         );
+        crate::common::gt7::assert_the_run_rests_on_the_limiter(theme, Gt7HoodPro::new, |dash, pal| {
+            let rev = &dash.rev;
+            RunState {
+                over: rev.over,
+                held: rev.lamps.held(),
+                lit: rev.count(HOOD.ticks),
+                colors: rev.colors(pal),
+                core: rev.core(pal),
+                tile: dash.tile.shown().then_some(dash.tile.digit).flatten(),
+            }
+        });
     }
 
     #[test]
@@ -1360,8 +1386,7 @@ mod tests {
         let four = HOOD
             .tick_rect(HOOD.ticks - LIMITER_LENSES)
             .union(&HOOD.tick_rect(HOOD.ticks - 1));
-        // The edge's light is under 12 of 255 past 3 sigma.
-        let reach = 6.0 * HOT_EDGE.0;
+        let reach = 2.0 * crate::common::gt7::EDGE_REACH * HOT_EDGE.0;
         assert!(
             four.width() + reach <= 42.0 && four.height() + reach <= 42.0,
             "{four:?}"

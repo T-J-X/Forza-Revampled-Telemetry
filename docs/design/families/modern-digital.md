@@ -27,6 +27,7 @@ Gear and speed `display`; labels `text` caps. `primary` = wing fill (fading from
 - **Signature, "Apex lock":** both wings fill from their outer ends and **fuse at the apex exactly at the car's shift rpm**; an axis-lock blade (3 px, white) lights above the apex at fusion. Two comet heads converge outside-in, mirroring the diamonds.
 - **Limiter:** only the diamonds strobe; the fused arch holds the shift colour steadily at 85%.
 - **Gear change:** token motion plus a light sweep across the pod rim.
+- **Shift and limiter on the two GT7 dashes** (`Gt7HoodPro`, `Gt7CockpitPro`; Lead · Design, 2026-12-22): they have no diamonds, their rev light is GT7's strip. At the shift point the lit run is steady red. On the limiter it turns GT7's pale red-pink at 60% of that light and holds, also while the engine bounces, and only its last lenses (four, and two on the cockpit dash), dark until then, flash white-hot inside 42 px.
 
 ## Views
 Hood is primary (`layout.hood`, scrim 0%). Cockpit members (`AmgMbuxSuperscreen`, `DriftGlass`, `GlyphDotMatrix`) use the cockpit envelope with the same grammar.

@@ -191,3 +191,10 @@ Branch `claude/limiter-look-gt7` (PR 240), part 2 of the limiter light. Lead · 
 - The gear no longer pulses on the limiter, in any style.
 - In the top gear the limiter shows the same picture without the tile.
 Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\gt7\Gt7CockpitPro\`, Penpot page "08 · Limiter look".
+
+### 2026-12-22 · After the change panel of the limiter look
+Branch `claude/limiter-look-gt7` (PR 240). The panel (orch-motorsport, 20:48 UTC, `D:\FH6\orchestrators\reviewers\limiter-style\panel\gt7\ANSWER.md`) found that the look holds and named six points for the two GT7 dashes; Lead · Design answered its questions at 20:55 UTC.
+- The pale lens is light inside a lens now (RL3): brightest at its middle, 0.235 on the mean of the lens instead of one flat 0.214, as Lead · Design asked for.
+- New test: through bounces of 3, 5 and 8% and in the top gear nothing of the run changes while the limiter look holds (count, colours, cores), and the tile lights on the same frame as the run (`common::gt7::assert_the_run_rests_on_the_limiter`).
+- RESEARCH.md no longer says that GT7's own run turns pale near the top, and no longer describes a strobe at the shift point.
+- What was older than the look stands in TASK.md.

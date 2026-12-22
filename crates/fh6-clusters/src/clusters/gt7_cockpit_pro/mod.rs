@@ -119,11 +119,14 @@ const LIMITER_LENSES: usize = 2;
 /// A white lens inside its cell (radial, tangential inset): 28 x 8 of 30 x 9 px, a little more than
 /// a red one, so the pair stands out 4.5:1 at a glance.
 const HOT_INSET: [f32; 2] = [1.0, 0.5];
-/// The soft edge of a white lens: sigma (px) and strength. Gone within 3.2 px, so the pair and its
-/// light stay inside 42 px.
+/// The soft edge of a white lens: sigma (px) and strength. It ends early enough that the pair and
+/// its light stay inside 42 px (a test measures it).
 const HOT_EDGE: (f32, f32) = (1.0, 0.5);
-/// A lens's light while the limiter holds: 60% of its mean light at the shift point, 0.357.
-const PALE_LIGHT: f32 = 0.214;
+/// A lens's mean light while the limiter holds: 0.66 of its mean light at the shift point, 0.357,
+/// which is 0.61 on the picture (Lead · Design, 2026-12-22). It falls off inside the lens (RL3), and
+/// [`PALE_FALLOFF`] is the mean of that falloff over the lit lens, 26 x 7 px.
+const PALE_LIGHT: f32 = 0.235;
+const PALE_FALLOFF: f32 = 1.036;
 /// The tokens' cap for static parts on black (relative luminance).
 const STATIC_LUMA: f32 = 0.19;
 /// The static rim and the shift marker (board r10: ink at 42% and 47%, about 0.133 and 0.17).
@@ -196,9 +199,8 @@ struct Faces {
 /// pale red-pink, steady, with two white-hot lenses at its end, the only light that flashes.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 struct RevArch {
-    /// LEDs lit (fractional while a release runs) and where the run is going.
+    /// LEDs of the run lit this frame.
     lit: f32,
-    target: f32,
     /// From the warning stage the whole run is red.
     alert: bool,
     /// At the shift point the run is steady red with its cores lit, and the tile pops.
@@ -237,16 +239,15 @@ impl RevArch {
         self.alert = known && (self.over || (cue && rpm >= if self.alert { stage - h } else { stage }));
         self.mark = known.then(|| (shift / max).clamp(0.0, 1.0));
         let run = ticks.saturating_sub(LIMITER_LENSES);
-        self.target = if !known {
+        // The run follows the data on its frame, up and down (closing line 7: no smoothing of our
+        // own).
+        self.lit = if !known {
             0.0
         } else if held {
             run as f32
         } else {
             lit_count(rpm, max, ticks).min(run) as f32
         };
-        // The run follows the data on its frame, up and down (closing line 7: no smoothing of
-        // our own; a falling run released over 3 frames before).
-        self.lit = self.target;
     }
 
     /// LEDs of the run lit this frame (the white lenses are [`LimiterLamps::light`]'s).
@@ -273,15 +274,15 @@ impl RevArch {
         }
     }
 
-    /// The hot cores of the lit lenses: none in the ink run, and none on the limiter, where a lens
-    /// is one flat colour as GT7's are.
+    /// The hot cores of the lit lenses: none in the ink run, and none on the limiter, where the
+    /// lens's own light falls off from its middle and no white is in the run.
     fn core(&self, pal: &Palette) -> Option<Color> {
         let lift = if self.over { CORE_HOT } else { CORE_WARM };
         (self.alert && !self.lamps.held()).then(|| pal.roles.warning.lerp(pal.roles.ink, lift))
     }
 
     fn animating(&self) -> bool {
-        self.lamps.held() || (self.lit - self.target).abs() > 0.01
+        self.lamps.held()
     }
 }
 
@@ -698,7 +699,15 @@ impl Gt7CockpitPro {
         // envelope (V20).
         let source = pal.roles.warning.intensity(HALO_LIGHT);
         p.layer(opts, |p| draw(p, source, source, None));
-        draw(p, body, head, self.rev.core(pal));
+        if self.rev.lamps.held() {
+            let pale = body.intensity(1.0 / PALE_FALLOFF);
+            for i in 0..n {
+                let light = LimiterLamps::red_lens(pale, ARCH.lens_box(i, LIT_INSET));
+                p.fill(&ARCH.lens(i, LIT_INSET), light);
+            }
+        } else {
+            draw(p, body, head, self.rev.core(pal));
+        }
     }
 
     /// The steering dot on its rail, with a black keyline.
@@ -874,7 +883,6 @@ impl Gt7CockpitPro {
             Gear::Neutral => pal.roles.ink,
             _ => self.gear.color(pal),
         };
-        let color = self.gear.pulsed(color);
         let mut style = TextStyle::new(self.faces.gear, geom::GEAR_CAP)
             .paint(color)
             .align(Align::Left, VAlign::CapTop);
@@ -1077,6 +1085,7 @@ pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::common::gt7::RunState;
     use crate::review::{LIMITER_RPM, STATES};
     use fh6_kit::{effective_shift_rpm, LimiterLatch, LIMITER_IN_PCT, LIMITER_OUT_PCT};
 
@@ -1255,7 +1264,7 @@ mod tests {
         for i in 0..60 {
             g.at(LIMITER_RPM);
             let (body, head) = g.arch.colors(&g.pal);
-            // One flat pink, darker than the lens at the shift point (RL11), and no white in it.
+            // One pink, darker than the lens at the shift point (RL11), and no white in it.
             assert_eq!(body, head);
             assert!((body.luminance() - PALE_LIGHT).abs() < 1e-3 && body != red);
             assert!(g.arch.core(&g.pal).is_none() && g.arch.count(95) == 93, "frame {i}");
@@ -1347,6 +1356,17 @@ mod tests {
             |dash| dash.rev.lamps,
             |dash, pal| Some(dash.rev.colors(pal).0),
         );
+        crate::common::gt7::assert_the_run_rests_on_the_limiter(theme, Gt7CockpitPro::new, |dash, pal| {
+            let rev = &dash.rev;
+            RunState {
+                over: rev.over,
+                held: rev.lamps.held(),
+                lit: rev.count(ARCH.ticks),
+                colors: rev.colors(pal),
+                core: rev.core(pal),
+                tile: dash.tile.shown().then_some(dash.tile.digit).flatten(),
+            }
+        });
     }
 
     #[test]
@@ -1362,8 +1382,40 @@ mod tests {
                 (lo, hi) = (lo.min(corner), hi.max(corner));
             }
         }
-        // The edge's light is under 12 of 255 past 3.13 sigma.
-        let pair = hi - lo + Vec2::splat(2.0 * 3.13 * HOT_EDGE.0);
+        let pair = hi - lo + Vec2::splat(2.0 * crate::common::gt7::EDGE_REACH * HOT_EDGE.0);
         assert!(pair.x <= 42.0 && pair.y <= 42.0, "{pair:?}");
+    }
+
+    #[test]
+    fn rl3_the_pale_lens_is_brightest_at_its_middle_and_has_the_mean_light_it_is_asked_for() {
+        let pale = gt7::red_pink(PALE_LIGHT).intensity(1.0 / PALE_FALLOFF);
+        let mut last = Vec2::ZERO;
+        for i in [0, 47, 92] {
+            let r = ARCH.lens_box(i, LIT_INSET);
+            let Shape::Line { a, b, width_a, .. } = ARCH.lens(i, LIT_INSET) else {
+                panic!("a lens is a line");
+            };
+            assert!(
+                (r.center() - (a + b) * 0.5).length() < 0.01 && r.center() != last,
+                "lens {i}"
+            );
+            assert!((r.width() - (b - a).length()).abs() < 0.01, "lens {i}");
+            last = r.center();
+            let lens = LimiterLamps::red_lens(pale, r);
+            let (mut sum, n) = (0.0, 48);
+            for k in 0..n * n {
+                // The middle of cell k of a 48 by 48 grid over the lens.
+                let at = |c: i32, side: f32| ((c as f32 + 0.5) / n as f32 - 0.5) * side;
+                let at = vec2(at(k % n, width_a), at(k / n, r.height()));
+                sum += lens.sample(at.length() / (0.5 * r.width())).luminance();
+            }
+            let mean = sum / (n * n) as f32;
+            assert!((mean - PALE_LIGHT).abs() < 1e-3, "lens {i}: {mean}");
+            let (middle, rim) = (lens.sample(0.0), lens.sample(1.0));
+            assert!(
+                middle.luminance() > 1.6 * rim.luminance() && middle.r <= 1.0,
+                "lens {i}"
+            );
+        }
     }
 }
