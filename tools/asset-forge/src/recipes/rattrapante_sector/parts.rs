@@ -29,7 +29,7 @@ const ORIGIN: [f32; 2] = [0.0, 0.0];
 pub const BATON_BOW: (u32, f32) = (16, 1.2);
 /// The small facet at the inner end of a baton: how far it reaches along the ridge (in widths of the
 /// baton), and how steep it is (degrees).
-const BATON_END: [f32; 2] = [0.36, 33.0];
+pub const BATON_END: [f32; 2] = [0.30, 40.0];
 const HAND_BOW: (u32, f32) = (36, 9.0);
 
 /// The cockpit's movement, relative to the anchor.
@@ -729,7 +729,7 @@ fn ruby(z: f32) -> Vec<Part> {
 }
 
 /// The distance to the lens sector's border (pivot-relative, positive inside).
-fn lens_field(v: &View) -> impl Fn(f32, f32) -> f32 {
+pub fn lens_field(v: &View) -> impl Fn(f32, f32) -> f32 {
     let [r0, r1, half] = v.lens;
     move |x, y| {
         let r = x.hypot(y);
@@ -746,9 +746,12 @@ fn lens_bounds(v: &View) -> [f32; 4] {
     [-xw, -r1 - 1.0, xw, -r0 * c + 1.0]
 }
 
+/// How wide the sapphire's setting is; its middle lies on the edge of [`lens_field`].
+pub const SETTING_WIDTH: f32 = 14.0;
+
 /// The sapphire's setting: a polished lip either side of a rolled titanium top, round the sector.
 pub fn lens_setting(v: &View) -> Part {
-    const WIDTH: f32 = 14.0;
+    const WIDTH: f32 = SETTING_WIDTH;
     // A picture frame: one satin land that stands highest at the crystal and leans outwards, so
     // each side is one face with one light on it, between two polished lips.
     const LIP: f32 = 1.8;

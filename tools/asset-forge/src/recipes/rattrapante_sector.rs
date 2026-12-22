@@ -144,29 +144,49 @@ const HOOD: View = View {
     mech: false,
 };
 
-/// The dash's studio, `span` px wide, its key at azimuth `key`, aimed at `aim`.
-fn studio(span: f32, key: f32, aim: [f32; 2]) -> Rig {
-    // Name, azimuth from the key, elevation, distance, size (the last two in spans), power and
-    // colour. A baton or a hand at `a` degrees turns its left facet to `a` - 45 from the key and its
-    // right one to `a` + 135. So the fan's bright facets look at 260 to 335 degrees, where three
-    // narrow strips stand (`ring3` to `ring5`), and the others at 80 to 155, where one long weak
-    // one does (`ring1`). The small facet at a baton's inner end looks at `a` + 225, into the low
-    // `ring2`. `ring_key` and `ring0` light the top of the rail and draw the fan of
-    // light on the turned wheel. The `sheet` is the flats' light, the `sheen` the track's.
-    type Lamp = (&'static str, f32, f32, f32, [f32; 2], f32, [f32; 3]);
-    const LAMPS: [Lamp; 10] = [
-        ("key", 0.0, 38.0, 2.2, [0.35, 0.35], 0.80, [1.0, 0.97, 0.92]),
-        ("ring_key", 5.0, 32.0, 1.7, [1.0, 0.42], 0.75, [1.0, 0.98, 0.94]),
-        ("ring0", 45.0, 32.0, 1.7, [0.8, 0.16], 0.11, [1.0, 0.98, 0.95]),
-        ("ring1", 118.0, 31.0, 1.7, [1.7, 0.14], 0.09, [0.92, 0.96, 1.0]),
-        ("ring2", 212.0, 25.0, 1.7, [1.5, 0.20], 0.15, [0.95, 0.975, 1.0]),
-        ("ring3", 263.0, 30.5, 1.7, [0.417, 0.28], 0.17, [1.0, 0.985, 0.96]),
-        ("ring4", 304.0, 30.5, 1.7, [0.478, 0.28], 0.19, [1.0, 0.985, 0.96]),
-        ("ring5", 334.0, 30.5, 1.7, [0.297, 0.28], 0.08, [1.0, 0.985, 0.96]),
-        ("sheet", 347.005, 73.813, 1.3537, [0.35, 0.30], 0.32, [1.0, 0.99, 0.97]),
-        ("sheen", 265.236, 75.319, 1.3439, [0.16, 0.16], 0.04, [0.94, 0.97, 1.0]),
-    ];
-    let lights = LAMPS
+/// A lamp of a studio: name, azimuth from the key, elevation, distance, size (the last two in
+/// spans), power and colour.
+type Lamp = (&'static str, f32, f32, f32, [f32; 2], f32, [f32; 3]);
+
+/// The dash's studio. A hand at `a` degrees turns its left facet to `a` - 45 from the key and its
+/// right one to `a` + 135. So the fan's bright facets look at 260 to 335 degrees, where three narrow
+/// strips stand (`ring3` to `ring5`), and the others at 80 to 155, where one long weak one does
+/// (`ring1`). `ring2` lights the edges that look away from the key. `ring_key` and `ring0` light the
+/// top of the rail and draw the fan of light on the turned wheel. The `sheet` is the flats' light,
+/// the `sheen` the track's.
+const STUDIO: &[Lamp] = &[
+    ("key", 0.0, 38.0, 2.2, [0.35, 0.35], 0.80, [1.0, 0.97, 0.92]),
+    ("ring_key", 5.0, 32.0, 1.7, [1.0, 0.42], 0.75, [1.0, 0.98, 0.94]),
+    ("ring0", 45.0, 32.0, 1.7, [0.8, 0.16], 0.11, [1.0, 0.98, 0.95]),
+    ("ring1", 118.0, 31.0, 1.7, [1.7, 0.14], 0.09, [0.92, 0.96, 1.0]),
+    ("ring2", 212.0, 25.0, 1.7, [1.5, 0.20], 0.15, [0.95, 0.975, 1.0]),
+    ("ring3", 263.0, 30.5, 1.7, [0.417, 0.28], 0.17, [1.0, 0.985, 0.96]),
+    ("ring4", 304.0, 30.5, 1.7, [0.478, 0.28], 0.19, [1.0, 0.985, 0.96]),
+    ("ring5", 334.0, 30.5, 1.7, [0.297, 0.28], 0.08, [1.0, 0.985, 0.96]),
+    ("sheet", 347.005, 73.813, 1.3537, [0.35, 0.30], 0.32, [1.0, 0.99, 0.97]),
+    ("sheen", 265.236, 75.319, 1.3439, [0.16, 0.16], 0.04, [0.94, 0.97, 1.0]),
+];
+
+/// The gold markers' studio, with the same key: on the real dial (reference 06) one long side of a
+/// baton is bright, the other a seventh as bright, and the small facet at its inner end the brightest.
+/// From -55 to +20 degrees, and with the key swung by 25, a baton's left facet looks at 235 to 360
+/// degrees from the key (the unbroken `ring_lit`), its right one at 55 to 180 (`ring_dark`) and its
+/// end at 150 to 270, lower down (`ring_end`).
+const MARKERS: &[Lamp] = &[
+    ("key", 0.0, 38.0, 2.2, [0.35, 0.35], 0.80, [1.0, 0.97, 0.92]),
+    ("ring_lit0", 250.0, 33.0, 1.7, [1.24, 0.34], 0.10, [1.0, 0.985, 0.96]),
+    ("ring_lit1", 290.0, 33.0, 1.7, [1.24, 0.34], 0.17, [1.0, 0.985, 0.96]),
+    ("ring_lit2", 330.0, 33.0, 1.7, [1.24, 0.34], 0.22, [1.0, 0.985, 0.96]),
+    ("ring_lit3", 8.0, 33.0, 1.7, [1.0, 0.34], 0.14, [1.0, 0.98, 0.94]),
+    ("ring_end0", 168.0, 10.0, 1.7, [1.5, 0.20], 0.36, [1.0, 0.985, 0.96]),
+    ("ring_end1", 215.0, 10.0, 1.7, [1.5, 0.20], 0.36, [1.0, 0.985, 0.96]),
+    ("ring_end2", 262.0, 10.0, 1.7, [1.5, 0.20], 0.36, [1.0, 0.985, 0.96]),
+    ("ring_dark", 112.0, 33.0, 1.7, [2.0, 0.30], 0.02, [0.95, 0.975, 1.0]),
+];
+
+/// The studio of `lamps`, `span` px wide, its key at azimuth `key`, aimed at `aim`.
+fn studio(lamps: &[Lamp], span: f32, key: f32, aim: [f32; 2]) -> Rig {
+    let lights = lamps
         .iter()
         .map(|&(name, az, el, dist, size, power, color)| Light {
             name,
@@ -307,12 +327,12 @@ const GLASS: Grade = Grade {
     ..HARDWARE
 };
 
-/// The plate's tint: the double baton as bright as the single ones.
+/// The plate's tint: where the setting of the gear's sapphire lies under its own picture, as dark as
+/// that one, so no bright edge looks out from under it.
 fn dial(v: &View, x: f32, y: f32) -> [f32; 4] {
-    let up = v.piv - y;
-    let half = v.double[0] + 0.5 * v.double[1] + 1.0;
-    let gold = x.abs() < half && up > v.baton[0] - 1.0 && up < v.track[0] - 2.6;
-    let k = if gold { GOLD } else { 1.0 };
+    let band = 0.5 * parts::SETTING_WIDTH + 0.5;
+    let under = v.mech && parts::lens_field(v)(x, y - v.piv).abs() < band;
+    let k = if under { SETTING.gain / HARDWARE.gain } else { 1.0 };
     [k, k, k, 1.0]
 }
 
@@ -407,7 +427,8 @@ struct Picture {
     /// The frame, and where its origin lies relative to the anchor.
     frame: Frame,
     origin: [f32; 2],
-    /// The key light's azimuths.
+    /// The studio it is lit in, and the key light's azimuths.
+    lamps: &'static [Lamp],
     keys: &'static [f32],
     grade: Grade,
     /// The shadows it throws while it moves: the end of the file's name, and the radius over which
@@ -437,6 +458,7 @@ fn pictures(v: &View, map: Option<&PlyMap>) -> Vec<Picture> {
             what,
             frame,
             origin: pivot,
+            lamps: STUDIO,
             keys,
             grade,
             shadows,
@@ -446,17 +468,27 @@ fn pictures(v: &View, map: Option<&PlyMap>) -> Vec<Picture> {
         });
     };
     let [b0, b1, bw] = v.baton;
+    let gold = Grade {
+        gain: GOLD * HARDWARE.gain,
+        ..HARDWARE
+    };
     own(
         "baton",
         "one applied rose-gold baton at 12 o'clock: a roof, two satin facets on one ridge, polished hips",
         span(b0 - 4.0, b1 + 4.0, 0.5 * bw + 4.0),
         &TURNING,
-        Grade {
-            gain: GOLD * HARDWARE.gain,
-            ..HARDWARE
-        },
+        gold,
         &[],
         vec![parts::baton(v)],
+    );
+    own(
+        "double",
+        "the double baton at 12 o'clock, each bar with the black channel its inlay light lies in",
+        span(b0 - 4.0, b1 + 6.0, (v.double[0] + 0.5 * v.double[1] + 4.0).ceil()),
+        &STILL,
+        gold,
+        &[],
+        parts::double_baton(v),
     );
     let hand = |half: f32| span(v.root - 4.0, v.tip + 6.0, half);
     own(
@@ -500,6 +532,11 @@ fn pictures(v: &View, map: Option<&PlyMap>) -> Vec<Picture> {
         &[],
         vec![parts::crystal(v)],
     );
+    for p in &mut out {
+        if p.file.starts_with("baton_") || p.file.starts_with("double_") {
+            p.lamps = MARKERS;
+        }
+    }
     if v.mech {
         out.extend(movement(v));
     }
@@ -546,6 +583,7 @@ fn lamps(v: &View, lens: Frame) -> Vec<Picture> {
         what,
         frame,
         origin: [0.0, v.piv],
+        lamps: STUDIO,
         keys: &DARK,
         // The lamps are the only light, and [`LAMP`] is set for this exposure.
         grade: Grade {
@@ -622,7 +660,6 @@ fn plate(v: &View, map: Option<&PlyMap>) -> Picture {
     let pivot = [0.0, v.piv];
     let mut fan = vec![parts::rail(v)];
     fan.extend(parts::track(v));
-    fan.extend(parts::double_baton(v));
     fan.push(parts::limiter_stop(v));
     let mut all = parts::set_down(fan, 0.0, pivot);
     all.push(parts::counter(v));
@@ -638,12 +675,13 @@ fn plate(v: &View, map: Option<&PlyMap>) -> Picture {
     Picture {
         file: format!("plate_{}", v.tag),
         what: if v.mech {
-            "all that stands still in the cockpit: titanium rail, satin black track with its oxblood sector, rose-gold double baton, limiter stop, shift counter, thin-ply carbon main plate, the split-seconds wheel's steel ring"
+            "all that stands still in the cockpit: titanium rail, satin black track with its oxblood sector, limiter stop, shift counter, thin-ply carbon main plate, the split-seconds wheel's steel ring"
         } else {
-            "all that stands still on the hood: titanium rail, satin black track with its oxblood sector, rose-gold double baton, limiter stop, shift counter"
+            "all that stands still on the hood: titanium rail, satin black track with its oxblood sector, limiter stop, shift counter"
         },
         frame: Frame::envelope(v.anchor),
         origin: [0.0, 0.0],
+        lamps: STUDIO,
         keys: &STILL,
         grade: Grade { tint: dial, ..HARDWARE },
         shadows: &[],
@@ -665,6 +703,7 @@ fn movement(v: &View) -> Vec<Picture> {
         what,
         frame,
         origin,
+        lamps: STUDIO,
         keys,
         grade: HARDWARE,
         shadows: &[],
@@ -770,7 +809,7 @@ impl Picture {
         let frame = self.frame.scaled(MASTER as f32);
         let mut sc = Scene::new(&format!("rattrapante_v2_{}", self.file), frame);
         let aim = [-self.origin[0], -40.0 - self.origin[1]];
-        sc.rig = studio(v.anchor.envelope[2], self.keys[0], aim);
+        sc.rig = studio(self.lamps, v.anchor.envelope[2], self.keys[0], aim);
         sc.rig.exposure = self.grade.stops;
         sc.swing = self.keys[1..].to_vec();
         sc.samples = SAMPLES;
@@ -1045,12 +1084,34 @@ mod tests {
     }
 
     #[test]
+    fn a_marker_mirrors_a_bright_strip_left_and_at_its_end_and_a_dark_one_right() {
+        // Whether a facet that looks `d` degrees from the key sees one of the strips `name`.
+        let sees = |name: &str, d: f32| {
+            MARKERS.iter().filter(|l| l.0.starts_with(name)).any(|l| {
+                let off = (d - l.1 + 180.0).rem_euclid(360.0) - 180.0;
+                off.abs() <= (0.5 * l.4[0] / l.3).atan().to_degrees() + 1.0
+            })
+        };
+        for key in TURNING {
+            let [left, right, end] = [180.0_f32, 0.0, 90.0].map(|n| (n - key).rem_euclid(360.0));
+            assert!(sees("ring_lit", left) && sees("ring_end", end), "key {key}");
+            assert!(!sees("ring_lit", right), "key {key}");
+        }
+        // A face that leans by t mirrors what stands 90 - 2t over the horizon.
+        let mirrored = |lean: f32| 90.0 - 2.0 * lean;
+        let height = |name: &str| MARKERS.iter().find(|l| l.0 == name).expect("the strip is there").2;
+        assert!((height("ring_lit1") - mirrored(0.54_f32.atan().to_degrees())).abs() < 1.0);
+        assert!((height("ring_end1") - mirrored(parts::BATON_END[1])).abs() < 1.0);
+    }
+
+    #[test]
     fn each_view_has_its_pictures() {
         let names = |v: &View| all(v).into_iter().map(|p| (p.file, p.keys.len())).collect::<Vec<_>>();
         let dial = |tag: &str| {
             [
                 ("plate", 3),
                 ("baton", 5),
+                ("double", 3),
                 ("hand", 5),
                 ("split", 5),
                 ("setting", 3),
@@ -1188,7 +1249,7 @@ mod tests {
         assert!((14.0..18.0).contains(&swing), "{swing}");
         // How much of the ring from `az` - swing to `az` + swing burns (in tenths of a degree).
         let share = |key: f32, az: f32| {
-            let lights = studio(1.0, key, [0.0, 0.0]).lights;
+            let lights = studio(STUDIO, 1.0, key, [0.0, 0.0]).lights;
             let n = (10.0 * swing) as i32;
             let hit = (-n..=n).filter(|tenth| {
                 lights.iter().filter(|l| l.strip).any(|l| {
