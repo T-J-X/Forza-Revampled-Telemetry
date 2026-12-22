@@ -29,3 +29,12 @@ The dash's own chat (`Build IsochromaticLoadPath dash`, started by orch-psychede
 - Wing numerals cap 21 px at #6F7D8C (4.98:1); 13 domed lens cells in the wing's flap carry build-up, shift and limiter; the cockpit rim round the gear is the steady shift cue; states 01 to 04 drawn.
 - Reference photos R1, R2 and R3 fetched to `D:\FH6\dashes\isochromatic_load_path\references\photos\`.
 Sheet `boards\r2_sheet.png` posted as P1; R0 request `D:\FH6\orchestrators\reviewers\requests\20261216-0914_IsochromaticLoadPath_board_r2_R0.md`. The Penpot import waits for a writer seat.
+
+### 2026-12-22 · Board r2 on HOLD, board r3 filed for R0
+Lead · Design held r2 at 07:40 UTC (`D:\FH6\dashes\isochromatic_load_path\boards\r2_review_orch-reviewers\FINDINGS.md`): the physics was right, but the body read as broken dashes, the tyres were too bright at idle, the flap cells were out, and the logo needed 16 px clear. r3 redraws the dash (`boards\r3\`, sources `boards\src\r3\`):
+- One closed lit edge round the whole car, 2.51:1 or better at the glance over 2,627 points in six white-light frames. Inside it only the tub's hoop, two sidepod lines and the rear wing.
+- The front wing alone is the tach. It fills from 0 to the puck and more fringes arrive as the revs climb. At the shift the whole wing and the hoop round the gear turn orange and hold. The puck is the limiter strobe (37 x 38 px).
+- Tyres are finite-element rubber blocks pressed at the road and held at the blade, replacing r2's Flamant circles. They are drawn in white light and in one colour; Lead · Design chooses.
+- Full and compact are one layout inside the 1200 x 540 box.
+- One cold read ran on the first r3 (08:56 UTC). It named "an open-wheel racing car seen from above" unprompted; its findings led to the redraw that was filed.
+R0 request: `D:\FH6\orchestrators\reviewers\requests\20261222-0947_IsochromaticLoadPath_board_r3_R0.md`. The r2 entry above calls the front wing "three-element"; it had two elements and endplates.
