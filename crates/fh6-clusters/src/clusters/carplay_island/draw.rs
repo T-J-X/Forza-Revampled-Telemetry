@@ -581,54 +581,37 @@ impl CarplayIsland {
     /// All the sapphire in one layer over the light: the crystals of the dials, the pane and the
     /// island. Nothing else is glass, and no piece lies over another.
     ///
-    /// Over the level middle of a piece the glass does nothing but dim what lies under it, and
-    /// costs as much per pixel as at its cut edge. So the glass itself is drawn round that middle,
-    /// and one black fill as faint as the glass is dark dims the middle.
+    /// Over the level face of a piece the glass does nothing but dim what lies under it, and costs as
+    /// much per pixel as at its cut edge. So the glass itself is drawn in tiles along that edge, and
+    /// black as faint as the glass is dark dims the face between them.
     fn draw_glass(&self, p: &mut Painter<'_>, g: &Geom, pane_x: f32, island_x: f32) {
-        let edge = |piece: Piece, bevel: f32| piece.section(GLASS_RISE * bevel, bevel, GLASS_BASE);
+        let cut = |piece: Piece, bevel: f32| piece.section(GLASS_RISE * bevel, bevel, GLASS_BASE);
         let crystal = g.dial.crystal;
-        let round = |c: Vec2| {
-            let bounds = Rect::from_center_size(c, Vec2::splat(2.0 * crystal.r));
-            Sapphire {
-                glass: &self.glass,
-                piece: edge(Piece::circle(c, crystal.r), crystal.width),
-                bounds,
-                middle: Some(level_middle(bounds, crystal.r, crystal.width)),
-            }
-        };
+        let level = crystal.r - clear_of(crystal.width);
+        let crystals = [g.speed_center(), g.rev_center()].map(|c| (c, RingTiles::new(c, level, crystal.r + 2.0)));
         let i = &g.island;
         let half = i.half.0 + (i.half.1 - i.half.0) * self.island.open();
         let island = Rect::from_center_size(vec2(island_x, i.y), vec2(2.0 * half, i.height));
-        let pieces = [
-            Some(round(g.speed_center())),
-            Some(round(g.rev_center())),
-            g.pane.map(|pane| {
-                let rect = pane.rect.translate(vec2(pane_x, 0.0));
-                Sapphire {
-                    glass: &self.side_lit,
-                    piece: edge(Piece::round_rect(rect, pane.radius), pane.bevel),
-                    bounds: rect,
-                    middle: Some(level_middle(rect, pane.radius, pane.bevel)),
-                }
-            }),
-            // Too low for its middle to be worth it.
-            Some(Sapphire {
-                glass: &self.side_lit,
-                piece: edge(Piece::pill(island), i.bevel),
-                bounds: island,
-                middle: None,
-            }),
-        ];
         p.layer(LayerOptions::glass(0.0), |p| {
-            for s in pieces.iter().flatten() {
-                self.draw_sapphire(p, s);
+            for (c, tiles) in &crystals {
+                let piece = cut(Piece::circle(*c, crystal.r), crystal.width);
+                self.draw_sapphire(p, &self.glass, piece, &tiles.ring, &tiles.inside);
             }
+            if let Some(pane) = &g.pane {
+                let rect = pane.rect.translate(vec2(pane_x, 0.0));
+                let face = level_middle(rect, pane.radius, pane.bevel);
+                let piece = cut(Piece::round_rect(rect, pane.radius), pane.bevel);
+                self.draw_sapphire(p, &self.side_lit, piece, &round_the(face, rect.inset(-2.0)), &[face]);
+            }
+            // The island is too low for its face to be worth it.
+            let piece = cut(Piece::pill(island), i.bevel);
+            self.draw_sapphire(p, &self.side_lit, piece, &[island.inset(-2.0)], &[]);
         });
 
         // The even light round every piece, down to the share of each place.
         let azimuth = self.light.angle();
-        for c in [g.speed_center(), g.rev_center()] {
-            shade_ring(p, c, crystal, azimuth, self.shown());
+        for (c, tiles) in &crystals {
+            shade_ring(p, *c, crystal, &tiles.ring, azimuth, self.shown());
         }
         if let Some(pane) = &g.pane {
             let rect = pane.rect.translate(vec2(pane_x, 0.0));
@@ -678,35 +661,29 @@ impl CarplayIsland {
         }
     }
 
-    fn draw_sapphire(&self, p: &mut Painter<'_>, s: &Sapphire<'_>) {
+    /// One piece of the glass: itself in the tiles `edge`, and only as dark as it is in `face`.
+    fn draw_sapphire(&self, p: &mut Painter<'_>, glass: &OpticalGlass, piece: Piece, edge: &[Rect], face: &[Rect]) {
+        let pieces = [piece];
         let shape = Shape::Blob {
-            pieces: core::slice::from_ref(&s.piece),
+            pieces: &pieces,
             smooth: 0.0,
         };
-        let Some(middle) = s.middle else {
-            p.fill(&shape, *s.glass);
-            return;
-        };
-        for strip in round_the(middle, s.bounds.inset(-2.0)) {
+        for tile in edge {
             p.scoped(|p| {
-                p.clip(strip, 0.0);
-                p.fill(&shape, *s.glass);
+                p.clip(on_pixels(p, *tile), 0.0);
+                p.fill(&shape, *glass);
             });
         }
-        let depth = (s.piece.thickness + s.piece.base) * s.glass.materialize;
-        let dark = 1.0 - level_transmission(s.glass, depth);
-        p.fill(&Shape::rect(middle), self.palette.roles.oled_black.with_alpha(dark));
+        let depth = (piece.thickness + piece.base) * glass.materialize;
+        let dark = self
+            .palette
+            .roles
+            .oled_black
+            .with_alpha(1.0 - level_transmission(glass, depth));
+        for tile in face {
+            p.fill(&Shape::rect(on_pixels(p, *tile)), dark);
+        }
     }
-}
-
-/// A piece of the glass.
-#[derive(Debug, Clone, Copy)]
-struct Sapphire<'a> {
-    glass: &'a OpticalGlass,
-    piece: Piece,
-    bounds: Rect,
-    /// A rectangle in which its face is level, where it is worth leaving out.
-    middle: Option<Rect>,
 }
 
 /// The four sides of the pane's cut edge, each in a strip as deep as the light it throws.
@@ -744,14 +721,13 @@ fn shade_edge(p: &mut Painter<'_>, outline: &Shape<'_>, bevel: f32, sides: &[Lit
 /// outermost half pixel stands so steep that it mirrors the black under it, which would show as a
 /// row of dots; the gap is as dark all the way round. Both reach one pixel beyond the crystal and
 /// no further: the metal lip begins there. `shown` lets the gap come and go with the dash.
-fn shade_ring(p: &mut Painter<'_>, c: Vec2, crystal: Band, azimuth: f32, shown: f32) {
-    let bounds = Rect::from_center_size(c, Vec2::splat(2.0 * crystal.r));
+fn shade_ring(p: &mut Painter<'_>, c: Vec2, crystal: Band, tiles: &[Rect], azimuth: f32, shown: f32) {
     let cut = Shape::circle(c, crystal.r - 0.5 * crystal.width);
     let light = edge::round(c, azimuth);
     let gap = Shape::circle(c, crystal.r);
-    for strip in round_the(level_middle(bounds, crystal.r, crystal.width), bounds.inset(-2.0)) {
+    for tile in tiles {
         p.scoped(|p| {
-            p.clip(on_pixels(p, strip), 0.0);
+            p.clip(on_pixels(p, *tile), 0.0);
             p.set_blend(BlendMode::Multiply);
             p.stroke(&cut, light, Stroke::new(crystal.width + 2.0));
             p.set_blend(BlendMode::Normal);
@@ -760,10 +736,65 @@ fn shade_ring(p: &mut Painter<'_>, c: Vec2, crystal: Band, azimuth: f32, shown: 
     }
 }
 
-/// The largest rectangle of the level face of a round-cornered piece, clear of its cut edge. The
-/// shader looks two pixels further in than the edge for the surface's slope.
+/// How far in from its outline a piece with a cut edge `bevel` wide is level. The shader looks two
+/// pixels further in than the edge for the surface's slope.
+fn clear_of(bevel: f32) -> f32 {
+    bevel + 3.0
+}
+
+/// A ring in tiles that never overlap: twelve that cover it, and five that fill the disc inside it as
+/// far as those leave it. The twelve have less than half the area of a square frame round the ring.
+struct RingTiles {
+    ring: [Rect; 12],
+    inside: [Rect; 5],
+}
+
+impl RingTiles {
+    /// The heights at which its rows end, in inner radii: the twelve tiles are smallest there.
+    const ROWS: [f32; 3] = [0.453, 0.721, 0.907];
+
+    /// The ring between the radii `inner` and `outer` round `c`.
+    fn new(c: Vec2, inner: f32, outer: f32) -> Self {
+        let half_chord = |r: f32, y: f32| (r * r - y * y).max(0.0).sqrt();
+        let tile = |x0: f32, y0: f32, x1: f32, y1: f32| Rect::from_points(c + vec2(x0, y0), c + vec2(x1, y1));
+        let [low, middle, high] = Self::ROWS.map(|h| h * inner);
+        // Each row: where it lies, and its nearest and its farthest height from the centre.
+        let rows = [
+            (-high, -middle, middle, high),
+            (-middle, -low, low, middle),
+            (-low, low, 0.0, low),
+            (low, middle, low, middle),
+            (middle, high, middle, high),
+        ];
+        let inside = rows.map(|(y0, y1, _, far)| tile(-half_chord(inner, far), y0, half_chord(inner, far), y1));
+        let left = rows.map(|(y0, y1, near, far)| tile(-half_chord(outer, near), y0, -half_chord(inner, far), y1));
+        let right = rows.map(|(y0, y1, near, far)| tile(half_chord(inner, far), y0, half_chord(outer, near), y1));
+        let cap = half_chord(outer, high);
+        let [l0, l1, l2, l3, l4] = left;
+        let [r0, r1, r2, r3, r4] = right;
+        Self {
+            ring: [
+                tile(-cap, -outer, cap, -high),
+                l0,
+                r0,
+                l1,
+                r1,
+                l2,
+                r2,
+                l3,
+                r3,
+                l4,
+                r4,
+                tile(-cap, high, cap, outer),
+            ],
+            inside,
+        }
+    }
+}
+
+/// The largest rectangle of the level face of a round-cornered piece, clear of its cut edge.
 fn level_middle(outline: Rect, radius: f32, bevel: f32) -> Rect {
-    let clear = bevel + 3.0;
+    let clear = clear_of(bevel);
     let corner = (radius - clear).max(0.0) * (1.0 - core::f32::consts::FRAC_1_SQRT_2);
     outline.inset(clear + corner)
 }
@@ -793,17 +824,46 @@ mod tests {
 
     #[test]
     fn the_glass_round_a_level_middle_covers_the_rest_once() {
-        let (r, bevel) = (220.6, 3.0);
-        let bounds = Rect::from_center_size(vec2(-472.0, -30.0), Vec2::splat(2.0 * r));
-        let middle = level_middle(bounds, r, bevel);
+        let (radius, bevel) = (58.0, 4.0);
+        let outline = Rect::from_center_size(vec2(0.0, -18.0), vec2(426.0, 396.0));
+        let middle = level_middle(outline, radius, bevel);
         // Its corners lie on the level face, two pixels clear of the cut edge.
-        let corner = (middle.max - bounds.center()).length();
-        assert!(corner <= r - bevel - 2.0 && corner > r - bevel - 6.0, "{corner}");
+        let corner = (middle.max - (outline.max - Vec2::splat(radius))).length();
+        assert!(
+            corner <= radius - bevel - 2.0 && corner > radius - bevel - 6.0,
+            "{corner}"
+        );
         let area = |r: Rect| r.width() * r.height();
-        let strips = round_the(middle, bounds);
-        let covered: f32 = strips.into_iter().map(area).sum();
-        assert!((covered + area(middle) - area(bounds)).abs() < 0.5);
-        assert!(covered < 0.6 * area(bounds), "{covered}");
+        let covered: f32 = round_the(middle, outline).into_iter().map(area).sum();
+        assert!((covered + area(middle) - area(outline)).abs() < 0.5);
+        assert!(covered < 0.25 * area(outline), "{covered}");
+    }
+
+    #[test]
+    fn the_tiles_of_a_ring_cover_it_once_and_stay_out_of_its_face() {
+        for (r, bevel) in [(220.6, 3.5), (205.7, 3.5)] {
+            let c = vec2(-472.0, -30.0);
+            let (inner, outer) = (r - clear_of(bevel), r + 2.0);
+            let tiles = RingTiles::new(c, inner, outer);
+            let holds = |t: &Rect, p: Vec2| p.x >= t.min.x && p.x < t.max.x && p.y >= t.min.y && p.y < t.max.y;
+            for i in 0..720 {
+                let (sin, cos) = (i as f32 * 0.5 + 0.13).to_radians().sin_cos();
+                let at = |radius: f32| c + vec2(cos, sin) * radius;
+                for radius in [inner + 0.01, r - bevel, r, outer - 0.01] {
+                    let count = tiles.ring.iter().filter(|t| holds(t, at(radius))).count();
+                    assert_eq!(count, 1, "{radius} at {i}");
+                    assert!(tiles.inside.iter().all(|t| !holds(t, at(radius))));
+                }
+                // Inside the ring every point belongs to one tile of either kind.
+                for radius in [0.0, 0.3 * r, 0.6 * r, 0.9 * r] {
+                    let all = tiles.ring.iter().chain(&tiles.inside);
+                    assert_eq!(all.filter(|t| holds(t, at(radius))).count(), 1, "{radius} at {i}");
+                }
+            }
+            let area: f32 = tiles.ring.iter().map(|t| t.width() * t.height()).sum();
+            let frame = (2.0 * outer).powi(2) - 2.0 * inner * inner;
+            assert!(area < 0.46 * frame, "{area} of {frame}");
+        }
     }
 
     #[test]
