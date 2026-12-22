@@ -137,7 +137,7 @@ Keys are the Inputs table of `docs/TELEMETRY_USAGE_MATRIX.md`. "Verified" = long
 - **Crashes, huge G, airborne:** clamp the G-ball and any light swing; suspension at full droop when airborne hides the ride-height line rather than reading a false lift.
 - **Stale or paused stream:** the app hides the dash.
 - **Palette extremes, random palettes:** the lamp's white end and the `shift` end both come from palette roles; a lamp colour too dark to light the numerals is clamped to a minimum luminance; red stays for the red zone.
-- **Font swap:** gear, speed and pane digits follow the user's font; ring numerals use the `dial` role on MSDF.
+- **Font swap:** every numeral follows the user's font: gear, speed, pane digits and (changed 2026-12-22, checklist lines 17 and 29) the scale's figures, each no wider than the car's own. The printed words keep the car's lettering.
 - **Reduced-flash mode:** the strip breathes at 2 Hz; the lamps' colour ramp is steady in every mode.
 - **Colour-only cues, colour vision:** the shift cue is carried by strip length and needle position, never by the lamp colour alone; the orange lamp is also a shape (a lit lens) that is either on or off.
 - **Cockpit only;** no hood variant.

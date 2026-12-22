@@ -3,8 +3,9 @@
 //!
 //! - [`RevLatch`]: which rev stage the instrument shows, on the frame the data says so.
 //! - [`Flood`]: the six lamps hidden in the lip, which turn from blue to amber one after another
-//!   before the shift point; the inner wall, red on the limiter; the ring that closes round the
-//!   gear cap; and the one lamp window at 12 o'clock, the only part that ever flashes.
+//!   before the shift point and jump to gold at it; the inner wall, red on the limiter; the ring
+//!   that closes round the gear cap; and the one lamp window at 12 o'clock, the only part that ever
+//!   flashes.
 //! - [`Needle`]: a light aluminium hand on a spring. It never reads past the data, rests on the
 //!   peak of a bounce off the limiter, does not lead for a moment after a gear change, and stands
 //!   still while the engine only wobbles.
@@ -24,13 +25,12 @@ pub(super) const LAMPS: usize = 6;
 const TURNS_AT: [f32; LAMPS] = [0.0, 0.12, 0.34, 0.72, 0.60, 0.28];
 /// How much of the build-up one lamp takes to turn.
 const TURN: f32 = 0.28;
-/// The lamps' common level at rest, what the build-up adds, at the shift point (the brightest
-/// steady state) and on the limiter, where the flashing lamp is the brightest thing.
+/// The lamps' common level at rest, at the shift point (the brightest steady state) and on the
+/// limiter, where the flashing lamp is the brightest thing. Through the build-up they only change
+/// colour, so that the shift is one clear step in light.
 const LEVEL_REST: f32 = 0.62;
 /// See [`LEVEL_REST`].
-const LEVEL_BUILD_UP: f32 = 0.40;
-/// See [`LEVEL_REST`].
-const LEVEL_SHIFT: f32 = 1.25;
+const LEVEL_SHIFT: f32 = 1.45;
 /// See [`LEVEL_REST`].
 const LEVEL_LIMITER: f32 = 0.80;
 /// The shift lifts the wall under the lip by this share more than the rest.
@@ -72,7 +72,7 @@ pub(super) enum Stage {
     Rest,
     /// The last tenth before the shift point: the lamps turn amber one by one, the ring closes.
     BuildUp,
-    /// At the shift point: all amber, steady, the brightest state.
+    /// At the shift point: all gold, steady, the brightest state.
     Shift,
     /// On the limiter: the wall red and steady, the lamp at 12 o'clock flashing.
     Limiter,
@@ -161,7 +161,7 @@ impl Flood {
         let t = build_up(stage, sig.rpm, sig.shift_rpm);
         self.ring = t;
         let level = match stage {
-            Stage::Rest | Stage::BuildUp => LEVEL_REST + LEVEL_BUILD_UP * t,
+            Stage::Rest | Stage::BuildUp => LEVEL_REST,
             Stage::Shift => LEVEL_SHIFT,
             Stage::Limiter => LEVEL_LIMITER,
         };
@@ -189,10 +189,15 @@ impl Flood {
         self.fading = fading || (!limiter && self.beacon > 0.0);
     }
 
+    /// How far the lamps shine past any other state, 0 to 1 at the shift point: there their light
+    /// pales, from amber to gold.
+    pub(super) fn glare(&self) -> f32 {
+        ((self.level - LEVEL_LIMITER) / (LEVEL_SHIFT - LEVEL_LIMITER)).clamp(0.0, 1.0)
+    }
+
     /// How much brighter the wall under the lip is than the lamps' level: only the shift lifts it.
     pub(super) fn rim(&self) -> f32 {
-        let build_up = LEVEL_REST + LEVEL_BUILD_UP;
-        1.0 + RIM * ((self.level - build_up) / (LEVEL_SHIFT - build_up)).clamp(0.0, 1.0)
+        1.0 + RIM * self.glare()
     }
 
     /// How far the rendered light is held back as the lamps get brighter than at rest, as a camera's
@@ -534,9 +539,27 @@ mod tests {
                 (first.level, first.amber, 0.0, 0.0)
             );
         }
-        let others = [LEVEL_REST + LEVEL_BUILD_UP, LEVEL_LIMITER];
-        assert!(others.iter().all(|l| f.level > *l));
+        assert!(f.level > LEVEL_LIMITER && f.glare() == 1.0);
         assert!(!f.animating());
+    }
+
+    /// Lead - Design, 2026-12-22: the last frame before the shift must not look nearly like it.
+    #[test]
+    fn the_build_up_changes_colour_only_and_the_shift_is_one_step_in_light() {
+        let mut f = Flood::default();
+        let drawn = |f: &Flood| f.level * f.exposure() * f.rim();
+        let mut last = 0.0;
+        for i in 0..=100 {
+            let rpm = 7650.0 + 8.49 * i as f32;
+            f.update(Stage::BuildUp, &at(rpm, 4), SEQUENCE_DT, LimiterStyle::Strobe, false);
+            assert_eq!((f.level, f.glare()), (LEVEL_REST, 0.0), "{rpm} rpm");
+            last = drawn(&f);
+        }
+        assert!(f.amber.iter().all(|a| *a > 0.99) && f.ring > 0.99, "{f:?}");
+        f.update(Stage::Shift, &at(8500.0, 4), SEQUENCE_DT, LimiterStyle::Strobe, false);
+        assert!(drawn(&f) > 1.5 * last, "{} after {last}", drawn(&f));
+        f.update(Stage::Limiter, &at(8690.0, 4), SEQUENCE_DT, LimiterStyle::Strobe, true);
+        assert_eq!((f.glare(), f.rim()), (0.0, 1.0));
     }
 
     #[test]

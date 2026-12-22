@@ -11,16 +11,18 @@ use crate::prebuild::fx::noise3;
 const WALL: [f32; 2] = [206.4, 229.6];
 /// How bright its foot is against its lip, and how soon it comes up to it.
 const RISE: [f32; 2] = [0.45, 2.2];
-/// How far along the wall a lamp reaches (px), and where the lamps sit (px from the centre). On the
-/// photo the wall is almost evenly lit; six lamps that reach this far leave the darkest place half as
-/// bright as the brightest. The dash lights the lines on the lip by the same law (`hardware.rs`).
-const REACH: f32 = 200.0;
+/// How far along the wall a lamp reaches (px), and where the lamps sit (px from the centre). Six lamps
+/// that reach this far leave the darkest place at 0.4 of the brightest (photo 01: 0.3), so the light
+/// travels round the wall. The dash lights the lines on the lip by the same law (`hardware.rs`).
+const REACH: f32 = 165.0;
 /// See [`REACH`].
 const SEAT: f32 = 222.0;
-/// The fine unevenness of the painted wall, and the picture's full scale, which leaves room for it.
-const GRAIN: f32 = 0.05;
-/// See [`GRAIN`].
-const FULL: f32 = 1.05;
+/// The blasted wall's grain, laid over its light as black: how much light it takes on the whole, and one
+/// deviation of its specks and of the wider clouds among them. On photo 01 the wall deviates by 0.045 at
+/// this size.
+const GRAIN: [f32; 3] = [0.10, 0.036, 0.022];
+/// How wide a cloud is (px).
+const CLOUD: f32 = 7.0;
 /// How bright the dash draws the lip in cruise (its blue, linear): the measure for the light's green.
 const DRAWN: f32 = 0.45;
 
@@ -60,6 +62,61 @@ const LIT: [f32; 2] = [0.004, 0.010];
 /// The polished ring between the rim's crest and its foot has no grain (radii, px).
 const POLISHED: [f32; 2] = [247.0, 257.6];
 
+/// The rim's light, every 15 degrees from twelve o'clock on, measured across the car's own rim (photo 08
+/// unrolled): the line on its inner lip, the roll, the notched band and the outer edge. The light travels:
+/// on the left it lies on the lip and the roll, towards twelve it crosses to the band, at half past one
+/// it goes back, at half past four only a thin line on the lip is left, and the metal between is dark.
+const GLEAM: [[f32; 4]; 24] = [
+    [0.050, 0.018, 0.200, 0.080],
+    [0.035, 0.020, 0.300, 0.095],
+    [0.030, 0.045, 0.540, 0.240],
+    [0.030, 0.105, 0.540, 0.300],
+    [0.022, 0.210, 0.200, 0.035],
+    [0.014, 0.034, 0.036, 0.012],
+    [0.016, 0.013, 0.012, 0.008],
+    [0.060, 0.012, 0.007, 0.006],
+    [0.250, 0.013, 0.006, 0.005],
+    [0.500, 0.016, 0.006, 0.005],
+    [0.330, 0.013, 0.006, 0.005],
+    [0.130, 0.010, 0.006, 0.004],
+    [0.048, 0.009, 0.006, 0.004],
+    [0.036, 0.008, 0.006, 0.004],
+    [0.030, 0.008, 0.006, 0.004],
+    [0.028, 0.008, 0.006, 0.004],
+    [0.022, 0.009, 0.006, 0.005],
+    [0.020, 0.011, 0.007, 0.008],
+    [0.045, 0.020, 0.009, 0.020],
+    [0.190, 0.065, 0.016, 0.070],
+    [0.480, 0.310, 0.032, 0.360],
+    [0.510, 0.370, 0.190, 0.540],
+    [0.250, 0.100, 0.330, 0.310],
+    [0.085, 0.022, 0.270, 0.140],
+];
+/// The metal between them.
+const RIM_DARK: f32 = 0.006;
+/// Where the lines lie and how far each spreads (radii and one deviation, px): lip, roll, outer edge.
+const RIM_LINES: [[f32; 2]; 3] = [[249.9, 1.25], [254.6, 2.1], [263.3, 0.85]];
+/// The notched band between them: from here to there it is lit evenly.
+const BAND: [f32; 2] = [257.9, 262.2];
+/// The rim as a whole (radii, px).
+const RIM: [f32; 2] = [247.5, 264.4];
+/// Lip and outer edge show the warm cabin, the roll and the band the sky. Half as warm as on the photo,
+/// which was taken by day: beside the blue dial the full warmth reads as bronze.
+const RIM_HUES: [[f32; 3]; 4] = [
+    [1.02, 1.0, 0.94],
+    [0.94, 1.0, 1.06],
+    [0.86, 1.0, 1.12],
+    [1.01, 1.0, 0.96],
+];
+/// A place on the band under the first of these shares of the band's own light is a notch, one over the
+/// second is metal.
+const NOTCH: [f32; 2] = [0.12, 0.74];
+/// How much of the render's fine grain stays on the rim.
+const RIM_GRAIN: f32 = 0.05;
+/// The key block at twelve keeps its own light: this far to either side, and the rim's comes in over the
+/// next stretch (degrees).
+const KEY_BLOCK: [f32; 2] = [8.5, 4.0];
+
 /// The rim's outer edge low on the pod is dark on the car: radii, the height where that starts and
 /// where it is reached, and the most light that is left there.
 const EDGE: [f32; 2] = [261.8, 266.8];
@@ -72,8 +129,8 @@ const EDGE_LEFT: f32 = 0.006;
 /// radius of a face (px), and the most light its paint keeps.
 const KNOB: [f32; 2] = [20.6, 0.028];
 
-/// The light of the lamp at twelve on the wall at `r` px and `off` degrees from it, without grain: 1
-/// is the lip right under the lamp. Also the same without the fall along the wall.
+/// The light of the lamp at twelve on the wall at `r` px and `off` degrees from it: 1 is the lip right
+/// under the lamp. Also the same without the fall along the wall.
 fn wall_at(r: f32, off: f32) -> [f32; 2] {
     let up = ((r - WALL[0]) / (WALL[1] - WALL[0])).clamp(0.0, 1.0);
     let rise = lerp(1.0, RISE[0], (1.0 - up).powf(RISE[1]));
@@ -88,12 +145,30 @@ pub(super) fn wall(side: usize, deep: impl Fn(f32) -> f32) -> Img {
     Img::from_fn(side, side, 3, |px, py| {
         let (x, y) = (px as f32 + 0.5 - half, py as f32 + 0.5 - half);
         let r = x.hypot(y);
-        let edge = ease(r - WALL[0] + 0.5) * ease(WALL[1] + 0.5 - r);
         let [light, rise] = wall_at(r, x.atan2(-y).to_degrees());
-        let grain = 1.0 + GRAIN * noise3(x / 1.7, y / 1.7, 0.5, [1024, 1024, 4], 41);
-        let v = (light * grain * edge / FULL).clamp(0.0, 1.0);
+        let v = light * on_wall(r);
         let (full, green) = (img::srgb_encode(v), img::srgb_encode(v * deep(rise * DRAWN)));
         [full, green, full, 1.0]
+    })
+}
+
+/// 1 on the wall, 0 beside it, with a soft edge of a pixel.
+fn on_wall(r: f32) -> f32 {
+    ease(r - WALL[0] + 0.5) * ease(WALL[1] + 0.5 - r)
+}
+
+/// The grain of the blasted wall, in a square of `side` px round the dial: black that takes a little of
+/// the light away. The lamps' pictures turn to their places and the grain must not, so it is a picture of
+/// its own that lies still over all of them.
+pub(super) fn wall_grain(side: usize) -> Img {
+    let half = side as f32 * 0.5;
+    let [least, speckle, cloud] = GRAIN;
+    Img::from_fn(side, side, 4, |px, py| {
+        let (x, y) = (px as f32 + 0.5 - half, py as f32 + 0.5 - half);
+        // The noise swings by about 0.3 of its full range.
+        let wide = noise3(x / CLOUD, y / CLOUD, 0.5, [1024, 1024, 4], 41) / 0.3;
+        let taken = least + speckle * speck(px, py) + cloud * wide;
+        [0.0, 0.0, 0.0, taken.clamp(0.0, 0.5) * on_wall(x.hypot(y))]
     })
 }
 
@@ -223,6 +298,85 @@ pub(super) fn dark_foot(im: &mut Img, centre: [f32; 2]) {
     }
 }
 
+/// A value for every 5 degrees round the dial, from 2.5 degrees on.
+type Round = [f32; 72];
+
+/// `round` at `at` degrees.
+fn round_at(round: &Round, at: f32) -> f32 {
+    let place = (at / 5.0 - 0.5).rem_euclid(72.0);
+    let i = place as usize % 72;
+    lerp(round[i], round[(i + 1) % 72], place.fract())
+}
+
+/// `round` with each value blended with its neighbours.
+fn blended(round: &Round) -> Round {
+    std::array::from_fn(|i| 0.25 * round[(i + 71) % 72] + 0.5 * round[i] + 0.25 * round[(i + 1) % 72])
+}
+
+/// The light of [`GLEAM`] on the rim at `r` px from the centre and `at` degrees from twelve.
+fn rim_light(r: f32, at: f32) -> [f32; 3] {
+    let place = (at / 15.0).rem_euclid(24.0);
+    let k = place as usize % 24;
+    let line = |i: usize| (-0.5 * ((r - RIM_LINES[i][0]) / RIM_LINES[i][1]).powi(2)).exp();
+    let on = [line(0), line(1), on_band(r), line(2)];
+    let mut light = [RIM_DARK; 3];
+    for (zone, on) in on.into_iter().enumerate() {
+        let level = on * lerp(GLEAM[k][zone], GLEAM[(k + 1) % 24][zone], place.fract());
+        for (light, hue) in light.iter_mut().zip(RIM_HUES[zone]) {
+            *light += level * hue;
+        }
+    }
+    light
+}
+
+/// 1 on the notched band, 0 beside it.
+fn on_band(r: f32) -> f32 {
+    (r - BAND[0] + 0.5).clamp(0.0, 1.0) * (BAND[1] + 0.5 - r).clamp(0.0, 1.0)
+}
+
+/// Lays the light of [`GLEAM`] on the rim. Its shape stays the render's: the notches, the key block at
+/// twelve and the metal's grain. `turn` is how far the lights have swung (degrees), and the gleam with
+/// them.
+pub(super) fn gleam(im: &mut Img, centre: [f32; 2], turn: f32) {
+    let polar = |x: usize, y: usize| {
+        let (u, v) = (x as f32 + 0.5 - centre[0], y as f32 + 0.5 - centre[1]);
+        (u.hypot(v), u.atan2(-v).to_degrees().rem_euclid(360.0))
+    };
+    let before = im.clone();
+    let rim: Vec<_> = (1..im.h - 1)
+        .flat_map(|y| (1..im.w - 1).map(move |x| (x, y)))
+        .map(|(x, y)| (x, y, polar(x, y)))
+        .filter(|(_, _, (r, _))| (RIM[0] - 0.5..RIM[1] + 0.5).contains(r))
+        .collect();
+    // How bright the band is on the whole at each place round the dial: far under it lies a notch.
+    let (mut light, mut count) = ([0.0; 72], [0.0; 72]);
+    for &(x, y, (r, at)) in &rim {
+        if (BAND[0]..BAND[1]).contains(&r) {
+            let i = (at / 5.0) as usize % 72;
+            light[i] += level(lit(&before, x, y));
+            count[i] += 1.0;
+        }
+    }
+    let (light, count) = (blended(&light), blended(&count));
+    let band: Round = std::array::from_fn(|i| light[i] / count[i].max(1.0));
+    for (x, y, (r, at)) in rim {
+        let own = lit(&before, x, y);
+        let around = (0..9)
+            .map(|i| level(lit(&before, x + i % 3 - 1, y + i / 3 - 1)))
+            .sum::<f32>()
+            / 9.0;
+        let grain = (level(own) / around.max(1e-4)).clamp(1.0 - RIM_GRAIN, 1.0 + RIM_GRAIN);
+        let share = level(own) / round_at(&band, at).max(1e-4);
+        let metal = ((share - NOTCH[0]) / (NOTCH[1] - NOTCH[0])).clamp(0.0, 1.0);
+        let keep = grain * lerp(1.0, metal, on_band(r));
+        let beside = ease((at.min(360.0 - at) - KEY_BLOCK[0]) / KEY_BLOCK[1]);
+        let on = beside * (r - RIM[0] + 0.5).clamp(0.0, 1.0) * (RIM[1] + 0.5 - r).clamp(0.0, 1.0);
+        for (ch, light) in rim_light(r, at - turn).into_iter().enumerate() {
+            im.set(x, y, ch, img::srgb_encode(lerp(own[ch], light * keep, on).min(1.0)));
+        }
+    }
+}
+
 /// Holds the knobs' faces down where a key shines on them. The symbols are printed on afterwards.
 pub(super) fn dark_knobs(im: &mut Img, centre: [f32; 2]) {
     let [radius, most] = KNOB;
@@ -271,6 +425,76 @@ mod tests {
         let at = |r: f32| im.get(236, (236.0 - r) as usize, 0);
         assert!(at(200.0) < 1e-6 && at(233.0) < 1e-6);
         assert!(at(228.0) > 0.9 && at(210.0) > 0.6);
+    }
+
+    #[test]
+    fn the_wall_is_blasted_as_on_photo_01() {
+        let im = wall_grain(472);
+        let mut left = Vec::new();
+        for (x, y) in (0..472).flat_map(|y| (0..472).map(move |x| (x, y))) {
+            let r = (x as f32 - 235.5).hypot(y as f32 - 235.5);
+            if (208.0..228.0).contains(&r) {
+                left.push(f64::from(1.0 - im.get(x, y, 3)));
+            } else if !(205.0..231.0).contains(&r) {
+                assert_eq!(im.get(x, y, 3), 0.0, "grain beside the wall at {x}, {y}");
+            }
+        }
+        let mean = left.iter().sum::<f64>() / left.len() as f64;
+        let grain = (left.iter().map(|v| (v / mean - 1.0).powi(2)).sum::<f64>() / left.len() as f64).sqrt();
+        assert!((mean - 0.90).abs() < 0.01, "it leaves {mean} of the light");
+        assert!((0.038..0.055).contains(&grain), "one deviation is {grain}");
+    }
+
+    #[test]
+    fn the_rims_light_travels_as_on_the_car() {
+        // A rim of one even grey with a notch at half past one.
+        let shone = |turn: f32| {
+            let mut im = Img::from_fn(600, 600, 4, |x, y| {
+                let (u, v) = (x as f32 + 0.5 - 300.0, y as f32 + 0.5 - 300.0);
+                let notch = (258.5..261.5).contains(&u.hypot(v)) && (u.atan2(-v).to_degrees() - 45.0).abs() < 0.4;
+                let v = if notch { 0.0 } else { 0.35 };
+                [v, v, v, 1.0]
+            });
+            gleam(&mut im, [300.0, 300.0], turn);
+            im
+        };
+        // The mean light over 6 degrees between two radii.
+        let mean = |im: &Img, at: f32, radii: [i32; 2]| {
+            let (mut sum, mut n) = (0.0, 0.0);
+            for (r, off) in (radii[0]..radii[1]).flat_map(|r| (-3..=3).map(move |off| (r as f32, off as f32))) {
+                let (sin, cos) = (at + off).to_radians().sin_cos();
+                sum += level(lit(im, (300.0 + r * sin) as usize, (300.0 - r * cos) as usize));
+                n += 1.0;
+            }
+            sum / n
+        };
+        let [whole, lip, band] = [[248, 264], [249, 252], [258, 262]];
+        let rest = shone(0.0);
+        // Asked for: the brightest place at least 7 times the darkest (Project Lead, 2026-12-22).
+        assert!(mean(&rest, 315.0, whole) > 7.0 * mean(&rest, 230.0, whole));
+        // On the lip at half past nine and half past four, on the band between eleven and half past one.
+        for (at, bright, dark) in [
+            (292.0, lip, band),
+            (135.0, lip, band),
+            (345.0, band, lip),
+            (35.0, band, lip),
+        ] {
+            assert!(mean(&rest, at, bright) > 2.0 * mean(&rest, at, dark), "at {at}");
+        }
+        // The notch stays dark, and the light swings with the lights.
+        let (sin, cos) = 45f32.to_radians().sin_cos();
+        let notch = level(lit(
+            &rest,
+            (300.0 + 260.0 * sin) as usize,
+            (300.0 - 260.0 * cos) as usize,
+        ));
+        assert!(notch < 0.05, "the notch has {notch}");
+        let swung = shone(25.0);
+        assert!((mean(&swung, 340.0, whole) / mean(&rest, 315.0, whole) - 1.0).abs() < 0.1);
+        // Beside the rim and on the key block nothing changes.
+        for (x, y) in [(300, 300 - 240), (300 + 275, 300), (300, 300 - 256)] {
+            assert!((rest.get(x, y, 1) - 0.35).abs() < 1e-4, "at {x}, {y}");
+        }
     }
 
     #[test]

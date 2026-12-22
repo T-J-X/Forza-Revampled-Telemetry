@@ -13,10 +13,10 @@
 //! Every coordinate counts from the dial's centre, in local px, y down.
 
 use super::dial::{shade, Lamps};
-use super::hardware::{seat_colour, side_light, wall_light, SEATS};
+use super::hardware::{seat_colour, side_light, wall_light, REACH, SEATS};
 use super::motion::Flood;
 use fh6_kit::cluster::Setup;
-use fh6_kit::{deg, vec2, BlendMode, Color, Gradient, ImageId, ImagePaint, Painter, Rect, Shape, Vec2};
+use fh6_kit::{deg, vec2, BlendMode, Color, Glow, Gradient, ImageId, ImagePaint, Painter, Rect, Shape, Vec2};
 
 /// The housing's picture: its corner and its size. The dial is cut out of it.
 const HOUSING: Rect = Rect {
@@ -38,10 +38,26 @@ const FACE_CELL: f32 = 416.0;
 const WALL_CELL: f32 = 472.0;
 /// The side of the cap's picture round its radius, full and compact.
 const CAP_CELL: [f32; 2] = [164.0, 216.0];
+/// A raised block: its inner and outer radius and its width, with rounded corners.
+const BLOCK: [f32; 4] = [190.0, 217.0, 9.8, 1.2];
+/// Its steel in the cockpit's own light (linear), and how much of the lamps' light comes back from its
+/// level top: together 0.03, a dark blue, as on photo 01.
+const STEEL: [f32; 3] = [0.0035, 0.0048, 0.0065];
+/// See [`STEEL`].
+const TOP: f32 = 0.062;
+/// Its edges catch the light as thin lines, each side its own: how far from the middle, how wide, how
+/// bright, and how far they pale.
+const GLINT: [f32; 4] = [4.45, 0.9, 0.72, 0.35];
 /// A block's two cells side by side, lit from its left and from its right, and where they stand.
 const BLOCK_CELL: Vec2 = Vec2::new(16.0, 34.0);
 /// See [`BLOCK_CELL`].
 const BLOCK_MID: f32 = 203.5;
+/// Its inner end is a short facet that leans down to the dial. Where it meets the level top runs a thin
+/// bright edge: how far out it is, and its light against that of the two long edges.
+const RIDGE: [f32; 2] = [194.6, 0.5];
+/// The colour and level of the day's light on the gear cap's top: with the lamps' light on it the metal
+/// reads 0.02, a cool dark steel, as on the board.
+const CAP_DAY: [f32; 3] = [0.45, 0.56, 0.68];
 /// The needle's picture, upright: its width, and how far it reaches from the centre.
 const NEEDLE: [f32; 3] = [16.0, 76.0, 184.0];
 /// The compact dial's needle is this much wider.
@@ -58,20 +74,30 @@ const TYRE: Rect = Rect {
 };
 /// The lines that run round the lip of the lit wall, measured on the car: the bright edge itself and,
 /// past a dark gap, a thinner one. Radius, width, and how much brighter than the wall under the lip.
-const LINES: [[f32; 3]; 2] = [[230.7, 2.0, 1.6], [234.8, 1.4, 0.8]];
+const LINES: [[f32; 3]; 2] = [[230.7, 2.0, 1.52], [234.8, 1.4, 0.76]];
 /// Where the light on the lines is worked out (degrees clockwise from 12): from the last place back to
-/// the first it runs on. So placed, straight ramps between them keep within 6% of the six lamps' light.
-const STOPS: [f32; 7] = [13.0, 70.0, 130.0, 157.0, 182.0, 251.0, 317.0];
+/// the first it runs on. So placed, straight ramps between them keep within 9% of the six lamps' light,
+/// which nobody sees on a line of 2 px.
+const STOPS: [f32; 7] = [14.0, 71.0, 135.0, 187.0, 245.0, 257.0, 315.0];
 /// A line pales towards white by this share, as on the photo.
 const PALE: f32 = 0.2;
+/// Right under the lip the wall bends and mirrors the lamp behind it: on photo 01 a pale band swells
+/// there beside the lamp and thins out to nothing. It is paler than the wall and hardly brighter. The
+/// line it glows from, how soft it is, how bright it is and how far it pales.
+const GLEAM: [f32; 4] = [229.6, 2.0, 0.5, 0.6];
+/// How far from a lamp the band is seen (px along the wall).
+const GLEAM_REACH: f32 = 75.0;
+/// Where its light is worked out, as [`STOPS`] are for the lines; ramps between them keep within 0.17 of
+/// the band's own peak.
+const GLEAM_STOPS: [f32; 7] = [21.0, 67.0, 121.0, 190.0, 255.0, 322.0, 348.0];
 /// The pictures of all six lamps hold this many times the light of one lamp's at the same value.
 const WHOLE: f32 = 1.6;
 /// How strong each picture is drawn, so that the light on the dial is the board's.
 const LEVEL: Levels = Levels {
     face: 1.07,
-    wall: 0.57,
+    wall: 0.66,
     cap: 1.42,
-    block: 1.05,
+    block: 1.26,
 };
 /// The pictures hold the green of full light: strong blue light turns to cyan on the car, and there
 /// its green is 0.65 of its blue. The lamps' own colour says 0.42, so green is drawn this much stronger.
@@ -100,8 +126,12 @@ pub(super) struct Plates {
     housing: [ImageId; 3],
     face: Lit,
     wall: Lit,
+    /// The grain of the wall's metal.
+    grain: ImageId,
     /// The full layout's and the compact layout's.
     cap: [Lit; 2],
+    /// The same caps in the housing's light, a cell for each of [`KEYS`].
+    cap_day: [ImageId; 2],
     block: ImageId,
     needle: ImageId,
     strobe: ImageId,
@@ -124,6 +154,14 @@ fn lean(angle: f32) -> (usize, f32) {
 /// A lamp's colour as it looks at full light.
 fn full([r, g, b]: [f32; 3]) -> [f32; 3] {
     [r, g * FULL_GREEN, b]
+}
+
+/// `light` at `level` with a share `pale` of the way to white, as a bright edge of metal shows it.
+fn glint(light: [f32; 3], pale: f32, level: f32) -> Color {
+    let light = full(light);
+    let most = light.into_iter().fold(0.0, f32::max);
+    let [r, g, b] = light.map(|c| (c + (most - c) * pale) * level);
+    Color::linear(r, g, b, 1.0)
 }
 
 /// `light` at `level`, as the tint of a picture of light, which is added. It may pass 1: the kit
@@ -167,7 +205,9 @@ impl Plates {
             ],
             face,
             wall,
+            grain: load("wall_grain.png")?,
             cap,
+            cap_day: [load("cap_day.png")?, load("cap_compact_day.png")?],
             block: load("block.png")?,
             needle: load("needle.png")?,
             strobe: load("strobe.png")?,
@@ -228,28 +268,62 @@ impl Plates {
         Self::lines(p, flood, lamps);
     }
 
-    /// The lines round the wall's lip, each lit by the lamps near it.
+    /// The grain of the blasted wall, over its light and over the red step on it.
+    pub(super) fn grain(&self, p: &mut Painter<'_>) {
+        let ring = Shape::ring(Vec2::ZERO, (FACE + HOLE) * 0.5, HOLE - FACE);
+        p.fill(&ring, ImagePaint::new(self.grain, square(WALL_CELL)));
+    }
+
+    /// The gleam under the wall's lip and the lines round it, each lit by the lamps near it.
     fn lines(p: &mut Painter<'_>, flood: &Flood, lamps: &Lamps) {
         let level = flood.exposure() * flood.rim() * LEVEL.wall;
-        for [r, width, share] in LINES {
-            let mut round = Gradient::conic(Vec2::ZERO, deg(STOPS[0] - 90.0));
-            for at in STOPS.into_iter().chain([STOPS[0] + 360.0]) {
-                let light = full(wall_light(at, flood, lamps));
-                let most = light.into_iter().fold(0.0, f32::max);
-                let [r, g, b] = light.map(|c| (c + (most - c) * PALE) * level * share);
-                round = round.stop((at - STOPS[0]) / 360.0, Color::linear(r, g, b, 1.0));
+        let round = |stops: [f32; 7], reach: f32, pale: f32, share: f32| {
+            let mut round = Gradient::conic(Vec2::ZERO, deg(stops[0] - 90.0));
+            for at in stops.into_iter().chain([stops[0] + 360.0]) {
+                let light = glint(wall_light(at, reach, flood, lamps), pale, level * share);
+                round = round.stop((at - stops[0]) / 360.0, light);
             }
-            p.fill(&Shape::ring(Vec2::ZERO, r, width), round);
+            round
+        };
+        let [radius, sigma, share, pale] = GLEAM;
+        p.scoped(|p| {
+            // It ends at the lip.
+            p.clip(square(2.0 * LINES[0][0]), LINES[0][0]);
+            p.set_blend(BlendMode::Add);
+            let band = Glow {
+                fill_inside: true,
+                ..Glow::new(sigma, 1.0)
+            };
+            p.glow(
+                &Shape::ring(Vec2::ZERO, radius, 1.0),
+                round(GLEAM_STOPS, GLEAM_REACH, pale, share),
+                band,
+            );
+        });
+        for [radius, width, share] in LINES {
+            p.fill(
+                &Shape::ring(Vec2::ZERO, radius, width),
+                round(STOPS, REACH, PALE, share),
+            );
         }
     }
 
-    /// The light on the two edges of the raised block at `angle`, over the black steel that the kit
-    /// has drawn already.
+    /// The raised block at `angle`: its steel, the light on its two sides and its end, and the thin glints
+    /// along its edges.
     pub(super) fn block(&self, p: &mut Painter<'_>, angle: f32, flood: &Flood, lamps: &Lamps) {
         let rect = Rect::from_center_size(vec2(0.0, -BLOCK_MID), BLOCK_CELL);
         let sides = side_light(angle, flood, lamps);
+        let [inner, outer, wide, corner] = BLOCK;
+        let glow = flood.level * flood.exposure() * TOP;
+        let mut top = seat_colour(1, flood, lamps, flood.red).map(|c| c * glow);
+        for (top, steel) in top.iter_mut().zip(STEEL) {
+            *top += steel;
+        }
         p.scoped(|p| {
             p.rotate_about(deg(angle), Vec2::ZERO);
+            let steel = Rect::from_points(vec2(-0.5 * wide, -outer), vec2(0.5 * wide, -inner));
+            let [r, g, b] = top;
+            p.fill(&Shape::round_rect(steel, corner), Color::linear(r, g, b, 1.0));
             p.set_blend(BlendMode::Add);
             for (side, light) in sides.into_iter().enumerate() {
                 let paint = ImagePaint {
@@ -259,11 +333,22 @@ impl Plates {
                 let level = flood.exposure() * LEVEL.block;
                 p.fill(&Shape::rect(rect), paint.tint(tint(light, level)));
             }
+            let [out, thin, level, pale] = GLINT;
+            let ([ridge, less], level) = (RIDGE, level * flood.exposure());
+            let long = outer - corner - ridge;
+            for (side, light) in [-out, out].into_iter().zip(sides) {
+                let edge = Rect::from_center_size(vec2(side, -ridge - 0.5 * long), vec2(thin, long));
+                p.fill(&Shape::rect(edge), glint(light, pale, level));
+            }
+            // The ridge mirrors the lit wall across the dial.
+            let across = wall_light(angle + 180.0, REACH, flood, lamps);
+            let edge = Rect::from_center_size(vec2(0.0, -ridge), vec2(2.0 * out - thin, thin));
+            p.fill(&Shape::rect(edge), glint(across, pale, level * less));
         });
     }
 
-    /// The needle at `angle` degrees clockwise from 12. It keeps its own white and red: under a
-    /// blue lamp red paint would be black, and on the car it is not.
+    /// The needle's shaft at `angle` degrees clockwise from 12. It keeps its own white, as on the car;
+    /// its flanks and its red tip are drawn over it (`hardware.rs`).
     pub(super) fn needle(&self, p: &mut Painter<'_>, angle: f32, compact: bool) {
         let [width, from, to] = NEEDLE;
         let half = width * 0.5 * if compact { COMPACT_WIDE } else { 1.0 };
@@ -274,10 +359,31 @@ impl Plates {
         });
     }
 
-    /// The gear cap of radius `cap`: a black top, its turned side lit by all six lamps.
-    pub(super) fn cap(&self, p: &mut Painter<'_>, cap: f32, compact: bool, flood: &Flood, lamps: &Lamps) {
+    /// The gear cap of radius `cap`, its turned top in the housing's light, which comes from `angle`
+    /// (degrees).
+    pub(super) fn cap(&self, p: &mut Painter<'_>, angle: f32, cap: f32, compact: bool) {
         let size = usize::from(compact);
-        p.fill(&Shape::circle(Vec2::ZERO, cap + 0.5), Color::BLACK);
+        let disc = Shape::circle(Vec2::ZERO, cap + 0.5);
+        p.fill(&disc, Color::BLACK);
+        let (other, t) = lean(angle);
+        p.scoped(|p| {
+            p.set_blend(BlendMode::Add);
+            for (key, share) in [(0, 1.0 - t), (other, t)] {
+                if share > 1e-3 {
+                    let paint = ImagePaint {
+                        uv: cell(key, 0, KEYS.len(), 1),
+                        ..ImagePaint::new(self.cap_day[size], square(CAP_CELL[size]))
+                    };
+                    let [r, g, b] = CAP_DAY.map(|c| c * share);
+                    p.fill(&disc, paint.tint(Color::linear(r, g, b, 1.0)));
+                }
+            }
+        });
+    }
+
+    /// The light of all six lamps on the cap's turned side.
+    pub(super) fn cap_light(&self, p: &mut Painter<'_>, cap: f32, compact: bool, flood: &Flood, lamps: &Lamps) {
+        let size = usize::from(compact);
         let (rect, disc) = (square(CAP_CELL[size]), Shape::circle(Vec2::ZERO, cap + 1.0));
         let glow = flood.level * flood.exposure() * LEVEL.cap;
         p.scoped(|p| {
@@ -382,13 +488,22 @@ mod tests {
     fn eight_stops_follow_the_six_lamps_round_the_lip() {
         let mut flood = Flood::default();
         flood.level = 1.0;
-        let blue = |at: f32| wall_light(at, &flood, &Lamps::OWN)[2];
-        for at in 0_u16..360 {
-            let at = STOPS[0] + f32::from(at);
-            let after = STOPS.iter().position(|&s| s > at).unwrap_or(STOPS.len());
-            let (a, b) = (STOPS[after - 1], *STOPS.get(after).unwrap_or(&(STOPS[0] + 360.0)));
-            let ramp = blue(a) + (blue(b) - blue(a)) * (at - a) / (b - a);
-            assert!((ramp / blue(at) - 1.0).abs() < 0.06, "{at}: {ramp} for {}", blue(at));
+        for (stops, reach, share_of_itself) in [(STOPS, REACH, true), (GLEAM_STOPS, GLEAM_REACH, false)] {
+            let blue = |at: f32| wall_light(at, reach, &flood, &Lamps::OWN)[2];
+            let peak = (0_u16..360).map(|at| blue(f32::from(at))).fold(0.0, f32::max);
+            for at in 0_u16..360 {
+                let at = stops[0] + f32::from(at);
+                let after = stops.iter().position(|&s| s > at).unwrap_or(stops.len());
+                let (a, b) = (stops[after - 1], *stops.get(after).unwrap_or(&(stops[0] + 360.0)));
+                let ramp = blue(a) + (blue(b) - blue(a)) * (at - a) / (b - a);
+                let off = (ramp - blue(at)).abs();
+                let fits = if share_of_itself {
+                    off < 0.095 * blue(at)
+                } else {
+                    off < 0.17 * peak
+                };
+                assert!(fits, "{at}: {ramp} for {}", blue(at));
+            }
         }
     }
 

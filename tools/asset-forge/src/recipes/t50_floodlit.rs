@@ -16,8 +16,9 @@
 //!    round, so one lamp turned to six places gives all six; on the face each keeps the two streaks
 //!    the car's night photo shows, at their own strengths. The wall's light is worked out from that
 //!    photo ([`grade`]). The cluster adds the pictures, each in its lamp's live colour and level:
-//!    blue, amber or the limiter's red. While all six shine in one colour it draws one picture of
-//!    them all instead ([`whole`]).
+//!    blue, amber, gold or the limiter's red. While all six shine in one colour it draws one picture
+//!    of them all instead ([`whole`]). The cap alone also has a picture in the housing's light, which
+//!    grazes it: without that its turned top would be plain black.
 //! 4. **Sprites:** the needle, the twelve o'clock strobe's lens, the tyre lamp unlit and lit.
 //!
 //! Live and therefore not here: the numerals, the rail and ticks, the gear, the panes' figures.
@@ -145,6 +146,9 @@ const BLOCK_LIGHT: f32 = 0.50;
 const STROBE: [f32; 3] = [20.0, 239.0, 254.0];
 /// A block's cell, width and height.
 const CELL: [usize; 2] = [16, 34];
+/// The gear cap stands deep in the tube: this much of the housing's light reaches it, so that its turned
+/// top reads 0.02 to 0.035, as the hub's does on the car at night (photo 01).
+const CAP_DAY: f32 = 0.18;
 /// The gear cap's radius in the compact layout.
 const COMPACT_CAP: f32 = 106.0;
 /// The needle: where it leaves the gear cap, where its red tip starts and where it ends, and half
@@ -704,6 +708,7 @@ fn housing(ctx: &Ctx, rows: &mut Rows, nap: &Path) -> Result<()> {
         grade::navy(&mut im, dial);
         grade::shade_vanes(&mut im, dial);
         grade::dark_foot(&mut im, dial);
+        grade::gleam(&mut im, dial, SWING[i] - SWING[0]);
         grade::dark_knobs(&mut im, dial);
         grade::blast(&mut im, dial);
         img::cap_highlights(&mut im, knee, cap);
@@ -715,7 +720,7 @@ fn housing(ctx: &Ctx, rows: &mut Rows, nap: &Path) -> Result<()> {
     }
     for (i, (name, im, read)) in keys.iter().enumerate() {
         let note = format!(
-            "at the key {:.0} degrees, box-filtered to 1:1, the leather turned to 210 degrees, the vanes, the rim's foot and the knobs' faces shaded, the metal's grain laid on, highlights rolled off from {knee} towards {cap}, dithered, cut out inside {GLASS} px{read}",
+            "at the key {:.0} degrees, box-filtered to 1:1, the leather turned to 210 degrees, the vanes, the rim's foot and the knobs' faces shaded, the rim's light gathered where the car's gleams, the metal's grain laid on, highlights rolled off from {knee} towards {cap}, dithered, cut out inside {GLASS} px{read}",
             SWING[i]
         );
         rows.save(
@@ -730,8 +735,7 @@ fn housing(ctx: &Ctx, rows: &mut Rows, nap: &Path) -> Result<()> {
     Ok(())
 }
 
-/// The lamps' light on the turned face, one cell per lamp, and on the conical wall, one lamp at
-/// twelve.
+/// The lamps' light on the turned face, one cell per lamp.
 fn dial_light(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
     let sc = scene("t50_face", Frame::square(0.0, 0.0, POD), MASTER, vec![plate::face()]);
     let Some(face) = render(ctx, &sc, vec![far_lamp()])?.pop() else {
@@ -761,7 +765,11 @@ fn dial_light(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
         ),
         "each lamp's streaks on the turned face, tinted and added live",
     )?;
-    rows.together(ctx, "face", &whole::stacked(&cells), 13)?;
+    rows.together(ctx, "face", &whole::stacked(&cells), 13)
+}
+
+/// The lamps' light on the conical wall, one lamp at twelve and all six, and the wall's own grain.
+fn lit_wall(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
     let wall = finish(grade::wall(WALL_CELL, deep), 4);
     rows.together(ctx, "wall", &whole::turned(&wall), 14)?;
     rows.save(
@@ -769,12 +777,21 @@ fn dial_light(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
         "wall.png",
         "light, added",
         &wall,
-        "computed from the car's night photo (ref 01): the foot at 0.45 of the lip, almost even all the way round",
+        "computed from the car's night photo (ref 01): the foot at 0.45 of the lip, the darkest place at 0.4 of the brightest",
         "a lamp's light on the conical wall, turned to its place, tinted and added live",
+    )?;
+    rows.save(
+        ctx,
+        "wall_grain.png",
+        "black, straight alpha",
+        &finish(grade::wall_grain(WALL_CELL), 7),
+        "computed: the grain of a blasted surface, as strong as on the car's night photo (ref 01)",
+        "lies still over the light on the wall and over the red step on it",
     )
 }
 
-/// The gear caps of both layouts under one lamp at twelve: tops dark, sides lit.
+/// The gear caps of both layouts, under one lamp at twelve (tops dark, sides lit) and in the light that
+/// falls on the housing.
 fn caps(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
     for (name, r) in [("cap", plate::CAP), ("cap_compact", COMPACT_CAP)] {
         let side = 2 * r as usize + 4;
@@ -798,6 +815,48 @@ fn caps(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
             &cap,
             &blender_row(&sc, 0, &format!("one lamp at twelve, times {gain:.2}")),
             "a lamp's light on the gear cap, turned to its place, tinted and added live",
+        )?;
+    }
+    caps_by_day(ctx, rows)
+}
+
+/// The gear cap under the studio at the three keys: the sheen on its turned top. The compact layout's is
+/// the same cap, drawn larger.
+fn caps_by_day(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
+    let sc = scene(
+        "t50_cap_day",
+        Frame::square(0.0, 0.0, 2.0 * plate::CAP + 4.0),
+        MASTER,
+        vec![plate::cap(plate::CAP)],
+    );
+    let keys = render(ctx, &sc, studio(&sc))?;
+    let [knee, cap] = METAL;
+    for (name, r) in [("cap", plate::CAP), ("cap_compact", COMPACT_CAP)] {
+        let side = 2 * r as usize + 4;
+        let cells: Vec<Img> = keys
+            .iter()
+            .map(|im| {
+                let mut im = im.resize(side, side, false);
+                for px in im.data.chunks_exact_mut(4) {
+                    for v in px.iter_mut().take(3) {
+                        *v = img::srgb_encode(img::srgb_decode(*v) * CAP_DAY);
+                    }
+                }
+                img::cap_highlights(&mut im, knee, cap);
+                im
+            })
+            .collect();
+        let file = format!("{name}_day.png");
+        let im = finish(img::atlas(&cells, cells.len()), 6);
+        let read = checked(&file, &im, Level::Normal)?;
+        let note = format!("at the housing's three keys side by side, box-filtered to size, {CAP_DAY} of the housing's light, highlights rolled off from {knee} towards {cap}, dithered{read}");
+        rows.save(
+            ctx,
+            &file,
+            "colour, straight alpha",
+            &im,
+            &blender_row(&sc, 0, &note),
+            "the turned metal of the gear cap in the light that reaches it down the tube, tinted by the lit wall and added under the lamps' light",
         )?;
     }
     Ok(())
@@ -942,6 +1001,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let nap = suede(ctx, &mut rows)?;
     housing(ctx, &mut rows, &nap)?;
     dial_light(ctx, &mut rows)?;
+    lit_wall(ctx, &mut rows)?;
     caps(ctx, &mut rows)?;
     blocks(ctx, &mut rows)?;
     sprites(ctx, &mut rows)?;

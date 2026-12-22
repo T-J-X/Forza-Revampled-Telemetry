@@ -83,13 +83,14 @@ impl Caption {
     }
 }
 
-/// A live figure in fixed cells, so no digit moves when its neighbour changes.
-fn figure(font: FontId, em: f32, ink: Color, align: Align) -> TextStyle {
-    TextStyle::new(font, em * CAP)
-        .paint(ink)
-        .align(align, VAlign::Baseline)
-        .tabular()
-        .tracking(AIR)
+/// How much smaller a face is set whose digit cell is `cell` px where ours is `own` px, so that no
+/// figure outgrows its place.
+fn shrink(own: f32, cell: f32) -> f32 {
+    if cell > own {
+        own / cell
+    } else {
+        1.0
+    }
 }
 
 /// How many of the speed's three cells hold a leading zero.
@@ -197,6 +198,8 @@ struct Symbol {
     strokes: Vec<(Vec<Vec2>, bool)>,
     /// Rings and arcs: centre, radius, start and sweep in degrees clockwise from 3 o'clock.
     arcs: Vec<(Vec2, f32, f32, f32)>,
+    /// Filled parts.
+    solids: Vec<Vec<Vec2>>,
 }
 
 impl Symbol {
@@ -205,6 +208,7 @@ impl Symbol {
             width,
             strokes: Vec::new(),
             arcs: Vec::new(),
+            solids: Vec::new(),
         }
     }
 
@@ -218,12 +222,20 @@ impl Symbol {
         self
     }
 
+    fn solid(mut self, pen: Pen) -> Self {
+        self.solids.push(pen.points);
+        self
+    }
+
     fn arc(mut self, center: Vec2, radius: f32, start: f32, sweep: f32) -> Self {
         self.arcs.push((center, radius, start, sweep));
         self
     }
 
     fn draw(&self, p: &mut Painter<'_>, ink: Color) {
+        for points in &self.solids {
+            p.fill(&Shape::Polygon { points }, ink);
+        }
         for (points, closed) in &self.strokes {
             p.fill(
                 &Shape::Polyline {
@@ -288,44 +300,75 @@ impl Symbol {
             .open(track(8.0))
     }
 
-    /// The fuel stack's pump.
+    /// The fuel stack's pump: a filled body, or it would fade at a glance.
     fn pump(at: Vec2) -> Self {
-        Self::new(2.0)
-            .open(Pen::at(at, -8.0, 8.0).line(-8.0, -8.0).line(2.0, -8.0).line(2.0, 8.0))
-            .open(Pen::at(at, -10.0, 8.0).line(4.0, 8.0))
-            .closed(
-                Pen::at(at, -5.0, -5.0)
-                    .line(-1.0, -5.0)
-                    .line(-1.0, -1.0)
-                    .line(-5.0, -1.0),
+        Self::new(2.8)
+            .solid(
+                Pen::at(at, -11.0, -1.0)
+                    .line(3.0, -1.0)
+                    .line(3.0, 11.0)
+                    .line(-11.0, 11.0),
             )
+            .closed(
+                Pen::at(at, -9.6, -10.6)
+                    .line(1.6, -10.6)
+                    .line(1.6, -1.0)
+                    .line(-9.6, -1.0),
+            )
+            .open(Pen::at(at, -12.6, 11.0).line(4.6, 11.0))
             .open(
-                Pen::at(at, 2.0, -2.0)
-                    .line(5.0, -2.0)
-                    .line(5.0, 5.0)
-                    .curve([5.0, 7.7], [9.0, 7.7], [9.0, 5.0])
-                    .line(9.0, -4.0)
-                    .line(6.0, -7.0),
+                Pen::at(at, 3.0, -2.0)
+                    .line(7.0, -2.0)
+                    .line(7.0, 6.0)
+                    .curve([7.0, 9.6], [12.4, 9.6], [12.4, 6.0])
+                    .line(12.4, -5.0)
+                    .line(8.4, -9.4),
             )
     }
 
-    /// The heat stack's tyre, cut across.
+    /// The heat stack's sign: a tyre as on the car's drawing beside it, with its tread, and a
+    /// thermometer. An exclamation mark in a cut tyre would be the lamp for low pressure.
     fn tyre(at: Vec2) -> Self {
-        let mut tyre = Self::new(2.0)
-            .open(Pen::at(at, -7.0, 7.0).line(7.0, 7.0))
-            .open(Pen::at(at, 0.0, -7.0).line(0.0, 0.0))
-            .open(Pen::at(at, 0.0, 3.0).line(0.0, 3.6));
-        for side in [-1.0, 1.0] {
-            tyre = tyre.open(Pen::at(at, side * 6.0, 7.0).curve(
-                [side * 11.0, 2.0],
-                [side * 9.0, -8.0],
-                [side * 5.0, -9.0],
-            ));
+        let mut sign = Self::new(3.4)
+            .solid(
+                Pen::at(at, -13.4, -9.0)
+                    .line(-10.8, -11.8)
+                    .line(-3.8, -11.8)
+                    .line(-1.2, -9.0)
+                    .line(-1.2, -7.4)
+                    .line(-7.3, -5.2)
+                    .line(-13.4, -7.4),
+            )
+            .solid(
+                Pen::at(at, -13.4, 5.8)
+                    .line(-7.3, 8.0)
+                    .line(-1.2, 5.8)
+                    .line(-1.2, 9.0)
+                    .line(-3.8, 11.8)
+                    .line(-10.8, 11.8)
+                    .line(-13.4, 9.0),
+            )
+            .open(Pen::at(at, 5.4, -9.5).line(5.4, 7.0))
+            .arc(at + vec2(5.4, 7.0), 2.6, 0.0, 360.0);
+        for y in [-6.2, -0.2] {
+            sign = sign.solid(
+                Pen::at(at, -13.4, y)
+                    .line(-7.3, y + 2.2)
+                    .line(-1.2, y)
+                    .line(-1.2, y + 4.8)
+                    .line(-7.3, y + 7.0)
+                    .line(-13.4, y + 4.8),
+            );
         }
-        for x in [-4.0, 0.0, 4.0] {
-            tyre = tyre.open(Pen::at(at, x, 7.0).line(x, 10.0));
+        for y in [-8.6, -4.4, -0.2] {
+            sign = sign.solid(
+                Pen::at(at, 9.0, y - 1.1)
+                    .line(12.2, y - 1.1)
+                    .line(12.2, y + 1.1)
+                    .line(9.0, y + 1.1),
+            );
         }
-        tyre
+        sign
     }
 }
 
@@ -426,6 +469,8 @@ impl Car {
 #[derive(Debug, Clone)]
 pub(super) struct Panels {
     font: FontId,
+    /// The face the driver picked for the figures, if any.
+    picked: Option<FontId>,
     /// The captions' heavier face.
     words: FontId,
     inks: Inks,
@@ -442,14 +487,38 @@ impl Panels {
     pub(super) fn new([font, words]: [FontId; 2]) -> Self {
         Self {
             font,
+            picked: None,
             words,
             inks: Inks::new(),
             car: Car::new(),
-            pump: Symbol::pump(vec2(SPEED_X - 25.0, 230.0)),
-            tyre: Symbol::tyre(vec2(SPEED_X + 25.0, 230.0)),
+            pump: Symbol::pump(vec2(SPEED_X - 25.0, 229.0)),
+            tyre: Symbol::tyre(vec2(SPEED_X + 25.0, 229.0)),
             brakes: Symbol::brakes(vec2(-572.0, LAMPS_Y)),
             grip: Symbol::grip(vec2(-514.0, LAMPS_Y)),
             handbrake: Symbol::handbrake(vec2(-456.0, LAMPS_Y)),
+        }
+    }
+
+    /// The driver's face for the figures, or none for the dash's own.
+    pub(super) fn set_face(&mut self, picked: Option<FontId>) {
+        self.picked = picked;
+    }
+
+    /// A live figure in fixed cells, so no digit moves when its neighbour changes.
+    fn figure(&self, p: &Painter<'_>, em: f32, ink: Color, align: Align) -> TextStyle {
+        let own = TextStyle::new(self.font, em * CAP)
+            .paint(ink)
+            .align(align, VAlign::Baseline)
+            .tabular()
+            .tracking(AIR);
+        let Some(font) = self.picked else {
+            return own;
+        };
+        let fonts = p.fonts();
+        let style = TextStyle { font, ..own }.tracking(fonts.tabular_fit_tracking(font, AIR));
+        TextStyle {
+            cap: style.cap * shrink(fonts.tabular_cell(&own), fonts.tabular_cell(&style)),
+            ..style
         }
     }
 
@@ -474,7 +543,7 @@ impl Panels {
     fn tyres(&self, p: &mut Painter<'_>, now: &Screens, unit: SpeedUnit, pal: &Palette) {
         let inks = &self.inks;
         self.car.draw(p);
-        let value = figure(self.font, 30.0, inks.figure, Align::Center);
+        let value = self.figure(p, 30.0, inks.figure, Align::Center);
         for (i, (sx, sy)) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)]
             .into_iter()
             .enumerate()
@@ -493,7 +562,10 @@ impl Panels {
             p.fill(&frame, inks.value_box);
             p.stroke(&frame, inks.box_edge, Stroke::new(1.0));
             if now.tyres.sent {
-                draw_fixed(p, at + vec2(0.0, 10.5), now.tyres.figures[i], 0, &value);
+                draw_fixed(p, at + vec2(0.0, value.cap * 0.5), now.tyres.figures[i], 0, &value);
+            } else {
+                // The car's own sign for a tyre it has not read.
+                p.fill(&Shape::rect(Rect::from_center_size(at, vec2(12.0, 3.0))), inks.caption);
             }
         }
         let degrees = if unit == SpeedUnit::Mph { "°F" } else { "°C" };
@@ -508,7 +580,7 @@ impl Panels {
     /// Three cells: the leading zeros stay, dim, as on the real screen.
     fn speed(&self, p: &mut Painter<'_>, speed: i64, unit: SpeedUnit) {
         let inks = &self.inks;
-        let lit = figure(self.font, 60.0, inks.figure, Align::Center);
+        let lit = self.figure(p, 60.0, inks.figure, Align::Center);
         let dim = lit.paint(inks.zero);
         let cell = p.fonts().tabular_cell(&lit);
         let speed = speed.clamp(0, 999);
@@ -589,7 +661,7 @@ impl Panels {
             inks.cross,
         );
         p.fill(&Shape::circle(RING + now.g * G_PX, 9.5), inks.figure);
-        let value = figure(self.font, 30.0, inks.figure, Align::Right);
+        let value = self.figure(p, 30.0, inks.figure, Align::Right);
         draw_fixed(p, RING + vec2(11.0, 84.0), now.g_tenths, 1, &value);
         let style = G_UNIT.style(self.words, inks.caption, Align::Left);
         p.text(RING + vec2(16.0, 84.0), "G", &style);
@@ -602,7 +674,7 @@ impl Panels {
         let (em, most_em) = if power.four_digits { (36.0, 25.5) } else { (45.0, 30.0) };
         let style = POWER_UNIT.style(self.words, inks.caption, Align::Right);
         let unit_left = p.text(vec2(RIGHT, 108.0), unit.label(), &style).min.x;
-        let value = figure(self.font, em, inks.figure, Align::Right);
+        let value = self.figure(p, em, inks.figure, Align::Right);
         draw_fixed(p, vec2(unit_left - 11.0, 108.0), power.figure(), 0, &value);
 
         p.fill(&Shape::round_rect(BAR, 2.5), inks.track);
@@ -611,8 +683,8 @@ impl Panels {
             let lit = Rect::from_xywh(BAR.min.x, BAR.min.y, width, BAR.height());
             p.fill(&Shape::round_rect(lit, 2.5_f32.min(width * 0.5)), inks.lit);
         }
-        if power.tick > 0.0 {
-            let x = BAR.min.x + BAR.width() * power.tick;
+        if power.tick() > 0.0 {
+            let x = BAR.min.x + BAR.width() * power.tick();
             p.fill(
                 &Shape::rect(Rect::from_center_size(vec2(x, BAR.center().y), vec2(2.4, 15.0))),
                 inks.lit,
@@ -620,7 +692,7 @@ impl Panels {
         }
         let style = MOST.style(self.words, inks.caption, Align::Left);
         p.text(vec2(464.0, 167.0), "MAX", &style);
-        let value = figure(self.font, most_em, inks.figure, Align::Right);
+        let value = self.figure(p, most_em, inks.figure, Align::Right);
         draw_fixed(p, vec2(RIGHT, 167.0), power.most, 0, &value);
     }
 
@@ -632,7 +704,7 @@ impl Panels {
             (-432.0, 137.0, now.speed(), sig.unit.label()),
             (432.0, power_em, now.power.figure(), sig.power_unit.label()),
         ] {
-            let style = figure(self.font, em, inks.figure, Align::Center);
+            let style = self.figure(p, em, inks.figure, Align::Center);
             draw_fixed(p, vec2(x, 40.0), value, 0, &style);
             let style = COMPACT_UNIT.style(self.words, inks.caption, Align::Center);
             p.text(vec2(x, 112.0), unit, &style);
@@ -675,6 +747,14 @@ mod tests {
         for (speed, zeros) in [(0, 2), (9, 2), (10, 1), (99, 1), (100, 0), (999, 0)] {
             assert_eq!(leading_zeros(speed), zeros, "{speed}");
         }
+    }
+
+    #[test]
+    fn a_wider_face_is_set_smaller_and_a_narrower_one_is_not_blown_up() {
+        assert_eq!(shrink(38.4, 48.0), 0.8);
+        assert_eq!(shrink(38.4, 38.4), 1.0);
+        assert_eq!(shrink(38.4, 30.0), 1.0);
+        assert_eq!(shrink(38.4, f32::NAN), 1.0);
     }
 
     #[test]

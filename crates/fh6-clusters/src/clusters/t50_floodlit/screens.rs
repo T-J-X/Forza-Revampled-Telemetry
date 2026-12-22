@@ -253,14 +253,15 @@ impl Fuel {
 pub(super) struct Power {
     /// The most of this pull, in the driver's unit. Never below the figure for now.
     pub(super) most: i64,
-    /// Where the peak's tick stands on the bar, 0 to 1.
-    pub(super) tick: f32,
     /// This car has made 1,000 or more, so its figures keep a size that has room for four digits.
     pub(super) four_digits: bool,
     now: Held,
     most_shown: Hysteresis,
     bar: Smoothed<f32>,
     goal: f32,
+    /// The peak's tick moves as the bar does, so in a pull the bar always ends at it.
+    mark: Smoothed<f32>,
+    mark_goal: f32,
     peak_w: f32,
     best_w: f32,
     lifted: f32,
@@ -271,12 +272,13 @@ impl Power {
     fn new(car: i32) -> Self {
         Self {
             most: 0,
-            tick: 0.0,
             four_digits: false,
             now: Held::new(3.0),
             most_shown: Hysteresis::new(0.0, 3.0),
             bar: Smoothed::new(0.0, BAR_TAU),
             goal: 0.0,
+            mark: Smoothed::new(0.0, BAR_TAU),
+            mark_goal: 0.0,
             peak_w: 0.0,
             best_w: 0.0,
             lifted: PULL_GAP_S,
@@ -292,6 +294,11 @@ impl Power {
     /// How much of the bar is lit, 0 to 1.
     pub(super) fn bar(&self) -> f32 {
         self.bar.value()
+    }
+
+    /// Where the peak's tick stands on the bar, 0 to 1.
+    pub(super) fn tick(&self) -> f32 {
+        self.mark.value()
     }
 
     fn update(&mut self, sig: &Signals, watts: f32, dt: f32, snap: bool) {
@@ -320,16 +327,18 @@ impl Power {
         self.four_digits = self.best_w / unit >= 999.5;
 
         let end = ((self.best_w / BAR_STEP_W).ceil() * BAR_STEP_W).max(BAR_LEAST_W);
-        self.tick = (self.peak_w / end).clamp(0.0, 1.0);
+        self.mark_goal = (self.peak_w / end).clamp(0.0, 1.0);
         self.goal = (self.now.value() * unit / end).clamp(0.0, 1.0);
-        let bar = self.bar.update(self.goal, dt);
-        if snap || another || (bar - self.goal).abs() <= BAR_REST {
-            self.bar.reset(self.goal);
+        for (shown, goal) in [(&mut self.bar, self.goal), (&mut self.mark, self.mark_goal)] {
+            let at = shown.update(goal, dt);
+            if snap || another || (at - goal).abs() <= BAR_REST {
+                shown.reset(goal);
+            }
         }
     }
 
     fn animating(&self) -> bool {
-        self.bar.value() != self.goal
+        self.bar.value() != self.goal || self.mark.value() != self.mark_goal
     }
 }
 
@@ -626,15 +635,21 @@ mod tests {
         for i in 0..400 {
             s.update(&full, &watts(i as f32 * 983.0), SEQUENCE_DT, i == 0);
             assert!(s.power.most >= s.power.figure(), "frame {i}");
-            assert!((0.0..=1.0).contains(&s.power.bar()) && (0.0..=1.0).contains(&s.power.tick));
+            let (bar, tick) = (s.power.bar(), s.power.tick());
+            assert!((0.0..=1.0).contains(&bar) && (0.0..=1.0).contains(&tick));
+            assert!(
+                (tick - bar).abs() < 0.02,
+                "frame {i}: the bar ends at {bar}, its mark is at {tick}"
+            );
         }
     }
 
     #[test]
     fn the_bar_ends_on_a_whole_step_above_the_best_and_another_car_starts_again() {
         let mut s = Screens::new();
-        let is =
-            |s: &Screens, bar: f32, tick: f32| (s.power.bar() - bar).abs() < 1e-5 && (s.power.tick - tick).abs() < 1e-5;
+        let is = |s: &Screens, bar: f32, tick: f32| {
+            (s.power.bar() - bar).abs() < 1e-5 && (s.power.tick() - tick).abs() < 1e-5
+        };
         s.update(&sig(), &watts(150_000.0), SEQUENCE_DT, true);
         assert!(is(&s, 0.5, 0.5), "300 kW at least: {:?}", s.power);
         s.update(&sig(), &watts(320_000.0), SEQUENCE_DT, true);
@@ -760,7 +775,7 @@ mod tests {
                 assert!(s.tyres.figures.iter().all(|f| (-99..=999).contains(f)));
                 assert!(s.tyres.cells <= CELLS && s.fuel.cells <= CELLS);
                 assert!((0..=9999).contains(&s.power.figure()) && (0..=9999).contains(&s.power.most));
-                assert!((0.0..=1.0).contains(&s.power.bar()) && (0.0..=1.0).contains(&s.power.tick));
+                assert!((0.0..=1.0).contains(&s.power.bar()) && (0.0..=1.0).contains(&s.power.tick()));
                 assert!(s.g.x.is_finite() && s.g.y.is_finite() && s.g.length() <= RING_G + 1e-3);
                 assert!((0..=99).contains(&s.g_tenths));
             }

@@ -266,6 +266,20 @@ fn pen(q: u32, degrees: f32, em: f32, r: f32) -> Vec2 {
     dir * out - mid * em
 }
 
+/// The middle of a `size` px box on the ray at `degrees`, pushed out until its first corner lies on
+/// the circle `r`: the place of a figure in a face whose outlines are not known here.
+fn box_middle(size: Vec2, degrees: f32, r: f32) -> Vec2 {
+    let dir = ray(degrees);
+    let mut out = r;
+    for (sx, sy) in [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)] {
+        let v = vec2(size.x * sx, size.y * sy);
+        let along = v.x * dir.x + v.y * dir.y;
+        let across2 = v.x * v.x + v.y * v.y - along * along;
+        out = out.min((r * r - across2).max(0.0).sqrt() - along);
+    }
+    dir * out
+}
+
 /// The scale of one car. It is laid out once per top, not per frame.
 #[derive(Debug, Clone)]
 pub(super) struct Scale {
@@ -360,16 +374,23 @@ impl Scale {
             .filter_map(|(q, at)| FIGURES.get(*q as usize).map(|s| (*s, *at)))
     }
 
-    /// The box round each printed figure's ink, stroke included.
-    pub(super) fn ink(&self) -> impl Iterator<Item = Rect> + '_ {
-        let (em, side) = (self.em(), Vec2::splat(self.stroke() * 0.5));
-        self.figures[..self.count].iter().map(move |(q, at)| {
+    /// Each printed figure with the box its ink fills in the dash's own face: its middle's angle
+    /// and its size.
+    pub(super) fn boxes(&self) -> impl Iterator<Item = (&'static str, f32, Vec2)> + '_ {
+        let em = self.em();
+        self.figures[..self.count].iter().filter_map(move |(q, _)| {
             let ink = ink_box(*q);
-            Rect {
-                min: *at + ink.min * em - side,
-                max: *at + ink.max * em + side,
-            }
+            let size = (ink.max - ink.min) * em;
+            FIGURES
+                .get(*q as usize)
+                .map(|s| (*s, self.angle(*q as f32 * 1000.0), size))
         })
+    }
+
+    /// Where the middle of a figure of `size` px stands at `degrees`, in another face than the
+    /// dash's own.
+    pub(super) fn middle(&self, size: Vec2, degrees: f32) -> Vec2 {
+        box_middle(size, degrees, self.ink_r())
     }
 
     /// The whole thousand at or under `rpm`, between the scale's ends.
@@ -477,6 +498,31 @@ mod tests {
                     let far = ink(&s, text, pen).iter().map(|p| p.length()).fold(0.0, f32::max);
                     let far = far + s.stroke() * 0.5;
                     assert!((far - s.ink_r()).abs() < 0.02, "top {top} {text}: {far}");
+                }
+            }
+        }
+    }
+
+    /// A face the driver picked is known by its measured box alone, never larger than our own.
+    #[test]
+    fn a_face_of_the_drivers_keeps_the_same_room() {
+        for (compact, ring) in [(false, 88.0), (true, 114.0)] {
+            for top in 1..=30 {
+                let s = Scale::new(top as f32 * 1000.0, compact);
+                assert_eq!(s.boxes().count(), s.figures().count());
+                for (text, degrees, own) in s.boxes() {
+                    for size in [own, vec2(own.x * 0.6, own.y)] {
+                        let mid = s.middle(size, degrees);
+                        let corners = [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)]
+                            .map(|(x, y)| mid + vec2(size.x * x, size.y * y));
+                        let most = corners.iter().map(|c| c.length()).fold(0.0, f32::max);
+                        assert!((most - s.ink_r()).abs() < 0.01, "{text} of {top}: {most}");
+                        let near = vec2(
+                            mid.x.clamp(-0.5 * size.x, 0.5 * size.x) - mid.x,
+                            mid.y.clamp(-0.5 * size.y, 0.5 * size.y) - mid.y,
+                        );
+                        assert!(near.length() > ring, "{text} of {top}: {}", near.length());
+                    }
                 }
             }
         }

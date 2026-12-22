@@ -6,8 +6,9 @@
 //! The dial makes no light of its own. Six lamps hidden under the lip flood its turned black
 //! face, as on the car. They are the shift light: blue while driving, they turn amber one after
 //! another from the top down over the last tenth before the shift point, while a ring closes round
-//! the gear; at the shift point all six are amber and brightest; on the limiter the wall under the
-//! lip is red and steady, and one lamp window at 12 o'clock flashes white. Nothing else flashes.
+//! the gear. At the shift point all six jump to a bright gold in one frame. On the limiter the wall
+//! under the lip is red and steady, and one lamp window at 12 o'clock flashes white. Nothing else
+//! flashes.
 //!
 //! | Module | What it holds |
 //! |---|---|
@@ -67,8 +68,8 @@ const PALETTE_KEY: &str = "t50Floodlit";
 /// A longer gap between frames than this (s) means that the dash was hidden: everything goes to
 /// its value at once.
 const RESUME_DT: f32 = 0.09;
-/// The gear takes this much of the shift colour while the shift light is on.
-const GEAR_TINT: f32 = 0.18;
+/// The gear takes this much of the lamps' gold at the shift point, as on the board.
+const GEAR_TINT: f32 = 0.30;
 
 /// T.50 Floodlit.
 #[derive(Debug, Clone)]
@@ -175,6 +176,17 @@ impl T50Floodlit {
         }
     }
 
+    /// The driver's display face replaces every numeral: the gear, the live figures and the
+    /// scale. The printed words keep the car's lettering.
+    fn take_faces(&mut self, display: FontId) {
+        let picked = (display != self.pack_display).then_some(display);
+        self.gear_face = picked.unwrap_or(self.own_gear_face);
+        self.panels.set_face(picked);
+        for dial in &mut self.dials {
+            dial.set_face(picked);
+        }
+    }
+
     fn take_logo(&mut self, logo: &Logo) {
         let same = self.logo.zone == logo.zone
             && self.logo.image == logo.image
@@ -211,12 +223,8 @@ impl Cluster for T50Floodlit {
         self.sig = sig;
         self.take_colours(input);
         self.take_logo(input.logo);
+        self.take_faces(input.fonts.display);
         self.logo_face = input.fonts.wide;
-        self.gear_face = if input.fonts.display == self.pack_display {
-            self.own_gear_face
-        } else {
-            input.fonts.display
-        };
         self.housing = crate::housing::shown(input.config, ClusterTheme::T50Floodlit);
 
         for scale in &mut self.scales {
@@ -245,11 +253,13 @@ impl Cluster for T50Floodlit {
             if !compact {
                 p.translate(CENTRE);
             }
+            let light = self.light.angle().to_degrees();
             if self.housing {
-                hardware.housing(p, self.light.angle().to_degrees(), compact);
+                hardware.housing(p, light, compact);
             }
             hardware.face(p, flood, lamps);
             dial.print(p, scale, red_zone(&self.sig), flood);
+            hardware.grain(p);
             hardware.blocks(p, scale.blocks(), flood, lamps);
             let cold = self.screens.tyres.lens();
             match hardware.plates() {
@@ -258,11 +268,12 @@ impl Cluster for T50Floodlit {
             }
             let angle = scale.angle(self.needle.rpm());
             hardware.needle(p, angle, dial.cap(), compact, flood, lamps);
-            hardware.cap(p, dial.cap(), compact, flood, lamps);
+            hardware.cap(p, light, dial.cap(), compact, flood, lamps);
             dial.ring(p, flood, lamps);
             let ink = self.gear.color(&self.palette);
             let ink = if self.stage == Stage::Shift {
-                ink.lerp(self.palette.primary, GEAR_TINT)
+                let [r, g, b] = lamps.gold;
+                ink.lerp(Color::linear(r, g, b, 1.0), GEAR_TINT)
             } else {
                 ink
             };

@@ -23,21 +23,39 @@ const WALL: f32 = 230.4;
 const FACE: f32 = 207.0;
 /// A block at a thousand, standing from the wall over the rail: its inner and outer radius.
 const BLOCK: [f32; 2] = [190.0, 217.0];
-/// The needle: where its red tip starts and where it ends, short of the blocks as on the car.
-const TIP: [f32; 2] = [171.0, 179.0];
-/// Half the needle's width at the cap and at the tip, nearly the same: its dark edge, its bright
-/// flanks, the dark ridge between them and the red tip.
+/// The needle: where its red tip starts and where it ends, short of the blocks as on the car. The tip is
+/// as long as it is wide and round at its end (photos 01 and 08).
+const TIP: [f32; 2] = [172.6, 179.0];
+/// Half the needle's width at the cap and at the tip, nearly the same: its dark edge and its bright
+/// flanks.
 const EDGE: [f32; 2] = [3.6, 3.2];
 /// See [`EDGE`].
-const FLANKS: [f32; 2] = [3.0, 2.7];
-/// See [`EDGE`].
-const RIDGE: [f32; 2] = [0.55, 0.5];
-/// See [`EDGE`].
-const RED_TIP: [f32; 2] = [2.7, 2.6];
+const FLANKS: [f32; 2] = [3.0, 2.8];
+/// The red tip on its lit and on its dark side.
+const RED: [u32; 2] = [0xFF_5E4C, 0xB4_160F];
 /// Half the width of the needle's shadow, from its soft edge in to its core.
 const SHADOW: [f32; 3] = [4.7, 3.4, 2.1];
 /// A shadow takes away its lamp's share of the light there, and at least this much of it.
-const SHADOW_LEAST: f32 = 0.25;
+const SHADOW_LEAST: f32 = 0.35;
+/// The soft shadow right under the needle, as on photo 08: how far it falls down and to the right, how
+/// soft it is and how deep.
+const UNDER: [f32; 4] = [1.6, 3.6, 2.6, 0.6];
+/// The needle is a blade: its flanks lean this far (degrees) to either side of its ridge, so the lamps
+/// light one of them more than the other.
+const LEAN: f32 = 40.0;
+/// How much of its white the flank that gets no light would lose. On the car even the darker flank
+/// glows white.
+const DARKER: f32 = 0.5;
+/// A flank's white, as bright as the print (linear).
+const WHITE: f32 = 0.93;
+/// The groove along the ridge, in the lamps' own colour as on photo 01, as shares of the needle's width:
+/// half its width to its soft ends, and how far it lies towards the darker flank, so that the bright one
+/// looks the wider.
+const GROOVE: [f32; 2] = [0.15, 0.24];
+/// The light on the red tip: its radius, its place (px from the centre) and its strength.
+const TIP_SHINE: [f32; 3] = [1.3, 175.4, 0.55];
+/// The gear cap stands over the needle's root and shades it: this deep, over this many px.
+const ROOT: [f32; 2] = [0.6, 15.0];
 /// Where the lamps sit (degrees clockwise from 12) and how strong each is, in the order of
 /// [`Flood::amber`].
 pub(super) const SEATS: [(f32, f32); LAMPS] = [
@@ -54,11 +72,14 @@ const LAMP: [f32; 2] = [222.0, 50.0];
 /// this far (px) from its lamp the wall still glows there.
 const MIRRORS: f32 = 27.0;
 /// See [`MIRRORS`].
-const GLOW: f32 = 125.0;
+const GLOW: f32 = 90.0;
 /// The wall itself is lit far more evenly than its glow: a lamp reaches this far (px) along it.
-const REACH: f32 = 200.0;
+pub(super) const REACH: f32 = 165.0;
 /// See [`LAMP`].
 const NEEDLE_H: f32 = 8.0;
+/// The shade a block keeps from the wall on either side of it, widest at the wall's foot (photo 01):
+/// from and to which radius, and half its width at both ends.
+const BESIDE: [[f32; 2]; 2] = [[209.0, 228.0], [17.0, 5.0]];
 
 /// One side's hood and glass, right of the dial as drawn on the board.
 #[derive(Debug, Clone)]
@@ -133,10 +154,12 @@ fn share(i: usize, at: Vec2) -> f32 {
     light(SEATS[i]) / SEATS.into_iter().map(light).sum::<f32>()
 }
 
-/// Which light lamp `i` shines in: the drive's, the shift's, or red on the limiter.
+/// Which light lamp `i` shines in: the drive's, the shift's, which is gold at the shift point, or
+/// red on the limiter.
 pub(super) fn seat_colour(i: usize, light: &Flood, lamps: &Lamps, red: f32) -> [f32; 3] {
     let mix = |a: [f32; 3], b: [f32; 3], t: f32| [0, 1, 2].map(|c| a[c] + (b[c] - a[c]) * t);
-    mix(mix(lamps.drive, lamps.shift, light.amber[i]), lamps.limiter, red)
+    let shift = mix(lamps.shift, lamps.gold, light.glare());
+    mix(mix(lamps.drive, shift, light.amber[i]), lamps.limiter, red)
 }
 
 /// The same at the strength lamp `i` has.
@@ -152,11 +175,12 @@ fn along(off: f32, reach: f32) -> f32 {
     (reach / way.hypot(reach)).powi(3)
 }
 
-/// The light on the wall at `angle` degrees, right under the lip.
-pub(super) fn wall_light(angle: f32, light: &Flood, lamps: &Lamps) -> [f32; 3] {
+/// The light on the wall at `angle` degrees, right under the lip, when a lamp reaches `reach` px along
+/// it: [`REACH`] for the wall itself, less for what it mirrors.
+pub(super) fn wall_light(angle: f32, reach: f32, light: &Flood, lamps: &Lamps) -> [f32; 3] {
     let mut sum = [0.0; 3];
     for (i, (seat, _)) in SEATS.into_iter().enumerate() {
-        let near = along(angle - seat, REACH);
+        let near = along(angle - seat, reach);
         for (sum, c) in sum.iter_mut().zip(seat_light(i, light, lamps, light.red)) {
             *sum += c * near;
         }
@@ -177,6 +201,48 @@ pub(super) fn side_light(angle: f32, light: &Flood, lamps: &Lamps) -> [[f32; 3];
         }
         sum
     })
+}
+
+/// The small red cap on the needle's tip, round at its end, with the lamps' light on it.
+fn red_tip(p: &mut Painter<'_>, dir: Vec2, wide: f32, shares: [f32; 2]) {
+    let end = |half: f32| Shape::Line {
+        a: dir * (TIP[0] - 2.0),
+        b: dir * (TIP[1] - half),
+        width_a: 2.0 * half,
+        width_b: 2.0 * half,
+        cap: Cap::Round,
+    };
+    p.fill(&end(EDGE[1] * wide), Color::rgb_u32(0x10_161D));
+    let [lit, dark] = RED.map(Color::rgb_u32);
+    let [near, far] = shares.map(|share| dark.lerp(lit, share * share));
+    let across = dir.perp() * (FLANKS[1] * wide);
+    p.fill(
+        &end(FLANKS[1] * wide),
+        Gradient::linear(across, -across).stop(0.0, near).stop(1.0, far),
+    );
+    let [radius, at, shine] = TIP_SHINE;
+    p.fill(
+        &Shape::circle(dir * at + across * (0.35 * (shares[0] - shares[1])), radius * wide),
+        Color::rgb_u32(0xFF_A898).with_alpha(shine),
+    );
+}
+
+/// How much light the needle's two flanks get when it points along `dir`, the one on the side of
+/// `dir.perp()` first. The brighter one gets 1.
+fn flank_light(dir: Vec2) -> [f32; 2] {
+    let middle = dir * 130.0;
+    let (sin, cos) = deg(LEAN).sin_cos();
+    let light = [1.0, -1.0].map(|side| {
+        let normal = dir.perp() * (side * sin);
+        let from = |(seat, weight): (f32, f32)| {
+            let way = ray(seat) * LAMP[0] - middle;
+            let up = LAMP[1] - NEEDLE_H;
+            weight * (normal.dot(way) + cos * up).max(0.0) / (way.dot(way) + up * up).powf(1.5)
+        };
+        SEATS.into_iter().map(from).sum::<f32>()
+    });
+    let most = light[0].max(light[1]).max(f32::MIN_POSITIVE);
+    light.map(|l| l / most)
 }
 
 /// The shadow lamp `i` throws of the needle's stretch `reach` along `dir`: as deep as that lamp's
@@ -274,7 +340,14 @@ impl Hardware {
         }
     }
 
-    /// One raised block at each of `angles`, its near edge lit by the wall.
+    /// The grain of the wall's metal, over the red step that is painted on it.
+    pub(super) fn grain(&self, p: &mut Painter<'_>) {
+        if let Some(plates) = &self.plates {
+            plates.grain(p);
+        }
+    }
+
+    /// One raised block at each of `angles`, its edges lit by the wall.
     pub(super) fn blocks(&self, p: &mut Painter<'_>, angles: impl Iterator<Item = f32>, light: &Flood, lamps: &Lamps) {
         let lit = exposed(seat_light(1, light, lamps, light.red), 0.7);
         for angle in angles {
@@ -286,15 +359,21 @@ impl Hardware {
                 width_b: width,
                 cap: Cap::Butt,
             };
+            // The shade it keeps from the wall beside it, and where it stands on the dial.
+            let beside = blade(dir, BESIDE[0], BESIDE[1]);
+            p.shadow(
+                &Shape::Polygon { points: &beside },
+                Shadow::new(Vec2::ZERO, 4.4, shade(0.52)),
+            );
             p.shadow(
                 &part(BLOCK[0] - 1.0, BLOCK[1], 13.0),
                 Shadow::new(Vec2::ZERO, 2.0, shade(0.75)),
             );
-            p.fill(&part(BLOCK[0], BLOCK[1], 9.8), Color::rgb_u32(0x05_070A));
             if let Some(plates) = &self.plates {
                 plates.block(p, angle, light, lamps);
                 continue;
             }
+            p.fill(&part(BLOCK[0], BLOCK[1], 9.8), Color::rgb_u32(0x05_070A));
             p.fill(&part(BLOCK[0] + 3.8, BLOCK[1], 6.4), Color::rgb_u32(0x27_313B));
             p.fill(&part(BLOCK[0] + 0.2, BLOCK[0] + 3.8, 6.4), lit);
         }
@@ -315,35 +394,61 @@ impl Hardware {
         let wide = if compact { 1.7 } else { 1.0 };
         p.scoped(|p| {
             p.clip(Rect::from_center_size(Vec2::ZERO, Vec2::splat(2.0 * FACE)), FACE);
+            let [right, down, sigma, depth] = UNDER;
+            let whole = blade(dir, [cap - 6.0, TIP[1]], EDGE.map(|half| half * wide));
+            p.shadow(
+                &Shape::Polygon { points: &whole },
+                Shadow::new(vec2(right, down), sigma, shade(depth)),
+            );
             for lamp in 0..2 {
                 needle_shadow(p, lamp, dir, [cap - 6.0, TIP[1]], wide);
             }
         });
-        if let Some(plates) = &self.plates {
-            plates.needle(p, angle, compact);
-            return;
-        }
-        let mut part = |reach: [f32; 2], half: [f32; 2], ink: Color| {
-            let points = blade(dir, reach, half.map(|h| h * wide));
-            p.fill(&Shape::Polygon { points: &points }, ink);
-        };
         let shaft = [cap - 8.0, TIP[0]];
-        // Both flanks are lit alike, as on the car: there are lamps on either side.
-        let lit = exposed(seat_light(1, light, lamps, 0.0), 2.0);
-        part([cap - 8.0, TIP[1]], EDGE, Color::rgb_u32(0x10_161D));
-        part(shaft, FLANKS, Color::rgb_u32(0xE9_EDF0).lerp(lit, 0.12));
-        part(shaft, RIDGE, Color::rgb_u32(0x7C_858E));
-        part(TIP, RED_TIP, Color::rgb_u32(0xEE_281C));
+        let shares = flank_light(dir);
+        red_tip(p, dir, wide, shares);
+        // The rendered blade ends where the tip begins.
+        p.scoped(|p| {
+            p.clip(Rect::from_center_size(Vec2::ZERO, Vec2::splat(2.0 * TIP[0])), TIP[0]);
+            if let Some(plates) = &self.plates {
+                plates.needle(p, angle, compact);
+            } else {
+                let edge = blade(dir, shaft, EDGE.map(|half| half * wide));
+                p.fill(&Shape::Polygon { points: &edge }, Color::rgb_u32(0x10_161D));
+            }
+        });
+        // The flank that leans away from the lamps is the darker one, in their colour, and between the
+        // two runs the groove.
+        let hue = seat_light(1, light, lamps, 0.0);
+        let white = Color::linear(WHITE, WHITE, WHITE, 1.0);
+        let [near, far] = shares.map(|share| white.lerp(exposed(hue, 0.6), (1.0 - share) * DARKER));
+        let across = dir.perp() * (FLANKS[0] * wide);
+        let [half, off] = GROOVE;
+        let ridge = 0.5 + off * (shares[0] - shares[1]);
+        let blend = Gradient::linear(across, -across)
+            .stop(ridge - half, near)
+            .stop(ridge, exposed(hue, 0.8))
+            .stop(ridge + half, far);
+        let flanks = blade(dir, shaft, FLANKS.map(|half| half * wide));
+        p.fill(&Shape::Polygon { points: &flanks }, blend);
+        let [depth, way] = ROOT;
+        let root = blade(dir, [cap - 8.0, cap + way], EDGE.map(|half| half * wide));
+        let dark = Gradient::linear(dir * cap, dir * (cap + way))
+            .stop(0.0, shade(depth))
+            .stop(1.0, shade(0.0));
+        p.fill(&Shape::Polygon { points: &root }, dark);
     }
 
-    /// The gear cap: turned metal with a lit chamfer.
-    pub(super) fn cap(&self, p: &mut Painter<'_>, cap: f32, compact: bool, light: &Flood, lamps: &Lamps) {
+    /// The gear cap: turned metal with a lit chamfer. `angle` is where the housing's light comes from
+    /// (degrees).
+    pub(super) fn cap(&self, p: &mut Painter<'_>, angle: f32, cap: f32, compact: bool, light: &Flood, lamps: &Lamps) {
         p.shadow(
             &Shape::circle(Vec2::ZERO, cap + 3.0),
             Shadow::new(vec2(3.0, 7.0), 5.0, shade(0.8)),
         );
         if let Some(plates) = &self.plates {
-            plates.cap(p, cap, compact, light, lamps);
+            plates.cap(p, angle, cap, compact);
+            plates.cap_light(p, cap, compact, light, lamps);
             return;
         }
         let [left, right] = [0, 1].map(|i| exposed(seat_light(i, light, lamps, 0.0), 0.8));
@@ -373,9 +478,24 @@ mod tests {
     fn the_wall_is_lit_as_evenly_as_on_the_car() {
         let mut light = Flood::default();
         light.level = 1.0;
-        let round = (0_u16..360).map(|a| wall_light(f32::from(a), &light, &Lamps::OWN)[2]);
+        let round = (0_u16..360).map(|a| wall_light(f32::from(a), REACH, &light, &Lamps::OWN)[2]);
         let (least, most) = round.fold((f32::MAX, 0.0_f32), |(a, b), v| (a.min(v), b.max(v)));
         assert!((1.5..2.5).contains(&(most / least)), "{least} to {most}");
+    }
+
+    #[test]
+    fn the_needles_brighter_flank_faces_the_strongest_lamp() {
+        // The strongest lamp hides at 62 degrees and the next on that side at 96. Pointing at 40, the needle
+        // turns the flank on the side of `perp` to them; at 112 the other one.
+        let [perp, other] = flank_light(ray(40.0));
+        assert!(perp == 1.0 && other < 0.5, "{perp} {other}");
+        let [perp, other] = flank_light(ray(112.0));
+        assert!(other == 1.0 && perp < 0.5, "{perp} {other}");
+        // The darker flank keeps enough white to be read with the other as one needle.
+        for at in 0_u16..360 {
+            let least = flank_light(ray(f32::from(at))).into_iter().fold(1.0, f32::min);
+            assert!(1.0 - (1.0 - least) * DARKER > 0.45, "{at}: {least}");
+        }
     }
 
     #[test]
@@ -430,12 +550,14 @@ mod tests {
     #[test]
     fn the_lamps_turn_red_only_on_the_limiter() {
         let mut light = Flood::default();
-        light.level = 1.0;
         light.amber = [1.0; LAMPS];
-        for (red, wanted) in [(0.0, Lamps::OWN.shift), (1.0, Lamps::OWN.limiter)] {
-            let lit = seat_light(1, &light, &Lamps::OWN, red);
-            let near = lit.iter().zip(wanted).all(|(a, b)| (a - b).abs() < 1e-5);
-            assert!(near, "{lit:?} instead of {wanted:?}");
+        let own = Lamps::OWN;
+        // Lamp 1 has the weight 1. Amber up to the limiter's level, gold at the shift's.
+        for (level, red, wanted) in [(0.6, 0.0, own.shift), (9.0, 0.0, own.gold), (0.6, 1.0, own.limiter)] {
+            light.level = level;
+            let lit = seat_light(1, &light, &own, red);
+            let near = lit.iter().zip(wanted).all(|(a, b)| (a - b * level).abs() < 1e-5);
+            assert!(near, "{lit:?} instead of {wanted:?} at {level}");
         }
     }
 }

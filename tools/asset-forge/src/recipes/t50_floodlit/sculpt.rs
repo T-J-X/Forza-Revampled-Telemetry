@@ -305,10 +305,9 @@ pub fn bounds(o: &[P2], pad: f32) -> [f32; 4] {
     })
 }
 
-/// A sculpted body (the Bugatti recipe's `cast`): the area where `field` (px in from the nearest
-/// border) is positive, its top at `height(x, y, d)`, its borders walled down to `floor` in
-/// slot 2. Border cells are clipped to the border, so outlines and openings are smooth and the
-/// openings are real holes.
+/// A sculpted body: the area where `field` (px in from the nearest border) is positive, its top at
+/// `height(x, y, d)`, its borders walled down to `floor` in slot 2. Border cells are clipped to the
+/// border, so outlines and openings are smooth and the openings are real holes.
 pub fn cast(
     area: [f32; 4],
     step: f32,

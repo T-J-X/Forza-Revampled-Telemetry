@@ -94,8 +94,10 @@ const COMPACT: Size = Size {
 pub(super) struct Lamps {
     /// While driving.
     pub(super) drive: [f32; 3],
-    /// At the shift point.
+    /// As they turn before the shift point, and on the face while the limiter cuts in.
     pub(super) shift: [f32; 3],
+    /// The same light at the shift point, where it is so strong that it pales.
+    pub(super) gold: [f32; 3],
     /// On the limiter.
     pub(super) limiter: [f32; 3],
 }
@@ -105,6 +107,7 @@ impl Lamps {
     pub(super) const OWN: Self = Self {
         drive: [0.012, 0.42, 1.0],
         shift: [1.0, 0.27, 0.03],
+        gold: [1.0, 0.482, 0.067],
         limiter: [1.0, 0.035, 0.015],
     };
 
@@ -121,13 +124,27 @@ impl Lamps {
         };
         match pal.source {
             PaletteSource::Factory | PaletteSource::Family => Self::OWN,
-            PaletteSource::Custom | PaletteSource::Random(_) => Self {
-                drive: lead(pal.secondary, Self::OWN.drive),
-                shift: lead(pal.primary, Self::OWN.shift),
-                limiter: Self::OWN.limiter,
-            },
+            PaletteSource::Custom | PaletteSource::Random(_) => {
+                let shift = lead(pal.primary, Self::OWN.shift);
+                Self {
+                    drive: lead(pal.secondary, Self::OWN.drive),
+                    shift,
+                    gold: paled(shift),
+                    limiter: Self::OWN.limiter,
+                }
+            }
         }
     }
+}
+
+/// How strong the lamps are at the shift point, for [`exposed`].
+const AT_THE_SHIFT: f32 = 2.0;
+
+/// `light` as it looks at the shift point, led by its strongest channel again.
+fn paled(light: [f32; 3]) -> [f32; 3] {
+    let [r, g, b] = light.map(|c| 1.0 - (-AT_THE_SHIFT * c).exp());
+    let most = r.max(g).max(b).max(1e-3);
+    [r / most, g / most, b / most]
 }
 
 /// `light` at `level`: strong light pales, to the eye as to a camera.
@@ -268,6 +285,8 @@ impl Inks {
 pub(super) struct Dial {
     /// Michroma.
     font: FontId,
+    /// The face the driver picked for the numerals, if any.
+    picked: Option<FontId>,
     compact: bool,
     light: FaceLight,
     inks: Inks,
@@ -278,6 +297,7 @@ impl Dial {
     pub(super) fn new(font: FontId, compact: bool) -> Self {
         Self {
             font,
+            picked: None,
             compact,
             light: FaceLight::Real,
             inks: Inks::new(FaceLight::Real),
@@ -290,6 +310,11 @@ impl Dial {
             self.light = light;
             self.inks = Inks::new(light);
         }
+    }
+
+    /// The driver's face for the numerals, or none for the car's own.
+    pub(super) fn set_face(&mut self, picked: Option<FontId>) {
+        self.picked = picked;
     }
 
     fn size(&self) -> &'static Size {
@@ -318,9 +343,24 @@ impl Dial {
         if let Some(zone) = zone {
             self.red_step(p, zone, light.red);
         }
-        for ink in scale.ink() {
-            p.shadow(&Shape::round_rect(ink, 6.0), Shadow::new(Vec2::ZERO, 2.5, shade(0.55)));
+        match self.picked {
+            Some(font) => self.picked_figures(p, scale, font),
+            None => self.own_figures(p, scale),
         }
+        if self.compact {
+            return;
+        }
+        let word =
+            |em: f32, stroke: f32, tracking: f32| Heavy::new(self.font, em, stroke, self.inks.print).centred(tracking);
+        let small = word(15.5, 1.1, 0.0);
+        small.draw(p, vec2(0.0, -107.5), "TYRE");
+        small.draw(p, vec2(0.0, -90.5), "TEMP");
+        word(26.0, 2.0, 0.115).draw(p, vec2(-1.5, 116.0), "RPM");
+        word(16.5, 1.1, 0.0).draw(p, vec2(0.0, 136.0), "x1000");
+    }
+
+    /// The scale's figures as the car prints them.
+    fn own_figures(&self, p: &mut Painter<'_>, scale: &Scale) {
         let figure = Heavy::new(self.font, scale.em(), scale.stroke(), self.inks.print);
         for (text, pen) in scale.figures() {
             let Some(before) = text.strip_suffix('4') else {
@@ -334,16 +374,21 @@ impl Dial {
             let points = open_four(pen, scale.em(), scale.stroke());
             p.fill(&Shape::Polygon { points: &points }, self.inks.print);
         }
-        if self.compact {
-            return;
+    }
+
+    /// The scale's figures in the driver's face, each as high as the car's own and never wider.
+    fn picked_figures(&self, p: &mut Painter<'_>, scale: &Scale, font: FontId) {
+        let style = TextStyle::new(font, scale.em() * CAP).paint(self.inks.print);
+        for (text, degrees, own) in scale.boxes() {
+            let wide = p.measure(text, &style).width.max(1.0);
+            let k = (own.x / wide).min(1.0);
+            let size = vec2(wide, style.cap) * k;
+            let style = TextStyle {
+                cap: style.cap * k,
+                ..style
+            };
+            p.text(scale.middle(size, degrees), text, &style);
         }
-        let word =
-            |em: f32, stroke: f32, tracking: f32| Heavy::new(self.font, em, stroke, self.inks.print).centred(tracking);
-        let small = word(15.5, 1.1, 0.0);
-        small.draw(p, vec2(0.0, -107.5), "TYRE");
-        small.draw(p, vec2(0.0, -90.5), "TEMP");
-        word(26.0, 2.0, 0.115).draw(p, vec2(-1.5, 116.0), "RPM");
-        word(16.5, 1.1, 0.0).draw(p, vec2(0.0, 136.0), "x1000");
     }
 
     /// The two rings and their marks. The fine marks at the upper end begin early enough to run
@@ -424,7 +469,7 @@ impl Dial {
         if closed <= 0.0 {
             return;
         }
-        let ink = exposed(lamps.shift, 2.0).lerp(exposed(lamps.limiter, 2.4), light.red);
+        let ink = exposed(lamps.shift, AT_THE_SHIFT).lerp(exposed(lamps.limiter, 2.4), light.red);
         let sweep = (359.5 * closed).max(2.0);
         // The ring stands clear of the cap; the needle's foot would show in the gap.
         let gap = Shape::arc(Vec2::ZERO, r - 3.2, 3.4, deg(-90.0), deg(sweep), Cap::Butt);
@@ -590,10 +635,15 @@ mod tests {
     #[test]
     fn strong_light_pales() {
         // The board's ring: #EFAD44.
-        let [r, g, b, _] = exposed(Lamps::OWN.shift, 2.0).to_srgb8();
+        let [r, g, b, _] = exposed(Lamps::OWN.shift, AT_THE_SHIFT).to_srgb8();
         for (got, want) in [(r, 0xEF_u8), (g, 0xAD), (b, 0x44)] {
             assert!(got.abs_diff(want) <= 2, "{r:02X}{g:02X}{b:02X}");
         }
+        // The lamps' gold is the ring's.
+        for (got, want) in Lamps::OWN.gold.into_iter().zip(paled(Lamps::OWN.shift)) {
+            assert!((got - want).abs() < 1e-3, "{:?}", paled(Lamps::OWN.shift));
+        }
+        assert_eq!(paled([0.0; 3]), [0.0; 3]);
         assert_eq!(exposed(Lamps::OWN.drive, 0.0).luminance(), 0.0);
     }
 
