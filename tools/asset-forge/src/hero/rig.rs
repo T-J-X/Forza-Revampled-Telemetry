@@ -99,6 +99,12 @@ impl Light {
     }
 }
 
+/// The exposure of [`Rig::film`] (stops): under a knee from 0.12 to 0.35 the film's own rim keeps 11 of
+/// its 12 times from its darkest to its brightest part, and a plate's lip stays near 0.20 (p95).
+pub const FILM_STOPS: f32 = -4.5;
+/// How much further and larger the film's lights are than the hero rig's.
+const FILM_SPREAD: f32 = 2.2;
+
 /// A light rig: lights plus a dim, camera-invisible studio HDRI for reflections in curved parts.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Rig {
@@ -203,6 +209,30 @@ impl Rig {
         self
     }
 
+    /// Every light `k` times as far away and `k` times as large. As bright as before and with highlights
+    /// of the same size, but the light falls more evenly over a wide cluster.
+    #[must_use]
+    pub fn spread(mut self, k: f32) -> Self {
+        for l in &mut self.lights {
+            l.dist *= k;
+            l.size = l.size.map(|v| v * k);
+        }
+        self
+    }
+
+    /// The light of TJX's Tourbillon film for a part `span` px across: the hero key, its two strips and
+    /// two skies, and four big soft lights round it, all 2.2 times as far and as large. The exposure is
+    /// for the caps of a plate that stays on the OLED ([`FILM_STOPS`]); the film itself stands at -3.
+    /// Give each part the colour of its real metal and leave this exposure alone: aluminium at -4.5
+    /// stops is dark metal with gleaming edges, a dark metal at 0 stops is a grey card with none.
+    /// Finish the render with [`super::ship::Ship::film`] or [`super::ship::film`].
+    #[must_use]
+    pub fn film(span: f32) -> Self {
+        let mut r = Self::hero(span, SWING[0]).surround(span).spread(FILM_SPREAD);
+        r.exposure = FILM_STOPS;
+        r
+    }
+
     /// Aims the rig at `(x, y)` local px, height `z` px.
     #[must_use]
     pub fn at(mut self, x: f32, y: f32, z: f32) -> Self {
@@ -278,6 +308,19 @@ mod tests {
         az.sort_by(f32::total_cmp);
         assert_eq!(az, [-90.0, 0.0, 90.0, 180.0]);
         assert!(r.lights[5..].iter().all(|l| l.size[0] == 650.0 && l.dist == 1100.0));
+    }
+
+    #[test]
+    fn the_film_rig_is_as_bright_and_as_soft_as_the_hero_rig_with_its_surround() {
+        let (film, near) = (Rig::film(500.0), Rig::hero(500.0, SWING[0]).surround(500.0));
+        assert_eq!(film.lights.len(), 9);
+        assert_eq!(film.exposure, FILM_STOPS);
+        for (f, n) in film.lights.iter().zip(&near.lights) {
+            assert_eq!((f.name, f.az, f.el, f.power), (n.name, n.az, n.el, n.power));
+            assert!((f.dist / n.dist - FILM_SPREAD).abs() < 1e-4);
+            // The same angle, so the highlight keeps its size.
+            assert!((f.size[0] / f.dist - n.size[0] / n.dist).abs() < 1e-5);
+        }
     }
 
     #[test]

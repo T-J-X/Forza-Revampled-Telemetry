@@ -114,6 +114,9 @@ pub struct Scene {
     pub ao_px: f32,
     /// Lights that stand still while the swing turns the rest, by name: a lamp of the car, a window.
     pub still: Vec<&'static str>,
+    /// The driver's eye, when a parallel camera should still show each flat face its own piece of
+    /// the room: `[x, y, distance]` in local px. `None` leaves every shading normal alone.
+    pub eye: Option<[f32; 3]>,
 }
 
 /// Where a render's passes landed.
@@ -152,6 +155,7 @@ impl Scene {
             passes: Passes::ALL,
             ao_px: 30.0,
             still: Vec::new(),
+            eye: None,
         }
     }
 
@@ -222,10 +226,10 @@ impl Scene {
 
     /// The parameters Blender reads.
     #[must_use]
-    pub fn to_json(&self, out: &Path) -> Value {
+    pub fn to_json(&self, dir: &Path) -> Value {
         let [h0, h1] = self.height_range();
-        json!({
-            "out": out.to_string_lossy(),
+        let mut out = json!({
+            "out": dir.to_string_lossy(),
             "frame": self.frame.to_json(),
             "rigs": self.rigs().iter().map(Rig::to_json).collect::<Vec<_>>(),
             "materials": self.materials().iter().map(Mat::to_json).collect::<Vec<_>>(),
@@ -237,7 +241,13 @@ impl Scene {
             },
             "height_range": [h0 * frame::PX, h1 * frame::PX],
             "ao_distance": self.ao_px * frame::PX,
-        })
+        });
+        // Only when set, so the scenes without it keep their JSON.
+        if let (Some([x, y, d]), Some(o)) = (self.eye, out.as_object_mut()) {
+            let eye = json!({ "x": x * frame::PX, "y": -y * frame::PX, "distance": d * frame::PX });
+            o.insert("eye".into(), eye);
+        }
+        out
     }
 
     /// Renders into `out` (skipped when the same scene was already rendered there), then

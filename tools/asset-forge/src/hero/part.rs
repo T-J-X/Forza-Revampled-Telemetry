@@ -42,6 +42,9 @@ pub struct Part {
     pub shape: Shape,
     /// Material per slot.
     pub mats: Vec<Mat>,
+    /// The camera looks through it, yet it shades the others and they mirror it: what stands round a
+    /// moving part in the moving part's own picture.
+    pub unseen: bool,
 }
 
 impl Part {
@@ -53,6 +56,7 @@ impl Part {
             rot: 0.0,
             shape,
             mats,
+            unseen: false,
         }
     }
 
@@ -214,6 +218,14 @@ impl Part {
         self
     }
 
+    /// There, but not in the picture: it shades the others and they mirror it. A hand rendered with its
+    /// dial, bezel and bridge unseen is lit as it is in the car, on a clear ground.
+    #[must_use]
+    pub fn unseen(mut self) -> Self {
+        self.unseen = true;
+        self
+    }
+
     /// Highest point (px above the dial plane), for the height pass range.
     #[must_use]
     pub fn top(&self) -> f32 {
@@ -255,6 +267,10 @@ impl Part {
             for (k, v) in e {
                 o.insert(k.clone(), v.clone());
             }
+        }
+        // Only when set, so the parts of finished plates keep their JSON.
+        if let (true, Some(o)) = (self.unseen, out.as_object_mut()) {
+            o.insert("unseen".into(), true.into());
         }
         out
     }

@@ -59,9 +59,11 @@ beside the masters, and returns the rows for the dash's `ASSETS.md`. When a key 
 writes nothing and gives the numbers. Don't write your own roll-off or export.
 
 - A part that moves (needle, hand, lit lamp): `.level(Level::Live)`. It is measured, not capped.
-- Metal measured off the real car, once Lead · Design's yes stands in the dash's `FINDINGS.md`:
-  `.level(Level::Recreation)` (metal up to 0.30, highlights up to 0.75).
-- Files that already exist: `asset-forge gate <png or folder>... [--level normal|recreation|live]`
+- A plate lit with `Rig::film`: `.film()`, the film's own roll-off (0.12 towards 0.34).
+- Static print measured off the real car (numerals, marks), once Lead · Design's yes stands in the
+  dash's `FINDINGS.md`: `.level(Level::Print)`, up to 0.75. Metal, glass and leather are held to the
+  normal limits on every dash: 0.35, and 95 % of the part under 0.20.
+- Files that already exist: `asset-forge gate <png or folder>... [--level normal|print|live]`
   (no GPU, a second per file). Run it before you file the plate in `INBOX.md`. An "ok" is not Asset
   check's PASS: it cannot see the material, the shape or the real photo.
 
@@ -126,6 +128,15 @@ their paths. Don't restore the whole folder: other threads keep their shots ther
   low kicker at +95°, dim `studio.exr` HDRI (camera-invisible) for curved reflections.
 - `Rig::surround(span)`, on top of `hero`: four big soft lights round the plate. Rolled edges, rims
   and lips mirror only what stands round them; without it they go black.
+- **`Rig::film(span)`: the light of TJX's Tourbillon film, for every new plate.** The hero rig and its
+  surround, 2.2 times as far and as large, at -4.5 stops. Give each part the colour of its real metal
+  and leave the exposure alone. Finish with `Ship::film()`, or with `ship::film(&master, seed)` when
+  the recipe puts layers together itself.
+- `Scene::eye = Some([x, y, distance])`: the camera is parallel, so a flat face mirrors one spot of the
+  room and reads as paint. With the driver's eye set (the middle of the dash, about 1300 px away) every
+  flat face shows its own piece of the room, under its clear coat too.
+- `Part::unseen()`: there, but not in the picture. It shades the others and they mirror it, so a
+  moving part rendered by itself is lit as it is in the car.
 - `Rig::raking(span, az)`: one low light for relief proofs (guilloché, leather grain).
 - `rig.with_env(path)`: metal and glass mirror a 360° picture (2:1) of the dash's own in place of
   `studio.exr`, as bright as the rig's `hdri` and turned by `hdri_rot`. A new picture under the old name
@@ -191,8 +202,7 @@ let plate = Plate::new(outline, 20.0)                         // border rolled 7
     .opening(Outline::rounded(&traced, 9.0), EdgeSpec::opening(10.0)); // the hole one sees through
 s.add(Part::machined("casting", 0.0, &plate, &[satin.clone(), ledge, satin.clone(), wall, satin])?);
 s.add(Part::rim("tach_rim", at, 12.0, Rim::new(226.0, 250.0), rim_metals));
-s.rig = Rig::hero(span, -135.0).surround(span);
-s.rig.exposure = -4.5; // -3 only for a named real part whose highlights may reach 0.75
+s.rig = Rig::film(span);
 ```
 
 - Lip, land and face: the body's own satin (roughness 0.30) or a polish at 0.15; ledge: `brushed`
