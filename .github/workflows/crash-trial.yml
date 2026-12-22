@@ -1,0 +1,102 @@
+# A trial, not for main: which way of starting a program leaves a crash note on GitHub's machines, and
+# whether the kit's GPU tests are slower one at a time.
+name: crash-trial
+
+on:
+  push:
+    branches: [claude/check-crash-trial]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_TERM_COLOR: never
+
+jobs:
+  note:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: a program that crashes
+        run: |
+          cargo new --bin --vcs none boom
+          Set-Content boom/src/main.rs @'
+          #[link(name = "kernel32")]
+          extern "system" {
+              fn GetErrorMode() -> u32;
+              fn SetErrorMode(mode: u32) -> u32;
+          }
+          fn main() {
+              let args: Vec<String> = std::env::args().skip(1).collect();
+              if let Some((program, rest)) = args.split_first() {
+                  unsafe { SetErrorMode(0) };
+                  let status = std::process::Command::new(program).args(rest).status().unwrap();
+                  std::process::exit(status.code().unwrap_or(1));
+              }
+              println!("error mode {:#x}", unsafe { GetErrorMode() });
+              std::thread::spawn(|| unsafe { std::ptr::without_provenance_mut::<u8>(16).write_volatile(1) }).join().ok();
+          }
+          '@
+          (Get-Content boom/Cargo.toml) -replace '2024', '2021' | Set-Content boom/Cargo.toml
+          cargo build --release --manifest-path boom/Cargo.toml
+      - name: five ways to start it
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $ErrorActionPreference = 'Continue'
+          $exe = (Resolve-Path boom/target/release/boom.exe).Path
+          $dumps = 'D:\dumps'
+          New-Item -ItemType Directory -Force $dumps | Out-Null
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps'
+          New-Item $key -Force | Out-Null
+          New-ItemProperty $key -Name DumpFolder -Value $dumps -PropertyType ExpandString -Force | Out-Null
+          New-ItemProperty $key -Name DumpType -Value 1 -PropertyType DWord -Force | Out-Null
+          Get-Service WerSvc | Format-List Name, Status, StartType
+          $ways = [ordered]@{
+            'direct'             = { & $exe }
+            'cmd /c'             = { cmd /c $exe }
+            'cmd /c start /b'    = { cmd /c start '""' /b /wait $exe }
+            'Start-Process'      = { Start-Process $exe -Wait }
+            'mode set to 0 first' = { & $exe $exe }
+          }
+          foreach ($way in $ways.Keys) {
+            $since = Get-Date
+            $before = @(Get-ChildItem $dumps).Count
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            & $ways[$way] | Out-Host
+            $code = $LASTEXITCODE
+            $ms = $clock.ElapsedMilliseconds
+            $note = $null
+            foreach ($i in 1..16) {
+              $note = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error'; StartTime = $since } -ErrorAction SilentlyContinue
+              if ($note) { break }
+              Start-Sleep -Milliseconds 500
+            }
+            "== $way : exit $code after $ms ms, notes $(@($note | Where-Object { $_ }).Count) after $($clock.ElapsedMilliseconds) ms, dumps $(@(Get-ChildItem $dumps).Count - $before)"
+          }
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error' } -MaxEvents 1 -ErrorAction SilentlyContinue | Format-List TimeCreated, Message
+          Get-ChildItem $dumps | Format-Table Name, Length
+          $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
+          "cdb is there: $(Test-Path $cdb)"
+          $dump = Get-ChildItem $dumps | Select-Object -First 1
+          if ($dump -and (Test-Path $cdb)) { & $cdb -z $dump.FullName -c '.ecxr; k 12; q' | Select-Object -Last 40 }
+          exit 0
+
+  threads:
+    strategy:
+      fail-fast: false
+      matrix:
+        bin: [render_gpu, glass_gpu]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.100 --profile minimal; rustup default 1.100
+      - run: cargo test -p fh6-kit --locked --test ${{ matrix.bin }} --no-run
+      - name: four at once against one at a time, twice, in turns
+        run: |
+          foreach ($n in 4, 1, 1, 4) {
+            "== ${{ matrix.bin }} with $n at once"
+            cargo test -p fh6-kit --locked --test ${{ matrix.bin }} -- --test-threads=$n | Select-String 'test result|FAILED|panicked'
+          }
