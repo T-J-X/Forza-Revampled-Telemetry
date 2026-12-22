@@ -7,10 +7,10 @@
 //!   cluster can turn the sprite by the slip angle and cross-fade the two nearest plates: the
 //!   highlights stay on the light's side and run over the body as it slides. Its brake lamps and
 //!   the light in its cabin are emission plates for Add layers, its shadow a soft silhouette, and
-//!   the front wheel a sprite of its own that steers.
+//!   the front wheel, tyre and rim, a sprite of its own that steers.
 //! - **The kerb (Blender over a ComfyUI paint):** ribbed, painted blocks that repeat along y.
-//! - **The road, the smoke and the exhaust flame (ComfyUI):** a seamless asphalt with its
-//!   speed-blurred twin, four puffs of tyre smoke and the flame of the limiter.
+//! - **The road and the smoke (ComfyUI):** a seamless asphalt with its speed-blurred twin and four
+//!   puffs of tyre smoke. The limiter's exhaust pops are drawn by the cluster.
 //! - **The light on the road ([`glow`], arithmetic):** the underglow in its stages, the headlamp
 //!   beams and the brake lamps' pool. The cluster tints and adds them, then multiplies the sum by
 //!   the asphalt.
@@ -18,7 +18,8 @@
 //! `cargo run --release -p asset-forge -- --masters drift_glass build --set drift_glass` (hold the
 //! local GPU lock). Each job is cached by its fingerprint, so a rebuild with nothing changed uses
 //! no GPU. `--only lights,pictures,car,brake,cabin,wheel,kerb` picks jobs (`lights` needs no
-//! GPU at all); `DRIFT_GLASS_LOOK` runs a trial ([`look`]).
+//! GPU at all), and `asphalt`, `kerb_paint` or `smoke` one of the pictures; `DRIFT_GLASS_LOOK`
+//! runs a trial ([`look`]).
 mod car;
 mod glow;
 mod look;
@@ -64,8 +65,7 @@ const SHADOW_DOWN: usize = 2;
 const STOPS: f32 = -3.0;
 /// The studio aims at the belt line.
 const TARGET_Z: f32 = 60.0;
-/// The underglow's green stages; the rest up to the ring are amber. And its atlas's columns.
-const GREEN: usize = 4;
+/// Columns of the underglow's atlas.
 const GLOW_COLS: usize = 4;
 /// ComfyUI master size (px).
 const MASTER: usize = 4096;
@@ -114,15 +114,6 @@ fn pictures() -> Vec<Picture> {
         picture("smoke_1", smoke, no_smoke, 84_302, false),
         picture("smoke_2", smoke, no_smoke, 84_303, false),
         picture("smoke_3", smoke, no_smoke, 84_304, false),
-        picture(
-            "flame",
-            "high speed photograph of one short violent exhaust backfire flame burst, blinding white-hot \
-             core, thin pale blue and faint amber edges, shooting straight down from the top centre, \
-             isolated on a pure black background",
-            "car, exhaust pipe, person, smoke cloud, red, campfire, candle, wood, sparks, text, frame",
-            84_401,
-            false,
-        ),
     ]
 }
 
@@ -147,8 +138,13 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let paths = &ctx.paths;
     let mut book = Book::default();
 
-    if wants("pictures") {
-        make_pictures(paths, &look, &work.join("comfyui"), &out, &mut book)?;
+    let pictures: Vec<&Picture> = look
+        .pictures
+        .iter()
+        .filter(|p| wants("pictures") || wants(picture_job(&p.name)))
+        .collect();
+    if !pictures.is_empty() {
+        make_pictures(paths, &pictures, &work.join("comfyui"), &out, &mut book)?;
     }
     if wants("lights") {
         make_lights(&out, &mut book)?;
@@ -177,6 +173,11 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     }
     let previews = crate::lane::write_previews(&book.masters, &ensure(work.join("previews"))?, MASTERS_SUB)?;
     write_ledger(ctx, &book, previews)
+}
+
+/// The job a picture belongs to: the four puffs of smoke are one.
+fn picture_job(name: &str) -> &str {
+    name.trim_end_matches(|c: char| c == '_' || c.is_ascii_digit())
 }
 
 fn ensure(dir: PathBuf) -> Result<PathBuf> {
@@ -212,6 +213,16 @@ impl From<&Panel> for Body {
             name: p.name.into(),
             finish: p.finish.clone(),
             mesh: p.cast(),
+        }
+    }
+}
+
+impl From<car::Solid> for Body {
+    fn from(p: car::Solid) -> Self {
+        Self {
+            name: p.name.into(),
+            finish: vec![p.finish],
+            mesh: p.mesh,
         }
     }
 }
@@ -526,24 +537,28 @@ fn make_cabin(paths: &Paths, look: &Look, parts: &[Body], work: &Path, out: &Pat
     Ok(())
 }
 
-/// The front tyre, eight plates round the circle.
+/// The right front wheel, eight plates round the circle. The left one is the same wheel turned half
+/// round, so it takes the plate half a circle on.
 fn make_wheel(paths: &Paths, look: &Look, work: &Path, out: &Path, book: &mut Book) -> Result<()> {
     let turns: Vec<f32> = (0..8).map(|i| i as f32 * 45.0).collect();
     let mut s = scene(look, "drift_glass_wheel", WHEEL_FRAME, look.scale * 2.0, &turns);
-    s.add(Body::from(&car::tyre()).part(look, Lamps::Day));
+    for p in car::wheel() {
+        s.add(Body::from(p).part(look, Lamps::Day));
+    }
     let r = s.render(paths, &work.join("wheel"))?;
     let mut strip = Vec::new();
     for (i, beauty) in r.beauty.iter().enumerate() {
         let plate = develop(&img::load(beauty)?, look.wheel, look.scale * 2.0);
         println!("    wheel yaw {:>4}: {}", turns[i], Levels::of(&plate));
         book.masters
-            .push((beauty.clone(), format!("front tyre, yaw {}°", turns[i])));
+            .push((beauty.clone(), format!("front wheel, yaw {}°", turns[i])));
         strip.push(plate);
     }
     let atlas = img::atlas(&strip, 8);
     let bytes = img::save_png(&atlas, &out.join("wheel.png"), false, true)?;
     book.rows.push(format!(
-        "| `wheel.png` | the front tyre from above, tread and shoulders, eight yaws side by side (45° apart), each {}x{} centred on the steering axis | {}x{} | {} KB | blender:hero (drift_glass::wheel) | MIT (asset-forge) | drawn under the car at (±{}, {}) and turned by the steering; {} x {} car px |",
+        "| `wheel.png` | the right front wheel from above, tread, shoulders and the rim's outer lip and spokes under {}° of camber, eight yaws side by side (45° apart), each {}x{} centred on the steering axis; the left wheel is the plate for yaw + 180°, turned half round | {}x{} | {} KB | blender:hero (drift_glass::wheel) | MIT (asset-forge) | drawn under the car at (±{}, {}) and turned by the steering; {} x {} car px |",
+        car::CAMBER,
         WHEEL_FRAME[2],
         WHEEL_FRAME[3],
         atlas.w,
@@ -595,13 +610,10 @@ fn make_kerb(paths: &Paths, look: &Look, work: &Path, out: &Path, book: &mut Boo
 // Light on the road
 // ---------------------------------------------------------------------------------------------
 
-/// The underglow's cells: the green stages grow from the nose, the amber ones go on from them, and
-/// the last cell is the whole ring.
+/// The underglow's cells: each stage from the nose to where it ends, so the last is the whole ring.
+/// Light at mixed levels `l` is the sum of `(l[k] - l[k + 1]) * cell[k]`: one draw while it is steady.
 fn glow_cells() -> Vec<glow::Light> {
-    let green = (1..=GREEN).map(|n| glow::underglow(0, n));
-    let amber = (GREEN + 1..=glow::STAGES).map(|n| glow::underglow(GREEN, n));
-    let ring = std::iter::once(glow::underglow(0, glow::STAGES));
-    green.chain(amber).chain(ring).collect()
+    (1..=glow::STAGES).map(|n| glow::underglow(0, n)).collect()
 }
 
 /// The plates of [`glow`]: no GPU, no master.
@@ -623,9 +635,9 @@ fn make_lights(out: &Path, book: &mut Book) -> Result<()> {
     save(
         "glow.png",
         &img::atlas(&cells, GLOW_COLS),
-        "the underglow, the dash's rev light: stages 1 to 4 from the nose, stages 5 to 7 going on to the exhaust, the whole ring",
+        "the underglow, the dash's rev light: from the nose back to each of its seven stages, the last the whole ring",
         glow::GLOW_FRAME,
-        "Add layer on the road in the stage's colour, then multiplied by the asphalt",
+        "Add layer on the road in the shift colour, white on the limiter, then multiplied by the asphalt",
     )?;
     save(
         "beams.png",
@@ -654,15 +666,21 @@ fn light(l: &glow::Light) -> Img {
 // ComfyUI
 // ---------------------------------------------------------------------------------------------
 
-/// Generates every picture of the look and its runtime files.
-fn make_pictures(paths: &Paths, look: &Look, dir: &Path, out: &Path, book: &mut Book) -> Result<()> {
+/// Generates the pictures asked for and their runtime files.
+fn make_pictures(paths: &Paths, pictures: &[&Picture], dir: &Path, out: &Path, book: &mut Book) -> Result<()> {
     std::fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
     let mut puffs = Vec::new();
-    for p in &look.pictures {
+    for &p in pictures {
         let master = if p.tile {
             tile(paths, p, dir)?
         } else {
-            still(paths, p, dir)?
+            let base = base_of(p, dir);
+            let master = still(paths, p, &base, dir)?;
+            book.masters.push((
+                base,
+                format!("{}, the 1024 px picture its master was enlarged from", p.name),
+            ));
+            master
         };
         book.masters
             .push((master.clone(), format!("{} (ComfyUI, seed {})", p.name, p.seed)));
@@ -689,29 +707,17 @@ fn make_pictures(paths: &Paths, look: &Look, dir: &Path, out: &Path, book: &mut 
             }
         } else if p.name.starts_with("smoke") {
             puffs.push(puff(&src, 256));
-        } else if p.name.starts_with("flame") {
-            let plate = pop(&src, 96);
-            let bytes = img::save_png(&plate, &out.join(format!("{}.png", p.name)), false, true)?;
-            book.rows.push(format!(
-                "| `{}.png` | the exhaust's pop at the limiter, light only, grey | {}x{} | {} KB | {made} | Add layer behind each pair of tailpipes, each at most 42 px with its glow |",
-                p.name,
-                plate.w,
-                plate.h,
-                bytes / 1024,
-            ));
         }
     }
     if !puffs.is_empty() {
         let atlas = img::atlas(&puffs, 2);
         let bytes = img::save_png(&atlas, &out.join("smoke.png"), false, true)?;
-        let seeds: Vec<String> = look
-            .pictures
+        let seeds: Vec<String> = pictures
             .iter()
             .filter(|p| p.name.starts_with("smoke"))
             .map(|p| p.seed.to_string())
             .collect();
-        let prompt = look
-            .pictures
+        let prompt = pictures
             .iter()
             .find(|p| p.name.starts_with("smoke"))
             .map_or_else(String::new, |p| squash(&p.prompt));
@@ -740,8 +746,14 @@ fn tile(paths: &Paths, p: &Picture, dir: &Path) -> Result<PathBuf> {
     texture::make_texture(paths, &r, MASTER, dir)
 }
 
-/// One subject on black: txt2img and the 4x upscale, cached by its graph.
-fn still(paths: &Paths, p: &Picture, dir: &Path) -> Result<PathBuf> {
+/// Where a picture's 1024 px base lies, beside its master.
+fn base_of(p: &Picture, dir: &Path) -> PathBuf {
+    dir.join(format!("{}_base_1024.png", p.name))
+}
+
+/// One subject on black: txt2img and the 4x upscale, cached by its graph. The picture as SDXL made
+/// it stays beside the master, so that a reviewer can see that the upscaler added nothing.
+fn still(paths: &Paths, p: &Picture, base: &Path, dir: &Path) -> Result<PathBuf> {
     let out = dir.join(format!("{}.png", p.name));
     let mut job = Job::new(&squash(&p.prompt), &squash(&p.negative), p.seed);
     job.prefix = format!("drift_glass_{}", p.name);
@@ -749,17 +761,22 @@ fn still(paths: &Paths, p: &Picture, dir: &Path) -> Result<PathBuf> {
     let graph = serde_json::to_string(&sdxl::build(&job)).unwrap_or_default();
     let fp = crate::ledger::fingerprint(&[graph.as_bytes()]);
     let stamp = out.with_extension("fp");
-    if out.is_file() && std::fs::read_to_string(&stamp).is_ok_and(|s| s.trim() == fp) {
+    if out.is_file() && base.is_file() && std::fs::read_to_string(&stamp).is_ok_and(|s| s.trim() == fp) {
         return Ok(out);
     }
     let c = Comfy::connect(paths)?;
     job.refiner = texture::Models::probe(&c).refiner.map(|m| (m, 0.8));
-    let images = c.run_retry(&sdxl::build(&job), Duration::from_secs(900))?;
+    // The same graph without its last step; ComfyUI keeps its result, so the second run only enlarges it.
+    let upscale = job.upscale.take();
+    for (upscale, to) in [(None, base), (upscale, out.as_path())] {
+        job.upscale = upscale;
+        let images = c.run_retry(&sdxl::build(&job), Duration::from_secs(900))?;
+        let bytes = images
+            .first()
+            .ok_or_else(|| tool_err("comfyui", format!("{}: no image", p.name)))?;
+        std::fs::write(to, bytes).map_err(|e| io_err(to, e))?;
+    }
     c.free();
-    let bytes = images
-        .first()
-        .ok_or_else(|| tool_err("comfyui", format!("{}: no image", p.name)))?;
-    std::fs::write(&out, bytes).map_err(|e| io_err(&out, e))?;
     std::fs::write(&stamp, &fp).map_err(|e| io_err(&stamp, e))?;
     println!("  picture {} (seed {})", p.name, p.seed);
     Ok(out)
@@ -807,15 +824,6 @@ fn puff(src: &Img, size: usize) -> Img {
         let l = img::luma(small.get(x, y, 0), small.get(x, y, 1), small.get(x, y, 2));
         let grey = (0.5 + 0.5 * l).min(1.0);
         [grey, grey, grey, img::smoothstep(0.03, 0.85, l)]
-    })
-}
-
-/// The exhaust's pop: brightness alone, because the limiter flashes white-hot and never in a hue.
-fn pop(src: &Img, size: usize) -> Img {
-    let small = puff_window(src, size);
-    Img::from_fn(size, size, 1, |x, y| {
-        let c = |ch: usize| img::srgb_decode(small.get(x, y, ch));
-        [img::srgb_encode(img::luma(c(0), c(1), c(2))), 0.0, 0.0, 1.0]
     })
 }
 
@@ -1079,18 +1087,40 @@ mod tests {
     }
 
     #[test]
-    fn the_glow_atlas_has_a_cell_for_every_stage_and_the_ring() {
+    fn each_cell_of_the_glow_atlas_holds_the_one_before_it() {
         let cells = glow_cells();
-        assert_eq!(cells.len(), glow::STAGES + 1);
-        assert_eq!(cells.len() % GLOW_COLS, 0);
-        // The green stages and the amber ones together are the ring, so no step shows at a seam.
-        let whole = |i: usize| cells[GREEN - 1].v[i] + cells[glow::STAGES - 1].v[i];
-        let ring = &cells[glow::STAGES];
-        assert!((0..ring.v.len()).all(|i| (whole(i) - ring.v[i]).abs() < 0.05));
+        assert_eq!(cells.len(), glow::STAGES);
+        // So a mix of levels never needs a negative light.
+        for pair in cells.windows(2) {
+            assert!((0..pair[0].v.len()).all(|i| pair[0].v[i] <= pair[1].v[i] + 1e-4));
+        }
         // It never clips, so the light's shape survives, and it uses nearly the whole range.
+        let ring = &cells[glow::STAGES - 1];
         let top = ring.v.iter().copied().fold(0.0_f32, f32::max);
         assert!(top <= 1.0 && top > 0.9, "{top}");
         assert!((img::srgb_decode(light(ring).get(0, 0, 0))).abs() < 1e-4);
+    }
+
+    #[test]
+    fn a_picture_can_be_asked_for_on_its_own() {
+        assert_eq!(picture_job("smoke_3"), "smoke");
+        assert_eq!(picture_job("kerb_paint"), "kerb_paint");
+        assert_eq!(picture_job("asphalt"), "asphalt");
+        let look = Look::default();
+        assert_eq!(
+            look.pictures.iter().filter(|p| picture_job(&p.name) == "smoke").count(),
+            4
+        );
+    }
+
+    #[test]
+    fn the_wheel_fits_its_sprite_at_every_yaw() {
+        let far = car::wheel()
+            .iter()
+            .flat_map(|p| p.mesh.verts.iter())
+            .map(|v| f64::from(v[0].hypot(v[1])))
+            .fold(0.0, f64::max);
+        assert!(far < f64::from(WHEEL_FRAME[3]) / 2.0, "{far}");
     }
 
     #[test]

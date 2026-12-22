@@ -15,6 +15,7 @@
 //! This file knows nothing of Blender or the hero library, so its shapes can be tested, and drawn
 //! by a small previewer, without a GPU.
 use std::collections::HashMap;
+use std::f64::consts::TAU;
 use std::sync::Arc;
 
 /// Car px per metre.
@@ -23,9 +24,12 @@ pub const PX_PER_M: f64 = 80.0;
 /// the roof never moves.
 pub const PIVOT: [f64; 2] = [0.0, 26.0];
 /// The front wheels' steering axis (car px, right side; the left is mirrored).
-pub const FRONT_WHEEL: [f64; 2] = [63.5, -108.0];
+pub const FRONT_WHEEL: [f64; 2] = [67.0, -108.0];
 /// A tyre's width and outer diameter seen from above (265/35 R18).
 pub const TYRE: [f64; 2] = [21.0, 51.0];
+/// The front wheels' negative camber, degrees: a drift car runs about this much, and it is why a
+/// rim shows from straight above. The wheel's outer face leans up by it.
+pub const CAMBER: f64 = 6.0;
 /// A kerb's width (0.55 m) and the length of one repeat: red, white, red, white, 0.65 m each.
 pub const KERB: [f64; 2] = [44.0, 208.0];
 
@@ -1346,38 +1350,170 @@ impl Car {
     }
 }
 
-/// A front tyre seen from above, its axis across the car, centred on the origin.
+/// A part that is no height field: a whole mesh of one finish.
+pub struct Solid {
+    /// Name, also the Blender object's.
+    pub name: &'static str,
+    /// What it is made of.
+    pub finish: Finish,
+    /// Its mesh.
+    pub mesh: Cast,
+}
+
+/// The right front wheel on its steering axis, outer face towards +x: a semi-slick on a dished rim
+/// with ten spokes, leaning by [`CAMBER`]. The left one is the same wheel turned half round.
 #[must_use]
-pub fn tyre() -> Panel {
+pub fn wheel() -> Vec<Solid> {
+    let part = |name, finish, mesh| Solid { name, finish, mesh };
+    let mut face = lathe(&[[DISH, 0.0], [DISH, RIM - 2.2]], 96, |_, _| 0.0);
+    for i in 0..10 {
+        spoke(&mut face, f64::from(i) * TAU / 10.0);
+    }
+    vec![
+        part("tyre", Finish::Rubber, lathe(&tyre_section(), 480, tread)),
+        part("rim_lip", Finish::Alloy, lathe(&FLANGE, 240, |_, _| 0.0)),
+        part(
+            "rim_barrel",
+            Finish::Alloy,
+            lathe(
+                &[[DISH, RIM - 2.2], [9.7, RIM - 1.6], [10.35, RIM - 0.7]],
+                240,
+                |_, _| 0.0,
+            ),
+        ),
+        part("rim_face", Finish::Satin, face),
+        part(
+            "hub",
+            Finish::Alloy,
+            lathe(&[[9.4, 0.0], [9.3, 1.9], [8.7, 2.7], [DISH, 3.4]], 48, |_, _| 0.0),
+        ),
+    ]
+}
+
+/// The rim's radius at its flange (18 inches), and where its face stands along the axle: the dish
+/// is what is between it and the lip.
+const RIM: f64 = 18.9;
+const DISH: f64 = 5.6;
+/// The rolled lip, as (along the axle, radius).
+const FLANGE: [[f64; 2]; 7] = [
+    [10.35, RIM - 0.7],
+    [10.5, RIM - 0.45],
+    [10.45, RIM - 0.15],
+    [10.2, RIM + 0.05],
+    [9.85, RIM + 0.1],
+    [9.5, RIM - 0.05],
+    [9.2, RIM - 0.5],
+];
+
+/// The tyre's section from its outer bead over the tread to the inner one.
+fn tyre_section() -> Vec<[f64; 2]> {
     let [w, dia] = TYRE;
     let (hw, r) = (w * 0.5, dia * 0.5);
-    // Three grooves round the tyre and sipes across its shoulders, both cut into the tread.
-    let tread = move |x: f64, y: f64| -> f64 {
-        let ring = [-5.2, 0.0, 5.2]
-            .iter()
-            .map(|g| (x - g).abs() - 0.62)
-            .fold(f64::MAX, f64::min);
-        let a = (y / r).clamp(-1.0, 1.0).asin();
-        let pitch = 0.235;
-        let lean = 0.055 * (x.abs() - 5.2);
-        let sipe = (((a + lean) / pitch - ((a + lean) / pitch).round()).abs() * pitch * r) - 0.42;
-        let sipe = if x.abs() > 5.8 && x.abs() < hw - 0.9 { sipe } else { 1.0 };
-        ring.min(sipe)
-    };
-    Panel {
-        name: "tyre",
-        bounds: [-hw - 1.0, -r - 1.0, hw + 1.0, r + 1.0],
-        step: 0.2,
-        floor: 0.0,
-        finish: vec![Finish::Rubber, Finish::Void],
-        field: Box::new(move |x, y| (hw - x.abs()).min(r - y.abs())),
-        height: Box::new(move |x, y, _| {
-            let round = r + (r * r - y * y).max(0.0).sqrt();
-            let crown = shoulder(hw - x.abs(), 3.2) + 0.25 * (x / hw).powi(2);
-            round - crown - 1.1 * (1.0 - ease(-0.25, 0.35, tread(x, y)))
-        }),
-        slot: Box::new(|_, _, _| 0),
+    // The side: out of the rim, round the bulge, over the shoulder.
+    let along = Spline::new(&[
+        [0.0, 8.9],
+        [1.0, 10.05],
+        [2.0, hw],
+        [3.0, 10.3],
+        [4.0, 9.55],
+        [5.0, 8.4],
+    ]);
+    let out = Spline::new(&[
+        [0.0, RIM - 0.4],
+        [1.0, RIM + 0.8],
+        [2.0, 21.7],
+        [3.0, 23.6],
+        [4.0, 24.75],
+        [5.0, r - 0.27],
+    ]);
+    let side = (0..20).map(|i| f64::from(i) * 0.25).map(|t| [along.at(t), out.at(t)]);
+    let crown = (-42..=42)
+        .rev()
+        .map(|i| f64::from(i) * 0.2)
+        .map(|x| [x, r - 0.27 * (x / 8.4).powi(2)]);
+    let mut section: Vec<[f64; 2]> = side.collect();
+    let inner: Vec<[f64; 2]> = section.iter().rev().map(|[x, r]| [-x, *r]).collect();
+    section.extend(crown);
+    section.extend(inner);
+    section
+}
+
+/// How deep the tread is cut at `x` along the axle and the angle `a` round it: two grooves round
+/// the tyre, and sweeps from them out over the shoulders.
+fn tread(x: f64, a: f64) -> f64 {
+    let (r, u) = (TYRE[1] * 0.5, x.abs());
+    let groove = (u - 3.3).abs() - 0.62;
+    let pitch = TAU / 24.0;
+    let at = (a + 0.034 * (u - 3.3)) / pitch;
+    let sweep = (at - at.round()).abs() * pitch * r - 0.45;
+    let sweep = if u > 4.2 && u < 9.9 { sweep } else { 1.0 };
+    1.2 * (1.0 - ease(-0.25, 0.35, groove.min(sweep)))
+}
+
+/// A body turned about the axle: `section` as (along the axle, radius), ordered so that what is seen
+/// lies on the right of its path, and `cut` how much comes off the radius there at an angle round it.
+fn lathe(section: &[[f64; 2]], turns: u32, cut: impl Fn(f64, f64) -> f64) -> Cast {
+    let mut out = Cast::default();
+    for k in 0..turns {
+        let a = f64::from(k) / f64::from(turns) * TAU;
+        for &[x, r] in section {
+            let r = r - cut(x, a);
+            lean(&mut out.verts, [x, r * a.cos(), r * a.sin()]);
+        }
     }
+    let n = section.len() as u32;
+    for k in 0..turns {
+        for i in 0..n.saturating_sub(1) {
+            let (a, b) = (k * n + i, (k + 1) % turns * n + i);
+            out.faces.push(vec![a, b, b + 1, a + 1]);
+            out.mats.push(0);
+        }
+    }
+    out
+}
+
+/// Adds a spoke at the angle `a` to the rim's face: a bar that thins and falls towards the rim.
+fn spoke(face: &mut Cast, a: f64) {
+    let (sin, cos) = a.sin_cos();
+    // (radius, half-width, front) at the hub and at the rim.
+    let ends = [[2.6, 1.7, 8.5], [RIM - 2.0, 1.05, 7.6]];
+    let at = |[r, half, _]: [f64; 3], side: f64, x: f64| {
+        let v = half * side;
+        [x, r * cos - v * sin, r * sin + v * cos]
+    };
+    let [hub, rim] = ends;
+    let front = [
+        at(hub, -1.0, hub[2]),
+        at(hub, 1.0, hub[2]),
+        at(rim, 1.0, rim[2]),
+        at(rim, -1.0, rim[2]),
+    ];
+    let low = [
+        at(hub, -1.0, hub[2]),
+        at(rim, -1.0, rim[2]),
+        at(rim, -1.0, DISH),
+        at(hub, -1.0, DISH),
+    ];
+    let high = [
+        at(hub, 1.0, DISH),
+        at(rim, 1.0, DISH),
+        at(rim, 1.0, rim[2]),
+        at(hub, 1.0, hub[2]),
+    ];
+    for quad in [front, low, high] {
+        let first = face.verts.len() as u32;
+        for p in quad {
+            lean(&mut face.verts, p);
+        }
+        face.faces.push((first..first + 4).collect());
+        face.mats.push(0);
+    }
+}
+
+/// Adds a point of the wheel, given round its axle, standing on the road and leaning by its camber.
+fn lean(verts: &mut Vec<[f32; 3]>, [x, y, z]: [f64; 3]) {
+    let (sin, cos) = CAMBER.to_radians().sin_cos();
+    push(verts, x * cos - z * sin, y, x * sin + z * cos + TYRE[1] * 0.5);
 }
 
 /// A run of kerb seen from above, the road on its left, over three repeats of [`KERB`] centred on
@@ -1472,13 +1608,32 @@ mod tests {
 
     #[test]
     fn a_cast_closes_its_border_with_walls_and_indexes_every_vertex() {
-        for (p, slots) in [(tyre(), 2), (kerb(), 3)] {
-            let m = p.cast();
-            assert_eq!(m.faces.len(), m.mats.len());
-            assert!(m.faces.iter().flatten().all(|&i| (i as usize) < m.verts.len()));
-            assert!((0..slots).all(|s| m.mats.contains(&s)), "{}", p.name);
-            assert!(m.verts.iter().flatten().all(|v| v.is_finite()));
+        let m = kerb().cast();
+        assert_eq!(m.faces.len(), m.mats.len());
+        assert!(m.faces.iter().flatten().all(|&i| (i as usize) < m.verts.len()));
+        assert!((0..3).all(|s| m.mats.contains(&s)));
+        assert!(m.verts.iter().flatten().all(|v| v.is_finite()));
+    }
+
+    #[test]
+    fn the_wheel_is_whole_and_its_rim_shows_past_the_arch() {
+        let parts = wheel();
+        for p in &parts {
+            assert!(!p.mesh.faces.is_empty(), "{}", p.name);
+            assert_eq!(p.mesh.faces.len(), p.mesh.mats.len(), "{}", p.name);
+            let n = p.mesh.verts.len();
+            assert!(p.mesh.faces.iter().flatten().all(|&i| (i as usize) < n), "{}", p.name);
+            assert!(p.mesh.verts.iter().flatten().all(|v| v.is_finite()), "{}", p.name);
         }
+        let verts = || parts.iter().flat_map(|p| p.mesh.verts.iter());
+        // It stands on the road, and it is as long as the tyre is high.
+        assert!(verts().map(|v| v[2]).fold(f32::MAX, f32::min).abs() < 1.0);
+        let long = verts().map(|v| f64::from(v[1])).fold(0.0, f64::max);
+        assert!((long - TYRE[1] * 0.5).abs() < 0.1, "{long}");
+        // Straight ahead, the outer face stands proud of the body, so there is always some rim to see.
+        let [x, y] = FRONT_WHEEL;
+        let out = verts().map(|v| f64::from(v[0])).fold(0.0, f64::max) + x;
+        assert!(Car::panels().iter().all(|p| p.inside(out - 2.0, y) <= 0.0), "{out}");
     }
 
     #[test]
