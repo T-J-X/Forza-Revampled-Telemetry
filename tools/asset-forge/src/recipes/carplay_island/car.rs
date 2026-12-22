@@ -4,6 +4,9 @@
 //!
 //! Passes: `car_<key>.png` under the studio, one per light key, with the tail lamps at their rest
 //! level, and `car_brake.png`, the tail lamps alone at braking level with the light they throw.
+//!
+//! A weak light from all round (the world at 0.1) keeps every panel just above black in all three
+//! keys, as a real car's paint is; the caps and the shape come from the key and the two strips.
 
 /// The scene. s is metres from the nose, x metres from the centre line, z up.
 pub const SCRIPT: &str = r#"
@@ -246,7 +249,7 @@ studio = [ob for ob, _ in MOVING] + [
 world = bpy.data.worlds.new('room')
 world.use_nodes = True
 sc.world = world
-world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.0
+world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.1
 
 resolution(sc, ARGS['size'][0], ARGS['size'][1])
 cam = ortho_cam(sc, VIEW[0], z=9.0, clip_end=30.0)
