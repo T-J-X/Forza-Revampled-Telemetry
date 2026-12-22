@@ -757,7 +757,6 @@ fn the_strobe_is_a_short_white_end_of_the_band() {
     let (lo, hi) = ys.fold((f32::MAX, f32::MIN), |(lo, hi), y| (lo.min(y), hi.max(y)));
     assert!(hi - lo <= 42.0, "the strobe stands {} px tall", hi - lo);
     let (mut c, d) = (bare(), Drive::new());
-    let pal = c.palette;
     d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
     let (shift, _) = c.band_light();
     d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
@@ -804,7 +803,6 @@ fn the_figure_zone_is_the_metal() {
 fn the_shift_band_is_the_brightest_the_band_shows_before_the_limiter() {
     // RL11: the shift band's body and middle are at least as bright as any build-up band's.
     let (mut c, d) = (bare(), Drive::new());
-    let pal = c.palette;
     // The colours are the ones `draw_band` paints (`band_light`), not a copy of its formula.
     let mut most = [0.0_f32; 2];
     let mut rpm = 5000.0;
@@ -1005,7 +1003,6 @@ fn after_a_build_up_the_band_and_the_readouts_return_to_rest() {
     assert!(c.lights.level() > 0.0);
     d.step(&mut c, &revs(3000.0), 1.0 / 60.0);
     assert_eq!(c.lights.level(), 0.0, "a zero release drops the stage on the frame");
-    let pal = c.palette;
     let (rest, _) = c.band_light();
     assert!(
         (rest.luminance() - BAND_LUMA).abs() < 1e-3,
@@ -1356,7 +1353,6 @@ fn the_build_up_band_stands_out_yet_stays_under_the_shift_band() {
     // Gate round 11, GF4: through the stages the band's middle is bright enough to stand 3:1 at
     // the glance, and both its body and its middle stay under the shift band's (RL11).
     let (mut c, d) = (bare(), Drive::new());
-    let pal = c.palette;
     d.step(&mut c, &revs(7800.0), 1.0 / 60.0);
     assert!(c.lights.level() > 0.0 && !c.at_shift());
     let (build, build_hot) = c.band_light();
