@@ -1,82 +1,83 @@
 # Gt7ModularTripod: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: plates
+- Board r5.1 passed its R0 on 2026-12-22 at 07:09 UTC, and plate v3 may go. r5 was held at 06:42.
+- Plate v3: five look tests are posted. Look 5 (08:48 UTC) has the final light and the garage made in ComfyUI, and the chat chose masters at 3x. A soft streak still runs between 80 and 100, one beside the 5, and one in both upper corners of the page window. No full render is posted.
+- Pushed (PR 149, `ba7730af`, 09:12 UTC): the code of both views and the six pages, its tests, and the recipe of plate v3. GitHub's check is green on that head (run 51019285839): fmt, clippy, all tests, `dash_gates`. No render of this code is posted, and goldens and live bench are still to do.
+- The runtime plates on the branch are still v2 (`4d28de08`). At 09:34 UTC the chat committed its own README, HISTORY, RESEARCH and three pages there (`872a7309`): whoever merges second joins them with these by hand.
+- The compact layout is drawn: six states inside the GT-R's own binnacle at real size, posted at 09:50 UTC (`D:\FH6\dashes\gt7_modular_tripod\boards\compact\sheet_gtr_1to1.png`). Its R0 was asked at 10:03; no answer was on file at 10:06.
+- Measured on GT7's own stills on 2026-12-22: ten details in which r5.1 differs from GT7 (item 1; [AGENTS.md](AGENTS.md), "Who you are"). Two change the plate: the dials' sweep and the red tile.
+- Needs: a review, then the 3070, then Penpot, then WSL goldens, then a panel seat. Tests and release tools come from GitHub; only the live bench needs a build slot here.
+- These pages were rewritten on 2026-12-21 and again on 2026-12-22. The older ones are in `D:\FH6\dashes\gt7_modular_tripod\archive\pages_2026-12-21\`.
 
-- Status on `main`: ☐ not started; `mod.rs` is the scaffold.
-- Research: the pre-research `RESEARCH.md` of 2026-11-28; step 1 checks (a GT7 video) are open.
-- Board: none. Assets: none (no pre-build kit, no bespoke asset). Code: the scaffold. Goldens: 8 (cockpit and hood), drawing the scaffold.
-- Thread, branch, pull request: none.
+## Next action
 
-## Audit 2026-12-01
+Send Lead · Design one sheet before the full render of plate v3: r5.1, r5.1 with the details of item 1, and GT7's ref_12, side by side at one dial size, in cruise and at the shift, with questions 1 to 7 in the same request. The pair posted at 09:16 UTC, `D:\FH6\dashes\gt7_modular_tripod\renders\plate_v3\look5_vs_gt7.png`, has the two ends of it; draw the middle one from `gt7mt_board_r51.mjs.txt`. That needs no lane. The sheet and the request file prove it.
 
-No findings recorded for this dash in `D:\FH6\audit\2026-12-01\findings.md`.
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
-
-## What is left, in order
-
-### 1. Open the thread
-Post the introduction with `DASH Gt7ModularTripod` as its first line, the rule files of this folder and TJX's override, and what done looks like; open a draft pull request with the first push, its title starting with `Gt7ModularTripod`.
-- Done when: the introduction is posted and the draft pull request is open.
+### 1. One sheet for the measured details (r5.2)
+Lane: a review
+Changes the plate: the sweep at 270 degrees from 225 (`SWEEP` in the recipe, `START_DEG` and `SWEEP_DEG` in `geom.rs`); a red tile bright enough for a black digit. Live only: the strip's start at 0.86; a run that turns from red to lilac; speed and gear in one wide face; the hairline with three ticks between the numerals; tach numerals at cap 26; printed red on the band from shift to limiter; the pedal bracket between bar and page with three marks; ten fine ticks on the boost gauge's vacuum side. Ask for the word on AGENTS.md's unlogged departures in the same request.
+Done when: Lead · Design has answered each point yes or no, and each yes is in the board's source with r4's limiter box unchanged.
 - Done: no
 
-### 2. Step 1: check and extend the research
-Confirm each point of [RESEARCH.md](RESEARCH.md) §1 with a GT7 video: no needle (fill band), the strip dark until the alert with the tach fill turning red, the blink rate, the start-up, R and N, the pod-corner arrows. Capture the other five MFD picture URLs. Add the five-golden benchmark notes and the sibling check against `Gt7HoodPro`, `Gt7CockpitPro` and the other Motorsport dashes (`DGM11`).
-- Done when: each "unconfirmed" item is answered or marked still open with the reason, and the frames are in the Drive references and `D:\FH6\dashes\gt7_modular_tripod\research\` (never in git).
+### 2. Plates v3, to the film's bar
+Lane: the 3070, a review
+The garage is made (ComfyUI, since look 3). What is left is one job for both views, the box and the red tile. Cure first what the Blender plan lists: strips behind the numerals, and dial windows without depth. Take in Lead · Design's two fixes of 2026-12-16: a turned streak along the lip, and a roll-off that starts early enough that no pixels pile up under the cap.
+Done when: a sheet with the film still, a photo of turned steel and our crop at one scale is posted, and Asset check and Lead · Design pass the plates.
 - Done: no
 
-### 3. Step 1b: reuse gate
-Run `kit-and-prebuild-reuse-gate` `KPR1` to `KPR5` (`gt7_hood_pro`'s assets and materials, `common/`, the hero library) and write it into `RESEARCH.md`. Send the four `LIBRARY GAP` lines (anti-glare micro-matrix, Ø486 dial ring, telltale icon set, smoked LED lens cap) to the pre-build thread through the coordinator.
-- Done when: the inventory is in `RESEARCH.md` and the coordinator has the gap lines.
+### 3. Take the answers into the code
+Lane: none
+The code builds and its tests pass on GitHub. Two of them carry GT7's name and hold our values: `the_alert_progress_is_gt7s` 0.93 and `the_dials_turn_gt7s_276_degrees` 276. Set them to the answers of item 1. For a limiter of 8,000 (shift 7,760) a start of 0.86 gives 0.300, 0.577 and 0.761 at 7,000, 7,300 and 7,500 rpm; at 270 degrees 67 mph on 200 is 90.45 degrees past the start. Add one test: each band ends within 1 mph or 100 rpm of the packet's value. Check the four live fixes by the blur gate: the LAP gap on its red tile and the gear+1 digit at 4.5:1 (both were 3.9; the code has darker tiles), the G figure one step heavier (4.4), the G ring labels at 0.60 (1.9). Once PR 180 is on `main`, add the dash to `common::face_light::supported` and to its test's `LISTED` (Coordinator, 09:07 UTC).
+Done when: the tests hold the answers of item 1, and GitHub's check is green on the pushed head.
 - Done: no
 
-### 4. Step 2: Penpot board
-On page `07 · Gt7ModularTripod`, decide RESEARCH §9: the fill band, paging by `config.extra` page plus rate-limited event jumps, the hood layout, GT7's dark-until-alert strip, page accents on `accent` and `secondary` with red for alerts, no housing, nothing at the pod corners until identified, the tyre block kept or dropped. Draw 4 states per view as separate pieces, with the strip and slot hand-off in the motion notes; check both envelopes, a 4-digit power value on the POWER page, gear 10 and a square emblem (`AHP11`). Write the zone tables at the top of `mod.rs` and the IDs in `README.md`; export to `D:\FH6\dashes\gt7_modular_tripod\boards\`.
-- Done when: the page has 4 states per view and the motion notes, the IDs are in `README.md`, and the exports are on D:.
+### 4. Both views over plates v3
+Lane: the 3070
+One export with every state and page of both views. Look at the speed scale too: it grows when a car's gearing is learned, and its numerals must not slide in the middle of a pull.
+Done when: the export matches `r51_cockpit_sheet.png` and `r51_hood_sheet.png` with each yes of item 1, speed and gear read over a white bonnet, every part shows a real value or is hidden, and the direction check beside ref_12 is posted.
 - Done: no
 
-### 5. Step 3: ComfyUI
-The smoked anti-glare micro-matrix (seamless 4096 px), raw-material prompt only, vetted at 1:1 (`KPR8`, `KPR9`).
-- Done when: it has an `ASSETS.md` row, the panels read as tinted glass in the render, and its master is in `D:\FH6\dashes\gt7_modular_tripod\masters\`.
+### 5. The compact layout
+Lane: Penpot, a review
+It is on a board, and its R0 was asked on 2026-12-22 at 10:03 UTC. Once it passes, its plate goes into the one job of item 2.
+Done when: the layout of the shared rules for small binnacles has passed on the board and is in code.
 - Done: no
 
-### 6. Step 4: Blender
-The Ø486 dial ring sprite at three azimuths, the glass swatch from the micro-matrix, the smoked LED lens cap for the strip; the telltale icon set on the board.
-- Done when: the runtime files are in `assets/clusters/gt7_modular_tripod/` with `ASSETS.md` rows and the masters are on D:.
+### 6. Verify
+Lane: a build slot, the 3070, WSL goldens
+Done when: the held limiter passes the flash audit over 21 frames or more with only the tip flashing; no band ends more than 1 mph or 100 rpm from its figure in the sequence; 8 blind frames read right; a car with no shift cue and top gear behave; the bench is inside the budget; goldens match twice on WSL.
 - Done: no
 
-### 7. Step 5: first build and direction check
-Replace the scaffold with a first build: the dial rings and panels at full strength, the fills, strip, gear and speed live; render `02_mid_cruise` in the cockpit composite; run the direction check against the manual's pictures; post `DIRECTION CHECK Gt7ModularTripod`.
-- Done when: the decision and every finding are in the handover draft and the post is made.
+### 7. Handover, closing review, panel, merge
+Lane: a review, a panel seat, WSL goldens
+Done when: `HANDOVER.md` lists every departure with Lead · Design's answer, every closing line is answered, the six-lead panel has run, each confirmed finding is fixed or reported, and `MERGED Gt7ModularTripod` is posted.
 - Done: no
 
-### 8. Step 6: build
-Finish the `Cluster`: both dials per RESEARCH §4, the strip lit by the alert progress with 120 rpm hysteresis, the suggested-gear box, the steering dot, the pedal bars, the boost sub-gauge only on boosted cars, the fuel semicircle hidden while fuel never changes, the MFD pages with free-roam fallbacks (LAP only when lap number > 0), the grip telltales, the hood layout, the `config.extra` keys. Unit tests: the values in [AGENTS.md](AGENTS.md), "Done means".
-- Done when: `mod.rs` holds no `Scaffold::new` and `cargo test -p fh6-clusters gt7_modular_tripod` passes.
-- Done: no
+## While you wait
 
-### 9. Step 7: verify
-`preview-export` under 0.5 ms GPU in both views; goldens written and checked twice on lavapipe in WSL; `dash_gates` green with the matrix row and any `DASH_SCENARIOS` entries updated (pedals, steer, boost, G, and the decoded fields it reads); clippy and `rustfmt --check`; the live bench against a scaffold dash, the parked scenario, and repeated cockpit and hood switches.
-- Done when: every output is in the handover.
-- Done: no
+- Take the full `RESEARCH.md` by path from `ad1b3951`, add the measurements as section 12, and correct section 1, point 11: the digit in the red box is black. To repeat them in ref_03, 06, 10, 11 and 12 (1920 x 800): tach centre (1408.0, 553.1), speedometer (512.0, 553.1), outer radius 172.2 px, 0 at 225 degrees clockwise from 12 o'clock, 1 px is 1.393 px at 4K.
+- Give the strip's start its own constant in `rev.rs` (it reads the token `stage3`, which other dashes share), so that question 1 changes one line.
+- Write the hairline, the three tick lengths and the printed red in `dials.rs`, ready for the answers.
+- In the recipe, raise the frames of the logo, odometer and drivetrain windows to 3.3 px and move the garage's tubes off the numerals; a CPU draft at 16 samples shows both.
+- Lay the real ring that look 4 was judged by (a Lexus LFA's) beside film still 03 and our crop at one scale, for the FG1 sheet.
+- Look for one video of GT7's Normal View at 60 frames a second and count what no still shows: how fast the strip blinks at its top, and what the dials do in the first second of a race.
 
-### 10. Step 8: product page and OSD
-`mockups/Gt7ModularTripod/index.html` from `preview-export`; the dash in the OSD carousel with its thumbnail and option rows (the page choice among them); the logo zone follows the driven car's brand and shows the custom name (`preview-export --osd`).
-- Done when: the page exists and the OSD live view shows all three.
-- Done: no
+## Open questions
 
-### 11. Step 9: handover
-`HANDOVER.md` from the template, with the before and after pair, perf numbers, assets, masters, every departure from the GT7 meter and the brief, and the catalog corrections and `Gt7HoodPro` strip note for the lead.
-- Done when: `HANDOVER.md` is committed on the branch.
-- Done: no
-
-### 12. Step 10: closing review, panel and merge
-Walk the fixed checklist line by line, run the six-lead panel and its checker, post `REVIEW PANEL Gt7ModularTripod`, then merge by root `AGENTS.md` rule 16 and post `MERGED Gt7ModularTripod · <sha>`.
-- Done when: the Done rule holds on `origin/main`.
-- Done: no
-
-## Review loop (2026-12-09)
-
-One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+| Question | Who answers | Since |
+|---|---|---|
+| 1. The strip's start: 0.86 of the shift point, as GT7's stills show, or 0.93 as on the passed board? `Gt7HoodPro` and `Gt7CockpitPro` use the same 0.93. | Lead · Design | 2026-12-22 |
+| 2. Speed and gear in one wide face? The passed boards have Michroma beside Orbitron 800. | Lead · Design | 2026-12-22 |
+| 3. The sweep at 270 degrees instead of 276? It changes the plate's track and lips. | Lead · Design | 2026-12-22 |
+| 4. A black digit on GT7's red (5.0:1) instead of a deeper red under the white one? | Lead · Design | 2026-12-22 |
+| 5. Printed red on the band at rest, from shift to limiter, at a luminance of 0.10? r3 passed with no red at rest; TJX's override names a red arc from the shift zone. | Lead · Design | 2026-12-22 |
+| 6. The steering dot back above the strip, in white? In GT7 it shows the steering angle, and `steer` is a verified field; the rev-limiter audit took it out with the lamps. | Lead · Design | 2026-12-22 |
+| 7. The tyre block that TJX's override names: a page of its own, or dropped for good? | Lead · Design | 2026-12-22 |
+| 8. What turns the panel's pages? The code has a saved setting and one jump, to BRAKE on a locked wheel. Is that enough, as the game sends no D-pad? | the coordinator | 2026-12-01 |
+| 9. Does the computed matrix meet the rule of one own ComfyUI texture per dash? Asset check accepted it for the plate. Plate v3 now mirrors a garage made in ComfyUI: does that settle it? | Lead · Design | 2026-12-16 |
+| 10. When are the slip, kerb, fuel, distance, handbrake and lap fields checked in the real game? The throttle bar's red share waits for it. | the coordinator | 2026-12-22 |
