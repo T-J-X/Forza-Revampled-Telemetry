@@ -92,7 +92,7 @@ Measured on r5.1: the strobe is 26 x 26 px in the cockpit and 22 x 24 px on the 
 |---|---|
 | Boards: r5.1 and compact (R0), r5.2 | `D:\FH6\dashes\sim_input_trace\boards\r5.1\`, `boards\compact\`, `boards\r5.2\`; generators in `boards\src\` |
 | Verdicts | `D:\FH6\dashes\sim_input_trace\boards\r5.1_review_orch-reviewers\FINDINGS.md`, `boards\r5_review_orch-reviewers\FINDINGS.md` |
-| Trace, revs, layout, the cutting of a line into pieces, with their tests | `trace.rs`, `revs.rs`, `geom.rs`, `line.rs` in this folder |
+| The logic with its tests, no drawing: the paper, the rev rule's stages, the layout, a line cut into pieces, trail braking's shading, a pedal's number | `trace.rs`, `revs.rs`, `geom.rs`, `line.rs`, `shade.rs`, `reading.rs` in this folder |
 | Plate recipe | `tools/asset-forge/src/recipes/sim_input_trace.rs` |
 | Reference pictures | `D:\FH6\dashes\sim_input_trace\research\references\`: 01 irdashies, 02 Marble Trace, 10 a logger's braking event; a real race display's case: `D:\FH6\dashes\bosch_ddu\research\references\ddu10_press.jpg` |
 | Prebuild kit | [assets/clusters/sim_input_trace/prebuild/](../../../../../assets/clusters/sim_input_trace/prebuild/) |

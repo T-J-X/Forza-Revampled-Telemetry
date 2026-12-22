@@ -38,7 +38,7 @@ The recipe `tools/asset-forge/src/recipes/sim_input_trace.rs` renders one scene 
 
 ## Motion plan
 
-`trace.rs`, `revs.rs`, `geom.rs` and `line.rs` hold the movers, the layout and their tests, without a `Painter`. Sources: `RESEARCH.md` sections 4, 6 and 12, and the tokens `shiftLights`, `limiterStrobe` and `rev_stages`. "Guess" marks a value no source gives.
+`trace.rs`, `revs.rs`, `geom.rs`, `line.rs`, `shade.rs` and `reading.rs` hold the movers, the layout and their tests, without a `Painter`. Sources: `RESEARCH.md` sections 4, 6 and 12, and the tokens `shiftLights`, `limiterStrobe` and `rev_stages`. "Guess" marks a value no source gives.
 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
@@ -49,9 +49,9 @@ The recipe `tools/asset-forge/src/recipes/sim_input_trace.rs` renders one scene 
 | Shift mark | `gear` | drops on the frame of the change, then scrolls; neutral between two gears is no change | line of 2 px and number; the number fades out over its last 40 px (Lead · Design); a notch up or down | in `trace.rs` and `geom.rs` |
 | Gap and overlap | both pedals, pressed above 2% | gap: brake within 0.5 s of the lift, read to 10 ms; overlap: both for 62 ms or more | a bracket on the floor; the same bracket turned over under the 100% line | in `trace.rs` |
 | `COAST` | both pedals under 2% above 5 m/s | named once it has lasted 0.15 s, or 0.5 s after a lift | a 3 px line and the word on the floor | in `trace.rs` |
-| Trail braking | brake over 2% and steering over 0.08 | on by bin | lines of the brake's own red along the travel, 3 px every 9 | flag in `trace.rs` |
+| Trail braking | brake over 2% and steering over 0.08 | on by bin | lines of the brake's own red along the travel, 3 px every 9; each ends where the brake's line crosses it, so none shows above the edge | in `shade.rs` |
 | Pedal bars and steering tick | the raw values | no spring: they must agree with the trace's live end | light on the rods; a tick on the rail | not built |
-| Numbers over the pedal bars | the raw values | at most four readings a second; 0 and 100 at once | text; a pedal's 0 in the print's grey | not built |
+| Numbers over the pedal bars | the raw values | at most four readings a second; 0 and 100 at once, and then for 0.34 s, so that a pumped pedal never makes more than three flashes a second | text; a pedal's 0 in the print's grey | in `reading.rs` |
 | Rpm thread | `rpm` | raw rpm, no spring: a lit scale has no inertia | light in the pipe | in `revs.rs` |
 | 16 lenses | `rpm` against `shift_rpm` | even steps from 0.75 of the shift rpm to the shift rpm; on at once, out a third of a step lower, decay 25 ms, 0 under 1e-4; the shift look ends 120 rpm under | lit sprite over the unlit cap | in `revs.rs` |
 | Red zone, caret, limiter mark | the same stage | switch on the frame of the stage, no fade | sprite; triangle; fin | in `revs.rs` |

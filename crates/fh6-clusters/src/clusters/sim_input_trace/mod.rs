@@ -18,7 +18,13 @@ mod geom;
 mod line;
 #[cfg(test)]
 #[allow(dead_code, reason = "the drawing code that uses it follows the plates")]
+mod reading;
+#[cfg(test)]
+#[allow(dead_code, reason = "the drawing code that uses it follows the plates")]
 mod revs;
+#[cfg(test)]
+#[allow(dead_code, reason = "the drawing code that uses it follows the plates")]
+mod shade;
 #[cfg(test)]
 #[allow(dead_code, reason = "the drawing code that uses it follows the plates")]
 mod trace;

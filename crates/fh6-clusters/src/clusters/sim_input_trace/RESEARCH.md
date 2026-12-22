@@ -485,6 +485,9 @@ Where this section differs from sections 1 to 11, this one wins. Boards r4, r5, 
 - Throttle to brake within 0.5 s is a gap with its time, read to 10 ms. Longer is `COAST`, named after 0.15 s, or after 0.5 s when it began with a lift, so that a gap never shows the word first. Both pedals down for 4 bins (62 ms) is an overlap. **Our reading**
 - The rev rule reads only `Signals`. The limiter's look follows the kit's `limiter_held`, its strobe `on_limiter` (Lead · Design, 2026-12-22). With `no_shift_cue` there is no build-up and no shift look (RL17).
 
+- Trail braking is shaded by whole lines of the glass, cut where the brake's straight piece crosses their upper side, so that nothing shows above the edge line (`shade.rs`). The shading starts with the first bin that has both brake and steering and ends with the first that has not.
+- The number over a pedal's bar: 0.25 s between two readings, 0 and 100 in their own frame, and an end value stays 0.34 s. A square wave of 1 to 30 Hz on the pedal then changes the number at most six times in any one second, three flashes, at 60, 120 and 144 frames a second. **Computed** (`reading.rs`)
+
 ### 12.5 Housing in the wheel delete
 
 TJX drives in the cockpit view with no steering wheel, so nothing stands before this panel and the driver sees all of its case.
@@ -494,3 +497,19 @@ TJX drives in the cockpit view with no steering wheel, so nothing stands before 
 - **What stands round it** is the scrim's: the plate that covers the factory dials, with an opening for this panel. In a small binnacle the compact layout draws no rim at all, so that the scrim's opening is its frame (`D:\FH6\orchestrators\scrim\compact\COMPACT-BOX.md`).
 - **On the hood** it floats on black with no scrim, so the rim closes the shape.
 - With the housing switched off in the OSD the rim goes and the rail stays, because the rail is the rev display. Not built yet.
+
+### 12.6 Kit and prebuild reuse gate, before the plates (KPR1, 4, 5, 8, 9; 2026-12-22)
+
+This replaces the answers of 11.5 where the two differ. The other lines (KPR2, KPR3) still hold as written there.
+
+- `KPR1`: yes. The four items of the prebuild kit were read again; the plates use none of them. The LED sprites are light grey 32 px caps, and the board has smoked ones of 22 x 22, 18.5 x 20 and 30 x 30 in a channel. The carrier swatch is an anodise with a clear coat, and the ruling is bead-blasted hard coat, matt. The anti-glare grain has no size on this screen: etched pits lie 5 to 30 µm apart and a pixel is 315 µm.
+- `KPR4`: yes. The recipe builds its scenes from `hero::{Scene, Passes, frame, rig, mat, part, geom, texture}` and writes no scene code of its own. It adds three materials to the hero script (D6).
+- `KPR5`: departures, each with its reason:
+  - D1, D2: as in 11.5 (`revs.rs` stages the lenses from left to right; `trace.rs` keeps the paper). `line.rs` cuts a trace into pieces with whole pixel columns of their own, because ValkyrieLmp1's pieces of 8 with round ends thicken the line at each joint.
+  - D3 is gone: the limiter lane is two lines and an outline, made of kit rectangles.
+  - D4: `moulding`, `cast` and `frame_part` in the recipe. The hero library has no swept lip round a rounded opening, and no part with several openings. SimPitWall's beam needs a lipped edge too, so they are offered to Tools · Blender once these plates have passed.
+  - D5: the caps' light is cut out of the render as sprites instead of being drawn with the kit's glow, so that it falls on the real collars and lips.
+  - D6: the materials. `sit_hardcoat`: a metal whose colour, roughness and relief come from one neutral macro at a set size; the library's metals have only procedural grain. `sit_etched`: a cover glass with the small reflectance of an anti-reflection coating and no grain. `sit_light`: a lit cap, dimmer where it turns away, with the hot spot over its die, in one colour channel, so that one render holds three groups of light.
+- `KPR8`: NOT ASSESSED. The look test and the plates have not run.
+- `KPR9`: the prompts name only the raw material: yes. The raw tile at 1:1: NOT ASSESSED until the test has run.
+- For KPR7 at the close: the four prebuild files stay in the repo unused; they belong to the shared kit.

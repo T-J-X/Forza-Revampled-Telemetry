@@ -1,10 +1,14 @@
-//! Where everything sits, as board r5.1 draws it: local 4K px round the view's anchor (cockpit
+//! Where everything sits, as board r5.2 draws it: local 4K px round the view's anchor (cockpit
 //! 1920, 1835; hood 1920, 1760), x to the right, y down.
 //!
 //! The recipe (`tools/asset-forge/src/recipes/sim_input_trace.rs`) renders the plates from the
 //! same numbers. A change to the housing, the rail, the channel, a lens, the window or a pedal
 //! slot is a change there too, and a new plate render. Type and marks are drawn over the plate
 //! and can move on their own.
+//!
+//! The window has a glass and a paper. On the glass, and still: the lines at 0 to 100%, one line
+//! for each second before now ([`Window::seconds_lines`]), and the print under them. On the paper,
+//! on the trace's clock: the traces and every mark on them, placed by [`Window::x`].
 use super::revs::{Marks, LENSES};
 use fh6_kit::{vec2, Rect, Vec2};
 
@@ -12,6 +16,15 @@ use fh6_kit::{vec2, Rect, Vec2};
 pub(super) const PX_PER_S: f32 = 125.0;
 /// A pedal at 0 or 100% and the wheel at full lock stay this far inside the window.
 const TRACE_INSET: f32 = 7.0;
+/// The newest sample is born this far inside the glass, so that its dot stands free of the frame.
+const LIVE: f32 = 6.0;
+/// Trail braking is shaded with lines along the travel. A line across it would flicker as the
+/// paper moves: at 45 degrees and 9 px apart, 9.8 times a second in each pixel.
+const STRIPES: Stripes = Stripes {
+    first: 6.0,
+    pitch: 9.0,
+    height: 3.0,
+};
 /// The most graduations the scale draws, whatever limiter a packet claims.
 const MAX_GRADUATIONS: u32 = 16;
 /// The black collar round a lens. The light of the strobing lens ends with it.
@@ -173,6 +186,25 @@ pub(super) struct Limit {
     pub label: Line,
 }
 
+impl Limit {
+    /// The part of the lane between two moments, `None` when it lies outside the lane. A stretch
+    /// that is still open reaches the lane's end.
+    pub fn stretch(&self, from: f32, to: Option<f32>) -> Option<Rect> {
+        let x0 = from.max(self.lane.min.x);
+        let x1 = to.unwrap_or(self.lane.max.x).min(self.lane.max.x);
+        (x1 > x0).then(|| Rect::from_points(vec2(x0, self.lane.min.y), vec2(x1, self.lane.max.y)))
+    }
+
+    /// The two lines along the travel that fill `stretch`, on whole pixels: 2 px of dark inside its
+    /// outline of 1 px, and 2 or 3 px of dark between them.
+    pub fn lines(&self, stretch: Rect) -> [Rect; 2] {
+        const EDGE: f32 = 3.0;
+        let height = ((self.lane.height() - 2.0 * EDGE - 2.0) * 0.5).floor();
+        let at = |y: f32| Rect::from_xywh(stretch.min.x, y, stretch.width(), height);
+        [at(self.lane.min.y + EDGE), at(self.lane.max.y - EDGE - height)]
+    }
+}
+
 /// The trace window.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Window {
@@ -182,17 +214,100 @@ pub(super) struct Window {
     pub throttle: f32,
     /// The steering's line.
     pub steer: f32,
+    /// The seconds between two printed times. The line over each of them is the brighter one.
+    pub printed: u32,
+    /// How far over the floor the word `COAST` stands: clear of the steering line about the
+    /// middle.
+    pub coast: f32,
+}
+
+/// Lines along the travel that shade an area, counted up from the floor.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Stripes {
+    first: f32,
+    pitch: f32,
+    height: f32,
+}
+
+/// The mark of a stretch of time between the pedals: a level line with an end at each side, and
+/// its label, which ends [`Bracket::ASIDE`] px left of it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Bracket {
+    /// The level line.
+    pub y: f32,
+    /// How far its ends go from that line; up is negative.
+    pub ends: f32,
+    /// The label's baseline.
+    pub label: Line,
+}
+
+impl Bracket {
+    /// From the label to the bracket.
+    pub const ASIDE: f32 = 8.0;
 }
 
 impl Window {
-    /// The seconds the window shows.
-    pub fn seconds(&self) -> f32 {
-        self.rect.width() / PX_PER_S
+    /// Where the newest sample stands.
+    pub fn now(&self) -> f32 {
+        self.rect.max.x - LIVE
     }
 
-    /// The x of what happened `age` seconds ago. Now is the right edge.
+    /// The seconds the window shows.
+    pub fn seconds(&self) -> f32 {
+        (self.rect.width() - LIVE) / PX_PER_S
+    }
+
+    /// The x of what happened `age` seconds ago.
     pub fn x(&self, age: f32) -> f32 {
-        self.rect.max.x - age * PX_PER_S
+        self.now() - age * PX_PER_S
+    }
+
+    /// The lines of the glass, one for each second before now: where it stands, and whether a time
+    /// is printed under it.
+    pub fn seconds_lines(&self) -> impl Iterator<Item = (f32, bool)> + '_ {
+        (1..)
+            .map(|second: u32| (self.x(second as f32), second.is_multiple_of(self.printed)))
+            .take_while(|&(x, _)| x > self.rect.min.x)
+    }
+
+    /// The lines that shade trail braking, from the floor up: top and bottom.
+    pub fn stripes(&self) -> impl Iterator<Item = [f32; 2]> + '_ {
+        let floor = self.pedal_y(0.0) - STRIPES.first;
+        (0..)
+            .map(move |i: u16| floor - STRIPES.pitch * f32::from(i))
+            .map(|bottom| [bottom - STRIPES.height, bottom])
+            .take_while(|&[top, _]| top > self.pedal_y(1.0))
+    }
+
+    /// The gap from the throttle to the brake: a bracket on the floor.
+    pub fn gap(&self) -> Bracket {
+        let y = self.pedal_y(0.0) - 3.0;
+        Bracket {
+            y,
+            ends: -10.0,
+            label: line(y, 16.0),
+        }
+    }
+
+    /// Both pedals down at once: the gap's bracket turned over, under the 100% line.
+    pub fn overlap(&self) -> Bracket {
+        let y = self.pedal_y(1.0) + 9.0;
+        Bracket {
+            y,
+            ends: 10.0,
+            label: line(y + 15.0, 16.0),
+        }
+    }
+
+    /// Coasting: a line of 3 px along the floor.
+    pub fn coasting(&self) -> [f32; 2] {
+        let floor = self.pedal_y(0.0);
+        [floor - 1.0, floor + 2.0]
+    }
+
+    /// The word `COAST`, over the middle of its line.
+    pub fn coast_label(&self) -> Line {
+        line(self.pedal_y(0.0) - self.coast, 16.0)
     }
 
     /// The y of a pedal, 0 (up) to 1 (down).
@@ -200,9 +315,10 @@ impl Window {
         self.rect.max.y - TRACE_INSET - pressed * (self.rect.height() - TRACE_INSET * 2.0)
     }
 
-    /// The y of the wheel, -1 to 1 about the middle; right is up.
+    /// The y of the wheel, -1 to 1 about the middle. A left turn goes up, as the road does on a map
+    /// with the car driving to the right.
     pub fn steer_y(&self, steer: f32) -> f32 {
-        self.rect.center().y - steer * (self.rect.height() * 0.5 - TRACE_INSET)
+        self.rect.center().y + steer * (self.rect.height() * 0.5 - TRACE_INSET)
     }
 }
 
@@ -304,6 +420,8 @@ pub(super) const COCKPIT: Geom = Geom {
         rect: rect(-700.0, -76.0, 300.0, 94.0),
         throttle: 5.0,
         steer: 3.0,
+        printed: 4,
+        coast: 24.0,
     },
     times: line(126.0, 24.0),
     legend: line(166.0, 22.0),
@@ -357,6 +475,8 @@ pub(super) const HOOD: Geom = Geom {
         rect: rect(-860.0, -50.0, 640.0, 60.0),
         throttle: 5.0,
         steer: 3.0,
+        printed: 6,
+        coast: 10.0,
     },
     times: line(92.0, 24.0),
     legend: line(128.0, 22.0),
@@ -552,13 +672,13 @@ mod tests {
     }
 
     #[test]
-    fn the_window_is_8_and_12_seconds_long() {
-        assert_eq!(COCKPIT.window.seconds(), 8.0);
-        assert_eq!(HOOD.window.seconds(), 12.0);
-        for (name, g) in views() {
+    fn the_window_is_8_and_12_seconds_long_as_printed() {
+        // The printed times are -8 s and -12 s at the left edge; the live end's 6 px are 0.05 s.
+        for ((name, g), printed) in views().into_iter().zip([8.0, 12.0]) {
             let w = g.window;
-            assert_eq!(w.x(0.0), w.rect.max.x, "{name}");
-            assert_eq!(w.x(w.seconds()), w.rect.min.x, "{name}");
+            assert!((printed - w.seconds() - LIVE / PX_PER_S).abs() < 1e-4, "{name}");
+            assert_eq!(w.x(0.0), w.rect.max.x - 6.0, "{name}");
+            assert!((w.x(w.seconds()) - w.rect.min.x).abs() < 1e-3, "{name}");
             // One 64 Hz bin is a little under 2 px.
             assert_eq!(w.x(0.0) - w.x(1.0 / 64.0), 1.953_125, "{name}");
         }
@@ -578,12 +698,82 @@ mod tests {
                 "{name}"
             );
             assert!(w.pedal_y(1.0) < w.pedal_y(0.0), "{name}: pressed is up");
-            assert!(w.steer_y(0.5) < w.steer_y(0.0), "{name}: right is up");
+            assert!(w.steer_y(-0.5) < w.steer_y(0.0), "{name}: left is up");
             assert_eq!(w.steer_y(0.0), w.rect.center().y, "{name}");
         }
         // One step of the 8-bit pedal is over half a pixel in the cockpit.
         let step = COCKPIT.window.pedal_y(0.0) - COCKPIT.window.pedal_y(1.0 / 255.0);
         assert!((step - 156.0 / 255.0).abs() < 1e-3, "{step}");
+    }
+
+    #[test]
+    fn a_line_stands_over_every_printed_time() {
+        // The board prints -4 s in the cockpit and -6 s on the hood, half way back.
+        for ((name, g), seconds) in views().into_iter().zip([7, 11]) {
+            let w = g.window;
+            let lines: Vec<_> = w.seconds_lines().collect();
+            assert_eq!(lines.len(), seconds, "{name}: one a second, none under the frame");
+            assert!(lines.windows(2).all(|l| l[0].0 - l[1].0 == PX_PER_S), "{name}");
+            let printed: Vec<_> = lines.iter().filter(|l| l.1).map(|l| l.0).collect();
+            assert_eq!(printed, [w.x(w.printed as f32)], "{name}");
+        }
+    }
+
+    #[test]
+    fn the_shading_runs_along_the_travel_between_the_floor_and_full_brake() {
+        for ((name, g), count) in views().into_iter().zip([17, 10]) {
+            let w = g.window;
+            let stripes: Vec<_> = w.stripes().collect();
+            assert_eq!(stripes.len(), count, "{name}");
+            for [top, bottom] in stripes {
+                assert_eq!(bottom - top, 3.0, "{name}");
+                assert!(top > w.pedal_y(1.0) && bottom < w.pedal_y(0.0), "{name}: {top}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_marks_between_the_pedals_stay_in_the_window_and_apart() {
+        for (name, g) in views() {
+            let (w, gap, both) = (g.window, g.window.gap(), g.window.overlap());
+            let coast = w.coast_label();
+            for (what, top, bottom) in [
+                ("gap", gap.y + gap.ends, gap.y),
+                ("gap's label", gap.label.y - gap.label.cap, gap.label.y),
+                ("overlap", both.y, both.y + both.ends),
+                ("overlap's label", both.label.y - both.label.cap, both.label.y),
+                ("COAST", coast.y - coast.cap, coast.y),
+            ] {
+                assert!(top > w.rect.min.y && bottom < w.rect.max.y, "{name}: {what}");
+            }
+            assert!(
+                both.y - 1.5 > w.pedal_y(1.0) + w.throttle * 0.5,
+                "{name}: under the 100% line"
+            );
+            assert!(coast.y < w.coasting()[0] - 3.0, "{name}: the word stands over its line");
+            assert!(
+                both.label.y < gap.label.y - gap.label.cap,
+                "{name}: the two times never share a height"
+            );
+        }
+    }
+
+    #[test]
+    fn the_limiter_s_two_lines_lie_evenly_in_their_lane() {
+        for (name, g) in views() {
+            let lane = g.limit.lane;
+            assert_eq!(g.limit.stretch(lane.max.x + 1.0, None), None, "{name}");
+            assert_eq!(g.limit.stretch(-5_000.0, Some(lane.min.x - 1.0)), None, "{name}");
+            let open = g.limit.stretch(lane.min.x - 50.0, None).expect("it fills the lane");
+            assert_eq!(open, lane, "{name}: an open stretch reaches the lane's end");
+            let [a, b] = g.limit.lines(open);
+            assert_eq!([a.min.y - lane.min.y, lane.max.y - b.max.y], [3.0, 3.0], "{name}");
+            assert!((2.0..=3.0).contains(&(b.min.y - a.max.y)), "{name}: {a:?} {b:?}");
+            for l in [a, b] {
+                assert!((2.0..=3.0).contains(&l.height()), "{name}: {l:?}");
+                assert_eq!([l.min.y.fract(), l.max.y.fract()], [0.0, 0.0], "{name}: whole pixels");
+            }
+        }
     }
 
     #[test]

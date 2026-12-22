@@ -2,11 +2,11 @@
 
 The dash's chat keeps this page current. "Done" is `yes` or `no`, and only with the evidence in hand.
 
-## Now (2026-12-22, 10:50 UTC)
+## Now (2026-12-22, 11:05 UTC)
 
 - Stage: plates, with a small board round (r5.2) beside them. No visual code before the plates pass stage 4.
 - Boards r5.1 and compact have the R0 pass (Lead · Design, 07:48 UTC, four yes). r5.2 changes only what moves on the chart; it went to Lead · Design at 10:48 UTC with five yes/no questions.
-- Branch `claude/dash-sim-input-trace`, draft PR 186, holds the logic (`trace.rs`, `revs.rs`, `geom.rs`, `line.rs`, 57 tests) and the plate recipe.
+- Branch `claude/dash-sim-input-trace`, draft PR 186, holds the plate recipe and the logic on r5.2 (`trace.rs`, `revs.rs`, `geom.rs`, `line.rs`, `shade.rs`, `reading.rs`, 73 tests).
 - Shared code: PR 179 (`claude/keep-dash-over-view`) and PR 182 (`claude/review-run-up`, holds 179 and Face light's head; GitHub's run 51022421122 is green) go to `main` in one push, directly after the stack of PR 176, 177 and 180, and only on the Coordinator's word.
 - In line on the 3070: the look test (8 ComfyUI pictures of the hard coat, then 7 Blender scenes with the best of them), and behind it a place for the full plate set, which leaves at once if it is not ready.
 - Every ComfyUI tile made since 2026-11-27 carries leftover noise. The full set waits for the correction (`claude/tools-comfy-tile-join`) on `main`; the look test uses 1024 px pictures and may run.
@@ -14,7 +14,7 @@ The dash's chat keeps this page current. "Done" is `yes` or `no`, and only with 
 
 ## Next action
 
-When the look test has run: grade its pictures as the recipe does, look at them at 1:1 beside `ddu10_press.jpg`, put the best prompt and seed into `HARD_COAT`, and post the sheet (P3). Until then: carry r5.2 into `geom.rs` and `trace.rs`, with its tests.
+When the look test has run: grade its pictures as the recipe does, look at them at 1:1 beside `ddu10_press.jpg`, put the best prompt and seed into `HARD_COAT`, and post the sheet (P3). As soon as Lead · Design answers question 5 of r5.2 with yes: draw the chart, the numbers and the print, the trace first.
 
 ## Left, in order
 
@@ -57,9 +57,8 @@ Done when: every closing line has its answer, IM1 to IM12 are answered in `HANDO
 
 ## While you wait
 
-- `geom.rs` and `trace.rs` follow r5.2: the live end 6 px inside, left up (one sign, if Lead · Design says no), the second lines counted from the live end, the shift mark 2 px wide, the overlap's bracket, the pedal numbers' four readings a second. Two tests with it: marks 8 s apart stay 1000 px apart, and traces, marks and zones move the same distance in a frame at 60, 120 and 144 Hz.
+- Three differences of `geom.rs` from board r5.2, to draw on the next board: on the hood the brighter second line stands at −6 s, under its label (board: −4 and −8 s); the middle label is centred on its line (board: 6 px to the left); the limiter lane's two lines are 3 px high on whole pixels (board: 2.5 px).
 - The telemetry matrix row (`accel`, `brake`, `steer`, position, timestamp) and the RL and FG lines that the board and the recipe already settle.
-- The KPR inventory of `kit-and-prebuild-reuse-gate` for the handover.
 
 ## Open questions
 

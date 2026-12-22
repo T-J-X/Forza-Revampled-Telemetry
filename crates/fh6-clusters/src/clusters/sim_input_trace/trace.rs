@@ -602,6 +602,8 @@ fn rank(gear: Gear) -> i32 {
 
 #[cfg(test)]
 mod tests {
+    use super::super::geom::{COCKPIT, HOOD};
+    use super::super::shade::trail_braking;
     use super::*;
 
     const DT: f32 = 1.0 / 60.0;
@@ -1021,6 +1023,73 @@ mod tests {
         assert!(trace.points(8.0).all(|p| !p.bin.live || p.bin.throttle < 0.31));
         trace.update(pedals(1.0, 0.0), DT);
         assert!(trace.points(8.0).all(|p| !p.bin.live || p.bin.throttle == 1.0));
+    }
+
+    #[test]
+    fn two_shifts_eight_seconds_apart_stand_1000_px_apart_at_any_frame_rate() {
+        for fps in [60, 120, 144] {
+            let mut trace = Trace::new();
+            for frame in 0..=10 * fps {
+                let gear = Gear::Forward(3 + u8::from(frame >= fps) + u8::from(frame >= 9 * fps));
+                trace.update(Inputs { gear, ..rolling() }, 1.0 / fps as f32);
+            }
+            let x: Vec<_> = trace.shifts().map(|s| HOOD.window.x(trace.age(s.at))).collect();
+            assert_eq!(x.len(), 2, "{fps}");
+            assert!((x[0] - x[1] - 1000.0).abs() < 0.01, "{fps}: {x:?}");
+        }
+    }
+
+    #[test]
+    fn everything_on_the_paper_moves_by_the_same_distance_in_a_frame() {
+        // A stretch on the limiter, an upshift, a lift, a gap, a braking with the steering on from
+        // half way, both pedals at once and a coast: 6 s, then 1.5 s in which all of it scrolls on.
+        let drive = |t: f32| {
+            let within = |from: f32, to: f32| (from..to).contains(&t);
+            Inputs {
+                throttle: f32::from(u8::from(within(0.0, 1.5) || within(3.0, 3.4) || t >= 5.0)),
+                brake: if within(1.7, 3.2) { 0.7 } else { 0.0 },
+                steer: if within(2.4, 3.0) { -0.4 } else { 0.0 },
+                on_limiter: within(0.5, 0.9),
+                limiter_held: within(0.5, 0.9),
+                gear: Gear::Forward(3 + u8::from(t >= 1.0)),
+                ..rolling()
+            }
+        };
+        let w = COCKPIT.window;
+        // Where each mark stands, and where the traces' own points do.
+        let marks = |trace: &Trace| {
+            let mut at: Vec<f64> = trace.shifts().map(|s| s.at).collect();
+            let coasts = trace.coasts().map(|c| &c.span);
+            for span in (trace.gaps().chain(trace.overlaps()).chain(trace.limiter())).chain(coasts) {
+                at.extend([Some(span.from), span.to].into_iter().flatten());
+            }
+            let mut x: Vec<_> = at.iter().map(|&at| w.x(trace.age(at))).collect();
+            trail_braking(trace.points(w.seconds()), &w, |r| x.extend([r.min.x, r.max.x]));
+            let pressed = trace.points(w.seconds()).find(|p| p.bin.brake_on());
+            x.extend(pressed.map(|p| w.x(p.age)));
+            x
+        };
+        for fps in [60u16, 120, 144] {
+            let mut trace = Trace::new();
+            let dt = 1.0 / f32::from(fps);
+            let mut before: Option<Vec<f32>> = None;
+            for frame in 0..=(7.5 * f32::from(fps)) as u16 {
+                let t = f32::from(frame) * dt;
+                trace.update(drive(t), dt);
+                if t < 6.0 {
+                    continue;
+                }
+                let now = marks(&trace);
+                if let Some(before) = before.replace(now.clone()) {
+                    assert_eq!(before.len(), now.len(), "{fps}");
+                    // An upshift, a gap, an overlap, two coasts, the limiter, 13 lines, the brake.
+                    assert!(now.len() > 30, "{fps}: {}", now.len());
+                    for (a, b) in before.iter().zip(&now) {
+                        assert!((a - b - 125.0 * dt).abs() < 0.01, "{fps}: {a} to {b}");
+                    }
+                }
+            }
+        }
     }
 
     #[test]
