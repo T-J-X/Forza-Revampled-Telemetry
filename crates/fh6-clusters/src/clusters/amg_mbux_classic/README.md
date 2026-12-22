@@ -10,18 +10,19 @@ The Classic menu of the AMG driver display, laid out after TJX's own twin-gauge 
 The rev limiter is part of the rev counter's scale. The red zone brightens in three steps and turns into one hot block at the shift point, with a warm bar under the gear. On the limiter these step back, and one small block just past the limiter is the only part that flashes.
 
 ## Board
-Penpot page `07 · AmgMbuxClassic` (`7d82493a-995e-805c-8009-10eb782df0e5`). These boards are named "v3.5 APPROVED · …"; v3.7 follows:
+Penpot page `07 · AmgMbuxClassic` (`7d82493a-995e-805c-8009-10eb782df0e5`), boards named "v3.7 IN FORCE · …" (the older ones say "superseded"):
 
 | Board | ID |
 |---|---|
-| Eleven states, 1:1 crops | `9b5b5467-d8ec-805e-8009-22a5eee8486c` |
-| Compact layout | `9b5b5467-d8ec-805e-8009-22a5f27d9d4f` |
-| 01 at rest, 4K | `9b5b5467-d8ec-805e-8009-22a603274470` |
-| 02 cruise, 4K | `9b5b5467-d8ec-805e-8009-22a5f90ed5e0` |
-| 04 shift point, 4K | `9b5b5467-d8ec-805e-8009-22a5fd38c56d` |
-| 05 limiter with the block lit, 4K | `9b5b5467-d8ec-805e-8009-22a600739425` |
+| Thirteen states, 1:1 crops | `402b7edb-e1fa-8012-8009-22d329295c9a` |
+| Compact layout | `402b7edb-e1fa-8012-8009-22d32c3b4b2e` |
+| The ring beside the real car | `402b7edb-e1fa-8012-8009-22d33081b5f9` |
+| 01 at rest, 4K | `402b7edb-e1fa-8012-8009-22d33d025e3c` |
+| 02 cruise, 4K | `402b7edb-e1fa-8012-8009-22d3338d6546` |
+| 04 shift point, 4K | `402b7edb-e1fa-8012-8009-22d33689b976` |
+| 05 limiter with the block lit, 4K | `402b7edb-e1fa-8012-8009-22d3399620e8` |
 
-The same pictures and their generators are in `D:\FH6\dashes\amg_mbux_classic\boards\v3_5\`, and the board in force is in `boards\v3_7\` beside it.
+The same pictures and their generator are in `D:\FH6\dashes\amg_mbux_classic\boards\v3_7\`.
 
 ## Files this dash owns
 - `crates/fh6-clusters/src/clusters/amg_mbux_classic/`: `mod.rs` (the `Cluster` impl and `make`), `geom.rs`, `lights.rs`, `hands.rs`, `page.rs`, `draw.rs`, `spec.md` (the brief) and this README.
