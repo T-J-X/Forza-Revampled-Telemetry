@@ -333,6 +333,8 @@ pub struct AmgMbuxSuperscreen {
     lanes: f32,
     /// The rpm the rings follow after the backlash.
     rev: f32,
+    /// True once the engine has bounced off its limiter, while the limiter look holds.
+    bounced: bool,
     gear: HeroGear,
     readouts: Readouts,
     /// Seconds on the limiter (the strobe's own clock), while on it.
@@ -404,6 +406,7 @@ impl AmgMbuxSuperscreen {
             scroll: 0.0,
             lanes: 0.0,
             rev: 0.0,
+            bounced: false,
             gear: HeroGear::new(t),
             readouts: Readouts::new(),
             strobe_t: 0.0,
@@ -529,9 +532,11 @@ impl Cluster for AmgMbuxSuperscreen {
         self.housing = housing::shown(input.config, ClusterTheme::AmgMbuxSuperscreen);
 
         // The rings: rpm through a backlash, then the ribbon spring with feed-forward. While the
-        // engine bounces off its limiter they stay at its peak (`Signals::light_rpm`).
+        // engine bounces off its limiter they stay at its peak (`Signals::light_rpm`), and the revs
+        // that come back up to it give the spring no push.
         let rpm = s.light_rpm().max(0.0);
-        let rate = if rpm > s.rpm { 0.0 } else { s.rpm_rate };
+        self.bounced = s.limiter_held && (self.bounced || rpm > s.rpm);
+        let rate = if self.bounced { 0.0 } else { s.rpm_rate };
         if rpm > self.rev + REV_BAND * 0.5 {
             self.rev = rpm - REV_BAND * 0.5;
         } else if rpm < self.rev - REV_BAND * 0.5 {
