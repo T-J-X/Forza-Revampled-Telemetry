@@ -36,13 +36,13 @@ fn sleeper() {
     std::thread::sleep(Duration::from_millis(ms));
 }
 
-/// Not a test: the job of the memory test. It takes 64 MB more every time round and keeps it, up
-/// to 4 GB.
+/// Not a test: the job of the memory tests. It takes 64 MB more every time round and keeps it, up
+/// to 1 GB.
 #[test]
-#[ignore = "the job of the memory test; it only fills memory"]
+#[ignore = "the job of the memory tests; it only fills memory"]
 fn hog() {
-    let kept: Vec<Vec<u8>> = (0..64).map(|_| vec![1; 64 << 20]).collect();
-    assert_eq!(kept.len(), 64);
+    let kept: Vec<Vec<u8>> = (0..16).map(|_| vec![1; 64 << 20]).collect();
+    assert_eq!(kept.len(), 16);
 }
 
 /// One line of the log.
@@ -959,6 +959,39 @@ fn a_job_past_its_memory_limit_ends_and_the_log_says_how_much_it_used() {
     assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
     let line = folder.log_line("released", "Small").unwrap();
     assert!(line.contains("MB of memory at once"), "{line}");
+}
+
+/// Most jobs are shell scripts, and Git's bash takes every program it starts out of a job object
+/// that lets it: on 2026-12-22 a build had "14 MB of memory at once" in the log, and no limit.
+#[cfg(windows)]
+#[test]
+fn the_memory_limit_holds_for_what_a_script_starts() {
+    let folder = Folder::new("memory-script");
+    let me = std::env::current_exe()
+        .unwrap()
+        .display()
+        .to_string()
+        .replace('\\', "/");
+    let out = folder.output(&[
+        "run",
+        "--lane",
+        "build",
+        "--memory-gb",
+        "0.5",
+        "--thread",
+        "Hog",
+        "--job",
+        "a script",
+        "--",
+        "C:/Program Files/Git/bin/bash.exe",
+        "-c",
+        "\"$0\" hog --exact --ignored --quiet && echo it had 1 GB",
+        &me,
+    ]);
+    let said = String::from_utf8_lossy(&out.stdout);
+    assert!(!matches!(out.status.code(), Some(0 | 2)), "{:?} {said}", out.status);
+    let line = folder.log_line("released", "Hog").unwrap();
+    assert!(line.contains("GB of memory at once"), "{line}");
 }
 
 #[test]
