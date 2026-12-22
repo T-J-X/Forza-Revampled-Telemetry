@@ -794,6 +794,75 @@ impl fmt::Display for LimiterStyle {
 
 serde_by_name!(LimiterStyle, "a limiter style (Strobe, Breath or Steady)");
 
+/// How bright a recreation dash shows the parts the real car lights all the time: its still print
+/// and its metal (`FaceLight`; Lead · Design, 2026-12-22). One global choice for every dash. Which
+/// dashes have such parts, and the level each choice gives, is `fh6_clusters::common::face_light`.
+///
+/// Live light never changes with it: the gear, the speed, hands and live figures, the shift and
+/// limiter lights and the warning lamps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum FaceLight {
+    /// The real car's own levels, the ones the dash's board passed with (the default, `"Real"`).
+    #[default]
+    Real,
+    /// Halfway between Real and Dark as the eye sees it (`"Dim"`).
+    Dim,
+    /// The house level for light that never moves on an OLED; print stays on (`"Dark"`).
+    Dark,
+}
+
+impl FaceLight {
+    /// Every choice, in the order the OSD steps through them.
+    pub const ALL: [FaceLight; 3] = [FaceLight::Real, FaceLight::Dim, FaceLight::Dark];
+
+    /// The config name, which the OSD shows too (`"Real"`, `"Dim"`, `"Dark"`).
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            FaceLight::Real => "Real",
+            FaceLight::Dim => "Dim",
+            FaceLight::Dark => "Dark",
+        }
+    }
+
+    /// The choice `steps` along [`FaceLight::ALL`], wrapping.
+    #[must_use]
+    pub fn step(self, steps: i32) -> FaceLight {
+        let idx: i64 = match self {
+            FaceLight::Real => 0,
+            FaceLight::Dim => 1,
+            FaceLight::Dark => 2,
+        };
+        let next = (idx + i64::from(steps)).rem_euclid(Self::ALL.len() as i64);
+        Self::ALL[next as usize]
+    }
+}
+
+impl FromStr for FaceLight {
+    type Err = ParseSettingError;
+
+    /// A choice's config name, in any case and with surrounding spaces ignored.
+    ///
+    /// # Errors
+    ///
+    /// [`ParseSettingError`] for any other name.
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let s = s.trim();
+        FaceLight::ALL
+            .into_iter()
+            .find(|m| m.name().eq_ignore_ascii_case(s))
+            .ok_or(ParseSettingError { setting: "face light" })
+    }
+}
+
+impl fmt::Display for FaceLight {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+serde_by_name!(FaceLight, "a face light (Real, Dim or Dark)");
+
 /// Every user setting of the overlay, as stored in `config.json`.
 ///
 /// Load it with [`AppConfig::try_load`], [`AppConfig::load`] or [`AppConfig::from_json_str`].
@@ -935,6 +1004,10 @@ pub struct AppConfig {
     /// The weather for every dash that draws it (`"Weather": "Rain"`; Auto, Clear or Rain). Read
     /// it with [`AppConfig::weather`]; which dashes draw weather is `fh6_clusters::weather`.
     pub weather: WeatherMode,
+    /// How bright the recreation dashes show their still print and metal (`"FaceLight": "Real"`;
+    /// Real, Dim or Dark). Which dashes have it, and each choice's levels, is
+    /// `fh6_clusters::common::face_light`.
+    pub face_light: FaceLight,
     /// The charm pendant per dash, by dash name (`"Charm": {"LiquidGlass": true}`): on or off,
     /// off for a dash with no entry. Only a dash that can take a charm shows it
     /// (`fh6_clusters::common::charm`). Read it with [`AppConfig::charm`].
@@ -1115,6 +1188,7 @@ impl Default for AppConfig {
             game_install_dir: String::new(),
             housing: BTreeMap::new(),
             weather: WeatherMode::Auto,
+            face_light: FaceLight::Real,
             charm: BTreeMap::new(),
             charm_style: BTreeMap::new(),
             charm_swing: CharmSwing::Calm,
@@ -2366,6 +2440,47 @@ mod tests {
         let json = serde_json::to_string(&cfg).expect("serializes");
         assert!(json.contains(r#""Weather":"Clear""#), "{json}");
         assert_eq!(load(&json).weather(), WeatherMode::Clear);
+    }
+
+    #[test]
+    fn face_light_defaults_to_real_reads_any_case_and_a_bad_value_drops_alone() {
+        assert_eq!(AppConfig::default().face_light, FaceLight::Real);
+        assert_eq!(load("{}").face_light, FaceLight::Real, "a file from before it existed");
+        for light in FaceLight::ALL {
+            assert_eq!(light.name().parse(), Ok(light));
+            assert_eq!(light.to_string(), light.name());
+            let text = format!(r#"{{"FaceLight":" {} "}}"#, light.name().to_uppercase());
+            assert_eq!(load(&text).face_light, light);
+            let cfg = AppConfig {
+                face_light: light,
+                ..AppConfig::default()
+            };
+            let json = serde_json::to_string(&cfg).expect("serialises");
+            assert!(json.contains(&format!("\"FaceLight\":\"{}\"", light.name())), "{json}");
+            assert_eq!(load(&json), cfg);
+        }
+        for bad in ["\"Off\"", "2", "null"] {
+            let cfg = load(&format!(r#"{{"FaceLight":{bad},"ShowStats":true}}"#));
+            assert_eq!(cfg.face_light, FaceLight::Real, "{bad} is dropped with a warning");
+            assert!(cfg.show_stats, "the rest of the file still loads");
+            assert!(!cfg.extra.contains_key("FaceLight"), "{:?}", cfg.extra);
+        }
+        assert_eq!(
+            "off".parse::<FaceLight>().map_err(|e| e.setting()),
+            Err("face light"),
+            "print is never off"
+        );
+    }
+
+    #[test]
+    fn face_light_steps_wrap_both_ways() {
+        assert_eq!(FaceLight::Real.step(1), FaceLight::Dim);
+        assert_eq!(FaceLight::Dim.step(1), FaceLight::Dark);
+        assert_eq!(FaceLight::Dark.step(1), FaceLight::Real);
+        assert_eq!(FaceLight::Real.step(-1), FaceLight::Dark);
+        // i32::MAX is 1 more than a multiple of 3, and i32::MIN is 1 more than one too.
+        assert_eq!(FaceLight::Real.step(i32::MAX), FaceLight::Dim);
+        assert_eq!(FaceLight::Real.step(i32::MIN), FaceLight::Dim);
     }
 
     #[test]
