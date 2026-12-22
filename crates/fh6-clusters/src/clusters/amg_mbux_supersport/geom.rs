@@ -11,8 +11,8 @@
 //! | rev scales | rays at 4.3° below, from r 195 to r 560, mirrored | 365 px each |
 //! | walls (fire) | arcs centred on the vanishing point, −26° .. +17.4°, at the rpm's radius | |
 //! | frame | circle r 590, clipped at y −300 | |
-//! | mouths (shift, limiter) | arcs r 183 to 188, −50° .. +17.4°, and r 588 to 593, −27° .. +17.4° | 5 wide |
-//! | limiter cell | from the limiter's radius 24.5 px outwards, 3.5° .. 6.7° below, mirrored | 27 x 34 |
+//! | mouths (shift, limiter) | arcs r 174.5 to 185.5, −50° .. +17.4°, and r 585.5 to 590.5, −27° .. +17.4° | up to 11 and 5 wide |
+//! | limiter cell | from the limiter's radius 24.5 px outwards, 4.0° .. 7.2° below, mirrored | 27 x 34 |
 //! | floor | between the 17.4° rays, mesh → y 145 (sag 8) | 1054 px at the front |
 //! | torque / power arcs | r 640, −24° .. +4°, left / right | |
 //! | speed | centre (0, −246), cap 74 | 3 cells |
@@ -37,11 +37,12 @@ pub struct Geom {
     pub r_frame: f32,
     /// Torque and power arc radius.
     pub r_arc: f32,
-    /// The tunnel's far mouth, the ring round the gear: its light's inner radius.
+    /// The tunnel's far mouth, the ring round the gear: its light ends half of `mouth_w` outside this
+    /// radius and grows inwards from there.
     pub r_ring: f32,
-    /// The tunnel's near mouth, the frame's rim: its light's inner radius.
+    /// The tunnel's near mouth, the frame's rim: the middle of its light.
     pub r_rim: f32,
-    /// How wide the light of both mouths is.
+    /// How wide the rim's light is.
     pub mouth_w: f32,
     /// The top end of the ring's light above the horizontal (degrees).
     pub ring_top_deg: f32,
@@ -320,8 +321,8 @@ impl RevScale {
     /// The red gate's start in rpm.
     #[must_use]
     pub fn red_rpm(&self) -> f32 {
-        // Never above 97% of the limiter: a low limiter (under about 5,700 rpm) would otherwise
-        // put the gate past the rpm the engine can reach.
+        // Never above 97% of the limiter: a limiter just past a full thousand, up to about 6,100 rpm,
+        // would otherwise put the gate past the rpm the engine can reach.
         (RED_SHARE * self.end as f32 * 1000.0).min(0.97 * self.limit)
     }
 }

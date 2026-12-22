@@ -556,8 +556,8 @@ fn beside(n: u8, top_gear: bool) -> [Option<i64>; 2] {
     [(n > 1).then_some(n - 1), (n < 10 && !top_gear).then_some(n + 1)]
 }
 
-/// One row of `count` round dots from `near` to `far` beside `at` on side `sgn`; `size` is a dot and
-/// the gap to the next.
+/// One row of `count` round dots from `near` to `far` beside `at` on side `sgn`: a dot's size and the
+/// gap to the next.
 fn dot_row(at: Vec2, sgn: f32, (near, far): (f32, f32), count: u32, (dot, gap): (f32, f32)) -> Shape<'static> {
     let half = vec2(0.0, 0.5 * dot);
     Shape::Bar(SegmentedBar {
@@ -2339,6 +2339,20 @@ mod tests {
     #[test]
     fn the_fire_rests_at_the_bounces_peak_and_falls_with_the_engine() {
         crate::no_gpu::assert_rev_light_stays_through_a_bounce(THEME, AmgMbuxSupersport::new, |dash| dash.wall.value());
+    }
+
+    #[test]
+    fn the_limiter_look_holds_through_a_bounce_and_ends_with_the_lift() {
+        let style = fh6_core::LimiterStyle::Strobe;
+        crate::no_gpu::drive_bounce(THEME, AmgMbuxSupersport::new, style, |i, dash, _| match i {
+            // Bouncing by 3, 5 and 8%: ring, rim and band stay red.
+            12..=101 => assert!(dash.in_gate && dash.limiter, "bounce frame {i}"),
+            // Off the throttle, the revs down.
+            137 => assert!(!dash.in_gate && !dash.limiter, "frame {i}: lit after the lift"),
+            // Top gear: red on the limiter, never the white of the shift (RL17).
+            138.. => assert_eq!(dash.in_gate, dash.limiter, "top gear, frame {i}"),
+            _ => {}
+        });
     }
 
     #[test]
