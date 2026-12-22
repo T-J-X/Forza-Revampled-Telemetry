@@ -110,6 +110,11 @@ Colours are **linear**. Metals use measured F0 (`mat::metal::{ALUMINIUM, TITANIU
 STEEL, NICKEL, GOLD, COPPER, BLACK_CHROME, GUNMETAL}`), never eyeballed greys. Patterns are
 procedural in object space round the part's own centre — no UVs.
 
+**Every new plate: add `.set("across", true)` to `brushed`, `sunray` and `spun`.** Real grooves
+scatter light across themselves: a turned ring shines in line with the light, a sunray dial at
+right angles to it. Without `across` the shine is a quarter turn off, because the older plates
+were lit for that.
+
 | Builder | Use | Key settings |
 |---|---|---|
 | `machined_alu()` | housings, bead-blasted parts | rough 0.28, isotropic grain bump |

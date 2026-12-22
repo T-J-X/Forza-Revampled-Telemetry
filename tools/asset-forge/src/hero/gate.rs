@@ -3,7 +3,9 @@
 //! `asset-forge gate <png>...` runs it on files that already exist.
 //!
 //! Every light key is read on its own (a glint that moves between the keys hides from a minimum
-//! taken over all of them), in linear light, over the pixels with alpha of a half or more.
+//! taken over all of them), in linear light, over the pixels with alpha of a half or more. The caps
+//! are held against what the OLED shows, the colour times its alpha: a soft edge is dimmer on the
+//! panel than its colour alone.
 //!
 //! The limits and the shares were set on the files Asset check has judged (2026-12-22): they
 //! refuse the BugattiTourbillon chaton, AmgMbuxClassic v2, RattrapanteSector v1.4, RetroCyber v2,
@@ -100,11 +102,11 @@ pub struct Report {
     pub size: (usize, usize),
     /// Pixels with alpha of a half or more.
     pub covered: usize,
-    /// Median luminance of those.
+    /// Median luminance of those, as shown over black.
     pub median: f32,
-    /// Their 95th percentile.
+    /// Their 95th percentile, as shown.
     pub p95: f32,
-    /// The brightest pixel with any alpha.
+    /// The brightest pixel, as shown.
     pub max: f32,
     /// Pixels brighter than the level allows.
     pub over: usize,
@@ -240,21 +242,18 @@ pub fn check(key: &Img, level: Level) -> Report {
             }
         })
         .collect();
+    // What the panel shows of each pixel over black.
+    let shown: Vec<f32> = luma.iter().enumerate().map(|(i, l)| l * alpha(i)).collect();
     let covered: Vec<bool> = (0..w * h).map(|i| alpha(i) >= 0.5).collect();
 
-    let mut lit: Vec<f32> = luma
-        .iter()
-        .zip(&covered)
-        .filter(|(_, c)| **c)
-        .map(|(l, _)| *l)
-        .collect();
-    lit.sort_by(f32::total_cmp);
+    let sorted = |of: &[f32]| {
+        let mut v: Vec<f32> = of.iter().zip(&covered).filter(|(_, c)| **c).map(|(l, _)| *l).collect();
+        v.sort_by(f32::total_cmp);
+        v
+    };
+    let (lit, on_screen) = (sorted(&luma), sorted(&shown));
     let n = lit.len();
     let top = lit.last().copied().unwrap_or(0.0);
-    let max = (0..w * h)
-        .filter(|&i| alpha(i) > 0.0)
-        .map(|i| luma[i])
-        .fold(0.0, f32::max);
     let share = |count: usize| count as f32 / n.max(1) as f32;
     let cap = level.max().unwrap_or(f32::INFINITY);
     let clipped = (0..w * h)
@@ -265,10 +264,10 @@ pub fn check(key: &Img, level: Level) -> Report {
         level,
         size: (w, h),
         covered: n,
-        median: quantile(&lit, 0.5),
-        p95: quantile(&lit, 0.95),
-        max,
-        over: (0..w * h).filter(|&i| alpha(i) > 0.0 && luma[i] > cap).count(),
+        median: quantile(&on_screen, 0.5),
+        p95: quantile(&on_screen, 0.95),
+        max: shown.iter().copied().fold(0.0, f32::max),
+        over: shown.iter().filter(|l| **l > cap).count(),
         pile: share(n - lit.partition_point(|l| *l < PILE_BAND * top)),
         flat: share(even_lit(&luma, &covered, w, h)),
         clipped: share(clipped),
@@ -538,13 +537,30 @@ mod tests {
     }
 
     #[test]
+    fn a_soft_edge_is_judged_by_what_the_panel_shows() {
+        // The SimPitWall pixel of 2026-12-22: 0.362 in its own colour, 0.341 through its alpha.
+        let edge = |alpha: f32| {
+            let mut plate = bar(0.30, 2.0);
+            let v = img::srgb_encode(0.362);
+            for (ch, px) in [v, v, v, alpha].into_iter().enumerate() {
+                plate.set(200, 5, ch, px);
+            }
+            check(&plate, Level::Normal)
+        };
+        let soft = edge(240.0 / 255.0);
+        assert_eq!((soft.over, soft.faults()), (0, Vec::new()));
+        assert!((soft.max - 0.341).abs() < 0.002, "{soft}");
+        assert_eq!(edge(1.0).over, 1);
+    }
+
+    #[test]
     fn only_the_covered_part_is_measured() {
-        // Bright, nearly transparent fringe: it counts for the peak, not for the median.
+        // A white fringe of 40 %: too thin for the median, yet the panel shows it at 0.40.
         let im = Img::from_fn(60, 60, 4, |x, _| {
             if x < 30 {
                 [0.2, 0.2, 0.2, 1.0]
             } else {
-                [1.0, 1.0, 1.0, 0.1]
+                [1.0, 1.0, 1.0, 0.4]
             }
         });
         let r = check(&im, Level::Normal);

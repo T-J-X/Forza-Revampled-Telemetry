@@ -26,11 +26,14 @@
 //! `--stills` leaves out both sequences and the page, for trying a look: in 27 sets the motion
 //! frames took 88% of the time. The flash audit, the gate and the panel need the full set.
 //!
-//! `--revs-motion` with `--cluster NAME` writes only the car-aware revs sequence
+//! `--revs-motion` with `--cluster NAME` writes only the car-aware revs sequences
 //! (`fh6_clusters::review::revs_sequence_frame`: a car with a learned limiter, shift point and
 //! top gear) to `<out>/<Name>/revs_motion/`: every frame for a packet whose `EngineMaxRpm` is the
-//! car's real limiter, the middle of each hold for one that says 8% more, and `key.csv` with
-//! each frame's rev signals.
+//! car's real limiter, the middle of each hold for one that says 8% more, every frame of an
+//! engine that bounces off its limiter by 3, 5 and 8% and then falls in the same gear
+//! (`revs_bounce_frame`), and `key.csv` with each frame's rev signals; the hood view's folders
+//! start with `hood_`. With `--limiter-style breath` or `steady` the folder is
+//! `revs_motion_breath/` or `revs_motion_steady/`.
 //!
 //! `--max-rpm RPM` sets the review car's `EngineMaxRpm` (default 8,700, the golden review car)
 //! for a low- or high-rpm car: every state's rpm scale with it, and the output goes to
@@ -66,17 +69,15 @@ mod fit;
 mod fonts;
 mod gallery;
 mod osd;
-mod states;
 
-use fh6_clusters::review::trip_so_far;
+use fh6_clusters::review::{DriveContext, Driver, STATES};
 use fh6_clusters::{catalog, registry};
 use fh6_core::{AppConfig, CarDatabase, FaceLight, LimiterStyle, LogoZone};
 use fh6_gpu::GpuContext;
 use fh6_kit::logo::{BrandId, LogoIndex};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
-use fh6_kit::{FrameInput, Kit, Layout, Logo, Palette, SignalSmoother, Tokens, View};
+use fh6_kit::{Kit, Layout, Logo, Palette, Tokens, View};
 use gallery::{Badges, Render};
-use states::STATES;
 use std::error::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -114,6 +115,8 @@ struct Args {
     /// What every logo zone shows (`--logo-zone`; the config's `LogoZone`).
     logo_zone: LogoZone,
     fonts: bool,
+    /// The plate study's cars (`--plate-study FILE`, with `--fit`).
+    plate_study: Option<PathBuf>,
     /// The review car's `EngineMaxRpm` (`--max-rpm`; default 8,700, the golden review car).
     max_rpm: f32,
     /// The driver's limiter style (`--limiter-style`; default Strobe, the golden one).
@@ -160,6 +163,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
         no_assets: false,
         logo_zone: LogoZone::Brand,
         fonts: false,
+        plate_study: None,
         max_rpm: REVIEW_MAX_RPM,
         limiter_style: LimiterStyle::Strobe,
         face_light: FaceLight::Real,
@@ -168,6 +172,9 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
     while let Some(a) = it.next() {
         match a.as_str() {
             "--fit" => args.fit = true,
+            "--plate-study" => {
+                args.plate_study = Some(PathBuf::from(it.next().ok_or("--plate-study needs a file")?));
+            }
             "--fonts" => args.fonts = true,
             "--no-assets" => args.no_assets = true,
             "--frames" => args.frames = it.next().ok_or("--frames needs a value")?.parse()?,
@@ -208,7 +215,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
             }
             "-h" | "--help" => {
                 println!(
-                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME [--stills]] [--frames N] [--out DIR] [--backdrop PNG] [--car ORDINAL] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--face-light real|dim|dark] [--logo-zone Brand|Name|Both] [--no-assets]"
+                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME [--stills]] [--frames N] [--out DIR] [--backdrop PNG] [--plate-study FILE] [--car ORDINAL] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--face-light real|dim|dark] [--logo-zone Brand|Name|Both] [--no-assets]"
                 );
                 std::process::exit(0);
             }
@@ -315,6 +322,8 @@ fn run() -> Result<()> {
     }
     // What the dashes and the OSD are built with: the asset folder, or nothing (`--no-assets`).
     let assets = (!args.no_assets).then_some(asset_dir.as_path());
+    // The dash blocker's carbon plate, for the scrim cards and any view that draws it.
+    fh6_kit::scrim::load_plates(&mut kit.setup(&ctx.device, &ctx.queue, assets));
     if args.no_assets {
         println!("assets: none (--no-assets): no pack fonts, no images, no logos");
     } else if asset_dir.join("fonts").is_dir() {
@@ -351,13 +360,10 @@ fn run() -> Result<()> {
     }
     if args.revs_motion {
         let name = args.cluster.as_deref().ok_or("--revs-motion needs --cluster NAME")?;
-        if args.other_limiter_style() {
-            return Err("--revs-motion renders the Strobe limiter only; leave out --limiter-style".into());
-        }
         if args.other_face_light() {
             return Err("--revs-motion renders the Real face light only; leave out --face-light".into());
         }
-        return cluster::run_revs(&ctx, &mut kit, &tokens, assets, &out, name, &logo);
+        return cluster::run_revs(&ctx, &mut kit, &tokens, assets, &out, name, &logo, args.limiter_style);
     }
     if let Some(name) = args.cluster.as_deref() {
         return cluster::run(
@@ -377,8 +383,23 @@ fn run() -> Result<()> {
             args.face_light,
         );
     }
+    if let (true, Some(file)) = (args.fit, &args.plate_study) {
+        for f in fit::plate_study(&ctx, &mut kit, &tokens, assets, file, &out)? {
+            println!("{f}");
+        }
+        println!("Plate study written to {}", out.join("plate-study").display());
+        return Ok(());
+    }
     if args.fit {
         fit::run(&ctx, &mut kit, &tokens, &root, assets, &out, args.frames, &logo)?;
+        fit::scrims(&ctx, &mut kit, &tokens, assets, &out)?;
+        if let Some(p) = &args.backdrop {
+            let (width, height, pixels) = fh6_kit::images::decode_png(&fs::read(p)?)?;
+            let bg = RgbaImage { width, height, pixels };
+            for f in fit::plates_over(&ctx, &mut kit, &tokens, assets, &bg, &out)? {
+                println!("{f}");
+            }
+        }
         println!("Fit review written to {}", out.join("fit").display());
         return Ok(());
     }
@@ -438,28 +459,16 @@ fn run() -> Result<()> {
                 (entry.make)(&mut setup)
             };
             kit.set_palette(palette);
-            let mut smoother = SignalSmoother::new();
-            let data = state.telemetry_for(args.max_rpm);
-            let mut t = 0.0;
-            for _ in 0..=args.frames {
-                let mut signals = smoother.update(&data, &cfg, &tokens, DT);
-                signals.trip = trip_so_far(&data);
-                cluster.update(&FrameInput {
-                    telemetry: &data,
-                    signals: &signals,
-                    dt: DT,
-                    t,
-                    config: &cfg,
-                    palette: &palette,
-                    tokens: &tokens,
-                    fonts,
-                    logo: &logo,
-                    view: View::Cockpit,
-                    limiter_style: cfg.limiter_style,
-                    reduced_flash: cfg.limiter_style.reduced_flash(),
-                });
-                t += DT;
-            }
+            let drive = DriveContext {
+                config: &cfg,
+                palette: &palette,
+                tokens: &tokens,
+                fonts,
+                logo: &logo,
+                view: View::Cockpit,
+                limiter_style: cfg.limiter_style,
+            };
+            Driver::new().settle_for(cluster.as_mut(), state, &drive, args.frames, DT, args.max_rpm);
             // Repeat the frame until every glyph it uses is in the atlas (16 are added per frame).
             let mut img = RgbaImage {
                 width: 0,

@@ -211,6 +211,11 @@ pub trait RevsBackend: Send {
     fn car_revs(&self) -> Option<CarRevs> {
         None
     }
+
+    /// The current car's idle and the redline the dash uses now (rpm), for the live dyno.
+    fn engine(&self) -> Option<(f32, f32)> {
+        self.view().car().map(|c| (c.idle_rpm, c.redline_rpm))
+    }
 }
 
 /// What the host knows of the current car, once a frame ([`RevsBackend::sync`]).
@@ -526,6 +531,16 @@ impl<S: RevsStore> RevsBackend for LiveRevs<S> {
 
     fn car_revs(&self) -> Option<CarRevs> {
         (self.enabled && self.ordinal > 0).then(|| self.revs())
+    }
+
+    fn engine(&self) -> Option<(f32, f32)> {
+        // With the profiles off the rows are hidden, and the dash still uses the learned cut.
+        let mut revs = self.revs();
+        if !self.enabled {
+            revs.overrides = RevOverrides::default();
+        }
+        let redline = revs.known_limiter().unwrap_or(self.engine_max_rpm);
+        self.has_car().then_some((self.engine_idle_rpm, redline))
     }
 }
 
@@ -879,6 +894,37 @@ mod tests {
         live.sync(&off);
         assert_eq!(live.view(), RevsView::Hidden);
         assert!(live.car_revs().is_none());
+    }
+
+    #[test]
+    fn with_the_profiles_off_the_dyno_runs_on_the_redline_the_dash_uses() {
+        // The rows are hidden then and the profile does not count, but the learned cut does.
+        let learned = LearnedRevs {
+            cut_rpm: 8900.0,
+            ..learned_gt3()
+        };
+        let profile = CarProfile {
+            car_ordinal: GT3,
+            limiter_rpm: Some(8000.0),
+            ..CarProfile::default()
+        };
+        let mut host = crate::OsdHost::new(&fh6_kit::Tokens::default(), Box::new(crate::ConfigOnlyFit));
+        host.set_revs(Box::new(LiveRevs::new(Recorder::default())));
+        for (profiles_enabled, redline) in [(true, 8000.0), (false, 8900.0)] {
+            let now = RevsNow {
+                profiles_enabled,
+                ..now(&learned, Some(&profile), None)
+            };
+            host.sync_revs(&now);
+            assert_eq!(host.revs() == RevsView::Hidden, !profiles_enabled);
+            let dash = CarRevs::resolve(now.profile.filter(|_| profiles_enabled), &learned, GT3);
+            assert_eq!(dash.known_limiter(), Some(redline), "what the dash uses");
+            assert_eq!(
+                host.dyno_engine(),
+                Some((950.0, redline)),
+                "profiles {profiles_enabled}"
+            );
+        }
     }
 
     #[test]
