@@ -14,7 +14,7 @@ Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), 
 | Views | hood only: anchor (1920, 1760), envelope 1760 x 400 |
 | Design hat | 3B |
 | Penpot page | `07 · Gt7HoodPro`, `6fe75c5e-bb22-8084-8008-fd908bb325c8` |
-| Branch and PR | none open. Merged by PR 10, PR 38 (rev strip) and PR 141 (car-aware revs) |
+| Branch and PR | none of its own open. Merged by PR 10, PR 38 (rev strip) and PR 141 (car-aware revs). The coordinator's PR 240, `claude/limiter-look-gt7` (2026-12-22), brings the limiter look below |
 
 ## Who you are
 
@@ -46,7 +46,7 @@ You send it back when:
 - **The rev bar is dark until the alert.** It starts at 0.86 of the car's shift point, one constant for all three GT7 dashes (item 2 of [TASK.md](TASK.md)). DESIGN_BAR section 4 makes the dark strip the benchmark; its 93% holds for the other dashes.
 - **The bar lights in the fixed `warning` red,** never in a car's or brand's shift colour.
 - **The tile names the next gear up at the shift point.** GT7's own tile also suggests downshifts; ours does not.
-- **The limiter is the strip's last lenses, white-hot.** They stay dark until then, also at the shift point; bar and halo stay steady. The 42 px box holds even if GT7's whole bar blinks; RESEARCH.md logs that as a departure (Lead · Design, 2026-12-22).
+- **The limiter is the strip's last four lenses, white-hot.** They stay dark until then, also at the shift point; the rest of the bar turns GT7's own pale pink (#C84F70) at 60% of the shift's light and stays steady, halo and all. The 42 px box holds even if GT7's whole bar blinks; RESEARCH.md logs that as a departure (Lead · Design, 2026-12-22).
 - **The hand-over keeps the slide TJX approved,** but the tile's digit is gone before it comes within a digit's width of the gear (Lead · Design, 2026-12-22).
 - **What the game cannot drive is replaced:** boost, -1 to 2 x100 kPa, stands in the fuel gauge's place, with the trip in the box under it. No tyre heat, wear, fuel or assists.
 - **Two lamps only:** the slide lamp (on at 8 degrees of slip above 8 m/s, off under 5) and the limiter lamp.
@@ -75,10 +75,10 @@ GT7's own strip, with the red tile beside the gear. Nothing is added beside them
 |---|---|
 | Rest | every lens smoked and dark, up to 0.86 of the shift point (built: 0.93) |
 | Build-up | the bar fills red from the left, from 0.86 of the shift point up to it |
-| Shift | the bar red and steady, its last lenses still dark (built: all 95 lit); the tile pops up with the next gear |
-| Limiter | the last lenses turn white-hot inside the 42 px box: a 10 Hz strobe, a 2 Hz breath or held, as the driver chose; the limiter lamp lights. Built: the whole 760 px bar strobes. Item 2 of [TASK.md](TASK.md) brings the ruled picture in |
+| Shift | the bar red and steady, its last four lenses still dark; the tile pops up with the next gear |
+| Limiter | the bar turns GT7's red-pink and holds; its last four lenses turn white-hot inside the 42 px box: a 10 Hz strobe, a 2 Hz breath or held, as the driver chose; the limiter lamp lights and stays lit through a bounce (built 2026-12-22, PR 240) |
 
-In the top gear the shift look stays off.
+In the top gear the shift look stays off: the pink bar and the white lenses show the limiter, without the tile.
 
 ## What must be recognisable
 
