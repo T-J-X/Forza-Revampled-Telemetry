@@ -238,10 +238,11 @@ COOL = (.86, .93, 1.0)
 # A broad, weak key models the whole body from the dark side to the light one. It stays under a
 # tenth of white after the tone curve: brighter, the roof would come out as one even grey card. Two
 # long, thin strips over the car's flanks draw the crests as crisp lines, which run over the body in
-# a corner. Each light: its place, and its share of the swing.
+# a corner; they hang under the key, never level with it, or each would cut into the other. Each
+# light: its place, and its share of the swing.
 MOVING = [(soft_box('key', (.70, .10, 3.0), (3.20, 8.2), .34, (math.pi, 0, 0)), .70, .60),
-          (soft_box('strip_right', (1.30, .10, 3.0), (.28, 8.2), 9.5, (math.pi, 0, 0)), 1.30, 1.0),
-          (soft_box('strip_left', (-1.30, .10, 3.0), (.28, 8.2), 6.0, (math.pi, 0, 0), COOL), -1.30, 1.0)]
+          (soft_box('strip_right', (1.30, .10, 2.9), (.28, 8.2), 9.5, (math.pi, 0, 0)), 1.30, 1.0),
+          (soft_box('strip_left', (-1.30, .10, 2.9), (.28, 8.2), 6.0, (math.pi, 0, 0), COOL), -1.30, 1.0)]
 studio = [ob for ob, _, _ in MOVING] + [
           soft_box('left', (-3.3, 0, 2.1), (1.2, 9.0), 1.5, (0, math.radians(-122), 0), COOL),
           soft_box('right', (3.3, 0, 2.1), (1.2, 9.0), 3.0, (0, math.radians(122), 0), COOL),
