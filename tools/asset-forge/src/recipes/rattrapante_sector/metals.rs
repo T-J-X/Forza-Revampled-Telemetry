@@ -183,10 +183,11 @@ pub fn lume_off() -> Mat {
         .set("spec", 0.4)
         .named("lume_off")
 }
-/// The ruby, pink as a watch's synthetic one is (reference 12).
+/// The ruby, pink as a watch's synthetic one is: on references 03 and 12 its green is 0.22 of its red
+/// and its blue 0.38 to 0.57.
 pub fn ruby() -> Mat {
-    mat::jewel([0.46, 0.006, 0.060], 0.8, 8.4)
-        .set("emit", serde_json::json!([1.0, 0.02, 0.10]))
+    mat::jewel([0.50, 0.035, 0.22], 0.8, 8.4)
+        .set("emit", serde_json::json!([1.0, 0.10, 0.42]))
         .named("ruby")
 }
 /// The sapphire: black, so a render of it holds only what it reflects.

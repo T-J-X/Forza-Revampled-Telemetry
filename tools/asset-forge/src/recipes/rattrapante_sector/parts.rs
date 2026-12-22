@@ -691,8 +691,9 @@ pub fn wheel_pins() -> Vec<Part> {
     ]
 }
 
-/// The ruby the wheel's staff turns in: a rose-gold chaton held by three blued screws, round its
-/// own centre and `z` px up.
+/// The ruby the wheel's staff turns in: a flat ring with an oil sink, the staff's polished end in its
+/// hole, in a rose-gold chaton held by three blued screws (references 03 and 12). Round its own centre
+/// and `z` px up.
 fn ruby(z: f32) -> Vec<Part> {
     let mut cup = vec![
         (14.6, 0.0, 1, true),
@@ -705,6 +706,23 @@ fn ruby(z: f32) -> Vec<Part> {
         (11.4 - 3.4 * s, 3.2 - 2.4 * (1.0 - c), 1, i == 6)
     }));
     cup.push((7.6, 0.5, 1, false));
+    let ring = [
+        (8.4, 0.0, 1, true),
+        (8.4, 3.0, 0, true),
+        (7.7, 3.6, 0, true),
+        (6.3, 3.6, 0, true),
+        (5.2, 2.7, 0, false),
+        (3.9, 2.0, 0, false),
+        (2.5, 1.7, 0, true),
+        (2.5, 0.2, 1, true),
+    ];
+    let staff = [
+        (2.0, 0.0, 0, true),
+        (2.0, 2.0, 0, true),
+        (1.5, 2.6, 0, false),
+        (0.8, 2.9, 0, false),
+        (0.0, 3.0, 0, false),
+    ];
     let mut out = vec![
         Part::lathe(
             "chaton",
@@ -713,7 +731,8 @@ fn ruby(z: f32) -> Vec<Part> {
             section(&cup),
             vec![m::rose(), m::rose_edge()],
         ),
-        Part::dome("ruby", ORIGIN, z + 3.0, 8.4, 3.6, 0.5, [m::ruby(), m::recess()]),
+        Part::lathe("ruby", ORIGIN, z + 3.0, section(&ring), vec![m::ruby(), m::recess()]),
+        Part::lathe("staff", ORIGIN, z + 3.0, section(&staff), vec![m::steel_edge()]),
     ];
     for k in 0..3 {
         let head = Screw {
