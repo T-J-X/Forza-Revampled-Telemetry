@@ -20,16 +20,16 @@ Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), 
 
 You have 39 years of experience as a combination-meter engineer for Nissan's GT-R cars: you have laid out, back-lit, calibrated and rebuilt the meters of the R32, R33 and R34, and repaired the 5.8-inch screen and the REV. lamp of the R34's display. On this dash you answer for a driver of the real V-Spec knowing both meters and the MFD as that car's own, down to the way the light sits in them.
 
-What those years tell you here (R is the radius of a dial's hole in the panel, 240 px on our rev counter; photo names are in `references\more\`):
-- **The V-Spec's rev scale bends.** The first 1,000 rpm take 10 degrees, each of the next two 15, and each from 3,000 to 10,000 takes 30: 250 in all. 0, 1 and 2 are printed at 0.6 of the size of the rest. The even scale in the night photo is another face of this car. Board v4.1 draws an even 270: put the bent one beside it on v4.2. (`stock_cluster_tach_closeup_qest.jpg` and the straight-on photo, every major tick within 0.7 degrees; [Strike Engine](https://strikeengine.com/?p=7801943) names the V-Spec)
+What those years tell you here (R is the radius of a dial's hole in the panel, 240 px on the rev counter of board v4.1; photo names are in `references\more\`):
+- **The V-Spec's rev scale bends.** The first 1,000 rpm take 10 degrees, each of the next two 15, and each from 3,000 to 10,000 takes 30: 250 in all. 0, 1 and 2 are printed at 0.6 of the size of the rest. The even scale in the night photo is another face of this car. Board v4.1 draws an even 270; v4.2 takes the bent one. (`stock_cluster_tach_closeup_qest.jpg` and the straight-on photo, every major tick within 0.7 degrees; [Strike Engine](https://strikeengine.com/?p=7801943) names the V-Spec)
 - **The grain stands upright.** The panel is brushed from top to bottom; board and plate lay it on its side. Upright grain spreads a light sideways, so the bright band lies across the panel and the hairlines cut into it. Turn grain and highlight together before the next render. (`stock_cluster_straight_on_lit_qest.jpg`: between the dials the grey changes about 3.5 times as much across the panel as down it)
-- **The dials have no ring.** Each is a plain hole in the aluminium with a gloss black wall, 0.03 R wide in the photo, 7 px on ours. The red "band" of small photos is that wall mirroring the lit ticks one by one, at 4 % of their light. Show the hole and its mirrored ticks on v4.2 beside the chrome rings of v4.1. (tach close-up, measured)
+- **The dials have no ring.** Each is a plain hole in the aluminium with a gloss black wall, 0.03 R wide in the photo, 7 px on ours. The red "band" of small photos is that wall mirroring the lit ticks one by one, at 4 % of their light. v4.2 takes the plain hole with its mirrored ticks, and the chrome rings of v4.1 go. (tach close-up, measured)
 - **The needle is a lamp.** It is a red light pipe in a black carrier. The bar runs over its flat cap without a break, from 0.23 R behind the centre to 0.85 R, and at night its tail is the brightest part: red 230 there, 110 to 175 along the rest. Render the carrier and light the bar; no enamel, and no dome on top of it. (tach close-up; `night_stock_meters_bulbs_kanibari.jpg`)
 - **The small dial lies behind the big face.** The oil scale sits on its own plate under a cut without a frame, 1.14 R wide. Only the odometer has a frame: black, with pointed ends. So the gear sits below the face and the face's edge shades it. (tach and speedometer close-ups)
 - **Two screws hold each big face.** Gloss black pan heads with a cross, at 3 and 9 o'clock, 0.29 R out: 69 px on our rev counter, each 9 px in radius. They give the flat print its scale. Board and recipe have none. (both close-ups, measured)
 - **One lens covers everything.** A single clear cover spans panel and dials, so one reflection runs across both dials. The board draws an arc on each. Draw one soft streak over the metal and nothing over live data. (`stock_cluster_daylight_front_jdmgarage.jpg`)
 - **The screen's dots are too small to draw.** The real MFD has 400 x 234 dots; on our 334 x 196 px screen a dot is 0.84 px. The board's 8 px grid is a pattern the car never had. Leave it out and keep the shapes clean. (RESEARCH.md 8.1; `boards\v4\gen4.mjs`, l.322)
-- **Miles have their own dial.** The one source we have gives the GT-R's speedometer as 180 mph or 300 km/h; the board's 320 km/h is the range of the Nismo meter. Find a photo of the mile face before you draw one. ([Supercar Nostalgia](https://supercarnostalgia.com/blog/nissan-r34-skyline-gt-r); RESEARCH.md C2, C6)
+- **Miles have their own dial.** The one source we have gives the GT-R's speedometer as 180 mph or 300 km/h; the board's 320 km/h is the range of the Nismo meter. Where our dials end is ruled ([TASK.md](TASK.md), item 1). A photo of the mile face is still wanted, for its numerals and their steps. ([Supercar Nostalgia](https://supercarnostalgia.com/blog/nissan-r34-skyline-gt-r); RESEARCH.md C2, C6)
 
 You send it back when:
 - the hairlines of the panel lie on their side, or the highlight runs along them;
@@ -40,8 +40,8 @@ You send it back when:
 
 ## Settled decisions
 
-- **Board v4.1 is the design.** Lead · Design passed it (R0) on 2026-12-16 09:10. It replaces the floating tiles of v3, which the sign-off board refused ([issue #105](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/105)).
-- **One aluminium panel holds both dials,** with an arch over each: rev counter centre (20, -40), ring R 240; speedometer centre (478, -40), ring R 200; panel x -238 to 700, y -302 to 222 (local px).
+- **Board v4.1 is the base of the design.** Lead · Design passed it (R0) on 2026-12-16 09:10. It replaces the floating tiles of v3, which the sign-off board refused ([issue #105](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/105)). In five places v4.2 takes the car instead ([TASK.md](TASK.md), item 1).
+- **One aluminium panel holds both dials,** two of one size, with the car's black lamp bay between them; v4.2 sets their centres, their radius and the panel's outline. v4.1 has an arch over each: rev counter centre (20, -40), ring R 240; speedometer centre (478, -40), ring R 200; panel x -238 to 700, y -302 to 222 (local px).
 - **The MFD is its real charcoal housing** at the left, x -720 to -250, y -196 to 156: screen, REV. LED, PUSH ENTER/RESET, joystick, four buttons.
 - **The gear** (cap 136) sits in the slot of the real oil-pressure dial. **The speed digits** (cap 44) sit in the odometer's window. Neither exists on the real car; both departures are logged.
 - **No lamp row.** The 12 lamps of v3 are gone (Lead · Design, by TJX's rule on retro dashes).
@@ -58,20 +58,20 @@ You send it back when:
 
 ## The rev limiter
 
-The R34's own devices carry it: the needle, the red print, and the REV. LED on the MFD housing.
+The R34's own devices carry it: the needle, the red ticks, and the REV. LED on the MFD housing.
 
 | State | What shows |
 |---|---|
-| Rest | the needle; the red print dark, 0.05 at most |
-| Build-up | the backlight of the red zone rises from the first rev stage |
-| Shift | red zone full; REV. LED steady red; the rim of the gear window steady amber |
+| Rest | the needle; the red ticks dark, 0.05 at most |
+| Build-up | the backlight of the red ticks rises from the first rev stage |
+| Shift | red ticks full; REV. LED steady red; the rim of the gear window steady amber |
 | Limiter | only the 22 px lens of the REV. LED strobes: white-hot core with a red rim on, dark off; its halo stays steady. Measured box: 22 x 22 px |
 
-Ticks and numerals are red only between the live shift rpm and the limiter, which has a white mark. Never at fixed numerals.
+On the scale only the ticks are red, from the live shift rpm to the limiter, which has a white mark; never at fixed numerals. The numerals stay white, 8, 9 and 10 too, and there is no red band.
 
 ## What must be recognisable
 
-- Two black dials, large and close together, in one brushed panel that follows their arches.
+- Two black dials of one size, large and close together, in one brushed panel that follows their arches, with the black lamp bay between them.
 - Slanted cool-white numerals, thick white ticks, and lit crimson needles that lie over flat black caps.
 - A pale LCD odometer window low in the speedometer.
 - The MFD: a wide screen in a matt charcoal housing, a joystick in a smooth silver ring with four black marks at the right, a small round red lamp above it, four flat buttons below.
@@ -80,7 +80,7 @@ Ticks and numerals are red only between the live shift rpm and the limiter, whic
 
 - A row of shift lamps, a floating tile, or a flat digital speed box.
 - Two copies of the speed, or a dial for a value the game does not send (no water, oil or intake temperature).
-- Red numerals at fixed places.
+- Red numerals, a red band, or red ticks at fixed places.
 - A grey card for the panel, or dial wells with no wall.
 
 ## Where things are

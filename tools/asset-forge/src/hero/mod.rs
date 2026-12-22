@@ -214,7 +214,7 @@ impl Scene {
         let params = self.to_json(out);
         let text = serde_json::to_string(&params).unwrap_or_default();
         let fp = crate::ledger::fingerprint(&[
-            bpy::HERO.as_bytes(),
+            bpy::script_for(&text).as_bytes(),
             crate::recipes::PRELUDE.as_bytes(),
             text.as_bytes(),
         ]);

@@ -6,33 +6,27 @@ The dash's chat keeps this page current. "Done" is `yes` or `no`, and only with 
 
 - Stage: plates
 - Board r5.1 (cockpit and hood) and the compact layout have the R0 pass: Lead · Design, 2026-12-22, 07:48 UTC, four yes. Two notes came with it, and both are in the code: a shift number fades out over its last 40 px (`geom.rs`), and the limiter look follows the kit's hold, `sig.limiter_held` (`f536d8fd`).
-- That review looked at still pictures. The 45 degree stripes fail the flash rule as soon as the chart moves ([AGENTS.md](AGENTS.md), "Who you are"). In the compact layout the brake stripes pass 4.4 times a second (computed: 20 units apart at 45 degrees, 125 units a second). Lead · Design has not been told yet.
+- That review looked at still pictures, and the 45 degree stripes fail the flash rule as soon as the chart moves ([AGENTS.md](AGENTS.md), "Who you are"). Board r5.2 changes only what moves on the chart. It has the R0 pass in all three layouts: Lead · Design, 2026-12-22, 11:17 UTC, five times yes.
 - The plate recipe has all three scenes, the compact one since 08:46 UTC (`f55799f1`). r5.1 changed type only, so the plates wait for the 3070, not for a board; `asset-forge` comes from the branch's GitHub run. A ComfyUI look test of the metal (4 prompts, 2 seeds) stood 24th in the local lane at 09:29.
 - On `main`: the scaffold, its eight goldens, the prebuild kit and an empty recipe.
 - Pushed as draft PR 186: the recipe, `trace.rs`, `revs.rs` and `geom.rs`, with their tests (head `60f3d9d8`, 09:19 UTC). GitHub's check of that head is red in one shared test only, which names other dashes and is corrected in `1015367c` on `claude/limiter-style` (orch-github, 09:58).
 - Shared code: `keeps_over_view_change` (PR 179) and the driven run-up (PR 182) go in one check and one push, right after the stack of PR 176, PR 177 and PR 180 (Coordinator, 08:36 UTC). The one test that failed in that check was the Coordinator's own and is corrected in `1015367c`: merge it and push. The goldens wait for the Coordinator's ring (09:12).
-- Needs: the 3070 for the plates, Penpot and a review for r5.2, then WSL goldens, then a panel seat. GitHub runs the tests; `bench-render` and the live bench need a build slot here.
+- Needs: the 3070 and a review for the plates, then WSL goldens, then a panel seat. GitHub runs the tests; `bench-render` and the live bench need a build slot here.
 - These pages were rewritten on 2026-12-21 from `ad1b3951` (`claude/orch-motorsport-dc3a69`) and corrected on 2026-12-22. The old ones are in `D:\FH6\dashes\sim_input_trace\archive\pages_2026-12-21\`.
 
 ## Next action
 
-In the r5.1 and compact generators, turn the stripes along the travel, move the chart 125 / 60 px a frame for 60 frames, run the flash audit on those frames in both views, and send Lead · Design the sheet in one row with one question: may a left turn go up? It needs no lane, and the code then starts from marks that pass.
+Start item 5 with the chart as r5.2 shows it, the traces first, then the numbers and the print. They are light on black glass and touch no plate, so Lead · Design lets this code start before stage 4 (2026-12-22, 11:17 UTC, on the four terms in section 2 of `D:\FH6\orchestrators\BRIEFING.md`). The rail, the frame and the lenses wait for their plates. It needs no lane: GitHub runs the tests at every push. Proof: a green run on the pushed head, with one test for the stripes and one for the left turn.
 
 ## Left, in order
 
-Items 1 to 4 can run side by side. Item 5 needs 1 and 4; item 6 needs 3 and 5.
+Item 1 is done. Items 2 to 4 can run side by side, and the chart, the numbers and the print of item 5 with them. The rest of item 5 needs 4; item 6 needs 3 and 5.
 
 ### 1. One small board round for what moves
 Lane: a review, Penpot
-Board r5.2 changes nothing Lead · Design has passed but the marks in the trace window, in both views and the compact layout:
-- stripes along the travel in the limiter lane and in the trail braking; second lines and shift marks 2 px wide at a lower level;
-- the two states no board shows: both pedals on, with the bracket turned over, and an upshift with the throttle held flat;
-- no line on the floor for a pedal that is up, the live dots 6 px inside the glass, the 4 px dot pattern out;
-- which way a left turn goes, and the mark that says so.
-
-The flash audit runs on 60 frames of moving chart in each view, not on a held one.
+Board r5.2 changes nothing Lead · Design had passed but what moves on the chart, in both views and the compact layout. Its eight changes, and the flicker counted on 78 moving frames, are in `D:\FH6\orchestrators\reviewers\requests\20261222-1048_SimInputTrace_board_r5.2.md`. The five answers are in `D:\FH6\dashes\sim_input_trace\boards\r5.1_review_orch-reviewers\FINDINGS.md`.
 Done when: Lead · Design has passed r5.2 in all three layouts, the audit finds nothing but the last lens, and the P2 post is up.
-- Done: no
+- Done: yes. R0 pass at 11:17 UTC, P2 post at 10:41 UTC. Besides the last lens the audit finds only lines and letters that pass a pixel, on 8.5% of a 10 degree field at most (the limit is 25%).
 
 ### 2. A green check of what is pushed
 Lane: none
@@ -57,7 +51,7 @@ Done when: Asset check passes the macro, the plates and the sprites, an unlit ca
 
 ### 5. Draw it in code
 Lane: a build slot, the 3070
-The trace first, measured before anything else is drawn: three whole polylines were worked out at about 4.3 ms, so they go out in pieces of 8. Then the rest of r5.2 over the plates, in the cockpit, on the hood and compact, with the telemetry matrix row in the same commit.
+The trace first, measured before anything else is drawn: three whole polylines were worked out at about 4.3 ms, so they go out in pieces of 8. The stripes of the limiter lane and of the trail braking run along the travel, as on r5.2 (Lead · Design, 2026-12-22, no. 98). A left turn goes up, as on r5.2 (Lead · Design, 2026-12-22, no. 99). Then the rest of r5.2 over the plates, in the cockpit, on the hood and compact, with the telemetry matrix row in the same commit.
 Done when: `bench-render` shows the traces inside the GPU budget at 4K, `dash_gates` passes, and the first render lies beside r5.2 at 1:1, posted as P6.
 - Done: no
 
@@ -84,6 +78,4 @@ Done when: every closing line has its answer, each confirmed finding of the pane
 
 | Question | Who answers | Since |
 |---|---|---|
-| May the limiter lane and the trail braking be striped along the travel? At 45 degrees one pixel flashes up to 13 and 7 times a second. | Lead · Design, with r5.2 | 2026-12-22 |
-| A left turn up, as irdashies draws it, or right up, as r5.1 and `geom.rs` have it? | Lead · Design, with r5.2 | 2026-12-22 |
 | Do clutch, handbrake, slip and rumble read right in the game, is `steer` positive to the right, and does `accel` dip on a shift? Their marks stay out until then. | a check against the real game | 2026-11-28 |

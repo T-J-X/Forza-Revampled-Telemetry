@@ -15,7 +15,7 @@
 
 ## Next action
 
-Draw `02_mid_cruise` of board v7 in Penpot, traced over the W214 photo at our scale and from the measured sizes in [SKILLS.md](SKILLS.md): red bands of one width, a hot ring at the front of the lit walls, red across the horizon line with black under it, a thin line at each side of the speed, a tall thousands digit. A sheet with both photos, the board and today's render, each with the crescents at R 300, proves it.
+Draw `02_mid_cruise` of board v7 in Penpot, traced over the W214 photo at our scale and from the measured sizes in [SKILLS.md](SKILLS.md): red bands of one width, a hot ring at the front of the lit walls, red across the horizon line with black under it, five rings down the tube, a thin line at each side of the speed, a tall thousands digit, the type of item 1. A sheet with both photos, the board and today's render, each with the crescents at R 300, proves it.
 
 ## Left, in order
 
@@ -25,7 +25,10 @@ Draw all of it before you ask, so that the gate is asked once:
 - the four states in the real light. Today the crescents look like inflated plastic, with a pale stripe that outshines the speed; the road is a flat grey wedge with black corners at its far end; the walls stop on a grey-brown band; the ribs are even grey hairlines; a dark stain sits behind "mph"; the engine dial is a flat disc beside a glass one;
 - rest, build-up, shift and limiter, as the table in [AGENTS.md](AGENTS.md) asks, the limiter in its three styles;
 - the compact layout in its 1200 x 540 box, over the GT-R and the Subaru at 1:1, inside the black glass pane: gear at least 168 high, speed at least 84, anything read at least 42, all light inside the box;
-- the pairs of "Open questions" (type, ribs), side by side, and the W214 photo named for each still part that is to pass the 0.20 cap; the gear without its `M`;
+- speed, rpm and scale figures in Saira 450 slanted 0.28: the digits on the W214 photo are wide and lean that far. Gear and speed must still reach 7:1 and 4.5:1 at the glance; add weight, not height, if they do not (Lead · Design, 2026-12-22, no. 156);
+- five rings in the tube, as on the display. The twelve steps are told by the light and its front ring (Lead · Design, 2026-12-22, no. 157);
+- the scale figures and the speed's line over the 0.20 cap, with the W214 photo named in the request: at one constant level, at most 0.70. Lead · Design confirms it with the R0 of v7 (Lead · Design, 2026-12-22, no. 158);
+- the gear without its `M`;
 - the findings a board can settle: F1 to F9, F13, F14 and F20. The logo on the road needs enough size and light to read at 1:1 (PORSCHE is faint today).
 
 Done when: orch-supercar and Lead · Design pass R0 on all of it, with both photos beside it; speed and gear outlast the crescents at the 960x540 glance; shift and limiter differ there and without colour; the strobing part measures 42 px or less with its glow; no edge of the compact layout shows inside the pane.
@@ -33,13 +36,13 @@ Done when: orch-supercar and Lead · Design pass R0 on all of it, with both phot
 
 ### 2. Plates, one job
 Lane: the 3070, a build slot, a review
-The ComfyUI asphalt first, then ribs, road and dome in one Blender scene with its swing keys (F15 to F19, F23), to the level of the film stills: every highlight has a bright end, a dark end and a black horizon, and the two dials share one glass. The light plates come from `plates.rs` in the same build. File all masters in one row.
+The ComfyUI asphalt first, then the five ribs, road and dome in one Blender scene with its swing keys (F15 to F19, F23), to the level of the film stills: every highlight has a bright end, a dark end and a black horizon, and the two dials share one glass. The light plates come from `plates.rs` in the same build. File all masters in one row.
 Done when: Tools · Asset check passes every master, and Lead · Design passes them at 1:1 beside the photos.
 - Done: no
 
 ### 3. Code
 Lane: a build slot
-Start from a `main` that holds both parts of `claude/limiter-style`. The band, the tube out to the crescents, the front ring and the scales; walls 0 to 10 to the shift point, wall 11 to the limiter; one small limiter piece in the three styles, its first phase as long as the rest (F25); near-wall heat and road glow from the shift point; the new plates, both layouts, light that follows lateral G. With it F21, F26 and F27, and idle rpm, velocity and the puddle flags in the telemetry matrix row. F22 sits in the kit's bloom shader: ask the coordinator.
+Start from a `main` that holds both parts of `claude/limiter-style`. The band, the tube out to the crescents, the front ring, the scales and the type of item 1; walls 0 to 10 to the shift point, wall 11 to the limiter; one small limiter piece in the three styles, its first phase as long as the rest (F25); near-wall heat and road glow from the shift point; the new plates, both layouts, light that follows lateral G. With it F21, F26 and F27, and idle rpm, velocity and the puddle flags in the telemetry matrix row. F22 sits in the kit's bloom shader: ask the coordinator.
 Done when: `cargo test -p fh6-clusters amg_mbux_superscreen` and `dash_gates` pass.
 - Done: no
 
@@ -64,7 +67,7 @@ Done when: TJX's words on it are in `HISTORY.md`.
 
 - Rework `plates.rs`, a recipe, so it may go on before the plates pass: `lune()` becomes two arcs with a light mask by angle, `wall_screen` takes one angle step for all rows and runs out to 243 px, a front glow and a scale haze are added.
 - Write the two-part map of the walls and its tests, with gear 10 (F26), a 20,000 rpm car and an EV (F27). None of it draws. Leave the strobe lines of `mod.rs` alone until `claude/limiter-style` is on `main`: it changes them, and F25 follows it.
-- Port `ASSEMBLY_BPY` to the hero library as one `Scene` with ribs, road and dome (F29), and put the recipe's records right: unused files (F30), where the masters go (F31), which asphalt went in (F32), the sky's wrap seam (F33). It renders later, in item 2.
+- Port `ASSEMBLY_BPY` to the hero library as one `Scene` with five ribs, road and dome (F29), and put the recipe's records right: unused files (F30), where the masters go (F31), which asphalt went in (F32), the sky's wrap seam (F33). It renders later, in item 2.
 - Find a driving video of the Sporty style (W206, X254 or W214) and note the lit ring's radius against the rpm figure, frame by frame. It sets the front ring's path, closes gap 1 of `RESEARCH.md` and the open point of the rev-limiter spec.
 - Correct `RESEARCH.md` from the two photos: bands of one width, scales of 48 degrees with no ticks, a smooth disc, figures that lean 15 degrees. Answer F8 and F10 to F12 with it, find a source for water's index of 1.333 (F28), and store both photos with their links in `references\SOURCES.md`.
 - Build the comparison sheet for R0: both photos and today's render, each scaled to R 300.
@@ -73,6 +76,4 @@ Done when: TJX's words on it are in `HISTORY.md`.
 
 | Question | Who answers | Since |
 |---|---|---|
-| Speed, rpm and scale figures in Saira 450 slanted 0.28 (0.75 wide, stroke 0.14, like the real digits), in place of Barlow Semi Condensed 500 slanted 0.10 (0.56 wide)? | Lead · Design | 2026-12-22 |
-| Five ribs, as on the real display, with the twelve rev steps told by the light and its front ring alone? | Lead · Design | 2026-12-22 |
-| May the scale figures and the speed's line pass the 0.20 cap? General rule A of 2026-12-22 allows a part that copies a named photo one constant level up to 0.75, with a yes at R0. On the W214 photo that line reaches 0.7 | Lead · Design, in the R0 of v7 | 2026-12-22 |
+| Are the scale figures and the speed's line right at their constant level beside the W214 photo (item 1)? The yes is given; the R0 confirms it | Lead · Design, in the R0 of v7 | 2026-12-22 |
