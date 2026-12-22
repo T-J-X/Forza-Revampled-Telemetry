@@ -27,7 +27,7 @@ use fh6_clusters::review::{
     HELD_SETTLE_FRAMES, HELD_STATES, RACE_PAGE, REVS_CUT_RPM, REVS_PHASES, REVS_SEQUENCE_FRAMES, SEQUENCE_DT,
     SEQUENCE_FRAMES, STATES, WET_SETTLE_FRAMES,
 };
-use fh6_core::{AppConfig, FitView, LimiterStyle, ScrimFit};
+use fh6_core::{AppConfig, FaceLight, FitView, LimiterStyle, ScrimFit};
 use fh6_gpu::GpuContext;
 use fh6_kit::scrim::{self, Wash};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
@@ -186,6 +186,7 @@ pub fn run(
     logo: &Logo,
     max_rpm: f32,
     limiter_style: LimiterStyle,
+    face_light: FaceLight,
 ) -> Result<()> {
     let Some(cat) = catalog::find(name) else {
         let mut names = String::new();
@@ -203,6 +204,7 @@ pub fn run(
         current_camera_index: 3,
         custom_driver_name: crate::DRIVER_NAME.to_string(),
         limiter_style,
+        face_light,
         ..Default::default()
     };
     let palette = Palette::family(tokens, entry.family.key());
