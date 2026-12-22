@@ -15,8 +15,6 @@ name: frames
 run-name: ${{ inputs.cluster && format('pictures {0} {1}', inputs.cluster, inputs.flags) || 'frames' }}
 
 on:
-  push:
-    branches: [claude/ci-frames]
   workflow_dispatch:
     inputs:
       cluster:
@@ -78,7 +76,7 @@ jobs:
               mesa-vulkan-drivers=26.0.8-1ubuntu0.3 libllvm21=1:21.1.8-6ubuntu1 libvulkan1 vulkan-tools > /tmp/apt.txt 2>&1 || return 1
             mkdir -p /debs && cp /var/cache/apt/archives/*.deb /debs/
           }
-          if kept; then echo "$(ls /debs | wc -l) kept packages"; elif fetched; then echo "$(ls /debs | wc -l) packages fetched"; else tail -30 /tmp/apt.txt; exit 1; fi
+          if kept; then echo "$(ls /debs | wc -l) kept packages"; elif tail -4 /tmp/apt.txt; fetched; then echo "$(ls /debs | wc -l) packages fetched"; else tail -30 /tmp/apt.txt; exit 1; fi
           grep -m1 'model name' /proc/cpuinfo
           vulkaninfo --summary 2>/dev/null | grep -E 'deviceName|driverInfo'
           vulkaninfo --summary 2>/dev/null | grep -q 'llvmpipe (LLVM 21.1.8, 256 bits)'
@@ -361,22 +359,3 @@ jobs:
           retention-days: 3
           compression-level: 0
           if-no-files-found: error
-
-  # Trial, not for main: what the PNG encoder costs.
-  bench:
-    runs-on: ubuntu-latest
-    container: ubuntu:26.04
-    timeout-minutes: 30
-    steps:
-      - *packages
-      - *driver
-      - *code
-      - *rust
-      - run: |
-          build "$GITHUB_SHA" /exes/plain
-          sed -i 's/enc.set_depth(png::BitDepth::Eight);/&\n        enc.set_compression(png::Compression::Fast);/' crates/fh6-kit/src/testing.rs
-          git diff --stat
-          cargo build --release -p preview-export 2>&1 | tail -1
-          cp target/release/preview-export /exes/fast
-          t() { b=$EPOCHREALTIME; LP_NUM_THREADS=1 "/exes/$1" --out "/tmp/o/$1-$2-$3" --cluster "$2" --no-timing $3 > "/tmp/$1-$2-$3.txt" 2>&1; e=$EPOCHREALTIME; echo "$1 $2 $3: $(( (${e/./} - ${b/./}) / 100000 ))e-1 s, $(find "/tmp/o/$1-$2-$3" -name '*.png' | wc -l) PNG, $(du -sm "/tmp/o/$1-$2-$3" | cut -f1) MB"; }
-          for x in "drift_glass --revs-motion" "tesla_adas" "tesla_adas --stills" "liquid_glass --revs-motion"; do t plain $x & t fast $x & wait; done

@@ -130,7 +130,7 @@ const TRACE_S: [f32; 2] = [4.0, 3.0];
 /// Segments per trace polyline chunk (keeps each bounding box small).
 const TRACE_CHUNK: usize = 8;
 /// Power smoothing (s) and the readout's hysteresis (display units).
-const POWER_TAU: f32 = 0.10;
+const POWER_TAU: f32 = 0.15;
 /// See [`POWER_TAU`].
 const POWER_STEP: f32 = 5.0;
 /// The power share counts only once the car has made this much power (W).
