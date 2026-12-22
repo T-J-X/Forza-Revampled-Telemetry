@@ -8,8 +8,8 @@
 use super::metals as m;
 use super::ply::PlyMap;
 use super::shape::{
-    angle, band, chamfered, crowned, facet_bar, inset, moved, outline, placed, polar, poly_field, ring, roof_bar,
-    section, smax, smin, stroke, sweep, turned, zoned, Bar, Roof, Sweep, Zone,
+    angle, arched, band, chamfered, crowned, facet_bar, inset, moved, outline, placed, polar, poly_field, ring,
+    roof_bar, section, smax, smin, stroke, sweep, turned, zoned, Bar, Roof, Sweep, Zone,
 };
 use super::View;
 use crate::hero::geom::{Mesh, Outline, Profile};
@@ -24,6 +24,10 @@ pub const LIMIT: f32 = 20.0;
 /// idles at 7 to 20 % of its shift point.
 pub const BUILD: f32 = -6.2;
 const ORIGIN: [f32; 2] = [0.0, 0.0];
+/// How the flats of the applied batons and of the hands are bent: in how many pieces, and by how
+/// many px over their length ([`arched`]).
+pub const BATON_BOW: (u32, f32) = (16, 1.2);
+const HAND_BOW: (u32, f32) = (36, 9.0);
 
 /// The cockpit's movement, relative to the anchor.
 pub mod mech {
@@ -267,22 +271,24 @@ fn rose() -> Vec<Mat> {
 }
 
 /// One applied baton at 12 o'clock: a roof, two long facets that meet on a sharp ridge, its ends
-/// hipped (reference 06).
+/// hipped (reference 06). Its flats are bent a little, so that each runs from bright to dark.
 pub fn baton(v: &View) -> Part {
     let [r0, r1, width] = v.baton;
+    let (pieces, rise) = BATON_BOW;
     let roof = Roof {
         r: [r0, r1],
         width,
         height: [3.0, 3.0 + 0.27 * width],
         hip: 0.42 * width,
     };
-    part("baton", 1.0, roof_bar(roof), rose())
+    part("baton", 1.0, arched(&roof_bar(roof), [r0, r1], pieces, rise), rose())
 }
 
 /// The double baton at 12 o'clock, each bar with the black channel its inlay light lies in.
 pub fn double_baton(v: &View) -> Vec<Part> {
     let ([r0, r1, _], [width, gap]) = (v.baton, v.double);
     let r1 = r1 + 2.0;
+    let (pieces, rise) = BATON_BOW;
     let mut out = Vec::new();
     for (tag, side) in [("l", -1.0_f32), ("r", 1.0)] {
         let x = side * 0.5 * (width + gap);
@@ -292,7 +298,7 @@ pub fn double_baton(v: &View) -> Vec<Part> {
             height: [3.6, 5.0],
             chamfer: [2.4, 3.4],
         };
-        let mesh = moved(facet_bar(bar), [x, 0.0]);
+        let mesh = moved(arched(&facet_bar(bar), [r0, r1], pieces, rise), [x, 0.0]);
         out.push(part(&format!("double_{tag}"), 1.0, mesh, rose()));
         let slot = Outline::rrect(x, -0.5 * (r0 + r1), 3.4, r1 - r0 - 9.0, 1.4, 4);
         out.push(Part::extrude(
@@ -386,42 +392,24 @@ pub fn plate_field(x: f32, y: f32) -> f32 {
     smin(o, mech::BOTTOM - y, 6.0).min(r - mech::PLATE[1])
 }
 
-/// The movement's floor and its main plate, anchor-relative: pearls ground in rows, and over them
-/// the thin-ply carbon plate with a polished titanium chamfer.
+/// The movement's floor and its main plate, anchor-relative: a plain dark floor, seen only in the
+/// gaps of the wheel's teeth, so that each tooth stands out, and over it the thin-ply carbon plate
+/// with a polished titanium chamfer.
 pub fn main_plate(map: &PlyMap) -> Vec<Part> {
-    const PEARL: f32 = 12.0;
-    const PITCH: [f32; 2] = [14.0, 12.0];
-    let mut out = Vec::new();
-    for j in 0..10 {
-        let y = 140.0 + j as f32 * PITCH[1];
-        for i in 0..=40 {
-            let x = -280.0 + (i as f32 + 0.5 * (j % 2) as f32) * PITCH[0];
-            if x.hypot(y - mech::PIVOT) > mech::PLATE[1] + 10.0 {
-                continue;
-            }
-            // Each pearl lies over the one before it, as the tool leaves them.
-            let z = -24.0 + out.len() as f32 * 0.004;
-            let disc = section(&[(PEARL, 0.0, 0, true), (0.0, 0.02, 0, false)]);
-            out.push(Part::lathe(
-                &format!("pearl{}", out.len()),
-                [x, y],
-                z,
-                disc,
-                vec![m::pearl()],
-            ));
-        }
-    }
-    let mesh = zoned(
-        [-374.0, 86.0, 374.0, 241.0],
-        0.5,
-        -26.0,
-        plate_field,
-        &chamfered(0.0, 3.2, 0.55),
-        2,
-    );
+    const EXTENT: [f32; 4] = [-374.0, 86.0, 374.0, 241.0];
+    let [x0, y0, x1, y1] = EXTENT;
+    let floor = Mesh {
+        verts: vec![[x0, y0, 0.0], [x1, y0, 0.0], [x1, y1, 0.0], [x0, y1, 0.0]],
+        faces: vec![vec![0, 1, 2, 3]],
+        mats: vec![0],
+        smooth: false,
+    };
+    let mesh = zoned(EXTENT, 0.5, -26.0, plate_field, &chamfered(0.0, 3.2, 0.55), 2);
     let mats = vec![m::ply("ply_plate", map, ORIGIN, 0.30), m::titanium_edge(), m::wall()];
-    out.push(part("main_plate", 0.0, mesh, mats));
-    out
+    vec![
+        part("floor", -24.0, floor, vec![m::floor()]),
+        part("main_plate", 0.0, mesh, mats),
+    ]
 }
 
 /// Which clamp arm.
@@ -627,8 +615,8 @@ pub fn split_wheel(span: f32, toothed: bool) -> Part {
     // light all round.
     let zones = [
         Zone {
-            to: 1.0,
-            height: Box::new(|_, _, d| LAND - (1.0 - d) * 0.7),
+            to: 0.9,
+            height: Box::new(|_, _, d| LAND - (0.9 - d) * 0.6),
             mat: 1,
         },
         Zone {
@@ -649,7 +637,7 @@ pub fn split_wheel(span: f32, toothed: bool) -> Part {
     ];
     let (s, c) = span.to_radians().sin_cos();
     let bounds = [-rim * s, -rim - 1.0, rim * s, -inner * c];
-    let mats = vec![m::wheel(), m::steel_edge(), m::wall()];
+    let mats = vec![m::wheel(), m::wheel_edge(), m::wall()];
     part("wheel", mech::WHEEL_Z, zoned(bounds, 0.4, -6.0, field, &zones, 2), mats)
 }
 
@@ -834,8 +822,8 @@ pub fn bridge() -> Vec<Part> {
     out
 }
 
-/// The main hand, upright round the pivot: a rose-gold lance, polished bevels round a satin land,
-/// and the lume in its slot.
+/// The main hand, upright round the pivot: a rose-gold lance, polished bevels round a softer land, and
+/// the lume in its slot. All of it bows a little, so that the light runs out along it.
 pub fn main_hand(v: &View) -> Vec<Part> {
     const TOP: f32 = 6.0;
     const BEVEL: f32 = 1.9;
@@ -858,7 +846,7 @@ pub fn main_hand(v: &View) -> Vec<Part> {
         [6.4, -(b1 - 1.0)],
         [1.5, -(b0 + 14.0)],
     ];
-    // Facets drawn as planes, so a bevel is one unbroken line of light from root to tip.
+    // Facets drawn as planes, so a bevel is one unbroken line of light.
     let mut mesh = Mesh::default();
     let foot = ring(&mut mesh, &body, 0.0);
     let edge = ring(&mut mesh, &body, TOP - 0.6 * BEVEL);
@@ -882,13 +870,21 @@ pub fn main_hand(v: &View) -> Vec<Part> {
         mesh.faces.push(face);
         mesh.mats.push(0);
     }
+    let lume = Mesh {
+        verts: slot.iter().map(|&[x, y]| [x, y, 4.6]).collect(),
+        faces: vec![(0..slot.len() as u32).collect()],
+        mats: vec![0],
+        smooth: false,
+    };
+    let (pieces, rise) = HAND_BOW;
+    let bow = |mesh: &Mesh| arched(mesh, [v.root, v.tip], pieces, rise);
     vec![
-        part("hand", 20.0, mesh, rose()),
-        Part::extrude("hand_lume", outline(slot.to_vec()), 20.0, 4.6, 0.0, m::lume()),
+        part("hand", 20.0, bow(&mesh), rose()),
+        part("hand_lume", 20.0, bow(&lume), vec![m::lume()]),
     ]
 }
 
-/// The split hand, upright round the pivot: blued steel, two facets that meet on a ridge.
+/// The split hand, upright round the pivot: blued steel, two bent facets that meet on a ridge.
 pub fn split_hand(v: &View) -> Part {
     let (r0, r1) = (v.root, v.tip + 3.0);
     let stations = [
@@ -902,7 +898,7 @@ pub fn split_hand(v: &View) -> Part {
         mesh.verts.extend([
             [-w, -r, 0.0],
             [-w, -r, 1.2],
-            [0.0, -r, 1.2 + 0.62 * w],
+            [0.0, -r, 1.2 + 0.55 * w],
             [w, -r, 1.2],
             [w, -r, 0.0],
         ]);
@@ -914,5 +910,7 @@ pub fn split_hand(v: &View) -> Part {
             mesh.mats.push(u8::from(k == 0 || k == 3));
         }
     }
+    let (pieces, rise) = HAND_BOW;
+    let mesh = arched(&mesh, [r0, r1], pieces, rise);
     part("split_hand", 27.0, mesh, vec![m::blued_edge(), m::wall()])
 }

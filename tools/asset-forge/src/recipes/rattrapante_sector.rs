@@ -13,8 +13,8 @@
 //! - **Blender, one plate per view:** everything that stands still, over the envelope at 1:1: the
 //!   stepped titanium rail, the chapter track with its oxblood sector, the rose-gold double baton at
 //!   12 o'clock with two black channels for its inlay light, the limiter's steel stop, the shift
-//!   counter and, in the cockpit, the pearled floor, the main plate and the split-seconds wheel's
-//!   ring, which looks the same however far it has turned.
+//!   counter and, in the cockpit, the main plate, the dark floor under the wheel and the
+//!   split-seconds wheel's ring, which looks the same however far it has turned.
 //! - **Blender, sprites, in the same studio:** what moves or lies over something that moves: the
 //!   hands, one applied baton (the dash sets one per 1,000 rpm of the car's own scale), the gear
 //!   lens's setting and what its sapphire reflects, and in the cockpit the wheel's teeth and pins,
@@ -27,9 +27,13 @@
 //! wheel's to its centre, the others to the anchor; `clusters/rattrapante_sector/geom.rs` holds
 //! the same frames.
 //!
-//! The studio is a ring of five strips 32 degrees up: machined chamfers lean 29 degrees, so each
-//! one mirrors a strip and draws as a thin bright edge, while a broad sheet overhead shows the
-//! flats' own grey, off to one side so that it dies away across them. Masters render three stops down in 16 bits and are graded on a shoulder ([`Grade`]).
+//! The studio is a ring of strips about 31 degrees up ([`studio`]): machined chamfers and the facets
+//! of the gold lean 28 to 30 degrees, so each one mirrors that ring. Three narrow strips stand on
+//! the side that every baton and hand of the fan turns its bright facet to, with dark between them,
+//! and those facets are bent along their length: each runs from bright to dark, as polished gold
+//! does (reference 06). A small sheet overhead shows the flats' own grey, off to one side so that it
+//! dies away across them, and a dim one lies on the lacquered track as a sheen. Masters render three
+//! stops down in 16 bits and are graded on a shoulder ([`Grade`]).
 //!
 //! The lights are the dash's own draws, but what they do to the hardware is rendered: the track,
 //! the inlay, the lume and the sapphire's bevel burn as lamps in a dark studio, and the light they
@@ -142,20 +146,23 @@ const HOOD: View = View {
 /// The dash's studio, `span` px wide, its key at azimuth `key`, aimed at `aim`.
 fn studio(span: f32, key: f32, aim: [f32; 2]) -> Rig {
     // Name, azimuth from the key, elevation, distance, size (the last two in spans), power and
-    // colour. The ring first (its gaps lie where no baton of the fan mirrors two of them), then a
-    // sheet and a dim fill overhead for the flats. `ring5` fills the gap at the top of the rail and
-    // draws the sweep of light on the turned wheel.
+    // colour. A baton or a hand at `a` degrees turns its left facet to `a` - 45 from the key and its
+    // right one to `a` + 135. So the fan's bright facets look at 260 to 335 degrees, where three
+    // narrow strips stand (`ring3` to `ring5`), and the others at 80 to 155, where one long weak
+    // one does (`ring1`). `ring_key` and `ring0` light the top of the rail and draw the fan of
+    // light on the turned wheel. The `sheet` is the flats' light, the `sheen` the track's.
     type Lamp = (&'static str, f32, f32, f32, [f32; 2], f32, [f32; 3]);
-    const LAMPS: [Lamp; 9] = [
-        ("key", 0.0, 38.0, 2.2, [0.35, 0.35], 0.8, [1.0, 0.97, 0.92]),
-        ("ring0", 5.0, 32.0, 1.7, [1.2, 0.30], 0.55, [1.0, 0.98, 0.94]),
-        ("ring1", 78.0, 32.0, 1.7, [1.0, 0.20], 0.22, [1.0, 0.97, 0.92]),
-        ("ring2", 150.0, 31.0, 1.7, [0.9, 0.14], 0.13, [0.88, 0.94, 1.0]),
-        ("ring3", 215.0, 31.0, 1.7, [0.9, 0.14], 0.17, [0.84, 0.92, 1.0]),
-        ("ring4", 293.0, 32.0, 1.7, [1.5, 0.18], 0.27, [0.94, 0.97, 1.0]),
-        ("ring5", 45.0, 32.0, 1.7, [0.9, 0.20], 0.22, [1.0, 0.98, 0.95]),
-        ("sheet", 8.13, 68.96, 1.393, [0.9, 0.7], 0.30, [1.0, 0.99, 0.97]),
-        ("fill", 206.57, 78.10, 1.533, [0.7, 0.3], 0.02, [1.0, 0.97, 0.93]),
+    const LAMPS: [Lamp; 10] = [
+        ("key", 0.0, 38.0, 2.2, [0.35, 0.35], 0.80, [1.0, 0.97, 0.92]),
+        ("ring_key", 5.0, 32.0, 1.7, [1.0, 0.42], 0.75, [1.0, 0.98, 0.94]),
+        ("ring0", 45.0, 32.0, 1.7, [0.8, 0.16], 0.11, [1.0, 0.98, 0.95]),
+        ("ring1", 118.0, 31.0, 1.7, [1.7, 0.14], 0.09, [0.92, 0.96, 1.0]),
+        ("ring2", 207.0, 31.0, 1.7, [1.1, 0.14], 0.08, [0.86, 0.93, 1.0]),
+        ("ring3", 263.0, 30.5, 1.7, [0.417, 0.28], 0.17, [1.0, 0.985, 0.96]),
+        ("ring4", 304.0, 30.5, 1.7, [0.478, 0.28], 0.19, [1.0, 0.985, 0.96]),
+        ("ring5", 334.0, 30.5, 1.7, [0.297, 0.28], 0.08, [1.0, 0.985, 0.96]),
+        ("sheet", 347.005, 73.813, 1.3537, [0.35, 0.30], 0.32, [1.0, 0.99, 0.97]),
+        ("sheen", 265.236, 75.319, 1.3439, [0.16, 0.16], 0.04, [0.94, 0.97, 1.0]),
     ];
     let lights = LAMPS
         .iter()
@@ -617,7 +624,7 @@ fn plate(v: &View, map: Option<&PlyMap>) -> Picture {
     Picture {
         file: format!("plate_{}", v.tag),
         what: if v.mech {
-            "all that stands still in the cockpit: titanium rail, satin black track with its oxblood sector, rose-gold double baton, limiter stop, shift counter, pearled floor, thin-ply carbon main plate, the split-seconds wheel's steel ring"
+            "all that stands still in the cockpit: titanium rail, satin black track with its oxblood sector, rose-gold double baton, limiter stop, shift counter, thin-ply carbon main plate, the split-seconds wheel's steel ring"
         } else {
             "all that stands still on the hood: titanium rail, satin black track with its oxblood sector, rose-gold double baton, limiter stop, shift counter"
         },
@@ -1158,21 +1165,33 @@ mod tests {
     }
 
     #[test]
-    fn every_baton_has_a_long_bevel_that_mirrors_a_strip() {
-        // A bevel at slope 0.55 mirrors the ring; its azimuth there is that of its own normal.
-        for key in STILL {
-            for tenth in -550..=0 {
-                let turn = tenth as f32 / 10.0;
-                let lit = [turn, turn + 180.0].into_iter().any(|az| {
-                    studio(1.0, key, [0.0, 0.0]).lights.iter().filter(|l| l.strip).any(|l| {
-                        let reach = (0.5 * l.size[0] / l.dist).atan().to_degrees();
-                        ((az - l.az + 540.0).rem_euclid(360.0) - 180.0).abs() <= reach + 3.0
-                    })
-                });
-                assert!(
-                    lit || (key == -110.0 && turn < -47.0),
-                    "a baton at {turn} under {key} is dark"
-                );
+    fn every_baton_runs_from_bright_to_dark() {
+        // A facet at slope 0.54 mirrors the ring of strips at the azimuth of its own normal, and its
+        // bend carries that azimuth along the ring by `swing` to either side.
+        let (roof, [r0, r1, _]) = (0.54_f32, COCKPIT.baton);
+        let swing = (4.0 * parts::BATON_BOW.1 / (r1 - r0) / roof).atan().to_degrees();
+        assert!((14.0..18.0).contains(&swing), "{swing}");
+        // How much of the ring from `az` - swing to `az` + swing burns (in tenths of a degree).
+        let share = |key: f32, az: f32| {
+            let lights = studio(1.0, key, [0.0, 0.0]).lights;
+            let n = (10.0 * swing) as i32;
+            let hit = (-n..=n).filter(|tenth| {
+                lights.iter().filter(|l| l.strip).any(|l| {
+                    let reach = (0.5 * l.size[0] / l.dist).atan().to_degrees();
+                    let off = (az + *tenth as f32 / 10.0 - l.az + 540.0).rem_euclid(360.0) - 180.0;
+                    off.abs() <= reach
+                })
+            });
+            hit.count() as f32 / (2 * n + 1) as f32
+        };
+        for turn in -55..=20 {
+            let turn = turn as f32;
+            // Its bright side (the left one) under the key at rest: always some light, never all.
+            let bright = share(-135.0, turn + 180.0);
+            assert!((0.05..0.95).contains(&bright), "{bright} of a baton at {turn} is lit");
+            for key in STILL {
+                let lit = share(key, turn).max(share(key, turn + 180.0));
+                assert!(lit > 0.0, "a baton at {turn} under {key} is dark");
             }
         }
     }

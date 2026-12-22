@@ -501,6 +501,71 @@ pub fn roof_bar(b: Roof) -> Mesh {
     }
 }
 
+/// What of a face lies on one side of the line y = `at`: above it (`up`), or below.
+fn cut(face: &[[f32; 3]], at: f32, up: bool) -> Vec<[f32; 3]> {
+    let kept = |p: [f32; 3]| if up { p[1] >= at } else { p[1] <= at };
+    let mut out = Vec::with_capacity(face.len() + 1);
+    for (i, &p) in face.iter().enumerate() {
+        let q = face[(i + 1) % face.len()];
+        if kept(p) {
+            out.push(p);
+        }
+        if kept(p) != kept(q) {
+            let t = (at - p[1]) / (q[1] - p[1]);
+            out.push([p[0] + (q[0] - p[0]) * t, at, p[2] + (q[2] - p[2]) * t]);
+        }
+    }
+    out
+}
+
+/// A part along −y with its flats bent: between `r[0]` and `r[1]` the whole part bows by `rise` px,
+/// highest in the middle. Each flat is cut into `pieces` and shaded smooth within itself, and keeps
+/// its sharp borders. No flat that was polished by hand is quite flat, and only on such a one does the
+/// light run from bright to dark (reference 06).
+pub fn arched(m: &Mesh, r: [f32; 2], pieces: u32, rise: f32) -> Mesh {
+    let at = |i: u32| -(r[0] + (r[1] - r[0]) * i as f32 / pieces as f32);
+    let bend = |y: f32| {
+        let u = 2.0 * (-y - r[0]) / (r[1] - r[0]) - 1.0;
+        -rise * u * u
+    };
+    let mut out = Mesh {
+        smooth: true,
+        ..Mesh::default()
+    };
+    for (f, &mat) in m.faces.iter().zip(&m.mats) {
+        let face: Vec<[f32; 3]> = f.iter().map(|&i| m.verts[i as usize]).collect();
+        let (lo, hi) = face
+            .iter()
+            .fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p[1]), hi.max(p[1])));
+        let inside = (1..pieces).rev().map(at).filter(|y| (lo + 1e-3..hi - 1e-3).contains(y));
+        let stops: Vec<f32> = std::iter::once(lo).chain(inside).chain([hi]).collect();
+        // Corners are shared within a flat only: its borders stay sharp.
+        let first = out.verts.len();
+        let mut own: Vec<[f32; 3]> = Vec::new();
+        for ends in stops.windows(2) {
+            let piece = cut(&cut(&face, ends[0], true), ends[1], false);
+            let mut corners: Vec<u32> = Vec::with_capacity(piece.len());
+            for p in piece {
+                let same = |q: &[f32; 3]| (0..3).all(|k| (q[k] - p[k]).abs() < 1e-3);
+                let i = own.iter().position(same).unwrap_or_else(|| {
+                    own.push(p);
+                    own.len() - 1
+                });
+                let i = (first + i) as u32;
+                if !corners.contains(&i) {
+                    corners.push(i);
+                }
+            }
+            if corners.len() >= 3 {
+                out.faces.push(corners);
+                out.mats.push(mat);
+            }
+        }
+        out.verts.extend(own.iter().map(|p| [p[0], p[1], p[2] + bend(p[1])]));
+    }
+    out
+}
+
 #[cfg(test)]
 pub mod tests {
     use super::*;
@@ -640,6 +705,35 @@ pub mod tests {
             );
         }
         assert!(r.verts[8][1] < -790.0 - 5.0 && r.verts[9][1] > -822.0 + 5.0);
+    }
+
+    #[test]
+    fn an_arched_part_keeps_its_outline_and_bows_by_its_rise() {
+        let roof = roof_bar(Roof {
+            r: [790.0, 822.0],
+            width: 14.0,
+            height: [3.0, 6.8],
+            hip: 5.9,
+        });
+        let bent = arched(&roof, [790.0, 822.0], 16, 1.2);
+        check(&bent);
+        let top = |m: &Mesh| -> f32 {
+            let up = m.faces.iter().zip(&m.mats).filter(|(_, &s)| s < 2);
+            up.map(|(f, _)| area(m, f).abs()).sum()
+        };
+        assert!((top(&bent) - top(&roof)).abs() < 0.05, "{} {}", top(&bent), top(&roof));
+        // Highest half way, 1.2 px lower at both ends: the ridge no longer lies level.
+        let ridge = |y: f32| {
+            let near = bent
+                .verts
+                .iter()
+                .filter(|p| p[0].abs() < 1e-3 && (p[1] - y).abs() < 0.6);
+            near.map(|p| p[2]).fold(f32::MIN, f32::max)
+        };
+        let (middle, end) = (ridge(-806.0), ridge(-(790.0 + 5.9)));
+        assert!((middle - 6.8).abs() < 1e-3, "{middle}");
+        assert!((0.4..0.6).contains(&(middle - end)), "{middle} {end}");
+        assert!(bent.smooth && bent.faces.len() > 3 * roof.faces.len());
     }
 
     #[test]

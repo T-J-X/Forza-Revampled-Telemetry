@@ -6,12 +6,12 @@ use crate::hero::mat::{self, Mat};
 /// Grade-5 titanium, and its polished edge.
 const TITANIUM: [f32; 3] = [0.62, 0.60, 0.575];
 const TITANIUM_EDGE: [f32; 3] = [0.84, 0.825, 0.80];
-/// The movement's steel, and its polished edge.
-const STEEL: [f32; 3] = [0.70, 0.675, 0.635];
-const STEEL_EDGE: [f32; 3] = [0.88, 0.865, 0.835];
-/// 5N rose gold (reference 06): the reflection itself is copper, not grey with a tint.
-const ROSE: [f32; 3] = [0.88, 0.42, 0.235];
-const ROSE_EDGE: [f32; 3] = [0.99, 0.56, 0.35];
+/// The movement's steel, and its polished edge: neutral, as measured on reference 12.
+const STEEL: [f32; 3] = [0.655, 0.68, 0.70];
+const STEEL_EDGE: [f32; 3] = [0.85, 0.87, 0.885];
+/// 5N rose gold, as measured on reference 06: the reflection itself is copper, not grey with a tint.
+const ROSE: [f32; 3] = [0.90, 0.415, 0.205];
+const ROSE_EDGE: [f32; 3] = [0.98, 0.53, 0.285];
 
 /// The rail's satin land.
 pub fn rail() -> Mat {
@@ -50,11 +50,11 @@ pub fn groove() -> Mat {
 }
 /// The chapter track's flange, satin black.
 pub fn lacquer_black() -> Mat {
-    mat::matte([0.0035, 0.0035, 0.004]).rough(0.40).named("lacquer_black")
+    mat::matte([0.0035, 0.0035, 0.004]).rough(0.26).named("lacquer_black")
 }
 /// Its sector from the shift point to the limiter, in oxblood.
 pub fn lacquer_red() -> Mat {
-    mat::matte([0.20, 0.004, 0.008]).rough(0.40).named("lacquer_red")
+    mat::matte([0.20, 0.004, 0.008]).rough(0.26).named("lacquer_red")
 }
 /// Walls in shadow.
 pub fn wall() -> Mat {
@@ -83,13 +83,9 @@ pub fn ply(name: &str, map: &PlyMap, at: [f32; 2], light: f32) -> Mat {
         // Not read by Blender: other pictures under the same names make another scene.
         .set("stamp", map.stamp.as_str())
 }
-/// Rose gold, satin.
+/// Rose gold: the flats, polished soft enough that the light runs out along them.
 pub fn rose() -> Mat {
-    mat::machined_alu()
-        .color(ROSE)
-        .rough(0.26)
-        .set("grain", 0.8)
-        .named("rose_satin")
+    mat::polished(ROSE).rough(0.19).named("rose_satin")
 }
 /// Rose gold, polished.
 pub fn rose_edge() -> Mat {
@@ -139,25 +135,29 @@ pub fn bridge() -> Mat {
 pub fn steel_edge() -> Mat {
     mat::polished(STEEL_EDGE).rough(0.14).named("steel_polished")
 }
+/// Steel, its edges broken on the stone: the wheel, whose 180 teeth would sparkle like beads if they
+/// were polished.
+pub fn wheel_edge() -> Mat {
+    mat::polished(STEEL_EDGE).rough(0.24).named("wheel_edge")
+}
 /// Steel, polished to a mirror: the flat pin.
 pub fn steel_mirror() -> Mat {
     mat::polished(STEEL_EDGE).rough(0.10).named("steel_mirror")
 }
-/// Heat-blued steel: the screws.
+/// Heat-blued steel, as measured on reference 03: the screws.
 pub fn blued() -> Mat {
-    mat::polished([0.05, 0.17, 0.86]).rough(0.20).named("blued")
+    mat::polished([0.075, 0.20, 0.56]).rough(0.18).named("blued")
 }
-/// Heat-blued steel, brighter: the split hand.
+/// Heat-blued steel, finer: the split hand.
 pub fn blued_edge() -> Mat {
-    mat::polished([0.10, 0.27, 0.95]).rough(0.15).named("blued_edge")
+    mat::polished([0.065, 0.18, 0.52]).rough(0.15).named("blued_edge")
 }
-/// One pearl of the pearled floor.
-pub fn pearl() -> Mat {
-    mat::spun([0.36, 0.355, 0.35])
-        .rough(0.24)
-        .set("aniso", 0.94)
-        .set("grain", 0.7)
-        .named("perlage")
+/// The movement's floor, far under the wheel.
+pub fn floor() -> Mat {
+    mat::matte([0.010, 0.010, 0.011])
+        .rough(0.6)
+        .set("spec", 0.2)
+        .named("floor")
 }
 /// The floor of the shift counter: black metal, turned.
 pub fn counter_floor() -> Mat {
@@ -176,10 +176,10 @@ pub fn lamp(channel: usize) -> Mat {
 pub fn lume() -> Mat {
     mat::matte([0.80, 0.76, 0.64]).rough(0.8).named("lume")
 }
-/// The ruby.
+/// The ruby, pink as a watch's synthetic one is (reference 12).
 pub fn ruby() -> Mat {
-    mat::jewel([0.50, 0.004, 0.022], 1.1, 8.4)
-        .set("emit", serde_json::json!([1.0, 0.006, 0.005]))
+    mat::jewel([0.46, 0.006, 0.060], 0.8, 8.4)
+        .set("emit", serde_json::json!([1.0, 0.02, 0.10]))
         .named("ruby")
 }
 /// The sapphire: black, so a render of it holds only what it reflects.
