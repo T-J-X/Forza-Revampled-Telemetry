@@ -4,7 +4,7 @@
 
 - Stage: merged, rework
 - On `main` since 2026-11-30 (`28a8a7d`). The car-aware revs landed on 2026-12-16 (`433af4cb`, merged in `08a41d8d`): the shift is steady and only the limiter strobes. No golden moved. That change was never reviewed. The Project Lead ruled on 2026-12-22: the coordinator makes the before and after frames, Lead · Design does R0, then the panel runs. Until then nobody calls it reviewed.
-- `claude/limiter-style` (the coordinator's branch, head `1015367c`, not on `main` at 10:03 UTC on 2026-12-22) also changes `mod.rs` here. Part 1 lets the blade's pods follow the driver's choice: Strobe, Breath or Steady. Part 2 gives the limiter a new picture, by Lead · Design's ruling of 2026-12-22 06:51, with one change panel that also covers the car-aware revs (Project Lead, 07:14). Board v6 follows the same ruling. Take `main` into the rework branch once part 1 has landed, before any work on `Strip`. The kit's hold of the limiter's look (`sig.limiter_held`, PR 183) is not on `main` yet either.
+- `claude/limiter-style` (on `main` since 2026-12-22) also changes `mod.rs` here. Part 1 lets the blade's pods follow the driver's choice: Strobe, Breath or Steady. Part 2 gives the limiter a new picture, by Lead · Design's ruling of 2026-12-22 06:51, with one change panel that also covers the car-aware revs (Project Lead, 07:14). Board v6 follows the same ruling. Take `main` into the rework branch before any work on `Strip`. The kit's hold of the limiter's look (`sig.limiter_held`, PR 183) is on `main` too.
 - The design sign-off board said no on 2026-12-01, with 33 confirmed findings (issue 98). Lead · Design said no to the rev limiter as merged, on R1, R2, R3, R6 and R8.
 - No rework branch, no pull request, no board v6, no `POSTS.md` and no mailbox exist (checked on 2026-12-22). The dash's chat was last active on 2026-12-09.
 - The causes of the stripes behind the gear (F5), the pane's even outline, the grey in its middle (F21, by calculation) and the flat wings are found, on the renders of 2026-12-01 and in `mod.rs`: "Who you are" in [AGENTS.md](AGENTS.md) and the notes under the Blender plan in [SKILLS.md](SKILLS.md). No extra render is needed for them.
@@ -26,7 +26,7 @@ Lane: Penpot, a review
 | A. Rev limiter | rest, build-up, held shift and limiter at 1:1 and as squints; the shift point at 0.80, 0.90 and 1.00 of the OSD; no blade | RL1 to RL22; ring 15 alone has the shift colour; shift and limiter differ in a still in all three limiter styles; no pods; the wing track shows the shift zone at 0.18 or less |
 | B. Depth | the drift state at -1 g and at +1 g, laid over each other | rings, wings, pane and puck each move by their own amount; horizon and puck's line lean the same way; wing tips and ring 15 no longer meet |
 | C. Reading | one rpm scale, its steps growing from 25 px at the pane to 47 px at the tip; labels at 28 px cap; the idle 0 centred; a clear zone for the logo, crossed by no ring; the corner diagonals gone, or with data | MPH, the rpm label and the logo at 4.5:1 (today 1.9 to 2.7:1), with the contrast table on the sheet; the Porsche logo or the name TJX readable |
-| D. Glass | pane, wing and puck at 1:1 and 3x beside film still `06-white-ceramic-G05692.png`: solid core, a puck that hides what is behind it, and the pane twice: straight sides, and sides with a bow of 18 px | no side of the pane has one brightness from corner to corner |
+| D. Glass | pane, wing and puck at 1:1 and 3x beside film still `06-white-ceramic-G05692.png`: solid core, a puck that hides what is behind it, and the pane three times: straight sides, sides with a bow of 18 px, sides with a bow of 8 px. The bow has its yes, and so has the lower even base of the family's horizon ring in this dash's own studio map; draw both beside the straight pane. A visionOS window is the model: the bow may be felt in the light, never seen as a bulge. Lead · Design chooses there by eye (Lead · Design, 2026-12-22, no. 134) | no side of the pane has one brightness from corner to corner |
 | E. Compact | the 1200 x 540 box over the GT-R and the Subaru at 1:1; gear cap at least 168 px, speed at least 84 px and Saira 500 or heavier (the thin one failed at 3.8:1) | gear at 7:1 and speed at 4.5:1 at the GT-R's scale |
 
 Section 6.3 of the rev-limiter spec keeps the blade's cells and strobes them as one bar. The rulings of 2026-12-16 and 2026-12-22 are newer and win.
@@ -35,7 +35,7 @@ Done when: one R0 request holds all five sheets, and Lead · Design says yes to 
 
 ### 2. Cabin plate, then the studio
 Lane: the 3070, a review
-The plate waits until the fix of `claude/tools-comfy-tile-seam` is on `main`: the tiles and panoramas that asset-forge made since 2026-11-27 are damaged, with shards where the upscaler met leftover noise (Project Lead, 2026-12-22 10:17 UTC). Then it goes first and alone: a plate that has not passed Asset check is not used in a recipe. Then one bake of `cabin_env.png` takes the passed plate and the lower horizon ring together. The rims are judged in item 4, on the pane that sheet D chose: on today's straight sides no studio can pass.
+The seam fix is on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` first. The tiles and panoramas made between 2026-11-27 and that fix are damaged, with shards where the upscaler met leftover noise. The plate goes first and alone: a plate that has not passed Asset check is not used in a recipe. Then one bake of `cabin_env.png` takes the passed plate and the lower horizon ring together. The rims are judged in item 4, on the pane that sheet D chose: on today's straight sides no studio can pass.
 Done when: the plate has no lettering, emblem or screen at 3x, and the plate and the new map have passed Asset check.
 - Done: no
 
@@ -70,5 +70,5 @@ Done when: every finding of issue 98 is answered in `HANDOVER.md`, the panel has
 
 | Question | Who answers | Since |
 |---|---|---|
-| May the pane's sides bow by 18 px, where a visionOS window has straight ones, and may this dash's own studio map lower the even base of the family's horizon ring? Together they end the even outline | Lead · Design, with sheet D | 2026-12-22 |
+| Which pane does the dash get: straight sides, a bow of 8 px or a bow of 18 px? | Lead · Design, by eye, on sheet D (item 1) | 2026-12-22 |
 | Part 2 of `claude/limiter-style` gives the blade's pods a new limiter picture, with a board, an R0 and a change panel of its own. This rework deletes the pods. May part 2 leave this dash out, and may the panel of the rework answer for the car-aware revs as well? | Project Lead | 2026-12-22 |

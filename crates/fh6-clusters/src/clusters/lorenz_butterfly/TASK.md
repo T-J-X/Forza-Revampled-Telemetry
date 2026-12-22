@@ -37,7 +37,7 @@ Done when: tests hold 470/19, the eyes at rho 10 and 28, the exact mirror after 
 
 ### 3. The pad, in one round of plates
 Lane: the 3070, a review
-After R0, which fixes the pad's two sizes. The panorama first, then one render run by the Blender plan: both rings, three keys each, and the two wing passes. One request to Asset check with all of them, the FG answers and the FG1 sheet.
+After R0, which fixes the pad's two sizes. The panorama first: the ComfyUI asset is the dark room that the rim's land mirrors, in place of the brief's grain plate (Lead · Design, 2026-12-22, no. 261). Then one render run by the Blender plan: both rings, three keys each, and the two wing passes. One request to Asset check with all of them, the FG answers and the FG1 sheet.
 Done when: Asset check passes each one, and Lead · Design says yes to the pad at 1:1 beside the film still `03-black-titanium-G04621.png`.
 - Done: no
 
@@ -72,5 +72,4 @@ Done when: every closing line is answered, the orchestrator's gate is yes, the p
 |---|---|---|
 | May a rule throw the points off their eyes at rho 24.74, so that the butterfly shows in a normal pull? The catalog's row does not have it. For it: an analogue computer also starts its integrator from a value that is set ([the Lorenz patch](https://the-analog-thing.org/docs/_sources/rst/applications/lorenz/alpaca_2.rst.txt)). | Orchestrator · Abstract, at R0 | 2026-11-28 |
 | May the revs wind the clock in the shift window, 6 units in all? Without it a wing holds at most two loops in first gear. | Orchestrator · Abstract, at R0 | 2026-12-22 |
-| May the ComfyUI asset be the dark room that the rim's land mirrors, in place of the brief's grain plate? | Lead · Design, at R0 | 2026-12-22 |
 | Does the kit get a beam stroke (SKILLS.md, Gaps), or does this dash draw its trails from about 2,060 lines a frame? | Coordinator | 2026-12-22 |

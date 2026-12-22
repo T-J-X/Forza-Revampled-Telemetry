@@ -8,6 +8,7 @@
 //! changed only by the coordinator (or a catalog re-cut).
 #![forbid(unsafe_code)]
 
+pub mod binnacle;
 pub mod catalog;
 pub mod clusters;
 pub mod common;

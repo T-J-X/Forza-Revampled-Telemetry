@@ -5,7 +5,7 @@
 - Stage: board
 - On the branch, not on `main`: the pods v5, the hub and the plastic grain with their recipe (`d719d09a`, 2026-12-16 13:00 UTC). `mod.rs` is still the scaffold, on the branch and on `main`.
 - Not committed in the worktree `.claude\worktrees\dash-z-nismo-sport-98858e`: v5.1 of the pods and hub (rendered 2026-12-16 17:58 UTC), its recipe, `ASSETS.md` and `TASK.md` (9 files). Commit them first.
-- Passed: board R4 (Lead · Design, 2026-12-09); pods v5 at Asset check (2026-12-16). Lead · Design sent v5 back on two shapes, the hub and the hoods. v5.1 answers both, but its hood hides the print: do not send it.
+- Passed: board R4 (Lead · Design, 2026-12-09); pods v5 at Asset check (2026-12-16). Lead · Design sent v5 back on two shapes, the hub and the hoods. v5.1 has both in the sizes of that day, which were wrong (item 1), and its hood hides the print: do not send it.
 - Back from plates to the board since 2026-12-22. Measured against references 01, 15 and 19, R4 itself is off: pod faces, scales and spacing, dial angle, emblem, ring and shift row. A fix starts on the board.
 - Ruled on 2026-12-22 (Lead · Design, 07:40 UTC): the gear stays at the car's own place, and the driven car's logo takes the place of the chrome Z, in the same chrome.
 - Needs: Penpot, then the 3070, then a build slot, then WSL goldens, then a panel seat.
@@ -21,13 +21,16 @@ Lifting the hood of v5.1 first would be lost work: the faces, scales and spacing
 
 ### 1. Board R5, everything in one round
 Lane: Penpot, a review
-- The pods and the dial by the measured numbers, with the white zone arcs, the white grooves and the trapezoid row. One pod as ruled beside one as measured.
+- The pods and the dial by the measured numbers, with the white zone arcs, the white grooves and the trapezoid row.
+- The hub as on `ref_01`: a black dome of 0.31 of the face with the needle over it. The 20 px of 2026-12-16 was wrong (Lead · Design, 2026-12-22, no. 190).
+- The hoods as on `ref_01`: they end near 2:35 and 9:30. The 4 and 8 o'clock of 2026-12-16 was wrong (Lead · Design, 2026-12-22, no. 191).
+- The pod numerals white at one constant level, 0.50 to begin with, and the ring's highlight up to 0.75 through a knee. Gear and speed stay the brightest things. The answer is yes; name photo `ref_01` in the request, and Lead · Design confirms it with the R0 of R5 (Lead · Design, 2026-12-22, no. 192).
 - Four limiter pictures: rest, build-up, the needle at noon with the whole row red, and the limiter as an on frame, an off frame and their difference.
 - The driven car's logo in the centre, in the chrome of the Z: on the board the Porsche, as its dial logo, because the free centre is 96 px wide and a wordmark would be 7 px high there. The name TJX, up to 220 px wide, where no needle crosses it.
 - Twin-gauge needles that stop at 0.37 of their radius, before the figures; the 1200 x 540 layout; the colour options.
-- The open questions below, in the same request.
+- The open question below, in the same request.
 
-Done when: the strobe box is 42 px at most, glow included, the logo reads at 1:1, orch-retro and Lead · Design have passed R5, and the open questions have their answers.
+Done when: the strobe box is 42 px at most, glow included, the logo reads at 1:1, orch-retro and Lead · Design have passed R5, and the open question has its answer.
 - Done: no
 
 ### 2. Plates, all in one render session
@@ -65,6 +68,4 @@ Done when: every closing line is answered, orch-retro has run the six-lead panel
 
 | Question | Who answers | Since |
 |---|---|---|
-| The hub is ruled at 20 px, 0.14 of the face. On ref_01 the volt pod's dome measures 0.30 to 0.33 of the face, with the needle over it; the other two pods are unclear. Which size? | Lead · Design, with R5 | 2026-12-22, not asked yet |
-| The hoods are ruled down to 4 and 8 o'clock. On ref_01 their visible ends stand at about 2:35 and 9:30. Which shape? | Lead · Design, with R5 | 2026-12-22, not asked yet |
-| R4 prints the pod numerals at 0.17, which reads grey. May they be white at one constant level up to 0.75, and the ring's highlight too, as the shared rules allow a recreation? | Lead · Design, with R5 | 2026-12-22, not asked yet |
+| Do the pod levels of item 1 hold on the drawn board: numerals at 0.50, the ring's highlight up to 0.75? | Lead · Design, with the R0 of R5 | 2026-12-22 |

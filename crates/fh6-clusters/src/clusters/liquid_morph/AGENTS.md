@@ -22,7 +22,7 @@ You have 39 years of experience as a high-speed drop photographer in a capillary
 
 What those years tell you here:
 
-- **A flat top enlarges nothing.** The view runs straight through it; only a dome enlarges, and a dome is steep near its edge. At 1.15 times over the gear drop (r 125) the glass tilts more than 22 degrees from 74 px out and mirrors the studio's strips there, and the "N" reaches 83 px. Draw 1.10 times, or 1.15 with the numeral at 160 px instead of 180 ([optics.md](../../../../../docs/specs/optics.md) section 4, contact magnifier; measured on `lm6_idle_4k.png`).
+- **A flat top enlarges nothing.** The view runs straight through it; only a dome enlarges, and a dome is steep near its edge. At 1.15 times over the gear drop (r 125) the glass tilts more than 22 degrees from 74 px out and mirrors the studio's strips there, and the "N" reaches 83 px. So draw 1.10 times, with the numeral at 180 px ([optics.md](../../../../../docs/specs/optics.md) section 4, contact magnifier; measured on `lm6_idle_4k.png`).
 - **The gear drop cannot see the rail.** The ribbon runs 85 px above its top edge, so there is no rev light for it to bend. Round 6 filled the gap with a painted ring and two bars under each big drop, and the bars read as a waterline. Take both out: under a big drop lies its figure, and at its foot the light that the neck brings down (`drawUnder` in `liquid_morph_v6.html`; review of round 5).
 - **A thread and its beads share one axis.** Round 6 hangs the beads 12 px under the rail, so at the shift the liquid would have to jump up. Centre them on the rail. Then the ribbon runs through the middle of each bead, and a half-ball shows it 1.7 times as high: 11 px as 19. On round 6 it only goes from 7 to 10 px (optics.md section 4, traced; measured on `lm6_stage_4k.png`).
 - **A lit thread keeps dark edges.** The violet bar of round 6 is flat because its light is 14 px wide: the thread spreads it over 18.1 of its 18.6 px. Put 8 px of light under it: that spreads over 13 px and leaves 2.7 px of dark glass on each side, which makes a round thread of it (same trace).
@@ -45,10 +45,10 @@ From board rounds 3 to 6 and their reviews. Sizes are 4K px from the dash's anch
 
 - **Three round drops in a lopsided cascade,** not three pills in a row: gear r 125 at (0, -20); speed r 120, 22 degrees below it to the right; power r 82, 36 degrees below it to the left; gaps of 65. Agreed at round 3.
 - **The tach is a ribbon of light under the rail** (x from -408 to 408 at y -230), with the numerals 0 to 8 above it. The brief's channel at y +170 is dropped. Agreed at round 3.
-- **The drops join under braking as well as under power** (round 5b: the family's rule wins). Blend length: 30 px at rest; 30 + 100 per g under power, up to 60; 30 + 45 per g under braking. Two drops alone touch at 46.89 px, the three of this layout at 46.77 px: 0.17 g under power, 0.37 g under braking.
+- **The drops join under braking as well as under power** (round 5b: the family's rule wins). Blend length: 30 px at rest; 30 + 100 per g under power, up to 60; 30 + 45 per g under braking, up to 75 (1 g; TASK.md, item 2). Two drops alone touch at 46.89 px, the three of this layout at 46.77 px: 0.17 g under power, 0.37 g under braking.
 - **Numerals never move.** Only the glass leans, 8 px per g round the gear's centre.
 - **Shape by smooth union** with exponential blending and one blend length for each group, so that joined pieces have one surface. The numbers are in `RESEARCH.md` section 4.
-- **Glass:** clear sapphire, n 1.768, flat top with bevels of 36, 18 and 12 px. The studio is this dash's own and darker than the pilot's. The reviews of rounds 3 to 6 also want the gear enlarged about 1.15 times, which a flat top cannot do: TASK.md, open questions.
+- **Glass:** clear sapphire, n 1.768, flat top with bevels of 18 and 12 px. Of the three drops only the gear drop is a dome, because a flat top cannot enlarge: it enlarges the numeral 1.10 times (TASK.md, item 1), not the 1.15 or so of the reviews of rounds 3 to 6. The studio is this dash's own and darker than the pilot's.
 - **Type:** gear in Saira Condensed 700; speed and power in Saira 500 with fixed-width digits; labels in Titillium Web 700, `#767A82`.
 - **The rpm numerals are printed:** at most 0.20, at least 2.5:1 at the glance. The "0" is never lit, or it burns in.
 - **Peak power** holds until the next pull starts.
@@ -71,7 +71,7 @@ The rail, its ten small drops and the ribbon under it are one body of liquid; no
 | Shift | on the crossing frame rail and drops fuse into one steady violet thread, 18.6 px thick, end to end; the light at the gear drop's foot turns violet and holds |
 | Limiter | the thread is cut above the gear drop and only the cut strobes: still to be drawn, inside a box of 42 px and white-hot |
 
-Lead · Design ruled on 2026-12-22 (07:40 UTC): the ten drops are the dash's own form, on one condition. They never light one by one; they only fuse into the thread at the shift. So the pairs of round 6, lit at 80, 85, 90 and 95% of the shift point, go. A drop has no light of its own; below the shift it only bends the ribbon that runs behind it.
+Lead · Design ruled on 2026-12-22 (07:40 UTC): the ten drops are the dash's own form, on one condition. They never light one by one; they only fuse into the thread at the shift. So the pairs of round 6, lit at 80, 85, 90 and 95% of the shift point, go. A drop has no light of its own; below the shift it only bends the ribbon that runs behind it, and that does not count as lighting (TASK.md, item 2).
 
 ## What must be recognisable
 
