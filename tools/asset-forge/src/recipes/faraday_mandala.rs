@@ -809,7 +809,9 @@ mod tests {
         let [x0, y0, x1, y1] = FRAME;
         assert!(x0 >= ENVELOPE[0] && y0 >= ENVELOPE[1] && x1 <= ENVELOPE[2] && y1 <= ENVELOPE[3]);
         let r = CHANNEL.1;
-        assert!(r <= x1.min(y1) && -r >= x0.max(y0), "the channel fits the frame");
+        for edge in [-x0, -y0, x1, y1] {
+            assert!(r <= edge, "the channel fits the frame");
+        }
         for sx in [-1.0, 1.0] {
             for m in [pod_mesh(sx), window_edge_mesh(sx), neck_mesh(sx)] {
                 assert!(m.verts.iter().all(|v| v[0] > x0 && v[0] < x1 && v[1] > y0 && v[1] < y1));
@@ -847,14 +849,13 @@ mod tests {
                 assert!(!m.faces.is_empty() && m.faces.iter().flatten().all(|&i| i < n));
                 assert_eq!(m.mats.len(), m.faces.len());
             }
+            // Every ring meets the next one all the way round.
+            let ring = 4 * (POD_SEGS + 1);
+            for m in [&pod, &edge] {
+                assert_eq!(m.faces.len(), m.verts.len() - ring, "a gap between two rings");
+            }
             // The pod's innermost ring lies under the edge, outside the glass.
-            let inner = pod
-                .verts
-                .iter()
-                .map(|v| v[1].abs())
-                .fold(f32::MAX, |a, y| a.min(y.max(0.0)));
-            assert!(inner < 1.0, "the ring runs all the way round");
-            let half_h = pod.verts[pod.verts.len() - 1 - 4 * POD_SEGS..]
+            let half_h = pod.verts[pod.verts.len() - ring..]
                 .iter()
                 .map(|v| v[1].abs())
                 .fold(0.0, f32::max);
