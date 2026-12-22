@@ -7,7 +7,7 @@
 //! Every coordinate counts from the dial's centre, in local px, y down.
 
 use super::motion::Flood;
-use super::scale::{ray, Scale, START, SWEEP};
+use super::scale::{advance, open_four, ray, Scale, START, SWEEP};
 use crate::common::bezel::on_screen;
 use crate::common::face_light::{self, FaceLight};
 use crate::common::hero_gear::HeroGear;
@@ -26,17 +26,20 @@ const RAIL_IN: f32 = 196.5;
 const HALF_IN: f32 = 188.0;
 /// The fine marks run over this many thousands at either end of the scale.
 const FINE_K: u32 = 2;
-/// The red zone's black ground, its red (it begins a little further out in the compact dial) and
-/// the limiter's mark: inner and outer radius.
-const RED_GROUND: [f32; 2] = [180.5, 209.5];
-/// See [`RED_GROUND`].
-const RED: [f32; 2] = [185.5, 206.0];
-/// See [`RED_GROUND`].
-const RED_COMPACT: [f32; 2] = [184.0, 206.0];
-/// See [`RED_GROUND`].
-const LIMITER_MARK: [f32; 2] = [183.5, 207.0];
-/// How far the black ground runs past the red at either end (degrees).
-const RED_CLEAR: [f32; 2] = [3.6, 3.8];
+/// The rail's own cells, filled with red between the live shift point and the live limiter. The
+/// compact dial has no inner line and fills a deeper band.
+const CELLS: [f32; 2] = [RAIL_IN, RAIL_OUT];
+/// See [`CELLS`].
+const CELLS_COMPACT: [f32; 2] = [192.0, RAIL_OUT];
+/// The low step on the wall behind those cells, as on the car: inner and outer radius.
+const STEP: [f32; 2] = [206.4, 215.2];
+/// See [`STEP`].
+const STEP_COMPACT: [f32; 2] = [206.4, 216.5];
+/// How far the step's bevelled ends run in: degrees, and at most this share of the step.
+const BEVEL: [f32; 2] = [1.9, 0.4];
+/// The red zone's print and what it lights up to on the limiter: the cells and the step's face,
+/// then its bevelled ends.
+const RED: [[u32; 2]; 2] = [[0xDC_4235, 0xFF_6350], [0xA5_281E, 0xD8_402E]];
 /// The tyre lamp, where the real car keeps its oil lamp.
 const TYRE_LAMP: Vec2 = Vec2::new(0.0, -135.0);
 /// The lamp window at 12 o'clock and the lens in it: inner and outer radius.
@@ -97,7 +100,7 @@ pub(super) struct Lamps {
 impl Lamps {
     /// The real dial's blue, the shift's amber and the limiter's red.
     pub(super) const OWN: Self = Self {
-        drive: [0.085, 0.40, 1.0],
+        drive: [0.012, 0.42, 1.0],
         shift: [1.0, 0.27, 0.03],
         limiter: [1.0, 0.035, 0.015],
     };
@@ -138,6 +141,18 @@ pub(super) fn shade(share: f32) -> Color {
 /// `ink` with its light scaled to the relative luminance `level`.
 fn at_level(ink: Color, level: f32) -> Color {
     ink.intensity(level / ink.luminance().max(1e-3))
+}
+
+/// The red zone's ink `i` ([`RED`]). Printed red keeps under the house level for light that never
+/// moves; `lit` brings it up on the limiter.
+fn red_ink(i: usize, lit: f32) -> Color {
+    let [printed, hot] = RED[i].map(Color::rgb_u32);
+    printed.lerp(hot, lit)
+}
+
+/// How far the bevelled ends of a step from `from` to `to` degrees run in (degrees).
+fn bevel(from: f32, to: f32) -> f32 {
+    BEVEL[0].min(BEVEL[1] * (to - from).max(0.0))
 }
 
 /// A band between two radii, over `sweep` degrees from `start` degrees clockwise from 12.
@@ -264,16 +279,31 @@ impl Dial {
     /// The scale: the rail and its marks, the red zone from `red[0]` to `red[1]` rpm when the car
     /// has one, the figures and the words.
     pub(super) fn print(&self, p: &mut Painter<'_>, scale: &Scale, red: Option<[f32; 2]>, light: &Flood) {
-        self.rail(p, scale, light.ring);
-        if let Some(rpm) = red {
-            self.red_zone(p, rpm.map(|r| scale.angle(r)), light.red);
+        let zone = red.map(|rpm| rpm.map(|r| scale.angle(r)));
+        if let Some([from, to]) = zone {
+            // Under the rail's lines, which run on over it.
+            let cells = if self.compact { CELLS_COMPACT } else { CELLS };
+            p.fill(&band(cells, from, to - from), red_ink(0, light.red));
+        }
+        self.rail(p, scale, light.ring, red.map_or(f32::INFINITY, |[shift, _]| shift));
+        if let Some(zone) = zone {
+            self.red_step(p, zone, light.red);
         }
         for ink in scale.ink() {
             p.shadow(&Shape::round_rect(ink, 6.0), Shadow::new(Vec2::ZERO, 2.5, shade(0.55)));
         }
         let figure = Heavy::new(self.font, scale.em(), scale.stroke(), self.inks.print);
         for (text, pen) in scale.figures() {
-            figure.draw(p, pen, text);
+            let Some(before) = text.strip_suffix('4') else {
+                figure.draw(p, pen, text);
+                continue;
+            };
+            if !before.is_empty() {
+                figure.draw(p, pen, before);
+            }
+            let pen = pen + vec2(advance(before) * scale.em(), 0.0);
+            let points = open_four(pen, scale.em(), scale.stroke());
+            p.fill(&Shape::Polygon { points: &points }, self.inks.print);
         }
         if self.compact {
             return;
@@ -287,7 +317,9 @@ impl Dial {
         word(16.5, 1.1, 0.0).draw(p, vec2(0.0, 136.0), "x1000");
     }
 
-    fn rail(&self, p: &mut Painter<'_>, scale: &Scale, warm: f32) {
+    /// The two rings and their marks. The fine marks at the upper end begin early enough to run
+    /// through the red zone, which starts at `shift` rpm.
+    fn rail(&self, p: &mut Painter<'_>, scale: &Scale, warm: f32, shift: f32) {
         let [outer, inner, half, fine] = self.inks.rail.map(|[cool, amber]| cool.lerp(amber, warm));
         let line = |r: f32, w: f32| Shape::arc(Vec2::ZERO, r, w, deg(START - 90.0), deg(SWEEP), Cap::Butt);
         let marks = |from: u32, thousands: u32, each: u32, reach: f32, w: f32| {
@@ -308,30 +340,31 @@ impl Dial {
         if top <= 2 * FINE_K {
             p.fill(&marks(0, top, 10, RAIL_IN, 1.0), fine);
         } else {
+            let from = if shift.is_finite() {
+                scale.thousand_under(shift).min(top - FINE_K)
+            } else {
+                top - FINE_K
+            };
             p.fill(&marks(0, FINE_K, 10, RAIL_IN, 1.0), fine);
-            p.fill(&marks(top - FINE_K, FINE_K, 10, RAIL_IN, 1.0), fine);
+            p.fill(&marks(from, top - from, 10, RAIL_IN, 1.0), fine);
         }
         p.fill(&marks(0, top, 2, HALF_IN, 1.5), half);
     }
 
-    /// The rail's own squares filled with red from the live shift point to the live limiter, and
-    /// lit up while the engine is on it.
-    fn red_zone(&self, p: &mut Painter<'_>, [from, to]: [f32; 2], lit: f32) {
-        let [before, after] = RED_CLEAR;
-        p.fill(
-            &band(RED_GROUND, from - before, to - from + before + after),
-            Color::rgb_u32(0x03_0303),
-        );
-        // Printed red keeps under the house level for light that never moves.
-        let printed = Color::rgb_u32(0xDC_4235);
-        let red = printed.lerp(Color::rgb_u32(0xFF_6350), lit);
-        let reach = if self.compact { RED_COMPACT } else { RED };
-        p.fill(&band(reach, from - 0.3, to - from + 0.3), red);
-        let end = ray(to);
-        p.fill(
-            &Shape::line(end * LIMITER_MARK[0], end * LIMITER_MARK[1], 2.4),
-            self.inks.print,
-        );
+    /// The car's low step on the wall behind the red cells, between two angles, and the limiter's
+    /// longer rung. Both light up while the engine is on the limiter.
+    fn red_step(&self, p: &mut Painter<'_>, [from, to]: [f32; 2], lit: f32) {
+        let [inner, outer] = if self.compact { STEP_COMPACT } else { STEP };
+        let bevel = bevel(from, to);
+        // The face laps its bevels by a hair, or the joint would show the wall.
+        let face = band([inner, outer], from + bevel - 0.05, to - from - 2.0 * bevel + 0.1);
+        p.fill(&face, red_ink(0, lit));
+        for (end, top) in [(from, from + bevel), (to, to - bevel)] {
+            let points = [ray(end) * inner, ray(top) * outer, ray(top) * inner];
+            p.fill(&Shape::Polygon { points: &points }, red_ink(1, lit));
+        }
+        let (rung, width) = (ray(to), if self.compact { 3.0 } else { 2.4 });
+        p.fill(&Shape::line(rung * HALF_IN, rung * RAIL_OUT, width), self.inks.print);
     }
 
     /// The tyre lamp: lit while the tyres are cold.
@@ -467,8 +500,22 @@ mod tests {
 
     #[test]
     fn printed_red_keeps_under_the_house_level_and_lights_up_on_the_limiter() {
-        assert!(Color::rgb_u32(0xDC_4235).luminance() < 0.2, "RL18");
-        assert!(Color::rgb_u32(0xFF_6350).luminance() > 0.3);
+        for i in 0..RED.len() {
+            assert!(red_ink(i, 0.0).luminance() < 0.2, "RL18");
+            assert!(red_ink(i, 1.0).luminance() > red_ink(i, 0.0).luminance() * 1.5);
+        }
+        assert!(red_ink(0, 1.0).luminance() > 0.3);
+    }
+
+    #[test]
+    fn the_red_step_keeps_a_face_on_every_car() {
+        // The automatic shift point stands 120 rpm under where the limiter's state begins.
+        for limiter in [4_500.0, 7_050.0, 8_700.0, 14_000.0, 21_500.0] {
+            let scale = Scale::new(limiter, false);
+            let [from, to] = [limiter * 0.985 - 120.0, limiter].map(|rpm| scale.angle(rpm));
+            assert!(to - from - 2.0 * bevel(from, to) > 0.19 * (to - from), "{limiter}");
+        }
+        assert_eq!(bevel(10.0, 10.0), 0.0);
     }
 
     #[test]

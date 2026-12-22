@@ -27,7 +27,7 @@
 //! | 1 | shift light | the wall, r 207 to 230, and the ring round the cap, r 85 |
 //! | 1 | limiter light | the window at 12 o'clock, r 242 to 251, 36 px wide |
 //! | 2 | speed | left screen, centre (-332, 50), cap height 42 |
-//! | 3 | needle, scale | tip at r 197; rail r 196 to 205; figures inside r 182; 0 at 137 degrees clockwise from 12, then 271 degrees |
+//! | 3 | needle, scale | tip at r 179; rail r 196 to 205; figures inside r 182; 0 at 137 degrees clockwise from 12, then 271 degrees |
 //! | 4 | tyres, fuel, heat, brake | left screen, x -616 to -300 |
 //! | 4 | G, power, throttle | right screen, x 294 to 616 |
 //! | 5 | logo zone | right screen, x 442 to 606, y -20 to 20 |
@@ -241,7 +241,7 @@ impl Cluster for T50Floodlit {
             }
             hardware.face(p, flood, lamps);
             dial.print(p, scale, red_zone(&self.sig), flood);
-            hardware.blocks(p, scale.blocks(self.sig.shift_rpm, limiter(&self.sig)), flood, lamps);
+            hardware.blocks(p, scale.blocks(), flood, lamps);
             dial.tyre_lamp(p, self.screens.tyres.lens());
             let angle = scale.angle(self.needle.rpm());
             hardware.needle(p, angle, dial.cap(), compact, flood, lamps);

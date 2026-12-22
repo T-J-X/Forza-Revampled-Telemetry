@@ -15,8 +15,6 @@ pub(super) const SWEEP: f32 = 271.0;
 const LONGEST: u32 = 30;
 /// Room for the figures of the fullest scale, the car's own: 0 to 13.
 const MOST_FIGURES: usize = 14;
-/// A block at a thousand steps aside when it stands closer than this to the red zone (degrees).
-const BLOCK_CLEAR: f32 = 4.6;
 
 /// The figures as text, so that drawing them allocates nothing.
 const FIGURES: [&str; LONGEST as usize + 1] = [
@@ -29,8 +27,29 @@ const ADVANCE: [f32; 10] = [
     0.9512, 0.9512, 0.9512, 0.9512, 1.0, 0.9512, 0.9512, 0.9688, 0.9512, 0.9688,
 ];
 
-/// The outermost points of Michroma's 0 to 9 (their convex hulls to 0.004 em), in em from the pen,
-/// y up: the only points of a figure that can touch a circle round it.
+/// The car's 4 is open at the top, Michroma's is closed: the open one's outline in the box of
+/// Michroma's, x right and y down, both 0 to 1.
+const OPEN_FOUR: [[f32; 2]; 14] = [
+    [0.0, 0.0],
+    [0.205, 0.0],
+    [0.205, 0.49],
+    [0.38, 0.49],
+    [0.38, 0.19],
+    [0.61, 0.19],
+    [0.61, 0.49],
+    [1.0, 0.49],
+    [1.0, 0.735],
+    [0.61, 0.735],
+    [0.61, 1.0],
+    [0.38, 1.0],
+    [0.38, 0.735],
+    [0.0, 0.735],
+];
+/// That box, in em: where it begins right of the pen, its width and its height over the baseline.
+const FOUR_BOX: [f32; 3] = [0.063, 0.875, 0.75];
+
+/// The outermost points of Michroma's 0 to 9, and of the open 4 (their convex hulls to 0.004 em),
+/// in em from the pen, y up: the only points of a figure that can touch a circle round it.
 const OUTLINE: [&[[f32; 2]]; 10] = [
     &[
         [0.063, 0.245],
@@ -92,14 +111,14 @@ const OUTLINE: [&[[f32; 2]]; 10] = [
         [0.064, 0.617],
     ],
     &[
-        [0.063, 0.156],
-        [0.719, 0.0],
-        [0.813, 0.0],
-        [0.938, 0.156],
-        [0.938, 0.234],
-        [0.813, 0.75],
-        [0.688, 0.75],
-        [0.063, 0.25],
+        [0.063, 0.199],
+        [0.396, 0.0],
+        [0.597, 0.0],
+        [0.938, 0.199],
+        [0.938, 0.383],
+        [0.597, 0.608],
+        [0.242, 0.75],
+        [0.063, 0.75],
     ],
     &[
         [0.086, 0.151],
@@ -183,6 +202,21 @@ const OUTLINE: [&[[f32; 2]]; 10] = [
 pub(super) fn ray(degrees: f32) -> Vec2 {
     let (s, c) = degrees.to_radians().sin_cos();
     vec2(s, -c)
+}
+
+/// How far the pen moves over `figures`, in em.
+pub(super) fn advance(figures: &str) -> f32 {
+    figures
+        .bytes()
+        .filter_map(|b| ADVANCE.get(usize::from(b.wrapping_sub(b'0'))))
+        .sum()
+}
+
+/// The outline of an open 4 with its pen at `pen`, a stroke of `stroke` px laid round it.
+pub(super) fn open_four(pen: Vec2, em: f32, stroke: f32) -> [Vec2; 14] {
+    let [left, wide, high] = FOUR_BOX.map(|v| v * em);
+    let from = pen + vec2(left - stroke * 0.5, -high - stroke * 0.5);
+    OPEN_FOUR.map(|[u, v]| from + vec2(u * (wide + stroke), v * (high + stroke)))
 }
 
 /// The scale's end for a limiter: the next whole thousand at or above it, 1 to 30.
@@ -338,16 +372,21 @@ impl Scale {
         })
     }
 
-    /// The angles of the raised blocks: one at each thousand, none where the red zone runs from
-    /// `shift_rpm` to `limiter_rpm`.
-    pub(super) fn blocks(&self, shift_rpm: f32, limiter_rpm: f32) -> impl Iterator<Item = f32> + '_ {
-        let (from, to) = (
-            self.angle(shift_rpm) - BLOCK_CLEAR,
-            self.angle(limiter_rpm) + BLOCK_CLEAR,
-        );
-        (0..=self.top)
-            .map(|q| self.angle(q as f32 * 1000.0))
-            .filter(move |a| *a <= from || *a >= to)
+    /// The whole thousand at or under `rpm`, between the scale's ends.
+    pub(super) fn thousand_under(&self, rpm: f32) -> u32 {
+        let k = (rpm / 1000.0).floor();
+        // Clamped to 0..=30 before the cast; what is not a number is 0.
+        if k.is_finite() {
+            k.clamp(0.0, self.top as f32) as u32
+        } else {
+            0
+        }
+    }
+
+    /// The angles of the raised blocks: one at each thousand, through the red zone too, as on the
+    /// car.
+    pub(super) fn blocks(&self) -> impl Iterator<Item = f32> + '_ {
+        (0..=self.top).map(|q| self.angle(q as f32 * 1000.0))
     }
 }
 
@@ -411,14 +450,14 @@ mod tests {
             ("1", 37.0, 161.9),
             ("2", -48.7, 157.1),
             ("3", -120.8, 111.4),
-            ("4", -161.1, 35.9),
+            ("4", -161.4, 35.9),
             ("5", -156.8, -49.6),
             ("6", -110.7, -121.5),
             ("7", -35.0, -161.6),
             ("8", 51.0, -157.9),
             ("9", 122.1, -109.9),
         ];
-        let thirteen = [("0", 114.3, 122.6), ("4", -108.9, 128.0), ("9", -96.8, -136.3)];
+        let thirteen = [("0", 114.3, 122.6), ("4", -109.5, 128.7), ("9", -96.8, -136.3)];
         for (limiter, board) in [(8700.0, &nine[..]), (12_100.0, &thirteen[..])] {
             let s = Scale::new(limiter, false);
             for (text, x, y) in board {
@@ -501,19 +540,39 @@ mod tests {
     }
 
     #[test]
-    fn the_blocks_leave_the_red_zone_free_on_any_car() {
+    fn a_block_stands_at_every_thousand_on_any_car() {
         for limiter in LIMITERS {
             let s = Scale::new(limiter, false);
-            let shift = limiter * 0.97;
-            let (a0, a1) = (s.angle(shift), s.angle(limiter));
-            assert!(a0 < a1 && a1 <= START + SWEEP, "{limiter}: {a0} {a1}");
-            for a in s.blocks(shift, limiter) {
-                assert!(
-                    a <= a0 - BLOCK_CLEAR || a >= a1 + BLOCK_CLEAR,
-                    "{limiter}: block at {a}"
-                );
-            }
-            assert!(s.blocks(shift, limiter).count() + 3 >= s.top() as usize, "{limiter}");
+            let all: Vec<f32> = s.blocks().collect();
+            assert_eq!(all.len(), s.top() as usize + 1, "{limiter}");
+            assert_eq!((all[0], all[all.len() - 1]), (START, START + SWEEP), "{limiter}");
+        }
+    }
+
+    #[test]
+    fn the_open_4_is_placed_by_its_own_outline() {
+        // From every side the hull in `OUTLINE` reaches as far as the drawn outline does.
+        let drawn = open_four(Vec2::ZERO, 1.0, 0.0);
+        for k in 0..72 {
+            let dir = ray(k as f32 * 5.0);
+            let most = |points: &mut dyn Iterator<Item = Vec2>| points.map(|p| p.dot(dir)).fold(f32::MIN, f32::max);
+            let (a, b) = (most(&mut drawn.into_iter()), most(&mut outline(4)));
+            assert!((a - b).abs() < 0.004, "{k}: {a} against {b}");
+        }
+        // A stroke grows the box by half its width on every side.
+        let heavy = open_four(Vec2::ZERO, 1.0, 0.1);
+        let edge = |of: &[Vec2], pick: fn(f32, f32) -> f32, from: f32| of.iter().map(|p| p.x).fold(from, pick);
+        assert!((edge(&heavy, f32::min, 9.0) - (0.063 - 0.05)).abs() < 1e-5);
+        assert!((edge(&heavy, f32::max, -9.0) - (0.938 + 0.05)).abs() < 1e-5);
+        assert_eq!(advance("1"), ADVANCE[1]);
+        assert_eq!(advance(""), 0.0);
+    }
+
+    #[test]
+    fn the_thousand_under_a_speed_stays_on_the_scale() {
+        let s = Scale::new(8700.0, false);
+        for (rpm, k) in [(8450.0, 8), (8000.0, 8), (-5.0, 0), (1.0e9, 9), (f32::NAN, 0)] {
+            assert_eq!(s.thousand_under(rpm), k, "{rpm}");
         }
     }
 

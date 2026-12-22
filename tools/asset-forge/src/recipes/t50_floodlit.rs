@@ -813,10 +813,10 @@ mod tests {
 
     #[test]
     fn a_part_that_would_come_back_is_not_written() {
-        // Turned metal with a soft crest, then the same with its highlight left alone.
+        // Turned metal with a soft crest over 4% of it, then the same with its highlight left alone.
         let bar = |peak: f32| {
             Img::from_fn(120, 120, 4, |x, y| {
-                let d = (y as f32 - 60.0) / 6.0;
+                let d = (y as f32 - 60.0) / 3.0;
                 let grain = 1.0 + 0.2 * (img::hash_unit(x as u32, y as u32, 0, 9) - 0.5);
                 let v = img::srgb_encode((0.012 + peak * (-0.5 * d * d).exp()) * grain);
                 [v, v, v, 1.0]
