@@ -18,4 +18,4 @@ cargo test -p fh6-clusters twin_dial_charm
 FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters twin_dial_charm
 cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster TwinDialCharm --stats
 ```
-`preview-export --cluster` writes `mockups/TwinDialCharm/`: the 4 review states at 4K (cockpit and hood), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges. Goldens are written and checked on lavapipe in WSL only ([docs/goldens.md](../../../../../docs/goldens.md)).
+`preview-export --cluster` writes `mockups/TwinDialCharm/`: the 4 review states at 4K (cockpit and hood), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges. Goldens are written and checked on lavapipe only, on GitHub or in WSL ([docs/goldens.md](../../../../../docs/goldens.md)).

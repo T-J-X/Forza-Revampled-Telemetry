@@ -52,13 +52,72 @@ pub enum Pool {
         /// Alpha deep inside (0..1).
         alpha: f32,
     },
+    /// A [`Pool::RoundRect`] whose top edge bows up in the middle, on an arc that runs on from its
+    /// two round corners: the shape of a plate under a binnacle's hood.
+    Arched {
+        /// The rectangle under the arc (target pixels).
+        rect: Rect,
+        /// Corner radius (target pixels).
+        radius: f32,
+        /// How far the arc rises over the rectangle's top (target pixels).
+        rise: f32,
+        /// Softness (target pixels).
+        sigma: f32,
+        /// Alpha deep inside (0..1).
+        alpha: f32,
+    },
 }
+
+/// A frame's pools, in the order they lie over each other: a list of at most [`MAX_POOLS`] that
+/// allocates nothing.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Pools {
+    list: [Pool; MAX_POOLS],
+    len: usize,
+}
+
+impl Pools {
+    /// No pools.
+    pub const NONE: Pools = Pools {
+        list: [NO_POOL; MAX_POOLS],
+        len: 0,
+    };
+
+    /// The pools.
+    #[must_use]
+    pub fn as_slice(&self) -> &[Pool] {
+        self.list.get(..self.len).unwrap_or(&[])
+    }
+
+    /// Adds a pool over the others; a full list drops it.
+    pub fn push(&mut self, pool: Pool) {
+        if let Some(slot) = self.list.get_mut(self.len) {
+            *slot = pool;
+            self.len += 1;
+        }
+    }
+}
+
+/// A pool slot that holds nothing.
+pub(crate) const NO_POOL: Pool = Pool::Ellipse {
+    center: Vec2::ZERO,
+    radii: Vec2::ZERO,
+    alpha: 0.0,
+};
 
 impl Pool {
     /// True when the pool can darken something: a finite shape with some area and alpha.
     #[must_use]
     pub fn is_visible(&self) -> bool {
         let finite = |v: Vec2| v.x.is_finite() && v.y.is_finite();
+        let solid = |rect: Rect, sizes: [f32; 3], alpha: f32| {
+            finite(rect.min)
+                && finite(rect.max)
+                && !rect.is_empty()
+                && sizes.iter().all(|v| v.is_finite())
+                && alpha.is_finite()
+                && alpha > 0.0
+        };
         match *self {
             Pool::Ellipse { center, radii, alpha } => {
                 finite(center) && finite(radii) && radii.x > 0.0 && radii.y > 0.0 && alpha.is_finite() && alpha > 0.0
@@ -68,14 +127,26 @@ impl Pool {
                 radius,
                 sigma,
                 alpha,
-            } => {
-                finite(rect.min)
-                    && finite(rect.max)
-                    && !rect.is_empty()
-                    && radius.is_finite()
-                    && sigma.is_finite()
-                    && alpha.is_finite()
-                    && alpha > 0.0
+            } => solid(rect, [radius, 0.0, sigma], alpha),
+            Pool::Arched {
+                rect,
+                radius,
+                rise,
+                sigma,
+                alpha,
+            } => solid(rect, [radius, rise, sigma], alpha),
+        }
+    }
+
+    /// How far the top edge bows up in the middle (target pixels), on an arc of less than a half
+    /// circle.
+    fn rise(&self) -> f32 {
+        match *self {
+            Pool::Ellipse { .. } | Pool::RoundRect { .. } => 0.0,
+            Pool::Arched { rect, radius, rise, .. } => {
+                let half = rect.size() * 0.5;
+                let chord = half.x - radius.clamp(0.0, half.x.min(half.y).max(0.0));
+                rise.clamp(0.0, 0.99 * chord.max(0.0))
             }
         }
     }
@@ -85,7 +156,11 @@ impl Pool {
     pub fn bounds(&self) -> Rect {
         match *self {
             Pool::Ellipse { center, radii, .. } => Rect::from_points(center - radii, center + radii),
-            Pool::RoundRect { rect, sigma, .. } => rect.expand(REACH_SIGMAS * sigma.max(0.0)),
+            Pool::RoundRect { rect, sigma, .. } | Pool::Arched { rect, sigma, .. } => {
+                let mut bounds = rect.expand(REACH_SIGMAS * sigma.max(0.0));
+                bounds.min.y -= self.rise();
+                bounds
+            }
         }
     }
 
@@ -113,9 +188,16 @@ impl Pool {
                 radius,
                 sigma,
                 alpha,
+            }
+            | Pool::Arched {
+                rect,
+                radius,
+                sigma,
+                alpha,
+                ..
             } => {
                 let half = rect.size() * 0.5;
-                let d = sd_round_box(p - rect.center(), half, radius);
+                let d = sd_arched_box(p - rect.center(), half, radius, self.rise());
                 let sigma = sigma.max(1e-4);
                 alpha.clamp(0.0, 1.0) * 0.5 * (1.0 - erf(d / (sigma * std::f32::consts::SQRT_2)))
             }
@@ -141,11 +223,19 @@ impl Pool {
                 radius,
                 sigma,
                 alpha,
+            }
+            | Pool::Arched {
+                rect,
+                radius,
+                sigma,
+                alpha,
+                ..
             } => {
                 let (c, half) = (rect.center(), rect.size() * 0.5);
+                let kind = KIND_ROUND_RECT + self.rise();
                 GpuPool {
                     shape: [c.x, c.y, half.x, half.y],
-                    style: [radius.max(0.0), sigma.max(1e-4), alpha.clamp(0.0, 1.0), KIND_ROUND_RECT],
+                    style: [radius.max(0.0), sigma.max(1e-4), alpha.clamp(0.0, 1.0), kind],
                 }
             }
         }
@@ -153,6 +243,7 @@ impl Pool {
 }
 
 const KIND_ELLIPSE: f32 = 1.0;
+/// A rounded rectangle. What a pool's kind has over this is the rise of its arc (target pixels).
 const KIND_ROUND_RECT: f32 = 2.0;
 
 /// One pool in the uniform block: `shape` is the centre and the half size, `style` the corner
@@ -180,6 +271,26 @@ fn sd_round_box(p: Vec2, half: Vec2, radius: f32) -> f32 {
     let r = radius.clamp(0.0, half.x.min(half.y));
     let q = vec2(p.x.abs() - half.x + r, p.y.abs() - half.y + r);
     vec2(q.x.max(0.0), q.y.max(0.0)).length() + q.x.max(q.y).min(0.0) - r
+}
+
+/// Distance to a rounded box whose top edge bows up by `rise` in the middle (the shader's
+/// `sd_arched_box`).
+fn sd_arched_box(p: Vec2, half: Vec2, radius: f32, rise: f32) -> f32 {
+    let plain = sd_round_box(p, half, radius);
+    if rise <= 0.0 {
+        return plain;
+    }
+    // The arc's radius, through the middles of the top corners.
+    let r = radius.clamp(0.0, half.x.min(half.y));
+    let chord = half.x - r;
+    let arc = 0.5 * (chord * chord + rise * rise) / rise;
+    // From the arc's centre. Past the ends of the arc the box's own corners go on.
+    let q = vec2(p.x.abs(), p.y + half.y - r + rise - arc);
+    if q.x * (arc - rise) > -q.y * chord {
+        return plain;
+    }
+    // All of it under the arc is inside, down to the middle of the box.
+    plain.min((q.length() - arc - r).max(p.y))
 }
 
 /// The error function as the shaders approximate it (Abramowitz and Stegun 7.1.26, within
@@ -248,6 +359,52 @@ mod tests {
         assert!(out < 1e-4, "at the edge of its bounds: {out}");
         assert!(pool.bounds().contains(vec2(1000.0 - 359.0, 550.0)));
         assert!(!pool.bounds().contains(vec2(1000.0 - 361.0, 550.0)));
+    }
+
+    #[test]
+    fn an_arched_pool_is_half_as_dark_all_along_its_arc_and_a_flat_one_is_a_rounded_rectangle() {
+        let rect = Rect::from_xywh(1000.0, 400.0, 1200.0, 500.0);
+        let (radius, sigma, alpha) = (80.0, 20.0, 0.9);
+        let arched = |rise: f32| Pool::Arched {
+            rect,
+            radius,
+            rise,
+            sigma,
+            alpha,
+        };
+        let pool = arched(100.0);
+        // Along the arc's outside, from corner to corner: its circle runs through the middles of
+        // the top corners and through 100 px over the line between them.
+        let chord: f32 = 520.0;
+        let arc = 0.5 * (chord * chord + 100.0 * 100.0) / 100.0;
+        let centre = vec2(1600.0, 480.0 - 100.0 + arc);
+        let end = (chord / arc).asin();
+        for i in 0..=20 {
+            let a = end * (0.1 * i as f32 - 1.0);
+            let p = centre + vec2(a.sin(), -a.cos()) * (arc + radius);
+            assert!((pool.alpha_at(p) - 0.45).abs() < 2e-3, "{i}: {}", pool.alpha_at(p));
+        }
+        assert!((pool.alpha_at(vec2(1600.0, 300.0)) - 0.45).abs() < 1e-3, "the top");
+        assert!((pool.alpha_at(vec2(1000.0, 650.0)) - 0.45).abs() < 1e-3, "the side");
+        assert!((pool.alpha_at(vec2(1600.0, 900.0)) - 0.45).abs() < 1e-3, "the foot");
+        // Nothing under the arc is lighter than the core, and the bounds hold all of it.
+        for y in [400.0, 480.0, 560.0, 640.0, 660.0, 800.0] {
+            assert!((pool.alpha_at(vec2(1600.0, y)) - 0.9).abs() < 1e-3, "at {y}");
+        }
+        assert_eq!(pool.bounds(), Rect::from_xywh(920.0, 220.0, 1360.0, 760.0));
+        // With no rise it is the rounded rectangle, and a wild one stays an arc.
+        let flat = Pool::RoundRect {
+            rect,
+            radius,
+            sigma,
+            alpha,
+        };
+        assert_eq!(arched(0.0).gpu(), flat.gpu());
+        for p in [vec2(1600.0, 390.0), vec2(1010.0, 410.0), vec2(2230.0, 600.0)] {
+            assert_eq!(arched(0.0).alpha_at(p), flat.alpha_at(p));
+            assert!(arched(1e6).alpha_at(p).is_finite());
+        }
+        assert!(!arched(f32::NAN).is_visible());
     }
 
     #[test]

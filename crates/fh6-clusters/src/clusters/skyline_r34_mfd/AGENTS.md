@@ -1,95 +1,101 @@
 # SkylineR34Mfd: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. A thread that builds this dash reads, in order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md). The dash's real work is on the branch `claude/project-thread-tenxez` (draft PR #22): read `RESEARCH.md`, `README.md` (the board plan and Penpot IDs) and `spec.md` (the OSD keys) there; they are not on `main` yet, and there is no `HANDOVER.md` yet.
+The night meters of the Nissan Skyline GT-R R34 on one brushed aluminium binnacle, with the car's real Multi Function Display in its own housing beside them.
 
-## Catalog row
-
-The build-order table of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for this row, and only the dash chain edits it.
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [spec.md](spec.md). `RESEARCH.md` is on the branch only.
 
 | Field | Value |
 |---|---|
-| Dash and snake name | `SkylineR34Mfd`, `skyline_r34_mfd` |
-| Build # and catalog row | build #12, catalog row 50 |
-| Category and shelf | Retro, shelf 2 of 8 (`catalog.rs`) |
-| Family | Classic Analog, spec [classic-analog.md](../../../../../docs/design/families/classic-analog.md) |
-| Target | `inspired`: keep the named, recognisable parts of the R34 Skyline GT-R's stock meters and its Multi Function Display (the game car is the 2000 Nissan Skyline GT-R V-Spec II), measured from the real hardware, and list every departure with its reason |
-| Views | cockpit only |
-| Pattern-setter | no (the family's is `PorscheAnalog`) |
-| Status on `main`, 2026-12-01 | ◐ in progress: `mod.rs` on `main` is still the shared scaffold; the first module is on the branch |
+| Names | `SkylineR34Mfd`, `skyline_r34_mfd`, "Skyline R34 MFD" |
+| Build | #12, catalog row 50 |
+| Category, shelf | Retro, shelf 2 |
+| Family | [classic-analog](../../../../../docs/design/families/classic-analog.md) |
+| Target | `inspired`: the R34 GT-R's own parts, with the changes listed below |
+| Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
+| Design hat | 3B |
+| Penpot page | `07 · SkylineR34Mfd`, `3e0af569-b4a5-8015-8009-03d1b1794066` (still holds the old board v3) |
+| Branch and PR | `claude/project-thread-tenxez`, PR 22 |
 
-## Who leads
+## Who you are
 
-Design Council hat **3B** by the phase 7 mapping for its family (classic analog and horology). Root AGENTS.md names `PorscheAnalog` under 3B with "crisp 992 GT3 Weissach dial ticks, an illuminated needle hub and a sequential shift ring"; that mandate names the Porsche's own parts, and this dash takes its parts from the R34's meters and MFD instead. Its category, Retro, also carries the Retro wish and DESIGN_BAR §3, which 3B applies here. 3B owns the Penpot page, the signature moments and the design section of the closing review.
+You have 39 years of experience as a combination-meter engineer for Nissan's GT-R cars: you have laid out, back-lit, calibrated and rebuilt the meters of the R32, R33 and R34, and repaired the 5.8-inch screen and the REV. lamp of the R34's display. On this dash you answer for a driver of the real V-Spec knowing both meters and the MFD as that car's own, down to the way the light sits in them.
 
-## Rules that bind it
+What those years tell you here (R is the radius of a dial's hole in the panel, 240 px on the rev counter of board v4.1; photo names are in `references\more\`):
+- **The V-Spec's rev scale bends.** The first 1,000 rpm take 10 degrees, each of the next two 15, and each from 3,000 to 10,000 takes 30: 250 in all. 0, 1 and 2 are printed at 0.6 of the size of the rest. The even scale in the night photo is another face of this car. Board v4.1 draws an even 270; v4.2 takes the bent one. (`stock_cluster_tach_closeup_qest.jpg` and the straight-on photo, every major tick within 0.7 degrees; [Strike Engine](https://strikeengine.com/?p=7801943) names the V-Spec)
+- **The grain stands upright.** The panel is brushed from top to bottom; board and plate lay it on its side. Upright grain spreads a light sideways, so the bright band lies across the panel and the hairlines cut into it. Turn grain and highlight together before the next render. (`stock_cluster_straight_on_lit_qest.jpg`: between the dials the grey changes about 3.5 times as much across the panel as down it)
+- **The dials have no ring.** Each is a plain hole in the aluminium with a gloss black wall, 0.03 R wide in the photo, 7 px on ours. The red "band" of small photos is that wall mirroring the lit ticks one by one, at 4 % of their light. v4.2 takes the plain hole with its mirrored ticks, and the chrome rings of v4.1 go. (tach close-up, measured)
+- **The needle is a lamp.** It is a red light pipe in a black carrier. The bar runs over its flat cap without a break, from 0.23 R behind the centre to 0.85 R, and at night its tail is the brightest part: red 230 there, 110 to 175 along the rest. Render the carrier and light the bar; no enamel, and no dome on top of it. (tach close-up; `night_stock_meters_bulbs_kanibari.jpg`)
+- **The small dial lies behind the big face.** The oil scale sits on its own plate under a cut without a frame, 1.14 R wide. Only the odometer has a frame: black, with pointed ends. So the gear sits below the face and the face's edge shades it. (tach and speedometer close-ups)
+- **Two screws hold each big face.** Gloss black pan heads with a cross, at 3 and 9 o'clock, 0.29 R out: 69 px on our rev counter, each 9 px in radius. They give the flat print its scale. Board and recipe have none. (both close-ups, measured)
+- **One lens covers everything.** A single clear cover spans panel and dials, so one reflection runs across both dials. The board draws an arc on each. Draw one soft streak over the metal and nothing over live data. (`stock_cluster_daylight_front_jdmgarage.jpg`)
+- **The screen's dots are too small to draw.** The real MFD has 400 x 234 dots; on our 334 x 196 px screen a dot is 0.84 px. The board's 8 px grid is a pattern the car never had. Leave it out and keep the shapes clean. (RESEARCH.md 8.1; `boards\v4\gen4.mjs`, l.322)
+- **Miles have their own dial.** The one source we have gives the GT-R's speedometer as 180 mph or 300 km/h; the board's 320 km/h is the range of the Nismo meter. Where our dials end is ruled ([TASK.md](TASK.md), item 1). A photo of the mile face is still wanted, for its numerals and their steps. ([Supercar Nostalgia](https://supercarnostalgia.com/blog/nissan-r34-skyline-gt-r); RESEARCH.md C2, C6)
 
-- [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1: inspect the five goldens and the reference photos before any board change, and run the reuse gate.
-- DESIGN_BAR §3, the Retro rule: realistic period hardware (dial faces, printed scales, needles with hubs and shadows, the acrylic in front, the LCD as it really lit), never stylised modern UI; OSD keys for needle colour, backlight/display colour and dial face colour, starting from the real car's colours; every key listed in `spec.md`, `mod.rs` and `HANDOVER.md`; gear, speed and shift lights readable in every choice.
-- DESIGN_BAR §4: the lamp row stays dark until its threshold and fills outside-in; red zones switch on the threshold frame, steady; readouts held by `Hysteresis`; printed ink and other static parts at or under 0.20 relative luminance.
-- DESIGN_BAR §5: primary sources for every constant; extreme car specs for the scale (`EngineMaxRpm` from low-rev to EV); `bezel::over_clear` for translucent parts over clear pixels; goldens on lavapipe in WSL only.
-- Family spec: one moving light, depth from stacked layers, true-black faces; no digits under a needle path; no ghost 8s on analog faces; limiter: only the strip strobes, the face takes no flashing wash.
-- Target rule (`inspired`): the parts kept, measured from the real display, and the departures with reasons (`RESEARCH.md` §6 lists them).
-- Category line ("A render must show"): one named instrument or display technology of its era, drawn as that technology really looks; realistic old-school meters faithful to the real period hardware, never stylised UI.
-- Retro wish (CATALOG): the R34's stock night meters and its MFD dials are the category's own example; the board is checked against the real meters' photos.
-- Maths row: none; this dash draws no fluid, field, wave, lens or generative figure. The modelled ATTESA front-torque dial is a labelled `MODEL` (CATALOG "Flash and telemetry": models are labelled), driven by fields the 97% rule has not cleared (tyre slip), so it says so in the handover.
-- Brief Risk line: no tile designed before its real page is in `RESEARCH.md`; the low-resolution period screen keeps its pixel grid as a visible, deliberate texture with crisp numbers above it; the gear window is this dash's addition, at cap 150 or more, and must win the glance; the 12-lamp row replaces the single red shift LED and is listed; red zones use `warning`; perf estimate 0.25 ms.
+You send it back when:
+- the hairlines of the panel lie on their side, or the highlight runs along them;
+- a dial's wall is bright on the light's own side: that turns the well into a bump;
+- a needle's red bar stops at the cap, or is as bright at the tip as at the tail;
+- the joystick's ring has teeth, or the housing shows a pattern at 1:1;
+- needle and print disagree by more than 1 degree at 1,000 rpm, 3,000 rpm or the shift point.
 
-## TJX's words
+## Settled decisions
 
-On this dash, recorded in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) and in the branch's `RESEARCH.md` §17:
-- 2026-11-28, the brief's origin: "for retro i want some nice twists on some nismo / skyline variants some retro and some modern".
-- 2026-11-28 10:53, on this dash's research (the night meters and the real MFD dials): "Yes these old school ones that look realistic is what I'm looking for", "Retro". This became the Retro wish for the whole category.
-- 2026-11-28 10:55: "Yes and you can change for example needle color etc".
+- **Board v4.1 is the base of the design.** Lead · Design passed it (R0) on 2026-12-16 09:10. It replaces the floating tiles of v3, which the sign-off board refused ([issue #105](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/105)). In five places v4.2 takes the car instead ([TASK.md](TASK.md), item 1).
+- **One aluminium panel holds both dials,** two of one size, with the car's black lamp bay between them; v4.2 sets their centres, their radius and the panel's outline. v4.1 has an arch over each: rev counter centre (20, -40), ring R 240; speedometer centre (478, -40), ring R 200; panel x -238 to 700, y -302 to 222 (local px).
+- **The MFD is its real charcoal housing** at the left, x -720 to -250, y -196 to 156: screen, REV. LED, PUSH ENTER/RESET, joystick, four buttons.
+- **The gear** (cap 136) sits in the slot of the real oil-pressure dial. **The speed digits** (cap 44) sit in the odometer's window. Neither exists on the real car; both departures are logged.
+- **No lamp row.** The 12 lamps of v3 are gone (Lead · Design, by TJX's rule on retro dashes).
+- **MFD pages:** bars by default (boost, throttle, torque); a 30 s history and a G page by OSD key. F-TORQUE is a model of the front axle: it says MODEL and shows on all-wheel drive only.
+- **Print** is cool white #ACB1B7 at 0.197 luminance. Four presets: StockNight (default), StockDay, NismoBlack, NismoWhite, and keys for needle, backlight and face.
+- **Levels of copied parts** (Lead · Design, 2026-12-22 07:40 UTC): a part that copies a named photo of the R34 may print at one constant level up to 0.75, with metal at 0.30 and highlights to 0.75 through a knee. Larger or heavier comes first; the yes comes with the board's R0, which names the photo.
+- **The logo zone** is the lower bezel of the MFD housing. It shows the live car's brand or the driver's name, never a fixed NISSAN.
 
-On its family and category, recorded in `D:\FH6\audit\2026-12-01\findings.md`: 2026-12-01, on the merged `PorscheAnalog` (the Classic Analog pattern-setter and Retro shelf 1): "amater hour".
+## TJX's words on this dash
 
-On every dash, recorded in [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md) and CLUSTER_PROMPT.md:
-- 2026-11-27: "exactly we want 2027 future not anything less just modern in all fairness".
-- 2026-11-23, on procedural-only previews: "force it to use blender and comfyui, we want the best not subpar".
-- 2026-11-28: "never ever dont we always make in penpot first then code ?".
+- 2026-11-28 10:53, on this dash's research (the night meters and the real MFD): "Yes these old school ones that look realistic is what I'm looking for", "Retro"
+- 2026-11-28 10:55: "Yes and you can change for example needle color etc"
+- 2026-11-28, on the category: "for retro i want some nice twists on some nismo / skyline variants some retro and some modern"
 
-On the audit that started these files, recorded in `D:\FH6\audit\2026-12-01\findings.md`: "Seriously make sure all threads are correct alot of work looks like shit".
+## The rev limiter
 
-## What it must never look like
+The R34's own devices carry it: the needle, the red ticks, and the REV. LED on the MFD housing.
 
-- `PorscheAnalog` as the audit found it: dials like stacked coasters, dark plastic bezels with one thin highlight, flat grey faces with no printed-ink look, a gear lens covering the scale. orch-retro found the same "plastic boxes on black" risk on this board (finding 2: the real binnacle has a silver brushed surround).
-- A flat or stylised modern UI posing as retro (Retro wish): orch-retro finding 1, the analogue 0–180 km/h speedometer replaced by a flat digital box with white sans digits.
-- Procedural-only "straight factory" (tjx-verdicts "Rejected").
-- Dim numerals: the stock faces print white (day) or cool-white (night) numerals; the board's mid grey reads dim (orch-retro finding 3).
-- Unlit lamps as generic grey buttons (orch-retro finding 5, as the audit found on `BoschDdu`).
-- Dead MFD tiles: tiles that show only a brand wordmark in a running state, or a brand printed three times (orch-retro finding 6); fake data for readouts the game does not send (injector duty, temperatures, oil pressure, front-axle torque).
-- A sibling: `PorscheAnalog` (German white-on-black, dauphine needle, five dials), `HakosukaS20` (mechanical tubes and drums), `GtrNismoMfd` (the R35's screen, six slots), `ZNismoSport` (12.3-inch screen and three pods) (RESEARCH.md §18). Only this dash has the R34 night face with the oil-pressure-slot window, the navy MFD tiles with green bars and the cut-away PEAK quadrant dial.
+| State | What shows |
+|---|---|
+| Rest | the needle; the red ticks dark, 0.05 at most |
+| Build-up | the backlight of the red ticks rises from the first rev stage |
+| Shift | red ticks full; REV. LED steady red; the rim of the gear window steady amber |
+| Limiter | only the 22 px lens of the REV. LED strobes: white-hot core with a red rim on, dark off; its halo stays steady. Measured box: 22 x 22 px |
 
-## Done means
+On the scale only the ticks are red, from the live shift rpm to the limiter, which has a white mark; never at fixed numerals. The numerals stay white, 8, 9 and 10 too, and there is no red band.
 
-- The Done rule of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) ("The auto-chain", Words with one meaning): on a freshly fetched `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- Signature moment (brief and board): the driver's red zones, set in the OSD; past its mark a bar's end turns `warning`, a ▲ appears by its number and the caption inverts, all steady; dropping back leaves a peak tick and the white peak-hold needle; the 30 s history graph shades the crossing. Limiter: only the lamp row strobes (the board: its centre lamps). Gear change: the LCD digits switch with a brief LCD-style fade under 80 ms.
-- Recognisable parts: the stock night tachometer (black face, cool-white italic numerals, crimson needle, black hub cap, 270° sweep), the MFD tiles in the real page style (bar page and history page with the F-TORQUE dial), the gear window in the oil-pressure slot, the GT-R start-up screen.
-- Unit tests (the branch's `tests.rs`) assert the zone table, the scale maths (scale end and red start from `EngineMaxRpm`, e.g. 8,700 rpm gives end 10 and red from 8,000), the ATTESA model, the 600-sample history, the options and the static-cap colours.
-- The Retro OSD keys work: `SkylineR34MfdPreset`, `SkylineR34MfdNeedle`, `SkylineR34MfdBacklight`, `SkylineR34MfdFace`, `SkylineR34MfdRedBoost`, `SkylineR34MfdRedTorque`, `SkylineR34MfdGraph`.
-- Cockpit view only, inside the 1440×560 envelope.
-- The rest: [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md) "Exit criteria".
+## What must be recognisable
+
+- Two black dials of one size, large and close together, in one brushed panel that follows their arches, with the black lamp bay between them.
+- Slanted cool-white numerals, thick white ticks, and lit crimson needles that lie over flat black caps.
+- A pale LCD odometer window low in the speedometer.
+- The MFD: a wide screen in a matt charcoal housing, a joystick in a smooth silver ring with four black marks at the right, a small round red lamp above it, four flat buttons below.
+
+## Never
+
+- A row of shift lamps, a floating tile, or a flat digital speed box.
+- Two copies of the speed, or a dial for a value the game does not send (no water, oil or intake temperature).
+- Red numerals, a red band, or red ticks at fixed places.
+- A grey card for the panel, or dial wells with no wall.
 
 ## Where things are
 
-| What | Path | Today |
-|---|---|---|
-| Research note | `RESEARCH.md` on branch `claude/project-thread-tenxez` | written 2026-11-28, §18–19 added 2026-11-29; not on `main` |
-| Board plan and Penpot IDs | `README.md` on the branch | written 2026-11-28 and 2026-11-29; its "Status: scaffold" line is stale |
-| OSD keys | `spec.md` on the branch ("As built: OSD options") | 7 keys |
-| Code | `mod.rs`, `model.rs`, `hardware.rs`, `mfd.rs`, `tests.rs` on the branch | first module, e5f462b9 |
-| Handover | `HANDOVER.md` in this folder | none yet |
-| Reference photos | Google Drive `skyline_r34_mfd\` with `VISUAL_NOTES.md` (RESEARCH.md §8, §16); `D:\FH6\dashes\skyline_r34_mfd\research\` | Drive not mounted on 2026-12-01; D: holds only copies of the module docs, no photos |
-| Penpot page | `07 · SkylineR34Mfd`, IDs in [SKILLS.md](SKILLS.md) | 4 state boards and a motion, signature and presets board; redrawn as v3 on 2026-11-29 |
-| Board exports | `D:\FH6\dashes\skyline_r34_mfd\boards\scratch-slot-5-r34\board\` and `renders\slot-5-r34\SkylineR34Mfd\board\` | copied 2026-12-01 |
-| 4K masters | `D:\FH6\dashes\skyline_r34_mfd\masters\` (Google Drive is the fallback) | asset-forge outputs and runtime sprites copied 2026-12-01 |
-| Runtime assets | [assets/clusters/skyline_r34_mfd/](../../../../../assets/clusters/skyline_r34_mfd/) | `prebuild/` on `main`; the Blender sprites and `ASSETS.md` on the branch only |
-| Prebuild kit | [prebuild/manifest.json](../../../../../assets/clusters/skyline_r34_mfd/prebuild/manifest.json) | 3 items |
-| Recipe | [skyline_r34_mfd.rs](../../../../../tools/asset-forge/src/recipes/skyline_r34_mfd.rs) | empty body on `main`; ComfyUI print and plastic, Blender hardware on the branch |
-| Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | 6 prebuild rows |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row: `rpm`, `max_rpm`, `gear`, `speed` |
-| Goldens | `tests/golden/images/SkylineR34Mfd_0{1..4}_*.png` | 4 files of the scaffold frame; they will fail once the module lands |
-| Golden copies | `D:\FH6\dashes\skyline_r34_mfd\renders\goldens-main\` | the 4 scaffold goldens |
-| Review renders | `E:\fh6-scratch\slot-5-r34\mockups\SkylineR34Mfd\` (first render, 2026-11-29); `D:\FH6\dashes\skyline_r34_mfd\renders\scratch-slot-5-r34\` | no render of e5f462b9 exists (orch-retro) |
-| Texture vetting crops | `E:\fh6-scratch\slot-5-r34\vet\`; `D:\FH6\dashes\skyline_r34_mfd\renders\scratch-slot-5-r34\vet\` | v1 to v3 textures and sprites |
-| Orchestrator findings | `D:\FH6\dashes\skyline_r34_mfd\FINDINGS_orch-retro_2026-12-01.md` | 8 findings, 2026-12-01 |
+| What | Where |
+|---|---|
+| Photos and notes | `D:\FH6\dashes\skyline_r34_mfd\research\references\` with `VISUAL_NOTES.md`. In `more\`: `stock_cluster_tach_closeup_qest.jpg`, `stock_cluster_speedo_closeup_qest.jpg` and `stock_cluster_straight_on_lit_qest.jpg` for the meters, `mfd_bezel_buttons_s30shiro.jpg` for the housing, `night_stock_meters_bulbs_kanibari.jpg` for the light. Never measure on `ref_small_stock_cluster.jpg`: it is a crop enlarged 1.75 times |
+| Board in force | `D:\FH6\dashes\skyline_r34_mfd\boards\v4\README.md` and `png\` beside it; plate brief `PLATE-RECIPE.md` |
+| R0 report | `D:\FH6\dashes\skyline_r34_mfd\boards\v4_review_orch-reviewers\FINDINGS.md` |
+| First plates | `D:\FH6\dashes\skyline_r34_mfd\boards\v4\plates\P4a_sheet.png` |
+| Newest masters | `D:\FH6\dashes\skyline_r34_mfd\masters\` (rendered 2026-12-16 17:55 UTC) |
+| Newest runtime sprites | `%USERPROFILE%\Documents\fh6-worktrees\slot-5-r34`, not committed |
+| Posts | `D:\FH6\dashes\skyline_r34_mfd\POSTS.md` |
+| Recipe, prebuild kit | `tools/asset-forge/src/recipes/skyline_r34_mfd.rs` on the branch; `assets/clusters/skyline_r34_mfd/prebuild/` |
+
+## Done means
+
+The shared Done rule, and: the code render matches the board in force in all four states; the panel with its wells, and the MFD housing, stand beside `stock_cluster_tach_closeup_qest.jpg` and `mfd_bezel_buttons_s30shiro.jpg` at the same size with no part that reads flatter; print, red zone and needle take their angle from one function; the flash audit passes on 21 limiter frames or more; the top-gear rule (no shift cue) is tested.

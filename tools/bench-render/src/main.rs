@@ -14,7 +14,7 @@
 
 mod spikes;
 
-use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData};
+use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData, ScrimStyle};
 use fh6_gpu::GpuContext;
 use fh6_kit::fluid::{Fluid, FluidConfig};
 use fh6_kit::optics::{Conductor, Profile};
@@ -90,6 +90,11 @@ enum Extra {
     Fluid,
     /// The OEM scrim (100%) and lip wash under the cluster.
     Scrim,
+    /// The cluster set into the binnacle of a car with a wide opening, at its own size: the carbon
+    /// plate and the wash under the black glass it stands on.
+    SetIn,
+    /// The cluster in a car with no fit, on the one plate over every binnacle, in this style.
+    Unfitted(ScrimStyle),
     /// Nothing at all.
     Empty,
 }
@@ -260,6 +265,36 @@ fn main() -> Result<()> {
             extra: Extra::Scrim,
         },
         Scenario {
+            name: "Liquid Glass (pilot) set into a binnacle: carbon plate, wash, black glass",
+            theme: Some(ClusterTheme::LiquidGlass),
+            bloom: true,
+            extra: Extra::SetIn,
+        },
+        Scenario {
+            name: "Liquid Glass (pilot) in a car with no fit: carbon plate, wash, black glass",
+            theme: Some(ClusterTheme::LiquidGlass),
+            bloom: true,
+            extra: Extra::Unfitted(ScrimStyle::CarbonFrosted),
+        },
+        Scenario {
+            name: "Liquid Glass (pilot) in a car with no fit: carbon plate with its shadow",
+            theme: Some(ClusterTheme::LiquidGlass),
+            bloom: true,
+            extra: Extra::Unfitted(ScrimStyle::CarbonShadow),
+        },
+        Scenario {
+            name: "Liquid Glass (pilot) in a car with no fit: black OLED panel",
+            theme: Some(ClusterTheme::LiquidGlass),
+            bloom: true,
+            extra: Extra::Unfitted(ScrimStyle::BlackOled),
+        },
+        Scenario {
+            name: "Liquid Glass (pilot) in a car with no fit: soft shadow",
+            theme: Some(ClusterTheme::LiquidGlass),
+            bloom: true,
+            extra: Extra::Unfitted(ScrimStyle::SoftShadow),
+        },
+        Scenario {
             name: "Empty frame (hidden)",
             theme: None,
             bloom: true,
@@ -269,11 +304,49 @@ fn main() -> Result<()> {
 
     let scrim_cfg = AppConfig {
         oem_dash_opaque_pct: 100,
+        oem_gauge_shapes: fh6_core::Stencil::reference_plate(),
         ..AppConfig::default()
     };
+    // Wide and high enough for the dash at its own size: the most glass and carbon a frame holds.
+    let roomy_cfg = AppConfig {
+        oem_gauge_shapes: fh6_core::Stencil::from_shapes(&[fh6_core::GaugeShape::round_rect(
+            1078.0, 1345.0, 2762.0, 1800.0, 4.0,
+        )]),
+        ..scrim_cfg.clone()
+    };
+    let own_layout = layout;
     let mut rows = Vec::new();
     let mut fluid_note: Option<Stats> = None;
     for sc in &scenarios {
+        let scrim_cfg = match sc.extra {
+            Extra::SetIn => roomy_cfg.clone(),
+            Extra::Unfitted(style) => AppConfig {
+                oem_dash_style: style,
+                oem_gauge_shapes: fh6_core::Stencil::EMPTY,
+                ..scrim_cfg.clone()
+            },
+            _ => scrim_cfg.clone(),
+        };
+        let scrim_cfg = &scrim_cfg;
+        let placed = match (sc.theme, sc.extra) {
+            (Some(theme), Extra::SetIn | Extra::Unfitted(_)) => {
+                fh6_clusters::binnacle::place(theme, scrim_cfg, own_layout)
+            }
+            _ => fh6_clusters::binnacle::Placed::at(own_layout),
+        };
+        let layout = placed.layout;
+        // As the overlay draws the dash blocker, where the scene has one.
+        let blocker = matches!(sc.extra, Extra::Scrim | Extra::SetIn | Extra::Unfitted(_)).then(|| {
+            let fit = fh6_core::ScrimFit::from_config(scrim_cfg, fh6_core::FitView::Cockpit);
+            placed.scrim(fh6_kit::scrim::pinned(fit, &layout))
+        });
+        kit.set_pools(
+            match (blocker.as_ref(), sc.theme) {
+                (Some(fit), Some(theme)) => fh6_kit::scrim::pools(fit, &layout, placed.void_cap(theme)),
+                _ => fh6_kit::Pools::NONE,
+            }
+            .as_slice(),
+        );
         kit.set_bloom(sc.bloom);
         kit.set_refraction_source(if sc.extra == Extra::GlassWorld {
             ctx.queue.write_texture(
@@ -325,19 +398,23 @@ fn main() -> Result<()> {
                     fonts,
                     logo: &logo,
                     view: View::Cockpit,
-                    reduced_flash: false,
+                    limiter_style: cfg.limiter_style,
+                    reduced_flash: cfg.limiter_style.reduced_flash(),
                 });
             }
             {
                 let mut p = kit.begin_frame(&layout);
-                if sc.extra == Extra::Scrim {
-                    let fit = fh6_core::ScrimFit::from_config(&scrim_cfg, fh6_core::FitView::Cockpit);
-                    fh6_kit::scrim::draw_scrim(&mut p, &fit);
+                if let Some(fit) = blocker.as_ref() {
+                    let (look, seat) = (fh6_kit::scrim::PlateLook::DEFAULT, placed.seat.as_ref());
+                    fh6_kit::scrim::draw_scrim_with(&mut p, fit, look, seat);
                     fh6_kit::scrim::draw_wash(
                         &mut p,
-                        &fit,
-                        fh6_kit::scrim::Wash::from_config(&scrim_cfg, palette.primary),
+                        fit,
+                        fh6_kit::scrim::Wash::from_config(scrim_cfg, palette.primary),
                     );
+                    if let Some(seat) = seat {
+                        fh6_kit::scrim::draw_seat(&mut p, seat, look);
+                    }
                 }
                 if let Some(c) = cluster.as_ref() {
                     c.draw(&mut p, &layout);
@@ -395,7 +472,7 @@ fn main() -> Result<()> {
                         let fr = Rect::from_xywh(-500.0, -240.0, 1000.0, 460.0);
                         p.fill(&Shape::round_rect(fr, 48.0), ImagePaint::new(dye, fr));
                     }
-                    Extra::None | Extra::Empty | Extra::Scrim => {}
+                    Extra::None | Extra::Empty | Extra::Scrim | Extra::SetIn | Extra::Unfitted(_) => {}
                 }
             }
             let t_recorded = Instant::now();

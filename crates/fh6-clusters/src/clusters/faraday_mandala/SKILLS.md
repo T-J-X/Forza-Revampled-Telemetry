@@ -1,67 +1,90 @@
-# FaradayMandala: skills, tools and reuse
+# FaradayMandala: skills, Blender plan and motion plan
 
-The root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU and build lock rules (section 5); the phase 7 [SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md) maps the steps to skills.
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step (CLUSTER_PROMPT.md) | Skills, agents, MCP | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) | Freeze expectations against the Faraday-wave photograph (B1–B4 in the branch's `HANDOVER.md`) before opening a render. |
-| 1. R&D | web search, the built-in browser | Done on the branch (`RESEARCH.md` §1–§13): benchmark, physics, maths check, pre-flight charts per engine kind, sibling check. Open: Faraday 1831 not read verbatim; Edwards and Fauve's apparatus figures from a summary only (§13). |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (`KPR1`–`KPR5`) | The prebuild kit, the kit's standing-wave metal surface and `RingLight` (§5). |
-| 2. Penpot | `penpot` MCP ([PENPOT.md](../../../../../docs/design/PENPOT.md)), `driver-glance-and-motion-audit`, `automotive-hardware-parity` (`AHP11`) | Board first, then code; the light-levels note went onto the notes board on 2026-12-01. The dish is Ø406 on the board, not the brief's Ø760, to fit the envelope. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (`KPR8`, `KPR9`), `comfyui-hero-textures` | Colour law rule 5: no ComfyUI image draws the figure. The opal frost of the lamp band (seed 73211) is the one texture; vet it at 1:1. |
-| 4. Blender | `blender-hero-assets` (hero library) | The dish hardware: chrome lip R 203–216, spun gunmetal lamp channel, frosted opal diffuser R 222–238, 11 PMMA lamp caps in black chrome collars, three key azimuths. |
-| 5. Direction check | `fh6-visual-review` (DC lines), `cold-reviewer` once, the DC checks of `automotive-hardware-parity`, `optical-oled-physics-audit`, `driver-glance-and-motion-audit` (`DGM10`, `DGM15` above all), `design:design-critique`, the six-lead panel and its checker | The cold reviewer ran on v5; the fixes are in v7. The panel at the check has not run and `DIRECTION CHECK FaradayMandala` is not posted yet. |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | `physics.rs` (no GPU), `hardware.rs`, `mod.rs`; nothing allocated per frame; k follows rpm with no smoothing of its own. |
-| 7. Verify | `rust-testing`, `gpu-lock`, `visual-review` | Goldens on lavapipe in WSL only ([goldens.md](../../../../../docs/goldens.md)); the maths across 4-cylinder, V8, V12, EV and rotary (`DGM11`). |
-| 8. Product page | `preview-export` | `mockups/FaradayMandala/index.html`; read the Penpot page `10 · Configurator` first. |
-| 9. Handover | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | The branch's `HANDOVER.md` is a draft with the frozen expectations, the cold reviewer and builds v5 to v7. |
-| 10. Closing review | `fh6-visual-review` (V1–V26), `cold-reviewer`, the four audit skills, `design:design-critique`, `design:accessibility-review`, `rust-review` with `rust-skills`, `requesting-code-review`, then the six-lead panel (`hmi-design-director` with the 3C hat, `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`) and `review-panel-checker` ([panel.md](../../../../../.claude/skills/fh6-visual-review/references/panel.md)) | Put the render beside every finished Abstract dash and beside `KineticLiquidMetal`, `CymaticResonanceField` and `ChronoMultiverse` in a `visual-review sheet`. |
+| Limiter bounce | `instrument-motion` section 5, `fh6-visual-review` | The hold is built (v24). The tests cover bounces of 3, 5 and 8%. Write bounces of 5 and 8% with `--bounce` and run `visual-review flash` over them, in Strobe, Breath and Steady |
+| Board r12 | `fh6-hmi-design-rules`, `optical-oled-physics-audit`, `fh6-visual-review` | Laboratory photograph, film still and board on one sheet at one scale. The metal on the board comes from the sum below, not from a brush |
+| Panorama | `comfyui-hero-textures` | One soft panel in the dark; its place is in the Blender plan |
+| Plate v23 | `film-grade-hardware`, `blender-hero-assets` | The Blender plan; the answers to FG1 to FG12 go into the Asset check row |
+| The metal in code | `rust-best-practices`, `instrument-motion`, `optical-oled-physics-audit` | `mod.rs`, `physics.rs`, `hardware.rs`, `tests.rs`: the rows marked r12 |
+| Gate on the final head | `fh6-visual-review`, `driver-glance-and-motion-audit`, `superpowers:verification-before-completion` | Every number points at its log, and the head stands still after the READY |
+| Panel | the seats' own skills, named in the briefs | Run by Orchestrator · Abstract; the build chat only answers |
+| Merge | `rust-review`, `superpowers:finishing-a-development-branch` | Root `AGENTS.md` rule 16; keep `main`'s `CATALOG.md` and these pages |
 
-## Reuse from the kit and common/
+## Count the net
 
-From the branch's `RESEARCH.md` §5 and the brief; the kit guide is [docs/kit/README.md](../../../../../docs/kit/README.md):
-- `OpticalGlass::metal(Conductor::mercury())` with `StandingWaves::symmetric(center, k, count, amplitude, turn).still(r, w)`, at most six waves; the squares, hexagons and twelve-fold set are all subsets of the six directions 30° apart, so every crossfade uses the same six waves. `StandingWaves::sample(p)` is the CPU mirror for unit tests. Requested by this dash and merged in `main` `266f471` ([optics.md](../../../../../docs/specs/optics.md) §2–3).
-- `RingLight::new(angle_off_axis, width, radiance).arc(from, to)` for the lamp ring that lights the metal (`main` `295eb41`, optics.md §7). The kit scales a `RingLight` by the metal's `env_gain`, so the dash divides its radiance by that gain (build v7).
-- `common::ShiftLights` for the 11 lamps (outside-in fill, the house behaviour), `common::VirtualLight` for the key light's azimuth, `common::hero_gear::HeroGear`, `common::shift::LimiterCue`, `common::speed::TabularSpeed`, `fh6_kit::logo` for the logo zone; `motion.springs.fluidSlosh` for the dish's mean-level tilt.
-- No housing: Abstract asks for "clean on black", so the rim belongs to the dish.
-- Kit request from build v1: the kit loads only a variable font's 400 instance, so Exo 2 800 was unreachable and the gear moved to Saira Condensed 700 (branch `HANDOVER.md`).
+This number says whether the metal looks like the photograph. On the 4K render take the ring from 125 to 196 px round (1920, 1835). Lit is each pixel over a fifth of the ring's 99th percentile, in linear luminance. Join lit pixels over all eight neighbours (`scipy.ndimage.label`), and divide the largest piece by all lit pixels.
 
-## Assets
+| Picture, hexagons | Largest piece | Pieces |
+|---|---|---|
+| Laboratory photograph, `kudrolli_gollub_1996_p06.png`, Fig. 1a, 150 to 220 px round (557, 430), blurred by 1.2 px, in its own grey values | 0.60; up to 0.83 with a blur of 2 px or a wider ring | 230; down to 121 |
+| Cruise render of `6da2adaa` | 0.02 | 109 |
+| Computed: ring at 10 degrees, base 0.04, 0.35 or 0.6 | 0.02 | 107 to 113 |
+| Computed: ring at 5 degrees, base 0.04 | 0.08 | 151 |
+| Computed: ring at 5 degrees, base 0.35 | 0.88 | 78 |
 
-- **Pre-build kit** (`assets/clusters/faraday_mandala/prebuild/manifest.json`, on `main`, all computed on the CPU): `liquid_metal_studio_env` (what the metal mirrors, gain 16), `liquid_metal_env_band` (256×1 HDR band), `mercury_matcap`, `mercury_fresnel`, `chrome_matcap`. Left to the thread: the wave field and its normals (live maths), and the rim hardware.
-- **Recipe:** `tools/asset-forge/src/recipes/faraday_mandala.rs`: 11 lines (empty) on `main`; on the branch it builds the opal frost (ComfyUI) and the dish hardware plates (`faraday_mandala::hardware_scene`, Cycles 384 samples). The dash worktree has an uncommitted edit to the recipe on 2026-12-01.
-- **Commands:**
-  - `cargo run --release -p asset-forge -- --lane cloud --masters faraday_mandala build --set faraday_mandala`
-  - `cargo run --release -p asset-forge -- --lane cloud prebuild faraday_mandala`
-- **Called for by the brief:** Blender: the dish, a machined anodised rim, the studio the metal reflects, three light azimuths; ComfyUI: none draws the figure, a fine brushed finish for the rim; MSDF atlases for Exo 2 300 and 800.
-- **Masters:** `D:\FH6\dashes\faraday_mandala\masters\` first; Google Drive `FH6 WheelDash v2 - 4K Masters\faraday_mandala\` as the fallback.
+The sum is the slope of the six waves put into the formula of `RingLight::radiance_toward`; it takes seconds on the CPU. Squares never join: in Fig. 1b too they are separate marks in a grid. The twelve-fold weave breaks into fine lines above 70% throttle.
 
-## Penpot
+## Blender plan
 
-- Page `07 · FaradayMandala` in the master file (see [PENPOT.md](../../../../../docs/design/PENPOT.md)); page ID not recorded.
-- Boards recorded in the branch's `README.md`: cockpit 01_idle `65dba100-933b-8017-8009-03d1c9cd86a6`, 02_mid_cruise `65dba100-933b-8017-8009-03d21cbcd26f`, 03_redline_strobe `93a2be9b-27c0-8018-8009-04d2fcfde31a`, 04_drift_braking `93a2be9b-27c0-8018-8009-04d31015e0d9`, notes `93a2be9b-27c0-8018-8009-04d3f6ea2490`.
-- Export boards to `D:\FH6\dashes\faraday_mandala\boards\` (empty on 2026-12-01).
+Recipe `tools/asset-forge/src/recipes/faraday_mandala.rs` on the branch: Cycles at 384 samples, double size, three light keys, exposure held low by a rig at 0.35 power. Plate v22b (`2dd67095`) passed Tools · Asset check. The rows run from the table up; the status is measured on the renders of 2026-12-22, and every change goes into the one plate v23.
 
-## Review commands
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Channel under the band, R 217 to 240 | gunmetal: `mat::spun` floor, `mat::matte` walls, as one `Part::lathe` | dark; lip and band shade its floor | turning marks | built as a flat `Part::ring` | a groove with a floor, not a line |
+| Light band, R 222 to 238 | black-and-white acrylic, smooth satin: `mat::piano_black()` with `coat_rough` near 0.2 on the same `Part::ring` | none of its own, the code lights it; rounded edges carry the lip's light | none: `texture`, `bump` and the etch of seed 73527 go | built as a grained opal; its speckle is 4 px wide and 0.16 of its light | no speckle at 3x; the unlit part no brighter than the lip's dark side |
+| Chrome lip, R 203 to 216 | chrome: a rolled inner edge for the metal to meet, a narrow spun land, a rolled outer edge; `Part::lathe` with a crowned `Profile` (`polished_bezel` in `hero/smoke.rs` has one), one material per band. `BezelSpec::ring` cuts 45 degrees, which mirrors an empty horizon | the four soft panels of `film-grade-hardware` step 3; `PLATE_SKY` down, because it greys the land | turning marks on the land | built; its brightest 10 degrees are 3.3 times the darkest | 7 times, by taking the dark side from 0.032 to 0.015, not by more light |
+| Brim of the still middle, R 94 to 97 | the lip's chrome, one polished roll | one glint on the key's side | none | variant B of board r12 | the waves end on it, and the gear outshines it |
+| Two necks | milled gunmetal, `mat::brushed` with `grain` near 0.5; at 1.0 it reads as corrugated sheet | the lip's shade falls on them; a dark joint at the dish, 3 px | grain along the neck | built | no single groove stands out; the joint is a shadow |
+| Two pods | gunmetal, crowned 4 px over the outer 30 px, as a `Part::mesh`: `Part::extrude` has only a flat top | one `Light::strip` at 70 to 85 degrees, whose band crosses the face | grain across the pod | built flat; the faces change 1.5 to 1.9 times from p5 to p95 | 2.3 to 3.5 times, as on the film's housing |
+| Windows in the pods | black glass with an anti-reflection coat, `mat::piano_black()` with `spec` 0.06, in a polished gunmetal bezel | one narrow strip that ends on the glass | none | built; the strip shows | digits stand on it at full contrast |
+| What the metal mirrors | the dash's ComfyUI asset (the shared rules, section 2, allow it): black cloth with one large soft panel. Make it as `recipes/liquid_glass.rs` makes its studio: a Blender room that carries the ComfyUI plate, resampled into one map | the panel from 8 to 22 degrees off the zenith, on the key's side; nothing in the middle 8, where the camera stands | 4096 px, mapped into the octahedral layout of `Environment::Map` | to be made; today's studio map is black out to 44 degrees | flat metal stays black; the light on a flank fades out where the panel ends |
+| The liquid metal | no plate: `OpticalGlass::metal(Conductor::mercury())` with `StandingWaves` and `RingLight`, live | the band's mirror image and the line at the wall | none, by the category's colour law | built; r12 changes its light | the net, by the count above |
 
-Run from the repo root. `GL` stands for `"$USERPROFILE/Documents/Dash_Tools/bin/gpu-lock.exe"`; `VR` for `cargo run --release -p visual-review --`.
+## Motion plan
 
-| Command | Lock lane |
-|---|---|
-| `cargo check -p fh6-clusters -p asset-forge` | build (`GL run --lane build ...`) |
-| `cargo test -p fh6-clusters faraday_mandala` | build |
-| `cargo test -p fh6-clusters --test dash_gates` | build (no GPU) |
-| `cargo clippy -p fh6-clusters -p asset-forge --all-targets -- -D warnings` | build |
-| `cargo run --release -p preview-export -- --cluster FaradayMandala` (cockpit) | `gpu.lock` (`GL run -- ...`) |
-| `FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters --test golden_images faraday_mandala` on lavapipe in WSL, then twice without the variable | build ([goldens.md](../../../../../docs/goldens.md)) |
-| Live bench: `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster FaradayMandala --stats --bench-seconds 60 --bench-out mockups/FaradayMandala/live_bench.md`, with `mock-udp`, and once with `--scenario parked` | `gpu.lock`; tell TJX first |
-| `$VR tiles mockups/FaradayMandala/02_mid_cruise.png --anchor cockpit --region <dish zone> --zoom 3` (the pattern's symmetry at 1:1, B4) | none |
-| `$VR probe mockups/FaradayMandala/02_mid_cruise.png --anchor cockpit --region <dish zone>` (the dish's brightness under the gear's) | none |
-| `$VR glance` on `<state>_cockpit.png`, zones gear and speed | none |
-| `$VR flash mockups/FaradayMandala/sequence --frames 30-41` (only the lamps may flash) | none |
-| `$VR motion mockups/FaradayMandala/sequence` (idle still; the gear change at frame 42) | none |
-| `$VR static` on the four states plus the sequence | none |
-| `$VR sheet <Faraday-wave plate> mockups/FaradayMandala/02_mid_cruise.png@cockpit --labels "real|render"` | none |
-| `$VR blind mockups/FaradayMandala --seed <new n> --anchor cockpit --mask <logo zone>` | none |
+Constants from the branch's `mod.rs`. Those of the r12 rows are computed; board r12 settles them.
+
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Wavelength | held rpm x cylinders | dispersion relation; a crest at the dish's edge moves at most 4 lines a second, half of that with reduced flash; rests while the shift is held | kit, recomputed | built |
+| Wave height | throttle | stands from 7%, falls from 5%; grows in 0.12 s, decays in 0.25 s; tilt at most 12° | kit | built |
+| Light of the waves | tilt, and the band's arc and colour | ring 5° off the axis, 3° wide, soft 1°, base 0.35 of the lit arc; below 6° of tilt times (tilt / 6°)²; 0.7 in the build-up, 0.40 from the shift. Mean light on hexagons, full ring as 1: 0.06 at 10% throttle, 0.15 at 20, 0.13 at 42, 0.07 at 100 | `RingLight::new`, `.arc`, `.soft`, `.base` | r12; today 10° and base 0.04 |
+| Line at the wall | the band's arc and colour, on the same frame | none of its own: reads `arc_fraction` and `band_color`; its unlit part takes the ring's base | the rings of `MENISCUS`, closed | r12; today 76° on the key's side |
+| Mirrored panel | lateral g, longitudinal g | azimuth from the shared `VirtualLight`; leans 0.02 rad per g up to 1.5 g, token spring `fluidSlosh` | `Environment::Map` turned by `OpticalGlass::aim`; `light` at 0 | r12; today a key with a lobe of 0.14 |
+| Edge of the still middle | wavelength | full height a quarter wavelength outside R 94, 6 to 30 px | `StandingWaves::still`, no veil | r12; today one wavelength, 30 to 90 px, under a veil |
+| Gear change | gear | the waves turn into their negative in 0.08 s; the new pattern grows inward from 0.55 of the radius in 0.2 s | kit | built |
+| Limiter look and cut | `limiter_held` | band white-hot and metal flat from the first limiter frame until 0.5 s after the last; a new gear ends both at once; no timer in the dash | kit | built, v24 |
+| End strobe | `on_limiter`; as a breath or steady light, `limiter_held` | the band's last 9° on `Strobe::LIMITER` in the driver's `LimiterStyle`: 10 Hz, a 2 Hz breath that never goes dark, or steady | kit | built, v24 |
+| Rpm digits | rpm | hold of 100 rpm, the surface 60; both only rise while the limiter look holds | text | built, v24 |
+| Resume after a gap of 0.09 s | host | every spring starts at its target, nothing replays | | built |
+
+## Reuse
+
+- On the branch: `draw_strobe` and `band_light` (a ring that carries shift and limiter with no lamps), `img::cap_highlights`, `Light::fixed`, `RingLight`'s `soft` and `base`. HopfFibration and HyperbolicTiles want the first one: move it to `common/` after the merge.
+- On `main` since this dash asked for them: the standing-wave metal, `RingLight`, the packet's cylinder count.
+- `HANDOVER.md`, "What sibling dashes must know": how to light a mirror metal without turning it grey.
+
+## Commands
+
+Run each through its lane (shared rules). `--bounce` is only on the branch.
+
+```
+cargo test -p fh6-clusters faraday_mandala
+cargo test -p fh6-clusters --test dash_gates
+cargo test -p fh6-clusters --test review_panel_gate
+cargo run --release -p preview-export -- --cluster FaradayMandala
+cargo run --release -p preview-export -- --cluster FaradayMandala --bounce 5
+cargo run --release -p asset-forge -- --masters faraday_mandala build --set faraday_mandala
+```
+
+## Gaps
+
+- LIBRARY GAP: `hero/` crowns a lathe, but not an outline such as a pod. Write that mesh in the recipe and name it in `HANDOVER.md`.
+- WSL cannot run git in this worktree, and a golden rewrite touches every golden of the dash: put the unchanged ones back. Use the `root` user in WSL; the default user has no `cargo`, and the script then ends with 0 having done nothing.
+- `ValkyrieLmp1` fails in the parallel run of all goldens and passes alone. It is not this dash's.
+- The host sends no signal when the OSD closes, so a gear change can replay there (request 9 in `HANDOVER.md`).
