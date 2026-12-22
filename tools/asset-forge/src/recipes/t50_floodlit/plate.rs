@@ -279,6 +279,11 @@ pub mod m {
     pub fn grip_face() -> Mat {
         blasted("grip_face", [0.030, 0.031, 0.034], 0.42)
     }
+    /// The ring lit white at the grip's foot. The studio is exposed three stops down, so this comes
+    /// out near 0.28, under the static cap.
+    pub fn ring_light() -> Mat {
+        crate::hero::mat::emissive([0.90, 0.95, 1.0], 2.4).named("ring_light")
+    }
     /// The white mark on it.
     pub fn dot() -> Mat {
         paint("dot", [0.30, 0.31, 0.33], 0.4, 0.4)
@@ -826,17 +831,18 @@ fn switch_block() -> [Mesh; 3] {
     ]
 }
 
-/// The three switch caps: a smooth black sleeve, a ribbed grip that leans out of the panel, a
-/// bright top edge and a recessed face.
+/// The three switch caps, after photo 09: a smooth black sleeve, a thin ring lit white at the foot
+/// of a ribbed grip that leans out of the panel, a round rim and a recessed face.
 fn knobs() -> Mesh {
     const RIBS: usize = 48;
     const CUTS: usize = 8;
     const HEIGHT: f32 = 46.0;
     // Radius, how much of a rib's cut it takes, height as a share of the whole, extra height.
-    const SECTION: [[f32; 4]; 14] = [
+    const SECTION: [[f32; 4]; 15] = [
         [18.5, 0.0, 0.0, 0.0],
-        [18.5, 0.0, 0.28, 0.0],
-        [22.0, 0.0, 0.30, 0.0],
+        [18.5, 0.0, 0.26, 0.0],
+        [22.6, 0.0, 0.28, 0.0],
+        [23.0, 0.0, 0.31, 0.0],
         [23.4, 0.7, 0.33, 0.0],
         [25.2, 1.0, 0.50, 0.0],
         [25.6, 1.0, 0.90, 0.0],
@@ -850,9 +856,10 @@ fn knobs() -> Mesh {
         [0.0, 0.0, 1.0, -0.6],
     ];
     let slot = |j: usize| match j {
-        0 | 1 | 9 | 10 => 2,
-        2..=6 => 0,
-        7 | 8 => 1,
+        0 | 1 | 10 | 11 => 2,
+        2 => 4,
+        3..=7 => 0,
+        8 | 9 => 1,
         _ => 3,
     };
     let mut all = empty();
@@ -875,7 +882,7 @@ fn knobs() -> Mesh {
                     .collect()
             })
             .collect();
-        append(&mut all, net(&rows, true, slot, |j| matches!(j, 2 | 7 | 9 | 11)));
+        append(&mut all, net(&rows, true, slot, |j| matches!(j, 2 | 3 | 8 | 10 | 12)));
     }
     all
 }
@@ -933,7 +940,7 @@ pub fn wings(nap: &Path) -> Vec<Part> {
         (
             "knobs",
             knobs(),
-            vec![m::grip(), m::grip_edge(), m::black(), m::grip_face()],
+            vec![m::grip(), m::grip_edge(), m::black(), m::grip_face(), m::ring_light()],
         ),
         ("marks", marks(), vec![m::dot()]),
     ];

@@ -835,7 +835,7 @@ mod tests {
         let near = near_lamp();
         assert_eq!(near["lights"].as_array().map(Vec::len), Some(17));
         // A streak as bright at the cap as at the rim needs a lamp many dials away.
-        assert!(FAR[0] > 30.0 * plate::FACE);
+        const { assert!(FAR[0] > 30.0 * plate::FACE) };
     }
 
     #[test]
@@ -861,7 +861,7 @@ mod tests {
         assert_eq!(top(&parts[0]), NEEDLE[1]);
         assert_eq!(top(&parts[1]), NEEDLE[2]);
         // It ends in a flat, not in a hairline, and short of the raised blocks.
-        assert!(NEEDLE[2] < plate::BLOCK[0] - 5.0);
+        const { assert!(NEEDLE[2] < plate::BLOCK[0] - 5.0) };
         let tip = verts(&parts[1])
             .iter()
             .filter(|v| -v[1] == NEEDLE[2])
