@@ -91,8 +91,6 @@ const GRADIENT_STOPS: usize = 8;
 /// Softbox shoulder: width (in softbox line widths) and opacity of the falloff band.
 const SHOULDER: (f32, f32) = (2.8, 0.55);
 
-/// Limiter cue switches off this far below the shift rpm (no flicker at the threshold).
-const LIMITER_OFF_HYSTERESIS_RPM: f32 = 120.0;
 /// Column half width as a share of the tube bore when the caller gives none (16 of 46 px).
 const COLUMN_SHARE: f32 = 0.35;
 /// Glass wall thickness of the tube (local px): the inner rim sits this far inside the outer.
@@ -709,20 +707,32 @@ impl Droplets {
     }
 }
 
-/// The limiter latch: on at the shift rpm, off 120 rpm below it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+/// The limiter latch: on at the shift rpm, off `hysteresis_rpm` (tokens
+/// `revStages.hysteresisRpm`, 120) below it; or, split (rev-limiter spec S2, opt-in), on exactly
+/// while [`Signals::on_limiter`] is.
+#[derive(Debug, Clone, Copy, PartialEq)]
 struct LimiterLatch {
     on: bool,
+    hysteresis_rpm: f32,
 }
 
 impl LimiterLatch {
-    fn update(&mut self, sig: &Signals) -> bool {
+    fn new(tokens: &Tokens) -> Self {
+        Self {
+            on: false,
+            hysteresis_rpm: tokens.rev_stages.hysteresis_rpm,
+        }
+    }
+
+    fn update(&mut self, sig: &Signals, split: bool) -> bool {
         let shift_rpm = finite_or(sig.shift_rpm, 0.0);
-        if shift_rpm < 1.0 {
+        if split {
+            self.on = sig.on_limiter;
+        } else if shift_rpm < 1.0 {
             self.on = false;
         } else if finite_or(sig.shift_fraction, 0.0) >= 1.0 {
             self.on = true;
-        } else if finite_or(sig.rpm, 0.0) < shift_rpm - LIMITER_OFF_HYSTERESIS_RPM {
+        } else if finite_or(sig.rpm, 0.0) < shift_rpm - self.hysteresis_rpm {
             self.on = false;
         }
         self.on
@@ -897,7 +907,7 @@ impl LiquidSurface {
             tilt_target: 0.0,
             gain: POOL_TILT_GAIN,
             max_tilt: deg(POOL_MAX_TILT_DEG),
-            latch: LimiterLatch::default(),
+            latch: LimiterLatch::new(tokens),
             drops: Droplets::new(),
             motion_time: 0.0,
         }
@@ -913,10 +923,20 @@ impl LiquidSurface {
 
     /// Advances with this frame's smoothed G and the limiter (shift rpm, 120 rpm off-hysteresis).
     pub fn update(&mut self, sig: &Signals, dt: f32) {
+        self.advance(sig, dt, false);
+    }
+
+    /// Advances with the shift and the limiter split (rev-limiter spec S2, opt-in): droplets
+    /// hop only while [`Signals::on_limiter`] holds, not from the shift point.
+    pub fn update_split(&mut self, sig: &Signals, dt: f32) {
+        self.advance(sig, dt, true);
+    }
+
+    fn advance(&mut self, sig: &Signals, dt: f32, split: bool) {
         let dt = finite_or(dt, 0.0).clamp(0.0, 0.25);
         self.tilt_target = (self.gain * slosh_angle(sig.g_lat, sig.g_long)).clamp(-self.max_tilt, self.max_tilt);
         self.tilt.update(self.tilt_target, dt);
-        let limiter = self.latch.update(sig);
+        let limiter = self.latch.update(sig, split);
 
         // Droplets: frame origin at the surface pivot, unit = container half width, y down.
         let accel = vec2(-finite_or(sig.g_lat, 0.0) * POOL_DROP_GRAVITY, POOL_DROP_GRAVITY);
@@ -1257,7 +1277,7 @@ impl LiquidChannel {
             surge: Spring::new(tokens.springs.fluid_slosh, 0.0),
             surge_target: 0.0,
             hot: Spring::new(tokens.springs.snap, 0.0),
-            latch: LimiterLatch::default(),
+            latch: LimiterLatch::new(tokens),
             max_rpm: 0.0,
             drops: Droplets::new(),
             motion_time: 0.0,
@@ -1275,6 +1295,16 @@ impl LiquidChannel {
     /// Advances with this frame's signals: the rpm fraction and rate, the limiter (shift rpm,
     /// 120 rpm off-hysteresis) and the smoothed G.
     pub fn update(&mut self, sig: &Signals, dt: f32) {
+        self.advance(sig, dt, false);
+    }
+
+    /// Advances with the shift and the limiter split (rev-limiter spec S2, opt-in): the hot
+    /// meniscus and the droplets follow [`Signals::on_limiter`], not the shift point.
+    pub fn update_split(&mut self, sig: &Signals, dt: f32) {
+        self.advance(sig, dt, true);
+    }
+
+    fn advance(&mut self, sig: &Signals, dt: f32, split: bool) {
         let dt = finite_or(dt, 0.0).clamp(0.0, 0.25);
         let max_rpm = finite_or(sig.max_rpm, 0.0).max(0.0);
         self.max_rpm = max_rpm;
@@ -1292,7 +1322,7 @@ impl LiquidChannel {
         self.surge_target = (self.level.velocity() * SURGE_GAIN).clamp(SURGE_RANGE.0, SURGE_RANGE.1);
         self.surge.update(self.surge_target, dt);
 
-        let limiter = self.latch.update(sig);
+        let limiter = self.latch.update(sig, split);
         self.hot.update(if limiter { 1.0 } else { 0.0 }, dt);
 
         // Droplets: frame origin at the channel centre, unit = centre-line radius, y down.
@@ -1950,6 +1980,32 @@ mod tests {
             ch.update(&signals(3000.0, 0.0, 0.0), DT);
         }
         assert!(!ch.animating(), "the column comes to rest");
+    }
+
+    #[test]
+    fn split_channel_and_surface_wait_for_the_limiter() {
+        // Spec S2 (opt-in): past the shift point, under the limiter, nothing hops or glows; on
+        // the limiter both do.
+        let t = tokens();
+        let mut ch = LiquidChannel::new(&t);
+        let mut pool = LiquidSurface::new(&t);
+        for _ in 0..120 {
+            let s = signals(7700.0, 0.0, 0.0);
+            ch.update_split(&s, DT);
+            pool.update_split(&s, DT);
+        }
+        assert_eq!(ch.limiter(), 0.0, "no limiter look at the shift point");
+        assert_eq!((ch.droplet_count(), pool.droplet_count()), (0, 0));
+        for _ in 0..30 {
+            let s = Signals {
+                on_limiter: true,
+                ..signals(7950.0, 0.0, 0.0)
+            };
+            ch.update_split(&s, DT);
+            pool.update_split(&s, DT);
+        }
+        assert!(ch.limiter() > 0.95, "hot on the limiter: {}", ch.limiter());
+        assert!(ch.droplet_count() > 0 && pool.droplet_count() > 0);
     }
 
     #[test]

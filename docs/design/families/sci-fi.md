@@ -12,12 +12,10 @@ Both follow Oblivion and Tron's discipline: one graphic language, rationed greeb
 **Is not:** a flat framed rectangle, always-on scanlines over off pixels, rainbow bargraphs, cyan-magenta-yellow at equal weight everywhere.
 
 ## Layout grammar (cockpit, RetroCyber)
+RetroCyber recreates the Toyota Supra A70 Panoramic Digital Meter: a stepped smoked lens over a `#000000` VFD cavity, a bowed constant-height tach band between a ticked scale arc and a curved baseline with white numerals, the red-zone arc as the built-in shift and limiter cue (steady segments, only the last strobes), a ghost `888` seven-segment speed, an amber gear in the same segment set, slanted outline bar gauges with A70 pictograms (Lead · Design ruling, 2026-12-16).
+
 | Zone | Element | Geometry |
 |---|---|---|
-| Z5 | chamfer45 bezel | 1380 × 540 at (−690, −300), 64 px chamfers, 10 px total |
-| Z1 | 24-pod VFD strip (the strip) | y −270, 42 px pods, 8 px gaps, 28 px tall; outside-in cyan → yellow → magenta |
-| Z3 | 24-segment chevron staircase | 14 cyan / 6 yellow / 4 magenta, steady |
-| Z1 | octagon gear bay | 296 px flat-to-flat at (0, 70); 7-seg gear 236 px |
 | Z4 | drift columns | the bay's brackets become 6-segment slip columns (5/10/15/20/30/45°) on the side the tail steps out, plus a mini 7-seg readout |
 | Z2 | ghost-888 speed | 7-seg cap 120 at (−600, 0) |
 | Z4 | bargraphs | 3 × 16 steps, phosphor cyan at alpha 140, no glow |
@@ -27,12 +25,12 @@ Both follow Oblivion and Tron's discipline: one graphic language, rationed greeb
 `materials.vfdCavity` (true black, mesh alpha 10, 2 px scanlines at alpha 34, cavity only), `glow.phosphor` for lit segments (tight core, short halo), ghost segments at 7%. Bezel faces ≤ 20% luminance with a light-driven 1 px rim and lit inner lip.
 
 ## Type and colour
-Labels `tech` (Chakra Petch); digits are procedural 7-segment SDFs (`type.fonts.segment`), slanted 8°. Roles: `primary` = phosphor cyan, `secondary` = caution yellow, `accent` = magenta (shift and limiter only). Magenta is reserved for the strip, the top tach zone and the gear bay at the limiter.
+Labels Titillium Web; digits are procedural 7-segment SDFs (`type.fonts.segment`), slanted 8°. Roles: `primary` = phosphor cyan, `secondary` = caution yellow, `accent` = magenta (shift and limiter only). Magenta is reserved for the strip, the top tach zone and the gear bay at the limiter.
 
 ## Motion and signature moments
 - **Signature:** the **sector boot**: the cavity powers up sector by sector (≤ 1 s, skippable), gear and speed live from frame 1.
 - **Gear change:** segments of the new digit light in sequence over 80 ms; the bay rim flashes once.
-- **Limiter:** only the 28 px strip strobes; the gear bay turns steady magenta.
+- **Limiter:** the red-zone arc's segments stay steady; only the last strobes.
 - **Glitch:** event-only (80–120 ms RGB split on a crash or a missed shift), never on the hero gear.
 
 ## Do / Don't

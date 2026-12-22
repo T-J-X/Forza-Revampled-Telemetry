@@ -12,20 +12,23 @@
 //! 3. [`OsdHost::update`] with the frame input the live cluster got.
 //! 4. `kit.begin_frame(&host.live_layout(..))`, then [`draw::backdrop`], the live cluster,
 //!    then [`OsdHost::draw`].
-use crate::anim::OsdAnim;
+use crate::anim::{AnimTargets, OsdAnim};
 use crate::draw::{self, DrawInput, Frame, LiveStatus, Thumb};
 use crate::drive::{self, DriveImages};
 use crate::fit::CockpitFit;
-use crate::model::{self, Tab};
+use crate::model::{self, RowId, Tab};
 use crate::nav::{Mode, NavInput, NavOutput, OsdController};
+use crate::revs::{NoRevs, RevsBackend, RevsNow, RevsView};
 use fh6_clusters::clusters::liquid_glass;
-use fh6_core::{AppConfig, ClusterTheme};
-use fh6_kit::{wgpu, Cluster, Color, FrameInput, ImageId, Kit, Layout, Painter, Tokens, View};
+use fh6_core::{oled_care, AppConfig, ClusterTheme};
+use fh6_kit::{wgpu, CarRevs, Cluster, Color, FrameInput, ImageId, Kit, Layout, Painter, Tokens, View};
 use std::path::Path;
 use std::time::Duration;
 
-/// Thumbnail clusters kept alive (the five shown plus a few recent ones).
-const THUMB_CACHE: usize = 9;
+/// Thumbnails the Cluster card shows: the selected dash and the shipped dash either side.
+const THUMBS: usize = 3;
+/// Thumbnail clusters kept alive (the three shown plus a few recent ones).
+const THUMB_CACHE: usize = 7;
 
 /// The OSD as a render loop sees it.
 pub struct OsdHost {
@@ -34,8 +37,12 @@ pub struct OsdHost {
     /// Motion.
     pub anim: OsdAnim,
     fit: Box<dyn CockpitFit>,
+    /// The car-aware revs backend behind the current car's rows ([`NoRevs`] hides them).
+    revs: Box<dyn RevsBackend>,
+    /// The live cluster's engine speed in the last frame (the rev map's fill).
+    live_rpm: f32,
     thumbs: Vec<(ClusterTheme, Box<dyn Cluster>)>,
-    order: [Option<ClusterTheme>; 5],
+    order: [Option<ClusterTheme>; THUMBS],
     last_tab: Tab,
     /// The studio the OSD's glass mirrors (the Liquid Glass cluster's, so both look like one
     /// material); `None` falls back to the kit's analytic studio.
@@ -47,6 +54,9 @@ pub struct OsdHost {
     loaded: bool,
     /// The accent of last resort ([`draw::fallback_accent`]), read from the tokens once.
     fallback_accent: Color,
+    /// When an allowed button last woke the OSD (the [`NavInput::now`] clock); `None` until the
+    /// first step after opening.
+    last_input: Option<Duration>,
 }
 
 impl std::fmt::Debug for OsdHost {
@@ -67,13 +77,16 @@ impl OsdHost {
             ctl: OsdController::new(),
             anim: OsdAnim::new(tokens),
             fit,
-            thumbs: Vec::with_capacity(THUMB_CACHE + 1),
-            order: [None; 5],
+            revs: Box::new(NoRevs),
+            live_rpm: 0.0,
+            thumbs: Vec::with_capacity(THUMB_CACHE + THUMBS),
+            order: [None; THUMBS],
             last_tab: Tab::Cluster,
             env: None,
             drive: None,
             loaded: false,
             fallback_accent: draw::fallback_accent(tokens),
+            last_input: None,
         }
     }
 
@@ -81,6 +94,53 @@ impl OsdHost {
     #[must_use]
     pub fn fit(&self) -> &dyn CockpitFit {
         &*self.fit
+    }
+
+    /// Uses `revs` for the current car's rows (the overlay's car-aware revs, or a preview's
+    /// fixed car), and reads it at once.
+    pub fn set_revs(&mut self, revs: Box<dyn RevsBackend>) {
+        self.revs = revs;
+        self.ctl.edit.revs = self.revs.view();
+    }
+
+    /// The current car's revs as the rows show them.
+    #[must_use]
+    pub fn revs(&self) -> RevsView {
+        self.ctl.edit.revs
+    }
+
+    /// Tells the revs backend what the host knows of the current car this frame, and reads the
+    /// rows again ([`RevsBackend::sync`]).
+    pub fn sync_revs(&mut self, now: &RevsNow<'_>) {
+        self.revs.sync(now);
+        self.ctl.edit.revs = self.revs.view();
+    }
+
+    /// The current car's revs for the live dyno's frames, edits not yet saved included
+    /// ([`RevsBackend::car_revs`]).
+    #[must_use]
+    pub fn car_revs(&self) -> Option<CarRevs> {
+        self.revs.car_revs()
+    }
+
+    /// The engine the live dyno should sweep, (idle, redline) in rpm, while the OSD shows a
+    /// current car: its idle and the redline it uses now, so the live view runs on the car's
+    /// revs. `None` keeps the dyno's sample engine.
+    #[must_use]
+    pub fn dyno_engine(&self) -> Option<(f32, f32)> {
+        self.ctl
+            .edit
+            .revs
+            .car()
+            .filter(|c| c.idle_rpm.is_finite() && c.redline_rpm.is_finite() && c.redline_rpm > c.idle_rpm + 500.0)
+            .map(|c| (c.idle_rpm.max(0.0), c.redline_rpm))
+    }
+
+    /// True while one of the current car's rows has focus (the live dyno then dwells near the
+    /// top, so the shift lights and the limiter show).
+    #[must_use]
+    pub fn revs_focused(&self, cfg: &AppConfig) -> bool {
+        self.ctl.mode() == Mode::Browse && self.ctl.focused_row(cfg, &*self.fit).is_some_and(model::is_revs_row)
     }
 
     /// Jumps to `tab` and focuses `row` there (previews, tests); false when the tab does not
@@ -129,10 +189,12 @@ impl OsdHost {
     /// The OSD opened: browse mode, editing `view`; the cluster glides from `anchor_x_4k`.
     pub fn open(&mut self, cfg: &AppConfig, view: View, anchor_x_4k: f32) {
         self.ctl.open(cfg, view);
+        self.ctl.edit.revs = self.revs.view();
         // The camera rows say from the start whether the camera patch will write them.
         self.ctl.edit.camera = self.fit.camera_changed(cfg);
         self.anim.reset(anchor_x_4k);
         self.last_tab = self.ctl.tab();
+        self.last_input = None;
     }
 
     /// The view the live cluster should show (the one being edited).
@@ -143,8 +205,13 @@ impl OsdHost {
 
     /// Feeds one frame of controller input; edits land in `cfg`.
     pub fn step(&mut self, input: &NavInput, cfg: &mut AppConfig) -> NavOutput {
-        let out = self.ctl.step(input, cfg, &mut *self.fit);
-        if out.changed {
+        if self.last_input.is_none() || oled_care::wakes_osd(input.held | input.pressed) {
+            self.last_input = Some(input.now);
+        }
+        // The car can change while the menu is open (a car profile loads, a cut is learned).
+        self.ctl.edit.revs = self.revs.view();
+        let out = self.ctl.step(input, cfg, &mut *self.fit, &mut *self.revs);
+        if out.changed || out.revs {
             self.anim.energise();
         }
         if self.ctl.tab() != self.last_tab {
@@ -154,8 +221,11 @@ impl OsdHost {
         out
     }
 
-    fn carousel_visible(&self) -> bool {
-        self.ctl.tab() == Tab::Cluster && self.ctl.mode() == Mode::Browse
+    /// The Cluster card shows: its row has focus (unfocused it is one line, with no thumbnails).
+    fn carousel_visible(&self, cfg: &AppConfig) -> bool {
+        self.ctl.tab() == Tab::Cluster
+            && self.ctl.mode() == Mode::Browse
+            && self.ctl.focused_row(cfg, &*self.fit) == Some(RowId::Cluster)
     }
 
     /// Loads the studio the glass mirrors and the driving position's layers, once. They are
@@ -178,14 +248,14 @@ impl OsdHost {
     /// [`OsdHost::prepare`] makes them again.
     pub fn device_changed(&mut self) {
         self.thumbs.clear();
-        self.order = [None; 5];
+        self.order = [None; THUMBS];
         self.env = None;
         self.drive = None;
         self.loaded = false;
     }
 
-    /// Creates the carousel's clusters if the selection moved, and loads the OSD's assets if
-    /// [`OsdHost::load_assets`] has not. Call before `begin_frame`.
+    /// Creates the Cluster card's clusters if the selection moved while its row has focus, and
+    /// loads the OSD's assets if [`OsdHost::load_assets`] has not. Call before `begin_frame`.
     pub fn prepare(
         &mut self,
         kit: &mut Kit,
@@ -195,13 +265,13 @@ impl OsdHost {
         cfg: &AppConfig,
     ) {
         self.load_assets(kit, device, queue, assets);
-        if !self.carousel_visible() {
+        if !self.carousel_visible(cfg) {
             return;
         }
         let selected = model::theme_for_view(cfg, self.ctl.edit.view);
-        let mut order = [None; 5];
+        let mut order = [None; THUMBS];
         for (i, slot) in order.iter_mut().enumerate() {
-            *slot = Some(model::theme_step(selected, i as i32 - 2));
+            *slot = Some(model::theme_step(selected, i as i32 - 1));
         }
         if order == self.order {
             return;
@@ -228,9 +298,10 @@ impl OsdHost {
 
     /// Advances motion and the thumbnail clusters with the frame the live cluster got.
     pub fn update(&mut self, input: &FrameInput<'_>, kit: &Kit, frame: Frame, cfg: &AppConfig) {
-        let to = draw::targets(&self.ctl, cfg, &*self.fit, kit.fonts(), frame);
+        self.live_rpm = input.telemetry.current_engine_rpm;
+        let to = Self::with_revs(draw::targets(&self.ctl, cfg, &*self.fit, kit.fonts(), frame), input);
         self.anim.update(&to, input.dt);
-        if self.carousel_visible() {
+        if self.carousel_visible(cfg) {
             for (theme, cluster) in &mut self.thumbs {
                 if self.order.contains(&Some(*theme)) {
                     cluster.update(input);
@@ -241,13 +312,21 @@ impl OsdHost {
 
     /// Snaps motion to its targets and warms the thumbnails (previews).
     pub fn settle(&mut self, input: &FrameInput<'_>, kit: &Kit, frame: Frame, cfg: &AppConfig) {
-        let to = draw::targets(&self.ctl, cfg, &*self.fit, kit.fonts(), frame);
+        self.live_rpm = input.telemetry.current_engine_rpm;
+        let to = Self::with_revs(draw::targets(&self.ctl, cfg, &*self.fit, kit.fonts(), frame), input);
         self.anim.settle(&to);
         for (_, cluster) in &mut self.thumbs {
             for _ in 0..30 {
                 cluster.update(input);
             }
         }
+    }
+
+    /// `to` with the live cluster's revs, which the focus platter's light breathes with.
+    fn with_revs(mut to: AnimTargets, input: &FrameInput<'_>) -> AnimTargets {
+        to.rev = input.signals.rpm_fraction;
+        to.at_shift = input.signals.shift_fraction >= 1.0;
+        to
     }
 
     /// The layout the live cluster is drawn with while the OSD is open.
@@ -280,8 +359,8 @@ impl OsdHost {
         live_name: &'static str,
         status: LiveStatus,
     ) {
-        let mut thumbs: [Option<Thumb<'_>>; 5] = [None; 5];
-        if self.carousel_visible() {
+        let mut thumbs: [Option<Thumb<'_>>; THUMBS] = [None; THUMBS];
+        if self.carousel_visible(cfg) {
             for (slot, theme) in thumbs.iter_mut().zip(self.order) {
                 let Some(theme) = theme else { continue };
                 *slot = self.thumbs.iter().find(|(t, _)| *t == theme).map(|(t, c)| Thumb {
@@ -293,6 +372,7 @@ impl OsdHost {
         draw::ui(
             p,
             &DrawInput {
+                live_rpm: self.live_rpm,
                 ctl: &self.ctl,
                 cfg,
                 fit: &*self.fit,
@@ -306,8 +386,33 @@ impl OsdHost {
                 drive: self.drive,
                 live: *layout,
                 fallback_accent: self.fallback_accent,
+                idle_dim: self.idle_dim(now, cfg),
             },
         );
+    }
+
+    /// How bright the open OSD is shown at `now` (the [`NavInput::now`] clock), on the scale of
+    /// an opacity: 1 while it is in use, down to `OledDimmerMinAlpha` after
+    /// [`oled_care::OSD_IDLE_BEFORE_DIM`] without an allowed button (OLED care: the OSD is a still
+    /// screen). The next allowed button wakes it at once.
+    #[must_use]
+    pub fn idle_dim(&self, now: Duration, cfg: &AppConfig) -> f32 {
+        let idle = self.last_input.map_or(Duration::ZERO, |t| now.saturating_sub(t));
+        oled_care::osd_idle_dim(cfg.oled_idle_dimmer_enabled, cfg.oled_dimmer_min_alpha, idle)
+    }
+
+    /// What the captured game is seen through behind the OSD's glass: the underlay without the
+    /// idle dim, which the frame itself already applies to the glass.
+    #[must_use]
+    pub fn world_veil(&self) -> f32 {
+        draw::underlay(self.anim.open.progress())
+    }
+
+    /// The black underlay alpha behind the OSD at `now`: [`draw::underlay`], deepened by the
+    /// idle dim so the paused game dims with the menu.
+    #[must_use]
+    pub fn underlay(&self, now: Duration, cfg: &AppConfig) -> f32 {
+        draw::underlay_dimmed(self.anim.open.progress(), self.idle_dim(now, cfg))
     }
 
     /// True while something in the OSD still moves.
@@ -346,7 +451,7 @@ mod tests {
         assert_eq!(
             host.ctl.edit.live_anchor_y,
             Some(1820.0),
-            "the default-height line follows the car"
+            "the default-height marker follows the car"
         );
 
         // A row the profile leaves alone keeps its own help; no profile, no note.
@@ -488,6 +593,65 @@ mod gates {
         dir
     }
 
+    /// Counts what a live revs backend saves.
+    #[derive(Debug, Clone, Default)]
+    struct Saves(std::sync::Arc<std::sync::atomic::AtomicUsize>);
+
+    impl crate::revs::RevsStore for Saves {
+        fn save(&self, _ordinal: i32, _revs: fh6_core::shift_learn::RevOverrides) {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+
+        fn relearn(&self, _ordinal: i32) {}
+    }
+
+    #[test]
+    fn the_live_revs_rows_are_reached_from_the_top_and_save_an_edit() {
+        // As the overlay does: a live backend synced to a learned car, the OSD opened, D-pad up
+        // from the first row (it wraps to the last) to Revs, and right for Manual.
+        let saves = Saves::default();
+        let mut host = OsdHost::new(&Tokens::default(), Box::new(ConfigOnlyFit));
+        host.set_revs(Box::new(crate::revs::LiveRevs::new(saves.clone())));
+        let learned = fh6_core::shift_learn::LearnedRevs {
+            car_ordinal: 3781,
+            cut_rpm: 9050.0,
+            ..Default::default()
+        };
+        let mut cfg = AppConfig::default();
+        let now = RevsNow {
+            car_ordinal: 3781,
+            car_name: "2023 Porsche 911 GT3 RS",
+            engine_max_rpm: 9000.0,
+            engine_idle_rpm: 950.0,
+            learned: &learned,
+            profile: None,
+            profiles_enabled: true,
+            every_car_pct: None,
+        };
+        host.sync_revs(&now);
+        host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
+        host.sync_revs(&now);
+        let rows = model::rows(Tab::Cluster, host.ctl.ctx(&cfg, host.fit()));
+        let revs_at = rows
+            .as_slice()
+            .iter()
+            .position(|r| *r == RowId::Revs)
+            .expect("a Revs row");
+        let ups = rows.as_slice().len() - revs_at;
+        let mut t = 1000;
+        for _ in 0..ups {
+            press(&mut host, &mut cfg, t, crate::nav::UP, crate::nav::UP);
+            press(&mut host, &mut cfg, t + 100, 0, 0);
+            host.sync_revs(&now);
+            t += 400;
+        }
+        assert_eq!(host.ctl.focused_row(&cfg, host.fit()), Some(RowId::Revs), "{ups} ups");
+        press(&mut host, &mut cfg, t, crate::nav::RIGHT, crate::nav::RIGHT);
+        press(&mut host, &mut cfg, t + 100, 0, 0);
+        assert_eq!(saves.0.load(std::sync::atomic::Ordering::Relaxed), 1, "Manual saved");
+        assert_eq!(host.revs().car().map(|c| c.mode), Some(crate::revs::RevsMode::Manual));
+    }
+
     fn press(host: &mut OsdHost, cfg: &mut AppConfig, t_ms: u64, held: u16, pressed: u16) {
         let input = NavInput {
             held,
@@ -503,9 +667,13 @@ mod gates {
     type State = (&'static str, fn(&mut OsdHost, &mut AppConfig) -> Duration);
 
     /// One state per kind of row and per mode: what `preview-export --osd` renders.
-    const STATES: [State; 9] = [
+    const STATES: [State; 10] = [
         ("the carousel", |h, c| {
             assert!(h.focus_row(Tab::Cluster, RowId::Cluster, c));
+            Duration::ZERO
+        }),
+        ("the category row", |h, c| {
+            assert!(h.focus_row(Tab::Cluster, RowId::Category, c));
             Duration::ZERO
         }),
         ("a hue slider", |h, c| {
@@ -662,15 +830,17 @@ mod gates {
         host.load_assets(&mut old.kit, &old.device, &old.queue, assets);
         let loaded = (host.env, host.drive);
         assert!(loaded.0.is_some() && loaded.1.is_some(), "the stand-in files load");
-        // `prepare` finds them loaded and reads nothing again; it builds the carousel.
+        // `prepare` finds them loaded and reads nothing again; it builds the Cluster card: the
+        // selected dash and its neighbours (fewer while fewer than three dashes have shipped).
+        let shown = fh6_clusters::catalog::shipped().len().clamp(1, THUMBS);
         host.prepare(&mut old.kit, &old.device, &old.queue, assets, &cfg);
         assert_eq!((host.env, host.drive), loaded);
-        assert_eq!(host.thumbs.len(), 5);
+        assert_eq!(host.thumbs.len(), shown);
 
         // The device is lost: nothing made for the old kit is kept.
         host.device_changed();
         assert!(host.env.is_none() && host.drive.is_none() && !host.loaded);
-        assert!(host.thumbs.is_empty() && host.order == [None; 5]);
+        assert!(host.thumbs.is_empty() && host.order == [None; THUMBS]);
 
         // The new kit gets its own images and its own carousel.
         let mut new = NoopKit::new();
@@ -687,12 +857,27 @@ mod gates {
         ] {
             assert_eq!(new.kit.images().size(image), Some((4, 4)));
         }
-        assert_eq!(host.thumbs.len(), 5);
+        assert_eq!(host.thumbs.len(), shown);
 
         // Without an assets folder nothing loads, and nothing is looked for again each frame.
         host.device_changed();
         host.load_assets(&mut new.kit, &new.device, &new.queue, None);
         assert!(host.loaded && host.env.is_none() && host.drive.is_none());
+
+        // Only the focused Cluster row shows its card: with another row focused no thumbnail is
+        // made, and the card's three come when the row takes focus.
+        assert!(host.focus_row(Tab::Cluster, RowId::Category, &cfg));
+        host.prepare(&mut new.kit, &new.device, &new.queue, None, &cfg);
+        assert!(host.thumbs.is_empty() && host.order == [None; THUMBS]);
+        assert!(host.focus_row(Tab::Cluster, RowId::Cluster, &cfg));
+        host.prepare(&mut new.kit, &new.device, &new.queue, None, &cfg);
+        assert_eq!(host.thumbs.len(), shown);
+        let selected = model::theme_for_view(&cfg, View::Cockpit);
+        assert_eq!(
+            host.order,
+            [-1, 0, 1].map(|d| Some(model::theme_step(selected, d))),
+            "the previous, the selected and the next shipped dash"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

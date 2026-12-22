@@ -19,7 +19,7 @@ From `D:\FH6\audit\2026-12-01\findings.md` (one reviewer's first look at a 4K cr
 - The trace panel is small and its title is longer than the trace.
 - GPU p50 0.255 ms, p99 0.260 ms.
 
-Design sign-off issue: not opened yet (2026-12-01)
+Design sign-off issue: [#95](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/95), opened 2026-12-01 by the design sign-off board: `DESIGN SIGN-OFF ValkyrieLmp1: no`, 49 confirmed findings on the build of `main` 5fbe5a14.
 
 ## What is left, in order
 
@@ -87,3 +87,63 @@ Copy the Drive masters listed in the handover into `D:\FH6\dashes\valkyrie_lmp1\
 Run the rework on a `claude/rework-*` branch: direction check, closing review, the six-lead panel, goldens on WSL lavapipe written by the thread, merge by AGENTS.md rule 16.
 - Done when: `REVIEW PANEL ValkyrieLmp1` and `MERGED` are posted for the rework, and the handover quotes TJX's verdict if TJX gives one.
 - Done: no
+
+### 14. Fix the design sign-off board's findings (issue #95)
+The board reviewed the dash on 1:1 crops of the 4K review set of `main` 5fbe5a14 and confirmed 49 findings. Each is a checklist item on [issue #95](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/95), with its evidence and the fix asked; the one-line list below is a pointer, the issue is the record. Do this before the merge item above.
+
+- F1 (UX, cold) Data labels, the trace and the encoder arcs fall below the glance-gate minimums in every state.
+- F2 (cold) The tach numerals are small and dim: cap 26 at `PRINT_ALPHA` 0.48, held there by the static cap (`mod.rs:119-123`) (C52).
+- F3 (UX, director) The hood view is the cockpit layout at 0.7, not a hood layout.
+- F4 (UX) Hood text is small. Labels come out at cap 11.2, lamp legends at 12.6 and the MPH unit at 16.8, all under 17.7 px; the rev numerals at 18.2 (C9).
+- F5 (cold, checker) The outermost tunnel ring runs through the bottom of the RPM x1000 label.
+- F6 (UX) The friction circle is small and its rings are faint.
+- F7 (director) Green is lit on any throttle. The throttle trace and arc use `roles.go` (`mod.rs:1135`, `mod.rs:1264`), against `race-dash.md:39`, "Don't light green for nominal" (C21).
+- F8 (cold) The trace caption names three channels (THR BRK STR), but one green line and one grey line show.
+- F9 (cold) The PEDALS label does not say which arc is throttle and which is brake.
+- F10 (cold) At idle both encoder arcs disappear and leave bare knobs with labels.
+- F11 (cold) The first shift stage lights the two corner lamps alone while the centre row stays dark (frame 21, 73% of the limiter; `mod.rs:22-23`).
+- F12 (cold) Every lit lamp is the arc's blue until the shift point, so the lamps carry the stage by count only (`primary` until `over_shift`, `mod.rs:904`).
+- F13 (cold) The ghost 8s read as a smudge beside a smooth sans face (`GHOST_8` 0.03, `mod.rs:111`; `D:\FH6\dashes\valkyrie_lmp1\review\seat_checker\window_01_1x.png`).
+- F14 (cold) At idle the lit "0" sits about 25 px from the arc start, with a wide gap on its left.
+- F15 (cold) The last digit of "118" and of "102" sits about 13 px from the rev arc at 1:1, with no touch (`window_02_1x.png`).
+- F16 (cold) "118" reads as three separate figures. The tabular cells leave the 1s gapped, as the spec intends (`window_02_1x.png`) (C49).
+- F17 (cold) The top of the gear digit sits about 30 px under the 4 and 5 scale numerals: close, but clear (`window_02_1x.png`).
+- F18 (cold) The "N" is grey, not the white of the numbered gears (`window_01_1x.png`).
+- F19 (cold) The right third of the window is sparse: about 100 px of empty black between "104 HP" and the trace (`window_02_1x.png`) (C60).
+- F20 (director, UX, scout, artist) The window reads as a current flat round tach, not 2027: a flat arc, ticks, numerals, tabular figures and a polyline trace, with no depth beyond the faint rings (`D:\FH6\dashes\valkyrie_lmp1\review\seat_checker\window_02_1x.png`, `window_03_1x.png`).
+- F21 (scout, cold) A viewer would not name the Valkyrie. The cold reviewer named no car or maker, and the chin shows the test car's PORSCHE wordmark (`D:\FH6\dashes\valkyrie_lmp1\review\seat_checker\face_left_02_1x.png`) (C34).
+- F22 (scout) The screen shares BoschDdu's vocabulary: a blue 0 to 9 round tach, PEDALS, POWER hp and a G circle at lower left (`D:\FH6\dashes\valkyrie_lmp1\review\seat_scout\siblings_02.png`).
+- F23 (director) The digit shapes do not match the outlined digits of the production photo R1.
+- F24 (scout) "0 to 12" is never shown in a render. The review car's limiter is 8,700 rpm, so every state shows 0 to 9; only the unit test `scale_top(11_100)=12` covers 12 (`mod.rs:1396`) (C41).
+- F25 (director, scout) No 1000+ HP render and no square-emblem render exists, so AHP11 is NOT ASSESSED.
+- F26 (scout, director) The reference pictures are not on disk, so V15, AHP2 and V16 are NOT ASSESSED.
+- F27 (director) `RESEARCH.md:96` gives the yoke as 1400:512 and calls it close to the replica's 2.05:1.
+- F28 (director, artist, cold) The ten LED caps do not read as lenses. Lit, a cap is a flat fill: the gradient holds 100% to 0.55 of the radius and nothing is drawn on top (`mod.rs:909-915`; `D:\FH6\dashes\valkyrie_lmp1\review\seat_checker\pods_L_03_3x.png`). Unlit, it is a flat smoked…
+- F29 (director) The lit lenses part from their rendered housings under G.
+- F30 (artist) The gold knurl rings are static and over the 0.2 cap.
+- F31 (UX) The rev arc's segment from 0 to idle stays lit #00B4FF at 0.399 whenever the engine runs.
+- F32 (director, artist) The long ticks at each thousand are static and over the 0.2 cap: p95 0.212, max 0.230 (static areas 3, 4 and 5 in `D:\FH6\dashes\valkyrie_lmp1\review\static_cockpit.txt`).
+- F33 (director, artist, cold) The forged carbon reads matte, with no clear-coat reflection: soft grey camouflage chips and no coat band (`D:\FH6\dashes\valkyrie_lmp1\review\seat_checker\face_left_02_1x.png`).
+- F34 (artist) The encoder well, a piano-black part, renders as a flat lifted grey: #333333, flat from p5 to p95 (0.0331) (C31).
+- F35 (artist, cold) The knurl aliases into single-pixel gold sparkle.
+- F36 (artist) A block of about 5 parallel lines sits in the carbon between the left single pod and the partition, visible at 3x (`pods_L_01_3x.png`, `pods_L_04_3x.png`).
+- F37 (UX) With the wheel face turned off, the hood view's encoder labels, arcs and pods have no keyline, Pool or halo over the bonnet.
+- F38 (director, scout) The limiter state on the dial departs from the family spec, and the docs are stale.
+- F39 (UX, cold) On the limiter, the strip's off phase leaves the dial as the only steady cue, and the red band is thin.
+- F40 (director, UX) The gear's upshift entry covers the RPM x1000 label for one to two frames.
+- F41 (director, cold) The rev tunnel's rings are faint (0.06 to 0.50, `mod.rs:146-150`) and simply concentric, and the limiter gives them no state of their own.
+- F42 (UX) The brake trace draws a red line along the baseline for about 23 px before the step (`D:\FH6\dashes\valkyrie_lmp1\review\seat_checker\trace_04_3x.png`).
+- F43 (UX) POWER % is the share of the highest power seen since the cluster was built.
+- F44 (director, scout) `RESEARCH.md` cites none of the five goldens.
+- F45 (scout) The code and the research still contradict the sixth-pass corrections.
+- F46 (scout) The sibling table compares against AmgOneF1 only "per its brief" (`RESEARCH.md:179-183`).
+- F47 (scout) The frozen hue tolerance for the tach blue names no colour space.
+- F48 (artist) The ledger and the prebuild manifest name different masters for the computed tile.
+- F49 (artist) Three unused prebuild sprites are tracked in git: `assets/clusters/valkyrie_lmp1/prebuild/sprites/encoder_ring_knurled_184_{0,1,2}.png`.
+
+- Done when: every item is ticked on issue #95, or listed there as an open no with its reason, and the board has posted `DESIGN SIGN-OFF ValkyrieLmp1: yes` on the issue (or the remaining no's).
+- Done: no
+
+## Review loop (2026-12-09)
+
+One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".

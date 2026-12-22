@@ -73,3 +73,7 @@ Design sign-off issue: #110, `DESIGN SIGN-OFF AmgMbuxSupersport: no`, 40 finding
 40 findings on f60900f. Fixed on 2f8a4d6: F1, F3, F4, F5, F7, F10, F14, F15, F16, F19, F23 (feather), F24, F28, F29, F30, F31, F32, F35, F37, F38. Logged: F18, F36, F39. Reported (open): F2 (static cap), F6 (scrim), F8, F9, F11, F12, F13, F17, F20, F21, F22, F25, F26, F27, F33, F34, F40.
 - Done when: the board posts `DESIGN SIGN-OFF AmgMbuxSupersport: yes`, or each remaining no is reported in the handover.
 - Done: no.
+
+## Review loop (2026-12-09)
+
+One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
