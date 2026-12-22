@@ -445,3 +445,13 @@ Six seats at once (project agents `hmi-design-director` with the 3B hat, `hmi-ux
 - The host: keep a car's power peak across a view-switch rebuild.
 - `docs/TELEMETRY_USAGE_MATRIX.md` line 116 ("Six dashes have their own code today") is stale: for the coordinator.
 - `hero::texture::restyle_texture` checks the cache only after connecting to ComfyUI; `mat::forged` and `bpy::mat_forged` docs still say "mirror clear coat".
+
+## Car-aware revs adoption (2026-12-15)
+
+Branch `claude/revs-adopt-11` (the coordinator, relaying TJX's order: the shipped dashes adopt car-aware revs, merged at 8cf4f0a3). The dash's marks now follow `Signals::shift_rpm`, `limiter_rpm`, `on_limiter`, `top_gear` and `no_shift_cue` (the rev-limiter spec, `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`); the form is unchanged (the golden rule: no device the reference lacks).
+
+- The shift pods use `ShiftLights::update_split` with the tokens' 120 rpm hysteresis: the steady shift lamp (`Palette::shift_lamp`) from `sig.shift_rpm`, the strobe only on `sig.on_limiter` (its own 0.985/0.975 latch is gone), nothing of the shift under `no_shift_cue`. The tunnel and the arc's hold key on `limiter_rpm`; the hero gear pulses on the limiter itself.
+- Form unchanged. Goldens rewritten on lavapipe: `ValkyrieLmp1_03_redline_strobe`, `ValkyrieLmp1_hood_03_redline_strobe` (the pods' colour on the limiter is now the S5 shift lamp). Crop pairs: `D:\FH6\dashes\valkyrie_lmp1\review\revs-adopt\`.
+- Shared code in the same pass (commit 374b7f35 and the fmt pass after it): a learned or limiter-only shift point is capped at `0.985 x limiter - 120 rpm` (`fh6_kit::auto_shift_cap`), so a steady shift state always comes before the limiter state; a profile or OSD Manual shift point keeps the driver's number (0.985 clamp only), and the 0.97 fallback is unchanged. `ShiftLights::update_split` shows no stage and no shift lamp under `Signals::no_shift_cue` (RL17) but still strobes on the limiter; `LimiterCue` is not gated by it (the limiter still shows).
+- Owed, not done in this pass: the Penpot before/after board (step 2 of the Project Lead's order) and Lead · Design's R0 on the adopted dash; the six-lead review panel did not run on this change. PorscheAnalog's adoption belongs to its rework branch `claude/rework-porsche_analog`.
+- The telemetry matrix row is unchanged: the gate probes packet inputs, and the dash reads the same ones (`limiter_rpm`, `shift_rpm` and `on_limiter` come from `max_rpm`, `rpm`, the car's profile and what was learned); `dash_gates` is green.
