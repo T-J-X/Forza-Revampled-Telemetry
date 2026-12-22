@@ -24,7 +24,7 @@
 //!
 //! **The diffuser's grain (ComfyUI, then Blender):** [`OPAL_ETCH`], an SDXL macro of acid-etched
 //! glass taken straight from the SDXL base through the upscaler by `texture::make_patch` (no
-//! seam repaint) and made neutral by `texture::neutral_file` (local spread), varies the opal's
+//! seam repaint) and made neutral by [`neutral_etch`] (local spread), varies the opal's
 //! roughness, colour and bump. The ring is mapped into one quadrant of the patch ([`OPAL_AT`],
 //! [`OPAL_TILE`]), clear of its centre lines and edges, and never repeats. Until v15 it went
 //! through `texture::make_texture`, whose seam pass left a cross and a tone step at the 4096
@@ -286,7 +286,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     // 1. ComfyUI: the diffuser's grain, made neutral so its brightness comes from the material.
     let tex_dir = scratch.join("textures");
     let sdxl = texture::make_patch(&ctx.paths, &OPAL_ETCH, TEXTURE_SIZE, &tex_dir)?;
-    let neutral = texture::neutral_file(&sdxl, &tex_dir, TEXTURE_NORMALISE, TEXTURE_SPREAD, TEXTURE_WINDOW)?;
+    let neutral = neutral_etch(&sdxl, &tex_dir)?;
     let mut comfy = vec![
         (
             sdxl.clone(),
@@ -727,6 +727,28 @@ fn write_previews(masters: Option<&Path>, list: &[(PathBuf, String)], dir: &Path
         n += 1;
     }
     Ok(n)
+}
+
+/// A neutral copy of the SDXL etch in `dir` ([`img::neutral_luma`]), named by a fingerprint of the
+/// source and of these settings, so the render re-runs when either changes.
+fn neutral_etch(src: &Path, dir: &Path) -> Result<PathBuf> {
+    let bytes = std::fs::read(src).map_err(|e| io_err(src, e))?;
+    let fp = crate::ledger::fingerprint(&[
+        &bytes,
+        TEXTURE_NORMALISE,
+        &TEXTURE_SPREAD.to_le_bytes(),
+        &TEXTURE_WINDOW.to_le_bytes(),
+    ]);
+    let stem = src
+        .file_stem()
+        .map_or_else(|| "texture".into(), |s| s.to_string_lossy());
+    let out = dir.join(format!("{stem}_neutral_{}.png", &fp[..12.min(fp.len())]));
+    if out.is_file() {
+        return Ok(out);
+    }
+    let flat = img::neutral_luma(&img::load(src)?, TEXTURE_WINDOW, TEXTURE_SPREAD);
+    img::save_png(&flat, &out, false, true)?;
+    Ok(out)
 }
 
 /// A path's file name.
