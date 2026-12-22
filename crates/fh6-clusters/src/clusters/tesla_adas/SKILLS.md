@@ -9,7 +9,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 | References | the built-in browser, web search, `automotive-hardware-parity` | R1, R2 and the v14 photo, addresses in [TASK.md](TASK.md); Tesla's pages open in the browser, a plain fetch gets a 403. Measure with `visual-review probe` and `crop --zoom 4` |
 | Board | `penpot` MCP on one writer, `kit-and-prebuild-reuse-gate`, `driver-glance-and-motion-audit` | The camera first, as an SVG drawn by `visual-review render-svg`. Then real display, board and render on one sheet: cockpit, hood and compact, the four rev states, the three limiter settings |
 | Night plate | `comfyui-hero-textures` | A new surround: one soft glow that fades, no lamp rows, no signs. The old plate stripes the glass and has smears and false signs; it leaves the runtime folder (F38) |
-| Cars and road | `film-grade-hardware`, `blender-hero-assets` | The table below, as one run and one row to Asset check |
+| Cars | `film-grade-hardware`, `blender-hero-assets` | The table below, as one run and one row to Asset check |
 | Code | `rust-best-practices`, `instrument-motion` | `mod.rs`, `scene.rs` and a new `revline.rs` that holds numbers only, no `Painter`; keep every Japanese character inside `JP_TEXT` |
 | Verify | `fh6-visual-review`, `optical-oled-physics-audit` | Light outside the envelope in redline and drift; hood labels under 0.20; `flash` in all three limiter settings |
 | Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3D) | Run by orch-sci-fi |
@@ -22,7 +22,7 @@ At 102 px wide the driving car has 52 px a metre, so a 10 mm gap is half a pixel
 
 | Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
 |---|---|---|---|---|---|
-| Road surface | flat dark ground, no gloss; grain only if R0 keeps it | one pool of light that dies before the frame's edge; the ground is 0.011 in R1 and 0.035 to 0.046 in the v14 photo | none, or fine asphalt height | live drawing; 0.0006 beside the car, rings in the falloff | no ring, no rectangle, no dark disc that stops short of the lines (F25, F26) |
+| Road surface | flat lit ground, no gloss, no grain (item 2 of TASK.md) | one pool of light that dies before the frame's edge; the ground is 0.011 in R1 and 0.035 to 0.046 in the v14 photo | none | live drawing; 0.0006 beside the car, rings in the falloff | no ring, no rectangle, no dark disc that stops short of the lines (F25, F26) |
 | Contact shadow | none | four tight dark patches under the tyres, fainter under the sill | none | live, `contact_shadow` | no light under a tyre |
 | Tyres and wheels | rubber: `mat::matte`, rough 0.8; a dark rim with open spokes in place of the closed aero cover | the edge of each spoke catches the strip, as in R2 and the v14 photo | none | shipped; hardly show | the spokes can be counted in the parked view |
 | Arches, sill, bumper | black `mat::matte`; the arch has a rolled lip | the lip takes one hairline; the bumper is darker than the boot lid (0.23 against 1.0 in R1) | none | shipped as a plain cut-out | the lip shows as a line in the parked view |
@@ -47,7 +47,7 @@ At 102 px wide the driving car has 52 px a metre, so a 10 mm gap is half a pixel
 | Brake lamp | brake over 5% | on on its own frame, off by a 25 ms decay, inside the 50 ms that token `shiftLights` allows | added light | built with a 0.08 s fade both ways |
 | Slow-down dashes | braking, distance | smoothed 0.12 s, fade 0.20 s; 2.5 m period: blur from 84 mph, a solid line before 168 mph at 60 Hz (IM5) | kit | built without the blur; shown in no review state |
 | Stop bar and its text | v² / (2 x the braking) | floor 2 m/s², up to 80 m | kit and Noto Sans JP | built; shown in no review state (F16) |
-| Nose dive on the brake | long G | the brief's 4 degrees lift the tail about 10 px at half today's size (computed) | needs pitch renders | not built; R0 decides whether to drop it (F37) |
+| Nose dive on the brake | long G | none: the brief's 4 degrees would need pitch renders | none | left out (item 3 of TASK.md, F37) |
 | Upshift wake | gear up | 250 ms up the path, alpha only, off with reduced flash | kit | not built (F37) |
 | Path | driving line, braking cue | smoothed 0.25 s and 0.10 s | kit, blue to amber | built; sign and scale not proven in the game |
 | Power line | power over the highest seen | token fast spring | round-capped line | built |
@@ -62,7 +62,7 @@ At 102 px wide the driving car has 52 px a metre, so a 10 mm gap is half a pixel
 
 - `common::HeroGear`, `TabularSpeed`, `GBall`, `LimiterCue`, `label::logo_zone`, and `ShiftLights::update_split` for the states even after the pills are gone. Not `common::tach::TachBar`: its 45 segments are another row of pills.
 - `common/adas_road.rs` for the lane constants shared with the family.
-- `fh6_kit`: `Shape::Dome` is the one shape that dithers its falloff, so try it for the road's pool of light (F26). `mesh.rs` can draw a real model, if sprites cannot carry the yaw and the dive; its cost has to fit 0.5 ms.
+- `fh6_kit`: `Shape::Dome` is the one shape that dithers its falloff, so try it for the road's pool of light (F26). `mesh.rs` can draw a real model, if sprites cannot carry the yaw; its cost has to fit 0.5 ms.
 - Hero library: `mat::glass`, `mat::led_cap`, `mat::matte`, `mat::polished`, `Light::strip`, `img::box_down`. It has no car paint and no tyre rubber, and `Frame::persp` has no lens shift, so keep the recipe's `chase_cam`.
 
 ## Commands
@@ -87,7 +87,7 @@ visual-review sheet <R1>.png <render>.png --labels "real|ours" --out <sheet>.png
 
 ## Gaps
 
-- The kit cannot paint an image in perspective, so road text and a road texture are drawn as text or strips.
+- The kit cannot paint an image in perspective, so road text is drawn as text or strips.
 - `preview-export` has no state for a wet road, a kerb, a race or the stop bar.
 - No driving line, kerb, puddle or lap value has been checked against a real capture.
 - R1 and R2 are drawings in a manual, and the v14 photo is a Model Y's centre screen. No photo of the driver display itself is on file, so its true brightness is not known.

@@ -37,18 +37,18 @@ The branch's recipe (`e9f93235`, 2026-12-22; it compiles on GitHub, no render of
 - The light stays and the car turns: one plate per 15 degrees of yaw, 24 in all, the two nearest cross-faded (`look.rs`). Eight lights, 45 degrees apart, are enough for a needle, not for a bonnet.
 - Render at four times the size on screen, 256 samples, 3 stops down; then a knee from 0.12 to 0.34 and `img::box_down`. `main` has no knee: the branch's recipe has its own.
 - The car hardly changes on a straight, so its body counts as static: 0.20 at most. Keep the paint's real colour and lower the exposure instead.
-- One size and one pivot. `drift.rs` has 4.5 x 1.9 m, the sculpt 4.41 x 1.94, `kerb.rs` 4.6 x 2.04 (the ends of the wing). Between the first two lie 2 px at most; the pivot costs 16 px at 38 degrees, so marks and gap turn about the roof as the plate does.
+- One size and one pivot. `drift.rs` has 4.5 x 1.9 m, the sculpt 4.41 x 1.94, `kerb.rs` 4.6 x 2.04 (the ends of the wing). Between the first two lie 2 px at most; the pivot costs 16 px at 38 degrees, so the gap turns about the roof as the plate does.
 
 ## Motion plan
 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
-| Car | slip angle from sideways and forward speed | one value for car, arc, figure, marks and gap: `Drift::side()`, unwrapped past 180 degrees, no spring | the two nearest of 24 plates, `Painter::rotate_about` the roof | maths in `drift.rs`; drawing to do |
+| Car | slip angle from sideways and forward speed | one value for car, arc, figure and gap: `Drift::side()`, unwrapped past 180 degrees, no spring | the two nearest of 24 plates, `Painter::rotate_about` the roof | maths in `drift.rs`; drawing to do |
 | Front wheels | `steer` | full input drawn as 60 degrees, critically damped 0.10 s (both guesses); no claim on real degrees | two sprites under the body | on v8; not built |
-| Tyre marks | lateral acceleration over speed turns the path | 64 points at 1/30 s; wheels 1.35 m along the car and 0.79 m across, turned by the angle; rear pair thick, front pair thin; no dashes that scroll | `Painter::stroke`, under the smoke | path in `drift.rs`; not on v8.3 |
+| Drift path | lateral acceleration over speed turns the path | 64 points at 1/30 s; no tyre marks on it, as ruled (item 1 of [TASK.md](TASK.md)), and no dashes that scroll | the road runs along it, under the smoke | path in `drift.rs`; on v8.3 as the line of travel |
 | Road and kerb strip | speed; rumble flags and world position | with the ground, 80 px a metre; from the sharp to the blurred plate between 2.5 and 3.9 m/s (3 Hz times 1.3 m). The kerb follows its map in 0.05 s and fades in 0.25 s | `Painter::image`, the kerb along its learned points | `kerb.rs` written; the fields are not verified |
 | Kerb light and gap | gap and closing speed | colour by gap over closing speed: try amber under 1.0 s, orange under 0.5 s, red on contact (guesses) | light on the road beside the kerb; metres as text in every view | proposal for v8 |
-| Rev ring | `rpm` against `shift_rpm`; its white limiter look follows the kit's `sig.limiter_held` (PR 183), never a timer | seven stages, their order still open (TASK.md item 1); on at once, no spring; off with 25 ms decay | light plates of `glow.rs`, `BlendMode::Add` | on v8; code to do |
+| Rev ring | `rpm` against `shift_rpm`; its white limiter look follows the kit's `sig.limiter_held` (PR 183), never a timer | seven stages from the nose to the exhaust, all in one violet as on v8.4; on at once, no spring; off with 25 ms decay | light plates of `glow.rs`, `BlendMode::Add` | on v8; code to do |
 | Limiter flame | `on_limiter` | `Strobe::LIMITER` on a `StrobeClock`: 10 Hz, lit on the first frame, each at most 42 px with its glow; the ring stays steady; reduced flash is a 2 Hz breath | one sprite at each of the two pipes | on v8.3; logic written, not drawn |
 | Angle arc and nose tick | slip angle | on from 8 degrees, off only after 0.3 s under 4: judged cars cross plus to minus 4 in 0.08 to 0.11 s, so a change of side does not blink; the peak tick stays 1.5 s | kit arc | constants in `drift.rs` |
 | Angle figure | the same | `Hysteresis` of 2 degrees while sliding (now 1), from references 28 and 29 | tabular text | proposal; the closing review decides |

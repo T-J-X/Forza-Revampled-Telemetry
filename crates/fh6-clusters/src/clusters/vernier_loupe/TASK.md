@@ -4,7 +4,7 @@
 
 - Stage: paused
 - `main` holds only the scaffold. The built dash is on `claude/dash-vernier_loupe`, head `ff0b7a3c` (2026-12-15), pull request 55, open. It was 37 commits behind `main` on 2026-12-22.
-- Passed on that head: orch-liquid-glass's gate (2026-12-15 17:25 UTC); Asset check on the plate and the studio map; goldens twice on WSL lavapipe; GPU 0.28 to 0.42 ms per state, 0.254 ms parked, 0.319 ms dimmed.
+- Passed on that head: orch-liquid-glass's gate (2026-12-15 17:25 UTC); Asset check on the plate and the studio map (withdrawn on 2026-12-22, see below); goldens twice on WSL lavapipe; GPU 0.28 to 0.42 ms per state, 0.254 ms parked, 0.319 ms dimmed.
 - Failed: the six-lead panel said no at 18:45 the same day, with 63 findings, 62 of them confirmed: 3 on the rev limiter, 7 on hardware, 18 on design and optics, 9 on code, 26 on documents.
 - The design sign-off board's issue 107 (40 findings on v1, 2026-12-01) is still open on GitHub.
 - It last resumed on 2026-12-15, after the usage reset (TJX via the TJX desk: "reset is in 4 hours lets do a little").
@@ -12,7 +12,7 @@
 - New since the panel: Lead · Design's rule of 2026-12-22 on the strobing piece. The coded ring does not meet it (AGENTS.md, The rev limiter).
 - On hold since 2026-12-15 19:30, stopped in the panel stage: the Project Lead put "fix now or hold" to TJX. No answer was on file on 2026-12-22. If TJX starts this chat on the list, that is the answer.
 - Needs: TJX, then a review, then Penpot, then a build slot, then the 3070, then WSL goldens, then a panel seat.
-- No new plate is planned. With the loupe drawn as a cap, the studio map that passed can stay (SKILLS.md, Blender plan).
+- The bench plate and `loupe_studio_env.png` are made again before the goldens, with the same lamps: Asset check withdrew both on 2026-12-22, because the seam step of asset-forge had damaged the plate (SKILLS.md, Blender plan). Code does not wait for them.
 - These pages were rewritten on 2026-12-21 from `ff0b7a3c` on the branch and extended on 2026-12-22. The old ones are in `D:\FH6\dashes\vernier_loupe\archive\pages_2026-12-21\`. When `main` is merged into the branch, keep these three.
 
 ## Next action
@@ -25,13 +25,15 @@ Once TJX says go, draw the whole fix board of item 1 offline, as one SVG over `D
 Lane: a review, Penpot
 Both views. States: cruise at 5,200 rpm, held shift, limiter lit and unlit, one whip frame. On it:
 - the seven calls, with the logo inboard (the Porsche logo or the name TJX, readable at 1:1) and the hood reading up from 4.2:1
-- the loupe as a cap with its polished step; figures at the 1,000s; lines 0 and 10 lit at a whole hundred
+- the loupe as a cap instead of half a ball, with its polished step; figures at the tape's 1,000s; lines 0 and 10 lit at a whole hundred. Yes to all three. The dash is on hold until TJX says so (`BRIEFING.md`); this counts when it starts again (Lead · Design, 2026-12-22, no. 197)
+- the white rpm reading at most 0.50 in cruise and at idle, full from the shift point on (Lead · Design, 2026-12-22, no. 199). At 0.50 it reads about 6.5 to 9:1, computed from the 4.8 to 6.6:1 of today's 0.34, so measure the 7:1 on the board
 - ticks that fade in a pull, the tape inside the field, the whip as thin strokes
-- a clear step in brightness from build-up to shift; on the limiter only the last 8 degrees of the ring strobe, dark until then
+- a clear step in brightness from build-up to shift
+- on the limiter one piece of at most 42 px flashes, the last 8 degrees of the ring, dark until then; the ring holds steady. This replaces the ruling of 2026-12-15, by which the whole ring strobed (Lead · Design, 2026-12-22, no. 198)
 - the speed slab's bevel at 10 px or less, with the mph tape running under it
 
 R0 judges the offline PNGs, so it is asked once. Penpot gets the final in one sitting after the yes.
-Done when: Lead · Design's R0 is yes on every state in both views, and the open questions marked "at R0" are answered.
+Done when: Lead · Design's R0 is yes on every state in both views.
 - Done: no
 
 ### 2. The board in code
@@ -40,7 +42,7 @@ Merge `main` first. Then, in one build round:
 - the loupe: cap, step, a print that no longer shrinks, colour spread 0.04 or less, the key at 40 degrees
 - the print: figures, tick fade, a vernier lit only at rest
 - the seven calls, with a numeral that stays still and a ripple in its glass
-- the rev limiter: delete the old gear echo (`mod.rs`, lines 1376 to 1389 at `ff0b7a3c`), keep the digit white in both views, name or fix the upshift frame where the ring is lit and the echo is off; the strobing piece as R0 ruled, the rest of the ring on `limiter_held`
+- the rev limiter: delete the old gear echo (`mod.rs`, lines 1376 to 1389 at `ff0b7a3c`), keep the digit white in both views, name or fix the upshift frame where the ring is lit and the echo is off; the strobing piece and the light of the reading as in item 1, the rest of the ring steady on `limiter_held`
 - the code findings 54 to 58, 60 and 61 (60 and 61 may become requests in the handover)
 
 Done when: each finding has its commit, and a test fails if the echo is drawn twice, if a whole hundred lights no line, if a tick is sharp past half a pitch a frame, or if the swelled reading folds.
@@ -48,7 +50,7 @@ Done when: each finding has its commit, and a test fails if the echo is drawn tw
 
 ### 3. One render that settles the glass
 Lane: the 3070, a review
-One `preview-export` run for both views and both held stages, then `unwrap` and 1:1 crops. The plate gate stands while the studio map is untouched. Change the studio only if a bevel of the speed or gear piece still reads as a flat hairline (taper the strips), or the loupe as an empty black disc (add one smooth gradient, as on the faces of `ref_04` and `ref_05`). Then the new map goes to Asset check before any code uses it.
+One `preview-export` run for both views and both held stages, then `unwrap` and 1:1 crops. The new studio map passes Asset check first. Change the studio only if a bevel of the speed or gear piece still reads as a flat hairline (taper the strips), or the loupe as an empty black disc (add one smooth gradient, as on the faces of `ref_04` and `ref_05`). Then the new map goes to Asset check before any code uses it.
 Done when: the loupe and the gear piece at 1:1 beside film still `06-white-ceramic-G05692.png` and `ref_04_cyclops_close_up_over.jpg` have Lead · Design's yes, no line of "You send it back when" (AGENTS.md) is true, and the held shift and held limiter differ in a grey still by more than hue.
 - Done: no
 
@@ -89,6 +91,3 @@ Done when: the board over the GT-R at 1:1 has the gear at 7:1 and the speed at 4
 | Question | Who answers | Since |
 |---|---|---|
 | Work the panel's 62 findings now, or hold this dash while a higher-priority one takes its slot? | TJX | 2026-12-15 |
-| The fix board adds three things to the seven calls: the loupe as a cap instead of half a ball, figures at the tape's 1,000s, and lines 0 and 10 lit at a whole hundred. Yes or no to each? | Lead · Design, at R0 | 2026-12-22 |
-| Does the rule of 2026-12-22 (one strobing piece of at most 42 px, dark until the limiter) replace the ruling of 2026-12-15 here, by which the whole ring strobes and counts by its stroke? The board draws the new rule. | Lead · Design, at R0 | 2026-12-22 |
-| Is the white rpm reading held to 0.50 in cruise by the note of 2026-12-22 on RL18? It would then read about 6.5 to 9:1 (computed from today's 4.8 to 6.6:1 at 0.34). | Lead · Design, at R0 | 2026-12-22 |

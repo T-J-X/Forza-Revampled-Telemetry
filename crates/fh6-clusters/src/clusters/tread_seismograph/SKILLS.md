@@ -50,7 +50,7 @@ The logic is written (`record.rs`, `motion.rs` and `ground.rs`, branch head `9f8
 | Four pens | suspension travel less its 3 s average | the raw value, peak held inside a bin; full swing at 0.25 of the stroke, 40 px (hood 32). No spring, because the trace is the reading | one plate per pen, moved along the rod with its shadow | value written |
 | Teeth | kerb flag and rumble | one tooth per bin, left and right in turn: 0.55 plus 0.45 of the rumble on a kerb, 0.35 of it on a rough surface | in the trace | value written |
 | Slide | normalised slip angle, full at 1.5 | the trace smears sideways | wider, fainter line | value written |
-| Wheelspin, lock-up | normalised slip over 1 with throttle, or with brake, over 0.1 | amber band, full width at slip 3; red dashes where the pen skips | in the trace; the band as one solid mark once Lead · Design agrees (TASK.md) | value written |
+| Wheelspin, lock-up | normalised slip over 1 with throttle, or with brake, over 0.1 | amber band, full width at slip 3; red dashes where the pen skips | in the trace; the band as one solid mark without a middle line ([TASK.md](TASK.md), item 2) | value written |
 | Puddle | puddle flag per wheel | the lens lies where the wheel met water and runs off with the paper | `OpticalGlass`, index 1.333, `Profile` with `thickness` = `bevel` and `exponent` 2 | value written |
 | Airborne | all travel under 0.02 | the pens leave the paper until the car lands | gap in the trace | value written |
 | Gear change | `gear` | one lift moves all four pens on the same frame, as the clock does for the minute mark (RESEARCH, B3): up in 16 ms, held 55 ms, down in 35 ms | plate raised, its shadow moved off | value written |

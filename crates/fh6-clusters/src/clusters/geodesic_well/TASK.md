@@ -12,30 +12,32 @@
 
 ## Next action
 
-Build `asset-forge` from the branch head and run the preview (`GEODESIC_WELL_PREVIEW=1`) in the local lane. Its studio plate is a ComfyUI panorama: hold it against its 1024 px picture at 1:1 first, because the tiles and panoramas that asset-forge made since 2026-11-27 are damaged, with shards where the upscaler met leftover noise (Project Lead, 2026-12-22 10:17 UTC); the fix is on `claude/tools-comfy-tile-seam`. Put the new ball and jewel beside `preview1\ball_prev_sheet.png` and film still 06 at one size. It is proved when the plate shows no room; the ball has a dark lower half, a key you can name and a thin lit edge; the rim's near point in `well_cockpit.exr` lies 0.20 of the radius under the centre; and the dark jewel reads as a stone in a seat.
+Raise the hood's eye in the recipe's `VIEWS` from 240 to 296 units first (item 2); the tests there that name 11.7 and 20.2 degrees then read 13.7 and 21.8 (computed). Build `asset-forge` from the branch head and run the preview (`GEODESIC_WELL_PREVIEW=1`) in the local lane. Its studio plate is a ComfyUI panorama: hold it against its 1024 px picture at 1:1 first, because the tiles and panoramas made between 2026-11-27 and the seam fix are damaged, with shards where the upscaler met leftover noise; the fix is on `main` since 2026-12-22 (`c8eb8d7b`). Put the new ball and jewel beside `preview1\ball_prev_sheet.png` and film still 06 at one size. It is proved when the plate shows no room; the ball has a dark lower half, a key you can name and a thin lit edge; the rim's near point in `well_cockpit.exr` lies 0.20 of the radius under the centre; and the dark jewel reads as a stone in a seat.
 
 ## Left, in order
 
 ### 1. The ball and the jewel, in one run
 Lane: a build slot, the 3070, a review
-Render the preview until the check above is yes, then the 4096 px masters of both in one run. Send plate, ball and jewel to Asset check as one row. If the ball goes black, give it light shapes to mirror; do not make the metal grey.
+Render the preview until the check above is yes, then the 4096 px masters of both in one run, the hood's pictures from its raised eye (item 2). Send plate, ball and jewel to Asset check as one row. If the ball goes black, give it light shapes to mirror; do not make the metal grey.
 Done when: Asset check passes all three, with every highlight at or under 0.35 on all three light keys.
 - Done: no
 
 ### 2. R2.4 on the Penpot page, with the last frames
 Lane: Penpot, a review
+- The ball lies at the lowest point of the dent and goes with it. The still gear and speed show how far the well has moved (Lead · Design, 2026-12-22, no. 144).
+- The hood's eye goes up from 240 to 296 units. Then nothing has to be hidden. The ring keeps at least 12 px to gear and speed in every state (Lead · Design, 2026-12-22, no. 145).
+- The arms close under the gear's own width: at most 60 px to the side at any G, eased, about 45 at 1 g, in the cockpit and in the hood. More G shows in the ring's tilt (Lead · Design, 2026-12-22, no. 146).
 - R2.4 in cockpit, hood and compact, with the passed ball and jewel in place, and the kit's parts as the Blender plan says: groove, contact shade, loop in the ball.
 - The housing for the no-wheel cockpit (a HUD is a frameless pane).
 - A low-rpm and a high-rpm car; top gear, where the shift look stays off; the shift point at 1.65 g to the side; the hood at 1.65 g of braking. Check the hood's gear, which reaches the envelope's top edge at y 1540.
 - The Porsche wordmark readable at 1:1 in each frame, and the name TJX once.
-- The first three questions below, each drawn as a pair.
 
-Done when: the page holds these frames, `RESEARCH.md` has its housing section, and in one request Lead · Design has passed the masters at 1:1 (stage 4) and answered the pairs.
+Done when: the page holds these frames, `RESEARCH.md` has its housing section, and in one request Lead · Design has passed the masters at 1:1 (stage 4) and seen the ring's tilt.
 - Done: no
 
 ### 3. The maths, tested
 Lane: none
-The sheet, the camera, the cells, the arms, the tear, the start-up and the crash are written with tests. Left: the loop in the ball and the hidden lines, in files with no `Painter`. This needs no plate and no board; GitHub's `check` runs the tests.
+The sheet, the camera, the cells, the arms, the tear, the start-up and the crash are written with tests. Left, in files with no `Painter`: the loop in the ball and the three rulings of item 2. This needs no plate and no board; GitHub's `check` runs the tests.
 Done when: the tests of `RESEARCH.md` section 4 and the loop's numbers below pass, and each mover passes at 60, 120 and 144 Hz.
 - Done: no
 
@@ -58,19 +60,15 @@ Done when: every closing line is answered, the six-lead panel has run, each conf
 
 ## While you wait
 
-- **The hidden lines.** `facing` in `field.rs` says where the sheet turns its back on the eye. Cut each thread there, with the hood at 1.65 g of braking as the test. It is also the picture for question 2.
-- **The loop in the ball.** Write it with these numbers as its tests, in ball radii from the centre, up positive. Cockpit: near point -0.205, side (0.742, -0.006), widest 0.882 at 0.279, far point 0.993. Hood: near point -0.087, side (0.726, 0.026), widest 0.908 at 0.275 (computed for the recipe's two views).
-- **The missing frames of item 2.** Draw them on the CPU with the script in R2.4's `sources\` folder: two cars, top gear, the shift at 1.65 g to the side, the pairs for questions 1 to 3, and the contact shade in place of a black ellipse.
+- **The three rulings of item 2.** Put them into `field.rs` and `motion.rs`: the ball at the lowest point, the hood's eye at 296 units, the limit to the side, the ring's tilt. `facing` in `field.rs` says where the sheet turns its back on the eye: in the hood at 1.65 g of braking it must find no such place.
+- **The loop in the ball.** Write it with these numbers as its tests, in ball radii from the centre, up positive. Cockpit: near point -0.205, side (0.742, -0.006), widest 0.882 at 0.279, far point 0.993. Hood, with its eye at 296 units: near point -0.105, side (0.726, 0.026), widest 0.896 at 0.285 (computed for the recipe's two views).
+- **The missing frames of item 2.** Draw them on the CPU with the script in R2.4's `sources\` folder: two cars, top gear, the shift at 1.65 g to the side, the three rulings of item 2, and the contact shade in place of a black ellipse.
 - **The evidence sheet.** Each of the kit's five parts as its R2.4 crop at 1:1 and 4x, an empty place for the crop of the code, and a crop of film still 03 or 06 beside it.
 - **The housing section** of `RESEARCH.md` ("Housing in the wheel delete"), and the new matrix row.
 
 ## Open questions
 
-The first three go to Lead · Design as pairs, together with the masters.
-
 | Question | Who answers | Since |
 |---|---|---|
-| 1. The ball stays put while its dent slides away: at 1 g it stands 3.7 of its radii (hood 5.7) from the lowest point, on a 10.7 degree slope. Should it go with the lowest point? That would also free the start of the arms in the hood, which it covers under braking | Lead · Design | 2026-12-22 |
-| 2. From 0.8 g of braking the hood's near wall folds over itself. Raise the eye from 240 to 296 units, where nothing folds, or hide the folded lines in code? | Lead · Design | 2026-12-22 |
-| 3. At 1.65 g to the side the arms close 130 px beside the gear's centre (hood 152 px). Does that still end at the gear (RL22)? | Lead · Design | 2026-12-22 |
+| How far does the ring tilt per g? The ruling gives no angle: propose one on the frame at 1.65 g to the side | Lead · Design, with the masters (item 2) | 2026-12-22 |
 | Combined slip: what does 1.0 mean, and which sign does the slip angle have? Until a log from the real game shows it, the tear uses beta over 6 degrees | a packet log from the real game, through the coordinator | 2026-11-28 |
