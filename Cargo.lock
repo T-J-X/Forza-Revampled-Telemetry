@@ -812,6 +812,9 @@ dependencies = [
 [[package]]
 name = "gpu-lock"
 version = "0.1.0"
+dependencies = [
+ "fh6-win",
+]
 
 [[package]]
 name = "half"

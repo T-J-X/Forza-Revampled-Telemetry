@@ -350,6 +350,14 @@ impl Kit {
         self.renderer.frame_submitted();
     }
 
+    /// Allocates the work textures again, with `size` pixels. Otherwise they only ever grow, and
+    /// their size takes part in the shaders' texture coordinates: after a larger drawing a few
+    /// pixels come out one step lighter or darker. No eye sees that, but a test that compares bytes
+    /// has to start every drawing from the same size.
+    pub fn reset_work_size(&mut self, device: &wgpu::Device, size: (u32, u32)) {
+        self.renderer.allocate_targets(device, size);
+    }
+
     /// Attaches (or detaches) the refraction source: the captured game frame, as a texture
     /// view covering `rect` of the target in pixels. Glass with `Refraction::World` samples it.
     pub fn set_refraction_source(&mut self, source: Option<(wgpu::TextureView, Rect)>) {
@@ -425,7 +433,9 @@ mod tests {
     #![allow(clippy::unwrap_used)]
 
     use super::*;
+    use crate::color::Color;
     use crate::math::vec2;
+    use crate::shape::Shape;
     use crate::testing::Offscreen;
     use crate::text::{FontId, TextStyle, ATLAS_MAX_HEIGHT};
     use std::future::Future;
@@ -444,20 +454,64 @@ mod tests {
         }
     }
 
-    /// A kit with the font pack loaded, on a device that draws nothing.
-    fn kit_with_the_pack() -> (wgpu::Device, wgpu::Queue, Kit) {
+    /// A kit on a device that draws nothing.
+    fn kit_on_a_blank_device() -> (wgpu::Device, wgpu::Queue, Kit) {
         let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
         desc.backends = wgpu::Backends::NOOP;
         desc.backend_options.noop.enable = true;
         let instance = wgpu::Instance::new(desc);
         let adapter = block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default())).unwrap();
         let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())).unwrap();
-        let mut kit = Kit::new(&device, &queue, Tokens::default()).unwrap();
+        let kit = Kit::new(&device, &queue, Tokens::default()).unwrap();
+        (device, queue, kit)
+    }
+
+    /// [`kit_on_a_blank_device`] with the font pack loaded.
+    fn kit_with_the_pack() -> (wgpu::Device, wgpu::Queue, Kit) {
+        let (device, queue, mut kit) = kit_on_a_blank_device();
         // The pack's faces are deferred: the first text in one rasterises its whole preload set.
         kit.fonts_mut()
             .load_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts"))
             .unwrap();
         (device, queue, kit)
+    }
+
+    /// Renders the recorded frame into `target`, `size` pixels large, and submits it.
+    fn submit(kit: &mut Kit, device: &wgpu::Device, queue: &wgpu::Queue, target: &Offscreen, size: (u32, u32)) {
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        kit.render(
+            device,
+            queue,
+            &mut encoder,
+            target.view(),
+            crate::testing::OFFSCREEN_FORMAT,
+            size,
+            1.0,
+        );
+        queue.submit([encoder.finish()]);
+        kit.frame_submitted();
+    }
+
+    /// The work textures only ever grow. After a reset a larger drawing before it must not show any
+    /// more, or a picture test depends on the order it runs in.
+    #[test]
+    fn a_reset_forgets_the_size_of_earlier_drawings() {
+        const SCREEN: (u32, u32) = (1920, 1080);
+        const WORK: (u32, u32) = (1024, 512);
+        let (device, queue, mut kit) = kit_on_a_blank_device();
+        let target = Offscreen::new(&device, SCREEN.0, SCREEN.1);
+        let layout = Layout::centered(vec2(960.0, 540.0), 1.0, SCREEN);
+        // Draws a rectangle of this size and returns the size of the work textures after it.
+        let work_after = |kit: &mut Kit, w: f32, h: f32| {
+            let rect = Rect::from_xywh(-0.5 * w, -0.5 * h, w, h);
+            kit.begin_frame(&layout).fill(&Shape::rect(rect), Color::WHITE);
+            submit(kit, &device, &queue, &target, SCREEN);
+            kit.renderer.targets_size()
+        };
+        assert_eq!(work_after(&mut kit, 1920.0, 1080.0), Some(SCREEN));
+        assert_eq!(work_after(&mut kit, 700.0, 280.0), Some(SCREEN), "they only grow");
+        kit.reset_work_size(&device, WORK);
+        assert_eq!(work_after(&mut kit, 700.0, 280.0), Some(WORK));
     }
 
     /// Glyph UVs are fractions of the atlas height at recording. A frame whose new glyphs grow
@@ -477,18 +531,7 @@ mod tests {
             }
             let style = TextStyle::new(FontId(u16::try_from(face).unwrap()), 20.0);
             kit.begin_frame(&layout).text(vec2(0.0, 0.0), "Ag", &style);
-            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-            kit.render(
-                &device,
-                &queue,
-                &mut encoder,
-                target.view(),
-                crate::testing::OFFSCREEN_FORMAT,
-                SIZE,
-                1.0,
-            );
-            queue.submit([encoder.finish()]);
-            kit.frame_submitted();
+            submit(&mut kit, &device, &queue, &target, SIZE);
             assert_eq!(
                 kit.renderer.atlas_texture_height(),
                 recorded,
@@ -513,18 +556,7 @@ mod tests {
             let style = TextStyle::new(FontId(u16::try_from(face).unwrap()), 10.0);
             kit.begin_frame(&layout).text(vec2(0.0, 0.0), "08", &style);
             let drawn = kit.scene().instance_count();
-            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-            kit.render(
-                &device,
-                &queue,
-                &mut encoder,
-                target.view(),
-                crate::testing::OFFSCREEN_FORMAT,
-                SIZE,
-                1.0,
-            );
-            queue.submit([encoder.finish()]);
-            kit.frame_submitted();
+            submit(kit, &device, &queue, &target, SIZE);
             drawn
         };
 
