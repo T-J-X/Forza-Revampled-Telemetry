@@ -213,6 +213,8 @@ pub(super) struct Power {
     pub(super) most: i64,
     /// Where the peak's tick stands on the bar, 0 to 1.
     pub(super) tick: f32,
+    /// This car has made 1,000 or more, so its figures keep a size that has room for four digits.
+    pub(super) four_digits: bool,
     now: Held,
     most_shown: Hysteresis,
     bar: Smoothed<f32>,
@@ -228,6 +230,7 @@ impl Power {
         Self {
             most: 0,
             tick: 0.0,
+            four_digits: false,
             now: Held::new(3.0),
             most_shown: Hysteresis::new(0.0, 3.0),
             bar: Smoothed::new(0.0, BAR_TAU),
@@ -272,6 +275,7 @@ impl Power {
         };
         let now = self.now.update(watts / unit, sig.on_limiter, 9999);
         self.most = self.most_shown.update(self.peak_w / unit).clamp(0, 9999).max(now);
+        self.four_digits = self.best_w / unit >= 999.5;
 
         let end = ((self.best_w / BAR_STEP_W).ceil() * BAR_STEP_W).max(BAR_LEAST_W);
         self.tick = (self.peak_w / end).clamp(0.0, 1.0);
@@ -596,6 +600,23 @@ mod tests {
         };
         s.update(&other, &watts(150_000.0), SEQUENCE_DT, false);
         assert!(is(&s, 0.5, 0.5), "{:?}", s.power);
+    }
+
+    #[test]
+    fn a_car_that_has_made_a_thousand_keeps_room_for_it() {
+        let mut s = Screens::new();
+        s.update(&sig(), &watts(990.0 * W_PER_HP), SEQUENCE_DT, true);
+        assert!(!s.power.four_digits);
+        s.update(&sig(), &watts(1_010.0 * W_PER_HP), SEQUENCE_DT, false);
+        assert!(s.power.four_digits && s.power.figure() == 1_010);
+        s.update(&sig(), &watts(200.0 * W_PER_HP), SEQUENCE_DT, false);
+        assert!(s.power.four_digits, "the figures do not change size when the power drops");
+        let other = Signals {
+            car_ordinal: 9,
+            ..sig()
+        };
+        s.update(&other, &watts(200.0 * W_PER_HP), SEQUENCE_DT, false);
+        assert!(!s.power.four_digits);
     }
 
     #[test]
