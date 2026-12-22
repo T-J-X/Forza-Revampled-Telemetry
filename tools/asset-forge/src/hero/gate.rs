@@ -29,12 +29,21 @@ const REAL_MAX: f32 = 0.75;
 const PILE_SHARE: f32 = 0.04;
 const PILE_BAND: f32 = 0.95;
 /// A lit area is an even card when more than this share of the part is brighter than
-/// [`FLAT_LUMA`] and its 5x5 neighbours all lie within [`FLAT_SPREAD`] of each other. Refused
-/// plates 0.3 to 5.2 %, passed ones up to 0.13 %.
+/// [`FLAT_LUMA`], its 5x5 neighbours all lie within [`FLAT_SPREAD`] of each other, and so does
+/// more than [`FLAT_MOST`] of the smooth area it belongs to. Refused plates 0.3 to 5.2 %, passed
+/// ones up to 0.12 %.
 const FLAT_SHARE: f32 = 0.0025;
 const FLAT_LUMA: f32 = 0.10;
 const FLAT_SPREAD: f32 = 0.08;
-/// Both shares need this many pixels before they count: on a 20 px sprite 5 % is a handful.
+/// Light that runs slowly over a turned disc is even over 5 px too, but only 7 to 22 % of the disc
+/// share one tone (PaganiHorologerie v7.10). On the refused plates it is 34 to 96 % of an area (one
+/// has 19 %). The limit is a disc whose light runs about 1.5 to 1.
+const FLAT_MOST: f32 = 0.3;
+/// A smooth area ends at an edge, a step of more than [`FLAT_SPREAD`] to the next pixel, and where
+/// it gets darker than this.
+const FLAT_DARK: f32 = 0.02;
+/// Both shares need this many pixels before they count, and so does a smooth area: on a 20 px
+/// sprite 5 % is a handful.
 const SHARE_PX: usize = 100;
 /// A smooth area is stored as contour rings when its 20 px blocks span one to four 8-bit steps
 /// with few changes from pixel to pixel. Refused plates 64 to 72 % of the blocks, passed 36 %.
@@ -164,7 +173,7 @@ impl Report {
         }
         if self.counts(self.flat) && self.flat > FLAT_SHARE {
             out.push(format!(
-                "{:.2} % of the part is one even lit tone: it reads as grey card, so give it a graded or strip light",
+                "{:.2} % of the part is one even lit tone: it reads as grey card, so give it a graded or strip light (grain does not mend it)",
                 self.flat * 100.0
             ));
         }
@@ -283,14 +292,35 @@ fn quantile(sorted: &[f32], q: f32) -> f32 {
     sorted.get((last as f32 * q).round() as usize).copied().unwrap_or(0.0)
 }
 
-/// Counts the lit pixels whose 5x5 neighbourhood is covered and holds one even value. Metal, glass
-/// and grain always change over 5 px; a mirror that sees one even softbox does not.
+/// Counts the lit pixels that belong to a card: their own neighbourhood holds one even value
+/// ([`even_places`]), and so does most of the smooth area round them. Metal, glass and grain always
+/// change over 5 px, and light that turns with a face changes from one side of it to the other; a
+/// mirror that sees one even softbox does neither.
 fn even_lit(luma: &[f32], covered: &[bool], w: usize, h: usize) -> usize {
-    const R: usize = 2;
-    if w <= 2 * R || h <= 2 * R {
-        return 0;
-    }
+    let even = even_places(luma, covered, w, h);
+    let mut seen = vec![false; w * h];
     let mut count = 0;
+    for start in 0..w * h {
+        if !even[start] || seen[start] {
+            continue;
+        }
+        let area = smooth_area(start, luma, covered, w, &mut seen);
+        let mut tones: Vec<f32> = area.iter().map(|&i| luma[i]).collect();
+        tones.sort_by(f32::total_cmp);
+        if tones.len() >= SHARE_PX && most_alike(&tones) as f32 > FLAT_MOST * tones.len() as f32 {
+            count += area.iter().filter(|&&i| even[i]).count();
+        }
+    }
+    count
+}
+
+/// Marks the lit pixels whose 5x5 neighbourhood is covered and holds one even value.
+fn even_places(luma: &[f32], covered: &[bool], w: usize, h: usize) -> Vec<bool> {
+    const R: usize = 2;
+    let mut even = vec![false; w * h];
+    if w <= 2 * R || h <= 2 * R {
+        return even;
+    }
     for y in R..h - R {
         for x in R..w - R {
             if !covered[y * w + x] || luma[y * w + x] < FLAT_LUMA {
@@ -305,12 +335,50 @@ fn even_lit(luma: &[f32], covered: &[bool], w: usize, h: usize) -> usize {
                     hi = hi.max(*l);
                 }
             }
-            if whole && hi - lo <= FLAT_SPREAD * lo {
-                count += 1;
+            even[y * w + x] = whole && hi - lo <= FLAT_SPREAD * lo;
+        }
+    }
+    even
+}
+
+/// The covered pixels that can be reached from `start` without crossing an edge; each is marked as
+/// `seen`.
+fn smooth_area(start: usize, luma: &[f32], covered: &[bool], w: usize, seen: &mut [bool]) -> Vec<usize> {
+    seen[start] = true;
+    let mut area = vec![start];
+    let mut at = 0;
+    while let Some(&i) = area.get(at) {
+        at += 1;
+        let beside = [
+            (i % w > 0).then(|| i - 1),
+            (i % w + 1 < w).then_some(i + 1),
+            i.checked_sub(w),
+            Some(i + w),
+        ];
+        for j in beside.into_iter().flatten() {
+            if j >= luma.len() || seen[j] || !covered[j] || luma[j] < FLAT_DARK {
+                continue;
+            }
+            if (luma[i] - luma[j]).abs() <= FLAT_SPREAD * luma[i].min(luma[j]) {
+                seen[j] = true;
+                area.push(j);
             }
         }
     }
-    count
+    area
+}
+
+/// The most values of a sorted list that lie within [`FLAT_SPREAD`] of each other.
+fn most_alike(sorted: &[f32]) -> usize {
+    let mut from = 0;
+    let mut most = 0;
+    for (to, high) in sorted.iter().enumerate() {
+        while high - sorted[from] > FLAT_SPREAD * sorted[from] {
+            from += 1;
+        }
+        most = most.max(to + 1 - from);
+    }
+    most
 }
 
 /// Reads the image as the 8-bit file stores it, in whole 20 px blocks that are covered: how many
@@ -495,6 +563,40 @@ mod tests {
         assert!(faults(&im, Level::Normal)
             .iter()
             .any(|f| f.contains("one even lit tone")));
+    }
+
+    #[test]
+    fn a_turned_disc_is_no_card_unless_its_light_hardly_changes() {
+        // A smooth silver centre on a dark plate, its light running from `low` to `high` round it.
+        let disc = |low: f32, high: f32| {
+            Img::from_fn(300, 300, 4, |x, y| {
+                let (dx, dy) = (x as f32 - 150.0, y as f32 - 150.0);
+                let turn = dy.atan2(dx).cos().powi(2);
+                let l = if dx.hypot(dy) < 75.0 {
+                    low + (high - low) * turn
+                } else {
+                    0.004
+                };
+                let v = img::srgb_encode(l);
+                [v, v, v, 1.0]
+            })
+        };
+        // PaganiHorologerie v7.10: 4 to 1.
+        let turned = check(&disc(0.10, 0.40), Level::Recreation);
+        assert_eq!((turned.flat, turned.faults()), (0.0, Vec::new()), "{turned}");
+        // One tone, as on v6.1, and light that hardly changes.
+        for card in [disc(0.15, 0.15), disc(0.25, 0.30)] {
+            let card = check(&card, Level::Recreation);
+            assert!(card.flat > 0.05, "{card}");
+            assert!(card.faults().iter().any(|f| f.contains("one even lit tone")));
+        }
+    }
+
+    #[test]
+    fn alike_values_are_counted_in_a_sorted_list() {
+        assert_eq!(most_alike(&[]), 0);
+        assert_eq!(most_alike(&[0.1, 0.2, 0.21, 0.215, 0.3]), 3);
+        assert_eq!(most_alike(&[0.0, 0.0, 0.5]), 2);
     }
 
     #[test]

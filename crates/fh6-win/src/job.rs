@@ -16,9 +16,6 @@ const EXTENDED_LIMITS: i32 = 9;
 /// `JOB_OBJECT_LIMIT_JOB_MEMORY`: [`ExtendedLimits::job_memory`] counts.
 const LIMIT_JOB_MEMORY: u32 = 0x0200;
 
-/// `JOB_OBJECT_LIMIT_BREAKAWAY_OK`: a program that is started to leave the group may still do so.
-const LIMIT_BREAKAWAY_OK: u32 = 0x0800;
-
 /// `JOBOBJECT_BASIC_LIMIT_INFORMATION`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
@@ -78,6 +75,9 @@ impl MemoryLimit {
     /// the pagefile together. Windows refuses the group any memory past that, and a program that
     /// is refused memory nearly always ends there. The limit holds until this program ends.
     ///
+    /// No program may leave the group (`JOB_OBJECT_LIMIT_BREAKAWAY_OK` is not set): Git's bash
+    /// takes everything it starts out of a group that allows it, so a script would have no limit.
+    ///
     /// # Errors
     ///
     /// When Windows does not make the group, or does not take this program into it.
@@ -91,7 +91,7 @@ impl MemoryLimit {
         let group = unsafe { OwnedHandle::from_raw_handle(raw) };
         let limits = ExtendedLimits {
             basic: BasicLimits {
-                flags: LIMIT_JOB_MEMORY | LIMIT_BREAKAWAY_OK,
+                flags: LIMIT_JOB_MEMORY,
                 ..BasicLimits::default()
             },
             job_memory: usize::try_from(bytes).unwrap_or(usize::MAX),
