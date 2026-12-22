@@ -496,6 +496,34 @@ mod tests {
     }
 
     #[test]
+    fn relearn_does_not_put_the_focus_on_the_limiter_light() {
+        // The row goes once the car's revs are forgotten; nobody chose the row under it, which
+        // would make the dash flash.
+        let mut cfg = AppConfig::default();
+        let mut host = OsdHost::new(&Tokens::default(), Box::new(ConfigOnlyFit));
+        let gt3 = crate::revs::FixedRevs::car("2021 Porsche 911 GT3", 950.0, 9000.0, Some((9000.0, 8900.0)));
+        host.set_revs(Box::new(gt3));
+        host.open(&cfg, View::Cockpit, 1920.0);
+        assert!(host.focus_row(Tab::Cluster, RowId::Relearn, &cfg));
+        let press = NavInput {
+            held: RIGHT,
+            pressed: RIGHT,
+            released: 0,
+            now: Duration::from_millis(16),
+            toggle_mask: cfg.osd_toggle_mask,
+            hold_ms: cfg.osd_hold_ms,
+        };
+        assert!(host.step(&press, &mut cfg).revs);
+        assert!(
+            !host.focus_row(Tab::Cluster, RowId::Relearn, &cfg),
+            "nothing left to forget"
+        );
+        let row = host.ctl.focused_row(&cfg, &ConfigOnlyFit);
+        assert_eq!(row, Some(RowId::ShiftLights), "the row above it");
+        assert_eq!(host.dyno_show(&cfg), DynoShow::Dwell);
+    }
+
+    #[test]
     fn a_row_the_car_profile_overrides_says_so() {
         let mut host = OsdHost::new(&Tokens::default(), Box::new(ConfigOnlyFit));
         let base = AppConfig::default();

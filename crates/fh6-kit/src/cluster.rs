@@ -1152,6 +1152,33 @@ mod tests {
     }
 
     #[test]
+    fn new_revs_show_at_once_when_nobody_is_driving() {
+        // The OSD's live view (race off): a change in the Revs rows shows on the next frame.
+        let (t, cfg, car) = (Tokens::default(), AppConfig::default(), 3667);
+        let revs = |limiter: f32| CarRevs {
+            car_ordinal: car,
+            overrides: RevOverrides {
+                limiter_rpm: Some(limiter),
+                ..RevOverrides::default()
+            },
+            ..CarRevs::default()
+        };
+        let frame = |race_on: i32| FH6TelemetryData {
+            is_race_on: race_on,
+            ..geared(8_000.0, 9_000.0, 3, car)
+        };
+        for (race_on, limiter_rpm) in [(0, 7_800.0), (1, 9_000.0)] {
+            let mut s = SignalSmoother::new();
+            s.update_with_revs(&frame(race_on), &cfg, &t, &revs(9_000.0), 0.016);
+            let next = s.update_with_revs(&frame(race_on), &cfg, &t, &revs(7_800.0), 0.016);
+            assert_eq!(
+                next.limiter_rpm, limiter_rpm,
+                "race flag {race_on}, same gear, high revs"
+            );
+        }
+    }
+
+    #[test]
     fn rl6_rl15_the_limiter_implies_the_shift_at_every_car_limiter() {
         let t = Tokens::default();
         for limiter in [

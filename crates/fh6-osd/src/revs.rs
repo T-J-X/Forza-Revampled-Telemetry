@@ -882,6 +882,37 @@ mod tests {
     }
 
     #[test]
+    fn with_the_profiles_off_the_dyno_runs_on_the_redline_the_dash_uses() {
+        // The rows are hidden then and the profile does not count, but the learned cut does.
+        let learned = LearnedRevs {
+            cut_rpm: 8900.0,
+            ..learned_gt3()
+        };
+        let profile = CarProfile {
+            car_ordinal: GT3,
+            limiter_rpm: Some(8000.0),
+            ..CarProfile::default()
+        };
+        let mut host = crate::OsdHost::new(&fh6_kit::Tokens::default(), Box::new(crate::ConfigOnlyFit));
+        host.set_revs(Box::new(LiveRevs::new(Recorder::default())));
+        for (profiles_enabled, redline) in [(true, 8000.0), (false, 8900.0)] {
+            let now = RevsNow {
+                profiles_enabled,
+                ..now(&learned, Some(&profile), None)
+            };
+            host.sync_revs(&now);
+            assert_eq!(host.revs() == RevsView::Hidden, !profiles_enabled);
+            let dash = CarRevs::resolve(now.profile.filter(|_| profiles_enabled), &learned, GT3);
+            assert_eq!(dash.known_limiter(), Some(redline), "what the dash uses");
+            assert_eq!(
+                host.dyno_engine(),
+                Some((950.0, redline)),
+                "profiles {profiles_enabled}"
+            );
+        }
+    }
+
+    #[test]
     fn live_revs_edits_show_at_once_and_save_to_the_profile() {
         let store = Recorder::default();
         let mut live = LiveRevs::new(store.clone());

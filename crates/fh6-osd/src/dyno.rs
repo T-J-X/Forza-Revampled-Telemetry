@@ -280,8 +280,9 @@ impl LiveDynoGenerator {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use fh6_core::shift_learn::CarRevs;
     use fh6_core::AppConfig;
-    use fh6_kit::{SignalSmoother, Strobe, StrobeClock, Tokens};
+    use fh6_kit::{SignalSmoother, Strobe, StrobeClock, Tokens, AUTO_SHIFT_WINDOW_RPM};
 
     const STROBE: DynoShow = DynoShow::Limiter(LimiterStyle::Strobe);
     const BREATH: DynoShow = DynoShow::Limiter(LimiterStyle::Breath);
@@ -295,6 +296,8 @@ mod tests {
     #[derive(Debug)]
     struct Seen {
         data: FH6TelemetryData,
+        /// The dash's shift point.
+        shift_rpm: f32,
         /// On the limiter, whether its strobe is lit; `None` off the limiter.
         strobe: Option<bool>,
     }
@@ -307,6 +310,10 @@ mod tests {
         tokens: Tokens,
         cfg: AppConfig,
         dt: f32,
+        /// The car's (idle, redline), as the dyno runs it.
+        engine: (f32, f32),
+        /// The car's revs, as the dash reads them.
+        revs: CarRevs,
     }
 
     impl Live {
@@ -318,6 +325,8 @@ mod tests {
                 tokens: Tokens::default(),
                 cfg: AppConfig::default(),
                 dt: 1.0 / hz,
+                engine: GT3,
+                revs: CarRevs::default(),
             }
         }
 
@@ -328,14 +337,30 @@ mod tests {
             live
         }
 
+        /// The driver sets the car's redline, as in the Revs rows.
+        fn set_redline(&mut self, rpm: f32) {
+            self.engine.1 = rpm;
+            self.revs.overrides.limiter_rpm = Some(rpm);
+        }
+
         fn frame(&mut self, show: DynoShow) -> Seen {
-            self.dyno.set_engine(Some(GT3), show);
-            let data = self.dyno.tick(self.dt);
-            let on = self.smoother.update(&data, &self.cfg, &self.tokens, self.dt).on_limiter;
-            self.clock.update(on, self.dt);
+            self.frame_after(self.dt, show)
+        }
+
+        /// The frame `dt` after the last one. The dash's clocks take at most 0.1 s of it, as in
+        /// the overlay's render loop.
+        fn frame_after(&mut self, dt: f32, show: DynoShow) -> Seen {
+            self.dyno.set_engine(Some(self.engine), show);
+            let data = self.dyno.tick(dt);
+            let dt = dt.min(0.1);
+            let sig = self
+                .smoother
+                .update_with_revs(&data, &self.cfg, &self.tokens, &self.revs, dt);
+            self.clock.update(sig.on_limiter, dt);
             Seen {
                 data,
-                strobe: on.then(|| Strobe::LIMITER.lit(&self.clock)),
+                shift_rpm: sig.shift_rpm,
+                strobe: sig.on_limiter.then(|| Strobe::LIMITER.lit(&self.clock)),
             }
         }
 
@@ -437,6 +462,116 @@ mod tests {
                     "{from:?} from {start}: on the limiter within 0.9 s: {on:?}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn the_climb_takes_0_9_s_on_every_engine() {
+        for engine in [GT3, (800.0, 3500.0), (900.0, 7000.0), (1000.0, 17_600.0)] {
+            let mut live = Live::at(60.0);
+            live.engine = engine;
+            let frames = live.frames(STROBE, 640);
+            for pair in holds(&frames).windows(2) {
+                let (from, to) = (pair[0].0 + pair[0].1, pair[1].0);
+                let rpm = |i: &usize| frames[*i].data.current_engine_rpm;
+                let low = (from..to).min_by(|a, b| rpm(a).total_cmp(&rpm(b))).unwrap_or(to);
+                let climb = to - low;
+                assert!((54..=55).contains(&climb), "{engine:?}: the climb takes {climb} frames");
+            }
+        }
+    }
+
+    #[test]
+    fn the_light_follows_the_cars_new_redline_from_the_first_round() {
+        // The redline changed in the Revs rows on the frame before the row took focus.
+        for (old, new) in [(9000.0, 7800.0), (7800.0, 9000.0), (9000.0, 8600.0)] {
+            for start in STARTS {
+                let mut live = Live::from_phase(start);
+                live.set_redline(old);
+                live.frame(DynoShow::Dwell);
+                live.set_redline(new);
+                let frames = live.frames(STROBE, 640);
+                let case = format!("{old} to {new} rpm, from {start}");
+                let first = stays(&frames).first().map_or(0, |(at, _)| *at);
+                assert!(first >= 53, "{case}: on the limiter after {first} frames");
+                let rounds = holds(&frames);
+                assert_eq!(rounds.len(), 3, "{case}: {rounds:?}");
+                assert!(rounds.iter().all(|(_, n)| (95..=97).contains(n)), "{case}: {rounds:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_new_redline_in_a_hold_does_not_cut_the_light() {
+        for new in [7800.0, 9900.0] {
+            let mut live = Live::at(60.0);
+            live.set_redline(9000.0);
+            live.onto_the_limiter(STROBE);
+            live.frames(STROBE, 40);
+            live.set_redline(new);
+            let rest = live.frames(STROBE, 120);
+            let (at, n) = *stays(&rest).first().unwrap_or(&(usize::MAX, 1));
+            assert_eq!(at, 0, "to {new} rpm: the light goes out");
+            assert!(
+                (54..=56).contains(&n),
+                "to {new} rpm: {n} more frames, not the rest of 1.6 s"
+            );
+            assert_eq!(rest[n - 1].strobe, Some(false), "to {new} rpm: the last cycle is cut");
+        }
+    }
+
+    #[test]
+    fn between_the_holds_the_revs_stay_under_an_automatic_shift_points_release() {
+        // PorscheAnalog flashes from the shift point until the revs are this far under it: its
+        // light must not start in the climb, nor end on a stray flash after the hold.
+        for engine in [GT3, (800.0, 3500.0), (900.0, 7000.0), (1000.0, 17_600.0)] {
+            for known in [None, Some(engine.1)] {
+                let mut live = Live::from_phase(3);
+                live.engine = engine;
+                live.revs.overrides.limiter_rpm = known;
+                let frames = live.frames(STROBE, 640);
+                let last = holds(&frames).last().map_or(0, |(at, n)| at + n);
+                assert!(last > 400, "{engine:?}: three rounds, not up to frame {last}");
+                for (i, f) in frames[..last + 20]
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, f)| f.strobe.is_none())
+                {
+                    let (rpm, off) = (f.data.current_engine_rpm, f.shift_rpm - AUTO_SHIFT_WINDOW_RPM);
+                    assert!(
+                        rpm < off,
+                        "{engine:?}, limiter {known:?}, frame {i}: {rpm} rpm, released under {off}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_stall_in_a_hold_does_not_cut_a_flash() {
+        for stall in [0.13, 0.17, 0.25, 3.0] {
+            let mut live = Live::at(60.0);
+            live.onto_the_limiter(STROBE);
+            live.frames(STROBE, 20);
+            assert!(live.frame_after(stall, STROBE).strobe.is_some());
+            let rest = live.frames(STROBE, 120);
+            let (at, n) = *stays(&rest).first().unwrap_or(&(usize::MAX, 1));
+            assert_eq!(at, 0, "a stall of {stall} s ends the hold");
+            assert_eq!(
+                rest[n - 1].strobe,
+                Some(false),
+                "a stall of {stall} s: the last cycle is cut"
+            );
+        }
+    }
+
+    #[test]
+    fn a_press_in_any_round_starts_three_more() {
+        for wait in (1..540).step_by(7) {
+            let mut live = Live::at(60.0);
+            live.frames(BREATH, wait);
+            let rounds = holds(&live.frames(STROBE, 1200));
+            assert_eq!((rounds.len(), rounds[0].0), (3, 0), "after {wait} frames: {rounds:?}");
         }
     }
 
