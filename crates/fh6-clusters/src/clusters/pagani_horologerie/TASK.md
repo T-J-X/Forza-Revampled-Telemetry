@@ -2,24 +2,22 @@
 
 ## Now
 
-- Stage: plate v7, the last look test before the final render
-- Boards v4.0 and v4.1 passed R0 on 2026-12-22 (Lead · Design, 07:30 and 11:19 UTC). orch-hypercar said yes to v4.1 at 11:16 with one fix, the porthole; it is in the recipe, the code and board v4.2.
-- Lead · Design answered the open questions at 12:35 UTC: the hand as a fork with a lit blade; the red end of the rev scale as print at 0.17, lit at the shift, without the dim band; both almonds, blank, 1 px proud, with a fine line round the edge; Outfit for everything on the screen. All four are on board v4.2 and in the code.
-- Board v4.2 (`D:\FH6\dashes\pagani_horologerie\boards\v4.2\`, `gen52.mjs`, nine states) shows the metal of the fourth look test. `check.py board`: yes. At the blur gate every zone passes in every state.
-- Look tests of plate v7 in Blender: `D:\FH6\dashes\pagani_horologerie\renders\2026-12-22_look-v7\` to `-v7d\` (exposure -4.5 stops, gain 9.6, knee 0.42, cap 0.75). The fourth has the body at 0.22 to 0.31, the silver at 0.30 to 0.35 and the printed ring at 0.02.
-- The dash code follows board v4.2. `limiter_held` is in, with the bounce tests.
-- The tile fix is on `main` and in this branch, so the milling macro (seed 40221) can be made.
-- Needs: Penpot, the 3070, a build slot, WSL goldens, a panel seat.
+- Stage: the final render of plate v7.9 and its sprites
+- Boards v4.0 and v4.1 passed R0 on 2026-12-22 (Lead · Design, 07:30 and 11:19 UTC; orch-hypercar 11:16). Lead · Design's four answers of 12:35 (the fork with a lit blade; the red end as print at 0.17, lit at the shift; blank almonds; Outfit on the screen) are on board v4.2, on Penpot and in the code.
+- Six look tests of plate v7 in Blender (`D:\FH6\dashes\pagani_horologerie\renders\2026-12-22_look-v7\` to `-v7f\`; exposure -4.5 stops, gain 9.6, knee 0.42, cap 0.75), each laid beside the photos. v7.8 took the crossbar, the button, the visor, the porthole's plate and the pads from A1, A4, A5, A7, A10, C2, C3 and D2. v7.9 turns the silver centre shallower, so its fan stays under the knee, rounds the crossbar's light, cools the hub and blasts the porthole's plate.
+- The milling macro (ComfyUI, seed 40221) is sound: `tile-vet`, `check.py tile` and A12 beside its own SDXL base.
+- The code follows board v4.2. Trip comes from `Signals::trip`. GitHub run 51073644195 on `26836561`: green but for `every_ledger_file_exists_at_its_size`, which waits for the final sprites.
+- Needs: the 3070, Penpot, a build slot, WSL goldens, a panel seat.
 
 ## Next action
 
-Look test 5 with the built `asset-forge` (`--only look`): the milling macro first (`tile-vet`, then its middle and seams by eye), then every scene at 64 samples. Judge the turned faces, the collar's foot, the brow's claw and the LIFTER pad against the photos. If all four are clean: one final render of the plate and its sprites, FG1 to FG12, A1 to A12, `check.py plate` and `tile`, then the row for Asset check and the stage 4 request to Lead · Design.
+The final render: `D:\FH6\dashes\pagani_horologerie\renders\2026-12-22_final-v7.9\run.cmd` on the local lane, with merge priority. Then FG1 to FG12, A1 to A12 at 3x, `asset-forge gate`, `check.py plate`, the sheets beside A1, B1, D1 and the film stills at one size, `hardware::PLATE_LIGHT` from the master, board v4.3 on the new plate, the row for Asset check and the stage 4 request to Lead · Design.
 
 ## Left, in order
 
-### 1. Board v4.2, compact board and housing
+### 1. Board v4.3, compact board and housing
 Lane: Penpot, a review
-The nine states show the needle, the porthole and the red end as on the car, the real metal and the car's screen. The 1200 x 540 compact board and the housing follow from the same numbers after the merge (no dash waits for them); the compact board also shows Outfit, as Lead · Design asked.
+Board v4.2 shows the needle, the porthole and the red end as on the car and the car's screen, in nine states; v4.3 is the same board on the final plate. The 1200 x 540 compact board and the housing follow from the same numbers after the merge (no dash waits for them); the compact board also shows Outfit, as Lead · Design asked.
 Done when: the nine states are on Penpot page 07; the needles lead the figures at the squint in all four states; the compact board has R0, with the gear at least 168 and the speed at least 84 units high; `RESEARCH.md` has "Housing in the wheel delete" and Orchestrator · Scrim & dash fit says yes.
 - Done: no
 
@@ -54,9 +52,7 @@ Done when: orch-hypercar has run the six-lead panel, each confirmed finding is f
 
 ## While you wait
 
-- **Photo numbers into `RESEARCH.md`:** the lines (6 px, reference 01), the collar's profile (A3), the porthole, the almond, the screen's type and colours (D2, A7), each with its crop.
-- **The evidence:** the sheet for stage 4: A1, B1, D1 and film stills 02, 03 and 07 at one size, with a free place for plate v7; the FG1 to FG12 answers; the ten gate answers and IM1 to IM12 in `HANDOVER.md`.
-- **The other movers:** the 25 ms decay of the lines and the hub lamp that lands on 0. Test each at 60, 120 and 144 Hz.
+- **The evidence:** the sheet for stage 4: A1, B1, D1 and film stills 02, 03 and 07 at one size, with plate v7.9; the FG1 to FG12 answers; the ten gate answers and IM1 to IM12 in `HANDOVER.md`.
 
 ## Open questions
 

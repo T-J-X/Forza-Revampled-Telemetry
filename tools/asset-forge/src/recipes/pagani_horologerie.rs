@@ -73,8 +73,10 @@ const MILL_DEPTH: f32 = 0.12;
 
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/pagani_horologerie";
-/// Cycles samples.
+/// Cycles samples of a sprite, and of the plate, whose thin lips need more: the light on them is a line
+/// about a pixel wide.
 const SAMPLES: u32 = 256;
+const PLATE_SAMPLES: u32 = 512;
 /// Render px per runtime px of the masters.
 const MASTER: usize = 2;
 /// The studio's exposure (stops): the brightest glint stays under white in the 16-bit master.
@@ -128,7 +130,7 @@ fn material(f: Finish) -> Mat {
     const NICKEL: [f32; 3] = [0.63, 0.645, 0.67];
     match f {
         Finish::Milled => mat::brushed(ALU).rough(0.30).set("aniso", 0.0),
-        Finish::Polished => mat::polished(metal::ALUMINIUM).rough(0.15),
+        Finish::Polished => mat::polished(metal::ALUMINIUM).rough(0.19),
         Finish::Lip => mat::polished(metal::ALUMINIUM).rough(0.24),
         Finish::Rod => mat::polished(metal::ALUMINIUM).rough(0.30),
         Finish::Ledge => mat::brushed([0.16, 0.165, 0.18]).rough(0.34).set("aniso", 0.0),
@@ -291,11 +293,13 @@ struct Job {
 /// The plate, then the sprites.
 fn jobs(relief: &dyn Fn(f32, f32) -> f32) -> Vec<Job> {
     let frame = Frame::envelope(&frame::COCKPIT).scaled(MASTER as f32);
+    let mut plate = scene("plate_cockpit", frame, shape::binnacle(relief));
+    plate.samples = PLATE_SAMPLES;
     let mut jobs = vec![Job {
         file: "plate_cockpit",
         what: "the cockpit binnacle: milled light aluminium with its rolled edge, the screen's and the windows' polished lips, the carbon brow with its dropped ends, crossbar, buttons, screws, LIFTER and SOFT, and two dials (slim polished lip between satin slopes, satin-black printed ring, turned silver centre with its almond plate, bolted porthole)",
         down: MASTER,
-        scene: scene("plate_cockpit", frame, shape::binnacle(relief)),
+        scene: plate,
     }];
     jobs.extend(sprites().into_iter().map(|sp| Job {
         file: sp.file,
@@ -403,10 +407,11 @@ fn keep(ctx: &Ctx, job: &Job, out: &Rendered, rows: &mut Vec<String>) -> Result<
             _ => "lit evenly all round".into(),
         };
         rows.push(format!(
-            "| `{name}` | colour, straight alpha | {}x{} | {} KB | blender:hero (Cycles, {SAMPLES} samples, seed 0, {STOPS} stops, 16-bit {MASTER}x master `D:\\FH6\\dashes\\pagani_horologerie\\masters\\hero_{}\\beauty_{i}.png`; gain {}, knee {} under {}); {key} | MIT (asset-forge) | {what} |",
+            "| `{name}` | colour, straight alpha | {}x{} | {} KB | blender:hero (Cycles, {} samples, seed 0, {STOPS} stops, 16-bit {MASTER}x master `D:\\FH6\\dashes\\pagani_horologerie\\masters\\hero_{}\\beauty_{i}.png`; gain {}, knee {} under {}); {key} | MIT (asset-forge) | {what} |",
             im.w,
             im.h,
             bytes / 1024,
+            sc.samples,
             sc.name,
             GRADE.gain,
             GRADE.knee,
