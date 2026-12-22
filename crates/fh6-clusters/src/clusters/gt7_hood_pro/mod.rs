@@ -142,9 +142,6 @@ const STEER_TAU: f32 = 0.03;
 const SLIDE_ON_DEG: f32 = 8.0;
 const SLIDE_OFF_DEG: f32 = 5.0;
 const SLIDE_MIN_MS: f32 = 8.0;
-/// The limiter lamp lights at this share of the limiter and goes out below the lower one.
-const LIM_ON: f32 = 0.985;
-const LIM_OFF: f32 = 0.975;
 /// A lit lamp's glow behind its icon (alpha at the centre).
 const LAMP_GLOW: f32 = 0.32;
 /// The highest gear the telemetry can name.
@@ -221,31 +218,38 @@ struct RevBar {
     target: f32,
     /// From the warning stage the bar lights, in the warning red.
     alert: bool,
-    /// At the shift point the whole bar strobes.
+    /// From the shift point the whole bar is lit, steady.
     over: bool,
-    /// Seconds since the shift point (wrapped at 1 s, a whole number of strobe and breath
-    /// periods); `None` below it.
+    /// On the limiter (`Signals::on_limiter`) the whole bar strobes.
+    limiter: bool,
+    /// Seconds on the limiter (wrapped at 1 s, a whole number of strobe and breath periods);
+    /// `None` off it.
     since: Option<f32>,
 }
 
 impl RevBar {
-    /// Advances one frame. The frame that reaches the shift point reads 0 on the strip's clock,
-    /// so the strobe starts on its lit phase whatever the app's clock reads.
+    /// Advances one frame on the shared rev signals (car-aware revs): steady and full from the
+    /// shift point, strobing only on `Signals::on_limiter`. The frame that reaches the limiter
+    /// reads 0 on the strip's clock, so the strobe starts on its lit phase whatever the app's
+    /// clock reads. With `no_shift_cue` (RL17) neither the alert nor the shift state shows; the
+    /// limiter still does.
     fn update(&mut self, sig: &Signals, palette: &Palette, ticks: usize, dt: f32, fresh: bool) {
         // No backlash: the limiter's bounce sits above the shift point, where the whole bar is
         // lit, and inside the 590 rpm alert range a held rpm would draw a pull LEDs behind.
         self.rpm = finite(sig.rpm);
-        let known = finite(sig.max_rpm) >= MIN_LIMITER_RPM;
+        let known = finite(sig.limiter_rpm) >= MIN_LIMITER_RPM;
         let shift = finite(sig.shift_fraction);
+        let cue = !sig.no_shift_cue;
         // Same-frame attack; a crossing back releases only 120 rpm below the threshold.
         let h = if known && !fresh {
             SHIFT_HYSTERESIS_RPM / finite(sig.shift_rpm).max(MIN_LIMITER_RPM)
         } else {
             0.0
         };
-        self.over = known && shift >= if self.over { 1.0 - h } else { 1.0 };
+        self.limiter = known && sig.on_limiter;
+        self.over = known && (self.limiter || (cue && shift >= if self.over { 1.0 - h } else { 1.0 }));
         let stage = palette.stages[2];
-        self.alert = known && (self.over || shift >= if self.alert { stage - h } else { stage });
+        self.alert = known && (self.over || (cue && shift >= if self.alert { stage - h } else { stage }));
         // GT7's strip: dark below the alert, lit across the alert range, full while it strobes.
         self.target = if self.over {
             ticks as f32
@@ -261,7 +265,7 @@ impl RevBar {
             let k = 1.0 - (-dt / tau).exp();
             self.lit += (self.target - self.lit) * k;
         }
-        self.since = match (self.over, self.since) {
+        self.since = match (self.limiter, self.since) {
             (false, _) => None,
             (true, None) => Some(0.0),
             (true, Some(t)) => Some((t + dt).rem_euclid(1.0)),
@@ -283,9 +287,9 @@ impl RevBar {
         self.since.map_or(0.0, |t| t + STROBE_LEAD)
     }
 
-    /// The strobe's share of the light this frame (1 below the shift point).
+    /// The strobe's share of the light this frame (1 off the limiter: the shift is steady).
     fn level(&self, calm: bool) -> f32 {
-        if !self.over {
+        if !self.limiter {
             1.0
         } else if calm {
             Strobe::breath(self.clock()).max(STROBE_FLOOR)
@@ -314,7 +318,7 @@ impl RevBar {
     }
 
     fn animating(&self) -> bool {
-        self.over || (self.lit - self.target).abs() > 0.01
+        self.limiter || (self.lit - self.target).abs() > 0.01
     }
 }
 
@@ -527,7 +531,9 @@ impl Cluster for Gt7HoodPro {
         // A change is the shown gear moving on, not a zero clock: a frame with dt 0 after a shift
         // would read as a second change and restart the hand-over.
         let changed = !fresh && self.gear.gear() != shown;
-        self.tile.update(sig.gear, changed, self.rev.over, dt);
+        // No next gear to name in the top gear (RL17), also on the limiter.
+        self.tile
+            .update(sig.gear, changed, self.rev.over && !sig.no_shift_cue, dt);
         if fresh {
             // A tile found on the first frame is shown at rest, with no pop.
             self.tile.pop.reset(0.0);
@@ -559,12 +565,8 @@ impl Cluster for Gt7HoodPro {
             } else {
                 slip >= SLIDE_ON_DEG && moving >= SLIDE_MIN_MS
             };
-        let at = if finite(sig.max_rpm) >= MIN_LIMITER_RPM {
-            fraction(self.rev.rpm, sig.max_rpm)
-        } else {
-            0.0
-        };
-        self.limiter = if self.limiter { at > LIM_OFF } else { at >= LIM_ON };
+        // The limiter lamp is the shared latch on the car's limiter (0.985 in, 0.975 out).
+        self.limiter = self.rev.limiter;
 
         self.light.update(sig.g_lat, dt);
         self.fresh = false;
@@ -983,16 +985,6 @@ fn dot_x(g: &Geom, steer: f32) -> f32 {
     finite(steer).clamp(-1.0, 1.0) * g.dot_travel
 }
 
-/// `rpm` as a share of the limiter (0..=1).
-fn fraction(rpm: f32, max_rpm: f32) -> f32 {
-    let f = rpm / max_rpm.max(1.0);
-    if f.is_finite() {
-        f.clamp(0.0, 1.0)
-    } else {
-        0.0
-    }
-}
-
 /// The load on tyre `i` (0..=1, a half at rest) from the felt force of the smoothed G.
 fn tyre_load(g: &Geom, i: usize, sig: &Signals) -> f32 {
     let felt = felt_force(sig.g_lat, sig.g_long);
@@ -1094,10 +1086,14 @@ pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
 mod tests {
     use super::*;
 
+    /// The review car as the host feeds it: the limiter state is the shared latch's entry
+    /// (0.985 x 8,700; these tests never sit in its 0.975..0.985 bounce band).
     fn signals(rpm: f32) -> Signals {
         Signals {
             rpm,
             max_rpm: 8700.0,
+            limiter_rpm: 8700.0,
+            on_limiter: rpm >= fh6_kit::LIMITER_IN_PCT * 8700.0,
             idle_rpm: 900.0,
             shift_rpm: 8439.0,
             shift_fraction: rpm / 8439.0,
@@ -1146,6 +1142,35 @@ mod tests {
         }
         assert_eq!(counts[2], 0, "{counts:?}");
         assert!(counts[0] < 95 / 2, "{counts:?}");
+    }
+
+    #[test]
+    fn the_shift_is_steady_only_the_limiter_strobes_and_no_shift_cue_shows_only_the_limiter() {
+        let pal = palette();
+        let mut rev = RevBar::default();
+        rev.update(&signals(6000.0), &pal, 95, 1.0 / 60.0, true);
+        // RL5, RL7: two seconds between the shift point and the limiter: full, steady, no clock.
+        for _ in 0..120 {
+            rev.update(&signals(8500.0), &pal, 95, 1.0 / 60.0, false);
+            assert!(rev.over && !rev.limiter && rev.since.is_none() && rev.count(95) == 95);
+            assert_eq!(rev.colors(&pal, false).1, pal.roles.warning);
+        }
+        // RL13: the limiter strobes, lit on its first frame.
+        rev.update(&signals(8690.0), &pal, 95, 1.0 / 60.0, false);
+        assert!(rev.limiter && rev.since == Some(0.0) && rev.level(false) == 1.0);
+        // RL17: no warning stage and no shift state in the top gear; the limiter still shows.
+        let top = |rpm: f32| Signals {
+            top_gear: true,
+            no_shift_cue: true,
+            ..signals(rpm)
+        };
+        let mut rev = RevBar::default();
+        for rpm in [8000.0, 8450.0, 8560.0] {
+            rev.update(&top(rpm), &pal, 95, 1.0 / 60.0, false);
+            assert!(!rev.alert && !rev.over && rev.count(95) == 0, "{rpm}");
+        }
+        rev.update(&top(8690.0), &pal, 95, 1.0 / 60.0, false);
+        assert!(rev.limiter && rev.over && rev.count(95) == 95);
     }
 
     #[test]
@@ -1258,13 +1283,13 @@ mod tests {
         let mut rev = RevBar::default();
         rev.update(&signals(8000.0), &pal, 95, 1.0 / 60.0, true);
         rev.update(&signals(8500.0), &pal, 95, 1.0 / 60.0, false);
-        assert!(rev.over && rev.since == Some(0.0));
-        // The revs hover 60 rpm under the shift point: the strobe's clock keeps running.
+        // The shift point is steady: no strobe clock until the limiter (RL5).
+        assert!(rev.over && rev.since.is_none());
+        // The revs hover 60 rpm under the shift point: the shift state holds (RL10).
         for _ in 0..4 {
             rev.update(&signals(8380.0), &pal, 95, 1.0 / 60.0, false);
-            assert!(rev.over);
+            assert!(rev.over && rev.since.is_none());
         }
-        assert!(rev.since.is_some_and(|t| t > 0.06));
         // Well under it, the shift point and then the alert let go.
         rev.update(&signals(8200.0), &pal, 95, 1.0 / 60.0, false);
         assert!(!rev.over && rev.alert);
@@ -1348,9 +1373,7 @@ mod tests {
     }
 
     #[test]
-    fn fraction_and_static_ink_survive_bad_numbers() {
-        assert_eq!(fraction(5000.0, 0.0), 1.0);
-        assert_eq!(fraction(f32::NAN, 8700.0), 0.0);
+    fn static_ink_survives_bad_numbers() {
         assert_eq!(static_ink(Color::BLACK), Color::BLACK);
         assert!(static_ink(Color::WHITE).luminance() <= STATIC_LUMA + 1e-4);
     }
