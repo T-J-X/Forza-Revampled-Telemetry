@@ -3,7 +3,7 @@
 ## Now
 
 - Stage: plates
-- Board v8.5 passed R0 at Lead · Design on 2026-12-22 at 21:18 UTC, ten times yes, in all five layouts; no new board. Its four points for the code are in item 4. Orchestrator · Motorsport's answer is still out (request: `D:\FH6\orchestrators\reviewers\requests\20261222-2109_DriftGlass_board_v8.5_R0.md`). It draws in one round what the R0 of v8.3 (10:13 and 10:40 UTC) and of v8.4 (11:19) still asked: 70 boards in four layouts and two cars' own panels, still with stand-in art. Sizes, lights and measurements: `BOARD.md`.
+- Board v8.5 passed R0 at Lead · Design on 2026-12-22 at 21:18 UTC, ten times yes, in all five layouts, and at Orchestrator · Motorsport at 21:30 UTC, except the hood's shade, which was drawn again at 22:01 as Lead · Design asked (`BOARD.md`; no new R0). Their points for the code are in item 4. The board draws in one round what the R0 of v8.3 (10:13 and 10:40 UTC) and of v8.4 (11:19) still asked: 70 boards in four layouts and two cars' own panels, still with stand-in art. Sizes, lights and measurements: `BOARD.md`.
 - TJX's yes to the look: "All yes" (TJX, 2026-12-22, about 21:26 UTC, in the chat of Lead · TJX desk, which had asked for the yes to this look there at 21:19 with the picture `boards\v8\v8.5\P2_the_look.png`; the desk passed it on as the yes). It clears the look test of the 3D car first. Its first render goes beside TJX's film at its own size and to Lead · Design before anything is built on it; the code comes after that.
 - `kerb.rs` measures from the tyre nearest to the kerb since `4befe8dd`, with 14 tests; GitHub's check is green on that head (20:19 UTC), the recipe included. `motion.rs`, `rev.rs` and `smoke.rs` hold the logic (`015bedf4`) and are not declared yet. Nothing draws from the four, and `rev.rs` still has v8.3's green and amber steps.
 - The recipe for car, wheel, kerb, road, smoke and light is on the branch (PR 24). Look test 1 (`C:\fh6-work\slot-8-drift\look\test1.json`, `run_look.sh`) draws the car at 0 and at -38 degrees lamp by lamp, with this recipe's five lamps and with the nine of the library's film light (`Rig::film`, on `claude/tools-blender-film`), so every mix can be tried afterwards without the card. The recipe now also makes the contact shadow (`car_contact.png`) and the kerb at speed (`kerb_fast.png`, tested: no red-white step is left along it), and its sprites have 1.25 px per car px, so no view enlarges one.
@@ -13,7 +13,7 @@
 
 ## Next action
 
-Mix the lamps of look test 1 (its pictures lie in `C:\fh6-work\slot-8-drift\look\out1\`), put the car on the road at the size of the chase view, lay it beside TJX's film with `beside_film.py`, and send that sheet to Lead · Design. Write the lamps that win into `look.rs`. Orchestrator · Motorsport's answer to the R0 of v8.5 is still out; a point that comes back is drawn in one more round.
+Mix the lamps of look test 1 (its pictures lie in `C:\fh6-work\slot-8-drift\look\out1\`), put the car on the road at the size of the chase view, lay it beside TJX's film with `beside_film.py`, and send that sheet to Lead · Design. Write the lamps that win into `look.rs`. Beside it goes the hood with its smaller shade (`boards\v8\v8.5\hood_shade\`), also to TJX, because the picture of the yes does not show the hood.
 
 ## Left, in order
 
@@ -27,7 +27,7 @@ Drawn as v8.5 and measured on 2026-12-22:
 - the logo at a luminance of 0.20 at most; the chase and hood views on one soft shade;
 - the angle's colour never near the kerb's or the shift's: worked out for the 37 brands.
 Done when: `D:\FH6\dashes\drift_glass\POSTS.md` has the P2 row, each contrast is measured on the board, and Orchestrator · Motorsport and Lead · Design have passed v8 (R0).
-- Done: no (posted and measured; Lead · Design has passed it, Orchestrator · Motorsport's answer is out)
+- Done: yes, 2026-12-22 (Lead · Design 21:18 UTC, Orchestrator · Motorsport 21:30 UTC; the hood's shade was drawn again after it, `BOARD.md`)
 
 ### 2. TJX looks at the board
 Lane: TJX
@@ -44,9 +44,12 @@ Done when: Lead · Design or the Project Lead has said yes on that sheet, and As
 ### 4. Code the new dash
 Lane: the 3070
 Keep `drift.rs` and `kerb.rs`, wire in `motion.rs`, `rev.rs` (one colour) and `smoke.rs`, and replace the v3 drawing in `mod.rs`. The compact layout's code waits until after the merge (item 6); its board stays as it passed. The shift's violet is the family's (`Palette::with_family_shift` with `modernDigital`), never the brand's. The angle's colour rule gets a test over the 37 brands of `assets/car_brands/car_brands.json`. One size and one pivot for car and gap. Take the v3 assets out of the module and the ledger.
-From the R0 of v8.5 (Lead · Design, 2026-12-22):
+From the R0 of v8.5 (Lead · Design and Orchestrator · Motorsport, 2026-12-22):
 - lift the brand's colour along its own hue to the cyan's luminance, 0.64, and keep 30 degrees from the violet: 14 brands keep their own colour ([RESEARCH.md](RESEARCH.md) 17.6);
-- chase and hood: a soft shade round the figures, 3 px wider than the letter and blurred by 7, in place of the hard black outline; MPH stays at weight 900. The kit draws outlines as ring copies (`common/label.rs`) and has no soft one: look there first;
+- chase: a soft shade round the figures, 3 px wider than the letter and blurred by 7, in place of the hard black outline; MPH stays at weight 900. The kit draws outlines as ring copies (`common/label.rs`) and has no soft one; `Painter`'s layers can blur, so black copies in one blurred layer are the first thing to try, at its measured GPU price;
+- hood: no lens of shade across the whole dash. One round patch of road under the car (half-axes 375 × 207 px round (0, -20), exponent 2.2, soft over 140 px, 0.92), and each figure, the logo and the arc in their own soft shade: 12 px wider, blur 14, 0.93, only as much as the patch does not already give, fading out over the last 18 px before the envelope's edge. All shades lie under all figures. Boards `88_02` and `88_04`;
+- the gap figure stops at least 40 px before the angle in every view, with a test at 2.0 m: unstopped it stands 11 px from the angle in the hood and under PEAK in the cockpit;
+- `primary_text` (7:1 on black) is darker than the cyan, so the lift to luminance 0.64 is a step of its own;
 - the limiter's ring 10 to 15 % brighter on the hood and in the compact layout, so that its weakest place reaches 3:1; the shift stays the brightest;
 - the kerb's blocks stay sharp up to 3.9 m/s (9 mph), then change softly to one streak from 8.9 m/s (20 mph) on.
 Done when: the dash's tests and `dash_gates` pass, one test finds the start of the gap's line at the tyre nearest to the kerb within 2 px at 0, 38 and 60 degrees, on an outside and on an inside kerb, another finds a gap of zero on the frame of a wheel's flag, and the first render lies beside v8 at 1:1.

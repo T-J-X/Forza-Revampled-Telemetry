@@ -84,3 +84,6 @@ Asked in this thread how to go on (about 19:35 UTC), TJX chose to have the kerb 
 
 ### 2026-12-22 · TJX's yes to the look; the first render of the car
 "All yes" (TJX, 2026-12-22, about 21:26 UTC, in the chat of Lead · TJX desk, which had asked for the yes to this look there at 21:19 with the picture `boards\v8\v8.5\P2_the_look.png`; the desk passed it on as the yes). The hold of 2026-12-09 ended with it. The recipe took `main` in and learned to render a trial's lamps a group at a time, and look test 1 joined the card's line at 21:36 UTC.
+
+### 2026-12-22 · Orchestrator · Motorsport passes v8.5; the hood's shade gets smaller
+R0 PASS at 21:30 UTC, except the hood's shade: over a light bonnet it read as a black plate, and TJX wants no slab. Lead · Design agreed at 21:42 and gave the sizes. Hood 02 and 04 were drawn again at 22:01 (`BOARD.md`); they go to Lead · Design and TJX beside the first render of the real car. For the code: the gap figure stops 40 px before the angle.

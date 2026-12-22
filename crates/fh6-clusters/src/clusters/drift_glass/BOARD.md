@@ -9,7 +9,7 @@ History on the page, all kept and renamed:
 - v5 (the first frameless car, one state, board `b477b883-3ad1-8041-8009-11c852bdd978` at y 13200): superseded by v6, which adds the rev-limiter law.
 - v6 (six cockpit states at y 15600, IDs below): passed R0 at Orchestrator · Motorsport except two lines, the rank order (the gear roundel read smaller than the speed) and the views (only the cockpit drawn). v7 fixes both and keeps v6 as it was.
 - v7 (gear the largest numeral after the angle; hood and chase drawn): passed R0 at Orchestrator · Motorsport on 2026-12-15. Its flat lines on black gave way to v8's lit scene; its reading order stays.
-- v8.3 (the lit scene in four layouts): passed R0 at Lead · Design (10:13 UTC) and at Orchestrator · Motorsport (10:40 UTC) on 2026-12-22, with points for one more pass. v8.4 (the rev ring in one violet, y 36300 and 38800): passed at Lead · Design at 11:19 UTC. Both keep their pass. v8.5 passed at Lead · Design at 21:18 UTC in all five layouts, with four points for the code (`TASK.md`, item 4); Orchestrator · Motorsport's answer is out.
+- v8.3 (the lit scene in four layouts): passed R0 at Lead · Design (10:13 UTC) and at Orchestrator · Motorsport (10:40 UTC) on 2026-12-22, with points for one more pass. v8.4 (the rev ring in one violet, y 36300 and 38800): passed at Lead · Design at 11:19 UTC. Both keep their pass. v8.5 passed at Lead · Design at 21:18 UTC in all five layouts, with four points for the code (`TASK.md`, item 4), and at Orchestrator · Motorsport at 21:30 UTC, except the hood's shade over a light bonnet. That shade was drawn again as Lead · Design asked at 21:42 UTC (below); no new R0.
 - v8.5 (this one) draws those points in one round. Its drafts at y 40600 to 48600 were never sent.
 
 All coordinates are 4K px on a 3840×2160 board. Cockpit: anchor (1920, 1835), envelope 1440×560. Hood: anchor (1920, 1760), envelope 1760×400, scrim 0. Chase: the cockpit's layout at 0.8 round (3080, 1800), beside the player's car. Compact: 1200×540, corner radius 80, for narrow binnacles (`COMPACT-BOX.md`).
@@ -43,6 +43,8 @@ IDs start with `ec9538fe-75f4-80ed-8009-`. The angle and the gap that each frame
 | 07 slide scored | `2319c3bae357` | `23202c65c30a` | `231c3428221d` | `23208b3cfc05` |  |
 
 Hood over a light bonnet `#B9BDC2`: 02 `231c5544dbdc`, 04 `231c6915f603`. Compact in the Subaru Legacy at 0.674: 04 `231dd383aa31`, y 59000.
+
+**The hood's smaller shade (2026-12-22, 22:01 UTC; it replaces the shade of every hood board above).** Over a light bonnet: `DriftGlass_88_02_cruise_over_light_bonnet` `23353c3d0698` and `DriftGlass_88_04_drift_braking_over_light_bonnet` `23354e0db265`; on black: `DriftGlass_88_02_cruise` and `DriftGlass_88_04_drift_braking`; all at y 55800, x 75000 to 87600. One round patch of road under the car (gone at 375 px), and each figure, the logo and the arc in their own soft shade. Darker than half of the bonnet: 206,000 px instead of 432,000. At the glance (this file's own measure) MPH 3.5, logo 2.4, speed 13.7, angle 6.1 at rest and 9.5 in the slide, within 0.2 of v8.5 or better. Exports: `boards\v8\v8.5\hood_shade\`, with before and now in one picture.
 
 Exports: `mockups/DriftGlass/board/v8_86_<view>_<state>.png`, with copies and one sheet a view in `D:\FH6\dashes\drift_glass\boards\v8\v8.5\`.
 
