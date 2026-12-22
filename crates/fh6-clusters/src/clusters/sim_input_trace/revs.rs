@@ -14,11 +14,14 @@
 //! the steady ones.
 //!
 //! An engine that bounces off its cut leaves the limiter and comes back several times a second.
-//! Everything but the last lens therefore keeps the limiter look for [`LIMITER_HOLD_S`] after the
-//! last frame on the limiter; a gear change ends it in its own frame.
+//! Only the last lens follows it ([`Signals::on_limiter`]). Every other part shows the limiter for
+//! as long as the kit holds its look ([`Signals::limiter_held`], the note under RL13).
+//!
+//! With no gear to shift to ([`Signals::no_shift_cue`], RL17) the rule goes from rest straight to
+//! the limiter: the thread still reads the revs, and nothing announces a shift.
 use fh6_kit::cluster::MIN_LIMITER_RPM;
 use fh6_kit::math::finite_or;
-use fh6_kit::{Gear, LimiterStyle, Signals, Strobe, StrobeClock};
+use fh6_kit::{LimiterStyle, Signals, Strobe, StrobeClock};
 
 /// Shift lenses on the rule.
 pub(super) const LENSES: usize = 16;
@@ -32,8 +35,6 @@ const RELEASE_S: f32 = 0.025;
 const DARK_LEVEL: f32 = 1e-4;
 /// A time step this long is a stall or a pause: a lens going out is simply out after it.
 const BREAK_S: f32 = 0.09;
-/// How long the limiter look outlasts the last frame on the limiter (s; the note under RL13).
-pub(super) const LIMITER_HOLD_S: f32 = 0.5;
 /// A lens that is lit goes out this share of a step below where it came on, so an rpm that rests
 /// on a threshold does not make it flicker. Under one step, so the fill never reads a lens wrong.
 const HOLD_STEPS: f32 = 1.0 / 3.0;
@@ -162,12 +163,8 @@ pub(super) struct Revs {
     filled: usize,
     /// No shift cue may show (RL17).
     quiet: bool,
-    /// The engine is on its limiter in this frame.
+    /// Runs while the engine is on its limiter, for the strobe.
     clock: StrobeClock,
-    /// Seconds the limiter look stays without another frame on the limiter.
-    hold: f32,
-    /// The gear of the last frame.
-    gear: Gear,
 }
 
 impl Revs {
@@ -176,14 +173,6 @@ impl Revs {
         let dt = finite_or(dt, 0.0).max(0.0);
         let rpm = finite_or(sig.rpm, 0.0).max(0.0);
         self.quiet = sig.no_shift_cue;
-        self.hold = if sig.on_limiter {
-            LIMITER_HOLD_S
-        } else if sig.gear != self.gear || dt >= BREAK_S {
-            0.0
-        } else {
-            (self.hold - dt).max(0.0)
-        };
-        self.gear = sig.gear;
         self.marks = Marks::of(sig, style.stage1);
         self.stage = match self.marks {
             Some(marks) => {
@@ -193,7 +182,6 @@ impl Revs {
             None => {
                 self.thread = 0.0;
                 self.filled = 0;
-                self.hold = 0.0;
                 Stage::Rest
             }
         };
@@ -236,14 +224,18 @@ impl Revs {
 
     /// The stage at `rpm`. On at the threshold, off a little under it.
     fn next_stage(&mut self, sig: &Signals, marks: &Marks, rpm: f32, hysteresis: f32) -> Stage {
-        let held = marks.reached(rpm + marks.step() * HOLD_STEPS);
-        self.filled = marks.reached(rpm).max(self.filled.min(held));
+        self.filled = if sig.no_shift_cue {
+            0
+        } else {
+            let held = marks.reached(rpm + marks.step() * HOLD_STEPS);
+            marks.reached(rpm).max(self.filled.min(held))
+        };
         let over = if self.stage >= Stage::Shift {
             marks.shift - finite_or(hysteresis, 0.0).max(0.0)
         } else {
             marks.shift
         };
-        if sig.on_limiter || self.hold > 0.0 {
+        if sig.limiter_held {
             Stage::Limiter
         } else if !sig.no_shift_cue && rpm >= over {
             Stage::Shift
@@ -292,10 +284,9 @@ impl Revs {
     #[must_use]
     pub fn caret(&self) -> Caret {
         match self.stage {
-            Stage::Rest => Caret::Hidden,
-            _ if self.quiet => Caret::Hidden,
             Stage::Build => Caret::Outline,
-            Stage::Shift | Stage::Limiter => Caret::Filled,
+            Stage::Shift | Stage::Limiter if !self.quiet => Caret::Filled,
+            _ => Caret::Hidden,
         }
     }
 
@@ -315,6 +306,7 @@ impl Revs {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use fh6_kit::{LimiterHold, LimiterLatch, LIMITER_HOLD_S};
 
     const DT: f32 = 1.0 / 60.0;
     /// The limiters the law names (RL15).
@@ -328,16 +320,38 @@ mod tests {
         }
     }
 
-    /// The signals of a car in third at `rpm`, with the shift at 0.97 of its limiter and the kit's
-    /// latch played by hand.
+    /// The signals of a car at `rpm`, with the shift at 0.97 of its limiter and the kit's limiter
+    /// state set by hand.
     fn at(rpm: f32, limiter: f32, on_limiter: bool) -> Signals {
         Signals {
             rpm,
             limiter_rpm: limiter,
             shift_rpm: limiter * 0.97,
             on_limiter,
-            gear: Gear::Forward(3),
+            limiter_held: on_limiter,
             ..Signals::default()
+        }
+    }
+
+    /// A car whose limiter state and look come from the kit's own latch and hold.
+    #[derive(Default)]
+    struct Car {
+        latch: LimiterLatch,
+        hold: LimiterHold,
+        revs: Revs,
+    }
+
+    impl Car {
+        /// One frame at `rpm` with the limiter at 8,700; `shifted` in the frame of a gear change.
+        fn drive(&mut self, rpm: f32, shifted: bool, dt: f32) -> &Revs {
+            let limiter = 8700.0;
+            let on = self.latch.update(rpm, limiter);
+            let sig = Signals {
+                limiter_held: self.hold.update(on, shifted, dt),
+                ..at(rpm, limiter, on)
+            };
+            self.revs.update(&sig, &style(LimiterStyle::Strobe), dt);
+            &self.revs
         }
     }
 
@@ -486,43 +500,40 @@ mod tests {
 
     #[test]
     fn rl13_an_engine_bouncing_off_its_limiter_moves_nothing_but_the_last_lens() {
-        // 3% and 8% deep, eight times a second.
-        for (deep, hz) in [(0.03, 60.0), (0.08, 60.0), (0.03, 144.0)] {
-            let mut revs = Revs::default();
+        // 3%, 5% and 8% deep, eight times a second.
+        for (deep, hz) in [(0.03, 60.0), (0.05, 60.0), (0.08, 60.0), (0.03, 144.0), (0.08, 144.0)] {
+            let mut car = Car::default();
+            let mut left = 0;
             for i in 0..(4.0 * hz) as u32 {
-                let low = (i as f32 / hz * 8.0).fract();
-                let rpm = 8700.0 * (1.0 - deep * low);
-                revs.update(&at(rpm, 8700.0, low < 0.5), &style(LimiterStyle::Strobe), 1.0 / hz);
+                let cut = (i as f32 / hz * 8.0).fract() >= 0.4;
+                let rpm = 8690.0 * if cut { 1.0 - deep } else { 1.0 };
+                let revs = car.drive(rpm, false, 1.0 / hz);
                 assert_eq!(revs.stage(), Stage::Limiter, "{deep}: frame {i}");
                 assert!(revs.lamps()[..DARK]
                     .iter()
                     .all(|l| l.look == Look::Limiter && l.level == 1.0));
                 assert_eq!(revs.lamps()[DARK].level, 0.0);
                 assert_eq!((revs.red_zone(), revs.caret()), (RedZone::Lit, Caret::Filled));
+                left += u32::from(!car.latch.on());
             }
+            assert!(left > 60, "{deep}: the engine did leave its limiter");
         }
     }
 
     #[test]
-    fn rl13_the_limiter_look_ends_half_a_second_after_the_limiter() {
-        let mut revs = Revs::default();
+    fn rl13_the_limiter_look_ends_with_the_kits_hold_and_nothing_of_it_fades() {
+        let mut car = Car::default();
         for _ in 0..10 {
-            revs.update(&at(8680.0, 8700.0, true), &style(LimiterStyle::Strobe), DT);
+            car.drive(8690.0, false, DT);
         }
-        // The driver lifts.
+        // The driver lifts, and the revs stay over the first stage.
         let held = (0..60)
-            .take_while(|_| {
-                revs.update(&at(6000.0, 8700.0, false), &style(LimiterStyle::Strobe), DT);
-                revs.stage() == Stage::Limiter
-            })
-            .count();
-        assert!((29..=30).contains(&held), "{held} frames");
-        assert_eq!(revs.stage(), Stage::Rest);
-        assert_eq!(lit(&revs), 0, "and nothing of it fades");
-        // A pause ends it too.
-        revs.update(&at(8680.0, 8700.0, true), &style(LimiterStyle::Strobe), DT);
-        revs.update(&at(6000.0, 8700.0, false), &style(LimiterStyle::Strobe), 0.1);
-        assert_eq!(revs.stage(), Stage::Rest);
+            .take_while(|_| car.drive(7000.0, false, DT).stage() == Stage::Limiter)
+            .count() as f32;
+        assert!((held * DT - LIMITER_HOLD_S).abs() <= 2.0 * DT, "{held} frames");
+        assert_eq!(car.revs.stage(), Stage::Build);
+        assert!(car.revs.lamps().iter().all(|l| l.look == Look::Go));
+        assert_eq!(lit(&car.revs), 6, "the fill reads the revs again");
     }
 
     #[test]
@@ -541,20 +552,17 @@ mod tests {
 
     #[test]
     fn rl10_an_upshift_ends_the_shift_and_limiter_looks_in_its_first_frame() {
-        for before in [at(8500.0, 8700.0, false), at(8680.0, 8700.0, true)] {
-            let mut revs = Revs::default();
+        for before in [8500.0, 8690.0] {
+            let mut car = Car::default();
             for _ in 0..30 {
-                revs.update(&before, &style(LimiterStyle::Strobe), DT);
+                car.drive(before, false, DT);
             }
-            let fourth = Signals {
-                gear: Gear::Forward(4),
-                ..at(6500.0, 8700.0, false)
-            };
-            revs.update(&fourth, &style(LimiterStyle::Strobe), DT);
-            assert_eq!(revs.stage(), Stage::Build);
+            assert!(car.revs.stage() >= Stage::Shift, "{before}");
+            let revs = car.drive(6500.0, true, DT);
+            assert_eq!(revs.stage(), Stage::Build, "{before}");
             assert!(
                 revs.lamps().iter().all(|l| l.look == Look::Go),
-                "no other light is left"
+                "{before}: no other light is left"
             );
             assert_eq!((revs.red_zone(), revs.caret()), (RedZone::Base, Caret::Outline));
         }
@@ -618,14 +626,20 @@ mod tests {
         let mut revs = Revs::default();
         for rpm in [5000.0, 7000.0, 8439.0, 8500.0, 8560.0] {
             revs.update(&top(rpm, false), &style(LimiterStyle::Strobe), DT);
-            assert!(revs.stage() <= Stage::Build, "{rpm}");
-            assert_eq!(revs.caret(), Caret::Hidden, "{rpm}");
-            assert!(revs.lamps().iter().all(|l| l.look == Look::Go), "{rpm}");
+            assert_eq!((revs.stage(), revs.caret()), (Stage::Rest, Caret::Hidden), "{rpm}");
+            assert_eq!((lit(&revs), revs.red_zone()), (0, RedZone::Dark), "{rpm}");
         }
-        assert_eq!(lit(&revs), LENSES, "the fill still reads the revs");
+        assert_eq!(revs.thread(), 1.0, "the thread still reads the revs");
         revs.update(&top(8680.0, true), &style(LimiterStyle::Strobe), DT);
         assert_eq!((revs.stage(), revs.caret()), (Stage::Limiter, Caret::Hidden));
-        assert_eq!(revs.lamps()[TIP].level, 1.0);
+        assert_eq!((revs.tip().level, revs.red_zone()), (1.0, RedZone::Lit));
+        // The shift into the top gear with the fill half way up: its lenses go out like any other.
+        let mut revs = one(&at(7400.0, 8700.0, false));
+        assert!(lit(&revs) > 4);
+        for _ in 0..16 {
+            revs.update(&top(7400.0, false), &style(LimiterStyle::Strobe), DT);
+        }
+        assert_eq!(lit(&revs), 0);
     }
 
     #[test]

@@ -14,7 +14,6 @@
 //!   meanwhile, and short after a pause, when no driving is missing.
 //! - **Standing still.** After a second at rest with no input the clock stops, so an idle dash does
 //!   not move. The next input starts it again, after a break.
-use super::revs::LIMITER_HOLD_S;
 use fh6_kit::math::finite_or;
 use fh6_kit::Gear;
 
@@ -65,6 +64,8 @@ pub(super) struct Inputs {
     pub gear: Gear,
     /// [`fh6_kit::Signals::on_limiter`].
     pub on_limiter: bool,
+    /// [`fh6_kit::Signals::limiter_held`].
+    pub limiter_held: bool,
     /// The game's race flag. The OSD's preview drives the dash with it off.
     pub race_on: bool,
     /// The packet's own clock (ms), which wraps.
@@ -298,6 +299,8 @@ pub(super) struct Trace {
     lift: Option<u64>,
     /// The bin the brake came on in with the throttle still pressed, while both are.
     both: Option<u64>,
+    /// When the engine left its limiter, while it is off it.
+    off_limiter: Option<f64>,
     shifts: Recent<Shift>,
     gaps: Recent<Span>,
     overlaps: Recent<Span>,
@@ -325,6 +328,7 @@ impl Trace {
             driven: Gear::Neutral,
             lift: None,
             both: None,
+            off_limiter: None,
             shifts: Recent::new(),
             gaps: Recent::new(),
             overlaps: Recent::new(),
@@ -355,7 +359,7 @@ impl Trace {
             self.run(&last, &inputs, f64::from(dt));
         }
         self.mark_shift(inputs.gear);
-        self.mark_limiter(inputs.on_limiter);
+        self.mark_limiter(&inputs);
         self.last = Some(inputs);
     }
 
@@ -375,6 +379,7 @@ impl Trace {
             driven: inputs.gear,
             lift: None,
             both: None,
+            off_limiter: None,
             shifts: Recent::new(),
             gaps: Recent::new(),
             overlaps: Recent::new(),
@@ -383,7 +388,7 @@ impl Trace {
             breaks: Recent::new(),
         };
         self.store(0, Bin::of(&inputs));
-        self.mark_limiter(inputs.on_limiter);
+        self.mark_limiter(&inputs);
     }
 
     /// Runs the clock on by `dt` and fills the bins it passes.
@@ -403,7 +408,7 @@ impl Trace {
     fn break_off(&mut self, inputs: &Inputs, bins: u64) {
         let from = self.now;
         close(self.overlaps.newest(), from);
-        close(self.limiter.newest(), from);
+        close(self.limiter.newest(), self.off_limiter.unwrap_or(from));
         close(self.coasts.newest().map(|c| &mut c.span), from);
         self.lift = None;
         self.both = None;
@@ -481,21 +486,20 @@ impl Trace {
         self.driven = gear;
     }
 
-    /// An engine that bounces off its limiter is on it all the while: off it for less than the
-    /// rule holds its limiter look, it goes on with the same stretch.
-    fn mark_limiter(&mut self, on: bool) {
+    /// Time on the limiter. A stretch stays open for as long as the rule shows the limiter, so an
+    /// engine that bounces off it draws one stretch, not many. Then it ends where the engine left.
+    fn mark_limiter(&mut self, inputs: &Inputs) {
         let now = self.now;
-        let broke = self.breaks.newest().and_then(|b| b.to).unwrap_or(0.0);
-        match self.limiter.newest() {
-            newest if !on => close(newest, now),
-            Some(span)
-                if span
-                    .to
-                    .is_none_or(|to| to >= broke && now - to < f64::from(LIMITER_HOLD_S)) =>
-            {
-                span.to = None;
-            }
-            _ => self.limiter.push(Span { from: now, to: None }),
+        self.off_limiter = if inputs.on_limiter {
+            None
+        } else {
+            self.off_limiter.or(Some(now))
+        };
+        let open = self.limiter.newest().is_some_and(|span| span.to.is_none());
+        if open && !inputs.limiter_held {
+            close(self.limiter.newest(), self.off_limiter.unwrap_or(now));
+        } else if !open && inputs.on_limiter {
+            self.limiter.push(Span { from: now, to: None });
         }
     }
 
@@ -813,45 +817,66 @@ mod tests {
         assert_eq!((back.gear, back.up), (Gear::Reverse, false));
     }
 
-    #[test]
-    fn time_on_the_limiter_runs_from_its_first_frame_to_its_last() {
-        let mut trace = Trace::new();
-        let on = Inputs {
-            on_limiter: true,
+    /// Flat out, with the limiter's state and its look as the kit gives them.
+    fn limiter(on_limiter: bool, limiter_held: bool) -> Inputs {
+        Inputs {
+            on_limiter,
+            limiter_held,
             ..pedals(1.0, 0.0)
-        };
-        feed(&mut trace, pedals(1.0, 0.0), 10);
-        feed(&mut trace, on, 16);
+        }
+    }
+
+    #[test]
+    fn time_on_the_limiter_runs_from_its_first_frame_to_the_one_the_engine_leaves_it_in() {
+        let mut trace = Trace::new();
+        feed(&mut trace, limiter(false, false), 10);
+        feed(&mut trace, limiter(true, true), 16);
         let open = trace.limiter().next().copied().expect("on the limiter");
-        assert!(open.to.is_none());
-        assert_eq!(trace.now() - open.from, 15.0 * BIN_S);
-        feed(&mut trace, pedals(1.0, 0.0), 10);
+        assert_eq!((open.to, trace.now() - open.from), (None, 15.0 * BIN_S));
+        // The look outlasts the state, and the stretch stays open with it.
+        feed(&mut trace, limiter(false, true), 31);
+        assert_eq!(trace.limiter().next().map(|s| s.to), Some(None));
+        // Then it ends where the engine left the limiter, not where the look ended.
+        feed(&mut trace, limiter(false, false), 10);
         let done = trace.limiter().next().copied().expect("kept");
         assert_eq!(done.to.map(|to| to - done.from), Some(16.0 * BIN_S));
         assert_eq!(trace.limiter().count(), 1);
+        // An upshift ends it in its own frame.
+        feed(&mut trace, limiter(true, true), 8);
+        let fourth = Inputs {
+            gear: Gear::Forward(4),
+            ..limiter(false, false)
+        };
+        trace.update(fourth, DT);
+        let done = trace.limiter().next().copied().expect("kept");
+        let shift = trace.shifts().next().copied().expect("marked");
+        assert_eq!(done.to, Some(shift.at));
     }
 
     #[test]
     fn an_engine_bouncing_off_its_limiter_is_on_it_all_the_while() {
         let mut trace = Trace::new();
-        let limiter = |on_limiter: bool| Inputs {
-            on_limiter,
-            ..pedals(1.0, 0.0)
-        };
-        feed(&mut trace, limiter(false), 10);
+        feed(&mut trace, limiter(false, false), 10);
         // Eight times a second for the whole 12 s window: more bounces than marks are kept.
         for _ in 0..96 {
-            feed(&mut trace, limiter(true), 4);
-            feed(&mut trace, limiter(false), 4);
+            feed(&mut trace, limiter(true, true), 4);
+            feed(&mut trace, limiter(false, true), 4);
+            assert_eq!(trace.limiter().next().map(|s| s.to), Some(None), "it never ends");
         }
         assert_eq!(trace.limiter().count(), 1);
-        // Half a second away from it, the next touch is a stretch of its own.
-        feed(&mut trace, limiter(false), 32);
-        feed(&mut trace, limiter(true), 1);
+        // Away from it, the next touch is a stretch of its own.
+        feed(&mut trace, limiter(false, false), 1);
+        feed(&mut trace, limiter(true, true), 1);
         assert_eq!(trace.limiter().count(), 2);
         // So is one after a break.
-        trace.update(limiter(true), 0.1);
+        trace.update(limiter(true, true), 0.1);
         assert_eq!(trace.limiter().count(), 3);
+        // A break in the hold ends the stretch where the engine left the limiter.
+        feed(&mut trace, limiter(false, true), 4);
+        let left = trace.now() - 3.0 * BIN_S;
+        trace.update(limiter(false, true), 0.1);
+        assert_eq!(trace.limiter().next().and_then(|s| s.to), Some(left));
+        assert_eq!(trace.limiter().count(), 3, "and the hold alone starts none");
     }
 
     /// `trace` after the dash was away for `ms` on the packets' clock, `metres` further on.
@@ -1023,6 +1048,7 @@ mod tests {
                     speed_ms: pick(3),
                     gear: Gear::from_raw((i % 256) as u8),
                     on_limiter: i % 3 == 0,
+                    limiter_held: i % 5 != 0,
                     race_on: i % 97 != 0,
                     clock_ms: (i as u32).wrapping_mul(0x9E37_79B9),
                     place: [pick(5), pick(6), pick(7)],
