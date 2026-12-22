@@ -2,15 +2,15 @@
 
 ## Now
 
-- Stage: closing checks, on `claude/admiring-cray-fd889f` (PR 135). The code is final at `20687e48`: Lead · Design and orch-hypercar said yes to it on 2026-12-22 at 18:39 UTC, and the full panel may run.
-- Board v2.9d is through R0 (Lead · Design, 2026-12-22, 14:30 UTC) with four spots for the plate, figures ahead of the hand at 0.45 and a gear that stays white. The monogram stays.
-- Every picture has its PASS: plate round 24 from Asset check, Lead · Design (stage 4) and orch-hypercar (2026-12-22, 16:42 UTC). No further plate round.
-- The code draws the board: speed scale over 270 degrees, every small print measured again, the limiter through the three bounces, a figure on a tab cut into it, each sprite drawn only where it holds anything.
+- **TJX does not accept the rendered hardware of `388a01f1`.** TJX, 2026-12-22, 19:52 UTC, after the live bench on the screen, word for word: "thsat bugatti just on my creen before this is not the insane realistic like the bolenmder redners". TJX, 2026-12-21, on the film's renders: "it looks insane realistic compared to what you did". The passes of Asset check, Lead · Design and orch-hypercar on plate round 24 no longer count.
+- **The target is TJX's film, not the photo of the real car:** `D:\SimDash-Tourbillon-v004-Q01\PM\material-pairs\cc15r\arch-r98\al-0900.png`, at the dash's own size on the screen.
+- What stays: data, layout, figures, marks, motion, limiter, shift cue, timing, options.
+- Stage: new hardware out of the film's own scene, on `claude/admiring-cray-fd889f` (PR 135). No panel runs on `388a01f1`.
 - First claim on every line, right behind the merge that is next (BRIEFING section 3): TJX made this dash the priority on 2026-12-16.
 
 ## Next action
 
-`HANDOVER.md` carries the whole checklist; the lines marked OPEN there are what is left: the GPU time and the live bench on the whole card, GitHub's two runs on the last head, the two hardware seats, then the panel. orch-hypercar starts the seats; no commit goes in between their start and their answers. After that `ready, <sha>` goes to the coordinator.
+Item 11 below: the still plate, the hands, the hub, the stones and their red light rendered from the film's scene, and one sheet beside the film for TJX, before any code. The order of the Project Lead is `D:\FH6\dashes\bugatti_tourbillon\look\tjx_2026-12-22\ORDER.md`; where it and `film-grade-hardware` differ, the order holds.
 
 ## Left, in order
 
@@ -57,6 +57,12 @@ Lane: a build slot, a review.
 Done when: Lead · Design says yes, and the hands read at 4.5:1 against the cross at idle, cruise and shift (4.23, 4.65 and 4.49 on 2026-12-16).
 - Done: looked at on head 2b8db388 (17:44 UTC): the look is approved but for the shift, with seven points for one round; the sheet of that round is open
 
+### 11. The film's hardware (comes before items 8 and 9)
+Lane: the 3070, a review, TJX.
+The still plate rendered once from the film's own scene (its parts, metal, lights, exposure and view) at twice its size on the screen, without hands, lit stones or anything that changes. Hands, hub, stones and their red light as layers from the same scene in the same metal; the kit draws the hands' shadow by their height; no even outline round anything. Where the recipe has changed since the film (movement, rev ring, right dial, housing colour), the film's version comes back. Highlights at most .35 and p95 at most .20, held by a knee at the top, never by lifting the body. If the shift ring or the heat colour needs the metal ring lit, it is lit as a lamp over the dark ring.
+Done when: one sheet shows plate and hands in the cruise position beside `al-0900.png`, both 998 px wide and once at 1:1 of the master; orch-hypercar, Lead · Design and the Project Lead have it; TJX has seen it. Then the code, the goldens and one panel.
+- Done: no
+
 ### 8. Verify
 Lane: a build slot, the 3070, WSL goldens.
 `main` is merged; the dash reads its Face light and `limiter_held` for the ring, the line, the rubies and the gear.
@@ -77,7 +83,13 @@ Done when: each skin has its Asset check pass and the OSD's Skin row switches th
 
 - Watch Bugatti's film on the cluster (episode 13; the channel is in `references\SOURCES.md`) frame by frame: does it bear out the reading of item 6, and what moves the sector, the lever and the short arm? These three stand still until the film shows it ([SKILLS.md](SKILLS.md), motion plan).
 - Prepare the evidence for AHP1 to AHP12: references 02, 09 and 11 beside the board at one scale and one exposure, and the eight blind-read frames.
-- Next round, not this one: the gear figure larger than the car's, to reach 7:1 at the glance size.
+- Next round, not this one, each on the board first:
+  - the gear figure larger than the car's, to reach 7:1 at the glance size;
+  - the end of the rev scale (9, 10 or more) readable at a glance: both blind readers missed 7,000 on a scale to 10;
+  - the passed part of the rev ring: a dark purple that reads as a tint, a brighter straw;
+  - the soft red glow round the red prints, and the last figure's red a touch darker;
+  - the tyre hands clear of the 50;
+  - the logo as sharp as on the board, once the kit can sharpen it.
 
 ## Open questions
 

@@ -10,12 +10,13 @@ use super::zone::{self, Phase, Tip};
 use super::{
     at, BugattiTourbillon, ARBOR_RISE, ARM_LEFT, ARM_RIGHT, C, L, LR, OPENING, POWER_START_DEG, POWER_SWEEP_DEG, R, RT,
     RTR, RUBIES, RUBY_RIGHT, RUBY_TOP, SPEED_START_DEG, SPEED_SWEEP_DEG, SUBS, SUB_R, TORQUE_START_DEG,
-    TORQUE_SWEEP_DEG, TYRE_HALF_SWEEP_DEG, ZONE_RING,
+    TORQUE_SWEEP_DEG, TYRE_HALF_SWEEP_DEG, WIN_ROUND, ZONE_RING,
 };
 use crate::common::face_light;
 use crate::common::label::{logo_zone, LogoVariant};
 use core::f32::consts::TAU;
 use fh6_core::PowerUnit;
+use fh6_kit::logo::{OPTICAL_LIFT, SAFE_PADDING};
 use fh6_kit::math::finite_or;
 use fh6_kit::{
     vec2, Align, BlendMode, Cap, Color, FontId, Gear, Glow, Gradient, ImagePaint, LogoZone, Painter, Palette, Rect,
@@ -272,25 +273,51 @@ const LEADING_ZERO: u32 = 0xA7_B7CA;
 /// A logo at least this much wider than high is a wordmark: it takes the row under the speed. A
 /// badge takes the window's right side, and the unit moves under the speed.
 const WORDMARK_ASPECT: f32 = 3.8;
-const ROW_AT: Vec2 = Vec2 { x: 0.0, y: 89.5 };
-const ROW_SIZE: Vec2 = Vec2 { x: 106.0, y: 16.8 };
-const BADGE_AT: Vec2 = Vec2 { x: 65.5, y: 55.5 };
-const BADGE_SIZE: Vec2 = Vec2 { x: 46.0, y: 30.0 };
+/// Where a logo goes: the middle and the size of the zone handed to the shared logo zone.
+type Slot = (Vec2, Vec2);
+
+/// The slot that shows a dial picture as large as it fits into `picture`, its middle on `at`. The
+/// shared zone keeps its brand-safe padding inside and lifts the picture a little, both a share of
+/// its height: handed the board's own sizes, it drew every badge about a fifth smaller.
+const fn slot(at: Vec2, picture: Vec2) -> Slot {
+    let height = picture.y / (1.0 - 2.0 * SAFE_PADDING);
+    let zone = Vec2 {
+        x: picture.x + 2.0 * SAFE_PADDING * height,
+        y: height,
+    };
+    let middle = Vec2 {
+        x: at.x,
+        y: at.y + OPTICAL_LIFT * height,
+    };
+    (middle, zone)
+}
+
+/// The clear edge round the mark in every dial picture: 29 of its 1,024 px, on each side.
+const DIAL_EDGE: f32 = 29.0 / 1024.0;
+/// A wordmark under the speed: the mark's middle, its largest size and the least it keeps clear of
+/// the lens's round rim. Width and rim are Porsche's, the mark on the board; the height leaves 4 px
+/// of air under the figures.
+const ROW_LOGO_Y: f32 = 89.164;
+const ROW_LOGO: Vec2 = Vec2 { x: 96.1925, y: 10.3 };
+const ROW_LOGO_CLEAR: f32 = 4.6;
+/// A badge right of the speed: the mark is 46 x 30 px at most, as on the board. The picture is a
+/// little larger, for its clear edge.
+const BADGE: Slot = slot(Vec2 { x: 65.5, y: 55.5 }, Vec2 { x: 48.8, y: 32.4 });
 const UNIT_UNDER_AT: Vec2 = Vec2 { x: 0.0, y: 90.5 };
 const UNIT_UNDER_CAP: f32 = 13.0 * BARLOW_CAP;
-/// The driver's name (or a brand with no picture) on the row: its cap, its widest, its smallest cap.
+/// The driver's name (or a brand with no picture) on the row: its middle, its cap, its widest, its
+/// smallest cap.
+const ROW_AT: Vec2 = Vec2 { x: 0.0, y: 89.5 };
 const NAME_CAP: f32 = 14.0 * SAIRA_CAP;
 const NAME_W: f32 = 94.0;
 const NAME_MIN_CAP: f32 = MIN_TYPE * SAIRA_CAP;
 /// Both, a wordmark and the name: two lines inside the lens (centres, and their own sizes).
-const PAIR_LOGO_AT: Vec2 = Vec2 { x: 0.0, y: 86.5 };
-const PAIR_LOGO_SIZE: Vec2 = Vec2 { x: 88.0, y: 11.0 };
+const PAIR_LOGO: Slot = (Vec2 { x: 0.0, y: 86.5 }, Vec2 { x: 88.0, y: 11.0 });
 const PAIR_NAME_AT: Vec2 = Vec2 { x: 0.0, y: 97.0 };
 const PAIR_NAME_CAP: f32 = 6.5;
 const PAIR_NAME_W: f32 = 72.0;
 /// Both, a badge and the name: the badge shares the right side with the unit under it.
-const PAIR_BADGE_AT: Vec2 = Vec2 { x: 76.0, y: 54.5 };
-const PAIR_BADGE_SIZE: Vec2 = Vec2 { x: 46.0, y: 23.0 };
+const PAIR_BADGE: Slot = (Vec2 { x: 76.0, y: 54.5 }, Vec2 { x: 46.0, y: 23.0 });
 const PAIR_UNIT_AT: Vec2 = Vec2 { x: 76.0, y: 73.0 };
 const PAIR_UNIT_CAP: f32 = 8.0;
 
@@ -300,8 +327,8 @@ type Line<'a> = (&'a str, Vec2, f32, f32);
 /// What the window shows beside the gear and the speed.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Marks<'a> {
-    /// The brand's picture: its centre and box.
-    logo: Option<(Vec2, Vec2)>,
+    /// The brand's picture.
+    logo: Option<Slot>,
     /// The driver's name, or a brand that has no picture.
     text: Option<Line<'a>>,
     /// The unit: its centre and cap.
@@ -890,18 +917,14 @@ impl BugattiTourbillon {
         let name = self.driver_name();
         let size = size.filter(|_| name.is_none() || self.logo.zone == LogoZone::Both);
         let (logo, text, unit) = match (size, name) {
-            (Some(size), None) if is_wordmark(size) => (Some((ROW_AT, ROW_SIZE)), None, (UNIT_AT, UNIT_CAP)),
-            (Some(_), None) => (Some((BADGE_AT, BADGE_SIZE)), None, (UNIT_UNDER_AT, UNIT_UNDER_CAP)),
+            (Some(size), None) if is_wordmark(size) => (Some(row_logo(size)), None, (UNIT_AT, UNIT_CAP)),
+            (Some(_), None) => (Some(BADGE), None, (UNIT_UNDER_AT, UNIT_UNDER_CAP)),
             (Some(size), Some(name)) if is_wordmark(size) => (
-                Some((PAIR_LOGO_AT, PAIR_LOGO_SIZE)),
+                Some(PAIR_LOGO),
                 Some((name, PAIR_NAME_AT, PAIR_NAME_CAP, PAIR_NAME_W)),
                 (UNIT_AT, UNIT_CAP),
             ),
-            (Some(_), Some(name)) => (
-                Some((PAIR_BADGE_AT, PAIR_BADGE_SIZE)),
-                Some(row(name)),
-                (PAIR_UNIT_AT, PAIR_UNIT_CAP),
-            ),
+            (Some(_), Some(name)) => (Some(PAIR_BADGE), Some(row(name)), (PAIR_UNIT_AT, PAIR_UNIT_CAP)),
             (None, Some(name)) => (None, Some(row(name)), (UNIT_AT, UNIT_CAP)),
             (None, None) => {
                 // No picture: the brand's name, once no picture is on its way.
@@ -1178,6 +1201,24 @@ impl BugattiTourbillon {
     }
 }
 
+/// The slot of a wordmark under the speed: as large as [`ROW_LOGO`] allows, and its lower corners
+/// [`ROW_LOGO_CLEAR`] px inside the lens's round rim.
+fn row_logo(size: (u32, u32)) -> Slot {
+    let (w, h) = (size.0.max(1) as f32, size.1.max(1) as f32);
+    let edge = 2.0 * DIAL_EDGE * w.max(h);
+    let mark = vec2((w - edge).max(1.0), (h - edge).max(1.0));
+    // The scale k that puts the corners on the circle: (k w / 2)^2 + (y + k h / 2)^2 = r^2.
+    let (y, r) = (ROW_LOGO_Y - C.y, WIN_ROUND - ROW_LOGO_CLEAR);
+    let (a, b, c) = (
+        0.25 * (mark.x * mark.x + mark.y * mark.y),
+        0.5 * y * mark.y,
+        y * y - r * r,
+    );
+    let rim = ((b * b - a * c).max(0.0).sqrt() - b) / a;
+    let k = rim.min(ROW_LOGO.x / mark.x).min(ROW_LOGO.y / mark.y);
+    slot(vec2(0.0, ROW_LOGO_Y), vec2(k * w, k * h))
+}
+
 /// True when a logo picture of this size is a wordmark (see [`WORDMARK_ASPECT`]).
 fn is_wordmark((w, h): (u32, u32)) -> bool {
     w as f32 >= WORDMARK_ASPECT * h.max(1) as f32
@@ -1185,7 +1226,6 @@ fn is_wordmark((w, h): (u32, u32)) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::super::WIN_ROUND;
     use super::*;
     use crate::review::{HELD_LIMITER_FRAMES, HELD_SHIFT_FRAMES};
     use fh6_core::theme::ClusterTheme;
@@ -1204,18 +1244,11 @@ mod tests {
         (be(16), be(20))
     }
 
-    /// The size of `(w, h)` fitted whole into `boxed` (the kit's logo fit never crops).
-    fn contain(boxed: Vec2, (w, h): (u32, u32)) -> Vec2 {
-        let (w, h) = (w.max(1) as f32, h.max(1) as f32);
-        let k = (boxed.x / w).min(boxed.y / h);
-        vec2(w * k, h * k)
-    }
-
-    /// Every brand's dial art reads in the window (TJX, 2026-12-16: "we have the current cars logo
-    /// somewhere"): a wordmark on the row is 8 px tall or more, a badge 12 px or more on its short
-    /// side.
+    /// Every brand's dial art (TJX, 2026-12-16: "we have the current cars logo somewhere") is drawn as
+    /// large as its place allows: a badge fills the board's 46 x 30 px; a wordmark is as wide as
+    /// Porsche's, or reaches the least air under the speed or before the lens's round rim.
     #[test]
-    fn every_brand_logo_lands_whole_and_legible() {
+    fn every_brand_logo_is_as_large_as_the_board_allows() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/logos");
         let mut seen = (0, 0);
         for entry in std::fs::read_dir(&dir).expect("assets/logos") {
@@ -1225,16 +1258,33 @@ mod tests {
                 continue;
             }
             let size = png_size(&path);
-            if is_wordmark(size) {
-                let s = contain(ROW_SIZE, size);
-                assert!(s.y >= 8.0, "{name} is {:.1} px tall on the row", s.y);
+            let wordmark = is_wordmark(size);
+            let ((at, zone), most) = if wordmark {
                 seen.1 += 1;
+                (row_logo(size), ROW_LOGO)
             } else {
-                let s = contain(BADGE_SIZE, size);
-                let short = s.x.min(s.y);
-                assert!(short >= 12.0, "{name} is {short:.1} px on its short side");
                 seen.0 += 1;
+                (BADGE, vec2(46.0, 30.0))
+            };
+            // What the shared logo zone makes of the slot, without the picture's clear edge.
+            let picture = fh6_kit::logo::fit(Rect::from_center_size(at, zone), size);
+            let mark = picture.inset(DIAL_EDGE * picture.width().max(picture.height()));
+            let clear = WIN_ROUND - (mark.max - C).length();
+            let s = mark.size();
+            assert!(s.x <= most.x + 0.8 && s.y <= most.y + 0.8, "{name} is too large: {s:?}");
+            assert!(clear >= 4.5, "{name} ends {clear:.1} px before the window's edge");
+            // Under the speed, 5 px from the figures' line: 4 px from their round feet.
+            let air = mark.min.y - (SPEED_AT.y + 0.5 * SPEED_CAP);
+            assert!(!wordmark || air >= 5.0, "{name} stands {air:.1} px under the speed");
+            match name.as_str() {
+                // The mark on the board keeps its width.
+                "porsche_dial.png" => assert!((s.x - ROW_LOGO.x).abs() < 0.001, "Porsche's: {s:?}"),
+                // The tallest badge ends 10 px or more before the window's edge.
+                "toyota_dial.png" => assert!(clear >= 10.0, "Toyota's ends {clear:.1} px before it"),
+                _ => {}
             }
+            let fills = s.x >= most.x - 0.8 || s.y >= most.y - 0.8;
+            assert!(fills || (wordmark && clear < 4.7), "{name} could be larger: {s:?}");
         }
         assert!(seen.0 > 0 && seen.1 > 0, "both places are used: {seen:?}");
     }
@@ -1251,12 +1301,9 @@ mod tests {
     fn every_window_mark_sits_inside_the_lens() {
         for (pos, size) in [
             (ROW_AT, vec2(NAME_W, NAME_CAP)),
-            // The wordmark's picture inside the shared zone's padding (Porsche's, the widest).
-            (ROW_AT, vec2(102.0, 12.75)),
-            (PAIR_LOGO_AT, PAIR_LOGO_SIZE),
+            PAIR_LOGO,
             (PAIR_NAME_AT, vec2(PAIR_NAME_W, PAIR_NAME_CAP)),
-            (BADGE_AT, BADGE_SIZE),
-            (PAIR_BADGE_AT, PAIR_BADGE_SIZE),
+            PAIR_BADGE,
             (UNIT_UNDER_AT, vec2(30.0, UNIT_UNDER_CAP)),
             (UNIT_AT, vec2(36.0, UNIT_CAP)),
             (SPEED_AT, vec2(64.0, SPEED_CAP)),
@@ -1264,10 +1311,6 @@ mod tests {
             let corner = vec2(pos.x.abs() + size.x * 0.5, pos.y + size.y * 0.5);
             assert!((corner - C).length() <= WIN_ROUND, "{pos:?} {size:?}");
         }
-        // The tallest badge (Toyota's) ends 10 px or more before the window's edge.
-        let toyota = contain(BADGE_SIZE, (1024, 758));
-        let corner = vec2(BADGE_AT.x + 0.5 * toyota.x, BADGE_AT.y + 0.5 * toyota.y);
-        assert!(WIN_ROUND - (corner - C).length() >= 10.0, "{corner:?}");
     }
 
     #[test]

@@ -124,9 +124,18 @@ The full list with the reason for each is the table in `RESEARCH.md` §11.w. The
 - An emblem-only dial picture for Toyota in the logo library: the 4 px "TOYOTA" line of the present one cannot be read in a small zone (Lead · Design, 2026-12-16).
 - The seam repaint of `texture::make_tile` left hatching in every tile since 2026-11-27. This dash no longer uses one: its ComfyUI picture is made with `texture::make_patch`, which has no seam step.
 
+## TJX does not accept the hardware of `388a01f1` (2026-12-22)
+
+TJX, 2026-12-22, 19:52 UTC, after the live bench on the screen, to the Project Lead, word for word: "thsat bugatti just on my creen before this is not the insane realistic like the bolenmder redners". TJX, 2026-12-21, on the film's renders: "it looks insane realistic compared to what you did".
+
+- The target is TJX's film, not the photo of the real car: `D:\SimDash-Tourbillon-v004-Q01\PM\material-pairs\cc15r\arch-r98\al-0900.png`, at the dash's own size on the screen.
+- The still plate, the hands, the hub, the stones and their red light come out of the film's own scene. The order, with a picture of both side by side: `D:\FH6\dashes\bugatti_tourbillon\look\tjx_2026-12-22\ORDER.md`.
+- Data, layout, figures, marks, motion, limiter and timing stay.
+- The first proof is one sheet, plate and hands beside the film, before any code. TJX sees it before the dash goes on. No panel runs on this head.
+
 ## Checklist, walked before the panel
 
-It becomes the closing review when the lines marked OPEN are measured and the panel has looked.
+Walked on `388a01f1`, before the verdict above. What it says about figures, marks, limiter, shift, motion and data stands. Every yes about the rendered hardware (the metal, the hands, the stones, the wheels, their light and shadow, the brightness) is withdrawn and is walked again on the new hardware.
 
 Walked on head `20687e48`, whose pictures come from the `preview-export` built from it (SHA256 `a753c089dc686367120cbaabaa7bbcd6bb1e57e788f90d587c7e117c41d0e4b9`). The list is `program/phases/07-cluster-factory/CLUSTER_PROMPT.md`'s. "Evidence" names files in `D:\FH6\dashes\bugatti_tourbillon\review\code_20687e48\` unless a path is given.
 
@@ -135,15 +144,15 @@ Walked on head `20687e48`, whose pictures come from the `preview-export` built f
 2. yes. No stub. Tyre temperatures and fuel are not in the golden packets: they are read from the packet and named in `mod.rs` and `spec.md`, and their hands rest on the stops when the game sends nothing. Torque is worked out from power and revs, both covered.
 3. yes. No `unwrap`, `expect`, `panic!` or `unsafe` outside the tests; clippy denies the first three.
 4. yes. The search finds `Box::new` in the constructor and `format!` and `tracing::warn!` in the asset loader, which runs once. `warm_frames_do_not_allocate` passes.
-5. **OPEN:** the measurement waits for the whole card. The build of 8e40932a, before the last two rounds: 0.148 ms at idle, 0.233 to 0.241 in the other states, sequence p99 0.242.
-6. **OPEN:** the live bench waits for the whole card.
+5. yes, the limit is 0.5 ms. Card alone, release build of `20687e48` (P0, 1,410 MHz): 0.167 ms at rest, 0.259 to 0.267 ms in the other five states, sequence p50 0.264 and p99 0.268 ms; the dark setting 0.168 to 0.268 ms. The build of `8e40932a`, two rounds earlier, took 0.148 at rest and 0.233 to 0.241.
+6. **OPEN:** the live bench runs on the head with the new hardware. The run of 2026-12-22, 19:50, does not count: its first part was cut off after 32 of 60 seconds.
 7. yes. Speed, revs and gear use the kit's springs from the tokens; the dash adds none of its own.
 8. yes. The dash draws only when the app calls it.
 9. yes. The branch adds no file of another language; the Blender code is the shared Rust string.
 10. yes. Every commit of the branch is TJX's, none carries a trailer; a search of the branch's own diff for the name, the user folder and the e-mail finds nothing.
 11. yes. Nothing was copied.
 12. yes. No dependency was added.
-13. **OPEN:** GitHub's run 51137203380 on `20687e48` has lint, tools and asset-forge green, its tests are running.
+13. **OPEN:** GitHub's run on the final head. `388a01f1` had both runs green (check 51140949687, goldens 51141037993).
 
 **B. Rendering laws**
 14. yes. The dash draws through the kit only: the plate and sprites are straight-alpha PNGs that the kit premultiplies once.
@@ -151,13 +160,13 @@ Walked on head `20687e48`, whose pictures come from the `preview-export` built f
 16. yes. `art.rs` loads once; each part has a drawn fallback (the procedural housing in `draw_plate`, the procedural wheels), and `dash_gates` draws the dash without assets.
 17. yes. All live text is the kit's; the speed is tabular (cell 0.60 em), the numerals follow `input.fonts.display`.
 18. yes. `stretch` counts 0 px outside the envelope at idle and on the limiter; the frame's corners are off.
-19. yes. The four goldens of 2026-11-30 still showed the placeholder. The new ones were drawn from this head on lavapipe in WSL (Mesa 26.0.8, llvmpipe 256 bits); a second run passed without a rewrite and gave the same four SHA256.
+19. yes. The four goldens of 2026-11-30 still showed the placeholder. The new ones were drawn from this head on lavapipe in WSL (Mesa 26.0.8, llvmpipe 256 bits); a second run passed without a rewrite and gave the same four SHA256. GitHub's golden run 51141037993 builds the head `388a01f1` itself and is green: 392 pictures, four change with this branch, all four in git as they are drawn.
 20. yes. Ink, warnings and the shift colour come from the palette. The dash's own constants are the car's printed colours (its red, the blue charge marks, the tempering colours of steel), which no token has.
 21. yes. The shine of the metal is baked by Blender with the measured metals; nothing here bends or splits light.
 
 **C. Design**
 22. **no, a logged departure.** The gear is small and white beside the speed, as on the car (TJX, 2026-12-16: "yoo nice dont drift from the real one needs 1:1 we do mph"), so it ranks under the speed. The rest of the order holds in every state: the rev ring with its rubies, the speed, the scales, the small dials, the frame.
-23. yes for gear, speed and shift lights, **no for the revs within 0.3k**. Packet 840932: all four right in 8 of 8. Packet 519307: gear 28 of 28, speed in all 25 that have one in the key, shift 9 of 9, limiter 7 of 7, 82 to 84% of the shift 8 of 8 as mid or rising; the revs 20 of 28. In 7 of the 8 misses the hand stands on the very figure it points at, as the car's does. Lead · Design (2026-12-22, 17:44): the figures stay at 0.45 and the term falls. The panel reads a third packet, with ten pictures where the hand stands on a figure.
+23. yes for gear, speed and shift lights, **no for the revs within 0.3k**. Packet 840932: all four right in 8 of 8. Packet 519307: gear 28 of 28, speed in all 25 that have one in the key, shift 9 of 9, limiter 7 of 7, 82 to 84% of the shift 8 of 8 as mid or rising; the revs 20 of 28. In 7 of the 8 misses the hand stands on the very figure it points at, as the car's does. Lead · Design (2026-12-22, 17:44): the figures stay at 0.45 and the term falls. The read of this head (packet 735144, 32 pictures, ten with the hand on a figure): gear 32 of 32, speed 29 of 29, every state right, the revs 30 of 32. The figures are those of the packet before, so the better count is not a gain of the dash.
 24. yes. Cockpit only, as the catalog lists. The dash covers x 1419 to 2422 and y 1527 to 2051 of the frame, inside the envelope of 1200 to 2640 and 1515 to 2075.
 25. yes. `RESEARCH.md` sections 1 to 3 and 11.1 name the car's cluster and its sources; section 11.w lists each departure with its reason.
 26. yes. The real display has one housing, so the dash has it: a frame with four holes. Nothing stands behind it, and the black shows between the parts of the movement. Each zone is in the table at the top of `mod.rs`.
@@ -173,15 +182,15 @@ Walked on head `20687e48`, whose pictures come from the `preview-export` built f
 34. yes. Every render went through `gpu-lock`; none ran on a cloud lane.
 35. yes. Below, with TJX's words.
 36. yes. `mockups/BugattiTourbillon/index.html`, written by `preview-export` from this head.
-37. **OPEN:** the live bench waits for the whole card. The sequence has no stall and no spike; its digits hold still on the limiter.
+37. **OPEN:** the live bench runs on the head with the new hardware. The sequence has no stall and no spike; its digits hold still on the limiter.
 38. yes.
 39. yes. Below.
-40. **OPEN:** the two hardware seats look first, then the whole panel once.
+40. **OPEN:** no panel on `388a01f1` (Project Lead, 2026-12-22, 19:55). It runs once on the head with the new hardware.
 
 **E. Visual quality bar and reuse**
 41. yes. KPR1 to KPR9 under Review findings.
 42. yes. AHP1 to AHP12 under Review findings; AHP6 and AHP7 do not apply.
-43. yes, but for OOP5, which TJX lifted for this dash; OOP4 and OOP6 do not apply. OOP1 to OOP11 under Review findings.
+43. yes, but for OOP5 (line 63); OOP4 and OOP6 do not apply. OOP1 to OOP11 under Review findings.
 44. yes, but for DGM1, DGM2 and the revs in DGM3, all three logged. DGM1 to DGM15 under Review findings.
 45. yes. Asset check, `D:\FH6\orchestrators\tools\asset-checks\bugatti_tourbillon.md`: Check 6 (2026-12-22 14:36 UTC) passes `arm_left`, `arm_right`, `wheel_centre`, `wheel_hub`, `wheel_right` with their blurred pictures, `hub_cap`, `hand_rpm`, `hand_speed`, `hand_power`, `hand_torque` and `hand_sub`; Check 7 (16:42 UTC) passes `plate_cockpit`, `bridge`, `bridge_right` and the ComfyUI brushing.
 
@@ -198,13 +207,13 @@ Golden rule: yes. The real dial's own red line and steel ring carry the revs. No
 54. RL9 yes. The shift look stands on frame 27 of `sequence/`, the first past the shift point; the flash on frame 28, the first on the limiter, and it starts lit. Neither fades in.
 55. RL10 yes. `steps_and_the_shift_hold_for_the_tokens_hysteresis`, `the_hysteresis_is_pinned_to_the_tokens_120_rpm`; in the sequence the look is gone on frame 43, the frame the revs fall under the limit.
 56. RL11 yes. `glance` over the ring and its opening: 4.5:1 on frame 26, the last before the shift, and 7.5:1 on frame 27 (bright level 0.252 and 0.453). Light of the whole crop: 50.6k before the shift, 52.7k at the shift, 50.3k on the limiter lit, 50.1k dark. The flashing piece reads 5.0 to 6.2:1 against its ground and 4.6:1 against itself dark.
-57. RL12 yes. At the shift the thin line closes to a full white ring, 8 px wide and 196 px across, 2.0:1 above the frame before it at the glance size (Lead · Design, 2026-12-22, 18:39). Packet 519307: shift 9 of 9, limiter 7 of 7, build-up 8 of 8; the shift was still the narrower line then, so the panel reads the new ring again, four pictures just before it beside the shift.
+57. RL12 yes. At the shift the thin line closes to a full white ring, 8 px wide and 196 px across, 2.0:1 above the frame before it at the glance size (Lead · Design, 2026-12-22, 18:39). The read of this head (packet 735144, 32 pictures): shift 8 of 8, limiter 8 of 8, the four frames just before the shift all rising. The reader went by the stones and named the white ring only on the dimmed faces, though it is as white in all eight pictures; Lead · Design leaves it as it is (19:04).
 58. RL13 yes. The piece runs at 10 Hz (3 frames on, 3 off) and is lit on its first frame: 28 px of the line, 8 px wide, white over dark steel, never red. Changed box: 41 px in the review run, 33 in the held limiter, 37 and 39 in the bounces of 3 and 5%. Over 42 px only where a hand sweeps once and nothing comes back, passed by Lead · Design: the bounce of 8% with 52 and top gear's whole phase with 57 (39 in its last 21 frames). The worst 10-degree field of all fifteen audits holds 3,429 of the 21,526 px² allowed. In red: nothing in the review run and the held limiter; in the bounces of 3, 5 and 8% the hand moves over the end of the red ring and 369, 629 and 1,022 px of it flicker, under 5% of what is allowed. The rubies, the ring and the gear stay steady.
 59. RL14 yes. `rl14_reduced_flash_breathes_at_2_hz_and_never_goes_dark`; the bounces of 3 and 5% in this style show 30 and 39 px.
 60. RL15 **no, a dated exception.** The red line starts at the live shift rpm and passes the live limiter, but it runs on to the last figure, as on photo 02. The flashing piece ends at the live limiter. `the_red_zone_follows_the_live_limiter_at_every_car`. Lead · Design, 2026-12-22 16:38: "the red line past the limiter: yes, it stands".
-61. RL16 yes. The same test at 11 limiters from 4,500 to 39,500: figures at least 18 px apart; `5_other_cars.png` shows a car of 5,500 and one of 15,000.
+61. RL16 yes. The same test at 11 limiters from 4,500 to 39,500: figures at least 18 px apart; `5_other_cars.png` shows a car of 5,500 and one of 15,000. An electric car (Rimac Nevera, 3625) was drawn too: in the review stills it changes only the logo, because the stills' telemetry stays the petrol review car's. What an electric car brings is covered elsewhere: high motor speed by the 15,000 set, one gear by the top-gear set, revs standing at zero by gate G5 (each packet value once at zero; there is no picture of that). The dash asks nowhere whether a car is electric.
 62. RL17 yes. `rl17_the_top_gear_shows_the_limiter_and_nothing_before_it`.
-63. RL18 **no, lifted by TJX for this dash.** The chat had asked on 2026-12-16: "Should this dash ignore the 0.20 cap and copy the real car's bright aluminium and white numerals?", and TJX said yes (the log above). In its place: base at or under 0.30, prints and highlights at or under 0.75, and the Face light's Dim and Dark (`4_face_light.png`; median of the lit pixels and 95th percentile: Real 0.082 and 0.650, Dim 0.052 and 0.380, Dark 0.033 and 0.226). The printed red line also brightens from the first stage on, not only from the third.
+63. RL18 **no, the cap is not kept on this dash.** The chat had asked on 2026-12-16: "Should this dash ignore the 0.20 cap and copy the real car's bright aluminium and white numerals?" TJX pasted the question back between "if you pause everything until this is finished" and "then you will render and do it" and never named the cap; this chat, Lead · Design and the Project Lead read that as a yes (the log above). In its place: base at or under 0.30, prints and highlights at or under 0.75, and the Face light's Dim and Dark (`4_face_light.png`; median of the lit pixels and 95th percentile: Real 0.082 and 0.650, Dim 0.052 and 0.380, Dark 0.033 and 0.226). The printed red line also brightens from the first stage on, not only from the third.
 64. RL19 yes. `8_colour_vision.png`: without any colour the shift is a closed white ring; the limiter is the same dial without it, with a white piece that goes on and off; the build-up is how far the ring has turned and how many stones are lit.
 65. RL20 **no, a logged departure.** The gear stays white and steady at the shift and on the limiter, as on the car (Lead · Design, 2026-12-22: "The figure stays white at the shift and on the limiter, as on the car").
 66. RL21 yes. `RESEARCH.md` section 11.w with TJX's words; `docs/design/families/classic-analog.md` changed in the same branch.
@@ -216,20 +225,20 @@ The lines of `fh6-visual-review`, on the same render. Evidence as above.
 
 **A. Process**
 - V1 yes. The frozen expectations stand at the top of this file, written before the first render was opened; each later change is logged under them with who decided it.
-- V2 **no, and it cannot be done afterwards.** No cold description of mine exists from the direction check: TJX answered the first render in the chat within minutes, and TJX's words became the direction. The cold readers' descriptions stand in for it (packets 2918 to 2922, 840932 and 519307).
-- V3 yes. One fresh reader got the masked packet of the code render once (`blind_read_840932.md`); each remark has its answer there.
+- V2 **no, and it cannot be done afterwards.** No cold description of mine exists from the direction check: TJX answered the first render in the chat within minutes, and TJX's words became the direction. The cold readers' descriptions stand in for it (packets 2918 to 2922, 840932, 519307 and 735144).
+- V3 yes. One fresh reader for each packet, once: `review\code24\blind_read_840932.md`, `review\code27\blind_read_519307.md` and, for this head, `review\panel\blind_735144_answer.md` with its score beside it. Each remark has its answer there.
 
 **B. Glance and legibility**
 - V4 **no, as on the car.** The reader noticed the centre dial with its long hand first, the speed second, the frame third; the ring with its rubies is the shift light and a part of that dial. The small gear is the car's (line 22).
-- V5 yes for gear, speed, rev zone and shift lights in both packets, **no for the revs within 0.3k** in packet 519307 (20 of 28; closing line 23).
+- V5 yes for gear, speed, rev zone and shift lights in all three packets, **no for the revs within 0.3k** (20 of 28 in packet 519307, 30 of 32 in packet 735144; closing line 23).
 - V6 **no for the gear and for small print, a logged departure.** `glance`, worst of five states: gear 4.4:1 (asked 7), speed 6.3 (asked 4.5), speed scale 3.6, CHARGE 2.5, torque figures 1.5 to 2.0, TOURS MINUTE 1.6. The gear is as small as on the car; the rest are prints for a longer look.
 - V7 yes. `10_glance_and_squint.png` and `seven_points.png`: at rest a grey ring, in the build-up a ring that takes colour, at the shift a white ring, on the limiter a red one with a white piece that comes and goes.
-- V8 **no for the gear's size, a logged departure.** The speed's figures are 32 px high and the gear's 21 px, as on the car; the skill asks 40 px for the gear. The white ring that closes at the shift is 196 px across. Every stroke that carries information is over 1 px.
+- V8 **no for the gear's size, a logged departure.** The gear is 19 px high and the speed 31, as on the car; the skill asks 40 px for the gear. The white ring that closes at the shift is 196 px across. Every stroke that carries information is over 1 px.
 - V9 yes. No digit is marked on the flash maps of the limiter hold; the speed holds by the kit's rule.
 
 **C. Hierarchy and colour**
-- V10 **no, as on the car.** The labels go first, and the ring at the shift and on the limiter, the speed and the hands stay to the last. But the frame does not fade before them: it is the car's bright aluminium, which TJX asked for (line 63), and the small gear goes before the speed (line 22).
-- V11 **no, lifted by TJX for this dash** (line 63): the static 95th percentile is 0.67, almost all of it the frame; the live parts reach 0.84, and the static parts are dimmer than the live ones: yes.
+- V10 **no, as on the car.** The labels go first, and the ring at the shift and on the limiter, the speed and the hands stay to the last. But the frame does not fade before them: it is the car's bright aluminium (line 63), and the small gear goes before the speed (line 22).
+- V11 **no, the cap is not kept on this dash** (line 63): the static 95th percentile is 0.67, almost all of it the frame; the live parts reach 0.84, and the static parts are dimmer than the live ones: yes.
 - V12 yes. Red is the red line, the limiter, the tyres' hot end and the last quarter of the fuel, as printed on the car. Every state reads by shape, length or place in all four views (`8_colour_vision.png`).
 
 **D. The real display and the board**
@@ -275,6 +284,8 @@ Runtime pictures: `assets/clusters/bugatti_tourbillon/`, one row each in its `AS
 | `hero_bugatti_hub_cap\`, `hero_bugatti_hand_rpm\`, `hero_bugatti_hand_speed\`, `hero_bugatti_hand_power\`, `hero_bugatti_hand_torque\`, `hero_bugatti_hand_sub\` | the collar and the hands | Check 6 |
 | `comfyui\bugatti_tourbillon_brushing.png` | the brushing of the right dial's cross, 4096 px, seed 25122 | Check 7, for this cross only |
 
+`asset-forge gate --level recreation` on the 45 runtime pictures lets 13 through and marks 32. What it marks was looked at by Asset check and passed: the hands' white filling, which the tool takes for metal (median 0.31 to 0.69, brightest 0.82; at least two thirds of it is one even white, as on the car), the right long arm and the right dial's wheels, thin steel at 0.31 to 0.39, no brighter in place than on photo 02, and small flat areas of 3 to 8% on the tabs, the arms and the cross.
+
 The masters `bugatti_tourbillon_obsidian`, `_glacier_ice` and `_sub_grain` carry the damage of the old seam step. Nothing uses them; the first two are remade for the later skins.
 
 ## Review findings
@@ -301,7 +312,7 @@ One pass each on the final render; answers are yes, no or NOT ASSESSED with the 
 - AHP8 yes. The car has no shift light. The build-up starts at 80 % of the shift point and the limiter shows only on the limiter.
 - AHP9 yes. No race field on this dash; hands whose value is missing rest on their stop.
 - AHP10 yes. The before and after pair above.
-- AHP11 yes. Nothing outside the envelope; power reads to 1001 on a hand, no four-figure number is printed live; `every_brand_logo_lands_whole_and_legible` runs over every logo of the library.
+- AHP11 yes. Nothing outside the envelope; power reads to 1001 on a hand, no four-figure number is printed live; `every_brand_logo_is_as_large_as_the_board_allows` measures all 91 logos as the shared zone really draws them: a badge fills the board's 46 x 30 px; a wordmark is at most as wide as Porsche's (96 px) and 10.3 px high, with 4 px of air under the speed and 4.6 px before the lens's rim (the board's rule allowed 13 px of height, but no board showed one that tall, and it would leave 2 px under the speed). Until `388a01f1` the shared zone's padding was not counted and most marks were about a fifth smaller than on the board (Ferrari 37 x 8 px instead of 46 x 10); Porsche's is unchanged, byte for byte in 54 pictures. Sheet: `renders\P6_marks_five_cars.png`.
 - AHP12 yes. `1_centre_vs_photo.png`, `2_pods_vs_photo.png` and `3_window_vs_photo.png` at 3x: hubs centred, one shadow direction, no light over a seam.
 
 **Light on the OLED (OOP)**
@@ -309,11 +320,11 @@ One pass each on the final render; answers are yes, no or NOT ASSESSED with the 
 - OOP2 yes. 0 px outside, corners off.
 - OOP3 yes. Highlights are kneed to 0.75 in the recipe; brightest plate pixel 0.71.
 - OOP4 NOT ASSESSED: no glass.
-- OOP5 **no, lifted by TJX for this dash** (closing line 63).
+- OOP5 **no, the cap is not kept on this dash** (closing line 63).
 - OOP6 NOT ASSESSED: cockpit only.
 - OOP7 yes. No dark or pale ring at the plate's or a sprite's edge at 3x (sheets 1 to 3).
 - OOP8 yes. The only glow is the red line's halo and the stones' own light, both live.
-- OOP9 **OPEN**: it comes with lines 5 and 6.
+- OOP9 **OPEN**: it comes with line 6.
 - OOP10 yes. A full tank's hand and print fall to 0.2 from 0.995 on (`FUEL_FULL`), so a tank that never drains does not stand bright.
 - OOP11 yes. Nothing translucent is drawn over black; the dash has no optional housing (the frame is the car's own).
 
@@ -330,9 +341,9 @@ One pass each on the final render; answers are yes, no or NOT ASSESSED with the 
 - DGM10 yes. The car's constants are measured on its photos; the tempering colours come from published steel temper charts (`RESEARCH.md`).
 - DGM11 yes. Eleven limiters from 4,500 to 39,500 in the tests, hostile telemetry in `dash_gates`; §9 line 6 says how it differs from its siblings.
 - DGM12 yes. The pictures are loaded once in `Art::load`; the dash has one view and no buffer that grows.
-- DGM13 yes. The four goldens of 2026-11-30 still showed the placeholder. The new ones were drawn from this head on lavapipe in WSL (Mesa 26.0.8, llvmpipe 256 bits); a second run passed without a rewrite and gave the same four SHA256.
+- DGM13 yes. The four goldens of 2026-11-30 still showed the placeholder. The new ones were drawn from this head on lavapipe in WSL (Mesa 26.0.8, llvmpipe 256 bits); a second run passed without a rewrite and gave the same four SHA256. GitHub's golden run 51141037993 builds the head `388a01f1` itself and is green: 392 pictures, four change with this branch, all four in git as they are drawn.
 - DGM14 yes. A new gear stands in its place at once, so nothing can replay; the revs' lights are dark on the frame the shift look lets go; the window holds two characters.
-- DGM15 yes for the progress pictures (36 posts today); the fluid charts are NOT ASSESSED: no fluid.
+- DGM15 yes for the progress pictures (40 posts today); the fluid charts are NOT ASSESSED: no fluid.
 
 **Film bar (FG)**
 FG1 yes, `plate24\FG1_film_photo_plate24.png`. FG2 yes. FG3 yes; black on purpose are the openings, the gaps of the movement and the window. FG4 yes on the shoulders (3.0 and 2.4 times, the photo 3.9 and 2.6), 6.8 and 5.3 on the lower corners (the photo 8.7 and 3.3). FG5 yes: the hands, the two side wheels and the fixed metal cast live shadows, and under the side wheels the arm is almost black, as on photo 02 (beside the teeth 68 of 255; Lead · Design and orch-hypercar, 2026-12-22, 18:39). FG6 yes. FG7 yes: the main dial's lip runs 6.4, 7.9 and 5.8 times on the three lights (the photo 8.0); the rev bezel is kept even on purpose, because the live white line lies on it. FG8 yes. FG9 yes: the lamps were solved from photo 02's own light. FG10 yes. FG11 yes. FG12 yes: the readers of both packets found their way round it at once; the revs' misses stand in closing line 23.
@@ -355,7 +366,7 @@ FG1 yes, `plate24\FG1_film_photo_plate24.png`. FG2 yes. FG3 yes; black on purpos
 `20687e48`, on idle, cruise, held shift, held limiter, drift and the cockpit composite.
 - First look (2 seconds): the centre dial with its long speed hand, then the speed in figures, then the frame. At the shift the white ring comes first, in the cockpit composite too. That is the order a driver needs: speed, and when to shift.
 - Moderate, ruled: a hand covers the figure it points at (the speed hand the 120 at cruise, the rev hand the 7 in the drift), as on the car. The speed stands in figures in the window; the revs do not (closing line 23).
-- Moderate, logged: the gear is 21 px high, as on the car.
+- Moderate, logged: the gear is 19 px high, as on the car.
 - Minor: with cold tyres the two tyre hands lie on the 50 they point at. The dial is for a longer look, and 90 and 130 stay free. Next round.
 - Minor: the logo is softer than the engraving round it. Kit wish.
 - Consistent: one light on every metal; red only for the rev limit, hot tyres and low fuel; one figure face on all dials; the small labels in the car's own words.
@@ -368,7 +379,7 @@ FG1 yes, `plate24\FG1_film_photo_plate24.png`. FG2 yes. FG3 yes; black on purpos
 - Below 4.5, minor: TOURS MINUTE X1000 at 4.0 to 4.1. A name plate that nobody reads while driving; as on the car.
 - Colour alone (1.4.1): no. Shift = the whole ring closes in white; limiter = the same ring full and a piece of the line that goes on and off; low fuel and hot tyres = the hand stands in the red part of the scale.
 - Three flashes (2.3.1): the only thing that flashes is one piece of the rev line, within 42 px; no red flash. "Reduced flash" turns it into a slow breath at 2 Hz, "Steady" stops it.
-- Smallest type: 8.2 px on names only; every value a driver reads while driving is 21 px or higher, or the angle of a hand.
+- Smallest type: 8.2 px on names only; every value a driver reads while driving is 19 px or higher, or the angle of a hand.
 
 **Rust review** (by reading, on 53a8b9f1 and the changes since): no reachable panic, no allocation in the draw path, no `unsafe`; nothing left open.
 
