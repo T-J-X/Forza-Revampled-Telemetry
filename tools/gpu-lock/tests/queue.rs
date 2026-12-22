@@ -149,6 +149,13 @@ impl Folder {
             .find_map(|line| line.strip_prefix("thread: ").map(str::to_owned))
     }
 
+    /// The process id of the job that holds a slot, once its supervisor has written it down.
+    fn job_pid(&self, slot: &str) -> Option<String> {
+        let text = fs::read_to_string(self.0.join(slot)).ok()?;
+        text.lines()
+            .find_map(|line| line.strip_prefix("job_pid: ").map(str::to_owned))
+    }
+
     fn waiting(&self, lane: &str, thread: &str) -> bool {
         let Ok(entries) = fs::read_dir(self.0.join("gpu-queue").join(lane)) else {
             return false;
@@ -293,16 +300,15 @@ fn a_holder_whose_process_tree_dies_frees_the_lock_at_once() {
     let folder = Folder::new("crash");
     // The job lasts longer than every limit below, so only its death can free the lock in time.
     let mut a = folder.run("A", "local", 300_000, &[]);
-    wait_until("A to hold the lock", LONG, || {
-        folder.holder("gpu.lock").as_deref() == Some("A")
-    });
+    wait_until("A's job to run", LONG, || folder.job_pid("gpu.lock").is_some());
     let mut b = folder.run("B", "local", 200, &[]);
     wait_until("B to wait", LONG, || folder.waiting("local", "B"));
-    let _ = Command::new("taskkill")
-        .args(["/T", "/F", "/PID", &a.id().to_string()])
-        .output();
+    // The supervisor first. `taskkill /T` ends the job first, and at full load its supervisor then
+    // often sees that and lets go by itself, so nothing is left to take over (6 of 56 on 2026-12-22).
+    let job = folder.job_pid("gpu.lock").unwrap();
     let _ = a.kill();
     let _ = a.wait();
+    let _ = Command::new("taskkill").args(["/T", "/F", "/PID", &job]).output();
     let start = Instant::now();
     wait_until("B to take over", LONG, || folder.event("took", "B").is_some());
     // 3 s was too short at full load: it took 4.67 s on 2026-12-22.
@@ -315,9 +321,7 @@ fn a_holder_whose_process_tree_dies_frees_the_lock_at_once() {
 fn a_job_whose_supervisor_was_killed_keeps_the_lock_until_it_ends() {
     let folder = Folder::new("orphan");
     let mut a = folder.run("A", "local", 3000, &[]);
-    wait_until("A to hold the lock", LONG, || {
-        fs::read_to_string(folder.0.join("gpu.lock")).is_ok_and(|text| text.contains("job_pid:"))
-    });
+    wait_until("A's job to run", LONG, || folder.job_pid("gpu.lock").is_some());
     let mut b = folder.run("B", "local", 200, &[]);
     wait_until("B to wait", LONG, || folder.waiting("local", "B"));
     // Only the supervisor dies; its job goes on using the GPU.
