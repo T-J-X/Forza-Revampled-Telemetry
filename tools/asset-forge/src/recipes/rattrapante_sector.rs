@@ -1187,16 +1187,17 @@ mod tests {
     fn the_studio_turns_with_the_key_and_aims_at_one_point() {
         for v in [COCKPIT, HOOD] {
             for mut pic in all(&v) {
-                let keys = pic.keys;
-                let origin = pic.origin;
+                let (keys, lamps, origin) = (pic.keys, pic.lamps, pic.origin);
                 let sc = pic.scene(&v);
                 let rigs = sc.rigs();
                 assert_eq!(rigs.len(), keys.len());
                 for (r, key) in rigs.iter().zip(keys) {
                     assert!((r.lights[0].az - key).abs() < 1e-3);
-                    // The strips keep their places round the key.
-                    let strip = r.lights.iter().find(|l| l.name == "ring1").expect("a strip");
-                    assert!((strip.az - key - 118.0).abs() < 1e-3);
+                    // Every lamp keeps its place round the key.
+                    assert_eq!(r.lights.len(), lamps.len());
+                    for (light, lamp) in r.lights.iter().zip(lamps) {
+                        assert!((light.az - key - lamp.1).abs() < 1e-3, "{}", light.name);
+                    }
                     assert!((r.target[0] + origin[0]).abs() < 1e-3);
                     assert!((r.target[1] + origin[1] + 40.0).abs() < 1e-3);
                 }
@@ -1244,10 +1245,11 @@ mod tests {
     #[test]
     fn rose_gold_pales_as_it_brightens_as_on_the_photo() {
         let grade = Grade {
-            gain: 1.0,
-            pale: ROSE_PALE,
             stops: STOPS,
-            ..HANDS
+            gain: 1.0,
+            shoulder: Shoulder::Even { knee: 1.0, cap: 2.0 },
+            pale: ROSE_PALE,
+            ..HARDWARE
         };
         // The colour the studio gives it (0.52 and 0.27 of its red), at the brightness `level`.
         let seen = |level: f32| {
