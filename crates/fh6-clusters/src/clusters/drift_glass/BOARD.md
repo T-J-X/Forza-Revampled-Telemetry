@@ -1,4 +1,4 @@
-# Drift Glass: the Penpot board (v8.3, "the car lights its own road", four layouts)
+# Drift Glass: the Penpot board (v8.5, "the car lights its own road", four layouts)
 
 The board is the Penpot page `07 · DriftGlass` (page `0642f537-df59-8061-8008-fdd49305139b`) in the master file (`e7ca6b81-c0d3-8029-8008-fd87488aab8f`). It turns [`RESEARCH.md`](RESEARCH.md) §16 and §17 into geometry. The board comes before any code (CLUSTER_PROMPT step 2), and every later change starts here ([the shared rules](../AGENTS.md), section 3).
 
@@ -9,14 +9,104 @@ History on the page, all kept and renamed:
 - v5 (the first frameless car, one state, board `b477b883-3ad1-8041-8009-11c852bdd978` at y 13200): superseded by v6, which adds the rev-limiter law.
 - v6 (six cockpit states at y 15600, IDs below): passed R0 at Orchestrator · Motorsport except two lines, the rank order (the gear roundel read smaller than the speed) and the views (only the cockpit drawn). v7 fixes both and keeps v6 as it was.
 - v7 (gear the largest numeral after the angle; hood and chase drawn): passed R0 at Orchestrator · Motorsport on 2026-12-15. Its flat lines on black gave way to v8's lit scene; its reading order stays.
+- v8.3 (the lit scene in four layouts): passed R0 at Lead · Design (10:13 UTC) and at Orchestrator · Motorsport (10:40 UTC) on 2026-12-22, with points for one more pass. v8.4 (the rev ring in one violet, y 36300 and 38800): passed at Lead · Design at 11:19 UTC. Both keep their pass.
+- v8.5 (this one) draws those points in one round. Its drafts at y 40600 to 48600 were never sent.
 
 All coordinates are 4K px on a 3840×2160 board. Cockpit: anchor (1920, 1835), envelope 1440×560. Hood: anchor (1920, 1760), envelope 1760×400, scrim 0. Chase: the cockpit's layout at 0.8 round (3080, 1800), beside the player's car. Compact: 1200×540, corner radius 80, for narrow binnacles (`COMPACT-BOX.md`).
 
-## Boards (v8.3)
+## Boards (v8.5)
 
 The scenes on the boards are composites made with the same layers, order and blends as the kit will draw. Their art is a stand-in: the car is the recipe's own geometry shaded without Blender, and the road, smoke and kerb paint are procedural. The real plates replace them (`tools/asset-forge/src/recipes/drift_glass.rs`).
 
-IDs start with `22c762b5-3bf7-800c-8009-`.
+IDs start with `ec9538fe-75f4-80ed-8009-`. The angle and the gap that each frame shows stand beside its name.
+
+| State | Cockpit, y 51000 | Chase, y 53400 | Hood, y 55800 | Compact, y 58200 | GT-R at 0.438, y 59000 |
+|---|---|---|---|---|---|
+| 01 idle | `2319d49128f3` | `23203ec14731` | `231c45c88c90` | `231d3d14fe8e` |  |
+| 02 cruise, 2° | `2319156c5265` | `231f5c91f17d` | `231b8cb872c0` | `231cc489078f` |  |
+| 03a build-up, 5 of 7, 24°, 0.9 m | `2319284fcbe0` | `231f6d48eaf5` | `231b9c418499` | `231cd293fa47` | `231d8fc94391` |
+| 03a build-up, 6 of 7 | `2319e7e4d004` |  |  |  |  |
+| 03a build-up, 7 of 7 | `2319fc6b1672` |  |  |  |  |
+| 03b shift, steady, 31°, 0.7 m | `23193eba17be` | `231f81ba6768` | `231bad47822d` | `231ce26aa0e6` | `231da0b9a773` |
+| 03c limiter, lit frame, 35°, 0.6 m | `231de69cf462` | `23235bd1de8d` | `231bbe393ad0` | `231cf248dead` | `231db15f48bb` |
+| 03d limiter, dark frame | `231df949e7e7` | `231faa578907` | `231bcef2d097` | `231d0228558b` | `231dc26e06d0` |
+| 04 drift and brake, 38°, 0.4 m | `2318456937b0` | `231f34aa6c33` | `231b67fe19fa` | `231c7ee6df86` | `231d4bdc2f53` |
+| 04 with the kerb in sharp blocks | `231a1163bdae` |  |  |  |  |
+| 38° with the kerb 1.5 m away | `232050b961a9` | `231fbd5c662a` | `232061f96e49` | `232076a8cd1f` | `231d7e4a7ef2` |
+| the touch, 38°, 0.0 m | `231f1299ae13` | `231f4859b4db` | `231ea1525099` | `231ed40eb35f` | `231f0172892e` |
+| inside kerb, 38°, 0.6 m | `23186bbc18d3` | `231fcf8d1c4d` |  |  |  |
+| change of side, 6° after 34° | `23198c5b1bf4` | `231fe3365769` |  |  |  |
+| 05 over-rotation, 84° | `231e918deb50` | `231ff5a2aa9d` | `231eb2a8f23a` | `231ee4c03526` |  |
+| spin, 118° | `231f246aff3f` | `232007cfc387` | `231ec3fd9a88` | `231ef3306f0f` |  |
+| 06 right-hand slide, 31°, 0.6 m | `2319b362a408` | `232018caf601` | `231c215fd848` |  |  |
+| left kerb at 104 mph, 31°, 0.9 m |  |  |  | `231ca120b389` | `231d6dc510ae` |
+| 07 slide scored | `2319c3bae357` | `23202c65c30a` | `231c3428221d` | `23208b3cfc05` |  |
+
+Hood over a light bonnet `#B9BDC2`: 02 `231c5544dbdc`, 04 `231c6915f603`. Compact in the Subaru Legacy at 0.674: 04 `231dd383aa31`, y 59000.
+
+Exports: `mockups/DriftGlass/board/v8_86_<view>_<state>.png`, with copies and one sheet a view in `D:\FH6\dashes\drift_glass\boards\v8\v8.5\`.
+
+### Parts (v8.5)
+
+Car px are the scene's own unit, 80 to the metre; box px are local 4K px round the anchor. The scene's origin is the roof's centre, car px (0, 26) from the car's middle: the car, the arc and the gap all turn about it.
+
+| # | Part | Cockpit | Hood | Chase (× 0.8) | Compact |
+|---|---|---|---|---|---|
+| | box px per car px; box y of the origin | 1.2; 8 | 0.72; 0 | 1.2; 8 | 1.25; 49.5 |
+| D1 | The road, lit by the car: half axes of the pool in car px | 330 × 236 | 1200 × 400, ends inside the shade | 640 × 330, ends inside the shade | 330 × 214 |
+| D2 | The car from above, 384 × 192 car px, turned by β, on a tight dark ring where it meets the road; both headlamp beams; smoke at the rear tyres, no tyre marks | same | same | same | same |
+| D3 | Underglow, the rev light: seven steps from the nose to the exhaust, all in the shift's violet | same | same | same | same |
+| D4 | Gear on the roof, upright, Saira Condensed 800 | 230 | 138 | 230 | 276 |
+| D5 | Angle arc from the line of travel to the nose: radius in car px, stroke | 240, 6 | 245, 5 | 240, 6 | 216, 6 |
+| D6 | Angle figure, right edge x, size, unsigned; PEAK or SPIN under it: size at baseline | 690, 270; 46 at 140 | 640, 230; 42 at 114 | 630, 250; 52 at 128 | 545, 168; 60 at 146 |
+| D7 | Speed, left edge x, size; unit (Titillium Web 900, as every unit) | −690, 110; 40 at 94 | −640, 92; 44 at 65 | −630, 130, 24 above the middle; 56 at 67 | −545, 130; none |
+| D8 | The learned kerb (MODEL), 44 car px wide (0.55 m). At speed one long streak in the mean of its two paints; blocks of 52 car px only at walking pace | same | same | same | same |
+| | It fades out over 26 car px, up to 5 car px before the figures: box x on the right and on the left | 364, −424 | 362, −374 | 337, −350 | 342, −300 |
+| D9 | Gap: a dot on the outermost corner of the tyre nearest to the kerb, a line to the paint, the figure in metres (size at baseline; unit) | 80 at 200, on the left 170; 40 | 66 at the line's own height; 40 | 84 at 172, on the left 206; 50 | 84 at 224; 60 |
+| D10 | Score for 4 s after a slide, in the angle's place; its label; LAST and BEST outside a slide | 176; 46 at 140; 40 at 142 and 190 | 150; 42 at 118 | 170; 52 at 112 | 100; 60 at 140 and 202, two lines |
+| D11 | The current car's logo at a luminance of 0.20: left edge x, baseline, wordmark height | −690, 227, 20 | −640, −62, 20 | −630, 102, 21 | −545, 124, 17.6 |
+
+Unit and logo never change, so both are an opaque grey of 0.20 (`#7B7B7B`): white at a lower opacity gets brighter where the lit road lies under it.
+
+In a spin the word SPIN (Saira Condensed 800) stands in the angle's place: 176, 150, 210 (24 above the middle, level with the speed) and 100.
+
+The gap's colours: ink, a thin line and the metres up to 2.0 m while the car slides; amber (`#FFB020`) within 1.0 m; orange (`#FF7A1A`) within 0.5 m; red (`#FF2D3A`) at the touch and nowhere else. The light lies on the dark road beside the paint, never on it. Letters in red are `#FF4A55`, so that they keep 4.5:1 over the lit road.
+
+The angle's colour is the car brand's, lifted by the kit to 7:1 (`palette.primary_text`), unless its hue lies within 25° of the kerb's red, orange or amber or of the shift's violet, or it has no hue; then it is the default cyan `#2EE6FF`. Of the 37 brands 16 keep their own colour ([RESEARCH.md](RESEARCH.md) §17.6). The boards show the cyan, with Porsche's wordmark.
+
+Light, in scene-linear gain: pool 0.10 (hood 0.085); beams 0.30; brake pool 0.55 × 1.6 at full brake; build-up 1.75 × `#978DFC` (compact 2.1); shift 3.81 × (0.75 × `shift` + 0.25 white); limiter ring 0.85 × white (compact 0.9), half of the shift's light; cabin 0.50 at the shift (0.24 compact) and 0.16 grey on the limiter; the kerb's own light 0.085; the gap's light at the paint 0.75, at the touch 1.5 times that, with a core line of 0.9; pops 1.7 in the core and 0.42 in the glow, inside a radius of 17 car px in the cockpit, 26 on the hood, 21.8 in the chase view and 17.6 in the compact layout. The road's texture multiplies all of it. A soft black shade under the gear: 0.62, compact 0.94.
+
+The smoke lies over the ring's last step, so that step is added once more over the smoke, at 0.55 of its light, in build-up step 7 and at the shift; not on the limiter, where the pops need the dark.
+
+Clear views (hood, chase) stand on one soft shade and no pane, 0.92 black as Penpot blends it (the kit blends in linear light and needs 0.99 for the same look), and all light on the road ends inside it. Super-ellipses in box px, as half width, half height, middle y, exponent and the width of the soft edge: hood 880 × 200 at −20, 2.5, 110; chase 850 × 338 at −35, 2.2, 230. Figures of 40 px and up carry a 5 px black keyline there.
+
+### Measured on the v8.5 exports (`visual-review glance`, 960×540, sigma 1.5)
+
+Lowest to highest over every board of the view; the zones are taken from the board's own text boxes.
+
+| Zone (needs) | Cockpit | Hood | Hood, light bonnet | Chase | Compact at 1.0 | GT-R 0.438 | Subaru 0.674 |
+|---|---|---|---|---|---|---|---|
+| Gear (7:1) | 12.3 to 15.1 | 7.9 to 11.6 | 10.9 to 11.6 | 10.6 to 13.4 | 13.7 to 16.5 | 8.7 to 11.6 | 12.8 |
+| Speed (4.5:1) | 14.7 to 15.2 | 10.3 to 10.8 | 9.2 to 9.6 | 10.1 to 10.9 | 16.1 to 16.4 | 9 to 10.2 | 13.3 |
+| Angle while sliding (4.5:1) | 6.2 to 13.7 | 5 to 12.3 | 9.8 | 4.5 to 9.9 | 5.2 to 12.6 | 8.5 to 9 | 10.9 |
+| Angle under 10° (4.5:1) | 5.2 to 13.7 | 6 | 5.1 | 5 to 10 | 4.8 to 4.9 |  |  |
+| Kerb gap (4.5:1) | 9 to 11.6 | 4.7 to 5.6 | 5.5 | 4.8 to 6.1 | 9.9 to 11.8 | 5.6 to 6.8 | 8.8 |
+| Its unit (2.5:1) | 5.4 to 12.9 | 3 to 6.9 | 2.9 | 2.9 to 6.2 | 5.3 to 14.8 | 4.8 to 6.1 | 5.8 |
+| PEAK, SCORE, LAST, BEST (2.5:1) | 3.5 to 6.3 | 5 |  | 3.7 | 5.9 to 6.7 |  |  |
+| MPH (2.5:1) | 3.3 | 3.3 to 3.5 | 2.7 to 2.8 | 2.6 to 2.9 |  |  |  |
+| Logo (no floor; readable at 1:1) | 2.2 | 1.9 to 2 | 1.8 | 1.6 to 2.1 | 2.3 to 4.7 | 1.6 to 1.7 | 1.9 |
+| Ring, build-up | 3 to 3.5 | 2.4 to 3.7 |  | 2.7 to 2.9 | 3.7 to 4.7 | 2.7 to 3.6 |  |
+| Ring, last step under the smoke | 3.2 |  |  |  |  |  |  |
+| Ring at the shift, flank (4.5:1) | 7.2 | 5.2 |  | 5.9 | 7.5 | 4.9 |  |
+| Ring on the limiter, flank | 4.4 | 3.1 |  | 3.4 | 4.7 | 3.2 |  |
+| Pops, lit (4.5:1) | 5.8 to 6.4 | 5.1 to 7.1 |  | 4.5 to 4.9 | 7 to 12 | 3 to 5.1 |  |
+| Pops, dark frame | 1.9 | 2.2 to 2.9 |  | 1.9 to 2.2 | 2.2 to 3.4 | 2 to 2.6 |  |
+
+Below its line in three places: the shift's ring at the nose has 4.3:1 on the hood and 3.6:1 in the GT-R, where the angle's arc and the nose tick lie over it (flank and tail pass); in the GT-R the right-hand pop has 3.0:1 beside the kerb's light, the left one 5.1:1. `check.py board` says yes for all five layouts, `vr static` for cockpit, hood and compact.
+
+## Boards (v8.3 and v8.4)
+
+Passed, and kept as they were. The sizes, the lights and the measurements of v8.3 stand in this file at `10fc2ef4`. IDs start with `22c762b5-3bf7-800c-8009-`.
 
 | State | Cockpit, y 27000 | Hood, y 29400 | Chase, y 33900 | Compact, y 31800 |
 |---|---|---|---|---|
@@ -30,46 +120,7 @@ IDs start with `22c762b5-3bf7-800c-8009-`.
 | 06 right-hand slide | `22862694b6b7` | `22879776941d` | `228bc5410e02` | `228c4bb7122f` |
 | 07 slide scored | `22855006d67e` | `2287b3db6eae` | `228be25d11b4` | `228c65bbaa8a` |
 
-Hood 04 over a light bonnet `#B9BDC2`: `2287b9c57948`. Compact over real binnacles at y 32600: GT-R R35 at 0.438, 04 `228bb3a63209`, 03b `228badccff99`, 06 `228c36c95df8`; Subaru Legacy at 0.674, 04 `228c3bf67dd7`.
-
-Exports: `mockups/DriftGlass/board/v8_<view>_<state>.png` and one sheet a view, with copies in `D:\FH6\dashes\drift_glass\boards\v8\`; `v8_ref_vs_board.png` sets the real displays beside the board.
-
-### Parts (v8.3)
-
-Car px are the scene's own unit, 80 to the metre; box px are local 4K px round the anchor. The scene's origin is the roof's centre, car px (0, 26) from the car's middle.
-
-| # | Part | Cockpit | Hood | Chase (× 0.8) | Compact |
-|---|---|---|---|---|---|
-| | box px per car px; box y of the origin | 1.2; 8 | 0.72; 0 | 1.2; 8 | 1.25; 49.5 |
-| D1 | The road, lit by the car: half axes of the pool in car px, and nothing outside it | 330 × 236 | 430 × 306 | 330 × 236 | 330 × 214 |
-| D2 | The car from above, 384 × 192 car px, turned by β; both headlamp beams; smoke at the rear tyres | same | same | same | same |
-| D3 | Underglow, the rev light: seven steps from the nose to the exhaust | same | same | same | same |
-| D4 | Gear on the roof, upright, Saira Condensed 800 | 230 | 101 | 230 | 276 |
-| D5 | Angle arc from the line of travel to the nose: radius in car px, stroke | 240, 6 | 245, 5 | 240, 6 | 216, 6 |
-| D6 | Angle figure, right edge x, size, unsigned; PEAK under it | 690, 270; 46 at y 140 | 640, 230 | 630, 250 | 545, 168 |
-| D7 | Speed, left edge x, size; unit | −690, 110; 27 | −640, 92; 33 | −630, 130; 40 | −545, 130; none |
-| D8 | The learned kerb (MODEL), 48 car px wide, stones 52 car px, near edge lit in the gap's colour | same | same | same | same |
-| D9 | Gap: line and dot from the nearest rear corner, figure in metres, size and baseline | 80 at 200 (170 on the left) | 66 at 150 | 84 at 206 | 84 at 224 |
-| D10 | Score for 4 s after a slide, in the angle's place; LAST and BEST at cruise | 176; 44 at 142 and 192 | 150 | 170 | 100 |
-| D11 | The current car's logo: left edge x, baseline, wordmark height | −690, 225, 19 | −640, 102, 19 | −630, 121, 20 | −545, 124, 16 |
-
-Light, in scene-linear gain: pool 0.10; beams 0.30; brake pool 0.55; build-up 2.46 × the stage colour; shift 3.81 × (0.75 × `shift` + 0.25 white); limiter ring 1.12 × white; cabin 0.50 at the shift (0.24 compact) and 0.16 grey on the limiter; kerb edge 0.75 with a core line 0.9; pops 1.7 in the core and 0.42 in the glow, inside a radius of 20 box px. The road's texture multiplies all of it. A soft black shade under the gear: 0.62, compact 0.94.
-
-Clear views (hood, chase) stand on two soft shades and no pane. Super-ellipses of exponent 2.2 in box px, as half width, half height and middle y: hood 330 × 208 at −20 (0.94) and 860 × 186 at 8 (0.84); chase 420 × 290 at −44 (0.94) and 830 × 222 at 42 (0.88). Figures of 40 px and up carry a 5 px black keyline there.
-
-### Measured on the v8.3 exports (`visual-review glance`, 960×540, sigma 1.5)
-
-| Zone (needs) | Cockpit | Hood | Hood, light bonnet | Chase | GT-R 0.438 | Subaru 0.674 |
-|---|---|---|---|---|---|---|
-| Gear (7:1) | 11.7 to 15.1 | 8.2 to 10.9 | 10.9 | 10.8 to 13.6 | 7.1 to 8.6 | 13.0 |
-| Speed (4.5:1) | 7.1 to 15.2 | 13.5 | 6.7 | 4.7 to 9.9 | 6.9 to 7.9 | 12.6 |
-| Angle (4.5:1) | 13.7, at rest 5.2 | 13.4 | 6.8 | 9.0 to 11.4, at rest 7.0 | 6.6 to 7.7 | 10.9 |
-| Kerb gap (4.5:1) | 8.1 to 11.6 | 9.0 to 11.5 | 5.7 | 5.2 to 7.2 | 6.5 to 6.8 | 8.4 |
-| Shift ring (4.5:1) | 5.7 to 7.3 | 4.8 to 6.4 | | 6.9 | 5.2 | |
-| Exhaust pops, lit (4.5:1) | 7.6 to 9.5 | | | | | |
-| PEAK, LAST, BEST (4.5:1) | 4.9 to 5.9 | | | | | |
-| Unit (2.5:1) | 2.6 | 4.9 | 2.7 | 2.7 | none | none |
-| Logo (no floor; readable at 1:1) | 3.1 | 3.8 | 2.7 | 3.1 | 1.6 | 2.3 |
+Hood 04 over a light bonnet: `2287b9c57948`. Compact over real binnacles at y 32600: GT-R R35 at 0.438, 04 `228bb3a63209`, 03b `228badccff99`, 06 `228c36c95df8`; Subaru Legacy at 0.674, 04 `228c3bf67dd7`. v8.4 is twelve boards named `· v8.4`: six cockpit states at y 36300 and the same six in the GT-R at y 38800.
 
 ## Boards (v7)
 
@@ -125,7 +176,7 @@ Exports are in `mockups/DriftGlass/board/` (`v6_<state>.png`, the 1:1 crops `v6_
 
 ## Palette for the boards (all versions)
 
-The palette comes from the car's brand at runtime; the boards use the default: `primary` `#2EE6FF` (live angle and its arc), `shift` `#978DFC` (the token; the edges and the roundel rim at the shift point), stages `#2BE37A` ×4 and `#FFB020` ×3, ink `#F4F7FB`, kerb red `#D7263D`, gap stages `#FFB020`, `#FF7A1A` and `#FF2D3A`. There is no red in the rev light: red is kept for a kerb that is touched.
+The palette comes from the car's brand at runtime; the boards use the default: `primary` `#2EE6FF` (live angle and its arc), `shift` `#978DFC` (the token, never the brand's: the whole rev light since v8.4), ink `#F4F7FB`, kerb red `#D7263D`, the gap's `#FFB020`, `#FF7A1A` and `#FF2D3A`. Up to v8.3 the build-up had stages in `#2BE37A` ×4 and `#FFB020` ×3. There is no red in the rev light: red is kept for a kerb that is touched, for the brake lamps and for a spin.
 
 Type: Saira Condensed 800 (gear, angle), Saira Condensed 700 (speed, tabular), Titillium Web 600 caps (labels).
 

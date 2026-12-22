@@ -440,14 +440,14 @@ TJX on the first build of §15: "okay so this kinda sucks, for the drift dash, i
 
 - The drifting top-down car with its drift lines was the one part of v3 TJX liked. It becomes the whole dash: frameless, no tiles, no window, no LED housing, no trace panel.
 - The angle is read at the car (an arc from the line of travel to the nose) and as one large figure with its peak, the way a DriftBox shows it.
-- The kerb is drawn as a kerb: a red and white strip on the ground beside the path, with the gap from the rear outer corner as a dimension line. Formula Drift judges the rear bumper against outer zones, so the rear corner is the measured point.
-- The gap figure steps like a parking sensor (Mercedes PARKTRONIC stages: over 1 m, 1 to 0.7 m, 0.7 to 0.4 m, under 0.4 m).
+- The kerb is drawn as a kerb: a red and white strip on the ground beside the path, with the gap from the tyre nearest to it as a dimension line: the outer rear tyre on an outside kerb, a front one on an inside kerb. Formula Drift takes the body only where something solid borders a zone and the tyres everywhere else (its rules for 2026, 3.1), and a kerb is flat: the tyre is the measured point. Until v8.4 this section said the rear bumper for every zone, which read zero 0.66 m too early at 38 degrees.
+- The gap figure stepped like a parking sensor up to v8.4 (Mercedes PARKTRONIC stages: over 1 m, 1 to 0.7 m, 0.7 to 0.4 m, under 0.4 m). v8.5 keeps red for the touch (§17.5).
 
 ### 16.2 What the telemetry can and cannot give
 
 - The packet has no distance to a kerb. It has four rumble-strip flags (one per wheel), tyre slip per wheel, and world position, yaw and velocity.
 - Live contact is exact: a wheel on a rumble strip lights that corner.
-- The gap is a MODEL: the dash records where wheels touched rumble strips (world position), keeps those points as a kerb map for the session, and measures from the rear outer corner to the nearest recorded kerb. A kerb never touched does not show. The offsets of the rumble flags and world position are unverified against the real game (root AGENTS.md rule 1), so this part is labelled MODEL until checked.
+- The gap is a MODEL: the dash records where wheels touched rumble strips (world position), keeps those points as a kerb map for the session, and measures from the tyre nearest to a recorded kerb. A kerb never touched does not show. The offsets of the rumble flags and world position are unverified against the real game (root AGENTS.md rule 1), so this part is labelled MODEL until checked.
 
 ### 16.3 The rev limiter in the form (TJX's golden rule, RL1 to RL22)
 
@@ -483,9 +483,9 @@ R0 passed v7 (Orchestrator · Motorsport), but v7 still drew flat lines on black
 
 ### 17.2 The rev light
 
-- The idea belongs to the scene: underglow, the light tube drift cars wear under their sills. It fills from the nose to the exhaust in seven steps (green, then amber), so revs read as light running round the car.
+- The idea belongs to the scene: underglow, the light tube drift cars wear under their sills. It fills from the nose to the exhaust in seven steps, all in the shift's violet since v8.4 (green, then amber, up to v8.3), so revs read as light running round the car.
 - At the shift point the whole ring and the cabin round the gear light at once in the shift hue, steady, the brightest state (RL2, RL11, RL20). On the limiter the ring holds a dim white and the two exhaust pops strobe, each inside 42 px, where the fill ends (Lead · Design's ruling D of 2026-12-22).
-- Red never appears in the rev light. It means a kerb under 0.4 m, the brake lamps, or a car turning past the angle it can hold.
+- Red never appears in the rev light. It means a touched kerb, the brake lamps, or a car turning past the angle it can hold.
 
 ### 17.3 Housing in the wheel delete
 
@@ -494,3 +494,17 @@ TJX drives in the cockpit view with no wheel, and the car's own dials are always
 ### 17.4 Gaps (not verified)
 
 Guesses, to be tuned on the motion sequence and in the real game: the 50 ms low-pass on the drawn yaw and the 40 ms one on the wheels; ±38° of steer at the road wheel for `steer` ±127; the 8 to 25 m/s cross-fade to the streaked road; the smoke's rate, size and life; the 60 ms low-pass on the gap; the 0.35 s rise at the race start; a kerb stone 0.65 m long. The rumble-strip flags and the world position are unverified against the real game, so the learned kerb stays labelled MODEL.
+
+### 17.5 v8.5: the gap from the tyre, and what the kerb looks like at speed
+
+- **The measured point.** The four tyres stand at 1.675 m of track in front and 1.58 m behind, 1.35 m either side of the car's middle; each touches the road on 0.26 × 0.15 m. The gap runs from the outermost corner of the tyre that is nearest to the kerb, along the shortest way to the paint. On an outside kerb that is the outer rear tyre at every angle from 8 to 60 degrees, on an inside kerb a front one. `kerb.rs` tests it at 0, 38 and 60 degrees on both kerbs, within 2 px of the drawn tyre.
+- **0.0 is a fact, not a model.** The figure reads 0.0 on the frame on which that wheel's rumble flag is set, and never otherwise: without the flag the least it shows is 0.1. A touch also corrects the learned edge, so the line ends on the paint that the tyre feels.
+- **The colours.** Ink up to 2.0 m while sliding (a driver aims at the kerb before it is close), amber within 1.0 m, orange within 0.5 m, red at the touch only. At 74 mph and 10 degrees to the kerb the last metre lasts 0.17 s, so in the code amber and orange also come early, by gap over closing speed: 1.0 s and 0.5 s (guesses).
+- **The kerb at speed.** A red and a white block are 1.3 m together. From 3.9 m/s on they pass a point more than three times a second, at 74 mph 25 times: a strobe the driver did not ask for (WCAG 2.3.1). So above walking pace the strip is one streak in the mean of its two paints, with the scuffs drawn out along it.
+
+### 17.6 The angle's colour over the 37 brands
+
+`palette.primary` is the brand's colour in the game. Each was lifted by the kit's own `Color::text_safe` to 7:1 on black and its OKLCH hue compared with the kerb's red (25°), orange (49°) and amber (75°) and the shift's violet (286°). Within 25° of one of them, or with a chroma under 0.04, the angle takes the default cyan.
+
+- 16 keep their colour: Lamborghini, BMW M, BMW, Aston Martin, Mercedes-AMG, Mercedes-Benz, Rimac, Lotus, Jaguar SVR, Volkswagen R, Alpine, Hyundai N, Pagani, Shelby, Polaris and Standard Horizon.
+- 21 take the cyan. Reds and oranges: Ferrari, Porsche, McLaren, Toyota GR, Toyota, NISMO, Nissan, Koenigsegg, Audi Sport, Corvette, Honda Type R, Mazda, Dodge, Mitsubishi, Alfa Romeo, Acura and Cadillac. Blues too near the violet: Ford Performance (23°), Bugatti (25°), Subaru STI (24°) and Lexus F (23°).

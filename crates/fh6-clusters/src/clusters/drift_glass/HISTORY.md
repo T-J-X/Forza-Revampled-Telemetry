@@ -69,3 +69,12 @@ Run 51020827182 on `e9f93235`: fmt, clippy, every test with `dash_gates`, the fo
 
 ### 2026-12-22 · Boards v8 to v8.3; R0 asked
 Thirty-four boards in four layouts (cockpit, hood, chase and the compact binnacle), drawn, exported and measured (`BOARD.md`). v8.3 fixed what the glance gate found: figures over the bright road got a stronger soft shade, the compact gear grew to 276, and the gap figure moved off the wordmark when the kerb is on the left. Lead · Design's rulings of 07:40 UTC (photo first; two mirrored strobe pieces of at most 42 px) are in the board. R0 asked of Lead · Design and Orchestrator · Motorsport at 09:56 UTC: `D:\FH6\orchestrators\reviewers\requests\20261222-0956_DriftGlass_board_v8.3_R0.md`.
+
+### 2026-12-22 · R0 of v8.3 and v8.4: passed, with points for one more round
+Lead · Design passed v8.3 at 10:13 UTC and the one-violet ring of v8.4 at 11:19; Orchestrator · Motorsport passed v8.3 at 10:40 with five points. Rulings the same day: the gap starts at the outer rear tyre and reads 0.0 on the frame of the touch; the tyre marks do not come back; a pop is 42 px at most, 46 local px in the compact layout; the shift's colour never comes from the brand. The Project Lead's hold of 2026-12-09 stays: no plates, no code, no graphics card before TJX's yes.
+
+### 2026-12-22 · TJX: "Carry on now"
+Asked in this thread how to go on (about 19:35 UTC), TJX chose to have the kerb distance fixed and the new boards sent for review. `4befe8dd`: `kerb.rs` measures from the tyre nearest to the kerb, about the roof that the car turns on, with 14 tests.
+
+### 2026-12-22 · Board v8.5; R0 asked
+70 boards (`BOARD.md`): the touch, an inside kerb, a change of side, a spin, 38 degrees with the kerb 1.5 m away, a left-hand kerb beside 104 mph, the limiter's lit and dark frames, the kerb as one streak and in sharp blocks. The first was posted to TJX at 20:04 UTC, the request went out at 21:09. 67 of the 70 pass every line of the glance gate; the three that do not are named in `BOARD.md`. The board count of v8.3 in the entry above is 36, not 34.

@@ -3,51 +3,47 @@
 ## Now
 
 - Stage: board
-- Board v8.3 was posted on 2026-12-22 at 09:31 UTC, with stand-in art: eight cockpit frames, six chase frames beside the game car, and eight on the hood, one of them over a light bonnet. The gap in metres now stands in every view, and the ring fills from the nose to the exhaust.
-- `10fc2ef4` (10:02 UTC) brought v8.3's board text with its measurements, a motion plan and the chat's own task list. They were joined with these pages when `main` (`7ac3db52`) was merged into the branch on 2026-12-22: the motion plan and the Penpot lessons stand in [SKILLS.md](SKILLS.md), the rest below.
-- The same merge gave the v3 rev light the driver's limiter style (`FrameInput::limiter_style`), because a new gate on `main` lets nothing flash in Steady, on any dash.
-- Pushed (PR 24, `e9f93235`, 09:19 UTC): the recipe for car, wheel, kerb, road, smoke and light, and `kerb.rs`, the learned kerb, with ten tests. GitHub's check is green on that head (09:35 UTC). No render of the recipe is posted. The old ticket in the PC's build lane can go (Lead · Efficiency, 09:55 UTC).
+- Board v8.5 was sent for R0 on 2026-12-22 (Lead · Design and Orchestrator · Motorsport; `D:\FH6\orchestrators\reviewers\requests\`, `20261222-2109_DriftGlass_board_v8.5_R0.md`). It draws in one round what the R0 of v8.3 (10:13 and 10:40 UTC) and of v8.4 (11:19) still asked: 70 boards in four layouts and two cars' own panels, still with stand-in art. Sizes, lights and measurements: `BOARD.md`.
+- TJX was asked in this chat how to go on, with the hold and this week's usage in view, and answered on 2026-12-22 (about 19:35 UTC): "Carry on now". That covered the kerb distance and these boards. The look itself is still open (item 2).
+- `kerb.rs` measures from the tyre nearest to the kerb since `4befe8dd`, with 14 tests; GitHub's check is green on that head (20:19 UTC), the recipe included. `motion.rs`, `rev.rs` and `smoke.rs` hold the logic (`015bedf4`) and are not declared yet. Nothing draws from the four, and `rev.rs` still has v8.3's green and amber steps.
+- The recipe for car, wheel, kerb, road, smoke and light is on the branch (PR 24). No render of it exists. Look test 1 is ready in `C:\fh6-work\slot-8-drift\look\` and out of the card's line until TJX has said yes.
 - What the branch draws is still v3, which TJX rejected on 2026-12-09. On `main`: the scaffold, its four goldens and an empty recipe.
-- Orchestrator · Motorsport passed v7 (R0) on 2026-12-15 with five points for the code. The R0 of v8.3 was asked of Lead · Design at 09:56 UTC on 2026-12-22, with nine questions (`D:\FH6\orchestrators\reviewers\requests\20261222-0956_DriftGlass_board_v8.3_R0.md`). It passed at 10:13, and the ring of v8.4 at 11:19; both rows stand in `D:\FH6\orchestrators\mail\DriftGlass.md`.
-- The Project Lead held this chat to board work on 2026-12-09 until TJX has seen the board: no dash code, no cargo, no 3070. TJX's answer is not recorded, and no lifting of the hold is on file.
-- Needs: a review and Penpot, then TJX, then the 3070, then WSL goldens, then a panel seat. Tests and release tools come from GitHub; only the live bench needs a build slot here.
-- These pages were rewritten on 2026-12-21 and brought to v8 on 2026-12-22. The old ones are in `D:\FH6\dashes\drift_glass\archive\pages_2026-12-21\`.
+- The Project Lead held this chat to board work on 2026-12-09 until TJX has seen the board: no dash code, no cargo, no 3070. The hold stands (Lead · TJX desk, 2026-12-22, 11:55 UTC).
+- Needs: a review, then TJX, then the 3070, then WSL goldens, then a panel seat. Tests and release tools come from GitHub; only the live bench needs a build slot here.
 
 ## Next action
 
-Draw the next pass of board v8 in Penpot, with everything of item 1 in one round. Start with the frame at 38 degrees beside a kerb: the gap's line now starts at the outer rear tyre, and the car leaves no tyre marks. It is board work, so the hold of 2026-12-09 allows it. Proof: that frame at 1:1, with the line at the tyre and the figure measured from there.
+Take the answers to the R0 of v8.5. A yes moves on to item 2; a point that comes back is drawn in one more round. Once TJX has said yes to the look, item 3 starts with look test 1: `build_forge.sh`, then `run_look.sh` through `gpu-lock run --lane local --priority merge --minutes 15` (Lead · Efficiency allowed the merge class for it, 2026-12-22, 20:41 UTC).
 
 ## Left, in order
 
-### 1. Board v8, next pass: one round with everything left in it
+### 1. Board v8, one round with everything left in it
 Lane: Penpot, a review
-v8.3 has the sculpted car, the rev ring in its four pictures, the gap in metres in every view, the chase place, the hood over a light bonnet, a compact layout and a logo that reads. What Lead · Design's answer and this list still ask goes into one more pass:
-- the gap to a kerb, measured from the tyre nearest to it and not from the end of the wing: the outer rear tyre on an outside kerb, the front one on an inside kerb. The line starts at that tyre, and the figure reads 0.0 on the very frame on which it touches (Lead · Design, 2026-12-22, nos. 96 and 279);
-- no tyre marks: they do not come back. The ring under the car carries the revs, and the smoke and the drift path tell the slide (Lead · Design, 2026-12-22, no. 97);
-- the kerb at 63 to 78 mph as one smooth streak ([AGENTS.md](AGENTS.md)), beside the sharp blocks of v8.3, so that R0 can choose;
-- a contact shadow that parts the car from the road: bonnet against road is 1.11:1 on v8.3's cruise frame;
-- the frames still missing: a touched kerb with its red on the road and not on the paint, an inside kerb, a change of side, a spin;
-- the ring's last stage: it lights at the tail, where the smoke lies over it, so show that it reads there;
-- the difference of the limiter's lit and dark frame: only the two pops change, each at most 42 px along its own axis with its glow (46 local px in the compact layout; v8.4 has 46 and 50), and it shows against the smoke at 960x540;
-- the logo at a luminance of 0.20 at most: its bright pixels measure 0.36 in the cockpit and 0.82 on the hood.
+Drawn as v8.5 and measured on 2026-12-22:
+- the gap from the tyre nearest to the kerb, 0.0 on the frame of the touch (Lead · Design, nos. 96 and 279); no tyre marks (no. 97);
+- the kerb at 63 to 78 mph as one streak, with v8.3's sharp blocks on one frame beside it, for R0 to choose;
+- a dark ring that parts the car from the road; the touch, an inside kerb, a change of side and a spin;
+- the ring's last step over the smoke at the tail; limiter lit against dark: only the two pops change, 42 px at most;
+- the logo at a luminance of 0.20 at most; the chase and hood views on one soft shade;
+- the angle's colour never near the kerb's or the shift's: worked out for the 37 brands.
 Done when: `D:\FH6\dashes\drift_glass\POSTS.md` has the P2 row, each contrast is measured on the board, and Orchestrator · Motorsport and Lead · Design have passed v8 (R0).
-- Done: no
+- Done: no (posted and measured; R0 is asked)
 
 ### 2. TJX looks at the board
 Lane: TJX
-Send the v8 views through Lead · TJX desk with one question: does this drifting car go into code?
+One question, asked in this chat and on the desk's list (`D:\FH6\orchestrators\desk\FOR-TJX.md`, row 2): is this the look, so that the real 3D car and the code can start?
 Done when: their words are in `HISTORY.md` and in AGENTS.md.
 - Done: no
 
 ### 3. A car that looks real
 Lane: the 3070, a review
-First a trial of the car at 0 and at -38 degrees beside reference 26 and `D:\FH6\shared\references\film-bar_2026-12-21\01-forged-carbon-G04083.png`. Then the whole set in one launch: 24 yaws, front wheel, brake lamps, the sharp and the blurred kerb. The recipe's jobs, in order: `lights`, `pictures`, then `car`, `brake`, `cabin`, `wheel`, `kerb`. One sheet with the answers to FG1 to FG12 serves both checks.
-Done when: Asset check (A1 to A12) and Lead · Design (stage 4) pass every sprite.
+First a trial of the car at 0 and at -38 degrees beside reference 26 and `D:\FH6\shared\references\film-bar_2026-12-21\01-forged-carbon-G04083.png`. Then the whole set in one launch: 24 yaws, front wheel, brake lamps, the sharp and the blurred kerb. The recipe's jobs, in order: `lights`, `pictures`, then `car`, `brake`, `cabin`, `wheel`, `kerb`. One sheet with the answers to FG1 to FG12 serves both checks. The first question of each look is the film bar: the trial at the dash's own size beside TJX's film (`python -I D:/FH6/orchestrators/reviewers/film-bar/beside_film.py <4K still> <sheet.png>`), and one no means that the plate is rendered again.
+Done when: Lead · Design or the Project Lead has said yes on that sheet, and Asset check (A1 to A12) and Lead · Design (stage 4) pass every sprite.
 - Done: no
 
 ### 4. Code the new dash
 Lane: the 3070
-Keep `drift.rs` and `kerb.rs`, replace the v3 drawing in `mod.rs`, and draw the compact layout too. One size and one pivot for car and gap. Take the v3 assets out of the module and the ledger.
+Keep `drift.rs` and `kerb.rs`, wire in `motion.rs`, `rev.rs` (one colour) and `smoke.rs`, and replace the v3 drawing in `mod.rs`. The compact layout's code waits until after the merge (item 6); its board stays as it passed. The shift's violet is the family's (`Palette::with_family_shift` with `modernDigital`), never the brand's. The angle's colour rule gets a test over the 37 brands of `assets/car_brands/car_brands.json`. One size and one pivot for car and gap. Take the v3 assets out of the module and the ledger.
 Done when: the dash's tests and `dash_gates` pass, one test finds the start of the gap's line at the tyre nearest to the kerb within 2 px at 0, 38 and 60 degrees, on an outside and on an inside kerb, another finds a gap of zero on the frame of a wheel's flag, and the first render lies beside v8 at 1:1.
 - Done: no
 
@@ -59,7 +55,7 @@ Done when: only the flame strobes, the bench is inside the budget in every view,
 
 ### 6. Handover, closing review, panel, merge
 Lane: a review, a panel seat, WSL goldens
-Ask the coordinator to correct the catalog's view column.
+Ask the coordinator to correct the catalog's view column. After the merge, as the last item: the code of the compact layout, with its own gate (Orchestrator · Scrim & dash fit, 2026-12-22).
 Done when: every closing line is answered, each confirmed panel finding is fixed, and `MERGED DriftGlass` is posted.
 - Done: no
 
@@ -70,23 +66,21 @@ Orchestrator · Motorsport passed v7 (R0, 2026-12-15) with these five points and
 1. The rev light in the chase view reaches at least 4.5:1 at the glance (R5).
 2. Hood in daylight: a backing, and black keylines on figures of 40 px and up; render hood 04 over a light bonnet `#B9BDC2` (R2).
 3. Prove the build-up and the steady shift in the hood sequence (RL4, RL11; R5).
-4. The default chase anchor (1920, 1900) covers the game car's rear: the board stands at (3080, 1800) (R3).
+4. The default chase anchor (1920, 1900) covers the game car's rear: the board stands at (3080, 1800) (R3). On v8.3: clamp the moved box with `layout.safe`, `layout.envelope` and `layout.scale`, because at x 3080 it leaves the safe zone from size 0.84 up. Where the game draws its own speedometer in chase is not checked yet; its HUD settings can switch it off (Settings, Gameplay & HUD).
 5. The flash audit on the limiter strobe decides RL13 (R5).
+6. With `no_shift_cue` the seven build-up steps stay dark too (RL17; R0 of v8.3).
 
 ## While you wait
 
-- Bring the branch's motion plan (`10fc2ef4`) in line with [AGENTS.md](AGENTS.md): it holds the angle figure by 1 degree, where the judged runs need 2, and it starts the gap at the rear corner.
-- Give car and gap one pivot, the roof, and write the test for 0, 38 and 60 degrees.
-- Let `kerb.rs` measure from the tyre nearest to the kerb (item 1), and correct its comment: 1.02 x 2.3 m are the ends of the wing, not the body's corners. Correct section 16.1 of RESEARCH.md too: it names the rear bumper for every zone, and rule 3.1 takes the body only where something solid borders one.
 - Put the two judged angle traces (references 28 and 29) into the tests of `drift.rs` as fixed points, and write what the figure, the over-rotation rule and the swing mark must do on them.
 - Write the blurred kerb into the recipe beside the blurred road, with a test that no red-white step is left along it.
 - Lay out the sheet for item 3: references 26 and 13, the film still, and places for our crops with FG1 to FG12 under them.
-- The logic, with tests (the chat's own second step): the rev light, smoke, motion and layout as pure types without a `Painter`, each tested at 60, 120 and 144 Hz against [SKILLS.md](SKILLS.md), "Motion plan (v8)". `FrameInput::limiter_style` and `Signals::limiter_held` are on `main`. Done when GitHub's run is green with them.
+- `rev.rs` in one colour, the gap's new steps, and the layout as a pure type, each tested at 60, 120 and 144 Hz against [SKILLS.md](SKILLS.md), "Motion plan". Code, so it waits for item 2.
 
 ## Open questions
 
 | Question | Who answers | Since |
 |---|---|---|
-| Does the drifting car of the newest board go into code? | TJX | 2026-12-15 |
-| Is the hold of 2026-12-09 (no dash code, no cargo, no 3070) still on? A build of this chat waits in the queue | Project Lead | 2026-12-22 |
+| Is the newest board the look, so that the real 3D car and the code can start? | TJX | 2026-12-15 |
+| The kerb at speed: one streak, or v8.3's sharp blocks? | R0 of v8.5 | 2026-12-22 |
 | Do the four rumble flags and the world position read right in the game, and which point of the car do velocity and position belong to? | a check against the real game | 2026-12-09 |

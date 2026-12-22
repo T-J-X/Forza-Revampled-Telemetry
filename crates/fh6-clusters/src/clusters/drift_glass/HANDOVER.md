@@ -2,7 +2,7 @@
 
 Catalog row 5 · `ClusterTheme::DriftGlass` · Motorsport · Modern Digital 2027 family · cockpit · target `concept`. Thread: `Build DriftGlass dash`. Branch `claude/project-thread-jqvmgb`.
 
-Status: first build (v3 board "the judge's line"). This file is written as the thread goes; the sections below the direction check are filled at the closing review.
+Status: board v8.5 is with the reviewers (2026-12-22, `TASK.md`). The direction check and the work log below belong to v3, which TJX rejected on 2026-12-09; v8 gets its own frozen expectations before its first render. The other sections are filled at the closing review.
 
 ## Direction check
 
