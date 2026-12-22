@@ -52,8 +52,8 @@ use fh6_kit::optics::absorption_coefficient;
 use fh6_kit::shape::Outline;
 use fh6_kit::{
     deg, vec2, Align, BlendMode, Cap, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, ImageId,
-    LayerOptions, Layout, Logo, OpticalGlass, Painter, Palette, Piece, Rect, Shape, Signals, Smoothed, Spring,
-    SpringSpec, Strobe, Stroke, TextStyle, Tokens, Tween, VAlign, Vec2,
+    LayerOptions, Layout, LimiterStyle, Logo, OpticalGlass, Painter, Palette, Piece, Rect, Shape, Signals, Smoothed,
+    Spring, SpringSpec, Strobe, Stroke, TextStyle, Tokens, Tween, VAlign, Vec2,
 };
 
 /// Rings in the rev tunnel.
@@ -424,7 +424,7 @@ struct Faces {
 struct Strip {
     lights: ShiftLights,
     since: Option<f32>,
-    calm: bool,
+    style: LimiterStyle,
 }
 
 impl Strip {
@@ -432,20 +432,20 @@ impl Strip {
         Self {
             lights: ShiftLights::new(PODS as u32),
             since: None,
-            calm: false,
+            style: LimiterStyle::Strobe,
         }
     }
 
-    fn update(&mut self, sig: &Signals, palette: &Palette, hyst: f32, dt: f32, reduced_flash: bool) {
+    fn update(&mut self, sig: &Signals, palette: &Palette, hyst: f32, dt: f32, style: impl Into<LimiterStyle>) {
         let dt = if dt.is_finite() { dt.max(0.0) } else { 0.0 };
         self.since = match (sig.on_limiter, self.since) {
             (false, _) => None,
             (true, None) => Some(0.0),
             (true, Some(t)) => Some((t + dt).rem_euclid(1.0)),
         };
-        self.calm = reduced_flash;
+        self.style = style.into();
         self.lights
-            .update_split(sig, sig.on_limiter, hyst, palette, self.clock(), dt, reduced_flash);
+            .update_split(sig, sig.on_limiter, hyst, palette, self.clock(), dt, self.style);
     }
 
     fn clock(&self) -> f32 {
@@ -464,12 +464,13 @@ impl Strip {
         }
         let level = if !self.lights.strobing() {
             1.0
-        } else if self.calm {
-            Strobe::breath(self.clock()).max(STROBE_FLOOR)
-        } else if self.lights.color_of(i, pal).is_some() {
-            1.0
         } else {
-            STROBE_FLOOR
+            match self.style {
+                LimiterStyle::Strobe if self.lights.color_of(i, pal).is_some() => 1.0,
+                LimiterStyle::Strobe => STROBE_FLOOR,
+                LimiterStyle::Breath => Strobe::breath(self.clock()).max(STROBE_FLOOR),
+                LimiterStyle::Steady => 1.0,
+            }
         };
         Some(pal.shift.intensity(level))
     }
@@ -805,7 +806,7 @@ impl Cluster for VisionSpatialGlass {
         let rate = if self.rev_rpm == was_rpm { 0.0 } else { sig.rpm_rate };
         self.rev.update_tracking(self.rev_target, rate / span, dt);
         self.strip
-            .update(&sig, &self.palette, self.hyst, dt, input.reduced_flash);
+            .update(&sig, &self.palette, self.hyst, dt, input.limiter_style);
         // The limiter heat warms on the limiter itself, never on time past the shift (RL7).
         self.cue.update_on_limiter(&sig, 0.25, dt);
         if resume {
@@ -813,7 +814,8 @@ impl Cluster for VisionSpatialGlass {
             self.rev.reset(self.rev_target);
             self.fresh = false;
         }
-        self.gear.update_on_limiter(sig.gear, sig.on_limiter, dt);
+        self.gear
+            .update_on_limiter_styled(sig.gear, sig.on_limiter, input.limiter_style, dt);
         let hop_starts = self.gear.since_change() == 0.0 && self.gear.was_upshift() && !self.calm;
         if hop_starts {
             self.hop.restart();
@@ -1878,5 +1880,14 @@ mod tests {
         assert!(static_ink(white, 1.0).luminance() <= STATIC_LUMA + 1e-4);
         let dim = white.intensity(0.05);
         assert_eq!(static_ink(dim, 1.0), dim);
+    }
+
+    #[test]
+    fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
+        crate::no_gpu::assert_follows_the_limiter_style(
+            fh6_core::ClusterTheme::VisionSpatialGlass,
+            VisionSpatialGlass::new,
+            |dash, pal| (0..PODS).map(|i| dash.strip.light(i, pal)).collect(),
+        );
     }
 }
