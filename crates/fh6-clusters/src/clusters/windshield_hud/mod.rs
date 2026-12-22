@@ -4,6 +4,19 @@
 //! **Scaffold.** Draws the shared Phase 7 under-construction frame (`common::scaffold`) until the
 //! dash thread replaces this module with the dash described in `spec.md`
 //! (`program/phases/07-cluster-factory/CLUSTER_PROMPT.md`).
+// The logic of the dash, ahead of its drawing: the glass plate has to pass its asset check first
+// (CLUSTERS-AGENTS.md, stage 4), and only then may the module draw anything but the scaffold.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "drawn once the glass plate passes its asset check")
+)]
+mod ahead;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "drawn once the glass plate passes its asset check")
+)]
+mod tape;
+
 use crate::common::scaffold::Scaffold;
 use fh6_core::ClusterTheme;
 use fh6_kit::cluster::Setup;
