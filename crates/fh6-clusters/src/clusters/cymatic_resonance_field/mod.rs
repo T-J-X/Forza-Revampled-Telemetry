@@ -45,6 +45,10 @@ use plate::MODES;
 /// The layout of one view (local 4K px round the anchor, y down).
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Geom {
+    /// Index of this view's plate render (0 cockpit, 1 hood).
+    slot: usize,
+    /// The plate render's frame (local px round the plate centre; recipe `PlateView::frame_size`).
+    plate_frame: Vec2,
     /// Plate radius and the cosine of its tilt (the vertical squash).
     a: f32,
     tilt_cos: f32,
@@ -82,6 +86,8 @@ impl Geom {
 
 /// The cockpit view.
 const COCKPIT: Geom = Geom {
+    slot: 0,
+    plate_frame: vec2(1180.0, 364.0),
     a: 560.0,
     tilt_cos: 0.241_922, // cos 76°
     plate_c: vec2(0.0, 45.0),
@@ -102,6 +108,8 @@ const COCKPIT: Geom = Geom {
 
 /// The hood view.
 const HOOD: Geom = Geom {
+    slot: 1,
+    plate_frame: vec2(1060.0, 259.0),
     a: 500.0,
     tilt_cos: 0.173_648, // cos 80°
     plate_c: vec2(0.0, 55.0),
@@ -127,9 +135,6 @@ fn geom(view: View) -> &'static Geom {
     }
 }
 
-/// Plate radius of the rendered plate image (`assets/.../plate_*.png`) and its frame's side.
-const PLATE_IMAGE_R: f32 = 560.0;
-const PLATE_IMAGE_SIDE: f32 = 1160.0;
 /// Key azimuths of each render: rest, then the swing to each side.
 const AZIMUTHS: usize = 3;
 const REST_DEG: f32 = -135.0;
@@ -167,7 +172,8 @@ struct Faces {
 /// The rendered hardware (`None` where a file is missing; each has a fallback).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 struct Sprites {
-    plate: [Option<ImageId>; AZIMUTHS],
+    /// Per view (cockpit, hood), the three key azimuths.
+    plate: [[Option<ImageId>; AZIMUTHS]; 2],
 }
 
 /// Loads `assets/clusters/cymatic_resonance_field/<name>` when it is there.
@@ -274,8 +280,10 @@ impl CymaticResonanceField {
     #[must_use]
     pub fn new(setup: &mut Setup<'_>) -> Self {
         let mut sprites = Sprites::default();
-        for (k, slot) in sprites.plate.iter_mut().enumerate() {
-            *slot = load(setup, &format!("plate_{k}.png"));
+        for (view, set) in ["cockpit", "hood"].iter().zip(sprites.plate.iter_mut()) {
+            for (k, slot) in set.iter_mut().enumerate() {
+                *slot = load(setup, &format!("plate_{view}_{k}.png"));
+            }
         }
         let mut figures = [None; MODES.len()];
         let side = sand::SIDE as u32;
@@ -448,25 +456,32 @@ impl Cluster for CymaticResonanceField {
 }
 
 impl CymaticResonanceField {
-    /// Rank 4: the rendered plate (or its fallback), squashed by the tilt.
+    /// This view's rendered plate (with its lip), if it loaded.
+    fn plate_set(&self, g: &Geom) -> &[Option<ImageId>; AZIMUTHS] {
+        &self.sprites.plate[g.slot]
+    }
+
+    /// Rank 4: the rendered plate and its lip, seen at the view's tilt (or the fallback disc,
+    /// squashed by the tilt).
     fn draw_plate(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let w = light_weights(self.light.angle());
+        let rect = Rect::from_center_size(g.plate_c, g.plate_frame);
+        if blend(p, self.plate_set(g), rect, &w) {
+            return;
+        }
         p.scoped(|p| {
-            p.transform(&Self::plate_xf(g, 0.0, g.a / PLATE_IMAGE_R));
-            let rect = Rect::from_center_size(Vec2::ZERO, Vec2::splat(PLATE_IMAGE_SIDE));
-            if !blend(p, &self.sprites.plate, rect, &w) {
-                // Fallback: a dark disc with a lit chamfer and a centre nut.
-                let r = PLATE_IMAGE_R;
-                p.fill(
-                    &Shape::circle(Vec2::ZERO, r),
-                    pal.roles.ink.intensity(0.035).with_alpha(1.0),
-                );
-                p.fill(&Shape::ring(Vec2::ZERO, r - 3.0, 6.0), pal.roles.ink.intensity(0.16));
-                p.fill(
-                    &Shape::circle(Vec2::ZERO, 30.0),
-                    pal.roles.ink.intensity(0.12).with_alpha(1.0),
-                );
-            }
+            p.transform(&Self::plate_xf(g, 0.0, 1.0));
+            // Fallback: a dark disc with a lit chamfer and a centre nut.
+            let r = g.a;
+            p.fill(
+                &Shape::circle(Vec2::ZERO, r),
+                pal.roles.ink.intensity(0.035).with_alpha(1.0),
+            );
+            p.fill(&Shape::ring(Vec2::ZERO, r - 3.0, 6.0), pal.roles.ink.intensity(0.16));
+            p.fill(
+                &Shape::circle(Vec2::ZERO, 30.0),
+                pal.roles.ink.intensity(0.12).with_alpha(1.0),
+            );
         });
     }
 
@@ -531,7 +546,7 @@ impl CymaticResonanceField {
     /// on its left arm.
     fn draw_lip(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let ring = g.ring();
-        self.lip.draw_body(p, &ring, pal);
+        self.lip.draw_body(p, &ring, pal, self.plate_set(g)[0].is_none());
         self.lip.draw_light(p, &ring, pal);
         if g.num_cap > 0.0 {
             let style = TextStyle::new(self.faces.numeral, g.num_cap).align(Align::Center, VAlign::CapMiddle);
@@ -617,6 +632,19 @@ mod tests {
             inside(g.logo.max, "logo");
             inside(g.micro, "micro-label");
         }
+    }
+
+    #[test]
+    fn the_plate_frames_match_the_recipe() {
+        // tools/asset-forge recipe `PlateView::frame_size`: lip wall 4, margin 20, plate 8 thick.
+        for g in [&COCKPIT, &HOOD] {
+            let sin = (1.0 - g.tilt_cos * g.tilt_cos).sqrt();
+            let r = g.a + g.lip_dr + 2.0;
+            let up = (g.lip_h / sin + 8.0) * sin;
+            let h = (2.0 * (r * g.tilt_cos + up + 20.0)).ceil();
+            assert_eq!(g.plate_frame, vec2(2.0 * (r + 20.0), h), "{:?}", g.slot);
+        }
+        assert_eq!((COCKPIT.slot, HOOD.slot), (0, 1));
     }
 
     #[test]

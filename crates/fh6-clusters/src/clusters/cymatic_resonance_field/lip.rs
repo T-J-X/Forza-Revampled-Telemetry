@@ -10,12 +10,17 @@
 //! - shift: from `shift_rpm` every cell shows the steady shift lamp ([`Palette::shift_lamp`],
 //!   RL5, RL11), released `hysteresis_rpm` under it (RL10); never when `no_shift_cue` (RL17);
 //! - limiter: only [`Signals::on_limiter`] strobes (10 Hz, lit on its first frame; the 2 Hz
-//!   breath with reduced flash), in the ink colour, so the limiter is a different picture from
-//!   the shift (RL4, RL13, RL14). The sand's steady warming is drawn by the cluster.
+//!   breath with reduced flash), in the ink colour, and only the last `STROBE_CELLS` of each arm,
+//!   which meet beside the gear (RL20) and stay inside the 42 px strip height near the back of
+//!   the ellipse (RL13; the whole ring ran 114 px tall at its sides in the flash audit of
+//!   2026-12-16). The rest of the ring holds the steady shift lamp, so the limiter is a different
+//!   picture from the shift (RL4, RL14). The sand's steady warming is drawn by the cluster.
 use fh6_kit::{vec2, Color, LayerOptions, Painter, Palette, Shape, Signals, Strobe, StrobeClock, TextStyle, Vec2};
 
 /// Cells per arm.
 pub const CELLS: usize = 24;
+/// Cells per arm that strobe on the limiter: the last 30° of each arm, beside the gear.
+pub const STROBE_CELLS: usize = 4;
 /// The gap between cells, as a share of a cell's arc.
 const GAP: f32 = 0.16;
 /// Base-edge samples per cell.
@@ -157,7 +162,7 @@ impl Lip {
     /// The colour of cell `k` (each arm's cell `k` is the same), or `None` when it is dark.
     #[must_use]
     pub fn color(&self, k: usize, palette: &Palette) -> Option<Color> {
-        if self.on_limiter {
+        if self.on_limiter && k >= CELLS - STROBE_CELLS {
             return self
                 .strobe_on
                 .then(|| palette.roles.ink.with_alpha(1.0).fade(self.breath));
@@ -193,17 +198,20 @@ impl Lip {
         }
     }
 
-    /// The glass, the printed red zone, the 1000 rpm ticks and the limiter mark (all static).
-    pub fn draw_body(&self, p: &mut Painter<'_>, g: &RingGeom, palette: &Palette) {
+    /// The glass (only when `glass`: the rendered plate carries its own), the printed red zone,
+    /// the 1000 rpm ticks and the limiter mark (all static).
+    pub fn draw_body(&self, p: &mut Painter<'_>, g: &RingGeom, palette: &Palette, glass: bool) {
         let ink = palette.roles.ink.with_alpha(1.0);
-        let glass = at_luminance(ink, UNLIT_LUMINANCE);
+        let smoke = at_luminance(ink, UNLIT_LUMINANCE);
         let red = at_luminance(palette.roles.warning.with_alpha(1.0), PRINTED_RED_LUMINANCE);
         let edge = at_luminance(ink, TICK_LUMINANCE);
         let mut pts = [Vec2::ZERO; 2 * (SEG + 1)];
         for side in [1.0_f32, -1.0] {
             for k in 0..CELLS {
                 Self::cell(g, k, side, &mut pts);
-                p.fill(&Shape::Polygon { points: &pts }, glass);
+                if glass {
+                    p.fill(&Shape::Polygon { points: &pts }, smoke);
+                }
                 p.fill(
                     &Shape::Polyline {
                         points: &pts[SEG + 1..],
@@ -391,13 +399,46 @@ mod tests {
             l.update(&sig(8500.0, false), 120.0, i as f32 * DT, DT, false);
             assert_eq!(look(&l, &pal), first, "frame {i}: the shift state is steady (RL5, RL7)");
         }
-        // On the limiter the cells go dark within the first 0.1 s (10 Hz).
+        // On the limiter the cells beside the gear go dark within the first 0.1 s (10 Hz); the
+        // rest of the ring never does and holds the shift lamp.
         let mut dark = false;
         for i in 0..8 {
             l.update(&sig(8680.0, true), 120.0, i as f32 * DT, DT, false);
-            dark |= look(&l, &pal).iter().all(Option::is_none);
+            let cells = look(&l, &pal);
+            dark |= cells[CELLS - STROBE_CELLS..].iter().all(Option::is_none);
+            assert_eq!(
+                &cells[..CELLS - STROBE_CELLS],
+                &first[..CELLS - STROBE_CELLS],
+                "frame {i}"
+            );
         }
         assert!(dark, "the limiter strobes");
+    }
+
+    #[test]
+    fn the_strobe_beside_the_gear_fits_the_strip_height() {
+        // RL13: what strobes is no taller than 42 px, the lip's face and its curve together, in
+        // both views (the cluster's COCKPIT and HOOD lips).
+        for (r, tilt_cos, h) in [(568.0_f32, 0.241_922_f32, 16.0_f32), (508.0, 0.173_648, 13.0)] {
+            let g = RingGeom {
+                center: Vec2::ZERO,
+                r,
+                tilt_cos,
+                h,
+            };
+            let mut pts = [Vec2::ZERO; 2 * (SEG + 1)];
+            let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+            for side in [1.0_f32, -1.0] {
+                for k in CELLS - STROBE_CELLS..CELLS {
+                    Lip::cell(&g, k, side, &mut pts);
+                    for q in &pts {
+                        lo = lo.min(q.y);
+                        hi = hi.max(q.y);
+                    }
+                }
+            }
+            assert!(hi - lo <= 42.0, "r {r}: {} px", hi - lo);
+        }
     }
 
     #[test]

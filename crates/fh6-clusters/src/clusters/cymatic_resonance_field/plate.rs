@@ -26,17 +26,70 @@ pub struct Mode {
 /// a root search on the 2 × 2 free-edge determinant (RESEARCH.md §11); λ² 5.3583, 9.0031 and
 /// 12.4390 match Leissa's table.
 pub const MODES: [Mode; 9] = [
-    Mode { m: 2, n: 0, lambda: 2.314_806_641_6, c: 0.213_424_380_6, label: "MODE (2,0)" },
-    Mode { m: 0, n: 1, lambda: 3.000_522_846_2, c: -0.085_674_807_9, label: "MODE (0,1)" },
-    Mode { m: 3, n: 0, lambda: 3.526_894_975_1, c: 0.091_141_734_5, label: "MODE (3,0)" },
-    Mode { m: 1, n: 1, lambda: 4.524_881_226_5, c: -0.019_217_263_2, label: "MODE (1,1)" },
-    Mode { m: 4, n: 0, lambda: 4.672_811_006_7, c: 0.042_800_848_5, label: "MODE (4,0)" },
-    Mode { m: 5, n: 0, lambda: 5.787_480_590_7, c: 0.021_070_850_0, label: "MODE (5,0)" },
-    Mode { m: 2, n: 1, lambda: 5.938_022_256_2, c: -0.005_578_786_3, label: "MODE (2,1)" },
-    Mode { m: 0, n: 2, lambda: 6.200_257_917_6, c: 0.003_150_789_8, label: "MODE (0,2)" },
-    Mode { m: 6, n: 0, lambda: 6.883_169_843_5, c: 0.010_681_516_6, label: "MODE (6,0)" },
+    Mode {
+        m: 2,
+        n: 0,
+        lambda: 2.314_806_641_6,
+        c: 0.213_424_380_6,
+        label: "MODE (2,0)",
+    },
+    Mode {
+        m: 0,
+        n: 1,
+        lambda: 3.000_522_846_2,
+        c: -0.085_674_807_9,
+        label: "MODE (0,1)",
+    },
+    Mode {
+        m: 3,
+        n: 0,
+        lambda: 3.526_894_975_1,
+        c: 0.091_141_734_5,
+        label: "MODE (3,0)",
+    },
+    Mode {
+        m: 1,
+        n: 1,
+        lambda: 4.524_881_226_5,
+        c: -0.019_217_263_2,
+        label: "MODE (1,1)",
+    },
+    Mode {
+        m: 4,
+        n: 0,
+        lambda: 4.672_811_006_7,
+        c: 0.042_800_848_5,
+        label: "MODE (4,0)",
+    },
+    Mode {
+        m: 5,
+        n: 0,
+        lambda: 5.787_480_590_7,
+        c: 0.021_070_850_0,
+        label: "MODE (5,0)",
+    },
+    Mode {
+        m: 2,
+        n: 1,
+        lambda: 5.938_022_256_2,
+        c: -0.005_578_786_3,
+        label: "MODE (2,1)",
+    },
+    Mode {
+        m: 0,
+        n: 2,
+        lambda: 6.200_257_917_6,
+        c: 0.003_150_789_8,
+        label: "MODE (0,2)",
+    },
+    Mode {
+        m: 6,
+        n: 0,
+        lambda: 6.883_169_843_5,
+        c: 0.010_681_516_6,
+        label: "MODE (6,0)",
+    },
 ];
-
 
 /// The rpm hysteresis round each band edge (rpm, total width).
 pub const HYSTERESIS_RPM: f32 = 120.0;
@@ -168,7 +221,10 @@ mod tests {
         // Nodal circles: (0,1) at r 0.6799, (0,2) at 0.3909 and 0.8415.
         for (md, roots) in [(MODES[1], &[0.679_891][..]), (MODES[7], &[0.390_91, 0.841_493][..])] {
             for &r in roots {
-                assert!(md.radial(r - 1e-3).signum() != md.radial(r + 1e-3).signum(), "{md:?} at {r}");
+                assert!(
+                    md.radial(r - 1e-3).signum() != md.radial(r + 1e-3).signum(),
+                    "{md:?} at {r}"
+                );
             }
         }
         // A spoke mode has no nodal circle.
@@ -192,7 +248,10 @@ mod tests {
         assert_eq!(mode_for(900.0, shift), 0);
         assert_eq!(mode_for(5200.0, shift), 5, "(5,0) at the review cruise");
         let e = band_edges(shift);
-        assert!(e.windows(2).all(|w| w[1] - w[0] > HYSTERESIS_RPM), "every band wider than the hysteresis");
+        assert!(
+            e.windows(2).all(|w| w[1] - w[0] > HYSTERESIS_RPM),
+            "every band wider than the hysteresis"
+        );
         // Inside the hysteresis the mode holds; past it, it steps.
         assert_eq!(step_mode(2, e[2] + 30.0, shift), 2);
         assert_eq!(step_mode(2, e[2] + 70.0, shift), 3);

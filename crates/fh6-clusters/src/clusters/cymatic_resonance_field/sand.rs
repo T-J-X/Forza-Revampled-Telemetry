@@ -46,7 +46,12 @@ pub fn figures() -> &'static [Figure] {
         MODES
             .iter()
             .enumerate()
-            .map(|(i, md)| settle(md, 0x9E37_79B9_7F4A_7C15 ^ (i as u64 + 1).wrapping_mul(0xD1B5_4A32_D192_ED03)))
+            .map(|(i, md)| {
+                settle(
+                    md,
+                    0x9E37_79B9_7F4A_7C15 ^ (i as u64 + 1).wrapping_mul(0xD1B5_4A32_D192_ED03),
+                )
+            })
             .collect()
     })
 }
@@ -197,7 +202,10 @@ mod tests {
         let b = settle(&MODES[5], 7);
         assert_eq!(a, b);
         assert_eq!(a.grains.len(), SPRAY);
-        assert!(a.grains.iter().all(|p| f64::from(p[0]).hypot(f64::from(p[1])) <= RIM + 1e-6));
+        assert!(a
+            .grains
+            .iter()
+            .all(|p| f64::from(p[0]).hypot(f64::from(p[1])) <= RIM + 1e-6));
         assert_eq!(a.coverage.len(), SIDE * SIDE);
     }
 }
