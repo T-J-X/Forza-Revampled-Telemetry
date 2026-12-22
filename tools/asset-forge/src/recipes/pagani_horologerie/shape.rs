@@ -1,6 +1,6 @@
 //! The metal of the Pagani Utopia's binnacle, in local 4K px round the cockpit anchor (y down, z up).
 //!
-//! The layout is board v4.2's (`D:\FH6\dashes\pagani_horologerie\boards\v4.2`), measured on daylight
+//! The layout is board v4.4's (`D:\FH6\dashes\pagani_horologerie\boards\v4.4`), measured on daylight
 //! photos of real cars (`references\SOURCES.md` names them): the machined lines, 6 px apart (reference
 //! 01), the dials' collar with one slim lip between two satin slopes (A3, A4, B2), the brow's dropped
 //! ends beside the screws (A1, A4, D1), the body screws (A4, D1), the porthole's bolted plate, its
@@ -104,9 +104,9 @@ const STREAK: f32 = 6.0;
 /// The words' pads take the macro this many times finer and this much shallower than the lines: a
 /// satin blast, smooth beside the lines (A5, A10).
 const PAD_GRAIN: [f32; 2] = [4.0, 0.075];
-/// How far from a pad the lines start to run out (the cutter lifts off, A5), and how far the pad reaches
-/// under their ends.
-const RUN_OUT: f32 = 4.0;
+/// How far a pad reaches under the ribs beside it. The lines keep their full depth up to the pad and stop
+/// at its upright side, as on the car (A5, A10): a line that ran out in depth caught the light on its last
+/// slope and ended in a bright dot.
 const PAD_UNDER: f32 = 0.4;
 /// The lips of the screen and of the warning-light windows.
 const SCREEN_LIP: f32 = 11.0;
@@ -539,13 +539,12 @@ fn nearest(x: f32) -> (i32, f32) {
     (k as i32, (x - k * PITCH).abs())
 }
 
-/// The height of the machined face at `x`, below the ribs' tops, where the lines are cut `deep` (0 to 1)
-/// of their depth.
-fn rib(x: f32, deep: f32) -> f32 {
+/// The height of the machined face at `x`, below the ribs' tops.
+fn rib(x: f32) -> f32 {
     let (k, off) = nearest(x);
     let [half, floor] = cut(k);
     let line = ((half - off) / (half - floor)).clamp(0.0, 1.0);
-    -deep * (CROWN * (1.0 - 2.0 * off / PITCH).powi(2) + CUT_DEEP * line)
+    -CROWN * (1.0 - 2.0 * off / PITCH).powi(2) - CUT_DEEP * line
 }
 
 /// How far a point lies inside a smooth pad, the strip along the collar that the lines leave free for
@@ -621,34 +620,15 @@ fn face(relief: &dyn Fn(f32, f32) -> f32) -> [Mesh; 3] {
             .min(far(SCREWS[0], SINK_R - 0.4))
             .min(far(SCREWS[1], SINK_R - 0.4))
     };
-    // How deep the lines are cut: they run out at the words' pads, narrower and narrower.
-    let deep = |x: f32, y: f32| ease(0.0, RUN_OUT, -pad(0, x, y).max(pad(1, x, y)));
-    // Rows every 2 px, and every half px where the lines run out.
-    let near = |y: f32| {
-        WORDS.iter().any(|&(_, _, mid, half)| {
-            let ends = [mid - half, mid + half].map(|a| -a.to_radians().cos());
-            let low = DIAL[1] + ends[0].min(ends[1]) * BORE - RUN_OUT;
-            let high = DIAL[1] + ends[0].max(ends[1]) * PAD_R + RUN_OUT;
-            (low..=high).contains(&y)
-        })
-    };
-    let rows: Vec<f32> = grid(y0, y1, 2.0)
-        .windows(2)
-        .flat_map(|w| {
-            let parts = if near(w[0]) || near(w[1]) { 4 } else { 1 };
-            (0..parts).map(move |k| w[0] + (w[1] - w[0]) * k as f32 / parts as f32)
-        })
-        .chain([y1])
-        .collect();
     let lines = cast(
         &xs,
-        &rows,
+        &grid(y0, y1, 2.0),
         FACE - 5.5,
         |x, y| field(x, y).min(-pad(0, x, y)).min(-pad(1, x, y)),
-        |x, y| FACE + rib(x, deep(x, y)) + relief(x, y / STREAK),
-        |x, y| {
-            let ((k, off), deep) = (nearest(x), deep(x, y));
-            if deep > 0.3 && off < cut(k)[0] * deep {
+        |x, y| FACE + rib(x) + relief(x, y / STREAK),
+        |x, _| {
+            let (k, off) = nearest(x);
+            if off < cut(k)[0] {
                 3
             } else {
                 0
@@ -1557,8 +1537,8 @@ mod tests {
         // line is lost and no rib is thinner than the lines beside it.
         let wide: Vec<f32> = (0..40).map(|k| 2.0 * cut(k)[0]).collect();
         for (k, w) in wide.iter().enumerate() {
-            assert!(rib((k as f32 + 0.5) * PITCH, 1.0).abs() < 1e-3, "rib {k}");
-            let deep = -rib(k as f32 * PITCH, 1.0);
+            assert!(rib((k as f32 + 0.5) * PITCH).abs() < 1e-3, "rib {k}");
+            let deep = -rib(k as f32 * PITCH);
             assert!((deep - CUT_DEEP - CROWN).abs() < 1e-3, "line {k}: {deep}");
             assert!(
                 (0.59 * CUT..1.41 * CUT).contains(w) && *w < PITCH / 2.0,

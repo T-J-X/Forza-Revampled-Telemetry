@@ -1,6 +1,6 @@
 //! PaganiHorologerie's bespoke assets (`assets/clusters/pagani_horologerie/`, ledger
 //! `assets/clusters/pagani_horologerie/ASSETS.md`), set `pagani_horologerie`: the Pagani Utopia's
-//! binnacle from board v4.2 (`crates/fh6-clusters/src/clusters/pagani_horologerie/RESEARCH.md`;
+//! binnacle from boards v4.0 to v4.4 (`crates/fh6-clusters/src/clusters/pagani_horologerie/RESEARCH.md`;
 //! board, photos and masters in `D:\FH6\dashes\pagani_horologerie\`).
 //!
 //! - **Milling macro (ComfyUI, SDXL):** the uneven grain of a blasted aluminium face, seamless and
@@ -123,8 +123,8 @@ impl Grade {
 }
 
 /// The material of a finish: real colours, which the exposure and the grade bring to the dash. The
-/// lathe's marks and the carbon's weave are in the mesh. The silver and its hub have a fine grain as well,
-/// calmer than the car's own (A8, A9): turned faces this smooth show one even tone between their wedges.
+/// lathe's marks and the carbon's weave are in the mesh, so the silver, its hub and the buttons need no
+/// grain: the car's are smooth, with nothing but their fan of light (A8, A9, G1).
 fn material(f: Finish) -> Mat {
     const ALU: [f32; 3] = [0.84, 0.88, 0.95];
     const SILVER: [f32; 3] = [0.88, 0.89, 0.91];
@@ -144,12 +144,9 @@ fn material(f: Finish) -> Mat {
         Finish::Ticks => mat::polished([0.047, 0.048, 0.052]).rough(0.38),
         Finish::Bevel => mat::polished([0.10, 0.10, 0.11]).rough(0.36),
         Finish::Collar => mat::polished([0.29, 0.30, 0.32]).rough(0.34),
-        Finish::Silver => mat::machined_alu().color(SILVER).rough(0.26).set("grain", 1.2),
+        Finish::Silver => mat::polished(SILVER).rough(0.28),
         Finish::Almond => mat::brushed(SILVER).rough(0.26).set("aniso", 0.0),
-        Finish::Steel => mat::machined_alu()
-            .color([0.82, 0.86, 0.94])
-            .rough(0.30)
-            .set("grain", 1.2),
+        Finish::Steel => mat::polished([0.82, 0.86, 0.94]).rough(0.30),
         Finish::Rolled => mat::polished(NICKEL).rough(0.30),
         Finish::Blasted => mat::machined_alu()
             .color([0.40, 0.405, 0.425])
@@ -204,6 +201,7 @@ fn ring_rig() -> Rig {
         hdri_rot: 0.0,
         target: [0.0, 0.0, 0.0],
         exposure: STOPS,
+        env: None,
     }
 }
 
@@ -518,7 +516,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         return Ok(());
     }
     let mut md = String::from(
-        "# PaganiHorologerie assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters pagani_horologerie build --set pagani_horologerie` (recipe `tools/asset-forge/src/recipes/pagani_horologerie.rs`, from board v4.3). The plate covers the cockpit envelope at 1:1 (1440x560 from (-720, -320), local 4K px); each sprite is a square frame with the pivot at its centre, the turning ones at 2x. The plate's, the hub's and the bearing's `_k0` is the rest key and `_k1` and `_k2` are the G-swing keys; the needle's `_k0` to `_k7` are the light from eight sides, 45 degrees apart from -135. The cluster draws its procedural hardware when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# PaganiHorologerie assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters pagani_horologerie build --set pagani_horologerie` (recipe `tools/asset-forge/src/recipes/pagani_horologerie.rs`, from boards v4.0 to v4.4). The plate covers the cockpit envelope at 1:1 (1440x560 from (-720, -320), local 4K px); each sprite is a square frame with the pivot at its centre, the turning ones at 2x. The plate's, the hub's and the bearing's `_k0` is the rest key and `_k1` and `_k2` are the G-swing keys; the needle's `_k0` to `_k7` are the light from eight sides, 45 degrees apart from -135. The cluster draws its procedural hardware when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     for r in rows {
         let _ = writeln!(md, "{r}");
