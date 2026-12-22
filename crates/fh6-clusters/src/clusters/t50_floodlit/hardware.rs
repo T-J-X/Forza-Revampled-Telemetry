@@ -43,15 +43,18 @@ const UNDER: [f32; 4] = [1.6, 3.6, 2.6, 0.6];
 /// The needle is a blade: its flanks lean this far (degrees) to either side of its ridge, so the lamps
 /// light one of them more than the other.
 const LEAN: f32 = 40.0;
-/// How much of its white the flank that gets no light would lose. On the car even the darker flank
-/// glows white.
-const DARKER: f32 = 0.5;
+/// How much of its white the flank that gets no light would lose. On the car both flanks glow white:
+/// 0.95 on the wide one and 0.92 on the narrow one, with 0.41 in the groove between them (photo 01).
+const DARKER: f32 = 0.15;
 /// A flank's white, as bright as the print (linear).
 const WHITE: f32 = 0.93;
-/// The groove along the ridge, in the lamps' own colour as on photo 01, as shares of the needle's width:
-/// half its width to its soft ends, and how far it lies towards the darker flank, so that the bright one
-/// looks the wider.
-const GROOVE: [f32; 2] = [0.15, 0.24];
+/// The groove along the needle, as shares of its width: how far its middle lies from the leading flank,
+/// and half its width at its foot and at its top. On photo 01 it takes a quarter of the width, three
+/// eighths in from the trailing edge. A narrower one breaks into beads on a slanted needle.
+const GROOVE: [f32; 3] = [0.625, 0.06, 0.19];
+/// How much of the lamps' colour the groove shows: (0.02, 0.45, 0.76) at rest, and (0.10, 0.45, 0.75) on
+/// photo 01. It is the same in every state, so the needle keeps its line on the shift.
+const GROOVE_LIGHT: f32 = 1.43;
 /// The light on the red tip: its radius, its place (px from the centre) and its strength.
 const TIP_SHINE: [f32; 3] = [1.3, 175.4, 0.55];
 /// The gear cap stands over the needle's root and shades it: this deep, over this many px.
@@ -419,16 +422,16 @@ impl Hardware {
         });
         // The flank that leans away from the lamps is the darker one, in their colour, and between the
         // two runs the groove.
-        let hue = seat_light(1, light, lamps, 0.0);
+        let groove = exposed(seat_colour(1, light, lamps, 0.0), GROOVE_LIGHT);
         let white = Color::linear(WHITE, WHITE, WHITE, 1.0);
-        let [near, far] = shares.map(|share| white.lerp(exposed(hue, 0.6), (1.0 - share) * DARKER));
+        let [near, far] = shares.map(|share| white.lerp(groove, (1.0 - share) * DARKER));
         let across = dir.perp() * (FLANKS[0] * wide);
-        let [half, off] = GROOVE;
-        let ridge = 0.5 + off * (shares[0] - shares[1]);
+        let [middle, foot, top] = GROOVE;
         let blend = Gradient::linear(across, -across)
-            .stop(ridge - half, near)
-            .stop(ridge, exposed(hue, 0.8))
-            .stop(ridge + half, far);
+            .stop(middle - top, near)
+            .stop(middle - foot, groove)
+            .stop(middle + foot, groove)
+            .stop(middle + top, far);
         let flanks = blade(dir, shaft, FLANKS.map(|half| half * wide));
         p.fill(&Shape::Polygon { points: &flanks }, blend);
         let [depth, way] = ROOT;

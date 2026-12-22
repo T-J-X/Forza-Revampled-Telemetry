@@ -26,6 +26,19 @@ const HOUSING: Rect = Rect {
 /// The lights the housing was rendered under: at rest, and swung either way by lateral G
 /// (degrees, as `VirtualLight` counts them).
 const KEYS: [f32; 3] = [-135.0, -160.0, -110.0];
+/// Black behind the housing's slits, over the lower pad and beside the switches: the left side, the
+/// right one is its mirror. Where the car's own dials are only dimmed behind the dash, their light
+/// would shine through (TJX, 2026-12-22).
+const BACKS: [Rect; 2] = [
+    Rect {
+        min: Vec2::new(-642.0, 250.0),
+        max: Vec2::new(-219.0, 274.0),
+    },
+    Rect {
+        min: Vec2::new(-684.0, -84.0),
+        max: Vec2::new(-629.0, 229.0),
+    },
+];
 /// The pod's outer edge, for the compact layout, which shows nothing else of the housing.
 const POD: f32 = 264.4;
 /// The hole in the housing, and a little more, so that no seam shows.
@@ -144,6 +157,14 @@ fn cell(column: usize, row: usize, columns: usize, rows: usize) -> Rect {
     Rect::from_xywh(column as f32 * w, row as f32 * h, w, h)
 }
 
+/// `left` on the other side of the dial.
+fn mirrored(left: Rect) -> Rect {
+    Rect {
+        min: vec2(-left.max.x, left.min.y),
+        max: vec2(-left.min.x, left.max.y),
+    }
+}
+
 /// The other key the housing's light leans to at `angle` (degrees), and how far.
 fn lean(angle: f32) -> (usize, f32) {
     let other = if angle < KEYS[0] { 1 } else { 2 };
@@ -222,6 +243,11 @@ impl Plates {
         } else {
             Shape::rect(HOUSING)
         };
+        if !compact {
+            for back in BACKS.into_iter().flat_map(|left| [left, mirrored(left)]) {
+                p.fill(&Shape::rect(back), Color::BLACK);
+            }
+        }
         let (other, t) = lean(angle);
         p.fill(&shape, ImagePaint::new(self.housing[0], HOUSING));
         if t > 1e-3 {
@@ -471,6 +497,32 @@ mod tests {
                     "key {key}: the cut-out's corner {corner:?} stands {beside} px from the housing"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn a_dimmed_dial_behind_the_dash_does_not_shine_through_its_housing() {
+        let stand = binnacle::row(ClusterTheme::T50Floodlit, &AppConfig::default()).map(|row| row.stand);
+        let Some(Stand::Case(Shape::Polygon { points })) = stand else {
+            panic!("the housing is not the dash's own case: {stand:?}");
+        };
+        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/clusters/t50_floodlit");
+        let backs = BACKS.map(|left| [left, mirrored(left)]);
+        for key in 0..KEYS.len() {
+            let bytes = std::fs::read(format!("{folder}/housing_k{key}.png")).expect("the housing's picture");
+            let (w, h, rgba) = decode_png(&bytes).expect("it decodes");
+            let (mut slits, mut open) = (0, 0);
+            for (x, y) in (0..h).flat_map(|y| (0..w).map(move |x| (x, y))) {
+                let at = vec2(x as f32 + 0.5, y as f32 + 0.5) + HOUSING.min;
+                let see_through = rgba[4 * (y * w + x) as usize + 3] < 250 && at.length() > HOLE + 2.0;
+                if see_through && polygon_distance(points, at + CENTRE) < -1.5 {
+                    slits += 1;
+                    open += u32::from(!backs.iter().flatten().any(|back| back.contains(at)));
+                }
+            }
+            // What is left are crevices of a few pixels between the knobs, at the very edge.
+            assert!(slits > 4000, "key {key}: only {slits} px of slits, so the backs can go");
+            assert!(open < 400, "key {key}: light comes through {open} px of the housing");
         }
     }
 

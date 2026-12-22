@@ -1918,7 +1918,7 @@ mod tests {
         // dashes here have no housing, charm or weather: this row is all that can differ.
         let edit = EditState::default();
         let mut cfg = AppConfig {
-            cockpit_hud_style: ClusterTheme::T50Floodlit,
+            cockpit_hud_style: ClusterTheme::LfaV10Nurburgring,
             ..AppConfig::default()
         };
         let mut to = |theme| {
@@ -1928,7 +1928,7 @@ mod tests {
         };
         assert!(to(ClusterTheme::BoschDdu), "the row goes");
         assert!(to(ClusterTheme::KoenigseggGyro), "the row comes");
-        assert!(!to(ClusterTheme::T50Floodlit), "the next dash has it too");
+        assert!(!to(ClusterTheme::LfaV10Nurburgring), "the next dash has it too");
     }
 
     #[test]
