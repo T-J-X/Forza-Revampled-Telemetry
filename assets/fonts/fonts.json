@@ -185,6 +185,14 @@
         }
       ],
       "id": "saira",
+      "instances": [
+        300,
+        400,
+        450,
+        500,
+        600,
+        700
+      ],
       "licence": "OFL-1.1",
       "licence_file": "fonts/saira/OFL.txt",
       "roles": [
@@ -459,6 +467,13 @@
         }
       ],
       "id": "noto-sans",
+      "instances": [
+        300,
+        400,
+        500,
+        550,
+        600
+      ],
       "licence": "OFL-1.1",
       "licence_file": "fonts/noto-sans/OFL.txt",
       "roles": [
@@ -1413,7 +1428,9 @@
         300,
         400,
         500,
-        600
+        600,
+        700,
+        800
       ],
       "licence": "OFL-1.1",
       "licence_file": "fonts/albert-sans/OFL.txt",

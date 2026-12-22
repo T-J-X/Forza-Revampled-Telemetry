@@ -79,16 +79,19 @@ use fh6_kit::{
 
 /// The tokens' family key of the AMG MBUX default palette.
 const PALETTE_KEY: &str = "amgMbux";
-/// The numeral face: a light, open grotesk close to the real display's corporate sans (OFL).
-const NUMERAL_FAMILY: &str = "Barlow Semi Condensed";
+/// The numeral face: Saira at its normal width, the nearest of the pack (OFL) to the figures on
+/// the W214's display, laid over its photo.
+const NUMERAL_FAMILY: &str = "Saira";
 /// Weights: the gear, the other numerals, the labels.
-const GEAR_WEIGHT: u16 = 400;
-const NUMERAL_WEIGHT: u16 = 500;
+const GEAR_WEIGHT: u16 = 600;
+const NUMERAL_WEIGHT: u16 = 450;
 /// The rpm figure on the glowing road is heavier than the speed, so its strokes hold 4.5:1.
 const RPM_WEIGHT: u16 = 500;
 const LABEL_WEIGHT: u16 = 500;
-/// The real display sets its figures in a slightly sloped face (synthetic slant).
-const NUMERAL_SLANT: f32 = 0.10;
+/// The words on the real display are an upright, narrow sans; the figures lean.
+const WORD_FAMILY: &str = "Roboto Condensed";
+/// How far the real display's figures lean (the tangent of 15.6 degrees, measured on its photo).
+const NUMERAL_SLANT: f32 = 0.28;
 /// The brightest that a part which never changes may show on black, as relative luminance
 /// (tokens `motion.idle.staticLumaMaxPct`, 20%): labels, ticks, scale numerals, units, logo.
 const STATIC_LUMA: f32 = 0.18;
@@ -387,10 +390,7 @@ impl AmgMbuxSuperscreen {
                 .fonts
                 .find(NUMERAL_FAMILY, RPM_WEIGHT, false)
                 .unwrap_or(display_role),
-            labels: setup
-                .fonts
-                .find(NUMERAL_FAMILY, LABEL_WEIGHT, false)
-                .unwrap_or(text_role),
+            labels: setup.fonts.find(WORD_FAMILY, LABEL_WEIGHT, false).unwrap_or(text_role),
             wide: setup.fonts.role(FontRole::Wide),
             display_role,
         };
@@ -721,7 +721,13 @@ impl Cluster for AmgMbuxSuperscreen {
         self.draw_rpm(p, &pal, numerals);
         // The gear is the brightest type, outside the bloom: the real display's gear does not
         // glow.
-        self.gear.draw_with(p, g.gear, gear_face, g.gear_cap, pal.roles.ink);
+        p.scoped(|p| {
+            let lean = Affine::translate(-g.gear)
+                .then(&Affine::skew_x(-NUMERAL_SLANT))
+                .then(&Affine::translate(g.gear));
+            p.transform(&lean);
+            self.gear.draw_with(p, g.gear, gear_face, g.gear_cap, pal.roles.ink);
+        });
         self.draw_m(p, &pal, gear_face);
     }
 
@@ -1135,12 +1141,16 @@ impl AmgMbuxSuperscreen {
         let r = &self.readouts;
         // The scale numerals sit a step under the other static type (well clear of the cap).
         let ink = static_ink(pal.roles.ink, SCALE_LUMA);
-        let mut num_style = TextStyle::new(self.faces.labels, g.scale_cap).paint(ink).tabular();
+        let tight = p.fonts().tabular_tight(self.faces.numerals);
+        let mut num_style = TextStyle::new(self.faces.numerals, g.scale_cap)
+            .paint(ink)
+            .tabular()
+            .tracking(tight);
         num_style.slant = NUMERAL_SLANT;
-        let unit_style = TextStyle::new(self.faces.labels, g.unit_cap)
+        let mut unit_style = TextStyle::new(self.faces.numerals, g.unit_cap)
             .paint(static_ink(pal.roles.ink, STATIC_LUMA * 0.8))
-            .tracking(0.04)
             .align(Align::Center, VAlign::CapMiddle);
+        unit_style.slant = NUMERAL_SLANT;
         let t0 = g.scale_t(0.0);
         let t1 = g.scale_t(1.0);
         for (side, full, shown) in [
@@ -1171,7 +1181,10 @@ impl AmgMbuxSuperscreen {
                 let value = (full * f).round() as i64;
                 p.number(pos, value, digits(value), &num_style, None);
             }
-            let mut value_style = TextStyle::new(numerals, g.value_cap).paint(pal.roles.ink).tabular();
+            let mut value_style = TextStyle::new(numerals, g.value_cap)
+                .paint(pal.roles.ink)
+                .tabular()
+                .tracking(p.fonts().tabular_tight(numerals));
             value_style.slant = NUMERAL_SLANT;
             let pos = if side < 0.0 { g.torque_value } else { g.power_value };
             let unit = if side < 0.0 {
@@ -1286,7 +1299,10 @@ impl AmgMbuxSuperscreen {
             SpeedUnit::Mph => (self.readouts.boost_shown, "psi", 1),
             SpeedUnit::Kmh => (self.readouts.boost_shown, "bar", 2),
         };
-        let mut style = TextStyle::new(numerals, g.value_cap).paint(pal.roles.ink).tabular();
+        let mut style = TextStyle::new(numerals, g.value_cap)
+            .paint(pal.roles.ink)
+            .tabular()
+            .tracking(p.fonts().tabular_tight(numerals));
         style.slant = NUMERAL_SLANT;
         draw_fixed(p, c + vec2(0.0, -4.0), value, decimals, &style);
         p.text(c + vec2(0.0, 26.0), unit, &small);
@@ -1382,7 +1398,8 @@ impl AmgMbuxSuperscreen {
                     .stop(1.0, Color::TRANSPARENT),
             );
         });
-        let mut style = TextStyle::new(numerals, g.speed_cap).paint(pal.roles.ink).tabular();
+        // One figure: 118 keeps together, and only a new ten moves it.
+        let mut style = TextStyle::new(numerals, g.speed_cap).paint(pal.roles.ink).set_figures();
         style.slant = NUMERAL_SLANT;
         let v = self.readouts.speed_shown;
         p.number(g.speed, v, digits(v), &style, None);
@@ -1398,10 +1415,10 @@ impl AmgMbuxSuperscreen {
                     .stop(1.0, Color::TRANSPARENT),
             );
         });
-        let unit = TextStyle::new(self.faces.labels, g.speed_unit_cap)
+        let mut unit = TextStyle::new(self.faces.numerals, g.speed_unit_cap)
             .paint(static_ink(pal.roles.ink, STATIC_LUMA))
-            .tracking(0.04)
             .align(Align::Center, VAlign::CapMiddle);
+        unit.slant = NUMERAL_SLANT;
         p.text(g.speed_unit, speed_unit(self.drive.speed_unit), &unit);
     }
 
@@ -1441,7 +1458,8 @@ impl AmgMbuxSuperscreen {
         };
         let mut style = TextStyle::new(face, g.rpm_cap)
             .paint(pal.roles.ink.intensity(1.0))
-            .tabular();
+            .tabular()
+            .tracking(p.fonts().tabular_tight(face));
         style.slant = NUMERAL_SLANT;
         let v = (self.readouts.rpm_shown / 100) * 100;
         if v < 10_000 {
@@ -1455,10 +1473,10 @@ impl AmgMbuxSuperscreen {
         } else {
             p.number(g.rpm, v, 5, &style, None);
         }
-        let unit = TextStyle::new(self.faces.labels, g.unit_cap)
+        let mut unit = TextStyle::new(self.faces.numerals, g.unit_cap)
             .paint(static_ink(pal.roles.ink, STATIC_LUMA).lerp(pal.roles.ink, glow))
-            .tracking(0.04)
             .align(Align::Center, VAlign::CapMiddle);
+        unit.slant = NUMERAL_SLANT;
         p.text(g.rpm_unit, "rpm", &unit);
     }
 }

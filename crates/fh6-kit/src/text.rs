@@ -141,6 +141,10 @@ pub enum Figures {
     Proportional,
     /// Fixed 0.60 em cells for `0-9`, so values never shift as they change.
     Tabular,
+    /// For [`crate::Painter::number`]: every digit at its own width with kerning, so 118 stays
+    /// one figure, and only the last digit in a cell of the font's widest digit, so counting
+    /// moves nothing. In any other run it is the same as [`Figures::Proportional`].
+    Set,
 }
 
 /// How to set a run of text.
@@ -202,6 +206,13 @@ impl TextStyle {
     #[must_use]
     pub fn tabular(mut self) -> Self {
         self.figures = Figures::Tabular;
+        self
+    }
+
+    /// With figures set at their own widths, the last digit in a fixed cell ([`Figures::Set`]).
+    #[must_use]
+    pub fn set_figures(mut self) -> Self {
+        self.figures = Figures::Set;
         self
     }
 
@@ -927,11 +938,42 @@ impl Fonts {
         (widest - TABULAR_CELL_EM).max(0.0) + air.max(0.0)
     }
 
+    /// The tracking (em) that makes a tabular cell exactly as wide as the widest digit of `font`:
+    /// below 0 for narrow faces, whose digits stand apart in the 0.60 em cell. For figures that
+    /// change in every place at once (rpm, power); a speed reads better with [`Figures::Set`].
+    #[must_use]
+    pub fn tabular_tight(&self, font: FontId) -> f32 {
+        let widest = self.faces.get(usize::from(font.0)).map_or(0.0, |f| f.digit_em);
+        if widest > 0.0 {
+            widest - TABULAR_CELL_EM
+        } else {
+            0.0
+        }
+    }
+
     /// Width of one tabular digit cell for `style`, in local units.
     #[must_use]
     pub fn tabular_cell(&self, style: &TextStyle) -> f32 {
         let em = finite_or(style.cap, 0.0).max(0.0) / self.cap_ratio(style.font);
         em * (TABULAR_CELL_EM + style.tracking)
+    }
+
+    /// Under [`Figures::Set`]: the width of the digits before the last one with their spacing, and
+    /// the width of the last one's cell (the font's widest digit), in local units.
+    #[must_use]
+    pub fn set_widths(&self, head: &str, style: &TextStyle) -> (f32, f32) {
+        let em = finite_or(style.cap, 0.0).max(0.0) / self.cap_ratio(style.font);
+        let widest = self
+            .faces
+            .get(usize::from(style.font.0))
+            .map_or(TABULAR_CELL_EM, |f| f.digit_em);
+        let head_w = if head.is_empty() {
+            0.0
+        } else {
+            // `measure` leaves out the spacing behind the last glyph.
+            self.measure(head, style).width + style.tracking * em
+        };
+        (head_w, em * widest)
     }
 
     /// Measures `text` in `style`.
@@ -1573,7 +1615,7 @@ mod tests {
         let loaded = f.load_dir(&dir).unwrap();
         // 46 families (2026-11-29): the static files, plus each variable font at the `wght`
         // instances its `fonts.json` entry lists (300 / 400 / 500 / 600 when it lists none).
-        assert_eq!(loaded.len(), 175, "loaded {}", loaded.len());
+        assert_eq!(loaded.len(), 180, "loaded {}", loaded.len());
         assert!(loaded.len() < MAX_FACES);
         assert_eq!(f.atlas.dirty.len(), uploads_before, "no glyph is rasterised at load");
         assert_eq!(f.families().len(), 46, "{:?}", f.families());
@@ -1635,6 +1677,35 @@ mod tests {
         f.ensure_preloaded(semibold);
         assert_eq!(f.faces[usize::from(semibold.0)].glyphs.len(), glyphs);
         assert!(!f.faces[usize::from(light.0)].preloaded, "other faces stay deferred");
+    }
+
+    #[test]
+    fn set_figures_keep_a_number_together_and_every_digit_fits_the_last_cell() {
+        let mut f = fonts();
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
+        f.load_dir(&dir).unwrap();
+        for (family, weight) in [("Inter Tight", 700), ("Outfit", 500), ("Manrope", 600)] {
+            let id = f.find(family, weight, false).unwrap();
+            f.ensure_preloaded(id);
+            let set = TextStyle::new(id, 100.0).set_figures();
+            let (head, cell) = f.set_widths("11", &set);
+            let three_cells = 3.0 * f.tabular_cell(&set);
+            assert!(
+                head + cell < three_cells * 0.9,
+                "{family}: 118 is {} of {three_cells}",
+                head + cell
+            );
+            for digit in ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"] {
+                let w = f.measure(digit, &set).width;
+                assert!(w <= cell + 0.01, "{family}: {digit} is {w} wide in a cell of {cell}");
+            }
+            assert_eq!(f.set_widths("", &set).0, 0.0, "a single digit has nothing before it");
+            let tight = TextStyle::new(id, 100.0).tabular().tracking(f.tabular_tight(id));
+            assert!(
+                (f.tabular_cell(&tight) - cell).abs() < 0.01,
+                "{family}: one cell, one width"
+            );
+        }
     }
 
     #[test]

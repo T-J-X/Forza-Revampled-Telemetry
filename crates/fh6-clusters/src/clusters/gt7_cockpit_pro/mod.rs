@@ -145,7 +145,7 @@ const FLASH_ALPHA: f32 = 0.4;
 const KEYLINE: f32 = 3.0;
 const KEYLINE_ALPHA: f32 = 0.9;
 const SPEED_WEIGHT: f32 = 0.3;
-const LABEL_TRACKING: f32 = 0.08;
+const LABEL_TRACKING: f32 = 0.0;
 /// Power: watts per horsepower, and the change the readout waits for (display units).
 const W_PER_HP: f32 = 745.699_9;
 const POWER_HOLD: f32 = 3.0;
@@ -168,7 +168,7 @@ struct Faces {
     speed: FontId,
     /// Gear and the tile's digit (Orbitron 600).
     gear: FontId,
-    /// Units, labels and side readouts (Titillium Web 600).
+    /// Units, labels and side readouts (Inter, the nearest of the pack to the game's own).
     label: FontId,
     /// The logo zone's wordmark.
     wide: FontId,
@@ -461,7 +461,7 @@ impl Gt7CockpitPro {
         let faces = Faces {
             speed,
             gear: setup.fonts.find("Orbitron", 600, false).unwrap_or(display),
-            label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
+            label: setup.fonts.find("Inter", 500, false).unwrap_or(text),
             wide: setup.fonts.find("Michroma", 400, false).unwrap_or(wide),
             tracking,
         };

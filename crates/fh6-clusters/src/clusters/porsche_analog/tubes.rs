@@ -290,13 +290,13 @@ impl PorscheAnalog {
             p.text(at, label, &style);
         }
         self.draw_pointer(p, c, angle(self.speed_needle.value()), g.pointer, pal);
-        // The digits: tabular, centred by their count (the field never jitters within a count).
+        // The digits: one figure (118 keeps together), centred; only a new ten moves it.
         let value = self.speed.value().clamp(0, 999);
         let cells = digits(value);
         let digits_style = TextStyle::new(self.faces.speed, g.speed_cap)
             .paint(pal.roles.ink.with_alpha(0.94))
             .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
+            .set_figures();
         p.number(c + vec2(0.0, -6.0), value, cells, &digits_style, None);
         let unit = TextStyle::new(self.faces.label, self.unit_cap * 0.8)
             .paint(pal.roles.ink_label)
@@ -369,7 +369,8 @@ impl PorscheAnalog {
         let value = TextStyle::new(self.faces.speed, G_VALUE.1)
             .paint(roles.ink)
             .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
+            .tabular()
+            .tracking(p.fonts().tabular_tight(self.faces.speed));
         let unit = TextStyle::new(self.faces.label, self.micro_cap * 0.8)
             .paint(roles.ink_label)
             .align(Align::Left, VAlign::CapMiddle);
@@ -412,7 +413,8 @@ impl PorscheAnalog {
         let style = TextStyle::new(self.faces.speed, g.speed_cap * 0.7)
             .paint(pal.roles.ink.with_alpha(0.94))
             .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
+            .tabular()
+            .tracking(p.fonts().tabular_tight(self.faces.speed));
         fixed(p, c + vec2(0.0, -4.0), value, decimals, &style);
         let label = TextStyle::new(self.faces.label, self.unit_cap * 0.8)
             .paint(pal.roles.ink_label)
@@ -448,7 +450,8 @@ impl PorscheAnalog {
         let ends = TextStyle::new(self.faces.dial, FAR_END.1)
             .paint(self.numeral_ink(pal).with_alpha(super::LEVEL_HALF))
             .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
+            .tabular()
+            .tracking(p.fonts().tabular_tight(self.faces.dial));
         let end_cell = p.fonts().tabular_cell(&ends);
         let r_end = g.far_arc_r - FAR_END.0;
         let outward = (a1 - a0).signum();
@@ -463,7 +466,8 @@ impl PorscheAnalog {
         let style = TextStyle::new(self.faces.speed, FAR_VALUE.1)
             .paint(pal.roles.ink)
             .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
+            .tabular()
+            .tracking(p.fonts().tabular_tight(self.faces.speed));
         let width = Digits::of(gauge.value, gauge.decimals).width(p.fonts().tabular_cell(&style));
         let (x, fit) = far_value_fit(width);
         let style = TextStyle {

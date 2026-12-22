@@ -474,10 +474,17 @@ impl<'f> Painter<'f> {
     /// Draws an integer in `cells` fixed-width digit cells (tabular, tokens `type`): cells
     /// without a digit show a ghost `8` in `ghost` when given, so the field width never changes.
     /// `pos` is the field's anchor per `style.align`. Allocation-free.
+    ///
+    /// With [`Figures::Set`](crate::text::Figures::Set) the digits stand at their own widths, only
+    /// the last one in a fixed cell: `pos` anchors the figure itself, there is no ghost, and the
+    /// rectangle returned is as wide as the figure. Right-aligned, counting moves no digit.
     pub fn number(&mut self, pos: Vec2, value: i64, cells: u8, style: &TextStyle, ghost: Option<Paint>) -> Rect {
         let mut buf = [0u8; 24];
         let text = format_int(value, &mut buf);
         let cells = usize::from(cells.clamp(1, 20));
+        if style.figures == crate::text::Figures::Set {
+            return self.set_number(pos, &text[text.len().saturating_sub(cells)..], style);
+        }
         let mut tab = *style;
         tab.figures = crate::text::Figures::Tabular;
         let cell_w = self.fonts.tabular_cell(&tab);
@@ -506,6 +513,27 @@ impl<'f> Painter<'f> {
     }
 
     // ----- internals ---------------------------------------------------------------------
+
+    /// [`Painter::number`] with `Figures::Set`; `digits` is ASCII.
+    fn set_number(&mut self, pos: Vec2, digits: &str, style: &TextStyle) -> Rect {
+        let (head, last) = digits.split_at(digits.len().saturating_sub(1));
+        let mut own = *style;
+        own.figures = crate::text::Figures::Proportional;
+        own.align = crate::text::Align::Left;
+        let (head_w, cell) = self.fonts.set_widths(head, &own);
+        let width = head_w + cell;
+        let left = match style.align {
+            crate::text::Align::Left => pos.x,
+            crate::text::Align::Center => pos.x - width * 0.5,
+            crate::text::Align::Right => pos.x - width,
+        };
+        if !head.is_empty() {
+            self.text(vec2(left, pos.y), head, &own);
+        }
+        own.align = crate::text::Align::Center;
+        let r = self.text(vec2(left + head_w + cell * 0.5, pos.y), last, &own);
+        Rect::from_points(vec2(left, r.min.y), vec2(left + width, r.max.y))
+    }
 
     fn draw(&mut self, shape: &Shape<'_>, paint: &Paint, coverage_mode: u32, style: [f32; 4], flags: u32, pad: f32) {
         let enc = match *shape {

@@ -168,7 +168,7 @@ const FLASH_ALPHA: f32 = 0.4;
 const SPEED_WEIGHT: f32 = 0.3;
 /// Labels' tracking (em) and the logo zone's wordmark cap and tracking. A wordmark that would
 /// shrink under the label floor to fit is set in the label face at that floor instead.
-const LABEL_TRACKING: f32 = 0.08;
+const LABEL_TRACKING: f32 = 0.0;
 const LOGO_CAP: f32 = 28.0;
 const LOGO_TRACKING: f32 = 0.3;
 const LOGO_MIN_CAP: f32 = 22.0;
@@ -190,7 +190,7 @@ struct Faces {
     speed: FontId,
     /// Gear and the tile's digit (Orbitron 600).
     gear: FontId,
-    /// Units and labels (Titillium Web 600).
+    /// Units and labels (Inter, the nearest of the pack to the game's own).
     label: FontId,
     /// The logo zone's wordmark.
     wide: FontId,
@@ -457,7 +457,7 @@ impl Gt7HoodPro {
         let faces = Faces {
             speed,
             gear: setup.fonts.find("Orbitron", 600, false).unwrap_or(display),
-            label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
+            label: setup.fonts.find("Inter", 600, false).unwrap_or(text),
             wide,
             tracking,
         };

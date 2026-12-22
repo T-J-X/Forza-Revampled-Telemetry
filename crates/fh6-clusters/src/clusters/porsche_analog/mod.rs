@@ -95,7 +95,7 @@ const SHIFT_HYSTERESIS_RPM: f32 = fh6_kit::tokens::RevStages::DEFAULT_HYSTERESIS
 const RESUME_DT: f32 = 0.09;
 /// A two-character gear ("10") is drawn at this share of the gear cap, so it stays inside the
 /// magnifier's view and clear of the "+".
-const TWO_DIGIT_GEAR: f32 = 0.76;
+const TWO_DIGIT_GEAR: f32 = 0.65;
 /// A cluster built mid-race settles the gear glyph's entry motion in this many steps of this
 /// length (s) before its first draw.
 const GEAR_SETTLE_STEPS: u32 = 30;
@@ -566,13 +566,10 @@ impl PorscheAnalog {
         let dial_role = setup.fonts.role(FontRole::Dial);
         let text = setup.fonts.role(FontRole::Text);
         let faces = Faces {
-            dial: setup
-                .fonts
-                .find("Barlow Semi Condensed", 600, false)
-                .unwrap_or(dial_role),
-            gear: setup.fonts.find("Barlow Semi Condensed", 700, false).unwrap_or(display),
-            speed: setup.fonts.find("Barlow Semi Condensed", 600, false).unwrap_or(display),
-            label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
+            dial: setup.fonts.find("Albert Sans", 700, false).unwrap_or(dial_role),
+            gear: setup.fonts.find("Albert Sans", 800, false).unwrap_or(display),
+            speed: setup.fonts.find("Albert Sans", 600, false).unwrap_or(display),
+            label: setup.fonts.find("Albert Sans", 600, false).unwrap_or(text),
             wide: setup.fonts.role(FontRole::Wide),
             role_display: display,
         };
@@ -1043,7 +1040,8 @@ impl PorscheAnalog {
         // Every thousand, or every other one where two-digit numerals would run together (a
         // face to 14,000 or more).
         let spacing = (inner - NUM_GAP - g.num_cap * 0.5) * scale.per_rpm() * 1000.0;
-        let step = numeral_step(spacing, p.fonts().tabular_cell(&style));
+        let cell = style.tracking(p.fonts().tabular_tight(self.faces.dial));
+        let step = numeral_step(spacing, p.fonts().tabular_cell(&cell));
         for k in (0..=scale.thousands()).step_by(step) {
             let Some(label) = NUMERALS.get(k as usize) else {
                 break;

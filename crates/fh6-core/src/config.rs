@@ -220,6 +220,15 @@ impl SpeedUnit {
             SpeedUnit::Kmh => "KM/H",
         }
     }
+
+    /// The same label in lower case (`"mph"`, `"km/h"`), as cars and phones print it today.
+    #[must_use]
+    pub fn label_lower(self) -> &'static str {
+        match self {
+            SpeedUnit::Mph => "mph",
+            SpeedUnit::Kmh => "km/h",
+        }
+    }
 }
 
 impl FromStr for SpeedUnit {

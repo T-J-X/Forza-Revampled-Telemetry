@@ -14,7 +14,7 @@
 //! |---|---|---|---|
 //! | 1 | shift line: 16 pills, outside-in onto the centre pair | 52 × 12, pitch 60, y −300 | 62 × 10, pitch 70, y −204 |
 //! | 1 | gear (Noto Sans 600) | cap 160 at (490, −170) | cap 150 at (470, −110) |
-//! | 2 | speed (Noto Sans 500), unit under it | cap 96 at (490, 14) | cap 84 at (470, 46) |
+//! | 2 | speed (Noto Sans 550), unit under it | cap 96 at (490, 14) | cap 84 at (470, 46) |
 //! | 3 | power line: centre-zero, power to the right, negative power to the left in green | ±216 at y 226 | ±200 at y 170 |
 //! | 3 | rpm and power figures under their two-language labels | x −560 and −420, y 164 to 214 | x −530 and −410, y 114 to 158 |
 //! | 4 | road scene ([`scene`]) | 720 × 492 from (−360, −252) | 660 × 362 from (−330, −182) |
@@ -430,7 +430,7 @@ impl TeslaAdas {
         let kanji = japanese_face(setup);
         let faces = Faces {
             gear: setup.fonts.find("Noto Sans", 600, false).unwrap_or(display),
-            figure: setup.fonts.find("Noto Sans", 500, false).unwrap_or(display),
+            figure: setup.fonts.find("Noto Sans", 550, false).unwrap_or(display),
             label: setup.fonts.find("Noto Sans", 500, false).unwrap_or(text),
             kanji,
             wide: setup.fonts.role(FontRole::Wide),
@@ -693,7 +693,8 @@ impl TeslaAdas {
         let time = TextStyle::new(self.faces.figure, g.lap_cap)
             .paint(pal.roles.ink)
             .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
+            .tabular()
+            .tracking(p.fonts().tabular_tight(self.faces.figure));
         p.text(vec2(g.card.x, g.lap_y[0]), lap.time.as_str(), &time);
         let line = TextStyle::new(self.faces.label, LAP_LINE_CAP)
             .paint(pal.roles.ink)
@@ -707,7 +708,8 @@ impl TeslaAdas {
         let value = TextStyle::new(self.faces.figure, g.status_cap)
             .paint(pal.roles.ink)
             .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
+            .tabular()
+            .tracking(p.fonts().tabular_tight(self.faces.figure));
         let [y_label, y_latin, y_value] = g.status_y;
         let cells = [("回転数", "RPM", self.rpm), ("出力", self.power_unit, self.power_value)];
         for ((japanese, latin, number), x) in cells.into_iter().zip(g.status_x) {
@@ -731,7 +733,7 @@ impl TeslaAdas {
         let digits = TextStyle::new(self.faces.figure, g.speed_cap)
             .paint(roles.ink)
             .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
+            .set_figures();
         let shown = self.speed.value();
         p.number(g.speed, shown, cells_of(shown), &digits, None);
         let unit = TextStyle::new(self.faces.label, g.unit_cap)

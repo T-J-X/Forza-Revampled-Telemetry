@@ -151,9 +151,9 @@ const SOFT_EPS: f32 = 1e-4;
 /// A frame step this long (s) means the dash was hidden and the host skipped its updates
 /// (PorscheAnalog's rule): it resumes as on its first frame.
 const RESUME_DT: f32 = 0.09;
-/// Smallest cap height of a label (px): 7 mm on the 55-inch panel (0.317 mm per px), about 27
-/// arcmin at 0.9 m and 40 at 0.6 m.
-const MIN_CAP: f32 = 22.0;
+/// Cap height of the words and units (px): 9 mm on the 55-inch panel (0.317 mm per px). They are
+/// in lower case, and Outfit's small letters are 19 px high: 23 arcmin at 0.9 m, 35 at 0.6 m.
+const LABEL_CAP: f32 = 28.0;
 /// Cap height of the tunnel's rpm numerals on the wings (px).
 const NUMERAL_CAP: f32 = 28.0;
 /// Glass thickness by size (WWDC25 "Meet Liquid Glass": larger shapes lens more): the pane
@@ -653,7 +653,6 @@ pub struct VisionSpatialGlass {
     logo: Logo,
     environment: Option<ImageId>,
     label_cap: f32,
-    tracking: f32,
     calm: bool,
 }
 
@@ -668,10 +667,11 @@ impl VisionSpatialGlass {
         let display = setup.fonts.role(FontRole::Display);
         let text = setup.fonts.role(FontRole::Text);
         let faces = Faces {
-            gear: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(display),
-            speed: setup.fonts.find("Saira", 400, false).unwrap_or(display),
-            numeral: setup.fonts.find("Saira", 500, false).unwrap_or(display),
-            label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
+            // TJX, 2026-12-22: "Way better font". One round family for the whole dash.
+            gear: setup.fonts.find("Outfit", 600, false).unwrap_or(display),
+            speed: setup.fonts.find("Outfit", 500, false).unwrap_or(display),
+            numeral: setup.fonts.find("Outfit", 500, false).unwrap_or(display),
+            label: setup.fonts.find("Outfit", 500, false).unwrap_or(text),
             wide: setup.fonts.role(FontRole::Wide),
             role_display: display,
         };
@@ -714,8 +714,7 @@ impl VisionSpatialGlass {
             fresh: true,
             logo: Logo::default(),
             environment,
-            label_cap: (t.type_scale.unit * 1.2).max(MIN_CAP),
-            tracking: t.type_scale.label_tracking,
+            label_cap: LABEL_CAP,
             calm: false,
         }
     }
@@ -1287,14 +1286,20 @@ impl VisionSpatialGlass {
         let digits = TextStyle::new(self.faces.speed, g.speed_cap)
             .paint(pal.roles.ink)
             .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
-        let field = p.number(speed_at, self.speed.value(), 3, &digits, None);
-        // The unit sits on the speed's baseline, just right of its three cells, in the static ink.
+            .set_figures();
+        // One figure on the gear's axis; it moves only when its tens change.
+        p.number(speed_at, self.speed.value(), 3, &digits, None);
+        // The unit sits on the speed's baseline, just right of the widest three digits, so it
+        // never moves, in the static ink.
+        let (head, last) = p.fonts().set_widths("00", &digits);
         let unit = TextStyle::new(self.faces.label, self.label_cap)
             .paint(static_ink(pal.roles.ink, 1.0))
-            .tracking(self.tracking)
             .align(Align::Left, VAlign::Baseline);
-        p.text(vec2(field.max.x + 12.0, g.speed_baseline), self.sig.unit.label(), &unit);
+        p.text(
+            vec2(speed_at.x + (head + last) * 0.5 + 12.0, g.speed_baseline),
+            self.sig.unit.label_lower(),
+            &unit,
+        );
     }
 
     /// Rank 4 under the puck: a tilted reference ring (felt G tilts the puck as a gimbal), the
@@ -1506,7 +1511,8 @@ impl VisionSpatialGlass {
         let dx = self.shear_px(Some(0));
         let numeral = TextStyle::new(self.faces.numeral, NUMERAL_CAP)
             .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
+            .tabular()
+            .tracking(p.fonts().tabular_tight(self.faces.numeral));
         let (idle, max) = (self.sig.idle_rpm, rev_top(&self.sig));
         let (first, last) = numeral_range(idle, max);
         let step = g.numeral_step(idle, max);
@@ -1533,9 +1539,8 @@ impl VisionSpatialGlass {
         }
         let label = TextStyle::new(self.faces.label, self.label_cap)
             .paint(ink)
-            .tracking(self.tracking)
             .align(Align::Center, VAlign::CapMiddle);
-        p.text(vec2(g.label_x + dx, g.label_y), "RPM \u{d7}1000", &label);
+        p.text(vec2(g.label_x + dx, g.label_y), "rpm \u{d7}1000", &label);
         let style = LogoStyle {
             tint: ink,
             text: ink.into(),
@@ -1834,7 +1839,7 @@ mod tests {
         // Two tabular digits of the gear, and the speed's three cells with the unit after them.
         let gear_half = 2.0 * NUMERAL_ADVANCE * G.gear_cap * 0.5;
         assert!(gear_half <= clear.max.x, "\"10\" is {gear_half} px either side");
-        let speed_right = 1.5 * NUMERAL_ADVANCE * G.speed_cap + 12.0 + 4.0 * 0.75 * MIN_CAP * 1.2;
+        let speed_right = 1.5 * NUMERAL_ADVANCE * G.speed_cap + 12.0 + 4.0 * 0.75 * LABEL_CAP;
         assert!(speed_right <= clear.max.x, "KM/H ends at {speed_right} px");
     }
 

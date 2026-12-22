@@ -1129,7 +1129,6 @@ pub struct BoschDdu {
     light: VirtualLight,
     /// True while the virtual light moved on the last update (its spring still settling).
     light_moving: bool,
-    tracking: f32,
 }
 
 impl BoschDdu {
@@ -1140,15 +1139,12 @@ impl BoschDdu {
         let t: &Tokens = setup.tokens;
         let display = setup.fonts.role(FontRole::Display);
         let text = setup.fonts.role(FontRole::Text);
-        let figures = setup
-            .fonts
-            .find("Saira Semi Condensed", 600, false)
-            .or_else(|| setup.fonts.find("Saira Condensed", 600, false))
-            .unwrap_or(display);
+        // As wide as on the real screen (its 3 is 0.73 as wide as high, Saira's 0.70), and its
+        // own machine letters for the words: footed I and r, one width.
         let faces = Faces {
-            gear: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(display),
-            figures,
-            label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
+            gear: setup.fonts.find("Saira", 600, false).unwrap_or(display),
+            figures: setup.fonts.find("Saira", 500, false).unwrap_or(display),
+            label: setup.fonts.find("Share Tech Mono", 400, false).unwrap_or(text),
             wide: setup.fonts.role(FontRole::Wide),
             role_display: display,
         };
@@ -1186,7 +1182,6 @@ impl BoschDdu {
             name: Logo::default(),
             light: VirtualLight::new(t),
             light_moving: false,
-            tracking: t.type_scale.label_tracking,
         }
     }
 
@@ -1587,7 +1582,6 @@ impl BoschDdu {
     fn label(&self, cap: f32, ink: Color, align: Align) -> TextStyle {
         TextStyle::new(self.faces.label, cap)
             .paint(ink)
-            .tracking(self.tracking)
             .align(align, VAlign::CapMiddle)
     }
 
@@ -1598,11 +1592,13 @@ impl BoschDdu {
             .align(Align::Left, VAlign::CapMiddle)
     }
 
-    fn figures(&self, cap: f32, ink: Color, align: Align) -> TextStyle {
+    /// Figures that run in every place at once: fixed cells, as wide as the face's widest digit.
+    fn figures(&self, p: &Painter<'_>, cap: f32, ink: Color, align: Align) -> TextStyle {
         TextStyle::new(self.faces.figures, cap)
             .paint(ink)
             .align(align, VAlign::CapMiddle)
             .tabular()
+            .tracking(p.fonts().tabular_tight(self.faces.figures))
     }
 
     /// One LED lens: lit as one soft oval of light with a hot centre ([`lens_core`]), a 1 px
@@ -1763,7 +1759,7 @@ impl BoschDdu {
         // wider and reaches further in; outside the ring it ends where the others do.
         let thousands = (top / 1000.0).round() as usize;
         let (step, parts) = if thousands > 10 { (2, 2) } else { (1, 4) };
-        let style = self.figures(g.num_cap, print_ink(pal), Align::Center);
+        let style = self.figures(p, g.num_cap, print_ink(pal), Align::Center);
         for k in 0..=thousands {
             let at = k as f32 * 1000.0;
             let a = self.rev_angle(g, at);
@@ -1795,7 +1791,7 @@ impl BoschDdu {
             }
         }
         // The rpm digits and their unit in the disc, centred on the gauge's axis.
-        let digits = self.figures(g.rpm_cap, ink, Align::Center);
+        let digits = self.figures(p, g.rpm_cap, ink, Align::Center);
         let rpm_digits = &self.rev.digits;
         p.number(g.rpm_at, rpm_digits.shown, rpm_digits.cells, &digits, None);
         if fine {
@@ -1987,7 +1983,7 @@ impl BoschDdu {
             } else {
                 (cell.1, Align::Right, cell.0)
             };
-            let style = self.figures(g.tyre_cap, pal.roles.ink, align);
+            let style = self.figures(p, g.tyre_cap, pal.roles.ink, align);
             draw_fixed(p, vec2(at, y), shown, 0, &style);
             if sliding {
                 let side = if left { -1.0 } else { 1.0 };
@@ -2018,7 +2014,7 @@ impl BoschDdu {
             };
             p.fill(&Shape::arc(c, g.g_r, G_BAND, G_START, TAU * share, Cap::Butt), lit);
         }
-        let value = self.figures(g.g_value_cap, pal.roles.ink, Align::Center);
+        let value = self.figures(p, g.g_value_cap, pal.roles.ink, Align::Center);
         let cells = match self.fuel_shown {
             ..=9 => 1,
             10..=99 => 2,
@@ -2038,7 +2034,7 @@ impl BoschDdu {
         let unit = self
             .row_label(g.label_cap, print_ink(pal))
             .align(align, VAlign::CapMiddle);
-        let digits = self.figures(g.value_cap, pal.roles.ink, align);
+        let digits = self.figures(p, g.value_cap, pal.roles.ink, align);
         let unit_w = p.measure("laps", &unit).width;
         // Tenths under ten laps, whole laps from ten (a fuel calculation needs no tenth there).
         let (value, decimals) = if tenths >= 100 { (tenths / 10, 0) } else { (tenths, 1) };
@@ -2077,7 +2073,7 @@ impl BoschDdu {
             line.as_str(),
             &label.align(Align::Right, VAlign::CapMiddle),
         );
-        let big = self.figures(g.power_cap, ink, Align::Right);
+        let big = self.figures(p, g.power_cap, ink, Align::Right);
         let actual = match held {
             Some((time, _)) => race::lap_text(time, 2),
             None => race::lap_text(f.current_lap, 1),
@@ -2105,7 +2101,7 @@ impl BoschDdu {
             p.text(
                 vec2(x1, diff_y),
                 text.as_str(),
-                &self.figures(g.value_cap, paint, Align::Right),
+                &self.figures(p, g.value_cap, paint, Align::Right),
             );
         }
 
@@ -2121,7 +2117,7 @@ impl BoschDdu {
             let (y0, y1) = g.shift_row(s);
             let cy = (y0 + y1) * 0.5;
             p.text(vec2(x0, cy + LABEL_NUDGE), name, &label);
-            let small = self.figures(g.value_cap, ink, Align::Right);
+            let small = self.figures(p, g.value_cap, ink, Align::Right);
             let w = p.measure("0:00.00", &small).width + 2.0 * LAP_PAD;
             let boxed = Shape::round_rect(Rect::from_points(vec2(x1 - w, y0), vec2(x1, y1)), 4.0);
             p.stroke(&boxed, shift_box(pal), Stroke::inner(2.0));
@@ -2161,7 +2157,7 @@ impl BoschDdu {
             let at = c + ball.normalize_or_zero() * g.g_r;
             p.fill(&Shape::circle(at, G_BEAD), pal.roles.ink.fade(bead));
         }
-        let value = self.figures(g.g_value_cap, pal.roles.ink, Align::Center);
+        let value = self.figures(p, g.g_value_cap, pal.roles.ink, Align::Center);
         draw_fixed(p, vec2(c.x, c.y - 4.0), self.g_shown, 2, &value);
         let unit = self.label(g.unit_cap, print_ink(pal), Align::Center);
         p.text(vec2(c.x, c.y + g.g_value_cap * 0.5 + 11.0), "g", &unit);
@@ -2188,7 +2184,7 @@ impl BoschDdu {
             PowerUnit::Kw => "kW",
         };
         self.row(p, g, vec2(x0, s.head + g.row_dy), "POWER", power_unit, print_ink(pal));
-        let big = self.figures(g.power_cap, pal.roles.ink, Align::Right);
+        let big = self.figures(p, g.power_cap, pal.roles.ink, Align::Right);
         p.number(vec2(x1, s.head + g.power_dy), self.power_shown, POWER_CELLS, &big, None);
 
         // Boost: the label alone on the left in the text-safe accent at the printed parts'
@@ -2206,7 +2202,7 @@ impl BoschDdu {
             .align(Align::Right, VAlign::CapMiddle);
         let unit_w = p.measure("psi", &unit).width;
         p.text(vec2(x1, label_y), "psi", &unit);
-        let small = self.figures(g.value_cap, pal.roles.ink, Align::Right);
+        let small = self.figures(p, g.value_cap, pal.roles.ink, Align::Right);
         draw_fixed(
             p,
             vec2(x1 - unit_w - UNIT_GAP, boost_y),
@@ -2223,7 +2219,7 @@ impl BoschDdu {
         p.text(vec2(x0, cy + LABEL_NUDGE), "SHIFT", &self.row_label(g.label_cap, print));
         let shift = saturate_to_cells((self.sig.shift_rpm / 10.0).round() as i64 * 10, RPM_CELLS).max(0);
         let (cells, field) = if shift > 9999 { (5, "00000") } else { (4, "0000") };
-        let printed = self.figures(g.value_cap, print, Align::Right);
+        let printed = self.figures(p, g.value_cap, print, Align::Right);
         let w = p.measure(field, &printed).width + 2.0 * SHIFT_PAD;
         let boxed = Shape::round_rect(Rect::from_points(vec2(x1 - w, y0), vec2(x1, y1)), 4.0);
         p.stroke(&boxed, shift_box(pal), Stroke::inner(2.0));
@@ -2238,8 +2234,15 @@ impl BoschDdu {
     /// a ghost read as a digit), and the unit in lower case under their last digit.
     fn draw_speed(&self, p: &mut Painter<'_>, g: &Geom, s: Slot, pal: &Palette) {
         self.header(p, g, s, "SPEED", pal);
-        let digits = self.figures(g.speed_cap, pal.roles.ink, Align::Right);
-        p.number(vec2(s.x.1, s.head + g.speed_dy), self.speed.value(), 3, &digits, None);
+        // One figure: 118 keeps together, and its last digit stays where it is.
+        let digits = self.figures(p, g.speed_cap, pal.roles.ink, Align::Right).tracking(0.0);
+        p.number(
+            vec2(s.x.1, s.head + g.speed_dy),
+            self.speed.value(),
+            3,
+            &digits.set_figures(),
+            None,
+        );
         if !self.fine_print() {
             return;
         }
@@ -3382,25 +3385,29 @@ mod tests {
         let mut fonts = fh6_kit::Fonts::new().expect("embedded font");
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
         fonts.load_dir(&dir).expect("assets/fonts");
-        let label = fonts.find("Titillium Web", 600, false).expect("label face");
-        let figures = fonts.find("Saira Semi Condensed", 600, false).expect("figures face");
-        assert_eq!(
-            fonts.desc(figures).map(|d| d.weight),
-            Some(600),
-            "the SemiBold face is in the pack"
-        );
+        let label = fonts.find("Share Tech Mono", 400, false).expect("label face");
+        let figures = fonts.find("Saira", 500, false).expect("figures face");
         // Pack faces load their glyphs lazily; measure the real advances.
-        let gear_face = fonts.find("Saira Condensed", 700, false).expect("gear face");
+        let gear_face = fonts.find("Saira", 600, false).expect("gear face");
+        assert_eq!(
+            fonts.desc(gear_face).map(|d| d.weight),
+            Some(600),
+            "the face at its weight"
+        );
         fonts.ensure_preloaded(label);
         fonts.ensure_preloaded(figures);
         fonts.ensure_preloaded(gear_face);
-        let t = Tokens::default();
         let g = &GEOM;
         assert_eq!(g.left.1 - g.left.0, g.right.1 - g.right.0, "the slots mirror");
         assert_eq!(g.left.1, -g.right.0, "about the gauge");
         let narrow = g.right.1 - g.right.0;
         let width = |text: &str, style: &TextStyle| fonts.measure(text, style).width;
-        let head = TextStyle::new(label, g.head_cap).tracking(t.type_scale.label_tracking);
+        let run = |cap: f32| {
+            TextStyle::new(figures, cap)
+                .tabular()
+                .tracking(fonts.tabular_tight(figures))
+        };
+        let head = TextStyle::new(label, g.head_cap);
         for text in [
             "PEDALS",
             "G-FORCE",
@@ -3416,7 +3423,7 @@ mod tests {
         // A value keeps at least this much air from the label and unit before it.
         const AIR: f32 = 4.0;
         let row = TextStyle::new(label, g.label_cap);
-        let small = TextStyle::new(figures, g.value_cap).tabular();
+        let small = run(g.value_cap);
         let boost = width("BOOST", &row) + AIR + width("60.0", &small) + UNIT_GAP + width("psi", &row);
         assert!(boost <= narrow, "BOOST row: {boost} px in {narrow}");
         let shift = width("SHIFT", &row) + AIR + SHIFT_PAD + 5.0 * fonts.tabular_cell(&small) + SHIFT_PAD;
@@ -3425,10 +3432,10 @@ mod tests {
             "SHIFT row with five boxed cells: {shift} px in {narrow}"
         );
         assert!(g.value_cap + 6.0 <= g.shift_h, "the shift point inside its box");
-        let power = TextStyle::new(figures, g.power_cap).tabular();
+        let power = run(g.power_cap);
         assert!(4.0 * fonts.tabular_cell(&power) <= narrow, "four power cells");
         assert!(width("POWER", &row) + ROW_GAP + width("kW", &row) <= narrow);
-        let speed = TextStyle::new(figures, g.speed_cap).tabular();
+        let speed = run(g.speed_cap);
         assert!(3.0 * fonts.tabular_cell(&speed) <= narrow, "three speed cells");
         // LAP TIMES: the lap and position after ACTUAL, a running lap of up to 59:59.9, the
         // widest gap, and a boxed time to the hundredth after PRED or BEST.
@@ -3448,20 +3455,20 @@ mod tests {
         let widest = width("9.9", &small).max(width("99", &small));
         let fuel = width("FUEL", &head) + AIR + widest + ROW_GAP + width("laps", &row);
         assert!(fuel <= narrow, "FUEL header line: {fuel} px in {narrow}");
-        let pct = TextStyle::new(figures, g.g_value_cap).tabular();
+        let pct = run(g.g_value_cap);
         assert!(
             3.0 * fonts.tabular_cell(&pct) + 4.0 <= (g.g_r - G_BAND * 0.5) * 2.0,
             "100 in the ring"
         );
         // TYRES: three digits and the grip pip in a cell.
-        let tyre = TextStyle::new(figures, g.tyre_cap).tabular();
+        let tyre = run(g.tyre_cap);
         let cell = (narrow - TYRE_GAP) * 0.5;
         let w = width("888", &tyre) + AIR + 2.0 * GRIP_PIP;
         assert!(w <= cell, "a tyre cell: {w} px in {cell}");
         // The G ring stays in the panel, and its value (0.00 to 9.99, bounded by `G_CELLS`)
         // inside the ring.
         assert!((g.g_r + G_BAND * 0.5) * 2.0 <= narrow);
-        let g_value = TextStyle::new(figures, g.g_value_cap).tabular();
+        let g_value = run(g.g_value_cap);
         let chord = {
             let (r, up) = (g.g_r - G_BAND * 0.5, 4.0 + g.g_value_cap * 0.5);
             2.0 * (r * r - up * up).sqrt()
@@ -3480,7 +3487,7 @@ mod tests {
             assert!(w <= beam_w, "gear {label} ({w} px) in the beam ({beam_w} px)");
         }
         // The rpm digits (five cells at most) stay inside the disc.
-        let rpm = TextStyle::new(figures, g.rpm_cap).tabular();
+        let rpm = run(g.rpm_cap);
         let inner = g.disc_r();
         assert!(
             5.0 * fonts.tabular_cell(&rpm) <= 2.0 * inner - 8.0,

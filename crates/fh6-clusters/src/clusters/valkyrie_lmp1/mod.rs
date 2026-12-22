@@ -18,7 +18,7 @@
 //! the encoder arcs then float on black.
 //!
 //! Glance ranks:
-//! 1. The gear (`race` Saira Condensed 800, cap 168) at the dial's centre, and the ten shift
+//! 1. The gear (Titillium Web 700, leaning like the car's figures, cap 168) at the dial's centre, and the ten shift
 //!    lights: 76 × 30 lenses, filling outside-in (the two shoulder singles first, then the eight's
 //!    pairs onto the centre) in `primary`, all ten in `shift` at the shift point, and at the
 //!    limiter only the strip strobes (10 Hz, `ShiftLights`).
@@ -78,7 +78,7 @@ use fh6_core::theme::ClusterTheme;
 use fh6_kit::cluster::Setup;
 use fh6_kit::logo::LogoStyle;
 use fh6_kit::{
-    deg, vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, Hysteresis, ImageId,
+    deg, vec2, Affine, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, Hysteresis, ImageId,
     ImagePaint, Layout, Logo, LogoZone, Painter, Palette, PowerUnit, Rect, Shape, Signals, Smoothed, Stroke, TextStyle,
     TickRing, Tokens, VAlign, Vec2, View, LIMITER_IN_PCT,
 };
@@ -87,6 +87,8 @@ use fh6_kit::{
 const PODS: u32 = 10;
 /// Scale of the layout in the hood view (the recipe renders the hood face at this scale).
 const HOOD_SCALE: f32 = 0.7;
+/// How far the big figures lean (the tangent of 8 degrees), as on the car's screen.
+const FIGURE_SLANT: f32 = 0.14;
 /// The wheel face's parallax at full lateral G (px). The data on the screen stays.
 const PARALLAX_FACE: f32 = 4.0;
 /// The Blender renders' key-light azimuths (degrees), in file order k0, k1, k2.
@@ -102,8 +104,6 @@ const ENCODER_LIGHT: f32 = 0.55;
 const RESUME_DT: f32 = 0.09;
 /// The red band's opacity below the limiter.
 const RED_BAND_ALPHA: f32 = 0.55;
-/// The speed's ghost 8s as seen on screen.
-const GHOST_8: f32 = 0.03;
 /// Unlit lenses as seen on screen (the procedural face only; the render carries its own caps).
 const UNLIT_LENS: f32 = 22.0 / 255.0;
 /// Labels (RPM x1000, POWER, PEDALS) as seen on screen.
@@ -561,8 +561,10 @@ impl ValkyrieLmp1 {
         let display = setup.fonts.role(FontRole::Display);
         let text = setup.fonts.role(FontRole::Text);
         let faces = Faces {
-            gear: setup.fonts.find("Saira Condensed", 800, false).unwrap_or(display),
-            digits: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(display),
+            // The car's own screen sets wide, leaning figures; Titillium Web is the nearest of
+            // the pack to them.
+            gear: setup.fonts.find("Titillium Web", 700, false).unwrap_or(display),
+            digits: setup.fonts.find("Titillium Web", 700, false).unwrap_or(display),
             label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
             role_display: display,
             wide: setup.fonts.role(FontRole::Wide),
@@ -673,7 +675,7 @@ impl Cluster for ValkyrieLmp1 {
         self.face = crate::housing::shown(input.config, ClusterTheme::ValkyrieLmp1);
         if input.fonts.display != self.faces.role_display {
             // A picked font drives the numerals; going back to the default restores the dash's
-            // own Saira Condensed faces.
+            // own faces.
             self.faces = if input.fonts.display == self.own_faces.role_display {
                 self.own_faces
             } else {
@@ -1074,8 +1076,7 @@ impl ValkyrieLmp1 {
         );
         let numeral = TextStyle::new(self.faces.digits, g::NUMERAL_CAP)
             .paint(roles.ink.with_alpha(on_screen(NUMERAL_ALPHA)))
-            .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
+            .align(Align::Center, VAlign::CapMiddle);
         let step = numeral_step(top);
         for (k, s) in NUMERALS.iter().enumerate().take(top as usize + 1).step_by(step) {
             let at = Vec2::polar(g::DIAL_C, g::NUMERAL_R, dial_angle(k as f32 / top as f32));
@@ -1093,25 +1094,34 @@ impl ValkyrieLmp1 {
         let roles = pal.roles;
         // The gear is plain pixels on the screen, without bloom: an OLED pixel does not bloom
         // (Race Dash: no ornamental glow; the direction check's halo over the RPM label is gone).
-        self.gear.draw(p, g::GEAR, self.faces.gear, g::GEAR_CAP, pal);
-        self.speed.draw(
-            p,
-            g::SPEED,
-            self.faces.digits,
-            g::SPEED_CAP,
-            roles.ink,
-            Some(roles.ink.with_alpha(on_screen(GHOST_8))),
-        );
+        p.scoped(|p| {
+            let lean = Affine::translate(-g::GEAR)
+                .then(&Affine::skew_x(-FIGURE_SLANT))
+                .then(&Affine::translate(g::GEAR));
+            p.transform(&lean);
+            self.gear.draw(p, g::GEAR, self.faces.gear, g::GEAR_CAP, pal);
+        });
+        // One figure (118 keeps together), its last digit always in the same place.
+        let mut speed = TextStyle::new(self.faces.digits, g::SPEED_CAP)
+            .paint(roles.ink)
+            .align(Align::Right, VAlign::CapMiddle)
+            .set_figures();
+        speed.slant = FIGURE_SLANT;
+        let (head, last) = p.fonts().set_widths("00", &speed);
+        let at = g::SPEED + vec2((head + last) * 0.5, 0.0);
+        p.number(at, self.speed.value(), 3, &speed, None);
         let unit = TextStyle::new(self.faces.label, g::UNIT_CAP)
             .paint(roles.ink.with_alpha(on_screen(UNIT_ALPHA)))
             .tracking(self.tracking)
             .align(Align::Center, VAlign::CapTop);
         p.text(g::UNIT, self.sig.unit.label(), &unit);
 
-        let value = TextStyle::new(self.faces.digits, g::POWER_CAP)
+        let mut value = TextStyle::new(self.faces.digits, g::POWER_CAP)
             .paint(roles.ink)
             .align(Align::Right, VAlign::CapMiddle)
-            .tabular();
+            .tabular()
+            .tracking(p.fonts().tabular_tight(self.faces.digits));
+        value.slant = FIGURE_SLANT;
         p.number(g::POWER, self.power_value, 4, &value, None);
         let unit = TextStyle::new(self.faces.label, g::POWER_UNIT_CAP)
             .paint(roles.ink.with_alpha(on_screen(UNIT_ALPHA)))
@@ -1369,7 +1379,7 @@ mod tests {
                 "{r:?} in the window"
             );
         }
-        // Three tabular Saira Condensed 700 cells are 2.13 caps wide.
+        // Three of the widest Titillium Web 700 digits are 2.13 caps wide at most.
         let speed_right = g::SPEED.x + g::SPEED_CAP * 2.13 * 0.5;
         assert!(speed_right < g::DIAL_C.x - outer, "speed clear of the dial");
         assert!(g::TRACE.min.x > g::DIAL_C.x + outer, "trace clear of the dial");

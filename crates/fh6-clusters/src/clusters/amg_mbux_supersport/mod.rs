@@ -39,6 +39,8 @@ use geom::{clean_top, torque_from_power, Geom, RevScale, COCKPIT, MIN_SANE_MAX, 
 const CENTRE_KEY: &str = "AmgMbuxSupersportCentre";
 /// Watts per mechanical horsepower.
 const W_PER_HP: f32 = 745.7;
+/// How far the speed and its unit lean (the tangent of 15.6 degrees), as on the car's display.
+const FIGURE_SLANT: f32 = 0.28;
 /// Pound-feet per newton-metre.
 const LBFT_PER_NM: f32 = 0.737_56;
 /// First guesses for the arc tops before the car shows its peaks (`RESEARCH.md`): 400 kW, 700 N·m.
@@ -102,8 +104,10 @@ impl Centre {
 /// Faces resolved once.
 #[derive(Debug, Clone, Copy)]
 struct Faces {
-    /// Numerals by default: the AMG family's Barlow Semi Condensed (shared AMG MBUX notes).
+    /// Numerals by default: Saira at its normal width, the nearest of the pack to AMG's figures.
     numerals: FontId,
+    /// The gear: the same family, heavier.
+    gear: FontId,
     /// Light labels.
     light: FontId,
     /// Labels.
@@ -260,12 +264,10 @@ impl AmgMbuxSupersport {
         let text = setup.fonts.role(FontRole::Text);
         let role_display = setup.fonts.role(FontRole::Display);
         let faces = Faces {
-            numerals: setup
-                .fonts
-                .find("Barlow Semi Condensed", 600, false)
-                .unwrap_or(role_display),
-            light: setup.fonts.find("Barlow Semi Condensed", 300, false).unwrap_or(text),
-            label: setup.fonts.find("Barlow Semi Condensed", 500, false).unwrap_or(text),
+            numerals: setup.fonts.find("Saira", 500, false).unwrap_or(role_display),
+            gear: setup.fonts.find("Saira", 600, false).unwrap_or(role_display),
+            light: setup.fonts.find("Saira Condensed", 500, false).unwrap_or(text),
+            label: setup.fonts.find("Saira", 500, false).unwrap_or(text),
             wide: setup.fonts.role(FontRole::Wide),
             role_display,
         };
@@ -1140,7 +1142,7 @@ impl AmgMbuxSupersport {
                 let mut style = TextStyle::new(face, 16.0)
                     .paint(pal.roles.ink.intensity(STATIC_INK * 1.15))
                     .align(Align::Center, VAlign::CapTop);
-                style.slant = 0.18;
+                style.slant = FIGURE_SLANT;
                 p.text(u, "x1000/min", &style);
                 continue;
             }
@@ -1241,7 +1243,16 @@ impl AmgMbuxSupersport {
         });
     }
 
-    /// The light face for the scale numerals, or the user's font when one is picked.
+    /// The gear's heavier face, or the user's font when one is picked.
+    fn gear_face(&self) -> FontId {
+        if self.display == self.faces.numerals {
+            self.faces.gear
+        } else {
+            self.display
+        }
+    }
+
+    /// The narrow face for the scale numerals, or the user's font when one is picked.
     fn scale_face(&self) -> FontId {
         if self.display == self.faces.numerals {
             self.faces.light
@@ -1590,7 +1601,7 @@ impl AmgMbuxSupersport {
             let mut small = TextStyle::new(self.scale_face(), 18.0)
                 .paint(static_ink)
                 .align(outward, VAlign::CapMiddle);
-            small.slant = 0.15;
+            small.slant = FIGURE_SLANT;
             p.number(
                 g.at(g.r_arc + 24.0, g.arc_top_deg, sgn),
                 top as i64,
@@ -1623,12 +1634,13 @@ impl AmgMbuxSupersport {
             let held_deg = g.arc_zero_deg - span * (shown as f32 / top.max(1.0)).clamp(0.0, 1.0);
             let value_deg = held_deg.clamp(g.arc_top_deg, low);
             // Lifted towards white and a touch heavier, so it holds 4.5:1 at a glance.
-            let mut value = TextStyle::new(self.display, g.value_cap)
+            let face = self.gear_face();
+            let mut value = TextStyle::new(face, g.value_cap)
                 .paint(fire.lerp(pal.roles.ink, 0.45))
                 .align(outward, VAlign::CapMiddle)
-                .tabular();
-            value.slant = 0.12;
-            value.weight = 0.2;
+                .tabular()
+                .tracking(p.fonts().tabular_tight(face));
+            value.slant = FIGURE_SLANT;
             p.number(
                 g.at(g.r_arc + g.value_off, value_deg, sgn),
                 shown,
@@ -1671,7 +1683,7 @@ impl AmgMbuxSupersport {
         let mut unit = TextStyle::new(self.faces.label, 22.0)
             .paint(ink.intensity(STATIC_INK * 1.15))
             .align(Align::Center, VAlign::CapMiddle);
-        unit.slant = 0.15;
+        unit.slant = FIGURE_SLANT;
         let unit_text = match self.sig.unit {
             SpeedUnit::Mph => "mph",
             SpeedUnit::Kmh => "km/h",
@@ -1697,7 +1709,8 @@ impl AmgMbuxSupersport {
             let style = TextStyle::new(self.display, 30.0)
                 .paint(fire.intensity(0.85))
                 .align(Align::Right, VAlign::CapMiddle)
-                .tabular();
+                .tabular()
+                .tracking(p.fonts().tabular_tight(self.display));
             let at = g.vp + vec2(-10.0, g.gear_cap * 0.5 + 44.0);
             p.number(
                 at,
@@ -1719,9 +1732,8 @@ impl AmgMbuxSupersport {
         let mut speed = TextStyle::new(self.display, g.speed_cap)
             .paint(pal.roles.ink)
             .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
-        speed.slant = 0.14;
-        speed.weight = 0.25;
+            .set_figures();
+        speed.slant = FIGURE_SLANT;
         p.number(g.speed, self.speed_shown, digits(self.speed_shown), &speed, None);
     }
 
@@ -1741,7 +1753,7 @@ impl AmgMbuxSupersport {
             1.0
         };
         let gear_paint = fire.lerp(pal.roles.ink, if self.in_gate { 0.4 } else { 0.12 });
-        let gear_style = TextStyle::new(self.display, g.gear_cap)
+        let gear_style = TextStyle::new(self.gear_face(), g.gear_cap)
             .paint(gear_paint)
             .align(Align::Center, VAlign::CapMiddle);
         p.scoped(|p| {

@@ -1002,7 +1002,7 @@ impl RetroCyber {
         let palette = Palette::family(t, "sciFi");
         let text = setup.fonts.role(FontRole::Text);
         let faces = Faces {
-            label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
+            label: setup.fonts.find("Saira", 700, false).unwrap_or(text),
             wide: setup.fonts.role(FontRole::Wide),
             role_display: setup.fonts.role(FontRole::Display),
         };
