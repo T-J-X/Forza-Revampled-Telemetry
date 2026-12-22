@@ -236,6 +236,18 @@ GT7 prints its scales in white, so this dash uses the recreation terms (Lead · 
 
 Reference for the print: GT7's manual, picture 3 (section 2). Reference for the metal: a photo of the Lexus LFA's own rev ring (`D:\FH6\dashes\lfa_v10_nurburgring\research\references\ref_02_auto_face_rev_indicator.jpg`).
 
+### The compact layout (R0 PASS, 2026-12-22 10:20 UTC)
+
+For the cars whose own binnacle holds the dash (`COMPACT-BOX.md`: a 1200 x 540 box, shown at 0.44 of its size in a GT-R and 0.67 in a Subaru). Measured on the board at the GT-R's size: gear 12:1 or more, speed 5.8:1 or more; the strobing tip changes 35 x 42 px of the box, white-hot, at most 32 x 38 on the screen.
+
+| Kept from GT7's meter | How |
+|---|---|
+| The pod with speed and gear | its arch runs on as a roof over both dials, so the 100 ticks get 1,112 px |
+| Two dials that fill | the full layout's radius with a 21 px fill, numerals at 48 (revs) and 42 (speed) |
+| The suggested-gear box, the car's logo or the driver's name, wheel lock and wheelspin | the box beside the gear, the logo's window under the pod, a lamp in each dial's gap |
+
+Left out, because nothing under 42 px of cap height reads there: the pages, the pedal bars, fuel, odometer, boost, the other four lamps and the drivetrain light.
+
 ## 11. Sources
 **Polyphony Digital, GT7 online manual (read in the PC's browser)**
 - The Race Screen: https://www.gran-turismo.com/gb/gt7/manual/race/02

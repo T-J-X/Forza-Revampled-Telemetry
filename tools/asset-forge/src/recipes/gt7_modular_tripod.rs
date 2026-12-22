@@ -3,7 +3,9 @@
 //! Normal View meter (two fill-band dials either side of a pod with the 100-lens tick strip,
 //! and the MFD under it), built from the reviewed board (r5.1, Lead · Design R0 PASS on
 //! 2026-12-22; `D:\FH6\dashes\gt7_modular_tripod\boards\`, generator
-//! `src\gt7mt_board_r51.mjs.txt`).
+//! `src\gt7mt_board_r51.mjs.txt`), and of its compact layout for a car's own binnacle
+//! (`src\compact\gt7mt_compact.mjs.txt`): the same dials, with the pod grown out into a roof
+//! over both.
 //!
 //! Order (textures first, Blender last):
 //! - **Pit garage (ComfyUI, SDXL + refiner + 4x-UltraSharp):** a dark pit garage seen along its
@@ -16,28 +18,31 @@
 //!   the reuse vet at 1:1: irregular blob cells with gaps and a 2 x 2 quadrant seam cross from
 //!   the half-offset repaint (`KPR8`, `KPR9`). A display's micro-matrix is a manufactured,
 //!   regular pattern, so it is computed, as the scrim's forged carbon was.
-//! - **The hardware plates (Blender, Cycles), one per view:** every static part registered to
+//! - **The hardware plates (Blender, Cycles), one per layout:** every static part registered to
 //!   its envelope (local px round the anchor): the pod of crowned smoked glass in a rolled
 //!   black-chrome edge, with its black-glass carrier rail and 100 smoked LED lens caps on the
 //!   arc; the two dial glasses, each in a turned ring over the 276° sweep (polished lips, spun
 //!   lands, a dished track between them that the live band lies in, run out at both ends); the
 //!   logo, odometer and drivetrain windows, the MFD, the pedal slots, the page buttons and the
 //!   six telltale lenses, each let in with a rolled edge, a dark ledge, a polished land and a
-//!   wall. The live parts (lit lenses and tip strobe, fill bands, red zone, limiter mark,
+//!   wall. The compact has no pages, pedals or odometer: under its pod is the logo's window,
+//!   and one telltale lies in each dial's gap. It is shown at 0.44 to 0.9 of its size, so its
+//!   trims are built 1.4 times as heavy. The live parts (lit lenses and tip strobe, fill bands,
+//!   red zone, limiter mark,
 //!   numerals and ticks, whose scale follows the car, kerb rings, sub-gauges, digits, page
 //!   content, pedal fills, telltale light) are the cluster's vectors over it. Rendered
 //!   orthographic at 3 px per 4K px at the virtual light's rest azimuth and its swing,
 //!   box-filtered to 1:1, and every highlight rolled off under the glint cap.
-//! - **The gear+1 box (Blender), two sprites:** the empty window GT7 keeps beside the gear at
-//!   rest, and the red key lit from below that shows from the shift point; the cluster places
-//!   them after the gear (they move for gear 10).
+//! - **The gear+1 box (Blender), two sprites in two sizes:** the empty window GT7 keeps beside
+//!   the gear at rest, and the red key lit from below that shows from the shift point; the
+//!   cluster places them after the gear (they move for gear 10).
 //!
 //! `cargo run --release -p asset-forge -- --masters gt7_modular_tripod build --set
 //! gt7_modular_tripod` (hold the local lane's GPU lock). Each job is cached by its fingerprint.
 mod room;
 mod trim;
 
-use super::gt7_hood_pro::{arc_band, file_name, key_azimuth, SAMPLES};
+use super::gt7_hood_pro::{file_name, key_azimuth, SAMPLES};
 use crate::ctx::Ctx;
 use crate::error::{io_err, Result};
 use crate::hero::frame::Frame;
@@ -57,19 +62,45 @@ const MASTER_SCALE: f32 = 3.0;
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/gt7_modular_tripod";
 
-/// The pod (board `pod()`): centre x, top of the arc, width, the arc's sag, the straight side
-/// below the arc's ends, the total height and the bottom width (local px).
+/// The pod (board `pod()`): centre x, top of its arc, width and the arc's sag (local px), what
+/// closes it below the arc, and the tick strip along it.
 #[derive(Debug, Clone, Copy)]
 struct Pod {
     cx: f32,
     top: f32,
     w: f32,
     sag: f32,
-    side: f32,
+    skirt: Skirt,
+    strip: Strip,
+}
+
+/// What closes a pod below its arc.
+#[derive(Debug, Clone, Copy)]
+enum Skirt {
+    /// GT7's pod: straight sides, then chamfers to the narrower bottom; `h` is the pod's height.
+    Body { side: f32, h: f32, wb: f32 },
+    /// The compact layout's: a roof over both dials, `side` deep at its ends. Its underside runs
+    /// `depth` under the arc between the two `under` distances from the middle, and GT7's body
+    /// hangs from it (the right-hand corners, from the roof down).
+    Roof {
+        side: f32,
+        depth: f32,
+        under: [f32; 2],
+        body: [[f32; 2]; 4],
+    },
+}
+
+/// The tick strip: the first lens's inset from the pod's end, the lenses' width, height and
+/// corner radius, their drop below the arc (the board's `tTop`), and the rail's margin round
+/// them.
+#[derive(Debug, Clone, Copy)]
+struct Strip {
+    inset: f32,
+    w: f32,
     h: f32,
-    wb: f32,
-    /// The lens height (the board's `tH`).
-    lens_h: f32,
+    r: f32,
+    drop: f32,
+    pad: f32,
 }
 
 /// The MFD (board `mfd()`): the page buttons' row and half spacing, the window
@@ -84,97 +115,200 @@ struct Mfd {
     bar_gap: f32,
 }
 
-/// One view's layout, the board's `frame()` less the anchor.
+/// What a layout has besides its pod and its dials.
+#[derive(Debug, Clone, Copy)]
+enum Rest {
+    /// The two full layouts: the MFD, the windows let into the dials' glass, and three
+    /// telltales under each dial (y, lamp radius, spacing).
+    Full { mfd: Mfd, lamps: [f32; 3] },
+    /// The compact layout: the logo's window under the pod (centre, size, corner radius), and
+    /// one telltale in each dial's gap (y, lamp radius).
+    Compact { logo: [f32; 5], lamp: [f32; 2] },
+}
+
+/// One layout, the board's `frame()` less the anchor, in the px of its scene.
 #[derive(Debug, Clone, Copy)]
 struct View {
     /// Scene and file stem.
     name: &'static str,
-    /// The plate's frame: the view's envelope (`fh6_kit::tokens::LayoutTokens`).
+    /// Local px per px of the scene: 1, or [`HEAVY`].
+    unit: f32,
+    /// The plate's frame: the view's envelope (`fh6_kit::tokens::LayoutTokens`), or the box of
+    /// the compact layouts.
     frame: [f32; 4],
     pod: Pod,
-    /// The dials' radius and centres (speed left, tach right).
+    /// The dials' radius and centres (speed left, tach right), and the width of the track in
+    /// their rings (local px).
     dial_r: f32,
     dials: [[f32; 2]; 2],
-    mfd: Mfd,
-    /// The telltale rows: y, lamp radius, spacing.
-    tt: [f32; 3],
+    track: f32,
+    /// How much of the room the pod's glass (across, down) and a dial's glass mirror, in their
+    /// own sizes.
+    crowns: ([f32; 2], f32),
+    rest: Rest,
 }
 
 /// Cockpit `[3]`: anchor (1920, 1835), envelope 1440 x 560.
 const COCKPIT: View = View {
     name: "plate_cockpit",
+    unit: 1.0,
     frame: [-720.0, -320.0, 1440.0, 560.0],
     pod: Pod {
         cx: 0.0,
         top: -289.0,
         w: 623.0,
         sag: 17.0,
-        side: 44.0,
-        h: 133.0,
-        wb: 524.0,
-        lens_h: 19.0,
+        skirt: Skirt::Body {
+            side: 44.0,
+            h: 133.0,
+            wb: 524.0,
+        },
+        strip: Strip { h: 19.0, ..STRIP },
     },
     dial_r: 188.0,
     dials: [[-490.0, -24.0], [490.0, -24.0]],
-    mfd: Mfd {
-        title_y: -105.0,
-        bx: 215.0,
-        win: [-184.0, 184.0, -87.0, 197.0],
-        bar_y: -63.0,
-        bar_h: 180.0,
-        bar_gap: 44.0,
+    track: 12.3,
+    crowns: ([2.4, 11.0], 5.5),
+    rest: Rest::Full {
+        mfd: Mfd {
+            title_y: -105.0,
+            bx: 215.0,
+            win: [-184.0, 184.0, -87.0, 197.0],
+            bar_y: -63.0,
+            bar_h: 180.0,
+            bar_gap: 44.0,
+        },
+        lamps: [201.0, 25.0, 70.0],
     },
-    tt: [201.0, 25.0, 70.0],
 };
 
 /// Hood `[4]`: anchor (1920, 1760), envelope 1760 x 400.
 const HOOD: View = View {
     name: "plate_hood",
+    unit: 1.0,
     frame: [-880.0, -220.0, 1760.0, 400.0],
     pod: Pod {
         cx: 0.0,
         top: -212.0,
         w: 640.0,
         sag: 16.0,
-        side: 40.0,
-        h: 140.0,
-        wb: 540.0,
-        lens_h: 18.0,
+        skirt: Skirt::Body {
+            side: 40.0,
+            h: 140.0,
+            wb: 540.0,
+        },
+        strip: Strip { h: 18.0, ..STRIP },
     },
     dial_r: 176.0,
     dials: [[-568.0, -10.0], [568.0, -10.0]],
-    mfd: Mfd {
-        title_y: -41.0,
-        bx: 205.0,
-        win: [-196.0, 196.0, -30.0, 142.0],
-        bar_y: -18.0,
-        bar_h: 140.0,
-        bar_gap: 36.0,
+    track: 12.3,
+    crowns: ([2.4, 11.0], 5.5),
+    rest: Rest::Full {
+        mfd: Mfd {
+            title_y: -41.0,
+            bx: 205.0,
+            win: [-196.0, 196.0, -30.0, 142.0],
+            bar_y: -18.0,
+            bar_h: 140.0,
+            bar_gap: 36.0,
+        },
+        lamps: [144.0, 22.0, 58.0],
     },
-    tt: [144.0, 22.0, 58.0],
 };
 
-/// The tick strip: lens count, inset from the pod's ends, lens width and corner radius, its
-/// drop below the arc (the board's `tTop`), and the rail's margin round the lenses.
+/// Local px per px of the compact's scene. The whole layout is shown at 0.44 to 0.9 of its size,
+/// so its trims, caps and glass are built this much heavier.
+const HEAVY: f32 = 1.4;
+
+/// The compact layout: a 1200 x 540 box round its own centre (`COMPACT-BOX.md`), which the host
+/// scales into the opening of the car's binnacle. The hood keeps [`HOOD`].
+const COMPACT: View = View {
+    name: "plate_compact",
+    unit: HEAVY,
+    frame: [-600.0 / HEAVY, -270.0 / HEAVY, 1200.0 / HEAVY, 540.0 / HEAVY],
+    pod: Pod {
+        cx: 0.0,
+        top: -258.0 / HEAVY,
+        w: 1168.0 / HEAVY,
+        sag: 40.0 / HEAVY,
+        skirt: Skirt::Roof {
+            side: 38.0 / HEAVY,
+            depth: 58.0 / HEAVY,
+            under: [566.0 / HEAVY, 262.0 / HEAVY],
+            body: [
+                [248.0 / HEAVY, -178.0 / HEAVY],
+                [184.0 / HEAVY, 6.0 / HEAVY],
+                [178.0 / HEAVY, 104.0 / HEAVY],
+                [150.0 / HEAVY, 134.0 / HEAVY],
+            ],
+        },
+        strip: Strip {
+            inset: 28.0 / HEAVY,
+            w: 8.2 / HEAVY,
+            h: 36.0 / HEAVY,
+            r: 2.4 / HEAVY,
+            drop: 10.0 / HEAVY,
+            pad: 4.0 / HEAVY,
+        },
+    },
+    dial_r: 188.0 / HEAVY,
+    dials: [[-392.0 / HEAVY, 44.0 / HEAVY], [392.0 / HEAVY, 44.0 / HEAVY]],
+    track: 22.3,
+    crowns: ([1.8, 5.2], 7.1),
+    rest: Rest::Compact {
+        logo: [0.0, 194.0 / HEAVY, 440.0 / HEAVY, 62.0 / HEAVY, 12.0 / HEAVY],
+        lamp: [194.0 / HEAVY, 32.0 / HEAVY],
+    },
+};
+
+/// GT7's 100 ticks, in every layout.
 const LENSES: usize = 100;
-const LENS_INSET: f32 = 16.0;
-const LENS_W: f32 = 4.2;
-const LENS_R: f32 = 1.4;
-const LENS_DROP: f32 = 5.0;
-const RAIL_PAD: f32 = 3.0;
+/// The full layouts' strip (the hood's lenses are a px shorter).
+const STRIP: Strip = Strip {
+    inset: 16.0,
+    w: 4.2,
+    h: 19.0,
+    r: 1.4,
+    drop: 5.0,
+    pad: 3.0,
+};
 /// The dials' sweep: GT7's 276° from 222° clockwise of 12 o'clock (the board's `ang`).
 const SWEEP: [f32; 2] = [222.0, 498.0];
 /// The board's dial scale unit (`k = R / 188`).
 const DIAL_UNIT: f32 = 188.0;
-/// The suggested-gear box (board `readout()`): width, height and corner radius; the sprite's
-/// frame is centred on the box.
-const BOX: [f32; 3] = [66.0, 56.0, 6.0];
-const BOX_FRAME: [f32; 4] = [-40.0, -35.0, 80.0, 70.0];
-/// The lit key's red: the board's `WARN` (#E8090E) in linear light, and the share of it the key
-/// shows in its middle, so the white digit on it clears 4.5:1 (the cluster's fallback box takes
-/// the same share).
+
+/// The suggested-gear box (board `readout()`), in the px of its scene.
+#[derive(Debug, Clone, Copy)]
+struct GearBox {
+    /// Local px per px of the scene, as in [`View`].
+    unit: f32,
+    /// Width, height and corner radius.
+    size: [f32; 3],
+    /// The sprite's size; the box lies in its middle.
+    frame: [f32; 2],
+    /// The width of the plate it lies on: it is lit as if it were part of it.
+    span: f32,
+    /// The share of [`WARN_RED`] the lit key shows in its middle: the white digit on it needs
+    /// 4.5:1 (the cluster's fallback box takes the same share). The compact's is deeper, for its
+    /// digit is read at half the size.
+    red: f32,
+}
+const BOX: GearBox = GearBox {
+    unit: 1.0,
+    size: [66.0, 56.0, 6.0],
+    frame: [80.0, 70.0],
+    span: COCKPIT.frame[2],
+    red: 0.78,
+};
+const BOX_COMPACT: GearBox = GearBox {
+    unit: HEAVY,
+    size: [100.0 / HEAVY, 86.0 / HEAVY, 9.0 / HEAVY],
+    frame: [120.0 / HEAVY, 106.0 / HEAVY],
+    span: COMPACT.frame[2],
+    red: 0.55,
+};
+/// The lit key's red: the board's `WARN` (#E8090E) in linear light.
 const WARN_RED: [f32; 3] = [0.807, 0.0027, 0.0044];
-const KEY_RED: f32 = 0.78;
 
 /// The windows let into the dial glasses: from the dial's centre, size and corner radius, in
 /// units of the board's dial scale.
@@ -192,13 +326,15 @@ const DIAL_Z: f32 = 2.0;
 const POD_Z: f32 = 3.5;
 const RAIL_Z: f32 = 4.0;
 const MFD_Z: f32 = 2.7;
-/// How far the dial ring stands outside the dial's radius: the live red zone is drawn past it.
+/// How far the dial ring stands outside the dial's radius (local px): the live red zone is drawn
+/// past it.
 const RING_OUT: f32 = 4.0;
 /// How far the pod's rolled edge stands outside the pod.
 const POD_EDGE: f32 = 2.4;
 
-/// The micro-matrix: tile size (texels), cells per tile side, the tile's size in local px (so a
-/// cell is 4 local px, the board's pattern), the cell's lit share of its pitch, and the seed.
+/// The micro-matrix: tile size (texels), cells per tile side, the tile's size in the px of the
+/// scene (so a cell is 4 px, the board's pattern), the cell's lit share of its pitch, and the
+/// seed.
 const MATRIX_SIZE: usize = 4096;
 const MATRIX_CELLS: usize = 256;
 const MATRIX_TILE_PX: f32 = 1024.0;
@@ -210,10 +346,10 @@ const MATRIX_SEED: u32 = 400_401;
 const GLASS_ALBEDO: [f32; 2] = [0.011, 0.026];
 const MATRIX_BUMP: f32 = 0.06;
 const GLASS_HAZE: f32 = 0.055;
-/// How much of the room each glass mirrors, in its own sizes (across, down), and how much faster
-/// its crown falls at the rim.
-const POD_CROWN: ([f32; 2], f32) = ([2.4, 11.0], 0.3);
-const DIAL_CROWN: ([f32; 2], f32) = ([5.5, 5.5], 0.5);
+/// How much faster a pod's and a dial's crown falls at the rim ([`View::crowns`] says how much of
+/// the room each mirrors); the MFD's two numbers.
+const POD_BULGE: f32 = 0.3;
+const DIAL_BULGE: f32 = 0.5;
 const MFD_CROWN: ([f32; 2], f32) = ([3.6, 5.0], 0.4);
 
 /// The ring of soft boxes over the metal ([`rig`]): how high they stand (degrees), their size
@@ -225,35 +361,45 @@ const RING_LEAN: f32 = 0.45;
 
 /// The exposure (stops): the metals keep their measured reflectance and the camera stops down.
 const EXPOSURE: f32 = -3.0;
-/// The box sprites are lit as if they lay in the cockpit's plate.
-const SPAN: f32 = 1440.0;
 /// Linear luminance where the highlights roll off, and the glint cap no baked pixel reaches.
 const KNEE: f32 = 0.12;
 const CEILING: f32 = 0.35;
 
-// Every part fits its view's frame (checked when the crate compiles).
+// Every part fits its layout's frame (checked when the crate compiles).
 const _: () = {
-    let views = [COCKPIT, HOOD];
+    let views = [COCKPIT, HOOD, COMPACT];
     let mut i = 0;
     while i < views.len() {
         let v = views[i];
         let [fx, fy, fw, fh] = v.frame;
+        let foot = fy + fh;
         assert!(v.pod.top - POD_EDGE > fy);
         assert!(v.pod.cx - v.pod.w * 0.5 - POD_EDGE > fx);
-        assert!(v.dials[0][0] - v.dial_r - RING_OUT > fx && v.dials[1][0] + v.dial_r + RING_OUT < fx + fw);
-        assert!(v.dials[0][1] + v.dial_r + RING_OUT < fy + fh);
-        assert!(v.tt[0] + v.tt[1] + 2.4 < fy + fh);
-        assert!(v.mfd.win[3] < fy + fh);
-        // The MFD sits between the dials and under the pod.
-        assert!(v.mfd.win[0] - v.mfd.bar_gap - 20.0 > v.dials[0][0] + v.dial_r * 0.5);
-        assert!(v.mfd.title_y - 22.0 > v.pod.top + v.pod.h);
+        let dial = v.dial_r + RING_OUT / v.unit;
+        assert!(v.dials[0][0] - dial > fx && v.dials[1][0] + dial < fx + fw);
+        assert!(v.dials[0][1] + dial < foot);
+        match v.rest {
+            Rest::Full { mfd, lamps } => {
+                assert!(lamps[0] + lamps[1] + 2.4 < foot);
+                assert!(mfd.win[3] < foot);
+                // The MFD sits between the dials and under the pod.
+                assert!(mfd.win[0] - mfd.bar_gap - 20.0 > v.dials[0][0] + v.dial_r * 0.5);
+                assert!(mfd.title_y - 22.0 > v.pod.bottom());
+            }
+            Rest::Compact { logo, lamp } => {
+                // The logo's window sits under the pod, the lamp inside the dial's glass.
+                assert!(logo[1] - logo[3] * 0.5 - 6.0 > v.pod.bottom());
+                assert!(logo[1] + logo[3] * 0.5 + 6.0 < foot);
+                assert!(lamp[0] + lamp[1] + 2.4 < v.dials[0][1] + v.dial_r);
+            }
+        }
         i += 1;
     }
     assert!(MATRIX_SIZE.is_multiple_of(MATRIX_CELLS));
     assert!(KNEE < CEILING);
 };
 
-/// Builds the micro-matrix, the garage picture, the two plates and the box sprites; writes the
+/// Builds the micro-matrix, the garage picture, the three plates and the box sprites; writes the
 /// runtime files and the ledger.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
@@ -279,10 +425,11 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         format!("anti-glare micro-matrix (computed, seed {MATRIX_SEED}, {MATRIX_CELLS} cells per side, seamless {MATRIX_SIZE} px, 16-bit linear): the smoked glasses' body"),
     ));
     rows.push(format!(
-        "| (no runtime file: rendered into `plate_*.png`) | seamless anti-glare micro-matrix | {s}x{s} | master | computed (gt7_modular_tripod::matrix_value: rounded-square cells at {fill} of the pitch, per-cell seeded variation, seed={MATRIX_SEED}, a periodic etch mottle; seamless by construction; replaces the pre-built ComfyUI `antiglare_micro_matrix`, which failed KPR8/KPR9) | MIT (project) | the body of the pod's, the dials' and the MFD's glass: one repeat per {MATRIX_TILE_PX} px, so a cell is {cell} px; albedo {a0}..{a1} and a bump of {MATRIX_BUMP} under the clear surface. Master `{file}` |",
+        "| (no runtime file: rendered into `plate_*.png`) | seamless anti-glare micro-matrix | {s}x{s} | master | computed (gt7_modular_tripod::matrix_value: rounded-square cells at {fill} of the pitch, per-cell seeded variation, seed={MATRIX_SEED}, a periodic etch mottle; seamless by construction; replaces the pre-built ComfyUI `antiglare_micro_matrix`, which failed KPR8/KPR9) | MIT (project) | the body of the pod's, the dials' and the MFD's glass: one repeat per {MATRIX_TILE_PX} px, so a cell is {cell} px ({heavy} on the compact plate); albedo {a0}..{a1} and a bump of {MATRIX_BUMP} under the clear surface. Master `{file}` |",
         s = MATRIX_SIZE,
         fill = MATRIX_FILL,
         cell = MATRIX_TILE_PX / MATRIX_CELLS as f32,
+        heavy = HEAVY * MATRIX_TILE_PX / MATRIX_CELLS as f32,
         a0 = GLASS_ALBEDO[0],
         a1 = GLASS_ALBEDO[1],
         file = file_name(&matrix),
@@ -312,9 +459,9 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         "the garage graded to its lights, as Blender hangs it".into(),
     ));
 
-    // 3. Blender: the two plates and the two box sprites.
+    // 3. Blender: the three plates and the box sprites.
     let relief = matrix.to_string_lossy().to_string();
-    let jobs: [(Scene, &str, &str, bool); 4] = [
+    let jobs: [(Scene, &str, &str, bool); 7] = [
         (
             plate(&COCKPIT, &relief, &lights),
             COCKPIT.name,
@@ -328,15 +475,33 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             true,
         ),
         (
-            gear_box(false, &lights),
+            plate(&COMPACT, &relief, &lights),
+            COMPACT.name,
+            "the compact meter's static hardware, for a car's own binnacle: the pod as a roof over both dials with the 100 caps along it, two dials with a wider track, the logo's window and two telltale lenses, its trims 1.4 times as heavy; covers the 1200 x 540 box",
+            true,
+        ),
+        (
+            gear_box(&BOX, false, &lights),
             "box",
             "the empty gear+1 window, let in like the dials' windows, 66 x 56 px; centred in an 80 x 70 frame",
             true,
         ),
         (
-            gear_box(true, &lights),
+            gear_box(&BOX, true, &lights),
             "suggest",
             "the gear+1 key from the shift point: red (#E8090E) lit from below, 66 x 56 px; centred in an 80 x 70 frame (a live alert, not capped)",
+            false,
+        ),
+        (
+            gear_box(&BOX_COMPACT, false, &lights),
+            "box_compact",
+            "the compact meter's empty gear+1 window, 100 x 86 px; centred in a 120 x 106 frame",
+            true,
+        ),
+        (
+            gear_box(&BOX_COMPACT, true, &lights),
+            "suggest_compact",
+            "the compact meter's gear+1 key, a deeper red, 100 x 86 px; centred in a 120 x 106 frame (a live alert, not capped)",
             false,
         ),
     ];
@@ -536,34 +701,77 @@ impl Pod {
         ccy - (r * r - (x - self.cx).powi(2)).max(0.0).sqrt()
     }
 
-    /// The pod's outline: the arc, the straight sides, the chamfers to the narrower bottom.
+    /// The y of the pod's lowest edge.
+    const fn bottom(&self) -> f32 {
+        match self.skirt {
+            Skirt::Body { h, .. } => self.top + h,
+            Skirt::Roof { body, .. } => body[3][1],
+        }
+    }
+
+    /// The pod's outline: the arc from left to right, down the right side, and back up the left.
     fn outline(&self) -> Outline {
+        const ARC: usize = 96;
+        const UNDER: usize = 32;
         let (r, ccy) = self.arc();
         let half = (self.w * 0.5 / r).asin();
-        let n = 96;
-        let mut points: Vec<[f32; 2]> = (0..=n)
+        let mut points: Vec<[f32; 2]> = (0..=ARC)
             .map(|i| {
-                let a = -half + 2.0 * half * i as f32 / n as f32;
+                let a = -half + 2.0 * half * i as f32 / ARC as f32;
                 [self.cx + r * a.sin(), ccy - r * a.cos()]
             })
             .collect();
-        let yc = self.top + self.sag;
-        let bot = self.top + self.h;
-        let (x0, x1) = (self.cx - self.w * 0.5, self.cx + self.w * 0.5);
-        points.push([x1, yc + self.side]);
-        points.push([self.cx + self.wb * 0.5, bot]);
-        points.push([self.cx - self.wb * 0.5, bot]);
-        points.push([x0, yc + self.side]);
+        // The right side, as distances from the middle.
+        let ends = self.top + self.sag;
+        let side = match self.skirt {
+            Skirt::Body { side, h, wb } => vec![[self.w * 0.5, ends + side], [wb * 0.5, self.top + h]],
+            Skirt::Roof {
+                side,
+                depth,
+                under: [from, to],
+                body,
+            } => core::iter::once([self.w * 0.5, ends + side])
+                .chain((0..=UNDER).map(|i| {
+                    let x = from + (to - from) * i as f32 / UNDER as f32;
+                    [x, self.arc_y(self.cx + x) + depth]
+                }))
+                .chain(body)
+                .collect(),
+        };
+        points.extend(side.iter().map(|p| [self.cx + p[0], p[1]]));
+        points.extend(side.iter().rev().map(|p| [self.cx - p[0], p[1]]));
         Outline { points }
     }
 
     /// Lens `i`'s centre and its turn from upright (radians), as the board places it.
     fn lens(&self, i: usize) -> ([f32; 2], f32) {
         let (r, _) = self.arc();
-        let (xs0, xs1) = (self.cx - self.w * 0.5 + LENS_INSET, self.cx + self.w * 0.5 - LENS_INSET);
-        let x = xs0 + (xs1 - xs0) * i as f32 / (LENSES - 1) as f32;
-        let y = self.arc_y(x) + LENS_DROP + self.lens_h * 0.5;
+        let t = &self.strip;
+        let half = self.w * 0.5 - t.inset;
+        let x = self.cx - half + 2.0 * half * i as f32 / (LENSES - 1) as f32;
+        let y = self.arc_y(x) + t.drop + t.h * 0.5;
         ([x, y], ((x - self.cx) / r).asin())
+    }
+
+    /// The rail's well: a band along the arc round the lenses, cut square just past the end ones.
+    fn well(&self) -> Outline {
+        const STEPS: usize = 160;
+        let (_, ccy) = self.arc();
+        let t = &self.strip;
+        let (at, turn) = self.lens(LENSES - 1);
+        let mid = (at[0] - self.cx).hypot(at[1] - ccy);
+        let half = t.h * 0.5 + t.pad;
+        let end = turn + (t.w * 0.5 + 1.3 * t.pad) / mid;
+        let along = |r: f32| {
+            (0..=STEPS).map(move |i| {
+                let (s, c) = (-end + 2.0 * end * i as f32 / STEPS as f32).sin_cos();
+                [r * s, -r * c]
+            })
+        };
+        let points = along(mid + half).chain(along(mid - half).rev());
+        Outline {
+            points: points.map(|p| [self.cx + p[0], ccy + p[1]]).collect(),
+        }
     }
 }
 
@@ -580,8 +788,11 @@ fn turned_rrect(c: [f32; 2], w: f32, h: f32, radius: f32, rot: f32) -> Outline {
 }
 
 /// A dial ring's section, from its outside in: a polished lip, a spun land and a second lip,
-/// the wall down to the dished track, and the same on the glass side. Slots: [`ring_mats`].
-fn ring_section() -> Vec<Band> {
+/// the wall down to the dished track, and the same on the glass side. Its widths are local px,
+/// `unit` of them to a px of the scene. Slots: [`ring_mats`].
+fn ring_section(track: f32, unit: f32) -> Vec<Band> {
+    // The track's inner edge; the lips on the glass side follow it.
+    let t = 0.1 - track;
     let mut s = vec![
         band(3, &[[RING_OUT, 0.0], [RING_OUT, 4.3]]),
         roll(0, [RING_OUT, 4.3], [2.7, 5.6], [RING_OUT, 5.6]),
@@ -591,18 +802,21 @@ fn ring_section() -> Vec<Band> {
     ];
     let dish: Vec<[f32; 2]> = (0..=12)
         .map(|i| {
-            let t = i as f32 / 12.0;
-            [0.1 - 12.3 * t, 2.8 - 0.6 * (core::f32::consts::PI * t).sin()]
+            let at = i as f32 / 12.0;
+            [0.1 - track * at, 2.8 - 0.6 * (core::f32::consts::PI * at).sin()]
         })
         .collect();
     s.push(band(2, &dish));
     s.extend([
-        band(3, &[[-12.2, 2.8], [-12.4, 4.0]]),
-        roll(0, [-12.4, 4.0], [-13.2, 4.8], [-12.4, 4.8]),
-        band(1, &[[-13.2, 4.8], [-14.1, 4.8]]),
-        roll(0, [-14.1, 4.8], [-15.0, 3.9], [-15.0, 4.8]),
-        band(3, &[[-15.0, 3.9], [-15.1, 1.8]]),
+        band(3, &[[t, 2.8], [t - 0.2, 4.0]]),
+        roll(0, [t - 0.2, 4.0], [t - 1.0, 4.8], [t - 0.2, 4.8]),
+        band(1, &[[t - 1.0, 4.8], [t - 1.9, 4.8]]),
+        roll(0, [t - 1.9, 4.8], [t - 2.8, 3.9], [t - 2.8, 4.8]),
+        band(3, &[[t - 2.8, 3.9], [t - 2.9, 1.8]]),
     ]);
+    for p in s.iter_mut().flat_map(|b| &mut b.points) {
+        p[0] /= unit;
+    }
     s
 }
 
@@ -641,8 +855,17 @@ fn window(s: &mut Scene, name: &str, c: [f32; 2], wh: [f32; 2], r: f32, z: f32) 
     s.add(Part::extrude(&format!("{name}_pane"), pane_at, z, 0.15, 0.0, pane()));
 }
 
-/// A round lens of radius `r` in its bezel: a telltale or a page button.
-fn lens(s: &mut Scene, name: &str, c: [f32; 2], r: f32) {
+/// An opening that stands on its own and not in a glass: a pedal's slot, the empty gear+1
+/// window, the compact layout's logo.
+fn slot(s: &mut Scene, name: &str, c: [f32; 2], wh: [f32; 2], r: f32) {
+    let trim = trim::frame(&frame_section(3.4, 3.4, 0.0, 0.6), wh, r);
+    s.add(Part::mesh(&format!("{name}_frame"), c, 0.0, trim, frame_mats()));
+    let pane_at = Outline::rrect(c[0], c[1], wh[0], wh[1], r, 12);
+    s.add(flat(&format!("{name}_pane"), &pane_at, 0.7, pane()));
+}
+
+/// A round lens of radius `r` in its bezel, on a floor at `z`: a telltale or a page button.
+fn lens(s: &mut Scene, name: &str, c: [f32; 2], r: f32, z: f32) {
     let bezel = [
         band(3, &[[2.4, 0.0], [2.4, 2.2]]),
         roll(0, [2.4, 2.2], [1.4, 3.2], [2.4, 3.2]),
@@ -653,7 +876,7 @@ fn lens(s: &mut Scene, name: &str, c: [f32; 2], r: f32) {
     s.add(Part::mesh(
         &format!("{name}_bezel"),
         c,
-        0.0,
+        z,
         trim::ring(&bezel, r),
         frame_mats(),
     ));
@@ -668,7 +891,7 @@ fn lens(s: &mut Scene, name: &str, c: [f32; 2], r: f32) {
             sharp: false,
         }
     }));
-    s.add(Part::lathe(&format!("{name}_lens"), c, 0.0, dome, vec![lamp_glass()]));
+    s.add(Part::lathe(&format!("{name}_lens"), c, z, dome, vec![lamp_glass()]));
 }
 
 /// Where each glass of a view lies, its half size, and its crown ([`room::glass`]).
@@ -677,20 +900,18 @@ type Glass = ([f32; 2], [f32; 2], [f32; 2], f32);
 impl View {
     fn pod_glass(&self) -> Glass {
         let p = self.pod;
-        (
-            [p.cx, p.top + p.h * 0.5],
-            [p.w * 0.5, p.h * 0.5],
-            POD_CROWN.0,
-            POD_CROWN.1,
-        )
+        let half = [p.w * 0.5, (p.bottom() - p.top) * 0.5];
+        ([p.cx, p.top + half[1]], half, self.crowns.0, POD_BULGE)
     }
 
     fn dial_glass(&self, i: usize) -> Glass {
-        (self.dials[i], [self.dial_r; 2], DIAL_CROWN.0, DIAL_CROWN.1)
+        (self.dials[i], [self.dial_r; 2], [self.crowns.1; 2], DIAL_BULGE)
     }
+}
 
-    fn mfd_glass(&self) -> Glass {
-        let [x0, x1, y0, y1] = self.mfd.win;
+impl Mfd {
+    fn glass(&self) -> Glass {
+        let [x0, x1, y0, y1] = self.win;
         (
             [(x0 + x1) * 0.5, (y0 + y1) * 0.5],
             [(x1 - x0) * 0.5, (y1 - y0) * 0.5],
@@ -700,19 +921,25 @@ impl View {
     }
 }
 
-/// Every glass of both views, for the test that each sees the garage and not the void beside it.
+/// Every glass of every layout, for the test that each sees the garage and not the void beside
+/// it.
 #[cfg(test)]
 fn glasses() -> Vec<Glass> {
-    [COCKPIT, HOOD]
-        .iter()
-        .flat_map(|v| [v.pod_glass(), v.dial_glass(0), v.dial_glass(1), v.mfd_glass()])
-        .collect()
+    let mut all = Vec::new();
+    for v in [COCKPIT, HOOD, COMPACT] {
+        all.extend([v.pod_glass(), v.dial_glass(0), v.dial_glass(1)]);
+        if let Rest::Full { mfd, .. } = v.rest {
+            all.push(mfd.glass());
+        }
+    }
+    all
 }
 
-/// An empty scene over `frame` with this dash's rig, passes and garage.
-fn stage(name: &str, frame: [f32; 4], span: f32, lights: &Path) -> Scene {
+/// An empty scene over `frame`, `unit` local px to each of its px, with this dash's rig, passes
+/// and garage.
+fn stage(name: &str, frame: [f32; 4], unit: f32, span: f32, lights: &Path) -> Scene {
     let [x, y, w, h] = frame;
-    let mut s = Scene::new(name, Frame::rect(x, y, w, h).scaled(MASTER_SCALE));
+    let mut s = Scene::new(name, Frame::rect(x, y, w, h).scaled(MASTER_SCALE * unit));
     s.rig = rig(span, [x + w * 0.5, y + h * 0.5]);
     s.samples = SAMPLES;
     s.passes = Passes {
@@ -727,17 +954,16 @@ fn stage(name: &str, frame: [f32; 4], span: f32, lights: &Path) -> Scene {
     s
 }
 
+/// The smoked glass called `name`.
+fn smoked(name: &str, relief: &str, (at, half, spread, bulge): Glass) -> Mat {
+    room::glass(&format!("gt7mt_glass_{name}"), relief, at, half, spread, bulge)
+}
+
 /// The meter's static hardware for `v` over its frame.
 fn plate(v: &View, relief: &str, lights: &Path) -> Scene {
     let span = v.frame[2].max(v.frame[3]);
-    let mut s = stage(&format!("gt7_modular_tripod_{}", v.name), v.frame, span, lights);
-    let smoked = |name: &str, (at, half, spread, bulge): Glass| {
-        room::glass(&format!("gt7mt_glass_{name}"), relief, at, half, spread, bulge)
-    };
-    pod(&mut s, v.pod, smoked("pod", v.pod_glass()));
-
-    let k = v.dial_r / DIAL_UNIT;
-    let (lamp_y, lamp_r, pitch) = (v.tt[0], v.tt[1], v.tt[2]);
+    let mut s = stage(&format!("gt7_modular_tripod_{}", v.name), v.frame, v.unit, span, lights);
+    pod(&mut s, v.pod, smoked("pod", relief, v.pod_glass()));
     for (i, c) in v.dials.iter().enumerate() {
         let r = v.dial_r;
         let face = Profile::new()
@@ -745,47 +971,65 @@ fn plate(v: &View, relief: &str, lights: &Path) -> Scene {
             .round(r + 1.0, DIAL_Z, 0, 1.9)
             .sharp(r + 1.0, 0.0, 0)
             .build();
-        let glass = smoked(&format!("dial_{i}"), v.dial_glass(i));
+        let glass = smoked(&format!("dial_{i}"), relief, v.dial_glass(i));
         s.add(Part::lathe(&format!("dial_glass_{i}"), *c, 0.0, face, vec![glass]));
         // The ring runs out just past the scale's ends.
         let sweep = [SWEEP[0] - 0.6, SWEEP[1] + 0.6];
-        let ring = trim::arc(&ring_section(), r, sweep, DIAL_Z - 0.1);
+        let ring = trim::arc(&ring_section(v.track, v.unit), r, sweep, DIAL_Z - 0.1);
         s.add(Part::mesh(&format!("dial_ring_{i}"), *c, 0.0, ring, ring_mats()));
-        let mut let_in = |name: &str, [dx, dy, w, h, r]: [f32; 5]| {
-            let at = [c[0] + dx * k, c[1] + dy * k];
-            window(&mut s, name, at, [w * k, h * k], r * k, DIAL_Z);
-        };
-        if i == 0 {
-            let_in("logo", LOGO);
-            let_in("odometer", ODOMETER);
-        } else {
-            let_in("drivetrain", DRIVETRAIN);
+    }
+    match v.rest {
+        Rest::Full { mfd, lamps } => {
+            dial_windows(&mut s, v);
+            pages(&mut s, &mfd, smoked("mfd", relief, mfd.glass()));
+            let [y, r, pitch] = lamps;
+            for (i, c) in v.dials.iter().enumerate() {
+                for j in 0..3 {
+                    let at = [c[0] + (j as f32 - 1.0) * pitch, y];
+                    lens(&mut s, &format!("tell_{i}_{j}"), at, r, 0.0);
+                }
+            }
         }
-        for j in 0..3 {
-            let at = [c[0] + (j as f32 - 1.0) * pitch, lamp_y];
-            lens(&mut s, &format!("tell_{i}_{j}"), at, lamp_r);
+        Rest::Compact { logo, lamp } => {
+            let [x, y, w, h, r] = logo;
+            slot(&mut s, "logo", [x, y], [w, h], r);
+            for (i, c) in v.dials.iter().enumerate() {
+                lens(&mut s, &format!("tell_{i}"), [c[0], lamp[0]], lamp[1], DIAL_Z);
+            }
         }
     }
+    s
+}
 
-    // The MFD: its glass, the page buttons and the pedal slots.
-    let m = v.mfd;
+/// The full layouts' windows, let into the dials' glass.
+fn dial_windows(s: &mut Scene, v: &View) {
+    let k = v.dial_r / DIAL_UNIT;
+    for (dial, name, [dx, dy, w, h, r]) in [
+        (0, "logo", LOGO),
+        (0, "odometer", ODOMETER),
+        (1, "drivetrain", DRIVETRAIN),
+    ] {
+        let c = v.dials[dial];
+        let at = [c[0] + dx * k, c[1] + dy * k];
+        window(s, name, at, [w * k, h * k], r * k, DIAL_Z);
+    }
+}
+
+/// The MFD: its glass, the page buttons and the pedal slots.
+fn pages(s: &mut Scene, m: &Mfd, glass: Mat) {
     let [x0, x1, y0, y1] = m.win;
     let (c, wh) = ([(x0 + x1) * 0.5, (y0 + y1) * 0.5], [x1 - x0, y1 - y0]);
     let trim = trim::frame(&frame_section(5.6, 5.4, 0.0, MFD_Z - 0.1), wh, MFD_R);
     s.add(Part::mesh("mfd_frame", c, 0.0, trim, frame_mats()));
     let face = Outline::rrect(c[0], c[1], wh[0], wh[1], MFD_R, 16);
-    s.add(flat("mfd_glass", &face, MFD_Z, smoked("mfd", v.mfd_glass())));
+    s.add(flat("mfd_glass", &face, MFD_Z, glass));
     for (i, dir) in [-1.0_f32, 1.0].into_iter().enumerate() {
-        lens(&mut s, &format!("page_{i}"), [dir * m.bx, m.title_y - 7.0], BUTTON_R);
+        lens(s, &format!("page_{i}"), [dir * m.bx, m.title_y - 7.0], BUTTON_R, 0.0);
     }
     for (i, x) in [x0 - m.bar_gap, x1 + m.bar_gap].into_iter().enumerate() {
-        let (c, wh) = ([x, m.bar_y + m.bar_h * 0.5], [SLOT_W, m.bar_h]);
-        let trim = trim::frame(&frame_section(3.4, 3.6, 0.0, 0.6), wh, 2.0);
-        s.add(Part::mesh(&format!("pedal_frame_{i}"), c, 0.0, trim, frame_mats()));
-        let floor = Outline::rrect(c[0], c[1], wh[0], wh[1], 2.0, 6);
-        s.add(flat(&format!("pedal_floor_{i}"), &floor, 0.7, pane()));
+        let at = [x, m.bar_y + m.bar_h * 0.5];
+        slot(s, &format!("pedal_{i}"), at, [SLOT_W, m.bar_h], 2.0);
     }
-    s
 }
 
 /// A flat face over an outline (absolute px) at height `z`.
@@ -812,19 +1056,7 @@ fn pod(s: &mut Scene, p: Pod, glass: Mat) {
     ));
     s.add(flat("pod_glass", &trim::inset(&outline, 2.5), POD_Z, glass));
 
-    let (_, ccy) = p.arc();
-    let (c0, a0) = p.lens(0);
-    let (_, a1) = p.lens(LENSES - 1);
-    let mid = (c0[0] - p.cx).hypot(c0[1] - ccy);
-    let past = 6.0 / mid;
-    let well = arc_band(
-        [p.cx, ccy],
-        mid,
-        p.lens_h + 2.0 * RAIL_PAD,
-        270.0 + (a0 - past).to_degrees(),
-        270.0 + (a1 + past).to_degrees(),
-        160,
-    );
+    let well = p.well();
     let rim = [
         roll(0, [0.0, POD_Z], [1.0, 4.6], [0.0, 4.6]),
         band(1, &[[1.0, 4.6], [1.2, RAIL_Z], [1.9, RAIL_Z]]),
@@ -841,7 +1073,7 @@ fn pod(s: &mut Scene, p: Pod, glass: Mat) {
         let (c, rot) = p.lens(i);
         s.add(Part::extrude(
             &format!("lens_{i:03}"),
-            turned_rrect(c, LENS_W, p.lens_h, LENS_R, rot),
+            turned_rrect(c, p.strip.w, p.strip.h, p.strip.r, rot),
             RAIL_Z,
             2.4,
             1.3,
@@ -850,29 +1082,33 @@ fn pod(s: &mut Scene, p: Pod, glass: Mat) {
     }
 }
 
-/// The gear+1 box over [`BOX_FRAME`]: the empty window, or the red key lit from below.
-fn gear_box(lit: bool, lights: &Path) -> Scene {
-    let name = if lit {
-        "gt7_modular_tripod_suggest"
-    } else {
-        "gt7_modular_tripod_box"
-    };
-    let mut s = stage(name, BOX_FRAME, SPAN, lights);
-    let [w, h, r] = BOX;
+/// The gear+1 box in the middle of its sprite: the empty window, or the red key lit from below.
+fn gear_box(b: &GearBox, lit: bool, lights: &Path) -> Scene {
+    let state = if lit { "suggest" } else { "box" };
+    let layout = if b.unit > 1.0 { "_compact" } else { "" };
+    let [fw, fh] = b.frame;
+    let mut s = stage(
+        &format!("gt7_modular_tripod_{state}{layout}"),
+        [-0.5 * fw, -0.5 * fh, fw, fh],
+        b.unit,
+        b.span,
+        lights,
+    );
+    let [w, h, r] = b.size;
+    if !lit {
+        slot(&mut s, "box", [0.0, 0.0], [w, h], r);
+        return s;
+    }
     let trim = trim::frame(&frame_section(3.4, 3.4, 0.0, 0.6), [w, h], r);
     s.add(Part::mesh("box_frame", [0.0, 0.0], 0.0, trim, frame_mats()));
+    // Its light is hottest in the middle, 2.2 times its rim, as behind a diffuser.
+    let glow = b.red / 2.2 * (-EXPOSURE).exp2();
+    let key = mat::led_cap(WARN_RED, glow)
+        .rough(0.08)
+        .set("radius", 0.9 * w)
+        .named("gt7mt_lit_key");
     let face = Outline::rrect(0.0, 0.0, w, h, r, 12);
-    if lit {
-        // Its light is hottest in the middle, 2.2 times its rim, as behind a diffuser.
-        let glow = KEY_RED / 2.2 * (-EXPOSURE).exp2();
-        let key = mat::led_cap(WARN_RED, glow)
-            .rough(0.08)
-            .set("radius", 0.9 * w)
-            .named("gt7mt_lit_key");
-        s.add(Part::extrude("box_key", face, 0.4, 4.4, 3.0, key));
-    } else {
-        s.add(flat("box_pane", &face, 0.7, pane()));
-    }
+    s.add(Part::extrude("box_key", face, 0.4, 4.4, 3.0, key));
     s
 }
 
@@ -914,48 +1150,110 @@ fn runtime(master: &Path, out: &Path, cap: bool) -> Result<u64> {
 mod tests {
     use super::*;
 
-    fn scenes() -> [Scene; 4] {
+    const LAYOUTS: [View; 3] = [COCKPIT, HOOD, COMPACT];
+
+    fn scenes() -> [Scene; 7] {
         let lights = Path::new("lights.png");
+        let [cockpit, hood, compact] = LAYOUTS.map(|v| plate(&v, "m.png", lights));
         [
-            plate(&COCKPIT, "m.png", lights),
-            plate(&HOOD, "m.png", lights),
-            gear_box(false, lights),
-            gear_box(true, lights),
+            cockpit,
+            hood,
+            compact,
+            gear_box(&BOX, false, lights),
+            gear_box(&BOX, true, lights),
+            gear_box(&BOX_COMPACT, false, lights),
+            gear_box(&BOX_COMPACT, true, lights),
         ]
+    }
+
+    /// Whether `[x, y]` lies inside a closed outline.
+    fn inside(ring: &Outline, [x, y]: [f32; 2]) -> bool {
+        let p = &ring.points;
+        (0..p.len()).fold(false, |hit, i| {
+            let (a, b) = (p[(i + p.len() - 1) % p.len()], p[i]);
+            let crossed = (a[1] > y) != (b[1] > y) && x < a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]);
+            hit != crossed
+        })
     }
 
     #[test]
     fn each_plate_has_the_board_strip_of_100_lenses_on_the_pod_arc() {
-        for v in [COCKPIT, HOOD] {
+        for v in LAYOUTS {
             let s = plate(&v, "matrix.png", Path::new("lights.png"));
             assert_eq!(s.parts.iter().filter(|p| p.name.starts_with("lens_")).count(), LENSES);
-            let p = v.pod;
-            // The board: pitch (w - 32) / 99, the first lens 16 px in from the pod's left end.
-            let (c0, _) = p.lens(0);
+            let (p, t) = (v.pod, v.pod.strip);
+            // The board: the first lens an inset in from the pod's left end, the rest evenly on.
+            let (c0, r0) = p.lens(0);
             let (c1, _) = p.lens(1);
-            assert!((c0[0] - (p.cx - p.w * 0.5 + 16.0)).abs() < 1e-3);
-            assert!((c1[0] - c0[0] - (p.w - 32.0) / 99.0).abs() < 1e-3);
-            // The middle lens sits 5 px under the crest, and the end lenses turn outwards.
+            assert!((c0[0] - (p.cx - p.w * 0.5 + t.inset)).abs() < 1e-3);
+            assert!((c1[0] - c0[0] - (p.w - 2.0 * t.inset) / 99.0).abs() < 1e-3);
+            // The middle lens sits its drop under the crest, and the end lenses turn outwards.
             let (cm, rm) = p.lens(LENSES / 2);
-            assert!((cm[1] - (p.top + LENS_DROP + p.lens_h * 0.5)).abs() < 0.3, "{cm:?}");
+            assert!((cm[1] - (p.top + t.drop + t.h * 0.5)).abs() < 0.3, "{cm:?}");
             assert!(rm.abs() < 0.01);
-            let (_, r0) = p.lens(0);
             let (_, r1) = p.lens(LENSES - 1);
             assert!(r0 < -0.05 && r1 > 0.05 && (r0 + r1).abs() < 1e-4);
-            // Gaps of about 40% of the pitch between the caps.
-            let gap = (c1[0] - c0[0]) - LENS_W;
+            // Gaps of a quarter to 40% of the pitch between the caps.
+            let gap = (c1[0] - c0[0]) - t.w;
             assert!(gap > 1.2 && gap < 2.4, "gap {gap}");
         }
     }
 
     #[test]
     fn the_pod_outline_meets_the_board_crest_ends_and_bottom() {
-        for v in [COCKPIT, HOOD] {
+        for v in LAYOUTS {
             let p = v.pod;
-            let (x0, y0, x1, y1) = p.outline().bounds();
+            let outline = p.outline();
+            let (x0, y0, x1, y1) = outline.bounds();
             assert!((x0 - (p.cx - p.w * 0.5)).abs() < 0.01 && (x1 - (p.cx + p.w * 0.5)).abs() < 0.01);
-            assert!((y0 - p.top).abs() < 0.01 && (y1 - (p.top + p.h)).abs() < 0.01);
+            assert!((y0 - p.top).abs() < 0.01 && (y1 - p.bottom()).abs() < 0.01);
             assert!((p.arc_y(p.cx - p.w * 0.5) - (p.top + p.sag)).abs() < 0.01);
+            // Its two halves mirror each other.
+            for q in &outline.points {
+                let mirrored = [2.0 * p.cx - q[0], q[1]];
+                let near = outline
+                    .points
+                    .iter()
+                    .map(|o| (o[0] - mirrored[0]).hypot(o[1] - mirrored[1]));
+                assert!(near.fold(f32::MAX, f32::min) < 0.01, "{} {q:?}", v.name);
+            }
+        }
+    }
+
+    #[test]
+    fn the_rail_lies_inside_the_pod_with_every_lens_on_it() {
+        for v in LAYOUTS {
+            let (pod, rail) = (trim::inset(&v.pod.outline(), 1.0), v.pod.well());
+            assert!(rail.points.iter().all(|q| inside(&pod, *q)), "{}", v.name);
+            let floor = trim::inset(&rail, 1.0);
+            for i in [0, 1, LENSES / 2, LENSES - 1] {
+                let (c, rot) = v.pod.lens(i);
+                let t = v.pod.strip;
+                let cap = turned_rrect(c, t.w, t.h, t.r, rot);
+                assert!(cap.points.iter().all(|q| inside(&floor, *q)), "{} lens {i}", v.name);
+            }
+        }
+    }
+
+    #[test]
+    fn the_compact_roof_and_logo_clear_the_dials_and_their_red_zones() {
+        let v = COMPACT;
+        // The board draws the red zone and the limiter mark out to 12 px outside the dial.
+        let red = v.dial_r + 12.0 / v.unit;
+        let Rest::Compact {
+            logo: [x, y, w, h, r], ..
+        } = v.rest
+        else {
+            panic!("the compact layout has a logo window");
+        };
+        let window = Outline::rrect(x, y, w + 7.0, h + 7.0, r + 3.4, 8);
+        for c in v.dials {
+            let away = |q: &[f32; 2]| (q[0] - c[0]).hypot(q[1] - c[1]);
+            assert!(v.pod.outline().points.iter().all(|q| away(q) > red + 2.0));
+            assert!(window
+                .points
+                .iter()
+                .all(|q| away(q) > v.dial_r + RING_OUT / v.unit + 2.0));
         }
     }
 
@@ -997,7 +1295,7 @@ mod tests {
 
     #[test]
     fn the_windows_and_lamps_stand_clear_of_the_ring_and_of_each_other() {
-        for v in [COCKPIT, HOOD] {
+        for v in LAYOUTS {
             let s = plate(&v, "m.png", Path::new("lights.png"));
             let boxes: Vec<_> = s
                 .parts
@@ -1013,9 +1311,12 @@ mod tests {
                     assert!(apart || corner, "{}: {a} meets {b}", v.name);
                 }
             }
+            let Rest::Full { mfd, .. } = v.rest else {
+                continue;
+            };
             let of = |name: &str| boxes.iter().find(|(n, _)| n == name).map(|(_, r)| *r).expect(name);
             let frame = of("mfd_frame");
-            let round = MFD_R + frame[2] - v.mfd.win[1];
+            let round = MFD_R + frame[2] - mfd.win[1];
             for button in ["page_0_bezel", "page_1_bezel"] {
                 let b = of(button);
                 // From the button's centre to the middle of the frame's nearest corner.
@@ -1038,19 +1339,23 @@ mod tests {
 
     #[test]
     fn the_ring_is_one_unbroken_section_and_leaves_the_red_zone_its_place() {
-        let section = ring_section();
-        for w in section.windows(2) {
-            let (end, start) = (w[0].points[w[0].points.len() - 1], w[1].points[0]);
-            assert!((end[0] - start[0]).abs() < 1e-4 && (end[1] - start[1]).abs() < 1e-4);
-        }
-        let points = || section.iter().flat_map(|b| &b.points);
-        // The cluster draws the red zone from 4 px outside the dial, the band 8.5 to 3 px inside.
-        assert!(points().all(|p| p[0] <= RING_OUT + 1e-4 && p[0] >= -15.1 - 1e-4));
-        let track = &section.iter().find(|b| b.slot == 2).expect("track").points;
-        assert!(track[0][0] > -3.0 && track[track.len() - 1][0] < -8.5);
-        for w in frame_section(5.6, 5.4, 0.0, 2.6).windows(2) {
-            let (end, start) = (w[0].points[w[0].points.len() - 1], w[1].points[0]);
-            assert!((end[0] - start[0]).abs() < 1e-4 && (end[1] - start[1]).abs() < 1e-4);
+        let unbroken = |section: &[Band]| {
+            section.windows(2).all(|w| {
+                let (end, start) = (w[0].points[w[0].points.len() - 1], w[1].points[0]);
+                (end[0] - start[0]).abs() < 1e-4 && (end[1] - start[1]).abs() < 1e-4
+            })
+        };
+        assert!(unbroken(&frame_section(5.6, 5.4, 0.0, 2.6)));
+        // In local px, the cluster draws the red zone from 4 px outside the dial, and its band
+        // up to 8.5 px inside it, 21.5 on the compact, where the ticks start at 25.
+        for (v, band, inner) in [(COCKPIT, 8.5, 15.1), (HOOD, 8.5, 15.1), (COMPACT, 21.5, 25.1)] {
+            let section = ring_section(v.track, v.unit);
+            assert!(unbroken(&section), "{}", v.name);
+            let local = |p: &[f32; 2]| p[0] * v.unit;
+            let points = section.iter().flat_map(|b| &b.points);
+            assert!(points.map(local).all(|x| x <= RING_OUT + 1e-3 && x >= -inner - 1e-3));
+            let track = &section.iter().find(|b| b.slot == 2).expect("track").points;
+            assert!(local(&track[0]) > -3.0 && local(&track[track.len() - 1]) < -band);
         }
     }
 
@@ -1124,7 +1429,7 @@ mod tests {
         let lowest_edge = 90.0 - RING_EL - (0.5 * RING_SIZE / 2.2).atan().to_degrees();
         assert!(mirrored + 5.0 < lowest_edge, "{mirrored} {lowest_edge}");
         // The light keeps its side: the top left is the bright one.
-        let ring: Vec<_> = rig(SPAN, [0.0; 2])
+        let ring: Vec<_> = rig(BOX.span, [0.0; 2])
             .lights
             .into_iter()
             .filter(|l| l.name == "ring")
@@ -1138,6 +1443,8 @@ mod tests {
     fn the_lit_key_leaves_a_white_digit_its_contrast() {
         let red = 0.2126 * WARN_RED[0] + 0.7152 * WARN_RED[1] + 0.0722 * WARN_RED[2];
         // The digit is the palette's figure white, 0.87 or brighter.
-        assert!((0.87 + 0.05) / (KEY_RED * red + 0.05) > 4.5);
+        for b in [BOX, BOX_COMPACT] {
+            assert!((0.87 + 0.05) / (b.red * red + 0.05) > 4.5);
+        }
     }
 }

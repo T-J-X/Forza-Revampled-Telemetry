@@ -34,7 +34,7 @@
 //! - **Light:** lateral G swings the key light, and the plate's three renders cross-fade with it.
 //!
 //! The driver picks the display's page with the `config.json` key [`pages::PAGE_KEY`]; the print
-//! follows the shared Face light, as its levels are the recreation's (`RESEARCH.md` §9). What FH6
+//! follows the shared Face light, as its levels are the recreation's (`RESEARCH.md` §10). What FH6
 //! does not send is computed and marked MODEL where it is (`RESEARCH.md` §5).
 mod dials;
 mod display;

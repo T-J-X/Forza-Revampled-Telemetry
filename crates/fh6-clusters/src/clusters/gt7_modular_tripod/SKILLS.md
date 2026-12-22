@@ -53,7 +53,7 @@ RESEARCH §10.3 lists what the dash takes from the kit, `common/` and the hero l
 ## Assets
 
 - **Recipe:** [gt7_modular_tripod.rs](../../../../../tools/asset-forge/src/recipes/gt7_modular_tripod.rs) with `room.rs` (the garage picture and the crowned glass) and `trim.rs` (swept rings and window frames). `cargo run --release -p asset-forge -- --masters gt7_modular_tripod build --set gt7_modular_tripod`, on the local GPU lane. Never `build --force` into the masters.
-- **Runtime files:** `assets/clusters/gt7_modular_tripod/`: `plate_cockpit_{0,1,2}`, `plate_hood_{0,1,2}`, `box_{0,1,2}`, `suggest_{0,1,2}` (light at −135°, −160°, −110°), with their rows in its `ASSETS.md`.
+- **Runtime files:** `assets/clusters/gt7_modular_tripod/`: `plate_cockpit_{0,1,2}`, `plate_hood_{0,1,2}`, `box_{0,1,2}`, `suggest_{0,1,2}`, and for the compact layout `plate_compact_{0,1,2}`, `box_compact_{0,1,2}`, `suggest_compact_{0,1,2}` (light at −135°, −160°, −110°), with their rows in its `ASSETS.md`.
 - **Masters:** `D:\FH6\dashes\gt7_modular_tripod\masters\`. Look tests: `renders\plate_v3\`.
 - **Caps to check on every key:** glints at most 0.35, 95th percentile at most 0.195.
 

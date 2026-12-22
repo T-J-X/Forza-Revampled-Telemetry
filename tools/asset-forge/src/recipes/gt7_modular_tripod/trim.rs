@@ -123,7 +123,7 @@ fn rounded([w, h]: [f32; 2], r: f32) -> Vec<[f32; 2]> {
         .collect()
 }
 
-/// A rolled edge along a closed convex outline (absolute px); offsets run inwards.
+/// A rolled edge along a closed outline (absolute px); offsets run inwards.
 pub(super) fn edge(section: &[Band], outline: &Outline) -> Mesh {
     sweep(section, true, |[off, z]| {
         inset(outline, off).points.iter().map(|p| [p[0], p[1], z]).collect()
@@ -141,8 +141,9 @@ pub(super) fn sheet(outline: &Outline, z: f32) -> Mesh {
     }
 }
 
-/// The convex `outline` moved inwards by `d` px with mitred corners. In `f64`: neighbouring
-/// edges of a long arc turn by a thousandth of a radian, and their crossing point has to hold.
+/// `outline` moved inwards by `d` px with mitred corners; its sides have to be longer than the
+/// offset takes from them. In `f64`: neighbouring edges of a long arc turn by a thousandth of a
+/// radian, and their crossing point has to hold.
 pub(super) fn inset(outline: &Outline, d: f32) -> Outline {
     let p: Vec<[f64; 2]> = outline.points.iter().map(|q| q.map(f64::from)).collect();
     let (n, d) = (p.len(), f64::from(d));
@@ -213,6 +214,30 @@ mod tests {
         assert_eq!(m.faces.len(), 3 * 4 * 15);
         let x1 = m.verts.iter().map(|v| v[0]).fold(0.0, f32::max);
         assert!((x1 - 31.0).abs() < 1e-3, "{x1}");
+    }
+
+    #[test]
+    fn an_inset_keeps_its_distance_round_an_inner_corner() {
+        // An L: its inner corner moves outwards with the two sides that meet there.
+        let l = [
+            [0.0, 0.0],
+            [20.0, 0.0],
+            [20.0, 8.0],
+            [8.0, 8.0],
+            [8.0, 20.0],
+            [0.0, 20.0],
+        ];
+        let p = inset(&Outline { points: l.to_vec() }, 2.0).points;
+        for (got, want) in p.iter().zip([
+            [2.0, 2.0],
+            [18.0, 2.0],
+            [18.0, 6.0],
+            [6.0, 6.0],
+            [6.0, 18.0],
+            [2.0, 18.0],
+        ]) {
+            assert!((got[0] - want[0]).hypot(got[1] - want[1]) < 1e-4, "{got:?} {want:?}");
+        }
     }
 
     #[test]

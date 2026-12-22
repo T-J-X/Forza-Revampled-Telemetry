@@ -54,3 +54,6 @@ Look tests on the board's geometry: smoked glass that mirrors a pit garage (Comf
 
 ### 2026-12-22 · The code
 The scaffold is gone: 13 files, 35 unit tests. The first full check on GitHub (run 51014164988) found three faults, all in the tests themselves; the second (run 51019285839) is green: lint, every test, the dash gates, the release tools. The dash follows the shared limiter hold, limiter style, Face light and keyline of the same day.
+
+### 2026-12-22 · The compact layout
+A car's own binnacle shows the dash at 0.44 to 0.9 of its size, where the full layout's gear would be too small to read. So it is laid out again in a 1200 x 540 box: GT7's pod grown out into a roof over both dials, a 180 px gear, thicker fills and bigger numerals; no pages, pedal bars, fuel or odometer. Lead · Design passed its board at 10:20 UTC, asking for the driver's name one weight heavier. The plate recipe builds its hardware with trims 1.4 times as heavy. The same pass found the recipe rounding off the tick strip's rail where the board and the look tests have it square: fixed.
