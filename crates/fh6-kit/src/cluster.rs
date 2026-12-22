@@ -660,6 +660,16 @@ pub struct Setup<'a> {
     pub assets: Option<&'a std::path::Path>,
 }
 
+/// The past a dash shows, which its review stills drive first ([`Cluster::history`]).
+#[derive(Debug, Clone, Copy)]
+pub struct History {
+    /// Seconds of driving on screen.
+    pub seconds: f32,
+    /// Fills in fields this dash reads and the drive leaves at zero (the wheels), from the metres
+    /// still to go to the still. Called for every packet of the drive and of the state itself.
+    pub road: Option<fn(&mut FH6TelemetryData, f32)>,
+}
+
 /// A cluster: per-cluster state updated each frame, drawn with a [`Painter`].
 pub trait Cluster {
     /// Advances state (springs, timers) for this frame.
@@ -684,6 +694,14 @@ pub trait Cluster {
     /// updated, so check the packet's timestamp for the time that went by.
     fn keeps_over_view_change(&self) -> bool {
         false
+    }
+
+    /// The past this dash shows (a trace, a driven path, a road), or `None` for a dash of the
+    /// present moment. A review state is one packet repeated, which would leave that past empty
+    /// or flat, so `fh6_clusters::review` drives such a dash up to the state first. The overlay
+    /// never asks.
+    fn history(&self) -> Option<History> {
+        None
     }
 
     /// The zone of the dash's rank-4 figure in local px under `layout` (the rect its `Geom` table

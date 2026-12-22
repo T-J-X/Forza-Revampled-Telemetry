@@ -219,6 +219,7 @@ impl Needle {
 - `Smoothed<T>` (f32, Vec2, Color) for noisy channels; `Hysteresis` for the speed digit (changes only when the value moves by 0.6); `Easing` (tokens' M3 curves, 256-entry LUT); `Tween`; `Strobe::LIMITER` (10 Hz, 50%) and `Strobe::breath` for reduced-flash mode.
 - Animate only from `FrameInput::dt` and `t`, never a wall clock. Return `true` from `Cluster::animating` while something still moves without new telemetry, so the host renders between packets.
 - A dash is built again on every camera change, so what it remembers is lost. One that draws its own past (a trace, a trail, a lap) returns `true` from `Cluster::keeps_over_view_change`: when the new view shows the same dash, the host keeps the build and only the view changes. It must then read `FrameInput::view` and `Layout::view` every frame and load what every view needs in `make`.
+- The same dash names its past in `Cluster::history`: the seconds it shows, and a function for packet fields it reads and a review leaves at zero (the wheels). `fh6_clusters::review::Driver` then drives it up to each review state (pedals, gears, a road with a world position), so a still shows a past and not a flat line. Only reviews ask; the overlay never does.
 - Ready-made components with token motion: `fh6_clusters::common::{ShiftLights, GearGlyph, SpeedReadout, VirtualLight}`.
 
 ## 7. Effects

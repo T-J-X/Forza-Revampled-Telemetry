@@ -6,6 +6,11 @@
 //! race page ([`RACE_PAGE`]) is also reviewed on the same four states in a race
 //! ([`RACE_STATES`], [`Driver::settle_race`]): on the grid, then three moments of lap 3 of a
 //! 3.2 km circuit after a whole lap 2 that the dash can take as its reference.
+//!
+//! A dash that shows the past ([`Cluster::history`]) is driven up to each state first
+//! ([`Driver::settle`]). The two motion sequences are fed as they are: they open on an empty past.
+mod run_up;
+
 use fh6_core::shift_learn::{LearnedRevs, RevOverrides};
 use fh6_core::theme::ClusterTheme;
 use fh6_core::{AppConfig, FH6TelemetryData};
@@ -687,7 +692,8 @@ impl Driver {
     }
 
     /// Settles `cluster` on a review state: `frames + 1` updates at `dt` (springs settle, the
-    /// strobe lands on its on-phase for the redline state at the default 30 frames).
+    /// strobe lands on its on-phase for the redline state at the default 30 frames). A dash that
+    /// shows the past ([`Cluster::history`]) is driven up to the state before that.
     pub fn settle(
         &mut self,
         cluster: &mut dyn Cluster,
@@ -696,10 +702,7 @@ impl Driver {
         frames: u32,
         dt: f32,
     ) {
-        let data = state.telemetry();
-        for _ in 0..=frames {
-            self.step(cluster, &data, ctx, dt);
-        }
+        self.settle_for(cluster, state, ctx, frames, dt, LIMITER_RPM);
     }
 
     /// Settles `cluster` on a review state in a race (the `index` of [`STATES`] and
@@ -751,6 +754,13 @@ impl Driver {
         dt: f32,
         limiter_rpm: f32,
     ) {
+        if let Some(history) = cluster.history() {
+            let stay = (frames.saturating_add(1), dt);
+            run_up::drive(state, limiter_rpm, &history, stay, |packet, dt| {
+                self.step(cluster, packet, ctx, dt);
+            });
+            return;
+        }
         let data = state.telemetry_for(limiter_rpm);
         for _ in 0..=frames {
             self.step(cluster, &data, ctx, dt);
@@ -761,6 +771,87 @@ impl Driver {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use fh6_kit::text::FontId;
+    use fh6_kit::{History, Painter};
+
+    /// A dash that only notes the packets it is fed.
+    struct Probe {
+        history: Option<History>,
+        fed: Vec<FH6TelemetryData>,
+    }
+
+    impl Cluster for Probe {
+        fn update(&mut self, input: &FrameInput<'_>) {
+            self.fed.push(input.telemetry.clone());
+        }
+
+        fn draw(&self, _: &mut Painter<'_>, _: &fh6_kit::Layout) {}
+
+        fn history(&self) -> Option<History> {
+            self.history
+        }
+    }
+
+    /// The packets a dash with `history` is fed on its way to a still of `state`.
+    fn fed(history: Option<History>, state: &ReviewState, limiter_rpm: f32) -> Vec<FH6TelemetryData> {
+        let (config, tokens, logo) = (AppConfig::default(), Tokens::default(), Logo::default());
+        let ctx = DriveContext {
+            config: &config,
+            palette: &Palette::family(&tokens, "liquidGlass"),
+            tokens: &tokens,
+            fonts: FontChoice {
+                display: FontId::FALLBACK,
+                text: FontId::FALLBACK,
+                wide: FontId::FALLBACK,
+            },
+            logo: &logo,
+            view: View::Cockpit,
+            limiter_style: LimiterStyle::Strobe,
+        };
+        let mut probe = Probe {
+            history,
+            fed: Vec::new(),
+        };
+        let mut driver = Driver::new();
+        if limiter_rpm == LIMITER_RPM {
+            driver.settle(&mut probe, state, &ctx, 30, SEQUENCE_DT);
+        } else {
+            driver.settle_for(&mut probe, state, &ctx, 30, SEQUENCE_DT, limiter_rpm);
+        }
+        assert!((driver.t() - probe.fed.len() as f32 * SEQUENCE_DT).abs() < 0.01);
+        probe.fed
+    }
+
+    #[test]
+    fn a_dash_of_the_present_gets_the_state_and_nothing_else() {
+        for state in STATES.iter().chain(&HELD_STATES) {
+            assert_eq!(fed(None, state, LIMITER_RPM), vec![state.telemetry(); 31]);
+            assert_eq!(fed(None, state, 4500.0), vec![state.telemetry_for(4500.0); 31]);
+        }
+    }
+
+    #[test]
+    fn a_dash_that_shows_the_past_is_driven_up_to_the_state() {
+        let history = Some(History {
+            seconds: 12.0,
+            road: None,
+        });
+        for (state, limiter) in [
+            (&STATES[1], LIMITER_RPM),
+            (&STATES[2], 4500.0),
+            (&STATES[3], LIMITER_RPM),
+        ] {
+            let packets = fed(history, state, limiter);
+            assert_eq!(packets.len(), 720 + 31);
+            assert!(packets.iter().any(|p| p.brake > 200) && packets.iter().any(|p| p.accel == 255));
+            let last = &packets[750];
+            let own = state.telemetry_for(limiter);
+            assert_eq!(
+                (last.current_engine_rpm, last.speed_ms, last.accel, last.brake),
+                (own.current_engine_rpm, own.speed_ms, own.accel, own.brake)
+            );
+        }
+    }
 
     #[test]
     fn sequence_covers_idle_limiter_and_upshift() {
