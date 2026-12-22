@@ -4,14 +4,11 @@
 //!
 //! Lengths are 4K reference px on the screen, or the dash's local units, which are the same at
 //! scale 1.
-use crate::config::{AppConfig, ScrimStyle};
+use crate::config::AppConfig;
 use crate::fit::{opening, SCREEN_CENTRE};
 
 /// Black glass past a dash's outermost mark (4K px on the screen, at any scale).
 pub const GLASS_CLEAR_PX: f32 = 12.0;
-/// Black past the outermost mark of a dash that stands free of the carbon (4K px): no opening limits
-/// it, so its figures get more room to the edge.
-pub const FREE_CLEAR_PX: f32 = 28.0;
 /// The least carbon shown round a dash's glass or its own case (4K px).
 pub const CARBON_PX: f32 = 20.0;
 /// A scale this close to the least one still counts: 1% is under the glance gate's own spread.
@@ -29,11 +26,11 @@ pub struct DashFace {
     pub own_case: bool,
 }
 
-/// Whether `cfg` hides the factory dials in full (carbon or, without room or a fit, black): only then
-/// does a dash stand on glass of its own. Through a thinner scrim the driver wants to see the car's.
+/// Whether `cfg` hides the factory dials in full, under a plate of carbon or black: only then does
+/// the dash stand on the plate. Through a thinner scrim the driver wants to see the car's.
 #[must_use]
 pub fn dials_covered(cfg: &AppConfig) -> bool {
-    matches!(cfg.oem_dash_style, ScrimStyle::CarbonGloss | ScrimStyle::CarbonFrosted) && cfg.oem_dash_opaque_pct >= 100
+    cfg.oem_dash_style.is_plate() && cfg.oem_dash_opaque_pct >= 100
 }
 
 /// Where a dash sits in a binnacle.
@@ -92,7 +89,7 @@ impl DashFace {
     }
 
     /// The dash set into the binnacle of the car `cfg` describes. `None` when the car has no fit,
-    /// when no carbon covers its dials (they would show round the dash), or when the opening is
+    /// when no plate covers its dials (they would show round the dash), or when the opening is
     /// too small: the dash then keeps its own placement. `lowest` is as in
     /// [`DashFace::set_into`].
     #[must_use]
@@ -107,6 +104,7 @@ impl DashFace {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::ScrimStyle;
     use crate::stencil::{GaugeShape, Stencil};
 
     /// Liquid Glass's bounds, a wide dash.
@@ -227,7 +225,7 @@ mod tests {
     }
 
     #[test]
-    fn only_a_fitted_car_under_opaque_carbon_takes_the_dash_in() {
+    fn only_a_fitted_car_under_an_opaque_plate_takes_the_dash_in() {
         let body = GaugeShape::round_rect(1290.0, 1577.0, 2555.0, 1965.0, 4.0);
         let fitted = AppConfig {
             oem_gauge_shapes: Stencil::from_shapes(&[body]),
@@ -236,6 +234,15 @@ mod tests {
         let at = FACE.in_binnacle(&fitted, LOWEST).expect("a fitted car");
         assert_eq!(Some(at), FACE.set_into((1290.0, 1577.0, 2555.0, 1965.0), LOWEST));
         assert_eq!(FACE.in_binnacle(&AppConfig::default(), LOWEST), None, "no fit");
+        // The same place whatever the plate is made of, so the dash stays put as the driver steps
+        // through the styles.
+        for style in ScrimStyle::ALL.into_iter().filter(|s| s.is_plate()) {
+            let cfg = AppConfig {
+                oem_dash_style: style,
+                ..fitted.clone()
+            };
+            assert_eq!(FACE.in_binnacle(&cfg, LOWEST), Some(at), "{style}");
+        }
         for off in [
             AppConfig {
                 oem_dash_style: ScrimStyle::Off,

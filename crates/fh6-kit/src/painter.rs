@@ -261,7 +261,17 @@ impl<'f> Painter<'f> {
     /// axis-aligned target-space bounds of the transformed rectangle, intersected with any
     /// current clip.
     pub fn clip(&mut self, rect: Rect, radius: f32) {
-        let world = self.state.xf.apply_rect(&rect);
+        let r = finite_or(radius, 0.0).max(0.0) * self.state.xf.scale_factor();
+        self.clip_target(self.state.xf.apply_rect(&rect), r);
+    }
+
+    /// [`Painter::clip`] to a rectangle in target pixels: two that share an edge on a whole pixel
+    /// meet without a seam.
+    pub(crate) fn clip_px(&mut self, rect: Rect) {
+        self.clip_target(rect, 0.0);
+    }
+
+    fn clip_target(&mut self, world: Rect, r: f32) {
         let world = match self.state.clip_rect {
             Some(c) => world.intersect(&c),
             None => world,
@@ -270,7 +280,6 @@ impl<'f> Painter<'f> {
             self.scene.dropped += 1;
             return;
         }
-        let r = finite_or(radius, 0.0).max(0.0) * self.state.xf.scale_factor();
         self.scene.clips.push(GpuClip {
             rect: world.to_array(),
             params: [r, 0.0, 0.0, 0.0],

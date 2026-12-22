@@ -7,13 +7,15 @@
     reason = "test helpers: a GPU setup or readback that fails should stop the test with its message"
 )]
 
-use fh6_core::CarDatabase;
+use fh6_core::config::{AppConfig, ScrimStyle};
+use fh6_core::stencil::{GaugeShape, Stencil};
+use fh6_core::{CarDatabase, FitView, ScrimFit};
 use fh6_gpu::GpuContext;
 use fh6_kit::logo::{self, CarLogo, LogoIndex, LogoStyle};
 use fh6_kit::math::{vec3, Mat4};
 use fh6_kit::mesh::{MeshData, MeshDraw, MeshShading};
 use fh6_kit::perspective::Camera25;
-use fh6_kit::scrim::{draw_seat, PlateLook, Seat, Stand};
+use fh6_kit::scrim::{draw_scrim, draw_scrim_with, draw_seat, pools, PlateLook, ScrimPlates, Seat, Stand};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
 use fh6_kit::{
     deg, vec2, Affine, Cap, Color, Glass, Glow, Gradient, ImagePaint, Kit, LayerOptions, Layout, Logo, LogoZone,
@@ -723,11 +725,7 @@ fn a_dash_stands_on_black_glass_or_in_the_shadow_of_its_case() {
     let carbon = Rect::from_center_size(Vec2::ZERO, vec2(1900.0, 1060.0));
     let mut shown = |name: &str, stand: Stand, swing: f32| {
         // Two local units per 4K px, so the 3 px edge covers 3 px of this small target.
-        let seat = Seat {
-            stand,
-            px: 2.0,
-            clear: fh6_core::binnacle::GLASS_CLEAR_PX,
-        };
+        let seat = Seat { stand, px: 2.0 };
         render_named(&mut kit, &ctx, name, |p| {
             p.fill(&Shape::rect(carbon), Color::linear(0.2, 0.2, 0.2, 1.0));
             draw_seat(p, &seat, PlateLook::DEFAULT.swung(swing));
@@ -763,6 +761,146 @@ fn a_dash_stands_on_black_glass_or_in_the_shadow_of_its_case() {
     let case = shown("seat_case", Stand::Case(Shape::round_rect(marks, 40.0)), 0.0);
     let (gap, near) = (edge(&case, 0.0, 152.0), edge(&case, 0.0, 170.0));
     assert!(gap < 40 && gap < near && near < grey, "{gap} {near} {grey}");
+}
+
+/// The plate, the glass and the edges are drawn only where they show: what a dash's glass or case
+/// hides is left out, and the picture is the one that drawing all of it gives.
+#[test]
+fn the_carbon_a_dash_hides_is_left_out_without_a_trace() {
+    let (ctx, mut kit) = setup();
+    // Another value in every texel, so a seam between two strips or a shifted tile would show.
+    let grain: Vec<u8> = (0..64 * 64_u32)
+        .flat_map(|i| {
+            let v = (i.wrapping_mul(2_654_435_761) >> 24) as u8;
+            [v, v / 2, v / 3, 255]
+        })
+        .collect();
+    let images = kit.images_mut();
+    let frosted = Some(images.upload_rgba8(&ctx.device, &ctx.queue, 64, 64, &grain, "grain"));
+    images.set_scrim_plates(ScrimPlates {
+        frosted,
+        ..ScrimPlates::default()
+    });
+    // A wide plate under an arched lip, in the pixels of this small target.
+    let cfg = AppConfig {
+        oem_dash_style: ScrimStyle::CarbonFrosted,
+        oem_dash_opaque_pct: 100,
+        ..AppConfig::default()
+    };
+    let (half, rise, w) = (364.0_f32, 30.0, 16.0);
+    let r = (half * half + rise * rise) / (2.0 * rise);
+    let fit = ScrimFit {
+        stencil: Stencil::from_shapes(&[
+            GaugeShape::round_rect(480.0 - half - w, 80.0, 480.0 + half + w, 470.0, w),
+            GaugeShape::Arch {
+                cx: 480.0,
+                cy: 80.0 + w - rise + r,
+                r,
+                w,
+                a: (half / r).asin(),
+            },
+        ]),
+        cluster_origin: (480.0, 270.0),
+        cluster_scale: 0.5,
+        ..ScrimFit::from_config(&cfg, FitView::Cockpit)
+    };
+    const DIALS: [(Vec2, f32); 3] = [
+        (vec2(-420.0, 20.0), 130.0),
+        (vec2(0.0, 0.0), 220.0),
+        (vec2(420.0, 20.0), 130.0),
+    ];
+    const FACE: [Vec2; 6] = [
+        vec2(-420.0, -200.0),
+        vec2(420.0, -200.0),
+        vec2(560.0, -80.0),
+        vec2(500.0, 230.0),
+        vec2(-500.0, 230.0),
+        vec2(-560.0, -80.0),
+    ];
+    let marks = Rect::from_points(vec2(-560.3, -200.7), vec2(560.9, 230.1));
+    let stands = [
+        ("pane", Stand::Pane(marks)),
+        ("dials", Stand::Dials(&DIALS)),
+        ("case", Stand::Case(Shape::round_rect(marks, 60.0))),
+        ("face", Stand::Case(Shape::Polygon { points: &FACE })),
+    ];
+    let look = PlateLook::DEFAULT.swung(0.4);
+    let styles = [ScrimStyle::CarbonFrosted, ScrimStyle::CarbonShadow];
+    for ((name, stand), style) in stands.into_iter().flat_map(|s| styles.map(|style| (s, style))) {
+        let seat = Seat { stand, px: 2.0 };
+        let fit = ScrimFit { style, ..fit };
+        let mut shown = |whole: bool| {
+            render_named(&mut kit, &ctx, &format!("hidden_{name}_{style}_{whole}"), |p| {
+                if whole {
+                    // Under the slightest turn nothing is cut into strips.
+                    p.transform(&Affine::rotate(1e-9));
+                }
+                draw_scrim_with(p, &fit, look, (!whole).then_some(&seat));
+                draw_seat(p, &seat, look);
+                if let Stand::Case(case) = &seat.stand {
+                    p.fill(case, Color::linear(0.05, 0.05, 0.05, 1.0));
+                }
+            })
+        };
+        let (strips, whole) = (shown(false), shown(true));
+        let off = strips.pixels.iter().zip(&whole.pixels).map(|(a, b)| a.abs_diff(*b));
+        assert!(off.max() <= Some(1), "{name} on {style}: a pixel changed");
+        assert!(at(&strips, vec2(-700.0, 150.0))[1] > 0, "{name}: carbon beside it");
+    }
+}
+
+/// One outline in five materials: every plate style hides all of it, only carbon gives light, and
+/// only a shadow reaches past it.
+#[test]
+fn each_plate_style_hides_its_outline_and_only_a_shadow_reaches_past_it() {
+    let (ctx, mut kit) = setup();
+    // 600 x 300 target pixels round the middle of this small target.
+    let outline = Stencil::from_shapes(&[GaugeShape::round_rect(180.0, 120.0, 780.0, 420.0, 16.0)]);
+    let layout = Layout::centered(vec2(480.0, 270.0), 0.5, (W, H));
+    // How much of the cabin is hidden 8, 30 and 100 px below the foot (of 255).
+    let none = [0..=0, 0..=0, 0..=0];
+    let styles = [
+        (ScrimStyle::CarbonGloss, none.clone()),
+        (ScrimStyle::CarbonFrosted, none.clone()),
+        (ScrimStyle::CarbonShadow, [60..=110, 10..=40, 0..=1]),
+        (ScrimStyle::BlackOled, none),
+        (ScrimStyle::SoftShadow, [245..=255, 200..=245, 1..=30]),
+    ];
+    for (style, below) in styles {
+        let cfg = AppConfig {
+            oem_dash_style: style,
+            oem_dash_opaque_pct: 100,
+            ..AppConfig::default()
+        };
+        let fit = ScrimFit {
+            stencil: outline,
+            cluster_origin: (480.0, 270.0),
+            cluster_scale: 0.5,
+            ..ScrimFit::from_config(&cfg, FitView::Cockpit)
+        };
+        kit.set_pools(pools(&fit, &layout, 0.0).as_slice());
+        let img = render_named(&mut kit, &ctx, &format!("style_{style}"), |p| draw_scrim(p, &fit));
+        for (x, y) in [
+            (-290.0, -130.0),
+            (0.0, -145.0),
+            (290.0, 130.0),
+            (0.0, 145.0),
+            (0.0, 0.0),
+        ] {
+            let [r, g, b, a] = at(&img, vec2(x, y) * 2.0);
+            assert!(a >= 252, "{style}: ({x}, {y}) is {a} covered");
+            if !style.is_carbon() {
+                assert_eq!([r, g, b], [0; 3], "{style}: an off pixel");
+            }
+        }
+        assert_eq!(at(&img, Vec2::ZERO)[1] > 0, style.is_carbon(), "{style}'s own light");
+        for (past, hidden) in [8.0, 30.0, 100.0].into_iter().zip(below) {
+            let [r, g, b, a] = at(&img, vec2(0.0, 2.0 * (150.0 + past)));
+            assert!(hidden.contains(&a), "{style}, {past} px below: {a}, not {hidden:?}");
+            assert_eq!([r, g, b], [0; 3], "{style}: only shade {past} px below");
+        }
+    }
+    kit.set_pools(&[]);
 }
 
 /// The brand logo path the app takes on a car change: the index names the car's brand, its dial

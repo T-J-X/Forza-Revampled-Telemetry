@@ -529,18 +529,45 @@ pub enum ScrimStyle {
     CarbonGloss,
     /// The same plate with a frosted coat (`"CarbonFrosted"`).
     CarbonFrosted,
+    /// The frosted plate with a soft shadow round it on the cabin (`"CarbonShadow"`).
+    CarbonShadow,
+    /// A crisp panel of pure black in the plate's outline, like a screen that is off
+    /// (`"BlackOled"`).
+    BlackOled,
+    /// The same black with a soft edge that fades into the cabin (`"SoftShadow"`).
+    SoftShadow,
 }
 
 impl ScrimStyle {
     /// Every style, in the order the OSD steps through them.
-    pub const ALL: [ScrimStyle; 4] = [
+    pub const ALL: [ScrimStyle; 7] = [
         ScrimStyle::Off,
         ScrimStyle::Dome,
         ScrimStyle::CarbonGloss,
         ScrimStyle::CarbonFrosted,
+        ScrimStyle::CarbonShadow,
+        ScrimStyle::BlackOled,
+        ScrimStyle::SoftShadow,
     ];
 
-    /// The config name (`"Off"`, `"Dome"`, `"CarbonGloss"`, `"CarbonFrosted"`).
+    /// True for the styles that cover the car's own dials in the outline of its plate
+    /// ([`crate::stencil`]): all but off and the dome.
+    #[must_use]
+    pub const fn is_plate(self) -> bool {
+        !matches!(self, ScrimStyle::Off | ScrimStyle::Dome)
+    }
+
+    /// True for the plates of carbon, on which a dash needs glass or a case of its own. The others
+    /// are black, like the dash's own ground.
+    #[must_use]
+    pub const fn is_carbon(self) -> bool {
+        matches!(
+            self,
+            ScrimStyle::CarbonGloss | ScrimStyle::CarbonFrosted | ScrimStyle::CarbonShadow
+        )
+    }
+
+    /// The config name, the variant's own (`"CarbonFrosted"`).
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
@@ -548,6 +575,9 @@ impl ScrimStyle {
             ScrimStyle::Dome => "Dome",
             ScrimStyle::CarbonGloss => "CarbonGloss",
             ScrimStyle::CarbonFrosted => "CarbonFrosted",
+            ScrimStyle::CarbonShadow => "CarbonShadow",
+            ScrimStyle::BlackOled => "BlackOled",
+            ScrimStyle::SoftShadow => "SoftShadow",
         }
     }
 
@@ -559,6 +589,9 @@ impl ScrimStyle {
             ScrimStyle::Dome => "Dome",
             ScrimStyle::CarbonGloss => "Carbon plate gloss",
             ScrimStyle::CarbonFrosted => "Carbon plate frosted",
+            ScrimStyle::CarbonShadow => "Carbon plate shadow",
+            ScrimStyle::BlackOled => "Black OLED",
+            ScrimStyle::SoftShadow => "Soft shadow",
         }
     }
 
@@ -598,7 +631,7 @@ impl fmt::Display for ScrimStyle {
 
 serde_by_name!(
     ScrimStyle,
-    "a dash blocker style (Off, Dome, CarbonGloss or CarbonFrosted)"
+    "a dash blocker style (Off, Dome, CarbonGloss, CarbonFrosted, CarbonShadow, BlackOled or SoftShadow)"
 );
 
 /// One of the six charms a dash may hang in its charm lane (`CharmStyle`; spec
@@ -2462,6 +2495,33 @@ mod tests {
         cfg.set_housing(ClusterTheme::AmgMbuxClassic, true);
         let back = load(&serde_json::to_string(&cfg).expect("serializes"));
         assert_eq!(back.housing(ClusterTheme::AmgMbuxClassic), Some(true));
+    }
+
+    #[test]
+    fn the_dash_blocker_steps_through_every_style_and_loads_each() {
+        let mut style = AppConfig::default().oem_dash_style;
+        for next in [
+            ScrimStyle::CarbonShadow,
+            ScrimStyle::BlackOled,
+            ScrimStyle::SoftShadow,
+            ScrimStyle::Off,
+            ScrimStyle::Dome,
+            ScrimStyle::CarbonGloss,
+            ScrimStyle::CarbonFrosted,
+        ] {
+            assert_eq!(next.step(-1), style, "back from {next}");
+            style = style.step(1);
+            assert_eq!(style, next);
+            let cfg = load(&format!(r#"{{"OemDashStyle": "{}"}}"#, next.name().to_lowercase()));
+            assert_eq!(cfg.oem_dash_style, next);
+            assert_eq!(next.name().parse(), Ok(next));
+            let twins = ScrimStyle::ALL.iter().filter(|s| s.label() == next.label());
+            assert_eq!(twins.count(), 1, "{next}'s label is its own");
+            assert!(next.is_plate() || !next.is_carbon(), "{next}");
+        }
+        assert_eq!(ScrimStyle::ALL.len(), 7);
+        assert_eq!(ScrimStyle::ALL.iter().filter(|s| s.is_plate()).count(), 5);
+        assert_eq!(ScrimStyle::ALL.iter().filter(|s| s.is_carbon()).count(), 3);
     }
 
     #[test]

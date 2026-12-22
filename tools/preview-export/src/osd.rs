@@ -5,11 +5,14 @@
 //! uses, with the live dyno feeding the live cluster and the carousel.
 use crate::cluster::{inline_html, PAGE_CSS};
 use crate::{rel, Result, DT, H, MAX_GLYPH_PASSES, THUMB_FACTOR, W};
+use fh6_clusters::binnacle;
 use fh6_clusters::common::charm::{CharmDecl, CharmLane, Pendant};
 use fh6_clusters::registry;
-use fh6_core::{AppConfig, CarDatabase, CharmId, ClusterTheme, ColorMode, LimiterStyle, LogoZone, ScrimFit};
+use fh6_core::{
+    AppConfig, CarDatabase, CharmId, ClusterTheme, ColorMode, LimiterStyle, LogoZone, ScrimFit, ScrimStyle,
+};
 use fh6_gpu::GpuContext;
-use fh6_kit::scrim::{self, Wash};
+use fh6_kit::scrim::{self, PlateLook, Wash};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
 use fh6_kit::{Cluster, FontChoice, FrameInput, Kit, Layout, Logo, Palette, SignalSmoother, Tokens, View};
 use fh6_osd::model::{self, RowId, Tab};
@@ -109,6 +112,13 @@ fn review_car(learned: bool) -> FixedRevs {
 fn revs_state(host: &mut OsdHost, cfg: &AppConfig, revs: FixedRevs, row: RowId) -> Duration {
     host.set_revs(Box::new(revs));
     focus(host, cfg, Tab::Cluster, row);
+    Duration::ZERO
+}
+
+/// Focuses the dash blocker's style row with `style` picked, so the live view shows it.
+fn blocker_state(host: &mut OsdHost, cfg: &mut AppConfig, style: ScrimStyle) -> Duration {
+    cfg.oem_dash_style = style;
+    focus(host, cfg, Tab::Fit, RowId::BlockerStyle);
     Duration::ZERO
 }
 
@@ -480,6 +490,30 @@ const STATES: &[OsdState] = &[
             revs_state(h, c, review_car(true), RowId::LimiterStyle)
         },
     },
+    OsdState {
+        name: "38_blocker_carbon",
+        caption: "Fit & camera · Blocker style: the frosted carbon plate",
+        drive: false,
+        setup: |h, c| blocker_state(h, c, ScrimStyle::CarbonFrosted),
+    },
+    OsdState {
+        name: "39_blocker_carbon_shadow",
+        caption: "Fit & camera · Blocker style: the carbon plate with a soft shadow round it",
+        drive: false,
+        setup: |h, c| blocker_state(h, c, ScrimStyle::CarbonShadow),
+    },
+    OsdState {
+        name: "40_blocker_black_oled",
+        caption: "Fit & camera · Blocker style: a panel of pure black",
+        drive: false,
+        setup: |h, c| blocker_state(h, c, ScrimStyle::BlackOled),
+    },
+    OsdState {
+        name: "41_blocker_soft_shadow",
+        caption: "Fit & camera · Blocker style: black with a soft edge",
+        drive: false,
+        setup: |h, c| blocker_state(h, c, ScrimStyle::SoftShadow),
+    },
 ];
 
 /// One OSD render for the gallery and the perf report.
@@ -738,7 +772,9 @@ pub fn render_all(
         // revs row has focus.
         live.dyno.set_engine(host.dyno_engine(), host.revs_focused(&cfg));
         let palette = live.palette;
-        let base = Layout::from_config(&cfg, tokens, view, (W, H));
+        let own = Layout::from_config(&cfg, tokens, view, (W, H));
+        let placed = binnacle::place(model::theme_for_view(&cfg, view), &cfg, own);
+        let base = placed.layout;
         for i in 0..45 {
             live.tick(tokens, &cfg, |input| {
                 if i == 44 {
@@ -752,7 +788,8 @@ pub fn render_all(
         let name = live.name;
         // As in the overlay: the real dash blocker under the live cluster while a blocker row
         // has focus (Hood and chase resolve to opacity 0, so the soft pool stays).
-        let blocker = Some(scrim::pinned(ScrimFit::from_config(&cfg, view.fit_view()), &base))
+        let fit = scrim::pinned(ScrimFit::from_config(&cfg, view.fit_view()), &base);
+        let blocker = Some(placed.scrim(fit))
             .filter(|fit| host.blocker_focused(&cfg) && fit.visible())
             .map(|fit| (fit, Wash::from_config(&cfg, palette.primary)));
         let mut img = RgbaImage {
@@ -777,6 +814,9 @@ pub fn render_all(
                 let mut p = kit.begin_frame(&layout);
                 let backing = blocker.as_ref().map(|(fit, wash)| (fit, *wash));
                 draw::live_backing(&mut p, backing);
+                if let Some(seat) = placed.seat.as_ref().filter(|_| backing.is_some()) {
+                    scrim::draw_seat(&mut p, seat, PlateLook::DEFAULT);
+                }
                 live.cluster.draw(&mut p, &layout);
                 live.charm.draw(&mut p, &live.logo);
                 host.draw(&mut p, &layout, &cfg, frame, now, name, LiveStatus::Dyno);

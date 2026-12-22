@@ -14,9 +14,9 @@
 //! change takes the status lock, which every holder keeps only to copy one value.
 use fh6_core::gauge_learn::{self, Frames, LearnParams};
 use fh6_core::profiles::{CarProfilesFile, ProfilesError};
-use fh6_core::stencil::{ref_to_target, Stencil};
+use fh6_core::stencil::{fill_half, ref_to_target, Stencil};
 use fh6_core::udp::TelemetryReader;
-use fh6_core::AppConfig;
+use fh6_core::{AppConfig, CarDatabase};
 use fh6_osd::LearnStatus;
 use fh6_win::wgc::{self, CaptureFrame, CaptureRegion, Readback, WindowCapture};
 use std::path::PathBuf;
@@ -107,8 +107,9 @@ impl GaugeLearner {
         self.shared.status.try_lock().map_or(LearnStatus::Capturing, |s| *s)
     }
 
-    /// Called once a frame by the render loop: starts the worker when armed and ready.
-    pub fn tick(&self, input: TickInput, cfg: &AppConfig) {
+    /// Called once a frame by the render loop: starts the worker when armed and ready. `cars` says
+    /// which car it is, whose plate may need more width.
+    pub fn tick(&self, input: TickInput, cfg: &AppConfig, cars: &CarDatabase) {
         let Ok(mut armed) = self.shared.armed_at.try_lock() else {
             return;
         };
@@ -131,6 +132,7 @@ impl GaugeLearner {
             target: input.target,
             learned_under: learned_under(cfg),
             margin_px: cfg.oem_gauge_margin_px,
+            fill_half: plate_half(cars, input.car_ordinal),
         };
         let spawned = thread::Builder::new()
             .name("gauge-learn".into())
@@ -147,6 +149,11 @@ impl GaugeLearner {
             *status = s;
         }
     }
+}
+
+/// Half the width of the plate over `car_ordinal`'s dials, in dial heights ([`fill_half`]).
+fn plate_half(cars: &CarDatabase, car_ordinal: i32) -> f32 {
+    fill_half(cars.car(car_ordinal).map_or("", |car| &car.model_name))
 }
 
 /// The FOV and seat a learn ran under: another key means the binnacle moved, and the OSD offers
@@ -180,6 +187,7 @@ struct Job {
     target: (u32, u32),
     learned_under: String,
     margin_px: f32,
+    fill_half: f32,
 }
 
 impl Job {
@@ -261,8 +269,8 @@ impl Job {
         // The revs show the rev counter, not the dials beside it: the plate takes them in too.
         let plate = learned
             .stencil
-            .binnacle_fill()
-            .ok_or("No round dial: the black cover stays")?;
+            .binnacle_fill(self.fill_half)
+            .ok_or("No round dial: the plain plate stays")?;
         self.save(&learned, plate).map_err(|error| {
             tracing::warn!(%error, "gauge calibration could not save the car profile");
             "Could not save"
@@ -375,7 +383,20 @@ mod tests {
             car_ordinal: 3781,
             target: (3840, 2160),
         };
-        learner.tick(input, &AppConfig::default());
+        learner.tick(input, &AppConfig::default(), &CarDatabase::default());
         assert_eq!(learner.status(), LearnStatus::Armed, "not while the OSD is open");
+    }
+
+    #[test]
+    fn a_911_gets_the_plate_its_five_dials_need() {
+        use fh6_core::stencil::{FILL_HALF, FILL_HALF_911};
+        let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/car_brands/car_brands.json");
+        let cars = CarDatabase::load(file).expect("the car database");
+        // The 2023 911 GT3 RS and the 2021 911 GT3; a car the database does not have.
+        assert_eq!(plate_half(&cars, 3781), FILL_HALF_911);
+        assert_eq!(plate_half(&cars, 3667), FILL_HALF_911);
+        assert_eq!(plate_half(&cars, -1), FILL_HALF);
+        let wide = (0..10_000).filter(|ordinal| plate_half(&cars, *ordinal) > FILL_HALF);
+        assert!(wide.count() < 20, "only the 911s");
     }
 }

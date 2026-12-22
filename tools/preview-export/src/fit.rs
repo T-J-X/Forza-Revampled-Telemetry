@@ -99,8 +99,7 @@ impl Ctx<'_> {
             Some(r) if !r.column => Layout::centered(r.placed.anchor, r.placed.scale, (W, H)),
             _ => base,
         };
-        let fit = placed.scrim(ScrimFit::from_config(cfg, FitView::Cockpit));
-        let mut fit = scrim::pinned(fit, &base);
+        let mut fit = placed.scrim(scrim::pinned(ScrimFit::from_config(cfg, FitView::Cockpit), &base));
         if let Some(r) = self.r2.filter(|r| !r.column) {
             // Reference px map 1:1 to the target through the dash's own layout.
             fit.cluster_origin = (r.placed.anchor.x, r.placed.anchor.y);
@@ -142,23 +141,10 @@ impl Ctx<'_> {
                 t += DT;
             }
         }
-        // The wheel-void pool under the cluster, as the overlay draws it (carbon plates only; the
-        // housed Retro dashes cap it, and a dash set into the binnacle has none).
-        let housed = cluster
-            .and_then(fh6_clusters::catalog::entry)
-            .is_some_and(|e| e.category == fh6_clusters::catalog::Category::Retro);
-        let cap = match (placed.seat.is_some(), housed) {
-            (true, _) => 0.0,
-            (false, true) => scrim::POOL_HOUSED_CAP,
-            (false, false) => 1.0,
-        };
-        // Without a cluster there is no wheel-void pool, but a car with no fit keeps its cover.
-        let pools = if built.is_some() {
-            scrim::pools(&fit, &layout, cap)
-        } else {
-            scrim::cover(&fit, &layout)
-        };
-        self.kit.set_pools(pools.as_slice());
+        // The soft black under the frame, as the overlay draws it; without a cluster there is no
+        // wheel-void pool.
+        let cap = cluster.map_or(0.0, |theme| placed.void_cap(theme));
+        self.kit.set_pools(scrim::pools(&fit, &layout, cap).as_slice());
         let mut img = None;
         // Glyphs queued on one frame appear on the next: repeat until every glyph is in the atlas.
         for _ in 0..MAX_GLYPH_PASSES {
@@ -183,7 +169,7 @@ impl Ctx<'_> {
                         }
                     }
                     None => {
-                        scrim::draw_scrim_with(&mut p, &fit, look);
+                        scrim::draw_scrim_with(&mut p, &fit, look, placed.seat.as_ref());
                         scrim::draw_wash(&mut p, &fit, wash);
                         if let Some(seat) = placed.seat.as_ref() {
                             scrim::draw_seat(&mut p, seat, look);
@@ -254,10 +240,13 @@ pub fn scrims(gpu: &GpuContext, kit: &mut Kit, tokens: &Tokens, assets: Option<&
         img.over([0, 0, 0])
             .save_png(&out.join(format!("Scrim/OemScrim_{pct}pct.png")))?;
     }
-    // The carbon plate styles at full strength, with a cluster on top as it would sit.
+    // The plate styles at full strength, with a cluster on top as it would sit.
     for (style, stem) in [
         (ScrimStyle::CarbonGloss, "carbon_gloss"),
         (ScrimStyle::CarbonFrosted, "carbon_frosted"),
+        (ScrimStyle::CarbonShadow, "carbon_shadow"),
+        (ScrimStyle::BlackOled, "black_oled"),
+        (ScrimStyle::SoftShadow, "soft_shadow"),
     ] {
         let cfg = AppConfig {
             oem_dash_style: style,
@@ -1072,15 +1061,17 @@ fn plate_crop(hug: &fh6_core::Stencil, fill: &fh6_core::Stencil) -> Option<(u32,
 /// The plate study (`--fit --plate-study FILE`; TJX via the Project Lead, 2026-12-15: "OSD do
 /// way more research into the best way"). For every car in `FILE` (a JSON array of
 /// `{"name", "backdrop", "hug", "fill", "dashes"}`, the stencils in 4K reference px as in
-/// `car_profiles.json`): the stock binnacle, the black cover of a car with no fit, the plate the
-/// calibration learns, and the frosted plate filling the binnacle (fill) and cut to the car's dials
-/// (hug), with its light at rest and swung, alone and under the car's dashes, each where the app
-/// puts it: set into the binnacle where it reads at that size, else at its own size and place
+/// `car_profiles.json`): the stock binnacle, the plate of a car with no fit, the plate the
+/// calibration learns, and the plate filling the binnacle (fill) and cut to the car's dials (hug),
+/// with its light at rest and swung, alone and under the car's dashes, each where the app puts it:
+/// set into the binnacle where it reads at that size, else at its own size and place
 /// (`"dashes": true` for the study's three, a list of dash names for those, absent or `false` for
 /// none) → `plate-study/<car>/<option>_<dash>.png`, plus the overlay alone (premultiplied) as
 /// `ov_<option>.png` and each dash alone at its own size and place as `mask_<dash>.png` for
-/// measuring. `"options"` (a list of option names) renders only those, with no masks. A car with
-/// the dashes is cropped to [`STUDY_CROP`], one without to [`plate_crop`]; `crop.txt` says which.
+/// measuring. `"options"` (a list of option names) renders only those, with no masks; `"style"` is
+/// the plate's style by its config name (`"CarbonFrosted"` when absent), and `"model"` the car's
+/// name, which the learned plate's width goes by. A car with the dashes is cropped to
+/// [`STUDY_CROP`], one without to [`plate_crop`]; `crop.txt` says which.
 pub fn plate_study(
     gpu: &GpuContext,
     kit: &mut Kit,
@@ -1160,7 +1151,7 @@ pub fn plate_study(
             written.push(file.display().to_string());
         }
         // The questions of 2026-12-15 (73% or 100%, round the dials or filling the binnacle) are
-        // decided: 100% and filled, under the hood lip's shadow ("fill100lip", what ships). "cover"
+        // decided: 100% and filled, under the hood lip's shadow ("fill100lip", what ships). "nofit"
         // is what this car gets before it has a fit, "learned" the plate it gets once the
         // calibration has found its largest dial, "left" and "right" the plate with the key swung
         // all the way in a corner, "fill100" the plate without the lip's shadow.
@@ -1171,12 +1162,17 @@ pub fn plate_study(
             (x1 - x0) * (y1 - y0)
         };
         let largest = hug.shapes().iter().max_by(|a, b| area(a).total_cmp(&area(b)));
+        let half = fh6_core::stencil::fill_half(car["model"].as_str().unwrap_or_default());
         let learned = largest
-            .and_then(|dial| fh6_core::Stencil::from_shapes(&[*dial]).binnacle_fill())
+            .and_then(|dial| fh6_core::Stencil::from_shapes(&[*dial]).binnacle_fill(half))
             .unwrap_or_default();
+        let style: ScrimStyle = match car["style"].as_str() {
+            Some(style) => style.parse().map_err(|e| format!("plate study: {name}: {e}"))?,
+            None => ScrimStyle::CarbonFrosted,
+        };
         let options = [
             ("stock", empty, 0, shipped),
-            ("cover", empty, 100, shipped),
+            ("nofit", empty, 100, shipped),
             ("learned", learned, 100, shipped),
             ("fill100lip", fill, 100, shipped),
             ("left", fill, 100, shipped.swung(-1.0)),
@@ -1197,7 +1193,7 @@ pub fn plate_study(
         for (option, stencil, pct, look) in options.into_iter().filter(|(option, ..)| wanted(option)) {
             ctx.look = look;
             let cfg = AppConfig {
-                oem_dash_style: ScrimStyle::CarbonFrosted,
+                oem_dash_style: style,
                 oem_gauge_shapes: stencil,
                 oem_gauge_margin_px: 24.0,
                 void_pool_pct: 82,

@@ -173,12 +173,20 @@ impl Layout {
         })
     }
 
-    /// How far down the car's plate has to reach to hold `face` drawn through this layout, with
-    /// [`CARBON_PX`] of carbon under it (4K reference px, for `ScrimFit::holding`).
+    /// The least plate that holds `face` drawn through this layout, with [`CARBON_PX`] of it
+    /// showing all round: `(x0, y0, x1, y1)` in 4K reference px, for `ScrimFit::holding`.
     #[must_use]
-    pub fn plate_foot(&self, face: &DashFace) -> f32 {
-        let (k, _) = ref_to_target(self.target);
-        self.to_target(vec2(0.0, face.marks.3)).y / k + face.clear_px() + CARBON_PX
+    pub fn plate_box(&self, face: &DashFace) -> (f32, f32, f32, f32) {
+        let (k, dx) = ref_to_target(self.target);
+        let (x0, y0, x1, y1) = face.marks;
+        let (lo, hi) = (self.to_target(vec2(x0, y0)), self.to_target(vec2(x1, y1)));
+        let edge = face.clear_px() + CARBON_PX;
+        (
+            (lo.x - dx) / k - edge,
+            lo.y / k - edge,
+            (hi.x - dx) / k + edge,
+            hi.y / k + edge,
+        )
     }
 
     /// A layout centred at `anchor` (target px) with `scale` px per local unit (tests, tools).
@@ -814,16 +822,19 @@ mod tests {
             assert!((m.width() - 1196.0).abs() < 0.1, "{target:?}: {m:?}");
             assert!((m.center().x - 1920.0).abs() < 0.1, "{target:?}: {m:?}");
             assert!((m.min.y - (1577.0 + 32.0)).abs() < 0.1, "{target:?}: {m:?}");
-            assert!(
-                (l.plate_foot(&FACE) - (m.max.y + 32.0)).abs() < 0.1,
-                "{target:?}: {m:?}"
-            );
+            let (x0, y0, x1, y1) = l.plate_box(&FACE);
+            for (got, want) in [(x0, 1290.0), (y0, 1577.0), (x1, 2550.0), (y1, m.max.y + 32.0)] {
+                assert!((got - want).abs() < 0.1, "{target:?}: {got}, not {want}");
+            }
             assert_eq!(l.envelope, own.envelope, "the dash's own space does not change");
         }
         // An ultrawide keeps the binnacle on its centre line, as the plate does.
         let wide = Layout::from_config(&cfg, &t, View::Cockpit, (5120, 2160));
-        let m = marks_4k(&wide.in_binnacle(&cfg, &FACE).expect("room for the dash"));
+        let wide = wide.in_binnacle(&cfg, &FACE).expect("room for the dash");
+        let m = marks_4k(&wide);
         assert!((m.center().x - 2560.0).abs() < 0.1, "{m:?}");
+        let (x0, _, x1, _) = wide.plate_box(&FACE);
+        assert!((0.5 * (x0 + x1) - 1920.0).abs() < 0.1, "{x0} to {x1}");
     }
 
     #[test]

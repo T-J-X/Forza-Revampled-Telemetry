@@ -1,4 +1,4 @@
-//! Cockpit fit: the dome scrim's parameters and each view's cluster placement, resolved from
+//! Cockpit fit: the scrim's parameters and each view's cluster placement, resolved from
 //! [`AppConfig`] (after any per-car profile overlay, see [`crate::profiles`]).
 //!
 //! Every length is in 4K reference pixels. The scrim is authored in the cluster's local space
@@ -85,12 +85,12 @@ impl FitView {
     }
 }
 
-/// The dome scrim, resolved and clamped. Lengths in local units (4K px at user scale 1.0).
+/// The scrim, resolved and clamped. Lengths in local units (4K px at user scale 1.0).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ScrimFit {
     /// Core opacity 0..=1 (`OemDashOpaquePct / 100`); 0 in hood and chase.
     pub opacity: f32,
-    /// What is drawn: the dome, the carbon plate, or nothing (`OemDashStyle`).
+    /// What is drawn: the dome, a plate of carbon or black, or nothing (`OemDashStyle`).
     pub style: ScrimStyle,
     /// Dome centre in cluster local units (origin = the drawn cluster origin, i.e. the anchor
     /// raised by the height offset). The cockpit height offset is added back so the dome stays
@@ -110,17 +110,11 @@ pub struct ScrimFit {
     pub void_top: f32,
     /// Softness of the void edge.
     pub void_feather: f32,
-    /// Scrim v3: the carbon plate's outline, the car's learned dials (or, for a car with no fit,
-    /// the black cover over its binnacle: [`ScrimFit::is_cover`]) with the margin and the nudge
+    /// Scrim v3: the plate's outline, over the car's learned dials or, for a car with no fit, over
+    /// every place they can be ([`Stencil::unfitted_board`]), with the margin and the nudge
     /// applied, in 4K reference screen px. It stays on the factory binnacle: it does not follow
     /// the cluster's anchor, height or scale.
     pub stencil: Stencil,
-    /// True when `stencil` is the car's own fit, false for the cover of a car that has none.
-    pub learned: bool,
-    /// What a dash that is not set into the binnacle lights, `(x0, y0, x1, y1)` in the cluster's
-    /// local units: black then stands behind it and covers the car's dials
-    /// ([`ScrimFit::behind`]).
-    pub dash: Option<(f32, f32, f32, f32)>,
     /// The cowl's luminance next to the dials (linear; 0 = not sampled).
     pub cowl_luma: f32,
     /// Core alpha of the wheel-void pool behind the cluster (0..=1; 0 in hood and chase).
@@ -158,11 +152,10 @@ impl ScrimFit {
             FitView::Hood | FitView::Chase => 0.0,
         };
         let cockpit = ViewPlacement::from_config(cfg, FitView::Cockpit);
-        let learned = !cfg.oem_gauge_shapes.is_empty();
-        let dials = if learned {
-            cfg.oem_gauge_shapes
+        let dials = if cfg.oem_gauge_shapes.is_empty() {
+            Stencil::unfitted_board()
         } else {
-            Stencil::unfitted_cover()
+            cfg.oem_gauge_shapes
         };
         let margin = finite_clamp(cfg.oem_gauge_margin_px, DEFAULT_MARGIN, 0.0, MARGIN_MAX);
         // The dome's nudge rows move and size the plate as well (about the plate's centre).
@@ -179,8 +172,6 @@ impl ScrimFit {
             void_top: COLUMN_VOID_TOP_DY + pin,
             void_feather: COLUMN_VOID_FEATHER,
             stencil,
-            learned,
-            dash: None,
             cluster_origin: (
                 cockpit.anchor.0,
                 cockpit.anchor.1 - cockpit.height_offset_px * cockpit.scale,
@@ -205,35 +196,16 @@ impl ScrimFit {
         self
     }
 
-    /// The fit with a car's own plate reaching down to `foot` (4K reference px): the carbon that
-    /// holds a dash set into the binnacle ([`crate::binnacle`]). The plate never gets shorter, and
-    /// the cover of a car with no fit stays as it is.
+    /// The fit with room for a dash on its plate ([`crate::binnacle`]): the plate reaches round
+    /// `around` (`(x0, y0, x1, y1)`, 4K reference px) and still covers the car's dials
+    /// ([`Stencil::holding`]). A plate smaller than the dash on it looks like a mistake. The dome
+    /// and off hold nothing.
     #[must_use]
-    pub fn holding(mut self, foot: f32) -> Self {
-        if self.learned {
-            self.stencil = self.stencil.reaching(foot);
+    pub fn holding(mut self, around: (f32, f32, f32, f32)) -> Self {
+        if self.style.is_plate() {
+            self.stencil = self.stencil.holding(around);
         }
         self
-    }
-
-    /// The fit under a dash that keeps its own size and place, because this car's opening is too
-    /// small for its figures or because the car has no fit, and that lights `marks` (local units):
-    /// black behind the dash and over the car's dials, and no carbon. Figures are hard to read on
-    /// bare carbon, and a plate that looks out from under a larger dash looks like a mistake.
-    #[must_use]
-    pub fn behind(mut self, marks: (f32, f32, f32, f32)) -> Self {
-        self.dash = Some(marks);
-        self
-    }
-
-    /// True where black covers the car's dials and no carbon plate is drawn: behind a dash that is
-    /// not set into the binnacle ([`ScrimFit::behind`]), and in any car with no fit of its own. The
-    /// factory dials sit in a different place in every car, so a plate cut for another one would
-    /// leave them lit: such a car is black over its whole binnacle ([`Stencil::unfitted_cover`]).
-    #[must_use]
-    pub fn is_cover(&self) -> bool {
-        let carbon = matches!(self.style, ScrimStyle::CarbonGloss | ScrimStyle::CarbonFrosted);
-        carbon && (!self.learned || self.dash.is_some())
     }
 
     /// A point on the 4K reference screen in the cockpit cluster's local units.
@@ -577,26 +549,35 @@ mod tests {
     }
 
     #[test]
-    fn only_a_cars_own_plate_grows_down_to_hold_a_dash() {
+    fn every_plate_makes_room_for_a_dash_and_the_dome_does_not() {
         let body = crate::stencil::GaugeShape::round_rect(1300.0, 1540.0, 2530.0, 1950.0, 4.0);
-        let cfg = AppConfig {
-            oem_gauge_shapes: Stencil::from_shapes(&[body]),
-            ..AppConfig::default()
-        };
-        let fit = ScrimFit::from_config(&cfg, FitView::Cockpit);
-        let foot = |f: &ScrimFit| f.stencil.body().map(|b| b.3);
-        assert_eq!(foot(&fit.holding(2140.0)), Some(2140.0));
-        assert_eq!(fit.holding(0.0), fit, "a dash that is not set in asks for nothing");
-        let cover = ScrimFit::from_config(&AppConfig::default(), FitView::Cockpit);
-        assert_eq!(cover.holding(2140.0), cover);
+        let around = (1188.0, 1439.0, 2652.0, 2080.0);
+        for style in ScrimStyle::ALL {
+            for shapes in [Stencil::EMPTY, Stencil::from_shapes(&[body])] {
+                let cfg = AppConfig {
+                    oem_dash_style: style,
+                    oem_gauge_shapes: shapes,
+                    ..AppConfig::default()
+                };
+                let fit = ScrimFit::from_config(&cfg, FitView::Cockpit);
+                let held = fit.holding(around);
+                if !style.is_plate() {
+                    assert_eq!(held, fit, "{style}");
+                    continue;
+                }
+                let (x0, y0, x1, y1) = held.stencil.body().expect("a plate");
+                assert!(
+                    x0 <= around.0 && y0 <= around.1 && x1 >= around.2 && y1 >= around.3,
+                    "{style}: ({x0}, {y0}) to ({x1}, {y1})"
+                );
+            }
+        }
     }
 
     #[test]
-    fn a_car_with_no_fit_gets_the_cover_until_it_is_learned() {
+    fn a_car_with_no_fit_gets_the_large_plate_until_it_is_learned() {
         let s = ScrimFit::from_config(&AppConfig::default(), FitView::Cockpit);
-        assert!(!s.learned && s.is_cover());
-        assert_eq!(s.stencil, Stencil::unfitted_cover().grown(DEFAULT_MARGIN));
-        assert!(!cockpit().is_cover(), "the dome is its own cover");
+        assert_eq!(s.stencil, Stencil::unfitted_board().grown(DEFAULT_MARGIN));
         assert!((s.pool - 0.82).abs() < 1e-6);
         let hood = ScrimFit::from_config(&AppConfig::default(), FitView::Hood);
         assert_eq!(hood.pool, 0.0);
@@ -612,11 +593,6 @@ mod tests {
             ..AppConfig::default()
         };
         let s = ScrimFit::from_config(&cfg, FitView::Cockpit);
-        assert!(s.learned && !s.is_cover());
-        // Behind a dash that does not go in, the same dials are covered in black.
-        let black = s.behind((-700.0, -300.0, 700.0, 230.0));
-        assert!(black.is_cover() && black.stencil == s.stencil);
-        assert!(!cockpit().behind((-700.0, -300.0, 700.0, 230.0)).is_cover());
         assert_eq!(
             s.stencil.shapes(),
             &[crate::stencil::GaugeShape::Circle {
