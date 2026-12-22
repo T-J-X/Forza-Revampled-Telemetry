@@ -1,12 +1,12 @@
 //! A named event that tells a running FH6_WheelDash to quit (used by FH6_SteamLauncher).
 use crate::WinError;
 use std::time::Duration;
-use windows::core::{w, PCWSTR};
+use windows::core::{h, HSTRING};
 use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
 use windows::Win32::System::Threading::{CreateEventW, OpenEventW, SetEvent, WaitForSingleObject, EVENT_MODIFY_STATE};
 
 /// Session-local, so it never crosses user sessions.
-const EVENT_NAME: PCWSTR = w!("Local\\FH6_WheelDash_Quit");
+static EVENT_NAME: &HSTRING = h!("Local\\FH6_WheelDash_Quit");
 
 /// The overlay's end of the quit signal. Not `Send`: create it on the thread that waits.
 #[derive(Debug)]
@@ -20,9 +20,13 @@ impl QuitSignal {
     /// # Errors
     /// [`WinError`] if the event cannot be created.
     pub fn create() -> Result<Self, WinError> {
-        // SAFETY: default security, auto-reset, initially unsignalled, static name.
+        Self::named(EVENT_NAME)
+    }
+
+    fn named(name: &HSTRING) -> Result<Self, WinError> {
+        // SAFETY: default security, auto-reset, initially unsignalled; `name` outlives the call.
         let handle =
-            unsafe { CreateEventW(None, false, false, EVENT_NAME) }.map_err(|e| WinError::call("CreateEventW", e))?;
+            unsafe { CreateEventW(None, false, false, name) }.map_err(|e| WinError::call("CreateEventW", e))?;
         Ok(Self { handle })
     }
 
@@ -35,8 +39,12 @@ impl QuitSignal {
 
     /// Signals a running overlay to quit. Returns false if no overlay is running.
     pub fn signal_running_overlay() -> bool {
+        Self::signal(EVENT_NAME)
+    }
+
+    fn signal(name: &HSTRING) -> bool {
         // SAFETY: opening a named event with modify rights only; closed below.
-        let Ok(handle) = (unsafe { OpenEventW(EVENT_MODIFY_STATE, false, EVENT_NAME) }) else {
+        let Ok(handle) = (unsafe { OpenEventW(EVENT_MODIFY_STATE, false, name) }) else {
             return false;
         };
         // SAFETY: `handle` was just opened and is closed exactly once.
@@ -63,9 +71,11 @@ mod tests {
 
     #[test]
     fn signal_reaches_waiter() {
-        let signal = QuitSignal::create().expect("create event");
+        // Never the app's own name: a WheelDash that runs on this PC would take the signal and close.
+        let name = HSTRING::from(format!("Local\\FH6_WheelDash_Quit_Test_{}", std::process::id()));
+        let signal = QuitSignal::named(&name).expect("create event");
         assert!(!signal.wait(Duration::ZERO));
-        assert!(QuitSignal::signal_running_overlay());
+        assert!(QuitSignal::signal(&name));
         assert!(signal.wait(Duration::from_millis(100)));
         assert!(!signal.wait(Duration::ZERO), "auto-reset");
     }
