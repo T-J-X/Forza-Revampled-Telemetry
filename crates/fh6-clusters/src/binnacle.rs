@@ -196,6 +196,10 @@ pub fn row(theme: ClusterTheme, cfg: &AppConfig) -> Option<Row> {
             },
         ),
         ClusterTheme::Gt7CockpitPro => pane(rect(-654.0, -303.0, 659.0, 194.0), 0.98),
+        // Its box is as wide on the right as on the left, where the G-meter hangs.
+        ClusterTheme::KoenigseggGyro => {
+            pane(rect(-608.0, -315.0, 608.0, 240.0), 0.82).or_compact(pane(rect(-600.0, -258.0, 600.0, 258.0), 0.42))
+        }
         ClusterTheme::LiquidGlass => pane(rect(-696.0, -364.0, 697.0, 226.0), OWN_SIZE),
         ClusterTheme::PorscheAnalog => {
             let marks = rect(-720.0, -290.0, 720.0, 208.0);
@@ -334,11 +338,12 @@ mod tests {
     use fh6_kit::Tokens;
     use std::path::Path;
 
-    const ROWS: [ClusterTheme; 10] = [
+    const ROWS: [ClusterTheme; 11] = [
         ClusterTheme::AmgMbuxSuperscreen,
         ClusterTheme::AmgMbuxSupersport,
         ClusterTheme::BoschDdu,
         ClusterTheme::Gt7CockpitPro,
+        ClusterTheme::KoenigseggGyro,
         ClusterTheme::LiquidGlass,
         ClusterTheme::PorscheAnalog,
         ClusterTheme::RetroCyber,
@@ -521,11 +526,12 @@ mod tests {
     #[test]
     fn who_goes_in_where_is_what_the_spec_says() {
         // The table of docs/design/SCRIM_FIT.md, 2c, in its order: Alpine, Subaru, Skyline, 992, GT-R.
-        const SPEC: [(ClusterTheme, [bool; 5]); 10] = [
+        const SPEC: [(ClusterTheme, [bool; 5]); 11] = [
             (ClusterTheme::AmgMbuxSuperscreen, [true, true, true, true, false]),
             (ClusterTheme::AmgMbuxSupersport, [true, false, true, false, false]),
             (ClusterTheme::BoschDdu, [true; 5]),
             (ClusterTheme::Gt7CockpitPro, [false; 5]),
+            (ClusterTheme::KoenigseggGyro, [true; 5]),
             (ClusterTheme::LiquidGlass, [false; 5]),
             (ClusterTheme::PorscheAnalog, [false; 5]),
             (ClusterTheme::RetroCyber, [false; 5]),
