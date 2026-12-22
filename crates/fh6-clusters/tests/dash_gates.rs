@@ -1445,9 +1445,9 @@ fn g5_hostile_telemetry_and_odd_targets_stay_finite() {
 const STEADY_LEAD: u32 = 600;
 /// Frames the steady gate compares: one second, two whole periods of the 2 Hz breath.
 const STEADY_FRAMES: u32 = 60;
-/// Dashes that have not adopted `FrameInput::limiter_style`, so Steady shows as the 2 Hz breath.
-/// RetroCyber's change is in its rework; the gate fails once it is adopted, so the name goes.
-const STEADY_NOT_ADOPTED: [ClusterTheme; 1] = [ClusterTheme::RetroCyber];
+/// Dashes that have not adopted `FrameInput::limiter_style`, so Steady shows as the 2 Hz breath:
+/// none left. The gate fails for a name here once its dash is steady.
+const STEADY_NOT_ADOPTED: [ClusterTheme; 0] = [];
 /// Dashes with a texture that flows with the engine, also at a standstill (LiquidGlass's light
 /// under the rod). The gate builds them without assets, so that texture is not drawn and every
 /// light still is.
