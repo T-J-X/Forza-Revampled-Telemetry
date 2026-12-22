@@ -50,6 +50,11 @@ The bespoke studio of RESEARCH.md §8 with the plate on its cyclorama: one long 
 ### 6. First build and direction check (step 5)
 Replace the scaffold with the island, the pane and the dials roughed in over the studio; render `02_mid_cruise` in the cockpit composite; write the frozen expectations; run the DC lines and post `DIRECTION CHECK CarplayIsland` with the decision.
 - Done when: the decision and every finding are in HANDOVER.md and the post is made.
+- Done: yes (2026-12-22, render r3: **no-go on the look**, the layout stays; the answers, the measurements and the cold reviewer's findings are in HANDOVER.md, "Direction check")
+
+### 6b. Board R8 and the second direction check (after the no-go of 2026-12-22)
+The fix starts on the Penpot board (the review loop below): dials that carry the real cluster's wide scale band with its ticks, a rendered plan-view car, a rev zone that is a wide sector, one centred figure per dial, no neck, all light inside the envelope, one lens as the limiter's strobe; the compact 1200 x 540 layout; the hardware each plate needs. Lead · Design answers four questions first (`D:\FH6\orchestrators\reviewers\requests\`).
+- Done when: R8 has its R0, its plates have passed Tools · Asset check and stage 4, its first render has run the DC lines again, and the decision is in HANDOVER.md.
 - Done: no
 
 ### 7. Build the dash (step 6)
