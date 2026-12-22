@@ -51,6 +51,7 @@
 //! the driver's Face light (`common::face_light`). The figures, the rings and the island never do.
 //! The shift colour is the family's own and never the car brand's.
 mod draw;
+mod edge;
 mod geom;
 mod hardware;
 mod light;
@@ -70,17 +71,28 @@ use fh6_kit::cluster::Setup;
 use fh6_kit::math::finite_or;
 use fh6_kit::optics::absorption_coefficient;
 use fh6_kit::{
-    vec2, Cluster, FontId, FontRole, FrameInput, Hysteresis, Layout, Logo, OpticalGlass, Painter, Palette, Signals,
-    SpeedUnit, Spring, Tween, View,
+    deg, vec2, Cluster, FontId, FontRole, FrameInput, Hysteresis, Layout, Logo, OpticalGlass, Painter, Palette,
+    RingLight, Signals, SpeedUnit, Spring, Tween, View,
 };
 
 /// The family whose palette and shift colour it takes.
 const FAMILY: &str = "liquidGlass";
 /// G at which the parallax and the light rig stop.
 const G_LIMIT: f32 = 1.5;
-/// The cut edge of the sapphire: nearly a flat facet, like the bevel of a watch crystal, where the
-/// tokens' 2 is a rounded one. A facet mirrors a whole lamp, so the edge reads as cut glass.
-const GLASS_EDGE: f32 = 1.2;
+/// The crystals mirror the studio at this share of its light, over an even light of this level that
+/// fills the steps between its soft boxes.
+const CRYSTAL_STUDIO: f32 = 0.5;
+const CRYSTAL_FILL: f32 = 0.16;
+/// The even light, for which `edge` says how much of it stays where: a ring seen by every facet of
+/// the cut edge between 5 and 55 degrees of tilt. The pane and the island show nothing else, so
+/// they leave the studio only this share of its light.
+const RING_AXIS: f32 = 60.0;
+const RING_WIDTH: f32 = 100.0;
+const RING_ROOM: f32 = 1e-3;
+/// What sapphire mirrors straight on.
+const SAPPHIRE_MIRRORS: f32 = 0.077;
+/// The hue of the light on the edges: the studio's.
+const EDGE_LIGHT: [f32; 3] = [0.92, 1.01, 1.10];
 /// Hold bands of the figures: a figure changes only once its value has moved this far.
 const RPM_HOLD: f32 = 100.0;
 const G_HOLD: f32 = 2.0;
@@ -148,6 +160,8 @@ pub struct CarplayIsland {
     face_light: FaceLight,
     inks: Inks,
     glass: OpticalGlass,
+    /// The same sapphire with an even light round it, for the pane and the island.
+    side_lit: OpticalGlass,
     logo: Logo,
     view: View,
     sig: Signals,
@@ -211,6 +225,7 @@ impl CarplayIsland {
             face_light: FaceLight::Real,
             inks: Inks::new(&palette, FaceLight::Real),
             glass: t.optical_glass(&palette),
+            side_lit: t.optical_glass(&palette),
             logo: Logo::default(),
             view: View::Cockpit,
             sig: Signals::default(),
@@ -316,12 +331,25 @@ impl CarplayIsland {
         let mut glass = studio_glass(sapphire, self.plates.studio, self.palette.secondary);
         glass.light = [0.0; 3];
         glass.aim(now.0, op.key_elevation, vec2(now.1, now.2));
-        glass.profile.exponent = GLASS_EDGE;
         glass.materialize = self.shown();
         // Clear glass over figures: no lean to the palette's hue.
         glass.absorption = [absorption_coefficient(op.clarity, op.tint_depth); 3];
+
+        glass.env_gain = glass.env_gain.map(|gain| gain * CRYSTAL_STUDIO);
+        glass.ring = even_light(CRYSTAL_FILL, glass.env_gain);
         self.glass = glass;
+
+        glass.env_gain = [RING_ROOM; 3];
+        glass.ring = even_light(edge::FULL, glass.env_gain);
+        self.side_lit = glass;
     }
+}
+
+/// The light that a cut edge mirrors at `level` all the way round, for a glass whose room is dimmed
+/// by `gain`: the kit dims the ring with it.
+fn even_light(level: f32, gain: [f32; 3]) -> RingLight {
+    let [r, g, b] = [0, 1, 2].map(|c| EDGE_LIGHT[c] * level / (SAPPHIRE_MIRRORS * gain[c].max(1e-4)));
+    RingLight::new(deg(RING_AXIS), deg(RING_WIDTH), [r, g, b])
 }
 
 impl Cluster for CarplayIsland {

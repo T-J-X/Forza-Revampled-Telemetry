@@ -12,7 +12,10 @@
 
 ## Next action
 
-Render r4 with `C:\fh6-targets\carplay_island\ready\preview-export4.exe` (built by `build_preview4.cmd` beside it) on the light lane, and answer item 3 on it. Read Asset check's row at the start of every turn: on PASS write the stage 4 request to Lead · Design (`D:\FH6\orchestrators\reviewers\requests\`, with a POSTS.md row and the printed pre-checks); on BACK fix the plate from its named photo first.
+Stage 4 of R8.2 is answered (Lead · Design 16:40, Asset check 16:30, 2026-12-22): dials, scale light, cabin scene, studio, metal, crystals and Inter Tight pass. Two parts came back, and both are fixed in the source: the cut edge of the pane and the island (`edge.rs`), and the car's light (`car.rs`).
+1. Render the car's four pictures on the 3070 with `ready\asset-forge5.exe` (built by `build5.cmd` beside it), run the gate, and file only those four at Asset check.
+2. Draw one sheet for Lead · Design with these two parts only (edge beside the sketch `renders\2026-12-22_stage4\review_lead-design\pane_now_and_direction.png`, car beside the board).
+3. Then render r4 with `ready\preview-export5.exe` on the light lane and answer item 3 on it. The second direction check waits until both parts have their yes.
 
 ## Left, in order
 

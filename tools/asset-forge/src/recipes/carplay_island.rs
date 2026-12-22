@@ -205,12 +205,18 @@ const METAL_TONE: Tone = Tone {
 };
 /// How far a master is softened before it is reduced, in pixels of the small picture.
 const SOFTEN_PX: f32 = 0.4;
-/// The car is rendered two stops under, so its gain lifts it again.
+/// The car's roll-off. Its gain follows from [`CAR_P95`] in [`car_tone`].
 const CAR_TONE: Tone = Tone {
-    gain: 1.60,
+    gain: 1.0,
     knee: 0.0,
     top: 0.35,
 };
+/// Where 95 % of the car's lit pixels end under every light key: a little under [`STATIC_P95`].
+const CAR_P95: f32 = 0.185;
+/// The brake lamps' picture, and how much brighter red must be than green wherever it gives light:
+/// a white lamp or a veil of the room would tint the whole car whenever the driver brakes.
+const BRAKE: &str = "car_brake.png";
+const BRAKE_RED: f32 = 8.0;
 /// The rule for static parts (WOLED burn-in, 0.20): 95 % of a part's lit pixels at most this
 /// bright. It is the dashes' own Dark level (`common::face_light::STILL_DARK`), so the metal and
 /// the car are the same in every Face light.
@@ -401,11 +407,10 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         "samples": PART_SAMPLES,
         "swings": CAR_SWINGS_M,
     });
-    let files = ["car_0.png", "car_1.png", "car_2.png", "car_brake.png"].map(str::to_owned);
+    let files = ["car_0.png", "car_1.png", "car_2.png", BRAKE].map(str::to_owned);
     render(ctx, &scratch, "carplay_island_car", car::SCRIPT, &params, &files)?;
-    // Every light key is exposed to the brightness of the light at rest: in a corner the light
-    // moves over the car, and the car never gets brighter or darker.
-    let mut rest = None;
+    // Every light key is exposed to the same brightness: in a corner the light moves over the car,
+    // and the car never gets brighter or darker.
     for file in &files {
         let master = scratch.join(file);
         copy_master(
@@ -415,10 +420,9 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             "a pass of the plan-view car, 16-bit",
             &mut master_rows,
         );
-        let brake = file == "car_brake.png";
+        let brake = file == BRAKE;
         let down = reduced(&img::load(&master)?, CAR_SCALE);
         let level = light_of(&down).0;
-        let rest = *rest.get_or_insert(level);
         let (im, what) = if brake {
             (
                 down,
@@ -426,7 +430,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             )
         } else {
             (
-                tone(&down, car_tone(level, rest)),
+                tone(&down, car_tone(level)),
                 "plan-view car under one light key (rest, left, right), cross-faded by the virtual light",
             )
         };
@@ -566,11 +570,13 @@ fn reduced(master: &Img, k: usize) -> Img {
     img::box_down(&soft, k)
 }
 
-/// The car's exposure for a light key whose lit pixels reach `level`, so that they come out as
-/// bright as those of the key at `rest`.
-fn car_tone(level: f32, rest: f32) -> Tone {
+/// The car's exposure for a light key: `level`, which 95 % of its lit pixels stay under, comes out
+/// at [`CAR_P95`].
+fn car_tone(level: f32) -> Tone {
+    let room = CAR_TONE.top - CAR_TONE.knee;
+    let wanted = CAR_TONE.knee - room * (1.0 - (CAR_P95 - CAR_TONE.knee) / room).ln();
     Tone {
-        gain: CAR_TONE.gain * rest / level.max(1e-4),
+        gain: wanted / level.max(1e-4),
         ..CAR_TONE
     }
 }
@@ -620,6 +626,26 @@ fn light_of(im: &Img) -> (f32, f32) {
     (p95, lit.last().copied().unwrap_or(0.0))
 }
 
+/// How many times brighter red is than green in the lit pixel where it is the least; 0 when no
+/// pixel is lit.
+fn least_red(im: &Img) -> f32 {
+    let mut least = f32::INFINITY;
+    for y in 0..im.h {
+        for x in 0..im.w {
+            let a = if im.c < 4 { 1.0 } else { im.get(x, y, 3) };
+            let [r, g] = [0, 1].map(|c| img::srgb_decode(im.get(x, y, c)) * a);
+            if r.max(g) > 0.002 {
+                least = least.min(r / g.max(1e-6));
+            }
+        }
+    }
+    if least.is_finite() {
+        least
+    } else {
+        0.0
+    }
+}
+
 /// One runtime picture and what the ledger says about it.
 struct Part {
     file: String,
@@ -639,7 +665,10 @@ impl Part {
     /// or its [`Tone`], never a looser rule.
     fn save(ctx: &Ctx, file: &str, mut im: Img, is_static: bool, what: &'static str) -> Result<Self> {
         let path = ctx.abs(&format!("{DIR}/{file}"));
-        img::dither_8bit(&mut im, DIAL_SEED as u32);
+        // One step of noise in the green would turn the faintest red of the lamps grey.
+        if file != BRAKE {
+            img::dither_8bit(&mut im, DIAL_SEED as u32);
+        }
         for v in &mut im.data {
             *v = (*v * 255.0).round() / 255.0;
         }
@@ -651,6 +680,14 @@ impl Part {
             faults = report.faults();
             if p95 > STATIC_P95 {
                 faults.push(format!("95 % of its lit pixels stay under {p95:.3}, not {STATIC_P95}"));
+            }
+        }
+        if file == BRAKE {
+            let red = least_red(&im);
+            if red < BRAKE_RED {
+                faults.push(format!(
+                    "red is only {red:.1} times brighter than green, not {BRAKE_RED}"
+                ));
             }
         }
         let bytes = img::save_png(&im, &path, false, true)?;
@@ -892,13 +929,25 @@ mod tests {
                 [v, v, v, 1.0]
             })
         };
-        let at_rest = car(0.45);
-        let rest = light_of(&at_rest).0;
-        let want = light_of(&tone(&at_rest, car_tone(rest, rest))).0;
-        for bright in [0.3, 0.6, 0.9] {
+        for bright in [0.05, 0.3, 0.6, 0.9] {
             let key = car(bright);
-            let got = light_of(&tone(&key, car_tone(light_of(&key).0, rest))).0;
-            assert!((got - want).abs() < 0.002, "{bright}: {got} against {want}");
+            let got = light_of(&tone(&key, car_tone(light_of(&key).0))).0;
+            assert!((got - CAR_P95).abs() < 0.002, "{bright}: {got}");
+        }
+        assert!(CAR_P95 < STATIC_P95);
+    }
+
+    #[test]
+    fn a_white_lamp_a_veil_or_a_dark_lamp_is_no_brake_light() {
+        let lamp = |r: f32, g: f32| {
+            Img::from_fn(4, 1, 4, |x, _| match x {
+                0 => [r, g, g, 1.0].map(img::srgb_encode),
+                _ => [0.0, 0.0, 0.0, 1.0],
+            })
+        };
+        assert!(least_red(&lamp(0.3, 0.02)) >= BRAKE_RED);
+        for (r, g) in [(0.9, 0.4), (0.01, 0.01), (0.0, 0.0)] {
+            assert!(least_red(&lamp(r, g)) < BRAKE_RED, "{r} and {g}");
         }
     }
 

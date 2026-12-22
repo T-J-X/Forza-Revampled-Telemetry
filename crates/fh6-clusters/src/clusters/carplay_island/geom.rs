@@ -224,7 +224,7 @@ pub(super) const COCKPIT: Geom = Geom {
         body: 244.0,
         floor: (132.4, 203.6),
         core: 124.0,
-        crystal: Band { r: 220.6, width: 3.0 },
+        crystal: Band { r: 220.6, width: 3.5 },
         ticks: Ticks {
             long: Tick::new(202.5, 14.0, 3.6),
             short: Tick::faint(202.5, 7.0, 1.9),
@@ -235,7 +235,7 @@ pub(super) const COCKPIT: Geom = Geom {
         numerals: Some((165.0, [18.5, 23.0])),
         accent: Band { r: 117.5, width: 5.0 },
         shift: Band { r: 115.5, width: 9.0 },
-        fuel: (Band { r: 210.9, width: 7.0 }, 5.0),
+        fuel: (Band { r: 210.3, width: 7.0 }, 5.0),
         top_mark: Some((186.0, 206.5)),
     },
     speed: Line { cap: 80.0, y: 0.0 },
@@ -251,7 +251,7 @@ pub(super) const COCKPIT: Geom = Geom {
     island: Capsule {
         y: -290.0,
         height: 40.0,
-        bevel: 10.0,
+        bevel: 4.0,
         half: (92.0, 400.0),
         inset: 16.0,
         light: 12.0,
@@ -261,7 +261,7 @@ pub(super) const COCKPIT: Geom = Geom {
     pane: Some(Pane {
         rect: around(0.0, -18.0, 426.0, 396.0),
         radius: 58.0,
-        bevel: 15.0,
+        bevel: 4.0,
         temp_x: 138.0,
         temp: Line { cap: 27.0, y: -13.0 },
         temp_unit: Line { cap: 22.0, y: 21.0 },
@@ -285,7 +285,7 @@ pub(super) const COMPACT: Geom = Geom {
         body: 229.2,
         floor: (143.5, 188.7),
         core: 136.0,
-        crystal: Band { r: 205.7, width: 3.0 },
+        crystal: Band { r: 205.7, width: 3.5 },
         ticks: Ticks {
             long: Tick::new(186.0, 26.0, 7.0),
             short: Tick::new(186.0, 13.0, 4.5),
@@ -296,7 +296,7 @@ pub(super) const COMPACT: Geom = Geom {
         numerals: None,
         accent: Band { r: 129.0, width: 8.0 },
         shift: Band { r: 126.5, width: 13.0 },
-        fuel: (Band { r: 195.4, width: 8.2 }, 6.2),
+        fuel: (Band { r: 194.8, width: 8.2 }, 6.2),
         top_mark: None,
     },
     speed: Line { cap: 84.0, y: -18.0 },
@@ -308,7 +308,7 @@ pub(super) const COMPACT: Geom = Geom {
     island: Capsule {
         y: -238.0,
         height: 54.0,
-        bevel: 13.0,
+        bevel: 5.0,
         half: (88.0, 414.0),
         inset: 21.0,
         light: 17.0,
@@ -553,9 +553,9 @@ mod tests {
 
     #[test]
     fn the_cut_edge_of_a_crystal_bends_no_light_into_the_rim() {
-        // A 45 degree facet of sapphire looks 0.39 of the glass's thickness further in: 3.1 px.
+        // A 45 degree facet of sapphire looks 0.39 of the glass's thickness further in: 3.2 px.
         for d in [&COCKPIT.dial, &COMPACT.dial] {
-            let seen_from = d.crystal.r - d.crystal.width - 3.1;
+            let seen_from = d.crystal.r - d.crystal.width - 3.2;
             let (track, fill) = d.fuel;
             assert!(fill <= track.width);
             assert!(track.r + 0.5 * track.width <= seen_from, "the fuel arc shows twice");

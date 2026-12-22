@@ -6,14 +6,15 @@
 //! | 0 | the dials | not at all |
 //! | 1 | the pane, the car and the figures in it | 2 px per g |
 //! | 2 | the island | 4 px per g |
+use super::edge::{self, LitSide};
 use super::geom::{
-    four, Capsule, CarView, Dial, Foot, Geom, Pane, Scale, Tick, COCKPIT, COMPACT, FUEL_START, FUEL_SWEEP, SCALE_START,
-    SCALE_SWEEP, TOP_MARK_HALF,
+    four, Band, Capsule, CarView, Dial, Foot, Geom, Pane, Scale, Tick, COCKPIT, COMPACT, FUEL_START, FUEL_SWEEP,
+    SCALE_START, SCALE_SWEEP, TOP_MARK_HALF,
 };
 use super::hardware::{car, dial_metal, light_the_channel, Dials, Part, LIGHT_EDGE};
 use super::light::{glow, Zone, LIGHT_START, MARK_EDGE};
 use super::motion::{trip_tenths, tyre_loads, Stage};
-use super::{CarplayIsland, G_LIMIT};
+use super::{CarplayIsland, EDGE_LIGHT, G_LIMIT};
 use crate::common::label::{logo_zone, LogoVariant};
 use core::fmt::Write as _;
 use fh6_kit::math::finite_or;
@@ -21,7 +22,7 @@ use fh6_kit::optics::{normal_reflectance, transmittance};
 use fh6_kit::shape::TickRing;
 use fh6_kit::{
     deg, vec2, Affine, Align, BlendMode, Cap, Color, FontId, Gear, Gradient, ImageId, LayerOptions, Layout,
-    OpticalGlass, Paint, Painter, Piece, Rect, Shape, SpeedUnit, StackStr, TextStyle, VAlign, Vec2,
+    OpticalGlass, Paint, Painter, Piece, Rect, Shadow, Shape, SpeedUnit, StackStr, Stroke, TextStyle, VAlign, Vec2,
 };
 
 /// Parallax of the two upper depths (px per g of lateral G).
@@ -33,6 +34,13 @@ const CORE_INSET: f32 = 3.0;
 /// How high a glass piece rises for each px of its cut edge, and the glass under its rim.
 const GLASS_RISE: f32 = 0.62;
 const GLASS_BASE: f32 = 6.0;
+/// The light the cut edge of the pane and the island throws on the black under it: its level as a
+/// share of the edge's own, its falloff (px), and how far in it is gone.
+const THROWN: f32 = 1.1;
+const THROWN_SIGMA: f32 = 5.0;
+const THROWN_DEPTH: f32 = 16.0;
+/// The gap between a crystal and its seat.
+const SEAT_GAP: f32 = 1.4;
 /// A scale lit to its end is lit all the way round. There this much of the circle stays dark
 /// (degrees), about one pixel, so that both ends of the light keep a clean edge.
 const LIGHT_GAP: f32 = 0.3;
@@ -409,6 +417,11 @@ impl CarplayIsland {
                 &Shape::round_rect(pane.rect.inset(CORE_INSET), pane.radius - CORE_INSET),
                 self.palette.roles.oled_black.with_alpha(CORE_ALPHA),
             );
+            self.throw_light(
+                p,
+                &Shape::round_rect(pane.rect, pane.radius),
+                &pane_sides(pane.rect, pane.radius, self.light.angle()),
+            );
         }
         let loads = tyre_loads(self.sig.g_lat, self.sig.g_long);
         for (i, load) in loads.into_iter().enumerate() {
@@ -487,10 +500,16 @@ impl CarplayIsland {
     fn draw_island(&self, p: &mut Painter<'_>, i: &Capsule) {
         let inks = &self.inks.island;
         let glass = i.half.0 + (i.half.1 - i.half.0) * self.island.open();
-        let core = Rect::from_center_size(vec2(0.0, i.y), vec2(2.0 * glass, i.height)).inset(CORE_INSET);
+        let outline = Rect::from_center_size(vec2(0.0, i.y), vec2(2.0 * glass, i.height));
+        let core = outline.inset(CORE_INSET);
         p.fill(
             &Shape::round_rect(core, 0.5 * core.height()),
             self.palette.roles.oled_black.with_alpha(CORE_ALPHA),
+        );
+        self.throw_light(
+            p,
+            &Shape::round_rect(outline, 0.5 * i.height),
+            &edge::capsule(outline, self.light.angle()),
         );
 
         let half = i.half.0 + (i.half.1 - i.half.0) * self.cue.light() - i.inset;
@@ -571,6 +590,7 @@ impl CarplayIsland {
         let round = |c: Vec2| {
             let bounds = Rect::from_center_size(c, Vec2::splat(2.0 * crystal.r));
             Sapphire {
+                glass: &self.glass,
                 piece: edge(Piece::circle(c, crystal.r), crystal.width),
                 bounds,
                 middle: Some(level_middle(bounds, crystal.r, crystal.width)),
@@ -585,6 +605,7 @@ impl CarplayIsland {
             g.pane.map(|pane| {
                 let rect = pane.rect.translate(vec2(pane_x, 0.0));
                 Sapphire {
+                    glass: &self.side_lit,
                     piece: edge(Piece::round_rect(rect, pane.radius), pane.bevel),
                     bounds: rect,
                     middle: Some(level_middle(rect, pane.radius, pane.bevel)),
@@ -592,6 +613,7 @@ impl CarplayIsland {
             }),
             // Too low for its middle to be worth it.
             Some(Sapphire {
+                glass: &self.side_lit,
                 piece: edge(Piece::pill(island), i.bevel),
                 bounds: island,
                 middle: None,
@@ -602,36 +624,140 @@ impl CarplayIsland {
                 self.draw_sapphire(p, s);
             }
         });
+
+        // The even light round every piece, down to the share of each place.
+        let azimuth = self.light.angle();
+        for c in [g.speed_center(), g.rev_center()] {
+            shade_ring(p, c, crystal, azimuth);
+        }
+        if let Some(pane) = &g.pane {
+            let rect = pane.rect.translate(vec2(pane_x, 0.0));
+            shade_edge(
+                p,
+                &Shape::round_rect(rect, pane.radius),
+                pane.bevel,
+                &pane_sides(rect, pane.radius, azimuth),
+            );
+        }
+        shade_edge(
+            p,
+            &Shape::round_rect(island, 0.5 * i.height),
+            i.bevel,
+            &edge::capsule(island, azimuth),
+        );
     }
 
-    fn draw_sapphire(&self, p: &mut Painter<'_>, s: &Sapphire) {
+    /// The light that the cut edge of a straight-sided piece throws on the black under it: as
+    /// strong along the edge as the edge itself, and fading inwards.
+    fn throw_light(&self, p: &mut Painter<'_>, outline: &Shape<'_>, sides: &[LitSide]) {
+        let [r, g, b] = EDGE_LIGHT;
+        let k = THROWN * self.shown();
+        for side in sides {
+            p.scoped(|p| {
+                p.clip(on_pixels(p, side.strip), 0.0);
+                p.set_blend(BlendMode::Add);
+                // Light alone: the black keeps how much of the game it covers.
+                let ink = |level: f32| Color {
+                    r: r * k * level,
+                    g: g * k * level,
+                    b: b * k * level,
+                    a: 0.0,
+                };
+                p.stroke(outline, side.gradient(ink), Stroke::inner(THROWN_DEPTH));
+                p.set_blend(BlendMode::Multiply);
+                p.shadow(
+                    outline,
+                    Shadow {
+                        offset: Vec2::ZERO,
+                        sigma: THROWN_SIGMA,
+                        spread: 0.0,
+                        color: Color::BLACK,
+                    },
+                );
+            });
+        }
+    }
+
+    fn draw_sapphire(&self, p: &mut Painter<'_>, s: &Sapphire<'_>) {
         let shape = Shape::Blob {
             pieces: core::slice::from_ref(&s.piece),
             smooth: 0.0,
         };
         let Some(middle) = s.middle else {
-            p.fill(&shape, self.glass);
+            p.fill(&shape, *s.glass);
             return;
         };
         for strip in round_the(middle, s.bounds.inset(-2.0)) {
             p.scoped(|p| {
                 p.clip(strip, 0.0);
-                p.fill(&shape, self.glass);
+                p.fill(&shape, *s.glass);
             });
         }
-        let depth = (s.piece.thickness + s.piece.base) * self.glass.materialize;
-        let dark = 1.0 - level_transmission(&self.glass, depth);
+        let depth = (s.piece.thickness + s.piece.base) * s.glass.materialize;
+        let dark = 1.0 - level_transmission(s.glass, depth);
         p.fill(&Shape::rect(middle), self.palette.roles.oled_black.with_alpha(dark));
     }
 }
 
 /// A piece of the glass.
 #[derive(Debug, Clone, Copy)]
-struct Sapphire {
+struct Sapphire<'a> {
+    glass: &'a OpticalGlass,
     piece: Piece,
     bounds: Rect,
     /// A rectangle in which its face is level, where it is worth leaving out.
     middle: Option<Rect>,
+}
+
+/// The four sides of the pane's cut edge, each in a strip as deep as the light it throws.
+fn pane_sides(rect: Rect, radius: f32, azimuth: f32) -> [LitSide; 4] {
+    let middle = level_middle(rect, radius, THROWN_DEPTH);
+    edge::round_rect(rect, radius, round_the(middle, rect.inset(-2.0)), azimuth)
+}
+
+/// `strip` with its edges on whole pixels of the target. Two strips that darken what is there and
+/// share an edge between two pixels would leave a bright seam.
+fn on_pixels(p: &Painter<'_>, strip: Rect) -> Rect {
+    let to_target = p.current_transform();
+    let whole = to_target.apply_rect(&strip);
+    let Some(back) = to_target.inverse() else {
+        return strip;
+    };
+    back.apply_rect(&Rect::from_points(
+        vec2(whole.min.x.round(), whole.min.y.round()),
+        vec2(whole.max.x.round(), whole.max.y.round()),
+    ))
+}
+
+/// Takes the even light on a cut edge `bevel` wide down to the share of each place along it.
+fn shade_edge(p: &mut Painter<'_>, outline: &Shape<'_>, bevel: f32, sides: &[LitSide]) {
+    for side in sides {
+        p.scoped(|p| {
+            p.clip(on_pixels(p, side.strip), 0.0);
+            p.set_blend(BlendMode::Multiply);
+            p.stroke(outline, side.gradient(edge::share), Stroke::new(2.0 * (bevel + 1.0)));
+        });
+    }
+}
+
+/// The same for the cut edge of a crystal, and the gap between the crystal and its seat. The edge's
+/// outermost half pixel stands so steep that it mirrors the black under it, which would show as a
+/// row of dots; the gap is as dark all the way round. Both reach one pixel beyond the crystal and
+/// no further: the metal lip begins there.
+fn shade_ring(p: &mut Painter<'_>, c: Vec2, crystal: Band, azimuth: f32) {
+    let bounds = Rect::from_center_size(c, Vec2::splat(2.0 * crystal.r));
+    let cut = Shape::circle(c, crystal.r - 0.5 * crystal.width);
+    let light = edge::round(c, azimuth);
+    let gap = Shape::circle(c, crystal.r);
+    for strip in round_the(level_middle(bounds, crystal.r, crystal.width), bounds.inset(-2.0)) {
+        p.scoped(|p| {
+            p.clip(on_pixels(p, strip), 0.0);
+            p.set_blend(BlendMode::Multiply);
+            p.stroke(&cut, light, Stroke::new(crystal.width + 2.0));
+            p.set_blend(BlendMode::Normal);
+            p.stroke(&gap, Color::BLACK, Stroke::new(SEAT_GAP));
+        });
+    }
 }
 
 /// The largest rectangle of the level face of a round-cornered piece, clear of its cut edge. The

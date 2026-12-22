@@ -7,7 +7,13 @@
 //!
 //! A weak light from all round (the world at 0.1) keeps every panel just above black in all three
 //! keys, as a real car's paint is; the caps and the shape come from the key and the two strips.
-//! The strips hang 10 cm under the key: level with it, each cut pieces out of the other.
+//! The room is dark for the brake lamps, so that their picture holds red light alone.
+//!
+//! The roof and the bonnet have a key each. Both rise from the dark side to the light one, and the
+//! bonnet's also towards the windscreen: a panel that mirrors an even light comes out as one grey
+//! card, and only a light that changes over the whole panel can be bright. Their shapes were
+//! fitted to the mirror directions of this body. The bonnet's hangs a metre lower: at the height
+//! of the other, the front edge of the roof would mirror it as a patch.
 
 /// The scene. s is metres from the nose, x metres from the centre line, z up.
 pub const SCRIPT: &str = r#"
@@ -206,8 +212,25 @@ for side in (-1, 1):                                                            
     ob.data.materials.append(trim)
 
 
-def soft_box(name, loc, size, power, rot=(0.0, 0.0, 0.0), colour=(1.0, 1.0, 1.0)):
-    # A light the camera cannot see, bright in the middle and gone at its edges.
+def dome(nt, socket, power):
+    # Bright in the middle of 0 to 1 and gone at both ends.
+    c = math_node(nt, 'MULTIPLY_ADD', socket, vb=2.0)
+    c.node.inputs[2].default_value = -1.0
+    d = math_node(nt, 'POWER', math_node(nt, 'SUBTRACT', b=math_node(nt, 'MULTIPLY', c, c), va=1.0), vb=power)
+    d.node.use_clamp = True
+    return d
+
+
+def ramp(nt, socket, rise, end):
+    # Rises from 0 by the power `rise`, and is gone at 1: the higher `end`, the later it falls.
+    last = math_node(nt, 'SUBTRACT', b=math_node(nt, 'POWER', socket, vb=end), va=1.0)
+    return math_node(nt, 'MULTIPLY', math_node(nt, 'POWER', socket, vb=rise), last)
+
+
+def soft_box(name, loc, size, glow, rot=(0.0, 0.0, 0.0), colour=(1.0, 1.0, 1.0)):
+    # A light the camera cannot see. `glow` is its brightness: a power, for one that is bright in
+    # the middle and gone at its edges, or a function of its two sides, each from 0 to 1. It lets
+    # through what shines behind it, so that lights which cross add up.
     bpy.ops.mesh.primitive_plane_add(size=1, location=loc, rotation=rot)
     ob = bpy.context.object
     ob.scale = (size[0], size[1], 1.0)
@@ -215,20 +238,19 @@ def soft_box(name, loc, size, power, rot=(0.0, 0.0, 0.0), colour=(1.0, 1.0, 1.0)
     tc = node(nt, 'ShaderNodeTexCoord')
     uv = node(nt, 'ShaderNodeSeparateXYZ')
     lk(nt, tc.outputs['Generated'], uv.inputs[0])
-
-    def dome(socket, power_):
-        c = math_node(nt, 'MULTIPLY_ADD', socket, vb=2.0)
-        c.node.inputs[2].default_value = -1.0
-        d = math_node(nt, 'POWER', math_node(nt, 'SUBTRACT', b=math_node(nt, 'MULTIPLY', c, c), va=1.0), vb=power_)
-        d.node.use_clamp = True
-        return d
-
-    glow = math_node(nt, 'MULTIPLY', math_node(nt, 'MULTIPLY', dome(uv.outputs['X'], 2.6), dome(uv.outputs['Y'], 2.2)), vb=power)
+    x, y = uv.outputs['X'], uv.outputs['Y']
+    if callable(glow):
+        light = glow(nt, x, y)
+    else:
+        light = math_node(nt, 'MULTIPLY', math_node(nt, 'MULTIPLY', dome(nt, x, 2.6), dome(nt, y, 2.2)), vb=glow)
     em = node(nt, 'ShaderNodeEmission')
     em.inputs['Color'].default_value = (*colour, 1.0)
-    lk(nt, glow, em.inputs['Strength'])
+    lk(nt, light, em.inputs['Strength'])
+    both = node(nt, 'ShaderNodeAddShader')
+    lk(nt, em.outputs[0], both.inputs[0])
+    lk(nt, node(nt, 'ShaderNodeBsdfTransparent').outputs[0], both.inputs[1])
     out = node(nt, 'ShaderNodeOutputMaterial')
-    lk(nt, em.outputs[0], out.inputs['Surface'])
+    lk(nt, both.outputs[0], out.inputs['Surface'])
     ob.data.materials.append(m)
     ob.visible_camera = False
     ob.visible_shadow = False
@@ -236,11 +258,22 @@ def soft_box(name, loc, size, power, rot=(0.0, 0.0, 0.0), colour=(1.0, 1.0, 1.0)
 
 
 COOL = (.86, .93, 1.0)
-# A broad, weak key models the whole body from the dark side to the light one. It stays under a
-# tenth of white after the tone curve: brighter, the roof would come out as one even grey card. Two
-# long, thin strips over the car's flanks draw the crests as crisp lines, which run over the body in
-# a corner. Each light: its place, and its share of the swing.
-MOVING = [(soft_box('key', (.70, .10, 3.0), (3.20, 8.2), .34, (math.pi, 0, 0)), .70, .60),
+# The two keys model the body from the dark side to the light one. Two long, thin strips over the
+# car's flanks draw the crests as crisp lines, which run over the body in a corner. Each light: its
+# place, and its share of the swing. A sheet is turned over to shine down, so its second side runs
+# from the nose to the tail.
+
+
+def roof_key(nt, x, y):
+    return math_node(nt, 'MULTIPLY', math_node(nt, 'MULTIPLY', ramp(nt, x, 2.26, 16.0), dome(nt, y, 1.14)), vb=2.95)
+
+
+def bonnet_key(nt, x, y):
+    return math_node(nt, 'MULTIPLY', math_node(nt, 'MULTIPLY', ramp(nt, x, 8.31, 8.0), ramp(nt, y, 2.58, 12.0)), vb=4.7)
+
+
+MOVING = [(soft_box('roof_key', (.446, -.16, 3.0), (2.69, 3.99), roof_key, (math.pi, 0, 0)), .446, .60),
+          (soft_box('bonnet_key', (-.532, 1.758, 2.0), (1.823, 1.423), bonnet_key, (math.pi, 0, 0)), -.532, .60),
           (soft_box('strip_right', (1.30, .10, 2.9), (.28, 8.2), 9.5, (math.pi, 0, 0)), 1.30, 1.0),
           (soft_box('strip_left', (-1.30, .10, 2.9), (.28, 8.2), 6.0, (math.pi, 0, 0), COOL), -1.30, 1.0)]
 studio = [ob for ob, _, _ in MOVING] + [
@@ -263,7 +296,9 @@ for i, shift in enumerate(ARGS['swings']):
     save(sc, os.path.join(OUT, 'car_%d.png' % i))
 for ob in studio:
     ob.hide_render = True
-tail_light.inputs['Strength'].default_value = 14.0
+# Five times their light at rest. Brighter, the red would clip to pink.
+tail_light.inputs['Strength'].default_value = 1.0
+world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.0
 running_light.inputs['Strength'].default_value = 0.0
 view(sc, 'Standard', exposure=0.0)
 save(sc, os.path.join(OUT, 'car_brake.png'))
