@@ -3,13 +3,13 @@
 //! rebuilt for the rework of issue #102 on the hero library (`tools/asset-forge/src/hero/`):
 //!
 //! - **Phosphor grain (computed, CPU, exact):** a tileable powder ([`powder_source`]) of
-//!   [`GRAINS`] soft grains of random size and brightness, computed at [`TEXTURE_SIZE`] px and
-//!   kept as the 16-bit master, then box-filtered, high-passed and mapped to a [`PLATE_RANGE`]
-//!   display-level modulation. The cluster tiles it through every lit bar and segment, so the
-//!   phosphor glows unevenly between the mesh cells. A VFD phosphor is a fine powder, which the
-//!   computed layout is; SDXL only added noise: a free txt2img drew shards and a seam cross, and a
-//!   restyle of this powder at denoise 0.38 with 4x-UltraSharp drew hatching inside the grains
-//!   and a band of other texture along two edges, a lattice when tiled (both 2026-12-16).
+//!   [`GRAINS`] soft grains, as many darker than the ground as brighter, computed at
+//!   [`TEXTURE_SIZE`] px and kept as the 16-bit master, then box-filtered and scaled so that the
+//!   light varies by [`GRAIN_STRENGTH`] as drawn ([`grain_plate`]). A lit tube is almost even
+//!   (0.026 in a photo of one); what shows on it is the control-grid mesh, which the cluster
+//!   draws. SDXL only added noise: a free txt2img drew shards and a seam cross, and a restyle of
+//!   this powder at denoise 0.38 with 4x-UltraSharp drew hatching inside the grains and a band
+//!   of other texture along two edges, a lattice when tiled (both 2026-12-16).
 //! - **Surround (Blender, Cycles, hero rig):** the A70's stepped moulding round the lens, one
 //!   scene per view: a rounded anodised-graphite moulding ([`Part::extrude`], [`mat::anodised`])
 //!   with a polished gunmetal lip on its inner edge ([`mat::polished`]), the stepped shoulder
@@ -57,6 +57,11 @@ const GRAPHITE: [f32; 3] = [0.030, 0.031, 0.034];
 /// luminance at p95 on the OLED (DESIGN_BAR section 4), so the rig is turned down from its
 /// catalogue calibration (at 1.0 the moulding measured p95 0.25 to 0.36).
 const RIG_POWER: f32 = 0.45;
+/// The glint knee starts at this relative luminance (the static p95 cap).
+const KNEE_FROM: f32 = 0.20;
+/// No static pixel of the surround reaches this relative luminance: Asset check's A10 allows
+/// 0.35 in every key, and rounding to 8 bits can add 0.003.
+const KNEE_CEILING: f32 = 0.34;
 /// The lip's roughness: soft enough that its highlight rolls off instead of clipping to white.
 const LIP_ROUGH: f32 = 0.2;
 
@@ -102,21 +107,35 @@ pub(crate) const VIEWS: [ViewShape; 2] = [
 const LENS_BLEND: f32 = 24.0;
 /// How far the raised part reaches down into the strip.
 const HUMP_OVERLAP: f32 = 80.0;
-/// Points on each outline.
+/// Rays round each outline before refinement.
 const OUTLINE_POINTS: usize = 1440;
+/// How far a chord's midpoint may lie off the contour (px).
+const OUTLINE_TOLERANCE: f32 = 0.1;
+/// Splits of one chord at most (a 1/4096 turn).
+const OUTLINE_MAX_SPLITS: u32 = 12;
 
 /// The powder's seed (splitmix64).
 const PHOSPHOR_SEED: u64 = 61_906;
-/// Grains per 1024 px of plate, and their radius range in plate px.
-const GRAINS: usize = 150_000;
-const GRAIN_R: (f32, f32) = (0.7, 1.9);
+/// Grains per 1024 px of plate, and their radius range in plate px: at [`DRAWN_SCALE`] plate px
+/// per drawn px a grain is about one drawn pixel across.
+const GRAINS: usize = 400_000;
+const GRAIN_R: (f32, f32) = (0.7, 1.2);
+/// The light of the ground between the grains. A grain's own is spread evenly from 0 to twice
+/// this, so the dark grains balance the bright ones.
+const POWDER_GROUND: f32 = 0.5;
+/// How much the plate's light varies as drawn (standard deviation over mean, linear light).
+/// Asset check measured 0.026 inside the mesh cells of a lit tube ("Vacuum Fluorescent Digit",
+/// Wikimedia Commons, CC BY-SA 4.0; 2026-12-22), and 0.211 in the plate before this one.
+const GRAIN_STRENGTH: f32 = 0.03;
+/// Plate px per drawn px at 4K: the cluster tiles the plate at 512 local px.
+const DRAWN_SCALE: usize = 2;
+/// The plate's mean in linear light, which leaves its brightest grain room under 1. The cluster
+/// multiplies it out again (`PLATE_GAIN`), so a lit segment averages its phosphor's own colour.
+const PLATE_MEAN: f32 = 0.85;
 /// Master tile size: 4 master px per plate px.
 const TEXTURE_SIZE: usize = 4096;
-/// Shipped plate size (tiled at 512 local px in the cluster, so grains are 1–2 px at 4K).
+/// Shipped plate size.
 const PLATE_SIZE: usize = 1024;
-/// Display-level range of the modulation (darkest grain .. brightest): wide enough that the
-/// grain shows between the mesh cells at 1:1 (finding F21).
-const PLATE_RANGE: (f32, f32) = (0.64, 1.0);
 
 /// Signed distance to a rounded rectangle `[x0, y0, x1, y1]` with corner radius `r`.
 fn rrect_sdf(p: (f32, f32), b: [f32; 4], r: f32) -> f32 {
@@ -144,15 +163,16 @@ pub(crate) fn lens_sdf(v: &ViewShape, p: (f32, f32)) -> f32 {
 
 /// The outline at distance `offset` outside the lens, sampled along rays from a point inside
 /// the raised part (the shape is star-shaped from there). Each ray marches in from outside to
-/// the first point inside, then bisects.
+/// the first point inside, then bisects. Rays at equal angles graze the long straight edges
+/// far from the centre, so a chord between two of them can cut a corner (Asset check,
+/// 2026-12-22: a 46 px chord cut the hood's upper-right arc by 1.26 px): every chord whose
+/// midpoint lies more than [`OUTLINE_TOLERANCE`] off the contour is split at the angle between
+/// its ends, until none does.
 pub(crate) fn outline(v: &ViewShape, offset: f32) -> Outline {
     let o = ((v.hump.0 + v.hump.1) * 0.5, v.strip_top + 20.0);
     let far = (v.lens[2] - v.lens[0]).max(v.lens[3] - v.lens[1]) + 4.0 * v.ring;
     let f = |t: f32, (dx, dy): (f32, f32)| lens_sdf(v, (o.0 + dx * t, o.1 + dy * t)) - offset;
-    let mut points = Vec::with_capacity(OUTLINE_POINTS);
-    for i in 0..OUTLINE_POINTS {
-        // Counter-clockwise on screen with y down: angle decreasing.
-        let a = -(i as f32) / OUTLINE_POINTS as f32 * std::f32::consts::TAU;
+    let ray = |a: f32| -> [f32; 2] {
         let d = (a.cos(), a.sin());
         let (mut hi, step) = (far, 1.0);
         while hi > 0.0 && f(hi, d) > 0.0 {
@@ -168,7 +188,30 @@ pub(crate) fn outline(v: &ViewShape, offset: f32) -> Outline {
             }
         }
         let t = (lo_in + hi_out) * 0.5;
-        points.push([o.0 + d.0 * t, o.1 + d.1 * t]);
+        [o.0 + d.0 * t, o.1 + d.1 * t]
+    };
+    let off = |a: [f32; 2], b: [f32; 2]| {
+        let mid = ((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5);
+        (lens_sdf(v, mid) - offset).abs()
+    };
+    // Counter-clockwise on screen with y down: angle decreasing.
+    let step = -std::f32::consts::TAU / OUTLINE_POINTS as f32;
+    let mut points = Vec::with_capacity(OUTLINE_POINTS * 2);
+    for i in 0..OUTLINE_POINTS {
+        let (a0, a1) = (i as f32 * step, (i + 1) as f32 * step);
+        let (p0, p1) = (ray(a0), ray(a1));
+        // Depth-first splits of the chord p0..p1, emitting every point but the last.
+        let mut stack = vec![(a0, p0, a1, p1, 0u32)];
+        while let Some((x0, q0, x1, q1, depth)) = stack.pop() {
+            if depth < OUTLINE_MAX_SPLITS && off(q0, q1) > OUTLINE_TOLERANCE {
+                let xm = (x0 + x1) * 0.5;
+                let qm = ray(xm);
+                stack.push((xm, qm, x1, q1, depth + 1));
+                stack.push((x0, q0, xm, qm, depth + 1));
+            } else {
+                points.push(q0);
+            }
+        }
     }
     Outline { points }
 }
@@ -246,45 +289,70 @@ fn runtime_surround(master: &Img, v: &ViewShape) -> Img {
         if a <= 1e-5 {
             return [0.0; 4];
         }
-        [acc[0] / acc[3], acc[1] / acc[3], acc[2] / acc[3], a * cut]
+        let [r, g, b] = knee([acc[0] / acc[3], acc[1] / acc[3], acc[2] / acc[3]]);
+        [r, g, b, a * cut]
     })
 }
 
-/// A grey modulation from the seamless texture: luma, high-passed (the 1/32-scale blur removes
-/// lighting gradients), then the 2nd..98th percentile mapped to `range`. The source is already
-/// seamless, so every resize wraps.
-fn modulation(tile: &Img, n: usize, range: (f32, f32)) -> Img {
-    let small = tile.resize(n, n, true);
-    let grey: Vec<f32> = (0..n * n)
-        .map(|i| {
-            img::luma(
-                small.get(i % n, i / n, 0),
-                small.get(i % n, i / n, 1),
-                small.get(i % n, i / n, 2),
-            )
-        })
-        .collect();
-    let grey_img = Img::from_fn(n, n, 1, |x, y| [grey[y * n + x], 0.0, 0.0, 0.0]);
-    let low = grey_img.resize(n / 32, n / 32, true).resize(n, n, true);
-    let mut hp: Vec<f32> = (0..n * n).map(|i| grey[i] - low.data[i]).collect();
-    let mut sorted = hp.clone();
-    sorted.sort_by(f32::total_cmp);
-    let lo = sorted[(sorted.len() as f32 * 0.02) as usize];
-    let hi = sorted[(sorted.len() as f32 * 0.98) as usize];
-    let span = (hi - lo).max(1e-4);
-    for v in &mut hp {
-        let k = ((*v - lo) / span).clamp(0.0, 1.0);
-        *v = range.0 + (range.1 - range.0) * k;
+/// The static cap on the lip's glints (Asset check A10, per key): an sRGB colour whose relative
+/// luminance is over [`KNEE_FROM`] is scaled down along a soft shoulder that never reaches
+/// [`KNEE_CEILING`]; its hue stays.
+fn knee(c: [f32; 3]) -> [f32; 3] {
+    let lin = c.map(img::srgb_decode);
+    let y = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+    if y <= KNEE_FROM {
+        return c;
     }
+    let room = KNEE_CEILING - KNEE_FROM;
+    let shown = KNEE_FROM + room * (1.0 - (-(y - KNEE_FROM) / room).exp());
+    let k = shown / y;
+    lin.map(|v| img::srgb_encode((v * k).clamp(0.0, 1.0)))
+}
+
+/// `light` (`n` x `n`, linear) averaged over [`DRAWN_SCALE`] px squares, as the kit's mip chain
+/// averages a texture drawn at that scale.
+fn as_drawn(light: &[f32], n: usize) -> Vec<f32> {
+    let m = n / DRAWN_SCALE;
+    let area = (DRAWN_SCALE * DRAWN_SCALE) as f32;
+    (0..m * m)
+        .map(|i| {
+            let (x0, y0) = ((i % m) * DRAWN_SCALE, (i / m) * DRAWN_SCALE);
+            let sum: f32 = (0..DRAWN_SCALE * DRAWN_SCALE)
+                .map(|k| light[(y0 + k / DRAWN_SCALE) * n + x0 + k % DRAWN_SCALE])
+                .sum();
+            sum / area
+        })
+        .collect()
+}
+
+/// Mean and standard deviation.
+fn spread(v: &[f32]) -> (f32, f32) {
+    let n = v.len().max(1) as f64;
+    let mean = v.iter().map(|x| f64::from(*x)).sum::<f64>() / n;
+    let var = v.iter().map(|x| (f64::from(*x) - mean).powi(2)).sum::<f64>() / n;
+    (mean as f32, var.sqrt() as f32)
+}
+
+/// The shipped plate: the powder `master` (linear levels) box-filtered to `n` px, centred on
+/// [`PLATE_MEAN`] and scaled so that its light varies by [`GRAIN_STRENGTH`] as drawn, then sRGB
+/// encoded as the kit reads it. Both ends are cut alike, so neither tail is favoured.
+fn grain_plate(master: &Img, n: usize) -> Img {
+    let small = master.resize(n, n, true);
+    let light: Vec<f32> = (0..n * n).map(|i| small.get(i % n, i / n, 0)).collect();
+    let (mean, sd) = spread(&as_drawn(&light, n));
+    let k = GRAIN_STRENGTH / sd.max(1e-6);
+    let reach = 1.0 / PLATE_MEAN - 1.0;
     Img::from_fn(n, n, 3, |x, y| {
-        let v = hp[y * n + x];
-        [v, v, v, 0.0]
+        let v = PLATE_MEAN * (1.0 + ((light[y * n + x] - mean) * k).clamp(-reach, reach));
+        let s = img::srgb_encode(v);
+        [s, s, s, 0.0]
     })
 }
 
-/// A computed, tileable powder of `n` px at `k` px per plate px: [`GRAINS`] soft round grains
-/// per 1024 plate px squared, of random size ([`GRAIN_R`] times `k`) and brightness, on a dim
-/// ground, wrapped at the edges, from a fixed seed (splitmix64).
+/// A computed, tileable powder of `n` px at `k` px per plate px, as linear levels: [`GRAINS`]
+/// soft round grains per 1024 plate px squared, of random size ([`GRAIN_R`] times `k`) and light
+/// (0 to twice [`POWDER_GROUND`]), each laid over the ones before it on the ground, wrapped at
+/// the edges, from a fixed seed (splitmix64).
 fn powder_source(n: usize, k: f32, seed: u64) -> Img {
     let mut state = seed;
     let mut next = move || {
@@ -294,15 +362,15 @@ fn powder_source(n: usize, k: f32, seed: u64) -> Img {
         z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
         ((z ^ (z >> 31)) >> 40) as f32 / (1u64 << 24) as f32
     };
-    let mut acc = vec![0.28_f32; n * n];
+    let mut acc = vec![POWDER_GROUND; n * n];
     let nf = n as f32;
     let k = k.max(1e-3);
     let side = nf / (1024.0 * k);
     let grains = (GRAINS as f32 * side * side).round() as usize;
     for _ in 0..grains {
         let (cx, cy) = (next() * nf, next() * nf);
-        let r = k * (GRAIN_R.0 + (GRAIN_R.1 - GRAIN_R.0) * next() * next());
-        let b = 0.25 + 0.75 * next();
+        let r = k * (GRAIN_R.0 + (GRAIN_R.1 - GRAIN_R.0) * next());
+        let light = 2.0 * POWDER_GROUND * next();
         let reach = (r * 2.0).ceil() as isize;
         for dy in -reach..=reach {
             for dx in -reach..=reach {
@@ -313,8 +381,9 @@ fn powder_source(n: usize, k: f32, seed: u64) -> Img {
                     continue;
                 }
                 let (x, y) = (px.rem_euclid(n as isize) as usize, py.rem_euclid(n as isize) as usize);
+                // A later grain lies over an earlier one: packed powder, not a sum of light.
                 let v = &mut acc[y * n + x];
-                *v = v.max(0.28 + (b - 0.28) * w);
+                *v += (light - *v) * w;
             }
         }
     }
@@ -350,12 +419,13 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     println!("  computed retro_cyber_phosphor ({TEXTURE_SIZE} px master)");
     let master = powder_source(TEXTURE_SIZE, k, PHOSPHOR_SEED);
     let tex = scratch.join("retro_cyber_phosphor_master.png");
-    img::save_png(&master, &tex, true, true)?;
-    let plate = modulation(&master, PLATE_SIZE, PLATE_RANGE);
+    // The master holds linear levels, so it carries no sRGB tag.
+    img::save_png(&master, &tex, true, false)?;
+    let plate = grain_plate(&master, PLATE_SIZE);
     let rel = format!("{DIR}/phosphor_grain.png");
     let bytes = img::save_png(&plate, &ctx.abs(&rel), false, true)?;
     rows.push(format!(
-        "| `phosphor_grain.png` | grey modulation, tileable | {s}x{s} | {kb} KB | computed:retro_cyber::powder_source ({grains} grains per 1024 px, r {gr0}–{gr1} plate px, seed {seed}) at {master_px} px, box-filtered to {s} px → grey, high-pass, {r0}–{r1} display level, tile seam score {score:.3} | MIT (asset-forge) | tinted fill of every lit bar and segment. Master `computed/{master}` |",
+        "| `phosphor_grain.png` | grey modulation, tileable | {s}x{s} | {kb} KB | computed:retro_cyber::powder_source ({grains} grains per 1024 px, r {gr0}–{gr1} plate px, seed {seed}) at {master_px} px (linear levels), box-filtered to {s} px, mean {mean} and sd/mean {strength} as drawn in linear light, sRGB, tile seam score {score:.3} | MIT (asset-forge) | tinted fill of every lit bar and segment. Master `computed/{master}` |",
         s = PLATE_SIZE,
         kb = bytes / 1024,
         seed = PHOSPHOR_SEED,
@@ -363,14 +433,14 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         gr0 = GRAIN_R.0,
         gr1 = GRAIN_R.1,
         master_px = TEXTURE_SIZE,
-        r0 = PLATE_RANGE.0,
-        r1 = PLATE_RANGE.1,
+        mean = PLATE_MEAN,
+        strength = GRAIN_STRENGTH,
         score = img::tile_seam_score(&plate),
         master = tex.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
     ));
     masters.push((
         tex.clone(),
-        format!("phosphor grain (computed, seamless, 16-bit, {TEXTURE_SIZE} px)"),
+        format!("phosphor grain (computed, seamless, 16-bit linear levels, {TEXTURE_SIZE} px)"),
     ));
     if let Some(m) = &ctx.paths.masters {
         copy_master(m, "computed", &tex)?;
@@ -456,7 +526,7 @@ mod tests {
     fn the_outline_is_the_lens_edge_and_the_ring_stays_inside_the_envelope() {
         for v in &VIEWS {
             let lens = outline(v, 0.0);
-            assert_eq!(lens.points.len(), OUTLINE_POINTS);
+            assert!(lens.points.len() >= OUTLINE_POINTS);
             for p in &lens.points {
                 assert!(
                     lens_sdf(v, (p[0], p[1])).abs() < 0.05,
@@ -476,6 +546,48 @@ mod tests {
             let [fx0, fy0, fx1, fy1] = frame_rect(v);
             assert!(fx0 >= ex0 - MARGIN && fx1 <= ex1 + MARGIN && fy0 >= ey0 - MARGIN && fy1 <= ey1 + MARGIN);
         }
+    }
+
+    #[test]
+    fn no_outline_chord_cuts_the_contour() {
+        // Asset check 2026-12-22: on the hood, one chord from (801.7, -157.0) to (847.2, -154.5)
+        // cut the upper-right arc by 1.26 px.
+        for v in &VIEWS {
+            for offset in [0.0, LIP.0, v.ring] {
+                let o = outline(v, offset);
+                let n = o.points.len();
+                for i in 0..n {
+                    let (a, b) = (o.points[i], o.points[(i + 1) % n]);
+                    for t in [0.25_f32, 0.5, 0.75] {
+                        let q = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t);
+                        let off = (lens_sdf(v, q) - offset).abs();
+                        assert!(
+                            off <= 0.15,
+                            "{} offset {offset}: chord {a:?}..{b:?} is {off} px off",
+                            v.name
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_knee_caps_glints_and_keeps_the_dark_metal() {
+        assert_eq!(knee([0.3, 0.3, 0.3]), [0.3, 0.3, 0.3]);
+        let y = |c: [f32; 3]| {
+            let l = c.map(img::srgb_decode);
+            0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]
+        };
+        for c in [[1.0, 1.0, 1.0], [0.9, 0.85, 0.8], [0.6, 0.6, 0.62]] {
+            let k = knee(c);
+            assert!(
+                y(k) < KNEE_CEILING && y(k) >= KNEE_FROM.min(y(c)) - 1e-4,
+                "{c:?} -> {k:?}"
+            );
+        }
+        // Brighter in, brighter out.
+        assert!(y(knee([1.0; 3])) > y(knee([0.7; 3])));
     }
 
     #[test]
@@ -505,36 +617,57 @@ mod tests {
     }
 
     #[test]
-    fn the_powder_source_is_fixed_by_its_seed_tiles_and_has_fine_grains() {
+    fn the_powder_is_fixed_by_its_seed_tiles_and_balances_dark_and_bright() {
         let a = powder_source(128, 1.0, 7);
         let b = powder_source(128, 1.0, 7);
         assert_eq!(a.data, b.data);
         assert!(img::tile_seam_score(&a) < 2.0);
-        let (lo, hi) = a
-            .data
-            .iter()
-            .fold((f32::MAX, f32::MIN), |(l, h), v| (l.min(*v), h.max(*v)));
-        assert!(lo >= 0.27 && hi <= 1.0 && hi - lo > 0.4);
+        assert!(a.data.iter().all(|v| (0.0..=1.0).contains(v)));
+        let dark = a.data.iter().filter(|v| **v < POWDER_GROUND - 0.1).count() as f32;
+        let bright = a.data.iter().filter(|v| **v > POWDER_GROUND + 0.1).count() as f32;
+        assert!(
+            (0.8..1.25).contains(&(bright / dark.max(1.0))),
+            "{dark} dark, {bright} bright"
+        );
         // At 2 px per plate px the same density and grain size, scaled.
         let c = powder_source(256, 2.0, 7);
-        let mean = |i: &Img| i.data.iter().sum::<f32>() / i.data.len() as f32;
-        assert!((mean(&a) - mean(&c)).abs() < 0.03, "{} vs {}", mean(&a), mean(&c));
+        let (ma, sa) = spread(&a.data);
+        let (mc, sc) = spread(&c.data);
+        assert!(
+            (ma - mc).abs() < 0.03 && (sa - sc).abs() < 0.03,
+            "{ma} {sa} vs {mc} {sc}"
+        );
         assert!(img::tile_seam_score(&c) < 2.0);
     }
 
     #[test]
-    fn the_modulation_spans_the_plate_range_and_tiles() {
-        let n = 128;
-        let tile = Img::from_fn(n, n, 3, |x, y| {
-            let v = ((x * 7 + y * 13) % 17) as f32 / 17.0;
-            [v, v, v, 0.0]
-        });
-        let m = modulation(&tile, 64, PLATE_RANGE);
-        let (lo, hi) = m
-            .data
-            .iter()
-            .fold((f32::MAX, f32::MIN), |(a, b), v| (a.min(*v), b.max(*v)));
-        assert!(lo >= PLATE_RANGE.0 - 1e-4 && hi <= PLATE_RANGE.1 + 1e-4);
-        assert!(hi - lo > 0.3, "the grain uses the range");
+    fn the_plate_is_as_even_as_a_lit_tube_with_equal_tails() {
+        // Asset check 2026-12-22: sd/mean about 0.03 as drawn, in linear light, bright and dark
+        // alike (the photo: 0.026, 2.8 % over +2 sd and 2.2 % under -2 sd).
+        let n = 256;
+        let plate = grain_plate(&powder_source(n * 4, 4.0, PHOSPHOR_SEED), n);
+        // As shipped: 8-bit sRGB, decoded by the sampler.
+        let light: Vec<f32> = (0..n * n)
+            .map(|i| img::srgb_decode((plate.get(i % n, i / n, 0) * 255.0).round() / 255.0))
+            .collect();
+        let drawn = as_drawn(&light, n);
+        let (mean, sd) = spread(&drawn);
+        assert!((mean - PLATE_MEAN).abs() < 0.005, "mean {mean}");
+        let strength = sd / mean;
+        assert!((0.027..=0.033).contains(&strength), "sd/mean {strength}");
+        let share = |f: &dyn Fn(f32) -> bool| drawn.iter().filter(|v| f(**v)).count() as f32 / drawn.len() as f32;
+        let (over, under) = (share(&|v| v > mean + 2.0 * sd), share(&|v| v < mean - 2.0 * sd));
+        assert!(
+            over > 0.01 && under > 0.01 && (0.6..1.7).contains(&(over / under)),
+            "{over} over +2 sd, {under} under -2 sd"
+        );
+        // One drawn pixel to a grain: neighbours hardly follow each other.
+        let m = n / DRAWN_SCALE;
+        let cov: f32 = (0..m * m)
+            .map(|i| (drawn[i] - mean) * (drawn[(i / m) * m + (i + 1) % m] - mean))
+            .sum::<f32>()
+            / (m * m) as f32;
+        assert!(cov / (sd * sd) < 0.5, "neighbours correlate {}", cov / (sd * sd));
+        assert!(img::tile_seam_score(&plate) < 2.0);
     }
 }
