@@ -2,49 +2,47 @@
 
 ## Now
 
-- Stage: plates
+- Stage: board v4.2, waiting for R0: the request is with orch-retro since 2026-12-22 (`D:\FH6\orchestrators\reviewers\requests\20261222-2018_SkylineR34Mfd_board_v4.2_R0.md`)
 - On `main`: the scaffold, four scaffold goldens and the prebuild kit. Nothing of the design is merged.
-- On the branch: the plate recipe for board v4.1 with 7 tests (`26dd9fec`, 2026-12-16 12:02 UTC). The cluster code there is still the old v3 layout of 2026-11-29 (`e5f462b9`).
-- In the worktree slot-5-r34, not committed: the recipe with four plate faults fixed, and the sprites rendered from it on 2026-12-16 17:55 UTC. In all 49 files wait there; commit them first, without the shared ledgers under `assets/`.
-- Board v4.1 passed R0 (Lead · Design, 2026-12-16 09:10), with a cold reviewer and colour-vision check. The plates have not been to Asset check, and these would not pass: held against the real unit on 2026-12-21, the panel's grain is turned by 90 degrees, the joystick has a knurl that neither the car nor the board has, and the dial wells are missing.
-- The chat stopped on 2026-12-16 at 17:56 UTC with the weekly usage. Nothing runs for it now.
-- Needs: nothing to start the board; then a Penpot seat, a build slot, the 3070, WSL goldens and a panel seat.
-- These pages were rewritten on 2026-12-21 from `26dd9fec`. The old ones are in `D:\FH6\dashes\skyline_r34_mfd\archive\pages_2026-12-21\`.
+- On the branch: the plate recipe for board v4.1 with 7 tests (`26dd9fec`) and the sprites of plate run 2 (`54fac489`, marked not passed; v4.2 replaces their parts). The cluster code is still the old v3 layout of 2026-11-29, now with the driver's limiter style: the centre pair of the lamp row is steady at the shift point and strobes, breathes or stays lit only on the limiter.
+- Board v4.2 is drawn and checked (2026-12-22): `D:\FH6\dashes\skyline_r34_mfd\boards\v4.2\`, generator `gen42.mjs`, 21 states in `png\`, sheets and printed checks in `check\`, the photo measurements in `measure\`. Board v4.1 passed R0 on 2026-12-16; v4.2 follows Lead · Design's answers 175 and 176.
+- Not one of the eight dashes at work this week (BRIEFING, 2026-12-22): TJX asked for it in this chat. Work that needs no lane goes on; the 3070 goes to the eight first.
+- Needs: R0 for v4.2; then a build slot, the 3070, goldens and a panel seat.
 
 ## Next action
 
-Commit the 49 files in slot-5-r34 first, with explicit paths and without the shared ledgers under `assets/`. Then draw the V-Spec's bent rev scale for board v4.2: copy `D:\FH6\dashes\skyline_r34_mfd\boards\v4\gen4.mjs` to a new folder `boards\v4.2\`, give the rev counter the scale of AGENTS.md ("The V-Spec's rev scale bends") and render `02_mid_cruise`. Proof: the new dial beside `stock_cluster_tach_closeup_qest.jpg` at one size, every major tick within 1 degree. It needs no lane.
+Read `D:\FH6\orchestrators\mail\SkylineR34Mfd.md` for the R0 answer to board v4.2. On orch-retro's yes, put a row with the request's path into `mail\lead-design.md`. On Lead · Design's yes: ask the coordinator for the grain direction of `mat::brushed`, then edit the recipe (item 2). Until the answer comes, write the bent scale in `model.rs` ("While you wait"); it needs no lane.
 
 ## Left, in order
 
 ### 1. Board v4.2: everything still open, in one R0
-Lane: Penpot, a review
-The board comes before the next render, because its answers decide the caps, the windows, the keys and the panel's outline: one render instead of two. It is drawn offline; only the copy onto the Penpot page, which still shows v3, needs a seat. It holds:
-- the car in all five places where it differs from v4.1, each beside its photo: the bent rev scale; plain holes with a black wall; white 8, 9 and 10 with red ticks and no band; two dials of one size; the black lamp bay between them. The red ticks run from the live shift point to the limiter. Sign-off F26 asked for chrome rings; the photo has none, so F26 is answered (Lead · Design, 2026-12-22, no. 175);
-- the speedometer in mph, because TJX drives in miles: it ends at 180 mph on the stock face and at 200 mph on the Nismo presets. Past the end the needle rests on the last mark and the figure in the window goes on (Lead · Design, 2026-12-22, no. 176);
-- the Porsche logo or the name TJX in all four states, readable at 1:1: they print NISSAN today;
-- upright grain, wells with a wall, two screws on each face, the red bar over its cap, the gear behind its cut, the odometer's pointed frame, two joined key pairs, a smooth joystick ring, one lens, and no 8 px grid on the MFD;
-- the compact layout for the binnacle (`D:\FH6\orchestrators\scrim\compact\COMPACT-BOX.md`) and what stands round the panel in the wheel delete: neither has been drawn;
-- the four states, the rev stages, the presets and the 6,500 rpm car again, on what is new.
+Lane: a review
+Drawn, checked and sent on 2026-12-22. It holds the car in all five places where it differed from v4.1 (no. 175), the mile face, the brand zone, the upright grain, the wells, the face screws, the red bar over its cap, the gear behind its cut, the odometer's pointed frame, the joined key pairs, the smooth joystick ring, one lens, the shroud that stands round the panel in the wheel delete, the four states, the rev stages, the presets, a 6,500 and a 12,500 rpm car, 231 mph past the scale and the two other MFD pages.
+Points that R0 has to answer, because they depart from a rule or a ruling:
+- the speedometer ends at 200 mph on every face. Ruling 176 says 180 on the stock face, but the UK V-Spec's own dial runs 0 to 200 (AGENTS.md, "The mile face"). `alt_stock_180mph` shows the other choice;
+- the print stands at the night photo's own level, 0.45, constant;
+- the strobe is a white mark on the scale at the limiter (general rule D), no longer the REV. LED, which stays lit from the shift on;
+- the brand stands in the black lamp bay, not on the MFD's lower bezel;
+- the speed window is taller than the car's odometer, and the gear's cut has a raised roof, both for the glance test.
 
-Done when: Lead · Design has answered R0 for v4.2 with a yes or no on every point, and the page holds what passed.
+Done when: Lead · Design has answered R0 for v4.2 with a yes or no on every point, and the Penpot page holds what passed.
 - Done: no
 
 ### 2. The recipe, every part in one edit
 Lane: a build slot
-Work down the Blender plan in SKILLS.md, and straighten the panel's flanks (`panel_sdf`, `PANEL_BLEND`). Ask the coordinator for the grain direction before you start; the way round it is in SKILLS.md, "Gaps". Give each correction a test: straight flanks, the bar longer than the cap, screws at 3 and 9 o'clock, no texture on the housing.
+Work down the Blender plan in SKILLS.md, and straighten the panel's flanks (`panel_sdf`, `PANEL_BLEND`). Ask the coordinator for the grain direction before you start; the way round it is in SKILLS.md, "Gaps". Look first at Tools · Blender's branch for the film's light, rims and finishes (`Rig::film`): use them, write none of your own. One dark scene in layers: the case, the panel with real thickness, the wells with a wall, the faces below, needles with a body and a cast shadow. Give each correction a test: straight flanks, the bar longer than the cap, screws at 3 and 9 o'clock, no texture on the housing.
 Done when: the recipe's tests pass, and `findstr` finds a new phrase of it in the built `asset-forge.exe`.
 - Done: no
 
 ### 3. Plates to the film's bar: one render, one check
 Lane: the 3070, a review
-All sprites in one job, in three light angles. One sheet at 1:1 shows the photo, film still 02 and the plate. One row in the Asset check inbox holds the exact paths, the answers to FG1 to FG12, and `dial_print_v3`, which only the chat itself has passed (A4, A11). `pod_plastic_v3` drops out and needs no check. Then stage 4.
+Before it, build `dial_print_v3` again: it is older than the seam fix `c8eb8d7b`. Delete the `.fp` file beside the picture, build, and test the tile with `asset-forge tile-vet <png>`. All sprites in one job, in three light angles. First question, before the photo and the numbers: `beside_film.py` puts the plate beside TJX's film render at the size on the screen, and Lead · Design or the Project Lead says whether it is as real. One sheet at 1:1 shows the photo, film still 02 and the plate. One row in the Asset check inbox holds the exact paths, the answers to FG1 to FG12, and `dial_print_v3`, which only the chat itself has passed (A4, A11). `pod_plastic_v3` drops out and needs no check. Then stage 4.
 Done when: `VERDICTS.md` says PASS for the print and every sprite, and Lead · Design has passed the plates at 1:1.
 - Done: no
 
 ### 4. Code to the board, with the rev limiter in it
 Lane: a build slot
-Rewrite the drawing in `mod.rs`, `hardware.rs` and `mfd.rs`; keep `model.rs` and put the scale behind `TachScale::angle`. Remove the lamp row, the digital speed box and the pods. Add the OSD key for the MFD page. Red ticks from the live shift rpm to `limiter_rpm`, every numeral white, no red band; strobe on `on_limiter` only; `no_shift_cue` read, so top gear shows no shift state (carried from R0).
+Rewrite the drawing in `mod.rs`, `hardware.rs` and `mfd.rs`; keep `model.rs` and put the scale behind `TachScale::angle`. Remove the lamp row, the digital speed box and the pods. Add the OSD key for the MFD page. Red ticks from the live shift rpm to `limiter_rpm`, every numeral white, no red band; the white limiter mark strobes on `limiter_light_on(limiter_style)`, the REV. LED and the gear's rim read `limiter_held` and `shift_look_holds()`; `no_shift_cue` read, so top gear shows no shift state (carried from R0).
 Done when: the dash tests, `dash_gates` and clippy pass, and RL1 to RL22 are answered.
 - Done: no
 
@@ -59,14 +57,19 @@ Lane: a review, a panel seat, WSL goldens
 Done when: issue #105 (F1 to F44) is answered line by line, the six-lead panel has run, each confirmed finding is fixed or reported (one about the hardware is always fixed), and `MERGED SkylineR34Mfd` is posted.
 - Done: no
 
+### 7. The compact layout, after the merge
+Lane: a review, a build slot
+Drawn new in its 1200 x 540 box (`D:\FH6\orchestrators\scrim\compact\COMPACT-BOX.md`), never the big dash shrunk. The shared rules put it after the merge since 2026-12-22.
+Done when: its board has passed R0 and the glance gate holds at the size in the car.
+- Done: no
+
 ## While you wait
 
 - Write the bent scale in the branch's `model.rs` with its tests. With E for the end of the scale and k for the knee, both in thousands, the upper part has s = 250 / (1/3 + (k - 1)/2 + (E - k)) degrees per 1,000 rpm; the first 1,000 take s/3, the next up to k take s/2 each. E 10 and k 3 give the car's 30, 10 and 15. For other cars k = 0.3 E, rounded, is our own rule: test E 5, 7, 10 and 14.
-- Find a photo of an R34 GT-R's mile dial, and note its last mark, its numerals and their steps. So far one text source names one, 180 mph, without the version of the car. Where our dials end is ruled (item 1).
 - Write the numbers of the real unit from AGENTS.md and SKILLS.md into `RESEARCH.md` as a new section, with the departures that stay, and the section "Housing in the wheel delete", which is missing.
 - Cut the photo half of the FG1 sheet at our size: panel edge with well, cap with needle, oil dial, odometer, joystick, REV. lamp. The plates then only have to be dropped in.
 - Mark each of F1 to F44 of issue #105 in a draft of `HANDOVER.md`: answered by the board, by the plate, or by the code; F26 by the photo (item 1).
-- Write the dash's row for the telemetry matrix, and the tests for the red zone, the REV. LED and top gear.
+- Write the tests for the red zone, the REV. LED and top gear. (The dash's row in the telemetry matrix is right since 2026-12-22.)
 
 ## Open questions
 

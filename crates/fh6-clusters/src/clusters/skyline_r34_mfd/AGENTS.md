@@ -29,7 +29,8 @@ What those years tell you here (R is the radius of a dial's hole in the panel, 2
 - **Two screws hold each big face.** Gloss black pan heads with a cross, at 3 and 9 o'clock, 0.29 R out: 69 px on our rev counter, each 9 px in radius. They give the flat print its scale. Board and recipe have none. (both close-ups, measured)
 - **One lens covers everything.** A single clear cover spans panel and dials, so one reflection runs across both dials. The board draws an arc on each. Draw one soft streak over the metal and nothing over live data. (`stock_cluster_daylight_front_jdmgarage.jpg`)
 - **The screen's dots are too small to draw.** The real MFD has 400 x 234 dots; on our 334 x 196 px screen a dot is 0.84 px. The board's 8 px grid is a pattern the car never had. Leave it out and keep the shapes clean. (RESEARCH.md 8.1; `boards\v4\gen4.mjs`, l.322)
-- **Miles have their own dial.** The one source we have gives the GT-R's speedometer as 180 mph or 300 km/h; the board's 320 km/h is the range of the Nismo meter. Where our dials end is ruled ([TASK.md](TASK.md), item 1). A photo of the mile face is still wanted, for its numerals and their steps. ([Supercar Nostalgia](https://supercarnostalgia.com/blog/nissan-r34-skyline-gt-r); RESEARCH.md C2, C6)
+- **The mile face.** The UK V-Spec's own dial runs 0 to 200 mph over the same 250 degrees: a numeral every 20, a tick every 10, the first 10 mph half a step and every 10 after that 12.8 degrees, "MPH" over a small "km/h", and a dim km/h ring inside. Read off a replica maker's artwork, not off a photo of an original dial ([xtuners](https://xtuners.com/R34-GTR-Vspec-200-MPH); measured in `boards\v4.2\measure\uk_fit.py`); [Autocar](https://www.autocar.co.uk/car-news/used-cars-used-car-buying-guides/used-car-buying-guide-nissan-skyline-gt-r-r34) confirms an mph speedometer for the UK cars. An older text source says 180 mph ([Supercar Nostalgia](https://supercarnostalgia.com/blog/nissan-r34-skyline-gt-r)). Which end ours takes is with R0 ([TASK.md](TASK.md), item 1).
+- **The digits are wider than they look.** Measured the same way on the straight-on photo and on board v4.2 (`boards\v4.2\measure\same_method.py`): the car's rev digits are 0.157 R high and 0.115 R wide with their glow, ours 0.145 and 0.107; width to height 0.73 and 0.74. That is Saira SemiCondensed at a cap of 0.146 R, slanted 9.5 degrees; Saira is too wide, Saira Condensed too narrow. The close-up gives 0.144 by 0.116, because the camera stands at an angle: take proportions from the straight-on photo. (`stock_cluster_straight_on_lit_qest.jpg`)
 
 You send it back when:
 - the hairlines of the panel lie on their side, or the highlight runs along them;
@@ -47,7 +48,8 @@ You send it back when:
 - **No lamp row.** The 12 lamps of v3 are gone (Lead · Design, by TJX's rule on retro dashes).
 - **MFD pages:** bars by default (boost, throttle, torque); a 30 s history and a G page by OSD key. F-TORQUE is a model of the front axle: it says MODEL and shows on all-wheel drive only.
 - **Print** is cool white #ACB1B7 at 0.197 luminance. Four presets: StockNight (default), StockDay, NismoBlack, NismoWhite, and keys for needle, backlight and face.
-- **Levels of copied parts** (Lead · Design, 2026-12-22 07:40 UTC): a part that copies a named photo of the R34 may print at one constant level up to 0.75, with metal at 0.30 and highlights to 0.75 through a knee. Larger or heavier comes first; the yes comes with the board's R0, which names the photo.
+- **Levels.** Print that copies a named photo of the R34 may stand at one constant level up to 0.75 (Lead · Design, 2026-12-22 07:40 UTC); larger or heavier comes first, and the yes comes with the board's R0. Metal has no such exception any more: 0.20 at p95 and 0.35 at most, from the film's low exposure, never from a tint afterwards (Project Lead and orch-retro, 2026-12-22 20:00 UTC).
+- **The film bar comes first.** Every plate and every look check starts with one question: at its own size on the screen, beside TJX's film render, is it as real? TJX, 2026-12-22 20:08 UTC: "keep going, make them all look like the blender renders". The photo decides shape, parts and colour; the film decides light, exposure and depth (`D:\FH6\orchestrators\reviewers\film-bar\README.md`).
 - **The logo zone** is the lower bezel of the MFD housing. It shows the live car's brand or the driver's name, never a fixed NISSAN.
 
 ## TJX's words on this dash
@@ -66,6 +68,8 @@ The R34's own devices carry it: the needle, the red ticks, and the REV. LED on t
 | Build-up | the backlight of the red ticks rises from the first rev stage |
 | Shift | red ticks full; REV. LED steady red; the rim of the gear window steady amber |
 | Limiter | only the 22 px lens of the REV. LED strobes: white-hot core with a red rim on, dark off; its halo stays steady. Measured box: 22 x 22 px |
+
+Board v4.2 asks R0 for one change to this table: by general rule D (2026-12-22) the strobe is the white limiter mark on the scale, 30 x 17 px with its glow; the REV. LED then stays steady red and the gear's rim turns from amber to red on the limiter. Until R0 answers, the table stands.
 
 On the scale only the ticks are red, from the live shift rpm to the limiter, which has a white mark; never at fixed numerals. The numerals stay white, 8, 9 and 10 too, and there is no red band.
 
