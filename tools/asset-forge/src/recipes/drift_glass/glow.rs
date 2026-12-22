@@ -38,6 +38,9 @@ const TUBE: [[f64; 2]; 15] = [
 ];
 /// How far the tube hangs above the road (px): 14 cm, which sets how wide its light spreads.
 const TUBE_HEIGHT: f64 = 11.0;
+/// From the tube, the underglow is whole up to the first distance and gone at the second (px),
+/// inside the frame on every side: the light ends as a halo round the car, never as a box.
+const HALO: [f64; 2] = [34.0, 84.0];
 /// Where the headlamps and the brake lamps are (right side), and how high.
 const HEADLAMP: [f64; 2] = [53.0, -156.0];
 const BRAKE_LAMP: [f64; 2] = [62.0, 152.0];
@@ -124,7 +127,12 @@ fn tube() -> Vec<[f64; 3]> {
 #[must_use]
 pub fn underglow(from: usize, to: usize) -> Light {
     let (a, b) = (from as f64 / STAGES as f64, to as f64 / STAGES as f64);
-    let tube: Vec<[f64; 3]> = tube().into_iter().filter(|p| p[2] >= a && p[2] <= b).collect();
+    let ring = tube();
+    let halo = |x: f64, y: f64| -> f64 {
+        let near = |[tx, ty, _]: &[f64; 3]| (x.abs() - tx).hypot(y - ty);
+        1.0 - ease(HALO[0], HALO[1], ring.iter().map(near).fold(f64::MAX, f64::min))
+    };
+    let tube: Vec<[f64; 3]> = ring.iter().copied().filter(|p| p[2] >= a && p[2] <= b).collect();
     // Each point sends light down on the road: its share falls with the cube of the distance.
     let falls = |x: f64, y: f64| -> f64 {
         let h2 = TUBE_HEIGHT * TUBE_HEIGHT;
@@ -138,7 +146,7 @@ pub fn underglow(from: usize, to: usize) -> Light {
     };
     // Straight below a long tube of points `s` apart the sum is 2 / (h · s).
     let full = 2.0 / (TUBE_HEIGHT * 2.0);
-    Light::over(GLOW_FRAME, |x, y| falls(x, y) / full)
+    Light::over(GLOW_FRAME, |x, y| halo(x, y) * falls(x, y) / full)
 }
 
 /// Both headlamps on the road ahead: a fan with a bright, flat core and a soft spill, evenly lit
@@ -197,6 +205,20 @@ mod tests {
         assert!(at(&l, GLOW_FRAME, 82.0, 0.0) > 0.7);
         assert!(at(&l, GLOW_FRAME, 120.0, 0.0) < 0.2);
         assert!((0..l.h).all(|j| l.v[j * l.w] < 1e-3 && l.v[j * l.w + l.w - 1] < 1e-3));
+        // It ends as a halo round the car: nothing is left where the frame's fade begins.
+        for (x, y) in [
+            (168.0, 0.0),
+            (168.0, -120.0),
+            (120.0, -262.0),
+            (0.0, -264.0),
+            (0.0, 262.0),
+        ] {
+            assert!(
+                at(&l, GLOW_FRAME, x, y) < 0.004,
+                "{x} {y}: {}",
+                at(&l, GLOW_FRAME, x, y)
+            );
+        }
         // The same on both sides.
         assert!((at(&l, GLOW_FRAME, 91.0, 41.0) - at(&l, GLOW_FRAME, -91.0, 41.0)).abs() < 1e-4);
     }
