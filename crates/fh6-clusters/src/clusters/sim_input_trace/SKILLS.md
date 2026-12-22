@@ -42,12 +42,12 @@ Three files on the dash's branch hold the movers, the layout and their tests, wi
 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
-| The paper: traces, second lines, marks, stripes, brackets | `dt`, on the trace's one clock | 125 px a second; 64 Hz bins, interpolated, in a ring of 1024; x = right edge - age x 125, to a fraction of a pixel | traces and brake area in straight pieces, at most 8 segments a shape; second lines 2 px (1 on r5.1) | bins in `trace.rs` |
-| The glass: lines at 0 to 100%, frame, labels | nothing | stands still | dashes, 4 on and 4 off | not built |
+| The paper: traces, marks, stripes, brackets | `dt`, on the trace's one clock | 125 px a second; 64 Hz bins, interpolated, in a ring of 1024; x = right edge - age x 125, to a fraction of a pixel | traces and brake area in straight pieces, at most 8 segments a shape; shift marks 2 px (1.2 on r5.1) | bins in `trace.rs` |
+| The glass: lines at 0 to 100%, second lines (since r5.2), frame, labels | nothing | stands still | dashes, 4 on and 4 off | not built |
 | Live end and dots | raw `throttle`, `brake`, `steer` | this frame's value at age 0; dots 6 px inside the glass (proposal) | a dot in each trace's form | point in `trace.rs` |
 | Standstill and breaks | speed, inputs, `dt` | stops after 1 s under 0.5 m/s with no input; a step of 0.09 s or more leaves 94 ms of empty paper | nothing joined across it | in `trace.rs` |
 | Shift mark | `gear` | drops on the frame of the change, then scrolls; neutral between two gears is no change | line of 2 px and number; the number fades out over its last 40 px (Lead · Design); a notch up or down | in `trace.rs`, without the fade |
-| Gap and overlap | both pedals, pressed above 2% | gap: brake within 0.5 s of the lift, read to 10 ms; overlap: both for 62 ms or more | a bracket on the baseline; the same bracket turned over | in `trace.rs`; the overlap has no picture |
+| Gap and overlap | both pedals, pressed above 2% | gap: brake within 0.5 s of the lift, read to 10 ms; overlap: both for 62 ms or more | a bracket on the baseline; the same bracket turned over | in `trace.rs`; the overlap is on r5.2, state 06 |
 | `COAST` | both pedals under 2% above 5 m/s | named once it has lasted 0.15 s, or 0.5 s after a lift | text on the baseline | in `trace.rs` |
 | Brake stripes | brake over 2% and steering over 0.08 | on by bin; stripes along the travel, so nothing flickers | striped area | flag in `trace.rs` |
 | Pedal bars and steering tick | the raw values | no spring: they must agree with the trace's live end | light on the rods; a tick on the rail | not built |

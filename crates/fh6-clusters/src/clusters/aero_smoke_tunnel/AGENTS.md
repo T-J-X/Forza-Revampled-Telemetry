@@ -27,9 +27,9 @@ What those years tell you here:
 - **An ellipse is not a car.** The r3 draft solves the air round an ellipse and then pushes the smoke sideways, by up to 16 px, to clear the car's corners (`show()` in `smoke.mjs`). The push kinks the two threads beside the car by 13° within 10 px, and on the slide draft of 09:21 UTC two kinks show at 1:1. The car-shaped map in SKILLS.md lies within 1.7 px of the outline, needs no push and bends 2° there. Put it into `flow.rs`, and keep the ellipse for the tests. (computed 2026-12-22 from `car.mjs`)
 - **Air does not close behind a blunt tail.** Behind the body in the photo lies an even grey, 0.13 to 0.23, without a thread or a curl. In the r3 draft the split thread runs down both sides, round the tail and shut: a thin line round the whole car, and Lead · Design wants no outline. Let the two halves soften along the sides, leave at the tail's corners and melt into a faint haze. A standing pair of eddies does not do it: it blows the smoke into a balloon 100 px wide behind a car of 91 px. (measured on the same photo, and computed, 2026-12-22)
 - **Smoke starts at a tube or on the skin.** In the draft's slide two threads begin in mid-air with round ends, one 3 px behind the tail, one beside the front corner. What rolls up in a wake is the smoke of the split thread, and it leaves the skin at an edge. Start both on the outline (`LIFT` is 1.06 radii now), so that the car covers the start. (seen at 3x on both slide drafts of 2026-12-22)
-- **A rake feeds only what stands downstream of it.** Eleven tubes 62 px apart, 164 px ahead of the car's middle: above 62° of slip the thread that should meet the car would start beyond the last tube, and in reverse the smoke runs back into the tubes. A spin passes both. Draw 75°, 90° and 180° on r3. The proposal is a row of tubes in every lip, and the side that faces the wind blows. (computed 2026-12-22 from `geo.mjs`; RESEARCH.md section 3, "Reverse")
+- **A rake feeds only what stands downstream of it.** Eleven tubes 62 px apart, 164 px ahead of the car's middle: above 62° of slip the thread that should meet the car would start beyond the last tube, and in reverse the smoke runs back into the tubes. A spin passes both. So every lip has a row of tubes, and the side that faces the wind blows. Draw 75°, 90° and 180° on r3. (computed 2026-12-22 from `geo.mjs`; RESEARCH.md section 3, "Reverse")
 - **At true speed, marks run backwards.** At 118 mph the car's scale, 50 px to a metre, moves the smoke 44 px in a 60 Hz frame. The bright spots in the draft's density stand about 59 px apart, so they would seem to run back 15 px a frame. Carry the smoke at true speed up to 39 mph, then hold it at 880 px/s, a quarter of that distance a frame. (computed 2026-12-22 from `smoke.mjs`)
-- **A manifold has no level.** The draft hangs the eleven tubes on the glass rev tube, as its smoke manifold. Smoke fills a manifold from end to end; here it stops at the revs. At 3,000 of 9,000 rpm two tubes have smoke behind them, and all eleven blow. The clear tube on a tunnel that does have a level is the manometer, a column of water that shows the tunnel's speed. Water climbs glass, so its head is hollow; the draft's head is round, like mercury's. Look test 1 has rendered the eleven taps on the glass: take them out of the next one, and either reading fits. ([NASA](https://www.grc.nasa.gov/WWW/K-12/WindTunnel/WTExpKids/tsld027.htm), [the two heads](https://en.wikipedia.org/wiki/Meniscus_(liquid)); `scene.mjs`)
+- **A manifold has no level.** The draft hangs the eleven tubes on the glass rev tube, as its smoke manifold. Smoke fills a manifold from end to end; here it stops at the revs. At 3,000 of 9,000 rpm two tubes have smoke behind them, and all eleven blow. The clear tube on a tunnel that does have a level is the manometer, a column of water that shows the tunnel's speed. Water climbs glass, so its head is hollow; the draft's head is round, like mercury's. Look test 1 has rendered the eleven taps on the glass: take them out of the next one. The rev tube is the manometer (TASK.md, item 2). ([NASA](https://www.grc.nasa.gov/WWW/K-12/WindTunnel/WTExpKids/tsld027.htm), [the two heads](https://en.wikipedia.org/wiki/Meniscus_(liquid)); `scene.mjs`)
 - **Clay has no grain.** The small CPU test of the car had streaks along bonnet and roof, and they read as carved wood. The first Blender plate (look test 1, 10:57 UTC) has none, but it is lit flat. A clay model is scraped smooth: under a hard key it shows form, shut lines and a shadow on the disc. Look test 2 has to show that; measure the brown at 1:1, p95 at 0.20 or less. (seen on `out\car_cpu2.png` and on `draft3\cockpit_s02_cruise_crop.png`, 2026-12-22)
 
 You send it back when:
@@ -44,9 +44,9 @@ You send it back when:
 
 Lead · Design answered board r2 on 2026-12-22 with HOLD, narrow. What stands now:
 
-- **The window is the main object,** 980 x 430 on r2. The r3 draft gives it a tunnel's own plan, 814 to 862 px wide and 413 high; Lead · Design has yet to answer that. The frame becomes one milled part, and the readouts sit on it.
+- **The window is the main object,** in a tunnel's own plan: 814 to 862 px wide and 413 high, no longer r2's 980 x 430 (TASK.md, item 2). The frame becomes one milled part with a black recess, and the readouts sit on it.
 - **The tube that runs to the gear is the rev form.** The eleven tips stay as the tunnel's own hardware and never light (ruling 53). The shift amber is #FFD36A at 100%.
-- **The smoke:** a thread of 3 to 4 px at the nozzle, up to 0.35, widening to 10 to 14 px and thinning downstream, with small unevenness in its density. In a slide the threads roll up behind the car. No bloom.
+- **The smoke:** a thread of 2.5 to 2.8 px at the nozzle, up to 0.35, widening to 3.5 to 8 px and thinning downstream, both widths read at half height (TASK.md, item 1), with small unevenness in its density. In a slide the threads roll up behind the car. No bloom.
 - **The car:** a real clay model from Blender, about 240 px long, inside the turntable ring, lit from the light's side. No outline and no gold line.
 - **Out:** the amber fan at the nose (amber belongs to the shift), PEAK \|u\| (ruling 54), FLOW · MODEL and TURNTABLE. Their room goes to the brand's real logo and to larger print.
 - **Up 36 px:** r2's frame ended at y 2109, and the envelope ends at 2075.
@@ -62,14 +62,14 @@ No quote about this dash is on file. These bind it through its category (2026-11
 
 ## The rev limiter
 
-One part shows the revs: the tube in the frame, along the header, round the corner and down beside the gear. The tips never react to revs. The draft of 10:20 UTC turns the smoke amber with the tube from the shift point; whether it may is asked with r3 (TASK.md). In the code only the plug reads `on_limiter`; tube and smoke read `limiter_held` (orch-psychedelic, 2026-12-22 11:12 UTC; PR 183). The levels are the proposal for r3.
+One part shows the revs: the tube in the frame, along the header, round the corner and down beside the gear. The tips never react to revs. At the shift the smoke turns amber with the tube, but only the tube shows how far the revs are (TASK.md, item 1). In the code only the plug reads `on_limiter`; tube and smoke read `limiter_held` (orch-psychedelic, 2026-12-22 11:12 UTC; PR 183). The column's levels are in TASK.md, item 3.
 
 | State | What shows |
 |---|---|
-| Rest and cruise | the column stands at the revs, cool white at 0.20 or less in a dark bore of 16 px (0.46 in the r3 draft) |
-| Build-up | from 0.75 of the shift point its light climbs with the revs to 0.65, and it turns the corner towards the gear |
-| Shift | the whole column steady amber, ending beside the gear at the red sector |
-| Limiter | the column stays amber and steady; only the lens at the limiter mark strobes at 10 Hz, white-hot, in a box of at most 42 px. The gear keeps a steady cue: no 2 Hz pulse beside a strobe (RL20) |
+| Rest and cruise | the column stands at the revs, cool white at 0.46 (0.50 at most) in a dark bore of 16 px; the empty tube at 0.20 or less |
+| Build-up | from 0.75 of the shift point the column turns the corner towards the gear |
+| Shift | the whole column steady amber at its full level, ending beside the gear at the red sector; the smoke steady amber too, at least as bright as in the build-up |
+| Limiter | column and smoke stay amber and steady; only the lens at the limiter mark strobes at 10 Hz, white-hot, in a box of at most 42 px. The gear keeps a steady cue: no 2 Hz pulse beside a strobe (RL20) |
 
 ## What must be recognisable
 
