@@ -3,13 +3,14 @@
 ## Now
 
 - Stage: plates (the first set is rendered and not accepted; board r3 comes before the next render)
-- On the branch, not pushed: board r2.1 and the plate recipe (`2b065750`, 2026-12-16 12:54 UTC). On `main`: the shared scaffold, its four goldens and an empty recipe.
-- Lead · Design passed board r2.1 (R0, 2026-12-16 09:48). The recipe's 7 tests, clippy and fmt passed at `2b065750`, by the build chat's report.
+- **Resting.** This dash is not one of the eight at work this week (`D:\FH6\orchestrators\BRIEFING.md`, section 1); its own week ends on Jan 26. The chat holds no seat, no lock and no place in a line, and starts again when it is rung.
+- Branch `claude/festive-maxwell-8720cd`, draft PR 265, pushed on 2026-12-22 with `main` merged in (`a8aa783b`). It holds these pages and the first plate recipe. GitHub's check of that head is green, the recipe's seven tests included (run 51159374679). On `main`: the shared scaffold, its four goldens and an empty recipe.
+- Lead · Design passed board r2.1 (R0, 2026-12-16 09:48).
 - Ruling 55 came on 2026-12-22 (a row of 09:33 UTC in the chat's mailbox): the water is the closed forms of the passed board, with no hook in shared code.
-- For the restart, orch-psychedelic wrote on 2026-12-22 at 11:12 UTC: the plankton grain waits for the mended seam step of `texture::make_texture`. The fix is on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` first. That plate has another job since (item 2). Push the branch and open its draft pull request. In the code only the photophore reads `on_limiter`, all else `limiter_held` (PR 183).
-- The first plates and the grain rendered on 2026-12-16 at 18:03 UTC. The chat then stopped: on 2026-12-22 its branch and posts had nothing newer. No row went to Asset check, and none is posted. The walls, the lit wall, the lit photophore and the grain are not ready to send.
+- In the code only the photophore reads `on_limiter`, all else `limiter_held` (orch-psychedelic, 2026-12-22 11:12 UTC; both are on `main`).
+- The first plates rendered on 2026-12-16 at 18:03 UTC. The build chat looked at them on 2026-12-22 and sends none to Asset check: the unlit wall is a broken hairline, 65% of the lit wall is flat (0, 255, 255) with a kink at the mouth, and the lit lamp is a flat cyan disc. The grain came out of the damaged seam step and has another job now (item 2). None is posted.
 - Measured on 2026-12-22: the composition of r2.1 stands, but its drawing has faults that plates and code would copy, and the four ports are not drawn at all (item 1). The shared page of the same day also keeps the strobe lamp dark until the limiter, and r2.1 lights it from the build-up on. So one last board round comes before the next render: an outline that changes after a render costs a second render, a second Asset check and a second stage 4.
-- The runtime copies lie uncommitted in the worktree `agitated-carson-bb6317`, beside changes to the four shared ledgers, which this dash must not commit.
+- The runtime copies of that set lie uncommitted in the worktree `agitated-carson-bb6317`. The four shared ledgers there are `main`'s again.
 - Needs: Penpot, a build slot, the 3070, WSL goldens, a panel seat.
 - These pages were rewritten on 2026-12-21 from the local copy of `claude/festive-maxwell-8720cd` at `2b065750`. The old ones are in `D:\FH6\dashes\abyssal_shear_bloom\archive\pages_2026-12-21\`.
 
@@ -25,6 +26,7 @@ Lane: Penpot, a review
 - The front is 12 px deep, in place of 34 (Lead · Design, 2026-12-22, no. 247).
 - The strong edge of the glass is the outer one, in place of the inner. Show it beside the real photo of a glass vessel full of water (Lead · Design, 2026-12-22, no. 248).
 - New: the four ports, each with its eddy pair shown leaving it; the flared lips; the gear change; the MODEL label; the real Porsche logo, readable at 1:1, in place of the small typed text.
+- The shift keeps the hot blue of r2.1, the same on every car. So it takes no colour from the brand (rule F), and rule G, which is about the family's orange `#FF5A1F`, does not touch it (both Lead · Design, 2026-12-22). The request says so in one line.
 - Move nothing else. The request carries RL1 to RL22, answered line by line, and each change drawn beside r2.1.
 
 Done when: Lead · Design says yes to r3, with both photos on it, and the strobe's box is still at most 42 px.
@@ -60,7 +62,6 @@ Done when: every closing line is answered, orch-psychedelic has run the six-lead
 
 ## While you wait
 
-- Push the branch: merge `origin/main`, push, open the draft pull request. The recipe exists on this PC only. From then on GitHub runs the tests of this list and builds `asset-forge`, with no build slot here.
 - Time the sea: step through the [surf video](https://commons.wikimedia.org/wiki/File:Surfing_on_bioluminescent_wave.webm) (R5 of RESEARCH.md) in the browser and count how long the lip stays lit after it has passed. No movement of the real thing has been timed yet.
 - Name two real photos for Asset check's A4, as links in `references\SOURCES.md`: a clear glass vessel full of water against black, and a lanternfish photophore. Measure how much brighter the outer edge of the glass is than the inner one.
 - Write `flow.rs`, maths and tests only, because drawing waits for stage 4: rpm map, light law, eddy pair, spark life. Test the values of RESEARCH.md 4.8 that still apply, plus two new ones: no shear halfway between two opposite cores, and 1.67 times one eddy's peak at 22 px before and behind that point (core 21 px, gap 60 px).

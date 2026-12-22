@@ -48,3 +48,12 @@ Build chat `Build AbyssalShearBloom dash` started by orch-psychedelic (TJX 2026-
 - **HOLD:** the pole photophore's glow pulsed with the strobe (03c against 03d: 7,514 px in 99×115). Everything else was yes: Q1–Q4, and D1–D5 accepted, with the "7" at the mouth at ≥2.5:1. Nit: a faint deep-blue scatter inside the tentacle.
 - **r2.1:** the glow is steady per state and only the 24×30 lens body blinks. The diff is 611 px in 25×31, with 0 red. The tentacle scatter is added; the "7" is at ≥4.21:1. Diff box: `boards\r2\r2_1_strobe_diff.png` (P2).
 - **PASS:** "Go to plates: Asset check, then my stage 4, with rims on a knee to ≤0.35." Carried to code: the ≥21-frame flash audit, RL17, and the fit on a cockpit backdrop.
+
+### 2026-12-16 · Plate recipe rendered once
+`2b065750` holds the recipe with its seven tests. The job got the card at 18:01 UTC and ended at 18:03 with exit 0: the wall and the lamp, each at three keys and lit, and the plankton grain (seed 66047, seam score 1.1912). Masters are in `D:\FH6\dashes\abyssal_shear_bloom\masters\`, runtime copies in the worktree, not committed. The chat stopped there on the usage limit, before it had looked at them.
+
+### 2026-12-22 · First plates not accepted; rulings taken over; branch pushed (PR 265)
+- **Plates,** looked at by the build chat at 1:1. The unlit wall is a broken hairline: its brightest pixel is 65, 150 and 100 of 255 on the three keys. The lit wall is a neon band: 58,340 of its 89,855 lit pixels are flat (0, 255, 255), with a kink at the mouth. The lit lamp is a flat cyan disc; the unlit one reads as glass. This agrees with the faults in SKILLS.md, "Blender plan". None goes to Asset check, and none is posted as P3 or P4.
+- **Rulings** of Lead · Design (2026-12-22) that board r3 follows: the closed forms and no hook in shared code (55), an atlas computed from them (246), a front 12 px deep (247), the outer edge of the glass as the strong one (248), the job of the ComfyUI plate (249). Rules F and G on the shift colour leave the hot blue of r2.1 as it is.
+- **Branch:** `main` merged in at `a8aa783b`, pushed, draft PR 265. GitHub's check of that head is green, the recipe's seven tests included (run 51159374679). The four shared ledgers, which the render had changed, are `main`'s again.
+- **Next:** the chat rests until it is rung; then board r3 (TASK.md, "Next action").
