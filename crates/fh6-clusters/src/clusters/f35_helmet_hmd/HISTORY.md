@@ -39,3 +39,6 @@ The build chat "Build F35HelmetHmd dash" (worktree branch `claude/dash-f35-helme
 
 ### 2026-12-16 · TJX: 1 m and the real yellow-green
 Through the Project Lead (asked in its chat about 13:30 UTC). TJX: viewing distance "About 1 m"; green "Real yellow-green". `#66FF4D` stays the default (configurable). The build chat's size check at 1 m (`RESEARCH.md` 11.10): every type size passes as drawn; strokes go from 4 to 3 px on board r4.
+
+### 2026-12-16 to 2026-12-22 · Cloud deck, rounds 1 to 4
+Rounds 1 and 2 (`_a` to `_d`) failed the chat's own 1:1 vet: skies with a horizon and a seam cross, then cracked mud on a grid. Round 3's `_f` went to Tools · Asset check, which sent it back on 2026-12-21 (A11, the seam lattice) and 2026-12-22 (A4, hard separate balls where a real deck is soft mounds that touch). Round 4 measures NASA's MODIS photo of the deck off Chile, computes a layout of that form, and tiles without the half-offset seam pass (`RESEARCH.md` 11.11). The night tone Asset check approved stays.

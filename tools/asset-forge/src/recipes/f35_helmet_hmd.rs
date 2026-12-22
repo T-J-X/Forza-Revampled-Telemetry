@@ -8,14 +8,19 @@
 //! honesty rule): no target, track, map or traffic is ever drawn on it.
 //!
 //! Order (texture first, Blender last; `CLUSTER_PROMPT.md` "Asset rules"):
-//! - **ComfyUI (SDXL img2img over a computed layout, ControlNet canny, the seam pass, the 4x
-//!   upscale):** a seamless 4096 px top-down tile of a moonlit stratocumulus deck in
-//!   thermal-infrared greyscale. A free txt2img (round 1, tiles `_a` and `_b`, seeds 280101 and
-//!   280102) drew perspective skies with a horizon, a seam cross, colour speckle and dark borders,
-//!   so round 2 restyles a computed, seamless, top-down cell layout ([`cell_layout`]: two periodic
-//!   Worley layers, bright cells and dark lanes) at two denoise levels ([`DECK`]), and keeps only
-//!   the luminance. Round 2 (`_c`, `_d`) read as cracked mud on a visible grid at 1:1, so
-//!   round 3 (`_e`, `_f`) warps the layout, widens and softens the gaps and rejects ground words.
+//! - **ComfyUI (SDXL img2img over a computed layout, a periodic fix, the 4x upscale):** a seamless
+//!   4096 px top-down tile of a closed-cell stratocumulus deck, graded to a night infrared tone
+//!   ([`finish`]). The rounds before it, and why each one went:
+//!   - 1 (`_a`, `_b`, free txt2img): perspective skies with a horizon, a seam cross, colour speckle.
+//!   - 2 (`_c`, `_d`, restyle over Worley cells): cracked mud on a visible grid.
+//!   - 3 (`_e`, `_f`, warped cells, wider gaps): Tools · Asset check sent `_f` back on 2026-12-21
+//!     (A11: the shared half-offset seam pass drew a lattice at 2 x 2) and on 2026-12-22 (A4,
+//!     against NASA's MODIS photo of the deck off Chile, 2017-11-28): separate heads made of hard
+//!     balls with wide dark gaps, where the real deck is broad soft mounds that touch, with thin
+//!     grey veil between them, narrow torn gaps and wispy edges.
+//!   - 4 (`_g` to `_j`, [`DECK`]): [`deck_layout`] computes that form, SDXL restyles it as a
+//!     satellite photograph, and [`periodic_restyle`] makes it tile without the seam pass.
+//!
 //!   Masters only; Tools · Asset check passes one before anything uses it.
 //! - **Blender (Cycles):** the passed tile on a 120 km deck seen from 3.2 km up, the camera level
 //!   with the horizon, emission only with an exponential extinction to a faint horizon glow, so
@@ -28,12 +33,16 @@
 //! (hold the local lane's GPU lock). `--only cloud_deck` runs the ComfyUI stage alone; `--only
 //! deck_band` runs the Blender stage, which needs [`PASSED_TILE`] set to the tile that passed.
 //! Each stage is cached by its fingerprint, so a rebuild with nothing changed uses no GPU.
+use crate::comfy::Comfy;
 use crate::ctx::{Ctx, Format, Spec};
 use crate::error::{io_err, tool_err, Result};
+use crate::hero::sdxl::{self, Control, Job};
 use crate::hero::texture::{self, Recipe};
 use crate::img::{self, Img};
+use crate::paths::Paths;
 use serde_json::json;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 /// This dash's folder name inside the masters store, and its asset set.
 const SET: &str = "f35_helmet_hmd";
@@ -44,55 +53,95 @@ const DIR: &str = "assets/clusters/f35_helmet_hmd";
 /// Size of each ComfyUI tile master (px).
 const TILE_SIZE: usize = 4096;
 
-/// The deck tile's positive prompt: a top-down night cloud deck in infrared greyscale.
-const DECK_PROMPT: &str = "high altitude aerial photograph looking straight down at a night \
-    stratocumulus cloud deck, thermal infrared camera image, monochrome greyscale, soft rounded \
-    cloud cells of varied size separated by dark gaps, gentle moonlight from one side, fine wispy \
-    edges, flat orthographic top-down view filling the whole frame, even exposure, seamless \
-    tileable texture";
+/// The deck tile's positive prompt: the real thing, a satellite photograph of closed-cell
+/// stratocumulus in greyscale. The night comes from [`finish`], not from the prompt: SDXL draws
+/// clouds best at a normal exposure.
+const DECK_PROMPT: &str = "satellite photograph looking straight down at a closed-cell stratocumulus \
+    cloud deck over a dark ocean, greyscale, broad soft cloud mounds touching each other, thin \
+    translucent grey veil of cloud between the mounds, a few narrow torn gaps with wispy feathered \
+    edges, fine cloud filaments, smooth diffuse light, natural cloud texture, remote sensing image, \
+    flat orthographic top-down view filling the whole frame, even exposure";
 
-/// The deck tile's negative prompt: land, sea, lights, sky and any tint.
-const DECK_NEGATIVE: &str = "horizon, sky, stars, moon, sun, aircraft, wing, contrail, land, \
-    mountains, sea, coastline, city lights, roads, map, grid, symbols, colour, green, blue, orange, \
-    tint, storm, lightning, painterly, brush strokes, hatching, cartoon, cracked mud, dry earth, \
-    stone, pavement, cobblestones, scales, leather, crackle, cracks, tiles, grid of cells";
+/// The deck tile's negative prompt: scenes, tints, the ball and cauliflower look of round 3, and
+/// the ground looks of round 2.
+const DECK_NEGATIVE: &str = "cauliflower, broccoli, popcorn, cotton balls, balls, spheres, bubbles, \
+    foam, beads, hard edges, sharp outlines, cumulus towers, horizon, sky, stars, moon, sun, aircraft, \
+    wing, contrail, land, mountains, coastline, city lights, roads, map, grid, symbols, colour, green, \
+    blue, orange, tint, hurricane, lightning, painterly, brush strokes, hatching, cartoon, cracked mud, \
+    dry earth, stone, marble, ice, snow, fur, leather, scales, crackle, tiles";
 
-/// One tile candidate: the SDXL recipe, the computed layout's seed and the img2img denoise.
+/// One tile candidate: the SDXL recipe, the computed layout's seed, the img2img denoise, the
+/// ControlNet canny guide on the layout (strength, end of its schedule) and the refiner.
 struct Tile {
     recipe: Recipe,
     layout_seed: u64,
     denoise: f32,
+    canny: Option<(f32, f32)>,
+    refiner: bool,
 }
 
-/// The round 2 candidates: one layout, two denoise levels, so the 1:1 vet has a choice between
-/// a layout held close (`_c`) and more of SDXL's cloud detail (`_d`).
-const DECK: [Tile; 2] = [
+/// One round 4 candidate; they all share the prompt.
+const fn deck_tile(
+    name: &'static str,
+    seed: u64,
+    layout_seed: u64,
+    denoise: f32,
+    canny: Option<(f32, f32)>,
+    refiner: bool,
+) -> Tile {
     Tile {
         recipe: Recipe {
-            name: "f35_helmet_hmd_cloud_deck_e",
+            name,
             prompt: DECK_PROMPT,
             negative: DECK_NEGATIVE,
-            seed: 280_105,
+            seed,
         },
-        layout_seed: 280_302,
-        denoise: 0.55,
-    },
-    Tile {
-        recipe: Recipe {
-            name: "f35_helmet_hmd_cloud_deck_f",
-            prompt: DECK_PROMPT,
-            negative: DECK_NEGATIVE,
-            seed: 280_106,
-        },
-        layout_seed: 280_302,
-        denoise: 0.7,
-    },
+        layout_seed,
+        denoise,
+        canny,
+        refiner,
+    }
+}
+
+/// The round 4 candidates: the two best of twelve layouts (clear mounds that touch, small and well
+/// spread gaps, no straight valley), each held close and then given more of SDXL's own cloud. The
+/// canny guide is off or weak: at round 3's 0.55 it traced every lobe into a hard-edged ball.
+const DECK: [Tile; 4] = [
+    deck_tile("f35_helmet_hmd_cloud_deck_g", 280_107, 280_441, 0.42, None, false),
+    deck_tile("f35_helmet_hmd_cloud_deck_h", 280_108, 280_441, 0.55, None, true),
+    deck_tile("f35_helmet_hmd_cloud_deck_i", 280_109, 280_449, 0.48, None, true),
+    deck_tile(
+        "f35_helmet_hmd_cloud_deck_j",
+        280_110,
+        280_449,
+        0.65,
+        Some((0.25, 0.5)),
+        true,
+    ),
 ];
 
-/// The computed layout's size (px; SDXL works at 1024) and its two cell layers per tile.
+/// The wrap margin (px at SDXL's 1024) put round the periodic 1024 tile before the 4x upscale,
+/// so the upscaler sees cloud continuing across every edge; the crop takes it off again.
+const WRAP_PAD: usize = 64;
+/// The upscale model's factor.
+const UPSCALE: usize = 4;
+/// The upscaler's edge softening: a periodic three-pass box blur of this radius at 4096 px (close
+/// to a Gaussian of sigma 6.5 px, about 1.6 px of SDXL's 1024) mixed in at this weight.
+const SOFTEN_RADIUS: usize = 6;
+const SOFTEN_MIX: f32 = 0.5;
+
+/// The night grade on the linear luminance (p99.5 = 1): black point, gamma and peak. They land the
+/// deck on the tone Tools · Asset check called fine on round 3 (linear p5 0.011, p95 0.565).
+const NIGHT_BLACK: f32 = 0.05;
+const NIGHT_GAMMA: f32 = 2.0;
+const NIGHT_PEAK: f32 = 0.78;
+
+/// The computed layout's size (px; SDXL works at 1024), its mounds per tile side (the broad ones
+/// and the small ones on their backs) and the share of the deck torn open to the dark sea.
 const LAYOUT_SIZE: usize = 1024;
-const CELLS_MAJOR: i64 = 7;
-const CELLS_MINOR: i64 = 17;
+const MOUNDS_BROAD: i64 = 9;
+const MOUNDS_SMALL: i64 = 22;
+const OPEN_SHARE: f32 = 0.018;
 
 /// The tile Tools · Asset check passed (a [`DECK`] name), or `None` until one has. The Blender
 /// stage refuses to run without it (the asset gate: no master is used before it passes).
@@ -126,6 +175,10 @@ const RUNTIME_H: usize = 512;
 // the master's aspect.
 const _: () = assert!(HORIZON_ROW > 0 && HORIZON_ROW < BAND_H / 2);
 const _: () = assert!(RUNTIME_W * BAND_H as usize == RUNTIME_H * BAND_W as usize);
+// The periodic fix runs its FFT at the layout's and the master's sizes, and the upscale maps one
+// onto the other.
+const _: () = assert!(LAYOUT_SIZE.is_power_of_two() && TILE_SIZE.is_power_of_two());
+const _: () = assert!(LAYOUT_SIZE * UPSCALE == TILE_SIZE && WRAP_PAD < LAYOUT_SIZE / 2);
 
 /// Builds the set: the ComfyUI tiles, then (once a tile has passed) the Blender band.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
@@ -174,27 +227,25 @@ fn build_tiles(ctx: &Ctx, tex_dir: &Path, preview_dir: &Path, masters: Option<&P
             continue;
         }
         println!(
-            "  texture {} (seed {}, layout {}, denoise {})",
-            r.name, r.seed, t.layout_seed, t.denoise
+            "  texture {} (seed {}, layout {}, denoise {}, canny {:?}, refiner {})",
+            r.name, r.seed, t.layout_seed, t.denoise, t.canny, t.refiner
         );
-        let layout = cell_layout(LAYOUT_SIZE, t.layout_seed);
+        let layout = deck_layout(LAYOUT_SIZE, t.layout_seed);
         let layout_path = tex_dir.join(format!("{}_layout.png", r.name));
         img::save_png(&layout, &layout_path, false, true)?;
-        let raw = texture::restyle_texture(&ctx.paths, &layout, r, t.denoise, TILE_SIZE, tex_dir)?;
-        let im = grey(&img::load(&raw)?.to_channels(3));
+        let raw = periodic_restyle(&ctx.paths, &layout, t, tex_dir)?;
+        let im = finish(&img::load(&raw)?.to_channels(3))?;
         let path = tex_dir.join(format!("{}_grey.png", r.name));
         img::save_png(&im, &path, false, true)?;
-        println!(
-            "    {} {}x{}, tile seam score {:.4}, mean luma {:.3}",
-            path.display(),
-            im.w,
-            im.h,
-            img::tile_seam_score(&im),
-            mean_luma(&im)
-        );
+        println!("    {} {}x{}: {}", path.display(), im.w, im.h, tile_report(&im));
         let preview = write_preview(&im, &path, preview_dir)?;
         if let Some(d) = &comfy {
-            for src in [&path, &preview, &layout_path, &raw] {
+            let sdxl_out = tex_dir.join(format!("{}_sdxl.png", r.name));
+            let periodic = tex_dir.join(format!("{}_periodic.png", r.name));
+            for src in [&path, &preview, &layout_path, &raw, &sdxl_out, &periodic] {
+                if !src.is_file() {
+                    continue;
+                }
                 let dst = d.join(file_name(src));
                 std::fs::copy(src, &dst).map_err(|e| io_err(&dst, e))?;
                 println!("    master {}", dst.display());
@@ -202,6 +253,377 @@ fn build_tiles(ctx: &Ctx, tex_dir: &Path, preview_dir: &Path, masters: Option<&P
         }
     }
     Ok(())
+}
+
+/// The tile's colour master (sRGB PNG `{name}.png` in `dir`), periodic by construction: SDXL
+/// img2img at the tile's denoise over the computed periodic layout, with the tile's own canny guide
+/// and refiner (the first half of [`texture::restyle_texture`], without its half-offset seam
+/// pass); then [`periodic_component`] on each channel, which removes
+/// the small jump SDXL leaves across the wrap as a smooth correction and copies nothing; then the
+/// 4x upscale over the tile padded by [`WRAP_PAD`] with its own wrapped edges, cropped back to
+/// [`TILE_SIZE`]. The SDXL output and its periodic version are kept beside it for the record.
+/// Cached by the graphs, the layout pixels and the pad.
+fn periodic_restyle(paths: &Paths, layout: &Img, t: &Tile, dir: &Path) -> Result<PathBuf> {
+    let r = &t.recipe;
+    let out = dir.join(format!("{}.png", r.name));
+    let src_png = img::encode_png(&layout.to_channels(3), false, true)?;
+    let src_fp = fingerprint(&[&src_png]);
+    let src_name = format!("{}_src_{}.png", r.name, &src_fp[..12]);
+    let c = Comfy::connect(paths)?;
+    let models = texture::Models::probe(&c);
+    let mut job = Job::new(r.prompt, &format!("{}, {}", texture::NEGATIVE, r.negative), r.seed);
+    job.prefix = format!("hero_{}", r.name);
+    job.init = Some((src_name.clone(), t.denoise));
+    if t.refiner {
+        job.refiner = models.refiner.clone().map(|m| (m, 0.8));
+    }
+    if let (Some(model), Some((strength, end))) = (models.canny.clone(), t.canny) {
+        job.control = Some(Control {
+            model,
+            image: src_name.clone(),
+            canny: true,
+            strength,
+            end,
+        });
+    }
+    let up_prefix = format!("hero_{}_up", r.name);
+    let fp = fingerprint(&[
+        sdxl::build(&job).to_string().as_bytes(),
+        &src_png,
+        upscale_graph("pad", &up_prefix).to_string().as_bytes(),
+        &WRAP_PAD.to_le_bytes(),
+        &UPSCALE.to_le_bytes(),
+    ]);
+    let fp_path = out.with_extension("fp");
+    if out.is_file() && std::fs::read_to_string(&fp_path).is_ok_and(|s| s.trim() == fp) {
+        println!("  = {} (fresh)", r.name);
+        return Ok(out);
+    }
+    let name = c.upload_image(&src_name, &src_png)?;
+    job.init = Some((name.clone(), t.denoise));
+    if let Some(ctl) = job.control.as_mut() {
+        ctl.image = name;
+    }
+    println!(
+        "  restyle {}: denoise {}, refiner {}, controlnet canny {}, no seam pass",
+        r.name,
+        t.denoise,
+        job.refiner.is_some(),
+        job.control.is_some()
+    );
+    let base = first_image(c.run_retry(&sdxl::build(&job), Duration::from_secs(900))?, dir, r.name)?.to_channels(3);
+    img::save_png(&base, &dir.join(format!("{}_sdxl.png", r.name)), false, true)?;
+    let periodic = periodic_rgb(&base)?;
+    img::save_png(&periodic, &dir.join(format!("{}_periodic.png", r.name)), false, true)?;
+    println!(
+        "    periodic fix: wrap seam {:.4} -> {:.4}",
+        img::tile_seam_score(&base),
+        img::tile_seam_score(&periodic)
+    );
+    let padded = wrap_pad(&periodic, WRAP_PAD);
+    let pad_name = c.upload_image(
+        &format!("{}_pad_{}.png", r.name, &fp[..12]),
+        &img::encode_png(&padded, false, true)?,
+    )?;
+    let up = first_image(
+        c.run_retry(&upscale_graph(&pad_name, &up_prefix), Duration::from_secs(900))?,
+        dir,
+        r.name,
+    )?
+    .to_channels(3);
+    c.free();
+    if up.w != padded.w * UPSCALE || up.h != padded.h * UPSCALE {
+        return Err(tool_err(
+            "f35_helmet_hmd",
+            format!(
+                "upscale gave {}x{}, wanted {}x{}",
+                up.w,
+                up.h,
+                padded.w * UPSCALE,
+                padded.h * UPSCALE
+            ),
+        ));
+    }
+    let off = WRAP_PAD * UPSCALE;
+    let tile = Img::from_fn(TILE_SIZE, TILE_SIZE, 3, |x, y| {
+        [
+            up.get(x + off, y + off, 0),
+            up.get(x + off, y + off, 1),
+            up.get(x + off, y + off, 2),
+            1.0,
+        ]
+    });
+    img::save_png(&tile, &out, false, true)?;
+    img::write_file(&fp_path, fp.as_bytes())?;
+    println!(
+        "    upscaled {}x{}, wrap seam {:.4}",
+        tile.w,
+        tile.h,
+        img::tile_seam_score(&tile)
+    );
+    Ok(out)
+}
+
+/// The ComfyUI graph that 4x upscales one uploaded image with the repo's upscale model.
+fn upscale_graph(image: &str, prefix: &str) -> serde_json::Value {
+    json!({
+        "1": { "class_type": "LoadImage", "inputs": { "image": image } },
+        "2": { "class_type": "UpscaleModelLoader", "inputs": { "model_name": crate::paths::UPSCALER } },
+        "3": { "class_type": "ImageUpscaleWithModel", "inputs": { "upscale_model": ["2", 0], "image": ["1", 0] } },
+        "4": { "class_type": "SaveImage", "inputs": { "images": ["3", 0], "filename_prefix": prefix } },
+    })
+}
+
+/// The first image ComfyUI returned, decoded (through a file in `dir`, removed again).
+fn first_image(bytes: Vec<Vec<u8>>, dir: &Path, what: &str) -> Result<Img> {
+    let b = bytes
+        .into_iter()
+        .next()
+        .ok_or_else(|| tool_err("comfyui", format!("{what}: no image")))?;
+    let tmp = dir.join(format!("{what}_incoming.png"));
+    img::write_file(&tmp, &b)?;
+    let im = img::load(&tmp)?;
+    let _ = std::fs::remove_file(&tmp);
+    Ok(im)
+}
+
+/// `src` with a margin of `pad` px on every side, filled from its own opposite edges.
+fn wrap_pad(src: &Img, pad: usize) -> Img {
+    let (w, h) = (src.w + 2 * pad, src.h + 2 * pad);
+    Img::from_fn(w, h, src.c, |x, y| {
+        let (sx, sy) = (x as isize - pad as isize, y as isize - pad as isize);
+        let mut px = [0.0, 0.0, 0.0, 1.0];
+        for (ch, v) in px.iter_mut().enumerate().take(src.c) {
+            *v = src.get_wrap(sx, sy, ch);
+        }
+        px
+    })
+}
+
+/// [`periodic_component`] on each colour channel of an RGB image.
+fn periodic_rgb(src: &Img) -> Result<Img> {
+    let (w, h) = (src.w, src.h);
+    let mut chans = Vec::with_capacity(3);
+    for ch in 0..3 {
+        let plane = channel(src, ch);
+        chans.push(periodic_component(&plane, w, h).ok_or_else(|| size_err(w, h))?);
+    }
+    Ok(Img::from_fn(w, h, 3, |x, y| {
+        let at = |c: usize| chans.get(c).and_then(|p| p.get(y * w + x)).copied().unwrap_or(0.0);
+        [at(0).clamp(0.0, 1.0), at(1).clamp(0.0, 1.0), at(2).clamp(0.0, 1.0), 1.0]
+    }))
+}
+
+/// The grey master from the colour upscale: its linear luminance (SDXL's tint drops out) scaled to
+/// p99.5 = 1, the upscaler's crisp edges softened by a periodic blur ([`SOFTEN_RADIUS`],
+/// [`SOFTEN_MIX`]), [`periodic_component`] again, so the master wraps whatever the upscaler's own
+/// tiling left at the edges, then the [`night`] grade. sRGB-encoded.
+fn finish(colour: &Img) -> Result<Img> {
+    let (w, h) = (colour.w, colour.h);
+    let mut lum = Vec::with_capacity(w * h);
+    for y in 0..h {
+        for x in 0..w {
+            lum.push(img::luma(colour.get(x, y, 0), colour.get(x, y, 1), colour.get(x, y, 2)));
+        }
+    }
+    let white = quantile(&lum, 0.995).max(1e-6);
+    let mut blur = lum.clone();
+    for _ in 0..3 {
+        blur = img::box_blur_wrap(&blur, w, h, SOFTEN_RADIUS);
+    }
+    for (v, b) in lum.iter_mut().zip(&blur) {
+        *v = (*v + (b - *v) * SOFTEN_MIX) / white;
+    }
+    drop(blur);
+    let p = periodic_component(&lum, w, h).ok_or_else(|| size_err(w, h))?;
+    Ok(Img::from_fn(w, h, 3, |x, y| {
+        let s = img::srgb_encode(night(p.get(y * w + x).copied().unwrap_or(0.0)));
+        [s, s, s, 1.0]
+    }))
+}
+
+/// The night grade of one linear luminance: the torn gaps go black, the veil stays a thin grey and
+/// the mound tops stay below white.
+fn night(l: f32) -> f32 {
+    NIGHT_PEAK * ((l - NIGHT_BLACK).max(0.0) / (1.0 - NIGHT_BLACK)).powf(NIGHT_GAMMA)
+}
+
+/// The `q` quantile (0..1) of `v`, 0 when it is empty.
+fn quantile(v: &[f32], q: f32) -> f32 {
+    let mut s = v.to_vec();
+    s.sort_by(f32::total_cmp);
+    quantile_of_sorted(&s, q)
+}
+
+/// The `q` quantile (0..1) of a rising slice, 0 when it is empty.
+fn quantile_of_sorted(s: &[f32], q: f32) -> f32 {
+    let i = (s.len() as f32 * q) as usize;
+    s.get(i.min(s.len().saturating_sub(1))).copied().unwrap_or(0.0)
+}
+
+/// The numbers Tools · Asset check asks for: linear percentiles, clipped pixels, the wrap step
+/// against the interior, and how far the edges are from a copy of the tile's centre lines (round
+/// 3's seam pass made them equal, a difference of 0).
+fn tile_report(im: &Img) -> String {
+    let mut lum = channel(im, 0);
+    for v in &mut lum {
+        *v = img::srgb_decode(*v);
+    }
+    lum.sort_by(f32::total_cmp);
+    let clipped = lum.iter().rev().take_while(|v| **v >= 1.0).count();
+    let mut copy = 0.0_f32;
+    for y in 0..im.h {
+        copy += (im.get(0, y, 0) - im.get(im.w / 2, y, 0)).abs();
+    }
+    for x in 0..im.w {
+        copy += (im.get(x, 0, 0) - im.get(x, im.h / 2, 0)).abs();
+    }
+    format!(
+        "linear p5 {:.3}, p50 {:.3}, p95 {:.3}, max {:.3}, {clipped} clipped, wrap step {:.3} of the interior's, \
+         edge against centre lines {:.3}",
+        quantile_of_sorted(&lum, 0.05),
+        quantile_of_sorted(&lum, 0.5),
+        quantile_of_sorted(&lum, 0.95),
+        quantile_of_sorted(&lum, 1.0),
+        img::tile_seam_score(im),
+        copy / ((im.w + im.h) as f32).max(1.0)
+    )
+}
+
+fn size_err(w: usize, h: usize) -> crate::error::ForgeError {
+    tool_err(
+        "f35_helmet_hmd",
+        format!("periodic fix needs power-of-two sides, got {w}x{h}"),
+    )
+}
+
+/// One channel of an image as a row-major plane.
+fn channel(src: &Img, ch: usize) -> Vec<f32> {
+    let mut out = Vec::with_capacity(src.w * src.h);
+    for y in 0..src.h {
+        for x in 0..src.w {
+            out.push(src.get(x, y, ch));
+        }
+    }
+    out
+}
+
+/// The periodic component of a `w` x `h` plane (Moisan 2011, "Periodic plus smooth image
+/// decomposition"): `u - s`, where `s` is the smooth field whose discrete Laplacian is zero
+/// inside and which carries the jumps between opposite edges, solved exactly in the Fourier
+/// domain. The result wraps with no jump and no copied or blended content; the change is a
+/// smooth ramp, largest at the edges. `None` unless both sides are powers of two (at least 2).
+fn periodic_component(u: &[f32], w: usize, h: usize) -> Option<Vec<f32>> {
+    if w < 2 || h < 2 || !w.is_power_of_two() || !h.is_power_of_two() || u.len() != w * h {
+        return None;
+    }
+    let at = |x: usize, y: usize| u[y * w + x];
+    let mut re = vec![0.0_f32; w * h];
+    let mut im = vec![0.0_f32; w * h];
+    for x in 0..w {
+        let d = at(x, h - 1) - at(x, 0);
+        re[x] += d;
+        re[(h - 1) * w + x] -= d;
+    }
+    for y in 0..h {
+        let d = at(w - 1, y) - at(0, y);
+        re[y * w] += d;
+        re[y * w + w - 1] -= d;
+    }
+    fft2(&mut re, &mut im, w, h, false);
+    let tau = std::f64::consts::TAU;
+    for r in 0..h {
+        let cr = 2.0 * (tau * r as f64 / h as f64).cos();
+        for q in 0..w {
+            let i = r * w + q;
+            if q == 0 && r == 0 {
+                re[i] = 0.0;
+                im[i] = 0.0;
+                continue;
+            }
+            let den = (2.0 * (tau * q as f64 / w as f64).cos() + cr - 4.0) as f32;
+            re[i] /= den;
+            im[i] /= den;
+        }
+    }
+    fft2(&mut re, &mut im, w, h, true);
+    Some(u.iter().zip(&re).map(|(a, s)| a - s).collect())
+}
+
+/// An in-place 2D FFT of a row-major `w` x `h` complex plane (both sides powers of two); the
+/// inverse is scaled by 1 / (w h).
+fn fft2(re: &mut [f32], im: &mut [f32], w: usize, h: usize, inverse: bool) {
+    let tw_w = twiddles(w, inverse);
+    for (row_re, row_im) in re.chunks_exact_mut(w).zip(im.chunks_exact_mut(w)) {
+        fft(row_re, row_im, &tw_w);
+    }
+    let tw_h = twiddles(h, inverse);
+    let (mut col_re, mut col_im) = (vec![0.0_f32; h], vec![0.0_f32; h]);
+    for x in 0..w {
+        for y in 0..h {
+            col_re[y] = re[y * w + x];
+            col_im[y] = im[y * w + x];
+        }
+        fft(&mut col_re, &mut col_im, &tw_h);
+        for y in 0..h {
+            re[y * w + x] = col_re[y];
+            im[y * w + x] = col_im[y];
+        }
+    }
+    if inverse {
+        let k = 1.0 / (w * h) as f32;
+        for v in re.iter_mut().chain(im.iter_mut()) {
+            *v *= k;
+        }
+    }
+}
+
+/// The `n / 2` twiddle factors e^(∓2πik/n) of a radix-2 FFT of size `n`.
+fn twiddles(n: usize, inverse: bool) -> Vec<(f64, f64)> {
+    let sign = if inverse { 1.0 } else { -1.0 };
+    (0..n / 2)
+        .map(|k| {
+            let (s, c) = (sign * std::f64::consts::TAU * k as f64 / n as f64).sin_cos();
+            (c, s)
+        })
+        .collect()
+}
+
+/// An in-place iterative radix-2 FFT of one complex line (length a power of two), unscaled.
+fn fft(re: &mut [f32], im: &mut [f32], tw: &[(f64, f64)]) {
+    let n = re.len();
+    let mut j = 0usize;
+    for i in 1..n {
+        let mut bit = n >> 1;
+        while j & bit != 0 {
+            j ^= bit;
+            bit >>= 1;
+        }
+        j |= bit;
+        if i < j {
+            re.swap(i, j);
+            im.swap(i, j);
+        }
+    }
+    let mut len = 2;
+    while len <= n {
+        let half = len / 2;
+        let step = n / len;
+        for start in (0..n).step_by(len) {
+            for k in 0..half {
+                let (c, s) = tw.get(k * step).copied().unwrap_or((1.0, 0.0));
+                let (a, b) = (start + k, start + k + half);
+                let (xr, xi) = (f64::from(re[b]), f64::from(im[b]));
+                let tr = (xr * c - xi * s) as f32;
+                let ti = (xr * s + xi * c) as f32;
+                re[b] = re[a] - tr;
+                im[b] = im[a] - ti;
+                re[a] += tr;
+                im[a] += ti;
+            }
+        }
+        len <<= 1;
+    }
 }
 
 /// The Blender stage: the perspective deck band from the passed tile, its 16-bit master and the
@@ -307,104 +729,127 @@ fn normalise(hdr: &Img) -> Img {
     })
 }
 
-/// A seamless top-down stratocumulus layout (sRGB grey, `size` px square): two periodic Worley
-/// layers ([`CELLS_MAJOR`] and [`CELLS_MINOR`] cells per tile) sampled through a periodic fBm
-/// domain warp, so the cells lose the grid's rows and columns and vary in size. Each cell is a
-/// soft dome falling to a broad dark gap at its border (F2 - F1), with its own brightness (the
-/// dimmest are thin cloud or open gaps), and periodic fBm puffs inside, so SDXL keeps a top-down
-/// deck of rounded cloud cells, not cracked ground (round 2's reading).
-fn cell_layout(size: usize, seed: u64) -> Img {
+/// A seamless top-down closed-cell stratocumulus deck (sRGB grey at a normal exposure, `size` px
+/// square), built from cloud depth so that its form is the real deck's:
+/// - broad soft mounds that merge instead of standing apart, with small ones on their backs
+///   ([`Mounds`]; the veil is their floor), pushed about by a large warp and torn by a fine one;
+/// - fBm sampled through its own warp, so it runs in wisps and not in blobs;
+/// - low-frequency patches where the deck thins, the tearing and the turbulence grow and fine dark
+///   threads run through it: [`OPEN_SHARE`] of the tile, all of it there, is torn open;
+/// - depth to reflectance as t / (t + c), so thick cloud saturates and thin cloud stays grey, and a
+///   gentle side light on the mounds only (on the fine texture it read as crumpled paper).
+///
+/// Measured against the MODIS photo of the deck off Chile (NASA, 2017-11-28; region 300, 2900,
+/// 1000 x 750 at 1:1): the contrast at 1 to 8 px is within a fifth of the photo's at the same mound
+/// size, and the skew is near 0 like the photo's, where round 3 had 3 to 5 times the contrast and a
+/// skew of +1 (bright balls on black).
+fn deck_layout(size: usize, seed: u64) -> Img {
     use crate::procedural::fbm;
-    let major = CellField::new(CELLS_MAJOR, seed);
-    let minor = CellField::new(CELLS_MINOR, seed.wrapping_add(17));
     let n = size.max(1) as f32;
+    let f = |u: f32, v: f32, base: i64, octaves: u32, gain: f32, s: u64| {
+        fbm(u, v, base, octaves, gain, seed.wrapping_add(s))
+    };
+    let broad = Mounds::new(MOUNDS_BROAD, seed, 7.0, 0.24, (0.55, 0.95), (0.55, 1.0));
+    let small = Mounds::new(MOUNDS_SMALL, seed.wrapping_add(17), 5.0, 0.10, (0.6, 0.95), (0.3, 1.0));
+    let mut depth = Vec::with_capacity(size * size);
+    let mut relief = Vec::with_capacity(size * size);
+    for y in 0..size {
+        for x in 0..size {
+            let (u, v) = ((x as f32 + 0.5) / n, (y as f32 + 0.5) / n);
+            let thin = img::smoothstep(-0.05, 0.30, f(u, v, 2, 3, 0.5, 61));
+            let tear = 0.010 * (1.0 + 1.5 * thin);
+            let wu = u + 0.05 * f(u, v, 3, 3, 0.5, 41) + tear * f(u, v, 14, 4, 0.6, 45);
+            let wv = v + 0.05 * f(u, v, 3, 3, 0.5, 43) + tear * f(u, v, 14, 4, 0.6, 47);
+            let r = 0.72 * broad.at(wu, wv) + 0.24 * (small.at(wu + 0.013, wv - 0.009) - 0.45);
+            let au = u + 0.05 * f(u, v, 6, 4, 0.55, 71);
+            let av = v + 0.05 * f(u, v, 6, 4, 0.55, 73);
+            let wisps = 0.30 * (1.0 + 2.2 * thin) * f(au, av, 7, 6, 0.62, 31);
+            let thread = (-(f(au, av, 11, 5, 0.6, 81) / 0.05).powi(2)).exp();
+            depth.push(r + wisps - thin * (0.28 + 0.14 * thread));
+            relief.push(r);
+        }
+    }
+    let sea_level = quantile(&depth, OPEN_SHARE);
+    let reflect: Vec<f32> = depth
+        .iter()
+        .map(|d| {
+            let t = (d - sea_level).max(0.0);
+            t / (t + 0.9)
+        })
+        .collect();
+    let white = quantile(&reflect, 0.995).max(1e-6);
+    // The side light reads the relief's slope over 6/768 of a tile, across the wrap.
+    let step = (size * 3 / 768).max(1);
+    let slope = 4.0 * (6.0 / 768.0) * n / (2 * step) as f32;
+    let at = |x: usize, y: usize| relief.get((y % size) * size + x % size).copied().unwrap_or(0.0);
+    let mut lit = Vec::with_capacity(size * size);
+    for y in 0..size {
+        for x in 0..size {
+            let i = y * size + x;
+            let gx = at(x + step, y) - at(x + size - step, y);
+            let gy = at(x, y + step) - at(x, y + size - step);
+            let shade = (1.0 - slope * (0.6 * gx + 0.8 * gy)).clamp(0.5, 1.5);
+            let d = depth.get(i).copied().unwrap_or(0.0) - sea_level;
+            let r = reflect.get(i).copied().unwrap_or(0.0) / white * shade;
+            lit.push(DARK_SEA + (r - DARK_SEA) * img::smoothstep(0.0, 0.06, d));
+        }
+    }
+    let top = quantile(&lit, 0.995).max(1e-6);
     Img::from_fn(size, size, 3, |x, y| {
-        let (u, v) = ((x as f32 + 0.5) / n, (y as f32 + 0.5) / n);
-        let wu = u + 0.07 * fbm(u, v, 3, 3, 0.5, seed.wrapping_add(41));
-        let wv = v + 0.07 * fbm(u, v, 3, 3, 0.5, seed.wrapping_add(43));
-        let (gap_a, tone_a) = major.at(wu, wv);
-        let (gap_b, tone_b) = minor.at(wu + 0.013, wv - 0.009);
-        let body_a = img::smoothstep(0.0, 0.55, gap_a) * img::smoothstep(0.35, 0.8, tone_a);
-        let body_b = img::smoothstep(0.0, 0.5, gap_b) * img::smoothstep(0.3, 0.9, tone_b);
-        let puffs = 0.5 + 0.5 * fbm(u, v, 24, 5, 0.6, seed.wrapping_add(31));
-        let lum = (0.62 * body_a + 0.38 * body_b) * (0.55 + 0.45 * puffs);
-        let s = encode_srgb(lum.clamp(0.0, 1.0));
+        let s = img::srgb_encode(lit.get(y * size + x).copied().unwrap_or(0.0) / top);
         [s, s, s, 1.0]
     })
 }
 
-/// A periodic Worley field: one jittered point per cell of an `n` x `n` grid over the unit tile.
-struct CellField {
+/// The sea's reflectance in a torn gap of [`deck_layout`] (the photo's darkest 1 % is 0.06).
+const DARK_SEA: f32 = 0.07;
+
+/// A periodic field of soft mounds that merge: one jittered mound per cell of an `n` x `n` grid
+/// over the unit tile, each a paraboloid with its own height and radius, joined by a log-sum-exp
+/// over a floor. Where two mounds meet there is a soft valley and never a crease or a gap.
+struct Mounds {
     n: i64,
-    seed: u64,
+    /// Sharpness of the join (higher: closer to the plain maximum).
+    k: f32,
+    floor: f32,
+    /// Per cell: the point's offset in the cell (x, y), the height, and 1 / radius².
+    cells: Vec<[f32; 4]>,
 }
 
-impl CellField {
-    fn new(n: i64, seed: u64) -> Self {
-        Self { n: n.max(1), seed }
-    }
-
-    /// The jittered point (in cell units) and the tone of cell (cx, cy), wrapped to the grid.
-    fn point(&self, cx: i64, cy: i64) -> (f32, f32, f32) {
-        let (wx, wy) = (cx.rem_euclid(self.n), cy.rem_euclid(self.n));
-        let key = self.seed ^ ((wx as u64) << 20) ^ (wy as u64).wrapping_mul(0x9E37_79B9);
-        let mut rng = crate::procedural::Rng::new(key);
-        let jx = 0.05 + 0.9 * rng.f32();
-        let jy = 0.05 + 0.9 * rng.f32();
-        let tone = 0.3 + 0.7 * rng.f32();
-        (cx as f32 + jx, cy as f32 + jy, tone)
-    }
-
-    /// At (u, v) in the unit tile: the gap F2 - F1 in cell units (0 on a lane) and the nearest
-    /// cell's tone.
-    fn at(&self, u: f32, v: f32) -> (f32, f32) {
-        let (px, py) = (u * self.n as f32, v * self.n as f32);
-        let (cx, cy) = (px.floor() as i64, py.floor() as i64);
-        let (mut f1, mut f2, mut tone) = (f32::MAX, f32::MAX, 0.0);
-        for dy in -1..=1 {
-            for dx in -1..=1 {
-                let (fx, fy, t) = self.point(cx + dx, cy + dy);
-                let d = ((fx - px).powi(2) + (fy - py).powi(2)).sqrt();
-                if d < f1 {
-                    f2 = f1;
-                    f1 = d;
-                    tone = t;
-                } else if d < f2 {
-                    f2 = d;
-                }
+impl Mounds {
+    fn new(n: i64, seed: u64, k: f32, floor: f32, radius: (f32, f32), height: (f32, f32)) -> Self {
+        let n = n.max(1);
+        let mut cells = Vec::with_capacity((n * n) as usize);
+        for wy in 0..n {
+            for wx in 0..n {
+                let key = seed ^ ((wx as u64) << 20) ^ (wy as u64).wrapping_mul(0x9E37_79B9);
+                let mut rng = crate::procedural::Rng::new(key);
+                let (jx, jy) = (0.05 + 0.9 * rng.f32(), 0.05 + 0.9 * rng.f32());
+                let a = height.0 + (height.1 - height.0) * rng.f32();
+                let r = radius.0 + (radius.1 - radius.0) * rng.f32();
+                cells.push([jx, jy, a, 1.0 / (r * r)]);
             }
         }
-        (f2 - f1, tone)
+        Self { n, k, floor, cells }
     }
-}
 
-/// Linear to sRGB encoding of one value.
-fn encode_srgb(v: f32) -> f32 {
-    if v <= 0.003_130_8 {
-        v * 12.92
-    } else {
-        1.055 * v.powf(1.0 / 2.4) - 0.055
-    }
-}
-
-/// The luminance of an sRGB image as grey (sRGB-encoded), so SDXL's colour speckle drops out.
-fn grey(im: &Img) -> Img {
-    Img::from_fn(im.w, im.h, 3, |x, y| {
-        let s = encode_srgb(img::luma(im.get(x, y, 0), im.get(x, y, 1), im.get(x, y, 2)));
-        [s, s, s, 1.0]
-    })
-}
-
-/// Mean sRGB-decoded luminance of an image.
-fn mean_luma(im: &Img) -> f32 {
-    let n = (im.w * im.h).max(1) as f32;
-    let mut s = 0.0;
-    for y in 0..im.h {
-        for x in 0..im.w {
-            s += img::luma(im.get(x, y, 0), im.get(x, y, 1), im.get(x, y, 2));
+    /// The height at (u, v) in the unit tile, periodic in both.
+    fn at(&self, u: f32, v: f32) -> f32 {
+        let (px, py) = (u * self.n as f32, v * self.n as f32);
+        let (cx, cy) = (px.floor() as i64, py.floor() as i64);
+        let mut sum = (self.k * self.floor).exp();
+        for iy in cy - 2..=cy + 2 {
+            for ix in cx - 2..=cx + 2 {
+                let cell = iy.rem_euclid(self.n) * self.n + ix.rem_euclid(self.n);
+                let Some([jx, jy, a, inv]) = self.cells.get(cell as usize) else {
+                    continue;
+                };
+                let (ex, ey) = (ix as f32 + jx - px, iy as f32 + jy - py);
+                sum += (self.k * (a - (ex * ex + ey * ey) * inv)).exp();
+            }
         }
+        sum.ln() / self.k
     }
-    s / n
 }
 
 /// A short content fingerprint (FNV-1a 64 over the parts).
@@ -553,18 +998,31 @@ mod tests {
 
     #[test]
     fn tiles_have_distinct_names_and_seeds() {
-        assert_ne!(DECK[0].recipe.name, DECK[1].recipe.name);
-        assert_ne!(DECK[0].recipe.seed, DECK[1].recipe.seed);
+        for (i, a) in DECK.iter().enumerate() {
+            for b in DECK.iter().skip(i + 1) {
+                assert_ne!(a.recipe.name, b.recipe.name);
+            }
+        }
         for t in &DECK {
             assert!(t.recipe.name.starts_with("f35_helmet_hmd_cloud_deck_"));
         }
     }
 
     #[test]
-    fn prompt_asks_for_top_down_greyscale_deck_and_rejects_scene_and_tint() {
-        assert!(DECK_PROMPT.contains("straight down"));
-        assert!(DECK_PROMPT.contains("greyscale"));
-        for word in ["horizon", "city lights", "map", "green", "tint", "symbols"] {
+    fn prompt_asks_for_the_real_deck_and_rejects_scene_tint_and_balls() {
+        for word in ["straight down", "greyscale", "touching", "veil", "torn gaps", "wispy"] {
+            assert!(DECK_PROMPT.contains(word), "{word}");
+        }
+        for word in [
+            "horizon",
+            "city lights",
+            "map",
+            "green",
+            "tint",
+            "symbols",
+            "cauliflower",
+            "spheres",
+        ] {
             assert!(DECK_NEGATIVE.contains(word), "{word}");
         }
     }
@@ -593,33 +1051,206 @@ mod tests {
     }
 
     #[test]
-    fn cell_layout_tiles_seamlessly_and_has_lanes_and_cells() {
-        for field in [CellField::new(CELLS_MAJOR, 7), CellField::new(CELLS_MINOR, 24)] {
-            for i in 0..64 {
-                let t = i as f32 / 64.0;
-                let (a, b) = (field.at(0.0, t), field.at(1.0, t));
-                assert!((a.0 - b.0).abs() < 1e-3 && (a.1 - b.1).abs() < 1e-6, "u seam at {t}");
-                let (a, b) = (field.at(t, 0.0), field.at(t, 1.0));
-                assert!((a.0 - b.0).abs() < 1e-3 && (a.1 - b.1).abs() < 1e-6, "v seam at {t}");
-            }
+    fn mounds_tile_and_never_fall_below_the_veil() {
+        let m = Mounds::new(MOUNDS_BROAD, 7, 7.0, 0.24, (0.55, 0.95), (0.55, 1.0));
+        for i in 0..64 {
+            let t = i as f32 / 64.0;
+            assert!((m.at(0.0, t) - m.at(1.0, t)).abs() < 1e-3, "u seam at {t}");
+            assert!((m.at(t, 0.0) - m.at(t, 1.0)).abs() < 1e-3, "v seam at {t}");
+            assert!(m.at(t, 0.37) >= 0.24);
         }
-        let im = cell_layout(256, 7);
-        let (mut lo, mut hi) = (1.0f32, 0.0f32);
-        for y in 0..256 {
-            for x in 0..256 {
-                lo = lo.min(im.get(x, y, 0));
-                hi = hi.max(im.get(x, y, 0));
-            }
+    }
+
+    /// The form Tools · Asset check asked for against the MODIS photo (A4, 2026-12-22): a closed
+    /// deck whose dark part is grey veil, with a few torn gaps, and not bright balls on black.
+    #[test]
+    fn deck_layout_is_a_closed_veiled_deck_that_tiles() {
+        for t in [&DECK[0], &DECK[2]] {
+            check_deck_form(t.layout_seed);
         }
-        assert!(lo < 0.1 && hi > 0.6, "range {lo}..{hi}");
+    }
+
+    fn check_deck_form(seed: u64) {
+        let im = deck_layout(192, seed);
+        let lum: Vec<f32> = channel(&im, 0).into_iter().map(img::srgb_decode).collect();
+        let (p25, p50) = (quantile(&lum, 0.25), quantile(&lum, 0.5));
+        assert!(p50 > 0.45 && p25 > 0.33, "p25 {p25} p50 {p50}");
+        let open = lum.iter().filter(|v| **v < 0.12).count() as f32 / lum.len() as f32;
+        assert!((0.01..0.06).contains(&open), "open share {open}");
+        let mean = lum.iter().sum::<f32>() / lum.len() as f32;
+        let var = lum.iter().map(|v| (v - mean).powi(2)).sum::<f32>() / lum.len() as f32;
+        let skew = lum.iter().map(|v| (v - mean).powi(3)).sum::<f32>() / lum.len() as f32 / var.powf(1.5);
+        assert!(skew < 0.3, "skew {skew}");
+        let seam = img::tile_seam_score(&im);
+        assert!(seam < 1.6, "seam {seam}");
     }
 
     #[test]
-    fn grey_removes_colour() {
-        let im = Img::from_fn(4, 1, 3, |x, _| [x as f32 / 3.0, 0.2, 0.9, 1.0]);
-        let g = grey(&im);
-        for x in 0..4 {
-            assert!((g.get(x, 0, 0) - g.get(x, 0, 2)).abs() < 1e-6);
+    fn finish_drops_colour_and_grades_to_night() {
+        let im = Img::from_fn(64, 64, 3, |x, y| {
+            let v = 0.5 + 0.45 * ((x as f32 * 0.2).sin() * (y as f32 * 0.15).cos());
+            [v, v * 0.8, v * 0.6, 1.0]
+        });
+        let g = finish(&im).unwrap_or_else(|_| Img::new(0, 0, 3));
+        assert_eq!((g.w, g.h), (64, 64));
+        for y in 0..64 {
+            for x in 0..64 {
+                assert!((g.get(x, y, 0) - g.get(x, y, 2)).abs() < 1e-6);
+            }
         }
+        assert!(night(NIGHT_BLACK) == 0.0 && night(0.0) == 0.0);
+        assert!((night(1.0) - NIGHT_PEAK).abs() < 1e-6);
+        // Round 3's approved tone: the photo-like p5 and p95 of the layout land on 0.011 and 0.565.
+        assert!((night(0.162) - 0.011).abs() < 0.003);
+        assert!((night(0.857) - 0.565).abs() < 0.02);
+    }
+
+    #[test]
+    fn tile_report_sees_a_copied_centre() {
+        let copied = Img::from_fn(32, 32, 3, |x, y| {
+            let v = ((x % 16) * 3 + (y % 16)) as f32 / 64.0;
+            [v, v, v, 1.0]
+        });
+        assert!(tile_report(&copied).ends_with("edge against centre lines 0.000"));
+        assert!(!tile_report(&deck_layout(64, 3)).ends_with("0.000"));
+    }
+
+    #[test]
+    fn fft_round_trips_and_finds_a_tone() {
+        let (w, h) = (16, 8);
+        let src: Vec<f32> = (0..w * h).map(|i| ((i * 7919) % 101) as f32 / 101.0).collect();
+        let (mut re, mut im) = (src.clone(), vec![0.0; w * h]);
+        fft2(&mut re, &mut im, w, h, false);
+        fft2(&mut re, &mut im, w, h, true);
+        for (a, b) in src.iter().zip(&re) {
+            assert!((a - b).abs() < 1e-5);
+        }
+        // cos(2π 3x / 16) puts its energy in bins 3 and 13 of every row.
+        let mut re: Vec<f32> = (0..w * h)
+            .map(|i| (std::f32::consts::TAU * 3.0 * (i % w) as f32 / w as f32).cos())
+            .collect();
+        let mut im = vec![0.0; w * h];
+        fft2(&mut re, &mut im, w, h, false);
+        let mag = |q: usize| (re[q].powi(2) + im[q].powi(2)).sqrt();
+        assert!((mag(3) - (w * h / 2) as f32).abs() < 1e-2);
+        assert!((mag(13) - (w * h / 2) as f32).abs() < 1e-2);
+        assert!(mag(4) < 1e-2);
+    }
+
+    #[test]
+    fn periodic_component_closes_the_wrap_and_keeps_the_inside() {
+        let (w, h) = (64, 32);
+        // A strong ramp (a jump of 0.8 across the wrap) with fine detail on top.
+        let u: Vec<f32> = (0..w * h)
+            .map(|i| {
+                let (x, y) = ((i % w) as f32, (i / w) as f32);
+                0.1 + 0.8 * x / w as f32 + 0.05 * (x * 1.7 + y * 0.9).sin()
+            })
+            .collect();
+        let p = periodic_component(&u, w, h).unwrap_or_default();
+        assert_eq!(p.len(), w * h);
+        let at = |v: &[f32], x: usize, y: usize| v[y * w + x];
+        let seam = |v: &[f32]| {
+            (0..h)
+                .map(|y| (at(v, 0, y) - at(v, w - 1, y)).abs())
+                .fold(0.0, f32::max)
+        };
+        let inner = |v: &[f32]| {
+            (0..h)
+                .map(|y| (at(v, w / 2, y) - at(v, w / 2 - 1, y)).abs())
+                .fold(0.0, f32::max)
+        };
+        assert!(seam(&u) > 0.7);
+        assert!(seam(&p) <= inner(&u) * 2.0, "seam {} inner {}", seam(&p), inner(&u));
+        // The correction is harmonic inside: the Laplacian of p matches u's away from the edges.
+        let lap = |v: &[f32], x: usize, y: usize| {
+            at(v, x - 1, y) + at(v, x + 1, y) + at(v, x, y - 1) + at(v, x, y + 1) - 4.0 * at(v, x, y)
+        };
+        for y in 2..h - 2 {
+            for x in 2..w - 2 {
+                assert!((lap(&u, x, y) - lap(&p, x, y)).abs() < 1e-3, "({x}, {y})");
+            }
+        }
+        assert!(periodic_component(&u[..w * h - 1], w, h).is_none());
+        assert!(periodic_component(&vec![0.0; 48 * 32], 48, 32).is_none());
+    }
+
+    #[test]
+    fn wrap_pad_fills_from_the_opposite_edges() {
+        let src = Img::from_fn(8, 4, 3, |x, y| {
+            let v = (y * 8 + x) as f32 / 32.0;
+            [v, v, v, 1.0]
+        });
+        let p = wrap_pad(&src, 2);
+        assert_eq!((p.w, p.h), (12, 8));
+        assert_eq!(p.get(0, 0, 0), src.get(6, 2, 0));
+        assert_eq!(p.get(11, 7, 0), src.get(1, 1, 0));
+        assert_eq!(p.get(2, 2, 0), src.get(0, 0, 0));
+    }
+
+    #[test]
+    fn upscale_graph_links_resolve() {
+        let g = upscale_graph("in.png", "out");
+        let nodes = g.as_object().map_or(0, serde_json::Map::len);
+        assert_eq!(nodes, 4);
+        assert_eq!(g["3"]["inputs"]["image"][0], "1");
+        assert_eq!(g["4"]["inputs"]["images"][0], "3");
+        assert_eq!(g["2"]["inputs"]["model_name"], crate::paths::UPSCALER);
+    }
+
+    /// CPU dry run of the computed layout, at a normal exposure and graded to night, for the vet
+    /// against the photo before the GPU run: `F35_OUT=<dir> cargo test -p asset-forge --release
+    /// f35_dry_run_layout -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "writes review images to F35_OUT"]
+    fn f35_dry_run_layout() {
+        let Ok(out) = std::env::var("F35_OUT") else {
+            return;
+        };
+        let out = Path::new(&out);
+        std::fs::create_dir_all(out).expect("out dir");
+        let mut seeds: Vec<u64> = DECK.iter().map(|t| t.layout_seed).collect();
+        seeds.dedup();
+        for seed in seeds {
+            let layout = deck_layout(LAYOUT_SIZE, seed);
+            println!("day {seed}: {}", tile_report(&layout));
+            img::save_png(&layout, &out.join(format!("layout_{seed}_day.png")), false, true).expect("save");
+            let g = finish(&layout).expect("finish");
+            println!("night {seed}: {}", tile_report(&g));
+            img::save_png(&g, &out.join(format!("layout_{seed}_night.png")), false, true).expect("save");
+        }
+    }
+
+    /// CPU dry run of the periodic fix and the finish on a 1024 px SDXL output, for the 1:1
+    /// and 2 x 2 vet before the GPU run: `F35_SDXL=<png> F35_OUT=<dir> cargo test -p asset-forge
+    /// --release f35_dry_run_periodic -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "reads a local SDXL output named by F35_SDXL"]
+    fn f35_dry_run_periodic_fix() {
+        let (Ok(src), Ok(out)) = (std::env::var("F35_SDXL"), std::env::var("F35_OUT")) else {
+            return;
+        };
+        let out = Path::new(&out);
+        std::fs::create_dir_all(out).expect("out dir");
+        let base = img::load(Path::new(&src)).expect("load").to_channels(3);
+        let periodic = periodic_rgb(&base).expect("periodic");
+        let g = finish(&periodic).expect("finish");
+        println!(
+            "seam: sdxl {:.4} periodic {:.4} finished {:.4}",
+            img::tile_seam_score(&base),
+            img::tile_seam_score(&periodic),
+            img::tile_seam_score(&g)
+        );
+        img::save_png(&g, &out.join("dry_finished.png"), false, true).expect("save");
+        let tile2 = Img::from_fn(g.w * 2, g.h * 2, 3, |x, y| {
+            let v = g.get(x % g.w, y % g.h, 0);
+            [v, v, v, 1.0]
+        });
+        img::save_png(&tile2, &out.join("dry_finished_2x2.png"), false, true).expect("save");
+        let raw2 = Img::from_fn(base.w * 2, base.h * 2, 3, |x, y| {
+            let v = base.get(x % base.w, y % base.h, 0);
+            [v, v, v, 1.0]
+        });
+        img::save_png(&raw2, &out.join("dry_sdxl_2x2.png"), false, true).expect("save");
     }
 }

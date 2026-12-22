@@ -365,3 +365,19 @@ Passed on by the Project Lead, asked in its chat at about 13:30 UTC:
 | Gear | cap 170 px | 3.1° | rank 1 | yes |
 
 Type stays as drawn: at 1 m every size passes, and the blur gate (960 x 540 at sigma 1.5) does not change with distance. Only the stroke weight goes finer, 4 to 3 px; board r4 re-runs the glance gate on the thinner boxes and rungs before R0.
+
+### 11.11 The cloud deck measured against a real one (2026-12-22, round 4)
+
+Tools · Asset check sent tile `_f` back twice: A11 on 2026-12-21 (the shared half-offset seam pass drew a lattice at 2 x 2 and copied the centre lines into the edges) and A4 on 2026-12-22 (separate heads made of hard balls, where a real deck is broad soft mounds that touch, with thin grey veil between them, narrow torn gaps and wispy edges).
+
+**Reference:** "Clouds off the coast of Chile (MODIS 2017-11-28)", NASA, public domain, on Wikimedia Commons; region 300, 2900, 1000 x 750 px at 1:1, viewed and measured in the browser, not saved. Linear luminance, the image's 99.5th percentile = 1:
+
+| | p5 | p25 | p50 | p75 | p95 | contrast (sd / mean) at 1, 4, 16, 64 px | skew |
+|---|---|---|---|---|---|---|---|
+| Real deck | .240 | .529 | .673 | .794 | .917 | .011, .032, .070, .056 | near 0 |
+| Tile `_f`, at the same mound size | | | | | | .023, .097, .246, .288 | about +1 (bright balls on black) |
+| Round 4 layout, seed 280441 | .168 | .424 | .559 | .694 | .862 | .013, .030, .089, .094 | near 0 |
+
+So a real deck is mostly mid grey, its dark share is veil and not sea, and its fine contrast is a third of round 3's. `deck_layout` in the recipe builds that form; its doc comment says how. The night tone stays where Asset check approved it on `_f` (linear p5 .011, p95 .565): a final grade gives .011 and .560 on the layout.
+
+**Tiling:** no half-offset pass. SDXL restyles a periodic layout; the small step it leaves at the wrap is removed with a periodic-plus-smooth decomposition (Moisan 2011, by FFT), which copies nothing; the 4x upscale runs over the tile padded with its own wrapped edges. On `_f`'s SDXL output this took the wrap step from 13.5 times the interior's to 0.1 times.

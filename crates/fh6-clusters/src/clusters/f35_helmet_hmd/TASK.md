@@ -17,6 +17,12 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 - Bespoke assets: ComfyUI night cloud-deck tile (rounds 1 and 2 rejected on the chat's own 1:1 vet, round 3 queued) and the Blender perspective deck band; board r4 adds the band and the 3 px strokes before R0.
 - Draft pull request: #166.
 
+## State on 2026-12-22 (build chat)
+
+- Cloud deck round 4 (Asset check BACK on `_f`: A11 seam, then A4 form): new computed layout matched to NASA's MODIS photo, no seam pass (`RESEARCH.md` 11.11). Four SDXL candidates `_g` to `_j` in the recipe.
+- Next step: vet the candidates at 1:1, at 2 x 2 and beside the photo; file the best in `D:\FH6\orchestrators\asset-check\INBOX.md` with the 2 x 2 sheet; set `PASSED_TILE` after its PASS.
+- Then the Blender band: a ray-traced volume deck (the tile is the height of the cloud tops, a low moon) replaces the flat emissive plane; then board r4 (band, 3 px strokes, brand zone filled), R0 straight with Lead · Design with a mail row to orch-sci-fi, then code.
+
 ## Audit 2026-12-01
 
 No findings recorded for this dash.
