@@ -1862,6 +1862,44 @@ fn dashes_build_and_draw_without_assets() {
     assert!(failures.is_empty(), "no-asset failures:\n{}", failures.join("\n"));
 }
 
+// --- Compact layouts -------------------------------------------------------------------------
+
+/// A dash whose row in the binnacle table has a compact layout draws it: its frame is another one
+/// than the full layout's. Every other gate would pass a dash that ignores `Layout::compact`.
+#[test]
+fn a_dash_with_a_compact_layout_draws_it() {
+    let failures = for_each_dash(true, 2, |nk, entry| {
+        let theme = entry.theme.name();
+        let drive = Drive::new(nk, entry);
+        let layouts = layouts(entry, &drive.config, &nk.tokens, View::Cockpit);
+        let [own, compact] = layouts.as_slice() else {
+            return Vec::new();
+        };
+        let mut cluster = nk.make(entry, true);
+        let ctx = drive.ctx(View::Cockpit);
+        Driver::new().settle(cluster.as_mut(), &STATES[1], &ctx, COLD_FRAMES, SEQUENCE_DT);
+        let mut print = |layout: &Layout| {
+            nk.draw_complete(cluster.as_ref(), layout);
+            nk.kit.scene().fingerprint()
+        };
+        // The first pass fills the glyph atlas: prints compare only at one generation of it.
+        print(own);
+        print(compact);
+        let (full, small, again) = (print(own), print(compact), print(own));
+        let mut failures = Vec::new();
+        if full != again {
+            failures.push(format!("{theme}: the full layout's frame does not repeat"));
+        }
+        if full == small {
+            failures.push(format!(
+                "{theme}: draws its full layout in the place of its compact one"
+            ));
+        }
+        failures
+    });
+    assert!(failures.is_empty(), "compact layouts:\n{}", failures.join("\n"));
+}
+
 // --- Charm lane (CH2 of the charm spec, docs/specs/charm.md) --------------------------------
 
 /// Every dash's charm declaration passes the lane gate: a declared lane belongs to a fit-list
