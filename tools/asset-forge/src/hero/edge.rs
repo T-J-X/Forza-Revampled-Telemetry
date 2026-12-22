@@ -17,7 +17,7 @@
 //!
 //! The bands are swept along the outline, so a facet always runs with the edge. (Cut out of a
 //! grid instead, the edges came out beaded at 0.6 px a cell and saw-toothed at 1 px.)
-use super::geom::{cast, smin, Mesh, Outline, Profile};
+use super::geom::{cast, Mesh, Outline, Profile};
 use crate::error::{tool_err, Result};
 use crate::img::smoothstep;
 use std::f32::consts::{FRAC_PI_2, PI};
@@ -404,11 +404,11 @@ impl Plate {
     }
 
     /// Px from `(x, y)` to where the nearest edge begins, positive on the flat face.
-    fn inside(&self, x: f32, y: f32, blend: f32) -> f32 {
+    fn inside(&self, x: f32, y: f32) -> f32 {
         self.openings
             .iter()
             .map(|(o, e)| -o.inner(x, y) - e.width)
-            .fold(self.outline.inner(x, y) - self.border.width, |a, b| smin(a, b, blend))
+            .fold(self.outline.inner(x, y) - self.border.width, f32::min)
     }
 
     /// Height of the face at `(x, y)` (px over the plate's base).
@@ -418,8 +418,27 @@ impl Plate {
         if rise == 0.0 || run <= 0.0 {
             return self.thick;
         }
-        // Blended, so the crown has no crease half way between two openings.
-        self.thick + rise * smoothstep(0.0, run, self.inside(x, y, run * 0.5).max(0.0))
+        self.thick + rise * smoothstep(0.0, run, self.room(x, y))
+    }
+
+    /// Px of face round `(x, y)`, for the crown: as [`Self::inside`], but without its creases half way
+    /// between two edges and down the diagonal of a corner.
+    fn room(&self, x: f32, y: f32) -> f32 {
+        let near = self.inside(x, y);
+        // The smooth distance is never under 0.6 of the real one, so the crown is flat from here on.
+        if near <= 0.0 || near > 2.0 * self.crown[1] + self.border.width {
+            return near.max(0.0);
+        }
+        let holes = self.openings.iter().map(|(o, e)| (o, e.width));
+        let mut pull = 0.0;
+        for (o, width) in std::iter::once((&self.outline, self.border.width)).chain(holes) {
+            let d = o.feel(x, y) - width;
+            if d <= 0.0 {
+                return 0.0;
+            }
+            pull += d.powi(-3);
+        }
+        pull.cbrt().recip()
     }
 
     /// The mesh, with the slots [`LIP`] to [`FACE`].
@@ -454,7 +473,7 @@ impl Plate {
             [x0, y0, x1, y1],
             FACE_STEP,
             None,
-            |x, y| self.inside(x, y, 0.0) + UNDER[0],
+            |x, y| self.inside(x, y) + UNDER[0],
             |x, y, d| self.face(x, y) - if d < 2.0 * UNDER[0] { UNDER[1] } else { 0.0 },
             |_, _, _| FACE,
         ));
@@ -711,6 +730,38 @@ mod tests {
         assert!(top > 23.0 && top < 24.01, "the crown rises 4 px: {top}");
         // A 1440 x 560 px cockpit plate keeps its scene file at a few MB.
         assert!(m.faces.len() < 40_000, "{} faces", m.faces.len());
+    }
+
+    #[test]
+    fn a_crown_has_no_crease() {
+        // Corners tighter than the crown is wide, and an opening near the border: both used to leave a
+        // line where the nearest edge changes.
+        let p = Plate::new(Outline::rrect(0.0, 0.0, 268.0, 268.0, 22.0, 12), 12.0).opening(
+            Outline::rrect(60.0, -50.0, 60.0, 50.0, 10.0, 8),
+            EdgeSpec::opening(10.0),
+        );
+        for (from, to) in [
+            ([90.0_f32, 124.0], [124.0_f32, 90.0]),
+            ([-124.0, -80.0], [-80.0, -124.0]),
+            ([102.0, -50.0], [125.0, -50.0]),
+            ([-110.0, 20.0], [110.0, 20.0]),
+        ] {
+            let len = (to[0] - from[0]).hypot(to[1] - from[1]);
+            let n = (len / 0.5) as usize;
+            let z: Vec<f32> = (0..=n)
+                .map(|k| k as f32 / n as f32)
+                .map(|t| p.face(from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t))
+                .collect();
+            let bend = z
+                .windows(3)
+                .map(|w| (w[0] - 2.0 * w[1] + w[2]).abs() / 0.25)
+                .fold(0.0, f32::max);
+            assert!(bend < 0.05, "{from:?} to {to:?}: bends by {bend} a px");
+            assert!(z.iter().all(|z| (12.0..=16.0).contains(z)));
+        }
+        // Along a straight side it is still the crown that was asked for.
+        assert!((p.face(-134.0 + 7.0 + 15.0, 20.0) - 14.0).abs() < 0.15);
+        assert!((p.face(-40.0, 40.0) - 16.0).abs() < 0.01);
     }
 
     #[test]
