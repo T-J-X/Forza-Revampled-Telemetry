@@ -11,7 +11,10 @@
 //! `analog15` jewels on an arc, `modern11` converging diamonds, `beads11` droplets and `vfdStrip`
 //! (use the segmented [`fh6_kit::SegmentedBar`] for that one).
 use super::ShiftLights;
-use fh6_kit::{vec2, Cap, Color, Glow, Gradient, LayerOptions, Painter, Palette, Rect, Shape, Signals, Stroke, Vec2};
+use fh6_kit::{
+    vec2, Cap, Color, Glow, Gradient, LayerOptions, LimiterStyle, Painter, Palette, Rect, Shape, Signals, Strobe,
+    StrobeClock, Stroke, Vec2,
+};
 
 /// The lens shape of a pod.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -169,6 +172,106 @@ impl ShiftLights {
             *o = Vec2::polar(center, radius, start + sweep * t);
         }
         n
+    }
+}
+
+/// The red of a strip on the limiter, as a share of `warning`'s light: under the shift lamps
+/// before it (RL11) and far under the white core beside it.
+const LIMITER_RED: f32 = 0.5;
+
+/// The white-hot part of a [`LimiterLamps`] core (px) and the sigma (px) its light fades with. The
+/// light is gone about 3.2 sigma past the hot part: keep that inside 42 px (RL13).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LimiterCore {
+    /// Size of the part at full light.
+    pub hot: Vec2,
+    /// Sigma of the fade round it.
+    pub sigma: f32,
+}
+
+impl LimiterCore {
+    /// How wide and tall the light is until it no longer shows on a dark lens (12 of 255).
+    #[must_use]
+    pub fn reach(&self) -> Vec2 {
+        self.hot + Vec2::splat(6.4 * self.sigma)
+    }
+}
+
+/// The limiter look of a lamp strip (the board of 2026-12-22, `limiter-style/board/strip`; opt-in).
+///
+/// While the limiter look holds ([`Signals::limiter_held`], so a bounce off the limiter changes
+/// nothing) every lamp is the alarm red, steady. The one or two lamps nearest the gear are dark
+/// lenses with a white core in them, the only light that flashes: at 10 Hz on
+/// [`Signals::on_limiter`] in Strobe, a 2 Hz swell in Breath, steady in Steady. At the shift point
+/// those lamps are lit like the others.
+///
+/// [`ShiftLights::update_split`] keeps the build-up and the shift; hand it [`LimiterStyle::Steady`],
+/// since nothing of its own strobe is drawn then.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct LimiterLamps {
+    held: bool,
+    clock: StrobeClock,
+    light: f32,
+}
+
+impl LimiterLamps {
+    /// Advances with this frame's signals in the driver's limiter style.
+    pub fn update(&mut self, sig: &Signals, dt: f32, style: impl Into<LimiterStyle>) {
+        let style = style.into();
+        self.held = sig.on_limiter || sig.limiter_held;
+        let t = self.clock.update(sig.limiter_light_on(style), dt);
+        self.light = Strobe::LIMITER.limiter_light(&self.clock, t, style);
+    }
+
+    /// True while the limiter look holds: the strip is red and the core's lamps are dark lenses.
+    #[must_use]
+    pub fn held(&self) -> bool {
+        self.held
+    }
+
+    /// The core's light this frame: 0 dark, 1 full.
+    #[must_use]
+    pub fn light(&self) -> f32 {
+        self.light
+    }
+
+    /// The red every lamp but the core's holds, or `None` off the limiter.
+    #[must_use]
+    pub fn red(&self, palette: &Palette) -> Option<Color> {
+        self.held.then(|| palette.roles.warning.intensity(LIMITER_RED))
+    }
+
+    /// The core's white at this frame's light, or `None` while it is dark.
+    #[must_use]
+    pub fn white(&self, palette: &Palette) -> Option<Color> {
+        (self.light > 0.0).then(|| palette.roles.ink.intensity(self.light))
+    }
+
+    /// `red` as light inside a lens: brightest at the middle, no white in it.
+    #[must_use]
+    pub fn red_lens(red: Color, lens: Rect) -> Gradient {
+        Gradient::radial(lens.center(), lens.width() * 0.5)
+            .stop(0.0, red.intensity(1.25))
+            .stop(0.5, red.intensity(1.1))
+            .stop(1.0, red.intensity(0.75))
+    }
+
+    /// Draws the core inside `lens` (corner radius `radius`): white-hot, fading to nothing inside
+    /// the lens. Draw it outside every bloom layer, which would carry the flash past the lens.
+    pub fn draw_core(&self, p: &mut Painter<'_>, lens: Rect, radius: f32, core: &LimiterCore, palette: &Palette) {
+        let Some(white) = self.white(palette) else { return };
+        let hot = Rect::from_center_size(lens.center(), core.hot);
+        p.scoped(|p| {
+            p.clip(lens, radius);
+            p.glow(
+                &Shape::round_rect(hot, hot.width().min(hot.height()) * 0.5),
+                white,
+                Glow {
+                    fill_inside: true,
+                    ..Glow::new(core.sigma, 1.0)
+                },
+            );
+        });
     }
 }
 

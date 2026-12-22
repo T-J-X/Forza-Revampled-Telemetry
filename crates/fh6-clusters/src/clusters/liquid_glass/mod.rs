@@ -61,7 +61,7 @@
 //! Telemetry is native: rpm (current, idle, limiter), the tokens' shift point, gear, speed,
 //! acceleration, body slip (from velocity), power and boost. Nothing is synthesised.
 use crate::common::hero_gear::HeroGear;
-use crate::common::shift::LimiterCue;
+use crate::common::shift::{LimiterCore, LimiterCue, LimiterLamps};
 use crate::common::speed::TabularSpeed;
 use crate::common::{ShiftLights, VirtualLight};
 use core::f32::consts::{PI, TAU};
@@ -71,8 +71,8 @@ use fh6_kit::optics::{absorption_coefficient, normal_reflectance};
 use fh6_kit::{
     deg, vec2, Align, BlendMode, Bloom, Cap, Cluster, Color, Environment, FontId, FontRole, FrameInput, Gear, Glow,
     Gradient, Hysteresis, ImageId, ImagePaint, LayerOptions, Layout, LimiterStyle, Logo, OpticalGlass, Painter,
-    Palette, Piece, Rect, Refraction, Ripple, Shape, Signals, Smoothed, Spring, Strobe, Stroke, TextStyle, Tokens,
-    Tween, VAlign, Vec2, View,
+    Palette, Piece, Rect, Refraction, Ripple, Shape, Signals, Smoothed, Spring, Stroke, TextStyle, Tokens, Tween,
+    VAlign, Vec2, View,
 };
 
 /// The 16 cabochons (catalog brief).
@@ -170,11 +170,13 @@ const RPM_CAP: f32 = 34.0;
 /// Shortest arc worth drawing (px along the rod). A zero sweep with butt caps would leave a
 /// stray tab at the arc's start.
 const MIN_ARC_PX: f32 = 1.0;
-/// Added to the strobe's clock (s): a tenth of a millisecond, so a phase edge that falls on a
-/// frame (3 frames at 60 fps is exactly half a 10 Hz period) lands the same way every time.
-const STROBE_LEAD: f32 = 1e-4;
-/// Share of the shift colour's light the cabochons keep in the strobe's dark phase.
-const STROBE_FLOOR: f32 = 0.2;
+/// The two cabochons over the gear, whose white core is the only light that flashes on the limiter
+/// ([`LimiterLamps`]), and that core.
+const CORE_PILLS: [usize; 2] = [PILLS / 2 - 1, PILLS / 2];
+const LIMITER_CORE: LimiterCore = LimiterCore {
+    hot: vec2(18.0, 8.0),
+    sigma: 3.3,
+};
 /// Width of the ribbon's backlash (rpm): wider than the engine's bounce on the limiter (about
 /// 50 rpm from one frame to the next), so the ribbon and the bead hold still there, and a
 /// pull is drawn at most 30 rpm behind (at the review car's span, under 5 px on the cockpit
@@ -509,72 +511,45 @@ fn static_ink(ink: Color, transmission: f32) -> Color {
     }
 }
 
-/// The 16 cabochons' lights: `common::ShiftLights` (the stages, the fill order and the 10 Hz
-/// limiter strobe) split (car-aware revs): steady from the shift point, strobing on the strip's own
-/// clock, which starts on the limiter.
+/// The 16 cabochons' lights: `common::ShiftLights` split (car-aware revs), the stages, the fill
+/// order and a steady shift lamp from the shift point; on the limiter red and steady, with a white
+/// core flashing in the two cabochons over the gear ([`LimiterLamps`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Strip {
     lights: ShiftLights,
-    /// Seconds on the limiter, wrapped at 1 s (a whole number of periods of both the 10 Hz strobe
-    /// and the 2 Hz breath); `None` off it.
-    since: Option<f32>,
-    /// The driver's limiter style.
-    style: LimiterStyle,
+    limiter: LimiterLamps,
 }
 
 impl Strip {
     fn new() -> Self {
         Self {
             lights: ShiftLights::new(PILLS as u32),
-            since: None,
-            style: LimiterStyle::Strobe,
+            limiter: LimiterLamps::default(),
         }
     }
 
-    /// Advances one frame. The frame on which the limiter is reached reads 0 on the strip's
-    /// clock, so the strobe starts on its lit phase whatever the app's clock reads, and every
-    /// later frame adds its own `dt` (a long frame before the limiter shortens nothing).
+    /// Advances one frame. The core's clock starts on the frame the limiter is reached, so that
+    /// frame is lit whatever the app's clock reads, and every later frame adds its own `dt` (a
+    /// long frame before the limiter shortens nothing).
     fn update(&mut self, sig: &Signals, palette: &Palette, hyst: f32, dt: f32, style: impl Into<LimiterStyle>) {
         let dt = if dt.is_finite() { dt.max(0.0) } else { 0.0 };
-        self.style = style.into();
-        self.since = match (sig.limiter_light_on(self.style), self.since) {
-            (false, _) => None,
-            (true, None) => Some(0.0),
-            (true, Some(t)) => Some((t + dt).rem_euclid(1.0)),
-        };
         self.lights
-            .update_split(sig, sig.on_limiter, hyst, palette, self.clock(), dt, self.style);
-    }
-
-    /// The time the strobe and the breath read. `STROBE_LEAD` keeps a phase edge that falls on a
-    /// frame (3 frames at 60 fps is exactly half a 10 Hz period) from rounding either way.
-    fn clock(&self) -> f32 {
-        self.since.map_or(0.0, |t| t + STROBE_LEAD)
+            .update_split(sig, sig.on_limiter, hyst, palette, 0.0, dt, LimiterStyle::Steady);
+        self.limiter.update(sig, dt, style);
     }
 
     fn animating(&self) -> bool {
-        self.lights.animating()
+        self.lights.animating() || self.limiter.held()
     }
 
-    /// The light under cabochon `i` this frame: the shift colour, steady from the shift point. On
-    /// the limiter the strobe's dark phase keeps `STROBE_FLOOR` of the shift colour, so a still frame of the limiter never reads as
-    /// "off" and the strip is never as dark as at idle; in reduced-flash mode the breath scales
-    /// the light, not the coverage (see `static_ink`).
+    /// The steady light under cabochon `i` this frame: the build-up's stages, the shift lamp from
+    /// the shift point, red on the limiter; `None` under the two whose core flashes there.
     fn light(&self, i: usize, pal: &Palette) -> Option<Color> {
-        if !self.lights.over_shift() {
-            return self.lights.color_of(i, pal);
+        match self.limiter.red(pal) {
+            Some(_) if CORE_PILLS.contains(&i) => None,
+            Some(red) => Some(red),
+            None => self.lights.color_of(i, pal),
         }
-        let level = if !self.lights.strobing() {
-            1.0
-        } else {
-            match self.style {
-                LimiterStyle::Strobe if self.lights.color_of(i, pal).is_some() => 1.0,
-                LimiterStyle::Strobe => STROBE_FLOOR,
-                LimiterStyle::Breath => Strobe::breath(self.clock()).max(STROBE_FLOOR),
-                LimiterStyle::Steady => 1.0,
-            }
-        };
-        Some(pal.shift.intensity(level))
     }
 }
 
@@ -794,8 +769,9 @@ impl Cluster for LiquidGlass {
         let span = (rev_top(&sig) - sig.idle_rpm).max(1.0);
         let rate = if self.rev_rpm == was_rpm { 0.0 } else { sig.rpm_rate };
         self.rev.update_tracking(self.rev_target, rate / span, dt);
-        // The strip is steady from the shift point and strobes on its own clock from the frame the
-        // limiter is reached, so that frame and the next two are lit (RL5, RL9, RL13).
+        // The strip is steady from the shift point; on the limiter it is red and steady, and its
+        // core's clock starts on the frame the limiter is reached, so that frame and the next two
+        // are lit (RL5, RL9, RL13).
         self.strip
             .update(&sig, &self.palette, self.hyst, dt, input.limiter_style);
         // The limiter heat warms on the limiter itself, never on time past the shift (RL7).
@@ -807,8 +783,8 @@ impl Cluster for LiquidGlass {
             self.rev.reset(self.rev_target);
             self.fresh = false;
         }
-        self.gear
-            .update_on_limiter_styled(sig.gear, sig.on_limiter, input.limiter_style, dt);
+        // Steady on the limiter in every style: the flash is the strip's (RL20).
+        self.gear.update(sig.gear, 0.0, dt);
         if self.gear.since_change() == 0.0 && self.gear.was_upshift() && !self.calm {
             self.flex.restart();
         }
@@ -1098,18 +1074,27 @@ impl LiquidGlass {
         });
     }
 
-    /// Rank 1: the light under each cabochon (`common::ShiftLights` owns the stages, the fill
-    /// order and the 10 Hz limiter strobe). An unlit cabochon is clear glass over black.
+    /// Rank 1: the light under each cabochon ([`Strip::light`]). An unlit cabochon is clear glass
+    /// over black. The core that flashes on the limiter stays out of the bloom, which would carry
+    /// the flash past its lens.
     fn draw_shift(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        let centers = g.pill_centers();
+        let limiter = &self.strip.limiter;
+        let lenses = g
+            .pill_centers()
+            .map(|c| Rect::from_center_size(c, g.pill - Vec2::splat(6.0)));
         p.layer(LayerOptions::bloom(), |p| {
-            for (i, c) in centers.iter().enumerate() {
-                if let Some(color) = self.strip.light(i, pal) {
-                    let lit = Rect::from_center_size(*c, g.pill - Vec2::splat(6.0));
-                    p.fill(&Shape::round_rect(lit, lit.height() * 0.5), color);
+            for (i, lens) in lenses.into_iter().enumerate() {
+                let shape = Shape::round_rect(lens, lens.height() * 0.5);
+                match self.strip.light(i, pal) {
+                    Some(red) if limiter.held() => p.fill(&shape, LimiterLamps::red_lens(red, lens)),
+                    Some(color) => p.fill(&shape, color),
+                    None => {}
                 }
             }
         });
+        for i in CORE_PILLS {
+            limiter.draw_core(p, lenses[i], lenses[i].height() * 0.5, &LIMITER_CORE, pal);
+        }
     }
 
     /// Rank 1: the gear under the clear middle of its dome. Nothing else is under the dome: its
@@ -1756,10 +1741,11 @@ mod tests {
     }
 
     /// Runs the strip that `update` runs over `frames` (rpm of the review car, frame time) and
-    /// returns, for each frame, what the OLED shows of cabochon 0 (0 when it is dark). The review
+    /// returns, for each frame, what the OLED shows of cabochon 0 (0 when it is dark) and the light
+    /// of the core over the gear. The review
     /// car shifts at 8,439 and is on the limiter from 0.985 x 8,700 = 8,569.5 (a stateless
     /// stand-in for the shared latch, outside its bounce band).
-    fn strip_run(frames: impl IntoIterator<Item = (f32, f32)>, calm: bool) -> Vec<f32> {
+    fn strip_run(frames: impl IntoIterator<Item = (f32, f32)>, calm: bool) -> Vec<(f32, f32)> {
         let t = Tokens::default();
         let pal = Palette::family(&t, "liquidGlass");
         let mut strip = Strip::new();
@@ -1776,21 +1762,21 @@ mod tests {
                     ..Signals::default()
                 };
                 strip.update(&sig, &pal, t.rev_stages.hysteresis_rpm, dt, calm);
-                strip.light(0, &pal).map_or(0.0, shown_on_black)
+                (strip.light(0, &pal).map_or(0.0, shown_on_black), strip.limiter.light())
             })
             .collect()
     }
 
     #[test]
-    fn the_shift_is_steady_and_the_strobe_starts_on_at_the_limiter() {
+    fn the_shift_is_steady_and_the_core_starts_lit_on_the_limiter() {
         // The first build strobed on the app's clock, so the strip could go dark for 50 ms on
         // the very frame the shift point came (the review sequence did, at frame 27). Now the
-        // shift point is steady (car-aware revs, RL5), and the limiter's first frame and the rest
-        // of its first 50 ms are lit, at any refresh rate, even
-        // after a long frame, and the pattern holds through a long stay on the limiter.
+        // strip is steady at the shift point and red on the limiter (RL5), and the core over the
+        // gear is lit for the limiter's first 50 ms, at any refresh rate, even after a long
+        // frame, and the pattern holds through a long stay on the limiter.
         let t = Tokens::default();
-        let full = shown_on_black(Palette::family(&t, "liquidGlass").shift);
-        let lit = |v: f32| v > 0.9 * full;
+        let pal = Palette::family(&t, "liquidGlass");
+        let shift = shown_on_black(pal.shift_lamp());
         for hz in [60.0_f32, 120.0, 144.0, 300.0] {
             let dt = 1.0 / hz;
             // Five frames below the first stage, the last one a 50 ms hitch, half a second at the
@@ -1801,51 +1787,31 @@ mod tests {
                 .chain((0..steady).map(|_| (8500.0, dt)))
                 .chain((0..(hz * 25.0) as usize).map(|_| (8680.0, dt)));
             let shown = strip_run(frames, false);
-            // The shift point: every frame lit, no strobe (RL5).
+            // Below the shift point an unlit cabochon is dark, and at it every frame is lit.
             assert!(
-                shown[5..5 + steady].iter().all(|&v| lit(v)),
-                "{hz} Hz: steady at the shift"
+                shown[..5].iter().all(|v| *v == (0.0, 0.0)),
+                "{hz} Hz below the shift point"
+            );
+            assert!(
+                shown[5..5 + steady].iter().all(|v| *v == (shift, 0.0)),
+                "{hz} Hz: steady at the shift, the core dark"
             );
             let over = &shown[5 + steady..];
-            // 10 Hz: lit through the first 50 ms, at the floor through the next, lit again.
+            assert!(
+                over.iter().all(|v| v.0 == over[0].0 && v.0 < shift),
+                "{hz} Hz: steady red"
+            );
+            // 10 Hz: lit through the first 50 ms, dark through the next, lit again; and after
+            // 20 s the clock has wrapped 20 times and the phase is still whole.
             let at = |s: f32| (s * hz - 1e-3).ceil() as usize;
-            assert!(
-                over[..at(0.05)].iter().all(|&v| lit(v)),
-                "{hz} Hz: {:?}",
-                &over[..at(0.15)]
-            );
-            assert!(over[at(0.05)..at(0.1)].iter().all(|&v| !lit(v)), "{hz} Hz");
-            assert!(over[at(0.1)..at(0.15)].iter().all(|&v| lit(v)), "{hz} Hz");
-            // After 20 s the clock has wrapped 20 times and the phase is still whole.
+            let core = |a: usize, b: usize, light: f32| over[a..b].iter().all(|v| v.1 == light);
+            assert!(core(0, at(0.05), 1.0), "{hz} Hz: {:?}", &over[..at(0.15)]);
+            assert!(core(at(0.05), at(0.1), 0.0), "{hz} Hz");
+            assert!(core(at(0.1), at(0.15), 1.0), "{hz} Hz");
             let late = at(20.0);
-            assert!(over[late..late + at(0.05)].iter().all(|&v| lit(v)), "{hz} Hz at 20 s");
-            assert!(
-                over[late + at(0.05)..late + at(0.1)].iter().all(|&v| !lit(v)),
-                "{hz} Hz at 20 s"
-            );
-            // Below the shift point an unlit cabochon is dark.
-            assert!(shown[..5].iter().all(|&v| v == 0.0), "{hz} Hz below the shift point");
+            assert!(core(late, late + at(0.05), 1.0), "{hz} Hz at 20 s");
+            assert!(core(late + at(0.05), late + at(0.1), 0.0), "{hz} Hz at 20 s");
         }
-    }
-
-    #[test]
-    fn the_strobe_dark_phase_keeps_a_glow() {
-        // A still frame of the strobe's dark phase read as "off" to the cold reviewer. Past the
-        // shift point every cabochon keeps a fifth of the shift colour, and the reduced-flash
-        // breath scales the light (35% to 100%), not the coverage, so it never dips below that.
-        let t = Tokens::default();
-        let full = shown_on_black(Palette::family(&t, "liquidGlass").shift);
-        let dt = 1.0 / 60.0;
-        let shown = strip_run((0..12).map(|_| (8680.0, dt)), false);
-        assert!((shown[0] - full).abs() < 0.02 * full, "lit {}", shown[0]);
-        assert!(
-            (shown[4] - STROBE_FLOOR * full).abs() < 0.02 * full,
-            "dark {}",
-            shown[4]
-        );
-        let calm = strip_run((0..60).map(|_| (8680.0, dt)), true);
-        let (low, high) = calm.iter().fold((f32::MAX, 0.0_f32), |(l, h), &v| (l.min(v), h.max(v)));
-        assert!(low >= 0.34 * full && high <= full * 1.001, "breath {low} to {high}");
     }
 
     #[test]
@@ -1926,12 +1892,14 @@ mod tests {
 
     #[test]
     fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
-        let lights = |dash: &LiquidGlass, pal: &Palette| -> Vec<Option<Color>> {
-            (0..PILLS).map(|i| dash.strip.light(i, pal)).collect()
-        };
         let theme = fh6_core::ClusterTheme::LiquidGlass;
-        crate::no_gpu::assert_follows_the_limiter_style(theme, LiquidGlass::new, lights);
-        crate::no_gpu::assert_holds_through_a_bounce(theme, LiquidGlass::new, lights);
+        crate::no_gpu::assert_strip_on_the_limiter(
+            theme,
+            LiquidGlass::new,
+            |dash| dash.strip.limiter,
+            |dash, pal| dash.strip.lights.color_of(0, pal),
+        );
+        assert!(LIMITER_CORE.reach().x <= 42.0, "RL13: {:?}", LIMITER_CORE.reach());
         crate::no_gpu::assert_rev_light_stays_through_a_bounce(theme, LiquidGlass::new, |d| d.rev.value());
     }
 }

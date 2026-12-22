@@ -72,6 +72,7 @@ use crate::common::bezel::{level_alpha, on_screen};
 use crate::common::hero_gear::HeroGear;
 use crate::common::label::{logo_zone, LogoVariant};
 use crate::common::race::{AlarmColumn, AlarmLamp, AlarmSide};
+use crate::common::shift::{LimiterCore, LimiterLamps};
 use crate::common::speed::TabularSpeed;
 use crate::common::{ShiftLights, VirtualLight};
 use fh6_core::theme::ClusterTheme;
@@ -79,12 +80,19 @@ use fh6_kit::cluster::Setup;
 use fh6_kit::logo::LogoStyle;
 use fh6_kit::{
     deg, vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, Hysteresis, ImageId,
-    ImagePaint, Layout, Logo, LogoZone, Painter, Palette, PowerUnit, Rect, Shape, Signals, Smoothed, Stroke, TextStyle,
-    TickRing, Tokens, VAlign, Vec2, View, LIMITER_IN_PCT,
+    ImagePaint, Layout, LimiterStyle, Logo, LogoZone, Painter, Palette, PowerUnit, Rect, Shape, Signals, Smoothed,
+    Stroke, TextStyle, TickRing, Tokens, VAlign, Vec2, View, LIMITER_IN_PCT,
 };
 
 /// Shift lights: one on each shoulder and eight in the centre partition.
 const PODS: u32 = 10;
+/// The two pods over the gear, whose white core is the only light that flashes on the limiter
+/// ([`LimiterLamps`]), and that core.
+const CORE_PODS: [usize; 2] = [4, 5];
+const LIMITER_CORE: LimiterCore = LimiterCore {
+    hot: vec2(18.0, 10.0),
+    sigma: 3.4,
+};
 /// Scale of the layout in the hood view (the recipe renders the hood face at this scale).
 const HOOD_SCALE: f32 = 0.7;
 /// The wheel face's parallax at full lateral G (px). The data on the screen stays.
@@ -515,6 +523,8 @@ pub struct ValkyrieLmp1 {
     view: View,
     light: VirtualLight,
     shift: ShiftLights,
+    /// The strip on the limiter: red and steady, a white core flashing in the two centre pods.
+    limiter_lamps: LimiterLamps,
     gear: HeroGear,
     speed: TabularSpeed,
     power_w: Smoothed<f32>,
@@ -601,6 +611,7 @@ impl ValkyrieLmp1 {
             view: View::Cockpit,
             light: VirtualLight::new(t),
             shift: ShiftLights::new(PODS),
+            limiter_lamps: LimiterLamps::default(),
             hyst: t.rev_stages.hysteresis_rpm,
             gear: HeroGear::new(t),
             speed: TabularSpeed::new(),
@@ -718,14 +729,14 @@ impl Cluster for ValkyrieLmp1 {
             &self.palette,
             input.t,
             dt,
-            input.limiter_style,
+            LimiterStyle::Steady,
         );
+        self.limiter_lamps.update(&sig, dt, input.limiter_style);
         if snap {
             self.gear.snap(sig.gear);
         } else {
-            // A 2 Hz pulse after 0.5 s on the limiter itself (S4); none in the steady limiter style.
-            self.gear
-                .update_on_limiter_styled(sig.gear, sig.on_limiter, input.limiter_style, dt);
+            // Steady on the limiter in every style: the flash is the strip's (RL20).
+            self.gear.update(sig.gear, 0.0, dt);
         }
         self.speed.update(sig.speed);
 
@@ -805,6 +816,7 @@ impl Cluster for ValkyrieLmp1 {
 
     fn animating(&self) -> bool {
         self.shift.animating()
+            || self.limiter_lamps.held()
             || self.gear.animating()
             || self.lamps.animating()
             || self.trace.moving()
@@ -895,20 +907,32 @@ impl ValkyrieLmp1 {
         }
     }
 
-    /// The ten lit lenses: `primary` below the shift point, `shift` (strobing on the limiter) at
-    /// and above it, from `ShiftLights`' outside-in state.
+    /// The ten lit lenses: `primary` below the shift point and `shift` at and above it, from
+    /// `ShiftLights`' outside-in state; on the limiter red, with a white core flashing in the two
+    /// pods over the gear ([`LimiterLamps`]).
     fn draw_pods(&self, p: &mut Painter<'_>, pal: &Palette) {
         let roles = pal.roles;
         let over = self.shift.over_shift();
+        let red = self.limiter_lamps.red(pal);
         for (i, c) in g::pods().into_iter().enumerate() {
             let lens = Rect::from_center_size(c, g::POD);
             let shape = Shape::round_rect(lens, 7.0);
-            let Some(stage) = self.shift.color_of(i, pal) else {
+            let core = red.is_some() && CORE_PODS.contains(&i);
+            if let Some(red) = red.filter(|_| !core) {
+                p.glow(&shape, red, Glow::new(6.0, 0.25));
+                p.fill(&shape, LimiterLamps::red_lens(red, lens));
+                continue;
+            }
+            let stage = if core { None } else { self.shift.color_of(i, pal) };
+            let Some(stage) = stage else {
                 // An unlit lens is smoked: over the rendered cap (which the studio light lifts to a
                 // mid grey) a black filter takes it under the face's level, so only the cap's own
                 // rim highlight shows (panel finding: the caps read as grey keycaps).
                 if self.face {
                     p.fill(&shape, roles.oled_black.with_alpha(SMOKED_LENS));
+                }
+                if core {
+                    self.limiter_lamps.draw_core(p, lens, 7.0, &LIMITER_CORE, pal);
                 }
                 continue;
             };
@@ -1488,11 +1512,13 @@ mod tests {
 
     #[test]
     fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
-        let lights = |dash: &ValkyrieLmp1, pal: &Palette| -> Vec<Option<Color>> {
-            (0..PODS as usize).map(|i| dash.shift.color_of(i, pal)).collect()
-        };
         let theme = fh6_core::ClusterTheme::ValkyrieLmp1;
-        crate::no_gpu::assert_follows_the_limiter_style(theme, ValkyrieLmp1::new, lights);
-        crate::no_gpu::assert_holds_through_a_bounce(theme, ValkyrieLmp1::new, lights);
+        crate::no_gpu::assert_strip_on_the_limiter(
+            theme,
+            ValkyrieLmp1::new,
+            |dash| dash.limiter_lamps,
+            |dash, pal| dash.shift.color_of(0, pal),
+        );
+        assert!(LIMITER_CORE.reach().x <= 42.0, "RL13: {:?}", LIMITER_CORE.reach());
     }
 }

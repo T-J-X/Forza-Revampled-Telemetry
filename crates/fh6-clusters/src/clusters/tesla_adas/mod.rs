@@ -45,15 +45,15 @@ use crate::common::gball::{GBall, RINGS_G};
 use crate::common::glass_plate::legibility_halo;
 use crate::common::hero_gear::HeroGear;
 use crate::common::label::{logo_zone, LogoVariant};
-use crate::common::shift::{draw_pod, LimiterCue, PodStyle};
+use crate::common::shift::{draw_pod, LimiterCore, LimiterCue, LimiterLamps, PodStyle};
 use crate::common::speed::TabularSpeed;
 use crate::common::ShiftLights;
 use fh6_kit::cluster::Setup;
 use fh6_kit::math::{finite_or, smoothstep};
 use fh6_kit::StackStr;
 use fh6_kit::{
-    vec2, Align, Cap, Cluster, FontId, FontRole, FrameInput, Gear, Hysteresis, Layout, Logo, Painter, Palette,
-    PowerUnit, Rect, Shape, Spring, TextStyle, Tokens, VAlign, Vec2, View,
+    vec2, Align, Cap, Cluster, FontId, FontRole, FrameInput, Gear, Glow, Hysteresis, Layout, LimiterStyle, Logo,
+    Painter, Palette, PowerUnit, Rect, Shape, Spring, TextStyle, Tokens, VAlign, Vec2, View,
 };
 use scene::{Scene, SceneGeom, SceneInput};
 use std::f32::consts::TAU;
@@ -63,6 +63,13 @@ use std::fmt::Write as _;
 const G: f32 = 9.80665;
 /// Pills in the shift line.
 const SEGMENTS: u32 = 16;
+/// The last pills on the right, where the fill ends, whose white core is the only light that flashes
+/// on the limiter ([`LimiterLamps`]), and that core.
+const CORE_PILLS: u32 = 2;
+const LIMITER_CORE: LimiterCore = LimiterCore {
+    hot: vec2(20.0, 7.0),
+    sigma: 3.2,
+};
 /// How bright a pill is while it only shows the revs (below the first shift stage): an opaque
 /// grey of this share of the ink's light, so it reads the same over the scrim and on the hood
 /// and stays 3:1 against black.
@@ -391,6 +398,8 @@ pub struct TeslaAdas {
     logo: Logo,
     scene: Scene,
     shift: ShiftLights,
+    /// The line on the limiter: red and steady, a white core flashing in the last two pills.
+    limiter: LimiterLamps,
     /// The shift line's release under the shift point (tokens `revStages.hysteresisRpm`).
     hyst: f32,
     cue: LimiterCue,
@@ -444,6 +453,7 @@ impl TeslaAdas {
             logo: Logo::default(),
             scene: Scene::new(sprites),
             shift: ShiftLights::new(SEGMENTS),
+            limiter: LimiterLamps::default(),
             hyst: t.rev_stages.hysteresis_rpm,
             cue: LimiterCue::new(),
             gear: HeroGear::new(t),
@@ -492,8 +502,9 @@ impl Cluster for TeslaAdas {
             &self.palette,
             input.t,
             dt,
-            input.limiter_style,
+            LimiterStyle::Steady,
         );
+        self.limiter.update(&sig, dt, input.limiter_style);
         self.cue.update_on_limiter(&sig, 0.25, dt);
         self.rev = rev_progress(sig.rpm, sig.idle_rpm, self.palette.stages[0] * sig.shift_rpm);
         let steps = self
@@ -524,9 +535,8 @@ impl Cluster for TeslaAdas {
         self.peaks.record(self.ball.ball());
 
         if self.started {
-            // A 2 Hz pulse after 0.5 s on the limiter itself (S4); none in the steady limiter style.
-            self.gear
-                .update_on_limiter_styled(sig.gear, sig.on_limiter, input.limiter_style, dt);
+            // Steady on the limiter in every style: the flash is the shift line's (RL20).
+            self.gear.update(sig.gear, 0.0, dt);
             self.power.update(self.power_target, dt);
         } else {
             // The cluster is rebuilt on every view change: start on the reading, not from zero.
@@ -586,6 +596,7 @@ impl Cluster for TeslaAdas {
 
     fn animating(&self) -> bool {
         self.shift.animating()
+            || self.limiter.held()
             || self.cue.animating()
             || self.gear.animating()
             || self.ball.animating()
@@ -596,7 +607,8 @@ impl Cluster for TeslaAdas {
 
 impl TeslaAdas {
     /// The shift line. Unlit pills carry the rev fill; the shared `ShiftLights` decides the
-    /// stage colours and the strobe, and while it strobes the dark phase is dark.
+    /// stage colours. On the limiter it is red and steady, with a white core flashing in the last
+    /// two pills, where the fill ends ([`LimiterLamps`]).
     fn draw_shift(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let style = PodStyle {
             glow_sigma: 5.0,
@@ -605,8 +617,21 @@ impl TeslaAdas {
             unlit_rim: 0.05,
             ..PodStyle::default()
         };
+        let red = self.limiter.red(pal);
         for i in 0..SEGMENTS {
             let rect = g.pill_rect(i);
+            if let Some(red) = red {
+                let round = rect.height() * 0.5;
+                if i + CORE_PILLS >= SEGMENTS {
+                    draw_pod(p, rect, None, &style, pal);
+                    self.limiter.draw_core(p, rect, round, &LIMITER_CORE, pal);
+                } else {
+                    let shape = Shape::round_rect(rect, round);
+                    p.glow(&shape, red, Glow::new(style.glow_sigma, style.glow));
+                    p.fill(&shape, LimiterLamps::red_lens(red, rect));
+                }
+                continue;
+            }
             let color = self.shift.color_of(i as usize, pal);
             draw_pod(p, rect, color, &style, pal);
             if color.is_none() && !self.shift.over_shift() {
@@ -928,11 +953,13 @@ mod tests {
 
     #[test]
     fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
-        let lights = |dash: &TeslaAdas, pal: &Palette| -> Vec<Option<fh6_kit::Color>> {
-            (0..SEGMENTS as usize).map(|i| dash.shift.color_of(i, pal)).collect()
-        };
         let theme = fh6_core::ClusterTheme::TeslaAdas;
-        crate::no_gpu::assert_follows_the_limiter_style(theme, TeslaAdas::new, lights);
-        crate::no_gpu::assert_holds_through_a_bounce(theme, TeslaAdas::new, lights);
+        crate::no_gpu::assert_strip_on_the_limiter(
+            theme,
+            TeslaAdas::new,
+            |dash| dash.limiter,
+            |dash, pal| dash.shift.color_of(0, pal),
+        );
+        assert!(LIMITER_CORE.reach().x <= 42.0, "RL13: {:?}", LIMITER_CORE.reach());
     }
 }
