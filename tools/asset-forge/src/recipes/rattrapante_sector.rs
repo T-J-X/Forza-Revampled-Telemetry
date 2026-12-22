@@ -281,6 +281,8 @@ struct Grade {
     /// How bright the picture is, over the studio at [`STOPS`].
     gain: f32,
     shoulder: Shoulder,
+    /// How far its colour goes towards [`WARM`], for each 1.0 of luminance ([`ROSE_PALE`]).
+    pale: f32,
     tint: fn(&View, f32, f32) -> [f32; 4],
 }
 
@@ -295,8 +297,14 @@ const HARDWARE: Grade = Grade {
         even: 0.42,
         spot: 0.75,
     },
+    pale: 0.0,
     tint: |_, _, _| [1.0; 4],
 };
+/// Rose gold pales as it brightens: on the real markers (reference 06) its green is 0.45 of its red in
+/// the dark facets and 0.61 in the lit ones, its blue 0.22 and 0.36.
+const ROSE_PALE: f32 = 0.87;
+/// What it pales towards: a warm white of luminance 1.
+const WARM: [f32; 3] = [1.076, 1.004, 0.734];
 /// The batons' rose gold, over [`HARDWARE`]'s exposure: on the real dial (reference 06) the gold
 /// stands out of the metal round it.
 const GOLD: f32 = 1.7;
@@ -373,7 +381,11 @@ impl Grade {
         }
         self.shoulder.roll_off(&mut im);
         for px in im.data.chunks_exact_mut(4) {
-            px.iter_mut().take(3).for_each(|p| *p = img::srgb_encode(*p));
+            let luma = 0.2126 * px[0] + 0.7152 * px[1] + 0.0722 * px[2];
+            let pale = (self.pale * (luma - 0.02)).clamp(0.0, 0.6);
+            for (p, warm) in px.iter_mut().zip(WARM) {
+                *p = img::srgb_encode(*p + pale * (luma * warm - *p));
+            }
         }
         img::box_down(&im, MASTER)
     }
@@ -471,6 +483,7 @@ fn pictures(v: &View, map: Option<&PlyMap>) -> Vec<Picture> {
     let [b0, b1, bw] = v.baton;
     let gold = Grade {
         gain: GOLD * HARDWARE.gain,
+        pale: ROSE_PALE,
         ..HARDWARE
     };
     own(
@@ -497,7 +510,10 @@ fn pictures(v: &View, map: Option<&PlyMap>) -> Vec<Picture> {
         "the main hand at 12 o'clock: a rose-gold lance, bevels polished, its slot filled with lume",
         hand(16.0),
         &TURNING,
-        HANDS,
+        Grade {
+            pale: ROSE_PALE,
+            ..HANDS
+        },
         HAND_SHADOW,
         parts::main_hand(v),
     );
@@ -1223,6 +1239,31 @@ mod tests {
                 still(x, 10)
             );
         }
+    }
+
+    #[test]
+    fn rose_gold_pales_as_it_brightens_as_on_the_photo() {
+        let grade = Grade {
+            gain: 1.0,
+            pale: ROSE_PALE,
+            stops: STOPS,
+            ..HANDS
+        };
+        // The colour the studio gives it (0.52 and 0.27 of its red), at the brightness `level`.
+        let seen = |level: f32| {
+            let red = level / (0.2126 + 0.7152 * 0.52 + 0.0722 * 0.27);
+            let master = Img::from_fn(2, 2, 4, |_, _| {
+                let [r, g, b] = [1.0, 0.52, 0.27].map(|k| img::srgb_encode(k * red));
+                [r, g, b, 1.0]
+            });
+            let im = grade.develop(&COCKPIT, &master, |_, _| [0.0, 0.0]);
+            let [r, g, b] = [0, 1, 2].map(|c| img::srgb_decode(im.get(0, 0, c)));
+            assert!((0.2126 * r + 0.7152 * g + 0.0722 * b - level).abs() < 2e-3, "{level}");
+            [g / r, b / r]
+        };
+        let ([dark, _], [lit, blue]) = (seen(0.03), seen(0.37));
+        assert!((dark - 0.52).abs() < 0.01, "{dark}");
+        assert!((lit - 0.61).abs() < 0.01 && (blue - 0.36).abs() < 0.01, "{lit} {blue}");
     }
 
     #[test]
