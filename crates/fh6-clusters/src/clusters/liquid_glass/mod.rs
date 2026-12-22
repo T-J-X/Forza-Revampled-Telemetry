@@ -1345,13 +1345,28 @@ impl LiquidGlass {
         }
         let lens = [Piece::circle(g.lens, g.lens_r).dome(g.lens_r * 0.5, LENS_BASE)];
         p.layer(LayerOptions::glass(0.0), |p| {
-            p.fill(
-                &Shape::Blob {
-                    pieces: &pills,
-                    smooth: (2.0 * g.pill_half_span / (PILLS - 1) as f32 - g.pill.x) * FUSE_REACH * heat,
-                },
-                glass,
-            );
+            let fuse = (2.0 * g.pill_half_span / (PILLS - 1) as f32 - g.pill.x) * FUSE_REACH * heat;
+            if fuse > 0.01 {
+                p.fill(
+                    &Shape::Blob {
+                        pieces: &pills,
+                        smooth: fuse,
+                    },
+                    glass,
+                );
+            } else {
+                // Apart, each is a draw of its own: in one shape every pixel of the strip's box
+                // pays for all 16.
+                for pill in &pills {
+                    p.fill(
+                        &Shape::Blob {
+                            pieces: core::slice::from_ref(pill),
+                            smooth: 0.0,
+                        },
+                        glass,
+                    );
+                }
+            }
             p.fill(
                 &Shape::Blob {
                     pieces: &rod,

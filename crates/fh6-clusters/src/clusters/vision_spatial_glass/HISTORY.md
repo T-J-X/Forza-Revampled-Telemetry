@@ -66,6 +66,7 @@ Branch `claude/limiter-look-strip` (PR 231), part 2 of the limiter light (Lead Â
 - Shift: the pods take the paler shift lamp (`Palette::shift_lamp`). The plain colour was darker than the build-up before it (RL11).
 - Limiter: 14 pods turn the alarm red and hold. The pod over the gear goes dark, and in it a white core of at most 42 px flashes. It follows the driver's limiter light: strobe, breath or steady (`common::shift::LimiterLamps`).
 - The tunnel's lines, the light round the gear, the rev bars and the wings' edges turn the same red on the same frame and hold. Before, they faded to violet in a quarter of a second.
+- On the limiter the two rev bars are a third thicker and each is one piece: as thin as before they read 2.8:1 at a glance, and the seam at the shift point showed as a notch.
 - The gear no longer pulses on the limiter, in any style.
 - In the top gear no light says shift, because there is no gear to shift to; the limiter shows as in the other gears.
 Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\strip\VisionSpatialGlass\`, Penpot page "08 Â· Limiter look".

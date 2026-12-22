@@ -170,6 +170,8 @@ const NUMERAL_GAP: f32 = 12.0;
 /// ribbon runs too near the envelope's ends to bloom), and the radius of the white bead at its head.
 const TRACK_LEVEL: f32 = 0.07;
 const RIBBON_LEVEL: f32 = 0.9;
+/// How much thicker the rev bars are on the limiter.
+const RIBBON_LIMITER: f32 = 1.3;
 const RIBBON_HALO: (f32, f32) = (0.22, 14.0);
 const BEAD_R: f32 = 8.0;
 /// Width of the rpm backlash (as the Liquid Glass pilot): wider than the engine's bounce on the
@@ -1454,14 +1456,14 @@ impl VisionSpatialGlass {
         let near = pal.secondary;
         let fill = self.rev.fill();
         let shift_at = rev_fraction(&self.sig, self.sig.shift_rpm);
-        let h = g.ribbon_h;
         let shift = self.limiter_hue(pal.shift, pal);
-        // On the limiter the bars burn the whole alarm red: at the tunnel's share of it they read
-        // 2.5:1 at a glance, and a graphic needs 3:1.
-        let (lit, late, level) = if self.strip.limiter.held() {
-            (roles.warning, roles.warning, 1.0)
+        // On the limiter the bars burn the whole alarm red and grow by a third: red gives little
+        // light, and as thin as before they read 2.8:1 at a glance where a graphic needs 3:1.
+        let held = self.strip.limiter.held();
+        let (lit, late, level, h) = if held {
+            (roles.warning, roles.warning, 1.0, RIBBON_LIMITER * g.ribbon_h)
         } else {
-            (pal.primary.lerp(near, fill), pal.shift, RIBBON_LEVEL)
+            (pal.primary.lerp(near, fill), pal.shift, RIBBON_LEVEL, g.ribbon_h)
         };
         // Left wing span from a to b (a nearer the pane); the right wing mirrors it.
         let bar = |a: f32, b: f32, sign: f32, extra: f32| {
@@ -1479,7 +1481,8 @@ impl VisionSpatialGlass {
                 continue;
             }
             let head = g.ribbon_x(fill);
-            let split = g.ribbon_x(shift_at.min(fill));
+            // One colour on the limiter, so one bar: two would show a notch at the shift point.
+            let split = if held { head } else { g.ribbon_x(shift_at.min(fill)) };
             let mut segment = |a: f32, b: f32, color: Color| {
                 if (b - a).abs() < 0.5 {
                     return;
@@ -1492,7 +1495,7 @@ impl VisionSpatialGlass {
             segment(g.ribbon_in, split, lit);
             segment(split, head, late);
             let bead = vec2(head * -sign + dx, g.ribbon_y);
-            if heat > 0.01 && self.strip.limiter.held() {
+            if heat > 0.01 && held {
                 // The bead's warning halo on the limiter (family spec): a soft disc of the strip's
                 // red round the white bead.
                 let r = BEAD_R * BEAD_WARN.1;

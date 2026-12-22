@@ -67,6 +67,7 @@ Branch `claude/limiter-look-strip` (PR 231), part 2 of the limiter light (Lead Â
 - Shift: the cabochons take the paler shift lamp (`Palette::shift_lamp`). The plain colour was darker than the build-up before it (RL11).
 - Limiter: 14 cabochons turn the alarm red and hold. The two over the gear go dark, and in each a white core of at most 42 px flashes. It follows the driver's limiter light: strobe, breath or steady (`common::shift::LimiterLamps`).
 - As before, the 16 fuse into one bar of glass on the limiter, and the bead turns white with a red halo.
+- While the cabochons stand apart each is a draw of its own. As one shape every pixel of the strip paid for all 16, and the dash went over 0.5 ms on the card.
 - The gear no longer pulses on the limiter, in any style.
 - In the top gear no light says shift, because there is no gear to shift to; the limiter shows as in the other gears.
 Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\strip\LiquidGlass\`, Penpot page "08 Â· Limiter look".
