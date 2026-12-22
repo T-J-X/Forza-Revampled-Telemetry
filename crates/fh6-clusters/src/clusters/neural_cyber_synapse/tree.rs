@@ -34,6 +34,10 @@ const SOMA_TOP: f64 = SOMA_Y - SOMA_R;
 const NECK_Y: f64 = 1558.0;
 /// Spacing of the bouton strip (4K px).
 pub const BOUTON_PITCH: f32 = 84.667;
+/// The range of the wobble's phases: the board's own 6.283, not 2π. The exact value would shift
+/// every fibre away from the tree that passed.
+#[expect(clippy::approx_constant, reason = "the board's literal: 2π would grow another tree")]
+const WOBBLE_TURN: f64 = 6.283;
 
 /// The x of bouton `j` on the board (4K screen px).
 fn bouton_x(j: usize) -> f64 {
@@ -136,7 +140,7 @@ fn fibre(rng: &mut Rng, p0: P, v0: f64, p3: P, v3: f64) -> Fib {
     let c2 = [p3[0] - r2 * dx, p3[1] - rng.r(0.35, 0.6) * dy];
     let l = dx.hypot(dy);
     let amp = (0.012 * l).min(2.2) * rng.r(0.4, 1.0);
-    let (ph1, ph2) = (rng.r(0.0, 6.283), rng.r(0.0, 6.283));
+    let (ph1, ph2) = (rng.r(0.0, WOBBLE_TURN), rng.r(0.0, WOBBLE_TURN));
     let last = (PTS - 1) as f64;
     let mut raw = [[0.0; 2]; PTS];
     for (i, r) in raw.iter_mut().enumerate() {

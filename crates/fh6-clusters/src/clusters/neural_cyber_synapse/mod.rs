@@ -865,7 +865,7 @@ impl Cluster for NeuralCyberSynapse {
         let drag = (-VESICLE_DRAG * dt).exp();
         for v in &mut self.vesicles {
             if v.age < VESICLE_LIFE {
-                v.pos = v.pos + v.vel * dt;
+                v.pos += v.vel * dt;
                 v.vel = v.vel * drag;
                 v.age += dt;
             }
@@ -1016,9 +1016,9 @@ mod tests {
             t.update([0.4, 0.0, -0.2], 1.0 / 60.0);
         }
         assert!(!t.moving());
-        for row in 0..3 {
-            let y0 = t.lines[row][0].y;
-            assert!(t.lines[row].iter().all(|p| (p.y - y0).abs() < 1e-6), "row {row}");
+        for (row, line) in t.lines.iter().enumerate() {
+            let y0 = line[0].y;
+            assert!(line.iter().all(|p| (p.y - y0).abs() < 1e-6), "row {row}");
         }
         t.update([1.0, 0.0, -0.2], 1.0 / 60.0);
         assert!(t.moving());

@@ -11,7 +11,9 @@
 //!   of each fibre, off and on), `soma_body_260` (the cell body round the gear: a thin clear
 //!   membrane shell over a dark interior, so only its rim and a soft crown highlight read) and
 //!   `vesicle_16` (the upshift burst's particle). Each renders at the rest key and the two G-swing
-//!   keys, in neutral white, so the dash tints it with the palette at runtime.
+//!   keys, in neutral white, so the dash tints it with the palette at runtime. The two that show
+//!   unlit at idle get a tone curve on the way to the runtime file ([`Grade`]); the masters keep
+//!   the light as rendered.
 //!
 //! `cargo run --release -p asset-forge -- --masters neural_cyber_synapse build --set
 //! neural_cyber_synapse` (hold the local GPU lock; `--only <name>` runs one job). Textures and
@@ -58,6 +60,30 @@ const BOUTON_GLOW: f32 = 0.45;
 const VESICLE_GLOW: f32 = 0.3;
 /// Cycles samples for every sprite.
 const SAMPLES: u32 = 256;
+/// The unlit bouton's tone curve. Real dark glass is nearly black round one strong highlight
+/// (obsidian ball, Wikimedia Commons 9755340332, CC0: median 0.031, p95 0.380 linear); the render
+/// had a mid-grey body (median 0.065) under a small clipped glint. The curve takes the body to
+/// 0.016 and widens the glint, whose own p95 stays at 0.20 and whose peak stays under 0.32.
+const BOUTON_GRADE: Grade = Grade {
+    body: Some(Body {
+        from: 0.0648,
+        to: 0.016,
+        power: 3.0,
+    }),
+    knee: 0.10,
+    shoulder: 0.15,
+    hot: 0.08,
+    top: 0.32,
+};
+/// The soma's tone curve: its body is already dark (median 0.016), so only the rim's highlight
+/// rolls off (rendered at 1.0, now 0.30 at most).
+const SOMA_GRADE: Grade = Grade {
+    body: None,
+    knee: 0.10,
+    shoulder: 0.15,
+    hot: 0.35,
+    top: 0.30,
+};
 
 /// The neuropil prompt: the raw material only (no neuron as a subject, no figure, no text). SDXL
 /// draws everything in focus whatever the prompt says (round 1, seeds 370101 and 370102: crisp
@@ -123,6 +149,71 @@ const HAZE_W: usize = 1440;
 const HAZE_H: usize = 560;
 /// Feather of the haze's edges (4K px, smoothstep), as Lead · Design passed it at stage 4.
 const HAZE_FEATHER: f32 = 160.0;
+
+/// Where a static sprite's body sits in the render, where it must land, and the contrast power
+/// that takes it there (linear luminance).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Body {
+    from: f32,
+    to: f32,
+    power: f32,
+}
+
+/// The tone curve of a sprite that shows unlit at idle, on linear luminance (Tools · Asset check,
+/// check 2, 2026-12-22: a baked highlight peaks at 0.35 at most and its p95 at 0.20, on every
+/// light key, rolled off and never clamped). Hue and alpha are kept: the linear RGB is scaled.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Grade {
+    /// The body's move, or `None` to leave it as rendered.
+    body: Option<Body>,
+    /// Luminance where the roll-off starts.
+    knee: f32,
+    /// Luminance the roll-off approaches.
+    shoulder: f32,
+    /// Rendered luminance from which the core of a highlight climbs past the shoulder again, so
+    /// a glint keeps a core and does not turn into a flat disc.
+    hot: f32,
+    /// Where a full-white highlight lands.
+    top: f32,
+}
+
+impl Grade {
+    /// The graded luminance of a rendered luminance `l` (0..1).
+    fn curve(&self, l: f32) -> f32 {
+        let l = l.clamp(0.0, 1.0);
+        let y = self.body.map_or(l, |b| b.to * (l / b.from).powf(b.power));
+        let span = self.shoulder - self.knee;
+        let rolled = if y > self.knee {
+            self.knee + span * (1.0 - (-(y - self.knee) / span).exp())
+        } else {
+            y
+        };
+        rolled + (self.top - self.shoulder) * ((l - self.hot) / (1.0 - self.hot)).clamp(0.0, 1.0)
+    }
+
+    /// Grades an sRGB-encoded straight-alpha image in place.
+    fn apply(&self, im: &mut Img) {
+        let c = im.c;
+        if c < 3 {
+            return;
+        }
+        for px in im.data.chunks_exact_mut(c) {
+            let lin = [
+                img::srgb_decode(px[0]),
+                img::srgb_decode(px[1]),
+                img::srgb_decode(px[2]),
+            ];
+            let l = img::luma(lin[0], lin[1], lin[2]);
+            if l <= 1e-6 {
+                continue;
+            }
+            let k = self.curve(l) / l;
+            for (v, x) in px.iter_mut().zip(lin) {
+                *v = img::srgb_encode(x * k);
+            }
+        }
+    }
+}
 
 /// The soma's membrane: thin glass, frosted just enough (roughness 0.24) that the studio's
 /// softboxes read as soft sheen, not as mirrored squares (round 1 at 0.04 showed the key and the
@@ -222,25 +313,44 @@ fn vesicle() -> Scene {
     s
 }
 
-/// The Blender jobs: stem, scene and what each is for.
-fn sprites() -> [(&'static str, Scene, &'static str); 4] {
+/// One Blender job.
+struct Sprite {
+    /// File stem of the runtime sprites.
+    stem: &'static str,
+    scene: Scene,
+    /// The tone curve between the master and the runtime file (the parts that show unlit).
+    grade: Option<Grade>,
+    /// What it is for (the ledger's last column).
+    what: &'static str,
+}
+
+/// The Blender jobs.
+fn sprites() -> [Sprite; 4] {
     [
-        (
-            "synaptic_bouton_30_off",
-            bouton(false),
-            "unlit bouton: the dark glass bulb at the end of each fibre",
-        ),
-        (
-            "synaptic_bouton_30_on",
-            bouton(true),
-            "lit bouton: the shift-strip lamp, tinted by stage",
-        ),
-        (
-            "soma_body_260",
-            soma(),
-            "cell body round the gear: membrane rim, dark interior",
-        ),
-        ("vesicle_16", vesicle(), "upshift vesicle particle"),
+        Sprite {
+            stem: "synaptic_bouton_30_off",
+            scene: bouton(false),
+            grade: Some(BOUTON_GRADE),
+            what: "unlit bouton: the dark glass bulb at the end of each fibre",
+        },
+        Sprite {
+            stem: "synaptic_bouton_30_on",
+            scene: bouton(true),
+            grade: None,
+            what: "lit bouton: the shift-strip lamp, tinted by stage",
+        },
+        Sprite {
+            stem: "soma_body_260",
+            scene: soma(),
+            grade: Some(SOMA_GRADE),
+            what: "cell body round the gear: membrane rim, dark interior",
+        },
+        Sprite {
+            stem: "vesicle_16",
+            scene: vesicle(),
+            grade: None,
+            what: "upshift vesicle particle",
+        },
     ]
 }
 
@@ -319,7 +429,13 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     // Blender last: the sprites, rest key then the two G-swing keys.
     let mut rendered: Vec<(PathBuf, String)> = Vec::new();
     let k = MASTER_SCALE.round().max(1.0) as usize;
-    for (stem, scene, what) in &sprites() {
+    for Sprite {
+        stem,
+        scene,
+        grade,
+        what,
+    } in &sprites()
+    {
         if !wanted(stem) {
             continue;
         }
@@ -328,16 +444,25 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let (w, h) = scene.frame.resolution();
         for (i, beauty) in out.beauty.iter().enumerate() {
             let name = format!("{stem}_{i}.png");
-            let small = img::box_down(&img::load(beauty)?, k);
+            let mut full = img::load(beauty)?;
+            if let Some(g) = grade {
+                g.apply(&mut full);
+            }
+            let small = img::box_down(&full, k);
             let bytes = img::save_png(&small, &out_dir.join(&name), false, true)?;
             let _ = writeln!(
                 md,
-                "| `{name}` | {}x{} | {bytes} | blender:hero (neural_cyber_synapse::{stem}, Cycles {} samples, master {}x{}) | MIT (asset-forge) | {what} |",
+                "| `{name}` | {}x{} | {bytes} | blender:hero (neural_cyber_synapse::{stem}, Cycles {} samples, master {}x{}{}) | MIT (asset-forge) | {what} |",
                 w as usize / k,
                 h as usize / k,
                 scene.samples,
                 w,
                 h,
+                if grade.is_some() {
+                    "; re-graded for the static caps"
+                } else {
+                    ""
+                },
             );
             rendered.push((beauty.clone(), (*what).to_string()));
         }
@@ -543,10 +668,83 @@ mod tests {
         let px = |s: &Scene| s.frame.resolution().0 as f32 / MASTER_SCALE;
         let jobs = sprites();
         assert_eq!(jobs.len(), 4);
-        assert!((px(&jobs[0].1) - 2.0 * (BOUTON_R + 5.0)).abs() < 1.0);
-        assert!((px(&jobs[2].1) - 2.0 * (SOMA_R + 6.0)).abs() < 1.0);
-        for (_, s, _) in &jobs {
-            assert!(s.passes.swing, "every sprite renders the G-swing keys");
+        assert!((px(&jobs[0].scene) - 2.0 * (BOUTON_R + 5.0)).abs() < 1.0);
+        assert!((px(&jobs[2].scene) - 2.0 * (SOMA_R + 6.0)).abs() < 1.0);
+        for j in &jobs {
+            assert!(
+                j.scene.passes.swing,
+                "{}: every sprite renders the G-swing keys",
+                j.stem
+            );
+        }
+    }
+
+    #[test]
+    fn only_the_parts_that_show_unlit_are_graded() {
+        let graded: Vec<&str> = sprites().iter().filter(|j| j.grade.is_some()).map(|j| j.stem).collect();
+        assert_eq!(graded, ["synaptic_bouton_30_off", "soma_body_260"]);
+    }
+
+    #[test]
+    fn the_grades_hold_the_static_caps_and_never_fold() {
+        // The render's body lands where Asset check asked for it; the soma's stays put.
+        assert!((BOUTON_GRADE.curve(0.0648) - 0.016).abs() < 1e-4);
+        assert!((SOMA_GRADE.curve(0.016) - 0.016).abs() < 1e-6);
+        for g in [BOUTON_GRADE, SOMA_GRADE] {
+            assert!(g.knee < g.shoulder && g.shoulder <= 0.20 && g.top <= 0.35);
+            let mut last = -1.0_f32;
+            for i in 0..=1000 {
+                let y = g.curve(i as f32 / 1000.0);
+                assert!(y >= last - 1e-6, "{g:?} folds back at {i}");
+                assert!(y <= g.top + 1e-6, "{g:?} passes its top at {i}: {y}");
+                last = y;
+            }
+        }
+    }
+
+    #[test]
+    fn grading_keeps_hue_and_alpha() {
+        let enc = |v: f32| img::srgb_encode(v);
+        let mut im = Img::from_fn(2, 1, 4, |x, _| {
+            let k = [0.5, 0.05][x];
+            [enc(k), enc(k * 0.8), enc(k * 0.6), 0.25]
+        });
+        BOUTON_GRADE.apply(&mut im);
+        for x in 0..2 {
+            let lin = |ch: usize| img::srgb_decode(im.get(x, 0, ch));
+            assert!((lin(1) / lin(0) - 0.8).abs() < 1e-3, "hue moved at {x}");
+            assert!((lin(2) / lin(0) - 0.6).abs() < 1e-3, "hue moved at {x}");
+            assert!((im.get(x, 0, 3) - 0.25).abs() < 1e-6, "alpha moved at {x}");
+        }
+    }
+
+    /// The runtime files as committed, read per light key (Asset check A10): the unlit parts peak
+    /// at 0.35 at most and 95% of their pixels stay at 0.20 or less, in linear luminance.
+    #[test]
+    fn the_shipped_static_sprites_hold_the_caps() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(DIR);
+        for j in sprites().iter().filter(|j| j.grade.is_some()) {
+            for key in 0..3 {
+                let path = dir.join(format!("{}_{key}.png", j.stem));
+                let im = img::load(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+                let mut lum: Vec<f32> = im
+                    .data
+                    .chunks_exact(im.c)
+                    .filter(|px| px.get(3).is_none_or(|a| *a > 0.5))
+                    .map(|px| {
+                        img::luma(
+                            img::srgb_decode(px[0]),
+                            img::srgb_decode(px[1]),
+                            img::srgb_decode(px[2]),
+                        )
+                    })
+                    .collect();
+                lum.sort_by(f32::total_cmp);
+                let p95 = lum[lum.len() * 95 / 100];
+                let max = lum[lum.len() - 1];
+                assert!(max <= 0.35, "{} key {key}: peak {max}", j.stem);
+                assert!(p95 <= 0.20, "{} key {key}: p95 {p95}", j.stem);
+            }
         }
     }
 
