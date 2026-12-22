@@ -134,6 +134,15 @@ impl EdgeSpec {
         }
     }
 
+    /// This edge on a ring that swells `rise` px out of the face over `flank` px, as round the dials of the
+    /// film's housing: 2.5 px over 16 for the main dial, 5 over 15 for the small ones. It makes a housing
+    /// read as one body that was shaped, not as a plate with holes: light runs round each ring, and the arms
+    /// between them lie lower. Much more than that shines like a chrome tube.
+    #[must_use]
+    pub fn raised(self, rise: f32, flank: f32) -> Self {
+        Self { rise, flank, ..self }
+    }
+
     /// The outer border of the film's housing: rolled over 7 px, with a rail 2 px high along it and a
     /// groove inside the rail. Three fine lines of light run round the housing then, not one soft edge.
     #[must_use]
@@ -878,6 +887,23 @@ mod tests {
         for (r, z) in [(68.0, 28.0), (82.0, 24.0), (96.2, 20.0)] {
             let (got, _) = seen(&m, r, 0.0).unwrap();
             assert!((got - z).abs() < 0.12, "at {r}: {got}, not {z}");
+        }
+    }
+
+    #[test]
+    fn a_ring_can_swell_out_of_a_domed_face_and_keep_its_milled_lip() {
+        let e = EdgeSpec::opening(10.0).raised(5.0, 18.0);
+        assert_eq!(e.reach(), 28.0);
+        let ring = Outline::circle([0.0, 0.0], 60.0);
+        let plate = Plate::new(Outline::circle([0.0, 0.0], 170.0), 24.0)
+            .domed(6.5, 34.0)
+            .border(EdgeSpec::railed())
+            .opening(ring, e);
+        let m = plate.mesh().unwrap();
+        // The crest stands over the level face, which falls to the border alone.
+        for (r, z) in [(70.0, 29.0), (79.0, 26.5), (88.4, 24.0), (110.0, 24.0), (160.0, 17.5)] {
+            let (got, _) = seen(&m, r, 0.0).unwrap();
+            assert!((got - z).abs() < 0.15, "at {r}: {got}, not {z}");
         }
     }
 

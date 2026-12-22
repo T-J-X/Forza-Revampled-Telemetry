@@ -14,16 +14,18 @@
 //!   the polished frame rim, the floor panel with its lane
 //!   rails, and the two dark rails the torque and power arcs run on. Rendered neutral grey at
 //!   three key azimuths (the virtual light's swing) so the cluster tints it with the palette's
-//!   tunnel colour and crossfades the lights by lateral G.
+//!   tunnel colour and mixes the lights by lateral G. The three renders and the tunnel's shade
+//!   ship as one picture ([`pack_tunnel`]), which the cluster draws in one fill.
 //!
 //! Every outline comes from the same numbers as the cluster's `Geom`
 //! (`crates/fh6-clusters/src/clusters/amg_mbux_supersport/geom.rs`): the vanishing point, the mesh,
 //! frame and arc radii, the floor ray and the top clip.
 //!
-//! `cargo run --release -p asset-forge -- --lane cloud --masters amg_mbux_supersport build --set amg_mbux_supersport`.
+//! `cargo run --release -p asset-forge -- --masters amg_mbux_supersport build --set amg_mbux_supersport`;
+//! with `--only tunnel` it packs the tunnel's picture again from its finished masters.
 use crate::comfy::{self, Comfy};
 use crate::ctx::Ctx;
-use crate::error::{io_err, tool_err, Result};
+use crate::error::{io_err, tool_err, ForgeError, Result};
 use crate::hero::frame::{self, Frame};
 use crate::hero::geom::Outline;
 use crate::hero::mat::{self, metal};
@@ -33,7 +35,7 @@ use crate::img::{self, Img};
 use crate::ledger::fingerprint;
 use serde_json::{json, Map};
 use std::fmt::Write as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Output folder (repo-relative).
@@ -62,6 +64,15 @@ const ARC_ZERO_DEG: f32 = 4.0;
 const RIBS: usize = 12;
 /// Lanes on the floor (rails), symmetric about the centre line.
 const LANES: i32 = 3;
+
+/// How the tunnel falls into shadow towards the vanishing point and stays lit at the frame (board
+/// v4: night at the centre, royal blue, then the bright frame): the share of its light a part
+/// keeps, by its distance from the vanishing point as a share of the frame's radius.
+const SHADE: [(f32, f32); 5] = [(0.0, 0.15), (0.42, 0.2), (0.7, 0.5), (0.9, 0.9), (1.0, 1.0)];
+/// The tunnel's runtime picture ([`pack_tunnel`]).
+const TUNNEL: &str = "tunnel.png";
+/// The folder of the tunnel's masters, inside the dash's masters folder.
+const TUNNEL_MASTERS: &str = "hero_amg_mbux_supersport_tunnel";
 
 /// Render scale of the masters (the runtime plate is 1:1).
 const MASTER_SCALE: f32 = 2.0;
@@ -336,15 +347,47 @@ fn hills_sprite(dark: &Img, u0: f32, mirror: bool) -> Img {
     })
 }
 
-/// Builds the ComfyUI hills first, then the Blender tunnel relief, and writes the cluster's ledger.
-pub fn build(ctx: &mut Ctx) -> Result<()> {
-    let out_dir = ctx.abs(DIR);
-    std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
-    let scratch = ctx.scratch("amg_mbux_supersport")?;
-    let mut rows = Vec::new();
+/// The share of its light the tunnel keeps at `t` of the frame's radius ([`SHADE`]).
+fn shade_at(t: f32) -> f32 {
+    let mut last = SHADE[0];
+    for next in SHADE {
+        if t <= next.0 {
+            let span = next.0 - last.0;
+            return if span > 1e-6 {
+                last.1 + (next.1 - last.1) * (t - last.0) / span
+            } else {
+                next.1
+            };
+        }
+        last = next;
+    }
+    last.1
+}
 
-    // ComfyUI: the hills panorama, screened into filled ridge silhouettes.
-    let raw = sdxl_cached(ctx, &scratch)?;
+/// Packs the relief's three renders (`keys`: the key at rest, swung left, swung right) into the one
+/// picture the cluster draws: each a grey render in its own colour channel (red: swung left, green:
+/// at rest, blue: swung right), which the kit mixes in one fill (`fh6_kit::Relight`), with the
+/// tunnel's shade in it ([`SHADE`]). As two pictures and a shade over them the tunnel took three
+/// fills of its whole size, 0.2 ms of every frame at 4K.
+fn pack_tunnel(keys: [&Img; 3]) -> Img {
+    let [rest, left, right] = keys;
+    let env = Frame::envelope(&frame::COCKPIT);
+    let (sx, sy) = (env.w / rest.w as f32, env.h / rest.h as f32);
+    Img::from_fn(rest.w, rest.h, 4, |x, y| {
+        let from_vp = (
+            env.x + (x as f32 + 0.5) * sx - VP[0],
+            env.y + (y as f32 + 0.5) * sy - VP[1],
+        );
+        let shade = shade_at(from_vp.0.hypot(from_vp.1) / R_FRAME);
+        let grey = |k: &Img| img::srgb_encode(shade * img::luma(k.get(x, y, 0), k.get(x, y, 1), k.get(x, y, 2)));
+        [grey(left), grey(rest), grey(right), rest.get(x, y, 3)]
+    })
+}
+
+/// The ComfyUI hills panorama, screened into filled ridge silhouettes; returns the ledger rows.
+fn build_hills(ctx: &mut Ctx, scratch: &Path) -> Result<Vec<String>> {
+    let mut rows = Vec::new();
+    let raw = sdxl_cached(ctx, scratch)?;
     let dark = darkness(&raw);
     for (side, u0, mirror) in [("left", 0.04_f32, false), ("right", 0.54_f32, true)] {
         let sprite = hills_sprite(&dark, u0, mirror);
@@ -365,44 +408,86 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         std::fs::copy(scratch.join("hills_raw.png"), &dst).map_err(|e| io_err(&dst, e))?;
     }
 
-    // Blender: the tunnel relief at three key azimuths, masters at 2x, runtime at 1:1.
-    let scene = tunnel_scene();
-    let rendered = scene.render(&ctx.paths, &scratch.join("tunnel"))?;
+    Ok(rows)
+}
+
+/// Packs and writes the tunnel's runtime picture from the three `beauty` masters; returns its
+/// ledger row.
+fn build_tunnel(ctx: &Ctx, beauty: &[PathBuf]) -> Result<String> {
     let env = Frame::envelope(&frame::COCKPIT);
     let (rw, rh) = (env.w.round() as usize, env.h.round() as usize);
-    for (i, path) in rendered.beauty.iter().enumerate() {
-        let master = img::load(path)?.to_channels(4);
-        let runtime = master.resize(rw, rh, false);
-        let name = format!("tunnel_{i}.png");
-        let rel = format!("{DIR}/{name}");
-        let bytes = img::save_png(&runtime, &ctx.abs(&rel), false, true)?;
-        let az = if i == 0 {
-            -135.0
-        } else {
-            scene.swing.get(i - 1).copied().unwrap_or(-135.0)
-        };
-        rows.push(format!(
-            "| `{name}` | neutral grey, straight alpha, 1:1 cockpit envelope | {rw}x{rh} | {kb} KB | blender:hero (amg_mbux_supersport::tunnel_scene: anodised wall panels, {ribs} brushed ribs + 2 end ribs, polished rim, anodised floor, {lanes} polished lane rails, torque/power arc rails; vp={vp:?} r_mesh={R_MESH} r_frame={R_FRAME} r_arc={R_ARC} floor={FLOOR_DEG}° clip={CLIP_TOP}) key {az}° samples={SAMPLES} at {MASTER_SCALE}x, resized to 1:1 | MIT (asset-forge) | the tunnel hardware, tinted by the palette's tunnel colour, crossfaded by lateral G; master `beauty_{i}.png` at {MASTER_SCALE}x (Drive) |",
-            kb = bytes / 1024,
-            ribs = RIBS - 1,
-            lanes = 2 * LANES + 1,
-            vp = VP,
+    let keys = beauty
+        .iter()
+        .map(|path| Ok(img::load(path)?.to_channels(4).resize(rw, rh, false)))
+        .collect::<Result<Vec<Img>>>()?;
+    let [rest, left, right] = keys.as_slice() else {
+        return Err(tool_err(
+            "blender",
+            format!("the tunnel has {} renders, not 3", keys.len()),
         ));
-    }
+    };
+    let bytes = img::save_png(
+        &pack_tunnel([rest, left, right]),
+        &ctx.abs(&format!("{DIR}/{TUNNEL}")),
+        false,
+        true,
+    )?;
     // The AO pass stays with the masters only: the beauty plates already carry their
     // occlusion, and the cluster never loaded a runtime copy (closing review, F37/F38).
+    Ok(format!(
+        "| `{TUNNEL}` | three neutral grey renders in the colour channels (red: key swung left, green: at rest, blue: swung right), the tunnel's shade in them, straight alpha, 1:1 cockpit envelope | {rw}x{rh} | {kb} KB | blender:hero (amg_mbux_supersport::tunnel_scene: anodised wall panels, {ribs} brushed ribs + 2 end ribs, polished rim, anodised floor, {lanes} polished lane rails, torque/power arc rails; vp={vp:?} r_mesh={R_MESH} r_frame={R_FRAME} r_arc={R_ARC} floor={FLOOR_DEG}° clip={CLIP_TOP}) keys -160°, -135°, -110° samples={SAMPLES} at {MASTER_SCALE}x, resized to 1:1, luminance, times the shade {SHADE:?} | MIT (asset-forge) | the tunnel hardware, tinted by the palette's tunnel colour, its light mixed by lateral G in one fill; masters `beauty_0.png` (at rest), `beauty_1.png`, `beauty_2.png` at {MASTER_SCALE}x (Drive) |",
+        kb = bytes / 1024,
+        ribs = RIBS - 1,
+        lanes = 2 * LANES + 1,
+        vp = VP,
+    ))
+}
 
-    let mut md = String::from(
-        "# AmgMbuxSupersport assets\n\nBuilt by `cargo run --release -p asset-forge -- --lane cloud --masters amg_mbux_supersport build --set amg_mbux_supersport` (recipe `tools/asset-forge/src/recipes/amg_mbux_supersport.rs`). The cluster draws a procedural fallback for each when the file is missing. The prebuilt kit in `prebuild/` has its own manifest.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
-    );
-    let count = rows.len();
-    for r in rows {
-        let _ = writeln!(md, "{r}");
-    }
+/// Writes the cluster's ledger: this build's rows, then the old rows of files it did not make.
+fn write_ledger(ctx: &Ctx, rows: &[String]) -> Result<()> {
     let ledger = ctx.abs(&format!("{DIR}/ASSETS.md"));
+    let name = |r: &str| r.split('`').nth(1).map(str::to_owned);
+    let made: Vec<String> = rows.iter().filter_map(|r| name(r)).collect();
+    let old = std::fs::read_to_string(&ledger).unwrap_or_default();
+    let kept = old
+        .lines()
+        .filter(|l| l.starts_with("| `"))
+        .filter(|l| name(l).is_some_and(|n| !made.contains(&n) && ctx.abs(&format!("{DIR}/{n}")).is_file()))
+        .map(str::to_owned);
+    let mut md = String::from(
+        "# AmgMbuxSupersport assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters amg_mbux_supersport build --set amg_mbux_supersport` (recipe `tools/asset-forge/src/recipes/amg_mbux_supersport.rs`; `--only tunnel` packs `tunnel.png` again from its finished masters). The cluster draws a procedural fallback for each when the file is missing. The prebuilt kit in `prebuild/` has its own manifest.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+    );
+    let mut count = 0;
+    for r in kept.chain(rows.iter().cloned()) {
+        let _ = writeln!(md, "{r}");
+        count += 1;
+    }
     img::write_file(&ledger, md.as_bytes())?;
     println!("  wrote {DIR}/ ({count} files + ASSETS.md)");
     Ok(())
+}
+
+/// Builds the ComfyUI hills first, then the Blender tunnel relief (masters at 2x, the runtime
+/// picture at 1:1), and writes the cluster's ledger. With `--only tunnel` it packs the tunnel's
+/// picture from the masters of an earlier render (`--masters`), without ComfyUI or Blender.
+pub fn build(ctx: &mut Ctx) -> Result<()> {
+    let out_dir = ctx.abs(DIR);
+    std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
+    let mut rows = Vec::new();
+    let beauty = if ctx.only.as_deref() == Some("tunnel") {
+        let masters = ctx.paths.masters.as_ref().ok_or_else(|| {
+            ForgeError::Usage("--only tunnel packs finished masters: name their folder with --masters".into())
+        })?;
+        (0..3)
+            .map(|i| masters.join(TUNNEL_MASTERS).join(format!("beauty_{i}.png")))
+            .collect()
+    } else {
+        let scratch = ctx.scratch("amg_mbux_supersport")?;
+        rows = build_hills(ctx, &scratch)?;
+        tunnel_scene().render(&ctx.paths, &scratch.join("tunnel"))?.beauty
+    };
+    rows.push(build_tunnel(ctx, &beauty)?);
+    write_ledger(ctx, &rows)
 }
 
 #[cfg(test)]
@@ -421,6 +506,27 @@ mod tests {
             assert!(x0 >= env.x && x1 <= env.x + env.w, "{x0}..{x1}");
             assert!(y0 >= env.y && y1 <= env.y + env.h, "{y0}..{y1}");
         }
+    }
+
+    #[test]
+    fn the_tunnels_three_keys_and_its_shade_ship_as_one_picture() {
+        let grey = |v: f32| Img::from_fn(144, 56, 4, |_, y| [v, v, v, if y < 28 { 1.0 } else { 0.0 }]);
+        let one = pack_tunnel([&grey(0.5), &grey(0.8), &grey(0.2)]);
+        let close = |a: f32, b: f32| assert!((a - b).abs() < 0.004, "{a} is not {b}");
+        // Ten local px per texel here: the frame stands 59 texels left of the vanishing point.
+        for (ch, key) in [(0, 0.8), (1, 0.5), (2, 0.2)] {
+            close(one.get(12, 27, ch), key);
+            let (at, r) = (
+                one.get(60, 27, ch),
+                ((60.5_f32 - 72.0).powi(2) + (27.5_f32 - 30.0).powi(2)).sqrt(),
+            );
+            close(at, img::srgb_encode(shade_at(r / 59.0) * img::srgb_decode(key)));
+            assert!(at < 0.5 * key, "the tunnel's end lies in the shade: {at}");
+        }
+        assert!(
+            one.get(12, 27, 3) > 0.999 && one.get(12, 28, 3) < 0.001,
+            "the relief keeps its outline"
+        );
     }
 
     #[test]

@@ -8,6 +8,7 @@ pub mod charm;
 pub mod face_light;
 pub mod gball;
 pub mod glass_plate;
+pub mod gt7;
 pub mod hero_gear;
 pub mod label;
 pub mod lap;

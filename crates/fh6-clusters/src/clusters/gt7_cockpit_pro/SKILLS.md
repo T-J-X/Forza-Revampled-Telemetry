@@ -41,11 +41,10 @@ One scene, rendered at 2x with Gt7HoodPro's rig (`band_rig`), the dash's own pan
 |---|---|---|---|---|
 | Rev run | raw rpm, 0 to the limiter | none: on its own frame; ink at 0.32, head at 0.5, the most RL18 allows a live fill in cruise (2026-12-22) | `Arch::lens`, one `Shape::Line` per cell | built |
 | Alert | 0.86 of `shift_rpm`, the constant all three GT7 dashes share, then the shift point | red at once, core 0.25 warm, then 0.45 hot; held until 120 rpm under | the same cells, a core line in each | built from 0.93 |
-| Limiter, today | `on_limiter` only | 10 Hz, dark phase keeps 0.2; 2 Hz breath with reduced flash | `Strobe::LIMITER`, `Strobe::breath` | built on the whole arch; PR 177 adds Steady |
-| Limiter's piece | `on_limiter` and the driver's limiter style | lenses 94 and 95 white-hot, 4.5:1 or more: 10 Hz and lit on the first frame, 2 Hz breath, or steady. The run stops at lens 93 until `on_limiter`; at most 3 px of glow. In the compact layout they use the full 46 local px | the same two cells | ruled 2026-12-22; item 1 of [TASK.md](TASK.md) |
-| Run on the limiter | `limiter_held`, not the bouncing rpm | the whole strip turns pale and stays steady, at 60% of the shift frame's level | the same cells | ruled 2026-12-22; item 1 of [TASK.md](TASK.md). Built: red, and it does not follow the rpm while `on_limiter` holds (`RevArch::update`) |
+| Limiter's piece | `on_limiter` and the driver's limiter style | lenses 94 and 95 white-hot, 4.5:1 or more: 10 Hz and lit on the first frame, 2 Hz breath, or steady. The run stops at lens 93, also at the shift point; about 3 px of glow. In the compact layout they use the full 46 local px | the same two cells, `common::shift::LimiterLamps` | built (PR 240); the compact size is item 1 of [TASK.md](TASK.md) |
+| Run on the limiter | `limiter_held`, not the bouncing rpm | the whole strip turns GT7's red-pink, #C84F70, and stays steady, at 60% of the shift's light | the same cells, no core, `common::gt7::red_pink` | built (PR 240) |
 | Light on the lip | the lit count | takes the run's colour at a low level, ends where the run ends, never strobes | short lines at radius 1,087; one large ring cost over 0.5 ms | proposal for the board |
-| Gear | `gear` | `HeroGear`; its 2 Hz pulse on the limiter goes, in every style (row D) | text | built with the pulse |
+| Gear | `gear` | `HeroGear`; no pulse on the limiter, in every style (row D) | text | built |
 | Tile | shift state, gear change | pops 8% on the token snap spring, folds in 0.10 s, fades with 0.01 s, slides into the gear at 55%. The old digit must be gone before the new one is within a digit's width, so that no frame reads 44 (row 2, ruled for the hood dash's same part) | sprite and glyph | built; the overlap has to go |
 | Steering dot | `steer` / 127 | `Smoothed`, 0.03 s; an angle of up to 9.7 degrees round the arch's centre, not 193 px along x | `draw_steer` | built straight; steer is 0 in every review state |
 | G puck | lateral and long G | `GBall`, the token spring; the figure waits for 0.04 g | kit | built |
@@ -58,7 +57,7 @@ One scene, rendered at 2x with Gt7HoodPro's rig (`band_rig`), the dash's own pan
 ## Reuse
 
 - `common::HeroGear`, `common::gball::GBall`, `common::speed::TabularSpeed`, `common::VirtualLight`, `common::label` for the logo zone.
-- From PR 177: `FrameInput::limiter_style` for Strobe, Breath and Steady.
+- `common::shift::LimiterLamps`: the hold and the light of the limiter's piece, for the driver's Strobe, Breath or Steady. `common::gt7::red_pink`: GT7's pink on the limiter, for all three GT7 dashes.
 - The wide face for speed and gear: "Reuse" in [gt7_modular_tripod](../gt7_modular_tripod/SKILLS.md) says how to draw it.
 - Forged carbon: `D:\FH6\orchestrators\scrim\forged_carbon\` (v3b layout and direction maps).
 - The readout, tile and steering code is a copy of the hood dash's. Ask the coordinator to move it to `common/` before either dash changes it.

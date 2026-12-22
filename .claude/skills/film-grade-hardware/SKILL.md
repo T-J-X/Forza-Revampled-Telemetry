@@ -94,8 +94,8 @@ What the film shows at 1:1 and our plates do not (measured, settings.md sections
   strips, 22 to 38 the surround, on every side. The 45 degree chamfers of `BezelSpec` mirror the horizon, where only the dim
   HDRI stands, and just their thin fillets catch a light: roll the edge, or cut it at about 30 degrees with `Part::lathe`.
 - **Flat faces** mirror only what stands straight above them: in `Rig::hero` one even box, so one value, a grey card (Pagani
-  v6.1, VERDICTS l.37). Crown them: the housing rises 4 px over its outer 30 px (RECIPE l.1031): `Plate::domed(4.0, 30.0)`. And
-  set `Scene::eye`: each spot of a flat face then mirrors the room as the driver's eye would see
+  v6.1, VERDICTS l.37). Crown them: the housing rises 4 px over its outer 30 px (RECIPE l.1031): `Plate::domed(3.6, 26.0)`, with a
+  ring that swells 5 px round each pod (`EdgeSpec::raised`) and a flat face up to the main dial's lip. And set `Scene::eye`: each spot of a flat face then mirrors the room as the driver's eye would see
   it. Under a flat clear coat dim the sky boxes and the HDRI, or they leave a veil of .063 (UPDATES l.78).
 - **See:** you can name the light's shape in a polished edge or a stone, and each highlight fades or ends on the part.
 
@@ -123,8 +123,8 @@ What the film shows at 1:1 and our plates do not (measured, settings.md sections
 - **Value:** radius 7.8 px, height .62 of the radius, glow 3.2, in a dark seat (SCENE l.956 to 1025; settings.md section 6).
 - **asset-forge:** `Part::dome` with `mat::jewel([0.42, 0.004, 0.022], glow, 7.8).set("emit", json!([1.0, 0.006, 0.005]))`;
   without `emit` it glows white. A beauty render keeps every emitter lit, so render the plate with glow 0 and the light in a
-  second scene, and draw that scene's `emission.png` over the plate with `BlendMode::Add`. `Metals::stone` is the stone in its
-  setting, `LensSpec` a lamp behind glass, `Scene::light_pass` the second scene, and `channel` parts the lamps into groups.
+  second scene, and draw that scene's `emission.png` over the plate with `BlendMode::Add`. `Metals::stone` is the stone flush in
+  the metal (a ring of metal round it reads as noise at this size), `LensSpec` a lamp behind glass, `Scene::light_pass` the second scene, and `channel` parts the lamps into groups.
 - **See:** panes in the stone, and its colour on the nearest polished edge.
 
 ### 7. Smaller gains
