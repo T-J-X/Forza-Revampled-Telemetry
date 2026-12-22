@@ -1,0 +1,55 @@
+# Trial: are the lavapipe goldens byte-identical on GitHub's Linux machines? (docs/goldens.md)
+name: goldens
+
+on:
+  push:
+    branches: [claude/ci-goldens]
+
+permissions:
+  contents: read
+
+jobs:
+  goldens:
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_TERM_COLOR: never
+      VK_DRIVER_FILES: /usr/share/vulkan/icd.d/lvp_icd.json
+      VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.json
+    steps:
+      - name: Mesa and the machine
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends git ca-certificates curl build-essential pkg-config libvulkan1 mesa-vulkan-drivers vulkan-tools >/dev/null
+          dpkg -l mesa-vulkan-drivers 'libllvm*' | grep '^ii' | awk '{print $2, $3}'
+          grep -m1 'model name' /proc/cpuinfo; grep -m1 -o 'avx512f' /proc/cpuinfo || echo 'no avx512'
+          vulkaninfo --summary 2>/dev/null | grep -E 'deviceName|driverInfo'
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.100.0
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: The Vulkan switch of docs/goldens.md, in this copy only
+        run: |
+          git config --global --add safe.directory '*'
+          sed -i 's/features = \["dx12", "webgpu"/features = ["dx12", "vulkan", "webgpu"/' Cargo.toml
+          sed -i 's/desc.backends = wgpu::Backends::DX12;/desc.backends = wgpu::Backends::VULKAN;/' crates/fh6-gpu/src/context.rs
+          test "$(git diff --name-only | wc -l)" = 2
+      - name: Check against the goldens in git
+        run: |
+          set -o pipefail
+          cargo test -p fh6-clusters --test golden_images --no-fail-fast -- --nocapture 2>&1 | grep -v Compiling | tail -120
+      - name: Write them again and compare byte for byte
+        if: always()
+        run: |
+          rm -f tests/golden/images/*.actual.png
+          FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters --test golden_images 2>&1 | grep -E 'image goldens|test result'
+          echo "files in git: $(git ls-files tests/golden/images | wc -l)"
+          echo "changed bytes: $(git status --porcelain tests/golden/images | wc -l)"
+          git status --porcelain tests/golden/images | head -80
