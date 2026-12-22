@@ -220,3 +220,12 @@ fn static_parts_stay_under_the_static_light_cap() {
     let luma = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
     assert!(luma <= 0.20 + 0.01, "static ink luma {luma}");
 }
+
+#[test]
+fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
+    crate::no_gpu::assert_follows_the_limiter_style(
+        fh6_core::ClusterTheme::AmgMbuxSuperscreen,
+        AmgMbuxSuperscreen::new,
+        |dash, pal| vec![dash.drive.limiter.then(|| pal.shift.intensity(dash.drive.strobe_light))],
+    );
+}
