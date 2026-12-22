@@ -2134,7 +2134,10 @@ Orchestrator · Abstract's GF5, from the note of 2026-12-22 under RL13 (`REV-LIM
 - **What moves against v23:** the cut starts and ends on the signal's own frame. v23's own timer ran one frame behind.
 - **Tests:** `a_deep_limiter_bounce_moves_only_the_strobe` (3%, 5% and 8% at 8 Hz, at 60, 120 and 144 fps), `a_deep_bounce_cannot_flash_the_breath_or_the_steady_light`, `an_upshift_ends_the_limiter_look_on_its_frame`, `the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold`, `a_resume_on_the_limiter_shows_that_cars_revs`; the two cut tests now run on the real smoother.
 - **Review tool:** no review sequence bounced deeper than 0.6%, so `preview-export --bounce PERCENT` now writes one (`review::bounce_sequence_frame`: a whole second at 8 Hz, then the revs rest under the limiter), for the flash audit of any dash.
-- **Results on this head:** not measured yet. The render, the comparison with the `6da2adaa` pictures, the measurement log, the flash audit over a bounce, the goldens and the bench pair all follow on the final head; none of the numbers above stands for v24 until then.
+- **Results on `e4412b4b`** (logs in `D:\FH6\dashes\faraday_mandala\review\r13\`):
+  - **GitHub:** all five jobs green, 1,720 tests passed and 0 failed, 65 of them this dash's, `dash_gates` and `parity-dump` (20 of 20) included: https://github.com/T-J-X/Forza-Revampled-Telemetry/actions/runs/51031294664 (`gh_run_51031294664.log`).
+  - **Pictures against the `6da2adaa` set** (`main_set_vs_6da2adaa.log`, `limiter_frames_old_new.png`): 97 of 176 identical, all 20 stills among them. The other 79 are `sequence` frames 28 to 59 and `held_sequence` frames 43 to 89, every one from the first limiter frame on. They differ only in the metal, 118 to 203 px from the centre; the gear, the digits, the band and the strobe are pixel-identical. The cause is the cut, which now starts and ends on the signal's own frame, one frame sooner than the old timer. The program was a local build of the same code; its SHA256 is in the log.
+  - **Still open:** the flash audit over a bounce, the full measurement log, the brand crops, the bench pair and the goldens. No earlier number stands for v24 until they are here.
 
 ## Before and after pair
 - Before: `mockups/_before/FaradayMandala/02_mid_cruise.png` (the scaffold, kept at the start).
