@@ -81,6 +81,48 @@ pub fn seam_mask(w: usize, h: usize, band: f32, wrap: Wrap) -> Img {
     })
 }
 
+/// A [`roll`]ed picture whose sides meet in tone along its old borders, for the repaint: SDXL keeps
+/// an edge that it is shown between two unlike sides, as the corner of a wall or a row of flat
+/// stones. Nothing changes outside the band of [`seam_mask`].
+#[must_use]
+pub fn level(rolled: &Img, band: f32, wrap: Wrap) -> Img {
+    let column = level_line(rolled, band, wrap, false);
+    match wrap {
+        Wrap::Tile => level_line(&column, band, wrap, true),
+        Wrap::Panorama => column,
+    }
+}
+
+/// [`level`] along the line from top to bottom, or `down` the picture across the one from left to
+/// right.
+fn level_line(i: &Img, band: f32, wrap: Wrap, down: bool) -> Img {
+    let (n, along) = if down { (i.h, i.w) } else { (i.w, i.h) };
+    let place = |p: usize, q: usize| if down { (q, p) } else { (p, q) };
+    let (middle, reach) = (n / 2, n as f32 * band);
+    let mut out = i.clone();
+    for ch in 0..i.c {
+        let get = |p: usize, q: usize| {
+            let (x, y) = place(p, q);
+            i.get(x, y, ch)
+        };
+        // Half the step between the two sides, from the 4 px next to the line on each, and smooth
+        // along it, so that no single row shows.
+        let half: Vec<f32> = (0..along)
+            .map(|q| (0..4).map(|d| get(middle + d, q) - get(middle - 1 - d, q)).sum::<f32>() / 8.0)
+            .collect();
+        let half = blur(&half, (1, along), 6, wrap);
+        for (q, half) in half.iter().enumerate() {
+            for p in middle.saturating_sub(reach as usize)..n.min(middle + reach as usize) {
+                let from = p as f32 + 0.5 - middle as f32;
+                let less = from.signum() * half * (1.0 - img::smoothstep(0.0, reach, from.abs()));
+                let (x, y) = place(p, q);
+                out.set(x, y, ch, get(p, q) - less);
+            }
+        }
+    }
+    out
+}
+
 /// The repaint mask for the ends of a tile's cross, for the tile turned by one quarter
 /// ([`turn`]): white in a soft disc round each of the two places where an arm of [`seam_mask`]'s
 /// cross meets itself across the wrap. SDXL paints both ends of an arm without knowing that they
@@ -271,7 +313,8 @@ pub fn sheet(t: &Img, wrap: Wrap) -> Img {
 
 /// The limits of [`vet`], set on tiles Tools · Asset check had already judged (2026-12-22): sound
 /// ones have a step of 1.07 at most, a copy of 0.76 and a repeat of 0.41 at least; faulty ones
-/// have a step of 2.0 at least, a copy of 0.00 and a repeat of 0.09.
+/// have a step of 2.0 at least, a copy of 0.00 and a repeat of 0.09. The step in the middle has the
+/// same limit: four tiles without a line there read 1.38 at most, two panoramas with one 3.8 and 7.7.
 const MAX_STEP: f32 = 1.5;
 /// See [`MAX_STEP`].
 const MIN_COPY: f32 = 0.1;
@@ -291,6 +334,9 @@ pub struct Axis {
     pub repeat: f32,
     /// That shift in px.
     pub every: usize,
+    /// The step in the middle, where the picture's own two borders met before the repaint, measured
+    /// as `step` is.
+    pub middle: f32,
 }
 
 /// What [`vet`] measured.
@@ -323,6 +369,13 @@ impl Report {
                     a.copy
                 ));
             }
+            if a.middle > MAX_STEP {
+                out.push(format!(
+                    "the {edges} edges of SDXL's picture still meet in a line through the middle \
+                     (step {:.2}, limit {MAX_STEP})",
+                    a.middle
+                ));
+            }
             // A panorama may be symmetric (two equal softboxes); a surface may not be a stamp.
             if self.y.is_some() && a.repeat < MIN_REPEAT {
                 out.push(format!(
@@ -347,8 +400,8 @@ impl fmt::Display for Report {
             let Some(a) = axis else { continue };
             write!(
                 f,
-                "{name}: wrap step {:.2}, border copy {:.2}, repeat {:.2} at {} px",
-                a.step, a.copy, a.repeat, a.every
+                "{name}: wrap step {:.2}, middle step {:.2}, border copy {:.2}, repeat {:.2} at {} px",
+                a.step, a.middle, a.copy, a.repeat, a.every
             )?;
         }
         if let Some(far) = self.drift {
@@ -359,7 +412,8 @@ impl fmt::Display for Report {
 }
 
 /// Measures the three faults that sent tiles back from Tools · Asset check: borders that do not
-/// meet, borders that are a copy of the centre, and one stamp repeated inside the tile.
+/// meet, borders that are a copy of the centre, and one stamp repeated inside the tile. And a
+/// fourth: a straight line through the middle, where SDXL's own borders met before the repaint.
 #[must_use]
 pub fn vet(t: &Img, wrap: Wrap) -> Report {
     Report {
@@ -436,7 +490,13 @@ fn equal(lines: usize) -> f64 {
 /// The step across the wrap of lines of `n` px, over the 99th percentile of the steps between
 /// neighbours inside.
 fn wrap_step(px: &[f32], n: usize) -> f32 {
-    // Per position: the summed difference to the neighbour before it. Position 0 is the wrap.
+    steps(px, n)[0]
+}
+
+/// The steps between neighbours in lines of `n` px, over the 99th percentile of those inside.
+/// Position 0 is the step across the wrap.
+fn steps(px: &[f32], n: usize) -> Vec<f32> {
+    // Per position: the summed difference to the neighbour before it.
     let mut step = vec![0.0_f64; n];
     for line in px.chunks_exact(n) {
         let mut before = line[n - 1];
@@ -445,7 +505,8 @@ fn wrap_step(px: &[f32], n: usize) -> f32 {
             before = v;
         }
     }
-    (step[0] / quantile(&step[1..], 0.99).max(equal(px.len() / n))) as f32
+    let usual = quantile(&step[1..], 0.99).max(equal(px.len() / n));
+    step.iter().map(|s| (s / usual) as f32).collect()
 }
 
 /// [`vet`] along lines of `n` px.
@@ -457,6 +518,7 @@ fn axis(px: &[f32], n: usize) -> Axis {
             copy: 1.0,
             repeat: 1.0,
             every: 0,
+            middle: 0.0,
         };
     }
     // Per position: the summed difference to the place half a texture on.
@@ -491,8 +553,10 @@ fn axis(px: &[f32], n: usize) -> Axis {
     let every = (from..=half)
         .min_by(|&a, &b| shift[a].total_cmp(&shift[b]))
         .unwrap_or(half);
+    let step = steps(px, n);
     Axis {
-        step: wrap_step(px, n),
+        middle: step[half - strip..=half + strip].iter().copied().fold(0.0, f32::max),
+        step: step[0],
         copy: if middle > equal(lines) {
             (border / middle) as f32
         } else {
@@ -691,13 +755,51 @@ mod tests {
     }
 
     #[test]
+    fn a_line_left_in_the_middle_is_refused() {
+        // Rolled and not repainted: the borders meet, and the old ones cross in the middle.
+        let rolled = roll(&picture(256, 16, 1), Wrap::Tile);
+        let faults = vet(&rolled, Wrap::Tile).faults();
+        assert!(
+            faults.len() == 2 && faults.iter().all(|f| f.contains("line through the middle")),
+            "{faults:?}"
+        );
+    }
+
+    #[test]
+    fn two_unlike_sides_meet_in_tone_before_the_repaint() {
+        let rough = picture(256, 4, 3);
+        for wrap in [Wrap::Tile, Wrap::Panorama] {
+            // A pale wall beside a dark one, and in a tile a pale one above a dark one too.
+            let walls = Img::from_fn(256, 256, 3, |x, y| {
+                let pale = f32::from(x < 128) * 0.3 + f32::from(y < 128 && wrap == Wrap::Tile) * 0.2;
+                [0, 1, 2, 2].map(|ch| 0.5 * rough.get(x, y, ch) + pale)
+            });
+            let made = level(&walls, 0.08, wrap);
+            let (before, after) = (vet(&walls, wrap), vet(&made, wrap));
+            let middles = |r: &Report| {
+                [Some(r.x), r.y]
+                    .into_iter()
+                    .flatten()
+                    .map(|a| a.middle)
+                    .collect::<Vec<_>>()
+            };
+            assert!(middles(&before).iter().all(|m| *m > 2.0), "{before}");
+            assert!(middles(&after).iter().all(|m| *m < 1.1), "{after}");
+            // Whatever the repaint leaves alone is as it was.
+            let mask = seam_mask(256, 256, 0.08, wrap);
+            let same = |x: usize, y: usize| (0..3).all(|ch| (made.get(x, y, ch) - walls.get(x, y, ch)).abs() < 1e-6);
+            assert!((0..256 * 256).all(|k| mask.get(k % 256, k / 256, 0) > 0.0 || same(k % 256, k / 256)));
+        }
+    }
+
+    #[test]
     fn noise_outside_the_cross_is_refused_and_a_sharper_upscale_is_not() {
         let band = 0.08;
         let base = picture(256, 16, 1);
         let rolled = roll(&base, Wrap::Tile);
         let mask = seam_mask(256, 256, band, Wrap::Tile);
         let ends = turn(&ends_mask(256, 256, band), -1);
-        let [other, noise] = [99, 5].map(|seed| roll(&picture(256, 16, seed), Wrap::Tile));
+        let (other, noise) = (turn(&picture(256, 16, 99), 1), roll(&picture(256, 16, 5), Wrap::Tile));
         // Twice the size, with the cross and its ends painted anew, and `grain` and `left` over: finer
         // detail that the upscaler invents, and the noise that the old seam pass left in.
         let made = |grain: f32, left: f32| {
@@ -789,7 +891,7 @@ mod tests {
         assert_eq!(rolled.get(0, 5, 0), base.get(128, 5, 0));
         let mask = seam_mask(256, 128, 0.08, Wrap::Panorama);
         assert!(mask.get(128, 3, 0) > 0.99 && mask.get(20, 64, 0) < 0.01);
-        let report = vet(&rolled, Wrap::Panorama);
+        let report = vet(&level(&rolled, 0.08, Wrap::Panorama), Wrap::Panorama);
         assert!(report.y.is_none());
         assert_eq!(report.faults(), Vec::<String>::new());
         assert_eq!(
