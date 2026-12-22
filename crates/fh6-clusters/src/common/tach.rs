@@ -164,8 +164,9 @@ impl FillModel {
 
     /// Advances. With `split` false (today's behaviour) the limiter cue comes on at the shift
     /// rpm and goes off `hysteresis_rpm` under it; with `split` true (rev-limiter spec S2,
-    /// opt-in) it follows [`Signals::on_limiter`] only, so the shift point shows as the fill's
-    /// own shift stage and the cue marks the limiter.
+    /// opt-in) it follows the limiter look only ([`Signals::limiter_held`], so an engine's bounce
+    /// off the limiter never flickers it), so the shift point shows as the fill's own shift stage
+    /// and the cue marks the limiter.
     fn update(&mut self, sig: &Signals, dt: f32, split: bool) {
         let max_rpm = finite(sig.max_rpm).max(0.0);
         self.max_rpm = max_rpm;
@@ -181,7 +182,7 @@ impl FillModel {
         self.level.update_tracking(self.target, rate, dt);
         self.shown = approach(self.shown, self.level.value(), self.target);
         if split {
-            self.limiter_on = sig.on_limiter;
+            self.limiter_on = sig.on_limiter || sig.limiter_held;
         } else if sig.shift_rpm >= 1.0 {
             if sig.shift_fraction >= 1.0 {
                 self.limiter_on = true;
