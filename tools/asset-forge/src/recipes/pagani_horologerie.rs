@@ -68,15 +68,15 @@ const MILL_TILE: f32 = 1024.0;
 /// standard deviation of the result round mid grey.
 const MILL_WINDOW: usize = 6;
 const MILL_SPREAD: f32 = 0.1;
-/// How far one deviation moves the metal (px).
-const MILL_DEPTH: f32 = 0.16;
+/// How far one deviation of a texel moves the metal (px).
+const MILL_DEPTH: f32 = 0.32;
 
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/pagani_horologerie";
 /// Cycles samples of a sprite, and of the plate, whose thin lips need more: the light on them is a line
 /// about a pixel wide.
 const SAMPLES: u32 = 256;
-const PLATE_SAMPLES: u32 = 512;
+const PLATE_SAMPLES: u32 = 1536;
 /// Render px per runtime px of the masters.
 const MASTER: usize = 2;
 /// The studio's exposure (stops): the brightest glint stays under white in the 16-bit master.
@@ -123,7 +123,8 @@ impl Grade {
 }
 
 /// The material of a finish: real colours, which the exposure and the grade bring to the dash. The
-/// turned faces and the carbon are plain polished metal: their marks and weave are in the mesh.
+/// lathe's marks and the carbon's weave are in the mesh. The silver and its hub have a fine grain as well,
+/// calmer than the car's own (A8, A9): turned faces this smooth show one even tone between their wedges.
 fn material(f: Finish) -> Mat {
     const ALU: [f32; 3] = [0.84, 0.88, 0.95];
     const SILVER: [f32; 3] = [0.88, 0.89, 0.91];
@@ -134,7 +135,7 @@ fn material(f: Finish) -> Mat {
         Finish::Polished => mat::polished(metal::ALUMINIUM).rough(0.19),
         Finish::Lip => mat::polished(metal::ALUMINIUM).rough(0.24),
         Finish::Rod => mat::polished(metal::ALUMINIUM).rough(0.30),
-        Finish::Ledge => mat::brushed([0.16, 0.165, 0.18]).rough(0.34).set("aniso", 0.0),
+        Finish::Ledge => mat::polished([0.16, 0.165, 0.18]).rough(0.40),
         Finish::Wall => mat::matte([0.012, 0.012, 0.014]),
         // No shading at all: a black with a coat mirrors the studio and reads grey.
         Finish::Black => mat::emissive([0.0, 0.0, 0.0], 0.0),
@@ -143,12 +144,12 @@ fn material(f: Finish) -> Mat {
         Finish::Ticks => mat::polished([0.047, 0.048, 0.052]).rough(0.38),
         Finish::Bevel => mat::polished([0.10, 0.10, 0.11]).rough(0.36),
         Finish::Collar => mat::polished([0.29, 0.30, 0.32]).rough(0.34),
-        Finish::Silver => mat::machined_alu().color(SILVER).rough(0.26).set("grain", 1.0),
+        Finish::Silver => mat::machined_alu().color(SILVER).rough(0.26).set("grain", 1.2),
         Finish::Almond => mat::brushed(SILVER).rough(0.26).set("aniso", 0.0),
         Finish::Steel => mat::machined_alu()
             .color([0.82, 0.86, 0.94])
             .rough(0.30)
-            .set("grain", 1.0),
+            .set("grain", 1.2),
         Finish::Rolled => mat::polished(NICKEL).rough(0.30),
         Finish::Blasted => mat::machined_alu()
             .color([0.40, 0.405, 0.425])
@@ -378,10 +379,30 @@ impl Relief {
         })
     }
 
+    /// The height at a point, on a smooth curve through the texels round it. Straight steps from texel to
+    /// texel would turn the light in flat tiles, and a machined rib has none.
     fn at(&self, x: f32, y: f32) -> f32 {
         let k = self.texels.w as f32 / MILL_TILE;
-        (self.texels.sample(x * k, y * k, 0, true) - 0.5) / MILL_SPREAD * MILL_DEPTH
+        let [(x0, across), (y0, along)] = [x, y].map(|v| spline(v * k - 0.5));
+        let mut mean = 0.0;
+        for (j, b) in (0_isize..).zip(along) {
+            for (i, a) in (0_isize..).zip(across) {
+                mean += a * b * self.texels.get_wrap(x0 + i, y0 + j, 0);
+            }
+        }
+        (mean - 0.5) / MILL_SPREAD * MILL_DEPTH
     }
+}
+
+/// The first of the four texels round `v` (texels), and the weight of each on a cubic B-spline.
+fn spline(v: f32) -> (isize, [f32; 4]) {
+    let t = v - v.floor();
+    let u = 1.0 - t;
+    let near = |t: f32| 3.0 * t.powi(3) - 6.0 * t * t + 4.0;
+    (
+        v.floor() as isize - 1,
+        [u.powi(3), near(t), near(u), t.powi(3)].map(|w| w / 6.0),
+    )
 }
 
 /// Key `path` of a render, graded and at its runtime size.
@@ -621,6 +642,33 @@ mod tests {
                 b.1
             );
         }
+    }
+
+    /// The light on a rib follows the relief's slope, so the slope must run on from texel to texel: where it
+    /// jumps, the rib shows flat tiles.
+    #[test]
+    fn the_slope_of_the_relief_never_jumps() {
+        let texels = Img::from_fn(64, 64, 3, |x, y| {
+            let v = 0.3 + 0.1 * ((x * 7 + y * 13) % 5) as f32;
+            [v, v, v, 1.0]
+        });
+        let r = Relief {
+            texels: img::neutral_luma(&texels, MILL_WINDOW, MILL_SPREAD),
+        };
+        // Sixteen steps to a texel, over the whole tile.
+        let step = MILL_TILE / 64.0 / 16.0;
+        let slopes: Vec<f32> = (0..1024)
+            .map(|i| (r.at(20.0, (i + 1) as f32 * step) - r.at(20.0, i as f32 * step)) / step)
+            .collect();
+        let (low, high) = slopes
+            .iter()
+            .fold((f32::MAX, f32::MIN), |(a, b), &v| (a.min(v), b.max(v)));
+        let jump = slopes.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0_f32, f32::max);
+        assert!(
+            high - low > 0.0 && jump < 0.2 * (high - low),
+            "{jump} of {}",
+            high - low
+        );
     }
 
     /// The macro is evened out round zero, so it adds grain and no slope.

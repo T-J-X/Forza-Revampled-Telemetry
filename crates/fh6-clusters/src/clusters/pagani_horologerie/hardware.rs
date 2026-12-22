@@ -25,10 +25,10 @@ pub const REST_DEG: f32 = -135.0;
 /// The swing: `_k1` at −160°, `_k2` at −110°.
 pub const SWING_DEG: f32 = 25.0;
 
-/// The light on the plate at rest as rendered: its 95th percentile and its brightest highlight, relative
-/// luminance (`visual-review probe` on `plate_cockpit_k0.png`). The Face light setting measures its steps
-/// from them.
-pub const PLATE_LIGHT: [f32; 2] = [0.60, 0.75];
+/// The light on the plate as rendered: its 95th percentile and its brightest highlight, relative
+/// luminance of the part it covers, the highest of its three keys (`asset-forge gate`: p95 and max). The
+/// Face light setting measures its steps from them.
+pub const PLATE_LIGHT: [f32; 2] = [0.44, 0.74];
 
 /// The folder under `assets/clusters/`.
 const DIR: &str = "pagani_horologerie";

@@ -111,6 +111,17 @@ const PAD_UNDER: f32 = 0.4;
 /// The lips of the screen and of the warning-light windows.
 const SCREEN_LIP: f32 = 11.0;
 const WINDOW_LIP: f32 = 9.0;
+/// Their profile: how wide the polished chamfer is and how far it leans (degrees) at its two edges, how
+/// steep the wall behind it stands, how deep the ledge lies, and how wide the screen's second chamfer is
+/// (A7; the windows have none, A4). On the car such a lip shines along one side and at a corner and is
+/// nearly black on the others, 0.02 to 0.06 beside metal of 0.5 (A4, A7). A roll that starts flat finds a
+/// lamp whichever way it faces and draws a white line all round, and a slope of 45 degrees shows the
+/// opposite lip's view of the lamp overhead.
+const LIP_WIDE: f32 = 2.0;
+const LIP_LEAN: [f32; 2] = [40.0, 43.0];
+const LIP_STEEP: f32 = 64.0;
+const LIP_DEEP: f32 = 6.0;
+const SCREEN_LAND: f32 = 1.0;
 /// The screen's half width, its top at the middle and at the corners, and its bottom.
 const SCREEN: [f32; 4] = [221.0, -266.0, -246.0, 160.0];
 /// The crossbar through the screen: its middle line and its radius.
@@ -139,7 +150,8 @@ pub enum Finish {
     Rod,
     /// The dials' lip, polished a little softer.
     Lip,
-    /// The ledge inside an opening.
+    /// The wall and the ledge inside an opening, dark satin. No brushed lines: their mirror image in the
+    /// polished edges beside them is a row of dots.
     Ledge,
     /// A wall in its own shadow.
     Wall,
@@ -464,6 +476,12 @@ fn edge(path: &Path) -> Mesh {
     sweep(&path.walk(1.5), &r, |_| [1.0, 0.0])
 }
 
+/// How far the chamfer has dropped `x` px from its upper edge: it leans a little more on its way down.
+fn dip(x: f32) -> f32 {
+    let lean = LIP_LEAN[0] + (LIP_LEAN[1] - LIP_LEAN[0]) * (x / LIP_WIDE).min(1.0) / 2.0;
+    x * lean.to_radians().tan()
+}
+
 /// The share of a lip `w` px wide that fits between an opening's edge and the left dial's gap: `at`
 /// is a point of the edge, `out` the way out of the opening.
 fn lip_share(at: [f32; 2], out: [f32; 2], w: f32) -> f32 {
@@ -477,25 +495,28 @@ fn lip_share(at: [f32; 2], out: [f32; 2], w: f32) -> f32 {
     }
 }
 
-/// The lip round an opening, read from the face to the hole: a rolled polished shoulder, a dark
-/// ledge 6 px down, a bright land, and the wall. `share` narrows it.
-fn opening(path: &Path, w: f32, share: impl Fn(&Stop) -> f32) -> Mesh {
-    const N: usize = 10;
-    let at = |t: f32| -w * (1.0 - t);
-    let mut r = vec![Rail::sharp(at(0.0), FACE - 3.5, 2), Rail::sharp(at(0.0), FACE, 0)];
-    r.extend((1..N).map(|k| {
-        let (s, c) = (FRAC_PI_2 * k as f32 / N as f32).sin_cos();
-        Rail::soft(at(0.52 * s), FACE - 6.0 * (1.0 - c), 0)
-    }));
+/// The lip round an opening, read from the face to the hole: a narrow polished chamfer, a steep wall and
+/// a ledge, both dark satin, a second chamfer `land` px wide at the ledge's end (none at 0), and the
+/// hole's wall. `share` narrows it.
+fn opening(path: &Path, w: f32, land: f32, share: impl Fn(&Stop) -> f32) -> Mesh {
+    const END: f32 = 0.35;
+    let ledge = FACE - LIP_DEEP;
+    let foot = w - LIP_WIDE - (LIP_DEEP - dip(LIP_WIDE)) / LIP_STEEP.to_radians().tan();
+    let mut r = vec![
+        Rail::sharp(-w, FACE - 3.5, 2),
+        Rail::sharp(-w, FACE, 0),
+        Rail::soft(-w + LIP_WIDE / 2.0, FACE - dip(LIP_WIDE / 2.0), 0),
+        Rail::sharp(-w + LIP_WIDE, FACE - dip(LIP_WIDE), 3),
+        Rail::sharp(-foot, ledge, 3),
+    ];
+    if land > 0.0 {
+        r.push(Rail::sharp(-END - land, ledge, 0));
+        r.push(Rail::soft(-END - land / 2.0, ledge - dip(land / 2.0), 0));
+    }
     r.extend([
-        Rail::sharp(at(0.52), FACE - 6.0, 3),
-        Rail::sharp(at(0.76), FACE - 6.0, 0),
-        Rail::soft(at(0.80), FACE - 5.2, 0),
-        Rail::sharp(at(0.85), FACE - 4.4, 0),
-        Rail::sharp(at(0.92), FACE - 4.4, 0),
-        Rail::soft(at(0.97), FACE - 5.4, 0),
-        Rail::sharp(at(1.0), FACE - 7.4, 2),
-        Rail::soft(at(1.0), -7.0, 2),
+        Rail::sharp(-END, ledge - dip(land), 2),
+        Rail::sharp(0.0, ledge - 3.0, 2),
+        Rail::soft(0.0, -7.0, 2),
     ]);
     sweep(&path.walk(1.0), &r, |s| [share(s), 0.0])
 }
@@ -1038,12 +1059,12 @@ pub fn binnacle(relief: &dyn Fn(f32, f32) -> f32) -> Vec<Cut> {
         Cut::new(
             "screen_lip",
             o,
-            opening(&sight, SCREEN_LIP, |_| 1.0),
+            opening(&sight, SCREEN_LIP, SCREEN_LAND, |_| 1.0),
             [Polished, Wall, Ledge],
         ),
         Cut::plain("crossbar", o, crossbar(), Rod),
     ];
-    let lip = opening(&glass, WINDOW_LIP, |s| {
+    let lip = opening(&glass, WINDOW_LIP, 0.0, |s| {
         lip_share(s.at, [-s.inward[0], -s.inward[1]], WINDOW_LIP)
     });
     // The glass leans back towards its foot, so the studio's light runs out down it (A4).

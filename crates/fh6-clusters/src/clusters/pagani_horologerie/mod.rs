@@ -4,7 +4,7 @@
 //! each with a satin-black printed ring, a spun silver centre and a porthole at 6 o'clock whose wheel
 //! turns with its hand, and between them the screen: the gear on its drum, the speed in figures, four
 //! rows and two bars, in the car's own type and colours (board v4.3, on v4.0's R0 PASS of 2026-12-22;
-//! plate v7.11).
+//! plate v7.12).
 //!
 //! The rev indication lives in two parts the car has (TJX's golden rule): the band on the rev
 //! counter's printed ring, which fills from `stage2` × the live shift rpm, and the two bowed light lines
