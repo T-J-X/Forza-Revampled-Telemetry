@@ -13,6 +13,12 @@
 //! - Car-aware revs: every dash is driven through model cars' pulls (`fh6_core::shift_sim`) with a
 //!   learned table or a profile (limiters from 3,400 to 24,000 rpm, a top gear, an EV with no shift
 //!   cue): its frames stay finite with no repairs, and its warm frames allocate nothing.
+//! - Steady limiter: held on the limiter at a standstill with one constant packet, no dash's frame
+//!   changes at all in `LimiterStyle::Steady` over one second (see
+//!   [`the_steady_limiter_style_never_flashes_in_any_dash`] for what that does and does not see).
+//! - Face light: only the dashes listed in `common::face_light::supported` change with it, and a
+//!   listed one that has shipped does (see
+//!   [`the_face_light_changes_the_listed_dashes_and_no_other`]).
 //! - Every dash builds and draws with no asset folder (the fallback path), hostile packets
 //!   included.
 //! - Charm lane: every dash's charm declaration (`common::charm::declaration`) passes CH2 of the
@@ -35,13 +41,13 @@
 )]
 
 use fh6_clusters::catalog;
-use fh6_clusters::common::charm;
+use fh6_clusters::common::{charm, face_light};
 use fh6_clusters::registry::REGISTRY;
 use fh6_clusters::review::{sequence_frame, DriveContext, Driver, SEQUENCE_DT, SEQUENCE_FRAMES, STATES};
 use fh6_core::shift_learn::{CarRevs, LearnedRevs, RevOverrides};
 use fh6_core::shift_sim::{SimCar, SimDrive, SimScript};
 use fh6_core::telemetry::{decode, encode, MAX_ABS, PACKET_LEN};
-use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData, PowerUnit, SpeedUnit};
+use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData, FaceLight, LimiterStyle, PowerUnit, SpeedUnit};
 use fh6_kit::math::repairs;
 use fh6_kit::testing::{Offscreen, OFFSCREEN_FORMAT};
 use fh6_kit::{wgpu, Cluster, ClusterEntry, FontChoice, Kit, Layout, Logo, Palette, Tokens, View};
@@ -816,7 +822,7 @@ struct Drive {
     tokens: Tokens,
     fonts: FontChoice,
     logo: Logo,
-    reduced_flash: bool,
+    limiter_style: LimiterStyle,
 }
 
 impl Drive {
@@ -827,15 +833,16 @@ impl Drive {
             tokens: nk.tokens.clone(),
             fonts: nk.kit.font_choice(None),
             logo: Logo::default(),
-            reduced_flash: false,
+            limiter_style: LimiterStyle::Strobe,
         }
     }
 
-    /// Speed in km/h, power in kW and reduced flash on, or the defaults (mph, hp, full flash).
-    fn set_kmh_and_reduced_flash(&mut self, on: bool) {
-        self.config.speed_unit = if on { SpeedUnit::Kmh } else { SpeedUnit::Mph };
-        self.config.power_unit = if on { PowerUnit::Kw } else { PowerUnit::Hp };
-        self.reduced_flash = on;
+    /// Speed in km/h and power in kW, or the defaults (mph, hp), with the limiter in `style`.
+    fn set_units_and_limiter(&mut self, kmh: bool, style: LimiterStyle) {
+        self.config.speed_unit = if kmh { SpeedUnit::Kmh } else { SpeedUnit::Mph };
+        self.config.power_unit = if kmh { PowerUnit::Kw } else { PowerUnit::Hp };
+        self.config.limiter_style = style;
+        self.limiter_style = style;
     }
 
     fn ctx(&self, view: View) -> DriveContext<'_> {
@@ -846,7 +853,7 @@ impl Drive {
             fonts: self.fonts,
             logo: &self.logo,
             view,
-            reduced_flash: self.reduced_flash,
+            limiter_style: self.limiter_style,
         }
     }
 }
@@ -1341,14 +1348,16 @@ fn robustness(
     let theme = entry.theme.name();
     let mut drive = Drive::new(nk, entry);
     // Whole packets from a cold start, then after a normal reading at odd frame times, in every
-    // view and with km/h, kW and reduced flash.
-    for (variant, view, kmh) in [
-        ("cockpit", View::Cockpit, false),
-        ("cockpit, km/h, kW, reduced flash", View::Cockpit, true),
-        ("hood", View::Hood, false),
-        ("chase", View::Chase, false),
+    // view, with km/h and kW, and in each limiter style (the breath, which is reduced flash, and
+    // steady, which a dash that has not adopted it shows as the breath).
+    for (variant, view, kmh, style) in [
+        ("cockpit", View::Cockpit, false, LimiterStyle::Strobe),
+        ("cockpit, km/h, kW, breath", View::Cockpit, true, LimiterStyle::Breath),
+        ("cockpit, steady limiter", View::Cockpit, false, LimiterStyle::Steady),
+        ("hood", View::Hood, false, LimiterStyle::Strobe),
+        ("chase", View::Chase, false, LimiterStyle::Strobe),
     ] {
-        drive.set_kmh_and_reduced_flash(kmh);
+        drive.set_units_and_limiter(kmh, style);
         let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
         for (name, packet) in whole {
             let what = format!("{theme}, {name}, {variant}");
@@ -1374,7 +1383,7 @@ fn robustness(
             check_frame(nk, &format!("{what}, after a reading"), since, failures);
         }
     }
-    drive.set_kmh_and_reduced_flash(false);
+    drive.set_units_and_limiter(false, LimiterStyle::Strobe);
     // One field at a time on a warm dash, in each view it is designed for.
     for view in designed_views(entry) {
         let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
@@ -1430,6 +1439,162 @@ fn g5_hostile_telemetry_and_odd_targets_stay_finite() {
         failures
     });
     assert!(failures.is_empty(), "G5 failures:\n{}", failures.join("\n"));
+}
+
+// --- The steady limiter style ---------------------------------------------------------------
+
+/// Updates on the limiter before the steady gate looks: the springs, the gear's entry, the limiter
+/// cue's ramp and the gear's 0.5 s pulse delay are all over.
+const STEADY_LEAD: u32 = 600;
+/// Frames the steady gate compares: one second, two whole periods of the 2 Hz breath.
+const STEADY_FRAMES: u32 = 60;
+/// Dashes that have not adopted `FrameInput::limiter_style`, so Steady shows as the 2 Hz breath.
+/// RetroCyber's change is in its rework; the gate fails once it is adopted, so the name goes.
+const STEADY_NOT_ADOPTED: [ClusterTheme; 1] = [ClusterTheme::RetroCyber];
+/// Dashes with no strobing part, whose frame is also still in Strobe.
+const NEVER_STROBES: [ClusterTheme; 1] = [ClusterTheme::AmgMbuxSupersport];
+
+/// The frames (of [`STEADY_FRAMES`]) that differ from the first, for `entry` held on the limiter
+/// at a standstill in `style`. Measured again when the glyph atlas grew on the way.
+fn limiter_changes(nk: &mut NoopKit, entry: &ClusterEntry, view: View, style: LimiterStyle) -> Vec<u32> {
+    // Standing still: the surfaces that travel with the car's speed do not move.
+    let packet = FH6TelemetryData {
+        is_race_on: 1,
+        engine_max_rpm: 8_700.0,
+        engine_idle_rpm: 900.0,
+        current_engine_rpm: 8_680.0,
+        gear: 4,
+        accel: 255,
+        ..FH6TelemetryData::default()
+    };
+    let mut drive = Drive::new(nk, entry);
+    drive.set_units_and_limiter(false, style);
+    let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
+    for _ in 0..4 {
+        let start = nk.kit.fonts().atlas_generation();
+        let mut cluster = nk.make(entry, true);
+        let ctx = drive.ctx(view);
+        let mut driver = Driver::new();
+        for _ in 0..STEADY_LEAD {
+            driver.step(cluster.as_mut(), &packet, &ctx, SEQUENCE_DT);
+        }
+        let mut first = None;
+        let mut changed = Vec::new();
+        for i in 0..STEADY_FRAMES {
+            driver.step(cluster.as_mut(), &packet, &ctx, SEQUENCE_DT);
+            nk.draw_complete(cluster.as_ref(), &layout);
+            let print = nk.kit.scene().fingerprint();
+            if *first.get_or_insert(print) != print {
+                changed.push(i);
+            }
+        }
+        if nk.kit.fonts().atlas_generation() == start {
+            return changed;
+        }
+    }
+    panic!("the glyph atlas grew on four runs of the same hold");
+}
+
+/// Every registry dash, so one that merges later is covered too. The recorder cannot tell a light
+/// that flashes from a surface that moves with time, so the gate allows neither: with constant
+/// telemetry at a standstill nothing in the frame may change. It does not see what only moves or
+/// flashes while the car is moving, or an animation inside a shader; the flash audit of the held
+/// sequence covers those. The same hold in Strobe must change, so the gate is known to see a flash.
+#[test]
+fn the_steady_limiter_style_never_flashes_in_any_dash() {
+    let failures = for_each_dash(true, 2, |nk, entry| {
+        let theme = entry.theme;
+        let mut failures = Vec::new();
+        for view in designed_views(entry) {
+            let steady = limiter_changes(nk, entry, view, LimiterStyle::Steady);
+            if STEADY_NOT_ADOPTED.contains(&theme) {
+                if steady.is_empty() {
+                    failures.push(format!(
+                        "{theme}, {view:?}: steady now, so take it out of STEADY_NOT_ADOPTED"
+                    ));
+                }
+            } else if !steady.is_empty() {
+                failures.push(format!(
+                    "{theme}, {view:?}: {} of {STEADY_FRAMES} frames change on the limiter in Steady (first {:?})",
+                    steady.len(),
+                    &steady[..steady.len().min(6)]
+                ));
+            }
+            let strobes = !limiter_changes(nk, entry, view, LimiterStyle::Strobe).is_empty();
+            if strobes == NEVER_STROBES.contains(&theme) {
+                failures.push(format!(
+                    "{theme}, {view:?}: the Strobe control {}",
+                    if strobes {
+                        "changes, so take it out of NEVER_STROBES"
+                    } else {
+                        "never changes, so this gate would miss a flash"
+                    }
+                ));
+            }
+        }
+        failures
+    });
+    assert!(failures.is_empty(), "steady limiter failures:\n{}", failures.join("\n"));
+}
+
+// --- Face light ------------------------------------------------------------------------------
+
+/// Updates on a review state before the Face light gate looks.
+const FACE_LEAD: u32 = 60;
+
+/// `entry`'s frames at idle and at cruise in each Face light, in the order of
+/// [`FaceLight::ALL`]. Recorded again when the glyph atlas grew on the way.
+fn face_light_frames(nk: &mut NoopKit, entry: &ClusterEntry, view: View) -> [[u64; 2]; 3] {
+    let mut drive = Drive::new(nk, entry);
+    for _ in 0..4 {
+        let start = nk.kit.fonts().atlas_generation();
+        let mut prints = [[0; 2]; 3];
+        for (light, print) in FaceLight::ALL.into_iter().zip(&mut prints) {
+            drive.config.face_light = light;
+            let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
+            let mut cluster = nk.make(entry, true);
+            let ctx = drive.ctx(view);
+            let mut driver = Driver::new();
+            for (state, slot) in STATES.iter().zip(print) {
+                driver.settle(cluster.as_mut(), state, &ctx, FACE_LEAD, SEQUENCE_DT);
+                nk.draw_complete(cluster.as_ref(), &layout);
+                *slot = nk.kit.scene().fingerprint();
+            }
+        }
+        if nk.kit.fonts().atlas_generation() == start {
+            return prints;
+        }
+    }
+    panic!("the glyph atlas grew on four runs of the same states");
+}
+
+/// The Face light is for the dashes with a still part over the house level
+/// (`common::face_light::supported`), and for no other: every other dash draws the same frame in
+/// all three choices, and a listed one that has shipped draws three different ones, so it cannot
+/// merge on the recreation terms without the way down they ask for. What each choice shows is the
+/// dash's own test: its live light must not change with it.
+#[test]
+fn the_face_light_changes_the_listed_dashes_and_no_other() {
+    let failures = for_each_dash(true, 2, |nk, entry| {
+        let theme = entry.theme;
+        let mut failures = Vec::new();
+        for view in designed_views(entry) {
+            let [real, dim, dark] = face_light_frames(nk, entry, view);
+            if !face_light::supported(theme) {
+                if dim != real || dark != real {
+                    failures.push(format!(
+                        "{theme}, {view:?}: the frame changes with the Face light, so list it in face_light::supported"
+                    ));
+                }
+            } else if catalog::is_shipped(theme) && (dim == real || dark == real || dim == dark) {
+                failures.push(format!(
+                    "{theme}, {view:?}: two Face light choices draw the same frame; it must read face_light::chosen"
+                ));
+            }
+        }
+        failures
+    });
+    assert!(failures.is_empty(), "Face light failures:\n{}", failures.join("\n"));
 }
 
 // --- Warm frames allocate nothing ------------------------------------------------------------
@@ -1748,6 +1913,7 @@ fn charm_step(
         fonts: drive.fonts,
         logo,
         view,
+        limiter_style: LimiterStyle::Strobe,
         reduced_flash: false,
     };
     pendant.update(&input);
