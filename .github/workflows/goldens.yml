@@ -100,6 +100,7 @@ jobs:
           FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters --test golden_images -- --test-threads=1 --nocapture > /tmp/draw.txt 2>&1 || { tail -60 /tmp/draw.txt; exit 1; }
           grep -E '^ *Compiling fh6-' /tmp/draw.txt | sed 's/ (.*//' || true
           grep -m1 -o 'image goldens: Write on llvmpipe.*' /tmp/draw.txt
+          grep -o 'sheet after.*' /tmp/draw.txt || true
           mkdir -p "$1"
           mv tests/golden/images/*.png "$1"/
           echo "$(ls "$1" | wc -l) pictures"

@@ -65,6 +65,7 @@ fn check(theme: ClusterTheme) {
             }
         }
     }
+    println!("sheet after {theme}: {:?}", gpu.kit.fonts().atlas_fill());
     assert!(failures.is_empty(), "golden mismatches:\n{}", failures.join("\n"));
 }
 

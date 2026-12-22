@@ -376,6 +376,11 @@ impl Atlas {
         }
     }
 
+    fn fill(&self, glyphs: impl Iterator<Item = usize>) -> (u32, u32, usize, usize) {
+        let (n, faces) = glyphs.fold((0, 0), |(n, f), g| (n + g, f + usize::from(g > 0)));
+        (self.shelf_y + self.shelf_h, self.height, n, faces)
+    }
+
     /// Reserves a `w x h` cell (1 texel of padding), growing the atlas when needed.
     fn allocate(&mut self, w: u32, h: u32) -> Option<(u32, u32)> {
         let (pw, ph) = (w + 1, h + 1);
@@ -873,6 +878,12 @@ impl Fonts {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.faces.is_empty()
+    }
+
+    /// Trial: rows used, height, glyphs, faces with glyphs.
+    #[must_use]
+    pub fn atlas_fill(&self) -> (u32, u32, usize, usize) {
+        self.atlas.fill(self.faces.iter().map(|f| f.glyphs.len()))
     }
 
     /// Bumped each time the glyph atlas grows. Growing renormalises every glyph's UVs, so two
