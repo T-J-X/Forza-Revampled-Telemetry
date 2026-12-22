@@ -9,7 +9,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 | Cloud tile | `comfyui-hero-textures` | Round 4, `_g` to `_j`, once the tile step is mended on `main`: periodic when made, no seam pass afterwards. Judge the form beside the MODIS day photo that Asset check named, the tone beside [NASA's moonlit deck](https://science.nasa.gov/earth/earth-observatory/marine-layer-clouds-off-the-california-coast-79758) |
 | Deck band | `blender-hero-assets`; `film-grade-hardware` steps 1, 2 and the double size of step 7 | The layers below. In the request, FG1 is the band beside those two photos, FG12 says "in perspective on purpose", and the lines on rims, metal and stones get "no such part" |
 | Drive laws | `instrument-motion`, `rust-testing` | `symbology.rs`, a file with no `Painter`; it may be written before the plates pass |
-| Board r4 | `penpot` MCP on one writer, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | All of item 3 in [TASK.md](TASK.md) in one sitting, from the coordinates of `RESEARCH.md` 11.13 (on the branch), with the ruling of 2026-12-22 worked in before the seat is taken |
+| Board r4 | `penpot` MCP on one writer, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | All of item 3 in [TASK.md](TASK.md) in one sitting, from the coordinates of `RESEARCH.md` 11.13 (on the branch), with the rulings of 2026-12-22 worked in before the seat is taken |
 | Code | `rust-best-practices`, `instrument-motion` | `mod.rs` is still the scaffold; one geometry table per view |
 | Direction check | `automotive-hardware-parity`, `fh6-visual-review` | The measured page beside the render; then every finished Sci-Fi dash |
 | Verify | `rust-testing`, `fh6-visual-review` | Both views; the colour-vision check matters less, the shape check more |
@@ -37,9 +37,9 @@ Marker, ladder, horizon and bank arc are one group with one place and one turn. 
 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
-| Rev line | raw rpm: 0 at the outer ends, the car's shift point at the gear's box | light has no inertia: no spring | one line a side, strokes | proposal |
-| Brackets to closed box, `SHIFT` | shift state | closed and bright on the frame it happens; the brief's 80 ms snap may only move the open corners, never delay the light | strokes | proposal |
-| Limiter flash | `on_limiter` only | the two line ends at the box, dark until then: 10 Hz, lit on the first frame; 2 Hz breath with reduced flash; simply lit in Steady | strokes | proposal, after the ruling of 2026-12-22 |
+| Rev line | raw rpm: 0 at the outer ends, then round the gear's box, the car's shift point at the last piece in the middle of its lower edge | light has no inertia: no spring | one line a side, strokes | proposal |
+| Brackets to closed box, `SHIFT` | shift state | closed but for the last piece, and bright, on the frame it happens; the brief's 80 ms snap may only move the open corners, never delay the light | strokes | proposal |
+| Limiter flash | `on_limiter` only | the last piece of the rev line, in the middle of the box's lower edge, a part of its own, dark until then: 10 Hz, lit on the first frame; 2 Hz breath with reduced flash; simply lit in Steady | strokes | ruled on 2026-12-22 ([AGENTS.md](AGENTS.md)), to build |
 | Gear change | gear | digit cuts at once; brackets open 12 px and return in 120 ms | text, strokes | proposal |
 | Speed box | speed | changes only past 0.6 of a unit | B612 Mono | proposal |
 | Rpm box | rpm | steps of 50, with 100 rpm of play | B612 Mono | proposal |

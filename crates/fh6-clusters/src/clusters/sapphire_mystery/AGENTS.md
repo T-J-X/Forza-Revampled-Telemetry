@@ -29,7 +29,7 @@ What those years tell you here (radii in 4K px from the disc's centre; measured 
 - **Marks with no dial behind them need size, not light.** Each is held to 0.20 and must still give 2.5:1 through the blur gate. At 0.20 over black v1r6's 10 px dots give 2.1:1 and its cap 28 numerals 2.0 to 2.4:1: both miss it, whatever the colour. Draw the 37 dots at 16 px, 2.8:1 with 8 px of black between them, and the numerals at cap 40, 2.5:1 or better. (computed the way `visual-review glance` measures: linear light, 960x540, sigma 1.5, the brightest 5 % of a tight box against its darkest)
 - **The stone enlarges and does nothing else.** A dome with no base is 0 px thick at its edge, so a hand slides in under it without a step: 1.14 times as wide at r 95, 1.10 at r 112, and only the last pixel goes dark. v1r6 loses it from r 112 to 120, so it reads as two pieces. Nor does sapphire split the light here: the red and blue images lie at most 0.1 px apart, and v1r6 paints bands of 1 to 2 px. The last review asked for coloured offsets, so give the number in the R0 row. (traced with the model and the indices of RESEARCH sections 4.1 and 4.2; v1r6_02 measured)
 - **One speck gives the disc away.** Whatever lies on the disc turns with the hand, so the real display is assembled under a laminar-flow hood that keeps dust out. Dust, smudges and scratches, the usual cure for a render that looks too clean, are wrong on this disc and this stone. Keep both spotless, and let no highlight on them turn with the hand. ([WorldTempus](https://en.worldtempus.com/article/watches/innovation-and-technology/cartier-to-keep-the-magic-alive-14218.html))
-- **The hidden disc is a gear wheel.** The hour disc of Cartier's Astromystérieux has 360 teeth on its rim. On our Ø520 disc that is a tooth every 4.5 px, 3.3 px high, which fits the 2 to 4 px bevel. At the limiter, the one moment the disc shows, light that toothed rim, not the smooth circle of v1r6_03, and keep it still while it is lit: turning teeth change all round the dial, against the 42 px box of the flash rule. Ask at R0. ([SJX](https://watchesbysjx.com/2016/01/sihh-2016-hands-on-with-the-cartier-astromysterieux-central-mystery-tourbillon.html); computed)
+- **The hidden disc is a gear wheel.** The hour disc of Cartier's Astromystérieux has 360 teeth on its rim. On our Ø520 disc that is a tooth every 4.5 px, 3.3 px high, which fits the 2 to 4 px bevel. At the limiter, the one moment the disc shows, light that toothed rim, not the smooth circle of v1r6_03, and keep it still while it is lit: turning teeth change all round the dial, against the 42 px box of the flash rule. Only the compact has a smooth line there ([TASK.md](TASK.md), item 1). ([SJX](https://watchesbysjx.com/2016/01/sihh-2016-hands-on-with-the-cartier-astromysterieux-central-mystery-tourbillon.html); computed)
 - **Uncoated is not invisible.** The real discs have an anti-reflective finish. Ours has none and takes 7.7 % of the light from the game behind it, up to a sharp Ø520 edge: 8.8 of 255, against 0.15 with a coat. Over black nobody sees that; over a bright road it draws the circle that must stay hidden. Draw the rim and leave the clear face out. (WorldTempus, as above; RESEARCH section 4.4)
 
 You send it back when:
@@ -44,16 +44,16 @@ You send it back when:
 
 Those marked "section 0" are from `RESEARCH.md` section 0 on PR 93's branch (orch-liquid-glass, 2026-12-01).
 
-- **No face, no ring, no visible pivot.** The disc is Ø520, clear and uncoated; it shows only as the light's thin crescent on its bevel (section 0).
+- **No face, no ring, no visible pivot.** The disc is Ø520, clear and uncoated (section 0), and only its edge is drawn (TASK.md, item 1). Below the limiter it shows only as the light's thin crescent on its bevel (section 0).
 - **The stone sits on the pivot:** Ø230, sapphire, `Profile::magnifier(115, 1.15, 1.7682)`. The gear is drawn at cap 165 and reads as 190. The hand's root runs under the stone (section 0) and is seen through it, behind the gear: the black core that hid it is gone (Lead · Design, 2026-12-09, board v1r6).
 - **Two-rate scale:** idle at 7:30, the shift point at 12, the limiter at 1:30. The lower right half stays empty for the speed (section 0).
-- **Indices:** 48 dots of 10 px on three layers at radius 240, 228 and 216, which move 0, 2 and 4 px with lateral G (section 0; v1r6 draws 240, 235 and 230). Numerals at radius 180, Barlow Semi Condensed 600, cap 28 (section 0). Number, size and place are asked again at R0, because at these sizes neither can meet the rule for scale print below.
+- **Indices:** 37 dots of 16 px, 5° apart, on one circle at radius 280 (TASK.md, item 1). They lie on three layers that move 0, 2 and 4 px with lateral G and part only then. Numerals at radius 180, Barlow Semi Condensed 600 (section 0), cap 40. Section 0's 48 dots of 10 px at radius 240, 228 and 216 and its cap 28 are out: at these sizes neither can meet the rule for scale print below.
 - **Speed** is Saira 300, cap 100, inside the disc at 6 o'clock, never on the hand's path (section 0).
 - **The wake** is three steps, 1, 0.66 and 0.33, and fades with a time constant of 400 ms. At constant revs only the two dots beside the tip stay lit (section 0).
 - **No painted colour bands on numerals and no painted crescents** (Lead · Design, 2026-12-09, boards v1r5 and v1r6). The lenses are shown by kit renders beside the board.
 - **Scale print** is at most 0.20 and at least 2.5:1 at 960x540 (Lead · Design, 2026-12-09).
 - **The lume colour** comes from the tokens, green by default and blue as the option; the hand takes the palette's primary colour.
-- **The hand is a Blender sprite in three light keys** (Lead · Design, 2026-12-22).
+- **The hand is a Blender sprite in three light keys** (Lead · Design, 2026-12-22), flat and satin with bright bevels, its tip at r 240 (TASK.md, item 1). Section 0's lit ridge, lume core, 60 px tail and tip at r 250 are out.
 - **The ComfyUI asset is the studio panorama that the sapphire mirrors.** No part gets a texture (Lead · Design, 2026-12-22).
 - **The rim's tint is `#9E51FF`,** as in optics.md; the family page takes the same value (Lead · Design, 2026-12-22).
 
@@ -68,14 +68,14 @@ TJX has given no words on this dash. These bind it from elsewhere:
 
 ## The rev limiter
 
-The dial's own dots and the disc itself carry it. The arc of 13 larger dots over v1r6 is a separate row and goes. The table is a proposal for board v1r7; Lead · Design answers it at R0.
+The dial's own dots and the disc itself carry it. The arc of 13 larger dots over v1r6 is a separate row and goes. The rim on the limiter is ruled (TASK.md, item 1). The rest of the table is a proposal for board v1r7; Lead · Design answers it at R0.
 
 | State | What shows |
 |---|---|
 | Rest | dots and numerals in their dim day colour, at most 0.20; the hand at 7:30, at most 0.50 at idle and in cruise, because it is the live reading (note to RL18, 2026-12-22) |
 | Build-up | the wake follows the hand; the 12 dots from 10 o'clock up to 12 charge in three groups of four |
 | Shift | the ten dots from 12 o'clock to the limiter turn to the shift colour, steady. The stone's edge round the gear takes it too: a 16 px dot is 4 px at 960x540, too small for RL12 alone |
-| Limiter | the rim of the hidden disc lights, steady, until 0.5 s after the last limiter frame; an upshift ends it on its frame (note to RL13, 2026-12-22). Only the last dot, where the hand's tip stands, flashes white; with its glow it fits a box of 42 px |
+| Limiter | the 360 teeth on the rim of the hidden disc light, still and steady, until 0.5 s after the last limiter frame; an upshift ends it on its frame (note to RL13, 2026-12-22). Only the last dot, where the hand's tip stands, flashes white; with its glow it fits a box of 42 px |
 
 ## What must be recognisable
 

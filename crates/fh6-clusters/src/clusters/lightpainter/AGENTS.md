@@ -45,7 +45,7 @@ You send it back when:
 
 ## Settled decisions
 
-- **The trail is the road that your lamps lit.** Board R3 passed R0 (Lead · Design, 2026-12-22 07:58 UTC) with three changes, and R3.1, which has them, is in force. The width is the speed (0.28 s x speed, 4.4 to 13 m), the brightness the throttle (0.75 stop from lifted to full), the red the brake. It fades to nothing at 2,048 m.
+- **The trail is the road that your lamps lit.** Board R3 passed R0 (Lead · Design, 2026-12-22 07:58 UTC) with three changes, and R3.1, which has them, is in force. The width is the speed (0.28 s x speed, 4.4 to 13 m), the brightness the throttle (0.75 stop from lifted to full) on top of the time spent (one stop at most; [TASK.md](TASK.md), item 1), the red the brake. It fades to nothing at 2,048 m.
 - **Exposure scale:** stops are log2(rpm / shift rpm), from −3 to the limiter. No "+" figures are drawn.
 - **The strip of nine shutter blades is gone** (board R2, 2026-12-16). The revs live in the stars of the lamps and the viewfinder's rail.
 - **Camera:** a 15 mm lens that keeps pace with the car, pitched 15 to 17° (hood 10 to 12°), 46 to 100 m away by speed. The last stretch of road always stays in the picture.
@@ -63,7 +63,7 @@ None on file for this dash. What TJX said about the category and about concept d
 
 ## The rev limiter
 
-Built into the car's lamps at "now" and the viewfinder's exposure rail. Board R3.1 is the rule. The chevrons read `sig.on_limiter`; everything else that changes on the limiter reads `sig.limiter_held`, which the kit holds for 0.5 s (PR 183, not on `main` yet).
+Built into the car's lamps at "now" and the viewfinder's exposure rail. Board R3.1 is the rule. The chevrons read `sig.on_limiter`; everything else that changes on the limiter reads `sig.limiter_held`, which the kit holds for 0.5 s (on `main` since 2026-12-22).
 
 | State | What shows |
 |---|---|
@@ -84,7 +84,7 @@ Built into the car's lamps at "now" and the viewfinder's exposure rail. Board R3
 - A shutter iris or a strip of blades (ApertureNine's), or areas that blink.
 - A road ahead, a map, or any claim of a sensor: the stroke is the past only.
 - A flat path plot, a wireframe or an outline like a neon tube.
-- Red anywhere but braking. R3's ember tail lines are an open question in [TASK.md](TASK.md).
+- Red anywhere but braking. The tail lines are dim amber ([TASK.md](TASK.md), item 1).
 - The look of ArNavWayfinder or GeodesicWell.
 - Shared ledgers (`assets/ASSETS.md` and the others) in a commit: every forge run rewrites them.
 
