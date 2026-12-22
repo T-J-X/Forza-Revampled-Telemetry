@@ -193,8 +193,13 @@ const SHIFT_CORE_LUMA: f32 = 0.66;
 /// no saturated red.
 const LIMIT_LUMA: f32 = 0.7;
 const LIMIT_CORE_LUMA: f32 = 0.9;
-/// The band's light at its two walls, as a share of its body's.
+/// The band's light at its two walls, as a share of its body's, and the four places between a wall
+/// (0) and the band's middle (1) where its light is set ([`FaradayMandala::band_across`]).
 const BAND_WALL: f32 = 0.7;
+const BAND_PLACES: [f32; 4] = [0.0, 0.35, 0.65, 1.0];
+/// v26 (rule G): the shift band's light at the third place. Its body stays the pure orange up to the
+/// second; the orange mixed with its own hot middle is salmon.
+const SHIFT_HALF_LUMA: f32 = 0.43;
 /// v22: the strobe is the band's last stretch at the limiter end (degrees): at R 230 a 9° arc
 /// at the scale's 4:30 end stands about 30 px tall, under RL13's 42.
 const STROBE_DEG: f32 = 9.0;
@@ -561,18 +566,15 @@ impl FaradayMandala {
         }
     }
 
-    /// The band's light across its width: at its walls, half way in, and in its middle.
-    fn band_across(&self) -> [Color; 3] {
+    /// The band's light across its width, at the four [`BAND_PLACES`] from a wall to the middle.
+    fn band_across(&self) -> [Color; 4] {
         let (body, middle) = self.band_light();
         let wall = body.intensity(BAND_WALL);
-        let half = if self.limiter_look() {
-            self.hot.limit_half
-        } else if self.at_shift() {
-            self.hot.shift_half
+        if self.at_shift() && !self.limiter_look() {
+            [wall, body, self.hot.shift_half, middle]
         } else {
-            wall.lerp(middle, 0.5)
-        };
-        [wall, half, middle]
+            BAND_PLACES.map(|t| wall.lerp(middle, t))
+        }
     }
 
     /// What the metal mirrors of the band: its colour, how far the lamp over the dish takes it, and
@@ -959,7 +961,7 @@ impl FaradayMandala {
     /// The lit arc of the band in colour `c` over `sweep` (radians) from the arc's start: its body
     /// with a soft glow round it (sigma 0.3 of the band's width, about 5 px), its light `across` its
     /// width (`band_across`), and both ends feathered.
-    fn draw_lit_arc(p: &mut Painter<'_>, g: &Geom, c: Color, across: [Color; 3], sweep: f32) {
+    fn draw_lit_arc(p: &mut Painter<'_>, g: &Geom, c: Color, across: [Color; 4], sweep: f32) {
         // Both ends feather over `FEATHER_DEG`, as a lamp leaks into its neighbour under the
         // diffuser: the start at 0 rpm too, so the arc never starts on a hard cut (closing panel
         // v15, finding 48).
@@ -988,16 +990,14 @@ impl FaradayMandala {
         let inner = g.band_r - g.band_w * 0.5;
         // Below the shift the middle keeps the band's hue: lerping it towards the ink washed the
         // shift orange to salmon (v16d panel, D10). From the shift only the middle runs hot.
-        let [wall, half, middle] = across;
-        p.fill(
-            &arc,
-            Gradient::radial(g.dish, outer)
-                .stop(inner / outer, wall)
-                .stop(0.5 * (inner + g.band_r) / outer, half)
-                .stop(g.band_r / outer, middle)
-                .stop(0.5 * (g.band_r + outer) / outer, half)
-                .stop(1.0, wall),
-        );
+        let mut light = Gradient::radial(g.dish, outer);
+        for (t, c) in BAND_PLACES.into_iter().zip(across) {
+            light = light.stop((inner + (g.band_r - inner) * t) / outer, c);
+        }
+        for (t, c) in BAND_PLACES.into_iter().zip(across).rev().skip(1) {
+            light = light.stop((outer - (outer - g.band_r) * t) / outer, c);
+        }
+        p.fill(&arc, light);
     }
 
     /// The strobe at the band's limiter end: the last `sweep` of the rev arc, light `ink` at
@@ -1340,28 +1340,23 @@ fn brighten(c: Color, ink: Color, luma: f32) -> Color {
     at(high)
 }
 
-/// The shift colour made hot (rule G): the shift band's middle, the limiter's body and middle, and
-/// the band half way from its walls to its middle in both. A mix of the orange and its hot middle
-/// is salmon, so that half way point has a colour of its own on the orange's hue. Worked out once
-/// for each palette, not on every frame.
+/// The shift colour made hot (rule G): the shift band on the way to its middle and in it, and the
+/// limiter's body and middle. Worked out once for each palette, not on every frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Hot {
     shift_half: Color,
     shift_core: Color,
     limit: Color,
-    limit_half: Color,
     limit_core: Color,
 }
 
 impl Hot {
     fn of(pal: &Palette) -> Self {
         let to = |luma| brighten(pal.shift, pal.roles.ink, luma);
-        let half = |body: f32, core: f32| to(0.5 * (BAND_WALL * body + core));
         Self {
-            shift_half: half(at_luminance(pal.shift, 1.0).luminance(), SHIFT_CORE_LUMA),
+            shift_half: to(SHIFT_HALF_LUMA),
             shift_core: to(SHIFT_CORE_LUMA),
             limit: to(LIMIT_LUMA),
-            limit_half: half(LIMIT_LUMA, LIMIT_CORE_LUMA),
             limit_core: to(LIMIT_CORE_LUMA),
         }
     }
