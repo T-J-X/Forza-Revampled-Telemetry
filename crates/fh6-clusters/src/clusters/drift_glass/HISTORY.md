@@ -87,3 +87,6 @@ Asked in this thread how to go on (about 19:35 UTC), TJX chose to have the kerb 
 
 ### 2026-12-22 · Orchestrator · Motorsport passes v8.5; the hood's shade gets smaller
 R0 PASS at 21:30 UTC, except the hood's shade: over a light bonnet it read as a black plate, and TJX wants no slab. Lead · Design agreed at 21:42 and gave the sizes. Hood 02 and 04 were drawn again at 22:01 (`BOARD.md`); they go to Lead · Design and TJX beside the first render of the real car. For the code: the gap figure stops 40 px before the angle.
+
+### 2026-12-22 · The first render of the real 3D car
+Look test 1, 22:32 UTC, lamp by lamp at 0 and -38 degrees. On the road at its own size the car holds: heights, wing, vents, steered wheels. Beside TJX's film it does not yet: flat grey paint, carbon chips that read as scratches, panel gaps like ink. Test 2 changes those (`TASK.md`, next action). New standing orders from TJX, in `BRIEFING.md` section 6, for the next board: TJX's own logo in the brand zone instead of a car's (`D:\FH6\shared\logos\tjx\`), a chosen ground for a car display that is only dimmed (`reviewers\dimmed\README.md`), and no new font until `reviewers\modern\MODERN.md` is there.
