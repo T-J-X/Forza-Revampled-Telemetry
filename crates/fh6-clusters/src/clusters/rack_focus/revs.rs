@@ -7,11 +7,14 @@
 //! | rest | dark | dark | lit to the rpm |
 //! | build-up, 0.90 to 0.98 of the shift rpm | pairs light outside in: go, go, amber, amber, red | dark | the red zone and the shift mark show from the first amber pair |
 //! | shift | all ten the shift lamp, steady | dark | lit cells past the shift rpm are red |
-//! | limiter | all ten red, steady | white, 10 Hz | full, steady |
+//! | limiter | all ten red, steady | white, in the driver's limiter style (10 Hz as shipped) | full, steady |
 //!
 //! Only the jewel strobes: it is one 38 px lens, so the part that changes stays inside the 42 px
-//! box of RL13 (Lead · Design, 2026-12-16).
+//! box of RL13 (Lead · Design, 2026-12-16). The strobe follows the engine on and off its cut; every
+//! other part follows the limiter look, which the kit holds through the bounce
+//! ([`Signals::limiter_held`]).
 use crate::common::ShiftLights;
+use fh6_core::LimiterStyle;
 use fh6_kit::math::finite_or;
 use fh6_kit::{Color, Palette, Signals, Tokens};
 
@@ -42,6 +45,8 @@ pub(super) struct Revs {
     /// The shared shift state: its hysteresis, its limiter split and its strobe.
     lights: ShiftLights,
     hysteresis: f32,
+    /// The limiter look: on the cut, and through its bounce.
+    held: bool,
     /// The pairs, outermost first: lit, its light (0 to 1), and what it shows.
     pairs: [(bool, f32, Look); PAIRS],
     jewel: f32,
@@ -58,6 +63,7 @@ impl Revs {
         Self {
             lights: ShiftLights::new(PODS as u32),
             hysteresis: tokens.rev_stages.hysteresis_rpm,
+            held: false,
             pairs: [(false, 0.0, Look::Stage); PAIRS],
             jewel: 0.0,
             lit: 0,
@@ -67,14 +73,16 @@ impl Revs {
         }
     }
 
-    /// Advances with this frame's signals. `t` is the frame clock (the reduced-flash breath).
-    pub(super) fn update(&mut self, sig: &Signals, palette: &Palette, t: f32, dt: f32, reduced: bool) {
+    /// Advances with this frame's signals. `t` is the frame clock (the breath of
+    /// [`LimiterStyle::Breath`]).
+    pub(super) fn update(&mut self, sig: &Signals, palette: &Palette, t: f32, dt: f32, style: LimiterStyle) {
         let limiter_rpm = finite_or(sig.limiter_rpm, 0.0);
         if !sig.race_on || limiter_rpm < 1.0 {
             let (count, hysteresis) = (self.lights.count, self.hysteresis);
             *self = Self {
                 lights: ShiftLights::new(count),
                 hysteresis,
+                held: false,
                 pairs: [(false, 0.0, Look::Stage); PAIRS],
                 jewel: 0.0,
                 lit: 0,
@@ -90,13 +98,20 @@ impl Revs {
         let cue = shift >= 1.0 && !sig.no_shift_cue;
         self.limiter_rpm = limiter_rpm;
         self.shift_at = cue.then_some((shift / limiter_rpm).min(1.0));
+        self.held = sig.limiter_held || sig.on_limiter;
+        // The strobe stops with the cut. The breath and the steady light would then flash with the
+        // engine's bounce, so they stay on through it.
+        let jewel = match style {
+            LimiterStyle::Strobe => sig.on_limiter,
+            LimiterStyle::Breath | LimiterStyle::Steady => self.held,
+        };
         self.lights
-            .update_split(sig, sig.on_limiter, self.hysteresis, palette, t, dt, reduced);
+            .update_split(sig, jewel, self.hysteresis, palette, t, dt, style);
 
         // The pods.
         let decay = (-dt / LAMP_TAU).exp();
-        let all = self.lights.over_shift();
-        let look = match (self.lights.strobing(), all) {
+        let all = self.held || self.lights.over_shift();
+        let look = match (self.held, all) {
             (true, _) => Look::Limiter,
             (_, true) => Look::Shift,
             _ => Look::Stage,
@@ -122,7 +137,7 @@ impl Revs {
         // out half a cell under that, so an engine that hunts at one speed flickers nothing.
         let cells = (rpm / limiter_rpm).min(1.0) * CELLS as f32;
         let was = self.lit;
-        if self.lights.strobing() {
+        if self.held {
             self.lit = CELLS;
         } else if cells.round() as usize > self.lit || cells < self.lit as f32 - 1.0 {
             self.lit = cells.round() as usize;
@@ -157,7 +172,7 @@ impl Revs {
 
     /// True while the steady cue under the gear shows (RL20): the shift, under the limiter.
     pub(super) fn cue(&self) -> bool {
-        self.lights.over_shift() && !self.lights.strobing()
+        self.lights.over_shift() && !self.held
     }
 
     /// The bar's lit cells.
@@ -175,7 +190,7 @@ impl Revs {
     pub(super) fn first_red(&self) -> usize {
         match self.shift_at {
             Some(at) => (at * CELLS as f32) as usize,
-            None if self.lights.strobing() => CELLS - 2,
+            None if self.held => CELLS - 2,
             None => CELLS,
         }
     }
@@ -207,9 +222,9 @@ impl Revs {
         i as f32 * self.scale().1 as f32 * 1000.0 / self.limiter_rpm.max(1.0)
     }
 
-    /// True while a light changes between packets: the strobe, or a lamp that is dying.
+    /// True while a light changes between packets: the limiter's, or a lamp that is dying.
     pub(super) fn animating(&self) -> bool {
-        self.lights.strobing() || self.tail.1 > 0.0 || self.pairs.iter().any(|&(on, light, _)| !on && light > 0.0)
+        self.held || self.tail.1 > 0.0 || self.pairs.iter().any(|&(on, light, _)| !on && light > 0.0)
     }
 }
 
@@ -225,6 +240,8 @@ fn fade(light: f32, decay: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use fh6_core::{AppConfig, FH6TelemetryData};
+    use fh6_kit::SignalSmoother;
     use std::sync::LazyLock;
 
     const DT: f32 = 1.0 / 60.0;
@@ -255,7 +272,7 @@ mod tests {
 
     fn step(r: &mut Revs, sig: &Signals, n: u32) {
         for _ in 0..n {
-            r.update(sig, &pal(), 0.0, DT, false);
+            r.update(sig, &pal(), 0.0, DT, LimiterStyle::Strobe);
         }
     }
 
@@ -315,11 +332,45 @@ mod tests {
         let rises = 1 + on.windows(2).filter(|w| !w[0] && w[1]).count();
         assert_eq!(rises, 10, "10 Hz");
         assert_eq!(on.iter().filter(|&&l| l).count(), 30, "half of the time");
-        // Reduced flash: a 2 Hz breath, never dark.
-        let mut r = fresh();
-        for i in 0..60 {
-            r.update(&at(8690.0), &p, i as f32 * DT, DT, true);
-            assert!((0.59..=1.0).contains(&r.jewel()), "{}", r.jewel());
+    }
+
+    /// The jewel's light in each frame of an engine that falls `drop` off its cut eight times a
+    /// second. Nothing else may change once the limiter look is on.
+    fn bouncing(style: LimiterStyle, drop: f32, hz: f32) -> Vec<f32> {
+        let (tokens, config) = (Tokens::default(), AppConfig::default());
+        let (mut signals, mut r) = (SignalSmoother::new(), fresh());
+        (0..(2.0 * hz) as usize)
+            .map(|i| {
+                let t = i as f32 / hz;
+                let cut = (t * 8.0).fract() >= 0.4;
+                let packet = FH6TelemetryData {
+                    is_race_on: 1,
+                    gear: 4,
+                    engine_max_rpm: 8700.0,
+                    current_engine_rpm: 8690.0 * if cut { 1.0 - drop } else { 1.0 },
+                    ..FH6TelemetryData::default()
+                };
+                let sig = signals.update(&packet, &config, &tokens, 1.0 / hz);
+                r.update(&sig, &pal(), t, 1.0 / hz, style);
+                let red = (pal().roles.warning, 1.0);
+                assert!((0..PODS).all(|i| r.pod(i, &pal()) == red), "{style:?} {drop} at {t} s");
+                assert_eq!((r.lit(), r.tail().1, r.cue()), (CELLS, 0.0, false), "{drop} at {t} s");
+                r.jewel()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn an_engine_that_bounces_on_its_cut_flashes_only_the_jewel() {
+        for (drop, hz) in [(0.03, 60.0), (0.05, 60.0), (0.08, 60.0), (0.05, 120.0), (0.08, 144.0)] {
+            let strobe = bouncing(LimiterStyle::Strobe, drop, hz);
+            assert!(strobe.iter().all(|&l| l == 0.0 || l == 1.0));
+            let rises = strobe.windows(2).filter(|w| w[1] > w[0]).count();
+            assert!((10..=20).contains(&rises), "{drop} at {hz} Hz: {rises} in 2 s");
+            let breath = bouncing(LimiterStyle::Breath, drop, hz);
+            assert!(breath.iter().all(|l| (0.59..=1.0).contains(l)));
+            assert!(breath.windows(2).all(|w| (w[1] - w[0]).abs() < 0.05), "no jump");
+            assert!(bouncing(LimiterStyle::Steady, drop, hz).iter().all(|&l| l == 1.0));
         }
     }
 
@@ -449,8 +500,8 @@ mod tests {
                 },
             ] {
                 let mut r = fresh();
-                r.update(&sig, &pal(), bad, bad, false);
-                r.update(&sig, &pal(), 0.0, DT, false);
+                r.update(&sig, &pal(), bad, bad, LimiterStyle::Strobe);
+                r.update(&sig, &pal(), 0.0, DT, LimiterStyle::Breath);
                 assert!(r.lit() <= CELLS && r.tail().0 <= CELLS && r.first_red() <= CELLS);
                 assert!((0..PODS).all(|i| r.pod(i, &pal()).1.is_finite()));
                 assert!(r.numeral_at(r.scale().0.min(20)).is_finite());

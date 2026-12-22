@@ -155,7 +155,7 @@ impl Cluster for RackFocus {
             dt,
         );
         self.rings.update(self.rack.amount(), jump, dt);
-        self.revs.update(sig, input.palette, input.t, dt, input.reduced_flash);
+        self.revs.update(sig, input.palette, input.t, dt, input.limiter_style);
         self.tiles.update(input.telemetry, sig, dt);
         self.speed.update(sig.speed);
         if jump {
@@ -164,7 +164,8 @@ impl Cluster for RackFocus {
             if sig.gear != self.gear.gear() {
                 self.left = self.gear.gear();
             }
-            self.gear.update_on_limiter(sig.gear, sig.on_limiter, dt);
+            self.gear
+                .update_on_limiter_styled(sig.gear, sig.limiter_held, input.limiter_style, dt);
         }
     }
 
