@@ -221,7 +221,7 @@ pub(super) const COCKPIT: Geom = Geom {
         numerals: Some((161.0, [18.5, 23.0])),
         accent: Band { r: 117.5, width: 5.0 },
         shift: Band { r: 115.5, width: 9.0 },
-        fuel: (Band { r: 215.0, width: 7.0 }, 5.0),
+        fuel: (Band { r: 210.9, width: 7.0 }, 5.0),
         top_mark: Some((186.0, 206.5)),
     },
     speed: Line { cap: 80.0, y: -4.0 },
@@ -276,7 +276,7 @@ pub(super) const COMPACT: Geom = Geom {
         numerals: None,
         accent: Band { r: 129.0, width: 8.0 },
         shift: Band { r: 126.5, width: 13.0 },
-        fuel: (Band { r: 199.5, width: 11.0 }, 8.0),
+        fuel: (Band { r: 195.4, width: 8.2 }, 6.2),
         top_mark: None,
     },
     speed: Line { cap: 84.0, y: -18.0 },
@@ -494,6 +494,18 @@ mod tests {
         let end = vec2(g.island.half.1 - 0.5 * g.island.height, g.island.y);
         let gap = (g.rev_center() - end).length() - 0.5 * g.island.height - g.dial.body;
         assert!(gap >= 0.0, "{gap}");
+    }
+
+    #[test]
+    fn the_cut_edge_of_a_crystal_bends_no_light_into_the_rim() {
+        // A 45 degree facet of sapphire looks 0.39 of the glass's thickness further in: 3.1 px.
+        for d in [&COCKPIT.dial, &COMPACT.dial] {
+            let seen_from = d.crystal.r - d.crystal.width - 3.1;
+            let (track, fill) = d.fuel;
+            assert!(fill <= track.width);
+            assert!(track.r + 0.5 * track.width <= seen_from, "the fuel arc shows twice");
+            assert!(track.r - 0.5 * track.width > d.floor.1, "clear of the scale's light");
+        }
     }
 
     #[test]

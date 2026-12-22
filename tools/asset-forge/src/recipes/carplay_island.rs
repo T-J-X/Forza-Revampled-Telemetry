@@ -91,7 +91,7 @@ const PANELS: [SoftBox; 4] = [
         along: [0.766, -0.643, 0.0],
         half: [1.38, 0.28],
         ends: 0.7,
-        radiance: 2.9,
+        radiance: 2.3,
     },
     // From -62 to 22 degrees: the right rim.
     SoftBox {
