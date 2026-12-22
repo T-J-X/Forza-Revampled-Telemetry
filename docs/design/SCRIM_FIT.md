@@ -112,7 +112,7 @@ In the cockpit of a car with a fit, a dash is set into the opening instead of fl
 | "BlackOled" | Valkyrie LMP1 | its wheel face is carbon itself, and two carbons side by side fight each other |
 | "CarbonFrosted": the bolted plate | Bosch DDU, Retro Cyber, Porsche Analog | a case or five bezels, set into the plate |
 
-- Wind Shield HUD floats over the binnacle, so under it the plate stands alone, in frosted carbon.
+- Windshield HUD brings "BlackOled" too: its glass floats in front of the cover, and carbon's flakes would shine through it behind the small print.
 - It counts at any strength, so nothing changes from black to carbon at 99%.
 - The row's help line names what the cluster on screen brings ("This cluster's own: Black OLED").
 

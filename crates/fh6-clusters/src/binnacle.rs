@@ -253,12 +253,10 @@ fn floats(theme: ClusterTheme) -> bool {
 /// ([`ScrimStyle::ClusterOwn`]). A screen gets one pane of black glass over the whole binnacle, with
 /// no frame, carbon or fasteners, a dash with a case or bezels is set into the carbon plate, and one
 /// that is carbon itself stands on black (Lead · Design, 2026-12-15 to 12-22; the list is in
-/// `docs/design/SCRIM_FIT.md` §2c). Under a head-up dash the plate stands alone, in carbon.
+/// `docs/design/SCRIM_FIT.md` §2c). So does one without a row, such as a head-up dash: carbon's flakes
+/// would shine through its glass behind the small print.
 #[must_use]
 pub fn own_cover(theme: ClusterTheme, cfg: &AppConfig) -> ScrimStyle {
-    if floats(theme) {
-        return ScrimStyle::PLAIN;
-    }
     row(theme, cfg).map_or(ScrimStyle::BlackOled, |row| row.cover)
 }
 
@@ -717,7 +715,7 @@ mod tests {
     #[test]
     fn a_dash_brings_its_own_cover_until_the_driver_picks_one() {
         // The list of docs/design/SCRIM_FIT.md, 2c.
-        const BLACK: [ClusterTheme; 7] = [
+        const BLACK: [ClusterTheme; 8] = [
             ClusterTheme::AmgMbuxSuperscreen,
             ClusterTheme::AmgMbuxSupersport,
             ClusterTheme::Gt7CockpitPro,
@@ -725,6 +723,7 @@ mod tests {
             ClusterTheme::TeslaAdas,
             ClusterTheme::ValkyrieLmp1,
             ClusterTheme::VisionSpatialGlass,
+            ClusterTheme::WindshieldHud,
         ];
         let tokens = Tokens::default();
         let cars = [fitted(), alpine(), calibrated(0), on_carbon(Stencil::EMPTY)];
