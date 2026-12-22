@@ -30,6 +30,7 @@ pub fn run(paths: &Paths, name: &str, body: &str, params: &serde_json::Value) ->
 
 /// Runs the script with this PC's Blender.
 fn run_local(paths: &Paths, name: &str, source: &str, params: &serde_json::Value) -> Result<String> {
+    crate::lane::require_card()?;
     if !paths.blender.is_file() {
         return Err(tool_err("blender", format!("not found at {}", paths.blender.display())));
     }
