@@ -4,13 +4,13 @@
 
 - Stage: first build, on `claude/admiring-cray-fd889f` (PR 135). `origin/main` is merged in (2026-12-22).
 - Board v2.9d is through R0 (Lead · Design, 2026-12-22, 14:30 UTC) with four spots for the plate, figures ahead of the hand at 0.45 and a gear that stays white. The monogram stays.
-- Every sprite has Asset check's PASS (plate round 23, 14:36 UTC). The plate goes back once more: three places from Asset check, four from orch-hypercar beside photo 02 (AHP11 yes, AHP3 and AHP5 not yet), four from Lead · Design. Round 24 has all eleven, and the dash's ComfyUI picture, the brushing of the right dial's cross.
-- The code follows: speed scale over 270 degrees, every small print measured again.
+- Every sprite has Asset check's PASS (round 23, 14:36 UTC). Plate round 24, with all eleven spots and the brushing of the right dial's cross from ComfyUI, is rendered (16:35 UTC) and is with Asset check, Lead · Design (stage 4) and orch-hypercar.
+- The code draws the board: speed scale over 270 degrees, every small print measured again, the limiter through the three bounces, a figure on a tab cut into it, each sprite drawn only where it holds anything.
 - First claim on every line, right behind the merge that is next (BRIEFING section 3): TJX made this dash the priority on 2026-12-16.
 
 ## Next action
 
-Render plate round 24 and both covers in three lights, then one row to Asset check (its three places, and that nothing else moved), one sheet with the eleven spots to Lead · Design (stage 4) and one line to orch-hypercar.
+The code render of the pushed head: the review set, the three bounces and the flash audits, for Lead · Design's look check and orch-hypercar's walk R1 to R12. The board drawn again on the final plate, and copied to Penpot.
 
 ## Left, in order
 
@@ -43,14 +43,14 @@ Done when: both say yes to board v2.9d.
 Lane: the 3070, a review.
 One full-size render with all that R0 changed, and one row to Asset check with the FG1 to FG12 answers and, if ComfyUI makes the brushing, its 1024 px picture.
 Done when: the plate, the covers and every sprite have PASS on A1 to A12, and Lead · Design passes them at 1:1 (stage 4). No drawing code uses them before that.
-- Done: no
+- Done: rendered; the three answers are open
 
 ### 6. Code
 Lane: a build slot.
 Two trains in `train.rs`, each side wheel with its own hand at -32/30, and the right dial's wheels at -39/52. Speed, the upper hand, has the deeper hub wheel and so the wheel at 6 o'clock and the left arm; the revs have the others. This is a reading, no photo proves it. What must hold is that each wheel turns in step with its hand and against the wheel it meshes with (Lead · Design, 2026-12-22, no. 108).
 Then the two long arms on their hands (item 1); the ring's white line and figures (item 2); both centre hands held to the data; the covers over the wheels; 1001.
 Done when: the code draws board v2.9d, and GitHub's check (dash tests, `dash_gates`, clippy) is green on the pushed head.
-- Done: written, the dash's own 35 tests pass; GitHub's check of this head is open
+- Done: written, the dash's own 38 tests pass; GitHub's check runs on every push
 
 ### 7. The look check on the code render
 Lane: a build slot, a review.
