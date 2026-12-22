@@ -54,6 +54,15 @@
 //! gives half the shorter side; a ragged edge along a side does not round the corners. No margin
 //! is added: the caller grows the shapes ([`Stencil::grown`]) by [`Learned::margin_px`].
 //!
+//! **Recess:** a binnacle can be much higher than its dials: the Alpine A110's stand in a black
+//! recess with a ring of trim, and a plate cut to the dials leaves both in sight. [`recess_over`]
+//! walks up from the tallest round dial over the mean of the frames: rows of black that end at a
+//! row [`RECESS_STEP`] times brighter, the cowl, are a recess, and its height goes into the plate
+//! ([`Stencil::binnacle_fill`]). A ring of trim that slants through the rows is not the end: each
+//! row counts by its median. Of the five measured cars only the Alpine has one, in any light
+//! from a twentieth to four times that of its frame. Rows that never end (a cabin at night) or end
+//! at once (the shade under a hood) are none.
+//!
 //! **Jitter:** per kept component, the luminance-weighted centroid of each frame (luminance above
 //! that frame's cowl, over the component and the free samples around it). A needle or a bar also
 //! moves the centroid, but as a function of the RPM, so the jitter is the spread of the centroid
@@ -89,6 +98,18 @@ const VAR_EPS: f64 = 1e-12;
 const LUMA_MAX: f32 = 1.0;
 /// Largest RPM accepted as telemetry.
 const RPM_MAX: f32 = 100_000.0;
+/// The brightest a row of a recess may be (linear luminance).
+const RECESS_DARK: f32 = 0.012;
+/// How many times brighter than the recess the row that ends it is: the cowl over it.
+pub const RECESS_STEP: f32 = 8.0;
+/// The least light a capture of 8 bits a channel tells from black.
+const RECESS_FLOOR: f32 = 3.0e-4;
+/// The least height of a recess, in heights of the dial under it.
+const RECESS_LEAST: f32 = 0.15;
+/// The greatest height of a recess, in the same heights.
+pub const RECESS_MOST: f32 = 0.60;
+/// What is skipped over the dial's top (4K px): the edge of its bezel.
+const RECESS_SKIP_PX: f32 = 10.0;
 
 /// The captured frames, as plain data.
 #[derive(Debug, Clone, Copy)]
@@ -275,6 +296,9 @@ pub struct Learned {
     /// Camera jitter: the largest per-axis standard deviation of a kept component's centroid
     /// about its RPM-driven motion, in 4K px.
     pub jitter_px: f32,
+    /// How far the dark recess round the dials reaches over the tallest round one, up to the cowl,
+    /// in 4K px ([`recess_over`]); 0 for a binnacle that ends at its dials.
+    pub recess_px: f32,
 }
 
 /// Input [`learn`] cannot use.
@@ -522,6 +546,11 @@ pub fn learn(frames: &Frames<'_>, params: &LearnParams) -> Result<Learned, Learn
         None
     };
 
+    let mean: Vec<f32> = sums.s1.iter().map(|&sum| finite_f32(sum / nf)).collect();
+    let recess = stencil
+        .tallest_dial()
+        .map_or(0.0, |dial| recess_over(dial, &mean, w, frames.origin, pps));
+
     Ok(Learned {
         stencil,
         margin_px: margin,
@@ -529,7 +558,48 @@ pub fn learn(frames: &Frames<'_>, params: &LearnParams) -> Result<Learned, Learn
         reason,
         cowl_luma: cowl,
         jitter_px: jitter,
+        recess_px: recess,
     })
+}
+
+/// How far the dark recess round `dial` (its bounds, 4K px) reaches over it, up to the brighter cowl,
+/// in 4K px, or 0 where there is none (module docs, "Recess"). `mean` holds the mean luminance
+/// (linear) of the search window, `w` samples a row from `origin`, `pps` px each.
+#[must_use]
+pub fn recess_over(dial: (f32, f32, f32, f32), mean: &[f32], w: usize, origin: (f32, f32), pps: f32) -> f32 {
+    let (x0, y0, x1, y1) = dial;
+    let h = y1 - y0;
+    let finite = [x0, y0, x1, y1, origin.0, origin.1, pps].iter().all(|v| v.is_finite());
+    if !finite || h <= 0.0 || pps <= 0.0 || w == 0 {
+        return 0.0;
+    }
+    // The middle half of the dial's height, so the slant of a round recess stays out.
+    let column = |x: f32| (((x - origin.0) / pps).max(0.0) as usize).min(w);
+    let cx = 0.5 * (x0 + x1);
+    let (c0, c1) = (column(cx - 0.25 * h), column(cx + 0.25 * h));
+    let start = (y0 - RECESS_SKIP_PX - origin.1) / pps;
+    if start < 0.0 || c1 <= c0 {
+        return 0.0;
+    }
+    let mut dark: Vec<f32> = Vec::new();
+    for r in (0..=start as usize).rev() {
+        let over = y0 - (origin.1 + (r + 1) as f32 * pps);
+        if over > RECESS_MOST * h {
+            break;
+        }
+        let Some(row) = mean.get(r * w + c0..r * w + c1) else {
+            return 0.0;
+        };
+        let level = median(&mut row.to_vec());
+        if !dark.is_empty() && level >= RECESS_STEP * median(&mut dark.clone()).max(RECESS_FLOOR) {
+            return if over >= RECESS_LEAST * h { over } else { 0.0 };
+        }
+        if level > RECESS_DARK {
+            return 0.0;
+        }
+        dark.push(level);
+    }
+    0.0
 }
 
 /// The checked shape of the input.
@@ -1221,7 +1291,7 @@ mod tests {
     }
 
     fn assert_finite(l: &Learned) {
-        for v in [l.margin_px, l.confidence, l.cowl_luma, l.jitter_px] {
+        for v in [l.margin_px, l.confidence, l.cowl_luma, l.jitter_px, l.recess_px] {
             assert!(v.is_finite(), "{l:?}");
         }
         assert!(l.stencil.shapes().iter().all(GaugeShape::is_valid), "{l:?}");
@@ -1348,6 +1418,92 @@ mod tests {
 
         // Valid, but nothing in it: a flat grey window.
         assert_eq!(run(w, h, &luma, &rpm), Err(LearnError::NoGauge));
+    }
+
+    /// The mean of a search window over a dial (100 px in radius, its top at y 300), whose rows above
+    /// it have the luminance `row(y)`: 3 px samples, with the detail of a cowl in them.
+    fn window(row: impl Fn(f32) -> f32) -> (Vec<f32>, usize, (f32, f32, f32, f32)) {
+        let (w, h) = (200, 180);
+        let mean = (0..w * h)
+            .map(|i| {
+                let level = row((i / w) as f32 * 3.0 + 1.5);
+                if i % 3 == 0 {
+                    0.6 * level
+                } else {
+                    level
+                }
+            })
+            .collect();
+        (mean, w, (200.0, 300.0, 400.0, 500.0))
+    }
+
+    #[test]
+    fn a_dark_recess_over_the_dials_ends_at_its_cowl() {
+        // As over the Alpine A110's rev counter: 80 px of black, then the cowl, and a bright line of
+        // trim that slants through the black.
+        let recess = |y: f32| if y >= 220.0 { 0.0009 } else { 0.05 };
+        for light in [4.0, 2.0, 1.0, 0.5, 0.2, 0.1, 0.05] {
+            let (mut mean, w, dial) = window(|y| light * recess(y));
+            for r in 75..95 {
+                let at = r * w + 85 + r - 75;
+                mean[at..at + 4].fill(0.3 * light);
+            }
+            let found = recess_over(dial, &mean, w, (0.0, 0.0), 3.0);
+            assert!((found - 80.0).abs() <= 3.0, "{found} px at {light} times the light");
+        }
+        for (what, row) in [
+            (
+                "the shade under a hood",
+                (|y| 0.8 * (1.0 - y / 300.0).max(0.02)) as fn(f32) -> f32,
+            ),
+            ("a gap over the dial", |y| if y >= 280.0 { 0.0009 } else { 0.05 }),
+            ("a cabin at night", |_| 0.0002),
+            ("a dim cowl", |y| if y >= 220.0 { 0.009 } else { 0.05 }),
+            ("a recess higher than any", |y| if y >= 150.0 { 0.0009 } else { 0.05 }),
+        ] {
+            let (mean, w, dial) = window(row);
+            assert_eq!(recess_over(dial, &mean, w, (0.0, 0.0), 3.0), 0.0, "{what}");
+        }
+        // Nothing a caller passes makes it fail.
+        let (mean, w, dial) = window(recess);
+        for (dial, mean, w, origin, pps) in [
+            ((f32::NAN, 300.0, 400.0, 500.0), &mean[..], w, (0.0, 0.0), 3.0),
+            ((200.0, 500.0, 400.0, 300.0), &mean[..], w, (0.0, 0.0), 3.0),
+            ((9e8, 300.0, 9.1e8, 500.0), &mean[..], w, (0.0, 0.0), 3.0),
+            (dial, &mean[..], w, (0.0, f32::INFINITY), 3.0),
+            (dial, &mean[..], w, (0.0, 400.0), 3.0),
+            (dial, &mean[..], w, (0.0, 0.0), 0.0),
+            (dial, &mean[..], 0, (0.0, 0.0), 3.0),
+            (dial, &mean[..500], w, (0.0, 0.0), 3.0),
+            (dial, &[], w, (0.0, 0.0), 3.0),
+        ] {
+            assert_eq!(
+                recess_over(dial, mean, w, origin, pps),
+                0.0,
+                "{dial:?} {origin:?} {pps}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_learn_measures_the_recess_over_the_tallest_dial() {
+        let rpm = blip(60, 800.0, 7000.0);
+        let mut luma = render(W, H, &two_dials(), &rpm, 0.0, 21);
+        assert_eq!(
+            run(W, H, &luma, &rpm).unwrap().recess_px,
+            0.0,
+            "a cowl down to the dials"
+        );
+        // The window over both dials black, from 60 px above their tops (y 1470).
+        let row = |y: f32| ((y - ORIGIN.1) / PPS) as usize;
+        for frame in luma.chunks_exact_mut(W * H) {
+            for v in &mut frame[row(1410.0) * W..row(1466.0) * W] {
+                *v = 0.001;
+            }
+        }
+        let learned = run(W, H, &luma, &rpm).unwrap();
+        assert_two_dials(&learned);
+        assert!((learned.recess_px - 60.0).abs() < 10.0, "{learned:?}");
     }
 
     #[test]

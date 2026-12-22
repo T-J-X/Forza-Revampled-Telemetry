@@ -494,7 +494,7 @@ mod tests {
 
     #[test]
     fn no_dial_slides_out_from_under_the_plate_at_speed() {
-        for (car, dials) in MEASURED_CARS {
+        for (car, dials, _) in MEASURED_CARS {
             let cfg = AppConfig {
                 oem_gauge_shapes: Stencil::from_shapes(dials),
                 ..AppConfig::default()
