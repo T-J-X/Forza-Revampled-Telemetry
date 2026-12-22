@@ -164,34 +164,32 @@ mod m {
     use super::{mat, Mat};
     use mat::metal::{ALUMINIUM, CHROME};
 
-    /// Black chrome: the frame's body and the G-meter's arm.
+    /// Black chrome: the frame's body, the G-meter's arm, its recesses and the ends of its bar. A mirror,
+    /// like every polished metal here: a rougher one smears the point in which the windows' reflection
+    /// begins (ref_03).
     pub fn black_chrome() -> Mat {
-        mat::polished([0.20, 0.20, 0.205]).rough(0.10).named("black_chrome")
+        mat::polished([0.20, 0.20, 0.205]).rough(0.05).named("black_chrome")
     }
     /// The frame's outer edge, polished to bright metal.
     pub fn edge() -> Mat {
-        mat::polished(ALUMINIUM).rough(0.16).named("polished_edge")
+        mat::polished(ALUMINIUM).rough(0.09).named("polished_edge")
     }
-    /// The lip round the screen, the recess's edge and the G-meter's bezel.
+    /// The lip round the screen, the recess's edge and the pendulum's cap.
     pub fn chrome() -> Mat {
-        mat::polished(CHROME).rough(0.11).named("chrome")
+        mat::polished(CHROME).rough(0.06).named("chrome")
     }
-    /// The airbag ring's broad band, a finer polish than its neighbours.
+    /// The airbag ring's broad band and the pendulum's bar, a finer polish than their neighbours.
     pub fn ring() -> Mat {
-        mat::polished(CHROME).rough(0.07).named("ring_chrome")
+        mat::polished(CHROME).rough(0.055).named("ring_chrome")
     }
-    /// The G-meter's scale ring: polished silver with a trace of its turning, so the studio stands in
-    /// it in bright and dark patches (ref_02, ref_13).
+    /// The G-meter's rim: smooth polished silver, a little softer than the chromes, so the windscreen
+    /// lies over its top as one broad white band (ref_02).
     pub fn scale() -> Mat {
-        mat::spun([0.80, 0.80, 0.80])
-            .rough(0.14)
-            .set("aniso", 0.35)
-            .set("grain", 0.3)
-            .named("scale_silver")
+        mat::polished([0.80, 0.80, 0.80]).rough(0.10).named("scale_silver")
     }
     /// The airbag ring's thin inner band: satin aluminium beside the polished one.
     pub fn satin() -> Mat {
-        mat::polished(ALUMINIUM).rough(0.30).named("satin_ring")
+        mat::polished(ALUMINIUM).rough(0.24).named("satin_ring")
     }
     /// The G-meter's lime face: anodised and turned very fine, so soft streaks run out from its
     /// middle (ref_02).
@@ -506,12 +504,12 @@ fn cuts(a: f32, b: f32, step: f32) -> Vec<f32> {
 }
 
 /// A band swept along a contour: one row of points per cut, joined to the next row; `z` gives a
-/// point's height and `slot` a band's material.
+/// point's height and `slot` the material of the cell round a point.
 fn sweep(
     line: impl Fn(f32) -> Vec<[f32; 2]>,
     cuts: &[f32],
     z: impl Fn([f32; 2], f32) -> f32,
-    slot: impl Fn(f32) -> u8,
+    slot: impl Fn([f32; 2], f32) -> u8,
     closed: bool,
 ) -> Mesh {
     let mut out = Mesh {
@@ -526,12 +524,13 @@ fn sweep(
     }
     let along = if closed { n } else { n.saturating_sub(1) };
     for (i, w) in cuts.windows(2).enumerate() {
-        let s = slot((w[0] + w[1]) * 0.5);
         for k in 0..along {
             let k1 = (k + 1) % n.max(1);
             let at = |row: usize, c: usize| (row * n + c) as u32;
-            out.faces.push(vec![at(i, k), at(i, k1), at(i + 1, k1), at(i + 1, k)]);
-            out.mats.push(s);
+            let face = [at(i, k), at(i, k1), at(i + 1, k1), at(i + 1, k)];
+            let middle = std::array::from_fn(|c| face.iter().map(|&v| out.verts[v as usize][c]).sum::<f32>() * 0.25);
+            out.mats.push(slot(middle, (w[0] + w[1]) * 0.5));
+            out.faces.push(face.to_vec());
         }
     }
     out
@@ -571,11 +570,11 @@ fn field(bounds: [f32; 4], step: f32, inside: impl Fn(f32, f32) -> bool, z: impl
     out
 }
 
-/// A lathe profile from a section measured inwards from radius `r`: one point every `step` px out to
-/// depth `to`, each band in the slot `slot` names.
-fn turned(r: f32, to: f32, step: f32, z: &Section, slot: impl Fn(f32) -> u8) -> Profile {
+/// A lathe profile from a section measured inwards from radius `r`: one point every `step` px over the
+/// depths of `span`, each band in the slot `slot` names.
+fn turned(r: f32, span: [f32; 2], step: f32, z: &Section, slot: impl Fn(f32) -> u8) -> Profile {
     let mut p = Profile::new();
-    let mut ds = cuts(0.0, to, step);
+    let mut ds = cuts(span[0], span[1], step);
     ds.reverse();
     for (i, &d) in ds.iter().enumerate() {
         let next = ds.get(i + 1).copied().unwrap_or(d);
@@ -625,7 +624,7 @@ fn frame_parts(weave: Option<&Weave>) -> Vec<Part> {
         frame_line,
         &cuts(0.0, g::RAIL, 0.3),
         |_, d| s.rail.at(d),
-        |d| if d > 5.3 { 2 } else { 0 },
+        |_, d| if d > 5.3 { 2 } else { 0 },
         false,
     );
     let body = field(
@@ -638,14 +637,14 @@ fn frame_parts(weave: Option<&Weave>) -> Vec<Part> {
         lip_line,
         &cuts(-1.0, g::LIP, 0.3),
         |p, e| s.lip_at(p[0], p[1], e),
-        |e| if (1.1..10.8).contains(&e) { 0 } else { 2 },
+        |_, e| if (1.1..10.8).contains(&e) { 0 } else { 2 },
         true,
     );
     let recess = sweep(
         recess_line,
         &cuts(0.0, 4.4, 0.2),
         |p, q| s.body_at(p[0], p[1]) + s.recess.at(q),
-        |q| if q > 2.7 { 2 } else { 0 },
+        |_, q| if q > 2.7 { 2 } else { 0 },
         false,
     );
     let (hw, top) = (g::RECESS[0] - 3.0, g::RECESS[1] + 3.0);
@@ -703,34 +702,128 @@ fn ring_parts() -> Vec<Part> {
         "ring",
         at,
         0.0,
-        turned(g::RING_R, 90.0, 0.4, &z, slot),
+        turned(g::RING_R, [0.0, 90.0], 0.4, &z, slot),
         vec![m::ring(), m::ring(), m::wall(), m::satin(), m::leather()],
     )]
 }
 
-/// The G-meter's section: coned bezel, dark step, scale ring, dark step, dished face.
-fn meter_section() -> Section {
-    Section::new(
-        &[
-            (0.0, 76.0),
-            (1.0, 48.0),
-            (2.2, 36.0),
-            (7.6, 25.0),
-            (9.2, 6.0),
-            (10.2, 0.0),
-            (10.8, -30.0),
-            (14.6, -34.0),
-            (15.2, -66.0),
-            (16.0, 0.0),
-            (16.6, -11.0),
-            (32.0, -14.0),
-            (33.0, -50.0),
-            (33.5, -80.0),
-            (34.4, -9.0),
-            (g::METER_R, 0.0),
-        ],
-        -10.0,
-    )
+/// The G-meter's silver rim round its lime face, read off ref_02 at five times its size: one broad
+/// polished band over the top, a long dark recess at each end of it with a small lug below, and a
+/// deeper lower half that rises to a ridge at six o'clock. Distances are px inwards from the outline,
+/// angles degrees from twelve o'clock, the same either way round.
+struct Rim {
+    over: Section,
+    under: Section,
+}
+
+impl Rim {
+    /// Where the rim ends and the turned lime face begins.
+    const END: f32 = 35.7;
+
+    fn new() -> Self {
+        // Both halves end alike: a thin bright lip, then the wall down to the face.
+        let half = |outer: [(f32, f32); 6], z0: f32| {
+            let inner = [
+                (27.0, -5.0),
+                (29.0, -9.0),
+                (29.5, 30.0),
+                (30.3, 0.0),
+                (31.1, -35.0),
+                (32.2, -62.0),
+                (33.5, -80.0),
+                (34.4, -9.0),
+                (g::METER_R, 0.0),
+            ];
+            Section::new(&[&outer[..], &inner[..]].concat(), z0)
+        };
+        Self {
+            over: half(
+                [
+                    (0.0, 76.0),
+                    (1.0, 50.0),
+                    (2.2, 36.0),
+                    (6.0, 24.0),
+                    (12.0, 14.0),
+                    (20.0, 5.0),
+                ],
+                -10.0,
+            ),
+            under: half(
+                [
+                    (0.0, 76.0),
+                    (1.0, 56.0),
+                    (2.4, 40.0),
+                    (10.6, 33.0),
+                    (11.4, 4.0),
+                    (20.0, 2.0),
+                ],
+                -14.0,
+            ),
+        }
+    }
+
+    /// The angle at `(x, y)`, px round the meter's centre, and the px a degree of it covers there.
+    fn clock(x: f32, y: f32) -> (f32, f32) {
+        (x.abs().atan2(-y).to_degrees(), x.hypot(y).max(1.0).to_radians())
+    }
+
+    /// The height at `(x, y)`.
+    fn at(&self, x: f32, y: f32) -> f32 {
+        let d = g::METER_R - x.hypot(y);
+        let (a, px) = Self::clock(x, y);
+        // 1 between two angles or two depths, falling off over `soft` px outside them.
+        let arc = |lo: f32, hi: f32, soft: f32| {
+            img::smoothstep(-soft, 0.0, (a - lo) * px) * img::smoothstep(-soft, 0.0, (hi - a) * px)
+        };
+        let deep =
+            |lo: f32, hi: f32, soft: f32| img::smoothstep(-soft, 0.0, d - lo) * img::smoothstep(-soft, 0.0, hi - d);
+        let over = self.over.at(d);
+        let under = self.under.at(d);
+        // Both halves share the lip round the face.
+        let under = under + (over - under) * img::smoothstep(27.0, 30.0, d);
+        let z = over + (under - over) * img::smoothstep(-0.5, 0.5, (a - 94.0) * px);
+        let recess = 5.5 * arc(63.0, 85.5, 0.9) * deep(5.6, 26.0, 1.0);
+        let gaps = 6.0 * (arc(86.6, 88.4, 0.5) + arc(92.8, 94.4, 0.5)).min(1.0) * deep(1.4, 27.5, 0.9);
+        let lug = 1.2 * arc(88.4, 92.8, 0.5) * deep(2.5, 26.0, 1.0);
+        let ridge = 2.4 * (-((180.0 - a) * px / 9.0).powi(2)).exp() * (1.0 - img::smoothstep(9.0, 13.0, d));
+        z - recess - gaps + lug + ridge
+    }
+
+    /// The material at `(x, y)`: silver, the dark gaps and wall, the recesses' black chrome, the face.
+    fn slot(x: f32, y: f32) -> u8 {
+        let d = g::METER_R - x.hypot(y);
+        let (a, _) = Self::clock(x, y);
+        let gap = (86.8..88.2).contains(&a) || (93.0..94.2).contains(&a);
+        if gap && (1.0..30.0).contains(&d) {
+            2
+        } else if (63.3..85.2).contains(&a) && (5.4..26.6).contains(&d) {
+            3
+        } else if d > g::METER_R - g::FACE_R {
+            4
+        } else if d > 32.6 {
+            2
+        } else {
+            0
+        }
+    }
+
+    /// The rim as rings of quads.
+    fn mesh(&self) -> Mesh {
+        const ROUND: usize = 1440;
+        let ring = |d: f32| {
+            let mut p = Vec::with_capacity(ROUND);
+            arc(&mut p, [0.0, 0.0], g::METER_R - d, 0.0, std::f32::consts::TAU, ROUND);
+            p
+        };
+        let cuts = cuts(0.0, Self::END, 0.35);
+        sweep(
+            ring,
+            &cuts,
+            |p, _| self.at(p[0], p[1]),
+            |p, _| Self::slot(p[0], p[1]),
+            true,
+        )
+    }
 }
 
 /// The scale's marks: felt force in g and whether the mark is a long one. Each stands at both ends of
@@ -749,27 +842,27 @@ const MARKS: [(f32, bool); 11] = [
     (1.5, false),
 ];
 
-/// The scale's black marks, laid on the turned ring (they follow its cone).
-fn marks(z: &Section) -> Mesh {
+/// The scale's black marks, laid on the rim (they follow its slope).
+fn marks(rim: &Rim) -> Mesh {
     let mut out = Mesh::default();
     for (force, long) in MARKS {
-        let (r0, r1, w) = if long {
-            (g::METER_R - 30.0, g::METER_R - 19.5, 1.6)
-        } else {
-            (g::METER_R - 30.0, g::METER_R - 23.5, 1.0)
-        };
+        let (r1, w) = if long { (83.0, 1.6) } else { (79.0, 1.0) };
+        let radii = cuts(72.5, r1, 0.75);
         for half in [0.0, 180.0] {
             // 0 stands straight down (the bar hangs), as on the board.
             let (s, c) = (force.atan().to_degrees() + half).to_radians().sin_cos();
             let first = out.verts.len() as u32;
-            for r in [r0, r1] {
+            for &r in &radii {
                 for side in [-w, w] {
-                    out.verts
-                        .push([-s * r + c * side, c * r + s * side, z.at(g::METER_R - r) + 0.3]);
+                    let (x, y) = (-s * r + c * side, c * r + s * side);
+                    out.verts.push([x, y, rim.at(x, y) + 0.22]);
                 }
             }
-            out.faces.push(vec![first, first + 1, first + 3, first + 2]);
-            out.mats.push(0);
+            for i in 1..radii.len() as u32 {
+                let k = first + 2 * i;
+                out.faces.push(vec![k - 2, k - 1, k + 1, k]);
+                out.mats.push(0);
+            }
         }
     }
     out
@@ -810,107 +903,102 @@ fn arm() -> Mesh {
 
 /// The G-meter without its pendulum.
 fn meter_parts() -> Vec<Part> {
-    let z = meter_section();
-    let slot = |d: f32| match d {
-        d if d > g::METER_R - g::FACE_R => 4,
-        d if d > 32.6 => 2,
-        d if d > 16.2 => 3,
-        d if d > 14.6 => 2,
-        _ => 0,
-    };
+    let rim = Rim::new();
+    let face = turned(g::METER_R, [Rim::END, g::METER_R], 0.35, &rim.over, |_| 0);
     vec![
         Part::mesh("arm", [0.0, 0.0], -40.0, arm(), vec![m::black_chrome()]),
-        Part::lathe(
-            "meter",
+        Part::lathe("face", g::METER, 0.0, face, vec![m::face()]),
+        Part::mesh(
+            "rim",
             g::METER,
             0.0,
-            turned(g::METER_R, g::METER_R, 0.35, &z, slot),
-            vec![m::chrome(), m::chrome(), m::wall(), m::scale(), m::face()],
+            rim.mesh(),
+            vec![m::scale(), m::chrome(), m::wall(), m::black_chrome(), m::face()],
         ),
-        Part::mesh("marks", g::METER, 0.0, marks(&z), vec![m::black()]),
+        Part::mesh("marks", g::METER, 0.0, marks(&rim), vec![m::black()]),
     ]
 }
 
-/// The pendulum round its own axis, hanging straight down: the needle across, the polished bar over
-/// it, and the cap.
+/// The pendulum round its own axis, hanging straight down: the hair-thin needle across with its slim
+/// heads, the polished bar over it with a dark end at either side, and the small cap (ref_02).
 fn pendulum_parts() -> Vec<Part> {
+    // The bar arches along its length, so its two halves mirror different parts of the studio (ref_02:
+    // the upper half white, the lower dark) and the light slides along it as it turns.
+    const ARCH: f32 = 8.0;
+    // Where its dark ends begin.
+    const END: f32 = 56.5;
     let [hw, hl] = g::BAR;
-    // Flat across, with a narrow chamfer (ref_02).
+    // Flat across, with a narrow chamfer.
     let across = Section::new(
         &[(0.0, 60.0), (0.6, 45.0), (1.5, 28.0), (2.1, 4.0), (2.6, 0.0), (hw, 0.0)],
         0.0,
     );
-    // The bar arches along its length, so its two halves mirror different parts of the studio (ref_02:
-    // the upper half white, the lower dark) and the light slides along it as it turns.
-    const ARCH: f32 = 8.0;
-    let bar = field(
-        [-hw, -hl, hw, hl],
-        0.25,
-        |_, _| true,
-        |x, y| across.at((hw - x.abs()).min((hl - y.abs()) * 1.4)) - ARCH * (y / hl).powi(2),
-    );
-    let head = |s: f32| {
-        outline(vec![
-            [s * (hl - 0.5), 0.0],
-            [s * (hl - 13.5), -4.6],
-            [s * (hl - 13.5), 4.6],
-        ])
+    let bar = |y0: f32, y1: f32| {
+        field(
+            [-hw, y0, hw, y1],
+            0.25,
+            |_, _| true,
+            |x, y| across.at((hw - x.abs()).min((hl - y.abs()) * 1.4)) - ARCH * (y / hl).powi(2),
+        )
     };
-    let line = outline(vec![
-        [5.0 - hl, -1.0],
-        [hl - 5.0, -1.0],
-        [hl - 5.0, 1.0],
-        [5.0 - hl, 1.0],
-    ]);
+    let head = |s: f32| outline(vec![[s * 58.4, 0.0], [s * 43.4, -3.6], [s * 43.4, 3.6]]);
+    let line = outline(vec![[-45.0, -0.9], [45.0, -0.9], [45.0, 0.9], [-45.0, 0.9]]);
     let cap = Section::new(
         &[
             (0.0, 70.0),
-            (1.2, 40.0),
-            (3.4, 18.0),
-            (4.6, 0.0),
-            (5.4, -50.0),
-            (6.0, 0.0),
-            (10.0, 0.0),
+            (0.6, 34.0),
+            (1.2, 0.0),
+            (1.7, -40.0),
+            (2.2, 0.0),
+            (6.2, 0.0),
         ],
         0.0,
     );
+    let (o, top) = ([0.0, 0.0], 0.9 + ARCH);
+    let dark = || vec![m::black_chrome()];
     vec![
         Part::extrude("needle", line, 0.0, 1.2, 0.3, m::black()),
         Part::extrude("needle_head_a", head(-1.0), 0.0, 1.6, 0.4, m::black()),
         Part::extrude("needle_head_b", head(1.0), 0.0, 1.6, 0.4, m::black()),
-        Part::mesh("bar", [0.0, 0.0], 0.9 + ARCH, bar, vec![m::ring()]),
+        Part::mesh("bar", o, top, bar(-END, END), vec![m::ring()]),
+        Part::mesh("bar_end_a", o, top - 0.5, bar(-hl, -END), dark()),
+        Part::mesh("bar_end_b", o, top - 0.5, bar(END, hl), dark()),
         Part::lathe(
             "cap",
-            [0.0, 0.0],
-            8.0,
-            turned(10.0, 10.0, 0.2, &cap, |d| if d > 5.2 { 2 } else { 0 }),
+            o,
+            top + 0.2,
+            turned(6.2, [0.0, 6.2], 0.15, &cap, |d| if d > 1.8 { 2 } else { 0 }),
             vec![m::chrome(), m::chrome(), m::black()],
         ),
     ]
 }
 
 /// One row a light, one column a sprite.
-type Levels = [(&'static str, [f32; 4]); 16];
+type Levels = [(&'static str, [f32; 4]); 20];
 
 /// How bright each light is (linear radiance as a mirror sees it after the exposure, before the grade)
 /// for the frame, the ring, the meter and the pendulum.
 const LEVELS: Levels = [
-    ("window left", [2.0, 2.0, 2.0, 2.0]),
-    ("window right", [2.0, 2.0, 2.0, 2.0]),
-    ("horizon", [1.15, 1.15, 1.15, 1.15]),
-    ("horizon side", [0.0, 1.15, 1.15, 1.15]),
-    ("low strip", [0.8, 0.0, 0.0, 0.0]),
-    ("pane", [2.3, 2.3, 2.3, 2.3]),
-    ("roof", [0.0, 0.0, 0.1, 0.75]),
-    ("sky", [0.12, 0.12, 0.12, 0.12]),
-    ("dome", [0.03, 0.03, 0.03, 0.03]),
-    ("cabin", [0.9, 0.9, 0.9, 0.9]),
-    ("key", [9.0, 9.0, 9.0, 9.0]),
-    ("rim", [3.5, 3.5, 3.5, 3.5]),
-    ("glint", [1.3, 1.3, 1.3, 1.3]),
-    ("lamp", [0.6, 0.6, 0.6, 0.6]),
-    ("side near", [0.4, 0.4, 0.4, 0.4]),
-    ("side far", [0.25, 0.25, 0.25, 0.25]),
+    ("window left", [3.0, 2.0, 0.5, 0.5]),
+    ("window right", [2.4, 0.4, 0.35, 0.2]),
+    ("lip window", [1.1, 0.0, 0.0, 0.0]),
+    ("horizon", [0.9, 0.3, 0.45, 0.4]),
+    ("horizon side", [0.0, 0.3, 0.45, 0.2]),
+    ("corner", [0.5, 0.0, 0.0, 0.0]),
+    ("spark", [1.5, 0.0, 0.0, 0.0]),
+    ("streak", [0.9, 0.0, 0.0, 0.0]),
+    ("pane", [0.0, 2.3, 0.6, 1.0]),
+    ("roof", [0.0, 0.0, 0.0, 1.2]),
+    ("hall", [0.0, 0.0, 0.4, 0.0]),
+    ("sky", [0.10, 0.12, 0.2, 0.2]),
+    ("dome", [0.02, 0.03, 0.05, 0.05]),
+    ("cabin", [0.9, 0.9, 0.9, 0.5]),
+    ("key", [4.0, 4.0, 3.0, 2.0]),
+    ("rim", [1.0, 2.0, 2.0, 0.0]),
+    ("glint", [1.0, 1.0, 0.6, 1.0]),
+    ("lamp", [0.0, 0.6, 0.5, 0.5]),
+    ("side near", [0.0, 0.4, 0.5, 0.6]),
+    ("side far", [0.0, 0.3, 0.3, 0.4]),
 ];
 
 /// [`LEVELS`] with a look test's numbers in it: `text` holds one light a line, its name, a colon and its
@@ -979,29 +1067,32 @@ fn wall(name: &'static str, az: f32, el: [f32; 2], reach: f32, x: [f32; 2], radi
 }
 
 /// How many slats a side window is built from.
-const SLATS: usize = 8;
+const SLATS: usize = 12;
 
-/// A tall window at one side of the cluster, floor to roof in slats. Each slat begins a little
+/// A tall window at one side of the cluster, in slats from floor to roof. Each slat begins a little
 /// further up or down, so the flank's reflection begins in a slanted point beside the screen's upper
 /// third and runs to the foot (ref_03); the low slats are warmer, `low`.
 fn window(out: &mut Vec<Light>, name: &'static str, az: f32, low: [f32; 3], radiance: f32) {
     let left = az > 90.0;
-    let el = |i: usize| 14.0 + 32.0 * i as f32 / SLATS as f32;
+    let el = |i: usize| 15.0 + 23.0 * i as f32 / SLATS as f32;
     for i in 0..SLATS {
         let u = (i as f32 + 0.5) / SLATS as f32;
-        let y = -92.0 + 50.0 * (1.0 - u).powf(1.4) + 400.0 * (u - 0.8).max(0.0);
+        let y = -92.0 + 62.0 * (1.0 - u).powf(1.6) + 90.0 * ((u - 0.86) / 0.14).max(0.0);
         let tint = std::array::from_fn(|c| low[c] * (1.0 - u) + CREAM[c] * u);
-        let rise = 0.78 + 0.22 * (std::f32::consts::PI * u).sin();
-        // Four overlapping boxes, so it comes up over 330 px instead of starting at once.
-        for (from, to, k) in [
-            (0.0, 190.0, 1.0),
-            (60.0, 1000.0 - y, 1.1),
-            (190.0, 1000.0 - y, 1.0),
-            (330.0, 1000.0 - y, 0.9),
-        ] {
-            let (a, b) = (y + from, y + to);
+        let rise = 0.8 + 0.2 * (std::f32::consts::PI * u).sin();
+        // Three boxes, one inside the other, so it comes up over 330 px instead of starting at once.
+        for (from, share) in [(0.0, 0.75), (150.0, 0.35), (330.0, 0.35)] {
+            let (a, b) = (y + from, 1000.0);
             let x = if left { [-b, -a] } else { [a, b] };
-            out.push(wall(name, az, [el(i), el(i + 1)], 2700.0, x, radiance * k * rise, tint));
+            out.push(wall(
+                name,
+                az,
+                [el(i), el(i + 1)],
+                2700.0,
+                x,
+                radiance * share * rise,
+                tint,
+            ));
         }
     }
 }
@@ -1054,33 +1145,120 @@ fn studio(levels: &Levels, sprite: &str, key: f32, slide: f32) -> Rig {
         &mut b,
         "window left",
         180.0 + slide,
-        [1.0, 0.90, 0.78],
+        [1.0, 0.80, 0.66],
         k("window left"),
     );
-    window(&mut b, "window right", slide, [1.0, 0.955, 0.87], k("window right"));
-    // The horizon round the front: the polished outer edge mirrors it from end to end. Its two side
-    // walls have a level of their own, because on the frame they would lie over the flanks and hide
-    // the point in which the windows' reflection begins (ref_03).
-    for (name, az, x) in [
-        ("horizon", -90.0, [-1500.0, 1500.0]),
-        ("horizon", -135.0, [-1300.0, 1300.0]),
-        ("horizon", -45.0, [-1300.0, 1300.0]),
-        ("horizon side", 180.0, [-300.0, 700.0]),
-        ("horizon side", 0.0, [-700.0, 300.0]),
-    ] {
-        b.push(wall(name, az + slide, [9.0, 22.0], 2700.0, x, k(name), COOL));
+    window(&mut b, "window right", slide, [1.0, 0.93, 0.84], k("window right"));
+    // The horizon round the front: the polished outer edge mirrors it from end to end, and it fades out
+    // inside the frame's corners in two steps.
+    let far_wall = 2700.0;
+    let front = [11.0, 24.0];
+    let across = [-1500.0, 1500.0];
+    b.push(wall(
+        "horizon",
+        slide - 90.0,
+        front,
+        far_wall,
+        across,
+        k("horizon"),
+        COOL,
+    ));
+    for end in [330.0, 560.0] {
+        for (az, x) in [(-135.0, [-end, 1300.0]), (-45.0, [-1300.0, end])] {
+            b.push(wall(
+                "horizon",
+                az + slide,
+                front,
+                far_wall,
+                x,
+                k("horizon") * 0.5,
+                COOL,
+            ));
+        }
     }
-    // Under it, a strip that only the lip round the screen is steep enough to see (ref_03: the
-    // bright line inside each flank).
+    // Its two side walls have a level of their own, because on the frame they would lie over the
+    // flanks and hide the point in which the windows' reflection begins (ref_03).
     for (az, x) in [(180.0, [-300.0, 700.0]), (0.0, [-700.0, 300.0])] {
         b.push(wall(
-            "low strip",
+            "horizon side",
+            az + slide,
+            [9.0, 22.0],
+            far_wall,
+            x,
+            k("horizon side"),
+            COOL,
+        ));
+    }
+    // What the flanks' upper ends see instead: a faint grey low beside the corners.
+    for (az, x, share) in [
+        (180.0, [150.0, 330.0], 0.5),
+        (180.0, [60.0, 330.0], 0.3),
+        (0.0, [-330.0, -150.0], 0.5),
+        (0.0, [-330.0, -60.0], 0.3),
+    ] {
+        b.push(wall(
+            "corner",
+            az + slide,
+            [9.0, 15.0],
+            far_wall,
+            x,
+            k("corner") * share,
+            COOL,
+        ));
+    }
+    // Under the windows, a strip that only the lip round the screen is steep enough to see: the bright
+    // line inside each flank, which begins a little above the flank's own (ref_03).
+    for (az, x) in [(180.0, [-1000.0, 165.0]), (0.0, [-165.0, 1000.0])] {
+        let tint = [1.0, 0.97, 0.86];
+        b.push(wall(
+            "lip window",
             az + slide,
             [3.0, 9.0],
-            2700.0,
+            far_wall,
             x,
-            k("low strip"),
-            COOL,
+            k("lip window"),
+            tint,
+        ));
+    }
+    // Low boxes on the diagonals: one spark in each corner of the lip.
+    for (az, share) in [(45.0, 1.0), (135.0, 0.8), (-45.0, 0.4), (-135.0, 0.4)] {
+        let x = [-500.0, 500.0];
+        b.push(wall(
+            "spark",
+            az + slide,
+            [2.0, 11.0],
+            far_wall,
+            x,
+            k("spark") * share,
+            CREAM,
+        ));
+    }
+    // A slim pole close over the windscreen: the one upright streak across the crown (ref_03), beside
+    // the name.
+    for half in [9.0, 14.0, 22.0] {
+        let x = [183.0 - half, 183.0 + half];
+        b.push(wall(
+            "streak",
+            slide - 90.0,
+            [46.0, 89.0],
+            500.0,
+            x,
+            k("streak") * 0.4,
+            CREAM,
+        ));
+    }
+    // The windscreen's whole opening, falling off to its sides: the broad white band over the top of
+    // the G-meter's rim (ref_02).
+    for w in [0.45, 0.72, 1.0] {
+        let x = [-1500.0 * w, 1500.0 * w];
+        b.push(wall(
+            "hall",
+            slide - 112.0,
+            [30.0, 88.0],
+            1700.0,
+            x,
+            k("hall") * 0.34,
+            CREAM,
         ));
     }
     // The roof's edge over the windscreen: the flat bar's upper half mirrors it (ref_02).
@@ -1595,9 +1773,44 @@ mod tests {
                 assert!(z.is_finite() && (-20.0..ring).contains(&z), "({x}, {y}): {z}");
             }
         }
-        for d in 0..=1000 {
-            assert!(meter_section().at(d as f32 * 0.1).is_finite());
+    }
+
+    #[test]
+    fn the_meters_rim_is_whole_and_meets_its_face() {
+        let rim = Rim::new();
+        // Its two halves end on the same height, where the turned face begins.
+        let foot = rim.over.at(Rim::END);
+        for i in 0..360 {
+            let (s, c) = (i as f32).to_radians().sin_cos();
+            let at = |d: f32| rim.at((g::METER_R - d) * c, (g::METER_R - d) * s);
+            assert!((at(Rim::END) - foot).abs() < 1e-3, "{i}");
+            for d in 0..357 {
+                let z = at(d as f32 * 0.1);
+                assert!(z.is_finite() && (-20.0..14.0).contains(&z), "{i} {d}: {z}");
+            }
         }
+        // Mirrored left and right; the recesses lie lower than the band, and the lug between its gaps.
+        let place = |deg: f32, d: f32| {
+            let (s, c) = deg.to_radians().sin_cos();
+            ((g::METER_R - d) * s, -(g::METER_R - d) * c)
+        };
+        for deg in [20.0, 75.0, 90.0, 150.0] {
+            let (x, y) = place(deg, 15.0);
+            assert_eq!(rim.at(x, y), rim.at(-x, y));
+            assert_eq!(Rim::slot(x, y), Rim::slot(-x, y));
+        }
+        let z = |deg: f32| {
+            let (x, y) = place(deg, 15.0);
+            rim.at(x, y)
+        };
+        assert!(z(75.0) < z(40.0) - 5.0 && z(87.5) < z(90.6) - 5.0);
+        assert_eq!(
+            [40.0, 75.0, 87.5, 90.6].map(|a| {
+                let (x, y) = place(a, 15.0);
+                Rim::slot(x, y)
+            }),
+            [0, 3, 2, 0]
+        );
     }
 
     #[test]
@@ -1635,7 +1848,7 @@ mod tests {
         let all = [frame_parts(None), ring_parts(), meter_parts(), pendulum_parts()]
             .map(meshes)
             .concat();
-        assert_eq!(all.len(), 8);
+        assert_eq!(all.len(), 11);
         for (name, slots, m) in all {
             assert!(!m.faces.is_empty() && m.faces.len() == m.mats.len(), "{name}");
             assert!(m.verts.iter().flatten().all(|v| v.is_finite()), "{name}");
@@ -1646,7 +1859,12 @@ mod tests {
             // Slot 1 is the library's own (see `m`), and every used slot has a material.
             assert!(m.mats.iter().all(|&s| s != 1 && (s as usize) < slots), "{name}");
         }
-        assert_eq!(marks(&meter_section()).faces.len(), 2 * MARKS.len());
+        // Every mark lies just over the rim, and none reaches the face or the outer edge.
+        let rim = Rim::new();
+        for v in marks(&rim).verts {
+            assert!((v[2] - rim.at(v[0], v[1]) - 0.22).abs() < 1e-4);
+            assert!((72.0..84.0).contains(&v[0].hypot(v[1])), "{v:?}");
+        }
     }
 
     /// What a mirror sees of a lamp (the inverse of [`softbox`]).
