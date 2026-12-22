@@ -1,79 +1,84 @@
-# ArNavWayfinder: skills, tools and reuse
+# ArNavWayfinder: skills, Blender plan and motion plan
 
-Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and its section 5 holds the GPU, Penpot and build lock rules; the phase 7 [SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md) maps the steps.
+What to load at each step still ahead, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step | Load | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) | Read [RESEARCH.md](RESEARCH.md), [adas-hud.md](../../../../../docs/design/families/adas-hud.md) and the siblings' notes [tesla_adas/RESEARCH.md](../tesla_adas/RESEARCH.md), [windshield_hud/RESEARCH.md](../windshield_hud/RESEARCH.md) and [amg_mbux_track_pace/RESEARCH.md](../amg_mbux_track_pace/RESEARCH.md). |
-| 1. R&D | web search, `anthropic-skills:built-in-browser` | Grab frames from the Mercedes and VW footage (photos 1 to 5 have no direct URL); fetch the four Commons images; confirm in game how FH6's racing line shows; look for the Mercedes owner's-manual AR pages and circuit brake-marker board sizes (leads not opened). Save to the Drive references and `D:\FH6\dashes\ar_nav_wayfinder\research\`. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (`KPR1` to `KPR5`) | No kit and no `LIBRARY GAP` in the research; inventory the kit and `common/` anyway, and record that the bespoke ComfyUI and Blender assets are still owed (section "Assets"). |
-| 2. Penpot | `penpot-<n>` tools after `gpu-lock take --lane penpot`; `driver-glance-and-motion-audit` (board checks), `automotive-hardware-parity` (`AHP11`) | Page `07 · ArNavWayfinder`: the vanishing point on X 1920 at y −140 under the gear, ten chevrons at y −292, the two rails as the tach stopping at y −40, speed on the horizon at left, lap delta and gate distance at right, the ribbon with gate arches and apex diamonds, the ghost gear beside the hero; 4 states per view for cockpit and hood, with the ghost merge and arch flattening in the motion notes. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (`KPR1`, `KPR4`, `KPR5`, `KPR8`, `KPR9`), then `comfyui-hero-textures` | The research proposes no texture; the asset rule still asks for one bespoke ComfyUI asset, visibly used. RESEARCH §5 item 8 (b), a ground plane inside the rails at 6% luminance or less, is one place a surface could live; the board decides. |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (`KPR4`, `KPR5`), then `blender-hero-assets` | The asset rule asks for one bespoke Blender asset, visibly used; the board names it. |
-| 5. Direction check | `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (`AHP1`–`AHP7`, `AHP11`), `optical-oled-physics-audit` (`OOP1`–`OOP4`, `OOP11`), `driver-glance-and-motion-audit` (`DGM1`, `DGM2`, `DGM8`, `DGM10`, `DGM15`), `design:design-critique` | Reference set: MBUX AR navigation frames and the VW ID. AR-HUD footage beside the render; the sibling sheet against the finished Apple Vision dashes and `TeslaAdas`. |
-| 6. Build | `rust-best-practices` first, `rust-skills`, `rust-patterns` | The fixed-capacity road memory and spatial hash, preallocated; `Geom` tables for both views. |
-| 7. Verify | `rust-testing`, `optical-oled-physics-audit` (`OOP9`), `driver-glance-and-motion-audit` (`DGM12`, `DGM14`) | Commands below; a recorded telemetry fixture with two passes over one road and one rewind, so the goldens show charted gates. |
-| 8. Product page | built by `preview-export` | Read the Penpot page `10 · Configurator` first. |
-| 9. Handover | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | The departures of RESEARCH §9 and the four catalog corrections of RESEARCH §4. |
-| 10. Closing review | step 5 in full, `kit-and-prebuild-reuse-gate` (`KPR1`–`KPR9`), `design:accessibility-review`, `rust-review` with `rust-skills`, then the six-lead panel (`hmi-design-director` with hat 3D, `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`) and `review-panel-checker` ([panel.md](../../../../../.claude/skills/fh6-visual-review/references/panel.md)) | Findings and yes/no only. |
+| Board R3.2 | `film-grade-hardware`, `fh6-visual-review`, `driver-glance-and-motion-audit`, the `penpot` MCP on one writer | pictures from the look test's scripts, type and layout from the R3.1 generator; every point of item 1 in `TASK.md` in one round |
+| Ground photo | `comfyui-hero-textures` | old tarmac from above with seams, patches and worn wheel tracks; no painted lines, no upscaler; it drives the road's bump and gloss, not its colour |
+| Road, kerbs, beads, gate | `film-grade-hardware`, `blender-hero-assets` | the table below; bar: the black-titanium still of the film |
+| Code | `rust-best-practices`, `instrument-motion` | camera, memory, gate rule and grain; every mover in a file without a `Painter` |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | held limiter over 21 frames or more, top gear, a slide, a hill, hood on a white bonnet, repeated view switches |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3D) | run by orch-apple-vision |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `fh6_kit::perspective`: the pinhole camera and road-curvature model ported from the v1 Tesla ADAS cluster, allocation-free; the base for the vanishing point, ribbon, gates and rails.
-- `common::adas_road` (`AdasRoad`): the family's 2.5D road scene; reuse its curvature and guards, not its ego car or traffic.
-- `common::shift` (`ShiftLights`, `RevLimiterStrobe`): the ten-chevron strip and its strobe on its own clock.
-- `common::ribbon` (`PathRibbon`): the rails and the driving-line ribbon (long paths in chunks, as the pilot's lessons say).
-- `common::hero_gear`, `common::speed` (`TabularSpeed`), `common::label` (`MicroLabel`, `LogoZone`).
-- `fh6_kit::anim` (the `ribbon`, `fast` and `materialize` motions), `text` (MSDF Saira Condensed 800, Saira Light, Titillium Web 600), `palette` and `tokens` (`inkMuted`, `accent`, `caution`, `warning`), `logo::CarLogo`.
-- Shared file: `assets/glass/blue_noise_128.png` to dither the gate glows and an optional ground.
-- Not used: the `tesla_adas` car sprites and any glass.
-- `fh6_core::trail` stores only x and z for 120 nodes and returns a `Vec`, so it cannot hold the road memory. RESEARCH §8 lists the code needs for the handover: a fixed-capacity memory and hash (in `fh6-core`, which is shared code the coordinator schedules, or in this module), a recorded fixture, and a `dash_gates` probe for the race fields and the driving-line bytes.
+A view into a road, built in the dash's own camera. From the ground up: the road, two kerbs with a bead each, and the gate. The look test of 2026-12-22 has a first version of every part; sizes are from `body.py` and `look3.json`, the gate's from look test 4 (`body4.py`).
 
-## Assets
+| Part | Material and finish | Edge and light | Made with | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Road, standing | old dark tarmac with a 3 mm bump: grit, seams and patches 0.1 to 2 m large; worn wheel tracks glossier | black except in the light of the kerbs, the gate and the way ahead | `asphalt()`, its bump from the ComfyUI photo | look test: grit and tracks, no seams or patches | beside `ref_01`: seams and patches show in the light |
+| Road, running | the same road with `stones`, `grit` and `lane` off | the same light | the same passes once more | new; look test 4's light picture still has stones that stand still | nothing in it shows which way the car goes |
+| Kerb, body | black titanium extrusion, 206 x 125 mm: brushed ledge behind the light, 7 mm groove in the top, outer edge rolled at 20 mm | two polished lips of 6 mm that gleam and go dark along the run; p95 .20, max .35 on every key | `kerb_profile()`, `prism()` | look test 3: p95 .32, spots at 1.0 | beside film still 03, at the near end and at the gear end |
+| Kerb, light face | frosted acrylic at 45°, 92 mm between the lips, crowned 4 mm, set back behind both | hot in the middle, softer at the lips; levels in `AGENTS.md` | material `pipe` | look test 4, by the chat's own numbers: bare .006, lit .45 at most in cruise, where .04 and .50 are allowed; a 6% ripple left of the LEDs | lit and bare part differ in the blur gate |
+| Kerb, near end | 12 mm plate, polished 3 mm chamfer, three screws | the chamfer catches the key | `plate_y`, `lathe_y` | look test; open question 2 | it does not ride along with the car |
+| Limiter bead | stepped lens, 31 px, in a machined bezel, 39 px, on a short neck | off: dark rings; on: white-hot, nothing past 42 px | `lathe_y`, material `lens` | look test | two lamps, not two discs |
+| Gate, frame | black titanium portal in one piece, 2.4 x 1.0 m, members 0.16 m, corners rounded at 0.30 m | 16 mm polished chamfer; a face that falls from light to dark | `portal()` | look test 4; plates v3: one flat grey, .0153 to .0161 | 158 px wide at 30 m, lintel below the horizon; beside film still 03 |
+| Gate, light guide | frosted, 54 mm wide, in a milled slot with black walls, 4 mm under the face | hottest in the middle; its light on both lips and on the road at both feet | a slot in `portal()`'s ring, the guide in it | look test 4 lets it into the face (`body4.py`); v3 stood 15 mm proud | a lit tube in a slot, not a stripe |
+| Logo on the road | no part: light in the shape of the car's wordmark, or the name TJX | grain of the road shows in it | `common::label::logo_zone`, drawn with `BlendMode::Add` | look test, Porsche | readable on the dark and on the amber road |
+| Far gates, way ahead, sill | drawn light, no hardware | a hot core and a soft edge; strokes of 3 px or more (R1 review) | kit paths | look test | light, not metal |
 
-- **Pre-build kit:** none.
-- **Recipe:** [ar_nav_wayfinder.rs](../../../../../tools/asset-forge/src/recipes/ar_nav_wayfinder.rs), registered and empty. Replace the body of its `build`.
-- **Commands:**
-  - `cargo run --release -p asset-forge -- --lane cloud --masters ar_nav_wayfinder build --set ar_nav_wayfinder`
-  - `cargo run --release -p asset-forge -- --lane cloud prebuild ar_nav_wayfinder` only if a kit is added for it
-- **Work the research calls for:** none; the brief and RESEARCH §8 say every part is a stroke, an SDF or a triangle strip. That conflicts with the asset rule (one bespoke ComfyUI and one bespoke Blender asset, visibly used): the board picks them and the handover records the choice. Every asset at 4K, a row in `assets/clusters/ar_nav_wayfinder/ASSETS.md`.
-- **Masters:** `D:\FH6\dashes\ar_nav_wayfinder\masters\` (`--masters` writes there first); Google Drive `FH6 WheelDash v2 - 4K Masters\ar_nav_wayfinder\` is the fallback.
+- **Into the recipe.** The look test is Python on D:, and the repo takes only Rust. Put the parts into `tools/asset-forge/src/recipes/ar_nav_wayfinder.rs` as `Part::mesh` with one material per band (`Mesh.mats`), so that Asset check judges what the repo can rebuild.
+- **The hood** has the same kerb at ±4.03 m. R3.1's rails run there from 16.6 to 33.2 m, where the light face is 12 px wide at the near end, against 22 px in the cockpit. From the bottom corner, 11.1 m, it is 17 px (computed, the face alone).
+- **Every material on its own strip first**, as in `film-grade-hardware`: the kerb's lips and the gate's chamfer failed on brightness, not on shape.
 
-## Penpot
+## Motion plan
 
-- Page `07 · ArNavWayfinder` in the master file (ID in [PENPOT.md](../../../../../docs/design/PENPOT.md)). Page and board IDs: not recorded (none in `README.md`; no `HANDOVER.md`).
-- Take a copy with `gpu-lock take --lane penpot` and use only that copy's tools. Export every board to `D:\FH6\dashes\ar_nav_wayfinder\boards\`.
+The memory, the camera, the revs and the gate rule are written (`road_memory.rs`, `view.rs`, `revs.rs`, `guide.rs`; on the branch with their tests since `b397ab07`, 2026-12-22); nothing is drawn yet. Constants come from R3.1, Lead · Design's answers, `RESEARCH.md` and the computed values in `AGENTS.md`; spring names are the tokens in `data/design_tokens.json`.
 
-## Review commands
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Kerb fill | rpm with its rate, idle to limiter | `ribbon` spring, 0.070 s, ζ 0.9, with feed-forward; none for 0.15 s after a gear change; rests on the peak of a limiter bounce; never past the data (`instrument-motion` section 3) | the baked bare face, and on it one four-cornered `Shape::Polygon` a side whose corners come from the camera | look test |
+| Its light on the road | the fill's own value and colour, on its frame | none of its own | one picture of the full light, `ImagePaint::tint`, `BlendMode::Add`, cut by `Painter::clip` at the row 2176 / z (hood 2660 / z) of the fill's end | look test: 10 slices |
+| Shift look and sill | `shift_rpm`, live | exact frame, steady, no spring | tint of face, light and sill | `revs.rs`; the drawing is left |
+| Limiter beads | `on_limiter` | 10 Hz strobe; 2 Hz breath at 40% with reduced flash | the two lenses only | `revs.rs`; the drawing is left |
+| Road, standing to running | speed | cross-fade from 1 to 3 m/s, where the near road moves 1 to 3 px a frame (computed) | two baked pictures | new |
+| The grain | the car's path: speed, slip angle, frame time | marks at fixed places on the road, each as long as one frame of travel, 0.83 m at 50 m/s and 60 Hz | `Shape::line` between two projected points, `BlendMode::Multiply` over the light, so that it shows only where light falls | look test: a photo tile smeared on the CPU, which the kit cannot draw |
+| Swing in a slide | `Signals::slip_deg`, smoothed over 80 ms by the kit | true camera, 25° at most, off below 5 m/s; eased in from 5 to 8 m/s (proposal) | yaw of the camera for road, gates and grain | settled 2026-12-22; written in `view.rs` |
+| The view itself | position, direction of travel, remembered heights | direction: the last 0.5 m plus curvature x (0.25 m + the distance since); the slope under the car off every height (the memory does it); between packets carried on by speed x time, one packet at most (proposal) | `Camera25`, eye (0, 1.1, 0), no pitch, horizon at y -100, hood -60 | the direction still comes in steps |
+| Remembered road | the memory's 200 points, 2 m apart | drawn from the view each frame, no spring | `Camera25::project`, two edges as light on the asphalt | look test |
+| Uncharted line | lateral G / max(v, 3)² | full to 1 s of travel, gone at 2 s | `RoadCurve { kappa, tan_beta: 0.0 }`, one line | board draws a whole road: item 1 |
+| Gate's size and place | distance along the remembered path | f x 2.4 / z by f x 1.0 / z, then the agreed floor; width times the cosine of the road's turn; no spring | `Painter::nine_slice`; its insets grow with the post, f x 0.16 / z: 3 px at 95 m, 16 px at 20 m | true size in `view.rs`; the floor is left |
+| Gate near the gear, the sill and the car | px to gear and sill; metres to the car | fades within 12 px of the first two (settled), and from 20 m to 12 m of the car (proposal) | opacity of frame, guide and its light on the road | new |
+| Passed gate | the car crosses it | lies flat, and the next one rises over 200 ms (`materialize`) | plate squeezed on its base line | board |
+| Dashes of a gate seen once | the gate's size | a fixed number a side, so that they grow with it; dashes of 14 px crawl round the frame | short strokes | board, 14 px |
+| Target-gear ghost | brake point ahead | shows from max(150 m, 4 s x speed) (proposal); when it merges, the gear's rim flashes one frame at 60%, left out with reduced flash | `HeroGear` tint | the rule is in `guide.rs` |
+| Parallax | felt G | 4 px per g near, 0 at the horizon; critically damped at 12 rad/s, token `parallax` | offset per depth | board |
+| Lap delta | the memory's times, only while the road is matched; the game's fields once they are checked | held by `Hysteresis`, 5 Hz in `guide.rs` | `TabularSpeed` style digits | board shows it uncharted: item 1 |
 
-Run from the repo root. `gpu-lock` is `"$USERPROFILE/Documents/Dash_Tools/bin/gpu-lock.exe"`; the thread name is `Build ArNavWayfinder dash`.
+## Reuse
 
-| Command | Lane |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster ArNavWayfinder` (cockpit and hood) | GPU: `gpu-lock run` (local card) |
-| `cargo run --release -p visual-review -- glance` on `*_cockpit.png` and `hood_*.png`, `static` for both views, `flash mockups/ArNavWayfinder/sequence --frames 30-41` (only the chevrons), `motion`, `cvd` (gate states also read as dashed or solid and by weight), `stretch`, `blind`, `sheet`, `annotate` ([commands.md](../../../../../.claude/skills/fh6-visual-review/references/commands.md)) | no GPU lock; the cargo run takes `--lane build` |
-| `cargo test -p fh6-clusters ar_nav_wayfinder` (goldens on lavapipe in WSL, [goldens.md](../../../../../docs/goldens.md)) | `--lane build`; never a card golden |
-| `cargo test -p fh6-clusters --test dash_gates` | `--lane build`, no GPU |
-| `cargo clippy -p fh6-clusters -p asset-forge --all-targets -- -D warnings`; `rustfmt --edition 2021 --check` on this folder and the recipe | `--lane build` (`rustfmt` needs no lock) |
-| Live bench: `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster ArNavWayfinder --stats --bench-seconds 60 --bench-out mockups/ArNavWayfinder/live_bench.md` with `mock-udp --scenario bmw_m4_cs`, then with `--scenario parked`, and once on a scaffold dash; switch cockpit and hood repeatedly for `DGM12` | GPU: `gpu-lock run`; tell TJX first |
+- `perspective::Camera25` with its fields set by hand, never `Camera25::adas`; `RoadCurve` with `kappa` from lateral G, because `from_motion` wants the unverified yaw rate; `HeroGear`, `TabularSpeed` and `label::logo_zone` from `common`; kit `Hysteresis`, `StrobeClock`, the blue-noise tile.
+- Not `AdasRoad` with its traffic. Not `fh6_core::trail`: it keeps 120 points and no brake data.
+- `road_memory.rs` is the path ring that Lightpainter needs too. Offer it as a shared part before a second one is written.
 
-## Who to ask, and the asset gate (2026-12-09)
+## Commands
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
+Run each through its lane (shared rules).
 
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+```
+cargo test -p fh6-clusters ar_nav_wayfinder
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters ar_nav_wayfinder build --set ar_nav_wayfinder
+cargo run --release -p preview-export -- --cluster ArNavWayfinder --out D:\FH6\dashes\ar_nav_wayfinder\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\ArNavWayfinder\held_sequence --frames 45-71
+```
 
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+## Gaps
+
+- The review states start with an empty memory, so no gate shows. The goldens need a fixture with two passes, or a pre-roll in the review tool (coordinator).
+- KIT GAP: no picture in perspective (`ImagePaint` fills an upright rectangle, `MeshData` has no texture coordinates) and no dashed stroke. The look test's moving photo tile needs the first; a grain of lines does not.
+- LIBRARY GAP: `Frame::persp` has a lens and a tilt but no lens shift. The look test sets Blender's `shift_y` itself; the recipe cannot hold this level camera until the library has it (Tools · Blender).
+- FG12 of `film-grade-hardware` keeps perspective out of a plate. The R3.2 request says that these plates are rendered through the board's camera, and Lead · Design's four yes name no objection. Quote both in the Asset check row.

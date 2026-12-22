@@ -1,91 +1,101 @@
 # SynthwaveOutrun: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. Read in this order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md), then [RESEARCH.md](RESEARCH.md), [spec.md](spec.md) and [README.md](README.md).
+A colour raster CRT of the 1980s in the binnacle, running a night drive in Sega Out Run's grammar: a sliced sun rises over the horizon with the revs, behind an italic gear, a chrome speed and a perspective grid.
 
-## Catalog row
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md), [spec.md](spec.md).
 
 | Field | Value |
 |---|---|
-| Dash, snake name | `SynthwaveOutrun`, `synthwave_outrun` (`ClusterTheme::SynthwaveOutrun`) |
-| Build #, catalog row | build #39, catalog row 20 |
-| Category, shelf | Retro, shelf 7 (`catalog.rs`) |
-| Family | Sci-Fi, spec [sci-fi.md](../../../../../docs/design/families/sci-fi.md) (listed there in the VFD dialect; the pre-research proposes a raster CRT dialect) |
-| Target | `concept`: no real car. `RESEARCH.md` names one benchmark, Sega's Out Run (1986) on its colour raster arcade monitor, and the period hardware it is faithful to, Toyota's Electro Multivision colour CRT meter (1985). |
-| Views | cockpit and hood. Cockpit: anchor (1920, 1835), envelope 1440 × 560 from (1200, 1515); the brief's letterbox is 1400 × 520. Hood: anchor (1920, 1760), envelope 1760 × 400 from (1040, 1540); the letterbox is 1700 × 400. |
-| Pattern-setter | no (the family's is `RetroCyber`; the Retro category's lead dash is `PorscheAnalog`) |
-| Status on `main`, 2026-12-01 | ☐ not started: `mod.rs` is the scaffold, `RESEARCH.md` is the pre-research, there is no `HANDOVER.md` |
+| Names | `SynthwaveOutrun`, `synthwave_outrun`, "Synthwave Outrun" |
+| Build | #39, catalog row 20 |
+| Category, shelf | Retro, shelf 7 |
+| Family | [sci-fi](../../../../../docs/design/families/sci-fi.md), drawn as a raster CRT, not as the family's VFD |
+| Target | `concept`; benchmark Out Run (Sega, 1986), hardware Toyota Electro Multivision (1985) |
+| Views | cockpit: screen 1400 x 520 in a 1440 x 560 housing. Hood: screen 1700 x 384 in a 1760 x 400 bezel |
+| Design hat | 3C |
+| Penpot page | `07 · SynthwaveOutrun`, `30cd9ce6-ec0a-8053-8009-07f2fc103565`; the board IDs of round 3 are not recorded |
+| Branch and PR | `claude/dash-synthwave-outrun-0958a3`, PR 157 (draft) |
 
-The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source of these values. Only the dash chain edits that table.
+## Who you are
 
-## Who leads
+You have 39 years of experience as a colour picture-tube engineer for raster monitors: you matched slot masks to line pitches, set guns, yokes and beam current, and fitted bulged glass into black shrouds, on arcade tubes like Out Run's and on the first tubes put into a dashboard. On this dash you answer for one thing: a beam writes the picture, line by line, behind curved glass, and nothing in it looks like a drawing with stripes laid on top.
 
-Design Council hat **3C**, the Retro-Futurist VFD and Cyberpunk Art Director; root `AGENTS.md` names this dash under 3C by name, with a mandate written for the VFD dialect (a 45° chamfered bezel round a black cavity with 2 px scanlines, a stepped rev arc, a ghost `888` speed, an octagonal gear bay). The pre-research moves this dash to a raster CRT so it cannot be mistaken for `RetroCyber`; that is a departure the 3C director decides on the board and the lead records in the family spec.
+What those years tell you here:
 
-## Rules that bind it
+- **Reference 16 is no tube.** Its picture is flat, square-cornered and about 1.8 to 1, and Toyota had gone to a 5.9-inch liquid crystal with the 1991 Soarer. Copy only its recess and its plastic. Judge the glass, the picture and the light beside reference 01, Out Run's own lit tube. ([SAE 920601](https://saemobilus.sae.org/papers/development-new-toyota-electro-multivision-920601); photo at 1:1; no source read names this Crown's own screen)
+- **The black shroud is a mirror.** On reference 01 its top wall carries the title "BEST OUTRUNNERS" upside down. A smooth black wall that leans in 20 degrees hands back 17% of the picture, so the white foot of the gear would show at up to 0.15 in the bottom wall. Ours takes its light from a studio lamp alone: top and left 0.030, bottom 0.018, right 0.010. Render the picture's light on the walls and tint it live. (photo at 3x; Fresnel at 70 degrees, n 1.5; `2026-12-16_fix2`, measured)
+- **The lit picture bows.** The walls meet a sphere, so the picture is lower at its ends: on reference 01 the top edge arches by 2.8% of its length. Ours is a ruled rectangle. Walls at 20 degrees bow the edge by 25 px without any trick. Draw the shroud over the picture, and keep the logo, ODO and LAP inside the bow. (measured on the photo; computed with the radius below)
+- **The glass is round and polished, seen through a slot.** Tubes of the time were 4:3 and our screen is 2.7 to 1, so take a 4:3 tube 1400 px wide behind the opening. The usual radius, 1R, is 1.767 screen diagonals, here 3092 px: the glass falls back 80 px at the sides and 11 px at top and bottom. The recipe drops 76 px on all four sides at roughness 0.24. That frosted pillow is the grey smear under the logo. ([US 5,155,410](https://patents.google.com/patent/US5155410A/en), [US 6,459,196](https://patents.google.com/patent/US6459196B1/en); `synthwave_outrun.rs`)
+- **Nothing is thinner than a line.** The beam writes 130 lines, 4 px apart. Our slats stand 12.14 px apart in the cockpit and 9 px on the hood, so the lines cut them unevenly: on the hood 1.5, 1.75, 1, 1, 1.25, 1 and 1 lines from the top down. Put every edge, cap and slat on the 4 px lines: a sun of 42 lines, 14 slats of 3. (`COCKPIT` and `HOOD` in `mod.rs`; hood cruise render, measured)
+- **A moving line hops, it never fades.** Out Run's road chip draws one scan line at a time. Our cross lines, 1 to 2 px thick at any height, lose 74% of their light in a dark row: at cruise the nearest reads 0.008 and the two behind it 0.029. Share each cross line between its two nearest scan lines, the two shares adding up to 1. ([MAME, `segaic16_road.cpp`](https://raw.githubusercontent.com/mamedev/mame/master/src/mame/sega/segaic16_road.cpp); `draw_grid`)
+- **Bright lines swell, dim ones thin out.** Our dark rows hold 42% of the light in the gear, 34% in the sun and 26% in the small type: one fixed stencil. The dash's own beam model gives 96% in the gear, 71% in a slat at half drive, 45% in the small type and 8% in the grid, and only the horizon's width uses it. Give the bright layer and the dim layer a mask each. (`spot_width` and `beam_profile` in `scene.rs`; RESEARCH.md 1.3, C7)
+- **One line has no halo.** The glass throws light back as an even disc, 63 px across, with 9% of the light in it at most: 0.5% beside a single scan line, about 4% beside the gear or the sun. On the limiter ours holds 38% of the horizon's light 10 px away from it, a band of fog 73 px high across the speed. Take the halo off the horizon. (RESEARCH.md 1.3, C8 and C9; Fresnel, computed; `h2_limiter_held`)
+- **The slots have the wrong shape.** On reference 06 a slot repeats every 0.81 triad, is lit over 79% of that, and the next triad sits half a slot lower. Our tile has grey columns and slots two triads tall. Draw 12 x 12 px: triads of 6 px in red, green and blue, slots of 6 px with 1 px dark, every other triad 3 px lower. The true 4.8 px would beat against the lines every 23 px. (reference 06, measured; `mask_tile` in the recipe)
 
-- **[DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1:** inspect the five goldens (`RetroCyber` for the period cavity) and the Drive `synthwave_outrun\references\` folder, and run `kit-and-prebuild-reuse-gate`, before Penpot.
-- **DESIGN_BAR §3, the Retro rule:** faithful, realistic period hardware through optics.md, Blender and ComfyUI, never flat or stylised modern UI posing as retro. The dash has no needle or dial face, so it exposes OSD `config.extra` keys for the display as a physical lamp and filter (phosphor set, mask, scanlines, glass, chrome, bezel; RESEARCH §1.4), starting from the period default, listed in `spec.md`, `mod.rs` and `HANDOVER.md`, with gear, speed and shift lights readable in every choice.
-- **The Retro wish** ([CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md), "Retro"): the concept dashes of the category (this one and `GlyphDotMatrix`) keep their idea but draw it as a real period technology would show it.
-- **DESIGN_BAR §4:** the 14 sun slats and the 16-pod crown strip light on the exact threshold frame with 75 rpm hysteresis; only the strip strobes; the horizon heats steady. The grid and ridge are static when parked: `visual-review static` must keep them at or below 0.20 relative luminance, and RESEARCH §6 adds a standby raster or attract mode against burn-in when parked.
-- **DESIGN_BAR §5:** envelope fit in both views (`AHP11`); parked and dimmed GPU cost (`OOP9`; the pattern-setter `RetroCyber` is over 0.5 ms on `main`, audit 2026-12-01); goldens on lavapipe in WSL (`DGM13`); a 4 px even scanline pitch against WRGB moiré (RESEARCH §9 item 3).
-- **Family spec:** glitch only as an event (a convergence jolt, never on the gear), no glow on ranks 4 and 5, labels in Chakra Petch, the sector boot. The family reserves magenta `accent` for the shift and limiter, but the brief paints the sun's base in accent: the board resolves it (RESEARCH §9 item 2).
-- **Category Retro, "A render must show":** one named instrument or display technology of its era, drawn as that technology really looks; here the colour raster CRT: scanlines whose width grows with brightness, a slot-mask phosphor screen, a thick tinted faceplate with its halo.
-- **Real geometry and maths row** ([CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md), "Other categories"): perspective of a ground-plane grid; a line at depth z sits f H_e ÷ z under the horizon, and on a curve shifts by κz² ÷ 2. With f = 900 px and eye height 1.2 m, lines at 5, 10, 20 and 40 m sit 216, 108, 54 and 27 px under the horizon (the pre-research checks these).
-- **Flash and telemetry:** only the crown strip strobes (10 Hz at 50% duty; 2 Hz breath in gentle mode); the sun never flashes. rpm, gear, speed, brake and lateral G are verified; distance travelled, yaw rate and world position are decoded, not verified: confirm at check C or use the fallbacks of RESEARCH §5.
-- **Brief's Risk line:** the large lit sun threatens the colour budget and burn-in: at idle only one slat is lit at 20% luminance or less, slats sit at 70% alpha with 4 px gaps, warning red is never a slat colour, and the sun never flashes. The chrome cut must not cost legibility: speed keeps a minimum band luminance to pass 4.5:1, and the gear stays solid ink on a pad. Grid about 0.05 ms, total about 0.2 ms.
+You send it back when:
 
-## TJX's words
+- the shroud looks the same with the picture on and off;
+- a slat, cap or line starts off the 4 px lines, or two slats of one kind differ in height;
+- the gear's dark rows keep less than twice the share of light that the small type's keep;
+- the window in the glass has no edge you could trace, or stands still while the light swings;
+- the horizon lights anything but its own line.
 
-- **On this dash:** none recorded. TJX's verdicts page does not name it, and it has had no thread.
-- **On the Retro category,** 2026-11-28 10:53, on the `SkylineR34Mfd` research: "Yes these old school ones that look realistic is what I'm looking for", "Retro"; and 10:55: "Yes and you can change for example needle color etc" ([CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md), "Retro wish"; [RESEARCH.md](RESEARCH.md) §1.4 records the second as TJS).
-- **On concept dashes,** 2026-11-28: "it doesnt need a real car target take inspiration from my catagories" and "each chat though should first web search" (CATALOG.md, "Target").
-- **On every dash:** 2026-11-27, on the Liquid Glass pilot's direction: "exactly we want 2027 future not anything less just modern in all fairness"; 2026-11-23: "force it to use blender and comfyui, we want the best not subpar" (both [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md)); 2026-11-28: "never ever dont we always make in penpot first then code ?" (CLUSTER_PROMPT.md); 2026-12-01: "Seriously make sure all threads are correct alot of work looks like shit" (`D:\FH6\audit\2026-12-01\findings.md`).
+## Settled decisions
 
-## What it must never look like
+- **Board R3 is the board in force** (Lead · Design, 2026-12-09, spec `490420ef`). The gear stands below the horizon, so that the whole sun shows the revs.
+- **The sun alone shows the revs** (Lead · Design, 2026-12-22 07:40 UTC). Out Run shows them once, in its cells; here the sun does it. So the row of cells along the top, the crown, folds into the sun.
+- **A picture tube, not a VFD:** scanlines every 4 px, a slot mask, bloom on bright parts, a dark tinted faceplate. Lit content sits on black.
+- **The ground is geometry:** eye 1.2 m, f 900 px. Lines at 5, 10, 20 and 40 m sit 216, 108, 54 and 27 px under the horizon. The curve is clamped at 0.035 per metre.
+- **Thresholds** are the shared `Signals`, released 120 rpm under (the tokens), not the 75 rpm of the brief.
+- **Six options** in `config.extra`, all starting with `SynthwaveOutrun`: `Phosphor` (P22, P31, P1, P3), `Chrome`, `Mask`, `Scanlines` (0.6), `Glass`, `Bezel`. They are the Retro rule's "change the needle colour" for a dash without a needle.
+- **ODO, LAP and power** are held at 0.25 linear, so they stay under the static cap and still reach 4.94:1. LAP shows only while a lap runs, else power.
+- **The ridge** is the board's far range, lifted by the car's own height over the last 120 samples of 5 m.
+- **No shut-down collapse:** the host hides the dash within a frame, so nobody would see it.
+- **Merge path:** the branch carries 32 commits of orch-retro's own branch on purpose; they go in with the first Retro dash that merges (orch-retro, 2026-12-16).
 
-- A flat synthwave poster or stylised UI that only hints at the period (the Retro wish), or the old `Gt7HoodPro`'s swept cyan ribbons ("shit", [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md)).
-- `RetroCyber` (VFD: bare segments, a hex grid mesh, filament wires, a smoked filter) or `GlyphDotMatrix` (round dots in dark wells under a red filter): no VFD mesh, no filament lines, no round wells here.
-- The audit's findings on `RetroCyber`, the family's pattern-setter: over the GPU limit (p50 0.506 ms, p99 0.512 ms), unlit segments as near-invisible smudges, a white gear digit that breaks the colour set.
-- The family's "Is not" list: a flat framed rectangle, always-on scanlines over off pixels, rainbow bargraphs, cyan, magenta and yellow at equal weight.
-- A sun that floods the binnacle, a flashing sun or horizon, a red slat; a 60 Hz CRT flicker (never drawn).
-- `assets/scifi/plate_synth_sun.png` (a flat 2048 px SDXL graphic) as the sun.
-- Audit 2026-12-01: no section for this dash.
+## TJX's words on this dash
 
-## Done means
+No quote about this dash is on file. These two on the Retro category bind it (2026-11-28, on the SkylineR34Mfd research):
 
-- The Done rule ([CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md), "The auto-chain"): on a fresh `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- Its own bar: a period colour CRT in the binnacle running a night-drive horizon in Out Run's grammar: a sliced half-sun behind the gear, chrome italic speed cut by the horizon, a perspective hairline grid below, a wireframe ridge of the car's own elevation, all with visible scanlines, a slot-mask screen, bloom on bright parts and a tinted faceplate.
-- Signature moments: sunrise to the redline (each slat an rpm stage lit in the same frame, a full disc at the shift rpm); at the limiter only the crown strip strobes while the horizon is drawn with more beam current, 1 to 3 px with its halo, steady (RESEARCH §7, B); on an upshift a one-frame pulse runs out along the horizon at 4000 px/s and the new gear is repainted by a 33 ms scan band (RESEARCH §7, B).
-- Both views exist: cockpit 1400 × 520 and hood 1700 × 400 letterboxes, with the grid band and sun radius scaled to the window height and an even scanline pitch.
-- Unit tests assert, without a GPU: the row's 216, 108, 54 and 27 px; the nearest visible line at 6.75 m inside the 160 px band; the κ clamp of 0.035 per metre; at 30 m/s and 0.3 rad/s the 10, 20 and 40 m lines move 45, 90 and 180 px; two full-white neighbouring scanlines sum to at most 1; the halo diameter 3.49 t; the `config.extra` keys parse.
-- Everything else: CLUSTER_PROMPT.md, "Exit criteria".
+- "Yes these old school ones that look realistic is what I'm looking for"
+- "Yes and you can change for example needle color etc"
+
+## The rev limiter
+
+The sun is the rev counter. Out Run's row of cells along the top, the crown, goes with board R4, and its stages move into the sun.
+
+| State | What shows |
+|---|---|
+| Rest | one slat of the sun lit, at most 0.20 |
+| Build-up | 14 slats light from the base up, idle to shift point. The crown's stages, white, green and red, move into them; board R4 shows how |
+| Shift | the full disc, steady; a faint amber halo behind the gear |
+| Limiter | the disc holds steady and one part of it strobes, white-hot, 42 px at most with its glow. The horizon thickens, steady; the gear pulses at 2 Hz |
+
+The code on the branch still has the crown and strobes all 16 cells, 738 x 34 px. Board R4 (item 1 of [TASK.md](TASK.md)) and the code after it take it out.
+
+## What must be recognisable
+
+A sun cut into 14 horizontal slats whose gaps narrow upward; one bright horizon across the full width; a grid that runs to one vanishing point and scrolls with the car; chrome digits split at the horizon; scanlines and mask visible at 1:1; a tube sunk in a moulded black recess. The frozen list with tolerances is F1 to F14 in `HANDOVER.md` on the branch; F6, the crown of 16 cells, falls with the ruling of 2026-12-22.
+
+## Never
+
+- A flat synthwave poster, or modern UI that only hints at the period.
+- `RetroCyber`'s VFD (segments, ghosts, a mesh, a chamfer) or `GlyphDotMatrix`'s round dots.
+- A flashing sun or horizon, a red slat, a drawn 60 Hz flicker, a glitch on the gear.
+- `assets/scifi/plate_synth_sun.png` or `phosphor_triad.png`: both rejected at 1:1 (RESEARCH.md section 11.4 on the branch).
+- Light outside the housing: today the crown's bloom spills over the top rim.
 
 ## Where things are
 
-| What | Where | State on 2026-12-01 |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | pre-research of 2026-11-28; step 1 not done |
-| Sources and reference photos | Drive `FH6 WheelDash v2 - 4K Masters\synthwave_outrun\references\` with `SOURCES.md` (URLs only); `D:\FH6\dashes\synthwave_outrun\research\` | Drive not mounted on 2026-12-01, so unverified; the D: folder holds copies of `RESEARCH.md`, `README.md` and `spec.md` |
-| Penpot page | `07 · SynthwaveOutrun` in the master file | not created; no IDs recorded |
-| Pre-build kit | none (`kits.rs`: nothing layout-independent to make; its chrome bevel follows its font atlas) | none |
-| Bespoke runtime assets and `ASSETS.md` | `assets/clusters/synthwave_outrun/` | folder does not exist |
-| Older shared files | `assets/scifi/scanline_2px.png`, `scanline_3px.png`, `phosphor_triad.png`, `plate_synth_sun.png` | on `main`; fallbacks or options only (RESEARCH §8) |
-| Recipe | [synthwave_outrun.rs](../../../../../tools/asset-forge/src/recipes/synthwave_outrun.rs) | registered, empty (11 lines) |
-| Masters | `D:\FH6\dashes\synthwave_outrun\masters\` (Google Drive is the fallback) | empty |
-| Ledger rows | `assets/ASSETS.md` | none for this folder |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | `rpm`, `max_rpm`, `gear`, `speed` (the scaffold's) |
-| Goldens | `tests/golden/images/SynthwaveOutrun_0*.png` and `SynthwaveOutrun_hood_0*.png`; copies in `D:\FH6\dashes\synthwave_outrun\renders\goldens-main\` | 8 files (4 cockpit, 4 hood), drawing the scaffold |
-| Renders, product page | `mockups/SynthwaveOutrun/` (not in git); `D:\FH6\dashes\synthwave_outrun\renders\` | no dash render yet |
-| Boards | `D:\FH6\dashes\synthwave_outrun\boards\` | empty |
-| Handover shots | `docs/handover-shots/cluster-synthwave_outrun-*.png` | none |
+| What | Where |
+|---|---|
+| Photos | `D:\FH6\dashes\synthwave_outrun\references\`: 01 is Out Run's lit tube in its black shroud, 06 and 08 the mask, 15 and 19 Out Run's screen; 16 is a recess in black plastic round a liquid crystal, not round a tube |
+| Board in force | `D:\FH6\dashes\synthwave_outrun\boards\r3\`, hood in `hood\` |
+| Lead · Design's findings | `D:\FH6\dashes\synthwave_outrun\boards\r3_review_orch-reviewers\FINDINGS.md` |
+| Masters | `D:\FH6\dashes\synthwave_outrun\masters\` |
+| Newest code render | `D:\FH6\dashes\synthwave_outrun\renders\2026-12-16_fix2\SynthwaveOutrun\` |
+| Runtime assets, recipe | `assets/clusters/synthwave_outrun/`, `tools/asset-forge/src/recipes/synthwave_outrun.rs`, on the branch |
 
-## Organisation and gates (2026-12-09)
+## Done means
 
-- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
-- Category priority (TJX): Motorsport, Hypercar, Apple Vision, Supercar come first; Retro follows in catalog order, on spare lane time.
-- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
-- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
-- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
-- **Pipeline and review loop:** One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
-- **Done line:** every line RL1 to RL22 is answered yes, NOT ASSESSED with its reason, or reported in the handover; none is a silent no.
+The shared Done rule, and: beside reference 01 at the same size the picture reads as a lit tube and the shroud mirrors it; beside reference 16 the recess reads as deep black plastic; the maths row, the clamp and the 4 px lines are unit tests; both views are under 0.5 ms of GPU, also parked.

@@ -1,82 +1,86 @@
-# SimInputTrace: skills, tools and reuse
+# SimInputTrace: skills, Blender plan and motion plan
 
-[Root SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU lock and build lock rules (section 5); [phase 7 SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md) maps them to the steps.
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step | Load | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) | Freeze expectations from the irdashies Input widget (reference 1 on D:) and the `BoschDdu` goldens before opening any render. |
-| 1. R&D | web search, built-in browser | Check RESEARCH.md at its sources (the irdashies, SimTrace and Marble Trace code, the FH6 Data Out page); capture references 7 to 10 (MoTeC i2 worksheets, the LMU HUD, VirtualCoach, HP Academy); read RaceLab owner captures to decide whether the review should measure it instead (item 11). Read `bosch_ddu/RESEARCH.md` for the Race Dash grid. Inspect the five goldens. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1 to KPR5) | Inventory the kit (carrier swatch, LED sprites, matte grain), `common::ribbon::PathRibbon`, `common::race`, `shift`, `tach.rs` (`bar`), `hero_gear`, `speed`, `label`, `assets/glass/blue_noise_128.png`, the hero library's anodised materials and LED caps. |
-| 2. Penpot | `penpot` MCP (`gpu-lock --lane penpot`), `driver-glance-and-motion-audit` | Page `07 · SimInputTrace`: both views on a strict grid; the 1000 × 170 trace window at (0, +110) with the 16-LED row and gear above; the hood's 1500 × 110 window with its own LED row and gear and speed in the 260 px beside it; shift marks, `COAST` and the hatch as motion notes; CVD read of the three traces. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | The etched anti-glare cover glass macro (RESEARCH.md section 8, LIBRARY GAP), raw material words only. |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | The anodised frame-edge profile strip for the trace window at three light azimuths (LIBRARY GAP); the `shift_led_32_on` swing keys if the `On` sprites need them; the LED carrier bar sized by the board. |
-| 5. First build, direction check | `fh6-visual-review` (DC lines), `cold-reviewer`, `automotive-hardware-parity` (AHP1 to AHP7, AHP11), `optical-oled-physics-audit` (OOP1 to OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Benchmark against render, both orders; `visual-review sheet` beside every finished Motorsport dash. Measure the trace drawing cost first (brief). |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | Fixed ring buffers (six channels × 1024 bins), bin index from `FrameInput.t`, never the wrapping `TimestampMS`. |
-| 7. Verify | `rust-testing`, `visual-review` | The time-base tests of RESEARCH.md section 4; goldens on lavapipe in WSL for both views ([goldens.md](../../../../../docs/goldens.md)). |
-| 8. Product page | `preview-export` | `mockups/SimInputTrace/index.html`; read the Penpot page `10 · Configurator` first. |
-| 9. Handover | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | The time-base correction, every replacement, the fields that wait for check C. |
-| 10. Closing review | all four audit skills, `design:design-critique`, `design:accessibility-review`, `rust-review` with `rust-skills`, the six-lead panel ([panel.md](../../../../../.claude/skills/fh6-visual-review/references/panel.md)) | The 3B seat of `hmi-design-director`; the Rust seat checks the trace cost and the warm-frame allocation. |
+| Board r5.2, what the moving chart shows | `fh6-hmi-design-rules`, `instrument-motion` (IM1, IM11), `penpot` MCP on one writer | The generator writes the states. Before you ask, shift the chart by 125 / 60 px a frame for 60 frames and run `visual-review flash` on it, both views. Seat 4 stalled twice on `export_shape`: export through the page's root children |
+| Hard-coat macro | `comfyui-hero-textures` | One seamless 4096 px surface, `HARD_COAT` in the recipe, seed 590031. Look at it at 4x for seams before Blender reads it |
+| Plates and light sprites | `film-grade-hardware`, `blender-hero-assets` | The table below. FG4, FG7 and FG9 are the lines this plate can fail |
+| Trace and code | `rust-best-practices`, `instrument-motion` | The trace first: measure its cost before anything else is drawn |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Flash audit on a full second of moving chart and on a hold of 21 frames or more, both views; a seeded blind read |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel | Benchmark crops: refs 01, 02 and 10 |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `common::ribbon::PathRibbon`: each trace as a height field, never a naive long polyline (three 512-point polylines would cost about 4.3 ms, RESEARCH.md section 4).
-- `common::shift`: the 16-LED row in the green, red, blue order of sim hardware (`go`, `warning`, `shift`), the strobe on the strip's own clock, 120 rpm off-hysteresis.
-- `common::tach` (`bar` variant) and its steady limiter cue: the segmented rev bar numbered from `EngineMaxRpm`.
-- `common::race`: the Race Dash grid and data-tile conventions.
-- `common::hero_gear`, `common::speed`: the gear and tabular speed (0.6 hysteresis).
-- `common::label`: `THR`, `BRK`, `STR` and the logo zone.
-- `assets/glass/blue_noise_128.png`: dither for the brake area's fill and the hatch.
-- LIBRARY GAP lines from RESEARCH.md section 8: the anodised frame-edge profile strip (Blender), the etched anti-glare cover glass macro (ComfyUI), `shift_led_32_on` at the two G-swing keys (Blender, only if needed).
+The recipe `tools/asset-forge/src/recipes/sim_input_trace.rs` is on the dash's branch, with one scene each for the cockpit, the hood and the compact layout, to the boards' sizes; nothing of it is rendered yet (2026-12-22, 09:19 UTC). It renders one scene per view in Cycles at 256 samples and 2 px per 4K px, with three light keys, exposed 3 stops down, then graded to half with a knee at 0.12 and a ceiling of 0.33. The parts stand in the order of their layers, from the back; z is in px, and the rail's face is at 6. "On the board" is what r5.1 shows.
 
-## Assets
+| Part | Material and finish | Light and edge | Texture | On the board | Check at 1:1 |
+|---|---|---|---|---|---|
+| Face, z -8 | none: unshaded black | none | none | black | `#000000`, so the panel is off there |
+| Trace glass, z -1 | etched cover glass, anti-reflection coated (about 0.5%), roughness 0.34 | one broad, dim veil; shade from the frame on the lit side | none: take the recipe's 2 px `grain` out | a 4 px dot pattern, which goes | no dot, weave or grid at 8 times the gain; 0.004 at most |
+| Glass frame, 4 px wide, 2.6 px high | black chrome, polished | an outer cut, a flat face, an inner bevel down to the glass | none | a grey line | a lit side and a dark side; no live dot lies over it |
+| Two pedal light bars, cockpit only | half-round smoked rods in black-chrome frames, 2.4 px wide | a thin streak along each rod | none | outlines with a flat fill | an unlit rod reads as glass, 0.20 at most |
+| Rev channel, floor at z -3 | the rail's metal, darker, roughness 0.44, drawn along the rail | a black wall, a 3 px cove, a polished lip 1.3 px wide and 0.7 px proud | hard-coat macro | a dark band | a groove cut into the rail |
+| Rpm thread, 14 px high; hood 12 | half-round clear light pipe | unlit: a thin line of light along the pipe | none | a flat grey bar | a glass rod, not a bar |
+| 16 lens caps, 22 x 22 px; hood 18.5 x 20 | smoked polycarbonate, crowned 1.6 px, under a satin clear coat; a black-chrome collar of 1.9 px | one small window of light in each cap | none | flat squares with a dot | a cap with depth when it is off, 0.20 at most |
+| Red-zone cap and limiter fin | a smoked cap in the same collar; a thin fin 2 px over the rail | as the lenses | none | a flat red bar | part of the same row |
+| Frame: rim 4 px and rail 46 px, one piece | bead-blasted hard-coat anodise, matte and even, in black titanium's colour [.085, .086, .096], roughness 0.36 | a diamond-cut outer edge of 1.2 px, an inner cut of 0.8 px, a black wall down to the face | hard-coat macro, one repeat in 96 px | an even grey outline and a plain band | four tones across the edge at 3x, lit side bright, other side dark; the rail's p95 at least twice its p5 |
+| Divider fin, 1.6 px | black chrome | one streak that fades | none | a grey line | a part, not a line |
+| Light of the lit parts | the same scenes with only one group lit | the real spill on collars, lips and channel, cut out as sprites, drawn with `BlendMode::Add` | none | a drawn glow | the glass still shows when lit |
 
-- Pre-build kit ([manifest](../../../../../assets/clusters/sim_input_trace/prebuild/manifest.json), [PREBUILD.md](../../../../../program/phases/07-cluster-factory/PREBUILD.md)): swatch `dark_anodised_carrier` (Blender tile, the LED carrier and the trace window's frame edge); sprites `shift_led_32_off` and `shift_led_32_on` (Blender, 40 px at 1:1, 16 LEDs on 780 × 32 tinted by the kit); computed `antiglare_matte_grain` (labelled micro-grain over the screen face, 4% modulation at most).
-- Recipe: [`recipes/sim_input_trace.rs`](../../../../../tools/asset-forge/src/recipes/sim_input_trace.rs), registered and empty.
-- Commands: `cargo run --release -p asset-forge -- --lane cloud --masters sim_input_trace build --set sim_input_trace`, and for the kit `cargo run --release -p asset-forge -- --lane cloud prebuild sim_input_trace`. Queue each through `gpu-lock run --lane cloud`; run `asset-forge cloud down` after the batch ([cloud-gpu.md](../../../../../docs/cloud-gpu.md)).
-- ComfyUI: the etched anti-glare cover glass macro, 4096² seamless, SDXL plus refiner. Blender: the frame-edge profile strip, about 4096 × 64, and the LED carrier.
-- Masters go to `D:\FH6\dashes\sim_input_trace\masters\`; the Google Drive folder is the fallback.
+- The rail's face is flat in the recipe (`LAND_Z`, no crown). Roll it 1 to 2 px over its height (a proposal), so that its upper and lower land differ: RackFocus lost its first plates to flat dark faces. Relief on the face fixed them, with the sky light and the surround picture cut for that plate.
+- No screws and no end cheeks (Lead · Design). What makes it read as built is the lip, the cove, the collars and the bevel at the glass.
+- The compact layout is the recipe's third scene, `COMPACT`; `geom.rs` still has the cockpit and the hood only (2026-12-22): the rev rail with 16 lenses of 30 x 30 units at a pitch of 38, the window frame and two pedal slots. No outer housing: that one is orch-scrim's (`D:\FH6\orchestrators\scrim\compact\COMPACT-BOX.md`).
+- The steering rail stays a kit drawing in this recipe. Say so on the board, or model it.
 
-## Penpot
+## Motion plan
 
-- Page `07 · SimInputTrace` in the master file (see [PENPOT.md](../../../../../docs/design/PENPOT.md)).
-- Page and board IDs: not recorded (no board yet).
-- Export boards at 3840 × 2160 to `D:\FH6\dashes\sim_input_trace\boards\`.
+Three files on the dash's branch hold the movers, the layout and their tests, without a `Painter`: `trace.rs`, `revs.rs` and `geom.rs` (`60f3d9d8`, 2026-12-22). The constants are theirs, from `RESEARCH.md` sections 4 and 6 and the tokens `shiftLights` and `limiterStrobe`. A value that no source gives is marked "proposal".
 
-## Review commands
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| The paper: traces, second lines, marks, stripes, brackets | `dt`, on the trace's one clock | 125 px a second; 64 Hz bins, interpolated, in a ring of 1024; x = right edge - age x 125, to a fraction of a pixel | traces and brake area in straight pieces, at most 8 segments a shape; second lines 2 px (1 on r5.1) | bins in `trace.rs` |
+| The glass: lines at 0 to 100%, frame, labels | nothing | stands still | dashes, 4 on and 4 off | not built |
+| Live end and dots | raw `throttle`, `brake`, `steer` | this frame's value at age 0; dots 6 px inside the glass (proposal) | a dot in each trace's form | point in `trace.rs` |
+| Standstill and breaks | speed, inputs, `dt` | stops after 1 s under 0.5 m/s with no input; a step of 0.09 s or more leaves 94 ms of empty paper | nothing joined across it | in `trace.rs` |
+| Shift mark | `gear` | drops on the frame of the change, then scrolls; neutral between two gears is no change | line of 2 px and number; the number fades out over its last 40 px (Lead · Design); a notch up or down | in `trace.rs`, without the fade |
+| Gap and overlap | both pedals, pressed above 2% | gap: brake within 0.5 s of the lift, read to 10 ms; overlap: both for 62 ms or more | a bracket on the baseline; the same bracket turned over | in `trace.rs`; the overlap has no picture |
+| `COAST` | both pedals under 2% above 5 m/s | named once it has lasted 0.15 s, or 0.5 s after a lift | text on the baseline | in `trace.rs` |
+| Brake stripes | brake over 2% and steering over 0.08 | on by bin; stripes along the travel, so nothing flickers | striped area | flag in `trace.rs` |
+| Pedal bars and steering tick | the raw values | no spring: they must agree with the trace's live end | light on the rods; a tick on the rail | not built |
+| Rpm thread | `rpm` | raw rpm, no spring: a lit scale has no inertia | light in the pipe | in `revs.rs` |
+| 16 lenses | `rpm` against `shift_rpm` | even steps from 0.75 of the shift rpm to the shift rpm; on at once, out a third of a step lower, decay 25 ms; the shift look ends 120 rpm under | lit sprite over the unlit cap | in `revs.rs` |
+| Limiter lens | `on_limiter` | 10 Hz, lit on its first frame; the rest of the limiter look reads `sig.limiter_held`, which the kit keeps for 0.5 s after the last limiter frame and an upshift ends; reduced flash is a 2 Hz breath | the last lens only | in `revs.rs` |
+| Limiter lane | time on the limiter | on the paper; stripes along the travel | stripes under the rule | spans in `trace.rs` |
+| Gear, speed | `gear`, speed | `HeroGear`; `TabularSpeed` | text | not built |
+| Light on the metal | `g_lat` | `VirtualLight`: up to 25 degrees at 1.5 g, 0.150 s | cross-fade of the three plates | not built |
 
-Run from the repo root. `VR="cargo run --release -p visual-review --"`; the commands are in [commands.md](../../../../../.claude/skills/fh6-visual-review/references/commands.md). Every view: cockpit and hood.
+## Reuse
 
-| Command | Lane |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster SimInputTrace` (cockpit and hood) | build it under `--lane build`, run it under `gpu.lock` |
-| `$VR tiles` on `02_mid_cruise_cockpit.png` and `hood_02_mid_cruise.png` | none |
-| `$VR glance` on each state, `--anchor cockpit` and `--anchor hood` (zones from the `Geom` tables) | none |
-| `$VR flash mockups/SimInputTrace/sequence --frames 30-41` (only the LED row may flash) | none |
-| `$VR motion mockups/SimInputTrace/sequence` (constant scroll, a still idle) | none |
-| `$VR cvd mockups/SimInputTrace/04_drift_braking.png` (traces by weight and style) | none |
-| `$VR static` over the four states and `sequence`, then over the four hood states | none |
-| `cargo test -p fh6-clusters sim_input_trace` (twice, no golden rewrite) | build lane, then `gpu.lock` (it renders) |
-| `FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters sim_input_trace` | lavapipe in WSL only |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane (no GPU) |
-| `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster SimInputTrace --stats --bench-seconds 60 --bench-out mockups/SimInputTrace/live_bench.md` with `mock-udp` streaming | `gpu.lock`; tell TJX first |
+- The recipe models its own caps and frame, so the prebuild kit's carrier and LED sprites are a fallback only.
+- `LimiterCue`, `StrobeClock`, `Strobe::breath`, `HeroGear`, `TabularSpeed`, `common::label`, `VirtualLight`; `Shape::Polyline` and `Shape::Polygon` for the traces.
+- ValkyrieLmp1's private trace: the pattern for a ring drawn in pieces of 8. `PathRibbon` cannot hold a scrolling line.
+- `common::ShiftLights` fills from the outside in and this rule from left to right, so `revs.rs` stages its own lenses.
 
-## Who to ask, and the asset gate (2026-12-09)
+## Commands
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
+Run each through its lane (shared rules).
 
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+```
+cargo test -p fh6-clusters sim_input_trace
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters sim_input_trace build --set sim_input_trace
+cargo run --release -p preview-export -- --cluster SimInputTrace --out D:\FH6\dashes\sim_input_trace\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\SimInputTrace\sequence --frames 0-59
+cargo run --release -p visual-review -- flash <render folder>\SimInputTrace\held_sequence --frames 45-71
+```
 
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+## Gaps
+
+- Shared code, agreed with the Coordinator on 2026-12-22: a dash that keeps its memory through a change of camera, and a driven run-up for the review states. Both are in [TASK.md](TASK.md).
+- The recipe's `moulding`, `cast` and `frame_part` are not in the hero library; SimPitWall's beam needs a lipped edge too.
+- No shared trace ring in `common/`.
+- `instrument-motion` has no line on stripes or texture that scroll. The finding in AGENTS.md belongs there.
