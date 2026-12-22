@@ -14,6 +14,7 @@ use arc_swap::ArcSwap;
 
 use crate::capture::PacketTap;
 use crate::config::TelemetryPorts;
+use crate::shift_learn::{LearnedRevs, ShiftLearner, ShiftPointsHandle};
 use crate::telemetry::{decode, FH6TelemetryData, PACKET_LEN};
 
 /// How long a stream may be silent before it counts as stale (menus, pause, alt-tab).
@@ -42,6 +43,9 @@ pub struct TelemetryFrame {
     pub seq: u64,
     /// When the current `IsRaceOn == 1` stretch began, if racing.
     pub race_resumed_at: Option<Instant>,
+    /// What the receive thread has learned of this car's revs ([`crate::shift_learn`]); all zeros
+    /// for a synthetic frame (the OSD dyno), which never reaches the learner.
+    pub learned: LearnedRevs,
 }
 
 impl TelemetryFrame {
@@ -52,6 +56,7 @@ impl TelemetryFrame {
             received_at: None,
             seq: 0,
             race_resumed_at: None,
+            learned: LearnedRevs::default(),
         }
     }
 
@@ -145,6 +150,8 @@ struct ReceiveState {
     seq: u64,
     race_resumed_at: Option<Instant>,
     was_racing: bool,
+    /// Learns each car's cut and shift points from the published packets (zero allocation).
+    learner: ShiftLearner,
 }
 
 impl ReceiveState {
@@ -171,11 +178,13 @@ impl ReceiveState {
         self.was_racing = racing;
         self.last_received = Some(now);
         self.seq += 1;
+        let learned = self.learner.update(&data);
         Some(TelemetryFrame {
             data,
             received_at: Some(now),
             seq: self.seq,
             race_resumed_at: self.race_resumed_at,
+            learned,
         })
     }
 }
@@ -186,6 +195,7 @@ pub struct TelemetryEngine {
     reader: TelemetryReader,
     notify: Option<PacketNotify>,
     tap: Option<PacketTap>,
+    shift_store: Option<ShiftPointsHandle>,
     running: Arc<AtomicBool>,
     threads: Vec<thread::JoinHandle<()>>,
     bound: Vec<u16>,
@@ -213,6 +223,7 @@ impl TelemetryEngine {
             reader,
             notify: None,
             tap: None,
+            shift_store: None,
             running: Arc::new(AtomicBool::new(false)),
             threads: Vec::new(),
             bound: Vec::new(),
@@ -231,6 +242,14 @@ impl TelemetryEngine {
     #[must_use]
     pub fn with_tap(mut self, tap: Option<PacketTap>) -> Self {
         self.tap = tap;
+        self
+    }
+
+    /// Starts each car's revs learner from its stored table in `store` (`data/shift_points.json`;
+    /// [`crate::shift_learn`]). Without it, every car starts unlearned.
+    #[must_use]
+    pub fn with_shift_store(mut self, store: Option<ShiftPointsHandle>) -> Self {
+        self.shift_store = store;
         self
     }
 
@@ -275,7 +294,10 @@ impl TelemetryEngine {
             None => None,
         };
         let forward = Arc::new(forward);
-        let state = Arc::new(Mutex::new(ReceiveState::default()));
+        let state = Arc::new(Mutex::new(ReceiveState {
+            learner: ShiftLearner::with_store(self.shift_store.clone()),
+            ..ReceiveState::default()
+        }));
 
         for (port, socket) in sockets {
             let ctx = ReceiveContext {

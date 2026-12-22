@@ -1,4 +1,7 @@
 use std::net::UdpSocket;
+
+use fh6_core::shift_sim::{SimCar, SimDrive, SimScript};
+use fh6_core::telemetry::encode;
 use std::time::{Duration, Instant};
 
 const PACKET_SIZE: usize = 324;
@@ -203,6 +206,24 @@ fn scenario_parked(t: f32, ordinal: i32) -> [u8; PACKET_SIZE] {
     )
 }
 
+/// A car-aware revs scenario (`sim_<car>` with `--sim-script pull|sweeps|cruise`): the engine and
+/// gearbox model of `fh6_core::shift_sim`, the cars of rev-limiter spec 5.5 item 8
+/// (`sim_na_screamer`, `sim_turbo_plateau`, `sim_diesel_governed`, `sim_hybrid_11k`,
+/// `sim_ev_single`, `sim_display_gap`). The drive starts again when its script ends. `--ordinal`
+/// is ignored: each model car has its own.
+fn sim_drive(scenario: &str, script: &str) -> Option<SimDrive> {
+    let car = SimCar::by_name(scenario.strip_prefix("sim_")?)?;
+    Some(SimDrive::new(car, sim_script_of(script)))
+}
+
+fn sim_script_of(script: &str) -> SimScript {
+    match script {
+        "sweeps" => SimScript::Sweeps { repeats: 6 },
+        "cruise" => SimScript::Cruise,
+        _ => SimScript::Pull,
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let mut scenario = "bmw_m4_cs";
@@ -215,6 +236,7 @@ fn main() {
     let mut once = false;
     let mut race_on: Option<i32> = None;
     let mut ordinal: i32 = 4122;
+    let mut sim_script = String::from("pull");
     let mut i = 1;
     while i < args.len() {
         match args[i].as_str() {
@@ -250,6 +272,10 @@ fn main() {
                 ordinal = args[i + 1].parse().unwrap_or(ordinal);
                 i += 1;
             }
+            "--sim-script" if i + 1 < args.len() => {
+                sim_script = args[i + 1].clone();
+                i += 1;
+            }
             "--race-on" if i + 1 < args.len() => {
                 race_on = args[i + 1].parse().ok();
                 i += 1;
@@ -270,6 +296,7 @@ fn main() {
         }
     };
     let interval = Duration::from_secs_f32(1.0 / rate_hz.max(1.0));
+    let mut sim = sim_drive(scenario, &sim_script);
     let start = Instant::now();
     let mut sent = 0usize;
 
@@ -284,21 +311,33 @@ fn main() {
             break;
         }
         let ts_ms = start.elapsed().as_millis() as u32;
-        let pkt = match scenario {
-            "bmw_m4_cs" => scenario_bmw_m4_cs(t, ordinal),
-            "ferrari_sf90" => scenario_ferrari_sf90(t, ordinal),
-            "rimac_nevera" => scenario_rimac_nevera(t, ordinal),
-            "high_rpm_swap" => scenario_high_rpm_swap(t, ordinal),
-            "camera_sync" => scenario_camera_sync(t, ordinal),
-            "watchdog_drop" => scenario_watchdog_drop(t, ordinal),
-            "night_tunnel" => scenario_night_tunnel(t, ordinal),
-            "menu_pause" => scenario_menu_pause(t, ordinal),
-            "parked" => scenario_parked(t, ordinal),
-            _ => scenario_bmw_m4_cs(t, ordinal),
+        let sim_packet = sim.as_mut().and_then(|drive| {
+            let dt = interval.as_secs_f32();
+            drive.step(dt).or_else(|| {
+                *drive = SimDrive::new(*drive.car(), sim_script_of(&sim_script));
+                drive.step(dt)
+            })
+        });
+        let pkt = match (sim_packet, scenario) {
+            (Some(p), _) => encode(&p),
+            (None, scenario) => match scenario {
+                "bmw_m4_cs" => scenario_bmw_m4_cs(t, ordinal),
+                "ferrari_sf90" => scenario_ferrari_sf90(t, ordinal),
+                "rimac_nevera" => scenario_rimac_nevera(t, ordinal),
+                "high_rpm_swap" => scenario_high_rpm_swap(t, ordinal),
+                "camera_sync" => scenario_camera_sync(t, ordinal),
+                "watchdog_drop" => scenario_watchdog_drop(t, ordinal),
+                "night_tunnel" => scenario_night_tunnel(t, ordinal),
+                "menu_pause" => scenario_menu_pause(t, ordinal),
+                "parked" => scenario_parked(t, ordinal),
+                _ => scenario_bmw_m4_cs(t, ordinal),
+            },
         };
-        // build with timestamp
+        // build with timestamp (a model car keeps its own clock, which its speeds follow)
         let mut pkt_mut = pkt;
-        pkt_mut[4..8].copy_from_slice(&ts_ms.to_le_bytes());
+        if sim.is_none() {
+            pkt_mut[4..8].copy_from_slice(&ts_ms.to_le_bytes());
+        }
         if let Some(flag) = race_on {
             pkt_mut[0..4].copy_from_slice(&flag.to_le_bytes());
         }
