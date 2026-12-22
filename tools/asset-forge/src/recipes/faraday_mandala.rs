@@ -14,21 +14,24 @@
 //! - **The lamp band,** R 222 to 238: a bar of black acrylic in that groove, crowned, with rolled
 //!   edges ([`band_profile`]). It is black when off; the cluster lights the rpm on it. It was a
 //!   frosted opal until v22 (Lead · Design, question 271, 2026-12-22: no speckle, no frost).
-//! - **The pods and necks:** brushed gunmetal, one machined body. The pods have a rolled edge and a
-//!   low crown ([`pod_mesh`]), the necks a barrel top ([`neck_mesh`]), so the light changes across
-//!   them. Each pod holds an anti-reflection black window behind a sloped, polished edge
-//!   ([`window_edge_mesh`]); the cluster writes the rpm (left) and the speed (right) into it.
-//! - **The brim,** R 94 to 97: a thin half-round wire of the lip's chrome at the edge of the still
-//!   middle ([`brim_profile`]), a plate of its own, because the cluster draws it over the metal.
+//! - **The pods and necks:** brushed gunmetal, one machined body. The pods have a low crown
+//!   ([`pod_mesh`]), the necks a barrel top ([`neck_mesh`]), so the light changes across them, and
+//!   a facet cut into the bare metal draws one bright line round them ([`edge_steps`]). Each pod
+//!   holds an anti-reflection black window behind a sloped, polished edge ([`window_edge_mesh`]);
+//!   the cluster writes the rpm (left) and the speed (right) into it.
+//! - **The brim,** R 94 to 97: a thin chrome edge round the still middle, with one facet that falls
+//!   outwards, so it has one glint, on the key's side ([`brim_profile`]). It is a plate of its own,
+//!   because the cluster draws it over the metal.
 //! - **No shift lamps** (board r11, Lead · Design's ruling A on the rev-limiter law, 2026-12-15):
 //!   the lit band carries the revs, the shift and the limiter.
 //!
-//! **The lamp head (ComfyUI):** [`LAMP_HEAD`], twelve small lamps behind a ring of frosted glass,
-//! seen straight up from the dish in a dark room, as the laboratory of the benchmark photograph
-//! has it (Kudrolli and Gollub 1996, Fig. 1). [`lamp_env`] turns it into the octahedral map the
-//! kit's metal mirrors: the lamp head within [`LAMP_HALF_DEG`] of the zenith, black everywhere
-//! else, so a wave shows it only where its surface is nearly level or stands at the wall's angle,
-//! and the steep flanks stay black.
+//! **The lamp head (ComfyUI):** [`LAMP_HEAD`], one round lamp of milky glass with twelve small lamps
+//! behind it, seen straight up from the dish in a dark room. It is our own lamp: the laboratory of the
+//! benchmark photograph (Kudrolli and Gollub 1996, Fig. 1) lights the dish from a ring at its side,
+//! and there level liquid is dark. Ours stands straight above, so level metal shows it, and that is
+//! what joins the lines of the hexagons into one net. [`lamp_env`] turns it into the octahedral map
+//! the kit's metal mirrors: brightest at the zenith, falling softly to black by [`LAMP_FADE_DEG`],
+//! so the steep flanks stay black.
 //!
 //! **Hardware (Blender, Cycles):** two scenes at the three key azimuths of [`SWING`], ortho at
 //! [`MASTER_SCALE`] px per 4K px, box-filtered to 1:1, straight alpha: `hardware_0.png` (−135°),
@@ -84,15 +87,24 @@ pub const BAND: (f32, f32) = (222.0, 238.0);
 const BAND_H: f32 = 3.2;
 const BAND_ROLL: f32 = 2.0;
 const BAND_CROWN: f32 = 0.7;
-/// The brim's inner and outer radius.
+/// The brim's inner and outer radius, and the slope of its facet, which falls outwards only: a
+/// half-round wire shows two glints, one on each side of the ring (Lead - Design asked for one).
 pub const BRIM: (f32, f32) = (94.0, 97.0);
+const BRIM_TILT_DEG: f32 = 28.0;
 /// The pods (mirrored left and right): centre |x|, width, height, corner radius. Their outer edge
 /// stops at x ±624, 70 px inside the v14 pods, clear of the car's centre screen (closing panels
 /// v14f and v15).
 pub const POD: [f32; 4] = [465.0, 318.0, 150.0, 64.0];
-/// The pods' rolled edge (radius), the height of the crown behind it and how far in from the
-/// outline the crown would peak; and the segments of each rounded corner.
-const POD_ROLL: f32 = 3.0;
+/// The bright edge round the pods and along the necks: a facet cut into the bare metal, [`EDGE_W`]
+/// wide with its small roll ([`EDGE_ROLL`], a radius). Its slope mirrors the walls of the rig,
+/// which stand at [`WALL_EL`], so the line runs all the way round, as on the housing of TJX's film.
+const EDGE_ROLL: f32 = 0.4;
+const EDGE_W: f32 = 2.0;
+const EDGE_TILT_DEG: f32 = 30.0;
+/// How high the pods' outline lies over the dial plane (the necks pass beneath it), the height of
+/// the crown behind the edge and how far in from the outline the crown would peak; and the
+/// segments of each rounded corner.
+const POD_LIFT: f32 = 3.0;
 const POD_CROWN: f32 = 2.4;
 const POD_REACH: f32 = 27.0;
 const POD_SEGS: usize = 18;
@@ -110,14 +122,16 @@ const WINDOW_ROUGH: f32 = 0.05;
 const WINDOW_SPEC: f32 = 0.06;
 /// The necks joining the pods to the dish: centre |x|, width, height, corner radius.
 pub const NECK: [f32; 4] = [275.0, 100.0, 90.0, 8.0];
-/// The necks' rolled long edges (radius), the height of their barrel top, and how far their foot
-/// lies under the dial plane, so they pass beneath the pods.
-const NECK_ROLL: f32 = 2.0;
+/// The height of the necks' barrel top, and how far their long edges lie under the dial plane, so
+/// they pass beneath the pods.
 const NECK_CROWN: f32 = 3.5;
 const NECK_SINK: f32 = 2.0;
-/// The joint where each neck meets the channel's outer wall: a dark gap this wide (px), so the
-/// neck reads as a part seated against the dish, not a bar painted under it (closing panel v14f).
+/// The joint where each neck meets the channel's outer wall: a gap this wide (px) that the neck's
+/// end follows, over a dark floor this deep, so the neck reads as a part seated against the dish
+/// (closing panel v14f). On board r13 the floor lay at the neck's own height, and its two ends
+/// showed as slits beside the crown (Orchestrator - Abstract, P3).
 const NECK_JOINT_W: f32 = 3.0;
+const NECK_JOINT_Z: f32 = -4.0;
 /// Segments of the joint's arcs: it follows the channel's curved wall across the neck's height
 /// (re-panel on f58ac408, G18: the straight joint left a wedge of up to 5 px against the wall).
 const JOINT_SEGS: usize = 16;
@@ -128,42 +142,50 @@ const WALL: [f32; 3] = [0.012, 0.012, 0.014];
 /// The runtime plates' highlight roll-off: knee and cap (linear luminance), under Lead · Design's
 /// static-highlight cap of 0.35 (2026-12-15).
 const HIGHLIGHT_CAP: (f32, f32) = (0.12, 0.34);
+/// Elevation of the four dim walls round the dish (degrees).
+const WALL_EL: f32 = 30.0;
 /// The brightness limit the build checks the runtime files against: the 95th percentile of
 /// relative luminance over the covered pixels (static parts stay under the 20% burn-in cap).
 const LIMIT_P95: f32 = 0.2;
 
-/// The ComfyUI picture the metal mirrors. The negative keeps out daylight, colour, a room and a
-/// tilted or off-centre view, since the map needs the lamp head round its own middle.
+/// The ComfyUI picture the metal mirrors: one round lamp behind milky glass, brightest in its
+/// middle. A lamp with a dark middle would draw a small ring on every crest, where the metal lies
+/// level. The negative keeps out daylight, colour, a room and a tilted or off-centre view, since the
+/// map needs the lamp round its own middle.
 const LAMP_HEAD: Recipe = Recipe {
     name: "faraday_mandala_lamp_head",
-    prompt: "night photograph, view straight up into a round ring lamp switched low in a completely \
-             black room, perfectly centred, twelve small round lamps glowing dimly behind one ring of \
-             frosted glass, soft light between the lamps, a round dark opening in the middle, thin \
-             black metal rim, underexposed, deep black surroundings, monochrome, physics laboratory \
-             equipment, sharp",
+    prompt: "night photograph, view straight up at one round lamp of milky frosted glass in a completely \
+             black room, perfectly centred, twelve small round lamps glowing dimly behind the glass, \
+             brightest in the middle, the light fading softly to black towards the edge, underexposed, \
+             deep black surroundings, monochrome, physics laboratory equipment, sharp",
     negative: "white background, grey background, bright background, daylight, person, camera, table, \
                wall, window, colour, blue, orange, lens flare, haze, smoke, bokeh, tilted, cropped, \
-               off-centre, spiral, blurry",
+               off-centre, spiral, blurry, dark middle, hole",
     seed: 81_202,
 };
 /// Size of the picture's master (px).
 const TEXTURE_SIZE: usize = 4096;
 /// The runtime map: its file, its size (px; one px is about 0.2 degrees at the zenith) and the
-/// light its white stands for, as a multiple of the lamp head's mean.
+/// light its white stands for, as a multiple of the light in the lamp's middle.
 const LAMP_ENV_FILE: &str = "lamp_head_env.png";
 const LAMP_ENV_SIZE: usize = 512;
-pub const LAMP_RANGE: f32 = 4.0;
-/// The lamp head's half width and the width of its soft edge as the dish sees them (degrees off
-/// the zenith), and the light of its darkest part as a share of its mean.
-pub const LAMP_HALF_DEG: f32 = 8.5;
-const LAMP_EDGE_DEG: f32 = 0.8;
-const LAMP_FLOOR: f32 = 0.35;
+pub const LAMP_RANGE: f32 = 2.0;
+/// The lamp as the dish sees it (degrees off the zenith): full light up to the first angle, none
+/// from the second, a smooth step between them, so every reflection runs from bright to dark
+/// (Lead - Design on board r13: the two lights of the metal met in a hard line).
+pub const LAMP_FADE_DEG: (f32, f32) = (2.0, 13.0);
+/// How much of the picture's own light and shade the map takes (the rest is the smooth step), and
+/// the least and the most a part of it may stand to the light around it.
+const LAMP_RELIEF: f32 = 0.7;
+const LAMP_RELIEF_RANGE: (f32, f32) = (0.4, 2.0);
 /// How far the frosted glass spreads each lamp (degrees, one standard deviation).
 const LAMP_SOFT_DEG: f32 = 0.35;
 
 /// Exposure of the plates (stops). Every metal has its measured reflectance and the lights are set
 /// for that; this is what brings the plates down to the 20% a static part may show.
 const EXPOSURE: f32 = -4.5;
+/// The brim is exposed a stop lower: it stays darker than the gear and the lit band.
+const BRIM_EXPOSURE: f32 = EXPOSURE - 1.0;
 /// Roughness of the finishes, chosen on the light sheet of 2026-12-22 (`_look-plate-v25` on the
 /// FH6 drive): soft enough that a light becomes a glow with a beginning and an end. The lip's two
 /// polished rolls, its spun land, the brushed gunmetal, the windows' edges, and the acrylic's body
@@ -198,8 +220,10 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     }
     let bytes = img::save_png(&lamp_env(&img::load(&head)?), &out_dir.join(LAMP_ENV_FILE), false, true)?;
     rows.push(format!(
-        "| `{LAMP_ENV_FILE}` | what the liquid metal mirrors: twelve dim lamps behind frosted glass, straight above the dish, in the dark | {n}x{n} | {kb} KB | comfyui:faraday_mandala::LAMP_HEAD (SDXL base 1.0 and refiner 1.0, 1024², dpmpp_2m karras, 4x-UltraSharp, not tiled) seed={seed} prompt=\"{prompt}\", then `lamp_env` (octahedral, z at the viewer in the middle, the lamp head within {LAMP_HALF_DEG}° of the zenith, black outside; white = {LAMP_RANGE} times its mean) | CreativeML Open RAIL++-M output (SDXL); 4x-UltraSharp upscaler (CC BY-NC-SA 4.0, non-commercial; kept by TJX 2026-12-09, not for resale); MIT (asset-forge) | the environment of the metal's glass. Master `comfyui/{file}` |",
+        "| `{LAMP_ENV_FILE}` | what the liquid metal mirrors: one lamp of milky glass straight above the dish, twelve dim lamps behind it, in the dark | {n}x{n} | {kb} KB | comfyui:faraday_mandala::LAMP_HEAD (SDXL base 1.0 and refiner 1.0, 1024², dpmpp_2m karras, 4x-UltraSharp, not tiled) seed={seed} prompt=\"{prompt}\", then `lamp_env` (octahedral, z at the viewer in the middle, full light to {full}° of the zenith, none from {none}°, black outside; white = {LAMP_RANGE} times the light in its middle) | CreativeML Open RAIL++-M output (SDXL); 4x-UltraSharp upscaler (CC BY-NC-SA 4.0, non-commercial; kept by TJX 2026-12-09, not for resale); MIT (asset-forge) | the environment of the metal's glass. Master `comfyui/{file}` |",
         n = LAMP_ENV_SIZE,
+        full = LAMP_FADE_DEG.0,
+        none = LAMP_FADE_DEG.1,
         kb = bytes / 1024,
         seed = LAMP_HEAD.seed,
         prompt = squash(LAMP_HEAD.prompt),
@@ -218,11 +242,12 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         (
             brim_scene(),
             "brim",
-            "the brim: a half-round chrome wire at the edge of the still middle",
+            "the brim: a chrome edge round the still middle, with one facet that falls outwards",
             "drawn over the metal at the same azimuth as the hardware",
         ),
     ] {
         let [x0, y0, x1, y1] = [scene.frame.x, scene.frame.y, scene.frame.x + scene.frame.w, scene.frame.y + scene.frame.h];
+        let stops = scene.rig.exposure;
         let beauty = scene.render(&ctx.paths, &scratch.join(stem))?.beauty;
         if beauty.len() != SWING.len() {
             return Err(tool_err(
@@ -243,7 +268,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             }
             let bytes = img::save_png(&small, &out_dir.join(&name), false, true)?;
             rows.push(format!(
-                "| `{name}` | {what}; key at {az}° (sRGB, straight alpha) | {w}x{h} | {kb} KB | blender:hero (faraday_mandala::{stem}_scene, Cycles {SAMPLES} samples, ortho at {MASTER_SCALE} px per 4K px over x {x0}..{x1}, y {y0}..{y1}, exposure {EXPOSURE} stops, box-filtered to 1:1 by `img::box_down`, highlights rolled off from {knee} to {cap} by `img::cap_highlights`) seed=0; luminance p95 {p95:.3} | MIT (asset-forge) | {used}. Master `hero_{scene_name}/{file}` (16-bit) |",
+                "| `{name}` | {what}; key at {az}° (sRGB, straight alpha) | {w}x{h} | {kb} KB | blender:hero (faraday_mandala::{stem}_scene, Cycles {SAMPLES} samples, ortho at {MASTER_SCALE} px per 4K px over x {x0}..{x1}, y {y0}..{y1}, exposure {stops} stops, box-filtered to 1:1 by `img::box_down`, highlights rolled off from {knee} to {cap} by `img::cap_highlights`) seed=0; luminance p95 {p95:.3} | MIT (asset-forge) | {used}. Master `hero_{scene_name}/{file}` (16-bit) |",
                 w = small.w,
                 h = small.h,
                 kb = bytes.div_ceil(1024),
@@ -346,26 +371,50 @@ fn band_profile() -> Profile {
     profile(rows)
 }
 
-/// The brim at the edge of the still middle: a half-round wire of the lip's chrome.
+/// The brim at the edge of the still middle, in the lip's chrome: highest at its inner edge, then
+/// one facet ([`BRIM_TILT_DEG`]) down to the metal. Every part of it faces outwards, so the key
+/// lights it on its own side only.
 fn brim_profile() -> Profile {
-    let (r0, r1) = BRIM;
-    let half = (r1 - r0) * 0.5;
-    let mut rows: Vec<Row> = vec![(r0, -2.0, 0, true)];
-    rows.extend(roll((r0 + half, 0.2), (half, half), (180.0, 0.0), 14, 0));
-    rows.push((r1, -2.0, 0, true));
-    profile(rows)
+    let ((r0, r1), slope) = (BRIM, BRIM_TILT_DEG.to_radians().tan());
+    let (a, b) = (r0 + 0.3, r1 - 0.4);
+    let top = 1.2;
+    let foot = top - slope * (b - a);
+    profile([
+        (r0, -2.0, 0, true),
+        (r0, top + 0.02, 0, true),
+        (a, top, 0, false),
+        (a + 0.15, top - slope * 0.15, 0, false),
+        (b - 0.15, foot + slope * 0.15, 0, false),
+        (b, foot, 0, false),
+        (r1 - 0.1, foot - 0.5, 0, false),
+        (r1, foot - 1.0, 0, false),
+        (r1, -2.0, 0, true),
+    ])
 }
 
-/// Height of an edge rolled at `radius`, `d` px in from its outline.
-fn rolled(d: f32, radius: f32) -> f32 {
-    let u = 1.0 - (d / radius).clamp(0.0, 1.0);
-    radius * (1.0 - u * u).max(0.0).sqrt()
+/// Steps in from an outline across the bright edge: its small roll, then its flat facet, with a
+/// step close to each end of the facet so that smooth shading leaves it flat.
+fn edge_steps() -> impl Iterator<Item = f32> {
+    let roll =
+        (0..=4_u8).map(|k| EDGE_ROLL * (1.0 - (f32::from(k) * 0.25 * (90.0 - EDGE_TILT_DEG)).to_radians().cos()));
+    roll.chain([0.4, EDGE_W - 0.15, EDGE_W])
 }
 
-/// Height of a pod's face `d` px in from its outline: the rolled edge, then the low crown.
+/// Height of the bright edge `d` px in from its outline, constant behind it.
+fn edge_height(d: f32) -> f32 {
+    let (sin, cos) = (90.0 - EDGE_TILT_DEG).to_radians().sin_cos();
+    let start = EDGE_ROLL * (1.0 - cos);
+    if d < start {
+        let u = 1.0 - (d / EDGE_ROLL).max(0.0);
+        return EDGE_ROLL * (1.0 - u * u).max(0.0).sqrt();
+    }
+    EDGE_ROLL * sin + (d.min(EDGE_W) - start) * EDGE_TILT_DEG.to_radians().tan()
+}
+
+/// Height of a pod's face `d` px in from its outline: the bright edge, then the low crown.
 fn pod_height(d: f32) -> f32 {
-    let t = 1.0 - ((d - POD_ROLL) / (POD_REACH - POD_ROLL)).clamp(0.0, 1.0);
-    rolled(d, POD_ROLL) + POD_CROWN * (1.0 - t * t)
+    let t = 1.0 - ((d - EDGE_W) / (POD_REACH - EDGE_W)).clamp(0.0, 1.0);
+    POD_LIFT + edge_height(d) + POD_CROWN * (1.0 - t * t)
 }
 
 /// How far a window's edge begins inside its pod's outline.
@@ -374,36 +423,37 @@ fn edge_inset() -> f32 {
 }
 
 /// A smooth mesh through closed `rings` with the same number of points, outermost first, open in
-/// the middle.
-fn ring_mesh(rings: impl IntoIterator<Item = (Outline, f32)>) -> Mesh {
+/// the middle. A ring is its outline, its height and the material slot of the faces that lead to it.
+fn ring_mesh(rings: impl IntoIterator<Item = (Outline, f32, u8)>) -> Mesh {
     let mut m = Mesh {
         smooth: true,
         ..Mesh::default()
     };
     let mut last: Option<(u32, u32)> = None;
-    for (ring, z) in rings {
+    for (ring, z, slot) in rings {
         let (first, n) = (m.verts.len() as u32, ring.points.len() as u32);
         m.verts.extend(ring.points.into_iter().map(|[x, y]| [x, y, z]));
         if let Some((a, _)) = last.filter(|&(_, k)| k == n) {
             m.faces
                 .extend((0..n).map(|i| vec![a + i, a + (i + 1) % n, first + (i + 1) % n, first + i]));
+            m.mats.resize(m.faces.len(), slot);
         }
         last = Some((first, n));
     }
-    m.mats = vec![0; m.faces.len()];
     m
 }
 
-/// A pod on side `sx`, open under its window: a rolled edge, then a low crown, so the light
-/// changes across its frame as on a machined housing.
+/// A pod on side `sx`, open under its window: a wall down past the necks, the bright edge (slot 1),
+/// then a low crown (slot 0), so the light changes across its frame as on a machined housing.
 fn pod_mesh(sx: f32) -> Mesh {
     let [cx, w, h, r] = POD;
-    let edge = (0..=10_u8).map(|k| POD_ROLL * (1.0 - (f32::from(k) * 9.0).to_radians().cos()));
-    let face = [0.08_f32, 0.18, 0.3, 0.45, 0.6, 0.8].map(|t| POD_ROLL + (POD_REACH - POD_ROLL) * t);
-    ring_mesh(edge.chain(face).map(|d| {
-        let ring = Outline::rrect(sx * cx, 0.0, w - 2.0 * d, h - 2.0 * d, r - d, POD_SEGS);
-        (ring, pod_height(d))
-    }))
+    let ring = |d: f32| Outline::rrect(sx * cx, 0.0, w - 2.0 * d, h - 2.0 * d, r - d, POD_SEGS);
+    let face = [0.02_f32, 0.08, 0.18, 0.3, 0.45, 0.6, 0.8].map(|t| EDGE_W + (POD_REACH - EDGE_W) * t);
+    ring_mesh(
+        std::iter::once((ring(0.0), -POD_LIFT, 1))
+            .chain(edge_steps().map(|d| (ring(d), pod_height(d), 1)))
+            .chain(face.map(|d| (ring(d), pod_height(d), 0))),
+    )
 }
 
 /// The polished edge of the window on side `sx`: up over a small roll, then a slope down to the
@@ -425,35 +475,40 @@ fn window_edge_mesh(sx: f32) -> Mesh {
     ring_mesh(steps.map(|(d, z)| {
         let grow = 2.0 * (m - d);
         let ring = Outline::rrect(sx * cx, 0.0, w + grow, h + grow, r + m - d, POD_SEGS);
-        (ring, foot + z)
+        (ring, foot + z, 0)
     }))
 }
 
-/// A neck on side `sx`: a bar with rolled long edges and a barrel top, so the light changes across
-/// it. Its inner end lies under the joint at the dish, its outer end under the pod.
+/// A neck on side `sx`: a bar with the bright edge along both sides (slot 1) and a barrel top (slot
+/// 0), so the light changes across it. Its inner end follows the joint at the dish, its outer end
+/// lies under the pod.
 fn neck_mesh(sx: f32) -> Mesh {
-    let (half, flat) = (NECK[2] * 0.5, NECK[2] * 0.5 - NECK_ROLL);
-    let edge = (0..=6_u8).map(|k| half - NECK_ROLL * (1.0 - (f32::from(k) * 15.0).to_radians().cos()));
-    let mut ys: Vec<f32> = edge
-        .chain([0.93, 0.8, 0.62, 0.42, 0.2, 0.0].map(|t| flat * t))
+    let (half, flat) = (NECK[2] * 0.5, NECK[2] * 0.5 - EDGE_W);
+    let mut ys: Vec<f32> = edge_steps()
+        .map(|d| half - d)
+        .chain([0.99, 0.93, 0.8, 0.62, 0.42, 0.2, 0.0].map(|t| flat * t))
         .collect();
     ys.extend(ys.clone().iter().rev().skip(1).map(|y| -y));
     let height = |y: f32| {
         let t = (y.abs() / flat).min(1.0);
-        rolled(half - y.abs(), NECK_ROLL) + NECK_CROWN * (1.0 - t * t) - NECK_SINK
+        edge_height(half - y.abs()) + NECK_CROWN * (1.0 - t * t) - NECK_SINK
     };
-    let ends = [NECK[0] - NECK[1] * 0.5, NECK[0] + NECK[1] * 0.5];
+    let (seat, outer) = (CHANNEL.1 + NECK_JOINT_W, NECK[0] + NECK[1] * 0.5);
     let mut m = Mesh {
         smooth: true,
         ..Mesh::default()
     };
-    for y in &ys {
-        m.verts.extend(ends.map(|x| [sx * x, *y, height(*y)]));
+    for &y in &ys {
+        let ends = [(seat * seat - y * y).sqrt(), outer];
+        m.verts.extend(ends.map(|x| [sx * x, y, height(y)]));
     }
     m.faces = (0..ys.len() as u32 - 1)
         .map(|k| vec![2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2])
         .collect();
-    m.mats = vec![0; m.faces.len()];
+    m.mats = ys
+        .windows(2)
+        .map(|y| u8::from(y[0].abs().min(y[1].abs()) > flat - 1e-3))
+        .collect();
     m
 }
 
@@ -506,9 +561,10 @@ const PASSES: Passes = Passes {
 
 /// The plates' lights, mixed on the light sheet of 2026-12-22, where every one of them was rendered
 /// alone and measured. A big warm softbox at the key's azimuth with a small one inside it makes the
-/// lip's one wide glow; a box overhead lights the crowns of the pods; four dim walls keep the dark
-/// side of the lip from going out; and a faint strip over each window lies on its glass. They aim
-/// at the dish's upper half, as [`Rig::hero`] does for a round dial.
+/// lip's one wide glow; a box overhead lights the crowns of the pods; four dim walls, wide enough to
+/// meet at the corners, keep the dark side of the lip from going out and draw the line round the
+/// pods; and a faint strip over each window lies on its glass. They aim at the dish's upper half, as
+/// [`Rig::hero`] does for a round dial.
 fn plate_rig() -> Rig {
     const WARM: [f32; 3] = [1.0, 0.97, 0.92];
     const COOL: [f32; 3] = [0.88, 0.94, 1.0];
@@ -529,12 +585,15 @@ fn plate_rig() -> Rig {
     ];
     lights.extend(
         [
-            ("wall_t", -90.0, 0.453),
-            ("wall_r", 0.0, 0.453),
-            ("wall_b", 90.0, 0.498),
-            ("wall_l", 180.0, 0.498),
+            ("wall_t", -90.0, 0.638),
+            ("wall_r", 0.0, 0.638),
+            ("wall_b", 90.0, 0.701),
+            ("wall_l", 180.0, 0.701),
         ]
-        .map(|(name, az, power)| Light::soft(name, az, 30.0, far, s * 1.3, power)),
+        .map(|(name, az, power)| Light {
+            size: [s * 3.4, s * 0.7],
+            ..Light::soft(name, az, WALL_EL, far, s, power)
+        }),
     );
     Rig {
         lights,
@@ -597,6 +656,7 @@ fn hardware_scene() -> Scene {
             .named("fm_band")],
     ));
     let gunmetal = |name: &str| grained(mat::brushed(metal::GUNMETAL).set("grain", 0.5), POD_ROUGH, name);
+    let cut_edge = || lip_chrome("fm_cut_edge", EDGE_ROUGH);
     for (side, sx) in [("l", -1.0_f32), ("r", 1.0)] {
         let at = [0.0, 0.0];
         let part = |name: &str| format!("{name}_{side}");
@@ -605,12 +665,12 @@ fn hardware_scene() -> Scene {
             at,
             0.0,
             neck_mesh(sx),
-            vec![gunmetal("fm_neck")],
+            vec![gunmetal("fm_neck"), cut_edge()],
         ));
         s.add(Part::extrude(
             &part("neck_joint"),
             joint_outline(sx),
-            2.2,
+            NECK_JOINT_Z,
             0.2,
             0.0,
             mat::matte(JOINT).named("fm_neck_joint"),
@@ -620,7 +680,7 @@ fn hardware_scene() -> Scene {
             at,
             0.0,
             pod_mesh(sx),
-            vec![gunmetal("fm_pod")],
+            vec![gunmetal("fm_pod"), cut_edge()],
         ));
         s.add(Part::mesh(
             &part("window_edge"),
@@ -641,9 +701,12 @@ fn hardware_scene() -> Scene {
     s
 }
 
-/// The brim's scene over [`BRIM_FRAME`].
+/// The brim's scene over [`BRIM_FRAME`], a stop darker and without the lamp opposite the key, which
+/// would light a second glint.
 fn brim_scene() -> Scene {
     let mut s = plate_scene("faraday_mandala_brim", BRIM_FRAME);
+    s.rig.exposure = BRIM_EXPOSURE;
+    s.rig.lights.retain(|l| l.name != "rim");
     s.add(Part::lathe(
         "brim",
         [0.0, 0.0],
@@ -654,35 +717,53 @@ fn brim_scene() -> Scene {
     s
 }
 
-/// The octahedral map of what the metal mirrors, in the kit's frame (x right, y down, z at the
-/// viewer in the middle): the lamp head `src` straight above the dish, [`LAMP_HALF_DEG`] from its
-/// middle to its edge, black outside. `src` is scaled to a mean of 1 inside that edge, its brightest
-/// hundredth is held (one hot filament would set the whole scale), its dark parts are lifted to
-/// [`LAMP_FLOOR`] (the frosted glass between the lamps is never quite dark), and all of it is
-/// softened by [`LAMP_SOFT_DEG`], as that glass does. The map's white stands for [`LAMP_RANGE`].
-fn lamp_env(src: &Img) -> Img {
+/// The mean light of `src` round its middle, from the centre (0) to the edge (1) in [`RINGS`] steps.
+fn radial_light(src: &Img) -> [f32; RINGS] {
     let (cx, cy) = (src.w as f32 * 0.5, src.h as f32 * 0.5);
-    let reach = cx.min(cy);
-    let mut inside: Vec<f32> = Vec::new();
+    let reach = cx.min(cy).max(1.0);
+    let mut sum = [(0.0_f64, 0.0_f64); RINGS];
     for y in 0..src.h {
         for x in 0..src.w {
-            if (x as f32 + 0.5 - cx).hypot(y as f32 + 0.5 - cy) < reach {
-                inside.push(img::srgb_decode(src.get(x, y, 0)));
+            let r = (x as f32 + 0.5 - cx).hypot(y as f32 + 0.5 - cy) / reach;
+            if let Some(ring) = sum.get_mut((r * RINGS as f32) as usize) {
+                ring.0 += f64::from(img::srgb_decode(src.get(x, y, 0)));
+                ring.1 += 1.0;
             }
         }
     }
-    inside.sort_by(f32::total_cmp);
-    let top = inside.get(inside.len() * 99 / 100).copied().unwrap_or(1.0);
-    let sum: f64 = inside.iter().map(|v| f64::from(v.min(top))).sum();
-    let mean = (sum / inside.len().max(1) as f64).max(1e-6) as f32;
+    sum.map(|(light, n)| (light / n.max(1.0)) as f32)
+}
+
+/// Steps of [`radial_light`].
+const RINGS: usize = 48;
+
+/// The octahedral map of what the metal mirrors, in the kit's frame (x right, y down, z at the
+/// viewer in the middle): the lamp `src` straight above the dish. Its fall from the middle to the
+/// edge is ours ([`LAMP_FADE_DEG`]), so the waves join into the same net whatever the picture does;
+/// the picture gives the relief on it: each point against the mean light at its distance from the
+/// middle ([`radial_light`]), by [`LAMP_RELIEF`]. All of it is softened by [`LAMP_SOFT_DEG`], as
+/// the milky glass does. The map's white stands for [`LAMP_RANGE`].
+fn lamp_env(src: &Img) -> Img {
+    let (cx, cy) = (src.w as f32 * 0.5, src.h as f32 * 0.5);
+    let (reach, rings) = (cx.min(cy), radial_light(src));
+    // Dark parts of the picture have no relief of their own, only noise.
+    let quiet = 0.08 * rings.iter().fold(1e-4_f32, |a, &v| a.max(v));
+    let round = |r: f32| {
+        let at = (r * RINGS as f32 - 0.5).clamp(0.0, RINGS as f32 - 1.0);
+        let i = (at as usize).min(RINGS - 2);
+        rings[i] + (rings[i + 1] - rings[i]) * (at - i as f32)
+    };
+    let (full, none) = LAMP_FADE_DEG;
     // The light from `off` degrees off the zenith towards the screen direction (x, y).
     let light = |off: f32, x: f32, y: f32| {
-        if off >= LAMP_HALF_DEG {
+        if off >= none {
             return 0.0;
         }
-        let r = off / LAMP_HALF_DEG * reach / x.hypot(y).max(1e-6);
-        let v = img::srgb_decode(src.sample(cx + x * r, cy + y * r, 0, false)).min(top) / mean;
-        (LAMP_FLOOR + (1.0 - LAMP_FLOOR) * v) * ((LAMP_HALF_DEG - off) / LAMP_EDGE_DEG).min(1.0)
+        let (r, len) = (off / none, x.hypot(y).max(1e-6));
+        let seen = img::srgb_decode(src.sample(cx + x / len * r * reach, cy + y / len * r * reach, 0, false));
+        let relief = ((seen + quiet) / (round(r) + quiet)).clamp(LAMP_RELIEF_RANGE.0, LAMP_RELIEF_RANGE.1);
+        let t = ((off - full) / (none - full)).clamp(0.0, 1.0);
+        (1.0 - LAMP_RELIEF + LAMP_RELIEF * relief) * (1.0 - t * t * (3.0 - 2.0 * t))
     };
     let n = LAMP_ENV_SIZE;
     // Many samples a pixel (the master is much finer than the map), weighted as a tent whose
@@ -695,8 +776,8 @@ fn lamp_env(src: &Img) -> Img {
         .map(|t| (t * half, 1.0 - t.abs()))
         .collect();
     let total = taps.iter().map(|t| t.1).sum::<f32>().powi(2);
-    // Nothing lies outside the lamp head, so only the middle of the map is worked out.
-    let lit = (LAMP_HALF_DEG.to_radians().tan() * n as f32 * 0.5 + half + 2.0).ceil();
+    // Nothing lies outside the lamp, so only the middle of the map is worked out.
+    let lit = (none.to_radians().tan() * n as f32 * 0.5 + half + 2.0).ceil();
     Img::from_fn(n, n, 3, |x, y| {
         let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
         let mid = n as f32 * 0.5;
@@ -868,11 +949,63 @@ mod tests {
             let (lo, hi) = heights(&edge);
             assert!(hi > face + 1.0 && lo < face - EDGE_DEPTH, "{lo}..{hi} round {face}");
         }
-        // The crown keeps rising up to the window, and the edge starts from nothing.
-        assert!(pod_height(0.0).abs() < 1e-3 && pod_height(10.0) > pod_height(POD_ROLL));
-        assert!(pod_height(edge_inset()) > pod_height(10.0));
-        // The necks pass under the pods.
-        assert!(heights(&neck_mesh(1.0)).1 < POD_ROLL + POD_CROWN);
+        // The crown keeps rising up to the window.
+        assert!(pod_height(edge_inset()) > pod_height(10.0) && pod_height(10.0) > pod_height(EDGE_W));
+    }
+
+    #[test]
+    fn a_bright_edge_runs_round_the_pods_and_along_the_necks() {
+        // The facet's slope mirrors the walls of light, seen from straight above.
+        assert!((90.0 - 2.0 * EDGE_TILT_DEG - WALL_EL).abs() < 1.0);
+        let slope = (edge_height(EDGE_W) - edge_height(0.5)) / (EDGE_W - 0.5);
+        assert!((slope.atan().to_degrees() - EDGE_TILT_DEG).abs() < 0.1, "{slope}");
+        assert!(edge_height(0.0).abs() < 1e-4, "the edge starts at the outline");
+        assert!(
+            (edge_height(9.0) - edge_height(EDGE_W)).abs() < 1e-4,
+            "and is level behind its facet"
+        );
+        for sx in [-1.0_f32, 1.0] {
+            let (pod, neck) = (pod_mesh(sx), neck_mesh(sx));
+            // Slot 1 is the bare metal: all of it lies within the edge's width of the outline.
+            for (m, side) in [(&pod, POD[2] * 0.5), (&neck, NECK[2] * 0.5)] {
+                let cut = m.faces.iter().zip(&m.mats).filter(|&(_, &slot)| slot == 1);
+                let ys: Vec<f32> = cut
+                    .flat_map(|(f, _)| f.iter().map(|&i| m.verts[i as usize][1].abs()))
+                    .collect();
+                assert!(ys.iter().any(|&y| (y - side).abs() < 1e-3), "it starts at the outline");
+                assert!(m.mats.contains(&0), "the face behind it is brushed");
+            }
+            let widest = neck
+                .faces
+                .iter()
+                .zip(&neck.mats)
+                .filter(|&(_, &slot)| slot == 1)
+                .flat_map(|(f, _)| f.iter().map(|&i| neck.verts[i as usize][1].abs()))
+                .fold(f32::MAX, f32::min);
+            assert!((NECK[2] * 0.5 - EDGE_W - widest).abs() < 1e-3, "{widest}");
+            // The necks pass under the pods, and end on the joint's outer arc.
+            assert!(heights(&neck).1 < POD_LIFT, "a neck pokes through its pod");
+            for v in neck.verts.iter().step_by(2) {
+                assert!((v[0].hypot(v[1]) - CHANNEL.1 - NECK_JOINT_W).abs() < 1e-3);
+            }
+            assert!(
+                NECK_JOINT_Z + 0.2 < heights(&neck).0,
+                "the joint's floor lies under the neck"
+            );
+        }
+    }
+
+    #[test]
+    fn the_brim_falls_outwards_only() {
+        let p = brim_profile();
+        let top: Vec<_> = p.points.iter().filter(|q| q.z > -1.9).collect();
+        assert!(
+            top.windows(2).all(|w| w[1].z < w[0].z && w[1].r > w[0].r - 1e-3),
+            "a second glint"
+        );
+        let scene = brim_scene();
+        assert!(scene.rig.lights.iter().all(|l| l.name != "rim") && scene.rig.exposure < EXPOSURE);
+        assert!(scene.rig.lights.iter().any(|l| l.name == "key"));
     }
 
     #[test]
@@ -907,10 +1040,18 @@ mod tests {
             assert_eq!(az.iter().any(|a| (a - az[0]).abs() > 1.0), turns, "{light}: {az:?}");
         }
         const { assert!(HIGHLIGHT_CAP.0 < HIGHLIGHT_CAP.1 && HIGHLIGHT_CAP.1 < 0.35) };
-        // The brim is a plate of its own under the same lights.
+        // The brim is a plate of its own under the same lights, but for the lamp opposite the key.
         let b = brim_scene();
         assert_eq!((b.parts.len(), b.rigs().len()), (1, SWING.len()));
-        assert_eq!(b.rig, s.rig);
+        let shared: Vec<_> = s.rig.lights.iter().filter(|l| l.name != "rim").collect();
+        assert_eq!(b.rig.lights.iter().collect::<Vec<_>>(), shared);
+        assert_eq!(shared.len() + 1, s.rig.lights.len());
+    }
+
+    /// The map's light `(dx, dy)` px off its middle, as a multiple of the light in the lamp's middle.
+    fn map_light(env: &Img, dx: i32, dy: i32) -> f32 {
+        let p = |d: i32| (LAMP_ENV_SIZE as i32 / 2 + d).max(0) as usize;
+        img::srgb_decode(env.get(p(dx), p(dy), 0)) * LAMP_RANGE
     }
 
     #[test]
@@ -929,17 +1070,14 @@ mod tests {
         });
         let env = lamp_env(&src);
         assert_eq!((env.w, env.h), (LAMP_ENV_SIZE, LAMP_ENV_SIZE));
-        let c = LAMP_ENV_SIZE / 2;
-        let at = |dx: i32, dy: i32| {
-            let p = |d: i32| (c as i32 + d).max(0) as usize;
-            img::srgb_decode(env.get(p(dx), p(dy), 0)) * LAMP_RANGE
-        };
-        // Off the lamp head, out to the horizon and behind, there is nothing.
-        let edge = ((LAMP_HALF_DEG + 3.0 * LAMP_SOFT_DEG).to_radians().tan() * c as f32) as i32 + 2;
-        for (dx, dy) in [(edge, 0), (-edge, 0), (0, edge), (0, -edge), (c as i32 - 1, 0)] {
+        let at = |dx: i32, dy: i32| map_light(&env, dx, dy);
+        // Off the lamp, out to the horizon and behind, there is nothing.
+        let c = LAMP_ENV_SIZE as i32 / 2;
+        let edge = ((LAMP_FADE_DEG.1 + 3.0 * LAMP_SOFT_DEG).to_radians().tan() * c as f32) as i32 + 2;
+        for (dx, dy) in [(edge, 0), (-edge, 0), (0, edge), (0, -edge), (c - 1, 0)] {
             assert!(at(dx, dy) < 1e-3, "light at {dx}, {dy}");
         }
-        // Right is right, up is up, and the dark side keeps the floor.
+        // Right is right, up is up, and the dark side keeps some light.
         let half = edge / 2;
         assert!(
             at(half, 0) > 2.0 * at(-half, 0),
@@ -949,13 +1087,33 @@ mod tests {
             at(half / 2 + 2, -(half / 2) - 2) > at(half / 2 + 2, half / 2 + 2),
             "up is up"
         );
-        assert!((at(-half, 0) - LAMP_FLOOR).abs() < 0.05, "{}", at(-half, 0));
+        assert!(at(-half, 0) > 0.1, "{}", at(-half, 0));
     }
 
     #[test]
-    fn the_lamp_heads_words_ask_for_a_centred_ring_in_the_dark() {
+    fn the_lamp_falls_softly_from_its_middle_whatever_the_picture_does() {
+        // An even picture and one that is bright at its edge only: the fall is the recipe's own.
+        for edge_light in [0.2_f32, 0.8] {
+            let src = Img::from_fn(256, 256, 3, |x, y| {
+                let r = (x as f32 - 127.5).hypot(y as f32 - 127.5) / 128.0;
+                let v = img::srgb_encode(0.2 + (edge_light - 0.2) * r.min(1.0));
+                [v, v, v, 1.0]
+            });
+            let env = lamp_env(&src);
+            let row: Vec<f32> = (0..70).map(|d| map_light(&env, d, 0)).collect();
+            assert!((row[0] - 1.0).abs() < 0.08, "full light in the middle: {}", row[0]);
+            assert!(row.windows(2).all(|w| w[1] <= w[0] + 0.01), "it only falls: {row:?}");
+            let steepest = row.windows(2).map(|w| w[0] - w[1]).fold(0.0_f32, f32::max);
+            assert!(steepest < 0.06, "a hard edge: {steepest}");
+            assert!(row[69] < 1e-3);
+        }
+    }
+
+    #[test]
+    fn the_lamps_words_ask_for_one_centred_light_in_the_dark() {
         let p = LAMP_HEAD.prompt.to_ascii_lowercase();
         assert!(p.contains("centred") && p.contains("twelve") && p.contains("black room"));
+        assert!(p.contains("brightest in the middle") && LAMP_HEAD.negative.contains("dark middle"));
         assert!(LAMP_HEAD.negative.contains("off-centre") && LAMP_HEAD.negative.contains("colour"));
         assert!(texture::COOKBOOK
             .iter()
