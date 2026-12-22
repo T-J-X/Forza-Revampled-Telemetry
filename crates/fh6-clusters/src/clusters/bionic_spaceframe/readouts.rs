@@ -267,7 +267,12 @@ impl Tiles {
             SpeedUnit::Kmh => (self.trip_m / 1000.0, "km"),
         };
         let mut tile = tile("TRIP");
-        let _ = write!(tile.value, "{:.1} {unit}", value.min(9999.9));
+        // The third row is the narrowest: no tenths from 100 on.
+        let _ = if value < 99.95 {
+            write!(tile.value, "{value:.1} {unit}")
+        } else {
+            write!(tile.value, "{:.0} {unit}", value.min(9999.0))
+        };
         tile
     }
 }
@@ -510,6 +515,10 @@ mod tests {
             rows(&tiles),
             [("POWER", "0 kW"), ("BOOST", "0.0 bar"), ("TRIP", "1.6 km")]
         );
+        // No tenths from 100 on: the third row is the narrowest.
+        tiles.trip_m = 124.6 * M_PER_MILE;
+        tiles.update(&vacuum, &Signals { speed_ms: 0.0, ..mph }, 0.0);
+        assert_eq!(tiles.rows[2].value.as_str(), "125 mi");
     }
 
     #[test]

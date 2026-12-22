@@ -5,7 +5,7 @@ Catalog row 39 · `ClusterTheme::BionicSpaceframe` (config value `"BionicSpacefr
 Status: **in build** (draft pull request [167](https://github.com/T-J-X/Forza-Revampled-Telemetry/pull/167)): the dash is written, its rendered casting (plate v3) is next, and nothing is on `main` yet. Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
 
 ## Penpot
-Page `07 · BionicSpaceframe` (`aafb1b1d-d2ca-802d-8009-07f572d0ae3d`) in the master file that `docs/design/PENPOT.md` names. Board v3 (R0 PASS, 2026-12-16):
+Page `07 · BionicSpaceframe` (`aafb1b1d-d2ca-802d-8009-07f572d0ae3d`) in the master file that `docs/design/PENPOT.md` names. Board v3 (R0 PASS, 2026-12-16; its lettering is set again by measurement in v3.1, 2026-12-22, `boards\v3.1\` in the dash's folder, on its way into these boards):
 
 | Board | ID |
 |---|---|

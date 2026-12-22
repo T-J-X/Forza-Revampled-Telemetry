@@ -7,7 +7,7 @@ Working draft of the build chat, started on 2026-12-22. Measured values, the dir
 
 ## Penpot
 
-Board v3 passed R0 at Lead · Design on 2026-12-16 (09:37 UTC). It was drawn offline because every Penpot seat was held, and its files are in `D:\FH6\dashes\bionic_spaceframe\boards\v3\` (nine 4K states, `gen3.mjs`). It was imported on 2026-12-22 to page `07 · BionicSpaceframe` (`aafb1b1d-d2ca-802d-8009-07f572d0ae3d`): nine state boards and a spec board, whose IDs are in `README.md`.
+Board v3 passed R0 at Lead · Design on 2026-12-16 (09:37 UTC). Board v3.1 (2026-12-22, `boards\v3.1\`) changes only its lettering, after the first test run showed texts that outgrew their hexagons: every size was measured on the fonts' outlines, so R, N, a three-digit speed, a trip past 100 and three-digit tyres now keep 6 px or more from the metal. The speed is 88 px tall for every value (it was 104, which only a speed starting with a 1 fits), R and N are 212 against 232 for a digit, and digits stand in cells as wide as the 8 instead of the kit's 0.60 em. It was drawn offline because every Penpot seat was held, and its files are in `D:\FH6\dashes\bionic_spaceframe\boards\v3\` (nine 4K states, `gen3.mjs`). It was imported on 2026-12-22 to page `07 · BionicSpaceframe` (`aafb1b1d-d2ca-802d-8009-07f572d0ae3d`): nine state boards and a spec board, whose IDs are in `README.md`.
 
 ## What was built
 

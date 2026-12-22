@@ -30,22 +30,27 @@ pub const HUB_R: f32 = 170.0;
 pub const HUB_W: f32 = 26.0;
 /// The gear and its double hexagon.
 pub const GEAR: Vec2 = vec2(0.0, 0.0);
-pub const GEAR_CAP: f32 = 232.0;
-/// The cap of a two-digit gear, which has to clear the hexagon's slanted sides.
-pub const GEAR_CAP_WIDE: f32 = 168.0;
+/// The gear's cap height and the most width it may take: one digit, R or N (they fill the corners
+/// of their box) and two digits. Measured off the outlines, each keeps at least 7 px from the
+/// inner hexagon.
+pub const GEAR_DIGIT: (f32, f32) = (232.0, 166.0);
+pub const GEAR_LETTER: (f32, f32) = (212.0, 162.0);
+pub const GEAR_TWO: (f32, f32) = (168.0, 196.0);
 pub const HEX_OUTER: f32 = 150.0;
 pub const HEX_INNER: f32 = 142.0;
 /// The hexagon modules: speed and tiles.
 pub const SPD: Vec2 = vec2(-390.0, 0.0);
 pub const TIL: Vec2 = vec2(390.0, 0.0);
+/// The radius of a module's opening.
+const MODULE_R: f32 = 125.0;
 /// The speed and its unit (cap middles).
-pub const SPEED: Vec2 = vec2(-390.0, -16.0);
-pub const SPEED_CAP: f32 = 104.0;
-pub const UNIT: Vec2 = vec2(-390.0, 67.5);
+pub const SPEED: Vec2 = vec2(-390.0, -4.0);
+pub const SPEED_CAP: f32 = 88.0;
+pub const UNIT: Vec2 = vec2(-390.0, 64.0);
 pub const UNIT_CAP: f32 = 15.0;
 /// Tiles: the first row's label (cap middle), the row pitch, and the value and the rule from
 /// their row's label.
-pub const TILE_Y: f32 = -68.5;
+pub const TILE_Y: f32 = -74.5;
 pub const TILE_PITCH: f32 = 66.0;
 pub const TILE_VALUE_DY: f32 = 27.0;
 pub const TILE_LABEL_CAP: f32 = 13.0;
@@ -65,6 +70,8 @@ pub const TYRE_R: f32 = 27.0;
 pub const SOCKET_WELL_R: f32 = 31.0;
 pub const SOCKET_R: f32 = 38.0;
 pub const TYRE_CAP: f32 = 19.0;
+/// How wide a figure in the ring may be.
+pub const TYRE_ROOM: f32 = 2.0 * (TYRE_R - 5.0);
 /// Lamps SPIN, FUEL, LIM, LOCK.
 pub const LAMPS: [Vec2; 4] = [
     vec2(-285.0, 205.0),
@@ -91,6 +98,12 @@ pub const END_Y: [f32; 2] = [-306.0, -240.0];
 /// The printed area of pad `i` (0 left, 1 right).
 pub fn plate(i: usize) -> Rect {
     Rect::from_center_size(PADS[i.min(1)], PLATE)
+}
+
+/// How wide a line `cap` tall may be with its middle `y` below a module's centre: the opening is a
+/// hexagon with a corner at either side, so it narrows away from the middle.
+pub fn module_room(y: f32, cap: f32) -> f32 {
+    2.0 * (MODULE_R - (y.abs() + 0.5 * cap) / 3.0_f32.sqrt())
 }
 
 /// How far the beam rises over its ends at `x`: its edges are two shallow arcs.

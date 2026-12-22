@@ -172,7 +172,7 @@ packet carries it and its unit is not stated. Its `boost` shows on the `engine` 
 | `RattrapanteSector` | Rattrapante Sector | `rpm`, `max_rpm`, `gear`, `speed` |
 | `SapphireMystery` | Sapphire Mystery | `rpm`, `max_rpm`, `gear`, `speed` |
 | `RackFocus` | Rack Focus | `rpm`, `max_rpm`, `gear`, `speed` |
-| `BionicSpaceframe` | Bionic Spaceframe | `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `drivetrain`, `power`, `boost`, `tyre_slip_ratio`, `tyre_combined_slip`, `car_class`, `tyre_temp`, `fuel`, `race_progress` |
+| `BionicSpaceframe` | Bionic Spaceframe | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `drivetrain`, `power`, `boost`, `tyre_slip_ratio`, `tyre_combined_slip`, `car_class`, `tyre_temp`, `fuel`, `race_progress` |
 | `GeodesicWell` | Geodesic Well | `rpm`, `max_rpm`, `gear`, `speed` |
 | `Lightpainter` | Lightpainter | `rpm`, `max_rpm`, `gear`, `speed` |
 | `TreadSeismograph` | Tread Seismograph | `rpm`, `max_rpm`, `gear`, `speed` |
