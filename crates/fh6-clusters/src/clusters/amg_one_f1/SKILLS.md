@@ -17,7 +17,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 ## Blender plan
 
-From the back to the front. One scene, one eye: the camera stands 800 px in front of the gear's plane with a lens shift, so that 1 px there is 1 px on the screen and every edge of ceiling and floor runs to one point behind the gear, (0, -64). Each light is a white pass of its own, added in linear light and tinted by the code. Nothing baked carries a state; thousands, numerals and the red zone follow the car.
+From the back to the front. One scene, one eye: the camera stands 800 px in front of the gear's plane with a lens shift, so that 1 px there is 1 px on the screen and every edge of ceiling and floor runs to one point behind the gear, (0, -64). Each light is a white pass of its own, added in linear light and tinted by the code. Nothing baked carries a state; thousands, numerals and the red zone follow the car. Frame, plinth and carbon shelf are the housing: they stand outside the black of the cover glass, and the hall is whole without them (item 1 of [TASK.md](TASK.md)).
 
 | Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
 |---|---|---|---|---|---|
@@ -25,13 +25,13 @@ From the back to the front. One scene, one eye: the camera stands 800 px in fron
 | Room light | 12 steps along the ceiling, and the same 12 added up from the left, 720 x 280 px each | linear light; the dark steps stay RGBA8 if BC7 shows bands | none | in the looks | no bands in the dark ramps |
 | Back of the hall | black, no wall and no lines | none | none | look 3 keeps four upright lines: take them out | nothing crosses a live figure |
 | Floor | anodised plates (`mat::anodised`) under dark lacquer, slots that read as dots, five seams; it mirrors the gear's foot | a navy pool from below, gone before the walls | none | look 2 | the dots shrink with distance, the seams fan out |
-| Floor's lip | two edges with an inlaid channel, cut by the floor's seams | its upper edge catches the ceiling's light | none | look 2 | it reads as a thickness |
+| Floor's lip | two edges with an inlaid channel, cut by the floor's seams | its upper edge catches the ceiling's light | none | look 2 | it reads as a thickness, and it closes the foot when the housing is off |
 | Side blades | red anodised, a light channel along the top | straight runs of 53 and 8 degrees, the turn within 40 px; glow on the outside only | none | look 3: one long sweep, redo | the foot of a wall, not a curve |
 | Numerals R, N, 1 to 10 | chiselled solids cut from the outline's distance field; bevel in polished aluminium (0.13), satin light face | rest, face and four light directions per cell of 260 x 330 px | none | look 2 shows the 4 | clean inner corners on 4, 5 and 7 at 3x |
 | Contact shadows | under every numeral and both brackets | soft; 0.75 of the figure's width, 0.13 of its height below the foot | none | missing in look 3 | the floor is darker under the foot than beside it |
 | Brackets | clear glass (`mat::glass`): a double outer line, a straight inner edge | light gathers in the lower tip only | none | look 3: filled blue, redo | the room shows through |
 | Dial | nine glass blocks, open at the foot | a bright inner edge | none | look 2 | the blocks end crisply |
-| Cover glass | polished black, `#000000` where nothing is lit | its edge alone catches light | none | look 3 has no black band | black on top: 20% of the panel's height, or a logged departure |
+| Cover glass | polished black, `#000000` where nothing is lit | its edge alone catches light | none | look 3 has no black band: a fault, redo | black on top for 20% of the panel's height, and at each side for 7.5% of its width |
 | Frame | `mat::machined_alu`, a lip in `mat::polished` at 0.15, a dark `mat::matte` wall; `Part::mesh` with `Mesh.mats` | a line of 4 px on 1,412, brightest along the top, dark on the far side | bead | new in look 3: a slim dark polished edge | the brightest 10 degrees at least 7 times the darkest |
 | Plinth | arched, black titanium: `mat::machined_alu` in [.085, .086, .096]; two screws; the logo zone | a polished edge | bead | look 2 | the Porsche wordmark reads |
 | Carbon shelf | 2x2 twill under a gloss coat: `mat::carbon(8.5)` with `.set("aniso", ..)` under 0.8 so that the cross tows show | the hall's light falls on it and fades to both sides | the library's weave | look 3: 21 px high, redo or drop | one whole repeat (34 px) shows a diagonal; the two tow directions are two greys, or it reads as brick |
@@ -58,7 +58,7 @@ From the back to the front. One scene, one eye: the camera stands 800 px in fron
 ## Reuse
 
 - For v8: `common::HeroGear`, `common::TabularSpeed`, `common::VirtualLight`, the shared logo zone, the shared rev-limiter API (`b415fadc`), and `mat::carbon` with its `aniso` key (on `main` since `71445df4`).
-- From v7, on the branch, with their tests: `shift_point`, the limiter latch, `in_hue` and `stage_inks` in `mod.rs`, the soft knee in the recipe, and the value rounding: torque 5, boost 0.3 psi, rpm 100, power 1%, G 0.05.
+- From v7, on the branch, with their tests: `shift_point`, the limiter latch, `in_hue` and `stage_inks` in `mod.rs` (it reads the palette's shift colour: give it the family's, section 4 of the shared rules), the soft knee in the recipe, and the value rounding: torque 5, boost 0.3 psi, rpm 100, power 1%, G 0.05.
 - Not used by v8: the bar masters, the suede master (seed 52101), and in `assets/clusters/amg_one_f1/prebuild/` the antiglare grain.
 
 ## Commands

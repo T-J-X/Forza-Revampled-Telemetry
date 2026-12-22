@@ -14,7 +14,7 @@
 
 ## Next action
 
-Draw the first frame of board v6 in the GT 63 photo's own state: scale to 8, red from the 7, the fire at 4,000 rpm, speed 0. Start from `D:\FH6\dashes\amg_mbux_supersport\boards\v5\` and take the values under "Who you are" in [AGENTS.md](AGENTS.md). Lay it beside `gt63_c192_supersport_idle_01.jpg` at 1:1. The sheet, posted as P1, proves it.
+Draw the first frame of board v6 in the GT 63 photo's own state: scale to 8, red from the 7 to the last tick, the fire at 4,000 rpm, speed 0. Take a car with its shift point at 7,000 and its limiter at 7,500 or more, so that the scale of item 1 ends at 8 too. Start from `D:\FH6\dashes\amg_mbux_supersport\boards\v5\` and take the values under "Who you are" in [AGENTS.md](AGENTS.md). Lay it beside `gt63_c192_supersport_idle_01.jpg` at 1:1. The sheet, posted as P1, proves it.
 
 ## Left, in order
 
@@ -24,11 +24,14 @@ Lane: Penpot, a review
 One request for R0 holds all of it, so that no part goes twice:
 
 - the cockpit page in four states (rest, build-up, shift, limiter), on a low-rev and a high-rev car, as "The rev limiter" in [AGENTS.md](AGENTS.md) asks: ring, rim and gear light at the shift; on the limiter the walls fuse with the red ends, which flare;
-- walls, lines, dots, ribs, numbers, rim and floor as under "Who you are". At the blur gate printed labels and scale figures reach 2.5:1 and live figures 4.5:1 (today mph 2.1, M 2.2, lb ft 1.9, MODEL 1.6, x1000/min 1.5, scale figures 1.7 to 3.4). The walls are no brighter than the gear (today 1.0 against 0.9). The Porsche wordmark stands in the logo zone, readable at 1:1 (v5 has an empty box);
+- the red as on the photo, from the live shift point to the last tick. The scale then ends no more than 500 rpm past the limiter, so nobody reads spare revs there. The rev-limiter spec has this as an exception under RL15; the limiter mark stays at the limiter (Lead · Design, 2026-12-22, nos. 149 and 281);
+- walls, lines, dots, ribs, numbers, rim and floor as under "Who you are". The walls are no brighter than the gear (today 1.0 against 0.9). The Porsche wordmark stands in the logo zone, readable at 1:1 (v5 has an empty box);
+- the rim over the 0.20 cap, with the GT 63 photo named in the request: base 0.30, highlights 0.75 through a knee. Lead · Design confirms it with the R0 of v6 (Lead · Design, 2026-12-22, no. 150);
+- fixed print, labels and scale figures, at 2.5:1 at the blur gate, which closes F2 and F8 (today mph 2.1, M 2.2, lb ft 1.9, MODEL 1.6, x1000/min 1.5, scale figures 1.7 to 3.4). Live figures keep 4.5:1. The figures the fire has passed all stand at one level (Lead · Design, 2026-12-22, no. 151);
+- the floor without lane dashes: they go, because neither the GT 63 nor the CLE 53 has them. The joints and dots of the floor carry the speed (Lead · Design, 2026-12-22, no. 152);
 - hills and ground out to 720 px a side, black there, over the dead-front glass pane in the wheel delete, with orch-scrim;
 - the compact page in its 1200 x 540 box in the same four states, over the GT-R at 1:1 and the Subaru: gear at least 168 high, speed 84, anything read 42. On the Subaru the full page shrinks to 0.71 and its small live figures read 4.3:1, so the compact page goes there too (Lead · Design, 2026-12-22);
-- the G-force page, the engine page and gear 10;
-- the four questions for Lead · Design below.
+- the G-force page, the engine page and gear 10.
 
 Closes F1, F2, F4, F6, F8, F9, F11, F14, F19, F20 and F22.
 Done when: Lead · Design passes R0 with RL4, RL7 and RL18 to RL20 yes, and the blur gate log and the sheet beside the photo are in `review\`.
@@ -45,7 +48,7 @@ Done when: the masters pass Asset check and stage 4 beside the photo and the fil
 ### 3. Board and plates into code, on one branch
 Lane: a build slot, the 3070
 
-Both layouts and all pages. From the re-check also: the straight top cut near y 1536, the power arc's 1 px steps on the limiter, the colours of floor and arcs. `shift_rpm`, `on_limiter` and `no_shift_cue` go into the dash's row of the telemetry matrix: the code reads them, the row does not name them.
+Both layouts and all pages. Two rulings of item 1 change the code: `RevScale` rounds the limiter up to the next full thousand, up to 999 rpm past it, and the floor still has its lane dashes. From the re-check also: the straight top cut near y 1536, the power arc's 1 px steps on the limiter, the colours of floor and arcs. `shift_rpm`, `on_limiter` and `no_shift_cue` go into the dash's row of the telemetry matrix: the code reads them, the row does not name them.
 Closes F15 and F30.
 Done when: the code render matches board v6 at 1:1 in the four states, the held shift and limiter differ without colour, and on the GT-R the compact gear is at least 72 px and the speed 36 px high.
 - Done: no
@@ -69,8 +72,8 @@ Done when: every point of the re-check is yes or has its reason in `HANDOVER.md`
 
 - Send the coordinator one row now for what this rework needs in shared code: the knee `img::cap_highlights` on `main` (before item 2), a dither in the kit's last pass (F25), and the four unused prebuild files (F38).
 - Write the two dot masks in the recipe: rows that run to the vanishing point, pitch and dot shrinking with depth, and a test for each of the two.
-- Work out the half-way ticks, the ribs and the height of each number as plain functions, with tests over the eight rows of `RESEARCH.md`, "Scale across car specs". The board uses the numbers now, the drawing code calls them after stage 4.
-- Correct [RESEARCH.md](RESEARCH.md) from the photos: red from 7,000 on the V8 cars and near 6,400 on the CLE 53; the scale's end at 8,000 on all three; one short tick half-way between two numbers, not one every 500 rpm; the floor line as hot as the upper one; the gate's release at 120 rpm, not 150 (F32). Add the frozen feature list that F33 asks for.
+- Work out the scale's end (item 1), the half-way ticks, the ribs and the height of each number as plain functions, with tests over the eight rows of `RESEARCH.md`, "Scale across car specs". The board uses the numbers now, the drawing code calls them after stage 4.
+- Correct [RESEARCH.md](RESEARCH.md) from the photos: red from 7,000 on the V8 cars and near 6,400 on the CLE 53; the scale's end at 8,000 on all three; one short tick half-way between two numbers, not one every 500 rpm; the floor line as hot as the upper one; the gate's release at 120 rpm, not 150 (F32); in "Scale across car specs" the scale's end and the red as item 1 has them. Add the frozen feature list that F33 asks for.
 - Cut the evidence sheets with `visual-review.exe sheet`: photo beside render for the fire's front, the two lines, the rim and the floor's lip, each at 3x.
 - Time the fire on the owner films of `RESEARCH.md`, "Driving frames", frame by frame: how long a press of the pedal and a rev-match blip stay lit. Put the results in the place of the guesses in the motion plan.
 
@@ -80,7 +83,4 @@ Done when: every point of the re-check is yes or has its reason in `HANDOVER.md`
 |---|---|---|
 | How does the real display behave on its limiter? | research on owner films (`research-scout-lead`) | not recorded |
 | When does the rework get its chat? | orch-supercar | 2026-12-16 |
-| The real red runs to the last tick on all three cars; the rev-limiter spec (6.4) asks for grey past the limiter. Which one? | Lead · Design, in the R0 of v6 | 2026-12-22 |
-| General rule A of 2026-12-22 lets a part that copies a named photo go over the 0.20 cap, with a yes at R0: metal 0.30, highlights 0.75 through a knee. The real rim reads 0.53, ours 0.185. Does the rim get that yes, with the GT 63 photo named? | Lead · Design, in the R0 of v6 | 2026-12-22 |
-| The re-check measured labels and scale figures against 4.5:1 (F2, F8); the shared rules, section 8, now ask 2.5:1 for printed scale text. Does 2.5:1 close both points? | Lead · Design, in the R0 of v6 | 2026-12-22 |
-| No photo has white lane dashes; the floor's joints and dots could carry the speed instead. Do the dashes stay? | Lead · Design, in the R0 of v6 | 2026-12-22 |
+| Is the rim right at base 0.30 and highlights 0.75 beside the GT 63 photo (item 1)? The yes is given; the R0 confirms it | Lead · Design, in the R0 of v6 | 2026-12-22 |
