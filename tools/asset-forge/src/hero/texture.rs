@@ -235,7 +235,8 @@ fn enlarge(c: &Comfy, r: &Recipe, picture: &Img) -> Result<Img> {
 /// Files the picture SDXL drew next to its texture, as `<name>_base.png`: Tools · Asset check
 /// compares the two (check A12).
 fn file_base(base: &Img, dir: &Path, name: &str) -> Result<()> {
-    img::save_png(base, &dir.join(format!("{name}_base.png")), false, true)
+    img::save_png(base, &dir.join(format!("{name}_base.png")), false, true)?;
+    Ok(())
 }
 
 /// Runs `job`, joins its picture across the wrap, upscales it to `size`, and tests and files it.
