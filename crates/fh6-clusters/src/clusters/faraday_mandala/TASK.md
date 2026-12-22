@@ -5,7 +5,7 @@ Rule: from 2026-12-01 the dash's own thread (`Build FaradayMandala dash`) keeps 
 ## Panel head (v24), started 2026-12-22 05:48 UTC on the Project Lead's PANEL GO
 1. Merge `origin/main` and `check.yml`; the Windows gate on `6da2adaa` (GitHub run 51012980962, green). Done: yes.
 2. A real `preview-export` build of `6da2adaa`, the render, and the picture comparison with v22d; HANDOVER `## Render evidence corrected`. Done: yes.
-3. GF5 (the RL13 note: the limiter look holds 0.5 s through a bounce). Ruled in before the panel, 2026-12-22. Merge `claude/limiter-hold` (`bc665558`), code and tests (`5884cee2`), the `--bounce` review sequence. Done: yes.
+3. GF5 (the RL13 note: the limiter look holds 0.5 s through a bounce). Ruled in before the panel, 2026-12-22. Merge `claude/limiter-hold` (`bc665558`, then `e4412b4b`), code and tests (`5884cee2`), the `--bounce` review sequence. Done: yes.
 4. GitHub's checks on the final head. Done: no.
 5. Render that head; compare with the `6da2adaa` pictures; the full measurement log; a flash audit over a bounce; the brand zone at 1:1. Done: no.
 6. Goldens twice on WSL lavapipe, and one bench pair, on the final head. Done: no.
@@ -141,5 +141,5 @@ Reported, not changed (unchanged from v16d):
 - S17: the prompt's "seamless tileable" is dropped at the next etch regeneration.
 - The cold reviewer's "ball bearing" read of the unlit lamps: a plate look to take to Tools · Blender with the next plate.
 
-## Paused (2026-12-16 14:35 UTC, Project Lead: usage at 91%, Bugatti first)
-GATE YES at `249c2131` (v23, Orchestrator · Abstract, 14:50). Next, on the Project Lead's ring: the six-lead review panel and its checker on `249c2131`, then the rule-16 merge (fetch and merge `origin/main`, the gates, push to `main`), MERGED, queue row 3 DONE, then #131. No lane is held.
+## Where it stands (2026-12-22 10:15 UTC)
+Code head `e4412b4b`, on top of PR 183's `22f6a0b6`. Both GATE YES of 2026-12-16 were withdrawn on 2026-12-22. The next step is the first open item under "Panel head (v24)". The scripts of the last round are `chain42.sh` (build, render, measure, bench) and the logs in `D:\FH6\dashes\faraday_mandala\review\r13\`; the pictures of `6da2adaa`, the baseline, are in `review\r13\baseline_6da2adaa\`.
