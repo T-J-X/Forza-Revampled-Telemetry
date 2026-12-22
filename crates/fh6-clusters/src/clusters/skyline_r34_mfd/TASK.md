@@ -11,7 +11,7 @@
 
 ## Next action
 
-Edit the recipe (item 2) to one Blender scene for hood, aluminium, both wells, needles and MFD housing, after the eight points of the R0 report (AGENTS.md, "R0 report"). Render it quickly and small, lay it on the sheet of `beside_film.py` with `boards\v4.2\check\env_rev_d_limiter_on.png` beside it, and send both to Lead · Design before the high-quality render.
+Write the unit as one scene in `tools/asset-forge/src/recipes/skyline_r34_mfd/scene.rs` (hood, aluminium, both wells, needles and MFD housing), after the eight points of the R0 report (AGENTS.md, "R0 report"), out of the film's ready parts. A test of it writes the scene's JSON; `asset-forge hero-scene` out of this branch's own build draws it, with no build between two looks. Render it quickly and small, lay it on the sheet of `beside_film.py` with `boards\v4.2\check\env_rev_d_limiter_on.png` beside it, and send both to Lead · Design before the high-quality render.
 
 ## Left, in order
 
@@ -25,7 +25,7 @@ Done when: Lead · Design has answered R0 for v4.2 with a yes or no on every poi
 
 ### 2. The recipe, every part in one edit
 Lane: a build slot
-Work down the Blender plan in SKILLS.md, and straighten the panel's flanks (`panel_sdf`, `PANEL_BLEND`). Ask the coordinator for the grain direction before you start; the way round it is in SKILLS.md, "Gaps". Look first at Tools · Blender's branch for the film's light, rims and finishes (`Rig::film`): use them, write none of your own. One dark scene in layers: the case, the panel with real thickness, the wells with a wall, the faces below, needles with a body and a cast shadow. Give each correction a test: straight flanks, the bar longer than the cap, screws at 3 and 9 o'clock, no texture on the housing.
+Work down the Blender plan in SKILLS.md, and straighten the panel's flanks (`panel_sdf`, `PANEL_BLEND`). Ask the coordinator for the grain direction before you start; the way round it is in SKILLS.md, "Gaps". The film's light, rims and finishes (`Rig::film`, `Plate`, `EdgeSpec`, `Screen`) are in this branch since `37c37583`, out of Tools · Blender's PR 268: use them, write none of your own. PR 268 has to be on `main` before this dash merges. One dark scene in layers: the case, the panel with real thickness, the wells with a wall, the faces below, needles with a body and a cast shadow. Give each correction a test: straight flanks, the bar longer than the cap, screws at 3 and 9 o'clock, no texture on the housing.
 Done when: the recipe's tests pass, and `findstr` finds a new phrase of it in the built `asset-forge.exe`.
 - Done: no
 
