@@ -623,7 +623,7 @@ pub struct DriveContext<'a> {
 /// from its receive thread ([`fh6_core::trip`]), which a review does not have.
 pub const TRIP_SO_FAR: TripTotals = TripTotals {
     car_ordinal: 0,
-    distance_m: 14_001.0,
+    distance_m: 14_002.0,
     driving_s: 472.0,
     peak_power_w: 445_930.0,
 };
