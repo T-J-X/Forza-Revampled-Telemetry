@@ -11,15 +11,15 @@ use super::geom::{
     four, Band, Capsule, CarView, Dial, Foot, Geom, Pane, Scale, Tick, COCKPIT, COMPACT, FUEL_START, FUEL_SWEEP,
     SCALE_START, SCALE_SWEEP, TOP_MARK_HALF,
 };
-use super::hardware::{car, dial_metal, light_the_channel, Dials, Part, LIGHT_EDGE};
-use super::light::{glow, Zone, LIGHT_START, MARK_EDGE};
+use super::hardware::{car, dial_metal, light_the_channel, Dials, Part, LIGHT_REACH};
+use super::light::{glow, mark_at, Zone, LIGHT_START, MARK_EDGE};
 use super::motion::{trip_tenths, tyre_loads, Stage};
+use super::tiles::{in_tile, ring_tiles};
 use super::{CarplayIsland, EDGE_LIGHT, G_LIMIT};
 use crate::common::label::{logo_zone, LogoVariant};
 use core::fmt::Write as _;
 use fh6_kit::math::finite_or;
 use fh6_kit::optics::{normal_reflectance, transmittance};
-use fh6_kit::shape::TickRing;
 use fh6_kit::{
     deg, vec2, Affine, Align, BlendMode, Cap, Color, FontId, Gear, Gradient, ImageId, LayerOptions, Layout,
     OpticalGlass, Paint, Painter, Piece, Rect, Shadow, Shape, SpeedUnit, StackStr, Stroke, TextStyle, VAlign, Vec2,
@@ -280,7 +280,7 @@ impl CarplayIsland {
     fn draw_light(&self, p: &mut Painter<'_>, f: &Face<'_>) {
         let (d, c, inks) = (f.dial, f.center, &self.inks);
         let (inner, outer) = if f.light.is_some() {
-            (d.core, d.body - LIGHT_EDGE)
+            (d.core, d.crystal.r + LIGHT_REACH)
         } else {
             d.floor
         };
@@ -294,7 +294,8 @@ impl CarplayIsland {
                 Cap::Butt,
             )
         };
-        p.fill(&Shape::circle(c, d.body), inks.body(c, d, (inner, outer)));
+        let sheen = if f.metal.is_rendered() { self.shown() } else { 0.0 };
+        p.fill(&Shape::circle(c, d.body), inks.body(c, d, (inner, outer), sheen));
         if let Some(zone) = f.zone.filter(|z| f.front < z.1) {
             p.fill(&band(f.front.max(zone.0), zone.1), inks.zone(c, zone, f.stage));
         }
@@ -307,17 +308,33 @@ impl CarplayIsland {
                 p.fill(&band(split, front), inks.lit(c, front, true));
             }
         });
-        light_the_channel(p, f.light, c, d);
+        light_the_channel(p, f.light, c, d, (inner, outer));
     }
 
+    /// Each tick is a line of its own: together they cover a hundredth of the box round the scale.
     fn draw_ticks(&self, p: &mut Painter<'_>, f: &Face<'_>) {
         let (ticks, inks) = (&f.dial.ticks, &self.inks);
         let mut ring = |tick: &Tick, spaces: u32, lit: Color| {
-            let ring = TickRing::new(f.center, tick.r, deg(SCALE_START), deg(SCALE_SWEEP), spaces + 1)
-                .minor(tick.length, tick.width);
             let ink = usize::from(tick.faint);
             let colors = [lit, inks.mark[ink], inks.mark_zone[ink]];
-            p.fill(&Shape::Ticks(ring), inks.marks(f.center, f.lit_to(), f.zone, colors));
+            // Half the width of a tick, with room to spare: only one that a change of colour
+            // crosses takes the paint of the whole scale.
+            let half = (0.5 * tick.width / (tick.r - tick.length)).to_degrees() + 2.0 * MARK_EDGE;
+            for i in 0..=spaces {
+                let angle = SCALE_START + SCALE_SWEEP * i as f32 / spaces.max(1) as f32;
+                let paint: Paint = match mark_at(angle, half, f.lit_to(), f.zone, colors) {
+                    Some(ink) => ink.into(),
+                    None => inks.marks(f.center, f.lit_to(), f.zone, colors).into(),
+                };
+                let line = Shape::Line {
+                    a: Vec2::polar(f.center, tick.r - tick.length, deg(angle)),
+                    b: Vec2::polar(f.center, tick.r, deg(angle)),
+                    width_a: tick.width,
+                    width_b: tick.width,
+                    cap: Cap::Butt,
+                };
+                p.fill(&line, paint);
+            }
         };
         if let Some(fine) = &ticks.fine {
             ring(fine, f.scale.fine, inks.fine_lit);
@@ -582,52 +599,66 @@ impl CarplayIsland {
     /// island. Nothing else is glass, and no piece lies over another.
     ///
     /// Over the level face of a piece the glass does nothing but dim what lies under it, and costs as
-    /// much per pixel as at its cut edge. So the glass itself is drawn in tiles along that edge, and
-    /// black as faint as the glass is dark dims the face between them.
+    /// much per pixel as at its cut edge. So the glass itself is a band along that edge, and black as
+    /// faint as the glass is dark dims the face inside it.
     fn draw_glass(&self, p: &mut Painter<'_>, g: &Geom, pane_x: f32, island_x: f32) {
         let cut = |piece: Piece, bevel: f32| piece.section(GLASS_RISE * bevel, bevel, GLASS_BASE);
         let crystal = g.dial.crystal;
         let level = crystal.r - clear_of(crystal.width);
-        let crystals = [g.speed_center(), g.rev_center()].map(|c| (c, RingTiles::new(c, level, crystal.r + 2.0)));
+        let crystals = [g.speed_center(), g.rev_center()].map(|c| (c, ring_tiles(c, level, crystal.r + 2.0)));
         let i = &g.island;
         let half = i.half.0 + (i.half.1 - i.half.0) * self.island.open();
         let island = Rect::from_center_size(vec2(island_x, i.y), vec2(2.0 * half, i.height));
+        let round = |c: Vec2| cut(Piece::circle(c, crystal.r), crystal.width);
+        let capsule = cut(Piece::pill(island), i.bevel);
+        let pane = g.pane.map(|pane| {
+            let rect = pane.rect.translate(vec2(pane_x, 0.0));
+            (pane, rect, cut(Piece::round_rect(rect, pane.radius), pane.bevel))
+        });
+        // No piece overlaps another, so the glass goes first and the faces follow: two draw calls.
         p.layer(LayerOptions::glass(0.0), |p| {
             for (c, tiles) in &crystals {
-                let piece = cut(Piece::circle(*c, crystal.r), crystal.width);
-                self.draw_sapphire(p, &self.glass, piece, &tiles.ring, &tiles.inside);
+                draw_cut(p, &self.glass, round(*c), crystal.width, tiles);
             }
-            if let Some(pane) = &g.pane {
-                let rect = pane.rect.translate(vec2(pane_x, 0.0));
-                let face = level_middle(rect, pane.radius, pane.bevel);
-                let piece = cut(Piece::round_rect(rect, pane.radius), pane.bevel);
-                self.draw_sapphire(p, &self.side_lit, piece, &round_the(face, rect.inset(-2.0)), &[face]);
+            if let Some((pane, rect, piece)) = &pane {
+                let face = level_middle(*rect, pane.radius, pane.bevel);
+                draw_cut(
+                    p,
+                    &self.side_lit,
+                    *piece,
+                    pane.bevel,
+                    &round_the(face, rect.inset(-2.0)),
+                );
             }
-            // The island is too low for its face to be worth it.
-            let piece = cut(Piece::pill(island), i.bevel);
-            self.draw_sapphire(p, &self.side_lit, piece, &[island.inset(-2.0)], &[]);
+            draw_cut(p, &self.side_lit, capsule, i.bevel, &[island.inset(-2.0)]);
+            for (c, _) in &crystals {
+                self.dim_face(p, &self.glass, round(*c), &Shape::circle(*c, level));
+            }
+            if let Some((pane, rect, piece)) = &pane {
+                self.dim_face(p, &self.side_lit, *piece, &level_face(*rect, pane.radius, pane.bevel));
+            }
+            let face = level_face(island, 0.5 * i.height, i.bevel);
+            self.dim_face(p, &self.side_lit, capsule, &face);
         });
 
-        // The even light round every piece, down to the share of each place.
+        // The even light round every piece, down to the share of each place. One blend mode for all of
+        // it, and the gaps last: that is one draw call.
         let azimuth = self.light.angle();
-        for (c, tiles) in &crystals {
-            shade_ring(p, *c, crystal, &tiles.ring, azimuth, self.shown());
-        }
-        if let Some(pane) = &g.pane {
-            let rect = pane.rect.translate(vec2(pane_x, 0.0));
-            shade_edge(
-                p,
-                &Shape::round_rect(rect, pane.radius),
-                pane.bevel,
-                &pane_sides(rect, pane.radius, azimuth),
-            );
-        }
-        shade_edge(
-            p,
-            &Shape::round_rect(island, 0.5 * i.height),
-            i.bevel,
-            &edge::capsule(island, azimuth),
-        );
+        p.scoped(|p| {
+            p.set_blend(BlendMode::Multiply);
+            if let Some((pane, rect, _)) = &pane {
+                let outline = Shape::round_rect(*rect, pane.radius);
+                shade_edge(p, &outline, pane.bevel, &pane_sides(*rect, pane.radius, azimuth));
+            }
+            let outline = Shape::round_rect(island, 0.5 * i.height);
+            shade_edge(p, &outline, i.bevel, &edge::capsule(island, azimuth));
+            for (c, tiles) in &crystals {
+                shade_ring(p, *c, crystal, tiles, azimuth);
+            }
+            for (c, tiles) in &crystals {
+                seat_gap(p, *c, crystal, tiles, self.shown());
+            }
+        });
     }
 
     /// The light that the cut edge of a straight-sided piece throws on the black under it: as
@@ -635,10 +666,9 @@ impl CarplayIsland {
     fn throw_light(&self, p: &mut Painter<'_>, outline: &Shape<'_>, sides: &[LitSide]) {
         let [r, g, b] = EDGE_LIGHT;
         let k = THROWN * self.shown();
-        for side in sides {
-            p.scoped(|p| {
-                p.clip(on_pixels(p, side.strip), 0.0);
-                p.set_blend(BlendMode::Add);
+        p.scoped(|p| {
+            p.set_blend(BlendMode::Add);
+            for side in sides {
                 // Light alone: the black keeps how much of the game it covers.
                 let ink = |level: f32| Color {
                     r: r * k * level,
@@ -646,44 +676,48 @@ impl CarplayIsland {
                     b: b * k * level,
                     a: 0.0,
                 };
-                p.stroke(outline, side.gradient(ink), Stroke::inner(THROWN_DEPTH));
-                p.set_blend(BlendMode::Multiply);
-                p.shadow(
-                    outline,
-                    Shadow {
-                        offset: Vec2::ZERO,
-                        sigma: THROWN_SIGMA,
-                        spread: 0.0,
-                        color: Color::BLACK,
-                    },
-                );
-            });
-        }
+                let light = side.gradient(ink);
+                in_tile(p, side.strip, |p| p.stroke(outline, light, Stroke::inner(THROWN_DEPTH)));
+            }
+            p.set_blend(BlendMode::Multiply);
+            let fade = Shadow {
+                offset: Vec2::ZERO,
+                sigma: THROWN_SIGMA,
+                spread: 0.0,
+                color: Color::BLACK,
+            };
+            for side in sides {
+                in_tile(p, side.strip, |p| p.shadow(outline, fade));
+            }
+        });
     }
 
-    /// One piece of the glass: itself in the tiles `edge`, and only as dark as it is in `face`.
-    fn draw_sapphire(&self, p: &mut Painter<'_>, glass: &OpticalGlass, piece: Piece, edge: &[Rect], face: &[Rect]) {
-        let pieces = [piece];
-        let shape = Shape::Blob {
-            pieces: &pieces,
-            smooth: 0.0,
-        };
-        for tile in edge {
-            p.scoped(|p| {
-                p.clip(on_pixels(p, *tile), 0.0);
-                p.fill(&shape, *glass);
-            });
-        }
+    /// The level face of a piece of glass, only as dark as the glass makes it.
+    fn dim_face(&self, p: &mut Painter<'_>, glass: &OpticalGlass, piece: Piece, face: &Shape<'_>) {
         let depth = (piece.thickness + piece.base) * glass.materialize;
-        let dark = self
-            .palette
-            .roles
-            .oled_black
-            .with_alpha(1.0 - level_transmission(glass, depth));
-        for tile in face {
-            p.fill(&Shape::rect(on_pixels(p, *tile)), dark);
-        }
+        let dark = 1.0 - level_transmission(glass, depth);
+        p.fill(face, self.palette.roles.oled_black.with_alpha(dark));
     }
+}
+
+/// The cut edge of a piece of glass, `bevel` wide: the glass itself, in a band that ends where the
+/// piece is level, drawn in the tiles that hold it.
+fn draw_cut(p: &mut Painter<'_>, glass: &OpticalGlass, piece: Piece, bevel: f32, tiles: &[Rect]) {
+    let pieces = [piece];
+    let shape = Shape::Blob {
+        pieces: &pieces,
+        smooth: 0.0,
+    };
+    for tile in tiles {
+        in_tile(p, *tile, |p| p.stroke(&shape, *glass, Stroke::inner(clear_of(bevel))));
+    }
+}
+
+/// The level face of a round-cornered piece with a cut edge `bevel` wide: all of it inside the band
+/// of [`draw_cut`].
+fn level_face(outline: Rect, radius: f32, bevel: f32) -> Shape<'static> {
+    let clear = clear_of(bevel);
+    Shape::round_rect(outline.inset(clear), radius - clear)
 }
 
 /// The four sides of the pane's cut edge, each in a strip as deep as the light it throws.
@@ -692,46 +726,34 @@ fn pane_sides(rect: Rect, radius: f32, azimuth: f32) -> [LitSide; 4] {
     edge::round_rect(rect, radius, round_the(middle, rect.inset(-2.0)), azimuth)
 }
 
-/// `strip` with its edges on whole pixels of the target. Two strips that darken what is there and
-/// share an edge between two pixels would leave a bright seam.
-fn on_pixels(p: &Painter<'_>, strip: Rect) -> Rect {
-    let to_target = p.current_transform();
-    let whole = to_target.apply_rect(&strip);
-    let Some(back) = to_target.inverse() else {
-        return strip;
-    };
-    back.apply_rect(&Rect::from_points(
-        vec2(whole.min.x.round(), whole.min.y.round()),
-        vec2(whole.max.x.round(), whole.max.y.round()),
-    ))
-}
-
-/// Takes the even light on a cut edge `bevel` wide down to the share of each place along it.
+/// Multiplies the even light on a cut edge `bevel` wide by the share of each place along it.
 fn shade_edge(p: &mut Painter<'_>, outline: &Shape<'_>, bevel: f32, sides: &[LitSide]) {
     for side in sides {
-        p.scoped(|p| {
-            p.clip(on_pixels(p, side.strip), 0.0);
-            p.set_blend(BlendMode::Multiply);
-            p.stroke(outline, side.gradient(edge::share), Stroke::new(2.0 * (bevel + 1.0)));
+        let share = side.gradient(edge::share);
+        in_tile(p, side.strip, |p| {
+            p.stroke(outline, share, Stroke::new(2.0 * (bevel + 1.0)))
         });
     }
 }
 
-/// The same for the cut edge of a crystal, and the gap between the crystal and its seat. The edge's
-/// outermost half pixel stands so steep that it mirrors the black under it, which would show as a
-/// row of dots; the gap is as dark all the way round. Both reach one pixel beyond the crystal and
-/// no further: the metal lip begins there. `shown` lets the gap come and go with the dash.
-fn shade_ring(p: &mut Painter<'_>, c: Vec2, crystal: Band, tiles: &[Rect], azimuth: f32, shown: f32) {
+/// The same for the cut edge of a crystal.
+fn shade_ring(p: &mut Painter<'_>, c: Vec2, crystal: Band, tiles: &[Rect], azimuth: f32) {
     let cut = Shape::circle(c, crystal.r - 0.5 * crystal.width);
-    let light = edge::round(c, azimuth);
+    let share = edge::round(c, azimuth);
+    for tile in tiles {
+        in_tile(p, *tile, |p| p.stroke(&cut, share, Stroke::new(crystal.width + 2.0)));
+    }
+}
+
+/// The gap between a crystal and its seat, multiplied by black. The edge's outermost half pixel
+/// stands so steep that it mirrors the black under it, which would show as a row of dots; the gap is
+/// as dark all the way round. It reaches one pixel beyond the crystal and no further: the metal lip
+/// begins there. `shown` lets it come and go with the dash.
+fn seat_gap(p: &mut Painter<'_>, c: Vec2, crystal: Band, tiles: &[Rect], shown: f32) {
     let gap = Shape::circle(c, crystal.r);
     for tile in tiles {
-        p.scoped(|p| {
-            p.clip(on_pixels(p, *tile), 0.0);
-            p.set_blend(BlendMode::Multiply);
-            p.stroke(&cut, light, Stroke::new(crystal.width + 2.0));
-            p.set_blend(BlendMode::Normal);
-            p.stroke(&gap, Color::BLACK.with_alpha(shown), Stroke::new(SEAT_GAP));
+        in_tile(p, *tile, |p| {
+            p.stroke(&gap, Color::BLACK.with_alpha(shown), Stroke::new(SEAT_GAP))
         });
     }
 }
@@ -740,56 +762,6 @@ fn shade_ring(p: &mut Painter<'_>, c: Vec2, crystal: Band, tiles: &[Rect], azimu
 /// pixels further in than the edge for the surface's slope.
 fn clear_of(bevel: f32) -> f32 {
     bevel + 3.0
-}
-
-/// A ring in tiles that never overlap: twelve that cover it, and five that fill the disc inside it as
-/// far as those leave it. The twelve have less than half the area of a square frame round the ring.
-struct RingTiles {
-    ring: [Rect; 12],
-    inside: [Rect; 5],
-}
-
-impl RingTiles {
-    /// The heights at which its rows end, in inner radii: the twelve tiles are smallest there.
-    const ROWS: [f32; 3] = [0.453, 0.721, 0.907];
-
-    /// The ring between the radii `inner` and `outer` round `c`.
-    fn new(c: Vec2, inner: f32, outer: f32) -> Self {
-        let half_chord = |r: f32, y: f32| (r * r - y * y).max(0.0).sqrt();
-        let tile = |x0: f32, y0: f32, x1: f32, y1: f32| Rect::from_points(c + vec2(x0, y0), c + vec2(x1, y1));
-        let [low, middle, high] = Self::ROWS.map(|h| h * inner);
-        // Each row: where it lies, and its nearest and its farthest height from the centre.
-        let rows = [
-            (-high, -middle, middle, high),
-            (-middle, -low, low, middle),
-            (-low, low, 0.0, low),
-            (low, middle, low, middle),
-            (middle, high, middle, high),
-        ];
-        let inside = rows.map(|(y0, y1, _, far)| tile(-half_chord(inner, far), y0, half_chord(inner, far), y1));
-        let left = rows.map(|(y0, y1, near, far)| tile(-half_chord(outer, near), y0, -half_chord(inner, far), y1));
-        let right = rows.map(|(y0, y1, near, far)| tile(half_chord(inner, far), y0, half_chord(outer, near), y1));
-        let cap = half_chord(outer, high);
-        let [l0, l1, l2, l3, l4] = left;
-        let [r0, r1, r2, r3, r4] = right;
-        Self {
-            ring: [
-                tile(-cap, -outer, cap, -high),
-                l0,
-                r0,
-                l1,
-                r1,
-                l2,
-                r2,
-                l3,
-                r3,
-                l4,
-                r4,
-                tile(-cap, high, cap, outer),
-            ],
-            inside,
-        }
-    }
 }
 
 /// The largest rectangle of the level face of a round-cornered piece, clear of its cut edge.
@@ -837,33 +809,6 @@ mod tests {
         let covered: f32 = round_the(middle, outline).into_iter().map(area).sum();
         assert!((covered + area(middle) - area(outline)).abs() < 0.5);
         assert!(covered < 0.25 * area(outline), "{covered}");
-    }
-
-    #[test]
-    fn the_tiles_of_a_ring_cover_it_once_and_stay_out_of_its_face() {
-        for (r, bevel) in [(220.6, 3.5), (205.7, 3.5)] {
-            let c = vec2(-472.0, -30.0);
-            let (inner, outer) = (r - clear_of(bevel), r + 2.0);
-            let tiles = RingTiles::new(c, inner, outer);
-            let holds = |t: &Rect, p: Vec2| p.x >= t.min.x && p.x < t.max.x && p.y >= t.min.y && p.y < t.max.y;
-            for i in 0..720 {
-                let (sin, cos) = (i as f32 * 0.5 + 0.13).to_radians().sin_cos();
-                let at = |radius: f32| c + vec2(cos, sin) * radius;
-                for radius in [inner + 0.01, r - bevel, r, outer - 0.01] {
-                    let count = tiles.ring.iter().filter(|t| holds(t, at(radius))).count();
-                    assert_eq!(count, 1, "{radius} at {i}");
-                    assert!(tiles.inside.iter().all(|t| !holds(t, at(radius))));
-                }
-                // Inside the ring every point belongs to one tile of either kind.
-                for radius in [0.0, 0.3 * r, 0.6 * r, 0.9 * r] {
-                    let all = tiles.ring.iter().chain(&tiles.inside);
-                    assert_eq!(all.filter(|t| holds(t, at(radius))).count(), 1, "{radius} at {i}");
-                }
-            }
-            let area: f32 = tiles.ring.iter().map(|t| t.width() * t.height()).sum();
-            let frame = (2.0 * outer).powi(2) - 2.0 * inner * inner;
-            assert!(area < 0.46 * frame, "{area} of {frame}");
-        }
     }
 
     #[test]

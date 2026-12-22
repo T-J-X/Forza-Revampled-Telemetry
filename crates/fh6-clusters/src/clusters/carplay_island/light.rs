@@ -47,6 +47,10 @@ const MARKS: (f32, f32) = (SCALE_START - 2.0, SCALE_START + SCALE_SWEEP + 2.0);
 /// A mark that stands on the end of the shift zone belongs to it (degrees).
 const ZONE_EDGE: f32 = 0.5;
 
+/// What the smoked floor of a dial mirrors, the same on every rendered picture and under every
+/// position of the light, as the picture of the channel lets it through.
+const FLOOR_SHEEN: [f32; 3] = [0.00133, 0.00177, 0.00214];
+
 /// The shift zone of a rev scale: from the shift point to the limiter (degrees).
 pub(super) type Zone = (f32, f32);
 
@@ -138,6 +142,30 @@ impl Round {
     fn change(self, angle: f32, before: Color, after: Color) -> Self {
         self.at(angle - MARK_EDGE, before).at(angle + MARK_EDGE, after)
     }
+}
+
+/// The colour of a mark at `angle` that reaches `half` to each side, out of the three of
+/// [`Inks::marks`], or `None` where the paint changes within it.
+pub(super) fn mark_at(
+    angle: f32,
+    half: f32,
+    front: Option<f32>,
+    zone: Option<Zone>,
+    [lit, plain, in_zone]: [Color; 3],
+) -> Option<Color> {
+    let near = |edge: f32| (angle - edge).abs() <= half;
+    let front = front.unwrap_or(MARKS.0);
+    let zone = zone.map(|(from, to)| (from - ZONE_EDGE, to + ZONE_EDGE));
+    // Behind the front only the front itself changes the colour.
+    let ahead = zone.is_some_and(|(from, to)| (near(from) && from > front) || (near(to) && to > front));
+    if near(front) || ahead {
+        return None;
+    }
+    Some(match zone {
+        _ if angle < front => lit,
+        Some((from, to)) if angle > from && angle < to => in_zone,
+        _ => plain,
+    })
 }
 
 /// The colours of the island's light.
@@ -282,15 +310,25 @@ impl Inks {
     /// The black body of a dial and the smoked floor in it, a little brighter at the inner edge of
     /// the channel. One paint for both, because a second fill over a whole dial costs as much
     /// again. The floor fills the band from `inner` to `outer`; the picture of the channel is
-    /// black at both of its ends.
-    pub fn body(&self, center: Vec2, dial: &Dial, (inner, outer): (f32, f32)) -> Gradient {
+    /// black at both of its ends. On its level part lies the [`FLOOR_SHEEN`] of the rendered metal,
+    /// as strong as `sheen`.
+    pub fn body(&self, center: Vec2, dial: &Dial, (inner, outer): (f32, f32), sheen: f32) -> Gradient {
         let c = self.track.intensity(LIGHT_WHITE);
         let (near, far) = (c.intensity(1.15), c.intensity(0.70));
+        let (from, to) = dial.level_floor();
+        let with_sheen = |c: Color| Color {
+            r: c.r + FLOOR_SHEEN[0] * sheen,
+            g: c.g + FLOOR_SHEEN[1] * sheen,
+            b: c.b + FLOOR_SHEEN[2] * sheen,
+            a: c.a,
+        };
         [
             (inner - 0.5, Color::BLACK),
             (inner + 0.5, near),
-            (dial.floor.0.max(inner + 0.5), near),
-            (dial.floor.1.min(outer - 0.5), far),
+            (from - 0.5, near),
+            (from + 0.5, with_sheen(near)),
+            (to - 0.5, with_sheen(far)),
+            (to + 0.5, far),
             (outer - 0.5, far),
             (outer + 0.5, Color::BLACK),
         ]
@@ -588,12 +626,51 @@ mod tests {
     }
 
     #[test]
+    fn a_plain_mark_has_the_colour_of_the_paint_all_over_it() {
+        let inks = Inks::new(&palette(), FaceLight::Real);
+        let colors = [Color::BLACK, Color::WHITE, Color::rgb_u32(0x00_FF_00)];
+        let zone = (SCALE_START + 230.0, SCALE_START + 252.0);
+        let half = 0.8;
+        let mut crossed = 0;
+        for front in [
+            None,
+            Some(0.4),
+            Some(100.0),
+            Some(229.7),
+            Some(240.0),
+            Some(252.4),
+            Some(261.0),
+        ] {
+            let front = front.map(|f| SCALE_START + f);
+            for zone in [None, Some(zone)] {
+                let g = inks.marks(Vec2::ZERO, front, zone, colors);
+                for i in 0..=522 {
+                    let angle = SCALE_START + 0.5 * i as f32;
+                    let Some(ink) = mark_at(angle, half, front, zone, colors) else {
+                        crossed += 1;
+                        continue;
+                    };
+                    for side in [-half + MARK_EDGE, 0.0, half - MARK_EDGE] {
+                        let got = at(&g, MARKS, angle + side);
+                        let far = [got.r - ink.r, got.g - ink.g, got.b - ink.b]
+                            .into_iter()
+                            .fold(0.0_f32, |m, v| m.max(v.abs()));
+                        assert!(far < 1e-3, "front {front:?}, mark at {angle}: {got:?} not {ink:?}");
+                    }
+                }
+            }
+        }
+        // Three marks or so at each change of colour.
+        assert!((20..=90).contains(&crossed), "{crossed}");
+    }
+
+    #[test]
     fn the_body_is_black_but_for_the_smoked_floor() {
         let inks = Inks::new(&palette(), FaceLight::Real);
         for d in [&COCKPIT.dial, &COMPACT.dial] {
             // With the rendered channel the light fills more than the floor, without it just that.
-            for band in [(d.core, d.body - 1.5), d.floor] {
-                let g = inks.body(Vec2::ZERO, d, band);
+            for (band, sheen) in [((d.core, d.crystal.r + 6.0), 1.0), (d.floor, 0.0)] {
+                let g = inks.body(Vec2::ZERO, d, band, sheen);
                 assert!(g.stops().windows(2).all(|s| s[0].offset <= s[1].offset), "{band:?}");
                 let at = |r: f32| g.sample(r / d.body);
                 assert!((0..=10).all(|i| at(i as f32).a == 1.0));
@@ -602,6 +679,13 @@ mod tests {
                 assert_eq!(at(band.1 + 1.0).luminance(), 0.0);
                 let (near, far) = (at(d.floor.0 + 1.0).luminance(), at(d.floor.1 - 1.0).luminance());
                 assert!(near > far && far > 0.005 && near < 0.02, "{near} to {far}");
+                // The sheen lies on the level floor and nowhere else.
+                let (from, to) = d.level_floor();
+                let step = [
+                    at(from + 1.0).luminance() - at(from - 1.0).luminance(),
+                    at(to - 1.0).luminance() - at(to + 1.0).luminance(),
+                ];
+                assert!(step.iter().all(|s| (s - 0.0017 * sheen).abs() < 3e-4), "{step:?}");
             }
         }
     }

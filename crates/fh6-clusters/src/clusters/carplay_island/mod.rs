@@ -56,6 +56,7 @@ mod geom;
 mod hardware;
 mod light;
 mod motion;
+mod tiles;
 
 use self::geom::Scale;
 use self::hardware::Plates;

@@ -6,6 +6,7 @@
 //! of its own, white on black: it is multiplied into the light the dash draws, so the walls of the
 //! channel and the lips catch it as the render says they do. No plate holds glass.
 use super::geom::{CarView, Dial};
+use super::tiles::{on_pixels, ring_pieces, ring_tiles};
 use crate::common::bezel::lit_rim;
 use fh6_kit::cluster::Setup;
 use fh6_kit::{vec2, BlendMode, Color, ImageId, ImagePaint, Painter, Palette, Rect, Shape, Vec2};
@@ -15,9 +16,9 @@ const REST_DEG: f32 = -135.0;
 const SWING_DEG: f32 = 25.0;
 /// A layer fainter than this is left out.
 const FAINT: f32 = 0.003;
-/// How far inside the body's edge the light of a scale ends, and how far outside it the picture
-/// that masks it ends.
-pub(super) const LIGHT_EDGE: f32 = 1.5;
+/// How far beyond a crystal the light of a scale reaches: the rendered picture that masks it is black
+/// from there on.
+pub(super) const LIGHT_REACH: f32 = 6.0;
 
 /// A part under the three key lights (`None` where a file is missing): rest, then the swing to
 /// each side.
@@ -66,18 +67,24 @@ impl Part {
         Self(names.map(|name| load(setup, name)))
     }
 
-    /// Adds the part's light over `shape` (`rect` is where the whole picture goes). False when
-    /// its rest picture is missing.
-    fn add(&self, p: &mut Painter<'_>, shape: &Shape<'_>, rect: Rect, weights: [f32; 3], level: f32) -> bool {
-        if self.0[0].is_none() {
-            return false;
-        }
+    pub fn is_rendered(&self) -> bool {
+        self.0[0].is_some()
+    }
+
+    /// Adds the part's light over `shapes` (`rect` is where the whole picture goes).
+    fn add<'a>(
+        &self,
+        p: &mut Painter<'_>,
+        shapes: impl Iterator<Item = Shape<'a>> + Clone,
+        rect: Rect,
+        weights: [f32; 3],
+        level: f32,
+    ) {
         for (image, share) in self.0.iter().zip(shares(self.0.map(|i| i.is_some()), weights)) {
             if let Some(image) = image {
-                add_picture(p, shape, rect, *image, share * level);
+                add_picture(p, shapes.clone(), rect, *image, share * level);
             }
         }
-        true
     }
 }
 
@@ -88,13 +95,26 @@ fn shares(present: [bool; 3], weights: [f32; 3]) -> [f32; 3] {
     [1.0 - swing[0] - swing[1], swing[0], swing[1]]
 }
 
-/// Adds `level` of a picture's light to what is there.
-fn add_picture(p: &mut Painter<'_>, shape: &Shape<'_>, rect: Rect, image: ImageId, level: f32) {
+/// Adds `level` of a picture's light to what is there: light alone, which covers nothing.
+fn add_picture<'a>(
+    p: &mut Painter<'_>,
+    shapes: impl Iterator<Item = Shape<'a>>,
+    rect: Rect,
+    image: ImageId,
+    level: f32,
+) {
     if level > FAINT {
+        let light = ImagePaint::new(image, rect).tint(Color {
+            r: level,
+            g: level,
+            b: level,
+            a: 0.0,
+        });
         p.scoped(|p| {
             p.set_blend(BlendMode::Add);
-            p.set_opacity(level);
-            p.fill(shape, ImagePaint::new(image, rect));
+            for shape in shapes {
+                p.fill(&shape, light);
+            }
         });
     }
 }
@@ -145,11 +165,14 @@ pub(super) fn dial_metal(
     light: f32,
     shown: f32,
 ) {
-    // Inside the core the picture is black.
-    let (core, body) = (dial.core - 2.0, dial.body);
-    let metal = Shape::ring(c, 0.5 * (core + body), body - core);
-    let rect = Rect::from_center_size(c, Vec2::splat(2.0 * dial.picture));
-    if part.add(p, &metal, rect, light_weights(light), shown) {
+    if part.is_rendered() {
+        // Inside the core the pictures are black, and on the level floor no light moves: the body has
+        // its sheen.
+        let (from, to) = dial.level_floor();
+        let lip = ring_pieces(c, (dial.core - 2.0, from), 8);
+        let seat = ring_pieces(c, (to, dial.body), 12);
+        let rect = Rect::from_center_size(c, Vec2::splat(2.0 * dial.picture));
+        part.add(p, lip.chain(seat), rect, light_weights(light), shown);
         return;
     }
     let ink = |y: f32| pal.roles.ink.intensity(y * shown);
@@ -169,23 +192,26 @@ pub(super) fn dial_metal(
     }
 }
 
-/// Multiplies the scale's rendered light into the light drawn so far on the dial round `c`.
-/// Nothing but that light may be on the dial yet, and it ends [`LIGHT_EDGE`] inside the body,
-/// where the picture is black: no soft edge of the one meets a soft edge of the other. False
-/// without the picture.
-pub(super) fn light_the_channel(p: &mut Painter<'_>, picture: Option<ImageId>, c: Vec2, dial: &Dial) -> bool {
+/// Multiplies the scale's rendered light into the light drawn so far on the dial round `c`, which
+/// fills the ring from `inner` to `outer`. Nothing but that light may be on the dial yet. Between
+/// the tiles there is none, and at the ring's soft edges the picture is black.
+pub(super) fn light_the_channel(
+    p: &mut Painter<'_>,
+    picture: Option<ImageId>,
+    c: Vec2,
+    dial: &Dial,
+    (inner, outer): (f32, f32),
+) {
     let Some(picture) = picture else {
-        return false;
+        return;
     };
     let rect = Rect::from_center_size(c, Vec2::splat(2.0 * dial.picture));
     p.scoped(|p| {
         p.set_blend(BlendMode::Multiply);
-        p.fill(
-            &Shape::circle(c, dial.body + LIGHT_EDGE),
-            ImagePaint::new(picture, rect),
-        );
+        for tile in ring_tiles(c, inner - 2.0, outer + 2.0) {
+            p.fill(&Shape::rect(on_pixels(p, tile)), ImagePaint::new(picture, rect));
+        }
     });
-    true
 }
 
 /// The car from above with its brake lamps at `brake`, over the light under its tyres.
@@ -201,11 +227,18 @@ pub(super) fn car(
     let rect = view.picture();
     let whole = Shape::rect(rect);
     if let Some(rest) = plates.car.0[0] {
-        // Its shape in black first, so that nothing under the car shines through its light.
-        p.fill(&whole, ImagePaint::new(rest, rect).tint(Color::BLACK));
-        plates.car.add(p, &whole, rect, light_weights(light), shown);
+        // The picture under the light at rest covers what is under the car, however little of its own
+        // light it still shows. The others only add theirs.
+        let shares = shares(plates.car.0.map(|i| i.is_some()), light_weights(light));
+        let own = Color::WHITE.intensity(shares[0] * shown);
+        p.fill(&whole, ImagePaint::new(rest, rect).tint(own));
+        for (image, share) in plates.car.0.iter().zip(shares).skip(1) {
+            if let Some(image) = image {
+                add_picture(p, core::iter::once(whole), rect, *image, share * shown);
+            }
+        }
         if let Some(lamps) = plates.brake {
-            add_picture(p, &whole, rect, lamps, brake);
+            add_picture(p, core::iter::once(whole), rect, lamps, brake);
         }
     } else {
         drawn_car(p, view, pal, brake);

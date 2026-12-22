@@ -103,6 +103,14 @@ pub(super) struct Dial {
     pub top_mark: Option<(f32, f32)>,
 }
 
+impl Dial {
+    /// The part of the floor on which nothing stands and no light moves, inner and outer radius:
+    /// the edges of the lips end this far into it.
+    pub fn level_floor(&self) -> (f32, f32) {
+        (self.floor.0 + 5.6, self.floor.1 - 5.6)
+    }
+}
+
 /// The island: the glass capsule and the light in it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Capsule {
