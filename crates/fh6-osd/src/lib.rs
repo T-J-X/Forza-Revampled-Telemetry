@@ -33,8 +33,8 @@ pub mod revs;
 pub mod saver;
 
 pub use draw::{Frame, LiveStatus};
-pub use dyno::LiveDynoGenerator;
-pub use fit::{CameraApply, CockpitFit, ConfigOnlyFit, FitRow, SCRIM_ROWS};
+pub use dyno::{DynoShow, LiveDynoGenerator};
+pub use fit::{CameraApply, CockpitFit, ConfigOnlyFit, FitRow, LearnStatus, SCRIM_ROWS};
 pub use host::OsdHost;
 pub use model::{theme_for_view, Tab};
 pub use nav::{Mode, NavInput, NavOutput, OsdController};

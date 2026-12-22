@@ -85,7 +85,7 @@ TJX, 2026-11-28: "multi versions of AMG MBUX i love this", "each version i want 
 ### Glass, and the two glass categories
 - **The glass rule** (clear optical glass through `fh6_kit::OpticalGlass` and [docs/specs/optics.md](../../../docs/specs/optics.md); no frost, no flat tint, no painted rim, no fresnel band) binds the Liquid Glass family, every dash of the Liquid Glass category, and every glass part of a dash in the Apple Vision category, whatever that dash's family is.
 - **Liquid Glass: the glass itself is the instrument.** **Apple Vision: the content sits at depth or in the world.** Apple Vision is spatial, not frosted. It takes stacked panes, floating ornaments, parallax and world anchoring from visionOS, and an Apple Vision dash whose note says "no glass panes" stays a stroke display.
-- **The "pure professional" asset rule** binds the Race Dash family. A Motorsport-category dash from another family (`Gt7HoodPro`, `Gt7CockpitPro`, `DriftGlass`, `TreadSeismograph`) takes the Motorsport trait (exact data, a strict grid, shift lights that behave like the real hardware) and keeps its own family's materials.
+- **The "pure professional" asset rule** binds the Race Dash family. A Motorsport-category dash from another family (`Gt7HoodPro`, `Gt7CockpitPro`, `DriftGlass`) takes the Motorsport trait (exact data, a strict grid, shift lights that behave like the real hardware) and keeps its own family's materials.
 
 ### Psychedelic and Abstract: pattern first, colour from the model
 TJX, 2026-11-28: "the fluid ones i want real geomatry and maths going on", and the psychedelic and abstract ones "will be insane", with textures made in ComfyUI, Blender and Penpot and "very complex geomatry on some". These rules bind every dash of the Psychedelic and Abstract categories.
@@ -712,6 +712,8 @@ Pattern-setter (★). A Ø520 centre tach under domed sapphire owns the binnacle
 Category **Retro** · target `recreation` · family Sci-Fi · catalog row 19 · rebuild.
 
 **Category note.** Its rebuild recreates the Panoramic Digital Meter of the Toyota Supra (A70).
+
+**The brief below is history** (Lead · Design, 2026-12-16): the octagon, the chevrons and the pod strip are gone. The design is in the dash's [`AGENTS.md`](../../../crates/fh6-clusters/src/clusters/retro_cyber/AGENTS.md) and in [`families/sci-fi.md`](../../../docs/design/families/sci-fi.md).
 
 Design board (recorded before the re-cut): Penpot `07 · RetroCyber` (`6fe75c5e-bb22-8084-8008-fd924684ddca`) · `mockups/RetroCyber/index.html`.
 
@@ -1464,7 +1466,7 @@ TJX, 2026-11-28: "the fluid ones i want real geomatry and maths going on". This 
 | `SynthwaveOutrun` (Retro) | Perspective of a ground-plane grid | A line at depth z sits f H_e ÷ z under the horizon. On a curve it shifts by κz² ÷ 2. | f = 900 px, eye height 1.2 m: lines at 5, 10, 20 and 40 m sit 216, 108, 54 and 27 px under the horizon. |
 
 ## Code re-cut
-The code re-cut brought the code level with this page on 2026-11-28: `catalog.rs` holds the 72 rows with their category, shelf, target and build number, and the 24 added dashes have their themes (48 to 71), scaffold modules, registry rows, goldens, telemetry-matrix rows and empty asset-forge recipes. It was one Rust thread, started by the coordinator, and used no dash slot. What it did, for the record:
+The code re-cut brought the code level with this page on 2026-11-28: `catalog.rs` holds the 72 rows with their category, shelf, target and build number, and the 24 added dashes have their themes (48 to 71), scaffold modules, registry rows, goldens, telemetry-matrix rows and empty asset-forge recipes. It was one Rust thread, started by the coordinator, and used no dash slot. A later row needs the same files: `git show --stat f620c378` (row 74) lists them. What the re-cut did, for the record:
 
 **The 24 added dashes.** Keys are final from the moment the re-cut is requested; afterwards only a display name or an OSD label may change. Theme values and catalog rows follow the build order of the added dashes.
 

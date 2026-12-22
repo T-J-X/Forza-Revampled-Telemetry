@@ -8,6 +8,52 @@
 //! - `data.exr`: world normal XY (×0.5+0.5) and height (from the height range) as emission.
 //! - `ao.exr`, `rmh.exr` (roughness, metallic, height) and `emission.png` (lights off: only
 //!   lume, LEDs and emitters, for an Add layer).
+
+/// Options of [`HERO`] that came after dashes had rendered their plates, by the JSON key or value
+/// that asks for them. An option's code is an `if` or `elif` that names it in quotes, or a function
+/// called `<key>_...`: that code stays out of the fingerprint of every scene that does not use the
+/// option ([`script_for`]). (`eye` comes with BugattiTourbillon; the last four are finishes.)
+const OPTIONS: &[&str] = &["across", "eye", "fly_cut", "perlage", "stripes", "tapisserie"];
+
+/// The part of [`HERO`] that the scene `params` can run: the text without the options it does
+/// not use. A render's fingerprint covers this, so a new option renders no finished plate again,
+/// and a change to an option renders only the plates that use it.
+#[must_use]
+pub fn script_for(params: &str) -> String {
+    let unused: Vec<&str> = OPTIONS
+        .iter()
+        .copied()
+        .filter(|key| !params.contains(&format!("\"{key}\"")))
+        .collect();
+    without(HERO, &unused)
+}
+
+/// `script` without the code of `options`, each block with everything indented under it.
+fn without(script: &str, options: &[&str]) -> String {
+    let opens = |code: &str| {
+        options.iter().any(|key| {
+            ((code.starts_with("if ") || code.starts_with("elif ")) && code.contains(&format!("'{key}'")))
+                || code.starts_with(&format!("def {key}_"))
+        })
+    };
+    let mut kept = String::with_capacity(script.len());
+    // The indent of the block being left out.
+    let mut block: Option<usize> = None;
+    for line in script.split_inclusive('\n') {
+        let code = line.trim_start_matches(' ');
+        let indent = line.len() - code.len();
+        if block.is_some_and(|at| indent > at || code.trim().is_empty()) {
+            continue;
+        }
+        block = opens(code).then_some(indent);
+        if block.is_none() {
+            kept.push_str(line);
+        }
+    }
+    kept
+}
+
+/// The script.
 pub const HERO: &str = r#"
 P = ARGS
 MATS = {}
@@ -132,13 +178,13 @@ def mat_metal(d):
         dx_a, dy_a, arc_a, mask_a = fly_cell(0.5 * sp, 0.5 * sp)
         dx_b, dy_b, arc_b, mask_b = fly_cell(0.0, 0.0)
         inv_mb = M(nt, 'SUBTRACT', 1.0, mask_b)
-        h = M(nt, 'ADD', M(nt, 'MULTIPLY', M(nt, 'MULTIPLY', arc_a, mask_a), inv_mb), M(nt, 'MULTIPLY', arc_b, mask_b))
+        h_cut = M(nt, 'ADD', M(nt, 'MULTIPLY', M(nt, 'MULTIPLY', arc_a, mask_a), inv_mb), M(nt, 'MULTIPLY', arc_b, mask_b))
         tx = M(nt, 'ADD', M(nt, 'MULTIPLY', M(nt, 'MULTIPLY', dy_a, -1.0), inv_mb), M(nt, 'MULTIPLY', M(nt, 'MULTIPLY', dy_b, -1.0), mask_b))
         ty = M(nt, 'ADD', M(nt, 'MULTIPLY', dx_a, inv_mb), M(nt, 'MULTIPLY', dx_b, mask_b))
         tang = vec3(nt, tx, ty, 0.0)
         base = d.get('color', (0.9, 0.9, 0.9))
         mx = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MIX')
-        lk(nt, h, mx.inputs[0])
+        lk(nt, h_cut, mx.inputs[0])
         mx.inputs[6].default_value = (base[0] * 0.86, base[1] * 0.86, base[2] * 0.86, 1.0)
         mx.inputs[7].default_value = (min(base[0] * 1.10, 1.0), min(base[1] * 1.10, 1.0), min(base[2] * 1.10, 1.0), 1.0)
         lk(nt, mx.outputs[2], bs.inputs['Base Color'])
@@ -166,10 +212,16 @@ def mat_metal(d):
         mx.inputs[6].default_value = (base[0] * 0.82, base[1] * 0.82, base[2] * 0.82, 1.0)
         mx.inputs[7].default_value = (min(base[0] * 1.12, 1.0), min(base[1] * 1.12, 1.0), min(base[2] * 1.12, 1.0), 1.0)
         lk(nt, mx.outputs[2], bs.inputs['Base Color'])
-    elif fin != 'fly_cut':
+    else:
         h = noise(nt, vec3(nt, x, y, z), 1.0 / grain, 6.0)
+    if fin == 'fly_cut':
+        h = h_cut
     if tang is not None and aniso > 0:
         setin(bs, 'Anisotropic', aniso)
+        if d.get('across', False):
+            # Grooves scatter light across themselves, so real turned metal shines towards the light
+            # and away from it. Off by default: the older sets are lit for the other direction.
+            setin(bs, 'Anisotropic Rotation', 0.25)
         nm = node(nt, 'ShaderNodeVectorMath', operation='NORMALIZE')
         lk(nt, tang, nm.inputs[0])
         lk(nt, nm.outputs[0], bs.inputs['Tangent'])
@@ -737,5 +789,43 @@ mod tests {
         assert_eq!(mats[2].to_json()["pattern"], "perlage");
         assert_eq!(mats[3].to_json()["finish"], "fly_cut");
         assert_eq!(mats[3].to_json()["kind"], "metal");
+        // Each finish counts only in the fingerprint of the scenes that use it.
+        let shared = script_for("{}");
+        for (mat, code) in mats.iter().zip([
+            "elif pat == 'stripes':",
+            "elif pat == 'tapisserie':",
+            "elif pat == 'perlage':",
+            "elif fin == 'fly_cut':",
+        ]) {
+            assert!(script_for(&mat.to_json().to_string()).contains(code), "{code}");
+            assert!(!shared.contains(code), "{code}");
+        }
+    }
+
+    /// Every dash's plates carry a fingerprint of this text. A change to it renders all of them
+    /// again, each on its next recipe run, on the one card every dash shares.
+    #[test]
+    fn the_shared_script_is_the_one_the_plates_were_rendered_with() {
+        let shared = crate::ledger::fingerprint(&[script_for("{}").as_bytes(), crate::recipes::PRELUDE.as_bytes()]);
+        assert_eq!(
+            shared, "f56a9099db9e3f45",
+            "HERO or PRELUDE changed for every scene, so every plate of every dash would render again. \
+             For a new option, add its key to OPTIONS and keep its code in an `if` that names the key. \
+             If every plate must change, put the new value here"
+        );
+    }
+
+    #[test]
+    fn only_a_scene_that_uses_an_option_counts_its_code() {
+        let with = "def metal(d):\n    if aniso > 0:\n        a()\n        if d.get('across', False):\n            \
+                    # why\n\n            b()\n        c()\n    return m\n\ndef eye_lean(m):\n    x()\n\n    y()\n\n\
+                    def make(d):\n    m = metal(d)\n    if P.get('eye'):\n        eye_lean(m)\n    return m\n";
+        let plain = "def metal(d):\n    if aniso > 0:\n        a()\n        c()\n    return m\n\n\
+                     def make(d):\n    m = metal(d)\n    return m\n";
+        assert_eq!(without(with, &["across", "eye"]), plain);
+        assert_eq!(without(with, &[]), with);
+        let turned = "setin(bs, 'Anisotropic Rotation', 0.25)";
+        assert!(script_for(r#"{"across":true}"#).contains(turned));
+        assert!(!script_for(r#"{"finish":"spun"}"#).contains(turned));
     }
 }

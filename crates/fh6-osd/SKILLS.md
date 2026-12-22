@@ -9,10 +9,10 @@ The skill table of the root [SKILLS.md](../../SKILLS.md) applies. This file hold
 | 1. Research | `game-ui-ux`, `tvos` (user skills on this PC) | Read `D:\FH6\osd\references\RESEARCH.md` first. The A, B, X, Y lock overrides any advice on a confirm button |
 | 2. Board | `fh6-hmi-design-rules`, `kit-and-prebuild-reuse-gate` | Penpot page `09 · OSD next`, with a seat from `gpu-lock take --lane penpot`. Refine it in several passes until it reads as finished. Then ask Lead · Design: a request file in `D:\FH6\orchestrators\reviewers\requests\` and a row in `mail\lead-design.md` |
 | 3. Textures, 4. Blender | `comfyui-hero-textures`, `blender-hero-assets`, [film-grade-hardware](../../.claude/skills/film-grade-hardware/SKILL.md) | Only the driving position uses them today. Tools · Asset check passes a new render before a board or code uses it |
-| 5. Motion | [instrument-motion](../../.claude/skills/instrument-motion/SKILL.md), `driver-glance-and-motion-audit` | Springs come from the tokens. A new stretch, light or colour change turns off with `ReducedFlash`, as the built ones do |
+| 5. Motion | [instrument-motion](../../.claude/skills/instrument-motion/SKILL.md), `driver-glance-and-motion-audit` | Springs come from the tokens. A new stretch, light or colour change turns off with the Breath and Steady limiter styles (`LimiterStyle::reduced_flash`), as the built ones do |
 | 6. Code | `rust-best-practices`, `rust-skills`, `rust-testing` | New rows go in `model.rs`, holds and repeats in `nav.rs`, new motion in `anim.rs`, drawing in `draw.rs`. A hold or a repeat gets a unit test with the clock passed in |
 | 7. Review | `fh6-visual-review`, the agent `cold-reviewer`, `design:design-critique`, `design:accessibility-review`, `optical-oled-physics-audit` | Each once per round, on 1:1 tiles, over black and over the game picture in `D:\FH6\osd\standin\` |
-| 8. Merge | Root AGENTS.md rule 16 | Push on the coordinator's word, in the order of `D:\FH6\orchestrators\MERGE-ORDER.md`. The OSD has no goldens of its own. The dashes' goldens run twice on lavapipe in WSL ([docs/goldens.md](../../docs/goldens.md)), then the P6 post |
+| 8. Merge | Root AGENTS.md rule 16 | Push on the coordinator's word, in the order of `D:\FH6\orchestrators\MERGE-ORDER.md`. The OSD has no goldens of its own. The dashes' goldens run on GitHub, or twice on lavapipe in WSL ([docs/goldens.md](../../docs/goldens.md)), then the P6 post |
 
 ## Blender and textures
 
@@ -36,14 +36,14 @@ All live. The springs are the tokens' `fast`, `default` and `expressive` (`data/
 |---|---|---|---|
 | Open | The held button | The glass grows from nothing in 200 ms, the column slides 64 px, the dash glides to x 1190 on `default`. Closing takes one frame | Built |
 | Focused row; tab underline; keyboard focus | D-pad; LB, RB | Leading edge on `fast`, trailing edge on `expressive`, so the light stretches and settles, on the keyboard on all four edges of the glass cap. The rows scroll on `default` and crossfade in 150 ms from tab to tab | Built |
-| Change light; breathing light | A new value; the live dash's revs | `default`, held 0.18 s after the last step; luminance 0.15 to 0.19 on `default`, turning to the shift colour at the shift point, held 0.25 s | Built; the breathing as a prototype, TJX's answer is not on file |
+| Change light; breathing light | A new value; the live dash's revs | `default`, held 0.18 s after the last step; luminance 0.15 to 0.19 on `default`, turning to the shift colour at the shift point, held 0.25 s, but never on the Limiter light row | Built; the breathing as a prototype, TJX's answer is not on file |
 | Glass highlights | The height of the focused row | The key light leans by up to 0.07 rad | Built |
 | Driving position | Seat height, Wheel offset, field of view | Rendered layers moved 0.545 px per mm; the fan opens to the angle; the value lifts 300 px on `default` | Built |
 | Live dash and thumbnails | The dyno | Six gears in 7.5 s; stays near the top of the revs while a revs row has focus | Built |
 | Scroll bar; charm in its row | Scrolling; a new charm | Full for 1 s, then 45%; swings up to 0.35 rad on the change light | Built; no dash shows a charm yet |
-| Hold bar; text cursor; notice, such as "Name saved" | The held new button; the open keyboard; the end of an action | Fills in 1 s; blinks 1.6 times a second, on for 55% of it, also with `ReducedFlash`; shown for 2.2 s, on and off in one frame | Built, flat; built; static |
+| Hold bar; text cursor; notice, such as "Name saved" | The held new button; the open keyboard; the end of an action | Fills in 1 s; blinks 1.6 times a second, on for 55% of it, also with the Breath and Steady styles; shown for 2.2 s, on and off in one frame | Built, flat; built; static |
 | Idle dim | 3 minutes without an allowed button | Falls at 0.9 a second to `OledDimmerMinAlpha`; an allowed button brings the light back in one frame | Built, in `fh6-core` |
-| Held limiter | The Limiter light row has focus | The live dash stays on its limiter 1.6 s a round, at most three rounds without a press | In code on `claude/osd-limiter-light` (#184), not on `main` |
+| Held limiter | The Limiter light row has focus; Left or Right | `dyno.rs`: up in 0.9 s, on the limiter 1.6 s (16 whole flashes, ending in the dark half of the last), back in 0.5 s; a press shows the new light on the next frame; three rounds without a press, then the sweep | Built (#184) |
 | Carousel step; slider knob, switch knob, number beside the dash; key press on the keyboard | D-pad left, right; a new value; RB | None: the three cards swap in one frame, and the new live dash is built in that same frame; each knob and number jumps to its value; the key does not answer | Static |
 
 ## Numbers
@@ -73,7 +73,7 @@ Worked out on 2026-12-22 from the code at `9353666c` and the render `D:\FH6\osd\
 
 - `clusters::liquid_glass`: `load_studio`, `studio_glass`, `aim_studio`. The OSD and that dash are one material. Its rod and cabochons are private drawing code (`draw_rev`, `draw_shift`), so sharing them is part of the flat-controls work.
 - Kit: `Kit::set_underlay` (dims the game), `set_pools` (black behind text), `set_world_veil` (dims the captured game), `Painter::set_backdrops(false)` and `set_min_text_px` (thumbnails), `Spring`, `Tween`.
-- What a dash offers: `catalog::shipped`, `housing::has_housing`, `weather::supported`, `common::charm`. A new per-dash row follows Housing and Weather, which come and go with the dash.
+- What a dash offers: `catalog::shipped`, `housing::has_housing`, `weather::supported`, `common::charm`, `common::face_light::supported`. A new per-dash row follows Housing, Weather and Face light: a line in `rows`, one in `select_theme`, so that the list is read again when the dash changes, and a test over the whole catalogue.
 - Seams: `CockpitFit`, `RevsBackend`, `KeyboardInjector`. A new backend needs no change in `draw.rs`.
 
 ## Commands
@@ -82,8 +82,8 @@ Worked out on 2026-12-22 from the code at `9353666c` and the render `D:\FH6\osd\
 
 ```
 gpu-lock run --lane build --thread T --job "osd release build" -- cargo build --release -p preview-export -p fh6-app
-gpu-lock run --thread T --job "osd renders" --minutes 30 -- cargo run --release -p preview-export -- --osd --backdrop <game picture> --out D:\FH6\osd\renders\<date>_<label>
-gpu-lock run --thread T --job "osd bench" -- cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --open-osd --bench-seconds 12 --bench-out <report>.md --config <a copy of data\config.json>
+gpu-lock run --lane light --thread T --job "kit render: osd states" --minutes 30 -- cargo run --release -p preview-export -- --osd --backdrop <game picture> --out D:\FH6\osd\renders\<date>_<label>
+gpu-lock run --alone --thread T --job "osd bench" -- cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --open-osd --bench-seconds 12 --bench-out <report>.md --config <a copy of data\config.json>
 visual-review tiles <state>.png --region 2276,424,1388,1312
 visual-review glance <state>_over_game.png --zone help:X,Y,W,H
 visual-review flash <out>\osd\sequence --scale 2
