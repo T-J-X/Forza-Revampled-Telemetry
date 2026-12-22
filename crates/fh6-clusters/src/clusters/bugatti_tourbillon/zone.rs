@@ -11,8 +11,10 @@
 //!   RL10). The gear in the window stays white, as on the car (Lead · Design, 2026-12-22, for RL20);
 //! - **limiter:** the zone holds lit, the heated ring holds one steady red, and only the last
 //!   [`TIP_PX`] before the limiter flash white in the driver's limiter style (only
-//!   [`Signals::limiter_light_on`] keys it, RL5, RL7, RL13), dark steel on the off phase. All but
-//!   the tip keeps this look while the engine bounces off its limiter ([`Signals::limiter_held`]).
+//!   [`Signals::limiter_light_on`] keys it, RL5, RL7, RL13), dark steel on the off phase. The piece
+//!   keeps its whole length where the shift point lies nearer than that. While the engine bounces
+//!   off its limiter ([`Signals::limiter_held`]) the piece is white or dark, never red, and the rest
+//!   keeps this look.
 //!
 //! In the top gear ([`Signals::no_shift_cue`], RL17) there is no build-up and no shift; the
 //! limiter still shows.
@@ -39,11 +41,11 @@ pub const STROBE_MAX_PX: f32 = 40.0;
 /// What the zone's last [`TIP_PX`] show this frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Tip {
-    /// Lit as the rest of the zone (off the limiter).
+    /// Lit as the rest of the zone: the line runs through its place (off the limiter only).
     Zone,
     /// The limiter's on phase, white-hot at this level (1, or the breath).
     Hot(f32),
-    /// The limiter's off phase: dark.
+    /// The limiter's off phase, and between two bounces off it: dark.
     Dark,
 }
 
@@ -60,7 +62,7 @@ pub enum Phase {
     LimiterOn,
     /// On the limiter, the strobe's off phase: the tip dark, the rest lit.
     LimiterOff,
-    /// Between two bounces off the limiter: its look without the strobe, the tip lit as the rest.
+    /// Between two bounces off the limiter: its look without the strobe, the tip dark.
     LimiterHeld,
 }
 
@@ -172,8 +174,8 @@ impl RedZone {
     pub fn tip(&self, palette: &Palette) -> Tip {
         match self.phase {
             Phase::LimiterOn => Tip::Hot(self.limiter_level(palette)),
-            Phase::LimiterOff => Tip::Dark,
-            Phase::Rest | Phase::BuildUp(_) | Phase::Shift | Phase::LimiterHeld => Tip::Zone,
+            Phase::LimiterOff | Phase::LimiterHeld => Tip::Dark,
+            Phase::Rest | Phase::BuildUp(_) | Phase::Shift => Tip::Zone,
         }
     }
 
@@ -198,6 +200,14 @@ impl RedZone {
     pub fn animating(&self) -> bool {
         self.lights.strobing()
     }
+}
+
+/// Where the tip begins (degrees) on a ring of radius `ring_px` when the limiter stands at
+/// `limiter_deg`: its whole length before the limiter, wherever the shift point is. Cut at a shift
+/// point 3% under the limiter, 7 px of it showed beside the hand (code render of 2026-12-22).
+#[must_use]
+pub fn tip_from(limiter_deg: f32, ring_px: f32) -> f32 {
+    limiter_deg - tip_deg(ring_px)
 }
 
 /// The tip's angle (degrees) on a ring of radius `ring_px`.
@@ -347,6 +357,9 @@ mod tests {
         assert!(chord + 7.4 <= STROBE_MAX_PX, "{chord} px");
         assert_eq!(tip_deg(0.0), 0.0);
         assert_eq!(tip_deg(f32::NAN), 0.0);
+        // It shows its whole length: 28 px on the ring end at the limiter.
+        let from = tip_from(126.0, ring);
+        assert!(((126.0 - from).to_radians() * ring - TIP_PX).abs() < 1e-3, "{from}");
     }
 
     #[test]
@@ -400,6 +413,7 @@ mod tests {
                 }
                 assert!(row.on_limiter(), "{style:?}, frame {i}: the ring leaves its red");
                 assert_eq!(row.level(), 1.0, "{style:?}, frame {i}");
+                assert_ne!(row.tip(&pal), Tip::Zone, "{style:?}, frame {i}: the line lights up");
                 match row.phase() {
                     Phase::LimiterOn => seen[0] = true,
                     Phase::LimiterOff => seen[1] = true,

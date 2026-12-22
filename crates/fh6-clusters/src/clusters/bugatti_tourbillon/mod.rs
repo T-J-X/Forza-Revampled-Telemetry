@@ -470,9 +470,10 @@ impl BugattiTourbillon {
         SPEED_START_DEG + SPEED_SWEEP_DEG * finite_or(self.speed_hand.shown, 0.0).clamp(0.0, top) / top
     }
 
-    /// The wheels follow their hands.
+    /// The wheels follow their hands. While an engine bounces off its limiter the revs' own rest where the light
+    /// does ([`Self::light_deg`]): following the hand, their teeth flickered eight times a second (RL13).
     fn feed_wheels(&mut self, snap: bool) {
-        let revs = self.rev_deg() - REV_START_DEG;
+        let revs = self.light_deg() - REV_START_DEG;
         let speed = self.speed_deg() - SPEED_START_DEG;
         let power = self.sat[0].value() * POWER_SWEEP_DEG;
         let [r, s, p] = &mut self.trains;
@@ -624,6 +625,7 @@ pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use fh6_kit::Color;
 
     #[test]
     fn the_rev_scale_runs_to_the_next_thousand_above_the_limiter() {
@@ -656,10 +658,37 @@ mod tests {
                 assert!(a0 <= a + 1e-3, "lim {lim} pct {pct}");
                 assert!(zone::tip_deg(ZONE_RING) > 0.0 && zone::tip_deg(ZONE_RING) < 17.0);
             }
+            // No figure is lost on the bright steel of an upper tab: it is cut into it, or has a seam round it.
+            for k in (0..=s.top_k).step_by(s.numeral_step() as usize) {
+                let deg = s.angle(k as f32 * 1000.0);
+                let off = (deg.abs() - 45.0).abs().to_radians() * 0.522 * R;
+                match draw::setting(deg, if k < 10 { 1 } else { 2 }) {
+                    draw::Setting::Tab => assert!(off < 2.4 && k < 10, "limiter {lim}: {k} is cut off the tab"),
+                    draw::Setting::Edge => assert!(off < 18.0, "limiter {lim}: {k} has a seam on the ring"),
+                    draw::Setting::Ring => assert!(off > 14.0, "limiter {lim}: {k} lies on a tab"),
+                }
+            }
             // Numeral spacing along the ring at 0.522 R stays over 18 px.
             let spacing = (0.522 * R) * (s.deg_per_k * s.numeral_step() as f32).to_radians();
             assert!(spacing > 18.0, "numerals {spacing} px apart at limiter {lim}");
         }
+    }
+
+    #[test]
+    fn the_cars_own_scale_has_no_figure_on_a_tab_and_one_of_nine_thousand_has_two() {
+        let on = |limiter: f32| {
+            let s = RevScale::for_limiter(limiter);
+            (0..=s.top_k)
+                .step_by(s.numeral_step() as usize)
+                .filter(|k| {
+                    draw::setting(s.angle(*k as f32 * 1000.0), if *k < 10 { 1 } else { 2 }) != draw::Setting::Ring
+                })
+                .collect::<Vec<_>>()
+        };
+        assert!(on(9000.0).is_empty());
+        assert_eq!(on(8700.0), [3, 6]);
+        assert_eq!(on(5500.0), [2, 4]);
+        assert_eq!(on(11_500.0), [4, 8]);
     }
 
     #[test]
@@ -670,6 +699,26 @@ mod tests {
             assert_eq!(peak, 8900.0, "the hand followed the bounce at {rpm}");
         }
         assert_eq!(held_peak(false, peak, 6200.0), 0.0);
+    }
+
+    #[test]
+    fn a_bounce_and_the_limiter_style_change_the_flashing_piece_only() {
+        // RL13 and RL14 through the dash's own update: the piece follows the driver's limiter style, the line behind
+        // it stays as at the shift, and the end of the light and the revs' wheels rest at the bounce's peak.
+        let lights = |d: &BugattiTourbillon, pal: &Palette| {
+            let piece = match d.zone.tip(pal) {
+                zone::Tip::Hot(k) => Some(pal.roles.ink.fade(k)),
+                zone::Tip::Zone | zone::Tip::Dark => None,
+            };
+            vec![piece, Some(Color::rgb_u32(0xFF_0000).fade(d.zone.level()))]
+        };
+        let (theme, make) = (ClusterTheme::BugattiTourbillon, BugattiTourbillon::new);
+        crate::no_gpu::assert_follows_the_limiter_style(theme, make, lights);
+        crate::no_gpu::assert_holds_through_a_bounce(theme, make, lights);
+        crate::no_gpu::assert_rev_light_stays_through_a_bounce(theme, make, |d| {
+            (d.light_deg() - REV_START_DEG) / 270.0
+        });
+        crate::no_gpu::assert_rev_light_stays_through_a_bounce(theme, make, |d| d.trains[0].hand_deg / 270.0);
     }
 
     #[test]

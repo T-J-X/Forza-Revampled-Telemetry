@@ -79,7 +79,7 @@ The real dial's own red zone and rev ring; nothing is added beside them.
 | Build-up | the steel ring takes the colours of tempered steel behind the hand, straw to blue; the rubies light at 80, 86, 92 and 97% of the shift point; the red line brightens in three steps |
 | Shift | the red line full and steady, the white line full: the brightest picture. The gear stays white, as on the car (Lead · Design, 2026-12-22, in place of RL20) |
 | Limiter | the whole ring and its white line one steady red; only the red line's last 28 px flash white (box 42 px at most, no red in its on phase) |
-| A bounce off the limiter | the hand shows it; the red, the ring's end and the rubies stand still (`limiter_held`, `light_rpm()`) |
+| A bounce off the limiter | the hand shows it; the red, the ring's end, the rubies and the revs' wheels stand still (`limiter_held`, `light_rpm()`); the flashing 28 px are white or dark, never red |
 | Top gear | no steps, no rubies and no pulse; the limiter shows as above |
 
 ## What must be recognisable

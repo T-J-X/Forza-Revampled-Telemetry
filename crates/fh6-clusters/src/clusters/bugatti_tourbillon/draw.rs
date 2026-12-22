@@ -118,6 +118,40 @@ const TAB_DEG: [f32; 4] = [45.0, 135.0, 225.0, 315.0];
 const TAB_HALF: f32 = 0.0445;
 const TAB_FROM: f32 = 0.489;
 
+/// The rev figures' ring (a share of R).
+const FIGURE_RING: f32 = 0.522;
+/// A cut figure's black filling and the light on its far wall (offset, level), and the dark seam round one that
+/// reaches over a tab's edge (width, px).
+const CUT_FILL: u32 = 0x0E_0F11;
+const CUT_WALL: (Vec2, f32) = (Vec2 { x: 0.5, y: 0.7 }, 0.5);
+const SEAM: f32 = 1.6;
+
+/// How a rev figure is set. The car's own scale of 10,000 puts none on the two upper tabs; one of 6, 9 or 12 thousand
+/// does, and a white figure is lost on their bright steel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Setting {
+    /// Raised off the ring, as on the car.
+    Ring,
+    /// It reaches over a tab's edge: raised, with a dark seam round it.
+    Edge,
+    /// It lands on a tab: cut into the steel and filled black, as the left dial's engraving.
+    Tab,
+}
+
+/// The setting of a rev figure of `digits` digits that stands at `deg`.
+pub(super) fn setting(deg: f32, digits: usize) -> Setting {
+    let off = (deg.abs() - TAB_DEG[0]).abs().to_radians() * FIGURE_RING * R;
+    // Half of what a figure takes up across the tab, whose arm lies at 45 degrees.
+    let half = if digits > 1 { 9.4 } else { 7.0 };
+    if digits == 1 && off < TAB_HALF * R - half {
+        Setting::Tab
+    } else if off < TAB_HALF * R + half - 1.0 {
+        Setting::Edge
+    } else {
+        Setting::Ring
+    }
+}
+
 /// The red line on the rev ring's polished inner bezel: its width, its dark bed and its print.
 const LINE_W: f32 = 4.2;
 const LINE_BED_W: f32 = 6.4;
@@ -679,7 +713,23 @@ impl BugattiTourbillon {
                 ahead.lerp(white, passed.clamp(0.0, 1.0))
             };
             let style = centred(self.faces.dial, 18.0 * BARLOW_CAP, color);
-            raised(p, at(C, 0.522 * R, self.scale.angle(rpm)), 0.0, text, &style);
+            let deg = self.scale.angle(rpm);
+            let pos = at(C, FIGURE_RING * R, deg);
+            match setting(deg, text.len()) {
+                Setting::Ring => raised(p, pos, 0.0, text, &style),
+                Setting::Edge => {
+                    let seam = style.paint(Color::rgb_u32(CUT_FILL));
+                    for k in 0..8 {
+                        p.text(at(pos, SEAM, k as f32 * 45.0), text, &seam);
+                    }
+                    raised(p, pos, 0.0, text, &style);
+                }
+                Setting::Tab => {
+                    let (offset, level) = CUT_WALL;
+                    p.text(pos + offset, text, &style.paint(self.still(Color::WHITE, level)));
+                    p.text(pos, text, &style.paint(Color::rgb_u32(CUT_FILL)));
+                }
+            }
         }
         let legend = centred(self.faces.label, 8.0 * BARLOW_CAP, white);
         arc_text(p, C, 0.520 * R, 180.0, "TOURS MINUTE X1000", &legend, 0.2);
@@ -713,26 +763,24 @@ impl BugattiTourbillon {
             Color::rgb_u32(0x05_0506),
         );
         p.fill(&band(C, ZONE_RING, a0, end, LINE_W), self.still_own(LINE_PRINT));
+        // On the limiter the light ends where the flashing piece begins, which may lie before the shift point.
         let tip = self.zone.tip(pal);
-        let held = if tip == Tip::Zone {
-            end
-        } else {
-            (a1 - zone::tip_deg(ZONE_RING)).max(a0)
-        };
+        let tip_from = zone::tip_from(a1, ZONE_RING);
+        let lit_to = if tip == Tip::Zone { end } else { tip_from };
         let level = self.zone.level();
-        if level >= zone::LEVEL_STEPS[0] {
-            let lit = band(C, ZONE_RING, a0, held, LINE_W);
+        if level >= zone::LEVEL_STEPS[0] && lit_to > a0 {
+            let lit = band(C, ZONE_RING, a0, lit_to, LINE_W);
             let hot = Color::rgb_u32(RED_FIGURE);
             let red = if level >= 1.0 { hot } else { Color::rgb_u32(RED) };
             p.glow(&lit, hot, Glow::new(LINE_GLOW.0, LINE_GLOW.1 * level));
             p.fill(&lit, red.with_alpha(level));
         }
         if tip != Tip::Zone {
-            let bed = band(C, ZONE_RING, held - 0.6, a1 + 0.6, TIP_BED_W);
+            let bed = band(C, ZONE_RING, tip_from - 0.6, a1 + 0.6, TIP_BED_W);
             p.fill(&bed, Color::rgb_u32(TIP_STEEL));
         }
         if let Tip::Hot(k) = tip {
-            p.fill(&band(C, ZONE_RING, held, a1, TIP_W), pal.roles.ink.fade(k));
+            p.fill(&band(C, ZONE_RING, tip_from, a1, TIP_W), pal.roles.ink.fade(k));
         }
     }
 
