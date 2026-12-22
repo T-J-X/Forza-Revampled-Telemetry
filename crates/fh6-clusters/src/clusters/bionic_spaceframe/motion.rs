@@ -599,7 +599,7 @@ mod tests {
     /// Where the glint is brightest on a path `len` px long, if it shows at all.
     fn brightest(g: &Glint, len: f32) -> Option<f32> {
         (0..=100)
-            .map(|k| len * k as f32 / 100.0)
+            .map(|k| len * (k as f32 / 100.0))
             .filter(|s| g.light(*s, len) > 0.02)
             .max_by(|a, b| g.light(*a, len).total_cmp(&g.light(*b, len)))
     }

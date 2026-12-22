@@ -643,7 +643,7 @@ mod tests {
     #[test]
     fn the_one_strobing_part_keeps_under_the_flash_limit() {
         // RL13: at most 42 px on its longest side, its light included.
-        assert!(2.0 * g::STROBE_GLOW_R <= 42.0);
+        const { assert!(2.0 * g::STROBE_GLOW_R <= 42.0) };
     }
 
     #[test]

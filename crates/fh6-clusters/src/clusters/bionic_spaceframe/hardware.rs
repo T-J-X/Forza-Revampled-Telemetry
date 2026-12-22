@@ -61,11 +61,6 @@ impl Casting {
             });
         }
     }
-
-    /// The rendered wells, lenses and plates are there: the live layer leaves theirs out.
-    pub fn rendered(&self) -> bool {
-        self.keys.is_some()
-    }
 }
 
 /// The swing key that a light at `angle` (radians) leans to, and its share of the light.
