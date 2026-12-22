@@ -58,6 +58,8 @@ use crate::prebuild::liquid::oct_dir;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
+mod cast;
+
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/faraday_mandala";
 /// This dash's folder name inside the masters folder.
