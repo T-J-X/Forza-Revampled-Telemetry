@@ -115,7 +115,8 @@ Dash scenarios (`DASH_SCENARIOS`):
 | Valkyrie LMP1 | threshold braking, brake off | `brake` (ABS: brake over 30% at 0.85 g deceleration) |
 | Valkyrie LMP1 | power oversteer, front drive | `drivetrain` (TC: throttle and growing body slip, not front drive) |
 | Valkyrie LMP1 | power on, rear drive, straight | `velocity` (TC: the body slip grows) |
-| Bionic Spaceframe | every tyre slipping, off the pedals, low tank | `throttle` (SPIN: a rear tyre slipping under power), `brake` (LOCK: a front tyre slipping under the brake), `fuel` (FUEL: a low tank that drains) |
+| Bionic Spaceframe | every tyre slipping, off the pedals, low tank | `throttle` (SPIN: a driven tyre slipping under power), `brake` (LOCK: a front tyre slipping under the brake), `fuel` (FUEL: a low tank that drains) |
+| Bionic Spaceframe | rear drive, on the throttle | `tyre_slip_ratio` (SPIN: a driven tyre that starts to slip) |
 | AMG MBUX Supersport | lugging under the idle, power on | `idle_rpm` (the torque model's floor of n) |
 
 Every other dash's inputs are reachable in the common scenarios.

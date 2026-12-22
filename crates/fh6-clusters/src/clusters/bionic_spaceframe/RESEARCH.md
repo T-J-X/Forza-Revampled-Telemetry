@@ -283,5 +283,6 @@ Left out, with the reason:
 - **`AlarmColumn`**: it draws a column or row of its own lenses. The four lamps here are openings in the casting, so the dash lights those, by the causes in `common::race`.
 - **`TyreSlipQuad`**: it draws a car from above. Here each tyre has its own turned socket.
 - **`shift::draw_pod`**: a pod strip over the beam would be a second rev display (RL1).
+- **The kit's tabular figures** (`Painter::number`, `TextStyle::tabular`): their cell is 0.60 em, and the widest digit of Saira Condensed Bold is 0.487 em. The figures would stand apart, and three digits would outgrow the left hexagon. The dash sets its digits in cells as wide as the face's own widest digit (`Figures` in `mod.rs`), so they still hold still as they change.
 
 New in the recipe: the casting itself, one height field over the struts, nodes and webs. The hero library has lathes, extrusions and bezels but no blended casting.

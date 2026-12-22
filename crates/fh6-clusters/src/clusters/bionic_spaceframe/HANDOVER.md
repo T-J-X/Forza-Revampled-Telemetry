@@ -7,7 +7,11 @@ Working draft of the build chat, started on 2026-12-22. Measured values, the dir
 
 ## Penpot
 
-Board v3 passed R0 at Lead · Design on 2026-12-16 (09:37 UTC). Board v3.1 (2026-12-22, `boards\v3.1\`) changes only its lettering, after the first test run showed texts that outgrew their hexagons: every size was measured on the fonts' outlines, so R, N, a three-digit speed, a trip past 100 and three-digit tyres now keep 6 px or more from the metal. The speed is 88 px tall for every value (it was 104, which only a speed starting with a 1 fits), R and N are 212 against 232 for a digit, and digits stand in cells as wide as the 8 instead of the kit's 0.60 em. It was drawn offline because every Penpot seat was held, and its files are in `D:\FH6\dashes\bionic_spaceframe\boards\v3\` (nine 4K states, `gen3.mjs`). It was imported on 2026-12-22 to page `07 · BionicSpaceframe` (`aafb1b1d-d2ca-802d-8009-07f572d0ae3d`): nine state boards and a spec board, whose IDs are in `README.md`.
+Board v3 passed R0 at Lead · Design on 2026-12-16 (09:37 UTC): nine 4K states, drawn offline because every Penpot seat was held (`boards\v3\` in `D:\FH6\dashes\bionic_spaceframe\`).
+
+Board v3.1 (2026-12-22, `boards\v3.1\`) changes only its lettering. The first test run showed texts that outgrew their hexagons, so every size was measured on the fonts' outlines: R, N, a three-digit speed, a trip past 100 and three-digit tyres now keep 6 px or more from the metal. The speed is 88 px tall for every value (it was 104, which only a speed that starts with a 1 fits), R and N are 212 against 232 for a digit, and digits stand in cells as wide as the 8. The board also reads as a driver on mph sees it: tyres in °F, boost in psi. Two states were added for the widest texts (`09_top_speed`, `10_reverse`).
+
+Both are on page `07 · BionicSpaceframe` (`aafb1b1d-d2ca-802d-8009-07f572d0ae3d`): eleven state boards at v3.1 and a spec board. Their IDs are in `README.md`.
 
 ## What was built
 
@@ -85,6 +89,8 @@ Two more came out of a CPU preview of the casting before the first render (`mast
 - **`ShiftLights` never lands on 0 after a lift** (`common/mod.rs`, `follow`): in f32 the fill stops at about 1e-45, and `pod_color` lights the outermost pods for any fill over 0. This dash has its own floor of 0.02. Sent to the coordinator on 2026-12-22.
 - **KIT GAP: a lamp that lights an opening in the hardware.** `AlarmColumn` keeps the levels but draws its own column or row of lenses and has no public level, so a dash whose lamps are part of its plate writes its own lens light (body, hot core, spill), hold and decay.
 - **`VirtualLight` has no snap.** After a gap this dash advances it by a second instead.
+- **KIT GAP: tabular figures in a condensed face.** `TABULAR_CELL_EM` is 0.60 em for every face, and the widest digit of Saira Condensed Bold is 0.487 em. `Painter::number` with a negative tracking closes the gap but moves the figures half a tracking off centre. This dash sets each digit in a cell of its own (`Figures`); a cell measured from the face would serve every dash.
+- **KIT GAP: no ink bounds.** `Fonts::measure` gives a text's advance width, so a test cannot see where a glyph's ink meets a slanted edge. The gaps in this handover were measured outside the kit, on the fonts' outlines (`boards\v3.1\glyphs.mjs`).
 
 ## What sibling dashes must know
 

@@ -5,22 +5,24 @@ Catalog row 39 · `ClusterTheme::BionicSpaceframe` (config value `"BionicSpacefr
 Status: **in build** (draft pull request [167](https://github.com/T-J-X/Forza-Revampled-Telemetry/pull/167)): the dash is written, its rendered casting (plate v3) is next, and nothing is on `main` yet. Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
 
 ## Penpot
-Page `07 · BionicSpaceframe` (`aafb1b1d-d2ca-802d-8009-07f572d0ae3d`) in the master file that `docs/design/PENPOT.md` names. Board v3 (R0 PASS, 2026-12-16; its lettering is set again by measurement in v3.1, 2026-12-22, `boards\v3.1\` in the dash's folder, on its way into these boards):
+Page `07 · BionicSpaceframe` (`aafb1b1d-d2ca-802d-8009-07f572d0ae3d`) in the master file that `docs/design/PENPOT.md` names. Board v3.1 of 2026-12-22 (`boards\v3.1\` in the dash's folder): board v3, which passed R0 on 2026-12-16, with its lettering set by measurement:
 
 | Board | ID |
 |---|---|
-| `v3 · 01_idle` | `afac8211-ea1e-801e-8009-22722db1e708` |
-| `v3 · 02_build_up` | `afac8211-ea1e-801e-8009-22723442364e` |
-| `v3 · 03_shift` | `afac8211-ea1e-801e-8009-22723a490764` |
-| `v3 · 04_limiter` | `afac8211-ea1e-801e-8009-22724104c71a` |
-| `v3 · 04b_limiter_off` | `afac8211-ea1e-801e-8009-22724717768c` |
-| `v3 · 05_drift_braking` | `afac8211-ea1e-801e-8009-22724e7287b6` |
-| `v3 · 06_upshift_glint` | `afac8211-ea1e-801e-8009-227254b7a85d` |
-| `v3 · 07_zen` | `afac8211-ea1e-801e-8009-22725ac11a43` |
-| `v3 · 08_logo_name` | `afac8211-ea1e-801e-8009-22726099041e` |
-| `v3 · spec` | `afac8211-ea1e-801e-8009-227265ef19da` |
+| `v3.1 · 01_idle` | `afac8211-ea1e-801e-8009-22722db1e708` |
+| `v3.1 · 02_build_up` | `afac8211-ea1e-801e-8009-22723442364e` |
+| `v3.1 · 03_shift` | `afac8211-ea1e-801e-8009-22723a490764` |
+| `v3.1 · 04_limiter` | `afac8211-ea1e-801e-8009-22724104c71a` |
+| `v3.1 · 04b_limiter_off` | `afac8211-ea1e-801e-8009-22724717768c` |
+| `v3.1 · 05_drift_braking` | `afac8211-ea1e-801e-8009-22724e7287b6` |
+| `v3.1 · 06_upshift_glint` | `afac8211-ea1e-801e-8009-227254b7a85d` |
+| `v3.1 · 07_zen` | `afac8211-ea1e-801e-8009-22725ac11a43` |
+| `v3.1 · 08_logo_name` | `afac8211-ea1e-801e-8009-22726099041e` |
+| `v3.1 · 09_top_speed` | `4df2bf30-b771-8052-8009-229307a26094` |
+| `v3.1 · 10_reverse` | `4df2bf30-b771-8052-8009-22930ef1bc57` |
+| `v3.1 · spec` | `afac8211-ea1e-801e-8009-227265ef19da` |
 
-The six boards above them are the first round's (`render v1`). Each v3 board shows its state as an image, with the live layer's vectors in a hidden group.
+The six boards above them are the first round's (`render v1`). Each v3.1 board shows its state as an image, with the live layer's vectors in a hidden group.
 
 ## Files this dash owns
 - `crates/fh6-clusters/src/clusters/bionic_spaceframe/`: `mod.rs` (the `Cluster` impl and `make`), `geom.rs`, `hardware.rs`, `motion.rs`, `readouts.rs`, `spec.md` (the brief), this README, `RESEARCH.md`, `HANDOVER.md`, and the thread's rule files (`AGENTS.md`, `SKILLS.md`, `TASK.md`, `HISTORY.md`).

@@ -565,7 +565,7 @@ const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[
             },
         },
     ),
-    // BionicSpaceframe's lamps need two things at once: SPIN a slipping rear tyre and throttle,
+    // BionicSpaceframe's lamps need two things at once: SPIN a slipping driven tyre and throttle,
     // LOCK a slipping front tyre and brake, and FUEL a low tank that has been seen to move (the
     // probe's 0.4 moves it, so the lamp lights once the value is back).
     (
@@ -581,6 +581,19 @@ const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[
                 t.tire_slip_ratio_rl = 1.3;
                 t.tire_slip_ratio_rr = 1.3;
                 t.fuel = 0.05;
+                t
+            },
+        },
+    ),
+    // The base packet is front drive, and the slip probe spins only the rear tyres.
+    (
+        ClusterTheme::BionicSpaceframe,
+        Scenario {
+            name: "rear drive, on the throttle",
+            packet: |_| {
+                let mut t = base_packet();
+                t.drivetrain_type = 1;
+                t.accel = 230;
                 t
             },
         },
