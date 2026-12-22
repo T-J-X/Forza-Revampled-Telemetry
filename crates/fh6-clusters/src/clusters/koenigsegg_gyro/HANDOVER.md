@@ -116,7 +116,7 @@ Golden rule: yes. The device is the screen's own ring, band and arrows; no light
 50. RL5 yes. `the_shift_is_steady_and_only_the_limiter_strobes`.
 51. RL6 yes by the kit's `Signals`; again at 0.80, 0.97 and 1.00 with the rendered states.
 52. RL7 yes, the same test: at the shift point for 2 s nothing changes.
-53. RL8 yes. The dash holds no threshold of its own for either state. Its two rev constants are the arrows' fill (the last 8 %) and the bounce band (8.5 %).
+53. RL8 yes. The dash holds no threshold of its own for either state. Its one rev constant is the arrows' fill (the last 8 %); the bounce is the kit's (`BOUNCE_DEPTH`).
 54. RL9 yes. `a_lamp_is_whole_on_its_first_frame_and_goes_out`.
 55. RL10 yes. `the_shift_lets_go_a_hysteresis_under_its_point`, `an_upshift_ends_the_limiter_look_as_the_revs_fall`.
 56. RL11 open (render).
@@ -135,7 +135,7 @@ Golden rule: yes. The device is the screen's own ring, band and arrows; no light
 
 - IM1 yes. The motion plan is in `SKILLS.md`, one row a part; the pendulum's spring is marked there as a guess.
 - IM2 yes for the glass: frame, screen, corners and pointers take one tilt. Again with the sprites.
-- IM3 yes. `a_bounce_off_the_limiter_moves_nothing_but_the_strobe` (3, 5 and 8 % at 8 Hz), `a_lift_lets_go_at_once_and_the_limiter_look_ends_with_its_hold`.
+- IM3 yes. `a_bounce_off_the_limiter_moves_nothing_but_the_strobe_and_the_figures` (3, 5 and 8 % at 8 Hz), `a_lift_ends_the_limiter_look_at_once_and_a_smaller_drop_with_its_hold`, and the shared `assert_holds_through_a_bounce` and `assert_rev_light_stays_through_a_bounce`.
 - IM4 and IM5 not applicable: nothing meshes and nothing turns freely.
 - IM6, IM7 and IM8 open (sprites).
 - IM9 yes. `the_frame_follows_the_wheel_without_passing_it_and_comes_to_rest_on_it`, `the_pendulum_hangs_at_45_degrees_at_one_g_and_comes_to_rest` (its small swing past is asked for).
@@ -155,7 +155,7 @@ Open. They are answered on the new plates and the first render with them.
 ## Known limits
 
 - The shared review states carry no steering, so no preview shows the frame leaning. The evidence is the unit tests and board state 06. A state with steering is asked of the coordinator.
-- The trip pair starts again when the host builds the dash anew after a camera change.
+- The second trip figure, the distance since the last stop, starts again when the host builds the dash anew after a camera change. The first one does not.
 - On an upshift whose first frame still has the revs on the limiter, the kit keeps the limiter look for that one frame.
 
 ## Review panel

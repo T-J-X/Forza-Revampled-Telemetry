@@ -247,6 +247,16 @@ fn only_the_arrows_heads_follow_the_limiter_style() {
     });
 }
 
+/// An engine that bounces off its limiter by 3, 5 and 8 %: the heads keep the driver's style, and the
+/// ring stays at the peak.
+#[test]
+fn a_bounce_off_the_limiter_leaves_the_light_alone() {
+    crate::no_gpu::assert_holds_through_a_bounce(THEME, KoenigseggGyro::new, |dash, _| {
+        vec![Some(dash.head_light(dash.palette.shift_lamp()))]
+    });
+    crate::no_gpu::assert_rev_light_stays_through_a_bounce(THEME, KoenigseggGyro::new, |dash| dash.motion.revs.fill);
+}
+
 /// The shift is the brightest moment: while the limiter look holds no lit cell is above 0.50, and
 /// that light is the same on all its frames, in every style.
 #[test]

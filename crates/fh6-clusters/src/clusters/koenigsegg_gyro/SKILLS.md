@@ -48,14 +48,14 @@ As the skill `instrument-motion` asks (IM1). The code is [motion.rs](motion.rs):
 | Light on the frame | the room | lateral G, less the tilt | the windows turn 3 degrees (`SLIDE`) for 25 of light: blend at `0.12 x light angle - tilt`, held at 3 degrees; a test at -4 and +4 settles the sign | three renders cross-faded | with the plates |
 | Light on ring, G-meter and glass | the room | lateral G | `VirtualLight`: -135 degrees, up to 25 either way, 0.150 s | three renders cross-faded | with the plates |
 | G-meter's bar, needle and cap with their shadow | the G-meter's axis at (-500, 0) | lateral G | minus atan of the G, 70 degrees at most; 0.5 s, damping 0.6 (`PENDULUM_SPRING`), so one overshoot of 9.5%. **A guess**: no source gives the damping (`RESEARCH.md` 4.3) | five renders at -70, -35, 0, 35 and 70 degrees, the two nearest cross-faded; the shadow live | built; drawn as shapes until the plates |
-| Rev cells | the ring | rpm, `limiter_held` | none, light has no inertia; the leading cell fills in part; full through a limiter bounce; lit cells at 0.50 while the limiter holds, so the shift stays the brightest moment | live | built |
+| Rev cells | the ring | rpm, `limiter_held` | none, light has no inertia; the leading cell fills in part; at the peak through a limiter bounce (`light_rpm`); lit cells at 0.50 while the limiter holds, so the shift stays the brightest moment | live | built |
 | Shift arrows | the band | rpm, shift point | fill from the tail over the last 8% before the shift point, whole at it, no attack | live | built |
 | Arrow heads | the arrows | `on_limiter`, limiter style | Strobe 10 Hz, lit first, the dark half keeps a fifth; Breath 2 Hz, 40% deep, from its top; Steady. The only parts that strobe | live | built |
 | Rim of the band's noses | the band | `limiter_held` | one steady rise, 0.6 of the lime | live | built |
 | Chevrons | the core | shift point | whole at once, out with 25 ms (token `shiftLights`); dark in top gear when the host says so | live | built |
 | POWER, BOOST | the ring | power, boost | `Smoothed` 0.10 s against the car's own peak; the peak starts again when `car_ordinal` changes | live | built |
 | Throttle, brake and G cells | the corner gauges | their raw values | none; between two cells they share one cell's light | live | built |
-| Digits | their cells | rpm, speed | hysteresis 60 rpm and 0.6; the rpm rests on the peak of a bounce | live | built |
+| Digits | their cells | rpm, speed | hysteresis 60 rpm and 0.6; they tell the truth, also in a bounce | live | built |
 | Gear | the ring | gear | `HeroGear`: whole on its first frame, token `fast` | live | built |
 
 Start-up: none. The first frame, a race start and a gap of 0.09 s or more snap every part to the telemetry. Idle: nothing moves, and `Motion::moving` is false.
@@ -89,7 +89,7 @@ Page `07 · KoenigseggGyro` in the master file (see [PENPOT.md](../../../../../d
 ## Gaps
 
 - The review states never steer (`crates/fh6-clusters/src/review.rs`): ask the coordinator for one that does. Until then the tilt shows only live, with `mock-udp` and `tools/stand-in-game`.
-- The trip pair starts again when a camera change builds the dash anew; PR 178 and PR 179 may end that.
+- The second trip figure, the distance since the last stop, starts again when a camera change builds the dash anew. The first does not.
 - KIT GAP: `Painter::clip` cuts only upright rectangles, so nothing can be clipped inside the turned frame. End the lime arcs at x -176.6 and 176.6 with strips of the ground colour.
 - LIBRARY GAP: `Part::extrude` has one bevel and one material, so the lip and the crown are meshes made by hand; there is no pass for a shadow alone.
 - Roll and pitch are 0 in the golden packets, so nothing on this dash uses them.

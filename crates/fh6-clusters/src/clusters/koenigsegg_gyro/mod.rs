@@ -16,7 +16,7 @@
 //! | Speed | figures and unit on the tile at the foot | cap 43, middle (0, +142) | 2 |
 //! | Rev ring | nine cells a side, filling from the band up to the gear | radius 169 to 188 | 3 |
 //! | POWER · BOOST | a row of ring cells and a finer one a side, filling from the foot up | 153° up to 96° | 4 |
-//! | Trip | distance since the dash started, and since the last stop | cap 24, middles (±49, +97) | 4 |
+//! | Trip | distance driven in this car, and since it last stood | cap 24, middles (±49, +97) | 4 |
 //! | Corners | throttle, brake, lateral and longitudinal G: one lit cell of six, a pictogram, the scale's ends | radius 234 to 257 | 4 |
 //! | G-meter | level housing and pendulum | left of the frame | 4 |
 //! | Logo | the car's logo or the driver's name on its panel | 216 × 40 at (0, +53) | 5 |
@@ -38,7 +38,7 @@
 //!
 //! Honesty: tyre temperature, fuel and oil are not in the verified telemetry, so the real screen's
 //! coolant, oil and fuel corners carry throttle, brake and the two G axes, and the trip pair is
-//! distance integrated from the verified speed.
+//! the shared trip computer's distance, which it counts from the verified speed.
 use fh6_core::ClusterTheme;
 use fh6_kit::cluster::Setup;
 use fh6_kit::{Cluster, FontId, FontRole, FrameInput, Layout, Logo, Painter, Palette, PaletteSource, Signals, Tokens};

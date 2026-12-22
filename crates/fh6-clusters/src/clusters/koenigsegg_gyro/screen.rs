@@ -392,7 +392,7 @@ impl KoenigseggGyro {
         let mut buf = [0u8; 5];
         let live = |cap: f32| TextStyle::new(self.faces.digits, cap * figure).paint(c.ink);
         if g.size == Size::Full {
-            for (side, metres) in SIDES.into_iter().zip([m.trip.total, m.trip.stint]) {
+            for (side, metres) in SIDES.into_iter().zip([m.trip.total, m.trip.stint()]) {
                 let at = Figures {
                     at: vec2(side * TRIP.at.x, TRIP.at.y),
                     ..TRIP
