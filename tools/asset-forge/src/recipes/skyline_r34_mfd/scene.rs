@@ -305,8 +305,9 @@ fn skin(rows: &[Vec<[f32; 3]>], closed: bool) -> Mesh {
 }
 
 /// A shroud between two right halves, mirrored at `x`: a rolled outer edge and a hollow that falls to the
-/// hole at height `low`, steep outside and flat at the hole, so a band of it always mirrors a light. The wider it is the higher it stands (0.85 of its width, at most `rise`), so over
-/// the dials it is a hood and beside them a rim.
+/// hole at height `low`, steep outside and flat at the hole, so a band of it always mirrors a light. The
+/// wider it is the higher it stands (0.85 of its width, at most `rise`), so over the dials it is a hood and
+/// beside them a rim.
 fn shroud(name: &str, [outer, hole]: [&[[f32; 2]]; 2], x: f32, low: f32, rise: f32, mat: Mat) -> Part {
     // Three skins, so the shading breaks where the metal does: outside, roll and slope, inside.
     let mut skins: [Vec<Vec<[f32; 3]>>; 3] = Default::default();
@@ -373,12 +374,12 @@ fn upright(o: &Outline) -> Outline {
 /// The brushed aluminium, with a hole for each dial.
 fn panel() -> Result<Part> {
     let mut plate = Plate::new(upright(&panel_outline()), PANEL)
-        .border(EdgeSpec::rolled(1.6))
-        .crowned(1.2, 46.0);
+        .border(EdgeSpec::rolled(2.2))
+        .crowned(2.6, 64.0);
     for at in [TACH, SPEEDO] {
-        plate = plate.opening(upright(&Outline::circle(at, R)), EdgeSpec::rolled(1.3));
+        plate = plate.opening(upright(&Outline::circle(at, R)), EdgeSpec::rolled(0.8));
     }
-    let edge = mat::polished([0.80, 0.81, 0.82]).rough(0.22).named("panel_edge");
+    let edge = mat::polished([0.62, 0.63, 0.64]).rough(0.36).named("panel_edge");
     let wall = mat::matte([0.02, 0.02, 0.022]).named("panel_wall");
     // Less stretched than the library's stock, so the light also falls off along the panel. The part is
     // turned, but the shine is not: it already lies across the lines, as on a real brushed sheet.
@@ -478,6 +479,9 @@ fn bar_half(r: f32) -> f32 {
     from[1] + (to[1] - from[1]) * ((r - from[0]) / (to[0] - from[0])).clamp(0.0, 1.0)
 }
 
+/// Steps of the needle's light from its tail to its tip.
+const ALONG: usize = 8;
+
 /// A needle at `deg` (clockwise from 12): a round red light pipe in a black carrier, over the cap.
 fn needle(name: &str, at: [f32; 2], deg: f32, light: f32) -> Vec<Part> {
     let ([tail, _], [knee, _], [tip, _]) = (BAR[0], BAR[1], BAR[2]);
@@ -523,21 +527,25 @@ fn needle(name: &str, at: [f32; 2], deg: f32, light: f32) -> Vec<Part> {
         .set("coat", 0.9)
         .set("coat_rough", 0.07)
         .set("emit", json!([1.0, 0.045, 0.034]));
-    // A light pipe is brightest along its middle: the outer strips of the half round hold less light.
-    let glow = |part: &str, k: f32| red.clone().named(part).set("emit_strength", k * light);
-    let mats = vec![
-        glow("needle_red", 1.0),
-        glow("needle_flank", 0.62),
-        glow("needle_edge", 0.34),
-    ];
+    // A light pipe is brightest along its middle and near its lamp: its outer strips and its tip hold less.
+    let mats: Vec<Mat> = (0..ALONG)
+        .flat_map(|i| [1.0, 0.62, 0.34].map(|k| k * (1.0 - 0.32 * i as f32 / (ALONG - 1) as f32)))
+        .enumerate()
+        .map(|(n, k)| {
+            red.clone()
+                .named(&format!("needle_red_{n}"))
+                .set("emit_strength", k * light)
+        })
+        .collect();
     let mut bar = skin(&rows, false);
     let strips = rows[0].len() - 1;
     for (i, m) in bar.mats.iter_mut().enumerate() {
-        *m = match (i % strips).min(strips - 1 - i % strips) {
+        let across = match (i % strips).min(strips - 1 - i % strips) {
             0..=2 => 2,
             3..=4 => 1,
             _ => 0,
         };
+        *m = (i / strips * ALONG / (rows.len() - 1) * 3 + across) as u8;
     }
     vec![carrier, Part::mesh(name, at, 0.0, bar, mats).rotated(deg)]
 }
