@@ -1616,7 +1616,7 @@ mod tests {
         let mut saved = forgotten;
         saved.learned.car_ordinal = 3667;
         saved.learned.cut_rpm = 8900.0;
-        let mut host = OsdHost::new(&Tokens::default(), Box::new(fh6_osd::ConfigOnlyFit));
+        let mut host = OsdHost::new(&fh6_kit::Tokens::default(), Box::new(fh6_osd::ConfigOnlyFit));
         assert_eq!(dash_revs(Some(&host), saved), saved, "a menu without such rows");
         host.set_revs(Box::new(Rows(forgotten)));
         assert_eq!(dash_revs(Some(&host), saved), forgotten);
