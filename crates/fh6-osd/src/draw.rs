@@ -176,6 +176,9 @@ pub struct DrawInput<'a> {
     /// The accent of last resort, when neither the palette's accent nor its primary can light
     /// the glass ([`osd_accent`]): the Liquid Glass family's primary from the tokens.
     pub fallback_accent: Color,
+    /// Where the live cluster sits at height offset 0 (4K units down the screen): the
+    /// default-height marker's place.
+    pub default_y: f32,
     /// The OSD's OLED idle dim ([`crate::OsdHost::idle_dim`]): 1 in use, down to the dimmer's
     /// floor after three idle minutes. It turns down the light of the whole frame drawn so far,
     /// the live cluster included.
@@ -984,13 +987,9 @@ pub fn drive_fit(live: &Layout, frame: Frame, seat_mm: f32) -> (f32, f32) {
 /// developer overlay and ran onto the game's minimap). It stands [`GUIDE_CLEAR`] right of the
 /// cluster, or left of it when a wide or enlarged dash leaves no room before the live zone's edge.
 fn default_height_line(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
-    // The edited view's anchor (Phase 8 per-view placement); a car profile may move it, and the
-    // marker follows what the live view really uses.
-    let y = inp.ctl.edit.live_anchor_y.unwrap_or(match inp.ctl.edit.view {
-        View::Hood => inp.cfg.bonnet_anchor_y as f32,
-        View::Chase => inp.cfg.chase_anchor_y as f32,
-        View::Cockpit => inp.cfg.cockpit_anchor_y as f32,
-    });
+    // The edited view's anchor (Phase 8 per-view placement); a car profile or a raised dash may
+    // move it, and the marker follows what the live view really uses.
+    let y = inp.default_y;
     let k = inp.frame.k.max(1e-6);
     let env = inp.live.envelope;
     let left = inp.live.to_target(vec2(env.min.x, 0.0)).x / k - GUIDE_CLEAR;
@@ -2393,6 +2392,7 @@ mod tests {
     use super::*;
     use crate::fit::EveryRowFit;
     use crate::revs::RevsBackend as _;
+    use fh6_clusters::placement;
     use fh6_core::ScrimStyle;
 
     #[test]
@@ -2643,7 +2643,8 @@ mod tests {
         let frame = Frame::new((3840, 2160));
         // At the default anchor, height and scale it is drawn whole; with the seat lowest it
         // hangs 55 px lower and shrinks a little to keep its clearance.
-        let base = Layout::from_config(&cfg, &tokens, View::Cockpit, (3840, 2160));
+        let layout = |theme, cfg: &AppConfig| placement::layout(theme, cfg, &tokens, View::Cockpit, (3840, 2160));
+        let base = layout(ClusterTheme::BoschDdu, &cfg);
         assert_eq!(drive_fit(&base, frame, seat_mm(&cfg)), (1.0, 1.0));
         let (low, fade) = drive_fit(&base, frame, model::SEAT.min);
         assert!(low > 0.95 && fade == 1.0, "{low} {fade}");
@@ -2654,7 +2655,7 @@ mod tests {
                 cockpit_anchor_y: cfg.cockpit_anchor_y - lift,
                 ..cfg.clone()
             };
-            let mut live = Layout::from_config(&raised, &tokens, View::Cockpit, (3840, 2160));
+            let mut live = layout(ClusterTheme::BoschDdu, &raised);
             live.scale *= scale;
             let (s, fade) = drive_fit(&live, frame, model::SEAT.min);
             let cluster_top = live.to_target(vec2(0.0, live.envelope.min.y)).y;
@@ -2795,7 +2796,10 @@ mod tests {
             oem_gauge_shapes: fh6_core::Stencil::reference_plate(),
             ..AppConfig::default()
         };
-        let plate = ScrimFit::from_config(&cfg, fh6_core::FitView::Cockpit);
+        let tokens = fh6_kit::Tokens::default();
+        let cover =
+            |cfg: &AppConfig| placement::scrim(ClusterTheme::BoschDdu, cfg, &tokens, View::Cockpit, (3840, 2160));
+        let plate = cover(&cfg);
         let blocked = pools(&open_anim(0.0), frame, &layout, &cfg, Some(&plate));
         assert_eq!(blocked.as_slice().len(), 2);
         assert!(alpha(&blocked, vec2(1150.0, 1825.0)) < 0.01);
@@ -2805,7 +2809,7 @@ mod tests {
             oem_dash_style: fh6_core::ScrimStyle::SoftShadow,
             ..AppConfig::default()
         };
-        let soft = ScrimFit::from_config(&cfg, fh6_core::FitView::Cockpit);
+        let soft = cover(&cfg);
         let covered = pools(&open_anim(1.0), frame, &layout, &cfg, Some(&soft));
         assert_eq!(covered.as_slice().len(), 4);
         assert!(covered.as_slice().len() <= fh6_kit::MAX_POOLS);

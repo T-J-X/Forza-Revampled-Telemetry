@@ -8,15 +8,14 @@ use crate::save::{self, Saver};
 use crate::{rel, Result, DT, H, MAX_GLYPH_PASSES, THUMB_FACTOR, W};
 use fh6_clusters::binnacle;
 use fh6_clusters::common::charm::{CharmDecl, CharmLane, Pendant};
+use fh6_clusters::placement;
 use fh6_clusters::registry;
 use fh6_clusters::review::trip_so_far;
-use fh6_core::{
-    AppConfig, CarDatabase, CharmId, ClusterTheme, ColorMode, LimiterStyle, LogoZone, ScrimFit, ScrimStyle,
-};
+use fh6_core::{AppConfig, CarDatabase, CharmId, ClusterTheme, ColorMode, LimiterStyle, LogoZone, ScrimStyle};
 use fh6_gpu::GpuContext;
 use fh6_kit::scrim::{self, PlateLook, Wash};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
-use fh6_kit::{Cluster, FontChoice, FrameInput, Kit, Layout, Logo, Palette, SignalSmoother, Tokens, View};
+use fh6_kit::{Cluster, FontChoice, FrameInput, Kit, Logo, Palette, SignalSmoother, Tokens, View};
 use fh6_osd::model::{self, RowId, Tab};
 use fh6_osd::nav::{NavInput, DOWN, LB, RB, RIGHT, VIEW};
 use fh6_osd::{
@@ -996,8 +995,9 @@ pub fn render_all(
         }
         live.dyno.set_engine(host.dyno_engine(), show);
         let palette = live.palette;
-        let own = Layout::from_config(&cfg, tokens, view, (W, H));
-        let placed = binnacle::place(model::theme_for_view(&cfg, view), &cfg, own);
+        let theme = model::theme_for_view(&cfg, view);
+        let own = placement::layout(theme, &cfg, tokens, view, (W, H));
+        let placed = binnacle::place(theme, &cfg, own);
         let base = placed.layout;
         for i in 0..45 {
             live.tick(tokens, &cfg, |input| {
@@ -1012,7 +1012,7 @@ pub fn render_all(
         let name = live.name;
         // As in the overlay: the real cover under the live cluster while a blocker row has focus
         // (Hood and chase resolve to opacity 0, so the soft pool stays).
-        let fit = scrim::pinned(ScrimFit::from_config(&cfg, view.fit_view()), &base);
+        let fit = scrim::pinned(placement::scrim(theme, &cfg, tokens, view, (W, H)), &base);
         let blocker = Some(placed.scrim(fit))
             .filter(|fit| host.blocker_focused(&cfg) && fit.visible())
             .map(|fit| (fit, Wash::from_config(&cfg, palette.primary)));
@@ -1197,7 +1197,7 @@ fn render_motion(
     // The overlay builds the first card's dashes while it is hidden.
     while host.warm(kit, &ctx.device, &ctx.queue, assets, &cfg, view) {}
     run.open(&mut host, &cfg);
-    let base = Layout::from_config(&cfg, tokens, view, (W, H));
+    let base = placement::layout(model::theme_for_view(&cfg, view), &cfg, tokens, view, (W, H));
     let dir = out.join("osd").join(run.dir);
     let thumbs = out.join("_thumbs/osd").join(run.dir);
     std::fs::create_dir_all(&dir)?;
