@@ -57,7 +57,6 @@ const SPEED_HYSTERESIS: f32 = 0.6;
 const GAUGE_TAU: f32 = 0.25;
 /// The housing's setting is read this often (s).
 const HOUSING_EVERY: f32 = 0.25;
-const DIGITS: [&str; 10] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
 /// A typeface as the board sets it: its sizes are font sizes, the kit's are cap heights.
 #[derive(Debug, Clone, Copy)]
@@ -76,18 +75,11 @@ impl Face {
             .fonts
             .find(family, weight, false)
             .unwrap_or_else(|| setup.fonts.role(FontRole::Display));
-        let cap = setup.fonts.cap_ratio(id).max(0.1);
-        let probe = TextStyle::new(id, 100.0 * cap);
-        let widest = DIGITS
-            .iter()
-            .map(|d| setup.fonts.measure(d, &probe).width / 100.0)
-            .fold(0.0, f32::max);
-        let fit = if widest > 0.0 {
-            widest - fh6_kit::text::TABULAR_CELL_EM
-        } else {
-            0.0
-        };
-        Self { id, cap, fit }
+        Self {
+            id,
+            cap: setup.fonts.cap_ratio(id).max(0.1),
+            fit: setup.fonts.tabular_fit_tracking(id, 0.0),
+        }
     }
 
     /// Centred text at a font size.
