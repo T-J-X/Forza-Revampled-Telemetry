@@ -1,64 +1,87 @@
-# F35HelmetHmd: skills, tools and reuse
+# F35HelmetHmd: skills, Blender plan and motion plan
 
-[Root SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU lock and build lock rules (section 5); [phase 7 SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md) maps them to the steps.
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step | Load | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) | Freeze expectations from the real page (RESEARCH.md R4: boxes left and right, heading on top, attitude in the centre) before opening any render. |
-| 1. R&D | web search, built-in browser | Grab frames from the TWZ and Air & Space images and videos (references 3 to 5) to confirm boxes over tapes; find an archive copy of the Avionics "Tailored to Trap" article; retry DTIC and the NATO note for MIL-STD-1787 line widths; read the NPS F/A-18 thesis. Inspect the five goldens. Public, unclassified material only. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1 to KPR5) | Inventory `fh6_kit` shapes and text (B612 Mono and Saira Condensed load as MSDF at run time), `anim` springs, `common::hero_gear`, `speed`, `shift`, `gball`; the `amg_mbux_supersport` `horizon_haze` band for the DAS replacement B. |
-| 2. Penpot | `penpot` MCP (`gpu-lock --lane penpot`), `driver-glance-and-motion-audit` | Page `07 · F35HelmetHmd`: both views; cockpit with the lock line at y −300, gear brackets top-centre, speed box left, rpm box right, the 560 × 240 attitude window; hood with boxes at ±560 and a 760 × 150 window; the shift and drift moments. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | The night cloud-deck band (RESEARCH.md section 8, LIBRARY GAP), only if replacement B of the DAS video is chosen; raw material words only. |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | The visor inner-surface reflection plate (LIBRARY GAP), alpha 12 or less, hood view only, never a painted rim. |
-| 5. First build, direction check | `fh6-visual-review` (DC lines), `cold-reviewer`, `automotive-hardware-parity` (AHP1 to AHP7, AHP11), `optical-oled-physics-audit` (OOP1 to OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Real page against render, both orders; `visual-review sheet` beside every finished Sci-Fi dash. |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | One geometry table per view; the stroke halo from one profile so no flat rectangle poses as glow. |
-| 7. Verify | `rust-testing`, `visual-review` | The mapping tests of RESEARCH.md section 5; goldens on lavapipe in WSL for both views ([goldens.md](../../../../../docs/goldens.md)). |
-| 8. Product page | `preview-export` | `mockups/F35HelmetHmd/index.html`; read the Penpot page `10 · Configurator` first. |
-| 9. Handover | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | Departures D1 to D8 and each field that waits for check C (pitch, roll, yaw, position y, lap). |
-| 10. Closing review | all four audit skills, `design:design-critique`, `design:accessibility-review`, `rust-review` with `rust-skills`, the six-lead panel ([panel.md](../../../../../.claude/skills/fh6-visual-review/references/panel.md)) | The 3D seat of `hmi-design-director`; the research seat checks the boxes-over-tapes call against the frames. |
+| Cloud tile | `comfyui-hero-textures` | Round 4, `_g` to `_j`, once the tile step is mended on `main`: periodic when made, no seam pass afterwards. Judge the form beside the MODIS day photo that Asset check named, the tone beside [NASA's moonlit deck](https://science.nasa.gov/earth/earth-observatory/marine-layer-clouds-off-the-california-coast-79758) |
+| Deck band | `blender-hero-assets`; `film-grade-hardware` steps 1, 2 and the double size of step 7 | The layers below. In the request, FG1 is the band beside those two photos, FG12 says "in perspective on purpose", and the lines on rims, metal and stones get "no such part" |
+| Drive laws | `instrument-motion`, `rust-testing` | `symbology.rs`, a file with no `Painter`; it may be written before the plates pass |
+| Board r4 | `penpot` MCP on one writer, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | All of item 3 in [TASK.md](TASK.md) in one sitting, from the coordinates of `RESEARCH.md` 11.13 (on the branch), with the rulings of 2026-12-22 worked in before the seat is taken |
+| Code | `rust-best-practices`, `instrument-motion` | `mod.rs` is still the scaffold; one geometry table per view |
+| Direction check | `automotive-hardware-parity`, `fh6-visual-review` | The measured page beside the render; then every finished Sci-Fi dash |
+| Verify | `rust-testing`, `fh6-visual-review` | Both views; the colour-vision check matters less, the shape check more |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3D) | Run by orch-sci-fi |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `fh6_kit` shapes, paths and MSDF text: every stroke, bracket, rung and box; B612 Mono (`aviation` role) and Saira Condensed are in `assets/fonts/`, so no atlas is a gap (RESEARCH.md section 8).
-- `fh6_kit::anim` springs: roll ×2 and pitch ×4 with the 2 s baseline removed.
-- `fh6_kit::Hysteresis`: speed 0.6 units; rpm box 100 rpm (RESEARCH.md section 6).
-- `common::hero_gear`, `common::speed`: gear in its brackets and the speed box.
-- `common::shift`: the lock line's outside-in fill and the strobe on the strip's own clock.
-- `common::label` (LogoZone): the driven car's logo, small, under the rpm box (D7).
-- `amg_mbux_supersport/prebuild/computed/horizon_haze.png` (seed 110003): replacement B of the DAS video.
-- LIBRARY GAP lines from RESEARCH.md section 8: HMD stroke glow profile (computed 256 × 1 LUT), visor inner-surface reflection plate (Blender), night cloud-deck band (ComfyUI).
+The dash has no hardware. The one rendered part is the picture under the lines. From back to front:
 
-## Assets
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Sea in the gaps | black, gives no light back | none | none | comes with the deck | an open gap ends on `#000000` after the grade |
+| Cloud tops | a cloud volume with real relief, greyscale; the code tints it with the stroke colour | a low moon from one side: bright flanks, soft shade on the next mound, torn edges, no outline | the ComfyUI tile as the height of the tops, 4096 px, one repeat every 9 km, turned 23 degrees, mixed with a second copy 2.7 times as large and turned 37 degrees the other way | in the recipe since `d046f1bc` (2026-12-22) as a ray-traced volume, in place of the flat glowing plane; not rendered | near mounds hide the gaps behind them; no repeat or line runs through it |
+| Veil between the tops | thin grey cloud over about half of the dark area | the same moon, dimmer than the tops | the tile's middle greys | with the tile | mostly mid grey, not white heads on black |
+| Far air | haze over 20 km, and an airglow of 0.10 within 0.6° of the limb (both in the recipe) | a soft, bumpy limb, not a ruled line | none | in the recipe | cells shrink towards the horizon; the glow stays below the line drawn over it |
 
-- Pre-build kit: none (PREBUILD.md lists it as procedural only by its brief).
-- Recipe: [`recipes/f35_helmet_hmd.rs`](../../../../../tools/asset-forge/src/recipes/f35_helmet_hmd.rs), registered and empty.
-- Commands: `cargo run --release -p asset-forge -- --lane cloud --masters f35_helmet_hmd build --set f35_helmet_hmd` through `gpu-lock run --lane cloud`; `asset-forge cloud down` after the batch ([cloud-gpu.md](../../../../../docs/cloud-gpu.md)). There is no kit on `main` to `prebuild`.
-- `D:\FH6\dashes\f35_helmet_hmd\masters\prebuild-worktree\computed\` holds an `hmd_stroke_glow_master.png`; it is not on `main` and has no ledger row. Check where it came from before using it.
-- ComfyUI: the night cloud-deck band, 4096 × 1024 seamless, very low luminance. Blender: the visor reflection plate, 3840 × 1080 at 1:1, glossy dielectric.
-- Masters go to `D:\FH6\dashes\f35_helmet_hmd\masters\`; the Google Drive folder is the fallback.
+- **Camera:** level, 700 m above the deck, 4096 x 1024 with the level line on row 288 and 36 px a degree, twice the page's 18; Cycles at 48 samples. The limb of the deck then lies 0.85° under the level line, 15 px on the page. The lowest row is 2 km away and seen 70° off straight down (computed). At that slant hardly a gap may show.
+- **Grade:** the plan has the brightest cloud at 0.12, so that figures at full brightness keep 4.5:1 over it. Under a line it is at most a third of that line: 0.06 under a rung at 0.20.
+- **Drawn live, never baked:** lines, glyphs, boxes, the horizon line and the logo. The soft edge of the window is baked into the deck's alpha and turns with it.
+- **The tile comes first.** Rounds 1 to 3 made six. Asset check sent `f`, the nearest, back twice: on 2026-12-21 for its seams (the seam pass copied its centre into the edges, and two tiles side by side show a lattice), on 2026-12-22 for its form (hard balls with wide gaps).
 
-## Penpot
+## Motion plan
 
-- Page `07 · F35HelmetHmd` in the master file (see [PENPOT.md](../../../../../docs/design/PENPOT.md)).
-- Page and board IDs: not recorded (no board yet).
-- Export boards at 3840 × 2160 to `D:\FH6\dashes\f35_helmet_hmd\boards\`.
+Marker, ladder, horizon and bank arc are one group with one place and one turn. The deck tilts and rises with it but does not go sideways. The boxes, the scale and the boresight cross stand still.
 
-## Review commands
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Rev line | raw rpm: 0 at the outer ends, then round the gear's box, the car's shift point at the last piece in the middle of its lower edge | light has no inertia: no spring | one line a side, strokes | proposal |
+| Brackets to closed box, `SHIFT` | shift state | closed but for the last piece, and bright, on the frame it happens; the brief's 80 ms snap may only move the open corners, never delay the light | strokes | proposal |
+| Limiter flash | `on_limiter` only | the last piece of the rev line, in the middle of the box's lower edge, a part of its own, dark until then: 10 Hz, lit on the first frame; 2 Hz breath with reduced flash; simply lit in Steady | strokes | ruled on 2026-12-22 ([AGENTS.md](AGENTS.md)), to build |
+| Gear change | gear | digit cuts at once; brackets open 12 px and return in 120 ms | text, strokes | proposal |
+| Speed box | speed | changes only past 0.6 of a unit | B612 Mono | proposal |
+| Rpm box | rpm | steps of 50, with 100 rpm of play | B612 Mono | proposal |
+| Group, sideways | `Signals::slip_deg`, which already has 80 ms of smoothing | 18 px per degree, held at ±256 px, which is 14.2°; no spring on top; times the marker's fade, so it stands in the middle at walking pace | one transform | proposal; the sign needs a real capture |
+| Group, turn | roll x1; x2 to x4 is an option (`RESEARCH.md` D8) | the same 80 ms; it turns about the marker; the bank pointer goes to the side of the raised end and stops at the last tick | the same transform | level and still until a real capture |
+| Horizon, rungs and deck, up and down | pitch x1 at 18 px a degree, not re-centred: on a 5° climb the `5` rung sits on the marker (`RESEARCH.md` 11.12, on the branch) | the same 80 ms | the same transform; the deck as an image | level and still until a real capture |
+| Marker over the horizon | climb: vertical over forward speed, at the ladder's gain | the same 80 ms; no climb is 0 px, so the marker sits on the horizon | strokes | 0 until a real capture |
+| Marker, shown or not | speed | hidden below 5 m/s, 120 ms fade | strokes | proposal |
+| Dashed line to the centre | the held marker | parallel to the horizon: the T-45 places its caged marker on such a line ([manual P-1259, page 4-4](https://navyflightmanuals.tpub.com/P-1259/Hud-Navigation-Symbology-85.htm)) | short lines | proposal |
+| Caret at the wing | long G | 40 px per G, up to 1.5 G; above the wing while the car gains speed | strokes | proposal |
+| G and its highest value | lateral and long G | one decimal; `Signals` already smooths G by 60 ms, so hold the digit with `Hysteresis` (0.06) in place of the 150 ms median that `RESEARCH.md` proposed; the highest value ignores a jump over 3 G in one frame | B612 Mono | proposal |
 
-Run from the repo root. `VR="cargo run --release -p visual-review --"`; the commands are in [commands.md](../../../../../.claude/skills/fh6-visual-review/references/commands.md). Every view: cockpit and hood.
+A HUD's figures step; they do not roll. At rest nothing moves.
 
-| Command | Lane |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster F35HelmetHmd` (cockpit and hood) | build it under `--lane build`, run it under `gpu.lock` |
-| `$VR tiles mockups/F35HelmetHmd/02_mid_cruise_cockpit.png` and `$VR tiles mockups/F35HelmetHmd/hood_02_mid_cruise.png` | none |
-| `$VR glance` on each state, `--anchor cockpit` and `--anchor hood` (gear 7:1, speed 4.5:1; zones from the `Geom` tables) | none |
-| `$VR flash mockups/F35HelmetHmd/sequence --frames 30-41` | none |
-| `$VR cvd mockups/F35HelmetHmd/03_redline_strobe.png` (one hue: every state must read by shape) | none |
-| `$VR static` over the four states and `sequence`, then over the four hood states | none |
-| `$VR stretch mockups/F35HelmetHmd/02_mid_cruise.png --view cockpit` (true black between strokes) | none |
-| `cargo test -p fh6-clusters f35_helmet_hmd` (twice, no golden rewrite) | build lane, then `gpu.lock` (it renders) |
-| `FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters f35_helmet_hmd` | lavapipe in WSL only |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane (no GPU) |
-| `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster F35HelmetHmd --stats --bench-seconds 60 --bench-out mockups/F35HelmetHmd/live_bench.md` with `mock-udp` streaming | `gpu.lock`; tell TJX first |
+**Why one filter:** a marker that lags its ladder leaves the horizon on every bump. For the size of it: NASA's test display smoothed its angle of attack by 40 ms, to keep noise off the display (reference 13, page 4, equation 5).
+
+**Tests for `symbology.rs`,** at 60, 120 and 144 Hz: with no climb the marker's centre lies on the horizon for every slip to ±18° and roll to ±20°; a held marker keeps its height over the horizon; the pointer stands on the raised side; 1° of pitch moves the rungs by the px that their print promises; every line ends 9 px clear of every figure; below 5 m/s the group rests in the middle.
+
+## Reuse
+
+- `fh6_kit`: lines are `Painter::fill` with `Shape::line`, boxes `Painter::stroke`; the group is `Painter::save`, `transform`, `rotate_about`, `restore`; the window `Painter::clip`; the deck an `ImagePaint` with a `tint`; also `TickRing`, `StrobeClock`, `Hysteresis`, `Smoothed`.
+- The bell of a line: 5 px at 30%, then 3 px at full. `Painter::glow` with a `sigma` near 1 does the same for glyphs; the brief's halo reaches 6 px, twice the width of the 3 px line.
+- `common`: `HeroGear`, `ShiftLights::update_split` for the states, `gball::felt_force`, `label::logo_zone`.
+- Slip: `Signals::slip_deg`. It comes from `FH6TelemetryData::car_slip_angle_rad`, which fades out between 3 and 1 m/s.
+- Not used on purpose: `adas_road` (TeslaAdas), `bezel`, `glass_plate`, `needle_dial`.
+
+## Commands
+
+Builds, tests and clippy run on GitHub first: push, and `gh-check.sh` fetches the exe (root [SKILLS.md](../../../../../SKILLS.md), section 5). With a fetched `asset-forge.exe` the first two lines start at `--masters`. What stays on the PC goes through its lane (shared rules). The last line records a drive in the real game.
+
+```
+cargo run --release -p asset-forge -- --masters f35_helmet_hmd build --set f35_helmet_hmd --only cloud_deck
+cargo run --release -p asset-forge -- --masters f35_helmet_hmd build --set f35_helmet_hmd --only deck_band
+cargo test -p fh6-clusters f35_helmet_hmd
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p preview-export -- --cluster F35HelmetHmd --out D:\FH6\dashes\f35_helmet_hmd\renders\<date>_<label>
+cargo run --release -p fh6-app --bin FH6_WheelDash -- --capture-packets <folder>
+```
+
+## Gaps
+
+- asset-forge's shared seam pass draws a lattice on organic tiles. The chat's recipe has a private fix (a periodic layout, then a periodic-plus-smooth split by FFT) that other cloud, rock or fluid tiles could use.
+- KIT GAP: nothing cuts a line clear of a figure. Write it in `symbology.rs` with keep-out boxes; any dash with lines behind figures could use it.
+- KIT GAP: no dashed line, so each dash is its own `Shape::line`; and `Painter::clip` has a hard edge, so a line fades at the window by its own paint.
+- No packet from the game shows pitch, roll, heading or vertical speed yet, so half of the motion above is untested.

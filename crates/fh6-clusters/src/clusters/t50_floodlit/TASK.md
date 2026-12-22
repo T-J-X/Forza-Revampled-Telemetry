@@ -1,68 +1,73 @@
 # T50Floodlit: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: plates
+- Board v5 and its compact layout passed R0 on 2026-12-22 at 07:12 UTC: Lead · Design, all six questions yes (`D:\FH6\dashes\t50_floodlit\boards\v5_review_orch-reviewers\FINDINGS.md`). At 07:58 UTC they confirmed it for the final frames, and orch-hypercar said yes too. The suede and the plate may start.
+- Every note of both is on the board since 08:22 UTC (`P2_board_after_fixes.png`): a gap before the peak figure and before HP, the brows inside x 1176 to 2664, the 12 o'clock window dark until the limiter, and at the shift a black ground with amber only in the rays and on a brighter rim. The plate has to follow that ground.
+- Since `81ca538b` (2026-12-22 09:34 UTC) the branch has the recipe of plate v4 (the suede, the whole scene, six lamp pictures, blocks, needle) and, since `037fbb83` (09:56 UTC, the head), two modules with their tests that the drawing does not use yet: `motion.rs`, and `scale.rs` with the place of every figure on any car. None of it is rendered: a look test of the dial waits in the local lane since 08:04 UTC, the recipe's tests in the build lane since 07:49 (GitHub's `check` runs them on every push now). The runtime files and the drawing are still plate v3.7 and code round 4c (`47937f06`, 2026-12-16 14:37 UTC); `main` holds the scaffold.
+- Round 4c passed the plate's 1:1 look (Lead · Design, 2026-12-16), Asset check, 20 dash tests, `dash_gates`, clippy, fmt, and goldens twice on WSL lavapipe (`b2adc340`). Board v5 replaces its hardware, so all of it runs again.
+- Measured on round 4c: GPU p99 0.287 ms; flash audit yes over 27 limiter frames; gear 13.5:1 or better, speed 6.8:1 or better, printed scale 2.2:1. Board v5 gives the scale 3.0 to 5.3:1 (the chat's numbers, in its R0 request).
+- Answered no at the direction check: a cold reader did not recognise the car, and the face, lenses and panes read as flat layers.
+- Needs: the 3070, then a build slot, then WSL goldens, then a panel seat.
+- These pages were rewritten on 2026-12-21 and checked against `037fbb83` on 2026-12-22. The old ones are in `D:\FH6\dashes\t50_floodlit\archive\pages_2026-12-21\`.
 
-- Status on main: ☐ not started. [mod.rs](mod.rs) is the shared scaffold; no thread, branch or pull request exists.
-- Research: [RESEARCH.md](RESEARCH.md) pre-research of 2026-11-28, written from text only: no photo of the instrument was viewed.
-- Assets: the five-item pre-build kit in `assets/clusters/t50_floodlit/prebuild/`; no bespoke ComfyUI or Blender asset; no masters.
-- Board: none. Goldens: four of the scaffold frame.
+## Next action
 
-## Audit 2026-12-01
+Queue the suede in the local lane: one seamless 4096 px master in neutral grey with its nap one way. Its recipe is on the branch (`SUEDE`, seed 50120); after it, one row in Asset check's inbox with your FG answers. While it waits, send Lead · Design the one picture of item 2 with the five open questions: the plate must not be rendered before the answers.
 
-No findings recorded for this dash (`D:\FH6\audit\2026-12-01\findings.md` has no section for it). The same audit rejects the family pattern-setter `PorscheAnalog` (TJX: "amater hour"); its findings are listed in [AGENTS.md](AGENTS.md) as what this dash must never look like.
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
-
-## What is left, in order
-
-### 1. See the real instrument (step 1)
-Search the web first. Open photo 1 of RESEARCH.md §2 (Top Gear's rev-counter close-up) and photos 2 to 9 at full size; record the face colour and finish, numeral style and end numeral, tick pattern and red zone, needle colour, shape and hub, whether there is a glass, and the lamps (count, hoods, position, colour temperature, hot spot and falloff). Find a night drive and a start-up video. Save the photos to `D:\FH6\dashes\t50_floodlit\research\`. Correct RESEARCH.md where the photos differ from the brief, pick the shift-colour window (over idle to shift, or 0.9 × shift) and pass the LIBRARY GAP lines to the coordinator.
-- Done when: RESEARCH.md states each of those points from a viewed photo or says it stays unconfirmed, with its source.
+### 1. The suede master
+Lane: the 3070, a review
+One texture serves two places on board v5: black on the hood's underside, the car's blue on the lower dash.
+Done when: it has passed Asset check with no blotch and no repeat at 1:1, and its recipe and seed are in the dash's `ASSETS.md`.
 - Done: no
 
-### 2. Benchmark and reuse gate (step 1b and DESIGN_BAR §1)
-Inspect the five shipped goldens at 1:1, with `PorscheAnalog` read as a finish reference only; run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 over the five kit items and the shared lamps, matcap and needle base; write the inventory into RESEARCH.md.
-- Done when: RESEARCH.md has the five-golden notes and the KPR1 to KPR5 inventory.
+### 2. Five answers before the plate is rendered
+Lane: a review, Penpot
+The board passed with a needle that reaches into the raised blocks, bent streaks and a red patch on the rail; the photos show something else. One picture and one request settle all five open questions while the suede waits in the queue. The recipe of plate v4 already has the tip at 197 and the bent streaks, so after the render each no would cost a new plate.
+Done when: Lead · Design has answered the open questions below and `gen5.mjs` follows the answers; Penpot page 07 holds the full and the compact layout; `RESEARCH.md` has "Housing in the wheel delete"; Orchestrator · Scrim & dash fit says yes to the compact box.
 - Done: no
 
-### 3. Penpot board (step 2)
-Create `07 · T50Floodlit` and draw the mirrored layout on the 3840 × 2160 board: the Ø480 dial at (0, −10) with satin chapter ring, matt black centre and floating needle; two hooded lamps at ±35° from 12 o'clock; the Ø200 gear cap; tabular speed in the open sector at the foot of the scale; the strip (pick the hood brow of RESEARCH.md §7 A or the straight 760 × 28 strip); the two 300 × 220 panes at (±470, 0) with their pages (RESEARCH.md §9 item 2); the maker's plate. Choose the lamp height against the contrast gate at 6 o'clock (§4), and show the shadows at 0, 4,815, 6,500 and 8,185 rpm. Four states, the limiter state, motion notes. Check AHP11 (envelope, 1000+ HP in the power pane, a square emblem in the logo zone). Write the zone table into `mod.rs` and the IDs into README.md.
-- Done when: the page exists with the states and the signature moment, IDs are in README.md, and exports are in `D:\FH6\dashes\t50_floodlit\boards\`.
+### 3. The new plate, its lamp layers, the needle and the cap
+Lane: the 3070, a review
+In round 4c the tube is a black cut-out, the brows are flat strips, the face has thin even rays, the blocks are printed and the lenses are flat. One build makes all of it: the housing under the studio, the dial under its lamps ([SKILLS.md](SKILLS.md), "Blender plan"). Look at a small, low-sample render of the lamp layers first: it shows wrong tops, bent streaks and a dark foot in minutes.
+Done when: the plate passes Asset check and Lead · Design's 1:1 look, beside photos 01, 02 and 08 and `D:\FH6\shared\references\film-bar_2026-12-21\03-black-titanium-G04621.png`; on the lamp layers every top is darker than its flanks, and the unrolled streaks come in pairs.
 - Done: no
 
-### 4. ComfyUI texture (step 3)
-Vet the kit's swatches at 1:1 (KPR8); make the black alcantara or suede for the hood underside on the cloud lane with a raw-material prompt (KPR9); add its ledger row.
-- Done when: one bespoke ComfyUI asset is in `assets/clusters/t50_floodlit/` with its row and its master on D:.
+### 4. Code for board v5
+Lane: a build slot, the 3070, a review
+Draw from `motion.rs`. The limiter must also show in top gear: the `RevLatch` in `mod.rs` clears it with `no_shift_cue`, the one in `motion.rs` does not.
+Done when: the render matches the board and passes the direction check; only the 12 o'clock window strobes, and it is dark at the shift; the limiter shows in top gear, with a test; the needle never reads under the new rpm after an upshift, nor past the data; the print holds its three Face light levels; the G dot has one filter; the dash's tests and `dash_gates` pass.
 - Done: no
 
-### 5. Blender hardware (step 4)
-Render through the hero library: the dial, ring and cap lit by each flood lamp alone (one render per lamp, linear, so the app mixes them), the hooded lamp pair (off and lit, three keys), the milled needle with its shadow mask, the orange warning lens. Keep static parts at or under 0.20 luminance; check AHP12 macro crops.
-- Done when: the renders are in `assets/clusters/t50_floodlit/` with ledger rows and masters on D:.
+### 5. Verify, on the final review set
+Lane: a build slot, the 3070, WSL goldens, a review
+Render one final set with tyre temperatures and fuel filled in, a low-rpm car and a high-rpm car. The static map, the flash audit, the cold reader, the product page and the panel all read that set.
+Done when: the static map holds the caps with the new plate, the held limiter passes the flash audit, the goldens match twice on WSL lavapipe, the live bench is inside the budget active, parked and dimmed, the page is built, and a cold reader who has not seen these pages names the T.50 or its rev counter, or orch-hypercar accepts the answer with its reason.
 - Done: no
 
-### 6. First build and direction check (step 5)
-Replace the scaffold with a first build: the two lamp plates mixed at full strength, the needle and the computed shadows, the live data roughed in. Render `02_mid_cruise`, post the first-build update, run the DC checklist with the `cold-reviewer` and the DC lines of the audit skills, compare with photo 1 and the Hypercar sibling sheet, and post `DIRECTION CHECK T50Floodlit`.
-- Done when: the decision and every finding are in the handover draft and posted.
+### 6. Closing review, panel, merge
+Lane: a panel seat, a build slot, WSL goldens
+Done when: the four audit skills and every closing line are answered, orch-hypercar's gate and the panel have said yes, each confirmed finding is fixed or reported, and `MERGED T50Floodlit` is posted.
 - Done: no
 
-### 7. Build the dash (step 6)
-Implement the shadow projection per lamp (soft-edged, "never darker than 40% of the ring's lit level" as the brief says, clipped to the ring), the lamp colour ramp over the last tenth before the shift point, the end numeral rule, the needle spring with feed-forward from `rpm_rate`, the strip, the cap gear (R in `warning`, N at 72% ink, two digits for 10), power with the pull's peak held, the G-ball, the pedal bars, the orange lamp's chosen meaning (RESEARCH.md §5 item 1); every model labelled `MODEL`; no allocation after warm-up.
-- Done when: `mod.rs` has no `Scaffold::new` and the unit tests assert, without a GPU, the CATALOG "Real geometry and maths" row (a point P at height h lit from L at height H lands at L + (P − L)·H ÷ (H − h); h = 0 leaves the point where it is; the offset from the lamp grows by H ÷ (H − h)) and the RESEARCH.md §4 values: ratio 1.111 for H 80, h 8; a needle aimed at a lamp gives a collinear shadow nearer the hub; penumbra 2.67 px; falloff 0.052 at 6 o'clock; end numeral 13 for 12,100 rpm; lamps at 4,815 and 8,185 rpm on a 0 to 13, 270° scale; the torque formula, not a quoted figure.
-- Done: no
+## While you wait
 
-### 8. Verify (step 7)
-Run preview-export, the goldens on WSL lavapipe twice without a rewrite, `dash_gates` (update the matrix row to the inputs read), clippy and fmt on the dash's files, the contrast gate at 6 o'clock with the lamps at their dimmest, the parked and active GPU cost under 0.5 ms, the live bench against a scaffold baseline; compare renders with the board and photo 1.
-- Done when: every command's real output is in the handover and all pass.
-- Done: no
+- **Make the picture for item 2** from `gen5.mjs`: the dial with `NEEDLE` at 179, `TILT` at 0, an open 4 and the red zone as a raised land, beside photos 01 and 08 at the same size. File it with the open questions in one request.
+- **Draw from `motion.rs` and `scale.rs`,** on the procedural hardware first: rev stages, lamps, needle, held figures and the figures' places have their tests. Then the old `RevLatch` in `mod.rs` goes, and with it the test `no_shift_cue_shows_neither_shift_nor_strobe`, which asserts that top gear shows no limiter. The place and the depth of the two shadows are not in `motion.rs` yet: write them there, with tests.
+- **Make the recipe ready for each answer:** the tip at 197 or 179 with nearly parallel sides (`NEEDLE_HALF` tapers from 10 px to 5), the streaks bent or straight (`bend`), the land on the wall. Blocks and needle get the studio's light there and none from the lamps: compare their tops and flanks with photo 01. Its knobs have 48 ribs: count the flutes on photo 09, and measure the lit ring at a knob's base.
+- **`RESEARCH.md`, what `81ca538b` left out:** the needle's tip at 0.87 R, the raised land from 11.5 to 12.5 on photo 01, and the emblem at 3 o'clock, a mermaid with a mirror and a comb, as on the [Murray clan crest](https://www.scotlandshop.com/tartan-finder/murray).
+- **Fill the evidence sheet** for item 3 with photo 01's tones, and leave a column for ours: figures 0.75 to 0.92, hub side 0.77 and top 0.035, block end 0.23 and top 0.03, wall 0.16, streaks 0.03 to 0.33, face between them 0.013.
 
-### 9. Product page and handover (steps 8 and 9)
-Generate `mockups/T50Floodlit/index.html`; write `HANDOVER.md` with the before and after pair, perf, assets, masters, cloud spend, the kept parts and every departure (strip, pane contents, the orange lamp's meaning, the scale from the driven car), and the OSD keys for needle, lamp, face and ring finish.
-- Done when: HANDOVER.md exists with every section of the template.
-- Done: no
+## Open questions
 
-### 10. Closing review, panel and merge (step 10)
-Walk the closing checklist; run the four quality-bar skills, design critique, accessibility review and `rust-review`; run the six-lead panel and the checker on the final build; fix or report each confirmed finding; merge by AGENTS.md rule 16 and post the `MERGED T50Floodlit` line with the `origin/main` head in the dash thread and the chain thread.
-- Done when: the Done rule holds on `origin/main` and HISTORY.md records the merge.
-- Done: no
+| Question | Who answers | Since |
+|---|---|---|
+| The passed board draws the needle to 197 px, 10 px into the ring of raised blocks. On photo 08 the tip stops short of them, at 179 on our scale. 179 for the plate and the code? | Lead · Design | 2026-12-22 |
+| Its streaks bend for an eye 9 degrees above the axis, and the recipe of plate v4 bends the rendered light to match. We look straight at the screen, and the dial is a true circle. Straight ones? | Lead · Design | 2026-12-22 |
+| The red zone as the car's raised land on the wall (photo 01, 11.5 to 12.5), in place of the red patch on the rail? | Lead · Design | 2026-12-22 |
+| The yes lists the block tops as print at 0.62. The board draws them at 0.03, as the car has them. Keep them steel? | Lead · Design | 2026-12-22 |
+| With six lamps the needle's true shadows are under 40% deep over two thirds of the sweep. The board's constant depth, or the true one with a least value? | Lead · Design | 2026-12-22 |
+| Does the game send tyre temperature in Fahrenheit or Celsius? | the real-game check | 2026-12-16 |

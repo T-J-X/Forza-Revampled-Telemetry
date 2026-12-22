@@ -23,16 +23,19 @@ description: Design rules for the FH6 WheelDash instrument clusters, Unified OSD
 Hero gear, speed and shift lights must read in under 150 ms in peripheral vision at 220+ MPH.
 
 ## Views
-- **Cockpit `[3]` (wheel-less):** the cluster sits in the steering-column gap, and the OEM dash is covered by the domed scrim (`OemDashOpaquePct`, 0–100%).
+- **Cockpit `[3]` (wheel-less):** the cluster sits in the steering-column gap, and the OEM dash is covered by the plate the driver picks (`OemDashStyle`, `OemDashOpaquePct`).
 - **Hood `[4]`:** `BonnetHudStyle` (default `Gt7HoodPro`), with the scrim forced to 0%.
 - **Camera ring:** RB cycles `(i + 1) % 6`.
 - **OSD:** hold View `0x0020` for 400 ms by default; remappable. It is never bound to A, B, X or Y.
 
 ## OEM scrim
-A domed binnacle shape, not a rectangle. The inner core is 100% `#000000` at alpha 255 and covers about 80% of the area behind the cluster. A feathered skirt fades from alpha 255 to 0, and the steering-column gap is masked out.
+One blanking plate for each car, over its whole dial set, under an arched lip like the car's own hood. No factory dial ever shows beside it, on any car; a car with no fit gets one large board. The spec is `docs/design/SCRIM_FIT.md` §2b and §2c.
+- **Finish:** dark forged carbon, frosted (the default) or gloss, with a machined edge and four Dzus fasteners. The driver can pick the frosted plate with a soft shadow, plain black, or a soft black shadow instead. All share one outline.
+- **Light:** a static plate stays at or under 0.20 linear (p95) with sparse glints at 0.35 or less, under every position of the key. That cap belongs in the asset (`asset-forge scrim-plate`), never in a tint at draw time. The face is drawn at one texel to a device pixel.
+- **The dash stands on something:** black glass 12 px past its marks, or its own case. Nothing it lights stands on bare carbon.
 
 ## Cluster briefs
-Each cluster's brief is `crates/fh6-clusters/src/clusters/<snake_name>/spec.md` and its row in `program/phases/07-cluster-factory/CATALOG.md` (73 dashes in 9 categories, eight in each and nine in Abstract: Supercar, Hypercar, Motorsport, Retro, Liquid Glass, Apple Vision, Psychedelic, Sci-Fi and Abstract; the catalog as data is `crates/fh6-clusters/src/catalog.rs` and the theme list `crates/fh6-core/src/theme.rs`). The brief is a starting point: the real car's display comes first (`RESEARCH.md` in the same folder). Glass, reflective and spectral optics follow `docs/specs/optics.md`.
+Each cluster's brief is `crates/fh6-clusters/src/clusters/<snake_name>/spec.md` and its row in `program/phases/07-cluster-factory/CATALOG.md` (74 dashes in 9 categories, eight in each and nine in Retro and Abstract: Supercar, Hypercar, Motorsport, Retro, Liquid Glass, Apple Vision, Psychedelic, Sci-Fi and Abstract; the catalog as data is `crates/fh6-clusters/src/catalog.rs` and the theme list `crates/fh6-core/src/theme.rs`). The brief is a starting point: the real car's display comes first (`RESEARCH.md` in the same folder). Glass, reflective and spectral optics follow `docs/specs/optics.md`.
 
 ## Hybrid rendering
 Composite the cached PNG from `assets/` when it is present, and always have a procedural fallback; never fail on a missing asset. Take colours and typography from `data/design_tokens.json`, not hardcoded hex values.

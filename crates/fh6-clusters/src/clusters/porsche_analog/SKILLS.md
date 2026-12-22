@@ -1,57 +1,81 @@
-# PorscheAnalog: skills, tools and reuse
+# PorscheAnalog: skills, Blender plan and motion plan
 
-Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and its section 5 holds the GPU and build lock rules. The phase list is [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-The dash is merged and TJX rejected it on 2026-12-01; the rework (see [TASK.md](TASK.md)) walks the steps of [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md).
-
-| Step | Load | What it means for PorscheAnalog |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) | Freeze expectations before opening the current renders. Read the audit's six findings and TJX's verdict first |
-| 1 R&D | web search, the built-in browser | Extend [RESEARCH.md](RESEARCH.md); its gaps are open: the 992.2 shift-light count and order, the rpm at 12 o'clock, the dial material and cover shape, the numeral typeface. Measure how the real 992 sets its five dials into one binnacle (the audit's first finding). Add the sibling check against `HakosukaS20`, `T50Floodlit`, `AmgMbuxClassic`, `PaganiHorologerie`, `Gt3RsApogee` (`DGM11`) |
-| 1b gate | `kit-and-prebuild-reuse-gate` (`KPR1`–`KPR5`) | Inventory `common::needle_dial`, `bezel`, the hero library's `Part::bezel`, `face`, `ring`, `crystal`, `dome` and `hero/demo.rs` (which already rebuilds this dash's hardware with the library) |
-| 2 Penpot | `penpot` MCP through a `gpu-lock --lane penpot` copy; `driver-glance-and-motion-audit`; `automotive-hardware-parity` (`AHP11`) | Page `07 · PorscheAnalog`, 4 cockpit states. Show the Retro OSD colour options (needle, backlight, dial face) on the board |
-| 3 ComfyUI | `kit-and-prebuild-reuse-gate` (`KPR8`, `KPR9`), `comfyui-hero-textures` | The dial paint. Name the material only: build 1's prompt named a dial and SDXL drew one into the texture (HANDOVER.md, request 3) |
-| 4 Blender | `blender-hero-assets` | Tubes, bezels, hub, window rim, needles, pointers through the hero library. HANDOVER.md "What sibling dashes must know" holds the lessons: dark graphite bezels read as OEM, a satin black-chrome cap reads as a hub, needles rendered at eight azimuths |
-| 5 Direction check | `fh6-visual-review` steps 1–6, `cold-reviewer`, `automotive-hardware-parity` (`AHP1`–`AHP7`, `AHP11`), `optical-oled-physics-audit` (`OOP1`–`OOP4`, `OOP11`), `driver-glance-and-motion-audit` (`DGM1`, `DGM2`, `DGM8`, `DGM10`, `DGM15`), `design:design-critique` | Reference-vs-render sheets in both orders against the photos in `D:\FH6\dashes\porsche_analog\research\references\`; 3× macro crops of the hub, the porthole and the needle (`AHP12`) |
-| 6 Build | `rust-best-practices`, `rust-skills`, `rust-testing` | Keep the split into `scale.rs`, `tubes.rs`, `hardware.rs`, `readout.rs`, `tests.rs`; options parsed on config change |
-| 7 Verify | `optical-oled-physics-audit` (`OOP9`), `driver-glance-and-motion-audit` (`DGM12`–`DGM14`) | Lavapipe goldens; parked/dimmed GPU; 31 sprites must not reload on a view change |
-| 8 Product page | `preview-export` | `mockups/PorscheAnalog/index.html` |
-| 9 Handover | [program/HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | Append a rework section to HANDOVER.md, with TJX's 2026-12-01 words quoted |
-| 10 Closing review | fixed checklist, the four quality-bar skills, `design:accessibility-review`, `rust-review`, the six-lead panel (`hmi-design-director` 3B hat, `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`, `review-panel-checker`) | The panel never ran on this dash (`BEFORE_THE_PANEL` in `crates/fh6-clusters/tests/review_panel_gate.rs`) |
+| Rework board | `automotive-hardware-parity`, `kit-and-prebuild-reuse-gate`, `penpot` MCP on one writer | Place the rings, marks and needle of the centre dial at the radii of the Blender plan. Compare sheets with R1, R2 and R3 in both orders. R2 is shot from below: its mouth stands 0.03 R above its floor. So lay floor parts over the hub and bezel parts over the mouth. Our driver looks down, and our mouth sits 6 px low |
+| ComfyUI plates | `comfyui-hero-textures` | One dusk sky for the reflections (`pa_sdxl_dusk`, prompt in `DIRECTION.md` 8.2). Name only the sky in the prompt: build 1 asked for a dial and got a dial |
+| Blender plates | `film-grade-hardware`, `blender-hero-assets` | The table below, lit as one cluster. Rings: `Part::lathe` on a `Profile` with `round` points. Bars: `Part::extrude` on `Outline::rrect`. What glows: `Passes { emission: true, .. }` |
+| Code | `rust-best-practices`, `instrument-motion` | `mod.rs`, `tubes.rs`, `hardware.rs`, `readout.rs`, `scale.rs`; new `shift.rs` (the steps of the shift display) and `geom.rs` (the recipe's numbers equal the dash's), `DIRECTION.md` 9.1 |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Held shift, held limiter, blind read of gear and speed in the smaller bays |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel | Run by orch-retro |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `fh6_kit::OpticalGlass`: the crystals and the cyclops over the gear ([docs/specs/optics.md](../../../../../docs/specs/optics.md)).
-- `fh6_kit::Hysteresis`, `fh6_kit::logo` (`CarLogo`, `Logo::loading`): readouts and the logo zone.
-- `common::HeroGear` (use `snap`; the module still settles the glyph in 30 steps, `GEAR_SETTLE_STEPS`, HANDOVER.md request 7), `common::ShiftLights` (its release never reaches zero; the module works round it, request 10), `common::needle_dial`, `common::bezel`, `common::VirtualLight`, `common::gball`.
-- Hero library: `hero/part.rs`, `hero/mat.rs` (machined, brushed and sunray metal, sapphire, lume, piano black), `hero/rig.rs`, `hero/frame.rs`; `hero/demo.rs` is the worked example for this dash.
-- What the kit lacks (HANDOVER.md "Requests for shared code"; RESEARCH.md has no `LIBRARY GAP:` lines): a two-image mix paint so the light-swing cross-fade does not pop needle edges; a CPU `Setup` so `update()` can be unit-tested; a wordmark floor in `fh6_kit::logo`; a `spec`/`ior` key on dielectric and leather hero materials; a content check in `make_texture`.
+The still parts in layer order, from the floor to the glass. Radii are R2's, measured on 2026-12-22, then ours in px at R 232; `DIRECTION.md` sections 3 and 8 hold the rest. None is rendered. The four side tubes repeat the rings at their own radii (`DIRECTION.md` 2.4). This dial is one metal and five blacks, so what tells the parts apart is finish: keep each real finish, lower the exposure by 3 stops, stand four large soft lights round the cluster (`Light::soft`), and render all still parts of a layer in one scene at their true heights.
 
-## Assets
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Centre well and two bays, to 0.56 R (130 px) | black glass, sunk 9 px (`mat::piano_black`, clamped to 0) | none of its own | none | planned | reads as an opening, not as a drawn circle |
+| Well lip, 0.56 to 0.58 R (130 to 134 px) | gloss black chamfer, 3 px | on R2 two arcs, right (10° to 35°) and left (160° to 215°), dark between; the direction has one | none | planned | two short bright arcs, never a closed ring |
+| Turned band, 0.58 to 0.75 R (134 to 174 px) | grooved black, not metal: `mat::matte`, real grooves 4 px apart (R2: about 2 px), level 0.012 to 0.016 | no wedge: R2 stays within about 2 to 1 round the ring | none | planned; `main` is one flat value | grooves show, and the band is three times lighter than the track |
+| Inner satin slope, 0.755 to 0.81 R (175 to 188 px) | smooth satin black, roughness 0.32, climbing outwards | near 0.006 at the top, its gleam at most 0.35 on the light's side; it turns with G | none | new, not in the direction | brightest 10° at least 7 times the darkest |
+| Tick track, 0.815 to 0.87 R (189 to 202 px) | matte black strip, 0.004 (`mat::matte`) | none of its own | none; the old paint grain goes | planned | the darkest ring, black beside the lit bars |
+| Thousand-bars, 0.772 to 0.87 R (179 to 202 px), 7 px wide | cream light pipes standing 2.7 px proud across slope and track (`mat::lume`, 0.50) | rounded lit edge; the inner end hangs over the slope | none | planned | a solid bar with a side, as in R2 |
+| Joint and gloss foot, 0.87 to 0.905 R (202 to 210 px) | a dark gap of 2 px, then gloss black, coat roughness 0.05 or less | one short twin of each mark, at 0.12 to 0.30 of its light | none | new; the direction's soft scallop up to the lip goes | the twins are crisp and end at 210 px |
+| Tube wall, 0.905 to 0.955 R (210 to 221 px) | satin black like the inner slope, 135 px deep | gleams on the same side as the inner slope, black at the top | none | planned; `main` has no wall | two gleams side by side, the black track between them |
+| Tube lip, 221 to 232 px | satin black lacquer, roughness 0.32, crowned, 11 px wide | rolled edge, a dark ledge, then the wall; one soft band that ends on the part | none | planned; `main` has a thin glossy ring | the lip has a top, an inner edge and a shadow below it |
+| Shift display beside the rev counter | the car's own, from a named photo; caps in `mat::led_cap` | dark unlit; lit, a hot core and a soft edge | none | new: it replaces the eleven lenses of the direction (Lead · Design, 2026-12-22) | beside the photo at one size |
+| Hub, 0.082 R (19 px) | spun aluminium cone, roughness 0.22 (`mat::spun(metal::ALUMINIUM)`), on a matte black collar a little wider than it | a split highlight, two opposite wedges; R2 also mirrors the lit tail in the cone | none | planned; `main` has a black dome | bright, dark, bright, dark, over a black ring |
+| Needle (kit, not Blender), white from 19 to 169 px, pin to 179 px where the bars begin | white lit body, 10 px narrowing to 6 px, two thirds white face, one third grey facet; clear pin; smoked tail block | even light from cone to end, as R2 shows: no brighter tip, no dim root | none | planned; `main` has an orange blade | the white ends on the band, before the slope |
+| G bowl | dark gunmetal, engraved rings (`mat::spun(metal::GUNMETAL)`) | a lit bead that throws light on the bowl | none | planned; `main` has thin drawn circles | the rings are cut into metal |
+| Crystals on the three large tubes | clear acrylic: `OpticalGlass::new(&Dispersion::PMMA)`, in the kit | a veil of dusk, at most 0.045 | the dusk sky | planned | nothing at rest, a pale veil in a corner |
 
-- Pre-build kit: none (PREBUILD.md skipped this dash as already built).
-- Recipe: [tools/asset-forge/src/recipes/porsche_analog.rs](../../../../../tools/asset-forge/src/recipes/porsche_analog.rs), built (build 6): the ComfyUI dial paint (SDXL, seed 70701, made neutral locally) and the Blender tubes, hub, window rim, needles and pointers.
-- Build: `cargo run --release -p asset-forge -- --lane cloud --masters porsche_analog build --set porsche_analog`, then `cargo run --release -p asset-forge -- cloud down`. No `prebuild porsche_analog` (no kit).
-- The audit asks for what the brief's Phase 6 line already named: brushed or machined metal that reads at glance size, sunburst faces, a crystal reflection, printed ink. Each needs a ComfyUI and Blender pass after the board.
-- Masters: `D:\FH6\dashes\porsche_analog\masters\`, with the Google Drive folder `porsche_analog\` as the fallback.
+## Motion plan
 
-## Penpot
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Rev needle | rpm with its rate | token `needle`: 0.070 s, ζ 0.75, feed-forward; no lead for 0.15 s after a gear change; never past the data (`common/tach.rs`, `approach`) | live: `Shape::needle`, with `Shape::line` for facet and pin; on `main` a sprite at 8 light angles | on `main`; the last rule, the pin and the lit tail are to add |
+| Needle fan | a step of more than 3° in one frame, which is the family's 180°/s (tokens `motion.afterimage`); the review upshift is 26° | one frame, from the old angle to the new, at most a tenth of the needle's light and at most 0.08, falling to 0, never across gear or speed. That stays under the 0.10 at which the flash audit counts a change. None with reduced flash. The library's four ghosts (`Afterimage::Lfa` in `common/needle_dial.rs`) would stand 26° apart and read as five needles | `Shape::arc` with `Gradient::conic` | new, approved; on the board's frame strip |
+| Needle shadow | the needle's own value, the light's angle | 19 px away from the light for 16 px of height, σ 3.5 px, 40 % (`DIRECTION.md` 4.3) | live, before the marks | planned |
+| Rev needle on the limiter | the bouncing rpm | holds the peak 0.1 s, then sinks 400 rpm/s; band 200 rpm (`readout.rs`) | same | on `main`; move it from `max_rpm` to `limiter_rpm`. It holds the hand only: it starts before the shift on cars under about 6,670 rpm, so no lamp may follow it |
+| Track scale | the car's shift rpm | critically damped spring, period 0.9 s | kit; the gleam on the black rings does not turn with it | on `main` |
+| Shift display | `shift_rpm`, raw rpm | stages at 0.75 to 1.00, 120 rpm release; after an upshift its last step stays dark until the rpm is under 0.95 | kit light on its caps | rewrite: raw rpm, no blank of the whole row on an upshift |
+| Limiter | `on_limiter` only | 10 Hz, one part (`StrobeClock`, `Strobe::LIMITER`); a 2 Hz breath with reduced flash (`Strobe::breath`) | kit | rewrite: `main` strobes three lenses from the shift point |
+| Red on the hub cone | the display's step, from 0.95 of the shift rpm | `common::shift::LimiterCue`, 50 ms up, twice as fast down, steady through the strobe (`DIRECTION.md` 4.4) | emission sprite on the cone, tinted | planned; replaces the orange halo |
+| Gear and "+" | raw gear; the display's last step | the new gear whole on its first frame (`HeroGear`); "+" on the shift frame, gone on the gear's frame | kit | on `main`; the glossy ball goes |
+| Tube mouths against floors | lateral G | proposal: 4, 3 and 2 px per g by tube, clamped at 1.5 g, on a critically damped spring at 12 rad/s (the `parallax` token, not bound in the kit) | two layers per tube | planned |
+| Light swing | lateral G | `VirtualLight`: -135° plus up to 25° at 1.5 g, 0.150 s, critically damped | turn each tube's plate by that angle: the gleam moves on slope, wall, lip and cone, and the band stays even; on `main` three light angles per tube, blended | on `main`, to change |
+| Speed, power and boost needles | packet values | speed on the `needle` spring without feed-forward; power and boost `Smoothed`, 0.10 s; speed digits raw through `Hysteresis` 0.6 | live, a full needle from each hub | on `main` as rim pointers, with digits at 5 Hz: drop both |
+| G bead | lateral and longitudinal G | token spring, clamped at 1.5 g (`GBall`) | kit | on `main` |
+| Greeting and start-up | parked in neutral; the first race start | the greeting fades in 200 ms while the G content is at full ink from the first moving frame. No needle sweep: no source says that the 992.1 has one | text, kit | on `main` with one shared fade, to change |
 
-- Page `07 · PorscheAnalog` (`b568ed3f-64cd-806f-8008-fd946dce7013`); boards (prefix `b568ed3f-64cd-806f-8008-`) 01 `fd946df67f24`, 02 `fd946ee9892c`, 03 `fd946f74f160`, 04 `fd946ff7365f` (HANDOVER.md, exit criteria; CATALOG.md row 7).
-- Guide: [docs/design/PENPOT.md](../../../../../docs/design/PENPOT.md). HANDOVER.md notes the plugin tab sleeps in the background: build boards in small calls.
-- Export the boards to `D:\FH6\dashes\porsche_analog\boards\` (empty on 2026-12-01).
+## Reuse
 
-## Review commands
+- `common::HeroGear`, `TabularSpeed`, `VirtualLight`, `GBall`, `ShiftLights::update_split`; `fh6_kit::logo::draw` for the logo zone; `fh6_kit::OpticalGlass` for the three crystals; `TickRing` for the 100 rpm ticks. `NeedleDial` does not fit: its sweep is fixed at 270°, and this dash needs 240°, 230° and 228°.
+- `readout.rs`: the limiter hold that other dashes copy. Keep it.
+- Film still 02: the grooved black rings round its dials, beside polished rims, are the film's nearest part to our band and slopes. Put them on the FG1 sheet with R2.
+- `porsche_analog_tach_lightpipes.blend` in the study folder: lenses cut into the ring. It is a light test, not the look: there the lit blocks sit on top of the ring.
+- Not again: the dial grain master (seed 70701). The direction drops it for the wrong material and a visible seam (8.3).
 
-| Command | Lock |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster PorscheAnalog` (cockpit) and `-- --cluster PorscheAnalog --car <ordinal>` for emblem cars (247 Toyota, 1269 BMW, 3667 Porsche) | build lane to compile, then `gpu.lock` |
-| `cargo test -p fh6-clusters porsche_analog` | build lane; the golden test renders, so `gpu.lock` too |
-| `FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters porsche_analog` | WSL lavapipe only ([docs/goldens.md](../../../../../docs/goldens.md)) |
-| `cargo test -p asset-forge porsche_analog` | build lane |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane, no GPU |
-| `cargo run --release -p visual-review -- flash mockups/PorscheAnalog/sequence --frames 30-41` | none (CPU) |
-| `visual-review` `glance`, `static`, `stretch`, `cvd`, `unwrap` (the tach), `diff`, `blind`, `sheet` (reference vs render) on `mockups/PorscheAnalog/` | none (CPU) |
-| Live bench: `mock-udp --scenario bmw_m4_cs --rate-hz 60`, then `FH6_WheelDash --demo --cluster PorscheAnalog --stats --bench-seconds 60 --bench-out mockups/PorscheAnalog/live_bench.md`, once on a ☐ scaffold dash, and with `--scenario parked` | `gpu.lock` |
+## Commands
+
+```
+cargo test -p fh6-clusters porsche_analog
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters porsche_analog build --set porsche_analog
+cargo run --release -p preview-export -- --cluster PorscheAnalog --out D:\FH6\dashes\porsche_analog\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\PorscheAnalog\held_sequence --frames 45-71
+cargo run --release -p visual-review -- unwrap <R2 or our dial crop> --center <x,y> --radius <in,out> --ppd 4
+```
+
+## Gaps
+
+- No shared tube with a separate floor and mouth. This dash would be the first to build one; HakosukaS20 and SkylineR34Mfd have deep wells too.
+- No kit paint that blends two sprites without lifting their edges (asked for in `HANDOVER.md`).
+- No wide, bold, plain grotesque for dial figures among the 103 font files in the repo. No new font comes: item 1 of [TASK.md](TASK.md) names the three faces to compare.
+- No tool that measures the figures of a photo (width, cap, ink) and ranks our fonts by them.
+- No needle in the kit with a clear pin or a lit tail (`Shape::needle` is one taper). The ghost trail belongs to `NeedleDial` alone and leaves separate blades, not a filled fan.

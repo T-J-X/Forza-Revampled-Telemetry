@@ -6,9 +6,10 @@
 //! three steps:
 //!
 //! 1. **Migrate** the raw JSON object: one-time fixes for files written before
-//!    [`CONFIG_VERSION`], the old `ClusterHeightOffsetPx`, one spelling per key (the canonical one
-//!    wins over an alias such as `BonnetFov`), and the removal of the [`RETIRED_KEYS`] that nothing
-//!    reads any more. A file whose version this build cannot read is not migrated.
+//!    [`CONFIG_VERSION`], the old `ClusterHeightOffsetPx` and `ReducedFlash`, one spelling per key
+//!    (the canonical one wins over an alias such as `BonnetFov`), and the removal of the
+//!    [`RETIRED_KEYS`] that nothing reads any more. A file whose version this build cannot read is not
+//!    migrated.
 //! 2. **Type it leniently:** a value that does not fit its setting, such as text where a number
 //!    belongs or a style no cluster has, is dropped with a warning and takes its default. The rest
 //!    of the file still loads.
@@ -31,6 +32,7 @@ use serde_json::{Map, Value};
 use crate::fit::FitView;
 use crate::oled_care::DEFAULT_MIN_ALPHA;
 use crate::serde_str::serde_by_name;
+use crate::stencil::Stencil;
 use crate::theme::ClusterTheme;
 
 /// The file name the overlay looks for next to its executable.
@@ -138,6 +140,9 @@ pub const RETIRED_KEYS: &[&str] = &[
     "PrimaryPort",
     // Migrated into `DriverSeatHeightM` by the pre-7.0.0 migration.
     "CockpitOffsetY",
+    // Migrated into `LimiterStyle` on every load that still has it (2026-12-16: true is Breath,
+    // false is Strobe).
+    "ReducedFlash",
 ];
 
 /// Why a config file could not be loaded.
@@ -512,6 +517,470 @@ impl fmt::Display for WeatherMode {
 
 serde_by_name!(WeatherMode, "a weather (Auto, Clear or Rain)");
 
+/// What hides the factory dash in the cockpit view (`OemDashStyle`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum ScrimStyle {
+    /// Nothing (`"Off"`).
+    Off,
+    /// The feathered black dome (`"Dome"`).
+    #[default]
+    Dome,
+    /// A bolted forged-carbon blanking plate with a gloss clear coat (`"CarbonGloss"`).
+    CarbonGloss,
+    /// The same plate with a frosted coat (`"CarbonFrosted"`).
+    CarbonFrosted,
+    /// The frosted plate with a soft shadow round it on the cabin (`"CarbonShadow"`).
+    CarbonShadow,
+    /// A crisp panel of pure black in the plate's outline, like a screen that is off
+    /// (`"BlackOled"`).
+    BlackOled,
+    /// The same black with a soft edge that fades into the cabin (`"SoftShadow"`).
+    SoftShadow,
+}
+
+impl ScrimStyle {
+    /// Every style, in the order the OSD steps through them.
+    pub const ALL: [ScrimStyle; 7] = [
+        ScrimStyle::Off,
+        ScrimStyle::Dome,
+        ScrimStyle::CarbonGloss,
+        ScrimStyle::CarbonFrosted,
+        ScrimStyle::CarbonShadow,
+        ScrimStyle::BlackOled,
+        ScrimStyle::SoftShadow,
+    ];
+
+    /// True for the styles that cover the car's own dials in the outline of its plate
+    /// ([`crate::stencil`]): all but off and the dome.
+    #[must_use]
+    pub const fn is_plate(self) -> bool {
+        !matches!(self, ScrimStyle::Off | ScrimStyle::Dome)
+    }
+
+    /// True for the plates of carbon, on which a dash needs glass or a case of its own. The others
+    /// are black, like the dash's own ground.
+    #[must_use]
+    pub const fn is_carbon(self) -> bool {
+        matches!(
+            self,
+            ScrimStyle::CarbonGloss | ScrimStyle::CarbonFrosted | ScrimStyle::CarbonShadow
+        )
+    }
+
+    /// The config name, the variant's own (`"CarbonFrosted"`).
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            ScrimStyle::Off => "Off",
+            ScrimStyle::Dome => "Dome",
+            ScrimStyle::CarbonGloss => "CarbonGloss",
+            ScrimStyle::CarbonFrosted => "CarbonFrosted",
+            ScrimStyle::CarbonShadow => "CarbonShadow",
+            ScrimStyle::BlackOled => "BlackOled",
+            ScrimStyle::SoftShadow => "SoftShadow",
+        }
+    }
+
+    /// The label the OSD shows.
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            ScrimStyle::Off => "Off",
+            ScrimStyle::Dome => "Dome",
+            ScrimStyle::CarbonGloss => "Carbon plate gloss",
+            ScrimStyle::CarbonFrosted => "Carbon plate frosted",
+            ScrimStyle::CarbonShadow => "Carbon plate shadow",
+            ScrimStyle::BlackOled => "Black OLED",
+            ScrimStyle::SoftShadow => "Soft shadow",
+        }
+    }
+
+    /// The style `steps` along [`ScrimStyle::ALL`], wrapping.
+    #[must_use]
+    pub fn step(self, steps: i32) -> ScrimStyle {
+        let idx = Self::ALL.iter().position(|s| *s == self).unwrap_or(1) as i64;
+        let next = (idx + i64::from(steps)).rem_euclid(Self::ALL.len() as i64);
+        Self::ALL[next as usize]
+    }
+}
+
+impl FromStr for ScrimStyle {
+    type Err = ParseSettingError;
+
+    /// A style's config name, in any case and with surrounding spaces ignored.
+    ///
+    /// # Errors
+    ///
+    /// [`ParseSettingError`] for any other name.
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let s = s.trim();
+        ScrimStyle::ALL
+            .into_iter()
+            .find(|m| m.name().eq_ignore_ascii_case(s))
+            .ok_or(ParseSettingError {
+                setting: "dash blocker style",
+            })
+    }
+}
+
+impl fmt::Display for ScrimStyle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+serde_by_name!(
+    ScrimStyle,
+    "a dash blocker style (Off, Dome, CarbonGloss, CarbonFrosted, CarbonShadow, BlackOled or SoftShadow)"
+);
+
+/// One of the six charms a dash may hang in its charm lane (`CharmStyle`; spec
+/// `docs/specs/charm.md`, charms C1 to C6). Which charms a dash offers is the fit list in
+/// `fh6_clusters::common::charm`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum CharmId {
+    /// C1: a silk amulet pouch on a knotted cord (`"Omamori"`).
+    Omamori,
+    /// C2: a hanging strap ring (`"TsurikawaRing"`).
+    TsurikawaRing,
+    /// C3: a sapphire teardrop on a fine cable (`"SapphireDrop"`).
+    SapphireDrop,
+    /// C4: a machined titanium mini piston on a ball chain (`"TitaniumPiston"`).
+    TitaniumPiston,
+    /// C5: a leather key fob with the driven car's brand roundel (`"BrandFob"`).
+    BrandFob,
+    /// C6: a crystal shard on a thin chain (`"PrismShard"`).
+    PrismShard,
+}
+
+impl CharmId {
+    /// Every charm, C1 to C6.
+    pub const ALL: [CharmId; 6] = [
+        CharmId::Omamori,
+        CharmId::TsurikawaRing,
+        CharmId::SapphireDrop,
+        CharmId::TitaniumPiston,
+        CharmId::BrandFob,
+        CharmId::PrismShard,
+    ];
+
+    /// The config name (`"Omamori"`, `"TsurikawaRing"`, ...).
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            CharmId::Omamori => "Omamori",
+            CharmId::TsurikawaRing => "TsurikawaRing",
+            CharmId::SapphireDrop => "SapphireDrop",
+            CharmId::TitaniumPiston => "TitaniumPiston",
+            CharmId::BrandFob => "BrandFob",
+            CharmId::PrismShard => "PrismShard",
+        }
+    }
+
+    /// The spec's code (`"C1"` to `"C6"`).
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            CharmId::Omamori => "C1",
+            CharmId::TsurikawaRing => "C2",
+            CharmId::SapphireDrop => "C3",
+            CharmId::TitaniumPiston => "C4",
+            CharmId::BrandFob => "C5",
+            CharmId::PrismShard => "C6",
+        }
+    }
+
+    /// The name the OSD shows (`"Omamori"`, `"Tsurikawa ring"`, ...).
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            CharmId::Omamori => "Omamori",
+            CharmId::TsurikawaRing => "Tsurikawa ring",
+            CharmId::SapphireDrop => "Sapphire drop",
+            CharmId::TitaniumPiston => "Titanium piston",
+            CharmId::BrandFob => "Brand fob",
+            CharmId::PrismShard => "Prism shard",
+        }
+    }
+}
+
+impl FromStr for CharmId {
+    type Err = ParseSettingError;
+
+    /// A charm's config name or its spec code (`C1` to `C6`), in any case and with surrounding
+    /// spaces ignored.
+    ///
+    /// # Errors
+    ///
+    /// [`ParseSettingError`] for any other name.
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let s = s.trim();
+        CharmId::ALL
+            .into_iter()
+            .find(|c| c.name().eq_ignore_ascii_case(s) || c.code().eq_ignore_ascii_case(s))
+            .ok_or(ParseSettingError { setting: "charm" })
+    }
+}
+
+impl fmt::Display for CharmId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+serde_by_name!(
+    CharmId,
+    "a charm (Omamori, TsurikawaRing, SapphireDrop, TitaniumPiston, BrandFob or PrismShard)"
+);
+
+/// How the charm pendant swings (`CharmSwing`): one global choice for every dash.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum CharmSwing {
+    /// Damping ratio 0.18, clamp ±28° (`"Full"`).
+    Full,
+    /// Damping ratio 0.30, clamp ±18° (`"Calm"`, the default).
+    #[default]
+    Calm,
+    /// Parked at its rest pose (`"Still"`).
+    Still,
+}
+
+impl CharmSwing {
+    /// Every option, in the order the OSD steps through them.
+    pub const ALL: [CharmSwing; 3] = [CharmSwing::Full, CharmSwing::Calm, CharmSwing::Still];
+
+    /// The config name, which the OSD shows too (`"Full"`, `"Calm"`, `"Still"`).
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            CharmSwing::Full => "Full",
+            CharmSwing::Calm => "Calm",
+            CharmSwing::Still => "Still",
+        }
+    }
+
+    /// The option `steps` along [`CharmSwing::ALL`], wrapping.
+    #[must_use]
+    pub fn step(self, steps: i32) -> CharmSwing {
+        let idx: i64 = match self {
+            CharmSwing::Full => 0,
+            CharmSwing::Calm => 1,
+            CharmSwing::Still => 2,
+        };
+        let next = (idx + i64::from(steps)).rem_euclid(Self::ALL.len() as i64);
+        Self::ALL[next as usize]
+    }
+}
+
+impl FromStr for CharmSwing {
+    type Err = ParseSettingError;
+
+    /// An option's config name, in any case and with surrounding spaces ignored.
+    ///
+    /// # Errors
+    ///
+    /// [`ParseSettingError`] for any other name.
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let s = s.trim();
+        CharmSwing::ALL
+            .into_iter()
+            .find(|m| m.name().eq_ignore_ascii_case(s))
+            .ok_or(ParseSettingError { setting: "charm swing" })
+    }
+}
+
+impl fmt::Display for CharmSwing {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+serde_by_name!(CharmSwing, "a charm swing (Full, Calm or Still)");
+
+/// How the limiter light shows while the engine sits on its cut (`LimiterStyle`; rev-limiter
+/// spec RL13 and RL14, Lead · Design C1 of 2026-12-16): one global choice for every dash. The
+/// limiter light is never off, and no style flashes beyond RL13.
+///
+/// A setting added on 2026-12-16 in place of the old `ReducedFlash` on/off, which a load migrates
+/// once: `true` reads as [`LimiterStyle::Breath`], `false` as [`LimiterStyle::Strobe`].
+///
+/// A dash reads it as `FrameInput::limiter_style` (in `fh6_kit`). The old
+/// `FrameInput::reduced_flash` stays, set to [`LimiterStyle::reduced_flash`], so a dash that has
+/// not moved to the style yet shows [`LimiterStyle::Breath`] for [`LimiterStyle::Steady`]: never
+/// off and never beyond RL13. Each dash adopts Steady in its own thread.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum LimiterStyle {
+    /// The 10 Hz strobe on the dash's strip or lens set, lit on its first frame (RL13; the
+    /// default, `"Strobe"`).
+    #[default]
+    Strobe,
+    /// A 2 Hz breath at the tokens' 40% depth (RL14, what `ReducedFlash` gave; `"Breath"`).
+    Breath,
+    /// Lit steady at the full shift-lamp level, with no strobe and no breath (`"Steady"`).
+    Steady,
+}
+
+impl LimiterStyle {
+    /// Every style, in the order the OSD steps through them.
+    pub const ALL: [LimiterStyle; 3] = [LimiterStyle::Strobe, LimiterStyle::Breath, LimiterStyle::Steady];
+
+    /// The config name (`"Strobe"`, `"Breath"`, `"Steady"`).
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            LimiterStyle::Strobe => "Strobe",
+            LimiterStyle::Breath => "Breath",
+            LimiterStyle::Steady => "Steady",
+        }
+    }
+
+    /// The name the OSD shows (`"10 Hz strobe"`, `"2 Hz breath"`, `"Steady"`).
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            LimiterStyle::Strobe => "10 Hz strobe",
+            LimiterStyle::Breath => "2 Hz breath",
+            LimiterStyle::Steady => "Steady",
+        }
+    }
+
+    /// The style the old `ReducedFlash` on/off meant: on is [`LimiterStyle::Breath`], off is
+    /// [`LimiterStyle::Strobe`].
+    #[must_use]
+    pub const fn from_reduced_flash(on: bool) -> Self {
+        if on {
+            LimiterStyle::Breath
+        } else {
+            LimiterStyle::Strobe
+        }
+    }
+
+    /// The old reduced-flash flag for this style: true for every style but
+    /// [`LimiterStyle::Strobe`]. A dash that reads only the flag shows [`LimiterStyle::Breath`]
+    /// for [`LimiterStyle::Steady`], and the calm motion that followed `ReducedFlash` (the OSD's
+    /// stretch and pulse) follows it too.
+    #[must_use]
+    pub const fn reduced_flash(self) -> bool {
+        !matches!(self, LimiterStyle::Strobe)
+    }
+
+    /// The style `steps` along [`LimiterStyle::ALL`], wrapping.
+    #[must_use]
+    pub fn step(self, steps: i32) -> LimiterStyle {
+        let idx: i64 = match self {
+            LimiterStyle::Strobe => 0,
+            LimiterStyle::Breath => 1,
+            LimiterStyle::Steady => 2,
+        };
+        let next = (idx + i64::from(steps)).rem_euclid(Self::ALL.len() as i64);
+        Self::ALL[next as usize]
+    }
+}
+
+impl From<bool> for LimiterStyle {
+    /// The old reduced-flash flag ([`LimiterStyle::from_reduced_flash`]), so a call that still
+    /// passes `FrameInput::reduced_flash` keeps today's behaviour.
+    fn from(reduced_flash: bool) -> Self {
+        LimiterStyle::from_reduced_flash(reduced_flash)
+    }
+}
+
+impl FromStr for LimiterStyle {
+    type Err = ParseSettingError;
+
+    /// A style's config name, in any case and with surrounding spaces ignored.
+    ///
+    /// # Errors
+    ///
+    /// [`ParseSettingError`] for any other name.
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let s = s.trim();
+        LimiterStyle::ALL
+            .into_iter()
+            .find(|m| m.name().eq_ignore_ascii_case(s))
+            .ok_or(ParseSettingError {
+                setting: "limiter style",
+            })
+    }
+}
+
+impl fmt::Display for LimiterStyle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+serde_by_name!(LimiterStyle, "a limiter style (Strobe, Breath or Steady)");
+
+/// How bright a recreation dash shows the parts the real car lights all the time: its still print
+/// and its metal (`FaceLight`; Lead · Design, 2026-12-22). One global choice for every dash. Which
+/// dashes have such parts, and the level each choice gives, is `fh6_clusters::common::face_light`.
+///
+/// Live light never changes with it: the gear, the speed, hands and live figures, the shift and
+/// limiter lights and the warning lamps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum FaceLight {
+    /// The real car's own levels, the ones the dash's board passed with (the default, `"Real"`).
+    #[default]
+    Real,
+    /// Halfway between Real and Dark as the eye sees it (`"Dim"`).
+    Dim,
+    /// The house level for light that never moves on an OLED; print stays on (`"Dark"`).
+    Dark,
+}
+
+impl FaceLight {
+    /// Every choice, in the order the OSD steps through them.
+    pub const ALL: [FaceLight; 3] = [FaceLight::Real, FaceLight::Dim, FaceLight::Dark];
+
+    /// The config name, which the OSD shows too (`"Real"`, `"Dim"`, `"Dark"`).
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            FaceLight::Real => "Real",
+            FaceLight::Dim => "Dim",
+            FaceLight::Dark => "Dark",
+        }
+    }
+
+    /// The choice `steps` along [`FaceLight::ALL`], wrapping.
+    #[must_use]
+    pub fn step(self, steps: i32) -> FaceLight {
+        let idx: i64 = match self {
+            FaceLight::Real => 0,
+            FaceLight::Dim => 1,
+            FaceLight::Dark => 2,
+        };
+        let next = (idx + i64::from(steps)).rem_euclid(Self::ALL.len() as i64);
+        Self::ALL[next as usize]
+    }
+}
+
+impl FromStr for FaceLight {
+    type Err = ParseSettingError;
+
+    /// A choice's config name, in any case and with surrounding spaces ignored.
+    ///
+    /// # Errors
+    ///
+    /// [`ParseSettingError`] for any other name.
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let s = s.trim();
+        FaceLight::ALL
+            .into_iter()
+            .find(|m| m.name().eq_ignore_ascii_case(s))
+            .ok_or(ParseSettingError { setting: "face light" })
+    }
+}
+
+impl fmt::Display for FaceLight {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+serde_by_name!(FaceLight, "a face light (Real, Dim or Dark)");
+
 /// Every user setting of the overlay, as stored in `config.json`.
 ///
 /// Load it with [`AppConfig::try_load`], [`AppConfig::load`] or [`AppConfig::from_json_str`].
@@ -577,6 +1046,8 @@ pub struct AppConfig {
     // The dome scrim that hides the OEM dash (4K px at user scale 1.0).
     /// Core opacity of the scrim in the cockpit (0..=100; the hood and chase force 0).
     pub oem_dash_opaque_pct: i32,
+    /// What hides the factory dash: off, the dome, or the carbon plate (gloss or frosted).
+    pub oem_dash_style: ScrimStyle,
     /// Vertical dome offset (px, ±600).
     pub oem_dash_binnacle_offset_y: i32,
     /// Dome width multiplier (0.5–1.6).
@@ -593,6 +1064,18 @@ pub struct AppConfig {
     pub oem_dash_feather_px: f32,
     /// Width of the steering-column void cut below the cluster in px (0 = no void).
     pub oem_dash_column_void_px: f32,
+    /// The car's own dials, learned by the gauge calibration (Scrim v3): the carbon plate is cut
+    /// to them. Empty means not learned, and the default plate is drawn. Usually per car, from
+    /// `car_profiles.json`.
+    pub oem_gauge_shapes: Stencil,
+    /// Padding around the learned dials when the plate is drawn (px, 0–120).
+    pub oem_gauge_margin_px: f32,
+    /// The cowl's median luminance next to the dials, sampled by the calibration (linear 0..1;
+    /// 0 = not sampled). The plate's tone sits just under it.
+    pub oem_cowl_luma: f32,
+    /// Strength of the soft shadow pool behind the cluster in the wheel void (0..=100; Scrim v3:
+    /// 82 for frameless dashes; the host caps housed dashes at 50).
+    pub void_pool_pct: i32,
 
     // The ambient wash on the binnacle lip.
     /// Draw the ambient wash.
@@ -638,19 +1121,37 @@ pub struct AppConfig {
     /// The OSD's shift point (fraction of the limiter, 0.80–1.00); absent uses the tokens'.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shift_point_pct: Option<f32>,
-    /// Tame the shift-light flash (no full-field strobe).
-    pub reduced_flash: bool,
+    /// How the limiter light shows on the cut: the 10 Hz strobe, the 2 Hz breath or steady
+    /// (`"LimiterStyle": "Strobe"`; [`LimiterStyle`]). It replaced `ReducedFlash`, which a load
+    /// migrates once ([`RETIRED_KEYS`]).
+    pub limiter_style: LimiterStyle,
     /// Bend the captured game frame through glass pieces (screen capture; off by default).
     pub glass_refraction: bool,
     /// The driver's housing choice per dash, by dash name (`"Housing": {"ValkyrieLmp1": false}`):
     /// whether a dash that has a housing (a slab, bezel or wheel face round its display) draws
     /// it. A dash with no entry uses its own default (`fh6_clusters::housing`). Read it with
     /// [`AppConfig::housing`].
-    #[serde(skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "housing_lenient")]
+    #[serde(skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "on_off_map_lenient")]
     pub housing: BTreeMap<String, bool>,
     /// The weather for every dash that draws it (`"Weather": "Rain"`; Auto, Clear or Rain). Read
     /// it with [`AppConfig::weather`]; which dashes draw weather is `fh6_clusters::weather`.
     pub weather: WeatherMode,
+    /// How bright the recreation dashes show their still print and metal (`"FaceLight": "Real"`;
+    /// Real, Dim or Dark). Which dashes have it, and each choice's levels, is
+    /// `fh6_clusters::common::face_light`.
+    pub face_light: FaceLight,
+    /// The charm pendant per dash, by dash name (`"Charm": {"LiquidGlass": true}`): on or off,
+    /// off for a dash with no entry. Only a dash that can take a charm shows it
+    /// (`fh6_clusters::common::charm`). Read it with [`AppConfig::charm`].
+    #[serde(skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "on_off_map_lenient")]
+    pub charm: BTreeMap<String, bool>,
+    /// The charm each dash hangs, by dash name (`"CharmStyle": {"LiquidGlass": "SapphireDrop"}`);
+    /// a dash with no entry hangs the first charm it offers. Read it with
+    /// [`AppConfig::charm_style`].
+    #[serde(skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "charm_style_lenient")]
+    pub charm_style: BTreeMap<String, CharmId>,
+    /// How every charm swings (`"CharmSwing": "Calm"`; Full, Calm or Still).
+    pub charm_swing: CharmSwing,
 
     // OSD and controller.
     /// Pause the game while the OSD is open.
@@ -759,7 +1260,10 @@ impl Default for AppConfig {
             chase_hud_style: None,
             resync_camera_index: 3,
             resync_hold_ms: 1000,
+            // TJX, 2026-12-15: "frosted darkest" (the carbon plate, not the dome); full strength
+            // until the 73% he named is confirmed (at 73% the factory dials show through).
             oem_dash_opaque_pct: 100,
+            oem_dash_style: ScrimStyle::CarbonFrosted,
             oem_dash_binnacle_offset_y: 0,
             oem_dash_width_scale: 1.0,
             oem_dash_offset_x: 0,
@@ -768,6 +1272,10 @@ impl Default for AppConfig {
             oem_dash_corner_softness: 0.7,
             oem_dash_feather_px: 96.0,
             oem_dash_column_void_px: 220.0,
+            oem_gauge_shapes: Stencil::EMPTY,
+            oem_gauge_margin_px: crate::stencil::DEFAULT_MARGIN,
+            oem_cowl_luma: 0.0,
+            void_pool_pct: 82,
             ambient_glow_enabled: true,
             ambient_glow_intensity: 0.25,
             night_ambient_glow_enabled: false,
@@ -787,7 +1295,7 @@ impl Default for AppConfig {
             show_stats: false,
             cluster_font: None,
             shift_point_pct: None,
-            reduced_flash: false,
+            limiter_style: LimiterStyle::Strobe,
             glass_refraction: false,
             osd_auto_pause_game: true,
             osd_toggle_mask: default_osd_toggle_mask(),
@@ -819,6 +1327,10 @@ impl Default for AppConfig {
             game_install_dir: String::new(),
             housing: BTreeMap::new(),
             weather: WeatherMode::Auto,
+            face_light: FaceLight::Real,
+            charm: BTreeMap::new(),
+            charm_style: BTreeMap::new(),
+            charm_swing: CharmSwing::Calm,
             extra: Map::new(),
         }
     }
@@ -873,6 +1385,34 @@ impl AppConfig {
     #[must_use]
     pub fn weather(&self) -> WeatherMode {
         self.weather
+    }
+
+    /// Whether the driver turned `theme`'s charm pendant on (off when they made no choice).
+    #[must_use]
+    pub fn charm(&self, theme: ClusterTheme) -> bool {
+        self.charm.get(theme.name()).copied().unwrap_or(false)
+    }
+
+    /// Records the driver's charm choice for `theme`.
+    pub fn set_charm(&mut self, theme: ClusterTheme, on: bool) {
+        self.charm.insert(theme.name().to_string(), on);
+    }
+
+    /// The charm the driver picked for `theme`, or `None` when they picked none.
+    #[must_use]
+    pub fn charm_style(&self, theme: ClusterTheme) -> Option<CharmId> {
+        self.charm_style.get(theme.name()).copied()
+    }
+
+    /// Records the charm the driver picked for `theme`.
+    pub fn set_charm_style(&mut self, theme: ClusterTheme, charm: CharmId) {
+        self.charm_style.insert(theme.name().to_string(), charm);
+    }
+
+    /// How every charm swings (Calm by default).
+    #[must_use]
+    pub fn charm_swing(&self) -> CharmSwing {
+        self.charm_swing
     }
 
     /// The listening and forwarding ports, with invalid values replaced by the defaults.
@@ -1021,6 +1561,14 @@ impl AppConfig {
         fix(&mut self.oem_dash_corner_softness, d.oem_dash_corner_softness, 0.0, 1.0);
         fix(&mut self.oem_dash_feather_px, d.oem_dash_feather_px, 8.0, 240.0);
         fix(&mut self.oem_dash_column_void_px, d.oem_dash_column_void_px, 0.0, 600.0);
+        fix(
+            &mut self.oem_gauge_margin_px,
+            d.oem_gauge_margin_px,
+            0.0,
+            crate::stencil::MARGIN_MAX,
+        );
+        fix(&mut self.oem_cowl_luma, d.oem_cowl_luma, 0.0, 1.0);
+        self.void_pool_pct = self.void_pool_pct.clamp(0, 100);
 
         // Camera. The patcher keeps each offset inside the game's own limits; here a value that is
         // not a number (or too large for an f32, which would save as null) takes its default.
@@ -1083,6 +1631,7 @@ fn migrate_raw(raw: &mut Map<String, Value>) {
     }
     migrate_blank_styles(raw);
     migrate_cluster_height(raw);
+    migrate_reduced_flash(raw);
     migrate_key_spellings(raw);
     // A newer build may use one of these names again, so only files up to this version lose them.
     if major.is_some_and(|major| major <= CONFIG_MAJOR) {
@@ -1194,6 +1743,30 @@ fn migrate_cluster_height(raw: &mut Map<String, Value>) {
     }
 }
 
+/// `LimiterStyle` (2026-12-16) replaced the `ReducedFlash` on/off: a file that still has it takes
+/// [`LimiterStyle::Breath`] for `true` and [`LimiterStyle::Strobe`] for `false`, once, as the old
+/// key is removed and the next save writes only `LimiterStyle`. A file that has both keeps its
+/// `LimiterStyle`; a `ReducedFlash` that is not `true` or `false` is dropped with a warning, so
+/// the style takes its default.
+fn migrate_reduced_flash(raw: &mut Map<String, Value>) {
+    let Some(old) = raw.shift_remove("ReducedFlash") else {
+        return;
+    };
+    if raw.contains_key("LimiterStyle") {
+        tracing::warn!(value = ?old, "config has ReducedFlash and LimiterStyle; LimiterStyle is kept");
+        return;
+    }
+    match old {
+        Value::Bool(on) => {
+            raw.insert(
+                "LimiterStyle".to_owned(),
+                Value::from(LimiterStyle::from_reduced_flash(on).name()),
+            );
+        }
+        other => tracing::warn!(value = ?other, "ReducedFlash is not true or false; dropped, using the default"),
+    }
+}
+
 /// One spelling per setting, so that the typed parse never sees two: the canonical key wins, and a
 /// lone alias is renamed to it.
 fn migrate_key_spellings(raw: &mut Map<String, Value>) {
@@ -1209,10 +1782,31 @@ fn migrate_key_spellings(raw: &mut Map<String, Value>) {
     }
 }
 
-/// The `Housing` map, keeping each entry that reads as on or off (`true`, `false`, or the text
-/// `on`, `off`, `true`, `false` in any case) and dropping any other, so one bad entry loses only
-/// itself. Anything but an object reads as no choices.
-fn housing_lenient<'de, D: serde::Deserializer<'de>>(d: D) -> Result<BTreeMap<String, bool>, D::Error> {
+/// The `CharmStyle` map, keeping each entry that names a charm ([`CharmId`]'s `FromStr`) and
+/// dropping any other with a warning, so one bad entry loses only itself. Anything but an object
+/// reads as no choices.
+fn charm_style_lenient<'de, D: serde::Deserializer<'de>>(d: D) -> Result<BTreeMap<String, CharmId>, D::Error> {
+    let raw = Value::deserialize(d)?;
+    let Value::Object(map) = raw else {
+        tracing::warn!(value = ?raw, "CharmStyle is not an object; no charm choices loaded");
+        return Ok(BTreeMap::new());
+    };
+    Ok(map
+        .into_iter()
+        .filter_map(|(k, v)| {
+            let charm = v.as_str().and_then(|s| s.parse::<CharmId>().ok());
+            if charm.is_none() {
+                tracing::warn!(dash = %k, value = ?v, "CharmStyle entry dropped: not a charm");
+            }
+            charm.map(|c| (k, c))
+        })
+        .collect())
+}
+
+/// An on/off map by dash name (`Housing`, `Charm`), keeping each entry that reads as on or off
+/// (`true`, `false`, or the text `on`, `off`, `true`, `false` in any case) and dropping any
+/// other, so one bad entry loses only itself. Anything but an object reads as no choices.
+fn on_off_map_lenient<'de, D: serde::Deserializer<'de>>(d: D) -> Result<BTreeMap<String, bool>, D::Error> {
     let raw = Value::deserialize(d)?;
     let Value::Object(map) = raw else {
         return Ok(BTreeMap::new());
@@ -1755,14 +2349,88 @@ mod tests {
             r#"{"ReducedFlash":true,"GlassRefraction":true,"PaletteSeed":4242,"ClusterFont":"Inter",
                 "ShowLogo":false,"ShowStats":true,"ShiftPointPct":0.9,"ColorMode":"random"}"#,
         );
-        assert!(cfg.reduced_flash && cfg.glass_refraction && cfg.show_stats && !cfg.show_logo);
+        assert!(cfg.glass_refraction && cfg.show_stats && !cfg.show_logo);
+        assert_eq!(cfg.limiter_style, LimiterStyle::Breath);
         assert_eq!(cfg.palette_seed, Some(4242));
         assert_eq!(cfg.cluster_font.as_deref(), Some("Inter"));
         assert_eq!(cfg.shift_point_pct, Some(0.9));
         assert_eq!(cfg.color_mode, ColorMode::Random);
         assert!(cfg.extra.is_empty(), "{:?}", cfg.extra);
         let d = AppConfig::default();
-        assert!(d.show_logo && !d.show_stats && !d.reduced_flash && !d.glass_refraction);
+        assert!(d.show_logo && !d.show_stats && !d.glass_refraction);
+        assert_eq!(d.limiter_style, LimiterStyle::Strobe);
+    }
+
+    #[test]
+    fn reduced_flash_migrates_to_the_limiter_style_once_both_ways() {
+        // true -> Breath (what reduced flash showed), false -> Strobe (the default).
+        for (old, style) in [("true", LimiterStyle::Breath), ("false", LimiterStyle::Strobe)] {
+            let cfg = load(&format!(r#"{{"Version":"7.0.0","ReducedFlash":{old}}}"#));
+            assert_eq!(cfg.limiter_style, style, "ReducedFlash {old}");
+            assert!(!cfg.extra.contains_key("ReducedFlash"), "{:?}", cfg.extra);
+            assert_eq!(cfg.limiter_style.reduced_flash(), old == "true");
+            // Once: the save writes only the new key, and loading it again gives the same style.
+            let saved = serde_json::to_string(&cfg).expect("serialises");
+            assert!(!saved.contains("\"ReducedFlash\""), "{saved}");
+            assert!(
+                saved.contains(&format!("\"LimiterStyle\":\"{}\"", style.name())),
+                "{saved}"
+            );
+            assert_eq!(load(&saved), cfg);
+        }
+        // Files from before versioning and from before 7.0.0 migrate too.
+        assert_eq!(load(r#"{"ReducedFlash":true}"#).limiter_style, LimiterStyle::Breath);
+        assert_eq!(
+            load(r#"{"Version":"6.0.0","ReducedFlash":true}"#).limiter_style,
+            LimiterStyle::Breath
+        );
+        // A file that already has the style keeps it; the old key goes.
+        let both = load(r#"{"ReducedFlash":true,"LimiterStyle":"Steady"}"#);
+        assert_eq!(both.limiter_style, LimiterStyle::Steady);
+        assert!(both.extra.is_empty(), "{:?}", both.extra);
+        // An old value that is not on or off takes the default.
+        let bad = load(r#"{"ReducedFlash":"sometimes","ShowStats":true}"#);
+        assert_eq!(bad.limiter_style, LimiterStyle::Strobe);
+        assert!(bad.show_stats, "the rest of the file still loads");
+        assert!(bad.extra.is_empty(), "{:?}", bad.extra);
+    }
+
+    #[test]
+    fn an_unknown_limiter_style_is_dropped_and_the_rest_loads() {
+        let cfg = load(r#"{"LimiterStyle":"Disco","ShowStats":true,"SpeedUnit":"KMH"}"#);
+        assert_eq!(cfg.limiter_style, LimiterStyle::Strobe, "dropped with a warning");
+        assert!(cfg.show_stats);
+        assert_eq!(cfg.speed_unit, SpeedUnit::Kmh);
+        assert!(!cfg.extra.contains_key("LimiterStyle"), "{:?}", cfg.extra);
+        // Not a name at all is dropped the same way.
+        assert_eq!(load(r#"{"LimiterStyle":2}"#).limiter_style, LimiterStyle::Strobe);
+        for style in LimiterStyle::ALL {
+            let text = format!(r#"{{"LimiterStyle":" {} "}}"#, style.name().to_uppercase());
+            assert_eq!(load(&text).limiter_style, style);
+        }
+    }
+
+    #[test]
+    fn the_limiter_styles_name_label_and_step() {
+        for style in LimiterStyle::ALL {
+            assert_eq!(style.name().parse(), Ok(style));
+            assert_eq!(style.to_string(), style.name());
+        }
+        assert_eq!(
+            LimiterStyle::ALL.map(LimiterStyle::label),
+            ["10 Hz strobe", "2 Hz breath", "Steady"]
+        );
+        assert_eq!(LimiterStyle::ALL.map(LimiterStyle::reduced_flash), [false, true, true]);
+        assert_eq!(LimiterStyle::from(true), LimiterStyle::Breath);
+        assert_eq!(LimiterStyle::from(false), LimiterStyle::Strobe);
+        assert_eq!(LimiterStyle::Strobe.step(1), LimiterStyle::Breath);
+        assert_eq!(LimiterStyle::Steady.step(1), LimiterStyle::Strobe);
+        assert_eq!(LimiterStyle::Strobe.step(-1), LimiterStyle::Steady);
+        assert_eq!(
+            "off".parse::<LimiterStyle>().map_err(|e| e.setting()),
+            Err("limiter style"),
+            "never off"
+        );
     }
 
     #[test]
@@ -1904,6 +2572,33 @@ mod tests {
     }
 
     #[test]
+    fn the_dash_blocker_steps_through_every_style_and_loads_each() {
+        let mut style = AppConfig::default().oem_dash_style;
+        for next in [
+            ScrimStyle::CarbonShadow,
+            ScrimStyle::BlackOled,
+            ScrimStyle::SoftShadow,
+            ScrimStyle::Off,
+            ScrimStyle::Dome,
+            ScrimStyle::CarbonGloss,
+            ScrimStyle::CarbonFrosted,
+        ] {
+            assert_eq!(next.step(-1), style, "back from {next}");
+            style = style.step(1);
+            assert_eq!(style, next);
+            let cfg = load(&format!(r#"{{"OemDashStyle": "{}"}}"#, next.name().to_lowercase()));
+            assert_eq!(cfg.oem_dash_style, next);
+            assert_eq!(next.name().parse(), Ok(next));
+            let twins = ScrimStyle::ALL.iter().filter(|s| s.label() == next.label());
+            assert_eq!(twins.count(), 1, "{next}'s label is its own");
+            assert!(next.is_plate() || !next.is_carbon(), "{next}");
+        }
+        assert_eq!(ScrimStyle::ALL.len(), 7);
+        assert_eq!(ScrimStyle::ALL.iter().filter(|s| s.is_plate()).count(), 5);
+        assert_eq!(ScrimStyle::ALL.iter().filter(|s| s.is_carbon()).count(), 3);
+    }
+
+    #[test]
     fn weather_defaults_to_auto_reads_any_case_and_a_bad_value_drops_alone() {
         assert_eq!(AppConfig::default().weather(), WeatherMode::Auto);
         assert_eq!(load(r#"{"Weather": "Rain"}"#).weather(), WeatherMode::Rain);
@@ -1919,6 +2614,107 @@ mod tests {
         let json = serde_json::to_string(&cfg).expect("serializes");
         assert!(json.contains(r#""Weather":"Clear""#), "{json}");
         assert_eq!(load(&json).weather(), WeatherMode::Clear);
+    }
+
+    #[test]
+    fn face_light_defaults_to_real_reads_any_case_and_a_bad_value_drops_alone() {
+        assert_eq!(AppConfig::default().face_light, FaceLight::Real);
+        assert_eq!(load("{}").face_light, FaceLight::Real, "a file from before it existed");
+        for light in FaceLight::ALL {
+            assert_eq!(light.name().parse(), Ok(light));
+            assert_eq!(light.to_string(), light.name());
+            let text = format!(r#"{{"FaceLight":" {} "}}"#, light.name().to_uppercase());
+            assert_eq!(load(&text).face_light, light);
+            let cfg = AppConfig {
+                face_light: light,
+                ..AppConfig::default()
+            };
+            let json = serde_json::to_string(&cfg).expect("serialises");
+            assert!(json.contains(&format!("\"FaceLight\":\"{}\"", light.name())), "{json}");
+            assert_eq!(load(&json), cfg);
+        }
+        for bad in ["\"Off\"", "2", "null"] {
+            let cfg = load(&format!(r#"{{"FaceLight":{bad},"ShowStats":true}}"#));
+            assert_eq!(cfg.face_light, FaceLight::Real, "{bad} is dropped with a warning");
+            assert!(cfg.show_stats, "the rest of the file still loads");
+            assert!(!cfg.extra.contains_key("FaceLight"), "{:?}", cfg.extra);
+        }
+        assert_eq!(
+            "off".parse::<FaceLight>().map_err(|e| e.setting()),
+            Err("face light"),
+            "print is never off"
+        );
+    }
+
+    #[test]
+    fn face_light_steps_wrap_both_ways() {
+        assert_eq!(FaceLight::Real.step(1), FaceLight::Dim);
+        assert_eq!(FaceLight::Dim.step(1), FaceLight::Dark);
+        assert_eq!(FaceLight::Dark.step(1), FaceLight::Real);
+        assert_eq!(FaceLight::Real.step(-1), FaceLight::Dark);
+        // i32::MAX is 1 more than a multiple of 3, and i32::MIN is 1 more than one too.
+        assert_eq!(FaceLight::Real.step(i32::MAX), FaceLight::Dim);
+        assert_eq!(FaceLight::Real.step(i32::MIN), FaceLight::Dim);
+    }
+
+    #[test]
+    fn charm_is_off_by_default_per_dash_and_bad_entries_drop_alone() {
+        let d = AppConfig::default();
+        assert!(!d.charm(ClusterTheme::LiquidGlass), "off by default everywhere");
+        assert_eq!(d.charm_style(ClusterTheme::LiquidGlass), None);
+        assert_eq!(d.charm_swing(), CharmSwing::Calm, "Calm is the default swing");
+        let json = serde_json::to_string(&d).expect("serializes");
+        assert!(!json.contains("\"Charm\""), "an empty map is not written: {json}");
+        assert!(!json.contains("CharmStyle"), "an empty map is not written: {json}");
+        assert!(json.contains(r#""CharmSwing":"Calm""#), "{json}");
+
+        let cfg = load(
+            r#"{"Charm": {"LiquidGlass": true, "DriftGlass": "on", "BoschDdu": 7},
+                "CharmStyle": {"LiquidGlass": "SapphireDrop", "DriftGlass": "c2", "HakosukaS20": "Dice"},
+                "CharmSwing": "Wild", "ShowStats": true}"#,
+        );
+        assert!(cfg.charm(ClusterTheme::LiquidGlass));
+        assert!(cfg.charm(ClusterTheme::DriftGlass), "text on reads as on");
+        assert!(!cfg.charm(ClusterTheme::BoschDdu), "a bad entry drops alone");
+        assert_eq!(cfg.charm_style(ClusterTheme::LiquidGlass), Some(CharmId::SapphireDrop));
+        assert_eq!(
+            cfg.charm_style(ClusterTheme::DriftGlass),
+            Some(CharmId::TsurikawaRing),
+            "the spec code reads too"
+        );
+        assert_eq!(cfg.charm_style(ClusterTheme::HakosukaS20), None, "not a charm: dropped");
+        assert_eq!(
+            cfg.charm_swing(),
+            CharmSwing::Calm,
+            "an unknown swing takes the default"
+        );
+        assert!(cfg.show_stats, "and the rest of the file still loads");
+        assert!(load(r#"{"CharmStyle": "SapphireDrop"}"#).charm_style.is_empty());
+        assert_eq!(load(r#"{"CharmSwing": " still "}"#).charm_swing(), CharmSwing::Still);
+
+        let mut cfg = AppConfig::default();
+        cfg.set_charm(ClusterTheme::AmgMbuxClassic, true);
+        cfg.set_charm_style(ClusterTheme::AmgMbuxClassic, CharmId::BrandFob);
+        cfg.charm_swing = CharmSwing::Full;
+        let back = load(&serde_json::to_string(&cfg).expect("serializes"));
+        assert!(back.charm(ClusterTheme::AmgMbuxClassic));
+        assert_eq!(back.charm_style(ClusterTheme::AmgMbuxClassic), Some(CharmId::BrandFob));
+        assert_eq!(back.charm_swing(), CharmSwing::Full);
+    }
+
+    #[test]
+    fn charm_names_and_steps_are_one_table() {
+        for c in CharmId::ALL {
+            assert_eq!(c.name().parse::<CharmId>(), Ok(c));
+            assert_eq!(c.code().parse::<CharmId>(), Ok(c));
+            assert!(!c.label().is_empty());
+        }
+        assert_eq!(CharmSwing::Calm.step(1), CharmSwing::Still);
+        assert_eq!(CharmSwing::Full.step(-1), CharmSwing::Still);
+        assert_eq!(CharmSwing::Still.step(1), CharmSwing::Full);
+        for s in CharmSwing::ALL {
+            assert_eq!(s.name().parse::<CharmSwing>(), Ok(s));
+        }
     }
 
     #[test]

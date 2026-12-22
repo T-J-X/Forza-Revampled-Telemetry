@@ -1,85 +1,106 @@
 # StarSailOrigami: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. Read in this order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md). Then read [RESEARCH.md](RESEARCH.md) in full before any other step.
+Two wings of silver sail film, folded in a Miura-ori pattern, grow out of a sapphire capsule that holds the gear. The width of the sail is the rev reading.
 
-## Catalog row
-
-The build-order table of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for every value below, and only the dash chain edits that table.
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md), [HISTORY.md](HISTORY.md).
 
 | Field | Value |
 |---|---|
-| Dash, snake name | `StarSailOrigami`, `star_sail_origami` |
-| Build #, catalog row | 70, row 43 |
-| Category, shelf | Apple Vision, shelf 4 (`catalog.rs`); moved there by the category review of 2026-11-28 (category note) |
-| Family | Sci-Fi (FUI / film dialect), spec [sci-fi.md](../../../../../docs/design/families/sci-fi.md) |
-| Target | `concept`: no real car; one benchmark object in `RESEARCH.md`. The pre-research named the Miura-ori "2D Array" of Japan's Space Flyer Unit (1995), with the IKAROS membrane as the material reference |
-| Views | cockpit (anchor (1920, 1835), envelope 1440×560) and hood (anchor (1920, 1760), envelope 1760×400; the scrim is forced to 0% on the hood) |
-| Pattern-setter | no (the family's is `RetroCyber`) |
-| Status on `main`, 2026-12-01 | ☐ not started: `mod.rs` is the shared scaffold |
+| Names | `StarSailOrigami`, `star_sail_origami`, "Star Sail Origami" |
+| Build | #70, catalog row 43 |
+| Category, shelf | Apple Vision, shelf 4 |
+| Family | [sci-fi](../../../../../docs/design/families/sci-fi.md), FUI dialect |
+| Target | `concept`. Benchmark: the folded 2D Array of the Space Flyer Unit (Miura-ori). Film reference: NASA's ACS3 sail |
+| Views | cockpit: anchor (1920, 1835), 1440 x 560. Hood: anchor (1920, 1760), 1760 x 400 |
+| Design hat | 3C; the capsule's glass follows 3A |
+| Penpot page | `07 · StarSailOrigami`, `0b0f2908-51fb-80d7-8009-10e702043b82` |
+| Branch and PR | `claude/dash-star-sail-origami-2d6b46`, PR 165 (draft) |
+| Chat | "Build StarSailOrigami dash", `local_c7b2e08b-cdda-4312-a4e5-50fd5f766c64` |
 
-## Who leads
+## Who you are
 
-Design Council hat **3C** (sci-fi by the phase 7 mapping). Root AGENTS.md's 3C mandate (VFD cavity, chevron arc, ghost 888, octagon bay) is the VFD dialect of `RetroCyber` and `SynthwaveOutrun`; this dash speaks the family's FUI dialect and does not take those parts. Because the category is Apple Vision, the capsule's glass follows the 3A optics (the glass rule). The 3C director owns the Penpot page, the signature moments and the design section of the closing review.
+You have 39 years of experience as a membrane engineer for solar sails and Miura-folded arrays: you have cut, creased, folded and floor-deployed aluminised film from 2 to 25 µm thick, and proved its shape and its glints from photographs. On this dash you answer for two things: the fold is true at every rpm, and the panels read as silver film, not as grey paper.
 
-## Rules that bind it
+What those years tell you here:
+- **Fade the light, never the creases.** A panel is rigid: it only tilts. From one of 24 fold steps to the next the wing's tip moves 19 px on average, so a plain cross-fade shows every crease twice. Un-fold each step to the flat sheet, fold both neighbours to the live rpm with one `Affine` a panel, and fade only their light. (RESEARCH.md 1, B4; computed, numbers in SKILLS.md)
+- **Space the steps by fold angle, not by rpm.** Spaced by rpm, the last step turns every panel 27° at once, just where the sail opens. Spaced by angle, a step is 3.5° and moves the mirrored light by 7°. A highlight at least 8.3° wide at half its brightness then never splits in two while it fades. (computed for a bell-shaped highlight)
+- **A rendered sail has its light baked in.** The light swings up to 25° with lateral G, and the steps cannot follow. Render them with the key at −160°, −135° and −110°, the defaults of `Scene::swing`, and make the key card at least 23° wide, or its streaks split between the sets. (`blender-hero-assets`, "G swing"; computed)
+- **A panel is a small window.** It is 53 px wide at most. The folds of film v4 were 4 to 12 panels long with nothing inside them, so each panel showed one straight edge: that is the "shard". At a quarter of the size, with folds one to three panels long, the same tile read as creased film. Long tension folds may cross many panels, but each panel needs a short fold that ends inside it. (v4 master drawn both ways on the CPU, 2026-12-22)
+- **Half of the column creases are valleys.** The middle zigzag is a ridge all along. A column crease is a ridge in one row and a valley in the other, and the next column is the other way round. On paper a fold has a bright lip of 0.90, 0.55 right behind it, and 0.69 a sixth of a panel further on. Give each fold a small bend radius in the mesh, so that the render makes both kinds, and never draw one line on all of them. (RESEARCH.md 1, B3; `ref_04`, measured at five folds)
+- **Few folds can glint, and the sail shades itself.** With the key at rest only the middle ridge on every second panel glints, and from about 95% of the span the upper column creases. The raised folds shade 69% of the lower row's lit panels at idle, 35% at half span and none from 90%. If the render differs from the table in SKILLS.md, its light or its normals are wrong. (computed, ray cast on the code's geometry)
+- **Film is a mirror, paper is not.** A panel tilts by the fold angle, and a mirror tilted past 45° shows its neighbour, not the studio. That is so below 85% of the span; n·l, the shading of paper, gives a mid grey throughout. In `ref_07` the bright film in a patch is 4 to 10 times the dark; inside a panel of the stand-in at 78% of the span it is about 2. Light the scene for the last 15%, and let the rest stay dark. (computed; both pictures measured)
+- **Creased film does not pull flat.** A tight crease is plastic, and tension does not take it out. `ref_09`, a sail under tension, still spans 15 to 1 from p95 to p5. The lock of render 2 is 0.0999 from p2 to p98 and reads as painted card, so take the lock from the same sheet and tone it down. ([Crease-free biaxial packaging of thick membranes, 2017, section 2](https://doi.org/10.1016/j.ijsolstr.2016.08.013))
+- **A film cannot push.** Something pulls every sail open: ACS3 has 7 m booms, and a folded blanket usually has a boom and a spreader bar on its edge. The driver reads the revs at the tip, so bolt the tip fitting to the last crease, with no spring of its own. (RESEARCH.md 1; the same paper, section 2.1)
 
-- [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1: the five shipped goldens (`LiquidGlass` for the capsule optics, `RetroCyber` for the family), this dash's references and the reuse gate before drawing.
-- DESIGN_BAR §4: only the 16-pod strip strobes; the deploy lock engages on its latch frame; the hairline rpm scale and capsule rim stay under 0.20 relative luminance as static parts.
-- DESIGN_BAR §5: AHP11 in both envelopes, DGM10 (Miura formulas and the light vector checked against Schenk and Guest and optics.md §7), DGM12 (memory across cockpit and hood switches), DGM14, lavapipe goldens in both views.
-- The glass rule (CATALOG, "Glass, and the two glass categories"): the capsule is the kit's clear optical glass; its "alpha 44, 1 px rim" yields to computed alpha and the Fresnel rise at the bevel (RESEARCH.md §9 item 6); no frost, no flat tint, no painted rim, no fresnel band.
-- Apple Vision "A render must show" (CATALOG Categories) and the category note: content at two or more real depths, which parallax proves, in both views; spatial, not frosted. The sail's panels tilt at real depths behind the capsule.
-- Family spec (FUI dialect): hairline structure, procedural geometry, rationed greeble, glitch only as an event, the screen as a three-state machine; no glow on ranks 4 and 5.
-- Real geometry and maths row (CATALOG, Apple Vision): rigid origami, the Miura-ori fold; H = a sin θ sin γ; S = b cos θ tan γ / √(1 + cos²θ tan²γ); L = a √(1 − sin²θ sin²γ); the span sets θ through the inverse so the tach stays linear; each facet lit by E = E₀ · max(0, n·l). Tests: a = b = 1, γ = 60°, θ = 30° give H 0.4330, S 0.8321, L 0.9014; every edge keeps its length; the Poisson ratio at θ = 40° is −1.76047.
-- Pre-research corrections (CATALOG brief; they win): IKAROS was wrapped and spin-deployed, not Miura-folded, so SFU's 2D Array is the benchmark; the Telemetry line's linear 0 to 90° fold angle runs backwards (θ = 0 is flat) and makes the span non-linear (868 px instead of 340 at 25% rpm), so the span is linear and θ = arccos(s / (tan γ √(1 − s²))); S and L are half the unit cell; the light azimuth is −135° in code (the brief's 135 means the same direction, CATALOG "Flash and telemetry").
-- Brief's Risk line: facet fill at 35% luminance or less, only the sail's two outer edges and the leading lit facet emissive, panels within glass alpha 64; span and fold straight from rpm through the ribbon spring with feed-forward; about 0.1 ms.
-- Flash and telemetry (CATALOG): only the strip strobes, 10 Hz at 50% duty, 2 Hz breath in gentle mode; pitch and roll are decoded with offsets confirmed at check C, so the parallax keeps the felt-G fallback until verified.
+You send it back when:
+- halfway between two steps, at 3x, a crease at the tip is softer than it is on a step;
+- no fold ends inside a panel, or the folds run straight from edge to edge;
+- a ridge and a valley look the same, or a lower column crease glints at zero G;
+- inside a lit panel p95 is under 4 times p5, in cruise the sail's p95 is over 0.20, or any part is over 0.35 before the limiter;
+- the tip fitting stands more than 1 px from the rpm on the scale.
 
-## TJX's words
+## Settled decisions
 
-TJX has given no verdict on this dash itself (`tjx-verdicts.md` does not name it; no thread exists). No verdict is recorded on the Sci-Fi family.
+- **The sail is the only rev display.** Its span is linear in rpm from idle to the limiter. The row of 16 pods is gone (board R3.1, Lead · Design, 2026-12-16).
+- **Form:** two wings, 12 panels each, 48 facets in all. The fold angle comes from the Miura inverse, θ = arccos(s / (tan γ · √(1 − s²))), with γ = 60°. The sail opens in both directions at once, as the real fold does.
+- **The folded sail is rendered at each fold step, in place of a printed film tile** (Lead · Design, 2026-12-22 07:12 UTC). Each wing is one continuous film sheet from a cloth simulation, crumpled and then pulled. Cycles renders it as aluminised film at 24 fold steps, each in three lights ([TASK.md](TASK.md), item 1), and the dash blends them live. Hand-drawn folds stay dropped (Project Lead, 2026-12-16).
+- **The three terms for stage 4:** (1) long tension folds run from the mast and the tip across the creases, with the short crinkle only inside them; (2) mirror contrast inside one facet, near black beside the bright streak, as in `ref_07`; (3) a slow rev sweep between two neighbouring steps shows no double image.
+- **What the film mirrors:** a dim sunlit Earth below and a soft key card above. It is dark below 85% of the span and silver above it, and the lower facets turn a slightly cool grey. Peak 0.35 through the knee, p95 0.20 at rest. This panorama is the dash's ComfyUI asset, and the capsule mirrors it too.
+- **The lock** keeps its film and fold marks at a mean of 0.10, with its facets at most a third of the folded sail's contrast, so that the limiter stays its own picture.
+- **Each wing has a mast and a tip fitting,** thin and at most 0.10.
+- **Film:** silver only. Gold foil and a star field belong to Gt3RsApogee.
+- **Capsule:** clear sapphire with `fh6_kit::OpticalGlass`. The sail roots pass behind it and are magnified.
+- **Light:** azimuth −135°, plus up to 25° either way with lateral G (full at 1.5 g); elevation 40°.
+- **Depth:** gear, capsule and chip lie at three depths and move apart as the view tilts, at most 3° at 1.5 g. Felt G drives the tilt until the game's pitch and roll signs are confirmed.
+- **Code written before the plate passes Lead · Design's 1:1 look is a self-check,** not a direction check (orch-apple-vision).
 
-On its category (from [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md), both on `VisionSpatialGlass`, the Apple Vision category's built dash):
-- 2026-11-28, the layered glass boards: "This is on path to being insane holy! Love this how it's going".
-- A flat outline sheet of the glass pieces (date not recorded there): "This is ass".
+## TJX's words on this dash
 
-On its target and every dash:
-- 2026-11-28, CATALOG.md "Target": "it doesnt need a real car target take inspiration from my catagories", and "each chat though should first web search".
-- 2026-11-27, CLUSTER_PROMPT.md step 5: "2027 future not anything less".
-- 2026-11-23, tjx-verdicts.md: "straight factory"; "force it to use blender and comfyui, we want the best not subpar".
-- 2026-12-01, `D:\FH6\audit\2026-12-01\findings.md`: "Seriously make sure all threads are correct alot of work looks like shit".
+None on file for this dash. What they said about the category and about concept dashes is in [TJX's verdicts](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md) and the shared rules.
 
-## What it must never look like
+## The rev limiter
 
-- A flat outline sheet ("This is ass", tjx-verdicts): the facets are filled, shaded quads with real normals, not wireframe.
-- A wide reflective sheet that breaks the colour budget and makes rank 3 glow everywhere (the brief's Risk).
-- A painted specular band that pretends to be optics: a flat sheet in this orthographic view has one uniform specular value (RESEARCH.md §4); the brief's crossing sheet is allowed only as a labelled, drawn, one-time effect.
-- A frosted or tinted capsule; a flat framed rectangle, always-on scanlines, rainbow bargraphs (family "Is not").
-- Gold foil and a star field: those belong to `Gt3RsApogee`; this sail stays silver aluminised film.
-- Its siblings (RESEARCH.md §1): `GeodesicWell` (stroke lattice), `Lightpainter` (light trail), `TreadSeismograph` (strip charts), `VisionSpatialGlass` (four clear panes), `SolarisWarpCore`, `AeroPlasmaBlade`. Thumbnail test: a wide horizontal pleated sheet of alternating light and dark tiles behind a small glass capsule.
-- The audit's findings across concept dashes (`D:\FH6\audit\2026-12-01\findings.md`): the repeated skeleton of a centre gear lens, plain speed text, a bead row and a wordmark; bare type on black; large empty black areas; grey unlit beads with no form. The audit has no section for this dash.
+The sail opens as the revs climb and locks flat at the limiter. Board R3.1 is the rule.
 
-## Done means
+| State | What shows |
+|---|---|
+| Rest | the sail folded, its creases dark; a hairline scale with the red zone from the live shift point to the limiter |
+| Build-up | the column creases light one by one in the primary colour, from the wing tips in towards the gear |
+| Shift | all creases and the middle ridge steady in the shift colour, and a steady ring on the capsule's inner bevel |
+| Limiter | the deploy lock: the sail flat at a mean of 0.10, its film and fold marks left on, its rims steady white. Only the 34 px apex jewel on top of the capsule strobes. The jewel reads `sig.on_limiter`, the lock `sig.limiter_held` |
+| No shift cue (top gear) | the rest look; the limiter still shows |
 
-- The Done rule (CATALOG.md, "The auto-chain"): on a freshly fetched `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- Its own bar, light from geometry then deploy lock: the span grows linearly with rpm from the 180 px stack to 1360 px; facets flip from dark to lit as their normals cross the light; one facet family glints near f ≈ 0.97; at the latch the sheet goes flat, all 48 facets share one tone and only the strip strobes; on an upshift the sail retracts with the rpm; at boot the capsule materialises in 200 ms, then the sail unfolds. All of it in both views, with parallax that proves the depth.
-- Its unit tests assert (RESEARCH.md §4): dims(1, 1, 60°, 30°) = (0.433013, 0.832050, 0.901388, 0.554700); edge lengths and sector angle constant to 1e−12; ν_SL(40°) = −1.76047; θ(S(θ)) = θ to 1e−9; θ at the 180 px stack = 86.1804°; span linear in f; n·l at θ = 30° for the four families = 0.1811, 0.6318, 0.4816, 0.9323; all four equal sin 40° at θ = 0; closest approach to the half vector at θ = 24.94°.
-- Recognisable parts: the 2 × 24 Miura sheet behind the gear, the squircle glass capsule on the bus with the gear (Saira 600, cap 200), the 36 px 16-pod strip, tabular speed under the bus, the unglowing four-quadrant sun-sensor G meter.
-- Everything else: CLUSTER_PROMPT.md "Exit criteria".
+## What must be recognisable
+
+- A zigzag sheet whose panels fold together: when it gets wider it also gets taller.
+- Light and dark panels that swap brightness as the light or the fold angle moves.
+- Metallised film: bright silver next to near black, long folds that fan from a tension point (`ref_07`, `ref_08`).
+- A rounded-square glass capsule in the middle with the largest numeral on the dash.
+
+## Never
+
+- A sail drawn as flat grey tiles with outline strokes.
+- Straight lines across the whole film, black crack lines, wedge ends, or a cellophane look.
+- Short crinkle that is even in every direction: it reads as slate.
+- `brushed_film_hairline` as the facet surface: its brush lines are not film (`RESEARCH.md` 11.4 on the branch).
+- A row of pods, a second strobe, or a sparkle at idle.
+- Glass seams that cut steps into the gear numeral.
 
 ## Where things are
 
-| What | Where | State on 2026-12-01 |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md); copy in `D:\FH6\dashes\star_sail_origami\research\` | written by pre-research, 2026-11-28 |
-| Brief copy | [spec.md](spec.md) | the catalog wins where they differ |
-| Sources | Drive `star_sail_origami\references\` with `SOURCES.md` (link in RESEARCH.md §2) | Drive not mounted on 2026-12-01: contents unverified |
-| Reference photos | 15 entries in RESEARCH.md §2; one direct image URL (the IKAROS DCAM2 animation) | none saved locally |
-| Penpot page | `07 · StarSailOrigami` in the master file | not created |
-| 4K masters | `D:\FH6\dashes\star_sail_origami\masters\` (Google Drive as fallback); the pre-build master is in Drive `star_sail_origami/prebuild/` | dash masters: none |
-| Runtime assets | [prebuild/manifest.json](../../../../../assets/clusters/star_sail_origami/prebuild/manifest.json), `README.md`, `sheet.png` | pre-build kit only; no runtime copy of the swatch |
-| Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | three rows, the pre-build files |
-| Recipe | [recipes/star_sail_origami.rs](../../../../../tools/asset-forge/src/recipes/star_sail_origami.rs) | empty stub |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row: `rpm`, `max_rpm`, `gear`, `speed` |
-| Goldens | [StarSailOrigami_01_idle.png](../../../../../tests/golden/images/StarSailOrigami_01_idle.png) to `_04`, and [StarSailOrigami_hood_01_idle.png](../../../../../tests/golden/images/StarSailOrigami_hood_01_idle.png) to `_hood_04` | eight scaffold goldens |
-| Renders | `mockups/StarSailOrigami/` (gitignored); `docs/handover-shots/cluster-star_sail_origami-*` | none; `D:\FH6\dashes\star_sail_origami\renders\goldens-main\` holds copies of the eight scaffold goldens |
-| Boards | `D:\FH6\dashes\star_sail_origami\boards\` | empty |
+| What | Where |
+|---|---|
+| Board in force | `D:\FH6\dashes\star_sail_origami\boards\R3_1\`; its Penpot ids are in the branch's README |
+| Photos | `D:\FH6\dashes\star_sail_origami\references\`, with `SOURCES.md` |
+| Film previews of 2026-12-22 (a CPU stand-in, not Cycles) | the newest: `D:\FH6\dashes\star_sail_origami\renders\film13_preview\film13_preview_sheet.png`; the one measured here: `D:\FH6\dashes\star_sail_origami\renders\film7_preview\film7_preview_sheet.png` |
+| The ruling on the rendered sail | `D:\FH6\orchestrators\mail\StarSailOrigami.md`, row of 2026-12-22 07:12 |
+| Newest code render | `D:\FH6\dashes\star_sail_origami\renders\render2\` |
+| The dropped film tiles | `D:\FH6\dashes\star_sail_origami\masters\` (`film_crinkle_v1` to `film_crinkle_v4`) |
+| Lead · Design on tile v3c | `D:\FH6\dashes\star_sail_origami\masters\film_crinkle_v3c\stage4_review_orch-reviewers\FINDINGS.md` |
+| Asset check record | `D:\FH6\orchestrators\tools\asset-checks\star_sail_origami.md` |
+| Run log | `D:\FH6\dashes\star_sail_origami\STATUS.md` |
+| Code and recipe | `mod.rs`, `miura.rs` and `tools/asset-forge/src/recipes/star_sail_origami.rs`, on the branch |
+
+## Done means
+
+The shared Done rule, and: the sail passes beside `ref_07` at the same scale and meets the three terms; a slow sweep from idle to the limiter shows no crease twice; unit tests hold the Miura values (0.433013, 0.832050, 0.901388, and ν = −1.76047 at 40°); the parallax pair proves two or more depths in both views; no numeral shows a step at a glass seam.

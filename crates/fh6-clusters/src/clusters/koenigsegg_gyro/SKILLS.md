@@ -1,59 +1,88 @@
-# KoenigseggGyro: skills, tools and reuse
+# KoenigseggGyro: skills, Blender plan and motion plan
 
-The root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU lock and build lock rules (section 5); the phase list is in [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step of CLUSTER_PROMPT.md | Load | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) | Freeze expectations: the Jesko SmartCluster, a turning polished frame round a level zone, Koenigsegg's analogue instruments as the family bridge. |
-| 1. R&D | web search, built-in browser | Start from [RESEARCH.md](RESEARCH.md). Watch the Motor1 France video from 5 min 36 s for the counter-rotation timing and settle R13 (do the corners turn?). Count the segment ring on a sharper frame (R6). Capture photos 5 to 8. Fetch all photos to `D:\FH6\dashes\koenigsegg_gyro\research\`. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (`KPR1`–`KPR5`) | Inventory the kit (`carbon_twill_12`, `brushed_titanium`, `instrument_ring_540`) and the shared parts below; the ring sprite survives only if the board keeps a round frame. |
-| 2. Penpot | Penpot copy from `gpu-lock take --lane penpot`, `driver-glance-and-motion-audit` | Page `07 · KoenigseggGyro`. Decide RESEARCH.md §9 items 1 (frame shape), 2 (rotation range), 3 (pendulum instead of horizon), 6 (corner rotation), 7 (square digit face) and 8 (colour) on the board; check the 480 × 288 fit. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (`KPR8`, `KPR9`), `comfyui-hero-textures` | One bespoke surface the hardware wears, for example the black Alcantara of the rim band if the board draws it (RESEARCH.md §8 names `alcantara_black` from another kit as a reuse; a bespoke asset is still required). Raw material only in the prompt. |
-| 4. Blender | `blender-hero-assets` | The polished 5:3 bezel, the lacquered G-meter face (orange and lime), the glossy cover-glass reflection map and the engraved-line strip (RESEARCH.md §8 LIBRARY GAP lines). |
-| 5. First build and direction check | `fh6-visual-review` (DC lines), `cold-reviewer` agent, `automotive-hardware-parity` (`AHP1`–`AHP7`, `AHP11`), `optical-oled-physics-audit` (`OOP1`–`OOP4`, `OOP11`), `driver-glance-and-motion-audit` (`DGM1`, `DGM2`, `DGM8`, `DGM10`, `DGM15`), `design:design-critique` | Real-vs-render sheets against photos 1 to 3, in both orders. |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | Frame and counter-rotation from one spring state so the level zone never lags. |
-| 7. Verify | `rust-testing`, `gpu-lock` | Goldens on lavapipe in WSL ([docs/goldens.md](../../../../../docs/goldens.md)); a steering sweep to check the level zone holds. |
-| 8. Product page | `preview-export` | `mockups/KoenigseggGyro/index.html`. |
-| 9. Handover | [HANDOVER_TEMPLATE](../../../../../program/HANDOVER_TEMPLATE.md) | Departures from RESEARCH.md §1.3 and §5 "What the game cannot send", each with its replacement. |
-| 10. Closing review and panel | all of the above plus `design:accessibility-review`, `rust-review`, `requesting-code-review`, the six panel agents and `review-panel-checker` | Panel hat for the design director: 3B. |
+| Twill | `comfyui-hero-textures`, `film-grade-hardware` | No new SDXL run: the master of seed 52011, its levels stretched, laid with 8 px tows |
+| Recess, frame, lip, ring, glass, G-meter | `film-grade-hardware` (FG1 to FG12), `blender-hero-assets` | The table below; the bar is `03-black-titanium-G04621.png` beside photos 02 and 03 |
+| Compact layout | `automotive-hardware-parity`, `fh6-hmi-design-rules` | Board v5c has R0. Code from `geom_compact.json` in `D:\FH6\dashes\koenigsegg_gyro\boards\v5_final\compact\`: the display at 1.37 times without its frame, the chevrons beside the gear |
+| Movers and their tests | `instrument-motion` (IM1 and up), `rust-testing` | One file with no `Painter`, tested at 60, 120 and 144 Hz |
+| Direction check | `fh6-visual-review`, the cold reviewer, `design:design-critique` | Against the freeze list for v5b, in both orders |
+| Verify | `instrument-motion`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | A steering sweep from lock to lock, a held limiter, the live bench |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3B) | Run by orch-hypercar |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- Pre-build kit: `carbon_twill_12` (gloss carbon of the hub post and lower rim), `brushed_titanium` (the G-meter case side), `instrument_ring_540` (only for a round frame).
-- Shared kits: `chrome_matcap` and `chrome_fresnel` (KineticLiquidMetal) for the polished bezel and hub ring; `alcantara_black` (McLarenSlimDisplay) for a rim band; the Koenigsegg dial logo; Michroma MSDF (`assets/fonts/michroma`) for square digits. `antiglare_matte_grain` is not wanted: the real cover glass is glossy.
-- `common::needle_dial` for the pendulum G-meter and any Chronocluster satellite; `common::bezel` (`bezel::over_clear` / `bezel::level_alpha`, never `bezel::on_screen`) and `housing::shown`.
-- `common::shift` (`ShiftLights`) for the strip; `common::hero_gear`, `common::speed`, `common::label` (`LogoZone` for the car's logo or the custom name).
-- `fh6_kit::anim` springs (the critically damped frame spring; `ribbon` for the segment ring) and `fh6_kit::Hysteresis` (60 rpm on the last digit and the segment edge).
-- `review.rs`; the hero library's polished-metal, carbon and lacquer materials.
-- Library gaps named in RESEARCH.md §8: a lacquered G-meter face swatch (orange and lime, 4096² disc); a glossy cover-glass reflection map (4096²); an engraved-line normal strip (2048 × 64). All Blender.
+Recipe `tools/asset-forge/src/recipes/koenigsegg_gyro.rs`. On the branch since `a5e34522` (2026-12-22 08:44 UTC) in its version for v5b: four sprites (frame, ring, meter, pendulum), each cropped to its part and rendered at twice its size; one studio for all, its lights falling off toward their edges; exposure -3 stops, light rolled off from 0.28 to 0.72; `--only look` renders each sprite once in the rest light. Keep all of that. The first look test (08:03 UTC) had the right shapes and too little light. In the second (09:17 UTC) the G-meter reads as an instrument, but the crown is too grey, the carbon reads as sticks and the side reflections are too narrow.
 
-## Assets
+Deepest part first. "Recipe" means: in that new version, no full plate of it rendered or checked yet. "To do" means: not in it.
 
-- Pre-build kit: sprites on `main`, swatches as masters; rebuild with `cargo run --release -p asset-forge -- --lane cloud prebuild koenigsegg_gyro`.
-- Recipe: [koenigsegg_gyro.rs](../../../../../tools/asset-forge/src/recipes/koenigsegg_gyro.rs), empty body today.
-- Build: `cargo run --release -p asset-forge -- --lane cloud --masters koenigsegg_gyro build --set koenigsegg_gyro`, queued with `gpu-lock run --lane cloud`.
-- Masters go to `D:\FH6\dashes\koenigsegg_gyro\masters\` (Google Drive `FH6 WheelDash v2 - 4K Masters\koenigsegg_gyro\` is the fallback). Runtime files go to `assets/clusters/koenigsegg_gyro/` with an `ASSETS.md` row each.
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Recess floor | gloss carbon: `mat::forged` with its `direction` map under a clear `coat` | the diagonals swap light and dark as the light swings; one sharp glint in the coat; dark under the ledge | ComfyUI twill, seed 52011, 8 px tows (`TOW_PX`) | recipe; the version of 2026-12-16 on the hub read as matt grey planks | each visible tow is 16 x 8 px and each row starts one tow further on; a chequerboard is a plain weave |
+| Case, legs and flanks | the recipe's black chrome, or real chrome, `mat::polished(metal::CHROME)`, both at roughness about 0.10: asked of Lead · Design; flanks 48 px wide | a long reflection down each flank, left and right different; no closed foot, no post | none | recipe, in `black_chrome()`; look 3 should show both | flank and ring read as one metal in one light, as on photo 03 |
+| Crown | the same metal, bowed at radius 1800 px, 61 px high in the middle and 28 at the corners | one bright strip that crosses the face and ends on it | none | recipe | you can name the light in the metal; on 2026-12-16 it was one flat grey |
+| Lip | the same metal, 11 px, four sloped sides that meet in a mitre | four tones; a bright spark at each mitre; the strip light of the glass goes on in it, bent | none | recipe; in its light simulation all four sides look the same | the four sides can be told apart |
+| Step to the glass | matt black, 1.6 px | none: it is the line that sets the glass below the lip | none | recipe | unbroken all round |
+| Lit screen | `mat::emissive` shapes for band, tiles and cells, in the scene only; the live screen covers them | tints lip and ring violet where its light falls | none | to do | violet in the polished bands, none on the crown |
+| Cover glass | a `mat::piano_black()` plane rendered alone, added over the screen with `BlendMode::Add` | one broad strip, corner to corner, as on photo 02 | none | to do | off the gear, speed and rpm digits; the glance numbers do not drop |
+| Hub ring | the same chrome, `Part::lathe`: bead, step, broad band, lip, then the airbag's leather; each band its own roughness | bands of light that break along the curve; its contact shadow in its own alpha, because the frame moves under it | none | recipe | the nearest part; no step or bead along the curve |
+| G-meter arm and case | dark, deep, seen to the right and below; it stands still behind the frame | an edge light only | none | recipe | beside photo 02 |
+| G-meter ring | polished and smooth, two halves that meet in a dark step at 3 and at 9 o'clock; the lower half deeper, a ridge at 6 | a wide bright band above, a dark well inside | none | recipe, as one turned ring: the halves are to do | beside photo 02 at 5x |
+| G-meter face | satin lime, dished | a soft sheen | none | recipe | a green dial, p95 at most 0.20 on all three keys |
+| Bar, needle and cap | a polished bar across the whole face, 0.13 of its diameter wide; a black hair line at right angles, its small heads at 0.65 to 0.88 of the radius | upper half bright, lower half dark; five renders with the room turned back (`TURNS`), so the light stays put | none | recipe; its heads stand at 0.79 to 0.99: to do | the highlight stays on the light's side when the bar hangs at 45 degrees |
 
-## Penpot
+**Not in Blender: the name in the crown.** It is the driver's own, so the kit writes it, inside the frame's rotation: cap 20 px at y -228, dark letters with a thin bright edge on the side away from the light. Baked letters would show one name to everybody.
 
-- Page `07 · KoenigseggGyro` in the master file (see [PENPOT.md](../../../../../docs/design/PENPOT.md)); page and board IDs: not recorded (no board yet).
-- Export every board to `D:\FH6\dashes\koenigsegg_gyro\boards\`.
+## Motion plan
 
-## Review commands
+"Built" and "to do" describe the build of board v4. Since `17022a6a` (2026-12-22) the branch also has `motion.rs` with these movers and their tests; it does not hold the light on the frame.
 
-| Command | Lane |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster KoenigseggGyro` | local `gpu.lock` via `gpu-lock run` |
-| `cargo test -p fh6-clusters koenigsegg_gyro` (goldens on lavapipe in WSL) | build lane; lavapipe per `docs/goldens.md` |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane, no GPU |
-| `VR="cargo run --release -p visual-review --"`; `$VR glance mockups/KoenigseggGyro/<state>_cockpit.png --anchor cockpit --zone gear:... --zone speed:...` | none (CPU) |
-| `$VR sheet mockups/references/KoenigseggGyro/<photo> mockups/KoenigseggGyro/02_mid_cruise.png@cockpit --labels "real|render"` | none |
-| `$VR unwrap` on the segment ring; `$VR annotate --protractor` on the frame angle | none |
-| `$VR tiles mockups/KoenigseggGyro/02_mid_cruise.png --anchor cockpit --region <bezel> --zoom 3` (3× macro, `AHP12`) | none |
-| `$VR static`, `$VR flash --frames 30-41`, `$VR motion`, `$VR cvd` | none |
-| `$VR sheet` of the `02_mid_cruise` render beside every finished Hypercar dash (sibling check) | none |
-| Live bench: `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster KoenigseggGyro --stats --bench-seconds 60 --bench-out mockups/KoenigseggGyro/live_bench.md` with `mock-udp` | local card, tell TJX first |
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Frame, pointers, corner gauges | steering | x 0.1, 4 degrees at most; critically damped at 12 rad/s (`FRAME_SPRING`, from the brief) | `Painter::rotate_about` the screen's centre | built for v4; no review state steers |
+| Round zone, hub ring | nothing | no spring and no correction: they are never inside the frame's rotation | kit; the ring is a sprite over the frame | zone built, ring to do |
+| Light on the frame | lateral G, less the tilt | the windows turn 3 degrees (`SLIDE`) for 25 of light: blend at `0.12 x light angle - tilt`, held at 3 degrees; a test at -4 and +4 settles the sign | the three renders, added by weight | to do: it gets the plate's weights |
+| Light on ring, G-meter and glass | lateral G, smoothed | `VirtualLight`, token `light`, up to 25 degrees | the same, by the plain angle | built for the plate |
+| Bar, needle and their shadow | lateral G | minus atan of the G, 70 degrees at most; period 0.5 s, damping 0.6, so one overshoot of 9.5% (`PENDULUM_SPRING`). Both are our own values: no source on the car | five renders, faded between neighbours as in `porsche_analog/hardware.rs`, a kit shadow under them; the sign from `common::charm::ACCEL_X_CABIN_SIGN` | built as a line |
+| Rev, throttle and brake cells | the raw value | no spring: light has no mass. The leading cell fills in part, so a bounce of 50 rpm moves its edge 1.4 px and nothing blinks. On the limiter the ring's lit cells drop to 0.50, by `limiter_held` | kit | the drop is built; to do: whole cells today |
+| Rpm digits | rpm | held within 60 rpm (`RPM_HOLD`) and on the limiter | text | built |
+| Arrows | rpm against `shift_rpm`, then `on_limiter` | fill from 0.92 of the shift point; then the heads only, 10 Hz, lit first, a fifth of the light in the dark half | kit | the dark half is built; to do: today the whole arrow strobes, not its head alone |
+| Chevrons | the shift cue | lit on the exact frame, gone in a 25 ms decay (token `shiftLights`); never in top gear | kit | to do |
+| Noses' rim | `limiter_held` | steady at 0.6 of the lime; no breath since Lead · Design's answer of 2026-12-22 08:26 UTC | kit | built; check its level on the first render |
+| Speed | speed | hysteresis 0.6 | text | built |
+| Gear | gear | `HeroGear`: whole on its first frame, token `fast` | text | built |
+| POWER and BOOST | power, boost | `Smoothed` 0.10 s, seven cells a side against the car's own peak; the peak starts again when `car_ordinal` changes | kit | eased (`Gauge` in `motion.rs`); check that a strong car's peak does not stay for the next car |
 
-View: cockpit only.
+## Reuse
+
+- `common::{HeroGear, VirtualLight}` and `common::label::{logo_zone, LogoVariant}`, in use. A wordmark's zone is at most 220 x 44 px there; the board draws 224.
+- `porsche_analog/hardware.rs` for the fade between renders of a turning part; `valkyrie_lmp1/mod.rs` for `POWER_TAU` and the reset on a new car.
+- `D:\FH6\dashes\koenigsegg_gyro\masters\comfyui\hero_koenigsegg_gyro_hub_twill_seam_00001_.png` is the twill master: stretch its levels before you make a new one.
+- `img::cap_highlights` came with the branch (`tools/asset-forge/src/img.rs`); it is not on `main`.
+- **The fade at the floor** is level also when the frame leans, so it cannot be baked into the frame's sprite: at 4 degrees it would sit 26 px off at the flanks. Set the upright `Painter::clip` before the rotation. No blend mode of the kit fades to clear, so draw the last 27 px above y 285 in strips of 3 px, each with less opacity.
+- **GPU.** Build 1 used 0.473 of the 0.5 ms, with 1.67 million px of sprites for each light and without ring, recess and glass. The four new sprites have 0.59 million. Measure again before you add the glass.
+
+## Commands
+
+Run each through its lane (shared rules). `camera_sync` steers from lock to lock at 0.64 Hz with 2.5 g; `bmw_m4_cs` gives 3 degrees of tilt.
+
+```
+cargo test -p fh6-clusters koenigsegg_gyro
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters koenigsegg_gyro build --set koenigsegg_gyro
+cargo run --release -p preview-export -- --cluster KoenigseggGyro --out D:\FH6\dashes\koenigsegg_gyro\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\KoenigseggGyro\sequence --frames 30-41
+cargo run -p mock-udp -- --scenario camera_sync --port 8000 --duration 30
+```
+
+## Gaps
+
+- The review states never steer (`crates/fh6-clusters/src/review.rs`): ask the coordinator for one that does. Until then the tilt shows only live, with `mock-udp` and `tools/stand-in-game`.
+- **Face light** (Real, Dim, Dark), a term of the R0, is not on `main` yet. It is written on `claude/face-light`, with its helper in `common/face_light.rs` ([TASK.md](TASK.md), item 1).
+- KIT GAP: `Painter::clip` cuts only upright rectangles, so nothing can be clipped inside the turned frame. End the lime arcs at x -176.6 and 176.6 with strips of the ground colour.
+- LIBRARY GAP: `Part::extrude` has one bevel and one material, so the lip and the crown are meshes made by hand; there is no pass for a shadow alone.
+- Roll and pitch are 0 in the golden packets, so nothing on this dash uses them.

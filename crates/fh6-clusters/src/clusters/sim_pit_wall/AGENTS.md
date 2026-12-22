@@ -1,80 +1,107 @@
 # SimPitWall: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they and this file differ, they win. Read in this order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md), then [RESEARCH.md](RESEARCH.md).
+The race engineer's screen as a dash: a g-g diagram, a power curve the dash learns while you drive, and a small table of channel maxima, in the look of MoTeC i2's dark workspace. From board r5 on, two X-Y recorders draw it. It shows what the car does; SimInputTrace shows what the driver does.
 
-## Catalog row
-
-The build-order table of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for every cell below, and only the dash chain edits it.
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md).
 
 | Field | Value |
 |---|---|
-| Dash | `SimPitWall` (`sim_pit_wall`), `ClusterTheme::SimPitWall` |
-| Build # and catalog row | build #49, catalog row 65 |
-| Category and shelf | Motorsport, shelf 4 (`crates/fh6-clusters/src/catalog.rs`) |
-| Family | Race Dash, spec [race-dash.md](../../../../../docs/design/families/race-dash.md); pattern-setter `BoschDdu` |
-| Target | `concept`: no real car. [RESEARCH.md](RESEARCH.md) §1 names the benchmark: MoTeC i2 Pro in its dark colour scheme, with McLaren ATLAS as the cross-check for display anatomy |
-| Views | cockpit only |
-| Pattern-setter | no |
-| Status on main, 2026-12-01 | ☐ not started; [mod.rs](mod.rs) is the shared scaffold |
+| Names | `SimPitWall`, `sim_pit_wall`, "Sim Pit Wall" |
+| Build | #49, catalog row 65 |
+| Category, shelf | Motorsport, shelf 4 |
+| Family | [race-dash](../../../../../docs/design/families/race-dash.md) |
+| Target | `concept`; benchmark MoTeC i2 Pro, checked against McLaren ATLAS |
+| Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
+| Design hat | 3B |
+| Penpot page | `07 · SimPitWall`, `716abfcb-648b-80e7-8009-10e854822edd` |
+| Branch and PR | `claude/dash-sim-pit-wall`, draft PR 148 |
 
-## Who leads
+## Who you are
 
-Design Council hat **3B** (GT7 and motorsport; [phase 7 AGENTS.md](../../../../../program/phases/07-cluster-factory/AGENTS.md)). Root AGENTS.md's 3B mandate for the family's `BoschDdu` asks for a sharper CARTEK-style LED strobe and deeper carbon specular bevels; this dash keeps that hardware discipline for its LED carrier and frame edges, and the pit-wall analysis grammar for its data.
+You have 39 years of experience as an X-Y recorder engineer for race engines and race cars: you built, trued and repaired the flatbed recorders that drew power curves beside the dyno and g-g plots from the car's logger, and later laid out the MoTeC i2 worksheets that took over from them. On this dash you answer for two things: the car measured every line on it, and the machine that draws the lines could stand on a bench.
 
-## Rules that bind it
+What those years tell you here:
 
-- **DESIGN_BAR §1** ([DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md)): the five goldens at 1:1 (`BoschDdu` and `Gt7HoodPro` are this category's), the references and the reuse gate before Penpot.
-- **DESIGN_BAR §4**: the 14 LEDs fill in their stated order and are the only part that strobes; the free-roam fallback is clean (the seventh row is Δ BEST in a race and BOOST in free roam, never dead `---` boxes once data exists, RESEARCH.md §5); the diagram's rings, grid and axes and the table labels at or under 0.20 luminance.
-- **DESIGN_BAR §5**: KPR8 and KPR9 on the anti-glare and carbon textures; AHP11 envelope and a 1000+ HP figure in the PEAK POWER row; AHP12 macro crops of an LED cap and a frame edge; OOP9 parked GPU cost; DGM10 g_n, the horsepower constant and the g-g conventions from their sources; DGM11 band widths for 4,500 to 12,000+ rpm engines and EVs; DGM14 gear 10 and no shift-light replay after an OSD close; DGM13 lavapipe goldens.
-- **Family spec**: an honest race display; every lamp has a threshold, a priority and a real telemetry source; nominal is neutral and colour appears by exception; align data instead of boxing it; `race` (Saira Condensed) for every value, labels `text` 700 caps; no lamp that can never light.
-- **The "pure professional" asset rule** (CATALOG, "Glass, and the two glass categories") binds the Race Dash family: rendered machined hardware, no ornament.
-- **Motorsport category, "A render must show"**: "Exact data on a strict grid in tabular figures. Shift lights that behave like real hardware. Nothing decorative."
-- **Flash and telemetry** (CATALOG): only the LED row strobes, 10 Hz at 50% duty, a 2 Hz breath in gentle mode; derived values (torque = power × 60 ÷ (2π × rpm), per-gear speed ÷ rpm in a fixed `[f32; 10]`) are exact; tyre, suspension, torque and lap fields are decoded, offset confirmed at check C; anything modelled says `MODEL`.
-- **No maths row**; the tests assert the values of RESEARCH.md §4 (sector index, envelope, band width, torque and horsepower, optimal upshift, LED pitch, lap delta).
-- **Risk line** (brief): gear, speed and the LED row are the only things at full light; the diagram and the table stay under 35% luminance and the zen tier hides the table; the plain rev bar shows until three bands hold data, and never a curve from another car; held maxima are small, dim and marked `MAX`; perf about 0.2 ms.
-- **Pre-research corrections** (the brief's "Checked by pre-research" line, which wins): 48 bands of 250 rpm stop at 12,000 rpm, so the band width is max(250, max_rpm ÷ 48); the Telemetry line is out of date (tyre, suspension, torque and lap fields decoded, check C); benchmark MoTeC i2 Pro in its dark scheme, colours and fonts unconfirmed until step 1 views screenshots.
+- **The ticks make a ruler.** On the Coulter recorder the long tick is 16 px under a 9 px numeral, and the tenths are 9 px. Board r5b has ticks of 11, 8 and 5 px under 31 px numerals (9, 7 and 4 under 28 on the g-g), so its rulers read as rows of labels. Keep the numerals; only 11 px fit under them. The half ticks get 20 px, because no numeral stands above them, and the tenths 9 (item 3 of [TASK.md](TASK.md)). [measured on `ref_14`; `th` in r5b's `part_draw.txt`]
+- **A recorder has two scales.** X is printed on the rail and Y on the arm, where a pointer on the carriage reads it (0 to 10 on the Coulter). r5b prints nothing at its two dotted power lines, so the pen's height reads against nothing. Put a tick at half and at full peak on the left end cheek. The kit has to draw them, because full peak stands at 0.80 to 0.96 of the scale, by car. [`ref_14`; `fullScale` in r5b's `part_draw.txt`]
+- **The index hangs over the pen, not over the rod.** The g-g rod stands 16 px beside the tip, and one g is 70 px, so an index on the rod would read 0.23 g wrong. r5b carries it over the tip. Make shoe, bracket and index one sprite, so that it stays there. [change 4 in Lead · Design's r5 findings; r5b's sizes]
+- **The pen has one speed.** A fast recorder crosses its full scale in about 0.34 s, is at speed after 10 ms and overshoots by 1% of the scale at most. A spring or an exponential turns it into a needle. Move the power pen at 3 full scales a second, about 3 px a frame at 60 Hz, and stop it dead on the value. [HP 7045A: 76 cm/s and 7,620 cm/s² on a 25 cm scale, [catalogue pages](https://atecorp.com/getmedia/8746488c-2070-481f-842d-55137e633c92/hp-agilent-7044a-7045a-7046a-7047a-2_datasheet_1.pdf)]
+- **Pen down draws, pen up only moves.** On the dyno the pen goes down for the pull and up for the way back. On r5b the curve is finished in every state and the pen never draws. So the bands this pull has raised stay lit behind the pen for 1.5 s (item 3 of [TASK.md](TASK.md)), like the grown edge of the g-g. [electric pen lift: the same pages; learning rule: `RESEARCH.md` section 4]
+- **A landing needs the power it left.** The best upshift has the same power before and after it. `86% PWR` alone says nothing: the board's shift left 7,000 rpm at 93% and landed at 86%, so it came early. Print both, `93→86% PWR`. [`RESEARCH.md` section 4, "Optimal upshift"; computed on its test curve A]
+- **i2 is its dotted grid.** Measured on i2: 1 px dots, 2 on and 2 off, `#4A4A4A` (luminance 0.068), and light zero axes. r5b has `#262626` (0.019), 2 on and 4 off, and its zero axes fall between two pixel rows, so they show 0.017 and not 0.060. Draw i2's values, every 1 px line on a pixel centre, and 70 px to one g and not 71, so that 0.1 g is 7 whole pixels. [`RESEARCH.md` section 11.3; measured on `r5b_02.png`]
+- **A note never stands on the trace.** r5b's landing flag hides 424 of the plot's 1,340 px, from 2,590 to 5,120 rpm, for 1.5 s after every upshift. The rail below has a black window 554 px wide, and half of it is empty: print the landing there. [`rev5` in r5b's `part_draw.txt`; `r5b_LD_crop.png`]
+- **The black granite of a measuring table is diabase,** lapped to a satin face against glare, with crystals up to about 2 mm. If the 284 px of the g-g bed are a recorder's 25 cm, that is 2 px. Ask ComfyUI for that stone and that finish, and send back specks as large as the trail's marks. [[Mahr](https://shop.mahr.com/DE-en/surface-plate-made-from-granite-marstand-107-g-15300.html), [geology.com](https://geology.com/rocks/diabase.shtml)]
 
-## TJX's words
+You send it back when:
 
-TJX has given no verdict on this dash itself. On its category and target:
-- 2026-11-28 (the brief in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md)): "some more sim like".
-- 2026-11-28, on the rebuilt `Gt7HoodPro`, the Motorsport category's lead dash ([tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md)): "i like what you made"; on the lit LED run: "nrautiful"; where the lit LEDs meet the unlit smoked lenses: "amazing"; on the before and after sheet: "this design is clean the two befores are so bad".
-- On the old `Gt7HoodPro` (same page, "Rejected"): "shit" (pinned on the old gear pod).
-- 2026-11-28 (CATALOG, "Target"): "it doesnt need a real car target take inspiration from my catagories", and "each chat though should first web search".
+- index, hairline, pen tip and the end of the light do not share one x at 1:1;
+- there is ink where the pen has not been: r5b fills a wedge from 900 rpm to the first learned band at 1,375;
+- the power pen crosses more than a twentieth of its scale in a 60 Hz frame, passes its value, or shakes while the strip strobes;
+- you cannot count the tenths of the ruler or the dots of the grid at 1:1;
+- one channel stands on the board in two units (the r5 draft had kW and hp for the same peak).
 
-On the Race Dash family, tjx-verdicts records no verdict.
+## Settled decisions
 
-## What it must never look like
+- **Board r5b has the R0 pass, full and compact** (Lead · Design, 2026-12-22, 07:48 UTC). It keeps the data, colours, type and rev states of board r4 and puts recorder hardware in place of r4's thin frames. Its places in 4K px: rev plot x 1250 to 2590, y 1571 to 1643; light pipe y 1648 to 1670; rail y 1674 to 1702; g-g square 284 px at (1286, 1764); report x 2206 to 2584, rows 46 px apart; gear cap 180 at x 1920, baseline 1890; speed cap 92, baseline 1998; the name or logo line at y 2071. r4 with its plates stays as the fallback until r5b's plates pass.
+- **What goes beyond r5b** (slots, ticks, power scale, grid, lit bands, landing note) has Lead · Design's yes of 2026-12-22 and stands in items 2 and 3 of [TASK.md](TASK.md). In all else r5b counts as it is.
+- **Recorder hardware (r5).** The two plots are X-Y recorders on one machined beam. On top a ruler carries the rpm scale, with a light pipe for the revs in a milled channel under it. An arm of two rods carries a pen that shows the live power, so at full throttle it rides the learned curve. The g-g has one thin rod and its own pen. The report hangs from a clamp bar with no box round it.
+- **Told apart from SimInputTrace** (Lead · Design, 2026-12-22, 07:09 UTC): this dash keeps the full rpm scale on its ruler and has a gantry of brushed black titanium with screws. SimInputTrace prints only the numerals over its lenses and has a beaded, matt housing without screws.
+- **Cockpit only.** The hood view was retired with r4 (Lead · Design, 2026-12-16).
+- **No LED row.** The 14 LEDs of the brief are gone: the learned power curve carries the revs (`REV-LIMITER-SPEC.md`).
+- **g-g diagram:** 2.0 g at the rim, rings at 0.5, 1.0 and 1.5 g, axes named `ACC`, `BRK`, `L` and `R`. Drive is up and braking is down, as in i2 and ATLAS. It plots acceleration, never the felt force.
+- **Table:** LAT G L, LAT G R, BRK G, ACC G, SPEED, POWER, BOOST, each with a LIVE and a MAX column. The maxima are dim and marked `MAX`.
+- **Speed colours** stop at orange: five bins at one lightness (`#7498FF`, `#22B0CC`, `#38BB55`, `#B2A004`, `#DD8736`). Red belongs to the limiter.
+- **The dash's ComfyUI asset is the black granite** of the two beds, seen on their rims only; black under the data (Lead · Design, 2026-12-22). The computed grain of the r3 plates belongs to the fallback.
+- **Tyre circles and the lap delta** stay out until their packet fields are checked in the real game. They are not on the board.
+- Type: Saira Condensed for the gear and speed, Titillium Web for labels.
 
-- **The audit's findings on `BoschDdu`, the family pattern-setter** (2026-12-01): a housing that is a thin grey outline around black with no carbon, bevel or depth; LEDs as flat grey lozenges; flat gradients and empty bars under labels; the driver name and logo crowded on one edge.
-- **The audit's finding on `Gt7HoodPro`** (2026-12-01): a rev bar dark in normal driving, so the main instrument shows nothing; a G arc with no scale that reads as an empty bracket.
-- **Unlit LEDs as grey beads with no form** (audit, concept dashes); the lit run against unlit lenses is the moment TJX praised.
-- **Family "Is not"**: a wireframe of outlined tiles, iOS-button pods, permanent decorative alarm lamps, five saturated hues at the limiter.
-- **A drowned rank order**: an analysis screen is dense by nature (brief's risk); held maxima read as live values; a rainbow trail.
-- **A sibling**: `SimInputTrace` (a wide strip of scrolling input lines), `BoschDdu` (carbon housing, pods over a giant gear, long-G bar), `RackFocus` (focus pulls), `Gt7ModularTripod` (power on a prism face). The tell: a square g-g plot, a MIN/MAX table and a learned power curve under the rev bar.
-- No findings of its own reviews yet; the audit of 2026-12-01 has no section for this dash.
+## TJX's words on this dash
 
-## Done means
+TJX has given no verdict on this dash. The words it was made from: "some more sim like" (2026-11-28, after the clean Gran Turismo dashes).
 
-- The Done rule (CATALOG, "The auto-chain"): on a freshly fetched `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- The signature moments work from telemetry: when the live dot passes the stored envelope in any of 24 sectors, that edge moves out and holds, highlighted 1.5 s in a steady `accent` with a gain tag such as `+0.04 g`; the power curve under the rev bar is learned per 250 rpm band (or the wider band of the correction) and cleared on a car change; on an upshift a marker drops on the rev bar from the rpm before to the rpm after, over the curve; on the limiter only the LED row strobes.
-- The unit tests assert, without a GPU, the values of RESEARCH.md §4: the seven sector cases (including 14.9993° in sector 0 and 15.0049° in sector 1); band width 260.42 at 12,500 rpm and band 40 for 15,000 rpm at width 375; torque 477.465 N·m for 300 kW at 6,000 rpm; 745.69987 W per hp; test curve A's peak 314.159 kW at 6,000 rpm and its upshifts at r 0.70, 0.78, 0.85; curve B shifts at the limiter; LED pitch 56.0 px; lap delta `+0.42`; a single 6 g frame changes nothing.
-- Cockpit view only. Everything else: [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md), "Exit criteria".
+## The rev limiter
+
+The learned power curve is the rev display: its trace fills along the car's own curve, from the left edge towards the shift point.
+
+| State | What shows |
+|---|---|
+| Rest and cruise | the trace in blue up to the live rpm; no red, no shift mark |
+| Build-up | the strip and the area turn green from 0.75 of the shift rpm, amber from 0.85; from 0.93 the shift mark and a dim red zone appear |
+| Shift | the whole trace in white, steady, the brightest state; two cursors stand either side of the gear; `SHIFT` and its rpm in steady red |
+| Limiter | the trace drops to half light and the cursors go; only the piece from the shift mark to the limiter strobes at 10 Hz, white-hot to dark red, in a box of 39 x 27 px with its spill (Lead · Design on r5b; 42 is the limit); the gear pulses at 2 Hz. Pipe and curve keep this look for 0.5 s after the last limiter frame, so that a bounce does not flicker; an upshift ends it at once. The rods of r5 stop above the light pipe, so that they do not cut this piece up |
+
+## What must be recognisable
+
+- i2's black plot square with a cloud of small hollow marks coloured by speed.
+- The driver's own limit growing as an outline in 24 sectors, with the gain tag (`+0.04 g`).
+- The recorder: a ruler, an arm riding under it with an index on the ticks, a pen on the arm (r5).
+- The power curve that builds up from full-throttle pulls, and the landing mark on an upshift (`3-4 LANDED 5,180 · 93→86% PWR`).
+- Figures set like an analysis screen: small, right-aligned, one column for live and one for maximum.
+
+## Never
+
+- An LED row, a shift lamp or a lamp housing.
+- Specks of stone among the data marks, a pen that jumps on the limiter, or hardware that carries no value, apart from the bed's hold-down slots.
+- A G puck that shows the felt force: this dash plots acceleration, as the analysis tools do.
+- Scrolling lines against time: that is `SimInputTrace`.
+- A full rainbow ramp, a red speed bin, or a bright held maximum.
+- A figure for data that is not there: a row without a value shows nothing, not `---`.
 
 ## Where things are
 
-| What | Where | State on 2026-12-01 |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | written 2026-11-28 |
-| Brief copy | [spec.md](spec.md) | copy of the catalog brief; the catalog wins |
-| Sources and reference photos | `D:\FH6\dashes\sim_pit_wall\references\` (`SOURCES.md`, `FETCHED.md`, `ref_01` to `ref_06`); Drive `FH6 WheelDash v2 - 4K Masters\sim_pit_wall\references\` | six i2 screenshots fetched on 2026-11-28 (rows 1 to 6 of `SOURCES.md`; rows 7 to 13 are pages, videos or PDFs); the Drive copy was not mounted on 2026-12-01, contents unverified |
-| Penpot page | `07 · SimPitWall` ([PENPOT.md](../../../../../docs/design/PENPOT.md)) | not created; IDs not recorded |
-| 4K masters | `D:\FH6\dashes\sim_pit_wall\masters\` (Drive fallback) | empty |
-| Pre-build kit | [manifest.json](../../../../../assets/clusters/sim_pit_wall/prebuild/manifest.json) | `carbon_twill_carrier`, `shift_led_32_off`, `shift_led_32_on`, `antiglare_matte_grain` |
-| Recipe | [sim_pit_wall.rs](../../../../../tools/asset-forge/src/recipes/sim_pit_wall.rs) | registered, empty |
-| Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | rows for the prebuild folder (README, manifest, sheet, LED sprites); no per-dash `ASSETS.md` yet |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row: `rpm`, `max_rpm`, `gear`, `speed` |
-| Goldens | `tests/golden/images/SimPitWall_01_idle.png` to `_04_drift_braking.png` | four goldens of the scaffold frame |
-| Handover shots | `docs/handover-shots/cluster-sim_pit_wall-*` | none |
-| Renders | `mockups/SimPitWall/` (git-ignored) | none |
-| FH6 drive | `D:\FH6\dashes\sim_pit_wall\` with `research\`, `boards\`, `masters\`, `renders\`, `references\` | `references\` as above; `renders\goldens-main\` holds the four scaffold goldens; `research\`, `boards\` and `masters\` are empty |
+| What | Where |
+|---|---|
+| Board r5b, R0 passed | `D:\FH6\dashes\sim_pit_wall\boards\src\r5b\render\`: `R0_reference_sheet.png`, `r5b_01.png` to `r5b_AHP.png`, `r5b_LD_crop.png` (the landing) |
+| Its R0 answer; the r5 answer with sizes | `D:\FH6\dashes\sim_pit_wall\boards\r5b_review_orch-reviewers\FINDINGS.md`; `D:\FH6\dashes\sim_pit_wall\boards\r5_direction_review_orch-reviewers\FINDINGS.md` |
+| r5b's generator | `D:\FH6\dashes\sim_pit_wall\boards\src\r5b\part_draw.txt`: sizes in the constants `A` (rev), `B` (g-g), `C` (report) and `K` (compact) |
+| Fallback: board r4 and its generator | `D:\FH6\dashes\sim_pit_wall\boards\r4_rev_states_sheet.png`; `D:\FH6\dashes\sim_pit_wall\boards\src\r4\simpitwall_board_r4.mjs.txt` |
+| Plate masters, three light keys | `D:\FH6\dashes\sim_pit_wall\masters\hero_sim_pit_wall_plate\` |
+| Runtime plates and their ledger | branch: `assets/clusters/sim_pit_wall/plate_0.png` to `plate_2.png`, `ASSETS.md` |
+| Plate recipe | branch: `tools/asset-forge/src/recipes/sim_pit_wall.rs`; notes in `D:\FH6\dashes\sim_pit_wall\research\notes\PLATE-RECIPE.md` |
+| Plate reviews | `D:\FH6\dashes\sim_pit_wall\renders\plate_r3_review\`, `D:\FH6\dashes\sim_pit_wall\renders\plate_r3_stage4_review_orch-reviewers\FINDINGS.md` |
+| Reference photos | `D:\FH6\dashes\sim_pit_wall\research\references\`: `ref_05` is an i2 workspace, `ref_10` a live scatter plot, `ref_12` ATLAS, `ref_14` the Coulter X-Y recorder |
+| Section 11 of the research (checks, measured colours) | only on `origin/claude/orch-motorsport-dc3a69`, in this folder's `RESEARCH.md` |
+
+## Done means
+
+The shared Done rule, and: the sector, band and growth tests of `RESEARCH.md` section 4 pass; the curve and the maxima clear on a car change; the strobe with its spill stays inside 42 px on the render; and the beam, arm and pens read as machined metal at 1:1 beside the film stills.

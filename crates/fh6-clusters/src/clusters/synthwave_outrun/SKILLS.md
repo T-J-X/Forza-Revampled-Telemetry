@@ -1,61 +1,84 @@
-# SynthwaveOutrun: skills, tools and reuse
+# SynthwaveOutrun: skills, Blender plan and motion plan
 
-Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and its section 5 holds the GPU, Penpot and build lock rules; the phase 7 [SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md) maps the steps.
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step | Load | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §3 | Read [RESEARCH.md](RESEARCH.md), [sci-fi.md](../../../../../docs/design/families/sci-fi.md), the Retro wish in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md), and the siblings' notes [retro_cyber/RESEARCH.md](../retro_cyber/RESEARCH.md) and [glyph_dot_matrix/RESEARCH.md](../glyph_dot_matrix/RESEARCH.md). |
-| 1. R&D | web search, `anthropic-skills:built-in-browser` | Find one clear photo of the Out Run screen in a cabinet (HUD position, scanline look) and one Electro Multivision screen photo (Toyota downloads); look for a 1986 19-inch arcade monitor data sheet (triad pitch, faceplate thickness, tint, C13); confirm the CRT shut-down collapse. Fetch the Commons and Toyota URLs into the Drive references and `D:\FH6\dashes\synthwave_outrun\research\`. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (`KPR1` to `KPR5`) | No kit; inventory `chrome_matcap` and `chrome_fresnel`, the `assets/scifi/` masks, `common/` and the hero library; send the five `LIBRARY GAP` lines through the coordinator. |
-| 2. Penpot | `penpot-<n>` tools after `gpu-lock take --lane penpot`; `driver-glance-and-motion-audit` (board checks), `automotive-hardware-parity` (`AHP11`) | Page `07 · SynthwaveOutrun`: the letterbox (1400 × 520 cockpit, 1700 × 400 hood) split by the horizon at y −40, the sliced sun (radius 170, 14 slats) behind the gear, the 16-pod crown strip, chrome speed to the right, the grid band, the ridge, the tube's bezel and glass; 4 states per view, the sunrise, beam-overdrive and raster-repaint motion notes, the boot. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (`KPR1`, `KPR4`, `KPR5`, `KPR8`, `KPR9`), then `comfyui-hero-textures` | The P22 phosphor screen grain (4096² seamless greyscale, a 3 to 5% modulation of lit areas only) and the grain of the moulded black ABS dash hood. Raw-material prompts only. |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (`KPR4`, `KPR5`), then `blender-hero-assets` | The CRT faceplate swatch (dark-tinted curved glass with an aluminised phosphor backing, three light azimuths) and the ABS dash-hood swatch with normal and roughness passes, for the `dash` bezel. |
-| 5. Direction check | `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (`AHP1`–`AHP7`, `AHP11`, Retro rule), `optical-oled-physics-audit` (`OOP1`–`OOP4`, `OOP11`), `driver-glance-and-motion-audit` (`DGM1`, `DGM2`, `DGM8`, `DGM10`, `DGM15`), `design:design-critique` | Reference set: the Out Run screen and cabinet photos and the Electro Multivision photo beside the render; the sibling sheet against the finished Retro dashes, `RetroCyber` first. |
-| 6. Build | `rust-best-practices` first, `rust-skills`, `rust-patterns` | Scanlines computed analytically (width grows with √brightness); the `config.extra` keys `SynthwaveOutrunPhosphor`, `SynthwaveOutrunChrome`, `SynthwaveOutrunMask`, `SynthwaveOutrunScanlines`, `SynthwaveOutrunGlass`, `SynthwaveOutrunBezel`. |
-| 7. Verify | `rust-testing`, `optical-oled-physics-audit` (`OOP9`), `driver-glance-and-motion-audit` (`DGM12`) | Commands below; both views; burn-in when parked. |
-| 8. Product page | built by `preview-export` | Read the Penpot page `10 · Configurator` first. |
-| 9. Handover | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | The Retro `config.extra` keys listed; the CRT dialect and the accent-role question for the lead (RESEARCH §9). |
-| 10. Closing review | step 5 in full, `kit-and-prebuild-reuse-gate` (`KPR1`–`KPR9`), `design:accessibility-review`, `rust-review` with `rust-skills`, then the six-lead panel (`hmi-design-director` with hat 3C, `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`) and `review-panel-checker` ([panel.md](../../../../../.claude/skills/fh6-visual-review/references/panel.md)) | Findings and yes/no only. |
+| Board R4 | `fh6-hmi-design-rules`, `automotive-hardware-parity`, `instrument-motion`, `penpot` MCP on one writer | Every height on the 4 px lines, the limiter pair, the shroud with its bow, the compact box. Beside references 01 and 19 at 1:1; reference 16 for the recess only |
+| Phosphor and plastic textures | `comfyui-hero-textures` | `hero::sdxl::Job`: grain of settled phosphor powder; fine stipple of moulded ABS for the front face. Raw material only, no word for a screen in the prompt |
+| Shroud, front face, glass | `film-grade-hardware`, `blender-hero-assets` | One `hero::Scene`, the table below |
+| Mask tiles | none | `mask_tile()` in the recipe, computed on the CPU; set it beside reference 06 at 3x |
+| Code | `rust-best-practices`, `instrument-motion` | `mod.rs` draws, `scene.rs` holds the maths, `RevStaging` and the options |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | 3x tiles for moiré, `stretch` for light outside the housing, `static` for the shroud, both views |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3C) | Run by orch-retro |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `fh6_kit::perspective`: the pinhole camera and road-curvature model for the ground grid (f = 900 px) and its κ shift.
-- `fh6_kit::optics` and `OpticalGlass`: the faceplate's reflection and rim (RESEARCH §8).
-- `common::shift` (`ShiftLights`, `RevLimiterStrobe`): the 16-pod crown strip, strobing on its own clock.
-- `common::hero_gear`: the gear on its feathered dimming pad and the gear-change timing.
-- `common::speed` (`TabularSpeed`): three digits with leading zeros blanked, as Out Run draws them.
-- `common::label` (`MicroLabel` in Chakra Petch, `LogoZone`); `housing.rs` for the tube bezel toggle.
-- `fh6_kit::text` (MSDF Saira Condensed 800 from `assets/fonts/saira-condensed`, sheared 10°), `anim`, `palette` (mapped into the P22 triangle), `logo::CarLogo`.
-- Other kits: `chrome_matcap` and `chrome_fresnel` (KineticLiquidMetal, FaradayMandala) for the chrome speed bands.
-- `assets/scifi/`: `scanline_2px.png` and `scanline_3px.png` as fallbacks only (they cannot widen with brightness); `phosphor_triad.png` as the `aperture` mask option (it is a Trinitron grille, not a slot mask).
-- What the kit lacks ([RESEARCH.md](RESEARCH.md) §8): a slot-mask phosphor screen tile (computed, 6 px triad pitch, plus a delta variant), a P22 phosphor grain (ComfyUI), a faceplate halation kernel (computed), a CRT faceplate swatch (Blender), a moulded black ABS dash-hood swatch (Blender, ComfyUI grain).
+The recipe `synthwave_outrun.rs` on the branch renders a flat plate whose walls go straight down, under one key, and a faceplate of a shape no tube has. A camera that looks straight down sees only a wall that leans. Asset check has no verdict on these plates on file.
 
-## Assets
+Write it again as one `hero::Scene` on `Frame::envelope(&frame::COCKPIT).scaled(2.0)`, 256 samples, each part at its height in px over the middle of the glass. Light: `Rig::hero` with four `Light::soft` at 30 degrees, and the two keys (`l160`, `l110`) as now. Start at exposure 0, not at the film's -3 stops: black plastic returns about 4% of the light, bright metal over 50%. Then a soft knee from 0.12 to 0.35. The 60 px of depth and the 20 degrees are our choice, not a measurement: board R4 judges them. The rim band, lugs, coil and yoke of a real tube sit behind the shroud, so do not model them.
 
-- **Pre-build kit:** none.
-- **Recipe:** [synthwave_outrun.rs](../../../../../tools/asset-forge/src/recipes/synthwave_outrun.rs), registered and empty. Replace the body of its `build`.
-- **Commands:**
-  - `cargo run --release -p asset-forge -- --lane cloud --masters synthwave_outrun build --set synthwave_outrun`
-  - `cargo run --release -p asset-forge -- --lane cloud prebuild synthwave_outrun` only if a kit is added for it
-- **Work the research calls for:** ComfyUI, the P22 phosphor grain and the ABS grain; Blender, the faceplate and dash-hood swatches; computed, the slot-mask tile and the halation kernel. The brief's "procedural only" sun, grid and ridge stay procedural; the asset rule and the Retro rule still need the bespoke ComfyUI and Blender assets. Every asset at 4K, a row in `assets/clusters/synthwave_outrun/ASSETS.md`.
-- **Masters:** `D:\FH6\dashes\synthwave_outrun\masters\` (`--masters` writes there first); Google Drive `FH6 WheelDash v2 - 4K Masters\synthwave_outrun\` is the fallback.
+| Part, from the back to the front | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| 1. Phosphor screen | red, green and blue stripes behind slots, drawn live | lit only where the beam lands | grain, 3 to 5% on lit areas (ComfyUI); two computed tiles of 12 x 12 px, one for the bright parts, one for the dim | the tile is grey, its slots two triads tall; no grain made | white ink breaks into red, green and blue at 3x and is white at 1:1; the lines show in the sun and the small type and have all but closed in the gear |
+| 2. Faceplate: 0 in the middle, -80 at the sides, -11 at top and bottom | polished black glass, `mat::piano_black().rough(0.03)`, the cap of a ball of 3092 px (hood 3755): `Part::lathe` with the arc as its `Profile`, out to 750 px. `Part::dome` steps 243 px at this size, too coarse | one `Light::strip` as a window behind the driver; the ball bends its image | none | built as a pillow at roughness 0.24: a smear of 500 x 80 px without an edge, drawn at 0.4 | you can trace the window's four edges |
+| 3. Seam at the glass, 4 px wide | light trap, `mat::matte([0.002, 0.002, 0.002]).set("spec", 0.0)` | none | none | missing | a black line between wall and picture |
+| 4. Shroud, from the glass up to +60 | smooth black ABS, `mat::matte([0.012, 0.012, 0.014]).rough(0.22)`; four walls that lean in 20 degrees, one `Part::mesh`, 25 px wide in the middle of the top, 47 at the sides, 50 in the corners | black by itself; it mirrors the picture (part 5) | none | built as a 20 px rounded bar | front edge, slope and seam on all four sides; the picture's edge bows 25 px |
+| 5. The picture's light on the shroud | three `mat::emissive` panels in place of the picture: red for the sun, green for the ends of the horizon, blue for the foot of the gear | the `emission` pass, all lamps off; one mask per colour channel, with the panels themselves cut out | none | missing | each wall shows what stands next to it, upside down, softer with distance |
+| 6. Front lip, at +60 | the same ABS rolled over 4 px, `rough(0.15)` | one thin highlight that dies out at the corners | none | built, one line all round | no even outline |
+| 7. Front face, out to 1440 x 560, radius 28 | moulded ABS, `mat::matte([0.016, 0.017, 0.020]).rough(0.5)`; 20 px wide today, 8 as the other choice on board R4 | a broad sheen from the soft lights | fine stipple (ComfyUI), strongest at the lip | built without a texture you can see | the stipple breaks up the sheen; the finish differs from the smooth walls |
+| 8. Hood bezel | flat black frame, 8 px at the top, no shroud | a thin lit top edge | none | drawn in code | reads as a frame in daylight |
 
-## Penpot
+The sun, grid, ridge and type are light from the tube: they are drawn in code and need no render. Draw the shroud over the picture, so that its bowed edge cuts it: `Painter::clip` takes only a rounded rectangle.
 
-- Page `07 · SynthwaveOutrun` in the master file (ID in [PENPOT.md](../../../../../docs/design/PENPOT.md)). Page and board IDs: not recorded (none in `README.md`; no `HANDOVER.md`).
-- Take a copy with `gpu-lock take --lane penpot` and use only that copy's tools. Export every board to `D:\FH6\dashes\synthwave_outrun\boards\`.
+## Motion plan
 
-## Review commands
+From `mod.rs` and `scene.rs` on the branch, unless marked "proposal". A beam has no inertia: light switches on its own frame. Only what the housing reflects moves like a thing.
 
-Run from the repo root. `gpu-lock` is `"$USERPROFILE/Documents/Dash_Tools/bin/gpu-lock.exe"`; the thread name is `Build SynthwaveOutrun dash`.
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Sun's slats | rpm between idle and `shift_rpm` | on at each slat's own rpm on that frame, off 120 rpm under (token `hysteresisRpm`) | proposal, whole lines: 14 slats of 3 in the cockpit, 1 line lit in the lower half of the sun, 2 in the upper; on the hood 4 of 3, then 10 of 2. Bloom 0.3 | built at free heights; the drive level is changed in the open files |
+| Crown cells | rpm from the first rev stage to `shift_rpm` | the same latch | rectangles | built, 34 px high; they go with board R4, their stages move into the slats (Lead · Design, 2026-12-22) |
+| Limiter | `on_limiter` | 10 Hz, 3 frames on, 3 off (token `limiterStrobe`); a 2 Hz breath with reduced flash | one part of 38 px, no glow | today all 16 cells, item 1 |
+| Horizon | limiter | one scan line whose dark rows fill as its drive goes 0.35, 0.7, 1 (C7); steady, no halo | a bar from y -40 to -36 | built centred on y -40, half of it in a dark row; fog on the limiter |
+| Grid scroll | `velocity_z`, integrated | a line every 4 m; a parked car's grid is still. Proposal: each line shared between its two nearest scan lines, the shares adding up to 1 | up to 32 lines, two rows each | built at free heights, so a line fades as it crosses the dark rows |
+| Grid scroll at speed | the same | proposal: over 60 m/s a line moves more than a quarter of its pitch per frame at 60 Hz, so fade the near lines into a smear before 120 m/s, where they would seem to run backwards | wider, dimmer lines | open |
+| Grid curve | yaw rate over speed | smoothed with 0.15 s, clamp 0.035 per metre, held at 40 m ahead | lane lines, one step per scan line as in Out Run | built as smooth strokes; the yaw rate is not verified in the game |
+| Ridge | the car's own height | a sample every 5 m, 120 samples | polyline; proposal: it runs on behind the sun | built; it ends in a cliff 30 px beside the sun, on board R3 too |
+| Upshift | gear | a 2 px streak runs out at 4000 px/s for 0.175 s. Proposal: the new gear is whole on its first frame. A 60 Hz tube paints a picture in 16.7 ms (B4) and these 207 px in under 7, so the 33 ms repaint is slower than any tube | line | built with the repaint; check frame 42 of the sequence |
+| Chrome highlight | lateral G | the shared virtual light; the bands slide up to a quarter of the cap height | gradient | built |
+| Window in the glass | lateral G | proposal: the shared virtual light, up to 25 degrees on a critical spring of 0.15 s ([TOKENS.md](../../../../../docs/design/TOKENS.md), `light`). A ball is the same all round, so turning the plate about its middle is exact: 105 px of travel at 240 px out | `Painter::rotate_about`, clipped to the screen, `BlendMode::Add` | open; today it stands still |
+| Light on the shroud | sun, horizon and gear | proposal: their levels on the same frame, times the masks of part 5; never the part that strobes, which must stay inside its 42 px | three tints on four strips, a quarter of the plate's pixels, `BlendMode::Add` | open |
+| Housing light | lateral G | crossfade of the two keys | image blend | built |
+| Boot | race start | grid in 0.4 s, sun by 0.8 s; gear and speed live from the first frame | clip | built |
+| Standby | parked for 30 s | down to 40% over 2 s | opacity | built |
 
-| Command | Lane |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster SynthwaveOutrun` (cockpit and hood) | GPU: `gpu-lock run` (local card) |
-| `cargo run --release -p visual-review -- glance` (speed 4.5:1 through the chrome cut, the gear on its pad), `static` for both views (grid, ridge, idle slat), `flash mockups/SynthwaveOutrun/sequence --frames 30-41` (only the strip; the sun never), `motion`, `tiles --zoom 3` (scanlines and mask at 1:1 for moiré), `stretch`, `cvd`, `blind`, `sheet`, `annotate` ([commands.md](../../../../../.claude/skills/fh6-visual-review/references/commands.md)) | no GPU lock; the cargo run takes `--lane build` |
-| `cargo test -p fh6-clusters synthwave_outrun` (goldens on lavapipe in WSL, [goldens.md](../../../../../docs/goldens.md)) | `--lane build`; never a card golden |
-| `cargo test -p fh6-clusters --test dash_gates` | `--lane build`, no GPU |
-| `cargo clippy -p fh6-clusters -p asset-forge --all-targets -- -D warnings`; `rustfmt --edition 2021 --check` on this folder and the recipe | `--lane build` (`rustfmt` needs no lock) |
-| Live bench: `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster SynthwaveOutrun --stats --bench-seconds 60 --bench-out mockups/SynthwaveOutrun/live_bench.md` with `mock-udp --scenario bmw_m4_cs`, then with `--scenario parked` (the standby raster), and once on a scaffold dash; switch cockpit and hood repeatedly for `DGM12` | GPU: `gpu-lock run`; tell TJX first |
+C7 and B4 are rows of [RESEARCH.md](RESEARCH.md), section 1.
+
+## Reuse
+
+- `common`: `HeroGear`, `TabularSpeed`, `VirtualLight`, `logo_zone`, `bezel::on_screen`. `housing.rs` for the Housing row.
+- `spot_width` and `beam_profile` in the dash's own `scene.rs`: both mask tiles take their dark rows from them.
+- `img::box_down` for the runtime copies; the kit's bloom layer for the gear, the speed and the lit slats only.
+- Not `common::seg7`: its scanlines and digits are `RetroCyber`'s.
+
+## Commands
+
+Run each through its lane (shared rules).
+
+```
+cargo test -p fh6-clusters synthwave_outrun
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters synthwave_outrun build --set synthwave_outrun
+cargo run --release -p preview-export -- --cluster SynthwaveOutrun --out D:\FH6\dashes\synthwave_outrun\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\SynthwaveOutrun\sequence --frames 30-41
+```
+
+## Gaps
+
+- The kit has no phosphor screen: no colour-stripe slot mask and no beam whose width grows with brightness (the library-gap lines are in RESEARCH.md; nobody has built them). Without it: draw the dim layer, then its mask, then the bright layer, then its own mask inside the boxes of the gear, the speed and the sun.
+- The hero library has no cap of a ball, and its `emission` pass does not split its lamps: give each panel one pure colour and read the channels (`film-grade-hardware`, step 6).
+- `main` has no knee: take `img::cap_highlights` from commit `2e3b1a14`.
+- The OSD has no rows for a dash's own `config.extra` keys, so the six options are set in `config.json` only.

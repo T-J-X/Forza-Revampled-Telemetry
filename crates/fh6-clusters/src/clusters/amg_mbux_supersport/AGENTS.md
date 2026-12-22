@@ -1,98 +1,108 @@
 # AmgMbuxSupersport: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. A thread that builds this dash reads, in order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md). The dash's real work is on the branch `claude/project-thread-yw1el9` (draft PR #21): read `RESEARCH.md` (its "Deliberate changes" first), `HANDOVER.md` and `README.md` there (they are not on `main` yet), and the `Shared AMG MBUX notes` in [AmgMbuxSuperscreen's RESEARCH.md](../amg_mbux_superscreen/RESEARCH.md).
+The AMG-only Supersport menu of the second-generation MBUX in its blue colourway: a blue tunnel seen in perspective, two mirrored rev scales on its walls, and orange fire walls that travel along them as the needle.
 
-## Catalog row
-
-The build-order table of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for this row, and only the dash chain edits it.
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md).
 
 | Field | Value |
 |---|---|
-| Dash and snake name | `AmgMbuxSupersport` (round rev counter), `amg_mbux_supersport` |
-| Build # and catalog row | build #11, catalog row 49 |
-| Category and shelf | Supercar, shelf 1 of 8 (`catalog.rs`): the category's lead dash |
-| Family | Modern Digital 2027, spec [modern-digital.md](../../../../../docs/design/families/modern-digital.md) |
-| Target | `recreation`: rebuild the AMG-only Supersport menu of the second-generation MBUX driver display (AMG GT C192, SL R232, C 63 S E Performance) as closely as the sources allow, so an owner recognises it; every deliberate change listed |
-| Views | cockpit only |
-| Pattern-setter | no |
-| Status on `main`, 2026-12-01 | ◐ in progress: `mod.rs` on `main` is still the shared scaffold; the built module is on the branch |
+| Names | `AmgMbuxSupersport`, `amg_mbux_supersport`, "AMG MBUX Supersport" |
+| Build | #11, catalog row 49 |
+| Category, shelf | Supercar, shelf 1 |
+| Family | [modern-digital](../../../../../docs/design/families/modern-digital.md) |
+| Target | `recreation` (AMG GT C192, SL R232, C 63 S E) |
+| Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
+| Design hat | 3B |
+| Penpot page | `07 · AmgMbuxSupersport`, `347e5ae2-9e0b-80b1-8009-039ab96ca3ef` |
+| Branch and PR | none in work. Built on `claude/project-thread-yw1el9`, PR 21; car-aware revs on `claude/revs-adopt-11`, PR 141; both merged |
 
-## Who leads
+## Who you are
 
-Design Council hat **3B** (the phase 7 mapping for Modern Digital, GT7 and motorsport). Root AGENTS.md names `Gt7HoodPro`, the family's pattern-setter, under 3B; its hood mandate (frameless swept tach, gear/speed pod, tyre slip, G meter) does not apply here. For this dash 3B owns the Penpot page, the signature moments and the design section of the closing review, and holds the real display as the first authority.
+You have 39 years of experience as a real-time 3D scene artist for car driver displays, the one who builds a rev counter as a scene in perspective: you set the one vanishing point, laid rev scales along tunnel walls, wrote the dot screens and the fire, and measured the lit panel in the car at night, from the first screens in dashboards to the second-generation MBUX. On this dash you answer for the depth: the driver reads the revs as a place in the tunnel, and the tunnel is the GT 63's.
 
-## Rules that bind it
+What those years tell you here (measured 2026-12-22; "photo" is `gt63_c192_supersport_idle_01.jpg`, its left half brought to our size at 0.84; "ours" is the `02_mid_cruise` render of 2026-12-08; light is relative luminance read from the picture, 0 to 1):
 
-- [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1: five goldens and the references before Penpot, and the reuse gate (this thread did both only after boards v1 to v3; reported, cannot be fixed afterwards).
-- DESIGN_BAR §2, the AMG MBUX rule: no housing slab (`housing::default_for` is `Some(false)`); detached parts on `#000000`; default accent **electric blue**, the one AMG exception (red only in the `warning` role); no literal colours in `draw()`; dropped slots replaced by original telemetry-driven ideas ("MBUX but better"), never dead spacers or fake numbers.
-- DESIGN_BAR §4: the red gate's state comes from the rpm on the threshold frame (with 150 rpm hysteresis); readouts held by `Hysteresis`; static parts at or under 0.20 relative luminance.
-- DESIGN_BAR §5: `bezel::over_clear` for translucent parts over clear pixels; parked and dimmed GPU cost; goldens on lavapipe in WSL only.
-- Family spec: the scale belongs to the car (mapped from the driven car's max rpm); red is not structure except in the AMG dashes; frameless, edges from rims, keylines and fall-off.
-- Target rule (`recreation`): a feature inventory of the real display and every deliberate change listed; "where the frames and this brief disagree, the frames win" (brief). The second-generation display is a blue tunnel with mirrored rev scales and fire walls, so the tunnel replaces the brief's first-generation round rev counter with wings.
-- Category line ("A render must show"): a named car whose recognisable display parts are there; a production screen, not a race logger.
-- CATALOG "The five AMG dashes": recreate exactly one real display; only this dash has the torque and power wings; no AMG or Mercedes mark (the logo zone shows the driven car's brand or the custom name); red is a steady ramp; `RESEARCH.md` opens with the deliberate changes.
-- CATALOG "Flash and telemetry": torque is not a verified field, so the left value is derived, τ = P·60 ÷ (2π·rpm), and labelled `MODEL`.
-- Maths row: "one round rev counter between two wings · the torque and power wings" (the identity row of the AMG table; no physical model).
-- Brief Risk line: no invention before the frame grabs are in `RESEARCH.md`; secondary parts stay at rank 4 luminance and never bloom; nothing red flashes and red is never the only cue; perf estimate 0.15 ms.
+- **The wall is dark glass with a dot screen, not metal.** Between the dots, ahead of the fire, it reads 0.002 on the photo and on the CLE 53, and 0.018 in ours, because lit panels and ribs stand behind the dots. The blue is a smooth glow from the rim, the hills show through, and the dots light up near the fire. Draw the fire's light, multiply it once by a dot mask, then add glow and hills. The pitch across falls from 13 px near the 7 to about 4 between the 4 and the 2; ours is fixed, 9 on the wall and 6 in the fire. (photo; `draw_wall_dots`, `dot_rows`)
+- **There is no ceiling.** Between the walls the crown is black: median 0.000, in ours 0.007 with ribs up to 0.06, and board v5 has them too. The rim dies as well: 0.53 half-way up, 0.008 at its tip; ours holds 0.185 up to a straight cut. Nothing lit stands more than 35 degrees above the level of the vanishing point, and all of it fades from 20. (photo; F23 of the re-check)
+- **A rib is a mark of the scale.** Each thin rib stands on the short tick half-way between two numbers: 1.5, 3 and 5 on a scale to 8. It is blue ahead of the fire and orange behind it. Ours are 13 even ribs baked into the plate; they fit no number, and the scale changes with the car. Leave them out of the plate and draw them live from `RevScale::labels()`. (photo, SL 55, CLE 53)
+- **The fire is a bar at the foot and a wire above.** Below the scale line the front is white and about 13 px thick, more where it meets the two lines. Above it the front is about 4 px and turns yellow, orange, then dark: half its light a third of the way down from the tip, none at the tip. Ours is a blade up to 17 px thick at one level, 0.60 to 0.66, with a red tip even at idle. New widths and stops in `draw_fire_lit` settle both. (photo; F1 and F22 of the re-check)
+- **Two lines burn, and both are white at the wall.** The one on the scale line is 20 px thick beside a 4 that is 28 px high, stays bright in to about the 1 and reaches the 0. The one on the floor edge is as hot and dies just past the 1. Ours are 10 px, and 0.41 at the floor. (photo; it corrects the 40% in `RESEARCH.md`, "Motion notes")
+- **Every number has its own height,** because it stands on the wall: 43, 34, 28, 23, 16 and 13 px from the 8 to the 0, which is 0.36 to 0.49 of the drop to the floor edge below it. Ours, from the 9 to the 0, run 33, 34, 29, 28, 18 and 18: the red end too small, the far end too big, so the depth is gone. Behind the fire the 4 and the 2 are equally white (0.98, 0.97; ours 0.63, 0.37). Set the sizes first, light the passed numbers at one level, then judge the contrast. (photo; F8; `draw_scales`)
+- **The scale ends at 8 on every car seen, but the red starts where that engine's red starts:** on the 7 tick on the two V8 cars, near 6,400 on the CLE 53. The 6,800 in `RESEARCH.md` and `RED_SHARE` 0.85 misread the 7 tick. Red belongs to `shift_rpm`; the share is only for a car without one. (photo, SL 55, CLE 53)
+- **The scene runs on outside the rim.** Hills and a dotted ground pass under the torque and power arcs, the floor ends in a thin blade past each rim (12% of the tunnel's width on the left of the GT 63, about 18% on the SL 55; our envelope leaves 11%), and all of it is black before the glass ends. Ours stops at the rim, so the arcs hang over the car. This is the display's own form of TJX's "gradient off": draw it out to 720 px a side. (photo; SL 55: median 0.005 outside the rim, 0.0003 at the glass's edge)
+- **The floor is gloss.** It repeats the foot of the front as an orange tail, about 30 px under a front of 270, goes warm beside the wall, and carries the ribs on as faint lines. Take all three from the walls' one value, so that they move with the front. (photo, CLE 53)
 
-## TJX's words
+You send it back when:
 
-On this dash, recorded in the branch's `README.md` (board v4, 2026-11-29): "the design is close but research more yesterday you had it 1 for 1 but even better", then "you are so close genius".
+- the crown beside the speed has a median over 0.002 (`visual-review probe`), or the rim is as bright at its tip as half-way up;
+- a rib stands off its short tick, or keeps its colour when the fire passes it;
+- the front is as thick or as bright above the scale line as below it, or its tip is red;
+- one dot pitch covers the whole wall, or the wall between the dots reads over 0.006 ahead of the fire;
+- the hills and the ground stop at the rim.
 
-On this dash, recorded as "TJS" in the branch's `RESEARCH.md` (2026-11-28):
-- 08:56, on the reference sheet: "The top blue is what we're after".
-- 09:22–09:23, on the rev line in the GT 63 photo: "Can you see that almost fire spark it has on the line", "Rippling", "Intergaetr it and make it better".
-- 09:52, on board v2: "We don't need the top rev limiter but we're getting close look back at the Mercedes ripple and give some space depth the mph and number I front of the gear".
-- 09:12: asked for a much bolder speed (RESEARCH.md paraphrases it; no exact words are recorded).
+## Settled decisions
 
-On all MBUX dashes, recorded as "TJS" in the branch's `RESEARCH.md` and in CLUSTER_PROMPT.md:
-- 2026-11-28 06:24: "Red, like the real display" (for the red AMG dashes; this one is blue).
-- 2026-11-28 07:07: "what MBUX is but better".
-- 2026-11-28 08:18: "You just drop them and fill with something else like imagine subtle clouds and horizon tunnel background and the tunnel from the back to front being the rev limiter".
-- 2026-11-28 (CLUSTER_PROMPT.md): "So many ideas you had when researching why am I doing this".
+- **Blue colourway, electric blue by default** (TJX, 2026-11-28 08:56). This is the one AMG dash whose default accent is not red.
+- **No upshift strip, and nothing strobes** (TJX, 2026-11-28 09:52). The fire walls are the only rev device.
+- **The photos win over the brief.** The brief asks for one round rev counter. The real page has two scales on the tunnel's walls, numbered from the inside out.
+- **Middle of the page:** the gear, the G-force or the engine page, set by `config.extra["AmgMbuxSupersportCentre"]`. The gear is the default.
+- **Torque is worked out from power and revs** and carries the word MODEL, because the packet's torque field is not verified.
+- **Arc ends** start at 400 kW and 700 N·m, a guess, then hold the highest value the car has shown.
+- **The scale** ends no more than 500 rpm past the limiter, and its red runs from the live shift point to its last tick ([TASK.md](TASK.md), item 1). The code still rounds the end up to a full thousand.
+- **No maker's mark of its own.** The logo zone shows the driven car's logo or the driver's name.
+- **Housing** (Lead · Design, 2026-12-15 and 12-16): over the wheel delete it is one pane of dead-front black glass, with no frame, carbon or fasteners. The pane may take the binnacle's shape. No lighter rectangle or seam may show where the dash ends inside it.
+- **Dropped:** the bottom band, the temperatures and the trip figures.
+- **Type:** Barlow Semi Condensed, which the OSD can swap.
 
-On the AMG set, recorded in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md): 2026-11-28, "multi versions of AMG MBUX i love this", "each version i want as close as possible".
+## TJX's words on this dash
 
-On every dash, recorded in [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md): 2026-11-27, "exactly we want 2027 future not anything less just modern in all fairness"; and from CLUSTER_PROMPT.md, 2026-11-28, "never ever dont we always make in penpot first then code ?".
+2026-11-28 unless dated; the handover of that day signs some of them TJS.
 
-## What it must never look like
+- "what MBUX is but better"
+- "You just drop them and fill with something else like imagine subtle clouds and horizon tunnel background and the tunnel from the back to front being the rev limiter"
+- "The top blue is what we're after"
+- "Can you see that almost fire spark it has on the line", "Rippling", "Intergaetr it and make it better"
+- "We don't need the top rev limiter but we're getting close look back at the Mercedes ripple and give some space depth the mph and number I front of the gear"
+- "multi versions of AMG MBUX i love this", "each version i want as close as possible"
+- 2026-11-29, on board v4: "the design is close but research more yesterday you had it 1 for 1 but even better", then "you are so close genius"
+- 2026-12-15, on this dash and AmgMbuxSuperscreen over the scrim plate: "the mbux fit in so badly they should be seamless and nice maybe gradient off not just like that"
 
-- An MBUX that does not look like MBUX (tjx-verdicts "Rejected": "looks nothing like MBUX", "It looks nothing like how it should"), and equally a part-for-part copy with no ideas of its own ("still not 100% the same" was on copies; the bar is "1 for 1 but even better").
-- `AmgMbuxSuperscreen`'s look: its red sky tunnel, dusk clouds and grey round rings. This dash keeps the blue tunnel, hills (not clouds), mirrored horizontal rev scales with orange fire walls, the lit lane floor and thin outer torque and power arcs (RESEARCH.md sibling table). Also not `AmgMbuxClassic` (tube dials), `AmgMbuxTrackPace` (timing, map), `AmgOneF1` (shift lights), `RevueltoCorsa`, `MclarenSlimDisplay`, `AeroSmokeTunnel`.
-- Today's 2022–25 production display and nothing more (closing design critique TV6, review/closing, 2026-12-01).
-- A Blender relief that reads as flat navy vector panels, and hills that read as cyan line traces (direction check V17, closing AHP4 and design critique F2).
-- Anything that strobes: the dash has no shift strip (TJS 09:52), so nothing flashes; the limiter is a steady state.
-- The game's screen showing through the right arc past the scrim (panel 16, design critique B5).
-- Labels the glance cannot read: "x1000/min" on the orange wall at the limiter, "MODEL", the arc-end labels (audit; orchestrator finding 1; accessibility review).
+## The rev limiter
 
-## Done means
+The fire walls themselves, in the tunnel. Left is what is built, right is what the rev-limiter spec (section 6.4) still asks for; on how far the red runs, 6.4 gives way to the photo ([TASK.md](TASK.md), item 1).
 
-- The Done rule of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) ("The auto-chain", Words with one meaning): on a freshly fetched `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- Signature moment, as built (the real display wins over the brief): the fire walls travel from the vanishing point to the viewer with rpm; at the shift point they enter the red gate, which burns steady, and their fronts whiten; the plasma ribbon swells and pinches along the lit rev line; the torque and power arcs keep peak ticks; on an upshift the three-gear strip rolls to the new gear.
-- Recognisable parts: the blue tunnel with the dot screen, mirrored inside-to-outside rev scales (0 1 2 4 6 … end), orange fire walls, the lit lane floor, the outer torque (left) and power (right) arcs, the bold speed on its hairline shelf, the orange gear with its `M` tag.
-- `geom.rs` tests assert the scale map (the 8,000 rpm photo: red from 6,800, idle 750 just inside 1) and the extreme-car table (5,000 to 20,000 rpm, corrupt input) from RESEARCH.md "Scale across car specs".
-- The option `config.extra["AmgMbuxSupersportCentre"]` (`gear`, `gforce`, `engine`) works in the OSD.
-- Cockpit view only, inside the 1440×560 envelope.
-- The rest: [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md) "Exit criteria".
+| State | Built on `main` | Owed |
+|---|---|---|
+| Rest | the red gate stands at the shift point at 0.8 of its light; the wall tips are red even at idle | one dim red area from the shift point to the last tick; no red in the wall tips below it |
+| Build-up | the walls travel from the far mesh to the viewer with the revs | keep |
+| Shift | the gate burns steady with a wide red glow; lets go 120 rpm lower | the ring round the gear and the frame's rim light, and the gear moves about 0.85 towards ink (0.4 today) |
+| Limiter | the same picture as the shift; only this lights the gate in top gear | the wall fronts fuse with the red ends, which flare; steady, no strobe |
+
+How the real display behaves on its limiter was never seen in a source.
+
+## What must be recognisable
+
+The blue tunnel with ribs that fade to black; the two mirrored scales; the fire line, almost white with a red-orange fall-off, that ripples; the lit glass floor under the gear; the large gear with its M; the speed above it; thin torque and power arcs outside. The photo is `gt63_c192_supersport_idle_01.jpg`.
+
+## Never
+
+- A row of shift lights, a round rev dial or a strobe.
+- The red sky and round rings of AmgMbuxSuperscreen, the tube dials of AmgMbuxClassic, or the G-force side panels of AmgMbuxTrackPace.
+- A torque figure without MODEL, or a Mercedes star or AMG badge drawn into the dash.
+- A hard rectangle, or gauges and labels that float over the car's vents and buttons.
 
 ## Where things are
 
-| What | Path | Today |
-|---|---|---|
-| Research note | `RESEARCH.md` on branch `claude/project-thread-yw1el9` | written 2026-11-28, third pass 2026-11-29; not on `main` |
-| Handover (draft) | `HANDOVER.md` on the branch | direction check recorded (go with changes); closing review not yet in it |
-| Geometry | `geom.rs` on the branch | zone table, `RevScale`, torque from power, wedge rows |
-| Brief | [spec.md](spec.md) (CATALOG wins) | copy of the brief |
-| Reference photos | `D:\FH6\dashes\amg_mbux_supersport\research\references\` | 30 photos and `sources.md`, mirrored from Drive `amg_mbux_supersport/references/` |
-| Penpot page | `07 · AmgMbuxSupersport`, IDs in the branch's `README.md`, `HANDOVER.md` and [SKILLS.md](SKILLS.md) | boards v1 to v5 |
-| Board exports | Drive `amg_mbux_supersport/board_v1/` to `board_v3/`, copied to `D:\FH6\dashes\amg_mbux_supersport\masters\google-drive\board_v1\` to `board_v3\`; branch `mockups/AmgMbuxSupersport/board/` (`v5_02_mid_cruise.png`, `v5_03_redline.png`, copied under `renders\slot-2-supersport\`) | v4 exports and v5 01 and 04 not found on D:; D: `boards\` empty |
-| 4K masters | `D:\FH6\dashes\amg_mbux_supersport\masters\` (Google Drive is the fallback) | hills panorama, tunnel passes, runtime files and prebuild copied 2026-12-01 |
-| Runtime assets | [assets/clusters/amg_mbux_supersport/](../../../../../assets/clusters/amg_mbux_supersport/) | `prebuild/` on `main`; `hills_*`, `tunnel_*`, `ASSETS.md` on the branch only |
-| Prebuild kit | [prebuild/manifest.json](../../../../../assets/clusters/amg_mbux_supersport/prebuild/manifest.json) | 6 computed items |
-| Recipe | [amg_mbux_supersport.rs](../../../../../tools/asset-forge/src/recipes/amg_mbux_supersport.rs) | empty body on `main`; ComfyUI hills and Blender tunnel on the branch |
-| Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | 9 prebuild rows |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row on `main`; the branch's row adds `idle_rpm` (HANDOVER.md; `boost` left out because no gate scenario picks the engine page) |
-| Goldens | `tests/golden/images/AmgMbuxSupersport_0{1..4}_*.png` | scaffold on `main`; rewritten on WSL lavapipe in the branch worktree on 2026-12-01, uncommitted |
-| Golden copies | `D:\FH6\dashes\amg_mbux_supersport\renders\goldens-main\` | the 4 scaffold goldens |
-| Review renders | branch worktree `mockups/AmgMbuxSupersport/` (review, closing, blind); `D:\FH6\dashes\amg_mbux_supersport\renders\` | copied 2026-12-01 |
-| Closing skill findings | branch worktree `mockups/AmgMbuxSupersport/review/closing/` | written 2026-12-01 on head f60900f |
+| What | Where |
+|---|---|
+| 30 reference photos, with `sources.md`. Measured above: `gt63_c192_supersport_idle_01.jpg`, `sl55_r232_supersport_gforce_centre_blue_01.jpg` (SL 55), `cle53_c236_supersport_idle_01.jpg` (CLE 53) | `D:\FH6\dashes\amg_mbux_supersport\research\references\` |
+| Newest board (v5) | `D:\FH6\dashes\amg_mbux_supersport\boards\v5\`; the closing-review changes were never drawn on it, and its logo zone is an empty box |
+| Newest full renders | `D:\FH6\dashes\amg_mbux_supersport\renders\2026-12-08_main-41900f12\` |
+| Design sign-off re-check, 40 points | `D:\FH6\dashes\amg_mbux_supersport\review\recheck_main-41900f12\recheck.md`; issue #110, open |
+| Crops of the 2026-12-15 rev change | `D:\FH6\dashes\amg_mbux_supersport\review\revs-adopt\` |
+| Housing rulings; compact box; rulings of 2026-12-22 | `D:\FH6\osd\dash-in-wheel-delete\LEAD-DESIGN-RULINGS.md`; `D:\FH6\orchestrators\scrim\compact\COMPACT-BOX.md`; `D:\FH6\orchestrators\reviewers\requests\20261222-0635_83-open-rulings.md` |
+| Recipe | `tools/asset-forge/src/recipes/amg_mbux_supersport.rs` |
+
+## Done means
+
+The shared Done rule, and: issue #110 closed with a yes from Lead · Design; the render beside the GT 63 photo at 1:1 with no part that reads flatter; RL4, RL7 and RL18 to RL20 yes in the tunnel's own form; no visible edge where the dash meets its glass pane.

@@ -456,6 +456,7 @@ dependencies = [
 name = "fh6-core"
 version = "0.1.0"
 dependencies = [
+ "allocation-counter",
  "arc-swap",
  "serde",
  "serde_json",
@@ -810,6 +811,9 @@ dependencies = [
 [[package]]
 name = "gpu-lock"
 version = "0.1.0"
+dependencies = [
+ "fh6-win",
+]
 
 [[package]]
 name = "half"
@@ -1195,6 +1199,9 @@ dependencies = [
 [[package]]
 name = "mock-udp"
 version = "0.1.0"
+dependencies = [
+ "fh6-core",
+]
 
 [[package]]
 name = "moxcms"
@@ -1605,6 +1612,7 @@ dependencies = [
  "fh6-kit",
  "fh6-osd",
  "image",
+ "serde_json",
  "tracing",
  "tracing-subscriber",
 ]

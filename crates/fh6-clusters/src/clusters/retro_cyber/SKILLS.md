@@ -1,67 +1,73 @@
-# RetroCyber: skills, tools and reuse
+# RetroCyber: skills, Blender plan and motion plan
 
-The root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU and build lock rules (section 5); the phase list is [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step of CLUSTER_PROMPT.md | Load | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) | Freeze expectations first. `HANDOVER.md` "Frozen expectations" holds F1 to F15 with tolerances and the two logged tolerance changes (F8, F6). |
-| 1. R&D | web search, built-in browser, `research-scout-lead` | `RESEARCH.md` exists. Open gaps: tach bars per 1000 rpm not countable on the bench photo; the JDM left-end layout only from a low-resolution preview; no phosphor wavelengths; the lens stack from one teardown. A rework looks for a higher-resolution frontal photo and the phosphor colours for the backlight key's default. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1 to KPR5) | No pre-build kit (PREBUILD.md does not name this dash). Inventory `common/seg7.rs` (this dash added `Emission::Halo` and `SoftHalo`), `common/shift.rs`, `fh6-kit` `optics.rs`, the shared `assets/scifi/vfd_hex_mesh.png`. |
-| 2. Penpot | Penpot MCP (`gpu-lock take --lane penpot`), `driver-glance-and-motion-audit`, `automotive-hardware-parity` AHP11 | Page `07 · RetroCyber`. Outline the lettering from `assets/fonts/` before importing (Penpot swaps it for a serif); the board generator reads the dash's own `Geom`. Size the logo zone for a square emblem (the Toyota wordmark shows on Toyotas). |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` KPR8, KPR9, `comfyui-hero-textures` | The phosphor plate (seed 1906) and the graphite grain (seed 2708). Raw-material prompts only. The surround grain reads only at 2x (cold look), so a rework needs a surface that reads at 1x. |
-| 4. Blender | `blender-hero-assets` | The surround per view at two key azimuths (seed 1907). The lens face must stay 0/255 (key light 30 %, roughness 0.015, studio 1.2 % fixed the haze). |
-| 5. Direction check | `fh6-visual-review` (DC lines), `cold-reviewer`, `automotive-hardware-parity` AHP1 to AHP7 and AHP11, `optical-oled-physics-audit` OOP1 to OOP4 and OOP11, `driver-glance-and-motion-audit` DGM1, DGM2, DGM8, DGM10, DGM15, `design:design-critique` | R1 the frontal LHD bench photo, R2 the angled RHD photo. Key frames: limiter at 29 or 30, strobe 30 to 41 (bracket only), gear change at 42. |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | `mod.rs`: `Geom` per view with the stepped outline, `Scale`, `LimiterHold`, `Geom::ring_cover`, `Geom::mesh_zones`. Add the Retro rule's `config.extra` key for the display colour. |
-| 7. Verify | `rust-testing`, `gpu-lock` | GPU per state on the card in both views, parked and dimmed included (the audit measured p50 0.506 ms). Goldens on lavapipe in WSL only ([docs/goldens.md](../../../../../docs/goldens.md)). |
-| 8. Product page | `preview-export` | `mockups/RetroCyber/index.html`. |
-| 9. Handover | `program/HANDOVER_TEMPLATE.md` | Append a rework section; list the OSD keys (Retro rule). |
-| 10. Closing review | `fh6-visual-review` V1 to V26, the four quality-bar skills, `design:design-critique`, `design:accessibility-review`, `rust-review` with `rust-skills`; the six-lead panel (`hmi-design-director` with hat 3C, `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`) and `review-panel-checker`, per [panel.md](../../../../../.claude/skills/fh6-visual-review/references/panel.md) | This dash merged before the panel rule and has never had a panel (`BEFORE_THE_PANEL` in `tests/review_panel_gate.rs`). A rework runs it and takes `retro_cyber` off that list. |
+| The sheet for Lead · Design | `automotive-hardware-parity`, `driver-glance-and-motion-audit` | Item 1 of [TASK.md](TASK.md): the photo, R2.5 and the changed board at one scale |
+| Plates v3 | `film-grade-hardware`, `blender-hero-assets`, `optical-oled-physics-audit` | Fixes and moulding in one render, checked on every light key |
+| Code to the board in force | `rust-best-practices`, `instrument-motion` | `mod.rs` on the branch, one file; shared `common/seg7.rs` |
+| Look at the code render | `fh6-visual-review`, `automotive-hardware-parity` | Both views beside the board in force and beside `bench_lhd.jpg` at the same size |
+| Verify | `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Four tube colours, both views, held shift and held limiter |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel | Run by orch-retro |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `common/seg7.rs` (`Seg7Digit`, `Emission::Halo`, `Emission::SoftHalo`, `draw_scanlines`): every seven-segment figure and the local glow with no bloom pass. Request 3 asks for a scanline origin argument so the dash's copy of the period rule can go.
-- `common/shift.rs` (`ShiftLights`, reduced-flash breath): the six-pod bracket defers to it in reduced-flash mode.
-- `common/label.rs` (`MicroLabel`, `LogoZone`): the printed labels and the logo zone under the tach legend.
-- `fh6-kit` `optics.rs` and `paint.rs` (`OpticalGlass`): the one lens over the panel, with the studio key swinging with lateral G. The kit draws glass over its full bounds even under a clip (request 1, the kit thread "Speed up the kit's glass layer").
-- `fh6-kit` `anim.rs`, `stack_str.rs`, `text.rs`: springs, figures without allocation, Titillium Web labels.
-- `housing.rs` and `review.rs`: the housing toggle and the review states.
-- Library gaps the handover names: glass trimmed under a clip, and the single-frame glass spikes of about 0.3 ms (request 1); an emissive target only when something blooms (request 2); the scanline origin (request 3); named arguments in recipe ledger rows (request 4).
+Only the moulding and its lip are a Blender render; the kit draws the rest live. The rows follow the real meter from the eye to the back.
 
-## Assets
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Moulding round the lens | black grained plastic in the car; here anodised graphite, 21 px wide (hood 17), passed at R0 | a rolled shoulder, bright above and dark below, a ledge, a bright land, a black wall down to the lens | a fine moulded grain, none today | v2 BACK on a cut corner; the recipe now splits every chord to 0.1 px, not rendered yet. The profile is still one round bevel; shoulder, ledge, land and wall have their yes ([TASK.md](TASK.md), item 1). `Part::extrude` takes one bevel and one material, so build it with `Part::mesh` and a material per band: `mat::anodised`, `mat::leather` for the grain, `mat::matte` for the wall | it has a top, a step and a wall, and its light changes along the length |
+| Inner lip | polished gunmetal (`mat::polished`), 5 px, roughness 0.2 | a thin line that fades away from the key | none | v2 BACK: glints at 1.0; `knee` in the recipe now stops them at 0.34, not rendered yet. Asset check passed the metal | the line starts and ends; at most 0.35 on each key |
+| Smoked front | three layers in the car, one a tinted VFD filter; here one sheet of PMMA | its rounded edge bends the light (`OpticalGlass`, `Dispersion::PMMA`); on the flat face one soft band that ends before the digits | none | in the branch's code: smoke in the colours, glass on the edge alone, a band of 0.005 | the band is seen in a still, black stays `#000000` elsewhere |
+| White print | matt white ink on the front: labels, numerals, figures, pictograms, never a unit | crisp, no halo; it floats in front of the light | none | in code at 0.25 (`PRINT_LUMINANCE`); "MPH" and "G" are lit phosphor | no glow round a letter |
+| Black mask | a black sheet with a window for each tube | none | none | nothing to draw: `#000000` | no tube frame, pin or trace shows |
+| VFD glass packages | four glass boxes: oil with turbo, fuel, centre, temperature; the temperature one is set at an angle to match the fuel gauge | a faint edge where each package ends | none | proposal: not on the board; the real windows show black on black | only seen on the stretched view, never as an outline |
+| Filaments | oxide-coated tungsten wires under tension, in front of the grid | dark hairs over lit parts only | none | in code: three per window at 20, 50 and 80% (the real count is not known) | at most one wire crosses a row of blocks |
+| Control grid | a fine metal mesh over the segments; a real one's wires cover about 10% (the chat's note in `mod.rs`) | dark over lit parts only | `assets/scifi/vfd_hex_mesh.png` | in code; strength 0.22 (was 0.42) | mesh cells show, no moiré at 4K |
+| Lit phosphor | powder on glass, one even colour up to a crisp edge: blue-green zinc oxide for readings, yellow-green for scales, red-orange for the red zone | no halo of its own; a tight one comes from the front | `phosphor_grain.png`, computed, tiled at 512 px | v2 BACK: digital noise. The new plate is in the recipe: grain of one drawn px, sd/mean 0.03 (was 0.211), dark and bright tails alike. A flat fill passes too | mesh cells, no speckle |
+| Unlit segments | dark teal at 4%, nearly gone, as the powder is behind the smoked front of `bench_lhd.jpg`; never cream | none; the smoke dims them twice | same grain | in code at 7% (`GHOST_LEVEL`), to change | they read as segments, not dirt |
 
-- Pre-build kit: none (PREBUILD.md does not name this dash).
-- Recipe: [tools/asset-forge/src/recipes/retro_cyber.rs](../../../../../tools/asset-forge/src/recipes/retro_cyber.rs) (425 lines): the ComfyUI phosphor plate and graphite grain (SDXL), the Blender surround per view and key light, and the folder's `ASSETS.md`. State: the stepped-outline surround (rendered on the PC's card, 28 Nov 05:27 UTC). The rust review left open: the SDXL cache fingerprint omits steps and cfg; the recipe's geometry is hand-copied from the dash.
-- Commands:
-  - `cargo run --release -p asset-forge -- --lane cloud --masters retro_cyber build --set retro_cyber`
-  - `cargo run --release -p asset-forge -- cloud down` when the batch ends
-- Work the brief, research and audit call for: VFD packages that read as hardware even when unlit (the audit sees near-invisible smudges); the grid mesh and filament wires of change F reading at 1:1 over lit phosphor only; a surround material that reads at 1x; the period phosphor colours as the default of the display-colour key.
-- Masters go to `D:\FH6\dashes\retro_cyber\masters\`; the Drive folder `FH6 WheelDash v2 - 4K Masters\retro_cyber\` is the fallback.
+## Motion plan
 
-## Penpot
+In the branch's code (`mod.rs` at `517ecea6`, board R2.3), not rendered yet. A tube has no inertia: zinc oxide goes dark in 1 to 10 µs ([phosphor table](https://en.wikipedia.org/wiki/Phosphor), P24). So light switches; only values are held.
 
-- Page `07 · RetroCyber`, `6fe75c5e-bb22-8084-8008-fd924684ddca`, file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`.
-- Boards (3840 × 2160): cockpit 01 idle `347e5ae2-9e0b-80b1-8009-03889f3834ca`, 02 mid cruise `347e5ae2-9e0b-80b1-8009-038896a7afaf`, 03 redline strobe `347e5ae2-9e0b-80b1-8009-03889ff4af02`, 04 drift braking `347e5ae2-9e0b-80b1-8009-0388a0e0841c`; hood 01 `347e5ae2-9e0b-80b1-8009-0388a19f0a16`, 02 `347e5ae2-9e0b-80b1-8009-0388a8b4027a`, 03 `347e5ae2-9e0b-80b1-8009-0388a9a8f9e2`, 04 `347e5ae2-9e0b-80b1-8009-0388aaa292ab`; motion notes `347e5ae2-9e0b-80b1-8009-03890a6cdf00`. The first design's boards stay on the page as "superseded · ...".
-- How to write to Penpot: [docs/design/PENPOT.md](../../../../../docs/design/PENPOT.md). Export boards to `D:\FH6\dashes\retro_cyber\boards\`.
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Tach bars | rpm | whole bars switch on the frame: 100 rpm each, 200 above a 12,000 scale, 250 above 24,000 | kit | built |
+| Tach on the limiter | the bouncing rpm | holds the peak 0.1 s, then sinks 400 rpm/s; band 200 rpm; a gear change ends it | kit | built |
+| Red segments | `shift_rpm`, rpm | all but the last light together on the shift's frame, 250 rpm a segment whatever the bars do; the last stays dark until the limiter; off with `no_shift_cue` | kit | built, but the last lights with the others: to change |
+| Limiter tip | `on_limiter`, `limiter_held` | the driver's style (`input.limiter_style`): Strobe, 10 Hz, half on, opens lit, on `on_limiter`; Breath, 2 Hz, and Steady on `limiter_held`, 0.5 s longer, like all else that changes on the limiter. Steady is the strobe's lit frame, held | kit | built; flash audit not run |
+| Speed | speed | 0.6 step hold; segments switch, no fade | `common/seg7.rs` | built |
+| Gear | gear | switches on the frame, no morph | seg7 | built |
+| G readout | lateral G | refreshed at 5 Hz with a hold | seg7 | built |
+| Side gauges | throttle, brake, slip, power, boost | whole segments; the power scale changes range only under 10% throttle | kit | built |
+| Print over the light | felt G | the print shifts by at most 2 px, at 1.5 g, smoothed over 0.08 s; the lit cells stand still, and mesh and wires stay with them, a few mm behind the print in the car | kit | the code does the reverse (`PARALLAX`): mesh 1 px, wires 3 px, print 0 |
+| Light on lens and moulding | lateral G | `VirtualLight`; two keys blended; the lens band slides 24 px at full G | two sprites and glass | built |
+| Sector boot | the first race start | filaments warm 0.15 s, then 8 sectors of 40 ms, 0.52 s in all; gear and speed live at once. The 50 ms decay is a house value, a real tube has none | kit | built; in no review sequence yet |
 
-## Review commands
+## Reuse
 
-Run from the repo root. `VR` is `cargo run --release -p visual-review --` (CPU, no lock). Run each in both views (`hood_<state>` files for the hood).
+- `common::seg7` (digits, ghosts), `SpeedReadout`, `VirtualLight`; `fh6_kit::logo::draw` for the logo zone; `OpticalGlass` with `Dispersion::PMMA`. Leave `draw_scanlines` to the CRT dashes: a VFD has no scan lines.
+- `Geom::cue_poly` shows how to draw a bowed run as one polygon. The band's halo is drawn in pieces of about 52 px (`HALO_PIECE`), not bar by bar: that is how a band of up to 121 bars stays cheap.
+- The computed powder in the recipe (`powder_source`, seed 61906) serves any other VFD or CRT dash. The strobe tip that never goes dark is a pattern for segment displays.
 
-| Command | Lock |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster RetroCyber` (read the GPU time of every state against 0.5 ms) | `gpu.lock` (`gpu-lock run`) |
-| `$VR glance mockups/RetroCyber/02_mid_cruise_cockpit.png --anchor cockpit --zone ...` (gear, speed, G) and the hood equivalent | none |
-| `$VR flash mockups/RetroCyber/sequence --frames 30-41` | none |
-| `$VR motion mockups/RetroCyber/sequence` (stalls, the boot frames) | none |
-| `$VR static` over the four states of each view and the sequence | none |
-| `$VR stretch mockups/RetroCyber/02_mid_cruise.png --view cockpit` (the lens face at 0/255) | none |
-| `$VR tiles mockups/RetroCyber/02_mid_cruise.png --anchor cockpit --region ... --zoom 3` (the 3x macro of phosphor, mesh and ring) | none |
-| `$VR cvd mockups/RetroCyber/03_redline_strobe.png` | none |
-| `$VR blind mockups/RetroCyber --seed <n> --anchor cockpit --mask <logo zone>` | none |
-| `cargo test -p fh6-clusters retro_cyber` | build lane |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane (no GPU) |
-| `cargo test -p fh6-clusters --test review_panel_gate` | build lane |
-| `FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters retro_cyber` on lavapipe in WSL, then twice without it | lavapipe in WSL, no card |
-| live bench: `mock-udp --scenario bmw_m4_cs` and `FH6_WheelDash --demo --cluster RetroCyber --stats --bench-seconds 60 --bench-out mockups/RetroCyber/live_bench.md`, plus a ☐ scaffold, plus `--scenario parked` | `gpu.lock` |
+## Commands
+
+```
+cargo test -p fh6-clusters retro_cyber
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters retro_cyber build --set retro_cyber
+cargo run --release -p preview-export -- --cluster RetroCyber --out D:\FH6\dashes\retro_cyber\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\RetroCyber\held_sequence --frames 45-71
+```
+
+Render once with the default Porsche, and once with `--car 460` (the 1992 Supra) for finding F34.
+
+## Gaps
+
+- The hold of a bouncing rpm lives twice: `PeakHold` here and `LimiterHold` in `porsche_analog/readout.rs`. A shared one in `common/` would serve every dash with a bar or needle.
+- No moulded-plastic grain with a wide rolled shoulder in the hero library, and no part with a shoulder, ledge, land and wall for an outline that is not round.
+- No shared part for a bowed band of close bars in one draw: `common/tach.rs` has an arc, a straight bar and chevrons.

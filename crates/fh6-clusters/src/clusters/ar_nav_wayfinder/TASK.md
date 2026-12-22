@@ -1,78 +1,81 @@
 # ArNavWayfinder: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: plates. R3.1 passed R0 on 2026-12-16. R3.2 turns the flat rails into light kerbs that light the road. It passed R0 on 2026-12-22 at 11:54 UTC, cockpit, hood and compact, with four changes and no new R0. Lead · Design also answered the four questions about it (items 1 and 3).
+- Plates v3 failed the chat's own check (ground too dark, the gate one flat grey), so nothing is with Asset check. New plates come from the look test's parts, after R3.2.
+- The code without drawing is on the branch with its tests: `road_memory.rs`, `view.rs`, `revs.rs` and `guide.rs` (`b397ab07`). `mod.rs` still draws the scaffold.
+- The branch is at `2b71dac4` (2026-12-22 10:22 UTC, with `main` merged in, pushed). Recipe v3, its runtime files and a bench under `tools/bench-render/src/bin/` are uncommitted in the chat's worktree.
+- Found for these pages on 2026-12-22, numbers in `AGENTS.md`. Put right since then: the gate is 1.0 m tall, the bare kerb face is dark, the memory takes the slope off. Still open: the light picture holds stones that stand still, the kerbs end 7.8 m ahead, and the memory's direction comes in steps of 0.5 m.
+- Needs: Penpot now, with the 3070 for one look test; then the 3070 for the plates, a review, a build slot, WSL goldens and a panel seat. Tests and clippy run on GitHub.
+- These pages were rewritten on 2026-12-21 from `origin/claude/dash-ar-nav-wayfinder-c8d1eb` at `6671b848`. The old ones are in `D:\FH6\dashes\ar_nav_wayfinder\archive\pages_2026-12-21\`.
 
-- Status on `main`: ☐ not started; `mod.rs` is the scaffold.
-- Research: the pre-research `RESEARCH.md` of 2026-11-28; step 1 checks are open.
-- Board: none. Assets: none (no pre-build kit, no bespoke asset). Code: the scaffold. Goldens: 8 (cockpit and hood), drawing the scaffold.
-- Thread, branch, pull request: none.
+## Next action
 
-## Audit 2026-12-01
+Write the kerbs and the gate's light of item 1 into the board's scripts and the recipe, with the other changes of the R0. That needs no lane, and the plates wait for it. Then render them on the 3070 in one look test (one to three minutes), with the light picture of the road without `stones` and `grit`, and draw UNCHARTED as one fading line. Hold the cockpit at 1:1 against the "You send it back when" lines of [AGENTS.md](AGENTS.md), then go on to item 2.
 
-No findings recorded for this dash in `D:\FH6\audit\2026-12-01\findings.md`.
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
-
-## What is left, in order
-
-### 1. Open the thread
-Post the introduction with `DASH ArNavWayfinder` as its first line, the rule files of this folder, and what done looks like; open a draft pull request with the first push, its title starting with `ArNavWayfinder`.
-- Done when: the introduction is posted and the draft pull request is open.
+### 1. Board R3.2, everything in one round
+Lane: the 3070, Penpot, a build slot, a review
+R3.2 passed R0 on 2026-12-22 at 11:54 UTC. Its four changes stand in `D:\FH6\dashes\ar_nav_wayfinder\boards\R3.2_review_orch-reviewers\FINDINGS.md`; one picture of the four goes to Lead · Design with the plates.
+- Lead · Design's five points: the bare kerb face, the fade at gear and sill, one picture in a slide, feet with mph, hood and compact. Drawn on R3.2.
+- The gate at its true size, so that it grows as it comes. The mark of constant size is the amber light on the road at its foot, never under 64 px wide. Nothing above the gate, where the gear stands. Its lines stay 3 px thick or more (Lead · Design, 2026-12-22, no. 138).
+- In the cockpit and the compact layout, plain kerbs that leave the picture at both bottom corners: picture B of `D:\FH6\dashes\ar_nav_wayfinder\boards\R3.2\R32_ruling139.png`. They fade out before the envelope ends, so no cut edge shows. The hood keeps its end plates (Lead · Design, 2026-12-22, nos. 139 and 274).
+- The gate at 110, 74, 48 and 20 m, one of them seen once (dashed) and one passed.
+- UNCHARTED: one line, no gate, no target gear, and no lap delta, because no road is matched (RESEARCH 10.2 item 3).
+- The colour-vision sheet again: R3.1 passed RL19 with an outer hairline at the shift, and the look test shows none. Drawn on R3.2.
+- The pane for the no-wheel cockpit, and the compact 1200 x 540 layout: gear cap at least 168 px, speed at least 84 px in its own pixels (72 and 36 px over the GT-R). Drawn on R3.2.
+- The road's GPU time: its pictures and its grain in a small kit build, timed by `preview-export`. Over 0.5 ms the road's texture goes first.
+Done when: the points not yet drawn are drawn, Lead · Design has the picture of the four changes, the road's GPU time is known, the logo or the name TJX reads at 1:1 in every picture, and `RESEARCH.md` holds their answers and the departure from the family page.
 - Done: no
 
-### 2. Step 1: check and extend the research
-Confirm each Cited point of [RESEARCH.md](RESEARCH.md); grab frames from the MBUX and VW AR footage for the board; confirm in game how FH6's racing line shows (full, braking only, off); try the unopened leads (Mercedes manual AR pages, circuit brake-marker sizes). Add the five-golden benchmark notes and the sibling-uniqueness check against `WindshieldHud`, `TeslaAdas`, `AmgMbuxTrackPace` and `F35HelmetHmd` (`DGM11`).
-- Done when: each "unconfirmed" item is answered with a source or marked still open with the reason, and the frames are in the Drive references and `D:\FH6\dashes\ar_nav_wayfinder\research\`.
+### 2. Plates v4, one job on the 3070
+Lane: the 3070, a review
+The look test's parts in the recipe, for both views: road standing and running, the kerbs of item 1, beads and gate, and the ComfyUI photo for the road's seams and patches. One build, one contact sheet (P3, P4), one row for Asset check with every master in it and a named photo of a real light kerb. Write the verdict on v3 into `HISTORY.md` first. Before a new ComfyUI photo: the seam fix is on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` first. The tiles and panoramas made between 2026-11-27 and that fix are damaged, with shards where the upscaler met leftover noise.
+Done when: Asset check says PASS to every master, and Lead · Design's 1:1 look is a yes: kerb and gate beside `03-black-titanium-G04621.png`, the road beside `ref_01`.
 - Done: no
 
-### 3. Step 1b: reuse gate
-Run `kit-and-prebuild-reuse-gate` `KPR1` to `KPR5` over the kit (`perspective`), `common/` (`adas_road`, `shift`, `ribbon`) and the hero library, and write it into `RESEARCH.md`. Name which bespoke ComfyUI and Blender assets the dash will carry, since the research lists none.
-- Done when: the inventory and the asset choice are in `RESEARCH.md`.
+### 3. Memory, camera and gate rule, tested without drawing
+Lane: none
+Still to write: the direction between two steps, the gate's fades and the light at its foot (item 1), the grain, and a fixture drive for the review states with one road twice, a crossing, a rewind, a slide and a hill. GitHub's `check` runs the tests.
+- The view swings with the slip, up to 25 degrees. The road runs out through the soft edge of the picture, as on the slide frame `D:\FH6\dashes\ar_nav_wayfinder\boards\R3.2\R32_E_slide.png`; it is never bent back to keep its far end in view (Lead · Design, 2026-12-22, no. 140).
+- One fixed camera for every car. The road does not take the game's field of view: kerbs, gates and tarmac are rendered for one camera, and the player can change that field of view (Lead · Design, 2026-12-22, no. 141).
+Done when: `cargo test -p fh6-clusters ar_nav_wayfinder` passes with the memory's tests and one for each of these: a steady 10% climb stays flat on the picture; in a steady hairpin of 12 m radius the road's far end moves by the same amount every frame, within 2 px; a gate at 48 m is 99 px wide; a gate at 20 m has its lintel below the horizon; a grain mark ends where the next frame's begins.
 - Done: no
 
-### 4. Step 2: Penpot board
-On page `07 · ArNavWayfinder`, decide RESEARCH §9: the ghost in `inkMuted` beside the gear, the ghost lead max(150 m, 4 s × v), the drift swing of the road view by β, the driving-line bytes only after check C, metres or feet, persisting the memory across sessions, the hood layout (vanishing point near y −100, chevrons near y −206), the gate thresholds, the pace light. Draw 4 states per view as separate pieces, with the ghost merge, arch flattening and the chevron-only strobe in the motion notes; check both envelopes and a square emblem (`AHP11`). Write the zone tables at the top of `mod.rs` and the IDs in `README.md`; export to `D:\FH6\dashes\ar_nav_wayfinder\boards\`.
-- Done when: the page has 4 states per view and the motion notes, the IDs are in `README.md`, and the exports are on D:.
+### 4. World position, checked in the real game
+Lane: TJX
+The charted half of this dash rests on bytes 244 to 255, which no test packet carries. Lightpainter asks the same question. The app can record every packet (`FH6_WheelDash --capture-packets <folder>`, `674c7e12`, made for the rev-limiter's check C, which orch-osd runs). Ask there whether a drive is recorded, and have one road driven twice, a hill and a rewind in it, so that TJX drives once for both dashes.
+Done when: a recording from the game shows the position following the car over one road twice, up a hill and through a rewind, `RESEARCH.md` says so, and the tests of item 3 pass on it.
 - Done: no
 
-### 5. Step 3: ComfyUI
-At least one bespoke ComfyUI asset, visibly used, chosen on the board (for example the dithered ground inside the rails at 6% luminance or less, RESEARCH §5 item 8 b), vetted at 1:1 (`KPR8`, `KPR9`).
-- Done when: it has an `ASSETS.md` row and its master is in `D:\FH6\dashes\ar_nav_wayfinder\masters\`.
+### 5. First build
+Lane: a build slot, the 3070
+Done when: `mod.rs` has no `Scaffold::new`, the review set shows CHARTED, a dashed gate, a solid gate, the target gear, a slide and the compact layout in both views, and the direction check is posted with P6.
 - Done: no
 
-### 6. Step 4: Blender
-At least one bespoke Blender asset, visibly used, chosen on the board, rendered through the hero library at 4K.
-- Done when: it has an `ASSETS.md` row and its master is on D:.
+### 6. Verify
+Lane: a build slot, the 3070, WSL goldens
+Done when: the flash audit passes on 21 or more limiter frames, top gear shows no shift look, the parallax pair proves two depths in both views, `dash_gates` passes with the matrix row updated, GPU and CPU are in budget, and the goldens match twice on WSL lavapipe.
 - Done: no
 
-### 7. Step 5: first build and direction check
-Replace the scaffold with a first build: the camera, the rails as the tach, the chevrons, the gear and speed live, the memory writing; render `02_mid_cruise` in the cockpit composite; run the direction check against the MBUX frames; post `DIRECTION CHECK ArNavWayfinder`.
-- Done when: the decision and every finding are in the handover draft and the post is made.
+### 7. Handover, closing review, panel, merge
+Lane: a review, a panel seat
+Done when: every closing line is answered, orch-apple-vision has run the panel, each confirmed finding is fixed, and `MERGED ArNavWayfinder` is posted.
 - Done: no
 
-### 8. Step 6: build
-Finish the `Cluster`: the preallocated 65,536-sample memory and spatial hash (32 m cells), localisation within ±64 samples with a ±30° heading match, gates dashed after one pass and solid after a second within 4 m, rewind and fast-travel guards, the target-gear ghost and ticks, lap delta (game fields in a race, memory timing otherwise), the hood view. Ask the coordinator if the memory belongs in `fh6-core`. Unit tests: the camera, ribbon, rail and stop-distance values of RESEARCH §4; a 90° crossing never matching; no allocation after start.
-- Done when: `mod.rs` holds no `Scaffold::new` and `cargo test -p fh6-clusters ar_nav_wayfinder` passes.
-- Done: no
+## While you wait
 
-### 9. Step 7: verify
-`preview-export` under 0.5 ms GPU in both views (the brief estimates under 0.08 ms); goldens written and checked twice on lavapipe in WSL, from a recorded fixture with two passes and a rewind so gates show; `dash_gates` green with the matrix row and `DASH_SCENARIOS` entries updated for the race fields and driving-line bytes; clippy and `rustfmt --check`; the live bench against a scaffold dash, the parked scenario, and repeated cockpit and hood switches (`DGM12`).
-- Done when: every output is in the handover.
-- Done: no
+- **The view's code.** Write the direction between two steps and the gate's fades and foot light of item 3 in files without a `Painter`, then push them, so that GitHub tests them.
+- **The grain.** Write it as one function: place, speed, slip angle and frame time in, both ends of the mark out.
+- **UNCHARTED.** Change that state in the generator to one fading line without a delta, in both views.
+- **A real light kerb.** Open the links in the R3.2 request (only search summaries were read) and in `PLATE_REFS.md`, and name one photo for Asset check's A4.
+- **`RESEARCH.md`.** Write the section "Housing in the wheel delete", which it lacks, and answer RL1 to RL22 for the kerbs.
 
-### 10. Step 8: product page and OSD
-`mockups/ArNavWayfinder/index.html` from `preview-export`; the dash in the OSD carousel with its thumbnail and option rows; the logo zone follows the driven car's brand and shows the custom name (`preview-export --osd`).
-- Done when: the page exists and the OSD live view shows all three.
-- Done: no
+## Open questions
 
-### 11. Step 9: handover
-`HANDOVER.md` from the template, with the before and after pair, perf numbers, assets, masters, the departures of RESEARCH §9, the catalog corrections of RESEARCH §4 and the shared-code requests.
-- Done when: `HANDOVER.md` is committed on the branch.
-- Done: no
-
-### 12. Step 10: closing review, panel and merge
-Walk the fixed checklist line by line, run the six-lead panel and its checker, post `REVIEW PANEL ArNavWayfinder`, then merge by root `AGENTS.md` rule 16 and post `MERGED ArNavWayfinder · <sha>`.
-- Done when: the Done rule holds on `origin/main`.
-- Done: no
+| Question | Who answers | Since |
+|---|---|---|
+| 1. Do bytes 244 to 255 hold the world position, which way does height run, and what does a rewind do to them? | a recording from the game (item 4) | 2026-11-28 |
+| 2. Does the memory live in `fh6-core`, shared with Lightpainter, or in the dash? Is it kept between sessions? | Coordinator | 2026-11-28 |
