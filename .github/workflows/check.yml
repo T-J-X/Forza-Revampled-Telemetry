@@ -76,8 +76,7 @@ jobs:
 
   test-dashes:
     needs: plan
-    # A dash's test may read a recipe of asset-forge (gt7_hood_pro/geom.rs), so a change of recipes runs them too.
-    if: needs.plan.outputs.code == 'true' || needs.plan.outputs.forge == 'true' || needs.plan.outputs.pages == 'true'
+    # After every change: the library's tests read pages, and one reads a recipe of asset-forge (gt7_hood_pro/geom.rs).
     runs-on: windows-latest
     timeout-minutes: 60
     env:
@@ -88,12 +87,25 @@ jobs:
       - uses: actions/checkout@v4
       - run: rustup toolchain install 1.100 --profile minimal; rustup default 1.100
       - if: needs.plan.outputs.code == 'true'
-        run: cargo test -p fh6-clusters --locked --no-fail-fast
+        run: |
+          # GitHub's agent starts programs with Windows' crash reports off (error mode 0x8003). On again, so that a crash leaves a dump.
+          Add-Type -Namespace Crash -Name Win -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
+          [void][Crash.Win]::SetErrorMode(0x8001)
+          New-Item -Force 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps' | Out-Null
+          cargo test -p fh6-clusters --locked --no-fail-fast
       - if: needs.plan.outputs.code != 'true'
         run: cargo test -p fh6-clusters --locked --no-fail-fast --lib --test review_panel_gate
-      # A crash (not a failed test) leaves only an exit code in the log. Windows notes the module and the place.
+      # A test program that crashes leaves only an exit code in its output. This prints every thread's stack, then the crashed one's.
+      # It ends as failed, because gh-check.sh shows the failed steps only.
       - if: failure()
-        run: Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error' } -MaxEvents 5 -ErrorAction SilentlyContinue | Format-List TimeCreated, Message
+        run: |
+          $dumps = Get-ChildItem "$env:LOCALAPPDATA\CrashDumps" -ErrorAction SilentlyContinue
+          foreach ($dump in $dumps) {
+            "What crashed: $($dump.Name)"
+            & 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe' -y 'srv*' -z $dump.FullName -c '~*k 12; .ecxr; k 40; q' |
+              Select-String ' Id: | - code |\+0x' | ForEach-Object Line
+          }
+          if ($dumps) { exit 1 }
 
   test-rest:
     needs: plan
@@ -104,14 +116,27 @@ jobs:
       - uses: actions/checkout@v4
       - run: rustup toolchain install 1.100 --profile minimal; rustup default 1.100
       - if: needs.plan.outputs.code == 'true'
-        run: cargo test --workspace --exclude fh6-clusters --locked --no-fail-fast
+        run: |
+          # Crash reports on again, as in test-dashes.
+          Add-Type -Namespace Crash -Name Win -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
+          [void][Crash.Win]::SetErrorMode(0x8001)
+          New-Item -Force 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps' | Out-Null
+          cargo test --workspace --exclude fh6-clusters --locked --no-fail-fast
       - if: needs.plan.outputs.code == 'true'
         run: cargo run -p parity-dump --locked -- tests/golden/packets
       - if: needs.plan.outputs.code != 'true'
         run: cargo test -p asset-forge --locked --no-fail-fast
-      # A crash (not a failed test) leaves only an exit code in the log. Windows notes the module and the place.
+      # A test program that crashes leaves only an exit code in its output. This prints every thread's stack, then the crashed one's.
+      # It ends as failed, because gh-check.sh shows the failed steps only.
       - if: failure()
-        run: Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error' } -MaxEvents 5 -ErrorAction SilentlyContinue | Format-List TimeCreated, Message
+        run: |
+          $dumps = Get-ChildItem "$env:LOCALAPPDATA\CrashDumps" -ErrorAction SilentlyContinue
+          foreach ($dump in $dumps) {
+            "What crashed: $($dump.Name)"
+            & 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe' -y 'srv*' -z $dump.FullName -c '~*k 12; .ecxr; k 40; q' |
+              Select-String ' Id: | - code |\+0x' | ForEach-Object Line
+          }
+          if ($dumps) { exit 1 }
 
   forge:
     needs: plan
