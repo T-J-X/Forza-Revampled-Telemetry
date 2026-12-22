@@ -451,7 +451,7 @@ mod tests {
         assert_eq!(
             host.ctl.edit.live_anchor_y,
             Some(1820.0),
-            "the default-height line follows the car"
+            "the default-height marker follows the car"
         );
 
         // A row the profile leaves alone keeps its own help; no profile, no note.

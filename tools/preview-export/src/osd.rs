@@ -201,7 +201,7 @@ const STATES: &[OsdState] = &[
     },
     OsdState {
         name: "07_fit_cluster_height",
-        caption: "Fit & camera · cluster height slider and default-height line",
+        caption: "Fit & camera · cluster height slider and default-height marker",
         drive: false,
         setup: |h, c| {
             c.cockpit_height_offset_px = 64.0;
@@ -389,7 +389,7 @@ const STATES: &[OsdState] = &[
     },
     OsdState {
         name: "26_cluster_card_long_names",
-        caption: "Cluster tab · AMG MBUX Supersport: the longest names, the centre name stepped down and the side names on two lines",
+        caption: "Cluster tab · AMG MBUX Supersport: the longest names, the side names on two lines",
         drive: false,
         setup: |h, c| cluster_card_state(h, c, ClusterTheme::AmgMbuxSupersport),
     },
