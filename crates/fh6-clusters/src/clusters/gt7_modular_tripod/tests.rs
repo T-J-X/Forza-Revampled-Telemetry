@@ -1,20 +1,30 @@
 //! The dash's numbers without a GPU: the layout, the rev instrument against
 //! `REV-LIMITER-SPEC.md`, the learned scale, the lamps and the pages. `dash_gates` draws it.
+use super::compact;
+use super::dials::label;
 use super::display::lap_time;
 use super::gauges::{boost_x100kpa, speed_end, speed_major, Fuel, Inset, Odometer, SpeedScale};
-use super::geom::{dial_deg, numeral_reach, Geom, COCKPIT, GAP_LENS, HOOD, LENSES, START_DEG, SWEEP_DEG, TIP};
+use super::geom::{dial_deg, fit, numeral_reach, Geom, Strip, COCKPIT, HOOD, LENSES, START_DEG, SWEEP_DEG};
 use super::lamps::{driven_slip, Telltales, LAMPS, SPIN, THROTTLE_CUT};
 use super::look::Look;
 use super::pages::{torque_nm, LapTable, LockBias, Page, Pager, PowerMeter, SlipMeter, Trail};
-use super::rev::{progress, rev_scale, Revs, Stage, MAX_MAJORS};
+use super::pod::fit_width;
+use super::rev::{progress, rev_scale, rev_scale_in, Revs, Stage, MAX_MAJORS};
 use super::Gt7ModularTripod;
 use crate::common::face_light::{FaceLight, STILL_DARK};
-use crate::review::{LIMITER_RPM, STATES};
+use crate::review::{DriveContext, Driver, LIMITER_RPM, SEQUENCE_DT, STATES};
 use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData};
+use fh6_kit::math::repairs;
+use fh6_kit::testing::{Offscreen, OFFSCREEN_FORMAT};
 use fh6_kit::{
-    effective_shift_rpm, vec2, Color, Gear, LimiterHold, LimiterLatch, LimiterStyle, Palette, PaletteSource, PowerUnit,
-    Shape, Signals, SpeedUnit, Tokens, Vec2, View, LIMITER_IN_PCT, LIMITER_OUT_PCT,
+    effective_shift_rpm, vec2, wgpu, Align, Cluster, Color, Gear, Kit, Layout, LimiterHold, LimiterLatch, LimiterStyle,
+    Logo, Palette, PaletteSource, PowerUnit, Rect, Signals, SpeedUnit, Tokens, Vec2, View, LIMITER_IN_PCT,
+    LIMITER_OUT_PCT,
 };
+use std::future::Future;
+use std::path::Path;
+use std::pin::pin;
+use std::task::{Context, Poll, Waker};
 
 const DT: f32 = 1.0 / 60.0;
 /// The limiters the rev spec asks for (RL15).
@@ -111,7 +121,7 @@ fn both_views_keep_every_part_in_their_envelope() {
     assert_eq!(Geom::of(View::Chase), &COCKPIT);
     assert_eq!(Geom::of(View::Hood), &HOOD);
     for g in [&COCKPIT, &HOOD] {
-        assert_eq!(g.fit(g.frame), (1.0, Vec2::ZERO));
+        assert_eq!(fit(g.frame, g.frame), (1.0, Vec2::ZERO));
         let held = |at: Vec2, r: f32| {
             let f = g.frame;
             at.x - r >= f.min.x && at.x + r <= f.max.x && at.y - r >= f.min.y && at.y + r <= f.max.y
@@ -120,7 +130,7 @@ fn both_views_keep_every_part_in_their_envelope() {
             assert!(held(p, 4.0), "pod {p:?}");
         }
         for i in [0, LENSES / 2, LENSES - 1] {
-            assert!(held(g.pod.lens(i).0, 2.1));
+            assert!(held(g.pod.strip.lens(i).0, 10.0));
         }
         // The rings and their red zone; the lamps; the pedal bars.
         assert!(held(g.speedo, g.dial_r + 12.0) && held(g.tach(), g.dial_r + 12.0));
@@ -138,35 +148,46 @@ fn both_views_keep_every_part_in_their_envelope() {
         }
         // The gear box stays inside the pod with a two-figure gear.
         let b = g.gear_box(2.0 * 1.02 * g.gear_cap);
-        assert!(b.max.x < g.pod.wb * 0.5 && b.max.y < g.pod.top + g.pod.h);
+        assert!(b.max.x < g.pod.wb * 0.5 && b.max.y < g.pod.strip.top + g.pod.h);
     }
+}
+
+/// The width and height of what a strip's strobe changes, glow included.
+fn strobe_box(strip: &Strip) -> Vec2 {
+    let tip = strip.tip_run().bounds();
+    // The tip's glow fades out in three sigmas of 2 px, and is under the audit's delta of 12
+    // grey levels from the first.
+    vec2(tip.width(), tip.height()) + Vec2::splat(2.0 * 2.0)
 }
 
 #[test]
 fn rl13_the_strobe_changes_a_box_of_at_most_42_px() {
     for g in [&COCKPIT, &HOOD] {
-        let run = g.pod.run((LENSES - TIP) as f32, (LENSES - 1) as f32, 2.0, g.pod.lens_h);
-        // The arc's own bounds are its circle's: take its ends.
-        let Shape::Arc {
-            center,
-            radius,
-            thickness,
-            start,
-            sweep,
-            ..
-        } = run
-        else {
-            panic!("the run is an arc");
-        };
-        let a = Vec2::polar(center, radius, start);
-        let b = Vec2::polar(center, radius, start + sweep);
-        // The tip's glow fades out in three sigmas of 2 px, and is under the audit's delta of 12
-        // grey levels from the first.
-        let w = (b.x - a.x).abs() + 2.0 * 2.0;
-        let h = (b.y - a.y).abs() + thickness + 2.0 * 2.0;
-        assert!(w <= 42.0 && h <= 42.0, "{w} x {h}");
+        let size = strobe_box(&g.pod.strip);
+        assert!(size.x <= 42.0 && size.y <= 42.0, "{size:?}");
         // The dark lens keeps the steady run apart from the strobe.
-        assert_eq!(GAP_LENS + 1, LENSES - TIP);
+        assert_eq!((g.pod.strip.tip, g.pod.strip.gap()), (5, LENSES - 6));
+    }
+    // The compact layout shows at 0.9 of its size at most.
+    let size = strobe_box(&compact::STRIP) * 0.9;
+    assert!(size.x <= 42.0 && size.y <= 42.0, "{size:?}");
+}
+
+#[test]
+fn a_lens_lights_on_its_rendered_cap() {
+    // The plate recipe's own formula (its `lens`): a cap's centre lies half its height under the
+    // arch at its own x, and the cap turns about that centre.
+    for strip in [&COCKPIT.pod.strip, &HOOD.pod.strip, &compact::STRIP] {
+        let half = strip.w * 0.5;
+        let r = (half * half + strip.sag * strip.sag) / (2.0 * strip.sag);
+        for i in 0..LENSES {
+            let first = -half + strip.inset;
+            let x = first - 2.0 * first * i as f32 / 99.0;
+            let y = strip.top + r - (r * r - x * x).sqrt() + strip.drop + strip.lens.y * 0.5;
+            let (at, lean) = strip.lens(i);
+            assert!(near(at.x, x, 0.01) && near(at.y, y, 0.01), "lens {i}: {at:?}");
+            assert!(near(lean.sin(), x / r, 1e-4), "lens {i}");
+        }
     }
 }
 
@@ -894,4 +915,211 @@ fn lap_times_read_as_gt7_prints_them() {
         ..Default::default()
     });
     assert!(laps.racing && near(laps.gap().unwrap_or(0.0), 0.7, 1e-3));
+}
+
+// --- The compact layout ----------------------------------------------------------------------
+
+/// The digits of the compact's numerals on their cap height (Titillium Web Bold).
+const DIGIT: f32 = 0.8235;
+
+#[test]
+fn the_host_asks_for_the_compact_layout_with_the_binnacles_box() {
+    let (config, tokens) = (AppConfig::default(), Tokens::default());
+    for view in [View::Cockpit, View::Hood, View::Chase] {
+        for target in [(3840, 2160), (5120, 1440), (1920, 1080)] {
+            let mut layout = Layout::from_config(&config, &tokens, view, target);
+            assert!(!compact::asked(&layout), "{view:?} keeps its own layout");
+            layout.envelope = compact::FRAME;
+            assert_eq!(compact::asked(&layout), view == View::Cockpit);
+        }
+    }
+}
+
+/// True when the disc of radius `r` round `at` lies in the box, corners of radius 80 included.
+fn in_the_box(at: Vec2, r: f32) -> bool {
+    let half = compact::FRAME.max;
+    let corner = 80.0;
+    let (x, y) = (at.x.abs(), at.y.abs());
+    if x <= half.x - corner || y <= half.y - corner {
+        return x + r <= half.x && y + r <= half.y;
+    }
+    vec2(x - (half.x - corner), y - (half.y - corner)).length() + r <= corner
+}
+
+#[test]
+fn the_compact_layout_stays_in_its_box() {
+    for p in compact::outline() {
+        assert!(in_the_box(p, 1.0), "roof {p:?}");
+    }
+    for i in [0, 1, LENSES / 2, LENSES - 1] {
+        let (at, _) = compact::STRIP.lens(i);
+        assert!(in_the_box(at, 18.5), "lens {i} {at:?}");
+    }
+    // The ring, its red zone, the limiter's mark and the lamp's light.
+    let ring = compact::RING;
+    let reach = ring.red[1].max(ring.mark[1]);
+    for i in 0..=100 {
+        let deg = START_DEG + SWEEP_DEG * i as f32 / 100.0;
+        assert!(
+            in_the_box(super::geom::on(compact::DIAL, reach, deg), 1.0),
+            "ring at {deg}"
+        );
+    }
+    let lamp = compact::DIAL + vec2(0.0, compact::LAMP_DROP);
+    assert!(in_the_box(lamp, compact::LAMP_R + 12.5));
+    assert!(in_the_box(compact::LOGO.max, 1.0) && in_the_box(compact::LOGO.min, 1.0));
+    // The body clears the dials, and the gear, its box and the speed keep the box rules' floors.
+    let inner = compact::DIAL.x - reach;
+    assert!(compact::outline()
+        .iter()
+        .all(|p| p.y < -140.0 || p.x.abs() < inner + 8.0));
+    const { assert!(compact::GEAR_CAP >= 168.0 && compact::READOUT_CAP >= 84.0) };
+    const { assert!(compact::SPEED_CAP >= 42.0 && compact::REV_CAP >= 42.0 && compact::BOX.cap >= 42.0) };
+}
+
+/// The least air between two of `boxes`.
+fn least_air(boxes: &[Rect]) -> f32 {
+    let mut least = f32::MAX;
+    for (i, a) in boxes.iter().enumerate() {
+        for b in &boxes[..i] {
+            least = least.min(compact::air(a, b));
+        }
+    }
+    least
+}
+
+#[test]
+fn the_compacts_numerals_stand_apart_on_every_scale() {
+    let digit = DIGIT * compact::SPEED_CAP;
+    // A unit's size: its advance at a cap height of 42 px.
+    let units = [(vec2(117.8, 42.0), 20.0, 100.0), (vec2(142.6, 42.0), 40.0, 200.0)];
+    for (unit, step, first) in units {
+        for i in 0..20 {
+            let end = first + step * i as f32;
+            let major = compact::speed_step(end);
+            let numerals: Vec<Rect> = compact::numerals(end, major, 1.0, digit, compact::SPEED_CAP).collect();
+            assert!((2..=5).contains(&numerals.len()), "{end}: {}", numerals.len());
+            assert!(least_air(&numerals) > 16.0, "{end}: {}", least_air(&numerals));
+            let own = compact::unit_box(compact::unit_at(end, digit, unit), unit);
+            for n in &numerals {
+                assert!(compact::air(&own, n) > 3.0, "{end}: the unit touches {n:?}");
+            }
+        }
+    }
+    let digit = DIGIT * compact::REV_CAP;
+    let own = compact::unit_box(compact::RPM_AT, vec2(106.4, 42.0));
+    for max in LIMITERS.into_iter().chain([13_500.0, 15_000.0, 26_000.0, 45_000.0]) {
+        let s = rev_scale_in(max, &compact::REV_STEPS);
+        assert!(s.end >= max && (s.end / s.major).fract() == 0.0, "{max}: {s:?}");
+        let numerals: Vec<Rect> = compact::numerals(s.end, s.major, 1000.0, digit, compact::REV_CAP).collect();
+        assert!(least_air(&numerals) > 2.5, "{max}: {}", least_air(&numerals));
+        assert!(numerals.iter().all(|n| compact::air(&own, n) > 5.0), "{max}");
+    }
+    // The board's place on the board's scale.
+    assert_eq!(compact::unit_at(200.0, DIGIT * 42.0, units[0].0), vec2(-24.0, 36.0));
+}
+
+fn block_on<F: Future>(f: F) -> F::Output {
+    let mut f = pin!(f);
+    let mut cx = Context::from_waker(Waker::noop());
+    loop {
+        if let Poll::Ready(v) = f.as_mut().poll(&mut cx) {
+            return v;
+        }
+        std::thread::yield_now();
+    }
+}
+
+#[test]
+fn the_compact_layout_draws_whole_without_its_render() {
+    const TARGET: (u32, u32) = (3840, 2160);
+    let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
+    desc.backends = wgpu::Backends::NOOP;
+    desc.backend_options.noop.enable = true;
+    let instance = wgpu::Instance::new(desc);
+    let adapter = block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default())).expect("no-op adapter");
+    let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())).expect("no-op device");
+    let tokens = Tokens::default();
+    let mut kit = Kit::new(&device, &queue, tokens.clone()).expect("kit");
+    let fonts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
+    kit.fonts_mut().load_dir(&fonts).expect("fonts");
+    kit.bind_font_roles();
+    let target = Offscreen::new(&device, TARGET.0, TARGET.1);
+    let config = AppConfig::default();
+    let palette = Palette::family(&tokens, "race");
+    let logo = Logo {
+        custom_name: "TJX".into(),
+        ..Logo::default()
+    };
+    let mut layout = Layout::from_config(&config, &tokens, View::Cockpit, TARGET);
+    layout.envelope = compact::FRAME;
+    let since = repairs();
+    let review = STATES.iter().map(|s| s.telemetry());
+    // Reverse, the tenth gear on its limiter, and a car that turns 18,000 rpm.
+    let more =
+        [(0, 1200.0, 8700.0), (10, 8690.0, 8700.0), (3, 17_600.0, 18_000.0)].map(|(gear, rpm, max)| FH6TelemetryData {
+            gear,
+            current_engine_rpm: rpm,
+            engine_max_rpm: max,
+            ..STATES[1].telemetry()
+        });
+    for (i, packet) in review.chain(more).enumerate() {
+        let mut dash = Gt7ModularTripod::new(&mut kit.setup(&device, &queue, None));
+        let ctx = DriveContext {
+            config: &config,
+            palette: &palette,
+            tokens: &tokens,
+            fonts: kit.font_choice(None),
+            logo: &logo,
+            view: View::Cockpit,
+            limiter_style: LimiterStyle::Strobe,
+        };
+        let mut driver = Driver::new();
+        for _ in 0..30 {
+            driver.step(&mut dash, &packet, &ctx, SEQUENCE_DT);
+        }
+        // The frame is whole once every glyph it uses is in the atlas.
+        for _ in 0..64 {
+            let mut p = kit.begin_frame(&layout);
+            dash.draw(&mut p, &layout);
+            // The default faces keep the board's sizes: nothing had to shrink to fit.
+            let mut gear = label(dash.faces.gear, compact::GEAR_CAP, Color::WHITE, Align::Center);
+            fit_width(&p, "8", &mut gear, compact::GEAR_ROOM - compact::BESIDE);
+            fit_width(&p, "1O", &mut gear, compact::GEAR_ROOM);
+            let mut speed = dash.figure(&p, compact::READOUT_CAP, Color::WHITE, Align::Center);
+            fit_width(&p, "888", &mut speed, compact::READOUT_ROOM);
+            assert_eq!((gear.cap, speed.cap), (compact::GEAR_CAP, compact::READOUT_CAP));
+            if kit.scene().missing_glyph_count() == 0 {
+                break;
+            }
+            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+            kit.render(
+                &device,
+                &queue,
+                &mut encoder,
+                target.view(),
+                OFFSCREEN_FORMAT,
+                TARGET,
+                1.0,
+            );
+            queue.submit([encoder.finish()]);
+            kit.frame_submitted();
+        }
+        let scene = kit.scene();
+        assert_eq!(scene.missing_glyph_count(), 0, "packet {i}");
+        assert_eq!((scene.dropped(), scene.non_finite_count()), (0, 0), "packet {i}");
+        assert!(scene.instance_count() > 100, "packet {i} draws its parts");
+        // Everything lands in the box round the anchor, but for the last of a glow's fade.
+        let own = scene.bounds();
+        let soft = Vec2::splat(3.0);
+        let (min, max) = (
+            layout.anchor + compact::FRAME.min - soft,
+            layout.anchor + compact::FRAME.max + soft,
+        );
+        assert!(
+            own.min.x >= min.x && own.min.y >= min.y && own.max.x <= max.x && own.max.y <= max.y,
+            "packet {i}: {own:?}"
+        );
+    }
+    assert_eq!(repairs(), since, "the kit had to repair a value");
 }

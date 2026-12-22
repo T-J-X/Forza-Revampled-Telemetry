@@ -215,7 +215,7 @@ impl Gt7ModularTripod {
         let figure = self.figure(p, cap, look.figures, Align::Right);
         let at = w.max - vec2(right, 18.0);
         let centi = self.g_shown.clamp(0, 999);
-        keyed(p, g, look, at, &figure, |p, at, style| {
+        keyed(p, g.hood, look, at, &figure, |p, at, style| {
             crate::common::race::draw_fixed(p, at, centi, 2, style);
         });
         let unit = label(self.faces.label, 13.0, look.scale(), Align::Left);
@@ -261,7 +261,7 @@ impl Gt7ModularTripod {
         for (i, value) in self.power.figures().into_iter().enumerate() {
             let y = c.y + rows[i];
             let figure = self.figure(p, [s.figure, s.second][i], look.figures, Align::Right);
-            keyed(p, g, look, vec2(c.x + 58.0, y), &figure, |p, at, style| {
+            keyed(p, g.hood, look, vec2(c.x + 58.0, y), &figure, |p, at, style| {
                 p.number(at, value, super::cells(value), style, None);
             });
             p.text(vec2(c.x + 66.0, y), names[i], &small);
@@ -308,7 +308,7 @@ impl Gt7ModularTripod {
         let _ = write!(text, "{}.{}", self.digit(tenths / 10), self.digit(tenths % 10));
         let figure = label(self.faces.gear, s.slip_figure, look.figures, Align::Center);
         let (up, down) = if g.hood { (18.0, 6.0) } else { (16.0, 14.0) };
-        keyed(p, g, look, c - vec2(0.0, up), &figure, |p, at, style| {
+        keyed(p, g.hood, look, c - vec2(0.0, up), &figure, |p, at, style| {
             p.text(at, text.as_str(), style);
         });
         let small = label(self.faces.label, 13.0, look.scale(), Align::Center).tracking(0.021);
@@ -354,7 +354,7 @@ impl Gt7ModularTripod {
             // At most six characters: the write always fits.
             let _ = write!(text, "{percent}:{}", 100 - percent);
             let figure = label(self.faces.figure, cap, look.figures, Align::Center);
-            keyed(p, g, look, vec2(c.x, y + down), &figure, |p, at, style| {
+            keyed(p, g.hood, look, vec2(c.x, y + down), &figure, |p, at, style| {
                 p.text(at, text.as_str(), style);
             });
         }

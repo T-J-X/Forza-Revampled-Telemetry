@@ -255,32 +255,43 @@ pub(super) struct Scale {
 
 /// The most numerals a ring takes before they crowd (one every 23°).
 pub(super) const MAX_MAJORS: f32 = 12.0;
+/// The full layouts' steps between the numerals, each with the most of them it is used for: whole
+/// thousands, and coarser ones once more than twelve would crowd the ring.
+const STEPS: [(f32, f32); 4] = [
+    (1000.0, MAX_MAJORS),
+    (2000.0, MAX_MAJORS),
+    (5000.0, MAX_MAJORS),
+    (10_000.0, MAX_MAJORS),
+];
 /// The scale when the packet carries no limiter: the ring and its numerals stay, unlit.
 const UNKNOWN_REVS: Scale = Scale {
     end: 8000.0,
     major: 1000.0,
 };
 
-/// The tachometer's scale for a limiter: whole thousands, coarser steps once more than twelve
-/// numerals would crowd the ring. The red zone and the limiter mark sit at the car's own rpm on
-/// it (RL15), so a rounded end never stands for either.
+/// The full layouts' tachometer scale for a limiter.
 pub(super) fn rev_scale(limiter: f32) -> Scale {
+    rev_scale_in(limiter, &STEPS)
+}
+
+/// The tachometer's scale for a limiter in the first of `steps` (the rpm between two numerals,
+/// and how many of them fit) that reaches it. The red zone and the limiter mark sit at the car's
+/// own rpm on it (RL15), so a rounded end never stands for either.
+pub(super) fn rev_scale_in(limiter: f32, steps: &[(f32, f32)]) -> Scale {
     let limiter = finite_or(limiter, 0.0);
     if limiter < MIN_LIMITER_RPM {
         return UNKNOWN_REVS;
     }
-    for major in [1000.0, 2000.0, 5000.0] {
-        let steps = (limiter / major).ceil();
-        if steps <= MAX_MAJORS {
-            return Scale {
-                end: steps * major,
-                major,
-            };
+    let mut scale = UNKNOWN_REVS;
+    for &(major, most) in steps {
+        let majors = (limiter / major).ceil();
+        scale = Scale {
+            end: majors.min(most) * major,
+            major,
+        };
+        if majors <= most {
+            break;
         }
     }
-    let major = 10_000.0;
-    Scale {
-        end: (limiter / major).ceil().min(MAX_MAJORS) * major,
-        major,
-    }
+    scale
 }

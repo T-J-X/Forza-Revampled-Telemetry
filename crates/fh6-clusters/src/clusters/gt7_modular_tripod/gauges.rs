@@ -167,6 +167,11 @@ impl SpeedScale {
         }
     }
 
+    /// The end the scale stands on or is gliding to.
+    pub fn end(&self) -> f32 {
+        self.end
+    }
+
     pub fn animating(&self) -> bool {
         !self.shown.settled(self.end, 0.05)
     }

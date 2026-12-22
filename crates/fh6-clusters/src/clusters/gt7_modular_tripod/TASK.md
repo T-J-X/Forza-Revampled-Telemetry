@@ -7,7 +7,7 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 - Thread: "Build Gt7ModularTripod dash". Branch `claude/dash-gt7-modular-tripod`, draft pull request #149.
 - Board r5.1: R0 PASS (Lead · Design, 07:09 UTC). Plate v2 passed both plate checks on 12-16; plate v3 (better metal, the garage in the glass, larger lamp lenses, a logo window) is in the recipe and not rendered yet.
 - Code: complete, on the shared limiter hold, limiter style, Face light and keyline. GitHub run 51019285839 is green on `ba7730af`: lint, every test, the dash gates, parity, the release tools.
-- Compact layout for a car's own binnacle: R0 PASS (Lead · Design, 10:20 UTC); its hardware is in the plate recipe, so cockpit, hood and compact render in one batch. Its code waits for the shared way to ask a dash for it (pull request 130).
+- Compact layout for a car's own binnacle: R0 PASS (Lead · Design, 10:20 UTC); its hardware is in the plate recipe, so cockpit, hood and compact render in one batch, and its code is in `compact.rs`. It shows when the host gives the dash the binnacle's box as its envelope; the shared side (pull request 130 and what follows it) does not do that yet.
 - Goldens on the branch still show the scaffold.
 
 ## What is left, in order
@@ -19,7 +19,7 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 | 3 | ComfyUI garage, computed matrix | `ASSETS.md` rows, masters on D: | recipe yes, final render no |
 | 4 | Plate v3 in Blender | rendered at 3x; caps hold on all three keys (0.35 and 0.195); Tools · Asset check PASS and Lead · Design's look check at 1:1 | no |
 | 5 | First code render and direction check | `preview-export` review set, the four live fixes of R0 measured (gap figure 4.5:1, box digit 4.5:1, G figure one step heavier, G ring labels 2.5:1), `DIRECTION CHECK Gt7ModularTripod` posted, also with a round or square badge and with the name TJX | no |
-| 6 | Compact layout for the binnacle | drawn again on the board for the 1200 x 540 box (`D:\FH6\orchestrators\scrim\compact\COMPACT-BOX.md`), R0, then code | board and R0 yes, code no |
+| 6 | Compact layout for the binnacle | drawn again on the board for the 1200 x 540 box (`D:\FH6\orchestrators\scrim\compact\COMPACT-BOX.md`), R0, then code; its first picture needs the host's side and is a round of its own after the merge | board, R0 and code yes, picture no |
 | 7 | Verify | GitHub green on the exact head; GPU under 0.5 ms in both views; goldens written and checked twice on lavapipe; live bench (tell TJX first); flash audit over 21 or more limiter frames; blind set; OSD row and thumbnail | tests yes, the rest no |
 | 8 | Handover, product page, closing review | `HANDOVER.md` with the DGM and IM lines and the run number; `READY FOR GATE` in `mail\orch-motorsport.md` | no |
 | 9 | Gate, six-lead panel, merge | root `AGENTS.md` rule 16, `MERGED` posted, rule 17 | no |

@@ -1,9 +1,9 @@
 //! Drawing: GT7's rev pod. The rendered plate carries the smoked glass, the rail and the
 //! hundred lens caps; this lights the lenses, tints the glass on the game's braking cue, and
 //! sets the speed, the gear and the suggested-gear box. And the telltales under the dials.
-use super::dials::label;
-use super::geom::{Geom, GAP_LENS, GEAR_DROP, GEAR_LEFT, KERB_R, LENSES, SPEED_RIGHT, TIP};
-use super::hardware::{self, kerb_ring, lamp_at, lens, LIGHTS};
+use super::dials::{label, speed_name};
+use super::geom::{BoxSize, Geom, Strip, BOX, GEAR_DROP, GEAR_LEFT, KERB_R, LENSES, SPEED_RIGHT};
+use super::hardware::{self, fill_lens, kerb_ring, lamp_at, LIGHTS};
 use super::icons::Icon;
 use super::lamps::LAMPS;
 use super::look::{self, Look};
@@ -12,7 +12,7 @@ use super::Gt7ModularTripod;
 use crate::common::label::{keyline_offset, keyline_width, KEYLINE_ALPHA};
 use fh6_kit::math::finite_or;
 use fh6_kit::{
-    vec2, Align, BlendMode, Color, Gear, Glow, Gradient, Painter, Shape, SpeedUnit, Stroke, TextStyle, VAlign, Vec2,
+    vec2, Align, BlendMode, Color, Gear, Glow, Gradient, Painter, Rect, Shape, Stroke, TextStyle, VAlign, Vec2,
 };
 
 /// A lit lens keeps its red body and takes a hot line down its middle: how far each is lifted to
@@ -20,8 +20,6 @@ use fh6_kit::{
 const CORE: f32 = 0.33;
 const SHIFT_BODY: f32 = 0.56;
 const TIP_BODY: f32 = 0.80;
-/// The hot line stands this far inside its lens (across, along).
-const CORE_INSET: Vec2 = vec2(1.5, 2.5);
 /// The light a lit run throws on the rail (sigma, strength), and the tip's own.
 const SPILL: (f32, f32) = (5.0, 0.32);
 const SHIFT_SPILL: f32 = 0.42;
@@ -40,8 +38,6 @@ const UNIT_DROP: f32 = 21.0;
 const FIGURE_AIR: f32 = 0.0;
 /// Copies of a figure in the hood's black keyline.
 const KEYLINE_COPIES: usize = 8;
-/// The suggested gear's cap height.
-const BOX_CAP: f32 = 30.0;
 /// The lamps' pictograms: grid units per px of the lamp's radius.
 const ICON_SCALE: f32 = 1.14 / 19.0;
 /// The light round an engaged lamp: it ends inside the envelope, 12.5 px from the disc.
@@ -65,19 +61,7 @@ const ICONS: [Icon; LAMPS] = [
 impl Gt7ModularTripod {
     /// The glass's red tint and the kerb rings at the pod's ends.
     pub(super) fn draw_pod(&self, p: &mut Painter<'_>, g: &Geom, look: &Look) {
-        let tint = self.lamps.tint();
-        if tint > 0.0 {
-            let outline = g.pod.outline();
-            let red = Gradient::linear(vec2(0.0, g.pod.top), vec2(0.0, g.pod.top + g.pod.h))
-                .stop(0.0, look.shift.intensity(TINT[0] * tint))
-                .stop(0.4, look.shift.intensity(TINT[1] * tint))
-                .stop(1.0, look.shift.intensity(TINT[2] * tint));
-            p.scoped(|p| {
-                // Light in the glass: added, so the lens caps and the grain stay.
-                p.set_blend(BlendMode::Add);
-                p.fill(&Shape::Polygon { points: &outline }, red);
-            });
-        }
+        self.draw_tint(p, look, &g.pod.outline(), g.pod.strip.top, g.pod.h);
         for (i, side) in [-1.0, 1.0].into_iter().enumerate() {
             let lit = self.lamps.kerb(i);
             let color = look.grey(look::KERB_REST).lerp(look.shift, lit);
@@ -87,22 +71,39 @@ impl Gt7ModularTripod {
         }
     }
 
+    /// The game's braking cue as a red tint in a pod's glass: over its `outline`, from its crown
+    /// at `top` down its height `h`.
+    pub(super) fn draw_tint(&self, p: &mut Painter<'_>, look: &Look, outline: &[Vec2], top: f32, h: f32) {
+        let tint = self.lamps.tint();
+        if tint <= 0.0 {
+            return;
+        }
+        let red = Gradient::linear(vec2(0.0, top), vec2(0.0, top + h))
+            .stop(0.0, look.shift.intensity(TINT[0] * tint))
+            .stop(0.4, look.shift.intensity(TINT[1] * tint))
+            .stop(1.0, look.shift.intensity(TINT[2] * tint));
+        p.scoped(|p| {
+            // Light in the glass: added, so the lens caps and the grain stay.
+            p.set_blend(BlendMode::Add);
+            p.fill(&Shape::Polygon { points: outline }, red);
+        });
+    }
+
     /// The tick strip: red from the left in the build-up, all of it white-hot and steady at the
-    /// shift point, and on the limiter steady red up to a dark lens with the last five strobing.
+    /// shift point, and on the limiter steady red up to a dark lens with the last few strobing.
     /// The red holds through the engine's bounce, so only the tip ever flashes (RL13).
-    pub(super) fn draw_strip(&self, p: &mut Painter<'_>, g: &Geom, look: &Look) {
+    pub(super) fn draw_strip(&self, p: &mut Painter<'_>, strip: &Strip, look: &Look) {
         let stage = self.revs.strip.stage();
         let steady = match stage {
-            Stage::Limiter => GAP_LENS,
+            Stage::Limiter => strip.gap(),
             _ => self.revs.strip.lit(),
         };
         if steady == 0 {
             return;
         }
-        let pod = &g.pod;
         let white = look.hot(look.shift, 1.0);
         let shift = stage == Stage::Shift;
-        let run = pod.run(0.0, (steady - 1) as f32, 4.0, pod.lens_h + 6.0);
+        let run = strip.run(0, steady - 1, 4.0 * strip.spill, strip.lens.y + 6.0 * strip.spill);
         let (color, strength) = if shift {
             (look.hot(look.shift, SHIFT_SPILL_HOT), SHIFT_SPILL)
         } else {
@@ -113,7 +114,7 @@ impl Gt7ModularTripod {
             &run,
             color,
             Glow {
-                sigma: SPILL.0,
+                sigma: SPILL.0 * strip.spill,
                 intensity: strength,
                 fill_inside: true,
             },
@@ -124,9 +125,8 @@ impl Gt7ModularTripod {
             (look.shift, look.hot(look.shift, CORE))
         };
         let light = |p: &mut Painter<'_>, i: usize, body: Color, core: Color| {
-            let (top, lean) = pod.lens(i);
-            p.fill(&lens(top, lean, pod.lens_h, Vec2::ZERO), body);
-            p.fill(&lens(top, lean, pod.lens_h, CORE_INSET), core);
+            fill_lens(p, strip, i, Vec2::ZERO, body);
+            fill_lens(p, strip, i, strip.core, core);
         };
         for i in 0..steady {
             light(p, i, body, core);
@@ -134,15 +134,13 @@ impl Gt7ModularTripod {
         if stage != Stage::Limiter {
             return;
         }
-        let (top, lean) = pod.lens(GAP_LENS);
-        p.fill(&lens(top, lean, pod.lens_h, Vec2::ZERO), look.black);
+        fill_lens(p, strip, strip.gap(), Vec2::ZERO, look.black);
         let tip = self.revs.strip.tip();
         if tip > 0.0 {
-            let ends = pod.run((LENSES - TIP) as f32, (LENSES - 1) as f32, 2.0, pod.lens_h);
             p.scoped(|p| {
                 p.set_opacity(tip);
-                p.glow(&ends, white, TIP_GLOW);
-                for i in LENSES - TIP..LENSES {
+                p.glow(&strip.tip_run(), white, TIP_GLOW);
+                for i in LENSES - strip.tip..LENSES {
                     light(p, i, look.hot(look.shift, TIP_BODY), white);
                 }
             });
@@ -155,15 +153,11 @@ impl Gt7ModularTripod {
         let speed = self.figure(p, g.speed_cap, look.figures, Align::Right);
         let value = self.speed.value().clamp(0, 999);
         let digits = super::cells(value);
-        keyed(p, g, look, vec2(SPEED_RIGHT, base), &speed, |p, at, style| {
+        keyed(p, g.hood, look, vec2(SPEED_RIGHT, base), &speed, |p, at, style| {
             p.number(at, value, digits, style, None);
         });
-        let unit = match self.sig.unit {
-            SpeedUnit::Mph => "mph",
-            SpeedUnit::Kmh => "km/h",
-        };
         let small = label(self.faces.label, UNIT_CAP, look.scale(), Align::Right);
-        p.text(vec2(SPEED_RIGHT, base + UNIT_DROP), unit, &small);
+        p.text(vec2(SPEED_RIGHT, base + UNIT_DROP), speed_name(self.sig.unit), &small);
         let divider = Shape::Line {
             a: vec2(0.0, base - g.gear_cap + 2.0),
             b: vec2(0.0, base + 18.0),
@@ -185,31 +179,39 @@ impl Gt7ModularTripod {
             cell
         };
         let at = vec2(GEAR_LEFT + wide * 0.5, base + GEAR_DROP);
-        keyed(p, g, look, at, &style, |p, at, style| {
+        keyed(p, g.hood, look, at, &style, |p, at, style| {
             p.text(at, text, style);
         });
 
         let face = g.gear_box(wide);
-        self.sprites.gear_box(p, face, self.revs.slot.level(), look, w);
-        if let Some(d) = self.revs.slot.digit() {
-            let mut style = TextStyle::new(self.faces.gear, BOX_CAP)
-                .paint(look.hot(look.shift, 1.0))
-                .align(Align::Center, VAlign::CapMiddle);
-            let text = self.gear_text(Gear::Forward(d));
-            let width = finite_or(p.measure(text, &style).width, 0.0);
-            let room = face.width() - 12.0;
-            if width > room {
-                style.cap = BOX_CAP * room / width;
-            }
-            p.text(face.center(), text, &style);
-        }
+        self.draw_gear_box(p, look, w, &BOX, face);
         let mt = small.align(Align::Center, VAlign::Baseline);
         p.text(vec2(face.center().x, base + UNIT_DROP), "MT", &mt);
     }
 
+    /// The suggested-gear box on `face`: GT7's red key with the next gear, a dark slot otherwise.
+    pub(super) fn draw_gear_box(
+        &self,
+        p: &mut Painter<'_>,
+        look: &Look,
+        w: &[f32; LIGHTS],
+        size: &BoxSize,
+        face: Rect,
+    ) {
+        self.sprites.gear_box(p, size, face, self.revs.slot.level(), look, w);
+        if let Some(d) = self.revs.slot.digit() {
+            let mut style = TextStyle::new(self.faces.gear, size.cap)
+                .paint(look.hot(look.shift, 1.0))
+                .align(Align::Center, VAlign::CapMiddle);
+            let text = self.gear_text(Gear::Forward(d));
+            fit_width(p, text, &mut style, size.room);
+            p.text(face.center(), text, &style);
+        }
+    }
+
     /// The gear as it is drawn: Orbitron cuts its zero with a slash that GT7's figure has not,
     /// so the tenth gear takes the letter.
-    fn gear_text(&self, gear: Gear) -> &'static str {
+    pub(super) fn gear_text(&self, gear: Gear) -> &'static str {
         match gear {
             Gear::Forward(10) if self.faces.slashed_zero => "1O",
             _ => gear.label(),
@@ -217,7 +219,7 @@ impl Gt7ModularTripod {
     }
 
     /// Reverse takes the warning colour and neutral steps back, as on every dash.
-    fn gear_ink(&self, look: &Look) -> Color {
+    pub(super) fn gear_ink(&self, look: &Look) -> Color {
         match self.sig.gear {
             Gear::Reverse => look.warning,
             Gear::Neutral => look.figures.intensity(0.72),
@@ -235,29 +237,35 @@ impl Gt7ModularTripod {
 
     /// The six telltales: quiet pictograms, white when close, a red disc when engaged.
     pub(super) fn draw_lamps(&self, p: &mut Painter<'_>, g: &Geom, look: &Look) {
-        let r = g.lamps.r;
-        for (i, icon) in ICONS.into_iter().enumerate() {
-            let c = lamp_at(g, i);
-            let lamp = self.lamps.lamp(i);
-            let level = lamp.level();
-            let scale = r * ICON_SCALE;
-            if level < 1.0 {
-                let ink = if lamp.armed() { look.ink } else { look.label() };
-                if lamp.armed() {
-                    p.stroke(&Shape::circle(c, r), look.ink, Stroke::rim_px(1.5));
-                }
-                icon.draw(p, c, scale, ink);
+        for i in 0..LAMPS {
+            self.draw_lamp(p, look, i, lamp_at(g, i), g.lamps.r);
+        }
+    }
+
+    /// Telltale `i` in GT7's order, `r` px round `c`.
+    pub(super) fn draw_lamp(&self, p: &mut Painter<'_>, look: &Look, i: usize, c: Vec2, r: f32) {
+        let Some(icon) = ICONS.get(i) else {
+            return;
+        };
+        let lamp = self.lamps.lamp(i);
+        let level = lamp.level();
+        let scale = r * ICON_SCALE;
+        if level < 1.0 {
+            let ink = if lamp.armed() { look.ink } else { look.label() };
+            if lamp.armed() {
+                p.stroke(&Shape::circle(c, r), look.ink, Stroke::rim_px(1.5));
             }
-            if level > 0.0 {
-                p.scoped(|p| {
-                    p.set_opacity(level);
-                    let disc = Shape::circle(c, r);
-                    p.glow(&Shape::circle(c, r + 2.0), look.shift, LAMP_GLOW);
-                    p.fill(&disc, look.shift.intensity(DISC));
-                    p.stroke(&disc, look.hot(look.shift, 0.3), Stroke::rim_px(1.4));
-                    icon.draw(p, c, scale, look.black);
-                });
-            }
+            icon.draw(p, c, scale, ink);
+        }
+        if level > 0.0 {
+            p.scoped(|p| {
+                p.set_opacity(level);
+                let disc = Shape::circle(c, r);
+                p.glow(&Shape::circle(c, r + 2.0), look.shift, LAMP_GLOW);
+                p.fill(&disc, look.shift.intensity(DISC));
+                p.stroke(&disc, look.hot(look.shift, 0.3), Stroke::rim_px(1.4));
+                icon.draw(p, c, scale, look.black);
+            });
         }
     }
 
@@ -267,11 +275,21 @@ impl Gt7ModularTripod {
     }
 }
 
+/// Sets `text` smaller where it is wider than `room`, and returns the width it then has.
+pub(super) fn fit_width(p: &Painter<'_>, text: &str, style: &mut TextStyle, room: f32) -> f32 {
+    let width = finite_or(p.measure(text, style).width, 0.0);
+    if width <= room {
+        return width;
+    }
+    style.cap *= room / width;
+    room
+}
+
 /// Draws a figure, over the shared hard black keyline in the hood view (a white bonnet behind
 /// it).
 pub(super) fn keyed(
     p: &mut Painter<'_>,
-    g: &Geom,
+    hood: bool,
     look: &Look,
     at: Vec2,
     style: &TextStyle,
@@ -280,7 +298,7 @@ pub(super) fn keyed(
     // Fixed cells carry their tracking after the digit: half of it centres the digit.
     let em = style.cap / p.fonts().cap_ratio(style.font).max(0.1);
     let at = at + vec2(0.5 * style.tracking * em, 0.0);
-    if g.hood {
+    if hood {
         let key = style.paint(look.black.with_alpha(KEYLINE_ALPHA));
         let width = keyline_width(style.cap);
         for i in 0..KEYLINE_COPIES {

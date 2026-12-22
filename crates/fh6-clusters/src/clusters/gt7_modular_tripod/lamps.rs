@@ -53,7 +53,7 @@ impl Lamp {
 /// tachometer.
 pub(super) const LAMPS: usize = 6;
 /// Their places in [`Telltales::lamps`].
-const LOCK: usize = 0;
+pub(super) const LOCK: usize = 0;
 const HANDBRAKE: usize = 1;
 const KERB: usize = 2;
 pub(super) const SPIN: usize = 3;

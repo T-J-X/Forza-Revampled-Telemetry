@@ -1,11 +1,12 @@
-//! The rendered hardware: one Blender plate per view from `assets/clusters/gt7_modular_tripod/`
+//! The rendered hardware: one Blender plate per layout from `assets/clusters/gt7_modular_tripod/`
 //! (recipe `tools/asset-forge/src/recipes/gt7_modular_tripod.rs`) and the suggested-gear box,
 //! each rendered with its key light at rest and swung to both sides, cross-faded by the virtual
 //! light, and the procedural parts drawn where a file is missing.
-use super::geom::{self, arc, band, Geom, BAR_W, BOX_R, LENSES};
+use super::compact;
+use super::geom::{self, arc, band, BoxSize, Geom, Strip, BAR_W, LENSES};
 use super::look::{self, Look};
 use fh6_kit::cluster::Setup;
-use fh6_kit::{vec2, Affine, BlendMode, Gradient, ImageId, ImagePaint, Painter, Rect, Shape, Stroke, Vec2};
+use fh6_kit::{vec2, Affine, BlendMode, Color, Gradient, ImageId, ImagePaint, Painter, Rect, Shape, Stroke, Vec2};
 
 /// Renders of each part: the key light at rest, then swung to each side.
 pub(super) const LIGHTS: usize = 3;
@@ -30,9 +31,10 @@ type Renders = [Option<ImageId>; LIGHTS];
 pub(super) struct Sprites {
     cockpit: Renders,
     hood: Renders,
-    /// The empty gear box, and the lit one.
-    slot: Renders,
-    suggest: Renders,
+    compact: Renders,
+    /// The empty gear box and the lit one, in the full layouts' size and in the compact's
+    /// ([`BoxSize::set`]).
+    boxes: [[Renders; 2]; 2],
 }
 
 /// Loads `assets/clusters/gt7_modular_tripod/<name>` when the assets folder holds it.
@@ -54,14 +56,16 @@ fn load(setup: &mut Setup<'_>, name: &str) -> Option<ImageId> {
 impl Sprites {
     /// Loads every render once.
     pub fn load(setup: &mut Setup<'_>) -> Self {
-        let mut s = Self::default();
-        for k in 0..LIGHTS {
-            s.cockpit[k] = load(setup, &format!("plate_cockpit_{k}.png"));
-            s.hood[k] = load(setup, &format!("plate_hood_{k}.png"));
-            s.slot[k] = load(setup, &format!("box_{k}.png"));
-            s.suggest[k] = load(setup, &format!("suggest_{k}.png"));
+        let mut all = |stem: &str| -> Renders { core::array::from_fn(|k| load(setup, &format!("{stem}_{k}.png"))) };
+        Self {
+            cockpit: all("plate_cockpit"),
+            hood: all("plate_hood"),
+            compact: all("plate_compact"),
+            boxes: [
+                [all("box"), all("suggest")],
+                [all("box_compact"), all("suggest_compact")],
+            ],
         }
-        s
     }
 
     /// Draws the view's plate over its frame, or the procedural parts without it.
@@ -72,11 +76,27 @@ impl Sprites {
         }
     }
 
+    /// Draws the compact layout's plate, or its procedural parts without it.
+    pub fn compact(&self, p: &mut Painter<'_>, look: &Look, w: &[f32; LIGHTS]) {
+        if !blend(p, &self.compact, compact::FRAME, w) {
+            compact::fallback(p, look);
+        }
+    }
+
     /// Draws the gear box on `face`: its dark slot, then `level` of it lit from the gear's side.
-    pub fn gear_box(&self, p: &mut Painter<'_>, face: Rect, level: f32, look: &Look, w: &[f32; LIGHTS]) {
-        let frame = geom::box_frame(face);
-        if level < 1.0 && !blend(p, &self.slot, frame, w) {
-            fallback_box(p, face, look, false);
+    pub fn gear_box(
+        &self,
+        p: &mut Painter<'_>,
+        size: &BoxSize,
+        face: Rect,
+        level: f32,
+        look: &Look,
+        w: &[f32; LIGHTS],
+    ) {
+        let frame = size.framed(face);
+        let [slot, suggest] = self.boxes.get(size.set).copied().unwrap_or_default();
+        if level < 1.0 && !blend(p, &slot, frame, w) {
+            fallback_box(p, size, face, look, false);
         }
         if level > 0.0 {
             p.scoped(|p| {
@@ -84,8 +104,8 @@ impl Sprites {
                     let lit = Rect::from_points(frame.min, vec2(face.min.x + face.width() * level, frame.max.y));
                     p.clip(lit, 0.0);
                 }
-                if !blend(p, &self.suggest, frame, w) {
-                    fallback_box(p, face, look, true);
+                if !blend(p, &suggest, frame, w) {
+                    fallback_box(p, size, face, look, true);
                 }
             });
         }
@@ -153,90 +173,97 @@ pub(super) fn lamp_at(g: &Geom, i: usize) -> Vec2 {
     vec2(dial.x + (place as f32 - 1.0) * g.lamps.pitch, g.lamps.y)
 }
 
+/// The rims' width on the procedural parts.
+const RIM_PX: f32 = 1.2;
+
+/// Smoked glass down a part's height.
+fn glass(look: &Look, r: Rect) -> Gradient {
+    Gradient::linear(r.min, vec2(r.min.x, r.max.y))
+        .stop(0.0, look.grey(FACE))
+        .stop(1.0, look.grey(FACE_LOW))
+}
+
+/// A dial's glass, its lip over the sweep and the dark track between the radii `track`.
+pub(super) fn fallback_dial(p: &mut Painter<'_>, look: &Look, c: Vec2, r: f32, track: [f32; 2]) {
+    let face = Gradient::radial(c + vec2(-0.16, -0.24) * r, r * 1.25)
+        .stop(0.0, look.grey(FACE))
+        .stop(1.0, look.grey(FACE_LOW));
+    p.fill(&Shape::circle(c, r + 1.0), face);
+    let (from, to) = (geom::START_DEG, geom::START_DEG + geom::SWEEP_DEG);
+    p.fill(&arc(c, r + 2.0, 1.6, from, to), look.grey(RIM));
+    p.fill(&band(c, track[0], track[1], from, to), look.grey(TRACK));
+}
+
+/// A dark window or slot with a rim of light `rim`.
+pub(super) fn fallback_slot(p: &mut Painter<'_>, look: &Look, shape: &Shape<'_>, rim: f32) {
+    p.fill(shape, look.grey(SLOT));
+    p.stroke(shape, look.grey(rim), Stroke::rim_px(RIM_PX));
+}
+
+/// A pod's glass inside `outline` (down the height of `bounds`) and the dark caps of its strip.
+pub(super) fn fallback_pod(p: &mut Painter<'_>, look: &Look, outline: &[Vec2], bounds: Rect, strip: &Strip) {
+    let shape = Shape::Polygon { points: outline };
+    p.fill(&shape, glass(look, bounds));
+    p.stroke(&shape, look.grey(TRACK), Stroke::rim_px(RIM_PX));
+    for i in 0..LENSES {
+        fill_lens(p, strip, i, Vec2::ZERO, look.grey(LENS));
+    }
+}
+
 /// Every static part as dark hardware with a thin rim, so the dash reads without its renders.
 fn fallback_plate(p: &mut Painter<'_>, g: &Geom, look: &Look) {
-    let rim = look.grey(RIM);
-    let thin = Stroke::rim_px(1.2);
-    let glass = |r: Rect| {
-        Gradient::linear(r.min, vec2(r.min.x, r.max.y))
-            .stop(0.0, look.grey(FACE))
-            .stop(1.0, look.grey(FACE_LOW))
-    };
     let r = g.dial_r;
     for c in [g.speedo, g.tach()] {
-        let face = Gradient::radial(c + vec2(-0.16, -0.24) * r, r * 1.25)
-            .stop(0.0, look.grey(FACE))
-            .stop(1.0, look.grey(FACE_LOW));
-        p.fill(&Shape::circle(c, r + 1.0), face);
-        let (from, to) = (geom::START_DEG, geom::START_DEG + geom::SWEEP_DEG);
-        p.fill(&arc(c, r + 2.0, 1.6, from, to), rim);
-        p.fill(&band(c, r - 8.5, r - 3.0, from, to), look.grey(TRACK));
+        fallback_dial(p, look, c, r, [r - 8.5, r - 3.0]);
     }
-    let slot = look.grey(SLOT);
     let k = g.k();
     for (window, radius) in [
         (logo_window(g), 9.0 * k),
         (odometer_window(g), 6.0 * k),
         (drive_window(g), 13.0 * k),
     ] {
-        p.fill(&Shape::round_rect(window, radius), slot);
-        p.stroke(&Shape::round_rect(window, radius), look.grey(look::DOT), thin);
+        fallback_slot(p, look, &Shape::round_rect(window, radius), look::DOT);
     }
-    let lamps = g.lamps;
     for i in 0..super::lamps::LAMPS {
-        let c = lamp_at(g, i);
-        p.fill(&Shape::circle(c, lamps.r), slot);
-        p.stroke(&Shape::circle(c, lamps.r), look.grey(look::BRACKET), thin);
+        fallback_slot(p, look, &Shape::circle(lamp_at(g, i), g.lamps.r), look::BRACKET);
     }
-    let pod = g.pod.outline();
-    let box_of_pod = Rect::from_xywh(-g.pod.w * 0.5, g.pod.top, g.pod.w, g.pod.h);
-    p.fill(&Shape::Polygon { points: &pod }, glass(box_of_pod));
-    p.stroke(&Shape::Polygon { points: &pod }, look.grey(TRACK), thin);
-    for i in 0..LENSES {
-        let (top, lean) = g.pod.lens(i);
-        p.fill(&lens(top, lean, g.pod.lens_h, vec2(0.0, 0.0)), look.grey(LENS));
-    }
+    let (pod, strip) = (&g.pod, &g.pod.strip);
+    let bounds = Rect::from_xywh(-strip.w * 0.5, strip.top, strip.w, pod.h);
+    fallback_pod(p, look, &pod.outline(), bounds, strip);
     let m = &g.mfd;
-    p.fill(&Shape::round_rect(m.window, 16.0), glass(m.window));
-    p.stroke(&Shape::round_rect(m.window, 16.0), look.grey(TRACK), thin);
+    let window = Shape::round_rect(m.window, 16.0);
+    p.fill(&window, glass(look, m.window));
+    p.stroke(&window, look.grey(TRACK), Stroke::rim_px(RIM_PX));
     for side in [-1.0, 1.0] {
-        let c = vec2(side * m.button_x, m.title_y - 7.0);
-        p.fill(&Shape::circle(c, 15.0), slot);
-        p.stroke(&Shape::circle(c, 15.0), look.grey(look::BRACKET), thin);
+        let button = Shape::circle(vec2(side * m.button_x, m.title_y - 7.0), 15.0);
+        fallback_slot(p, look, &button, look::BRACKET);
         let bar = m.bar(side);
         debug_assert!((bar.width() - BAR_W).abs() < 0.01);
-        p.fill(&Shape::round_rect(bar, 2.0), slot);
-        p.stroke(&Shape::round_rect(bar, 2.0), look.grey(look::BED), thin);
+        fallback_slot(p, look, &Shape::round_rect(bar, 2.0), look::BED);
     }
 }
 
-/// A lens as a slim bar with round ends: its top centre, its lean, its height, and how far the
-/// bar stands inside it (across, along).
-pub(super) fn lens(top: Vec2, lean: f32, height: f32, inset: Vec2) -> Shape<'static> {
-    let w = geom::LENS_W - 2.0 * inset.x;
-    let down = Vec2::from_angle(lean + core::f32::consts::FRAC_PI_2);
-    let end = inset.y + w * 0.5;
-    Shape::line(top + down * end, top + down * (height - end), w)
+/// Fills lens `i` of `strip`, drawn in by `inset` (across, along).
+pub(super) fn fill_lens(p: &mut Painter<'_>, strip: &Strip, i: usize, inset: Vec2, paint: Color) {
+    let (c, lean) = strip.lens(i);
+    let size = strip.lens - inset * 2.0;
+    p.scoped(|p| {
+        p.rotate_about(lean, c);
+        let r = strip.lens_r.min(size.x * 0.5);
+        p.fill(&Shape::round_rect(Rect::from_center_size(c, size), r), paint);
+    });
 }
 
-/// The lit key's share of the warning red: deep enough that the white digit clears 4.5:1 (the
-/// recipe's enamel takes the same share).
-const BOX_RED: f32 = 0.78;
-
 /// The gear box as a flat key: dark, or lit in the warning colour.
-fn fallback_box(p: &mut Painter<'_>, face: Rect, look: &Look, lit: bool) {
+fn fallback_box(p: &mut Painter<'_>, size: &BoxSize, face: Rect, look: &Look, lit: bool) {
+    let key = Shape::round_rect(face, size.r);
     if lit {
         let red = Gradient::linear(face.min, vec2(face.min.x, face.max.y))
-            .stop(0.0, look.warning.intensity(BOX_RED))
-            .stop(1.0, look.warning.intensity(BOX_RED * 0.5));
-        p.fill(&Shape::round_rect(face, BOX_R), red);
+            .stop(0.0, look.warning.intensity(size.red))
+            .stop(1.0, look.warning.intensity(size.red * 0.5));
+        p.fill(&key, red);
     } else {
-        p.fill(&Shape::round_rect(face, BOX_R), look.grey(SLOT));
-        p.stroke(
-            &Shape::round_rect(face, BOX_R),
-            look.grey(look::DOT),
-            Stroke::rim_px(1.2),
-        );
+        fallback_slot(p, look, &key, look::DOT);
     }
 }
 

@@ -36,6 +36,7 @@
 //! The driver picks the display's page with the `config.json` key [`pages::PAGE_KEY`]; the print
 //! follows the shared Face light, as its levels are the recreation's (`RESEARCH.md` §10). What FH6
 //! does not send is computed and marked MODEL where it is (`RESEARCH.md` §5).
+mod compact;
 mod dials;
 mod display;
 mod gauges;
@@ -82,6 +83,8 @@ struct Faces {
     /// Orbitron's zero has a slash that GT7's has not.
     slashed_zero: bool,
     numeral: FontId,
+    /// The compact layout's numerals.
+    heavy: FontId,
     label: FontId,
     bold: FontId,
     wide: FontId,
@@ -93,13 +96,15 @@ impl Faces {
         let text = setup.fonts.role(FontRole::Text);
         let wide = setup.fonts.role(FontRole::Wide);
         let gear = find("Orbitron", 800);
+        let bold = find("Titillium Web", 700).unwrap_or(text);
         Self {
             figure: find("Michroma", 400).unwrap_or(wide),
             gear: gear.unwrap_or_else(|| setup.fonts.role(FontRole::Display)),
             slashed_zero: gear.is_some(),
             numeral: find("Titillium Web", 600).unwrap_or(text),
+            heavy: bold,
             label: find("Titillium Web", 600).unwrap_or(text),
-            bold: find("Titillium Web", 700).unwrap_or(text),
+            bold,
             wide: find("Michroma", 400).unwrap_or(wide),
         }
     }
@@ -110,6 +115,7 @@ impl Faces {
             figure: display,
             gear: display,
             numeral: display,
+            heavy: display,
             slashed_zero: false,
             ..self
         }
@@ -251,11 +257,17 @@ impl Cluster for Gt7ModularTripod {
     fn draw(&self, p: &mut Painter<'_>, layout: &Layout) {
         let g = Geom::of(layout.view);
         let look = &self.look;
-        let (scale, shift) = g.fit(layout.envelope);
+        let compact = compact::asked(layout);
+        let frame = if compact { compact::FRAME } else { g.frame };
+        let (scale, shift) = geom::fit(frame, layout.envelope);
         let w = self.light();
         p.scoped(|p| {
             p.translate(shift);
             p.scale(scale);
+            if compact {
+                self.draw_compact(p, look, &w);
+                return;
+            }
             if g.hood {
                 hardware::pools(p, g, look);
             }
@@ -265,7 +277,7 @@ impl Cluster for Gt7ModularTripod {
             self.draw_lamps(p, g, look);
             self.draw_display(p, g, look);
             self.draw_pod(p, g, look);
-            self.draw_strip(p, g, look);
+            self.draw_strip(p, &g.pod.strip, look);
             self.draw_readout(p, g, look, &w);
         });
     }
