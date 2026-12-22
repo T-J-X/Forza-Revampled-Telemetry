@@ -73,4 +73,10 @@ Between two of the light's three pictures each reflection stood twice: once wher
 - **What still fades:** the upper lip, the right lip and the G-meter. Their light is too soft to be seen twice.
 - **Two faults found on the way:** a one pixel line where an arrow's tail meets its head, and the screen's line in the ring's shoulder, at 0.51 beside lit cells (now 0.34 of the cell's light).
 
-The direction check has three lines not met (V4 and V13 no, V10 in part). I first wrote "go"; the rule asks for yes on every line, so the ruling was asked of Orchestrator · Hypercar. Its answers and those of the three audits are in [HANDOVER.md](HANDOVER.md). TJX asked at 21:50 UTC what a dash stands on when the car's own display is only dimmed: this one brings its own case and a solid screen, and needs nothing more.
+The direction check has three lines not met (V4 and V13 no, V10 in part). I first wrote "go"; the rule asks for yes on every line, so the ruling was asked of Orchestrator · Hypercar. Its answers and those of the three audits are in [HANDOVER.md](HANDOVER.md). TJX asked at 21:50 UTC what a dash stands on when the car's own display is only dimmed. My first answer, nothing more than its own case, was wrong for the Subaru, whose fuel gauge stands beside the screen: it is the black ground of its row.
+
+### 2026-12-22 · The dash opens on the live values
+`main` 4dcb523b loads a dash's pictures beside the frames. Until they are in, the dash gets the live values with its time standing still (`FrameInput::held`, `dt` 0). Its gauges, frame and pendulum stayed where they were first seen and would have caught up in view, and a gear change nobody saw would have played. A frame that takes no time now snaps every part, as a gap does (`motion.rs`; the test failed before the fix).
+
+- **Every dash brings its own cover since the same merge:** ours is black glass over the whole binnacle (`binnacle.rs`, `SCRIM_FIT.md` 2c).
+- **The four goldens are in git** (GitHub run 51183052569 on 5014d6ac).

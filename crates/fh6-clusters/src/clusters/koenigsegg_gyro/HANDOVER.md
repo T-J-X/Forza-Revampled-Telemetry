@@ -333,7 +333,16 @@ On look 9. V1 to V4, V6, V10, V13 to V17, V19 and V20 are answered under "Direct
 
 TJX, 2026-12-22 21:50 UTC: "sometimes we just dim the original display or dash cluster in place of mine it might need oiled background / housing with some bevel like carbon or other material or it might flow nice without".
 
-This dash flows without. It brings its own case (the bevelled steel frame) and a solid screen, so nothing shows through it, and it always stands there in its full layout: the compact one, which has no case, is set in only where the car's dials are covered whole. Looked at over an Alpine and a Subaru dimmed by 50, 75 and 90 % (`renders\dimmed_2026-12-22\sheet.png`, composed from the still and two game frames). What stays in sight beside it, such as the Subaru's fuel gauge up to about 90 %, belongs to the cover (Orchestrator · Scrim & dash fit).
+**Black, the ground of its own row** (`binnacle.rs`, `pane(rect(-608, -315, 608, 240), 0.82)`). Tested with Lead · Design's tool over an Alpine and a Subaru dimmed to 73 %, 1:1 (`renders\dimmed_2026-12-22\nothing_or_black.png`):
+
+| | On nothing | On its row's black |
+|---|---|---|
+| 1. Nothing of the car's display to be read through, between or beside ours | Alpine yes; Subaru **no**, its fuel gauge stands beside the screen on the right | yes on both |
+| 2. The glance values hold | yes; the case and the screen are solid | yes |
+| 3. The ground has a finished edge | the case brings its own bevel | the shared pane's edge (Orchestrator · Scrim & dash fit) |
+| 4. The dash stays the hero, the ground at most 0.20 | yes | yes, the ground is off |
+
+My first answer, 22:00 UTC, was "nothing more", from a look at the dash alone; the Subaru says otherwise. The ground is as wide on the right as on the left, where the G-meter hangs, and so covers that gauge. Below 100 % the shared code does not draw it yet: Orchestrator · Scrim & dash fit is at work on that (`claude/scrim-dimmed-stand`). In this dash nothing changes. Since `main` 4dcb523b the same row also brings black glass over the whole binnacle at full cover (`own_cover`).
 
 ## Known limits
 

@@ -23,8 +23,9 @@
 //! its limiter from frame to frame. So the rpm digits hold within [`REV_HOLD`], and the ring's light,
 //! which climbs with the revs on their frame, lets go only that far under them.
 //!
-//! Every part snaps to the telemetry on the first frame, when the race starts or stops, and after
-//! a gap of [`RESUME_DT`]: the dash was hidden, so nothing sweeps to catch up.
+//! Every part snaps to the telemetry on the first frame, when the race starts or stops, after a gap
+//! of [`RESUME_DT`], and on a frame that takes no time, which is what a dash gets while it still loads
+//! (`FrameInput::held`): it was hidden, so nothing sweeps to catch up.
 use fh6_kit::{
     Hysteresis, LimiterStyle, Signals, Smoothed, SpeedUnit, Spring, SpringSpec, Strobe, StrobeClock, MIN_LIMITER_RPM,
 };
@@ -422,7 +423,7 @@ impl Motion {
         self.trip.update(sig, self.last.is_none());
         let step = Step {
             dt,
-            snap: dt >= RESUME_DT || self.last.is_none_or(|last| last.0 != now.0),
+            snap: dt <= 0.0 || dt >= RESUME_DT || self.last.is_none_or(|last| last.0 != now.0),
             new_car: self.last.is_some_and(|last| last.1 != now.1),
         };
         self.last = Some(now);
@@ -530,7 +531,7 @@ mod tests {
     }
 
     #[test]
-    fn every_part_is_in_place_on_the_first_frame_and_after_a_gap() {
+    fn every_part_is_in_place_on_the_first_frame_after_a_gap_and_after_loading() {
         let mut b = Bench::new(60.0);
         b.raw = Raw {
             steer: -127,
@@ -548,16 +549,20 @@ mod tests {
         assert!(b.step(4_000.0));
         placed(&b.motion);
         assert!(!b.step(4_000.0));
-        // Hidden for a while with everything elsewhere, and then the same place again.
+        // Hidden for a while with everything elsewhere, and then the same place again: after a gap, and
+        // while the dash waits for its pictures with its time standing still (`FrameInput::held`).
         let shown = (b.raw, b.sig);
-        b.raw = Raw::default();
-        (b.sig.g_lat, b.sig.speed) = (0.0, 0.0);
-        b.step(900.0);
-        assert!(b.motion.moving());
-        (b.raw, b.sig) = shown;
-        b.dt = RESUME_DT;
-        assert!(b.step(4_000.0));
-        placed(&b.motion);
+        for dt in [RESUME_DT, 0.0] {
+            b.raw = Raw::default();
+            (b.sig.g_lat, b.sig.speed) = (0.0, 0.0);
+            b.dt = 1.0 / 60.0;
+            b.step(900.0);
+            assert!(b.motion.moving());
+            (b.raw, b.sig) = shown;
+            b.dt = dt;
+            assert!(b.step(4_000.0), "a step of {dt} s");
+            placed(&b.motion);
+        }
         // The race flag does the same.
         b.dt = 1.0 / 60.0;
         b.sig.race_on = false;
