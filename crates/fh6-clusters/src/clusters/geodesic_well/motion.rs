@@ -47,6 +47,9 @@ const TEAR_DRIFT: [f32; 2] = [6.0, 5.0];
 const TEAR_DRIFT_RANGE: f32 = 29.0;
 /// The shortest tear, as a share of the longest.
 const TEAR_LEAST: f32 = 0.45;
+/// The shortest time a tear stays open (s): slip that flickers round the limit may not make it
+/// flash.
+const TEAR_HOLD_S: f32 = 0.35;
 /// A tear open less than this has healed, and the next one may open on the other side.
 const TEAR_SHUT: f32 = 0.04;
 /// The felt side force (g) that says which side slides.
@@ -301,6 +304,8 @@ pub struct Tear {
     open: Spring,
     target: f32,
     sliding: bool,
+    /// Seconds since a tyre last began to slide.
+    since: f32,
     rip: SpringSpec,
     heal: SpringSpec,
 }
@@ -312,6 +317,7 @@ impl Tear {
             open: Spring::new(heal, 0.0),
             target: 0.0,
             sliding: false,
+            since: TEAR_HOLD_S,
             rip,
             heal,
         }
@@ -332,9 +338,18 @@ impl Tear {
             let drift = drift.unwrap_or(0.0).abs();
             (past(drift, TEAR_DRIFT), (drift - TEAR_DRIFT[0]) / TEAR_DRIFT_RANGE)
         };
+        self.since = if snap {
+            TEAR_HOLD_S
+        } else if sliding && !self.sliding {
+            0.0
+        } else {
+            (self.since + dt).min(TEAR_HOLD_S)
+        };
         self.sliding = sliding;
         self.target = if sliding {
             TEAR_LEAST + (1.0 - TEAR_LEAST) * excess.clamp(0.0, 1.0)
+        } else if self.since < TEAR_HOLD_S {
+            TEAR_LEAST
         } else {
             0.0
         };
@@ -371,7 +386,7 @@ impl Tear {
     }
 
     fn animating(&self) -> bool {
-        !self.open.settled(self.target, 1e-3)
+        self.since < TEAR_HOLD_S || !self.open.settled(self.target, 1e-3)
     }
 }
 
@@ -974,6 +989,34 @@ mod tests {
         assert!(rig.motion.tear.open() > 0.4, "no flutter around the limit");
         rig.hold(&sliding(0.8, -0.9), 0.6);
         assert!(rig.motion.tear.open() < 1e-3, "healed");
+    }
+
+    #[test]
+    fn slip_that_flickers_round_the_limit_never_makes_the_tear_flash() {
+        // One frame of slip: open for a third of a second, then healed.
+        let mut rig = Rig::new();
+        rig.hold(&sliding(0.5, -0.9), 0.1);
+        rig.step(&sliding(1.05, -0.9), DT);
+        rig.hold(&sliding(0.5, -0.9), 0.3);
+        assert!(rig.motion.tear.open() > 0.4, "{}", rig.motion.tear.open());
+        rig.hold(&sliding(0.5, -0.9), 0.7);
+        assert_eq!((rig.motion.tear.open() * 100.0).round(), 0.0);
+        // Slip on and off at every pace from 1 to 30 times a second, for 4 s each: the tear may
+        // not close as often as three times a second, where flashing begins to count.
+        for half in 1..=30 {
+            let mut rig = Rig::new();
+            rig.hold(&sliding(0.5, -0.9), 0.1);
+            let (mut wide, mut closed) = (false, 0);
+            for frame in 0..240 {
+                let slip = if (frame / half) % 2 == 0 { 1.2 } else { 0.5 };
+                let open = rig.step(&sliding(slip, -0.9), DT).tear.open();
+                if wide && open < 0.1 {
+                    closed += 1;
+                }
+                wide = if wide { open >= 0.1 } else { open > 0.35 };
+            }
+            assert!(closed < 12, "{closed} times in 4 s with {half} frames on, {half} off");
+        }
     }
 
     #[test]
