@@ -17,6 +17,7 @@
 //! - [`bpy`]: the Blender side, a Rust string constant.
 //! - [`ship`]: a render's light keys to runtime files, finished and measured; [`gate`]: the
 //!   limits Tools · Asset check reads, also as `asset-forge gate <png>...`.
+//! - [`look`]: `asset-forge hero-scene`, trials of lights, finishes and edges with no build.
 //! - [`sdxl`] and [`texture`]: ComfyUI graphs (txt2img, refiner, ControlNet, seamless, detail
 //!   pass) and the per-material prompt cookbook.
 //! - [`tile`]: joining a texture's wrap, and the test a tile passes before it is filed.
@@ -25,6 +26,7 @@ pub mod demo;
 pub mod frame;
 pub mod gate;
 pub mod geom;
+pub mod look;
 pub mod mat;
 pub mod part;
 pub mod rig;
