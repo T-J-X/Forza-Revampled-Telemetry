@@ -82,6 +82,21 @@ Token flow: `data/design_tokens.json` (the source of truth) → `fh6-kit::tokens
 
 Where files go (TJX, 2026-12-01): renders, masters, references, board exports and ComfyUI or Blender outputs go on the external drive `D:\FH6\` (`dashes\<snake_name>\{research,boards,masters,renders}`, or `shared\`), as [docs/storage.md](docs/storage.md) lays out. `D:` is the masters' home and the Google Drive folder their fallback when the disk is absent. Cargo targets go on `C:\fh6-targets\` since 2026-12-09 (TJX: "do it on c for speed"; `D:\fh6-targets` is a junction to it), and worktrees never go on `D:`.
 
+Who to ask for what (2026-12-09; session ids are in [AGENTS.md](AGENTS.md), "Organisation (2026-12-09)"). Send a tool problem straight to its owner, never to the Project Lead or TJX:
+
+| Problem | Ask |
+|---|---|
+| ComfyUI (127.0.0.1:8188, models, nodes, VRAM), a stuck ComfyUI job | Tools · ComfyUI |
+| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876), a stuck Blender job | Tools · Blender |
+| Penpot writers, seats, the MCP version | Tools · Penpot |
+| A new 4K master or plate, before a dash uses it | Tools · Asset check |
+| A design call, a board review, the rev-limiter rule | Lead · Design (reviewers) |
+| The ship board | Lead · Tracking |
+| Usage, models and effort, the 3070 lane, RAM, disk | Lead · Efficiency & models |
+| Anything TJX must see | Lead · TJX desk |
+
+The asset gate (2026-12-09): every new 4K master and plate passes Tools · Asset check (A1 to A10; PASS or BACK with crops) before a dash uses it, so the ComfyUI and Blender steps each end with that check. Priority categories (Motorsport, Hypercar, Apple Vision, Supercar) go first in the `gpu-lock` local queue and in the asset check.
+
 Added 2026-12-01 (TJX: "install all 7", "i auth all installs of everything"; the project manager is the one installer, so send it what you lack): `webgpu-specs` is installed at user scope (from gfx-rs/wgpu at `35332d2`; it downloads the WebGPU and WGSL specs to `~/.cache/webgpu-specs`) for WebGPU and WGSL lookups in `fh6-gpu`, `fh6-kit` and `tools/web-preview`. Pending until TJX enables them from a card (none was on at 17:00 UTC): Image Deep Research, penpot-atomic-design, Exa Deep Research, github, Engineering, CI Optimizer.
 
 ## 3. Rust rendering and input laws (v2 GPU renderer)
@@ -124,6 +139,7 @@ There is one GPU lane (TJX, 2026-12-08: "okay so as project manager we are no lo
 
 1. GPU jobs are: ComfyUI, Blender (headless or through the `Blender` MCP), every `asset-forge` `build`, `hero-*` and `selftest` command, `preview-export`, `bench-render`, the live demo or bench, and every `cargo test` that renders (the goldens in `fh6-clusters` and the GPU tests in `fh6-kit`, `fh6-gpu` and `fh6-app` (`idle_dim_gpu`), so `cargo test --workspace` too). The dash gates (`cargo test -p fh6-clusters --test dash_gates`) run on wgpu's no-op backend and need no lock. All of them run on the local card.
 2. Queue for the lane with `gpu-lock` (TJX, 2026-11-28: "as soon as gpu lock is off the next task that needs the gpu uses it"). It keeps one first-come-first-served queue per lane, hands the lock to the next in line within 0.2 s of its release, and frees the lock at once when its holder's process dies. Every checkout and worktree uses the copy at `%USERPROFILE%\Documents\Dash_Tools\bin\gpu-lock.exe` (`tools/gpu-lock/README.md`). Never make, copy or delete a lock file by hand.
+   **Merge priority** (TJX, 2026-12-09: "never let this happen again", after a tool job took the card ahead of a merge render that had waited an hour): `run` and `take` accept `--priority merge`, which puts the job in line ahead of every normal waiter on any lane (build included), never stopping the holder. Only a dash chat whose next step is its closing review, review panel or merge gate, or an orchestrator gating one, may use it; every other job, tool jobs included, stays normal. `status` and the log show each job's class.
 3. For one command, `run` holds the lock for exactly as long as the command runs. Start it with the Bash tool's `run_in_background`, because the wait can outlast the tool's time limit; you are told when it ends. Do other work meanwhile, and do not poll it:
    `"$USERPROFILE/Documents/Dash_Tools/bin/gpu-lock.exe" run --thread "<thread name>" --job "<job>" -- cargo test -p fh6-clusters --test golden_images`
    It prints its place in line, then `LOCKED gpu.lock`, then the command's own output, and exits with the command's exit code.4. For several commands, or Blender through the `Blender` MCP: start `gpu-lock.exe take --thread "<thread name>" --job "<job>" --minutes 30` in the background; run `gpu-lock.exe wait --thread "<thread name>"`, which returns with `LOCKED` as soon as your take holds the lock (if the tool's time limit stops it first, run it again); do the work; then run `gpu-lock.exe release --thread "<thread name>"` as soon as the work ends, also when it fails. While your take holds the lane, your own `run`s go at once.
