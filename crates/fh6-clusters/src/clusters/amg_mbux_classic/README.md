@@ -20,6 +20,8 @@ Penpot page `07 · AmgMbuxClassic` (`7d82493a-995e-805c-8009-10eb782df0e5`), boa
 | v3.9, 02 cruise, 4K | `dd59a9c9-56df-80f9-8009-22f3ed999f60` |
 | v3.9, 04 shift point, 4K | `dd59a9c9-56df-80f9-8009-22f3f026cc4a` |
 | v3.9, 05 limiter with the block lit, 4K | `dd59a9c9-56df-80f9-8009-22f3f2b4de13` |
+| v3.9, 10 tenth gear, 4K | `3029ee74-90de-8086-8009-22f8b19f1dc0` |
+| v3.9, the tenth gear, old and new size | `3029ee74-90de-8086-8009-22f8b4305ec0` |
 | v3.8, the labels beside the real car | `4f66df6a-168a-8020-8009-22f07547a98b` |
 | v3.7, the ring beside the real car | `402b7edb-e1fa-8012-8009-22d33081b5f9` |
 | v3.7, compact layout | `402b7edb-e1fa-8012-8009-22d32c3b4b2e` |

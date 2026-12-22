@@ -3,14 +3,15 @@
 ## Now
 
 - Stage: verify. The direction check ended 2026-12-22 at 17:05 UTC with go: its three changes are in the code since `896b99e2` (board v3.8) and were seen on its render.
-- The closing look at that render found three more small ones, in the code since `fba3d102` (board v3.9): the mirror floor under the two symbols and the logo, TYRE at FUEL's height, and the short red rules in the plain brand red.
+- The closing look at that render found three more small ones, in the code since `fba3d102` (board v3.9): the mirror floor under the two symbols and the logo, TYRE at FUEL's height, and the short red rules in the plain brand red. `122e311e` adds a tenth gear that keeps clear of the needle (state 10 of the same board).
 - Stage 4 is complete: Lead · Design passed all four plates at 15:38 UTC, Asset check ring and landscape at 15:13 and the two faces at 15:52.
 - Not on `main`: `main` has the scaffold. Build 1 and build 2 (board v3.3) are gone from the branch.
-- Needs: GitHub's checks and goldens, the live bench alone on the card, a panel seat.
+- The closing render set is drawn, measured and looked at; the answers are drafted in `D:\FH6\dashes\amg_mbux_classic\review\` (`CLOSING_draft.md`, `AUDITS_draft.md`, `HANDOVER_draft.md`), the evidence is in `review\closing\`.
+- Needs: the live bench alone on the card, Orchestrator · Supercar's gate, a panel seat.
 
 ## Next action
 
-Render the full set and its variants (light lane) with the program GitHub builds for `fba3d102` or newer, look at the feet of both dials beside photo 01 and answer the closing lines that need a render. Then ask GitHub for the eight goldens.
+Look at the eight goldens GitHub draws, commit them, and have checks and goldens run again on that head. Draw the closing set once more with that head's program and compare it byte for byte with `renders\2026-12-22_code_fba3d102`. Then put the bench numbers into the handover and ask for the gate.
 
 ## Left, in order
 
