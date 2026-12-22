@@ -13,7 +13,7 @@
 
 ## Next action
 
-Make the seven changes in `gtr_board_r6.mjs` (item 1), the boost dial first, and put the new ring values into the recipe before the next render. Proof: one picture in which the six numerals stand at -120, -60, 0, 40, 80 and 120 degrees beside `ref_03` at the same size, the digits have no mesh, and each of the seven can be pointed at. It needs no lane.
+Make the seven changes in `gtr_board_r6.mjs` (item 1), the boost dial first, and put the new ring values into the recipe before the next render. Proof: one picture in which the six numerals of the kgf/cm² face stand at -120, -60, 0, 40, 80 and 120 degrees beside `ref_03` at the same size, the digits have no mesh, and each of the seven can be pointed at. It needs no lane.
 
 ## Left, in order
 
@@ -21,7 +21,7 @@ Make the seven changes in `gtr_board_r6.mjs` (item 1), the boost dial first, and
 Lane: Penpot
 From `D:\FH6\dashes\gtr_nismo_mfd\boards\r6_R0_review_orch-reviewers\FINDINGS.md`. The picture goes out with the plates; only the copy onto the Penpot page needs a seat.
 
-- Boost dial: 0 at the top, two slopes, and the bar inside the ring of ticks. On r6 one even scale puts 0 near -28 degrees and the bar covers the ticks.
+- Boost dial: 0 at the top, two slopes, and the bar inside the ring of ticks. On r6 one even scale puts 0 near -28 degrees and the bar covers the ticks. The dial has both units and follows the player's: kgf/cm² with km/h, psi with mph (Lead · Design, 2026-12-22, no. 187).
 - LCD digits solid, with their stepped edges and without the mesh. That also lifts the speed (5.1:1 today).
 - Pod ring at 60% while `limiter_held` is on: today the rev parts give 3.85k at the shift and 4.22k on the limiter; at 60% the limiter comes to about 3.4k.
 - Rings: base at least 0.15 (the board's median is 0.07), up to 0.75 in two places, lower left and right.
@@ -73,6 +73,6 @@ Done when: every closing line is answered, the six-lead panel has run, each conf
 
 | Question | Who answers | Since |
 |---|---|---|
-| Does the boost dial read kgf/cm² as in `ref_03`, or psi beside our mph? The 2015 US manual names no boost unit, and the R0 did not answer it | Lead · Design, with the plates | 2026-12-22 |
+| Which numerals does the psi dial carry? `ref_03` shows only the kgf/cm² one | research: a photo of a boost page in psi | 2026-12-22 |
 | Is the NISMO's red plain or woven? `ref_11` is too small to tell | research: a sharp photo of the 2020 or 2024 car | 2026-12-22 |
 | Does the needle sweep at start-up? | research: a video of the car | 2026-12-22 |

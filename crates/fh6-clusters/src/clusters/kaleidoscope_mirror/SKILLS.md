@@ -30,7 +30,7 @@ Recipe `tools/asset-forge/src/recipes/kaleidoscope_mirror.rs`: registered, still
 | Round beads and flat fragments | `Part::dome` in clear glass; sheet glass with a broken edge | a bead gathers the light in one half and has a dark rim; a fragment is even, its edge bright | the same | missing | the bead stands beside the blue beads of reference 10 |
 | Two sealed ampoules | thin clear tube with melted ends, a coloured liquid, a bubble or a second liquid | a dark meniscus and one glint | none | option, from Bush's patents | the bubble runs to the inside of the corner at 1 g |
 | Thickness maps | front minus back of the same meshes, computed in the recipe | none | none | missing | the palette colour deepens where the glass is thick |
-| Mirror seam strip | polished front-surface metal, seen edge on (`mat::polished`) | a line of light 1 to 2 px wide that fades toward the core and is never brighter than the ground beside it | none | missing | the seam reads as an edge of a mirror |
+| Mirror seam strip, for the crown's two seams only | polished front-surface metal, seen edge on (`mat::polished`) | drawn at the shift, never at rest (TASK.md, item 1): a line of light 1 to 2 px wide that fades toward the core and is never brighter than the ground beside it | none | missing | the seam reads as an edge of a mirror |
 | Eyepiece ring | knurled black steel (`mat::knurled`), a polished inner lip, then a smooth black cup as on Bush's eyepiece (reference 14, photo 07) | glint on the light's side only, black opposite; teeth in relief | none | `eyepiece_ring_380` exists for Ø380; with the larger core of TASK.md, item 1, the layout needs about 484 px | teeth at 1:1, no scaled, soft copy |
 | Index ring | black ring with cut graduations, the same on both halves, and a thin index mark for each; own lit pass | light in the far wall of each cut | none | missing | the scale reads dark at rest and sits in the ring, not on it |
 
@@ -44,13 +44,13 @@ All live constants here are a proposal until the code has them.
 | Pieces' slide along the arm | `g_long`, `g_lat` | drawn arm × √(1 + lat²) / √(1 + lat² + long²), 0.707 at 1 g; the same under power and braking | sprites | to build |
 | Mirror angle | gear | both mirrors turn about the junction and the middle of the direct wedge stays at 6 o'clock. Constant speed between two short ramps, about 250 ms, ending on exactly 180° / n; fallback a 150 ms fade. The first seam moves 45° from first to second, 3° from fifth to sixth | the copies follow the live angle; a new pair enters at 12 o'clock | R0 chooses |
 | Quick shifts through neutral | gear | 80 ms wait before neutral opens the mirrors | none | to build |
-| Light behind the glass | throttle | smoothed over 0.10 s, inside the 35% cap | disc and chips | to build |
-| Light round the circle | mirror angle | R to the power of (angle from 6 o'clock / mirror angle) | one `Gradient::conic` by `Multiply`, at most 8 stops | to build |
+| Light behind the glass | throttle | smoothed over 0.10 s, inside the caps of the glass (AGENTS.md, settled decisions) | disc and chips | to build |
+| Light round the circle | mirror angle | R^k for a copy that has met k mirrors, with R = 0.40^(1/gear), never less than 0.73: the light steps at each seam (TASK.md, item 1) | copy by copy, by `Multiply`: one smooth `Gradient::conic` has no step | to build |
 | Bubble of an ampoule | `g_lat` | against the pieces, to the inside of the corner; critically damped, 0.6 s, a guess | its own sprite | with the ampoules |
 | Index ring, both halves from one value | rpm to `limiter_rpm` | the token ribbon spring, 0.070 s, damping 0.9, with feed-forward and the three rules of `instrument-motion` section 3 | kit over the plate | to build |
 | Shift | `shift_rpm`, `no_shift_cue` | on and off on the exact frame, raw rpm | lit pass | to build |
 | Limiter piece of the ring, at the crown | `on_limiter` | dark until the limiter, also at the shift; then white-hot at 10 Hz, 3 frames on and 3 off at 60 Hz, lit on the first frame; a 2 Hz breath with reduced flash; simply lit in Steady (Lead · Design, 2026-12-22) | lit pass | to build |
-| Dark star on the limiter | `limiter_held` (PR 183, not on `main` on 2026-12-22) | out for 0.5 s after the last limiter frame, back at once on an upshift; no timer of your own. Test bounces of 3, 5 and 8% at 8 Hz | disc and chips | to build |
+| Dark star on the limiter | `limiter_held` (on `main` since 2026-12-22) | out for 0.5 s after the last limiter frame, back at once on an upshift; no timer of your own. Test bounces of 3, 5 and 8% at 8 Hz | disc and chips | to build |
 | Glint on ring and chips | `g_lat` | `VirtualLight` between the three keys. In a mirrored copy the light side is mirrored too | sprites | after the plates |
 
 A 0.3 damped chip overshoots by 37% and settles in 2.5 to 4.2 s. At constant speed the glass hangs still and `animating()` is false.
@@ -59,7 +59,7 @@ A 0.3 damped chip overshoots by 37% and settles in 2.5 to 4.2 s. At constant spe
 
 - `common::HeroGear`, `TabularSpeed`, `PathRibbon`, `VirtualLight`, `logo_zone`, and `ShiftLights` for its latch only.
 - `common/type_sets.rs`, the Abstract set, for all type; `Painter::measure` to test that a "10" and three digits stand inside the core.
-- `Palette::with_distinct_shift` for the shift colour: 15 of the 22 brands with a coloured shift have their own primary within 60° of it.
+- `Palette::with_family_shift()` for the shift colour, `#FF5A1F` on every car, and not `with_distinct_shift` (shared rules, section 4).
 - `fh6_kit::Spring` for the swings: its `spec` is public and it solves each step in closed form, so no substeps. Not `common::charm::Pendulum`, which is fixed at 1.1 Hz with a clamp of 28°.
 - The studio plate `assets/clusters/liquid_glass/studio_env.png` as the dim room in the mirrors.
 - VisionPetals' branch (PR 58) for a figure that carries the revs without lamps, and to stay apart from it.
@@ -81,5 +81,5 @@ cargo run --release -p visual-review -- flash <render folder>\KaleidoscopeMirror
 
 - `Painter::clip` cuts to a rounded rectangle only, and pieces must cross the mirrors. Way round it: cut the piece's square by the two mirror lines, six corners at most, and fill that `Shape::Polygon` with the sprite as `ImagePaint`.
 - A mirrored sprite works in the kit: AmgMbuxSuperscreen draws its right crescent with `Affine::scale_xy(-1.0, 1.0)` (`hardware.rs`, `draw_crescents`). A sprite cut by a polygon under that transform is not proven: test one before anything is built on it.
-- Two cut edges leave an antialiasing hairline at each seam: draw the seam strip last, over it.
+- Two cut edges leave an antialiasing hairline at each seam. No strip may cover it at rest, where no line is drawn (TASK.md, item 1), so the same test has to find a join without it.
 - Coloured glass by `BlendMode::Multiply` needs light under it: draw the lit ground-glass disc first, then the chips. On bare black they would vanish. Multiply leaves alpha alone, so the disc must be opaque or the game shows through the star.

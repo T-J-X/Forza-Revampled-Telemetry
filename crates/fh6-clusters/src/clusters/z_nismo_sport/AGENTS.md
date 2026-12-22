@@ -42,15 +42,15 @@ You send it back when:
 
 ## Settled decisions
 
-- **Board R4 passed** (Lead · Design, 2026-12-09). Rounds 2 and 3 took out the panel outline, the red arcs that were always on, and every static white above 0.20.
+- **Board R4 passed** (Lead · Design, 2026-12-09). Rounds 2 and 3 took out the panel outline, the red arcs that were always on, and every static white above 0.20. Since 2026-12-22 the pods' numerals and ring may be brighter ([TASK.md](TASK.md), item 1).
 - **The red zone starts at 12 o'clock** and runs clockwise; it does not end there. 0 sits at about 4 o'clock, idle at the lower right, 34.3 degrees per 1,000 rpm on the real dial. The kit's `DialMode::Track` gives the same dial. R4 draws 0 at 4:30 and 32.1 degrees per 1,000: take the kit's numbers on R5.
 - **Gear and logo** (Lead · Design, 2026-12-22 07:40 UTC): the gear stays at the real car's place, upper left of the dial. The driven car's logo stands in the centre in place of the chrome Z, in the same chrome. No maker's badge is baked into a plate.
 - **The pods are the RZ34's own gauges,** not 1969 hardware: fine-grain matte plastic, a satin ring, black faces, white print, orange needles.
 - **Pod order** as in the left-hand-drive car: boost left, power centre, G right. Power and G stand in for turbo speed and voltage, which the game does not send.
 - **Twin gauges:** accelerator and brake at the left, tyre temperature front and rear at the right, in place of the car's boost and oil and water gauges.
 - **Sport mode only.** Normal and Enhanced are not built.
-- **Hub and hoods** (Lead · Design, 2026-12-16 13:25): the hub cap is 20 px, about 0.14 of the face, with the needle over it. The hood has a thick curled lip, runs down to 4 and 8 o'clock and shades the top of the face by about 30%, fading out by the middle. The photo measures otherwise: see the open questions in [TASK.md](TASK.md).
-- **Materials and levels of the pods are yes** (Lead · Design, 2026-12-16).
+- **Hub and hoods** (Lead · Design, 2026-12-16 13:25, both sizes set to the photo's on 2026-12-22): the hub is a black dome of 0.31 of the face, with the needle over it. The hood has a thick curled lip, ends near 2:35 and 9:30 and shades the top of the face by about 30%, fading out by the middle.
+- **Materials of the pods are yes** (Lead · Design, 2026-12-16). The levels are the new ones (TASK.md, item 1).
 - **Merge path:** the branch carries 32 commits of orch-retro's own branch on purpose; they go in with the first Retro dash that merges (orch-retro, 2026-12-16).
 
 ## TJX's words on this dash
@@ -91,7 +91,7 @@ A tachometer whose redline is straight up; a thick glowing red-pink ring round i
 |---|---|
 | Photos | `D:\FH6\dashes\z_nismo_sport\references\`: 01 the pods, 12 the dash top and its grain, 15 the NISMO screen, 19 the moving shift row, 20 the owner's manual, 21 the left-hand-drive cockpit |
 | Board in force | `D:\FH6\dashes\z_nismo_sport\boards\r4\`, drawn by `D:\FH6\orchestrators\orch-retro\board-generators\zn_board_r4.mjs` |
-| Open gate report | `D:\FH6\dashes\z_nismo_sport\renders\2026-12-16_v5\stage4_review_orch-reviewers\FINDINGS.md` |
+| Open gate report | `D:\FH6\dashes\z_nismo_sport\renders\2026-12-16_v5\stage4_review_orch-reviewers\FINDINGS.md`; its sizes of hub and hoods no longer count |
 | Masters | `D:\FH6\dashes\z_nismo_sport\masters\`: the pods there are v5.1, not checked; their hood hides the print |
 | The pods part by part | section 11 of `RESEARCH.md`, so far only in the branch's copy |
 | Asset check record | `D:\FH6\orchestrators\tools\asset-checks\z_nismo_sport.md` |

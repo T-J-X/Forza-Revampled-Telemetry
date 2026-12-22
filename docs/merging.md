@@ -4,6 +4,17 @@ The full text of rules 16 and 17 of the root [AGENTS.md](../AGENTS.md). Read it 
 
 **Whose turn it is** stands in `D:\FH6\orchestrators\MERGE-ORDER.md`: push to `main` only on the coordinator's word, and only when both hold after `git fetch origin main`: `git merge-base --is-ancestor <head of the branch ahead of you> origin/main` exits 0, and `git rev-list --count HEAD..origin/main` prints 0. The count alone also prints 0 while the branch ahead of you is not on `main` yet, and your push would carry it in without its owner. `check` is GitHub's run on your branch; `%USERPROFILE%\Documents\Dash_Tools\bin\gh-check.sh` waits for it and prints what failed.
 
+## The merge train
+
+The usual way to `main` since 2026-12-22 (Project Lead): a script on the PC joins the cleared branches, lets GitHub test the joined commit, and pushes exactly that commit. No chat has to be awake for it. Its own page, with every state it reports, is `D:\FH6\orchestrators\merge-train\README.md`.
+
+1. **Owner:** steps 1 to 3 of rule 16 below, on a final head. Then one row `ready, <sha>` in the coordinator's mailbox; when the branch changes anything the pictures are made from, add the head of its green golden run. From then on leave the branch alone: a newer head stops it (`moved`).
+2. **Coordinator:** writes the branch into `LINE.txt`. That line is the clearance, and nobody else writes there.
+3. **Train:** joins all cleared branches with today's `main`, waits for a green `check` on the joined commit, pushes it without force and only while `main` has not moved, and writes MERGED with the sha into the owner's and the coordinator's mailbox.
+4. **Owner:** step 6 below, and rule 17.
+
+It stops at a branch and says why: `conflict`, `red`, `goldens`, `moved`, `rule 10` or `refused`. The owner clears that on the branch and writes `ready` again. While the train is not running, the owner pushes with steps 4 and 5 below, on the coordinator's word. The reviews, the panel and the tests of rule 16 are the same either way.
+
 ## Rule 16: merging
 
 **Merging: a thread merges its own work, safely (TJX, 2026-11-27; self-merge since 2026-11-28: "when a dash finishes it safely merges", "Threads may merge once their review passes").** When a thread's job is finished, the thread merges it into `main` itself; it needs nobody's approval, only its turn (above). It merges only its own branch, never another thread's pull request. Safe means every step below, in order, on the same head:

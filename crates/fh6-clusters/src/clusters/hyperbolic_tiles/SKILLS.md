@@ -54,7 +54,7 @@ The tiling moves with every frame, so only the still parts are plates. The cuts 
 
 ## Reuse
 
-- `common`: `HeroGear`, `TabularSpeed`, `VirtualLight`, `LogoZone`, `gball::felt_force`, and `ribbon::PathRibbon::arch` for the rim (track, fill and bead). Not `TachArc`: it draws ticks and a red sector from 92% of the limiter, which makes the rim a dial.
+- `common`: `HeroGear`, `TabularSpeed`, `VirtualLight`, `LogoZone`, `gball::felt_force`, and `ribbon::PathRibbon::arch` for the rim (track, fill and bead). Not `TachArc`: it draws a red sector from 92% of the limiter, which makes the rim a dial. The rim keeps its own numerals and ticks (TASK.md, item 1).
 - The prebuilt ring `disc_rim_ring_400` (three keys, 416 px) is not fit to use, not even on a board. Its metal lies at R 192 to 200, on the glass and not round it. Its light reaches 1.0 with a p95 of 0.81, against the caps of 0.35 and 0.20, and its brightest 10° are only 2.5 times its darkest (measured 2026-12-22 on the sprites).
 - `etched_glass_grain` with its height and normal maps (seed 720001) is on the drive and stays there, see "Skills by step".
 - FaradayMandala's branch has the end-segment strobe on a ring and the white-hot band. Its gate was withdrawn on 2026-12-22 over the limiter hold: copy it after that fix.

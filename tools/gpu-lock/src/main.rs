@@ -17,6 +17,7 @@ mod clock;
 mod queue;
 mod ram;
 
+use std::ffi::OsStr;
 use std::fmt;
 use std::io::Write;
 use std::path::PathBuf;
@@ -32,6 +33,8 @@ first served, with merge waiters ahead of normal ones
   gpu-lock run --thread <name> --job <what> [--lane local|light|cloud|penpot|build] [--alone] [--priority normal|merge] [--minutes N] [--wait-minutes N] -- <command> [args...]
       Waits its turn, holds the lane's lock file for exactly as long as the command runs, and
       exits with the command's exit code. Start it in the background: the wait can be long.
+      A command without a folder is looked up in your PATH first. From PowerShell or cmd, write
+      \"C:/Program Files/Git/bin/bash.exe\" for a shell script: `bash` is WSL's there.
       --minutes is the time limit (default 15, or 30 on the build lane; at most 240): at the limit the command and
       everything it started are stopped, and the lock is released. A run of a thread that holds
       the lane with `take` runs at once.
@@ -471,6 +474,7 @@ fn alone(gpu_lock: &str, who: &Who, limit: u64, job: &[String]) -> (Vec<String>,
 }
 
 fn run(home: &Home, opts: &Opts) -> Result<i32, Fail> {
+    refuse_wsls_bash(&opts.command, std::env::var_os("PATH").as_deref())?;
     let who = opts.who()?;
     let lane = opts.lane();
     let (mut command, mut limit) = (opts.command.clone(), limit_secs(opts, lane, RUN_MINUTES));
@@ -820,14 +824,52 @@ fn status(home: &Home, opts: &Opts) -> Result<i32, Fail> {
 /// Starts the job. It learns which lock file it runs under from `GPU_LOCK_SLOT`, so asset-forge
 /// books a cloud pod to this run's own thread.
 fn spawn(program: &str, args: &[String], slot: &str) -> Result<Child, Fail> {
-    Command::new(program)
-        .args(args)
-        .env("GPU_LOCK_SLOT", slot)
-        .spawn()
-        .map_err(|error| Fail {
-            code: EXIT_FAILED,
-            message: format!("could not start `{program}`: {error}"),
-        })
+    let mut command = Command::new(program);
+    command.args(args).env("GPU_LOCK_SLOT", slot);
+    // A program without a folder is looked up in PATH first, as the calling shell does it, only when
+    // the command has a PATH of its own. Otherwise Windows' own programs come first, and its `bash`
+    // is WSL's.
+    if let Some(path) = std::env::var_os("PATH") {
+        command.env("PATH", path);
+    }
+    command.spawn().map_err(|error| Fail {
+        code: EXIT_FAILED,
+        message: format!("could not start `{program}`: {error}"),
+    })
+}
+
+/// Refuses, before the wait, a job that could only die the second its turn comes: with the PATH of
+/// PowerShell or cmd, `bash` is WSL's, which cannot open a `C:/` path. In Git Bash it is Git's.
+fn refuse_wsls_bash(command: &[String], path: Option<&OsStr>) -> Result<(), Fail> {
+    let Some((program, args)) = command.split_first() else {
+        return Ok(());
+    };
+    let bash = ["bash", "bash.exe"]
+        .iter()
+        .any(|name| program.eq_ignore_ascii_case(name));
+    if !cfg!(windows) || !bash || !args.iter().any(|arg| names_a_drive(arg)) {
+        return Ok(());
+    }
+    let first = path
+        .into_iter()
+        .flat_map(std::env::split_paths)
+        .find(|folder| folder.join("bash.exe").is_file())
+        .map(|folder| folder.display().to_string().to_ascii_lowercase());
+    match first {
+        Some(folder) if !folder.contains("system32") && !folder.contains("windowsapps") => Ok(()),
+        _ => Err(Fail::usage(
+            "`bash` is WSL's here, and that cannot open a `C:/` path: write \"C:/Program Files/Git/bin/bash.exe\"",
+        )),
+    }
+}
+
+/// Whether an argument has a path like `C:/` in it (a web address has a word before its colon).
+fn names_a_drive(arg: &str) -> bool {
+    let bytes = arg.as_bytes();
+    bytes.windows(3).enumerate().any(|(at, three)| {
+        matches!(three, [letter, b':', b'/' | b'\\'] if letter.is_ascii_alphabetic())
+            && !bytes[..at].last().is_some_and(u8::is_ascii_alphanumeric)
+    })
 }
 
 fn code_of(status: ExitStatus) -> i32 {
@@ -980,6 +1022,34 @@ mod tests {
             assert_eq!(dispatch(&args(line)).unwrap_err().code, EXIT_USAGE, "{line:?}");
         }
         assert!(USAGE.contains("--alone"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn only_wsls_bash_with_a_windows_path_is_refused() {
+        let folder = std::env::temp_dir().join(format!("gpu-lock-bash-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("bash.exe"), "").unwrap();
+        let windows = std::path::Path::new(r"C:\Windows\System32");
+        let gits_first = std::env::join_paths([folder.as_path(), windows]).unwrap();
+        let refused = |line: &[&str], path: &OsStr| refuse_wsls_bash(&args(line), Some(path)).is_err();
+        for line in [
+            &["bash", "C:/renders/job.sh"] as &[&str],
+            &["Bash.exe", r"d:\job.sh"],
+            &["bash", "-c", "cd C:/renders && ./job.sh"],
+        ] {
+            assert!(refused(line, windows.as_os_str()), "{line:?}");
+            assert!(!refused(line, &gits_first), "{line:?}: Git's bash is first in PATH");
+        }
+        for line in [
+            &["bash", "-lc", "/mnt/c/goldens.sh"] as &[&str],
+            &["bash", "-c", "curl https://example.com"],
+            &["C:/Program Files/Git/bin/bash.exe", "C:/renders/job.sh"],
+            &["cargo", "test", "--target-dir", "C:/t"],
+        ] {
+            assert!(!refused(line, windows.as_os_str()), "{line:?}");
+        }
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]
