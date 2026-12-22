@@ -265,9 +265,9 @@ mod tests {
     /// How far a golden places a mark's edge, in local units: across one of its half-size pixels.
     const TEXEL: f32 = 2.0 * std::f32::consts::SQRT_2;
 
-    /// The local units of every pixel a cockpit golden of `theme` lights to 24 of 255 or more. The
-    /// goldens are half-size crops whose first pixel is local (-768, -368).
-    fn lit(theme: ClusterTheme) -> Vec<Vec2> {
+    /// The local units of every pixel a cockpit golden of `theme` lights to `least` of 255 or more.
+    /// The goldens are half-size crops whose first pixel is local (-768, -368).
+    fn lit(theme: ClusterTheme, least: u8) -> Vec<Vec2> {
         let dir = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/golden/images"));
         let mut points = Vec::new();
         for page in ["", "_race"] {
@@ -279,7 +279,7 @@ mod tests {
                 };
                 let (w, _, rgba) = fh6_kit::images::decode_png(&bytes).expect("a golden decodes");
                 for (i, px) in rgba.chunks_exact(4).enumerate() {
-                    if px[..3].iter().any(|c| *c >= 24) {
+                    if px[..3].iter().any(|c| *c >= least) {
                         let (x, y) = (i % w as usize, i / w as usize);
                         points.push(vec2(x as f32 + 0.5, y as f32 + 0.5) * 2.0 - vec2(768.0, 368.0));
                     }
@@ -299,7 +299,7 @@ mod tests {
         for theme in ROWS {
             let row = row(theme, &cfg).expect("a row");
             let (x0, y0, x1, y1) = row.face.marks;
-            let points = lit(theme);
+            let points = lit(theme, 24);
             assert!(points.len() > 1000, "{theme}: its goldens light almost nothing");
             for p in &points {
                 assert!(
@@ -331,21 +331,20 @@ mod tests {
             (ClusterTheme::RetroCyber, &RETRO_CASE[..], RETRO_FILLET),
         ] {
             assert!(row(theme, &cfg).expect("a row").face.own_case, "{theme}");
-            let mut deepest = f32::MAX;
-            for p in lit(theme) {
+            for p in lit(theme, 24) {
                 let d = blob_distance(pieces, smooth, p);
                 assert!(d < TEXEL, "{theme} lights {p:?}, {d} px outside its case");
-                deepest = deepest.min(-d.abs());
             }
-            // The outline is the case's own edge, not a box round it: its rim lights along it.
+            // The outline is the case's own edge, not a box round it: its rim lights along it, faintly
+            // on the side away from the key.
+            let rim = lit(theme, 10);
             for (name, at) in [
                 ("left", vec2(pieces[0].outline.bounds().min.x, 0.0)),
                 ("right", vec2(pieces[0].outline.bounds().max.x, 0.0)),
             ] {
-                let near = lit(theme).iter().any(|p| (*p - at).length() < 3.0 * TEXEL);
+                let near = rim.iter().any(|p| (*p - at).length() < 3.0 * TEXEL);
                 assert!(near, "{theme}: nothing lit at the {name} edge of its case");
             }
-            assert!(deepest < 0.0);
         }
     }
 
