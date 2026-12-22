@@ -250,7 +250,8 @@ impl Session {
         let full_w = self.w_scale.value();
         self.power.update(raw.power_watts, sig.throttle, bouncing, full_w, dt);
         let pen = self.pen.update(g, bouncing, dt);
-        self.gear.update_on_limiter_styled(sig.gear, bouncing, rule.limiter, dt);
+        // The gear itself never pulses: on the limiter a steady sign stands beside it.
+        self.gear.update(sig.gear, 0.0, dt);
         self.speed.update(sig.speed);
 
         let engine = Engine {

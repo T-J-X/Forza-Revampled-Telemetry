@@ -7,7 +7,8 @@
 //! The strip fills with the raw rpm, and the arm stands where it ends. On the limiter it rests on
 //! the highest point the engine reached there ([`Signals::light_rpm`]), because a bright end that
 //! bounces is a flash. Only the limiter strobes. What else the limiter changes (the pipe and the
-//! fill turn grey, the shift cursors go) keeps that look for as long as the shared signals hold it
+//! fill turn grey, index marks take the place of the shift cursors beside the gear) keeps that look
+//! for as long as the shared signals hold it
 //! ([`Signals::limiter_held`]), so that bouncing revs cannot make the whole strip flicker; an
 //! upshift ends it at once (rev-limiter spec, note under RL13).
 use fh6_kit::{Gear, LimiterStyle, Signals, Strobe, StrobeClock, MIN_LIMITER_RPM};
@@ -109,6 +110,18 @@ pub(super) enum Stage {
     Limiter,
 }
 
+/// What stands beside the gear. It is steady in every state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Beside {
+    /// The gear stands alone.
+    Nothing,
+    /// The two cursors of the shift point.
+    Cursors,
+    /// The two index marks that point at the gear on the limiter: another shape, so the two states
+    /// stay apart at a glance and without colour (rev-limiter spec, RL20).
+    Marks,
+}
+
 /// How the revs are shown.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct StageRule {
@@ -191,10 +204,21 @@ impl Revs {
     }
 
     /// True on the limiter and while the shared signals hold its look between two bounces off it:
-    /// the pipe and the fill are grey, the shift cursors are off and the gear pulses. The strobe
-    /// itself stops with the limiter ([`Revs::limiter_light`]).
+    /// the pipe and the fill are grey, and index marks stand beside the gear. The strobe itself
+    /// stops with the limiter ([`Revs::limiter_light`]).
     pub fn limiter_look(&self) -> bool {
         self.held
+    }
+
+    /// What stands beside the gear.
+    pub fn beside_gear(&self) -> Beside {
+        if self.held {
+            Beside::Marks
+        } else if self.stage == Stage::Shift {
+            Beside::Cursors
+        } else {
+            Beside::Nothing
+        }
     }
 
     /// False when the car has no gear to shift to: the strip then shows no build-up colours and
@@ -604,10 +628,34 @@ mod tests {
             assert_eq!(revs.stage(), Stage::Rest, "{rpm} rpm");
             assert!(!revs.has_cue());
         }
+        assert_eq!(revs.beside_gear(), Beside::Nothing);
         let mut sig = signals(8000.0, 8000.0, 7);
         sig.no_shift_cue = true;
         feed(&mut revs, &sig);
         assert_eq!(revs.stage(), Stage::Limiter);
+        assert_eq!(revs.beside_gear(), Beside::Marks);
+    }
+
+    #[test]
+    fn the_limiter_puts_another_shape_beside_the_gear_than_the_shift() {
+        let mut revs = Revs::default();
+        for (rpm, want) in [
+            (3000.0, Beside::Nothing),
+            (7700.0, Beside::Nothing),
+            (7760.0, Beside::Cursors),
+            (7990.0, Beside::Marks),
+        ] {
+            feed(&mut revs, &signals(rpm, 8000.0, 3));
+            assert_eq!(revs.beside_gear(), want, "{rpm} rpm");
+        }
+        // Between two bounces the marks stay.
+        let mut sig = signals(7700.0, 8000.0, 3);
+        sig.limiter_held = true;
+        feed(&mut revs, &sig);
+        assert_eq!(revs.beside_gear(), Beside::Marks);
+        // An upshift takes them off on its own frame.
+        feed(&mut revs, &signals(7900.0, 8000.0, 4));
+        assert_eq!(revs.beside_gear(), Beside::Nothing);
     }
 
     #[test]

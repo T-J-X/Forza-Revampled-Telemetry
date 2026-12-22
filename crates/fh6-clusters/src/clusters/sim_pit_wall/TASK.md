@@ -31,6 +31,7 @@ To tell Lead · Design with that request:
 - frame 04 reads `+0.19 g` where the board says `+0.04 g`, with the pen on the left: the review packet is a left-hander, and the practice lap is gentler there;
 - the slots of `ref_14` are scaled to our bed: 9 x 3 px at a pitch of 29.6;
 - new ink is dimmer while the pen has its light of rest, so that it stays under half the pen's light;
+- on the limiter two index marks point at the gear in place of the shift cursors, and the gear no longer pulses (RL20 as changed at 20:51 and 21:54 UTC; three signs compared in `boards\src\r5c\render\r5c_limiter_sign_2026-12-22.png`);
 - in the compact layout the rail is 64 high instead of 52, with the full layout's face in its window, and the gear 200 instead of 208, so that a comma stays inside the window.
 - Done: no
 

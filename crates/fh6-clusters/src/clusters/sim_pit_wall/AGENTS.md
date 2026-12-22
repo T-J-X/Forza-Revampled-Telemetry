@@ -68,7 +68,7 @@ The learned power curve is the rev display: its trace fills along the car's own 
 | Rest and cruise | the trace in blue up to the live rpm; no red, no shift mark |
 | Build-up | the strip and the area turn green from 0.75 of the shift rpm, amber from 0.85; from 0.93 the shift mark and a dim red zone appear |
 | Shift | the whole trace in white, steady, the brightest state; two cursors stand either side of the gear; `SHIFT` and its rpm in steady red |
-| Limiter | the trace drops to half light and the cursors go; only the piece from the shift mark to the limiter strobes at 10 Hz, white-hot to dark red, in a box of 39 x 27 px with its spill (Lead · Design on r5b; 42 is the limit); the gear pulses at 2 Hz. Pipe and curve keep this look for 0.5 s after the last limiter frame, so that a bounce does not flicker; an upshift ends it at once. The rods of r5 stop above the light pipe, so that they do not cut this piece up |
+| Limiter | the trace drops to half light and two index marks (40 x 80 px, ±88 to ±128) point at the gear in place of the cursors, steady; only the piece from the shift mark to the limiter strobes at 10 Hz, white-hot to dark red, in a box of 39 x 27 px with its spill (Lead · Design on r5b; 42 is the limit); the gear itself neither pulses nor dims (RL20 as changed on 2026-12-22, 20:51 UTC). Pipe, curve and marks keep this look for 0.5 s after the last limiter frame, so that a bounce does not flicker; an upshift ends it at once. The rods of r5 stop above the light pipe, so that they do not cut this piece up |
 
 ## What must be recognisable
 

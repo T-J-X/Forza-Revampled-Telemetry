@@ -243,6 +243,9 @@ pub(super) mod hero {
     pub const GEAR_CAP: f32 = 180.0;
     /// The shift cursors beside the gear: their distance from the middle, width, top and height.
     pub const CURSOR: [f32; 4] = [104.0, 8.0, -125.0, 184.0];
+    /// The index marks that point at the gear on the limiter: apex and base from the middle, half
+    /// the height. They stand level with the middle of the cursors.
+    pub const INDEX: [f32; 3] = [88.0, 128.0, 40.0];
     /// Baseline and cap height of the speed and its unit.
     pub const SPEED: [f32; 2] = [163.0, 92.0];
     pub const UNIT: [f32; 2] = [194.0, 20.0];

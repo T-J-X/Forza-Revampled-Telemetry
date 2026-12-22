@@ -1,8 +1,8 @@
-//! The middle of the dash: the gear with its shift cursors, the speed, and the name.
-use super::geom::hero;
+//! The middle of the dash: the gear with its shift cursors or limiter marks, the speed, and the name.
+use super::geom::{hero, index};
 use super::gg_view::speed_word;
 use super::ink::digits;
-use super::revs::Stage;
+use super::revs::Beside;
 use super::Frame;
 use fh6_kit::{logo, vec2, Align, Color, Gear, Logo, Painter, Rect, Shape};
 
@@ -26,11 +26,21 @@ pub(super) fn draw(p: &mut Painter<'_>, f: &Frame<'_>, name: &Logo) {
     session
         .gear
         .draw_with(p, vec2(0.0, hero::GEAR_Y), faces.gear.font, cap, gear);
-    if session.revs.stage() == Stage::Shift && !session.revs.limiter_look() {
-        let [x, w, top, h] = hero::CURSOR;
-        for side in [-x, x] {
-            let cursor = Rect::from_xywh(side - w * 0.5, top, w, h);
-            p.fill(&Shape::rect(cursor), inks.live);
+    let [x, w, top, h] = hero::CURSOR;
+    match session.revs.beside_gear() {
+        Beside::Nothing => {}
+        Beside::Cursors => {
+            for side in [-x, x] {
+                let cursor = Rect::from_xywh(side - w * 0.5, top, w, h);
+                p.fill(&Shape::rect(cursor), inks.live);
+            }
+        }
+        Beside::Marks => {
+            let [apex, base, half] = hero::INDEX;
+            for side in [-1.0, 1.0] {
+                let points = index(top + h * 0.5, [side * apex, side * base, half], true);
+                p.fill(&Shape::Polygon { points: &points }, inks.live);
+            }
         }
     }
 
