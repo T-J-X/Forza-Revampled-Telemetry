@@ -66,6 +66,10 @@ struct Size {
     ten_x: f32,
     /// Half the lens at 12 o'clock (degrees).
     lens: f32,
+    /// The closed ring round the cap, inner and outer radius: at the shift point, and on the
+    /// limiter, where it is broader. Its red has less light than the shift's gold and has to stand
+    /// out at the glance as well.
+    ring: [[f32; 2]; 2],
     /// The halo of the closed ring: its width and level.
     halo: [f32; 2],
 }
@@ -77,6 +81,7 @@ const FULL: Size = Size {
     ten: 0.95,
     ten_x: 4.0,
     lens: 4.0,
+    ring: [[82.0, 88.0], [82.0, 90.5]],
     halo: [13.0, 0.35],
 };
 const COMPACT: Size = Size {
@@ -86,6 +91,7 @@ const COMPACT: Size = Size {
     ten: 0.87,
     ten_x: 6.0,
     lens: 4.9,
+    ring: [[108.0, 114.0], [106.5, 114.0]],
     halo: [9.0, 0.22],
 };
 
@@ -139,6 +145,8 @@ impl Lamps {
 
 /// How strong the lamps are at the shift point, for [`exposed`].
 const AT_THE_SHIFT: f32 = 2.0;
+/// The same for the ring round the gear on the limiter.
+const ON_THE_LIMITER: f32 = 4.0;
 
 /// `light` as it looks at the shift point, led by its strongest channel again.
 fn paled(light: [f32; 3]) -> [f32; 3] {
@@ -464,12 +472,17 @@ impl Dial {
     /// The ring round the gear cap: it closes clockwise from 12 o'clock through the build-up and
     /// is shut from the shift point on.
     pub(super) fn ring(&self, p: &mut Painter<'_>, light: &Flood, lamps: &Lamps) {
-        let r = self.cap() + 5.0;
         let closed = light.ring;
         if closed <= 0.0 {
             return;
         }
-        let ink = exposed(lamps.shift, AT_THE_SHIFT).lerp(exposed(lamps.limiter, 2.4), light.red);
+        let Size {
+            ring: [[inner, outer], wide],
+            halo: [width, level],
+            ..
+        } = *self.size();
+        let r = (inner + outer) * 0.5;
+        let ink = exposed(lamps.shift, AT_THE_SHIFT).lerp(exposed(lamps.limiter, ON_THE_LIMITER), light.red);
         let sweep = (359.5 * closed).max(2.0);
         // The ring stands clear of the cap; the needle's foot would show in the gap.
         let gap = Shape::arc(Vec2::ZERO, r - 3.2, 3.4, deg(-90.0), deg(sweep), Cap::Butt);
@@ -478,12 +491,13 @@ impl Dial {
             p.fill(&Shape::arc(Vec2::ZERO, r, 4.5, deg(-90.0), deg(sweep), Cap::Round), ink);
             return;
         }
-        let [width, level] = self.size().halo;
         p.shadow(
             &Shape::ring(Vec2::ZERO, r, width),
             Shadow::new(Vec2::ZERO, 5.0, ink.with_alpha(on_screen(level))),
         );
-        p.fill(&Shape::ring(Vec2::ZERO, r, 6.0), ink);
+        let inner = inner + (wide[0] - inner) * light.red;
+        let outer = outer + (wide[1] - outer) * light.red;
+        p.fill(&Shape::ring(Vec2::ZERO, (inner + outer) * 0.5, outer - inner), ink);
     }
 
     /// The gear on its cap. `own` is false when the driver picked another face, whose figures can
@@ -647,6 +661,30 @@ mod tests {
         assert_eq!(exposed(Lamps::OWN.drive, 0.0).luminance(), 0.0);
     }
 
+    /// RL20: at the glance the limiter's ring stands at 3:1 or more against the dial beside it.
+    #[test]
+    fn the_limiters_ring_stands_out_at_the_glance() {
+        // The glance is a quarter of the 4K picture, blurred by 1.5 px: 6 px here. Beside the ring
+        // the dial reads 0.02 there on the limiter; the ring's halo is left out.
+        const BLUR: f32 = 6.0;
+        const DIAL: f32 = 0.02;
+        let ink = exposed(Lamps::OWN.limiter, ON_THE_LIMITER);
+        // How much of a line's light is left in its middle.
+        let share = |[inner, outer]: [f32; 2]| {
+            let step = (outer - inner) / 400.0;
+            let light = |i: i32| (-0.5 * ((i as f32 - 199.5) * step / BLUR).powi(2)).exp();
+            (0..400).map(light).sum::<f32>() * step / (BLUR * std::f32::consts::TAU.sqrt())
+        };
+        let [shift, limiter] = FULL.ring;
+        let ring = ink.luminance() * share(limiter) + DIAL * (1.0 - share(limiter));
+        assert!((ring + 0.05) / (DIAL + 0.05) >= 3.0, "{ring}");
+        // Still a red, and still under the shift's gold.
+        let [r, g, b, _] = ink.to_srgb8();
+        assert!(r > 250 && g < 110 && b < 75, "{r:02X}{g:02X}{b:02X}");
+        let gold = exposed(Lamps::OWN.shift, AT_THE_SHIFT);
+        assert!(ink.luminance() * share(limiter) < gold.luminance() * share(shift));
+    }
+
     #[test]
     fn a_heavy_face_is_as_heavy_as_the_boards() {
         let font = Fonts::new().unwrap().role(FontRole::Wide);
@@ -671,7 +709,9 @@ mod tests {
     fn the_gear_and_its_ring_stay_clear_of_the_figures() {
         // The nearest a figure comes to the centre: scale.rs, full and compact.
         for (size, nearest) in [(FULL, 123.0), (COMPACT, 114.0)] {
-            assert!(size.cap + 5.0 + 3.0 <= nearest, "{size:?}");
+            for [inner, outer] in size.ring {
+                assert!(size.cap <= inner && inner < outer && outer <= nearest, "{size:?}");
+            }
             assert!(size.gear * 0.5 + size.gear_y < size.cap - 7.0);
         }
     }
