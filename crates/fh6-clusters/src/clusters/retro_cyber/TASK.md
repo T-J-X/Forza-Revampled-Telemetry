@@ -12,7 +12,7 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 
 ## Where to pick up (saved 2026-12-22, for after the usage reset at 13:00 UTC)
 
-1. Read `D:\FH6\orchestrators\mail\RetroCyber.md`: the coordinator's answer on `preview-export-motion.patch` comes there (asked 11:12 UTC).
+1. Apply `D:\FH6\dashes\retro_cyber\research\notes\preview-export-motion.patch` (`git apply`) as one commit of its own with its test: the coordinator said yes, it goes in with this dash's merge. Build the program here through the build line; a program GitHub built may only be downloaded once TJX has said yes in this chat. The coordinator's row is in `D:\FH6\orchestrators\mail\RetroCyber.md`.
 2. **Before any render or build:** read the three pages a specialist in this instrument has rewritten for this dash after measuring it against the real meter. They are on `main`, or until then in the worktree `project-folder-org-7c7149`, in this same folder. Named as still missing: bars 83 % of the pitch, slants at 17 degrees, no upper left segment in the unlit hundreds cell, cream and ochre unlit cells, the moulding's profile. Check each on the photos. What holds goes on one board (R2.6), with one R0 request that names the two passed calls it changes, before the plates are rendered. The moulding's profile is in the recipe, so the plates v3 wait for it.
 3. Start GitHub's check of the branch's head (`gh-check.sh` asks for one). The code of board R2.5 (`fd5c35e0`) has never been compiled; its run was stopped to leave the seats to the merges.
 4. Nothing of this chat stands in a line. After step 2: one build ticket for `asset-forge` and `preview-export`, one card job for the plates, one "kit render" in the build lane for the pictures.
@@ -22,7 +22,7 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 1. GitHub's checks green on the branch's head (first green run: 51029528124 on `517ecea6`).
 2. Release builds of `asset-forge` and `preview-export` on the PC (one build lane).
 3. Plates v3 on the PC's card, their light measured key by key, then Tools · Asset check.
-4. Findings F25 (a hood sequence) and F29 (the boot in the review set) need a change to the shared review tools. It is written and waits for the coordinator: `D:\FH6\dashes\retro_cyber\research\notes\preview-export-motion.patch`.
+4. Findings F25 (a hood sequence) and F29 (the boot in the review set) need a change to the shared review tools. It is written, and the coordinator said yes to it on 2026-12-22: `D:\FH6\dashes\retro_cyber\research\notes\preview-export-motion.patch`.
 5. Renders in both views with the default car (the Porsche shield) and `--car 460` (a Toyota), the GPU time of every state against 0.5 ms, and the real, board and render sheets.
 6. The shared Face light setting for the frames and the print, once it is on `main` (`face_light::print` in the two arguments of `Inks::new`).
 7. Direction check, Lead · Design's stage 4, the final board on the Penpot page, goldens on lavapipe in WSL, closing review, panel, merge.
