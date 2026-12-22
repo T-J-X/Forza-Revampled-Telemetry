@@ -1304,9 +1304,11 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         lp.update_refraction(&cfg, &layout, &game_process);
         let update_dt = (build_start - lp.last_update).as_secs_f32().min(MAX_DT);
         lp.last_update = build_start;
-        let signals = lp
+        let mut signals = lp
             .smoother
             .update_with_revs(data, &cfg, &lp.resources.tokens, &car_revs, update_dt);
+        // The trip of the last real packet: under the OSD's dyno the live view keeps its figures.
+        signals.trip = frame.trip;
         let font_override = lp.font_override;
         let fonts = lp
             .gpu
