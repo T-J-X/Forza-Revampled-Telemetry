@@ -1,5 +1,5 @@
-//! The well: a Gaussian dent in a flat sheet, the level camera that looks across it, the rim at
-//! its steepest circle and the curve that rolls over it.
+//! The well: a Gaussian dent in a flat sheet, the level camera that looks across it and the rim at
+//! its steepest circle.
 //!
 //! Pure maths: no painter, no clock and no allocation, so every number here has a test.
 //!
@@ -7,7 +7,6 @@
 //! forward, away from the eye; heights are up. The ball stays at `(0, ball_z)` and the well
 //! slides under it. The sheet is `F(x, z) = -depth * exp(-rho^2 / (2 sigma^2))`, `rho` the plan
 //! distance from the well's centre (`RESEARCH.md`, section 4).
-use fh6_kit::math::smoothstep;
 use fh6_kit::{vec2, Vec2};
 
 /// Nothing is projected nearer the eye than this (u).
@@ -23,8 +22,6 @@ const DEPTH_PER_G: f32 = 16.0 / 150.0;
 const DEPTH_MAX: f32 = 64.0 / 150.0;
 /// `e^(-1/2)`: how deep the rim sits, as a share of the well's depth.
 const RIM_SHARE: f32 = 0.606_530_66;
-/// A course's turn unwinds over this share of its [`Course::hold`], before and after it.
-const UNWIND: f32 = 0.35;
 /// How long an upshift's wave takes from the ball to the rim (s).
 pub const RIPPLE_S: f32 = 0.2;
 /// The wave's height and half its width, as shares of sigma (4 units on the 150-unit well).
@@ -122,29 +119,6 @@ struct Jet {
     xz: f32,
 }
 
-/// How a curve sets off over the sheet and how it turns.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Course {
-    /// The direction it sets off in: radians from straight ahead, positive to the right.
-    pub heading: f32,
-    /// How tightly it turns within the sheet (1/u, positive to the right). With no bend it is a
-    /// geodesic, the straightest line the sheet allows.
-    pub bend: f32,
-    /// How far the bend holds (u along the surface). The turn unwinds around this length, so the
-    /// curve runs straight on from there with no kink.
-    pub hold: f32,
-    /// How far the curve runs (u along the surface).
-    pub length: f32,
-}
-
-impl Course {
-    /// The bend `d` units along. The turn of the whole course is `bend * hold`.
-    fn bend_at(&self, d: f32) -> f32 {
-        let ease = (UNWIND * self.hold).max(1.0);
-        self.bend * (1.0 - smoothstep(self.hold - ease, self.hold + ease, d))
-    }
-}
-
 /// The dent in the sheet: where its centre is and how deep it goes.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Well {
@@ -228,52 +202,6 @@ impl Well {
     pub fn rim_height(&self) -> f32 {
         -self.depth * RIM_SHARE
     }
-
-    /// Rolls a curve over the sheet from `start`. Fills `out` with plan points evenly spaced
-    /// along the surface, the first of them `start`. One Runge-Kutta step runs from each point to
-    /// the next.
-    pub fn roll(&self, start: Vec2, course: &Course, out: &mut [Vec2]) {
-        let Some((first, rest)) = out.split_first_mut() else {
-            return;
-        };
-        *first = start;
-        let h = course.length / rest.len().max(1) as f32;
-        let (sin, cos) = course.heading.sin_cos();
-        let j = self.jet(start);
-        let climb = j.x * sin + j.z * cos;
-        let mut s = Roll {
-            p: start,
-            t: vec2(sin, cos) * (1.0 / (1.0 + climb * climb).sqrt()),
-        };
-        for (i, o) in rest.iter_mut().enumerate() {
-            let d = i as f32 * h;
-            let (here, half, next) = (course.bend_at(d), course.bend_at(d + h * 0.5), course.bend_at(d + h));
-            let k1 = self.pull(s, here);
-            let k2 = self.pull(s.moved(k1, h * 0.5), half);
-            let k3 = self.pull(s.moved(k2, h * 0.5), half);
-            let k4 = self.pull(s.moved(k3, h), next);
-            s.p += (k1.p + (k2.p + k3.p) * 2.0 + k4.p) * (h / 6.0);
-            s.t += (k1.t + (k2.t + k3.t) * 2.0 + k4.t) * (h / 6.0);
-            *o = s.p;
-        }
-    }
-
-    /// The derivative of a unit-speed curve along its length: the sheet's normal curvature turns
-    /// it down the slope, and `bend` turns it to the right within the sheet.
-    fn pull(&self, s: Roll, bend: f32) -> Roll {
-        let j = self.jet(s.p);
-        let w2 = 1.0 + j.x * j.x + j.z * j.z;
-        let normal = -(j.xx * s.t.x * s.t.x + 2.0 * j.xz * s.t.x * s.t.y + j.zz * s.t.y * s.t.y) / w2;
-        let climb = j.x * s.t.x + j.z * s.t.y;
-        let turn = bend / w2.sqrt();
-        Roll {
-            p: s.t,
-            t: vec2(
-                j.x * normal + turn * (j.z * climb + s.t.y),
-                j.z * normal - turn * (j.x * climb + s.t.x),
-            ),
-        }
-    }
 }
 
 /// The height an upshift's wave adds `d` units from the ball, `t` seconds after the gear change
@@ -291,22 +219,6 @@ pub fn ripple(sigma: f32, d: f32, t: f32) -> f32 {
     }
     let ridge = (1.0 - off * off) * (1.0 - off * off);
     sigma * RIPPLE_HEIGHT * ridge * (1.0 - way) * (d / RIPPLE_RISE).min(1.0)
-}
-
-/// A point on a rolled curve and its direction, both in plan.
-#[derive(Debug, Clone, Copy)]
-struct Roll {
-    p: Vec2,
-    t: Vec2,
-}
-
-impl Roll {
-    fn moved(self, k: Roll, h: f32) -> Self {
-        Self {
-            p: self.p + k.p * h,
-            t: self.t + k.t * h,
-        }
-    }
 }
 
 /// How many metres of road one lattice cell stands for at `speed_ms`.
@@ -333,14 +245,61 @@ mod tests {
     };
     const FLOORS: [Floor; 3] = [Floor::COCKPIT, Floor::HOOD, Floor::COMPACT];
 
-    /// A course whose bend holds all the way.
-    fn steady(heading: f32, bend: f32, length: f32) -> Course {
-        Course {
-            heading,
-            bend,
-            hold: 2.0 * length,
-            length,
+    /// A point on a curve over the sheet and its direction, both in plan. The dash draws no such
+    /// curve; the tests roll them because a geodesic goes wrong with any wrong derivative.
+    #[derive(Debug, Clone, Copy)]
+    struct Roll {
+        p: Vec2,
+        t: Vec2,
+    }
+
+    impl Roll {
+        fn moved(self, k: Roll, h: f32) -> Self {
+            Self {
+                p: self.p + k.p * h,
+                t: self.t + k.t * h,
+            }
         }
+
+        /// The derivative of a unit-speed curve along its length: the sheet's normal curvature
+        /// turns it down the slope, and `bend` (1/u) turns it to the right within the sheet.
+        fn pull(self, w: &Well, bend: f32) -> Self {
+            let j = w.jet(self.p);
+            let w2 = 1.0 + j.x * j.x + j.z * j.z;
+            let t = self.t;
+            let normal = -(j.xx * t.x * t.x + 2.0 * j.xz * t.x * t.y + j.zz * t.y * t.y) / w2;
+            let climb = j.x * t.x + j.z * t.y;
+            let turn = bend / w2.sqrt();
+            Self {
+                p: t,
+                t: vec2(
+                    j.x * normal + turn * (j.z * climb + t.y),
+                    j.z * normal - turn * (j.x * climb + t.x),
+                ),
+            }
+        }
+    }
+
+    /// Rolls a curve `length` u over the sheet from `p`, setting off `heading` radians to the
+    /// right of straight ahead, in 64 Runge-Kutta steps.
+    fn roll(w: &Well, p: Vec2, heading: f32, bend: f32, length: f32) -> Vec<Roll> {
+        let dir = vec2(heading.sin(), heading.cos());
+        let climb = w.slope(p).dot(dir);
+        let mut s = Roll {
+            p,
+            t: dir * (1.0 / (1.0 + climb * climb).sqrt()),
+        };
+        let (h, mut out) = (length / 64.0, vec![s]);
+        for _ in 0..64 {
+            let k1 = s.pull(w, bend);
+            let k2 = s.moved(k1, h * 0.5).pull(w, bend);
+            let k3 = s.moved(k2, h * 0.5).pull(w, bend);
+            let k4 = s.moved(k3, h).pull(w, bend);
+            s.p += (k1.p + (k2.p + k3.p) * 2.0 + k4.p) * (h / 6.0);
+            s.t += (k1.t + (k2.t + k3.t) * 2.0 + k4.t) * (h / 6.0);
+            out.push(s);
+        }
+        out
     }
 
     fn near(a: f32, b: f32, tol: f32) -> bool {
@@ -365,17 +324,20 @@ mod tests {
     }
 
     #[test]
-    fn the_cups_total_curvature_matches_gauss_bonnet() {
-        // The integral of K over the cup is 2 pi (1 - cos(rim slope)).
-        let (n, mut total) = (6000, 0.0f64);
-        for i in 0..n {
-            let r = 150.0 * (i as f32 + 0.5) / n as f32;
-            let p = vec2(r, 0.0);
-            let g = PAPER.slope(p);
-            let area = f64::from((1.0 + g.dot(g)).sqrt()) * f64::from(r) * f64::from(150.0 / n as f32);
-            total += f64::from(PAPER.curvature(p)) * area * std::f64::consts::TAU;
+    fn the_total_curvature_matches_gauss_bonnet() {
+        // Inside a circle the integral of K is 2 pi (1 - cos(slope angle there)): 0.177134 in the
+        // cup, and nothing over the whole sheet, which is flat again far out.
+        for (radius, want) in [(150.0f32, 0.177_134), (1500.0, 0.0)] {
+            let (n, mut total) = (6000, 0.0f64);
+            for i in 0..n {
+                let r = radius * (i as f32 + 0.5) / n as f32;
+                let p = vec2(r, 0.0);
+                let g = PAPER.slope(p);
+                let area = f64::from((1.0 + g.dot(g)).sqrt()) * f64::from(r) * f64::from(radius / n as f32);
+                total += f64::from(PAPER.curvature(p)) * area * std::f64::consts::TAU;
+            }
+            assert!((total - want).abs() < 1e-5, "{total} inside {radius}");
         }
-        assert!((total - 0.177_134).abs() < 1e-5, "{total}");
     }
 
     #[test]
@@ -420,111 +382,40 @@ mod tests {
     fn a_geodesic_flies_past_as_worked_out_on_paper() {
         // Section 4's flyby: 90 units off the centre line, 1600 long in 64 steps. The paper's x
         // is the direction of travel, so the plan point (90, -800) heads straight ahead.
-        let mut out = [Vec2::ZERO; 65];
-        PAPER.roll(vec2(90.0, -800.0), &steady(0.0, 0.0, 1600.0), &mut out);
-        let end = out[64];
+        let out = roll(&PAPER, vec2(90.0, -800.0), 0.0, 0.0, 1600.0);
+        let end = out[64].p;
         assert!(near(end.y, 791.302, 0.02) && near(end.x, 43.684, 0.02), "{end:?}");
-        let d = end - out[63];
+        let d = end - out[63].p;
         assert!(
             near(d.x.atan2(d.y).to_degrees(), -3.361, 0.01),
             "it leaves turned toward the well"
         );
         // Clairaut: rho sin(psi) is constant on a surface of revolution.
-        let mut s = Roll {
-            p: vec2(90.0, -800.0),
-            t: vec2(0.0, 1.0),
-        };
-        let c0 = s.p.cross(s.t);
-        let h = 25.0;
-        for _ in 0..64 {
-            let k1 = PAPER.pull(s, 0.0);
-            let k2 = PAPER.pull(s.moved(k1, h * 0.5), 0.0);
-            let k3 = PAPER.pull(s.moved(k2, h * 0.5), 0.0);
-            let k4 = PAPER.pull(s.moved(k3, h), 0.0);
-            s.p += (k1.p + (k2.p + k3.p) * 2.0 + k4.p) * (h / 6.0);
-            s.t += (k1.t + (k2.t + k3.t) * 2.0 + k4.t) * (h / 6.0);
+        let c0 = out[0].p.cross(out[0].t);
+        for s in &out {
             assert!(near(s.p.cross(s.t), c0, 1e-3), "the angular momentum drifts");
         }
     }
 
     #[test]
-    fn a_path_through_the_centre_stays_on_its_line() {
+    fn a_geodesic_through_the_centre_stays_on_its_line() {
         let floor = Floor::COCKPIT;
         let w = Well::under(&floor, Vec2::ZERO);
-        let mut out = [Vec2::ZERO; 33];
-        w.roll(floor.ball(), &steady(0.0, 0.0, 520.0), &mut out);
-        assert!(out.iter().all(|p| p.x == 0.0));
-        assert!(out.windows(2).all(|p| p[1].y > p[0].y));
+        let out = roll(&w, floor.ball(), 0.0, 0.0, 520.0);
+        assert!(out.iter().all(|s| s.p.x == 0.0));
+        assert!(out.windows(2).all(|s| s[1].p.y > s[0].p.y));
         // It climbs out of the well, so it covers less ground than its own length.
-        assert!(out[32].y - floor.ball_z < 520.0);
+        assert!(out[64].p.y - floor.ball_z < 520.0);
     }
 
     #[test]
     fn a_bend_on_a_flat_sheet_is_a_circle_to_the_right() {
         let flat = Well { depth: 0.0, ..PAPER };
-        let mut out = [Vec2::ZERO; 65];
-        flat.roll(Vec2::ZERO, &steady(0.0, 1.0 / 300.0, 600.0), &mut out);
         // Radius 300, two radians: (300 (1 - cos 2), 300 sin 2).
-        assert!(
-            near(out[64].x, 424.844, 0.02) && near(out[64].y, 272.789, 0.02),
-            "{:?}",
-            out[64]
-        );
-        flat.roll(Vec2::ZERO, &steady(0.0, -1.0 / 300.0, 600.0), &mut out);
-        assert!(near(out[64].x, -424.844, 0.02), "a negative bend turns left");
-        flat.roll(Vec2::ZERO, &steady(PI * 0.5, 0.0, 600.0), &mut out);
-        assert!(
-            near(out[64].x, 600.0, 0.01),
-            "a heading to the right leaves to the right"
-        );
-    }
-
-    #[test]
-    fn a_turn_unwinds_into_a_straight_line_with_no_kink() {
-        let flat = Well { depth: 0.0, ..PAPER };
-        let course = Course {
-            heading: 0.2,
-            bend: -1.0 / 500.0,
-            hold: 400.0,
-            length: 1600.0,
-        };
-        let mut out = [Vec2::ZERO; 97];
-        flat.roll(Vec2::ZERO, &course, &mut out);
-        let heading = |i: usize| {
-            let d = out[i + 1] - out[i];
-            d.x.atan2(d.y)
-        };
-        // 0.2 to the right, then 400 / 500 of a radian to the left.
-        assert!(near(heading(95), 0.2 - 0.8, 1e-3), "{}", heading(95));
-        let mut last = 1600.0 / 96.0 / 500.0;
-        for i in 0..95 {
-            let turn = heading(i) - heading(i + 1);
-            assert!(near(turn, last, 0.004), "step {i} turns {turn} after {last}");
-            if i as f32 * 1600.0 / 96.0 > 400.0 * (1.0 + UNWIND) {
-                assert!(near(turn, 0.0, 1e-4), "step {i} is straight");
-            }
-            last = turn;
-        }
-    }
-
-    #[test]
-    fn the_path_bends_toward_the_felt_force() {
-        // Section 4's dash case: the well slides 75 units left; the path ends 16.2 to the left.
-        let w = Well {
-            centre: vec2(-75.0, 0.0),
-            ..PAPER
-        };
-        let mut out = [Vec2::ZERO; 65];
-        w.roll(Vec2::ZERO, &steady(0.0, 0.0, 600.0), &mut out);
-        assert!(near(out[64].x, -16.244, 0.02), "{:?}", out[64]);
-    }
-
-    #[test]
-    fn a_roll_into_no_room_is_harmless() {
-        PAPER.roll(Vec2::ZERO, &steady(0.0, 0.0, 100.0), &mut []);
-        let mut one = [vec2(9.0, 9.0)];
-        PAPER.roll(vec2(1.0, 2.0), &steady(0.0, 0.0, 100.0), &mut one);
-        assert_eq!(one[0], vec2(1.0, 2.0));
+        let end = roll(&flat, Vec2::ZERO, 0.0, 1.0 / 300.0, 600.0)[64].p;
+        assert!(near(end.x, 424.844, 0.02) && near(end.y, 272.789, 0.02), "{end:?}");
+        let end = roll(&flat, Vec2::ZERO, PI * 0.5, 0.0, 600.0)[64].p;
+        assert!(near(end.x, 600.0, 0.01), "a heading to the right leaves to the right");
     }
 
     #[test]
@@ -617,8 +508,10 @@ mod tests {
             last = d;
         }
         assert!(last > 0.8 * s && last < 1.1 * s, "it ends at the rim: {last}");
-        for t in [-0.01, RIPPLE_S, 1.0, f32::MAX] {
-            assert_eq!(ripple(s, 0.5 * s, t), 0.0, "nothing before or after, at {t}");
+        for t in [-0.01, RIPPLE_S, 1.1 * RIPPLE_S, 1.0, f32::MAX] {
+            for d in [0.5, 1.0, 1.1] {
+                assert_eq!(ripple(s, d * s, t), 0.0, "nothing before or after, at {t}");
+            }
         }
         for i in 0..12 {
             assert_eq!(ripple(s, 0.0, i as f32 / 60.0), 0.0, "the ball stays on its spot");

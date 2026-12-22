@@ -1,12 +1,10 @@
 //! What moves on the dash, worked out once a frame: where the well sits, how much of the rim is
-//! lit, how the sheet passes under the ball, where the car has been, and whether the sheet is
-//! torn.
+//! lit, how the sheet passes under the ball, and whether the sheet is torn.
 //!
 //! No painter, no clock of its own (every step takes the frame's `dt`) and no allocation. Each
 //! mechanism has one value per frame, and whatever belongs to it reads that value. The rows of
 //! the motion plan are in the dash's `SKILLS.md`.
-use super::field::{cell_metres, Course, Floor, Well};
-use crate::common::adas_road::curvature;
+use super::field::{cell_metres, Floor, Well};
 use crate::common::gball::felt_force;
 use fh6_core::telemetry::FH6TelemetryData;
 use fh6_kit::cluster::MIN_LIMITER_RPM;
@@ -27,19 +25,12 @@ const LAMP_OUT: f32 = 1e-4;
 /// The jewel keeps this share of its light in the dark half of the strobe, so a still frame of
 /// the limiter does not look like an unlit jewel.
 const JEWEL_DARK: f32 = 0.2;
-/// The road ahead keeps this frame's turn for this many seconds of travel, then runs straight on.
-const AHEAD_S: f32 = 1.5;
-/// It never leaves the car's nose by more than this (radians, 80 degrees): nobody can say more
-/// of a corner than that.
-const MOST_TURN: f32 = 1.4;
-/// Its length against the sheet's reach: enough to pass the horizon, or the side of the view.
-const ROAD_REACH: f32 = 2.0;
-/// Points of the trail, one every [`TRAIL_STEP`]: 1.1 s of travel.
-const TRAIL_POINTS: usize = 22;
-/// See [`TRAIL_POINTS`].
-const TRAIL_STEP: f32 = 0.05;
-/// The road ahead and the trail come in between these speeds (m/s).
-const ROLLING: [f32; 2] = [1.0, 4.0];
+/// A line of the lattice keeps its light until this many of its kind pass a second, and has none
+/// left at the second figure. A bright line that streams past flashes every pixel it crosses, and
+/// more than three flashes a second are too many (WCAG 2.3.1).
+const STREAM: [f32; 2] = [1.5, 2.5];
+/// Under this speed (m/s) the sheet stands still: a parked car's jitter is not travel.
+const STANDSTILL: f32 = 0.05;
 /// Under this speed (m/s) the drift angle means nothing.
 const DRIFT_SPEED: f32 = 5.0;
 /// Nothing on wheels is faster than this (m/s); it bounds what a bad packet can do.
@@ -247,151 +238,42 @@ impl Load {
     }
 }
 
-/// Where the car has been over the last 1.1 s, seen from the car, in metres (right, forward).
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Trail {
-    at: [Vec2; TRAIL_POINTS],
-    head: usize,
-    len: usize,
-    since: f32,
-}
-
-impl Trail {
-    const EMPTY: Self = Self {
-        at: [Vec2::ZERO; TRAIL_POINTS],
-        head: 0,
-        len: 0,
-        since: 0.0,
-    };
-
-    /// Drives the car on by one frame: every point moves back past it, and turns against its yaw.
-    fn drive(&mut self, velocity: Vec2, yaw: f32, dt: f32) {
-        let gone = turned(velocity * dt, 0.5 * yaw);
-        for p in self.at.iter_mut().take(self.len) {
-            *p = turned(*p, yaw) - gone;
-        }
-        self.since += dt;
-        if self.len == 0 || self.since >= TRAIL_STEP {
-            self.since = if self.len == 0 { 0.0 } else { self.since % TRAIL_STEP };
-            self.at[self.head] = Vec2::ZERO;
-            self.head = (self.head + 1) % TRAIL_POINTS;
-            self.len = (self.len + 1).min(TRAIL_POINTS);
-        }
-    }
-}
-
-/// `p` turned to the left by `angle` in plan.
-fn turned(p: Vec2, angle: f32) -> Vec2 {
-    let (sin, cos) = angle.sin_cos();
-    vec2(p.x * cos - p.y * sin, p.x * sin + p.y * cos)
-}
-
-/// The sheet passing under the ball, the road ahead and the trail behind.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Road {
+/// The sheet passing under the ball.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Flow {
     /// How far the lattice has passed, in squares (0 to 1): to the right and forward.
     pub phase: Vec2,
-    /// The direction of travel against the car's nose (radians, positive to the right). 0 under
-    /// walking pace.
-    pub drift: f32,
-    /// How much of the road ahead shows: none at a standstill or in reverse.
-    pub ahead: f32,
-    /// How much of the trail shows: none at a standstill.
-    pub behind: f32,
-    speed: f32,
-    cell: f32,
-    bend: Spring,
-    bend_target: f32,
-    trail: Trail,
-    flowing: bool,
+    /// How much of their light the lattice's lines keep, 0 to 1: `x` for the rails, which pass
+    /// sideways, `y` for the lines across the view, which pass forward. What they give up shines
+    /// as a steady glow of the sheet.
+    pub keep: Vec2,
+    /// The angle between the way the car moves and the way its nose points (degrees, positive to
+    /// the right). `None` while it is too slow for one, or moving backward.
+    pub drift: Option<f32>,
+    moving: bool,
 }
 
-impl Road {
-    fn new(spec: SpringSpec) -> Self {
-        Self {
-            phase: Vec2::ZERO,
-            drift: 0.0,
-            ahead: 0.0,
-            behind: 0.0,
-            speed: 0.0,
-            cell: cell_metres(0.0),
-            bend: Spring::new(spec, 0.0),
-            bend_target: 0.0,
-            trail: Trail::EMPTY,
-            flowing: false,
-        }
-    }
-
-    fn update(&mut self, sig: &Signals, data: &FH6TelemetryData, rules: &Rules, dt: f32, snap: bool) {
+impl Flow {
+    fn update(&mut self, data: &FH6TelemetryData, still: bool, dt: f32) {
         let v = vec2(
             data.velocity_x.clamp(-TOP_SPEED, TOP_SPEED),
             data.velocity_z.clamp(-TOP_SPEED, TOP_SPEED),
         );
-        self.speed = v.length();
-        self.cell = cell_metres(self.speed);
-        self.flowing = self.speed > 0.05 && !rules.still;
-        if self.flowing {
-            let step = v * (dt / self.cell);
-            self.phase = vec2(
-                (self.phase.x + step.x).rem_euclid(1.0),
-                (self.phase.y + step.y).rem_euclid(1.0),
-            );
-        }
-        self.drift = if self.speed > ROLLING[0] { v.x.atan2(v.y) } else { 0.0 };
-        self.ahead = smoothstep(ROLLING[0], ROLLING[1], v.y);
-        self.behind = smoothstep(ROLLING[0], ROLLING[1], self.speed);
-        self.bend_target = curvature(sig.yaw_rate, sig.speed_ms);
-        if snap {
-            self.bend.reset(self.bend_target);
-            self.trail = Trail::EMPTY;
+        let speed = v.length();
+        self.moving = speed > STANDSTILL && !still;
+        // Lines a second.
+        let rate = if self.moving {
+            v * (1.0 / cell_metres(speed))
         } else {
-            self.bend.update(self.bend_target, dt);
-        }
-        // A yaw rate no car reaches would only spin the trail into noise.
-        self.trail.drive(v, sig.yaw_rate.clamp(-10.0, 10.0) * dt, dt);
-    }
-
-    /// How many floor units one metre of road takes.
-    #[must_use]
-    pub fn units_per_metre(&self, floor: &Floor) -> f32 {
-        floor.cell / self.cell
-    }
-
-    /// The road ahead for [`Well::roll`], from the ball to the sheet's horizon. It sets off the
-    /// way the car moves, not the way its nose points.
-    #[must_use]
-    pub fn course(&self, floor: &Floor) -> Course {
-        let scale = self.units_per_metre(floor);
-        let bend = self.bend.value() / scale;
-        let room = (MOST_TURN - self.drift.abs()).max(0.0);
-        Course {
-            heading: self.drift,
-            bend,
-            hold: (AHEAD_S * self.speed * scale).min(room / bend.abs().max(1e-9)),
-            length: ROAD_REACH * floor.reach,
-        }
-    }
-
-    /// The drift angle in degrees, or `None` while the car is too slow for one.
-    #[must_use]
-    pub fn drift_deg(&self) -> Option<f32> {
-        (self.speed > DRIFT_SPEED).then(|| self.drift.to_degrees())
-    }
-
-    /// Where the car has been, newest first: each plan point from the ball (u) with its age as a
-    /// share of the whole trail.
-    pub fn trail(&self, floor: &Floor) -> impl Iterator<Item = (Vec2, f32)> + '_ {
-        let scale = self.units_per_metre(floor);
-        let t = &self.trail;
-        (0..t.len).map(move |i| {
-            let slot = (t.head + 2 * TRAIL_POINTS - 1 - i) % TRAIL_POINTS;
-            let age = (t.since + i as f32 * TRAIL_STEP) / (TRAIL_POINTS as f32 * TRAIL_STEP);
-            (t.at[slot] * scale, age.min(1.0))
-        })
-    }
-
-    fn animating(&self) -> bool {
-        self.flowing || self.speed > ROLLING[0] || !self.bend.settled(self.bend_target, 1e-4)
+            Vec2::ZERO
+        };
+        self.phase = vec2(
+            (self.phase.x + rate.x * dt).rem_euclid(1.0),
+            (self.phase.y + rate.y * dt).rem_euclid(1.0),
+        );
+        let kept = |rate: f32| 1.0 - smoothstep(STREAM[0], STREAM[1], rate.abs());
+        self.keep = vec2(kept(rate.x), kept(rate.y));
+        self.drift = (speed > DRIFT_SPEED && v.y > 0.0).then(|| v.x.atan2(v.y).to_degrees());
     }
 }
 
@@ -419,7 +301,7 @@ impl Tear {
         }
     }
 
-    fn update(&mut self, load: Vec2, road: &Road, data: &FH6TelemetryData, dt: f32, snap: bool) {
+    fn update(&mut self, load: Vec2, drift: Option<f32>, data: &FH6TelemetryData, dt: f32, snap: bool) {
         let slip = data
             .tire_combined_slip_fl
             .abs()
@@ -431,7 +313,7 @@ impl Tear {
         let (sliding, excess) = if slip > 0.0 {
             (past(slip, TEAR_SLIP), (slip - TEAR_SLIP[0]) / TEAR_SLIP_RANGE)
         } else {
-            let drift = road.drift_deg().unwrap_or(0.0).abs();
+            let drift = drift.unwrap_or(0.0).abs();
             (past(drift, TEAR_DRIFT), (drift - TEAR_DRIFT[0]) / TEAR_DRIFT_RANGE)
         };
         self.sliding = sliding;
@@ -534,8 +416,8 @@ impl Boot {
 pub struct Motion {
     /// The rim's reading and its lamps.
     pub rev: Rev,
-    /// The sheet's flow, the road ahead and the trail.
-    pub road: Road,
+    /// The sheet's flow.
+    pub flow: Flow,
     /// The tear.
     pub tear: Tear,
     /// Start-up.
@@ -551,7 +433,7 @@ impl Motion {
         let s = &tokens.springs;
         Self {
             rev: Rev::default(),
-            road: Road::new(s.fast),
+            flow: Flow::default(),
             tear: Tear::new(s.snap, s.fast),
             boot: Boot::new(tokens.easing.emphasized_decelerate.clone()),
             load: Load::new(s.g_ball),
@@ -567,8 +449,8 @@ impl Motion {
         self.boot.update(sig.race_on, rules.style.reduced_flash(), dt);
         self.rev.update(sig, rules, dt, snap);
         self.load.update(sig, data, dt, snap);
-        self.road.update(sig, data, rules, dt, snap);
-        self.tear.update(self.load.value(), &self.road, data, dt, snap);
+        self.flow.update(data, rules.still, dt);
+        self.tear.update(self.load.value(), self.flow.drift, data, dt, snap);
     }
 
     /// The well this frame.
@@ -583,7 +465,7 @@ impl Motion {
         self.boot.t.is_some()
             || self.rev.animating()
             || self.load.animating()
-            || self.road.animating()
+            || self.flow.moving
             || self.tear.animating()
     }
 }
@@ -647,8 +529,8 @@ mod tests {
         (a - b).abs() <= tol
     }
 
-    /// A car driving at `v` m/s (right, forward) with `yaw` rad/s, 3,000 of 9,000 rpm.
-    fn car(v: Vec2, yaw: f32) -> FH6TelemetryData {
+    /// A car driving at `v` m/s (right, forward) in 3rd at 3,000 of 9,000 rpm.
+    fn car(v: Vec2) -> FH6TelemetryData {
         FH6TelemetryData {
             is_race_on: 1,
             engine_max_rpm: 9000.0,
@@ -657,7 +539,6 @@ mod tests {
             speed_ms: v.length(),
             velocity_x: v.x,
             velocity_z: v.y,
-            angular_velocity_y: yaw,
             gear: 3,
             ..Default::default()
         }
@@ -668,7 +549,7 @@ mod tests {
             engine_max_rpm: limiter,
             engine_idle_rpm: 0.1 * limiter,
             current_engine_rpm: rpm,
-            ..car(vec2(0.0, 40.0), 0.0)
+            ..car(vec2(0.0, 40.0))
         }
     }
 
@@ -859,7 +740,7 @@ mod tests {
                 engine_max_rpm: max,
                 engine_idle_rpm: idle,
                 current_engine_rpm: rpm,
-                ..car(Vec2::ZERO, 0.0)
+                ..car(Vec2::ZERO)
             };
             let rev = rig.step(&data, DT).rev;
             assert_eq!(
@@ -899,11 +780,11 @@ mod tests {
         // 1 g to the right: the driver is pushed left.
         let corner = FH6TelemetryData {
             acceleration_x: 9.80665,
-            ..car(vec2(0.0, 30.0), 0.33)
+            ..car(vec2(0.0, 30.0))
         };
         let run = |hz: f32, seconds: f32| {
             let mut rig = Rig::new();
-            rig.step(&car(vec2(0.0, 30.0), 0.0), 1.0 / hz);
+            rig.step(&car(vec2(0.0, 30.0)), 1.0 / hz);
             for _ in 0..(hz * seconds).round() as usize {
                 rig.step(&corner, 1.0 / hz);
             }
@@ -931,7 +812,7 @@ mod tests {
         let mut rig = Rig::new();
         let braking = FH6TelemetryData {
             acceleration_z: -9.80665,
-            ..car(vec2(0.0, 40.0), 0.0)
+            ..car(vec2(0.0, 40.0))
         };
         let well = rig.hold(&braking, 1.5).well(&Floor::COCKPIT);
         assert!(near(well.centre.y, Floor::COCKPIT.ball_z + 165.0, 1.0), "{well:?}");
@@ -940,7 +821,7 @@ mod tests {
     #[test]
     fn an_impact_holds_the_well_for_a_fifth_of_a_second() {
         let mut rig = Rig::new();
-        let calm = car(vec2(0.0, 40.0), 0.0);
+        let calm = car(vec2(0.0, 40.0));
         rig.hold(&calm, 0.5);
         let crash = FH6TelemetryData {
             acceleration_z: -30.0 * 9.80665,
@@ -961,7 +842,7 @@ mod tests {
             rig.rules.still = still;
             let (mut last, mut sum) = (Vec2::ZERO, Vec2::ZERO);
             for _ in 0..60 {
-                let phase = rig.step(&car(v, 0.0), DT).road.phase;
+                let phase = rig.step(&car(v), DT).flow.phase;
                 // The shorter way round, so a wrap does not count as a jump back.
                 let d = phase - last;
                 sum += vec2(d.x - d.x.round(), d.y - d.y.round());
@@ -979,110 +860,42 @@ mod tests {
     }
 
     #[test]
-    fn the_trail_is_where_the_car_has_been() {
-        let floor = Floor::COCKPIT;
-        let mut rig = Rig::new();
-        rig.hold(&car(vec2(0.0, 20.0), 0.0), 2.0);
-        let road = rig.motion.road;
-        let scale = road.units_per_metre(&floor);
-        let mut points = 0;
-        let mut last = 1.0;
-        for (p, age) in road.trail(&floor) {
-            assert!(near(p.x, 0.0, 1e-3) && p.y < last, "straight behind, oldest last");
-            assert!(
-                near(-p.y, age * 1.1 * 20.0 * scale, 20.0 * scale * DT * 1.5),
-                "{p:?} at {age}"
-            );
-            last = p.y;
-            points += 1;
-        }
-        assert_eq!(points, TRAIL_POINTS);
-
-        // A steady right-hander: every point lies on the circle the car drives, centre to the
-        // right.
-        let mut rig = Rig::new();
-        rig.hold(&car(vec2(0.0, 20.0), 0.5), 2.0);
-        let radius = 20.0 / 0.5 * scale;
-        for (p, _) in rig.motion.road.trail(&floor) {
-            let r = (p - vec2(radius, 0.0)).length();
-            assert!(
-                near(r / radius, 1.0, 1e-3),
-                "{p:?} is {r} from the centre, not {radius}"
-            );
-            assert!(p.x >= -1e-3 && p.y <= 1e-3, "behind and to the right");
-        }
-    }
-
-    /// The road ahead of a car at `v` m/s turning at `yaw` rad/s, on `well`.
-    fn road_ahead(floor: &Floor, well: &Well, v: Vec2, yaw: f32) -> (Course, [Vec2; 97]) {
-        let mut rig = Rig::new();
-        rig.hold(&car(v, yaw), 2.0);
-        let course = rig.motion.road.course(floor);
-        let mut out = [Vec2::ZERO; 97];
-        well.roll(floor.ball(), &course, &mut out);
-        (course, out)
-    }
-
-    fn flat(floor: &Floor) -> Well {
-        Well {
-            depth: 0.0,
-            ..Well::under(floor, Vec2::ZERO)
-        }
-    }
-
-    #[test]
-    fn the_road_ahead_keeps_the_turn_for_a_second_and_a_half_then_runs_straight() {
-        let floor = Floor::COCKPIT;
-        let (course, out) = road_ahead(&floor, &flat(&floor), vec2(0.0, 32.0), 0.4);
-        // One square is 4 m at 32 m/s, so a metre is 9 units.
-        assert!(near(course.hold, 1.5 * 32.0 * 9.0, 0.1), "{course:?}");
-        assert!(
-            near(course.bend * 9.0, 0.4 / 32.0, 1e-5),
-            "to the right, as the car turns"
-        );
-        // It leaves on the circle the car drives, the mirror image of the trail behind it.
-        let radius = 32.0 / 0.4 * 9.0;
-        for p in &out[..9] {
-            let r = (*p - floor.ball() - vec2(radius, 0.0)).length();
-            assert!(near(r / radius, 1.0, 1e-3), "{r} against {radius}");
-        }
-        let d = out[96] - out[95];
-        assert!(near(d.x.atan2(d.y), 0.4 * 1.5, 2e-3), "the turn of 1.5 s, and no more");
-    }
-
-    #[test]
-    fn the_road_ahead_reaches_the_horizon_or_the_side_of_the_view_and_never_comes_back() {
-        // Half of each view's width, in px.
-        for (floor, half) in [(Floor::COCKPIT, 720.0), (Floor::HOOD, 880.0), (Floor::COMPACT, 600.0)] {
-            for speed in [5.0, 15.0, 32.0, 60.0, 110.0] {
-                for yaw in [0.0, 0.02, -0.2, 0.5, -1.2, 3.0] {
-                    for drift in [0.0f32, 0.3, -0.6, 1.2] {
-                        let v = vec2(drift.sin(), drift.cos()) * speed;
-                        let what = format!("{speed} m/s, {yaw} rad/s, {drift} rad");
-                        let (course, out) = road_ahead(&floor, &flat(&floor), v, yaw);
-                        assert!(near(course.heading, drift, 1e-5), "it sets off the way the car moves");
-                        let end = out[96];
-                        let side = (end.x * floor.px_per_unit(end.y)).abs();
-                        assert!(end.y >= floor.ball_z + floor.reach || side >= half, "{what}: {end:?}");
-                        assert!(
-                            out.windows(2).all(|p| p[1].y > p[0].y),
-                            "{what}: always further from the eye"
-                        );
-                    }
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn there_is_no_road_ahead_at_a_standstill_or_in_reverse() {
-        let shown = |v: f32| {
-            let road = Rig::new().hold(&car(vec2(0.0, v), 0.0), 0.5).road;
-            (road.ahead, road.behind)
+    fn nothing_that_streams_past_is_bright() {
+        let flow = |v: Vec2, still: bool| {
+            let mut rig = Rig::new();
+            rig.rules.still = still;
+            rig.step(&car(v), DT).flow
         };
-        assert_eq!(shown(0.0), (0.0, 0.0));
-        assert_eq!(shown(-6.0), (0.0, 1.0));
-        assert_eq!(shown(20.0), (1.0, 1.0));
+        let mut last = Vec2::ONE;
+        for i in 0..=900 {
+            let speed = i as f32 * 0.1;
+            for deg in [0.0f32, 4.0, 27.0, -60.0, 90.0, 180.0] {
+                let v = vec2(deg.to_radians().sin(), deg.to_radians().cos()) * speed;
+                let (keep, rate) = (flow(v, false).keep, v * (1.0 / cell_metres(speed)));
+                for (keep, rate) in [(keep.x, rate.x.abs()), (keep.y, rate.y.abs())] {
+                    assert!((0.0..=1.0).contains(&keep));
+                    assert!(rate < 2.5 || keep == 0.0, "{rate} lit lines a second at {speed} m/s");
+                    assert!(rate > 1.5 || keep == 1.0, "slow lines keep their light");
+                }
+                assert_eq!(flow(v, true).keep, Vec2::ONE, "with the flow off nothing streams");
+            }
+            let ahead = flow(vec2(0.0, speed), false).keep;
+            assert_eq!(ahead.x, 1.0, "straight ahead the rails stand still");
+            assert!(ahead.y <= last.y && last.y - ahead.y < 0.25, "it fades, at {speed} m/s");
+            last = ahead;
+        }
+        assert_eq!(last.y, 0.0);
+    }
+
+    #[test]
+    fn the_drift_angle_needs_a_car_that_moves_forward() {
+        let drift = |v: Vec2| Rig::new().step(&car(v), DT).flow.drift;
+        let right = drift(vec2(10.0, 20.0)).expect("a drift angle");
+        assert!(near(right, 26.565, 1e-2), "to the right: {right}");
+        assert_eq!(drift(vec2(1.0, 4.0)), None, "too slow");
+        assert_eq!(drift(vec2(0.5, -9.0)), None, "reversing is no drift");
+        let back = Rig::new().hold(&car(vec2(0.5, -9.0)), 1.0).tear.open();
+        assert_eq!(back, 0.0, "and it tears nothing");
     }
 
     fn sliding(slip: f32, g_lat: f32) -> FH6TelemetryData {
@@ -1090,7 +903,7 @@ mod tests {
             tire_combined_slip_rr: slip,
             tire_combined_slip_fl: 0.3,
             acceleration_x: g_lat * 9.80665,
-            ..car(vec2(0.0, 30.0), 0.0)
+            ..car(vec2(0.0, 30.0))
         }
     }
 
@@ -1135,7 +948,7 @@ mod tests {
             let data = FH6TelemetryData {
                 tire_combined_slip_rl: slip,
                 acceleration_x: -0.9 * 9.80665,
-                ..car(vec2(sin, cos) * 36.0, 0.0)
+                ..car(vec2(sin, cos) * 36.0)
             };
             rig.hold(&data, 1.0).tear.open()
         };
@@ -1150,7 +963,7 @@ mod tests {
 
     #[test]
     fn start_up_runs_once_on_a_race_start_the_dash_has_seen() {
-        let (off, on) = (FH6TelemetryData::default(), car(Vec2::ZERO, 0.0));
+        let (off, on) = (FH6TelemetryData::default(), car(Vec2::ZERO));
         let mut rig = Rig::new();
         assert_eq!(rig.step(&on, DT).boot.laid(), 1.0, "created while racing: no show");
         rig.step(&off, DT);
@@ -1177,11 +990,11 @@ mod tests {
     fn a_stall_or_a_new_race_puts_everything_in_place_at_once() {
         let mut rig = Rig::new();
         rig.hold(&sliding(1.6, -0.9), 1.0);
-        let parked = car(Vec2::ZERO, 0.0);
+        let parked = car(Vec2::ZERO);
         rig.smoother = SignalSmoother::new();
         let m = rig.step(&parked, 0.5);
         assert_eq!(m.well(&Floor::COCKPIT).centre, Floor::COCKPIT.ball());
-        assert_eq!((m.tear.open(), m.road.trail(&Floor::COCKPIT).count()), (0.0, 1));
+        assert_eq!(m.tear.open(), 0.0);
     }
 
     #[test]
@@ -1189,12 +1002,12 @@ mod tests {
         let mut rig = Rig::new();
         rig.hold(&sliding(1.4, -0.9), 1.0);
         assert!(rig.motion.animating());
-        rig.hold(&car(Vec2::ZERO, 0.0), 3.0);
+        rig.hold(&car(Vec2::ZERO), 3.0);
         assert!(!rig.motion.animating());
         let before = rig.motion.clone();
-        rig.hold(&car(Vec2::ZERO, 0.0), 1.0);
+        rig.hold(&car(Vec2::ZERO), 1.0);
         assert_eq!(before.rev, rig.motion.rev);
-        assert_eq!(before.road.phase, rig.motion.road.phase);
+        assert_eq!(before.flow, rig.motion.flow);
         let (a, b) = (before.well(&Floor::HOOD), rig.motion.well(&Floor::HOOD));
         assert!((a.centre - b.centre).length() < 1e-3 && near(a.depth, b.depth, 1e-3));
     }
@@ -1224,19 +1037,16 @@ mod tests {
                 let data = if i % 4 == 1 { &calm } else { &wild };
                 let m = rig.step(data, DT);
                 let well = m.well(&floor);
-                let mut road = [Vec2::ZERO; 33];
-                well.roll(floor.ball(), &m.road.course(&floor), &mut road);
-                assert!(
-                    well.centre.is_finite() && road.iter().all(|p| p.is_finite()),
-                    "frame {i}"
-                );
+                assert!(well.centre.is_finite() && well.depth.is_finite(), "frame {i}");
                 assert!((0.0..=1.0).contains(&m.rev.fill) && (0.0..=1.0).contains(&m.tear.open()));
-                assert!((0.0..=1.0).contains(&m.road.phase.x) && (0.0..=1.0).contains(&m.road.phase.y));
+                for share in [m.flow.phase, m.flow.keep] {
+                    assert!((0.0..=1.0).contains(&share.x) && (0.0..=1.0).contains(&share.y));
+                }
                 assert!(
                     (well.centre - floor.ball()).length() < floor.sigma,
                     "the ball stays inside"
                 );
-                assert!(m.road.trail(&floor).all(|(p, _)| p.is_finite()));
+                assert!(m.flow.drift.is_none_or(f32::is_finite));
             }
         }
     }
