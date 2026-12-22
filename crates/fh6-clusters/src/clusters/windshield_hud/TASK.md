@@ -2,21 +2,28 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
-## Where it stands, 2026-12-22 11:40 UTC (paused until 13:00 UTC for the usage reset)
+## Where it stands, 2026-12-22 13:10 UTC (parked: eight other dashes go first, Lead · Efficiency rings)
 
-- Branch `claude/windshield-hud`, draft PR 172. It holds `claude/raised-placement` (PR 192, mine), which merges first, on the coordinator's ring. PR 176 (trail and keyline) goes in with the first push.
+- Branch `claude/windshield-hud`, draft PR 172. It holds `claude/raised-placement` (PR 192, mine), which merges first.
 - Passed: board R4.3, both views (R0, Lead · Design, 09:32 UTC). Smoked glass, black from 55 % at the crown to 84 % at the bottom, both views, and no compact layout (Lead · Design, 11:22 UTC). With the smoke the black patches go, and so do the black outlines of the gear, the speed, MPH and PREDICTED; the tape may keep its own.
+- Decided 12:35 UTC (Lead · Design): the pane is 26 mm thick and its edge 6.3 to 6.9 px at the thickest place, thinner towards the ends. The faint double of the tape goes: only the edge of the glass shows two lines.
 - Code, logic only: `ahead.rs` (camera now board R4.3), `tape.rs` (follows `LimiterStyle`), and new, **never compiled or tested yet**, `behind.rs` (the road driven, with the brake on it) and `depth.rs` (the slip of the planes, the light).
-- Glass plates: not passed. Look test 5 waits in the local card queue and needs nobody: both panes with the bottom light at 0.35, each with the ground edge 0.013 m and 0.026 m thick.
+- Glass plates: not passed. Look test 5 ran at 13:04 UTC, bottom light 0.35, three light keys each. Only its numbers are read, nobody has looked at the pictures. The peak is 0.26 or less on all twelve keys (cap 0.35). The p95 (cap 0.20), keys left, rest, right:
+
+| Pane | 13 mm | 26 mm (decided) |
+|---|---|---|
+| Cockpit | 0.201, 0.190, 0.185 | 0.185, 0.178, 0.173 |
+| Bonnet | 0.194, 0.184, 0.178 | **0.206, 0.202**, 0.199 |
+
+- Pictures and scratch tools of this round: `D:\FH6\dashes\windshield_hud\archive\scratch_2026-12-22\` (`look\t5*`, the board generator `fit3\fit3.py`, the smoke tests in `car\`).
 
 Next, in this order:
 
-1. `cargo fmt --all -- --check`, merge `origin/main`, push without `[skip ci]`, and get `behind.rs` and `depth.rs` green on GitHub.
-2. Read the new `AGENTS.md`, `SKILLS.md` and `TASK.md` of this folder (on `main`, or in the worktree `project-folder-org-7c7149`) before the next render.
-3. Read look test 5: peak at most 0.35 and p95 at most 0.20 on every key, the bottom edge at 0.03 to 0.06. Pick the thickness beside photo 09 at 3x (the real ground edge is a band of 2.7 % of the glass width) and set `THICK` and `sill` in the recipe (today 0.013 and 1.0).
-4. Render the final keys, then Asset check, then Lead · Design at 1:1. No drawing code before that.
-5. Measure the gear (7:1) and the speed (4.5:1) again over plain white without outlines; put the smoke in the sixteen Penpot boards and take the patches and outlines out; show it once over the GT-R at 1:1 with the next post.
-6. `RESEARCH.md` and `README.md` from `claude/orch-apple-vision-54779c`, with the decisions of item 3, the housing section and the in-car finding.
+1. PR 192: merge `origin/main` into `claude/raised-placement` (339be4fe is on it), push, get the check and the goldens green on GitHub (`gh-check.sh --goldens --pictures <empty folder>`), then write `ready, <sha>` into `mail\coordinator.md`. The merge train pushes it.
+2. Merge `origin/main` here: take its new `AGENTS.md`, `SKILLS.md` and `TASK.md` of this folder and put this section back in. Then `cargo fmt --all -- --check`, push without `[skip ci]`, and get `behind.rs` and `depth.rs` green on GitHub. `Signals::limiter_held` is on `main` now: the held limiter look of the tape follows it, the flash follows `on_limiter`.
+3. Glass: `THICK` 0.026 in the recipe, the bottom light of the bonnet a little under 0.35 until all three keys are at 0.20 or less. Look at both panes at 3x beside photo 09, then render the final keys, Asset check, Lead · Design at 1:1. No code draws the plate before that.
+4. Measure the gear (7:1) and the speed (4.5:1) again over plain white without outlines; put the smoke in the sixteen Penpot boards and take the patches, the outlines and the double out; show it once over the GT-R at 1:1 with the next post.
+5. `RESEARCH.md` and `README.md` from `claude/orch-apple-vision-54779c`, with the decisions of item 3, the housing section and the in-car finding.
 
 ## State on 2026-12-01
 
