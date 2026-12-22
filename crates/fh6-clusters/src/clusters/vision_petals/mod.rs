@@ -46,9 +46,11 @@
 //!   gear and steady rims on every petal, held until the rpm falls the tokens' 120 rpm under the
 //!   shift rpm. On the limiter the ring breaks into max(3, N) segments and stays lit with the
 //!   gear's ring and the rims while `limiter_held` is set, so a bouncing engine flashes none of
-//!   them. Only the crown piece strobes: white-hot, on `on_limiter`, lit on its first frame, at
-//!   10 Hz, as a 2 Hz breath or simply lit (`FrameInput::limiter_style`). In top gear the crown
-//!   piece is all that shows (RL17).
+//!   them. Only the crown piece strobes: white-hot, at 10 Hz on `on_limiter`, lit on its first
+//!   frame. In the driver's other limiter styles it breathes at 2 Hz or is simply lit, and then
+//!   it holds with `limiter_held` too. In top gear the crown piece is all that shows (RL17).
+//!   The shift light is the palette's, or the family's violet for a brand that flashes white or
+//!   red, which would pass for the crown piece or the red stage.
 //! - **Limiter:** d is clamped at R, so the figure holds still (the held breath).
 //! - **Upshift:** the pitch moves from 360°/(N − 1) to 360°/N on the `snap` spring. The new petal
 //!   starts exactly on petal 0, its neighbour across the ring, and unfolds from it while the revs
@@ -68,12 +70,13 @@ use crate::common::hero_gear::HeroGear;
 use crate::common::speed::TabularSpeed;
 use crate::common::{ShiftLights, VirtualLight};
 use fh6_kit::cluster::Setup;
+use fh6_kit::color::Oklch;
 use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::optics::{absorption_coefficient, normal_reflectance, Profile};
 use fh6_kit::{
     deg, vec2, Align, BlendMode, Bloom, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient,
-    Hysteresis, ImageId, LayerOptions, Layout, Logo, OpticalGlass, Painter, Palette, Piece, Rect, Shape, Signals,
-    Smoothed, Spring, Stroke, TextStyle, Tokens, Tween, VAlign, Vec2, View,
+    Hysteresis, ImageId, LayerOptions, Layout, LimiterStyle, Logo, OpticalGlass, Painter, Palette, Piece, Rect, Shape,
+    Signals, Smoothed, Spring, Stroke, TextStyle, Tokens, Tween, VAlign, Vec2, View,
 };
 
 /// Most petals (tenth gear).
@@ -121,6 +124,11 @@ const CROWN_GLOW: (f32, f32) = (1.4, 0.25);
 const MIN_SEGMENTS: usize = 3;
 const SEGMENT_GAP_DEG: f32 = 18.0;
 const LIMITER_LEVEL: f32 = 0.9;
+/// A shift colour with less chroma than this reads as the white-hot crown piece, and one closer
+/// than this to the red stage's hue (degrees, the tokens' own gap round the warning) as the
+/// build-up.
+const NEUTRAL_CHROMA: f32 = 0.05;
+const RED_GAP_DEG: f32 = 25.0;
 /// The halo round the corolla's light: its opacity at the build-up and the shift point.
 const BUILD_HALO: f32 = 0.25;
 const SHIFT_HALO: f32 = 0.30;
@@ -387,10 +395,10 @@ struct Revs {
 }
 
 impl Revs {
-    /// From this frame's signals and the shift lights updated with them
-    /// ([`ShiftLights::update_split`]). The crown piece follows `on_limiter`; everything else the
-    /// limiter changes follows `limiter_held`, so a bouncing engine does not flash it (RL13).
-    /// With no gear to shift to (RL17) the crown piece is all that shows.
+    /// From this frame's signals and the shift lights updated with them. The lights strobe on
+    /// what [`RevInstrument::update`] gives them; everything else the limiter changes follows
+    /// `limiter_held`, so a bouncing engine does not flash it (RL13). With no gear to shift to
+    /// (RL17) the crown piece is all that shows.
     fn of(sig: &Signals, lights: &ShiftLights, pal: &Palette) -> Self {
         let lamp = pal.shift_lamp();
         let crown = lights
@@ -420,6 +428,52 @@ impl Revs {
             crown,
             cue: (sig.limiter_held || lights.over_shift()).then_some(lamp),
         }
+    }
+}
+
+/// The palette with a shift light that is told from its neighbours, the red stage before it and
+/// the white-hot crown piece after it. About half the brands flash white or red (a Porsche, a
+/// Ferrari, any car without a brand): there the light takes `own`, the violet of the board.
+fn with_own_shift(mut pal: Palette, own: Color) -> Palette {
+    let (shift, red) = (pal.shift.to_oklch(), pal.roles.warning.to_oklch());
+    if shift.c < NEUTRAL_CHROMA || Oklch::hue_distance(shift.h, red.h) < RED_GAP_DEG {
+        pal.shift = own;
+    }
+    pal
+}
+
+/// The rev instrument: the stages of the shift lights, with the steady shift and the limiter
+/// strobe apart, and what they show this frame.
+#[derive(Debug, Clone, Copy)]
+struct RevInstrument {
+    lights: ShiftLights,
+    shown: Revs,
+}
+
+impl RevInstrument {
+    fn new() -> Self {
+        Self {
+            // A lamp goes out on the frame its stage is left (RL10).
+            lights: ShiftLights::new(2).with_release(0.0),
+            shown: Revs::default(),
+        }
+    }
+
+    /// Advances with this frame's signals. The strobe runs on the limiter itself. The breath and
+    /// the steady light hold with the rest of the limiter look: on `on_limiter` an engine that
+    /// bounces off its limiter would switch them off with every cut, eight times a second.
+    fn update(&mut self, sig: &Signals, pal: &Palette, hysteresis_rpm: f32, t: f32, dt: f32, style: LimiterStyle) {
+        let crown = match style {
+            LimiterStyle::Strobe => sig.on_limiter,
+            LimiterStyle::Breath | LimiterStyle::Steady => sig.limiter_held,
+        };
+        self.lights.update_split(sig, crown, hysteresis_rpm, pal, t, dt, style);
+        self.shown = Revs::of(sig, &self.lights, pal);
+    }
+
+    /// True while something in it moves or may change without a new packet.
+    fn animating(&self) -> bool {
+        self.lights.animating()
     }
 }
 
@@ -501,6 +555,8 @@ pub struct VisionPetals {
     faces: Faces,
     sig: Signals,
     palette: Palette,
+    /// The family's shift colour, for a brand whose own does not stand apart.
+    own_shift: Color,
     view: View,
     /// This frame's glass for the petals, the speed dome and the G lens (the token material,
     /// leaning to the palette's hue), and the clear glass of the gear lens.
@@ -528,10 +584,7 @@ pub struct VisionPetals {
     pool_target: f32,
     gear: HeroGear,
     speed: TabularSpeed,
-    /// The rev instrument: its stages, with the steady shift and the limiter strobe apart
-    /// (`update_split`), and what it shows this frame.
-    lights: ShiftLights,
-    revs: Revs,
+    revs: RevInstrument,
     /// The G bubble's offset in the level (px) and its target.
     spot: [Spring; 2],
     spot_target: [f32; 2],
@@ -571,6 +624,7 @@ impl VisionPetals {
             faces,
             sig: Signals::default(),
             palette,
+            own_shift: palette.shift,
             view: View::Cockpit,
             glass,
             clear: glass,
@@ -590,9 +644,7 @@ impl VisionPetals {
             pool_target: POOL_FLOOR,
             gear: HeroGear::new(t),
             speed: TabularSpeed::new(),
-            // A lamp goes out on the frame its stage is left (RL10).
-            lights: ShiftLights::new(2).with_release(0.0),
-            revs: Revs::default(),
+            revs: RevInstrument::new(),
             spot: [Spring::new(t.springs.g_ball, 0.0), Spring::new(t.springs.g_ball, 0.0)],
             spot_target: [0.0; 2],
             g_held: Hysteresis::new(0.0, G_HOLD),
@@ -650,7 +702,7 @@ impl Cluster for VisionPetals {
             self.show.restart();
         }
         self.sig = sig;
-        self.palette = *input.palette;
+        self.palette = with_own_shift(*input.palette, self.own_shift);
         self.view = input.view;
         if input.fonts.display != self.faces.role_display {
             self.faces.gear = input.fonts.display;
@@ -678,18 +730,15 @@ impl Cluster for VisionPetals {
         };
         self.open.update_tracking(self.open_target, rate / span, dt);
 
-        // The rev instrument: the steady shift and the limiter strobe apart (spec S2). Nothing on
-        // the gear pulses: the crown piece is the only part that strobes (RL20).
-        self.lights.update_split(
+        // Nothing on the gear pulses: the crown piece is the only part that strobes (RL20).
+        self.revs.update(
             &sig,
-            sig.on_limiter,
-            input.tokens.rev_stages.hysteresis_rpm,
             &self.palette,
+            input.tokens.rev_stages.hysteresis_rpm,
             input.t,
             dt,
             input.limiter_style,
         );
-        self.revs = Revs::of(&sig, &self.lights, &self.palette);
         if self.fresh {
             self.gear.snap(sig.gear);
             self.petals.snap(sig.gear);
@@ -771,7 +820,7 @@ impl Cluster for VisionPetals {
 
     fn animating(&self) -> bool {
         self.show.running()
-            || self.lights.animating()
+            || self.revs.animating()
             || self.sig.limiter_held
             || self.gear.animating()
             || self.petals.animating()
@@ -852,7 +901,7 @@ impl VisionPetals {
                     );
                 });
             }
-            if let Some(lamp) = self.revs.cue {
+            if let Some(lamp) = self.revs.shown.cue {
                 for c in petals {
                     p.stroke(
                         &Shape::circle(*c, g.petal_r - EDGE_INSET),
@@ -882,7 +931,7 @@ impl VisionPetals {
             pal.roles.ink.with_alpha(0.10),
             Stroke::new(1.0),
         );
-        let ring_lit = match self.revs.corolla {
+        let ring_lit = match self.revs.shown.corolla {
             Corolla::Rest => false,
             Corolla::Build(share, color) => {
                 let sweep = (RING_SWEEP_DEG * share).max(MIN_SWEEP_DEG);
@@ -916,7 +965,7 @@ impl VisionPetals {
         };
         // Outside every bloom layer: its light may not reach past 42 px.
         let crown = arc(g.corolla_w, -0.5 * CROWN_DEG, CROWN_DEG);
-        if let Some(light) = self.revs.crown {
+        if let Some(light) = self.revs.shown.crown {
             p.glow(&crown, light, Glow::new(CROWN_GLOW.0, CROWN_GLOW.1));
             p.fill(&crown, light);
         } else if ring_lit {
@@ -1012,7 +1061,7 @@ impl VisionPetals {
 
     /// Rank 1: the steady shift ring and the gear on its core, under a clear dome of its own.
     fn draw_gear(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        if let Some(lamp) = self.revs.cue {
+        if let Some(lamp) = self.revs.shown.cue {
             p.stroke(&Shape::circle(g.center, g.cue_r), lamp, Stroke::new(g.cue_w));
         }
         let cap = if self.gear.gear().label().len() > 1 {
@@ -1072,9 +1121,9 @@ pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
 mod tests {
     use super::*;
     use crate::no_gpu::assert_follows_the_limiter_style;
-    use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData};
+    use fh6_core::{AppConfig, CarDatabase, ClusterTheme, FH6TelemetryData};
     use fh6_kit::optics::{view_through, Dispersion};
-    use fh6_kit::{LimiterStyle, SignalSmoother};
+    use fh6_kit::{SignalSmoother, Strobe};
 
     const R: f32 = COCKPIT.petal_r;
 
@@ -1282,13 +1331,14 @@ mod tests {
         assert!(g.g_rings[1] + g.halo_r < g.g_lens_r + 12.0 && g.g_rings[1] + g.bubble_r < g.g_lens_r);
     }
 
-    /// The rev instrument over `frames` of (gear, rpm) at `hz`, for a car with an 8,700 rpm
-    /// limiter (shift point 8,439), driven as the app drives it: telemetry through the smoother.
-    fn driven(frames: impl IntoIterator<Item = (u8, f32)>, hz: f32) -> Vec<Revs> {
+    /// The rev instrument over `frames` of (gear, rpm) at `hz` in the driver's limiter `style`,
+    /// for a car with an 8,700 rpm limiter (shift point 8,439), driven as the app drives it:
+    /// telemetry through the smoother.
+    fn driven_in(style: LimiterStyle, frames: impl IntoIterator<Item = (u8, f32)>, hz: f32) -> Vec<Revs> {
         let (tokens, config) = (Tokens::default(), AppConfig::default());
         let pal = Palette::family(&tokens, "liquidGlass");
         let mut smoother = SignalSmoother::new();
-        let mut lights = ShiftLights::new(2).with_release(0.0);
+        let mut revs = RevInstrument::new();
         frames
             .into_iter()
             .enumerate()
@@ -1302,18 +1352,37 @@ mod tests {
                     ..FH6TelemetryData::default()
                 };
                 let sig = smoother.update(&packet, &config, &tokens, 1.0 / hz);
-                lights.update_split(
+                revs.update(
                     &sig,
-                    sig.on_limiter,
-                    tokens.rev_stages.hysteresis_rpm,
                     &pal,
+                    tokens.rev_stages.hysteresis_rpm,
                     i as f32 / hz,
                     1.0 / hz,
-                    LimiterStyle::Strobe,
+                    style,
                 );
-                Revs::of(&sig, &lights, &pal)
+                revs.shown
             })
             .collect()
+    }
+
+    fn driven(frames: impl IntoIterator<Item = (u8, f32)>, hz: f32) -> Vec<Revs> {
+        driven_in(LimiterStyle::Strobe, frames, hz)
+    }
+
+    /// Two seconds of an engine that bounces off its limiter eight times a second, 3%, 5% or 8%
+    /// deep, on a 60, 120 or 144 Hz display: its name, the display rate and the frames.
+    fn bounces() -> impl Iterator<Item = (String, f32, Vec<(u8, f32)>)> {
+        [60.0_f32, 120.0, 144.0]
+            .into_iter()
+            .flat_map(|hz| [0.03, 0.05, 0.08].map(|drop| (hz, drop)))
+            .map(|(hz, drop)| {
+                let rpm = |i: usize| {
+                    let cut = (i as f32 / hz * 8.0).fract() >= 0.4;
+                    8690.0 * if cut { 1.0 - drop } else { 1.0 }
+                };
+                let frames = (0..(2.0 * hz) as usize).map(|i| (4, rpm(i))).collect();
+                (format!("{:.0}% at {hz} Hz", 100.0 * drop), hz, frames)
+            })
     }
 
     /// The rev instrument after one frame at `rpm` in fourth.
@@ -1373,15 +1442,7 @@ mod tests {
 
     #[test]
     fn only_the_crown_piece_strobes_while_the_engine_bounces() {
-        // The limiter cuts the engine eight times a second, 3%, 5% or 8% deep.
-        for (hz, drop) in [60.0, 120.0, 144.0]
-            .into_iter()
-            .flat_map(|hz| [0.03, 0.05, 0.08].map(|drop| (hz, drop)))
-        {
-            let bounce = (0..(2.0 * hz) as usize).map(|i| {
-                let cut = (i as f32 / hz * 8.0).fract() >= 0.4;
-                (4, 8690.0 * if cut { 1.0 - drop } else { 1.0 })
-            });
+        for (name, hz, bounce) in bounces() {
             let frames = driven(bounce, hz);
             let first = frames[0];
             assert!(matches!(first.corolla, Corolla::Limiter(_)) && first.crown.is_some());
@@ -1389,14 +1450,39 @@ mod tests {
                 assert_eq!(
                     (revs.corolla, revs.cue),
                     (first.corolla, first.cue),
-                    "{hz} Hz, {drop}, frame {i}"
+                    "{name}, frame {i}"
                 );
             }
-            assert!(frames.iter().any(|r| r.crown.is_none()), "{hz} Hz, {drop}: never dark");
+            assert!(frames.iter().any(|r| r.crown.is_none()), "{name}: never dark");
         }
         // Held at the shift point nothing strobes at all.
         let steady = driven([(4, 8460.0); 60], 60.0);
         assert!(steady.iter().all(|r| *r == steady[0] && r.crown.is_none()));
+    }
+
+    #[test]
+    fn a_bounce_cannot_flash_the_breath_or_the_steady_light() {
+        for (name, hz, bounce) in bounces() {
+            let steady = driven_in(LimiterStyle::Steady, bounce.iter().copied(), hz);
+            assert_eq!(steady[0].crown, Some(Color::WHITE), "{name}");
+            assert!(steady.iter().all(|r| *r == steady[0]), "{name}: the steady light moves");
+            // The breath moves only with its own 2 Hz wave.
+            let breath = driven_in(LimiterStyle::Breath, bounce, hz);
+            for (i, revs) in breath.iter().enumerate() {
+                let wave = Strobe::breath(i as f32 / hz);
+                let light = revs.crown.map_or(0.0, |c| c.a);
+                assert!(
+                    (light - wave).abs() < 1e-3,
+                    "{name}, frame {i}: {light}, the breath is at {wave}"
+                );
+            }
+        }
+        // It ends with the rest of the limiter look, half a second after the engine leaves it.
+        let lift = (0..120).map(|i| (4, if i < 30 { 8690.0 } else { 7600.0 }));
+        for revs in driven_in(LimiterStyle::Steady, lift, 60.0) {
+            let look = matches!(revs.corolla, Corolla::Limiter(_));
+            assert_eq!(revs.crown.is_some(), look, "{revs:?}");
+        }
     }
 
     #[test]
@@ -1427,9 +1513,9 @@ mod tests {
                 no_shift_cue: true,
                 ..Signals::default()
             };
-            let mut lights = ShiftLights::new(2).with_release(0.0);
-            lights.update_split(&sig, on_limiter, 120.0, &pal, 0.0, 1.0 / 60.0, LimiterStyle::Strobe);
-            Revs::of(&sig, &lights, &pal)
+            let mut revs = RevInstrument::new();
+            revs.update(&sig, &pal, 120.0, 0.0, 1.0 / 60.0, LimiterStyle::Strobe);
+            revs.shown
         };
         assert_eq!(shown(7600.0, false), Revs::default());
         assert_eq!(shown(8460.0, false), Revs::default());
@@ -1441,9 +1527,33 @@ mod tests {
     }
 
     #[test]
+    fn on_every_car_the_shift_light_is_told_from_the_red_stage_and_the_crown_piece() {
+        let tokens = Tokens::default();
+        let own = Palette::family(&tokens, "liquidGlass").shift;
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/car_brands/car_brands.json");
+        let cars = CarDatabase::load(path).expect("assets/car_brands/car_brands.json loads");
+        let palette = |ordinal| Palette::for_car(&tokens, &cars, ordinal, "liquidGlass");
+        // Every car of the game, and one the list does not know.
+        for ordinal in cars.cars().map(|(ordinal, _)| ordinal).chain([-1]) {
+            let pal = with_own_shift(palette(ordinal), own);
+            let (lamp, last) = (pal.shift_lamp().to_oklch(), pal.rev_stage(0.99).to_oklch());
+            assert!(lamp.c > NEUTRAL_CHROMA, "car {ordinal}: as white as the crown piece");
+            let gap = Oklch::hue_distance(lamp.h, last.h);
+            assert!(gap > RED_GAP_DEG, "car {ordinal}: {gap} degrees from the red stage");
+        }
+        // The 2021 Porsche 911 GT3 flashes white and an unknown car red; a BMW keeps its cyan.
+        for ordinal in [3667, -1] {
+            assert_ne!(palette(ordinal).shift, own);
+            assert_eq!(with_own_shift(palette(ordinal), own).shift, own, "car {ordinal}");
+        }
+        let (bmw, _) = cars.cars().find(|(_, car)| car.brand_key == "BMW").expect("a BMW");
+        assert_eq!(with_own_shift(palette(bmw), own), palette(bmw));
+    }
+
+    #[test]
     fn the_crown_piece_follows_the_drivers_limiter_style() {
         assert_follows_the_limiter_style(ClusterTheme::VisionPetals, VisionPetals::new, |dash, _| {
-            vec![dash.revs.crown]
+            vec![dash.revs.shown.crown]
         });
     }
 

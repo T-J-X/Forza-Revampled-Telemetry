@@ -534,7 +534,7 @@ mod tests {
             let taper = p.half[0].atan().to_degrees() - full;
             assert!((12.0..=20.0).contains(&taper), "{}: {taper} degrees", p.name);
         }
-        assert!(STRIP_END_FADE < 0.5);
+        const { assert!(STRIP_END_FADE < 0.5) };
     }
 
     #[test]
