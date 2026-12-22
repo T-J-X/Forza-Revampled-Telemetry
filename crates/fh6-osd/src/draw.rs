@@ -333,7 +333,7 @@ pub fn tab_slots(fonts: &Fonts) -> ([f32; 5], [f32; 5], f32) {
 #[must_use]
 pub fn targets(ctl: &OsdController, cfg: &AppConfig, fit: &dyn CockpitFit, fonts: &Fonts, frame: Frame) -> AnimTargets {
     let rows = model::rows(ctl.tab(), ctl.ctx(cfg, fit));
-    let fi = ctl.focus_index().min(rows.len().saturating_sub(1));
+    let fi = ctl.focus_index(&rows);
     let (geo, total) = geometry(&rows, ctl.ctx(cfg, fit), fi);
     let g = geo[fi];
     let scroll = scroll_target(&geo[..rows.len()], fi, total);
@@ -723,13 +723,11 @@ fn focus_echo(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, cx: f32) {
         return;
     }
     let up = ECHO_LIFT * lift;
-    // The Every car shift point says so: the current car's section has a Shift point too.
-    let echo_label = if row == RowId::ShiftPoint && inp.ctl.edit.revs.shown() {
-        "Shift point \u{b7} every car"
-    } else {
-        model::label(row, inp.fit)
-    };
-    p.text(vec2(cx, 740.0 - up), echo_label, &centered(ink.echo_label()));
+    p.text(
+        vec2(cx, 740.0 - up),
+        model::label(row, inp.fit),
+        &centered(ink.echo_label()),
+    );
     let mut value = Line::new();
     if model::is_revs_row(row) {
         // The value without its share of the redline (the rev map under it shows that), and
@@ -1341,7 +1339,7 @@ fn rows(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
     let fit = inp.fit;
     let ctx = inp.ctl.ctx(inp.cfg, fit);
     let list = model::rows(inp.ctl.tab(), ctx);
-    let fi = inp.ctl.focus_index().min(list.len().saturating_sub(1));
+    let fi = inp.ctl.focus_index(&list);
     let (geo, total) = geometry(&list, ctx, fi);
     let mut heading = Line::new();
     let scroll = inp.anim.scroll.value();
@@ -2822,7 +2820,6 @@ mod tests {
     #[test]
     fn every_row_and_help_line_fits_the_column_at_ten_foot_sizes() {
         let (fonts, text, strong) = shipped_fonts_and_strong();
-        let cfg = AppConfig::default();
         let ctl = OsdController::new();
         let fit = crate::fit::ConfigOnlyFit;
         let focus = TextStyle::new(text, FOCUS_CAP);
@@ -2846,13 +2843,18 @@ mod tests {
             e.revs = revs.view;
             edits.push(e);
         }
+        // The Limiter light's value and help line follow its style, and the help line the dash.
+        let mut configs = vec![AppConfig {
+            cockpit_hud_style: ClusterTheme::AmgMbuxSupersport,
+            ..AppConfig::default()
+        }];
+        configs.extend(fh6_core::LimiterStyle::ALL.map(|limiter_style| AppConfig {
+            limiter_style,
+            ..AppConfig::default()
+        }));
         let mut help_line = Line::new();
-        for edit in &edits {
-            let ctx = Ctx {
-                cfg: &cfg,
-                edit,
-                fit: &fit,
-            };
+        for (cfg, edit) in configs.iter().flat_map(|c| edits.iter().map(move |e| (c, e))) {
+            let ctx = Ctx { cfg, edit, fit: &fit };
             for tab in Tab::ALL {
                 for row in model::rows(tab, ctx).as_slice() {
                     let label = fonts.measure(model::label(*row, &fit), &focus).width;
