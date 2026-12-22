@@ -1,0 +1,125 @@
+# Trial, not for main: how long preview-export takes on GitHub's Linux machines with lavapipe.
+name: frames
+
+on:
+  push:
+    branches: [claude/ci-frames]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frames-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_TERM_COLOR: never
+      CARGO_PROFILE_RELEASE_LTO: "off"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+      LP_NATIVE_VECTOR_WIDTH: "256"
+      VK_DRIVER_FILES: /usr/share/vulkan/icd.d/lvp_icd.json
+      VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.json
+    steps:
+      - uses: actions/cache@v4
+        with:
+          path: /debs
+          key: lavapipe-26.0.8-1ubuntu0.3-llvm-21.1.8-6ubuntu1
+
+      - name: The driver of docs/goldens.md
+        run: |
+          rm -f /etc/apt/apt.conf.d/docker-clean
+          kept() { ls /debs/*.deb >/dev/null 2>&1 && apt-get install -y -qq --no-install-recommends --allow-downgrades --no-download /debs/*.deb > /tmp/apt.txt 2>&1; }
+          fetched() {
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends git ca-certificates curl build-essential pkg-config > /tmp/apt.txt 2>&1 || return 1
+            # Exactly the PC's packages, from Ubuntu's own snapshot of 2026-08-28.
+            apt-get update -qq --snapshot 20260828T000000Z
+            apt-get install -y -qq --no-install-recommends --allow-downgrades --snapshot 20260828T000000Z \
+              mesa-vulkan-drivers=26.0.8-1ubuntu0.3 libllvm21=1:21.1.8-6ubuntu1 libvulkan1 vulkan-tools > /tmp/apt.txt 2>&1 || return 1
+            mkdir -p /debs && cp /var/cache/apt/archives/*.deb /debs/
+          }
+          if kept; then echo "$(ls /debs | wc -l) kept packages"; elif fetched; then echo "$(ls /debs | wc -l) packages fetched"; else tail -30 /tmp/apt.txt; exit 1; fi
+          grep -m1 'model name' /proc/cpuinfo; nproc; free -m | head -2; df -h / | tail -1
+          vulkaninfo --summary 2>/dev/null | grep -q 'llvmpipe (LLVM 21.1.8, 256 bits)'
+          vulkaninfo --summary 2>/dev/null | grep -q 'Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8)'
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: "blob:none"
+
+      - name: Build both commits
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.100.0 2>&1 | tail -1
+          . "$HOME/.cargo/env"
+          git config --global --add safe.directory '*'
+          base=$(git merge-base origin/main "$GITHUB_SHA")
+          echo "base=$base" >> "$GITHUB_ENV"
+          mkdir -p /exes
+          for side in head base; do
+            c=$GITHUB_SHA; [ $side = head ] || c=$base
+            git checkout -q --force --detach "$c"
+            sed -i 's/features = \["dx12", "webgpu"/features = ["dx12", "vulkan", "webgpu"/' Cargo.toml
+            sed -i 's/desc.backends = wgpu::Backends::DX12;/desc.backends = wgpu::Backends::VULKAN;/' crates/fh6-gpu/src/context.rs
+            test "$(git diff --name-only | wc -l)" = 2
+            find crates tools -name '*.rs' -exec touch {} +
+            s=$EPOCHREALTIME
+            cargo build --release --locked -p preview-export > /tmp/build-$side.txt 2>&1 || { tail -40 /tmp/build-$side.txt; exit 1; }
+            e=$EPOCHREALTIME
+            echo "$side built in $(( (${e/./} - ${s/./}) / 1000000 )) s, $(grep -c Compiling /tmp/build-$side.txt) crates compiled"
+            grep -E 'Compiling (fh6|preview)' /tmp/build-$side.txt
+            cp target/release/preview-export /exes/$side
+          done
+          ls -la /exes
+          git checkout -q --force --detach "$GITHUB_SHA"
+
+      - name: Time it
+        run: |
+          cat > /tmp/t.sh <<'END'
+          # LABEL THREADS ARGS...: runs the exe into /o/LABEL and says how long it took
+          l=$1; t=$2; shift 2
+          s=$EPOCHREALTIME
+          LP_NUM_THREADS=$t /exes/head --out "/o/$l" "$@" > "/tmp/$l.txt" 2>&1 || tail -5 "/tmp/$l.txt"
+          e=$EPOCHREALTIME
+          echo "$l threads=$t $(( (${e/./} - ${s/./}) / 100000 ))e-1 s, $(find "/o/$l" -name '*.png' | wc -l) PNG, $(du -sm "/o/$l" | cut -f1) MB"
+          END
+          mkdir -p /o
+          bash /tmp/t.sh lg4 4 --cluster liquid_glass --no-timing
+          grep ' s)' /tmp/lg4.txt
+          for q in sequence held_sequence; do
+            find /o/lg4/LiquidGlass/$q -name "*.png" -printf "%T@\n" | sort -n > /tmp/times.txt
+            echo "$q: $(awk 'NR==1{a=$1} {b=$1} END{printf "%.1f s for %d frames", b-a, NR-1}' /tmp/times.txt)"
+          done
+          bash /tmp/t.sh lg1 1 --cluster liquid_glass --no-timing --stills
+          bash /tmp/t.sh lg4s 4 --cluster liquid_glass --no-timing --stills
+          rm -rf /o/*
+          free -m | head -2
+          s=$EPOCHREALTIME
+          for d in vision_spatial_glass bosch_ddu porsche_analog tesla_adas; do bash /tmp/t.sh "p1-$d" 1 --cluster $d --no-timing --stills & done; wait
+          e=$EPOCHREALTIME; echo "4 at once with 1 thread: $(( (${e/./} - ${s/./}) / 100000 ))e-1 s"
+          rm -rf /o/*
+          s=$EPOCHREALTIME
+          for d in vision_spatial_glass bosch_ddu porsche_analog tesla_adas; do bash /tmp/t.sh "s4-$d" 4 --cluster $d --no-timing --stills; done
+          e=$EPOCHREALTIME; echo "one after the other with 4 threads: $(( (${e/./} - ${s/./}) / 100000 ))e-1 s"
+          rm -rf /o/*
+          (while sleep 5; do free -m | awk 'NR==2{print "used " $3 " MB"}'; done) & sampler=$!
+          ls crates/fh6-clusters/src/clusters | grep -vE '\.' | while read -r d; do grep -q 'Scaffold::new' "crates/fh6-clusters/src/clusters/$d/mod.rs" || echo "$d"; done > /tmp/real.txt
+          echo z_nismo_sport >> /tmp/real.txt
+          xargs -P 4 -I{} bash /tmp/t.sh "all-{}" 1 --cluster {} --no-timing --stills < /tmp/real.txt
+          kill $sampler
+          for f in /tmp/all-*.txt; do echo "== $f"; grep -E ' s\)$' "$f" | head -4; done
+          rm -rf /o/*
+          bash /tmp/t.sh revs1 1 --cluster liquid_glass --revs-motion &
+          bash /tmp/t.sh revs2 1 --cluster tesla_adas --revs-motion &
+          bash /tmp/t.sh revs3 1 --cluster bosch_ddu --revs-motion &
+          bash /tmp/t.sh revs4 1 --cluster porsche_analog --revs-motion &
+          wait
