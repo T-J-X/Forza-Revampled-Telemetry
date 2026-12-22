@@ -1643,6 +1643,23 @@ mod tests {
     }
 
     #[test]
+    fn no_two_rows_of_a_tab_share_a_name() {
+        // The list scrolls, so a label says what it is without the heading of its section.
+        let cfg = AppConfig::default();
+        let gt3 = revs::FixedRevs::car("2021 Porsche 911 GT3", 950.0, 9000.0, Some((9000.0, 8900.0)));
+        for edit in [EditState::default(), revs_edit(&gt3)] {
+            for tab in Tab::ALL {
+                let rows = rows(tab, ctx(&cfg, &edit));
+                let names: Vec<&str> = rows.as_slice().iter().map(|r| label(*r, &ConfigOnlyFit)).collect();
+                for (i, name) in names.iter().enumerate() {
+                    assert!(!names[..i].contains(name), "{tab:?}: two rows are called \"{name}\"");
+                }
+            }
+        }
+        assert_eq!(label(RowId::ShiftPoint, &ConfigOnlyFit), "Shift point, every car");
+    }
+
+    #[test]
     fn sliders_clamp_and_step() {
         let mut cfg = AppConfig::default();
         let mut edit = EditState::default();
