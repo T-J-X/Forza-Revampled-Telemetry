@@ -143,8 +143,8 @@ const FACE_LAND: f32 = 0.66;
 /// The dark middle under the gear and the speed: black's strength by radius.
 const FACE_MIDDLE: [(f32, [f32; 1]); 4] = [(0.0, [0.82]), (0.38, [0.74]), (0.78, [0.12]), (1.0, [0.0])];
 /// The clear glass over the upper half (photos 01 and 02): the reflection on it (colour and
-/// strength by radius) with its soft lower edge, the wall that stands round it, and how far the
-/// wall's two ends are rounded.
+/// strength by radius), the wall that stands round it, and how far the wall's two ends are
+/// rounded.
 const REFLECTION: [(f32, [f32; 4]); 3] = [
     (0.25, rgba(0x9D_B8D6, 0.0)),
     (0.7, rgba(0x9D_B8D6, 0.030)),
@@ -152,12 +152,21 @@ const REFLECTION: [(f32, [f32; 4]); 3] = [
 ];
 const REFLECTION_AT: f32 = 8.0;
 const REFLECTION_R: f32 = 196.0;
-const REFLECTION_EDGE: [(f32, [f32; 1]); 4] = [(0.0, [1.0]), (0.35, [0.7686]), (0.7, [0.2902]), (1.0, [0.0])];
-const REFLECTION_EDGE_Y: [f32; 2] = [-46.0, 24.0];
+/// The glass ends below in a clear edge that sags towards the middle, where it is lost in the dark
+/// (all four dials of photos 01 and 02): how far under the dial's centre it would hang there, how
+/// it rises to the rim (`y = SAG - RISE * x * x`), and how wide the edge is (px).
+const FOOT_SAG: f32 = 12.3;
+const FOOT_RISE: f32 = 3.17e-4;
+const FOOT_SOFT: f32 = 1.4;
 const WALL_IN: f32 = 197.6;
 const WALL_OUT: f32 = 203.1;
 const WALL_END: [f32; 2] = [5.5, 6.5];
 const WALL_COLOUR: [f32; 3] = [0.80, 0.88, 1.0];
+/// The thin line where the wall stands on the dial. It shows at the sides and runs on down the rim
+/// below the glass: its radius, its width and its strength.
+const SEAT_AT: f32 = 197.2;
+const SEAT_WIDTH: f32 = 1.0;
+const SEAT_LIGHT: f32 = 0.085;
 /// The wall's bright outer line: its radius, its width and its colour.
 const LINE_AT: f32 = 203.65;
 const LINE_WIDTH: f32 = 1.1;
@@ -787,19 +796,28 @@ fn face_colour(land: [f32; 3], x: f32, y: f32) -> [f32; 3] {
     for v in &mut c {
         *v *= shown;
     }
-    // The glass, over the upper half only: a reflection that fades out at its lower edge, and the
-    // wall that stands round it.
-    let [y0, y1] = REFLECTION_EDGE_Y;
-    let soft = ramp(&REFLECTION_EDGE, (y - y0) / (y1 - y0))[0];
+    // The glass, over the upper half only: a reflection with a clear lower edge, the wall that
+    // stands round it, and the thin line the wall stands on.
     let shine = ramp(&REFLECTION, x.hypot(y - REFLECTION_AT) / REFLECTION_R);
     over(
         &mut c,
         [shine[0], shine[1], shine[2]],
-        shine[3] * soft * edge(WALL_IN - r),
+        shine[3] * glass_foot(x, y) * edge(WALL_IN - r),
     );
     let wall = edge(r - WALL_IN).min(edge(WALL_OUT - r)) * glass_end(x, y);
-    over(&mut c, WALL_COLOUR, wall_light(from_noon(x, y)) * wall);
+    let a = from_noon(x, y);
+    over(&mut c, WALL_COLOUR, wall_light(a) * wall);
+    over(
+        &mut c,
+        WALL_COLOUR,
+        seat_light(a) * edge(SEAT_WIDTH * 0.5 - (r - SEAT_AT).abs()),
+    );
     c
+}
+
+/// How much of the reflection there is at `(x, y)`: all of it above the glass's lower edge.
+fn glass_foot(x: f32, y: f32) -> f32 {
+    (0.5 + (FOOT_SAG - FOOT_RISE * x * x - y) * UNIT / FOOT_SOFT).clamp(0.0, 1.0)
 }
 
 /// Degrees from 12 o'clock, to either side, of the point `(x, y)` from a dial's centre.
@@ -827,6 +845,11 @@ fn wall_light(a: f32) -> f32 {
 
 fn line_light(a: f32) -> f32 {
     0.19 + 0.47 * smoothstep(84.0, 0.0, a).powf(1.35)
+}
+
+/// The strength of the thin line the wall stands on.
+fn seat_light(a: f32) -> f32 {
+    SEAT_LIGHT * smoothstep(20.0, 75.0, a) * smoothstep(134.0, 84.0, a)
 }
 
 /// The bright outer line of the glass's wall at `(x, y)` from a dial's centre (the car's units):
@@ -1316,12 +1339,35 @@ mod tests {
         assert!(at(0.0, 60.0, 0.45) < at(-150.0, 60.0, 0.45));
         // The landscape shows between the numerals and the rim.
         assert!(at(-150.0, 30.0, 0.45) > at(-150.0, 30.0, 0.0) + 0.01);
-        // The glass reflects above the middle only, and its lower edge is soft.
+        // The glass reflects above the middle only.
         assert!(at(0.0, -150.0, 0.0) > at(0.0, 150.0, 0.0));
-        let steps: Vec<f32> = (-8..=4).map(|i| at(120.0, i as f32 * 8.0, 0.0)).collect();
-        for p in steps.windows(2) {
-            assert!((p[1] - p[0]).abs() < 0.004, "a step in the reflection: {steps:?}");
+    }
+
+    /// The car's glass ends in a clear edge at both sides: 1.2 to 3.9 times the light just above it
+    /// (photos 01 and 02), lost in the dark of the middle, and level with the wall's rounded ends.
+    #[test]
+    fn the_glass_ends_in_a_clear_edge_that_sags_to_the_middle() {
+        let light = |x: f32, y: f32| {
+            let [r, g, b] = face_colour([0.1; 3], x, y);
+            img::luma(r, g, b)
+        };
+        let foot = |x: f32| FOOT_SAG - FOOT_RISE * x * x;
+        for x in [-190.0, -170.0, -150.0, 150.0, 170.0, 190.0] {
+            let (above, below) = (light(x, foot(x) - 2.0), light(x, foot(x) + 2.0));
+            assert!((1.3..=3.9).contains(&(above / below)), "at {x}: {above} over {below}");
         }
+        for x in [0.0, 25.0, 45.0] {
+            let step = light(x, foot(x) - 2.0) - light(x, foot(x) + 2.0);
+            assert!(step.abs() < 4e-4, "the edge shows in the middle, at {x}: {step}");
+        }
+        assert!(foot(WALL_IN).abs() < 0.5, "{}", foot(WALL_IN));
+        // The thin line runs on down the rim below the glass, and is gone before the gauge.
+        let line = |a: f32| {
+            let at = |r: f32| light(r * a.to_radians().sin(), -r * a.to_radians().cos());
+            at(SEAT_AT) / at(SEAT_AT - 3.0)
+        };
+        assert!(line(96.0) > 2.0 && line(106.0) > 1.6, "{} {}", line(96.0), line(106.0));
+        assert!((line(136.0) - 1.0).abs() < 0.1 && (line(8.0) - 1.0).abs() < 0.1);
     }
 
     #[test]
