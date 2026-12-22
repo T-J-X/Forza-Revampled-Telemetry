@@ -135,8 +135,8 @@ const CAP_POWER: f32 = 0.010;
 /// How bright the dash draws the full scale of each light picture in cruise (its blue, linear): the
 /// measure for [`deep`].
 const FACE_LIGHT: f32 = 0.65;
-const WALL_LIGHT: f32 = 0.80;
-const CAP_LIGHT: f32 = 0.60;
+const WALL_LIGHT: f32 = 0.90;
+const CAP_LIGHT: f32 = 0.80;
 const BLOCK_LIGHT: f32 = 0.50;
 /// The strobe's box round the lens at twelve: half its width, and its radii. All of its light
 /// stays inside, so it covers less than 42 px on its longest side.
@@ -364,12 +364,14 @@ fn full_scale(field: &[f32], side: usize, band: [f32; 2]) -> f32 {
     found.get(k).map_or(1.0, |v| 1.0 / v.max(1e-4))
 }
 
-/// How much of its green the lamps' light keeps where its blue is drawn at the level `b`: weak light is
-/// deeper in colour. Measured on the car's photo, where the wall and the face agree: green over blue is
-/// 0.28 at a blue of 0.1, 0.31 at 0.2, 0.36 at 0.3 and the drive's full 0.42 from 0.4 on. Green is the
-/// second channel of the shift's amber too.
+/// The green of the lamps' light where its blue is drawn at the level `b`, as a share of the green of
+/// full light. Weak light is deeper in colour and strong light turns to cyan. Measured on the car's
+/// photo, where the wall and the face agree: green over blue is 0.28 up to a blue of 0.12, 0.33 at 0.2,
+/// 0.40 at 0.3, 0.50 at 0.5 and 0.65 from 0.75 on. The drive's own colour in the dash says 0.42, the
+/// middle of that range, so the dash draws the green of these pictures 0.65 / 0.42 times as strong.
+/// Green is the second channel of the shift's amber too, which turns to yellow the same way.
 fn deep(b: f32) -> f32 {
-    0.66 + 0.34 * ((b - 0.10) / 0.30).clamp(0.0, 1.0)
+    0.43 + 0.57 * ((b - 0.12) / 0.63).clamp(0.0, 1.0)
 }
 
 /// `field` times `gain` as a picture of white light, cut to the ring `band` with soft edges. The dash draws
@@ -1024,9 +1026,18 @@ mod tests {
     }
 
     #[test]
-    fn weak_light_is_deeper_in_colour_and_full_light_keeps_its_green() {
-        assert!((deep(0.05) - 0.66).abs() < 1e-6 && (deep(0.4) - 1.0).abs() < 1e-6 && deep(2.0) <= 1.0);
-        assert!(deep(0.2) > deep(0.1) && deep(0.3) > deep(0.2));
+    fn weak_light_is_deeper_in_colour_as_on_the_cars_photo() {
+        // Green over blue on photo 01, on the wall and on the face, by the strength of the blue.
+        for (blue, green) in [
+            (0.06, 0.28),
+            (0.20, 0.33),
+            (0.32, 0.40),
+            (0.50, 0.50),
+            (0.75, 0.65),
+            (2.0, 0.65),
+        ] {
+            assert!((0.65 * deep(blue) - green).abs() < 0.02, "at a blue of {blue}");
+        }
     }
 
     #[test]
