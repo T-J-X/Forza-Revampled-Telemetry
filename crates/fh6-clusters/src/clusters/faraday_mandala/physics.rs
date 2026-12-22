@@ -443,22 +443,6 @@ mod tests {
     }
 
     #[test]
-    fn half_period_flip_is_negation() {
-        // F5: half a response period later the surface is −ζ; the dash's flip is the sign.
-        let a = Mix::at(5200.0, 900.0, 8700.0).amplitudes();
-        let z = |sign: f64, x: f64| -> f64 {
-            a.iter()
-                .enumerate()
-                .map(|(i, &ai)| sign * f64::from(ai) * (direction(i).cos() as f64 * x).cos())
-                .sum()
-        };
-        for j in 0..50 {
-            let x = f64::from(j) * 0.37;
-            assert!((z(1.0, x) + z(-1.0, x)).abs() < 1e-12);
-        }
-    }
-
-    #[test]
     fn slope_tables_match_a_fresh_sample() {
         // The ends are the research note's values; every entry is within 1.5% of a fresh sample.
         assert!((G99_SQ_HEX[0] - 1.40).abs() < 0.01 && (G99_SQ_HEX[10] - 1.76).abs() < 0.01);

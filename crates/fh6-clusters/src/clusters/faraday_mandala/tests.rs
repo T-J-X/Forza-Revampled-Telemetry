@@ -30,22 +30,26 @@ fn the_onset_has_a_two_percent_guard() {
     }
 }
 
+/// Whether `r`, round the dish's middle, lies in the envelope, which is round the cockpit anchor.
 fn inside(r: Rect) -> bool {
-    r.min.x >= ENVELOPE.min.x && r.min.y >= ENVELOPE.min.y && r.max.x <= ENVELOPE.max.x && r.max.y <= ENVELOPE.max.y
+    let up = vec2(0.0, -hardware::RISE);
+    let (min, max) = (r.min + up, r.max + up);
+    min.x >= ENVELOPE.min.x && min.y >= ENVELOPE.min.y && max.x <= ENVELOPE.max.x && max.y <= ENVELOPE.max.y
 }
 
 #[test]
 fn every_piece_stays_inside_the_cockpit_envelope() {
     let g = COCKPIT;
-    // The scale's numerals sit on the arc's 270°, not below the dish: its lowest point is at the
-    // arc's ends (7:30 and 4:30).
-    for a in [g.arc_start, g.arc_start + g.arc_sweep] {
-        let low = g.numeral(a, 2).y + g.scale_cap * 0.5;
-        assert!(low <= ENVELOPE.max.y, "scale reaches y {low}");
+    assert!(inside(hardware::FRAME), "the plate's frame");
+    for sx in [-1.0, 1.0] {
+        assert!(inside(hardware::side_rect(hardware::POD, sx)), "a side display");
     }
-    assert!(g.dish.y + g.band_r + g.band_w * 0.5 <= ENVELOPE.max.y, "band");
-    assert!(inside(g.logo));
-    assert!(g.response.y + g.label_cap <= ENVELOPE.max.y);
+    // The body's round top and its flat foot.
+    let body = Rect::from_points(
+        vec2(-hardware::BODY_R, -hardware::BODY_R),
+        vec2(hardware::BODY_R, hardware::FOOT),
+    );
+    assert!(inside(body) && inside(g.logo));
 }
 
 #[test]
@@ -72,41 +76,48 @@ fn the_readouts_sit_in_their_windows_and_the_gear_on_the_black_middle() {
             entering.length()
         );
     }
-    // The speed's three cells and its unit, and the rpm's five cells and the response line, fit
-    // their pod windows.
-    let right = hardware::side_rect(hardware::WINDOW, 1.0);
-    let left = hardware::side_rect(hardware::WINDOW, -1.0);
-    // The unit is right-aligned at the speed's x; the digits end `UNIT_GAP` left of the
-    // widest unit, "KM/H" (3.85 caps of Exo 2 at 400, 4.0 at 600).
-    assert!(g.speed.x < right.max.x, "the unit's right edge");
-    assert!(
-        g.speed.x - 4.0 * UNIT_CAP - UNIT_GAP - speed_width() > right.min.x,
-        "speed's left edge with km/h"
-    );
-    assert!(g.speed.y - g.speed_cap * 0.5 > right.min.y && g.speed.y + g.speed_cap * 0.5 < right.max.y);
-    // The rpm line in both layouts, measured in the faces it is set in: the digits end `UNIT_GAP`
-    // left of "RPM", so the label counts too (it did not until board r12, and the fifth digit of a
-    // 12,000 rpm car stood on the pod's frame).
-    let (fonts, digits, label) = exo2();
+    // Every line of digits and unit stands in the middle of its window with air on either side, measured in
+    // the faces it is set in: the speed in both units, the rpm of a car with four digits and with five.
+    let (fonts, digits, label, _) = faces();
     let label = TextStyle {
         weight: PRINT_WEIGHT,
         ..TextStyle::new(label, UNIT_CAP)
     };
-    for (x, cap, cells) in [(g.rpm.x, g.rpm_cap, 4.0), (RPM_FIVE.0, RPM_FIVE.1, 5.0)] {
+    let half = vec2(hardware::WINDOW[1], hardware::WINDOW[2]) * 0.5;
+    for (unit, cap, cells) in [
+        ("MPH", g.speed_cap, 3.0),
+        ("KM/H", g.speed_cap, 3.0),
+        ("RPM", g.rpm_cap, 4.0),
+        ("RPM", RPM_FIVE_CAP, 5.0),
+    ] {
         let cell = fonts.tabular_cell(&TextStyle::new(digits, cap));
-        let edge = x - fonts.measure("RPM", &label).width - UNIT_GAP - cells * cell;
-        assert!(edge > left.min.x + 6.0, "{cells} digits start at {edge}");
-        assert!(x < left.max.x - 16.0, "{cells} digits: the unit's right edge");
-        assert!(g.rpm.y - cap * 0.5 > left.min.y);
+        let line = Line::new(cells * cell, cap, fonts.measure(unit, &label).width);
+        let air = (line.start + half.x, half.x - line.end);
         assert!(
-            g.rpm.y + cap * 0.5 < g.response.y - g.label_cap * 0.5,
-            "rpm over the response line"
+            air.0 >= 8.0 && air.1 >= WINDOW_AIR,
+            "{unit}, {cells} digits: air {air:?}"
+        );
+        assert!(
+            (air.0 - air.1).abs() < 8.0,
+            "{unit}, {cells} digits: off the middle, {air:?}"
+        );
+        // The unit keeps the least cap of a live dash (V8).
+        assert!(line.unit * UNIT_CAP >= 17.7, "{unit} at cap {}", line.unit * UNIT_CAP);
+        assert!(
+            0.5 * cap + 10.0 < half.y,
+            "{unit}: digits of cap {cap} in a window of {half:?}"
         );
     }
-    assert!(g.response.x > left.min.x && g.response.y + g.label_cap * 0.5 < left.max.y);
-    // The scale's numerals stay inside the plate's frame, the redline outside the ticks.
-    assert!(g.dish.y - g.scale_r - g.scale_cap > hardware::FRAME.min.y);
-    assert!(REDLINE_R - REDLINE_W.max(ZONE_W) * 0.5 > TICK_R.1 && REDLINE_R + REDLINE_W.max(ZONE_W) * 0.5 < g.scale_r);
+    assert_eq!((g.speed.x, g.rpm.x), (hardware::WINDOW[0], -hardware::WINDOW[0]));
+    // With the response line the rpm moves up, and the two keep apart inside the window.
+    let top = g.rpm.y - RESPONSE_LIFT - 0.5 * g.rpm_cap;
+    let under = g.rpm.y - RESPONSE_LIFT + 0.5 * g.rpm_cap;
+    assert!(top > -half.y + 10.0 && g.response.y + 0.5 * g.label_cap < half.y - 10.0);
+    assert!(
+        g.response.y - 0.5 * g.label_cap - under >= 8.0,
+        "rpm over the response line"
+    );
+    assert!(g.response.x > -hardware::WINDOW[0] - half.x + 12.0);
 }
 
 #[test]
@@ -114,47 +125,88 @@ fn the_plate_geometry_matches_the_recipe() {
     // The recipe draws the plate the cluster lays its live parts over; its constants are kept in
     // step by hand, so read them from its source.
     let recipe = include_str!("../../../../../tools/asset-forge/src/recipes/faraday_mandala.rs");
-    let has = |line: &str| assert!(recipe.contains(line), "the recipe lacks `{line}`");
+    let cast = include_str!("../../../../../tools/asset-forge/src/recipes/faraday_mandala/cast.rs");
+    let turned = include_str!("../../../../../tools/asset-forge/src/recipes/faraday_mandala/turned.rs");
+    let has = |source: &str, line: String| assert!(source.contains(&line), "the recipe lacks `{line}`");
     let f = hardware::FRAME;
-    has(&format!(
-        "pub const FRAME: [f32; 4] = [{:.1}, {:.1}, {:.1}, {:.1}];",
-        f.min.x, f.min.y, f.max.x, f.max.y
-    ));
-    let b = hardware::BRIM_FRAME;
-    has(&format!(
-        "pub const BRIM_FRAME: [f32; 4] = [{:.1}, {:.1}, {:.1}, {:.1}];",
-        b.min.x, b.min.y, b.max.x, b.max.y
-    ));
-    has(&format!(
-        "pub const BRIM: (f32, f32) = ({:.1}, {:.1});",
-        hardware::BRIM.0,
-        hardware::BRIM.1
-    ));
-    has(&format!("pub const METAL_R: f32 = {:.1};", hardware::METAL_R));
-    // Board r11 (v22): no crown of lamps in the plate.
-    assert!(!recipe.contains("pub const LAMPS") && !recipe.contains("fn crown_outline"));
-    let w = hardware::WINDOW;
-    has(&format!(
-        "pub const WINDOW: [f32; 4] = [{:.1}, {:.1}, {:.1}, {:.1}];",
-        w[0], w[1], w[2], w[3]
-    ));
+    has(
+        recipe,
+        format!(
+            "pub const FRAME: [f32; 4] = [{:.1}, {:.1}, {:.1}, {:.1}];",
+            f.min.x, f.min.y, f.max.x, f.max.y
+        ),
+    );
+    has(recipe, format!("pub const RISE: f32 = {:.1};", hardware::RISE));
+    has(
+        recipe,
+        format!("pub const SHADE_HALF: f32 = {:.1};", hardware::SHADE_HALF),
+    );
     let p = hardware::POD;
-    has(&format!(
-        "pub const POD: [f32; 4] = [{:.1}, {:.1}, {:.1}, {:.1}];",
-        p[0], p[1], p[2], p[3]
-    ));
-    let n = hardware::NECK;
-    has(&format!(
-        "pub const NECK: [f32; 4] = [{:.1}, {:.1}, {:.1}, {:.1}];",
-        n[0], n[1], n[2], n[3]
-    ));
+    has(
+        recipe,
+        format!(
+            "pub const POD: [f32; 4] = [{:.1}, {:.1}, {:.1}, {:.1}];",
+            p[0], p[1], p[2], p[3]
+        ),
+    );
+    // The window is the housing's opening, one wall in from its outline.
+    let wall = 0.5 * (p[1] - hardware::WINDOW[1]);
+    has(turned, format!("const HOUSING_W: f32 = {wall:.1};"));
+    assert_eq!(
+        hardware::WINDOW,
+        [p[0], p[1] - 2.0 * wall, p[2] - 2.0 * wall, p[3] - wall]
+    );
+    has(cast, format!("const R_OUT: f32 = {:.1};", hardware::BODY_R));
+    has(cast, format!("const FOOT: f32 = {:.1};", hardware::FOOT));
+    has(cast, format!("const PLATE_R: f32 = {:.1};", hardware::PLATE_R));
+    let track = hardware::TRACK;
+    has(
+        cast,
+        format!("const TRACK: (f32, f32) = ({:.1}, {:.1});", track.0, track.1),
+    );
+    has(turned, format!("const BEZEL: (f32, f32) = ({:.1}, ", hardware::DISH.1));
+    has(
+        turned,
+        format!(
+            "const COLLAR: (f32, f32) = ({:.1}, {:.1});",
+            hardware::GLASS_R,
+            hardware::DISH.0
+        ),
+    );
+    for (name, tube) in [
+        ("ARC", hardware::ARC),
+        ("THIN", hardware::THIN),
+        ("ZONE", hardware::ZONE),
+    ] {
+        let at = turned.find(&format!("const {name}: Tube = Tube {{"));
+        let body = at.map_or("", |at| turned[at..].split('}').next().unwrap_or(""));
+        for (field, value) in [("axis", tube.axis), ("glass", tube.glass), ("core", tube.core)] {
+            assert!(
+                body.contains(&format!("{field}: {value:?},")),
+                "{name}: {field} {value}"
+            );
+        }
+    }
+    // The recipe's scale starts where the arc does.
+    has(
+        turned,
+        format!("const SCALE_FROM: f32 = {:.1};", COCKPIT.arc_start.to_degrees()),
+    );
+    has(
+        turned,
+        format!("const SCALE_SWEEP: f32 = {:.1};", COCKPIT.arc_sweep.to_degrees()),
+    );
 }
 
 #[test]
-fn the_plate_frame_is_inside_the_envelope() {
-    // The recipe's FRAME (tools/asset-forge/src/recipes/faraday_mandala.rs) is the same rect; its
-    // own test keeps every part inside it.
-    assert!(inside(hardware::FRAME));
+fn the_metals_edges_lie_under_the_plate() {
+    // Its outer edge under the bezel's roll, its inner one under the collar: no edge of it ever shows.
+    assert!(COCKPIT.metal_r >= hardware::DISH.1 + 1.0 && COCKPIT.metal_r < hardware::SHADE_HALF);
+    const { assert!(hardware::DISH.0 > hardware::GLASS_R) };
+    const { assert!(THIN.axis + THIN.glass < hardware::DISH.0) };
+    // The arc's tube lies between the bezel and the scale's track.
+    const { assert!(ARC.axis - ARC.glass > hardware::DISH.1) };
+    const { assert!(ARC.axis + ARC.glass < hardware::TRACK.0) };
 }
 
 /// Advance widths (font units of 1000, cap height 688) of Saira Condensed Bold's digits, read from
@@ -174,20 +226,19 @@ fn gear_width(text: &str) -> f32 {
     units / 688.0 * COCKPIT.gear_cap
 }
 
-/// Three tabular cells of Exo 2 (cell 615 units, cap 690, from `assets/fonts/exo-2/Exo2[wght].ttf`)
-/// at the speed's cap: the widest the speed can be.
-fn speed_width() -> f32 {
-    3.0 * 615.0 / 690.0 * COCKPIT.speed_cap
-}
-
-/// The readouts' own faces, Exo 2 at 400 and 600, as the kit loads them (no GPU).
-fn exo2() -> (fh6_kit::Fonts, FontId, FontId) {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/fonts/exo-2/Exo2[wght].ttf");
-    let bytes = std::fs::read(path).expect("Exo 2 is in git");
+/// The readouts' own faces as the kit loads them (no GPU): Exo 2 at 400 and 600, and Saira Condensed at 700.
+fn faces() -> (fh6_kit::Fonts, FontId, FontId, FontId) {
+    let read = |file: &str| {
+        let path = format!("{}/../../assets/fonts/{file}", env!("CARGO_MANIFEST_DIR"));
+        std::fs::read(path).expect("the faces are in git")
+    };
     let mut fonts = fh6_kit::Fonts::new().expect("the kit's embedded fonts load");
-    let digits = fonts.load(bytes.clone(), Some(400)).expect("Exo 2 at 400");
-    let label = fonts.load(bytes, Some(600)).expect("Exo 2 at 600");
-    (fonts, digits, label)
+    let exo = read("exo-2/Exo2[wght].ttf");
+    let digits = fonts.load(exo.clone(), Some(400)).expect("Exo 2 at 400");
+    let label = fonts.load(exo, Some(600)).expect("Exo 2 at 600");
+    let narrow = read("saira-condensed/SairaCondensed-Bold.ttf");
+    let narrow = fonts.load(narrow, None).expect("Saira Condensed at 700");
+    (fonts, digits, label, narrow)
 }
 
 #[test]
@@ -195,8 +246,8 @@ fn the_hood_layout_keeps_the_plate_inside_the_hood_envelope() {
     // `draw` translates then scales, so a local point lands at HOOD_SCALE · p + HOOD_OFFSET; the
     // hood envelope is y −220..180 (tokens).
     let f = hardware::FRAME;
-    let top = f.min.y * HOOD_SCALE + HOOD_OFFSET.y;
-    let bottom = f.max.y * HOOD_SCALE + HOOD_OFFSET.y;
+    let top = (f.min.y - hardware::RISE) * HOOD_SCALE + HOOD_OFFSET.y;
+    let bottom = (f.max.y - hardware::RISE) * HOOD_SCALE + HOOD_OFFSET.y;
     assert!(top >= -220.0, "top {top}");
     assert!(bottom <= 180.0, "bottom {bottom}");
 }
@@ -242,6 +293,47 @@ fn a_gear_change_slips_half_a_wave_then_regrows_without_a_cut() {
     assert!(regrew_at.is_some());
     assert_eq!((c.sign(), c.slip()), (-1.0, 0.0));
     assert!(!c.running());
+}
+
+#[test]
+fn a_gear_change_turns_the_drawn_surface_upside_down() {
+    // F5 of the research notes: half a response period later a Faraday surface is its own negative, crests
+    // where the troughs were. The dash's gear change is that half period, read off the waves it draws.
+    let (mut c, d) = (bare(), Drive::new());
+    let third = revs(5_000.0);
+    let fourth = Signals {
+        gear: Gear::Forward(4),
+        ..third
+    };
+    let mut drive = |sig: &Signals, frames: usize| {
+        for _ in 0..frames {
+            d.step(&mut c, sig, 1.0 / 60.0);
+        }
+        c.metal.standing
+    };
+    let before = drive(&third, 240);
+    let half_way = drive(&fourth, 3);
+    let after = drive(&fourth, 240);
+    let heights = |w: &fh6_kit::StandingWaves| -> Vec<f32> {
+        (0..400)
+            .map(|i| {
+                let (s, co) = (2.4 * i as f32).sin_cos();
+                w.sample(COCKPIT.dish + vec2(co, s) * (100.0 + 0.25 * i as f32)).height
+            })
+            .collect()
+    };
+    let (before, half_way, after) = (heights(&before), heights(&half_way), heights(&after));
+    let crest = before.iter().fold(0.0_f32, |m, h| m.max(h.abs()));
+    assert!(crest > 0.1, "no waves at 5,000 rpm: {crest}");
+    let furthest =
+        |a: &[f32], b: &[f32], sign: f32| a.iter().zip(b).fold(0.0_f32, |m, (a, b)| m.max((a - sign * b).abs()));
+    assert!(
+        furthest(&after, &before, -1.0) < 0.01 * crest,
+        "the new gear's surface is not the old one's negative"
+    );
+    // On the way it is neither.
+    assert!(furthest(&half_way, &before, 1.0) > 0.2 * crest);
+    assert!(furthest(&half_way, &before, -1.0) > 0.2 * crest);
 }
 
 #[test]
@@ -343,11 +435,11 @@ fn the_orange_brightens_along_its_own_hue() {
     // Rule G: on the way to white an orange turns pink, past the alarm red, so it goes through peach.
     let pal = Palette::family(&Tokens::default(), FAMILY);
     let hue = pal.shift.to_oklch().h;
-    let hot = Hot::of(&pal);
+    let tubes = Tubes::of(&pal);
     for (c, luma) in [
-        (hot.shift_core, SHIFT_CORE_LUMA),
-        (hot.limit, LIMIT_LUMA),
-        (hot.limit_core, LIMIT_CORE_LUMA),
+        (tubes.shift.hot(), SHIFT_TOP),
+        (tubes.thin_shift, THIN_SHIFT),
+        (tubes.metal_shift, METAL_SHIFT),
     ] {
         assert!((c.luminance() - luma).abs() < 2e-3, "{c}: {} for {luma}", c.luminance());
         let off = Oklch::hue_distance(c.to_oklch().h, hue);
@@ -358,35 +450,29 @@ fn the_orange_brightens_along_its_own_hue() {
 }
 
 #[test]
-fn the_lit_band_holds_its_hue_from_wall_to_middle() {
-    // Rule G again: the orange and its hot middle, mixed in light, are salmon half way between them.
-    let d = Drive::new();
-    for (state, rpm) in [
-        ("cruise", 5200.0),
-        ("build-up", 7600.0),
-        ("shift", 8460.0),
-        ("limiter", 8650.0),
-    ] {
-        let mut c = bare();
-        for _ in 0..3 {
-            d.step(&mut c, &revs(rpm), 1.0 / 60.0);
-        }
-        let across = c.band_across();
-        let hue = across[0].to_oklch().h;
-        let mut before = 0.0;
-        for i in 0..30_u8 {
-            let (piece, t) = (usize::from(i / 10), f32::from(i % 10) / 10.0);
-            let light = across[piece].lerp(across[piece + 1], t);
-            let off = Oklch::hue_distance(light.to_oklch().h, hue);
-            assert!(
-                off < 2.5,
-                "{state}, piece {piece}, {t} in: {light} is {off} degrees off"
-            );
-            assert!(
-                light.luminance() > before,
-                "{state}, piece {piece}, {t} in: the band dips"
-            );
-            before = light.luminance();
+fn the_lit_tube_holds_its_hue_from_its_side_to_its_top() {
+    // Rule G again: the orange and a white middle, mixed in light, are salmon half way between them.
+    let mut palettes = brands();
+    palettes.push(("the family".into(), Palette::family(&Tokens::default(), FAMILY)));
+    for (name, given) in palettes {
+        let tubes = Tubes::of(&own_palette(&given, &Tokens::default()));
+        for (state, light) in [("rest", tubes.rest), ("build-up", tubes.build), ("shift", tubes.shift)] {
+            let hue = light.body.to_oklch();
+            // Mixed in light, a colour turns a little on its way to its hot top: the orange by up to 5.7 degrees, a
+            // saturated blue (Lexus) by up to 7.
+            let most = if state == "shift" { 6.0 } else { 7.5 };
+            let mut before = 0.0;
+            for i in 0..=10_u8 {
+                let k = f32::from(i) / 10.0;
+                let c = light.body.lerp(light.hot(), k);
+                let off = Oklch::hue_distance(c.to_oklch().h, hue.h);
+                assert!(
+                    hue.c < GREY_CHROMA || off < most,
+                    "{name}, {state}, {k} of the way: {c} is {off} degrees off"
+                );
+                assert!(c.luminance() > before, "{name}, {state}: the tube dips at {k}");
+                before = c.luminance();
+            }
         }
     }
 }
@@ -437,20 +523,24 @@ fn every_brand_keeps_the_family_shift_and_builds_up_in_another_hue() {
 }
 
 #[test]
-fn an_arc_with_soft_ends_covers_its_sweep_once() {
-    for (sweep, feather) in [(2.0_f32, 0.1_f32), (0.05, 0.1), (0.0, 0.1)] {
-        let (ends, body) = feathered(1.0, sweep, feather);
-        let mut pieces: Vec<(f32, f32)> = ends.iter().map(|&(a, w, _)| (a, w)).chain([body]).collect();
-        pieces.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let mut at = 1.0;
-        for (a, w) in pieces {
-            assert!((a - at).abs() < 1e-5 && w >= 0.0, "a gap at {at}: {a}, {w}");
-            at = a + w;
+fn a_lit_stretch_is_covered_once_and_carries_its_own_light() {
+    for (sweep, fade) in [(2.0_f32, 0.1_f32), (0.03, 0.1), (0.05, 0.1)] {
+        let pieces: Vec<ArcPiece> = lit_pieces(1.0, sweep, fade, 6).collect();
+        let (mut at, mut light) = (1.0, 0.0);
+        for (i, &(start, step, share)) in pieces.iter().enumerate() {
+            assert!(
+                (start - at).abs() < 1e-5 && step >= 0.0,
+                "a gap at {at}: {start}, {step}"
+            );
+            assert!(
+                i == 0 || share < pieces[i - 1].2,
+                "the light falls all the way to the head's end"
+            );
+            at = start + step;
+            light += step * share;
         }
-        assert!((at - 1.0 - sweep).abs() < 1e-5, "it ends at {at}");
-        // Each end is darkest at its tip.
-        assert!(ends[0].2 < ends[2].2 && ends[3].2 < ends[5].2);
-        assert!((ends[3].0 + ends[3].1 - 1.0 - sweep).abs() < 1e-5);
+        // The head stands in the middle of the fade, so the stretch gives the light of its own length.
+        assert!((light - sweep).abs() < 1e-5, "{sweep}: the light of {light}");
     }
 }
 
@@ -598,26 +688,27 @@ impl Road {
     }
 }
 
-/// Everything the drawing reads that revs can move, but the strobe's stretch.
+/// Everything the drawing reads that revs can move, but the strobe's stretch and the rpm digits, which follow
+/// the packet.
 #[derive(Debug, PartialEq)]
 struct Look {
-    band: (Color, Color),
+    arc: TubeLight,
+    thin: Option<Color>,
     lit: f32,
     metal: OpticalGlass,
     metal_dark: bool,
     inks_down: bool,
-    digits: i64,
     response: f32,
 }
 
 fn look(c: &FaradayMandala) -> Look {
     Look {
-        band: c.band_light(),
+        arc: c.arc_light(),
+        thin: c.thin_light(),
         lit: c.lit_sweep(&COCKPIT),
         metal: c.metal,
         metal_dark: c.metal_dark,
         inks_down: c.at_shift(),
-        digits: c.rpm_shown,
         response: c.hz_held,
     }
 }
@@ -633,6 +724,7 @@ pub(super) fn bare() -> FaradayMandala {
         gear: f,
         speed: f,
         label: f,
+        narrow: f,
         wide: f,
         role_display: f,
     };
@@ -730,53 +822,83 @@ fn the_static_ink_stays_under_the_cap() {
 }
 
 #[test]
-fn a_numeral_that_would_land_on_a_neck_is_left_out() {
-    let g = &COCKPIT;
-    // An 8,700 rpm car: the "7" would land on the right neck, the "4" sits over the black.
-    let at = |rpm: f32| g.numeral(g.arc_start + g.arc_sweep * (rpm / 8700.0), 1) - g.dish;
-    assert!(numeral_on_neck(at(7000.0), 1, g.scale_cap));
-    assert!(!numeral_on_neck(at(4000.0), 1, g.scale_cap));
-    // At most two numerals are lost on these limiters: the scale still reads.
-    for max in [4500.0_f32, 7000.0, 7050.0, 8700.0, 9500.0, 12_000.0] {
-        let step = if max > 12_000.0 { 2.0 } else { 1.0 };
-        let lost = (0..=MAX_NUMERALS)
-            .map(|n| n as f32 * step * 1000.0)
-            .take_while(|&r| r <= max + 1.0)
-            .filter(|&r| {
-                let cells = if r >= 10_000.0 { 2 } else { 1 };
-                let at = g.numeral(g.arc_start + g.arc_sweep * (r / max), cells);
-                numeral_on_neck(at - g.dish, cells, g.scale_cap)
-            })
-            .count();
-        assert!(lost <= 2, "{max}: {lost} numerals lost");
+fn no_thousand_goes_without_a_mark_on_any_car() {
+    // Panel of 2026-12-22, point 1: on a car over 12,000 rpm the odd thousands had neither a figure nor a tick.
+    for max in [
+        4_500.0_f32,
+        7_000.0,
+        7_050.0,
+        8_700.0,
+        9_500.0,
+        12_000.0,
+        18_000.0,
+        20_500.0,
+    ] {
+        let all: Vec<Mark> = marks(max).collect();
+        let step = f32::from(scale_step(max));
+        assert_eq!(
+            all[0],
+            Mark {
+                rpm: 0.0,
+                figure: Some("0")
+            }
+        );
+        for thousand in 0..=(max / 1000.0) as u16 {
+            let rpm = 1000.0 * f32::from(thousand);
+            assert!(all.iter().any(|m| m.rpm == rpm), "{max}: nothing at {rpm}");
+        }
+        for (i, mark) in all.iter().enumerate() {
+            assert_eq!(mark.rpm, 500.0 * step * i as f32, "{max}: even steps");
+            assert!(mark.rpm <= max + 1.0);
+            let figure = (i % 2 == 0).then(|| format!("{}", mark.rpm / 1000.0));
+            assert_eq!(
+                mark.figure.map(String::from),
+                figure,
+                "{max}: the figure at {}",
+                mark.rpm
+            );
+        }
+        // The red zone runs from the shift to the arc's end, the car's limiter.
+        let sig = Signals {
+            max_rpm: max,
+            limiter_rpm: max,
+            shift_rpm: 0.97 * max,
+            ..Signals::default()
+        };
+        assert!((FaradayMandala::arc_fraction(&sig, sig.shift_rpm) - 0.97).abs() < 1e-5);
+        assert_eq!(FaradayMandala::arc_fraction(&sig, max), 1.0);
     }
 }
 
 #[test]
-fn the_legend_sits_under_the_0_inside_the_envelope_and_off_the_pods() {
+fn the_legend_stands_on_the_plates_end_clear_of_the_0_and_the_edge() {
     let g = &COCKPIT;
-    let at = g.numeral(g.arc_start, 1) + vec2(0.0, LEGEND_DROP);
-    // "×1000" is 3.9 caps of Exo 2.
-    let legend = Rect::from_center_size(at, vec2(3.9 * g.scale_cap, g.scale_cap));
-    assert!(inside(legend), "legend at {legend:?}");
-    assert!(g.scale_cap >= 17.7, "the legend's cap");
-    for sx in [-1.0, 1.0] {
-        assert!(hardware::side_rect(hardware::POD, sx).intersect(&legend).is_empty());
-    }
+    let (fonts, _, label, _) = faces();
+    let style = TextStyle {
+        weight: LEGEND_WEIGHT,
+        ..TextStyle::new(label, LEGEND_CAP)
+    };
+    let legend = Rect::from_center_size(LEGEND_AT, vec2(fonts.measure(LEGEND, &style).width, LEGEND_CAP));
+    let zero = Rect::from_center_size(g.figure(g.arc_start), vec2(0.8 * g.scale_cap, g.scale_cap));
+    assert!(
+        zero.expand(8.0).intersect(&legend).is_empty(),
+        "{zero:?} and {legend:?}"
+    );
+    // The plate's flat end stands at y 239.5 (`cast.rs`, `PLATE_FOOT`).
+    assert!(239.5 - legend.max.y >= 10.0 && inside(legend), "legend at {legend:?}");
 }
 
 #[test]
 fn the_band_is_steady_at_the_shift_point_and_only_its_end_strobes_on_the_limiter() {
     let (mut c, d) = (bare(), Drive::new());
-    let pal = c.palette;
-    // Over the shift rpm (8,439) but under the limiter (8,570): the band in the steady shift
-    // colour, its end never strobing (RL5).
-    for i in 0..30 {
+    // Over the shift rpm (8,439) but under the limiter (8,570): the arc in the steady shift
+    // colour, its end never strobing (RL5), and the thin tube lit in it, for the two seconds of RL7.
+    for i in 0..120 {
         d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
         assert!(c.at_shift() && !c.sig.on_limiter, "frame {i}");
         assert_eq!(
-            (c.band_light().0, c.metal_light().0),
-            (at_luminance(pal.shift, 1.0), pal.shift),
+            (c.arc_light(), c.thin_light(), c.metal_light().0),
+            (c.tubes.shift, Some(c.tubes.thin_shift), c.tubes.metal_shift),
             "frame {i}"
         );
         assert_eq!(c.strobe_light(), 0.0, "frame {i}: the strobe ran at the shift point");
@@ -794,51 +916,114 @@ fn the_band_is_steady_at_the_shift_point_and_only_its_end_strobes_on_the_limiter
 }
 
 #[test]
-fn the_strobe_is_a_short_white_end_of_the_band() {
-    // Ruling A: the strobe is a segment of the band at the limiter end, at most 42 px tall (RL13),
-    // lit white (no saturated red), and the limiter band itself is white-hot, apart from the shift
-    // by more than hue (RL19).
+fn the_strobe_is_a_short_white_end_of_the_arc() {
+    // Ruling A: the strobe is a stretch of the arc at the limiter end, at most 42 px either way with the
+    // tube's round end (RL13), lit white (no saturated red). The limiter's arc is white too, apart from the
+    // shift by more than hue (RL19), and steps down for the thin tube round the gear (RL11).
     let g = COCKPIT;
     let end = g.arc_start + g.arc_sweep;
-    let a0 = end - deg(STROBE_DEG);
-    let (r0, r1) = (g.band_r - g.band_w * 0.5, g.band_r + g.band_w * 0.5);
-    let ys = [r0, r1]
+    let from = end - deg(STROBE_DEG);
+    let to = end + ARC.glass / ARC.axis;
+    let points: Vec<Vec2> = [ARC.axis - ARC.glass, ARC.axis + ARC.glass]
         .into_iter()
-        .flat_map(|r| (0..=16).map(move |k| r * (a0 + (end - a0) * k as f32 / 16.0).sin()));
-    let (lo, hi) = ys.fold((f32::MAX, f32::MIN), |(lo, hi), y| (lo.min(y), hi.max(y)));
-    assert!(hi - lo <= 42.0, "the strobe stands {} px tall", hi - lo);
+        .flat_map(|r| (0..=16).map(move |k| Vec2::polar(Vec2::ZERO, r, from + (to - from) * k as f32 / 16.0)))
+        .collect();
+    let span = |axis: fn(&Vec2) -> f32| {
+        let (lo, hi) = points
+            .iter()
+            .map(axis)
+            .fold((f32::MAX, f32::MIN), |(lo, hi), v| (lo.min(v), hi.max(v)));
+        hi - lo
+    };
+    let (wide, tall) = (span(|p| p.x), span(|p| p.y));
+    assert!(wide <= 42.0 && tall <= 42.0, "the strobe stands {wide} by {tall} px");
     let (mut c, d) = (bare(), Drive::new());
     d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
-    let (shift, _) = c.band_light();
+    let shift = c.arc_light();
     d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
     assert!(c.sig.on_limiter);
-    let (hot, core) = c.band_light();
-    assert!(
-        hot.luminance() > shift.luminance() + 0.2,
-        "white-hot is brighter than the shift"
-    );
-    let (r, g, b) = hot.straight_rgb();
-    assert!(
-        b > 0.4 * r && g > 0.5 * r && core.luminance() > 0.85,
-        "the limiter band is near white, not red: {r} {g} {b}"
-    );
-    assert!(core.luminance() >= hot.luminance());
+    let limit = c.arc_light();
+    for colour in [limit.body, limit.hot(), c.tubes.strobe.hot(), c.tubes.thin_limit] {
+        let (r, g, b) = colour.straight_rgb();
+        assert!(b > 0.9 * r && g > 0.9 * r, "white, not warm: {r} {g} {b}");
+    }
+    assert!(limit.body.luminance() < shift.body.luminance() && limit.hot().luminance() < shift.hot().luminance());
+    assert!(c.tubes.strobe.hot().luminance() > 0.85, "the strobe's lit half leads");
 }
 
 #[test]
-fn the_scale_marks_leave_the_necks_clear() {
-    let gap = neck_gap(REDLINE_R);
-    let away = |a: f32| [0.0, PI, TAU].into_iter().all(|c| (a - c).abs() >= gap - 1e-4);
-    // The arc from 7 o'clock round to past 3 o'clock crosses both necks.
-    let start = 0.75 * PI;
-    let pieces: Vec<(f32, f32)> = clear_of_necks(start, 1.5 * PI, REDLINE_R).collect();
-    assert_eq!(pieces.len(), 3, "{pieces:?}");
-    for (a, s) in pieces {
-        for k in 0..=20 {
-            assert!(away(a + s * k as f32 / 20.0), "a mark at {a} + {s} lies on a neck");
-        }
+fn the_zones_are_two_rods_from_the_first_stage_to_the_limiter() {
+    let g = COCKPIT;
+    let end = ZONE.glass / ZONE.axis;
+    // The ends of the glass itself.
+    let ends = |rod: Rod| (rod.start - end, rod.start + rod.sweep + end);
+    for (limiter, shift) in [
+        (8_700.0_f32, 8_439.0_f32),
+        (8_700.0, 8_500.0),
+        (7_000.0, 6_930.0),
+        (18_000.0, 14_400.0),
+        (4_500.0, 4_480.0),
+    ] {
+        let mut c = bare();
+        c.sig = Signals {
+            max_rpm: limiter,
+            limiter_rpm: limiter,
+            shift_rpm: shift,
+            ..revs(2_000.0)
+        };
+        let at = |rpm: f32| g.arc_start + g.arc_sweep * rpm / limiter;
+        let [Some((amber, _)), Some((red, _))] = c.zones(&g) else {
+            panic!("{shift} of {limiter}: a rod is missing");
+        };
+        let ((a0, a1), (r0, r1)) = (ends(amber), ends(red));
+        assert!(a0 >= at(shift * c.palette.stages[0]) && a1 < r0 && r1 <= at(limiter));
+        // Apart by the gap, and the red one as thick as it is short.
+        assert!(((r0 - a1) * ZONE.axis - ROD_GAP).abs() < 0.01, "{shift} of {limiter}");
+        assert!((r1 - r0) * ZONE.axis >= 2.0 * ZONE.glass - 0.01);
+        assert!(amber.covers(at(0.97 * shift)) && !amber.covers(at(0.5 * limiter)));
+        // Top gear has no shift, so no amber (RL17).
+        c.sig.no_shift_cue = true;
+        assert!(matches!(c.zones(&g), [None, Some(_)]));
+        // A car that shifts on its limiter has no red.
+        c.sig.shift_rpm = limiter;
+        assert_eq!(c.zones(&g)[1], None);
     }
-    assert!(on_neck(0.0, TICK_R.1) && on_neck(PI, TICK_R.1) && !on_neck(0.5 * PI, TICK_R.1));
+    // They lie in the track, and the dark rods' colour and shine stay under the static cap.
+    let track = hardware::TRACK;
+    assert!(ZONE.axis - ZONE.glass > track.0 && ZONE.axis + ZONE.glass < track.1);
+    const { assert!(ZONE_TINT <= 0.2 && ZONE_LIGHT.0 < 0.287 && ZONE_LIGHT.1 < SHIFT_TOP) };
+}
+
+#[test]
+fn the_rods_light_up_with_the_revs_and_in_top_gear_on_the_limiter_alone() {
+    let g = COCKPIT;
+    let alight = |c: &FaradayMandala| {
+        let head = c.zones_head(&g);
+        c.zones(&g).map(|zone| {
+            zone.map_or(0.0, |(rod, _)| {
+                ((head - rod.start) / rod.sweep.max(1e-3)).clamp(0.0, 1.0)
+            })
+        })
+    };
+    let run = |rpm: f32, top: bool| {
+        let mut c = bare();
+        let d = Drive::new();
+        for _ in 0..30 {
+            let sig = Signals {
+                no_shift_cue: top,
+                ..revs(rpm)
+            };
+            d.step(&mut c, &sig, 1.0 / 60.0);
+        }
+        alight(&c)
+    };
+    assert_eq!(run(5_000.0, false), [0.0, 0.0], "dark under the first stage");
+    let [amber, red] = run(8_000.0, false);
+    assert!(amber > 0.2 && amber < 1.0 && red == 0.0, "{amber}, {red}");
+    assert_eq!(run(8_700.0, false), [1.0, 1.0], "both on the limiter");
+    // RL17: no build-up and no shift cue in top gear; the limiter still shows.
+    assert_eq!(run(8_500.0, true), [0.0, 0.0]);
+    assert_eq!(run(8_700.0, true), [0.0, 1.0]);
 }
 
 #[test]
@@ -847,44 +1032,41 @@ fn the_figure_zone_is_the_metal() {
     let Some(zone) = c.figure_zone(&Layout::centered(Vec2::ZERO, 1.0, (3840, 2160))) else {
         panic!("the dash names its figure");
     };
-    assert_eq!(zone.width(), 2.0 * hardware::METAL_R);
+    assert_eq!(zone.width(), 2.0 * hardware::DISH.1);
+    assert!(
+        (zone.center().y + hardware::RISE).abs() < 1e-3,
+        "round the dish's middle"
+    );
 }
 
 #[test]
-fn the_shift_band_is_the_brightest_the_band_shows_before_the_limiter() {
-    // RL11: the shift band's body and middle are at least as bright as any build-up band's.
-    let (mut c, d) = (bare(), Drive::new());
-    // The colours are the ones `draw_band` paints (`band_light`), not a copy of its formula.
-    let mut most = [0.0_f32; 2];
-    let mut rpm = 5000.0;
-    let mut built = false;
-    while rpm < 8430.0 {
-        d.step(&mut c, &revs(rpm), 1.0 / 60.0);
-        assert!(!c.at_shift(), "{rpm} rpm is under the shift point");
-        if c.lights.level() > 0.0 {
-            built = true;
-            let (body, hot) = c.band_light();
-            most[0] = most[0].max(body.luminance());
-            most[1] = most[1].max(hot.luminance());
+fn the_arc_never_gets_darker_on_the_way_up() {
+    // RL11 and the gate of 2026-12-22: at rest the arc's top is at most half of white, and neither its body
+    // nor its top ever steps down from idle to the shift, whatever the brand.
+    let mut d = Drive::new();
+    for (name, palette) in brands() {
+        d.palette = palette;
+        let mut c = bare();
+        let (mut before, mut built) = ((0.0, 0.0), false);
+        for rpm in (900..=8500).step_by(100) {
+            d.step(&mut c, &revs(rpm as f32), 1.0 / 60.0);
+            let light = c.arc_light();
+            let now = (light.body.luminance(), light.hot().luminance());
+            if c.lights.level() > 0.0 {
+                built = true;
+            } else {
+                assert!(now.1 <= 0.5, "{name}: the resting arc's top at {}", now.1);
+            }
+            assert!(
+                now.0 >= before.0 - 1e-4 && now.1 >= before.1 - 1e-4,
+                "{name}, {rpm} rpm: from {before:?} to {now:?}"
+            );
+            // The thin tube stays dark until the shift.
+            assert_eq!(c.thin_light().is_some(), c.at_shift(), "{name}, {rpm} rpm");
+            before = now;
         }
-        rpm += 50.0;
+        assert!(built && c.at_shift(), "{name}");
     }
-    assert!(built, "no build-up frame");
-    d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
-    assert!(c.at_shift() && !c.sig.on_limiter);
-    let (body, hot) = c.band_light();
-    assert!(
-        body.luminance() >= most[0],
-        "body {} under the build-up's {}",
-        body.luminance(),
-        most[0]
-    );
-    assert!(
-        hot.luminance() >= most[1],
-        "middle {} under the build-up's {}",
-        hot.luminance(),
-        most[1]
-    );
 }
 
 #[test]
@@ -903,8 +1085,8 @@ fn the_limiter_implies_the_shift_at_every_osd_shift_point() {
             d.step(&mut c, &sig, 1.0 / 60.0);
             assert!(!c.sig.on_limiter || c.at_shift(), "shift point {pct}, {rpm} rpm");
         }
-        // Held on the limiter, the band shows the limiter's white-hot shift colour and the metal
-        // mirrors it: neither keeps a build-up colour (RL6).
+        // Held on the limiter, both tubes and the metal show the limiter's white: none keeps a build-up
+        // colour (RL6).
         for i in 0..24 {
             let sig = Signals {
                 shift_rpm: shift,
@@ -914,13 +1096,13 @@ fn the_limiter_implies_the_shift_at_every_osd_shift_point() {
             d.step(&mut c, &sig, 1.0 / 60.0);
             assert!(c.sig.on_limiter, "shift point {pct}, frame {i}");
             assert_eq!(
-                c.band_light(),
-                (c.hot.limit, c.hot.limit_core),
-                "shift point {pct}, frame {i}: band"
+                (c.arc_light(), c.thin_light()),
+                (c.tubes.limit, Some(c.tubes.thin_limit)),
+                "shift point {pct}, frame {i}"
             );
             let (metal, _, _) = c.metal_light();
             assert!(
-                Oklch::hue_distance(metal.to_oklch().h, c.palette.shift.to_oklch().h) < 2.0,
+                metal.to_oklch().c < GREY_CHROMA,
                 "shift point {pct}, frame {i}: metal in {metal}"
             );
         }
@@ -948,23 +1130,32 @@ fn under_reduced_flash_the_limiter_breathes_and_never_goes_dark() {
 }
 
 #[test]
-fn the_rpm_readout_shows_the_packet_to_the_unit_and_holds_through_the_bounce() {
+fn the_rpm_digits_keep_up_in_a_pull_and_stand_still_from_the_shift_on() {
     let (mut c, d) = (bare(), Drive::new());
-    // A pull: every frame shows the packet's rpm, not a held value 30 rpm low.
-    for rpm in [5000.0_f32, 5137.0, 5274.0, 5411.0] {
+    // A slow pull, 55 rpm a frame: every frame up to the shift shows the packet's own rpm. With the wide
+    // band it read up to 99 rpm low (panel of 2026-12-22).
+    let mut rpm = 5000.0;
+    while rpm < 8430.0 {
         d.step(&mut c, &revs(rpm), 1.0 / 60.0);
         assert_eq!(c.rpm_shown, rpm as i64, "pull at {rpm}");
+        rpm += 55.0;
     }
-    // The limiter bounce (about 50 rpm a frame) leaves the digits still.
-    for _ in 0..30 {
-        d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
+    // Revs held at the shift point and a small bounce off the limiter (about 50 rpm a frame) leave the
+    // digits still.
+    for (from, to) in [(8470.0, 8530.0), (8690.0, 8640.0)] {
+        for i in 0..30 {
+            d.step(&mut c, &revs(if i % 2 == 0 { from } else { to }), 1.0 / 60.0);
+        }
+        let held = c.rpm_shown;
+        for i in 0..60 {
+            let rpm = if i % 2 == 0 { from } else { to };
+            d.step(&mut c, &revs(rpm), 1.0 / 60.0);
+            assert_eq!(c.rpm_shown, held, "frame {i} of {from} to {to}: the digits moved");
+        }
     }
-    let held = c.rpm_shown;
-    for i in 0..60 {
-        let r = if i % 2 == 0 { 8690.0 } else { 8640.0 };
-        d.step(&mut c, &revs(r), 1.0 / 60.0);
-        assert_eq!(c.rpm_shown, held, "frame {i}: the rpm digits moved on the bounce");
-    }
+    // A deep cut is a reading, not a wobble: the digits follow the engine down.
+    d.step(&mut c, &revs(8250.0), 1.0 / 60.0);
+    assert_eq!(c.rpm_shown, 8250);
 }
 
 #[test]
@@ -1003,26 +1194,26 @@ fn the_five_digit_rpm_layout_belongs_to_the_car() {
 }
 
 #[test]
-fn the_band_holds_under_the_shift_through_the_stages_and_leads_from_the_shift() {
+fn the_arc_holds_under_the_shift_through_the_stages_and_leads_from_the_shift() {
     let (mut c, d) = (bare(), Drive::new());
     let pal = c.palette;
     d.step(&mut c, &revs(3000.0), 1.0 / 60.0);
     assert_eq!(c.lights.level(), 0.0);
-    let (cruise, _) = c.band_light();
+    let cruise = c.arc_light();
     assert!(
-        (cruise.luminance() - BAND_LUMA).abs() < 1e-3,
-        "cruise: the band at its own light"
+        (cruise.body.luminance() - REST_LIGHT.0).abs() < 1e-3 && (cruise.hot().luminance() - REST_LIGHT.1).abs() < 2e-3
     );
     d.step(&mut c, &revs(7800.0), 1.0 / 60.0);
     assert!(c.lights.level() > 0.0 && !c.at_shift());
-    let (build, _) = c.band_light();
+    let build = c.arc_light();
     assert!(
-        build.luminance() < pal.shift.luminance(),
+        build.body.luminance() < pal.shift.luminance(),
         "build-up under the shift colour"
     );
     d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
-    let (shift, hot) = c.band_light();
-    assert!(shift.luminance() > build.luminance() && hot.luminance() >= SHIFT_CORE_LUMA - 1e-3);
+    let shift = c.arc_light();
+    assert!(shift.body.luminance() > build.body.luminance() && shift.hot().luminance() > build.hot().luminance());
+    assert_eq!(shift.body, pal.shift);
 }
 
 #[test]
@@ -1036,13 +1227,14 @@ fn the_metal_takes_the_bands_colour_and_all_of_it_from_the_shift() {
     assert_eq!((colour, tint), (c.palette.primary, LAMP_TINT));
     assert!(build < 0.75, "the metal keeps {build} of its light");
     d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
-    assert_eq!(c.metal_light(), (c.palette.shift, 1.0, metal::SHIFT_LEVEL));
+    let shift = c.tubes.metal_shift;
+    assert_eq!(c.metal_light(), (shift, 1.0, metal::SHIFT_LEVEL));
     // The limiter's first frame gives the metal no more light than the shift did.
     d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
     assert!(c.sig.on_limiter);
     let (hot, tint, level) = c.metal_light();
     assert_eq!((tint, level), (1.0, metal::SHIFT_LEVEL));
-    assert!(hot.luminance() <= c.palette.shift.luminance() + 1e-4);
+    assert!((hot.luminance() - shift.luminance()).abs() < 1e-3 && hot.to_oklch().c < GREY_CHROMA);
 }
 
 #[test]
@@ -1054,11 +1246,7 @@ fn after_a_build_up_the_band_and_the_readouts_return_to_rest() {
     assert!(c.lights.level() > 0.0);
     d.step(&mut c, &revs(3000.0), 1.0 / 60.0);
     assert_eq!(c.lights.level(), 0.0, "a zero release drops the stage on the frame");
-    let (rest, _) = c.band_light();
-    assert!(
-        (rest.luminance() - BAND_LUMA).abs() < 1e-3,
-        "the band did not return to its own light"
-    );
+    assert_eq!(c.arc_light(), c.tubes.rest, "the arc did not return to its own light");
     assert!(!c.at_shift());
 }
 
@@ -1105,7 +1293,7 @@ fn a_pull_moves_no_crest_past_the_rim_faster_than_the_crest_rate() {
     for i in 0..120 {
         let rpm = (2000.0 + 600.0 * i as f32).min(7600.0);
         d.step(&mut c, &revs(rpm), dt);
-        let crests = (c.k - k).abs() * hardware::METAL_R / TAU / dt;
+        let crests = (c.k - k).abs() * hardware::DISH.1 / TAU / dt;
         assert!(
             crests <= CREST_RATE_HZ * 1.0001,
             "frame {i}: {crests} crests a second at the rim"
@@ -1126,7 +1314,7 @@ fn a_pull_moves_no_crest_past_the_rim_faster_than_the_crest_rate() {
     d.step(&mut c, &revs(8500.0), dt);
     assert!(c.at_shift());
     assert!(
-        (c.k - k).abs() * hardware::METAL_R / TAU / dt <= CREST_RATE_HZ * 1.0001,
+        (c.k - k).abs() * hardware::DISH.1 / TAU / dt <= CREST_RATE_HZ * 1.0001,
         "snapped at shift"
     );
     // Under reduced flash the slew runs at half the rate.
@@ -1138,7 +1326,7 @@ fn a_pull_moves_no_crest_past_the_rim_faster_than_the_crest_rate() {
     quiet.step(&mut calm, &revs(2000.0), dt);
     let k = calm.k;
     quiet.step(&mut calm, &revs(7600.0), dt);
-    let crests = (calm.k - k).abs() * hardware::METAL_R / TAU / dt;
+    let crests = (calm.k - k).abs() * hardware::DISH.1 / TAU / dt;
     assert!(
         crests > 0.0 && crests <= 0.5 * CREST_RATE_HZ * 1.0001,
         "{crests} under reduced flash"
@@ -1364,60 +1552,44 @@ fn a_car_with_no_range_above_idle_leaves_the_surface_flat() {
 }
 
 #[test]
-fn no_scale_numeral_touches_a_mark_a_pod_or_the_logo_on_any_car() {
-    // Board r13b: until v26 the "8" of an 8,700 rpm car touched the stage zone and the "11" of a
-    // 12,000 rpm car lay on it, because every numeral was centred on one radius. Stage 4 of v26 asks
-    // for 10 px between any two parts.
+fn every_figure_of_the_scale_stands_on_the_plate_on_any_car() {
+    // Board r14: the figures stand in a plate 34 px wide between the track with its ticks and zones and the
+    // body's lip, at every angle, one digit or two.
     let g = &COCKPIT;
-    let marks = REDLINE_R + REDLINE_W.max(ZONE_W) * 0.5;
-    for max in (4_000..=20_000).step_by(100) {
-        let step = if max > 12_000 { 2 } else { 1 };
-        for n in (0..=max / 1000).step_by(step) {
-            let cells = if n >= 10 { 2 } else { 1 };
-            let at = g.numeral(g.arc_start + g.arc_sweep * (n * 1000) as f32 / max as f32, cells);
-            let ink = Rect::from_center_size(at, numeral_ink(cells, g.scale_cap));
-            // The point of the ink nearest the dish's middle.
-            let near = vec2(
-                g.dish.x.clamp(ink.min.x, ink.max.x),
-                g.dish.y.clamp(ink.min.y, ink.max.y),
-            );
-            let gap = (near - g.dish).length() - marks;
+    let (fonts, _, label, narrow) = faces();
+    let most = |max: f32| marks(max).filter(|m| m.figure.is_some()).count();
+    assert!(most(12_000.0) == 13 && most(20_500.0) == 11);
+    for max in (4_000..=20_500).step_by(100) {
+        let max = max as f32;
+        let (font, cap) = figure_cap(max).map_or((label, g.scale_cap), |cap| (narrow, cap));
+        assert!(cap >= 17.7, "the least cap of a live dash (V8)");
+        for mark in marks(max) {
+            let Some(figure) = mark.figure else { continue };
+            // The ink, inside its advance by the bearings of its first and last digit (about 0.05 of the cap
+            // each); a round digit leaves the corners of its box, a "1" or a "7" does not.
+            let wide = fonts.measure(figure, &TextStyle::new(font, cap)).width - 0.1 * cap;
+            let at = g.figure(g.arc_start + g.arc_sweep * (mark.rpm / max));
+            let ink = Rect::from_center_size(at, vec2(wide, cap));
+            let near = vec2(0.0_f32.clamp(ink.min.x, ink.max.x), 0.0_f32.clamp(ink.min.y, ink.max.y)).length();
+            let far = vec2(
+                ink.min.x.abs().max(ink.max.x.abs()),
+                ink.min.y.abs().max(ink.max.y.abs()),
+            )
+            .length();
             assert!(
-                gap >= NUMERAL_GAP - 0.01,
-                "limiter {max}: the {n} comes within {gap} px of the marks"
+                near >= hardware::TRACK.1,
+                "limiter {max}: the {figure} reaches in to {near}"
             );
             assert!(
-                inside(ink) && ink.min.y > hardware::FRAME.min.y,
-                "limiter {max}: the {n} at {ink:?}"
+                far <= hardware::PLATE_R,
+                "limiter {max}: the {figure} reaches out to {far}"
             );
-            if numeral_on_neck(at - g.dish, cells, g.scale_cap) {
-                continue;
-            }
-            let clear = ink.expand(NUMERAL_GAP);
             assert!(
-                clear.intersect(&g.logo).is_empty(),
-                "limiter {max}: the {n} at the logo"
+                ink.expand(10.0).intersect(&g.logo).is_empty(),
+                "limiter {max}: the {figure} at the logo"
             );
-            for part in [hardware::POD, hardware::NECK] {
-                for sx in [-1.0, 1.0] {
-                    assert!(
-                        hardware::side_rect(part, sx).intersect(&clear).is_empty(),
-                        "limiter {max}: the {n} within {NUMERAL_GAP} px of {part:?}"
-                    );
-                }
-            }
         }
     }
-}
-
-#[test]
-fn the_metal_ends_under_the_opaque_middle_of_the_brim() {
-    // Stage 4 of v26: single lit pixels of the metal stood along the inner side of the brim, whose
-    // edge is anti-aliased from R 93 to 95 and from 96 to 98.
-    let (inner, outer) = hardware::BRIM;
-    let middle = 0.5 * (inner + outer);
-    assert!(METAL_EDGE.0 >= inner + 1.0 && METAL_EDGE.0 < middle);
-    assert!(METAL_EDGE.1 > middle && METAL_EDGE.1 <= outer - 0.5);
 }
 
 #[test]
@@ -1449,21 +1621,13 @@ fn the_metal_holds_still_while_the_shift_is_held_and_slews_on_after_it() {
 }
 
 #[test]
-fn the_build_up_band_stands_out_yet_stays_under_the_shift_band() {
-    // Gate round 11, GF4: through the stages the band's middle is bright enough to stand 3:1 at
-    // the glance, and both its body and its middle stay under the shift band's (RL11).
+fn the_build_up_arc_stands_out() {
+    // Gate round 11, GF4: through the stages the arc's top is bright enough to stand 3:1 at the glance.
     let (mut c, d) = (bare(), Drive::new());
     d.step(&mut c, &revs(7800.0), 1.0 / 60.0);
     assert!(c.lights.level() > 0.0 && !c.at_shift());
-    let (build, build_hot) = c.band_light();
-    d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
-    let (shift, shift_hot) = c.band_light();
-    assert!(
-        build_hot.luminance() >= 0.4,
-        "build-up middle {}",
-        build_hot.luminance()
-    );
-    assert!(build.luminance() < shift.luminance() && build_hot.luminance() < shift_hot.luminance());
+    let top = c.arc_light().hot().luminance();
+    assert!(top >= 0.4, "the build-up's top at {top}");
 }
 
 #[test]
@@ -1520,9 +1684,38 @@ fn with_no_shift_cue_the_band_never_takes_the_shift_yet_the_limiter_strobes() {
         d.step(&mut c, &cue_off(8500.0), 1.0 / 60.0);
     }
     assert!(!c.at_shift(), "no shift colour without a shift cue");
+    assert_eq!(c.thin_light(), None, "the thin tube waits for the limiter");
     assert_eq!(c.lights.level(), 0.0, "no stages without a shift cue");
     d.step(&mut c, &cue_off(8700.0), 1.0 / 60.0);
     assert!(c.sig.on_limiter && c.strobe_light() > 0.0, "the limiter still strobes");
+    assert_eq!(c.thin_light(), Some(c.tubes.thin_limit));
+}
+
+#[test]
+fn a_dash_under_a_steady_g_settles_too() {
+    // Panel of 2026-12-22, point 4: the lean was held against level, so any steady G kept a still dash
+    // animating.
+    let (mut c, d) = (bare(), Drive::new());
+    let pull = Signals {
+        g_long: 0.5,
+        ..revs(5000.0)
+    };
+    for _ in 0..600 {
+        d.step(&mut c, &pull, 1.0 / 60.0);
+    }
+    assert!(c.lean.value().abs() > 1e-3, "the metal leans");
+    assert!(!c.animating(), "a steady 0.5 g settles");
+    // Parked on a slope: the metal is dark, so its lean moves nothing.
+    let parked = Signals {
+        throttle: 0.0,
+        g_long: 0.1,
+        gear: Gear::Neutral,
+        ..revs(800.0)
+    };
+    for _ in 0..240 {
+        d.step(&mut c, &parked, 1.0 / 60.0);
+    }
+    assert!(c.metal_dark && !c.animating());
 }
 
 #[test]

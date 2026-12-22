@@ -24,7 +24,7 @@ const PLATE_FOOT: f32 = 239.5;
 const PLATE_END_DEG: f32 = 23.0;
 pub(super) const PLATE_TOP: f32 = 5.2;
 /// The recess in the plate that holds the ticks and the red zone: from, to, and how deep.
-pub(super) const TRACK: (f32, f32) = (245.0, 256.5);
+pub(super) const TRACK: (f32, f32) = (244.0, 257.5);
 const TRACK_DEPTH: f32 = 1.4;
 /// The casting's height round the plate, at the housings, and at the foot of its side.
 const TOP: f32 = 8.0;

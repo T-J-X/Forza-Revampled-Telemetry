@@ -2386,7 +2386,7 @@ RESEARCH.md §6, departures 1 to 32, and §11 (superseded lines marked there). I
 1. The 0.20 static cap against the 4.5:1 / 3:1 blur-gate thresholds for thin static labels (unit, legend, redline): a rule conflict for the coordinator.
 2. Done in this branch since v16: `RingLight::soft` (the contours' hard edge).
 3. `common/`: `static_ink`, the 60 rpm backlash and the resume guard, which siblings repeat.
-4. The four unused files of the liquid-metal prebuild set (KPR7).
+4. Unused since v26, for whoever owns the shared prebuilds; nothing is deleted here (KPR7, panel of 2026-12-22, finding 25): all five maps in `assets/clusters/faraday_mandala/prebuild/computed/` (`chrome_matcap.png`, `liquid_metal_env_band.png`, `liquid_metal_studio_env.png`, `mercury_fresnel.png`, `mercury_matcap.png`), and `texture::make_patch` in `tools/asset-forge/src/hero/texture.rs`, which no recipe calls.
 5. `CLUSTER_PROMPT.md:246` still says RTX card goldens; the catalog brief cites Edwards & Fauve as 1993 (JFM 278 is 1994); and the catalog's maths row gives λ = 17.91 mm at 800 rpm, which the dispersion relation puts at 17.44 mm (RESEARCH §6, departure 1; re-panel G47).
 6. `docs/goldens.md`: the WSL default user changed to a non-root user without cargo, so a golden script exits 0 having written nothing; run as root (`wsl -u root`) or install the toolchain for that user.
 7. `preview-export`: a parked/dimmed state for the OOP9 GPU number.

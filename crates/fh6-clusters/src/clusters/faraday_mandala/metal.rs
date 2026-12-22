@@ -1,12 +1,13 @@
-//! The light on the liquid metal and how the waves come and go (board r13, v26).
+//! The light on the liquid metal and how the waves come and go (board r14, v27).
 //!
-//! Two lights stand over the dish, both close to straight above it. The lamp band on the lip is the
-//! first: the metal sees it as a soft ring [`RING_DEG`] off the view axis, lit over the revs' arc
-//! and faint all the way round. The second is one round lamp of milky glass at the zenith, the
-//! picture `lamp_head_env.png` that the recipe makes. A mirror that lies level sends the zenith to
-//! the eye, so the crests, the troughs and the saddles between them join into one net of light and
-//! every slope falls away into black: the pattern a photograph of a Faraday dish shows under a lamp
-//! beside the camera.
+//! Three lights stand over the dish. The rev arc is the first: the metal sees it as a soft ring
+//! [`RING_DEG`] off the view axis, lit over the revs' arc and faint all the way round. The other two are
+//! in the picture `lamp_head_env.png` that the recipe makes: one round lamp of milky glass at the zenith,
+//! and a broad soft light low on the key's side. A mirror that lies level sends the zenith to the eye, so
+//! the crests, the troughs and the saddles between them join into one net of light and every slope falls
+//! away into black: the pattern a photograph of a Faraday dish shows under a lamp beside the camera. Only
+//! the steepest slope that faces the key sees the low light, so each cell holds one crescent, all of them
+//! on the same side.
 //!
 //! Level metal is therefore the brightest metal, and waves that merely shrank would flash the whole
 //! dish as they lay down. The lamps follow the waves instead ([`HEIGHT_POWER`]): on no frame of a
@@ -15,16 +16,18 @@
 use super::physics::Mix;
 use fh6_kit::{deg, Color, OpticalGlass, RingLight};
 
-/// The band as the metal sees it (degrees): its angle off the view axis, its width and the half
+/// The rev arc as the metal sees it (degrees): its angle off the view axis, its width and the half
 /// width of its soft edges. The edges are wide, so its light runs into the lamp's without a line
 /// (Lead · Design on board r13: no two flat tones side by side).
 pub(super) const RING_DEG: (f32, f32, f32) = (4.0, 5.0, 3.0);
-/// The band's light on the metal, and the share of it the unlit stretch still gives.
-const RING_LIGHT: f32 = 0.6;
+/// The arc's light on the metal, and the share of it the unlit stretch still gives. Like the lamp's it is
+/// the light before the shade that the bezel, the collar and the distance to the key lay over the liquid
+/// (`hardware::Hardware::draw_shade`), which leaves about half of it.
+const RING_LIGHT: f32 = 0.56;
 const RING_BASE: f32 = 0.12;
 /// The lamp's light in its middle, its own cool white (linear, luminance 1), and what white in its
 /// picture stands for: this many times the light in the middle (the recipe's `LAMP_RANGE`).
-const LAMP_LIGHT: f32 = 0.15;
+const LAMP_LIGHT: f32 = 0.256;
 const LAMP_WHITE: [f32; 3] = [0.93, 0.98, 1.05];
 pub(super) const LAMP_RANGE: f32 = 2.0;
 /// The least share of light a channel of the lamp keeps, so the ring's light can be divided by it.
@@ -40,14 +43,12 @@ const TILT_DEG: [(f32, f32); 3] = [(6.5, 10.0), (7.0, 10.0), (7.5, 9.5)];
 /// would light the dish up (worked out on the CPU: 2.57, 1.38 and 1.56 hold the light level).
 const SPARK_POWER: [f32; 3] = [2.6, 1.4, 1.6];
 /// The metal's share of the light in the twelve-fold pattern: it turns more metal to the lamp than
-/// the hexagons do, and from the first shift stage on the band leads the metal.
+/// the hexagons do, and from the first shift stage on the arc leads the metal.
 const TWELVE_LEVEL: f32 = 0.7;
-/// The metal's share of the light from the shift point on. The metal mirrors the band's colour, and
-/// the orange has less than half the light of the pale blue before it, so it takes a bigger share for
-/// the dish to step up with the band (RL11). 1.03 holds the light on the review car and 1.15 after
-/// the brightest brand's green, which 1.13 misses by 1.5%; from 1.16 on, the red of the crests passes
-/// 250 of 255 (`light_tests.rs`).
-pub(super) const SHIFT_LEVEL: f32 = 1.13;
+/// The metal's share of the light from the shift point on. The orange has less light than the pale blue
+/// before it, and the dish must step up with the arc (RL11), so it mirrors a brighter orange (`METAL_SHIFT`
+/// in `mod.rs`); with this share the red of its crests stays under 250 of 255 (`light_tests.rs`).
+pub(super) const SHIFT_LEVEL: f32 = 1.03;
 /// The lamps' light goes with this power of the waves' height. The flatter the waves, the more
 /// metal faces the lamp: the squares need 2.7 for their light to fall as they lie down, the other
 /// patterns less.
@@ -59,17 +60,6 @@ const GROW_S: f32 = 0.12;
 const DECAY_S: f32 = 0.25;
 /// Waves lower than this share of their height are gone, and a drive this close has arrived.
 const ARRIVED: f32 = 1e-3;
-
-/// The share of the metal's light the far side loses: the metal darkens towards the wall opposite
-/// the middle of the lit arc, as it lies farther from the lamps that are on.
-pub(super) const SHADE: f32 = 0.5;
-
-/// The shade's strength `along` the way from the dish's middle (0) to the wall opposite the lit
-/// arc's middle (1): the share of the metal's light it takes.
-pub(super) fn shade(along: f32) -> f32 {
-    let s = along.clamp(0.0, 1.0);
-    SHADE * s * s * (3.0 - 2.0 * s)
-}
 
 /// The waves on the metal: how hard the throttle drives them and how far they have grown.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -164,7 +154,7 @@ pub(super) fn level(mix: Mix) -> f32 {
 /// What the metal mirrors this frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Lamps {
-    /// The band's colour.
+    /// The arc's colour.
     pub(super) colour: Color,
     /// How far the lamp above the dish takes that colour: 0 its own cool white, 1 all of it.
     pub(super) tint: f32,
@@ -175,7 +165,7 @@ pub(super) struct Lamps {
 }
 
 impl Lamps {
-    /// The lamp's colour: its cool white mixed with the band's colour, at the same luminance.
+    /// The lamp's colour: its cool white mixed with the arc's colour, at the same luminance.
     fn lamp_colour(&self) -> [f32; 3] {
         let (r, g, b) = self.colour.straight_rgb();
         let luma = self.colour.luminance();
@@ -194,8 +184,8 @@ impl Lamps {
         let white = self.lamp_colour().map(|c| c * LAMP_LIGHT * LAMP_RANGE);
         metal.env_gain = white.map(|w| w * self.light.max(0.0));
         let (r, g, b) = self.colour.straight_rgb();
-        let band: [f32; 3] = [r, g, b];
-        let radiance: [f32; 3] = core::array::from_fn(|i| band[i] * RING_LIGHT / white[i]);
+        let arc: [f32; 3] = [r, g, b];
+        let radiance: [f32; 3] = core::array::from_fn(|i| arc[i] * RING_LIGHT / white[i]);
         metal.ring = RingLight::new(deg(RING_DEG.0), deg(RING_DEG.1), radiance)
             .arc(self.arc.0, self.arc.1)
             .soft(deg(RING_DEG.2))

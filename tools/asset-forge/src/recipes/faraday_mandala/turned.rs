@@ -43,6 +43,14 @@ pub(super) const THIN: Tube = Tube {
     core: 1.7,
 };
 
+/// The rod of coloured glass in the scale's track, half sunk in it: the amber and the red zone.
+pub(super) const ZONE: Tube = Tube {
+    axis: 250.75,
+    z: 5.8,
+    glass: 6.1,
+    core: 4.2,
+};
+
 /// One point of a lathe profile: radius and height (local px), material slot, sharp or smooth.
 type Row = (f32, f32, u8, bool);
 
@@ -132,6 +140,43 @@ pub(super) fn collar() -> Profile {
     profile(rows)
 }
 
+/// A place along a rod: the angle (degrees clockwise from 3 o'clock) and the rod's radius there.
+type Place = (f32, f32);
+
+/// The round body along `tube`'s circle through `path`, closed at both ends, with `around` faces round it.
+/// `slot` gives each face its material, by its step along the path and the height of its middle (1 = the
+/// top, -1 = the foot).
+fn swept(tube: Tube, path: &[Place], around: u8, slot: impl Fn(usize, f32) -> u8) -> Mesh {
+    let mut m = Mesh {
+        smooth: true,
+        ..Mesh::default()
+    };
+    let turn = |k: f32| TAU * k / f32::from(around);
+    for &(at, rad) in path {
+        let (sin, cos) = at.to_radians().sin_cos();
+        m.verts.extend((0..around).map(|k| {
+            let c = turn(f32::from(k));
+            let r = tube.axis + rad * c.cos();
+            [r * cos, r * sin, tube.z + rad * c.sin()]
+        }));
+    }
+    let n = u32::from(around);
+    let last = path.len().saturating_sub(1);
+    for i in 0..last {
+        let at = i as u32 * n;
+        for k in 0..around {
+            let (a, b) = (at + u32::from(k), at + u32::from((k + 1) % around));
+            m.faces.push(vec![a, b, b + n, a + n]);
+            m.mats.push(slot(i, turn(f32::from(k) + 0.5).sin()));
+        }
+    }
+    for (step, ring) in [(0, 0), (last.saturating_sub(1), last as u32 * n)] {
+        m.faces.push((ring..ring + n).collect());
+        m.mats.push(slot(step, 0.0));
+    }
+    m
+}
+
 /// A round rod along `tube`'s circle with the radius `rad`, from `deg.0` to `deg.1` (clockwise from 3
 /// o'clock), both ends rounded. It has `around` faces round it; `slot` gives each its material by the
 /// height of its middle (1 = its top, -1 = its foot).
@@ -140,41 +185,56 @@ pub(super) fn rod(tube: Tube, rad: f32, deg: (f32, f32), around: u8, slot: impl 
     const END: [f32; 6] = [4.0, 12.0, 22.0, 34.0, 48.0, 64.0];
     let end = END.map(|t| {
         let (sin, cos) = t.to_radians().sin_cos();
-        ((rad / tube.axis).to_degrees() * cos, sin)
+        ((rad / tube.axis).to_degrees() * cos, rad * sin)
     });
     let steps = ((deg.1 - deg.0).ceil() as u16).max(2);
-    // Every place along the rod: the angle, and the rod's thickness there.
-    let mut path: Vec<(f32, f32)> = end.iter().map(|&(past, thick)| (deg.0 - past, thick)).collect();
-    path.extend((0..=steps).map(|k| (deg.0 + (deg.1 - deg.0) * f32::from(k) / f32::from(steps), 1.0)));
-    path.extend(end.iter().rev().map(|&(past, thick)| (deg.1 + past, thick)));
+    let mut path: Vec<Place> = end.iter().map(|&(past, r)| (deg.0 - past, r)).collect();
+    path.extend((0..=steps).map(|k| (deg.0 + (deg.1 - deg.0) * f32::from(k) / f32::from(steps), rad)));
+    path.extend(end.iter().rev().map(|&(past, r)| (deg.1 + past, r)));
+    swept(tube, &path, around, |_, up| slot(up))
+}
 
-    let mut m = Mesh {
+/// The two metal caps that close the arc's tube, one before the scale's start and one past its end: a
+/// sleeve with a polished mouth, a dark groove and a chamfered end. An open end of the glass showed only a
+/// knot of refractions (look 2).
+pub(super) fn caps() -> Mesh {
+    /// The sleeve, from its mouth out: how far past the scale's end (px), its radius there, and the
+    /// material from there on. Two places a hair apart make a cut edge.
+    const SLEEVE: [(f32, f32, u8); 14] = [
+        (8.0, 7.2, slot::LIP),
+        (8.1, 7.8, slot::LIP),
+        (8.6, 8.2, slot::LIP),
+        (8.7, 8.2, slot::LIP),
+        (10.9, 8.2, slot::LEDGE),
+        (11.0, 8.2, slot::LEDGE),
+        (11.4, 7.6, slot::LEDGE),
+        (12.6, 7.6, slot::LEDGE),
+        (13.0, 8.2, slot::SEAT),
+        (13.1, 8.2, slot::SEAT),
+        (19.9, 8.2, slot::LIP),
+        (20.0, 8.2, slot::LIP),
+        (21.2, 7.1, slot::LIP),
+        (21.3, 6.9, slot::LAND),
+    ];
+    let mut both = Mesh {
         smooth: true,
         ..Mesh::default()
     };
-    let turn = |k: f32| TAU * k / f32::from(around);
-    for &(at, thick) in &path {
-        let (sin, cos) = at.to_radians().sin_cos();
-        m.verts.extend((0..around).map(|k| {
-            let c = turn(f32::from(k));
-            let r = tube.axis + rad * thick * c.cos();
-            [r * cos, r * sin, tube.z + rad * thick * c.sin()]
+    for (end, out) in [(SCALE_FROM, -1.0_f32), (SCALE_FROM + SCALE_SWEEP, 1.0)] {
+        let path = SLEEVE.map(|(past, r, _)| (end + out * (past / ARC.axis).to_degrees(), r));
+        let one = swept(ARC, &path, 64, |i, _| SLEEVE[i].2);
+        let n = both.verts.len() as u32;
+        both.verts.extend(one.verts);
+        // The way out runs against the circle at the start, so the faces there turn over.
+        both.faces.extend(one.faces.into_iter().map(|mut f| {
+            if out < 0.0 {
+                f.reverse();
+            }
+            f.into_iter().map(|v| v + n).collect::<Vec<u32>>()
         }));
+        both.mats.extend(one.mats);
     }
-    let (n, last) = (u32::from(around), path.len() as u32 - 1);
-    for i in 0..last {
-        for k in 0..around {
-            let (a, b) = (u32::from(k), u32::from((k + 1) % around));
-            m.faces
-                .push(vec![i * n + a, i * n + b, (i + 1) * n + b, (i + 1) * n + a]);
-            m.mats.push(slot(turn(f32::from(k) + 0.5).sin()));
-        }
-    }
-    for i in [0, last] {
-        m.faces.push((0..n).map(|k| i * n + k).collect());
-        m.mats.push(slot(0.0));
-    }
-    m
+    both
 }
 
 /// The cover glass of the housing on side `sx`: an edge with thickness (slot 1), then a face domed by

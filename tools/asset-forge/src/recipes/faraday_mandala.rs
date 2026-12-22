@@ -152,23 +152,40 @@ const LAMP_RELIEF: f32 = 0.7;
 const LAMP_RELIEF_RANGE: (f32, f32) = (0.4, 2.0);
 /// How far the frosted glass spreads each lamp (degrees, one standard deviation).
 const LAMP_SOFT_DEG: f32 = 0.35;
+/// The second light of the metal, broad and soft, low on the key's side: the angle off the zenith it begins
+/// at and half the width of that edge, the angles beside the key's azimuth its light falls between (all in
+/// degrees), and its light as a multiple of the lamp's in its middle. Only the steepest slope that faces the
+/// key sees it, so each cell of the net holds one crescent, all on one side, and black lies between it and
+/// the dot in the cell's middle (gate, 2026-12-22, look 2, point 1).
+const LOW_FROM_DEG: (f32, f32) = (17.4, 1.7);
+const LOW_BESIDE_DEG: (f32, f32) = (4.0, 56.0);
+const LOW_LIGHT: f32 = 1.27;
 
 /// Exposure of the plates (stops). Every metal has its measured reflectance and the lights are those of
-/// TJX's film; this is what brings the plates down to the 20% a static part may show.
-const EXPOSURE: f32 = -4.5;
+/// TJX's film; this is what brings the plates down to the 20% a static part may show. At -4.5 the body lay
+/// at half the film's light (look 2, `beside_film.py`).
+const EXPOSURE: f32 = -3.96;
 /// The film's product table: how much further out every light of [`Rig::hero`] stands, so that it lies
 /// evenly over the whole dash, and the elevation and power of the four big soft lights round it, which
 /// the rims mirror (the Bugatti recipe, `ec65a6fa`, l.978).
 const SPREAD: f32 = 2.2;
 const SURROUND: (f32, f32) = (30.0, 0.30);
+/// A broad light over each neck: how far out and how high it stands (local px), its size along and
+/// across the neck, and its power. It stands so near that the metal under it is bright and fades along the
+/// arm: lit from afar alone, a level face shows one value (Project Lead, 2026-12-22: in the film the
+/// housing has about .04 in its middle and .13 to .16 where the light meets a shoulder).
+const ARM_LIGHT: (f32, f32, [f32; 2], f32) = (360.0, 300.0, [320.0, 150.0], 0.2);
 
 /// The light of the two tubes, for the cluster to add: red holds the arc in its own colour, green what
 /// turns white along its hot top, blue the thin tube round the gear. White is the brightest of a core.
 const LAMPS_FILE: &str = "lamps.png";
 /// Strips of a lit core from its side to its top, how bright its side is, and how fast it turns hot.
-const STRIPS: u8 = 9;
+const STRIPS: u8 = 17;
 const CORE_SIDE: f32 = 0.16;
 const CORE_HOT: f32 = 1.7;
+/// How narrow the line is that turns white along the top (a power of the core's own heat): as wide as the
+/// core it made the tube a flat stroke, at 4 it is a filament of about 4 px.
+const CORE_LINE: f32 = 4.0;
 /// How bright a lit core is at its top in [`LAMPS_FILE`]: under white, so that nothing clips.
 const CORE_TOP: f32 = 0.95;
 /// The arc's light on the metal beside it comes from the core and from a thin line over the glass, as
@@ -176,6 +193,17 @@ const CORE_TOP: f32 = 0.95;
 /// sunk in its seat, lit nothing but the seat (look 1).
 const GLOW_LINE: (f32, f32) = (1.0, 1.2);
 const GLOW: f32 = 2.6;
+
+/// The rod of coloured glass in the scale's track, where the amber and the red zone run. The cluster
+/// uncovers it from a car's first shift stage to its limiter, so it is rendered along the whole scale, in
+/// two pictures (Project Lead, 2026-12-22: a painted strip looked flat beside a real tube). The first is
+/// the rod over a black core: what its glass mirrors, under each of the three keys a channel.
+const ZONE_FILE: &str = "zone.png";
+/// The second is its colour, for the cluster to lay on it: red what the core shows of its tint in the
+/// studio's light, green the core alight and its light on the plate, blue the line along its hot top.
+const ZONE_LIGHT_FILE: &str = "zone_light.png";
+/// The tint's brightest twentieth stands at this value in [`ZONE_LIGHT_FILE`].
+const TINT_TOP: f32 = 0.9;
 
 /// The shade on the liquid for the key at rest, black with alpha, and half the side of its square frame
 /// (round the dish's centre): its rim ends unseen under the bezel.
@@ -206,10 +234,12 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     }
     let bytes = img::save_png(&lamp_env(&img::load(&head)?), &out_dir.join(LAMP_ENV_FILE), false, true)?;
     rows.push(format!(
-        "| `{LAMP_ENV_FILE}` | what the liquid metal mirrors: one lamp of milky glass straight above the dish, twelve dim lamps behind it, in the dark | {n}x{n} | {kb} KB | comfyui:faraday_mandala::LAMP_HEAD (SDXL base 1.0 and refiner 1.0 over the drawing `lamp_drawing` at denoise {LAMP_DENOISE}, ControlNet canny on the drawing, 1024², dpmpp_2m karras, 4x-UltraSharp, not tiled) seed={seed} prompt=\"{prompt}\", then `lamp_env` (octahedral, z at the viewer in the middle, full light to {full}° of the zenith, none from {none}°, black outside; white = {LAMP_RANGE} times the light in its middle) | CreativeML Open RAIL++-M output (SDXL); 4x-UltraSharp upscaler (CC BY-NC-SA 4.0, non-commercial; kept by TJX 2026-12-09, not for resale); MIT (asset-forge) | the environment of the metal's glass. Master `comfyui/{file}` |",
+        "| `{LAMP_ENV_FILE}` | what the liquid metal mirrors: one lamp of milky glass straight above the dish, twelve dim lamps behind it, and a broad soft light low on the key's side, in the dark | {n}x{n} | {kb} KB | comfyui:faraday_mandala::LAMP_HEAD (SDXL base 1.0 and refiner 1.0 over the drawing `lamp_drawing` at denoise {LAMP_DENOISE}, ControlNet canny on the drawing, 1024², dpmpp_2m karras, 4x-UltraSharp, not tiled) seed={seed} prompt=\"{prompt}\", then `lamp_env` (octahedral, z at the viewer in the middle, full light to {full}° of the zenith, none from {none}°; the low light from {low}° off the zenith within {beside}° of the key's azimuth at {LOW_LIGHT} times the lamp's middle; white = {LAMP_RANGE} times the light in the lamp's middle) | CreativeML Open RAIL++-M output (SDXL); 4x-UltraSharp upscaler (CC BY-NC-SA 4.0, non-commercial; kept by TJX 2026-12-09, not for resale); MIT (asset-forge) | the environment of the metal's glass. Master `comfyui/{file}` |",
         n = LAMP_ENV_SIZE,
         full = LAMP_FADE_DEG.0,
         none = LAMP_FADE_DEG.1,
+        low = LOW_FROM_DEG.0,
+        beside = LOW_BESIDE_DEG.1,
         kb = bytes / 1024,
         seed = LAMP_HEAD.seed,
         prompt = squash(LAMP_HEAD.prompt),
@@ -252,14 +282,60 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         masters.push(master.clone());
     }
 
-    // 3. Blender: what the two tubes light up, alone in the dark: the tubes themselves, and the metal.
-    let mut lit = Vec::with_capacity(2);
-    for (stem, glow) in [("lamps", false), ("lamps_glow", true)] {
-        let Some(master) = lamp_scene(glow).render(&ctx.paths, &scratch.join(stem))?.beauty.pop() else {
-            return Err(tool_err("faraday_mandala", format!("no render of {stem}")));
+    // 3. Blender: what the two tubes light up, alone in the dark: the tubes themselves, and the metal; then
+    //    the zones' rod, dark over a black and over a white core, and lit.
+    let mut one = |scene: Scene| -> Result<Img> {
+        let Some(master) = scene.render(&ctx.paths, &scratch.join(&scene.name))?.beauty.pop() else {
+            return Err(tool_err("faraday_mandala", format!("no render of {}", scene.name)));
         };
-        lit.push(img::box_down(&img::load(&master)?, MASTER_SCALE as usize));
+        let im = img::box_down(&img::load(&master)?, MASTER_SCALE as usize);
         masters.push(master);
+        Ok(im)
+    };
+    let lit = [one(lamp_scene(Lit::Tubes, false))?, one(lamp_scene(Lit::Tubes, true))?];
+    let white = one(zone_scene(true))?;
+    let zone_lit = [one(lamp_scene(Lit::Zone, false))?, one(lamp_scene(Lit::Zone, true))?];
+    let dark = zone_scene(false)
+        .render(&ctx.paths, &scratch.join("faraday_mandala_zone"))?
+        .beauty;
+    let mut keys = Vec::with_capacity(SWING.len());
+    for master in dark {
+        keys.push(img::box_down(&img::load(&master)?, MASTER_SCALE as usize));
+        masters.push(master);
+    }
+    let [k0, k1, k2] = keys.as_slice() else {
+        return Err(tool_err(
+            "faraday_mandala",
+            format!("{} renders of the zones' rod, expected {}", keys.len(), SWING.len()),
+        ));
+    };
+    let capped = [k0, k1, k2].map(|im| {
+        let mut im = im.clone();
+        img::cap_highlights(&mut im, HIGHLIGHT_CAP.0, HIGHLIGHT_CAP.1);
+        im
+    });
+    let [rest, left, right] = SWING;
+    for (name, im, what, from) in [
+        (
+            ZONE_FILE,
+            join_zone([&capped[1], &capped[0], &capped[2]]),
+            format!("the rod of clear glass in the scale's track over a black core: its brightness with the key at {left}° in red, {rest}° in green, {right}° in blue"),
+            "`zone_scene(false)` through `join_zone`. Masters `hero_faraday_mandala_zone/`",
+        ),
+        (
+            ZONE_LIGHT_FILE,
+            join_zone_light(&white, k0, &zone_lit[0], &zone_lit[1]),
+            "the colour of that rod: red its tint in the studio's light, green its core alight with its light on the plate, blue the line along its hot top".to_owned(),
+            "`zone_scene(true)` less `zone_scene(false)`, and `lamp_scene(Lit::Zone, ..)`, through `join_zone_light`. Masters `hero_faraday_mandala_tint/`, `hero_faraday_mandala_zone_lamps/`, `hero_faraday_mandala_zone_lamps_glow/`",
+        ),
+    ] {
+        let bytes = img::save_png(&im, &out_dir.join(name), false, true)?;
+        rows.push(format!(
+            "| `{name}` | {what} (sRGB, opaque) | {w}x{h} | {kb} KB | blender:hero (Cycles {SAMPLES} samples, the same assembly, rig and exposure as the plate) seed=0 | MIT (asset-forge) | uncovered from a car's first shift stage to its limiter, in the caution and the warning colour. {from} (16-bit) |",
+            w = im.w,
+            h = im.h,
+            kb = bytes.div_ceil(1024),
+        ));
     }
     let lamps = join_lamps(&lit[0], &lit[1]);
     let bytes = img::save_png(&lamps, &out_dir.join(LAMPS_FILE), false, true)?;
@@ -322,10 +398,10 @@ fn materials() -> Vec<Mat> {
             0.34,
             "fm_ledge",
         ),
-        grained(mat::spun([0.20, 0.204, 0.215]), 0.36, "fm_plate"),
+        grained(mat::spun([0.10, 0.102, 0.108]), 0.36, "fm_plate"),
         mat::matte([0.012, 0.012, 0.014]).named("fm_wall"),
         grained(mat::spun(ALUMINIUM), 0.30, "fm_land"),
-        grained(mat::spun([0.10, 0.102, 0.11]), 0.42, "fm_track"),
+        grained(mat::spun([0.05, 0.051, 0.055]), 0.42, "fm_track"),
         grained(mat::spun(metal::GUNMETAL), 0.26, "fm_seat"),
         black_glass(),
     ]
@@ -336,7 +412,7 @@ fn black_glass() -> Mat {
     Mat::new("dielectric", "fm_glass")
         .color([0.0015, 0.0015, 0.002])
         .rough(0.11)
-        .set("spec", 0.5)
+        .set("spec", 0.35)
 }
 
 /// The passes of a plate: the beauty at the three key azimuths.
@@ -365,6 +441,11 @@ fn plate_rig() -> Rig {
         light.dist *= SPREAD;
         light.size = light.size.map(|px| px * SPREAD);
     }
+    let (out, up, [len, wide], power) = ARM_LIGHT;
+    let (dist, el) = (f32::hypot(out, up), up.atan2(out).to_degrees());
+    rig.lights.extend(
+        [("arm_r", 0.0), ("arm_l", 180.0)].map(|(name, az)| Light::strip(name, az, el, dist, len, wide, power).fixed()),
+    );
     rig.exposure = EXPOSURE;
     rig
 }
@@ -378,11 +459,15 @@ fn scene(name: &str, rig: Rig) -> Scene {
     s
 }
 
+/// The clear glass of the tubes.
+fn clear_glass() -> Mat {
+    mat::glass([1.0, 1.0, 1.0]).set("ior", 1.72).named("fm_tube")
+}
+
 /// The metal and the clear glass: everything but the tubes' cores.
 fn still_parts() -> Vec<Part> {
     let at = [0.0, 0.0];
     let turned = |name: &str, p: Profile| Part::lathe(name, at, 0.0, p, materials());
-    let clear = || mat::glass([1.0, 1.0, 1.0]).set("ior", 1.72).named("fm_tube");
     let mut parts = vec![
         Part::mesh("cast", at, 0.0, cast::cast(), materials()),
         turned("bezel", turned::bezel()),
@@ -392,15 +477,16 @@ fn still_parts() -> Vec<Part> {
             "arc_glass",
             at,
             0.0,
-            arc_rod(turned::ARC.glass, 6.0, 48, |_| 0),
-            vec![clear()],
+            scale_rod(turned::ARC, turned::ARC.glass, 3.0, 48, |_| 0),
+            vec![clear_glass()],
         ),
+        Part::mesh("arc_caps", at, 0.0, turned::caps(), materials()),
         Part::lathe(
             "thin_glass",
             at,
             0.0,
             torus(turned::THIN.glass, 24, |_| 0),
-            vec![clear()],
+            vec![clear_glass()],
         ),
     ];
     for (side, sx) in [("l", -1.0_f32), ("r", 1.0)] {
@@ -428,10 +514,10 @@ fn still_parts() -> Vec<Part> {
     parts
 }
 
-/// A rod in the arc's place, `past` degrees longer than the scale at each end.
-fn arc_rod(rad: f32, past: f32, around: u8, slot: impl Fn(f32) -> u8) -> crate::hero::geom::Mesh {
+/// A rod with the radius `rad` along `tube`'s circle, `past` degrees longer than the scale at each end.
+fn scale_rod(tube: turned::Tube, rad: f32, past: f32, around: u8, slot: impl Fn(f32) -> u8) -> crate::hero::geom::Mesh {
     let (from, to) = (turned::SCALE_FROM, turned::SCALE_FROM + turned::SCALE_SWEEP);
-    turned::rod(turned::ARC, rad, (from - past, to + past), around, slot)
+    turned::rod(tube, rad, (from - past, to + past), around, slot)
 }
 
 /// A full ring in the thin tube's place, turned in one piece so that it has no joint; `slot` as for
@@ -459,12 +545,12 @@ fn hardware_scene() -> Scene {
     let mut s = scene("faraday_mandala_hardware", plate_rig());
     s.passes = PASSES;
     s.parts = still_parts();
-    let dark = || mat::matte([0.30, 0.31, 0.33]).rough(0.5).named("fm_core");
+    let dark = || mat::matte([0.21, 0.217, 0.23]).rough(0.5).named("fm_core");
     s.add(Part::mesh(
         "arc_core",
         [0.0, 0.0],
         0.0,
-        arc_rod(turned::ARC.core, 0.0, 36, |_| 0),
+        scale_rod(turned::ARC, turned::ARC.core, 0.0, 36, |_| 0),
         vec![dark()],
     ));
     s.add(Part::lathe(
@@ -482,72 +568,171 @@ fn strip(up: f32) -> u8 {
     (up.clamp(0.0, 1.0) * f32::from(STRIPS - 1)).round() as u8
 }
 
-/// The materials of a lit core, from its side to its top: brightest along the top, and there partly
-/// white. `colour` says which channels of [`LAMPS_FILE`] its light and its white go into.
+/// The materials of a lit core, from its side to its top: brightest along the top, and white in a thin
+/// line there. `colour` says which channels of [`LAMPS_FILE`] its light and its white go into.
 fn core_strips(name: &str, colour: impl Fn(f32) -> [f32; 3]) -> Vec<Mat> {
     (0..STRIPS)
         .map(|i| {
             let hot = (f32::from(i) / f32::from(STRIPS - 1)).powf(CORE_HOT);
             let light = CORE_TOP * (CORE_SIDE + (1.0 - CORE_SIDE) * hot);
-            mat::emissive(colour(hot), light).named(&format!("{name}_{i}"))
+            mat::emissive(colour(hot.powf(CORE_LINE)), light).named(&format!("{name}_{i}"))
         })
         .collect()
 }
 
-/// The tubes lit, and nothing else: no other light, no room to mirror. With `glow` a thin line of light
-/// over the arc lights the metal beside it; that line hides the tube, so [`join_lamps`] takes the tube
+/// The rod of the zones in the plate's track: its clear glass over a core of `core`'s materials, `around`
+/// faces round it, by [`strip`] where they are more than one.
+fn zone_rod(core: Vec<Mat>, around: u8) -> [Part; 2] {
+    let lit = core.len() > 1;
+    let part = |name: &str, mesh, mats| Part::mesh(name, [0.0, 0.0], 0.0, mesh, mats);
+    [
+        part(
+            "zone_glass",
+            scale_rod(turned::ZONE, turned::ZONE.glass, 1.0, 40, |_| 0),
+            vec![clear_glass()],
+        ),
+        part(
+            "zone_core",
+            scale_rod(turned::ZONE, turned::ZONE.core, 0.4, around, |up| {
+                if lit {
+                    strip(up)
+                } else {
+                    0
+                }
+            }),
+            core,
+        ),
+    ]
+}
+
+/// The hardware with the zones' rod in it, dark: over a black core for [`ZONE_FILE`], or (`tint`) over a
+/// white one, whose light, less the black one's, is what a tint shows.
+fn zone_scene(tint: bool) -> Scene {
+    let mut s = hardware_scene();
+    let (name, grey) = if tint { ("tint", 0.8) } else { ("zone", 0.004) };
+    s.name = format!("faraday_mandala_{name}");
+    if tint {
+        s.passes = Passes::BEAUTY;
+    }
+    s.parts.extend(zone_rod(
+        vec![mat::matte([grey; 3]).rough(0.5).named("fm_zone_core")],
+        32,
+    ));
+    s
+}
+
+/// What is alight in a [`lamp_scene`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Lit {
+    /// The rev arc and the thin tube round the gear.
+    Tubes,
+    /// The rod of the amber and red zones.
+    Zone,
+}
+
+/// Tubes alight, and nothing else: no other light, no room to mirror. With `glow` a thin line of light over
+/// the arc or the rod lights the metal beside it; that line hides the tube, so [`join_lamps`] takes the tube
 /// from the scene without it.
-fn lamp_scene(glow: bool) -> Scene {
+fn lamp_scene(lit: Lit, glow: bool) -> Scene {
     let mut rig = plate_rig();
     rig.lights.clear();
     (rig.hdri, rig.exposure) = (0.0, 0.0);
-    let name = if glow {
-        "faraday_mandala_lamps_glow"
-    } else {
-        "faraday_mandala_lamps"
-    };
-    let mut s = scene(name, rig);
+    let stem = if lit == Lit::Tubes { "lamps" } else { "zone_lamps" };
+    let mut s = scene(
+        &format!("faraday_mandala_{stem}{}", if glow { "_glow" } else { "" }),
+        rig,
+    );
     s.passes = Passes::BEAUTY;
     s.parts = still_parts();
     let at = [0.0, 0.0];
-    let arc = core_strips("fm_arc", |hot| [1.0, hot, 0.0]);
-    s.add(Part::mesh(
-        "arc_core",
-        at,
-        0.0,
-        arc_rod(turned::ARC.core, 0.0, 36, strip),
-        arc,
-    ));
-    let thin = core_strips("fm_thin", |_| [0.0, 0.0, 1.0]);
-    s.add(Part::lathe(
-        "thin_core",
-        at,
-        0.0,
-        torus(turned::THIN.core, 20, strip),
-        thin,
-    ));
+    // The tube that the line of light lies over, and the channel its light goes into.
+    let (tube, channel) = match lit {
+        Lit::Tubes => {
+            let arc = core_strips("fm_arc", |hot| [1.0, hot, 0.0]);
+            let rod = scale_rod(turned::ARC, turned::ARC.core, 0.0, 72, strip);
+            s.add(Part::mesh("arc_core", at, 0.0, rod, arc));
+            let thin = core_strips("fm_thin", |_| [0.0, 0.0, 1.0]);
+            s.add(Part::lathe(
+                "thin_core",
+                at,
+                0.0,
+                torus(turned::THIN.core, 40, strip),
+                thin,
+            ));
+            (turned::ARC, [1.0, 0.0, 0.0])
+        }
+        Lit::Zone => {
+            s.parts
+                .extend(zone_rod(core_strips("fm_zone", |hot| [0.0, 1.0, hot]), 72));
+            (turned::ZONE, [0.0, 1.0, 0.0])
+        }
+    };
     if glow {
         let (over, rad) = GLOW_LINE;
-        let line = arc_rod(rad, -1.0, 12, |_| 0);
-        let light = mat::emissive([1.0, 0.0, 0.0], CORE_TOP * GLOW).named("fm_glow");
-        s.add(Part::mesh("glow", at, turned::ARC.glass + over, line, vec![light]));
+        let line = scale_rod(tube, rad, -1.0, 12, |_| 0);
+        let light = mat::emissive(channel, CORE_TOP * GLOW).named("fm_glow");
+        s.add(Part::mesh("glow", at, tube.glass + over, line, vec![light]));
     }
     s
 }
 
+/// The light in a channel of a render, linear.
+fn light_of(im: &Img, x: usize, y: usize, c: usize) -> f32 {
+    img::srgb_decode(im.get(x, y, c)) * im.get(x, y, 3)
+}
+
+/// How much of the pixel `(x, y)` of a picture over [`FRAME`] one of `tubes` covers.
+fn on_glass(tubes: &[turned::Tube], x: usize, y: usize) -> f32 {
+    let r = (x as f32 + 0.5 + FRAME[0]).hypot(y as f32 + 0.5 + FRAME[1]);
+    let over = |t: &turned::Tube| (t.glass + 0.5 - (r - t.axis).abs()).clamp(0.0, 1.0);
+    tubes.iter().map(over).fold(0.0, f32::max)
+}
+
+/// [`ZONE_FILE`]: the rod over its black core, the brightness under each key in a channel of its own (the
+/// kit's `Relight` wants the key swung left, at rest, swung right), and nothing beside the rod.
+fn join_zone(keys: [&Img; 3]) -> Img {
+    Img::from_fn(keys[0].w, keys[0].h, 3, |x, y| {
+        let k = (2.0 * on_glass(&[turned::ZONE], x, y)).min(1.0);
+        let [r, g, b] = keys.map(|im| {
+            let lum = 0.2126 * light_of(im, x, y, 0) + 0.7152 * light_of(im, x, y, 1) + 0.0722 * light_of(im, x, y, 2);
+            img::srgb_encode(lum * k)
+        });
+        [r, g, b, 1.0]
+    })
+}
+
+/// [`ZONE_LIGHT_FILE`]: the tint is what the white core shows more than the black one, the light comes from
+/// the lit rod, and from `glow` on the metal beside it.
+fn join_zone_light(white: &Img, black: &Img, lit: &Img, glow: &Img) -> Img {
+    let zone = [turned::ZONE];
+    let more = |x: usize, y: usize| (light_of(white, x, y, 1) - light_of(black, x, y, 1)).max(0.0);
+    let mut all: Vec<f32> = (0..white.w * white.h)
+        .map(|i| (i % white.w, i / white.w))
+        .filter(|&(x, y)| on_glass(&zone, x, y) >= 1.0)
+        .map(|(x, y)| more(x, y))
+        .filter(|&v| v > 1e-4)
+        .collect();
+    all.sort_by(f32::total_cmp);
+    let top = all.get(all.len() * 19 / 20).copied().unwrap_or(1.0);
+    Img::from_fn(white.w, white.h, 3, |x, y| {
+        let k = on_glass(&zone, x, y);
+        let mix = |c: usize| {
+            let (a, b) = (light_of(glow, x, y, c), light_of(lit, x, y, c));
+            img::srgb_encode(a + (b - a) * k)
+        };
+        let tint = (more(x, y) / top * TINT_TOP).min(1.0) * k;
+        [img::srgb_encode(tint), mix(1), mix(2), 1.0]
+    })
+}
+
 /// [`LAMPS_FILE`] from its two renders: the tubes from `tubes`, all the metal beside them from `glow`.
 fn join_lamps(tubes: &Img, glow: &Img) -> Img {
-    let on_glass = |r: f32| {
-        [turned::ARC, turned::THIN]
-            .map(|t| (t.glass + 0.5 - (r - t.axis).abs()).clamp(0.0, 1.0))
-            .into_iter()
-            .fold(0.0_f32, f32::max)
-    };
     Img::from_fn(tubes.w, tubes.h, 3, |x, y| {
-        let [px, py] = [x as f32 + 0.5 + FRAME[0], y as f32 + 0.5 + FRAME[1]];
-        let k = on_glass(px.hypot(py));
-        let of = |im: &Img, c: usize| img::srgb_decode(im.get(x, y, c)) * im.get(x, y, 3);
-        let mix = |c: usize| img::srgb_encode(of(glow, c) + (of(tubes, c) - of(glow, c)) * k);
+        let k = on_glass(&[turned::ARC, turned::THIN], x, y);
+        let mix = |c: usize| {
+            let (a, b) = (light_of(glow, x, y, c), light_of(tubes, x, y, c));
+            img::srgb_encode(a + (b - a) * k)
+        };
         [mix(0), mix(1), mix(2), 1.0]
     })
 }
@@ -610,7 +795,8 @@ const RINGS: usize = 48;
 /// edge is ours ([`LAMP_FADE_DEG`]), so the waves join into the same net whatever the picture does;
 /// the picture gives the relief on it: each point against the mean light at its distance from the
 /// middle ([`radial_light`]), by [`LAMP_RELIEF`]. All of it is softened by [`LAMP_SOFT_DEG`], as
-/// the milky glass does. The map's white stands for [`LAMP_RANGE`].
+/// the milky glass does. The low light ([`LOW_LIGHT`]) lies round it on the key's side, down to the horizon.
+/// The map's white stands for [`LAMP_RANGE`].
 fn lamp_env(src: &Img) -> Img {
     let (cx, cy) = (src.w as f32 * 0.5, src.h as f32 * 0.5);
     let (reach, rings) = (cx.min(cy), radial_light(src));
@@ -633,6 +819,18 @@ fn lamp_env(src: &Img) -> Img {
         let t = ((off - full) / (none - full)).clamp(0.0, 1.0);
         (1.0 - LAMP_RELIEF + LAMP_RELIEF * relief) * (1.0 - t * t * (3.0 - 2.0 * t))
     };
+    let low = |off: f32, x: f32, y: f32| {
+        let beside = (y.atan2(x).to_degrees() - SWING[0]).rem_euclid(360.0);
+        let step = |from: f32, to: f32, v: f32| {
+            let t = ((v - from) / (to - from)).clamp(0.0, 1.0);
+            t * t * (3.0 - 2.0 * t)
+        };
+        let (from, half) = LOW_FROM_DEG;
+        LOW_LIGHT
+            * step(from - half, from + half, off)
+            * (1.0 - step(LOW_BESIDE_DEG.0, LOW_BESIDE_DEG.1, beside.min(360.0 - beside)))
+            * (1.0 - step(70.0, 90.0, off))
+    };
     let n = LAMP_ENV_SIZE;
     // Many samples a pixel (the master is much finer than the map), weighted as a tent whose
     // spread is the softness: a tent `h` wide on each side has a standard deviation of h/sqrt(6).
@@ -644,19 +842,23 @@ fn lamp_env(src: &Img) -> Img {
         .map(|t| (t * half, 1.0 - t.abs()))
         .collect();
     let total = taps.iter().map(|t| t.1).sum::<f32>().powi(2);
-    // Nothing lies outside the lamp, so only the middle of the map is worked out.
+    // Outside the lamp there is only the low light, which needs no softening.
     let lit = (none.to_radians().tan() * n as f32 * 0.5 + half + 2.0).ceil();
     Img::from_fn(n, n, 3, |x, y| {
         let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
         let mid = n as f32 * 0.5;
         if (px - mid).abs() + (py - mid).abs() > 2.0 * lit {
-            return [0.0, 0.0, 0.0, 1.0];
+            let d = oct_dir(px / n as f32, py / n as f32);
+            let off = d[2].clamp(-1.0, 1.0).acos().to_degrees();
+            let v = img::srgb_encode(low(off, d[0], d[1]) / LAMP_RANGE);
+            return [v, v, v, 1.0];
         }
         let mut acc = 0.0_f32;
         for &(dy, wy) in &taps {
             for &(dx, wx) in &taps {
                 let d = oct_dir((px + dx) / n as f32, (py + dy) / n as f32);
-                acc += wx * wy * light(d[2].clamp(-1.0, 1.0).acos().to_degrees(), d[0], d[1]);
+                let off = d[2].clamp(-1.0, 1.0).acos().to_degrees();
+                acc += wx * wy * (light(off, d[0], d[1]) + low(off, d[0], d[1]));
             }
         }
         let v = img::srgb_encode((acc / total / LAMP_RANGE).clamp(0.0, 1.0));
@@ -775,7 +977,8 @@ mod tests {
 
     #[test]
     fn every_face_has_its_material() {
-        for part in hardware_scene().parts.iter().chain(&lamp_scene(true).parts) {
+        let lamps = [Lit::Tubes, Lit::Zone].map(|lit| lamp_scene(lit, true).parts);
+        for part in zone_scene(false).parts.iter().chain(lamps.iter().flatten()) {
             let slots: Vec<u8> = match &part.shape {
                 crate::hero::part::Shape::Mesh(m) => {
                     let n = m.verts.len() as u32;
@@ -819,7 +1022,7 @@ mod tests {
     #[test]
     fn the_plate_is_one_assembly_in_the_films_light_with_its_tubes_dark() {
         let s = hardware_scene();
-        assert_eq!((s.rigs().len(), s.parts.len()), (SWING.len(), 6 + 4 + 2));
+        assert_eq!((s.rigs().len(), s.parts.len()), (SWING.len(), 7 + 4 + 2));
         assert!(
             !s.to_json(Path::new("out")).to_string().contains("emit_strength"),
             "a lamp is lit"
@@ -843,7 +1046,7 @@ mod tests {
 
     #[test]
     fn the_lamps_are_lit_alone_and_brightest_along_their_tops() {
-        let (tubes, glow) = (lamp_scene(false), lamp_scene(true));
+        let (tubes, glow) = (lamp_scene(Lit::Tubes, false), lamp_scene(Lit::Tubes, true));
         for s in [&tubes, &glow] {
             assert!(s.rig.lights.is_empty() && s.rig.hdri == 0.0 && s.rig.exposure == 0.0);
             assert_eq!(s.rigs().len(), 1 + s.swing.len());
@@ -905,7 +1108,7 @@ mod tests {
     }
 
     #[test]
-    fn the_lamp_map_is_black_but_for_the_zenith_and_keeps_the_picture_upright() {
+    fn the_lamp_map_holds_two_lights_and_keeps_the_picture_upright() {
         // Left half dark, right half light, with a bright spot in the upper right quarter.
         let src = Img::from_fn(256, 256, 3, |x, y| {
             let spot = (x as f32 - 192.0).hypot(y as f32 - 64.0) < 20.0;
@@ -921,12 +1124,32 @@ mod tests {
         let env = lamp_env(&src);
         assert_eq!((env.w, env.h), (LAMP_ENV_SIZE, LAMP_ENV_SIZE));
         let at = |dx: i32, dy: i32| map_light(&env, dx, dy);
-        // Off the lamp, out to the horizon and behind, there is nothing.
+        // Off the lamp there is nothing but the low light on the key's side, up and to the left.
         let c = LAMP_ENV_SIZE as i32 / 2;
         let edge = ((LAMP_FADE_DEG.1 + 3.0 * LAMP_SOFT_DEG).to_radians().tan() * c as f32) as i32 + 2;
-        for (dx, dy) in [(edge, 0), (-edge, 0), (0, edge), (0, -edge), (c - 1, 0)] {
+        for (dx, dy) in [(edge, 0), (0, edge), (c - 1, 0), (0, c - 1)] {
             assert!(at(dx, dy) < 1e-3, "light at {dx}, {dy}");
         }
+        // In the map a point d px along both axes from the middle looks atan(d·√2 / (c − 2d)) off the zenith.
+        let off = |d: i32| (d as f32 * 2.0_f32.sqrt()).atan2((c - 2 * d) as f32).to_degrees();
+        let dark = (1..c / 2).take_while(|&d| off(d) < LOW_FROM_DEG.0 - LOW_FROM_DEG.1);
+        let gap = dark.filter(|&d| off(d) > LAMP_FADE_DEG.1 + 3.0 * LAMP_SOFT_DEG);
+        assert!(
+            gap.inspect(|&d| assert!(at(-d, -d) < 0.02)).count() >= 2,
+            "black between the two lights"
+        );
+        let lit = (1..c / 2)
+            .find(|&d| off(d) > LOW_FROM_DEG.0 + LOW_FROM_DEG.1)
+            .unwrap_or(1);
+        assert!(
+            (at(-lit - 2, -lit - 2) - LOW_LIGHT).abs() < 0.03,
+            "{}",
+            at(-lit - 2, -lit - 2)
+        );
+        assert!(
+            at(lit + 2, lit + 2) < 1e-3 && at(-lit - 2, lit + 2) < 1e-3,
+            "on the key's side only"
+        );
         // Right is right, up is up, and the dark side keeps some light.
         let half = edge / 2;
         assert!(

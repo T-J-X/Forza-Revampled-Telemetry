@@ -8,26 +8,58 @@ use fh6_kit::images::decode_png;
 use fh6_kit::math::{vec3, Vec3};
 use std::sync::OnceLock;
 
-/// The metal shows from the brim to the line of light at the wall; the net is counted a little
-/// inside both (the count of `SKILLS.md`).
-const SEEN: (f32, f32) = (hardware::BRIM.1, WALL_R - 3.0);
+/// The metal shows from the gear's collar to the bezel; the net is counted a little inside both (the count
+/// of `SKILLS.md`).
+const SEEN: (f32, f32) = hardware::DISH;
 const COUNTED: (f32, f32) = (125.0, 196.0);
+
+/// One of the dash's square pictures as it ships: its side in pixels, and its pixels.
+fn square(name: &str) -> (usize, Vec<[u8; 4]>) {
+    let file = format!(
+        "{}/../../assets/clusters/faraday_mandala/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let bytes = std::fs::read(file).expect("the picture ships with the dash");
+    let (w, h, rgba) = decode_png(&bytes).expect("the picture is a PNG");
+    assert_eq!(w, h, "{name} is square");
+    let pixels = rgba.chunks_exact(4).map(|p| [p[0], p[1], p[2], p[3]]);
+    (w as usize, pixels.collect())
+}
+
+/// The value at (`u`, `v`) (0 to 1) of a square picture of `side` pixels a side, between the four nearest.
+fn sample(side: usize, values: &[f32], u: f32, v: f32) -> f32 {
+    let at = |t: f32| (t * side as f32 - 0.5).clamp(0.0, (side - 1) as f32);
+    let (x, y) = (at(u), at(v));
+    let (left, top) = (x as usize, y as usize);
+    let pixel = |x: usize, y: usize| values[y.min(side - 1) * side + x.min(side - 1)];
+    let row = |y: usize| pixel(left, y) + (pixel(left + 1, y) - pixel(left, y)) * x.fract();
+    row(top) + (row(top + 1) - row(top)) * y.fract()
+}
 
 /// The lamp's picture as it ships: its side in pixels, and its light, white being
 /// [`metal::LAMP_RANGE`] times the light in its middle.
 fn lamp_picture() -> &'static (usize, Vec<f32>) {
     static PICTURE: OnceLock<(usize, Vec<f32>)> = OnceLock::new();
     PICTURE.get_or_init(|| {
-        let file = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../assets/clusters/faraday_mandala/lamp_head_env.png"
-        );
-        let bytes = std::fs::read(file).expect("the lamp's picture ships with the dash");
-        let (w, h, rgba) = decode_png(&bytes).expect("the lamp's picture is a PNG");
-        assert_eq!(w, h, "an octahedral map is square");
-        let light = rgba.chunks_exact(4).map(|p| srgb_to_linear(f32::from(p[0]) / 255.0));
-        (w as usize, light.collect())
+        let (side, pixels) = square("lamp_head_env.png");
+        let light = pixels.iter().map(|p| srgb_to_linear(f32::from(p[0]) / 255.0));
+        (side, light.collect())
     })
+}
+
+/// The share of its light that the liquid keeps at `p` (local px) under the shade's picture, which turns with
+/// the virtual light at `angle`.
+fn kept(p: Vec2, angle: f32) -> f32 {
+    static PICTURE: OnceLock<(usize, Vec<f32>)> = OnceLock::new();
+    let (side, light) = PICTURE.get_or_init(|| {
+        let (side, pixels) = square("shade.png");
+        let light = pixels.iter().map(|p| 1.0 - f32::from(p[3]) / 255.0);
+        (side, light.collect())
+    });
+    let (s, c) = (angle + deg(135.0)).sin_cos();
+    let (x, y) = (c * p.x + s * p.y, c * p.y - s * p.x);
+    let at = |v: f32| 0.5 + 0.5 * v / hardware::SHADE_HALF;
+    sample(*side, light, at(x), at(y))
 }
 
 /// The lamp's light towards `dir`, read from its picture as the shader reads it: the octahedral
@@ -41,12 +73,7 @@ fn lamp(dir: Vec3) -> f32 {
     } else {
         (u, v)
     };
-    let at = |t: f32| ((0.5 * t + 0.5) * *side as f32 - 0.5).clamp(0.0, (side - 1) as f32);
-    let (x, y) = (at(u), at(v));
-    let (left, top) = (x as usize, y as usize);
-    let pixel = |x: usize, y: usize| light[y.min(side - 1) * side + x.min(side - 1)];
-    let row = |y: usize| pixel(left, y) + (pixel(left + 1, y) - pixel(left, y)) * x.fract();
-    row(top) + (row(top + 1) - row(top)) * y.fract()
+    sample(*side, light, 0.5 * u + 0.5, 0.5 * v + 0.5)
 }
 
 /// The light of the metal at `p` (local px), with the shade and the gear change's front over it.
@@ -62,13 +89,12 @@ fn colour_at(c: &FaradayMandala, p: Vec2) -> [f32; 3] {
     ));
     let (ring, metal) = (m.ring.radiance_toward(seen, 0.0), Conductor::mercury().reflectance(nz));
     let rgb: [f32; 3] = core::array::from_fn(|i| metal[i] * m.env_gain[i] * (map + ring[i]));
-    let away = Vec2::polar(Vec2::ZERO, 1.0, g.arc_start + 0.5 * c.arc_sweep(g) + PI);
-    let shade = metal::shade((p - g.dish).dot(away) / g.metal_r);
+    let kept = kept(p - g.dish, c.light.angle());
     let front = c
         .change
         .front(g.metal_r)
         .map_or(0.0, |r| 1.0 - (((p - g.dish).length() - r) / FRONT_W).clamp(0.0, 1.0));
-    rgb.map(|v| v * (1.0 - shade) * (1.0 - front))
+    rgb.map(|v| v * kept * (1.0 - front))
 }
 
 /// The luminance of the metal at `p` (local px).
@@ -192,6 +218,8 @@ fn the_metal_keeps_its_light_at_the_shift_whatever_the_brand() {
     let mut d = Drive::new();
     let shift = mean_light(&settled(&d, &revs(8460.0)));
     let build = mean_light(&settled(&d, &revs(8430.0)));
+    let cruise = mean_light(&settled(&d, &revs(5200.0)));
+    println!("means: cruise {cruise:.4}, build-up {build:.4}, shift {shift:.4}");
     assert!(
         shift > 1.05 * build,
         "the family's own blue: {build:.4}, then {shift:.4}"
@@ -213,6 +241,7 @@ fn the_shift_orange_never_clips_on_the_metal() {
     let (_, red) = over(SEEN, 1.0, |p| colour_at(&c, p)[0]);
     let most = red.into_iter().flatten().fold(0.0, f32::max);
     let limit = srgb_to_linear(250.0 / 255.0);
+    println!("most red {most:.3}, mean at the shift {:.4}", mean_light(&c));
     assert!(most < limit, "the brightest crest has {most:.3} red, over {limit:.3}");
 }
 
@@ -275,8 +304,8 @@ fn the_waves_join_into_one_net_with_black_slopes() {
 }
 
 #[test]
-fn two_squares_fit_between_the_gear_and_the_wall_at_3000_rpm() {
+fn two_squares_fit_between_the_collar_and_the_bezel_at_3000_rpm() {
     let c = settled(&Drive::new(), &revs(3000.0));
-    let squares = (WALL_R - hardware::BRIM.1) * c.k / TAU;
+    let squares = (hardware::DISH.1 - hardware::DISH.0) * c.k / TAU;
     assert!(squares >= 2.0, "{squares:.2} squares");
 }

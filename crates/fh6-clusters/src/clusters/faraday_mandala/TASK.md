@@ -2,21 +2,21 @@
 
 ## Now
 
-- Stage: v26 is finished: board r13 and r13b, plate v23, the brim, the lamp's picture and the code. Tools · Asset check and Lead · Design's stage 4 have passed it (2026-12-22, 16:01 and 16:02 UTC). Orchestrator · Abstract's gate said yes to every line on 2026-12-22, 19:24 UTC. The panel comes next.
-- **Numbering:** r12 is the five-digit rpm (v25). The metal, the rig and the brim are board **r13**.
-- On the branch: board r13, plate v23 and code v26. `main` holds the scaffold, its four goldens and the prebuilt studio maps.
-- Item 1 is closed: the flash audit over a bounce passes in Strobe (5% and 8%), Breath and Steady (`HANDOVER.md`, "Limiter hold").
-- **Orchestrator · Abstract, 2026-12-22 12:32: items 2 to 4 go in before the READY, on six terms.** (1) Board r13 gets its R0, then the one of Lead · Design, before the panorama and the plate, with the PRE-CHECK output. (2) At 5,200 rpm the net holds over half of the light at 10, 42 and 100% throttle, and no grey glint makes balls of the cells: black with one small dot, as in the photograph. (3) The squares at 3,000 rpm are separate sharp marks, as in Fig. 1b, never woven cloth. (4) Over the twelve-fold the gear is still read first, shown at glance size. (5) One round: the acrylic, the brim as variant B, the family's shift colour on every car (rule F, from the kit's `with_family_shift` once it is on `main`) and every other visible change stand on this board; after R0 nothing opens again. (6) v25 needs no more proof: its pictures stay as the "before".
-- Lead · Design, question 271, the same day: the acrylic is a yes (black when off, satin, no speckle), and the brim goes on the board as variant B beside the fade: 3 px of the lip's chrome, one glint on the key's side, never a closed bright ring.
-- The last six-lead panel, 2026-12-15 on `f58ac408`, said not ready. Rounds 10 and 11 answered it; no panel has seen the result.
+- Stage: the hardware is being rebuilt to the bar of TJX's film. v26 (board r13, plate v23) passed Orchestrator · Abstract's gate on 2026-12-22, 19:24 UTC. The panel of that evening sent back a list, and at 20:08 UTC TJX said about every dash: "keep going, make them all look like the blender renders". Both are answered in one round. The order, with its six points, is `ORDER.md` in `review\film-bar_2026-12-22\` on the drive; the panel's list is `review\panel_r3\FINDINGS.md`.
+- **Numbering:** board **r14**, version B, is this hardware: one cast body, a rev arc and a thin ring round the gear as lit glass tubes, the amber and red zones as a rod of tinted glass, and a shade on the liquid. Its code is v27.
+- On the branch: the code and the recipe of r14 with their tests. **The plates in `assets/` are still those of r13**, so the dash's own pictures are wrong until the final render; the draft plates that the look checks use are never committed.
+- Two of the three lights have a yes. The Project Lead on look render "housing 3", 2026-12-22, 22:01 UTC: "this is the step we wanted", yes to the lit tube, its light on the rim and the cells of the liquid. Three points come before the final plate: lift the two shoulders and the arms (.13 to .16, about .04 in the middle, one broad light that fades along each arm); make the zone from 7 to 9 the same glass tube; and TJX's pearl logo instead of the Porsche (`shared\logos\tjx\tjx_dial.png` on the drive).
+- The yes on "as real as the film" comes on look 2, first from Orchestrator · Abstract, then from Lead · Design. The final plate waits for both. Asked with it: may the orange turn a little towards yellow as it gets brighter? In its own hue it looks coral.
 
 ## Next action
 
-Wait for the panel: first the two hardware seats, then all six and the checker. Until the checker is done the head stays where it is, with no commit at all. The panel's findings are fixed in one round, and the evidence for what they touch is made again.
+1. Judge the look render `renders\2026-12-22_look-film-housing-4` against the three points, export it to draft pictures, draw the dash with it and post the sheet of `beside_film.py`.
+2. Board r14b in Penpot: the plate and the rod as rendered, the pearl logo, and what the dash stands on over a dimmed car display (an OLED-black ground, a housing with a bevel, or nothing).
+3. With both yeses: merge `main`, render the final plate, `asset-forge gate`, Tools · Asset check, then the evidence of `FINDINGS.md` sections 1 and 3.
 
 ## Left, in order
 
-Items 1 to 5 are done. The panel is next.
+Items 1 to 6 are done. Item 7 is the round now running.
 
 ### 1. The limiter hold (GF5)
 Lane: a build slot
@@ -51,13 +51,14 @@ Done when: READY FOR GATE is in Orchestrator · Abstract's mailbox, it answers G
 
 ### 6. The panel
 Lane: a panel seat
-Six seats and the checker, with the briefs in `panel_r3` and the new head put in. The checker walks `panel_r2\checker.md` item by item.
+Six seats and the checker, on `263659d6`.
 Done when: the result is in `review\PANEL.md` and in `HANDOVER.md` under "Review panel" with all seven names.
-- Done: no
+- Done: yes, 2026-12-22, 21:03 UTC: the list is `review\panel_r3\FINDINGS.md`, the text for the handover `HANDOVER_section.md` beside it
 
-### 7. Answer the panel
+### 7. Answer the panel, on hardware like the film's
 Lane: Penpot, the 3070, a build slot
-Done when: every confirmed finding is fixed or reported, and no hardware or material gap is left open.
+Section 1 of the list goes with the new plate, and its numbers are shown afterwards. Section 2, the code: 1 to 8 are in, with tests, except the flash audit of point 3 and the pictures of point 6; 9 to 12 are open. Sections 3 and 4 are the evidence, the handover and the research notes. After the final build three seats look once more, without a checker; Orchestrator · Abstract starts them.
+Done when: every confirmed finding is fixed or reported, no hardware or material gap is left open, and Lead · Design or the Project Lead has said yes on the sheet beside the film.
 - Done: no
 
 ### 8. Merge
