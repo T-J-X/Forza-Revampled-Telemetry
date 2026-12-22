@@ -300,7 +300,7 @@ pub fn baton(v: &View) -> Part {
 }
 
 /// How deep the double baton's lume is, from its outer end: 0.3 of the bar, as on reference 06.
-const LUME_DEPTH: f32 = 9.0;
+pub const LUME_DEPTH: f32 = 9.0;
 
 /// The double baton at 12 o'clock (reference 06): two gold bars, each with a block of lume at its
 /// outer end. The block is the dash's one flash, dark until the limiter.

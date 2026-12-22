@@ -1239,31 +1239,36 @@ mod tests {
         }
     }
 
-    /// A picture of one warm hue, as bright as `level` says, developed by `grade`; its luminance at
-    /// a pixel, once its hue has been checked.
+    /// Rose gold's share of red, green and blue, near enough, and steel's.
+    const ORANGE: [f32; 3] = [1.0, 0.5, 0.25];
+    const GREY: [f32; 3] = [1.0; 3];
+
+    /// A picture of one `hue`, as bright as `level` says, developed by `grade`; its luminance at a
+    /// pixel, once its hue has been checked.
     fn developed(
+        hue: [f32; 3],
         grade: Grade,
         w: usize,
         h: usize,
         level: impl Fn(usize, usize) -> f32,
     ) -> impl Fn(usize, usize) -> f32 {
         let master = Img::from_fn(w, h, 4, |x, y| {
-            let [r, g, b] = [1.0, 0.5, 0.25].map(|k| img::srgb_encode(k * level(x, y)));
+            let [r, g, b] = hue.map(|k| img::srgb_encode(k * level(x, y)));
             [r, g, b, 1.0]
         });
         let im = grade.develop(&COCKPIT, &master, |_, _| [0.0, 0.0]);
         assert_eq!((im.w, im.h), (w / MASTER, h / MASTER));
         move |x, y| {
             let [r, g, b] = [0, 1, 2].map(|c| img::srgb_decode(im.get(x, y, c)));
-            assert!((g - 0.5 * r).abs() < 2e-3 && (b - 0.25 * r).abs() < 2e-3);
+            assert!((g - hue[1] * r).abs() < 2e-3 && (b - hue[2] * r).abs() < 2e-3);
             0.2126 * r + 0.7152 * g + 0.0722 * b
         }
     }
 
     #[test]
     fn a_grade_keeps_hue_and_order_and_stays_under_its_cap() {
-        let live = developed(HANDS, 8, 2, |x, _| x as f32 / 7.0);
-        let still = developed(HARDWARE, 80, 40, |x, _| x as f32 / 79.0);
+        let live = developed(ORANGE, HANDS, 8, 2, |x, _| x as f32 / 7.0);
+        let still = developed(ORANGE, HARDWARE, 80, 40, |x, _| x as f32 / 79.0);
         for x in 1..4 {
             assert!(live(x, 0) > live(x - 1, 0) && live(x, 0) < 0.60);
         }
@@ -1333,9 +1338,10 @@ mod tests {
 
     #[test]
     fn only_a_small_hot_spot_outshines_an_even_highlight() {
-        let even = developed(HARDWARE, 80, 80, |_, _| 1.0);
+        // On steel: a strong colour meets the guard that keeps its red from clipping first.
+        let even = developed(GREY, HARDWARE, 80, 80, |_, _| 1.0);
         assert!(even(20, 20) < 0.62, "{}", even(20, 20));
-        let spot = developed(HARDWARE, 80, 80, |x, y| {
+        let spot = developed(GREY, HARDWARE, 80, 80, |x, y| {
             let near = (x as f32 - 39.5).hypot(y as f32 - 39.5) < 2.5;
             if near {
                 1.0
@@ -1364,7 +1370,7 @@ mod tests {
                 };
                 let ([x0, x1], [y0, y1]) = (ends(0), ends(1));
                 assert!((x1 - x0 - width).abs() < 0.01 && x0.abs().min(x1.abs()) > 0.49 * gap);
-                let border = b1 + 2.0 - width;
+                let border = b1 + 2.0 - parts::LUME_DEPTH;
                 let [inner, outer] = if p.name.starts_with("inlay") {
                     lume += 1;
                     [border, b1 + 2.0]
