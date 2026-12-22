@@ -4,15 +4,16 @@
 
 - Stage: verify. The direction check ended 2026-12-22 at 17:05 UTC with go: its three changes are in the code since `896b99e2` (board v3.8) and were seen on its render.
 - The closing look at that render found three more small ones, in the code since `fba3d102` (board v3.9): the mirror floor under the two symbols and the logo, TYRE at FUEL's height, and the short red rules in the plain brand red. `122e311e` adds a tenth gear that keeps clear of the needle (state 10 of the same board).
-- After that, one more gap against the board: faint light between the dials, where the frame is open, was lost (HISTORY.md, An open frame). It is fixed in the code and in the recipe; of the four plates only `page_land.png` changed.
-- Stage 4 is complete: Lead · Design passed all four plates at 15:38 UTC, Asset check ring and landscape at 15:13 and the two faces at 15:52.
+- After that, one more gap against the board: faint light between the dials, where the frame is open, was lost (HISTORY.md, An open frame). It is fixed in the code and in the recipe since `342eab45`; of the four plates only `page_land.png` changed.
+- Stage 4 is complete: Lead · Design passed all four plates at 15:38 UTC, Asset check ring and landscape at 15:13, the two faces at 15:52 and the landscape's new fade at 18:53.
 - Not on `main`: `main` has the scaffold. Build 1 and build 2 (board v3.3) are gone from the branch.
 - The closing render set of `fba3d102` is drawn, measured and looked at, and has to be drawn again after the last fix; the answers are drafted in `D:\FH6\dashes\amg_mbux_classic\review\` (`CLOSING_draft.md`, `AUDITS_draft.md`, `HANDOVER_draft.md`), the evidence is in `review\closing\`.
-- Needs: checks and goldens on the new head, the closing set and the live bench of that head, Orchestrator · Supercar's gate, a panel seat. A short bench of `122e311e` gave 0.24 ms GPU in every state and 0.10 ms CPU for the dash itself.
+- The eight goldens were drawn on GitHub for `342eab45` (run 51139380673), looked at one by one at 1:1 and committed; no other dash's golden changed.
+- Needs: on the head that has them, the goldens a second time, the closing set and the live bench, all on that one head; then Orchestrator · Supercar's gate and a panel seat. The dash's code is still that of `342eab45`. A short bench of `122e311e` gave 0.24 ms GPU in every state and 0.10 ms CPU for the dash itself.
 
 ## Next action
 
-Look at the eight goldens GitHub draws for the head with the open-frame fix, commit them, and have checks and goldens run again. Draw the closing set with that head's program, and look again at what the fix touches. Then run the full live bench, put its numbers into the handover and ask for the gate.
+Draw and measure the closing set with the program GitHub builds for the pushed head, and look again at what the last fix touches. Run the full live bench with the whole card, put its numbers into the handover and ask Orchestrator · Supercar for the gate.
 
 ## Left, in order
 
