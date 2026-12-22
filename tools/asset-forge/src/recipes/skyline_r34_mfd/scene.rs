@@ -19,7 +19,7 @@ use crate::hero::geom::{self, Mesh, Outline, Profile};
 use crate::hero::lens::{Form, Glass, LensSpec};
 use crate::hero::mat::{self, Mat};
 use crate::hero::part::Part;
-use crate::hero::rig::{Light, Rig};
+use crate::hero::rig::{Light, Rig, SWING};
 use crate::hero::{Passes, Scene};
 use serde_json::json;
 use std::f32::consts::{FRAC_PI_2, PI};
@@ -804,10 +804,78 @@ pub fn unit(turn: [f32; 2], lit: Lit) -> Result<Scene> {
     Ok(s)
 }
 
+/// What of the unit one plate shows. The other parts stay in the scene: they shade it, and it mirrors them.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Layer {
+    /// The hood, the panel, the lamp bay and the display's housing: what the driver's housing switch
+    /// takes away.
+    Housing,
+    /// What stays on black without them: the wells' rings, the screws and caps, the windows' glass and
+    /// frame, the REV. lens.
+    Fittings,
+    /// The two faces in a paint of this grey. In black only their sheen is left; what a light one shows
+    /// more than that is the paint's own light, which the dash takes in the colour of the driver's face.
+    Faces(f32),
+}
+
+impl Layer {
+    /// Whether the part of this name is in the picture.
+    fn shows(self, part: &str) -> bool {
+        let face = part.ends_with("_face");
+        let fitting = ["_wall", "_cap", "_screw_", "gear_glass", "odometer", "rev"];
+        let fitting = !face && fitting.iter().any(|f| part.contains(f));
+        match self {
+            Layer::Faces(_) => face,
+            Layer::Fittings => fitting,
+            Layer::Housing => !face && !fitting,
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Layer::Housing => "skyline_r34_mfd_housing",
+            Layer::Fittings => "skyline_r34_mfd_fittings",
+            Layer::Faces(grey) if grey < 0.1 => "skyline_r34_mfd_faces_sheen",
+            Layer::Faces(_) => "skyline_r34_mfd_faces_paint",
+        }
+    }
+}
+
+/// One plate of the unit, at the three angles of the light: the scene as it stands in the car, without the
+/// needles, which move and so are sprites of their own.
+pub fn plate(layer: Layer) -> Result<Scene> {
+    let dark = Lit {
+        needles: 0.0,
+        rev: false,
+    };
+    let mut s = unit([0.0; 2], dark)?;
+    s.name = layer.name().into();
+    s.swing = SWING[1..].to_vec();
+    s.passes.swing = true;
+    s.parts.retain(|p| !p.name.contains("needle"));
+    s.parts = std::mem::take(&mut s.parts)
+        .into_iter()
+        .map(|mut p| {
+            if let Layer::Faces(grey) = layer {
+                for m in p.mats.iter_mut().filter(|m| m.name() == "dial_print") {
+                    *m = m.clone().color([grey; 3]);
+                }
+            }
+            if layer.shows(&p.name) {
+                p
+            } else {
+                p.unseen()
+            }
+        })
+        .collect();
+    Ok(s)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::hero::mat::metal;
+    use crate::hero::part::Seen;
 
     fn scene() -> Scene {
         unit(
@@ -955,6 +1023,57 @@ mod tests {
                 let text = serde_json::to_string(&s.to_json(&dir)).unwrap();
                 std::fs::write(dir.join(format!("hero_{}.json", s.name)), text).unwrap();
             }
+        }
+    }
+
+    /// The plates laid over one another are the whole unit: each part but the needles is in one of them.
+    #[test]
+    fn every_part_is_in_one_plate_and_the_others_still_shade_it() {
+        let layers = [Layer::Housing, Layer::Fittings, Layer::Faces(0.0)];
+        let plates = layers.map(|l| plate(l).unwrap());
+        let whole = scene();
+        let still = whole.parts.iter().filter(|p| !p.name.contains("needle"));
+        for (i, part) in still.enumerate() {
+            let seen = plates.iter().filter(|s| s.parts[i].seen == Seen::Yes).count();
+            assert_eq!(seen, 1, "{} is in {seen} plates", part.name);
+            assert!(plates.iter().all(|s| s.parts[i].name == part.name));
+        }
+        for s in &plates {
+            assert!(s.parts.iter().all(|p| !p.name.contains("needle")), "{}", s.name);
+            assert_eq!(s.rigs().len(), 3, "{}: three angles of the light", s.name);
+            assert!(s.frame.scale >= 2.0, "{}: a master is twice its size", s.name);
+        }
+        for (name, layer) in [
+            ("tach_wall", 1),
+            ("speedo_cap", 1),
+            ("rev", 1),
+            ("rev_joint", 1),
+            ("tach_face", 2),
+            ("panel", 0),
+            ("shroud", 0),
+            ("screen_glass", 0),
+        ] {
+            let part = plates[layer].parts.iter().find(|p| p.name == name).unwrap();
+            assert_eq!(part.seen, Seen::Yes, "{name}");
+        }
+    }
+
+    /// The two pictures of the faces differ in the paint alone.
+    #[test]
+    fn the_faces_come_as_sheen_and_as_paint() {
+        let [sheen, paint] = [0.0, 0.8].map(|grey| plate(Layer::Faces(grey)).unwrap());
+        assert_ne!(sheen.name, paint.name);
+        let other = |s: &Scene| {
+            s.materials()
+                .into_iter()
+                .filter(|m| m.name() != "dial_print")
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(other(&sheen), other(&paint));
+        for (s, grey) in [(&sheen, 0.0), (&paint, 0.8)] {
+            let print = s.materials().into_iter().find(|m| m.name() == "dial_print").unwrap();
+            let c = print.v["color"][1].as_f64().unwrap() as f32;
+            assert!((c - grey).abs() < 1e-6, "{c}");
         }
     }
 }

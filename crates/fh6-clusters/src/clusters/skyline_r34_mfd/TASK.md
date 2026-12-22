@@ -15,6 +15,8 @@ The unit stands as one scene in `tools/asset-forge/src/recipes/skyline_r34_mfd/s
 
 New orders of 2026-12-22 that count here: no letter or figure is baked into a plate; TJX's own logo (until its file is there, the name TJX: `preview-export --logo-zone Name`) stands in the brand zone of every new picture, never the Porsche's; the dash must look finished with its housing and without (BRIEFING section 6).
 
+**The plates are split already** (`scene.rs`, `plate(Layer)`, tested): housing, fittings (what stays when the driver switches the housing off), and the two faces as sheen (black paint, added) and as paint (grey 0.8 minus the sheen, tinted to the face colour). All come out of the one scene at three angles of the light, without the needles. Needles: one sprite set for both dials, which are of one size. Their shadow is the needle's own shape moved by a fixed step away from the light, soft, so the kit draws it. Still to write: the build that renders and ships them (the old recipe `skyline_r34_mfd.rs` shows the pattern, `hero::ship` with `Ship::film` the finish), the needle's sprites and the REV. lamp's light. The Project Lead's five points on look 1 (22:31) are in the scene since `61323221`: crowned panel, black rings with a gleam, lighter plastics with grain, needles lit from their middle, TJX's logo (`compose.py` sets it).
+
 Beside it, without the card: the dash's row in `binnacle.rs`, the OSD rows of its options, the limiter pull at 1:1 against `boards\v4.2\png` (first renders: `renders\2026-12-22_code-v4.2`), and the history and G pages on a render, with all-wheel drive (F17, F20).
 
 ## Left, in order
