@@ -1,83 +1,78 @@
 # GtrNismoMfd: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: plates
+- Board r6 passed R0 on 2026-12-22 (Lead · Design, 08:41 UTC), its compact layout too, and replaces r5.1. Five yes, and seven small changes that need no new R0: item 1.
+- No plate holds a PASS. Asset check took back its PASS for tach ring, pod ring and MFM bezel (06:35) and gave the values it will check (07:23); the R0 of 08:41 asks for lighter rings than that list. The carbon went back twice; v7 is in the recipe now, with the car's step shape: tow ends that climb to the right and differ in length.
+- On the branch, not on `main`: the recipe with carbon v7 and `main` merged in (`f3edf2c4`, 2026-12-22 10:13 UTC), the old rings and carbon v4. GitHub's check of that head still ran at 10:19 UTC. The dash itself is not written: `mod.rs` is the scaffold on the branch and on `main`.
+- Not committed in the worktree `dash-gtr-nismo-mfd-df812a`: the new `face_carbon.png` with the dash's own `ASSETS.md`, and four files of the shared asset ledger. Never commit those four.
+- Stage 4 judges the new rings: r6 redraws them to the car, and the car wins over the ones Asset check passed before (Lead · Design, 07:40).
+- Needs: nothing for the seven changes; then the 3070 for the plates, a build slot, WSL goldens and a panel seat.
+- These pages were rewritten on 2026-12-22. The ones from before 2026-12-21 are in `D:\FH6\dashes\gtr_nismo_mfd\archive\pages_2026-12-21\`.
 
-- Status on `main`: ☐ not started; `mod.rs` draws the shared scaffold.
-- Research: `RESEARCH.md` written by pre-research on 2026-11-28; 14 reference images on D:.
-- Board: none. Assets: the pre-build kit (`carbon_twill_surround`, `tach_ring_460`); no bespoke asset.
-- Code: scaffold only. Goldens: four of the scaffold frame. `spec.md` lags the catalog brief (four slots instead of six).
-- Thread, branch, pull request: none.
+## Next action
 
-## Audit 2026-12-01
+Make the seven changes in `gtr_board_r6.mjs` (item 1), the boost dial first, and put the new ring values into the recipe before the next render. Proof: one picture in which the six numerals stand at -120, -60, 0, 40, 80 and 120 degrees beside `ref_03` at the same size, the digits have no mesh, and each of the seven can be pointed at. It needs no lane.
 
-No findings recorded for this dash.
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
+### 1. The seven changes of the R0, in one picture
+Lane: Penpot
+From `D:\FH6\dashes\gtr_nismo_mfd\boards\r6_R0_review_orch-reviewers\FINDINGS.md`. The picture goes out with the plates; only the copy onto the Penpot page needs a seat.
 
-## What is left, in order
+- Boost dial: 0 at the top, two slopes, and the bar inside the ring of ticks. On r6 one even scale puts 0 near -28 degrees and the bar covers the ticks.
+- LCD digits solid, with their stepped edges and without the mesh. That also lifts the speed (5.1:1 today).
+- Pod ring at 60% while `limiter_held` is on: today the rev parts give 3.85k at the shift and 4.22k on the limiter; at 60% the limiter comes to about 3.4k.
+- Rings: base at least 0.15 (the board's median is 0.07), up to 0.75 in two places, lower left and right.
+- Inner lip: one broad polished edge of about 5 px in place of three hairlines.
+- Compact: MPH (29 local units high) and BOOST (22) at 42, or BOOST left out; the pedal bars may go to make room.
+- Compact: the boost figure at 4.5:1 or more with 12 px of ground round it; it reads 4.3:1 at the shift.
 
-### 1. Open the thread
-Post the introduction with `DASH GtrNismoMfd` as its first line, the task, the rule files and what done looks like. Render the scaffold with `preview-export --cluster GtrNismoMfd` and keep its `02_mid_cruise` as the "before". Open a draft pull request with the first push.
-- Done when: the introduction is posted, the before render is kept, and a draft pull request exists.
+In the compact pair small spots of the pod ring also change between limiter on and off (69 px). The ring stands still there.
+Done when: one picture shows all seven beside `ref_01`, `ref_03` and `ref_11` at one size, and the passed board with its states is on its Penpot page.
 - Done: no
 
-### 2. Step 1: check and extend the research
-Check every RESEARCH.md point at its source; add the missing photos (a sharp NISMO red tach close-up, a night shot with the dimmer low, an 8-inch MFM gauge page); confirm the tach's scale end and the 2017+ MFM gauge drawing; compare the numeral type. Add the five-golden notes, a sibling check against `SkylineR34Mfd`, `ZNismoSport`, `HakosukaS20` and `Gt7ModularTripod`, and DGM10 sources.
-- Done when: RESEARCH.md says what was checked, corrected and added, with sources, and its LIBRARY GAP lines have gone to the coordinator.
+### 2. Carbon face, for the OSD option
+Lane: a review
+It renders without the 3070, with the `asset-forge` that GitHub builds from the branch (`gh-check.sh --forge`), so it runs beside item 1. Fix list of Check 2: flat tows shaded by direction only, dark tows at about a quarter of the lit ones, broken fibre streaks of 1 to 2 px, no drape. The broad sheen is the dash's light, not the tile's. File it in item 3's row; the default red face does not wait for it.
+Done when: on a 52 x 63 px patch at drawn size p95/p5 is about 9 and p75/p25 about 3.4 beside `ref_01`, and `D:\FH6\orchestrators\asset-check\VERDICTS.md` has a PASS for `face_carbon`.
 - Done: no
 
-### 3. Step 1: settle the open questions
-Decide, with reasons in RESEARCH.md: whether a speedometer dial stays (item 1); the slot grammar (each side one MFM page of three small cells, or one large graph plus one small, item 2); the gear position (real upper right with a larger pod, or the dial centre, item 3); segmented gear glyph or the brief's Saira Condensed 800 (item 4); the 12-lamp row as a departure from three lamps (item 5); the NISMO red chapter as the default face (item 6); the type (item 7); the Retro OSD keys (item 8, at least `GtrNismoMfdNeedle`, `GtrNismoMfdFace`, `GtrNismoMfdBacklight`).
-- Done when: each of RESEARCH.md section 9 items 1 to 8 has a recorded choice and `spec.md` lists the OSD keys.
+### 3. One plate round for every part
+Lane: the 3070, a review
+Rings, walls, hubs, dish, red plate, MFM trim and logo plate from one scene, by the Blender plan, with one ComfyUI grain in visible use. The red plate carries no baked edge. Asset check wants the FG1 to FG12 answers and the FG1 sheet with the row; quote the R0's ring values there. Lead · Design gets the plates with the picture of item 1.
+Done when: `VERDICTS.md` has a PASS for every plate of the red face, the grain shows at 1:1, and Lead · Design's stage 4 look is a yes.
 - Done: no
 
-### 4. Step 1b: reuse gate
-Run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 and write the inventory into RESEARCH.md: the dash's kit, the shared kits named in RESEARCH.md section 8, `needle_dial`, `seg7`, `shift`, `hero_gear`, `speed`, `label`, `housing.rs`, the hero library's materials.
-- Done when: the inventory is in RESEARCH.md.
+### 4. First build
+Lane: a build slot, the 3070, a review
+The Face light setting (Real, Dim, Dark) needs its own OSD key: `GtrNismoMfdBacklight` is the colour of the tooth line and the LCD.
+Done when: the dash draws r6 and its compact layout from live signals with all MFM pages and slots, `cargo test -p fh6-clusters gtr_nismo_mfd` and `dash_gates` pass, every tick stands in its pocket on a 6,000 and a 12,000 rpm car, and the direction check is in `HANDOVER.md`.
 - Done: no
 
-### 5. Step 2: Penpot board
-On page `07 · GtrNismoMfd`, draw the 3840 × 2160 board with the cockpit guide: the toothed carbon tach with its ring, the gear pod or window, the blue LCD quadrant with speed, the 12-lamp row, six slots on one 240 × 150 grid in real MFM styles, in four states, plus the custom-page and shift moments as motion notes, and the NISMO and plain carbon presets. Check the envelope and the square-emblem logo zone (AHP11). Write the page and board IDs into README.md; add the `Geom` zone table to `mod.rs`. Export to `D:\FH6\dashes\gtr_nismo_mfd\boards\`.
-- Done when: the board has four states, the IDs are in README.md, and the exports are on D:.
+### 5. Verify
+Lane: the 3070, a build slot, WSL goldens
+Done when: the flash audit over at least 21 held frames finds only the limiter piece; the 6,000 rpm car and a car with no shift cue are right; the blind read passes; the live bench is in budget active, parked and dimmed; and the goldens match twice on WSL lavapipe.
 - Done: no
 
-### 6. Step 3: ComfyUI
-Make the carbon-look meter surround and the display face's fine pattern with raw-material prompts, vet them at 1:1 (KPR8, KPR9), give each a row in the folder `ASSETS.md`, and put the masters in `D:\FH6\dashes\gtr_nismo_mfd\masters\`.
-- Done when: the textures are in git as runtime files with ledger rows, and their masters are on D:.
+### 6. Handover, closing review, panel, merge
+Lane: a review, a panel seat, WSL goldens
+Done when: every closing line is answered, the six-lead panel has run, each confirmed finding is fixed or reported, and `MERGED GtrNismoMfd` is posted.
 - Done: no
 
-### 7. Step 4: Blender
-Re-run `tach_ring_460` at about 26 px wide and render the gap parts with the hero library: the mesh-gear tooth ring with its emissive root mask, the carbon-weave face, the amber needle and black hub cap, the thick pod ring, the shared slot frame, at three light azimuths. Rows in `ASSETS.md`, masters on D:.
-- Done when: the rendered hardware is in `assets/clusters/gtr_nismo_mfd/` with rows and masters, and a 3× macro of ring and hub shows clean joinery.
-- Done: no
+## While you wait
 
-### 8. Step 5: first build and direction check
-Replace the scaffold with a first module that draws the Blender plate at full strength with the needle, lamps, gear, speed and slots roughed in. Render `02_mid_cruise`, post the first-build update, then run the DC review and post `DIRECTION CHECK GtrNismoMfd` with the decision.
-- Done when: the direction check is posted and its decision and findings are in the handover draft.
-- Done: no
+- Write the car's numbers from SKILLS.md as constants in the dash's module, and take the recipe's sizes from the same list.
+- Write the pure functions with their tests: tick and pocket angles for 5,000 to 15,000 rpm, the lamp's stages, the boost dial's two halves, the 20 s history buffer.
+- Write the needle's spring with a test that 60, 120 and 144 Hz give the same path.
+- Correct RESEARCH.md: the boost dial takes 120 and 80 degrees for each kgf/cm² (not 111 and 74), the needle has a tail and lies over the hub, the gear LCD holds an unlit A and M. Add the section "Housing in the wheel delete" that the shared rules ask for.
+- File the 2014 cabin photo (`n15` in the r6 generator) in the references folder with its source. Then look for a sharp NISMO red tach of 2020 or 2024 and a start-up video. Nissan's Japan and New Zealand NISMO pages gave a 404, and a parts listing refused the visit.
 
-### 9. Step 6: build
-Finish the cluster: θ(rpm) on the car's `max_rpm`, the red ticks and the real upshift logic, the gear change (LCD segment change or 1.12 → 1.0), the six slots from `GtrNismoMfdSlot1` to `GtrNismoMfdSlot6` (boost arc, G histories, accel and brake, steering, and the replacements of RESEARCH.md section 5), the Retro OSD keys. Keep `update()` and `draw()` allocation-free.
-- Done when: every part of the board is drawn from live telemetry and every OSD key changes the render believably.
-- Done: no
+## Open questions
 
-### 10. Step 7: verify
-Write the mapping tests (RESEARCH.md section 4), run `preview-export`, the goldens on lavapipe in WSL twice, `dash_gates`, clippy and rustfmt, the parked-state GPU measure and the live bench against a scaffold baseline. Check legibility under every needle, face and backlight choice.
-- Done when: every step 7 command passes with its output saved for the handover, GPU under 0.5 ms and CPU share under 0.3 ms.
-- Done: no
-
-### 11. Steps 8 and 9: product page and handover
-Generate `mockups/GtrNismoMfd/index.html`; check the OSD carousel, its option rows, the car-brand logo and the custom name in `preview-export --osd`. Write `HANDOVER.md` from the template with the before and after pair, perf numbers, assets, masters, parts kept, departures and every Retro OSD key.
-- Done when: the product page exists and HANDOVER.md has every section of the template.
-- Done: no
-
-### 12. Step 10: closing review, panel, merge
-Walk the closing checklist (lines 1 to 44, line 29 with the Retro rule), run the review skills once each, run the six-lead panel and its checker, fix what they confirm, then merge by AGENTS.md rule 16 and post the `MERGED GtrNismoMfd` line with the `origin/main` head.
-- Done when: the Done rule holds on `origin/main`.
-- Done: no
-
-## Review loop (2026-12-09)
-
-One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+| Question | Who answers | Since |
+|---|---|---|
+| Does the boost dial read kgf/cm² as in `ref_03`, or psi beside our mph? The 2015 US manual names no boost unit, and the R0 did not answer it | Lead · Design, with the plates | 2026-12-22 |
+| Is the NISMO's red plain or woven? `ref_11` is too small to tell | research: a sharp photo of the 2020 or 2024 car | 2026-12-22 |
+| Does the needle sweep at start-up? | research: a video of the car | 2026-12-22 |
