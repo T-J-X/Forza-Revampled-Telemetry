@@ -73,7 +73,7 @@ Worked out on 2026-12-22 from the code at `9353666c` and the render `D:\FH6\osd\
 
 - `clusters::liquid_glass`: `load_studio`, `studio_glass`, `aim_studio`. The OSD and that dash are one material. Its rod and cabochons are private drawing code (`draw_rev`, `draw_shift`), so sharing them is part of the flat-controls work.
 - Kit: `Kit::set_underlay` (dims the game), `set_pools` (black behind text), `set_world_veil` (dims the captured game), `Painter::set_backdrops(false)` and `set_min_text_px` (thumbnails), `Spring`, `Tween`.
-- What a dash offers: `catalog::shipped`, `housing::has_housing`, `weather::supported`, `common::charm`. A new per-dash row follows Housing and Weather, which come and go with the dash.
+- What a dash offers: `catalog::shipped`, `housing::has_housing`, `weather::supported`, `common::charm`, `common::face_light::supported`. A new per-dash row follows Housing, Weather and Face light: a line in `rows`, one in `select_theme`, so that the list is read again when the dash changes, and a test over the whole catalogue.
 - Seams: `CockpitFit`, `RevsBackend`, `KeyboardInjector`. A new backend needs no change in `draw.rs`.
 
 ## Commands

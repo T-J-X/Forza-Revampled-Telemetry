@@ -9,7 +9,7 @@ use crate::revs::{self, RevsBackend, RevsEdit, RevsMode, RevsView};
 use fh6_clusters::catalog::{self, Category, CAROUSEL_CATEGORIES};
 use fh6_clusters::common::charm::{self, CharmDecl, CharmFit, CharmLane};
 use fh6_core::config::FOV_RANGE;
-use fh6_core::{AppConfig, CharmId, ClusterTheme, ColorMode, LimiterStyle, LogoZone, PowerUnit, SpeedUnit};
+use fh6_core::{AppConfig, CharmId, ClusterTheme, ColorMode, FaceLight, LimiterStyle, LogoZone, PowerUnit, SpeedUnit};
 use fh6_kit::View;
 use std::fmt::{self, Write as _};
 
@@ -547,6 +547,9 @@ pub fn rows(tab: Tab, ctx: Ctx<'_>) -> RowList {
             if fh6_clusters::weather::supported(theme) {
                 r.push(RowId::Weather);
             }
+            if fh6_clusters::common::face_light::supported(theme) {
+                r.push(RowId::FaceLight);
+            }
             r.push(RowId::SpeedUnit);
             r.push(RowId::PowerUnit);
             if ctx.edit.revs.shown() {
@@ -842,7 +845,7 @@ pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
         RowId::CharmStyle => "Left and right pick this dash's charm",
         RowId::CharmSwing => "One choice for every charm; Still parks it",
         RowId::Weather => "Auto follows the game; one choice for all dashes",
-        RowId::ShiftPoint => "Auto: each car's own \u{b7} a % here replaces learned ones",
+        RowId::ShiftPoint => "Auto: each car's own \u{b7} or a % of its rev limit",
         RowId::FactorySwatches => "From the car's brand colours",
         RowId::Reroll => "Right rolls a new palette and keeps it",
         RowId::PaletteLock => "Off: a new palette for every car",
@@ -868,10 +871,18 @@ pub fn help_line(row: RowId, ctx: Ctx<'_>, out: &mut Line) -> bool {
         let shown = ctx.edit.live_dash;
         let dash = catalog::entry(shown.unwrap_or_else(|| theme_for_view(ctx.cfg, ctx.edit.view)));
         let light = match ctx.cfg.limiter_style {
-            _ if dash.is_some_and(|d| !d.limiter_light) => "Nothing flashes on this dash's limiter",
+            _ if dash.is_some_and(|d| !d.limiter_light) => "For your other dashes; this one stays lit on the limiter",
             LimiterStyle::Strobe => "Flashes ten times a second on the limiter",
             LimiterStyle::Breath => "Swells twice a second on the limiter, never dark",
             LimiterStyle::Steady => "Stays fully lit on the limiter; nothing flashes",
+        };
+        return out.write_str(light).is_ok();
+    }
+    if row == RowId::FaceLight && !ctx.edit.profile_override {
+        let light = match ctx.cfg.face_light {
+            FaceLight::Real => "Dial and metal as bright as on the real car",
+            FaceLight::Dim => "Dial and metal half as bright; live figures stay bright",
+            FaceLight::Dark => "Dial and metal low for the night; live figures stay bright",
         };
         return out.write_str(light).is_ok();
     }
@@ -1187,6 +1198,7 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
         _ => match row {
             RowId::EditView => out.write_str(view_label(edit.view)),
             RowId::Weather => out.write_str(cfg.weather().name()),
+            RowId::FaceLight => out.write_str(cfg.face_light.name()),
             RowId::CharmStyle => {
                 let theme = theme_for_view(cfg, edit.view);
                 let charm = charm_offer(cfg, edit).and_then(|(_, f)| charm::chosen(cfg, theme, f));
@@ -1512,6 +1524,10 @@ fn adjust_choice(row: RowId, d: i32, cfg: &mut AppConfig, edit: &mut EditState) 
             cfg.weather = cfg.weather().step(d);
             Effect::CHANGED
         }
+        RowId::FaceLight => {
+            cfg.face_light = cfg.face_light.step(d);
+            Effect::CHANGED
+        }
         RowId::CharmStyle => {
             let theme = theme_for_view(cfg, edit.view);
             let Some((_, fit)) = charm_offer(cfg, edit) else {
@@ -1615,9 +1631,10 @@ fn select_theme(cfg: &mut AppConfig, edit: &EditState, next: ClusterTheme) -> Ef
     let charm_next = offered_next && cfg.charm(next);
     Effect {
         changed: true,
-        // The Housing, Charm and Weather rows come and go with the dash.
+        // The Housing, Charm, Weather and Face light rows come and go with the dash.
         rows: fh6_clusters::housing::has_housing(before) != fh6_clusters::housing::has_housing(next)
             || fh6_clusters::weather::supported(before) != fh6_clusters::weather::supported(next)
+            || fh6_clusters::common::face_light::supported(before) != fh6_clusters::common::face_light::supported(next)
             || offered_before != offered_next
             || charm_before != charm_next,
         ..Effect::default()
@@ -1628,7 +1645,7 @@ fn select_theme(cfg: &mut AppConfig, edit: &EditState, next: ClusterTheme) -> Ef
 mod tests {
     use super::*;
     use crate::fit::ConfigOnlyFit;
-    use fh6_core::{FaceLight, WeatherMode};
+    use fh6_core::WeatherMode;
 
     fn ctx<'a>(cfg: &'a AppConfig, edit: &'a EditState) -> Ctx<'a> {
         Ctx {
