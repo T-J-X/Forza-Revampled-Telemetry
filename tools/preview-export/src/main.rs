@@ -65,6 +65,8 @@ const W: u32 = 3840;
 const H: u32 = 2160;
 const THUMB_FACTOR: u32 = 4;
 const DT: f32 = 1.0 / 60.0;
+/// Most frames a render is repeated while glyphs are still being added to the atlas.
+const MAX_GLYPH_PASSES: usize = 16;
 /// The car whose logo the previews show unless `--car` says otherwise: the 2021 Porsche 911 GT3.
 const DEFAULT_CAR: i32 = 3667;
 /// The driver's custom name in every preview config: what a dash's greeting says, and what the
@@ -162,7 +164,18 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
     Ok(args)
 }
 
+/// The checkout to work in: the nearest folder at or above the current one that holds the design
+/// tokens and the fonts, so an exe built elsewhere (GitHub's `check` workflow) works in any
+/// worktree. Without one, the checkout this exe was built from.
 fn workspace_root() -> PathBuf {
+    let is_repo = |d: &&Path| d.join("data/design_tokens.json").is_file() && d.join("assets/fonts").is_dir();
+    if let Some(found) = std::env::current_dir()
+        .ok()
+        .as_deref()
+        .and_then(|cwd| cwd.ancestors().find(is_repo))
+    {
+        return found.to_path_buf();
+    }
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     manifest
         .parent()
@@ -366,7 +379,7 @@ fn run() -> Result<()> {
             let mut stats = fh6_kit::FrameStats::default();
             let mut gpu_ms = None;
             let mut missing = 1;
-            for _ in 0..16 {
+            for _ in 0..MAX_GLYPH_PASSES {
                 if missing == 0 {
                     break;
                 }
