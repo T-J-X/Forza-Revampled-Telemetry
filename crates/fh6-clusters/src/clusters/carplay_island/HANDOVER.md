@@ -134,3 +134,32 @@ Blind read (seed 4107): gear 8/8, speed 8/8 within 1 mph, rev zone 8/8, shift li
 **Other measurements.** `flash --frames 30-41`: worst field and strip height yes; the G digits, the island's rim over the neck and the card's top at the neck's foot flicker at 30 Hz. `static`: "MPH" and "mi" at 0.735, the car at 0.284 (p95) and the rev lens's rim at 0.257 (p95) are over the 0.20 cap. `motion`: no stalls.
 
 **`design:design-critique`, once** (findings only). The gear reads first and the speed second, as intended. The bands compete with the figures because they are one flat saturated colour from end to end. Three type styles meet in one view (condensed gear, wide speed, humanist labels). The panel holds the least important data and takes the centre. The small text sits at three grey levels with no rule behind them. What works: the symmetry, the black, the island's lit states.
+
+## Rev limiter, RL1 to RL22 (draft of 2026-12-22, on the code of `6a2646e3`; walked again on the final build)
+
+"Picture" means that the line waits for render r4 with the final plates. The tests stand in `motion.rs`, `light.rs`, `geom.rs` and `mod.rs`.
+
+| Line | Answer | Evidence |
+|---|---|---|
+| RL1 main form | yes | the ring of light in the tach is the rev indication, as on Apple's display; the island is the category's own element (the Live Activity over the display) and one bar of light, no row of lamps |
+| RL2 one instrument | yes | the island, the ring round the gear and the violet zone all read one `RevCue`; `the_stages_come_in_order_and_release_120_rpm_lower` |
+| RL3 light inside its lens | picture | the bar has a core, a softer edge and a glow inside the capsule's glass; the scale's light is spread by the rendered channel. 4x crops with r4 |
+| RL4 four pictures | yes | rest short and dim, build-up grows from the middle, shift full and brightest, limiter half as bright with a gap round one white piece |
+| RL5 shift is steady | yes | `two_seconds_at_the_shift_point_never_show_the_limiter`; the flash audit of the held shift follows with r4 |
+| RL6 the limiter implies the shift | yes | the same stage test at shift points 0.80, 0.97 and 1.00 and at every limiter of RL15 |
+| RL7 no limiter from waiting | yes | two seconds between shift and limiter, 240 frames |
+| RL8 raw revs | yes | `RevCue::update` reads `Signals::rpm`, `shift_rpm`, `limiter_held` and `limiter_light_on`; the dash has no limiter or shift constant of its own |
+| RL9 on the crossing frame | yes | the same tests; `the_limiter_piece_follows_the_drivers_style_and_starts_lit` |
+| RL10 release | yes | 120 rpm lower for the build-up and the shift; an upshift ends the limiter's look on its frame (`the_limiter_look_ends_after_the_hold_an_upshift_or_a_lift`) |
+| RL11 the shift is brightest | picture | board R8.2 measured: shift 63.9k of light, limiter 59.4k, cruise 44.4k; again on r4 |
+| RL12 reads at 960 x 540 | picture | the island goes from 184 to 800 px and a ring closes round the gear |
+| RL13 only the limiter strobes | yes | one piece of 36 x 14 px. Drawn by the dash's code at a bounce of 8 % and 8 Hz with the light at rest: in the steady style no pixel changes, in the other two only the piece and the gear's slow pulse; again on r4 at 3, 5 and 8 % |
+| RL14 reduced flash | yes | the breath style, 2 Hz and 40 %; the shift stays steady; drawn with r4 |
+| RL15 the zone on the live car | yes | `the_rev_scale_holds_every_car`, limiters from 4,500 to above 20,000; `renders\2026-12-22_code4\rev_dial_four_cars.png` |
+| RL16 marks keep their places | yes | `the_numerals_never_touch`; above 12,000 rpm a numeral every 2,000 |
+| RL17 no shift cue | yes | `a_car_without_a_shift_cue_shows_only_its_limiter`: the island stays closed and only its middle speaks; the zone stays as print |
+| RL18 static cap | yes, by rulings | the lit scale is the live reading and copies a photographed display: its front stands at 0.75 at every reading (Lead · Design on R8, 2026-12-22) and Face light dims it. Everything else at rest is under 0.20 (`at_rest_no_rev_part_but_the_light_is_bright`) |
+| RL19 without colour | picture | shift against limiter: a full bar against a bar with a gap at half its light, and time |
+| RL20 the gear takes part | yes | the scale wraps the gear; at the shift point a violet ring closes round it, steady; on the limiter the gear has its 2 Hz pulse and no strobe stands beside it (the piece is in the island) |
+| RL21 the reference | yes | RESEARCH.md 10.9 and 10.10: on Apple's display the 7, the 8 and the ticks round them are printed in red and nothing asks for a shift; ours is the family's violet, and the island is this dash's own part |
+| RL22 the review set | picture | held shift and held limiter come with `preview-export`; the low and the high car with the viewer |
