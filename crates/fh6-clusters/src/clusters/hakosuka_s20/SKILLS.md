@@ -31,14 +31,14 @@ Recipe on the branch: Cycles at 128 samples, seed 4801, two light keys (l160, l1
 | Face screws, two on each large dial | black cross-head, 13 px, 56 px left and right of the pivot and 7 above it | one glint in the cross | none | missing; r5 has grey dots at 88 px | a screw, not a dot |
 | Limiter jewel, lens 28 px in a collar of 35, no label | a clear stone, dark when off and white when lit, `Part::jewel` | panes of light in the stone; colour on the collar | none | off and on rendered | a stone, not a dot |
 | Label plates of the small gauges | the face's black, raised | a curved edge that throws a line of shadow on the scale | none | missing | the pointer goes under it |
-| Pointers: two of 129 x 5.2, four small | orange `mat::enamel`, a slight ridge, blunt tip | live shadow on the face; 8 light renders | none | not rendered; vector on the board | a painted hand with thickness, its tail behind the hub |
+| Pointers: two of 129 x 8, four small, 5.6 wide | orange `mat::enamel`, a slight ridge, blunt tip | live shadow on the face; 8 light renders | none | not rendered; vector on the board | a painted hand with thickness, its tail behind the hub |
 | Hub, 35 px | `mat::polished` collar 3 px wide on a black skirt, round a flat matt cap | a glint on the collar, the skirt dark | none | rendered 40 px wide with a glossy dome, hardly visible | collar, skirt and cap told apart |
 | Cone round the face, r 172 to 206 | gloss black, `mat::matte` with `.rough(0.12)` to start | mirrors print and zone | none | missing | numerals upside down in it, faint |
 | Ring, at the cone's outer edge, r 206 to 209 | polished, .70, roughness .16 | broken where the hood shades it | none | nearly black: the whole cowl peaks at 0.15 | brightest 10 degrees at least 7 times the darkest |
 | Large hoods (496 round 344) | black padded PVC, .018; throat glossier, roughness .30 | rolled mouth lit on one side; a long reflection that ends before the cone | PVC grain | curved throat rendered 2026-12-16 (`a4023cc9`): a wide soft grey ring, no grain; the reflection at the top leans green (OKLCH hue 173, chroma 0.008), and on `ref_13` none does (hues 82, 271 and 301, chroma 0 to 0.009) | beside `ref_13`: near-black wall, one crisp window reflection, pebbles on the roll |
 | Small hoods (160 round 110) | the same | the same | PVC grain | as above | reads as a tube at its real size |
 
-No flat glass: its reflection would lie on live data (shared rules).
+Glass only as a weak layer of light of its own, on cone and rim: no reflection falls on live data (shared rules).
 
 ## Motion plan
 

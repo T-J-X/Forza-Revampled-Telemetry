@@ -46,14 +46,14 @@ You send it back when:
 
 - **Speed** is a needle on the right dial plus the odometer drum, once. There are no speed drums (option 1b, ruled in `BRIEFING.md` Update 11, 2026-12-09); only the compact layout has one small speed figure ([TASK.md](TASK.md), item 7).
 - **Order** as on the car: tachometer left, speedometer right. The gear drum in its own bay between them is a deliberate departure.
-- **Board r5 geometry** (Lead · Design, R0 PASS, 2026-12-16), 4K px: tach (1612, 1815), speedo (2228, 1815); mouth radius 248, face radius 172, lip 12, throat 62, chrome ring 3. Small dials at x 1280 and 2560, y 1735 and 1895, radius 80 round 55. Gear bay 112 x 224 at (1864, 1683), numeral in 200 px type, 142 px high. Odometer 134 x 43. It stands until r6 passes.
-- **Board r6 geometry** (drawn 2026-12-22, waits for its R0): tach (1610, 1815), speedo (2230, 1815); face radius 172, cone to 206, ring to 209, lip to 248, foot 251. Ticks end at 110, figures 26.7 px. Small dials at x 1280 and 2560, y 1729 and 1901, face 55, foot 80. Gear slot 98 x 218 at (1871, 1686), figure 134 px high. Jewel (1661, 1893). Everything else: `boards\r6\NOTES.md`.
+- **Board r5 geometry** (Lead · Design, R0 PASS, 2026-12-16), 4K px: tach (1612, 1815), speedo (2228, 1815); mouth radius 248, face radius 172, lip 12, throat 62, chrome ring 3. Small dials at x 1280 and 2560, y 1735 and 1895, radius 80 round 55. Gear bay 112 x 224 at (1864, 1683), numeral in 200 px type, 142 px high. Odometer 134 x 43. Replaced by r6.
+- **Board r6 geometry** (Lead · Design, R0 PASS, 2026-12-22 21:55 UTC): tach (1610, 1815), speedo (2230, 1815); face radius 172, cone to 206, ring to 209, lip to 248, foot 251. Ticks end at 110, figures 26.7 px. Small dials at x 1280 and 2560, y 1729 and 1901, face 55, foot 80. Gear slot 98 x 218 at (1871, 1686), figure 134 px high. Jewel (1661, 1893). Everything else: `boards\r6\NOTES.md`.
 - **Scales** as on the car: 0 to 240 km/h, with doubled figures for a car whose stored top speed lies above it (TASK.md, item 1); 0 to 100 (x100 rpm) over 250 degrees, 0 at -125, 25 degrees for each 1,000 rpm. The speed scale's sweep is about 270 degrees; its yellow starts at 100 km/h and turns red at 195 (`ref_13`: half a block of each between 190 and 200).
 - **Housing:** each dial in its own hood, no slab (ruled at r2 and r3). Over the car's own dash they stand on the scrim's black glass, 12 px past every mark (RESEARCH.md section 12).
-- **Colours:** needle #DB8D04, face #202020, print #F6F6F6 on the car, #7A7A76 on r5 and #B4B3B0 on r6 (one constant 0.45, by general rule A once the R0 says yes; #7A7A76 stays as Face light "Dark"), yellow #EEDB02 to #B6B025, red #B82429 to #A2131A.
+- **Colours:** needle #DB8D04, face #202020, print #F6F6F6 on the car, #7A7A76 on r5 and #B4B3B0 on r6 (one constant 0.45, by general rule A, photo `ref_20`; #7A7A76 stays as Face light "Dark"), yellow #EEDB02 to #B6B025, red #B82429 to #A2131A.
 - **Small dials** show what the game sends: AMP is longitudinal G, OIL is torque in kgf·m, TEMP is tyre temperature, FUEL is fuel. The handover lists this as a change from the car.
 - **No second hand.** The brief's red peak-hold needle went at r3 and does not return: the car has none on its rev counter (Lead · Design, 2026-12-22 07:40 UTC).
-- **Needles** stop short of the numerals. r6 has the car's own lengths: tip 97 px, where the band begins, tail 32, width 5.2 (r5: 135 and 18).
+- **Needles** stop short of the numerals. r6 has the car's own lengths: tip 97 px, where the band begins, tail 32, width 8 as on the car, 1.75 times a tick; the small ones 5.6 (Lead · Design, 2026-12-22 22:07 UTC, after r6 had drawn 5.2 and 3.4).
 - **Materials:** padded black PVC cowls and a matt black face of plastic sheet, silk-screened, as [the maker of the reproduction face](https://car.watch.impress.co.jp/docs/news/1485447.html) describes the original. The recipe's card stock was a guess, and crackle paint is wrong for this car.
 - **OSD keys:** `HakosukaNeedle`, `HakosukaFace`, `HakosukaLamp`, `HakosukaLampLevel`, `HakosukaBezel`, `HakosukaSurround`.
 
@@ -68,7 +68,7 @@ No quote about this dash is on file. These bind it through the category:
 
 ## The rev limiter
 
-As on board r6, which waits for its R0 (r5's own version is in its `NOTES.md`). The car's own printed zone, lit from behind; the gear slot answers it; one jewel strobes. The zone starts at the live car's shift point, not at a fixed number: yellow over the 500 rpm before it, red from it to the last tick.
+As on board r6 (R0 PASS). The car's own printed zone, lit from behind; the gear slot answers it; one jewel strobes. The zone starts at the live car's shift point, not at a fixed number: yellow over the 500 rpm before it, red from it to the last tick.
 
 | State | What shows |
 |---|---|
@@ -93,8 +93,9 @@ Deep glossy black tubes, not flat rings; the glossy black cone round the face, w
 | What | Where |
 |---|---|
 | Photos | `D:\FH6\dashes\hakosuka_s20\references\` (`ref_13` speedometer close-up is the master; 18 and 20 the tach face square on; 21 a 2000GT binnacle square on, with cone and small gauge; 14 the GT-R's hoods) |
-| Board in force until r6 passes | `D:\FH6\dashes\hakosuka_s20\boards\r5\` (`gen_r5.js.txt`) |
+| Board r5, replaced by r6 | `D:\FH6\dashes\hakosuka_s20\boards\r5\` (`gen_r5.js.txt`) |
 | Board r6: pictures, notes, generator, checks | `D:\FH6\dashes\hakosuka_s20\boards\r6\` (`NOTES.md`, `src\`, `checks\`) |
+| Lead · Design and orch-retro on r6 | `D:\FH6\dashes\hakosuka_s20\boards\r6\review_lead-design\`, `review_orch-retro\` |
 | Lead · Design on r5 | `D:\FH6\dashes\hakosuka_s20\boards\r5_review_orch-reviewers\` |
 | Masters | `D:\FH6\dashes\hakosuka_s20\masters\` |
 | Parts set in place | `D:\FH6\dashes\hakosuka_s20\renders\2026-12-16_blender_r5b\` (before the curved throat) |

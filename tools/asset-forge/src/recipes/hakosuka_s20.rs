@@ -32,6 +32,10 @@ use std::fmt::Write as _;
 use std::path::Path;
 use std::time::Duration;
 
+mod print;
+#[cfg_attr(not(test), allow(dead_code))]
+mod scene;
+
 const DIR: &str = "assets/clusters/hakosuka_s20";
 const SCALE: f32 = 2.0;
 const MARGIN: f32 = 6.0;

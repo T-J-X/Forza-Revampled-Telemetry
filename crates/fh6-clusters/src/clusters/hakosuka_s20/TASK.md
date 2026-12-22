@@ -2,35 +2,32 @@
 
 ## Now
 
-- Stage: board. r6 is drawn, checked and on the Penpot page. It waits for its gate: orch-retro first, then Lead · Design (request `D:\FH6\orchestrators\reviewers\requests\20261222-2140_HakosukaS20_board_r6_R0.md`).
-- TJX asked for it in this dash's chat on 2026-12-22 about 20:05 UTC: "start board r6 now". That lifts the pace for the board. The Blender round and the code wait until Lead · Efficiency rings with a free place (`orchestrators\ETA-ALL-DASHES.md`, line 6).
-- Boards, generator, notes, checks: `D:\FH6\dashes\hakosuka_s20\boards\r6\`, `NOTES.md` first. Penpot: r5 at y 9400, r6 from y 11900.
-- On the branch, not on `main`: the recipe and the Blender parts at r5 sizes, with the curved throat since 2026-12-22 (`a4023cc9`). r6 replaces them all, so they did not go to Asset check. The dash itself is not written: `mod.rs` is the scaffold on the branch and on `main` (`9cdcf267`).
-- GitHub's check of `d017c5b6` (run 51152872969, 2026-12-22): every test and every build green. `lint` is red on the formatting of two inherited recipes, `glyph_dot_matrix.rs` and `synthwave_outrun.rs`, and stops there, so clippy has not run on the merged head. Leave both as they are: they do not come along to the final branch. This dash's own recipe is formatted.
-- Needs: the review, then the 3070, then a build slot, WSL goldens and a panel seat.
+- Stage: Blender round, first look test. Board r6 has its R0 PASS (Lead · Design, 2026-12-22 21:55 UTC, six times yes; `boards\r6\review_lead-design\FINDINGS.md`), with three sizes changed at 22:07 UTC (item 1).
+- TJX, in this dash's chat: "start board r6 now" (2026-12-22, about 20:05 UTC) and "Yeah" to the Blender round as the next step (about 22:00 UTC). So this dash may put one look test of up to 5 minutes in line with merge priority (BRIEFING section 3). The full plate round still waits for a place from Lead · Efficiency and orch-retro.
+- On the branch, not on `main`: the whole instrument set as one 3D scene, `tools/asset-forge/src/recipes/hakosuka_s20/scene.rs`, with `print.rs` for the car's figures; and Tools · Blender's film library, merged from `claude/tools-blender-film` (draft PR 268), which has to reach `main` before this dash. The recipe file itself still draws the parts at r5 sizes. The dash is not written: `mod.rs` is the scaffold on the branch and on `main` (`9cdcf267`).
+- GitHub's check of `d017c5b6` (run 51152872969, 2026-12-22): every test and every build green; `lint` red on the formatting of two inherited recipes, `glyph_dot_matrix.rs` and `synthwave_outrun.rs`. Leave both as they are: they do not come along to the final branch.
+- Needs: the 3070, then a build slot, WSL goldens and a panel seat.
 
 ## Next action
 
-Read the answer to r6 in `D:\FH6\orchestrators\mail\HakosukaS20.md`. On a PASS: item 2, with the places and sizes of r6's `NOTES.md`. On a BACK: copy `boards\r6\src\*.txt` into a working folder without the `.txt`, change `gen_r6.js` or `compose_r6.py`, then `bash finish.sh` draws all twelve states, runs every check and saves them (2 minutes, processor only; set the paths in `board.sh` and `finish.sh` first).
+Look at the look test in `D:\FH6\dashes\hakosuka_s20\renders\` beside TJX's film (`beside_film.py`) and answer the film question first. Then change light, heights or finishes with `asset-forge hero-scene` and no build, and put the next look test in line. The scene files are written by `HAKOSUKA_SCENES=<folder> cargo test -p asset-forge hakosuka`, through `work-build.sh`.
 
 ## Left, in order
 
 ### 1. Board r6
-Lane: a review
 
-Drawn from the car's measures (RESEARCH.md 11.9) and Lead · Design's answers 179 to 183. What it settles:
-- the dials: ticks end at 110 px of a 172 px face, through the band; figures 26.7 px high, traced from `ref_20`, hung by their nearest edge; both counter wells; the pointer with its tail; black cone with the mirrored print and the broken bright ring;
-- the mph face TJX drives with, 0 to 160, yellow from 62 and red from 121; km/h as on `ref_13`; both also with doubled figures, for a car whose own stored top speed lies above the scale. They change only at a standstill or with the next car;
-- the print at one constant 0.45 by general rule A. At 0.195 no figure passes the glance;
-- the limiter: the zone on the scale, two lamps at the ends of the gear slot at the shift, a line round the gear and one 28 px jewel on the limiter;
-- BEAM and CHG dark, BRAKE with the handbrake; the logo or name 230 px wide at (1920, 2028).
+R0 PASS on 2026-12-22. All places and sizes: `boards\r6\NOTES.md`. Changed or settled after it (both reviews in `boards\r6\`; no new R0):
+- large pointers 8 px wide, small ones 5.6; trip counter 17.9 px and odometer 19.6 px high, weight 700, both at 4.5:1 as live figures;
+- the "10" of the gear drum narrower at the same height (as drawn it is 113.6 px wide, the opening 86);
+- above 10,000 rpm the rev face has doubled figures (0 to 200), above 20,000 tripled ones (0 to 300), chosen at a car change or a standstill, never under way; the speedometer's doubled figures follow the same rule;
+- the gear's white on the limiter at least as light as the cream before it; the line round the gear is light from the two lamps, weakest place 3:1.
 
-Done when: Lead · Design passes r6 with, at 4x, no numeral on a tick, the band or the edge; all printed zones at 2.5:1 or more; and the logo or name readable at 1:1.
-- Done: no
+The next picture shows cruise, shift, limiter, a 10 and one car above 10,000 rpm, with TJX's own logo in the brand zone.
+- Done: yes, `278d7746`
 
 ### 2. All parts in one Blender round
 Lane: the 3070
-Every row of the Blender plan, after its four changes, at r6's sizes. Tools · Blender is putting the film's light and parts into the hero library: look at its branch before writing a light of your own. The PVC picture comes first, drawn again as a patch (SKILLS.md, "Grains"): `tile-vet` refuses today's tile. The still parts as one assembly; the pointers in 8 light renders; the drum with 12 faces; the counter wheels. The next queue slot then settles light, grain, depth and the moving parts at once.
+Every row of the Blender plan, after its four changes, at r6's sizes, from the one scene in `scene.rs`. No figure is baked into a plate: the print is a layer of its own. The glass is a weak layer of light of its own too, and it stays off the live data (shared rules). What Lead · Design will look for on the first proof: a sheet with grain, the hood's shadow lying across the face, vinyl lips that catch the lamp on one side and go black on the other, bright rings with one gleam that dies away, pointers with a body and a shadow. The PVC picture comes first, drawn again as a patch (SKILLS.md, "Grains"): `tile-vet` refuses today's tile. The still parts as one assembly; the pointers in 8 light renders; the drum with 12 faces; the counter wheels. The next queue slot then settles light, grain, depth and the moving parts at once.
 The first question, before the photo and the numbers: at its own size, beside TJX's film render, is it as real, yes or no (Project Lead, 2026-12-22 20:00 UTC, after TJX's "this is not the insane realistic" on the Bugatti). `python -I D:\FH6\orchestrators\reviewers\film-bar\beside_film.py <4K still> <sheet.png>`; the sheet goes with every plate. The parts of 2026-12-16 are a no: lit part median 0.024, p95 0.039 and nothing over 0.20, against 0.034, 0.262 and 7% in the film. No edge gleams and the light hardly travels (`renders\2026-12-16_blender_r5c\beside_film.png`).
 Done when: that answer is yes; the speedometer beside `ref_13` and a film still has no part that reads flatter; every static highlight stays at 0.35 or less with p95 at 0.20 or less on both keys; every moving part turns round its pivot without a wobble; and each part has a master and a runtime file.
 - Done: no
@@ -68,7 +65,7 @@ The 1200 x 540 layout with a board and an R0 of its own (shared rules, 2026-12-2
 - Write `scale.rs` without a `Painter`: rpm and speed to angle, numerals by their nearest edge, the zone from the live shift point. Test a car that shifts at 6,000 rpm, one at 12,000, an EV with no shift cue, 0 and 240 km/h on their ticks, and the doubled figures of item 1.
 - Write `counter.rs`: the yellow wheel from the distance, every other wheel by carry. Test 099.9 to 100.0, a jump in distance and a pause, at 60, 120 and 144 Hz.
 - Bring in the drum of PaganiHorologerie and the needle of `porsche_analog/readout.rs` with their tests (SKILLS.md, "Reuse").
-- Write the recipe's new scene: hood, cone, wells, hub, screws, zone light, slot lamps, and the PVC at tile 890. Compile it later, with the first build slot.
+- Add to the scene: the light behind the zone, the two slot lamps and the jewel, each as an emission pass, and the PVC at tile 890.
 - Put the fields of the small gauges and the counters into this dash's row of the telemetry matrix.
 - Build the FG1 sheet with a free place for our render: `ref_13`, `ref_21` and the film's `07-gear-train-wheels.png` at one scale.
 

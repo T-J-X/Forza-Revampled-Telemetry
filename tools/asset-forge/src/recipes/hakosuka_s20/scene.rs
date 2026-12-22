@@ -1,0 +1,685 @@
+//! The Hakosuka's instruments as **one** lit scene (board r6): six dials deep in padded black vinyl,
+//! their sheets, gloss cones and bright rings, the two counters, the pointers over their hubs, and the
+//! gear on its drum between the dials.
+//!
+//! Every part stands at its real height under [`Rig::film`], so the hoods shade the sheets, the cones
+//! mirror the print, and the pointers throw their shadow. The layers the cluster needs are this same
+//! scene with the other parts unseen: each is lit as it is in the car.
+//!
+//! Places and sizes are board r6's, with the pointers and counter figures that Lead · Design allowed
+//! after it (2026-12-22 22:07 UTC). Local px round the cockpit anchor, y down; the sheets lie at z = 0.
+//! No figure is baked into a plate: the print is a layer of its own ([`PRINT`]).
+use super::print::figure;
+use crate::error::Result;
+use crate::hero::edge::{EdgeSpec, Plate};
+use crate::hero::film::{cover_glass, void};
+use crate::hero::frame::Frame;
+use crate::hero::geom::{Mesh, Outline, Profile};
+use crate::hero::lettering::{Face, Mark};
+use crate::hero::mat::{self, metal, Mat};
+use crate::hero::part::Part;
+use crate::hero::rig::Rig;
+use crate::hero::{Passes, Scene};
+use std::f32::consts::FRAC_PI_2;
+
+/// The rev counter, the speedometer, and the small dials (AMP over OIL, TEMP over FUEL).
+pub const TACH: [f32; 2] = [-310.0, -20.0];
+pub const SPEEDO: [f32; 2] = [310.0, -20.0];
+pub const SMALL: [[f32; 2]; 4] = [[-640.0, -106.0], [-640.0, 66.0], [640.0, -106.0], [640.0, 66.0]];
+/// Where the ticks of a large dial end.
+const T: f32 = 110.0;
+/// Height of its figures, and how much heavier the strokes are than the car's, so that they read at
+/// the glance.
+const FIGURE: f32 = 26.7;
+const MORE: f32 = 0.8;
+/// How far out each figure stands: its nearest point is 1.075 T from the pivot, as on the car.
+const REVS: [f32; 11] = [
+    129.06, 131.08, 134.42, 136.13, 134.95, 131.87, 134.90, 133.88, 134.27, 133.53, 139.18,
+];
+const MPH: [f32; 9] = [130.15, 133.92, 134.91, 135.70, 131.88, 137.63, 138.30, 137.99, 138.50];
+/// The coloured band behind the ticks.
+const BAND: [f32; 2] = [97.0, T];
+/// Shift point of the review car, where yellow turns to red.
+const SHIFT: f32 = 8439.0;
+/// The gear's slot: centre, width, height.
+pub const SLOT: [f32; 4] = [0.0, -40.0, 98.0, 218.0];
+/// The jewel under the last tick of the rev counter.
+pub const JEWEL: [f32; 2] = [TACH[0] + 51.0, TACH[1] + 78.0];
+/// Pivot of a small pointer under the centre of its dial, and where its ticks end.
+const PIVOT: f32 = 48.0;
+const REACH: f32 = 60.0;
+
+/// A dial's depth, seen from above: radius of the sheet, of the cone's end, of the bright ring, of the
+/// throat, of the lip and of the foot, and the height of the lip over the sheet.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Cowl {
+    sheet: f32,
+    cone: f32,
+    ring: f32,
+    throat: f32,
+    lip: f32,
+    foot: f32,
+    high: f32,
+}
+const BIG: Cowl = Cowl {
+    sheet: 172.0,
+    cone: 206.0,
+    ring: 209.0,
+    throat: 236.0,
+    lip: 248.0,
+    foot: 251.0,
+    high: 82.0,
+};
+const LITTLE: Cowl = Cowl {
+    sheet: 55.0,
+    cone: 71.5,
+    ring: 73.0,
+    throat: 75.0,
+    lip: 79.0,
+    foot: 80.0,
+    high: 36.0,
+};
+
+impl Cowl {
+    /// Height of the cone's upper end. It leans 60 degrees: from straight above it mirrors the sheet, a
+    /// spot r px outside the sheet's edge shows what lies 2 r px inside it.
+    fn rise(&self) -> f32 {
+        (self.cone - self.sheet) * 60.0_f32.to_radians().tan()
+    }
+}
+
+/// What the instruments show.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Shown {
+    pub rpm: f32,
+    pub mph: f32,
+    pub gear: char,
+    /// Trip counter, tenths last, and odometer.
+    pub trip: [char; 4],
+    pub odo: [char; 5],
+    /// The small pointers, degrees from the middle of their dial.
+    pub small: [f32; 4],
+}
+
+/// The names of the parts that are print.
+pub const PRINT: [&str; 6] = [
+    "print_white",
+    "print_yellow",
+    "print_red",
+    "counter_white",
+    "counter_yellow",
+    "gear_figure",
+];
+
+/// The rev counter's scale, degrees clockwise from 12: 0 to 10,000.
+fn revs(rpm: f32) -> f32 {
+    -125.0 + rpm.clamp(0.0, 10_000.0) * 0.025
+}
+
+/// The speedometer's scale: 0 to 160 mph.
+fn speed(mph: f32) -> f32 {
+    -135.0 + 270.0 * mph.clamp(0.0, 160.0) / 160.0
+}
+
+/// `r` px from `at` at `deg` clockwise from 12.
+fn polar(at: [f32; 2], r: f32, deg: f32) -> [f32; 2] {
+    let (s, c) = deg.to_radians().sin_cos();
+    [at[0] + r * s, at[1] - r * c]
+}
+
+/// Black padded vinyl with its pebble.
+fn vinyl() -> Mat {
+    mat::leather([0.018, 0.018, 0.019], 3.0)
+        .rough(0.40)
+        .set("sheen", 0.0)
+        .named("vinyl")
+}
+
+/// The matt printed sheet: a fine even grain and no gleam.
+fn sheet() -> Mat {
+    Mat::new("metal", "sheet")
+        .color([0.036, 0.036, 0.037])
+        .rough(0.62)
+        .set("metallic", 0.0)
+        .set("finish", "bead")
+        .set("grain", 1.6)
+}
+
+fn plastic(name: &str, level: f32, rough: f32) -> Mat {
+    Mat::new("dielectric", name)
+        .color([level, level, level * 1.04])
+        .rough(rough)
+}
+
+/// The white silk-screen.
+fn white() -> Mat {
+    mat::ink([0.80, 0.79, 0.76]).rough(0.55).named("print_white")
+}
+
+/// The cone, the bright ring and the hood of the dial at `at`.
+fn cowl(name: &str, at: [f32; 2], c: Cowl) -> Vec<Part> {
+    let up = c.rise();
+    let cone = Profile::new().sharp(c.sheet - 0.4, -0.7, 0).sharp(c.cone + 0.1, up, 0);
+    let ring = Profile::new()
+        .sharp(c.cone, up - 1.0, 0)
+        .round(c.cone, up + 1.8, 0, 0.9)
+        .round(c.ring, up + 1.8, 0, 0.9)
+        .sharp(c.ring, up - 4.0, 0);
+    let (inside, outside) = if c.sheet > 100.0 { (12.0, 8.5) } else { (1.8, 2.1) };
+    let hood = Profile::new()
+        .sharp(c.ring - 0.2, up - 1.5, 0)
+        .round(c.throat, c.high, 0, inside)
+        .round(c.lip + 2.0, c.high, 0, outside)
+        .sharp(c.foot, 0.0, 0);
+    let gloss = mat::piano_black().rough(0.05).set("coat", 0.0).named("cone");
+    let bright = mat::polished(metal::STEEL).rough(0.12).named("ring");
+    vec![
+        Part::lathe(&format!("{name}_cone"), at, 0.0, cone.build(), vec![gloss]),
+        Part::lathe(&format!("{name}_ring"), at, 0.0, ring.build(), vec![bright]),
+        Part::lathe(&format!("{name}_hood"), at, 0.0, hood.build(), vec![vinyl()]),
+    ]
+}
+
+/// The speedometer's two windows: centre, width, height.
+fn windows() -> [[f32; 4]; 2] {
+    let [x, y] = SPEEDO;
+    [
+        [x, y - 0.35 * T, 0.86 * T, 0.29 * T],
+        [x, y + 0.405 * T, 0.89 * T, 0.33 * T],
+    ]
+}
+
+/// The speedometer's sheet, which rolls down into its two windows.
+fn speedo_sheet() -> Result<Part> {
+    let mut plate = Plate::new(Outline::circle(SPEEDO, BIG.sheet + 0.6), 6.0)
+        .border(EdgeSpec::rolled(0.5))
+        .crowned(0.0, 0.0);
+    for [x, y, w, h] in windows() {
+        plate = plate.opening(Outline::rrect(x, y, w, h, 0.06 * T, 10), EdgeSpec::rolled(3.4));
+    }
+    let wall = plastic("window_wall", 0.004, 0.7);
+    Part::machined(
+        "speedo_sheet",
+        -6.0,
+        &plate,
+        &[sheet(), sheet(), sheet(), wall, sheet()],
+    )
+}
+
+/// A drum on a level shaft: `w` wide, radius `r`, its crest at height `top`, seen `half` px up and down.
+fn drum(name: &str, at: [f32; 2], [w, r, half]: [f32; 3], top: f32, mat: Mat) -> Part {
+    const N: usize = 48;
+    let end = (half / r).clamp(-1.0, 1.0).asin();
+    let mut m = Mesh {
+        smooth: true,
+        ..Mesh::default()
+    };
+    for i in 0..=N {
+        let a = end * (2.0 * i as f32 / N as f32 - 1.0);
+        for x in [-0.5 * w, 0.5 * w] {
+            m.verts.push([x, r * a.sin(), top - r + r * a.cos()]);
+        }
+    }
+    for i in 0..N as u32 {
+        let k = 2 * i;
+        m.faces.push(vec![k, k + 2, k + 3, k + 1]);
+        m.mats.push(0);
+    }
+    Part::mesh(name, at, 0.0, m, vec![mat])
+}
+
+/// `marks` as print `up` px over the surface `ground`.
+fn printed(name: &str, face: &Face, marks: &[Mark], ground: impl Fn(f32, f32) -> f32, mat: Mat) -> Result<Part> {
+    let mesh = face.draw(marks)?.raised(ground, 0.35, 0.1);
+    Ok(Part::mesh(name, [0.0, 0.0], 0.0, mesh, vec![mat]))
+}
+
+/// Height of a drum's surface at `y`.
+fn over(y: f32, centre: f32, r: f32, top: f32) -> f32 {
+    top - r + (r * r - (y - centre).powi(2)).max(0.0).sqrt()
+}
+
+/// The counters in the speedometer's windows, and their figures.
+fn counters(shown: &Shown) -> Result<Vec<Part>> {
+    const CREST: f32 = -5.5;
+    let face = Face::new("Barlow Semi Condensed", 700)?;
+    let size = |cap: f32| cap / face.capital(1.0).max(0.1);
+    let [trip, odo] = windows();
+    let black = plastic("counter_drum", 0.010, 0.42);
+    let mut parts = Vec::new();
+    let (mut light, mut tenths) = (Vec::new(), Vec::new());
+    let turn = |h: f32| [0.92 * h, 0.56 * h];
+    for (name, [x, y, w, h]) in [("trip", trip), ("odo", odo)] {
+        let back = Outline::rrect(x, y, w + 8.0, h + 8.0, 2.0, 4);
+        parts.push(Part::extrude(&format!("{name}_back"), back, -48.0, 1.0, 0.0, void()));
+    }
+    let [r, half] = turn(trip[3]);
+    for (i, c) in shown.trip.iter().enumerate() {
+        let at = [trip[0] + (i as f32 - 1.5) * 0.243 * trip[2], trip[1]];
+        let name = format!("trip_drum_{i}");
+        parts.push(drum(&name, at, [0.150 * trip[2], r, half], CREST, black.clone()));
+        let mark = Mark::word(&c.to_string(), [at[0], at[1] + 0.5], size(17.9));
+        if i == 3 { &mut tenths } else { &mut light }.push(mark);
+    }
+    // The car has a grey plate between two drums of the trip counter.
+    for i in 0..3 {
+        let x = trip[0] + (i as f32 - 1.0) * 0.243 * trip[2];
+        let o = Outline::rrect(x, trip[1], 0.080 * trip[2], 0.80 * trip[3], 0.6, 3);
+        let grey = plastic("counter_plate", 0.10, 0.45);
+        parts.push(Part::extrude(
+            &format!("trip_plate_{i}"),
+            o,
+            CREST - 3.0,
+            4.0,
+            0.5,
+            grey,
+        ));
+    }
+    let [r5, half5] = turn(odo[3]);
+    for (i, c) in shown.odo.iter().enumerate() {
+        let at = [odo[0] + (i as f32 - 2.0) * 0.180 * odo[2], odo[1]];
+        let name = format!("odo_drum_{i}");
+        parts.push(drum(&name, at, [0.168 * odo[2], r5, half5], CREST, black.clone()));
+        light.push(Mark::word(&c.to_string(), [at[0], at[1] + 0.5], size(19.6)));
+    }
+    let ground = |_: f32, y: f32| {
+        if y < SPEEDO[1] {
+            over(y, trip[1], r, CREST)
+        } else {
+            over(y, odo[1], r5, CREST)
+        }
+    };
+    let (white, yellow) = (white().named("counter_white"), mat::ink([0.80, 0.55, 0.03]));
+    parts.push(printed("counter_white", &face, &light, ground, white)?);
+    parts.push(printed(
+        "counter_yellow",
+        &face,
+        &tenths,
+        ground,
+        yellow.named("counter_yellow"),
+    )?);
+    Ok(parts)
+}
+
+/// A part of the ring between two angles, as an SVG shape.
+fn arc(at: [f32; 2], from: f32, to: f32) -> Mark {
+    let steps = (to - from).abs().ceil().max(1.0) as usize;
+    let on = |r: f32, i: usize| polar(at, r, from + (to - from) * i as f32 / steps as f32);
+    let ring = (0..=steps)
+        .map(|i| on(BAND[1], i))
+        .chain((0..=steps).rev().map(|i| on(BAND[0], i)));
+    let line: Vec<String> = ring.map(|p| format!("{} {}", p[0], p[1])).collect();
+    Mark::Svg(format!(r#"<path d="M{}Z"/>"#, line.join("L")))
+}
+
+/// A tick of a large dial.
+fn tick(at: [f32; 2], deg: f32, long: bool) -> Mark {
+    let (from, width) = if long { (0.786, 0.026) } else { (0.855, 0.0126) };
+    Mark::line(polar(at, from * T, deg), polar(at, T, deg), width * T + MORE + 0.65)
+}
+
+/// Everything that is silk-screened on the sheets.
+fn print() -> Result<Vec<Part>> {
+    let words = Face::new("Barlow Condensed", 600)?;
+    let size = |cap: f32| cap / words.capital(1.0).max(0.1);
+    let mut light = Vec::new();
+    for i in 0..=20 {
+        light.push(tick(TACH, revs(i as f32 * 500.0), i % 2 == 0));
+    }
+    for (i, r) in REVS.iter().enumerate() {
+        let deg = revs(i as f32 * 1000.0);
+        light.push(figure(&(i * 10).to_string(), polar(TACH, *r, deg), FIGURE, MORE));
+    }
+    for i in 0..=16 {
+        light.push(tick(SPEEDO, speed(i as f32 * 10.0), i % 2 == 0));
+    }
+    for (i, r) in MPH.iter().enumerate() {
+        let deg = speed(i as f32 * 20.0);
+        light.push(figure(&(i * 20).to_string(), polar(SPEEDO, *r, deg), FIGURE, MORE));
+    }
+    let [x, y] = TACH;
+    light.push(figure("X100", [x, y + 0.49 * T], 0.136 * T, 0.7));
+    light.push(figure("RPM", [x, y + 0.79 * T], 0.168 * T, MORE));
+    light.push(figure("MPH", [SPEEDO[0], y + 0.76 * T], 0.157 * T, MORE));
+    for (text, at) in [
+        ("BRAKE", [x - 0.31 * T, y + 1.055 * T]),
+        ("BEAM", [x + 0.31 * T, y + 1.055 * T]),
+        ("CHG", [SPEEDO[0], y + 1.055 * T]),
+    ] {
+        light.push(Mark::word(text, at, size(12.4)));
+    }
+    for (i, [cx, cy]) in SMALL.into_iter().enumerate() {
+        light.extend(small_print(i, [cx, cy + PIVOT], &words));
+    }
+    let yellow = [
+        arc(TACH, revs(SHIFT - 500.0), revs(SHIFT)),
+        arc(SPEEDO, speed(62.0), speed(121.0)),
+    ];
+    let red = [
+        arc(TACH, revs(SHIFT), revs(10_000.0)),
+        arc(SPEEDO, speed(121.0), speed(160.0)),
+    ];
+    // The band is under the ticks: a hair lower.
+    let paint = |name: &str, rgb: [f32; 3]| mat::ink(rgb).rough(0.55).named(name);
+    Ok(vec![
+        printed("print_white", &words, &light, |_, _| 0.0, white())?,
+        printed(
+            "print_yellow",
+            &words,
+            &yellow,
+            |_, _| -0.2,
+            paint("print_yellow", [0.80, 0.53, 0.011]),
+        )?,
+        printed(
+            "print_red",
+            &words,
+            &red,
+            |_, _| -0.2,
+            paint("print_red", [0.42, 0.016, 0.020]),
+        )?,
+    ])
+}
+
+/// The three ticks and signs of a small dial round its pivot `at`.
+fn small_print(i: usize, at: [f32; 2], words: &Face) -> Vec<Mark> {
+    let signs = [["-", "0", "+"], ["0", "3", "6"], ["50", "90", "130"], ["E", "½", "F"]][i.min(3)];
+    let mut out = Vec::new();
+    for (k, text) in signs.into_iter().enumerate() {
+        let (deg, middle) = (23.0 * (k as f32 - 1.0), k == 1);
+        let from = REACH * if middle { 0.78 } else { 0.74 };
+        let width = if middle { 2.4 } else { 3.6 };
+        out.push(Mark::line(polar(at, from, deg), polar(at, REACH, deg), width));
+        let far = REACH + if middle { 12.5 } else { 14.0 };
+        let [x, y] = polar(at, far, if middle { deg } else { deg * 1.14 });
+        match text {
+            "-" => out.push(Mark::line([x - 6.5, y], [x + 6.5, y], 3.8)),
+            "+" => {
+                out.push(Mark::line([x - 6.5, y], [x + 6.5, y], 3.8));
+                out.push(Mark::line([x, y - 6.5], [x, y + 6.5], 3.8));
+            }
+            _ if text.bytes().all(|b| b.is_ascii_digit()) => out.push(figure(text, [x, y], 17.5, 1.0)),
+            _ => out.push(Mark::word(text, [x, y], 17.5 * 1.06 / words.capital(1.0).max(0.1))),
+        }
+    }
+    out
+}
+
+/// An outline turned to `deg` round its own origin and moved to `at`.
+fn placed(points: &[[f32; 2]], at: [f32; 2], deg: f32) -> Outline {
+    let (s, c) = deg.to_radians().sin_cos();
+    let turned = points
+        .iter()
+        .map(|p| [at[0] + p[0] * c - p[1] * s, at[1] + p[0] * s + p[1] * c]);
+    Outline::closed(turned.collect())
+}
+
+/// A pointer at `deg`: an orange bar with a rounded tip, from `tail` px behind the pivot to `tip`.
+fn pointer(name: &str, at: [f32; 2], deg: f32, [tail, tip, wide]: [f32; 3], z: f32) -> Part {
+    let h = 0.5 * wide;
+    let mut right = vec![[0.7 * h, tail - 1.0], [h, tail - 2.4], [h, -(tip - 1.5 * wide)]];
+    let (from, to, by) = (-(tip - 1.5 * wide), -tip, -(tip - 0.45 * wide));
+    right.extend((1..8).map(|i| {
+        let t = i as f32 / 8.0;
+        let bend = |a: f32, b: f32, c: f32| (1.0 - t).powi(2) * a + 2.0 * t * (1.0 - t) * b + t * t * c;
+        [bend(h, 0.92 * h, 0.0), bend(from, by, to)]
+    }));
+    let left = right.iter().rev().map(|p| [-p[0], p[1]]);
+    let points: Vec<[f32; 2]> = right.iter().copied().chain([[0.0, -tip]]).chain(left).collect();
+    let paint = mat::ink([0.86, 0.30, 0.010]).rough(0.34).named("pointer");
+    Part::extrude(name, placed(&points, at, deg), z, 0.38 * wide, 0.15 * wide, paint)
+}
+
+/// The hub over a large pointer: a bright collar round a flat grey cap.
+fn hub(name: &str, at: [f32; 2]) -> Vec<Part> {
+    let collar = Profile::new()
+        .sharp(13.3, 14.0, 0)
+        .round(13.6, 21.5, 0, 1.3)
+        .round(17.5, 21.5, 0, 1.9)
+        .sharp(17.5, 6.0, 0);
+    let bright = mat::polished(metal::STEEL).rough(0.10).named("collar");
+    let cap = plastic("hub_cap", 0.055, 0.36);
+    vec![
+        Part::lathe(&format!("{name}_collar"), at, 0.0, collar.build(), vec![bright]),
+        Part::face(&format!("{name}_cap"), at, 19.0, 13.8, cap),
+    ]
+}
+
+/// A black pan head with a cross, turned to `deg`.
+fn screw(name: &str, at: [f32; 2], deg: f32) -> Vec<Part> {
+    let (r, high) = (0.06 * T, 3.0);
+    let mut p = Profile::new();
+    for i in 0..=8 {
+        let t = i as f32 / 8.0;
+        p = p.line(0.78 * r * t, high - 0.7 * t * t, 0, false);
+    }
+    for i in 1..=6 {
+        let a = FRAC_PI_2 * i as f32 / 6.0;
+        let out = r * (0.78 + 0.22 * a.sin());
+        p = p.line(out, high - 0.7 - 1.7 * (1.0 - a.cos()), 0, false);
+    }
+    let oxide = mat::machined_alu()
+        .color([0.085, 0.086, 0.092])
+        .rough(0.34)
+        .named("screw");
+    let mut parts = vec![Part::lathe(name, at, 0.0, p.sharp(r, 0.0, 0), vec![oxide])];
+    let bar = [[-1.0, -0.58 * r], [1.0, -0.58 * r], [1.0, 0.58 * r], [-1.0, 0.58 * r]];
+    for (k, turn) in [deg, deg + 90.0].into_iter().enumerate() {
+        let slot = placed(&bar, at, turn);
+        parts.push(Part::extrude(
+            &format!("{name}_slot_{k}"),
+            slot,
+            high - 0.25,
+            0.3,
+            0.0,
+            void(),
+        ));
+    }
+    parts
+}
+
+/// An unlit tell-tale: a low dome in its thin black seat.
+fn lens(name: &str, at: [f32; 2], r: f32, rgb: [f32; 3]) -> Part {
+    let glass = mat::enamel(rgb).rough(0.10).set("sss", 0.0).named(name);
+    let seat = plastic("lens_seat", 0.006, 0.4);
+    Part::dome(name, at, 0.0, r, 0.34 * r, 1.4, [glass, seat])
+}
+
+/// The jewel under the last tick: a clear dome over a dark well, in a bright collar.
+fn jewel() -> Vec<Part> {
+    let collar = Profile::new()
+        .sharp(13.8, 1.0, 0)
+        .round(14.0, 6.0, 0, 1.0)
+        .round(17.5, 6.0, 0, 1.7)
+        .sharp(17.5, 0.0, 0);
+    let bright = mat::polished(metal::STEEL).rough(0.10).named("collar");
+    let glass = mat::piano_black()
+        .color([0.012, 0.011, 0.010])
+        .rough(0.05)
+        .set("coat", 0.0)
+        .named("jewel");
+    let seat = plastic("lens_seat", 0.006, 0.4);
+    vec![
+        Part::lathe("jewel_collar", JEWEL, 0.0, collar.build(), vec![bright]),
+        Part::dome("jewel_lens", JEWEL, 1.0, 14.0, 6.4, 0.0, [glass, seat]),
+    ]
+}
+
+/// The raised plate with a sagging edge that hides the pivot of a small pointer.
+fn small_plate(name: &str, [x, y]: [f32; 2]) -> Part {
+    let mut line: Vec<[f32; 2]> = (0..=24)
+        .map(|i| {
+            let t = i as f32 / 24.0;
+            [x - 50.0 + 100.0 * t, y + 3.0 + 2.0 * t * (1.0 - t) * 38.0]
+        })
+        .collect();
+    // Back along the sheet's edge, 1 px inside it.
+    let end = (3.0_f32 / 50.0).atan();
+    line.extend((0..=40).map(|i| {
+        let a = end + (std::f32::consts::PI - 2.0 * end) * i as f32 / 40.0;
+        [x + 54.0 * a.cos(), y + 54.0 * a.sin()]
+    }));
+    let satin = plastic("small_plate", 0.030, 0.42);
+    Part::extrude(name, Outline::closed(line), 8.5, 2.6, 1.0, satin)
+}
+
+/// The slot of the gear: a padded edge round it, and the drum with its figure.
+fn slot(gear: char) -> Result<Vec<Part>> {
+    let [x, y, w, h] = SLOT;
+    let (r, crest) = (150.0, 9.0);
+    let edge = Plate::new(Outline::rrect(x, y, w, h, 10.0, 12), 34.0)
+        .border(EdgeSpec::rolled(3.0))
+        .crowned(0.0, 0.0)
+        .opening(Outline::rrect(x, y, w - 12.0, h - 12.0, 5.0, 10), EdgeSpec::rolled(3.0));
+    let face = Face::new("Barlow Condensed", 600)?;
+    let mark = [figure(&gear.to_string(), [x, y], 134.0, 3.2)];
+    let paint = mat::ink([0.88, 0.875, 0.86]).rough(0.5).named("gear_figure");
+    let black = plastic("gear_drum", 0.012, 0.46);
+    let ground = |_: f32, py: f32| over(py, y, r, crest);
+    Ok(vec![
+        Part::machined("slot_edge", 0.0, &edge, &[0; 5].map(|_| vinyl()))?,
+        drum("gear_drum", [x, y], [w - 10.0, r, 0.5 * h - 4.0], crest, black),
+        printed("gear_figure", &face, &mark, ground, paint)?,
+    ])
+}
+
+/// All the instruments, showing `shown`.
+pub fn unit(shown: &Shown) -> Result<Scene> {
+    let mut s = Scene::new(
+        "hakosuka_s20_unit",
+        Frame::rect(-740.0, -290.0, 1480.0, 560.0).scaled(2.0),
+    );
+    s.rig = Rig::film(1480.0).at(0.0, -20.0, 0.0);
+    s.eye = Some([0.0, -20.0, 1300.0]);
+    s.passes = Passes::BEAUTY;
+    s.swing.clear();
+
+    s.add(Part::face("tach_sheet", TACH, 0.0, BIG.sheet + 0.6, sheet()));
+    s.add(speedo_sheet()?);
+    for (name, at, deg) in [("tach", TACH, revs(shown.rpm)), ("speedo", SPEEDO, speed(shown.mph))] {
+        s.parts.extend(cowl(name, at, BIG));
+        for (side, dx, turn) in [("w", -0.51 * T, 28.0), ("e", 0.51 * T, 64.0)] {
+            let name = format!("{name}_screw_{side}");
+            s.parts.extend(screw(&name, [at[0] + dx, at[1] - 0.06 * T], turn));
+        }
+        let bar = [0.29 * T, 0.885 * T, 8.0];
+        s.add(pointer(&format!("{name}_pointer"), at, deg, bar, 11.0));
+        s.parts.extend(hub(&format!("{name}_hub"), at));
+    }
+    for (i, at) in SMALL.into_iter().enumerate() {
+        let name = ["amp", "oil", "temp", "fuel"][i];
+        s.add(Part::face(
+            &format!("{name}_sheet"),
+            at,
+            0.0,
+            LITTLE.sheet + 0.6,
+            sheet(),
+        ));
+        s.parts.extend(cowl(name, at, LITTLE));
+        let pivot = [at[0], at[1] + PIVOT];
+        let bar = [-14.0, REACH - 1.0, 5.6];
+        s.add(pointer(&format!("{name}_pointer"), pivot, shown.small[i], bar, 5.0));
+        s.add(small_plate(&format!("{name}_plate"), at));
+    }
+    let [x, y] = TACH;
+    let red = [0.055, 0.0025, 0.0025];
+    s.add(lens("brake_lens", [x - 0.31 * T, y + 1.265 * T], 9.6, red));
+    s.add(lens(
+        "beam_lens",
+        [x + 0.31 * T, y + 1.265 * T],
+        9.6,
+        [0.0025, 0.012, 0.055],
+    ));
+    s.add(lens("charge_lens", [SPEEDO[0], y + 1.24 * T], 8.3, red));
+    s.parts.extend(jewel());
+    s.parts.extend(slot(shown.gear)?);
+    s.parts.extend(counters(shown)?);
+    s.parts.extend(print()?);
+    Ok(s)
+}
+
+/// What the glass of the six dials mirrors: the same room, with nothing under the glass.
+pub fn glass(shown: &Shown) -> Result<Scene> {
+    let mut s = unit(shown)?;
+    s.name.push_str("_glass");
+    s.parts = s.parts.into_iter().map(Part::unseen).collect();
+    for (i, at) in [TACH, SPEEDO].into_iter().chain(SMALL).enumerate() {
+        let c = if i < 2 { BIG } else { LITTLE };
+        s.add(Part::face(
+            &format!("glass_{i}"),
+            at,
+            c.rise() + 0.6,
+            c.cone,
+            cover_glass(),
+        ));
+    }
+    Ok(s)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    /// `02_cruise` of board r6: 5,200 rpm in 4th at 118 mph.
+    const CRUISE: Shown = Shown {
+        rpm: 5200.0,
+        mph: 118.0,
+        gear: '4',
+        trip: ['0', '1', '9', '4'],
+        odo: ['0', '4', '5', '2', '4'],
+        small: [1.84, -7.82, -2.76, 8.28],
+    };
+
+    #[test]
+    fn every_part_has_a_name_of_its_own() {
+        let s = unit(&CRUISE).unwrap();
+        let names: HashSet<&str> = s.parts.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names.len(), s.parts.len());
+        assert!(PRINT.iter().all(|n| names.contains(n)), "{names:?}");
+    }
+
+    #[test]
+    fn the_scales_stand_where_the_board_has_them() {
+        assert_eq!((revs(0.0), revs(10_000.0), revs(5200.0)), (-125.0, 125.0, 5.0));
+        assert_eq!((speed(0.0), speed(160.0)), (-135.0, 135.0));
+        assert!((speed(118.0) - 64.125).abs() < 1e-3);
+        // A pointer ends short of the ticks, and past the band's inner edge.
+        assert!(0.885 * T > BAND[0] && 0.885 * T < T);
+    }
+
+    #[test]
+    fn the_cones_mirror_the_figures_and_no_hood_touches_its_neighbour() {
+        // The figures lie 118 to 160 px out; the cone shows them inside its own width.
+        let shown = |r: f32| BIG.sheet + 0.5 * (BIG.sheet - r);
+        assert!(shown(160.0) > BIG.sheet && shown(118.0) < BIG.cone);
+        assert!(BIG.high > BIG.rise() && LITTLE.high > LITTLE.rise());
+        let gap = |a: [f32; 2], b: [f32; 2], r: f32| (a[0] - b[0]).hypot(a[1] - b[1]) - r;
+        assert!(gap(SMALL[0], SMALL[1], 2.0 * LITTLE.foot) >= 10.0);
+        assert!(gap(TACH, SMALL[0], BIG.foot + LITTLE.foot) >= 10.0);
+        assert!(gap(TACH, SMALL[1], BIG.foot + LITTLE.foot) >= 10.0);
+        // The slot stands between the hoods.
+        assert!(SPEEDO[0] - BIG.foot - 0.5 * SLOT[2] >= 9.9);
+    }
+
+    /// The scenes are written for look tests: `HAKOSUKA_SCENES=<folder> cargo test -p asset-forge
+    /// hakosuka` and then `asset-forge hero-scene`.
+    #[test]
+    fn the_layers_are_complete() {
+        let whole = unit(&CRUISE).unwrap();
+        let print = whole.clone().print_pass(&PRINT, 0.0);
+        let glass = glass(&CRUISE).unwrap();
+        let seen = |s: &Scene| {
+            s.parts
+                .iter()
+                .filter(|p| p.seen == crate::hero::part::Seen::Yes)
+                .count()
+        };
+        assert_eq!((seen(&whole), seen(&print), seen(&glass)), (whole.parts.len(), 6, 6));
+        if let Some(dir) = std::env::var_os("HAKOSUKA_SCENES").map(std::path::PathBuf::from) {
+            for s in [&whole, &print, &glass] {
+                let text = serde_json::to_string(&s.to_json(&dir)).unwrap();
+                std::fs::write(dir.join(format!("hero_{}.json", s.name)), text).unwrap();
+            }
+        }
+    }
+}

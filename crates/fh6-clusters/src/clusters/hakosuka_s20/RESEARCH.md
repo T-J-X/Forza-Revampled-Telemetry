@@ -354,4 +354,5 @@ TJX drives in the cockpit without a wheel, and no factory dial may show. Each of
 - **Picture:** `D:\FH6\dashes\hakosuka_s20\boards\r6\on_the_carbon_cover.png`, 1:1, over `assets/scrim/plate/frosted/body.png` at one position of its light.
 - **Why not the car's own binnacle:** the six hoods are one padded moulding there. A moulding of our own would be the slab again, and it would hide the plate the driver picks in the OSD.
 - **Light:** nothing of the dash lights the carbon; the lit zone and the jewel fall on cone and hood only.
-- **Open:** Orchestrator · Scrim & dash fit builds the pane and fits it for each car, once r6 has passed.
+- **Where the car's own display is only dimmed** (TJX, 2026-12-22 about 21:50 UTC, to every chat): the same pane of black glass, not a carbon housing. The six hoods are the housing here, as on the car, and between them the pane is OLED black, so no dimmed dial shows through. The next picture shows it once over a dimmed car display.
+- **Open:** r6 has passed, so Orchestrator · Scrim & dash fit can build the pane, fit it for each car and fill this dash's row in `binnacle.rs`.
