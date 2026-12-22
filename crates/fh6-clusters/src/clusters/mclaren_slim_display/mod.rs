@@ -31,6 +31,8 @@ mod fold;
 mod hardware;
 #[cfg(test)]
 mod projection;
+#[cfg(test)]
+mod rev_scale;
 mod readout;
 
 use readout::{Left, Readout};
