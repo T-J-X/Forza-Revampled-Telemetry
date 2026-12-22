@@ -243,8 +243,8 @@ const LED_RIM: f32 = 0.5;
 /// ([`LimiterLamps`]), and that core.
 const CORE_LEDS: [usize; 2] = [TOP_LEDS / 2 - 1, TOP_LEDS / 2];
 const LIMITER_CORE: LimiterCore = LimiterCore {
-    hot: Vec2 { x: 17.0, y: 7.0 },
-    sigma: 1.9,
+    hot: Vec2 { x: 20.0, y: 8.0 },
+    sigma: 1.7,
 };
 /// The rev gauge's lit band: its strength under the scale ring and at its inner edge, and the
 /// bright edge under the ring: its strength at the band's start (its head is at full strength)
