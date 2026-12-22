@@ -14,6 +14,7 @@
 //! - [`mat`]: the PBR cookbook as data (metals by measured F0, finishes, glass, leather …).
 //! - [`geom`]: lathe profiles with fillets, outlines, needle blades, all in px.
 //! - [`edge`]: the machined edge (lip, ledge, land, wall), cut into a plate or turned as a rim.
+//! - [`hand`]: hands and needles, lit from all round.
 //! - [`lens`]: lenses, lamp caps and stones, unlit and as a light layer.
 //! - [`part`]: bezels, faces, rings, crystals, domes, housings, needles, stitches.
 //! - [`bpy`]: the Blender side, a Rust string constant.
@@ -24,6 +25,7 @@ pub mod demo;
 pub mod edge;
 pub mod frame;
 pub mod geom;
+pub mod hand;
 pub mod lens;
 pub mod mat;
 pub mod part;
@@ -100,6 +102,8 @@ pub struct Scene {
     pub passes: Passes,
     /// AO distance (px).
     pub ao_px: f32,
+    /// Lights that stand still while the swing turns the rest, by name: a lamp of the car, a window.
+    pub still: Vec<&'static str>,
 }
 
 /// Where a render's passes landed.
@@ -137,6 +141,7 @@ impl Scene {
             samples: 256,
             passes: Passes::ALL,
             ao_px: 30.0,
+            still: Vec::new(),
         }
     }
 
@@ -180,7 +185,8 @@ impl Scene {
         out
     }
 
-    /// The rest rig plus one rig per swing azimuth (the key, sky and rims all turn with it).
+    /// The rest rig plus one rig per swing azimuth (the key, sky and rims all turn with it, except
+    /// the lights named in [`Scene::still`]).
     #[must_use]
     pub fn rigs(&self) -> Vec<Rig> {
         let rest = self.rig.clone();
@@ -188,7 +194,7 @@ impl Scene {
         let mut v = vec![rest.clone()];
         for &az in &self.swing {
             let mut r = rest.clone();
-            for l in &mut r.lights {
+            for l in r.lights.iter_mut().filter(|l| !self.still.contains(&l.name)) {
                 l.az += az - base;
             }
             r.hdri_rot += az - base;
@@ -425,6 +431,17 @@ mod tests {
         for r in &rigs {
             assert!(((r.lights[3].az - r.lights[0].az) - 180.0).abs() < 1e-4);
         }
+    }
+
+    #[test]
+    fn a_named_light_stands_still_while_the_key_swings() {
+        let mut s = Scene::new("t", Frame::square(0.0, 0.0, 600.0));
+        s.rig = s.rig.surround(600.0);
+        s.still = vec!["cyc_n"];
+        let rigs = s.rigs();
+        let az = |r: &Rig, name: &str| r.lights.iter().find(|l| l.name == name).map(|l| l.az);
+        assert!(rigs.iter().all(|r| az(r, "cyc_n") == Some(-90.0)));
+        assert_eq!(az(&rigs[1], "cyc_e"), Some(rig::SWING[1] - rig::SWING[0]));
     }
 
     #[test]
