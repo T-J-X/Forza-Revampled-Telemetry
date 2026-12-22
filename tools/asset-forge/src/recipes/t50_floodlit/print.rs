@@ -98,16 +98,11 @@ fn on_plates(side: f32) -> [String; 3] {
     let auto = word("AUTO", [-2.0, -28.2], 7.0, PLATE_INK);
     let mark = |r: f32, deg: f32, strokes: &str| drawn(polar(r, deg), PLATE_INK, strokes);
     if side < 0.0 {
-        let steps: String = [("1", 52.0), ("2", 80.0), ("3", 108.0)]
-            .map(|(n, deg)| {
-                let [x, y] = polar(30.5, deg);
-                word(n, [x, y + 2.3], 6.2, PLATE_INK)
-            })
-            .concat();
-        [format!("{auto}{steps}"), auto.clone(), auto]
+        // The fan's 1, 2 and 3 stand on the car's wider plate, past the edge of this one.
+        [auto.clone(), auto.clone(), auto]
     } else {
         [
-            mark(32.0, 8.0, &round(4, 20.0, VANE)) + &scale(-104.0, -14.0, 3),
+            mark(32.0, 14.0, &round(4, 20.0, VANE)) + &scale(-62.0, -6.0, 3),
             mark(31.5, 6.0, HEAT) + &scale(-150.0, -14.0, 4),
             mark(31.5, -26.0, SEAT) + &mark(31.5, 14.0, SEAT),
         ]
@@ -157,6 +152,8 @@ pub fn lay(ctx: &Ctx, im: &mut Img, frame: [f32; 4]) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::plate::switch_plate;
+    use super::super::sculpt::inner;
     use super::*;
 
     const FRAME: [f32; 4] = [-744.0, -294.0, 1488.0, 608.0];
@@ -206,13 +203,15 @@ mod tests {
     #[test]
     fn the_plates_print_lies_between_the_grip_and_the_plates_edge() -> Result<()> {
         let ink = ink(&rows(on_plates, true))?;
-        assert!(ink.len() > 300, "{} px of ink", ink.len());
+        assert!(ink.len() > 200, "{} px of ink", ink.len());
+        let plate = switch_plate();
         for [x, y] in ink {
             let foot = CAPS
                 .iter()
                 .map(|c| (x.abs() - c[0] - LEAN[0]).hypot(y - c[1] - LEAN[1]))
                 .fold(f32::MAX, f32::min);
             assert!((24.0..40.0).contains(&foot), "ink {foot} px from a foot at {x} {y}");
+            assert!(inner(&plate, x.abs(), y) > 0.0, "ink off the plate at {x} {y}");
         }
         Ok(())
     }
@@ -221,7 +220,6 @@ mod tests {
     fn the_words_are_the_cars_own() {
         let print = rows(on_plates, true) + &rows(on_caps, false);
         assert_eq!(print.matches(">AUTO<").count(), 4);
-        assert!([">1<", ">2<", ">3<"].iter().all(|n| print.matches(n).count() == 1));
     }
 
     #[test]

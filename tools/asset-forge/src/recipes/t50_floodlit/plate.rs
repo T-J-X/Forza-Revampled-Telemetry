@@ -916,9 +916,14 @@ fn carrier(grow: f32, web: f32) -> Vec<P2> {
     closed(p)
 }
 
+/// The outline of the right row's plate, which carries the print round the switches' feet.
+pub fn switch_plate() -> Vec<P2> {
+    carrier(0.0, 0.0)
+}
+
 /// The cast nacelle, the polished lip and the black plate of the switch block.
 fn switch_block() -> [Mesh; 3] {
-    let (cast_body, lip, plate) = (carrier(9.0, 1.0), carrier(1.5, 1.5), carrier(0.0, 0.0));
+    let (cast_body, lip, plate) = (carrier(9.0, 1.0), carrier(1.5, 1.5), switch_plate());
     [
         body(&cast_body, 1.0, 0.0, |_, _, d| 9.0 + 11.0 * round_over(d, 10.0) / 10.0),
         body(&lip, 0.7, 10.0, |_, _, d| 20.6 + round_over(d, 1.1)),

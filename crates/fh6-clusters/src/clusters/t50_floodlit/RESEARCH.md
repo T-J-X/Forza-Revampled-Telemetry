@@ -402,15 +402,32 @@ The rail has a rung every 100 rpm at both ends of the scale only, as on the car.
 - **Inner wall:** at night it is the brightest large area of the dial, so the lamps light a conical wall, not only a lip.
 - **Thousand marks:** raised metal blocks that stand from the wall across the rail, not printed ticks.
 - **Brows:** smooth navy leather (ref_09). Dark suede lines the hood's underside, blue suede the lower dash (ref_02, ref_06, ref_08).
-- **Switches:** they stand beside the screens in every press photo, so they are part of the binnacle here. The carriers are bright bead-blasted aluminium (ref_09), the lightest hardware on the dash after the dial's wall; the knobs are black with straight flutes and a thin white ring at the foot.
+- **Switches:** they stand beside the screens in every press photo, so they are part of the binnacle here. The carriers are bright bead-blasted aluminium (ref_09); the plates on them are dark grey with white print, and the knobs black with straight flutes, a smooth thick rim, a flat recessed face and a dim red-brown dot (ref_08).
 
-**Read again at 4x and 6x (2026-12-22), after the board had passed.** The needle, the streaks and the blocks are among the five questions with Lead · Design.
+**Read again at 4x and 6x (2026-12-22), after the board had passed.** Lead · Design answered what follows from it at 13:07 UTC; board, code and recipe hold it.
 - **Needle:** a parallel blade 5.0 to 5.9 px wide that ends at r 179. The raised blocks start at r 190, so the car's needle never touches them.
 - **Streaks:** straight, not bent. Each runs through the dial's centre toward its lamp, 2.6 to 3.0° wide at half height and equally bright from hub to rim; only lamps that stand far away compared with the dial give that. The bend read earlier came from the photo's perspective.
 - **Blocks:** bars as tall as the wall is deep, with a dark top (0.03), lit flanks and a thin bright chamfer on every edge, and their own shadow on the wall.
 - **The 4** is open at the top.
 - **Wall:** brightest just under the lip, about six times darker at its foot.
-- **Grain:** fine turned grooves 1.5 to 2 px apart with low contrast, about 15% either way.
+- **Rim (ref_08, unrolled, our px):** r 226 to 252 nearly black (0.006 to 0.012 of white), one thin light line at 254 to 256 all the way round, a dark step at 256 to 259, then a light band at 260 to 268 with 160 places 2.25° apart: a small square notch at each, except under a smooth key block at twelve.
+- **Panel under the dial:** dark satin, from the pod down to the rail's foot between the two struts.
+- **Suede (ref_02, one photo px = 0.52 of ours):** brushed, the strokes from the upper left to the lower right and twice as long as wide. Contrast (deviation of the light's logarithm) by the size of the marks: under 0.7 px 0.113, to 1.4 px 0.072, to 2.8 px 0.081, to 5.6 px 0.115, to 11 px 0.159, to 22 px 0.207.
+- **Grain:** fine turned grooves 1.5 to 2 px apart with low contrast; along a streak the brightness ripples by 7 to 9%.
+- **How the lamps' colour changes with their level (ref_01):** green against blue 0.27 where the light is 0.012 to 0.05 of white, 0.34 at 0.08 to 0.12, 0.41 at 0.12 to 0.2, 0.53 at 0.2 to 0.35, 0.69 above that. Weak light is a deeper blue.
+
+**Each streak's strength (ref_01, the brightest of the twelve = 1 = 0.33 of white).** A lamp makes one streak on its own side of the hub and one opposite. The second pair of numbers says how many times brighter each is at the rim than half way out.
+
+| Lamp (from twelve, clockwise) | Own side | Opposite | Rim, own side | Rim, opposite |
+|---|---|---|---|---|
+| 326° | 0.61 | 0.48 | 1.2 | 1 |
+| 62° | 0.42 | 0.10 | 2 | 1.4 |
+| 96° | 0.76 | 0.14 | 1.5 | 1.6 |
+| 178° | 0.30 | 0.40 | 1 | 1 |
+| 208° | 0.21 | 0.06 | 1 | 1 |
+| 292° | 0.26 | 1.0 | 1.2 | 1 |
+
+Across a streak at r 125 the light keeps 72% of its peak 1° off, 48% at 1.5°, 31% at 2°, 13% at 3°, 8% at 4°, 5% at 5° and 2% at 8°.
 
 | Departure from the car | Why |
 |---|---|

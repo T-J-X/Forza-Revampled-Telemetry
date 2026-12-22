@@ -7,7 +7,8 @@
 - Every note of both is on the board since 08:22 UTC (`P2_board_after_fixes.png`): a gap before the peak figure and before HP, the brows inside x 1176 to 2664, the 12 o'clock window dark until the limiter, and at the shift a black ground with amber only in the rays and on a brighter rim. The plate has to follow that ground.
 - Lead · Design answered the five photo questions on 2026-12-22 at 13:07 UTC (`boards\v5_review_orch-reviewers\FINDINGS.md`, last section): needle tip at 179 with parallel sides, straight streaks each at its own strength, the redline as red cells in the unbroken rail with the car's step behind them, block tops steel at 0.03, shadows as deep as their lamp's share. Also yes: the open 4 and the blue (.012, .42, 1). "The plate can go"; no new board round, the redline is looked at once, with the plate at stage 4. All of it is on the board (patch 40, `boards\v5\p40\`, every check printed yes; redline 2.6:1 at worst, print needs 2.5) and in the code.
 - Since `ce1d62ad` (2026-12-22 11:54 UTC) the dash draws board v5, with plain shapes where the rendered parts will go: `dial.rs`, `hardware.rs`, `panels.rs` and `mod.rs`, on top of `motion.rs`, `scale.rs` and `screens.rs`. The round 4c drawing is gone, and with it the test that hid the limiter in top gear. Its plate files in `assets/clusters/t50_floodlit/` are not drawn any more; they go when the new ones come. The goldens are stale until then.
-- Two light tests in Blender (`D:\FH6\dashes\t50_floodlit\look\`, `look2_vs_car.png`) settled how the dial is lit: turned metal under small lamps that stand far away gives the car's streaks, 2.6 to 3.0 degrees wide and equally bright from hub to rim. Their fault was an offset: the hero library's brushed-metal bump does not fade with a long grain and pushed every streak 42 px past the hub. `mat::spun` with `.set("across", true)` (PR 189) does it right.
+- Four look tests in Blender (`D:\FH6\dashes\t50_floodlit\look\`, the picks and why in `DECISIONS4.md`) settled the metal and the light. Turned metal under a lamp that stands far away gives the car's streaks; the cuts must be finer than a pixel (0.35 to 0.7 px), because coarser ones show steps along a streak. The rim has the car's 160 notches, its key block and one light line. The housing takes its light from above, through a strip like the windscreen, and is exposed 1.6 stops down.
+- All of that is in the recipe since `5eeaa5eb` (13:44 UTC), with each lamp's two streaks at the strength of photo 01, the panel under the dial, a white needle, and a computed start picture for the suede, because words alone gave draped cloth.
 - Round 4c passed the plate's 1:1 look (Lead · Design, 2026-12-16), Asset check, 20 dash tests, `dash_gates`, clippy, fmt, and goldens twice on WSL lavapipe (`b2adc340`). Board v5 replaces its hardware, so all of it runs again.
 - Measured on round 4c: GPU p99 0.287 ms; flash audit yes over 27 limiter frames; gear 13.5:1 or better, speed 6.8:1 or better, printed scale 2.2:1. Board v5 gives the scale 3.0 to 5.3:1 (the chat's numbers, in its R0 request).
 - Answered no at the direction check: a cold reader did not recognise the car, and the face, lenses and panes read as flat layers.
@@ -16,7 +17,7 @@
 
 ## Next action
 
-Look test 4 (`D:\FH6\dashes\t50_floodlit\look\`, `look4.log`): twelve cuts of the turned face, the bezel after photo 08 (160 notches, key block at twelve, one light line, black inner wall), the panel under the dial, smoother leather, and six suedes at 1024 px. Pick one of each beside photos 01, 02 and 08, write why, port the winners into `plate.rs` and the recipe, give each lamp's near and far streak its strength, then render suede and plate v4 once, at full size.
+Look test 5 (`D:\FH6\dashes\t50_floodlit\look\`, `look5.log`): the suede at three strengths over the computed start picture, the face's last four cuts, and the housing with every picked value at two keys. Pick beside photos 01, 02 and 08, write why in `DECISIONS4.md`, and put the numbers into the recipe: `RESTYLE`, `SKIRT`, `MARKS`, the light and the materials. Then build `asset-forge` in the build lane and render suede and plate v4 once, at full size.
 
 ## Left, in order
 
@@ -59,6 +60,11 @@ Done when: the four audit skills and every closing line are answered, orch-hyper
 
 - **`RESEARCH.md`, what `81ca538b` left out:** the needle's tip at 0.87 R, the raised land from 11.5 to 12.5 on photo 01, and the emblem at 3 o'clock, a mermaid with a mirror and a comb, as on the [Murray clan crest](https://www.scotlandshop.com/tartan-finder/murray).
 - **Fill the evidence sheet** for item 3 with photo 01's tones, and leave a column for ours: figures 0.75 to 0.92, hub side 0.77 and top 0.035, block end 0.23 and top 0.03, wall 0.16, streaks 0.03 to 0.33, face between them 0.013.
+
+## Next round
+
+Ideas and small gaps that wait until after the merge: a PASS stays a PASS (`DASH-PIPELINE.md`).
+- One rib of each switch carries a painted pointer line on the car (photo 08); ours are all alike.
 
 ## Open questions
 
