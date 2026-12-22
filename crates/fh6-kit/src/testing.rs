@@ -3,6 +3,8 @@
 #![cfg(not(target_arch = "wasm32"))]
 
 use crate::color::{srgb_to_linear, Oklab};
+use std::fs::File;
+use std::io::BufWriter;
 use std::path::Path;
 use std::time::Duration;
 
@@ -123,18 +125,40 @@ impl RgbaImage {
         }
     }
 
-    /// Writes a PNG (RGBA8).
+    /// Writes a PNG (RGBA8). The goldens in git are written here, so the encoder keeps its default
+    /// settings: others would change the bytes of every golden.
     ///
     /// # Errors
     /// [`TestingError`] on I/O or encoding failure.
     pub fn save_png(&self, path: &Path) -> Result<(), TestingError> {
+        self.write_png(path, |_| ())
+    }
+
+    /// Writes the same pixels as [`RgbaImage::save_png`] much faster into a somewhat larger file:
+    /// for renders that are looked at and written again, never for a golden.
+    ///
+    /// # Errors
+    /// [`TestingError`] on I/O or encoding failure.
+    pub fn save_png_fast(&self, path: &Path) -> Result<(), TestingError> {
+        self.write_png(path, |enc| {
+            enc.set_compression(png::Compression::Fast);
+            enc.set_adaptive_filter(png::AdaptiveFilterType::Adaptive);
+        })
+    }
+
+    /// Writes a PNG (RGBA8) with the encoder as `tune` sets it.
+    fn write_png(
+        &self,
+        path: &Path,
+        tune: impl FnOnce(&mut png::Encoder<'_, BufWriter<File>>),
+    ) -> Result<(), TestingError> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        let file = std::fs::File::create(path)?;
-        let mut enc = png::Encoder::new(std::io::BufWriter::new(file), self.width, self.height);
+        let mut enc = png::Encoder::new(BufWriter::new(File::create(path)?), self.width, self.height);
         enc.set_color(png::ColorType::Rgba);
         enc.set_depth(png::BitDepth::Eight);
+        tune(&mut enc);
         let mut w = enc.write_header().map_err(|e| TestingError::Png(e.to_string()))?;
         w.write_image_data(&self.pixels)
             .map_err(|e| TestingError::Png(e.to_string()))?;
@@ -142,7 +166,7 @@ impl RgbaImage {
         w.finish().map_err(|e| TestingError::Png(e.to_string()))
     }
 
-    /// Reads an RGBA8 PNG written by [`RgbaImage::save_png`].
+    /// Reads an RGBA8 PNG written by [`RgbaImage::save_png`] or [`RgbaImage::save_png_fast`].
     ///
     /// # Errors
     /// [`TestingError`] on I/O or decoding failure.
@@ -386,6 +410,76 @@ mod tests {
         let mut c = a.clone();
         c.pixels[0] = 201;
         assert!(compare(&a, &c, Tolerance::default()).pass, "one level of noise passes");
+    }
+
+    /// A dash-like frame (clear, a gradient, a weave), noise, which the fast encoder stores as it
+    /// is, and a single pixel.
+    fn pictures() -> [RgbaImage; 3] {
+        let (width, height) = (200, 90);
+        let dash = |x: u32, y: u32| match x {
+            0..=59 => [0; 4],
+            60..=129 => [x as u8, (x / 2) as u8, y as u8, 255],
+            _ => [((x / 4 + y / 4) % 2 * 40) as u8; 4],
+        };
+        let mut seed = 1_u32;
+        let mut noise = || {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 24) as u8
+        };
+        [
+            RgbaImage {
+                width,
+                height,
+                pixels: (0..width * height).flat_map(|i| dash(i % width, i / width)).collect(),
+            },
+            RgbaImage {
+                width,
+                height,
+                pixels: (0..width * height * 4).map(|_| noise()).collect(),
+            },
+            img(1, 1, [9, 8, 7, 255]),
+        ]
+    }
+
+    /// The bytes `save` writes for `img`.
+    fn saved(name: &str, img: &RgbaImage, save: fn(&RgbaImage, &Path) -> Result<(), TestingError>) -> Vec<u8> {
+        let path = std::env::temp_dir().join(format!("fh6-kit-{}-{name}.png", std::process::id()));
+        save(img, &path).expect("saved");
+        let bytes = std::fs::read(&path).expect("a file");
+        let read = RgbaImage::load_png(&path).expect("a PNG");
+        assert!(read == *img, "{name} holds other pixels");
+        let _ = std::fs::remove_file(&path);
+        bytes
+    }
+
+    #[test]
+    fn both_png_files_hold_the_same_pixels() {
+        for (i, img) in pictures().iter().enumerate() {
+            let small = saved(&format!("small-{i}"), img, RgbaImage::save_png);
+            let fast = saved(&format!("fast-{i}"), img, RgbaImage::save_png_fast);
+            assert!(
+                small != fast,
+                "picture {i}: the fast file is not written with its own settings"
+            );
+        }
+    }
+
+    #[test]
+    fn a_golden_keeps_the_encoder_defaults() {
+        for (i, img) in pictures().iter().enumerate() {
+            let mut expected = Vec::new();
+            let mut enc = png::Encoder::new(&mut expected, img.width, img.height);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            let mut w = enc.write_header().expect("header");
+            w.write_image_data(&img.pixels).expect("pixels");
+            w.finish().expect("end");
+            let golden = saved(&format!("golden-{i}"), img, RgbaImage::save_png);
+            assert!(
+                golden == expected,
+                "picture {i}: save_png writes other bytes than the default encoder"
+            );
+        }
     }
 
     #[test]

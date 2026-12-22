@@ -16,9 +16,9 @@ const WORKER_DIED: &str = "a picture-saving thread panicked";
 /// One rendered frame to post-process and write; an error names its file.
 type Job = Box<dyn FnOnce() -> Result<(), String> + Send>;
 
-/// Writes `img` as a PNG; an error names the file.
+/// Writes `img` as a PNG, quick to write rather than small; an error names the file.
 pub fn png(img: &RgbaImage, path: &Path) -> Result<(), String> {
-    img.save_png(path).map_err(|e| format!("{}: {e}", path.display()))
+    img.save_png_fast(path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// The workers and their queue. Dropping it, as an early return does, still completes every file
@@ -136,8 +136,8 @@ mod tests {
     }
 
     #[test]
-    fn the_files_are_the_bytes_save_png_writes() {
-        let dir = folder("bytes");
+    fn every_file_holds_its_own_picture() {
+        let dir = folder("pictures");
         let saver = Saver::with_workers(4).expect("workers");
         for i in 0..40 {
             let path = dir.join(format!("saver/{i}.png"));
@@ -145,10 +145,8 @@ mod tests {
         }
         saver.finish().expect("all saved");
         for i in 0..40 {
-            let direct = dir.join(format!("direct/{i}.png"));
-            picture(i).save_png(&direct).expect("direct save");
-            let saved = fs::read(dir.join(format!("saver/{i}.png"))).expect("saved file");
-            assert!(saved == fs::read(&direct).expect("direct file"), "picture {i} differs");
+            let saved = RgbaImage::load_png(&dir.join(format!("saver/{i}.png"))).expect("saved file");
+            assert!(saved == picture(i), "picture {i} differs");
         }
         let _ = fs::remove_dir_all(&dir);
     }
