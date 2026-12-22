@@ -565,6 +565,26 @@ const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[
             },
         },
     ),
+    // BionicSpaceframe's lamps need two things at once: SPIN a slipping rear tyre and throttle,
+    // LOCK a slipping front tyre and brake, and FUEL a low tank that has been seen to move (the
+    // probe's 0.4 moves it, so the lamp lights once the value is back).
+    (
+        ClusterTheme::BionicSpaceframe,
+        Scenario {
+            name: "every tyre slipping, off the pedals, low tank",
+            packet: |_| {
+                let mut t = base_packet();
+                t.accel = 0;
+                t.brake = 0;
+                t.tire_slip_ratio_fl = -1.3;
+                t.tire_slip_ratio_fr = -1.3;
+                t.tire_slip_ratio_rl = 1.3;
+                t.tire_slip_ratio_rr = 1.3;
+                t.fuel = 0.05;
+                t
+            },
+        },
+    ),
     // AmgMbuxSupersport's torque model: under the idle with power on, the idle is the model's
     // floor of n (τ = P·60 / (2π·max(rpm, idle, 500))).
     (

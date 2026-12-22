@@ -115,6 +115,7 @@ Dash scenarios (`DASH_SCENARIOS`):
 | Valkyrie LMP1 | threshold braking, brake off | `brake` (ABS: brake over 30% at 0.85 g deceleration) |
 | Valkyrie LMP1 | power oversteer, front drive | `drivetrain` (TC: throttle and growing body slip, not front drive) |
 | Valkyrie LMP1 | power on, rear drive, straight | `velocity` (TC: the body slip grows) |
+| Bionic Spaceframe | every tyre slipping, off the pedals, low tank | `throttle` (SPIN: a rear tyre slipping under power), `brake` (LOCK: a front tyre slipping under the brake), `fuel` (FUEL: a low tank that drains) |
 | AMG MBUX Supersport | lugging under the idle, power on | `idle_rpm` (the torque model's floor of n) |
 
 Every other dash's inputs are reachable in the common scenarios.
@@ -171,7 +172,7 @@ packet carries it and its unit is not stated. Its `boost` shows on the `engine` 
 | `RattrapanteSector` | Rattrapante Sector | `rpm`, `max_rpm`, `gear`, `speed` |
 | `SapphireMystery` | Sapphire Mystery | `rpm`, `max_rpm`, `gear`, `speed` |
 | `RackFocus` | Rack Focus | `rpm`, `max_rpm`, `gear`, `speed` |
-| `BionicSpaceframe` | Bionic Spaceframe | `rpm`, `max_rpm`, `gear`, `speed` |
+| `BionicSpaceframe` | Bionic Spaceframe | `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `drivetrain`, `power`, `boost`, `tyre_slip_ratio`, `tyre_combined_slip`, `car_class`, `tyre_temp`, `fuel`, `race_progress` |
 | `GeodesicWell` | Geodesic Well | `rpm`, `max_rpm`, `gear`, `speed` |
 | `Lightpainter` | Lightpainter | `rpm`, `max_rpm`, `gear`, `speed` |
 | `TreadSeismograph` | Tread Seismograph | `rpm`, `max_rpm`, `gear`, `speed` |
