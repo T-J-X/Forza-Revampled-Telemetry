@@ -4,9 +4,10 @@
 
 - Stage: plates
 - The chat "Build RattrapanteSector dash" (Orchestrator · Hypercar) has been at work again since 2026-12-22 06:02 UTC: plate v2 to the film's bar, board v4 and code v2 beside it. Draft pull request #143.
-- On the branch, not on `main` (which holds the scaffold): the recipe of plate v2 with the movement as Lead · Design approved it (`f3f271ea`, 12:07 UTC), code v2 (`mod.rs`, `geom.rs`, `art.rs`, `motion.rs`, `catchup.rs`, `lights.rs`), and still plate v1.4 as the runtime files.
+- On the branch, not on `main` (which holds the scaffold): the recipe of plate v2 with the movement as Lead · Design approved it and the light, colours and bent flats of look test 5 (`97cd0766`, 13:07 UTC), code v2 (`mod.rs`, `geom.rs`, `art.rs`, `motion.rs`, `catchup.rs`, `lights.rs`), and still plate v1.4 as the runtime files.
 - Lead · Design passed board v3 (R0, 2026-12-16) and answered the five questions about plate v2 on 2026-12-22 (`20261222-1040_open-rulings-2.md`, rows 125 to 129): carbon on the main plate only, the track stays plain satin black, the ruby stands still in the bar, a broad steel ring with 180 teeth and no gilt wheel, ticks in the red sector by the car. The redrawn movement: "yes, go on to board v4".
-- The cockpit's movement, plate and rail are rendered in a test (12:00 UTC); hands, lens frames and the hood stand in the local lane. Then board v4 is composed.
+- Look test 5 (12:40 UTC) settled the light and the metal beside photos 03, 06 and 12 and the film. Every part of both views is being rendered in it for board v4.
+- The drawing code for these pictures is written and passes clippy and its tests in a scratch copy; it comes onto the branch after stage 4.
 - Code v2 loads the pictures of plate v2 by their new names, and those are not committed yet: two picture tests stay red until they are. All others pass (GitHub, `2628b29f`).
 - Code v1's GPU cost was 0.67 to 0.71 ms in the cockpit view, over the 0.5 ms budget. Code v2 draws the hardware only where a picture shows something; not measured yet. The goldens have not run.
 - The worktree has changed files of plate v1.5 under `assets/`, and the shared ledgers must stay out of any commit.
@@ -83,4 +84,5 @@ Done when: every closing line is answered, orch-hypercar has run the six-lead pa
 
 | Question | Who answers | Since |
 |---|---|---|
+| May the main hand rest at the limiter through a bounce of up to 10 % of the revs while the driver stays on the throttle, and follow at once when they lift? Today it rests within 200 rpm, and an 8 % bounce drops 640 | Lead · Design | goes with board v4 |
 | Is a compact layout needed at all? In the tightest car the full layout keeps the gear at 77 px and the speed at 37; the ruled compact box has 74 and 37 | Lead · Design with Orchestrator · Scrim & dash fit | goes with board v4 |

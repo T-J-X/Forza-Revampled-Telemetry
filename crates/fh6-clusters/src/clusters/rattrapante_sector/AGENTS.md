@@ -52,6 +52,9 @@ You send it back when:
 - **Board v4 and plate v2 are in work** since 2026-12-22 for the film's bar. Until board v4 has R0, v3's layout and rev states hold.
 - **Two departures approved** on plate v1.4 (Lead · Design, 2026-12-16 10:50): the flange is satin black enamel, and the printed track rails are the kit's, not the plate's.
 
+- **Movement and materials of plate v2** (Lead · Design, 2026-12-22, rows 125 to 129): thin-ply carbon on the main plate only, the dash's one ComfyUI texture; the track stays plain satin black; the ruby stands still in the bridge; the wheel is a broad steel ring with 180 teeth and two steel pins; the opened scale keeps ticks in the red sector, 20 rpm apart where that leaves 12 px, else 50 or 100.
+- **The shift is amber on every car** (rule F, Lead · Design, 2026-12-22: the shift colour never comes from the car's brand). The family's white would read as the limiter's flash, so the dash takes the caution amber the board has had since its R0. The brand still colours its logo.
+
 ## TJX's words on this dash
 
 - 2026-12-16 07:12, in this dash's chat: "work". It started the build; it is not a verdict on the look.
@@ -66,11 +69,11 @@ The chronograph's own track, double baton and red sector; nothing stands beside 
 | Rest | the printed track, the main hand, the red sector printed dim |
 | Build-up | from 90% of the shift rpm the track fills cream to amber, up to the hand |
 | Shift | the fill is amber up to 12 o'clock; the double baton's inlays, the lens setting and the hand's lume turn amber, all steady |
-| Limiter | the red sector, 0 to +20 degrees, is steady red; only the inlays of the 12 o'clock double baton strobe white-hot at 10 Hz (29 x 33 px, no red), a 2 Hz breath with reduced flash |
+| Limiter | the red sector, 0 to +20 degrees, is steady red; only the inlays of the 12 o'clock double baton strobe white-hot at 10 Hz (29 x 33 px, no red), a 2 Hz breath with reduced flash. The inlays read `on_limiter`; everything else that changes reads `limiter_held` |
 
 ## What must be recognisable
 
-Two long hands from a hidden pivot, one rose gold with lume and one blued steel; a 110 degree fan under a spun titanium rail; a black enamel flange with an oxblood sector from 12 o'clock to the limiter; applied rose-gold batons with a double one at 12; the gear in a sapphire lens; in the cockpit a toothed wheel, a ruby, a column wheel and clamp levers that act on the shift.
+Two long hands from a hidden pivot, one rose gold with lume and one blued steel; a 110 degree fan under a spun titanium rail; a satin black flange with an oxblood sector from 12 o'clock to the limiter; applied rose-gold batons with a double one at 12; the gear in a sapphire lens; in the cockpit a toothed wheel, a ruby, a column wheel and clamp levers that act on the shift.
 
 ## Never
 
@@ -86,10 +89,10 @@ Two long hands from a hidden pivot, one rose gold with lume and one blued steel;
 | Photos | `D:\FH6\dashes\rattrapante_sector\references\` (11 and 12 the clamp, the split wheel and the jewel in its bridge; 03, 04 and 17 chatons, blued screws and grained levers; 01 and 06 the two hands; 08 and 09 a polished case and black enamel) |
 | Research, longer copy | `D:\FH6\dashes\rattrapante_sector\research\RESEARCH.md`, from "Step 1 completed ahead": the photos described and the open questions answered. This part is not in the repo's `RESEARCH.md` |
 | Board in force | `D:\FH6\dashes\rattrapante_sector\boards\v3\`, with the board ids in its `README.md` |
-| Plate v2 prototype | `D:\FH6\dashes\rattrapante_sector\boards\v4\proto\` (`geo2.mjs` holds the parts and their heights) |
+| Plate v2 prototype | `D:\FH6\dashes\rattrapante_sector\boards\v4\proto\` (`geo4.mjs` holds the parts and their heights, `lib.mjs` the light: `film5`) |
 | Board and plate verdicts | `D:\FH6\dashes\rattrapante_sector\boards\v3_review_orch-reviewers\FINDINGS.md`, `D:\FH6\dashes\rattrapante_sector\renders\2026-12-16_plate_v1\v1.4_stage4_review_orch-reviewers\FINDINGS.md`, `D:\FH6\orchestrators\tools\asset-checks\rattrapante_sector.md` |
 | Masters | `D:\FH6\dashes\rattrapante_sector\masters\` (`hero_rattrapante_*`) |
-| Newest picture | `D:\FH6\dashes\rattrapante_sector\renders\2026-12-22_rose-gold-grade\cockpit_shift_1to1.png` (plate v2's hands, batons, carbon plate and counter in their new grade; 09:38 UTC) |
+| Newest picture | the last row of `D:\FH6\dashes\rattrapante_sector\POSTS.md` |
 | Recipe, code | `tools/asset-forge/src/recipes/rattrapante_sector.rs`; `mod.rs`, `geom.rs`, `catchup.rs`, all on the branch |
 
 ## Done means

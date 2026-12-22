@@ -237,10 +237,10 @@ TJX, 2026-12-16: "yes each scrim and dash fit is custom for each dash we make". 
 
 **What it is.** In the cockpit view the fan sits in a sector-shaped opening in the car's blanking plate, like a dial in its case. The plate and the opening cover the factory dials on every car.
 
-- **The opening follows the fan**, 12 px outside the titanium rail and its cut ends, and closes along the bottom under the bridge. A rounded rectangle would leave empty glass above both ends of the fan; Lead · Design ruled the same for round dials (PorscheAnalog, 2026-12-22: "its opening follows the five dials, 12 px outside them").
+- **The opening follows the fan**, 12 px outside the titanium rail and 18 px outside its cut ends (the first numeral hangs over the end of the fan and needs the room), and closes along the bottom under the bridge. A rounded rectangle would leave empty glass above both ends of the fan; Lead · Design ruled the same for round dials (PorscheAnalog, 2026-12-22: "its opening follows the five dials, 12 px outside them").
 - **Its face is black lacquer, `#000000`**, with no reflection: the sapphire over the gear is the only glass on this dash, and a second reflection would lie over the hands.
 - **The rail is the bezel.** The opening's edge is one 3 px chamfer, bright at the top left and dark at the bottom right, and nothing else: a lit second line beside the rail would read as a doubled rim.
-- **The plate round it** is the car's carbon blanking plate. The dash's own thin-ply carbon stays inside the opening, on the main plate and the chapter track, so the two weaves never touch.
+- **The plate round it** is the car's carbon blanking plate. The dash's own thin-ply carbon stays inside the opening, on the main plate only (Lead · Design, 2026-12-22), so the two weaves never touch.
 
 **It fits every measured car as it is.** The marks are 1429 x 471 px. Scaled into the five openings of `COMPACT-BOX.md`:
 
