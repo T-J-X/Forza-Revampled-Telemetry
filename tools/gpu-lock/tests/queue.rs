@@ -149,6 +149,13 @@ impl Folder {
             .find_map(|line| line.strip_prefix("thread: ").map(str::to_owned))
     }
 
+    /// The process id of the job that holds a slot, once its supervisor has written it down.
+    fn job_pid(&self, slot: &str) -> Option<String> {
+        let text = fs::read_to_string(self.0.join(slot)).ok()?;
+        text.lines()
+            .find_map(|line| line.strip_prefix("job_pid: ").map(str::to_owned))
+    }
+
     fn waiting(&self, lane: &str, thread: &str) -> bool {
         let Ok(entries) = fs::read_dir(self.0.join("gpu-queue").join(lane)) else {
             return false;
@@ -288,21 +295,55 @@ fn the_lock_goes_to_whoever_asked_first_the_moment_it_is_released() {
     assert_eq!(folder.holder("gpu.lock"), None);
 }
 
+/// `where` is one of Windows' own programs too. Here the first one in PATH is a copy of `gpu-lock`,
+/// whose `where --help` ends well, and Windows' own does not know `--help`.
+#[cfg(windows)]
+#[test]
+fn a_program_without_a_folder_is_the_first_one_in_the_callers_path() {
+    let folder = Folder::new("path");
+    let bin = folder.0.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    fs::copy(GPU_LOCK, bin.join("where.exe")).unwrap();
+    let path = std::env::var_os("PATH").unwrap();
+    let path = std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(&path))).unwrap();
+    let mut command = folder.command(&["run", "--thread", "A", "--job", "renders", "--", "where", "--help"]);
+    let out = command.env("PATH", path).output().unwrap();
+    assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
+}
+
+/// With PowerShell's or cmd's PATH there is only WSL's `bash`. On 2026-12-22 such a job waited
+/// 3 h 20 min for the card and died the second it had it.
+#[cfg(windows)]
+#[test]
+fn a_job_for_wsls_bash_with_a_windows_path_is_refused_before_the_wait() {
+    let folder = Folder::new("wsl");
+    let system = PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32");
+    let mut command = folder.command(&["run", "--thread", "A", "--job", "renders", "--"]);
+    let out = command
+        .args(["bash", "C:/renders/job.sh"])
+        .env("PATH", system)
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(2), "{said}");
+    assert!(said.contains("C:/Program Files/Git/bin/bash.exe"), "{said}");
+    assert!(folder.log().is_empty(), "it never joined the line");
+}
+
 #[test]
 fn a_holder_whose_process_tree_dies_frees_the_lock_at_once() {
     let folder = Folder::new("crash");
     // The job lasts longer than every limit below, so only its death can free the lock in time.
     let mut a = folder.run("A", "local", 300_000, &[]);
-    wait_until("A to hold the lock", LONG, || {
-        folder.holder("gpu.lock").as_deref() == Some("A")
-    });
+    wait_until("A's job to run", LONG, || folder.job_pid("gpu.lock").is_some());
     let mut b = folder.run("B", "local", 200, &[]);
     wait_until("B to wait", LONG, || folder.waiting("local", "B"));
-    let _ = Command::new("taskkill")
-        .args(["/T", "/F", "/PID", &a.id().to_string()])
-        .output();
+    // The supervisor first. `taskkill /T` ends the job first, and at full load its supervisor then
+    // often sees that and lets go by itself, so nothing is left to take over (6 of 56 on 2026-12-22).
+    let job = folder.job_pid("gpu.lock").unwrap();
     let _ = a.kill();
     let _ = a.wait();
+    let _ = Command::new("taskkill").args(["/T", "/F", "/PID", &job]).output();
     let start = Instant::now();
     wait_until("B to take over", LONG, || folder.event("took", "B").is_some());
     // 3 s was too short at full load: it took 4.67 s on 2026-12-22.
@@ -315,9 +356,7 @@ fn a_holder_whose_process_tree_dies_frees_the_lock_at_once() {
 fn a_job_whose_supervisor_was_killed_keeps_the_lock_until_it_ends() {
     let folder = Folder::new("orphan");
     let mut a = folder.run("A", "local", 3000, &[]);
-    wait_until("A to hold the lock", LONG, || {
-        fs::read_to_string(folder.0.join("gpu.lock")).is_ok_and(|text| text.contains("job_pid:"))
-    });
+    wait_until("A's job to run", LONG, || folder.job_pid("gpu.lock").is_some());
     let mut b = folder.run("B", "local", 200, &[]);
     wait_until("B to wait", LONG, || folder.waiting("local", "B"));
     // Only the supervisor dies; its job goes on using the GPU.

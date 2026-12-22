@@ -142,3 +142,7 @@ Orchestrator · Abstract's ROUND 11 GO (08:20 UTC) on Lead · Design's ruling A.
 - Found by looking through the 12,000 rpm review set at 1:1: the first of five digits stood on the pod's frame. It dates from v17, when "RPM" moved behind the digits and the fit test did not follow.
 - Such a car now has five fixed cells at cap 40, centred; every other car is unchanged. The test measures the label and the digits in the real font.
 - Lesson: look at every extra set (4,500 and 12,000 rpm, no assets) at 1:1 in each round, not only at the four states.
+
+## 2026-12-22, the specialist's pages
+
+- `AGENTS.md`, `SKILLS.md` and `TASK.md` were written new on `main` (`7ac3db52`) and replace this branch's versions (merge of `97d7bf02`). The old task log, with rounds 10 and 11, v23, v24 and v25 step by step, is in `git show da69e2aa:crates/fh6-clusters/src/clusters/faraday_mandala/TASK.md`.
