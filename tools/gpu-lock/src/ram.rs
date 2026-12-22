@@ -111,8 +111,8 @@ fn read() -> Option<u64> {
 /// The number in `typeperf`'s answer: a header line, then `"<time>","<number>"`.
 #[cfg_attr(not(windows), allow(dead_code, reason = "only Windows has typeperf"))]
 fn parse_typeperf(text: &str) -> Option<u64> {
-    let lines = text.lines().map(str::trim).filter(|line| line.starts_with('"'));
-    let number = lines.last()?.rsplit('"').nth(1)?;
+    let mut lines = text.lines().map(str::trim).filter(|line| line.starts_with('"'));
+    let number = lines.next_back()?.rsplit('"').nth(1)?;
     number.split(['.', ',']).next()?.trim().parse().ok()
 }
 
