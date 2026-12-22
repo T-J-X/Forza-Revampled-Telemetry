@@ -5,8 +5,8 @@
 - Stage: **board R5 passed its R0** (Lead · Design, 2026-12-22 21:55, eight times yes; orch-retro 22:02 and 22:08). Layout, dial, row, pods, print, colours, shift and limiter are fixed. The findings: `D:\FH6\dashes\z_nismo_sport\boards\r5\review_lead-design\FINDINGS.md`.
 - **At work since 2026-12-22 22:12 UTC, on TJX's words in orch-retro's chat: "start ZNismoSport blender round now".** Item 2 goes before item 1; the words cover the Blender round only (no merge, no deploy).
 - The housing stands as one scene in `tools/asset-forge/src/recipes/z_nismo_sport/housing.rs`, on the hero library with the film's parts (branch `claude/tools-blender-film`, PR 268, merged in here). Look test 1 is in line for the card: `D:\FH6\dashes\z_nismo_sport\renders\2026-12-22_look-housing-1\`, one light to a picture, so that their balance is settled on the CPU afterwards.
-- What passed is `boards\r5\v11\`, and Penpot shows it. `v13\`, made in the same hour, differs in four things: the red zone runs to the end tick at 8,500 as on `ref_02` and `ref_15` (v11 stopped it at 8), the lit grooves measure 0.48 instead of 0.51, the standard Z's white ring with a blue flare is one more light to choose, and at the shift the ring burns red in every light. Lead · Design was told by a row at 22:08; what counts is the answer to it.
-- On the branch, not on `main`: the pods v5 (`d719d09a`, 2026-12-16), then v5.1 of the pods and hub on top (rendered 2026-12-16 17:58 UTC, committed 2026-12-22), the plastic grain and their recipe. `mod.rs` is still the scaffold, on the branch and on `main`; `scale.rs` (the uneven rev scale, seven tests) stands beside it for the tests only.
+- What passed is `boards\r5\v11\`, and Penpot shows it. Lead · Design said yes to `v13\` too (22:19). The newest picture is `v14\` (item 1).
+- On the branch, not on `main`: the pods v5 (`d719d09a`, 2026-12-16), then v5.1 of the pods and hub on top (rendered 2026-12-16 17:58 UTC, committed 2026-12-22), the plastic grain and their recipe. `mod.rs` is still the scaffold, on the branch and on `main`; `scale.rs` (the uneven rev scale), `needles.rs`, `faces.rs`, `row.rs` and `readouts.rs` stand beside it for the tests only.
 - v5.1 is a record, not a plate: its hub is too small, and its hoods cover the upper ticks and the 0.5 of the boost face. R5's numbers replace the recipe's.
 - Light, since 2026-12-22 20:05 UTC: metal p95 at most 0.20 and never over 0.35, the ring's highlight too. The 0.75 is gone. Print stands at one constant 0.50, the screen's too.
 - Needs: its turn on the 3070, then a build slot, goldens, a panel seat.
@@ -34,7 +34,7 @@ Done when: Asset check has passed every new key, and Lead · Design has said yes
 
 ### 3. Build, then the direction check
 Lane: a build slot, the 3070, a review
-The modules written while waiting go together in `mod.rs`: the dash's own angle function for the uneven rev scale, the logo in the centre and the name at the "nismo" place (the shared zone's Brand, Name and Both), still parts drawn for `common::face_light`, the tyre temperature checked in the game or its fallback used, and the colour options for pod needle, face and lamp under the dash's own keys. Its row in `crates/fh6-clusters/src/binnacle.rs` is `cased`, with the housing's outline: TJX, 2026-12-22, wants every dash to stand on something where the car's own display is only dimmed, and this one brings its own housing. The code for the screen may start before the plates are in (Lead · Design, 2026-12-22).
+The modules written while waiting go together in `mod.rs`: the dash's own angle function for the uneven rev scale, the logo in the centre and the name at the "nismo" place (the shared zone's Brand, Name and Both), still parts drawn for `common::face_light`, the tyre temperature checked in the game (while it sends none, `readouts.rs` shows the slip), and the colour options for pod needle, face and lamp under the dash's own keys. Its row in `crates/fh6-clusters/src/binnacle.rs` is `cased`, with the housing's outline: TJX, 2026-12-22, wants every dash to stand on something where the car's own display is only dimmed, and this one brings its own housing. The code for the screen may start before the plates are in (Lead · Design, 2026-12-22).
 Done when: `mod.rs` has no `Scaffold::new`, the dash tests assert the values of RESEARCH section 4, the options are listed in `spec.md` and `mod.rs`, the cruise render matches board R5, and orch-retro has said yes to the look.
 - Done: no
 
@@ -54,16 +54,12 @@ Done when: every closing line is answered, orch-retro has run the six-lead panel
 
 ## While you wait
 
-- Write `row.rs` and its tests: the four pairs, the whole row red on the frame of the needle at noon, the release 120 rpm under, nothing red with `no_shift_cue`.
-- Write `needles.rs` and its tests at 60, 120 and 144 Hz: no overshoot, the stepper's top speed, the G pod held at its end stops, 14.7 psi = 1.01 on the boost face, power that never divides by zero.
+- Done 2026-12-22: `row.rs`, `needles.rs`, `faces.rs` and `readouts.rs` with their tests. They stand beside `scale.rs` for the tests only, until the drawing code uses them.
+- Write the drawing code of the screen, which may start before the plates (item 3, and the terms in the shared rules, section 3): the row, the marks and grooves of the dial, the rev needle, gear and speed, the twin gauges. The ring, the flare and everything on the pods wait for their plates.
+- The board's opacities mix encoded values and the kit mixes light, so take each through `row::board`: 0.55 there is 0.27 of the light.
 - Write the recipe for all the plates on the hero library, up to the render call. It needs no lane until it renders.
 - Cut the evidence sheets on the CPU: references 01, 12 and 15 and frames 45, 165 and 265 of `ref_19`, each at the size its part has on the board.
 
 ## Open questions
 
-| Question | Who answers | Since |
-|---|---|---|
-| May the red zone run past the limiter to the end tick, full up to `limiter_rpm` and weaker past it (RL15)? | Lead · Design, asked by orch-retro | 2026-12-22 |
-| Do the needles of small gauges need 3:1 at the glance? | Lead · Design, asked by orch-retro | 2026-12-22 |
-
-The eight questions of R5 are answered in the findings file.
+None. The eight questions of R5 and the two of 22:08 are answered in the findings file: the red zone runs to the end mark, past the limiter at 0.4 of its light, and the pods' needles need 2:1 at the glance.

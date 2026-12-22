@@ -42,3 +42,8 @@ Lesson: a contrast figure for a thin needle depends on the size of the zone it i
 ### 2026-12-22 · Correction: v13's needle figures
 The entry above gives v13's rev needle as 2.6 and 3.0. The 3.0 came from a zone of another size. In the same two zones of 40 x 40 px v13 reads 2.6:1 at the tip and 2.2:1 in the middle, and v14 reads 3.1:1 and 3.5:1 (measured again at 23:08 UTC).
 Checked at the same time: the final board script draws the v14 cruise picture without one pixel of difference; 56 glance zones in the seven standard states say yes and none says no; shift and limiter stay apart in protanopia, deuteranopia, tritanopia and in brightness alone.
+
+### 2026-12-22 · The logic of needles, faces, row and figures, ahead of the plates
+The look test waits for the card, so the parts that need no plate were written, each without a painter and with its tests at 60, 120 and 144 Hz: `needles.rs` (the rev needle rests on its peak only while the engine shakes by less than 1.2 % on the limiter, and follows a deeper bounce; the pods' needles run like a meter stepper, 600 degrees/s at most; the start sweep), `faces.rs` (the pods' faces for psi or kPa and hp or kW, and the doubled figures for a strong car), `row.rs` (the shift row and the one strobing core) and `readouts.rs` (speed, pedals, tyres). 42 tests of this dash pass.
+Two things the tests found: after a jump the rev needle had forgotten its peak and fell on the next frame; and the strobe ends one frame after the review's upshift, not on it, because 8,600 of 8,700 rpm still counts as on the limiter in the kit.
+The board's opacities mix encoded values and the kit mixes light: 0.55 on the board is 0.27 of the light. `row::board` turns them over.

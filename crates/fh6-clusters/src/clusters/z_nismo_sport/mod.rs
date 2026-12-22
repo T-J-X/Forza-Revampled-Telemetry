@@ -9,7 +9,20 @@ use fh6_core::ClusterTheme;
 use fh6_kit::cluster::Setup;
 use fh6_kit::{Cluster, FrameInput, Layout, Painter};
 
-/// The rev counter's uneven scale. Written ahead of the look (`TASK.md`), so only the tests use it yet.
+// Written ahead of the look (`TASK.md`), so only the tests use them yet.
+/// The three faces on the dash top.
+#[cfg(test)]
+mod faces;
+/// How the needles move.
+#[cfg(test)]
+mod needles;
+/// The screen's figures and the twin gauges' readings.
+#[cfg(test)]
+mod readouts;
+/// The shift row.
+#[cfg(test)]
+mod row;
+/// The rev counter's uneven scale.
 #[cfg(test)]
 mod scale;
 
