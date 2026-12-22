@@ -2,7 +2,7 @@
 
 Catalog row 11 · `ClusterTheme::KoenigseggGyro` (config value `"KoenigseggGyro"`) · Hypercar category · target `recreation` · Classic Analog family · cockpit.
 
-Status: **in build** (2026-12-22): the Jesko SmartCluster recreation of board v5, full and compact, all of it in code: the screen in both layouts, its cover glass, and the metal (frame, airbag ring, G-meter with its pendulum) from Blender renders, all of them passed. Goldens, the live bench and the closing review are next. Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
+Status: **built, in verification** (2026-12-22): the Jesko SmartCluster recreation of board v5, full and compact, all of it in code: the screen in both layouts, its cover glass, and the metal (frame, airbag ring, G-meter with its pendulum) from Blender renders, all of them passed. The four goldens are drawn; the live bench, the orchestrator's gate and the six-lead panel are next ([HANDOVER.md](HANDOVER.md)). Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
 
 ## Files this dash owns
 - `crates/fh6-clusters/src/clusters/koenigsegg_gyro/`: the code below, `spec.md` (the catalog's brief), this README, and the dash's own rule pages.
@@ -15,7 +15,7 @@ Status: **in build** (2026-12-22): the Jesko SmartCluster recreation of board v5
   - `hardware.rs`: the metal round the glass: the frame's lean, the pendulum with its shadow, the driver's name in the crown, the fade at the feet and the screen's light on the airbag's ring
   - `tests.rs`: both layouts recorded on wgpu's no-op device
 - `assets/clusters/koenigsegg_gyro/` (with its own `ASSETS.md`) and `tools/asset-forge/src/recipes/koenigsegg_gyro.rs` (four sprites: `frame`, `ring`, `meter`, `pendulum`).
-- `tests/golden/images/KoenigseggGyro_*.png` (its goldens) and its row in `docs/TELEMETRY_USAGE_MATRIX.md`.
+- `tests/golden/images/KoenigseggGyro_*.png` (its goldens), `docs/handover-shots/cluster-koenigsegg_gyro-*.png`, and its row in `docs/TELEMETRY_USAGE_MATRIX.md`.
 
 Everything else (catalog, registry, theme enum, `common/`, the golden harness, the tools) is shared: ask the coordinator in your handover.
 
@@ -23,9 +23,10 @@ Everything else (catalog, registry, theme enum, `common/`, the golden harness, t
 ```
 cargo run --release -p preview-export -- --cluster KoenigseggGyro
 cargo test -p fh6-clusters koenigsegg_gyro
-FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters koenigsegg_gyro
 cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster KoenigseggGyro --stats
 ```
+The goldens are drawn by GitHub on the pushed head, never on the PC's card ([docs/goldens.md](../../../../../docs/goldens.md)).
+
 `preview-export --cluster` writes `mockups/KoenigseggGyro/`: the 4 review states at 4K (cockpit), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
 
 ## Boards

@@ -12,7 +12,7 @@ Build #52, catalog row 11 · Hypercar · target `recreation` · Classic Analog f
 | `RESEARCH.md` with sources, five-golden notes, reuse inventory | yes | sections 1 to 12; section 12 (benchmarks, KPR1 to KPR5) was written after the board, not before it |
 | Penpot page with its states, IDs in README and here | yes | "Penpot" below |
 | A bespoke ComfyUI and a bespoke Blender asset in use | yes | the carbon tile (seed 52011, ComfyUI) and four Blender sprites (`frame`, `ring`, `meter`, `pendulum`). All PASS at Tools · Asset check (2026-12-22, 15:13, 16:57, 19:12 and 20:33 UTC) and at Lead · Design (stage 4, 17:00 and 19:15 UTC, `…\renders\stage4b_2026-12-22\review_lead-design\FINDINGS.md`) |
-| Module complete, goldens pass | open | the module is complete; the goldens are next |
+| Module complete, goldens pass | half | the module is complete and the four goldens are in git; the second run, on the final head, has to come out unchanged |
 | 4K renders, 60-frame sequence, product page | yes | `renders\look9_2026-12-22\`: ten sets of the four states (three cars; limiters 4,500, 8,500, 8,700, 18,000 and 20,500; two leans; the compact layout; Face light Dark), the sequence, the held shift and limiter, `1_porsche_8700\KoenigseggGyro\index.html` |
 | Live bench, GPU under 0.5 ms | GPU yes, live bench open | p99 over the sequence: full 0.190 ms, compact 0.181, frame at its stop 0.196 (`renders\gpu_2026-12-22.txt`); the withdrawn plates took 0.762 |
 | Handover pictures | yes | `docs/handover-shots/cluster-koenigsegg_gyro-*.png`: the four states at 1:1 and the placeholder they replace |
@@ -164,7 +164,7 @@ Run 51091873040 is GitHub's green check on 2d5cad5d (lint, test-dashes, test-res
 16. Yes (`dashes_build_and_draw_without_assets`): each part has its plain shape for a missing set.
 17. Yes. `a_wider_display_face_is_set_smaller`, `every_figure_holds_its_size_and_its_place`: the live figures take the driver's face, in cells that do not move.
 18. Yes for the compact layout (true black ground). The full layout's glass has the car's dark violet ground, `#09061F`, inside the frame only; nothing fills the canvas.
-19. Open (goldens).
+19. Half. The module reads no clock (`dt` comes with each frame) and keeps its state in `&mut self`. The goldens were drawn on lavapipe by GitHub and opened one by one (V26); the unchanged second run is still to come.
 20. Yes. Every colour comes from this dash's family in `data/design_tokens.json`; the module holds no colour literal.
 21. Not applicable: the cover glass is flat, so it only reflects and shades; nothing refracts.
 
@@ -281,8 +281,8 @@ On look 9. V1 to V4, V6, V10, V13 to V17, V19 and V20 are answered under "Direct
 - V22 yes. 10 Hz, 3 frames on and 3 off, 35 × 36 px each; worst field 1,294 of 21,526 px²; no red; 0 px over the held shift. Slower flashing is not in the pictures: the code has one strobe (10 Hz) and one breath (2 Hz).
 - V23 yes (`sheets\f2_gear_change_39_to_50.png`, all twelve frames at 1:1). The 4 stands on frame 42, the first one of the new gear; its tile brightens for that frame. Nothing blank, nothing double.
 - V24 yes. Every change follows the data; at idle frames 6 to 9 stand still (under 0.1 %).
-- V25 yes. Before is `main`'s placeholder (`docs/handover-shots/cluster-koenigsegg_gyro-before_02_mid_cruise.png`: "UNDER CONSTRUCTION", a bar and a row of dots). Nothing of it was worth keeping.
-- V26 open (goldens).
+- V25 yes, with one thing said openly. Before is `main`'s placeholder (`docs/handover-shots/cluster-koenigsegg_gyro-before_02_mid_cruise.png`; all four states beside the new goldens: `renders\goldens_5014d6ac\before_after.png`). It was no dash yet ("UNDER CONSTRUCTION", a bar, a row of dots). Its gear was nearly three times as tall and stood in the middle; ours is the car's (V4).
+- V26 yes. GitHub drew the four goldens on lavapipe (run 51183052569, 5014d6ac); of 392 pictures only these four change with this branch. Each was opened, and each was laid over the card's picture of the same state: outside the logo zone about 1 % of the pixels differ by more than 24 levels, all of them on edges, no patch. The test bench has no car logo, so the panel shows the driver's name and the crown is blank.
 
 **Automotive hardware parity.** AHP1 to AHP7 and AHP11: "Direction check".
 
@@ -302,7 +302,7 @@ On look 9. V1 to V4, V6, V10, V13 to V17, V19 and V20 are answered under "Direct
 - DGM7 yes. `only_the_arrows_heads_follow_the_limiter_style`, `breath_never_goes_dark_and_steady_never_changes`; nothing else alternates.
 - DGM11 yes. Limiters from 4,500 to 20,500 drawn; `hostile_values_leave_every_part_finite`; siblings in `RESEARCH.md` section 9, point 9.
 - DGM12 yes. One view, so no switch between two; the pictures load once in `make`, and `warm_frames_do_not_allocate` passes.
-- DGM13 open (goldens).
+- DGM13 yes for the pictures (as V26; no `*.actual.png` in the folder); the second, unchanged run on the final head is still to come.
 - DGM14 in part. Nothing replays after a gap (`every_part_is_in_place_on_the_first_frame_and_after_a_gap`), and gear 10 fits (board 07, `every_figure_holds_its_size_and_its_place`). No strobe runs on over the new gear and the arrows are dark on its second frame, but the chevrons are not dark at once: RL10's tail, under 15 % after 50 ms and just visible up to frame 49.
 
 ## Second opinions (once each, on look 9)

@@ -95,7 +95,7 @@ A 5:3 landscape screen with rounded corners in a bright polished frame with a ge
 | Full research note | `D:\FH6\dashes\koenigsegg_gyro\research\RESEARCH.md`; the copy in this folder is newer: sections 11 (measurements, housing, departures) and 12 (benchmarks, reuse gate) are only there |
 | Masters | `D:\FH6\dashes\koenigsegg_gyro\masters\` (`hero_koenigsegg_<sprite>_<i>` for the four sprites, and the twill in `comfyui`) |
 | Newest look of the v5b hardware | the newest row of `D:\FH6\dashes\koenigsegg_gyro\POSTS.md` |
-| Newest full render | `D:\FH6\dashes\koenigsegg_gyro\renders\2026-12-16_build1\` (board v4) |
+| Newest full render | `D:\FH6\dashes\koenigsegg_gyro\renders\look9_2026-12-22\` (board v5, code 4b10b2d8) |
 | Expected features and tolerances | `D:\FH6\dashes\koenigsegg_gyro\renders\FREEZE_b5.md` (board v5) |
 | Worktree, recipe | `%USERPROFILE%\Documents\fh6-worktrees\koenigsegg_gyro`; `tools/asset-forge/src/recipes/koenigsegg_gyro.rs` on the branch |
 
