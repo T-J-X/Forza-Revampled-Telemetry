@@ -2151,7 +2151,10 @@ mod tests {
             // Once: the save writes only the new key, and loading it again gives the same style.
             let saved = serde_json::to_string(&cfg).expect("serialises");
             assert!(!saved.contains("\"ReducedFlash\""), "{saved}");
-            assert!(saved.contains(&format!("\"LimiterStyle\":\"{}\"", style.name())), "{saved}");
+            assert!(
+                saved.contains(&format!("\"LimiterStyle\":\"{}\"", style.name())),
+                "{saved}"
+            );
             assert_eq!(load(&saved), cfg);
         }
         // Files from before versioning and from before 7.0.0 migrate too.

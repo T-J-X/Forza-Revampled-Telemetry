@@ -406,7 +406,11 @@ mod tests {
             let frames = limiter_hold(split, LimiterStyle::Steady, 120);
             for (i, frame) in frames[30..].iter().enumerate() {
                 for (pod, c) in frame.iter().enumerate() {
-                    assert_eq!(*c, Some(lamp), "split {split}, limiter frame {i}, pod {pod}: no flash frame");
+                    assert_eq!(
+                        *c,
+                        Some(lamp),
+                        "split {split}, limiter frame {i}, pod {pod}: no flash frame"
+                    );
                 }
             }
             // The build-up under the limiter is the same as the strobe's.
@@ -419,12 +423,27 @@ mod tests {
         // Byte-identical goldens: the style path is today's bool path for Strobe and Breath.
         for split in [true, false] {
             let strobe = limiter_hold(split, LimiterStyle::Strobe, 60);
-            assert_eq!(strobe, limiter_hold(split, false, 60), "split {split}: Strobe is reduced_flash off");
-            assert!(strobe[30..].iter().any(|f| f[7].is_none()), "the strobe still has dark frames");
+            assert_eq!(
+                strobe,
+                limiter_hold(split, false, 60),
+                "split {split}: Strobe is reduced_flash off"
+            );
+            assert!(
+                strobe[30..].iter().any(|f| f[7].is_none()),
+                "the strobe still has dark frames"
+            );
             let breath = limiter_hold(split, LimiterStyle::Breath, 60);
-            assert_eq!(breath, limiter_hold(split, true, 60), "split {split}: Breath is reduced_flash on");
+            assert_eq!(
+                breath,
+                limiter_hold(split, true, 60),
+                "split {split}: Breath is reduced_flash on"
+            );
             assert!(breath[30..].iter().all(|f| f[7].is_some()), "the breath is never off");
-            assert_ne!(breath[30..], limiter_hold(split, LimiterStyle::Steady, 60)[30..], "it breathes");
+            assert_ne!(
+                breath[30..],
+                limiter_hold(split, LimiterStyle::Steady, 60)[30..],
+                "it breathes"
+            );
         }
     }
 
