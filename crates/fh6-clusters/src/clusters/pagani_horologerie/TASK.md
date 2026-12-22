@@ -2,14 +2,14 @@
 
 ## Now
 
-- Stage: plate v7.13 and board v4.4 back at Asset check and Lead · Design, for the two small places and the one point they had left open
-- Both passed the binnacle at 18:39 and 18:42 UTC, except for the silver centres' grain and the dots at the ends of the machined lines. Both are gone on v7.13; nothing else moved ([HISTORY.md](HISTORY.md)).
-- Lead · Design's answers: the band stays red at the limiter, the red figure stays at 1.9:1 at rest, the gilt wheel stays, board v4.3 yes. The point on the board (soft glows, the torque's unit by its label) is on board v4.4 and in the code.
-- Needs: a yes from Asset check and Lead · Design, then the 3070, a build slot, WSL goldens, a panel seat.
+- Stage: the hardware and board v4.4 have passed; the build is being verified on its own renders
+- Plate v7.13 with every sprite: Asset check PASS (18:42 and 19:37 UTC), Lead · Design's stage 4 PASS for the whole plate and yes to board v4.4 (19:32 UTC, 2026-12-22).
+- Lead · Design's answers stand in [AGENTS.md](AGENTS.md): the band stays red at the limiter, the red figure stays at 1.9:1 at rest, the gilt wheel stays.
+- Needs: the 3070, a build slot, WSL goldens, a panel seat.
 
 ## Next action
 
-While the plate is judged: the review set on the head (section 4), with the frozen expectations and one cold reviewer. Then the handover on the new evidence and the request for gate round 3.
+The review set on the head (section 4), with the frozen expectations and one cold reviewer. Then the handover on the new evidence and the request for gate round 3.
 
 ## Left, in order
 
@@ -23,7 +23,7 @@ Done when: the ten states are on Penpot page 07; the needles lead the figures at
 Lane: the 3070, a review
 The ComfyUI macro comes first (`MILLING`, seed 40221: blasted aluminium without grooves, so it serves the upright lines), then Blender: the plate, its brow with the car's rounded ends, wheel, cap, cover, fork and hub. The levels of R0 and what read flat in v6.1 stand in the Blender plan ([SKILLS.md](SKILLS.md)). Send macro, plate and sprites to Asset check in one row.
 Done when: beside A1, B1, D1 and the film stills at one size no part of the plate reads flatter; every median is inside R0's levels; Asset check says PASS on all of them (with the LIFTER fillet crop it could not assess on v6.1); Lead · Design says yes at stage 4. The four shared ledgers stay out of the commit.
-- Done: no
+- Done: yes (2026-12-22: plate v7.13, Check 8 and stage 4)
 
 ### 3. The code, in one build
 Lane: a build slot, the 3070
