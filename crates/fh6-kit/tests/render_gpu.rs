@@ -1025,6 +1025,9 @@ fn a_solid_plate_shows_its_thickness_along_the_top_and_leaks_no_light() {
                         "{style}: light comes through in column {x}: {down:?}, {up:?}"
                     );
                 }
+                // The gap beside the plate is one shade from the corner to the foot.
+                let gap: Vec<u8> = (136..400).map(|y| px(177, y)[1]).collect();
+                assert!(gap.iter().all(|a| a.abs_diff(gap[0]) <= 1), "{style}: the gap {gap:?}");
                 for y in 110..400 {
                     let (left, right) = (
                         least(&mut (160..480).map(|x| px(x, y)[1])),

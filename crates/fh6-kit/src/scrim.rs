@@ -469,29 +469,31 @@ fn draw_plate(
             Stroke::new(2.0 * gap)
         };
         // Under a lip the wall is in sight down to where the top corners end. It and its own gap hide
-        // the plate's gap there, so a solid plate leaves that one out.
-        let (mut top, mut rest) = (area, area);
+        // the plate's gap there, so a solid plate leaves that one out. The two gaps meet on a whole
+        // target pixel, without a seam and without a darker spot.
+        let xf = p.current_transform();
+        let (mut top, mut rest) = (xf.apply_rect(&area), xf.apply_rect(&area));
         if lip.is_some() {
             let corner = fit.stencil.shapes().iter().map(|s| match *s {
                 GaugeShape::RoundRect { r, .. } => r,
                 _ => 0.0,
             });
             let eaves = lo.y + sag + corner.fold(0.0, f32::max);
-            top.max.y = area.max.y.min(eaves + px);
+            top.max.y = xf.apply(vec2(lo.x, eaves)).y.round();
             if solid >= 1.0 {
-                rest.min.y = area.max.y.min(eaves - px);
+                rest.min.y = top.max.y;
             }
         }
         p.scoped(|p| {
-            p.clip(rest, 0.0);
-            around(p, rest, &middle, |p| {
+            p.clip_px(rest);
+            around(p, area, &middle, |p| {
                 p.stroke(&shape, Color::BLACK.with_alpha(0.9 * o), dark)
             });
         });
         if solid > 0.0 {
             p.scoped(|p| {
-                p.clip(top, 0.0);
-                around(p, top, &middle, |p| {
+                p.clip_px(top);
+                around(p, area, &middle, |p| {
                     p.translate(up);
                     p.stroke(&shape, Color::BLACK.with_alpha(0.9 * solid), dark);
                     p.fill(&shape, wall_paint(lo, hi, look, cabin, solid));
