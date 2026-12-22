@@ -389,3 +389,22 @@ Constants of `motion.rs` and `record.rs` that have no source. Each is this chat'
 | `SILENT_S` | 2 s, then 8 s once the fields have moved | Calls the quarter-car model (`MODEL`) when the packet's suspension fields stand still while driving | the real game: never shown if the fields work |
 
 Not drawn: tyre temperature. The unit of `tire_temp` is not confirmed, and a colour on the record would claim one.
+
+## 13. Housing in the wheel delete (build chat, 2026-12-22)
+
+TJX, 2026-12-16: "yes each scrim and dash fit is custom for each dash we make".
+
+**What it stands on.** The recorders are hardware inside the scene, not a case round it, and the dash has none of its own. In the cockpit view it therefore stands on the family's black OLED glass panel under the hood lip, over the factory dials, as `VisionSpatialGlass` does (Lead · Design's rule: a screen gets black glass). Orchestrator · Scrim & dash fit builds the panel and `housing::shown` decides when it draws. Unlit glass is `#000000`, so the paper runs out into the dark at the horizon and on both sides, as it does on the board. There is no panel in the hood and chase views.
+
+**What the glass has to enclose** (measured on the board frames of round 3 at 11 of 255 or brighter, at the full sideways step to either side):
+
+| View | Marks, local px | Size | Glass with 12 px to spare |
+|---|---|---|---|
+| Cockpit | x -714 to 717, y -309 to 231 | 1431 x 540 | 1455 x 564 |
+| Binnacle box | x -572 to 563, y -248 to 242 | 1135 x 490 | the box itself: 1200 x 540, corners 80; at least 21 px free at its edge |
+
+**The box.** The cockpit's recorders at 0.86 under the same horizon, the instruments set larger, no wheel labels. The view steps sideways by 0.05 m at most there (0.15 m in the cockpit), or the front uprights would run into the box's round corners.
+
+**Which cars need the box.** Gear 170 px and speed 112 px keep the floors of 72 and 36 px down to a scale of 0.43. By the fit table of 2026-12-22 a dash of this size gets about 0.37 in the GT-R (box), 0.45 in the 992 and 0.67 or more in the Subaru, the Skyline and the Alpine (full layout).
+
+**Open, for Orchestrator · Scrim & dash fit.** The panel's one cover-glass reflection lies in its upper third, and that is where this dash has its rpm rail, gear, speed and logo (y -309 to -108). No reflection may cross a reading, so here it has to stay in the two empty fields beside the belts (about x 350 to 700, y -90 to 60, and its mirror) or be left out.
