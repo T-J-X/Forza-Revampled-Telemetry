@@ -10,17 +10,23 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 - Goldens: eight scaffold goldens (cockpit and hood), which the real dash replaces.
 - Thread, branch, pull request: none.
 
-## State on 2026-12-22 (at work)
+## State on 2026-12-22 (paused at 11:34 UTC until Lead · Efficiency rings after 13:00; weekly usage at 83 %)
 
-- **Board:** R3.1 has R0 PASS. R3.2 is owed before the final render: the folded film, the tip bars, the flat-topped capsule with the larger gear, and the logo zone that reads at 1:1. Then R0 at Lead · Design.
-- **Film (`film_sail_v7`):** a folded sail rendered in Blender at 32 fold steps (HISTORY.md, 2026-12-22). The old note that the cloth prototype v6b "reads right" was wrong. Lead · Design's terms for stage 4: long folds from the mast and the tip across the creases; near-black beside the bright streak inside one facet; no double image in a slow rev sweep.
-- **Code:** the dash blends the film steps, has tip bars, the capsule's own studio map, and the kit's limiter hold and style.
+- **Head:** b1dabd30 plus this page. GitHub run 51046450509 checks b1dabd30 and was still running at the pause. Its programs land in `C:\fh6-targets\star_sail_origami\gh`.
+- **Film (`film_sail_v7`):** folds, crinkle, light and packing are settled in a CPU preview only (HISTORY.md). The recipe has never run: there are no v7 masters, and git still holds v4's two PNGs, which go when the new files exist.
+- **Code:** the dash blends the film steps, has tip bars, the capsule's own studio map, and the kit's limiter hold and style. The steps are 2.6 degrees apart, every facet of both steps is folded to the live angle by its own affine map, and only the light fades. A slow sweep has still to prove that no crease shows twice.
+- **Board:** R3.1 has R0 PASS. R3.2 is at draft 1 (`boards\R3_2\R3_2_draft1_sheet.png`), with the old stand-in film and not in Penpot yet. It found two layout faults, to be put right on the board first and then in `mod.rs`:
+  - The speed and its unit nearly touch. Digits, a gap of 0.2 x the speed cap and the unit are centred in the chip as one group, with the unit on the digits' baseline.
+  - The hood chip sits too low, so the glass edge smears the digits. New hood chip (-106, 76) to (106, 148), meter at (166, 112) with r 30, logo (-346, 92) to (-136, 132).
+- **On the card:** the look test ("film look test 2") stays in the local line and needs no chat. It writes `lt7\` in this chat's scratchpad: film y1 at steps 3, 4, 12, 13, 19, 20 and 31 with roughness 0.08, then y1 with 0.05 and the stronger film y2 at steps 12 and 31, then two orbit panoramas if memory allows. The recipe's own ticket is cancelled.
 - **Next, in order:**
-  1. GitHub's check green on the pushed head.
-  2. The look test on the 3070 (roughness, fold strength, orbit panorama), then the full recipe: heights, panorama, 64 renders, bake.
-  3. Self-check A1 to A11 and FG1 to FG12 beside `ref_07`, then Asset check, then Lead · Design's stage 4.
-  4. Board R3.2 and its R0.
-  5. Render 3, crops at 1:1, then visual-review, the flash audit, a slow sweep for double images, goldens twice, HANDOVER.md, the panel and the merge.
+  1. Read the rewritten AGENTS.md, SKILLS.md and TASK.md in `D:\FH6\dashes\star_sail_origami\` before the next render. When they are on `main`, take main's copy and add this section to it.
+  2. Read GitHub's result (`gh3.log`) and fix what is red.
+  3. Judge the look test at 1:1 beside `ref_07` and `ref_09`, near 50, 90 and 100 % of the span. Choose the roughness, the crinkle's strength, the panorama and its deck rows, and set them in the recipe.
+  4. Push, fetch the programs, check that `asset-forge.exe` holds the new recipe, and queue the full recipe on the local lane (about 10 min). Put the shared ledgers back afterwards.
+  5. Board R3.2 with the rendered film: 14 pictures, Penpot, R0 at Lead · Design. Then the layout changes in `mod.rs`.
+  6. Self-check A1 to A11 and FG1 to FG12 beside `ref_07`, then Asset check, then Lead · Design's stage 4. Say in that request that the long folds are modelled and only the crinkle is Blender cloth; the Project Lead had asked for a cloth simulation.
+  7. Render 3, crops at 1:1, then visual-review, the flash audit, the slow sweep, goldens twice, HANDOVER.md, the panel, and the merge on the coordinator's word.
 - **Commands to reuse** (`GL` is `~/Documents/Dash_Tools/bin/gpu-lock.exe`):
   - Checks and tools: `git push`, then in the background `bash ~/Documents/Dash_Tools/bin/gh-check.sh --exes C:/fh6-targets/star_sail_origami/gh`.
   - The 3070: `MSYS_NO_PATHCONV=1 $GL run --thread StarSailOrigami --job "<what, how long>" --lane local --minutes 9 --wait-minutes 240 -- <program> <arguments>`. One job per hold.

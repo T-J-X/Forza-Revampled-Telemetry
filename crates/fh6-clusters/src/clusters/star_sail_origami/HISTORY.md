@@ -47,3 +47,8 @@ The Google Drive desktop app was mounted later the same day (TJX, 2026-12-01, in
 - The one ComfyUI asset is the orbit panorama that the film and the capsule mirror (Lead · Design, 07:40 UTC).
 - The limiter follows the kit's new hold: the locked sail reads `limiter_held`, the apex jewel reads `on_limiter` and the driver's `limiter_style`. Branch `claude/limiter-hold` is merged here ahead of `main`.
 - Tests, clippy and the tool builds run on GitHub from today. Before that day's first push, none of this code had been compiled.
+- Later that day, still in the CPU preview: the thin-plate solver's folds read as wood grain at 1:1, because they run evenly and almost level. The long folds are now drawn as tension makes them: they fan out of two fittings on the mast and two at the tip, kink a little, have one steep side, and die out. Only the crinkle between them comes from Blender's cloth.
+- Narrow bright bands on black made the folded sail read as dark stone. The film now mirrors a broad pane of light with a key light and a small sun in it, and the dark beside it: silver film with thin black folds, as in `ref_07`. The sail brightens gradually with the span (mean 0.055 folded, 0.083 flat) and does not switch at 85 %.
+- The packed sail looked grainy, so its wrinkles stand at 55 % of their height there, and at 62 % when flat.
+- The panorama comes from the shared `make_panorama` of PR 194, which repairs the seam pass that damaged earlier tiles; its branch is merged here ahead of `main`.
+- Board R3.2 draft 1 found two layout faults in the code: the speed and its unit nearly touch, and the hood chip sits too low (numbers in TASK.md).
