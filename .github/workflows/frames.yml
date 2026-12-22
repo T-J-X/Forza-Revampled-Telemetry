@@ -138,9 +138,9 @@ jobs:
           head -1 placeholders >> dashes
           sort -u branch.all main.all | grep -vxFf dashes | grep -vxFf placeholders > one-side || true
           # Each dash goes to all six parts, one set of its frames to each.
-          # Trial c, not for main: only the --revs-motion runs in the default light, to spare the machines.
+          # Trial c, not for main: only the --revs-motion runs in the default light, on three machines, to spare them.
           awk '{ n = split("revs", set, " ")
-                 for (i = 1; i <= n; i++) print (NR + i) % 6, $1, set[i] }' dashes | sort -k3,3 -s > sets
+                 for (i = 1; i <= n; i++) print (NR + i) % 3, $1, set[i] }' dashes | sort -k3,3 -s > sets
           # A change of a dash's pages cannot move its picture, so it does not count.
           git -C "$GITHUB_WORKSPACE" diff --name-only "$base" "$GITHUB_SHA" | sed -nE '/\.md$/!s#^(crates/fh6-clusters/src|assets)/clusters/([^/]+)/.*#\2#p' | sort -u > own
           echo "dashes: $(xargs < dashes)"
@@ -176,7 +176,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [0, 1, 2, 3, 4, 5]
+        part: [0, 1, 2]
     steps:
       - *packages
       - *driver
