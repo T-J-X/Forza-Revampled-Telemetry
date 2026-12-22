@@ -73,4 +73,4 @@ Between two of the light's three pictures each reflection stood twice: once wher
 - **What still fades:** the upper lip, the right lip and the G-meter. Their light is too soft to be seen twice.
 - **Two faults found on the way:** a one pixel line where an arrow's tail meets its head, and the screen's line in the ring's shoulder, at 0.51 beside lit cells (now 0.34 of the cell's light).
 
-The direction check says go; its answers and those of the three audits are in [HANDOVER.md](HANDOVER.md). TJX asked at 21:50 UTC what a dash stands on when the car's own display is only dimmed: this one brings its own case and a solid screen, and needs nothing more.
+The direction check has three lines not met (V4 and V13 no, V10 in part). I first wrote "go"; the rule asks for yes on every line, so the ruling was asked of Orchestrator · Hypercar. Its answers and those of the three audits are in [HANDOVER.md](HANDOVER.md). TJX asked at 21:50 UTC what a dash stands on when the car's own display is only dimmed: this one brings its own case and a solid screen, and needs nothing more.

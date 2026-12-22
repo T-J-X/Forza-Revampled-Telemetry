@@ -2,7 +2,7 @@
 
 Build #52, catalog row 11 · Hypercar · target `recreation` · Classic Analog family · cockpit, full and compact layout. Branch `claude/dash-koenigsegg_gyro`, draft PR T-J-X/Forza-Revampled-Telemetry#147.
 
-**Result: built, in verification (2026-12-22).** The screen, its cover glass and the metal are in code and tested in both layouts; the direction check says go. Every plate has its PASS from Tools · Asset check (19:12 UTC, and 20:33 UTC for its darker light) and from Lead · Design (19:15 and 20:13 UTC), and the first look from the code has its yes (Orchestrator · Hypercar 20:10 UTC, Lead · Design 20:12 UTC). Pictures: `D:\FH6\dashes\koenigsegg_gyro\renders\look9_2026-12-22\`, drawn from 4b10b2d8; the merge after it (5014d6ac) moves another dash only. "Open" means not answered yet; nothing is answered in advance.
+**Result: built, in verification (2026-12-22).** The screen, its cover glass and the metal are in code and tested in both layouts. Three lines of the direction check are not met (V4, V10, V13) and wait for a ruling. Every plate has its PASS from Tools · Asset check (19:12 UTC, and 20:33 UTC for its darker light) and from Lead · Design (19:15 and 20:13 UTC), and the first look from the code has its yes (Orchestrator · Hypercar 20:10 UTC, Lead · Design 20:12 UTC). Pictures: `D:\FH6\dashes\koenigsegg_gyro\renders\look9_2026-12-22\`, drawn from 4b10b2d8; the merge after it (5014d6ac) moves another dash only. "Open" means not answered yet; nothing is answered in advance.
 
 ## Exit criteria
 
@@ -15,7 +15,7 @@ Build #52, catalog row 11 · Hypercar · target `recreation` · Classic Analog f
 | Module complete, goldens pass | open | the module is complete; the goldens are next |
 | 4K renders, 60-frame sequence, product page | yes | `renders\look9_2026-12-22\`: ten sets of the four states (three cars; limiters 4,500, 8,500, 8,700, 18,000 and 20,500; two leans; the compact layout; Face light Dark), the sequence, the held shift and limiter, `1_porsche_8700\KoenigseggGyro\index.html` |
 | Live bench, GPU under 0.5 ms | GPU yes, live bench open | p99 over the sequence: full 0.190 ms, compact 0.181, frame at its stop 0.196 (`renders\gpu_2026-12-22.txt`); the withdrawn plates took 0.762 |
-| Direction check | yes: go | "Direction check" below |
+| Direction check | done, ruling asked | V4 and V13 no, V10 in part, the other lines yes; "Direction check" below |
 | Closing review, V1 to V26, the three audits | answered, but for the goldens and the live bench | below |
 | Six-lead review panel | open | run by Orchestrator · Hypercar |
 | Draft PR since the first push | yes | PR #147 |
@@ -134,7 +134,7 @@ Three of my own since: a one pixel line where an arrow's tail meets its head, an
 - OOP1 yes: light is scaled with `intensity`, coverage stays; `fade` is used for black and for a halo's end only. OOP2 yes. OOP3 yes (`audit\joinery_x3.png`). OOP4 and V19 NOT ASSESSED, same reason. OOP11 yes: nothing translucent is drawn over open pixels; the dash has no optional housing.
 - DGM1 as V4 and V10. DGM2 yes for figures (trip 24 px tall, rpm 39, speed 43, gear 52; compact 50, 88 and 168; the floors are 17.7 and 40); the print follows the 2.5 of `PRE-CHECK.md` line 6. DGM8 yes (`checks\cvd_03_redline_strobe`: shift and limiter are told by shape, place and light). DGM10 yes (`RESEARCH.md`: the pendulum and the G range; no optics). DGM15: charts NOT ASSESSED (no fluid); posts every 20 minutes, `POSTS.md`.
 
-**Decision: go**, with V4, V10 and V13 put to Orchestrator · Hypercar as they stand, for the gate R1 to R12.
+**Decision: not a go of my own.** The rule allows a go only when every line is yes, and V4, V10 and V13 are not. They cannot be mended without leaving the car's layout (V4, V10) or asking the reviewer a second time (V13); by the letter that is a no-go. No chat can waive a review, so the ruling is asked of Orchestrator · Hypercar (2026-12-22 22:20 UTC). What speaks for going on: TJX puts the real look over the house rules for a recreation, and Lead · Design answered yes to the look beside the film and beside board v5b (20:12 UTC). Goldens, timing and the bench go on meanwhile; `R1-READY` waits for the ruling.
 
 ## Checklist (the closing review's lines; goldens and live bench are open)
 
@@ -303,6 +303,23 @@ On look 9. V1 to V4, V6, V10, V13 to V17, V19 and V20 are answered under "Direct
 - DGM12 yes. One view, so no switch between two; the pictures load once in `make`, and `warm_frames_do_not_allocate` passes.
 - DGM13 open (goldens).
 - DGM14 yes. Nothing replays after a gap (`every_part_is_in_place_on_the_first_frame_and_after_a_gap`); the arrows are dark on the second frame of the new gear, and the chevrons go out within five (0.69 to 0.03); gear 10 fits (board 07, `every_figure_holds_its_size_and_its_place`).
+
+## Second opinions (once each, on look 9)
+
+**`design:design-critique`**
+
+- Holds: gear, rpm and speed stand on one axis; the rev ring's stages differ even at a squint; cells, lime line and violet tile are one family; the metal frames the screen and does not outshine it.
+- The lime G-meter is the largest area of one colour and stands alone at the left, so in cruise it catches the eye before the gear. Kept: it is the car's, and its face is held at 0.28 (board v5b).
+- 008 and 000 have no word beside them. Kept: the car has none.
+- In the compact layout POWER and BOOST stand outside the ring and not on the arcs they name. Kept: board v5c, R0 PASS.
+
+**`design:accessibility-review`**, for contrast, use of colour, flashing and motion only
+
+- 1.4.3 yes for every live figure (4.5:1 or more in the glance view). Print is 9.5:1 on the glass at 1:1 and 3.1 to 4.9:1 in the glance view, where the project asks for 2.5.
+- 1.4.11 yes for what carries a value: a lit ring cell is 18.5:1 on the glass and 6.6:1 against an unlit one (3.7:1 on the limiter), a lit arrow head 7.0:1 on its band. Parts that wait are weaker: an unlit cell 2.8:1, an unlit head as bright as its band.
+- 1.4.1 yes: every stage reads in the luminance-only view (`checks\cvd_03_redline_strobe`).
+- 2.3.1 yes: the figures are under V22. The driver can also choose a 2 Hz breath or a steady light instead of the strobe.
+- Motion that no data drives: none in the dash. The app's own pixel orbit against burn-in moves every dash alike.
 
 ## Verification output
 
