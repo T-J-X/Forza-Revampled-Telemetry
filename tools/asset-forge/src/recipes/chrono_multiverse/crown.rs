@@ -1,32 +1,28 @@
-//! The crown and its rail in Blender. [`super::liquid`] gives the surface; this module meshes it
-//! and lights it with the board's studio: soft panels, built as emissive sheets because ferrofluid
-//! is nothing but what it mirrors. The liquid is black first (a real crown shows about a tenth of
+//! The crown in Blender. [`super::liquid`] gives the surface; this module meshes it, stands it on
+//! the still parts' rail ([`super::hardware`]) and lights it with the board's studio
+//! ([`super::studio`]): soft panels, because ferrofluid is nothing but what it mirrors. The liquid is black first (a real crown shows about a tenth of
 //! itself brighter than 0.10; this one a fifth): each spike carries a wedge of the key that starts
 //! at the tip, is brightest near its right edge and fades out above the foot, and one small lamp
 //! travels with the engine speed, so the live end is where the light is. Round it all stands a dark
 //! room ([`super::room`]), which fills the blacks with small faint shapes.
 //!
-//! - **The look-dev** (`build --set chrono_multiverse --only crown`): the crown on its rail in any
-//!   state, for the masters folder and as the reference the cluster's shader is held against. It is
-//!   never a runtime file. `CHRONO_LOOK` may name a JSON file with a list of [`Look`]s; a field left
-//!   out keeps its default, so one build of this tool serves every light test.
-//! - **The rail's plates** ([`rail_plate`]): the steel rail with its empty seam, per view and light
-//!   key. The cluster draws the seam's light and the liquid over it.
-//!
-//! The studio's axes are the rail's: X to the right, Y along the rail's normal, Z toward the viewer
-//! along its top face. The camera looks down on that face from [`EL_DEG`].
-use super::liquid::{smooth, Liquid, Rail, Shape, State, COCKPIT, EL_DEG, FACE, HALF_DEPTH, HOOD};
+//! `build --set chrono_multiverse --only crown` renders the crown on its rail in any state, for the
+//! masters folder and as the reference the cluster's shader is held against. It is never a runtime
+//! file. `CHRONO_LOOK` may name a JSON file with a list of [`Look`]s; a field left out keeps its
+//! default, so one build of this tool serves every light test.
+use super::hardware::{self, sweep, Stand, COCKPIT_STAND, HOOD_STAND, SEAM, SEAM_DEPTH};
+use super::liquid::{smooth, Liquid, Rail, Shape, State, HALF_DEPTH};
 use super::room;
-use crate::error::{io_err, ForgeError, Result};
+use super::studio::{beyond, panel_part, sheet, Lead, Panel, GLOW, KEY};
+use crate::error::Result;
 use crate::hero::frame::Frame;
 use crate::hero::geom::Mesh;
 use crate::hero::mat::{self, Mat};
 use crate::hero::part::Part;
-use crate::hero::rig::{Light, Rig};
+use crate::hero::rig::Rig;
 use crate::hero::{Passes, Scene};
 use crate::img::{self, Img};
 use serde::Deserialize;
-use std::path::Path;
 
 /// Scene name of the look-dev; each look adds its own name.
 const SCENE: &str = "chrono_multiverse_crown_rosensweig";
@@ -36,27 +32,16 @@ const LOOK_FILE: &str = "CHRONO_LOOK";
 /// Palette `fluidGenerative`, linear: primary and shift.
 const PRIMARY: [f32; 3] = [0.323, 0.686, 1.0];
 const SHIFT: [f32; 3] = [1.0, 0.102, 0.0137];
-/// The key's colour: a cool daylight.
-const KEY: [f32; 3] = [0.88, 0.915, 1.0];
 
 /// What the camera sees by default, in 4K screen px (x, y, w, h).
 const CROWN_COCKPIT: [f64; 4] = [1200.0, 1500.0, 1440.0, 240.0];
 const CROWN_HOOD: [f64; 4] = [1092.0, 1530.0, 1656.0, 190.0];
-const RAIL_COCKPIT: [f64; 4] = [1212.0, 1626.0, 1416.0, 104.0];
-const RAIL_HOOD: [f64; 4] = [1104.0, 1632.0, 1632.0, 76.0];
 
-/// The seam in the rail's front face: its top and bottom (`z`), how deep it is cut, and the half
-/// width of the light's bright line (px).
-const SEAM: [f64; 2] = [-4.2, -8.4];
-const SEAM_DEPTH: f64 = 2.0;
+/// Half width of the bright line in the seam's light (px).
 const SEAM_CORE: f64 = 1.35;
-/// The rail's broken edges, outside and at the seam (px).
-const EDGE: f64 = 0.9;
-const SEAM_EDGE: f64 = 0.35;
 
-/// Steps of an emissive sheet's glow and the power they are spaced by: the room is mostly dark, so
-/// its steps are fine near black. Then the steps of the light in the liquid's feet.
-const GLOW: (usize, i32) = (48, 1);
+/// Steps of the room's glow and the power they are spaced by: it is mostly dark, so they are fine
+/// near black. Then the steps of the light in the liquid's feet.
 const ROOM_GLOW: (usize, i32) = (120, 2);
 const FEET_STEPS: usize = 120;
 const TIP_STEPS: usize = 12;
@@ -69,141 +54,6 @@ const ROOM_REACH: f64 = 7000.0;
 /// The room's cells: round the crown, and from the zenith down to the lowest elevation it lights.
 const ROOM_CELLS: [usize; 2] = [512, 150];
 const ROOM_LOW: f64 = -14.0;
-
-/// One soft light of the studio as the liquid mirrors it.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct Panel {
-    /// Direction of its centre (degrees): `az` 0 toward the viewer and 90 to the right, `el` above
-    /// the rail.
-    pub az: f64,
-    pub el: f64,
-    /// Half width and half height (degrees), and its turn about its own centre.
-    pub hw: f64,
-    pub hh: f64,
-    pub roll: f64,
-    /// Colour (linear) and radiance at the centre.
-    pub col: [f32; 3],
-    pub level: f64,
-    /// Share of the half size over which the edge fades, and how much darker the corners are.
-    pub soft: f64,
-    pub fall: f64,
-    /// How the light falls from its core across and along the panel: 0 is even, 1 fades to
-    /// nothing at the edge, more makes a smaller core.
-    pub fade: [f64; 2],
-    /// Where that core sits across and along the panel, each −1..1.
-    pub skew: [f64; 2],
-    /// Distance from the crown's centre (px) instead of the studio's: a near panel makes the
-    /// highlights change their width along the rail.
-    pub reach: Option<f64>,
-}
-
-impl Default for Panel {
-    fn default() -> Self {
-        Self {
-            az: 0.0,
-            el: 45.0,
-            hw: 20.0,
-            hh: 20.0,
-            roll: 0.0,
-            col: [1.0, 1.0, 1.0],
-            level: 1.0,
-            soft: 0.0,
-            fall: 0.0,
-            fade: [0.0, 0.0],
-            skew: [0.0, 0.0],
-            reach: None,
-        }
-    }
-}
-
-impl Panel {
-    /// Share of the centre's light at (`u`, `v`), each −1..1.
-    fn glow(&self, u: f64, v: f64) -> f64 {
-        let edge = |x: f64| {
-            if self.soft > 0.0 {
-                1.0 - smooth(1.0 - self.soft, 1.0, x.abs())
-            } else {
-                1.0
-            }
-        };
-        let fade = |x: f64, k: usize| {
-            let core = self.skew[k].clamp(-0.99, 0.99);
-            let t = if x > core {
-                (x - core) / (1.0 - core)
-            } else {
-                (core - x) / (1.0 + core)
-            };
-            (1.0 - t * t).max(0.0).powf(self.fade[k])
-        };
-        let corner = (1.0 - self.fall * (u * u + v * v) * 0.5).max(0.0);
-        edge(u) * edge(v) * corner * fade(u, 0) * fade(v, 1)
-    }
-
-    /// The studio direction of (`u`, `v`), not normalised.
-    fn toward(&self, u: f64, v: f64, turn: f64) -> [f64; 3] {
-        let (sa, ca) = (self.az + turn).to_radians().sin_cos();
-        let (se, ce) = self.el.to_radians().sin_cos();
-        let (sr, cr) = self.roll.to_radians().sin_cos();
-        let (tu, tv) = (self.hw.to_radians().tan() * u, self.hh.to_radians().tan() * v);
-        let (x, y) = (tu * cr - tv * sr, tu * sr + tv * cr);
-        [
-            sa * ce + x * ca - y * sa * se,
-            se + y * ce,
-            ca * ce - x * sa - y * ca * se,
-        ]
-    }
-}
-
-/// The light that travels with the reading: a small even softbox straight in front of the crown's
-/// live end, so near that only the last spikes catch it. It is a lamp and not a sheet, because it
-/// hangs between the crown and the camera and only a lamp is hidden from the camera.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct Lead {
-    /// Elevation above the rail, half width and half height (degrees), distance (px).
-    pub el: f64,
-    pub hw: f64,
-    pub hh: f64,
-    pub reach: f64,
-    /// Colour (linear) and radiance.
-    pub col: [f32; 3],
-    pub level: f64,
-}
-
-impl Default for Lead {
-    fn default() -> Self {
-        Self {
-            el: 33.0,
-            hw: 13.0,
-            hh: 14.0,
-            reach: 205.0,
-            col: KEY,
-            level: 9.0,
-        }
-    }
-}
-
-impl Lead {
-    /// As a lamp of the hero library.
-    fn lamp(&self, gain: f64) -> Light {
-        let [w, h] = [self.hw, self.hh].map(|a| 2.0 * a.to_radians().tan());
-        let (up, front) = self.el.to_radians().sin_cos();
-        let [x, y, z] = to_screen([0.0, up, front]);
-        Light {
-            name: "lead",
-            az: y.atan2(x).to_degrees() as f32,
-            el: z.asin().to_degrees() as f32,
-            dist: self.reach as f32,
-            size: [w, h].map(|side| (side * self.reach) as f32),
-            // Cycles gives an area lamp the radiance energy / (4 x area), and the library's energy
-            // is 10 x power x distance².
-            power: (0.4 * w * h * self.level * gain) as f32,
-            color: self.col,
-            strip: false,
-        }
-    }
-}
 
 /// The low glow behind the crown, which draws the thin rim on every spike.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -300,31 +150,6 @@ impl Seam {
     }
 }
 
-/// The rail's steel: black-oxided and lapped, its broken edges bare. Colours are linear.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct Steel {
-    pub top: [f32; 3],
-    pub top_rough: f32,
-    pub face: [f32; 3],
-    pub face_rough: f32,
-    pub edge: [f32; 3],
-    pub edge_rough: f32,
-}
-
-impl Default for Steel {
-    fn default() -> Self {
-        Self {
-            top: [0.045, 0.045, 0.048],
-            top_rough: 0.12,
-            face: [0.09, 0.09, 0.095],
-            face_rough: 0.30,
-            edge: [0.30, 0.30, 0.31],
-            edge_rough: 0.18,
-        }
-    }
-}
-
 /// One look-dev render.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -363,7 +188,9 @@ pub struct Look {
     pub feet: f64,
     /// The flashing tip of the tall spike, 0 to 1.
     pub tip: f64,
-    pub steel: Steel,
+    /// How much of their measured colour the still metals show beside the liquid: their plate is
+    /// exposed on its own.
+    pub metal: f32,
     /// What stands in the scene.
     pub crown: bool,
     pub rail: bool,
@@ -404,7 +231,7 @@ impl Default for Look {
             seam: None,
             feet: 12.0,
             tip: 0.0,
-            steel: Steel::default(),
+            metal: 0.35,
             crown: true,
             rail: true,
             cores: true,
@@ -413,6 +240,16 @@ impl Default for Look {
             samples: 256,
             exposure: 0.0,
             ceiling: 0.5,
+        }
+    }
+}
+
+impl Look {
+    fn stand(&self) -> &'static Stand {
+        if self.hood {
+            &HOOD_STAND
+        } else {
+            &COCKPIT_STAND
         }
     }
 }
@@ -468,12 +305,7 @@ fn panels() -> Vec<Panel> {
 
 /// The looks to render: those of the file `CHRONO_LOOK` names, or the standard five.
 pub fn looks() -> Result<Vec<Look>> {
-    let Some(path) = std::env::var_os(LOOK_FILE) else {
-        return Ok(standard());
-    };
-    let path = Path::new(&path);
-    let text = std::fs::read_to_string(path).map_err(|e| io_err(path, e))?;
-    parse(&text).map_err(|e| ForgeError::Usage(format!("{LOOK_FILE} {}: {e}", path.display())))
+    Ok(super::tries(LOOK_FILE, parse)?.unwrap_or_else(standard))
 }
 
 /// Reads a list of looks and checks their names.
@@ -525,46 +357,17 @@ fn standard() -> Vec<Look> {
 #[must_use]
 pub fn scene(look: &Look, room: Option<&Img>) -> Scene {
     let standard = if look.hood { CROWN_HOOD } else { CROWN_COCKPIT };
-    let mut s = stage(
-        &format!("{SCENE}_{}", look.name),
-        look,
-        look.frame.unwrap_or(standard),
-        0.0,
-    );
+    let mut s = stage(&format!("{SCENE}_{}", look.name), look, look.frame.unwrap_or(standard));
     if let Some(light) = room.filter(|_| look.room > 0.0) {
         s.add(room_part(light, look));
     }
     s
 }
 
-/// The rail alone with its empty seam, for the runtime plate of one view, the studio turned by
-/// `turn` degrees.
-#[must_use]
-pub fn rail_plate(hood: bool, turn: f64, scale: f32, samples: u32) -> Scene {
-    let look = Look {
-        hood,
-        crown: false,
-        cores: false,
-        scale,
-        samples,
-        ..Look::default()
-    };
-    let (view, frame) = if hood {
-        ("rail_hood", RAIL_HOOD)
-    } else {
-        ("rail", RAIL_COCKPIT)
-    };
-    stage(
-        &format!("chrono_multiverse_{view}_{:.0}", turn + 90.0),
-        &look,
-        frame,
-        turn,
-    )
-}
-
 /// Builds the scene of `look` over `screen` (4K screen px).
-fn stage(name: &str, look: &Look, screen: [f64; 4], turn: f64) -> Scene {
-    let rail = if look.hood { HOOD } else { COCKPIT };
+fn stage(name: &str, look: &Look, screen: [f64; 4]) -> Scene {
+    let stand = look.stand();
+    let rail = stand.rail;
     let [x, y, w, h] = screen;
     let frame = Frame::rect(
         (x - rail.anchor[0]) as f32,
@@ -580,7 +383,7 @@ fn stage(name: &str, look: &Look, screen: [f64; 4], turn: f64) -> Scene {
             .lead
             .iter()
             .filter(|_| look.crown)
-            .map(|l| l.lamp(look.gain))
+            .map(|l| l.lamp("lead", look.gain, 0.0))
             .collect(),
         hdri: look.hdri,
         hdri_rot: 0.0,
@@ -590,8 +393,16 @@ fn stage(name: &str, look: &Look, screen: [f64; 4], turn: f64) -> Scene {
     s.swing.clear();
     s.samples = look.samples.max(1);
     s.passes = Passes::BEAUTY;
+    let mut metal = |parts: Vec<Part>| {
+        for p in parts {
+            s.add(hardware::dimmed(p, look.metal));
+        }
+    };
+    if look.cores {
+        metal(hardware::cores(stand));
+    }
     if look.rail {
-        s.add(rail_part(&rail, &look.steel));
+        metal(vec![hardware::rail(stand)]);
         if let Some(seam) = &look.seam {
             s.add(seam_part(&rail, seam));
         }
@@ -599,14 +410,9 @@ fn stage(name: &str, look: &Look, screen: [f64; 4], turn: f64) -> Scene {
     if look.crown {
         s.add(crown_part(look, &rail));
     }
-    if look.cores && !look.hood {
-        for p in super::board_cores(&rail) {
-            s.add(p);
-        }
-    }
     let at = rail.place(rail.cx, 0.0, 30.0);
     for (i, p) in look.panels.iter().enumerate() {
-        s.add(panel_part(&format!("panel_{i}"), p, look, at, turn));
+        s.add(panel_part(&format!("panel_{i}"), p, (look.gain, look.reach), at, 0.0));
     }
     s.add(back_part(look, at));
     s
@@ -646,70 +452,6 @@ pub fn bright_share(beauty: &Img) -> f32 {
     bright as f32 / n.max(1) as f32
 }
 
-/// A studio direction in the hero library's axes: x right, y down the screen, z to the viewer.
-fn to_screen([x, y, z]: [f64; 3]) -> [f64; 3] {
-    let (se, ce) = EL_DEG.to_radians().sin_cos();
-    [x, z * se - y * ce, y * se + z * ce]
-}
-
-/// The point `reach` px from `at` in studio direction `dir`.
-fn beyond(at: [f64; 3], dir: [f64; 3], reach: f64) -> [f32; 3] {
-    let v = to_screen(dir);
-    [0, 1, 2].map(|i| (at[i] + v[i] * reach) as f32)
-}
-
-/// An emissive sheet of `n` cells: `at` places a corner and `glow` is a cell's share of `level`,
-/// both over 0..1, in `steps` spaced by the power `curve`. Dark cells are left out.
-fn sheet(
-    name: &str,
-    n: [usize; 2],
-    (col, level): ([f32; 3], f64),
-    (steps, curve): (usize, i32),
-    at: impl Fn(f64, f64) -> [f32; 3],
-    glow: impl Fn(f64, f64) -> f64,
-) -> Part {
-    let mut m = Mesh::default();
-    let share = |i: f64, k: usize| i / n[k] as f64;
-    for j in 0..=n[1] {
-        for i in 0..=n[0] {
-            m.verts.push(at(share(i as f64, 0), share(j as f64, 1)));
-        }
-    }
-    let row = n[0] as u32 + 1;
-    for j in 0..n[1] {
-        for i in 0..n[0] {
-            let g = glow(share(i as f64 + 0.5, 0), share(j as f64 + 0.5, 1)).clamp(0.0, 1.0);
-            let step = (g.powf(1.0 / f64::from(curve)) * steps as f64).round() as u8;
-            if step == 0 {
-                continue;
-            }
-            let a = j as u32 * row + i as u32;
-            m.faces.push(vec![a, a + 1, a + 1 + row, a + row]);
-            m.mats.push(step - 1);
-        }
-    }
-    let mats = (1..=steps)
-        .map(|k| {
-            let share = (k as f64 / steps as f64).powi(curve);
-            mat::emissive(col, (level * share) as f32).named(&format!("cmv_{name}_{k}"))
-        })
-        .collect();
-    Part::mesh(name, [0.0, 0.0], 0.0, m, mats)
-}
-
-/// A panel of the studio, turned by `turn` degrees about the rail's normal.
-fn panel_part(name: &str, p: &Panel, look: &Look, at: [f64; 3], turn: f64) -> Part {
-    let uv = |t: f64| t * 2.0 - 1.0;
-    sheet(
-        name,
-        [64, 64],
-        (p.col, p.level * look.gain),
-        GLOW,
-        |a, b| beyond(at, p.toward(uv(a), uv(b), turn), p.reach.unwrap_or(look.reach)),
-        |a, b| p.glow(uv(a), uv(b)),
-    )
-}
-
 /// The glow behind the crown: a band of the sphere round it.
 fn back_part(look: &Look, at: [f64; 3]) -> Part {
     let b = &look.back;
@@ -731,7 +473,7 @@ fn back_part(look: &Look, at: [f64; 3]) -> Part {
 
 /// The room as a dome of emissive cells round the crown.
 fn room_part(light: &Img, look: &Look) -> Part {
-    let rail = if look.hood { HOOD } else { COCKPIT };
+    let rail = look.stand().rail;
     let at = rail.place(rail.cx, 0.0, 30.0);
     let az = |t: f64| t * 360.0 - 180.0;
     let el = |t: f64| 90.0 + (ROOM_LOW - 90.0) * t;
@@ -896,78 +638,6 @@ fn facing(c: &[&Node; 4]) -> f64 {
     }
 }
 
-/// Sweeps the open or closed section `ring` (each corner `[d, z]` with the material of the side
-/// that starts there) along the rail over `s`.
-fn sweep(rail: &Rail, s: &[f64], ring: &[([f64; 2], u8)], closed: bool) -> Mesh {
-    let mut m = Mesh::default();
-    for &s in s {
-        for &([d, z], _) in ring {
-            m.verts.push(rail.place(s, d, z).map(|v| v as f32));
-        }
-    }
-    let n = ring.len() as u32;
-    let sides = if closed { n } else { n.saturating_sub(1) };
-    for i in 0..s.len().saturating_sub(1) as u32 {
-        for (j, &(_, mat)) in (0..sides).zip(ring) {
-            let (a, b) = (i * n + j, i * n + (j + 1) % n);
-            m.faces.push(vec![a, b, b + n, a + n]);
-            m.mats.push(mat);
-        }
-    }
-    m
-}
-
-/// The steel rail with its seam cut in the front face, both ends capped.
-fn rail_part(rail: &Rail, steel: &Steel) -> Part {
-    const TOP: u8 = 0;
-    const FRONT: u8 = 2;
-    const BARE: u8 = 3;
-    const DARK: u8 = 4;
-    let (dr, e, l) = (HALF_DEPTH, EDGE, SEAM_EDGE);
-    let floor = dr - SEAM_DEPTH;
-    let ring = [
-        ([-dr, -FACE], FRONT),
-        ([-dr, -e], BARE),
-        ([-dr + e, 0.0], TOP),
-        ([dr - e, 0.0], BARE),
-        ([dr, -e], FRONT),
-        ([dr, SEAM[0] + l], BARE),
-        ([dr - l, SEAM[0]], DARK),
-        ([floor, SEAM[0]], DARK),
-        ([floor, SEAM[1]], DARK),
-        ([dr - l, SEAM[1]], BARE),
-        ([dr, SEAM[1] - l], FRONT),
-        ([dr, -FACE + e], BARE),
-        ([dr - e, -FACE], DARK),
-    ];
-    let n = 480;
-    let (a, b) = (rail.s(rail.left), rail.s(rail.right));
-    let s: Vec<f64> = (0..=n).map(|i| a + (b - a) * f64::from(i) / f64::from(n)).collect();
-    let mut m = sweep(rail, &s, &ring, true);
-    let k = ring.len() as u32;
-    let last = (s.len() as u32 - 1) * k;
-    m.faces.push((0..k).collect());
-    m.faces.push((0..k).rev().map(|i| last + i).collect());
-    m.mats.extend([FRONT, FRONT]);
-    let top = mat::polished(steel.top).rough(steel.top_rough).named("cmv_rail_top");
-    Part::mesh(
-        "rail",
-        [0.0, 0.0],
-        0.0,
-        m,
-        vec![
-            top.clone(),
-            top,
-            mat::polished(steel.face)
-                .rough(steel.face_rough)
-                .named("cmv_rail_front"),
-            mat::polished(steel.edge).rough(steel.edge_rough).named("cmv_rail_edge"),
-            // The seam's light pipe, dark when nothing feeds it.
-            mat::matte([0.006, 0.006, 0.007]).rough(0.35).named("cmv_rail_seam"),
-        ],
-    )
-}
-
 /// The seam's light: a strip on the seam's floor with a brighter line along its middle.
 fn seam_part(rail: &Rail, seam: &Seam) -> Part {
     const ROWS: usize = 9;
@@ -1005,6 +675,7 @@ fn seam_part(rail: &Rail, seam: &Seam) -> Part {
 
 #[cfg(test)]
 mod tests {
+    use super::super::liquid::{COCKPIT, EL_DEG, HOOD};
     use super::*;
     use crate::hero::part::Shape as PartShape;
 
@@ -1042,28 +713,34 @@ mod tests {
     }
 
     #[test]
-    fn the_studio_stands_clear_of_the_camera_at_every_turn() {
+    fn the_studio_stands_clear_of_the_camera() {
         // The camera looks straight down the frame: no light may cross it on the way.
         for hood in [false, true] {
-            for turn in [-25.0, 0.0, 25.0] {
-                let s = rail_plate(hood, turn, 1.0, 1);
-                let f = s.frame;
-                for name in ["panel_0", "panel_1", "panel_2", "panel_3", "back"] {
-                    let m = mesh(&s, name);
-                    for face in &m.faces {
-                        // The cell's box against the frame's.
-                        let ends = |k: usize| {
-                            face.iter()
-                                .map(|&i| m.verts[i as usize][k])
-                                .fold((f32::MAX, f32::MIN), |(lo, hi), v| (lo.min(v), hi.max(v)))
-                        };
-                        let (x, y) = (ends(0), ends(1));
-                        let over = x.0 < f.x + f.w && x.1 > f.x && y.0 < f.y + f.h && y.1 > f.y;
-                        assert!(!over, "{name} crosses the frame (hood {hood}, turn {turn})");
-                    }
-                }
+            let s = scene(
+                &quick(Look {
+                    hood,
+                    ..Look::default()
+                }),
+                None,
+            );
+            for name in ["panel_0", "panel_1", "panel_2", "panel_3", "back"] {
+                assert!(!crosses(&s, mesh(&s, name)), "{name} crosses the frame (hood {hood})");
             }
         }
+    }
+
+    /// Whether a face of `m` lies over the frame, by its box.
+    fn crosses(s: &Scene, m: &Mesh) -> bool {
+        let f = s.frame;
+        m.faces.iter().any(|face| {
+            let ends = |k: usize| {
+                face.iter()
+                    .map(|&i| m.verts[i as usize][k])
+                    .fold((f32::MAX, f32::MIN), |(lo, hi), v| (lo.min(v), hi.max(v)))
+            };
+            let (x, y) = (ends(0), ends(1));
+            x.0 < f.x + f.w && x.1 > f.x && y.0 < f.y + f.h && y.1 > f.y
+        })
     }
 
     #[test]
@@ -1135,24 +812,18 @@ mod tests {
     }
 
     #[test]
-    fn the_travelling_lamp_has_the_radiance_and_the_place_it_names() {
-        use crate::hero::frame::PX;
-        let lead = Lead::default();
-        let lamp = lead.lamp(1.0);
-        let ([x, y, z], energy) = lamp.place();
-        let area = lamp.size[0] * PX * lamp.size[1] * PX;
-        assert!((f64::from(energy / (4.0 * area)) - lead.level).abs() < 1e-3);
-        // Straight in front of the live end and above it: Blender's y runs up the screen.
-        assert!(x.abs() < 1e-4 && y > 0.0 && z > y, "{x} {y} {z}");
-        let far = (x * x + y * y + z * z).sqrt();
-        assert!((f64::from(far / PX) - lead.reach).abs() < 0.1);
+    fn the_travelling_lamp_stands_at_the_live_end() {
         for (look, rpm) in [(quick(Look::default()), 5200.0), (quick(shift_look()), 8500.0)] {
             let s = scene(&look, None);
             assert_eq!(s.rig.lights.len(), 1);
             let front = COCKPIT.x_rpm(rpm) - COCKPIT.anchor[0];
             assert!((f64::from(s.rig.target[0]) - front).abs() < 6.0, "{rpm}");
         }
-        assert!(rail_plate(false, 0.0, 1.0, 1).rig.lights.is_empty());
+        let empty = Look {
+            crown: false,
+            ..Look::default()
+        };
+        assert!(scene(&empty, None).rig.lights.is_empty());
     }
 
     fn shift_look() -> Look {
@@ -1182,14 +853,7 @@ mod tests {
     }
 
     #[test]
-    fn a_panel_fades_from_its_core_and_the_flag_is_black() {
-        let p = Panel {
-            fade: [1.0, 1.0],
-            ..Panel::default()
-        };
-        assert!((p.glow(0.0, 0.0) - 1.0).abs() < 1e-9);
-        assert!(p.glow(0.5, 0.0) < 0.8 && p.glow(0.99, 0.0) < 0.05);
-        assert!((Panel::default().glow(0.99, 0.99) - 1.0).abs() < 1e-9);
+    fn the_flag_behind_the_crown_is_black() {
         let b = Back::default();
         // What the rail's top face mirrors toward the camera is black; the rims keep their light.
         assert!(b.glow(180.0, EL_DEG) < 0.01);
@@ -1237,17 +901,8 @@ mod tests {
     }
 
     #[test]
-    fn the_rail_fills_its_plate_and_the_seam_lies_in_its_slot() {
-        for (hood, rail) in [(false, COCKPIT), (true, HOOD)] {
-            let s = rail_plate(hood, 0.0, 1.0, 1);
-            let (f, m) = (s.frame, mesh(&s, "rail"));
-            for v in &m.verts {
-                assert!(
-                    v[0] > f.x && v[0] < f.x + f.w && v[1] > f.y && v[1] < f.y + f.h,
-                    "{v:?}"
-                );
-                assert!(v[2] > 0.0);
-            }
+    fn the_seam_lies_in_the_rails_slot() {
+        for rail in [COCKPIT, HOOD] {
             let light = seam_part(&rail, &Seam::default());
             let PartShape::Mesh(light) = &light.shape else {
                 panic!("the seam is a mesh")
@@ -1258,6 +913,25 @@ mod tests {
             let apex = (rail.apex - rail.anchor[1]) as f32;
             assert!((top - apex - 18.0).abs() < 0.6, "{}", top - apex);
         }
+    }
+
+    #[test]
+    fn the_still_metals_share_one_grade() {
+        let colours = |metal: f32| {
+            let s = scene(
+                &quick(Look {
+                    metal,
+                    ..Look::default()
+                }),
+                None,
+            );
+            let find = |name: &str| s.materials().into_iter().find(|m| m.name() == name).unwrap().v["color"].clone();
+            [find("cmv_bare"), find("cmv_phenolic")]
+        };
+        let (whole, half) = (colours(1.0), colours(0.5));
+        let red = |v: &serde_json::Value| v[0].as_f64().unwrap();
+        assert!((red(&half[0]) * 2.0 - red(&whole[0])).abs() < 1e-4);
+        assert!((red(&half[1]) * 2.0 - red(&whole[1])).abs() < 1e-4);
     }
 
     #[test]

@@ -12,7 +12,7 @@
 use super::liquid::smooth;
 use crate::comfy::Comfy;
 use crate::ctx::Ctx;
-use crate::error::{io_err, tool_err, ForgeError, Result};
+use crate::error::{io_err, tool_err, Result};
 use crate::hero::sdxl::{self, Job};
 use crate::hero::texture::Models;
 use crate::img::{self, Img};
@@ -77,13 +77,10 @@ impl Default for Room {
 /// The rooms to make, and whether they are only being tried: those of the file `CHRONO_ROOM`
 /// names, or the standard one.
 pub fn rooms() -> Result<(Vec<Room>, bool)> {
-    let Some(path) = std::env::var_os(ROOM_FILE) else {
-        return Ok((vec![Room::default()], false));
-    };
-    let path = Path::new(&path);
-    let text = std::fs::read_to_string(path).map_err(|e| io_err(path, e))?;
-    let rooms = parse(&text).map_err(|e| ForgeError::Usage(format!("{ROOM_FILE} {}: {e}", path.display())))?;
-    Ok((rooms, true))
+    Ok(match super::tries(ROOM_FILE, parse)? {
+        Some(rooms) => (rooms, true),
+        None => (vec![Room::default()], false),
+    })
 }
 
 /// Reads a list of rooms and checks their names.

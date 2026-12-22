@@ -1,7 +1,8 @@
 //! ChronoMultiverse's bespoke assets (`assets/clusters/chrono_multiverse/`, ledger
 //! `assets/clusters/chrono_multiverse/ASSETS.md`): the electromagnet hardware that holds the
-//! ferrofluid crown, rendered in Blender through the hero library. The crown itself (the
-//! Rosensweig spikes) is the dash's own maths at run time and is never a runtime asset.
+//! ferrofluid crown, rendered in Blender through the hero library, and the room it stands in. The
+//! crown itself (the Rosensweig spikes) is the dash's own maths at run time and is never a runtime
+//! asset.
 //!
 //! The sizes come from Penpot board r6.1 (page `07 · ChronoMultiverse`), which passed R0 for the
 //! cockpit and the hood on 2026-12-22. A dash thread that moves the layout changes the numbers here
@@ -10,23 +11,18 @@
 //! - **The room (ComfyUI, SDXL):** a dark laboratory at night, all round the crown ([`room`]). The
 //!   black liquid is a mirror, so this picture is what fills its blacks. It lights the look-dev, and
 //!   the cluster reads the same map (`room.png`).
-//! - **The rail (Blender, Cycles):** the curved steel rail of each view with its dark seam in the
-//!   front face, seen 9.5° from above ([`crown::rail_plate`]). The cluster lights the seam and draws
-//!   the liquid on it.
-//! - **The core:** one wound electromagnet core seen from the front: a soft-iron rod, a phenolic
-//!   bobbin with two cheeks, six separate windings of enamelled copper wire (two layers, ten turns a
-//!   layer) and a soft-iron foot. It stands under both ends of the rail; the hood leaves out its two
-//!   lower windings.
-//! - **The gear pole piece:** the soft-iron disc the gear numeral stands on, seen 8.5° from above,
-//!   so its lapped top reads as an ellipse over its wall.
+//! - **The still parts (Blender, Cycles):** the steel rail with its dark seam, the two wound cores,
+//!   the gear's pole piece and the four slip pucks, one scene per view ([`hardware`]). The metals
+//!   have their measured colours; the picture is under-exposed instead. Each part is cut out as its
+//!   own sprite, and the cluster draws the seams' light, the gear and the liquid over them.
 //! - **The crown's look-dev** ([`crown`]): the liquid on its rail in the board's states, as masters
 //!   and as the reference for the cluster's shader. Never a runtime file.
 //!
-//! Every plate is rendered orthographic at 4 px per 4K px at the virtual light's rest azimuth and
-//! its ±25° swing, box-filtered to 1:1 and graded under the static cap ([`CAP_P95`], [`CAP_PEAK`]) in
-//! each light key, so the cluster draws it with no gain of its own.
+//! The still parts are rendered orthographic at 4 px per 4K px at the virtual light's rest azimuth
+//! and its ±25° swing, box-filtered to 1:1, and their highlights rolled off under the static cap
+//! ([`CAP_P95`], [`CAP_PEAK`]) in each light key, so the cluster draws them with no gain of its own.
 //!
-//! Steel, soft iron, phenolic and enamelled copper stay procedural: they are machined or drawn, and
+//! Steel, phenolic and enamelled copper stay procedural: they are machined, pressed or drawn, and
 //! the hero library makes them (`kit-and-prebuild-reuse-gate` KPR4: ComfyUI is for organic surfaces
 //! and environments).
 //!
@@ -35,19 +31,15 @@
 //! the look-dev and `--only plates` the still parts. The room and each Blender scene are cached by
 //! their fingerprints, so a rebuild with nothing changed uses no GPU.
 mod crown;
+mod hardware;
 mod liquid;
 mod room;
+mod studio;
 
 use crate::ctx::Ctx;
-use crate::error::{io_err, tool_err, Result};
-use crate::hero::frame::Frame;
-use crate::hero::geom::Mesh;
-use crate::hero::mat::{self, metal, Mat};
-use crate::hero::part::Part;
-use crate::hero::rig::{Rig, SWING};
-use crate::hero::{Passes, Scene};
+use crate::error::{io_err, tool_err, ForgeError, Result};
+use crate::hero::rig::SWING;
 use crate::img::{self, Img};
-use std::f32::consts::TAU;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
@@ -56,132 +48,29 @@ const DIR: &str = "assets/clusters/chrono_multiverse";
 /// This dash's folder name for the masters.
 const MASTERS_SUB: &str = "chrono_multiverse";
 
-/// Render scale (image px per 4K px); the runtime file is box-filtered to 1:1.
-const SCALE: f32 = 4.0;
-/// Cycles samples.
-const SAMPLES: u32 = 192;
-/// Segments round every revolved part.
-const SEGS: usize = 96;
-/// Segments round the wire's own section.
-const WIRE_SEGS: usize = 10;
-
-/// The core's frame (local px round the core's centre): x, y, w, h.
-pub const CORE_FRAME: [f32; 4] = [-44.0, -140.0, 88.0, 280.0];
-/// Height of the revolve axis above the dial plane, so every part stands on it.
-const CORE_AXIS_Z: f32 = 44.0;
-/// Soft-iron rod: radius, top (runs out of the frame into the pole face) and bottom.
-const ROD_R: f32 = 22.0;
-const ROD_Y: [f32; 2] = [-140.0, 124.0];
-/// Bobbin cheeks: radius, thickness, and the inner faces' y.
-const CHEEK_R: f32 = 37.0;
-const CHEEK_T: f32 = 4.0;
-const CHEEK_Y: [f32; 2] = [-114.0, 114.0];
-/// Soft-iron foot: radius and its y span.
-const FOOT_R: f32 = 36.0;
-const FOOT_Y: [f32; 2] = [124.0, 134.0];
-/// Windings: how many, the wire's diameter, turns per layer and the two layers' radii.
-pub const WINDINGS: usize = 6;
-const WIRE_D: f32 = 3.2;
-const TURNS: usize = 10;
-const LAYER_R: [f32; 2] = [ROD_R + WIRE_D * 0.5 + 0.4, ROD_R + WIRE_D * 1.5 + 0.4];
-
-/// The pole piece's frame (local px round its centre) and its radius, height, chamfer run
-/// and view elevation (degrees above the disc's plane).
-pub const POLE_FRAME: [f32; 4] = [-160.0, -44.0, 320.0, 88.0];
-pub const POLE_R: f32 = 150.0;
-const POLE_H: f32 = 20.0;
-const POLE_CHAMFER: f32 = 5.0;
-const POLE_ELEV_DEG: f32 = 8.5;
-/// Height of the pole piece's centre above the dial plane (keeps every vertex above it).
-const POLE_Z: f32 = 170.0;
-
-/// The rig runs far under the hero rig's power, with the sky turned down: these parts never move,
-/// so they stay under the static cap while the copper still glints. Each scene has its own share,
-/// set so that its brightest light key lands on [`AIM_P95`] with a grade close to 1.
-const CORE_POWER: f32 = 0.19;
-const POLE_POWER: f32 = 0.33;
-const SKY_SHARE: f32 = 0.4;
-
 /// The static cap (relative luminance, over the opaque pixels of one light key): the 95th
 /// percentile and the brightest pixel. The build stops at a plate that breaks it.
 const CAP_P95: f32 = 0.20;
 const CAP_PEAK: f32 = 0.35;
-/// Where the grade aims, just inside both.
-const AIM_P95: f32 = 0.19;
-const AIM_PEAK: f32 = 0.33;
-
-/// The cores on the board: the x of their centres (4K screen px, cockpit).
-const CORE_X: [f64; 2] = [1252.0, 2588.0];
-
-// The windings fit between the cheeks, and the cheeks and foot inside the frame.
-const _: () = {
-    assert!(winding_pitch() > 0.0);
-    assert!(CHEEK_R < -CORE_FRAME[0] && FOOT_R < -CORE_FRAME[0]);
-    assert!(LAYER_R[1] + WIRE_D * 0.5 < CHEEK_R);
-    assert!(FOOT_Y[1] < CORE_FRAME[1] + CORE_FRAME[3]);
-    assert!(POLE_R < -POLE_FRAME[0]);
-};
-
-/// The height of one winding band (px).
-const fn winding_band() -> f32 {
-    WIRE_D * (TURNS as f32 + 0.5)
-}
-
-/// The gap between two winding bands (px).
-const fn winding_pitch() -> f32 {
-    let span = CHEEK_Y[1] - CHEEK_Y[0] - 4.0;
-    (span - WINDINGS as f32 * winding_band()) / (WINDINGS as f32 - 1.0)
-}
-
-/// One runtime plate: its name, what it shows and its scene per light key.
-struct Plate {
-    stem: &'static str,
-    what: &'static str,
-    /// The scenes, each with the key azimuths of its beauties.
-    scenes: Vec<(Scene, Vec<f32>)>,
-}
-
-/// The runtime plates.
-fn plates() -> Vec<Plate> {
-    // The hero rig turns its own lamps; the crown's studio is turned by hand.
-    let swung = |scene: Scene| vec![(scene, SWING.to_vec())];
-    let turned = |hood: bool| {
-        SWING
-            .iter()
-            .map(|az| {
-                let turn = f64::from(az - SWING[0]);
-                (crown::rail_plate(hood, turn, SCALE, SAMPLES), vec![*az])
-            })
-            .collect()
-    };
-    vec![
-        Plate {
-            stem: "core",
-            what: "one wound electromagnet core seen from the front: soft-iron rod, phenolic bobbin, six windings of enamelled copper (two layers of ten turns), soft-iron foot; 88 x 280 px round the core centre",
-            scenes: swung(core()),
-        },
-        Plate {
-            stem: "pole",
-            what: "the gear pole piece: a soft-iron disc of radius 150 px, 20 px high, seen 8.5° from above (lapped top ellipse over its wall, polished chamfer); 320 x 88 px round its centre",
-            scenes: swung(pole_piece()),
-        },
-        Plate {
-            stem: "rail",
-            what: "the cockpit's rail: black-oxided steel on an arc of 1368 px chord and 50 px rise, bare broken edges, a dark seam in the front face, seen 9.5° from above; the 4K rectangle (1212, 1626, 1416, 104)",
-            scenes: turned(false),
-        },
-        Plate {
-            stem: "rail_hood",
-            what: "the hood's rail: the same section on an arc of 1580 px chord and 24 px rise; the 4K rectangle (1104, 1632, 1632, 76)",
-            scenes: turned(true),
-        },
-    ]
-}
+/// The luminance from which a pixel counts as lit: a hundredth of the panel's white.
+const LIT: f32 = 0.01;
 
 /// Whether `name` may name a file of a look or a room: lower case letters, digits and `_`.
 fn plain_name(name: &str) -> bool {
     let plain = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_';
     !name.is_empty() && name.chars().all(plain)
+}
+
+/// What the file that the variable `var` names holds, read by `parse`; nothing when it is not set.
+fn tries<T>(var: &str, parse: fn(&str) -> std::result::Result<T, String>) -> Result<Option<T>> {
+    let Some(path) = std::env::var_os(var) else {
+        return Ok(None);
+    };
+    let path = Path::new(&path);
+    let text = std::fs::read_to_string(path).map_err(|e| io_err(path, e))?;
+    parse(&text)
+        .map(Some)
+        .map_err(|e| ForgeError::Usage(format!("{var} {}: {e}", path.display())))
 }
 
 /// Makes the room the liquid mirrors and returns its light. The standard room's map is a runtime
@@ -262,10 +151,9 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         }
     }
     if wants("plates") {
-        let out_dir = ctx.abs(DIR);
-        std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
-        for plate in plates() {
-            render_plate(ctx, &plate, &scratch, &out_dir, &mut rows, &mut masters)?;
+        let (looks, trial) = hardware::looks()?;
+        for look in &looks {
+            build_metal(ctx, look, trial, &scratch, &mut rows, &mut masters)?;
         }
     }
     // A look test keeps its pictures in the scratch folder and leaves the ledger alone.
@@ -275,55 +163,73 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     Ok(())
 }
 
-/// Renders one plate's light keys, grades them together and writes its runtime files.
-fn render_plate(
+/// Renders one look of the still parts in its light keys and cuts each part out as a sprite. A look
+/// that is only being tried stays in the scratch folder, whole and over black.
+fn build_metal(
     ctx: &Ctx,
-    plate: &Plate,
+    look: &hardware::Look,
+    trial: bool,
     scratch: &Path,
-    out_dir: &Path,
     rows: &mut Vec<String>,
     masters: &mut Vec<(PathBuf, String)>,
 ) -> Result<()> {
-    let stem = plate.stem;
-    let k = SCALE.round().max(1.0) as usize;
-    let mut keys: Vec<(PathBuf, f32, Img)> = Vec::new();
-    for (scene, azimuths) in &plate.scenes {
-        let dir = scratch.join(format!("{stem}_{:.0}", azimuths.first().copied().unwrap_or(0.0)));
-        let out = scene.render(&ctx.paths, &dir)?;
-        for (beauty, az) in out.beauty.into_iter().zip(azimuths) {
-            let small = reduce(&img::load(&beauty)?, k);
-            keys.push((beauty, *az, small));
+    let stand = look.stand();
+    let screen = look.screen();
+    let k = look.scale.round().max(1.0) as usize;
+    let lift = look.lift.exp2();
+    for &key in &look.keys {
+        let az = SWING.get(key).copied().unwrap_or(SWING[0]);
+        let scene = hardware::scene(look, key).map_err(|e| tool_err("hardware", e))?;
+        let out = scene.render(&ctx.paths, &scratch.join(format!("metal_{}_{key}", look.name)))?;
+        let Some(beauty) = out.beauty.into_iter().next() else {
+            return Err(tool_err("blender", format!("{}: no picture at key {az:.0}", look.name)));
+        };
+        let master = img::load(&beauty)?;
+        let small = reduce(&master, k);
+        if trial {
+            for (im, scale, name) in [(&small, 1, "shown.png"), (&reduce(&master, 1), k, "shown_master.png")] {
+                let file = out.dir.join(name);
+                img::save_png(&whole(im, stand, screen, scale, lift), &file, false, true)?;
+                println!("  metal {} key {az:.0}: {}", look.name, file.display());
+            }
         }
-    }
-    let before: Vec<Brightness> = keys.iter().map(|(_, _, im)| brightness(im)).collect();
-    let gain = gain(&before);
-    for (i, ((beauty, az, small), was)) in keys.into_iter().zip(before).enumerate() {
-        let graded = encode(&small, gain);
-        let now = brightness(&decode(&graded));
-        println!(
-            "  {stem} key {az:.0}: p95 {:.3} peak {:.3} rendered, p95 {:.3} peak {:.3} written",
-            was.p95, was.peak, now.p95, now.peak
-        );
-        if now.p95 > CAP_P95 || now.peak > CAP_PEAK {
-            return Err(tool_err(
-                "grade",
-                format!("{stem} key {az:.0} is over the static cap ({now:?}; at most {CAP_P95} and {CAP_PEAK})"),
+        for cut in &stand.cuts {
+            let Some(part) = crop(&small, cut.rect, screen) else {
+                continue;
+            };
+            let graded = grade(&part, |_, _| (lift, cut.knee, cut.cap));
+            let now = brightness(&decode(&graded));
+            println!("  {} {} key {az:.0}: {now}", look.name, cut.name);
+            if trial {
+                continue;
+            }
+            if now.p95 > CAP_P95 || now.peak > CAP_PEAK {
+                return Err(tool_err(
+                    "grade",
+                    format!(
+                        "{} {} key {az:.0} is over the static cap ({now}; at most {CAP_P95} and {CAP_PEAK})",
+                        look.name, cut.name
+                    ),
+                ));
+            }
+            let name = format!("{}_{}_{key}.png", stand.name, cut.name);
+            let bytes = img::save_png(&graded, &ctx.abs(&format!("{DIR}/{name}")), false, true)?;
+            let [x, y, w, h] = cut.rect;
+            rows.push(format!(
+                "| `{name}` | {}; key at {az:.0}°; the 4K rectangle ({x}, {y}, {w}, {h}) (sRGB, straight alpha) | {}x{} | {} KB | blender:hero (chrono_multiverse::hardware, Cycles {} samples, ortho at {k} px per 4K px, box-filtered to 1:1; exposure {:+.1} stops, highlights rolled off from {} to {}) | MIT (asset-forge) | drawn with no gain; the cluster cross-fades the azimuths with the virtual light. {now}. Master `{}/{}` |",
+                cut.what,
+                graded.w,
+                graded.h,
+                bytes / 1024,
+                look.samples,
+                look.exposure + look.lift,
+                cut.knee,
+                cut.cap,
+                beauty.parent().map_or_else(String::new, file_name),
+                file_name(&beauty),
             ));
         }
-        let name = format!("{stem}_{i}.png");
-        let bytes = img::save_png(&graded, &out_dir.join(&name), false, true)?;
-        rows.push(format!(
-            "| `{name}` | {}; key at {az:.0}° (sRGB, straight alpha) | {}x{} | {} KB | blender:hero (chrono_multiverse::{stem}, Cycles {SAMPLES} samples, ortho at {SCALE} px per 4K px, box-filtered to 1:1, graded by {gain:.3} with a shoulder at {AIM_PEAK}) | MIT (asset-forge) | drawn with no gain; the cluster cross-fades the azimuths with the virtual light. p95 {:.3}, peak {:.3}. Master `{}/{}` |",
-            plate.what,
-            graded.w,
-            graded.h,
-            bytes / 1024,
-            now.p95,
-            now.peak,
-            beauty.parent().map_or_else(String::new, file_name),
-            file_name(&beauty),
-        ));
-        masters.push((beauty, format!("{stem}, key {az:.0}°")));
+        masters.push((beauty, format!("the still parts, {}, key {az:.0}°", look.name)));
     }
     Ok(())
 }
@@ -332,7 +238,7 @@ fn render_plate(
 fn write_ledger(ctx: &Ctx, rows: &[String], masters: &[(PathBuf, String)], scratch: &Path) -> Result<()> {
     let previews = write_previews(masters, &scratch.join("previews"))?;
     let mut md = String::from(
-        "# ChronoMultiverse assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters chrono_multiverse build --set chrono_multiverse` (recipe `tools/asset-forge/src/recipes/chrono_multiverse.rs`, hero library `tools/asset-forge/src/hero/`). The cluster draws a procedural fallback for every file that is missing. The ferrofluid crown is not an asset: the cluster computes it from the height function in `recipes/chrono_multiverse/liquid.rs` each frame, and it mirrors the room of `room.png`.\n\nSteel, soft iron, phenolic and enamelled copper are procedural hero materials (kit-and-prebuild-reuse-gate KPR4).\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# ChronoMultiverse assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters chrono_multiverse build --set chrono_multiverse` (recipe `tools/asset-forge/src/recipes/chrono_multiverse.rs`, hero library `tools/asset-forge/src/hero/`). The cluster draws a procedural fallback for every file that is missing. The ferrofluid crown is not an asset: the cluster computes it from the height function in `recipes/chrono_multiverse/liquid.rs` each frame, and it mirrors the room of `room.png`.\n\nSteel, phenolic and enamelled copper are procedural hero materials (kit-and-prebuild-reuse-gate KPR4).\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     for r in rows {
         let _ = writeln!(md, "{r}");
@@ -348,267 +254,29 @@ fn write_ledger(ctx: &Ctx, rows: &[String], masters: &[(PathBuf, String)], scrat
     Ok(())
 }
 
-/// The rig: the hero rig at `power`, its overhead sky turned down.
-fn dim_rig(span: f32, power: f32) -> Rig {
-    let mut r = Rig::hero(span, SWING[0]);
-    for l in &mut r.lights {
-        if l.name.starts_with("sky") {
-            l.power *= SKY_SHARE;
-        }
-    }
-    r.power(power)
-}
-
-/// Soft iron: a dark ground steel, faintly brushed by the lathe.
-fn soft_iron(name: &str) -> Mat {
-    mat::machined_alu().color([0.07, 0.07, 0.075]).named(name)
-}
-
-/// Enamelled copper magnet wire: copper under a clear varnish, a little deeper than bare copper.
-fn magnet_wire() -> Mat {
-    mat::polished([0.78, 0.40, 0.23]).rough(0.18).named("cmv_wire")
-}
-
-/// Phenolic (paper-based) bobbin board: near black, satin.
-fn phenolic() -> Mat {
-    mat::matte([0.022, 0.019, 0.017]).rough(0.55).named("cmv_phenolic")
-}
-
-/// A frame for revolving: a centre, the axis and two unit vectors across it.
-#[derive(Debug, Clone, Copy)]
-struct Axis {
-    c: [f32; 3],
-    n: [f32; 3],
-    u: [f32; 3],
-    v: [f32; 3],
-}
-
-impl Axis {
-    /// A point at `a` along the axis, `r` from it, at angle `t`.
-    fn at(&self, a: f32, r: f32, t: f32) -> [f32; 3] {
-        let (s, c) = t.sin_cos();
-        [0, 1, 2].map(|i| self.c[i] + a * self.n[i] + r * (c * self.u[i] + s * self.v[i]))
-    }
-}
-
-/// The core's axis: along the screen's y, `CORE_AXIS_Z` above the dial plane.
-const CORE_AXIS: Axis = Axis {
-    c: [0.0, 0.0, CORE_AXIS_Z],
-    n: [0.0, 1.0, 0.0],
-    u: [1.0, 0.0, 0.0],
-    v: [0.0, 0.0, 1.0],
-};
-
-/// The pole piece's axis: its top face looks up the screen and `POLE_ELEV_DEG` toward the
-/// viewer.
-fn pole_axis() -> Axis {
-    let e = POLE_ELEV_DEG.to_radians();
-    Axis {
-        c: [0.0, 0.0, POLE_Z],
-        n: [0.0, -e.cos(), e.sin()],
-        u: [1.0, 0.0, 0.0],
-        v: [0.0, e.sin(), e.cos()],
-    }
-}
-
-/// Revolves a profile of (radius, position along the axis) points round `ax`. A point on the
-/// axis (radius 0) becomes one vertex with a fan of triangles. `closed` joins the last point
-/// to the first (a torus section).
-fn revolve(profile: &[[f32; 2]], ax: &Axis, segs: usize, closed: bool) -> Mesh {
-    let mut m = Mesh {
-        smooth: true,
-        ..Mesh::default()
-    };
-    let segs = segs.max(3);
-    // First vertex index of each profile point's ring; a point on the axis has one vertex.
-    let mut rings: Vec<(u32, bool)> = Vec::with_capacity(profile.len());
-    for &[r, a] in profile {
-        let start = m.verts.len() as u32;
-        if r.abs() < 1e-4 {
-            m.verts.push(ax.at(a, 0.0, 0.0));
-            rings.push((start, true));
-        } else {
-            for j in 0..segs {
-                m.verts.push(ax.at(a, r, TAU * j as f32 / segs as f32));
-            }
-            rings.push((start, false));
-        }
-    }
-    let pairs = if closed {
-        profile.len()
-    } else {
-        profile.len().saturating_sub(1)
-    };
-    for i in 0..pairs {
-        let (a0, p0) = rings[i];
-        let (a1, p1) = rings[(i + 1) % profile.len()];
-        for j in 0..segs as u32 {
-            let k = (j + 1) % segs as u32;
-            let face = match (p0, p1) {
-                (true, true) => continue,
-                (true, false) => vec![a0, a1 + k, a1 + j],
-                (false, true) => vec![a0 + j, a0 + k, a1],
-                (false, false) => vec![a0 + j, a0 + k, a1 + k, a1 + j],
-            };
-            m.faces.push(face);
-            m.mats.push(0);
-        }
-    }
-    m
-}
-
-/// Appends `src` to `dst`.
-fn append(dst: &mut Mesh, src: Mesh) {
-    let base = dst.verts.len() as u32;
-    dst.verts.extend(src.verts);
-    dst.faces
-        .extend(src.faces.into_iter().map(|f| f.into_iter().map(|i| i + base).collect()));
-    dst.mats.extend(src.mats);
-}
-
-/// A closed cylinder of radius `r` from `a0` to `a1` along `ax`, its rims rounded by `round` px.
-fn cylinder(ax: &Axis, r: f32, a0: f32, a1: f32, round: f32) -> Mesh {
-    let q = round.min(r * 0.5).min((a1 - a0) * 0.5).max(0.0);
-    let mut p = vec![[0.0, a0]];
-    for s in 0..=4 {
-        let t = std::f32::consts::FRAC_PI_2 * s as f32 / 4.0;
-        p.push([r - q + q * t.sin(), a0 + q - q * t.cos()]);
-    }
-    for s in 0..=4 {
-        let t = std::f32::consts::FRAC_PI_2 * s as f32 / 4.0;
-        p.push([r - q + q * t.cos(), a1 - q + q * t.sin()]);
-    }
-    p.push([0.0, a1]);
-    revolve(&p, ax, SEGS, false)
-}
-
-/// One turn of wire: a torus of radius `r` round the axis at `a`.
-fn turn(ax: &Axis, r: f32, a: f32) -> Mesh {
-    let m = WIRE_D * 0.5;
-    let p: Vec<[f32; 2]> = (0..WIRE_SEGS)
-        .map(|i| {
-            let t = TAU * i as f32 / WIRE_SEGS as f32;
-            [r + m * t.cos(), a + m * t.sin()]
-        })
-        .collect();
-    revolve(&p, ax, SEGS / 2, true)
-}
-
-/// The y of the top of winding `w` (0 = top band).
-fn winding_top(w: usize) -> f32 {
-    CHEEK_Y[0] + 2.0 + w as f32 * (winding_band() + winding_pitch())
-}
-
-/// The windings: `WINDINGS` bands of two layers, the outer layer offset by half a turn.
-fn windings() -> Mesh {
-    let mut m = Mesh {
-        smooth: true,
-        ..Mesh::default()
-    };
-    for w in 0..WINDINGS {
-        let top = winding_top(w);
-        for (layer, &r) in LAYER_R.iter().enumerate() {
-            let off = if layer == 0 { 0.5 } else { 1.0 };
-            for t in 0..TURNS {
-                append(&mut m, turn(&CORE_AXIS, r, top + WIRE_D * (t as f32 + off)));
-            }
-        }
-    }
-    m
-}
-
-/// The wound core, seen from the front.
-fn core() -> Scene {
-    let [x, y, w, h] = CORE_FRAME;
-    let mut s = Scene::new("chrono_multiverse_core", Frame::rect(x, y, w, h).scaled(SCALE));
-    s.rig = dim_rig(4.0 * w.max(h), CORE_POWER);
-    s.samples = SAMPLES;
-    s.passes = Passes::BEAUTY;
-    s.passes.swing = true;
-    for p in core_parts([0.0, 0.0], 0.0) {
-        s.add(p);
-    }
-    s
-}
-
-/// The core's parts, its centre at `at` and raised by `z`.
-fn core_parts(at: [f32; 2], z: f32) -> Vec<Part> {
-    let rod = cylinder(&CORE_AXIS, ROD_R, ROD_Y[0], ROD_Y[1], 0.0);
-    let foot = cylinder(&CORE_AXIS, FOOT_R, FOOT_Y[0], FOOT_Y[1], 1.6);
-    let mut parts = vec![Part::mesh("rod", at, z, rod, vec![soft_iron("cmv_rod")])];
-    for (i, &yc) in CHEEK_Y.iter().enumerate() {
-        let (a0, a1) = if i == 0 { (yc - CHEEK_T, yc) } else { (yc, yc + CHEEK_T) };
-        let cheek = cylinder(&CORE_AXIS, CHEEK_R, a0, a1, 0.8);
-        parts.push(Part::mesh(&format!("cheek_{i}"), at, z, cheek, vec![phenolic()]));
-    }
-    parts.push(Part::mesh("foot", at, z, foot, vec![soft_iron("cmv_foot")]));
-    parts.push(Part::mesh("windings", at, z, windings(), vec![magnet_wire()]));
-    parts
-}
-
-/// Both cores where the board stands them: 3 px up under the front face of the cockpit's `rail`,
-/// their axes under its middle.
-fn board_cores(rail: &liquid::Rail) -> Vec<Part> {
-    CORE_X
-        .iter()
-        .flat_map(|&x| {
-            let [_, py, _] = rail.place(rail.s(x), liquid::HALF_DEPTH, -liquid::FACE);
-            let [_, _, middle] = rail.place(rail.s(x), 0.0, 0.0);
-            let top = py as f32 - 3.0;
-            let across = (x - rail.anchor[0]) as f32;
-            core_parts([across, top - CORE_FRAME[1]], middle as f32 - CORE_AXIS_Z)
-        })
-        .collect()
-}
-
-/// The gear pole piece: lapped top, polished chamfer, ground wall.
-fn pole_piece() -> Scene {
-    let [x, y, w, h] = POLE_FRAME;
-    let mut s = Scene::new("chrono_multiverse_pole", Frame::rect(x, y, w, h).scaled(SCALE));
-    s.rig = dim_rig(4.0 * w.max(h), POLE_POWER);
-    s.samples = SAMPLES;
-    s.passes = Passes::BEAUTY;
-    s.passes.swing = true;
-    let ax = pole_axis();
-    let (top, bot) = (POLE_H * 0.5, -POLE_H * 0.5);
-    let inner = POLE_R - POLE_CHAMFER;
-    s.add(Part::mesh(
-        "pole_top",
-        [0.0, 0.0],
-        0.0,
-        revolve(&[[0.0, top], [inner, top]], &ax, SEGS * 2, false),
-        vec![mat::spun([0.06, 0.06, 0.065]).rough(0.28).named("cmv_pole_top")],
-    ));
-    s.add(Part::mesh(
-        "pole_chamfer",
-        [0.0, 0.0],
-        0.0,
-        revolve(&[[inner, top], [POLE_R, top - POLE_CHAMFER]], &ax, SEGS * 2, false),
-        vec![mat::polished(metal::STEEL)
-            .color([0.35, 0.34, 0.33])
-            .named("cmv_pole_chamfer")],
-    ));
-    s.add(Part::mesh(
-        "pole_wall",
-        [0.0, 0.0],
-        0.0,
-        revolve(
-            &[[POLE_R, top - POLE_CHAMFER], [POLE_R, bot], [0.0, bot]],
-            &ax,
-            SEGS * 2,
-            false,
-        ),
-        vec![soft_iron("cmv_pole_wall")],
-    ));
-    s
-}
-
-/// How bright a plate is: the 95th percentile and the peak of the relative luminance over its
-/// opaque pixels.
+/// How bright a plate is over its opaque pixels, in relative luminance: its dark end, middle and
+/// bright end, its brightest pixel, and how much of it is lit at all.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Brightness {
+    p05: f32,
+    p50: f32,
     p95: f32,
     peak: f32,
+    lit: f32,
+}
+
+impl std::fmt::Display for Brightness {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "p5 {:.4}, p50 {:.4}, p95 {:.3}, peak {:.3}, {:.0}% lit",
+            self.p05,
+            self.p50,
+            self.p95,
+            self.peak,
+            self.lit * 100.0
+        )
+    }
 }
 
 /// Relative luminance of a linear colour (`img::luma` takes an sRGB-encoded one).
@@ -630,43 +298,65 @@ fn brightness(im: &Img) -> Brightness {
             .copied()
             .unwrap_or(0.0)
     };
+    let dark = l.partition_point(|&v| v < LIT);
     Brightness {
+        p05: at(0.05),
+        p50: at(0.5),
         p95: at(0.95),
         peak: at(1.0),
+        lit: (l.len() - dark) as f32 / l.len().max(1) as f32,
     }
 }
 
-/// The one gain for all light keys of a plate: it puts the brightest key's 95th percentile at
-/// [`AIM_P95`] and never brightens.
-fn gain(keys: &[Brightness]) -> f32 {
-    let p95 = keys.iter().map(|b| b.p95).fold(0.0, f32::max);
-    if p95 > AIM_P95 {
-        AIM_P95 / p95
-    } else {
-        1.0
-    }
-}
-
-/// The grade's shoulder: unchanged up to [`AIM_P95`], then easing toward [`AIM_PEAK`], so a glint
-/// keeps its shape under the cap.
-fn shoulder(l: f32) -> f32 {
-    let room = AIM_PEAK - AIM_P95;
-    if l <= AIM_P95 {
+/// A grade's roll-off: unchanged up to `knee`, then easing toward `cap`, so a highlight keeps its
+/// shape under the cap.
+fn roll_off(l: f32, knee: f32, cap: f32) -> f32 {
+    let room = (cap - knee).max(1e-6);
+    if l <= knee {
         l
     } else {
-        AIM_P95 + room * (1.0 - (-(l - AIM_P95) / room).exp())
+        knee + room * (1.0 - (-(l - knee) / room).exp())
     }
 }
 
-/// Grades a linear plate and encodes it as sRGB.
-fn encode(im: &Img, gain: f32) -> Img {
+/// Grades a linear plate and encodes it as sRGB. `how` gives a pixel's gain, knee and cap.
+fn grade(im: &Img, how: impl Fn(usize, usize) -> (f32, f32, f32)) -> Img {
     Img::from_fn(im.w, im.h, 4, |x, y| {
+        let (gain, knee, cap) = how(x, y);
         let c = [0, 1, 2].map(|k| im.get(x, y, k) * gain);
         let l = luminance(c);
-        let k = if l > 1e-6 { shoulder(l) / l } else { 1.0 };
+        let k = if l > 1e-6 { roll_off(l, knee, cap) / l } else { 1.0 };
         let [r, g, b] = c.map(|v| img::srgb_encode(v * k));
         [r, g, b, im.get(x, y, 3)]
     })
+}
+
+/// The linear picture `im` of the 4K rectangle `screen` at `scale` px per 4K px, graded as its
+/// sprites are and laid over black.
+fn whole(im: &Img, stand: &hardware::Stand, screen: [f64; 4], scale: usize, lift: f32) -> Img {
+    let graded = grade(im, |x, y| {
+        let at = |i: usize, from: f64| from + (i as f64 + 0.5) / scale as f64;
+        let cut = stand.cuts.iter().find(|c| c.holds(at(x, screen[0]), at(y, screen[1])));
+        cut.map_or((lift, 1.0, 1.0), |c| (lift, c.knee, c.cap))
+    });
+    Img::from_fn(im.w, im.h, 3, |x, y| {
+        let a = graded.get(x, y, 3);
+        let [r, g, b] = [0, 1, 2].map(|k| img::srgb_encode(img::srgb_decode(graded.get(x, y, k)) * a));
+        [r, g, b, 1.0]
+    })
+}
+
+/// The part of `im`, a picture of the 4K rectangle `screen` at 1:1, that lies in `rect`.
+fn crop(im: &Img, rect: [f64; 4], screen: [f64; 4]) -> Option<Img> {
+    let span = |k: usize, size: usize| {
+        let from = (rect[k] - screen[k]).max(0.0) as usize;
+        let to = (rect[k] + rect[k + 2] - screen[k]).clamp(0.0, size as f64) as usize;
+        (from < to).then_some((from, to - from))
+    };
+    let ((x0, w), (y0, h)) = (span(0, im.w)?, span(1, im.h)?);
+    Some(Img::from_fn(w, h, 4, |x, y| {
+        [0, 1, 2, 3].map(|k| im.get(x0 + x, y0 + y, k))
+    }))
 }
 
 /// The linear plate an 8-bit file of `im` holds.
@@ -756,88 +446,48 @@ fn file_name(p: &Path) -> String {
 mod tests {
     use super::*;
 
-    fn all_verts(s: &Scene) -> Vec<[f32; 3]> {
-        s.parts
-            .iter()
-            .flat_map(|p| match &p.shape {
-                crate::hero::part::Shape::Mesh(m) => m.verts.clone(),
-                _ => Vec::new(),
-            })
-            .collect()
-    }
-
-    #[test]
-    fn every_vertex_stands_above_the_dial_plane_and_inside_the_frame_across() {
-        for (s, frame) in [(core(), CORE_FRAME), (pole_piece(), POLE_FRAME)] {
-            let v = all_verts(&s);
-            assert!(!v.is_empty());
-            assert!(v.iter().all(|p| p[2] >= 0.0), "{} dips below the plane", s.name);
-            assert!(
-                v.iter().all(|p| p[0] > frame[0] && p[0] < frame[0] + frame[2]),
-                "{} spills out of its frame across",
-                s.name
-            );
-        }
-    }
-
-    #[test]
-    fn the_pole_piece_projects_to_the_board_ellipse() {
-        let v = all_verts(&pole_piece());
-        let (y0, y1) = v
-            .iter()
-            .fold((f32::MAX, f32::MIN), |(a, b), p| (a.min(p[1]), b.max(p[1])));
-        // Bottom edge: the full radius and half the wall. Top edge: the chamfer insets the
-        // top rim by `POLE_CHAMFER`.
-        let e = POLE_ELEV_DEG.to_radians();
-        let low = POLE_R * e.sin() + POLE_H * 0.5 * e.cos();
-        let high = (POLE_R - POLE_CHAMFER) * e.sin() + POLE_H * 0.5 * e.cos();
-        assert!((y0 + high).abs() < 0.5 && (y1 - low).abs() < 0.5, "{y0}..{y1}");
-        assert!(y0 > POLE_FRAME[1] && y1 < POLE_FRAME[1] + POLE_FRAME[3]);
-    }
-
-    #[test]
-    fn six_windings_fit_between_the_cheeks_with_a_gap_each() {
-        assert!(winding_pitch() >= 3.0, "gap {}", winding_pitch());
-        let last = winding_top(WINDINGS - 1) + winding_band();
-        assert!(winding_top(0) > CHEEK_Y[0] && last < CHEEK_Y[1], "{last}");
-    }
-
-    #[test]
-    fn a_revolve_with_axis_points_closes_with_fans() {
-        let m = cylinder(&CORE_AXIS, 10.0, 0.0, 20.0, 2.0);
-        // Two axis vertices, ten rings.
-        assert_eq!(m.verts.len(), 2 + 10 * SEGS);
-        assert!(m.faces.iter().all(|f| f.len() == 3 || f.len() == 4));
-        let t = turn(&CORE_AXIS, 20.0, 0.0);
-        assert_eq!(t.faces.len(), WIRE_SEGS * (SEGS / 2));
-    }
-
-    #[test]
-    fn the_grade_keeps_every_plate_under_the_static_cap() {
-        // A ramp to full white with one hot pixel, half of it transparent.
-        let im = Img::from_fn(200, 2, 4, |x, y| {
-            let v = if x == 0 { 6.0 } else { x as f32 / 199.0 };
-            [v, v, v, if y == 0 { 1.0 } else { 0.2 }]
-        });
-        let was = brightness(&im);
-        assert!((was.p95 - 0.95).abs() < 0.02 && was.peak > 5.9, "{was:?}");
-        let g = gain(&[was, Brightness { p95: 0.4, peak: 0.6 }]);
-        let now = brightness(&decode(&encode(&im, g)));
-        assert!(now.p95 <= CAP_P95 && now.p95 > 0.18, "{now:?}");
-        assert!(now.peak <= CAP_PEAK && now.peak > AIM_P95, "{now:?}");
-        // A plate already inside the cap is left as it was rendered.
-        assert_eq!(gain(&[Brightness { p95: 0.1, peak: 0.2 }]), 1.0);
-        assert_eq!(shoulder(0.15), 0.15);
-        assert!(shoulder(0.4) > shoulder(0.3) && shoulder(100.0) <= AIM_PEAK);
-    }
-
     #[test]
     fn the_static_cap_reads_linear_light() {
         // A flat grey of linear 0.25: its luminance is 0.25, not the square of an sRGB decode.
         let grey = Img::from_fn(4, 4, 4, |_, _| [0.25, 0.25, 0.25, 1.0]);
         let b = brightness(&grey);
         assert!((b.p95 - 0.25).abs() < 1e-6 && (b.peak - 0.25).abs() < 1e-6, "{b:?}");
-        assert!(gain(&[b]) < 0.77);
+        assert!(b.lit == 1.0 && brightness(&Img::from_fn(4, 4, 4, |_, _| [0.0; 4])).lit == 0.0);
+    }
+
+    #[test]
+    fn the_grade_rolls_every_highlight_off_under_its_cap() {
+        // A ramp to full white with one hot pixel, half of it transparent.
+        let im = Img::from_fn(200, 2, 4, |x, y| {
+            let v = if x == 0 { 6.0 } else { x as f32 / 199.0 };
+            [v, v, v, if y == 0 { 1.0 } else { 0.2 }]
+        });
+        for (knee, cap) in [(0.12, 0.33), (0.10, 0.195)] {
+            let now = brightness(&decode(&grade(&im, |_, _| (1.0, knee, cap))));
+            assert!(
+                now.peak <= cap + 0.003 && now.peak >= now.p95 && now.p95 > now.p05,
+                "{now}"
+            );
+            assert_eq!(roll_off(knee, knee, cap), knee);
+            assert!(roll_off(0.4, knee, cap) > roll_off(0.3, knee, cap));
+            assert!(roll_off(100.0, knee, cap) <= cap + 1e-6);
+        }
+        // A gain brightens what lies under the knee by just that much.
+        let dim = Img::from_fn(4, 1, 4, |_, _| [0.03, 0.03, 0.03, 1.0]);
+        let up = brightness(&decode(&grade(&dim, |_, _| (2.0, 0.12, 0.33))));
+        assert!((up.p50 - 0.06).abs() < 1e-3, "{up}");
+    }
+
+    #[test]
+    fn a_sprite_is_the_part_of_the_picture_under_it() {
+        let im = Img::from_fn(40, 20, 4, |x, y| [x as f32, y as f32, 0.0, 1.0]);
+        let screen = [1200.0, 1500.0, 40.0, 20.0];
+        let at = |rect| crop(&im, rect, screen).map(|c| (c.w, c.h, c.get(0, 0, 0), c.get(0, 0, 1)));
+        assert_eq!(at([1210.0, 1505.0, 8.0, 4.0]), Some((8, 4, 10.0, 5.0)));
+        // A trial's frame may show only a corner of a sprite, or none of it.
+        assert_eq!(at([1190.0, 1490.0, 20.0, 20.0]), Some((10, 10, 0.0, 0.0)));
+        assert_eq!(at([1235.0, 1515.0, 20.0, 20.0]), Some((5, 5, 35.0, 15.0)));
+        assert_eq!(at([1300.0, 1505.0, 8.0, 4.0]), None);
     }
 
     #[test]
@@ -854,32 +504,5 @@ mod tests {
         let small = reduce(&im, 2);
         assert_eq!((small.w, small.h), (1, 1));
         assert!((small.get(0, 0, 0) - 0.25).abs() < 1e-4 && (small.get(0, 0, 3) - 0.5).abs() < 1e-6);
-    }
-
-    #[test]
-    fn the_cores_hang_under_the_rail_as_on_the_board() {
-        let parts = board_cores(&liquid::COCKPIT);
-        assert_eq!(parts.len(), 2 * core_parts([0.0, 0.0], 0.0).len());
-        let rod = &parts[0];
-        // Board r6.1 draws the left core's plate from (1208, 1717).
-        assert!((rod.at[0] + 1920.0 - 44.0 - 1208.0).abs() < 0.1, "{:?}", rod.at);
-        assert!((rod.at[1] + 1835.0 - 140.0 - 1717.0).abs() < 1.5, "{:?}", rod.at);
-        assert!(rod.z > 0.0);
-    }
-
-    #[test]
-    fn every_plate_has_the_three_light_keys() {
-        for p in plates() {
-            let keys: Vec<f32> = p.scenes.iter().flat_map(|(_, az)| az.clone()).collect();
-            assert_eq!(keys, SWING.to_vec(), "{}", p.stem);
-        }
-    }
-
-    #[test]
-    fn both_scenes_render_every_swing_azimuth() {
-        for s in [core(), pole_piece()] {
-            assert_eq!(s.rigs().len(), SWING.len());
-            assert!(s.passes.beauty && s.passes.swing);
-        }
     }
 }
