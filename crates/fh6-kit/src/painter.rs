@@ -394,8 +394,8 @@ impl<'f> Painter<'f> {
     ///
     /// Neighbours meet without a seam or a line drawn twice, also when they add light, so one
     /// strip may be cut into several calls that share a node. Its two long sides are soft; its
-    /// two ends are not. Ribbons with
-    /// the same blend mode and image share one draw call.
+    /// two ends are not. Ribbons that follow each other with the same blend mode and image are
+    /// one draw call.
     ///
     /// A node behind the eye (a depth of 0 or less), far off the screen or with a value that is
     /// no number ends the strip there; the next one starts another. When the frame's list of

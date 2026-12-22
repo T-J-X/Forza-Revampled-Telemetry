@@ -1,7 +1,7 @@
 //! The GPU side of the kit: pipelines, work targets and the frame graph.
 //!
-//! A frame is: one upload (every instance, paint, clip, point and uniform packed into a single
-//! buffer write), the pool pass when the frame has pools (`Kit::set_pools`: soft black written
+//! A frame is: one upload (every instance, paint, clip, point, ribbon node and uniform packed into a
+//! single buffer write), the pool pass when the frame has pools (`Kit::set_pools`: soft black written
 //! into the scene before anything is drawn over it), then per layer segment an optional backdrop
 //! snapshot and blur, the instanced shape pass (scene + emissive targets, depth for meshes), an
 //! optional layer blur and composite, then bloom (dual-filter Kawase, one compute pass) and the

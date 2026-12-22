@@ -211,7 +211,8 @@ mod tests {
 
     #[test]
     fn a_node_that_cannot_be_drawn_cuts_the_strip_there() {
-        let spoil: [(&str, fn(&mut RibbonNode)); 7] = [
+        type Spoil = fn(&mut RibbonNode);
+        let spoil: [(&str, Spoil); 7] = [
             ("an end that is no number", |n| n.ends[1].y = f32::NAN),
             ("an end at infinity", |n| n.ends[0].x = f32::INFINITY),
             ("an end far off every screen", |n| n.ends[0].x = 1.0e9),
