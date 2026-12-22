@@ -2,14 +2,14 @@
 
 ## Now
 
-- Stage: the hardware and board v4.4 have passed; the build is being verified on its own renders
-- Plate v7.13 with every sprite: Asset check PASS (18:42 and 19:37 UTC), Lead · Design's stage 4 PASS for the whole plate and yes to board v4.4 (19:32 UTC, 2026-12-22).
+- Stage: plate v8, the same metal in the film's light. Nothing else goes on before it passes
+- Plate v7.13 passed Asset check and stage 4 on 2026-12-22 and was taken back the same evening (20:06 UTC): beside TJX's film render its metal is one even light grey sheet, median 0.119 against 0.034 (`D:\FH6\orchestrators\reviewers\film-bar\README.md`). Its shapes, parts, colours, lettering and layout stay passed, and so does board v4.4 with its shift and limiter.
 - Lead · Design's answers stand in [AGENTS.md](AGENTS.md): the band stays red at the limiter, the red figure stays at 1.9:1 at rest, the gilt wheel stays.
 - Needs: the 3070, a build slot, WSL goldens, a panel seat.
 
 ## Next action
 
-The review set on the head (section 4), with the frozen expectations and one cold reviewer. Then the handover on the new evidence and the request for gate round 3.
+Plate v8 (section 2): look tests beside the film render until the answer to "as real?" is yes, then the plate and all its sprites once, Asset check and stage 4. Then the board on the new plate, the hand's light in the code, and the review set (section 4).
 
 ## Left, in order
 
@@ -19,11 +19,11 @@ Board v4.4 shows the needle, the porthole and the red end as on the car, and the
 Done when: the ten states are on Penpot page 07; the needles lead the figures at the squint in all four states; Lead · Design says yes to the soft glows and the torque's unit.
 - Done: no
 
-### 2. Plate v7 in the light finish with all its sprites, in one job
+### 2. Plate v8: the metal of v7.13 in the film's light, with all its sprites, in one job
 Lane: the 3070, a review
-The ComfyUI macro comes first (`MILLING`, seed 40221: blasted aluminium without grooves, so it serves the upright lines), then Blender: the plate, its brow with the car's rounded ends, wheel, cap, cover, fork and hub. The levels of R0 and what read flat in v6.1 stand in the Blender plan ([SKILLS.md](SKILLS.md)). Send macro, plate and sprites to Asset check in one row.
-Done when: beside A1, B1, D1 and the film stills at one size no part of the plate reads flatter; every median is inside R0's levels; Asset check says PASS on all of them (with the LIFTER fillet crop it could not assess on v6.1); Lead · Design says yes at stage 4. The four shared ledgers stay out of the commit.
-- Done: yes (2026-12-22: plate v7.13, Check 8 and stage 4)
+The photo decides shape, parts, colours and layout; the film decides light, exposure and depth. No lift after the render; light that changes across every large face; dials deep enough for the collar's shadow; a ridged baton in place of a flat one. The four shared ledgers stay out of the commit.
+Done when: at its own size beside the film render the plate is as real, yes or no, with the sheet of `beside_film.py` posted; Asset check says PASS on the plate and every sprite; Lead · Design says yes at stage 4.
+- Done: no
 
 ### 3. The code, in one build
 Lane: a build slot, the 3070

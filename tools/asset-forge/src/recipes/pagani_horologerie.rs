@@ -69,7 +69,7 @@ const MILL_TILE: f32 = 1024.0;
 const MILL_WINDOW: usize = 6;
 const MILL_SPREAD: f32 = 0.1;
 /// How far one deviation of a texel moves the metal (px).
-const MILL_DEPTH: f32 = 0.32;
+const MILL_DEPTH: f32 = 0.05;
 
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/pagani_horologerie";
@@ -79,8 +79,9 @@ const SAMPLES: u32 = 256;
 const PLATE_SAMPLES: u32 = 1536;
 /// Render px per runtime px of the masters.
 const MASTER: usize = 2;
-/// The studio's exposure (stops): the brightest glint stays under white in the 16-bit master.
-const STOPS: f32 = -4.5;
+/// The studio's exposure (stops). The metal keeps its real colour and the exposure makes it dark, as in TJX's
+/// film: nothing lifts the picture afterwards.
+const STOPS: f32 = -3.5;
 /// The studio is built for the whole binnacle, so a sprite meets the light it meets on the plate.
 const SPAN: f32 = 1440.0;
 
@@ -93,12 +94,11 @@ struct Grade {
     cap: f32,
 }
 
-/// The plate's (Lead · Design, 2026-12-22: the body at 0.22 to 0.30, the silver centres a step above
-/// it, lips, bevels and the crossbar up to 0.75 through a knee).
+/// The plate's (film bar, 2026-12-22): no gain, and a knee that rolls the glints off under 0.35.
 const GRADE: Grade = Grade {
-    gain: 9.6,
-    knee: 0.42,
-    cap: 0.75,
+    gain: 1.0,
+    knee: 0.12,
+    cap: 0.35,
 };
 
 impl Grade {
@@ -131,19 +131,19 @@ fn material(f: Finish) -> Mat {
     const NICKEL: [f32; 3] = [0.63, 0.645, 0.67];
     match f {
         Finish::Milled => mat::polished(ALU).rough(0.32),
-        Finish::Groove => mat::polished(ALU.map(|c| c * 0.51)).rough(0.45),
+        Finish::Groove => mat::polished(ALU.map(|c| c * 0.30)).rough(0.45),
         Finish::Polished => mat::polished(metal::ALUMINIUM).rough(0.19),
         Finish::Lip => mat::polished(metal::ALUMINIUM).rough(0.24),
-        Finish::Rod => mat::polished(metal::ALUMINIUM).rough(0.30),
+        Finish::Rod => mat::polished(metal::ALUMINIUM).rough(0.16),
         Finish::Ledge => mat::polished([0.16, 0.165, 0.18]).rough(0.40),
         Finish::Wall => mat::matte([0.012, 0.012, 0.014]),
         // No shading at all: a black with a coat mirrors the studio and reads grey.
         Finish::Black => mat::emissive([0.0, 0.0, 0.0], 0.0),
         Finish::Glass => mat::ink([0.004, 0.004, 0.005]).rough(0.18).set("spec", 0.25),
-        Finish::Print => mat::polished([0.034, 0.035, 0.038]).rough(0.42),
-        Finish::Ticks => mat::polished([0.047, 0.048, 0.052]).rough(0.38),
+        Finish::Print => mat::polished([0.070, 0.071, 0.076]).rough(0.42),
+        Finish::Ticks => mat::polished([0.090, 0.091, 0.097]).rough(0.38),
         Finish::Bevel => mat::polished([0.10, 0.10, 0.11]).rough(0.36),
-        Finish::Collar => mat::polished([0.29, 0.30, 0.32]).rough(0.34),
+        Finish::Collar => mat::polished([0.60, 0.61, 0.64]).rough(0.22),
         Finish::Silver => mat::polished(SILVER).rough(0.28),
         Finish::Almond => mat::brushed(SILVER).rough(0.26).set("aniso", 0.0),
         Finish::Steel => mat::polished([0.82, 0.86, 0.94]).rough(0.30),
@@ -154,7 +154,7 @@ fn material(f: Finish) -> Mat {
             .set("grain", 0.6),
         Finish::Train => mat::spun([0.42, 0.43, 0.45]).rough(0.27).set("across", true),
         Finish::Gilt => mat::polished([0.72, 0.50, 0.18]).rough(0.24),
-        Finish::Carbon => mat::polished([0.075, 0.076, 0.082]).rough(0.30),
+        Finish::Carbon => mat::polished([0.24, 0.242, 0.255]).rough(0.30),
         Finish::Lacquer => mat::ink([0.006, 0.006, 0.007])
             .rough(0.34)
             .set("coat", 1.0)
@@ -173,16 +173,36 @@ fn part(c: Cut) -> Part {
     Part::mesh(&c.name, c.at, 0.0, c.mesh, vec![main, wall.clone(), wall, second])
 }
 
-/// The studio: the hero rig, plus four broad soft lights round it that every slope of the metal
-/// mirrors, aimed at `at`.
+/// The studio, aimed at `at`: dark, with lights that have a shape and an end, so that each face the driver's eye
+/// sees under a changing angle ([`shape::EYE`]) runs through one of them and out again.
 fn studio(at: [f32; 2]) -> Rig {
-    let mut rig = Rig::hero(SPAN, SWING[0]).at(at[0], at[1], 0.0);
-    rig.exposure = STOPS;
+    const FAR: f32 = SPAN * 2.2;
+    let key = SWING[0];
+    let mut lights = vec![
+        // The hard key: chamfers, ridges, the hand's facets, and the shadows.
+        Light::soft("key", key, 36.0, FAR, 288.0, 1.9).tint([1.0, 0.97, 0.92]),
+        // One box overhead, a little to the left: the pool of light on the body and the silver.
+        Light::soft("sky", key - 25.0, 80.0, SPAN * 2.0, 1000.0, 0.14),
+        // A small cool one on the other side, so that the right does not run out into black.
+        Light::soft("sky2", 10.0, 74.0, SPAN * 2.0, 420.0, 0.02).tint([0.9, 0.95, 1.0]),
+        // Three thin strips that draw the gleam on every edge: opposite the key, low beside it, and from the
+        // driver's side for the crossbar and the brow.
+        Light::strip("rim", key + 180.0, 14.0, SPAN * 1.8, SPAN * 1.4, SPAN * 0.08, 1.2).tint([0.85, 0.93, 1.0]),
+        Light::strip("low", key, 8.0, SPAN * 1.8, SPAN * 1.4, SPAN * 0.08, 0.8),
+        Light::strip("south", 90.0, 36.0, SPAN * 1.8, SPAN * 1.6, SPAN * 0.10, 0.40).tint([1.0, 0.97, 0.93]),
+    ];
+    // The surround: just enough that no slope is a hole.
     for (name, az) in [("cyc_n", -90.0), ("cyc_e", 0.0), ("cyc_s", 90.0), ("cyc_w", 180.0)] {
-        rig.lights
-            .push(Light::soft(name, az, 30.0, SPAN * 2.2, SPAN * 1.3, 0.30));
+        lights.push(Light::soft(name, az, 30.0, FAR, SPAN * 1.3, 0.10));
     }
-    rig
+    Rig {
+        lights,
+        hdri: 0.08,
+        hdri_rot: key,
+        target: [at[0], at[1], 0.0],
+        exposure: STOPS,
+        env: None,
+    }
 }
 
 /// Twelve equal soft lights all round at 50 degrees up and no key: a part lit with no direction, so
@@ -462,6 +482,18 @@ fn look(ctx: &Ctx, scratch: &Path, relief: &dyn Fn(f32, f32) -> f32) -> Result<(
     Ok(())
 }
 
+/// Writes the scenes and draws nothing: `hero-scene` tries lights and materials on them.
+fn scenes(scratch: &Path, relief: &dyn Fn(f32, f32) -> f32) -> Result<()> {
+    let to = scratch.join("scenes");
+    std::fs::create_dir_all(&to).map_err(|e| io_err(&to, e))?;
+    for job in jobs(relief) {
+        let text = job.scene.to_json(&to.join(job.file)).to_string();
+        img::write_file(&to.join(format!("{}.json", job.file)), text.as_bytes())?;
+    }
+    println!("  scenes in {}", to.display());
+    Ok(())
+}
+
 /// Builds the plate and the sprites, and writes the dash's ledger.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let scratch = ctx.scratch("pagani_horologerie")?;
@@ -487,6 +519,9 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         Err(_) => None,
     };
     let height = |x: f32, y: f32| relief.as_ref().map_or(0.0, |r| r.at(x, y));
+    if ctx.only.as_deref() == Some("scenes") {
+        return scenes(&scratch, &height);
+    }
     if looking {
         return look(ctx, &scratch, &height);
     }

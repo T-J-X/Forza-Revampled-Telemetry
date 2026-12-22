@@ -16,8 +16,18 @@ use crate::hero::sculpt::{
 };
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
-/// The height of the machined face (the tops of its ribs). The dials' printed rings lie at 0.
+/// The height of the machined face (the tops of its ribs).
 pub const FACE: f32 = 14.0;
+/// How deep the dials' printed rings lie under 0, so that the collar throws its shadow on them. On the car
+/// the glass stands about a third of the ring's radius over the print (G1, C3).
+const DEEP: f32 = 26.0;
+/// The driver's eye: the point of the binnacle it looks at (local px) and how far away it is. The camera is
+/// parallel, so a flat face mirrors one spot of the room and reads as one even grey; an eye sees each part of
+/// it under another angle. [`seen`] leans every piece by half that angle.
+pub const EYE: [f32; 3] = [0.0, -60.0, 2400.0];
+/// The body's shoulder: how wide a band along its outline falls off, and by how much at the outline (px). A
+/// face that is flat up to its edge looks cut out of card; this one turns through the lights before it ends.
+const SHOULDER: [f32; 2] = [26.0, 5.0];
 /// The left dial's centre; the right one is its mirror image.
 pub const DIAL: [f32; 2] = [-459.0, 17.0];
 /// The printed ring's outside, and the foot of the dial's rim.
@@ -103,7 +113,7 @@ const CUT_WALL: f32 = 0.45;
 const STREAK: f32 = 6.0;
 /// The words' pads take the macro this many times finer and this much shallower than the lines: a
 /// satin blast, smooth beside the lines (A5, A10).
-const PAD_GRAIN: [f32; 2] = [4.0, 0.075];
+const PAD_GRAIN: [f32; 2] = [4.0, 0.48];
 /// How far a pad reaches under the ribs beside it. The lines keep their full depth up to the pad and stop
 /// at its upright side, as on the car (A5, A10): a line that ran out in depth caught the light on its last
 /// slope and ended in a bright dot.
@@ -134,7 +144,7 @@ const BROW_REACH: f32 = 53.0;
 const BROW_SHOULDER: f32 = 50.0;
 const BROW_CLAW: f32 = 5.0;
 /// How far the brow stands out over the face, and the pitch of its weave.
-const VISOR: f32 = 84.0;
+const VISOR: f32 = 56.0;
 const TWILL: f32 = 3.1;
 
 /// What a piece is made of.
@@ -230,6 +240,33 @@ impl Cut {
             [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)]
         })
     }
+}
+
+/// The pieces as the driver's eye sees them: the whole binnacle bent into a dome so shallow that no edge moves
+/// (the camera looks straight down on it), whose slope at a point is half the angle under which [`EYE`] sees
+/// that point. A mirror there shows the eye the same spot of the room as the flat one shows a real driver.
+fn seen(mut cuts: Vec<Cut>) -> Vec<Cut> {
+    let [x, y, far] = EYE;
+    for c in &mut cuts {
+        for v in &mut c.mesh.verts {
+            let off = [v[0] + c.at[0] - x, v[1] + c.at[1] - y];
+            v[2] -= (off[0] * off[0] + off[1] * off[1]) / (4.0 * far);
+        }
+    }
+    cuts
+}
+
+/// The pieces with the body's shoulder: whatever stands on the face near the outline bends down with it, so
+/// nothing loses its seat. The brow hangs free over the edge and stays as it is.
+fn shouldered(mut cuts: Vec<Cut>, body: &Path) -> Vec<Cut> {
+    let [wide, deep] = SHOULDER;
+    for c in cuts.iter_mut().filter(|c| !c.name.starts_with("brow")) {
+        for v in &mut c.mesh.verts {
+            let in_by = body.distance(v[0] + c.at[0], v[1] + c.at[1]);
+            v[2] -= deep * (1.0 - in_by / wide).clamp(0.0, 1.0).powi(2);
+        }
+    }
+    cuts
 }
 
 /// The mirror image about x = 0.
@@ -521,10 +558,10 @@ fn opening(path: &Path, w: f32, land: f32, share: impl Fn(&Stop) -> f32) -> Mesh
     sweep(&path.walk(1.0), &r, |s| [share(s), 0.0])
 }
 
-/// How much wider or narrower than the mean line `k` is cut (0.6 to 1.4): a wide one reads darker than a
-/// narrow one, and no two neighbours on a real face catch the light alike (A4, A10).
+/// How much wider or narrower than the mean line `k` is cut (0.9 to 1.1): thin dark lines at one rhythm on
+/// smooth, even ribs, as on the car (A4, A5, A10). With four times that spread the face read as wood.
 fn own(k: i32) -> f32 {
-    0.6 + 0.8 * (k.cast_unsigned().wrapping_mul(0x9E37_79B1) % 1009) as f32 / 1008.0
+    0.9 + 0.2 * (k.cast_unsigned().wrapping_mul(0x9E37_79B1) % 1009) as f32 / 1008.0
 }
 
 /// Half the width of line `k`, and of its floor.
@@ -758,19 +795,23 @@ fn twill(x: f32, y: f32) -> f32 {
 fn crossbar() -> Mesh {
     const N: usize = 28;
     let ([y, r], end) = (BAR, SCREEN[0] + 5.5);
+    // Pieces of a few px, so that [`seen`] can lean them.
+    let xs = grid(-end, end, 6.0);
     let mut m = Mesh {
         smooth: true,
         ..Mesh::default()
     };
     for k in 0..=N {
         let (s, c) = (PI * (k as f32 / N as f32)).sin_cos();
-        for x in [-end, end] {
-            m.verts.push([x, y - r * c, FACE - 7.0 + r * s]);
-        }
+        m.verts.extend(xs.iter().map(|&x| [x, y - r * c, FACE - 7.0 + r * s]));
     }
+    let wide = xs.len() as u32;
     for k in 0..N as u32 {
-        m.faces.push(vec![2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2]);
-        m.mats.push(0);
+        for i in 0..wide - 1 {
+            let a = k * wide + i;
+            m.faces.push(vec![a, a + 1, a + wide + 1, a + wide]);
+            m.mats.push(0);
+        }
     }
     m
 }
@@ -824,6 +865,12 @@ fn dial(side: f32, out: &mut Vec<Cut>) {
     let tag = if side < 0.0 { "rpm" } else { "speed" };
     let at = [side * -DIAL[0], DIAL[1]];
     let mut add = |name: &str, at: [f32; 2], mesh: Mesh, of: [Finish; 3]| {
+        // Heights below are over the printed ring; the rim and the collar reach up to the body's face.
+        let mesh = if matches!(name, "rim" | "collar") {
+            mesh
+        } else {
+            lifted(mesh, -DEEP)
+        };
         out.push(Cut::new(&format!("{tag}_{name}"), at, mesh, of));
     };
     // The ring, the ticks' ring a step higher, and the black gap round the centre.
@@ -835,9 +882,9 @@ fn dial(side: f32, out: &mut Vec<Cut>) {
     add("ring", at, ring, [Print, Black, Ticks]);
     // The rim: a dark bevel up from the ring.
     let rim = [
-        Rail::soft(RING - 0.4, 0.6, 3),
-        Rail::soft(169.8, 3.8, 3),
-        Rail::soft(172.2, 10.5, 3),
+        Rail::soft(RING - 0.4, 0.6 - DEEP, 3),
+        Rail::soft(169.8, 3.8 - DEEP, 3),
+        Rail::soft(172.2, 10.5 - DEEP / 2.0, 3),
         Rail::soft(WALL + 0.1, 14.2 + SEAT, 3),
     ];
     add("rim", at, turned(&rim, None, RAYS), [Polished, Wall, Bevel]);
@@ -1038,10 +1085,12 @@ fn word(text: &str, side: f32, mid: f32) -> Mesh {
 #[must_use]
 pub fn binnacle(relief: &dyn Fn(f32, f32) -> f32) -> Vec<Cut> {
     use Finish::*;
+    /// The black floor, under the deepest piece.
+    const UNDER: f32 = -8.0 - DEEP;
     let o = [0.0, 0.0];
     let (body, sight, glass) = (outline(), screen(), window());
     let mut cuts = vec![
-        Cut::plain("floor", o, patch(&body, 3.0, -7.5, |_, _| -7.5), Black),
+        Cut::plain("floor", o, patch(&body, 3.0, UNDER, |_, _| UNDER), Black),
         Cut::plain("edge", o, edge(&body), Polished),
         Cut::new(
             "screen_lip",
@@ -1143,7 +1192,7 @@ pub fn binnacle(relief: &dyn Fn(f32, f32) -> f32) -> Vec<Cut> {
     cuts.push(Cut::plain("brow_edge", o, edge, Lacquer));
     cuts.push(Cut::new("brow", o, inside, [Carbon, Wall, Lacquer]));
     cuts.push(Cut::new("brow_rim", o, rim, [Carbon, Wall, Lacquer]));
-    cuts
+    seen(shouldered(cuts, &body))
 }
 
 /// Joins rows of points into a strip: `slots[k]` is the material of the band between points `k` and
@@ -1180,6 +1229,7 @@ pub fn needle() -> Vec<Cut> {
     const SLOT: f32 = 1.5;
     const NECK: f32 = 2.3;
     const BATON: f32 = 4.0;
+    const RIDGE: f32 = 0.45;
     const FINE: f32 = 0.25;
     let o = [0.0, 0.0];
     let xs = grid(-5.0, 5.0, FINE);
@@ -1211,7 +1261,8 @@ pub fn needle() -> Vec<Cut> {
         &grid(-NEEDLE_TIP - 0.5, 0.5 - NEEDLE_LIT, FINE),
         0.6,
         baton,
-        |x, y| 2.9 - 1.1 * (1.0 - (baton(x, y) / 1.1).clamp(0.0, 1.0)).powi(2),
+        // Two facets that meet in a ridge, so that one side takes the light and the other loses it.
+        |x, _| 3.0 - RIDGE * x.abs(),
         |_, _| 0,
     );
     // The loop: round wire bent to a trapezoid, from the hub's edge to 54.5 px behind the pivot.
@@ -1479,7 +1530,46 @@ mod tests {
         }
     }
 
+    /// The bend leans a point by half the angle under which the driver's eye sees it, and moves no edge.
+    #[test]
+    fn every_piece_leans_to_the_drivers_eye() {
+        let flat = vec![Cut::plain("bar", [0.0, 0.0], crossbar(), Finish::Rod)];
+        let bent = seen(flat.clone());
+        for (a, b) in flat[0].mesh.verts.iter().zip(&bent[0].mesh.verts) {
+            assert_eq!(a[..2], b[..2]);
+        }
+        let drop = |x: f32| (x - EYE[0]).powi(2) / (4.0 * EYE[2]);
+        let slope = (drop(601.0) - drop(599.0)) / 2.0;
+        assert!((slope - 0.5 * 600.0 / EYE[2]).abs() < 1e-3, "{slope}");
+        // The binnacle's end drops by less than the brow stands out.
+        assert!(drop(700.0) < VISOR);
+    }
+
     /// The almond stands on the silver centre, clear of the hub, the step and the screws.
+    #[test]
+    fn the_shoulder_falls_off_to_the_outline_and_leaves_the_brow() {
+        let body = outline();
+        let [left, ..] = body.bounds();
+        let flat = |name: &str| {
+            let mesh = Mesh {
+                verts: [-0.5, 0.0, 13.0, 26.0, 60.0]
+                    .map(|d| [left + d, LOBE[1], FACE])
+                    .to_vec(),
+                ..Mesh::default()
+            };
+            Cut::plain(name, [0.0, 0.0], mesh, Finish::Milled)
+        };
+        let cuts = shouldered(vec![flat("face"), flat("brow")], &body);
+        let drops = |c: &Cut| c.mesh.verts.iter().map(|v| FACE - v[2]).collect::<Vec<_>>();
+        let [wide, deep] = SHOULDER;
+        for (got, want) in drops(&cuts[0]).into_iter().zip([deep, deep, deep / 4.0, 0.0, 0.0]) {
+            assert!((got - want).abs() < 0.02, "{got} {want}");
+        }
+        assert!(drops(&cuts[1]).iter().all(|&d| d == 0.0));
+        // It ends before the dials' collars start.
+        assert!(LOBE_R - COLLAR + (DIAL[0] - LOBE[0]) > wide);
+    }
+
     #[test]
     fn the_almond_lies_on_the_silver() {
         for v in almond().verts {
@@ -1541,7 +1631,7 @@ mod tests {
             let deep = -rib(k as f32 * PITCH);
             assert!((deep - CUT_DEEP - CROWN).abs() < 1e-3, "line {k}: {deep}");
             assert!(
-                (0.59 * CUT..1.41 * CUT).contains(w) && *w < PITCH / 2.0,
+                (0.89 * CUT..1.11 * CUT).contains(w) && *w < PITCH / 2.0,
                 "line {k}: {w}"
             );
         }

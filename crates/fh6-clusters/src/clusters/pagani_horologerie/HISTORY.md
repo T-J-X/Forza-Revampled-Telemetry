@@ -103,3 +103,12 @@ Lead · Design's stage 4 (18:39 UTC) and Asset check (18:42) passed plate v7.12 
 - **Nearly every machined line ended in a bright dot at LIFTER and SOFT.** Its last 4 px rose to the surface, and that slope caught the light. On A5 and A10 the lines simply stop, so they keep their full depth now and end at the side of the word's smooth pad.
 
 Nothing else on the plate moved. Five sprites that no code has loaded since plate v7 left the branch; they are kept in `renders\2026-12-16_unused_sprites\`.
+
+## 2026-12-22, the film bar: plate v7.13 is taken back for its light
+
+TJX, 19:52 UTC, on another dash's live bench: "thsat bugatti just on my creen before this is not the insane realistic like the bolenmder redners". The Project Lead laid every built dash beside TJX's film render. This one failed too, and Lead · Design took back the PASS of 19:32.
+- **Too light and too even.** At its own size the lit part had a median of 0.119 against the film's 0.034, and 38% of it lay over 0.20 against 7%.
+- **The exposure was right and was then undone.** The studio stood at -4.5 stops, as the film skill says, but the grade lifted the picture 9.6 times to reach R0's 0.22 to 0.30 for the body. That level came from daylight photos. A photo's exposure is the photographer's, not the metal's.
+- **A flat face under a parallel camera mirrors one spot of the room,** so the whole body had one grey, whatever the lamps did.
+
+What the photos decide stands: shapes, parts, colours, lettering, layout, and board v4.4 with its shift and limiter. Light, exposure and depth come again in plate v8.
