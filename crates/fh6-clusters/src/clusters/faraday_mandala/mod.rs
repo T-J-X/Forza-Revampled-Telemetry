@@ -191,10 +191,16 @@ const SPILL_FADE_DEG: f32 = 8.0;
 const SPILL_STEPS: u8 = 6;
 /// How far the thin tube's light reaches on either side of its axis.
 const THIN_REACH: f32 = 11.0;
-/// How far the print's colour goes towards the arc's where the arc beside it is lit: the ticks in the track,
-/// and the figures farther out. The print's own light stays, so it keeps its contrast and its cap.
+/// How much of the arc's colour the print takes where the arc beside it is lit: the ticks in the track, and
+/// the figures farther out. The print's own light stays, so it keeps its contrast and its cap.
 const TICK_TINT: f32 = 0.6;
-const FIGURE_TINT: f32 = 0.25;
+const FIGURE_TINT: f32 = 0.3;
+/// The print's colour stands this far on from the tube's (degrees of hue): at the glance the orange reads 38
+/// to 42 on it (Lead · Design, 2026-12-22).
+const PRINT_TURN: f32 = 2.0;
+/// White light gives the print no colour, so beside the limiter's white tube the ticks shine instead, at this
+/// luminance: a tube that lights nothing near it reads as polished steel (Lead · Design, 2026-12-22).
+const TICK_LIMIT: f32 = 0.3;
 /// The tube's lit stretch ends over this angle round the arc's head (degrees), in steps.
 const HEAD_FADE_DEG: f32 = 1.2;
 const HEAD_STEPS: u8 = 3;
@@ -551,6 +557,17 @@ impl FaradayMandala {
             self.tubes.build
         } else {
             self.tubes.rest
+        }
+    }
+
+    /// The print beside the arc's lit stretch this frame.
+    fn lit_print(&self) -> Print {
+        if self.limiter_look() {
+            self.tubes.print_limit
+        } else if self.at_shift() {
+            self.tubes.print_shift
+        } else {
+            self.tubes.print_lit
         }
     }
 
@@ -991,13 +1008,9 @@ impl FaradayMandala {
             return;
         }
         // The print beside the lit arc takes some of its colour.
-        let light = self.arc_light().body;
+        let (own, lit) = (self.tubes.print, self.lit_print());
         let head = g.arc_start + self.lit_sweep(g);
-        let lit = |ink: Color, a: f32, share: f32| {
-            let beside = ((head - a) / deg(SPILL_FADE_DEG) + 0.5).clamp(0.0, 1.0);
-            lit_by(ink, light, share * beside)
-        };
-        let tick = ink_at_most(pal.roles.ink, TICK_LUMA);
+        let beside = |a: f32| ((head - a) / deg(SPILL_FADE_DEG) + 0.5).clamp(0.0, 1.0);
         self.draw_zones(p, g);
         let zones = self.zones(g);
         let on_rod = |a: f32| zones.iter().flatten().any(|(rod, _)| rod.covers(a));
@@ -1012,7 +1025,7 @@ impl FaradayMandala {
             let ink = if on_rod(a) {
                 Color::BLACK.fade(RING)
             } else {
-                lit(tick, a, TICK_TINT)
+                own.tick.lerp(lit.tick, beside(a))
             };
             p.fill(&line, ink);
         }
@@ -1026,7 +1039,6 @@ impl FaradayMandala {
             Some(cap) => (self.faces.narrow, cap, NARROW_WEIGHT),
             None => (self.faces.label, g.scale_cap, FIGURE_WEIGHT),
         };
-        let ink = static_ink(pal.roles.ink);
         for mark in marks(max) {
             let Some(figure) = mark.figure else { continue };
             let a = g.arc_start + g.arc_sweep * (mark.rpm / max);
@@ -1034,7 +1046,7 @@ impl FaradayMandala {
                 weight,
                 ..TextStyle::new(font, cap)
             }
-            .paint(lit(ink, a, FIGURE_TINT))
+            .paint(own.figure.lerp(lit.figure, beside(a)))
             .align(Align::Center, VAlign::CapMiddle);
             p.text(g.figure(a), figure, &style);
         }
@@ -1351,8 +1363,31 @@ struct Tubes {
     /// What the metal mirrors of the arc on the limiter: white of the shift colour's light, so the cut's
     /// first frame is no flare.
     metal_limit: Color,
+    /// The scale's print in its own ink, and beside the lit arc: up to the shift, from there, and on the
+    /// limiter.
+    print: Print,
+    print_lit: Print,
+    print_shift: Print,
+    print_limit: Print,
     /// The amber and the red zone's rods.
     zones: [ZoneLight; 2],
+}
+
+/// The colours of the scale's print: the ticks in the track, and the figures farther out.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Print {
+    tick: Color,
+    figure: Color,
+}
+
+impl Print {
+    /// This print beside a tube lit in `light`.
+    fn beside(self, light: Color) -> Self {
+        Self {
+            tick: lit_by(self.tick, light, TICK_TINT),
+            figure: lit_by(self.figure, light, FIGURE_TINT),
+        }
+    }
 }
 
 /// The light of a zone's rod: its tint while it is dark, and its light.
@@ -1415,6 +1450,10 @@ impl Tubes {
         };
         // Under the shift colour's own light, whichever that is.
         let build = BUILD_HOLD * pal.shift.luminance();
+        let print = Print {
+            tick: ink_at_most(ink, TICK_LUMA),
+            figure: static_ink(ink),
+        };
         Self {
             rest: lit(pal.primary, REST_LIGHT.0.min(build), REST_LIGHT.1),
             build: lit(pal.primary, build, BUILD_TOP),
@@ -1424,6 +1463,13 @@ impl Tubes {
             thin_shift: brighten(pal.shift, ink, THIN_SHIFT, THIN_TURN),
             thin_limit: at_luminance(ink, THIN_LIMIT),
             metal_limit: at_luminance(ink, pal.shift.luminance()),
+            print,
+            print_lit: print.beside(pal.primary),
+            print_shift: print.beside(pal.shift),
+            print_limit: Print {
+                tick: at_luminance(ink, TICK_LIMIT),
+                ..print
+            },
             zones: [pal.roles.caution, pal.roles.warning].map(|c| ZoneLight {
                 tint: at_luminance(c, ZONE_TINT),
                 light: lit(c, ZONE_LIGHT.0, ZONE_LIGHT.1),
@@ -1470,10 +1516,12 @@ fn spill_light(p: &mut Painter<'_>, hw: &Hardware, colour: Color, start: f32, sw
     }
 }
 
-/// `ink` as it looks beside a lit tube: its colour goes `share` of the way to the `light`'s, and its own
-/// light stays.
+/// `ink` as it looks beside a lit tube: `share` of the `light`'s colour, at the ink's own light. Mixed as
+/// light instead, grey and orange meet in a mauve.
 fn lit_by(ink: Color, light: Color, share: f32) -> Color {
-    ink.lerp(at_luminance(light, ink.luminance()), share)
+    let (own, light) = (ink.to_oklch(), light.to_oklch());
+    let mixed = Oklch::new(own.l, share * light.c, light.h + PRINT_TURN);
+    at_luminance(Color::from_oklch(mixed), ink.luminance())
 }
 
 /// The palette the dash draws with: a car's brand keeps its primary, secondary and accent, and the

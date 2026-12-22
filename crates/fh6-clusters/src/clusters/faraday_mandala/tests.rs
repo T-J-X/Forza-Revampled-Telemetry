@@ -480,6 +480,43 @@ fn the_lit_tube_holds_its_hue_from_its_side_to_its_top() {
     }
 }
 
+#[test]
+fn the_print_takes_the_tubes_colour_and_keeps_its_own_light() {
+    let mut palettes = brands();
+    palettes.push(("the family".into(), Palette::family(&Tokens::default(), FAMILY)));
+    for (name, given) in palettes {
+        let pal = own_palette(&given, &Tokens::default());
+        let t = Tubes::of(&pal);
+        for (state, print, light) in [
+            ("up to the shift", t.print_lit, pal.primary),
+            ("shift", t.print_shift, pal.shift),
+        ] {
+            for (part, own, lit, share) in [
+                ("tick", t.print.tick, print.tick, TICK_TINT),
+                ("figure", t.print.figure, print.figure, FIGURE_TINT),
+            ] {
+                let (seen, light) = (lit.to_oklch(), light.to_oklch());
+                assert!(
+                    (lit.luminance() - own.luminance()).abs() < 2e-3,
+                    "{name}, {state}: the {part} goes from {} to {}",
+                    own.luminance(),
+                    lit.luminance()
+                );
+                assert!(seen.c <= share * light.c + 0.01, "{name}, {state}, {part}: {lit}");
+                if state == "shift" {
+                    // Rule G: an orange, never mauve or pink.
+                    assert!((38.0..=42.0).contains(&seen.h), "{name}, {part}: hue {}", seen.h);
+                    assert!(seen.c > 0.9 * share * light.c, "{name}, {part}: chroma {}", seen.c);
+                }
+            }
+        }
+        // White light shows on the ticks as light, and on the figures not at all: they keep to the cap.
+        let (white, own) = (t.print_limit, t.print);
+        assert!(white.tick.luminance() > 1.6 * own.tick.luminance() && white.tick.to_oklch().c < GREY_CHROMA);
+        assert_eq!(white.figure, own.figure);
+    }
+}
+
 /// Every brand's colours as the dash gets them, by name.
 pub(super) fn brands() -> Vec<(String, Palette)> {
     let t = Tokens::default();
