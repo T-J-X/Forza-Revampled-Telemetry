@@ -11,7 +11,8 @@ use fh6_kit::{vec2, Vec2};
 
 /// Nothing is projected nearer the eye than this (u).
 const NEAR: f32 = 1.0;
-/// The well slides this share of its sigma per g of felt force.
+/// The well sets off by this share of its sigma per g of felt force and eases off toward its
+/// view's [`Slide`].
 const SLIDE_PER_G: f32 = 0.5;
 /// The well's depth with no load, its growth per g and its limit, as shares of sigma: 48, 16 and
 /// 64 units on the 150-unit well of `RESEARCH.md`.
@@ -31,7 +32,28 @@ const RIPPLE_WIDTH: f32 = 0.22;
 /// The wave rises to its full height over this share of the way, so the ball itself stays still.
 const RIPPLE_RISE: f32 = 0.3;
 
-/// One view's fixed geometry (board R2.2): the camera and the size of the well.
+/// How far the well may slide from the ball in one view, in u. It eases off toward these limits, so
+/// however hard the car pulls, the rim never reaches the gear, the speed or the figures at the sides.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Slide {
+    /// To either side, in a corner.
+    pub side: f32,
+    /// Away from the driver, under braking.
+    pub ahead: f32,
+    /// Toward the driver, under power.
+    pub back: f32,
+}
+
+impl Slide {
+    /// The slide under a felt force of `load` g.
+    fn under(&self, sigma: f32, load: Vec2) -> Vec2 {
+        let ease = |g: f32, limit: f32| -limit * (-SLIDE_PER_G * sigma * g.abs() / limit).exp_m1() * g.signum();
+        let lengthways = if load.y < 0.0 { self.back } else { self.ahead };
+        vec2(ease(load.x, self.side), ease(load.y, lengthways))
+    }
+}
+
+/// One view's fixed geometry (board R2.5): the camera, the size of the well and how far it slides.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Floor {
     /// The horizon, in local px from the anchor (negative: above it).
@@ -48,6 +70,8 @@ pub struct Floor {
     pub reach: f32,
     /// The lattice's pitch: the size of one square of the sheet.
     pub cell: f32,
+    /// How far the well may slide.
+    pub slide: Slide,
 }
 
 impl Floor {
@@ -59,7 +83,12 @@ impl Floor {
         ball_z: 1420.0,
         sigma: 330.0,
         reach: 1500.0,
-        cell: 36.0,
+        cell: 44.0,
+        slide: Slide {
+            side: 445.0,
+            ahead: 174.0,
+            back: 85.0,
+        },
     };
     /// The hood, anchor (1920, 1760): a lower eye and a flatter sheet.
     pub const HOOD: Self = Self {
@@ -69,10 +98,14 @@ impl Floor {
         ball_z: 1560.0,
         sigma: 360.0,
         reach: 1500.0,
-        cell: 36.0,
+        cell: 54.0,
+        slide: Slide {
+            side: 486.0,
+            ahead: 48.0,
+            back: 48.0,
+        },
     };
-    /// The compact binnacle box, 1200 x 540 with its origin in the centre: a shorter sheet with
-    /// larger squares.
+    /// The compact binnacle box, 1200 x 540 with its origin in the centre: a shorter sheet.
     pub const COMPACT: Self = Self {
         horizon: -323.0,
         focal: 835.0,
@@ -81,6 +114,11 @@ impl Floor {
         sigma: 330.0,
         reach: 1300.0,
         cell: 54.0,
+        slide: Slide {
+            side: 445.0,
+            ahead: 174.0,
+            back: 61.0,
+        },
     };
 
     /// Where the point `height` above the flat sheet at the plan point `p` lands (local px).
@@ -136,7 +174,7 @@ impl Well {
     #[must_use]
     pub fn under(floor: &Floor, load: Vec2) -> Self {
         Self {
-            centre: floor.ball() + load * (SLIDE_PER_G * floor.sigma),
+            centre: floor.ball() + floor.slide.under(floor.sigma, load),
             depth: floor.sigma * (DEPTH_REST + DEPTH_PER_G * load.length()).min(DEPTH_MAX),
             sigma: floor.sigma,
         }
@@ -425,17 +463,93 @@ mod tests {
             let rest = Well::under(floor, Vec2::ZERO);
             assert_eq!(rest.centre, floor.ball());
             assert!(near(rest.depth, 0.32 * s, 1e-3));
-            let left = Well::under(floor, vec2(-1.0, 0.0));
-            assert!(near(left.centre.x, -0.5 * s, 1e-3) && left.centre.y == floor.ball_z);
+            for (dir, limit) in [
+                (vec2(-1.0, 0.0), floor.slide.side),
+                (vec2(1.0, 0.0), floor.slide.side),
+                (vec2(0.0, 1.0), floor.slide.ahead),
+                (vec2(0.0, -1.0), floor.slide.back),
+            ] {
+                let way = |g: f32| (Well::under(floor, dir * g).centre - floor.ball()).dot(dir);
+                assert!(near(way(0.01), 0.005 * s, 0.05), "half a sigma per g at first, {dir:?}");
+                let (mut at, mut step) = (0.0, f32::MAX);
+                for i in 1..=30 {
+                    let next = way(i as f32 * 0.1);
+                    assert!(next + 1e-3 >= at && next - at <= step + 1e-3 && next < limit + 1e-3);
+                    (at, step) = (next, next - at);
+                }
+                assert!(at > 0.65 * limit && at < s, "the ball stays inside the rim, {dir:?}");
+            }
             let braking = Well::under(floor, vec2(0.0, 1.0));
-            assert!(
-                near(braking.centre.y, floor.ball_z + 0.5 * s, 1e-3),
-                "braking slides it ahead"
-            );
             assert!(near(braking.depth, 64.0 / 150.0 * s, 1e-3));
             let most = Well::under(floor, vec2(1.65, 0.0));
             assert!(near(most.depth, braking.depth, 1e-3), "the depth stops growing at 1 g");
-            assert!(most.centre.x < s, "the ball stays inside the rim");
+        }
+    }
+
+    #[test]
+    fn the_rim_stays_clear_of_every_reading_up_to_three_g() {
+        /// What stands still over the sheet on board R2.5, in local px.
+        struct Fixed {
+            /// The foot of the gear, and half the width it covers with the lens under it.
+            gear: (f32, f32),
+            /// The top of the speed and half the width of its three figures.
+            speed: (f32, f32),
+            /// Where the figures at the sides begin.
+            side: f32,
+            /// Half the rim's channel and half the lens at its far point.
+            rim: (f32, f32),
+        }
+        let views = [
+            (
+                Floor::COCKPIT,
+                Fixed {
+                    gear: (-125.0, 72.0),
+                    speed: (137.0, 118.0),
+                    side: 430.0,
+                    rim: (7.5, 10.0),
+                },
+            ),
+            (
+                Floor::HOOD,
+                Fixed {
+                    gear: (-58.0, 66.0),
+                    speed: (92.0, 110.0),
+                    side: 480.0,
+                    rim: (7.5, 8.0),
+                },
+            ),
+            (
+                Floor::COMPACT,
+                Fixed {
+                    gear: (-83.0, 72.0),
+                    speed: (169.0, 118.0),
+                    side: 600.0,
+                    rim: (9.0, 11.0),
+                },
+            ),
+        ];
+        for (floor, fixed) in &views {
+            for i in 0..=30 {
+                for a in 0..72 {
+                    let load = Vec2::from_angle(TAU * a as f32 / 72.0) * (i as f32 * 0.1);
+                    let w = Well::under(floor, load);
+                    let at = |theta: f32| floor.project(w.rim(theta), w.rim_height());
+                    for k in 0..72 {
+                        let p = at(TAU * k as f32 / 72.0);
+                        assert!(
+                            p.x.abs() + fixed.rim.0 < fixed.side - 5.0,
+                            "{load:?}: into a side figure"
+                        );
+                        if p.x.abs() < fixed.speed.1 {
+                            assert!(p.y + fixed.rim.0 < fixed.speed.0 - 4.0, "{load:?}: into the speed");
+                        }
+                    }
+                    let far = at(PI);
+                    if far.x.abs() < fixed.gear.1 {
+                        assert!(far.y - fixed.rim.1 > fixed.gear.0 + 3.0, "{load:?}: behind the gear");
+                    }
+                }
+            }
         }
     }
 
@@ -461,7 +575,7 @@ mod tests {
     }
 
     #[test]
-    fn the_cockpit_sees_the_whole_cup_and_the_hood_loses_the_near_wall_only_when_braking_hard() {
+    fn every_view_sees_the_whole_cup_under_any_load() {
         let least = |floor: &Floor, load: Vec2| {
             let w = Well::under(floor, load);
             let mut m = f32::MAX;
@@ -475,15 +589,12 @@ mod tests {
         };
         for a in 0..16 {
             let dir = Vec2::from_angle(TAU * a as f32 / 16.0);
-            for floor in [Floor::COCKPIT, Floor::COMPACT] {
-                assert!(least(&floor, dir * 1.65) > 0.02, "direction {a}");
+            for g in [0.0, 0.5, 1.0, 2.0, 3.0] {
+                for floor in &FLOORS {
+                    assert!(least(floor, dir * g) > 0.0, "{} at {g} g, direction {a}", floor.ball_z);
+                }
             }
-            assert!(least(&Floor::HOOD, dir * 0.7) > 0.0, "direction {a} at 0.7 g");
         }
-        // The low hood eye loses the foot of the near wall from about 0.78 g of braking (0.89 g
-        // when it comes with as much cornering); the drawing fades what turns away.
-        assert!(least(&Floor::HOOD, vec2(0.0, 0.85)) < 0.0);
-        assert!(least(&Floor::HOOD, vec2(1.65, 0.0)) > 0.0, "never in a corner alone");
     }
 
     #[test]

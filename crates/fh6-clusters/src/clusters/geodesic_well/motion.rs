@@ -25,6 +25,8 @@ const LAMP_OUT: f32 = 1e-4;
 /// The jewel keeps this share of its light in the dark half of the strobe, so a still frame of
 /// the limiter does not look like an unlit jewel.
 const JEWEL_DARK: f32 = 0.2;
+/// The build-up starts with this share of its light, so it shows on its first frame.
+const GATHER_LEAST: f32 = 0.35;
 /// A line of the lattice keeps its light until this many of its kind pass a second, and has none
 /// left at the second figure. A bright line that streams past flashes every pixel it crosses, and
 /// more than three flashes a second are too many (WCAG 2.3.1).
@@ -122,6 +124,9 @@ pub struct Rev {
     pub scale: Option<Scale>,
     /// Where the printed red zone starts, as a share of the scale. It ends at the limiter.
     pub red_from: f32,
+    /// How far the light has gathered behind the arms' heads while they close on the gear: 0 but
+    /// in the build-up, which starts at [`GATHER_LEAST`] and has 1 at the shift point.
+    pub gather: f32,
     /// How white hot the closed rim is: 1 from the shift on, then the afterglow.
     pub closed: f32,
     /// How far the cup has turned red: 1 while the limiter's look holds, then the afterglow. An
@@ -150,6 +155,13 @@ impl Rev {
             Stage::Build
         } else {
             Stage::Cruise
+        };
+        self.gather = if self.stage == Stage::Build {
+            let from = rules.build * sig.shift_rpm;
+            let way = (sig.rpm - from) / (sig.shift_rpm - from).max(1.0);
+            GATHER_LEAST + (1.0 - GATHER_LEAST) * way.clamp(0.0, 1.0)
+        } else {
+            0.0
         };
         let limiter = self.stage == Stage::Limiter;
         let held = known && sig.limiter_held;
@@ -597,6 +609,26 @@ mod tests {
     }
 
     #[test]
+    fn the_light_gathers_from_the_build_up_to_the_shift() {
+        // Of 9,000 rpm the shift is at 8,730 and the build-up starts at 7,420.
+        let mut rig = Rig::new();
+        let mut at = |rpm: f32| rig.step(&at_rpm(rpm, 9000.0), DT).rev.gather;
+        assert_eq!(at(7400.0), 0.0, "cruise");
+        let mut last = at(7430.0);
+        assert!(near(last, GATHER_LEAST, 0.01), "it shows on its first frame: {last}");
+        for rpm in [7600.0, 8000.0, 8400.0, 8720.0] {
+            let now = at(rpm);
+            assert!(now > last && now <= 1.0, "{now} at {rpm} rpm");
+            last = now;
+        }
+        assert!(last > 0.99, "all of it at the shift point: {last}");
+        assert_eq!(at(8800.0), 0.0, "the shift has a picture of its own");
+        assert!(near(at(8000.0), 0.64, 0.01));
+        assert_eq!(at(7350.0), GATHER_LEAST, "falling revs hold the stage for 120 rpm");
+        assert_eq!(at(7250.0), 0.0);
+    }
+
+    #[test]
     fn holding_the_shift_point_is_steady_and_only_the_limiter_strobes() {
         for limiter in [4500.0, 7000.0, 7050.0, 8700.0, 9500.0, 12_000.0, 18_000.0, 21_000.0] {
             let mut rig = Rig::new();
@@ -801,10 +833,8 @@ mod tests {
             }
         }
         let end = run(60.0, 2.0);
-        assert!(
-            near(end.x, -0.5 * floor.sigma, 1.0) && near(end.y, floor.ball_z, 1.0),
-            "{end:?}"
-        );
+        let want = Well::under(&floor, vec2(-1.0, 0.0)).centre;
+        assert!((end - want).length() < 1.0 && end.x < -0.4 * floor.sigma, "{end:?}");
     }
 
     #[test]
@@ -815,7 +845,9 @@ mod tests {
             ..car(vec2(0.0, 40.0))
         };
         let well = rig.hold(&braking, 1.5).well(&Floor::COCKPIT);
-        assert!(near(well.centre.y, Floor::COCKPIT.ball_z + 165.0, 1.0), "{well:?}");
+        let want = Well::under(&Floor::COCKPIT, vec2(0.0, 1.0));
+        assert!((well.centre - want.centre).length() < 1.0, "{well:?}");
+        assert!(well.centre.y > Floor::COCKPIT.ball_z + 100.0, "away from the driver");
     }
 
     #[test]
@@ -832,7 +864,7 @@ mod tests {
             assert!(at(rig.step(&crash, DT)).abs() < 1.0, "frame {i}");
         }
         rig.hold(&crash, 0.3);
-        assert!(at(&rig.motion) > 200.0, "then it goes where the force is");
+        assert!(at(&rig.motion) > 120.0, "then it goes where the force is");
     }
 
     #[test]
