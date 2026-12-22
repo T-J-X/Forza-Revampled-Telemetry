@@ -31,6 +31,7 @@ Lane: Penpot, a review
 The camera, with your car at 102, 130 and 160 px, tinted in a pale and in a dark brand colour. Brightness: your car, the traffic, the path and the paint in R1's order. The rev line with its gate and dots in four states and three limiter settings, a build-up at a low limiter among them. A hood layout of its own, wider and lower. The compact box over the GT-R, 1200 x 540 with gear 168, speed 84 and other text 42. Live labels at 4.5:1, the power line named, the stop bar in state 04. The Porsche logo or TJX, readable at 1:1 in every state. Covers F1, F2, F4, F6 to F12, F14 to F16, F28, F48.
 - The posts carry white reflectors on the left at 120 cm and orange ones on the right at 90 cm, as the Japanese standard has them: the game is in Japan (Lead · Design, 2026-12-22, no. 227).
 - The road is a flat lit ground with no grain (Lead · Design, 2026-12-22, no. 228).
+- The gear carries a steady sign on the limiter, at 3:1 at the glance (RL20 as changed on 2026-12-22), and the end of the rev line may rest in a bounce as a needle may (RL13, the notes on needles) (Lead · Design, 2026-12-22 21:34, on the frames of PR 231).
 - The lit D is blue as in R1, #1B6FFF, because this dash copies that display. The path keeps its own blue (Lead · Design, 2026-12-22, no. 229).
 
 Done when: Lead · Design says yes in one R0 to cockpit, hood and compact, with rest, build-up, shift and limiter side by side.
