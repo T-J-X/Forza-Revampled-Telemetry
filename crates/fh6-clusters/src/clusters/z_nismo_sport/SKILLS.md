@@ -16,32 +16,38 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 Recipe `z_nismo_sport.rs` on the branch: Cycles at 128 samples, seed 5701, three light keys (`l110`, `l135`, `l160`), highlights rolled off to 0.33. v5 passed Asset check on 2026-12-16. v5.1 (17:58 UTC) has not been checked; do not send it, its hood hides the print.
 
-**The pod, measured on ref_01 at 5x (2026-12-22).** R is the outer radius of the pod's ring. At R = 78 px the hood's top stands at y 1517, just inside the envelope.
-- Satin ring 1.00 to 0.82 R, black groove to 0.80, step to 0.68, the face inside it. Scale arc 0.585, ticks 0.10 and 0.06 long, numerals 0.10 high, names 0.07. Hub dome 0.21, which is 0.31 of the face. Needle 0.57, tail 0.21, width 0.05.
-- Hood: front edge 0.88 R above the centre at noon, crown out to 1.13 R, ends at 9:30 and 2:35. Pod centres 2.62 R apart: 204 px, where R4 has 175 and leaves 3 px between the housings.
+**The pod, measured on ref_01 with the same steps as the board (`measure_r5.py`, 2026-12-22).** R is the outer radius of the pod's ring: 91 px on the photo, 78 px on R5. The older numbers here had taken 94 and were 3% off or more.
+- Satin ring 1.00 to 0.81 R, its thin bright line at 0.94, black groove, the step's lit lip at 0.76, its inner edge at 0.67, the face inside it. Scale arc 0.64, numerals 0.11 high. Hub dome 0.216, which is 0.31 of the face. Needle 0.556 out and 0.22 back, 0.048 wide.
+- Hood: front edge 0.94 R above the centre at noon, crown out to 1.21 R, ends 0.285 R above the centre, near 9:30 and 2:35. Pod centres 2.73 R apart: 212 px.
+- Light on the photo, linear: one gleam of 0.16 to 0.48 near 7 o'clock, the rest of the ring 0.001 to 0.05, the face 0.004 to 0.009, the hub 0.003 to 0.006. Everything but the gleam is close to black.
 
-**The screen, measured on ref_15 and ref_19.** D is the radius of the dark disc, 160 px on R5.
-- Ring light brightest at the disc's edge, half as bright 0.03 D further out, gone at 1.12 D; closed on the car, weakest at 6 o'clock. About eight grooves from 0.98 to 0.83 D. Long ticks 0.12 by 0.036 D, numerals 0.135 D high. Emblem 0.33 D wide (R4: 0.82). Needle 0.30 to 0.95 D.
-- Row 1.82 D wide, 0.10 D clear of the disc, with three dim mirror rows under it. The car's cells are 0.036 D high; ours may be thicker for the glance, but not R4's 0.13.
+**The screen, measured on ref_15 and ref_19 with the same steps.** D is the radius of the dark disc, 148 px on R5.
+- **The rev scale is uneven:** 0 at 126 degrees from noon, 27 degrees per 1,000 rpm up to 2,000 (straight down), then 36 per 1,000; 7,000 at noon, 8,500 at 54. The photo and R5 differ by 1.8 degrees at most.
+- Ring light brightest at the disc's edge, half as bright at 1.037 D, gone at 1.12 D; closed on the car, weakest at 6 o'clock. About eight grooves from 0.98 to 0.83 D. Long ticks from 0.88 D, 0.029 D wide; short ones 0.016. Numerals 0.127 D high, their centres at 0.79 D. Emblem 0.35 D wide. "nismo" 0.52 D wide, 0.08 D high, 0.58 D above the centre. Needle 0.30 to 0.95 D.
+- Row 1.85 D wide, 0.10 D clear of the disc, with three dim mirror rows under it. The car's cells are 0.036 D high; ours are 11 px, 0.074 D, for the glance.
 
-Three causes of the flat look are in the recipe: one key light and nothing else bright to mirror; a thin bead of dark plastic for a ring; and `TILT_DEG` 14, which pulls the hood's edge 21 px down (88 x sin 14). On ref_01 the ring is a circle, so its face points at the camera: tilt 0 to 3. Use the hero library: four large soft lights round the pods at 30 degrees, `sc.rig.exposure = -3.0`, then a soft knee with `img::cap_highlights` (commit `2e3b1a14`, not on `main`): from 0.12 to 0.35, for the pods' ring up to 0.75. All still parts go in one scene, so the hood shades the ring. Proofs at 48 samples beside the photo first, finals at 256.
+**The housing, measured on ref_02** (D there is 168 px, centre 720, 402): screen from -3.07 to +3.12 D, metal edge at 4.2 D on both sides, its flat top from -2.26 to +2.2 D, lower corners at 2.7 D. R5 presses it together in height, so that the pods can stand on it.
+
+**R5 as drawn, in 4K pixels:** pods at (1708 / 1920 / 2132, 1611), R 78; dial centre (1920, 1893), D 148; row y 1719 to 1730; gear centred at x 1706, cap 88 on baseline 1816, box 96 x 106; speed right-aligned to x 2285, cap 82; twin gauges at (1603 / 2237, 1937), r 76; logo 150 x 44 at most, centred on the dial; name centred 0.584 D above it, cap 15; strobe 30 x 9 in the red cell.
+
+Three causes of the flat look are in the recipe: one key light and nothing else bright to mirror; a thin bead of dark plastic for a ring; and `TILT_DEG` 14, which pulls the hood's edge 21 px down (88 x sin 14). On ref_01 the ring is a circle, so its face points at the camera: tilt 0 to 3. Use the hero library: four large soft lights round the pods at 30 degrees, `sc.rig.exposure = -3.0`, then a soft knee with `img::cap_highlights` (commit `2e3b1a14`, not on `main`): from 0.12 to 0.35, the pods' ring included. All still parts go in one scene, so the hood shades the ring. Proofs at 48 samples beside the photo first, finals at 256.
 
 From the back to the front:
 
 | Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
 |---|---|---|---|---|---|
-| Dash top | moulded soft skin with the pods sunk into it, `Part::mesh` | falls to black at both ends, a dark gap round each pod | leather grain of 3 to 5 px (ref_12): a ComfyUI plate in `mat::leather` | a flat bar under the pods | the pods stand in it, not on a shelf |
+| Dash top | moulded soft skin with the pods sunk into it, `Part::mesh` | falls to black at both ends, a dark gap round each pod | leather grain of 3 to 5 px (ref_12): a ComfyUI plate in `mat::leather` | painted on R5 with the hood, the metal edge, the walls and the glass of ref_02 | the pods stand in it, not on a shelf |
 | Pod body | black tube behind the ring, `mat::matte` | a black crescent on each side below the hood's ends | none | not visible on v5.1 | the ring has a body behind it |
 | Pod faces | matt black print base; the kit draws the print | the hood's shade over the upper half | `face_grain.png`, multiplied at 0.88 to 1 | passed Asset check | no pattern, only a matt surface |
 | Hub | matte black dome, `Part::dome`: 0.31 of the face, 33 px at R = 78 | a small soft light at the upper left | none | v5.1 rendered at 20 px, too small | the needle runs over it |
-| Pod needles | orange painted bar, square ends, a tail, `Part::extrude` with a small bevel | a lit top, a darker side, a dull red reflection on the wall past the tip | none | not made; flat lines on the board | two tones along the bar at 3x |
+| Pod needles | orange painted bar, square ends, a tail, `Part::extrude` with a small bevel | a lit top, a darker side, a dull red reflection on the wall past the tip | none | drawn on R5 | two tones along the bar at 3x |
 | Lenses | flat clear glass, seated in the step | one pale band on the upper face | none | `pod_crystal_170` from the pre-build, to be scaled to the smaller face | a reflection, not a grey veil |
 | Step | dark satin plastic, `Part::lathe` | one thin light on its outer lip | the stipple, seed 5703 | missing | a second ring at 3x, with the black groove outside it |
-| Outer ring | dark satin metal, a funnel that slopes in, `Part::lathe`: proof `mat::machined_alu` at roughness 0.36 in its own colour and in [0.16, 0.165, 0.175], keep the one that matches | brightest opposite the key, up to 0.75 through the knee; black under the hood | its bead grain; the photo shows no turning lines | thin and nearly black; the real ring is the brightest part of the pod | the ring reads as its own part at 960 x 540 |
+| Outer ring | dark satin metal, a funnel that slopes in, `Part::lathe`: proof `mat::machined_alu` at roughness 0.36 in its own colour and in [0.16, 0.165, 0.175], keep the one that matches | brightest opposite the key, near 4:30 to 5 o'clock, 0.35 at most; black under the hood | its bead grain; the photo shows no turning lines | painted on R5 | the ring reads as its own part at 960 x 540 |
 | Hoods | moulded black shell with a thick curled lip, ends near 2:35 and 9:30, `Part::mesh` from 1.13 R at the back to 0.88 R at the lip | a broad sheen along the crown, the inner face falls to black, a shadow on the face below | the passed stipple; try the dash top's leather grain beside it, as ref_12 shows | v5.1 rendered. The lip hangs 45 px above the pod's centre, so it covers the ticks printed at 56 px | the whole scale is clear of the hood, as on reference 01 |
-| Ring and grooves (screen) | one plate, tinted in code: the ring full of light with fine radial hairs, the dark grooved band | brightest at the ring's inner edge | the grooves | flat maroon and a flat pink line on the board | grooves visible at 1:1, no moiré |
-| Flare and floor (screen) | hot white core, pink to dark red; its line runs on past the ring; rendered without the emblem | the floor under it catches the light | none | a dim smear on the board | another car's logo can stand in it |
-| Emblem (screen) | the driven car's logo, drawn live in the chrome of the car's Z: polished black with a bright edge. No badge goes into a plate (Lead · Design, 2026-12-22) | the flare behind it, its shadow on the floor | none | a flat grey Z on the board, 2.5 times too wide | reads as a rendered screen graphic, as on reference 15 |
+| Ring and grooves (screen) | one plate, tinted in code: the ring full of light with fine radial hairs, the dark grooved band | brightest at the ring's inner edge | the grooves | drawn on R5 (`ring.png`, max 0.27) | grooves visible at 1:1, no moiré |
+| Flare and floor (screen) | hot white core, pink to dark red; its line runs on past the ring; rendered without the emblem | the floor under it catches the light | none | drawn on R5 (`flare.png`, max 0.36) | another car's logo can stand in it |
+| Emblem (screen) | the driven car's logo, drawn live in the chrome of the car's Z: polished black with a bright edge. No badge goes into a plate (Lead · Design, 2026-12-22) | the flare behind it, its shadow on the floor | none | drawn on R5; seven logos tried, from Pontiac to BAC (`logos.png`) | reads as a rendered screen graphic, as on reference 15 |
 
 ## Motion plan
 
@@ -51,10 +57,10 @@ No code yet: every row is a proposal from the brief, the tokens, the sources nam
 |---|---|---|---|---|
 | Tach needle | rpm | the token `needle` spring (0.070 s, 0.75) with feed-forward, none for 0.15 s after a gear change; it never passes the data | `Spring::update_tracking`; `Shape::needle` set on the 0.30 D circle, no tail, widest at its end at 0.95 D | proposal |
 | Tach needle on the limiter | the bouncing rpm | rests on the peak: a drop under 200 rpm is held 0.1 s, then sinks at 400 rpm/s (`porsche_analog/readout.rs`) | kit | proposal |
-| Groove light and ring fill | rpm | end exactly at the needle, no spring of their own | kit: white in the grooves (ref_19), pink in the ring | R4 fills a maroon band; R5 |
-| Shift row | rpm against `shift_rpm` | on the car the pairs light about 2,400, 1,800, 1,200 and 600 rpm early (manual p. 5-26); ours at 0.66, 0.74, 0.83 and 0.91 of `shift_rpm`, full on that frame, off 120 rpm under with a 25 ms decay | slanted cells, mirrored at the centre | R5 |
-| Shift | `shift_rpm`, not with `no_shift_cue` | the whole row red and steady on the frame the needle reaches noon | the same cells | R4 turns red 500 rpm late |
-| Limiter | `on_limiter` | 10 Hz, white-hot, on a core of about 30 px so that core and glow stay in 42; the red cell itself is 64 px on R4. The other cells stay red | the core of the red cell: `Strobe` on a `StrobeClock`, so that it starts lit | item 1 |
+| Groove light and ring fill | rpm | end exactly at the needle, no spring of their own | kit: white in the grooves (ref_19), pink in the ring | drawn on R5 |
+| Shift row | rpm against `shift_rpm` | on the car the pairs light about 2,400, 1,800, 1,200 and 600 rpm early (manual p. 5-26); ours at 0.66, 0.74, 0.83 and 0.91 of `shift_rpm`, full on that frame, off 120 rpm under with a 25 ms decay | slanted cells, mirrored at the centre | drawn on R5 |
+| Shift | `shift_rpm`, not with `no_shift_cue` | the whole row red and steady on the frame the needle reaches noon | the same cells | drawn on R5 |
+| Limiter | `on_limiter` | 10 Hz, white-hot, on a core of about 30 px so that core and glow stay in 42; the other cells stay red | the core of the red cell: `Strobe` on a `StrobeClock`, so that it starts lit | drawn on R5, 30 x 9 px |
 | Pod needles | boost, power, the larger of the two G values | the brief wants the `needle` spring; keep it between its last place and the data, because the bare spring passes a step by 2.8%. A meter stepper does not overshoot and runs at about 600 degrees/s at most ([Switec X25 sheet](https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/38/X25_5F00_xxx_5F00_03_5F00_SP_5F00_E_2800_1_2900_.pdf)): cap it there | sprite with 8 lights round it, cross-faded by turn: `Painter::image` under `rotate_about` | proposal; that the car uses such a stepper is our reading |
 | G pod's end stops | acceleration | clamp at the printed ends before the spring, so that a crash does not slam past them | sprite | proposal |
 | Pod light | lateral G | crossfade of the three keys on the shared virtual light; the ring's bright side stays opposite the key | image blend | proposal |
@@ -62,7 +68,7 @@ No code yet: every row is a proposal from the brief, the tokens, the sources nam
 
 ## Reuse
 
-- `common::needle_dial::DialScale` with `DialMode::Track` for the tach's angles: 0 at 123.75 degrees from noon for a full scale of 8,000 and a shift at 7,000. R4 drew 135.
+- Not `common::needle_dial::DialScale` with `DialMode::Track`: it spaces the thousands evenly, the real scale does not. The dash needs its own angle function (`scale.rs`, [TASK.md](TASK.md)).
 - `common`: `HeroGear`, `TabularSpeed`, `VirtualLight`, `logo_zone`, `bezel::over_clear`.
 - `fh6-kit`: `TickRing` for the four scales, `Shape::arc` for the white zone arcs. `LimiterCue` never flashes: it can warm the ring, not strobe the cell.
 - `needles.rs` on PaganiHorologerie's branch (`241bf232`): a needle that stays inside its span, and a start-up sweep.

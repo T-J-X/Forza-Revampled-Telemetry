@@ -103,7 +103,7 @@ Drive `references` folder (with `SOURCES.md`): https://drive.google.com/drive/fo
 
 ## 4. The maths
 No row in "Real geometry and maths". The dial angles and pod scales the tests can assert:
-- **Sport tach angle** (Computed from Seen PH2): with 7,000 at 12 o'clock and 0 at about 4 o'clock (120° clockwise from 12), the scale runs 240° ÷ 7 = 34.3° per 1,000 rpm, so 8,000 lands 34.3° past 12 and a 700 rpm idle at 144° (just past 4 o'clock). For our dash: θ(rpm) = θ_red + (rpm − redline) × k, with θ_red = 0° (12 o'clock) and k = sweep ÷ max_rpm, the redline taken from `shift_rpm` or the red start the dash uses. Test: rpm = redline gives θ = 0.
+- **Sport tach angle** (Computed from Seen PH2): with 7,000 at 12 o'clock and 0 at about 4 o'clock (120° clockwise from 12), the scale runs 240° ÷ 7 = 34.3° per 1,000 rpm, so 8,000 lands 34.3° past 12 and a 700 rpm idle at 144° (just past 4 o'clock). For our dash: θ(rpm) = θ_red + (rpm − redline) × k, with θ_red = 0° (12 o'clock) and k = sweep ÷ max_rpm, the redline taken from `shift_rpm` or the red start the dash uses. Test: rpm = redline gives θ = 0. **Corrected 2026-12-22 (PH15, every tick from 0 to 8,500):** the scale is not even. 0 stands at 126°, 2,000 at 180° (27° per 1,000 rpm), then 36° per 1,000 to 7,000 at 0° and 8,500 at 54°; the photo keeps within 1.8° of that once the camera's turn of 2.7° is taken out. For our dash: 0 at 126°, 2/7 of `shift_rpm` at 180°, `shift_rpm` at 360°, even in between.
 - **Boost pod units** (Computed): kPa = psi × 6.894757; the face reads ×100 kPa, so 14.7 psi (the Z's peak boost per WIK) = 101.4 kPa = 1.01 on the face; the face's ends are −14.5 psi and +21.8 psi.
 - **Turbo face** (Computed): full scale 25 × 10,000 = 250,000 rpm.
 - **Torque fallback** (Computed): τ = P × 60 ÷ (2π × rpm); NISMO at 313 kW and 6,400 rpm gives 467 N·m (the quoted peak, 521 N·m, is at lower rpm). Test: P = 0 or rpm < idle ÷ 2 gives 0, never a division blow-up.
@@ -207,13 +207,13 @@ Done by the orch-retro research-ahead pass, before the build thread, from the br
 |---|---|---|
 | S1 to S5, S10, S12, P1, P3, NGL21, ZN3, HID, NJP quotes | Not re-read in full this pass; the NJP, ZN3 and HID pages were opened for their images and match the note | Cited (2026-11-28), page checked 2026-12-01 |
 | OM24 pages 2-4 to 2-12 (S2, S5, P3) | PDF saved to `D:`, but no PDF renderer is on the PC and the web reader returned the compressed stream: **not re-read** | Cited (2026-11-28) only |
-| S6 Sport tach geometry | 7 at 12 o'clock; 0 at about 4 o'clock; 34.3° per 1,000 rpm; red band 7 to about 8.6 with a white end tick; confirmed on PH2, PH12, PH15 | Seen |
-| Sport tach = kit `DialMode::Track` | `needle_dial.rs` Track: start = 270° − shift ÷ full × 270°. For full 8,000 and shift 7,000: start 33.75°, 33.75° per 1,000 rpm. Measured on PH15: 0 at about 30°, 34.3° per 1,000. Same geometry within the photo's error | Computed |
+| S6 Sport tach geometry | 7 at 12 o'clock; 0 at about 4 o'clock; red band 7 to about 8.6 with a white end tick; confirmed on PH2, PH12, PH15. Not even: 27° per 1,000 rpm up to 2,000, then 36° (corrected 2026-12-22, section 4) | Seen |
+| Sport tach = kit `DialMode::Track` | `needle_dial.rs` Track: start = 270° − shift ÷ full × 270°. For full 8,000 and shift 7,000: start 33.75°, 33.75° per 1,000 rpm. **Does not fit (2026-12-22):** the kit's scale is even, the car's is not; the dash needs its own angle function (section 4) | Computed |
 | Idle position | PH15 needle (gear P, engine running) at 52° screen angle: (52 − 30) ÷ 34.3 = 0.64 → about 650 rpm, lower right between 0 and 1 | Computed from Seen PH15 |
 | S9 NISMO face | Black face with a glowing outline ring, not a red-filled face; corrected in S9 | Seen PH15 |
 | Shift strip | 9 cells G G A A [R wide] A A G G, outside-in by pairs, whole row red at the shift point; width about 0.9 × the tach diameter, on the dial's top edge; cells are slanted parallelograms with a dim mirror row under them (the screen's fake floor reflection); off cells stay faintly lit; corrected section 3 and 9.7 | Seen PH2, PH12 (frames 0 to 154), PH15 |
 | Pod order | LHD: boost left, turbo centre, volt right; corrected P2 and 9.4 (the brief's order stands) | Seen PH16 |
-| Pod sweep | Turbo 227°, volt 237° (centre (397.5, 213.75) and (153.75, 210) in PH1 pixels; end points read at 4× zoom); take 230° ± 5° | Computed |
+| Pod sweep | Turbo 227°, volt 237° (centre (397.5, 213.75) and (153.75, 210) in PH1 pixels; end points read at 4× zoom); take 230° ± 5°. On the PH1 ring's outer radius R (91 px): ring to 0.81 R, step to 0.67, scale arc 0.64, hub 0.216, needle 0.556 out and 0.22 back, pods 2.73 R apart (2026-12-22, `measure_r5.py`) | Computed |
 | Pod needle and hub | Tail about 1/3 of the pointer; hub dome about 0.3 × face Ø; corrected P6 | Seen PH1 at 4× |
 | Pod proportions | Face Ø : satin bezel outer Ø : cowl outer Ø ≈ 1 : 1.37 : 1.6 (PH1 volt pod: 120, 165, 190 px at 800 px wide) | Computed from Seen PH1 |
 | NISMO screen left gauge | The 6MT NISMO's Sport mode shows a **G-Force** circle (crosshair, red dot, "Hold to RESET") where the 9AT NISMO and the standard Z show Boost | Seen PH5 (4× crop) vs PH15, PH2 |
@@ -267,6 +267,8 @@ Viewed `tests/golden/images/{LiquidGlass,PorscheAnalog,BoschDdu,RetroCyber}_01_i
 ZNismoSport's skeleton is one centred noon-redline tachometer on a TFT, the gear in the dial's centre, a 9-cell slanted strip on the dial's top edge, and a row of three touching visor-topped pods standing on a dash base above the strip. `PorscheAnalog` is five overlapping round tubes in a row with the tach in the middle and a gear lens; nothing here overlaps and there is only one big dial. `SkylineR34Mfd` is a period dial at (0, −20) with the gear in an LCD window at its foot, speed in a window to the left, a straight 12-lamp row and two rectangular MFD tiles outboard; ZNismoSport has no rectangular tiles and no LCD window. `RetroCyber` is a wide Supra VFD cavity with a stepped bar tach, seven-segment speed and gear; no round dial at all. `HakosukaS20` is two big round dials side by side with the gear on a number drum between them and four small dials stacked outboard; ZNismoSport has one big dial and its small gauges are above, not beside. `GlyphDotMatrix` is a dot-matrix field (dot gear and speed, dot bar), with no dial. `GtrNismoMfd` is asymmetric: a toothed-ring tach with the gear window at its upper right, speed inside the dial's lower half and six gauge slots stacked beside it; ZNismoSport is symmetric with its secondary gauges in a row above. `SynthwaveOutrun` is a letterbox horizon with a sliced sun, no dial and no pods.
 
 ### 11.7 Proposed board layout (cockpit)
+**Replaced by board R5 (2026-12-22):** the places as drawn are in [SKILLS.md](SKILLS.md). What follows is the first proposal.
+
 Envelope: local x −720 to 720, y −320 to 240 around the anchor (1920, 1835), so 4K x 1200 to 2640, y 1515 to 2075 (`fh6-kit` `cluster.rs`, `data/design_tokens.json`). Rank 1 gear and shift strip, rank 2 speed, rank 3 tach, rank 4 pods and twin gauges, rank 5 logo. Coordinates are 4K pixels (local in brackets).
 
 | Zone | 4K box or centre | Period technology | Default colours |
@@ -297,7 +299,7 @@ Lighting rank: gear and speed full white; tach numerals full white but smaller; 
 ### 11.9 What the build thread can now skip
 - Fetching the reference photos: all are on `D:` with `SOURCES.md` (11.3).
 - Finding a sharp NISMO meter photo (PH15) and the LHD pod order (PH16).
-- Measuring the tach geometry and the pods' sweep: done (11.1), and the tach is the kit's `DialMode::Track`.
+- Measuring the tach geometry and the pods' sweep: done (11.1; the uneven rev scale was found on 2026-12-22, section 4).
 - Working out the shift strip: 9 cells, colours, fill order and the all-red shift state (section 3, 11.2).
 - Sampling the period colours for the board (11.2).
 - The 5-golden inspection and the reuse-gate pre-Penpot lines (11.4, 11.5), and the prebuild vetting: the board can plan to remake the cowl and the grain swatch now.
