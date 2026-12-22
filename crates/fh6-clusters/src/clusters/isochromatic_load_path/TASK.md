@@ -71,11 +71,11 @@ Write `HANDOVER.md`, walk the closing checklist, run the six-lead panel and its 
 
 One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
 
-## Now (2026-12-22 11:10 UTC)
-- Board r3.1 is at R0 since 11:03 UTC: request `D:\FH6\orchestrators\reviewers\requests\20261222-1102_IsochromaticLoadPath_board_r3.1_R0.md`, one picture `D:\FH6\dashes\isochromatic_load_path\boards\r31\r31_board.png`. The answer comes in `mail\IsochromaticLoadPath.md`.
+## Now (2026-12-22 11:35 UTC)
+- **Board r3.1 has R0 PASS** (Lead · Design, 11:17 UTC, `D:\FH6\dashes\isochromatic_load_path\boards\r31_review_orch-reviewers\FINDINGS.md`). On the terms of BRIEFING section 2 the code may start for what is light or print: numerals, wing and fringes, tyres, puck, figures. The sheet, its edge and everything seen through it wait for stage 4.
 - Current step: the Blender sheet's look test (allowed before the board passes): a clear sheet with the board's outline, its edge two thin bright lines with clear material between them. Folder `D:\FH6\dashes\isochromatic_load_path\renders\2026-12-22_look-sheet\`; it waits in the local GPU lane and gives its turn up at once while no `look_*.json` is there. After the look test the master is an asset-forge recipe, then a row in `D:\FH6\orchestrators\asset-check\INBOX.md` with the FG1 to FG12 answers.
-- Open: put the r3.1 boards on the Penpot page (needs a seat and 2 GB of free memory).
+- The 14 r3.1 boards are on the Penpot page (ids in `README.md`). Draft PR 198 is open.
 - For the code: the wing keeps its pale blue when the car's brand colour is within 25 degrees of hue of the shift orange (13 of 37 brands, Porsche among them), with a test over all brands. The strobe reads `sig.on_limiter`, everything else `sig.limiter_held` (branch `claude/limiter-hold`).
-- After a pass: send the coordinator the maths-row changes (item 2: white-light colours, the beam and its fringe law, the tyre block tables, the sheet's load maps). Still to do before code: items 1 (check the research) and 3 (reuse gate).
+- To send: the coordinator gets the maths-row changes (item 2: white-light colours, the beam and its fringe law, the tyre block tables, the sheet's load maps). Still to do before code: items 1 (check the research) and 3 (reuse gate).
 - To redraw the board: `boards\src\r31\all.sh` (both layouts, about 3 minutes, start it in the background) or `compact.sh` (the compact only), with `FH6_REPO` and `ISO_CACHE` as set in them.
-- Blockers: none. No code until the board and its plates pass.
+- Blockers: none.

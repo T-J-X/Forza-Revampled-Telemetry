@@ -23,7 +23,26 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster IsochromaticLoadPat
 ## Penpot (master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`)
 Page `07 · IsochromaticLoadPath`: `7c052bd3-2dfb-8094-8009-1ad1058ae776`. Each board is 3840×2160 and holds locked renders at 1:1.
 
-Board r3 (2026-12-22, at R0), from `D:\FH6\dashes\isochromatic_load_path\boards\r3\`:
+Board r3.1 (2026-12-22, **R0 PASS** from Lead · Design at 11:17 UTC), from `D:\FH6\dashes\isochromatic_load_path\boards\r31\`:
+
+| Board | Id |
+|---|---|
+| r3.1 · the picture (R0 pass) | `b348bf37-8f66-80b3-8009-22a42dc6527f` |
+| r3.1 · 01 idle | `b348bf37-8f66-80b3-8009-22a42e24c964` |
+| r3.1 · 02 mid cruise | `b348bf37-8f66-80b3-8009-22a42e4401e7` |
+| r3.1 · 02b build-up | `b348bf37-8f66-80b3-8009-22a42e627fd0` |
+| r3.1 · 02c full throttle | `b348bf37-8f66-80b3-8009-22a42e82007a` |
+| r3.1 · 03a shift | `b348bf37-8f66-80b3-8009-22a42e9f977c` |
+| r3.1 · 03b limiter on | `b348bf37-8f66-80b3-8009-22a42ebe1f54` |
+| r3.1 · 03c limiter off | `b348bf37-8f66-80b3-8009-22a42edba1c5` |
+| r3.1 · 04 drift braking | `b348bf37-8f66-80b3-8009-22a42ef92a22` |
+| r3.1 compact · 02 mid cruise | `b348bf37-8f66-80b3-8009-22a42f12df72` |
+| r3.1 compact · 03a shift | `b348bf37-8f66-80b3-8009-22a42f2fd4a5` |
+| r3.1 compact · 04 drift braking | `b348bf37-8f66-80b3-8009-22a42f4bf9ac` |
+| r3.1 compact · 03b limiter on | `b348bf37-8f66-80b3-8009-22a42f66e0e3` |
+| r3.1 compact · 03c limiter off | `b348bf37-8f66-80b3-8009-22a42f7f5993` |
+
+Board r3 (2026-12-22, HOLD), from `D:\FH6\dashes\isochromatic_load_path\boards\r3\`:
 
 | Board | ID |
 |---|---|
