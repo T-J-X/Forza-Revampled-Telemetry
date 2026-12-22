@@ -1260,7 +1260,7 @@ fn the_rpm_digits_rest_on_the_limiters_peak_and_let_go_on_a_lift() {
     );
     for hz in [60.0, 120.0] {
         for drop in [0.03, 0.05, 0.08] {
-            let mut on_limiter = || {
+            let on_limiter = || {
                 let (mut c, mut road) = (bare(), Road::new(LimiterStyle::Strobe, hz));
                 road.step(&mut c, 8690.0, 3);
                 road.bounce(&mut c, 1.0, drop, |i, c| {
