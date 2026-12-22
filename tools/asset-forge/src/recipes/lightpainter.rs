@@ -186,8 +186,11 @@ fn walls(ctx: &Ctx, scratch: &Path, rubble: &[Img]) -> Result<Vec<(&'static str,
         Ok(stones::join(&strips?, stones::View { behind }))
     };
     let [(seen, front), (hidden, back)] = stones::LEVELS;
+    let lit = stones::grade(&sheet("in", "key")?, &sheet("in", "sky")?, front);
+    let strong = stones::pressed(&lit, front[0]);
     Ok(vec![
-        (seen, stones::grade(&sheet("in", "key")?, &sheet("in", "sky")?, front)),
+        (seen, lit),
+        ("hot", strong),
         (
             hidden,
             stones::grade(&sheet("out", "sky")?, &sheet("out", "skim")?, back),
@@ -251,13 +254,15 @@ fn meta() -> Value {
         "verge": { "wide": ground::VERGE_WIDE, "density": ground::VERGE },
         "wall": {
             "pitch": stones::PITCH, "gap": stones::GAP, "high": stones::HIGH, "lit": stones::LIT,
-            "density": stones::DENSITY, "rows": stones::ROWS,
+            "density": stones::DENSITY, "rows": stones::ROWS, "face": stones::LEVELS[0].1[0],
+            "top": stones::LEVELS[1].1[1],
         },
         "light": {
             "low": cells::EXPOSURE.low, "px": cells::EXPOSURE.px, "half": cells::LIGHT[0], "density": cells::LIGHT[1],
             "bends": (0..cells::BENDS).map(cells::bend).collect::<Vec<_>>(), "fresh": cells::FRESH,
         },
-        "slide": { "half": cells::SLIDE[0], "density": cells::SLIDE[1], "strength": cells::STRENGTH },
+        "slide": { "half": cells::SLIDE[0], "density": cells::SLIDE[1], "split": cells::SPLIT },
+        "stop": { "low": cells::STRENGTH.low, "px": cells::STRENGTH.px },
         "hatch": { "long": cells::HATCH[0], "wide": cells::HATCH[1], "density": cells::HATCH[2] },
         "lamp": {
             "low": cells::LAMP_EXPOSURE.low, "px": cells::LAMP_EXPOSURE.px, "reach": cells::LAMP_REACH,
@@ -557,18 +562,21 @@ mod tests {
             .collect();
         let verge = even(960, 60, [0.1, 0.1, 0.1, 0.2]);
         let wall = even(1024 * stones::STRIPS, stones::PICTURE[1], [0.5, 0.5, 0.5, 1.0]);
-        let p = texture(&roads, &verge, &[("in", wall.clone()), ("out", wall)]).expect("it fits");
+        let walls = [("in", wall.clone()), ("hot", wall.clone()), ("out", wall)];
+        let p = texture(&roads, &verge, &walls).expect("it fits");
         assert_eq!((p.image.w, p.image.h <= WIDE), (WIDE, true), "{} rows", p.image.h);
         let cells = places(&p);
         let cells = cells.as_object().expect("a table");
-        assert_eq!(cells.len(), 3 * ground::USED.len() + 2 * 4 + 3 + cells::all().len());
+        assert_eq!(cells.len(), 3 * ground::USED.len() + 3 * 4 + 3 + cells::all().len());
         for name in [
             "road001",
             "road242",
             "wall_in0",
+            "wall_hot2",
             "wall_out3",
             "verge2",
             "light1_0",
+            "burn_16",
             "front0",
             "hatch",
         ] {

@@ -44,6 +44,9 @@ const BAR: f32 = 0.025;
 /// The lamps are lower than the wall, so its top stays dark, and so does its back.
 pub const LEVELS: [(&str, [f32; 2]); 2] = [("in", [0.52, 0.24]), ("out", [0.014, 0.18])];
 
+/// The exposure the pressed picture of the lit stones is made for.
+const STRONG: f32 = 2.2;
+
 /// Metres of masonry from foot to foot over a stone.
 pub fn over() -> f32 {
     2.0 * (HIGH - ARRIS) + THICK - 2.0 * ARRIS + PI * ARRIS
@@ -238,6 +241,18 @@ pub fn grade(face: &Img, top: &Img, want: [f32; 2]) -> Img {
         }
     }
     out
+}
+
+/// The lit stones where the light is strong, outside a bend and beside the car: the film presses
+/// their grain together. `level` is the mean of the faces in `sheet`, the picture for weak light.
+pub fn pressed(sheet: &Img, level: f32) -> Img {
+    let film = |v: f32| 1.0 - (-(v * STRONG).powf(1.3)).exp();
+    Img::from_fn(sheet.w, sheet.h, 4, |x, y| {
+        let a = sheet.get(x, y, 3);
+        let v = if a > 1e-4 { sheet.get(x, y, 0) / a / level } else { 0.0 };
+        let v = (level * film(v) / film(1.0)).min(1.0) * a;
+        [v, v, v, a]
+    })
 }
 
 /// The strips of one view side by side: the whole 80 metres, the road's way from left to right.
@@ -500,6 +515,28 @@ mod tests {
             assert!(g.data.iter().all(|v| (0.0..=1.0).contains(v)));
             assert_eq!(g.get(190, 100, 3), 0.0);
         }
+    }
+
+    #[test]
+    fn strong_light_presses_the_grain_of_the_stones_together() {
+        let (level, want) = (LEVELS[0].1[0], [0.4_f32, 0.7, 1.0, 1.5]);
+        let sheet = Img::from_fn(5, 1, 4, |x, _| {
+            // Half covered, so that the cover has to be kept out of the film.
+            let v = want.get(x).map_or(0.0, |k| k * level * 0.5);
+            [v, v, v, if x < 4 { 0.5 } else { 0.0 }]
+        });
+        let p = pressed(&sheet, level);
+        let at = |x: usize| p.get(x, 0, 0) / 0.5 / level;
+        assert!((at(2) - 1.0).abs() < 1e-5, "a middling grain stays: {}", at(2));
+        assert!(
+            (at(0) - 0.6088).abs() < 1e-3 && (at(1) - 0.8810).abs() < 1e-3,
+            "{} {}",
+            at(0),
+            at(1)
+        );
+        assert!(at(3) > 1.0 && at(3) < 1.07, "the brightest hardly stand out: {}", at(3));
+        assert!((0..4).all(|x| p.get(x, 0, 3) == 0.5 && p.get(x, 0, 1) == p.get(x, 0, 0)));
+        assert_eq!([0, 1, 2, 3].map(|ch| p.get(4, 0, ch)), [0.0; 4]);
     }
 
     #[test]
