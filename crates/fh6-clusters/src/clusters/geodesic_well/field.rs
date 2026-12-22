@@ -694,9 +694,9 @@ mod tests {
                 Floor::HOOD,
                 Fixed {
                     gear: (-59.0, 61.0),
-                    speed: (94.0, 112.0),
+                    speed: (92.0, 112.0),
                     side: 440.0,
-                    glass: (8.4, 37.0),
+                    glass: (8.8, 37.0),
                     hoop: (24.5, 20.0),
                 },
             ),
