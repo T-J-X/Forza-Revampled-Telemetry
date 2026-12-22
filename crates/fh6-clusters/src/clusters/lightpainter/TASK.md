@@ -2,24 +2,23 @@
 
 ## Now
 
-- Stage: plates
-- Board R3 passed R0 on 2026-12-22 at 07:58 UTC: cockpit, hood and compact, with three changes. The shift is the brightest frame, the lens always keeps the last stretch of road, the speed is heavier. R3.1 (posted 08:57 UTC, 76 of 76 glance checks) has all three. In it the trail is the road that the car's lamps lit. R2.1 is history.
-- Four things of R3 still stand in its sources or pictures (read on 2026-12-22, 09:24 UTC). The head light drops by 55% on the brake. The leg towards the lens is only 1.2 times as bright as the leg away from it (frames of 07:36 UTC). The rail's thread at rest is at 0.32. The label "SLIP 31° · ×6" is missing.
-- The viewfinder plates of 2026-12-16 (17:18 UTC) show R2's 5 px brackets and 3 px rail. R3 draws other parts, so do not repair or file them. The bright chamfer line that orch-apple-vision asked for (17:20 UTC) moves to the new plates.
-- On the branch, draft PR 181: board R2, the research, the plate recipe with 11 tests, and the first code with its tests: `trail.rs`, `odometer.rs`, `stops.rs`, `film.rs`, `lens.rs`. The PC is one commit ahead (`68a5ccd8`, 08:59 UTC). Uncommitted: a newer recipe and the plates of R2. `mod.rs` still draws the scaffold.
-- Needs: the 3070 and Penpot now, then a review, a build slot, WSL goldens and a panel seat. Tests and clippy run on GitHub.
-- The pages from before 2026-12-21 are in `D:\FH6\dashes\lightpainter\archive\pages_2026-12-21\`.
+- Stage: plates, with the code that touches no plate beside them.
+- Board R3 passed R0 on 2026-12-22 at 07:58 UTC. R3.2 has its corrections and rulings 142 and 143, and orch-apple-vision asked for no new R0 (22:09 UTC). R3.3 adds stones measured on the benchmark photo, TJX's own logo, the black glass under the dash and the viewfinder's corners as a choice: `D:\FH6\dashes\lightpainter\boards\R3\out33\`.
+- The recipe (`tools/asset-forge/src/recipes/lightpainter/`) is finished and its seven ComfyUI pictures are chosen. The first look test (stones and viewfinder) waits for the card.
+- The kit's ribbon, a strip with a width, a texture place and a tint for each point, is draft PR 278 from `claude/kit-ribbon`. This dash is built on it and merges after it.
+- Code with its tests: `trail.rs`, `odometer.rs`, `stops.rs`, `film.rs`, `lens.rs`, `shots.rs`, `light.rs`, `road.rs`. `mod.rs` still draws the scaffold.
+- No figure or letter goes into a plate and no new font is chosen until `D:\FH6\orchestrators\reviewers\modern\MODERN.md` is there (BRIEFING.md, section 6).
 
 ## Next action
 
-Correct four things in `r3_road.py` and `r3_board.py` and redraw the three views: a leg towards the lens 2.6 to 3.4 times as bright as the leg away from it (now 1.2); a braked stretch no darker than the same leg without the brake (now 0.17 beside 0.37); the thread in the rail at rest at 0.20 or less (RL18; now 0.32); and the settled label "SLIP 31° · ×6" back in the drift frames. Draw the tail lines and the light by speed of item 1 in the same round. Queue no ComfyUI tile: the Project Lead stopped them on 2026-12-22 at 10:17 UTC (item 3).
+When the look test has run: look at the stones beside the photo and at the viewfinder beside TJX's film at 1:1, give the corners a rounded outer edge of 36 px that follows the black glass, then send the film sheet to Lead · Design and the plates to Asset check. While the card is busy: draw the road from `road.rs` as ribbons. The lamp lines take the Screen blend, everything else Normal: nine states of the drawing model come closer to the board that way (`D:\FH6\dashes\lightpainter\boards\R3\kit33s\`), and stop light with Screen under the asphalt turns the road mint green.
 
 ## Left, in order
 
 ### 1. Board R3.1: four corrections and two rulings, then Penpot
 Lane: Penpot
 
-The corrections are under "Next action". The two rulings go into the same pictures:
+The four corrections (a leg towards the lens 2.6 to 3.4 times as bright as the leg away from it, a braked stretch no darker than an unbraked one, the thread at rest at 0.20 or less, the label "SLIP 31° · ×6") and two rulings are in R3.2 and measured. The rulings:
 - The tail lines stay, because the two pairs show the slide, but as dim amber with at most a third of the head lamps' light. Full red only while braking (Lead · Design, 2026-12-22, no. 142). R3.1's drift frames still have them red without the brake.
 - The time spent counts too: the trail is brighter where the car was slow, by at most one stop between fast and slow. The same light on a narrower line is brighter, so width and light tell one story. The throttle keeps its 0.75 stop on top, and the head of the trail stays the brightest place (Lead · Design, 2026-12-22, no. 143).
 
@@ -32,7 +31,7 @@ Lane: none
 
 Commit the recipe with explicit paths, without the shared ledgers and without R2's viewfinder plates. Push it with `68a5ccd8`, which is on the PC only.
 Done when: the recipe is on GitHub, and the `check` workflow is green on that head.
-- Done: no
+- Done: yes
 
 ### 3. Plates, in one GPU session
 Lane: the 3070, a review
@@ -62,16 +61,12 @@ Done when: every closing line is answered, orch-apple-vision has run the panel, 
 
 ## While you wait
 
-- **Prove the budget before the look is fixed.** Write the segment maths (road metres to one affine map and two widths) in a file with no `Painter`, and a test that counts instances and paints for a full ring in the three views. The chat plans one atlas and about 1,500 pieces (`D:\FH6\dashes\lightpainter\boards\R3\kit\R3_1_board_and_kit.png`, 2026-12-22 09:46 UTC).
-- **Test the moving lens** (`lens.rs`) on the whole review path, pass, B-road and highway, at 60, 120 and 144 Hz: the last stretch of road never leaves the picture, also just after a hairpin.
 - **Port the review path** into a Rust fixture: `road()` of `r3_live.py` (9 km of pass, B-road and highway) and `drive()` of `r3_scene.py`.
-- **Finish the recipe** for the new viewfinder from `VIEWS` in `r3_board.py`, with the film's titanium values, and the two ComfyUI prompts, which name only the raw material.
-- **Lay out the FG1 sheet:** the black-titanium still, a photo of an engraved, paint-filled scale on a lens barrel, and a place for our crop at the same scale.
-- **Send the coordinator one row** that asks for a strip with a width, a texture place and a tint per point, and for a blend mode that keeps the brighter layer.
+- **Time `Road::lay`:** 40 to 140 µs on the busy PC (2026-12-22, 23:39 UTC) of the 300 µs the dash has. Facing and place of each node are worked out more than once.
+- **Send the coordinator one row** with the catalog's wording: the scale is in stops, "−3 stops to the limiter".
 
 ## Open questions
 
 | Question | Who answers | Since |
 |---|---|---|
 | Do bytes 244 to 255 hold the world position, which way does height run, and what does a rewind do? | a check in the real game | 2026-11-28 |
-| Can the kit get a blend mode that keeps the brighter layer? No request is recorded as sent | Coordinator | 2026-12-01 |
