@@ -1425,12 +1425,14 @@ fn inner_distance(o: &Outline, x: f32, y: f32) -> f32 {
 }
 
 /// The milled band between an opening's pocket and its hole, on a grid: how far across it a point lies, from the
-/// pocket's edge (0) to the hole's (1), as heat would spread between the two, and how wide the band is there (px).
-/// Both are smooth everywhere, so a polished edge turns evenly where two sides meet, as a milling cutter leaves it.
+/// pocket's edge (0) to the hole's (1), and how wide the band is there (px). The way across is the one heat takes
+/// between the two, and both are measured along it in px: an edge milled at 30 degrees is 30 degrees steep in the
+/// corners too, where the straight distance bent the slope and the polish showed dark spots.
 struct Band {
     from: [f32; 2],
     step: f32,
     row: usize,
+    heat: Vec<f32>,
     across: Vec<f32>,
     width: Vec<f32>,
 }
@@ -1439,7 +1441,7 @@ impl Band {
     /// The grid reaches this far round the pocket (px): 7 steps more than the band's mesh, so the two line up.
     const PAD: f32 = 4.45;
     /// How far the width is evened out (px, one standard deviation).
-    const EVEN: f32 = 2.5;
+    const EVEN: f32 = 1.2;
 
     fn new(pocket: &Outline, hole: &Outline) -> Self {
         // The unit tests never read this surface ([`cast`]).
@@ -1448,25 +1450,48 @@ impl Band {
         let from = [x0 - Self::PAD, y0 - Self::PAD];
         let count = |span: f32| ((span + 2.0 * Self::PAD) / step).ceil() as usize + 1;
         let (row, rows) = (count(x1 - x0), count(y1 - y0));
-        let (mut across, mut width, mut free) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut heat, mut free) = (Vec::new(), Vec::new());
+        // How far each point lies from the pocket's edge and from the hole's (px), straight at first.
+        let (mut done, mut left) = (Vec::new(), Vec::new());
         for j in 0..rows {
             for i in 0..row {
                 let (x, y) = (from[0] + i as f32 * step, from[1] + j as f32 * step);
-                let (into, left) = (inner_distance(pocket, x, y), -inner_distance(hole, x, y));
-                let w = (into + left).max(0.5);
-                across.push(into / w);
-                width.push(w);
-                free.push(into > 0.0 && left > 0.0 && i > 0 && j > 0 && i + 1 < row && j + 1 < rows);
+                let (a, b) = (inner_distance(pocket, x, y), -inner_distance(hole, x, y));
+                heat.push(a / (a + b).max(0.5));
+                free.push(a > 0.0 && b > 0.0 && i > 0 && j > 0 && i + 1 < row && j + 1 < rows);
+                done.push(a);
+                left.push(b);
             }
         }
         // Inside the band each point settles at the mean of its four neighbours. The points beside it keep the
         // straight way across, so both edges stay on their outlines.
-        for _ in 0..160 {
-            for k in (0..across.len()).filter(|&k| free[k]) {
-                let mean = 0.25 * (across[k - 1] + across[k + 1] + across[k - row] + across[k + row]);
-                across[k] += 1.8 * (mean - across[k]);
+        for _ in 0..260 {
+            for k in (0..heat.len()).filter(|&k| free[k]) {
+                let mean = 0.25 * (heat[k - 1] + heat[k + 1] + heat[k - row] + heat[k + row]);
+                heat[k] += 1.8 * (mean - heat[k]);
             }
         }
+        // Then the way across is measured: each point lies one step further along it than the points behind it.
+        let last = heat.len().saturating_sub(1);
+        for sweep in 0..80 {
+            for n in 0..=last {
+                let k = if sweep % 2 == 0 { n } else { last - n };
+                if !free.get(k).copied().unwrap_or(false) {
+                    continue;
+                }
+                let (gx, gy) = (heat[k + 1] - heat[k - 1], heat[k + row] - heat[k - row]);
+                let len = gx.hypot(gy).max(1e-9);
+                let (gx, gy) = (gx / len, gy / len);
+                let next = |px: &[f32], side: f32| {
+                    let beside = if side * gx > 0.0 { px[k - 1] } else { px[k + 1] };
+                    let above = if side * gy > 0.0 { px[k - row] } else { px[k + row] };
+                    (step + gx.abs() * beside + gy.abs() * above) / (gx.abs() + gy.abs()).max(0.5)
+                };
+                (done[k], left[k]) = (next(&done, 1.0), next(&left, -1.0));
+            }
+        }
+        let mut width: Vec<f32> = done.iter().zip(&left).map(|(a, b)| (a + b).max(0.5)).collect();
+        let across = done.iter().zip(&width).map(|(a, w)| a / w).collect();
         let reach = (3.0 * Self::EVEN / step).ceil() as isize;
         let kernel: Vec<f32> = (-reach..=reach)
             .map(|d| (-0.5 * (d as f32 * step / Self::EVEN).powi(2)).exp())
@@ -1489,6 +1514,7 @@ impl Band {
             from,
             step,
             row,
+            heat,
             across,
             width,
         }
@@ -1510,12 +1536,10 @@ impl Band {
 
     /// How far across the band a point lies (0 to 1), the band's width there (px), and the way into the opening.
     fn at(&self, x: f32, y: f32) -> (f32, f32, [f32; 2]) {
-        let across = |x: f32, y: f32| self.read(&self.across, x, y);
-        let into = [
-            across(x + 1.0, y) - across(x - 1.0, y),
-            across(x, y + 1.0) - across(x, y - 1.0),
-        ];
-        (across(x, y).clamp(0.0, 1.0), self.read(&self.width, x, y), into)
+        let heat = |x: f32, y: f32| self.read(&self.heat, x, y);
+        let into = [heat(x + 1.0, y) - heat(x - 1.0, y), heat(x, y + 1.0) - heat(x, y - 1.0)];
+        let across = self.read(&self.across, x, y).clamp(0.0, 1.0);
+        (across, self.read(&self.width, x, y), into)
     }
 }
 
@@ -1830,16 +1854,19 @@ fn milled_edge(t: f32, w: f32, deg: f32, far: f32) -> f32 {
 /// The step of the openings' milled edges (px): at the housing's own step they came out beaded.
 const MILLED_STEP: f32 = 0.35;
 
-/// The polished chamfer round a lower opening (px), and the slope of the wall below it (degrees): it mirrors the
-/// lamps low in the cabin, so one wall is bright and the next dark.
+/// The polished chamfer round a lower opening (px), its slope and that of the wall below it (degrees): they mirror
+/// the lamps low in the cabin, so one side is bright and the next dark.
 const LOWER_CHAMFER: f32 = 6.6;
+/// See [`LOWER_CHAMFER`].
+const LOWER_SLOPE: f32 = 32.0;
 /// See [`LOWER_CHAMFER`].
 const WALL: f32 = 38.0;
 
 /// The edge of a lower opening under the face, `into` px in from its border: the polished chamfer, then the wall
 /// down to the hole (reference 02 at 9x).
 fn walled_edge(into: f32) -> f32 {
-    -into.min(LOWER_CHAMFER) * CHAMFER.to_radians().tan() - (into - LOWER_CHAMFER).max(0.0) * WALL.to_radians().tan()
+    -into.min(LOWER_CHAMFER) * LOWER_SLOPE.to_radians().tan()
+        - (into - LOWER_CHAMFER).max(0.0) * WALL.to_radians().tan()
 }
 
 /// The left carrier (px): the radius of a sub-dial's hole in it, the black seam round each raised plate, how high a
@@ -2076,41 +2103,6 @@ fn toothed(r_root: f32, r_tip: f32, teeth: usize) -> Vec<[f32; 2]> {
         .collect()
 }
 
-/// A toothed rim: teeth on an annulus from `r_in` to the root `r_root`, up to `r_tip`, `thick` px tall, centred
-/// on the origin. Slot 0.
-fn toothed_rim(r_in: f32, r_root: f32, r_tip: f32, teeth: usize, thick: f32) -> Mesh {
-    let outer = toothed(r_root, r_tip, teeth);
-    let n = outer.len();
-    let inner: Vec<[f32; 2]> = (0..n)
-        .map(|k| {
-            let p = outer[k];
-            let a = p[0].atan2(-p[1]).to_degrees();
-            polar(0.0, 0.0, r_in, a)
-        })
-        .collect();
-    // Vertices: outer top, inner top, outer bottom, inner bottom.
-    let mut verts = Vec::with_capacity(4 * n);
-    for (ring, z) in [(&outer, thick), (&inner, thick), (&outer, 0.0), (&inner, 0.0)] {
-        verts.extend(ring.iter().map(|p| [p[0], p[1], z]));
-    }
-    let (ot, it, ob, ib) = (0, n as u32, 2 * n as u32, 3 * n as u32);
-    let mut faces = Vec::with_capacity(4 * n);
-    for k in 0..n as u32 {
-        let k1 = (k + 1) % n as u32;
-        faces.push(vec![ot + k, ot + k1, it + k1, it + k]);
-        faces.push(vec![ob + k, ib + k, ib + k1, ob + k1]);
-        faces.push(vec![ob + k, ob + k1, ot + k1, ot + k]);
-        faces.push(vec![ib + k, it + k, it + k1, ib + k1]);
-    }
-    let mats = vec![0u8; faces.len()];
-    Mesh {
-        verts,
-        faces,
-        mats,
-        smooth: false,
-    }
-}
-
 /// The plate's materials.
 mod m {
     use super::{mat, metal, Mat};
@@ -2206,6 +2198,11 @@ mod m {
             _ => metal::ALUMINIUM,
         };
         mat::polished(edge).rough(0.20).named("anglage_polished")
+    }
+    /// The openings' milled edges: the same metal, polished softer. At 0.20 a corner mirrored the gaps between the
+    /// lamps as dark spots.
+    pub fn opening_edge() -> Mat {
+        anglage().rough(0.28).named("opening_edge")
     }
     /// The casting's metal, darker by place round the main dial ([`super::DIAL_SHARE`]).
     pub fn beside_dial(metal: Mat) -> Mat {
@@ -2790,7 +2787,7 @@ fn housing_scene(name: &str) -> Scene {
             [0.0, 0.0],
             0.0,
             milled,
-            vec![m::housing(), m::anglage(), m::wall()],
+            vec![m::housing(), m::opening_edge(), m::wall()],
         ));
     }
     sc
@@ -3335,11 +3332,12 @@ fn plate_scene() -> Scene {
         .map(|k| polar(cx, cy, r * 0.76, 137.0 + 86.0 * k as f32 / 24.0))
         .chain((0..=24).map(|k| polar(cx, cy, r * 0.55, 223.0 - 86.0 * k as f32 / 24.0)))
         .collect();
+    // It stands just over the tick ring's lip, which came through it as a bright speck at each upper corner.
     sc.add(Part::extrude(
         "window_plate",
         outline(sector),
         5.0,
-        5.0,
+        6.6,
         0.0,
         m::panel(),
     ));
@@ -3553,8 +3551,8 @@ fn plate_scene() -> Scene {
         Part::ring(
             "right_ring",
             [rx, ry],
-            11.0,
-            rr * 0.48,
+            10.5,
+            rr * 0.516,
             rr * 0.665,
             5.0,
             m::power_ring(),
@@ -3583,14 +3581,17 @@ fn plate_scene() -> Scene {
         let at = polar(rx, ry, g::RUBY_RIGHT * rr, deg);
         bearing(&mut sc, &format!("right_cock_{k}"), at, 8.8, RIGHT_JEWEL_R);
     }
-    // The cross's plate has a knurled edge.
-    sc.add(Part::mesh(
-        "right_knurl",
+    // A black groove runs round the cross's rim, and a thin polished ring outside it (references 01 and 07).
+    ring(
+        &mut sc,
+        "right_cross_lip",
         [rx, ry],
-        12.6,
-        toothed_rim(rr * 0.480, rr * 0.4935, rr * 0.511, 128, 4.2),
-        vec![m::tab_steel()],
-    ));
+        8.0,
+        rr * 0.498,
+        rr * 0.515,
+        7.6,
+        m::lip(),
+    );
     for a in [45.0_f32, 135.0, 225.0, 315.0] {
         let tab = Outline::rrect(rx, ry - rr * 0.654, rr * 0.136, rr * 0.284, 2.0, 3);
         sc.add(Part::extrude(
@@ -4283,7 +4284,7 @@ const BRIDGES: [Bridge; 2] = [
         "bridge_right",
         [g::RT[0], g::RT[1]],
         70.0,
-        &["right_x_frame", "right_cock_", "right_knurl", "right_hub"],
+        &["right_x_frame", "right_cock_", "right_cross_lip", "right_hub"],
     ),
 ];
 
@@ -4697,8 +4698,5 @@ mod tests {
         }
         // Nothing that swings is baked into the plate.
         assert!(!sc.parts.iter().any(|p| p.name.starts_with("arm_")));
-        let rim = toothed_rim(15.0, 18.0, 22.0, 24, 2.0);
-        assert_eq!(rim.verts.len(), 4 * 24 * TOOTH.len());
-        assert_eq!(rim.faces.len(), 4 * 24 * TOOTH.len());
     }
 }

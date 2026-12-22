@@ -38,7 +38,7 @@ Revs, the shift and limiter revs, gear, speed and lateral G from `Signals`; powe
 
 ## Assets
 
-One Blender scene, `tools/asset-forge/src/recipes/bugatti_tourbillon.rs`: the plate at 1440 x 560, the covers that lie over the moving parts, the two arms, the wheels, the hands and the hub cap, each on three keys. Masters are at twice that size on the FH6 drive. No ComfyUI picture is in it, and no tourbillon cage: the car has none.
+One Blender scene, `tools/asset-forge/src/recipes/bugatti_tourbillon.rs`: the plate at 1440 x 560, the covers that lie over the moving parts, the two arms, the wheels, the hands and the hub cap, each on three keys. Masters are at twice that size on the FH6 drive. One ComfyUI picture is in it, the brushing of the right dial's cross: a straight sheet, bent round the hub in Blender so that its lines run from the hub outwards, as in references 01 and 07. There is no tourbillon cage: the car has none.
 
 ## Limits
 
