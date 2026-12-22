@@ -63,6 +63,30 @@ writes nothing and gives the numbers. Don't write your own roll-off or export.
   (no GPU, a second per file). Run it before you file the plate in `INBOX.md`. An "ok" is not Asset
   check's PASS: it cannot see the material, the shape or the real photo.
 
+### Try a look without a build
+
+`asset-forge hero-scene` changes numbers in the scene of your last render and draws it again, with
+the same Blender script and in the recipe's own units (px, degrees, power). Several trials go into
+one turn on the card:
+
+```
+asset-forge hero-scene <worktree>/target/asset-forge/blender/hero_my_cluster_hw.json <a new folder> \
+  --samples 64 --scale 0.5 --set rigs.sky.power=0.2 \
+  --try satin --set materials.lip.rough=0.3 \
+  --try bright --set materials.lip.rough=0.15 --set rigs.key.az=-120
+```
+
+- Run it with `--check` first: it draws nothing, and names every number it would change (`old ->
+  new`) or the slip in a name. Then queue the same line, without `--check`, behind `gpu-lock run
+  --lane local --minutes 5 ... --`.
+- What it can change: `rigs.<light>.power|az|el|dist|size|color`, `rigs.hdri|hdri_rot|exposure`,
+  `materials.<name>.<setting>`, `parts.<name>.at|z|rot`, and `bevel|thick` of an extrusion. A name may
+  end in `*`. A lathe's or a mesh's shape is in the recipe, so that takes a build.
+- `--crop x,y,w,h` (local px) draws one spot at full scale, to judge grain; `--scale 0.5` draws all
+  of it smaller, to judge the light; `--only part,part` leaves the other parts out.
+- Each trial prints what `gate` reads on the finished key, and leaves it at 1:1 in `look.png`.
+- A look never ships. Put the numbers into the recipe, build once, and render the plate there.
+
 Draw the files in the cluster with `ImagePaint { rect }` where `rect` = the frame's rect in local
 px. A shared asset outside a dash folder goes through `ctx.image(...)` instead.
 

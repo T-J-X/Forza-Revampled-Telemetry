@@ -13,10 +13,20 @@ use std::process::Command;
 
 /// Runs `body` with `params` on the run's GPU lane. Returns Blender's stdout for logging.
 pub fn run(paths: &Paths, name: &str, body: &str, params: &serde_json::Value) -> Result<String> {
-    let source = format!("{}\n{}\n", crate::recipes::PRELUDE, body);
+    run_source(paths, name, &source(body), params)
+}
+
+/// The whole script of a recipe's `body`: the shared prelude, then the body.
+#[must_use]
+pub fn source(body: &str) -> String {
+    format!("{}\n{}\n", crate::recipes::PRELUDE, body)
+}
+
+/// Runs a whole script, prelude included, as [`run`] does.
+pub fn run_source(paths: &Paths, name: &str, source: &str, params: &serde_json::Value) -> Result<String> {
     let stdout = match paths.lane {
-        Lane::Local => run_local(paths, name, &source, params)?,
-        Lane::Cloud => crate::cloud::remote::run_blender(paths, name, &source, params)?,
+        Lane::Local => run_local(paths, name, source, params)?,
+        Lane::Cloud => crate::cloud::remote::run_blender(paths, name, source, params)?,
     };
     if let (Some(masters), Some(out)) = (&paths.masters, params.get("out").and_then(|o| o.as_str())) {
         let copied = crate::lane::sink_dir(masters, name, Path::new(out))?;
