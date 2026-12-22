@@ -113,11 +113,16 @@ const CUT_LINE: f32 = 12.0;
 const CUT_MIN_PX: f32 = 6.0;
 
 /// The hand's light (the car's baton is white and lit): it lies on the rendered baton
-/// (`shape.rs`, `needle`), this much inside its ends, and this wide. White, because the lit red figure
-/// beside the hand at the shift takes a part of its contrast.
-const LIT: u32 = 0x00FF_FFFF;
+/// (`shape.rs`, `needle`), this much inside its ends, and this wide.
 const LIT_INSET: f32 = 1.4;
 const LIT_W: f32 = 7.2;
+/// It is white lacquer with a ridge along it (board v4.5): the light of the side that faces the key and of the
+/// side turned away from it, and the fine line on the ridge, which sees every lamp. White, because the lit red
+/// figure beside the hand at the shift takes a part of its contrast.
+const LIT_SIDES: [f32; 2] = [0.92, 0.42];
+const LIT_RIDGE: f32 = 0.86;
+/// Where the ridge begins and ends across the baton (shares of its width).
+const RIDGE: [f32; 2] = [0.43, 0.57];
 /// The hand's outline for its shadows: the width of its bars and of its baton, and the counterweight's
 /// loop (its distance behind the pivot, its radius, its wire).
 const HAND_W: [f32; 2] = [9.0, 8.0];
@@ -507,7 +512,14 @@ impl PaganiHorologerie {
             p.rotate_about(turn, c);
             let (from, to) = (lit + LIT_INSET, tip - LIT_INSET);
             let bar = Rect::from_xywh(c.x - LIT_W / 2.0, c.y - to, LIT_W, to - from);
-            p.fill(&Shape::round_rect(bar, 1.0), Color::rgb_u32(LIT));
+            let [left, right] = hand_sides(turn, light).map(white);
+            let across = Gradient::linear(vec2(bar.min.x, c.y), vec2(bar.max.x, c.y))
+                .stop(0.0, left)
+                .stop(RIDGE[0], left)
+                .stop(0.5, white(LIT_RIDGE))
+                .stop(RIDGE[1], right)
+                .stop(1.0, right);
+            p.fill(&Shape::round_rect(bar, 1.0), across);
         });
         if !mix(p, &self.sprites.hub, w, frame(c, geom::HUB_SIDE), self.still.metal) {
             p.fill(&Shape::circle(c, geom::HUB_R), hw(pal, FALLBACK_SILVER));
@@ -784,6 +796,19 @@ fn tip_light(lit: f32) -> Color {
     Color::rgb_u32(stages::TIP_OFF).lerp(Color::rgb_u32(stages::TIP_ON), lit)
 }
 
+/// The light on the left and the right side of a hand turned by `turn` from 12 o'clock, with the key at
+/// `light` ([`LIT_SIDES`]).
+fn hand_sides(turn: f32, light: f32) -> [f32; 2] {
+    let [lit, shade] = LIT_SIDES;
+    let right = 0.5 + 0.5 * (turn - light).cos();
+    [1.0 - right, right].map(|k| shade + (lit - shade) * k)
+}
+
+/// A neutral light of luminance `l`.
+fn white(l: f32) -> Color {
+    Color::linear(l, l, l, 1.0)
+}
+
 /// `light` down a gear line, run out at both its ends ([`LINE_FADE`]).
 fn faded(drum: Rect, light: Color) -> Gradient {
     let (none, half) = (light.fade(0.0), light.fade(HALF_WAY));
@@ -989,5 +1014,26 @@ mod tests {
     fn the_hands_light_lies_on_its_baton() {
         const { assert!(LIT_W / 2.0 + 0.4 <= HAND_W[1] / 2.0 && LIT_INSET >= 1.0) };
         const { assert!(LOOP[0] - LOOP[1] - LOOP[2] / 2.0 > geom::HUB_R) };
+    }
+
+    /// Board v4.5: the light lies on the side of the hand that faces the key, the same amount of it at every angle.
+    #[test]
+    fn the_hands_light_falls_on_the_side_that_faces_the_key() {
+        // The key at rest comes from the upper left.
+        let key = -0.75 * PI;
+        for (what, turn, brighter) in [
+            ("up", 0.0, 0),
+            ("to the right", FRAC_PI_2, 0),
+            ("down", PI, 1),
+            ("to the left", -FRAC_PI_2, 1),
+        ] {
+            let sides = hand_sides(turn, key);
+            assert!(sides[brighter] > 1.5 * sides[1 - brighter], "{what}: {sides:?}");
+        }
+        for k in 0..64 {
+            let [left, right] = hand_sides(k as f32 * PI / 32.0, key);
+            assert!((left + right - LIT_SIDES[0] - LIT_SIDES[1]).abs() < 1e-4);
+            assert!(left.min(right) >= LIT_SIDES[1] - 1e-4 && left.max(right) <= LIT_SIDES[0] + 1e-4);
+        }
     }
 }
