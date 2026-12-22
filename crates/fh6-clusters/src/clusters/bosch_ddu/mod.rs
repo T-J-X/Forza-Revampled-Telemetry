@@ -100,7 +100,7 @@ use fh6_kit::logo::LogoStyle;
 use fh6_kit::{
     vec2, Align, Bloom, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient, Hysteresis,
     LayerOptions, Layout, Logo, LogoZone, Painter, Palette, PowerUnit, Rect, Shape, Signals, SpeedUnit, Strobe, Stroke,
-    TextStyle, Tokens, Tween, VAlign, Vec2, View,
+    TextStyle, Tokens, Tween, VAlign, Vec2, View, LIMITER_OUT_PCT,
 };
 use hardware::Sprites;
 use race::{FuelUse, LapTracker, Tyres};
@@ -141,17 +141,16 @@ const SHIFT_HYSTERESIS_RPM: f32 = fh6_kit::tokens::RevStages::DEFAULT_HYSTERESIS
 /// about 12 days its step passes this value and every step would read as a gap.
 const RESUME_DT: f32 = 0.09;
 /// The rpm digits show the highest rpm of a window this long (s), kept in two buckets of half
-/// its length ([`PeakWindow`]), while [`holds_peak`] says so: over the shift point, or on a
-/// limiter bounce just under it. A bounce is 50 to 150 ms, so the window always holds a whole
-/// bounce and the digits stay on its peak instead of dipping and coming back. The band and its
-/// needle take the same held rpm, or their head would jump between the bounce's top and bottom
-/// on every frame of a limiter hold (a 30 Hz flash in the flash audit).
+/// its length ([`PeakWindow`]), while [`holds_peak`] says so: on the limiter
+/// (`Signals::on_limiter`), or on a limiter bounce just under it. A bounce is 50 to 150 ms, so
+/// the window always holds a whole bounce and the digits stay on its peak instead of dipping and
+/// coming back. The band and its needle take the same held rpm, or their head would jump between
+/// the bounce's top and bottom on every frame of a limiter hold (a 30 Hz flash in the flash audit).
 const PEAK_HOLD_S: f32 = 0.3;
 /// A limiter bounce falls at most this far (rpm) under its peak: within [`ARC_HOLD_S`] of the
-/// rpm last reaching the shift point (its latch's band) the digits keep the peak while the rpm
-/// stays this close to it, even when the bounce drops out of the shift lights' latch (a shift
-/// point at the limiter, or a deep bounce). An upshift drops far more, so it releases the digits
-/// at once.
+/// rpm last reaching the limiter latch's band (0.975 x the limiter) the digits keep the peak
+/// while the rpm stays this close to it, even when a deep bounce drops out of the latch. An
+/// upshift drops far more, so it releases the digits at once.
 const BOUNCE_RPM: f32 = 500.0;
 /// The readouts' hysteresis (the kit's `Hysteresis` on the raw value, as the lessons of
 /// `CLUSTER_PROMPT.md` set it): rpm by 30 (in tens), power by 1 % and at least 3 of its unit,
@@ -722,10 +721,11 @@ fn led_halo(t: &Tokens) -> Option<Glow> {
         .map(|lobe| Glow::new(lobe.sigma, lobe.intensity))
 }
 
-/// True when the shift point's limiter is known: `Signals` reports a missing limiter as 1 and
-/// derives the shift rpm from it.
+/// True when the car's limiter is known: `Signals` reports a missing limiter as 0 (or a
+/// missing `EngineMaxRpm` as 1) and derives the shift rpm from it. Keyed on the car's own
+/// limiter (`Signals::limiter_rpm`, car-aware revs), not the scale's top.
 fn limiter_known(sig: &Signals) -> bool {
-    sig.max_rpm > LIMITER_MIN_RPM && sig.shift_rpm > 0.0
+    sig.limiter_rpm > LIMITER_MIN_RPM && sig.shift_rpm > 0.0
 }
 
 /// The faces this cluster sets (a user display font replaces the figures).
@@ -739,14 +739,16 @@ struct Faces {
 }
 
 /// The ten brow LEDs: they fill left to right from the palette's first rev stage to the shift
-/// point (0 ms attack, a release of at most 50 ms), turn `shift` together at the shift point
-/// and strobe from there.
+/// point (0 ms attack, a release of at most 50 ms), turn the steady shift lamp together at the
+/// shift point, and strobe (the middle six) only on the limiter (`Signals::on_limiter`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct TopLeds {
     /// Share of the strip lit (0..=1): LED `i` (0 at the left) is lit from `(i + 1) / 10`.
     level: f32,
     over: bool,
-    /// The strobe's own clock (s): from the frame the shift point is reached.
+    /// On the limiter (`Signals::on_limiter`): the middle six strobe.
+    limiter: bool,
+    /// The strobe's own clock (s): from the frame the limiter is reached.
     strobe_t: f32,
     strobe_on: bool,
     breath: f32,
@@ -759,6 +761,7 @@ impl TopLeds {
         Self {
             level: 0.0,
             over: false,
+            limiter: false,
             strobe_t: 0.0,
             strobe_on: true,
             breath: 1.0,
@@ -771,19 +774,29 @@ impl TopLeds {
         if snap {
             // A snapped frame starts from the car's state: no latch or strobe phase carries over.
             self.over = false;
+            self.limiter = false;
             self.strobe_t = 0.0;
         }
         let known = limiter_known(sig);
+        // The limiter implies the shift (RL6); with no gear to shift to (RL17) only the limiter
+        // lights the strip.
+        let limiter = known && sig.on_limiter;
+        let cue = !sig.no_shift_cue;
         let rpm = sig.rpm.max(0.0);
-        let frac = if known { sig.shift_fraction.max(0.0) } else { 0.0 };
-        let over = known
-            && if self.over {
-                rpm >= sig.shift_rpm - SHIFT_HYSTERESIS_RPM
-            } else {
-                frac >= 1.0
-            };
-        self.strobe_t = if over && self.over { self.strobe_t + dt } else { 0.0 };
+        let frac = if known && cue { sig.shift_fraction.max(0.0) } else { 0.0 };
+        let crossed = if self.over {
+            rpm >= sig.shift_rpm - SHIFT_HYSTERESIS_RPM
+        } else {
+            frac >= 1.0
+        };
+        let over = limiter || (known && cue && crossed);
+        self.strobe_t = if limiter && self.limiter {
+            self.strobe_t + dt
+        } else {
+            0.0
+        };
         self.over = over;
+        self.limiter = limiter;
         let start = pal.stages[0];
         let target = if over {
             1.0
@@ -805,7 +818,7 @@ impl TopLeds {
         };
         self.releasing = self.level > target;
         if calm {
-            // A breath from the peak: full on the frame the shift point is reached.
+            // A breath from the peak: full on the frame the limiter is reached.
             self.strobe_on = true;
             let dip = 0.5 - 0.5 * (self.strobe_t * TAU * BREATH_HZ).cos();
             self.breath = 1.0 - BREATH_DEPTH * dip;
@@ -827,9 +840,9 @@ impl TopLeds {
         }
         if self.over {
             // The outer pairs stay lit, so the strobe's dark phase never reads as "no shift";
-            // the middle six strobe.
+            // on the limiter the middle six strobe, at the shift point they are steady.
             let lamp = shift_lamp(pal);
-            if !(OUTER..TOP_LEDS - OUTER).contains(&i) {
+            if !self.limiter || !(OUTER..TOP_LEDS - OUTER).contains(&i) {
                 return Some(lamp);
             }
             return self.strobe_on.then(|| lamp.fade(self.breath));
@@ -853,10 +866,10 @@ impl TopLeds {
         }
     }
 
-    /// True while the strip changes without new telemetry: the strobe or breath over the shift
-    /// point, or a release under way. A steady staged fill is still.
+    /// True while the strip changes without new telemetry: the strobe or breath on the limiter,
+    /// or a release under way. A steady staged fill and the steady shift are still.
     fn animating(&self) -> bool {
-        self.over || self.releasing
+        self.limiter || self.releasing
     }
 }
 
@@ -1042,8 +1055,11 @@ impl Rev {
         let over = self.leds.over;
         self.arc.update(over, over && !was_over, dt, snap);
         let rpm = sig.rpm.max(0.0);
-        let near = limiter_known(sig) && rpm >= sig.shift_rpm - SHIFT_HYSTERESIS_RPM;
-        self.digits.update(rpm, over, near, dt, snap);
+        // The digits and the band hold a bounce's peak on the limiter itself (car-aware revs),
+        // and through a bounce that dips under the limiter latch's release.
+        let limiter = self.leds.limiter;
+        let near = limiter_known(sig) && rpm >= LIMITER_OUT_PCT * sig.limiter_rpm;
+        self.digits.update(rpm, limiter, near, dt, snap);
     }
 }
 
@@ -1324,7 +1340,9 @@ impl Cluster for BoschDdu {
             self.flare = Tween::new(FLARE_S);
         } else {
             let changed = sig.gear != self.gear.gear();
-            self.gear.update(sig.gear, 0.0, dt);
+            // The gear counts its own time on the limiter: a 2 Hz pulse after 0.5 s there (S4).
+            self.gear
+                .update_on_limiter(sig.gear, limiter_known(&sig) && sig.on_limiter, dt);
             if changed && !self.calm {
                 self.flare.restart();
             }
@@ -1679,7 +1697,10 @@ impl BoschDdu {
         // The scale ring, red from the shift point to the scale's end.
         p.fill(&Shape::arc(c, ring, 2.0, g.rev_start, g.rev_sweep, Cap::Butt), print);
         let known = limiter_known(&self.sig);
-        let max = self.sig.max_rpm;
+        // The limiter tick sits on the first whole thousand at or over the car's own limiter
+        // (`Signals::limiter_rpm`; the scale's end when the limiter is `EngineMaxRpm`), never
+        // past the scale.
+        let limit = ((self.sig.limiter_rpm / 1000.0).ceil() * 1000.0).min(top);
         let shift = self.sig.shift_rpm;
         if known && shift < top {
             let a0 = self.rev_angle(g, shift);
@@ -1743,7 +1764,7 @@ impl BoschDdu {
             let at = k as f32 * 1000.0;
             let a = self.rev_angle(g, at);
             let numeral = if fine && k % step == 0 { NUMERALS.get(k) } else { None };
-            let (inside, outside, width, tick) = if known && at >= max - 1.0 {
+            let (inside, outside, width, tick) = if known && at >= limit - 1.0 {
                 (LIMIT_TICK_IN, LIMIT_TICK_OUT, LIMIT_TICK_W, red)
             } else {
                 (TICK_IN, TICK_OUT, TICK_W, print)
@@ -2573,10 +2594,14 @@ mod tests {
 
     /// The signals of a car at `rpm` with this limiter and shift point, as `Signals` derives
     /// them.
+    /// The car as the host feeds it: its limiter is `EngineMaxRpm`, and the limiter state is the
+    /// shared latch's entry (0.985 x the limiter; a stateless stand-in outside the bounce band).
     fn signals_at(rpm: f32, max_rpm: f32, shift_rpm: f32) -> Signals {
         Signals {
             rpm,
             max_rpm,
+            limiter_rpm: max_rpm,
+            on_limiter: max_rpm >= fh6_kit::MIN_LIMITER_RPM && rpm >= fh6_kit::LIMITER_IN_PCT * max_rpm,
             shift_rpm,
             shift_fraction: rpm / shift_rpm,
             ..Signals::default()
@@ -2585,6 +2610,27 @@ mod tests {
 
     fn signals(rpm: f32) -> Signals {
         signals_at(rpm, 8000.0, 7760.0)
+    }
+
+    #[test]
+    fn rl17_no_shift_cue_lights_no_stage_and_no_shift_lamp_but_the_limiter() {
+        let t = Tokens::default();
+        let pal = Palette::family(&t, "raceDash");
+        let top = |rpm: f32| Signals {
+            top_gear: true,
+            no_shift_cue: true,
+            ..signals(rpm)
+        };
+        let mut leds = TopLeds::new();
+        for rpm in [6500.0, 7700.0, 7800.0, 7870.0] {
+            leds.update(&top(rpm), &pal, 1.0 / 60.0, false, false);
+            assert!(
+                !leds.over && (0..TOP_LEDS).all(|i| leds.color_of(i, &pal).is_none()),
+                "{rpm}"
+            );
+        }
+        leds.update(&top(7900.0), &pal, 1.0 / 60.0, false, false);
+        assert!(leds.limiter && leds.over && leds.color_of(4, &pal) == Some(shift_lamp(&pal)));
     }
 
     #[test]
@@ -2625,14 +2671,24 @@ mod tests {
         );
         assert_eq!(colors[TOP_LEDS - 1], None, "LED 10 waits for the shift point");
         assert_eq!(leds.core(), LED_CORE);
-        // Over the shift point all ten are the shift lamp on the strobe's first frame and the
-        // second (frames 0 and 1 at 60 Hz), and a middle one is dark on frame 4, in the second
-        // half of the 6-frame cycle.
+        // Over the shift point all ten are the shift lamp, steady (RL5): no strobe until the
+        // limiter.
         let lamp = shift_lamp(&pal);
-        leds.update(&signals(7800.0), &pal, 1.0 / 60.0, false, false);
-        assert!((0..TOP_LEDS).all(|i| leds.color_of(i, &pal) == Some(lamp)));
+        for _ in 0..12 {
+            leds.update(&signals(7800.0), &pal, 1.0 / 60.0, false, false);
+            assert!((0..TOP_LEDS).all(|i| leds.color_of(i, &pal) == Some(lamp)));
+            assert!(leds.over && !leds.limiter && !leds.animating(), "the shift is steady");
+        }
         assert_eq!(leds.core(), SHIFT_CORE, "the shift state has the hotter core");
-        assert!(leds.animating(), "the strobe runs without new telemetry");
+        // On the limiter (0.985 x 8,000 = 7,880) all ten are lit on the strobe's first frame and
+        // the second (frames 0 and 1 at 60 Hz), and a middle one is dark on frame 4, in the
+        // second half of the 6-frame cycle.
+        leds.update(&signals(7900.0), &pal, 1.0 / 60.0, false, false);
+        assert!((0..TOP_LEDS).all(|i| leds.color_of(i, &pal) == Some(lamp)));
+        assert!(
+            leds.limiter && leds.animating(),
+            "the strobe runs without new telemetry"
+        );
         leds.update(&signals(7900.0), &pal, 1.0 / 60.0, false, false);
         assert_eq!(leds.color_of(4, &pal), Some(lamp), "still lit on the second frame");
         for _ in 0..3 {
