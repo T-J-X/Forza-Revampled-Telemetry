@@ -9,6 +9,9 @@ use fh6_core::ClusterTheme;
 use fh6_kit::cluster::Setup;
 use fh6_kit::{Cluster, FrameInput, Layout, Painter};
 
+pub mod field;
+pub mod motion;
+
 /// Geodesic Well (scaffold).
 #[derive(Debug, Clone)]
 pub struct GeodesicWell {
