@@ -23,3 +23,14 @@ Append only, oldest first, one line per event. Times are UTC. Every commit named
 - 2026-12-16 15:41: batch 3 merged, #171 (`9cdcf267`): SemiBold help line, one name, one slider, one default-height marker.
 - 2026-12-21: the OSD gets its own rule files, these four pages, and its two research folders move from `orchestrators\orch-osd\` to `D:\FH6\osd\`. TJX that day: "yes i want this project organised, remove all uneccesasry stuff, and create always new agents, skills, task.md for each cluster finding new motion / blender skiss if needed".
 - 2026-12-22 05:48: the Project Lead gives the go for the fix of the garbled frame when the glyph atlas grows. The OSD chat makes it on `claude/kit-atlas-growth`, draft #175.
+- 2026-12-22 06:51: Lead · Design passes board `limiter-steady` r1b: a help line for each choice of the Limiter light row, and the live dash holds its limiter while the row has focus.
+- 2026-12-22 08:07: the glyph-atlas fix merged, #175 (`d8f9a89e`, the fix is `093f90a6`): text stays whole in the frame in which the atlas grows.
+- 2026-12-22 09:32: Lead · Design names the lower of the two Shift point rows "Shift point, every car".
+- 2026-12-22 11:22: TJX says yes to deleting two old build folders of the OSD and to using the programs GitHub builds for its branch.
+- 2026-12-22 11:56: Lead · Design passes the code of the Limiter light row with one change: the row keeps the menu's cyan. Two code reads came before it; their findings, the fixes (`742b1d61`, `2ba4c868`) and what was left on purpose are in `D:\FH6\osd\limiter-light\REVIEW.md`.
+- 2026-12-22: the Limiter light row and the new name go to `main` with this page, #184.
+- 2026-12-22 13:12: Lead · Design passes board `face-light` r1b with one word changed ("of its rev limit"). The Face light row goes to `main` with this page, #213, with clearer help lines for Limiter light and Shift point, every car.
+- 2026-12-22 13:46: Lead · Design passes board `holds` r1, three times yes, and the Face light row in the menu's own render. Holds you can stop go to `main` with this page, #218: until then 11 of 23 sliders stood at their far end when let go a quarter of a second after the middle. The Shift point, every car help line says "of redline" again.
+- 2026-12-22 13:47: Lead · Design on two open questions: the dash's name goes back under the middle card on the next board, and the driving position gets its larger legend now and a new render later.
+- 2026-12-22 14:34: Lead · Design passes board `fewer-presses` r1, five times yes with two terms: the unit rows get a heading of their own on Controls, and LB on the keyboard repeats only after 0.4 s. Orchestrator · Scrim & dash fit had said yes to the cover rows at 14:22.
+- 2026-12-22: the Cluster card is timed for the first time: a dash seen for the first time takes 0.2 to 1 s. Since #218 its name and count show in the step's own frame and the dash follows (`docs/perf/osd.md`).

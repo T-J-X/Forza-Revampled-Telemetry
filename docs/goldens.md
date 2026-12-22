@@ -9,14 +9,15 @@ How it came to this:
 
 - TJX, 2026-11-29: "Cloud lavapipe only": no golden is written on the RTX card, which differs from lavapipe by one level on near-black steps (0.5 to 0.8% of pixels).
 - TJX, 2026-11-30, choosing "WSL lavapipe here" when no cloud session could start from the PC. This page then said that another machine's lavapipe may not draw the same pixels.
-- Measured on 2026-12-22: it does. All 392 pictures have the same SHA256 from WSL on the PC (i9-12900H) and from GitHub (AMD EPYC 9V45), and a GitHub machine with an Intel Xeon 8370C named the same files. On the same day TJX asked the Project Lead to "just sort out a perfect pipeline so we can get as much done as proper full blast", and the Project Lead moved the golden check to GitHub.
+- Measured on 2026-12-22: it does. All 392 pictures have the same SHA256 from WSL on the PC (i9-12900H) and from GitHub (AMD EPYC 9V45), and a GitHub machine with an Intel Xeon 8370C named the same files. On the same day TJX asked the Project Lead to "just sort out a perfect pipeline so we can get as much done as proper full blast", and said yes to the goldens on GitHub (11:36 UTC).
+- Proved the same day, in both directions, before it counted: one review value moved by 0.01 g turned the run red, and it named the 18 pictures that moved (run 51056491791); the same change with those 18 pictures committed was green (run 51058653253).
 - The reference, in both places: Mesa 26.0.8-1ubuntu0.3, `llvmpipe (LLVM 21.1.8, 256 bits)`, rustc 1.100.0. llvmpipe compiles its shaders for the processor it finds, so the workflow sets `LP_NATIVE_VECTOR_WIDTH=256`: GitHub's machines have AVX-512, the PC has not. If Mesa is upgraded, both places change and every golden is drawn again in the same commit.
 
 `golden_images` enforces this (`crates/fh6-clusters/tests/support/mod.rs`, `GoldenMode`): it compares or writes only on llvmpipe through wgpu's Vulkan backend as a CPU device. On any other adapter (the card, WARP) it still renders every cluster, so a wgpu error or a panic fails, but compares nothing and prints one line saying so; `FH6_UPDATE_GOLDEN` fails there rather than overwrite a golden with a card render. `FH6_GOLDEN_STRICT=1` compares or writes on any adapter, for a deliberate experiment only.
 
 ## On GitHub
 
-From your worktree in Git Bash, on a pushed head that holds `origin/main` (in the background, about 8 minutes):
+From your worktree in Git Bash, on a pushed head that holds `origin/main` (in the background, 4 to 13 minutes so far, most of it building):
 
 ```
 bash ~/Documents/Dash_Tools/bin/gh-check.sh --goldens --pictures <an empty folder>
@@ -24,9 +25,9 @@ bash ~/Documents/Dash_Tools/bin/gh-check.sh --goldens --pictures <an empty folde
 
 It asks for the run (`gh workflow run goldens.yml --ref <branch>`), waits and prints the verdict. The run does three things on one machine:
 
-1. **Check:** what your branch draws against the goldens in git, within the test's own tolerance.
-2. **Twice:** your branch draws every picture two times. The bytes must be the same.
-3. **Main:** `main`'s code draws them too. A picture whose bytes your branch changes must be in git with exactly the new bytes. So a change in shared code can no longer move another dash's picture unnoticed.
+1. **Twice:** your branch draws every picture two times. The bytes must be the same.
+2. **Check:** where git holds other bytes for a picture, the test compares the two within its own tolerance.
+3. **Main:** `main`'s code is built in the same place and draws them too. A picture whose bytes your branch changes must be in git with exactly the new bytes. So a change in shared code can no longer move another dash's picture unnoticed.
 
 | Verdict | What to do |
 |---|---|
@@ -57,16 +58,19 @@ The test device is DX12 only, so the WSL build needs two local edits:
 
 Before committing, undo them (`git checkout -- Cargo.toml Cargo.lock crates/fh6-gpu/src/context.rs`) and stage the golden PNGs by explicit path. A Windows build in the same folder needs them undone too.
 
-## In WSL: writing and checking a dash's goldens
+## In WSL: writing and checking the goldens
 
 From the worktree root in Git Bash (WSL starts in the same folder), with the build through the gpu-lock `build` lane (lavapipe uses the CPU, not the card):
 
 ```
-gpu-lock.exe run --lane build --thread "<thread>" --job "lavapipe goldens <snake_name>" -- wsl.exe -u root -e bash -lc 'set -eo pipefail; . ~/.cargo/env; command -v cargo; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json CARGO_TARGET_DIR=/mnt/d/fh6-targets/wsl-<worktree> CARGO_BUILD_JOBS=4; FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters --test golden_images <snake_name> -- --nocapture'
+gpu-lock.exe run --lane build --thread "<thread>" --job "lavapipe goldens" -- wsl.exe -u root -e bash -lc 'set -eo pipefail; . ~/.cargo/env; command -v cargo; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json CARGO_TARGET_DIR=/mnt/d/fh6-targets/wsl-<worktree> CARGO_BUILD_JOBS=4; FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters --test golden_images -- --test-threads=1 --nocapture'
 ```
+
+- **Always the whole set, and one test at a time (`--test-threads=1`), about 80 seconds.** All dashes share one sheet of letters, which fills in the order in which they are drawn, and the bytes depend on that order. Measured on 2026-12-22: with cargo's default threads 35 of 392 pictures differed one time and 46 the next; one dash drawn by its name gave other bytes too. It is a few pixels by one or two levels, which no eye sees and the byte check does.
 
 - **Run it as root (`-u root`).** The toolchain is installed for root only (`/root/.cargo/bin`), and since 2026-12-08 WSL's default user is no longer root. Without `-u root`, cargo is not found. A script that then prints SHA-256 lines shows the old PNGs and can still exit 0, so nothing is written or checked (seen on 2026-12-08). `set -eo pipefail` and `command -v cargo` make a missing toolchain fail the job.
 - **Proof that it ran:** the log shows cargo `Compiling` or `Finished` lines and the `image goldens:` line below. A SHA-256 list alone proves nothing.
+- `git status` then shows the pictures that changed. Commit your own dash's by explicit path; for another dash's, see the table above.
 - The first line must read `image goldens: Write on llvmpipe (LLVM 21.1.8, 256 bits) (Vulkan, Cpu, ...)`.
 - Open every new PNG and check it like a render (`fh6-visual-review`).
 - Then run it twice without `FH6_UPDATE_GOLDEN`: `Check on llvmpipe`, every test passes, and no `tests/golden/images/*.actual.png` is left. For byte identity, write them again and compare the SHA-256 of each PNG with the first write.

@@ -46,7 +46,7 @@ You send it back when:
 - **Ring count is the gear.** The growing drop is f = (rpm − entry) / (shift − entry), clamped, r = 90·√f. At most ten rings.
 - **The comb is capped,** z = cap·tanh(60·g / cap), so that no two ring edges come nearer than 12 px. The pre-research's 72 px, and round 1's 57 px at a stone lip of 130, hold for one stroke only: cornering and braking at once, the gap falls to 11.7 and 11.9 px. The caps for both strokes are 65 px with the lip at 100 px and 54 px at 130 (computed 2026-12-22).
 - **Order of the maps:** drops from the oldest to the newest, then the lateral stroke, then the longitudinal one. The two strokes do not commute (7.8 px apart), so the order never changes.
-- **Each ring is a filled band** with a feathered edge and a darker rim where the ink gathers, over water with a faint gradient. Stroked lines were refused (orch-reviewers, 2026-12-09).
+- **Each ring is a flat, filled band** with a soft edge and no dark rim, as on photo 02 (TASK.md, item 1), over water with a faint gradient. Stroked lines were refused (orch-reviewers, 2026-12-09).
 - **Colour:** sumi black to indigo, older rings dimmer. Safflower red (beni) belongs to the shift and is a narrow band, not a 700 px loop (orch-reviewers, 2026-12-09).
 - **Static light:** rings and rim at 0.17 at most; the start of the rev bar is no longer lit in every state (it measured 0.627 at p95).
 - **Washi paper is pale cream.** It is an emboss on black or it is dropped, never a lit surface.
@@ -66,7 +66,7 @@ The ink itself is the rev instrument. The ten lamps on the stone's collar (brief
 
 | State | What shows |
 |---|---|
-| Rest | full rings only, the stone's lip dark, nothing above 0.20 |
+| Rest | full rings only, the stone's lip dark, nothing above 0.20 but the lamp's reflection (TASK.md, item 3) |
 | Build-up | a drop spreads from under the stone and wraps the gear; its area is linear in the revs, and every older ring moves outward |
 | Shift | the drop is a full ring: its inner edge takes the shift colour, steady and at its brightest, and the lip under the gear lights with it |
 | Limiter | the lit edge breaks open: about a quarter of it at the lip goes dark, the rest stays steady; in that gap one piece of the lip, 42 px at most with its glow, flashes white-hot at 10 Hz |

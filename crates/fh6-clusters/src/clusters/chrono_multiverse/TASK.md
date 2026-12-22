@@ -16,26 +16,28 @@
 
 ## Next action
 
-Take four things into the rebuild of the metal, before crown and plates go to the card, so that one booking serves: iron in its real colour, `[0.530, 0.513, 0.494]`; cores and disc from the crown's 9.5°; the disc's top lapped, without rings; tips of 1.1 px radius (`rho` in `liquid.rs` about 2.8 instead of 0.7). They need no lane. Then queue `--only room`, `--only crown` and `--only plates`. The proof is one sheet at one tip-to-tip distance: the Blender crown, the r6.1 trace and `Ferrofluid_large_spikes.jpg`, with the share of the liquid brighter than 0.10 under each (aim 20%).
+Take five things into the rebuild of the metal, before crown and plates go to the card, so that one booking serves: iron in its real colour, `[0.530, 0.513, 0.494]`; one full coil a core; cores and disc from the crown's 9.5°; the disc's top lapped, without rings; tips of 1.1 px radius (`rho` in `liquid.rs` about 2.8 instead of 0.7). They need no lane. Then queue `--only room`, `--only crown` and `--only plates`. The proof is one sheet at one tip-to-tip distance: the Blender crown, the r6.1 trace and `Ferrofluid_large_spikes.jpg`, with the share of the liquid brighter than 0.10 under each (aim 20%).
 
 ## Left, in order
 
 ### 1. One scene: the room, the magnet, the crown study
 Lane: a build slot, the 3070, a review
-One recipe change, one build, one job, one request (SKILLS.md, Blender plan). Do not only turn the old plates down: at a gain of 0.35 the copper meets the cap and the iron foot falls to p95 .004 to .02 (measured on r6.1), and the old plates have the wrong camera, six coils and a starburst on the disc. New ones need real iron, 9.5°, a lapped disc and the rail with its slot. One full coil a core in place of six changes the passed board: put both on the sheet and ask. The room goes to Asset check the hour it is made, its 1024 px base beside the master at 1:1 (A12).
+One recipe change, one build, one job, one request (SKILLS.md, Blender plan). Do not only turn the old plates down: at a gain of 0.35 the copper meets the cap and the iron foot falls to p95 .004 to .02 (measured on r6.1), and the old plates have the wrong camera, six coils and a starburst on the disc. New ones need real iron, a lapped disc and the rail with its slot. They also need one full coil a core, in place of r6.1's six short ones, and cores and disc seen from the crown's 9.5° (Lead · Design, 2026-12-22, no. 244). The room goes to Asset check the hour it is made, its 1024 px base beside the master at 1:1 (A12).
+Bring two pictures of the shift to stage 4, both at 1:1 and at 960 x 540: the passed one, with orange inside the bodies, and one with the low light behind the crown turned to the shift colour, so that every spike carries it on its edges. Lead · Design expects to choose the second: the liquid is opaque, so the light belongs on the spikes' edges. The shift must stay the brightest frame (Lead · Design, 2026-12-22, no. 243).
 Done when: p95 is at most .20 and the peak at most .35 in each light key, without a gain; about 20% of the crown is brighter than 0.10 and it holds 3:1 at the glance; a blind reader says ferrofluid or black liquid, not steel, comb or needles; a sheet with `02-natural-aluminium-G04351.png` of the film bar shows no flatter part; Tools · Asset check has passed each plate and Lead · Design stage 4.
 - Done: no
 
 ### 2. The model and its tests (beside item 1)
 Lane: a build slot
 The recipe's `liquid.rs` (lattice, surface and tall spike as drawn) in a file of the dash without `Painter`, then what a still cannot show: birth at 43%, the loop, lean and dip.
+The lean is the magnet's answer: 9.5° at 1 g, 14° at 1.5 g. In a calm cruise the crown then stands almost upright, and that is right, although the passed board draws 10° there (Lead · Design, 2026-12-22, no. 245).
 Done when: the values of "Done means" in AGENTS.md pass at 60, 120 and 144 Hz steps, a spike stands at 43% on its first frame, and a noisy throttle does not make one flicker.
 - Done: no
 
 ### 3. First build: cockpit and hood
 Lane: a build slot, the 3070
 The drawing of the liquid waits for the kit hook (Now).
-Done when: the scaffold is gone, the render matches the board in every state, nothing allocates per frame, the card stays under .5 ms p99, and the direction check is posted.
+Done when: the scaffold is gone, the render matches the board in every state, apart from what the rulings in items 1 and 2 change, nothing allocates per frame, the card stays under .5 ms p99, and the direction check is posted.
 - Done: no
 
 ### 4. The compact layout (the merge does not wait for it)
@@ -58,7 +60,7 @@ Done when: every closing line is answered, the panel has run on the final build,
 ## While you wait
 
 - Write the row that the coordinator's mailbox still needs about the kit hook: the size of the texture, the GPU time expected at 4K (the whole dash has 0.5 ms), and the fixed list of values passed each frame.
-- Trace the shift once more with `studio.back` in the shift colour and `under` at 0, for the first open question.
+- Trace the shift once more with `studio.back` in the shift colour and `under` at 0: the second picture that item 1 takes to stage 4.
 - Trace the upshift dip in four frames: each spike down to 30% and back, left to right in 168 ms, the gear changed on the first frame.
 - Run the blind read of the stages (RL12) on the nine frames of r6.1.
 - Take `liquid.rs` over into the dash's model file and write its tests: the values of "Done means", birth at 43%, the loop, lean and dip. They need a slot only to run.
@@ -68,8 +70,6 @@ Done when: every closing line is answered, the panel has run on the final build,
 
 | Question | Who answers | Since |
 |---|---|---|
-| The passed shift frame shows orange inside the bodies. An opaque liquid that stands behind the seam's edge cannot show that. Would the low light behind the crown, turned to the shift colour, do it better? Every spike would carry it on its edges | Lead · Design, at stage 4, with both pictures | 2026-12-22 |
+| The shift's light: inside the bodies, as on the passed frame, or on the spikes' edges, from the low light behind the crown? Lead · Design expects the edges (no. 243) | Lead · Design, at stage 4, with both pictures of item 1 | 2026-12-22 |
 | r6.1's flanks are a soft maximum of cones fitted to the photo, while the settled line says the Rosensweig surface. Proposal: the theory sets spacing, threshold, height and loop, and the fitted flank is logged as a departure | orch-psychedelic, before the code | 2026-12-22 |
-| One full coil a core, as a real magnet has, in place of r6.1's six short ones, and cores and disc seen from the crown's 9.5°? | Lead · Design, with the plates | 2026-12-22 |
 | Who writes the kit hook for the live liquid, and on which branch? | the coordinator | 2026-12-22 |
-| How far do the spikes lean at 1 g? The passed board shows 10° in cruise. r6's rule atan(G) gives 45°, a magnet that pulls with 5 g gives 9.5° | Lead · Design, at the direction check | 2026-12-22 |

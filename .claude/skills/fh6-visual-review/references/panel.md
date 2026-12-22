@@ -1,6 +1,6 @@
 # The six-lead review panel
 
-TJS, 2026-11-28: "where is the 6 review panel gone for every dash so I don't need to babysit". Every dash runs this panel at its closing review (`CLUSTER_PROMPT.md` step 10), on the final build and after the handover draft, before it merges (`AGENTS.md` rule 16). It also runs at the direction check, on the first build (TJX, 2026-11-29: "a review panel with all the skills it needs so i dont need to intervene, check past clusters for the quality i aexpect"). Between those two points the dash orchestra sends milestone reviews (see "Milestone reviews" below).
+TJS, 2026-11-28: "where is the 6 review panel gone for every dash so I don't need to babysit". Every dash runs this panel at its closing review (`CLUSTER_PROMPT.md` step 10), on the final build and after the handover draft, before it merges (`AGENTS.md` rule 16). TJX, 2026-11-29: "a review panel with all the skills it needs so i dont need to intervene, check past clusters for the quality i aexpect". Since 2026-12-22 a dash has one full panel (`D:\FH6\orchestrators\DASH-PIPELINE.md` section 5): first the two hardware seats, `tech-artist-lead` and `hmi-design-director`, look at the final pictures beside the named photo and their gaps are fixed; then all six seats and the checker run, once. The seat that raised a hardware point says yes to its fix. No merge while a gap against the photo is only reported (TJX, 2026-12-08). Between those two points the dash orchestra sends milestone reviews (see "Milestone reviews" below).
 
 **Past clusters are the bar.** Every reviewer reads [tjx-verdicts.md](tjx-verdicts.md), TJX's own words on the renders TJX loved and rejected, and answers its lines TV1 to TV6 after the lines of its role.
 
@@ -19,6 +19,8 @@ Every seat is a project agent in `.claude/agents/`, with the expert's background
 | 5 | Rust systems and graphics | `rust-systems-lead` |
 | 6 | QA | `qa-release-lead` |
 | — | Checker | `review-panel-checker` |
+
+**One head for all seven.** The brief names the head under review. A seat reads code with `git show <sha>:<path>` or from a clean `git archive <sha>` copy, never from the dash chat's own folder, which moves, and the dash chat holds its commits until the checker is done. Its renders, goldens, bench and screenshots name that head too: a picture made from uncommitted code proves nothing.
 
 Each agent reads `panel-context.md` (in this folder) first: the seat briefing with the product, the bar, TJX's past verdicts and the project's known failure modes. A session that started before those agents were added may not list them: then use `general-purpose` with the agent file's text and `panel-context.md` above the brief.
 

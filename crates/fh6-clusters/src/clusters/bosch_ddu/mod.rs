@@ -771,6 +771,7 @@ impl TopLeds {
 
     /// Feeds the rpm. A car that sends no limiter or shift point leaves the strip dark.
     fn update(&mut self, sig: &Signals, pal: &Palette, dt: f32, style: impl Into<LimiterStyle>, snap: bool) {
+        let style = style.into();
         if snap {
             // A snapped frame starts from the car's state: no latch or strobe phase carries over.
             self.over = false;
@@ -779,8 +780,8 @@ impl TopLeds {
         }
         let known = limiter_known(sig);
         // The limiter implies the shift (RL6); with no gear to shift to (RL17) only the limiter
-        // lights the strip.
-        let limiter = known && sig.on_limiter;
+        // lights the strip. The breath and the steady light run through a bounce off it.
+        let limiter = known && sig.limiter_light_on(style);
         let cue = !sig.no_shift_cue;
         let rpm = sig.rpm.max(0.0);
         let frac = if known && cue { sig.shift_fraction.max(0.0) } else { 0.0 };
@@ -789,7 +790,8 @@ impl TopLeds {
         } else {
             frac >= 1.0
         };
-        let over = limiter || (known && cue && crossed);
+        // Between two bounces off the limiter the strip keeps its steady shift look.
+        let over = limiter || (known && cue && (crossed || sig.shift_look_holds()));
         self.strobe_t = if limiter && self.limiter {
             self.strobe_t + dt
         } else {
@@ -817,7 +819,7 @@ impl TopLeds {
             (self.level - dt.max(0.0) / RELEASE_S).max(target)
         };
         self.releasing = self.level > target;
-        (self.strobe_on, self.breath) = match style.into() {
+        (self.strobe_on, self.breath) = match style {
             LimiterStyle::Strobe => (Strobe::LIMITER.on(self.strobe_t), 1.0),
             LimiterStyle::Breath => {
                 // A breath from the peak: full on the frame the limiter is reached.
@@ -3488,10 +3490,11 @@ mod tests {
 
     #[test]
     fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
-        crate::no_gpu::assert_follows_the_limiter_style(
-            fh6_core::ClusterTheme::BoschDdu,
-            BoschDdu::new,
-            |dash, pal| (0..TOP_LEDS).map(|i| dash.rev.leds.color_of(i, pal)).collect(),
-        );
+        let lights = |dash: &BoschDdu, pal: &Palette| -> Vec<Option<Color>> {
+            (0..TOP_LEDS).map(|i| dash.rev.leds.color_of(i, pal)).collect()
+        };
+        let theme = fh6_core::ClusterTheme::BoschDdu;
+        crate::no_gpu::assert_follows_the_limiter_style(theme, BoschDdu::new, lights);
+        crate::no_gpu::assert_holds_through_a_bounce(theme, BoschDdu::new, lights);
     }
 }

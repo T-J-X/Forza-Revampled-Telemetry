@@ -27,6 +27,7 @@ pub mod color;
 mod family;
 pub mod fluid;
 pub(crate) mod glyph_overlap;
+mod hollow;
 pub mod images;
 mod kit;
 pub mod logo;
@@ -51,9 +52,10 @@ pub mod tokens;
 
 pub use anim::{Easing, Hysteresis, Smoothed, Spring, SpringSpec, Strobe, StrobeClock, Tween};
 pub use cluster::{
-    auto_shift_cap, effective_shift_rpm, CarRevs, Cluster, ClusterEntry, FontChoice, FrameInput, Gear, Layout,
-    LimiterLatch, LimiterStyle, Logo, LogoZone, PowerUnit, Setup, ShiftSource, SignalSmoother, Signals, SpeedUnit,
-    View, AUTO_SHIFT_WINDOW_RPM, LIMITER_IN_PCT, LIMITER_OUT_PCT, MIN_LIMITER_RPM,
+    auto_shift_cap, effective_shift_rpm, CarRevs, Cluster, ClusterEntry, FontChoice, FrameInput, Gear, History, Layout,
+    LimiterHold, LimiterLatch, LimiterStyle, Logo, LogoZone, PowerUnit, Setup, ShiftSource, SignalSmoother, Signals,
+    SpeedUnit, TripTotals, View, AUTO_SHIFT_WINDOW_RPM, BOUNCE_DEPTH, LIMITER_HOLD_S, LIMITER_IN_PCT, LIMITER_OUT_PCT,
+    MIN_LIMITER_RPM,
 };
 pub use color::Color;
 pub use family::Family;
@@ -62,12 +64,12 @@ pub use kit::{Kit, KitError};
 pub use math::{deg, vec2, Affine, Rect, Vec2};
 pub use paint::{
     BlendMode, Brushed, Environment, Glass, Gradient, GradientKind, Grooves, ImageId, ImagePaint, ImageWrap,
-    OpticalGlass, Paint, PlaneWave, Refraction, RingLight, Ripple, Spread, StandingWaves, Stop, LIGHT_REST_AZIMUTH,
-    MAX_STANDING_WAVES,
+    OpticalGlass, Paint, PlaneWave, Refraction, Relight, RingLight, Ripple, Spread, StandingWaves, Stop,
+    LIGHT_REST_AZIMUTH, MAX_STANDING_WAVES,
 };
 pub use painter::Painter;
 pub use palette::{Palette, PaletteSource};
-pub use pool::{Pool, MAX_POOLS};
+pub use pool::{Pool, Pools, MAX_POOLS};
 pub use renderer::{FrameStats, GpuPassKind, GpuPassTime};
 pub use scene::{Backdrop, Bloom, LayerOptions, Scene};
 pub use shape::{

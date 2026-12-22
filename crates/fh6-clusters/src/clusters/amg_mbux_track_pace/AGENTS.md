@@ -44,6 +44,7 @@ You send it back when:
 
 - **No housing.** Every part floats on black. The glass is clear, and the light lies under it (board v3, passed).
 - **Blue, as in photo 12:** blue lanes, blue glass walls. The G dot is red.
+- **The road** opens to both bottom corners and runs out under the side pages; the rev form stays ([TASK.md](TASK.md), item 1).
 - **The G-meter's held maxima are salmon red,** as in the owner's manual and photo 12. They are live G values, not a rev cue (Lead · Design, 2026-12-16).
 - **The floor and the map must read as glass** at 1:1, not as a dot print (Lead · Design, 2026-12-16).
 - **The white line on the road** is predicted from steer and speed only.
