@@ -57,3 +57,11 @@ Branch `claude/limiter-style` (the coordinator's order; Lead · Design's C1). Th
 
 ### 2026-12-22 · The limiter look holds through a bounce
 Branch `claude/limiter-held` (Lead · Design, 2026-12-22 11:03 and 11:19 UTC; rev-limiter spec, the note under RL13). An engine that drops off its limiter by 5 or 8% leaves the limiter state several times a second. The pods: the Strobe light still follows the limiter itself; in Breath and Steady the light runs on from its first limiter frame (`Signals::limiter_light_on`). The dial and the tunnel hold their limiter look (`Signals::limiter_held`); the arc's head shows the real revs at once. New test: `assert_holds_through_a_bounce` (3, 5 and 8% at 8 Hz, and 5% in the top gear). No golden is meant to change.
+
+### 2026-12-22 · The limiter gets its own picture
+Branch `claude/limiter-look-strip` (PR 231), part 2 of the limiter light (Lead · Design, 2026-12-22 14:24 UTC: "PASS for BoschDdu, ValkyrieLmp1, VisionSpatialGlass, LiquidGlass and TeslaAdas, with five terms for the code."). Until now all ten lights flashed on the limiter, in the colour of the shift.
+- Shift: as before, all ten steady in the shift lamp.
+- Limiter: eight lights turn the alarm red and hold. The two over the gear go dark, and in each a white core of at most 42 px flashes. It follows the driver's limiter light: strobe, breath or steady (`common::shift::LimiterLamps`).
+- The gear no longer pulses on the limiter, in any style.
+- In the top gear no light says shift, because there is no gear to shift to; the limiter shows as in the other gears.
+Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\strip\ValkyrieLmp1\`, Penpot page "08 · Limiter look".

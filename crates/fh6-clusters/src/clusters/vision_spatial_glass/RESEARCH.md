@@ -32,7 +32,7 @@ The brief's car references were checked as well (§4). One of them does not say 
 | Feature of the benchmark | In this dash |
 |---|---|
 | V1 ornaments in front of their window | **Matched.** Four depth layers: the two wing panes (back), the front pane (the "window"), the attitude puck (an ornament under the front pane) and the shift blade (an ornament above it, frontmost). Depth is read from parallax: lateral G shears the layers by a per-layer amount, nearest most. |
-| V2 ornament overlaps the window's edge | **Matched** for the puck: it overlaps the front pane's bottom edge by 20 px. **Changed** for the blade: it floats clear of the front pane's top edge, because the blade strobes and must never cross the gear. |
+| V2 ornament overlaps the window's edge | **Matched** for the puck: it overlaps the front pane's bottom edge by 20 px. **Changed** for the blade: it floats clear of the front pane's top edge, because its light flashes on the limiter and must never cross the gear. |
 | V3 ornament no wider than its window | **Changed on purpose.** The blade is 1040 px over a 560 px front pane, because it is rank 1 (shift lights must read in peripheral vision) and spans the wings, which belong to the same window group. The puck keeps the rule. |
 | V4 all glass, nothing opaque | **Matched.** Every pane, the blade and the puck are the kit's clear optical glass. The only opaque fills are the soft black cores (0.92) under the pane, the puck, the blade and the wing ribbons (family rule, for legibility over a bright cabin). |
 | V5 no stacked glass | **Matched.** Pane overlap is kept at or under 12% of a wing's area, and inside one glass layer glass never bends glass (`docs/kit/README.md` §4). |
@@ -66,7 +66,7 @@ As the pilot: clear synthetic sapphire, n_d 1.768, no frost, one studio, dark-fi
 
 - **Z-hop upshift.** A 1-frame glint on the far wing's rim, hopping forward one layer per 40 ms (wing, front pane, blade); the front pane recedes 6 px in depth on the fast spring and the new gear enters from 1.12. **Our reading:** this is V6 and V13 together, depth shown by light moving through the layers. "Recedes 6 px in depth" is drawn as a 6 px shrink of the pane about its centre (depth is scale on a spatial display, HIG Spatial layout: a farther window is smaller), and the numeral stays still for the glance (family rule).
 - **Parallax shear.** The brief's 0 / 2 / 4 / 6 px per g. **Our reading:** 6 px is about 1.9 mm on a 55-inch 4K panel (0.317 mm per px), too small to read as depth from 0.6 to 0.9 m. Proposed for the board: 0 / 6 / 12 / 18 px per g (wings, front pane, puck, blade), on a spring of ω 12 rad/s, clamped at 1.5 g. The board and the direction check confirm it.
-- **Limiter.** Only the 44 px blade strobes at 10 Hz, on its own clock from the shift point (pilot lesson); the wings' outer rims hold a steady shift-colour line, which is also the cue a still frame shows.
+- **Limiter.** The blade, the tunnel, the rev bars and the wings' outer rims turn red and hold, and a white core of at most 42 px flashes at 10 Hz in the pod over the gear, on a clock that starts on the limiter (Lead · Design, 2026-12-22). At the shift point the blade is violet and steady, so a still tells the two apart.
 - **Show.** Back to front over 200 ms (V14).
 
 ## 6. Telemetry, checked against `tests/golden/packets`
@@ -142,8 +142,8 @@ On Drive (TJS's 08:53 yes), never in the repo: R1 Apple Newsroom visionOS window
 |---|---|---|---|
 | Show | `race_on` turns true | 200 ms, back to front | Same (no flash) |
 | Tunnel fill | rpm through `backlash` (60 rpm band) | Spring tracking `rpm_rate` | Same |
-| Shift-colour heat | pods past the shift point (`LimiterCue`, 0.25 s) | Eases in | Same, no strobe |
-| Pod strobe | limiter held | 10 Hz, 3 frames on / 3 off | Steady lit strip |
+| Limiter heat: the bead's halo, the wings' edges, the tunnel's dimming | on the limiter (`LimiterCue`, 0.25 s) | Eases in; the red itself comes on the first frame | Same |
+| White core in the pod over the gear | on the limiter | 10 Hz, 3 frames on / 3 off | A 2 Hz breath |
 | Z-hop glints | upshift | wings 0, pane 40, blade 80 ms; each 20 ms | Off |
 | Warp ring | upshift | 220 ms, far to near on k² | Off |
 | Pane recede | upshift | 6 px over 200 ms | Off |
@@ -187,7 +187,7 @@ Not read: pitch, roll, `yaw_rate` and per-tyre slip (unverified, section 6); `Wh
 | Low-revving car (800–4500 rpm) | Measured: 3 and 4 fit, at x 352 and 557 | Sparse but readable | Accept |
 | High-revving car (1000–18 000 rpm) | Measured: 11 to 17 fit, 40 to 51 px apart | **Two-digit numerals overlap**: "11" at cap 36 is about 43 px wide, and `numeral_fits` checks the pane, not the gap to the neighbour | Before goldens: thin the numerals to every 2nd (or 5th) when their pitch is under 1.2 × the numeral cap, and add a test for an 18 000 rpm car | **Done:** `numeral_step` thins them; tested at 18 000 rpm.
 | `max_rpm` ≤ `idle_rpm` (menus, bad profile) | Span floored at 1 rpm | No division by zero | — |
-| Limiter held in calm mode | Strip lit steady, no strobe, no glints, no warp | Correct | — |
+| Limiter held in calm mode | Strip red and steady, the core breathes, no glints, no warp | Correct | — |
 | Speed above 999 | Shared `TabularSpeed` clamps | — | — |
 
 ### 10.6 Depth cues: is the tunnel's ring spacing "real"?
