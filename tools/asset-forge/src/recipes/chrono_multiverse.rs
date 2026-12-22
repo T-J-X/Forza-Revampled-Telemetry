@@ -185,15 +185,22 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         for look in crown::looks()? {
             let scene = crown::scene(&look);
             let out = scene.render(&ctx.paths, &scratch.join(format!("crown_{}", look.name)))?;
-            println!("  crown {}: {}", look.name, out.dir.display());
+            let what = format!(
+                "crown look-dev, {} (reference for the cluster's shader, not shipped)",
+                look.name
+            );
             for beauty in out.beauty {
-                masters.push((
-                    beauty,
-                    format!(
-                        "crown look-dev, {} (reference for the cluster's shader, not shipped)",
-                        look.name
-                    ),
-                ));
+                let im = img::load(&beauty)?;
+                let shown = out.dir.join("shown.png");
+                img::save_png(&crown::shown(&im, &look), &shown, true, true)?;
+                println!(
+                    "  crown {}: {:.1}% brighter than 0.10, {}",
+                    look.name,
+                    crown::bright_share(&im) * 100.0,
+                    shown.display()
+                );
+                masters.push((beauty, what.clone()));
+                masters.push((shown, format!("{what}, as the cluster shows it")));
             }
         }
     }

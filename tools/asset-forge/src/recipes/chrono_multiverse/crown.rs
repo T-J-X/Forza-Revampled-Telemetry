@@ -1,6 +1,9 @@
 //! The crown and its rail in Blender. [`super::liquid`] gives the surface; this module meshes it
 //! and lights it with the board's studio: soft panels, built as emissive sheets because ferrofluid
-//! is nothing but what it mirrors.
+//! is nothing but what it mirrors. The liquid is black first (a real crown shows about a tenth of
+//! itself brighter than 0.10; this one a fifth): each spike carries a wedge of the key that starts
+//! at the tip, is brightest near its right edge and fades out above the foot, and one small lamp
+//! travels with the engine speed, so the live end is where the light is.
 //!
 //! - **The look-dev** (`build --set chrono_multiverse --only crown`): the crown on its rail in any
 //!   state, for the masters folder and as the reference the cluster's shader is held against. It is
@@ -17,8 +20,9 @@ use crate::hero::frame::Frame;
 use crate::hero::geom::Mesh;
 use crate::hero::mat::{self, Mat};
 use crate::hero::part::Part;
-use crate::hero::rig::Rig;
+use crate::hero::rig::{Light, Rig};
 use crate::hero::{Passes, Scene};
+use crate::img::{self, Img};
 use serde::Deserialize;
 use std::path::Path;
 
@@ -30,6 +34,8 @@ const LOOK_FILE: &str = "CHRONO_LOOK";
 /// Palette `fluidGenerative`, linear: primary and shift.
 const PRIMARY: [f32; 3] = [0.323, 0.686, 1.0];
 const SHIFT: [f32; 3] = [1.0, 0.102, 0.0137];
+/// The key's colour: a cool daylight.
+const KEY: [f32; 3] = [0.88, 0.915, 1.0];
 
 /// What the camera sees by default, in 4K screen px (x, y, w, h).
 const CROWN_COCKPIT: [f64; 4] = [1200.0, 1500.0, 1440.0, 240.0];
@@ -74,6 +80,11 @@ pub struct Panel {
     /// How the light falls from its core across and along the panel: 0 is even, 1 fades to
     /// nothing at the edge, more makes a smaller core.
     pub fade: [f64; 2],
+    /// Where that core sits across and along the panel, each −1..1.
+    pub skew: [f64; 2],
+    /// Distance from the crown's centre (px) instead of the studio's: a near panel makes the
+    /// highlights change their width along the rail.
+    pub reach: Option<f64>,
 }
 
 impl Default for Panel {
@@ -89,6 +100,8 @@ impl Default for Panel {
             soft: 0.0,
             fall: 0.0,
             fade: [0.0, 0.0],
+            skew: [0.0, 0.0],
+            reach: None,
         }
     }
 }
@@ -103,9 +116,17 @@ impl Panel {
                 1.0
             }
         };
-        let fade = |x: f64, p: f64| (1.0 - x * x).max(0.0).powf(p);
+        let fade = |x: f64, k: usize| {
+            let core = self.skew[k].clamp(-0.99, 0.99);
+            let t = if x > core {
+                (x - core) / (1.0 - core)
+            } else {
+                (core - x) / (1.0 + core)
+            };
+            (1.0 - t * t).max(0.0).powf(self.fade[k])
+        };
         let corner = (1.0 - self.fall * (u * u + v * v) * 0.5).max(0.0);
-        edge(u) * edge(v) * corner * fade(u, self.fade[0]) * fade(v, self.fade[1])
+        edge(u) * edge(v) * corner * fade(u, 0) * fade(v, 1)
     }
 
     /// The studio direction of (`u`, `v`), not normalised.
@@ -120,6 +141,56 @@ impl Panel {
             se + y * ce,
             ca * ce - x * sa - y * ca * se,
         ]
+    }
+}
+
+/// The light that travels with the reading: a small even softbox straight in front of the crown's
+/// live end, so near that only the last spikes catch it. It is a lamp and not a sheet, because it
+/// hangs between the crown and the camera and only a lamp is hidden from the camera.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Lead {
+    /// Elevation above the rail, half width and half height (degrees), distance (px).
+    pub el: f64,
+    pub hw: f64,
+    pub hh: f64,
+    pub reach: f64,
+    /// Colour (linear) and radiance.
+    pub col: [f32; 3],
+    pub level: f64,
+}
+
+impl Default for Lead {
+    fn default() -> Self {
+        Self {
+            el: 33.0,
+            hw: 13.0,
+            hh: 14.0,
+            reach: 205.0,
+            col: KEY,
+            level: 9.0,
+        }
+    }
+}
+
+impl Lead {
+    /// As a lamp of the hero library.
+    fn lamp(&self, gain: f64) -> Light {
+        let [w, h] = [self.hw, self.hh].map(|a| 2.0 * a.to_radians().tan());
+        let (up, front) = self.el.to_radians().sin_cos();
+        let [x, y, z] = to_screen([0.0, up, front]);
+        Light {
+            name: "lead",
+            az: y.atan2(x).to_degrees() as f32,
+            el: z.asin().to_degrees() as f32,
+            dist: self.reach as f32,
+            size: [w, h].map(|side| (side * self.reach) as f32),
+            // Cycles gives an area lamp the radiance energy / (4 x area), and the library's energy
+            // is 10 x power x distance².
+            power: (0.4 * w * h * self.level * gain) as f32,
+            color: self.col,
+            strip: false,
+        }
     }
 }
 
@@ -251,9 +322,11 @@ pub struct Look {
     pub rough: f32,
     pub f0: f32,
     pub rest: f32,
-    /// The studio: every panel's gain, the panels, the glow behind, and how far it all stands (px).
+    /// The studio: every light's gain, the panels, the lamp at the live end, the glow behind, and
+    /// how far the panels stand (px).
     pub gain: f64,
     pub panels: Vec<Panel>,
+    pub lead: Option<Lead>,
     pub back: Back,
     pub reach: f64,
     /// Strength of Blender's studio HDRI as fill (0 = black).
@@ -273,6 +346,8 @@ pub struct Look {
     pub scale: f32,
     pub samples: u32,
     pub exposure: f32,
+    /// The highest luminance the cluster shows in this state: highlights ease toward it.
+    pub ceiling: f32,
 }
 
 impl Default for Look {
@@ -293,8 +368,9 @@ impl Default for Look {
             rest: 0.36,
             gain: 0.82,
             panels: panels(),
+            lead: Some(Lead::default()),
             back: Back::default(),
-            reach: 9000.0,
+            reach: 30_000.0,
             hdri: 0.0,
             seam: None,
             feet: 12.0,
@@ -307,23 +383,26 @@ impl Default for Look {
             scale: 3.0,
             samples: 256,
             exposure: 0.0,
+            ceiling: 0.5,
         }
     }
 }
 
-/// The studio: a key at the upper left whose core fades out, a thin strip of the primary at the
-/// right, a faint line overhead, and a low card in front that only the rail's face mirrors.
+/// The studio: a near key at the upper left, brightest at its right edge and fading toward the
+/// spikes' feet; a thin strip of the primary at the right; a short line overhead for the glints
+/// between the feet; and a low card in front that only the rail's face mirrors.
 fn panels() -> Vec<Panel> {
     vec![
         Panel {
-            az: -52.0,
-            el: 44.0,
-            hw: 23.0,
-            hh: 34.0,
-            col: [0.88, 0.915, 1.0],
-            level: 8.8,
-            soft: 0.025,
-            fall: 0.8,
+            az: -42.0,
+            el: 32.0,
+            hw: 15.0,
+            hh: 13.5,
+            col: KEY,
+            level: 12.5,
+            fade: [0.4, 0.7],
+            skew: [0.9, -0.4],
+            reach: Some(2600.0),
             ..Panel::default()
         },
         Panel {
@@ -338,20 +417,19 @@ fn panels() -> Vec<Panel> {
             ..Panel::default()
         },
         Panel {
-            az: -8.0,
-            el: 63.0,
-            hw: 52.0,
-            hh: 4.0,
-            level: 2.6,
-            soft: 0.4,
-            fall: 0.3,
+            az: -42.0,
+            el: 66.0,
+            hw: 15.0,
+            hh: 4.5,
+            level: 3.2,
+            fade: [1.0, 0.6],
             ..Panel::default()
         },
         Panel {
             az: -14.0,
-            el: -16.0,
+            el: -9.5,
             hw: 58.0,
-            hh: 7.0,
+            hh: 8.0,
             level: 0.5,
             fade: [1.0, 1.0],
             ..Panel::default()
@@ -388,6 +466,7 @@ fn standard() -> Vec<Look> {
         h: 100.0,
         lean: 0.0,
         gain: 1.2,
+        ceiling: 1.0,
         seam: Some(Seam::default()),
         ..Look::default()
     };
@@ -462,12 +541,18 @@ fn stage(name: &str, look: &Look, screen: [f64; 4], turn: f64) -> Scene {
         h as f32,
     );
     let mut s = Scene::new(name, frame.scaled(look.scale));
-    // The sheets are the light: no lamps, and no swing of lamps.
+    // The sheets are the light. The one lamp aims at the live end, and nothing swings it.
+    let live = rail.place(rail.s(rail.x_rpm(look.rpm)), 0.0, 30.0);
     s.rig = Rig {
-        lights: Vec::new(),
+        lights: look
+            .lead
+            .iter()
+            .filter(|_| look.crown)
+            .map(|l| l.lamp(look.gain))
+            .collect(),
         hdri: look.hdri,
         hdri_rot: 0.0,
-        target: [0.0, 0.0, 0.0],
+        target: live.map(|v| v as f32),
         exposure: look.exposure,
     };
     s.swing.clear();
@@ -493,6 +578,40 @@ fn stage(name: &str, look: &Look, screen: [f64; 4], turn: f64) -> Scene {
     }
     s.add(back_part(look, at));
     s
+}
+
+/// The beauty as the cluster shows it: over black, its highlights eased under the look's ceiling.
+#[must_use]
+pub fn shown(beauty: &Img, look: &Look) -> Img {
+    Img::from_fn(beauty.w, beauty.h, 3, |x, y| {
+        let c = [0, 1, 2].map(|k| img::srgb_decode(beauty.get(x, y, k)));
+        let l = super::luminance(c);
+        let (from, room) = (look.ceiling * 0.8, look.ceiling * 0.2);
+        let k = if l > from {
+            (from + room * (1.0 - (-(l - from) / room).exp())) / l
+        } else {
+            1.0
+        };
+        let a = beauty.get(x, y, 3);
+        let [r, g, b] = c.map(|v| img::srgb_encode(v * k * a));
+        [r, g, b, 1.0]
+    })
+}
+
+/// Share of the opaque pixels brighter than linear 0.10, which tells black liquid from steel.
+#[must_use]
+pub fn bright_share(beauty: &Img) -> f32 {
+    let (mut n, mut bright) = (0_u32, 0_u32);
+    for y in 0..beauty.h {
+        for x in 0..beauty.w {
+            if beauty.get(x, y, 3) >= 0.5 {
+                n += 1;
+                let c = [0, 1, 2].map(|k| img::srgb_decode(beauty.get(x, y, k)));
+                bright += u32::from(super::luminance(c) > 0.10);
+            }
+        }
+    }
+    bright as f32 / n.max(1) as f32
 }
 
 /// A studio direction in the hero library's axes: x right, y down the screen, z to the viewer.
@@ -552,7 +671,7 @@ fn panel_part(name: &str, p: &Panel, look: &Look, at: [f64; 3], turn: f64) -> Pa
         name,
         [64, 64],
         (p.col, p.level * look.gain),
-        |a, b| beyond(at, p.toward(uv(a), uv(b), turn), look.reach),
+        |a, b| beyond(at, p.toward(uv(a), uv(b), turn), p.reach.unwrap_or(look.reach)),
         |a, b| p.glow(uv(a), uv(b)),
     )
 }
@@ -905,6 +1024,53 @@ mod tests {
         let key = mean("panel_0");
         assert!(key[0] < 0.0 && key[1] < 0.0 && key[2] > 0.0, "{key:?}");
         assert!(mean("back")[2] < 0.0);
+    }
+
+    #[test]
+    fn the_travelling_lamp_has_the_radiance_and_the_place_it_names() {
+        use crate::hero::frame::PX;
+        let lead = Lead::default();
+        let lamp = lead.lamp(1.0);
+        let ([x, y, z], energy) = lamp.place();
+        let area = lamp.size[0] * PX * lamp.size[1] * PX;
+        assert!((f64::from(energy / (4.0 * area)) - lead.level).abs() < 1e-3);
+        // Straight in front of the live end and above it: Blender's y runs up the screen.
+        assert!(x.abs() < 1e-4 && y > 0.0 && z > y, "{x} {y} {z}");
+        let far = (x * x + y * y + z * z).sqrt();
+        assert!((f64::from(far / PX) - lead.reach).abs() < 0.1);
+        for (look, rpm) in [(quick(Look::default()), 5200.0), (quick(shift_look()), 8500.0)] {
+            let s = scene(&look);
+            assert_eq!(s.rig.lights.len(), 1);
+            let front = COCKPIT.x_rpm(rpm) - COCKPIT.anchor[0];
+            assert!((f64::from(s.rig.target[0]) - front).abs() < 6.0, "{rpm}");
+        }
+        assert!(rail_plate(false, 0.0, 1.0, 1).rig.lights.is_empty());
+    }
+
+    fn shift_look() -> Look {
+        standard().swap_remove(1)
+    }
+
+    #[test]
+    fn the_key_is_brightest_near_its_right_edge() {
+        let key = &panels()[0];
+        assert!((key.glow(0.9, -0.4) - 1.0).abs() < 1e-9);
+        assert!((key.glow(0.0, 0.0) - 0.8511).abs() < 1e-3, "{}", key.glow(0.0, 0.0));
+        assert!(key.glow(-0.95, -0.4) < 0.5 && key.glow(0.9, 0.98) < 0.3);
+    }
+
+    #[test]
+    fn what_is_shown_stays_under_the_ceiling() {
+        let im = Img::from_fn(3, 1, 4, |x, _| match x {
+            0 => [1.0, 1.0, 1.0, 1.0],
+            1 => [img::srgb_encode(0.2), img::srgb_encode(0.2), img::srgb_encode(0.2), 1.0],
+            _ => [1.0, 1.0, 1.0, 0.0],
+        });
+        let out = shown(&im, &Look::default());
+        let l = [0, 1, 2].map(|x| img::srgb_decode(out.get(x, 0, 0)));
+        assert!(l[0] < 0.5 && l[0] > 0.45, "{l:?}");
+        assert!((l[1] - 0.2).abs() < 1e-3 && l[2] == 0.0, "{l:?}");
+        assert!((bright_share(&im) - 1.0).abs() < 1e-6);
     }
 
     #[test]
