@@ -21,7 +21,7 @@
 //! | Speed | text | right pod window, unit's right edge x 595 | cap 60 | rank 2: tabular speed (Exo 2 400), its unit (cap 26) right-aligned in the window and the digits to its left |
 //! | Lamp band | arc band | (0, 0) | R 222..238, 270° from 7:30 clockwise | rank 3, rank 1 from the shift: the lit arc is the rpm, 0 to `EngineMaxRpm`, in the palette's primary (held under the shift colour's light from the first stage), the steady shift colour from the shift point, white-hot on the limiter with its end strobing |
 //! | Rpm | text | left pod window, right edge of "RPM" x −353 | cap 44 | rank 3: the rpm to the unit, held through the limiter bounce by a 100 rpm hysteresis, and "RPM" (cap 26) after it. A car that revs to 10,000 or more: x −336, cap 40, five cells (`RPM_FIVE`) |
-//! | Scale | text | R 264 | cap 20 | rank 5: thousands of rpm, "×1000" under the 0; no numeral on a neck |
+//! | Scale | text | outside R 257 | cap 20 | rank 5: thousands of rpm, "×1000" under the 0; no numeral on a neck |
 //! | Dish | disc | (0, 0) | R 203, chrome lip to R 216 | rank 4: the liquid metal and its standing waves, from the brim to the wall, where one line of light runs round it |
 //! | Response | text | left pod window, bottom line | cap 22 | rank 5: the surface's response frequency and the cylinder count, when the count is known |
 //! | Logo | rect | (440, 182) | 320 × 56 | rank 5: the car's logo or the custom name |
@@ -76,7 +76,8 @@ struct Geom {
     /// The lamp band's centre radius and width.
     band_r: f32,
     band_w: f32,
-    /// Where the scale's numerals sit.
+    /// The circle the scale's numerals stand on, and their cap: `Geom::numeral` rests each one
+    /// against it from outside.
     scale_r: f32,
     scale_cap: f32,
     /// The rev arc: its start (screen azimuth, clockwise from 3 o'clock) and sweep.
@@ -100,12 +101,23 @@ struct Geom {
     logo: Rect,
 }
 
+impl Geom {
+    /// The middle of the scale's numeral of `cells` digits at azimuth `a`. Its box rests on the circle
+    /// `scale_r` from outside, so the gap to the marks is the same all round the dial and a wide
+    /// numeral stands further out.
+    fn numeral(&self, a: f32, cells: u8) -> Vec2 {
+        let half = numeral_ink(cells, self.scale_cap) * 0.5;
+        let reach = half.x * a.cos().abs() + half.y * a.sin().abs();
+        Vec2::polar(self.dish, self.scale_r + reach, a)
+    }
+}
+
 const COCKPIT: Geom = Geom {
     dish: Vec2 { x: 0.0, y: 0.0 },
     metal_r: hardware::METAL_R,
     band_r: (hardware::BAND.0 + hardware::BAND.1) * 0.5,
     band_w: hardware::BAND.1 - hardware::BAND.0,
-    scale_r: 264.0,
+    scale_r: REDLINE_R + ZONE_W * 0.5 + NUMERAL_GAP,
     scale_cap: 20.0,
     arc_start: 0.75 * PI,
     arc_sweep: 1.5 * PI,
@@ -290,6 +302,10 @@ const FEATHER_DEG: f32 = 1.2;
 const TICK_R: (f32, f32) = (242.0, 247.0);
 const TICK_W: f32 = 2.0;
 const ZONE_W: f32 = 6.0;
+/// The clear black between a scale numeral and the widest mark outside the band (px). Until v26 every
+/// numeral was centred on R 264 whatever its width: at an 8,700 rpm limiter the "8" touched the
+/// stage zone, and at 12,000 the "11" lay on it.
+const NUMERAL_GAP: f32 = 3.0;
 /// The speed unit's cap, and its gap before it: the unit is right-aligned at the speed's x and
 /// the digits end this far left of it ("KM/H" is 4.0 caps of Exo 2 600, "MPH" 3.15).
 /// v19: 26 (from 24), with `PRINT_WEIGHT`, so the unit's strokes carry 2.5:1 through the glance
@@ -1086,7 +1102,7 @@ impl FaradayMandala {
             }
             let a = g.arc_start + g.arc_sweep * (rpm / max);
             let cells = if n * step >= 10 { 2 } else { 1 };
-            let at = Vec2::polar(g.dish, g.scale_r, a);
+            let at = g.numeral(a, cells);
             // A numeral that would land on a neck is left out: the ticks carry that thousand,
             // and no decal sits on the brushed metal (closing panel v15, finding 9).
             if numeral_on_neck(at - g.dish, cells, g.scale_cap) {
@@ -1462,6 +1478,12 @@ fn ink_at_most(ink: Color, cap: f32) -> Color {
 /// The registry constructor (`registry::REGISTRY`).
 pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
     Box::new(FaradayMandala::new(setup))
+}
+
+/// The ink of a scale numeral of `cells` digits at cap `cap`: Exo 2's widest tabular digits, 0.75 of
+/// the cap for one and 0.85 more for a second.
+fn numeral_ink(cells: u8, cap: f32) -> Vec2 {
+    vec2(cap * (0.75 + 0.85 * (f32::from(cells) - 1.0)), cap)
 }
 
 /// The inlay under a scale numeral centred at `at` (relative to the dish) of `cells` digits at cap

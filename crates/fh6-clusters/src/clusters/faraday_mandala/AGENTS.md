@@ -13,7 +13,7 @@ Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), 
 | Target | `concept`; benchmark: a laboratory photograph of Faraday waves |
 | Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
 | Design hat | 3C |
-| Penpot page | `07 · FaradayMandala`, `65dba100-933b-8017-8009-03d1c9ad1b9b`; board r13 `2eadf2da-5ce1-80cf-8009-22c2b824a493` for the metal, the rig and the brim; board r11 `516d8991-3899-8088-8009-1aba0f0597de` for the layout and the rev staging |
+| Penpot page | `07 · FaradayMandala`, `65dba100-933b-8017-8009-03d1c9ad1b9b`; board r13 `2eadf2da-5ce1-80cf-8009-22c2b824a493` for the metal, the rig and the brim, r13b `fbd3b344-0d6f-80c8-8009-22e100eb4d87` for the scale's numerals; board r11 `516d8991-3899-8088-8009-1aba0f0597de` for the layout and the rev staging |
 | Branch and PR | `claude/project-thread-hqrmcu`, PR 25 |
 | Chat | `local_c1f69d34-cb96-4999-91fb-fa3a4be93ea7` |
 

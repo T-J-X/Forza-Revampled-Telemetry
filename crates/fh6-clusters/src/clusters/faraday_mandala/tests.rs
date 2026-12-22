@@ -37,11 +37,12 @@ fn inside(r: Rect) -> bool {
 #[test]
 fn every_piece_stays_inside_the_cockpit_envelope() {
     let g = COCKPIT;
-    let outer = g.scale_r + g.scale_cap;
     // The scale's numerals sit on the arc's 270°, not below the dish: its lowest point is at the
     // arc's ends (7:30 and 4:30).
-    let low = g.dish.y + outer * (g.arc_start.sin()).max((g.arc_start + g.arc_sweep).sin());
-    assert!(low <= ENVELOPE.max.y, "scale reaches y {low}");
+    for a in [g.arc_start, g.arc_start + g.arc_sweep] {
+        let low = g.numeral(a, 2).y + g.scale_cap * 0.5;
+        assert!(low <= ENVELOPE.max.y, "scale reaches y {low}");
+    }
     assert!(g.dish.y + g.band_r + g.band_w * 0.5 <= ENVELOPE.max.y, "band");
     assert!(inside(g.logo));
     assert!(g.response.y + g.label_cap <= ENVELOPE.max.y);
@@ -104,8 +105,8 @@ fn the_readouts_sit_in_their_windows_and_the_gear_on_the_black_middle() {
     }
     assert!(g.response.x > left.min.x && g.response.y + g.label_cap * 0.5 < left.max.y);
     // The scale's numerals stay inside the plate's frame, the redline outside the ticks.
-    assert!(g.dish.y - g.scale_r - g.scale_cap * 0.5 > hardware::FRAME.min.y);
-    assert!(REDLINE_R - REDLINE_W * 0.5 >= TICK_R.1 && REDLINE_R + REDLINE_W * 0.5 < g.scale_r - g.scale_cap * 0.5);
+    assert!(g.dish.y - g.scale_r - g.scale_cap > hardware::FRAME.min.y);
+    assert!(REDLINE_R - REDLINE_W.max(ZONE_W) * 0.5 > TICK_R.1 && REDLINE_R + REDLINE_W.max(ZONE_W) * 0.5 < g.scale_r);
 }
 
 #[test]
@@ -721,7 +722,7 @@ fn the_static_ink_stays_under_the_cap() {
 fn a_numeral_that_would_land_on_a_neck_is_left_out() {
     let g = &COCKPIT;
     // An 8,700 rpm car: the "7" would land on the right neck, the "4" sits over the black.
-    let at = |rpm: f32| Vec2::polar(Vec2::ZERO, g.scale_r, g.arc_start + g.arc_sweep * (rpm / 8700.0));
+    let at = |rpm: f32| g.numeral(g.arc_start + g.arc_sweep * (rpm / 8700.0), 1) - g.dish;
     assert!(numeral_on_neck(at(7000.0), 1, g.scale_cap));
     assert!(!numeral_on_neck(at(4000.0), 1, g.scale_cap));
     // At most one numeral a side is lost, for every limiter: the scale still reads.
@@ -731,11 +732,9 @@ fn a_numeral_that_would_land_on_a_neck_is_left_out() {
             .map(|n| n as f32 * step * 1000.0)
             .take_while(|&r| r <= max + 1.0)
             .filter(|&r| {
-                numeral_on_neck(
-                    Vec2::polar(Vec2::ZERO, g.scale_r, g.arc_start + g.arc_sweep * (r / max)),
-                    1,
-                    g.scale_cap,
-                )
+                let cells = if r >= 10_000.0 { 2 } else { 1 };
+                let at = g.numeral(g.arc_start + g.arc_sweep * (r / max), cells);
+                numeral_on_neck(at - g.dish, cells, g.scale_cap)
             })
             .count();
         assert!(lost <= 2, "{max}: {lost} numerals lost");
@@ -745,7 +744,7 @@ fn a_numeral_that_would_land_on_a_neck_is_left_out() {
 #[test]
 fn the_legend_sits_under_the_0_inside_the_envelope_and_off_the_pods() {
     let g = &COCKPIT;
-    let at = Vec2::polar(g.dish, g.scale_r, g.arc_start) + vec2(0.0, LEGEND_DROP);
+    let at = g.numeral(g.arc_start, 1) + vec2(0.0, LEGEND_DROP);
     // "×1000" is 3.9 caps of Exo 2.
     let legend = Rect::from_center_size(at, vec2(3.9 * g.scale_cap, g.scale_cap));
     assert!(inside(legend), "legend at {legend:?}");
@@ -1354,11 +1353,40 @@ fn a_car_with_no_range_above_idle_leaves_the_surface_flat() {
 }
 
 #[test]
-fn the_scale_numerals_clear_the_ticks_and_the_plate_frame() {
-    // v22: with the crown gone every numeral sits at the scale's radius, clear of the ticks.
+fn no_scale_numeral_touches_a_mark_a_pod_or_the_logo_on_any_car() {
+    // Board r13b: until v26 the "8" of an 8,700 rpm car touched the stage zone and the "11" of a
+    // 12,000 rpm car lay on it, because every numeral was centred on one radius.
     let g = &COCKPIT;
-    assert!(g.scale_r - g.scale_cap * 0.5 > TICK_R.1);
-    assert!(g.dish.y - g.scale_r - g.scale_cap > hardware::FRAME.min.y);
+    let marks = REDLINE_R + REDLINE_W.max(ZONE_W) * 0.5;
+    for max in (4_000..=20_000).step_by(100) {
+        let step = if max > 12_000 { 2 } else { 1 };
+        for n in (0..=max / 1000).step_by(step) {
+            let cells = if n >= 10 { 2 } else { 1 };
+            let at = g.numeral(g.arc_start + g.arc_sweep * (n * 1000) as f32 / max as f32, cells);
+            let ink = Rect::from_center_size(at, numeral_ink(cells, g.scale_cap));
+            // The point of the ink nearest the dish's middle.
+            let near = vec2(
+                g.dish.x.clamp(ink.min.x, ink.max.x),
+                g.dish.y.clamp(ink.min.y, ink.max.y),
+            );
+            let gap = (near - g.dish).length() - marks;
+            assert!(
+                gap >= NUMERAL_GAP - 0.01,
+                "limiter {max}: the {n} comes within {gap} px of the marks"
+            );
+            assert!(
+                inside(ink) && ink.min.y > hardware::FRAME.min.y,
+                "limiter {max}: the {n} at {ink:?}"
+            );
+            assert!(ink.intersect(&g.logo).is_empty(), "limiter {max}: the {n} on the logo");
+            for sx in [-1.0, 1.0] {
+                assert!(
+                    hardware::side_rect(hardware::POD, sx).intersect(&ink).is_empty(),
+                    "limiter {max}: the {n} on a pod"
+                );
+            }
+        }
+    }
 }
 
 #[test]

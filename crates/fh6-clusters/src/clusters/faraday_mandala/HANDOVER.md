@@ -2171,6 +2171,7 @@ Orchestrator · Abstract's GF5, from the note of 2026-12-22 under RL13 (`REV-LIM
 - **Brim:** a 3 px roll of the lip's chrome at R 94 to 97 ends the waves round the gear.
 - **Shift colour:** the family's orange on every car (rule F, `Palette::with_family_shift`). A brand within 60° of hue of it builds up in the family's pale blue (rule G): 17 of 37, Porsche among them, listed by the test `every_brand_keeps_the_family_shift_and_builds_up_in_another_hue`.
 - **Gear numeral:** the shared entry plays at 0.7 of its slide and growth, and at 0.15 for a tenth gear, so no frame of a change crosses the brim (G23).
+- **Scale numerals:** each stands 3 px outside the amber and red marks, whatever its width and the car's limiter. Until now all were centred on one radius: on the review car the "8" touched the amber mark, and at a 12,000 rpm limiter the "11" lay on it. No panel named it. Board r13b (Penpot `fbd3b344-0d6f-80c8-8009-22e100eb4d87`, `boards\r13\r13b_numerals_clear.png`); the test `no_scale_numeral_touches_a_mark_a_pod_or_the_logo_on_any_car` walks every limiter from 4,000 to 20,000 rpm.
 
 **The reviewers' conditions**
 
