@@ -492,7 +492,7 @@ impl Cluster for TeslaAdas {
             &self.palette,
             input.t,
             dt,
-            input.reduced_flash,
+            input.limiter_style,
         );
         self.cue.update_on_limiter(&sig, 0.25, dt);
         self.rev = rev_progress(sig.rpm, sig.idle_rpm, self.palette.stages[0] * sig.shift_rpm);
@@ -524,8 +524,9 @@ impl Cluster for TeslaAdas {
         self.peaks.record(self.ball.ball());
 
         if self.started {
-            // A 2 Hz pulse after 0.5 s on the limiter itself (S4).
-            self.gear.update_on_limiter(sig.gear, sig.on_limiter, dt);
+            // A 2 Hz pulse after 0.5 s on the limiter itself (S4); none in the steady limiter style.
+            self.gear
+                .update_on_limiter_styled(sig.gear, sig.on_limiter, input.limiter_style, dt);
             self.power.update(self.power_target, dt);
         } else {
             // The cluster is rebuilt on every view change: start on the reading, not from zero.
@@ -923,5 +924,14 @@ mod tests {
                 assert!(JP_TEXT.contains(ch), "{ch} is drawn but not preloaded");
             }
         }
+    }
+
+    #[test]
+    fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
+        crate::no_gpu::assert_follows_the_limiter_style(
+            fh6_core::ClusterTheme::TeslaAdas,
+            TeslaAdas::new,
+            |dash, pal| (0..SEGMENTS as usize).map(|i| dash.shift.color_of(i, pal)).collect(),
+        );
     }
 }

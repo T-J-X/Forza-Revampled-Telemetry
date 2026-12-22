@@ -7,7 +7,7 @@ use crate::cluster::{inline_html, PAGE_CSS};
 use crate::{rel, Result, DT, H, MAX_GLYPH_PASSES, THUMB_FACTOR, W};
 use fh6_clusters::common::charm::{CharmDecl, CharmLane, Pendant};
 use fh6_clusters::registry;
-use fh6_core::{AppConfig, CarDatabase, CharmId, ClusterTheme, ColorMode, LogoZone, ScrimFit};
+use fh6_core::{AppConfig, CarDatabase, CharmId, ClusterTheme, ColorMode, LimiterStyle, LogoZone, ScrimFit};
 use fh6_gpu::GpuContext;
 use fh6_kit::scrim::Wash;
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
@@ -476,7 +476,7 @@ const STATES: &[OsdState] = &[
         caption: "Cluster tab · Limiter light at 2 Hz breath (reduced flash); never off",
         drive: false,
         setup: |h, c| {
-            c.reduced_flash = true;
+            c.limiter_style = LimiterStyle::Breath;
             revs_state(h, c, review_car(true), RowId::LimiterStyle)
         },
     },
@@ -673,7 +673,8 @@ impl Live {
             fonts: self.fonts,
             logo: &self.logo,
             view: self.view,
-            reduced_flash: cfg.reduced_flash,
+            limiter_style: cfg.limiter_style,
+            reduced_flash: cfg.limiter_style.reduced_flash(),
         };
         self.cluster.update(&input);
         self.charm.update(&input);
