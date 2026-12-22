@@ -52,6 +52,9 @@ const LENS: [f32; 2] = [242.0, 251.0];
 /// The lens's hottest part.
 const CORE: [f32; 2] = [243.5, 249.5];
 
+/// The closed ring round the gear cap: its inner and outer edge, counted from the cap's.
+const RING: [f32; 2] = [2.0, 8.0];
+
 /// How a dial of one size is laid out.
 #[derive(Debug, Clone, Copy)]
 struct Size {
@@ -66,10 +69,6 @@ struct Size {
     ten_x: f32,
     /// Half the lens at 12 o'clock (degrees).
     lens: f32,
-    /// The closed ring round the cap, inner and outer radius: at the shift point, and on the
-    /// limiter, where it is broader. Its red has less light than the shift's gold and has to stand
-    /// out at the glance as well.
-    ring: [[f32; 2]; 2],
     /// The halo of the closed ring: its width and level.
     halo: [f32; 2],
 }
@@ -81,7 +80,6 @@ const FULL: Size = Size {
     ten: 0.95,
     ten_x: 4.0,
     lens: 4.0,
-    ring: [[82.0, 88.0], [82.0, 90.5]],
     halo: [13.0, 0.35],
 };
 const COMPACT: Size = Size {
@@ -91,7 +89,6 @@ const COMPACT: Size = Size {
     ten: 0.87,
     ten_x: 6.0,
     lens: 4.9,
-    ring: [[108.0, 114.0], [106.5, 114.0]],
     halo: [9.0, 0.22],
 };
 
@@ -477,10 +474,11 @@ impl Dial {
             return;
         }
         let Size {
-            ring: [[inner, outer], wide],
+            cap,
             halo: [width, level],
             ..
         } = *self.size();
+        let [inner, outer] = RING.map(|edge| cap + edge);
         let r = (inner + outer) * 0.5;
         let ink = exposed(lamps.shift, AT_THE_SHIFT).lerp(exposed(lamps.limiter, ON_THE_LIMITER), light.red);
         let sweep = (359.5 * closed).max(2.0);
@@ -495,8 +493,9 @@ impl Dial {
             &Shape::ring(Vec2::ZERO, r, width),
             Shadow::new(Vec2::ZERO, 5.0, ink.with_alpha(on_screen(level))),
         );
-        let inner = inner + (wide[0] - inner) * light.red;
-        let outer = outer + (wide[1] - outer) * light.red;
+        // On the limiter it reaches in to the cap: red has less light than the shift's gold and
+        // has to stand out at the glance as well (RL20).
+        let inner = inner + (cap - inner) * light.red;
         p.fill(&Shape::ring(Vec2::ZERO, (inner + outer) * 0.5, outer - inner), ink);
     }
 
@@ -670,19 +669,19 @@ mod tests {
         const DIAL: f32 = 0.02;
         let ink = exposed(Lamps::OWN.limiter, ON_THE_LIMITER);
         // How much of a line's light is left in its middle.
-        let share = |[inner, outer]: [f32; 2]| {
-            let step = (outer - inner) / 400.0;
+        let share = |width: f32| {
+            let step = width / 400.0;
             let light = |i: i32| (-0.5 * ((i as f32 - 199.5) * step / BLUR).powi(2)).exp();
             (0..400).map(light).sum::<f32>() * step / (BLUR * std::f32::consts::TAU.sqrt())
         };
-        let [shift, limiter] = FULL.ring;
-        let ring = ink.luminance() * share(limiter) + DIAL * (1.0 - share(limiter));
+        let [shift, limiter] = [RING[1] - RING[0], RING[1]].map(share);
+        let ring = ink.luminance() * limiter + DIAL * (1.0 - limiter);
         assert!((ring + 0.05) / (DIAL + 0.05) >= 3.0, "{ring}");
         // Still a red, and still under the shift's gold.
         let [r, g, b, _] = ink.to_srgb8();
         assert!(r > 250 && g < 110 && b < 75, "{r:02X}{g:02X}{b:02X}");
         let gold = exposed(Lamps::OWN.shift, AT_THE_SHIFT);
-        assert!(ink.luminance() * share(limiter) < gold.luminance() * share(shift));
+        assert!(ink.luminance() * limiter < gold.luminance() * shift);
     }
 
     #[test]
@@ -709,9 +708,7 @@ mod tests {
     fn the_gear_and_its_ring_stay_clear_of_the_figures() {
         // The nearest a figure comes to the centre: scale.rs, full and compact.
         for (size, nearest) in [(FULL, 123.0), (COMPACT, 114.0)] {
-            for [inner, outer] in size.ring {
-                assert!(size.cap <= inner && inner < outer && outer <= nearest, "{size:?}");
-            }
+            assert!(size.cap + RING[1] <= nearest, "{size:?}");
             assert!(size.gear * 0.5 + size.gear_y < size.cap - 7.0);
         }
     }
