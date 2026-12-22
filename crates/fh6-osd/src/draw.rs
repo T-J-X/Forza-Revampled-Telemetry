@@ -723,13 +723,11 @@ fn focus_echo(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, cx: f32) {
         return;
     }
     let up = ECHO_LIFT * lift;
-    // The Every car shift point says so: the current car's section has a Shift point too.
-    let echo_label = if row == RowId::ShiftPoint && inp.ctl.edit.revs.shown() {
-        "Shift point \u{b7} every car"
-    } else {
-        model::label(row, inp.fit)
-    };
-    p.text(vec2(cx, 740.0 - up), echo_label, &centered(ink.echo_label()));
+    p.text(
+        vec2(cx, 740.0 - up),
+        model::label(row, inp.fit),
+        &centered(ink.echo_label()),
+    );
     let mut value = Line::new();
     if model::is_revs_row(row) {
         // The value without its share of the redline (the rev map under it shows that), and
