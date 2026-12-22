@@ -12,7 +12,7 @@
 
 ## Next action
 
-In a copy of `boards\r2_1\gen\twin_board_r2_1.py` for r3, write a second `tacho()` to the measured dial: 221 degrees, the tick circle of `speedo()`, the zone inside the tick band, the gear in the cut-out, the pointer over a flat hub. In both versions let the caution zone and the red sector hold steady on the limiter, and only the last piece of the zone, at the limiter end, strobe white-hot. The proof is a strip at 1:1 of the on frame, the off frame and their difference, with a box of 42 px at most, glow included.
+In a copy of `boards\r2_1\gen\twin_board_r2_1.py` for r3, rewrite `tacho()` to the measured dial: 221 degrees, the tick circle of `speedo()`, the zone inside the tick band, the gear in the cut-out, the pointer over a flat hub. Let the caution zone and the red sector hold steady on the limiter, and only the last piece of the zone, at the limiter end, strobe white-hot. The proof is a strip at 1:1 of the on frame, the off frame and their difference, with a box of 42 px at most, glow included.
 
 ## Left, in order
 
@@ -20,7 +20,9 @@ In a copy of `boards\r2_1\gen\twin_board_r2_1.py` for r3, write a second `tacho(
 Lane: Penpot, a review
 One round, so that Lead · Design is asked once, with EU beside the board:
 - The strobe above, checked also for a car whose shift and limiter lie far apart. At 7,000 and 8,000 on an 8,000 scale the red sector is 99 px long, and only its last 24 px may strobe, with 2 px of glow: 33 px deep, that fills the box.
-- The tachometer twice, as passed and as measured. On both dials: openings without rings, the pointer over its hub, orange LCDs, no 0 on the speedometer, the red mark at 55 on the mph face. The quarter gauges inside the hood, with their blue and red blocks.
+- The tachometer as measured: 221 degrees on every car, and the gear in the cut-out one layer down, without a box. That is what makes it this dial. On the review car the end of the zone then stands about 96 px from the cut-out, near enough for RL20 (Lead · Design, 2026-12-22, no. 193).
+- On both dials no grey rings, the pointers over their hubs, and orange-red LCDs. The gear has the heavier strokes that reach 7.7:1: `#FF9A50`, 4 px wider (Lead · Design, 2026-12-22, no. 194).
+- No 0 on the speedometer, and the red mark at 55 on the mph face. The quarter gauges inside the hood, with their blue and red blocks.
 - The "BRAND / NAME" box in the speedometer becomes the Porsche logo or TJX, readable at 1:1. The box is 92 x 30 px, where the Porsche wordmark is 7 px high; at 220 x 44 it is 16 px high. The real M5 wears its badge on the mask between the dials, and Alpina prints its name there, so look for the room there, clear of the charm.
 - The hood view, which has no logo today, gets one, and the same dials.
 - The compact layout: 1200 x 540, gear at least 168 high, speed 84, other text 42, over the GT-R at 1:1 and the Subaru (`D:\FH6\orchestrators\scrim\compact\COMPACT-BOX.md`). Left out, it costs a second board round before the dash ships.
@@ -80,7 +82,5 @@ Done when: every closing line is answered, orch-retro has run the six-lead panel
 
 | Question | Who answers | Since |
 |---|---|---|
-| The tachometer on r3: as passed (270 degrees, gear in a box) or as measured (221 degrees, gear in the cut-out)? On the review car the end of the zone would stand about 96 px from the cut-out, against 105 px from the gear window now (RL20). | Lead · Design, on r3 | 2026-12-22 |
-| May the grey rings go, the pointers lie over their hubs, and the LCDs turn from peach to orange? The passed board has all three. | Lead · Design, on r3 | 2026-12-22 |
 | May copies of the web photos of the real cluster be kept on the FH6 drive? The comparison sheets need them. | TJX, asked through the desk; no answer on file | 2026-12-15 |
 | Are fuel, tyre temperature, world position and the sign of lateral G right in the real game? | the coordinator, at the real-game check | 2026-12-15 |

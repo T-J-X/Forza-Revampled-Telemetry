@@ -7,16 +7,16 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 | Step | Load | For this dash |
 |---|---|---|
 | Board v1r5 | `fh6-hmi-design-rules`, `design:design-critique`, `penpot` MCP on one writer | Draft offline first with `visual-review.exe render-svg`: the lens, the blades, the four rev states, gear "10", the compact frame |
-| Glass study for R0 | `rust-best-practices`, `optical-oled-physics-audit` | `OpticalGlass` over nine seams and a numeral at r 216 and at r 240, both under the studio map |
+| Glass study for R0 | `rust-best-practices`, `optical-oled-physics-audit` | `OpticalGlass` of r 216 over nine seams and a numeral, under the studio map |
 | Studio panorama | `comfyui-hero-textures` | A soft window and softbox for the front element to mirror. Raw scene words only |
 | Barrel, rings and blades | `film-grade-hardware`, `blender-hero-assets` | The table below, one scene |
 | Code | `rust-best-practices`, `instrument-motion` | The iris maths in a file with no painter, with its tests |
-| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | The ring of light on the held limiter, also at scale 1.26; the gear against the blades |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | The one flashing piece on the held limiter, with the ring of light steady; the gear against the blades |
 | Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3B) | Run by orch-liquid-glass |
 
 ## Blender plan
 
-Nothing is rendered for this layout yet and the recipe is empty. On board v1r4 the barrel is one flat near-black disc, the blades are nine thin lines and the turned ring is two grey wedges. The parts stand below in the order a hand would lift them out, front to back. The radii are the proposal for v1r5; v1r4 has the turned ring at r 206 to 240 under the glass and the name ring at r 240 to 256.
+Nothing is rendered for this layout yet and the recipe is empty. On board v1r4 the barrel is one flat near-black disc, the blades are nine thin lines and the turned ring is two grey wedges. The parts stand below in the order a hand would lift them out, front to back. The glass of r 216 is settled, the other radii are the proposal for v1r5; v1r4 has the turned ring at r 206 to 240 under the glass and the name ring at r 240 to 256.
 
 | Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
 |---|---|---|---|---|---|
@@ -32,7 +32,7 @@ Nothing is rendered for this layout yet and the recipe is empty. On board v1r4 t
 
 Not built: pins, slots and drive ring, which sit at r 310 behind the barrel, and the rear glass, because the middle behind the gear stays black.
 
-How the blades get on screen (proposal): one scene with rings, wall, stop and all nine blades, rendered at 37 steps of closing, 2 px apart. The dash picks the two nearest steps by the opening, not by time, and cross-fades them. The edge of the light is drawn live and exact, so the reading never steps. Then the overlap and every shadow are real. RESEARCH.md 0.6 chose live arcs of kit metal instead; on v1r4 plain arcs read as line art, so they stay as the fallback without assets. If the three light keys differ by less than 0.01 on the blades, ship one key for them.
+How the blades get on screen (proposal): one scene with rings, wall, stop and all nine blades, rendered at 32 steps of closing, 2 px apart. The dash picks the two nearest steps by the opening, not by time, and cross-fades them. The edge of the light is drawn live and exact, so the reading never steps. Then the overlap and every shadow are real. RESEARCH.md 0.6 chose live arcs of kit metal instead; on v1r4 plain arcs read as line art, so they stay as the fallback without assets. If the three light keys differ by less than 0.01 on the blades, ship one key for them.
 
 ## Motion plan
 
@@ -40,26 +40,26 @@ No code exists. Constants come from RESEARCH.md, the design tokens, the motion s
 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
-| Blade swing, the one value | rpm from idle to shift point | 13.34 degrees x share, span at least 100 rpm; token spring `ribbon` (0.070 s, 0.9) with feed-forward, none for 0.15 s after a gear change; never past the data, as `approach` in `common/tach.rs` | no picture of its own | proposal |
-| Iris opening | the swing | centre distance 2 x 310 x sin(swing / 2), 72 px at the end; stops at r 128 | blade steps, two cross-faded | proposal |
-| Turn of the opening | the swing | half of it, 6.67 degrees at most, against the way the seams run out | the same | proposal |
-| Seams | the swing | end where cos(angle) = distance / 400; outer end moves 3.7 degrees in all | the same | proposal |
-| Dead travel | the swing | the lip hides the first 3 px, 4% of the range | the lip in the plate | proposal |
+| Blade swing, the one value | rpm from idle to shift point | 11.48 degrees x share, span at least 100 rpm; token spring `ribbon` (0.070 s, 0.9) with feed-forward, none for 0.15 s after a gear change; never past the data, as `approach` in `common/tach.rs` | no picture of its own | proposal |
+| Iris opening | the swing | centre distance 2 x 310 x sin(swing / 2), 62 px at the end; stops at r 138 | blade steps, two cross-faded | proposal |
+| Turn of the opening | the swing | half of it, 5.74 degrees at most, against the way the seams run out | the same | proposal |
+| Seams | the swing | end where cos(angle) = distance / 400; outer end moves 3.2 degrees in all | the same | proposal |
+| Dead travel | the swing | the lip hides the first 3 px, 5% of the range | the lip in the plate | proposal |
 | Re-open after an upshift | gear change, then rpm | token spring `snap` (0.102 s, no overshoot); one-frame flash on the stop's lip (token `gearChange`), not on the dark seams, left out with reduced flash | the same | proposal |
-| Ring of light | area of the opening | one lamp through a smaller hole: 0.70 x area at the shift / area now, so 0.07 at idle, 0.14 at half, 0.41 at nine tenths, 0.70 at the shift | `Gradient::radial` in a `Shape::Polygon` of the exact opening | proposal |
+| Ring of light | area of the opening | one lamp through a smaller hole: 0.70 x area at the shift / area now, so 0.14 at idle, 0.25 at half, 0.53 at nine tenths, 0.70 at the shift | `Gradient::radial` in a `Shape::Polygon` of the exact opening | proposal |
 | Shift | `shift_rpm`, `no_shift_cue` | ring and nine arcs steady on their own frame | gradient, arcs | proposal |
-| Limiter | `on_limiter` | ring of light, r 118 to 128, at 10 Hz, lit first, a fifth of the light in the dark half, at most 2 px of glow; 2 Hz breath with reduced flash; iris held | `Strobe::LIMITER` with a `StrobeClock` | proposal |
+| Limiter | `on_limiter` | one piece of at most 42 px with its glow, dark until the limiter, at 10 Hz, lit first, a fifth of the light in the dark half; 2 Hz breath with reduced flash; ring of light and iris held | `Strobe::LIMITER` with a `StrobeClock` | proposal |
 | Turned ring's highlight | `g_lat` | `VirtualLight`: -135 degrees, up to 25 more at 1.5 g, 0.150 s | brushed kit metal | proposal |
-| Window in the front element | `g_lat` | the same `VirtualLight`, so that ring and glass show one light | `OpticalGlass` | proposal |
+| Window in the front element | `g_lat` | the same `VirtualLight`, so that ring and glass show one light; its swing never brings the window over the gear | `OpticalGlass` | proposal |
 | Ladder | `g_long` | 13 marks of 0.25 g, hysteresis on the lit mark | marks | proposal |
 | Boost figure | `boost_psi` in bar | shown above 0.05 bar, hysteresis | text | proposal |
 | Depth under G | `g_lat`, `g_long` | token `parallax`: gear 0, blades 2, ring 4 px per g | offsets | proposal |
 
 ## Reuse
 
-- `Profile::magnifier(216.0, 1.15, 1.7682)` for the front element, with the gear under it: cap 174 is seen at 200. Traced: r 128 shows content r 111.6 and r 200 shows 177.9, so in the content plane the blades have radius 177.9 and centres 0 to 66.3 px. At 240 it is 111.5 and 175.8. `contact_image_radius` returns these; the 173.9 of RESEARCH.md is the paraxial value.
+- `Profile::magnifier(216.0, 1.15, 1.7682)` for the front element, with the gear under it: cap 174 is seen at 200. Traced: r 138 shows content r 120.4 and r 200 shows 177.9, so in the content plane the blades have radius 177.9 and centres 0 to 57.4 px. `contact_image_radius` returns these; the 173.9 of RESEARCH.md is the paraxial value.
 - `Brushed::from_principled(0.3, 0.85, Grooves::Concentric(..))` on `OpticalGlass::metal` for the turned ring.
-- `common::liquid::atlas_cell(cols, rows, 37, 1.0, index as f32)` for the blade steps, the index held at 36 because the function wraps.
+- `common::liquid::atlas_cell(cols, rows, 32, 1.0, index as f32)` for the blade steps, the index held at 31 because the function wraps.
 - `HeroGear`, `TabularSpeed`, `VirtualLight`, `signed_bar::SignedSource::LongitudinalG`, `label::shy` for boost, `label::logo_zone`.
 - The pilot's studio map, `assets/clusters/liquid_glass/studio_env.png`, until this dash has its own.
 - `Part::lathe` with one material per band, `Part::mesh`, `Scene::swing` and `Frame::scaled(2.0)` in the hero library.
@@ -74,7 +74,7 @@ cargo test -p fh6-clusters aperture_nine
 cargo test -p fh6-clusters --test dash_gates
 cargo run --release -p asset-forge -- --masters aperture_nine build --set aperture_nine
 cargo run --release -p preview-export -- --cluster ApertureNine --out D:\FH6\dashes\aperture_nine\renders\<date>_<label>
-cargo run --release -p visual-review -- flash <render folder>\ApertureNine\held_sequence --frames 45-71 --scale 1.26
+cargo run --release -p visual-review -- flash <render folder>\ApertureNine\held_sequence --frames 45-71
 ```
 
 ## Gaps

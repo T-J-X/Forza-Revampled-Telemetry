@@ -11,12 +11,12 @@
 - Tools · Blender asks for every look test on the card, all variants in one hold, none on the CPU (mail, 09:17 UTC).
 - BugattiTourbillon still goes first on the lanes and in reviews (2026-12-22, 05:48 UTC).
 - Needs: the 3070 and a review for r7, then a build slot, WSL goldens and a panel seat.
-- No ComfyUI tile or panorama until the fix of asset-forge's tile step is on `main` (BRIEFING, 2026-12-22 10:17 UTC; branch `claude/tools-comfy-tile-seam`). `haze_a`, although passed, has to be held against its 1024 px base at 1:1; if it is damaged it is made again.
+- The tile step of asset-forge is mended on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` first, then ComfyUI tiles and panoramas may run again. `haze_a`, although passed, has to be held against its 1024 px base at 1:1; if it is damaged it is made again.
 - These pages were rewritten on 2026-12-21 from `9c68c201`. The old ones are in `D:\FH6\dashes\neural_cyber_synapse\archive\pages_2026-12-21\`.
 
 ## Next action
 
-Look test 3 is waiting for the card. Put the shape right before its turn comes, so that it is rendered and judged once. In the folder `port` of `D:\FH6\dashes\neural_cyber_synapse\boards\r7_src\`: the fork lifts and the tips in `grow.py`, the neck in `body.py`, the light guide in `scene.py` (values in SKILLS.md, "Forks, trunk and light"), and one ending drawn both ways. Skin it again, about six minutes on the CPU. Post the render beside the GFP and the Golgi cell with all three bodies at one width.
+Look test 3 is waiting for the card. Put the shape right before its turn comes, so that it is rendered and judged once. In the folder `port` of `D:\FH6\dashes\neural_cyber_synapse\boards\r7_src\`: the fork lifts and the tips in `grow.py`, the neck in `body.py`, the light guide in `scene.py` (values in SKILLS.md, "Forks, trunk and light"), and the sixteen endings: another cell's bulb over a small cup on our thin tip, in place of the buds of `grow.py` (item 1). Skin it again, about six minutes on the CPU. Post the render beside the GFP and the Golgi cell with all three bodies at one width.
 
 ## Left, in order
 
@@ -28,9 +28,12 @@ Lane: the 3070, a review, Penpot
 - The gear's own steady cue at the shift (RL20). In the 09:08 pictures the numeral is the same in every state: ask whether the lit threads round it are the cue, or give it one.
 - The same layout in the 1200 x 540 box on the GT-R and the Subaru (posted 08:45), so that no second layout follows. Three things fail there today: the lit part runs from y -290 to 228, so set it 31 px lower in the box or the crown is cut; MPH is 28 px high and must be 42; THR, BRK and STR are 22 px, so leave them out in a tight binnacle.
 - A thumbnail beside EvaBioSync, SolarisWarpCore and ArcLadderCascade, and the housing for the no-wheel cockpit.
-- The open questions below, in the same request. After the yes, the board goes into Penpot.
+- The endings: another cell's bulb over a small cup on our thin tip. That is a synapse, and it is the dash's name. Put a real photo of one beside it in the request; if the photo shows it otherwise, the photo wins (Lead · Design, 2026-12-22, no. 232).
+- No drops on an upshift, not even as sparks (Lead · Design, 2026-12-22, no. 233).
+- No clutch gap, no 2 px lean and no start-up. The white lamp sits where the gap would open, a lean of 2 px is not seen, and the first climb of the light with the revs is the start-up (Lead · Design, 2026-12-22, no. 234).
+- After the yes, the board goes into Penpot.
 
-Done when: Lead · Design passes r7 in the cockpit and in the box, and has answered the questions; a blind viewer tells the four dashes apart.
+Done when: Lead · Design passes r7 in the cockpit and in the box, with the photo of a synapse beside the endings; a blind viewer tells the four dashes apart.
 - Done: no
 
 ### 2. One render for every plate
@@ -41,7 +44,7 @@ Done when: Asset check passes A1 to A12 on every key, and Lead · Design passes 
 
 ### 3. Code for r7
 Lane: a build slot
-Merge `origin/main`. The new points in `tree.rs`; the plates; one strobe on `on_limiter`, the rest on `limiter_held`; no gear pulse; the dip in the branches the light has left. Write the runtime haze with `--only neuropil_haze_1440` and restore the shared ledgers. The dash's row in the telemetry matrix names only rpm, max rpm, gear and speed: add throttle, brake, steer, lateral G and what else r7 reads.
+Merge `origin/main`. The new points in `tree.rs`; the plates; one strobe on `on_limiter`, the rest on `limiter_held`; no gear pulse; the twelve drops and the clutch gap taken out (item 1); the dip in the branches the light has left. Write the runtime haze with `--only neuropil_haze_1440` and restore the shared ledgers. The dash's row in the telemetry matrix names only rpm, max rpm, gear and speed: add throttle, brake, steer, lateral G and what else r7 reads.
 Done when: the dash tests, `dash_gates`, clippy and `fmt` pass on the head.
 - Done: no
 
@@ -74,7 +77,4 @@ Done when: every closing line is answered, the six-lead panel has run, each conf
 
 | Question | Who answers | Since |
 |---|---|---|
-| The endings: buds of our own branch, as in `grow.py`, or another cell's bulb over a small cup on our thin tip? A dendrite has the second. Send the photo of a synapse with it: a photo wins over an earlier answer (mail, 09:33 UTC) | Lead · Design, in the R0 of r7 | 2026-12-22 |
-| The upshift's twelve drops: 2 px sparks, or none? Until then none on the board | Lead · Design, in the R0 of r7 | 2026-12-22 |
-| Do the clutch gap, the 2 px lean and the start-up stay? r7 draws none of them. If the gap goes, the next question goes too | Lead · Design, in the R0 of r7 | 2026-12-22 |
-| Does the clutch field match the game? | a real packet from the game, through Orchestrator · Sci-Fi | 2026-11-28 (RESEARCH.md) |
+| Which real photo of a synapse stands beside the endings? `SOURCES.md` in `D:\FH6\dashes\neural_cyber_synapse\references\` lists none yet. If it shows an ending otherwise, the photo wins (no. 232) | the dash's chat finds it, before the R0 of r7 | 2026-12-22 |
