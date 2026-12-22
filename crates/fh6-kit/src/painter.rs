@@ -584,6 +584,7 @@ impl<'f> Painter<'f> {
             backdrop_px: self.state.segment.backdrop_px,
             mirror: Rect::EMPTY,
             bounds: Rect::EMPTY,
+            glass: false,
         });
         self.segment_open = true;
         true
@@ -713,6 +714,7 @@ impl<'f> Painter<'f> {
         }
         if let Some(seg) = self.scene.segments.last_mut() {
             seg.draws.end = self.scene.draws.len() as u32;
+            seg.glass |= is_glass;
         }
     }
 

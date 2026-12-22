@@ -443,7 +443,10 @@ struct World {
 #[derive(Debug)]
 pub(crate) struct Renderer {
     shape_bgl: wgpu::BindGroupLayout,
+    /// One pipeline per blend mode, without the glass code.
     shape_pipelines: [wgpu::RenderPipeline; 4],
+    /// The additive one with the glass code: every glass draw is additive (`Painter::push`).
+    glass_pipeline: wgpu::RenderPipeline,
     post_bgl: wgpu::BindGroupLayout,
     post_layout: wgpu::PipelineLayout,
     post_module: wgpu::ShaderModule,
@@ -630,7 +633,8 @@ impl Renderer {
                 shader_location: 8,
             },
         ];
-        let make_shape = |mode: BlendMode| {
+        let make_shape = |mode: BlendMode, glass: bool| {
+            let constants = [("GLASS", f64::from(u8::from(glass)))];
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some("fh6-kit shape pipeline"),
                 layout: Some(&shape_layout),
@@ -659,7 +663,10 @@ impl Renderer {
                 fragment: Some(wgpu::FragmentState {
                     module: &shape_module,
                     entry_point: Some("fs_main"),
-                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                    compilation_options: wgpu::PipelineCompilationOptions {
+                        constants: &constants,
+                        ..Default::default()
+                    },
                     targets: &[
                         Some(wgpu::ColorTargetState {
                             format: SCENE_FORMAT,
@@ -677,7 +684,8 @@ impl Renderer {
                 cache: None,
             })
         };
-        let shape_pipelines = BlendMode::ALL.map(make_shape);
+        let shape_pipelines = BlendMode::ALL.map(|mode| make_shape(mode, false));
+        let glass_pipeline = make_shape(BlendMode::Add, true);
 
         let post_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("fh6-kit post layout"),
@@ -809,6 +817,7 @@ impl Renderer {
         Self {
             shape_bgl,
             shape_pipelines,
+            glass_pipeline,
             post_bgl,
             post_layout,
             post_module,
@@ -1791,7 +1800,11 @@ impl Renderer {
                                 if bound_blend.is_none() {
                                     pass.set_bind_group(0, &group, &dyn_offsets);
                                 }
-                                pass.set_pipeline(&self.shape_pipelines[blend.index()]);
+                                pass.set_pipeline(if seg.glass && *blend == BlendMode::Add {
+                                    &self.glass_pipeline
+                                } else {
+                                    &self.shape_pipelines[blend.index()]
+                                });
                                 bound_blend = Some(*blend);
                             }
                             if bound_image != Some(*image) {

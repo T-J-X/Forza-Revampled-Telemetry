@@ -90,6 +90,8 @@ struct Clip {
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;
+// Whether this pipeline draws the glass paints. Everything else runs a much smaller program.
+override GLASS: bool = true;
 @group(0) @binding(1) var<storage, read> paints: array<Paint>;
 @group(0) @binding(2) var<storage, read> clips: array<Clip>;
 @group(0) @binding(3) var<storage, read> points: array<vec2<f32>>;
@@ -502,13 +504,14 @@ fn blob_field(p: vec2<f32>, first: u32, count: u32, k: f32) -> vec4<f32> {
 
 // ---------------------------------------------------------------- paint
 
-fn ramp(pa: Paint, t_in: f32) -> vec4<f32> {
-    let n = pa.head.y;
+fn ramp(idx: u32, t_in: f32) -> vec4<f32> {
+    let head = paints[idx].head;
+    let n = head.y;
     if (n == 0u) {
         return vec4<f32>(0.0);
     }
     var t = t_in;
-    let spread = pa.head.z;
+    let spread = head.z;
     if (spread == 1u) {
         t = fract(t);
     } else if (spread == 2u) {
@@ -517,14 +520,14 @@ fn ramp(pa: Paint, t_in: f32) -> vec4<f32> {
     } else {
         t = clamp(t, 0.0, 1.0);
     }
-    var c = pa.colors[0];
-    var prev_o = pa.offsets[0].x;
+    var c = paints[idx].colors[0];
+    var prev_o = paints[idx].offsets[0].x;
     if (t <= prev_o) {
         return c;
     }
     for (var i = 1u; i < n; i = i + 1u) {
-        let o = pa.offsets[i / 4u][i % 4u];
-        let next = pa.colors[i];
+        let o = paints[idx].offsets[i / 4u][i % 4u];
+        let next = paints[idx].colors[i];
         if (t <= o) {
             let span = o - prev_o;
             let k = select(1.0, (t - prev_o) / span, span > 1e-6);
@@ -540,65 +543,64 @@ fn ramp(pa: Paint, t_in: f32) -> vec4<f32> {
 // swung right), mixed by g3.xyz and lit by a soft pool (colors[1]: centre and 1 / half size;
 // colors[2]: the light away from it and what it adds; g3.w: a clear coat's haze). The pool falls
 // off slowly over near-black, so it is dithered by one 8-bit sRGB step (black stays black).
-fn relight(pa: Paint, p: vec2<f32>, px: f32, c: vec4<f32>) -> vec4<f32> {
-    let q = (p - pa.colors[1].xy) * pa.colors[1].zw;
+fn relight(idx: u32, p: vec2<f32>, px: f32, c: vec4<f32>) -> vec4<f32> {
+    let q = (p - paints[idx].colors[1].xy) * paints[idx].colors[1].zw;
     let pool = exp(-1.6 * dot(q, q));
-    let lit = dot(c.rgb, pa.g3.xyz) * (pa.colors[2].x + pa.colors[2].y * pool) + pa.g3.w * pool * c.a;
+    let lit = dot(c.rgb, paints[idx].g3.xyz) * (paints[idx].colors[2].x + paints[idx].colors[2].y * pool) + paints[idx].g3.w * pool * c.a;
     let at = floor(p * px);
     let dither = (hash2(at) + hash2(at + 37.0) - 1.0) * min(lit, 1.0 / (255.0 * 12.92));
     return vec4<f32>(vec3<f32>(lit + dither), c.a);
 }
 
-fn sample_image_paint(pa: Paint, p: vec2<f32>, px: f32) -> vec4<f32> {
-    let rect_min = pa.g0.xy;
-    let rect_size = max(pa.g0.zw, vec2<f32>(1e-6));
+fn sample_image_paint(idx: u32, p: vec2<f32>, px: f32) -> vec4<f32> {
+    let rect_min = paints[idx].g0.xy;
+    let rect_size = max(paints[idx].g0.zw, vec2<f32>(1e-6));
     var rel = (p - rect_min) / rect_size;
-    if (pa.head.z == 1u) {
+    if (paints[idx].head.z == 1u) {
         rel = fract(rel);
     }
-    let uv = pa.g1.xy + rel * pa.g1.zw;
-    let tex = pa.g2.xy;
-    let texels_per_px = (abs(pa.g1.zw) * tex / rect_size) / max(px, 1e-6);
-    let lod = clamp(log2(max(max(texels_per_px.x, texels_per_px.y), 1e-6)), 0.0, max(pa.g2.z - 1.0, 0.0));
+    let uv = paints[idx].g1.xy + rel * paints[idx].g1.zw;
+    let tex = paints[idx].g2.xy;
+    let texels_per_px = (abs(paints[idx].g1.zw) * tex / rect_size) / max(px, 1e-6);
+    let lod = clamp(log2(max(max(texels_per_px.x, texels_per_px.y), 1e-6)), 0.0, max(paints[idx].g2.z - 1.0, 0.0));
     var c: vec4<f32>;
-    if (pa.head.z == 1u) {
+    if (paints[idx].head.z == 1u) {
         c = textureSampleLevel(image, samp_rep, uv, lod);
     } else {
         c = textureSampleLevel(image, samp, uv, lod);
     }
-    if (pa.g2.w > 0.5) {
+    if (paints[idx].g2.w > 0.5) {
         c = vec4<f32>(c.rgb * c.a, c.a);
     }
-    if (pa.head.y == 1u) {
-        c = relight(pa, p, px, c);
+    if (paints[idx].head.y == 1u) {
+        c = relight(idx, p, px, c);
     }
-    return c * pa.colors[0];
+    return c * paints[idx].colors[0];
 }
 
 fn eval_paint(idx: u32, solid: vec4<f32>, p: vec2<f32>, px: f32) -> vec4<f32> {
     if (idx == 0u) {
         return solid;
     }
-    let pa = paints[idx];
-    let k = pa.head.x;
+    let k = paints[idx].head.x;
     if (k == P_SOLID) {
-        return pa.colors[0];
+        return paints[idx].colors[0];
     }
     if (k == P_LINEAR) {
-        let a = pa.g0.xy;
-        let b = pa.g0.zw;
+        let a = paints[idx].g0.xy;
+        let b = paints[idx].g0.zw;
         let ab = b - a;
-        return ramp(pa, dot(p - a, ab) / max(dot(ab, ab), 1e-12));
+        return ramp(idx, dot(p - a, ab) / max(dot(ab, ab), 1e-12));
     }
     if (k == P_RADIAL) {
-        return ramp(pa, length(p - pa.g0.xy) / pa.g0.z);
+        return ramp(idx, length(p - paints[idx].g0.xy) / paints[idx].g0.z);
     }
     if (k == P_CONIC) {
-        let q = p - pa.g0.xy;
-        return ramp(pa, wrap_angle(atan2(q.y, q.x) - pa.g0.z) / TAU);
+        let q = p - paints[idx].g0.xy;
+        return ramp(idx, wrap_angle(atan2(q.y, q.x) - paints[idx].g0.z) / TAU);
     }
     if (k == P_IMAGE) {
-        return sample_image_paint(pa, p, px);
+        return sample_image_paint(idx, p, px);
     }
     return vec4<f32>(0.0);
 }
@@ -1479,24 +1481,23 @@ fn fs_main(in: VsOut) -> FsOut {
     }
 
     // Glass writes the change it makes to the scene (blended additively).
-    if (in.ids.y != 0u && paints[in.ids.y].head.x == P_GLASS) {
+    if (GLASS && in.ids.y != 0u && paints[in.ids.y].head.x == P_GLASS) {
         out.color = glass_delta(in, p, d, frag) * cov;
         return out;
     }
-    if (in.ids.y != 0u && paints[in.ids.y].head.x == P_OPTIC) {
+    if (GLASS && in.ids.y != 0u && paints[in.ids.y].head.x == P_OPTIC) {
         out.color = optic_glass(in, p, frag, kind, flags) * cov;
         return out;
     }
 
     var color: vec4<f32>;
     if (kind == K_NINESLICE) {
-        let pa = paints[in.ids.y];
-        let uv = pa.g1.xy + nine_uv * pa.g1.zw;
+        let uv = paints[in.ids.y].g1.xy + nine_uv * paints[in.ids.y].g1.zw;
         var c = textureSampleLevel(image, samp, uv, 0.0);
-        if (pa.g2.w > 0.5) {
+        if (paints[in.ids.y].g2.w > 0.5) {
             c = vec4<f32>(c.rgb * c.a, c.a);
         }
-        color = c * pa.colors[0];
+        color = c * paints[in.ids.y].colors[0];
     } else {
         color = eval_paint(in.ids.y, in.color, paint_pos, px);
     }

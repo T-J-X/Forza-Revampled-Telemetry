@@ -192,6 +192,9 @@ pub(crate) struct Segment {
     /// blurred layer is blurred and composited only inside it, so a small blurred layer stays
     /// cheap when something else (the OSD) makes the work rectangle the whole screen.
     pub bounds: Rect,
+    /// Whether any of its draws is glass. Not the same as having a backdrop: the OSD's thumbnails
+    /// draw their glass without one (`Painter::set_backdrops`).
+    pub glass: bool,
 }
 
 /// Packs bloom (intensity, threshold) into one `u32` as two f16 halves.
@@ -666,6 +669,7 @@ mod tests {
             backdrop_px: None,
             mirror: Rect::EMPTY,
             bounds: Rect::EMPTY,
+            glass: false,
         });
         s.meshes.push(mesh(7));
         s
@@ -817,6 +821,7 @@ mod tests {
             backdrop_px: Some(f32::INFINITY),
             mirror: Rect::EMPTY,
             bounds: Rect::EMPTY,
+            glass: false,
         });
         assert_eq!(s.non_finite_count(), 8);
         let mut m = mesh(0);

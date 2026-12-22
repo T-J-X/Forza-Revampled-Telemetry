@@ -14,12 +14,14 @@ use fh6_gpu::GpuContext;
 use fh6_kit::logo::{self, CarLogo, LogoIndex, LogoStyle};
 use fh6_kit::math::{vec3, Mat4};
 use fh6_kit::mesh::{MeshData, MeshDraw, MeshShading};
+use fh6_kit::optics::Dispersion;
 use fh6_kit::perspective::Camera25;
 use fh6_kit::scrim::{draw_scrim, draw_scrim_with, draw_seat, pools, PlateLook, ScrimPlates, Seat, Stand};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
 use fh6_kit::{
-    deg, vec2, Affine, Align, Cap, Color, Glass, Glow, Gradient, ImagePaint, Kit, LayerOptions, Layout, Logo, LogoZone,
-    Painter, Pool, Rect, Relight, SegmentedBar, Shadow, Shape, Stroke, TextStyle, TickRing, Tokens, VAlign, Vec2,
+    deg, vec2, Affine, Align, Cap, Color, Environment, Glass, Glow, Gradient, ImagePaint, Kit, LayerOptions, Layout,
+    Logo, LogoZone, OpticalGlass, Painter, Piece, Pool, Rect, Relight, SegmentedBar, Shadow, Shape, Stroke, TextStyle,
+    TickRing, Tokens, VAlign, Vec2,
 };
 
 const W: u32 = 960;
@@ -308,6 +310,44 @@ fn glass_bloom_blur_and_effects() {
     assert!(blurred_edge[3] > 0, "blur spreads the layer: {blurred_edge:?}");
     assert!(at(&img, vec2(-600.0, 250.0 - 50.0))[0] > 0, "outer glow");
     assert!(at(&img, vec2(-690.0, -290.0))[3] > 0, "shadow offset beyond the shape");
+}
+
+/// The OSD draws its thumbnails without backdrops: their glass keeps its tint and its rim, and
+/// what else is drawn into that layer stays as it is.
+#[test]
+fn glass_is_drawn_without_a_backdrop_too() {
+    let (ctx, mut kit) = setup();
+    let plate = Shape::round_rect(Rect::from_xywh(-400.0, -300.0, 800.0, 400.0), 48.0);
+    let lens = [Piece::pill(Rect::from_xywh(-300.0, 150.0, 600.0, 160.0)).section(24.0, 30.0, 10.0)];
+    let mut tinted = OpticalGlass::new(&Dispersion::SAPPHIRE);
+    tinted.environment = Environment::Uniform;
+    tinted.env_gain = [0.5; 3];
+    let img = render_named(&mut kit, &ctx, "glass_without_backdrop", |p| {
+        p.set_backdrops(false);
+        p.layer(LayerOptions::glass(16.0), |p| {
+            p.fill(&plate, Glass::default());
+            p.fill(&Shape::circle(vec2(0.0, -100.0), 30.0), Color::WHITE);
+        });
+        p.layer(LayerOptions::glass(0.0), |p| {
+            p.fill(
+                &Shape::Blob {
+                    pieces: &lens,
+                    smooth: 0.0,
+                },
+                tinted,
+            );
+        });
+    });
+    let inside = at(&img, vec2(-200.0, -200.0));
+    assert!(inside[3] > 20, "the plate keeps its tint: {inside:?}");
+    let rim = at(&img, vec2(0.0, -299.0));
+    assert!(rim[0] > inside[0], "and its bright top rim: {rim:?}");
+    assert_eq!(at(&img, vec2(0.0, -100.0)), [255; 4], "a white dot on it");
+    let glass = at(&img, vec2(0.0, 156.0));
+    assert!(
+        glass[0] > 0,
+        "optical glass mirrors its surroundings at the rim: {glass:?}"
+    );
 }
 
 #[test]
