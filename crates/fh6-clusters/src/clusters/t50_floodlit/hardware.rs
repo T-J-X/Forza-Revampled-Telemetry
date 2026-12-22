@@ -52,8 +52,8 @@ pub(super) const SEATS: [(f32, f32); LAMPS] = [
 const LAMP: [f32; 2] = [222.0, 50.0];
 /// The upright edge of a raised block mirrors the lit wall this many degrees to its own side, and
 /// this far (px) from its lamp the wall still glows there.
-const EDGE: f32 = 27.0;
-/// See [`EDGE`].
+const MIRRORS: f32 = 27.0;
+/// See [`MIRRORS`].
 const GLOW: f32 = 125.0;
 /// The wall itself is lit far more evenly than its glow: a lamp reaches this far (px) along it.
 const REACH: f32 = 200.0;
@@ -165,9 +165,9 @@ pub(super) fn wall_light(angle: f32, light: &Flood, lamps: &Lamps) -> [f32; 3] {
 }
 
 /// The light on the two edges of the block at `angle` degrees, the left one first. An edge mirrors
-/// the lit wall [`EDGE`] degrees to its own side; a lamp right there gives it all it has.
+/// the lit wall [`MIRRORS`] degrees to its own side; a lamp right there gives it all it has.
 pub(super) fn side_light(angle: f32, light: &Flood, lamps: &Lamps) -> [[f32; 3]; 2] {
-    [-EDGE, EDGE].map(|side| {
+    [-MIRRORS, MIRRORS].map(|side| {
         let mut sum = [0.0; 3];
         for (i, (seat, _)) in SEATS.into_iter().enumerate() {
             let near = along(seat - angle - side, GLOW);

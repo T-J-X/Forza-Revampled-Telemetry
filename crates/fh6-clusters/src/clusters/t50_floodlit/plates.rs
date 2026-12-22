@@ -73,8 +73,8 @@ const LEVEL: Levels = Levels {
 /// The pictures hold the green of full light: strong blue light turns to cyan on the car, and there
 /// its green is 0.65 of its blue. The lamps' own colour says 0.42, so green is drawn this much stronger.
 const FULL_GREEN: f32 = 0.65 / 0.42;
-/// The ground between the streaks in the drive's light, which is weak and so a deeper blue. It goes out lamp by lamp as they turn
-/// amber: at the shift the ground is black metal.
+/// The ground between the streaks in the drive's light, which is weak and so a deeper blue. It goes
+/// out lamp by lamp as they turn amber: at the shift the ground is black metal.
 const GROUND: f32 = 0.048;
 
 struct Levels {

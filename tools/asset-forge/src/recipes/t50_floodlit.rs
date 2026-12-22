@@ -686,8 +686,11 @@ fn housing(ctx: &Ctx, rows: &mut Rows, nap: &Path) -> Result<()> {
     for (i, im) in render(ctx, &sc, studio(&sc))?.iter().enumerate() {
         let mut im = img::box_down(im, MASTER);
         without_dial(&mut im, [-x, -y]);
-        grade::navy(&mut im, [-x, -y]);
-        grade::shade_vanes(&mut im, [-x, -y]);
+        let dial = [-x, -y];
+        grade::navy(&mut im, dial);
+        grade::shade_vanes(&mut im, dial);
+        grade::dark_foot(&mut im, dial);
+        grade::blast(&mut im, dial);
         img::cap_highlights(&mut im, knee, cap);
         print::lay(ctx, &mut im, COCKPIT)?;
         let name = format!("housing_k{i}.png");
@@ -697,7 +700,7 @@ fn housing(ctx: &Ctx, rows: &mut Rows, nap: &Path) -> Result<()> {
     }
     for (i, (name, im, read)) in keys.iter().enumerate() {
         let note = format!(
-            "at the key {:.0} degrees, box-filtered to 1:1, the leather turned to 210 degrees, the vanes shaded by the hood, highlights rolled off from {knee} towards {cap}, dithered, cut out inside {GLASS} px{read}",
+            "at the key {:.0} degrees, box-filtered to 1:1, the leather turned to 210 degrees, the vanes and the rim's foot shaded, the metal's grain laid on, highlights rolled off from {knee} towards {cap}, dithered, cut out inside {GLASS} px{read}",
             SWING[i]
         );
         rows.save(

@@ -339,11 +339,9 @@ pub mod m {
     pub fn grip_edge() -> Mat {
         polished("grip_edge", [0.20, 0.204, 0.22], 0.22)
     }
-    /// Its recessed face.
+    /// Its recessed face: matt and dark on every key, so that the white symbol stands out (photo 02).
     pub fn grip_face() -> Mat {
-        metal("grip_face", [0.10, 0.103, 0.112], 0.34, "spun", 0.8)
-            .set("aniso", 1.0)
-            .set("across", true)
+        paint("grip_face", [0.034, 0.035, 0.038], 0.6, 0.3)
     }
     /// The ring lit white at the grip's foot. The studio is exposed 1.6 stops down, so this comes
     /// out near 0.28, under the static cap.
@@ -780,8 +778,9 @@ fn chance(k: f32) -> f32 {
 
 /// How far the hide is drawn in at one place of the brow, 0 to about 1. Round the inside of its bend it
 /// is gathered into some eighty hair-fine folds of uneven width, depth and length, which thin out along
-/// the straight (photo 02 at 3x). `from_edge` is the distance from the brow's inner edge.
-fn folds(x: f32, y: f32, from_edge: f32) -> f32 {
+/// the straight (photo 02 at 3x). `from_edge` is the distance from the brow's inner edge. Each `hide`
+/// has folds of its own.
+fn folds(x: f32, y: f32, from_edge: f32, hide: u8) -> f32 {
     const COUNT: u8 = 84;
     let (dx, dy) = (x - 519.0, y + 58.0);
     let a = dy.atan2(dx).to_degrees();
@@ -790,6 +789,8 @@ fn folds(x: f32, y: f32, from_edge: f32) -> f32 {
     }
     let r = dx.hypot(dy);
     let last = f32::from(COUNT - 1);
+    let own = 331.0 * f32::from(hide);
+    let chance = |k: f32| chance(k + own);
     let depth: f32 = (0..COUNT)
         .map(|k| {
             let k = f32::from(k);
@@ -804,12 +805,12 @@ fn folds(x: f32, y: f32, from_edge: f32) -> f32 {
     depth * ease(from_edge / 4.0)
 }
 
-fn brow() -> Mesh {
+fn brow(hide: u8) -> Mesh {
     let o = BROW.outline(3.0);
     let low = BROW_LOW.points(4.0);
     let pad = Pad::new(&o, 2.5, 900);
     body(&o, 0.6, 20.0, |x, y, d| {
-        let fold = FOLD * folds(x, y, near(&low, x, y)) * (d / 3.0).clamp(0.0, 1.0);
+        let fold = FOLD * folds(x, y, near(&low, x, y), hide) * (d / 3.0).clamp(0.0, 1.0);
         40.0 + 1.15 * pad.at(x, y) - fold
     })
 }
@@ -1252,7 +1253,7 @@ fn marks() -> Mesh {
 pub fn wings(nap: &Path) -> Vec<Part> {
     let [nacelle, plate_lip, plate] = switch_block();
     let right: Vec<(&str, Mesh, Vec<Mat>)> = vec![
-        ("brow", brow(), vec![m::leather(), m::leather(), m::leather()]),
+        ("brow", brow(0), vec![m::leather(), m::leather(), m::leather()]),
         (
             "shoulder",
             shoulder(),
@@ -1283,7 +1284,8 @@ pub fn wings(nap: &Path) -> Vec<Part> {
     ];
     let mut parts = Vec::with_capacity(right.len() * 2);
     for (name, mut mesh, mats) in right {
-        let left = flip(mesh.clone());
+        // Two hides never fold alike.
+        let left = flip(if name == "brow" { brow(1) } else { mesh.clone() });
         // A pattern lies in its part's own px, and the wings' suedes are about one tile apart: the right
         // ones hang from an origin a quarter of a tile lower, or the right sill repeats the left one.
         let own = if matches!(name, "roof" | "sill") {
