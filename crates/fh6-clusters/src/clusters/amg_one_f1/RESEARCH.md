@@ -440,7 +440,7 @@ Source: a 1920 x 1440 press photo in `D:\FH6\dashes\amg_one_f1\research\referenc
 | Rays | each thousand is a pair of thin lines fanning up and out from the vanishing point | light channels that run to the same point, a brighter pair at each thousand |
 | Rev pointer | a shaft of amber light aimed through the vanishing point | the head of the light, aimed at the gear |
 | Gear | cap 123, stem .21 and width .79 of the cap, hovers 17 px over its contact shadow | cap 196, Saira 720 (its face inside the bevel measures about 640), hovers 12 px |
-| Side glasses | two glass crescents that hold R and D | two glass crescents that hold the gear before and the gear after |
+| Side glasses | two glass crescents that hold R and D: a bright rim, clear inside | two glass crescents that hold the gear before and the gear after: the light sits in the rim, the middle is clear |
 | Floor | dot mesh, five seams to the vanishing point, a teal pool under the gear | black anodised plates with slots that read as dots, lit from below by a navy pool (TJX: "Navy screen glow") |
 | Side lines | thin bright lines, thick and red in the sport programs | red anodised blades with a light channel (TJX: "Smooth thick red edges") |
 | Ledge | two lips with a segmented band, CHARGE, 0 and POWER | a machined lip with an inlaid channel: BRAKE, 0, POWER (charge is not in the packet) |
@@ -454,9 +454,14 @@ Source: a 1920 x 1440 press photo in `D:\FH6\dashes\amg_one_f1\research\referenc
 | Rest | almost dark: the first channels lit at the left, the navy pool, the numeral |
 | Build-up | the lit part of the ceiling grows and brightens; in cruise it stays at or under 0.20 (RL18); from stage 3 the new channels are red |
 | Shift | the whole ceiling lights in the shift colour on one frame, steady, the brightest it ever gets (RL11); the next gear lights in its crescent (RL20) |
-| Limiter | the ceiling goes 7% down, so the shift stays the brightest picture (RL11), and the channels in both blades burn red from the driver's corners up to the gear; only the next gear's digit strobes, 10 Hz, in a box under 42 px (RL13) |
+| Limiter | the ceiling goes 7% down, so the shift stays the brightest picture (RL11), and the channels in both blades burn red from the driver's corners up to the gear; only the tips of the two blades strobe, white-hot, 10 Hz, each in a box under 42 px with its glow, dark until the limiter (RL13); no digit flashes |
 
-Why the ceiling does not turn red on the limiter: the shared `on_limiter` turns off again when the revs bounce 1% under it, so a room that turned red would flash red over a large area several times a second. The blades are small, and they read as two lines without colour (RL19). The 7% step hangs on the blades' own latch (it leaves 120 rpm under the limiter), and it is under the 10% change that counts as a flash. Orchestrator · Hypercar asked for this step on 2026-12-22, because the first pictures had the limiter 2.6% brighter than the shift.
+Why the ceiling does not turn red on the limiter: the shared `on_limiter` turns off again when the revs bounce 1% under it, so a room that turned red would flash red over a large area several times a second. The blades are small, and they read as two lines without colour (RL19). The 7% step is under the 10% change that counts as a flash. The blades and the step read `limiter_held`, which the kit keeps for 0.5 s after the last limiter frame (RL13, Lead · Design's note of 2026-12-22; branch `claude/limiter-hold` until it is on main); the tips alone read `on_limiter`. Orchestrator · Hypercar asked for this step on 2026-12-22, because the first pictures had the limiter 2.6% brighter than the shift.
+
+The strobe moved from the next gear's digit to the blade tips on 2026-12-22. Lead · Design's general ruling D of that day asks for a piece that stays dark until the limiter, also at the shift, and sits where the fill ends; a digit that flashes is hard to read; and in top gear there is no next digit, so nothing would have flashed.
+
+Is the ceiling a row of lamps (Lead · Design's test C)? The press photo shows this row of rays in this place. Without it the hall has no roof, so the form is broken. No other part shows the revs. So it stays.
+
 Any car (RL15): the ceiling's channels are baked without marks. The numerals, the thousand pairs and the red zone are drawn from this car's limiter and shift point.
 
 ### Departures from the real screen
@@ -470,8 +475,9 @@ Any car (RL15): the ceiling's channels are baked without marks. The numerals, th
 | Part | Driven by | Moves |
 |---|---|---|
 | Lit channels, their head, the beam, the shadow | raw rpm, no smoothing | the channels and the beam are drawn at the exact rpm; the room's light mixes the two nearest baked steps |
-| Shift, limiter | `shift_rpm`, `on_limiter` | on the crossing frame, 0 ms; off 120 rpm under each threshold, so a limiter that bounces inside that band keeps the blades lit and does not flash them |
-| Next gear's digit | `StrobeClock` on the limiter | 10 Hz, lit first; reduced flash: 2 Hz breath at 40% |
+| Shift: ceiling, next gear's crescent and digit | `shift_rpm` | on the crossing frame, 0 ms, then steady; off 120 rpm under it |
+| Limiter: red blades, ceiling 7% down | `limiter_held` | on the crossing frame; held for 0.5 s after the last limiter frame, ended by an upshift, so a bouncing limiter does not flash them |
+| The two blade tips | `on_limiter`, `StrobeClock` | 10 Hz, lit first, both together; reduced flash: 2 Hz breath at 40%; steady when flashing is off |
 | Numeral on an upshift | gear | whole on its first frame; the light falls back along the ceiling with the revs, nothing else moves |
 | Depth | lateral G | ceiling 2 px and housing 4 px per g against the numeral, critically damped at 12 rad/s |
 | Everything | telemetry holds | still |
@@ -481,7 +487,7 @@ Tool: `visual-review flash` on 60 Hz frames, at the panel's 200 nits peak.
 
 | Run | Result | Largest box and area |
 |---|---|---|
-| Held limiter, 24 frames | yes | the next gear's digit, 25 x 35 px, 630 px; 10 Hz, 3 frames on, 3 off; no red flash |
+| Held limiter, 30 frames, final plates | yes | the two blade tips, 324 and 322 px; 10 Hz, 3 frames on, 3 off; worst field 324 of 21,526 px; red flash 153 px. Box of each tip with its glow (difference above 12 of 255): 26 x 41 px, compact 43 x 45 of 46 allowed there |
 | Upshifts, 0.5 s per gear, 90 frames, first light mix | no | 23,657 px, 100 px tall against 42 allowed: the head and its beam sweep over a place and leave it again before each shift |
 | The same after the two limits below | yes | 560 px, 10 px tall |
 
@@ -521,7 +527,7 @@ Drawn per frame: the hall (0.8 MP), two pairs of room steps (4 x 0.8 MP, half-si
 
 ### Kit & Prebuild Reuse Gate (v8)
 - `KPR1`: yes. `assets/clusters/amg_one_f1/prebuild/manifest.json` lists two swatches: `carbon_twill_rim` (used: the carbon sill under the glass, as under the real tablet) and `antiglare_matte_grain` (not used: v8's glass is polished black).
-- `KPR2`: yes. `Painter::image` with `ImagePaint.uv` and `tint` for the passes, `BlendMode::Add` for light, `Shape::Polyline` and `Glow` for the scale, the boost rods and the ledge's channel, `Spring` for the depth under G, `StrobeClock` and `Strobe::LIMITER` / `Strobe::breath` for the digit, `HeroGear` rules for the gear's cue, `CarLogo` through the shared logo zone, `Oklch` to lift a colour inside its hue.
+- `KPR2`: yes. `Painter::image` with `ImagePaint.uv` and `tint` for the passes, `BlendMode::Add` for light, `Shape::Polyline` and `Glow` for the scale, the boost rods and the ledge's channel, `Spring` for the depth under G, `StrobeClock` and `Strobe::LIMITER` / `Strobe::breath` for the blade tips (the gear itself does not pulse, RL20), `CarLogo` through the shared logo zone, `Oklch` to lift a colour inside its hue.
 - `KPR3`: yes. `common/label.rs` (logo zone, micro labels), `common/speed.rs` (`TabularSpeed`), `common/gball.rs` (`felt_force`), `housing.rs` (the frame is the optional housing), `review.rs` states.
 - `KPR4`: yes. `hero::Rig`, `mat::{machined_alu, polished, anodised, carbon, piano_black}`, `geom` outlines and `img` atlas helpers, `hero::sdxl` for the haze plate.
 - `KPR5`: three departures. (1) The hero camera has no lens shift, and a one-point room whose vanishing point sits above the frame's middle needs it: the recipe adds `shift_y` to `Frame::persp`. (2) The numerals are cut as chiselled solids from the outline's exact distance field, because Blender's curve bevel breaks at the inner corners of 4, 5 and 7. (3) Light passes in a scene of the dash's own, because `Scene::swing` turns the whole rig and this hall needs each lamp alone.

@@ -29,10 +29,10 @@ This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER
 |---|---|
 | Rest | the room is almost dark; one short amber head at the left |
 | Build-up | the lit part of the ceiling grows; at or under 0.20 in cruise; the head, the beam and the new channels turn red at stage 3 |
-| Shift | the whole ceiling lights in the shift colour on the crossing frame, steady, the brightest picture of the dash; the next gear lights in its crescent |
-| Limiter | the ceiling stays as it was; the channels in both blades burn red up to the gear; only the next gear's digit strobes, 10 Hz, inside 42 px |
+| Shift | the whole ceiling lights in the shift colour on the crossing frame, steady, the brightest picture of the dash; the next gear lights in its crescent and stays lit |
+| Limiter | the ceiling drops by 7%, so the shift stays the brightest; the channels in both blades burn red up to the gear; only the tips of the two blades strobe, white-hot, 10 Hz, each inside 42 px with its glow, dark until the limiter; no digit flashes |
 
-The room itself never flashes. `on_limiter` drops out when the revs bounce 1% under the limiter, so the blades hold through a band of 120 rpm. In a run up the gears the head may stand out from the lit channels by less than 0.10 of luminance, and the light in the haze stays under 0.10: more than that is a second flash per gear (measured, RESEARCH.md "Flash in quick upshifts").
+The room itself never flashes. `on_limiter` drops out when the revs bounce 1% under the limiter, so only the tips read it. The red blades and the dimmed ceiling read `limiter_held`, which the kit holds for 0.5 s after the last limiter frame and ends on an upshift (RL13, Lead · Design's note of 2026-12-22); this dash writes no timer of its own. In top gear (`no_shift_cue`) nothing builds up and no crescent lights; on the limiter the tips strobe there too. In a run up the gears the head may stand out from the lit channels by less than 0.10 of luminance, and the light in the haze stays under 0.10: more than that is a second flash per gear (measured, RESEARCH.md "Flash in quick upshifts").
 
 ## TJX's words
 
@@ -54,7 +54,7 @@ On the AMG dashes: "multi versions of AMG MBUX i love this", "each version i wan
 - **Placeholder hardware**: untextured wings, carbon that reads as sticks or tiles, studs.
 - **Glow outside the glass**, or decoration that outshines data.
 - **A red block that is lit at low revs**: it reads as the limiter.
-- **The limiter as a flashing room.** Large areas are steady; only the one digit strobes.
+- **The limiter as a flashing room.** Large areas are steady; only the two blade tips strobe.
 - **A mark of AMG, Mercedes or ONE.** The logo zone shows the driven car's brand or the driver's name.
 - **A sibling's picture**: the wide glass band and dusk sky of `AmgMbuxSuperscreen`, the round counter between wings of `AmgMbuxSupersport`, the two tubes of `AmgMbuxClassic`, the G-meter and timing column of `AmgMbuxTrackPace`, the hooded body and LED columns of `BoschDdu`.
 

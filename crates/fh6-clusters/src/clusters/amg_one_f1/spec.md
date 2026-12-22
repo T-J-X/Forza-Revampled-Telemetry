@@ -22,7 +22,7 @@ The frame grabs replaced the starting layout above, as the brief asks. The real 
 ## v8, the design that replaces it (2026-12-22)
 
 TJX rejected v7 on 2026-12-09 and asked for depth, real textures and creativity (quoted in [AGENTS.md](AGENTS.md)). v8 keeps the real screen's layout and leaves the brief in these points:
-- The shift lights are not a row on the rim or the bar: TJX on v6, "it should be built into the aesthetic instead of just dots". The room's ceiling is the rev counter and the shift light, and the blades in both walls are the limiter ("The four rev pictures" in [RESEARCH.md](RESEARCH.md)).
+- The shift lights are not a row on the rim or the bar: TJX on v6, "it should be built into the aesthetic instead of just dots". The room's ceiling is the rev counter and the shift light, and the blades in both walls are the limiter, with tips that strobe ("The four rev pictures" in [RESEARCH.md](RESEARCH.md)).
 - The gear is a rendered solid with cap 196, not Saira Condensed 800 with cap 220; the speed has cap 62 under the ledge and is Saira 600.
 - No lap delta line and no drive-program label. Boost with its peak, G, and brake and power in the ledge take those places.
 - The housing is the real tablet's: a slim dark polished edge, black glass, a carbon lip, an arched plinth of brushed titanium with the brand. It is optional in the OSD, as the AMG rule asks.

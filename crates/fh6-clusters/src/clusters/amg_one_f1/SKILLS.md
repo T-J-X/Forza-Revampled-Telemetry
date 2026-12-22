@@ -22,7 +22,7 @@ One scene, one eye: the camera stands 800 px in front of the gear's plane with a
 | Ceiling | 60 channels between fins that run to the vanishing point; the channel is a diffuser, the fin has a chamfer that catches its light | black titanium fins, bare aluminium edges |
 | Floor | plates with chamfered seams, slots that read as round dots, lacquer over anodising | dark lacquer, so it mirrors the gear and the blades |
 | Blades | a rail with a light channel in its crown, along one curve per side | red anodised, brushed |
-| Crescents | lens-shaped glass with a rounded edge | glass, index 1.52 |
+| Crescents | lens-shaped glass with a rounded edge; the light sits in the rim and the middle stays clear, so the digit stands on black | glass, index 1.52 |
 | Ring and boost rods | nine glass blocks on a machined rim; two glass rods in turned collars | smoked glass, polished aluminium |
 | Ledge | one swept profile: lip, land, channel with a glass pipe, console | satin, bright and dark metal side by side |
 | Frame | polished roll, satin land, dark inner wall; a carbon lip (2x2 twill, light and dark tows); an arched plinth with a pocket of black glass for the logo. Ten short strips close to the edges make the hot spots; a broad light turns every edge evenly grey | dark titanium, carbon under clear coat, brushed titanium |
@@ -42,9 +42,9 @@ One scene, one eye: the camera stands 800 px in front of the gear's plane with a
 |---|---|---|---|
 | Lit channels, head, beam | raw rpm / `limiter_rpm` | none: light has no inertia | the revs are the message |
 | Light in the room | the same rpm | the two nearest baked steps, mixed | no popping |
-| Shift: whole ceiling, next gear's crescent | `shift_rpm` | on the crossing frame; off 120 rpm under | RL8, RL10 |
-| Limiter: blades | `on_limiter` | on the same frame; hold through 120 rpm | a bouncing limiter must not flash them |
-| Next gear's digit | `on_limiter` | `Strobe::LIMITER`, lit first; reduced flash `Strobe::breath` | RL13, RL14 |
+| Shift: whole ceiling, next gear's crescent and digit | `shift_rpm` | on the crossing frame, then steady; off 120 rpm under | RL8, RL10; no digit flashes |
+| Limiter: red blades, ceiling 7% down | `limiter_held` | on the same frame; the kit holds it 0.5 s, an upshift ends it | a bouncing limiter must not flash a large area (RL13) |
+| The two blade tips | `on_limiter` | `Strobe::LIMITER`, lit first, both together; reduced flash `Strobe::breath`; steady when flashing is off | RL13, RL14; the only thing that flashes |
 | Numeral | gear | whole on its first frame; no other flourish than the light falling back | IM: one flourish |
 | Brake, power, boost rods, ring block | value | `Smoothed` 0.10 s for power and boost; brake and G raw | |
 | Depth: ceiling 2 px, housing 4 px per g against the numeral | `g_lat` | critically damped, 12 rad/s, clamped at 1.5 g | parallax, as behind real glass |

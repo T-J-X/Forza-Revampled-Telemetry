@@ -36,7 +36,7 @@ Rule: from 2026-12-01 the dash's own thread (`Build AmgOneF1 dash`) keeps this f
 - Done: no
 
 ### 6. Code (only after 5)
-- Done when: `mod.rs` draws v8 from the plates with the shared rev signals (`shift_rpm`, `limiter_rpm`, `on_limiter`, `no_shift_cue`), its tests, `dash_gates` and the workspace gate pass, the goldens pass twice on lavapipe in WSL, GPU p99 is under 0.5 ms and the dash's CPU share under 0.3 ms.
+- Done when: `mod.rs` draws v8 from the plates with the shared rev signals (`shift_rpm`, `limiter_rpm`, `on_limiter`, `limiter_held`, `no_shift_cue`), its tests, `dash_gates` and the workspace gate pass, the goldens pass twice on lavapipe in WSL, GPU p99 is under 0.5 ms and the dash's CPU share under 0.3 ms.
 - Done: no
 
 ### 7. Closing review, panel, merge by rule 16
