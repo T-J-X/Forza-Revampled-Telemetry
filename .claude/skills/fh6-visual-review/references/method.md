@@ -47,6 +47,8 @@ cp mockups/references/<Name>/<photo>.jpg mockups/blind/<n>/R1.jpg               
 
 Run `blind` first: it refuses a folder that already holds anything. For a hood-only dash use `hood_02_mid_cruise.png --view hood --anchor hood` for A.png and `--anchor hood` for `blind`, with the mask in hood-local coordinates.
 
+The packet folder's path must not name the dash, its car or its maker: the agent sees the path in its brief (use `D:\FH6\blind\<seed>\`; on 2026-12-01 a packet under `...\bugatti_tourbillon\...` let the cold reviewer read the car from the path, so its V13 answer was not blind).
+
 Start the `cold-reviewer` agent once with only these paths and this brief (fill in the paths; change nothing else). A session that does not list that agent (it started before the agent existed) starts `general-purpose` instead, with the text of `.claude/agents/cold-reviewer.md` above the brief:
 
 > You will look at images of a car instrument cluster made for a 55-inch 4K OLED (0.317 mm pixels) in a sim-racing cockpit, seen from 0.6 to 0.9 m. Off pixels are true black. A driver reads it in quick glances away from the road. Answer in this order, once, without revising an earlier answer. Give findings and yes/no answers only: no scores, ratings or grades.

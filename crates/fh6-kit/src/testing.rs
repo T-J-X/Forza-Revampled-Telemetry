@@ -153,6 +153,11 @@ impl RgbaImage {
     }
 }
 
+/// How long [`Offscreen::read`] waits. The limit only ends the wait for a GPU that hangs: on
+/// GitHub's machines the GPU is WARP, software that four tests share on four cores, and there one
+/// frame took longer than 20 s (2026-12-22).
+const READ_LIMIT: Duration = Duration::from_secs(120);
+
 /// An offscreen colour target with a readback buffer.
 #[derive(Debug)]
 pub struct Offscreen {
@@ -252,10 +257,10 @@ impl Offscreen {
         device
             .poll(wgpu::PollType::Wait {
                 submission_index: None,
-                timeout: Some(Duration::from_secs(20)),
+                timeout: Some(READ_LIMIT),
             })
             .map_err(|e| TestingError::Readback(e.to_string()))?;
-        rx.recv_timeout(Duration::from_secs(20))
+        rx.recv_timeout(READ_LIMIT)
             .map_err(|e| TestingError::Readback(e.to_string()))?
             .map_err(|e| TestingError::Readback(e.to_string()))?;
         let row = (self.width * 4) as usize;

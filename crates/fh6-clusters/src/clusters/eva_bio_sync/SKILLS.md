@@ -1,73 +1,83 @@
-# EvaBioSync: skills, tools and reuse
+# EvaBioSync: skills, Blender plan and motion plan
 
-Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU and build lock rules (section 5); the per-step table of the phase is [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step | Load | What it means for EvaBioSync |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`; read [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) once | Render the scaffold's `02_mid_cruise` as the "before". |
-| 1. R&D | web search, the built-in browser | Start from [RESEARCH.md](RESEARCH.md). Fetch the 14 references. Read what was not read: the Biostat B brochure (before SP and PV labels), Hexcel HexWeb (doubled node walls), Gillespie pp. 195–230 or Milliken for K_us, Rajamani for the grip bound. Plan check C reads: yaw sign, steer lock with speed. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1–KPR5) | Vet `cell_nucleus_grain` at 1:1; list the shared pieces below and the hexagon set shared with RevueltoCorsa. |
-| 2. Penpot | `penpot` MCP (copy from `gpu-lock take --lane penpot`), `driver-glance-and-motion-audit` | Page `07 · EvaBioSync`: the wings fitted to 1440×560 (cell size decided), capsule, strip, speed, the scope with erase bar, phase-lock fused and split, braking barrier rims, the upshift ripple, the limiter; four cockpit states. AHP11 checks. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | `confluent_culture_defocus_4096`: an out-of-focus phase-contrast cell monolayer, seamless, ≤6% luminance after tint (LIBRARY GAP). Raw material words only. |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | `honeycomb_cell_44` off and lit, `hex_capsule_300` (shared with RevueltoCorsa), `hex_pod_cap_36` off and on; the hero library needs a hexagon primitive (add it there; it is shared). |
-| 5. First build, direction check | `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (AHP1–AHP7, AHP11), `optical-oled-physics-audit` (OOP1–OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Hold it against the IntelliVue photos; sibling sheet against `RetroCyber`, `TeslaAdas` and the finished Sci-Fi dashes; confirm nothing reads as a borrowed UI. |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | The bicycle model, grip cap, SYNC and the scope buffers as plain Rust with tests; `steer` and the combined slips from `ctx.telemetry`. |
-| 7. Verify | `rust-testing`, `fh6-visual-review` | Goldens on WSL lavapipe ([goldens.md](../../../../../docs/goldens.md)); low-speed blend under 3–6 m/s; reverse. |
-| 8. Product page | — | `mockups/EvaBioSync/index.html`; read Penpot `10 · Configurator` first. |
-| 9. Handover | — | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md); every MODEL value (L, ratio, θ_hw, K_us, grip cap) and the departures of RESEARCH.md §9. |
-| 10. Closing review, panel | review skills as in the phase table; agents `hmi-design-director` (hat 3C), `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`, `review-panel-checker` | Accessibility covers priority by asterisk count and line style as well as colour. |
+| Board r4 | `fh6-hmi-design-rules`, `driver-glance-and-motion-audit`, `penpot` MCP on one writer | Lamps gone; rest, build-up, shift, limiter on and limiter off as separate pictures. Check with `visual-review` `glance`, `cvd` and `diff` before you ask |
+| Culture texture | `comfyui-hero-textures` | Many small flat cells, no pebbles; one 4096 px plate per lock run |
+| Foil, gel, capsule | `film-grade-hardware`, `blender-hero-assets` | The table below, six cells first. Reference 19 is the target, the aluminium still is the bar |
+| Code | `rust-best-practices`, `instrument-motion` | Model and trace first, with the test values in RESEARCH.md sections 4 and 11.1, except those for SYNC |
+| Verify | `fh6-visual-review`, `optical-oled-physics-audit` | Held limiter, a slide, a weave in grip, a car at rest |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3C) | Orchestrator · Sci-Fi runs the panel |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- Pre-build kit: `cell_nucleus_grain` (computed, seamless 4096², seed 640001), optional modulation of the lit-cell gradient.
-- Shared kit sprites (RESEARCH.md §8): `shift_led_32_off` / `_on` (SimInputTrace, SimPitWall) as a stand-in for the 36 px pods; `antiglare_matte_grain` as a 4% micro-grain over the scope window.
-- `common::shift` (`ShiftLights`) for the 14 pods; `common::hero_gear` in the capsule; `common::speed` (`TabularSpeed`); `common::ribbon` (`PathRibbon`) for the two 256-point traces (long paths in chunks); `common::VirtualLight` for the capsule rim; `common::label` (Chakra Petch micro type, `LogoZone`); `common::type_sets`.
-- `fh6_kit::Hysteresis` (100 rpm on cells and pods), `fh6_kit::anim`.
-- `housing.rs`, `review.rs`.
-- LIBRARY GAP lines (RESEARCH.md §8): `honeycomb_cell_44`, `hex_capsule_300`, `hex_pod_cap_36` (Blender), `confluent_culture_defocus_4096` (ComfyUI).
+Recipe `tools/asset-forge/src/recipes/eva_bio_sync.rs` on the branch: Cycles at 192 samples, 4x masters, three light keys. Render 1 (2026-12-16) failed the chat's own check. The settings for render 2 in `603302e8` only dim the same cell; write the new cell first.
 
-## Assets
+**One patch per wing, not one cell repeated.** Build the 42 cells of a wing from `cells.csv` as one `Part::mesh` in one `Scene`, with `Frame::rect` round the wing. Render both wings: a mirrored plate has its light on the wrong side. **One light plate per wing:** the same scene with `rig.power(0.0)` and every gel glowing. Foil lets no light through, so each cell's light stays in its own well, and the kit can show the cells one by one from that one picture.
 
-- Pre-build kit: `cell_nucleus_grain`. Command: `cargo run --release -p asset-forge -- --lane cloud prebuild eva_bio_sync`.
-- Recipe: `tools/asset-forge/src/recipes/eva_bio_sync.rs`, registered, empty body.
-- Build: `cargo run --release -p asset-forge -- --lane cloud --masters eva_bio_sync build --set eva_bio_sync` under `gpu-lock run --lane cloud`.
-- ComfyUI: the culture plate. Blender: the cell, capsule and pod caps. Each visibly used, each with an `ASSETS.md` row.
-- Masters: `D:\FH6\dashes\eva_bio_sync\masters\`; Google Drive `FH6 WheelDash v2 - 4K Masters\eva_bio_sync\` is the fallback.
+Rows run from the bottom layer to the top.
 
-## Penpot
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Backing sheet, z 0 | `mat::matte([0.012, 0.012, 0.013])` | the key does not reach it under walls of 38 px; leave `sky` and `sky2` of `Rig::hero` out, they shine straight down the wells | none | in the recipe as `cavity` | an empty cell ends in black |
+| Single foil walls | stainless foil: `mat::polished(metal::STEEL)`, roughness 0.30 to 0.40 (proposal), exposure lowered; not the grey 0.42 of the recipe, and not `machined_alu`, whose bead grain foil does not have | z 0 to 38 px. Top edge on the lattice, foot 4 px (root) to 13 px (tip) nearer the gear. The key comes from the upper left and misses the left wing's walls: add the four soft lights of `film-grade-hardware` step 3 | none | to write, in place of `cell_walls` | you can see down into the cell; three wall tones, 3:1 or more |
+| Double foil walls | the same foil, two layers: 2 px against 1 px | the top and bottom flats in both wings | none: the dots on reference 19 are spot welds, two on each double wall, and ours stand almost edge-on (under 5 px show) | doubled in the recipe (`NODE_DOUBLE`) | twice as thick as the other four |
+| Cut edge of the foil | the same steel at roughness 0.15 (proposal) | a thin bright line that breaks up, brighter where it faces the light; mesh step 0.35 px | none | render 1 failed: 0.29 against the 0.20 cap on all six sides, saw-tooth outer edge | beside reference 19 and `02-natural-aluminium` at the same size |
+| Gel, lit | a domed translucent drop with a small nucleus, 44 px across its corners, crown 6 px and rim 10 px under the cut edge (proposal) | brightest at the nucleus, soft falloff, one small glint; a dark line between gel and foil | `cell_nucleus_grain` (4096 px, seed 640001, on main) and the culture plate, multiplied into the light plate in the recipe after it has passed Asset check | render 1 failed: flat white hexagon, clipped | a full well beside an empty one reads without colour |
+| Gel light on the foil | the light plate: the cell's own six walls | brightest next to the gel, fading toward the cut edge | none | not built | black in every cell whose gel is off |
+| Capsule body and lip | dark anodised body, polished lip, dark ledge below it, black inner wall | the lip reads all round, not on two sides; its brightest part at least 7 times its darkest | none | render 1 failed: lip clipped on two sides | four tones from lip to face at 3x |
+| Capsule face | dark, crowned 2 to 4 px toward the middle (proposal) | one soft pool that fades out; a flat face mirrors the edge of a light as one hard line | none | render 1 failed: flat grey with one hard diagonal | the gear stays at 7:1 or better on it |
+| Limiter pieces, one a wing | a 36 px core of the gel in the innermost cell, white-hot, cut from the light plate | dark foil in every other state, also at the shift point | none | settled on 2026-12-22 ([AGENTS.md](AGENTS.md)); comes with the gel | a mirrored pair, each at most 42 px with its glow, 4.5:1 or more |
+| Round lamps | none | none | none | drop with board r4: delete `lamp()` | not in the runtime folder |
+| Culture plate | out-of-focus cell culture, luma only | none | seeds 640101 and 640102, new prompt; about 50 cells across the plate, used at a seventh of its size so that one is about 12 px (proposal) | render 1 failed: one plate reads as pebbles, one has cells 800 px wide and a seam score of 13.4 | no seam when tiled; seen only in the lit gel, never behind the scope, which is plain black |
 
-Page `07 · EvaBioSync` in the master file ([PENPOT.md](../../../../../docs/design/PENPOT.md)). Page and board IDs: not recorded (no board yet). Export boards to `D:\FH6\dashes\eva_bio_sync\boards\`.
+## Motion plan
 
-## Review commands
+No row is built. Values come from RESEARCH.md sections 4 and 11 unless marked "proposal".
 
-| Command | Lock lane |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster EvaBioSync` (cockpit) | build lane to compile, then `gpu.lock` |
-| `cargo test -p fh6-clusters eva_bio_sync` (goldens: WSL lavapipe only) | build lane; GPU on lavapipe |
-| `cargo test -p fh6-clusters --test dash_gates` (the matrix row gains steer, yaw rate, combined slip, G, pedals, idle) | build lane (no GPU) |
-| `VR="cargo run --release -p visual-review --"`; `$VR glance mockups/EvaBioSync/<state>_cockpit.png --anchor cockpit --zone gear:... --zone speed:...` | none (CPU) |
-| `$VR flash mockups/EvaBioSync/sequence --frames 30-41` (only the strip), `$VR motion` (barrier rims and ripple as motion, not flashes) | none |
-| `$VR static` over the four states plus `sequence` (unlit cell rims, capsule rim) | none |
-| `$VR cvd mockups/EvaBioSync/04_drift_braking.png` (demand and response, gap shading), `$VR tiles ... --zoom 3` on cells and capsule, `$VR blind ... --mask <logo zone>` | none |
-| Live bench with `mock-udp` (`bmw_m4_cs`, then `parked`): `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster EvaBioSync --stats --bench-seconds 60 --bench-out mockups/EvaBioSync/live_bench.md` | `gpu.lock` (tell TJX first) |
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Cells | raw `rpm`, `idle_rpm`, `shift_rpm` | cell k of 41 lights at (k + 1) / 41 of (rpm - idle) / (shift - idle), no spring; the 42nd, beside the gear, is the limiter's (our reading of the ruling of 2026-12-22, to show on r4); released 120 rpm lower: the shared token, not the 100 in RESEARCH.md. While `limiter_held` is set both wings stay full, so an engine that bounces 3 to 8% off its limiter cannot make cells flicker (RL13, note of 2026-12-22). Full level only from the shift zone on (RL18) | a hexagon filled from the light plate (`ImagePaint` with its `uv` and `tint`), `BlendMode::Add` | not built |
+| A cell going out | the same | full on its first frame, then decays with a time constant of 25 ms (token `shiftLights`), ends on 0 | level of that hexagon | not built |
+| Demand trace | `steer`, `speed_ms` | r = V d / (L + K V^2), L 2.7 m, ratio 14:1; then the car's lag, dy/dt = (r - y) / T with T = 0.0043 V s ([US 9,031,746](https://patents.google.com/patent/US9031746B2/en); start value from an assumed car, fitted on the first capture); then the cap of 1.0 g / V | pale and dashed: a ventilator also draws a pressure that it does not apply, the preview of another mode, as [a grey curve](https://pmc.ncbi.nlm.nih.gov/articles/PMC7417783/) | not built |
+| Learned gain | `steer`, `yaw_rate`, slip | eight speed bands; learns above 6 m/s while the mean slip is under 0.3 (proposal); starts from K = 2 degrees per g | nothing of its own | not built; Orchestrator · Sci-Fi decides |
+| Answer trace | `yaw_rate`; else `g_lat` over speed, labelled MODEL | raw value on the same scale and zero line, no filter | the solid line, in the answer's colour | not built; yaw rate not yet checked against the game |
+| Sweep | `dt` | 630 px in 4 s, 157.5 px/s: about 50 mm/s on a 55-inch panel, one of the monitor's four speeds. 64 samples a second by time, not by frame; blank paper after a step of 0.09 s or more | both lines share one pen and one gap; erase bar 14 px, 2.2% of the width (1.9% on reference 15) | not built |
+| Gap shading | answer less demand | under 5% of the cap the two draw as one line; above it the gap fills in caution at 0.10 or brighter | polygon under the lines; measure its cost first | not built |
+| SYNC | the gap: answer less demand | 100 x (1 - gap ÷ cap, held 0 to 1), the fallback formula of RESEARCH.md section 5 (proposal, to show on r4); fades in from 3 to 6 m/s; `Hysteresis` of 2 points (proposal) | tabular digits, held steps | not built |
+| Brake rims | braking over 0.2 g | faint eight-sided rims grow 160 to 300 px, at most 0.8 a second, behind the cells | kit strokes | not built |
+| Upshift | gear change | one ring of cells outward per step, 150 ms in all | cell levels | not built |
+| Capsule edge | `rpm` from `shift_rpm` on, unless `no_shift_cue`; `limiter_held` | steady; never strobes; keeps its limiter look for 0.5 s after the last limiter frame (RL13, note of 2026-12-22) | kit stroke | not built |
+| Limiter pieces | `on_limiter` only | 10 Hz, 3 frames on and 3 off, lit on the first frame; 2 Hz breath with reduced flash; simply lit in Steady | `StrobeClock` with `Strobe::LIMITER`; no pulse on the gear beside it (RL20) | after board r4 |
+| Highlights | lateral G | the shared virtual light | three keys crossfaded, the same weights on both wings | not built |
 
-## Who to ask, and the asset gate (2026-12-09)
+## Reuse
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
+- `common::HeroGear`, `TabularSpeed`, `VirtualLight`, `common::label::logo_zone`, and the kit's `Hysteresis`, `Strobe` and `StrobeClock`.
+- The hexagon shapes in `hero/geom.rs` on the branch (`48f6b614`: `hex_sweep`, `hex_corners`, `Outline::hexagon`), shared with RevueltoCorsa.
+- Black out the walls, then add the gel's light with `BlendMode::Add`.
+- SimInputTrace's `trace.rs` (in that dash's worktree, not committed on 2026-12-22): read its ring and its breaks before you write ours. Its paper moves; ours stands still and is erased.
 
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+## Commands
 
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+Run each through its lane (shared rules).
+
+```
+cargo test -p fh6-clusters eva_bio_sync
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters eva_bio_sync build --set eva_bio_sync --only cell
+cargo run --release -p asset-forge -- --masters eva_bio_sync build --set eva_bio_sync
+cargo run --release -p preview-export -- --cluster EvaBioSync --out D:\FH6\dashes\eva_bio_sync\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\EvaBioSync\held_sequence --frames 45-71
+```
+
+## Gaps
+
+- The ComfyUI job filled the PC's memory on 2026-12-16. Lead · Efficiency's rule: one 4096 px plate per lock run, or 2048 px and then the 4x upscaler, and free ComfyUI's memory at the end. Since 2026-12-22 `asset-forge` on `main` does the last part (`9353666c`); the branch has it after a merge of `origin/main`.
+- The hero library has no pass per lit part, so the gel's light on its walls needs its own scene: the light plate above.
+- `common/` has no trace over time. Write ours in the dash's folder and name it in the handover beside SimInputTrace's.
+- `limiter_held` is on `main` since 2026-12-22 (PR 183).

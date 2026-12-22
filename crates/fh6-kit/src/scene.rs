@@ -5,6 +5,7 @@ use crate::math::{finite_or, Rect};
 use crate::mesh::MeshCmd;
 use crate::paint::{BlendMode, ImageId};
 use bytemuck::{Pod, Zeroable};
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::Range;
 
 /// Most shape instances one frame can hold; more are dropped and counted.
@@ -251,6 +252,30 @@ pub struct Scene {
     pub(crate) bloom_used: bool,
 }
 
+/// Whether `i` draws anything: not at zero opacity.
+fn instance_shown(i: &Instance) -> bool {
+    i.xlate[3] != 0.0
+}
+
+/// Whether `m` draws anything: not at zero opacity.
+fn mesh_shown(m: &MeshCmd) -> bool {
+    m.opacity != 0.0
+}
+
+/// Hashes floats bit for bit, with `-0.0` as `0.0`.
+fn hash_floats(h: &mut DefaultHasher, vs: &[f32]) {
+    for v in vs {
+        h.write_u32((v + 0.0).to_bits());
+    }
+}
+
+/// The hash of what `write` puts in.
+fn hash_one(write: impl FnOnce(&mut DefaultHasher)) -> u64 {
+    let mut h = DefaultHasher::new();
+    write(&mut h);
+    h.finish()
+}
+
 /// Most missing glyphs remembered per frame.
 pub(crate) const MAX_MISSING: usize = 64;
 
@@ -367,12 +392,6 @@ impl Scene {
     /// tooling: it allocates.
     #[must_use]
     pub fn fingerprint(&self) -> u64 {
-        use std::hash::{DefaultHasher, Hash, Hasher};
-        fn floats(h: &mut DefaultHasher, vs: &[f32]) {
-            for v in vs {
-                h.write_u32((v + 0.0).to_bits());
-            }
-        }
         /// Running counts of `shown` items: `ranks[i]` is how many items before `i` are shown.
         fn ranks(shown: impl Iterator<Item = bool>) -> Vec<u32> {
             let mut out = vec![0];
@@ -386,65 +405,13 @@ impl Scene {
         fn at(ranks: &[u32], i: u32) -> u32 {
             ranks.get(i as usize).copied().unwrap_or(u32::MAX)
         }
-        let item_hash = |write: &dyn Fn(&mut DefaultHasher)| {
-            let mut h = DefaultHasher::new();
-            write(&mut h);
-            h.finish()
-        };
-        let paints: Vec<u64> = self
-            .paints
-            .iter()
-            .map(|p| {
-                item_hash(&|h| {
-                    h.write(bytemuck::bytes_of(&p.head));
-                    for v in [p.g0, p.g1, p.g2, p.g3] {
-                        floats(h, &v);
-                    }
-                    floats(h, bytemuck::cast_slice(&p.colors));
-                    floats(h, bytemuck::cast_slice(&p.offsets));
-                })
-            })
-            .collect();
-        let clips: Vec<u64> = self
-            .clips
-            .iter()
-            .map(|c| {
-                item_hash(&|h| {
-                    floats(h, &c.rect);
-                    floats(h, &c.params);
-                })
-            })
-            .collect();
-        let shown = |i: &Instance| i.xlate[3] != 0.0;
-        let instance_ranks = ranks(self.instances.iter().map(shown));
-        let mesh_ranks = ranks(self.meshes.iter().map(|m| m.opacity != 0.0));
+        let instance_ranks = ranks(self.instances.iter().map(instance_shown));
+        let mesh_ranks = ranks(self.meshes.iter().map(mesh_shown));
 
         let mut h = DefaultHasher::new();
-        h.write_u32(instance_ranks.last().copied().unwrap_or(0));
-        for i in self.instances.iter().filter(|i| shown(i)) {
-            for v in [i.xform, i.xlate, i.bbox, i.p0, i.p1, i.p2, i.style, i.color] {
-                floats(&mut h, &v);
-            }
-            h.write_u32(i.ids[0]);
-            h.write_u32(i.ids[3]);
-            let pi = i.ids[1] as usize;
-            h.write_u64(paints.get(pi).copied().unwrap_or(u64::MAX));
-            // Optical glass with standing waves, a ring light or a brushed finish keeps them in
-            // the record after its own.
-            let extra = crate::painter::optic_flag::STANDING
-                | crate::painter::optic_flag::RING
-                | crate::painter::optic_flag::BRUSHED;
-            let waved = self
-                .paints
-                .get(pi)
-                .is_some_and(|p| p.head[0] == crate::painter::paint_kind::OPTIC && p.head[1] & extra != 0);
-            if waved {
-                h.write_u64(paints.get(pi + 1).copied().unwrap_or(u64::MAX));
-            }
-            h.write_u64(clips.get(i.ids[2] as usize).copied().unwrap_or(u64::MAX));
-        }
+        self.instance_prints().hash(&mut h);
         h.write_usize(self.points.len());
-        floats(&mut h, bytemuck::cast_slice(&self.points));
+        hash_floats(&mut h, bytemuck::cast_slice(&self.points));
         h.write_usize(self.draws.len());
         for d in &self.draws {
             match d {
@@ -469,40 +436,116 @@ impl Scene {
         for s in &self.segments {
             h.write_u32(s.draws.start);
             h.write_u32(s.draws.end);
-            floats(&mut h, &[s.blur_px]);
+            hash_floats(&mut h, &[s.blur_px]);
             match s.backdrop_px {
                 Some(px) => {
                     h.write_u8(1);
-                    floats(&mut h, &[px]);
+                    hash_floats(&mut h, &[px]);
                 }
                 None => h.write_u8(0),
             }
-            floats(&mut h, &s.mirror.to_array());
+            hash_floats(&mut h, &s.mirror.to_array());
         }
-        let mut handles: Vec<u32> = Vec::new();
-        h.write_u32(mesh_ranks.last().copied().unwrap_or(0));
-        for m in self.meshes.iter().filter(|m| m.opacity != 0.0) {
-            let d = &m.draw;
-            let first_use = handles.iter().position(|&id| id == d.mesh.0).unwrap_or_else(|| {
-                handles.push(d.mesh.0);
-                handles.len() - 1
-            });
-            h.write_usize(first_use);
-            h.write_u8(d.shading as u8);
-            h.write_u32(m.bloom);
-            floats(&mut h, bytemuck::cast_slice(&d.model.cols));
-            floats(&mut h, bytemuck::cast_slice(&d.view_proj.cols));
-            floats(&mut h, &[d.eye.x, d.eye.y, d.eye.z, d.light.x, d.light.y, d.light.z]);
-            for r in [d.viewport, m.viewport] {
-                floats(&mut h, &[r.min.x, r.min.y, r.max.x, r.max.y]);
-            }
-            for c in [d.color, d.rim] {
-                floats(&mut h, &[c.r, c.g, c.b, c.a]);
-            }
-            floats(&mut h, &[m.opacity]);
-        }
+        self.mesh_prints().hash(&mut h);
         h.write_u32(self.dropped);
         h.finish()
+    }
+
+    /// One hash per piece of this frame: every visible instance with its paint and clip, then
+    /// every visible mesh, each in drawing order and normalised as in [`Scene::fingerprint`]. It
+    /// tells a test which pieces of a frame come and go. Test tooling: it allocates.
+    #[must_use]
+    pub fn piece_prints(&self) -> Vec<u64> {
+        let mut prints = self.instance_prints();
+        prints.extend(self.mesh_prints());
+        prints
+    }
+
+    /// The hash of each visible instance with the paint and clip it uses.
+    fn instance_prints(&self) -> Vec<u64> {
+        let paints: Vec<u64> = self
+            .paints
+            .iter()
+            .map(|p| {
+                hash_one(|h| {
+                    h.write(bytemuck::bytes_of(&p.head));
+                    for v in [p.g0, p.g1, p.g2, p.g3] {
+                        hash_floats(h, &v);
+                    }
+                    hash_floats(h, bytemuck::cast_slice(&p.colors));
+                    hash_floats(h, bytemuck::cast_slice(&p.offsets));
+                })
+            })
+            .collect();
+        let clips: Vec<u64> = self
+            .clips
+            .iter()
+            .map(|c| {
+                hash_one(|h| {
+                    hash_floats(h, &c.rect);
+                    hash_floats(h, &c.params);
+                })
+            })
+            .collect();
+        self.instances
+            .iter()
+            .filter(|i| instance_shown(i))
+            .map(|i| {
+                hash_one(|h| {
+                    for v in [i.xform, i.xlate, i.bbox, i.p0, i.p1, i.p2, i.style, i.color] {
+                        hash_floats(h, &v);
+                    }
+                    h.write_u32(i.ids[0]);
+                    h.write_u32(i.ids[3]);
+                    let pi = i.ids[1] as usize;
+                    h.write_u64(paints.get(pi).copied().unwrap_or(u64::MAX));
+                    // Optical glass with standing waves, a ring light or a brushed finish keeps
+                    // them in the record after its own.
+                    let extra = crate::painter::optic_flag::STANDING
+                        | crate::painter::optic_flag::RING
+                        | crate::painter::optic_flag::BRUSHED;
+                    let waved = self
+                        .paints
+                        .get(pi)
+                        .is_some_and(|p| p.head[0] == crate::painter::paint_kind::OPTIC && p.head[1] & extra != 0);
+                    if waved {
+                        h.write_u64(paints.get(pi + 1).copied().unwrap_or(u64::MAX));
+                    }
+                    h.write_u64(clips.get(i.ids[2] as usize).copied().unwrap_or(u64::MAX));
+                })
+            })
+            .collect()
+    }
+
+    /// The hash of each visible mesh draw.
+    fn mesh_prints(&self) -> Vec<u64> {
+        let mut handles: Vec<u32> = Vec::new();
+        self.meshes
+            .iter()
+            .filter(|m| mesh_shown(m))
+            .map(|m| {
+                let d = &m.draw;
+                let first_use = handles.iter().position(|&id| id == d.mesh.0).unwrap_or_else(|| {
+                    handles.push(d.mesh.0);
+                    handles.len() - 1
+                });
+                hash_one(|h| {
+                    h.write_usize(first_use);
+                    h.write_u8(d.shading as u8);
+                    h.write_u32(m.bloom);
+                    hash_floats(h, bytemuck::cast_slice(&d.model.cols));
+                    hash_floats(h, bytemuck::cast_slice(&d.view_proj.cols));
+                    hash_floats(h, &[d.eye.x, d.eye.y, d.eye.z, d.light.x, d.light.y, d.light.z]);
+                    for r in [d.viewport, m.viewport] {
+                        hash_floats(h, &[r.min.x, r.min.y, r.max.x, r.max.y]);
+                    }
+                    for c in [d.color, d.rim] {
+                        hash_floats(h, &[c.r, c.g, c.b, c.a]);
+                    }
+                    hash_floats(h, &[m.opacity]);
+                })
+            })
+            .collect()
     }
 
     /// How many values the GPU would read this frame are NaN or infinite (0 in a healthy frame):
@@ -664,6 +707,22 @@ mod tests {
         let mut s = filled();
         s.clear();
         assert_eq!(s.fingerprint(), Scene::new().fingerprint(), "clear resets everything");
+    }
+
+    #[test]
+    fn piece_prints_name_the_pieces_of_a_frame() {
+        let base = filled().piece_prints();
+        assert_eq!(base.len(), 2, "the instance and the mesh");
+        assert_eq!(filled().piece_prints(), base, "the same frame twice");
+        let mut s = filled();
+        s.paints[1].colors[0][3] = 0.5;
+        s.instances.push(instance(20.0));
+        let prints = s.piece_prints();
+        assert_eq!(prints.len(), 3, "one more instance");
+        assert_ne!(prints[0], base[0], "its paint has another colour");
+        assert_eq!(prints[2], base[1], "the mesh is as it was");
+        s.instances[1].xlate[3] = 0.0;
+        assert_eq!(s.piece_prints().len(), 2, "at zero opacity it draws nothing");
     }
 
     #[test]

@@ -1,92 +1,108 @@
 # LfaV10Nurburgring: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they and this file differ, they win. Read in this order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md), then [RESEARCH.md](RESEARCH.md).
+The Lexus LFA's own meter, rebuilt: one round screen inside one thick metal ring, a white SPORT face with 8 at the top, and a ring that slides aside when the menu opens.
 
-## Catalog row
-
-The build-order table of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for every cell below, and only the dash chain edits it.
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md) (the newest copy is on the branch).
 
 | Field | Value |
 |---|---|
-| Dash | `LfaV10Nurburgring` (`lfa_v10_nurburgring`), `ClusterTheme::LfaV10Nurburgring` |
-| Build # and catalog row | build #47, catalog row 10 (a rebuild: the v1 module is at commit `21e8a06`, `crates/fh6-clusters/src/legacy/lfa_v10_nurburgring.rs`) |
-| Category and shelf | Supercar, shelf 4 (`crates/fh6-clusters/src/catalog.rs`) |
-| Family | Classic Analog, spec [classic-analog.md](../../../../../docs/design/families/classic-analog.md); pattern-setter `PorscheAnalog` |
-| Target | `recreation`: the Lexus LFA meter (2010 to 2012, standard and Nürburgring Package) rebuilt as closely as the sources allow; the real display leads, and every deliberate change is listed |
-| Views | cockpit only |
-| Pattern-setter | no |
-| Status on main, 2026-12-01 | ☐ not started; [mod.rs](mod.rs) is the shared scaffold |
+| Names | `LfaV10Nurburgring`, `lfa_v10_nurburgring`, "LFA V10 Nürburgring" |
+| Build | #47, catalog row 10 |
+| Category, shelf | Supercar, shelf 4 |
+| Family | [classic-analog](../../../../../docs/design/families/classic-analog.md) |
+| Target | `recreation` |
+| Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
+| Design hat | 3B |
+| Penpot page | `07 · LfaV10Nurburgring`, `7d82493a-995e-805c-8009-10eb88d6a22b` |
+| Branch and PR | `claude/dash-lfa-v10-nurburgring-e63f20`, draft PR 152 |
 
-## Who leads
+## Who you are
 
-Design Council hat **3B** (classic analog and horology; [phase 7 AGENTS.md](../../../../../program/phases/07-cluster-factory/AGENTS.md)). Root AGENTS.md's 3B mandate for the family's `PorscheAnalog` asks for crisp dial ticks, an illuminated needle and a sequential shift cue; here the real LFA meter sets every one of those.
+You have 39 years of experience as a meter engineer for screens under a moving metal ring: you turned and lit the rings, timed the motors that slide them, and drew the tachometers below so that each number meets its mark on the metal. On this dash you answer for the ring and the face being read as one instrument: at rest, in the bath and on the move.
 
-## Rules that bind it
+What those years tell you here (sizes are px on board v4, whose ring is 540 across):
 
-- **DESIGN_BAR §1** ([DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md)): the five goldens at 1:1, the Drive `lfa_v10_nurburgring\references\` folder and the reuse gate before Penpot.
-- **DESIGN_BAR §4**: behavioural fidelity to the real meter: the Rev Indicator's green and amber stages and the red band switch on their thresholds; the Rev Peak ghost holds about 0.5 s; only the shift strip strobes; the ring and static marks at or under 0.20 luminance.
-- **DESIGN_BAR §5**: AHP11 envelope and a square emblem in the logo zone; AHP12 macro crops of the ring slots and the needle; OOP9 parked GPU cost; DGM10 every figure from the manual, the press kit or a photo; DGM11 scales from a 4,500 rpm diesel to 12,000+ rpm and an EV; DGM14 gear 10 in the centre stack; DGM13 lavapipe goldens.
-- **Target `recreation`** (CATALOG, "Target"; CLUSTER_PROMPT step 1): a named car's display must be recognisable as that display; where the brief invents a concept the real car does not have, follow the real car and note the change.
-- **Category note** (brief): "The Lexus LFA's own instrument leads: its single central ring, its needle and its numerals, as step 1 finds them. This brief's ring is where the design starts, not where it ends."
-- **Supercar category, "A render must show"**: "A named car whose recognisable display parts are there. A production screen or dial, not a race logger."
-- **Family spec**: the face takes a steady red wash from the red zone, never flashing (the LFA is the family's own precedent); static surfaces at or under 20% luminance; numerals never under a needle path; the needle on a spring with feed-forward.
-- **Flash and telemetry** (CATALOG): only the shift strip strobes, 10 Hz at 50% duty, a 2 Hz breath in gentle mode; the scale end comes from the driven car's maximum rpm; lap, tyre temperature, fuel, torque and distance are decoded, offset confirmed at check C (the brief's "not yet decoded" is out of date, RESEARCH.md §5).
-- **No maths row**; the tests assert the two real scales and the ghost of RESEARCH.md §4.
-- **Risk line** (brief): v1 drew an opaque panel of text lists with an off-palette yellow arc; a rotating scale under a moving needle misleads; the red bath stays a steady ramp at 30% alpha or less and counts in the red-area budget; perf about 0.15 to 0.2 ms.
-- **What the pre-research found** (RESEARCH.md, headline): the real meter is a motor-driven ring over an LCD and colour TFT; a scale that changes with the drive mode (AUTO linear with 6 at the top; SPORT white face with 8 at the top and a compressed low range); a one-shot Rev Peak afterimage of about 0.5 s; a user-set green then amber Rev Indicator; a red band in the red zone; a stopwatch; the ring slides to the right when the menu opens. The brief's attack-mode rotation, four motion ghosts, 16-LED shelf, 363 ms and 92% are inventions.
+- **The band is thick.** The metal is 0.16 of the ring's outer radius: 43 px. Board v3.3 drew 24 and the ring read as a hoop. With its lugs the ring now takes 548 of the envelope's 560 px, so it cannot grow. When the face needs room, take print away, never metal. [RESEARCH.md 11.1; `ref_01`: opening 531 px, outer edge 631 px]
+- **Two bevels, one edge, six steps.** From the glass outwards: a thin glossy lip, a dark barrel of six pale steps, a satin inner bevel that faces the display, one crisp crest at 0.926 of the outer radius, and an outer bevel that falls away. No flat land, no dark gap. One bright window at the left makes the light: the outer bevel is bright only from 255 to 300 degrees, and the inner one answers at about 125. Give each its own finish, neutral to cool. [RESEARCH.md 11.1 on the branch, corrected in `54aa4685`; `ref_13` unrolled at 4x]
+- **The barrel is a mirror.** The black line and the bright outer ring in `ref_01` are not printed: they are the lit face in the barrel, on the side away from the camera. In `ref_15` it shows "RPM" back to front. Never draw them on the face. Render the screen's light on the ring as a plate of its own, and tint it in code with the face's colour of that frame. [`ref_01`, `ref_14`, `ref_15`]
+- **The marks are lamps.** The maker's patent puts twelve LEDs in the ring; on the car each one shows through a round-ended pipe in a raised lug. They are white from 0 to the last number, red at the end of the scale, dark beyond it: three dark in SPORT, one in AUTO. At rest, light them in that pattern, dim. [[US 7,586,404](https://patents.google.com/patent/US7586404B2/en); `ref_01`, `ref_03`, `ref_13`]
+- **The metal sets the scale.** The marks stand every 30 degrees and cannot move, so every printed number stands at one. That is why SPORT prints 0, 2 and 4 but no 1 or 3. The law of v3.3, still in `scale.rs`, gives 40 degrees per 1,000 rpm on a 7,050 rpm car and 24 on a 12,000 rpm car: there the numbers leave their marks. It meets them only with 4, 8 or 16 at the top. Keep 30 degrees a step and change what a step is worth. [`ref_01`, `ref_03`; ruled so: TASK.md, item 1]
+- **One print, two grounds.** Numerals and ticks are black with a white outline, about a tenth of their height, on white and on red. So the shift changes one colour in one frame, and no glyph changes with it. [`ref_14` at 8x, `ref_01`]
+- **The needle comes from the middle.** It starts under the gear and ends at the inner ends of the ticks, at 0.77 of the ring's radius; speed, rule and gear lie over it. It is 9 px wide at the gear, 12 at the edge of the black disc and 3 at the tip. v4's is 4.6, 9.2 and 1.4 before its glow, half as wide at both ends: widen it. [RESEARCH.md 11.2; widths on `ref_01`, its blur included]
+- **The 10 sets the type size.** It has to fit between the disc's edge and its tick, so the real numerals are only 0.094 of the ring's radius high: 25 px. v4 takes 30, and there the 10 clears the disc by 3.4 px and its tick by 3.0. That is the limit. Its variant B, 36 px and heavy, leaves 0.2 and 0.3: drop it. The weight stays the car's own too; needle and marks carry the glance (TASK.md, item 1). [RESEARCH.md 11.2; `02_mid_cruise` of v4, measured]
+- **The face lights itself.** Its white is full right up to the metal, with no shadow under the ring, and falls through blue to black over about 24 px at the disc. The rim shade of v3.3 made it a dished paper dial. Put no shadow of the ring on it. [`ref_01`: half level at 0.55 of the ring's radius]
 
-## TJX's words
+You send it back when:
 
-TJX has given no verdict on this dash itself. On its category, family and target:
-- 2026-11-28, on the AMG dashes of the same Supercar category (CATALOG, "The five AMG dashes"): "multi versions of AMG MBUX i love this", "each version i want as close as possible".
-- On the rejected MBUX recreations ([tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md), "Rejected"): "It looks nothing like how it should"; "still not 100% the same"; "looks nothing like MBUX"; on having to supply the ideas: "So many ideas you had when researching why am I doing this".
-- On the first `AmgOneF1` build, a recreation (`D:\FH6\audit\2026-12-01\findings.md`): "nothing like the real life version".
-- 2026-12-01, on the merged `PorscheAnalog`, the Classic Analog pattern-setter (same audit file): "amater hour".
-- 2026-11-28 (CATALOG, "Target"): "each chat though should first web search".
+- all twelve marks look alike at rest;
+- barrel, inner bevel, crest and outer bevel cannot be told apart at 1:1 beside `ref_13` and `ref_15`, or the metal looks warmer than there;
+- the barrel stays dark while the face beside it is white or red;
+- the needle's tip passes the inner ends of the ticks, or its line ends before it reaches the gear;
+- a numeral touches its tick or the edge of the disc at 1:1.
 
-## What it must never look like
+## Settled decisions
 
-- **Not recognisable as the LFA meter**: the rejection that runs through the MBUX and `AmgOneF1` verdicts above. An owner must know it at a glance: the single moving silver ring, the white SPORT annulus with 8 at the top, the centre stack of speed, gear and mode.
-- **The brief's inventions shipped as LFA**: a throttle-triggered rotating scale, four ghost wedges, a 16-bar LED shelf, a crest inside the ring (RESEARCH.md §9).
-- **The v1 module**: an opaque panel of text lists with an off-palette yellow arc (brief's risk).
-- **The rejected `PorscheAnalog`** (audit of 2026-12-01): dark glossy plastic bezels with one thin highlight, flat grey faces, a gear lens pasted over the scale, speed shown twice.
-- **A flashing red face**: the real band is opaque and some sources say it flashes; the house rule makes it a steady ramp at 30% alpha or less.
-- **A sibling**: `ValkyrieLmp1` (a wheel OLED with a blue tach and ten blue LEDs), `PaganiHorologerie` (twin analogue dials with skeleton portholes). The tell: one central round TFT dial in a single moving metal ring with a white SPORT face.
-- No findings of its own reviews yet; the audit of 2026-12-01 has no section for this dash.
+- **The real meter wins** over the catalog brief. The brief's turning scale, four ghosts, 16-LED shelf, crest inside the ring, 363 ms and 92% are inventions: not built.
+- **SPORT is the default face,** AUTO a setting. SPORT: 8 at 12 o'clock, 15 degrees per 1,000 rpm below the knee, 30 above, 240 in all. AUTO: 0 at the bottom, 6 at the top, 300 degrees. This is the 10,000 rpm scale.
+- **Scales follow the car,** and one mark of the ring is one step on every car: 30 degrees for 500, 1,000 or 2,000 rpm ([TASK.md](TASK.md), item 1). The scale ends at 1.1 x its maximum rpm, rounded up to a whole step. The numeral at the top is the scale's end minus two steps, and the knee is four steps below it, so nothing on the scale moves while driving (Lead · Design, 2026-12-22, no. 275). On the real 10,000 rpm face that gives 8 at the top and the knee at 4, as on the car.
+- **The white face may break the 0.20 cap** (Lead · Design, 2026-12-16, as a recreation exception): one constant level of at most 0.75, never rising with the revs. Conditions: the Face light setting (Real by default, Dim, Dark), pixel orbit, idle dim when parked. Its levels for Dim and Dark are those of the shared rules, section 8, since 2026-12-22.
+- **Ring and print outside the face** have their yes for the brighter terms of the shared rules, section 8: metal 0.30 with highlights at 0.75, print 0.60. Name `ref_01` and `ref_13` in the request; Lead · Design confirms it with the R0 of board v4 ([TASK.md](TASK.md), item 1).
+- **White to red is one step, never a toggle** (Lead · Design, same day).
+- **Rev Peak ghost:** one dim needle-blue pointer on the outer track. It freezes at the peak on an upshift or a fall of over 300 rpm, holds 0.5 s and fades in 150 ms.
+- **Ring:** outer 270 px, inner 227 and its centre at (1920, 1795), as on board v4 ([TASK.md](TASK.md), item 1). Board v3.3 had 240, 216 and (1920, 1835).
+- **Side panels show what the game sends:** front and rear tyre temperature, fuel, torque. Where the car has its outside temperature and clock stand the lap and the race position in an event, the average speed and the time driven in free roam. No clock: the game sends no time of day (2026-12-22). The real car's oil, coolant and pressure are dropped.
+- **Menu:** the side gauges go out first, then the ring slides right by 0.23 of its diameter, as the real motor does. v3.3 took both side panels along.
+- **AUTO needle:** orange-red, as in `ref_03`, `ref_13` and `ref_15`. `ref_02` shows a white one, so the real meter has both.
+- **Ruled on board v4** (Lead · Design, 2026-12-22, no. 159 to 165): [TASK.md](TASK.md), items 1 and 2, has the answers in full. Where v3.3 differs from them, they count.
 
-## Done means
+## TJX's words on this dash
 
-- The Done rule (CATALOG, "The auto-chain"): on a freshly fetched `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- The real meter's moments work from telemetry: the needle keeps up with the V10's rate (spring with feed-forward); the Rev Indicator's green and amber stages and the red band appear as steady fills on their thresholds; on an upshift or a lift the Rev Peak ghost holds the peak about 0.5 s in the needle's opposite colour and fades; only the strip strobes at the limiter (the ring's lit slots, or the brief's shelf if the board keeps it, RESEARCH.md §7); opening the OSD slides the ring to the right by about 0.23 of its diameter.
-- The unit tests assert, without a GPU, the scale rules of RESEARCH.md §4.1 (scale end E = ceil(1.1 × max_rpm ÷ 1000) × 1000; AUTO 0 at the bottom and E at +120°; SPORT with the top numeral from the learned peak-power rpm, the knee at half of it, and the real car's 4,000 rpm knee and +60° end) and the ghost rule of §4.2.
-- SPORT is the default face and AUTO a setting; every departure from the real meter is listed in the handover.
-- Cockpit view only. Everything else: [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md), "Exit criteria".
+No verdict of TJX's on this dash is on file. These bind it because it is a recreation:
+
+- On the first `AmgOneF1` build: "nothing like the real life version".
+- 2026-11-28, on the AMG recreations of this category: "each version i want as close as possible".
+- 2026-12-01, on the merged `PorscheAnalog`, this family's pattern-setter: "amater hour".
+- 2026-12-16, on BugattiTourbillon: "dont drift from the real one needs 1:1". Quote this one for the white face. The line "copy the real look over house rules" in Lead · Design's ruling comes from a note, not from TJX.
+
+## The rev limiter
+
+The meter's own Rev Indicator, red band and ring slots. Nothing stands beside them.
+
+| State | What shows |
+|---|---|
+| Rest | the white face; a dim red-zone print from the shift point to the end of the scale; slots dim |
+| Build-up | the band on the face's outer edge and slot pairs closing on 12 o'clock at 0.75, 0.85 and 0.93 of the shift point: green, amber, red; 2, 4 and 5 slots |
+| Shift | the whole face goes to one steady red bath; its numerals are black with a white outline, gear and speed stay white; five top slots white-hot; the disc edge round the gear red |
+| Limiter | the red sector's arc steady white-hot and all 12 slots steady; only a 7 degree keystone between 9 and 10 strobes (28 x 28 px on the board, no red); the gear stays steady (general rule D of 2026-12-22; v3.3 let it pulse at 2 Hz) |
+
+In top gear there is no shift cue; the limiter still shows. The bath never toggles.
+
+## What must be recognisable
+
+One chunky metal ring that stands off the screen; the white SPORT face round its black middle; a dot at every 100 rpm; a red sector filling the whole band from 9 to 10; the middle stack of speed, gear and mode, with "x1000 RPM" beside the 0, as the mph car prints it (`ref_03`). Compare with `ref_01` and `ref_14`, and the ring with `ref_15`.
+
+## Never
+
+- A flat washer with black holes for a ring, or a flat grey face: both are in the pictures of 2026-12-16.
+- A crest inside the ring as a decoration of our own. The logo zone is the driven car's logo or the driver's name.
+- A flashing red face, a second speed readout, or a needle drawn over the speed or the gear.
+- The v1 look: an opaque panel of text lists with a yellow arc.
+- Anything that makes it `ValkyrieLmp1` (wheel screen, blue tach) or `PaganiHorologerie` (two dials with portholes).
 
 ## Where things are
 
-| What | Where | State on 2026-12-01 |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | written 2026-11-28; photos 1 to 3 seen in the PC browser that day |
-| Brief copy | [spec.md](spec.md) | copy of the catalog brief; the catalog wins, and the real meter wins over both |
-| Sources and reference photos | Drive `FH6 WheelDash v2 - 4K Masters\lfa_v10_nurburgring\references\` with `SOURCES.md` | 13 references listed in RESEARCH.md §2 (Commons photos, owner's manual, booth video); no image bytes saved; Drive not mounted on 2026-12-01, contents unverified |
-| Penpot page | `07 · LfaV10Nurburgring` ([PENPOT.md](../../../../../docs/design/PENPOT.md)) | not created; IDs not recorded |
-| 4K masters | `D:\FH6\dashes\lfa_v10_nurburgring\masters\` (Drive fallback) | empty |
-| Pre-build kit | [manifest.json](../../../../../assets/clusters/lfa_v10_nurburgring/prebuild/manifest.json) | `spun_titanium` (Blender disc swatch), `titanium_ring_480` (496 px sprite, three keys) |
-| Recipe | [lfa_v10_nurburgring.rs](../../../../../tools/asset-forge/src/recipes/lfa_v10_nurburgring.rs) | registered, empty |
-| Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | six rows for the prebuild folder (README, manifest, sheet, three ring sprites); no per-dash `ASSETS.md` yet |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row: `rpm`, `max_rpm`, `gear`, `speed` |
-| Goldens | `tests/golden/images/LfaV10Nurburgring_01_idle.png` to `_04_drift_braking.png` | four goldens of the scaffold frame |
-| Handover shots | `docs/handover-shots/cluster-lfa_v10_nurburgring-*` | none |
-| Renders | `mockups/LfaV10Nurburgring/` (git-ignored) | none |
-| FH6 drive | `D:\FH6\dashes\lfa_v10_nurburgring\` with `research\`, `boards\`, `masters\`, `renders\` | `renders\goldens-main\` holds the four scaffold goldens; the rest is empty |
+| What | Where |
+|---|---|
+| Photos | `D:\FH6\dashes\lfa_v10_nurburgring\research\references\` (`ref_01` SPORT white, `ref_02` AUTO, `ref_03` AUTO at 5184 px, `ref_13` AUTO straight on, for proportions, `ref_14` red bath, `ref_15` the ring at its clearest; `SOURCES.md`) |
+| Board in force | `D:\FH6\dashes\lfa_v10_nurburgring\boards\v3_3\`; check sheet in `D:\FH6\dashes\lfa_v10_nurburgring\boards\v3_2\check\CHECK_v3_2.md` |
+| Board v4, not reviewed | `D:\FH6\dashes\lfa_v10_nurburgring\boards\v4\`: `gen_v4.mjs` writes one SVG for each state, `compose_v4.py` lays the ring over it, `ring\` holds the ring's look-dev |
+| Rulings | `D:\FH6\dashes\lfa_v10_nurburgring\boards\v3_rule_calls_orch-reviewers\`, `D:\FH6\dashes\lfa_v10_nurburgring\boards\v3_2_review_orch-reviewers\` |
+| R0 reports | `D:\FH6\dashes\lfa_v10_nurburgring\review\` |
+| Masters (not checked) | `D:\FH6\dashes\lfa_v10_nurburgring\masters\` |
+| First plates, refused | `D:\FH6\dashes\lfa_v10_nurburgring\archive\plate_v1_2026-12-16\` |
+| Recipe | `tools/asset-forge/src/recipes/lfa_v10_nurburgring.rs` on the branch |
+| Prebuild ring | [prebuild/](../../../../../assets/clusters/lfa_v10_nurburgring/prebuild/) |
 
-## Organisation and gates (2026-12-09)
+## Done means
 
-- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
-- Category priority (TJX): Supercar is number 4 of the first four (Motorsport, Hypercar, Apple Vision, Supercar); its 3070 jobs and asset checks go first.
-- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
-- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
-- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
-- **Pipeline and review loop:** One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
-- **Done line:** every line RL1 to RL22 is answered yes, NOT ASSESSED with its reason, or reported in the handover; none is a silent no.
+The shared Done rule, and: the SPORT face beside `ref_01` and the bath beside `ref_14` are taken for the same meter by a cold reviewer; the tests prove both scales, the fall back to AUTO and the ghost; the Face light, orbit and idle dim work; every departure and the white-face ruling are quoted in `HANDOVER.md`.
