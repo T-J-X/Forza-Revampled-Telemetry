@@ -207,16 +207,22 @@ impl LensSpec {
             )
         };
         let lit = light.iter().any(|v| *v > 0.0);
+        // How far a clear lens's bowl reaches down. The joint lies under all of the lens: right below the
+        // border it would cover the bowl and the die.
+        let deep = if self.glass == Glass::Clear {
+            (half * 0.55).max(WELL)
+        } else {
+            0.0
+        };
         let mut parts = vec![Part::extrude(
             &format!("{name}_joint"),
             self.hole(at),
-            border - WELL - 1.0,
+            border - WELL.max(2.0 * deep + 0.7) - 1.0,
             1.0,
             0.0,
             mat::matte([0.002, 0.002, 0.002]).named("lens_joint"),
         )];
         if self.glass == Glass::Clear {
-            let deep = (half * 0.55).max(WELL);
             parts.push(Part::mesh(
                 &format!("{name}_reflector"),
                 at,
@@ -480,6 +486,20 @@ mod tests {
             }
         }
         assert!(n > 5000 && most < 0.006, "{most} against {}", sum / n as f32);
+    }
+
+    #[test]
+    fn the_joint_of_a_clear_lens_lies_under_its_die() {
+        for f in FORMS {
+            let parts = LensSpec::new(f, Glass::Clear).parts("lamp", [0.0, 0.0], 20.0, WHITE);
+            assert_eq!(parts.len(), 4, "{f:?}: joint, reflector, die, glass");
+            let die = parts[2].top();
+            assert!(
+                parts[0].top() < die,
+                "{f:?}: the joint at {} covers the die at {die}",
+                parts[0].top()
+            );
+        }
     }
 
     #[test]

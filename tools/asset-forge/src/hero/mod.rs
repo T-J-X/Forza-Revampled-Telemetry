@@ -14,6 +14,7 @@
 //! - [`mat`]: the PBR cookbook as data (metals by measured F0, finishes, glass, leather …).
 //! - [`geom`]: lathe profiles with fillets, outlines, needle blades, all in px.
 //! - [`edge`]: the machined edge (lip, ledge, land, wall), cut into a plate or turned as a rim.
+//! - [`film`]: the build of TJX's Tourbillon film as ready parts and metals.
 //! - [`hand`]: hands and needles, lit from all round.
 //! - [`lens`]: lenses, lamp caps and stones, unlit and as a light layer.
 //! - [`lettering`]: words and scales cut into the metal or standing proud of it.
@@ -28,6 +29,8 @@
 pub mod bpy;
 pub mod demo;
 pub mod edge;
+pub mod film;
+mod film_proof;
 pub mod frame;
 pub mod gate;
 pub mod geom;
@@ -182,6 +185,28 @@ impl Scene {
         for m in self.parts.iter_mut().flat_map(|p| &mut p.mats) {
             m.neutral();
         }
+        self
+    }
+
+    /// The shadows of this scene on what the kit draws at height `z` (the picture of a screen, a dial that
+    /// is drawn live), one per light key: black, with the shadow as alpha. The kit lays it over the live
+    /// picture, which then lies *in* its frame. Nothing else of the scene is in it.
+    #[must_use]
+    pub fn shadow_pass(mut self, z: f32) -> Self {
+        self.name.push_str("_shadow");
+        for p in &mut self.parts {
+            p.seen = part::Seen::No;
+        }
+        let f = self.frame;
+        let [cx, cy] = f.centre();
+        let plane = geom::Outline::rrect(cx, cy, f.w * 1.5, f.h * 1.5, 0.0, 1);
+        let white = mat::matte([0.8, 0.8, 0.8]).named("shadow_plane");
+        self.parts
+            .push(Part::extrude("shadow_plane", plane, z - 1.0, 1.0, 0.0, white).shadow_only());
+        self.passes = Passes {
+            swing: self.passes.swing,
+            ..Passes::BEAUTY
+        };
         self
     }
 

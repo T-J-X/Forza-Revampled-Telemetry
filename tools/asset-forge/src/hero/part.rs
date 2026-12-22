@@ -27,6 +27,18 @@ pub enum Shape {
     Mesh(Mesh),
 }
 
+/// How a part is in the picture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Seen {
+    /// As it is.
+    #[default]
+    Yes,
+    /// Not at all, yet it shades the others and they mirror it.
+    No,
+    /// Only the shadow that falls on it: black, as strong as the shadow is deep.
+    Shadow,
+}
+
 /// One part.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Part {
@@ -42,9 +54,8 @@ pub struct Part {
     pub shape: Shape,
     /// Material per slot.
     pub mats: Vec<Mat>,
-    /// The camera looks through it, yet it shades the others and they mirror it: what stands round a
-    /// moving part in the moving part's own picture.
-    pub unseen: bool,
+    /// How it is in the picture.
+    pub seen: Seen,
 }
 
 impl Part {
@@ -56,7 +67,7 @@ impl Part {
             rot: 0.0,
             shape,
             mats,
-            unseen: false,
+            seen: Seen::Yes,
         }
     }
 
@@ -222,7 +233,15 @@ impl Part {
     /// dial, bezel and bridge unseen is lit as it is in the car, on a clear ground.
     #[must_use]
     pub fn unseen(mut self) -> Self {
-        self.unseen = true;
+        self.seen = Seen::No;
+        self
+    }
+
+    /// Only the shadow that falls on it, black with the shadow as its alpha: see
+    /// [`super::Scene::shadow_pass`].
+    #[must_use]
+    pub fn shadow_only(mut self) -> Self {
+        self.seen = Seen::Shadow;
         self
     }
 
@@ -269,8 +288,13 @@ impl Part {
             }
         }
         // Only when set, so the parts of finished plates keep their JSON.
-        if let (true, Some(o)) = (self.unseen, out.as_object_mut()) {
-            o.insert("unseen".into(), true.into());
+        let how = match self.seen {
+            Seen::Yes => None,
+            Seen::No => Some("unseen"),
+            Seen::Shadow => Some("catcher"),
+        };
+        if let (Some(how), Some(o)) = (how, out.as_object_mut()) {
+            o.insert(how.into(), true.into());
         }
         out
     }
