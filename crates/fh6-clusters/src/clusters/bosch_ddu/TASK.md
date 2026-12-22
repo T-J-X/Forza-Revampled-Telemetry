@@ -33,11 +33,13 @@ One request to Lead · Design, each picture with the photo's front view beside i
 | Beam | 43 wide at the horizon (y 223), 235 at the foot | 64 and 240 |
 
 - **Four free-roam states and the race page.** PEDALS and ENGINE read 1.5 to 1.6:1 at the glance today. The scale numerals are twice the photo's size, which cost the ring its room. Brighter print may let them shrink: give the ring all that the 2.5:1 glance leaves, and log the rest as a departure.
-- **Four rev pictures:** rest, build-up, shift, limiter, the last in Strobe, Breath and Steady as ruled. At the photo's size a light with its halo is about 42 px wide, just RL13's box; at 28 px the halo must stop at 7.
+- **Four rev pictures:** rest, build-up, shift, limiter, the last in Strobe, Breath and Steady as ruled.
+- **The lit lights:** the kit draws them, each a flat, even core with square ends, a halo of at most 6 px that ends before the metal, and no light on the brow. The dark windows stay in the plate. Spec 6.1 gives way to the photo (Lead · Design, 2026-12-22, no. 88). With that halo a light is 33 px wide at the photo's size and 40 px at 28: both fit RL13's box of 42.
+- **The figures:** regular Saira for rpm, speed and lap times, spaced so that they stand 0.95 of their height apart, as on the photo. The gear keeps its face. Show it with this board (Lead · Design, 2026-12-22, no. 89).
 - **The layouts in the car.** Lead · Design, 2026-12-22 07:58: a car gets the full layout where it reads at its size there, by the glance gate (gear 7:1, every live figure 4.5:1), and the compact one elsewhere. By cap height only the Alpine takes ours (`D:\FH6\orchestrators\scrim\compact\FULL-LAYOUT-FITS.md`), because our smallest live figure has cap 18. Draw the small figures larger: cap 21 is the least for the Skyline (scale 0.85), 27 for the Subaru (0.66). Read the board at those scales. The GT-R (0.43) and the 992 (0.44) need the compact layout in any case.
 - **The compact layout** in the 1200 x 540 box: gear cap at least 168, speed at least 84, anything read at least 42, all light inside, over the GT-R at 1:1 and over the Subaru.
 
-Done when: Lead · Design says yes (R0) to all of it, headings read 4.5:1, the Porsche logo or the name TJX reads at 1:1, and the three design questions below are answered on the same sheet.
+Done when: Lead · Design says yes (R0) to all of it, headings read 4.5:1, the Porsche logo or the name TJX reads at 1:1, and the same sheet shows the lit lights, the figures and the bevel's light (item 3) as ruled.
 - Done: no
 
 ### 2. RESEARCH.md: the housing section and the wrong rows
@@ -48,7 +50,7 @@ Done when: RESEARCH.md has "Housing in the wheel delete", every row holds the me
 
 ### 3. Plates: case, joint, windows and trough in one render
 Lane: the 3070, a review
-One scene, three keys, one row to Tools · Asset check with the FG1 to FG12 answers and the FG1 sheet, then stage 4 on the same files. Lit lights need no pass if the kit draws them. Send orch-scrim the new outline as soon as item 1 has its R0: its case and plate wait for it.
+One scene, three keys, one row to Tools · Asset check with the FG1 to FG12 answers and the FG1 sheet, then stage 4 on the same files. Lit lights need no pass, because the kit draws them. The bevel has the photo's own levels, by rule A: 0.26 at the top and left, 0.05 at the right, 0.03 at the foot, no outline anywhere. The chamfer of the scrim follows the same light (Lead · Design, 2026-12-22, no. 87). Send orch-scrim the new outline and these levels as soon as item 1 has its R0: its case and plate wait for them.
 Done when: Tools · Asset check passes masters of 3840 px or more on all three keys, Lead · Design passes stage 4, and a 1:1 sheet beside the photo and the film's black titanium shows no flatter part.
 - Done: no
 
@@ -81,7 +83,4 @@ Done when: every finding of issue 101 is fixed or answered, orch-motorsport's ga
 
 | Question | Who answers | Since |
 |---|---|---|
-| Which levels may the bevel have? The photo shows 0.26 at the top and 0.03 at the foot, 8 to 1, and FG7 asks for 7. G29 (2026-12-16) gives it 0.10 to 0.18 with a catch of 0.35; rule A (2026-12-22) allows 0.30 and 0.75 where a part copies a named photo. For orch-scrim's own chamfer the ruling of 2026-12-22 07:58 is bright at the top left, dark at the bottom right. Ask with board v3. | Lead · Design | 2026-12-22 |
-| May the kit draw the lit lights? The photo shows an even core and no light on the metal; spec 6.1 asks for rendered lenses that light the brow. Send the photo with board v3. | Lead · Design | 2026-12-22 |
-| The photo's figures stand 0.95 of their height apart and the 1 has a foot (issue 101, F18). Saira Semi Condensed 600 sets 0.76, regular Saira 0.88. Stay, or take regular Saira for rpm and lap times? Ask with board v3. | Lead · Design | 2026-12-22 |
 | May this dash's full closing panel also cover the car-aware revs and the limiter picture, as ruled for RetroCyber on 2026-12-22? It would save one panel. | Project Lead | 2026-12-22 |

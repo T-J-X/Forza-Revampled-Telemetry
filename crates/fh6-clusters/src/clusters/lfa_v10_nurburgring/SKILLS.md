@@ -7,7 +7,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 | Step | Load | For this dash |
 |---|---|---|
 | Board v4 | `automotive-hardware-parity`, `kit-and-prebuild-reuse-gate`, `fh6-visual-review` | `gen_v4.mjs` writes one SVG for each state and `compose_v4.py` lays the ring over it: no lane. The `penpot` MCP and a seat only to put the finished board on the page |
-| ComfyUI plate | `comfyui-hero-textures` | Not a paper grain: the real face is a lit screen, and general rule B of 2026-12-22 allows a surface texture only where a photo shows one. It allows the panorama that the metal mirrors, here the cabin in `ref_15` (open question in [TASK.md](TASK.md)) |
+| ComfyUI plate | `comfyui-hero-textures` | The cabin that the ring mirrors in `ref_15` ([TASK.md](TASK.md), item 2). Not a paper grain, and no more grain seeds: the real face is a lit screen |
 | Ring | `film-grade-hardware`, `blender-hero-assets` | The table below; answer FG1, FG4, FG6 and FG7 before Asset check |
 | Code | `rust-best-practices`, `instrument-motion` | Replace the scaffold in [mod.rs](mod.rs). `scale.rs`, `revs.rs`, `motion.rs` and `readouts.rs` hold no `Painter`; keep it so |
 | Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | A flash audit of 21 frames or more on a held limiter; the three Face light levels; a 4,500 rpm diesel, a 12,000 rpm car, an EV |
@@ -17,9 +17,9 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 The pattern is board v4's look-dev script, `ringgen2.py` in `D:\FH6\dashes\lfa_v10_nurburgring\boards\v4\ring\`: the ring as one lathe, the lugs, seams and pipes as meshes. It makes a picture for the board. The plate comes from the recipe `tools/asset-forge/src/recipes/lfa_v10_nurburgring.rs` on the branch. Since `60880293` (2026-12-22) it draws the measured ring with the metal and lights of look test 2; the winner of look test 3 replaces those numbers. Keep `MASTER_SCALE` 2.0, 256 samples and the three light keys.
 
-Render three things: the metal in three keys; the pipes alone as lamps, with their spill on the metal; the ring lit by the screen alone. The code tints the last two with the colours of the frame and adds them to the first. That is what makes marks and mirror live.
+Render three things: the metal in three keys, mirroring the cabin picture of [TASK.md](TASK.md), item 2; the pipes alone as lamps, with their spill on the metal; the ring lit by the screen alone. The code tints the last two with the colours of the frame and adds them to the first. That is what makes marks and mirror live.
 
-The first ring measured p95 0.91 and a maximum of 1.0 in every key. v4 asks for a metal base of 0.30 and highlights of 0.75 through a knee; without that yes the caps are 0.20 and 0.35. Keep the metal's own colour and lower the exposure. For the low caps `film-grade-hardware` tested two pairs: -4.5 stops with `img::cap_highlights` (commit `2e3b1a14`) from 0.12 to 0.35, and -4 stops from 0.10 to 0.195. The script renders at -3, the film's own. A knee works on linear light, not on encoded values (`055a0c1a`). The plate has to measure what R0 passed on the board.
+The first ring measured p95 0.91 and a maximum of 1.0 in every key. v4 has its yes for a metal base of 0.30 and highlights of 0.75 through a knee, and Lead · Design confirms it with the R0; without that the caps are 0.20 and 0.35. Keep the metal's own colour and lower the exposure. For the low caps `film-grade-hardware` tested two pairs: -4.5 stops with `img::cap_highlights` (commit `2e3b1a14`) from 0.12 to 0.35, and -4 stops from 0.10 to 0.195. The script renders at -3, the film's own. A knee works on linear light, not on encoded values (`055a0c1a`). The plate has to measure what R0 passed on the board.
 
 | Part, from the glass outwards | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
 |---|---|---|---|---|---|
@@ -62,7 +62,6 @@ Nothing draws yet. `scale.rs`, `revs.rs`, `motion.rs` and `readouts.rs` are on t
 
 - `titanium_ring_480` and the `spun_titanium` swatch in the prebuild folder: 480 across where v4 needs 540, three keys, no marks. Good for grain, not for shape.
 - `common::HeroGear`, `common::TabularSpeed`, `common::VirtualLight`, `common::lap`; `fh6_core::oled_care` for orbit and idle dim.
-- The peak-power rpm has no shared learner (`shift_learn` never reads power): learn it in the dash from `power` against `rpm`. The trip computer (PR 178) keeps the peak power, not the rpm it came at.
 - [bugatti_tourbillon](../bugatti_tourbillon/SKILLS.md)'s recipe has the knee and the lip, ledge and wall of a cut opening. `Part::lathe` takes one material per band of a round profile.
 - `common::needle_dial` has a hub, one linear scale and four ghosts: take its spring, not its look.
 

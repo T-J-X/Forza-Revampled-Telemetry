@@ -19,7 +19,7 @@ On the branch, repair three things in `tools/asset-forge/src/recipes/revuelto_co
 
 ### 1. Repair and finish the plate recipe
 Lane: a build slot
-All six points under "Before the render" in SKILLS.md. Keep the window's outline, the slots and the rotor as constants, so that v3.3 changes numbers and not code.
+All six points under "Before the render" in SKILLS.md. In place of the knurl both rotors get six lugs, the grip tab at the top and the hexagonal cap, as on photo 05, `ref_05` (Lead · Design, 2026-12-22, no. 169). Keep the window's outline, the slots and the rotor as constants, so that v3.3 changes numbers and not code.
 Done when: `cargo test -p asset-forge revuelto_corsa` is green with tests for the ring's light at 3 o'clock, black corners outside the window, the web at centre and rim, and the 0.35 check on every key; clippy and fmt are clean on the head.
 - Done: no
 
@@ -27,13 +27,14 @@ Done when: `cargo test -p asset-forge revuelto_corsa` is green with tests for th
 Lane: Penpot, a review
 This page proposes it before the render, because it moves parts that are baked into the plates. v3.2 has its pass and its plates are free, so tell orch-supercar why the render waits. In both looks:
 - a logo zone that shows the Porsche logo or TJX, readable at 1:1;
-- the rotors as ruled on 2026-12-22: the left one names the chosen look, which stands at the top under the pointer; the right one shows the live axle split, in white; letters curved with the ring;
+- the rotors as ruled on 2026-12-22: the form of item 1, with lugs, tab and hexagonal cap; the left one names the chosen look, which stands at the top under the pointer; the right one shows the live axle split, in white; letters curved with the ring;
 - the window of `ref_01`: leaning sides with THR and BRK along them, cut bottom corners, the floor running on under the tyre bars;
-- the gear at 19 degrees, the real tick division, and a second version with upright scale figures;
+- scale and speed figures upright; the gear and its two neighbours lean, the gear by 19 degrees (Lead · Design, 2026-12-22, no. 170);
+- the real tick division;
 - free lettering: 50, THR and BRK off the window's edge; RPM x1000 clear of Strada's arc and of Corsa's cyan one;
 - the crown and keystone held against general rule D of 2026-12-22: one piece of 42 px or less with its glow, dark until the limiter, never red, nothing else flashing;
 - the compact layout, 1200 x 540, over the GT-R and the Subaru: gear cap at least 168, speed at least 84, the rest at least 42 (`D:\FH6\orchestrators\scrim\compact\COMPACT-BOX.md`).
-Done when: v3.3 is on Penpot, no two labels touch at 3x, one sheet shows photo, v3.2 and v3.3 (P2), the two open questions are answered, and orch-supercar and then Lead · Design say yes.
+Done when: v3.3 is on Penpot, no two labels touch at 3x, one sheet shows photo, v3.2 and v3.3 (P2), and orch-supercar and then Lead · Design say yes.
 - Done: no
 
 ### 3. Render the six plates
@@ -74,9 +75,4 @@ Done when: every closing line is answered, orch-supercar has run the six-lead pa
 
 ## Open questions
 
-Both go into the R0 request of v3.3, so that they are asked once. Lead · Design answered the other two on 2026-12-22 (ComfyUI asset, rotors): see "Settled decisions" in [AGENTS.md](AGENTS.md).
-
-| Question | Who answers | Since |
-|---|---|---|
-| The passed board has knurled rotors. The car's have six lugs, a grip tab and a hexagonal cap (`ref_05`), and their picture on its screen has the same outline. May the plate carry the lugs? | Lead · Design | 2026-12-22, not asked yet |
-| The settled type sets the scale figures in italics. On the photos they stand upright, and only the gear and its neighbours lean. May v3.3 change them? | Lead · Design | 2026-12-22, not asked yet |
+None. Lead · Design answered all four on 2026-12-22: the rotors' form and the lean of the figures stand in items 1 and 2, the ComfyUI asset and what the rotors show in "Settled decisions" in [AGENTS.md](AGENTS.md).

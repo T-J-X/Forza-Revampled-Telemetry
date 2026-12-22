@@ -53,7 +53,7 @@ All on the branch in `mod.rs`; the board may still change the limiter.
 | Studio light in the metal | `g_lat` | `VirtualLight`: 25° at 1.5 g, 0.150 s, critically damped; the studio turns with it, so both images of the window run 25° round the ring, about 53 px outside and 41 px inside | studio angle | built |
 | Flank drops | G, brake, slip | 48 px per g; column; 0 to 30° | metal drops | built; constants restored, not compiled |
 
-Only the drip reads `sig.on_limiter`. The light, the satellites and the size of the star read `sig.limiter_held`, which holds .5 s past the last limiter frame (PR 183, branch `claude/limiter-hold` until it is on `main`); no dash writes its own timer (RL13).
+Only the drip reads `sig.on_limiter`. The light, the satellites and the size of the star read `sig.limiter_held`, which holds .5 s past the last limiter frame (on `main` since 2026-12-22); no dash writes its own timer (RL13).
 
 Every one must land: `animating()` has to turn false at a steady cruise.
 
