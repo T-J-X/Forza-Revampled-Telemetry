@@ -70,7 +70,7 @@ impl<'a> Ship<'a> {
 
 /// The roll-off each level starts from. A lower knee flattens the crest (RattrapanteSector v1.4,
 /// knee 0.10 under a ceiling of 0.20); a cap at the limit itself would pass it once dithered.
-fn roll_off(level: Level) -> Option<(f32, f32)> {
+pub(super) fn roll_off(level: Level) -> Option<(f32, f32)> {
     match level {
         Level::Normal => Some((0.20, 0.34)),
         Level::Recreation => Some((0.55, 0.74)),
@@ -187,7 +187,7 @@ fn azimuths(scene: &Scene) -> Vec<f32> {
 
 /// A master brought to its runtime file: 1:1, rolled off, dithered, and rounded to the 8-bit
 /// steps the file holds, so the gate reads what the kit will load.
-fn finish(master: &Img, factor: usize, roll_off: Option<(f32, f32)>, seed: u32) -> Img {
+pub(super) fn finish(master: &Img, factor: usize, roll_off: Option<(f32, f32)>, seed: u32) -> Img {
     let mut im = img::box_down(master, factor);
     if let Some((knee, cap)) = roll_off {
         img::cap_highlights(&mut im, knee, cap);
@@ -201,7 +201,7 @@ fn finish(master: &Img, factor: usize, roll_off: Option<(f32, f32)>, seed: u32) 
 
 /// Every key at 1:1 on black, stacked (side by side when they are taller than wide): the picture
 /// to put beside the real photo.
-fn one_to_one<'a>(keys: impl Iterator<Item = &'a Img> + Clone) -> Img {
+pub(super) fn one_to_one<'a>(keys: impl Iterator<Item = &'a Img> + Clone) -> Img {
     const GAP: usize = 16;
     let w = keys.clone().map(|k| k.w).max().unwrap_or(1);
     let h = keys.clone().map(|k| k.h).max().unwrap_or(1);

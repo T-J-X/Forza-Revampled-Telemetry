@@ -17,6 +17,7 @@
 //! draw thin highlights round every machined edge.
 use super::frame::PX;
 use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
 
 /// One light.
 #[derive(Debug, Clone, PartialEq)]
@@ -111,6 +112,9 @@ pub struct Rig {
     pub target: [f32; 3],
     /// Global exposure in stops (applied as Blender view exposure).
     pub exposure: f32,
+    /// A 360 degree picture (2:1, a full path) that metal and glass mirror in place of
+    /// `studio.exr`, as bright as `hdri` says and turned by `hdri_rot`; `None` for the studio.
+    pub env: Option<PathBuf>,
 }
 
 impl Rig {
@@ -141,6 +145,7 @@ impl Rig {
             hdri_rot: key_az,
             target: [0.0, 0.0, 0.0],
             exposure: 0.0,
+            env: None,
         }
     }
 
@@ -166,6 +171,7 @@ impl Rig {
             // the sky stays faint and the whole rig sits a little under (batch 3: bright metals
             // and the anodise clipped to white or mid-grey at 0 stops with a 0.32 sky).
             exposure: -0.8,
+            env: None,
         }
     }
 
@@ -179,6 +185,7 @@ impl Rig {
             hdri_rot: 0.0,
             target: [0.0, 0.0, 0.0],
             exposure: 0.0,
+            env: None,
         }
     }
 
@@ -186,6 +193,13 @@ impl Rig {
     #[must_use]
     pub fn at(mut self, x: f32, y: f32, z: f32) -> Self {
         self.target = [x, y, z];
+        self
+    }
+
+    /// Puts a picture of the dash's own round the parts, in place of the studio ([`Rig::env`]).
+    #[must_use]
+    pub fn with_env(mut self, picture: &Path) -> Self {
+        self.env = Some(picture.to_path_buf());
         self
     }
 
@@ -203,10 +217,14 @@ impl Rig {
     #[must_use]
     pub fn to_json(&self) -> Value {
         let t = [self.target[0], self.target[1]];
-        json!({
+        let mut rig = json!({
             "lights": self.lights.iter().map(|l| l.to_json(t, self.target[2])).collect::<Vec<_>>(),
             "hdri": self.hdri, "hdri_rot": self.hdri_rot.to_radians(), "exposure": self.exposure,
-        })
+        });
+        if let Some(picture) = &self.env {
+            rig["env_picture"] = picture.to_string_lossy().into();
+        }
+        rig
     }
 }
 
@@ -234,5 +252,15 @@ mod tests {
         assert!(r.lights.iter().any(|l| l.el < 20.0 && l.strip));
         let j = r.to_json();
         assert_eq!(j["lights"].as_array().map(Vec::len), Some(5));
+    }
+
+    #[test]
+    fn a_rig_names_a_picture_only_when_it_has_one() {
+        let studio = Rig::hero(500.0, -135.0);
+        assert!(studio.to_json().get("env_picture").is_none());
+        let own = studio.with_env(Path::new("D:/hall.png"));
+        assert_eq!(own.to_json()["env_picture"], "D:/hall.png");
+        // It keeps its strength and its turn.
+        assert!((own.power(2.0).hdri - 0.16).abs() < 1e-6);
     }
 }

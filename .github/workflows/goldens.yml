@@ -48,8 +48,9 @@ jobs:
 
       - name: The driver of docs/goldens.md
         run: |
+          # Not --no-download: with it apt refuses kept files ("Pathname to install is not absolute").
           rm -f /etc/apt/apt.conf.d/docker-clean
-          kept() { ls /debs/*.deb >/dev/null 2>&1 && apt-get install -y -qq --no-install-recommends --allow-downgrades --no-download /debs/*.deb > /tmp/apt.txt 2>&1; }
+          kept() { ls /debs/*.deb >/dev/null 2>&1 && apt-get install -y -qq --no-install-recommends --allow-downgrades /debs/*.deb > /tmp/apt.txt 2>&1; }
           fetched() {
             apt-get update -qq
             apt-get install -y -qq --no-install-recommends git ca-certificates curl build-essential pkg-config > /tmp/apt.txt 2>&1 || return 1
