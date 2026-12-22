@@ -47,7 +47,7 @@ Done when: a sheet beside photos 01 and 02 shows single dotted bars and a bare c
 
 ### 5. Ring, limiter, throw and small box in code
 Lane: a build slot, the 3070
-Built on 2026-12-22: the jewel at the seam (28 px, no glow), the ring in the family's shift token and at half its light while the limiter is held, no stage colours in the top gear, a ring at rest at any steady rpm. Left: its light on the face, and the throw. The throw picks the landing mode from the rpm at landing, not on the gear's frame, and gives each grain its own height and time; no bloom on the grains; no replay after the OSD or a pause. One `preview-export` run serves items 4 and 5.
+Built on 2026-12-22: the jewel at the seam (28 px, no glow), the ring in the family's shift token and at half its light while the limiter is held, no stage colours in the top gear, a ring at rest at any steady rpm. Left: its light on the face, and the throw. The throw picks the landing mode from the rpm at landing, not on the gear's frame, and gives each grain its own height and time; no bloom on the grains. No replay after the OSD or a pause: done on 2026-12-22 (`comes_back`). One `preview-export` run serves items 4 and 5.
 Red on GitHub at `2a6553aa` (run 51159051270, `dash_gates`), fixed in code on 2026-12-22; GitHub's run on the new head has to confirm it:
 - `g2_g3` and `the_face_light_changes_the_listed_dashes_and_no_other`: one cause, the nine sand maps were made at load and got new image ids on every build. They are files now.
 - `the_steady_limiter_style_never_flashes`: the ring breathed in the Steady style. It reads the driver's limiter style now.
@@ -75,7 +75,7 @@ Done when: every closing line is answered, orch-psychedelic has run the panel, e
 
 Nothing here draws the dash: no visual code before the plates pass (orch-psychedelic, 2026-12-16 09:49). The tests run in the next build slot.
 
-- Write one grain's flight and its two hops as a type of its own, without a `Painter`, and test it at 60, 120 and 144 Hz: height 34 px × W², time 0.12 s × |W|, landing on its place.
+- Done 2026-12-22: `flight.rs`, a grain's throw and hops without a `Painter`, tested at 60, 120 and 144 Hz. It is compiled for the tests only until board r1.3 has its R0; then `mod.rs` draws from it (`throw`, `hop`, `aim` with the revs while the sand is in the air, `snap`).
 - Find the three real photos item 3 needs, in the browser, and put their links in `RESEARCH.md` section 2.
 - Lay out the evidence sheet of item 1 with photo 01 and the film still, and answer FG1 to FG12 as far as the old plates allow.
 - Do item 6 line by line.

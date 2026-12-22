@@ -26,6 +26,8 @@
 //! | Z4 plate and sand | a 560 at (0, 45), tilt 76° | a 500 at (0, 55), tilt 80° | 4 |
 //! | Logo / custom name | 300 × 110 at (−420, −205) | 260 × 80 at (−700, −10) | 5 |
 //! | Z5 micro-label (live mode, right edge) | (700, 215) | (860, 150) | 5 |
+#[cfg(test)]
+mod flight;
 mod lip;
 mod plate;
 mod sand;
@@ -151,6 +153,10 @@ const REFORM_S: f32 = 0.3;
 const THROW_S: f32 = 0.12;
 /// The throw's peak height (px of plate-normal travel).
 const THROW_H: f32 = 34.0;
+/// A frame at least this long (s) follows a gap: the host caps `dt` at 0.1 s and skips updates
+/// while the dash is hidden for a menu or a pause. The sand then lies on its figure at once, as
+/// on the first frame, and no throw is replayed.
+const RESUME_DT: f32 = 0.09;
 /// The figure's angle follows the felt lateral force when it forms: ±20° at 1 g.
 const THETA_PER_G: f32 = 20.0;
 /// The sand's colour: the ink leaning this far to the palette's primary. Its brightest glint has
@@ -296,6 +302,11 @@ pub struct CymaticResonanceField {
     last_gear: Gear,
 }
 
+/// The dash was hidden before this frame: a race began or ended, or `dt` holds a gap.
+fn comes_back(was_on: bool, on: bool, dt: f32) -> bool {
+    was_on != on || dt >= RESUME_DT
+}
+
 impl CymaticResonanceField {
     /// Builds the cluster: faces, the rendered hardware and the settled sand.
     #[must_use]
@@ -377,6 +388,7 @@ impl Cluster for CymaticResonanceField {
             0.0
         };
         let sig = *input.signals;
+        let back = self.fresh || comes_back(self.sig.race_on, sig.race_on, input.dt);
         self.sig = sig;
         // The shift colour is the family's own, never the car brand's (limiter line 2).
         self.palette = input.palette.with_family_shift(input.tokens, FAMILY);
@@ -409,8 +421,9 @@ impl Cluster for CymaticResonanceField {
         let figure = |tuned: usize| if held { sand::LIMITER } else { tuned };
 
         self.tuned = plate::step_mode(self.tuned, sig.rpm, sig.shift_rpm);
-        if self.fresh {
-            // Built mid-race: the sand already lies on the figure the rpm asks for.
+        if back {
+            // Built mid-race, or back from a pause: the sand already lies on the figure the rpm
+            // asks for.
             self.gear.snap(sig.gear);
             self.tuned = plate::mode_for(sig.rpm, sig.shift_rpm);
             self.figure = figure(self.tuned);
@@ -419,6 +432,7 @@ impl Cluster for CymaticResonanceField {
             self.lean_prev = lean;
             self.last_gear = sig.gear;
             self.warm = warm_to;
+            (self.throw, self.reform) = (1.0, 1.0);
             self.fresh = false;
         }
         self.gear.update(sig.gear, 0.0, dt);
@@ -668,6 +682,14 @@ mod tests {
         crate::no_gpu::assert_holds_through_a_bounce(theme, CymaticResonanceField::new, past_shift);
         assert!(limiter_figure.get() > 60, "the limiter shows (2,2): {limiter_figure:?}");
         crate::no_gpu::assert_rev_light_stays_through_a_bounce(theme, CymaticResonanceField::new, |d| d.lip.level());
+    }
+
+    #[test]
+    fn a_pause_is_a_return_and_a_slow_frame_is_not() {
+        // The host caps the time after a pause at 0.1 s.
+        assert!(comes_back(true, true, 0.1));
+        assert!(comes_back(false, true, 0.016) && comes_back(true, false, 0.016));
+        assert!(!comes_back(true, true, 0.05) && !comes_back(true, true, f32::NAN));
     }
 
     #[test]
