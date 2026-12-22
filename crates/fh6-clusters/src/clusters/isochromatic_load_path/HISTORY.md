@@ -58,3 +58,9 @@ TJX in this chat: "merge main and queue the look test again".
 - `origin/main` at `0da14945` is merged in (384 commits). Only `TASK.md` conflicted. The three pages are main's fact-checked copies of 2026-12-22 with this chat's results since r3 added: the R0 pass, draft PR 198, the look test.
 - Corrected in them, because a newer ruling or `main` says otherwise: the wing's lines may reach 0.50 at idle and in cruise (note to RL18; r3.1 measures p95 0.25 and 0.29 over the lit pixels), a brand gives way below 60 degrees of hue instead of 25 (rule G), the shift's crests never mix in ink, the limiter's three signals and `img::cap_highlights` are on `main`, and the compact layout's code comes after the merge.
 - Look test 1 (`D:\FH6\dashes\isochromatic_load_path\renders\2026-12-22_look-sheet\`) waits for the card at normal priority, this time with no limit on the wait. The first try, in line from 10:56 to 14:56 UTC, gave up and never ran. Meshes, light settings and launch command were checked without the card; the script itself has not run in Blender yet.
+
+### 2026-12-22 22:05 UTC · Look test 1 is a no, look test 2 in line
+- It ran in 2.5 minutes at 21:44 UTC with merge priority (Lead · Efficiency, 20:41 UTC). All 18 pictures are clean.
+- Measured at one exposure (p95 0.20 over the lit pixels, brightest 0.23): front 1.84 to 2.1:1, body 1.65 to 1.8:1, rear 1.67 to 2.0:1 at the glance, and 2.5:1 is needed. An edge gives 0.6 to 0.8 px of light at 0.20; the board draws 1.7 to 2.9.
+- Beside the ring photo and TJX's film: not real. A real cut part shows its wall, wide on one side and gone on the other. This edge has the same two lines all round, like a stroke.
+- So the sheet becomes a solid with a tilt. A small tracer (`strip.py`) compared 14 cuts on seven sides of a strip: 33 px thick, 12 degrees, 6 px at 45 above and 8 px at 35 below is the only one that keeps 2.5:1 on every side.

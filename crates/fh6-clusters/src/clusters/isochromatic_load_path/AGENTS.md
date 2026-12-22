@@ -100,6 +100,7 @@ A clear plate with a polished edge that carries light; straight lines along the 
 | Findings on r2 and on r1 | `D:\FH6\dashes\isochromatic_load_path\boards\r2_review_orch-reviewers\FINDINGS.md`; `D:\FH6\dashes\isochromatic_load_path\boards\R1_review_orch-reviewers\FINDINGS.md` |
 | The ring photo (dark field, white light) and the beam photo (light field, orange lamp) | `D:\FH6\dashes\isochromatic_load_path\references\photos\Isochromatic.jpg` and `Isochromatics_in_polariscope.JPG` beside it |
 | Look test 1 of the sheet's edge | `D:\FH6\dashes\isochromatic_load_path\renders\2026-12-22_look-sheet\` |
+| Look test 2, the sheet as a thick solid, and `strip.py`, the edge calculator | `D:\FH6\dashes\isochromatic_load_path\renders\2026-12-22_look-sheet2\` |
 | Recipe | `tools/asset-forge/src/recipes/isochromatic_load_path.rs` (empty) |
 
 ## Done means

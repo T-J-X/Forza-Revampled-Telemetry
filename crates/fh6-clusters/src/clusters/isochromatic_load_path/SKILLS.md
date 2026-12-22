@@ -15,7 +15,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 ## Blender plan
 
-There is no plate yet. The outline is final: `car.py` of r3.1, passed on 2026-12-22. Look test 1 (`TASK.md`, Now) shows its edge at 8.7 px, polished and hand-finished, under three lights; it settles the wall before the recipe is written. One scene, dark field, at least 256 samples, no denoiser, twice its size on screen and box-filtered. The camera is orthographic and tilted 4.3 degrees back, which shows 2.5 px more of a rear wall. Three light keys for lateral G, at -152, -118 and -84 degrees, as the board swings them.
+There is no plate yet. The outline is final: `car.py` of r3.1, passed on 2026-12-22. Look test 1 (`TASK.md`, Now) tried its edge as a thin 8.7 px chamfer: too faint and too even, a drawn double line. Look test 2 tries a solid 33 px thick, tilted 12 degrees, its upper rim cut 6 px wide at 45 degrees and its lower one 8 px at 35. By calculation that reads 2.55:1 or better on every side under one exposure; with 4 px at 45 degrees above and below the worst side gives 1.8:1, and a steeper lower cut (30 or 32 degrees) goes dark on the front edges. `strip.py` beside that test traces any cut in 2 to 4 seconds without the card. One scene, dark field, at least 256 samples, no denoiser, twice its size on screen and box-filtered. The camera is orthographic and tilted 4.3 degrees back, which shows 2.5 px more of a rear wall. Three light keys for lateral G, at -152, -118 and -84 degrees, as the board swings them.
 
 The rig is four `Light::strip` at 12 to 14 degrees round the plate, `hdri` 0 and nothing overhead, as in r2's proof. Not `Rig::hero`: its key at 38 and its skies at 64 and 76 degrees lay a grey veil on flat faces seen from above.
 
