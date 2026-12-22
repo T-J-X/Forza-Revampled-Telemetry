@@ -15,6 +15,9 @@ use fh6_kit::{Cluster, FrameInput, Layout, Painter};
 mod geom;
 #[cfg(test)]
 #[allow(dead_code, reason = "the drawing code that uses it follows the plates")]
+mod line;
+#[cfg(test)]
+#[allow(dead_code, reason = "the drawing code that uses it follows the plates")]
 mod revs;
 #[cfg(test)]
 #[allow(dead_code, reason = "the drawing code that uses it follows the plates")]

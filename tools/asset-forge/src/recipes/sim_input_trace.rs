@@ -367,15 +367,13 @@ def mat_sit_hardcoat(d):
 
 def mat_sit_etched(d):
     # Etched, anti-reflection coated cover glass over an unlit panel: a dark body, a rough surface
-    # and the coating's small reflectance ('spec' scales the glass's own 4%).
+    # and the coating's small reflectance ('spec' scales the glass's own 4%). The etch's pits are 5
+    # to 30 um apart and a screen pixel is 315 um, so it shows as an even haze and has no grain.
     m, nt, bs = principled(d['name'])
-    x, y, z, r, th = coords(nt)
     setin(bs, 'Base Color', d['color'])
     setin(bs, 'Metallic', 0.0)
     setin(bs, 'Specular IOR Level', float(d['spec']))
-    g = noise(nt, vec3(nt, x, y, 0.0), 1.0 / float(d['grain']), 3.0)
-    lk(nt, M(nt, 'MULTIPLY_ADD', M(nt, 'SUBTRACT', g, 0.5), 0.12, float(d['rough'])), bs.inputs['Roughness'])
-    bump(nt, bs, g, 0.25, 0.4)
+    setin(bs, 'Roughness', float(d['rough']))
     return m
 
 def mat_sit_light(d):
@@ -759,7 +757,6 @@ mod m {
             .color([0.0010, 0.0011, 0.0012])
             .rough(0.34)
             .set("spec", 0.0625)
-            .set("grain", 2.0)
     }
     /// An unlit smoked cap: dark polycarbonate under a satin clear coat. A glossier coat shows the
     /// same crossed strip lights on all sixteen.
