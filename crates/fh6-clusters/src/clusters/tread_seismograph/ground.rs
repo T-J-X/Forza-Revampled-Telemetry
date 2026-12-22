@@ -174,7 +174,8 @@ pub struct Trace {
 }
 
 impl Trace {
-    fn to_screen(&self, d: f32, x: f32) -> Option<Vec2> {
+    /// Where a point `d` metres behind the pen and `x` metres off the lane shows.
+    fn seen(&self, d: f32, x: f32) -> Option<Vec2> {
         self.camera.project(vec3(self.lane + x, 0.0, self.near + d))
     }
 
@@ -187,7 +188,7 @@ impl Trace {
             if a.mark.blank() || b.mark.blank() || b.skip {
                 continue;
             }
-            let (Some(pa), Some(pb)) = (self.to_screen(a.d, a.x), self.to_screen(b.d, b.x)) else {
+            let (Some(pa), Some(pb)) = (self.seen(a.d, a.x), self.seen(b.d, b.x)) else {
                 continue;
             };
             let light = fade(b.d) * self.ground.haze(pb.y) * a.ink.min(b.ink);
@@ -210,7 +211,7 @@ impl Trace {
                 } else {
                     lerp(a.x, b.x, t)
                 };
-                let Some(to) = self.to_screen(d, x) else { break };
+                let Some(to) = self.seen(d, x) else { break };
                 draw(Stroke {
                     a: from,
                     b: to,
@@ -233,7 +234,7 @@ impl Trace {
             let mut quad = |from: Option<(f32, f32)>, to: Option<(f32, f32)>, spin| {
                 let (Some(from), Some(to)) = (from, to) else { return };
                 let corners = [(a.d, from.0), (a.d, from.1), (b.d, to.1), (b.d, to.0)];
-                if let [Some(p), Some(q), Some(r), Some(s)] = corners.map(|(d, x)| self.to_screen(d, x)) {
+                if let [Some(p), Some(q), Some(r), Some(s)] = corners.map(|(d, x)| self.seen(d, x)) {
                     let light = light * self.ground.haze(r.y);
                     if light > 0.0 {
                         draw(Smear {
@@ -603,12 +604,12 @@ mod tests {
         });
         for g in &VIEWS {
             let mut pieces = 0;
-            for w in 0..WHEELS {
+            for (w, lane) in LANES.into_iter().enumerate() {
                 for sway in [0.0, 0.15] {
                     let line = strokes(g, w, &record, sway);
                     pieces += line.len();
                     assert!(g.trace(w, &record, sway).points.len < POINTS);
-                    let start = g.at(LANES[w], g.row(w), sway) + vec2(g.pen(w, record.pen(w).0), 0.0);
+                    let start = g.at(lane, g.row(w), sway) + vec2(g.pen(w, record.pen(w).0), 0.0);
                     assert!((line[0].a - start).length() < 0.05, "the line starts under the pen");
                     for pair in line.windows(2) {
                         assert_eq!(pair[0].b, pair[1].a);

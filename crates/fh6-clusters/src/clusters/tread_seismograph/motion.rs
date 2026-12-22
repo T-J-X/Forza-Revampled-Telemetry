@@ -10,6 +10,14 @@ use std::f32::consts::TAU;
 /// A frame this long means the dash was hidden: everything starts from the live values (s).
 const RESUME_S: f32 = 0.09;
 
+/// Whether the limiter's picture shows. Only the stop's strobe reads `on_limiter` itself. Everything
+/// else that differs from the shift goes through here and turns to `Signals::limiter_held` when that
+/// is on `main` (PR 183; the note under RL13): an engine that bounces far off its limiter must not
+/// send the lit head back and forth with every bounce.
+fn limiter_picture(s: &Signals) -> bool {
+    s.on_limiter
+}
+
 /// What the revs show. Four pictures in this order, from the raw rpm and the limiter's own latch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub enum Stage {
@@ -28,7 +36,7 @@ impl Stage {
     /// The stage for these signals, coming from `self`. Without a shift cue (the top gear) only
     /// the limiter shows.
     fn next(self, s: &Signals, tokens: &RevStages, changed_gear: bool) -> Self {
-        if s.on_limiter {
+        if limiter_picture(s) {
             return Stage::Limiter;
         }
         let shift = finite_or(s.shift_rpm, 0.0);
@@ -49,8 +57,8 @@ impl Stage {
     }
 }
 
-/// Rpm under the limiter within which a small drop is its bounce, and what the head does with one:
-/// it rests on the peak for a while and then sinks slowly (`porsche_analog`'s needle).
+/// Rpm under the limiter within which a small drop is its bounce, and what the pen's rpm does with
+/// one: it rests on the peak for a while and then sinks slowly (`porsche_analog`'s needle).
 const BOUNCE_RPM: f32 = 200.0;
 const BOUNCE_REST_S: f32 = 0.1;
 const BOUNCE_SINK: f32 = 400.0;
@@ -232,15 +240,14 @@ impl Motion {
             self.head.peak = rpm;
         }
         self.head.feel(rpm, limiter, dt);
-        if self.stage == Stage::Shift && was < Stage::Shift {
-            self.head.put(s.shift_rpm);
-        } else if self.stage == Stage::Shift {
+        match self.stage {
+            Stage::Shift if was < Stage::Shift => self.head.put(s.shift_rpm),
             // Back from the stop, or already there.
-            self.head.go(s.shift_rpm, 0.0, dt);
-        } else if snap {
-            self.head.put(rpm);
-        } else {
-            self.head.follow(finite_or(s.rpm_rate, 0.0), limiter, dt);
+            Stage::Shift => self.head.go(s.shift_rpm, 0.0, dt),
+            Stage::Limiter if snap => self.head.put(limiter),
+            Stage::Limiter => self.head.go(limiter, 0.0, dt),
+            _ if snap => self.head.put(rpm),
+            _ => self.head.follow(finite_or(s.rpm_rate, 0.0), limiter, dt),
         }
         if snap {
             self.line.points = [(self.head.peak, self.stage); LINE_POINTS];
@@ -254,9 +261,8 @@ impl Motion {
         } else {
             afterglow(self.lens, dt)
         };
-        let limiting = self.stage == Stage::Limiter;
-        let t = self.clock.update(limiting, dt);
-        self.stop = if !limiting {
+        let t = self.clock.update(s.on_limiter, dt);
+        self.stop = if !s.on_limiter {
             afterglow(self.stop, dt)
         } else if calm {
             Strobe::breath(t)
@@ -474,15 +480,16 @@ mod tests {
             let mut last = m.head_rpm();
             assert_eq!(last, 8439.0);
             for i in 0..(0.12 * fps) as u32 {
-                run(&mut m, &at(8690.0, 8700.0, 0.97), dt, 1);
-                assert!(m.head_rpm() >= last && m.head_rpm() <= 8690.0, "frame {i} at {fps}");
+                // This engine is cut at 8,600: the head stands at the stop all the same.
+                run(&mut m, &at(8600.0, 8700.0, 0.97), dt, 1);
+                assert!(m.head_rpm() >= last && m.head_rpm() <= 8700.0, "frame {i} at {fps}");
                 assert!(
                     m.lens() == 1.0 && m.stop() > 0.0,
                     "the glow and the strobe are there at once"
                 );
                 last = m.head_rpm();
             }
-            assert_eq!(last, 8690.0, "at {fps}");
+            assert_eq!(last, 8700.0, "at {fps}");
             for i in 0..(0.12 * fps) as u32 {
                 run(&mut m, &at(8470.0, 8700.0, 0.97), dt, 1);
                 assert_eq!((m.stage(), m.lens()), (Stage::Shift, 1.0));
@@ -543,7 +550,7 @@ mod tests {
             run(&mut m, &top(if i % 2 == 0 { 8690.0 } else { 8640.0 }), 1.0 / 60.0, 1);
             seen.push(m.head_rpm());
         }
-        assert!(seen[4..].iter().all(|r| *r == 8690.0), "it rests on the peak: {seen:?}");
+        assert!(seen.iter().all(|r| *r == 8700.0), "it stands at the stop: {seen:?}");
     }
 
     #[test]

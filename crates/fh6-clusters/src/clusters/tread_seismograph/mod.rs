@@ -18,6 +18,8 @@ mod motion;
 #[cfg(test)]
 mod quarter_car;
 #[cfg(test)]
+mod rail;
+#[cfg(test)]
 mod record;
 #[cfg(test)]
 mod road;

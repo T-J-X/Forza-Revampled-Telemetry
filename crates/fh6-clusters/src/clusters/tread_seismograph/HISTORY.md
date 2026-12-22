@@ -54,3 +54,6 @@ The nine lights were balanced on the CPU from one render's light passes (`KNEE` 
 
 ### 2026-12-22 · The ground, ahead of the drawing
 `ground.rs` (9 tests): the kit's `Camera25` as the board's pinhole, the shear and shifts of a sideways step, the traces as tapered pieces, smears and notches. Near the pens a trace runs through the record's bins; where a bin is lower than 3 px, it is read at rows that stand still on the screen, each the mean of the road under it, so nothing flickers or pops while the paper runs (under 1.2 px a frame at a crawl). GitHub's first run of this branch: every test green, two clippy findings, both fixed.
+
+### 2026-12-22 · The rpm rail, ahead of the drawing
+`rail.rs` (4 tests): the scale runs from 0 to the car's own limiter with the notch at its shift rpm, for limiters from 4,500 to 22,000 (RL15); numerals step by 1, 2, 5 or 10 thousand so that a digit's width stays free between any two (RL16); the stylus takes the nearest of its nine pictures; the line's 45 pieces taper and fade. On the limiter the head now stands at the stop itself, wherever the engine is cut. Only the stop's strobe reads `on_limiter`; the head, its glow and the gear go through `limiter_picture`, which becomes `Signals::limiter_held` when PR 183 is on `main`.
