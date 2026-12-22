@@ -19,7 +19,6 @@ use crate::error::{image_err, Result};
 use crate::hero::scrim::ORIGIN;
 use crate::img::{self, Img};
 use crate::procedural::Rng;
-use std::f32::consts::TAU;
 use std::fmt::Write as _;
 use std::path::Path;
 
