@@ -9,7 +9,8 @@
 //! 3. What it shows stays between its last place and the data, on every frame, so it never reads a
 //!    value the car did not have.
 //!
-//! The speed needle has no feed-forward, because the shared signals carry no speed rate.
+//! The speed needle has no feed-forward, because the shared signals carry no speed rate. Its scale
+//! never changes while it moves ([`LongScale`]).
 
 use fh6_kit::math::finite_or;
 use fh6_kit::{Spring, SpringSpec};
@@ -24,6 +25,8 @@ const PEAK_HOLD_S: f32 = 0.1;
 const PEAK_SINK: f32 = 400.0;
 /// No feed-forward for this long after a gear change (s).
 const SHIFT_LEAD_OFF_S: f32 = 0.15;
+/// Under this speed (mph or km/h) the car stands, and the speed needle lies on its 0.
+const STANDS: f32 = 1.0;
 
 /// A needle: its value on the needle spring, never outside the span between its last place and
 /// the data.
@@ -68,6 +71,28 @@ impl Hand {
     #[must_use]
     pub fn stands_on(&self, value: f32, eps: f32) -> bool {
         (self.shown - value).abs() <= eps
+    }
+}
+
+/// Whether the speedometer shows its long scale. A scale never changes under a moving needle: past
+/// the end of the short one the needle rests on the last mark while the digits go on, and the long
+/// one comes when the car next stands still.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(super) struct LongScale {
+    /// True once this car has gone past the end of the short scale.
+    due: bool,
+    on: bool,
+}
+
+impl LongScale {
+    /// One frame: the speed, where the needle stood last, the end of the short scale, and whether
+    /// the dial starts `afresh` (the first frame, another car, another unit).
+    pub fn update(&mut self, speed: f32, needle: f32, end: f32, afresh: bool) -> bool {
+        self.due = speed > end || (self.due && !afresh);
+        if afresh || speed.max(needle) < STANDS {
+            self.on = self.due;
+        }
+        self.on
     }
 }
 
@@ -388,6 +413,35 @@ mod tests {
             }
             assert!(hand.stands_on(100.0, 0.01), "{hz} Hz: {last}");
         }
+    }
+
+    #[test]
+    fn the_speed_scale_never_changes_under_a_moving_needle() {
+        const END: f32 = 220.0;
+        let dt = 1.0 / 60.0;
+        let mut hand = Hand::new(needle());
+        let mut scale = LongScale::default();
+        assert!(!scale.update(0.0, hand.value(), END, true));
+        // Past the end and back down at speed: the short scale stays.
+        for speed in (1..=250).chain((90..250).rev()) {
+            let speed = speed as f32;
+            assert!(!scale.update(speed, hand.value(), END, false), "at {speed}");
+            hand.follow(speed, 0.0, dt);
+        }
+        // A crash: the speed is 0 at once, the needle is still on its way.
+        let mut frames = 0;
+        while !scale.update(0.0, hand.value(), END, false) {
+            hand.follow(0.0, 0.0, dt);
+            frames += 1;
+            assert!(frames < 60, "the long scale never came");
+        }
+        assert!(frames > 1 && hand.value() < STANDS, "it changed at {}", hand.value());
+        // This car keeps it, also at speed; the next one starts on the short scale.
+        assert!(scale.update(90.0, 90.0, END, false));
+        assert!(!scale.update(0.0, 0.0, END, true));
+        // A dash that opens at speed takes the scale it needs.
+        assert!(scale.update(240.0, 0.0, END, true));
+        assert!(!scale.update(f32::NAN, 0.0, END, true));
     }
 
     #[test]

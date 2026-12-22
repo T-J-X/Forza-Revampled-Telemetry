@@ -20,6 +20,9 @@ use std::fmt::Write as _;
 
 /// The slant of the scales' figures and of the units (12 degrees).
 const SLANT: f32 = 0.212_557;
+/// The red light of a scale dies away behind the needle: down to this share, over this many degrees.
+const FALL_TO: f32 = 0.30;
+const FALL_DEG: f32 = 26.0;
 /// The kit's gradients hold this many stops.
 const STOPS: usize = 8;
 /// The menu's rows; the Trip page is the one the driver is on.
@@ -258,7 +261,7 @@ impl AmgMbuxClassic {
     }
 
     /// The hairlines behind a scale: grey ones ahead of the needle, and red ones up to it that glow
-    /// down over the 26 degrees behind it.
+    /// down behind it.
     fn draw_lines(&self, p: &mut Painter<'_>, lines: impl Iterator<Item = f32>, needle: f32, level: f32) {
         // The light left along a line, from its outer end to its inner one.
         let fade = |t: f32| (1.021 - t).clamp(0.0, 1.0).powf(1.25);
@@ -267,7 +270,7 @@ impl AmgMbuxClassic {
         for deg in lines {
             turned(p, deg, |p| {
                 if deg <= needle + 1e-3 {
-                    let k = (0.30 + 0.70 * (-(needle - deg) / 26.0).exp()) * level;
+                    let k = (FALL_TO + (1.0 - FALL_TO) * (-(needle - deg) / FALL_DEG).exp()) * level;
                     let width = 1.3 + 0.9 * k;
                     p.set_opacity(srgb_to_linear(k));
                     p.fill(&upright(0.0, LINE_OUT, LINE_IN, width, width), lit);

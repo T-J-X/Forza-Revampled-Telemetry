@@ -77,7 +77,7 @@ pub(super) fn polar(r: f32, deg: f32) -> Vec2 {
 }
 
 /// A dial's scale, from 0 to `end` over the sweep: a tick every `tick`, a numeral on every second
-/// one (its value over `per`), and a hairline every `line`.
+/// one (its value over `per`), and a hairline every `line`, ten to a numbered step as on the car.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Scale {
     pub end: f32,
@@ -88,7 +88,7 @@ pub(super) struct Scale {
 
 impl Scale {
     /// The speed scale of the car's own dial, 0 to 220 mph or 0 to 330 km/h, or the `long` one for
-    /// a car that has gone past its end. Every one has 110 hairlines.
+    /// a car that has gone past its end.
     #[must_use]
     pub fn speed(mph: bool, long: bool) -> Self {
         let (end, tick) = match (mph, long) {
@@ -99,7 +99,7 @@ impl Scale {
         Self {
             end,
             tick,
-            line: end / 110.0,
+            line: tick / 5.0,
             per: 1.0,
         }
     }
@@ -124,18 +124,10 @@ impl Scale {
             n if n <= 60_000.0 => 5_000.0,
             _ => 10_000.0,
         };
-        let end = (need / major).ceil() * major;
-        let line = match end {
-            e if e <= 5_000.0 => 50.0,
-            e if e <= 12_000.0 => 100.0,
-            e if e <= 24_000.0 => 200.0,
-            e if e <= 60_000.0 => 500.0,
-            _ => 1_000.0,
-        };
         Self {
-            end,
-            tick: major * 0.5,
-            line,
+            end: (need / major).ceil() * major,
+            tick: major / 2.0,
+            line: major / 10.0,
             per: 1_000.0,
         }
     }
@@ -304,11 +296,12 @@ mod tests {
             assert!((6..=13).contains(&numerals.len()), "{limiter}: {}", numerals.len());
             let pitch = (numerals[1].0 - numerals[0].0).to_radians() * NUMERAL_R;
             assert!(pitch >= 55.0, "{limiter}: numerals {pitch} apart");
-            assert!(
-                (60..=125).contains(&s.lines().count()),
-                "{limiter}: {}",
-                s.lines().count()
-            );
+            // Ten hairlines to a numbered step, and every numeral on one of them.
+            let lines: Vec<f32> = s.lines().collect();
+            assert_eq!(lines.len(), (numerals.len() - 1) * 10 + 1, "{limiter}");
+            for (line, (deg, n)) in lines.iter().step_by(10).zip(&numerals) {
+                assert!(near(*line, *deg, 1e-3), "{limiter}: the {n} stands beside its line");
+            }
         }
     }
 

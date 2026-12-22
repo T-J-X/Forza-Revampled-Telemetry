@@ -43,7 +43,7 @@ use fh6_kit::{
     Rect, Shape, Signals, Smoothed, SpeedUnit, Strobe, StrobeClock, TextStyle, VAlign, View,
 };
 use geom::{fuel_fraction, tyre_fraction, Scale, A0, K, SPEEDO, SWEEP, TACH};
-use hands::{Hand, RevHand, Revs};
+use hands::{Hand, LongScale, RevHand, Revs};
 use lights::{Lamps, Stage};
 use page::{Page, TripText};
 
@@ -157,8 +157,7 @@ pub struct AmgMbuxClassic {
     /// True until the first frame.
     first: bool,
     speed_scale: Scale,
-    /// True from the first time this car goes past the end of the short speed scale.
-    long_scale: bool,
+    long_scale: LongScale,
     rev_scale: Scale,
     /// The red zone (board angles).
     zone: [f32; 2],
@@ -206,7 +205,7 @@ impl AmgMbuxClassic {
             sig: Signals::default(),
             first: true,
             speed_scale: Scale::speed(true, false),
-            long_scale: false,
+            long_scale: LongScale::default(),
             rev_scale: Scale::revs(0.0),
             zone: [A0 + SWEEP; 2],
             speed_hand: Hand::new(t.springs.needle),
@@ -245,9 +244,12 @@ impl Cluster for AmgMbuxClassic {
 
         // The scales: the driver's unit, and the car's own limiter.
         let mph = s.unit == SpeedUnit::Mph;
-        let same_car = s.car_ordinal == self.sig.car_ordinal;
-        self.long_scale = (self.long_scale && same_car) || s.speed > Scale::speed(mph, false).end;
-        self.speed_scale = Scale::speed(mph, self.long_scale);
+        let afresh = self.first || s.unit != self.sig.unit || s.car_ordinal != self.sig.car_ordinal;
+        let short_end = Scale::speed(mph, false).end;
+        let long = self
+            .long_scale
+            .update(s.speed, self.speed_hand.value(), short_end, afresh);
+        self.speed_scale = Scale::speed(mph, long);
         let limiter = if s.limiter_rpm > 0.0 { s.limiter_rpm } else { s.max_rpm };
         self.rev_scale = Scale::revs(limiter);
         self.zone = self.rev_scale.zone(s.shift_rpm, limiter);
