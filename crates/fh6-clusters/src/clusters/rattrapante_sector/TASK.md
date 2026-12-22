@@ -33,21 +33,21 @@ Done when: board v4 shows the opening round the fan, and Orchestrator · Scrim &
 - Done: yes (on the board; orch-scrim's yes 2026-12-22, 15:20 UTC)
 
 Then, with the look code: the dash draws its black field and its chamfer (picture `case`) when `housing::shown` says so, `housing::default_for` gets its arm (shared: a request), and the row `cased(..)` with `Shape::Polygon` goes into `crates/fh6-clusters/src/binnacle.rs` and its test list `ROWS`.
-- Done: no
+- Done: yes (`b2544cf2`, 2026-12-22): own arm in `default_for`, own row (0.36), all five tight cars hold the case
 
 ### 3. The texture
 Lane: the 3070, a review
 
 One ComfyUI texture at 4096 px: the thin-ply carbon of the main plate (the recipe's `ply.rs`, seed 50031), as Lead · Design named it on 2026-12-22.
 Done when: at 1:1 it reads as its material with no repeat and no stripes, Asset check says PASS, and the recipe and seed are in the dash's `ASSETS.md`.
-- Done: no
+- Done: yes (Asset check, Check 2, 2026-12-22, 18:22 UTC)
 
 ### 4. Plate v2, to the film
 Lane: the 3070, a review
 
 Every view and the housing in one run, with the parts and checks of SKILLS.md. The recipe has the corrections: the baton is a roof with no flat, the steel wheel, its ring, teeth and pins and the ruby follow Lead · Design's answers, the arms are 26 px or more wide at the jaw, the right one has a tail, and each has its blade spring. Look at one draft at 1:1 beside the stills before the full run.
 Done when: a sheet of the plate beside film stills 02, 04 and 07 and photo 03 at the same size shows no flatter part, no key passes a p95 of 0.20 or a peak of 0.35, and Asset check says PASS. The recipe now goes to 0.30 and 0.75, Lead · Design's terms of 2026-12-22 for a part that copies a photo: they hold only for parts whose photo is named in board v4.1's R0.
-- Done: no
+- Done: all but the small parts of Check 2 (Lead · Design and Asset check, 2026-12-22, 18:20 and 18:22 UTC)
 
 ### 5. Board v4: one round for everything the driver sees
 Lane: Penpot, a review
@@ -78,8 +78,8 @@ Done when: every closing line is answered, orch-hypercar has run the six-lead pa
 
 ## While you wait
 
-- Write the drawing code for the v2 pictures in a scratch copy, not on the branch: the parts out of Blender and every glow on them wait for stage 4 ([the shared rules](../AGENTS.md)).
-- Prepare the evidence sheets: stills 02, 04 and 07 and photos 03, 06 and 12, cropped to the size of our parts, so that only our crop has to be dropped in.
+- Prepare the packet for the cold reviewer and the glance zones of both views, so that the direction check starts on the hour the metal passes.
+- Write the lines of the handover that need no last number.
 
 ## Open questions
 
@@ -89,4 +89,5 @@ None. Both of 2026-12-22 are answered: the hands rest on the limiter through a b
 
 Ideas that come after a PASS. A PASS stays a PASS: only a gap against the named photo, a broken rule or TJX's words reopen a part (`DASH-PIPELINE.md`, 2026-12-22).
 
-- none yet
+- Finer grain on the right post of the gear's frame (Lead · Design, 2026-12-22, 18:20 UTC).
+- The light on the sapphire's bevel runs dark in the two upper corners; only if the glass is rendered again (Asset check, 2026-12-22, 18:22 UTC).

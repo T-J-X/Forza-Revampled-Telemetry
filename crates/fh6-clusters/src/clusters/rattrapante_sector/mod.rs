@@ -1002,12 +1002,13 @@ impl RattrapanteSector {
             let slot = (i + catchup::SHOTS - n) as f32;
             let x = c.x + (d * k).clamp(-42.0, 42.0);
             let y = c.y + (slot - 2.0) * 9.0;
-            let col = band_color(band(d), pal).intensity(0.5 + 0.12 * slot);
+            let col = shot_color(band(d), slot, pal);
             let newest = i + 1 == n;
-            let dot = Shape::circle(vec2(x, y), if newest { 7.5 } else { 5.5 });
-            p.fill(&dot, col);
+            let (at, r) = (vec2(x, y), if newest { NEW_SHOT } else { OLD_SHOT });
+            p.fill(&Shape::circle(at, r + SHOT_EDGE), Color::BLACK);
+            p.fill(&Shape::circle(at, r), col);
             if newest {
-                p.stroke(&dot, warm, Stroke::new(1.2));
+                p.stroke(&Shape::circle(at, r), warm, Stroke::new(1.2));
             }
         }
         // The logo zone: the car's emblem or wordmark, or the driver's own name, in one wide zone
@@ -1018,6 +1019,13 @@ impl RattrapanteSector {
         logo_zone(p, g.name_zone, &self.logo, self.faces.wide, LogoVariant::Dial, &own);
     }
 }
+
+/// The radius of the shift counter's newest mark, and of the older ones (px).
+const NEW_SHOT: f32 = 7.5;
+const OLD_SHOT: f32 = 5.5;
+/// The black edge round each mark (px): red on the counter's steel is 1.5:1 by brightness alone, on
+/// black it is over 3:1, and marks that overlap can still be counted.
+const SHOT_EDGE: f32 = 1.8;
 
 /// Half the main hand's width: its stem, and its lance at its widest (the recipe's `main_hand`).
 const HAND_HALF: [f32; 2] = [5.2, 11.0];
@@ -1037,6 +1045,11 @@ fn gold_outline(g: &Geom, foot: f32) -> [Vec2; 7] {
         at(stem, b0),
         at(stem, foot),
     ]
+}
+
+/// The colour of a mark on the shift counter: the older it is, the darker (`slot` 4 is the newest).
+fn shot_color(b: Band, slot: f32, pal: &Palette) -> Color {
+    band_color(b, pal).intensity(0.5 + 0.12 * slot)
 }
 
 /// The colour of a band.
@@ -1229,6 +1242,15 @@ mod tests {
         // RL11: brighter than the brightest the build-up gets.
         let cream = base.roles.ink.lerp(base.roles.caution, 0.15);
         assert!(shift_color(&base).luminance() > cream.intensity(BUILD_LEVEL).luminance());
+    }
+
+    #[test]
+    fn the_oldest_mark_on_the_counter_still_stands_out_by_brightness_alone() {
+        let pal = Palette::family(&fh6_kit::Tokens::default(), "classicAnalog");
+        for b in [Band::Go, Band::Caution, Band::Warning] {
+            let over_its_edge = (shot_color(b, 0.0, &pal).luminance() + 0.05) / 0.05;
+            assert!(over_its_edge >= 3.0, "{b:?}: {over_its_edge:.2}:1");
+        }
     }
 
     #[test]
