@@ -182,7 +182,8 @@ fn walls(ctx: &Ctx, scratch: &Path, rubble: &[Img]) -> Result<Vec<(&'static str,
     }
     let sheet = |view: &str, light: &str| -> Result<Img> {
         let strips: Result<Vec<Img>> = shots(view, light).iter().map(|p| img::load_exr(p)).collect();
-        Ok(stones::join(&strips?))
+        let behind = view == "out";
+        Ok(stones::join(&strips?, stones::View { behind }))
     };
     let [(seen, front), (hidden, back)] = stones::LEVELS;
     Ok(vec![

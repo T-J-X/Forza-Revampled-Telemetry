@@ -235,7 +235,7 @@ mod tests {
     fn dark_and_bright_stones_stand_out_of_the_mortar_alike() {
         let grey = |x: usize| match x % 40 {
             0..=5 => 0.04,
-            _ if (x / 40) % 2 == 0 => 0.22,
+            _ if (x / 40).is_multiple_of(2) => 0.22,
             _ => 0.6,
         };
         let skin = Img::from_fn(400, 80, 1, |x, _| [grey(x), 0.0, 0.0, 1.0]);

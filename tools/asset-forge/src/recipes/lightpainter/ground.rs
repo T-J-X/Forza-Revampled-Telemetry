@@ -483,9 +483,9 @@ mod tests {
 
     #[test]
     fn the_road_keeps_the_mean_the_dash_counts_on() {
-        for class in 0..3 {
+        for (class, rows) in ROWS.into_iter().enumerate() {
             let s = sheet(class);
-            assert_eq!((s.w, s.h), (1920, ROWS[class]));
+            assert_eq!((s.w, s.h), (1920, rows));
             assert!(s.data.iter().all(|v| (0.0..=1.0).contains(v)));
             // Between the edge lines.
             let rows = (s.h / 4)..(3 * s.h / 4);

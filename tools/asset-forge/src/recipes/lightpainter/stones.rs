@@ -148,6 +148,7 @@ impl View {
     }
 
     /// The row of a place, counted up from the foot.
+    #[cfg(test)]
     fn row(self, across: f32, up: f32) -> f32 {
         let (_, v) = self.axes();
         ((across - self.foot()) * v[0] + up * v[1]) * PICTURE[0] as f32 / SHOWS
@@ -239,12 +240,13 @@ pub fn grade(face: &Img, top: &Img, want: [f32; 2]) -> Img {
     out
 }
 
-/// The strips of one view side by side: the whole 80 metres.
-pub fn join(strips: &[Img]) -> Img {
+/// The strips of one view side by side: the whole 80 metres, the road's way from left to right.
+pub fn join(strips: &[Img], view: View) -> Img {
     let w = strips[0].w;
     Img::from_fn(w * strips.len(), strips[0].h, 4, |x, y| {
-        let s = &strips[x / w];
-        [0, 1, 2, 3].map(|ch| s.get(x % w, y, ch))
+        // The camera behind the stones sees them mirrored.
+        let at = if view.behind { w - 1 - x % w } else { x % w };
+        [0, 1, 2, 3].map(|ch| strips[x / w].get(at, y, ch))
     })
 }
 
@@ -517,7 +519,7 @@ mod tests {
                 })
             })
             .collect();
-        let sheet = join(&rows);
+        let sheet = join(&rows, View { behind: false });
         for (level, density) in DENSITY.iter().enumerate() {
             let c = cell(&sheet, level);
             assert_eq!((c.w, c.h), ((80.0 * density) as usize, ROWS[level]));
@@ -536,5 +538,17 @@ mod tests {
         let sum = |i: &Img| (0..i.w * i.h).map(|k| i.data[k * 4]).sum::<f32>() / (i.w * i.h) as f32;
         assert!((sum(&small) - sum(&src)).abs() < 1e-4, "{} {}", sum(&small), sum(&src));
         assert!((0..117 * 7).all(|k| (small.data[k * 4 + 3] - 1.0).abs() < 1e-5));
+    }
+
+    #[test]
+    fn a_stone_stands_at_the_same_metre_from_both_sides() {
+        let strip = |a: f32| Img::from_fn(2, 1, 4, |x, _| [a + x as f32; 4]);
+        let row = |view| {
+            let sheet = join(&[strip(1.0), strip(3.0)], view);
+            (0..4).map(|x| sheet.get(x, 0, 0)).collect::<Vec<_>>()
+        };
+        assert_eq!(row(View { behind: false }), [1.0, 2.0, 3.0, 4.0]);
+        // The camera behind the stones has the road's far end on its left.
+        assert_eq!(row(View { behind: true }), [2.0, 1.0, 4.0, 3.0]);
     }
 }
