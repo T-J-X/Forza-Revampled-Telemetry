@@ -339,8 +339,12 @@ impl Placed {
 #[must_use]
 pub fn place(theme: ClusterTheme, cfg: &AppConfig, own: Layout) -> Placed {
     if own.view != View::Cockpit || !dials_covered(cfg) || floats(theme) {
+        let dimmed = own.view == View::Cockpit && cfg.oem_dash_style.is_plate() && cfg.oem_dash_opaque_pct > 0;
         return Placed {
             cover: Some(cfg.oem_dash_style.or_own(own_cover(theme, cfg))),
+            seat: row(theme, cfg)
+                .filter(|_| dimmed && !floats(theme))
+                .map(|row| Seat::new(row.stand, &own)),
             ..Placed::at(own)
         };
     }
