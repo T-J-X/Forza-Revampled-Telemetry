@@ -398,7 +398,7 @@ The coordinator asked that TV6 be worked out with the Hypercar orchestrator. Its
 ### Unit factors (second review panel, 2026-12-09)
 The module's conversion constants are the units' definitions (NIST SP 811, appendix B): 745.7 W per mechanical horsepower (550 ft·lbf/s = 745.69987 W), 0.737562 lb-ft per N·m (1 lb-ft = 1.3558179 N·m), 14.5038 psi per bar (1 psi = 6.894757 kPa) and 0.44704 m/s per mph (exact: 1 mile = 1609.344 m). **Computed**, not measured.
 
-## v7 (2026-12-09): the road is the tach (a departure from the real screen, TJX's words)
+## v7 (2026-12-09): the road is the tach (rejected by TJX on 2026-12-10; superseded by v8 below)
 
 TJX on the v6 render's top rev rail (the part TJX boxed): "do you see the issue. the rev limiter looks so out of place. it should be built into the aesthetic instead of just dots." Of three directions (A: road is tach, B: sky arc, C: horizon rev bar), TJX picked "A: road is tach". The rev-limiter law of 2026-12-09 (`D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, section 4 and item 6.6) binds the build.
 
@@ -422,3 +422,89 @@ TJX on the v6 render's top rev rail (the part TJX boxed): "do you see the issue.
 - The road's lateral-G bend now moves only the road's middle: the junction and the arch stay put.
 - The rungs stop 12 px short of the road edges.
 - The selector row (R N D) stays at y −185, inside the arch: the arch's inner edge is at y −238.6.
+
+## v8 (2026-12-21): the revs light the room (a new design; replaces v7 and the look of v6)
+
+TJX on v7: "it kind of looks ridiculous and nothing like any of the other dashes. It almost looks a little bit retro, but isn't. It's lacking a lot of depth and textures that the others have, but also creativity. It's rather basic and kind of not really what we want going on." So v8 is a new design. It starts from the real screen again, measured, and takes one idea of its own.
+
+**The idea.** The real ONE's screen draws a room in one-point perspective: rays on the ceiling, a dotted floor, side walls, the gear hovering in the middle. v8 builds that room as a real, ray-traced hall behind the glass. The ceiling is the tachometer: light channels between machined fins, lit from left to right as the revs climb, so the revs light the room. The gear is a solid machined numeral standing in that light. The head of the light is the needle: from it a beam falls through thin haze onto the numeral, amber as on the real screen. The beam and the numeral's shadow swing across the hall as the revs climb and snap back on an upshift. That is the signature moment.
+
+### The real screen, measured
+Source: a 1920 x 1440 press photo in `D:\FH6\dashes\amg_one_f1\research\references\`, read at 4x or more. All numbers are its pixels.
+
+| Part | Measured | In v8 |
+|---|---|---|
+| Tablet | 1480 x 600 (2.47 to 1), large top radii, a thin polished aluminium edge, brightest along the top | housing 1412 x 558 local px, the same proportions |
+| Vanishing point | (957, 690), shared by the floor seams and the ceiling rays | (0, -64) local; everything in the hall runs to it |
+| Rev scale | a line at y 520, numerals under it; the steps grow toward the redline (62 px from 1 to 2, 168 px from 10 to 11) | the same opening scale: `x = -590 + 1180 * (e^(1.3 r) - 1) / (e^1.3 - 1)`, r = rpm / this car's limiter |
+| Rays | each thousand is a pair of thin lines fanning up and out from the vanishing point | light channels that run to the same point, a brighter pair at each thousand |
+| Rev pointer | a shaft of amber light aimed through the vanishing point | the head of the light, aimed at the gear |
+| Gear | cap 123, stem .21 and width .79 of the cap, hovers 17 px over its contact shadow | cap 196, Saira 720 (its face inside the bevel measures about 640), hovers 12 px |
+| Side glasses | two glass crescents that hold R and D | two glass crescents that hold the gear before and the gear after |
+| Floor | dot mesh, five seams to the vanishing point, a teal pool under the gear | black anodised plates with slots that read as dots, lit from below by a navy pool (TJX: "Navy screen glow") |
+| Side lines | thin bright lines, thick and red in the sport programs | red anodised blades with a light channel (TJX: "Smooth thick red edges") |
+| Ledge | two lips with a segmented band, CHARGE, 0 and POWER | a machined lip with an inlaid channel: BRAKE, 0, POWER (charge is not in the packet) |
+| Right ring | nine segments, a bright inner edge, a gap at the bottom | nine glass blocks: the segment facing the load lights, the G figure in the middle |
+| Left block | a figure, a unit between two tapering amber lines, a figure | the same layout: boost now, psi, this run's peak |
+| Plinth | an arch in the bottom bezel with the maker's wordmark | the same arch with the driven car's logo or the driver's name |
+
+### The four rev pictures (RL4)
+| State | What the hall shows |
+|---|---|
+| Rest | almost dark: the first channels lit at the left, the navy pool, the numeral |
+| Build-up | the lit part of the ceiling grows and brightens; in cruise it stays at or under 0.20 (RL18); from stage 3 the new channels are red |
+| Shift | the whole ceiling lights in the shift colour on one frame, steady, the brightest it ever gets (RL11); the next gear lights in its crescent (RL20) |
+| Limiter | the ceiling stays as it was, and the channels in both blades burn red from the driver's corners up to the gear; only the next gear's digit strobes, 10 Hz, in a box under 42 px (RL13) |
+
+Why the ceiling does not change on the limiter: the shared `on_limiter` turns off again when the revs bounce 1% under it, so a room that turned red would flash red over a large area several times a second. The blades are small, and they read as two lines without colour (RL19).
+Any car (RL15): the ceiling's channels are baked without marks. The numerals, the thousand pairs and the red zone are drawn from this car's limiter and shift point.
+
+### Departures from the real screen
+1. **No row of LEDs and no wheel bar.** TJX on v6: "the rev limiter looks so out of place. it should be built into the aesthetic instead of just dots." The bar's carbon also failed Asset check three times.
+2. **The ceiling is a tach.** On the real screen the rays are a still pattern and only the pointer moves.
+3. **Previous and next gear** stand in the crescents in place of R and D: they are what a manual driver uses, and the gear is shown once.
+4. **BRAKE, 0, POWER** replaces CHARGE, 0, POWER; **G** replaces the energy ring's value; **boost and its peak** replace the trip block. None of the real values is in the packet.
+5. **No selector row, no battery and fuel bars, no clock.**
+
+### Motion plan (instrument-motion IM1)
+| Part | Driven by | Moves |
+|---|---|---|
+| Lit channels, their head, the beam, the shadow | raw rpm, no smoothing | the channels and the beam are drawn at the exact rpm; the room's light mixes the two nearest baked steps |
+| Shift, limiter | `shift_rpm`, `on_limiter` | on the crossing frame, 0 ms; off 120 rpm under each threshold, so a limiter that bounces inside that band keeps the blades lit and does not flash them |
+| Next gear's digit | `StrobeClock` on the limiter | 10 Hz, lit first; reduced flash: 2 Hz breath at 40% |
+| Numeral on an upshift | gear | whole on its first frame; the light falls back along the ceiling with the revs, nothing else moves |
+| Depth | lateral G | ceiling 2 px and housing 4 px per g against the numeral, critically damped at 12 rad/s |
+| Everything | telemetry holds | still |
+
+### Housing in the wheel delete
+TJX drives in the cockpit view with no steering wheel, so nothing stands in front of the dash. The real display is a tablet that stands free on the column. v8 draws it so: black glass in a slim machined aluminium frame, and the arched plinth in black titanium at the bottom that carries it. The hall sits behind the glass. Everything unlit is `#000000`.
+
+### Five-golden inspection for v8
+Looked at on one sheet: `LiquidGlass` 02 and 03, `PorscheAnalog` 02, `BoschDdu` 02, `Gt7HoodPro` hood 02, `RetroCyber` 02.
+- All five are objects that float on black. None shows a lit space, so the hall is this dash's own picture.
+- `LiquidGlass`: figures stand on true black and only rims are lit. The hall keeps black behind the left block, the ring and the speed.
+- `PorscheAnalog`: the depth comes from Blender parts at full strength, not from drawn shading.
+- `BoschDdu`: a family sibling with a blue wedge under its gear and an even grey frame line. The hall's floor must read as a floor with seams and dots, not as a wedge, and the frame needs a lit side and a dark side.
+- `Gt7HoodPro`: dark until needed. The ceiling follows that.
+- `RetroCyber`: the frame, the cavity and the light belong to one device.
+
+### How the code can draw it, and what it costs (Orchestrator · Hypercar's check (c), 2026-12-22)
+Every light in the hall is rendered on its own, so the kit adds the passes up in linear light and tints each one with a palette role. Nothing in a plate carries a state.
+
+| Texture | Size | Pixels |
+|---|---|---|
+| The dark hall with its frame, the pool, the ceiling's channels, blades, ring, crescents | the 1440 x 560 envelope at 1:1, each part cut to its own box | about 2.2 MP |
+| Room light, 12 steps along the ceiling | 720 x 280 each, one atlas | 2.4 MP |
+| Room light, the same 12 steps added up from the left (so two draws light any length) | 720 x 280 each, one atlas | 2.4 MP |
+| Gear cells: R, N, 1 to 10, each with rest, face and four light directions | 260 x 330 each | 6.2 MP |
+| Beam and haze | 512 x 512 and 512 x 256 | 0.4 MP |
+
+Together about 13.6 MP: 54 MB as RGBA8, 14 MB as BC7 (the kit loads BC7 from KTX2), a third more with mips. The smooth dark steps stay RGBA8 if BC7 bands, which makes about 29 MB.
+Drawn per frame: the hall (0.8 MP), two pairs of room steps (4 x 0.8 MP, half-size textures), the ceiling (0.15 MP), one gear cell (6 x 0.09 MP), the small parts. That is about 5 MP of textured blending with no blur and no glass shader. v7 drew the four states in 0.224 to 0.299 ms on the test PC. The real number comes from `preview-export` once there is code; the limit stays 0.5 ms, parked and dimmed too.
+
+### Kit & Prebuild Reuse Gate (v8)
+- `KPR1`: yes. `assets/clusters/amg_one_f1/prebuild/manifest.json` lists two swatches: `carbon_twill_rim` (used: the carbon sill under the glass, as under the real tablet) and `antiglare_matte_grain` (not used: v8's glass is polished black).
+- `KPR2`: yes. `Painter::image` with `ImagePaint.uv` and `tint` for the passes, `BlendMode::Add` for light, `Shape::Polyline` and `Glow` for the scale, the boost rods and the ledge's channel, `Spring` for the depth under G, `StrobeClock` and `Strobe::LIMITER` / `Strobe::breath` for the digit, `HeroGear` rules for the gear's cue, `CarLogo` through the shared logo zone, `Oklch` to lift a colour inside its hue.
+- `KPR3`: yes. `common/label.rs` (logo zone, micro labels), `common/speed.rs` (`TabularSpeed`), `common/gball.rs` (`felt_force`), `housing.rs` (the frame is the optional housing), `review.rs` states.
+- `KPR4`: yes. `hero::Rig`, `mat::{machined_alu, polished, anodised, carbon, piano_black}`, `geom` outlines and `img` atlas helpers, `hero::sdxl` for the haze plate.
+- `KPR5`: three departures. (1) The hero camera has no lens shift, and a one-point room whose vanishing point sits above the frame's middle needs it: the recipe adds `shift_y` to `Frame::persp`. (2) The numerals are cut as chiselled solids from the outline's exact distance field, because Blender's curve bevel breaks at the inner corners of 4, 5 and 7. (3) Light passes in a scene of the dash's own, because `Scene::swing` turns the whole rig and this hall needs each lamp alone.
