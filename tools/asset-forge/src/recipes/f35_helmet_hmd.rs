@@ -22,12 +22,14 @@
 //!     satellite photograph, and [`periodic_restyle`] makes it tile without the seam pass.
 //!
 //!   Masters only; Tools · Asset check passes one before anything uses it.
-//! - **Blender (Cycles):** the passed tile on a 120 km deck seen from 3.2 km up, the camera level
-//!   with the horizon, emission only with an exponential extinction to a faint horizon glow, so
-//!   the deck has real perspective, cell size falling to the horizon and a soft limb ([`BAND_BPY`]).
-//!   It renders a 4096 x 1024 luminance band with the horizon on row [`HORIZON_ROW`]; the dash
-//!   draws it under the conformal horizon line, inside the attitude window's faded edges, tinted
-//!   the stroke hue and held under the 0.20 static cap.
+//! - **Blender (Cycles):** the passed tile as a real cloud volume ([`BAND_BPY`]): a slab of
+//!   scattering density whose top follows the tile (mound height, torn gaps), broken up by noise and
+//!   billows, on a deck curved with the earth, lit by a low moon, seen from [`CAM_HEIGHT_M`] above
+//!   with a level camera. [`haze`] then fades it by distance into a faint airglow at the limb. The
+//!   flat emissive plane before it had no relief, a displaced mesh read as snow dunes.
+//!   It renders a 4096 x 1024 luminance band with the level line on row [`HORIZON_ROW`] and the
+//!   deck's limb below it by the real dip angle; the dash draws it under the conformal horizon line,
+//!   inside the attitude window's faded edges, tinted the stroke hue and held under the 0.20 static cap.
 //!
 //! `cargo run --release -p asset-forge -- --masters f35_helmet_hmd build --set f35_helmet_hmd`
 //! (hold the local lane's GPU lock). `--only cloud_deck` runs the ComfyUI stage alone; `--only
@@ -147,24 +149,49 @@ const OPEN_SHARE: f32 = 0.018;
 /// stage refuses to run without it (the asset gate: no master is used before it passes).
 const PASSED_TILE: Option<&str> = None;
 
-/// The band's render size (px) and the row of its horizon.
+/// The band's render size (px), the row of its level line (pitch 0) and the camera's focal length
+/// (px): 69 px per degree, twice the attitude window's 34.5, so the runtime band is conformal at 1:1.
 const BAND_W: u32 = 4096;
 const BAND_H: u32 = 1024;
-const HORIZON_ROW: u32 = 256;
-/// Camera: height above the deck (m), lens (mm on a 36 mm sensor), samples.
-const CAM_HEIGHT_M: f32 = 3200.0;
-const LENS_MM: f32 = 14.0;
-const SAMPLES: u32 = 256;
-/// Deck: plane half size (m), one texture tile (m), and the extinction length (m) that fades the
-/// far deck into the horizon glow.
-const DECK_HALF_M: f32 = 120_000.0;
-const TILE_M: f32 = 14_000.0;
-/// The tile turned off the view axis (degrees), so its repeats do not line up into rows.
+const HORIZON_ROW: u32 = 288;
+const FOCAL_PX: f32 = 3954.0;
+/// Cycles samples, and the volume bounces that carry light into the shaded sides.
+const SAMPLES: u32 = 48;
+const BOUNCES: u32 = 8;
+/// The earth's radius (m): it curves the deck and puts the limb below the level line.
+const EARTH_R_M: f32 = 6_371_000.0;
+/// Camera height above the deck's floor level (z = 0), and how far the volume reaches (m); [`haze`] covers
+/// what lies between there and the limb.
+const CAM_HEIGHT_M: f32 = 700.0;
+const FAR_M: f32 = 45_000.0;
+/// How far the slab reaches below and above that level (m): above every mound, below the camera.
+const SLAB_BASE_M: f32 = 150.0;
+const SLAB_TOP_M: f32 = 620.0;
+/// The tile's ground size (m) and its turn off the view axis; the same tile again, larger and
+/// turned the other way, varies the mounds from place to place, so no repeat lines up into rows.
+const TILE_M: f32 = 9_000.0;
 const TILE_ROT_DEG: f32 = 23.0;
-const EXTINCTION_M: f32 = 26_000.0;
-/// Emission scale of the deck and of the horizon glow (linear, before the runtime normalise).
-const DECK_EMISSION: f32 = 1.0;
-const HORIZON_GLOW: f32 = 0.08;
+const MIX_SCALE: f32 = 2.7;
+const MIX_ROT_DEG: f32 = -37.0;
+/// Cloud-top height: mounds from the tile and the broad swell from its larger copy (m).
+const RELIEF_M: f32 = 340.0;
+const SWELL_M: f32 = 180.0;
+/// Break-up of the tops: fractal noise and smooth billows, each its size and height (m).
+const NOISE_M: (f32, f32) = (420.0, 180.0);
+const BILLOW_M: (f32, f32) = (330.0, 120.0);
+/// The cloud's edge: the depth over which it thickens (m), and its scattering per metre.
+const EDGE_M: f32 = 70.0;
+const SIGMA: f32 = 0.02;
+/// Cloud droplets scatter forward (Henyey-Greenstein g), and the sky's own light on the deck.
+const ANISOTROPY: f32 = 0.55;
+const AMBIENT: f32 = 0.04;
+/// The moon: azimuth from the view axis, elevation (degrees) and strength.
+const MOON: (f32, f32, f32) = (-70.0, 14.0, 4.0);
+/// The haze: the distance over which the deck fades by 1 / e (m), the airglow it fades into (of
+/// the deck's p99.5) and the angle over which that glow dies out above the limb (degrees).
+const HAZE_M: f32 = 30_000.0;
+const AIRGLOW: f32 = 0.10;
+const AIRGLOW_DEG: f32 = 0.6;
 
 /// Runtime band size (px): half the master, enough for the 560 x 240 window at 1:1 with the
 /// roll and pitch margins.
@@ -174,6 +201,8 @@ const RUNTIME_H: usize = 512;
 // The horizon sits in the band's upper half, with the deck below it, and the runtime band keeps
 // the master's aspect.
 const _: () = assert!(HORIZON_ROW > 0 && HORIZON_ROW < BAND_H / 2);
+const _: () = assert!(HORIZON_ROW as usize * RUNTIME_H % BAND_H as usize == 0);
+const _: () = assert!(SLAB_TOP_M < CAM_HEIGHT_M);
 const _: () = assert!(RUNTIME_W * BAND_H as usize == RUNTIME_H * BAND_W as usize);
 // The periodic fix runs its FFT at the layout's and the master's sizes, and the upscale maps one
 // onto the other.
@@ -650,7 +679,7 @@ fn build_band(ctx: &mut Ctx, scratch: &Path, tile: &Path, masters: Option<&Path>
         img::write_file(&fp_path, fp.as_bytes())?;
     }
     let hdr = img::load_exr(&beauty)?.to_channels(3);
-    let band = normalise(&hdr);
+    let band = normalise(&haze(&normalise(&hdr)));
     let master = out.join("deck_band_master.png");
     img::save_png(&band, &master, true, false)?;
     if let Some(d) = masters {
@@ -673,10 +702,9 @@ fn build_band(ctx: &mut Ctx, scratch: &Path, tile: &Path, masters: Option<&Path>
             SET,
             "color",
             format!(
-                "asset-forge f35_helmet_hmd: Blender Cycles {SAMPLES} spp, deck {} km from {} m, lens {LENS_MM} mm, \
-                 tile {tile_name} ({TILE_M} m), extinction {EXTINCTION_M} m; horizon row {} of {RUNTIME_H}",
-                DECK_HALF_M * 2.0 / 1000.0,
-                CAM_HEIGHT_M,
+                "asset-forge f35_helmet_hmd: Blender Cycles {SAMPLES} spp, cloud volume from {tile_name} ({TILE_M} m a tile, \
+                 {RELIEF_M} m of relief), camera {CAM_HEIGHT_M} m above the deck, focal length {FOCAL_PX} px at {BAND_W}, moon \
+                 {MOON:?}, haze {HAZE_M} m; level line on row {} of {RUNTIME_H}",
                 HORIZON_ROW as usize * RUNTIME_H / BAND_H as usize
             ),
             "F35HelmetHmd",
@@ -694,17 +722,60 @@ fn band_params(out: &Path, tile: &Path) -> serde_json::Value {
         "tile": tile.to_string_lossy(),
         "w": BAND_W,
         "h": BAND_H,
-        "horizon_row": HORIZON_ROW,
-        "cam_height": CAM_HEIGHT_M,
-        "lens": LENS_MM,
+        "level_row": HORIZON_ROW,
+        "focal_px": FOCAL_PX,
         "samples": SAMPLES,
-        "deck_half": DECK_HALF_M,
+        "bounces": BOUNCES,
+        "earth_r": EARTH_R_M,
+        "cam_height": CAM_HEIGHT_M,
+        "far": FAR_M,
+        "slab_base": SLAB_BASE_M,
+        "slab_top": SLAB_TOP_M,
         "tile_m": TILE_M,
         "tile_rot_deg": TILE_ROT_DEG,
-        "extinction": EXTINCTION_M,
-        "deck_emission": DECK_EMISSION,
-        "horizon_glow": HORIZON_GLOW,
+        "mix_scale": MIX_SCALE,
+        "mix_rot_deg": MIX_ROT_DEG,
+        "relief": RELIEF_M,
+        "swell": SWELL_M,
+        "noise": [NOISE_M.0, NOISE_M.1],
+        "billow": [BILLOW_M.0, BILLOW_M.1],
+        "edge": EDGE_M,
+        "sigma": SIGMA,
+        "g": ANISOTROPY,
+        "ambient": AMBIENT,
+        "moon": [MOON.0, MOON.1, MOON.2],
     })
+}
+
+/// Aerial perspective, row by row: the level camera sees each row of the deck at one distance (the
+/// curved deck, its relief left out), so the row fades by exp(-distance / [`HAZE_M`]) into the
+/// airglow. Above the limb there is only that glow, dying out over [`AIRGLOW_DEG`].
+fn haze(band: &Img) -> Img {
+    Img::from_fn(band.w, band.h, 3, |x, y| {
+        let scale = FOCAL_PX * band.h as f32 / BAND_H as f32;
+        let level = HORIZON_ROW as f32 * band.h as f32 / BAND_H as f32;
+        let down = (y as f32 + 0.5 - level) / scale;
+        let v = match deck_distance_m(down) {
+            Some(d) => {
+                let t = (-d / HAZE_M).exp();
+                band.get(x, y, 0) * t + AIRGLOW * (1.0 - t)
+            }
+            None => {
+                let limb = (2.0 * CAM_HEIGHT_M / EARTH_R_M).sqrt();
+                let edge = 1.0 - (-limb * EARTH_R_M / HAZE_M).exp();
+                AIRGLOW * edge * ((down - limb) / AIRGLOW_DEG.to_radians()).exp()
+            }
+        };
+        [v, v, v, 1.0]
+    })
+}
+
+/// The distance (m) at which a ray `down` below level (tangent) meets the curved deck, or `None`
+/// above the limb.
+fn deck_distance_m(down: f32) -> Option<f32> {
+    let (down, r) = (f64::from(down), f64::from(EARTH_R_M));
+    let disc = down * down - 2.0 * f64::from(CAM_HEIGHT_M) / r;
+    (down > 0.0 && disc >= 0.0).then(|| (r * (down - disc.sqrt())) as f32)
 }
 
 /// Linear luminance of a linear RGB render, scaled so its 99.5th percentile is 1 and clipped.
@@ -888,13 +959,19 @@ fn file_name(p: &Path) -> String {
         .map_or_else(String::new, |s| s.to_string_lossy().to_string())
 }
 
-/// The Blender body: a deck plane with the tile as emission, fading by view distance into a
-/// faint horizon glow, a black sky, and a level camera whose horizon falls on `horizon_row`.
+/// The Blender body: a slab of scattering volume. Its density is on below a cloud top, off above it:
+/// the top is the tile's mounds plus a broad swell, noise and billows, less the earth's curve; where
+/// the tile is torn open there is no cloud. A low moon and a trace of sky light it; the camera sees
+/// a black sky.
 const BAND_BPY: &str = r#"
 sc = reset()
-gpu_cycles(sc, samples=int(ARGS['samples']), denoise=True, bounces=0)
-sc.render.resolution_x = int(ARGS['w'])
-sc.render.resolution_y = int(ARGS['h'])
+if gpu_cycles(sc, samples=int(ARGS['samples']), denoise=True, bounces=int(ARGS['bounces'])) != 'GPU':
+    raise SystemExit('the cloud volume needs the GPU')
+sc.cycles.volume_bounces = int(ARGS['bounces'])
+sc.cycles.diffuse_bounces = 0
+W, H, F = int(ARGS['w']), int(ARGS['h']), float(ARGS['focal_px'])
+sc.render.resolution_x = W
+sc.render.resolution_y = H
 sc.render.resolution_percentage = 100
 sc.render.film_transparent = False
 sc.view_settings.view_transform = 'Standard'
@@ -903,83 +980,137 @@ sc.render.image_settings.file_format = 'OPEN_EXR'
 sc.render.image_settings.color_depth = '32'
 sc.render.image_settings.color_mode = 'RGB'
 
-world = bpy.data.worlds.new('night')
-world.use_nodes = True
-bg = world.node_tree.nodes.get('Background')
-bg.inputs['Color'].default_value = (0.0, 0.0, 0.0, 1.0)
-bg.inputs['Strength'].default_value = 0.0
-sc.world = world
+# The slab, down to where the curved deck lies at the far end.
+far, two_r = float(ARGS['far']), 2.0 * float(ARGS['earth_r'])
+half = far * (0.55 * W / F) + 2000.0
+z_low = -float(ARGS['slab_base']) - far * far / two_r
+z_high = float(ARGS['slab_top'])
+bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, far / 2.0 - 500.0, (z_low + z_high) / 2.0))
+slab = bpy.context.active_object
+slab.name = 'deck'
+slab.scale = (2.0 * half, far + 1000.0, z_high - z_low)
+bpy.ops.object.transform_apply(location=True, scale=True)
 
-half = float(ARGS['deck_half'])
-bpy.ops.mesh.primitive_plane_add(size=2.0 * half, location=(0.0, 0.0, 0.0))
-deck = bpy.context.active_object
-deck.name = 'deck'
-m = bpy.data.materials.new('deck')
-m.use_nodes = True
-nt = m.node_tree
+mat = bpy.data.materials.new('cloud')
+mat.use_nodes = True
+nt = mat.node_tree
 for n in list(nt.nodes):
     nt.nodes.remove(n)
-out = nt.nodes.new('ShaderNodeOutputMaterial')
-emit = nt.nodes.new('ShaderNodeEmission')
-geo = nt.nodes.new('ShaderNodeNewGeometry')
-sep = nt.nodes.new('ShaderNodeSeparateXYZ')
-uvm = nt.nodes.new('ShaderNodeMapping')
-uvm.vector_type = 'POINT'
-s = 1.0 / float(ARGS['tile_m'])
-uvm.inputs['Scale'].default_value = (s, s, s)
-uvm.inputs['Rotation'].default_value = (0.0, 0.0, math.radians(float(ARGS['tile_rot_deg'])))
-tex = nt.nodes.new('ShaderNodeTexImage')
-tex.image = bpy.data.images.load(ARGS['tile'])
-tex.image.colorspace_settings.name = 'sRGB'
-tex.extension = 'REPEAT'
-tex.interpolation = 'Cubic'
-cam_data = nt.nodes.new('ShaderNodeCameraData')
-# fade = exp(-distance / extinction)
-div = nt.nodes.new('ShaderNodeMath'); div.operation = 'DIVIDE'
-div.inputs[1].default_value = float(ARGS['extinction'])
-neg = nt.nodes.new('ShaderNodeMath'); neg.operation = 'MULTIPLY'
-neg.inputs[1].default_value = -1.0
-ex = nt.nodes.new('ShaderNodeMath'); ex.operation = 'EXPONENT'
-inv = nt.nodes.new('ShaderNodeMath'); inv.operation = 'SUBTRACT'
-inv.inputs[0].default_value = 1.0
-# colour = tile * fade * deck_emission + (1 - fade) * horizon_glow
-lum = nt.nodes.new('ShaderNodeRGBToBW')
-near = nt.nodes.new('ShaderNodeMath'); near.operation = 'MULTIPLY'
-k = nt.nodes.new('ShaderNodeMath'); k.operation = 'MULTIPLY'
-k.inputs[1].default_value = float(ARGS['deck_emission'])
-glow = nt.nodes.new('ShaderNodeMath'); glow.operation = 'MULTIPLY'
-glow.inputs[1].default_value = float(ARGS['horizon_glow'])
-add = nt.nodes.new('ShaderNodeMath'); add.operation = 'ADD'
-L = nt.links
-L.new(geo.outputs['Position'], uvm.inputs['Vector'])
-L.new(uvm.outputs['Vector'], tex.inputs['Vector'])
-L.new(tex.outputs['Color'], lum.inputs['Color'])
-L.new(cam_data.outputs['View Distance'], div.inputs[0])
-L.new(div.outputs[0], neg.inputs[0])
-L.new(neg.outputs[0], ex.inputs[0])
-L.new(ex.outputs[0], inv.inputs[1])
-L.new(lum.outputs['Val'], near.inputs[0])
-L.new(ex.outputs[0], near.inputs[1])
-L.new(near.outputs[0], k.inputs[0])
-L.new(inv.outputs[0], glow.inputs[0])
-L.new(k.outputs[0], add.inputs[0])
-L.new(glow.outputs[0], add.inputs[1])
-L.new(add.outputs[0], emit.inputs['Strength'])
-emit.inputs['Color'].default_value = (1.0, 1.0, 1.0, 1.0)
-L.new(emit.outputs['Emission'], out.inputs['Surface'])
-deck.data.materials.append(m)
 
-# A level camera; the horizon (pitch 0) falls on horizon_row by a vertical lens shift.
-w = int(ARGS['w']); h = int(ARGS['h'])
+def op(kind, a, b=0.0):
+    n = nt.nodes.new('ShaderNodeMath')
+    n.operation = kind
+    for i, v in enumerate((a, b)):
+        if isinstance(v, (int, float)):
+            n.inputs[i].default_value = v
+        else:
+            nt.links.new(v, n.inputs[i])
+    return n.outputs[0]
+
+pos = nt.nodes.new('ShaderNodeNewGeometry').outputs['Position']
+xyz = nt.nodes.new('ShaderNodeSeparateXYZ')
+nt.links.new(pos, xyz.inputs[0])
+x, y, z = xyz.outputs[0], xyz.outputs[1], xyz.outputs[2]
+drop = op('DIVIDE', op('ADD', op('MULTIPLY', x, x), op('MULTIPLY', y, y)), two_r)
+
+def coords(scale, offset=(0.0, 0.0, 0.0), turn=0.0):
+    n = nt.nodes.new('ShaderNodeMapping')
+    n.inputs['Scale'].default_value = scale
+    n.inputs['Location'].default_value = offset
+    n.inputs['Rotation'].default_value = (0.0, 0.0, math.radians(turn))
+    nt.links.new(pos, n.inputs['Vector'])
+    return n.outputs[0]
+
+image = bpy.data.images.load(ARGS['tile'])
+image.colorspace_settings.name = 'sRGB'
+
+def tile(size, turn, offset, power):
+    n = nt.nodes.new('ShaderNodeTexImage')
+    n.image = image
+    n.extension = 'REPEAT'
+    n.interpolation = 'Linear'
+    nt.links.new(coords((1.0 / size, 1.0 / size, 0.0), offset, turn), n.inputs[0])
+    bw = nt.nodes.new('ShaderNodeRGBToBW')
+    nt.links.new(n.outputs[0], bw.inputs[0])
+    return op('POWER', bw.outputs[0], power)
+
+def noise(size):
+    n = nt.nodes.new('ShaderNodeTexNoise')
+    n.inputs['Scale'].default_value = 1.0
+    n.inputs['Detail'].default_value = 5.0
+    n.inputs['Roughness'].default_value = 0.6
+    nt.links.new(coords((1.0 / size, 1.0 / size, 1.3 / size), (3.7, 2.59, 1.11)), n.inputs['Vector'])
+    return op('SUBTRACT', n.outputs[0], 0.5)
+
+def billow(size):
+    n = nt.nodes.new('ShaderNodeTexVoronoi')
+    n.feature = 'SMOOTH_F1'
+    n.inputs['Scale'].default_value = 1.0
+    n.inputs['Smoothness'].default_value = 0.6
+    nt.links.new(coords((1.0 / size,) * 3, (1.3, 0.91, 0.39)), n.inputs['Vector'])
+    return op('SUBTRACT', 0.5, n.outputs['Distance'])
+
+# Height of the cloud top above the floor level.
+size = float(ARGS['tile_m'])
+mounds = tile(size, float(ARGS['tile_rot_deg']), (0.0, 0.0, 0.0), 0.6)
+broad = tile(size * float(ARGS['mix_scale']), float(ARGS['mix_rot_deg']), (0.31, 0.17, 0.0), 0.5)
+body = op('MULTIPLY', mounds, op('ADD', op('MULTIPLY', broad, 0.8), 0.55))
+top = op('ADD', op('MULTIPLY', body, float(ARGS['relief'])),
+         op('MULTIPLY', op('SUBTRACT', broad, 0.5), float(ARGS['swell'])))
+top = op('ADD', top, op('MULTIPLY', noise(float(ARGS['noise'][0])), float(ARGS['noise'][1])))
+top = op('ADD', top, op('MULTIPLY', billow(float(ARGS['billow'][0])), float(ARGS['billow'][1])))
+
+# Density: soft at the top, none in the torn gaps, none under the slab's base.
+soft = nt.nodes.new('ShaderNodeMapRange')
+soft.interpolation_type = 'SMOOTHSTEP'
+level = op('ADD', z, drop)
+nt.links.new(op('DIVIDE', op('SUBTRACT', top, level), float(ARGS['edge'])), soft.inputs['Value'])
+cloud = op('MULTIPLY', op('GREATER_THAN', body, 0.05), op('GREATER_THAN', level, -float(ARGS['slab_base'])))
+scatter = nt.nodes.new('ShaderNodeVolumeScatter')
+scatter.inputs['Color'].default_value = (1.0, 1.0, 1.0, 1.0)
+scatter.inputs['Anisotropy'].default_value = float(ARGS['g'])
+nt.links.new(op('MULTIPLY', op('MULTIPLY', soft.outputs[0], cloud), float(ARGS['sigma'])), scatter.inputs['Density'])
+out = nt.nodes.new('ShaderNodeOutputMaterial')
+nt.links.new(scatter.outputs[0], out.inputs['Volume'])
+slab.data.materials.append(mat)
+
+# The sky lights the deck a little, and the camera sees it black.
+world = bpy.data.worlds.new('night')
+world.use_nodes = True
+sc.world = world
+wt = world.node_tree
+for n in list(wt.nodes):
+    wt.nodes.remove(n)
+path = wt.nodes.new('ShaderNodeLightPath')
+glow = wt.nodes.new('ShaderNodeBackground')
+glow.inputs['Strength'].default_value = float(ARGS['ambient'])
+black = wt.nodes.new('ShaderNodeBackground')
+black.inputs['Strength'].default_value = 0.0
+mix = wt.nodes.new('ShaderNodeMixShader')
+sky = wt.nodes.new('ShaderNodeOutputWorld')
+wt.links.new(path.outputs['Is Camera Ray'], mix.inputs[0])
+wt.links.new(glow.outputs[0], mix.inputs[1])
+wt.links.new(black.outputs[0], mix.inputs[2])
+wt.links.new(mix.outputs[0], sky.inputs[0])
+
+azimuth, elevation, strength = ARGS['moon']
+azimuth, elevation = math.radians(azimuth), math.radians(elevation)
+sun = bpy.data.lights.new('moon', 'SUN')
+sun.angle = math.radians(1.0)
+sun.energy = strength
+moon = bpy.data.objects.new('moon', sun)
+sc.collection.objects.link(moon)
+toward = Vector((math.sin(azimuth) * math.cos(elevation), math.cos(azimuth) * math.cos(elevation), math.sin(elevation)))
+moon.rotation_euler = toward.to_track_quat('Z', 'Y').to_euler()
+
+# A level camera; a vertical lens shift (in units of the width) puts the level line on its row.
 cam = bpy.data.cameras.new('cam')
-cam.lens = float(ARGS['lens'])
 cam.sensor_fit = 'HORIZONTAL'
 cam.sensor_width = 36.0
-cam.clip_start = 1.0
-cam.clip_end = 4.0 * half
-# shift_y is in units of the larger side; the horizon sits at the centre with no shift, so move
-# it up from the centre row to horizon_row.
-cam.shift_y = -((h * 0.5 - float(ARGS['horizon_row'])) / float(max(w, h)))
+cam.lens = F / W * 36.0
+cam.clip_start = 10.0
+cam.clip_end = 1.0e6
+cam.shift_y = -(H * 0.5 - float(ARGS['level_row'])) / float(W)
 co = bpy.data.objects.new('cam', cam)
 sc.collection.objects.link(co)
 co.location = (0.0, 0.0, float(ARGS['cam_height']))
@@ -1030,6 +1161,46 @@ mod tests {
     #[test]
     fn no_band_before_a_tile_passes() {
         assert!(PASSED_TILE.is_none_or(|t| DECK.iter().any(|d| d.recipe.name == t)));
+    }
+
+    #[test]
+    fn haze_puts_the_limb_at_the_real_dip_and_keeps_the_near_deck() {
+        // The dip of the horizon from 700 m up is 0.85 degrees, and the limb is 94 km away.
+        let dip = (2.0 * CAM_HEIGHT_M / EARTH_R_M).sqrt();
+        assert!((dip.to_degrees() - 0.849).abs() < 0.01);
+        assert!(deck_distance_m(dip * 0.99).is_none() && deck_distance_m(-0.1).is_none());
+        let limb = deck_distance_m(dip * 1.0001).unwrap_or(0.0);
+        assert!((90_000.0..96_000.0).contains(&limb), "limb {limb}");
+        // Ten degrees down the flat-earth distance is right to a percent.
+        let near = deck_distance_m(10.0_f32.to_radians().tan()).unwrap_or(0.0);
+        assert!((near / (CAM_HEIGHT_M / 10.0_f32.to_radians().tan()) - 1.0).abs() < 0.01);
+
+        let white = Img::from_fn(8, 1024, 3, |_, _| [1.0, 1.0, 1.0, 1.0]);
+        let h = haze(&white);
+        assert_eq!((h.w, h.h), (8, 1024));
+        for y in 1..h.h {
+            let (a, b) = (h.get(4, y - 1, 0), h.get(4, y, 0));
+            assert!(b >= a - 1e-4, "row {y}: {a} then {b}");
+        }
+        assert!(h.get(4, 0, 0) < 0.02 && h.get(4, h.h - 1, 0) > 0.7);
+    }
+
+    #[test]
+    fn band_is_conformal_at_runtime() {
+        // The attitude window's 34.5 px per degree (RESEARCH.md 11.2) at the band's centre.
+        let runtime = FOCAL_PX * RUNTIME_W as f32 / BAND_W as f32;
+        assert!((runtime * 1.0_f32.to_radians().tan() - 34.5).abs() < 0.05);
+    }
+
+    #[test]
+    fn band_script_reads_only_the_parameters_it_is_given() {
+        let params = band_params(Path::new("out"), Path::new("tile.png"));
+        let mut rest = BAND_BPY;
+        while let Some(at) = rest.find("ARGS['") {
+            rest = &rest[at + 6..];
+            let name = rest.split('\'').next().unwrap_or("");
+            assert!(params.get(name).is_some(), "ARGS['{name}'] has no parameter");
+        }
     }
 
     #[test]
