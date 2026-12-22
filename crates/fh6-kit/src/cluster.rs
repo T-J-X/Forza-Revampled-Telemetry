@@ -452,7 +452,8 @@ pub struct SignalSmoother {
     limiter: LimiterLatch,
     limiter_hold: LimiterHold,
     limiter_peak: f32,
-    /// The car revs in use (taken on a gear or car change, or under the first stage).
+    /// The car revs in use (taken on a gear or car change, under the first stage, or with the
+    /// race off).
     held_revs: Option<CarRevs>,
     last_gear: Option<Gear>,
     last_shift_rpm: f32,
@@ -495,7 +496,8 @@ impl SignalSmoother {
     /// `ShiftPointPct`; the global OSD `ShiftPointPct`; the learned point for this gear; 0.99 x
     /// a known limiter; today's tokens fraction x `EngineMaxRpm`. A shift point never sits above
     /// the limiter's entry threshold. New revs are taken on a gear change, a car change, or
-    /// while the rpm is under the first stage, so a mark never moves under the driver mid-pull.
+    /// while the rpm is under the first stage, so a mark never moves under the driver mid-pull;
+    /// with the race off (the OSD's live view) nobody is driving, and they are taken at once.
     pub fn update_with_revs(
         &mut self,
         data: &FH6TelemetryData,
@@ -516,7 +518,7 @@ impl SignalSmoother {
         self.last_rpm = Some(rpm);
         let gear = Gear::from_raw(data.gear);
         let shifted = self.last_gear.is_some_and(|last| last != gear);
-        let revs = self.adopt(revs, gear, rpm, tokens);
+        let revs = self.adopt(revs, gear, rpm, data.is_race_on == 1, tokens);
         // The OSD's shift point (`ShiftPointPct`, 0.80..1.00) overrides the tokens' value.
         let osd_pct = config
             .shift_point_pct
@@ -579,15 +581,17 @@ impl SignalSmoother {
     }
 
     /// The revs this frame uses: `offered` once it may be taken (spec 5.5 item 4: on a gear or
-    /// car change, or while the rpm is under the first stage), else the ones held.
-    fn adopt(&mut self, offered: &CarRevs, gear: Gear, rpm: f32, tokens: &Tokens) -> CarRevs {
+    /// car change, or while the rpm is under the first stage; at once when nobody is `driving`),
+    /// else the ones held.
+    fn adopt(&mut self, offered: &CarRevs, gear: Gear, rpm: f32, driving: bool, tokens: &Tokens) -> CarRevs {
         let gear_changed = self.last_gear != Some(gear);
         self.last_gear = Some(gear);
         let take = match &self.held_revs {
             None => true,
             Some(held) if held == offered => false,
             Some(held) => {
-                held.car_ordinal != offered.car_ordinal
+                !driving
+                    || held.car_ordinal != offered.car_ordinal
                     || gear_changed
                     || rpm < finite_or(tokens.rev_stages.stage1, 0.75) * self.last_shift_rpm
             }
@@ -1440,6 +1444,33 @@ mod tests {
         step(&mut s, 8_000.0, 2, &none);
         let low = step(&mut s, 3_000.0, 2, &learnt);
         assert_eq!(low.shift_source, ShiftSource::Learned);
+    }
+
+    #[test]
+    fn new_revs_show_at_once_when_nobody_is_driving() {
+        // The OSD's live view (race off): a change in the Revs rows shows on the next frame.
+        let (t, cfg, car) = (Tokens::default(), AppConfig::default(), 3667);
+        let revs = |limiter: f32| CarRevs {
+            car_ordinal: car,
+            overrides: RevOverrides {
+                limiter_rpm: Some(limiter),
+                ..RevOverrides::default()
+            },
+            ..CarRevs::default()
+        };
+        let frame = |race_on: i32| FH6TelemetryData {
+            is_race_on: race_on,
+            ..geared(8_000.0, 9_000.0, 3, car)
+        };
+        for (race_on, limiter_rpm) in [(0, 7_800.0), (1, 9_000.0)] {
+            let mut s = SignalSmoother::new();
+            s.update_with_revs(&frame(race_on), &cfg, &t, &revs(9_000.0), 0.016);
+            let next = s.update_with_revs(&frame(race_on), &cfg, &t, &revs(7_800.0), 0.016);
+            assert_eq!(
+                next.limiter_rpm, limiter_rpm,
+                "race flag {race_on}, same gear, high revs"
+            );
+        }
     }
 
     #[test]

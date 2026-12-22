@@ -43,7 +43,7 @@ You send it back when:
 3. **Auto-pause.** Opening taps ESC once, only while racing, with Forza in front and "Pause game when open" on. Closing taps it again after 250 ms, only if this OSD paused the game, it is still paused and Forza is in front.
 4. **Shipped dashes only.** The carousel lists the dashes that meet the Done rule of [CATALOG.md](../../program/phases/07-cluster-factory/CATALOG.md). `crates/fh6-clusters/build.rs` works them out at build time, so a dash joins when it merges. Order: Motorsport, Hypercar, Apple Vision, Supercar, Retro, Liquid Glass, Psychedelic, Sci-Fi, Abstract, each by shelf. `--cluster <Name>` still opens any dash.
 5. **The live view is the real dash.** The left side runs the dash's own code, and so do the three thumbnails while the Cluster row has focus. While the game is paused or sends nothing they run on made-up telemetry (`dyno.rs`) for the last raced car, with its colours, logo and revs. With auto-pause off and the car racing, they run on the game's own.
-6. **Flash limit.** The OSD's own light moves on springs and never strobes. Only the keyboard's text cursor blinks, 1.6 times a second. Check any change with `visual-review flash` (WCAG 2.3.1). `ReducedFlash` (the Limiter light row at 2 Hz breath) turns off the stretch, the change light, the breathing and the shift colour, but not the cursor.
+6. **Flash limit.** The OSD's own light moves on springs and never strobes. Only the keyboard's text cursor blinks, 1.6 times a second. Check any change with `visual-review flash` (WCAG 2.3.1). The Breath and Steady styles of the Limiter light row (`LimiterStyle`, once `ReducedFlash`) turn off the stretch, the change light, the breathing and the shift colour, but not the cursor.
 7. **Idle dim.** With the OLED dimmer on (the default), 3 minutes without an allowed button dims the whole screen, the paused game included, to `OledDimmerMinAlpha`. Any allowed button wakes it at once; A, B, X and Y do not count.
 8. **Brightness.** One lit field: the focused row, its light between luminance 0.15 and 0.19, or the keyboard's focused key. No bloom at rest, except the 8 px glow of the default-height marker while Cluster height has focus.
 9. **Legible type.** No text under a 34 px cap; the driving position's 26 px legend is the one exception left ([TASK.md](TASK.md), item 9). Text reads at 4.5:1 and marks at 3:1 through the blur gate, in every state.
@@ -64,6 +64,7 @@ You send it back when:
 | 2026-12-16 | Lead · Design | Batch 3: SemiBold help line; with the Cluster card open only the header names the dash; one slider per value; one lit marker for the default height, right of the dash |
 | 2026-12-16 | Project Lead | The scrim plate, the housing, the per-car stencil and PR #130 belong to Orchestrator · Scrim & dash fit |
 | 2026-12-22 | Lead · Design, Project Lead | Limiter light, board r1b: a help line for each choice, and the live dash holds its limiter while that row has focus. A press shows on the next frame and restarts the 1.6 s; three rounds without a press bring the sweep back; no other row does it. The row keeps two choices until all eleven shipped dashes have Steady, which holds lit one piece that is dark at the shift point |
+| 2026-12-22 | Lead · Design | A help line is true on the dash that is on screen. Where nothing flashes on its limiter (only AmgMbuxSupersport, `CatalogEntry::limiter_light`), the Limiter light row says so. The row keeps the menu's cyan while it holds the dash on its limiter: red under a menu row for that long reads as a warning |
 | 2026-12-22 | Lead · Design | The lower of the two Shift point rows is called "Shift point, every car": the list scrolls, so the label has to say it without the heading |
 
 ## TJX's words
@@ -100,7 +101,7 @@ You send it back when:
 | Direction, research, speed | [OSD_DIRECTION.md](../../docs/design/OSD_DIRECTION.md), [OSD_RESEARCH.md](../../docs/design/OSD_RESEARCH.md), [docs/perf/osd.md](../../docs/perf/osd.md) |
 | App side (`crates/fh6-app/src/`) | `render_loop.rs` (`struct Osd`), `osd_fit.rs` (the camera patch notice and the camera-ring resync), `osd_revs.rs` (car profiles), `refraction.rs` (screen capture for the glass) |
 | Core and input | `fh6-core`: `visibility.rs`, `oled_care.rs`, `shift_learn.rs`. `fh6-input`: `hold_state.rs` (the opening hold), `poller.rs` (the pad, 125 times a second) |
-| Review states | `tools/preview-export/src/osd.rs`: 38 states and a 180-frame sequence |
+| Review states | `tools/preview-export/src/osd.rs`: 40 states and a 180-frame sequence |
 | Art and fallback font | `assets/osd/` with its ledger, recipe `tools/asset-forge/src/recipes/osd.rs`. `assets/fonts/NotoSans-Regular.ttf` in this crate is built in by `fh6-kit` (`crates/fh6-kit/src/text.rs`), so do not move it |
 | Boards | Penpot page `09 · OSD next`; `09 · OSD` holds the states of 2026-11-28 |
 | Disk | `D:\FH6\osd\`: `POSTS.md`, `boards\`, `audit\`, `references\`, `batch1\` to `batch3\`, `revs\`, `atlas\`, `renders\`, `masters\`, `standin\`. `plate-study\` and `dash-in-wheel-delete\` are the scrim orchestrator's research |
