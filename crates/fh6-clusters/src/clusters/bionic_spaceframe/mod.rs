@@ -348,19 +348,17 @@ impl Cluster for BionicSpaceframe {
             self.snap(sig.gear, sig.g_lat);
         }
         self.race_on = Some(sig.race_on);
-        let started = self.boot.update(sig.race_on, input.reduced_flash, dt);
-        self.rev.update(sig, input.palette, input.t, dt, input.reduced_flash);
+        // A driver who picked a calmer limiter gets no moving light either.
+        let calm = input.limiter_style.reduced_flash();
+        let started = self.boot.update(sig.race_on, calm, dt);
+        self.rev.update(sig, input.palette, input.t, dt, input.limiter_style);
         self.gear.update(sig.gear, 0.0, dt);
         self.speed.update(sig.speed);
 
         let shift = self.shifts.update(sig.gear, dt);
         let cause = if started { Some(Flow::ToHub) } else { shift };
-        self.glint.update(
-            cause.filter(|_| !input.reduced_flash),
-            self.rev.state() == RevState::Limiter,
-            dt,
-            self.paths[0].length(),
-        );
+        self.glint
+            .update(cause.filter(|_| !calm), self.rev.limiter(), dt, self.paths[0].length());
 
         let before = self.light.angle();
         self.light.update(sig.g_lat, dt);
@@ -368,9 +366,8 @@ impl Cluster for BionicSpaceframe {
         self.sway.update(sig.g_lat, dt);
 
         self.tyres.update(packet, sig.unit, dt);
-        self.lamps
-            .update(packet, sig, self.rev.state() == RevState::Limiter, dt);
-        self.tiles.update(packet, sig, dt);
+        self.lamps.update(packet, sig, self.rev.limiter(), dt);
+        self.tiles.update(packet, sig);
     }
 
     fn draw(&self, p: &mut Painter<'_>, _layout: &Layout) {
@@ -436,9 +433,10 @@ impl BionicSpaceframe {
         }
     }
 
-    /// On the limiter: the hub ring's steady reflection and the one lens that strobes.
+    /// On the limiter: the hub ring's steady reflection, held through a bounce, and the one lens
+    /// that strobes.
     fn draw_hub(&self, p: &mut Painter<'_>, pal: &Palette) {
-        if self.rev.state() != RevState::Limiter {
+        if !self.rev.limiter() {
             return;
         }
         let lamp = pal.shift_lamp();
@@ -660,7 +658,10 @@ pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fh6_kit::{Fonts, Tokens};
+    use crate::review::{RevsPhase, REVS_BOUNCE_PHASES};
+    use fh6_kit::{Fonts, LimiterStyle, Tokens};
+
+    const THEME: fh6_core::ClusterTheme = fh6_core::ClusterTheme::BionicSpaceframe;
 
     fn fonts() -> Fonts {
         let mut fonts = Fonts::new().expect("embedded font");
@@ -689,6 +690,42 @@ mod tests {
             );
             assert!(up > 0.2, "{}: a lit window still reads ({up})", family.family);
         }
+    }
+
+    #[test]
+    fn the_strobe_lens_follows_the_drivers_limiter_style() {
+        let lens = |dash: &BionicSpaceframe, pal: &Palette| {
+            let on = dash.rev.strobe(pal);
+            vec![(on > 0.0).then(|| c8(STROBE_HOT).fade(on))]
+        };
+        crate::no_gpu::assert_follows_the_limiter_style(THEME, BionicSpaceframe::new, lens);
+    }
+
+    #[test]
+    fn a_bounce_off_the_limiter_moves_nothing_but_the_lens() {
+        // Revs that drop by 3, 5 and 8 % eight times a second, and by 5 % in the top gear (RL13).
+        let lights = |dash: &BionicSpaceframe, pal: &Palette| {
+            let on = dash.rev.strobe(pal);
+            let lamp = |lit: bool| lit.then(|| pal.shift_lamp());
+            vec![
+                (on > 0.0).then(|| c8(STROBE_HOT).fade(on)),
+                lamp((0..g::WINDOWS).all(|i| dash.rev.lit(i, pal))),
+                lamp(dash.rev.lamp()),
+                lamp(dash.rev.limiter()),
+            ]
+        };
+        crate::no_gpu::assert_holds_through_a_bounce(THEME, BionicSpaceframe::new, lights);
+        // In Strobe the hub ring and LIM, which are dark at the shift point, hold as well.
+        let mut gaps = 0;
+        crate::no_gpu::drive_bounce(THEME, BionicSpaceframe::new, LimiterStyle::Strobe, |i, dash, pal| {
+            let bouncing = |p: &RevsPhase| p.name.contains("bounce") && (p.start..p.end).contains(&i);
+            if REVS_BOUNCE_PHASES.iter().any(bouncing) {
+                let steady = &lights(dash, pal)[1..];
+                assert!(steady.iter().all(Option::is_some), "frame {i}: {steady:?}");
+                gaps += u32::from(dash.rev.state() != RevState::Limiter);
+            }
+        });
+        assert!(gaps > 20, "the bounce leaves the limiter state ({gaps} frames)");
     }
 
     #[test]

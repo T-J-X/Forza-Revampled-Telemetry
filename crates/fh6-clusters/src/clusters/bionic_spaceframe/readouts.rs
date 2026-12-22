@@ -32,7 +32,7 @@ const SLIP_MIN_MS: f32 = 4.0;
 const POWER_HYST: f32 = 3.0;
 const W_PER_HP: f32 = 745.7;
 const PSI_PER_BAR: f32 = 14.503_774;
-const M_PER_MILE: f32 = 1609.344;
+const M_PER_MILE: f64 = 1609.344;
 
 /// What a tyre's ring says, in rising order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
@@ -213,16 +213,14 @@ pub struct Tile {
 }
 
 /// The right module's three tiles: the lap, the last and the best one in an event; power, boost
-/// and the trip in free roam. A lap time that does not exist yet leaves its place to power or
-/// boost, so no tile ever shows dashes or a false zero.
+/// and the trip in this car in free roam. A lap time that does not exist yet leaves its place to
+/// power or boost, so no tile ever shows dashes or a false zero.
 #[derive(Debug, Clone, Copy)]
 pub struct Tiles {
     pub rows: [Tile; 3],
     power: Hysteresis,
     /// In tenths of the unit shown.
     boost: Hysteresis,
-    /// Driven since the dash was built (m).
-    trip_m: f32,
 }
 
 impl Tiles {
@@ -235,14 +233,10 @@ impl Tiles {
             rows: [empty; 3],
             power: Hysteresis::new(0.0, POWER_HYST),
             boost: Hysteresis::new(0.0, DIGIT_HYST),
-            trip_m: 0.0,
         }
     }
 
-    pub fn update(&mut self, t: &FH6TelemetryData, sig: &Signals, dt: f32) {
-        if sig.race_on {
-            self.trip_m += finite_or(sig.speed_ms, 0.0).max(0.0) * finite_or(dt, 0.0).clamp(0.0, 0.25);
-        }
+    pub fn update(&mut self, t: &FH6TelemetryData, sig: &Signals) {
         let race = RaceFields::read(t);
         self.rows = if race.in_race() {
             let mut lap = tile("LAP");
@@ -255,7 +249,7 @@ impl Tiles {
                 lap_tile("BEST", race.best_lap).unwrap_or_else(|| self.boost_tile(t, sig)),
             ]
         } else {
-            [self.power_tile(t, sig), self.boost_tile(t, sig), self.trip_tile(sig)]
+            [self.power_tile(t, sig), self.boost_tile(t, sig), trip_tile(sig)]
         };
     }
 
@@ -282,21 +276,22 @@ impl Tiles {
         let _ = write!(tile.value, "{}.{} {unit}", tenths / 10, tenths % 10);
         tile
     }
+}
 
-    fn trip_tile(&self, sig: &Signals) -> Tile {
-        let (value, unit) = match sig.unit {
-            SpeedUnit::Mph => (self.trip_m / M_PER_MILE, "mi"),
-            SpeedUnit::Kmh => (self.trip_m / 1000.0, "km"),
-        };
-        let mut tile = tile("TRIP");
-        // The third row is the narrowest: no tenths from 100 on.
-        let _ = if value < 99.95 {
-            write!(tile.value, "{value:.1} {unit}")
-        } else {
-            write!(tile.value, "{:.0} {unit}", value.min(9999.0))
-        };
-        tile
-    }
+/// The distance driven in this car (the app's trip computer).
+fn trip_tile(sig: &Signals) -> Tile {
+    let (value, unit) = match sig.unit {
+        SpeedUnit::Mph => (sig.trip.distance_m / M_PER_MILE, "mi"),
+        SpeedUnit::Kmh => (sig.trip.distance_m / 1000.0, "km"),
+    };
+    let mut tile = tile("TRIP");
+    // The third row is the narrowest: no tenths from 100 on.
+    let _ = if value < 99.95 {
+        write!(tile.value, "{:.1} {unit}", value.max(0.0))
+    } else {
+        write!(tile.value, "{:.0} {unit}", value.min(9999.0))
+    };
+    tile
 }
 
 fn tile(label: &str) -> Tile {
@@ -341,6 +336,7 @@ pub fn plate_line(index: i32, drivetrain: i32) -> StackStr<24> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use fh6_kit::TripTotals;
 
     const DT: f32 = 1.0 / 60.0;
 
@@ -505,11 +501,14 @@ mod tests {
             ..Default::default()
         };
         let mut tiles = Tiles::new();
-        let mph = signals(44.704);
-        for _ in 0..360 {
-            tiles.update(&t, &mph, 0.1);
-        }
-        // 36 s at 100 mph.
+        let mph = Signals {
+            trip: TripTotals {
+                distance_m: 1609.344,
+                ..TripTotals::default()
+            },
+            ..signals(44.704)
+        };
+        tiles.update(&t, &mph);
         assert_eq!(
             rows(&tiles),
             [("POWER", "412 hp"), ("BOOST", "13.1 psi"), ("TRIP", "1.0 mi")]
@@ -519,27 +518,30 @@ mod tests {
             power_unit: PowerUnit::Kw,
             ..mph
         };
-        tiles.update(&t, &kmh, 0.1);
+        tiles.update(&t, &kmh);
         assert_eq!(
             rows(&tiles),
             [("POWER", "308 kW"), ("BOOST", "0.9 bar"), ("TRIP", "1.6 km")]
         );
-        // A pause adds nothing, and off boost reads 0.
-        let paused = Signals { race_on: false, ..kmh };
+        // Off boost the packet goes negative; the tile reads 0.
         let vacuum = FH6TelemetryData {
             boost_psi: -9.0,
             ..Default::default()
         };
-        for _ in 0..100 {
-            tiles.update(&vacuum, &paused, 0.25);
-        }
+        tiles.update(&vacuum, &kmh);
         assert_eq!(
             rows(&tiles),
             [("POWER", "0 kW"), ("BOOST", "0.0 bar"), ("TRIP", "1.6 km")]
         );
         // No tenths from 100 on: the third row is the narrowest.
-        tiles.trip_m = 124.6 * M_PER_MILE;
-        tiles.update(&vacuum, &Signals { speed_ms: 0.0, ..mph }, 0.0);
+        let far = Signals {
+            trip: TripTotals {
+                distance_m: 124.6 * M_PER_MILE,
+                ..TripTotals::default()
+            },
+            ..mph
+        };
+        tiles.update(&vacuum, &far);
         assert_eq!(tiles.rows[2].value.as_str(), "125 mi");
     }
 
@@ -551,14 +553,14 @@ mod tests {
             ..Default::default()
         };
         let mut tiles = Tiles::new();
-        tiles.update(&t, &signals(30.0), DT);
+        tiles.update(&t, &signals(30.0));
         let [lap, last, best] = rows(&tiles);
         assert_eq!((lap.0, last.0, best.0), ("LAP 1", "POWER", "BOOST"));
         assert!(lap.1.starts_with("1:12."), "{}", lap.1);
         t.lap_number = 2;
         t.last_lap = 108.9;
         t.best_lap = 107.2;
-        tiles.update(&t, &signals(30.0), DT);
+        tiles.update(&t, &signals(30.0));
         let [lap, last, best] = rows(&tiles);
         assert_eq!((lap.0, last.0, best.0), ("LAP 3", "LAST", "BEST"));
         assert!(last.1.starts_with("1:48.") && best.1.starts_with("1:47."));

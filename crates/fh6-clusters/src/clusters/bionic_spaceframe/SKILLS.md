@@ -37,18 +37,18 @@ A part h px above a surface throws its shadow about 1.28 h px away from the key 
 
 ## Motion plan
 
-A printed frame has no moving part: what moves is the light on it, and the frame as one stiff piece. `motion.rs` on the branch holds the movers, with tests at 60, 120 and 144 Hz. None of it has been compiled or run.
+A printed frame has no moving part: what moves is the light on it, and the frame as one stiff piece. `motion.rs` on the branch holds the movers, with tests at 60, 120 and 144 Hz. GitHub ran them green at `f883c5c0` (2026-12-22); no frame of the dash has been rendered yet.
 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
 | Light over the casting | lateral G | up to 25 degrees at 1.5 g, 0.150 s, no overshoot (token `light`) | `common::VirtualLight`; `hardware::Casting` cross-fades the keys at -135, -160 and -110 | written. The satin crest is about 85 degrees wide (plate v2's hub ring), so it slides; a polished lip is narrow: at 0.75 g look for two glints side by side |
 | Casting shift | lateral G | 4 px per g, 4 px at most, critically damped at 12 rad/s (token `parallax`), not rounded | `Painter::translate` round the plate, lenses, lamps, rings and pad text | written; the tyre numbers still stand while their sockets move: take them along (IM2) |
-| Beam windows | raw revs against the shift point | outside-in, lit at once, 120 rpm hysteresis (token `revStages.hysteresisRpm`), out in 25 ms (the tokens allow 50) | `ShiftLights::update_split` with ten steps, in `motion::Rev` | written |
-| Strobe lens | `on_limiter` only | 10 Hz, lit on its first frame; with reduced flash a 2 Hz breath that never falls under 0.6 (token `limiterStrobe`) | two circles, 32 px across | written |
+| Beam windows | raw revs against the shift point | outside-in, lit at once, 120 rpm hysteresis (token `revStages.hysteresisRpm`), out in 25 ms (the tokens allow 50); they hold through a bounce off the limiter (`Signals::limiter_held`), and so do the hexagon, the hub ring and LIM | `ShiftLights::update_split` with ten steps, in `motion::Rev` | written |
+| Strobe lens | the limiter, in the driver's style (`LimiterStyle`) | 10 Hz, lit on its first frame; a 2 Hz breath that never falls under 0.6 (token `limiterStrobe`); or steady | two circles, 32 px across | written |
 | Load-path glint | a change between two forward gears | 4,000 px a second (token `upshiftGlow`): 290.8 px in 73 ms, both sides at once, front 16 px, tail 120 px; hub to pads up, back down; it waits up to 0.25 s for the strobe to end | two `Shape::Polyline` (14 and 5 px) under one `Gradient::radial` round the hub | written; it paints over the metal. Proposal: `BlendMode::Add`, and the 5 px line 3 px towards the key, where the strut's own crest lies (measured on plate v2) |
 | Gear, speed | gear, speed | `HeroGear`, `TabularSpeed` | kit | written |
 | Tyre numbers | tyre temperature | 0.6 degree hysteresis; hot at 100 °C, 1.5 either side | kit | written; the packet's unit is not confirmed |
-| Tyre ring | combined slip | from 0.8 of the grip limit, warning past 1.0, held 0.35 s so that chatter cannot flash three times a second (WCAG 2.3.1) | `Painter::stroke` | written |
+| Tyre light | combined slip, temperature | two brackets when hot or from 0.8 of the grip limit, a closed red ring past 1.0, a worse one held 0.35 s so that chatter cannot flash three times a second (WCAG 2.3.1) | `Painter::stroke` | written |
 | Lamps | their condition | on at once, held 0.35 s after the cause, out in 25 ms, ends on 0; LIM goes out with the rev display | `motion::Lamp` | written |
 | Start-up | the first race start the dash waited for | the light comes in from 25 degrees off in 0.6 s, slowing; a glint from the pads to the hub; the readings live from the first frame; none with reduced flash (`RESEARCH.md` 3, our own design; Lead · Design's third term) | `motion::Boot` | written |
 | Return after a pause | a gap of 0.09 s or more | everything jumps to the live value | `snap` | written |
@@ -77,4 +77,3 @@ cargo run --release -p visual-review -- flash <render folder>\BionicSpaceframe\h
 ## Gaps
 
 - The library has no smooth-union casting in three dimensions, no as-printed skin, no hex flange bolt and no milled opening. This recipe has all four (`Casting`, `PRINTED_SKIN`, `Bolt`, `rim` with `sweep`): ask Tools · Blender to take them in once plate v3 has passed.
-- `img::cap_highlights` is on this branch but not on `main`, and eight other branches hold it too: the merge must keep one version.

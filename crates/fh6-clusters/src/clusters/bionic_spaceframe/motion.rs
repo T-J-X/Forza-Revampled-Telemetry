@@ -3,7 +3,8 @@
 //!
 //! | Part | Driven by | Law |
 //! |---|---|---|
-//! | Beam windows, gear hexagon, hub reflection, strobe, LIM | raw rpm through [`Rev`] | on at once; the fill falls in 25 ms; the two lamp states end on their frame |
+//! | Beam windows, gear hexagon, hub reflection, LIM | raw rpm through [`Rev`] | on at once; the fill falls in 25 ms; the lamp states end on their frame, and hold through a bounce off the limiter ([`Signals::limiter_held`]) |
+//! | Strobe lens | the limiter itself | the driver's [`LimiterStyle`]: 10 Hz, a 2 Hz breath, or steady |
 //! | Load-path glint | a change between forward gears | 4,000 px/s from its cause; none under the strobe or with reduced flash |
 //! | Casting | lateral g | 4 px per g, 4 px at most, critically damped at 12 rad/s; the figures stay still |
 //! | Light on the casting | lateral g (`VirtualLight`) | 25° at 1.5 g; once, at the first race start, up from the left in 0.6 s |
@@ -14,13 +15,10 @@ use crate::common::ShiftLights;
 use core::cmp::Ordering;
 use core::f32::consts::TAU;
 use fh6_kit::math::finite_or;
-use fh6_kit::{deg, Gear, Palette, Signals, Spring, SpringSpec};
+use fh6_kit::{deg, Gear, LimiterStyle, Palette, Signals, Spring, SpringSpec};
 
 /// How far under the shift rpm the shift lamp lets go (tokens `revStages.hysteresisRpm`).
 const SHIFT_HYST_RPM: f32 = 120.0;
-/// Fill under which every window is dark. `ShiftLights` lights its outermost pods at any fill
-/// over 0, and its release only ever nears 0.
-const FILL_FLOOR: f32 = 0.02;
 /// Moves smaller than this in one frame do not show (a share of a fill, or px).
 const STILL: f32 = 1e-3;
 
@@ -31,9 +29,10 @@ pub enum RevState {
     Rest,
     /// Windows fill outside-in.
     BuildUp,
-    /// At the shift point: all of it steady in the shift lamp.
+    /// At the shift point, or between two bounces off the limiter: all of it steady in the shift
+    /// lamp.
     Shift,
-    /// On the limiter: as at the shift point, and the hub's lens strobes.
+    /// On the limiter: as at the shift point, and the hub's lens lights in the driver's style.
     Limiter,
 }
 
@@ -42,6 +41,8 @@ pub enum RevState {
 pub struct Rev {
     lights: ShiftLights,
     state: RevState,
+    /// The limiter look holds: the engine is on the limiter, or bounced out of it just now.
+    held: bool,
     moving: bool,
 }
 
@@ -50,35 +51,45 @@ impl Rev {
         Self {
             lights: ShiftLights::new(WINDOWS as u32),
             state: RevState::Rest,
+            held: false,
             moving: false,
         }
     }
 
-    pub fn update(&mut self, sig: &Signals, palette: &Palette, t: f32, dt: f32, reduced_flash: bool) {
+    pub fn update(&mut self, sig: &Signals, palette: &Palette, t: f32, dt: f32, style: LimiterStyle) {
         let before = self.lights.level();
         self.lights
-            .update_split(sig, sig.on_limiter, SHIFT_HYST_RPM, palette, t, dt, reduced_flash);
+            .update_split(sig, sig.on_limiter, SHIFT_HYST_RPM, palette, t, dt, style);
         let fill = self.lights.level();
+        self.held = sig.limiter_held;
         self.state = if self.lights.strobing() {
             RevState::Limiter
+        } else if self.held {
+            // The engine bounced out of the limiter: all but the strobe stands still (RL13).
+            RevState::Shift
         } else if sig.no_shift_cue {
             // No gear to shift to: no build-up, and none on the way down from the limiter (RL17).
             RevState::Rest
         } else if self.lights.over_shift() {
             RevState::Shift
-        } else if fill > FILL_FLOOR {
+        } else if fill > 0.0 {
             RevState::BuildUp
         } else {
             RevState::Rest
         };
-        self.moving = (fill - before).abs() > STILL && fill.max(before) > FILL_FLOOR;
+        self.moving = (fill - before).abs() > STILL;
     }
 
     pub fn state(&self) -> RevState {
         self.state
     }
 
-    /// The gear's hexagon, the windows and LIM hold the shift lamp.
+    /// LIM is lit: on the limiter, and through its bounce.
+    pub fn limiter(&self) -> bool {
+        self.held
+    }
+
+    /// The gear's hexagon and the windows hold the shift lamp.
     pub fn lamp(&self) -> bool {
         matches!(self.state, RevState::Shift | RevState::Limiter)
     }
@@ -92,7 +103,8 @@ impl Rev {
         }
     }
 
-    /// The hub's strobe lens: 0 dark, 1 lit; between them only in the reduced-flash breath.
+    /// The hub's strobe lens: 0 dark, 1 lit. Between them only in the breath, and always 1 on the
+    /// limiter in the steady style.
     pub fn strobe(&self, palette: &Palette) -> f32 {
         if self.state != RevState::Limiter {
             return 0.0;
@@ -104,7 +116,7 @@ impl Rev {
     }
 
     pub fn animating(&self) -> bool {
-        self.moving || self.state == RevState::Limiter
+        self.moving || self.held
     }
 }
 
@@ -422,7 +434,7 @@ mod tests {
         packets: u32,
         packet: impl Fn(u32) -> FH6TelemetryData,
         hz: f32,
-        reduced_flash: bool,
+        style: LimiterStyle,
         mut each: impl FnMut(u32, &Signals, &Rev),
     ) {
         let (cfg, tokens, pal) = (AppConfig::default(), Tokens::default(), palette());
@@ -433,7 +445,7 @@ mod tests {
         for f in 0..frames {
             let i = ((f as f32 + 0.01) * dt / SEQUENCE_DT) as u32;
             let sig = smoother.update(&packet(i), &cfg, &tokens, dt);
-            rev.update(&sig, &pal, f as f32 * dt, dt, reduced_flash);
+            rev.update(&sig, &pal, f as f32 * dt, dt, style);
             each(i, &sig, &rev);
         }
     }
@@ -442,10 +454,10 @@ mod tests {
     fn every_stage_lands_on_its_own_frame_and_ends_on_it() {
         let pal = palette();
         for hz in RATES {
-            play(60, sequence_frame, hz, false, |i, sig, rev| {
+            play(60, sequence_frame, hz, LimiterStyle::Strobe, |i, sig, rev| {
                 let want = if sig.on_limiter {
                     RevState::Limiter
-                } else if sig.rpm >= sig.shift_rpm {
+                } else if sig.limiter_held || sig.rpm >= sig.shift_rpm {
                     RevState::Shift
                 } else if i < 10 {
                     RevState::Rest
@@ -479,7 +491,7 @@ mod tests {
                 96,
                 |i| held_sequence_frame(i, 8700.0),
                 hz,
-                false,
+                LimiterStyle::Strobe,
                 |i, _, rev| {
                     if HELD_SHIFT_FRAMES.contains(&i) {
                         assert_eq!(rev.state(), RevState::Shift, "{hz} Hz packet {i}");
@@ -510,7 +522,7 @@ mod tests {
     fn two_seconds_past_the_shift_point_never_look_like_the_limiter() {
         // RL7: the limiter's look comes from the limiter, never from time.
         let held = |i: u32| held_sequence_frame(HELD_SHIFT_FRAMES.start + i % 30, 8700.0);
-        play(120, held, 120.0, false, |i, sig, rev| {
+        play(120, held, 120.0, LimiterStyle::Strobe, |i, sig, rev| {
             assert!(!sig.on_limiter, "packet {i} at {} rpm", sig.rpm);
             assert_eq!(rev.state(), RevState::Shift, "packet {i}");
         });
@@ -523,7 +535,7 @@ mod tests {
             96,
             |i| held_sequence_frame(i, 8700.0),
             60.0,
-            true,
+            LimiterStyle::Breath,
             |_, _, rev| {
                 if rev.state() == RevState::Limiter {
                     assert!(rev.strobe(&pal) >= 0.6 - 1e-3, "40 % deep at most");
@@ -554,7 +566,7 @@ mod tests {
                         ..Default::default()
                     };
                     let sig = smoother.update(&data, &cfg, &tokens, 1.0 / 120.0);
-                    rev.update(&sig, &pal, 0.0, 1.0 / 120.0, false);
+                    rev.update(&sig, &pal, 0.0, 1.0 / 120.0, LimiterStyle::Strobe);
                     assert!(
                         rev.lamp() || !lamp,
                         "{limiter} rpm, {pct:?}: the lamp went out on a pull"
@@ -576,9 +588,11 @@ mod tests {
         for i in 0..96 {
             let mut sig = smoother.update(&held_sequence_frame(i, 8700.0), &cfg, &tokens, SEQUENCE_DT);
             sig.no_shift_cue = true;
-            rev.update(&sig, &pal, i as f32 * SEQUENCE_DT, SEQUENCE_DT, false);
+            rev.update(&sig, &pal, i as f32 * SEQUENCE_DT, SEQUENCE_DT, LimiterStyle::Strobe);
             let want = if sig.on_limiter {
                 RevState::Limiter
+            } else if sig.limiter_held {
+                RevState::Shift
             } else {
                 RevState::Rest
             };
@@ -595,10 +609,10 @@ mod tests {
             shift_rpm: 8439.0,
             ..Signals::default()
         };
-        rev.update(&at(8000.0), &pal, 0.0, SEQUENCE_DT, false);
+        rev.update(&at(8000.0), &pal, 0.0, SEQUENCE_DT, LimiterStyle::Strobe);
         assert!(rev.lit(0, &pal));
         for f in 0..12 {
-            rev.update(&at(900.0), &pal, 0.0, SEQUENCE_DT, false);
+            rev.update(&at(900.0), &pal, 0.0, SEQUENCE_DT, LimiterStyle::Strobe);
             if f >= 6 {
                 assert_eq!(rev.state(), RevState::Rest, "frame {f} after the lift");
                 assert!((0..WINDOWS).all(|i| !rev.lit(i, &pal)) && !rev.animating());

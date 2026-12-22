@@ -53,14 +53,15 @@ Cited but not yet checked against the game (**check C**); each has a reading for
 | `lap_number`, `current_lap`, `last_lap`, `best_lap`, `race_position` | the tiles in an event | the free-roam tiles: power, boost, trip |
 | `car_performance_index` | the left plate | left out; the driven wheels stay |
 
-A lap time that does not exist yet gives its tile to power or boost. No tile ever shows dashes or a false zero. The trip counts the distance driven since the dash was built, on the packet clock, so it starts again when the dash is reloaded.
+A lap time that does not exist yet gives its tile to power or boost. No tile ever shows dashes or a false zero. The trip is the app's own (`Signals::trip`): the distance driven in this car, counted also while no dash shows.
 
 ## Motion plan
 
 | What moves | Driven by | Law | Drawn as |
 |---|---|---|---|
-| Beam windows, gear hexagon, hub reflection, strobe lens, LIM | raw rpm through one state (`motion::Rev`) | on at once; the fill falls in 25 ms; shift and limiter end on their own frame | light added to the rendered lenses |
-| Load-path glint | a change between two forward gears | 4,000 px/s; hub to pads on an upshift, pads to hub on a downshift; none into or out of N or R, with reduced flash, or on returning from the OSD; under the strobe it waits up to 0.25 s | white at 0.6 of ink at most, along two of the members |
+| Beam windows, gear hexagon, hub reflection, LIM | raw rpm through one state (`motion::Rev`) | on at once; the fill falls in 25 ms; shift and limiter end on their own frame; all of it holds while the engine bounces off its limiter (`Signals::limiter_held`) | light added to the rendered lenses |
+| Strobe lens | the limiter itself | the driver's Limiter light setting: 10 Hz, lit on its first frame; a 2 Hz breath that never falls under 0.6; or steady | two circles, 32 px across |
+| Load-path glint | a change between two forward gears | 4,000 px/s; hub to pads on an upshift, pads to hub on a downshift; none into or out of N or R, in the Breath and Steady limiter styles, or on returning from the OSD; under the strobe it waits up to 0.25 s | white at 0.6 of ink at most, along two of the members |
 | Casting | lateral g | 4 px per g, 4 px at most, critically damped at 12 rad/s; the figures stay still | the whole casting shifted |
 | Light on the casting | lateral g (`VirtualLight`) | 25° at 1.5 g; once, at the first race start, up from the left in 0.6 s while the gear, speed and revs are already live | cross-fade of the plate's three keys |
 | SPIN, FUEL, LOCK | their condition | on at once, held 0.35 s after its cause, then out in 25 ms | light in the lamp's lens |
@@ -84,18 +85,16 @@ Two more came out of a CPU preview of the casting before the first render (`mast
 - The 21C's own cluster is a screen in a carbon binnacle. This dash takes the printed chassis instead: node castings, collared struts with a bond line, webbed crotches, turned bosses, flange bolts (`RESEARCH.md`, parts kept).
 - The brief's 36 px pod strip and 12 px beam channel became the beam's ten windows, so the revs are the casting's own openings (the rev-limiter law).
 - The brief's column mounts at (±420, 210) stand at (±470, 196), as pads that carry a plate.
-- On the limiter only the hub's lens strobes. The windows, the hexagon and LIM hold steady (R0, RL13).
+- On the limiter only the hub's lens strobes. The windows, the hexagon, the hub ring and LIM hold steady (R0, RL13), also when the revs drop by 3, 5 or 8 % eight times a second.
 
 ## Shared places touched
 
 - `docs/TELEMETRY_USAGE_MATRIX.md`: this dash's row, and its probe in the Scenarios table.
 - `crates/fh6-clusters/tests/dash_gates.rs`: that probe, "every tyre slipping, off the pedals, low tank".
 - `crates/fh6-clusters/src/review.rs`: this dash in `RACE_PAGE`, for its event tiles (four more renders and goldens).
-- `tools/asset-forge/src/img.rs`: `cap_highlights`, brought over unchanged from commit 2e3b1a14.
 
 ## Requests for shared code
 
-- **`ShiftLights` never lands on 0 after a lift** (`common/mod.rs`, `follow`): in f32 the fill stops at about 1e-45, and `pod_color` lights the outermost pods for any fill over 0. This dash has its own floor of 0.02. Sent to the coordinator on 2026-12-22.
 - **KIT GAP: a lamp that lights an opening in the hardware.** `AlarmColumn` keeps the levels but draws its own column or row of lenses and has no public level, so a dash whose lamps are part of its plate writes its own lens light (body, hot core, spill), hold and decay.
 - **`VirtualLight` has no snap.** After a gap this dash advances it by a second instead.
 - **KIT GAP: tabular figures in a condensed face.** `TABULAR_CELL_EM` is 0.60 em for every face, and the widest digit of Saira Condensed Bold is 0.487 em. `Painter::number` with a negative tracking closes the gap but moves the figures half a tracking off centre. This dash sets each digit in a cell of its own (`Figures`); a cell measured from the face would serve every dash.
@@ -103,5 +102,5 @@ Two more came out of a CPU preview of the casting before the first render (`mast
 
 ## What sibling dashes must know
 
-- `Rev` in `motion.rs` turns `ShiftLights::update_split` into one state (rest, build-up, shift, limiter), so no part can change on another frame. It is private to this dash but has no layout in it.
+- `Rev` in `motion.rs` turns `ShiftLights::update_split` into one state (rest, build-up, shift, limiter), so no part can change on another frame, and holds it through a bounce off the limiter. It is private to this dash but has no layout in it.
 - A plate drawn with straight cross-fades thickens its edges as the light swings. `hardware.rs` gives the keys shares that add up to one coverage and adds the second key, which is exact as long as nothing of the dash lies under the plate.
