@@ -21,6 +21,8 @@ const FALLBACK_LIMITER: f32 = 9000.0;
 /// Neighbouring numerals of the working part stand at least this far apart (degrees): 62 px at
 /// their radius.
 const MIN_STEP_DEG: f32 = 20.0;
+/// SPORT needs this many rpm between its knee and its top; a slower engine gets the AUTO scale.
+const MIN_SPORT_SPAN: f32 = 1000.0;
 /// Under the knee a numeral this close to the next one (degrees) is left out.
 const MIN_GAP_DEG: f32 = 17.0;
 
@@ -59,7 +61,8 @@ fn thousand_below(rpm: f32) -> f32 {
 
 impl Scale {
     /// The scale of `face` for a car with `limiter` rpm. `peak_power` is the rpm of the car's
-    /// peak power once it is known; until then SPORT puts 0.89 of the limiter at the top.
+    /// peak power once it is known; until then SPORT puts 0.89 of the limiter at the top. An
+    /// engine too slow for SPORT's knee gets the AUTO scale; [`Self::face`] says which it is.
     #[must_use]
     pub fn new(face: Face, limiter: f32, peak_power: Option<f32>) -> Self {
         let limiter = usable_limiter(limiter).unwrap_or(FALLBACK_LIMITER);
@@ -68,6 +71,7 @@ impl Scale {
             .filter(|p| p.is_finite() && *p >= 0.6 * limiter && *p <= limiter)
             .unwrap_or(0.89 * limiter);
         let top = thousand_below(peak);
+        let face = if 0.5 * top > MIN_SPORT_SPAN { face } else { Face::Auto };
         let mut s = Self {
             face,
             end,
@@ -238,6 +242,20 @@ mod tests {
                     assert!(w[1] - w[0] >= MIN_GAP_DEG, "{face:?} {limiter}: {a:?}");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn an_engine_too_slow_for_the_sport_scale_gets_the_linear_one() {
+        for (limiter, want) in [
+            (2000.0, Face::Auto),
+            (3300.0, Face::Auto),
+            (3400.0, Face::Sport),
+            (4500.0, Face::Sport),
+        ] {
+            let s = Scale::new(Face::Sport, limiter, None);
+            assert_eq!(s.face(), want, "{limiter}");
+            assert!(s.angle(limiter) < LAST_DEG, "{limiter}");
         }
     }
 
