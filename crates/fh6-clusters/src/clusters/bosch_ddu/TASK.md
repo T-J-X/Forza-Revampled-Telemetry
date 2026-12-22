@@ -1,124 +1,87 @@
 # BoschDdu: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: merged, rework
+- On `main`: the rebuild (PR 8, 2026-11-28), the race page (`4540c821`, 2026-12-10) and the car-aware revs (`3d8b5b64`, merged in `08a41d8d`, 2026-12-16); nothing newer at `aa0fb3a2` (2026-12-22). The code keeps running meanwhile.
+- The sign-off audit of 2026-12-01 said no, with 40 confirmed findings (issue 101). The dash merged before the six-lead panel existed.
+- Measured on 2026-12-22 on Bosch's photo, turned to a front view: our outline, lights, gauge, horizon, beam and print are not the DDU 10's (AGENTS.md, "Who you are"). RESEARCH.md calls most of them matched, and is wrong there.
+- **Two limiter changes, neither of them this dash's to code.** The car-aware revs still owe R0 and a panel: the coordinator's before and after frames of this dash are done, and Lead · Design judges when things light, not the limiter's picture (Project Lead, 2026-12-22 07:14). The new picture, two beads, is ruled (AGENTS.md, "The rev limiter"); it comes with `claude/limiter-style`, part 2, on its own board and R0, and one change panel on that build covers both (HANDOVER heading "Change panel: car-aware revs"). Part 1 is PR 177 and shows nothing new.
+- **No chat and no branch yet.** orch-motorsport wrote the start card on 2026-12-22 (`D:\FH6\orchestrators\orch-motorsport\START-BoschDdu.md`): branch `claude/rework-bosch-ddu`, mailbox `D:\FH6\orchestrators\mail\BoschDdu.md`, start after RackFocus, Gt7ModularTripod, SimPitWall and SimInputTrace have merged, or earlier if Penpot and memory are free.
+- GPU 0.272 ms p50 and 0.275 ms p99 (2026-12-01); DESIGN_BAR records frames over 0.5 ms while dimmed.
+- Needs: Penpot and a review, then the 3070, then WSL goldens, then a panel seat. Tests and release tools come from GitHub; only the live bench needs a build slot here.
+- These pages were rewritten on 2026-12-21 from `9cdcf267`. The old ones are in `D:\FH6\dashes\bosch_ddu\archive\pages_2026-12-21\`.
 
-- Status on `main`: ✅ done by the Done rule (merged 2026-11-28, PR #8). Merged is not proof that TJX accepted it: TJX gave no verdict on its design, and the design sign-off board thread plans a rework of every built dash on a `claude/rework-*` branch.
-- Exists: `RESEARCH.md`, Penpot page `07 · BoschDdu` with board v2, a ComfyUI bead-blast and a Blender housing (build 3), `mod.rs` and `hardware.rs` with 22 unit tests, four cockpit goldens (made on the card), `HANDOVER.md` with the closing review and V1 to V26.
-- Missing: a six-lead review panel (the dash merged before the rule; it is in `BEFORE_THE_PANEL`).
-- Open work: the race page, branch `claude/project-thread-dz8c6d`, draft PR #47 (worktree `%USERPROFILE%\Documents\Dash_Tools\wt\bosch_race`), last commit `447cd0a9` on 2026-11-30, WIP.
+## Next action
 
-## Audit 2026-12-01
+Draw board v3's front view in Penpot on the photo's lines, the outline first, then lights, gauge, horizon, beam and print. The photo's front view laid over it at one screen size, with nothing more than 4 px off, proves it.
 
-From `D:\FH6\audit\2026-12-01\findings.md`, section BoschDdu (4K crop, mid cruise): items 1 to 5 below. The audit also notes the screen is "the most coherent layout of the merged set" and GPU p50 0.272 ms, p99 0.275 ms.
+## Left, in order
 
-Design sign-off issue: [#101](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/101), opened 2026-12-01 by the design sign-off board: `DESIGN SIGN-OFF BoschDdu: no`, 40 confirmed findings on the build of `main` 5fbe5a14.
+### 1. Board v3: everything in one R0
+Lane: Penpot, a review
+One request to Lead · Design, each picture with the photo's front view beside it. It names `ddu10_press.jpg` and asks for the recreation terms (AGENTS.md, "Settled decisions"). Lines that AGENTS.md does not give, in px from the screen's top left corner:
 
-## What is left, in order
+| Part | Photo | Ours today |
+|---|---|---|
+| Glass edge | 780 x 521; the brow one arc of R 1760, its crest 94 above the screen; lower corners R 29 | 798 x 536; a rise of 10, crest 106 above; R 44 |
+| Top lights | pitch 36, 64 between groups, the middle of the row 64 above the screen | 38, 66, 80 above |
+| Side lights | the first level with the screen's top edge (y 3), pitch 36 | the first 18 above it, pitch 38 |
+| Gauge | centre y 190, scale ring r 135, closed hairline r 141, horizon 33 under the centre | y 165, r 114, none, 48 |
+| Band | 16 solid, then 18 falling inwards, a white hairline on its outer edge | 22 wide, no hairline |
+| Fuel ring | 270 degrees from half past seven, like the rev gauge | a full circle from twelve |
+| Beam | 43 wide at the horizon (y 223), 235 at the foot | 64 and 240 |
 
-### 1. Give the housing depth that reads at full frame
-The audit sees a thin grey outline around black with no bevel or depth. Rebuild the Blender housing so the wall, the arched rim's bevel and the top face read at 1x in the cockpit composite, keeping the face black (no softbox over it).
-- Done when: a 1:1 crop of `02_mid_cruise_cockpit.png` shows the wall and bevel as rendered metal, `stretch` keeps the screen at 0/255, and the recipe's static limits still pass.
+- **Four free-roam states and the race page.** PEDALS and ENGINE read 1.5 to 1.6:1 at the glance today. The scale numerals are twice the photo's size, which cost the ring its room. Brighter print may let them shrink: give the ring all that the 2.5:1 glance leaves, and log the rest as a departure.
+- **Four rev pictures:** rest, build-up, shift, limiter, the last in Strobe, Breath and Steady as ruled. At the photo's size a light with its halo is about 42 px wide, just RL13's box; at 28 px the halo must stop at 7.
+- **The layouts in the car.** Lead · Design, 2026-12-22 07:58: a car gets the full layout where it reads at its size there, by the glance gate (gear 7:1, every live figure 4.5:1), and the compact one elsewhere. By cap height only the Alpine takes ours (`D:\FH6\orchestrators\scrim\compact\FULL-LAYOUT-FITS.md`), because our smallest live figure has cap 18. Draw the small figures larger: cap 21 is the least for the Skyline (scale 0.85), 27 for the Subaru (0.66). Read the board at those scales. The GT-R (0.43) and the 992 (0.44) need the compact layout in any case.
+- **The compact layout** in the 1200 x 540 box: gear cap at least 168, speed at least 84, anything read at least 42, all light inside, over the GT-R at 1:1 and over the Subaru.
+
+Done when: Lead · Design says yes (R0) to all of it, headings read 4.5:1, the Porsche logo or the name TJX reads at 1:1, and the three design questions below are answered on the same sheet.
 - Done: no
 
-### 2. Give the LED lenses form
-The audit sees flat grey lozenges. Render the 10 + 5 + 5 lenses as smoked caps with depth and a lit-from-inside glow, unlit caps kept dark (handover sibling note: albedo 0.014, roughness 0.22).
-- Done when: a 3x macro crop (AHP12) shows lens body, rim and glow; lit to unlit lens contrast stays over 3:1.
+### 2. RESEARCH.md: the housing section and the wrong rows
+Lane: none
+orch-motorsport approved orch-scrim's draft on 2026-12-22 with one sentence to change; the start card has the new wording. Land it in one commit with the corrected rows 1, 3, 6 and 8 and changes H, K and L.
+Done when: RESEARCH.md has "Housing in the wheel delete", every row holds the measured number and how it was measured, and change K describes the ruled limiter.
 - Done: no
 
-### 3. Rework the gear beam and the horizon band
-The audit sees the trapezoid as a flat gradient and two empty blue bars under PEDALS and ENGINE; the cold reviewer (finding 2) and critique (C3) found the same band reads as empty boxes. Draw a board change first, then light the beam at its apex and edges and fade the band's ends.
-- Done when: the closing cold reviewer no longer reads the band as filler, and the board shows the change before the code.
+### 3. Plates: case, joint, windows and trough in one render
+Lane: the 3070, a review
+One scene, three keys, one row to Tools · Asset check with the FG1 to FG12 answers and the FG1 sheet, then stage 4 on the same files. Lit lights need no pass if the kit draws them. Send orch-scrim the new outline as soon as item 1 has its R0: its case and plate wait for it.
+Done when: Tools · Asset check passes masters of 3840 px or more on all three keys, Lead · Design passes stage 4, and a 1:1 sheet beside the photo and the film's black titanium shows no flatter part.
 - Done: no
 
-### 4. Separate the name and logo zones from the housing edge
-The audit sees the driver name and the logo both on the housing's lower edge. Place them on the chin inside the face, sized for a square emblem (AHP11).
-- Done when: a crop with the Toyota emblem and a custom name shows both legible and clear of the housing edge.
+### 4. Code: boards and plates in one change
+Lane: none
+Merge a `main` that holds `claude/limiter-style`, part 2, first. It edits this dash and is to bring the release fix of PR 131, so the goldens are rewritten once. Take the gear's pulse out if it has not. Also: true steps for the ninth and tenth light; on a gear change the lights fall straight to the data; the tick and the red zone end at the car's own limiter, not at the next thousand; the band turns back on the release frame, and on the limiter it reads the kit's `sig.limiter_held` (PR 183; test: revs bouncing 3% at 8 Hz); the ring's print at the level R0 gives it (p95 0.206 today, over the cap); the shared Face light setting, which the recreation terms need.
+Done when: the render matches the boards, the dash's tests and `dash_gates` pass, and both flash audits show only the strobe.
 - Done: no
 
-### 5. Make the bead-blast surface visible
-Critique C7: the grain is under what a full frame resolves. Pick a material scale that reads at 1x, or a different surface the DDU 10 sources support.
-- Done when: the full-frame cockpit render shows the material without zoom (V17, V18 yes).
+### 5. Verify
+Lane: a build slot, the 3070, WSL goldens
+Done when: a low-rev, a high-rev and a top-gear picture are read; the live bench stays under 0.5 ms active, parked and dimmed; all goldens match twice on WSL lavapipe.
 - Done: no
 
-### 6. Run the six-lead review panel
-The dash never had one. Run it on the reworked build as [panel.md](../../../../../.claude/skills/fh6-visual-review/references/panel.md) says, post `REVIEW PANEL BoschDdu`, write `## Review panel` in `HANDOVER.md` and take `bosch_ddu` off `BEFORE_THE_PANEL`.
-- Done when: `cargo test -p fh6-clusters --test review_panel_gate` passes with `bosch_ddu` removed from the list.
+### 6. Closing review, first panel, merge
+Lane: a review, a panel seat, WSL goldens
+The first panel takes `bosch_ddu` off the list `BEFORE_THE_PANEL` in `crates/fh6-clusters/tests/review_panel_gate.rs`, or the gate fails.
+Done when: every finding of issue 101 is fixed or answered, orch-motorsport's gate and the six-lead panel are all yes, and `MERGED BoschDdu` is posted.
 - Done: no
 
-### 7. Remake the goldens on lavapipe in WSL
-The four goldens on `main` were rewritten on the card (V26). DESIGN_BAR §5.5 and [docs/goldens.md](../../../../../docs/goldens.md) now give goldens to lavapipe in WSL only.
-- Done when: the goldens are written on lavapipe in WSL and pass twice in a row without rewriting.
-- Done: no
+## While you wait
 
-### 8. Measure the parked and dimmed GPU cost
-DESIGN_BAR §5.3 records this dash spiking past 0.5 ms on 3 to 10 % of frames while dimmed.
-- Done when: the parked bench (`mock-udp --scenario parked`) and the dimmed state stay at or under 0.5 ms on the card, recorded in the handover.
-- Done: no
+- Write the outline into `housing_outline()` and `GEOM`, the five bands into `body_profile()`, and change their tests (`the_outline_has_the_arch_the_corners_and_the_edges`, `the_profile_climbs_from_the_back_round_to_the_pocket`). GitHub compiles and tests them at the first push.
+- Write the code of item 4 that no board decides, with its tests: the light steps, the limiter tick and red zone, the band's release.
+- Turn `ddu11_press.png` to a front view too. What both units share is the page's own form; what only one shows is that photo's.
+- Make the sheets every gate asks for: photo, board and render at one screen size; the outline overlay; the bevel's level round the case at 12 points; the corner at 4x beside the film's black titanium.
+- Draft the answers to the 40 findings of issue 101 in HANDOVER.md: which one board v3 settles, which one the code settles, which one goes to Lead · Design.
 
-### 9. Finish or close the race page (PR #47)
-Thread "Add real lap and tyre data to Bosch dash" left WIP: TYRES, FUEL and LAP TIMES panels from the race fields, the TC side column, the shared lap tracker, race goldens. Its constants (`LAP_BASE`, `TYRE_TEMP_IN_F`, fuel scale, `GRIP_LIMIT`) wait on real-game check C. Fold it into the rework branch or finish it on its own branch, with a board, the panel and the rule 16 merge.
-- Done when: PR #47 is merged by rule 16 or closed with its work in `main` in another form, and the race fields' units are confirmed or still marked as check-C constants.
-- Done: no
+## Open questions
 
-### 10. Answer the open closing-review noes
-V5 (the rpm zone on limiter frames read as "high"), V12 (the base-hue badge counts housing metal; request 8) and V13 (maker not named; the Bosch marks are left off by change A). Re-run them once after the rework and report each.
-- Done when: each has a fresh answer in the rework's `## Visual review`.
-- Done: no
-
-### 11. Rework the dash through the remaining steps
-Steps 2 to 10 of [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md) on a `claude/rework-*` branch: board first, ComfyUI then Blender, direction check, verify, product page, handover, closing review, panel, rule 16 merge.
-- Done when: the Done rule holds on `origin/main` with the rework's handover sections and `MERGED BoschDdu` is posted.
-- Done: no
-
-### 12. Fix the design sign-off board's findings (issue #101)
-The board reviewed the dash on 1:1 crops of the 4K review set of `main` 5fbe5a14 and confirmed 40 findings. Each is a checklist item on [issue #101](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/101), with its evidence and the fix asked; the one-line list below is a pointer, the issue is the record. Do this before the merge item above.
-
-- F1 (ux, cold) Labels, tach numerals and the boxed SHIFT value vanish at a glance.
-- F2 (director, ux) In the squint view the housing rim and the horizon bands outlast the data labels.
-- F3 (director, cold) Gear and speed are smaller than in the before render and than the family spec, and the cluster uses about 806 px of the 1440 px envelope.
-- F4 (cold) At a glance the lamps do not separate the limiter from just under it.
-- F5 (ux, cold) The side LED columns carry two meanings (left brake, right body slip) with no label or symbol.
-- F6 (ux) The logo zone is under 3:1. Where: `02_mid_cruise.png` at 2070,2019 180x36: probe max 0.0841, which is 2.7:1 over black. In the glance view it is 1.4:1 (checker) and 1.6:1 (UX seat). `LOGO_SHARE` 0.19 (`mod.rs:276-278`). [checker C12, in part]
-- F7 (cold) The G ring's arc does not follow its number, and the bead is not labelled.
-- F8 (cold) At the limiter the needle, the red band and the limiter tick sit together at the tach's foot, and the red mark is small.
-- F9 (cold) The THR and BRK bars are thin, and the empty BRK bar nearly vanishes at a glance.
-- F10 (cold) Units stand in two places on the ENGINE panel ("POWER hp" on the label, "5.6 psi" after the value), and the BOOST label is blue while the other labels are grey.
-- F11 (cold) The speed "118" looks loosely spaced and is smaller than the gear.
-- F12 (cold) The gear "N" is greyer than the numbered gears.
-- F13 (director, ux, scout, artist, cold) The dash reads as today's DDU 10 page, with nothing beyond current hardware.
-- F14 (director, ux) The recreation is part for part, with like-for-like data swaps and none of the brief's own ideas.
-- F15 (director) The closest rejected pattern is "flat modern widgets / straight factory" (the director's TV2).
-- F16 (director, scout, cold) The shift lamp is near white, while RESEARCH row 12 says "matched".
-- F17 (director, scout) The pattern-setter departs from its family spec and from the 3B line.
-- F18 (scout) The reference's footed "1" and tight units are neither matched nor logged.
-- F19 (scout) There is no sibling-uniqueness record. Where: `RESEARCH.md` has no sibling section; only change K mentions "sibling dashes". [checker C25]
-- F20 (director, ux, scout, artist, cold) The housing rim is a bright static line over the 0.20 cap, and it reads polished, not satin.
-- F21 (director, ux, artist, cold) The housing body and side wall do not read; only the rim line reads as hardware.
-- F22 (director, ux, artist, cold) The unlit lenses are flat grey pills with no key-side highlight.
-- F23 (artist) The lit LEDs are vector fills with an even 1 px ink rim all round, not a key-side highlight.
-- F24 (director, ux, scout, artist) Bloom leaves the housing and the envelope plus 40 px, above the brow.
-- F25 (director) A hard-edged faint rectangle sits in the housing's left border in all four states.
-- F26 (director, cold) The horizon bars are flat navy gradient boxes at the static cap.
-- F27 (checker, from the static list that the ux and artist seats cited) The rpm figure's last digit is a white "0" that is always lit, and the G figure's decimal point is fixed.
-- F28 (director, ux) The rev band keeps its limiter ink after the upshift, at 74 to 75% rpm.
-- F29 (ux) The brow LEDs go out one frame late after the upshift.
-- F30 (ux) The strobe starts at the shift point, not at the limiter as `spec.md:10` says.
-- F31 (director, scout) `RESEARCH.md` records no five-golden inspection.
-- F32 (scout) The match table gives measured render values only for rows 2 to 4.
-- F33 (scout) The rev band's ink state over the shift point is not logged as a change.
-- F34 (scout) The 0.75 start of the first LED is not explained in `RESEARCH.md`.
-- F35 (scout) There is no unit test for extreme cars. Where: the module's tests use only 8000 and 9000 rpm limiters (`mod.rs:2152`, `mod.rs:2547-2616`). `scale_top` clamps at 20 thousand (`mod.rs:1082`). [checker C27]
-- F36 (artist) There is no prebuild inventory. Where: there is no `assets/clusters/bosch_ddu/prebuild/` folder, `program/phases/07-cluster-factory/PREBUILD.md` does not name BoschDdu, and `RESEARCH.md` has no reuse section. [checker C29]
-- F37 (artist) The recipe writes its own bpy materials. Where: `BPY_MATERIALS` (`bosch_ddu.rs:197`) is injected into the hero script with `replacen` (`bosch_ddu.rs:586`). `mat_ddu_glass` (`bosch_ddu.rs:237`) sits beside the cookbook's `mat_glass`…
-- F38 (artist) The departures from the hero library are not recorded.
-- F39 (artist) The housing masters are not 4K. Where: the local Drive copies `D:\FH6\dashes\bosch_ddu\masters\google-drive\hero_bosch_ddu_housing\beauty_0.png` to `beauty_2.png` are 1760x1120. [checker C34]
-- F40 (artist) `ASSETS.md` names the master folder two ways and ends with a stray log line.
-
-- Done when: every item is ticked on issue #101, or listed there as an open no with its reason, and the board has posted `DESIGN SIGN-OFF BoschDdu: yes` on the issue (or the remaining no's).
-- Done: no
-
-## Review loop (2026-12-09)
-
-One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+| Question | Who answers | Since |
+|---|---|---|
+| Which levels may the bevel have? The photo shows 0.26 at the top and 0.03 at the foot, 8 to 1, and FG7 asks for 7. G29 (2026-12-16) gives it 0.10 to 0.18 with a catch of 0.35; rule A (2026-12-22) allows 0.30 and 0.75 where a part copies a named photo. For orch-scrim's own chamfer the ruling of 2026-12-22 07:58 is bright at the top left, dark at the bottom right. Ask with board v3. | Lead · Design | 2026-12-22 |
+| May the kit draw the lit lights? The photo shows an even core and no light on the metal; spec 6.1 asks for rendered lenses that light the brow. Send the photo with board v3. | Lead · Design | 2026-12-22 |
+| The photo's figures stand 0.95 of their height apart and the 1 has a foot (issue 101, F18). Saira Semi Condensed 600 sets 0.76, regular Saira 0.88. Stay, or take regular Saira for rpm and lap times? Ask with board v3. | Lead · Design | 2026-12-22 |
+| May this dash's full closing panel also cover the car-aware revs and the limiter picture, as ruled for RetroCyber on 2026-12-22? It would save one panel. | Project Lead | 2026-12-22 |

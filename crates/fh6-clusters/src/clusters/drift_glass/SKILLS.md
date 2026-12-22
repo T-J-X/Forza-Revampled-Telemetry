@@ -1,41 +1,69 @@
-# DriftGlass: skills, tools and reuse
+# DriftGlass: skills, Blender plan and motion plan
 
-The root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU and build lock rules (section 5); the phase list is [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step ([CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md)) | Load | What it means for DriftGlass |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) | Read `HANDOVER.md` on the branch first: the direction-check expectations are already frozen there (2026-11-29) and are never edited. |
-| 1. R&D | web search, built-in browser | Done (`RESEARCH.md` §1 to §15). The benchmark is the Racelogic DriftBox; the redesign follows R1 to R8 of §15.2. New research only where the direction check finds a gap. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (`KPR1`–`KPR5`) | Done in §14.3, but written for the v2 visor. Re-walk `KPR2`–`KPR4` for v3 (bar, window, car, trace, card) before more asset work. |
-| 2. Penpot | `penpot` MCP through a writer copy (`gpu-lock take --lane penpot`), `driver-glance-and-motion-audit` | v3 boards exist (`BOARD.md`). Any change is drawn on the board before code. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (`KPR8`, `KPR9`), `comfyui-hero-textures` | `tarmac.png` exists (seed 81529, raw-material prompt). Re-vet it at 1:1 if the board changes the window. |
-| 4. Blender | `blender-hero-assets` | `bar`, `frame`, `glass`, `car` at three key azimuths exist. The `Blender` MCP is for looking only. |
-| 5. First build and direction check | `fh6-visual-review` (DC lines), `cold-reviewer` once, `automotive-hardware-parity` (`AHP1`–`AHP7`, `AHP11`), `optical-oled-physics-audit` (`OOP1`–`OOP4`, `OOP11`), `driver-glance-and-motion-audit` (`DGM1`, `DGM2`, `DGM8`, `DGM10`, `DGM15`), `design:design-critique`, the six-lead panel | Use the frozen inventory F1 to F9. The result card, smoke and kerb hatch need a scored slide or rumble data, which no review state has: a separate render or NOT ASSESSED with that reason. |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-testing` | Finish `mod.rs`, `drift.rs`, `geom.rs`, `hardware.rs`; keep `update()` and `draw()` allocation-free. |
-| 7. Verify | `rust-testing`, `optical-oled-physics-audit` (`OOP9`), `driver-glance-and-motion-audit` (`DGM11`–`DGM14`) | Goldens on WSL lavapipe only ([docs/goldens.md](../../../../../docs/goldens.md)); parked/dimmed GPU cost; gear `10` and the post-upshift dark bar. |
-| 8. Product page | `preview-export` | `mockups/DriftGlass/index.html`. |
-| 9. Handover | `program/HANDOVER_TEMPLATE.md` | Before/after pair from `mockups/_before/DriftGlass/`; cloud spend; masters list; every departure (visor, hexagon, light pipe, fan dropped; the drift score, SPIN and the signed angle added). |
-| 10. Closing review | all of `fh6-visual-review`, the four audit skills, `design:design-critique`, `design:accessibility-review`, `rust-review` with `rust-skills`, `requesting-code-review`, then the six-lead panel (`hmi-design-director` with hat 3B, `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`, `review-panel-checker`) | Findings and yes/no only. Panel seats read `panel-context.md` and `tjx-verdicts.md` first. |
+| Board v8, next pass | `fh6-hmi-design-rules`, `instrument-motion` (IM1), `penpot` MCP on one writer | One round holds every frame of TASK.md item 1. Export with `shape.export` inside the plugin: `export_shape` times out on these boards |
+| Kerb paint, road, smoke, flame | `comfyui-hero-textures` | Worn paint on concrete (`kerb_paint`, seed 84211), asphalt with a blurred twin, four puffs, one flame: all in the branch's recipe. The v3 tarmac tile is not used |
+| Car and kerb | `film-grade-hardware`, `blender-hero-assets` | The table below. The car is most of the picture, so it gets most of the time |
+| Code | `rust-best-practices`, `instrument-motion` | Keep `drift.rs` and `kerb.rs`; replace what `mod.rs` draws |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Three views; bright bonnet `#B9BDC2` behind the hood view; a flash audit with a kerb passing |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel | Benchmark crops: references 22 and 26 |
 
-## Reuse from the kit and common/
+## Blender plan
 
-From `RESEARCH.md` §14.3 (v2) and the v3 board, with [the shared inventory](../../../../../crates/fh6-clusters/src/common/mod.rs):
-- `common::ShiftLights` and `common::shift`: the 15 LEDs, the stages and the strobe on the strip's own clock (`StrobeClock`).
-- `common::hero_gear::HeroGear`: the one oversized gear, its frame-1 change.
-- `common::speed::TabularSpeed` and `fh6_kit::Hysteresis`: speed, angle, PEAK and drift-score digits held.
-- `common::label` (`micro_label`, `shy`, `logo_zone`): the labels and the logo zone with the shared Brand / Name / Both setting.
-- `common::ribbon::PathRibbon`: the drift lines and the trace in chunks of at most 8 segments (the pilot's polyline cost lesson).
-- `common::VirtualLight`: the cross-fade of the three Blender key azimuths.
-- `common::bezel::level_alpha` for translucent parts over clear pixels; `housing::shown` if a housing toggle applies.
-- `fh6_kit::OpticalGlass` with absorption for the cover glass (optics.md §6, polycarbonate from `24b49375`).
-- `review.rs` states and `sequence_frame`; no race page (a drift run has no laps).
-- LIBRARY GAP: none recorded for v3.
+The branch's recipe (`e9f93235`, 2026-12-22; it compiles on GitHub, no render of it is posted) sculpts the car from height fields for a straight-down view: 80 px per metre, 4.41 x 1.94 m, one `Part::mesh` per panel, so that a shut line is a real gap. The rows run from the road up.
+
+| Part | Material and finish | Light and edge | Texture | Board v8, pass 1 | Check at 1:1 |
+|---|---|---|---|---|---|
+| Road | dark asphalt, a sharp and a blurred tile | only where the car lights it | ComfyUI tile and its twin | yes, luminance 0.032 beside the car | no seam; true black at the rim of the light |
+| Contact shadow | soft black on the road, `car_shadow.png` in the recipe | under the sills, away from the light | none | cannot be seen: bonnet against road is 1.05:1 | the outline holds at 960x540 |
+| Kerb, a sharp and a blurred plate | ribbed concrete, red and off-white paint, 0.55 m wide, proud of the road | lit long edge, shaded side towards the car | ComfyUI wear and tyre marks | sharp blocks only, at 78 mph too | it reads as concrete; the blurred one has no step along its length |
+| Front wheels, own sprites under the body | rubber, `mat::matte` at rough 0.62 (265/35 R18, 21 x 51 px), on a dark rim | sidewall lighter than the tread | none | steered, 1.3:1 against the road | hidden when straight; 10 px stand past the sill at 38 degrees and show |
+| Sills, splitter, diffuser | satin black composite, `mat::matte` | one thin line on the lit edge | none | a flat dark rim | a step below the paint, not an outline |
+| Car body | metallic lacquer, dark: base rough 0.40 under a clear coat at 0.045 | one long soft strip that breaks at each panel; a thin line on the lit shoulder, dark on the other | none | grey, both shoulders equally bright | shoulders, arches and shut lines show without an outline; a 4 mm gap would be 0.3 px, so cut it 1 to 1.5 px wide |
+| Bonnet, boot, wing | forged carbon under clear coat: `mat::forged` with its direction map, coat 1.0 at 0.04 | flakes flash one by one as the car turns | the scrim's v3b carbon; at 400 px a tile a flake is 7 px, 9 cm of car | plain dark grey | beside `01-forged-carbon-G04083.png` |
+| Louvres, bonnet pins, wing stays, exhaust | satin black; `mat::machined_alu`; the same at rough 0.24, heat-stained | one glint each that ends on the part | none | drawn flat | no two touching parts share a finish (FG6) |
+| Glasshouse | dark glass with the roll cage and the dash top under it | mirrors the light with a sharp end | none | grey panes over the cage | windscreen and rear screen read as glass, not paint |
+| Roof | darker, calmer carbon; the gear stands on it | duller than the bonnet | the same | black | the live gear keeps 7:1 |
+| Head and tail lamps | lenses over chromed reflectors: `mat::polished`, `mat::jewel` | unlit in the plate; the brake light is an emission plate drawn with `BlendMode::Add` | none | yes: they mark nose and tail at the glance | the lens is there when the lamp is off |
+| Light on the road | rev ring, head beams, brake pool: arithmetic in `glow.rs`, no render | brightest at the sill, falls on the asphalt's grain | asphalt tile | yes | no band or step (`visual-review stretch`) |
+| Exhaust flame | white-hot, brightness only | behind the tail pipe, over the smoke | ComfyUI | about 15 x 18 px, 0.77 at its peak | up to 42 px with its glow; shows against the smoke |
+| Tyre smoke | four grey puffs | dim, under the car | ComfyUI | yes, 0.11 | never over the gap line or the flame |
+
+- The light stays and the car turns: one plate per 15 degrees of yaw, 24 in all, the two nearest cross-faded (`look.rs`). Eight lights, 45 degrees apart, are enough for a needle, not for a bonnet.
+- Render at four times the size on screen, 256 samples, 3 stops down; then a knee from 0.12 to 0.34 and `img::box_down`. `main` has no knee: the branch's recipe has its own.
+- The car hardly changes on a straight, so its body counts as static: 0.20 at most. Keep the paint's real colour and lower the exposure instead.
+- One size and one pivot. `drift.rs` has 4.5 x 1.9 m, the sculpt 4.41 x 1.94, `kerb.rs` 4.6 x 2.04 (the ends of the wing). Between the first two lie 2 px at most; the pivot costs 16 px at 38 degrees, so marks and gap turn about the roof as the plate does.
+
+## Motion plan
+
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Car | slip angle from sideways and forward speed | one value for car, arc, figure, marks and gap: `Drift::side()`, unwrapped past 180 degrees, no spring | the two nearest of 24 plates, `Painter::rotate_about` the roof | maths in `drift.rs`; drawing to do |
+| Front wheels | `steer` | full input drawn as 60 degrees, critically damped 0.10 s (both guesses); no claim on real degrees | two sprites under the body | on v8; not built |
+| Tyre marks | lateral acceleration over speed turns the path | 64 points at 1/30 s; wheels 1.35 m along the car and 0.79 m across, turned by the angle; rear pair thick, front pair thin; no dashes that scroll | `Painter::stroke`, under the smoke | path in `drift.rs`; not on v8.3 |
+| Road and kerb strip | speed; rumble flags and world position | with the ground, 80 px a metre; from the sharp to the blurred plate between 2.5 and 3.9 m/s (3 Hz times 1.3 m). The kerb follows its map in 0.05 s and fades in 0.25 s | `Painter::image`, the kerb along its learned points | `kerb.rs` written; the fields are not verified |
+| Kerb light and gap | gap and closing speed | colour by gap over closing speed: try amber under 1.0 s, orange under 0.5 s, red on contact (guesses) | light on the road beside the kerb; metres as text in every view | proposal for v8 |
+| Rev ring | `rpm` against `shift_rpm`; its white limiter look follows the kit's `sig.limiter_held` (PR 183), never a timer | seven stages, their order still open (TASK.md item 1); on at once, no spring; off with 25 ms decay | light plates of `glow.rs`, `BlendMode::Add` | on v8; code to do |
+| Limiter flame | `on_limiter` | `Strobe::LIMITER` on a `StrobeClock`: 10 Hz, lit on the first frame, each at most 42 px with its glow; the ring stays steady; reduced flash is a 2 Hz breath | one sprite at each of the two pipes | on v8.3; logic written, not drawn |
+| Angle arc and nose tick | slip angle | on from 8 degrees, off only after 0.3 s under 4: judged cars cross plus to minus 4 in 0.08 to 0.11 s, so a change of side does not blink; the peak tick stays 1.5 s | kit arc | constants in `drift.rs` |
+| Angle figure | the same | `Hysteresis` of 2 degrees while sliding (now 1), from references 28 and 29 | tabular text | proposal; the closing review decides |
+| Spin | over 100 degrees, or 45 under 10 km/h (DriftBox) | the word at once; the figure goes, the run is void, the car turns on | text | rule in `drift.rs`; not on v8 |
+| Over-rotation | the angle and its rate | 55 degrees and 30 a second now; 80 lies above both judged peaks (55 and 76) and below the spin | the arc in caution | decide on v8, or drop it |
+| Run and score | slip angle and speed | starts at 5 degrees over 25 km/h; ends under 4 degrees for 0.3 s; card for 4 s; swing mark 180 a second, real swings 67 to 92 | text | in `drift.rs`; set the mark anew |
+| Smoke | rear slip | 1.0 to 2.0 in `drift.rs`; rear tyres only | puff sprites | on v8; code to do |
+| Brake lamps | `brake` over 0.05 | on at once, off with 25 ms decay | emission plate over the lens | on v8; code to do |
+| Gear | `gear` | `HeroGear`, no pulse | upright text on the roof | on v8; code to do |
 
 ## Motion plan (v8)
 
-One row for every part that moves on the v8 board (`BOARD.md`). Scale: 80 car px to the metre, times the view's scale. Every mover snaps on its first frame, on a `race_on` change and when `dt` is 0.09 s or more. Constants marked (G) are guesses and stand in `RESEARCH.md` §17.4.
+The chat's own plan for board v8.3 with the constants it chose (`10fc2ef4`, 2026-12-22, 10:02 UTC). Where a row differs from the plan above, the plan above is the newer text; bringing the two together is an item of [TASK.md](TASK.md), "While you wait".
+
+Scale: 80 car px to the metre, times the view's scale. Every mover snaps on its first frame, on a `race_on` change and when `dt` is 0.09 s or more. Constants marked (G) are guesses and stand in `RESEARCH.md` §17.4.
 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
@@ -57,53 +85,36 @@ One row for every part that moves on the v8 board (`BOARD.md`). Scale: 80 car px
 | At rest | speed 0 | nothing moves and nothing breathes: `animating()` is false | | planned |
 | Race start | the `race_on` edge | every value is right on the first frame; the road light rises in 0.35 s (G) | opacity only | planned |
 
-## Assets
+## Reuse
 
-- Pre-build kit: none. `PREBUILD.md` lists DriftGlass as "procedural only by their briefs"; the asset rules still require one bespoke ComfyUI and one bespoke Blender asset, which the branch has.
-- Recipe: [`tools/asset-forge/src/recipes/drift_glass.rs`](../../../../../tools/asset-forge/src/recipes/drift_glass.rs), empty on `main`, 649 lines on the branch: tarmac (SDXL), LED bar, window frame, cover glass and car (Blender, hero library).
-- Build: `cargo run --release -p asset-forge -- --lane cloud --masters drift_glass build --set drift_glass` under `gpu-lock run --lane cloud`; then `asset-forge cloud down` and `asset-forge cloud spend` for the handover. No `prebuild drift_glass` (no kit).
-- Masters go to `D:\FH6\dashes\drift_glass\masters\` (Google Drive `FH6 WheelDash v2 - 4K Masters\drift_glass\` is the fallback). Git keeps only the compressed runtime files in `assets/clusters/drift_glass/`. Never commit the shared ledgers.
+- `drift.rs` and `kerb.rs` with their tests, `common::HeroGear`, `common::speed::TabularSpeed`, `common::VirtualLight`, `common::label` for the logo or name, `Signals` for the revs.
+- `porsche_analog/hardware.rs`: how a turning sprite picks the two nearest of eight lights; the car does the same with 24.
+- Not from the branch: `hardware.rs` for the bar and frame, and the assets `bar_*`, `frame_*`, `glass_*` and `tarmac.png`.
 
-## Penpot
+## Penpot, on this dash
 
-- Page `07 · DriftGlass` (`0642f537-df59-8061-8008-fdd49305139b`) in the master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`; see [docs/design/PENPOT.md](../../../../../docs/design/PENPOT.md).
-- v3 boards (`BOARD.md` on the branch): `01_idle · v3` `93a2be9b-27c0-8018-8009-04dafb23f56c`, `02_mid_cruise · v3` `93a2be9b-27c0-8018-8009-04dafcb6d36a`, `03_redline_strobe · v3` `93a2be9b-27c0-8018-8009-04db00746e45`, `04_drift_braking · v3` `93a2be9b-27c0-8018-8009-04db04f4edaf`, signature `93a2be9b-27c0-8018-8009-04dc71d68c4c`, motion `93a2be9b-27c0-8018-8009-04dd4618ede3`.
-- Export boards to `D:\FH6\dashes\drift_glass\boards\` (empty on 2026-12-01; the four existing exports sit under `renders\scratch-slot-8-drift\mockups\DriftGlass\board\`).
-- The live boards are v8.3 (`BOARD.md`, "Boards (v8.3)"): nine cockpit states at y 27000, nine hood states at y 29400, the compact layout at y 31800 and 32600, seven chase states at y 33900. v7 stays at y 18000 to 22800, v6 at y 15600.
-- Take a seat with `gpu-lock take --lane penpot` as a background command, and work on the seat its output names (`LOCKED penpot-N.lock`).
+- Where each board stands on the page: `BOARD.md`. v8.3 is at y 27000 to 33900, v7 at y 18000 to 22800, v6 at y 15600.
 - `export_shape` often times out on 4K boards. In the plugin, `await shape.export({type:"png", scale:1})` takes about 15 s. POST its bytes as base64 to a small node receiver on 127.0.0.1 that writes `mockups/DriftGlass/board/` (the same CORS route as the large-SVG import). Export two or three boards per call, so each call stays under the tool's time limit.
 - A writer restart wipes `storage`. Keep the board helpers in a scratch `.js` file that the same receiver serves, and reload them with one `fetch` and `eval`. Wrap them as `(async function(storage, penpot){...})` and call it with both, because the eval'd code does not see the plugin's `storage`.
 - Text strokes on figures under 40 px fill the glyphs black in the export. Outline only figures of 40 px and up (the chase view's black ring), and give the small labels opacity instead.
 - With no FH chase frame on disk, the stand-in is a chase frame another dash already fetched (`D:\FH6\dashes\gt7_cockpit_pro\research\references\ref_04_04_gt7_chase_view.jpg`). Scale it so its own HUD falls outside the frame, and label it as a stand-in. Downloading a frame needs TJX's yes.
+- Measure glyph heights on the export, in every view: on v6 the gear read smaller than the speed (R0, 2026-12-15).
 
-## Review commands
+## Commands
 
-| Command | Lock |
-|---|---|
-| `cargo build --release -p preview-export -p visual-review` | build lane (`gpu-lock run --lane build`) |
-| `cargo run --release -p preview-export -- --cluster DriftGlass` (cockpit, 4 states, 60-frame sequence) | local GPU (`gpu.lock` through `gpu-lock run`) |
-| `cargo run --release -p visual-review -- flash mockups/DriftGlass/sequence --frames 30-41`, and the `glance`, `motion`, `static`, `stretch`, `cvd`, `blind`, `sheet`, `diff`, `annotate` and `probe` commands in their worked forms ([commands.md](../../../../../.claude/skills/fh6-visual-review/references/commands.md)), with `--anchor cockpit` | none (CPU) |
-| `cargo test -p fh6-clusters --lib drift_glass` | build lane |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane, no GPU |
-| `FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters drift_glass`, then the same without the variable twice | WSL lavapipe only |
-| `cargo run --release -p preview-export -- --osd` (carousel, logo, custom name) | local GPU |
-| Live bench: `cargo run --release -p mock-udp -- --scenario bmw_m4_cs --port 8000 --duration 120 --rate-hz 60` with `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster DriftGlass --stats --bench-seconds 60 --bench-out mockups/DriftGlass/live_bench.md`, plus the same on a scaffold dash and with `--scenario parked` | local GPU; tell TJX first |
+Run each through its lane (shared rules). In `C:\fh6-targets\slot-8-drift` set `CARGO_INCREMENTAL=0` and `CARGO_PROFILE_DEV_DEBUG=line-tables-only` (Lead · Efficiency, 2026-12-22), but never for WSL goldens. On the branch, `--only car` renders one job, and a look file named by `DRIFT_GLASS_LOOK` makes a trial that never writes to `assets/`.
 
-## Who to ask, and the asset gate (2026-12-09)
+```
+cargo test -p fh6-clusters drift_glass
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters drift_glass build --set drift_glass
+cargo run --release -p preview-export -- --cluster DriftGlass --out D:\FH6\dashes\drift_glass\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\DriftGlass\sequence --frames 30-41
+```
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
+## Gaps
 
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
-
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+- No chase picture from Forza Horizon 6 on disk: the board uses a Gran Turismo 7 frame as a stand-in.
+- `preview-export` has no chase view (its source was searched on 2026-12-21), and no review state holds a kerb, a change of side or a spin.
+- The rumble flags and the world position are not checked against the real game, nor which point of the car velocity and position belong to.
+- `steer` is the driver's input, not a wheel angle.

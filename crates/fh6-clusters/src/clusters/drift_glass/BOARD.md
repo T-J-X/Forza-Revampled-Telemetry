@@ -1,6 +1,6 @@
 # Drift Glass: the Penpot board (v8.3, "the car lights its own road", four layouts)
 
-The board is the Penpot page `07 · DriftGlass` (page `0642f537-df59-8061-8008-fdd49305139b`) in the master file (`e7ca6b81-c0d3-8029-8008-fd87488aab8f`). It turns [`RESEARCH.md`](RESEARCH.md) §16 and §17 into geometry. The board comes before any code (CLUSTER_PROMPT step 2), and every later change starts here (TASK.md, "Review loop").
+The board is the Penpot page `07 · DriftGlass` (page `0642f537-df59-8061-8008-fdd49305139b`) in the master file (`e7ca6b81-c0d3-8029-8008-fd87488aab8f`). It turns [`RESEARCH.md`](RESEARCH.md) §16 and §17 into geometry. The board comes before any code (CLUSTER_PROMPT step 2), and every later change starts here ([the shared rules](../AGENTS.md), section 3).
 
 History on the page, all kept and renamed:
 - v2 (visor, hexagon gear, 180° fan): rejected by TJX on 2026-11-29, "no do reesarch this design is too ai".

@@ -36,7 +36,7 @@
 //! rpm falls below its own threshold less the tokens' hysteresis; the whole bar steady in the
 //! palette's shift lamp from the shared shift rpm; on the shared limiter latch
 //! (`Signals::on_limiter`) it flashes on its own clock (10 Hz, starting lit) with the outer
-//! pair steady. With reduced flash the flash becomes the 2 Hz breath.
+//! pair steady. The driver's limiter style can make the flash the 2 Hz breath, or hold it steady.
 //!
 //! Telemetry: velocity x/z (β, computed here from the raw packet and unwrapped across ±180°:
 //! RESEARCH §6.1, E3), acceleration x/z (the path's curvature, the normal acceleration over the
@@ -62,8 +62,8 @@ use drift::{Drift, Inputs, PathPoint, PATH_POINTS, TRACE_POINTS};
 use fh6_kit::cluster::Setup;
 use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::{
-    vec2, Align, Cluster, Color, FontId, FontRole, FrameInput, Gear, Hysteresis, Layout, Logo, LogoZone, Paint,
-    Painter, Palette, Rect, Shape, Signals, SpeedUnit, StackStr, Strobe, StrobeClock, Stroke, TextStyle, Tokens,
+    vec2, Align, Cluster, Color, FontId, FontRole, FrameInput, Gear, Hysteresis, Layout, LimiterStyle, Logo, LogoZone,
+    Paint, Painter, Palette, Rect, Shape, Signals, SpeedUnit, StackStr, Strobe, StrobeClock, Stroke, TextStyle, Tokens,
     VAlign, Vec2, MIN_LIMITER_RPM,
 };
 use geom::{rect, Geom, COCKPIT};
@@ -183,7 +183,8 @@ impl Bar {
         }
     }
 
-    fn update(&mut self, sig: &Signals, pal: &Palette, t: f32, dt: f32, calm: bool) {
+    /// `style` is the driver's limiter style (`FrameInput::limiter_style`).
+    fn update(&mut self, sig: &Signals, pal: &Palette, t: f32, dt: f32, style: impl Into<LimiterStyle>) {
         // Without a usable limiter the telemetry has not named the car: the light stays dark.
         let shift_rpm = finite(sig.shift_rpm);
         let named = finite(sig.limiter_rpm) >= MIN_LIMITER_RPM && shift_rpm >= 1.0;
@@ -231,7 +232,11 @@ impl Bar {
         }
         self.clock.update(self.limiter, dt);
         self.strobe_on = Strobe::LIMITER.lit(&self.clock);
-        self.breath = if calm { Strobe::breath(t) } else { 1.0 };
+        // The strobe reads `strobe_on`; the breath and the steady lamp read this level.
+        self.breath = match style.into() {
+            LimiterStyle::Breath => Strobe::breath(t),
+            LimiterStyle::Strobe | LimiterStyle::Steady => 1.0,
+        };
     }
 }
 
@@ -338,7 +343,7 @@ impl Cluster for DriftGlass {
             self.brand_logo.zone = LogoZone::Brand;
         }
 
-        self.bar.update(&sig, input.palette, input.t, dt, input.reduced_flash);
+        self.bar.update(&sig, input.palette, input.t, dt, input.limiter_style);
         if self.fresh {
             self.gear.snap(sig.gear);
         }
@@ -1174,6 +1179,19 @@ mod tests {
             );
             assert!(!bar.limiter, "{limiter}: {bar:?}");
         }
+    }
+
+    #[test]
+    fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
+        crate::no_gpu::assert_follows_the_limiter_style(
+            fh6_core::ClusterTheme::DriftGlass,
+            DriftGlass::new,
+            |dash, pal| {
+                (0..COCKPIT.leds)
+                    .map(|i| dash.led_color(i, COCKPIT.leds, pal))
+                    .collect()
+            },
+        );
     }
 
     #[test]
