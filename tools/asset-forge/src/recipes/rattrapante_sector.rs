@@ -140,15 +140,17 @@ const HOOD: View = View {
 fn studio(span: f32, key: f32, aim: [f32; 2]) -> Rig {
     // Name, azimuth from the key, elevation, distance, size (the last two in spans), power and
     // colour. The ring first (its gaps lie where no baton of the fan mirrors two of them), then a
-    // dim sheet and a dimmer fill overhead for the flats.
+    // dim sheet and a dimmer fill overhead for the flats. `ring5` fills the gap at the top of the
+    // rail, dimly.
     type Lamp = (&'static str, f32, f32, f32, [f32; 2], f32, [f32; 3]);
-    const LAMPS: [Lamp; 8] = [
-        ("key", 0.0, 38.0, 2.2, [0.35, 0.35], 1.2, [1.0, 0.97, 0.92]),
+    const LAMPS: [Lamp; 9] = [
+        ("key", 0.0, 38.0, 2.2, [0.35, 0.35], 0.8, [1.0, 0.97, 0.92]),
         ("ring0", 5.0, 32.0, 1.7, [1.2, 0.30], 0.55, [1.0, 0.98, 0.94]),
         ("ring1", 78.0, 32.0, 1.7, [1.0, 0.20], 0.22, [1.0, 0.97, 0.92]),
-        ("ring2", 150.0, 31.0, 1.7, [0.9, 0.14], 0.08, [0.88, 0.94, 1.0]),
-        ("ring3", 215.0, 31.0, 1.7, [0.9, 0.14], 0.09, [0.84, 0.92, 1.0]),
+        ("ring2", 150.0, 31.0, 1.7, [0.9, 0.14], 0.13, [0.88, 0.94, 1.0]),
+        ("ring3", 215.0, 31.0, 1.7, [0.9, 0.14], 0.17, [0.84, 0.92, 1.0]),
         ("ring4", 293.0, 32.0, 1.7, [1.5, 0.18], 0.27, [0.94, 0.97, 1.0]),
+        ("ring5", 45.0, 32.0, 1.7, [0.9, 0.20], 0.10, [1.0, 0.98, 0.95]),
         ("sheet", 8.13, 68.96, 1.393, [0.9, 0.7], 0.12, [1.0, 0.99, 0.97]),
         ("fill", 206.57, 78.10, 1.533, [0.7, 0.3], 0.02, [1.0, 0.97, 0.93]),
     ];
@@ -181,27 +183,29 @@ enum Shoulder {
     /// stays rose gold where its luminance alone would clip the red and turn it yellow.
     Even { knee: f32, cap: f32 },
     /// From `knee`, by how far they outshine the lit metal round them: a broad band or an even edge
-    /// stays under 0.20, and only a small hot spot on it goes on towards 0.35. Both are Lead ·
-    /// Design's caps for a highlight that stands still (2026-12-15).
-    Glints { knee: f32 },
+    /// stays under `even`, and only a small hot spot on it goes on towards `spot`.
+    Glints { knee: f32, even: f32, spot: f32 },
 }
 
 impl Shoulder {
     /// Rolls off the highlights of `im`, which holds linear light. A colour keeps its hue.
     fn roll_off(self, im: &mut Img) {
+        // From `knee` to under `cap` in the brightest channel.
+        let bend = |px: &mut [f32], knee: f32, cap: f32| {
+            let top = px[0].max(px[1]).max(px[2]);
+            if top > knee {
+                let bent = knee + (cap - knee) * (1.0 - (-(top - knee) / (cap - knee)).exp());
+                px.iter_mut().take(3).for_each(|p| *p *= bent / top);
+            }
+        };
         let luma = |px: &[f32]| 0.2126 * px[0] + 0.7152 * px[1] + 0.0722 * px[2];
-        let dim = |px: &mut [f32], k: f32| px.iter_mut().take(3).for_each(|p| *p *= k);
         match self {
             Shoulder::Even { knee, cap } => {
-                let span = cap - knee;
-                for px in im.data.chunks_exact_mut(4) {
-                    let over = px[0].max(px[1]).max(px[2]) - knee;
-                    if over > 0.0 {
-                        dim(px, (knee + span * (1.0 - (-over / span).exp())) / (knee + over));
-                    }
-                }
+                im.data.chunks_exact_mut(4).for_each(|px| bend(px, knee, cap));
             }
-            Shoulder::Glints { knee } => {
+            Shoulder::Glints { knee, even, spot } => {
+                let small = 1.0 / (spot - knee);
+                let broad = 1.0 / (even - knee) - small;
                 // The light over the knee, and that light weighted by itself: blurred, one over the
                 // other is how bright the lit metal nearby is.
                 let lit = Img::from_fn(im.w, im.h, 2, |x, y| {
@@ -214,8 +218,11 @@ impl Shoulder {
                     let over = luma(px) - knee;
                     if over > 0.0 {
                         let mean = if near[0] > 1e-9 { near[1] / near[0] } else { over };
-                        dim(px, (knee + over / (1.0 + 0.8 * over + 9.4 * mean)) / (knee + over));
+                        let bent = knee + over / (1.0 + small * over + broad * mean);
+                        px.iter_mut().take(3).for_each(|p| *p *= bent / (knee + over));
                     }
+                    // No channel clips, so gold stays gold.
+                    bend(px, 0.75, 1.0);
                 }
             }
         }
@@ -225,8 +232,8 @@ impl Shoulder {
     fn describe(self) -> String {
         match self {
             Shoulder::Even { knee, cap } => format!("highlights rolled off from {knee} to under {cap}"),
-            Shoulder::Glints { knee } => {
-                format!("highlights rolled off from {knee}: even ones under 0.20, hot spots under 0.35")
+            Shoulder::Glints { knee, even, spot } => {
+                format!("highlights rolled off from {knee}: even ones under {even}, hot spots under {spot}")
             }
         }
     }
@@ -244,11 +251,17 @@ struct Grade {
     tint: fn(&View, f32, f32) -> [f32; 3],
 }
 
-/// Hardware that stands still.
+/// Hardware that stands still, on Lead · Design's terms for a part that copies a photo of the real
+/// thing (2026-12-22): its base at most 0.30, its highlights at most 0.75. The dash's face light
+/// dims it from there.
 const HARDWARE: Grade = Grade {
     stops: STOPS - HEADROOM,
-    gain: 1.0,
-    shoulder: Shoulder::Glints { knee: 0.095 },
+    gain: 2.2,
+    shoulder: Shoulder::Glints {
+        knee: 0.20,
+        even: 0.42,
+        spot: 0.75,
+    },
     tint: |_, _, _| [1.0; 3],
 };
 /// The batons' rose gold, over [`HARDWARE`]'s exposure: on the real dial (reference 06) the gold
@@ -403,7 +416,10 @@ fn pictures(v: &View, map: &PlyMap) -> Vec<Picture> {
         "one applied rose-gold baton at 12 o'clock: a satin flat between polished bevels",
         span(b0 - 4.0, b1 + 4.0, 0.5 * bw + 4.0),
         &TURNING,
-        Grade { gain: GOLD, ..HARDWARE },
+        Grade {
+            gain: GOLD * HARDWARE.gain,
+            ..HARDWARE
+        },
         None,
         vec![parts::baton(v)],
     );
@@ -1016,7 +1032,7 @@ mod tests {
         }
         for x in 1..40 {
             assert!(
-                still(x, 10) > still(x - 1, 10) && still(x, 10) < 0.20,
+                still(x, 10) > still(x - 1, 10) && still(x, 10) < 0.42,
                 "{}",
                 still(x, 10)
             );
@@ -1026,7 +1042,7 @@ mod tests {
     #[test]
     fn only_a_small_hot_spot_outshines_an_even_highlight() {
         let even = developed(HARDWARE, 80, 80, |_, _| 1.0);
-        assert!(even(20, 20) < 0.20, "{}", even(20, 20));
+        assert!(even(20, 20) < 0.42, "{}", even(20, 20));
         let spot = developed(HARDWARE, 80, 80, |x, y| {
             let near = (x as f32 - 39.5).hypot(y as f32 - 39.5) < 2.5;
             if near {
@@ -1036,7 +1052,7 @@ mod tests {
             }
         });
         assert!(spot(20, 20) > 1.15 * even(20, 20), "{}", spot(20, 20));
-        assert!(spot(20, 20) < 0.35 && spot(5, 5) < 0.20);
+        assert!(spot(20, 20) < 0.75 && spot(5, 5) < 0.42);
     }
 
     #[test]

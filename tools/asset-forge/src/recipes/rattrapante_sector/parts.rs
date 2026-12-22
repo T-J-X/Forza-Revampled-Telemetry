@@ -87,21 +87,29 @@ pub fn rail(v: &View) -> Part {
     }));
     p.extend([
         (20.6, 0.95, 3, true),
-        (15.2, 3.8, 1, true),
-        (14.3, 4.2, 4, true),
-        (14.1, 1.6, 4, true),
-        (12.9, 1.6, 4, true),
-        (12.7, 6.4, 1, true),
-        (11.6, 7.1, 0, true),
+        (14.6, 3.9, 1, true),
+        (13.8, 4.3, 4, true),
+        (13.7, 2.2, 4, true),
+        (13.0, 2.2, 4, true),
+        (12.9, 6.6, 1, true),
+        (12.0, 7.1, 0, true),
     ]);
+    // The crown: satin, nearly flat inside and leaning 40 degrees at its outer edge, so a softbox
+    // lies on it as a soft band and slides round with the key. Outside it: a step, a polished lip
+    // and the wall.
     p.extend((1..=16).map(|i| {
         let t = i as f32 / 16.0;
-        let rise = 1.1 * ((t / 0.35).min(1.0) * core::f32::consts::FRAC_PI_2).sin();
-        let fall = 8.4 * ((t - 0.18) / 0.82).max(0.0).powf(2.4);
-        let mat = u8::from(t >= 0.36);
-        (11.6 * (1.0 - t), 7.1 + rise - fall, mat, i == 6 || i == 16)
+        let z = 7.1 + 8.6 * (0.10 * t - 0.94 * t.powf(2.3) / 2.3);
+        (12.0 - 8.6 * t, z, if i == 16 { 2 } else { 0 }, i == 16)
     }));
-    p.push((0.0, -8.0, 2, true));
+    p.extend([
+        (3.3, 3.7, 1, true),
+        (1.4, 2.65, 1, false),
+        (0.7, 1.9, 1, false),
+        (0.2, 0.5, 1, false),
+        (0.0, -2.0, 2, true),
+        (0.0, -8.0, 2, true),
+    ]);
     for q in &mut p {
         q.0 = ro - q.0 * w / 22.0;
     }
@@ -695,22 +703,28 @@ fn lens_bounds(v: &View) -> [f32; 4] {
 /// The sapphire's setting: a polished lip either side of a rolled titanium top, round the sector.
 pub fn lens_setting(v: &View) -> Part {
     const WIDTH: f32 = 14.0;
-    const LIP: f32 = 1.2;
+    // A polished lip either side, a fine groove, then a satin land that crowns.
+    const LIP: f32 = 2.0;
+    const GROOVE: f32 = 2.5;
     let [r0, r1, half] = v.lens;
     let f = lens_field(v);
     let field = |x: f32, y: f32| (f(x, y) + 0.5 * WIDTH).min(0.5 * WIDTH - f(x, y));
     let zones = [
         Zone {
             to: LIP,
-            // Inside the sector the lip drops to the rebate that holds the crystal.
-            height: Box::new(|x, y, d| if f(x, y) > 0.0 { 2.5 } else { 5.2 - (LIP - d) * 0.6 }),
+            height: Box::new(|_, _, d| 4.1 - (LIP - d) * 0.55),
             mat: 1,
+        },
+        Zone {
+            to: GROOVE,
+            height: Box::new(|_, _, _| 3.0),
+            mat: 3,
         },
         Zone {
             to: f32::INFINITY,
             height: Box::new(|_, _, d| {
-                let u = (1.0 - (d - LIP) / 5.8).max(0.0);
-                5.6 + 4.2 * (1.0 - 0.86 * u * u).max(0.0).sqrt()
+                let u = (1.0 - (d - GROOVE) / (0.5 * WIDTH - GROOVE)).max(0.0);
+                5.8 - 1.25 * u * u
             }),
             mat: 0,
         },
@@ -718,7 +732,7 @@ pub fn lens_setting(v: &View) -> Part {
     let (s, c) = half.to_radians().sin_cos();
     let xw = (r1 + 8.0) * s + 9.0;
     let bounds = [-xw, -r1 - 9.0, xw, -(r0 - 9.0) * c + 2.0];
-    let mats = vec![m::titanium_edge(), m::titanium_edge(), m::wall()];
+    let mats = vec![m::setting(), m::titanium_edge(), m::wall(), m::groove()];
     part("lens_setting", 14.0, zoned(bounds, 0.4, -2.0, field, &zones, 2), mats)
 }
 
