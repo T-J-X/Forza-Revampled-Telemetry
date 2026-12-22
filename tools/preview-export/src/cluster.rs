@@ -25,11 +25,11 @@ use crate::{Result, DT, H, MAX_GLYPH_PASSES, THUMB_FACTOR, W};
 use fh6_clusters::catalog::{self, CatalogEntry};
 use fh6_clusters::registry;
 use fh6_clusters::review::{
-    self, bounce_sequence_frame, held_sequence_frame, revs_sequence_frame, sequence_frame, DriveContext, Driver,
-    BOUNCE_SEQUENCE_FRAMES, HELD_SEQUENCE_FRAMES, HELD_SETTLE_FRAMES, HELD_STATES, RACE_PAGE, REVS_CUT_RPM,
-    REVS_PHASES, REVS_SEQUENCE_FRAMES, SEQUENCE_DT, SEQUENCE_FRAMES, STATES, WET_SETTLE_FRAMES,
+    self, held_sequence_frame, revs_bounce_frame, revs_sequence_frame, sequence_frame, DriveContext, Driver, RevsPhase,
+    HELD_SEQUENCE_FRAMES, HELD_SETTLE_FRAMES, HELD_STATES, RACE_PAGE, REVS_BOUNCE_FRAMES, REVS_BOUNCE_PHASES,
+    REVS_CUT_RPM, REVS_PHASES, REVS_SEQUENCE_FRAMES, SEQUENCE_DT, SEQUENCE_FRAMES, STATES, WET_SETTLE_FRAMES,
 };
-use fh6_core::{AppConfig, FaceLight, FitView, LimiterStyle, ScrimFit};
+use fh6_core::{AppConfig, FH6TelemetryData, FaceLight, FitView, LimiterStyle, ScrimFit};
 use fh6_gpu::GpuContext;
 use fh6_kit::color::srgb_to_linear;
 use fh6_kit::scrim::{self, Wash};
@@ -435,9 +435,48 @@ pub fn run(
 /// 10 Hz strobe period.
 const REVS_KEY_FRAMES: u32 = 6;
 
-/// Writes the car-aware revs sequence of `name` (`--revs-motion`) to `<out>/<Theme>/revs_motion/`:
+/// One run of `--revs-motion`: its folder, its packets, and whether every frame is written (else
+/// only the middle of each hold).
+struct RevsRun {
+    name: &'static str,
+    frames: u32,
+    packet: fn(u32) -> FH6TelemetryData,
+    phases: &'static [RevsPhase],
+    every_frame: bool,
+}
+
+/// The runs of `--revs-motion`, in the order they are written.
+const REVS_RUNS: [RevsRun; 3] = [
+    RevsRun {
+        name: "exact",
+        frames: REVS_SEQUENCE_FRAMES,
+        packet: |i| revs_sequence_frame(i, REVS_CUT_RPM),
+        phases: &REVS_PHASES,
+        every_frame: true,
+    },
+    RevsRun {
+        name: "high",
+        frames: REVS_SEQUENCE_FRAMES,
+        packet: |i| revs_sequence_frame(i, 1.08 * REVS_CUT_RPM),
+        phases: &REVS_PHASES,
+        every_frame: false,
+    },
+    RevsRun {
+        name: "bounce",
+        frames: REVS_BOUNCE_FRAMES,
+        packet: revs_bounce_frame,
+        phases: &REVS_BOUNCE_PHASES,
+        every_frame: true,
+    },
+];
+
+/// Writes the car-aware revs sequences of `name` (`--revs-motion`) to `<out>/<Theme>/revs_motion/`:
 /// `exact/` (every frame; the packet's `EngineMaxRpm` is the car's real limiter), `high/` (the
-/// middle of each hold; the packet says 8% more) and `key.csv` (the rev signals of each frame).
+/// middle of each hold; the packet says 8% more), `bounce/` (every frame of an engine that bounces
+/// off its limiter, then falls in the same gear) and `key.csv` (the rev signals of each frame).
+/// The hood view's folders start with `hood_`; it has no `high/` of its own. Breath and Steady go
+/// to `revs_motion_breath/` and `revs_motion_steady/`.
+#[allow(clippy::too_many_arguments)]
 pub fn run_revs(
     gpu: &GpuContext,
     kit: &mut Kit,
@@ -446,11 +485,18 @@ pub fn run_revs(
     out: &Path,
     name: &str,
     logo: &Logo,
+    limiter_style: LimiterStyle,
 ) -> Result<()> {
     let cat = catalog::find(name).ok_or_else(|| format!("unknown cluster {name:?}"))?;
     let entry = registry::entry(cat.theme).ok_or_else(|| format!("{} is not registered", cat.theme))?;
-    let dir = out.join(cat.theme.to_string()).join("revs_motion");
+    let folder = match limiter_style {
+        LimiterStyle::Strobe => "revs_motion",
+        LimiterStyle::Breath => "revs_motion_breath",
+        LimiterStyle::Steady => "revs_motion_steady",
+    };
+    let dir = out.join(cat.theme.to_string()).join(folder);
     let cfg = AppConfig {
+        limiter_style,
         current_camera_index: 3,
         custom_driver_name: crate::DRIVER_NAME.to_string(),
         ..Default::default()
@@ -458,18 +504,10 @@ pub fn run_revs(
     let palette = Palette::family(tokens, entry.family.key());
     kit.set_palette(palette);
     let fonts = kit.font_choice(None);
-    let (view, _) = views(cat).first().copied().unwrap_or((View::Cockpit, ""));
-    let layout = Layout::from_config(&cfg, tokens, view, (W, H));
-    let crop = envelope_crop(&layout, 48.0);
-    let ctx = DriveContext {
-        config: &cfg,
-        palette: &palette,
-        tokens,
-        fonts,
-        logo,
-        view,
-        limiter_style: cfg.limiter_style,
-    };
+    let mut views = views(cat);
+    if views.is_empty() {
+        views.push((View::Cockpit, ""));
+    }
     let mut sh = Shooter {
         gpu,
         kit,
@@ -477,116 +515,64 @@ pub fn run_revs(
         timing: false,
     };
     let revs = review::revs_car();
-    let mut key = String::from("run,frame,phase,gear,rpm,shift_rpm,limiter_rpm,on_limiter,no_shift_cue,source\n");
-    for (run, engine_max, every_frame) in [("exact", REVS_CUT_RPM, true), ("high", 1.08 * REVS_CUT_RPM, false)] {
-        fs::create_dir_all(dir.join(run))?;
-        let mut cluster = sh.build(entry, assets);
-        let mut driver = Driver::with_revs(revs);
-        let mut smoother = SignalSmoother::new();
-        let mut written = 0_u32;
-        for i in 0..REVS_SEQUENCE_FRAMES {
-            let data = revs_sequence_frame(i, engine_max);
-            driver.step(cluster.as_mut(), &data, &ctx, SEQUENCE_DT);
-            let s = smoother.update_with_revs(&data, &cfg, tokens, &revs, SEQUENCE_DT);
-            let phase = REVS_PHASES.iter().find(|p| (p.start..p.end).contains(&i));
-            let _ = writeln!(
-                key,
-                "{run},{i},{},{},{:.0},{:.0},{:.0},{},{},{}",
-                phase.map_or("", |p| p.name),
-                data.gear,
-                s.rpm,
-                s.shift_rpm,
-                s.limiter_rpm,
-                s.on_limiter,
-                s.no_shift_cue,
-                s.shift_source.label()
-            );
-            let in_key_frames = phase.is_some_and(|p| {
-                let first = (p.start + p.end - REVS_KEY_FRAMES) / 2;
-                (first..first + REVS_KEY_FRAMES).contains(&i)
-            });
-            if !every_frame && !in_key_frames {
-                continue;
+    let mut key =
+        String::from("run,frame,phase,gear,rpm,shift_rpm,limiter_rpm,on_limiter,no_shift_cue,source,limiter_held\n");
+    for (n, (view, prefix)) in views.into_iter().enumerate() {
+        let layout = Layout::from_config(&cfg, tokens, view, (W, H));
+        let crop = envelope_crop(&layout, 48.0);
+        let ctx = DriveContext {
+            config: &cfg,
+            palette: &palette,
+            tokens,
+            fonts,
+            logo,
+            view,
+            limiter_style,
+        };
+        for run in REVS_RUNS.iter().filter(|r| n == 0 || r.every_frame) {
+            let folder = format!("{prefix}{}", run.name);
+            fs::create_dir_all(dir.join(&folder))?;
+            let mut cluster = sh.build(entry, assets);
+            let mut driver = Driver::with_revs(revs);
+            let mut smoother = SignalSmoother::new();
+            let mut written = 0_u32;
+            for i in 0..run.frames {
+                let data = (run.packet)(i);
+                driver.step(cluster.as_mut(), &data, &ctx, SEQUENCE_DT);
+                let s = smoother.update_with_revs(&data, &cfg, tokens, &revs, SEQUENCE_DT);
+                let phase = run.phases.iter().find(|p| (p.start..p.end).contains(&i));
+                let _ = writeln!(
+                    key,
+                    "{folder},{i},{},{},{:.0},{:.0},{:.0},{},{},{},{}",
+                    phase.map_or("", |p| p.name),
+                    data.gear,
+                    s.rpm,
+                    s.shift_rpm,
+                    s.limiter_rpm,
+                    s.on_limiter,
+                    s.no_shift_cue,
+                    s.shift_source.label(),
+                    s.limiter_held
+                );
+                let in_key_frames = phase.is_some_and(|p| {
+                    let first = (p.start + p.end - REVS_KEY_FRAMES) / 2;
+                    (first..first + REVS_KEY_FRAMES).contains(&i)
+                });
+                if !run.every_frame && !in_key_frames {
+                    continue;
+                }
+                let shot = sh.render(&layout, |p| cluster.draw(p, &layout))?;
+                shot.img
+                    .over([0, 0, 0])
+                    .crop(crop.0, crop.1, crop.2, crop.3)
+                    .save_png(&dir.join(&folder).join(format!("frame_{i:03}.png")))?;
+                written += 1;
             }
-            let shot = sh.render(&layout, |p| cluster.draw(p, &layout))?;
-            shot.img
-                .over([0, 0, 0])
-                .crop(crop.0, crop.1, crop.2, crop.3)
-                .save_png(&dir.join(run).join(format!("frame_{i:03}.png")))?;
-            written += 1;
+            println!("  {} revs {folder}: {written} frames", cat.theme);
         }
-        println!(
-            "  {} revs sequence, EngineMaxRpm {engine_max:.0}: {written} frames",
-            cat.theme
-        );
     }
     fs::write(dir.join("key.csv"), key)?;
-    println!("Revs sequence written to {}", dir.display());
-    Ok(())
-}
-
-/// Writes the limiter bounce sequence of `name`, `percent` deep (`--bounce`), to
-/// `<out>/<Theme>/bounce_<percent>/` as 1:1 envelope crops, for the flash audit.
-#[allow(clippy::too_many_arguments)]
-pub fn run_bounce(
-    gpu: &GpuContext,
-    kit: &mut Kit,
-    tokens: &Tokens,
-    assets: Option<&Path>,
-    out: &Path,
-    name: &str,
-    logo: &Logo,
-    max_rpm: f32,
-    limiter_style: LimiterStyle,
-    percent: f32,
-) -> Result<()> {
-    let cat = catalog::find(name).ok_or_else(|| format!("unknown cluster {name:?}"))?;
-    let entry = registry::entry(cat.theme).ok_or_else(|| format!("{} is not registered", cat.theme))?;
-    let dir = out.join(cat.theme.to_string()).join(format!("bounce_{percent}"));
-    fs::create_dir_all(&dir)?;
-    let cfg = AppConfig {
-        current_camera_index: 3,
-        custom_driver_name: crate::DRIVER_NAME.to_string(),
-        limiter_style,
-        ..Default::default()
-    };
-    let palette = Palette::family(tokens, entry.family.key());
-    kit.set_palette(palette);
-    let fonts = kit.font_choice(None);
-    let (view, _) = views(cat).first().copied().unwrap_or((View::Cockpit, ""));
-    let layout = Layout::from_config(&cfg, tokens, view, (W, H));
-    let crop = envelope_crop(&layout, 48.0);
-    let ctx = DriveContext {
-        config: &cfg,
-        palette: &palette,
-        tokens,
-        fonts,
-        logo,
-        view,
-        limiter_style,
-    };
-    let mut sh = Shooter {
-        gpu,
-        kit,
-        target: Offscreen::new(&gpu.device, W, H),
-        timing: false,
-    };
-    let mut cluster = sh.build(entry, assets);
-    let mut driver = Driver::new();
-    for i in 0..BOUNCE_SEQUENCE_FRAMES {
-        let data = bounce_sequence_frame(i, max_rpm, percent / 100.0);
-        driver.step(cluster.as_mut(), &data, &ctx, SEQUENCE_DT);
-        let shot = sh.render(&layout, |p| cluster.draw(p, &layout))?;
-        shot.img
-            .over([0, 0, 0])
-            .crop(crop.0, crop.1, crop.2, crop.3)
-            .save_png(&dir.join(format!("frame_{i:03}.png")))?;
-    }
-    println!(
-        "{} limiter bounce, {percent}% deep: {BOUNCE_SEQUENCE_FRAMES} frames (EngineMaxRpm {max_rpm:.0}) in {}",
-        cat.theme,
-        dir.display()
-    );
+    println!("Revs sequences written to {}", dir.display());
     Ok(())
 }
 

@@ -6,7 +6,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 | Step | Load | For this dash |
 |---|---|---|
-| Limiter bounce | `instrument-motion` section 5, `fh6-visual-review` | The hold is built (v24). The tests cover bounces of 3, 5 and 8%. Write bounces of 5 and 8% with `--bounce` and run `visual-review flash` over them, in Strobe, Breath and Steady |
+| Limiter bounce | `instrument-motion` section 5, `fh6-visual-review` | The hold is built (v24). The tests cover bounces of 3, 5 and 8%. `preview-export --revs-motion` writes an engine that bounces by 3, 5 and 8% and in the top gear: run `visual-review flash` over it, in Strobe, Breath and Steady (`--limiter-style`) |
 | Board r12 | `fh6-hmi-design-rules`, `optical-oled-physics-audit`, `fh6-visual-review` | Laboratory photograph, film still and board on one sheet at one scale. The metal on the board comes from the sum below, not from a brush |
 | Panorama | `comfyui-hero-textures` | One soft panel in the dark; its place is in the Blender plan |
 | Plate v23 | `film-grade-hardware`, `blender-hero-assets` | The Blender plan; the answers to FG1 to FG12 go into the Asset check row |
@@ -71,14 +71,14 @@ Constants from the branch's `mod.rs`. Those of the r12 rows are computed; board 
 
 ## Commands
 
-Run each through its lane (shared rules). `--bounce` is only on the branch.
+Run each through its lane (shared rules).
 
 ```
 cargo test -p fh6-clusters faraday_mandala
 cargo test -p fh6-clusters --test dash_gates
 cargo test -p fh6-clusters --test review_panel_gate
 cargo run --release -p preview-export -- --cluster FaradayMandala
-cargo run --release -p preview-export -- --cluster FaradayMandala --bounce 5
+cargo run --release -p preview-export -- --cluster FaradayMandala --revs-motion
 cargo run --release -p asset-forge -- --masters faraday_mandala build --set faraday_mandala
 ```
 
