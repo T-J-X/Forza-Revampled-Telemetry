@@ -640,7 +640,7 @@ pub fn dither_8bit(img: &mut Img, seed: u32) {
 }
 
 /// A uniform value in [0, 1) from a pixel, a channel and a seed (a 32-bit integer hash).
-fn hash_unit(x: u32, y: u32, ch: u32, seed: u32) -> f32 {
+pub(crate) fn hash_unit(x: u32, y: u32, ch: u32, seed: u32) -> f32 {
     let mut h = x
         .wrapping_mul(0x8DA6_B343)
         .wrapping_add(y.wrapping_mul(0xD816_3841))

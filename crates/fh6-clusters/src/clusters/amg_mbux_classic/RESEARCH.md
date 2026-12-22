@@ -203,6 +203,25 @@ LIBRARY GAP: Engine Data cap glow, 128 × 64 soft orange cap with a bright rim, 
 7. **Status row.** Keep R1's row (clock slot, `PARK`, chip, stack, box) with the replacements in section 5, or drop it to keep the tubes clean.
 8. **Catalog correction (for the lead):** the brief's Telemetry line says fuel has no verified telemetry; `fuel` is now decoded (check C), as are torque and the handbrake. Clock and temperatures remain absent. The brief's "nine-item legend" is the plug-in hybrid's; the combustion legend has eight items.
 
+### Deliberate changes on board v3.5 (2026-12-22), against photos 01, 02 and 05
+
+Everything else on the dials is measured off the photos. These are the places where the board departs from the car on purpose.
+
+| On the car | On the board | Why |
+|---|---|---|
+| The gear is a small letter at the foot of the rev counter, outside it | A tall upright gear in the middle of the rev counter | The gear must read first, in a glance |
+| Digital speed stands at the top, between the dials | Inside the speedometer, slanted and wide as the car prints it, its unit below it | It sits where the eye already looks for speed |
+| The needle fades out close to the middle | It stops at 0.38 of the radius | The middle holds the gear and the speed |
+| The AMG mark in the speedometer | The logo of the car being driven, below the page | Every dash shows the brand of the car |
+| Two small red marks on the speed scale | Left out | The game has no source for them |
+| The scene behind the page is a plain with a drawn grid (01, 05) | Still dunes at dusk, no grid and no road | It must differ from Superscreen and Supersport |
+| Coolant gauge in the right ring | Tyre temperature | The game sends no coolant temperature |
+| Fuel range figure and a filler arrow | Left out | The game sends neither |
+| Nothing marks the limiter | A small block just past it, dark until the limiter, then lit | One small piece may flash; the red zone stays steady |
+| A warm bar does not exist | A bar under the gear at the shift point | A steady cue at the gear |
+| Trip page with consumption and range | Distance, driving time, average speed, peak power | Only figures the game sends or that follow from them |
+| P R N D and S or M | P R N D | The game sends no gearbox mode |
+
 ## 10. Sources
 
 Mercedes material: [MY24 AMG C Sedan supplement](https://Mbusa.Com/content/dam/mb-nafta/us/owners/manuals/2024/2024-owners-manuals/MY24_AMG%20C%20Sedan%20Owners%20Manual.pdf); [MY24 AMG CLE Coupe supplement](https://mbusa.com/content/dam/mb-nafta/us/owners/manuals/2024/2024-owners-manuals/MY24_AMG%20CLE%20Coupe%20Owners%20Manual.pdf); [W206 C-Class release (Brand Spur)](https://brandspurng.com/2021/02/24/the-new-mercedes-benz-c-class-saloon-and-estate-this-is-how-inspiring-the-comfort-zone-can-be/); [MBUSA S-Class release](https://media.mbusa.com/releases/the-new-mercedes-benz-s-class-2021); [AMG GT Coupé press kit, Aug 2023](https://media.mercedes-benz.ch/download/9595ea6c-ddc6-465b-aaac-1d1fc4e7fc57/20230819-en-pi-mercedes-amg-gt-coupeacute.pdf) (GT 63: 430 kW, 800 N·m; "integrated into a three-dimensional visor"); [Mercedes online manual, red mark](https://moba.i.mercedes-benz.com/baix/cars/118.3_mbux-high_2021_b/en_GB/page/ID_87d5596c493762d8354ae365689e58e4-eb9741d4571e5e22354ae365157ca12b-en-GB.html).
