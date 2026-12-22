@@ -48,6 +48,7 @@ mod selftest;
 mod sets;
 mod sheet;
 mod svg;
+mod turn;
 
 use error::{ForgeError, Result};
 use std::path::Path;
@@ -141,7 +142,9 @@ const SETS: &[&str] = &[
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    match run(&args) {
+    let done = run(&args);
+    blender::close();
+    match done {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("asset-forge: {e}");
@@ -201,6 +204,9 @@ fn globals_from(
 fn run(args: &[String]) -> Result<()> {
     let mut paths = paths::Paths::discover();
     let args = globals(&mut paths, args)?;
+    // A folder outside a checkout (`gate` runs on any) gets no scratch folder of its own.
+    let in_checkout = paths.root.join("Cargo.toml").is_file();
+    let _in_use = in_checkout.then(|| turn::use_folder(&paths.scratch));
     let result = dispatch(&paths, &args);
     // Closes the forward to the pod, if this run opened one. The pod's idle clock starts here.
     cloud::close();
