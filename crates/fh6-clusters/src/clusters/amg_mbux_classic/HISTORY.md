@@ -120,3 +120,4 @@ A Rust review of the module and of that file found one fault: `animating` asked 
 - **TYRE stood 8 px lower than FUEL.** On both photos the two symbols stand at one height.
 - **The four short red rules never move and had 0.23**, over the 0.20 for still light. They take the plain brand red, 0.17.
 - The check of `fba3d102` was red on one new test, not on the drawing: `Color::luminance()` is the straight colour's, so the light an ink leaves on black is `luminance() * a`. The symbols' image has 0.09 of their light, the logo's 0.12.
+- **Tenth gear.** At the size of one figure the corners of a 10 reach 91 px from the dial's middle, and the needle starts at 85. A 10 is set at 150 instead of 170 (board v3.9, state 10): it ends at 81 px, like the N and the 7. `no_gear_reaches_the_needle` holds it.

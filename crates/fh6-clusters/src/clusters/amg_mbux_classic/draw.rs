@@ -40,9 +40,11 @@ const LOGO_GAP: f32 = 5.0;
 const LOGO_BORDER: f32 = 29.0 / 1024.0;
 /// The kit's gradients hold this many stops.
 const STOPS: usize = 8;
-/// The gear's middle in its dial, and its font size.
+/// The gear's middle in its dial, and its font size. A 10 is set smaller: at the size of one figure
+/// its corners would reach the needle.
 const GEAR_Y: f32 = -10.0;
 const GEAR_SIZE: f32 = 170.0;
+const GEAR_SIZE_OF_TWO: f32 = 150.0;
 /// A new gear slides in over this share of the tokens' 24 px. Over all of it, it would cover the word
 /// under it, or the one over it on the way down.
 const GEAR_SLIDE: f32 = 0.2;
@@ -349,11 +351,14 @@ impl AmgMbuxClassic {
     /// The gear, with the tokens' gear-change motion between the two words round it.
     fn draw_gear(&self, p: &mut Painter<'_>) {
         let (slide, grow) = self.gear.entry();
-        let style = self.own_or_users(p, self.faces.gear).at(GEAR_SIZE, self.inks.live);
+        let label = self.sig.gear.label();
+        let style = self
+            .own_or_users(p, self.faces.gear)
+            .at(gear_size(label), self.inks.live);
         p.scoped(|p| {
             p.translate(vec2(0.0, GEAR_Y + GEAR_SLIDE * slide));
             p.scale(grow);
-            p.text(Vec2::ZERO, self.sig.gear.label(), &style);
+            p.text(Vec2::ZERO, label, &style);
         });
     }
 
@@ -754,7 +759,16 @@ fn tread(p: &mut Painter<'_>, light: Paint, dark: Paint) {
     }
 }
 
-/// What lies over the height `y` turned over, under it.
+/// The font size of a gear's label.
+fn gear_size(label: &str) -> f32 {
+    if label.len() > 1 {
+        GEAR_SIZE_OF_TWO
+    } else {
+        GEAR_SIZE
+    }
+}
+
+/// A mirror image: what lies over the height `y` comes to lie as far under it.
 fn mirror(y: f32) -> Affine {
     Affine::scale_xy(1.0, -1.0).then(&Affine::translate(vec2(0.0, 2.0 * y)))
 }
@@ -834,6 +848,24 @@ mod tests {
             assert!(middle - half > over + 0.5, "{from} to {to}: over the word above");
             assert!(middle + half < under - 0.5, "{from} to {to}: over the word below");
         }
+    }
+
+    /// The needle starts at [`NEEDLE_IN`] and turns round the gear.
+    #[test]
+    fn no_gear_reaches_the_needle() {
+        // The corner of its ink that is farthest from the dial's middle, measured on Saira
+        // Condensed 800 round the label's own middle, in font sizes.
+        for (label, corner) in [
+            ("7", vec2(0.198, 0.338)),
+            ("N", vec2(0.216, 0.338)),
+            ("10", vec2(0.387, 0.264)),
+        ] {
+            let size = gear_size(label);
+            let reach = vec2(corner.x * size, GEAR_Y.abs() + corner.y * size).length();
+            assert!(reach < NEEDLE_IN - 2.5, "{label}: {reach}");
+        }
+        assert_eq!(gear_size(Gear::Forward(10).label()), GEAR_SIZE_OF_TWO);
+        assert_eq!(gear_size(Gear::Forward(9).label()), GEAR_SIZE);
     }
 
     /// The board's own colours come out of the AMG palette.
