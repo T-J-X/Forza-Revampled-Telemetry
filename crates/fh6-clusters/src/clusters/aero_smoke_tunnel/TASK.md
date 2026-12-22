@@ -19,21 +19,27 @@ Put the car-shaped map into `flow.rs` (five numbers and the formula in SKILLS.md
 
 ### 1. The smoke of r3
 Lane: none
-Five faults stand in the draft: the kink beside the car's corners (the next action); a closed line of smoke round the whole car; two threads that begin in mid-air in a slide; a fade to 40% over the last 38 px; 30% more smoke at the bottom than left the tubes. Commit the result on the branch.
+Five faults stand in the draft: the kink beside the car's corners (the next action); a closed line of smoke round the whole car; two threads that begin in mid-air in a slide; a fade to 40% over the last 38 px; 30% more smoke at the bottom than left the tubes. Commit the result on the branch. Ruled for this smoke:
+- Every lip has a row of tubes, and the side that faces the wind blows: above 62° of slip, and in reverse, a rake in the top lip cannot feed the car (Lead · Design, 2026-12-22, no. 250).
+- The smoke joins the tube's amber. At the shift the lamp of the window turns amber, and smoke has the colour of its light. The smoke is then at least as bright as in the build-up, steady, and goes with `limiter_held`. The tube alone shows how far the revs are (Lead · Design, 2026-12-22, no. 252).
+- A thread's width is read at half height. The draft's 2.5 to 2.8 px at the tips and 3.5 to 8 px near the bottom lie on the photo, and the photo wins over the 3 to 4 and 10 to 14 px of r2's answer (Lead · Design, 2026-12-22, no. 254).
+- The brief stands: the air turns and the car stays upright, so that the driver reads the slip against their own car. That a real tunnel turns the car does not change it (Lead · Design, 2026-12-22, no. 256).
+
 Done when: all five are gone on `s02`, on `s04`, on a slide past 62° and in reverse, shown at 1:1 and 3x beside the photo and posted as P2.
 - Done: no
 
 ### 2. Ceiling and plates, in one booking
 Lane: the 3070, a review
-Before look test 2: take the eleven taps off the glass, cut the turntable's scale in, and mend the three faults of look test 1. Shape the saloon and the SUV that the spec asks for beside the supercar. In the booking make the ComfyUI ceiling first, because metal and glass mirror it. Then render frame, nozzles, turntable, the cars and their cut-outs in one go, with three light keys. The recipe on the branch holds the same scene: make each change there too, so that the masters come from `asset-forge`. Send Asset check one row with every path and the answers to FG1 to FG12.
+Before look test 2: take the eleven taps off the glass, set a row of nozzles in every lip, cut the turntable's scale in, and mend the three faults of look test 1. The rev tube is the tunnel's manometer, not the smoke manifold: a column with a level, a hollow head and a cut scale. The eleven nozzles get their own feed inside the lip, so nothing hangs on the tube any more (Lead · Design, 2026-12-22, no. 251). The window is 814 to 862 px wide, in place of the 980 agreed on r2, to make room for the logo and larger print, and the recess is black in place of grey panels (Lead · Design, 2026-12-22, no. 255). Shape the saloon and the SUV that the spec asks for beside the supercar. In the booking make the ComfyUI ceiling first, because metal and glass mirror it. Then render frame, nozzles, turntable, the cars and their cut-outs in one go, with three light keys. The recipe on the branch holds the same scene: make each change there too, so that the masters come from `asset-forge`. Send Asset check one row with every path and the answers to FG1 to FG12.
 Done when: every master passes Asset check, and the FG1 sheet shows the frame beside `03-black-titanium-G04621.png` and the nozzles beside the photo of a real tube fitting (R14 in the branch's `RESEARCH.md`, which found no close photo of a whole rake).
 - Done: no
 
 ### 3. Board r3, one round with everything in it
 Lane: Penpot, a review
-One request asks for R0, for the stage 4 look at the plates and for the questions below. The board holds:
+One request asks for R0 and for the stage 4 look at the plates. The board holds:
 - the draft's seven states with the plates in them at 1:1, a slide past 62°, reverse, the gear change in three frames, and the compact layout in its 1200 x 540 box (gear cap 168 or more, speed 84, any other figure 42, a thread 2.5);
-- the tube in cruise at 0.20 and, beside it, at the draft's 0.46; the box of all pixels that differ by more than 12 between `s03c` and `s03d`, 42 px at most; shift and limiter still apart at 960 x 540 and in grey;
+- the tube's light. The lit column is the live reading, so it may stand at up to 0.50 at idle and in cruise; the draft's 0.46 is fine. It is full from the shift zone on and needs no climb to 0.65 before that. The empty tube stays at 0.20 or less (Lead · Design, 2026-12-22, no. 253);
+- the box of all pixels that differ by more than 12 between `s03c` and `s03d`, 42 px at most; shift and limiter still apart at 960 x 540 and in grey;
 - a figure for the tick at 8 beside the gear: the scale's figures stop at 7;
 - three numbers in the request (orch-psychedelic, 2026-12-22 11:12 UTC): the strobe box, 42 px at most; the light of the shift frame against the limiter frame, the shift brighter; that the logo is the car's own file;
 - print at 2.5:1 or more, by size and weight, not by light;
@@ -64,19 +70,11 @@ Done when: every closing line is answered, orch-psychedelic has run the six-lead
 
 - Write the function that fills `Air` and the drift from `Signals`, with its tests: `omega` over the true speed, the drift held at 880 px/s, nothing moves at rest, the same picture at 60, 120 and 144 Hz.
 - Write the tube's logic as a type of its own: level, light by revs, lens. Its tests: RL4 to RL10 and RL15 to RL17, at limiters of 4,500 and 18,000 rpm among others.
-- Bring the changes of the table in SKILLS.md into the branch's `scene.rs`, each with its test: no taps on the glass, the turntable's scale cut 1 px deep in place of its bright bars, a floor under 0.003.
+- Bring the changes of the table in SKILLS.md into the branch's `scene.rs`, each with its test: no taps on the glass, a row of nozzles in every lip with their feed inside it, the turntable's scale cut 1 px deep in place of its bright bars, a floor under 0.003.
 - Read the plan outline of a saloon and an SUV from their makers' drawings, shape them as `car.mjs` does, and fit the map's five numbers to each: the spec gives three cars by class, r3 has one.
 - Add `settle` to the `cost_of_a_frame` test of `flow.rs`: about 95 steps fall into one frame when the dash comes back.
 - In the built-in browser, measure the [Schlörwagen model in smoke](https://www.dlr.de/en/images/2011/2/schloerwagen-flow-image_1835/): how many thread widths the nearest thread stands off the body.
 
 ## Open questions
 
-| Question | Who answers | Since |
-|---|---|---|
-| Above 62° of slip, and in reverse, a rake in the top lip cannot feed the car. A row of tubes in every lip, with the side that faces the wind blowing? | Lead · Design, with r3 | 2026-12-22, new |
-| Is the rev tube the smoke manifold, as in the draft, or the tunnel's manometer? A manifold is full from end to end; a manometer has a level, a hollow head and a cut scale. Without the taps the same plate serves both | Lead · Design, with r3 | 2026-12-22, new |
-| The draft of 10:20 UTC turns the smoke amber with the tube from the shift point. r2's answer names the tube only; orch-psychedelic's note of 11:12 UTC counts with amber smoke. May the smoke join, or does it stay grey, so that one part shows the revs? | Lead · Design, with r3 | 2026-12-22, new |
-| RL18 allows a rev part 0.20 at idle and in cruise; the r1 review asked for a ribbon at 0.65, and the draft shows 0.46. May it rest at 0.20 and climb to 0.65 in the build-up? That also gives RL4 its build-up picture, now that the tips stay dark | Lead · Design, with r3 | 2026-12-22, new |
-| The ruling's 3 to 4 and 10 to 14 px: at half height, or over all a thread's strands? At half height the draft reads 2.5 to 2.8 and 3.5 to 8 px, close to the photo | Lead · Design, with r3 | 2026-12-22, new |
-| The window is 814 to 862 px wide instead of the 980 agreed on r2, to make room for the logo and larger print, and the recess is black instead of grey panels. Yes? | Lead · Design, with r3 | 2026-12-22, asked by the build chat |
-| An objection for the record: in a real tunnel the turntable turns the car, and the air keeps its direction. The brief turns the air, and that stands | Lead · Design, only if r3 reads wrong | 2026-12-22, new |
+None.

@@ -30,7 +30,7 @@ What those years tell you here:
 - **The bars in the roof are our own lamp plate.** `night_card` in the recipe hangs rows of tunnel lamps 6 m over the car, and the glass mirrors them like wood grain. The roofs in R2 and in the v14 photo show one soft sky that fades. Keep rows of light out of the glass. (the recipe; R2; v14 photo)
 - **Pale paint needs a dark room.** Our boot lid runs from 0.429 to 0.457, 1.07 times; a good face in the film runs 2.3 times. The recipe lights it with an even world of 0.30 and a 4.6 m softbox under AgX. Render it dark, with strips that end on the body, so that one streak peaks and dies away as on the film's white ceramic. The brand tint multiplies what the render gives, so a flat white turns into a flat blue. (`studio()` in the recipe; film-grade-hardware FG4)
 - **Road marks turn back like wheel spokes.** The slow-down dashes repeat every 2.5 m, so from 75 m/s (168 mph) at 60 Hz they move over half a period a frame and seem to run backwards. Blur them from a quarter period, 84 mph, and draw a solid line before half. (computed from `SLOW_PERIOD` in `scene.rs`; [instrument-motion](../../../../../.claude/skills/instrument-motion/SKILL.md) IM5)
-- **In Japan the left edge is not the right edge.** Expressway posts carry white reflectors 120 cm up on the left and orange ones 90 cm up on the right and in the median, 100 mm across, at most 50 m apart. Ours are orange on both sides at 90 cm, as change M has it. Draw the left ones white at 120 cm on the board and ask for them at R0; make the edge lines 0.20 m and the lane lines 0.15 m. ([MLIT 1984, 3-2-2](https://www.mlit.go.jp/road/sign/kijyun/pdf/19840416shisennyuudouhyou.pdf); line widths from [MLIT 1974](https://www.mlit.go.jp/road/sign/kijyun/pdf/19741226kukakusenn.pdf), for motor roads from 80 km/h, which leaves the expressways themselves out)
+- **In Japan the left edge is not the right edge.** Expressway posts carry white reflectors 120 cm up on the left and orange ones 90 cm up on the right and in the median, 100 mm across, at most 50 m apart. Ours are orange on both sides at 90 cm, as change M had it. Draw the left ones white at 120 cm and the right ones orange at 90 cm (Lead · Design, 2026-12-22); make the edge lines 0.20 m and the lane lines 0.15 m. ([MLIT 1984, 3-2-2](https://www.mlit.go.jp/road/sign/kijyun/pdf/19840416shisennyuudouhyou.pdf); line widths from [MLIT 1974](https://www.mlit.go.jp/road/sign/kijyun/pdf/19741226kukakusenn.pdf), for motor roads from 80 km/h, which leaves the expressways themselves out)
 
 You send it back when:
 
@@ -47,10 +47,10 @@ You send it back when:
 - **Layout:** card left, road centre, figures right, a centre-zero power line at the bottom, R · N · D under the speed. No lit screen rectangle; every part floats on true black.
 - **The gear leads, the speed follows** (change A). Tesla shows no gear.
 - **Only what the game sends.** No speed limit, map, range, turn signals or Autopilot state. Traffic is a seeded simulation, never shown as sensor data and never with a distance (change E).
-- **Japan, asked for by TJX** (change M): NEXCO lane lines, 8 m on and 12 m off, orange reflector posts, keep left, a kei box in the slow lane, 止まれ on the road. Labels carry Japanese above Latin. The audit called them unneeded; TJX's words win.
+- **Japan, asked for by TJX** (change M): NEXCO lane lines, 8 m on and 12 m off, reflector posts white on the left and orange on the right (Lead · Design, 2026-12-22), keep left, a kei box in the slow lane, 止まれ on the road. Labels carry Japanese above Latin. The audit called them unneeded; TJX's words win.
 - **Braking is written on the road:** slow-down dashes and a stop bar at v² / (2 x the braking), with a floor of 2 m/s² and shown up to 80 m.
 - **Race data shows only in a race:** lap time, lap and place take the card label's seat.
-- **The grey world:** blue only for the path, red only for danger, scene darker than the figures. The tint of your car is the one exception.
+- **The grey world:** blue only for the path and for the lit D, as in R1 (Lead · Design, 2026-12-22), red only for danger, scene darker than the figures. The tint of your car is the one exception.
 - **The 16 pills go.** The rev-limiter spec (section 6.5) retires them and moves the revs into the power line's own form.
 
 ## TJX's words on this dash

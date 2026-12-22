@@ -5,7 +5,7 @@
 //!   states at 3840x2160 over OLED black, warmed up through `update` exactly as the overlay runs;
 //! - `<state>_crop.png`: a 1:1 crop of the view envelope;
 //! - `<state>_cockpit.png`: the cockpit view over `assets/reference/cockpit_with_wheel.jpg` with
-//!   the OEM scrim (100%) and wash, as the driver sees it;
+//!   the OEM scrim (100%) and wash, as the driver of a car with no fit sees it;
 //! - `_thumbs/*.png`: 960x540 box-downsamples;
 //! - `sequence/frame_NN.png`: the 60-frame motion sequence (idle → redline strobe → gear change,
 //!   `fh6_clusters::review::sequence_frame`) as 1:1 envelope crops, with GPU time per frame;
@@ -22,6 +22,7 @@
 use crate::fit::{background, composite};
 use crate::gallery::Badges;
 use crate::{Result, DT, H, MAX_GLYPH_PASSES, THUMB_FACTOR, W};
+use fh6_clusters::binnacle;
 use fh6_clusters::catalog::{self, CatalogEntry};
 use fh6_clusters::registry;
 use fh6_clusters::review::{
@@ -31,7 +32,7 @@ use fh6_clusters::review::{
 };
 use fh6_core::{AppConfig, FH6TelemetryData, FaceLight, FitView, LimiterStyle, ScrimFit};
 use fh6_gpu::GpuContext;
-use fh6_kit::scrim::{self, Wash};
+use fh6_kit::scrim::{self, PlateLook, Wash};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
 use fh6_kit::{Cluster, FrameStats, Kit, Layout, Logo, Palette, SignalSmoother, Tokens, View};
 use std::fmt::Write as _;
@@ -205,6 +206,8 @@ pub fn run(
     let cfg = AppConfig {
         current_camera_index: 3,
         custom_driver_name: crate::DRIVER_NAME.to_string(),
+        // The cockpit photo is the reference car's.
+        oem_gauge_shapes: fh6_core::Stencil::reference_plate(),
         limiter_style,
         face_light,
         ..Default::default()
@@ -279,12 +282,18 @@ pub fn run(
                 .save_png(&dir.join(format!("{stem}_crop.png")))?;
             let mut cockpit = None;
             if let (View::Cockpit, Some(bg)) = (view, photo.as_ref()) {
-                // The driver's view: OEM scrim at 100% and the wash under the cluster.
-                let fit = ScrimFit::from_config(&cfg, FitView::Cockpit);
+                // The driver's view: OEM scrim at 100%, the wash, and what the cluster stands on.
+                let placed = binnacle::place(cat.theme, &cfg, layout);
+                let (layout, seat) = (placed.layout, placed.seat.as_ref());
+                let fit = scrim::pinned(ScrimFit::from_config(&cfg, FitView::Cockpit), &layout);
+                let fit = placed.scrim(fit);
                 let wash = Wash::from_config(&cfg, palette.primary);
                 let over = sh.render(&layout, |p| {
-                    scrim::draw_scrim(p, &fit);
+                    scrim::draw_scrim_with(p, &fit, PlateLook::DEFAULT, seat);
                     scrim::draw_wash(p, &fit, wash);
+                    if let Some(seat) = seat {
+                        scrim::draw_seat(p, seat, PlateLook::DEFAULT);
+                    }
                     cluster.draw(p, &layout);
                 })?;
                 let file = format!("{stem}_cockpit.png");

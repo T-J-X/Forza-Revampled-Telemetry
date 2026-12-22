@@ -23,7 +23,7 @@ You have 39 years of experience as VDO's constructor of combination instruments 
 What those years tell you here (R is the dial radius, 222 px on the board; EU, US, ALP and NIGHT are photos, linked under "Where things are"):
 
 - **No ring runs round a dial.** The dials are discs behind one grained black mask. Round each opening there is only a dark gap of 0.05 R (11 px) and an edge a little lighter than the mask. r2.1 draws a grey 16 px ring round each. On r3 cut openings in the mask instead, and render no bezel. [EU, measured]
-- **The tachometer sweeps 221 degrees.** 0 stands at -110.5 and full scale at +110.5, on the M5's 0 to 8 as on Alpina's 0 to 7: the print changes with the engine, the movement does not. r2.1 uses 270 and squeezes its 0 and 9 against the gear window. Show both on r3, with one sweep for every car. [EU, fit error 0.6 degrees; ALP]
+- **The tachometer sweeps 221 degrees.** 0 stands at -110.5 and full scale at +110.5, on the M5's 0 to 8 as on Alpina's 0 to 7: the print changes with the engine, the movement does not. r2.1 uses 270 and squeezes its 0 and 9 against the gear window. r3 has 221 on every car. [EU, fit error 0.6 degrees; ALP]
 - **The lower part of that dial is cut away.** From about 131 to 229 degrees, under an arc at 0.6 R, you look through the face at a deeper second dial, and the cut edge throws a shadow 0.08 R (17 px) wide on it. The gear and the arrow belong there, one layer down and without a box. The 84 px gear needs the arc at 0.5 R. [EU, measured; the r2.1 generator]
 - **The red zone fills the tick band and begins in bars.** It is as deep as a long tick (0.15 R, 33 px), and thin dark lines cut its first part into bars before the solid block. Those bars are our three caution steps. All marks run out to the edge of the opening. r2.1 sets the zone outside the ticks, so the ticks of its two dials start on different circles (212 and 184 px). Give both dials one tick circle, at the edge, and one figure height. The real figures are 0.11 R: check 2.5:1 at the glance before you go that small. [EU, US, ALP]
 - **The pointer lies on top of its hub.** It is a flat painted bar, 16 px wide at the tail and 6 px at the tip, across a flat black disc 66 px wide. The tail stands out 54 px. The tip stops at 0.89 R, over the inner third of the ticks, so most of the zone stays in sight. r2.1 puts a ball over the pointer and runs the tip over two thirds of the zone, which hides the red at the shift. [EU, measured and scaled to R 222; board r2, frame 03]
@@ -42,7 +42,7 @@ You send it back when:
 
 ## Settled decisions
 
-- **Board r2 passed** (Lead · Design, 2026-12-15). Its one condition, the charm clear of every live readout at a swing of 28 degrees, is met on r2.1: the nearest is 281 px away.
+- **Board r2 passed** (Lead · Design, 2026-12-15). Its one condition, the charm clear of every live readout at a swing of 28 degrees, is met on r2.1: the nearest is 281 px away. The tachometer, the rings, the hubs and the LCD colour change on r3, ruled on 2026-12-22 ([TASK.md](TASK.md), item 1).
 - **The car:** the E34 M5 "high" cluster of 1989 to 1995. The lit gear field in the tachometer comes from the Porsche 928 S4.
 - **Layout:** speedometer left, tachometer right, faces of radius 222 at x 1480 and 2360, y 1795. The small fuel gauge sits low at the left, tyre temperature low at the right.
 - **Two departures are ruled yes** (Lead · Design, 2026-12-15): the printed caution zone lights in steps through its own film, and the 928's upshift arrow lights at the shift point instead of as a fuel-saving hint.

@@ -27,6 +27,7 @@ pub mod color;
 mod family;
 pub mod fluid;
 pub(crate) mod glyph_overlap;
+mod hollow;
 pub mod images;
 mod kit;
 pub mod logo;
@@ -63,12 +64,12 @@ pub use kit::{Kit, KitError};
 pub use math::{deg, vec2, Affine, Rect, Vec2};
 pub use paint::{
     BlendMode, Brushed, Environment, Glass, Gradient, GradientKind, Grooves, ImageId, ImagePaint, ImageWrap,
-    OpticalGlass, Paint, PlaneWave, Refraction, RingLight, Ripple, Spread, StandingWaves, Stop, LIGHT_REST_AZIMUTH,
-    MAX_STANDING_WAVES,
+    OpticalGlass, Paint, PlaneWave, Refraction, Relight, RingLight, Ripple, Spread, StandingWaves, Stop,
+    LIGHT_REST_AZIMUTH, MAX_STANDING_WAVES,
 };
 pub use painter::Painter;
 pub use palette::{Palette, PaletteSource};
-pub use pool::{Pool, MAX_POOLS};
+pub use pool::{Pool, Pools, MAX_POOLS};
 pub use renderer::{FrameStats, GpuPassKind, GpuPassTime};
 pub use scene::{Backdrop, Bloom, LayerOptions, Scene};
 pub use shape::{

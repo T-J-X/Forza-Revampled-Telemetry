@@ -8,14 +8,14 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 |---|---|---|
 | Studio plate | `comfyui-hero-textures` | One panorama for the ball to mirror: black room, thin strip lights, nothing else |
 | Ball and jewel | `film-grade-hardware`, `blender-hero-assets` | One run makes both. FG2, FG9, FG10 and FG11 decide. Compare with film stills 03 and 06 |
-| R2.4 on the Penpot page | `penpot` MCP on one writer, `optical-oled-physics-audit` | The passed ball and jewel in place, every kit part of the table below, the housing, each open question as a pair |
-| Code | `rust-best-practices`, `instrument-motion` | `field.rs` and `motion.rs` are written; the loop in the ball and the hidden lines are left, in files with no `Painter`, tests first |
+| R2.4 on the Penpot page | `penpot` MCP on one writer, `optical-oled-physics-audit` | The passed ball and jewel in place, every kit part of the table below, the housing, the three rulings of item 2 in [TASK.md](TASK.md) |
+| Code | `rust-best-practices`, `instrument-motion` | `field.rs` and `motion.rs` are written; the loop in the ball and the three rulings of item 2 are left, in files with no `Painter`, tests first |
 | Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Parallax pair, tear against labels, flash audit of the moving lattice |
 | Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3D) | Requests go through orch-apple-vision |
 
 ## Blender plan
 
-The layers from the floor up. Blender makes the ball and the jewel in one scene (`BALL` in the recipe, 13 passes): Cycles, 4096 px masters, 256 samples, orthographic at the angle each view sees them from (ball 21.6 degrees in the cockpit and 11.7 in the hood, jewel 28.9 and 20.2). The kit draws the rest. R is the ball's radius. "Proposal" means no board or review has asked for it yet.
+The layers from the floor up. Blender makes the ball and the jewel in one scene (`BALL` in the recipe, 13 passes): Cycles, 4096 px masters, 256 samples, orthographic at the angle each view sees them from (ball 21.6 degrees in the cockpit and 13.7 in the hood, jewel 28.9 and 21.8; the hood's computed for its eye at 296 units). The kit draws the rest. R is the ball's radius. "Proposal" means no board or review has asked for it yet.
 
 | Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
 |---|---|---|---|---|---|
@@ -37,9 +37,9 @@ The sheet and the movers are written and tested (`field.rs`, `motion.rs`); nothi
 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
-| Dent, rim and jewel, one value | `felt_force(g_lat, g_long)` | token `gBall`: 0.168 s, damping 0.9; half a rim radius per g | lattice points displaced; the rim by its angle | written in `motion.rs` |
+| Dent, rim and jewel, one value | `felt_force(g_lat, g_long)` | token `gBall`: 0.168 s, damping 0.9; half a rim radius per g at most; to the side eased: the arms close at most 60 px beside the gear's centre, about 45 at 1 g, and more G tilts the ring ([TASK.md](TASK.md), item 2) | lattice points displaced; the rim by its angle | the spring is written in `motion.rs`; the limits and the tilt are new |
 | Depth of the dent | size of the same G | 48k + 16k per g, at most 64k, same spring | with the lattice | written in `motion.rs` |
-| Ball | nothing: on the board it keeps its place on the screen | only its height follows the sheet under it, with the dent's value; it shows no roll | sprite, its foot on the sheet | stands still on R2.3; open question 1 |
+| Ball | the dent's value | it lies at the lowest point of the dent and goes with it ([TASK.md](TASK.md), item 2); it shows no roll | sprite, its foot on the sheet | new: on R2.4 it stands still |
 | Light on the ball and the jewel | `g_lat` | the one dash light: up to 25 degrees at 1.5 g, critically damped, 0.150 s (token `light`) | ball: the lamp layer turned about its centre (`Painter::rotate_about`), added with `BlendMode::Add`; jewel: cross-fade of its three keys | planned |
 | Arms on the rim | rpm with its rate | token `ribbon`: 0.070 s, damping 0.9, feed-forward, never past the data (proposal); shift and limiter switch on their own frame | polyline by angle on the floor, 9 px near to 5 px far | written in `motion.rs` |
 | Loop in the ball | the arms' angle and the dent's value | no spring of its own. A rim point shows where the ball's normal lies halfway between the way to the eye and the way to that point | polyline inside the ball's circle | left: TASK.md item 3 |
@@ -60,7 +60,7 @@ The sheet and the movers are written and tested (`field.rs`, `motion.rs`); nothi
 
 - `fh6_kit::perspective::Camera25` (pitch 0), `Shape::Polyline`, `Hysteresis`, `StrobeClock`.
 - `common::gball::felt_force`, `common::adas_road::curvature` (the function only, never its road), `HeroGear`, `TabularSpeed`, `ShiftLights` (its latch only), `VirtualLight`, the shared logo code.
-- Camera, depth law and masks: the script in R2.4's `sources\` folder.
+- Camera, depth law and masks: the script in R2.4's `sources\` folder, where the hood's eye is still at 240 units.
 
 ## Commands
 
@@ -77,6 +77,6 @@ cargo run --release -p visual-review -- flash <render folder>\GeodesicWell\held_
 ## Gaps
 
 - No shared paint for a lattice: about 512 polyline chunks are planned, and translucent strokes add up where they cross (`BlendMode` has no "brighter of the two"). Until there is one, end each rail 1 px short of the line it crosses. If the chunks cost over 0.3 ms of CPU, ask the coordinator for a paint that draws both directions in one go.
-- No hidden-line step in the kit, and the hood needs one unless its camera is raised. Go from near to far, keep the highest point reached in each screen column, and leave out what lies under it (a floating horizon).
+- No hidden-line step in the kit. With the hood's eye at 296 units none is needed ([TASK.md](TASK.md), item 2).
 - No highlight knee in the hero library on `main`; this recipe carries its own (`Knee`).
 - Tyre slip, yaw rate and lap fields are decoded but not checked in the real game. What a combined slip of 1.0 means is not confirmed.
