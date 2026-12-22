@@ -24,9 +24,10 @@ pub const LIMIT: f32 = 20.0;
 /// idles at 7 to 20 % of its shift point.
 pub const BUILD: f32 = -6.2;
 const ORIGIN: [f32; 2] = [0.0, 0.0];
-/// How the flats of the applied batons are bent: in how many pieces, and how high for each px of their
-/// length ([`arched`]).
-const BATON_BOW: (u32, f32) = (28, 3.4 / 28.0);
+/// How the flats of the applied batons are bent: how high for each px of their length ([`arched`]).
+/// The two bars of the double one are all but flat, as on reference 06.
+const BATON_BOW: f32 = 3.4 / 28.0;
+const DOUBLE_BOW: f32 = 1.2 / 28.0;
 /// The small facet at the inner end of a baton: how far it reaches along the ridge (in widths of the
 /// baton), and how steep it is (degrees).
 pub const BATON_END: [f32; 2] = [0.30, 40.0];
@@ -275,9 +276,8 @@ fn rose() -> Vec<Mat> {
 
 /// A gold bar at 12 o'clock: a roof, two long facets that meet on a sharp ridge, cut square at its
 /// outer end, with one small facet at its inner end (reference 06). Its flats are bent along their
-/// length, so that each runs from bright to dark: one even flat reads as painted wood.
-fn gold_bar([r0, r1]: [f32; 2], width: f32, wall: f32) -> Mesh {
-    let (pieces, bow) = BATON_BOW;
+/// length by `bow`, so that each runs from bright to dark: one even flat reads as painted wood.
+fn gold_bar([r0, r1]: [f32; 2], width: f32, wall: f32, bow: f32) -> Mesh {
     let rise = bow * (r1 - r0);
     let top = wall + 0.27 * width;
     let roof = roof_bar(Roof {
@@ -290,34 +290,37 @@ fn gold_bar([r0, r1]: [f32; 2], width: f32, wall: f32) -> Mesh {
     let start = r0 + reach * width;
     let bend = 2.0 * (start - r0) / (r1 - r0) - 1.0;
     let at = [start, top - rise * bend * bend];
-    bevelled_end(&arched(&roof, [r0, r1], pieces, rise), at, steep.to_radians().tan(), 1)
+    bevelled_end(&arched(&roof, [r0, r1], 28, rise), at, steep.to_radians().tan(), 1)
 }
 
 /// One applied baton at 12 o'clock.
 pub fn baton(v: &View) -> Part {
     let [r0, r1, width] = v.baton;
-    part("baton", 1.0, gold_bar([r0, r1], width, 3.0), rose())
+    part("baton", 1.0, gold_bar([r0, r1], width, 3.0, BATON_BOW), rose())
 }
 
 /// How deep the double baton's lume is, from its outer end: 0.3 of the bar, as on reference 06.
 pub const LUME_DEPTH: f32 = 9.0;
+/// The dark line between the lume and the gold, as on the photo.
+pub const LUME_SEAM: f32 = 1.0;
 
 /// The double baton at 12 o'clock (reference 06): two gold bars, each with a block of lume at its
-/// outer end. The block is the dash's one flash, dark until the limiter.
+/// outer end. The block is the dash's one flash, dark until the limiter. It lies no higher than the
+/// gold's edge: a block that stands over the gold is mirrored in it.
 pub fn double_baton(v: &View) -> Vec<Part> {
     let ([r0, r1, _], [width, gap]) = (v.baton, v.double);
-    let r1 = r1 + 2.0;
+    let (r1, depth) = (r1 + 2.0, LUME_DEPTH - LUME_SEAM);
     let mut out = Vec::new();
     for (tag, side) in [("l", -1.0_f32), ("r", 1.0)] {
         let x = side * 0.5 * (width + gap);
-        let bar = moved(gold_bar([r0, r1 - LUME_DEPTH], width, 3.6), [x, 0.0]);
+        let bar = moved(gold_bar([r0, r1 - LUME_DEPTH], width, 3.6, DOUBLE_BOW), [x, 0.0]);
         out.push(part(&format!("double_{tag}"), 1.0, bar, rose()));
-        let block = Outline::rrect(x, 0.5 * LUME_DEPTH - r1, width, LUME_DEPTH, 1.0, 4);
+        let block = Outline::rrect(x, 0.5 * depth - r1, width, depth, 1.0, 4);
         out.push(Part::extrude(
             &format!("inlay_{tag}"),
             outline(block.points),
             1.0,
-            4.2,
+            2.4,
             0.5,
             m::lume_off(),
         ));

@@ -283,8 +283,10 @@ struct Grade {
     /// How far its colour goes towards [`WARM`], for each 1.0 of luminance ([`ROSE_PALE`]).
     pale: f32,
     tint: fn(&View, f32, f32) -> [f32; 4],
-    /// True where the metal must not take the room's blue-green ([`uncool`]).
-    neutral: fn(&View, f32, f32) -> bool,
+    /// The most green and blue the metal may show at an anchor-relative point, as shares of its red
+    /// ([`uncast`]). Blender's room picture has a blue-green window low on one side; what it adds is
+    /// taken out.
+    cast: fn(&View, f32, f32) -> Option<[f32; 2]>,
 }
 
 /// Hardware that stands still, on Lead · Design's terms for a part that copies a photo of the real
@@ -300,7 +302,7 @@ const HARDWARE: Grade = Grade {
     },
     pale: 0.0,
     tint: |_, _, _| [1.0; 4],
-    neutral: |_, _, _| false,
+    cast: |_, _, _| None,
 };
 /// Rose gold pales as it brightens: on the real markers (reference 06) its green is 0.45 of its red in
 /// the dark facets and 0.61 in the lit ones, its blue 0.22 and 0.36.
@@ -343,17 +345,22 @@ fn luma(px: &[f32]) -> f32 {
     0.2126 * px[0] + 0.7152 * px[1] + 0.0722 * px[2]
 }
 
-/// True on the rail. Blender's room picture has a blue-green window low on one side and the rail's rim
-/// mirrors it, though titanium under white light is never cooler than grey.
-fn on_rail(v: &View, x: f32, y: f32) -> bool {
-    x.hypot(y - v.piv) > v.track[1] + 1.0
+/// The rail: titanium under white light is never cooler than grey.
+fn on_rail(v: &View, x: f32, y: f32) -> Option<[f32; 2]> {
+    (x.hypot(y - v.piv) > v.track[1] + 1.0).then_some([1.0; 2])
 }
 
-/// Green and blue at most as bright as red, the luminance kept.
-fn uncool(px: &mut [f32]) {
+/// The double baton: its gold, not its lume.
+fn on_gold(v: &View, x: f32, y: f32) -> Option<[f32; 2]> {
+    let lume = v.baton[1] + 2.0 - parts::LUME_DEPTH + parts::LUME_SEAM;
+    (x.hypot(y - v.piv) < lume).then_some(metals::ROSE_SHARE)
+}
+
+/// Green and blue at most `most` of red, the luminance kept.
+fn uncast(px: &mut [f32], most: [f32; 2]) {
     let bright = luma(px);
-    px[1] = px[1].min(px[0]);
-    px[2] = px[2].min(px[0]);
+    px[1] = px[1].min(most[0] * px[0]);
+    px[2] = px[2].min(most[1] * px[0]);
     let left = luma(px);
     if left > 0.0 {
         for p in px.iter_mut().take(3) {
@@ -408,8 +415,8 @@ impl Grade {
         self.shoulder.roll_off(&mut im);
         for (n, px) in im.data.chunks_exact_mut(4).enumerate() {
             let [x, y] = at(n % master.w, n / master.w);
-            if (self.neutral)(v, x, y) {
-                uncool(px);
+            if let Some(most) = (self.cast)(v, x, y) {
+                uncast(px, most);
             }
             let luma = luma(px);
             let pale = (self.pale * (luma - 0.02)).clamp(0.0, 0.6);
@@ -514,6 +521,7 @@ fn pictures(v: &View, map: Option<&PlyMap>) -> Vec<Picture> {
     let gold = Grade {
         gain: GOLD * HARDWARE.gain,
         pale: ROSE_PALE,
+        cast: |_, _, _| Some(metals::ROSE_SHARE),
         ..HARDWARE
     };
     own(
@@ -530,7 +538,7 @@ fn pictures(v: &View, map: Option<&PlyMap>) -> Vec<Picture> {
         "the double baton at 12 o'clock, each bar with a block of lume at its outer end, unlit",
         span(b0 - 4.0, b1 + 6.0, (v.double[0] + 0.5 * v.double[1] + 4.0).ceil()),
         &STILL,
-        gold,
+        Grade { cast: on_gold, ..gold },
         &[],
         parts::double_baton(v),
     );
@@ -732,7 +740,7 @@ fn plate(v: &View, map: Option<&PlyMap>) -> Picture {
         keys: &STILL,
         grade: Grade {
             tint: dial,
-            neutral: on_rail,
+            cast: on_rail,
             ..HARDWARE
         },
         shadows: &[],
@@ -1282,12 +1290,42 @@ mod tests {
     }
 
     #[test]
+    fn the_gold_takes_no_colour_from_the_room_and_the_lume_keeps_its_own() {
+        // The dark end of a bar that mirrors the blue-green window reads as olive without this.
+        let grade = Grade {
+            stops: STOPS,
+            gain: 1.0,
+            shoulder: Shoulder::Even { knee: 1.0, cap: 2.0 },
+            cast: on_gold,
+            ..HARDWARE
+        };
+        for v in [COCKPIT, HOOD] {
+            let olive = [0.10, 0.09, 0.05];
+            let seen = |r: f32| {
+                let master = Img::from_fn(2, 2, 4, |_, _| {
+                    let [r, g, b] = olive.map(img::srgb_encode);
+                    [r, g, b, 1.0]
+                });
+                let im = grade.develop(&v, &master, |_, _| [5.0, v.piv - r]);
+                [0, 1, 2].map(|c| img::srgb_decode(im.get(0, 0, c)))
+            };
+            let gold = seen(v.baton[0] + 4.0);
+            assert!((gold[1] - metals::ROSE_SHARE[0] * gold[0]).abs() < 2e-3, "{gold:?}");
+            assert!((gold[2] - metals::ROSE_SHARE[1] * gold[0]).abs() < 2e-3, "{gold:?}");
+            assert!((luma(&gold) - luma(&olive)).abs() < 2e-3, "{gold:?}");
+            for (is, was) in seen(v.baton[1]).iter().zip(olive) {
+                assert!((is - was).abs() < 2e-3, "lume: {is} for {was}");
+            }
+        }
+    }
+
+    #[test]
     fn the_rail_takes_no_colour_from_the_room() {
         let grade = Grade {
             stops: STOPS,
             gain: 1.0,
             shoulder: Shoulder::Even { knee: 1.0, cap: 2.0 },
-            neutral: on_rail,
+            cast: on_rail,
             ..HARDWARE
         };
         // A pixel `r` px from the pivot that mirrors a blue-green window, and a warm one.
@@ -1373,7 +1411,7 @@ mod tests {
                 let border = b1 + 2.0 - parts::LUME_DEPTH;
                 let [inner, outer] = if p.name.starts_with("inlay") {
                     lume += 1;
-                    [border, b1 + 2.0]
+                    [border + parts::LUME_SEAM, b1 + 2.0]
                 } else {
                     gold += 1;
                     [b0, border]

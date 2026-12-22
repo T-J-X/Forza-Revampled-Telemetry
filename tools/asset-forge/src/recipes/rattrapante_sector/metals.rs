@@ -12,6 +12,8 @@ const STEEL_EDGE: [f32; 3] = [0.85, 0.87, 0.885];
 /// 5N rose gold, as measured on reference 06: the reflection itself is copper, not grey with a tint.
 const ROSE: [f32; 3] = [0.90, 0.415, 0.205];
 const ROSE_EDGE: [f32; 3] = [0.98, 0.53, 0.285];
+/// The most green and blue rose gold shows under white light, as shares of its red: its polished edge's.
+pub const ROSE_SHARE: [f32; 2] = [ROSE_EDGE[1] / ROSE_EDGE[0], ROSE_EDGE[2] / ROSE_EDGE[0]];
 
 /// The rail's satin land.
 pub fn rail() -> Mat {
