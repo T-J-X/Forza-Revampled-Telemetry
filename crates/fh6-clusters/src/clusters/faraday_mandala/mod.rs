@@ -222,9 +222,10 @@ const NECK_CLEAR: f32 = 4.0;
 /// second over a quarter of a 10-degree field, so the wavenumber slews. On a fast pull the pattern
 /// trails the rpm for a moment, as a stroboscope regains lock; the pattern's kind, the digits and the
 /// band still show the rpm in the frame.
-/// v26: 1.8 at the wall (v20: 4). The net lights up to 2.5 times as much
-/// metal as v25's contours did, and at 4 a first-gear pull flashed over twice the allowed area.
-const CREST_RATE_HZ: f32 = 1.8;
+/// v26: 1.6 at the wall (v20: 4). The net lights up to 2.5 times as much metal as v25's contours did,
+/// and at 4 a first-gear pull flashed over twice the allowed area. At 1.6 it holds 60% of what is
+/// allowed, and 71% at the largest user scale (`visual-review flash`, on the CPU's pictures).
+const CREST_RATE_HZ: f32 = 1.6;
 /// The wavenumber's slew limit (rad/px per second): a change dk moves a crest at distance r from the
 /// dish's middle by r·dk/2π lines (`physics::phase` keeps the waves' origin there).
 const K_SLEW: f32 = TAU * CREST_RATE_HZ / hardware::METAL_R;
@@ -634,7 +635,7 @@ impl FaradayMandala {
         Lamps {
             colour,
             tint,
-            light: self.waves.light() * level * self.change.light(),
+            light: self.waves.light(self.mix) * level * self.change.light(),
             arc: (g.arc_start, g.arc_start + self.arc_sweep(g)),
         }
         .shine(&mut metal);
@@ -1477,5 +1478,7 @@ fn clear_of_necks(a: f32, sweep: f32, r: f32) -> impl Iterator<Item = (f32, f32)
     out.into_iter().take(n).filter(|&(_, s)| s > 0.0)
 }
 
+#[cfg(test)]
+mod light_tests;
 #[cfg(test)]
 mod tests;

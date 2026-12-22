@@ -26,7 +26,7 @@ const RING_BASE: f32 = 0.12;
 /// picture stands for: this many times the light in the middle (the recipe's `LAMP_RANGE`).
 const LAMP_LIGHT: f32 = 0.15;
 const LAMP_WHITE: [f32; 3] = [0.93, 0.98, 1.05];
-const LAMP_RANGE: f32 = 2.0;
+pub(super) const LAMP_RANGE: f32 = 2.0;
 /// The least share of light a channel of the lamp keeps, so the ring's light can be divided by it.
 const LEAST_TINT: f32 = 1e-3;
 
@@ -35,9 +35,10 @@ const LEAST_TINT: f32 = 1e-3;
 /// stands clear of its slopes as soon as there are waves; the second is the most each pattern takes
 /// before its net breaks into single marks (`the_waves_join_into_one_net`).
 const TILT_DEG: [(f32, f32); 3] = [(6.5, 10.0), (7.0, 10.0), (7.5, 9.5)];
-/// The lamps' light just past the onset and at full throttle: steeper waves turn less metal to the
-/// lamp, and the brighter lamp makes up for it.
-const SPARK: (f32, f32) = (0.65, 1.0);
+/// The lamps brighten with this power of the waves' steepness, for the squares, the hexagons and the
+/// twelve-fold pattern: steeper waves turn less metal to the lamp, and without it a closing throttle
+/// would light the dish up (worked out on the CPU: 2.57, 1.38 and 1.56 hold the light level).
+const SPARK_POWER: [f32; 3] = [2.6, 1.4, 1.6];
 /// The metal's share of the light in the twelve-fold pattern: it turns more metal to the lamp than
 /// the hexagons do, and from the first shift stage on the band leads the metal.
 const TWELVE_LEVEL: f32 = 0.7;
@@ -116,16 +117,28 @@ impl Waves {
 
     /// The steepest tilt of the waves of `mix` this frame (radians).
     pub(super) fn tilt(&self, mix: Mix) -> f32 {
-        let at = |(onset, full): (f32, f32)| onset + (full - onset) * self.drive;
-        let [squares, hexagons, twelve] = TILT_DEG.map(at);
-        let low = squares + (hexagons - squares) * mix.hex;
-        deg(low + (twelve - low) * mix.fine()) * self.height
+        steepest(self.drive, mix) * self.height
     }
 
-    /// The lamps' light this frame, as a share of what they give at full throttle.
-    pub(super) fn light(&self) -> f32 {
-        (SPARK.0 + (SPARK.1 - SPARK.0) * self.drive) * self.height.powf(HEIGHT_POWER)
+    /// The lamps' light on the waves of `mix` this frame, as a share of what they give at full
+    /// throttle.
+    pub(super) fn light(&self, mix: Mix) -> f32 {
+        // Half way from the squares to the hexagons the light still behaves as the squares' does.
+        let power = blend(SPARK_POWER, mix.hex * mix.hex, mix.fine());
+        (steepest(self.drive, mix) / steepest(1.0, mix)).powf(power) * self.height.powf(HEIGHT_POWER)
     }
+}
+
+/// The steepest tilt of the settled waves of `mix` at `drive` (radians).
+fn steepest(drive: f32, mix: Mix) -> f32 {
+    let tilt = TILT_DEG.map(|(onset, full)| onset + (full - onset) * drive);
+    deg(blend(tilt, mix.hex, mix.fine()))
+}
+
+/// The three patterns' own values (squares, hexagons, twelve-fold) blended for a mix.
+fn blend([squares, hexagons, twelve]: [f32; 3], hex: f32, fine: f32) -> f32 {
+    let low = squares + (hexagons - squares) * hex;
+    low + (twelve - low) * fine
 }
 
 /// `from` one frame closer to `to`, at the growth or the decay time scaled by `pace`; it lands on

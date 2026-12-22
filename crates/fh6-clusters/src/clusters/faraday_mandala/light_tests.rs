@@ -1,0 +1,205 @@
+//! The light on the liquid metal, worked out on the CPU as the kit's shader does it
+//! (`docs/specs/optics.md` section 7: the waves' slope, the mirrored lamps, the metal's reflectance),
+//! so the net and its light are held by tests that need no GPU.
+use super::tests::{bare, revs, Drive};
+use super::*;
+use fh6_kit::math::{vec3, Vec3};
+
+/// The metal shows from the brim to the line of light at the wall; the net is counted a little
+/// inside both (the count of `SKILLS.md`).
+const SEEN: (f32, f32) = (hardware::BRIM.1, WALL_R - 3.0);
+const COUNTED: (f32, f32) = (125.0, 196.0);
+
+/// The lamp's picture as the recipe fades it (`LAMP_FADE_DEG`), without the glass's own relief: its
+/// light towards `dir`, white being [`metal::LAMP_RANGE`] times the light in its middle.
+fn lamp(dir: Vec3) -> f32 {
+    let off = dir.z.clamp(-1.0, 1.0).acos().to_degrees();
+    let t = ((off - 2.0) / (13.0 - 2.0)).clamp(0.0, 1.0);
+    (1.0 - t * t * (3.0 - 2.0 * t)) / metal::LAMP_RANGE
+}
+
+/// The luminance of the metal at `p` (local px), with the shade and the gear change's front over it.
+fn light_at(c: &FaradayMandala, p: Vec2) -> f32 {
+    let (g, m) = (&COCKPIT, &c.metal);
+    let slope = m.standing.sample(p).gradient;
+    let nz = 1.0 / (slope.dot(slope) + 1.0).sqrt();
+    let seen = vec3(-2.0 * nz * nz * slope.x, -2.0 * nz * nz * slope.y, 2.0 * nz * nz - 1.0);
+    let map = lamp(vec3(
+        m.env_rotation[0].dot(seen),
+        m.env_rotation[1].dot(seen),
+        m.env_rotation[2].dot(seen),
+    ));
+    let (ring, metal) = (m.ring.radiance_toward(seen, 0.0), Conductor::mercury().reflectance(nz));
+    let rgb: [f32; 3] = core::array::from_fn(|i| metal[i] * m.env_gain[i] * (map + ring[i]));
+    let away = Vec2::polar(Vec2::ZERO, 1.0, g.arc_start + 0.5 * c.arc_sweep(g) + PI);
+    let shade = metal::shade((p - g.dish).dot(away) / g.metal_r);
+    let front = c
+        .change
+        .front(g.metal_r)
+        .map_or(0.0, |r| 1.0 - (((p - g.dish).length() - r) / FRONT_W).clamp(0.0, 1.0));
+    Color::linear(rgb[0], rgb[1], rgb[2], 1.0).luminance() * (1.0 - shade) * (1.0 - front)
+}
+
+/// The metal's light between the radii `ring`, on a grid of points `step` px apart: a square of
+/// `side` points a side, `None` outside the ring.
+fn picture(c: &FaradayMandala, ring: (f32, f32), step: f32) -> (usize, Vec<Option<f32>>) {
+    let side = (2.0 * ring.1 / step).ceil() as usize + 1;
+    let at = |i: usize| i as f32 * step - ring.1;
+    let points = (0..side * side).map(|i| {
+        let p = vec2(at(i % side), at(i / side));
+        let r = p.length();
+        (r >= ring.0 && r <= ring.1).then(|| if c.metal_dark { 0.0 } else { light_at(c, p) })
+    });
+    (side, points.collect())
+}
+
+/// The metal's mean light, as an eye that does not follow single lines takes it.
+fn mean_light(c: &FaradayMandala) -> f32 {
+    let (_, points) = picture(c, SEEN, 7.0);
+    let seen: Vec<f32> = points.into_iter().flatten().collect();
+    seen.iter().sum::<f32>() / seen.len() as f32
+}
+
+/// The dash after a second at `sig`, every part at rest.
+fn settled(d: &Drive, sig: &Signals) -> FaradayMandala {
+    let mut c = bare();
+    for _ in 0..60 {
+        d.step(&mut c, sig, 1.0 / 60.0);
+    }
+    c
+}
+
+/// Runs `frames` from rest at the first and checks that no frame's mean light stands above both the
+/// settled picture before them and the one after.
+fn assert_no_flare(name: &str, frames: impl IntoIterator<Item = Signals>) {
+    let d = Drive::new();
+    let frames: Vec<Signals> = frames.into_iter().collect();
+    let (Some(first), Some(last)) = (frames.first(), frames.last()) else {
+        panic!("{name}: no frames");
+    };
+    let mut c = settled(&d, first);
+    let before = mean_light(&c);
+    let after = mean_light(&settled(&d, last));
+    // The grid's own noise between two pictures of the same light.
+    let most = before.max(after) * 1.03 + 1e-4;
+    for (i, sig) in frames.iter().enumerate() {
+        d.step(&mut c, sig, 1.0 / 60.0);
+        let now = mean_light(&c);
+        assert!(
+            now <= most,
+            "{name}, frame {i}: the metal flares to {now:.4}, from {before:.4} to {after:.4}"
+        );
+    }
+}
+
+/// `held` with its throttle going from `from` to `to` in `over` frames, then staying there.
+fn pedal(held: Signals, from: f32, to: f32, over: usize) -> impl Iterator<Item = Signals> {
+    (0..=over + 24).map(move |i| Signals {
+        throttle: from + (to - from) * (i as f32 / over as f32).min(1.0),
+        ..held
+    })
+}
+
+#[test]
+fn the_metal_never_flares_with_the_pedal() {
+    // Level metal is the brightest, so waves that lay down under steady lamps would light the whole
+    // dish up (gate R0 of board r13, C1). In every pattern, quick and slow, all the way and part of it.
+    for rpm in [3000.0, 5200.0, 7600.0] {
+        for (from, to, over) in [
+            (1.0, 0.0, 1),
+            (1.0, 0.0, 9),
+            (0.0, 1.0, 1),
+            (0.0, 1.0, 9),
+            (1.0, 0.3, 6),
+        ] {
+            assert_no_flare(
+                &format!("{rpm} rpm, throttle {from} to {to} in {over} frames"),
+                pedal(revs(rpm), from, to, over),
+            );
+        }
+    }
+}
+
+#[test]
+fn the_metal_never_flares_through_a_gear_change() {
+    for (at, down) in [(8460.0, 6420.0), (6600.0, 5000.0), (4300.0, 3250.0)] {
+        let fourth = |rpm| Signals {
+            gear: Gear::Forward(4),
+            ..revs(rpm)
+        };
+        let fall = [revs(at), fourth(at), fourth(0.5 * (at + down)), fourth(down)];
+        let rest = core::iter::repeat_n(fourth(down), 40);
+        assert_no_flare(&format!("upshift from {at} to {down}"), fall.into_iter().chain(rest));
+    }
+}
+
+#[test]
+fn the_metal_never_flares_as_the_limiter_cuts() {
+    let cut = core::iter::once(revs(8500.0)).chain(core::iter::repeat_n(revs(8650.0), 30));
+    assert_no_flare("the limiter's cut", cut);
+}
+
+/// The share of the lit metal that hangs together in one piece, by the count of `SKILLS.md`: lit is
+/// over a fifth of the light of its brightest hundredth, and eight neighbours touch.
+fn largest_piece(side: usize, points: &[Option<f32>]) -> f32 {
+    let mut seen: Vec<f32> = points.iter().flatten().copied().collect();
+    seen.sort_by(f32::total_cmp);
+    let floor = 0.2 * seen[seen.len() * 99 / 100];
+    let mut left: Vec<bool> = points.iter().map(|v| v.is_some_and(|v| v > floor)).collect();
+    let lit = left.iter().filter(|&&on| on).count();
+    let (mut most, mut stack) = (0, Vec::new());
+    for start in 0..left.len() {
+        if !core::mem::take(&mut left[start]) {
+            continue;
+        }
+        stack.push(start);
+        let mut size = 0;
+        while let Some(i) = stack.pop() {
+            size += 1;
+            let (x, y) = (i % side, i / side);
+            for ny in y.saturating_sub(1)..=(y + 1).min(side - 1) {
+                for nx in x.saturating_sub(1)..=(x + 1).min(side - 1) {
+                    if core::mem::take(&mut left[ny * side + nx]) {
+                        stack.push(ny * side + nx);
+                    }
+                }
+            }
+        }
+        most = most.max(size);
+    }
+    most as f32 / lit.max(1) as f32
+}
+
+#[test]
+fn the_waves_join_into_one_net_with_black_slopes() {
+    let d = Drive::new();
+    for throttle in [0.10, 0.42, 1.0] {
+        let c = settled(
+            &d,
+            &Signals {
+                throttle,
+                ..revs(5200.0)
+            },
+        );
+        let (side, points) = picture(&c, COUNTED, 1.0);
+        let share = largest_piece(side, &points);
+        assert!(
+            share > 0.5,
+            "at throttle {throttle} the largest piece holds {share:.2} of the net"
+        );
+        let mut dark: Vec<f32> = points.into_iter().flatten().collect();
+        dark.sort_by(f32::total_cmp);
+        let slope = dark[dark.len() / 20];
+        assert!(
+            slope <= 0.005,
+            "at throttle {throttle} the darkest twentieth shows {slope:.4}"
+        );
+    }
+}
+
+#[test]
+fn two_squares_fit_between_the_gear_and_the_wall_at_3000_rpm() {
+    let c = settled(&Drive::new(), &revs(3000.0));
+    let squares = (WALL_R - hardware::BRIM.1) * c.k / TAU;
+    assert!(squares >= 2.0, "{squares:.2} squares");
+}

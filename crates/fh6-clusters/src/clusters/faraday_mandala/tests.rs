@@ -434,7 +434,7 @@ fn the_rev_arc_runs_from_zero_to_max() {
 
 /// What `update` reads besides the signals, built once per test (no GPU; the fonts are the
 /// kit's embedded fallback, loaded once).
-struct Drive {
+pub(super) struct Drive {
     tokens: Tokens,
     palette: Palette,
     telemetry: FH6TelemetryData,
@@ -445,7 +445,7 @@ struct Drive {
 }
 
 impl Drive {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let tokens = Tokens::default();
         let palette = Palette::family(&tokens, "fluidGenerative");
         let fonts = fh6_kit::Fonts::new().ok();
@@ -466,7 +466,7 @@ impl Drive {
     }
 
     /// One frame of `update` with `sig`.
-    fn step(&self, c: &mut FaradayMandala, sig: &Signals, dt: f32) {
+    pub(super) fn step(&self, c: &mut FaradayMandala, sig: &Signals, dt: f32) {
         c.update(&FrameInput {
             telemetry: &self.telemetry,
             signals: sig,
@@ -570,7 +570,7 @@ fn look(c: &FaradayMandala) -> Look {
 }
 
 /// The dash without its plates or a GPU.
-fn bare() -> FaradayMandala {
+pub(super) fn bare() -> FaradayMandala {
     let t = Tokens::default();
     let fonts = fh6_kit::Fonts::new().ok();
     let Some(f) = fonts.as_ref().map(|f| f.role(FontRole::Display)) else {
@@ -587,7 +587,7 @@ fn bare() -> FaradayMandala {
 }
 
 /// The review car's revs (2021 911 GT3: idle 800, shift 8,439, max 8,700) at `rpm`, flat out in 3rd.
-fn revs(rpm: f32) -> Signals {
+pub(super) fn revs(rpm: f32) -> Signals {
     let on_limiter = rpm >= fh6_kit::LIMITER_IN_PCT * 8700.0;
     Signals {
         rpm,
@@ -1108,15 +1108,15 @@ fn the_limiter_cuts_the_waves_to_a_flat_mirror_and_they_return_after_it() {
     }
     assert!(c.at_shift() && !c.waves.flat(), "the shift still has its waves");
     let at_shift = c.waves.tilt(c.mix);
-    let mut light = c.waves.light();
+    let mut light = c.waves.light(c.mix);
     // 0.3 s on the limiter, bouncing off it every other frame.
     for i in 0..18 {
         road.step(&mut c, if i % 2 == 0 { 8650.0 } else { 8400.0 }, 3);
         assert!(
-            c.waves.light() < light,
+            c.waves.light(c.mix) < light,
             "frame {i}: the cut starts on the limiter's first frame and goes on"
         );
-        light = c.waves.light();
+        light = c.waves.light(c.mix);
     }
     let tilt = c.waves.tilt(c.mix);
     assert!(
@@ -1128,7 +1128,7 @@ fn the_limiter_cuts_the_waves_to_a_flat_mirror_and_they_return_after_it() {
     let mut back = None;
     for i in 1..60 {
         road.step(&mut c, 8460.0, 3);
-        if back.is_none() && c.waves.light() > light {
+        if back.is_none() && c.waves.light(c.mix) > light {
             back = Some(i);
         }
     }
@@ -1451,9 +1451,9 @@ fn a_cut_below_the_engines_max_holds_and_strobes_on_the_cars_own_limiter() {
         c.sig.on_limiter,
         "the limiter at the car's cut, 700 rpm under the engine's max"
     );
-    let light = c.waves.light();
+    let light = c.waves.light(c.mix);
     d.step(&mut c, &car(7990.0), 1.0 / 60.0);
-    assert!(c.waves.light() < light, "the cut starts on the car's own limiter");
+    assert!(c.waves.light(c.mix) < light, "the cut starts on the car's own limiter");
     assert!(c.strobe_light() > 0.0, "the strobe starts on the car's own limiter");
     assert_eq!(FaradayMandala::arc_fraction(&c.sig, 8000.0), 1.0);
 }
