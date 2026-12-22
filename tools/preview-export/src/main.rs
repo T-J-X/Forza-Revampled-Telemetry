@@ -68,6 +68,7 @@ mod gallery;
 mod osd;
 mod states;
 
+use fh6_clusters::review::trip_so_far;
 use fh6_clusters::{catalog, registry};
 use fh6_core::{AppConfig, CarDatabase, FaceLight, LimiterStyle, LogoZone};
 use fh6_gpu::GpuContext;
@@ -441,7 +442,8 @@ fn run() -> Result<()> {
             let data = state.telemetry_for(args.max_rpm);
             let mut t = 0.0;
             for _ in 0..=args.frames {
-                let signals = smoother.update(&data, &cfg, &tokens, DT);
+                let mut signals = smoother.update(&data, &cfg, &tokens, DT);
+                signals.trip = trip_so_far(&data);
                 cluster.update(&FrameInput {
                     telemetry: &data,
                     signals: &signals,
