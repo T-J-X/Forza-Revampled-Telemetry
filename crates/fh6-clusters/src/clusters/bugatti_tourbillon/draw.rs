@@ -314,11 +314,11 @@ fn clear_of(c: Vec2, r0: f32, deg: f32, size: Vec2) -> Vec2 {
     at(c, r0 + (size.x * 0.5 / s).min(size.y * 0.5 / k), deg)
 }
 
-/// The turned steel of a small hub.
-fn steel(c: Vec2, r: f32) -> Gradient {
+/// The turned steel of a small hub, its light multiplied by `k`.
+fn steel(c: Vec2, r: f32, k: f32) -> Gradient {
     Gradient::linear(c - Vec2::splat(r), c + Vec2::splat(r))
-        .stop(0.0, Color::rgb_u32(0xA9_AFB6))
-        .stop(1.0, Color::rgb_u32(0x4A_4F55))
+        .stop(0.0, Color::rgb_u32(0xA9_AFB6).intensity(k))
+        .stop(1.0, Color::rgb_u32(0x4A_4F55).intensity(k))
 }
 
 /// A bearing ruby as reference 02 shows it: a smooth dark stone, its pivot hole dark to the lower
@@ -419,6 +419,24 @@ fn sub_mark(p: &mut Painter<'_>, s: Vec2, k: u32, deg: f32, color: Color) {
 }
 
 impl BugattiTourbillon {
+    /// A still print at level `y`. The one place the shared Face light setting comes in for print: it is
+    /// not on `main` yet, so this is always Real (Project Lead and Lead · Design, 2026-12-22). Hands,
+    /// gear, speed, rubies and the shift and limiter lights never go through it.
+    fn still(&self, color: Color, y: f32) -> Color {
+        printed(color, y)
+    }
+
+    /// A still print in a colour of its own (the red figures, the blue charge marks).
+    fn still_own(&self, rgb: u32) -> Color {
+        let color = Color::rgb_u32(rgb);
+        self.still(color, color.luminance())
+    }
+
+    /// What the still metal's light is multiplied by: the same setting, for metal (Real is 1).
+    fn metal(&self) -> f32 {
+        1.0
+    }
+
     /// Draws everything in the local frame.
     pub(super) fn draw_all(&self, p: &mut Painter<'_>) {
         let pal = self.palette;
@@ -439,19 +457,20 @@ impl BugattiTourbillon {
 
     /// The movement plate, or the procedural housing when its files are missing.
     fn draw_plate(&self, p: &mut Painter<'_>, pal: &Palette, w: [f32; KEYS]) {
-        if self.art.has_plate() && art::blend(p, &self.art.plate, art::PLATE, Color::WHITE, w) {
+        let k = self.metal();
+        if self.art.has_plate() && art::blend(p, &self.art.plate, art::PLATE, Color::WHITE.intensity(k), w) {
             return;
         }
-        let rim = pal.roles.ink.intensity(0.12);
+        let rim = pal.roles.ink.intensity(0.12 * k);
         let face = pal.roles.ink.intensity(0.012);
         for (c, r) in [(L, LR), (RT, RTR), (C, R)] {
-            p.fill(&Shape::circle(c, r + 20.0), pal.roles.ink.intensity(0.03));
+            p.fill(&Shape::circle(c, r + 20.0), pal.roles.ink.intensity(0.03 * k));
             p.fill(&Shape::circle(c, r), face);
             p.stroke(&Shape::circle(c, r + 6.0), rim, Stroke::new(2.0));
         }
         p.stroke(
             &Shape::circle(C, 0.5 * (HEAT_R.0 + HEAT_R.1) * R),
-            pal.roles.ink.intensity(0.076),
+            pal.roles.ink.intensity(0.076 * k),
             Stroke::new((HEAT_R.1 - HEAT_R.0) * R),
         );
         p.fill(&Shape::Polygon { points: &self.window }, pal.roles.oled_black);
@@ -466,7 +485,14 @@ impl BugattiTourbillon {
         }
         let brackets = &self.art.brackets;
         art::turned(p, brackets, C + CAST[0].0, 0.0, Color::BLACK.with_alpha(0.6), w);
-        art::turned(p, brackets, C, 0.0, Color::WHITE.intensity(LEVEL_BRACKETS), w);
+        art::turned(
+            p,
+            brackets,
+            C,
+            0.0,
+            Color::WHITE.intensity(LEVEL_BRACKETS * self.metal()),
+            w,
+        );
     }
 
     /// One wheel (its centre and its turn in degrees) over its soft shadow: its sprite (half
@@ -475,15 +501,16 @@ impl BugattiTourbillon {
         let r = sprite.side * train::TIP_SHARE;
         let rim = Shape::arc(c, r * 0.86, r * 0.26, 0.0, TAU, Cap::Butt);
         p.shadow(&rim, Shadow::new(vec2(2.0, 3.5), 2.2, Color::BLACK.with_alpha(0.8)));
-        let steel = self.palette.roles.ink.intensity(LEVEL_STEEL);
+        let metal = Color::WHITE.intensity(self.metal());
+        let steel = self.palette.roles.ink.intensity(LEVEL_STEEL * self.metal());
         let turn = deg.to_radians();
         if blur {
             p.scoped(|p| {
                 p.set_opacity(0.5);
-                art::turned(p, sprite, c, turn, Color::WHITE, w);
+                art::turned(p, sprite, c, turn, metal, w);
             });
             p.stroke(&Shape::circle(c, r * 0.93), steel.intensity(0.6), Stroke::new(r * 0.14));
-        } else if !art::turned(p, sprite, c, turn, Color::WHITE, w) {
+        } else if !art::turned(p, sprite, c, turn, metal, w) {
             p.stroke(&Shape::circle(c, r * 0.86), steel, Stroke::new(r * 0.2));
         }
     }
@@ -492,8 +519,8 @@ impl BugattiTourbillon {
     /// every 50 km/h or 30 mph, and the unit between 0 and the first numeral (reference 12).
     fn draw_speed_scale(&self, p: &mut Painter<'_>, pal: &Palette) {
         let ink = pal.roles.ink;
-        let white = printed(ink, Y_PRINT);
-        let minor = printed(ink, Y_MINOR);
+        let white = self.still(ink, Y_PRINT);
+        let minor = self.still(ink, Y_MINOR);
         let top = self.speed_top();
         let (nums, step, small, unit): (&[&str], f32, f32, &str) = match self.sig.unit {
             SpeedUnit::Kmh => (&SPEED_NUMS_KMH, 50.0, 10.0, "KM/H"),
@@ -567,7 +594,7 @@ impl BugattiTourbillon {
 
     /// The raised ring's figures (thousands; those at or past the limiter red) and its legend.
     fn draw_rev_print(&self, p: &mut Painter<'_>, pal: &Palette) {
-        let white = printed(pal.roles.ink, Y_PRINT);
+        let white = self.still(pal.roles.ink, Y_PRINT);
         let limiter = self.band().map(|(_, lim)| lim);
         for k in (0..=self.scale.top_k as usize).step_by(self.scale.numeral_step() as usize) {
             let Some(text) = NUMERALS.get(k) else {
@@ -575,7 +602,7 @@ impl BugattiTourbillon {
             };
             let rpm = k as f32 * 1000.0;
             let color = if limiter.is_some_and(|lim| rpm >= lim) {
-                Color::rgb_u32(RED_FIGURE)
+                self.still_own(RED_FIGURE)
             } else {
                 white
             };
@@ -601,7 +628,7 @@ impl BugattiTourbillon {
             &band(C, ZONE_RING, a0 - 0.8, end, LINE_BED_W),
             Color::rgb_u32(0x05_0506),
         );
-        p.fill(&band(C, ZONE_RING, a0, end, LINE_W), Color::rgb_u32(LINE_PRINT));
+        p.fill(&band(C, ZONE_RING, a0, end, LINE_W), self.still_own(LINE_PRINT));
         let tip = self.zone.tip(pal);
         let held = if tip == Tip::Zone {
             end
@@ -716,18 +743,19 @@ impl BugattiTourbillon {
             SpeedUnit::Mph => "mph",
         };
         let (pos, cap) = marks.unit;
-        label(p, pos, unit, self.faces.label, cap, printed(pal.roles.ink, Y_LABEL));
+        label(p, pos, unit, self.faces.label, cap, self.still(pal.roles.ink, Y_LABEL));
         if let Some((pos, size)) = marks.logo {
             // The shared zone's dial variant is the ink at alpha 215.
             let full = pal.roles.ink.luminance().max(1e-3) * 215.0 / 255.0;
+            let level = self.still(pal.roles.ink, Y_LOGO).luminance();
             let zone = Rect::from_center_size(pos, size);
             p.scoped(|p| {
-                p.set_opacity((Y_LOGO / full).min(1.0));
+                p.set_opacity((level / full).min(1.0));
                 logo_zone(p, zone, &self.logo_brand, self.faces.wide, LogoVariant::Dial, pal);
             });
         }
         if let Some((text, pos, cap, widest)) = marks.text {
-            let style = centred(self.faces.gear, cap, printed(pal.roles.ink, Y_LOGO)).tracking(0.14);
+            let style = centred(self.faces.gear, cap, self.still(pal.roles.ink, Y_LOGO)).tracking(0.14);
             let wide = p.measure(text, &style).width;
             let cap = if wide > widest {
                 (cap * widest / wide).max(NAME_MIN_CAP)
@@ -741,9 +769,9 @@ impl BugattiTourbillon {
     /// The left dial's first sub-dial: tyre temperatures from 50 to 130 °C, the front over the top
     /// half and the rear over the bottom. The maker's lettering round the dial is cut into the plate.
     fn draw_tyres(&self, p: &mut Painter<'_>, pal: &Palette) {
-        let white = printed(pal.roles.ink, Y_PRINT);
-        let red = Color::rgb_u32(RED);
-        let red_figure = Color::rgb_u32(RED_FIGURE);
+        let white = self.still(pal.roles.ink, Y_PRINT);
+        let red = self.still_own(RED);
+        let red_figure = self.still_own(RED_FIGURE);
         let font = self.faces.dial;
         let cap = 12.0 * BARLOW_CAP;
         let s = SUBS[0];
@@ -758,11 +786,12 @@ impl BugattiTourbillon {
             let y = side * 12.0;
             label(p, s + vec2(-0.50 * SUB_R, y), "50°", font, cap, white);
             label(p, s + vec2(0.52 * SUB_R, y), "130°", font, cap, red_figure);
-            label(p, s + vec2(2.0, side * 0.58 * SUB_R), "90°", font, cap, white);
+            // Beside the hands' upright, so a tyre near 90 °C never hides its own figure.
+            label(p, s + vec2(13.0, side * 0.60 * SUB_R), "90°", font, cap, white);
         }
         p.fill(
             &Shape::round_rect(Rect::from_center_size(s, vec2(1.72 * SUB_R, 5.0)), 1.5),
-            Color::rgb_u32(0x4A_4E54),
+            Color::rgb_u32(0x4A_4E54).intensity(self.metal()),
         );
         // A tyre and its axle: the front pair reads up, the rear pair down.
         for (y, axle) in [(-16.0, "F"), (16.0, "R")] {
@@ -779,8 +808,8 @@ impl BugattiTourbillon {
 
     /// The left dial's other two sub-dials: boost (bar) and fuel.
     fn draw_boost_and_fuel(&self, p: &mut Painter<'_>, pal: &Palette) {
-        let white = printed(pal.roles.ink, Y_PRINT);
-        let red = Color::rgb_u32(RED);
+        let white = self.still(pal.roles.ink, Y_PRINT);
+        let red = self.still_own(RED);
         for (s, nums, legend, hand, fuel) in [
             (SUBS[1], BOOST_NUMS, "BOOST BAR", self.sat[4].value(), false),
             (SUBS[2], FUEL_NUMS, "CARBURANT", self.sat[5].value(), true),
@@ -822,7 +851,7 @@ impl BugattiTourbillon {
 
     /// The turned hub over a sub-dial's hand.
     fn draw_sub_hub(&self, p: &mut Painter<'_>, s: Vec2) {
-        p.fill(&Shape::circle(s, 5.5), steel(s, 5.5));
+        p.fill(&Shape::circle(s, 5.5), steel(s, 5.5, self.metal()));
         p.stroke(&Shape::circle(s, 5.5), Color::rgb_u32(0x0A_0A0B), Stroke::new(1.0));
     }
 
@@ -832,8 +861,8 @@ impl BugattiTourbillon {
     fn draw_right(&self, p: &mut Painter<'_>, pal: &Palette, w: [f32; KEYS]) {
         const RUBY_AT: [f32; 4] = [0.0, 90.0, 180.0, 270.0];
         let ink = pal.roles.ink;
-        let white = printed(ink, Y_PRINT);
-        let minor = printed(ink, Y_MINOR);
+        let white = self.still(ink, Y_PRINT);
+        let minor = self.still(ink, Y_MINOR);
         let font = self.faces.dial;
         for deg in RUBY_AT {
             let c = at(RT, 0.28 * RTR, deg);
@@ -873,11 +902,11 @@ impl BugattiTourbillon {
         for (i, text) in TORQUE_NUMS.iter().enumerate() {
             raised(p, at(RT, 0.612 * RTR, t_deg(i as f32 / 5.0)), 0.0, text, &style);
         }
-        let blue = Color::rgb_u32(CHARGE_BLUE);
+        let blue = self.still_own(CHARGE_BLUE);
         for deg in CHARGE_DEG {
             tick(p, RT, 0.520 * RTR, 0.555 * RTR, deg, 2.4, blue);
         }
-        let charge = centred(self.faces.label, 11.0 * BARLOW_CAP, Color::rgb_u32(CHARGE_LABEL));
+        let charge = centred(self.faces.label, 11.0 * BARLOW_CAP, self.still_own(CHARGE_LABEL));
         arc_text(p, RT, 0.612 * RTR, 197.0, "CHARGE", &charge, 0.4);
         let unit = centred(self.faces.label, 9.0 * BARLOW_CAP, white);
         arc_text(p, RT, 0.612 * RTR, 158.0, "NM X100", &unit, 0.2);
@@ -902,7 +931,7 @@ impl BugattiTourbillon {
             0.52 * RTR,
             w,
         );
-        p.fill(&Shape::circle(RT, 9.0), steel(RT, 9.0));
+        p.fill(&Shape::circle(RT, 9.0), steel(RT, 9.0, self.metal()));
         p.stroke(&Shape::circle(RT, 9.0), Color::rgb_u32(0x11_1111), Stroke::new(1.0));
         p.fill(&Shape::circle(RT, 4.0), Color::rgb_u32(0x26_292D));
     }
@@ -936,8 +965,8 @@ impl BugattiTourbillon {
         let speed = SPEED_START_DEG + SPEED_SWEEP_DEG * v / top;
         self.draw_hand(p, &self.art.hand_rpm, (C, rev), 0.575 * R, w);
         self.draw_hand(p, &self.art.hand_speed, (C, speed), 0.84 * R, w);
-        if !art::turned(p, &self.art.hub_cap, C, 0.0, Color::WHITE, w) {
-            p.fill(&Shape::circle(C, 13.0), steel(C, 13.0));
+        if !art::turned(p, &self.art.hub_cap, C, 0.0, Color::WHITE.intensity(self.metal()), w) {
+            p.fill(&Shape::circle(C, 13.0), steel(C, 13.0, self.metal()));
             p.fill(&Shape::circle(C, 4.0), pal.roles.oled_black);
         }
     }

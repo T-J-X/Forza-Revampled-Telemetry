@@ -392,3 +392,18 @@ The rev indication is the rev-limiter law's golden rule applied to a bespoke das
 | The gear letter pulses at 2 Hz on the limiter (HeroGear) | RL20: the gear's own cue, away from the ruby strobe | Lead · Design R0 on v2.8: "RL20 yes" |
 | Static print (RL18): every printed scale, numeral, label and hub is drawn through `printed()`, which sets its luminance to its board level and never over 0.19; the logo zone draws at the same cap; a full tank dims the fuel hand to the cap | RL18 and DESIGN_BAR §4 (OLED care) | static-parts check in the closing review |
 | (Plate v3, replaced by the plain faces of board v2.8 above; the bake and the frost are kept) The plate's sub-dial faces: Clous de Paris baked constant across the light keys, under an even ComfyUI SDXL frost (seed 25025, three untiled windows of the neutral 4096 px master, box-averaged 8:1 and clamped at 2 sd), each face brought to a mean of 0.03 | Lead · Design and Asset check sent plate v2's frost back (mottled stone, quadrant clustering); the clous are the board's identity | plate v3 crops in `D:\FH6\dashes\bugatti_tourbillon\renders\2026-12-16_plate_v3\` |
+
+### 11.w Boards v2.9 to v2.9d (2026-12-16 to 2026-12-22): departures from the real cluster
+
+| Departure or choice | Why |
+|---|---|
+| The steel rev ring takes the colours of tempered steel (straw to blue) behind the rev hand and holds one steady red on the limiter | The rev indication built into the dial's own metal; the real car has none, and nothing is added beside the dial |
+| The rubies light one by one at 80, 86, 92 and 97 % of the shift point | The real bearings, used as the build-up cue |
+| The gear turns red from the shift point and pulses at 2 Hz on the limiter | The gear's own cue (RL20) |
+| CRAFTED and BY TJX are cut into the left carrier, 99 – ∞ stands on the power ring | TJX, 2026-12-16: imprinted or embossed, never white text laid on the metal; credit TJX |
+| The window's bottom row carries the current car's logo, or the driver's name; a square or oval badge stands at the right in a 50 x 34 px slot and the unit moves under the speed | TJX's logo rule on every dash; the real window shows no logo |
+| The left dial's first sub-dial shows tyre temperatures, front over rear, with a tyre icon and F or R | Forza sends no oil or coolant temperature |
+| Its "90°" stands 13 px right of the dial's centre line (the real one is centred) | Both hands stand near upright at working temperature and hid the 9 |
+| Labels of 7.5 to 8 px (BOOST BAR, CARBURANT, TOURS MINUTE, NM X100) | 1:1 with the real dial's own small print; none is a glance reading |
+| The racks and levers in the open ring are traced from reference 02 and stand still | The photo shows one position; which hand each rack follows is not known, so none is animated |
+| On the limiter the rev hand stands at the bounce's peak | Its tip flickered at 30 Hz |

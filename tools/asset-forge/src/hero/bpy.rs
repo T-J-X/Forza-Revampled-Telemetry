@@ -138,6 +138,10 @@ def mat_metal(d):
         h = noise(nt, vec3(nt, x, y, z), 1.0 / grain, 6.0)
     if tang is not None and aniso > 0:
         setin(bs, 'Anisotropic', aniso)
+        if d.get('across', False):
+            # Grooves scatter light across themselves, so real turned metal shines towards the light
+            # and away from it. Off by default: the older sets are lit for the other direction.
+            setin(bs, 'Anisotropic Rotation', 0.25)
         nm = node(nt, 'ShaderNodeVectorMath', operation='NORMALIZE')
         lk(nt, tang, nm.inputs[0])
         lk(nt, nm.outputs[0], bs.inputs['Tangent'])
@@ -449,8 +453,36 @@ BUILDERS = {
     'leather': mat_leather, 'alcantara': mat_alcantara, 'emission': mat_emission,
 }
 
+def eye_lean(m, eye):
+    # The camera is parallel, so a flat face mirrors one spot of the room and reads as flat paint. A
+    # driver's eye sees each part under its own angle: lean the shading normal by half that angle.
+    nt = m.node_tree
+    bs = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+    if bs is None:
+        return
+    geo = node(nt, 'ShaderNodeNewGeometry')
+    off = node(nt, 'ShaderNodeVectorMath', operation='SUBTRACT')
+    lk(nt, geo.outputs['Position'], off.inputs[0])
+    off.inputs[1].default_value = (eye['x'], eye['y'], 0.0)
+    flat = node(nt, 'ShaderNodeVectorMath', operation='MULTIPLY')
+    lk(nt, off.outputs[0], flat.inputs[0])
+    k = 0.5 / eye['distance']
+    flat.inputs[1].default_value = (k, k, 0.0)
+    add = node(nt, 'ShaderNodeVectorMath', operation='ADD')
+    lk(nt, geo.outputs['Normal'], add.inputs[0])
+    lk(nt, flat.outputs[0], add.inputs[1])
+    nm = node(nt, 'ShaderNodeVectorMath', operation='NORMALIZE')
+    lk(nt, add.outputs[0], nm.inputs[0])
+    to = bs.inputs['Normal']
+    if to.is_linked:
+        b = to.links[0].from_node
+        to = b.inputs['Normal']
+    lk(nt, nm.outputs[0], to)
+
 def make_mat(d):
     m = BUILDERS.get(d.get('kind'), mat_dielectric)(d)
+    if P.get('eye'):
+        eye_lean(m, P['eye'])
     m['forge_rough'] = float(d.get('rough', 0.5))
     m['forge_metal'] = 1.0 if d.get('kind') in ('metal', 'guilloche') else (0.6 if d.get('kind') == 'carbon' else 0.0)
     return m

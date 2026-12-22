@@ -14,10 +14,10 @@
 //!   left dial's three plain black sub-dials sunk in polished bezels; the right dial's titanium X
 //!   and the dark seats of its ruby bearings (the cluster draws the rubies). Rendered at the rest key and the two G-swing
 //!   keys; the cluster blends them with lateral G.
-//! - **Sprites (same studio, square ortho frames, pivot at the centre):** the 24-tooth wheel of the
-//!   gear train (a toothed rim, crossed spokes, the dark seat of its ruby), the 40-tooth
-//!   centre wheel, the right dial's 18-tooth wheel, the hands' turned hub cap, the 10-leaf pinion,
-//!   the rack and the hands (rev, speed, the three sub-dial hands, power and torque). The cluster
+//! - **Sprites (same studio, square ortho frames, pivot at the centre):** the 30-tooth wheel of the
+//!   gear train (a toothed rim, crossed spokes, the dark seat of its ruby) and the right dial's
+//!   18-tooth wheel, both lit evenly all round, the hands' turned hub cap and the hands (rev,
+//!   speed, the three sub-dial hands, power and torque). The cluster
 //!   turns them at run time, so none of them is baked into the plate. The rev instrument is the
 //!   real dial's red zone, which the kit draws (board v2.9: no shift rubies).
 //!
@@ -51,15 +51,16 @@
 //! (local card, under the local GPU lock). The cluster draws its procedural hardware when the
 //! files are missing.
 use crate::ctx::Ctx;
-use crate::error::{io_err, Result};
+use crate::error::{io_err, tool_err, Result};
 use crate::hero::frame::{self, Frame};
 use crate::hero::geom::{self, Mesh, Outline};
 use crate::hero::mat::{self, metal, Mat};
-use crate::hero::part::Part;
-use crate::hero::rig::Light;
+use crate::hero::part::{Part, Shape};
+use crate::hero::rig::{Light, Rig, SWING};
 use crate::hero::texture::{self, Recipe};
 use crate::hero::{Passes, Scene};
 use crate::img;
+use serde_json::Value;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
@@ -131,9 +132,6 @@ const FACE_GAIN_MAX: f32 = 4.0;
 /// The speed hand's length as a share of the centre radius (board v2.8: reference 02 measured
 /// with a protractor, the real tip reaches the speed scale).
 const SPEED_HAND: f32 = 0.84;
-/// The centre wheel's pitch radius: its tips at the cluster's `CENTRE_WHEEL_R` (0.30 R less a
-/// wheel's pitch radius less 1 px).
-const CENTRE_PITCH_R: f32 = 0.30 * g::C[2] - g::WHEEL[0] - 1.0 - 2.5;
 /// The right dial's four wheels under its rubies (board v2.8): pitch radius and the ruby's.
 const RIGHT_WHEEL_R: f32 = 0.125 * g::RT[2];
 const RIGHT_JEWEL_R: f32 = 0.04 * g::RT[2];
@@ -154,6 +152,9 @@ const FACE_R: f32 = g::SUB_R - 1.0;
 /// The plate renders this many stops down (Blender view exposure), so the 16-bit master keeps
 /// the glints above 1.0 that Standard view would clip; [`balance_plate`] scales them back.
 const PLATE_STOPS: f32 = -3.0;
+/// Every master renders at this scale and is levelled before it is filtered down: levelled after, a
+/// hot 1 px edge kept its stairs, because one bright sample won the whole pixel.
+const MASTER_SCALE: f32 = 2.0;
 /// The housing skin a study render asks for (`BUGATTI_SKIN`: black_titanium, rose_gold,
 /// burnt_titanium, forged_carbon, white_ceramic or obsidian; TJX, 2026-12-16: "different metals / materials / colorways").
 /// Unset for the shipped plate, which is the real car's aluminium.
@@ -195,7 +196,7 @@ mod g {
     /// The housing's left half outline, measured on reference 02 (board v2.9b) as offsets from the
     /// centre dial in photo px ([`REF`] scales them): the top, down the straight flank, round the
     /// pod, then the concave underside. The right half mirrors it.
-    pub const HULL: [[f32; 2]; 32] = [
+    pub const HULL: [[f32; 2]; 35] = [
         [0.0, -225.0],
         [-52.0, -220.0],
         [-92.0, -208.0],
@@ -206,12 +207,15 @@ mod g {
         [-292.0, -97.0],
         [-322.0, -78.0],
         [-352.0, -59.0],
-        [-392.0, -31.0],
-        [-416.0, -13.0],
-        [-438.0, 8.0],
-        [-458.0, 35.0],
-        [-476.0, 70.0],
-        [-488.0, 115.0],
+        [-391.5, -31.0],
+        [-415.5, -8.0],
+        [-431.0, 8.0],
+        [-445.0, 24.0],
+        [-457.5, 40.0],
+        [-467.0, 56.0],
+        [-474.5, 72.0],
+        [-480.5, 88.0],
+        [-487.0, 115.0],
         [-490.0, 145.0],
         [-482.0, 185.0],
         [-464.0, 225.0],
@@ -283,17 +287,307 @@ mod g {
         [-183.0, 195.0],
         [-171.0, 162.0],
     ];
-    /// The lower opening's hole.
-    pub const LOWER_IN: [[f32; 2]; 9] = [
-        [-158.0, 167.0],
-        [-151.0, 171.0],
-        [-117.0, 197.0],
-        [-116.0, 203.0],
-        [-126.0, 213.0],
-        [-171.0, 236.0],
-        [-179.0, 232.0],
-        [-171.0, 200.0],
-        [-164.0, 169.0],
+    /// The lower opening's hole, retraced on both sides at 7x (2026-12-22): it runs out to the pin in
+    /// the window-side corner.
+    pub const LOWER_IN: [[f32; 2]; 13] = [
+        [-160.0, 164.0],
+        [-153.0, 167.0],
+        [-144.0, 174.5],
+        [-119.0, 194.0],
+        [-104.5, 196.0],
+        [-101.5, 200.0],
+        [-104.5, 205.0],
+        [-127.0, 214.5],
+        [-173.0, 237.0],
+        [-181.0, 234.5],
+        [-184.0, 226.0],
+        [-178.5, 200.0],
+        [-166.5, 168.0],
+    ];
+
+    // The movement seen through the open ring and the cross, traced on reference 02 (photo offsets
+    // from the centre dial) from its contours at 8x, 2026-12-22.
+    /// The toothed rack at 11 o'clock and the arm that holds it to the cock.
+    pub const RACK_11: [[f32; 2]; 28] = [
+        [-17.0, -126.4],
+        [-29.4, -126.6],
+        [-40.4, -124.2],
+        [-43.0, -125.0],
+        [-45.9, -127.9],
+        [-46.4, -135.0],
+        [-47.8, -135.2],
+        [-55.6, -131.8],
+        [-57.9, -128.4],
+        [-63.9, -123.5],
+        [-64.1, -121.6],
+        [-62.1, -119.2],
+        [-58.2, -119.5],
+        [-57.1, -117.4],
+        [-60.6, -115.7],
+        [-61.2, -114.1],
+        [-60.4, -113.5],
+        [-56.1, -114.1],
+        [-55.4, -112.5],
+        [-58.9, -110.2],
+        [-59.4, -108.6],
+        [-57.4, -108.1],
+        [-54.2, -109.0],
+        [-50.4, -109.4],
+        [-51.5, -114.6],
+        [-49.0, -118.4],
+        [-36.6, -121.9],
+        [-17.0, -122.6],
+    ];
+    /// The thin blade that leans on that arm.
+    pub const BLADE_11: [[f32; 2]; 7] = [
+        [-34.9, -139.7],
+        [-33.5, -139.6],
+        [-25.2, -127.6],
+        [-21.4, -119.6],
+        [-22.9, -118.8],
+        [-26.4, -125.8],
+        [-34.7, -137.4],
+    ];
+    /// The sliver of the frame beside the tab at 11 o'clock.
+    pub const CLIP_11: [[f32; 2]; 6] = [
+        [-68.5, -124.9],
+        [-69.9, -124.9],
+        [-78.9, -118.9],
+        [-79.0, -117.6],
+        [-76.4, -117.4],
+        [-72.2, -120.0],
+    ];
+    /// The toothed rack at 1 o'clock.
+    pub const RACK_1: [[f32; 2]; 27] = [
+        [42.0, -137.3],
+        [45.2, -135.5],
+        [46.1, -132.4],
+        [48.8, -128.2],
+        [50.9, -121.8],
+        [50.8, -120.1],
+        [52.1, -116.4],
+        [54.6, -112.0],
+        [52.8, -109.9],
+        [44.1, -111.9],
+        [33.6, -115.6],
+        [34.9, -118.2],
+        [31.6, -121.1],
+        [31.4, -122.8],
+        [33.2, -123.2],
+        [35.8, -121.6],
+        [37.5, -122.5],
+        [37.2, -124.0],
+        [34.2, -126.4],
+        [34.1, -127.8],
+        [36.1, -128.2],
+        [38.8, -126.4],
+        [40.3, -127.2],
+        [40.2, -128.7],
+        [37.2, -131.2],
+        [37.1, -132.3],
+        [40.0, -137.1],
+    ];
+    /// The long lever that leaves it for the tab.
+    pub const LEVER_1: [[f32; 2]; 12] = [
+        [46.6, -135.2],
+        [50.9, -133.8],
+        [50.9, -127.4],
+        [62.4, -113.8],
+        [69.4, -108.4],
+        [82.5, -101.8],
+        [81.2, -100.2],
+        [78.4, -101.0],
+        [64.4, -108.2],
+        [60.8, -111.6],
+        [50.6, -122.2],
+        [47.0, -128.0],
+    ];
+    /// The short lever under it.
+    pub const FORK_1: [[f32; 2]; 12] = [
+        [52.1, -113.0],
+        [54.9, -112.0],
+        [58.2, -109.1],
+        [59.9, -109.0],
+        [61.0, -110.4],
+        [63.6, -108.6],
+        [63.2, -106.0],
+        [67.5, -101.8],
+        [67.9, -100.4],
+        [67.1, -100.0],
+        [59.6, -104.5],
+        [52.6, -109.7],
+    ];
+    /// The broad lever past the tab at 2 o'clock.
+    pub const LEVER_2: [[f32; 2]; 7] = [
+        [97.0, -81.5],
+        [101.5, -86.0],
+        [112.6, -76.2],
+        [122.0, -70.2],
+        [124.8, -65.4],
+        [122.5, -65.0],
+        [110.6, -71.2],
+    ];
+    /// The toothed rack at 2 o'clock with the spine that carries it.
+    pub const RACK_2: [[f32; 2]; 34] = [
+        [126.4, -62.9],
+        [125.4, -62.9],
+        [124.5, -61.8],
+        [125.7, -58.2],
+        [124.5, -56.9],
+        [123.2, -57.4],
+        [121.5, -60.1],
+        [119.8, -60.1],
+        [119.4, -58.6],
+        [121.0, -55.6],
+        [120.4, -54.1],
+        [118.9, -54.2],
+        [116.5, -57.1],
+        [114.9, -56.9],
+        [114.7, -55.2],
+        [116.4, -52.7],
+        [115.5, -51.0],
+        [114.3, -51.0],
+        [111.6, -53.9],
+        [110.2, -53.4],
+        [110.3, -51.5],
+        [111.9, -49.8],
+        [111.9, -48.4],
+        [109.2, -46.6],
+        [110.0, -43.9],
+        [112.6, -44.2],
+        [124.6, -53.0],
+        [129.0, -53.4],
+        [131.2, -47.9],
+        [130.9, -44.0],
+        [131.4, -40.0],
+        [133.9, -39.2],
+        [133.2, -46.2],
+        [130.2, -55.5],
+    ];
+    /// The curved lever at half past two.
+    pub const LEVER_3: [[f32; 2]; 9] = [
+        [137.0, -37.4],
+        [133.2, -37.1],
+        [129.0, -34.9],
+        [118.8, -27.1],
+        [115.6, -23.9],
+        [116.2, -19.0],
+        [118.6, -19.8],
+        [125.4, -27.1],
+        [137.0, -34.8],
+    ];
+    /// The forked lever under it.
+    pub const LEVER_3B: [[f32; 2]; 15] = [
+        [135.2, -34.0],
+        [133.9, -31.9],
+        [133.6, -28.5],
+        [132.1, -26.8],
+        [129.6, -25.4],
+        [123.9, -14.0],
+        [118.3, -6.5],
+        [118.2, -2.2],
+        [119.4, -2.2],
+        [120.9, -3.5],
+        [124.9, -8.9],
+        [132.0, -21.6],
+        [133.5, -22.8],
+        [137.2, -23.4],
+        [137.2, -33.4],
+    ];
+    /// The bar just past three.
+    pub const BAR_3: [[f32; 2]; 7] = [
+        [117.4, 8.3],
+        [117.6, 11.0],
+        [128.6, 13.0],
+        [136.6, 15.1],
+        [137.2, 12.5],
+        [132.0, 10.9],
+        [120.8, 8.5],
+    ];
+    /// The bar just past nine.
+    pub const BAR_9: [[f32; 2]; 8] = [
+        [-136.5, -44.0],
+        [-130.6, -42.2],
+        [-118.4, -37.3],
+        [-112.4, -36.4],
+        [-113.0, -33.2],
+        [-120.0, -36.0],
+        [-131.6, -40.4],
+        [-136.6, -41.2],
+    ];
+    /// The two crossing levers in the cross's left window.
+    pub const LEVER_L: [[f32; 2]; 23] = [
+        [-79.5, -38.2],
+        [-71.5, -33.1],
+        [-61.4, -29.0],
+        [-51.6, -26.4],
+        [-42.6, -25.6],
+        [-38.5, -23.5],
+        [-48.9, -23.9],
+        [-49.8, -22.8],
+        [-49.4, -21.0],
+        [-37.5, -16.5],
+        [-29.0, -9.6],
+        [-31.8, -9.3],
+        [-36.8, -13.7],
+        [-46.4, -17.8],
+        [-56.9, -19.2],
+        [-67.0, -18.2],
+        [-66.4, -20.6],
+        [-53.4, -21.2],
+        [-52.2, -23.5],
+        [-54.6, -25.6],
+        [-61.6, -27.2],
+        [-71.2, -31.2],
+        [-79.5, -36.0],
+    ];
+    /// The toothed rack in the cross's right window.
+    pub const RACK_R: [[f32; 2]; 21] = [
+        [73.6, -44.4],
+        [69.8, -42.0],
+        [69.0, -40.2],
+        [66.4, -39.8],
+        [65.0, -38.8],
+        [65.1, -37.2],
+        [69.4, -37.1],
+        [70.4, -35.9],
+        [69.7, -34.8],
+        [66.6, -33.6],
+        [66.0, -32.0],
+        [67.2, -31.1],
+        [70.2, -31.8],
+        [71.6, -30.8],
+        [71.1, -29.5],
+        [67.9, -28.0],
+        [67.3, -26.5],
+        [68.0, -25.8],
+        [70.2, -26.0],
+        [75.4, -28.6],
+        [75.9, -32.4],
+    ];
+    /// The forked lever in the cross's right window.
+    pub const LEVER_R: [[f32; 2]; 21] = [
+        [24.0, -11.5],
+        [28.4, -14.2],
+        [29.5, -14.0],
+        [31.6, -7.6],
+        [37.6, -3.0],
+        [42.2, 1.8],
+        [51.9, 6.9],
+        [63.8, 9.8],
+        [68.5, 13.2],
+        [67.6, 15.0],
+        [52.1, 13.1],
+        [31.2, 13.6],
+        [27.0, 10.0],
+        [31.4, 11.8],
+        [35.1, 11.2],
+        [48.2, 10.7],
+        [49.4, 9.0],
+        [41.2, 3.8],
+        [36.4, -0.2],
+        [30.6, -3.6],
+        [24.5, -7.0],
     ];
     /// Sub-dial radius and centres (left dial).
     pub const SUB_R: f32 = 57.0;
@@ -316,6 +610,48 @@ fn outline(points: Vec<[f32; 2]>) -> Outline {
         o.points.reverse();
     }
     o
+}
+
+/// A part traced on reference 02: photo offsets from the centre dial, in plate px.
+fn traced(points: &[[f32; 2]]) -> Outline {
+    outline(
+        points
+            .iter()
+            .map(|p| [g::C[0] + p[0] * g::REF, g::C[1] + p[1] * g::REF])
+            .collect(),
+    )
+}
+
+/// A slim rack whose back runs `from` to `to` (photo offsets), its `teeth` pointing down.
+fn straight_rack(from: [f32; 2], to: [f32; 2], teeth: usize) -> Vec<[f32; 2]> {
+    let (dx, dy) = (to[0] - from[0], to[1] - from[1]);
+    let l = dx.hypot(dy).max(1.0);
+    let (u, n) = ([dx / l, dy / l], [-dy / l, dx / l]);
+    let at = |s: f32, d: f32| [from[0] + u[0] * s + n[0] * d, from[1] + u[1] * s + n[1] * d];
+    let pitch = l / teeth as f32;
+    let mut pts = vec![at(0.0, 0.0), at(l, 0.0)];
+    for k in (0..teeth).rev() {
+        let s = pitch * k as f32;
+        pts.extend([
+            at(s + pitch * 0.92, 2.6),
+            at(s + pitch * 0.74, 6.4),
+            at(s + pitch * 0.40, 6.4),
+            at(s + pitch * 0.22, 2.6),
+        ]);
+    }
+    pts
+}
+
+/// A screwed tab at 12 o'clock: straight sides `w` px either way from `r0` out to `r1`, where it
+/// flares into the tick ring with fillets of `q` px, as the open ring's rounded corners show.
+fn tab(cx: f32, cy: f32, w: f32, r0: f32, r1: f32, q: f32) -> Outline {
+    let mut right = vec![[w - 1.6, -r0], [w, -r0 - 1.6]];
+    for k in 0..=6 {
+        let (s, c) = (k as f32 * std::f32::consts::FRAC_PI_2 / 6.0).sin_cos();
+        right.push([w + q - q * c, -(r1 - q) - q * s]);
+    }
+    let left: Vec<[f32; 2]> = right.iter().rev().map(|p| [-p[0], p[1]]).collect();
+    outline(right.into_iter().chain(left).map(|p| [cx + p[0], cy + p[1]]).collect())
 }
 
 /// `o` rotated `deg` degrees clockwise on screen round `about`.
@@ -392,7 +728,7 @@ fn hull() -> Outline {
 fn opening_edges(upper: &[[f32; 2]], lower: &[[f32; 2]]) -> Vec<Outline> {
     let mut v = Vec::new();
     for sx in [1.0_f32, -1.0] {
-        for (edge, r) in [(upper, 4.0), (lower, 3.0)] {
+        for (edge, r) in [(upper, 9.0), (lower, 7.0)] {
             let at = |p: &[f32; 2]| [g::C[0] + sx * p[0] * g::REF, g::C[1] + p[1] * g::REF];
             v.push(rounded(&edge.iter().map(at).collect::<Vec<_>>(), r));
         }
@@ -432,6 +768,17 @@ fn carrier_window(x: f32, y: f32) -> f32 {
         .map(|q| (x - q[0]).hypot(y - q[1]) - g::SUB_R - 10.0)
         .fold(f32::MAX, f32::min);
     smin(smin(0.80 * lr - rr, subs, 4.0), rr - 0.36 * lr, 3.0)
+}
+
+/// The left carrier's raised plates as one distance (positive inside; reference 02 at 7x): out to
+/// 0.93 of the pod, and up to 4 px from each sub-dial, with rounded ends.
+fn carrier_plate(x: f32, y: f32) -> f32 {
+    let [lx, ly, lr] = g::L;
+    let subs = g::SUBS
+        .iter()
+        .map(|q| (x - q[0]).hypot(y - q[1]) - g::SUB_R - 4.0)
+        .fold(f32::MAX, f32::min);
+    smin(0.93 * lr - (x - lx).hypot(y - ly), subs, 6.0)
 }
 
 /// The four rounded windows between the arms of an X of half-width `arm` inside radius `r`
@@ -522,6 +869,159 @@ fn inner_distance(o: &Outline, x: f32, y: f32) -> f32 {
 fn round_over(d: f32, r: f32) -> f32 {
     let u = (r - d).clamp(0.0, r);
     (r * r - u * u).max(0.0).sqrt()
+}
+
+/// A side pod's hole in the casting and the polished cone that falls from its rim to the dial.
+struct Pod {
+    at: [f32; 2],
+    /// Radius of the hole (px).
+    hole: f32,
+    /// Width of the cone (px).
+    cone: f32,
+}
+
+/// The two side pods (reference 02).
+const PODS: [Pod; 2] = [
+    Pod {
+        at: [g::L[0], g::L[1]],
+        hole: g::L[2] - 1.0,
+        cone: 8.5,
+    },
+    Pod {
+        at: [g::RT[0], g::RT[1]],
+        hole: g::RT[2] + 4.5,
+        cone: 10.0,
+    },
+];
+
+/// Width of the even flank outside a pod's crest (px).
+const FLANK: f32 = 9.5;
+
+/// Where the dark groove runs behind the casting's outer rail (px in from the edge).
+const GROOVE: f32 = 4.0;
+
+/// Width of the bright rail outside the groove (px), bevelled at [`CHAMFER`].
+const RAIL: f32 = 2.6;
+
+/// Px by which the traced outline ([`hull`]) is let out: the photo's edge runs that much outside it.
+const LET_OUT: f32 = 1.0;
+
+/// The gap between the main dial's radius and the casting's hole (px).
+const DIAL_GAP: f32 = 0.8;
+
+/// The arch's inner edge, px across from its bright line and the slope there in degrees (positive falls
+/// towards the main dial): a soft dip, a polished bevel, a short dark wall and the lower web's fillet.
+const ARCH: [(f32, f32); 11] = [
+    (-5.0, 0.0),
+    (-3.6, 5.0),
+    (-2.4, 6.0),
+    (-1.2, 14.0),
+    (0.8, 17.0),
+    (1.3, 60.0),
+    (2.9, 60.0),
+    (3.4, 0.0),
+    (3.6, -12.0),
+    (5.0, -6.0),
+    (8.0, 0.0),
+];
+
+/// How far out from the main dial the casting starts to roll down to it (px).
+const ROLL_FROM: f32 = 12.0;
+
+/// That roll: px from [`ROLL_FROM`] inwards, and the slope in degrees.
+const ROLL: [(f32, f32); 5] = [(0.0, 0.0), (6.0, 2.0), (9.0, 4.0), (10.4, 14.0), (12.0, 40.0)];
+
+/// The slope of the openings' polished chamfer (degrees): it mirrors the windscreen, 30° up.
+const CHAMFER: f32 = 30.0;
+
+/// The height lost up to `q` when the slope (degrees, positive falling) runs straight between `nodes`.
+fn fall(q: f32, nodes: &[(f32, f32)]) -> f32 {
+    let mut lost = 0.0;
+    for pair in nodes.windows(2) {
+        let [(from, a), (to, b)] = *pair else {
+            continue;
+        };
+        let (a, b) = (a.to_radians().tan(), b.to_radians().tan());
+        let d = (q - from).clamp(0.0, to - from);
+        lost += a * d + 0.5 * (b - a) * d * d / (to - from);
+    }
+    lost
+}
+
+/// The arch over the main dial is a raised band; the casting steps down from it to the webs beside the
+/// dial. How much of the step stands at a point (0 to 1), and the way across it: px from its bright line,
+/// positive towards the dial. Traced on reference 02: the line runs straight over the openings and bends
+/// into the dial's rim between 40 and 20 degrees from 12 o'clock.
+fn arch_step(x: f32, y: f32) -> (f32, f32) {
+    let (dx, dy) = ((x - g::C[0]).abs(), g::C[1] - y);
+    let (s, k) = 28.9_f32.to_radians().sin_cos();
+    let rim = 214.4 - dx.hypot(dy);
+    let line = 219.7 - dx * s - dy * k;
+    let on = ease(-10.0, 4.0, 222.0 - dx) * (1.0 - ease(-170.0, -70.0, y));
+    (on, rim + (line - rim) * ease(20.0, 40.0, dx.atan2(dy).to_degrees()))
+}
+
+/// The nearer pod: the distance from its hole (px) and the width of its cone.
+fn pod_at(x: f32, y: f32) -> (f32, f32) {
+    PODS.iter()
+        .map(|p| ((x - p.at[0]).hypot(y - p.at[1]) - p.hole, p.cone))
+        .fold((f32::MAX, 0.0), |a, b| if b.0 < a.0 { b } else { a })
+}
+
+/// From 1 at `q` = 0 to 0 at 1 with one even slope between, eased at both ends, so a rim's flank
+/// takes the light as one broad band.
+fn even_ramp(q: f32) -> f32 {
+    let (a, b) = (0.22_f32, 0.62_f32);
+    let area = 0.5 * a + (b - a) + 0.5 * (1.0 - b);
+    let q = q.clamp(0.0, 1.0);
+    let s = if q < a {
+        q * q / (2.0 * a)
+    } else if q < b {
+        q - 0.5 * a
+    } else {
+        area - (1.0 - q).powi(2) / (2.0 * (1.0 - b))
+    };
+    1.0 - s / area
+}
+
+/// The width of a pod's cone where the casting is `w` px wide.
+fn cone_width(cone: f32, w: f32) -> f32 {
+    cone.min(0.52 * w)
+}
+
+/// A pod's rolled rim over the face (px), `p` px from its hole, where the casting is `w` px wide: a
+/// polished cone rises from the dial to a rounded crest, then an even flank runs out into the face.
+fn pod_rim(p: f32, cone: f32, w: f32) -> f32 {
+    let cone = cone_width(cone, w).max(1e-3);
+    let fit = (w / 21.0).min(1.0);
+    let crest = 4.5 * fit;
+    let rise = if p < cone {
+        crest - 11.0 * fit * (1.0 - p / cone).max(0.0).powf(1.12)
+    } else {
+        crest * even_ramp((p - cone) / (FLANK * fit).max(1e-3))
+    };
+    rise - 0.55 * fit * (1.0 - (p - cone).abs() / 1.6).max(0.0).powi(2)
+}
+
+/// An opening's milled edge under the face (px), `t` of the way across a band `w` px wide: a
+/// polished chamfer, a dark step, a rounded inner land that catches the light, and the hole.
+fn milled_edge(t: f32, w: f32) -> f32 {
+    let chamfer = 0.42 * w * CHAMFER.to_radians().tan() * (t / 0.42).clamp(0.0, 1.0).powf(1.15);
+    let land = 1.7 * (1.0 - ((t - 0.77) / 0.22).powi(2)).max(0.0).sqrt();
+    land - chamfer - 5.0 * ease(0.42, 0.55, t) - 3.0 * ease(0.955, 1.0, t)
+}
+
+/// A ring whose top leans: by `deg` above 0 it is a dish (the outer edge stands higher), below 0 a
+/// cone. Turned metal then shines on its own side of the dial, as on reference 02.
+fn leaning(mut p: Part, deg: f32) -> Part {
+    if let Shape::Lathe(profile) = &mut p.shape {
+        let (r0, r1, _, _) = profile.extents();
+        let (mid, k) = (0.5 * (r0 + r1), deg.to_radians().tan());
+        for q in profile.points.iter_mut().filter(|q| q.z > 0.0) {
+            q.z += (q.r - mid) * k;
+        }
+    }
+    p
 }
 
 /// A sculpted metal body: the area where `field` (px to the nearest border, positive inside) is
@@ -617,22 +1117,34 @@ fn cast(
     }
 }
 
-/// The window's outline (reference 02): a flat top that the rev ring overlaps, sides running out
-/// and down, and a bottom arc concentric with the dial; grown by `pad` px.
-fn window(pad: f32) -> Outline {
+/// The steel bead round the window (px wide, reference 02).
+const WINDOW_BEAD: f32 = 4.8;
+
+/// The screws in the left carrier's plates (photo px of reference 02 from the pod's centre).
+const LEFT_SCREWS: [[f32; 2]; 6] = [
+    [-66.0, -102.0],
+    [56.0, -104.0],
+    [-122.0, 4.0],
+    [120.0, -2.0],
+    [-56.0, 106.0],
+    [64.0, 102.0],
+];
+
+/// The box round the window: x from, y from, x to, y to.
+fn window_bounds() -> (f32, f32, f32, f32) {
     let [cx, cy, r] = g::C;
-    let low = 0.86 * r + pad;
-    let (sx, sy) = (0.56 * r + pad, 0.67 * r);
-    let a0 = sy.atan2(sx);
-    let mut pts = vec![
-        [cx - 0.434 * r - pad * 0.6, cy + 0.52 * r - pad],
-        [cx + 0.434 * r + pad * 0.6, cy + 0.52 * r - pad],
-    ];
-    for k in 0..=40 {
-        let a = a0 + (core::f32::consts::PI - 2.0 * a0) * k as f32 / 40.0;
-        pts.push([cx + low * a.cos(), cy + low * a.sin()]);
-    }
-    outline(pts)
+    (cx - 0.58 * r, cy + 0.52 * r, cx + 0.58 * r, cy + 0.86 * r)
+}
+
+/// The window (px to its edge, positive inside; reference 02): a flat top that the rev ring overlaps,
+/// sides in line with the lower tabs, a bottom arc concentric with the dial, and rounded corners.
+fn window_field(x: f32, y: f32) -> f32 {
+    let [cx, cy, r] = g::C;
+    let (x, y) = ((x - cx).abs(), y - cy);
+    let (from, to) = ([0.434 * r, 0.52 * r], [0.56 * r, 0.67 * r]);
+    let (ex, ey) = (to[0] - from[0], to[1] - from[1]);
+    let side = ((y - from[1]) * ex - (x - from[0]) * ey) / ex.hypot(ey);
+    smin(smin(0.86 * r - x.hypot(y), side, 9.0), y - from[1], 3.0)
 }
 
 /// A toothed rim (a watch wheel's teeth on an annulus from `r_in` to the root `r_root`, teeth up to
@@ -694,8 +1206,9 @@ mod m {
     /// The housing's flats: bright brushed aluminium, milled from billet as the real car's
     /// (board v2.9, reference 02; TJX 2026-12-16 lifted the 0.20 cap for this dash).
     pub fn housing() -> Mat {
-        // A fine satin, not a linear brush: the real casting reflects soft light with no streaks.
-        let satin = |color: [f32; 3], rough: f32| mat::machined_alu().color(color).rough(rough);
+        // A fine satin, not a linear brush: the real casting reflects soft light with no streaks. No
+        // bead bump either: under a narrow light it read as cast grit.
+        let satin = |color: [f32; 3], rough: f32| mat::polished(color).rough(rough);
         match super::skin().as_str() {
             "black_titanium" => satin([0.085, 0.086, 0.096], 0.36),
             "rose_gold" => satin([0.80, 0.45, 0.33], 0.30),
@@ -721,7 +1234,11 @@ mod m {
                 .set("light", 0.26)
                 .set("direction", super::SKIN_DIRECTION)
                 .set("aniso", 0.55),
-            _ => satin([0.84, 0.88, 0.95], 0.3),
+            // Blasted and lightly polished, as the real casting: a fine grain under a soft sheen.
+            _ => mat::machined_alu()
+                .color([0.86, 0.875, 0.90])
+                .rough(0.25)
+                .set("grain", 0.5),
         }
         .named("housing_satin")
     }
@@ -776,7 +1293,14 @@ mod m {
             "forged_carbon" => [0.40, 0.40, 0.42],
             _ => metal::ALUMINIUM,
         };
-        mat::polished(edge).rough(0.15).named("anglage_polished")
+        mat::polished(edge).rough(0.20).named("anglage_polished")
+    }
+    /// The cone inside a pod's rim: the bezel's metal polished, so it mirrors the dark cabin.
+    pub fn cone() -> Mat {
+        match super::skin().as_str() {
+            "" | "aluminium" => mat::polished([0.36, 0.367, 0.38]).rough(0.30).named("cone_polished"),
+            _ => bezel(),
+        }
     }
     /// The inner bevels of the housing's and the carrier's openings: the same metal, machined and
     /// in shade.
@@ -795,15 +1319,44 @@ mod m {
     /// The X arms' and hub plate's broad faces: grained steel at 0.10 to 0.12 on the plate, so the
     /// white hands stand off them by 4.5:1 (Lead · Design, 2026-12-16 13:40).
     pub fn bridge_steel() -> Mat {
-        mat::sunray(tone([0.342, 0.3465, 0.36]))
-            .set("aniso", 0.45)
-            .rough(0.38)
-            .set("grain", 0.5)
+        mat::sunray(tone([0.24, 0.243, 0.252]))
+            .set("aniso", 0.6)
+            .rough(0.35)
+            .set("grain", 0.8)
+            .set("across", true)
             .named("bridge_steel")
     }
-    /// The bright rev ring and the power dial's inner ring: turned steel (reference 02).
+    /// The bright rev ring and the fine lips: turned steel (reference 02), whose
+    /// grooves throw one bright sweep towards the light and one away from it.
     pub fn rev_ring() -> Mat {
-        mat::spun(tone([0.50, 0.51, 0.53])).rough(0.24).named("rev_ring")
+        mat::spun(tone([0.31, 0.316, 0.33]))
+            .rough(0.2)
+            .set("across", true)
+            .named("rev_ring")
+    }
+    /// The power dial's inner ring: the same turned steel, softer, so its sweep never drowns the "8".
+    pub fn power_ring() -> Mat {
+        mat::spun(tone([0.31, 0.316, 0.33]))
+            .rough(0.34)
+            .set("across", true)
+            .named("power_ring")
+    }
+    /// The fine bright line round the main dial: the rev ring's steel, a shade darker.
+    pub fn dial_lip() -> Mat {
+        mat::spun(tone([0.35, 0.356, 0.37]))
+            .rough(0.2)
+            .set("across", true)
+            .named("dial_lip")
+    }
+    /// The plain polished-satin lips: round the cross and the bead round the window.
+    pub fn lip() -> Mat {
+        mat::polished(tone([0.60, 0.61, 0.63])).rough(0.26).named("lip_satin")
+    }
+    /// The steel plate over the window.
+    pub fn panel() -> Mat {
+        mat::polished(tone([0.30, 0.305, 0.32]))
+            .rough(0.34)
+            .named("panel_steel")
     }
     /// The number rings: satin black lacquer.
     pub fn number_ring() -> Mat {
@@ -811,24 +1364,28 @@ mod m {
         let lacquer = match super::skin().as_str() {
             "rose_gold" => [0.040, 0.075, 0.190],
             "burnt_titanium" => [0.105, 0.060, 0.150],
-            _ => [0.085, 0.086, 0.092],
+            _ => [0.075, 0.076, 0.082],
         };
-        mat::spun(lacquer).rough(0.42).named("number_ring")
+        mat::spun(lacquer).rough(0.42).set("across", true).named("number_ring")
     }
     /// The grey tick ring, the 12 o'clock cock and the window's surround.
     pub fn tick_ring() -> Mat {
-        mat::spun(tone([0.16, 0.165, 0.175])).rough(0.36).named("tick_ring")
+        mat::spun(tone([0.35, 0.36, 0.385]))
+            .rough(0.36)
+            .set("across", true)
+            .named("tick_ring")
     }
     /// The screwed tabs that carry the rings.
     pub fn tab_steel() -> Mat {
-        mat::machined_alu()
-            .color(tone([0.50, 0.508, 0.525]))
-            .rough(0.34)
-            .named("tab_steel")
+        mat::polished(tone([0.36, 0.366, 0.378])).rough(0.30).named("tab_steel")
     }
-    /// The left pod's carrier plate.
+    /// The left pod's carrier: matt blasted steel, no turning marks (reference 02).
     pub fn carrier() -> Mat {
-        mat::spun(tone([0.42, 0.428, 0.445])).rough(0.4).named("left_carrier")
+        mat::machined_alu()
+            .color(tone([0.42, 0.428, 0.445]))
+            .rough(0.42)
+            .set("grain", 1.0)
+            .named("left_carrier")
     }
     /// The floor of the engraved letters: the same metal, oxidised dark.
     pub fn engraved() -> Mat {
@@ -857,13 +1414,22 @@ mod m {
             mat::polished(tone([0.46, 0.468, 0.49])).rough(0.32).named("skeleton")
         }
     }
+    /// The racks and levers that face the driver: bright satin steel, as the cock beside them.
+    pub fn rack_steel() -> Mat {
+        mat::polished(tone([0.46, 0.468, 0.485]))
+            .rough(0.27)
+            .named("rack_steel")
+    }
     /// The movement's floor, far down and nearly black.
     pub fn floor() -> Mat {
         mat::emissive([0.0, 0.0, 0.0], 0.0).named("movement_floor")
     }
     /// The hub's polished turned centre (reference 04).
     pub fn hub_turned() -> Mat {
-        mat::spun(tone(metal::STEEL)).rough(0.2).named("hub_turned")
+        mat::spun(tone(metal::STEEL))
+            .rough(0.2)
+            .set("across", true)
+            .named("hub_turned")
     }
     /// Dark brushed titanium (board v2.9a: #5A6067 to #1E2124 across the arm, so the power and
     /// torque hands never merge with it; reference 02 shows a dark X on the right dial).
@@ -966,20 +1532,101 @@ fn screw(sc: &mut Scene, name: &str, at: [f32; 2], z: f32, r: f32, deg: f32) {
     ));
 }
 
+/// A ring of soft lamps over the plate: their elevation (degrees), their size (spans of the plate) and the
+/// brightness of each, evenly round the screen clockwise from 12 o'clock (1: a flat mirror shows plain white).
+type LampRing<'a> = (f32, f32, &'a [f32]);
+
+/// The cabin's light on reference 02. Starting values, set by hand on 2026-12-22: the fit of the light study
+/// (`BUGATTI_SKIN=lamps`, every lamp alone over the casting) replaces them.
+const CABIN: [LampRing<'static>; 5] = [
+    (90.0, 0.34, &[0.30]),
+    (80.0, 0.42, &[0.45, 0.35, 0.25, 0.20, 0.20, 0.25, 0.35, 0.40]),
+    (
+        66.0,
+        0.62,
+        &[0.55, 0.40, 0.25, 0.20, 0.20, 0.20, 0.20, 0.30, 0.40, 0.50],
+    ),
+    (
+        50.0,
+        0.85,
+        &[0.60, 0.50, 0.30, 0.20, 0.20, 0.30, 0.20, 0.20, 0.35, 0.50],
+    ),
+    (
+        30.0,
+        1.05,
+        &[0.70, 0.80, 0.60, 0.30, 0.30, 0.50, 0.30, 0.20, 0.40, 0.60],
+    ),
+];
+
+/// The studio surround under [`CABIN`]'s lamps.
+const CABIN_SKY: f32 = 0.0;
+
+/// How far the lamps hang from the plate's middle, spans of the plate.
+const LAMP_DIST: f32 = 2.2;
+
+/// Screen azimuth of 12 o'clock (degrees, clockwise from 3 o'clock).
+const NOON: f32 = -90.0;
+
+/// The middle of the plate's frame, local px down from the dash's own centre.
+const PLATE_MID: f32 = -40.0;
+
+/// How far the driver's eye is from the plate, px.
+const EYE: f32 = 1300.0;
+
+/// Where the light study and the trials go. No asset is touched by either.
+const LOOK_DIR: &str = r"D:\FH6\dashes\bugatti_tourbillon\masters\look";
+
+/// One lamp over a plate `span` px wide.
+fn lamp(span: f32, az: f32, el: f32, size: f32, bright: f32) -> Light {
+    // A lamp's brightness is its power over pi times its area; the library's power is per 10 distances squared.
+    let power = bright * core::f32::consts::PI * size * size / (10.0 * LAMP_DIST * LAMP_DIST);
+    Light::soft("cabin", az, el, span * LAMP_DIST, span * size, power)
+}
+
+/// The azimuth of lamp `k` of a ring of `n`.
+fn lamp_az(k: usize, n: usize) -> f32 {
+    NOON + 360.0 * k as f32 / n.max(1) as f32
+}
+
+/// The rings' lamps and the surround over a plate `span` px wide.
+fn cabin_rig(span: f32, rings: &[LampRing<'_>], sky: f32) -> Rig {
+    let ring = |&(el, size, lamps): &LampRing<'_>| {
+        let n = lamps.len();
+        lamps
+            .iter()
+            .enumerate()
+            .filter(|(_, bright)| **bright > 0.0)
+            .map(|(k, bright)| lamp(span, lamp_az(k, n), el, size, *bright))
+            .collect::<Vec<_>>()
+    };
+    Rig {
+        lights: rings.iter().flat_map(ring).collect(),
+        hdri: sky,
+        hdri_rot: SWING[0],
+        target: [0.0, PLATE_MID, 0.0],
+        exposure: PLATE_STOPS,
+    }
+}
+
+/// How far the light has turned in each key of `sc`, degrees: none at rest, then each swing key.
+fn turns(sc: &Scene) -> Vec<f32> {
+    let rest = sc.rig.lights.first().map_or(NOON, |l| l.az);
+    core::iter::once(0.0)
+        .chain(sc.swing.iter().map(|az| az - rest))
+        .collect()
+}
+
 /// The housing with its four milled openings, lit by the plate's rig; the dials go in it.
 fn housing_scene(name: &str) -> Scene {
     let fr = Frame::envelope(&frame::COCKPIT);
     let mut sc = Scene::new(name, fr);
     sc.samples = SAMPLES;
-    sc.rig.exposure = PLATE_STOPS;
-    // A soft surround (reference 02 stands in a bright cabin): without it every rounded border
-    // and dial rim mirrored the dark studio and the pods' rims fell to black.
-    let span = fr.w.max(fr.h);
-    for (name, az) in [("cyc_n", -90.0_f32), ("cyc_e", 0.0), ("cyc_s", 90.0), ("cyc_w", 180.0)] {
-        sc.rig
-            .lights
-            .push(Light::soft(name, az, 30.0, span * 2.2, span * 1.3, 0.30));
-    }
+    sc.rig = cabin_rig(fr.w.max(fr.h), &CABIN, CABIN_SKY);
+    let rest = sc.rig.lights.first().map_or(NOON, |l| l.az);
+    sc.swing = vec![rest - 25.0, rest + 25.0];
+    // The driver sits [`EYE`] px back, so a flat face mirrors a different piece of the cabin at each place, as
+    // in the photo. A parallel camera alone shows it as one flat grey.
+    sc.eye = Some([0.0, PLATE_MID, EYE]);
     sc.passes = Passes {
         beauty: true,
         swing: true,
@@ -988,47 +1635,48 @@ fn housing_scene(name: &str) -> Scene {
         rmh: false,
         emission: false,
     };
-    // Board v2.9b: one sculpted casting traced on reference 02. Its edges are rounded, a polished
-    // rim swells round each dial, and the four openings are real holes. The dials sit below it.
-    let dials = [g::C, g::L, g::RT];
+    // Board v2.9d: one sculpted casting traced on reference 02. A raised lip rolls round each pod and
+    // falls to the dial as a polished cone, a dark groove parts the outer rail from the face, and the
+    // four openings are real holes with milled edges. The dials sit below it.
     let shell = hull();
     let holes = openings();
-    let rim = |x: f32, y: f32| {
-        dials
-            .iter()
-            .map(|c| (x - c[0]).hypot(y - c[1]) - c[2] - 2.0)
-            .fold(f32::MAX, f32::min)
-    };
     let voids = opening_holes();
     // Reference 02: the casting runs on under the main dial as one slim strip ([`STRIP`] px), so
     // its edge is the traced hull filleted with a circle just outside the dial.
     let edge = |x: f32, y: f32| {
         let band = g::C[2] + 2.0 + STRIP - (x - g::C[0]).hypot(y - g::C[1]);
-        -smin(-inner_distance(&shell, x, y), -band, 10.0)
+        -smin(-inner_distance(&shell, x, y) - LET_OUT, -band, 10.0)
     };
-    let main = |x: f32, y: f32| (x - g::C[0]).hypot(y - g::C[1]) - g::C[2] - 2.0;
-    let pods = |x: f32, y: f32| {
-        let q = |c: [f32; 3]| (x - c[0]).hypot(y - c[1]) - c[2] - 2.0;
-        q(g::L).min(q(g::RT))
-    };
+    let main = |x: f32, y: f32| (x - g::C[0]).hypot(y - g::C[1]) - g::C[2] - DIAL_GAP;
     let outside = |o: &[Outline], x: f32, y: f32| o.iter().map(|h| -inner_distance(h, x, y)).fold(f32::MAX, f32::min);
+    // How far the groove behind the rail is cut: it dies out before the pods, the main dial and the
+    // top of the arch.
+    let clear = |x: f32, y: f32, p: f32, c: f32| {
+        let arch = if y < -150.0 { ease(118.0, 138.0, x.abs()) } else { 1.0 };
+        ease(10.0, 70.0, p) * ease(2.0, 9.0, c) * arch
+    };
     let body = |x: f32, y: f32| {
-        let (e, c, p) = (edge(x, y).max(0.0), main(x, y).max(0.0), pods(x, y).max(0.0));
-        // Reference 02: the face runs flat into the main dial and stops at one fine chamfer; only
-        // the pods carry a rolled rim, one broad swell that runs out into the flank with no crease.
-        let width = if p < 8.0 { 8.0 } else { 15.0 };
-        let tube = (-((p - 8.0) / width).powi(2)).exp();
-        let chamfer = 1.4 * (1.0 - c / 1.4).max(0.0);
-        // A fine rail along the outer edge, a groove inside it; it runs on over the main dial.
-        let clear = ease(20.0, 32.0, p) * ease(2.0, 9.0, c);
-        let rail = clear * (2.0 * (1.0 - ease(2.0, 5.0, e)) - 2.2 * ease(2.5, 0.0, (e - 7.0).abs()));
-        // Where a skin sets the rims in their own metal, a fine joint parts the two.
-        let joint = if two_metals() {
-            1.3 * ease(1.1, 0.0, rim_edge(c, p).abs())
+        let (p, cone) = pod_at(x, y);
+        let (e, c, p) = (edge(x, y).max(0.0), main(x, y).max(0.0), p.max(0.0));
+        // The outer edge is one polished bevel, which carries the bright line round the casting; behind it
+        // the groove, then the face's own soft shoulder.
+        let bevel = (RAIL - e).max(0.0) * CHAMFER.to_radians().tan() + 0.6 * (1.0 - e / 0.8).max(0.0).powi(2);
+        let cut = clear(x, y, p, c);
+        let groove = 5.0 * cut * ease(1.9, 0.85, (e - GROOVE).abs());
+        let shoulder = if e > GROOVE {
+            0.6 * cut * (1.0 - (e - 5.2).max(0.0) / 2.4).max(0.0).powi(2)
         } else {
             0.0
         };
-        HOUSING_Z + round_over(e, 7.0) + 4.0 * ease(0.0, 30.0, e.min(p)) + 8.0 * tube + rail - chamfer - joint
+        let (on, q) = arch_step(x, y);
+        let drop = on * fall(q, &ARCH) + fall(ROLL_FROM - c, &ROLL);
+        // Where a skin sets the rims in their own metal, a fine joint parts the two.
+        let joint = if two_metals() {
+            1.3 * ease(1.1, 0.0, rim_edge(c, p - cone).abs())
+        } else {
+            0.0
+        };
+        HOUSING_Z + 7.0 + pod_rim(p, cone, p + e) - bevel - groove - shoulder - drop - joint
     };
     let (bx0, by0, bx1, by1) = shell.bounds();
     let housing = cast(
@@ -1038,29 +1686,50 @@ fn housing_scene(name: &str) -> Scene {
             bx1 + 3.0,
             by1.max(g::C[1] + g::C[2] + STRIP + 2.0) + 3.0,
         ],
-        0.6,
+        0.5,
         -10.0,
-        |x, y| edge(x, y).min(rim(x, y)).min(outside(&holes, x, y)),
+        |x, y| {
+            edge(x, y)
+                .min(main(x, y))
+                .min(pod_at(x, y).0)
+                .min(outside(&holes, x, y))
+        },
         |x, y, _| body(x, y),
-        // The rims round the dials take the bezels' metal (a skin may set it apart).
-        |x, y, _| if rim_edge(main(x, y), pods(x, y)) < 0.0 { 3 } else { 0 },
+        |x, y, _| {
+            let (p, cone) = pod_at(x, y);
+            let (e, c, p) = (edge(x, y).max(0.0), main(x, y).max(0.0), p.max(0.0));
+            if two_metals() && rim_edge(c, p - cone) < 0.0 {
+                3
+            } else if p < cone_width(cone, p + e) - 1.0 {
+                4
+            } else if (e - GROOVE).abs() < 0.93 && clear(x, y, p, c) > 0.6 {
+                2
+            } else {
+                match arch_step(x, y) {
+                    (on, q) if on > 0.5 && (-1.7..1.0).contains(&q) => 1,
+                    (on, q) if on > 0.5 && (1.35..2.95).contains(&q) => 2,
+                    _ => 0,
+                }
+            }
+        },
     );
     sc.add(Part::mesh(
         "housing",
         [0.0, 0.0],
         0.0,
         housing,
-        vec![m::housing(), m::anglage(), m::wall(), m::bezel()],
+        vec![m::housing(), m::anglage(), m::wall(), m::bezel(), m::cone()],
     ));
-    // Each opening is a milled pocket (reference 02): the casting rolls over a broad soft edge down
-    // to a dark ledge, a fine inner land catches the light, and the hole falls away. The band is
-    // uneven, about 10 px on the outer side and 4 to 5 px beside the dial, so the profile runs on
-    // the share of the way from the outer edge (0) to the hole (1), not on px. It is a mesh of its
-    // own on a finer grid: at the housing's step these edges came out beaded.
+    // Each opening's edge is milled ([`milled_edge`]). The band is uneven, about 10 px on the outer
+    // side and 4 to 5 px beside the dial, so the profile runs on the share of the way from the outer
+    // edge (0) to the hole (1). It is a mesh of its own on a finer grid: at the housing's step these
+    // edges came out beaded.
     for (k, (pocket, hole)) in holes.iter().zip(&voids).enumerate() {
-        let share = |x: f32, y: f32| {
+        // The share of the way across the band, and the band's width.
+        let across = |x: f32, y: f32| {
             let into = inner_distance(pocket, x, y).max(0.0);
-            into / (into - inner_distance(hole, x, y).min(0.0)).max(1e-3)
+            let w = (into - inner_distance(hole, x, y).min(0.0)).max(1e-3);
+            (into / w, w)
         };
         let (x0, y0, x1, y1) = pocket.bounds();
         let milled = cast(
@@ -1070,12 +1739,10 @@ fn housing_scene(name: &str) -> Scene {
             // Half a pixel under the housing, so no gap can open between the two.
             |x, y| (inner_distance(pocket, x, y) + 0.5).min(-inner_distance(hole, x, y)),
             |x, y, _| {
-                let t = share(x, y);
-                let u = (t / 0.52).min(1.0);
-                body(x, y) - 0.02 - 6.0 * (1.0 - (1.0 - u * u).max(0.0).sqrt()) + 1.6 * ease(0.76, 0.88, t)
-                    - 3.0 * ease(0.90, 1.0, t)
+                let (t, w) = across(x, y);
+                body(x, y) - 0.02 + milled_edge(t, w)
             },
-            |x, y, _| if (0.50..0.78).contains(&share(x, y)) { 3 } else { 0 },
+            |x, y, _| if (0.43..0.555).contains(&across(x, y).0) { 2 } else { 1 },
         );
         sc.add(Part::mesh(
             &format!("opening_{k}"),
@@ -1126,11 +1793,13 @@ impl Lettering {
     fn maker() -> Self {
         let mut body = String::new();
         for (text, deg, size, up) in [
-            ("1/250", 0.0_f32, 14.0, true),
-            ("CRAFTED", 236.0, 13.0, false),
-            ("BY TJX", 124.0, 13.0, false),
+            // Reference 02: the number is 8 px tall and stands mid-plate. The two words keep 9 px
+            // so that they read.
+            ("1/250", 0.0_f32, 11.0, true),
+            ("CRAFTED", 236.0, 12.5, false),
+            ("BY TJX", 124.0, 12.5, false),
         ] {
-            let r = if up { 122.8 } else { 133.0 };
+            let r = if up { 117.2 } else { 126.0 };
             let (from, to, sweep) = if up {
                 (deg - 60.0, deg + 60.0, 1)
             } else {
@@ -1408,15 +2077,16 @@ fn two_metals() -> bool {
     matches!(skin().as_str(), "white_ceramic" | "forged_carbon" | "burnt_titanium")
 }
 
-/// How far a point lies outside the rims (negative inside): `STRIP` px round the main dial, 17 px
-/// round the pods. `c` and `p` are its distances from the two recesses.
+/// How far a point lies outside the rims (negative inside): `STRIP` px round the main dial, the
+/// flank round a pod. `c` is its distance from the dial's recess, `p` from the pod's crest.
 fn rim_edge(c: f32, p: f32) -> f32 {
-    (c - STRIP).min(p - 17.0)
+    (c - STRIP).min(p - FLANK)
 }
 
 /// The cockpit movement plate.
 fn plate_scene() -> Scene {
     let mut sc = housing_scene("bugatti_plate_cockpit");
+    sc.frame = sc.frame.scaled(MASTER_SCALE);
     // Centre dial, back to front (radii measured on reference 02): the black movement floor, the
     // sunk black number ring, the grey tick ring, the skeleton in the open gap, the X and the hub,
     // the raised bright rev ring with its polished inner bezel, the screwed tabs, the window.
@@ -1425,31 +2095,19 @@ fn plate_scene() -> Scene {
         sc.add(Part::ring(name, at, z, a, b, h, mat));
     };
     sc.add(Part::face("movement_floor", [cx, cy], 0.0, r, m::floor()));
-    ring(
-        &mut sc,
-        "speed_ring",
-        [cx, cy],
-        8.0,
-        r * 0.77,
-        r * 0.968,
+    sc.add(leaning(
+        Part::ring("speed_ring", [cx, cy], 8.0, r * 0.77, r * 0.968, 5.0, m::number_ring()),
         5.0,
-        m::number_ring(),
-    );
-    ring(
-        &mut sc,
-        "tick_ring",
-        [cx, cy],
-        6.0,
-        r * 0.705,
-        r * 0.77,
-        4.0,
-        m::tick_ring(),
-    );
+    ));
+    sc.add(leaning(
+        Part::ring("tick_ring", [cx, cy], 6.0, r * 0.705, r * 0.77, 4.0, m::tick_ring()),
+        9.0,
+    ));
     ring(
         &mut sc,
         "speed_groove",
         [cx, cy],
-        9.0,
+        10.6,
         r * 0.945,
         r * 0.952,
         4.6,
@@ -1459,11 +2117,22 @@ fn plate_scene() -> Scene {
         &mut sc,
         "speed_lip",
         [cx, cy],
-        8.0,
+        9.8,
         r * 0.962,
         r * 0.972,
         5.6,
-        m::rev_ring(),
+        m::dial_lip(),
+    );
+    // The dial's black rim fills the space up to the casting, all but a hairline on each side.
+    ring(
+        &mut sc,
+        "speed_rim",
+        [cx, cy],
+        6.0,
+        r * 0.983,
+        r * 1.001,
+        7.0,
+        m::number_ring(),
     );
     ring(
         &mut sc,
@@ -1475,47 +2144,46 @@ fn plate_scene() -> Scene {
         5.2,
         m::anglage(),
     );
-    // The open gap (reference 02): black, with parts of wheels, racks and thin springs crossing it.
-    for (i, (a, at, rad)) in [
-        (-31.0_f32, 0.60_f32, 21.0_f32),
-        (27.0, 0.60, 22.0),
-        (68.0, 0.70, 20.0),
-        (112.0, 0.60, 15.0),
-        (212.0, 0.66, 19.0),
-        (256.0, 0.70, 22.0),
-        (285.0, 0.61, 16.0),
-    ]
-    .iter()
-    .enumerate()
-    {
-        sc.add(Part::mesh(
-            &format!("gap_wheel{i}"),
-            polar(cx, cy, r * at, *a),
-            2.0,
-            toothed_rim(rad - 7.0, rad - 3.0, *rad, (rad * 1.15) as usize, 2.2),
-            vec![m::skeleton(i % 2 == 1)],
-        ));
+    // The open gap and the cross's windows (reference 02): black, crossed by toothed racks and by
+    // the levers that move them. The near ones are bright machined steel, the far ones lie deeper.
+    let near: [(&str, &[[f32; 2]], f32); 11] = [
+        ("rack_11", &g::RACK_11, 2.6),
+        ("rack_1", &g::RACK_1, 2.6),
+        ("lever_1", &g::LEVER_1, 3.4),
+        ("fork_1", &g::FORK_1, 2.2),
+        ("lever_2", &g::LEVER_2, 2.6),
+        ("rack_2", &g::RACK_2, 2.2),
+        ("lever_3", &g::LEVER_3, 2.8),
+        ("lever_3b", &g::LEVER_3B, 2.2),
+        ("bar_3", &g::BAR_3, 2.2),
+        ("rack_r", &g::RACK_R, 2.2),
+        ("blade_11", &g::BLADE_11, 5.4),
+    ];
+    for (name, points, z) in near {
+        sc.add(Part::extrude(name, traced(points), z, 2.4, 1.1, m::rack_steel()));
     }
-    for (i, (a, at, rad)) in [
-        (305.0_f32, 0.52_f32, 78.0_f32),
-        (62.0, 0.50, 84.0),
-        (108.0, 0.62, 62.0),
-        (232.0, 0.55, 70.0),
-    ]
-    .iter()
-    .enumerate()
-    {
-        let q = polar(cx, cy, r * at, *a);
-        ring(
-            &mut sc,
-            &format!("spring{i}"),
-            q,
+    let far: [(&str, &[[f32; 2]]); 4] = [
+        ("clip_11", &g::CLIP_11),
+        ("bar_9", &g::BAR_9),
+        ("lever_l", &g::LEVER_L),
+        ("lever_r", &g::LEVER_R),
+    ];
+    for (name, points) in far {
+        sc.add(Part::extrude(name, traced(points), 1.0, 2.0, 0.9, m::skeleton(false)));
+    }
+    // Two racks low on the left, almost in the dark.
+    for (name, from, to, teeth) in [
+        ("rack_8", [-137.0_f32, 28.0_f32], [-116.5_f32, 21.6_f32], 5),
+        ("rack_7", [-112.0, 71.0], [-91.0, 77.5], 4),
+    ] {
+        sc.add(Part::extrude(
+            name,
+            traced(&straight_rack(from, to, teeth)),
             1.0,
-            rad - 2.8,
-            *rad,
-            1.8,
+            2.0,
+            0.4,
             m::skeleton(true),
-        );
+        ));
     }
     // The top jewel's cock, traced at 16x on reference 02 (px from the jewel): clipped shoulders and
     // feet that run out into the rev ring.
@@ -1553,7 +2221,7 @@ fn plate_scene() -> Scene {
     ));
     for a in [45.0_f32, 135.0, 225.0, 315.0] {
         // A screwed tab lies over the rev ring, from the rim's bezel out to the tick ring.
-        let tab = Outline::rrect(cx, cy - r * 0.60, r * 0.117, r * 0.225, 2.0, 3);
+        let tab = tab(cx, cy, r * 0.0585, r * 0.4875, r * 0.7125, 6.0);
         sc.add(Part::extrude(
             &format!("x_tab_{a:.0}"),
             rotated(tab, a, [cx, cy]),
@@ -1561,6 +2229,19 @@ fn plate_scene() -> Scene {
             5.0,
             1.4,
             m::tab_steel(),
+        ));
+        // The fold where the tab steps up onto the rev ring.
+        sc.add(Part::extrude(
+            &format!("x_tab_fold_{a:.0}"),
+            rotated(
+                Outline::rrect(cx, cy - r * 0.578, r * 0.117 - 3.0, 1.0, 0.0, 1),
+                a,
+                [cx, cy],
+            ),
+            20.9,
+            0.2,
+            0.0,
+            m::bevel(),
         ));
         screw(
             &mut sc,
@@ -1586,7 +2267,7 @@ fn plate_scene() -> Scene {
         [cx, cy],
         14.0,
         tube_ring(r * 0.428, r * 0.470, 8.0),
-        vec![m::rev_ring()],
+        vec![m::lip()],
     ));
     sc.add(Part::extrude(
         "hub_plate",
@@ -1605,10 +2286,49 @@ fn plate_scene() -> Scene {
         1.0,
         [m::hub_turned(), m::anglage()],
     ));
-    // The window stands under the rev ring, whose lower edge overlaps its flat top.
-    sc.add(Part::extrude("window_rim", window(7.0), 7.0, 8.0, 3.0, m::rev_ring()));
-    sc.add(Part::extrude("window_lip", window(1.8), 9.5, 5.8, 0.6, m::bevel()));
-    sc.add(Part::extrude("window", window(0.0), 10.0, 5.6, 0.0, m::recess()));
+    // The window stands under the rev ring, whose lower edge overlaps its flat top. Reference 02: a
+    // steel plate fills the space between the ring, the lower tabs and the window, and a half-round
+    // steel bead follows the window's sides, its rounded corners and its bottom.
+    let sector: Vec<[f32; 2]> = (0..=24)
+        .map(|k| polar(cx, cy, r * 0.76, 137.0 + 86.0 * k as f32 / 24.0))
+        .chain((0..=24).map(|k| polar(cx, cy, r * 0.55, 223.0 - 86.0 * k as f32 / 24.0)))
+        .collect();
+    sc.add(Part::extrude(
+        "window_plate",
+        outline(sector),
+        5.0,
+        5.0,
+        0.0,
+        m::panel(),
+    ));
+    let (wx0, wy0, wx1, wy1) = window_bounds();
+    let bounds = [wx0 - 7.0, wy0 - 1.0, wx1 + 7.0, wy1 + 7.0];
+    sc.add(Part::mesh(
+        "window",
+        [0.0, 0.0],
+        0.0,
+        cast(bounds, 0.6, 5.0, window_field, |_, _, _| 15.6, |_, _, _| 0),
+        vec![m::recess()],
+    ));
+    sc.add(Part::mesh(
+        "window_bead",
+        [0.0, 0.0],
+        0.0,
+        cast(
+            bounds,
+            0.4,
+            5.0,
+            |x, y| (WINDOW_BEAD * 0.5 - (window_field(x, y) + 0.8 + WINDOW_BEAD * 0.5).abs()).min(y - wy0 - 3.0),
+            |_, _, d| {
+                12.0 + 4.4
+                    * (1.0 - (1.0 - (d / (WINDOW_BEAD * 0.5)).min(1.0)).powi(2))
+                        .max(0.0)
+                        .sqrt()
+            },
+            |_, _, _| 0,
+        ),
+        vec![m::lip()],
+    ));
 
     // Left pod: a screwed grey carrier with three curved openings, the sub-dials sunk in it.
     let [lx, ly, lr] = g::L;
@@ -1629,9 +2349,10 @@ fn plate_scene() -> Scene {
         },
         |x, y, d| {
             let w = carrier_window(x, y);
-            // A raised pad round each window behind a fine groove, then the window's own bevel.
-            // It ends inside the engraving (radius 124 px up), which needs flat metal.
-            let pad = 3.0 * ease(-9.0, -7.2, w) - 1.6 * (1.0 - ((w + 9.8) / 1.4).abs()).max(0.0);
+            // Three raised plates, each round its window from one sub-dial to the next, with the
+            // screws and the engraving on them; a fine groove outlines each.
+            let q = carrier_plate(x, y);
+            let pad = 3.0 * ease(0.0, 1.8, q) - 1.6 * (1.0 - ((q + 0.8) / 1.4).abs()).max(0.0);
             9.0 + round_over(d, 2.5) + pad - 9.0 * ease(0.0, 6.0, w) - 2.4 * maker.cover(x, y)
         },
         |x, y, d| {
@@ -1651,17 +2372,9 @@ fn plate_scene() -> Scene {
         carrier,
         vec![m::carrier(), m::anglage(), m::wall(), m::bevel(), m::engraved()],
     ));
-    for (i, q) in [
-        [-66.0_f32, -102.0],
-        [56.0, -104.0],
-        [-122.0, 4.0],
-        [120.0, -2.0],
-        [-56.0, 106.0],
-        [64.0, 102.0],
-    ]
-    .iter()
-    .enumerate()
-    {
+    // The thin polished ring between the carrier and the rim's cone.
+    ring(&mut sc, "left_lip", [lx, ly], 10.0, lr - 4.6, lr - 1.8, 7.4, m::lip());
+    for (i, q) in LEFT_SCREWS.iter().enumerate() {
         let at = [lx + q[0] * g::REF, ly + q[1] * g::REF];
         screw(
             &mut sc,
@@ -1695,16 +2408,18 @@ fn plate_scene() -> Scene {
     // Right pod: the black number ring, the open gap with tabs, the bright inner ring, the dark X.
     let [rx, ry, rr] = g::RT;
     sc.add(Part::face("right_floor", [rx, ry], 0.0, rr, m::floor()));
-    ring(
-        &mut sc,
-        "right_numbers",
-        [rx, ry],
-        8.0,
-        rr * 0.78,
-        rr * 0.955,
-        5.0,
-        m::number_ring(),
-    );
+    sc.add(leaning(
+        Part::ring(
+            "right_numbers",
+            [rx, ry],
+            8.0,
+            rr * 0.78,
+            rr * 0.997,
+            5.0,
+            m::number_ring(),
+        ),
+        7.2,
+    ));
     // The motto stands proud of the lacquer in polished metal.
     let motto = Lettering::motto();
     let raised = cast(
@@ -1722,16 +2437,7 @@ fn plate_scene() -> Scene {
         raised,
         vec![m::hand_steel()],
     ));
-    ring(
-        &mut sc,
-        "right_lip",
-        [rx, ry],
-        8.0,
-        rr * 0.945,
-        rr * 0.962,
-        5.8,
-        m::rev_ring(),
-    );
+    ring(&mut sc, "right_lip", [rx, ry], 8.0, rr + 0.2, rr + 3.4, 8.6, m::lip());
     ring(
         &mut sc,
         "right_inner_lip",
@@ -1742,16 +2448,18 @@ fn plate_scene() -> Scene {
         5.6,
         m::anglage(),
     );
-    ring(
-        &mut sc,
-        "right_ring",
-        [rx, ry],
-        11.0,
-        rr * 0.48,
-        rr * 0.665,
-        5.0,
-        m::rev_ring(),
-    );
+    sc.add(leaning(
+        Part::ring(
+            "right_ring",
+            [rx, ry],
+            11.0,
+            rr * 0.48,
+            rr * 0.665,
+            5.0,
+            m::power_ring(),
+        ),
+        -11.0,
+    ));
     sc.add(Part::mesh(
         "right_x_frame",
         [rx, ry],
@@ -1953,35 +2661,6 @@ fn sprites() -> Vec<Sprite> {
     let mut wsc = Scene::new("tmp", Frame::square(0.0, 0.0, 8.0));
     bearing(&mut wsc, "wheel_jewel", [0.0, 0.0], 1.8, 0.028 * g::C[2]);
     wheel.extend(wsc.parts);
-    // The centre wheel: 40 teeth, its tips 1 px inside the three wheels' pitch circles (the
-    // cluster's CENTRE_WHEEL_R), four spokes; its arbor sits under the hub.
-    let mut centre_wheel = vec![Part::mesh(
-        "centre_wheel_rim",
-        [0.0, 0.0],
-        0.0,
-        toothed_rim(
-            CENTRE_PITCH_R - 4.5,
-            CENTRE_PITCH_R - 1.5,
-            CENTRE_PITCH_R + 2.5,
-            40,
-            2.0,
-        ),
-        vec![m::train()],
-    )];
-    for a in [0.0_f32, 90.0] {
-        centre_wheel.push(Part::extrude(
-            &format!("centre_wheel_spoke_{a:.0}"),
-            rotated(
-                Outline::rrect(0.0, 0.0, 3.2, 2.0 * (CENTRE_PITCH_R - 4.0), 1.2, 2),
-                a,
-                [0.0, 0.0],
-            ),
-            0.2,
-            1.6,
-            0.4,
-            m::train(),
-        ));
-    }
     // The right dial's wheel: 18 teeth, two spokes, the dark seat of its ruby on top
     // (the sprite covers the baked jewel exactly, so the wheel turns under a still stone).
     let mut right_wheel = vec![Part::mesh(
@@ -2008,36 +2687,6 @@ fn sprites() -> Vec<Sprite> {
     let mut rsc = Scene::new("tmp", Frame::square(0.0, 0.0, 8.0));
     bearing(&mut rsc, "right_wheel_jewel", [0.0, 0.0], 1.6, RIGHT_JEWEL_R);
     right_wheel.extend(rsc.parts);
-    let pinion = vec![
-        Part::mesh(
-            "pinion",
-            [0.0, 0.0],
-            0.0,
-            toothed_rim(2.0, 7.0, 12.0, 10, 2.4),
-            vec![m::train()],
-        ),
-        Part::dome(
-            "pinion_arbor",
-            [0.0, 0.0],
-            2.4,
-            3.0,
-            1.2,
-            0.5,
-            [m::anglage(), m::anglage()],
-        ),
-    ];
-    // The rack: a bar 58.8 px long (0.28 R) with teeth on its left side at the wheel's pitch.
-    let (len, pitch, depth, bar) = (0.28 * g::C[2], std::f32::consts::TAU * r / teeth, 2.6, 5.0);
-    let mut rack_pts = vec![[0.0, -len * 0.5], [bar, -len * 0.5], [bar, len * 0.5], [0.0, len * 0.5]];
-    let n = (len / pitch) as usize;
-    for k in (0..n).rev() {
-        let y = -len * 0.5 + pitch * (k as f32 + 0.5);
-        rack_pts.push([0.0, y + pitch * 0.3]);
-        rack_pts.push([-depth, y + pitch * 0.15]);
-        rack_pts.push([-depth, y - pitch * 0.15]);
-        rack_pts.push([0.0, y - pitch * 0.3]);
-    }
-    let rack = vec![Part::extrude("rack", outline(rack_pts), 0.0, 2.0, 0.5, m::train())];
     let cr = g::C[2];
     let sub = g::SUB_R;
     let rr = g::RT[2];
@@ -2081,19 +2730,13 @@ fn sprites() -> Vec<Sprite> {
         Sprite {
             file: "wheel24",
             size: 2.0 * (r + 6.0),
-            what: "the gear train's 24-tooth wheel: toothed rim, crossed spokes, the dark seat of its ruby",
+            what: "the gear train's 30-tooth wheel, lit evenly all round so no highlight turns with it: toothed rim, crossed spokes, the dark seat of its ruby",
             parts: wheel,
-        },
-        Sprite {
-            file: "wheel40",
-            size: 2.0 * (CENTRE_PITCH_R + 6.0),
-            what: "the 40-tooth centre wheel on the hub, meshing the three wheels (board v2.8: a sprite, not a printed ring)",
-            parts: centre_wheel,
         },
         Sprite {
             file: "wheel18",
             size: 2.0 * (RIGHT_WHEEL_R + 6.0),
-            what: "the right dial's 18-tooth wheel, one under each of its four rubies, with the ruby's dark seat",
+            what: "the right dial's 18-tooth wheel, lit evenly all round, one under each of its four rubies, with the ruby's dark seat",
             parts: right_wheel,
         },
         Sprite {
@@ -2106,18 +2749,6 @@ fn sprites() -> Vec<Sprite> {
                 Part::dome("hub_bore", [0.0, 0.0], 3.0, 5.0, 0.2, 0.1, [m::recess(), m::recess()]),
                 Part::dome("hub_pin", [0.0, 0.0], 3.1, 3.4, 1.2, 0.7, [m::hub_turned(), m::anglage()]),
             ],
-        },
-        Sprite {
-            file: "pinion10",
-            size: 32.0,
-            what: "the 10-leaf pinion meshing the 12 o'clock wheel",
-            parts: pinion,
-        },
-        Sprite {
-            file: "rack",
-            size: len + 12.0,
-            what: "the rack beside the 3 o'clock wheel (teeth on its left)",
-            parts: rack,
         },
         Sprite {
             file: "hand_rpm",
@@ -2169,13 +2800,10 @@ fn sprite_keys(out: &crate::hero::Rendered, file: &str) -> Result<Vec<img::Img>>
         // Asset check 2026-12-16 (Check 4 nit): 2 to 23 % of the movement sprites' pixels clipped
         // at 255. Their steel now rolls off on a soft knee under white, so a polished flank keeps
         // its gradient when the kit lifts the train to board v2.9's bright steel.
-        if matches!(
-            file,
-            "brackets" | "wheel24" | "wheel40" | "wheel18" | "pinion10" | "rack" | "hub_cap"
-        ) {
+        if matches!(file, "brackets" | "wheel24" | "wheel18" | "hub_cap") {
             img::cap_highlights(&mut im, 0.55, 0.75);
         }
-        ims.push(im);
+        ims.push(img::box_down(&im, MASTER_SCALE as usize));
     }
     if file.starts_with("hand_") {
         level_hand(&mut ims);
@@ -2247,60 +2875,26 @@ fn keep_plate(
     for path in &out.beauty {
         let mut im = img::load(path)?.to_channels(4);
         balance_plate(&mut im);
-        ims.push(im);
+        ims.push(img::box_down(&im, MASTER_SCALE as usize));
     }
     let frost = img::load(frost)?;
     if let Some(rest) = ims.first().cloned() {
-        let rest_az = crate::hero::rig::SWING[0];
-        let azimuths: Vec<f32> = core::iter::once(rest_az).chain(sc.swing.iter().copied()).collect();
-        for (i, im) in ims.iter_mut().enumerate() {
-            let az = azimuths.get(i).copied().unwrap_or(rest_az);
-            bake_sub_faces(im, &rest, &frost, az - rest_az, az)?;
-            bake_ring_sheen(im, g::C, (0.475, 0.575), az - rest_az);
-            bake_ring_sheen(im, g::RT, (0.495, 0.665), az - rest_az);
+        for (im, moved) in ims.iter_mut().zip(turns(sc)) {
+            bake_sub_faces(im, &rest, &frost, moved, SWING[0] + moved)?;
         }
     }
     save_keys(ctx, sc, &ims, "plate_cockpit", what, rows)
 }
 
-/// The turned rings' sheen (reference 02): a bright wedge pair at 12 and 6 o'clock and a dark pair
-/// at 3 and 9, moved by half of `moved` degrees, over the ring from `band.0` to `band.1` of the
-/// dial `c`. Mean 1, so the ring keeps its level; the edges are feathered over 1.5 px.
-fn bake_ring_sheen(im: &mut img::Img, c: [f32; 3], band: (f32, f32), moved: f32) {
-    let [ex, ey, _, _] = frame::COCKPIT.envelope;
-    let (w, n) = (im.w, im.c);
-    if n < 3 || w == 0 {
-        return;
-    }
-    for (i, px) in im.data.chunks_exact_mut(n).enumerate() {
-        let x = ex + (i % w) as f32 + 0.5 - c[0];
-        let y = ey + (i / w) as f32 + 0.5 - c[1];
-        let d = x.hypot(y);
-        let k = ((d - band.0 * c[2]) / 1.5).clamp(0.0, 1.0) * ((band.1 * c[2] - d) / 1.5).clamp(0.0, 1.0);
-        if k <= 0.0 {
-            continue;
-        }
-        let a = x.atan2(-y) - (moved * 0.5).to_radians();
-        let gain = 1.0 + 0.6 * (2.0 * a).cos() * k;
-        for v in px.iter_mut().take(3) {
-            // The sheen never lifts a pixel past the plate's highlight knee (0.72 linear).
-            let lin = img::srgb_decode(*v);
-            *v = img::srgb_encode((lin * gain).min(lin.max(0.72)));
-        }
-    }
-}
-
 /// Writes the keys `ims` of `file` and their ledger rows.
 fn save_keys(ctx: &Ctx, sc: &Scene, ims: &[img::Img], file: &str, what: &str, rows: &mut Vec<String>) -> Result<()> {
-    let keys: Vec<f32> = core::iter::once(crate::hero::rig::SWING[0])
-        .chain(sc.swing.iter().copied())
-        .collect();
+    let keys: Vec<f32> = turns(sc).iter().map(|moved| SWING[0] + moved).collect();
     for (i, im) in ims.iter().enumerate() {
         let name = format!("{file}_k{i}.png");
         let rel = format!("{DIR}/{name}");
         let bytes = img::save_png(im, &ctx.abs(&rel), false, true)?;
         rows.push(format!(
-            "| `{name}` | colour, straight alpha | {}x{} | {} KB | blender:hero (Cycles {SAMPLES} samples, seed 0, master `D:\\FH6\\dashes\\bugatti_tourbillon\\masters\\hero_{}\\beauty_{i}.png`, ortho 1:1) {what}; key azimuth {:.0}° | MIT (asset-forge) | {what} |",
+            "| `{name}` | colour, straight alpha | {}x{} | {} KB | blender:hero (Cycles {SAMPLES} samples, seed 0, master `D:\\FH6\\dashes\\bugatti_tourbillon\\masters\\hero_{}\\beauty_{i}.png` at {MASTER_SCALE}x, parallel camera) {what}; key azimuth {:.0}° | MIT (asset-forge) | {what} |",
             im.w,
             im.h,
             bytes / 1024,
@@ -2481,13 +3075,14 @@ fn layer_of(name: &str) -> usize {
     let is = |list: &[&str]| list.iter().any(|p| name.starts_with(p));
     if is(&["housing", "opening"]) {
         4
-    } else if is(&["movement_floor", "left_floor", "right_floor", "window"]) {
+    } else if name == "window" || is(&["movement_floor", "left_floor", "right_floor"]) {
         0
-    } else if is(&["gap_wheel", "spring"]) {
+    } else if is(&["rack_", "lever_", "fork_", "bar_", "blade_", "clip_"]) {
         1
     } else if is(&[
         "speed_",
         "tick_",
+        "window_",
         "left_",
         "sub",
         "right_numbers",
@@ -2498,6 +3093,84 @@ fn layer_of(name: &str) -> usize {
     } else {
         3
     }
+}
+
+/// The light study behind [`CABIN`]: the plate at 1x under each of its lamps alone, all as bright as white, and
+/// under the surround alone, to [`LOOK_DIR`]. A ring is one scene whose single lamp takes every place in turn.
+fn build_lamps(ctx: &Ctx, scratch: &Path) -> Result<()> {
+    let dir = Path::new(LOOK_DIR).join("lamps");
+    std::fs::create_dir_all(&dir).map_err(|e| io_err(&dir, e))?;
+    let mut plate = plate_scene();
+    plate.frame = Frame::envelope(&frame::COCKPIT);
+    plate.samples = 64;
+    let span = plate.frame.w.max(plate.frame.h);
+    let studies = CABIN
+        .iter()
+        .map(|&(el, size, lamps)| (el, vec![lamp(span, NOON, el, size, 1.0)], lamps.len()))
+        .chain(core::iter::once((0.0, Vec::new(), 1)));
+    for (el, lights, n) in studies {
+        let mut sc = plate.clone();
+        sc.name = format!("bugatti_lamps_{el:.0}");
+        sc.rig.hdri = if lights.is_empty() { 1.0 } else { 0.0 };
+        sc.rig.lights = lights;
+        sc.swing = (1..n).map(|k| lamp_az(k, n)).collect();
+        sc.passes.swing = n > 1;
+        println!("  blender light study, elevation {el:.0}, {n} lamps");
+        let out = sc.render(&ctx.paths, &scratch.join(&sc.name))?;
+        for (k, path) in out.beauty.iter().enumerate() {
+            let to = dir.join(format!("el{el:.0}_{k}.png"));
+            std::fs::copy(path, &to).map_err(|e| io_err(&to, e))?;
+        }
+    }
+    Ok(())
+}
+
+/// A trial: the plate with the light, the metals and the size that `trial.json` in [`LOOK_DIR`] asks for, so a
+/// look is judged before it goes into this file. Keys: `lamps` (rows as in [`CABIN`]), `sky`, `mats` (parameters
+/// by material name), `scale`, `samples`, `swing`.
+fn build_trial(ctx: &Ctx, scratch: &Path) -> Result<()> {
+    let dir = Path::new(LOOK_DIR);
+    let ask = dir.join("trial.json");
+    let text = std::fs::read_to_string(&ask).map_err(|e| io_err(&ask, e))?;
+    let ask: Value = serde_json::from_str(&text).map_err(|e| tool_err("trial.json", e.to_string()))?;
+    let num = |v: &Value, or: f32| v.as_f64().map_or(or, |x| x as f32);
+    let scale = num(&ask["scale"], 1.0).clamp(1.0, 4.0).round();
+    let mut sc = plate_scene();
+    sc.name = "bugatti_trial".into();
+    sc.frame = Frame::envelope(&frame::COCKPIT).scaled(scale);
+    sc.samples = num(&ask["samples"], 96.0).clamp(16.0, 1024.0) as u32;
+    sc.passes.swing = ask["swing"].as_bool().unwrap_or(false);
+    if let Some(rows) = ask["lamps"].as_array() {
+        let rings: Vec<(f32, f32, Vec<f32>)> = rows
+            .iter()
+            .map(|r| {
+                let lamps = r[2].as_array().map(|l| l.iter().map(|v| num(v, 0.0)).collect());
+                (num(&r[0], 90.0), num(&r[1], 0.5), lamps.unwrap_or_default())
+            })
+            .collect();
+        let rings: Vec<LampRing<'_>> = rings.iter().map(|(el, size, l)| (*el, *size, l.as_slice())).collect();
+        sc.rig = cabin_rig(1440.0, &rings, num(&ask["sky"], 0.0));
+    }
+    if let Some(sets) = ask["mats"].as_object() {
+        for mat in sc.parts.iter_mut().flat_map(|p| &mut p.mats) {
+            if let Some(set) = sets.get(mat.name()).and_then(Value::as_object) {
+                mat.v.extend(set.iter().map(|(k, v)| (k.clone(), v.clone())));
+            }
+        }
+    }
+    println!("  blender trial plate at {scale}x");
+    let out = sc.render(&ctx.paths, &scratch.join("trial"))?;
+    for (i, path) in out.beauty.iter().enumerate() {
+        let mut im = img::load(path)?.to_channels(4);
+        balance_plate(&mut im);
+        let im = if scale > 1.0 {
+            img::box_down(&im, scale as usize)
+        } else {
+            im
+        };
+        img::save_png(&im, &dir.join(format!("trial_k{i}.png")), false, true)?;
+    }
+    Ok(())
 }
 
 /// The exploded view's layers (TJX, 2026-12-16): the plate's parts in five groups, each rendered alone
@@ -2565,9 +3238,33 @@ fn build_digital(ctx: &Ctx, scratch: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Twelve equal soft lights all round, 50 degrees up, and a dim sky: a part lit from no side, so the
+/// cluster turns a wheel's teeth without turning its highlight (PaganiHorologerie's `ring_rig`).
+fn ring_rig(span: f32) -> Rig {
+    const NAMES: [&str; 12] = [
+        "ring00", "ring01", "ring02", "ring03", "ring04", "ring05", "ring06", "ring07", "ring08", "ring09", "ring10",
+        "ring11",
+    ];
+    let s = span.max(100.0);
+    Rig {
+        lights: NAMES
+            .iter()
+            .enumerate()
+            .map(|(k, &n)| Light::soft(n, 30.0 * k as f32, 50.0, s * 2.2, s * 0.5, 0.22))
+            .collect(),
+        hdri: 0.08,
+        hdri_rot: 0.0,
+        target: [0.0, 0.0, 0.0],
+        exposure: 0.0,
+    }
+}
+
 /// A sprite's scene: a square frame with the pivot at its centre.
 fn sprite_scene(sp: &Sprite) -> Scene {
-    let mut sc = Scene::new(&format!("bugatti_{}", sp.file), Frame::square(0.0, 0.0, sp.size));
+    let mut sc = Scene::new(
+        &format!("bugatti_{}", sp.file),
+        Frame::square(0.0, 0.0, sp.size).scaled(MASTER_SCALE),
+    );
     sc.samples = SAMPLES;
     sc.passes = Passes {
         beauty: true,
@@ -2582,6 +3279,10 @@ fn sprite_scene(sp: &Sprite) -> Scene {
     }
     if sp.file.starts_with("hand_") {
         sc.rig.exposure = PLATE_STOPS;
+    }
+    if sp.file.starts_with("wheel") {
+        sc.rig = ring_rig(sp.size);
+        sc.swing = vec![-25.0, 25.0];
     }
     sc
 }
@@ -2599,6 +3300,12 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     if skin == "exploded" {
         return build_exploded(ctx, &scratch);
     }
+    if skin == "lamps" {
+        return build_lamps(ctx, &scratch);
+    }
+    if skin == "trial" {
+        return build_trial(ctx, &scratch);
+    }
     if !skin.is_empty() {
         // A study: only the plate, to the dash's folder on the FH6 drive; no asset is touched.
         let plate = plate_scene();
@@ -2609,6 +3316,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         for (i, path) in out.beauty.iter().enumerate() {
             let mut im = img::load(path)?.to_channels(4);
             balance_plate(&mut im);
+            let im = img::box_down(&im, MASTER_SCALE as usize);
             img::save_png(&im, &dir.join(format!("plate_cockpit_k{i}.png")), false, true)?;
         }
         for sp in sprites() {
@@ -2700,6 +3408,19 @@ mod tests {
     }
 
     #[test]
+    fn the_left_plates_carry_their_screws_and_the_engraving() {
+        let [lx, ly, _] = g::L;
+        for q in LEFT_SCREWS {
+            let at = carrier_plate(lx + q[0] * g::REF, ly + q[1] * g::REF);
+            assert!(at > 3.0, "{q:?} stands {at} px from its plate's edge");
+        }
+        // The number's band, 8 px tall round 121 px up, clear of the window and the plate's edge.
+        for up in [117.0, 125.0] {
+            assert!(carrier_plate(lx, ly - up) > 2.0 && carrier_window(lx, ly - up) < -2.0);
+        }
+    }
+
+    #[test]
     fn outlines_wind_like_the_library() {
         assert!(hull().area() > 0.0);
         assert!(openings().iter().all(|o| o.area() > 0.0));
@@ -2710,8 +3431,11 @@ mod tests {
                 assert!(band > 2.5, "{p:?}: a band of {band} px");
             }
         }
-        assert!(window(0.0).area() > 0.0);
-        assert!(window(2.0).area() > window(0.0).area());
+        // The window: open in the middle, its bottom at 0.86 R, its corners rounded.
+        let [cx, cy, rr] = g::C;
+        assert!(window_field(cx, cy + 0.7 * rr) > 20.0);
+        assert!(window_field(cx, cy + 0.86 * rr).abs() < 0.1);
+        assert!(window_field(cx + 0.56 * rr, cy + 0.65 * rr) < 0.0);
         assert!(Outline::rrect(0.0, 0.0, 10.0, 10.0, 2.0, 4).area() > 0.0);
     }
 
@@ -2801,7 +3525,23 @@ mod tests {
         let sc = plate_scene();
         assert!(sc.parts.len() > 40, "{}", sc.parts.len());
         let sp = sprites();
-        assert_eq!(sp.len(), 12);
+        // Exactly the sprites the dash loads (`art.rs`), in any order.
+        let mut files: Vec<&str> = sp.iter().map(|s| s.file).collect();
+        files.sort_unstable();
+        assert_eq!(
+            files,
+            [
+                "brackets",
+                "hand_power",
+                "hand_rpm",
+                "hand_speed",
+                "hand_sub",
+                "hand_torque",
+                "hub_cap",
+                "wheel18",
+                "wheel24"
+            ]
+        );
         assert!(sp.iter().all(|s| !s.parts.is_empty() && s.size > 20.0));
         let rim = toothed_rim(15.0, 18.0, 22.0, 24, 2.0);
         assert_eq!(rim.verts.len(), 4 * 24 * 7);

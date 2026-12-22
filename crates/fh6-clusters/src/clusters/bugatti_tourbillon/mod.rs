@@ -256,6 +256,9 @@ pub struct BugattiTourbillon {
     scale: RevScale,
     /// The rev hand (rpm) and the speed hand (display units).
     rev: Spring,
+    /// The highest rpm since the limiter came on: the rev hand stands there while the engine bounces
+    /// off it (0 off the limiter).
+    limiter_peak: f32,
     speed_hand: Spring,
     speed: TabularSpeed,
     gear: HeroGear,
@@ -318,6 +321,7 @@ impl BugattiTourbillon {
             logo_brand: Logo::default(),
             scale: RevScale::for_limiter(0.0),
             rev: Spring::new(t.springs.needle, 0.0),
+            limiter_peak: 0.0,
             speed_hand: Spring::new(t.springs.needle, 0.0),
             speed: TabularSpeed::new(),
             gear: HeroGear::new(t),
@@ -481,7 +485,13 @@ impl Cluster for BugattiTourbillon {
         } else {
             finite_or(sig.rpm_rate, 0.0)
         };
-        self.rev.update_tracking(rpm, rate, dt);
+        // On the limiter the hand stands at the bounce's peak: following it, its tip flickered at 30 Hz.
+        self.limiter_peak = held_peak(sig.on_limiter && !snap, self.limiter_peak, rpm);
+        if self.limiter_peak > 0.0 {
+            self.rev.update_tracking(self.limiter_peak, 0.0, dt);
+        } else {
+            self.rev.update_tracking(rpm, rate, dt);
+        }
 
         // The rubies: the shared split latch (shift steady, only `on_limiter` strobes), on the
         // strobe's own clock from the frame the limiter comes on.
@@ -514,12 +524,23 @@ impl Cluster for BugattiTourbillon {
     }
 
     fn animating(&self) -> bool {
-        let rpm = finite_or(self.sig.rpm, 0.0).clamp(0.0, self.scale.top());
+        let rpm = finite_or(self.sig.rpm, 0.0)
+            .clamp(0.0, self.scale.top())
+            .max(self.limiter_peak);
         self.zone.animating()
             || self.gear.animating()
             || !self.rev.settled(rpm, 1.0)
             || !self.speed_hand.settled(finite_or(self.sig.speed, 0.0), 0.05)
             || self.sat.iter().zip(self.sat_target).any(|(s, t)| !s.settled(t, 0.002))
+    }
+}
+
+/// The rpm the rev hand stands at on the limiter: the highest since it came on, 0 off it.
+fn held_peak(on_limiter: bool, peak: f32, rpm: f32) -> f32 {
+    if on_limiter {
+        peak.max(rpm)
+    } else {
+        0.0
     }
 }
 
@@ -567,6 +588,16 @@ mod tests {
             let spacing = (0.522 * R) * (s.deg_per_k * s.numeral_step() as f32).to_radians();
             assert!(spacing > 18.0, "numerals {spacing} px apart at limiter {lim}");
         }
+    }
+
+    #[test]
+    fn the_rev_hand_stands_still_on_the_limiter_and_drops_with_an_upshift() {
+        let mut peak = 0.0;
+        for rpm in [8900.0, 8760.0, 8890.0, 8770.0, 8900.0] {
+            peak = held_peak(true, peak, rpm);
+            assert_eq!(peak, 8900.0, "the hand followed the bounce at {rpm}");
+        }
+        assert_eq!(held_peak(false, peak, 6200.0), 0.0);
     }
 
     #[test]

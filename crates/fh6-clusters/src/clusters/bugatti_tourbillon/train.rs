@@ -1,4 +1,4 @@
-//! The movement's wheels (board v2.9c): the three 24-tooth wheels under the centre rubies turn with
+//! The movement's wheels (board v2.9c): the three 30-tooth wheels under the centre rubies turn with
 //! the rev hand, the four 18-tooth ones on the right dial with the power hand, as if driven from
 //! their hand's arbor under the bridge. So the movement is still while its hand is still, and runs
 //! back with it on an upshift (the retrograde drop).
@@ -9,7 +9,7 @@
 //! No allocation, no GPU.
 
 /// Teeth of the centre movement's wheels.
-pub const Z_WHEEL: f32 = 24.0;
+pub const Z_WHEEL: f32 = 30.0;
 /// Teeth of the right dial's wheels.
 pub const Z_WHEEL_RIGHT: f32 = 18.0;
 /// A centre wheel turns this much for each degree of the rev hand: 80 degrees over the whole
@@ -63,7 +63,7 @@ mod tests {
         // A typical upshift drops the hand 13.5 degrees in a 60 Hz frame.
         assert!(!aliases(wheel_deg(-13.5, RATIO), Z_WHEEL));
         assert!(aliases(wheel_deg(60.0, RATIO), Z_WHEEL));
-        assert!((alias_limit_deg(Z_WHEEL) - 7.5).abs() < 1e-4);
+        assert!((alias_limit_deg(Z_WHEEL) - 6.0).abs() < 1e-4);
         assert!((alias_limit_deg(Z_WHEEL_RIGHT) - 10.0).abs() < 1e-4);
         assert!(aliases(f32::NAN, Z_WHEEL));
         assert_eq!(alias_limit_deg(0.0), 0.0);

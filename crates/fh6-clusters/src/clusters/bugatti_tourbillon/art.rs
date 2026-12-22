@@ -40,7 +40,7 @@ impl Sprite {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Art {
     pub plate: Set,
-    /// The 24-tooth wheel under each centre ruby.
+    /// The 30-tooth wheel under each centre ruby (its file keeps its first name).
     pub wheel: Sprite,
     /// The 18-tooth wheel under each of the right dial's rubies.
     pub wheel_right: Sprite,
