@@ -5,6 +5,7 @@ use crate::latency::{caught_next_vsync, FrameStats, Percentiles, SAMPLE_CAPACITY
 use crate::refraction::{RefractionSource, RETRY};
 use crate::resources::KitResources;
 use fh6_clusters::common::charm::Pendant;
+use fh6_clusters::placement;
 use fh6_core::oled_care::{OledCare, OledCareEngine, OledCareInputs};
 use fh6_core::{
     AppConfig, CarProfilesFile, CarRevs, ClusterTheme, ConfigHandle, FH6TelemetryData, ProfilesHandle, ScrimFit,
@@ -319,9 +320,16 @@ fn live_dyno(
     synthetic.then(|| dyno_frame(dyno, dt, last_raced_car))
 }
 
+/// The revs the dash uses for its car: what the rows of the open `menu` show, so an edit that is not
+/// saved yet and a car forgotten there count at once, and else `saved` (the car's profile and what
+/// was learned of it).
+fn dash_revs(menu: Option<&OsdHost>, saved: CarRevs) -> CarRevs {
+    menu.and_then(OsdHost::car_revs).unwrap_or(saved)
+}
+
 /// `layout` moved by the OLED orbit `offset` (whole target pixels). A move that would push the
 /// cluster's envelope out of the layout's safe zone is cut back, so the clamp of
-/// [`Layout::from_config`] still holds.
+/// [`placement::layout`] still holds.
 fn orbited(mut layout: Layout, offset: (i32, i32)) -> Layout {
     let on_screen = layout.transform().apply_rect(&layout.envelope);
     let safe = layout.safe;
@@ -481,6 +489,36 @@ impl Active {
     }
 }
 
+/// The dash and view the menu has named and the live view has not built yet.
+#[derive(Debug, Default)]
+struct Named(Option<(ClusterTheme, View)>);
+
+impl Named {
+    /// What the live view shows in this frame: the dash and view that are `chosen`. While the
+    /// menu is open, a dash that has to be built for that waits one frame, in which the
+    /// `active` one stays: building can take many refreshes, and what a press chose is named on
+    /// its row before that.
+    fn shown(
+        &mut self,
+        active: Option<&mut Active>,
+        chosen: (ClusterTheme, View),
+        menu_open: bool,
+    ) -> (ClusterTheme, View) {
+        let Some(active) = active.filter(|_| menu_open) else {
+            self.0 = None;
+            return chosen;
+        };
+        if active.move_to(chosen.0, chosen.1) {
+            self.0 = None;
+        } else if self.0 != Some(chosen) {
+            tracing::debug!(theme = %chosen.0, "named in the menu, built in the next frame");
+            self.0 = Some(chosen);
+            return (active.theme, active.view);
+        }
+        chosen
+    }
+}
+
 struct Loop {
     gpu: Option<Gpu>,
     resources: KitResources,
@@ -496,6 +534,7 @@ struct Loop {
     fps_window: (Instant, u64),
     lost_since: Option<Instant>,
     active: Option<Active>,
+    named: Named,
     smoother: SignalSmoother,
     /// The key light's swing over the dash blocker's carbon plate.
     key: KeySwing,
@@ -556,9 +595,11 @@ impl Osd {
         tracing::info!(?view, "OSD opened");
     }
 
-    /// The close edge: flush the save, schedule the resume, lift the settings focus.
+    /// The close edge: flush the save, schedule the resume, lift the settings focus. What the
+    /// driver had forgotten is final from here.
     fn closed(&mut self, now: Instant, input: &InputShared) {
         input.set_settings_focused(false);
+        self.host.closed();
         if let Some(saver) = &self.saver {
             saver.flush();
         }
@@ -696,9 +737,8 @@ impl Loop {
         }
     }
 
-    /// Makes sure the active cluster matches the config and view.
-    fn ensure_cluster(&mut self, cfg: &Arc<AppConfig>, view: View) {
-        let theme = cfg.theme(view.fit_view());
+    /// Makes sure the active cluster is `theme` in `view`.
+    fn ensure_cluster(&mut self, theme: ClusterTheme, view: View) {
         if self.active.as_mut().is_some_and(|a| a.move_to(theme, view)) {
             return;
         }
@@ -798,6 +838,20 @@ impl Loop {
             &gpu.ctx.queue,
             self.resources.assets.as_deref(),
             cfg,
+        );
+    }
+
+    /// Builds one of the dashes the menu shows first, while the overlay is hidden ([`OsdHost::warm`]).
+    fn warm_osd(&mut self, host: &mut OsdHost, cfg: &AppConfig, view: View) {
+        let Some(gpu) = self.gpu.as_mut() else { return };
+        let Some(kit) = gpu.kit.as_mut() else { return };
+        host.warm(
+            kit,
+            &gpu.ctx.device,
+            &gpu.ctx.queue,
+            self.resources.assets.as_deref(),
+            cfg,
+            view,
         );
     }
 
@@ -1095,6 +1149,7 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         fps_window: (Instant::now(), 0),
         lost_since: None,
         active: None,
+        named: Named::default(),
         smoother: SignalSmoother::new(),
         key,
         palette_cache: None,
@@ -1255,9 +1310,9 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         // thread has learned of it. The dyno names the last raced car, so the live view shows its
         // marks too, with the OSD's revs edits before their file reloads. Copy values; no
         // allocation.
-        let car_revs = match (synthetic && osd_open).then(|| osd.host.car_revs()).flatten() {
-            Some(revs) => revs,
-            None => CarRevs::resolve(
+        let car_revs = dash_revs(
+            osd_open.then_some(&osd.host),
+            CarRevs::resolve(
                 base_cfg
                     .per_car_profile_enabled
                     .then(|| profiles_now.get(data.car_ordinal))
@@ -1265,7 +1320,7 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
                 &frame.learned,
                 data.car_ordinal,
             ),
-        };
+        );
         let vis = visibility.update(
             VisibilityInputs {
                 race_on,
@@ -1276,7 +1331,15 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
                 bypass,
                 // The plate shows whole from its first frame: a fade would let the factory
                 // needles through. The OSD draws no plate until a blocker row has focus.
-                covers_dials: !osd_open && ScrimFit::from_config(&cfg, camera_view.fit_view()).visible(),
+                covers_dials: !osd_open
+                    && placement::scrim(
+                        cfg.theme(camera_view.fit_view()),
+                        &cfg,
+                        &lp.resources.tokens,
+                        camera_view,
+                        lp.size,
+                    )
+                    .visible(),
             },
             dt,
         );
@@ -1294,7 +1357,8 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
             if let Some(active) = lp.active.as_mut() {
                 active.charm.rest();
             }
-            let layout = Layout::from_config(&cfg, &lp.resources.tokens, camera_view, lp.size);
+            let theme = cfg.theme(camera_view.fit_view());
+            let layout = placement::layout(theme, &cfg, &lp.resources.tokens, camera_view, lp.size);
             if osd_open {
                 // Hidden (the game lost focus): input meant for another window is dropped.
                 let _ = input.take_edges();
@@ -1310,6 +1374,9 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
             // A skipped blank frame (timeout, occluded, reconfigured) is retried on the next
             // refresh, so the last visible frame never lingers; once it is on screen, idle.
             keep_ticking = !blank_presented;
+            if blank_presented && !osd_open {
+                lp.warm_osd(&mut osd.host, &base_cfg, camera_view);
+            }
             continue;
         }
         blank_presented = false;
@@ -1343,9 +1410,10 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         }
         // The OSD's live view shows the view being edited, gliding into the live zone.
         let view = if osd_open { osd.host.edit_view() } else { camera_view };
+        let chosen = (cfg.theme(view.fit_view()), view);
+        let (theme, view) = lp.named.shown(lp.active.as_mut(), chosen, osd_open);
         // With a fit for the car, the cockpit's dash is set into that car's own binnacle.
-        let own_layout = Layout::from_config(&cfg, &lp.resources.tokens, view, lp.size);
-        let theme = cfg.theme(view.fit_view());
+        let own_layout = placement::layout(theme, &cfg, &lp.resources.tokens, view, lp.size);
         let placed = fh6_clusters::binnacle::place(theme, &cfg, own_layout);
         let base_layout = placed.layout;
         let layout = if osd_open {
@@ -1355,7 +1423,7 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         };
         // The whole dash (scrim, wash and cluster) rides the pixel orbit.
         let layout = orbited(layout, care.offset_px);
-        lp.ensure_cluster(&cfg, view);
+        lp.ensure_cluster(theme, view);
         lp.ensure_palette(&cfg, data.car_ordinal);
         lp.poll_logos();
         lp.update_refraction(&cfg, &layout, &game_process);
@@ -1400,7 +1468,8 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         // the game's wider view at speed moves them, and grows round the dash that stands on it. The
         // OSD holds the game still, and the dyno's speed is not the car's.
         let sway_mph = if osd_open || synthetic { 0.0 } else { data.speed_mph() };
-        let scrim_fit = scrim::pinned(ScrimFit::from_config(&cfg, view.fit_view()), &base_layout);
+        let scrim_fit = placement::scrim(theme, &cfg, &lp.resources.tokens, view, lp.size);
+        let scrim_fit = scrim::pinned(scrim_fit, &base_layout);
         let scrim_fit = placed.scrim(scrim_fit.at_speed(sway_mph, &cfg));
         if let Some(learner) = learner.as_ref() {
             learner.tick(
@@ -1409,7 +1478,7 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
                     cockpit: camera_view == View::Cockpit,
                     race_on: race_on && fresh,
                     foreground: game_foreground,
-                    car_ordinal: frame.data.car_ordinal,
+                    car_ordinal: last_car_ordinal,
                     target: lp.size,
                 },
                 &cfg,
@@ -1460,6 +1529,10 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
                 .record(build_start.saturating_duration_since(wake));
             lp.stats.after_present.record(frame_end.saturating_duration_since(at));
             lp.stats.cpu_frame.record(cpu);
+            if cpu > refresh {
+                // A dash that is built inside its frame, for one. `RUST_LOG=fh6_app=debug` shows each.
+                tracing::debug!(ms = cpu.as_secs_f64() * 1000.0, "a frame took longer than a refresh");
+            }
             if is_dimmed(care.dim) {
                 lp.stats.cpu_frame_dimmed.record(cpu);
             }
@@ -1550,6 +1623,34 @@ mod tests {
     use super::*;
 
     #[test]
+    fn with_the_menu_open_the_dash_uses_the_revs_its_rows_show() {
+        // Also while the game goes on behind the menu (`OsdAutoPauseGame` off): a car forgotten
+        // there would keep its learned redline on the dash until the menu closed.
+        struct Rows(CarRevs);
+        impl fh6_osd::RevsBackend for Rows {
+            fn view(&self) -> fh6_osd::RevsView {
+                fh6_osd::RevsView::Hidden
+            }
+            fn apply(&mut self, _edit: fh6_osd::RevsEdit) {}
+            fn car_revs(&self) -> Option<CarRevs> {
+                Some(self.0)
+            }
+        }
+        let forgotten = CarRevs {
+            car_ordinal: 3667,
+            ..CarRevs::default()
+        };
+        let mut saved = forgotten;
+        saved.learned.car_ordinal = 3667;
+        saved.learned.cut_rpm = 8900.0;
+        let mut host = OsdHost::new(&fh6_kit::Tokens::default(), Box::new(fh6_osd::ConfigOnlyFit));
+        assert_eq!(dash_revs(Some(&host), saved), saved, "a menu without such rows");
+        host.set_revs(Box::new(Rows(forgotten)));
+        assert_eq!(dash_revs(Some(&host), saved), forgotten);
+        assert_eq!(dash_revs(None, saved), saved, "the menu is closed");
+    }
+
+    #[test]
     fn theme_follows_the_view() {
         let theme_for = fh6_osd::theme_for_view;
         let mut cfg = AppConfig {
@@ -1630,6 +1731,36 @@ mod tests {
     }
 
     #[test]
+    fn the_menu_names_a_dash_one_frame_before_it_is_built() {
+        // Building a dash can take many refreshes: what a press chose shows before that.
+        let mut named = Named::default();
+        let mut dash = active(false);
+        let now = (dash.theme, dash.view);
+        let next = (ClusterTheme::BoschDdu, View::Cockpit);
+        let after = (ClusterTheme::LiquidGlass, View::Cockpit);
+        assert_eq!(named.shown(Some(&mut dash), now, true), now);
+        assert_eq!(named.shown(Some(&mut dash), next, true), now, "its name first");
+        assert_eq!(named.shown(Some(&mut dash), next, true), next, "then it is built");
+        // Pressed on before it was built: the dash after it is named first too, and so is the
+        // first one when the choice comes back to it.
+        assert_eq!(named.shown(Some(&mut dash), after, true), now);
+        assert_eq!(named.shown(Some(&mut dash), now, true), now);
+        assert_eq!(named.shown(Some(&mut dash), after, true), now);
+        assert_eq!(named.shown(Some(&mut dash), after, true), after);
+        // The other view's dash waits the same way.
+        let hood = (dash.theme, View::Hood);
+        assert_eq!(named.shown(Some(&mut dash), hood, true), now);
+        assert_eq!(named.shown(Some(&mut dash), hood, true), hood);
+
+        // Nothing waits that need not: a dash that serves every view, the first dash, and a
+        // change without the menu (the camera, the car).
+        let mut every = active(true);
+        assert_eq!(named.shown(Some(&mut every), hood, true), hood);
+        assert_eq!(named.shown(None, next, true), next);
+        assert_eq!(named.shown(Some(&mut dash), next, false), next);
+    }
+
+    #[test]
     fn car_config_switches_with_the_ordinal_and_caches() {
         let base = Arc::new(AppConfig {
             per_car_profile_enabled: true,
@@ -1648,7 +1779,14 @@ mod tests {
         let sf90 = cc.resolve(&base, &profiles, 3595);
         assert_eq!(sf90.cockpit_anchor_y, 1820);
         assert_eq!(sf90.oem_dash_opaque_pct, 95);
-        assert_eq!(ScrimFit::from_config(&sf90, View::Cockpit.fit_view()).opacity, 0.95);
+        let scrim = placement::scrim(
+            sf90.theme(View::Cockpit.fit_view()),
+            &sf90,
+            &fh6_kit::Tokens::default(),
+            View::Cockpit,
+            (3840, 2160),
+        );
+        assert_eq!(scrim.opacity, 0.95);
         let again = cc.resolve(&base, &profiles, 3595);
         assert!(Arc::ptr_eq(&sf90, &again), "cached while nothing changes");
         let back = cc.resolve(&base, &profiles, 4122);
@@ -1664,11 +1802,22 @@ mod tests {
     fn layouts_scale_from_4k_and_follow_the_camera() {
         let cfg = AppConfig::default();
         let tokens = fh6_kit::Tokens::default();
-        let cockpit = Layout::from_config(&cfg, &tokens, View::from_camera_index(3), (3840, 2160));
+        let layout =
+            |cfg: &AppConfig, view: View, size| placement::layout(cfg.theme(view.fit_view()), cfg, &tokens, view, size);
+        let cockpit = layout(&cfg, View::from_camera_index(3), (3840, 2160));
         assert_eq!(cockpit.anchor, vec2(1920.0, 1835.0));
-        let hood = Layout::from_config(&cfg, &tokens, View::from_camera_index(4), (1920, 1080));
+        let hood = layout(&cfg, View::from_camera_index(4), (1920, 1080));
         assert_eq!(hood.anchor, vec2(960.0, 880.0), "bonnet anchor at half resolution");
         assert!((hood.scale - cockpit.scale * 0.5).abs() < 1e-6);
+        // The raised head-up display sits on the sightline in the cockpit, and on the bonnet
+        // where every other dash does.
+        let hud = AppConfig {
+            cockpit_hud_style: ClusterTheme::WindshieldHud,
+            bonnet_hud_style: ClusterTheme::WindshieldHud,
+            ..cfg
+        };
+        assert_eq!(layout(&hud, View::Cockpit, (3840, 2160)).anchor, vec2(1920.0, 1595.0));
+        assert_eq!(layout(&hud, View::Hood, (1920, 1080)).anchor, vec2(960.0, 880.0));
     }
 
     #[test]
@@ -1723,7 +1872,8 @@ mod tests {
 
     #[test]
     fn orbit_moves_the_dash_by_whole_pixels() {
-        let base = Layout::from_config(
+        let base = placement::layout(
+            ClusterTheme::BoschDdu,
             &AppConfig::default(),
             &fh6_kit::Tokens::default(),
             View::Cockpit,
@@ -1803,7 +1953,8 @@ mod tests {
         let cluster = Rect::from_points(vec2(-816.0, -416.0), vec2(816.0, 336.0));
         assert_eq!(lit_area(&layout, 96.0, None), cluster, "hood and chase: no scrim");
         // The default dome: centre (0, -75), semi-axes 640 x 470, widest feather 140.
-        let fit = ScrimFit::from_config(&cfg, View::Cockpit.fit_view());
+        let tokens = fh6_kit::Tokens::default();
+        let fit = placement::scrim(ClusterTheme::BoschDdu, &cfg, &tokens, View::Cockpit, (3840, 2160));
         let lit = lit_area(&layout, 96.0, Some(&fit));
         assert_eq!(lit, Rect::from_points(vec2(-816.0, -685.0), vec2(816.0, 535.0)));
         // The wash is the lip along the top of the dome: from its apex at y -545 down to y -404,
@@ -1825,7 +1976,10 @@ mod tests {
         };
         assert_eq!(cfg.oem_dash_style, ScrimStyle::CarbonFrosted);
         let layout = Layout::centered(vec2(1920.0, 1835.0), 1.0, (3840, 2160));
-        let fit = ScrimFit::from_config(&cfg, View::Cockpit.fit_view());
+        let tokens = fh6_kit::Tokens::default();
+        let cover =
+            |cfg: &AppConfig| placement::scrim(ClusterTheme::BoschDdu, cfg, &tokens, View::Cockpit, (3840, 2160));
+        let fit = cover(&cfg);
         let plate = scrim::bounds(&fit);
         assert!(
             plate.max.x > plate.min.x && plate.max.y > plate.min.y,
@@ -1843,7 +1997,7 @@ mod tests {
                 oem_dash_style: style,
                 ..cfg.clone()
             };
-            let black = ScrimFit::from_config(&black, View::Cockpit.fit_view());
+            let black = cover(&black);
             assert!(black.visible());
             assert_eq!(lit_area(&layout, 96.0, Some(&black)), lit_area(&layout, 96.0, None));
         }

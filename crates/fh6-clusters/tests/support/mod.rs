@@ -8,6 +8,7 @@
     reason = "test harness: a GPU setup, readback or golden that fails should stop the test with its message"
 )]
 
+use fh6_clusters::placement;
 use fh6_clusters::review::{DriveContext, Driver, ReviewState};
 use fh6_core::{AppConfig, LimiterStyle};
 use fh6_gpu::{AdapterSummary, GpuContext};
@@ -21,6 +22,9 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 pub const W: u32 = 1920;
 /// See [`W`].
 pub const H: u32 = 1080;
+/// Size of the kit's work textures at the start of every dash's goldens: room for both views at this
+/// resolution (the hood is cropped to 928 x 248, the cockpit to 768 x 329), in the kit's steps of 256.
+const WORK: (u32, u32) = (1024, 512);
 /// Frame time used to settle clusters.
 pub const DT: f32 = 1.0 / 60.0;
 
@@ -73,6 +77,14 @@ pub fn gpu() -> MutexGuard<'static, Gpu> {
 }
 
 impl Gpu {
+    /// Forgets what earlier drawings left in the shared kit and later pictures would show: the
+    /// letters in the glyph atlas, and the size of the work textures. The next pictures are then the
+    /// same drawn alone, in any order, and after another dash brings new faces.
+    pub fn forget_earlier_drawings(&mut self) {
+        self.kit.fonts_mut().forget_glyphs();
+        self.kit.reset_work_size(&self.ctx.device, WORK);
+    }
+
     /// Renders whatever `draw` records under `layout` into a `W` x `H` image (repeating the frame
     /// until every glyph is in the atlas).
     pub fn render(&mut self, layout: &Layout, mut draw: impl FnMut(&mut Painter<'_>, &Layout)) -> RgbaImage {
@@ -132,7 +144,7 @@ impl Gpu {
             custom_driver_name: "TJX".into(),
             ..AppConfig::default()
         };
-        let layout = Layout::from_config(&cfg, &self.tokens, view, (W, H));
+        let layout = placement::layout(entry.theme, &cfg, &self.tokens, view, (W, H));
         let palette = Palette::family(&self.tokens, entry.family.key());
         self.kit.set_palette(palette);
         let assets = self.assets.clone();

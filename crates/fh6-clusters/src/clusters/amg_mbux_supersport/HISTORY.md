@@ -46,4 +46,13 @@ Branch `claude/limiter-look`, part 2 of the limiter light (rev-limiter spec 6.4,
 - Limiter: both turn red, the slot between the walls and the rim fills with red dots, and one cell a side (27 x 34 px) flashes white-hot at the limiter mark. It follows the driver's limiter light: strobe, breath or steady. The gate's bar and ticks go out, its figures stay, in ink.
 - The tips of the walls burn deep orange, never red.
 - In the top gear nothing turns white, because there is no gear to shift to; the limiter shows as in the other gears.
-Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\supersport\`, Penpot page "08 · Limiter look".
+Board: `D:\FH6\orchestrators\reviewers\limiter-style\board\supersport\`, Penpot page "08 · Limiter look" (`0fb0b58c-a947-8078-8009-22c579893d43`).
+
+### 2026-12-22 · What the change panel found, fixed
+Branch `claude/limiter-look`. Six reviewers and a checker looked once at the car-aware revs and the limiter look; the 44 rows and what became of each are in `HANDOVER.md`, "Change panel: car-aware revs".
+- The tunnel is one picture (`tunnel.png`) instead of three plates and a dark overlay: a quarter less time on the card in every state. 98% of its pixels stay within 1 of 255 of the old frames; the rest, hairlines on the polished ribs, within 8.
+- The cell has the band's dots, lit and dark. The ring round the gear is 11 px wide. The rim's light sits in the middle of the frame's line, dies out over 130 px and lights the metal edge. The red band has no seams.
+- The red end of the scale has the GT 63's form, and the red zone shows on every car: where the shift point stands close to the last tick only its own tick is left out.
+- The walls rest where the engine's bounce peaks while the driver is on the throttle: a bouncing engine no longer flashes a wide field.
+- The gear strip shows no gear the car does not have.
+- Tests at the law's eight limiters, and four that step the dash through the shift point, the limiter, a bounce and a lift.

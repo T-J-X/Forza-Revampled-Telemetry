@@ -947,7 +947,7 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         views: Views::COCKPIT,
         build_order: 11,
         pattern_setter: false,
-        // The red gate burns steady (TJS, 2026-11-28).
+        // One cell a side flashes at the limiter mark; the red gate burns steady (TJS, 2026-11-28).
         limiter_light: true,
     },
     CatalogEntry {

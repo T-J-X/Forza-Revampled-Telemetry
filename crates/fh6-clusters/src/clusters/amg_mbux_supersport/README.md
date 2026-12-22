@@ -21,6 +21,8 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster AmgMbuxSupersport -
 `preview-export --cluster` writes `mockups/AmgMbuxSupersport/`: the 4 review states at 4K (cockpit), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
 
 ## Design board
+The limiter look (2026-12-22): page `08 · Limiter look` (`0fb0b58c-a947-8078-8009-22c579893d43`) of the same file, board `AmgMbuxSupersport · limiter look r1` (`0fb0b58c-a947-8078-8009-22c59d20ca38`).
+
 Penpot master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · AmgMbuxSupersport` (`347e5ae2-9e0b-80b1-8009-039ab96ca3ef`). Board v1 (2026-11-28, a 1:1 measure of the real blue Supersport plus the elevated notes):
 
 | Board | ID |
