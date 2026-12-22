@@ -1118,6 +1118,15 @@ fn a_deep_bounce_cannot_flash_the_breath_or_the_steady_light() {
 }
 
 #[test]
+fn the_band_and_the_waves_stay_at_the_peak_of_a_bounce_and_follow_a_lift() {
+    crate::no_gpu::assert_rev_light_stays_through_a_bounce(
+        fh6_core::ClusterTheme::FaradayMandala,
+        FaradayMandala::new,
+        |dash| FaradayMandala::arc_fraction(&dash.sig, dash.rpm_held),
+    );
+}
+
+#[test]
 fn an_upshift_ends_the_limiter_look_on_its_frame() {
     // RL10. From a bounce, off the limiter while its look still holds: the upshift's own frame shows
     // the new gear's revs, in the build-up light, with the pull standing.
@@ -1146,8 +1155,8 @@ fn an_upshift_ends_the_limiter_look_on_its_frame() {
 
 #[test]
 fn a_resume_on_the_limiter_shows_that_cars_revs() {
-    // The digits only rise while the limiter look holds, but a frame after a gap (another car, a
-    // restart) shows its own revs, also when it lands on a lower limiter.
+    // The digits stay at the peak while the limiter look holds, but a frame after a gap (another
+    // car, a restart) shows its own revs, also when it lands on a lower limiter.
     let (mut c, d) = (bare(), Drive::new());
     d.step(&mut c, &revs(8690.0), 1.0 / 60.0);
     let other = Signals {

@@ -452,8 +452,8 @@ pub struct FaradayMandala {
     /// The response frequency held for the readout (Hz).
     hz_held: f32,
     /// The rpm the surface and the lamp band follow: the raw rpm through a `REV_BAND` backlash,
-    /// so a pull moves it every frame and the limiter bounce leaves it still. While the limiter
-    /// look holds it only rises, so a deep bounce leaves it still too.
+    /// so a pull moves it every frame and the limiter's small bounce leaves it still. A deep one
+    /// leaves it still too: it takes the kit's `light_rpm`, the peak while the limiter look holds.
     rpm_held: f32,
     /// The rpm readout: the raw rpm to the unit through an `RPM_HOLD` hysteresis, and its value.
     rpm_readout: Hysteresis,
@@ -784,15 +784,9 @@ impl Cluster for FaradayMandala {
         self.cylinders = physics::cylinders(input.telemetry.num_cylinders, setting);
         self.cylinders_known = physics::cylinders_known(input.telemetry.num_cylinders, setting);
 
-        // The kit's stages and shift latch set the band's state, and only the strobe keys on
-        // `on_limiter`, its clock running from the frame the limiter is reached. The breath and the
-        // steady light last as long as the limiter look: they have no dark phase, so a bounce must
-        // not give them one.
-        let lit = match self.limiter_style {
-            LimiterStyle::Strobe => sig.on_limiter,
-            LimiterStyle::Breath | LimiterStyle::Steady => sig.limiter_held,
-        };
-        let t = self.strobe.update(lit, dt);
+        // The kit's stages and shift latch set the band's state; the strobe's clock runs with the
+        // limiter light of the driver's style.
+        let t = self.strobe.update(sig.limiter_light_on(self.limiter_style), dt);
         // The shift holds until the rpm falls the tokens' hysteresis under the shift point (v17g
         // panel, U2); only the limiter strobes, on the dash's own clock (`strobe_light`).
         self.lights.update_split(
@@ -819,28 +813,21 @@ impl Cluster for FaradayMandala {
 
         // The surface: the wavenumber follows the held rpm (v19: through its slew limit, below), with no smoothing of its
         // own (a backlash, not a filter); the band mix follows the held rpm at once;
-        // the tilt follows the throttle at the design times. While the limiter look holds, the held
-        // rpm and the readout only rise: a bounce of 3% or more moves neither the band's length nor
-        // the digits (the note under RL13).
+        // the tilt follows the throttle at the design times. Both the held rpm and the readout take
+        // the kit's `light_rpm`, which stays at the peak while the engine bounces off its limiter:
+        // a bounce moves neither the band's length nor the digits (the note under RL13).
+        let rpm = if sig.rpm.is_finite() { sig.light_rpm() } else { 0.0 };
         self.rpm_held = if resume || !self.rpm_held.is_finite() {
-            if sig.rpm.is_finite() {
-                sig.rpm
-            } else {
-                0.0
-            }
-        } else if sig.rpm.is_finite() && (sig.rpm >= self.rpm_held || !self.limiter_look()) {
-            self.rpm_held.clamp(sig.rpm - REV_BAND * 0.5, sig.rpm + REV_BAND * 0.5)
+            rpm
         } else {
-            self.rpm_held
+            self.rpm_held.clamp(rpm - REV_BAND * 0.5, rpm + REV_BAND * 0.5)
         };
-        // The readout shows the packet's rpm to the unit through its own hysteresis (no standing
-        // offset on a pull, still through the limiter bounce).
+        // The readout shows the rpm to the unit through its own hysteresis (no standing offset on a
+        // pull).
         if resume {
-            self.rpm_readout = Hysteresis::new(if sig.rpm.is_finite() { sig.rpm } else { 0.0 }, RPM_HOLD);
+            self.rpm_readout = Hysteresis::new(rpm, RPM_HOLD);
         }
-        if resume || sig.rpm >= self.rpm_shown as f32 || !self.limiter_look() {
-            self.rpm_shown = self.rpm_readout.update(sig.rpm).clamp(0, 99_999);
-        }
+        self.rpm_shown = self.rpm_readout.update(rpm).clamp(0, 99_999);
         let max = sig.max_rpm.max(sig.idle_rpm + 1.0);
         // The zoom is the car's: solved again only when the max rpm or the cylinder count changes.
         // It stays on the engine's max (the cell cap's rpm), not the car-aware limiter: it sizes the
