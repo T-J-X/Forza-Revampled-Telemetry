@@ -398,3 +398,16 @@ On the real page the DAS picture, the pitch ladder and the flight path marker sh
 | North Sea | .017 | .047 | .104 | .21 | .19 to .28 |
 
 So the mounds are packed and flattened into thin bands far out, each with a lit side and a soft shadow, and the deck fades smoothly into the glow at the limb, with no hard horizon.
+
+### 11.13 Board r4: the plan (2026-12-22)
+
+Local 4K px from the anchor, y down; every structure stroke 3 px, hue `#66FF4D`. Checked against `REV-LIMITER-SPEC.md`.
+
+- **The rev line closes the gear's box (RL1, RL20).** r3's row of twelve dashes over a separate box goes. One line per side runs in from the page's edge along the heading scale's place, meets the gear box at its top corner, flows along the top edge and down the side, and closes at the middle of the bottom edge exactly at `shift_rpm`. 0 rpm is the outer end; ticks every 1,000 rpm (2,000 above 12,000). It is the page's tachometer and its shift cue in one stroke: 6 px and glowing where lit (0.50 at most in cruise, full from the first shift stage, RL18), 3 px and under 0.20 where not.
+- **Shift:** the box is closed, at full brightness, with the boxed `SHIFT` under it. Steady (RL5).
+- **Limiter (RL13):** r3 strobed the whole 760 px line, which the rule forbids. Now `SHIFT` becomes `LIMIT` (held 0.5 s by `sig.limiter_held`), and only two small carets beside it strobe at 10 Hz, each 30 x 34 px with its glow inside 42 px.
+- **Cockpit (envelope x ±720, y -320 to +240):** rev line at y -292 from x ±550; gear box x ±100, y -292 to -80, gear cap 170 centred at -186; cue box y -74 to -28; speed box x -550 to -270 and rpm box x +222 to +550, y -226 to -86; labels under them; left stack in the real page's order and place (`β`, `G`, `MAX`) at x -550, y +22, +66, +110; horizon at y +66 with everything in it at 18 px per degree (11.12); bank scale of 120 px radius under it; bottom row y +200: brand or name zone left (where the real page has `EMCON` and `DL 014`), lap clock right.
+- **Hood (envelope x ±880, y ±200):** rev line at y -172 from x ±720; gear box x ±86, y -172 to +8, cap 142; cue y +14 to +54; horizon at +95, where the +5 rung hides behind the gear box; boxes 280 and 328 px wide at the page's sides.
+- **The picture (11.12)** runs the page's full width under the horizon, faded at the sides and the bottom, its brightest cloud at about 0.12 so that the text over it keeps 4.5:1.
+- **Type:** punctuation gets a narrow cell (`5,750`, `0.4`, `1:24.6`; r3 set it in full mono cells, `5, 750`).
+- **Brand zone (TJX, 2026-12-16):** every board shows it filled, the Porsche wordmark or `TJX`, at a cap height of 26 px or more.

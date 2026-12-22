@@ -20,8 +20,11 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 ## State on 2026-12-22 (build chat)
 
 - Cloud deck round 4 (Asset check BACK on `_f`: A11 seam, then A4 form): new computed layout matched to NASA's MODIS photo, no seam pass (`RESEARCH.md` 11.11). Four SDXL candidates `_g` to `_j` in the recipe.
-- Next step: vet the candidates at 1:1, at 2 x 2 and beside the photo; file the best in `D:\FH6\orchestrators\asset-check\INBOX.md` with the 2 x 2 sheet; set `PASSED_TILE` after its PASS.
-- Then the Blender band: a ray-traced volume deck (the tile is the height of the cloud tops, a low moon) replaces the flat emissive plane; then board r4 (band, 3 px strokes, brand zone filled), R0 straight with Lead · Design with a mail row to orch-sci-fi, then code.
+- Builds and tests run on GitHub (`D:\FH6\orchestrators\BUILDS-ON-GITHUB.md`): push, then `gh-check.sh`; the fetched `asset-forge.exe` is in `C:\fh6-targets\f35_helmet_hmd\gh\`.
+- In the 3070 line since 09:31 UTC: one hold that makes the four tiles (4x upscale, masters to `D:\FH6\dashes\f35_helmet_hmd\masters\comfyui\`), four more SDXL look variants (`review\look_r4\`) and a small sweep of the volume deck. It rewrites the shared ledgers: put them back with `git checkout`.
+- Next step: vet the candidates at 1:1, at 2 x 2 and beside the photo; file the best in `D:\FH6\orchestrators\asset-check\INBOX.md` with the 2 x 2 sheet; mark the two open mailbox rows done; set `PASSED_TILE` after its PASS.
+- Then render the band (`--only deck_band`; `BAND_BPY` is the volume deck now), judge it against the two aircraft photos (`RESEARCH.md` 11.12) and file it too.
+- Board r4: the plan is `RESEARCH.md` 11.13 (one 18 px per degree scale, the rev line that closes the gear's box, the picture behind the page's lower half). Previewed in `mockups/F35HelmetHmd/r4/` (not in git), then drawn in Penpot. Then P1 and P2 posts and R0 straight with Lead · Design, with a mail row to orch-sci-fi. Then code.
 
 ## Audit 2026-12-01
 
