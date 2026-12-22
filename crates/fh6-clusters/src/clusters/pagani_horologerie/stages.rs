@@ -74,7 +74,6 @@ pub struct RevState {
     /// The engine is on the limiter this frame.
     cut: bool,
     rpm: f32,
-    shift_rpm: f32,
     limiter_rpm: f32,
     build_from: f32,
     clock: StrobeClock,
@@ -106,7 +105,6 @@ impl RevState {
             self.limiter = false;
             self.cut = false;
         } else {
-            self.shift_rpm = shift;
             self.build_from = build_pct * shift;
             self.limiter = sig.limiter_held;
             self.cut = sig.on_limiter;

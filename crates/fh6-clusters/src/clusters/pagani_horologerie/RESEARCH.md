@@ -406,7 +406,7 @@ A plane-to-picture fit (8 parameters) on the inner ends of the ticks, or on the 
 - The rows on the shift lights, RL20 and RL21 above, in their parts only: the chapter ring is now a band on the tach's bevel, the drum's lip is the gear's two bowed lines, and the red end of the scale is dark print at rest (0.17) that lights up at the shift (Lead · Design, 2026-12-22 12:35). The stages and the one strobing tip are the same. `docs/design/families/classic-analog.md` says it the same way.
 - Reuse gate: the speedometer's scale is the car's. The speed figure uses the kit's `Painter::number` and `common`'s `SpeedReadout` (the 0.6 hold), as `common/speed.rs` does; that component centres its three cells, and the car's figure stands right-aligned before its unit.
 
-### Departures of boards v4.0 to v4.2
+### Departures of boards v4.0 to v4.3
 Lead · Design's R0 of v4.0: PASS (2026-12-22, `boards\v4.0_review_orch-reviewers\FINDINGS.md`).
 
 | Departure | Why |
@@ -414,11 +414,12 @@ Lead · Design's R0 of v4.0: PASS (2026-12-22, `boards\v4.0_review_orch-reviewer
 | The body is 2.57 times as wide as high, the car's 1.72 | The cockpit envelope (1,440 × 560). The arc, the brow and the button lobes are flattened; everything else keeps its proportion |
 | The mph face: 0, 20, then every 30 to 230, a tick every 5 | The dash defaults to mph (TJX, 2026-12-16: "we do mph") and no photo shows a real mph face. It follows the car's own rule, and 230 mph is 370 km/h, so the hand stands at one angle for one speed |
 | Numerals 25 and 29 px high with a stroke of 0.115, the car's 24 and 0.09 | The blur gate for print (2.5:1) at 960 × 540 |
-| No PAGANI plaque on the silver centre | It would bake a maker into the plate. The car's oval at the screen's foot became the logo zone: the driven car's logo |
+| The pointed almond plates on both silver centres are blank, 1 px proud with a fine line round the edge | The car's carry its maker's name (A8, C3), and no maker is baked into the plate (Lead · Design, 2026-12-22 12:35). The car's oval at the screen's foot became the logo zone: the driven car's logo |
+| The two buttons are 0.71 of the car's size, like the lobes of the body they stand on | The flattened body has no more room for them inside the envelope. Turned face, groove and shoulder keep the car's proportions (A5, A10) |
 | The gear is about three times the car's | Rank 1 of every dash |
 | The speed also stands in figures over the crossbar, white and larger than the car's | On the car too (D2); the glance gate |
 | Boost where the car shows coolant; Torque, Power, Tyres and Trip where it shows clock, date, consumption and range | The game sends none of those |
-| The gear's two light lines warm at the shift and hold red on the limiter; the tach's band and its strobing 31 px tip | The car draws the lines red in SPORT (D2). RL1 to RL3: the cue sits in the car's own parts |
+| The gear's two light lines warm at the shift and hold red on the limiter; the tach's band and its strobing 33 px tip | The car draws the lines red in SPORT (D2). RL1 to RL3: the cue sits in the car's own parts |
 | Warning windows stay black, no drive mode is named | Nothing true to show |
 
 ## Housing in the wheel delete (draft by the build thread, 2026-12-22, for Orchestrator · Scrim & dash fit)

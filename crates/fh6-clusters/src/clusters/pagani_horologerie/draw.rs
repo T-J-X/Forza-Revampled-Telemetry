@@ -584,7 +584,7 @@ impl PaganiHorologerie {
                     .stop(1.0, glow.fade(0.0)),
             );
         });
-        let [prev, cur, next] = self.drum.labels();
+        let [prev, cur, next] = self.drum.labels(self.sig.top_gear);
         let roll = self.drum.roll();
         let (bright, dim) = (pal.roles.ink, glow.fade(NEIGHBOUR_OPACITY));
         p.scoped(|p| {

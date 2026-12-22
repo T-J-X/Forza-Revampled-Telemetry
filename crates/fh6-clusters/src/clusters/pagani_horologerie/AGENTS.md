@@ -75,7 +75,7 @@ The chapter ring of the rev dial is the instrument. The two bowed light lines ro
 | Shift | the red end lights up; the arc full in the warm shift colour, lines and hub lamp warm, all steady |
 | Limiter | ring sector, lines and hub lamp steady red; only the last 11 degrees (31 px) strobe at 10 Hz, white-hot and lit first, behind a thin black seam. Reduced flash: a 2 Hz breath |
 
-The limiter look holds for half a second after the last limiter frame (`limiter_held`), so an engine that bounces off its limiter moves only the tip, which reads `on_limiter`. In top gear, where no shift is due, the shift look stays off (`no_shift_cue`). The tip follows the driver's limiter style: strobe, breath or steady.
+The limiter look holds for half a second after the last limiter frame (`limiter_held`), so an engine that bounces off its limiter moves only the tip, which reads `on_limiter`. In top gear, where no shift is due, the shift look stays off (`no_shift_cue`) and nothing stands under the gear on its drum (`top_gear`). The tip follows the driver's limiter style: strobe, breath or steady.
 
 ## What must be recognisable
 

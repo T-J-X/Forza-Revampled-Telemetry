@@ -223,7 +223,7 @@ pub type Figure = StackStr<16>;
 pub fn format(row: Row, v: &Values, speed: SpeedUnit, power: PowerUnit, out: &mut Figure) -> &'static str {
     out.clear();
     let metric = speed == SpeedUnit::Kmh;
-    let (x, places, unit) = match row {
+    let (x, places, unit): (f32, u8, _) = match row {
         Row::Torque => match power {
             PowerUnit::Kw => (v.torque_nm, 0, "Nm"),
             PowerUnit::Hp => (v.torque_nm * LBFT_PER_NM, 0, "lb-ft"),
@@ -239,7 +239,14 @@ pub fn format(row: Row, v: &Values, speed: SpeedUnit, power: PowerUnit, out: &mu
         Row::LatG => (v.lat_g, 2, "g"),
         Row::LongG => (v.long_g, 2, "g"),
     };
+    // A value that rounds to nothing carries no sign: "0.00", never "-0.00".
+    let x = if x.abs() * 10.0_f32.powi(places.into()) <= 0.5 {
+        0.0
+    } else {
+        x
+    };
     // A figure that does not fit keeps what was written; 16 bytes hold every clamped value.
+    let places = usize::from(places);
     let _ = write!(out, "{x:.places$}");
     unit
 }
@@ -418,6 +425,23 @@ mod tests {
         assert_eq!(shown(Row::Tyres, &v), Row::Tyres, "one sent tyre is enough");
         assert_eq!(shown(Row::Trip, &v), Row::Trip);
         assert_eq!(text(Row::Trip, &v, k, kw), "12.4 km");
+    }
+
+    #[test]
+    fn a_value_that_rounds_to_nothing_carries_no_sign() {
+        for (g, shown) in [
+            (-0.0, "0.00 g"),
+            (-0.004, "0.00 g"),
+            (-0.005, "0.00 g"),
+            (-0.006, "-0.01 g"),
+            (0.006, "0.01 g"),
+        ] {
+            let v = Values {
+                long_g: g,
+                ..Values::default()
+            };
+            assert_eq!(text(Row::Trip, &v, SpeedUnit::Mph, PowerUnit::Hp), shown, "{g}");
+        }
     }
 
     #[test]

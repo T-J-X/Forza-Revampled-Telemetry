@@ -948,6 +948,13 @@ fn collar() -> Vec<Rail> {
     const TOP: f32 = 20.6 + SEAT;
     const LEAN: f32 = 0.4;
     const FOOT: f32 = 10.8 + SEAT;
+    // The lip's rails across its width: flat out to here, then edges of a third of a pixel. A softer edge
+    // turns past the level and mirrors the lamp overhead whichever way it faces, so the lip never goes
+    // dark on one side as the car's does (A3).
+    const FLAT: f32 = 0.85;
+    const ACROSS: [f32; 13] = [
+        -1.0, -0.95, -0.9, -FLAT, -0.8, -0.4, 0.0, 0.4, 0.8, FLAT, 0.9, 0.95, 1.0,
+    ];
     let [start, end] = LIP;
     let mut r: Vec<Rail> = (0..=8)
         .map(|k| {
@@ -955,10 +962,10 @@ fn collar() -> Vec<Rail> {
             Rail::soft(WALL + (start - WALL) * t, 14.0 + SEAT + 7.0 * t - 0.9 * t * t, 0)
         })
         .collect();
-    r.extend((0..=12).map(|k| {
-        let u = k as f32 / 6.0 - 1.0;
-        let at = start + (end - start) * k as f32 / 12.0;
-        let z = TOP - LEAN * (at - start) - 0.5 * ((u.abs() - 0.55).max(0.0) / 0.45).powi(2);
+    r.extend(ACROSS.iter().enumerate().map(|(k, u)| {
+        let at = start + (end - start) * (u + 1.0) / 2.0;
+        let roll = (u.abs() - FLAT).max(0.0) / (1.0 - FLAT);
+        let z = TOP - LEAN * (at - start) - 0.5 * roll * roll;
         match k {
             0 => Rail::sharp(at, z, 3),
             12 => Rail::sharp(at, z, 0),

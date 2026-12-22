@@ -58,7 +58,7 @@ pub struct Drum {
 }
 
 impl Drum {
-    /// At rest on neutral, rolling on `spec` (the tokens' `fast` spring).
+    /// At rest on neutral, rolling on `spec` ([`ROLL_SPRING`]).
     #[must_use]
     pub fn new(spec: SpringSpec) -> Self {
         Self {
@@ -97,13 +97,14 @@ impl Drum {
         self.roll.value()
     }
 
-    /// The labels above, in and below the window.
+    /// The labels above, in and below the window. In the car's top gear (`top`, `Signals::top_gear`)
+    /// nothing stands below: there is no gear to shift to.
     #[must_use]
-    pub fn labels(&self) -> [Option<&'static str>; 3] {
+    pub fn labels(&self, top: bool) -> [Option<&'static str>; 3] {
         [
             neighbour(self.gear, -1).map(Gear::label),
             Some(self.gear.label()),
-            neighbour(self.gear, 1).map(Gear::label),
+            neighbour(self.gear, 1).filter(|_| !top).map(Gear::label),
         ]
     }
 
@@ -126,16 +127,24 @@ mod tests {
     fn the_drum_shows_its_neighbours_and_gear_10_whole() {
         let mut d = drum();
         d.update(Gear::Neutral, 0.0);
-        assert_eq!(d.labels(), [Some("R"), Some("N"), Some("1")]);
+        assert_eq!(d.labels(false), [Some("R"), Some("N"), Some("1")]);
         d.snap(Gear::Reverse);
-        assert_eq!(d.labels(), [None, Some("R"), Some("N")]);
+        assert_eq!(d.labels(false), [None, Some("R"), Some("N")]);
         d.snap(Gear::Forward(10));
         assert_eq!(
-            d.labels(),
+            d.labels(false),
             [Some("9"), Some("10"), None],
             "10 is one numeral, never cut"
         );
         assert_eq!(index(Gear::Forward(200)), 11, "a hostile gear stays on the drum");
+    }
+
+    #[test]
+    fn the_top_gear_shows_none_below_it() {
+        let mut d = drum();
+        d.snap(Gear::Forward(7));
+        assert_eq!(d.labels(false), [Some("6"), Some("7"), Some("8")]);
+        assert_eq!(d.labels(true), [Some("6"), Some("7"), None], "the car has no eighth");
     }
 
     #[test]
