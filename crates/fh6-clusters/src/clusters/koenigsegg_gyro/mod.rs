@@ -27,8 +27,8 @@
 //!
 //! Signature moments: the frame turns while the core holds level (the Jesko's gyroscope); at the
 //! shift point both lime arrows stand solid and the chevrons under the gear light; on the limiter
-//! only the arrows' heads strobe (10 Hz, lit first), the band's rim lights and stands still, and
-//! the ring's lit cells calm down, so that the shift stays the brightest moment. The driver's
+//! only the arrows' heads strobe (10 Hz; lit since the shift, they start dark), the band's rim lights
+//! and stands still, and the ring's lit cells calm down, so that the shift stays the brightest moment. The driver's
 //! limiter style can turn the strobe into a 2 Hz breath or hold it.
 //!
 //! Colours: the dash's own tokens (`koenigseggGyro`) while the palette is factory or family; Custom

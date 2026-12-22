@@ -15,7 +15,9 @@
 //! make nothing else flicker (rev-limiter spec, the note under RL13), and the kit says how: the
 //! heads run on `limiter_light_on`, the rim round the band's noses and the ring's calmer cells on
 //! `limiter_held`, the shift look on `shift_look_holds`, and the ring shows `light_rpm`, the peak of
-//! the bounce.
+//! the bounce. The heads are lit from the shift point on, so the strobe starts with them dark: the
+//! limiter's first frame is a change the driver sees. Heads that are dark until then (no shift cue)
+//! light up on it.
 //!
 //! Every part snaps to the telemetry on the first frame, when the race starts or stops, and after
 //! a gap of [`RESUME_DT`]: the dash was hidden, so nothing sweeps to catch up.
@@ -157,6 +159,8 @@ pub(super) struct Revs {
     pub shift: bool,
     /// The limiter look: the rim round the band's noses is lit and the ring's cells calm down.
     pub look: bool,
+    /// The heads were lit when the limiter came: its strobe starts with their dark half.
+    dark_first: bool,
     /// The limiter light's clock.
     clock: StrobeClock,
 }
@@ -184,6 +188,7 @@ impl Revs {
             0.0
         };
         self.zone = if cue { (shift / max).clamp(0.0, 1.0) } else { 1.0 };
+        let lit = self.arrows >= 1.0;
         self.arrows = if self.shift || self.look {
             1.0
         } else if cue {
@@ -195,9 +200,14 @@ impl Revs {
 
         // Off the limiter the heads stand whole with their arrows.
         let on = sig.limiter_light_on(style);
+        if on && !self.clock.running() {
+            self.dark_first = lit;
+        }
         let t = self.clock.update(on, step.dt) + BREATH_TOP;
         self.heads = if on {
-            Strobe::LIMITER.limiter_light(&self.clock, t, style).max(STROBE_FLOOR)
+            let light = Strobe::LIMITER.limiter_light(&self.clock, t, style);
+            let swapped = self.dark_first && style == LimiterStyle::Strobe;
+            (if swapped { 1.0 - light } else { light }).max(STROBE_FLOOR)
         } else {
             1.0
         };
@@ -638,7 +648,10 @@ mod tests {
             for i in 0..b.frames(1.0) {
                 b.step(MAX);
                 let r = b.motion.revs;
-                assert!(i > 0 || r.heads == 1.0, "{hz} Hz: the strobe starts lit");
+                assert!(
+                    i > 0 || r.heads == STROBE_FLOOR,
+                    "{hz} Hz: the first limiter frame changes nothing"
+                );
                 assert!(r.heads == 1.0 || r.heads == STROBE_FLOOR, "{hz} Hz: {}", r.heads);
                 assert_eq!(still(&b.motion), (1.0, 1.0, true, 1.0, true), "{hz} Hz, frame {i}");
                 if r.heads == 1.0 {
@@ -767,16 +780,22 @@ mod tests {
         assert!(!r.shift && !r.look);
         assert_eq!((r.arrows, r.zone, r.chevrons.level()), (0.0, 1.0, 0.0));
         let mut dark = false;
-        for _ in 0..30 {
+        for i in 0..30 {
             b.step(MAX);
             let r = b.motion.revs;
             assert!(r.look && !r.shift && r.arrows == 1.0 && r.chevrons.level() == 0.0);
+            assert!(
+                i > 0 || r.heads == 1.0,
+                "dark heads light up on the limiter's first frame"
+            );
             dark |= r.heads < 1.0;
         }
         assert!(dark);
-        // Between two bounces the arrows stand: only the heads strobe.
+        // Between two bounces the arrows stand: only the heads strobe, and the next bounce puts them out.
         b.step(MAX * 0.97);
-        assert!(!b.sig.on_limiter && b.motion.revs.arrows == 1.0);
+        assert!(!b.sig.on_limiter && b.motion.revs.arrows == 1.0 && b.motion.revs.heads == 1.0);
+        b.step(MAX);
+        assert_eq!(b.motion.revs.heads, STROBE_FLOOR);
     }
 
     #[test]

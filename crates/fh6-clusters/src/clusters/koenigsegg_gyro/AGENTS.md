@@ -70,7 +70,7 @@ The real screen's own rev rows, and the two lime arrows at the ends of its rpm b
 | Rest | dim cells; the arrows almost dark |
 | Build-up | white cells climb both sides toward the gear; the arrows fill over the last 8% before the shift point |
 | Shift | the cells past the shift point and both arrows are steady lime; lime chevrons stand in the dome under the gear; it lets go 120 rpm lower; none of it in top gear |
-| Limiter | only the two arrow heads strobe, 10 Hz, 36 x 36 px each with the edge, no red, the dark half at a fifth of the light; the tails stay lit; the rim round the band's noses stands still at 0.6 of the lime and the ring's lit cells drop to 0.50, until 0.5 s after the last limiter frame or an upshift (Lead · Design, 2026-12-22 08:26 UTC); the rpm digits hold |
+| Limiter | only the two arrow heads strobe, 10 Hz, 36 x 36 px each with the edge, no red, the dark half at a fifth of the light; lit since the shift, they go dark on the limiter's first frame, and light up on it where they were dark (Lead · Design, 2026-12-22 14:24 UTC); the tails stay lit; the rim round the band's noses stands still at 0.6 of the lime and the ring's lit cells drop to 0.50, until 0.5 s after the last limiter frame or an upshift (Lead · Design, 2026-12-22 08:26 UTC); the rpm digits hold |
 
 With reduced flash the arrows breathe at 2 Hz.
 

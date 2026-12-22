@@ -121,7 +121,7 @@ Golden rule: yes. The device is the screen's own ring, band and arrows; no light
 55. RL10 yes. `the_shift_lets_go_a_hysteresis_under_its_point`, `an_upshift_ends_the_limiter_look_as_the_revs_fall`.
 56. RL11 open (render).
 57. RL12 open (render, blind read).
-58. RL13 yes in code and on the boards: 10 Hz, lit first, 36 × 36 px each in the full layout. In the compact layout the box is 44 × 44 local px, drawn at 0.90 or less, so 39.6 px at most on the screen. `only_a_small_piece_strobes`, `a_bounce_off_the_limiter_moves_nothing_but_the_strobe`. The flash audit over at least 21 frames is open.
+58. RL13 yes in code and on the boards: 10 Hz, 36 × 36 px each in the full layout. Not "lit first": the car's lime heads are lit from the shift on, so the limiter's first frame turns them off; in top gear, where they are dark, it turns them on (Lead · Design, 2026-12-22 14:24 UTC, with the flashing heads as passed on v5b and v5c: the arrows are the car's own on ref_01 and ref_03). In the compact layout the box is 44 × 44 local px, drawn at 0.90 or less, so 39.6 px at most on the screen. `only_a_small_piece_strobes`, `a_bounce_off_the_limiter_moves_nothing_but_the_strobe`. The flash audit over at least 21 frames is open.
 59. RL14 yes. `breath_never_goes_dark_and_steady_never_changes`, `only_the_arrows_heads_follow_the_limiter_style`, `the_steady_limiter_style_never_flashes_in_any_dash`.
 60 and 61. RL15, RL16 yes. `the_ring_and_its_lime_zone_follow_the_live_car`: the ring has no numerals, its full end is the limiter, and its lime cells begin at the live shift point.
 62. RL17 yes. `a_car_without_a_shift_cue_shows_none_but_still_shows_its_limiter`.

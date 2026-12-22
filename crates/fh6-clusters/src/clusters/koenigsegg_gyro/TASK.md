@@ -77,6 +77,5 @@ Done when: `HANDOVER.md` answers every closing line, the panel has run, each con
 | Question | Who answers | Since |
 |---|---|---|
 | Variant B: a smaller screen, at its life size, whose frame turns up to 25 degrees, in place of 4 degrees? It does not block the build | TJX | 2026-12-16 |
-| Rule D of 2026-12-22 wants the flashing piece dark until the limiter and white-hot. Do the car's lime arrow heads, lit from the shift point on, stand as passed on boards v5b and v5c? It does not block the plates | Lead · Design | 2026-12-22 |
 
-Answered on 2026-12-22 by Lead · Design: the frame is real chrome with the exposure lowered (118), and it keeps turning about its own centre (119). By orch-hypercar at 13:14 UTC: the tilt eases into its stop, `4 x tanh(steer / 40)`, and look test 4 beside photo 03 counts as the look test that (118) asks for: the rest light first, a look at 1:1 beside the photo, then the other lights in the same hold.
+Answered on 2026-12-22 by Lead · Design: the frame is real chrome with the exposure lowered (118), and it keeps turning about its own centre (119). At 14:24 UTC: the lime arrow heads that flash stand as passed on v5b and v5c, because they are the car's own; lit since the shift, they go dark on the limiter's first frame, and in top gear they light up on it. By orch-hypercar at 13:14 UTC: the tilt eases into its stop, `4 x tanh(steer / 40)`, and look test 4 beside photo 03 counts as the look test that (118) asks for: the rest light first, a look at 1:1 beside the photo, then the other lights in the same hold.
