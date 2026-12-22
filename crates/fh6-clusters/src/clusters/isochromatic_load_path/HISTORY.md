@@ -38,3 +38,11 @@ Lead · Design held r2 at 07:40 UTC (`D:\FH6\dashes\isochromatic_load_path\board
 - Full and compact are one layout inside the 1200 x 540 box.
 - One cold read ran on the first r3 (08:56 UTC). It named "an open-wheel racing car seen from above" unprompted; its findings led to the redraw that was filed.
 R0 request: `D:\FH6\orchestrators\reviewers\requests\20261222-0947_IsochromaticLoadPath_board_r3_R0.md`. The r2 entry above calls the front wing "three-element"; it had two elements and endplates.
+
+### 2026-12-22 · Board r3.1 filed for R0
+Drawn after the r3 verdict (`boards\r3_review_orch-reviewers\FINDINGS.md`: the tyres are white light, five points to draw). `boards\r31\`, sources `boards\src\r31\`:
+- The load path: the body outside the hoop is one clear sheet, plane stress, 27,871 elements of 2 px, held along the hoop. Four unit loads (front and rear, along and across) are solved once and blended with the grip forces, so a car at rest is black. The cuts through both blades carry the load and moment that statics asks for, within 1%.
+- The puck is black with a thin rim until the limiter. The shift wing shows black fringes, and is the brightest rev picture (0.28 on average at the glance; limiter 0.18, build-up 0.20).
+- The compact is its own drawing with its own stress solution: a wider body, 42 px MPH, 46 px numerals, a 580 x 42 px logo; RPM, the half ticks and the sidepod lines are gone.
+- The edge is two thin lines with clear material between them, 2.51:1 or better at the glance at all 2,522 points in eight frames.
+- Below the numbers asked for: the logo at the glance, 2.4:1 in full and 1.7:1 in the GT-R.
