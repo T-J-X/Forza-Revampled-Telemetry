@@ -81,7 +81,7 @@ const PLATE_SAMPLES: u32 = 1536;
 const MASTER: usize = 2;
 /// The studio's exposure (stops). The metal keeps its real colour and the exposure makes it dark, as in TJX's
 /// film: nothing lifts the picture afterwards.
-const STOPS: f32 = -3.5;
+const STOPS: f32 = -3.0;
 /// The studio is built for the whole binnacle, so a sprite meets the light it meets on the plate.
 const SPAN: f32 = 1440.0;
 
@@ -140,8 +140,8 @@ fn material(f: Finish) -> Mat {
         // No shading at all: a black with a coat mirrors the studio and reads grey.
         Finish::Black => mat::emissive([0.0, 0.0, 0.0], 0.0),
         Finish::Glass => mat::ink([0.004, 0.004, 0.005]).rough(0.18).set("spec", 0.25),
-        Finish::Print => mat::polished([0.070, 0.071, 0.076]).rough(0.42),
-        Finish::Ticks => mat::polished([0.090, 0.091, 0.097]).rough(0.38),
+        Finish::Print => mat::polished([0.090, 0.091, 0.097]).rough(0.36),
+        Finish::Ticks => mat::polished([0.110, 0.111, 0.118]).rough(0.34),
         Finish::Bevel => mat::polished([0.10, 0.10, 0.11]).rough(0.36),
         Finish::Collar => mat::polished([0.60, 0.61, 0.64]).rough(0.22),
         Finish::Silver => mat::polished(SILVER).rough(0.28),
@@ -154,7 +154,10 @@ fn material(f: Finish) -> Mat {
             .set("grain", 0.6),
         Finish::Train => mat::spun([0.42, 0.43, 0.45]).rough(0.27).set("across", true),
         Finish::Gilt => mat::polished([0.72, 0.50, 0.18]).rough(0.24),
-        Finish::Carbon => mat::polished([0.24, 0.242, 0.255]).rough(0.30),
+        Finish::Carbon => mat::polished([0.10, 0.101, 0.107])
+            .rough(0.30)
+            .set("coat", 1.0)
+            .set("coat_rough", 0.12),
         Finish::Lacquer => mat::ink([0.006, 0.006, 0.007])
             .rough(0.34)
             .set("coat", 1.0)
@@ -183,13 +186,15 @@ fn studio(at: [f32; 2]) -> Rig {
         Light::soft("key", key, 36.0, FAR, 288.0, 1.9).tint([1.0, 0.97, 0.92]),
         // One box overhead, a little to the left: the pool of light on the body and the silver.
         Light::soft("sky", key - 25.0, 80.0, SPAN * 2.0, 1000.0, 0.14),
-        // A small cool one on the other side, so that the right does not run out into black.
-        Light::soft("sky2", 10.0, 74.0, SPAN * 2.0, 420.0, 0.02).tint([0.9, 0.95, 1.0]),
+        // Two cool ones on the other side, for the right half of the face and for the shoulders that turn
+        // away from the key.
+        Light::soft("sky2", 10.0, 74.0, SPAN * 2.0, 700.0, 0.05).tint([0.9, 0.95, 1.0]),
+        Light::soft("far", key + 180.0, 54.0, SPAN * 2.0, 700.0, 0.08).tint([0.9, 0.95, 1.0]),
         // Three thin strips that draw the gleam on every edge: opposite the key, low beside it, and from the
         // driver's side for the crossbar and the brow.
         Light::strip("rim", key + 180.0, 14.0, SPAN * 1.8, SPAN * 1.4, SPAN * 0.08, 1.2).tint([0.85, 0.93, 1.0]),
         Light::strip("low", key, 8.0, SPAN * 1.8, SPAN * 1.4, SPAN * 0.08, 0.8),
-        Light::strip("south", 90.0, 36.0, SPAN * 1.8, SPAN * 1.6, SPAN * 0.10, 0.40).tint([1.0, 0.97, 0.93]),
+        Light::strip("south", 90.0, 36.0, SPAN * 1.8, SPAN * 1.6, SPAN * 0.10, 0.90).tint([1.0, 0.97, 0.93]),
     ];
     // The surround: just enough that no slope is a hole.
     for (name, az) in [("cyc_n", -90.0), ("cyc_e", 0.0), ("cyc_s", 90.0), ("cyc_w", 180.0)] {

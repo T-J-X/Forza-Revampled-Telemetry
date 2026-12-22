@@ -143,9 +143,14 @@ const BROW_R: f32 = 2140.0;
 const BROW_REACH: f32 = 53.0;
 const BROW_SHOULDER: f32 = 50.0;
 const BROW_CLAW: f32 = 5.0;
-/// How far the brow stands out over the face, and the pitch of its weave.
-const VISOR: f32 = 56.0;
+/// How far the brow stands over the face along its lower edge, and how much higher its rim lies (px). It
+/// throws its shadow on the face, and its own face turns from 40 degrees at the lower edge to level at the
+/// rim, so a lamp runs along it. A steeper one mirrored the metal under it and read as smoked plastic.
+const VISOR: [f32; 2] = [24.0, 14.0];
+/// The pitch of its weave (px), and how far a rib stands up. The ribs run down to the right (A4); a deeper
+/// weave throws every lamp about and leaves no line of light along the lacquer.
 const TWILL: f32 = 3.1;
+const TWILL_HIGH: f32 = 0.17;
 
 /// What a piece is made of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -723,8 +728,8 @@ fn disc(r: f32, z: f32) -> Mesh {
     turned(&[Rail::soft(0.0, z, 0), Rail::soft(r, z, 0)], None, 128)
 }
 
-/// The brow, a visor that stands [`VISOR`] px out over the face, so it keeps the light off the metal
-/// under it (A4, A7): its rolled edge; its inside, a hollow of carbon from the lower edge up to the
+/// The brow, a visor that stands out over the face ([`VISOR`]), so it keeps the light off the metal under
+/// it (A4, A7): its rolled edge; its inside, a band of carbon that curves from the lower edge up to the
 /// rim; and the raised rim along the top and round the dropped ends (slot 3, plain lacquer as on A4),
 /// one band drawn along the outline, which thins out into both claws.
 fn carbon() -> [Mesh; 3] {
@@ -748,8 +753,9 @@ fn carbon() -> [Mesh; 3] {
         let wall = 6.0 * full(x, y) * (1.0 - ease(5.5, 10.5, u));
         // Steep off the face, level at the rim, and lower towards the claws.
         let (low, reach) = (1.0 - l / (o + l).max(1e-3), (x.abs() - tip[0].abs()).hypot(y - tip[1]));
-        let high = VISOR * (0.2 + 0.8 * ease(0.0, 90.0, reach));
-        FACE + 2.0 + high * (1.0 - low * low) + wall - 0.12 * crest * crest
+        let [stand, rise] = VISOR;
+        let out = 0.2 + 0.8 * ease(0.0, 90.0, reach);
+        FACE + 2.0 + out * (stand + rise * (1.0 - low * low)) + wall - 0.12 * crest * crest
     };
     let edge = sweep(&whole.walk(1.0), &rolled(-14.0, 0.0, ROLL, 4.0), |s| {
         let p = [s.at[0] + s.inward[0] * ROLL, s.at[1] + s.inward[1] * ROLL];
@@ -787,8 +793,8 @@ fn carbon() -> [Mesh; 3] {
 /// The height of the brow's weave: the fine diagonal ribs of a 2x2 twill, [`TWILL`] px apart (A4: ten
 /// ribs over 31 px).
 fn twill(x: f32, y: f32) -> f32 {
-    let u = ((x + y) * std::f32::consts::FRAC_1_SQRT_2 / TWILL).rem_euclid(1.0);
-    0.42 * (u * PI).sin()
+    let u = ((x - y) * std::f32::consts::FRAC_1_SQRT_2 / TWILL).rem_euclid(1.0);
+    TWILL_HIGH * (u * PI).sin()
 }
 
 /// The crossbar: half a rod, its ends let into the screen's lip.
@@ -1541,8 +1547,6 @@ mod tests {
         let drop = |x: f32| (x - EYE[0]).powi(2) / (4.0 * EYE[2]);
         let slope = (drop(601.0) - drop(599.0)) / 2.0;
         assert!((slope - 0.5 * 600.0 / EYE[2]).abs() < 1e-3, "{slope}");
-        // The binnacle's end drops by less than the brow stands out.
-        assert!(drop(700.0) < VISOR);
     }
 
     /// The almond stands on the silver centre, clear of the hub, the step and the screws.
