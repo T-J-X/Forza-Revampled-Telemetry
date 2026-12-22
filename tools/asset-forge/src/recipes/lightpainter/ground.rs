@@ -35,10 +35,11 @@ pub const USED: [(usize, usize); 17] = [
     (4, 2),
 ];
 /// The share of the light the asphalt keeps on average: a painted line may reach 1 / this of it.
-pub const MEAN: f32 = 0.62;
-/// The painted edge line's middle, metres in from the edge, and its width.
-pub const LINE_IN: f32 = 0.34;
-const LINE_WIDE: f32 = 0.12;
+pub const MEAN: f32 = 0.50;
+/// The painted edge line's middle, metres in from the edge, and its width. It fills one row of
+/// the cell with 8 rows a metre, and narrower roads squeeze it to the real 12 to 15 cm.
+pub const LINE_IN: f32 = 0.3125;
+const LINE_WIDE: f32 = 0.17;
 /// The verge: its width, how fast its light and its cover fade out, and where it ends.
 pub const VERGE_WIDE: f32 = 5.0;
 /// Texel densities of the verge.
@@ -255,7 +256,7 @@ pub fn road(class: usize, large: &Quilt, small: &Quilt, texels: [usize; 2]) -> I
             let paint = smoothstep(LINE_WIDE / 2.0 + 0.012, LINE_WIDE / 2.0 - 0.012, (edge - LINE_IN).abs())
                 * smoothstep(-0.55, 0.15, 0.9 + 1.3 * (l - 1.0) + 0.6 * grain - 0.4)
                 * (1.0 - crack);
-            let stone = (1.0 + 0.85 * (l - 1.0) + 0.30 * grain + 0.10 * track).max(0.12) * (0.35 + 0.65 * dirt);
+            let stone = (1.0 + 0.85 * (l - 1.0) + 0.30 * grain + 0.10 * track).max(0.12) * (0.6 + 0.4 * dirt);
             keeps[x] = (stone * (1.0 - paint) + 2.3 * paint) * (1.0 - 0.72 * crack);
             height[x] = swell + 0.0011 * (l - 1.0) + 0.0007 * grain - 0.006 * crack + 0.0004 * paint;
         }
@@ -508,8 +509,9 @@ mod tests {
         };
         for side in [-1.0, 1.0] {
             let line = row(side * (CLASS[1] - LINE_IN));
-            assert!(line > 1.25 * MEAN, "line {line}");
-            assert!(row(side * (CLASS[1] - 0.04)) < 0.6 * MEAN);
+            assert!(line > 1.7 * MEAN, "line {line}");
+            let margin = row(side * (CLASS[1] - 0.04));
+            assert!((0.55 * MEAN..0.8 * MEAN).contains(&margin), "margin {margin}");
         }
     }
 

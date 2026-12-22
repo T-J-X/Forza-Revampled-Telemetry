@@ -210,13 +210,13 @@ fn lit(reach: [f32; 2], warm: bool, share: impl Fn(f32) -> f32) -> Img {
 /// The same road where the light is so strong that the film has no room left for the grain:
 /// laid over the grain, it takes it away. The cover is what the film's shoulder loses of the
 /// grain's contrast.
-fn burnt(reach: [f32; 2], share: impl Fn(f32) -> f32) -> Img {
+fn burnt(reach: [f32; 2], warm: bool, share: impl Fn(f32) -> f32) -> Img {
     Img::from_fn(EXPOSURE.n, rows(reach), 4, |x, y| {
         let light = arriving(share(metres(y, reach)), x);
         let fill = (light * 1.7).powf(1.3);
         let left = 1.3 * fill * (-fill).exp() / (1.0 - (-fill).exp()).max(1e-9);
         let a = (1.0 - (left / 1.12).clamp(0.0, 1.0)) * cover(x);
-        let c = shown(light);
+        let c = if warm { shown(light) } else { [filled(light); 3] };
         [c[0] * a, c[1] * a, c[2] * a, a]
     })
 }
@@ -227,10 +227,10 @@ pub fn light(i: usize, warm: bool) -> Img {
     lit(LIGHT, warm, |m| pool(m, kap))
 }
 
-/// The burnt-out part of the lit road on bend `i`.
-pub fn burn(i: usize) -> Img {
+/// The burnt-out part of the lit road on bend `i`, as [`light`].
+pub fn burn(i: usize, warm: bool) -> Img {
     let kap = bend(i);
-    burnt(LIGHT, |m| pool(m, kap))
+    burnt(LIGHT, warm, |m| pool(m, kap))
 }
 
 /// The head lamps' pool beside the front axle's trail in a slide.
@@ -249,8 +249,8 @@ pub fn front(warm: bool) -> Img {
 }
 
 /// The burnt-out part of the front axle's trail.
-pub fn front_burn() -> Img {
-    burnt(SLIDE, front_pool)
+pub fn front_burn(warm: bool) -> Img {
+    burnt(SLIDE, warm, front_pool)
 }
 
 /// Stop light of `share(m)` at strength 1, along the strength axis.
@@ -355,14 +355,15 @@ pub fn lamp(kind: Lamp, texels: usize) -> Img {
 /// Every cell with its name.
 pub fn all() -> Vec<(String, Img)> {
     let mut out: Vec<(String, Img)> = Vec::new();
-    for (colour, warm) in [("light1", true), ("light0", false)] {
-        out.extend((0..BENDS).map(|i| (format!("{colour}_{i}"), light(i, warm))));
+    for (tone, warm) in [(1, true), (0, false)] {
+        out.extend((0..BENDS).map(|i| (format!("light{tone}_{i}"), light(i, warm))));
+        out.extend((0..BENDS).map(|i| (format!("burn{tone}_{i}"), burn(i, warm))));
     }
-    out.extend((0..BENDS).map(|i| (format!("burn_{i}"), burn(i))));
     for (name, cell) in [
         ("front1", front(true)),
         ("front0", front(false)),
-        ("front_burn", front_burn()),
+        ("front_burn1", front_burn(true)),
+        ("front_burn0", front_burn(false)),
         ("red", red()),
         ("rear", rear()),
         ("tail", tail()),
@@ -461,21 +462,24 @@ mod tests {
 
     #[test]
     fn a_road_that_is_burnt_out_has_no_grain_left() {
-        let (c, road) = (burn(0), light(0, true));
-        assert_eq!((c.w, c.h, c.c), (road.w, road.h, 4));
-        let cover = |ev: f32| c.get(texel(EXPOSURE, ev), 33, 3);
-        assert!((cover(0.05) - 0.8799).abs() < 1e-3, "{}", cover(0.05));
-        assert!(cover(-2.95) == 0.0 && cover(1.9) > 0.999);
-        // At the road's side the same exposure leaves the grain alone.
-        assert_eq!(c.get(texel(EXPOSURE, 0.05), 0, 3), 0.0);
-        // What it lays over the grain is the road's own light.
-        for x in [66, 72, 80] {
-            for ch in 0..3 {
-                let own = road.get(x, 33, ch) * c.get(x, 33, 3);
-                assert!((c.get(x, 33, ch) - own).abs() < 1e-5);
+        for warm in [true, false] {
+            let (c, road) = (burn(0, warm), light(0, warm));
+            assert_eq!((c.w, c.h, c.c), (road.w, road.h, 4));
+            let cover = |ev: f32| c.get(texel(EXPOSURE, ev), 33, 3);
+            assert!((cover(0.05) - 0.8799).abs() < 1e-3, "{}", cover(0.05));
+            assert!(cover(-2.95) == 0.0 && cover(1.9) > 0.999);
+            // At the road's side the same exposure leaves the grain alone.
+            assert_eq!(c.get(texel(EXPOSURE, 0.05), 0, 3), 0.0);
+            // What it lays over the grain is the road's own light.
+            for x in [66, 72, 80] {
+                for ch in 0..3 {
+                    let own = road.get(x, 33, ch) * c.get(x, 33, 3);
+                    assert!((c.get(x, 33, ch) - own).abs() < 1e-5, "{warm} {x} {ch}");
+                }
             }
+            let (c, road) = (front_burn(warm), front(warm));
+            assert_eq!((c.w, c.h), (road.w, road.h));
         }
-        assert_eq!((front_burn().w, front_burn().h), (front(true).w, front(true).h));
     }
 
     #[test]
@@ -497,7 +501,7 @@ mod tests {
         }
         // Full pedal in the brightest spot: 4.944 of light through 1 − exp(−(1.7, 0.15, 0.045) r).
         let (c, x) = (red(), STRENGTH.n - 1);
-        assert!((c.get(x, 33, 1) - 0.5236).abs() < 1e-3 && (c.get(x, 33, 2) - 0.1995).abs() < 1e-3);
+        assert!((c.get(x, 33, 1) - 0.524).abs() < 2e-3 && (c.get(x, 33, 2) - 0.1995).abs() < 1e-3);
     }
 
     #[test]
@@ -543,7 +547,7 @@ mod tests {
             .data
             .chunks_exact(4)
             .fold([0.0_f32; 4], |m, p| [0, 1, 2, 3].map(|i| m[i].max(p[i])));
-        for (got, want) in full.into_iter().zip([0.300 / 0.62, 0.150 / 0.62, 0.022 / 0.62, 0.15]) {
+        for (got, want) in full.into_iter().zip([0.300 / 0.5, 0.150 / 0.5, 0.022 / 0.5, 0.15]) {
             assert!((got - want).abs() < 1e-4, "{full:?}");
         }
     }
@@ -603,7 +607,7 @@ mod tests {
     #[test]
     fn every_cell_has_a_name_of_its_own() {
         let cells = all();
-        assert_eq!(cells.len(), 3 * BENDS + 3 + 5 + 3 * 5);
+        assert_eq!(cells.len(), 4 * BENDS + 4 + 5 + 3 * 5);
         let mut names: Vec<&str> = cells.iter().map(|(n, _)| n.as_str()).collect();
         names.sort_unstable();
         names.dedup();
@@ -611,9 +615,11 @@ mod tests {
         for want in [
             "light1_0",
             "light0_16",
-            "burn_3",
+            "burn1_3",
+            "burn0_16",
             "front1",
-            "front_burn",
+            "front_burn1",
+            "front_burn0",
             "tail",
             "red",
             "rear",

@@ -576,7 +576,8 @@ mod tests {
             "wall_out3",
             "verge2",
             "light1_0",
-            "burn_16",
+            "burn1_16",
+            "burn0_3",
             "front0",
             "hatch",
         ] {
