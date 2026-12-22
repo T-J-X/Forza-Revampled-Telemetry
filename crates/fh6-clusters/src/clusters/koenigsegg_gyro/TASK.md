@@ -3,21 +3,22 @@
 ## Now
 
 - Stage: code, verify (step 5 of the pipeline)
-- **Boards.** v5 final is the board of record, both parts with R0 by Lead · Design on 2026-12-22: v5b for the full layout (06:51 UTC), v5c for tight binnacles (08:26 UTC). Two later boards change one thing each: v5d the mark on the panel, v5e the cover glass and the darker metal. IDs and sources: [README.md](README.md); answers and conditions: `FINDINGS.md` in `D:\FH6\dashes\koenigsegg_gyro\boards\v5_review_orch-reviewers\` and `…\v5c_review_orch-reviewers\`.
+- **Boards.** v5 final is the board of record, both parts with R0 by Lead · Design on 2026-12-22: v5b for the full layout (06:51 UTC), v5c for tight binnacles (08:26 UTC). Three later boards change one thing each: v5d the mark on the panel, v5e the cover glass and the darker metal, v5f five rpm figures. IDs and sources: [README.md](README.md); answers and conditions: `FINDINGS.md` in `D:\FH6\dashes\koenigsegg_gyro\boards\v5_review_orch-reviewers\` and `…\v5c_review_orch-reviewers\`.
 - **Everything is in code,** for both layouts: `motion.rs` (all movement), `geom.rs` (the geometry), `screen.rs` (the picture), `glass.rs` (what lies on the cover glass) and `hardware.rs` (the metal). The compact layout, without glass and metal, is drawn when the host sets `layout.compact`; the dash's row in `binnacle.rs` is in.
 - **Every plate has passed** (`frame`, `ring`, `meter`, `pendulum`, the carbon tile): Tools · Asset check 15:13, 16:57, 19:12 and, for the light one stop darker, 20:33 UTC; Lead · Design 17:00, 19:15 and 20:13 UTC. No plate is open. Nothing is rendered again for the darker light: the recipe develops the same renders at 0.50 (frame), 0.415 (ring), 0.40 (G-meter) and 0.70 (its bar).
 - **The first look from the code has its yes** (Orchestrator · Hypercar 20:10 UTC, Lead · Design 20:12 UTC), beside TJX's film too ("yes, as real", 20:06 UTC). Lead · Design wants no further picture before the panel.
 - **Face light** came from this chat and is on `main` since 81325db3.
 - **Look 9 (4b10b2d8) is the final picture:** `D:\FH6\dashes\koenigsegg_gyro\renders\look9_2026-12-22\`. The direction check is done; V4, V10 and V13 are not met and wait for Orchestrator · Hypercar's ruling (asked 2026-12-22 22:20 UTC). V1 to V26 and the audits are answered in [HANDOVER.md](HANDOVER.md), but for the goldens and the live bench.
-- Pushed: eec14cc7 (23:01 UTC), with `main` 4dcb523b in it and the four goldens in git. The check was green on every head since 04356810; on this one it is run 51192771609, and the goldens' second run is 51192892185.
+- **The Rust review is done** (22:26 to 23:04 UTC, on eec14cc7): 16 findings, 14 fixed, one in the pages, one for the next round ([HANDOVER.md](HANDOVER.md), "Rust review"). One of them moves the POWER gauge, so the goldens 02, 03 and 04 are drawn again.
+- **GitHub** was green on every head up to eec14cc7: the check (run 51192771609) and the goldens' second run (51192892185, "4 change with this branch and are in git as they are drawn"). The heads after it carry the review's fixes and `main` c2871f7e.
 - **GPU time** before the cover glass: p99 0.19 ms full, 0.18 compact, 0.20 with the frame at its stop (budget 0.5; `D:\FH6\dashes\koenigsegg_gyro\renders\gpu_2026-12-22.txt`). The run with glass and running light is in line.
 - **Over the car's own display, only dimmed** (TJX, 21:50 UTC): black, the ground of its row, tested on two cars. The shared code that keeps it below 100 % comes from Orchestrator · Scrim & dash fit.
 
 ## Next action
 
-1. The goldens: run 51192892185 has to say that nothing changed. A golden that did change was drawn by `main`'s new text or picture code: compare it with the one in git first.
+1. The goldens after the Rust review: 02, 03 and 04 change (the POWER gauge), 01 does not. Lead · TJX desk fetches them (row and doorbell); look at each, put them in git, and let a second run find them unchanged.
 2. GPU time and live bench. One card job in line (`--alone`) does the bench while driving, first this dash and then the scaffold ChronoEventHorizon, and then the GPU time; the app is built from 6808110f. The parked pair needs a second job. The bench has its own settings file, so that it never writes the game's camera files, and it stops when the game or a WheelDash is running. TJX is told before it starts.
-3. The Rust review: one fresh reader, read only, since 22:26 UTC. Record its findings in `HANDOVER.md`, each fixed or with the reason why not.
+3. The recipe, changed after the review: one full run on the card, after the measuring job. Only the frame's three pictures render again; every runtime file has to come out as it is in git.
 4. TJX's own logo (21:52 UTC: the pearl TJX logo instead of PORSCHE on every new picture): nothing to change in this dash. The shared code brings it with an empty driver's name (Orchestrator · OSD, 22:41 UTC), so the crown stays blank beside it, and the goldens do not change. When it is on `main`, draw the next picture with it and close the row of 22:20 in the mailbox.
 5. `R1-READY` to Orchestrator · Hypercar once V4, V10 and V13 have their ruling, with V11, RL11 and DGM14 as they stand. The panel is the orchestrator's.
 

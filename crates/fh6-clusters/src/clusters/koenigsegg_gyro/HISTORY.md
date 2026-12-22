@@ -80,3 +80,12 @@ The direction check has three lines not met (V4 and V13 no, V10 in part). I firs
 
 - **Every dash brings its own cover since the same merge:** ours is black glass over the whole binnacle (`binnacle.rs`, `SCRIM_FIT.md` 2c).
 - **The four goldens are in git** (GitHub run 51183052569 on 5014d6ac).
+
+### 2026-12-22 · What a fresh reader found in the code
+One reader who had never seen the dash went over the module and its recipe with the `rust-review` skill: 16 findings, none of which my own tests had caught. Each was checked first and given a test that failed; all 16 with their outcome are in [HANDOVER.md](HANDOVER.md). The ones a driver would have seen:
+
+- **POWER and BOOST read against the wrong full scale.** The dash kept its own peak, so after a change of camera any power filled the row, and the menu's sample engine stayed in it. POWER now uses the peak of the shared trip, and only driving moves either.
+- **Five rpm figures ran into each other** on cars that rev past 9,999 rpm. Drawn first as board v5f.
+- **The lamps over the metal swept in** for a moment when the dash came on in a bend.
+
+One test was no test: it drew the core alone and so could not see it lean with the frame. It looks at the whole screen now, and fails when the core is put into the frame's turn.

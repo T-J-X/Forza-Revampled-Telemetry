@@ -51,9 +51,12 @@
 //! (no hood board yet).
 //!
 //! `cargo run --release -p asset-forge -- --masters koenigsegg_gyro build --set koenigsegg_gyro`
-//! (local card, under the local GPU lock; `--only frame|ring|meter|pendulum` renders one of them and
-//! `--only look` each of them once, in the rest light; both leave the ledger alone). The cluster draws
-//! its procedural hardware when the files are missing.
+//! (local card, under the local GPU lock). Nothing reaches the runtime folder before every picture of the
+//! run has passed the plate gate. `--only frame|ring|meter|pendulum` renders one of them and writes its
+//! runtime files, `--only look` renders each once in the rest light and writes to the scratch folder, as
+//! every run with trial light levels does; all three leave the ledger alone. The cluster draws its
+//! procedural hardware when the files are missing.
+use crate::comfy::Comfy;
 use crate::ctx::Ctx;
 use crate::error::{io_err, tool_err, Result};
 use crate::hero::frame::Frame;
@@ -236,22 +239,21 @@ mod m {
     }
     /// The recess's gloss twill: the ComfyUI tile and its tow-direction map under a clear coat
     /// (each tow's anisotropic lobe follows its own fibre, narrow enough that a tow either meets the
-    /// lamp or stays dark); without them, the library's procedural twill. The tile is laid out from one of
-    /// its [`ROLLS`](super::ROLLS).
-    pub fn twill(tex: Option<&super::Weave>, roll: usize) -> Mat {
+    /// lamp or stays dark). The tile is laid out from one of its [`ROLLS`](super::ROLLS). Blender knows the
+    /// textures by their paths; `print` stands for what is in them, so a new weave under the old name is a
+    /// new scene and not taken from the cache.
+    pub fn twill(weave: &super::Weave, roll: usize) -> Mat {
         let start = super::ROLLS[roll].map(|tows| tows as f32 * super::TOW_PX);
-        match tex {
-            Some(t) => mat::forged(&t.texture.to_string_lossy(), super::TWILL_TILE)
-                .rough(0.24)
-                .set("direction", t.direction.to_string_lossy().as_ref())
-                .set("dark", 0.03)
-                .set("light", 0.24)
-                .set("coat", 1.0)
-                .set("coat_rough", 0.03)
-                .set("origin_px", serde_json::json!(start))
-                .named(&format!("recess_twill_{roll}")),
-            None => mat::carbon(super::TOW_PX).named("recess_twill_procedural"),
-        }
+        mat::forged(&weave.texture.to_string_lossy(), super::TWILL_TILE)
+            .rough(0.24)
+            .set("direction", weave.direction.to_string_lossy().as_ref())
+            .set("dark", 0.03)
+            .set("light", 0.24)
+            .set("coat", 1.0)
+            .set("coat_rough", 0.03)
+            .set("origin_px", serde_json::json!(start))
+            .set("print", weave.print.as_str())
+            .named(&format!("recess_twill_{roll}"))
     }
 }
 
@@ -259,6 +261,8 @@ mod m {
 struct Weave {
     texture: PathBuf,
     direction: PathBuf,
+    /// The fingerprint of both files' bytes.
+    print: String,
 }
 
 /// The frame's flanks from the polished edge inwards, as distance (px) and tilt (degrees): steep outside
@@ -773,7 +777,7 @@ fn deal(mesh: &mut Mesh) {
 }
 
 /// The turning frame: polished edge, body, lip, recess edge and carbon.
-fn frame_parts(weave: Option<&Weave>) -> Vec<Part> {
+fn frame_parts(weave: &Weave) -> Vec<Part> {
     let s = FrameSections::new();
     let two = |a: Mat| vec![a.clone(), a, m::wall()];
     let rail = sweep(
@@ -1185,8 +1189,8 @@ fn tried(text: &str) -> std::result::Result<Levels, String> {
         let bad = || format!("`{line}` is not `light: frame ring meter pendulum`");
         let (name, numbers) = line.split_once(':').ok_or_else(bad)?;
         let row = out.iter_mut().find(|r| r.0 == name.trim()).ok_or_else(bad)?;
-        let four: Vec<f32> = numbers.split_whitespace().filter_map(|n| n.parse().ok()).collect();
-        row.1 = four.try_into().map_err(|_| bad())?;
+        let four: std::result::Result<Vec<f32>, _> = numbers.split_whitespace().map(str::parse).collect();
+        row.1 = four.map_err(|_| bad())?.try_into().map_err(|_| bad())?;
     }
     Ok(out)
 }
@@ -2319,9 +2323,41 @@ fn without_lime(im: &Img, frame: &Frame) -> Img {
     metal
 }
 
-/// Renders one sprite in one light, grades it, brings it to its size on screen, writes the runtime
-/// file, and returns its ledger row and what the plate gate has against it.
-fn keep(
+/// A finished picture that waits for the gate's word on the whole run.
+struct Plate {
+    /// The file's name without its ending.
+    name: String,
+    im: Img,
+    /// How it was made and what the gate measured, and what it shows: two columns of its ledger row.
+    made: String,
+    what: &'static str,
+}
+
+impl Plate {
+    /// Writes the file into `dir` and returns its ledger row.
+    fn save(&self, dir: &Path) -> Result<String> {
+        let bytes = img::save_png(&self.im, &dir.join(format!("{}.png", self.name)), false, true)?;
+        Ok(format!(
+            "| `{}.png` | colour, straight alpha | {}x{} | {} KB | {} | MIT (asset-forge) | {} |",
+            self.name,
+            self.im.w,
+            self.im.h,
+            bytes / 1024,
+            self.made,
+            self.what,
+        ))
+    }
+}
+
+/// A row of the ledger: a master that has no runtime file of its own, or a picture.
+enum Row {
+    Master(String),
+    Plate(Plate),
+}
+
+/// Renders one sprite in one light, grades it, brings it to its size on screen, and returns it with what
+/// the plate gate has against it. Writes no runtime file.
+fn develop_plate(
     ctx: &Ctx,
     scratch: &Path,
     sprite: &Sprite,
@@ -2329,7 +2365,7 @@ fn keep(
     parts: Vec<Part>,
     rig: Rig,
     light: &str,
-) -> Result<(String, Vec<String>)> {
+) -> Result<(Plate, Vec<String>)> {
     let sc = scene(sprite, index, parts, rig);
     let name = format!("{}_{index}", sprite.file);
     let out = sc.render(&ctx.paths, &scratch.join(&name))?;
@@ -2379,20 +2415,12 @@ fn keep(
         faults.extend(metal.faults().iter().map(|f| format!("{name}, its metal: {f}")));
         let _ = write!(measured, "; its metal alone p95 {:.3}, max {:.3}", metal.p95, metal.max);
     }
-    let rel = format!("{DIR}/{name}.png");
-    let bytes = img::save_png(&im, &ctx.abs(&rel), false, true)?;
-    let row = format!(
-        "| `{name}.png` | colour, straight alpha | {}x{} | {} KB | blender:hero (Cycles {SAMPLES} samples, seed 0, 16-bit master at {SCALE}x `D:\\FH6\\dashes\\koenigsegg_gyro\\masters\\hero_{}\\beauty_0.png`, ortho, {EXPOSURE} stops, knee {} to {}, the metal developed at {} of that light, dithered); {light}; {measured} | MIT (asset-forge) | {} |",
-        im.w,
-        im.h,
-        bytes / 1024,
-        sc.name,
-        GRADE[0],
-        GRADE[1],
-        sprite.light,
-        sprite.what,
+    let made = format!(
+        "blender:hero (Cycles {SAMPLES} samples, seed 0, 16-bit master at {SCALE}x `D:\\FH6\\dashes\\koenigsegg_gyro\\masters\\hero_{}\\beauty_0.png`, ortho, {EXPOSURE} stops, knee {} to {}, the metal developed at {} of that light, dithered); {light}; {measured}",
+        sc.name, GRADE[0], GRADE[1], sprite.light,
     );
-    Ok((row, faults))
+    let what = sprite.what;
+    Ok((Plate { name, im, made, what }, faults))
 }
 
 /// A repeatable value in 0..1 for `i`.
@@ -2509,23 +2537,37 @@ fn weave(ctx: &Ctx, dir: &Path) -> Result<(Weave, PathBuf)> {
     let (_, d) = twill(TWILL_SIZE);
     let direction = dir.join("koenigsegg_gyro_hub_twill_direction.png");
     img::save_png(&d, &direction, true, false)?;
-    Ok((Weave { texture, direction }, master))
+    let bytes = |file: &Path| std::fs::read(file).map_err(|e| io_err(file, e));
+    let print = crate::ledger::fingerprint(&[&bytes(&texture)?, &bytes(&direction)?]);
+    let weave = Weave {
+        texture,
+        direction,
+        print,
+    };
+    Ok((weave, master))
 }
 
-/// Builds the set: the ComfyUI weave, then the four sprites in every light they need.
+/// Builds the set: the ComfyUI weave, then the four sprites in every light they need. The files are
+/// written at the end, when no picture of the run would come back from Asset check.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
-    let out_dir = ctx.abs(DIR);
-    std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
     let scratch = ctx.scratch("koenigsegg_gyro")?;
     let only = ctx.only.clone();
     // `--only look` renders each sprite once, in the rest light: the quick test of a change.
     let look = only.as_deref() == Some("look");
     let wanted = |file: &str| look || only.as_deref().is_none_or(|o| file.contains(o));
+    if !sprites().iter().any(|s| wanted(s.file)) {
+        let name = only.unwrap_or_default();
+        return Err(tool_err(
+            "--only",
+            format!("`{name}` is neither a part of this set nor `look`"),
+        ));
+    }
     // A look test may bring its own light levels; what it renders stays out of the ledger.
     let trial = scratch.join("levels.txt");
     let (levels, on_trial) = match std::fs::read_to_string(&trial) {
         Ok(text) => (tried(&text).map_err(|e| tool_err("levels.txt", e))?, true),
-        Err(_) => (LEVELS, false),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => (LEVELS, false),
+        Err(e) => return Err(io_err(&trial, e)),
     };
     if on_trial {
         println!("  LOOK TEST: light levels from {}", trial.display());
@@ -2543,8 +2585,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
                 }
                 let light = format!("hanging {turn:.0} degrees clockwise under the rest key");
                 let rig = studio_at(&levels, turn);
-                let (row, against) = keep(ctx, &scratch, &sprite, i, pendulum_parts(), rig, &light)?;
-                rows.push(row);
+                let (plate, against) = develop_plate(ctx, &scratch, &sprite, i, pendulum_parts(), rig, &light)?;
+                rows.push(Row::Plate(plate));
                 faults.extend(against);
             }
             continue;
@@ -2552,12 +2594,17 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         // ComfyUI before Blender (AGENTS rule 14): the weave feeds the frame's recess.
         let cloth = if sprite.file == "frame" {
             let (w, master) = weave(ctx, &scratch.join("textures"))?;
-            rows.push(format!(
-                "| (no runtime file: rendered into `frame_*.png`) | seamless 2x2 twill, colour | {TWILL_SIZE}x{TWILL_SIZE} | master | comfyui:hero::texture::restyle_texture (SDXL base 1.0 + refiner, img2img denoise {TWILL_DENOISE} over a computed 2x2 twill of {TWILL_TOWS} tows a side, each stretch of a tow with its own tone, with ControlNet canny 0.55, seam repainted over the rolled tile, 4x-UltraSharp) seed={seed} prompt=\"{prompt}\"; master `D:\\FH6\\dashes\\koenigsegg_gyro\\masters\\comfyui\\{file}` | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the gloss carbon in the open recess under the screen (ref_02, ref_03): levels stretched (1st to 99th percentile), tiled at {TWILL_TILE} px ({TOW_PX} px tows), with a computed tow-direction map on the same tile; each stretch of a tow takes one of four rolls of the tile, so no piece of the weave comes twice in the recess |",
+            // The graph is built from the models that are installed, and a cached master of another graph is
+            // made again: these are the ones it was made with.
+            let models = texture::Models::probe(&Comfy::connect(&ctx.paths)?);
+            rows.push(Row::Master(format!(
+                "| (no runtime file: rendered into `frame_*.png`) | seamless 2x2 twill, colour | {TWILL_SIZE}x{TWILL_SIZE} | master | comfyui:hero::texture::restyle_texture (SDXL base 1.0{refiner}, img2img denoise {TWILL_DENOISE} over a computed 2x2 twill of {TWILL_TOWS} tows a side, each stretch of a tow with its own tone{canny}, seam repainted over the rolled tile, 4x-UltraSharp) seed={seed} prompt=\"{prompt}\"; master `D:\\FH6\\dashes\\koenigsegg_gyro\\masters\\comfyui\\{file}` | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the gloss carbon in the open recess under the screen (ref_02, ref_03): levels stretched (1st to 99th percentile), tiled at {TWILL_TILE} px ({TOW_PX} px tows), with a computed tow-direction map on the same tile; each stretch of a tow takes one of four rolls of the tile, so no piece of the weave comes twice in the recess |",
+                refiner = if models.refiner.is_some() { " + refiner" } else { "" },
+                canny = if models.canny.is_some() { ", with ControlNet canny 0.55" } else { "" },
                 seed = TWILL.seed,
                 prompt = TWILL.prompt.split_whitespace().collect::<Vec<_>>().join(" "),
                 file = master.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default(),
-            ));
+            )));
             Some(w)
         } else {
             None
@@ -2567,9 +2614,9 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             .enumerate()
             .take(if look { 1 } else { rig::SWING.len() })
         {
-            let parts = match sprite.file {
-                "frame" => frame_parts(cloth.as_ref()),
-                "ring" => ring_parts(),
+            let parts = match (sprite.file, &cloth) {
+                (_, Some(cloth)) => frame_parts(cloth),
+                ("ring", _) => ring_parts(),
                 _ => meter_parts(),
             };
             let slide = SLIDE * (key - rig::SWING[0]) / 25.0;
@@ -2579,8 +2626,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
                 let count = rig.lights.len();
                 return Err(tool_err("rig", format!("{count} lamps, over {MOST_LAMPS}")));
             }
-            let (row, against) = keep(ctx, &scratch, &sprite, i, parts, rig, &light)?;
-            rows.push(row);
+            let (plate, against) = develop_plate(ctx, &scratch, &sprite, i, parts, rig, &light)?;
+            rows.push(Row::Plate(plate));
             faults.extend(against);
         }
     }
@@ -2591,21 +2638,36 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         return Err(tool_err(
             "gate",
             format!(
-                "{} would come back from Asset check; the ledger is not written",
+                "{} would come back from Asset check; nothing is written",
                 faults.join("; ")
             ),
         ));
     }
+    let dir = if look || on_trial {
+        scratch.join("look")
+    } else {
+        ctx.abs(DIR)
+    };
+    std::fs::create_dir_all(&dir).map_err(|e| io_err(&dir, e))?;
+    let mut table = String::new();
+    for row in rows {
+        let row = match row {
+            Row::Master(row) => row,
+            Row::Plate(plate) => plate.save(&dir)?,
+        };
+        let _ = writeln!(table, "{row}");
+    }
     if only.is_some() || on_trial {
-        println!("  wrote part of {DIR}/ (the ledger is written by a full build at the table's own levels)");
+        println!(
+            "  wrote {} (the ledger is written by a full build at the table's own levels)",
+            dir.display()
+        );
         return Ok(());
     }
     let mut md = String::from(
         "# KoenigseggGyro assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters koenigsegg_gyro build --set koenigsegg_gyro` (recipe `tools/asset-forge/src/recipes/koenigsegg_gyro.rs`, from board v5b, the Jesko SmartCluster). Every sprite is 1:1 on the 4K screen. `frame`, `ring` and `meter` are placed round the cluster's centre (1920, 1790); `pendulum` round the G-meter's (1420, 1790). `_0` is the rest key, `_1` and `_2` the lateral-G swing keys; the pendulum's five files are five hanging angles from -70 to 70 degrees. The cluster draws its procedural hardware when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
-    for r in rows {
-        let _ = writeln!(md, "{r}");
-    }
+    md.push_str(&table);
     let ledger = ctx.abs(&format!("{DIR}/ASSETS.md"));
     img::write_file(&ledger, md.as_bytes())?;
     println!("  wrote {DIR}/ (meter, pendulum, frame, ring, ASSETS.md)");
@@ -2766,7 +2828,12 @@ mod tests {
                 })
                 .collect::<Vec<_>>()
         };
-        let all = [frame_parts(None), ring_parts(), meter_parts(), pendulum_parts()]
+        let cloth = Weave {
+            texture: PathBuf::from("levels.png"),
+            direction: PathBuf::from("direction.png"),
+            print: String::new(),
+        };
+        let all = [frame_parts(&cloth), ring_parts(), meter_parts(), pendulum_parts()]
             .map(meshes)
             .concat();
         assert_eq!(all.len(), 11);
