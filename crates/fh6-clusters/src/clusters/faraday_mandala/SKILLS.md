@@ -7,10 +7,10 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 | Step | Load | For this dash |
 |---|---|---|
 | Limiter bounce | `instrument-motion` section 5, `fh6-visual-review` | The hold is built (v24). The tests cover bounces of 3, 5 and 8%. `preview-export --revs-motion` writes an engine that bounces by 3, 5 and 8% and in the top gear: run `visual-review flash` over it, in Strobe, Breath and Steady (`--limiter-style`) |
-| Board r12 | `fh6-hmi-design-rules`, `optical-oled-physics-audit`, `fh6-visual-review` | Laboratory photograph, film still and board on one sheet at one scale. The metal on the board comes from the sum below, not from a brush |
+| Board r13 | `fh6-hmi-design-rules`, `optical-oled-physics-audit`, `fh6-visual-review` | Laboratory photograph, film still and board on one sheet at one scale. The metal on the board comes from the sum below, not from a brush |
 | Panorama | `comfyui-hero-textures` | One soft panel in the dark; its place is in the Blender plan |
 | Plate v23 | `film-grade-hardware`, `blender-hero-assets` | The Blender plan; the answers to FG1 to FG12 go into the Asset check row |
-| The metal in code | `rust-best-practices`, `instrument-motion`, `optical-oled-physics-audit` | `mod.rs`, `physics.rs`, `hardware.rs`, `tests.rs`: the rows marked r12 |
+| The metal in code | `rust-best-practices`, `instrument-motion`, `optical-oled-physics-audit` | `mod.rs`, `metal.rs`, `physics.rs`, `hardware.rs`, `tests.rs`, `light_tests.rs`: the rows marked v26 |
 | Gate on the final head | `fh6-visual-review`, `driver-glance-and-motion-audit`, `superpowers:verification-before-completion` | Every number points at its log, and the head stands still after the READY |
 | Panel | the seats' own skills, named in the briefs | Run by Orchestrator · Abstract; the build chat only answers |
 | Merge | `rust-review`, `superpowers:finishing-a-development-branch` | Root `AGENTS.md` rule 16; keep `main`'s `CATALOG.md` and these pages |
@@ -23,6 +23,7 @@ This number says whether the metal looks like the photograph. On the 4K render t
 |---|---|---|
 | Laboratory photograph, `kudrolli_gollub_1996_p06.png`, Fig. 1a, 150 to 220 px round (557, 430), blurred by 1.2 px, in its own grey values | 0.60; up to 0.83 with a blur of 2 px or a wider ring | 230; down to 121 |
 | Cruise render of `6da2adaa` | 0.02 | 109 |
+| Cruise render of v26 | 0.91 | 73 |
 | Computed: ring at 10 degrees, base 0.04, 0.35 or 0.6 | 0.02 | 107 to 113 |
 | Computed: ring at 5 degrees, base 0.04 | 0.08 | 151 |
 | Computed: ring at 5 degrees, base 0.35 | 0.88 | 78 |
@@ -86,6 +87,5 @@ cargo run --release -p asset-forge -- --masters faraday_mandala build --set fara
 ## Gaps
 
 - LIBRARY GAP: `hero/` crowns a lathe, but not an outline such as a pod. Write that mesh in the recipe and name it in `HANDOVER.md`.
-- WSL cannot run git in this worktree, and a golden rewrite touches every golden of the dash: put the unchanged ones back. Use the `root` user in WSL; the default user has no `cargo`, and the script then ends with 0 having done nothing.
-- `ValkyrieLmp1` fails in the parallel run of all goldens and passes alone. It is not this dash's.
+- WSL cannot run git in this worktree: write the goldens from a `git archive` of the head. Use the `root` user in WSL; the default user has no `cargo`, and the script then ends with 0 having done nothing. Never draw this dash alone: 4 to 13 pixels of each picture then come out one step off, and GitHub, which draws every dash in one run, says red (2026-12-22). Put one other dash before it, `-- abyssal_shear_bloom faraday_mandala --exact --test-threads=1`, and commit only this dash's pictures. After one dash or after all 23 before it the bytes are the same.
 - The host sends no signal when the OSD closes, so a gear change can replay there (request 9 in `HANDOVER.md`).

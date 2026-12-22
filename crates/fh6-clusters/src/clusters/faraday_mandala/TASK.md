@@ -2,7 +2,7 @@
 
 ## Now
 
-- Stage: board r13 has both its yeses, the new metal is code (v26), and the lamp's picture, plate v23 and the brim are rendered. They wait for Tools · Asset check and for Lead · Design's stage 4; then one gate.
+- Stage: v26 is finished: board r13 and r13b, plate v23, the brim, the lamp's picture and the code. Tools · Asset check and Lead · Design's stage 4 have passed it (2026-12-22, 16:01 and 16:02 UTC). It is with Orchestrator · Abstract for the gate; the panel comes after that.
 - **Numbering:** r12 is the five-digit rpm (v25). The metal, the rig and the brim are board **r13**.
 - On the branch: board r13, plate v23 and code v26. `main` holds the scaffold, its four goldens and the prebuilt studio maps.
 - Item 1 is closed: the flash audit over a bounce passes in Strobe (5% and 8%), Breath and Steady (`HANDOVER.md`, "Limiter hold").
@@ -12,7 +12,7 @@
 
 ## Next action
 
-Read the verdicts on the lamp's picture and plate v23 (`asset-check\INBOX.md`, `mail\FaradayMandala.md`). While they are open: the full picture sets, the measurements and the bench on the head that carries the plate. Then the goldens twice and the READY.
+Read `mail\FaradayMandala.md` for the gate's answer. Until it is there, the head stays where it is: no code, no plate, no board. A finding of the gate or the panel is fixed in one round, and the evidence for what it touches is made again.
 
 ## Left, in order
 
@@ -35,13 +35,13 @@ Done when: P1 is posted and R0 is yes, with a yes or no on the brim.
 Lane: the 3070, a review
 Rendered on 2026-12-22, 15:40 to 15:41 UTC: the lamp's picture, plate v23 and the brim. The numbers are in `HANDOVER.md`, "The metal drawn anew"; the request is in `asset-check\INBOX.md`.
 Done when: Tools · Asset check says PASS on both, with FG1 to FG12 answered, and Lead · Design passes stage 4.
-- Done: no
+- Done: yes, 2026-12-22: Asset check PASS on all seven pictures (Check 8), stage 4 PASS with two small code changes, both in (`ec24c719`)
 
 ### 4. The metal in code
 Lane: a build slot, the 3070
 Written on 2026-12-22 (v26); the measurements wait for the plate.
 Done when: at cruise the largest joined piece of light holds over half of the lit area, `flash` passes on the pull and on both held stretches, the gear keeps 7:1, and the GPU stays under 0.5 ms.
-- Done: no
+- Done: yes. The largest joined piece holds 0.91 of the light at cruise. On the pull the flash area, the WCAG count and the red line pass; the strip-height line says no (61 px) for moving waves, which Lead · Design ruled no fault. Both held stretches pass. The gear is 13.9:1 or more, the GPU 0.38 ms at most
 
 ### 5. One gate on one head
 Lane: the 3070, WSL goldens

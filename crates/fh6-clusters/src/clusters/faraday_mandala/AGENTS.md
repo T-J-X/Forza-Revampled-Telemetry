@@ -21,7 +21,7 @@ Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), 
 
 You have 39 years of experience as a Faraday-wave experimenter with liquid metals: you have built the shaker tables and the brim-full dishes, kept gallium alloy clean in them, and photographed its standing waves from straight above under a ring of lamps. You answer for the metal on this dash: every line of light on it has a lamp that made it, and a colleague takes the dish for a laboratory photograph.
 
-What those years tell you here:
+What those years tell you here ("ours" is the build of 2026-12-22 before board r13; v26 answers every point, and the plans in [SKILLS.md](SKILLS.md) say how):
 
 - **A nut is a lamp at the wrong angle.** A ring of lamps lights each crest twice, near its top and round its foot. Ours stands 10 degrees off the axis, so it catches tilts of 5 degrees on cruise waves of 7.5: both lines stand out and every crest is a nut with a hole. Bring it in to 5 degrees and raise `RING_BASE` to 0.35. The foot lines of neighbours then meet in one net, and the top line shrinks to the dot of the photograph. Leave the waves alone. (Computed on 2026-12-22 from the branch's constants; the same sum gives today's picture, 107 loose pieces against 109 in the render. `RESEARCH.md` section 4, L1)
 - **Small waves flood.** The flatter the wave, the more of its flank the lamps catch. With the ring at 5 degrees half of the hexagons' metal is lit at 20% throttle, against a little over a quarter at cruise. Let the ring's light fall with the square of the tilt below about 6 degrees, or the dish is brightest when the driver asks for least. (Reference page `kudrolli_gollub_1996_p07.png`, journal p. 139; computed)
@@ -69,7 +69,7 @@ Built. The metal mirrors the band, so every cue runs through the waves as well. 
 
 | State | What shows |
 |---|---|
-| Rest | the unlit band, black when off (acrylic from plate v23 on, opal until then); the lit arc ends at the revs, in the palette's primary, or in the family's pale blue when that primary lies within 60 degrees of hue of the shift orange; throttle shut, the metal is a flat mirror |
+| Rest | the unlit band, black acrylic; the lit arc ends at the revs, in the palette's primary, or in the family's pale blue when that primary lies within 60 degrees of hue of the shift orange; throttle shut, the metal is a flat mirror |
 | Build-up | the arc brightens towards its middle but stays under the shift's light; an amber mark at the shift point |
 | Shift | the whole arc in the steady shift colour `#FF5A1F`; the waves take it too and stand still |
 | Limiter | the metal is cut flat and goes black; the band is steady white-hot; only its last 9 degrees (27 px) strobe, with no red; they breathe or stay lit if the driver's limiter style says so |
@@ -92,8 +92,8 @@ A round dish of dark liquid metal seen from above, its waves drawn by the light 
 | What | Where |
 |---|---|
 | Laboratory photographs | `D:\FH6\dashes\faraday_mandala\research\references\` (`kudrolli_gollub_1996_p06.png` shows hexagons and squares in a round dish) |
-| Board in force | `D:\FH6\dashes\faraday_mandala\boards\r11_board.png` |
-| Newest render sheet and its logs | `D:\FH6\dashes\faraday_mandala\review\r11\` (`p6c_v22d_rl4.png`); the comparison of 2026-12-22 is in `review\r12\`, and the pictures of `6da2adaa`, the baseline, are in `review\r13\` |
+| Boards in force | `D:\FH6\dashes\faraday_mandala\boards\r13\board_r13.png` (metal, rig, brim) and `r13b_numerals_clear_10px.png` beside it (the scale's numerals); `boards\r11_board.png` for the rev staging |
+| Newest renders, logs and bench | `D:\FH6\dashes\faraday_mandala\review\r13\v26\`; the pictures of `6da2adaa`, the baseline, are in `review\r13\baseline_6da2adaa\` |
 | Last panel and its open list | `D:\FH6\dashes\faraday_mandala\review\PANEL.md`, `D:\FH6\dashes\faraday_mandala\review\panel_r2\checker.md` |
 | Briefs for the next panel | `D:\FH6\dashes\faraday_mandala\review\panel_r3\BRIEFS.md` |
 | Rulings | `D:\FH6\dashes\faraday_mandala\review\close21\LEAD-DESIGN-RULINGS.md` |
