@@ -87,11 +87,12 @@ const CHAMFER_FALL: [f32; 2] = [20.0, 34.0];
 /// The land and the chamfer meet over this share of the ring's width.
 const RING_BEND: [f32; 2] = [-0.02, 0.04];
 /// Degrees between two stations along the ring, how high it stands over the dial plane (px), and
-/// the roughness of its two bands: polished, but soft enough that no edge of the light shows.
+/// the roughness of its two bands. Of the eight finishes of look test 2 this one is the blackest
+/// outside the line at the sides, and no edge of the light shows in it.
 const RING_STEP: f32 = 0.5;
 const RING_LIFT: f32 = 10.0;
 const LAND_ROUGH: f32 = 0.10;
-const CHAMFER_ROUGH: f32 = 0.18;
+const CHAMFER_ROUGH: f32 = 0.10;
 /// The ring's sprite side: the ring plus a margin each side (px).
 const RING_SPRITE: f32 = 2.0 * (RING_OUT + MARGIN);
 /// Empty margin round the hardware in its sprite (px).
