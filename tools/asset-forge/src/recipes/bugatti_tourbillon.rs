@@ -2631,6 +2631,7 @@ fn cabin_rig(span: f32, rings: &[LampRing<'_>], sky: f32) -> Rig {
         hdri_rot: SWING[0],
         target: [0.0, PLATE_MID, 0.0],
         exposure: PLATE_STOPS,
+        env: None,
     }
 }
 
@@ -4250,6 +4251,7 @@ fn ring_rig(span: f32) -> Rig {
         hdri_rot: 0.0,
         target: [0.0, 0.0, 0.0],
         exposure: 0.0,
+        env: None,
     }
 }
 

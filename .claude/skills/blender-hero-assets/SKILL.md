@@ -65,6 +65,30 @@ writes nothing and gives the numbers. Don't write your own roll-off or export.
   (no GPU, a second per file). Run it before you file the plate in `INBOX.md`. An "ok" is not Asset
   check's PASS: it cannot see the material, the shape or the real photo.
 
+### Try a look without a build
+
+`asset-forge hero-scene` changes numbers in the scene of your last render and draws it again, with
+the same Blender script and in the recipe's own units (px, degrees, power). Several trials go into
+one turn on the card:
+
+```
+asset-forge hero-scene <worktree>/target/asset-forge/blender/hero_my_cluster_hw.json <a new folder> \
+  --samples 64 --scale 0.5 --set rigs.sky.power=0.2 \
+  --try satin --set materials.lip.rough=0.3 \
+  --try bright --set materials.lip.rough=0.15 --set rigs.key.az=-120
+```
+
+- Run it with `--check` first: it draws nothing, and names every number it would change (`old ->
+  new`) or the slip in a name. Then queue the same line, without `--check`, behind `gpu-lock run
+  --lane local --minutes 5 ... --`.
+- What it can change: `rigs.<light>.power|az|el|dist|size|color`, `rigs.hdri|hdri_rot|exposure`,
+  `materials.<name>.<setting>`, `parts.<name>.at|z|rot`, and `bevel|thick` of an extrusion. A name may
+  end in `*`. A lathe's or a mesh's shape is in the recipe, so that takes a build.
+- `--crop x,y,w,h` (local px) draws one spot at full scale, to judge grain; `--scale 0.5` draws all
+  of it smaller, to judge the light; `--only part,part` leaves the other parts out.
+- Each trial prints what `gate` reads on the finished key, and leaves it at 1:1 in `look.png`.
+- A look never ships. Put the numbers into the recipe, build once, and render the plate there.
+
 Draw the files in the cluster with `ImagePaint { rect }` where `rect` = the frame's rect in local
 px. A shared asset outside a dash folder goes through `ctx.image(...)` instead.
 
@@ -84,6 +108,9 @@ their paths. Don't restore the whole folder: other threads keep their shots ther
   `ImagePaint { rect }` with no fitting. Use it for everything the kit composites.
 - **Persp** (`.persp(lens_mm, tilt_deg)`) only for hero stills and turntables; the z = 0 plane
   stays registered at tilt 0, proud parts get parallax.
+- **Tilted, without perspective** (`.ortho_tilt(tilt_deg)`) for a dial the cluster draws tilted: a flat
+  part shows squashed by the cosine of the tilt, exactly as the cluster draws it, and what stands on it
+  shows its height. The frame stays a rectangle on the screen, so the plate drops into its rect.
 - Sprites (needles, LED caps): `Frame::square(0, 0, size)`, pivot at the image centre, pointing
   **up** (−y). The kit rotates them.
 - `.scaled(0.5)` for previews: same coverage, half the pixels.
@@ -98,6 +125,9 @@ their paths. Don't restore the whole folder: other threads keep their shots ther
   span), second smaller sky opposite (sheen gradient), cool low rim strip opposite the key, warm
   low kicker at +95°, dim `studio.exr` HDRI (camera-invisible) for curved reflections.
 - `Rig::raking(span, az)`: one low light for relief proofs (guilloché, leather grain).
+- `rig.with_env(path)`: metal and glass mirror a 360° picture (2:1) of the dash's own in place of
+  `studio.exr`, as bright as the rig's `hdri` and turned by `hdri_rot`. A new picture under the old name
+  renders the plate again.
 - **G swing:** the kit has no normal-map relighting. `Scene::swing` (default −160°, −110°)
   renders extra beauties with every light turned; the cluster crossfades `beauty_0/1/2` by
   `VirtualLight` azimuth (RetroCyber's pattern). Normal/rmh passes are rendered for the day the
@@ -185,6 +215,51 @@ the kit after the needle), as `hero-demo` does.
 - **glTF** for the kit's mesh pass: build the parts the same way, then export with
   `bpy.ops.export_scene.gltf(export_format='GLB', export_apply=True)` from a recipe body (see
   `recipes/adas.rs`). Keep triangle budgets in the ledger QA line.
+
+## What plates came back for
+
+Each of these cost a dash at least one round.
+
+**Light**
+- Metal shows what surrounds it. Chrome or satin with one lamp in a dark world comes out as a
+  black ring: give it a lit surround (skill `film-grade-hardware`; in a script of your own,
+  `studio_world` at 0.9 or more).
+- A flat glossy face under the straight-down camera mirrors the overhead sky as a grey veil
+  (0.06 all over the first scrim plate). Lower `sky`, `sky2` and the HDRI there, to 0 for black resin.
+- A strip and its mirrored twin cross as an X in every cap and lens. Keep one strip, or give the
+  coat a roughness of 0.25 or more, and look at the caps at 4x.
+- Softboxes laid exactly on each other in one plane count once in polished metal, because a mirror
+  ray sees only the first; rough faces add all of them and hide it (a crown at 0.0017 instead of
+  0.0196). For a soft fall-off give each step its own distance (20 px apart) with fewer than eight
+  lamps to a ray, or lay thin slats side by side.
+- Everything that stays put counts for the brightness caps, sprites on top of the plate included:
+  bridges, screws, jewels. Mirror gold and blued screws at roughness 0 reach 0.5; satin gold at
+  0.4 x `metal::GOLD` with roughness 0.35, and 0.3 on screws, stay under.
+
+**Materials**
+- A gap, slot or socket is `matte(..).set("spec", 0.0)`. Rough black still reflects the key at
+  0.035, as grey as the part beside it.
+- Frosted: roughen the base itself (0.9 for forged fibre). A rough coat over sharp metal still
+  flashes like gloss. At 1:1 the 95th percentile is 3.5 to 5 times the median; the real matte
+  cover measures 3.7.
+- Forged carbon is an unlit layout plus a fibre-direction map (`forged(..).set("direction", ..)`),
+  never a texture with its shine painted in. Start at roughness 0.42 without an overhead sky, and
+  move `origin_px` to keep a landmark flake off a part.
+- Guilloché and flutes turn with their part (`Part::rotated`). Give no two faces the same pitch at
+  the same angle, or they read as one striped sheet, and turn a clous face 45 degrees so that both
+  sets of grooves catch the key. No flutes without a photo of the real part that has them.
+- A thin clear pane (combiner, visor): a Fresnel mix of Transparent and Glossy, because Glass
+  makes the film opaque; emissive meshes, because a perfect mirror does not see area lights; flat
+  shading with a tiny bevel; and a perspective camera, because a straight-down one mirrors a
+  single direction.
+
+**Work**
+- Settle light and finish on small, quick renders, judged at runtime size, and render the master
+  once (`D:\FH6\orchestrators\tools\BLENDER.md`, "Look tests without a build").
+- Never run `build --force` on a finished set: it writes over masters that have passed. Set
+  `FH6_MASTERS_DIR` to a new folder with the date in its name.
+- A test on the size of a chamfered or lofted part allows for the inset: the top edge lies one
+  chamfer inside the outline.
 
 ## Done means
 

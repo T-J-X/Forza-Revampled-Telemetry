@@ -13,7 +13,7 @@
 /// option's code is an `if` that names its key in quotes, or a function called `<key>_...`: that
 /// code stays out of the fingerprint of every scene that does not use the option
 /// ([`script_for`]).
-const OPTIONS: &[&str] = &["across", "eye", "fan", "polar", "rays"];
+const OPTIONS: &[&str] = &["across", "env_picture", "eye", "fan", "ortho_tilt", "polar", "rays"];
 
 /// The part of [`HERO`] that the scene `params` can run: the text without the options it does
 /// not use. A render's fingerprint covers this, so a new option renders no finished plate again,
@@ -680,6 +680,13 @@ def camera(sc, f):
     resolution(sc, f['res'][0], f['res'][1])
     c = f['centre']
     if f['type'] == 'ORTHO':
+        if 'ortho_tilt' in f:
+            # Aimed like the tilted lens below, from 40 BU away, without its perspective.
+            t = math.radians(f['ortho_tilt'])
+            cam = ortho_cam(sc, f['ortho_scale'], center=(c[0], c[1]), z=40.0, clip_end=100.0)
+            cam.location = (c[0], c[1] - math.sin(t) * 40.0, math.cos(t) * 40.0)
+            cam.rotation_euler = (t, 0.0, 0.0)
+            return cam
         return ortho_cam(sc, f['ortho_scale'], center=(c[0], c[1]), z=40.0, clip_end=100.0)
     t = math.radians(f.get('tilt', 0.0))
     d = f['distance']
@@ -702,6 +709,8 @@ def rig(sc, r):
     # environment, or a polished ball renders black between the lights.
     boost = max([float(d.get('world', 0.0)) for d in P['materials']] + [0.0])
     studio_world(sc, max(r.get('hdri', 0.0), boost), 'studio.exr', r.get('hdri_rot', 0.0), visible=False)
+    if r.get('env_picture'):
+        studio_world(sc, max(r.get('hdri', 0.0), boost), r['env_picture'], r.get('hdri_rot', 0.0), visible=False)
     sc.view_settings.exposure = r.get('exposure', 0.0)
 
 def swap_rmh(objs, hmin, hmax):
