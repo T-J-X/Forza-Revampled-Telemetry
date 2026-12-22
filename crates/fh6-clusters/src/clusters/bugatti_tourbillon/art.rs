@@ -4,7 +4,7 @@
 //! with its pivot at the centre; the hands point up from it. A missing file draws nothing here,
 //! and the caller draws its procedural fallback.
 use fh6_kit::cluster::Setup;
-use fh6_kit::{Color, ImageId, ImagePaint, Painter, Rect, Shape, Vec2};
+use fh6_kit::{vec2, Color, ImageId, ImagePaint, Painter, Rect, Shape, Vec2};
 
 /// Key renders per part: rest, then the light's −25° and +25° swing.
 pub const KEYS: usize = 3;
@@ -31,12 +31,12 @@ const fn part([x0, y0]: [f32; 2], [x1, y1]: [f32; 2]) -> Rect {
 /// A part rendered at the three keys.
 pub type Set = [Option<ImageId>; KEYS];
 
-/// One sprite: its key renders, its square frame's side (local px) and the part of the frame that holds anything,
+/// One sprite: its key renders, its frame's size (local px) and the part of the frame that holds anything,
 /// from the pivot. Only that part is drawn: a hand fills 2 to 4% of its frame, and it is drawn seven times.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Sprite {
     pub set: Set,
-    pub side: f32,
+    pub frame: Vec2,
     pub part: Rect,
 }
 
@@ -52,10 +52,24 @@ impl Sprite {
     pub fn scaled(self, k: f32) -> Self {
         let Rect { min, max } = self.part;
         Self {
-            side: self.side * k,
+            frame: self.frame * k,
             part: Rect {
                 min: min * k,
                 max: max * k,
+            },
+            ..self
+        }
+    }
+
+    /// The same hand `k` times as long, at its own width.
+    #[must_use]
+    pub fn longer(self, k: f32) -> Self {
+        let Rect { min, max } = self.part;
+        Self {
+            frame: vec2(self.frame.x, self.frame.y * k),
+            part: Rect {
+                min: vec2(min.x, min.y * k),
+                max: vec2(max.x, max.y * k),
             },
             ..self
         }
@@ -130,7 +144,7 @@ fn set(setup: &mut Setup<'_>, stem: &str) -> Set {
 fn sprite(setup: &mut Setup<'_>, stem: &str, side: f32) -> Sprite {
     Sprite {
         set: set(setup, stem),
-        side,
+        frame: Vec2::splat(side),
         part: part_of(stem, side),
     }
 }
@@ -145,6 +159,10 @@ const PARTS: [(&str, Rect); 7] = [
     ("hand_torque", part([-8.0, -86.0], [8.0, 39.0])),
     ("hand_sub", part([-5.0, -45.0], [5.0, 9.0])),
 ];
+
+/// The small dials' hands end 47.7 px from their pivot on the car (reference 02, four hands: 47.2 to 48.8). Their
+/// sprite was rendered to 42.6 px, at the car's width.
+const SUB_HAND_LONG: f32 = 1.12;
 
 /// The part of a sprite's frame to draw: from [`PARTS`], else all of it.
 fn part_of(stem: &str, side: f32) -> Rect {
@@ -178,7 +196,7 @@ impl Art {
             hand_speed: sprite(setup, "hand_speed", 366.0),
             hand_power: sprite(setup, "hand_power", 262.0),
             hand_torque: sprite(setup, "hand_torque", 180.0),
-            hand_sub: sprite(setup, "hand_sub", 98.0),
+            hand_sub: sprite(setup, "hand_sub", 98.0).longer(SUB_HAND_LONG),
             plate: set(setup, "plate_cockpit"),
         }
     }
@@ -238,7 +256,7 @@ pub fn turned(p: &mut Painter<'_>, sprite: &Sprite, pivot: Vec2, turn: f32, tint
     if !sprite.ready() {
         return false;
     }
-    let rect = Rect::from_center_size(pivot, Vec2::splat(sprite.side));
+    let rect = Rect::from_center_size(pivot, sprite.frame);
     let part = Shape::rect(sprite.part.translate(pivot));
     p.scoped(|p| {
         p.rotate_about(turn, pivot);
@@ -249,8 +267,6 @@ pub fn turned(p: &mut Painter<'_>, sprite: &Sprite, pivot: Vec2, turn: f32, tint
 
 #[cfg(test)]
 mod tests {
-    use fh6_kit::vec2;
-
     use super::*;
 
     #[test]

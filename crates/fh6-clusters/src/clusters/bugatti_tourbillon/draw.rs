@@ -590,7 +590,7 @@ impl BugattiTourbillon {
 
     /// The metal over the wheels round the centre `c` ([`Art::bridge`]), and its shadow on them within `open` px.
     fn draw_bridge(&self, p: &mut Painter<'_>, bridge: &Sprite, c: Vec2, open: f32, w: [f32; KEYS]) {
-        let rect = Rect::from_center_size(c, Vec2::splat(bridge.side));
+        let rect = Rect::from_center_size(c, bridge.frame);
         let inside = Shape::circle(c, open);
         for (by, alpha) in BRIDGE_SHADOW {
             let shade = Color::BLACK.with_alpha(alpha);
@@ -610,7 +610,7 @@ impl BugattiTourbillon {
         }
         let mut teeth = 1.0;
         if let (Some(spun), true) = (wheel.spun, smear > 0.0) {
-            let rect = Rect::from_center_size(c, Vec2::splat(wheel.still.side));
+            let rect = Rect::from_center_size(c, wheel.still.frame);
             p.scoped(|p| {
                 p.set_opacity((2.0 * smear).min(1.0));
                 p.fill(&Shape::rect(rect), ImagePaint::new(spun, rect).tint(metal));
@@ -1081,7 +1081,7 @@ impl BugattiTourbillon {
     fn draw_hand(&self, p: &mut Painter<'_>, sprite: &Sprite, (c, deg): (Vec2, f32), level: f32, w: [f32; KEYS]) {
         let turn = deg.to_radians();
         if !sprite.ready() {
-            let len = 0.5 * sprite.side - 6.0;
+            let len = 0.5 * sprite.frame.y - 6.0;
             let wide = (0.05 * len).max(4.0);
             let needle = Shape::needle(c, (deg - 90.0).to_radians(), len, 0.15 * len, wide, 0.4 * wide);
             p.fill(&needle, self.palette.roles.ink.intensity(level));

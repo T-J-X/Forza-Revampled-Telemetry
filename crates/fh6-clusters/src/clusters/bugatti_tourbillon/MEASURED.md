@@ -33,7 +33,7 @@ Every radius, angle and outline of the dash comes from reference 02 (the sharpes
 | Openings in the cross, levers, racks, cocks | outlines traced point by point: the constants in `mod g` of `tools/asset-forge/src/recipes/bugatti_tourbillon.rs`; ours lie within 4 px of 02 |
 
 ## Side dials
-- Left: three small dials of radius 55 (57 ours) at (391, 453), (513, 450) and (457, 556) on 02; six screws; three openings; 1/250 cut into the carrier.
+- Left: three small dials of radius 55 (57 ours) at (391, 453), (513, 450) and (457, 556) on 02; six screws; three openings; 1/250 cut into the carrier. Their four hands end 47.7 px from the pivot in our scale (47.2 to 48.8) and are 4.0 to 4.2 px wide.
 - Right: number ring 0.78 to 1.00 of its radius, gap 0.66 to 0.78, steel ring 0.48 to 0.66, a dark blue-grey cross inside; power figures at 0.903, torque figures at 0.612; both scales from -135 to +135 degrees.
 
 ## Light on 02 (linear luminance)
