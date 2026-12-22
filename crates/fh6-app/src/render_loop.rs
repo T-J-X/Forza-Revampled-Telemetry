@@ -21,8 +21,8 @@ use fh6_kit::{
 };
 use fh6_osd::nav::NavInput;
 use fh6_osd::{
-    model, AutoPause, CockpitFit, ConfigSaver, Frame, KeyboardInjector, LiveDynoGenerator, LiveStatus, OsdHost,
-    PauseInputs, RevsBackend, RevsNow,
+    model, AutoPause, CockpitFit, ConfigSaver, DynoShow, Frame, KeyboardInjector, LiveDynoGenerator, LiveStatus,
+    OsdHost, PauseInputs, RevsBackend, RevsNow,
 };
 use fh6_win::{ForegroundReader, OverlayHandle};
 use std::fmt::Write as _;
@@ -40,8 +40,9 @@ const IDLE_WAIT: Duration = Duration::from_millis(50);
 const FALLBACK_REFRESH: Duration = Duration::from_micros(16_667);
 /// Benchmarks discard this much warm-up.
 const BENCH_WARMUP: Duration = Duration::from_secs(2);
-/// Longest `dt` a cluster sees (after a hide, a stall or a debugger pause).
-const MAX_DT: f32 = 0.1;
+/// Longest `dt` a cluster sees (after a hide, a stall or a debugger pause). The live dyno takes
+/// no longer steps, so both count the same time on the limiter.
+const MAX_DT: f32 = fh6_osd::dyno::MAX_STEP;
 /// After the OSD closes, keep drawing its working config until the saved file has been
 /// reloaded (so nothing flickers back), for at most this long.
 const FOLLOW_SAVE: Duration = Duration::from_secs(2);
@@ -297,6 +298,25 @@ fn dyno_frame(dyno: &mut LiveDynoGenerator, dt: f32, last_raced_car: i32) -> FH6
         car_ordinal: last_raced_car,
         ..dyno.tick(dt)
     }
+}
+
+/// Tells the dyno which engine to run on (the current car's when the OSD knows it, else its
+/// sample engine) and what the OSD's focused row wants to see, and returns its next frame when
+/// the dash shows it (`synthetic`, see [`uses_dyno`]). Called on every frame: a closed menu asks
+/// for the ordinary sweep, also while the dyno is not drawn, so the Limiter light's rounds start
+/// again when the menu reopens on that row.
+fn live_dyno(
+    dyno: &mut LiveDynoGenerator,
+    osd: &OsdHost,
+    osd_open: bool,
+    cfg: &AppConfig,
+    synthetic: bool,
+    dt: f32,
+    last_raced_car: i32,
+) -> Option<FH6TelemetryData> {
+    let show = if osd_open { osd.dyno_show(cfg) } else { DynoShow::Sweep };
+    dyno.set_engine(osd.dyno_engine(), show);
+    synthetic.then(|| dyno_frame(dyno, dt, last_raced_car))
 }
 
 /// `layout` moved by the OLED orbit `offset` (whole target pixels). A move that would push the
@@ -1206,16 +1226,16 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         }
         let live_preview = osd_open;
         let synthetic = uses_dyno(bypass, live_preview, fresh, race_on);
-        let synth_data;
-        let data = if synthetic {
-            // The dyno runs on the current car's revs when the OSD knows them (its sample
-            // engine otherwise), and near the top while one of the car's revs rows has focus.
-            dyno.set_engine(osd.host.dyno_engine(), osd_open && osd.host.revs_focused(&base_cfg));
-            synth_data = dyno_frame(&mut dyno, dt.as_secs_f32(), last_car_ordinal);
-            &synth_data
-        } else {
-            &frame.data
-        };
+        let dyno_data = live_dyno(
+            &mut dyno,
+            &osd.host,
+            osd_open,
+            &base_cfg,
+            synthetic,
+            dt.as_secs_f32(),
+            last_car_ordinal,
+        );
+        let data = dyno_data.as_ref().unwrap_or(&frame.data);
         // Per-car overrides switch with the car ordinal (cached; no allocation per frame).
         let cfg = car_config.resolve(&base_cfg, &profiles_now, data.car_ordinal);
         // Car-aware revs: this car's profile overrides (when profiles are on) and what the receive
@@ -1592,6 +1612,29 @@ mod tests {
         assert!(uses_dyno(true, false, false, true));
         assert!(!uses_dyno(false, false, true, false));
         assert!(!uses_dyno(false, false, false, true));
+    }
+
+    #[test]
+    fn the_limiter_light_rounds_start_again_when_the_menu_reopens() {
+        let cfg = AppConfig::default();
+        let tokens = fh6_kit::Tokens::default();
+        let mut host = OsdHost::new(&tokens, Box::new(fh6_osd::ConfigOnlyFit));
+        host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
+        assert!(host.focus_row(model::Tab::Cluster, model::RowId::LimiterStyle, &cfg));
+        let mut dyno = LiveDynoGenerator::new();
+        for menu in ["first opened", "opened again"] {
+            let (mut rounds, mut on) = (0, false);
+            for _ in 0..1200 {
+                let d = live_dyno(&mut dyno, &host, true, &cfg, true, 1.0 / 60.0, 0).expect("drawn");
+                // Only a hold stands exactly on the redline.
+                let now = d.current_engine_rpm == d.engine_max_rpm;
+                rounds += usize::from(now && !on);
+                on = now;
+            }
+            assert_eq!(rounds, 3, "{menu}: three rounds, then the sweep");
+            // Closed over live telemetry: the dyno is not drawn, and hears of it all the same.
+            assert!(live_dyno(&mut dyno, &host, false, &cfg, false, 1.0 / 60.0, 0).is_none());
+        }
     }
 
     #[test]
