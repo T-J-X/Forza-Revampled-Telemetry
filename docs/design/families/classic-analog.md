@@ -28,7 +28,7 @@ Dial numerals `dial` (Barlow Semi Condensed); gear and speed `display`; wordmark
 ## Motion and signature moments
 - **Signature:** the dauphine facet swap during a sweep (light vs shadow facet flip as the needle crosses the light vector), and the hub ring turning warning red only from stage 3.
 - **Limiter:** only the jewel visor strobes; the face takes a **steady** red wash that ramps in from 92% of the limiter (LFA precedent), never flashing.
-  - **PaganiHorologerie (RL13 option (c), Lead · Design 2026-12-15; rev-limiter spec RL21):** no visor and no face wash. The tach's own chapter ring builds up in cream from 0.85 of the shift point, turns a steady warm white at the shift (with the drum lip and the hub lamp), and holds a steady red sector and drum lip on the limiter; the one part that strobes is an 11-degree white-hot tip at the limiter end of the ring, behind a black seam (10 Hz, lit first, under the 42 px flash line).
+  - **PaganiHorologerie (RL13 option (c), Lead · Design 2026-12-15 and 2026-12-22; rev-limiter spec RL21):** no visor and no face wash. A band on the tach's own bevel builds up in cream from 0.85 of the shift point, turns a steady warm white at the shift with the gear's two bowed lines and the hub lamp, and holds a steady red on the limiter. The red end of the rev scale is dark print at rest (0.17) and lights up at the shift, as on the car's own 7. The one part that strobes is a 31 px white-hot tip at the limiter end of the band (10 Hz, lit first, under the 42 px flash line).
 - **Needle:** `needle` spring (T 0.07, ζ 0.75, feed-forward); LFA afterimage above 180°/s.
 - **Sweep:** 350 ms up / 300 ms down on the first race start only.
 

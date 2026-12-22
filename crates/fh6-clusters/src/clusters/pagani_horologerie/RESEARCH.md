@@ -403,6 +403,7 @@ A plane-to-picture fit (8 parameters) on the inner ends of the ticks, or on the 
 ### Superseded
 - Step 1, items 2 and 3: "about 285° from −150°", "0.75° per km/h", "380". Item 4: "conical centre". Item 5: "no visible tail or counterweight", hub "0.17". Item 12: Saira for the numerals.
 - Rows of the table above: the sweep as a departure (the car sweeps 270° too), "Speed scale 0 to 360", critically damped needles (now the instrument-motion rules, `needles.rs`), diagonal flutes, the polished dome, the hub's 0.17, Saira Semi Condensed numerals, the needle's lit core, the unit plaques.
+- The rows on the shift lights, RL20 and RL21 above, in their parts only: the chapter ring is now a band on the tach's bevel, the drum's lip is the gear's two bowed lines, and the red end of the scale is dark print at rest (0.17) that lights up at the shift (Lead · Design, 2026-12-22 12:35). The stages and the one strobing tip are the same. `docs/design/families/classic-analog.md` says it the same way.
 - Reuse gate: the speedometer's scale is the car's. The speed figure uses the kit's `Painter::number` and `common`'s `SpeedReadout` (the 0.6 hold), as `common/speed.rs` does; that component centres its three cells, and the car's figure stands right-aligned before its unit.
 
 ### Departures of boards v4.0 to v4.2
