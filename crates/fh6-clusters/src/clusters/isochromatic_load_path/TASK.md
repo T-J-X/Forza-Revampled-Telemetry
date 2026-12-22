@@ -71,9 +71,15 @@ Write `HANDOVER.md`, walk the closing checklist, run the six-lead panel and its 
 
 One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
 
-## Now (2026-12-22 09:50 UTC)
-- Current step: board r3 at R0 with Lead · Design (`D:\FH6\orchestrators\reviewers\requests\20261222-0947_IsochromaticLoadPath_board_r3_R0.md`). Lead · Design chooses the tyres' light: white or one colour. Penpot page `07 · IsochromaticLoadPath` holds the r3 boards (ids in README.md).
-- Next, on a pass: if white, send the coordinator the maths-row changes (item 2: white-light colours, the beam and its fringe law, the tyre block tables). Then the ComfyUI wear plate, the asset-forge recipe for the Blender plate (read `film-grade-hardware` first) and Tools · Asset check. On a HOLD: fix the board first, never the code.
-- Still to do before code: items 1 (check the research) and 3 (reuse gate).
+## Now (2026-12-22 09:58 UTC)
+- Lead · Design on board r3 (09:53 UTC): **HOLD, one more picture; the tyres are white light** (`D:\FH6\dashes\isochromatic_load_path\boards\r3_review_orch-reviewers\FINDINGS.md`). Accepted: no nose line, one solid blade per tyre, wider than long, the near-black unloaded tyre.
+- Current step: draw r3.1, one picture with cruise, braking into a left-hander, full throttle, shift, limiter on and off, and the compact in the GT-R:
+  1. The load path: the whole car is one clear sheet, loaded at the tyres and held at the tub. Close to black at idle and in cruise; the front blades light under braking, the rear ones under power; nothing behind the gear and speed. One solved map per unit load, blended live.
+  2. The puck is black with a thin rim, white-hot only on the limiter; the dark half of the flash is that black.
+  3. The shift wing shows black fringes with hotter bright ones, and stays the brightest frame.
+  4. The compact gets its own drawing: everything that is read at 42 px or more; the logo may fill the rear wing; RPM, half ticks and sidepod lines may go.
+  5. RPM and MPH in the full layout about 24 px high, one weight heavier, 2.5:1 at the glance.
+- May start now: the Blender sheet with this outline, its edge two thin bright lines with clear material between them (read `film-grade-hardware` first).
+- After a pass: send the coordinator the maths-row changes (item 2: white-light colours, the beam and its fringe law, the tyre block tables, the sheet's load maps). Still to do before code: items 1 (check the research) and 3 (reuse gate).
 - To redraw a board: `boards\src\r3\run_all.sh` with `FH6_REPO` and `ISO_CACHE` set (about 2 minutes; frames, measurements and sheets).
 - Blockers: none. No code until the board and its plates pass.
