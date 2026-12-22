@@ -511,7 +511,7 @@ impl BugattiTourbillon {
     /// The movement plate, or the procedural housing when its files are missing.
     fn draw_plate(&self, p: &mut Painter<'_>, pal: &Palette, w: [f32; KEYS]) {
         let k = self.metal();
-        if self.art.has_plate() && art::blend(p, &self.art.plate, art::PLATE, Color::WHITE.intensity(k), w) {
+        if self.art.has_plate() && art::plate(p, &self.art.plate, Color::WHITE.intensity(k), w) {
             return;
         }
         let rim = pal.roles.ink.intensity(0.12 * k);
@@ -1089,10 +1089,7 @@ impl BugattiTourbillon {
             .stop(0.66, dark)
             .stop(1.0, Color::BLACK.with_alpha(0.0));
         p.fill(&Shape::circle(at, reach), shade);
-        let cap = Sprite {
-            side: self.art.hub_cap.side * k,
-            ..self.art.hub_cap
-        };
+        let cap = self.art.hub_cap.scaled(k);
         let metal = level * self.metal();
         if !art::turned(p, &cap, c, 0.0, Color::WHITE.intensity(metal), w) {
             p.fill(&Shape::circle(c, r), steel(c, r, metal));

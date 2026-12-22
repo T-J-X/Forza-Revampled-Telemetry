@@ -18,14 +18,26 @@ pub const PLATE: Rect = Rect {
     max: Vec2 { x: 720.0, y: 240.0 },
 };
 
+/// The part of the plate's frame that holds the housing: 62% of it, and all that is drawn.
+const PLATE_PART: Rect = part([-505.0, -311.0], [505.0, 219.0]);
+
+const fn part([x0, y0]: [f32; 2], [x1, y1]: [f32; 2]) -> Rect {
+    Rect {
+        min: Vec2 { x: x0, y: y0 },
+        max: Vec2 { x: x1, y: y1 },
+    }
+}
+
 /// A part rendered at the three keys.
 pub type Set = [Option<ImageId>; KEYS];
 
-/// One sprite: its key renders and its square frame's side (local px).
+/// One sprite: its key renders, its square frame's side (local px) and the part of the frame that holds anything,
+/// from the pivot. Only that part is drawn: a hand fills 2 to 4% of its frame, and it is drawn seven times.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Sprite {
     pub set: Set,
     pub side: f32,
+    pub part: Rect,
 }
 
 impl Sprite {
@@ -33,6 +45,20 @@ impl Sprite {
     #[must_use]
     pub fn ready(&self) -> bool {
         self.set.iter().all(Option::is_some)
+    }
+
+    /// The same sprite `k` times as large.
+    #[must_use]
+    pub fn scaled(self, k: f32) -> Self {
+        let Rect { min, max } = self.part;
+        Self {
+            side: self.side * k,
+            part: Rect {
+                min: min * k,
+                max: max * k,
+            },
+            ..self
+        }
     }
 }
 
@@ -105,7 +131,27 @@ fn sprite(setup: &mut Setup<'_>, stem: &str, side: f32) -> Sprite {
     Sprite {
         set: set(setup, stem),
         side,
+        part: part_of(stem, side),
     }
+}
+
+/// The part of each long, thin sprite's frame that holds anything, 2 px round it (px from the pivot, as rendered).
+const PARTS: [(&str, Rect); 7] = [
+    ("arm_left", part([-5.0, -3.0], [144.0, 138.0])),
+    ("arm_right", part([-147.0, -98.0], [-7.0, 68.0])),
+    ("hand_rpm", part([-9.0, -123.0], [9.0, 40.0])),
+    ("hand_speed", part([-8.0, -179.0], [8.0, 12.0])),
+    ("hand_power", part([-7.0, -127.0], [7.0, 12.0])),
+    ("hand_torque", part([-8.0, -86.0], [8.0, 39.0])),
+    ("hand_sub", part([-5.0, -45.0], [5.0, 9.0])),
+];
+
+/// The part of a sprite's frame to draw: from [`PARTS`], else all of it.
+fn part_of(stem: &str, side: f32) -> Rect {
+    PARTS.iter().find(|(name, _)| *name == stem).map_or_else(
+        || Rect::from_center_size(Vec2::ZERO, Vec2::splat(side)),
+        |&(_, part)| part,
+    )
 }
 
 fn wheel(setup: &mut Setup<'_>, stem: &str, side: f32, tip: f32) -> Wheel {
@@ -156,6 +202,11 @@ pub fn light_weights(angle: f32) -> [f32; KEYS] {
     [1.0, (-d).max(0.0), d.max(0.0)]
 }
 
+/// Draws the plate, tinted. False when its rest key is missing.
+pub fn plate(p: &mut Painter<'_>, set: &Set, tint: Color, w: [f32; KEYS]) -> bool {
+    blend_in(p, set, &Shape::rect(PLATE_PART), PLATE, tint, w)
+}
+
 /// Draws `set` over `rect` (rest key at full strength, the swing keys on top at their weights),
 /// tinted. False when the rest key is missing.
 pub fn blend(p: &mut Painter<'_>, set: &Set, rect: Rect, tint: Color, w: [f32; KEYS]) -> bool {
@@ -188,15 +239,18 @@ pub fn turned(p: &mut Painter<'_>, sprite: &Sprite, pivot: Vec2, turn: f32, tint
         return false;
     }
     let rect = Rect::from_center_size(pivot, Vec2::splat(sprite.side));
+    let part = Shape::rect(sprite.part.translate(pivot));
     p.scoped(|p| {
         p.rotate_about(turn, pivot);
-        blend(p, &sprite.set, rect, tint, w);
+        blend_in(p, &sprite.set, &part, rect, tint, w);
     });
     true
 }
 
 #[cfg(test)]
 mod tests {
+    use fh6_kit::vec2;
+
     use super::*;
 
     #[test]
@@ -207,6 +261,38 @@ mod tests {
         let right = light_weights((REST_DEG + SWING_DEG * 0.5).to_radians());
         assert!(right[1] == 0.0 && (right[2] - 0.5).abs() < 1e-4);
         assert_eq!(light_weights(f32::NAN), [1.0, 0.0, 0.0]);
+    }
+
+    /// What is drawn of each frame holds all of its picture: nothing is cut off a hand, an arm or the housing.
+    #[test]
+    fn nothing_lies_outside_the_drawn_part_of_a_frame() {
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/clusters/bugatti_tourbillon");
+        let sides = [296.0, 296.0, 254.0, 366.0, 262.0, 180.0, 98.0];
+        let frames = PARTS
+            .iter()
+            .zip(sides)
+            .map(|(&(stem, part), side)| (stem, part, Rect::from_center_size(Vec2::ZERO, Vec2::splat(side))))
+            .chain([("plate_cockpit", PLATE_PART, PLATE)]);
+        for (stem, part, frame) in frames {
+            for key in 0..KEYS {
+                let path = folder.join(format!("{stem}_k{key}.png"));
+                let bytes = std::fs::read(&path).expect("the sprite is in the assets folder");
+                let (w, h, rgba) = fh6_kit::images::decode_png(&bytes).expect("the sprite decodes");
+                let px = vec2(frame.width() / w as f32, frame.height() / h as f32);
+                // One px of room, for the filter that reads the picture's neighbours.
+                for (i, _) in rgba.chunks_exact(4).enumerate().filter(|(_, c)| c[3] > 0) {
+                    let (x, y) = ((i % w as usize) as f32, (i / w as usize) as f32);
+                    let (x0, y0) = (frame.min.x + x * px.x, frame.min.y + y * px.y);
+                    assert!(
+                        x0 >= part.min.x + 1.0
+                            && y0 >= part.min.y + 1.0
+                            && x0 + px.x <= part.max.x - 1.0
+                            && y0 + px.y <= part.max.y - 1.0,
+                        "{stem} k{key}: ({x0}, {y0}) lies outside {part:?}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]
