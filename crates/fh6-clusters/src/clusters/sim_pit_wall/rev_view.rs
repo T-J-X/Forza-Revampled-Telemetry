@@ -43,9 +43,9 @@ const RPM_UNIT: f32 = 10.0;
 const RPM_STEP: f32 = 5.0;
 
 /// The ruler's numerals (thousands of rpm).
-const THOUSANDS: [&str; 25] = [
+const THOUSANDS: [&str; 31] = [
     "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20",
-    "21", "22", "23", "24",
+    "21", "22", "23", "24", "25", "26", "27", "28", "29", "30",
 ];
 
 /// The name of the power unit on the rail.
@@ -378,7 +378,7 @@ fn pipe(p: &mut Painter<'_>, f: &Frame<'_>, scale: Scale, lit: &[Stretch; 4]) {
         lens(
             p,
             [from, to],
-            dark.lerp(bright, revs.limiter_light(f.reduced_flash)),
+            dark.lerp(bright, revs.limiter_light(f.limiter_style)),
             1.0,
         );
     }
@@ -517,7 +517,7 @@ mod tests {
     use super::*;
     use crate::review;
     use fh6_core::AppConfig;
-    use fh6_kit::{Palette, SignalSmoother, Signals, Tokens};
+    use fh6_kit::{LimiterStyle, Palette, SignalSmoother, Signals, Tokens};
 
     const DT: f32 = 1.0 / 60.0;
     const STARTS: [f32; 3] = [0.75, 0.85, 0.93];
@@ -539,6 +539,7 @@ mod tests {
             limiter_rpm: limiter,
             shift_rpm: limiter * 0.97,
             on_limiter,
+            limiter_held: on_limiter,
             no_shift_cue: false,
             ..sig
         }
@@ -595,9 +596,9 @@ mod tests {
         let lit = stretches(&revs, scale, &inks);
         assert!(lit.iter().filter(|s| !s.is_empty()).all(|s| s.color == inks.trace));
         assert!(revs.near());
-        sig.on_limiter = true;
+        (sig.on_limiter, sig.limiter_held) = (true, true);
         revs.update(&sig, STARTS, 120.0, DT, false);
-        assert!(revs.limiting() && revs.limiter_light(false) > 0.0);
+        assert!(revs.limiting() && revs.limiter_light(LimiterStyle::Strobe) > 0.0);
     }
 
     #[test]
@@ -687,7 +688,7 @@ mod tests {
 
     #[test]
     fn every_numeral_of_every_ruler_has_its_text() {
-        for limiter in LIMITERS.into_iter().chain([24_000.0]) {
+        for limiter in LIMITERS.into_iter().chain([24_000.0, 30_000.0]) {
             let scale = Scale::new(limiter).expect("a scale");
             for (_, mark) in scale.marks() {
                 if let Mark::Numeral(n) = mark {

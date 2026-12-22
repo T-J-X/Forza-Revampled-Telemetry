@@ -153,6 +153,10 @@ struct RevBench {
     rail: Rect,
     /// The rail's black window (the peak figure, or the live shift point).
     window: Rect,
+    /// The beam's and the rail's rolled outer edge, and the polished cut round the tape and the
+    /// window. Together they have to fit into the metal that is left beside the pocket.
+    beam_edge: [f32; 2],
+    rail_edge: [f32; 2],
     /// Screws: centre and radius.
     screws: &'static [[f32; 3]],
     /// How many times thicker than on the full layout the edges and heights are.
@@ -177,6 +181,8 @@ const REV: RevBench = RevBench {
     pipe: [-187.0, 22.0],
     rail: Rect::new(-698.0, -161.0, 1396.0, 28.0, 5.0),
     window: Rect::new(122.0, -158.5, 554.0, 23.0, 2.0),
+    beam_edge: [2.6, 1.3],
+    rail_edge: [1.5, 0.8],
     screws: &[
         [-684.0, -238.0, 6.5],
         [-684.0, -182.0, 6.5],
@@ -206,6 +212,8 @@ const REV_COMPACT: RevBench = RevBench {
     pipe: [-82.0, 40.0],
     rail: Rect::new(-560.0, -38.0, 1120.0, 52.0, 10.0),
     window: Rect::new(194.4, -33.2, 339.2, 42.4, 4.0),
+    beam_edge: [3.0, 1.8],
+    rail_edge: [2.8, 1.6],
     screws: &[
         [-542.0, -132.0, 11.0],
         [-542.0, -68.0, 11.0],
@@ -821,6 +829,32 @@ impl Piece {
     }
 }
 
+/// The rail with its window and the ruler beam with its tape.
+fn rev_blocks(b: &RevBench) -> [Block; 2] {
+    let k = b.k;
+    let [roll, cut] = b.rail_edge;
+    let rail = Block::new(b.rail, z::RAIL * k, roll).cut(b.window, 7.0 * k, cut);
+    let [roll, cut] = b.beam_edge;
+    let beam = Block::new(b.beam, z::BEAM * k, roll).cut(b.tape, 5.0 * k, cut);
+    [rail, beam]
+}
+
+/// The g-g recorder's tray, stone, side ruler and top ruler. The stone sits in the tray with a
+/// hair's joint round it.
+fn gg_blocks() -> [Block; 4] {
+    [
+        Block::new(gg::TRAY, z::TRAY, 3.0).cut(gg::STONE.inset(-0.6), 12.0, 1.2),
+        Block::new(gg::STONE, z::STONE, 0.7).cut(gg::BED, z::STONE - z::FLOOR, 0.9),
+        Block::new(gg::SIDE, z::SIDE, 2.4).cut(gg::SIDE_TAPE, 5.0, 1.2),
+        Block::new(gg::TOP, z::BEAM, 2.4).cut(gg::TOP_TAPE, 5.0, 1.2),
+    ]
+}
+
+/// The channel report's clamp bar.
+fn clamp_block() -> Block {
+    Block::new(CLAMP, z::CLAMP, 2.4).cut(CLAMP_TAPE, 5.0, 1.2)
+}
+
 /// The rev recorder's fixed parts, its bed's ends cut from the granite `stone`.
 fn rev_parts(b: &RevBench, stone: &Path, tile: f32) -> Vec<Part> {
     let k = b.k;
@@ -828,6 +862,7 @@ fn rev_parts(b: &RevBench, stone: &Path, tile: f32) -> Vec<Part> {
     let block = |rect: Rect, top: f32, roll: f32| Block::new(rect, top * k, roll * k);
     let metal_part =
         |name: &str, b: Block, face: Mat, sunk: Mat| b.part(name, floor, [face, m::edge(), m::wall(), sunk]);
+    let [rail, beam] = rev_blocks(b);
     let mut v = vec![flat("rev_bed", b.bed, floor, m::black())];
     for (i, (&r, cut)) in b.stone.iter().zip(END_CUTS).enumerate() {
         let g = granite(&format!("spw_granite_end_{i}"), stone, tile, [r.x, r.y + r.h], cut);
@@ -839,12 +874,7 @@ fn rev_parts(b: &RevBench, stone: &Path, tile: f32) -> Vec<Part> {
     v.push(rod_part("rev_lip", [x0, y], [x1, y], z::LIP * k, r, m::edge()));
     let (y, r) = line(b.pipe);
     v.push(rod_part("rev_pipe", [x0, y], [x1, y], z::PIPE * k, r, m::pipe()));
-    v.push(metal_part(
-        "rev_rail",
-        block(b.rail, z::RAIL, 2.2).cut(b.window, 7.0 * k, 1.3 * k),
-        m::rail(),
-        m::tape(),
-    ));
+    v.push(metal_part("rev_rail", rail, m::rail(), m::tape()));
     for (i, &r) in b.cheeks.iter().enumerate() {
         v.push(metal_part(
             &format!("rev_cheek_{i}"),
@@ -853,12 +883,7 @@ fn rev_parts(b: &RevBench, stone: &Path, tile: f32) -> Vec<Part> {
             m::black(),
         ));
     }
-    v.push(metal_part(
-        "rev_beam",
-        block(b.beam, z::BEAM, 2.6).cut(b.tape, 5.0 * k, 1.3 * k),
-        m::titanium(),
-        m::tape(),
-    ));
+    v.push(metal_part("rev_beam", beam, m::titanium(), m::tape()));
     for (i, &s) in b.screws.iter().enumerate() {
         // The first four hold the end blocks, any others the rail.
         let on = if i < 4 { z::CHEEK } else { z::RAIL } * k;
@@ -874,38 +899,21 @@ fn gg_parts(stone: &Path) -> Vec<Part> {
         |name: &str, b: Block, face: Mat, sunk: Mat| b.part(name, floor, [face, m::edge(), m::wall(), sunk]);
     let r = gg::STONE;
     let g = granite("spw_granite_rim", stone, GRANITE_TILE, [r.x, r.y + r.h], GG_CUT);
+    let [tray, rim, side, top] = gg_blocks();
     let mut v = vec![
-        // The stone sits in the tray with a hair's joint round it.
-        metal_part(
-            "gg_tray",
-            Block::new(gg::TRAY, z::TRAY, 3.0).cut(r.inset(-0.6), 12.0, 1.2),
-            m::cast(),
-            m::black(),
-        ),
-        Block::new(r, z::STONE, 0.7)
-            .cut(gg::BED, z::STONE - z::FLOOR, 0.9)
-            .part("gg_stone", floor, [g.clone(), g, m::wall(), m::black()]),
-        metal_part(
-            "gg_side_beam",
-            Block::new(gg::SIDE, z::SIDE, 2.4).cut(gg::SIDE_TAPE, 5.0, 1.2),
-            m::titanium(),
-            m::tape(),
-        ),
-        metal_part(
-            "gg_top_beam",
-            Block::new(gg::TOP, z::BEAM, 2.4).cut(gg::TOP_TAPE, 5.0, 1.2),
-            m::titanium(),
-            m::tape(),
-        ),
+        metal_part("gg_tray", tray, m::cast(), m::black()),
+        rim.part("gg_stone", floor, [g.clone(), g, m::wall(), m::black()]),
+        metal_part("gg_side_beam", side, m::titanium(), m::tape()),
+        metal_part("gg_top_beam", top, m::titanium(), m::tape()),
     ];
     v.extend(screw("gg_screw", gg::SCREW, z::BEAM, 11.0));
     v
 }
 
-/// The channel report's clamp bar.
+/// The channel report's fixed parts.
 fn clamp_parts() -> Vec<Part> {
-    let bar = Block::new(CLAMP, z::CLAMP, 2.4).cut(CLAMP_TAPE, 5.0, 1.2);
-    let mut v = vec![bar.part("clamp_bar", z::FLOOR, [m::titanium(), m::edge(), m::wall(), m::tape()])];
+    let mats = [m::titanium(), m::edge(), m::wall(), m::tape()];
+    let mut v = vec![clamp_block().part("clamp_bar", z::FLOOR, mats)];
     v.extend(screw("clamp_screw", CLAMP_SCREW, z::CLAMP, 41.0));
     v
 }
@@ -1365,6 +1373,7 @@ fn copy_master(masters: &Path, sub: &str, path: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::hero::part::Shape;
 
     const BENCHES: [(&RevBench, [f32; 4]); 2] = [(&REV, PLATE), (&REV_COMPACT, COMPACT)];
 
@@ -1376,6 +1385,24 @@ mod tests {
     fn inside(inner: Rect, outer: Rect) -> bool {
         let ([ax, ay], [bx, by]) = (far(inner), far(outer));
         inner.x >= outer.x && inner.y >= outer.y && ax <= bx && ay <= by
+    }
+
+    /// The box a part takes up (local px): left, top, right and bottom.
+    fn extent(part: &Part) -> [f32; 4] {
+        let [x, y] = part.at;
+        let around = |points: &mut dyn Iterator<Item = [f32; 2]>| {
+            points.fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |[l, t, r, b], [px, py]| {
+                [l.min(px), t.min(py), r.max(px), b.max(py)]
+            })
+        };
+        match &part.shape {
+            Shape::Lathe(profile) => {
+                let r = profile.extents().1;
+                [x - r, y - r, x + r, y + r]
+            }
+            Shape::Extrude { outline, .. } => around(&mut outline.points.iter().copied()),
+            Shape::Mesh(m) => around(&mut m.verts.iter().map(|v| [x + v[0], y + v[1]])),
+        }
     }
 
     /// Twice the signed area of a face seen from above in Blender (y up): positive when it looks up.
@@ -1427,15 +1454,12 @@ mod tests {
     }
 
     #[test]
-    fn every_part_of_both_benches_lies_inside_its_frame_and_every_pocket_inside_its_block() {
+    fn every_bench_lies_inside_its_frame_and_every_pocket_clear_of_its_block_s_edge() {
         for (b, [x, y, w, h]) in BENCHES {
             let frame = Rect::new(x, y, w, h, 0.0);
             for r in [b.beam, b.cheeks[0], b.cheeks[1], b.rail, b.bed] {
                 assert!(inside(r, frame), "{r:?}");
             }
-            let clear = 1.3 * b.k;
-            assert!(inside(b.tape.inset(-clear), b.beam.inset(2.6 * b.k)));
-            assert!(inside(b.window.inset(-clear * 0.5), b.rail.inset(1.0 * b.k)));
             for s in b.stone {
                 assert!(inside(s, b.bed), "{s:?}");
             }
@@ -1443,10 +1467,18 @@ mod tests {
         for r in [gg::TRAY, gg::TOP, gg::SIDE, CLAMP] {
             assert!(inside(r, Rect::new(PLATE[0], PLATE[1], PLATE[2], PLATE[3], 0.0)));
         }
-        assert!(inside(gg::BED, gg::STONE) && inside(gg::STONE, gg::TRAY));
-        assert!(inside(gg::TOP_TAPE.inset(-1.2), gg::TOP.inset(2.4)));
-        assert!(inside(gg::SIDE_TAPE.inset(-1.2), gg::SIDE.inset(2.4)));
-        assert!(inside(CLAMP_TAPE.inset(-1.2), CLAMP.inset(2.4)));
+        let blocks = BENCHES.iter().flat_map(|(b, _)| rev_blocks(b));
+        for b in blocks.chain(gg_blocks()).chain([clamp_block()]) {
+            let p = b.pocket.expect("a pocket");
+            // Some flat metal is left between the rolled edge and the cut, all the way round.
+            assert!(
+                inside(p.rect.inset(-p.cut - 0.1), b.rect.inset(b.roll)),
+                "{:?} in {:?}",
+                p.rect,
+                b.rect
+            );
+            assert!(p.cut < p.depth);
+        }
     }
 
     #[test]
@@ -1589,23 +1621,19 @@ mod tests {
     }
 
     #[test]
-    fn the_sprites_leave_room_round_their_parts() {
-        for p in pieces(Path::new("granite.png"))
-            .iter()
-            .filter(|p| p.scale == SPRITE_SCALE)
-        {
+    fn every_picture_holds_its_parts_and_a_sprite_leaves_room_round_them() {
+        for p in pieces(Path::new("granite.png")) {
+            let room = if p.scale == SPRITE_SCALE { 2.0 } else { 0.0 };
             let [x, y, w, h] = p.frame;
             for part in &p.parts {
-                let j = part.to_json();
-                for v in j["verts"].as_array().into_iter().flatten() {
-                    let c = |i: usize| v[i].as_f64().unwrap_or_default() as f32;
-                    assert!(
-                        c(0) >= x + 2.0 && c(0) <= x + w - 2.0 && c(1) >= y + 2.0 && c(1) <= y + h - 2.0,
-                        "{} {}: {v}",
-                        p.file,
-                        part.name
-                    );
-                }
+                let [l, t, r, b] = extent(part);
+                assert!(
+                    l >= x + room && t >= y + room && r <= x + w - room && b <= y + h - room,
+                    "{} {}: {:?}",
+                    p.file,
+                    part.name,
+                    [l, t, r, b]
+                );
             }
         }
     }

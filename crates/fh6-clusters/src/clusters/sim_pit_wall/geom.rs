@@ -336,7 +336,7 @@ mod tests {
     fn the_live_parts_stay_clear_of_the_print_beside_them() {
         // The rpm flag on the arm's right ends before the cheek, and on its left it never meets
         // the landing's flag.
-        assert!(rev::RPM_LEFT[0] + rev::RPM_GAP + rev::RPM_W <= rev::ENDS[1]);
+        const { assert!(rev::RPM_LEFT[0] + rev::RPM_GAP + rev::RPM_W <= rev::ENDS[1]) };
         let leftmost = rev::RPM_LEFT[1] - rev::RPM_GAP - rev::RPM_W;
         assert!(rev::LANDING_RIGHT < leftmost);
         // The pen's carriage stays between the beam and the pipe.

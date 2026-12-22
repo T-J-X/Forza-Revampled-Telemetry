@@ -3,7 +3,7 @@
 //!
 //! What was learned belongs to one car and is dropped when another one is driven. The host
 //! builds the dash anew on every camera change, so [`Learned`] also waits in [`KEPT`] for the
-//! same car to come back.
+//! same drive to come back: the same car, with the game's clock running on.
 //!
 //! The OSD's live view and the demo run the dash on made-up telemetry with `IsRaceOn` 0. That
 //! preview learns too, so the curve draws itself there, but on its own sheet: the driver's own
@@ -16,7 +16,7 @@ use super::revs::Revs;
 use crate::common::hero_gear::HeroGear;
 use crate::common::speed::TabularSpeed;
 use fh6_core::FH6TelemetryData;
-use fh6_kit::{vec2, Gear, Signals, Smoothed, Tokens, Vec2};
+use fh6_kit::{vec2, Gear, LimiterStyle, Signals, Smoothed, Tokens, Vec2};
 use std::cell::Cell;
 
 /// A frame this long ends a gap (s): the state is taken as it is. The host caps `dt` at 0.1 s.
@@ -32,6 +32,8 @@ const POWER_SCALE_STEP: f32 = 1.2;
 const POWER_HEADROOM: f32 = 1.04;
 /// How quickly a scale that has stepped gets to its new place (s).
 const RESCALE_TAU: f32 = 0.08;
+/// A sheet that has been away for longer than this is not taken up again (ms of the game's clock).
+const KEEP_MS: u32 = 45 * 60 * 1000;
 
 /// What the dash has learned about one car.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -45,9 +47,17 @@ pub(super) struct Learned {
     ratios: Ratios,
 }
 
+/// A sheet that waits for its car.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Kept {
+    sheet: Learned,
+    /// The game's clock when the sheet was last written on (ms).
+    at_ms: u32,
+}
+
 thread_local! {
     /// The sheet of the last car that was raced. The host draws every dash on one thread.
-    static KEPT: Cell<Option<Learned>> = const { Cell::new(None) };
+    static KEPT: Cell<Option<Kept>> = const { Cell::new(None) };
 }
 
 impl Learned {
@@ -69,18 +79,24 @@ impl Learned {
         self.car == sig.car_ordinal && (self.max_rpm - sig.max_rpm).abs() < 1.0
     }
 
-    /// Puts the sheet away for the next time the dash is built. A packet that names no car
-    /// (ordinal 0) has nothing to be found by.
-    fn keep(self) {
+    /// Puts the sheet away at `now_ms` of the game's clock, for the next time the dash is built.
+    /// A packet that names no car (ordinal 0) has nothing to be found by.
+    fn keep(self, now_ms: u32) {
         if self.car != 0 {
-            KEPT.set(Some(self));
+            KEPT.set(Some(Kept {
+                sheet: self,
+                at_ms: now_ms,
+            }));
         }
     }
 
-    /// The kept sheet of the car in `sig`, or a blank one.
-    fn recall(sig: &Signals) -> Self {
+    /// The kept sheet of the car in `sig` when this packet comes after it, or a blank one. The
+    /// game's clock wraps, so a packet from before the sheet is one from far after it.
+    fn recall(sig: &Signals, now_ms: u32) -> Self {
         KEPT.get()
-            .filter(|kept| sig.car_ordinal != 0 && kept.is_of(sig))
+            .filter(|kept| sig.car_ordinal != 0 && now_ms.wrapping_sub(kept.at_ms) <= KEEP_MS)
+            .map(|kept| kept.sheet)
+            .filter(|sheet| sheet.is_of(sig))
             .unwrap_or_else(|| Self::blank(sig))
     }
 }
@@ -94,11 +110,15 @@ fn power_scale(peak_w: f32) -> f32 {
     POWER_SCALE_FROM_W * POWER_SCALE_STEP.powf((steps - 1.0e-3).ceil().max(0.0))
 }
 
-/// The rev stages' starts (shares of the shift rpm) and the rpm a stage lets go below its start.
+/// How the revs are shown.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct StageRule {
+    /// Where the first three rev stages start (shares of the shift rpm).
     pub starts: [f32; 3],
+    /// How far under its start a stage lets go (rpm).
     pub release_rpm: f32,
+    /// What the driver wants of the limiter.
+    pub limiter: LimiterStyle,
 }
 
 /// The state of the whole dash.
@@ -214,7 +234,7 @@ impl Session {
         let mut learned = match self.learned {
             Some(learned) if same => learned,
             _ if preview => Learned::blank(sig),
-            _ => Learned::recall(sig),
+            _ => Learned::recall(sig, raw.timestamp_ms),
         };
         self.preview = preview;
         // The state is taken as it is on the first frame, for another car, and after a gap.
@@ -236,7 +256,8 @@ impl Session {
         self.arm.update(arm, dt);
         self.power.update(raw.power_watts, sig.throttle, sig.on_limiter, dt);
         let pen = self.pen.update(g, sig.on_limiter, dt);
-        self.gear.update_on_limiter(sig.gear, self.revs.limiting(), dt);
+        self.gear
+            .update_on_limiter_styled(sig.gear, self.revs.limiting(), rule.limiter, dt);
         self.speed.update(sig.speed);
 
         let engine = Engine {
@@ -281,7 +302,7 @@ impl Session {
         self.g_scale.update(g_scale, dt);
         self.w_scale.update(w_scale, dt);
         if !preview {
-            learned.keep();
+            learned.keep(raw.timestamp_ms);
         }
         self.learned = Some(learned);
     }
@@ -363,6 +384,7 @@ mod tests {
             let rule = StageRule {
                 starts: [stages.stage1, stages.stage2, stages.stage3],
                 release_rpm: stages.hysteresis_rpm,
+                limiter: LimiterStyle::Strobe,
             };
             self.session.update(&sig, data, rule, dt);
         }
@@ -404,6 +426,26 @@ mod tests {
         assert_eq!(host.learned().maxima, before.maxima);
         assert!(!host.session.gear.animating(), "the camera change is no gear change");
         assert_eq!(host.session.arm.rpm(), last.current_engine_rpm);
+    }
+
+    #[test]
+    fn a_kept_sheet_waits_for_its_own_drive_only() {
+        // Three quarters of an hour later it is still there, and no longer.
+        for (away_ms, there) in [(0, true), (16, true), (KEEP_MS, true), (KEEP_MS + 1, false)] {
+            let mut host = Host::new();
+            let mut last = host.drive(SimCar::NA_SCREAMER, SimScript::Pull, 12.0);
+            assert!(host.learned().curve.shown());
+            host.camera_change();
+            last.timestamp_ms = last.timestamp_ms.wrapping_add(away_ms);
+            host.feed(&last, DT);
+            assert_eq!(host.learned().curve.shown(), there, "{away_ms} ms later");
+        }
+        // The same drive from its start again is a new one: the clock has gone back.
+        let mut host = Host::new();
+        host.drive(SimCar::NA_SCREAMER, SimScript::Pull, 12.0);
+        host.camera_change();
+        host.drive(SimCar::NA_SCREAMER, SimScript::Pull, DT);
+        assert!(!host.learned().curve.shown());
     }
 
     #[test]

@@ -600,10 +600,17 @@ mod tests {
         fn drive(&mut self, car: SimCar, script: SimScript, dt: f32, mut each: impl FnMut(&Self, Engine)) {
             let mut drive = SimDrive::new(car, script);
             while let Some(d) = drive.step(dt) {
+                // The simulator's packet has the torque of the step before. A real one carries a
+                // single moment, so the power is taken from the car's own torque line.
+                let watts = if d.power_watts > 0.0 {
+                    car.torque(d.current_engine_rpm) * d.current_engine_rpm * TAU / 60.0
+                } else {
+                    0.0
+                };
                 let engine = Engine {
                     gear: Gear::from_raw(d.gear),
                     rpm: d.current_engine_rpm,
-                    watts: d.power_watts,
+                    watts,
                     speed_ms: d.speed_ms,
                     throttle: d.throttle_pct(),
                     brake: d.brake_pct(),
@@ -632,7 +639,7 @@ mod tests {
                 for p in rig.curve.points() {
                     let want = car.torque(p.rpm) * p.rpm * TAU / 60.0;
                     let off = (p.watts - want).abs() / want;
-                    assert!(off < 0.02, "{name}, {hz} Hz, {} rpm: {off}", p.rpm);
+                    assert!(off < 0.005, "{name}, {hz} Hz, {} rpm: {off}", p.rpm);
                 }
                 // The cut at the limiter must not bend the end of the line down.
                 let last = rig.curve.points().last().expect("a curve");

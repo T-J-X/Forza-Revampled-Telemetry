@@ -8,7 +8,7 @@ use super::gg::{Maxima, Side};
 use fh6_kit::{PowerUnit, SpeedUnit, Vec2};
 
 /// Watts in one mechanical horsepower.
-const W_PER_HP: f32 = 745.699_87;
+const W_PER_HP: f32 = 745.699_9;
 /// Metres per second in one mile and one kilometre per hour.
 const MS_PER_MPH: f32 = 0.447_04;
 const MS_PER_KMH: f32 = 1.0 / 3.6;

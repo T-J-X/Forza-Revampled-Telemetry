@@ -232,12 +232,11 @@ impl GPen {
         } else {
             (self.tau - dt * SURGE_TAU / SURGE_RELEASE_S).max(0.0)
         };
-        let share = if self.tau > 0.0 {
-            1.0 - (-dt / self.tau).exp()
-        } else {
-            1.0
-        };
-        self.at = vec2(finite(g.x), self.at.y + (finite(g.y) - self.at.y) * share);
+        let mut y = finite(g.y);
+        if self.tau > 0.0 {
+            y = self.at.y + (y - self.at.y) * (1.0 - (-dt / self.tau).exp());
+        }
+        self.at = vec2(finite(g.x), y);
         self.at
     }
 }

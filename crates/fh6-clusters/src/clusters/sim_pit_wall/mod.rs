@@ -27,7 +27,9 @@ mod session;
 
 use crate::common::VirtualLight;
 use fh6_kit::cluster::Setup;
-use fh6_kit::{vec2, Axis, Cluster, Color, FrameInput, Layout, Logo, Painter, Palette, Rect, SegmentedBar, Shape};
+use fh6_kit::{
+    vec2, Axis, Cluster, Color, FrameInput, Layout, LimiterStyle, Logo, Painter, Palette, Rect, SegmentedBar, Shape,
+};
 use gg_view::Total;
 use hardware::{Hardware, Light};
 use ink::{FaceChoice, Faces, Inks};
@@ -51,7 +53,7 @@ pub struct SimPitWall {
     inks: Inks,
     palette: Palette,
     logo: Logo,
-    reduced_flash: bool,
+    limiter_style: LimiterStyle,
 }
 
 impl SimPitWall {
@@ -69,7 +71,7 @@ impl SimPitWall {
             inks: Inks::new(&palette, setup.tokens),
             palette,
             logo: Logo::default(),
-            reduced_flash: false,
+            limiter_style: LimiterStyle::default(),
         }
     }
 }
@@ -89,11 +91,12 @@ impl Cluster for SimPitWall {
             self.logo.clone_from(input.logo);
         }
         self.faces.choose(input.fonts);
-        self.reduced_flash = input.reduced_flash;
+        self.limiter_style = input.limiter_style;
 
         let rule = StageRule {
             starts: input.palette.stages,
             release_rpm: input.tokens.rev_stages.hysteresis_rpm,
+            limiter: input.limiter_style,
         };
         self.session.update(input.signals, input.telemetry, rule, dt);
         self.rev_flag.update(&self.session, dt);
@@ -109,7 +112,7 @@ impl Cluster for SimPitWall {
             inks: &self.inks,
             faces: self.faces.faces(p.fonts()),
             light: Light::new(self.light.angle()),
-            reduced_flash: self.reduced_flash,
+            limiter_style: self.limiter_style,
         };
         p.scoped(|p| {
             p.translate(offset);
@@ -139,7 +142,7 @@ struct Frame<'a> {
     inks: &'a Inks,
     faces: Faces,
     light: Light,
-    reduced_flash: bool,
+    limiter_style: LimiterStyle,
 }
 
 impl Frame<'_> {
