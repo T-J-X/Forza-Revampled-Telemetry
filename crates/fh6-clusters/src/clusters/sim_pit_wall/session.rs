@@ -342,7 +342,7 @@ impl Session {
 mod tests {
     use super::super::gg::{Side, DOTS};
     use super::super::revs::Stage;
-    use super::super::stint::Stint;
+    use super::super::stint;
     use super::*;
     use crate::review;
     use fh6_core::shift_sim::{SimCar, SimDrive, SimScript};
@@ -427,17 +427,17 @@ mod tests {
     #[test]
     fn a_practice_lap_fills_the_sheet_for_every_review_picture() {
         for (i, state) in review::STATES.iter().enumerate() {
-            let (mut host, name, to) = (Host::new(), state.name, state.telemetry());
-            for data in Stint::to(&to, review::LIMITER_RPM) {
-                host.feed(&data, DT);
-            }
-            assert!(
-                !host.session.revs.limiter_look(),
-                "{name}: the limiter starts with the state"
-            );
-            // As `Driver::settle` holds a state.
-            for _ in 0..=30 {
-                host.feed(&to, DT);
+            let (mut host, name) = (Host::new(), state.name);
+            let drive = stint::tests::packets(state, review::LIMITER_RPM);
+            // The state itself is the last 31 packets, and only it may reach the limiter: its
+            // strobe is to start on its first frame.
+            let under_way = drive.len() - 31;
+            for (n, data) in drive.iter().enumerate() {
+                host.feed(data, DT);
+                assert!(
+                    n >= under_way || !host.session.revs.limiter_look(),
+                    "{name}, packet {n}"
+                );
             }
             let (paper, curve) = (&host.learned().gg, &host.learned().curve);
             let points: Vec<_> = curve.points().collect();

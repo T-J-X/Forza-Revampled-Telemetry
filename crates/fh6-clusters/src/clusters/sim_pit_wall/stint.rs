@@ -1,13 +1,24 @@
-//! A practice lap for the review pictures of a dash that draws what it has learned.
+//! The practice lap before this dash's review pictures.
 //!
-//! Such a dash shows an empty sheet in a review state that is held from the first frame. A
-//! [`Stint`] is the drive before the picture: one lap in the car of a given packet, and the way
-//! from there to that packet. The lap reaches every direction of the g-g diagram and pulls at
-//! full throttle from 2,200 rpm to the shift.
-use crate::review::{LIMITER_RPM, NEUTRAL, SEQUENCE_DT};
+//! The dash draws what the car has taught it, so a review state that is held from its first frame
+//! shows an empty sheet. [`PAST`] therefore asks the shared drive up to a state
+//! ([`Cluster::history`](fh6_kit::Cluster::history)) for a longer one, and [`lap`] writes a lap
+//! into its packets before the shared last seconds begin. The lap reaches every direction of the
+//! g-g diagram and pulls at full throttle from 2,000 rpm to the shift. The overlay never asks.
+use crate::review::LIMITER_RPM;
 use fh6_core::FH6TelemetryData;
+use fh6_kit::History;
 
-/// A point on the way: seconds since the one before, lateral and longitudinal G.
+/// The lap, then the shared run-up to the state.
+pub(super) const PAST: History = History {
+    seconds: LAP_S + RUN_UP_S,
+    road: Some(lap),
+};
+/// How long the lap takes, and the shared run-up after it (s).
+const LAP_S: f32 = 31.6;
+const RUN_UP_S: f32 = 12.0;
+
+/// A point of the lap: seconds since the one before, lateral and longitudinal G.
 type Key = [f32; 3];
 
 /// The lap: a pull through 3rd and 4th, a stop into a long right, a left, a chicane, and a last
@@ -49,97 +60,89 @@ const LAP: [Key; 35] = [
     [0.6, 0.55, 0.22],
     [1.6, 0.02, 0.34],
 ];
-/// Keys on the way from the lap's end to the packet.
-const WAY: usize = 6;
-/// The ways: to a standstill, to a cruise, to a pull, and to braking into a corner. The G of each
-/// one's last key is the packet's own.
-const TO_A_STOP: [Key; WAY] = [
-    [0.3, 0.0, -0.6],
-    [0.6, 0.02, -1.0],
-    [4.2, -0.02, -0.95],
-    [0.5, 0.0, -0.5],
-    [0.25, 0.0, 0.0],
-    [0.8, 0.0, 0.0],
+/// The speed the lap starts at (mph).
+const START_MPH: f32 = 15.0;
+/// When each gear goes in (s): up just before the engine reaches 98% of its limiter, so that only
+/// the state itself gets onto the limiter, and down where the lower gear finds 87% at most.
+const GEARS: [(f32, u8); 7] = [
+    (0.0, 2),
+    (4.55, 3),
+    (6.8, 4),
+    (10.3, 3),
+    (15.54, 4),
+    (17.12, 3),
+    (25.95, 4),
 ];
-const TO_A_CRUISE: [Key; WAY] = [
-    [0.5, 0.35, 0.16],
-    [0.7, 0.82, -0.1],
-    [0.8, 0.93, 0.02],
-    [0.7, 0.72, 0.16],
-    [0.5, 0.36, 0.14],
-    [0.4, 0.0, 0.0],
-];
-const TO_A_PULL: [Key; WAY] = [
-    [0.6, -0.5, 0.12],
-    [0.6, -0.8, 0.06],
-    [0.7, -0.6, 0.26],
-    [0.6, -0.22, 0.42],
-    [0.8, 0.02, 0.46],
-    [0.5, 0.0, 0.0],
-];
-const TO_THE_BRAKES: [Key; WAY] = [
-    [0.4, 0.02, -0.8],
-    [0.7, 0.0, -1.18],
-    [0.6, -0.16, -1.12],
-    [0.5, -0.55, -0.92],
-    [0.4, -0.86, -0.7],
-    [0.3, 0.0, 0.0],
-];
-/// The car is at the packet's speed after this share of the way, and rests there for the last
-/// of it.
-const AT_SPEED: f32 = 0.85;
-/// The road is at its roughest from this speed (mph), and smooth again for the last of the way
-/// (s), so that the packet holds its own G from its first frame.
-const ROUGH_MPH: f32 = 30.0;
-const SMOOTH_S: f32 = 0.5;
-
-/// The speed the lap starts at (mph), in 2nd.
-const START_MPH: f32 = 17.0;
-/// Engine rpm for each mph in 1st to 5th, in a car that revs to [`LIMITER_RPM`].
-const RPM_PER_MPH: [f32; 5] = [200.0, 128.0, 94.3, 71.0, 57.1];
-/// Where the driver shifts up, and the most revs a downshift may find (shares of the limiter).
-const UPSHIFT: f32 = 0.9975;
-const DOWNSHIFT: f32 = 0.8735;
-/// On the way to a packet the revs stay under the limiter, so that a state on the limiter gets
-/// there on its own first frame, whose strobe is on.
-const WAY_TOP: f32 = 0.965;
-/// How long an upshift takes the throttle away (s), and the G it leaves.
+/// Engine rpm for each mph in 1st to 4th, in a car that revs to [`LIMITER_RPM`].
+const RPM_PER_MPH: [f32; 4] = [200.0, 128.0, 94.3, 71.0];
+/// How long an upshift takes the throttle away (s), and the share of the G that it leaves.
 const LIFT_S: f32 = 0.1;
 const LIFT_G: f32 = 0.25;
+/// The road is at its roughest from this speed (mph).
+const ROUGH_MPH: f32 = 30.0;
 /// Full throttle at the review states' limiter (W).
 const LIMITER_W: f32 = 310_000.0;
 const MPH_PER_MS: f32 = 2.236_936_3;
 const G: f32 = 9.80665;
 
-/// Seconds that `keys` take.
-fn length(keys: &[Key]) -> f32 {
-    keys.iter().map(|key| key[0]).sum()
+/// Where the car is on the lap: its lateral and longitudinal G, and its speed (mph).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Moment {
+    g: [f32; 2],
+    mph: f32,
 }
 
-/// The lateral and longitudinal G at `t` seconds along `keys`: a smooth line through every one
-/// of them (Catmull-Rom).
-fn along(keys: &[Key], t: f32) -> [f32; 2] {
-    let key = |i: usize| keys[i.min(keys.len() - 1)];
-    let (mut to, mut start) = (1, 0.0);
-    while to + 1 < keys.len() && t > start + keys[to][0] {
-        start += keys[to][0];
-        to += 1;
+/// The lap after `t` seconds. The G runs on a smooth line through every key (Catmull-Rom), and the
+/// speed is the sum of the longitudinal one, so no packet needs the one before it.
+fn moment(t: f32) -> Moment {
+    let key = |i: usize| LAP[i.min(LAP.len() - 1)];
+    let [_, lat, long] = LAP[0];
+    let mut now = Moment {
+        g: [lat, long],
+        mph: START_MPH,
+    };
+    let mut left = t;
+    for to in 1..LAP.len() {
+        let (before, from, here, after) = (key(to.saturating_sub(2)), key(to - 1), key(to), key(to + 1));
+        let seconds = here[0];
+        let u = (left / seconds).clamp(0.0, 1.0);
+        let [u2, u3, u4] = [u.powi(2), u.powi(3), u.powi(4)];
+        let along = |i: usize, [a, b, c, d]: [f32; 4]| {
+            let (leaving, arriving) = ((here[i] - before[i]) / 2.0, (after[i] - from[i]) / 2.0);
+            a * from[i] + b * leaving + c * here[i] + d * arriving
+        };
+        let line = [
+            2.0 * u3 - 3.0 * u2 + 1.0,
+            u3 - 2.0 * u2 + u,
+            3.0 * u2 - 2.0 * u3,
+            u3 - u2,
+        ];
+        let sum = [
+            u4 / 2.0 - u3 + u,
+            u4 / 4.0 - 2.0 * u3 / 3.0 + u2 / 2.0,
+            u3 - u4 / 2.0,
+            u4 / 4.0 - u3 / 3.0,
+        ];
+        now.g = [along(1, line), along(2, line)];
+        now.mph += seconds * along(2, sum) * G * MPH_PER_MS;
+        left -= seconds;
+        if left <= 0.0 {
+            break;
+        }
     }
-    let u = ((t - start) / key(to)[0]).clamp(0.0, 1.0);
-    let (u2, u3) = (u * u, u * u * u);
-    let (before, from, here, after) = (key(to.saturating_sub(2)), key(to - 1), key(to), key(to + 1));
-    [1, 2].map(|i| {
-        let (leaving, arriving) = ((here[i] - before[i]) / 2.0, (after[i] - from[i]) / 2.0);
-        (2.0 * u3 - 3.0 * u2 + 1.0) * from[i]
-            + (u3 - 2.0 * u2 + u) * leaving
-            + (3.0 * u2 - 2.0 * u3) * here[i]
-            + (u3 - u2) * arriving
-    })
+    now
 }
 
-/// The bumps, and the driver's hands: what they add at `t` seconds to the lateral and the
-/// longitudinal G.
-fn road(t: f32) -> [f32; 2] {
+/// The gear at `t` seconds, and whether its upshift still holds the throttle back.
+fn gear(t: f32) -> (u8, bool) {
+    let i = GEARS.iter().rposition(|&(from, _)| from <= t).unwrap_or(0);
+    let (from, gear) = GEARS[i];
+    let up = i > 0 && gear > GEARS[i - 1].1;
+    (gear, up && t < from + LIFT_S)
+}
+
+/// What the bumps and the driver's hands add at `t` seconds to the lateral and the longitudinal G.
+fn bumps(t: f32) -> [f32; 2] {
     [
         0.045 * (12.3 * t).sin() + 0.03 * (21.7 * t + 1.0).sin(),
         0.035 * (9.1 * t + 2.0).sin() + 0.03 * (17.9 * t).sin(),
@@ -153,190 +156,122 @@ fn full_power(share: f32) -> f32 {
     LIMITER_W * share * (1.45 - 0.45 * over * over).max(0.3)
 }
 
-/// A practice lap and the way from it to a packet, one packet every [`SEQUENCE_DT`].
-#[derive(Debug, Clone)]
-pub(super) struct Stint {
-    to: FH6TelemetryData,
-    /// Where the engine cuts out (rpm).
-    limiter: f32,
-    way: [Key; WAY + 1],
-    /// Packets sent, and packets in all.
-    sent: u32,
-    packets: u32,
-    mph: f32,
-    /// The speed at the end of the lap (mph).
-    lap_mph: f32,
-    gear: u8,
-    /// True once the packet's own gear is in, on the way to it.
-    arrived: bool,
-    /// Time left of an upshift (s).
-    lift: f32,
-}
-
-impl Stint {
-    /// The drive that ends where `to` begins, in the car of `to`, whose engine cuts out at
-    /// `limiter_rpm`.
-    pub(super) fn to(to: &FH6TelemetryData, limiter_rpm: f32) -> Self {
-        let last = if to.speed_ms < 1.0 {
-            &TO_A_STOP
-        } else if to.brake > 25 {
-            &TO_THE_BRAKES
-        } else if to.accel > 230 {
-            &TO_A_PULL
-        } else {
-            &TO_A_CRUISE
-        };
-        let [_, lat, long] = LAP[LAP.len() - 1];
-        let mut way = [[0.0, lat, long]; WAY + 1];
-        way[1..].copy_from_slice(last);
-        way[WAY] = [way[WAY][0], to.lateral_g(), to.longitudinal_g()];
-        Self {
-            packets: ((length(&LAP) + length(&way)) / SEQUENCE_DT) as u32 + 1,
-            to: to.clone(),
-            limiter: limiter_rpm,
-            way,
-            sent: 0,
-            mph: START_MPH,
-            lap_mph: START_MPH,
-            gear: 2,
-            arrived: false,
-            lift: 0.0,
-        }
+/// Puts the lap into a packet of its time, in the car that the packet names: a longer rev range
+/// stretches the revs and nothing else.
+fn lap(packet: &mut FH6TelemetryData, _to_go: f32) {
+    let t = packet.timestamp_ms as f32 / 1000.0;
+    if t > LAP_S {
+        return;
     }
-
-    /// The revs in the car's own gears, after this frame's gear change (shares of the limiter).
-    fn drive(&mut self, pulling: bool, slowing: bool) -> f32 {
-        let revs = |gear: u8, mph: f32| {
-            let ratio = usize::from(gear).checked_sub(1).and_then(|i| RPM_PER_MPH.get(i));
-            ratio.map(|ratio| mph * ratio / LIMITER_RPM)
-        };
-        if pulling && revs(self.gear, self.mph).is_some_and(|r| r > UPSHIFT) && revs(self.gear + 1, 0.0).is_some() {
-            self.gear += 1;
-            self.lift = LIFT_S;
-        }
-        if slowing && self.gear > 2 && revs(self.gear - 1, self.mph).is_some_and(|r| r < DOWNSHIFT) {
-            self.gear -= 1;
-        }
-        revs(self.gear, self.mph).unwrap_or(0.0)
+    let Moment {
+        g: [lat, mut long],
+        mph,
+    } = moment(t);
+    let (gear, lifting) = gear(t);
+    let pulling = long > 0.3 && lat.abs() < 0.95;
+    let throttle = match (lifting, pulling) {
+        (true, _) => 0.0,
+        (false, true) => 1.0,
+        (false, false) if long > -0.1 => 0.35,
+        (false, false) => 0.0,
+    };
+    if lifting {
+        long *= LIFT_G;
     }
-}
+    let ratio = usize::from(gear).checked_sub(1).and_then(|i| RPM_PER_MPH.get(i));
+    let share = mph * ratio.copied().unwrap_or(0.0) / LIMITER_RPM;
+    let rough = (mph / ROUGH_MPH).min(1.0);
+    let [side, ahead] = bumps(t).map(|g| g * rough);
+    let speed = mph / MPH_PER_MS;
 
-impl Iterator for Stint {
-    type Item = FH6TelemetryData;
-
-    fn next(&mut self) -> Option<FH6TelemetryData> {
-        let left = self.packets.checked_sub(self.sent).filter(|&left| left > 0)?;
-        let t = self.sent as f32 * SEQUENCE_DT;
-        self.sent += 1;
-        let to_mph = self.to.speed_ms * MPH_PER_MS;
-        let stopping = self.to.speed_ms < 1.0;
-        let on_way = t - length(&LAP);
-        let [lat, mut long] = if on_way <= 0.0 {
-            along(&LAP, t)
-        } else {
-            along(&self.way, on_way)
-        };
-
-        let mut own = None;
-        if on_way <= 0.0 {
-            self.lap_mph = self.mph;
-        } else {
-            let share = (on_way / (AT_SPEED * length(&self.way))).min(1.0);
-            self.mph = self.lap_mph + (to_mph - self.lap_mph) * share;
-            if stopping {
-                if self.mph < 5.0 {
-                    self.gear = NEUTRAL;
-                }
-            } else {
-                let revs = self.mph / to_mph * self.to.current_engine_rpm / self.limiter;
-                self.arrived |= revs <= WAY_TOP;
-                own = self.arrived.then(|| revs.min(WAY_TOP));
-            }
-        }
-        let pulling = long > 0.3 && lat.abs() < 0.95;
-        let revs = match own {
-            Some(revs) => {
-                self.gear = self.to.gear;
-                self.lift = 0.0;
-                revs
-            }
-            None => self.drive(pulling, long < 0.0),
-        };
-        let rpm = (revs * self.limiter).max(self.to.engine_idle_rpm);
-
-        let mut throttle = if pulling {
-            1.0
-        } else if long > -0.1 && self.gear != NEUTRAL {
-            0.35
-        } else {
-            0.0
-        };
-        if self.lift > 0.0 {
-            throttle = 0.0;
-            long *= LIFT_G;
-            self.lift -= SEQUENCE_DT;
-        }
-
-        let brake = (-long / 1.3).clamp(0.0, 1.0);
-        let rough = (self.mph / ROUGH_MPH)
-            .min(left as f32 * SEQUENCE_DT / SMOOTH_S)
-            .min(1.0);
-        let bumps = road(t).map(|g| g * rough);
-
-        let speed = self.mph / MPH_PER_MS;
-        if on_way <= 0.0 {
-            self.mph = (self.mph + long * G * SEQUENCE_DT * MPH_PER_MS).max(0.0);
-        }
-        Some(FH6TelemetryData {
-            is_race_on: self.to.is_race_on,
-            // The clock runs on into the packet.
-            timestamp_ms: self.to.timestamp_ms.wrapping_sub(16 * left),
-            engine_max_rpm: self.to.engine_max_rpm,
-            engine_idle_rpm: self.to.engine_idle_rpm,
-            current_engine_rpm: rpm,
-            speed_ms: speed,
-            velocity_z: speed,
-            acceleration_x: (lat + bumps[0]) * G,
-            acceleration_z: (long + bumps[1]) * G,
-            angular_velocity_y: if speed > 2.0 { lat * G / speed } else { 0.0 },
-            power_watts: full_power(rpm / self.limiter) * throttle,
-            boost_psi: 18.0 * throttle - 2.0,
-            gear: self.gear,
-            accel: (throttle * 255.0).round() as u8,
-            brake: (brake * 255.0).round() as u8,
-            car_ordinal: self.to.car_ordinal,
-            ..Default::default()
-        })
-    }
+    packet.current_engine_rpm = (share * packet.engine_max_rpm).max(packet.engine_idle_rpm);
+    packet.gear = gear;
+    packet.speed_ms = speed;
+    packet.velocity_x = 0.0;
+    packet.velocity_z = speed;
+    packet.acceleration_x = (lat + side) * G;
+    packet.acceleration_z = (long + ahead) * G;
+    packet.angular_velocity_y = lat * G / speed.max(2.0);
+    packet.power_watts = full_power(share) * throttle;
+    packet.boost_psi = 18.0 * throttle - 2.0;
+    packet.accel = (throttle * 255.0).round() as u8;
+    packet.brake = ((-long / 1.3).clamp(0.0, 1.0) * 255.0).round() as u8;
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
-    use crate::review::{self, SHIFT_HELD, STATES};
+    use crate::review::{DriveContext, Driver, ReviewState, HELD_STATES, SEQUENCE_DT, STATES};
+    use fh6_core::AppConfig;
+    use fh6_kit::text::FontId;
+    use fh6_kit::{Cluster, FontChoice, FrameInput, Layout, LimiterStyle, Logo, Painter, Palette, Tokens, View};
 
-    /// Every packet that the reviews start from, with its engine's limiter (rpm).
-    fn starts() -> Vec<(FH6TelemetryData, f32)> {
-        let states = STATES.iter().chain(&review::HELD_STATES);
-        let mut starts: Vec<_> = states.map(|state| (state.telemetry(), LIMITER_RPM)).collect();
-        starts.extend([4500.0, 18_000.0].map(|limiter| (SHIFT_HELD.telemetry_for(limiter), limiter)));
-        starts.push((review::sequence_frame(0), LIMITER_RPM));
-        starts.push((review::held_sequence_frame(0, LIMITER_RPM), LIMITER_RPM));
-        // This car's packet says 8% more than its engine does.
-        let cut = review::REVS_CUT_RPM;
-        starts.push((review::revs_sequence_frame(0, 1.08 * cut), cut));
-        starts
+    /// More than a lift or a gear change moves the G within a frame, and less than the g-g recorder
+    /// takes for a knock.
+    const STEP_G: f32 = 0.5;
+
+    /// A dash that asks for this past and only keeps the packets it is fed.
+    #[derive(Default)]
+    struct Probe(Vec<FH6TelemetryData>);
+
+    impl Cluster for Probe {
+        fn update(&mut self, input: &FrameInput<'_>) {
+            self.0.push(input.telemetry.clone());
+        }
+
+        fn draw(&self, _: &mut Painter<'_>, _: &Layout) {}
+
+        fn history(&self) -> Option<History> {
+            Some(PAST)
+        }
+    }
+
+    /// Every packet of a review picture of `state`, in a car whose engine cuts out at `limiter_rpm`:
+    /// the lap, the shared run-up and the state held for half a second.
+    pub(crate) fn packets(state: &ReviewState, limiter_rpm: f32) -> Vec<FH6TelemetryData> {
+        let (config, tokens, logo) = (AppConfig::default(), Tokens::default(), Logo::default());
+        let ctx = DriveContext {
+            config: &config,
+            palette: &Palette::family(&tokens, super::super::ink::FAMILY),
+            tokens: &tokens,
+            fonts: FontChoice {
+                display: FontId::FALLBACK,
+                text: FontId::FALLBACK,
+                wide: FontId::FALLBACK,
+            },
+            logo: &logo,
+            view: View::Cockpit,
+            limiter_style: LimiterStyle::Strobe,
+        };
+        let mut probe = Probe::default();
+        Driver::new().settle_for(&mut probe, state, &ctx, 30, SEQUENCE_DT, limiter_rpm);
+        probe.0
+    }
+
+    /// The lap's own packets.
+    fn driven(limiter_rpm: f32) -> Vec<FH6TelemetryData> {
+        let mut all = packets(&STATES[1], limiter_rpm);
+        all.truncate((LAP_S / SEQUENCE_DT) as usize);
+        all
     }
 
     #[test]
-    fn a_line_goes_through_every_key() {
-        let mut t = 0.0;
+    fn the_line_goes_through_every_key_and_the_speed_is_its_sum() {
+        const STEPS: u32 = 64;
+        assert!((LAP.iter().map(|key| key[0]).sum::<f32>() - LAP_S).abs() < 1e-3);
+        let (mut t, mut mph, mut then) = (0.0, START_MPH, moment(0.0));
         for key in &LAP {
-            t += key[0];
-            let [lat, long] = along(&LAP, t);
-            assert!((lat - key[1]).abs() < 1e-3 && (long - key[2]).abs() < 1e-3, "at {t} s");
+            for _ in 0..STEPS {
+                t += key[0] / STEPS as f32;
+                let now = moment(t);
+                mph += (then.g[1] + now.g[1]) / 2.0 * key[0] / STEPS as f32 * G * MPH_PER_MS;
+                then = now;
+            }
+            assert!((then.g[0] - key[1]).abs() < 2e-3, "at {t} s");
+            assert!((then.g[1] - key[2]).abs() < 2e-3, "at {t} s");
+            assert!((then.mph - mph).abs() < 0.05, "at {t} s: {} mph, not {mph}", then.mph);
         }
-        assert_eq!(along(&LAP, t + 10.0), [0.02, 0.34], "it ends on its last key");
+        assert_eq!(moment(t + 10.0), moment(t + 20.0), "it ends on its last key");
     }
 
     #[test]
@@ -349,48 +284,62 @@ mod tests {
     }
 
     #[test]
-    fn every_drive_ends_where_its_packet_begins() {
-        for (to, limiter) in starts() {
-            let drive: Vec<_> = Stint::to(&to, limiter).collect();
-            let seconds = drive.len() as f32 * SEQUENCE_DT;
-            assert!((34.0..40.0).contains(&seconds), "{seconds} s");
-            let last = drive.last().expect("a drive has packets");
-            let at = (to.gear, to.current_engine_rpm, to.speed_ms);
-            assert_eq!(last.gear, to.gear, "{at:?}");
-            assert_eq!(last.car_ordinal, to.car_ordinal);
-            assert_eq!(last.timestamp_ms.wrapping_add(16), to.timestamp_ms);
-            assert!(
-                (last.speed_ms - to.speed_ms).abs() < 0.5,
-                "{at:?}: {} m/s",
-                last.speed_ms
-            );
-            let step = [
-                last.lateral_g() - to.lateral_g(),
-                last.longitudinal_g() - to.longitudinal_g(),
-            ];
-            assert!(step.iter().all(|g| g.abs() < 0.01), "{at:?}: {step:?} g off");
-            let under = to.current_engine_rpm.min(WAY_TOP * limiter);
-            assert!((last.current_engine_rpm / under - 1.0).abs() < 0.02, "{at:?}");
+    fn the_lap_stays_within_its_engine_and_shifts_where_a_driver_would() {
+        for limiter in [LIMITER_RPM, 4500.0, 18_000.0] {
+            let lap = driven(limiter);
+            assert!(lap.len() > 1890, "{} packets", lap.len());
+            for (i, p) in lap.iter().enumerate() {
+                let share = p.current_engine_rpm / limiter;
+                assert!(
+                    share <= 0.9805 && p.current_engine_rpm >= p.engine_idle_rpm,
+                    "{i}: {share}"
+                );
+                assert_eq!((p.engine_max_rpm, p.is_race_on), (limiter, 1));
+            }
+            let mut shifts = [0; 2];
+            for pair in lap.windows(2) {
+                let (a, b) = (&pair[0], &pair[1]);
+                let step = [b.lateral_g() - a.lateral_g(), b.longitudinal_g() - a.longitudinal_g()];
+                assert!(step[0].hypot(step[1]) < STEP_G, "no car steps by {step:?} g in a frame");
+                assert!((b.speed_ms - a.speed_ms).abs() < 0.25);
+                let revs = |p: &FH6TelemetryData| p.current_engine_rpm / limiter;
+                match b.gear.cmp(&a.gear) {
+                    std::cmp::Ordering::Greater => {
+                        assert!(revs(a) > 0.97 && b.accel == 0, "up at {}", revs(a));
+                        shifts[0] += 1;
+                    }
+                    std::cmp::Ordering::Less => {
+                        assert!((0.8..0.8735).contains(&revs(b)), "down to {}", revs(b));
+                        shifts[1] += 1;
+                    }
+                    std::cmp::Ordering::Equal => {}
+                }
+                assert!(b.gear.abs_diff(a.gear) <= 1);
+            }
+            assert_eq!(shifts, [4, 2]);
         }
     }
 
     #[test]
-    fn the_car_stays_within_its_engine_and_the_drive_stays_a_drive() {
-        for (to, limiter) in starts() {
-            let drive: Vec<_> = Stint::to(&to, limiter).collect();
-            assert!(drive.iter().all(|d| d.current_engine_rpm <= limiter));
-            assert!(drive.iter().all(|d| d.current_engine_rpm >= to.engine_idle_rpm));
-            let car = (to.engine_max_rpm, to.is_race_on);
-            assert!(drive.iter().all(|d| (d.engine_max_rpm, d.is_race_on) == car));
-            for pair in drive.windows(2) {
-                let (a, b) = (&pair[0], &pair[1]);
-                let step = [b.lateral_g() - a.lateral_g(), b.longitudinal_g() - a.longitudinal_g()];
-                assert!(step[0].hypot(step[1]) < 0.6, "no car steps by {step:?} g in a frame");
-                assert!((b.speed_ms - a.speed_ms).abs() < 0.6);
-            }
-            // The last second is on the packet's gear, so that no shift is still going on.
-            let settled = &drive[drive.len() - 60..];
-            assert!(settled.iter().all(|d| d.gear == to.gear), "gear {}", to.gear);
+    fn the_run_up_and_the_state_follow_the_lap_untouched() {
+        for state in STATES.iter().chain(&HELD_STATES) {
+            let all = packets(state, LIMITER_RPM);
+            let [from, run_up] = [LAP_S, RUN_UP_S].map(|s| (s / SEQUENCE_DT).round() as usize);
+            assert_eq!(all.len(), from + run_up + 31, "{}", state.name);
+            // No knock where the shared drive takes over, in the G or on the clock.
+            let (last, next) = (&all[from - 1], &all[from]);
+            let step = [
+                next.lateral_g() - last.lateral_g(),
+                next.longitudinal_g() - last.longitudinal_g(),
+            ];
+            assert!(step[0].hypot(step[1]) < STEP_G, "{}: {step:?} g", state.name);
+            assert!((16..=17).contains(&(next.timestamp_ms - last.timestamp_ms)));
+            let own = state.telemetry();
+            let end = &all[all.len() - 1];
+            assert_eq!(
+                (end.current_engine_rpm, end.speed_ms, end.gear, end.power_watts),
+                (own.current_engine_rpm, own.speed_ms, own.gear, own.power_watts)
+            );
         }
     }
 }

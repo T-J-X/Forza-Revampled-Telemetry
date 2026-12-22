@@ -13,7 +13,7 @@ Two pen recorders on one machine. The rev recorder learns the engine's power cur
 | `rev_view.rs`, `gg_view.rs`, `report_view.rs`, `hero_view.rs` | the drawing |
 | `geom.rs`, `ink.rs`, `hardware.rs` | the places, the colours and type, the Blender parts and their shadows |
 
-A dash that draws what it has learned is empty on its first frame, so its review pictures are to start after a practice lap (`stint.rs`, tests only until step 3 of [TASK.md](TASK.md) is done).
+A dash that draws what it has learned is empty on its first frame, so its review pictures start after a practice lap (`stint.rs`, through `Cluster::history`). The overlay never drives it.
 
 ## Files this dash owns
 - `crates/fh6-clusters/src/clusters/sim_pit_wall/`: `mod.rs` (the `Cluster` impl and `make`), `spec.md` (the brief), this README, `HANDOVER.md`, and any private submodules.

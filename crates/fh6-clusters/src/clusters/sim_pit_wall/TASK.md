@@ -3,7 +3,7 @@
 ## Now
 
 - Stage: plates. Board r5b, the recorder hardware in the full and the compact layout, has the R0 pass (Lead · Design, 2026-12-22, 07:48 UTC; `D:\FH6\dashes\sim_pit_wall\boards\r5b_review_orch-reviewers\FINDINGS.md`). Plates and code are made from r5c, which is r5b with Lead · Design's answers 92 to 95 of the same day.
-- The code draws r5c in full, on the plates of the old design until the new ones pass. Its motion follows the recorder: one value for light, arm and figure, a power pen of one speed, new ink that stays lit for 1.5 s, a learning gate that reads the clutch.
+- The code draws r5c in full, on the plates of the old design until the new ones pass. Its motion follows the recorder: one value for light, arm and figure, a power pen of one speed, new ink that stays lit for 1.5 s, a learning gate that reads the clutch. Every review picture starts after a practice lap, so its graphs are full.
 - The recipe is written for both layouts, the three keys and every sprite (`50801512`). Nothing of it has been seen yet: the first look test (granite and the full bench lamp by lamp, half size, one key) is in the local lane with merge priority since 21:00 UTC (Lead · Efficiency, 20:41 UTC). The full set follows at normal priority once the look is fixed.
 - Pushed to PR 148 (draft). Kept as the fallback: board r4 and the plates of round 3, both passed on 2026-12-16 (`9ce54c96`).
 - SimPitWall is not one of the eight dashes at work: normal priority on every lane, apart from a look test of up to 5 minutes and the work right before the closing review, panel and merge.
@@ -11,7 +11,7 @@
 
 ## Next action
 
-When the look test has run, read `target/asset-forge/sim_pit_wall/mix/proof/` in the dash's worktree: is the granite a stone, does each metal read as metal? Balance the lamps on the processor (`SPW_FROM=proof SPW_GAINS="key=1.2 sky=0.5" SPW_TAG=a`, with the look-dev program of `D:\FH6\dashes\sim_pit_wall\recipe-lookdev_2026-12-22\`). Put our crop into the FG1 sheet and lay the whole dash beside TJX's film (`D:\FH6\orchestrators\reviewers\film-bar\beside_film.py`): as real, yes or no? Until then: the practice lap ("While you wait").
+When the look test has run, read `target/asset-forge/sim_pit_wall/mix/proof/` in the dash's worktree: is the granite a stone, does each metal read as metal? Balance the lamps on the processor (`SPW_FROM=proof SPW_GAINS="key=1.2 sky=0.5" SPW_TAG=a`, with the look-dev program of `D:\FH6\dashes\sim_pit_wall\recipe-lookdev_2026-12-22\`). Put our crop into the FG1 sheet and lay the whole dash beside TJX's film (`D:\FH6\orchestrators\reviewers\film-bar\beside_film.py`): as real, yes or no? Until then: "While you wait".
 
 ## Left, in order
 
@@ -52,9 +52,8 @@ Done when: every closing line is answered, each confirmed panel finding is fixed
 
 ## While you wait
 
-- The practice lap before the review pictures, a commit of its own: `Cluster::history()` asks for the lap and the shared 12 seconds, and its `road` writes the lap into the first packets (agreed with the coordinator, 2026-12-22, 11:32 UTC; no change to shared code).
 - Bring the Penpot page `07 · SimPitWall` from r5b to r5c, and draw r5c's compact frames.
-- Finish measuring `ref_14` for the plates: the lips, the screws, and how far the shadows of arm and carriage reach. Known at 1:1: bed 836 px wide, arm 40, ruler tape 31, lower rail 29, slots 23 x 7 px with round ends, 81 px apart.
+- Lay the look test's edges and shadows beside the measures of `ref_14` in [RESEARCH.md](RESEARCH.md) section 1b: joints of 1 to 2 px, one lit edge to each face, two shadows to each moving part.
 - Draft for `HANDOVER.md` the answers to RL1 to RL22 that the board and the tests settle.
 
 ## Open questions

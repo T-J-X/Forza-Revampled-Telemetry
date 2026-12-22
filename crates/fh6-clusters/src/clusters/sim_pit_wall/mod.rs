@@ -24,12 +24,13 @@ mod report_view;
 mod rev_view;
 mod revs;
 mod session;
-#[cfg(test)]
 mod stint;
 
 use crate::common::VirtualLight;
 use fh6_kit::cluster::Setup;
-use fh6_kit::{vec2, Axis, Cluster, Color, FrameInput, Layout, Logo, Painter, Palette, Rect, SegmentedBar, Shape};
+use fh6_kit::{
+    vec2, Axis, Cluster, Color, FrameInput, History, Layout, Logo, Painter, Palette, Rect, SegmentedBar, Shape,
+};
 use gg_view::Total;
 use hardware::{Hardware, Light};
 use ink::{FaceChoice, Faces, Inks};
@@ -124,6 +125,10 @@ impl Cluster for SimPitWall {
     fn animating(&self) -> bool {
         self.session.animating()
     }
+
+    fn history(&self) -> Option<History> {
+        Some(stint::PAST)
+    }
 }
 
 /// The registry constructor (`registry::REGISTRY`).
@@ -205,6 +210,7 @@ fn flag(p: &mut Painter<'_>, inks: &Inks, area: Rect) {
 mod tests {
     use super::*;
     use crate::no_gpu;
+    use crate::review::REVS_BOUNCE_PHASES;
     use fh6_core::ClusterTheme;
     use fh6_kit::LimiterStyle;
 
@@ -236,17 +242,30 @@ mod tests {
     }
 
     #[test]
-    fn the_gear_the_pens_and_the_look_are_calm_between_two_bounces() {
+    fn the_power_and_the_look_are_calm_between_two_bounces() {
+        // The engine's own power swings by up to 8% with every bounce.
+        let bouncing = |i: u32| {
+            let mut phases = REVS_BOUNCE_PHASES.iter().filter(|p| p.name.contains("bounce"));
+            phases.any(|p| (p.start + 1..p.end).contains(&i))
+        };
         let mut last: Option<(bool, f32)> = None;
-        let mut looks = 0;
-        no_gpu::drive_bounce(THEME, SimPitWall::new, LimiterStyle::Strobe, |_, dash, _| {
+        let (mut looks, mut frames) = (0, 0);
+        no_gpu::drive_bounce(THEME, SimPitWall::new, LimiterStyle::Strobe, |i, dash, _| {
             let session = &dash.session;
-            let now = (session.revs.limiter_look(), session.power.reading());
-            if let Some((look, _)) = last {
-                looks += u32::from(look != now.0);
+            let (look, watts) = (session.revs.limiter_look(), session.power.reading());
+            if let Some((was, before)) = last {
+                looks += u32::from(look != was);
+                if bouncing(i) {
+                    assert!(
+                        (watts - before).abs() < 1_000.0,
+                        "frame {i}: {before} W, then {watts} W"
+                    );
+                    frames += 1;
+                }
             }
-            last = Some(now);
+            last = Some((look, watts));
         });
+        assert_eq!(frames, 116, "every bounce was seen");
         // On at each limiter and off after it: the 3, 5 and 8% bounces are one stay.
         assert!(looks <= 4, "the look changed {looks} times");
     }

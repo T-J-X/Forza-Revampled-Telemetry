@@ -43,6 +43,20 @@ i2 is software, so it gives the dash its data grammar and no hardware. The machi
 | X6 | Small screws along the bed's lower edge, just above that rail | The rail's own screws |
 | X7 | The bed is pale aluminium with holes and slots that hold the paper down | Not taken. The bed is black, because every live mark lies on it and the panel is an OLED |
 
+**Measured on that photo at 1:1** (960 x 845 px; the machine is 864 px wide, its bed 836), 2026-12-22. Light is relative luminance, where the bed reads 0.71 to 0.75.
+
+| Part | Size (px) | Light |
+|---|---|---|
+| Top rail, from the top: black cap, white ruler with its ticks, black lip, the bed's raised edge, a black joint | 13, 31, 10, 7, 1 | 0.03, 0.87, 0.02, 0.65, dark |
+| Lower rail, from the top: a step down in the bed, a lit edge, a black joint, the brushed face, a lit lower edge, a black lip | 18, 2, 2, 27, 1, 12 | 0.54, 0.6, 0.07 to 0.12, 0.42 rising to 0.53, 0.80, 0.03 |
+| Arm: a lit left edge, the face, a black joint on the right | 1, 36, 2 | 0.99, 0.73, 0.04 |
+| The arm's shadows: a hard one on its left, a soft one on its right | 11 and 17 | 0.23 and 0.57, so a third and four fifths of the bed's light |
+| The pen carriage's shadow | about 10, on both sides | soft |
+| Screws, each in a dark ring | 10 across | the head darker than the bed |
+| Slots, with round ends, 81 px apart | 23 x 7 | a dark upper edge, a light floor |
+
+What makes it read as metal is small: every joint is a black line of 1 or 2 px, every face ends in one lit edge, and each moving part throws two shadows of different strength.
+
 **Our reading:** the hardware is allowed because every moving part of it carries a live value: the arm the revs, its pen the power the engine makes now, the slide and its pen the G. Lead · Design agreed on 2026-12-22 ("it is not ornament").
 
 **The stone.** Metrology plates are cut from black gabbro and sold as black granite: Mitutoyo's is ["exceptionally fine-grained"](https://www.tequipment.net/Mitutoyo/Granite-Surface-Plate/Surface-Plates/), and Starrett's black ["creates little glare"](https://starrett.com/dms/flipbooks/Cat-33/inc/html/416.html). Reference photo: a polished slab, [Antik Nero gabbro](https://commons.wikimedia.org/wiki/File:Antik_Nero_gabbro_texture_Luhove_deposit_Ukraine.jpg) (CC BY-SA 4.0), measured on its 960x514 preview:
