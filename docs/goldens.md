@@ -17,7 +17,7 @@ How it came to this:
 
 ## On GitHub
 
-From your worktree in Git Bash, on a pushed head that holds `origin/main` (in the background, 4 to 13 minutes so far, most of it building):
+From your worktree in Git Bash, on a pushed head that holds `origin/main` (in the background, about 15 minutes, most of it drawing):
 
 ```
 bash ~/Documents/Dash_Tools/bin/gh-check.sh --goldens --pictures <an empty folder>
