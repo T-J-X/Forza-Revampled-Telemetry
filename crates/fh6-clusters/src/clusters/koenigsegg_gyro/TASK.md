@@ -34,7 +34,7 @@ Done when: the goldens and the motion sequence of every shipped dash are unchang
 
 ### 2. One plate round: recess, frame, lip, ring, glass, G-meter
 Lane: the 3070, a review
-Every row of the Blender plan in one request. The frame's metal is ruled and the G-meter ring has its two halves. The screen's light on lip and ring and the light on the glass are drawn live, after the plates.
+Every row of the Blender plan in one request. The frame's metal is ruled and the G-meter ring has its two halves. The screen's light on the ring is drawn live, after the plates; the glass stays clear (HANDOVER, Departures).
 Done when: one row in Asset check's inbox carries every master with its FG1 to FG12 answers and gets PASS; Lead · Design says yes beside photos 02 and 03 and `D:\FH6\shared\references\film-bar_2026-12-21\03-black-titanium-G04621.png`; the light levels of [AGENTS.md](AGENTS.md) hold on all three keys; the dash's `ASSETS.md` rows are right.
 - Done: no
 

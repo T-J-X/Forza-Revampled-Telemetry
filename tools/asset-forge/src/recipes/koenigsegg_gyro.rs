@@ -1282,7 +1282,7 @@ fn before_the_knee(shown: f32) -> f32 {
 }
 
 /// The right window (photo 03): white, brightest outside, with two thin posts. On the plate, after the
-/// knee, it sinks by 2.7 % a px, so its band stays over half its peak for 24 px (the car's is 25 to 34 px
+/// knee, it sinks by 2.7 % a px, so its band stays over half its peak for 26 px (the car's is 25 to 34 px
 /// wide). Slower, and beside a post, where the light comes up again, it would lie even for 5 px.
 fn right_light(u: f32, px: f32) -> [f32; 3] {
     const PEAK: f32 = 0.636;
@@ -2589,7 +2589,7 @@ mod tests {
         }
         // The dark stretch between the two lines closes in places and stays open in others.
         let gap = along(5.6);
-        assert!(gap.iter().any(|&v| v == 0.0) && gap.iter().any(|&v| v > 0.0));
+        assert!(gap.contains(&0.0) && gap.iter().any(|&v| v > 0.0));
         assert_eq!(follow(&[[0.0, 1.0], [10.0, 3.0]], 5.0), 2.0);
         assert_eq!(follow(&[[0.0, 1.0], [10.0, 3.0]], -4.0), 1.0);
         assert_eq!(follow(&[[0.0, 1.0], [10.0, 3.0]], 40.0), 3.0);

@@ -40,6 +40,7 @@ Page `07 · KoenigseggGyro` (`aafb1b1d-d2ca-802d-8009-07f32968a772`), board v5 f
 | Lamp tell-tales in the dome | a pair of lime chevrons there from the shift point on (in the compact layout one pair on each side of the gear) | `RESEARCH.md`, departure 3; board v5b, R0 PASS |
 | "Koenigsegg" on the panel, "JESKO" on the crown | the current car's logo or the driver's name on the panel, the driver's name engraved on the crown (blank when the panel already shows it) | the logo zone rule |
 | Photo 03 has a soft streak of light across the crown | the crown stays dark | Lead · Design allows it (2026-12-22 12:35 UTC: "The crown may go dark, because it mirrors the dark roof"); a streak there drew a stray curl where the crown's section changes |
+| Photo 02 has a strip of light across the glass | the glass is clear | our metal is lit as on photo 03, where the flat glass mirrors only the dark roof; the strip would lie across the speed |
 
 **From the board:** state 06 (steer 55) shows the frame at 4.0°; the code leans 3.5° there. Deliberate, with Orchestrator · Hypercar's yes (2026-12-22 13:14 UTC), and no new board. Details the boards do not show: `README.md`, "Where the code departs from the board".
 
