@@ -35,6 +35,16 @@ fn white() -> [f32; 3] {
     [1.0; 3]
 }
 
+/// Some of a trial's lamps, rendered by themselves.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Group {
+    /// The lamps; the first one leads the turn.
+    pub lamps: Vec<Lamp>,
+    /// Strength of the studio HDRI.
+    pub hdri: f32,
+}
+
 /// How a render becomes a runtime plate.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -106,6 +116,9 @@ pub struct Look {
     pub pictures: Vec<Picture>,
     /// A trial's own car, cast by the shape previewer.
     pub mesh: Option<PathBuf>,
+    /// A trial's lamps a few at a time, each group under its own name. Light adds up, so one run
+    /// holds every mix of them.
+    pub groups: BTreeMap<String, Group>,
 }
 
 impl Default for Look {
@@ -137,11 +150,23 @@ impl Default for Look {
             mats: BTreeMap::new(),
             pictures: super::pictures(),
             mesh: None,
+            groups: BTreeMap::new(),
         }
     }
 }
 
 impl Look {
+    /// This look under the lamps of one group.
+    #[must_use]
+    pub fn under(&self, g: &Group) -> Self {
+        Self {
+            lamps: g.lamps.clone(),
+            hdri: g.hdri,
+            groups: BTreeMap::new(),
+            ..self.clone()
+        }
+    }
+
     /// The shipped look, or the trial `DRIFT_GLASS_LOOK` names. The flag says which.
     pub fn load() -> Result<(Self, bool)> {
         let Some(path) = std::env::var_os("DRIFT_GLASS_LOOK").map(PathBuf::from) else {
@@ -194,5 +219,16 @@ mod tests {
         let m = look.finish(Mat::new("metal", "dg_paint").rough(0.4));
         assert_eq!(m.v.get("rough").and_then(Value::as_f64), Some(0.3));
         assert!(serde_json::from_str::<Look>(r#"{"scael": 2}"#).is_err());
+    }
+
+    #[test]
+    fn a_group_brings_its_own_lamps_and_nothing_else() {
+        let text = r#"{"samples": 64, "groups": {"key": {"lamps": [{"az": -135, "el": 38, "dist": 4.8, "size": [0.8, 0.8], "power": 1.6}]}}}"#;
+        let look: Look = serde_json::from_str(text).unwrap();
+        let one = look.under(&look.groups["key"]);
+        assert_eq!((one.lamps.len(), one.hdri, one.samples), (1, 0.0, 64));
+        assert_eq!(one.lamps[0].tint, [1.0; 3]);
+        assert!(one.groups.is_empty());
+        assert_eq!(one.car, look.car);
     }
 }

@@ -153,6 +153,18 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let parts = car_parts(&look)?;
         if wants("car") {
             make_car(paths, &look, &parts, &work, &out, &mut book)?;
+            for (name, group) in &look.groups {
+                println!("  lamps: {name}");
+                let (work, out) = (work.join("groups").join(name), out.join("groups").join(name));
+                make_car(
+                    paths,
+                    &look.under(group),
+                    &parts,
+                    &ensure(work)?,
+                    &ensure(out)?,
+                    &mut book,
+                )?;
+            }
         }
         if wants("brake") {
             make_brake(paths, &look, &parts, &work, &out, &mut book)?;
@@ -391,6 +403,7 @@ fn studio(look: &Look, span: f32, turn: f32) -> Rig {
         hdri_rot: look.lamps.first().map_or(-135.0, |l| l.az) - turn,
         target: [0.0, 0.0, TARGET_Z],
         exposure: STOPS,
+        env: None,
     }
 }
 
