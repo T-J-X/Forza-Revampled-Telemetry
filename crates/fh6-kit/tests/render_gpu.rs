@@ -1013,12 +1013,26 @@ fn a_solid_plate_shows_its_thickness_along_the_top_and_leaks_no_light() {
                 );
             }
             if pct == 100 {
+                // From outside to the middle on all four sides, past the end of the wall too.
+                let least = |line: &mut dyn Iterator<Item = u8>| line.skip_while(|a| *a < 225).min();
                 for x in 200..760 {
-                    let mut down = (60..270).map(|y| px(x, y)[1]).skip_while(|a| *a < 225);
-                    let least = down.by_ref().min();
+                    let (down, up) = (
+                        least(&mut (60..270).map(|y| px(x, y)[1])),
+                        least(&mut (270..440).rev().map(|y| px(x, y)[1])),
+                    );
                     assert!(
-                        least >= Some(225),
-                        "{style}: light comes through in column {x}: {least:?}"
+                        down.min(up) >= Some(225),
+                        "{style}: light comes through in column {x}: {down:?}, {up:?}"
+                    );
+                }
+                for y in 110..400 {
+                    let (left, right) = (
+                        least(&mut (160..480).map(|x| px(x, y)[1])),
+                        least(&mut (480..800).rev().map(|x| px(x, y)[1])),
+                    );
+                    assert!(
+                        left.min(right) >= Some(225),
+                        "{style}: light comes through in row {y}: {left:?}, {right:?}"
                     );
                 }
             }

@@ -449,26 +449,55 @@ fn draw_plate(
             around(p, area.expand(4.0 * sigma + fall), hidden, |p| p.shadow(&shape, shadow));
         }
         let cabin = cabin_light(fit.cowl_luma);
+        // The hood lip's arc when the stencil has one, and how far it falls to the plate's sides.
+        let lip = fit.stencil.shapes().iter().find_map(|s| match *s {
+            GaugeShape::Arch { cx, cy, r, w, .. } => Some((vec2(cx, cy), r + w)),
+            _ => None,
+        });
+        let sag = lip.map_or(0.0, |(centre, outer)| {
+            let half = (0.5 * (hi.x - lo.x)).min(outer);
+            (centre.y - (outer * outer - half * half).sqrt() - lo.y).max(0.0)
+        });
         // The top wall lies under the face, so a plate that lets the cabin through would show it
         // twice: it is there only with the solid plate, and fades in last.
         let solid = ((o - 0.9) / 0.1).clamp(0.0, 1.0);
-        around(p, area, &middle, |p| {
-            // Under a solid plate the black goes on below its edge: two soft edges side by side would
-            // let a line of the cabin through.
-            let line = if o < 1.0 {
-                Stroke::outer(gap)
-            } else {
-                Stroke::new(2.0 * gap)
-            };
-            p.stroke(&shape, Color::BLACK.with_alpha(0.9 * o), line);
-            if solid > 0.0 {
-                p.scoped(|p| {
+        // Under a solid plate the black goes on below its edge: two soft edges side by side would let
+        // a line of the cabin through.
+        let dark = if o < 1.0 {
+            Stroke::outer(gap)
+        } else {
+            Stroke::new(2.0 * gap)
+        };
+        // Under a lip the wall is in sight down to where the top corners end. It and its own gap hide
+        // the plate's gap there, so a solid plate leaves that one out.
+        let (mut top, mut rest) = (area, area);
+        if lip.is_some() {
+            let corner = fit.stencil.shapes().iter().map(|s| match *s {
+                GaugeShape::RoundRect { r, .. } => r,
+                _ => 0.0,
+            });
+            let eaves = lo.y + sag + corner.fold(0.0, f32::max);
+            top.max.y = area.max.y.min(eaves + px);
+            if solid >= 1.0 {
+                rest.min.y = area.max.y.min(eaves - px);
+            }
+        }
+        p.scoped(|p| {
+            p.clip(rest, 0.0);
+            around(p, rest, &middle, |p| {
+                p.stroke(&shape, Color::BLACK.with_alpha(0.9 * o), dark)
+            });
+        });
+        if solid > 0.0 {
+            p.scoped(|p| {
+                p.clip(top, 0.0);
+                around(p, top, &middle, |p| {
                     p.translate(up);
-                    p.stroke(&shape, Color::BLACK.with_alpha(0.9 * solid), line);
+                    p.stroke(&shape, Color::BLACK.with_alpha(0.9 * solid), dark);
                     p.fill(&shape, wall_paint(lo, hi, look, cabin, solid));
                 });
-            }
-        });
+            });
+        }
         match body {
             // One texel per device pixel at any screen size: the flakes keep the size the asset
             // check passed. A plate wider than the tile stretches it instead of repeating it: the
@@ -488,10 +517,6 @@ fn draw_plate(
         if shadow > 0.0 {
             // The hood's lip shades the plate's top: dark at the lip, gone LIP_SHADOW below it,
             // following the lip's arc when the stencil has one (a level band otherwise).
-            let lip = fit.stencil.shapes().iter().find_map(|s| match *s {
-                GaugeShape::Arch { cx, cy, r, w, .. } => Some((vec2(cx, cy), r + w)),
-                _ => None,
-            });
             let (dark, clear) = (Color::BLACK.with_alpha(shadow), Color::BLACK.with_alpha(0.0));
             let paint = match lip {
                 Some((centre, outer)) if outer > LIP_SHADOW => Gradient::radial(centre, outer)
@@ -502,11 +527,7 @@ fn draw_plate(
                     .stop(1.0, clear),
             };
             // It ends below the lip's two ends, the lowest points of the arc.
-            let sag = lip.map_or(0.0, |(centre, outer)| {
-                let half = (0.5 * (hi.x - lo.x)).min(outer);
-                centre.y - (outer * outer - half * half).sqrt() - lo.y
-            });
-            let foot = lo.y + sag.max(0.0) + 1.5 * LIP_SHADOW;
+            let foot = lo.y + sag + 1.5 * LIP_SHADOW;
             p.scoped(|p| {
                 p.clip(
                     Rect {
