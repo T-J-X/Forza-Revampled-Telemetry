@@ -17,7 +17,7 @@ How it came to this:
 
 ## On GitHub
 
-From your worktree in Git Bash, on a pushed head that holds `origin/main` (in the background, 7 to 13 minutes so far, most of it building and fetching packages):
+From your worktree in Git Bash, on a pushed head that holds `origin/main` (in the background, 4 to 13 minutes so far, most of it building):
 
 ```
 bash ~/Documents/Dash_Tools/bin/gh-check.sh --goldens --pictures <an empty folder>
@@ -58,16 +58,19 @@ The test device is DX12 only, so the WSL build needs two local edits:
 
 Before committing, undo them (`git checkout -- Cargo.toml Cargo.lock crates/fh6-gpu/src/context.rs`) and stage the golden PNGs by explicit path. A Windows build in the same folder needs them undone too.
 
-## In WSL: writing and checking a dash's goldens
+## In WSL: writing and checking the goldens
 
 From the worktree root in Git Bash (WSL starts in the same folder), with the build through the gpu-lock `build` lane (lavapipe uses the CPU, not the card):
 
 ```
-gpu-lock.exe run --lane build --thread "<thread>" --job "lavapipe goldens <snake_name>" -- wsl.exe -u root -e bash -lc 'set -eo pipefail; . ~/.cargo/env; command -v cargo; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json CARGO_TARGET_DIR=/mnt/d/fh6-targets/wsl-<worktree> CARGO_BUILD_JOBS=4; FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters --test golden_images <snake_name> -- --nocapture'
+gpu-lock.exe run --lane build --thread "<thread>" --job "lavapipe goldens" -- wsl.exe -u root -e bash -lc 'set -eo pipefail; . ~/.cargo/env; command -v cargo; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json CARGO_TARGET_DIR=/mnt/d/fh6-targets/wsl-<worktree> CARGO_BUILD_JOBS=4; FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters --test golden_images -- --test-threads=1 --nocapture'
 ```
+
+- **Always the whole set, and one test at a time (`--test-threads=1`), about 80 seconds.** All dashes share one sheet of letters, which fills in the order in which they are drawn, and the bytes depend on that order. Measured on 2026-12-22: with cargo's default threads 35 of 392 pictures differed one time and 46 the next; one dash drawn by its name gave other bytes too. It is a few pixels by one or two levels, which no eye sees and the byte check does.
 
 - **Run it as root (`-u root`).** The toolchain is installed for root only (`/root/.cargo/bin`), and since 2026-12-08 WSL's default user is no longer root. Without `-u root`, cargo is not found. A script that then prints SHA-256 lines shows the old PNGs and can still exit 0, so nothing is written or checked (seen on 2026-12-08). `set -eo pipefail` and `command -v cargo` make a missing toolchain fail the job.
 - **Proof that it ran:** the log shows cargo `Compiling` or `Finished` lines and the `image goldens:` line below. A SHA-256 list alone proves nothing.
+- `git status` then shows the pictures that changed. Commit your own dash's by explicit path; for another dash's, see the table above.
 - The first line must read `image goldens: Write on llvmpipe (LLVM 21.1.8, 256 bits) (Vulkan, Cpu, ...)`.
 - Open every new PNG and check it like a render (`fh6-visual-review`).
 - Then run it twice without `FH6_UPDATE_GOLDEN`: `Check on llvmpipe`, every test passes, and no `tests/golden/images/*.actual.png` is left. For byte identity, write them again and compare the SHA-256 of each PNG with the first write.
