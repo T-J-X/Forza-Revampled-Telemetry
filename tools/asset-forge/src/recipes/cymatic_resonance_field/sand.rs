@@ -45,16 +45,16 @@ const fn mode(m: u32, n: u32, lambda: f64, c: f64, drive: f64, grains: usize) ->
 /// (2,2), which only the limiter shows. λ and C solve the free-edge conditions with the Bessel
 /// functions' own derivatives (2026-12-22); the tests check each again.
 pub const MODES: [Mode; 10] = [
-    mode(2, 0, 2.314_806_641_579_36, 0.213_424_380_570_016, 50.0, 14_000),
-    mode(0, 1, 3.000_522_846_154_57, -0.085_674_807_906_376_6, 31.0, 14_000),
-    mode(3, 0, 3.526_894_975_103_19, 0.091_141_734_527_119_1, 34.0, 14_000),
-    mode(1, 1, 4.524_881_226_500_66, -0.019_217_263_223_161_2, 73.0, 14_000),
-    mode(4, 0, 4.672_811_006_682_1, 0.042_800_848_493_306_2, 25.0, 14_000),
-    mode(5, 0, 5.787_480_590_680_92, 0.021_070_850_017_767_3, 20.0, 14_000),
-    mode(2, 1, 5.938_022_256_220_78, -0.005_578_786_307_971_25, 36.0, 14_000),
-    mode(0, 2, 6.200_257_917_599_26, 0.003_150_789_764_362_51, 26.0, 14_000),
-    mode(6, 0, 6.883_169_843_509_54, 0.010_681_516_634_551_3, 17.0, 14_000),
-    mode(2, 2, 9.185_105_556_069_46, 0.000_190_513_551_456_306, 46.0, 28_000),
+    mode(2, 0, 2.314_806_641_579_36, 0.213_424_380_570_016, 50.0, 20_000),
+    mode(0, 1, 3.000_522_846_154_57, -0.085_674_807_906_376_6, 31.0, 20_000),
+    mode(3, 0, 3.526_894_975_103_19, 0.091_141_734_527_119_1, 34.0, 20_000),
+    mode(1, 1, 4.524_881_226_500_66, -0.019_217_263_223_161_2, 73.0, 20_000),
+    mode(4, 0, 4.672_811_006_682_1, 0.042_800_848_493_306_2, 25.0, 20_000),
+    mode(5, 0, 5.787_480_590_680_92, 0.021_070_850_017_767_3, 20.0, 20_000),
+    mode(2, 1, 5.938_022_256_220_78, -0.005_578_786_307_971_25, 36.0, 20_000),
+    mode(0, 2, 6.200_257_917_599_26, 0.003_150_789_764_362_51, 26.0, 20_000),
+    mode(6, 0, 6.883_169_843_509_54, 0.010_681_516_634_551_3, 17.0, 20_000),
+    mode(2, 2, 9.185_105_556_069_46, 0.000_190_513_551_456_306, 46.0, 34_000),
 ];
 
 /// Hop length at one g over the threshold (share of the radius), and the hops a grain may make.
@@ -283,8 +283,15 @@ const ROLL: usize = 60;
 const STEP: f32 = 0.3;
 /// The lamps of the plate that the sand sees, as azimuth (clockwise from 3 o'clock on the screen),
 /// elevation and strength: the key behind the plate on the left, the strip across from it in
-/// front, the one on the right; then the sky.
-const LAMPS: [([f32; 2], f32); 3] = [([-135.0, 38.0], 1.0), ([45.0, 14.0], 0.5), ([-40.0, 18.0], 0.3)];
+/// front, the one on the right, and a soft box over the driver; then the sky. The black plate
+/// mirrors the soft box away from the driver, so only the sand shows it: without it a ridge that
+/// runs from left to right turns its dark side to the driver.
+const LAMPS: [([f32; 2], f32); 4] = [
+    ([-135.0, 38.0], 1.0),
+    ([45.0, 14.0], 0.5),
+    ([-40.0, 18.0], 0.3),
+    ([90.0, 40.0], 1.0),
+];
 const SKY: f32 = 0.6;
 /// A lamp is a soft box this many degrees from its middle to its edge.
 const SOFT: f32 = 12.0;
@@ -294,7 +301,7 @@ const FACET: f32 = 0.25;
 const SPREAD: f32 = 1.5;
 /// Keeps the 95th percentile of the lit px under 0.667 (0.20 of the cluster's 0.30); above
 /// `KNEE` the light rolls off towards 1, the brightest glint.
-const LIGHT: f32 = 0.83;
+const LIGHT: f32 = 0.425;
 const KNEE: f32 = 0.7;
 /// Sub-pixels to a px, each way.
 const FINE: usize = 4;
