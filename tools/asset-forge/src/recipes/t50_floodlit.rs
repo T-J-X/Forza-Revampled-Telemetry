@@ -8,8 +8,9 @@
 //! 2. **Housing (Blender, Cycles, the hero library):** everything that stands round the dial, in
 //!    one scene at true heights ([`plate`]), under the rest key and the two G-swing keys. Metals
 //!    keep their real colour and the scene is exposed three stops down, so broad sources model
-//!    every surface; every still highlight then rolls off. The dial itself is black here. The
-//!    compact layout cuts its pod out of the same picture.
+//!    every surface; every still highlight then rolls off, and each key is read as Asset check reads
+//!    it before it is written. The dial is cut out of it. The compact layout takes its pod from
+//!    the same picture.
 //! 3. **The lamps' light:** the dial has no light of its own, so its face, wall, blocks and cap are
 //!    rendered under one hidden lamp with every other light off, in white light on grey metal. The
 //!    dial is round, so one lamp turned to six places gives all six. The cluster adds the pictures,
@@ -29,6 +30,7 @@ use crate::ctx::Ctx;
 use crate::error::{io_err, tool_err, Result};
 use crate::hero::bpy::HERO;
 use crate::hero::frame::{Frame, PX};
+use crate::hero::gate::{self, Level};
 use crate::hero::part::Part;
 use crate::hero::rig::{Light, Rig, SWING};
 use crate::hero::texture::{self, Recipe};
@@ -57,8 +59,9 @@ const GLASS: f32 = 234.0;
 /// The sides of the face's six cells and of the wall's picture (px).
 const FACE_CELL: usize = 416;
 const WALL_CELL: usize = 472;
-/// Where a still highlight starts to roll off, and what it never reaches (linear luminance).
-const METAL: [f32; 2] = [0.12, 0.35];
+/// Where a still highlight starts to roll off, and what it never reaches (linear luminance): the
+/// library's own values. A lower knee flattens the crest of every rounded edge.
+const METAL: [f32; 2] = [0.20, 0.34];
 /// Exposure of the studio passes (stops).
 const EXPOSURE: f32 = -3.0;
 /// The hidden lamps under the lip: degrees clockwise from twelve and strength (board v5, read off
@@ -306,18 +309,43 @@ fn light_cell(field: &[f32], side: usize, gain: f32, band: [f32; 2]) -> Img {
     })
 }
 
-/// The housing with a black dial in it: the lamps light the dial, never the studio.
+/// The housing with the dial cut out: the lamps light the dial, never the studio.
 fn without_dial(im: &mut Img, centre: [f32; 2]) {
     for y in 0..im.h {
         for x in 0..im.w {
             let r = (x as f32 + 0.5 - centre[0]).hypot(y as f32 + 0.5 - centre[1]);
             let keep = ease((r - GLASS + 1.0) / 1.5);
-            for ch in 0..3 {
-                let v = img::srgb_decode(im.get(x, y, ch)) * keep;
-                im.set(x, y, ch, img::srgb_encode(v));
-            }
+            im.set(x, y, 3, im.get(x, y, 3) * keep);
         }
     }
+}
+
+/// Rounds a finished picture to the 8-bit steps its file holds, with the noise that keeps a dark
+/// gradient from storing as contour rings.
+fn finish(mut im: Img, seed: u32) -> Img {
+    img::dither_8bit(&mut im, seed);
+    for v in &mut im.data {
+        *v = (v.clamp(0.0, 1.0) * 255.0).round() / 255.0;
+    }
+    im
+}
+
+/// Reads a finished part as Asset check does and returns its numbers for the ledger. One that would
+/// come back is an error, so nothing is written.
+fn checked(name: &str, im: &Img, level: Level) -> Result<String> {
+    let report = gate::check(im, level);
+    println!("  {name}: {report}");
+    let faults = report.faults();
+    if !faults.is_empty() {
+        return Err(tool_err("gate", format!("{name}: {}", faults.join("; "))));
+    }
+    Ok(format!(
+        "; gate {}: median {:.3}, p95 {:.3}, max {:.3}",
+        level.name(),
+        report.median,
+        report.p95,
+        report.max
+    ))
 }
 
 /// The strobe's light at 1:1, faded out before the edge of its box.
@@ -441,20 +469,27 @@ fn housing(ctx: &Ctx, rows: &mut Rows, nap: &Path) -> Result<()> {
     parts.extend(plate::wings(nap));
     let sc = scene("t50_housing", Frame::rect(x, y, w, h), MASTER, parts);
     let [knee, cap] = METAL;
+    let mut keys = Vec::new();
     for (i, im) in render(ctx, &sc, studio(&sc))?.iter().enumerate() {
         let mut im = img::box_down(im, MASTER);
         without_dial(&mut im, [-x, -y]);
         img::cap_highlights(&mut im, knee, cap);
         print::lay(ctx, &mut im, COCKPIT)?;
+        let name = format!("housing_k{i}.png");
+        let im = finish(im, i as u32);
+        let read = checked(&name, &im, Level::Normal)?;
+        keys.push((name, im, read));
+    }
+    for (i, (name, im, read)) in keys.iter().enumerate() {
         let note = format!(
-            "at the key {:.0} degrees, highlights rolled off under {cap}, black inside {GLASS} px",
+            "at the key {:.0} degrees, box-filtered to 1:1, highlights rolled off from {knee} towards {cap}, dithered, cut out inside {GLASS} px{read}",
             SWING[i]
         );
         rows.save(
             ctx,
-            &format!("housing_k{i}.png"),
+            name,
             "colour, straight alpha",
-            &im,
+            im,
             &blender_row(&sc, i, &note),
             "the pod's tube and lip, leather brows, suede underside and sill, vents, bars, screens, struts and switches; the compact layout cuts its pod out of it",
         )?;
@@ -481,7 +516,7 @@ fn dial_light(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
         ctx,
         "face.png",
         "light, added",
-        &img::atlas(&cells, 3),
+        &finish(img::atlas(&cells, 3), 3),
         &blender_row(
             &sc,
             0,
@@ -496,7 +531,7 @@ fn dial_light(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
         ctx,
         "wall.png",
         "light, added",
-        &light_cell(&field, WALL_CELL, gain, band),
+        &finish(light_cell(&field, WALL_CELL, gain, band), 4),
         &blender_row(
             &sc,
             1,
@@ -525,7 +560,7 @@ fn caps(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
             ctx,
             &format!("{name}.png"),
             "light, added",
-            &light_cell(&field, side, gain, [0.0, r]),
+            &finish(light_cell(&field, side, gain, [0.0, r]), 5),
             &blender_row(&sc, 0, &format!("one lamp at twelve, times {gain:.2}")),
             "a lamp's light on the gear cap, turned to its place, tinted and added live",
         )?;
@@ -608,12 +643,14 @@ fn sprites(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
     if let Some(im) = render(ctx, &sc, vec![sc.rig.to_json()])?.first() {
         let mut im = img::box_down(im, FINE);
         img::cap_highlights(&mut im, 0.3, 0.7);
+        let im = finish(im, 6);
+        let read = checked("tyre_lamp.png", &im, Level::Live)?;
         rows.save(
             ctx,
             "tyre_lamp.png",
             "colour, straight alpha",
             &im,
-            &blender_row(&sc, 0, "two cells, the lamp unlit and lit"),
+            &blender_row(&sc, 0, &format!("two cells, the lamp unlit and lit{read}")),
             "the cold-tyre lamp, where the car keeps its oil lamp",
         )?;
     }
@@ -630,12 +667,18 @@ fn sprites(ctx: &Ctx, rows: &mut Rows) -> Result<()> {
         )
     });
     if let Some(im) = render(ctx, &sc, vec![lit(sides.to_vec())])?.first() {
+        let im = finish(img::box_down(im, FINE), 7);
+        let read = checked("needle.png", &im, Level::Live)?;
         rows.save(
             ctx,
             "needle.png",
             "colour, straight alpha",
-            &img::box_down(im, FINE),
-            &blender_row(&sc, 0, "lit from both sides alike, so it looks the same at every angle"),
+            &im,
+            &blender_row(
+                &sc,
+                0,
+                &format!("lit from both sides alike, so it looks the same at every angle{read}"),
+            ),
             "the needle, turned to the revs",
         )?;
     }
@@ -654,7 +697,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     blocks(ctx, &mut rows)?;
     sprites(ctx, &mut rows)?;
     let mut md = format!(
-        "# T50Floodlit assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters t50_floodlit build --set t50_floodlit` (recipe `tools/asset-forge/src/recipes/t50_floodlit.rs` and its folder, plate v4 from board v5). The masters are in `D:\\FH6\\dashes\\t50_floodlit\\masters\\`. Positions are 4K px round the dial centre: the housing covers {}x{} from ({}, {}); the face's cells (lamps at 326, 62, 96 / 178, 208, 292 degrees clockwise from twelve), the wall and the caps stand round the centre, the wall and the caps with their lamp at twelve; the block and the needle point up. `_k0` is the rest key, `_k1` and `_k2` the G-swing keys. Pictures of light are grey: the cluster tints and adds them. The cluster draws its procedural hardware when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# T50Floodlit assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters t50_floodlit build --set t50_floodlit` (recipe `tools/asset-forge/src/recipes/t50_floodlit.rs` and its folder, plate v4 from board v5). The masters are in `D:\\FH6\\dashes\\t50_floodlit\\masters\\`. Positions are 4K px round the dial centre: the housing covers {}x{} from ({}, {}); the face's cells (lamps at 326, 62, 96 / 178, 208, 292 degrees clockwise from twelve), the wall and the caps stand round the centre, the wall and the caps with their lamp at twelve; the block and the needle point up. `_k0` is the rest key, `_k1` and `_k2` the G-swing keys; the dial is cut out of them, so the cluster draws its own black disc under it. Pictures of light are grey: the cluster tints and adds them. The cluster draws its procedural hardware when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
         COCKPIT[2], COCKPIT[3], COCKPIT[0], COCKPIT[1]
     );
     for r in &rows.0 {
@@ -763,10 +806,27 @@ mod tests {
     fn the_studio_lights_nothing_inside_the_lip() {
         let mut im = Img::from_fn(600, 600, 4, |_, _| [0.5; 4]);
         without_dial(&mut im, [300.0, 300.0]);
-        assert_eq!(im.get(300, 300, 0), 0.0);
-        assert_eq!(im.get(300 + 231, 300, 0), 0.0);
-        assert!((im.get(300 + 236, 300, 0) - 0.5).abs() < 1e-4);
-        assert_eq!(im.get(300, 300, 3), 0.5, "the dial stays covered");
+        assert_eq!([im.get(300, 300, 3), im.get(300 + 231, 300, 3)], [0.0; 2]);
+        assert_eq!(im.get(300 + 236, 300, 3), 0.5, "the lip stays whole");
+        assert_eq!(im.get(300 + 236, 300, 0), 0.5);
+    }
+
+    #[test]
+    fn a_part_that_would_come_back_is_not_written() {
+        // Turned metal with a soft crest, then the same with its highlight left alone.
+        let bar = |peak: f32| {
+            Img::from_fn(120, 120, 4, |x, y| {
+                let d = (y as f32 - 60.0) / 6.0;
+                let grain = 1.0 + 0.2 * (img::hash_unit(x as u32, y as u32, 0, 9) - 0.5);
+                let v = img::srgb_encode((0.012 + peak * (-0.5 * d * d).exp()) * grain);
+                [v, v, v, 1.0]
+            })
+        };
+        let mut soft = bar(0.25);
+        img::cap_highlights(&mut soft, METAL[0], METAL[1]);
+        assert!(checked("soft", &finish(soft, 0), Level::Normal).is_ok_and(|read| read.contains("normal")));
+        assert!(checked("glaring", &bar(0.9), Level::Normal).is_err());
+        assert!(checked("needle", &bar(0.9), Level::Live).is_ok());
     }
 
     #[test]
