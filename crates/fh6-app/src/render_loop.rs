@@ -536,15 +536,15 @@ impl Active {
         self.charm.update(input);
     }
 
-    /// Looks whether the dash can show: it has every picture and letter it draws in `layout`, or
-    /// nothing has come in for [`LONGEST_WAIT`]. Asks for the letters it lacks. `news` says whether
-    /// anything came in for this frame, `dt` is the time since the last one. Call it after
-    /// [`Active::update`] and before `begin_frame`.
-    fn rehearse(&mut self, kit: &mut Kit, layout: &Layout, logo: &Logo, news: bool, dt: f32) -> bool {
-        self.waited = if news { 0.0 } else { self.waited + dt };
+    /// Looks whether the dash can show: it has every picture and letter it draws in `layout` with
+    /// this frame's `input`, or nothing has come in for [`LONGEST_WAIT`]. Asks for the letters it
+    /// lacks. `news` says whether anything came in for this frame. Call it before `begin_frame`.
+    fn rehearse(&mut self, kit: &mut Kit, input: &FrameInput<'_>, layout: &Layout, news: bool) -> bool {
+        self.update(&input.held());
+        self.waited = if news { 0.0 } else { self.waited + input.dt };
         let ready = kit.rehearse(&mut self.awaited, layout, |p| {
             self.cluster.draw(p, layout);
-            self.charm.draw(p, logo);
+            self.charm.draw(p, input.logo);
         });
         ready || self.waited >= LONGEST_WAIT
     }
@@ -914,9 +914,9 @@ impl Loop {
         let rehearse = |kit: &mut Kit, next: &mut Active| {
             // In its own view and place, though the live dash may still be in another.
             let (fonts, logo) = (kit.font_choice(self.font_override), self.logo.logo());
-            next.update(&now.input(&self.palette, &resources.tokens, fonts, logo, next.view, 0.0));
+            let input = now.input(&self.palette, &resources.tokens, fonts, logo, next.view, 0.0);
             let own = Layout::from_config(now.cfg, &resources.tokens, next.view, self.size);
-            next.rehearse(kit, &own, logo, self.news, now.dt)
+            next.rehearse(kit, &input, &own, self.news)
         };
         if turn_to(
             &mut self.active,
@@ -1820,6 +1820,8 @@ fn refresh_stat_lines(lp: &mut Loop) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::Cell;
+    use std::rc::Rc;
 
     #[test]
     fn with_the_menu_open_the_dash_uses_the_revs_its_rows_show() {
@@ -1938,6 +1940,73 @@ mod tests {
     /// The layout of a dash on the 4K screen.
     fn layout_of(kit: &Kit) -> Layout {
         Layout::from_config(&AppConfig::default(), kit.tokens(), View::Cockpit, (3840, 2160))
+    }
+
+    /// What the input of a frame borrows: a car on the road.
+    struct Drive {
+        data: FH6TelemetryData,
+        signals: Signals,
+        cfg: AppConfig,
+        tokens: Tokens,
+        palette: Palette,
+        logo: Logo,
+    }
+
+    impl Drive {
+        fn new(kit: &Kit) -> Self {
+            let (cfg, tokens) = (AppConfig::default(), kit.tokens().clone());
+            let data = LiveDynoGenerator::new().tick(1.0 / 60.0);
+            Self {
+                signals: SignalSmoother::new().update(&data, &cfg, &tokens, 1.0 / 60.0),
+                palette: Palette::family(&tokens, "raceDash"),
+                logo: Logo::default(),
+                data,
+                cfg,
+                tokens,
+            }
+        }
+
+        /// A frame `dt` seconds after the last one.
+        fn input(&self, kit: &Kit, dt: f32) -> FrameInput<'_> {
+            let now = Now {
+                data: &self.data,
+                signals: &self.signals,
+                cfg: &self.cfg,
+                dt,
+            };
+            let fonts = kit.font_choice(None);
+            now.input(&self.palette, &self.tokens, fonts, &self.logo, View::Cockpit, 0.0)
+        }
+    }
+
+    /// Counts its frames and their seconds.
+    struct Timed(Rc<Cell<(u32, f32)>>);
+
+    impl Cluster for Timed {
+        fn update(&mut self, input: &FrameInput<'_>) {
+            let (frames, seconds) = self.0.get();
+            self.0.set((frames + 1, seconds + input.dt));
+        }
+
+        fn draw(&self, _: &mut Painter<'_>, _: &Layout) {}
+    }
+
+    /// The glass of three dashes grows in over their first 0.2 s, and that went by while they waited
+    /// for their pictures: on its first visit a dash stood there at once, and grew in on the next.
+    #[test]
+    fn the_time_of_a_dash_begins_when_it_shows() {
+        let (_, _, mut kit) = background_kit();
+        let time = Rc::new(Cell::new((0, 0.0)));
+        let mut dash = Active {
+            cluster: Box::new(Timed(Rc::clone(&time))),
+            ..active(false)
+        };
+        let (drive, layout) = (Drive::new(&kit), layout_of(&kit));
+        for _ in 0..30 {
+            let input = drive.input(&kit, 1.0 / 60.0);
+            dash.rehearse(&mut kit, &input, &layout, true);
+        }
+        assert_eq!(time.get(), (30, 0.0), "its frames and their seconds");
     }
 
     #[test]
@@ -2070,7 +2139,7 @@ mod tests {
         let (device, queue, mut kit) = background_kit();
         let path = std::env::temp_dir().join(format!("fh6-app-broken-{}.png", std::process::id()));
         std::fs::write(&path, BROKEN_PNG).unwrap();
-        let layout = layout_of(&kit);
+        let (drive, layout) = (Drive::new(&kit), layout_of(&kit));
         let (mut live, mut coming, mut has_picture) = (None, None, Vec::new());
         let chosen = (ClusterTheme::SimInputTrace, View::Cockpit);
         let started = Instant::now();
@@ -2084,8 +2153,10 @@ mod tests {
                     ..active(false)
                 }
             };
-            let rehearse =
-                |kit: &mut Kit, next: &mut Active| next.rehearse(kit, &layout, &Logo::default(), news, 0.001);
+            let rehearse = |kit: &mut Kit, next: &mut Active| {
+                let input = drive.input(kit, 0.001);
+                next.rehearse(kit, &input, &layout, news)
+            };
             turn_to(&mut live, &mut coming, chosen, false, &mut kit, build, rehearse);
             assert!(started.elapsed().as_secs() < 60, "it never got complete");
             thread::sleep(Duration::from_millis(1));
@@ -2107,8 +2178,11 @@ mod tests {
             awaited,
             ..active(false)
         };
-        let layout = layout_of(&kit);
-        let mut shows = |news, dt| dash.rehearse(&mut kit, &layout, &Logo::default(), news, dt);
+        let (drive, layout) = (Drive::new(&kit), layout_of(&kit));
+        let mut shows = |news, dt| {
+            let input = drive.input(&kit, dt);
+            dash.rehearse(&mut kit, &input, &layout, news)
+        };
         for _ in 0..20 {
             assert!(!shows(true, 1.0), "the disk is slow");
         }
@@ -2156,19 +2230,7 @@ mod tests {
     fn a_real_dash_comes_in_beside_the_frames_and_then_lacks_nothing() {
         let (device, queue, mut kit) = background_kit();
         let assets = repo_root().join("assets");
-        let cfg = AppConfig::default();
-        let tokens = kit.tokens().clone();
-        let palette = Palette::family(&tokens, "raceDash");
-        let logo = Logo::default();
-        let data = LiveDynoGenerator::new().tick(1.0 / 60.0);
-        let signals = SignalSmoother::new().update(&data, &cfg, &tokens, 1.0 / 60.0);
-        let now = Now {
-            data: &data,
-            signals: &signals,
-            cfg: &cfg,
-            dt: 1.0 / 60.0,
-        };
-        let layout = layout_of(&kit);
+        let (drive, layout) = (Drive::new(&kit), layout_of(&kit));
         let chosen = (ClusterTheme::BoschDdu, View::Cockpit);
         let (mut live, mut coming, mut frames) = (None, None, 0);
         let started = Instant::now();
@@ -2176,8 +2238,8 @@ mod tests {
             let news = kit.arrive(&device, &queue, ARRIVE_WAITING_MS);
             let build = |kit: &mut Kit| Active::build(chosen, kit, &device, &queue, Some(&assets));
             let rehearse = |kit: &mut Kit, next: &mut Active| {
-                next.update(&now.input(&palette, &tokens, kit.font_choice(None), &logo, next.view, 0.0));
-                next.rehearse(kit, &layout, &logo, news, 0.001)
+                let input = drive.input(kit, 0.001);
+                next.rehearse(kit, &input, &layout, news)
             };
             turn_to(&mut live, &mut coming, chosen, false, &mut kit, build, rehearse);
             frames += 1;
@@ -2187,10 +2249,8 @@ mod tests {
         assert!(frames > 3, "it was loaded while a frame waited: {frames}");
         let live = live.as_mut().unwrap();
         assert!(live.awaited.is_empty() && !live.awaited.has_failed());
-        assert!(
-            live.rehearse(&mut kit, &layout, &logo, false, 0.0),
-            "a letter is missing"
-        );
+        let input = drive.input(&kit, 0.0);
+        assert!(live.rehearse(&mut kit, &input, &layout, false), "a letter is missing");
         live.cluster.draw(&mut kit.begin_frame(&layout), &layout);
         assert!(kit.scene().instance_count() > 100, "it draws");
     }

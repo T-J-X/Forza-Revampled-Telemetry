@@ -467,10 +467,11 @@ impl Images {
             if let Some(texture) = copied {
                 let coming = background.coming.remove(i);
                 self.fill(device, coming.image, texture);
-                background.workers.release(coming.bytes);
+                // Before the next picture may take their place in memory.
                 if let Some(chain) = coming.chain {
                     background.workers.ask(PictureJob::Free(chain));
                 }
+                background.workers.release(coming.bytes);
                 let ms = coming.asked.elapsed().as_secs_f64() * 1000.0;
                 tracing::debug!(picture = coming.label, ms, "picture in");
             }

@@ -41,6 +41,8 @@ struct Small {
     awaited: Awaited,
     /// It has every picture and letter it shows: until then its card stays empty.
     ready: bool,
+    /// [`fh6_kit::Fonts::times_dropped`] when that was found.
+    dropped: u32,
 }
 
 impl Small {
@@ -54,9 +56,11 @@ impl Small {
     /// Looks whether the dash has what it shows, and asks for the letters it lacks. Call it after
     /// the dash's `update`.
     fn get_ready(&mut self, kit: &mut Kit, frame: Frame) {
-        if self.ready {
+        let dropped = kit.fonts().times_dropped();
+        if self.ready && self.dropped == dropped {
             return;
         }
+        self.dropped = dropped;
         let thumb = Thumb {
             theme: self.theme,
             cluster: &*self.cluster,
@@ -94,6 +98,8 @@ pub struct OsdHost {
     env: Option<ImageId>,
     /// The driving position's rendered layers; `None` draws its line drawing.
     drive: Option<DriveImages>,
+    /// What of both is on its way.
+    awaited: Awaited,
     /// The studio and the driving position have been loaded ([`OsdHost::load_assets`]), found
     /// or not: a missing file is not looked for again every frame.
     loaded: bool,
@@ -137,6 +143,7 @@ impl OsdHost {
             last_tab: Tab::Cluster,
             env: None,
             drive: None,
+            awaited: Awaited::default(),
             loaded: false,
             fallback_accent: draw::fallback_accent(tokens),
             last_input: None,
@@ -310,9 +317,12 @@ impl OsdHost {
             return;
         }
         self.loaded = true;
-        let mut setup = kit.setup(device, queue, assets);
-        self.env = liquid_glass::load_studio(&mut setup);
-        self.drive = drive::load(&mut setup);
+        let (pictures, awaited) = kit.awaiting(|kit| {
+            let mut setup = kit.setup(device, queue, assets);
+            (liquid_glass::load_studio(&mut setup), drive::load(&mut setup))
+        });
+        (self.env, self.drive) = pictures;
+        self.awaited = awaited;
     }
 
     /// Forgets everything that was made for a kit: the carousel's clusters, the studio and the
@@ -324,6 +334,7 @@ impl OsdHost {
         self.order = [None; THUMBS];
         self.env = None;
         self.drive = None;
+        self.awaited = Awaited::default();
         self.loaded = false;
     }
 
@@ -350,6 +361,10 @@ impl OsdHost {
         assets: Option<&Path>,
         cfg: &AppConfig,
     ) -> bool {
+        // A thread finds out that a file is damaged after its picture was handed out. Asked again,
+        // the kit says so, and the menu draws what it draws without the picture.
+        kit.follow(&mut self.awaited);
+        self.loaded &= !self.awaited.has_failed();
         self.load_assets(kit, device, queue, assets);
         if !self.carousel_visible(cfg) {
             return false;
@@ -408,6 +423,7 @@ impl OsdHost {
             cluster,
             awaited,
             ready: false,
+            dropped: 0,
         });
         while self.thumbs.len() > THUMB_CACHE {
             match self.thumbs.iter().position(|small| !order.contains(&Some(small.theme))) {
@@ -448,7 +464,8 @@ impl OsdHost {
         if self.carousel_visible(cfg) {
             for small in &mut self.thumbs {
                 if self.order.contains(&Some(small.theme)) {
-                    small.cluster.update(input);
+                    // Its time begins when it shows.
+                    small.cluster.update(&if small.ready { *input } else { input.held() });
                     small.get_ready(kit, frame);
                 }
             }
@@ -815,10 +832,12 @@ mod gates {
     use crate::LiveDynoGenerator;
     use fh6_core::{ColorMode, FH6TelemetryData};
     use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
-    use fh6_kit::{FontChoice, Logo, Palette, SignalSmoother, Signals};
+    use fh6_kit::{FontChoice, Logo, Painter, Palette, SignalSmoother, Signals};
+    use std::cell::Cell;
     use std::future::Future;
     use std::path::PathBuf;
     use std::pin::pin;
+    use std::rc::Rc;
     use std::task::{Context, Poll, Waker};
     use std::time::Duration;
 
@@ -1335,6 +1354,72 @@ mod gates {
         let _ = std::fs::remove_dir_all(&dir);
         let whole = card.first().is_some_and(|small| !small.awaited.has_failed());
         assert!(whole, "it shows with a hole where its housing is");
+    }
+
+    /// Such a file has a whole header, so the menu gets its picture and learns only later that nothing
+    /// comes: its glass mirrored a hole until the app was started again.
+    #[test]
+    fn the_menu_does_without_a_picture_of_its_own_that_cannot_be_read() {
+        let dir = stand_in_assets("damaged");
+        for file in ["clusters/liquid_glass/studio_env.png", "osd/drive_seat.png"] {
+            std::fs::write(dir.join(file), BROKEN_PNG).expect("a broken picture");
+        }
+        let mut card = OnTheCard::new(ClusterTheme::BoschDdu, Some(dir.clone()));
+        card.frame();
+        let has = |card: &OnTheCard| (card.host.env.is_some(), card.host.drive.is_some());
+        assert_eq!(has(&card), (true, true), "nobody knows yet");
+        while card.nk.kit.is_loading() {
+            card.arrive();
+            card.frame();
+        }
+        card.frame();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(has(&card), (false, false), "the studio and the driving position");
+        assert!(card.host.loaded, "and they are not looked for in every frame");
+    }
+
+    /// Adds up the seconds of its frames.
+    struct Timed(Rc<Cell<f32>>);
+
+    impl Cluster for Timed {
+        fn update(&mut self, input: &FrameInput<'_>) {
+            self.0.set(self.0.get() + input.dt);
+        }
+
+        fn draw(&self, _: &mut Painter<'_>, _: &Layout) {}
+    }
+
+    /// Glass that grows in had done so before its card was filled.
+    #[test]
+    fn the_time_of_a_small_dash_begins_when_it_shows() {
+        let mut card = OnTheCard::new(ClusterTheme::BoschDdu, None);
+        while card.first().is_none() {
+            card.frame();
+        }
+        let time = Rc::new(Cell::new(0.0));
+        card.first().expect("built").cluster = Box::new(Timed(Rc::clone(&time)));
+        for _ in 0..20 {
+            card.frame();
+        }
+        assert!(card.first().is_some_and(|small| !small.ready), "nothing came in");
+        assert_eq!(time.get(), 0.0, "nobody saw it");
+        card.first().expect("built").ready = true;
+        card.frame();
+        assert_eq!(time.get(), DT);
+    }
+
+    /// The driver steps through the Font row, the atlas makes room, and what is not drawn loses its
+    /// letters: back on the Cluster card its dashes showed without them.
+    #[test]
+    fn a_small_dash_that_lost_its_letters_waits_for_them_again() {
+        let mut card = OnTheCard::new(ClusterTheme::BoschDdu, None);
+        card.until_the_first_is_ready();
+        card.frame();
+        assert!(card.first().is_some_and(|small| small.ready));
+        card.nk.kit.fonts_mut().forget_glyphs();
+        card.frame();
+        assert!(card.first().is_some_and(|small| !small.ready), "it shows without them");
+        card.until_the_first_is_ready();
     }
 
     #[test]

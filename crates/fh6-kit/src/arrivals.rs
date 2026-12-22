@@ -55,21 +55,31 @@ impl<J> Shared<J> {
     /// Moves the jobs that are `wanted` again to the top, in the order they have.
     fn raise(&self, wanted: impl Fn(&J) -> bool) {
         self.pile().jobs.sort_by_cached_key(wanted);
+        // The one that was on top may have been too heavy.
+        self.more.notify_one();
     }
 
-    /// The top of the pile, waiting for one while it is empty, or while too much is held for this
-    /// one; `None` once it is closed.
+    /// Which job begins now: the one on top, unless too much is held for it. Then one beneath it
+    /// that weighs nothing: it may give back what the one on top waits for.
+    fn due(&self, pile: &Pile<J>) -> Option<usize> {
+        let top = pile.jobs.last().map(self.weight)?;
+        if top == 0 || pile.held == 0 || pile.held + top <= self.most {
+            Some(pile.jobs.len() - 1)
+        } else {
+            pile.jobs.iter().rposition(|job| (self.weight)(job) == 0)
+        }
+    }
+
+    /// The next job, waiting while none is [`Shared::due`]; `None` once the pile is closed.
     fn next(&self) -> Option<J> {
         let mut pile = self.pile();
         while !pile.closed {
-            let weight = pile.jobs.last().map(self.weight);
-            let fits = |weight: &usize| *weight == 0 || pile.held == 0 || pile.held + weight <= self.most;
-            if let Some(weight) = weight.filter(fits) {
-                pile.held += weight;
-                let job = pile.jobs.pop();
+            if let Some(i) = self.due(&pile) {
+                let job = pile.jobs.remove(i);
+                pile.held += (self.weight)(&job);
                 // A thread that found this one too heavy may have room for the next.
                 self.more.notify_one();
-                return job;
+                return Some(job);
             }
             pile = self.more.wait(pile).unwrap_or_else(PoisonError::into_inner);
         }
@@ -230,6 +240,51 @@ mod tests {
         assert_eq!(begun.recv_timeout(Duration::from_secs(20)), Ok(2));
         shared.close();
         thread.join().unwrap();
+    }
+
+    /// What a thread is given that asks for a job now.
+    fn taken(shared: &Arc<Shared<u32>>) -> Receiver<Option<u32>> {
+        let (outbox, taken) = mpsc::channel();
+        let shared = Arc::clone(shared);
+        std::thread::spawn(move || outbox.send(shared.next()));
+        taken
+    }
+
+    #[test]
+    fn a_job_raised_above_one_that_is_too_heavy_begins_at_once() {
+        let shared = Arc::new(Shared::new(10, |job: &u32| *job as usize));
+        shared.put(6);
+        assert_eq!(shared.next(), Some(6));
+        shared.put(3);
+        shared.put(9);
+        let taken = taken(&shared);
+        assert!(
+            taken.recv_timeout(Duration::from_millis(60)).is_err(),
+            "6 of 10 are taken"
+        );
+        shared.raise(|job| *job == 3);
+        let begun = taken.recv_timeout(Duration::from_secs(5));
+        shared.close();
+        assert_eq!(begun, Ok(Some(3)), "nobody told the thread that waits");
+    }
+
+    /// Such a job gives memory back, which is what the one above it waits for.
+    #[test]
+    fn a_job_that_takes_nothing_does_not_wait_beneath_one_that_is_too_heavy() {
+        let shared = Arc::new(Shared::new(10, |job: &u32| *job as usize));
+        shared.put(6);
+        assert_eq!(shared.next(), Some(6));
+        for job in [2, 0, 9] {
+            shared.put(job);
+        }
+        let begun = taken(&shared).recv_timeout(Duration::from_secs(5));
+        assert_eq!(begun, Ok(Some(0)));
+        let next = taken(&shared);
+        assert!(
+            next.recv_timeout(Duration::from_millis(60)).is_err(),
+            "2 would keep the one that was asked for last waiting"
+        );
+        shared.close();
     }
 
     #[test]

@@ -199,14 +199,19 @@ impl Kit {
 
     /// Starts a frame: clears the arena and returns a painter whose local space is `layout`.
     pub fn begin_frame(&mut self, layout: &Layout) -> Painter<'_> {
+        self.fonts.next_frame();
+        self.atlas_rest = self.atlas_rest.saturating_sub(1);
+        self.record(layout)
+    }
+
+    /// An empty scene for a frame or a rehearsal, with room for its letters.
+    fn record(&mut self, layout: &Layout) -> Painter<'_> {
         self.scene.clear();
         self.frame_scale = layout.scale;
-        self.fonts.next_frame();
         // Every dash and every step through the OSD's font list brings faces of up to 100 glyphs,
         // and the atlas holds about 25 whole faces. Once it is full, the next letters would be
         // missing for the rest of the session, so it makes room: here, where no recorded text
         // samples it.
-        self.atlas_rest = self.atlas_rest.saturating_sub(1);
         if self.atlas_rest == 0 && self.fonts.atlas_full() {
             self.fonts.make_room();
             self.atlas_rest = ATLAS_REST;
@@ -258,17 +263,23 @@ impl Kit {
     /// the other nine): until then a new dash would show gaps. Without a background they are made
     /// here, and it has. Like [`Kit::arrive`], for before [`Kit::begin_frame`].
     pub fn rehearse(&mut self, awaited: &mut Awaited, layout: &Layout, draw: impl FnOnce(&mut Painter<'_>)) -> bool {
-        draw(&mut self.begin_frame(layout));
+        draw(&mut self.record(layout));
         let had_all = self.scene.missing_glyphs.is_empty() && !self.fonts.atlas_full();
         // What was asked for since is not its own.
         self.fonts.take_asked();
         self.fonts.generate_missing(&self.scene.missing_glyphs);
         self.scene.clear();
         awaited.letters.extend(self.fonts.take_asked());
+        self.follow(awaited);
+        awaited.is_empty() && (had_all || !self.fonts.has_background())
+    }
+
+    /// Looks what of `awaited` has come in since, and whether the file of a picture could not be
+    /// decoded: for a host that waits for pictures without a dash to rehearse.
+    pub fn follow(&self, awaited: &mut Awaited) {
         awaited.letters.retain(|&glyph| self.fonts.is_coming(glyph));
         awaited.failed |= awaited.pictures.iter().any(|&picture| self.images.has_failed(picture));
         awaited.pictures.retain(|&picture| !self.images.is_in(picture));
-        awaited.is_empty() && (had_all || !self.fonts.has_background())
     }
 
     /// Runs `build`, which makes a dash, and returns it with what it waits for.
@@ -538,6 +549,21 @@ mod tests {
             assert!(late <= 1, "face {face}: {late} frames without its digits");
         }
         assert!(!kit.fonts.atlas_full());
+    }
+
+    /// With the dashes of the menu there are up to four rehearsals a frame, and the atlas would move
+    /// its letters every sixth frame instead of every thirtieth.
+    #[test]
+    fn a_rehearsal_is_no_frame() {
+        let (_, _, mut kit) = kit_with_the_pack();
+        let layout = Layout::centered(vec2(32.0, 32.0), 1.0, (64, 64));
+        kit.atlas_rest = 9;
+        for _ in 0..4 {
+            kit.rehearse(&mut Awaited::default(), &layout, |_| {});
+        }
+        assert_eq!(kit.atlas_rest, 9);
+        kit.begin_frame(&layout);
+        assert_eq!(kit.atlas_rest, 8);
     }
 
     /// Frames until `draw` has all it waits for.
