@@ -69,17 +69,15 @@ mod fit;
 mod fonts;
 mod gallery;
 mod osd;
-mod states;
 
-use fh6_clusters::review::trip_so_far;
+use fh6_clusters::review::{DriveContext, Driver, STATES};
 use fh6_clusters::{catalog, registry};
 use fh6_core::{AppConfig, CarDatabase, FaceLight, LimiterStyle, LogoZone};
 use fh6_gpu::GpuContext;
 use fh6_kit::logo::{BrandId, LogoIndex};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
-use fh6_kit::{FrameInput, Kit, Layout, Logo, Palette, SignalSmoother, Tokens, View};
+use fh6_kit::{Kit, Layout, Logo, Palette, Tokens, View};
 use gallery::{Badges, Render};
-use states::STATES;
 use std::error::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -438,28 +436,16 @@ fn run() -> Result<()> {
                 (entry.make)(&mut setup)
             };
             kit.set_palette(palette);
-            let mut smoother = SignalSmoother::new();
-            let data = state.telemetry_for(args.max_rpm);
-            let mut t = 0.0;
-            for _ in 0..=args.frames {
-                let mut signals = smoother.update(&data, &cfg, &tokens, DT);
-                signals.trip = trip_so_far(&data);
-                cluster.update(&FrameInput {
-                    telemetry: &data,
-                    signals: &signals,
-                    dt: DT,
-                    t,
-                    config: &cfg,
-                    palette: &palette,
-                    tokens: &tokens,
-                    fonts,
-                    logo: &logo,
-                    view: View::Cockpit,
-                    limiter_style: cfg.limiter_style,
-                    reduced_flash: cfg.limiter_style.reduced_flash(),
-                });
-                t += DT;
-            }
+            let drive = DriveContext {
+                config: &cfg,
+                palette: &palette,
+                tokens: &tokens,
+                fonts,
+                logo: &logo,
+                view: View::Cockpit,
+                limiter_style: cfg.limiter_style,
+            };
+            Driver::new().settle_for(cluster.as_mut(), state, &drive, args.frames, DT, args.max_rpm);
             // Repeat the frame until every glyph it uses is in the atlas (16 are added per frame).
             let mut img = RgbaImage {
                 width: 0,
