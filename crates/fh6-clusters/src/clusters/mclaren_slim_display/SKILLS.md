@@ -48,19 +48,23 @@ From the code at `a9ff648f` and the direction check. Rows marked "proposal" are 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
 | Unfold | once at the first race start or on a driver request | motor trapezoid with 15% ramps. Welcome 0.60 s, mode change 2.10 s, rigid stops. Reverse at the current angle. | The strip sinks as the front turns toward the driver. At 45 degrees the far end narrows to 0.908 of the join. Gear and speed change panels together at 60 degrees. The lower edge disappears over 20 px. | Motor in use. Projection and handover under test until plate approval |
-| Handover of gear and speed to the strip | the fold angle | exact frame at 60 degrees, where the display has half its height; never both, never neither | text on the strip | drawn on v4.2, verify in code |
+| Handover of gear and speed to the strip | the fold angle | exact frame at 60 degrees, where the display has half its height; never both, never neither | text on the strip | v4.2, tested in the two-face projection and drawing commands. Check the live visibility again after glass |
 | Hinge glow, ghost sweep of the ring | the same move | only while it moves | kit | built |
 | Pointer | `rpm`, `rpm_rate` | token `needle` (0.070 s, ζ 0.75) with `Spring::update_tracking`. The 40 ms filtered rate contributes only in the direction of the actual sample interval. The pointer rests at the kit peak while held. On a shift it moves straight to the reading | sprite, `Painter::rotate_about` | sensor implemented, new artwork due |
 | Wake | the pointer's one value | 30 degrees behind it, fading to nothing (photo 09, at idle) | `Shape::arc` with `Gradient::conic` | proposal |
-| Ring band | the pointer's one value, `sig.limiter_held` | whole at every rpm: 0.20 ahead of the pointer, 0.45 behind it, full at the shift, about 60% on the limiter and for 0.5 s after it (the kit's hold, PR 183: no timer of our own) | kit | v4.1; the code still fills it up to the pointer |
+| Ring band | the pointer's one value, `sig.limiter_held` | whole at every rpm: 0.20 ahead of the pointer, 0.45 behind it, full at the shift, about 60% on the limiter and for 0.5 s after it (the kit's hold, PR 183: no timer of our own) | kit | Sport light in dial.rs, pending hardware |
 | Rim's end, gear, lamp, cockpit only | `shift_rpm`, `limiter_light_on(limiter_style)` | at the shift the rim's end goes red and the gear white on the frame; the lamp stays dark until the limiter, then strobes in 21 x 36 px | kit | v4.1 |
-| Strip fill, cursor, marks | `rpm` against `shift_rpm` | marks on the exact frame; the cursor takes the pointer's value | kit | the cursor alternates at 30 Hz |
+| Strip fill, cursor, marks | `rpm` against `shift_rpm` | marks on the exact frame; the cursor takes the pointer's value | kit | tested with the shared peak. Confirm on the limiter sequence |
 | Sector | `shift_rpm`, `limiter_light_on(limiter_style)` | steps on the frame; `Strobe::LIMITER` with a `StrobeClock` on the limiter only | kit | built |
-| Three blocks, approved | `rpm` against `shift_rpm` | green grows from 0.75 to 0.93, red from 0.93 to 1.00, blue comes on at shift. During a hold all three stay at 60% linear light. The separate end lamp measures 26 × 22 on Track and 26 × 18 folded | kit | proposal |
-| Gear | `gear` | changes on the frame. Proposal: `HeroGear`, 24 px out at 1.12 scale, then `fast` (0.168 s) | text | built without the entry |
+| Three blocks, approved | `rpm` against `shift_rpm` | green grows from 0.75 to 0.93, red from 0.93 to 1.00, blue comes on at shift. During a hold all three stay at 60% linear light. The separate end lamp measures 26 × 22 on Track and 26 × 18 folded | kit | tested in instruments.rs. Verify against the lit plates |
+| Gear | `gear` | changes on the frame. Keep one complete glyph on one face even during the fold | text | no extra entrance, matching the film |
 | Speed | `speed` | `TabularSpeed` | text | built |
-| Power, boost digits | `power`, `boost`; torque on a car that has shown no boost (RESEARCH.md 11.13 on the branch) |  `Hysteresis`, power 3 hp or 1% | text | to correct |
-| Drift fan | `Signals::slip_deg` | the blades spread to the side the car slides to; held at 0 under about 10 mph, where the angle is noise; a mark keeps the best angle of the run | kit over the blades | v4.1; today a G dot is built |
+| Power, boost digits | `power`, `boost`; torque on a car that has shown no boost (RESEARCH.md 11.13 on the branch) |  `Hysteresis`, power 3 hp or 1% | text | held since 1fefef0e |
+| Drift fan | `Signals::slip_deg` | the blades spread to the side the car slides to; held at 0 under about 10 mph, where the angle is noise; a mark keeps the best angle of the run | signed blades over the common axle | gauges.rs and lcd.rs. Keep the 80 ms filter from Signals and use 0.65° hysteresis for the digits |
+| Pressure or torque and power | boost, power, rpm, peak watts and the pedal | token `needle`. Stop at the target and cancel momentum on reversal. Change instrument with a closed throttle after the car shows boost | mirrored LCD needles | tested at 60, 120 and 144 Hz |
+| Throttle and brake | throttle and brake fractions | token `ribbon`, travel from 0 to 1, settle within 0.0001 | opposed bars | tested at all three rates |
+| Tyres | one Fahrenheit sample per wheel | 0.65 °C hysteresis after conversion. Hot on the exact frame at or above 100 °C. A lost sample clears just its own number and mark | digits and four lights | tested at the threshold and on recovery |
+| Track scale opening | seconds after the view change | measured arc positions at 0, 90, 200, 330 and 450 ms. Side fields from 330 to 500 ms | a changing circular arc, then fields on the same face | tested against the design. Clock to connect after hardware |
 | Light on the hardware | `g_lat` | `VirtualLight`, cross-fade of three keys; the pointer between its two nearest of 8 | sprites | built |
 
 ## Current build, 2026-12-22
@@ -69,9 +73,15 @@ The 720S uses one piece of hardware in each view. Each rolls over the same stack
 
 The build accepts `--only nap` for the source and `--only look` for the six proofs, including the nine shoulder crops. Each group of renders uses the shared Blender process. The masters go through the same light and finish as the proofs. A material test does not approve a plate.
 
+## Checking the instrument light
+
+First compare the 1:1 part against the film with beside_film.py. On the 5eaaab9a build the median lit pixel on each housing was 0.004. Roughness on its own changed very little. Inspect the eye reflection on the cover and the material change at the rolled corner. The brightest streak needs a soft falloff. Use the original scene in hero-scene for trials. Transfer lighting changes to the Rust recipe for any production keys, including the film finishing curve.
+
+Keep the ruler in output pixels. The small LCD studies use visual-review glance at 960 × 540 with 9 output pixels around each measurement. The earlier masks that scaled the margin down too are excluded. Use full-size stripes for the 60% hold. Isolating the shoulder or the white rail is a diagnostic only. Use the clear black directly above the red block for contrast. Preserve the mask coordinates and reported full-frame scores. See HANDOVER and masters/v42/actual60.
+
 ## Reuse
 
-- `common::label::logo_zone` for the logo, `common::gball`, `common::hero_gear`, `common::speed`, `common::lap` for the lap text.
+- `fh6_kit::logo::draw` with the shared brand fit and one zone per visible face. The compact uses its own position after the main merge. Use `common::speed::TabularSpeed` and the sampled lap from `readout.rs`.
 - `LimiterHold` and `Readout` in `porsche_analog/readout.rs`: private to that dash, so copy the pattern and its tests.
 - `fold.rs` is the only motor-driven fold in the project; other dashes may copy its `trapezoid`.
 - `tests.rs` holds shift and limiter tests for several cars.
@@ -90,7 +100,7 @@ cargo run --release -p visual-review -- flash <render folder>\MclarenSlimDisplay
 
 ## Gaps
 
-- No measured time for the real fold. McLaren's film (YouTube `PUHm-rzsbsI`) is the source to time.
+- The real change takes 2.0 to 2.1 s in McLaren’s film at 25 fps. See RESEARCH 11.14. The 0.60 s welcome is the shorter project choice.
 - No photo of a lit 765LT strip, and none of the display in Track mode with its shift lights in colour.
 - Check the nap from the verified ComfyUI master at 1:1 on both the sill and the cockpit roll.
 - KIT GAP: nothing in the kit bends a drawn group in perspective. Placing each group with `fold::project` avoids it.

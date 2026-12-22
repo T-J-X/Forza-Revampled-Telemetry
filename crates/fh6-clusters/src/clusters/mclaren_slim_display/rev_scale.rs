@@ -42,16 +42,25 @@ impl Scale {
         let full = (count * step) as f32;
         let shift =
             (!s.no_shift_cue && limit > 0. && finite(s.shift_rpm) > 0.).then_some(s.shift_rpm.min(limit) / full);
-        let fraction = |v| (finite(v) / full).clamp(0., 1.);
+        // Mechanical overshoot and a held peak can outlive a change of
+        // limiter. No illuminated mark can cross into the printed tail.
+        let stop = if limit > 0. { limit / full } else { 1. };
+        let fraction = |v| (finite(v) / full).clamp(0., stop);
         Self {
             step,
             count,
             full,
             shift,
-            limit: if limit > 0. { limit / full } else { 1. },
+            limit: stop,
             needle: fraction(pointer_rpm),
             light: fraction(s.light_rpm()),
         }
+    }
+
+    /// The rail changes colour at the live shift. Only the part ending
+    /// at the true cut can brighten. The following ink never animates.
+    pub fn sector(self) -> Option<(f32, f32)> {
+        self.shift.map(|u| (u, self.limit))
     }
 
     pub fn tick(self, i: u32) -> (f32, u32, bool) {
@@ -132,6 +141,27 @@ impl TrackArc {
         )
     }
 
+    /// Centre and outward normal angle for the kit's analytic arcs.
+    /// A flat Track scale is still the top of a 6044 px circle.
+    pub fn centre(self) -> Vec2 {
+        vec2(0., self.top + self.radius)
+    }
+
+    pub fn angle(self, u: f32) -> f32 {
+        self.start + self.span * u - core::f32::consts::FRAC_PI_2
+    }
+
+    pub fn band(self, from: f32, to: f32, inner: f32, outer: f32) -> fh6_kit::Shape<'static> {
+        fh6_kit::Shape::arc(
+            self.centre(),
+            self.radius + (outer + inner) * 0.5,
+            outer - inner,
+            self.angle(from),
+            self.span * (to - from),
+            fh6_kit::Cap::Butt,
+        )
+    }
+
     pub fn inner(self) -> f32 {
         -12. - 9. * self.open
     }
@@ -173,6 +203,66 @@ mod tests {
     }
 
     #[test]
+    fn the_cut_and_shift_use_packet_rpm_across_all_review_engines() {
+        for (cut, last) in [
+            (4500., 5000.),
+            (7000., 8000.),
+            (7050., 8000.),
+            (8700., 9000.),
+            (9500., 10000.),
+            (12000., 14000.),
+            (18000., 20000.),
+            (22500., 24000.),
+            (32000., 36000.),
+        ] {
+            for pct in [0.80, 0.97, 1.] {
+                let shift = fh6_kit::effective_shift_rpm(cut, pct);
+                let packet = Signals {
+                    shift_rpm: shift,
+                    // A different nominal maximum must not move the cut.
+                    max_rpm: cut + 800.,
+                    ..sample(cut, cut)
+                };
+                let s = Scale::sample(&packet, cut * 0.65);
+                assert_eq!(s.full, last);
+                assert!((s.limit * s.full - cut).abs() < 0.01);
+                assert_eq!(s.shift, Some(shift / last));
+                assert_eq!(s.sector(), Some((shift / last, cut / last)));
+                let over = Scale::sample(
+                    &Signals {
+                        limiter_held: true,
+                        limiter_peak_rpm: cut + 250.,
+                        ..packet
+                    },
+                    cut + 200.,
+                );
+                assert_eq!((over.needle, over.light), (s.limit, s.limit));
+                assert!(s.lamp() < s.limit && s.lamp() >= shift / last);
+                assert_eq!(s.light, s.limit);
+                assert!(s.needle < s.lamp());
+
+                let mut prev = 0.;
+                for i in 1..=s.count {
+                    let (u, text, _) = s.tick(i);
+                    assert_eq!(text * 1000, i * s.step);
+                    // Adjacent centres still have room for the two-digit
+                    // labels on the 450 px strip and the opening Track arc.
+                    assert!(Scale::strip_x(u) - Scale::strip_x(prev) >= 44.99);
+                    for t in [0., 0.035, 0.06, 0.09, 0.18, 0.33, 0.45] {
+                        let arc = TrackArc::at(t);
+                        let a = arc.point(prev, arc.inner() - 21., 0.);
+                        let b = arc.point(u, arc.inner() - 21., 0.);
+                        assert!((b.x - a.x).hypot(b.y - a.y) > 46.);
+                    }
+                    prev = u;
+                }
+                assert_eq!(prev, 1.);
+                assert!(s.limit < prev);
+            }
+        }
+    }
+
+    #[test]
     fn the_cut_and_the_lamp_follow_the_actual_signal_independently_of_advice() {
         let mut packet = sample(6750., 6950.);
         packet.max_rpm = 8700.;
@@ -183,6 +273,7 @@ mod tests {
         assert_eq!(s.full, 7000.);
         assert!(s.shift.is_none());
         assert!(!s.tick(7).2);
+        assert_eq!(s.sector(), None);
         assert!(s.lamp() < s.limit && s.lamp() > 0.95);
         assert_eq!(s.light, s.needle);
         assert!((Scale::strip_x(s.light) - 94.5).abs() < 0.001);
@@ -218,6 +309,33 @@ mod tests {
         assert_eq!(TrackArc::at(0.33).blocks, 0.);
         assert!(TrackArc::at(0.45).blocks > 0.9999);
         assert!(end.panels > 0.9999);
+    }
+
+    #[test]
+    fn the_drawn_rails_land_on_both_edges_of_their_datums() {
+        for ms in 0..=450 {
+            let cv = TrackArc::at(ms as f32 / 1000.);
+            for (start, end) in [(0., 0.05), (0.05, 0.50), (0.89, 1.)] {
+                let fh6_kit::Shape::Arc {
+                    center,
+                    radius,
+                    thickness,
+                    start: a,
+                    sweep,
+                    ..
+                } = cv.band(start, end, cv.inner(), -3.)
+                else {
+                    panic!("expected an arc")
+                };
+                for (u, theta) in [(start, a), (end, a + sweep)] {
+                    for (r, ofs) in [(radius - thickness * 0.5, cv.inner()), (radius + thickness * 0.5, -3.)] {
+                        let actual = center + vec2(theta.cos(), theta.sin()) * r;
+                        let err = actual - cv.point(u, ofs, 0.);
+                        assert!(err.x.hypot(err.y) < 0.003, "{ms} ms, {u}, {err:?}");
+                    }
+                }
+            }
+        }
     }
 
     #[test]

@@ -79,3 +79,21 @@ The first layout put the channel and relief car in separate renders, so neither 
 ### 2026-12-22 · First film light trials
 
 Board 195 cleared the shared draft d3eadb37 for comparison. Keep both optional features in bpy.rs, floats and unseen. The six output scenes use the shared film rig at the centre of their camera frame. The study compares twill at 0.21, 0.29 and 0.37 paired with satin gunmetal at 0.24, 0.33 and 0.42. The lamp drive preserves its lit core while the enamel uses the same exposure as the dial. The full set must wait for PR 268 on main. The geometry tests and 33 dash tests passed before the rig change.
+
+### 2026-12-22 · Sport, Track and slim light
+
+The drawing commands for the dial, scales, lamps and side fields use the board dimensions. A wgpu NOOP device recorded their scene signatures in the unit tests. It checks which page carries gear and speed. The actual screen and its frame still need to be measured together. The older live picture remains in place until the housing review. Gear changes use an immediate whole glyph, as in the film. An extra entry animation would make the number change size at the handover.
+
+54 tests passed, including pressure to torque selection, pedal reversals and precise stops at 60, 120 and 144 Hz. The kit already filters slip. Only its number uses a dead band. Each tyre has its own held number. The raw sample drives the warning at 100 °C and the coloured mark, even if the displayed number stays the same. The measured 2.10 s fold and the separate 0.60 s welcome remain in force. See masters/v42/mc-lcd8.log.
+
+The desk supplied the film lettering in message 229. TJX asked for "Only the words the extracted in this font and color" and "At the same size a car logo or name would be shown". In the first Sport study the 1024 × 457 source occupies 127.72 × 57.00 in the original zone. See masters/v42/pearl/side.png. Keep the in-game logo driven by the car and the menu.
+
+## LCD tests and first film light, 22 December 2026
+
+Messages 258 and 263 supersede the earlier logo level. Only the source pearl lettering is used at 0.60 in the current proofs. The logo's lowest measured contrast in the four small studies is 4.5. The two dimmed-car tests agreed at every opaque pixel. The first red block sample included neighbouring lights. The folded brow and white scale also raised the dark reading under blur. Lead Design measured the block against black, passed it in 313 and requested the same red as Track in both views. Keep the blocks at 60% linear on the limiter.
+
+Lead Design answered the fully lit red rail in 277. Keep the last number printed and light the sector only between shift and cut. At the far end of the line show the cut in the same white as the tick marks. The extension uses 0.375 of the resting red under all three Face light settings. Even a held peak from above a new limit ends at the cut. The stage tests pass at nine limiters and three shift settings. See HANDOVER for the complete list.
+
+The 5eaaab9a light trial used the program of GitHub run 51170645712. The ring, coupe and rolled sill disappear at the first exposure. The edge of the reflecting card shows in the lower right pane. The six first views and nine shoulder finishes remain on the drive with their film sheets. A second studio trial investigates the source size, angle and exposure. These pictures are evidence of what needs to change.
+
+Messages 306 and 313 approve the more legible small values at the original positions. Track uses Saira 700 for drift, power, boost and the 22 px best time. The Sport best time is 24 px. Both best times use white live figures. The long pedal outline shows only at rest, leaving a dark gap beside the active bar.

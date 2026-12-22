@@ -6,6 +6,8 @@ use fh6_kit::cluster::{Gear, Signals};
 use fh6_kit::{Hysteresis, Spring, SpringSpec};
 
 use super::finite;
+use core::fmt::Write as _;
+use fh6_kit::StackStr;
 
 const W_PER_HP: f32 = 745.7;
 const PSI_TO_BAR: f32 = 0.068_947_6;
@@ -54,6 +56,144 @@ impl Stage {
     }
 }
 
+/// The trip counter runs at packet rate on the receiver, including the
+/// time the driver spends in another view. Never integrate render dt.
+pub(super) fn distance(s: &Signals) -> f64 {
+    let trip = s.trip;
+    if trip.car_ordinal == s.car_ordinal && trip.distance_m.is_finite() {
+        trip.distance_m.max(0.)
+    } else {
+        0.
+    }
+}
+
+/// Round once, before dividing into minutes and seconds. At 59.96 s
+/// this advances to 1:00.0 instead of displaying a sixty-second field.
+pub(super) fn time_text(seconds: f32) -> StackStr<16> {
+    let tenths = (finite(seconds).clamp(0., 59999.9) * 10.).round() as u32;
+    let mut out = StackStr::new();
+    let _ = write!(out, "{}:{:02}.{}", tenths / 600, tenths / 10 % 60, tenths % 10);
+    out
+}
+
+pub(super) fn trip_text(s: &Signals) -> StackStr<16> {
+    let (metres, unit) = match s.unit {
+        SpeedUnit::Mph => (super::M_PER_MILE, "mi"),
+        SpeedUnit::Kmh => (1000., "km"),
+    };
+    let mut out = StackStr::new();
+    let value = distance(s) / metres;
+    if value < 999.95 {
+        let _ = write!(out, "{value:.1} {unit}");
+    } else {
+        let _ = write!(out, "{:.0} {unit}", value.min(999999.));
+    }
+    out
+}
+
+/// Only a real tyre sample gets a temperature or a coloured mark. A
+/// missing fourth value cannot turn into minus 18 degrees on screen.
+pub(super) fn temperature(degrees_f: f32) -> Option<f32> {
+    (degrees_f.is_finite() && degrees_f > 0.).then(|| ((degrees_f - 32.) * 5. / 9.).clamp(-99., 999.))
+}
+
+/// Wheel colour and the 100 °C warning use the unrounded packet. Only
+/// the number on the panel has a dead band.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Tyre {
+    pub celsius: f32,
+    pub degrees: i64,
+}
+
+impl Tyre {
+    pub fn hot(self) -> bool {
+        self.celsius >= super::TYRE_HOT_C
+    }
+}
+
+/// The two side needles and the pedal strips have end stops. They
+/// can never read beyond the sampled pressure, power or pedal travel.
+#[derive(Clone, Copy, Debug)]
+struct Travel {
+    spring: Spring,
+}
+
+impl Travel {
+    fn new(spec: SpringSpec) -> Self {
+        Self {
+            spring: Spring::new(spec, 0.),
+        }
+    }
+
+    fn sample(&mut self, value: f32, dt: f32, reset: bool) -> f32 {
+        let target = finite(value).clamp(0., 1.);
+        let prior = self.spring.value();
+        if reset || !dt.is_finite() || dt <= 0. || dt > 0.1 || (target - prior).abs() <= 0.0001 {
+            self.spring.reset(target);
+            return target;
+        }
+        // A reversal discards the previous velocity before it can
+        // drive the mark farther from the packet for a frame.
+        if (target - prior) * self.spring.velocity() < 0. {
+            self.spring.reset(prior);
+        }
+        let next = self.spring.update(target, dt);
+        if (target - prior) * (target - next) <= 0. || (target - next).abs() <= 0.0001 {
+            self.spring.reset(target);
+            return target;
+        }
+        next
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct Lap {
+    current: Option<f32>,
+    best: Option<f32>,
+}
+
+impl Lap {
+    /// The best belongs to the active lap. Never display a previous
+    /// race's best on its own after the driver returns to free roam.
+    pub fn times(self) -> Option<(f32, Option<f32>)> {
+        Some((self.current?, self.best))
+    }
+
+    pub fn sample(tm: &FH6TelemetryData) -> Self {
+        let seconds = finite(tm.current_lap).max(0.);
+        let best = finite(tm.best_lap);
+        let active = tm.lap_number > 0 || seconds > 0.;
+        Self {
+            current: active.then_some(seconds),
+            best: (active && best > 0.).then_some(best),
+        }
+    }
+}
+
+/// Gauges use watts, bar and N m before unit conversion. Their scales
+/// can extend to a higher peak with the same car. The unnumbered marks
+/// start at the board values, never a fabricated maximum on the readout.
+#[derive(Debug, Clone, Copy, Default)]
+struct Range {
+    watts: f32,
+    bar: f32,
+    torque: f32,
+}
+
+impl Range {
+    fn track(&mut self, s: &Signals, watts: f32, bar: f32, torque: f32) {
+        if !s.race_on {
+            return;
+        }
+        if s.trip.car_ordinal == s.car_ordinal {
+            self.watts = self.watts.max(finite(s.trip.peak_power_w));
+        }
+        self.watts = self.watts.max(watts);
+        self.bar = self.bar.max(bar);
+        self.torque = self.torque.max(torque);
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Readout {
     needle: Spring,
@@ -68,6 +208,15 @@ pub(super) struct Readout {
     power_filter: Hysteresis,
     torque_filter: Hysteresis,
     pressure_filter: Hysteresis,
+    range: Range,
+    sides: [Travel; 2],
+    pedal_motion: [Travel; 2],
+    drift_filter: Hysteresis,
+    tyre_filter: [Hysteresis; 4],
+    pub tyres: [Option<Tyre>; 4],
+    pub drift_degrees: i64,
+    pub pedals: [f32; 2],
+    pub gauges: [f32; 2],
     pub power: i64,
     pub left: Left,
     pub drift: f32,
@@ -76,7 +225,7 @@ pub(super) struct Readout {
 }
 
 impl Readout {
-    pub fn new(spec: SpringSpec) -> Self {
+    pub fn new(spec: SpringSpec, ribbon: SpringSpec) -> Self {
         Self {
             needle: Spring::new(spec, 0.),
             previous_target: 0.,
@@ -84,6 +233,15 @@ impl Readout {
             gear: Gear::default(),
             racing: false,
             pressure_seen: false,
+            range: Range::default(),
+            sides: [Travel::new(spec); 2],
+            pedal_motion: [Travel::new(ribbon); 2],
+            drift_filter: Hysteresis::new(0., 0.65),
+            tyre_filter: [Hysteresis::new(0., 0.65); 4],
+            tyres: [None; 4],
+            drift_degrees: 0,
+            pedals: [0.; 2],
+            gauges: [0.; 2],
             show_bar: false,
             power_unit: PowerUnit::Hp,
             speed_unit: SpeedUnit::Mph,
@@ -133,27 +291,57 @@ impl Readout {
         }
     }
 
+    fn update_tyres(&mut self, tm: &FH6TelemetryData, start: bool) {
+        let samples = [tm.tire_temp_fl, tm.tire_temp_fr, tm.tire_temp_rl, tm.tire_temp_rr];
+        for (i, raw) in samples.into_iter().enumerate() {
+            let Some(celsius) = temperature(raw) else {
+                self.tyres[i] = None;
+                continue;
+            };
+            let hot = celsius >= super::TYRE_HOT_C;
+            let filter = &mut self.tyre_filter[i];
+            if start || self.tyres[i].is_none_or(|previous| previous.hot() != hot) {
+                *filter = Hysteresis::new(celsius, 0.65);
+            }
+            let degrees = filter.update(celsius);
+            self.tyres[i] = Some(Tyre { celsius, degrees });
+        }
+    }
+
+    fn update_fan(&mut self, s: &Signals, start: bool) {
+        if start {
+            self.peak = 0.;
+        }
+        // Signals already smooths slip over 80 ms. The blades follow that
+        // angle directly. The number ignores jitter at the half degree.
+        self.drift = if s.race_on && finite(s.speed_ms).abs() >= DRIFT_CUTOFF_MS {
+            finite(s.slip_deg).clamp(-60., 60.)
+        } else {
+            0.
+        };
+        if start || self.drift == 0. {
+            self.drift_filter = Hysteresis::new(self.drift.abs(), 0.65);
+        }
+        self.drift_degrees = self.drift_filter.update(self.drift.abs());
+        if self.drift.abs() > self.peak.abs() {
+            self.peak = self.drift;
+        }
+    }
+
     pub fn update(&mut self, s: &Signals, tm: &FH6TelemetryData, dt: f32) {
         let changed = self.car != Some(s.car_ordinal);
         let start = changed || (s.race_on && !self.racing);
         if changed {
+            self.range = Range::default();
             self.pressure_seen = false;
             self.show_bar = false;
         }
         let rpm = finite(s.rpm).max(0.);
         self.stage = Stage::from_signals(s);
         self.update_pointer(s, rpm, finite(dt), start || self.gear != s.gear);
-        if start {
-            self.peak = 0.;
-        }
-        self.drift = if s.race_on && finite(s.speed_ms).abs() >= DRIFT_CUTOFF_MS {
-            finite(s.slip_deg).clamp(-60., 60.)
-        } else {
-            0.
-        };
-        if self.drift.abs() > self.peak.abs() {
-            self.peak = self.drift;
-        }
+        self.update_fan(s, start);
+        self.update_tyres(tm, start);
+        let was_bar = self.show_bar;
 
         let bar = (finite(tm.boost_psi) * PSI_TO_BAR).clamp(0., 9.9);
         // A positive pressure is evidence of a turbo. A period of vacuum
@@ -212,6 +400,23 @@ impl Readout {
         } else {
             Left::Torque(torque, unit)
         };
+        let torque_nm = finite(nm).clamp(0., 9999.);
+        self.range.track(s, watts, bar, torque_nm);
+        let left_fraction = if self.show_bar {
+            bar / self.range.bar.max(1.5)
+        } else {
+            torque_nm / self.range.torque.max(800.)
+        };
+        let reset = start || !s.race_on;
+        let power_fraction = watts / self.range.watts.max(800. * W_PER_HP);
+        self.gauges = [
+            self.sides[0].sample(left_fraction, dt, reset || was_bar != self.show_bar),
+            self.sides[1].sample(power_fraction, dt, reset),
+        ];
+        self.pedals = [
+            self.pedal_motion[0].sample(s.throttle, dt, reset),
+            self.pedal_motion[1].sample(s.brake, dt, reset),
+        ];
         self.car = Some(s.car_ordinal);
         self.gear = s.gear;
         self.racing = s.race_on;
@@ -240,7 +445,7 @@ mod tests {
     }
 
     fn reader() -> Readout {
-        Readout::new(SpringSpec::new(0.070, 0.75))
+        Readout::new(SpringSpec::new(0.070, 0.75), SpringSpec::new(0.070, 0.90))
     }
 
     #[test]
@@ -454,5 +659,178 @@ mod tests {
         assert_eq!(r.power, 0);
         assert_eq!(r.stage.fill, [0.; 3]);
         assert_eq!(r.left, Left::Torque(0, "LB FT"));
+    }
+
+    #[test]
+    fn miles_survive_camera_changes_and_do_not_cross_a_car_change() {
+        let mut s = car(1250.);
+        s.trip.car_ordinal = 47;
+        s.trip.distance_m = 1609.344;
+        assert_eq!(distance(&s), 1609.344);
+        assert_eq!(trip_text(&s).as_str(), "1.0 mi");
+        s.unit = SpeedUnit::Kmh;
+        assert_eq!(trip_text(&s).as_str(), "1.6 km");
+        s.race_on = false;
+        s.speed_ms = 0.;
+        assert_eq!(distance(&s), 1609.344);
+        s.trip.distance_m = f64::NAN;
+        assert_eq!(distance(&s), 0.);
+        s.trip.distance_m = 5000.;
+        s.car_ordinal = 48;
+        assert_eq!(distance(&s), 0.);
+    }
+
+    #[test]
+    fn each_missing_tyre_stays_absent_and_no_best_time_is_invented() {
+        assert_eq!(time_text(59.96).as_str(), "1:00.0");
+        assert_eq!(time_text(120.1).as_str(), "2:00.1");
+        assert_eq!(time_text(95.62).as_str(), "1:35.6");
+        assert_eq!(temperature(32.), Some(0.));
+        assert_eq!(temperature(77.), Some(25.));
+        assert_eq!(temperature(194.), Some(90.));
+        let t = [212., 0., -1., f32::NAN].map(temperature);
+        assert_eq!(t, [Some(100.), None, None, None]);
+        let mut tm = FH6TelemetryData {
+            best_lap: 95.62,
+            ..FH6TelemetryData::default()
+        };
+        let lap = Lap::sample(&tm);
+        assert_eq!(lap.times(), None);
+        tm.current_lap = 32.74;
+        assert_eq!(Lap::sample(&tm).times(), Some((32.74, Some(95.62))));
+        tm.best_lap = f32::NAN;
+        assert_eq!(Lap::sample(&tm).times(), Some((32.74, None)));
+        tm.lap_number = 1;
+        tm.current_lap = 0.;
+        assert_eq!(Lap::sample(&tm).times(), Some((0., None)));
+    }
+
+    #[test]
+    fn power_and_pressure_keep_the_same_geometry_on_a_unit_change() {
+        let mut r = reader();
+        let mut s = car(7000.);
+        s.trip.car_ordinal = s.car_ordinal;
+        s.trip.peak_power_w = 1200. * W_PER_HP;
+        s.throttle = 0.;
+        let mut tm = FH6TelemetryData {
+            power_watts: 600. * W_PER_HP,
+            boost_psi: 2. / PSI_TO_BAR,
+            ..FH6TelemetryData::default()
+        };
+        r.update(&s, &tm, 0.016);
+        assert_eq!(r.gauges, [1., 0.5]);
+        tm.boost_psi *= 0.25;
+        // A unit change midway through the movement must leave the two
+        // physical marks exactly where the metric version would be.
+        let mut original = r;
+        original.update(&s, &tm, 0.016);
+        s.unit = SpeedUnit::Kmh;
+        s.power_unit = PowerUnit::Kw;
+        r.update(&s, &tm, 0.016);
+        assert_eq!(r.gauges, original.gauges);
+        assert!(r.gauges[0] > 0.25 && r.gauges[0] < 1.);
+        for _ in 0..10 {
+            r.update(&s, &tm, 0.016);
+        }
+        assert_eq!(r.gauges, [0.25, 0.5]);
+        assert_eq!(r.power, 447);
+        s.car_ordinal = 52;
+        tm.boost_psi = 0.;
+        r.update(&s, &tm, 0.016);
+        assert!((r.gauges[1] - 0.75).abs() < 0.0001);
+        assert!(matches!(r.left, Left::Torque(..)));
+    }
+
+    #[test]
+    fn at_sixty_to_144_hz_side_marks_stop_on_the_packet_at_both_ends() {
+        for hz in [60, 120, 144] {
+            let dt = 1. / hz as f32;
+            let mut s = car(6100.);
+            let mut tm = FH6TelemetryData::default();
+            let mut r = reader();
+            r.update(&s, &tm, dt);
+            for (input, power) in [(1., 800.), (0.5, 400.), (0., 0.)] {
+                tm.power_watts = power * W_PER_HP;
+                s.brake = 0.6 * input;
+                s.throttle = input;
+                for _ in 0..hz / 3 {
+                    let old = [r.pedals[0], r.pedals[1], r.gauges[1]];
+                    r.update(&s, &tm, dt);
+                    for ((prev, next), target) in old
+                        .into_iter()
+                        .zip([r.pedals[0], r.pedals[1], r.gauges[1]])
+                        .zip([s.throttle, s.brake, input])
+                    {
+                        assert!((prev.min(target)..=prev.max(target)).contains(&next));
+                    }
+                }
+                assert_eq!(r.gauges[1], input);
+                assert_eq!(r.pedals, [s.throttle, s.brake]);
+            }
+            // The same spring also has to reverse from its current position.
+            let mut slide = Travel::new(SpringSpec::new(0.07, 0.75));
+            let rising = slide.sample(1., dt, false);
+            assert!(rising > 0. && rising < 1.);
+            let falling = slide.sample(0., dt, false);
+            assert!(falling >= 0. && falling < rising);
+            assert_eq!(slide.sample(0.7, f32::NAN, false), 0.7);
+            assert_eq!(slide.sample(f32::INFINITY, dt, true), 0.);
+        }
+    }
+
+    #[test]
+    fn four_tyre_numbers_hold_independently_but_the_warning_never_waits() {
+        let mut s = car(6100.);
+        let mut r = reader();
+        let mut tm = FH6TelemetryData {
+            tire_temp_fl: 194.,
+            tire_temp_fr: 212.,
+            tire_temp_rl: 32.,
+            tire_temp_rr: f32::NAN,
+            ..FH6TelemetryData::default()
+        };
+        let degrees = |r: &Readout| r.tyres.map(|t| t.map(|t| t.degrees));
+        let warning = |r: &Readout| r.tyres.map(|t| t.is_some_and(Tyre::hot));
+        r.update(&s, &tm, 1. / 60.);
+        assert_eq!(degrees(&r), [Some(90), Some(100), Some(0), None]);
+        assert_eq!(warning(&r), [false, true, false, false]);
+        for f in [195., 194.88, 195.04, 194.91] {
+            tm.tire_temp_fl = f;
+            tm.tire_temp_fr = 211.99;
+            tm.tire_temp_rl = 0.;
+            tm.tire_temp_rr = 212.;
+            r.update(&s, &tm, 1. / 144.);
+            assert_eq!(degrees(&r), [Some(90), Some(100), None, Some(100)]);
+            assert_eq!(warning(&r), [false, false, false, true]);
+        }
+        tm.tire_temp_fl = 195.3;
+        tm.tire_temp_fr = 212.;
+        tm.tire_temp_rl = 33.;
+        tm.tire_temp_rr = -1.;
+        r.update(&s, &tm, 1. / 144.);
+        assert_eq!(degrees(&r), [Some(91), Some(100), Some(1), None]);
+        assert_eq!(warning(&r), [false, true, false, false]);
+        s.car_ordinal += 1;
+        tm.tire_temp_fl = 194.8;
+        r.update(&s, &tm, 1. / 144.);
+        assert_eq!(degrees(&r)[0], Some(90));
+    }
+
+    #[test]
+    fn fan_stays_on_the_kit_angle_while_the_degree_figure_holds() {
+        let mut s = car(4900.);
+        let mut r = reader();
+        let tm = FH6TelemetryData::default();
+        s.speed_ms = 12.;
+        for (beta, digit) in [(18., 18), (18.51, 18), (18.44, 18), (-18.68, 19), (-18.4, 19)] {
+            s.slip_deg = beta;
+            r.update(&s, &tm, 1. / 120.);
+            assert_eq!(r.drift, beta);
+            assert_eq!(r.drift_degrees, digit);
+        }
+        assert_eq!(r.peak, -18.68);
+        s.speed_ms = 1.;
+        r.update(&s, &tm, 1. / 120.);
+        assert_eq!((r.drift, r.drift_degrees), (0., 0));
     }
 }

@@ -2,6 +2,10 @@
 
 ## Now
 
+- 23:32 UTC. The first 40 sample run on 5eaaab9a produced six parts and nine finish tests. The housings fail the film comparison at 1:1. The lid's lower right reflects a sharp corner and the metal and model car are too dark. All 15 first sheets and their release fingerprint are under masters/v42/film-5eaaab9a. The white lacquer and edge are separate from the unlit housings.
+- See HANDOVER.md for the RL1 to RL22 evidence, the earlier folded drafts at 1.00, the four layout checks at 0.74 and the original wide red probe and the ruling on its placement. The approval in message 277 is implemented in the LCD tests. The scale beyond the cut uses stationary print and the cut is marked in white. All 57 tests passed on this revision. The subsequent small type changes are in the same test path under messages 306 and 313. Keep Track red on the folded strip.
+- Materials and kit work remain separate. A look test cannot go into the live kit. Pass the actual plates with the film, the real-car photos, asset review and Lead Design first.
+
 - 2026-12-22, 19:28 UTC. Lead Design passed the Track page, slim display, opening and fold in v4.2. The revised strip has a continuous 9 px sweep to the blade. Use 60% linear light for **all three** blocks during the hold. Check the red block on the first render. The follow-up board under revision60 measures 0.602, 0.601 and 0.602. The printed white copied from the car is capped at 0.75 with Face light. The fan stays at 0.20. Only the 26 px warm-white lamp flashes.
 - Source of truth after R0 is the post_r0 sheet under boards/v4_2_codex/review and the two findings there and under review/R0_v4_1_review_orch-reviewers. The main merge at c85185e2 includes the fixed tile path, batch Blender, and five optional features in the scene builder. See the shared approvals in HISTORY.md.
 
@@ -27,15 +31,18 @@
 - All 11 assembly tests pass, including the cabin air gap, the compact and both needles. All 33 movement, calibration and readout tests pass. At 0, 90, 200, 330 and 450 ms, the model is within 0.225 px of the printed arc on median. See masters/v42/rail-fit.log and mc-calibrate1.log. Integrate the new calibration with the live face after the material review.
 - Board 195 cleared d3eadb37 for light trials in the draft. PR 268 must reach main before the production run. The six proofs use the same Rig::film and the same virtual eye offset. The nine shoulder crops isolate the roughness of the twill and satin land under fixed lighting.
 
+- 22:24 UTC. The lamp and scale, type placement, both side gauges, fan and tyre lights now have 54 passing dash tests. The NOOP device records the three pages and checks the handover. There is no new live screenshot at this step. `dial.rs`, `lcd.rs`, `gauges.rs`, `instruments.rs`, `projection.rs` and `rev_scale.rs` stay test-only until the plates pass stage 4. See masters/v42/mc-lcd8.log and pearl/side.png.
+- Message 229 supplied the pearl TJX dial logo. Review it in each zone, without a second line or tint. The shared code comes from main. Test the bevel over the dimmed Alpine and Subaru with the vehicle-specific cover in place.
+
 ## Next action
 
-Run `--only look` from the exact checked build. Put the rest keys beside the film before measuring the aperture, shadow, ring, tips, car and plane of the glass. Compare the numbered shoulder tests to photo 05.
+Check masters/v42/studio1 against the film, then photo 05 and photo 09. Transfer the selected light to the recipe, repeat all keys on the approved rig and recheck the held red against the actual folded brow.
 
 ## Left, in order
 
 ### 1. Board v4.1, everything in one R0
 Lane: Penpot, a review
-One request holds the hood and the cockpit at idle, cruise, shift and limiter; the folded state; the fold's key frames, with gear and speed on exactly one face in each; free roam with no lap and no tyre values, never dashes; a car with boost and one without; the compact layout of 1200 x 540; and the Porsche logo or TJX, readable at 1:1, in every frame. Beside it: photo 05, photo 09, a film still and crops of the drawn hardware at one scale. The same request asks the rulings under "Open questions", so that nobody has to ask twice. Not on the sheet of 09:48: free roam, a car without boost, the three blocks beside the swelling band, the name TJX.
+One request holds the hood and the cockpit at idle, cruise, shift and limiter; the folded state; the fold's key frames, with gear and speed on exactly one face in each; free roam with no lap and no tyre values, never dashes; a car with boost and one without; the compact layout of 1200 x 540; and the review badge, readable at 1:1, in every frame. Beside it: photo 05, photo 09, a film still and crops of the drawn hardware at one scale. The same request asks the rulings under "Open questions", so that nobody has to ask twice. Not on the sheet of 09:48: free roam, a car without boost, the three blocks beside the swelling band, the name TJX.
 Done when: every zone passes its glance line (gear 7:1, live 4.5:1, printed 2.5:1), a blind read names build-up, shift and limiter, the strobe box is at most 42 px, and orch-supercar and then Lead · Design say yes.
 - Done: yes, v4.1 and v4.2, 2026-12-22.
 
@@ -52,13 +59,12 @@ Done when: the render matches v4 at 1:1 in both views and folded, and the dash's
 - Done: no
 
 ### 4. Time the fold
-Lane: research
-Done when: the opening is measured frame by frame from McLaren's film and set in `fold.rs`, or RESEARCH.md says that it cannot be measured and 0.6 s is our choice.
-- Done: no
+The film runs at 25 fps. It starts moving at 13.45 to 13.55 s and stops at 15.55 s. RESEARCH 11.14 and the motor tests cover the measured 2.10 s travel. Only the welcome uses our 0.60 s choice.
+- Done: yes
 
 ### 5. Verify
-Lane: a build slot, the 3070, WSL goldens
-Done when: the flash audit passes on at least 60 limiter frames with at most three flashes in any second and names no 30 Hz part, every still part stays at the level that R0 passed, the pointer shows no double image between two keys, the blind read is 8 of 8, the live bench is inside the budget, and the goldens match twice on WSL lavapipe.
+Lane: a build slot, the 3070, GitHub goldens
+Done when: the flash audit passes on at least 60 limiter frames with at most three flashes in any second and names no 30 Hz part, every still part stays at the level that R0 passed, the pointer shows no double image between two keys, the blind read is 8 of 8, the live bench is inside the budget, and the new goldens pass on GitHub on the same head.
 - Done: no
 
 ### 6. Handover, closing review, panel, merge
@@ -66,14 +72,9 @@ Lane: a review, a panel seat, a build slot, WSL goldens
 Done when: every closing line is answered, orch-supercar has run the six-lead panel, each confirmed finding is fixed, and `MERGED MclarenSlimDisplay` is posted.
 - Done: no
 
-## While you wait
+## Work during the plate review
 
-- **Pointer and digits:** write a `readout.rs` with no `Painter`: a pointer on the `needle` token that rests on the peak, and `Hysteresis` for power and boost. Test it at 60, 120 and 144 Hz and through a limiter bounce.
-- **Fold:** give `fold.rs` a function that places a group at its own height. Test 0.91 at 45 degrees, and that gear and speed are always on exactly one of the two faces.
-- **Recipe:** write the v4 shapes into `tools/asset-forge/src/recipes/mclaren_slim_display.rs`: spear, ring with wedge seats and tab, fan blades, cowl with brow and throat, soft edge, short knuckles. Shapes need no render.
-- **Folded state:** run `visual-review glance` on the drafts `v41_slim_cruise.png` and `v41_slim_shift.png`, and at 0.74 of their size on all four layouts. Note the result in `HANDOVER.md`.
-- **RESEARCH.md:** section 11.10 on the branch corrects the speed's box and the band. Still wrong in 11.3: the caps in photo 05 are 0.21 h for the gear, 0.17 h for the speed and 0.075 h for the numerals, not 55, 40 and 30%. Add from the Senna handbook the shift lights, the swap of gear and speed, the moving red number and the four fold settings (page 4.15), and from photo 10 the fold's direction.
-- **Evidence:** open `HANDOVER.md` with RL1 to RL22 and what is already measured: strobe box 28 x 31 px, GPU 0.130 to 0.214 ms, gear and speed 8 of 8 in the blind read.
+The measurements, Senna handbook findings, fold direction and RL record are now in RESEARCH and HANDOVER. Retest the projection and readings after every fit change. Keep each print and light layer detached from the moving hardware until the approval of the plates.
 
 ## Questions recorded before the 11:55 ruling
 

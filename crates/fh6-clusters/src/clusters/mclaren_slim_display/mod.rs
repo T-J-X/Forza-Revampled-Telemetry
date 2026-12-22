@@ -26,14 +26,22 @@
 //!
 //! The cockpit view draws the same layout scaled into its envelope until orch-supercar rules on
 //! the cockpit (mail row 2026-12-16 14:12).
+#[cfg(test)]
+mod dial;
 mod fold;
 // Exercise the two board surfaces while the physical plates are in review.
+#[cfg(test)]
+mod gauges;
 mod hardware;
 #[cfg(test)]
+mod instruments;
+#[cfg(test)]
+mod lcd;
+#[cfg(test)]
 mod projection;
+mod readout;
 #[cfg(test)]
 mod rev_scale;
-mod readout;
 
 use readout::{Left, Readout};
 
@@ -215,12 +223,7 @@ pub struct MclarenSlimDisplay {
     limiter_style: LimiterStyle,
     t: f32,
     folder: Folder,
-    /// Metres driven since this view was entered, while racing.
-    trip_m: f64,
-    lap_s: f32,
-    lap_shown: bool,
-    tyre_c: [f32; 4],
-    tyres_sent: bool,
+    lap: readout::Lap,
     readout: Readout,
     drive: &'static str,
 }
@@ -252,12 +255,8 @@ impl MclarenSlimDisplay {
             limiter_style: LimiterStyle::default(),
             t: 0.0,
             folder: Folder::new(),
-            trip_m: 0.0,
-            lap_s: 0.0,
-            lap_shown: false,
-            tyre_c: [0.0; 4],
-            tyres_sent: false,
-            readout: Readout::new(setup.tokens.springs.needle),
+            lap: readout::Lap::default(),
+            readout: Readout::new(setup.tokens.springs.needle, setup.tokens.springs.ribbon),
             drive: "",
         }
     }
@@ -370,16 +369,7 @@ impl Cluster for MclarenSlimDisplay {
         self.light.update(sig.g_lat, dt);
 
         let tm = input.telemetry;
-        if sig.race_on {
-            self.trip_m += f64::from(finite(sig.speed_ms).max(0.0)) * f64::from(dt);
-        }
-        self.lap_s = finite(tm.current_lap).max(0.0);
-        self.lap_shown = tm.lap_number > 0 || self.lap_s > 0.0;
-        let raw = [tm.tire_temp_fl, tm.tire_temp_fr, tm.tire_temp_rl, tm.tire_temp_rr];
-        self.tyres_sent = raw.iter().any(|&r| finite(r) > 0.0);
-        for (c, r) in self.tyre_c.iter_mut().zip(raw) {
-            *c = ((finite(r) - 32.0) * (5.0 / 9.0)).clamp(-99.0, 999.0);
-        }
+        self.lap = readout::Lap::sample(tm);
         self.readout.update(&sig, tm, dt);
         self.drive = match tm.drivetrain_type {
             0 => "FWD",
@@ -819,33 +809,22 @@ impl MclarenSlimDisplay {
             }
         }
         let label = self.style(self.faces.label, 17.0, STAT, Align::Left);
-        key_text(p, vec2(LAP_X, -15.0), "LAP", &label);
-        buf.clear();
-        if self.lap_shown {
-            let t = self.lap_s.min(5999.9);
-            let m = (t / 60.0).floor();
-            let _ = write!(buf, "{}:{:04.1}", m as i64, t - m * 60.0);
-        } else {
-            let _ = write!(buf, "-:--.-");
+        if let Some((t, _)) = self.lap.times() {
+            key_text(p, vec2(LAP_X, -15.0), "LAP", &label);
+            let lap = readout::time_text(t);
+            key_text(
+                p,
+                vec2(LAP_X, 22.),
+                lap.as_str(),
+                &self.style(self.faces.figures, 40., RD, Align::Left).tabular(),
+            );
         }
-        let ink = if self.lap_shown { RD } else { STAT };
-        key_text(
-            p,
-            vec2(LAP_X, 22.0),
-            buf.as_str(),
-            &self.style(self.faces.figures, 40.0, ink, Align::Left).tabular(),
-        );
         key_text(p, vec2(LAP_X, 72.0), "TRIP", &label);
-        buf.clear();
-        let (v, unit) = match s.unit {
-            SpeedUnit::Mph => (self.trip_m / M_PER_MILE, "mi"),
-            SpeedUnit::Kmh => (self.trip_m / 1000.0, "km"),
-        };
-        let _ = write!(buf, "{:.1} {unit}", v.min(9999.9));
+        let trip = readout::trip_text(s);
         key_text(
             p,
-            vec2(LAP_X, 106.0),
-            buf.as_str(),
+            vec2(LAP_X, 106.),
+            trip.as_str(),
             &self.style(self.faces.figures, 32.0, RD, Align::Left).tabular(),
         );
     }
@@ -867,8 +846,8 @@ impl MclarenSlimDisplay {
         .into_iter()
         .enumerate()
         {
-            let t = self.tyre_c[i];
-            let hot = self.tyres_sent && t >= TYRE_HOT_C;
+            let Some(t) = self.readout.tyres[i] else { continue };
+            let hot = t.hot();
             let pad = Shape::round_rect(Rect::from_xywh(c.x + ox - 8.0, c.y + oy - 16.0, 16.0, 32.0), 4.0);
             if hot {
                 key_fill(p, &pad, rgb(CAUTION));
@@ -878,11 +857,7 @@ impl MclarenSlimDisplay {
                 p.stroke(&pad, rgb(STAT_DIM), Stroke::new(1.2));
             }
             buf.clear();
-            if self.tyres_sent {
-                let _ = write!(buf, "{}", t.round() as i64);
-            } else {
-                let _ = write!(buf, "--");
-            }
+            let _ = write!(buf, "{}", t.degrees);
             let align = if side < 0.0 { Align::Right } else { Align::Left };
             let ink = if hot { CAUTION } else { INK };
             key_text(

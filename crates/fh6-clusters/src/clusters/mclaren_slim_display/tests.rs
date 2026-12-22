@@ -10,7 +10,7 @@ fn signals(rpm: f32, shift: f32, limiter: f32) -> Signals {
         shift_rpm: shift,
         limiter_rpm: limiter,
         max_rpm: limiter,
-        on_limiter: rpm >= 0.985 * limiter,
+        on_limiter: rpm >= fh6_kit::LIMITER_IN_PCT * limiter,
         ..Signals::default()
     }
 }
@@ -136,4 +136,64 @@ fn a_limiter_dip_holds_the_look_but_only_the_strobe_goes_dark() {
     assert!(s.limiter_light_on(LimiterStyle::Steady));
     s.limiter_held = false;
     assert_eq!(phase_of(&s, false), Phase::Below);
+}
+
+#[test]
+fn the_live_shift_and_hold_cross_together_on_every_screen() {
+    use super::readout::Stage;
+    use fh6_kit::{effective_shift_rpm, LimiterHold, LimiterLatch, LIMITER_IN_PCT};
+
+    for cut in [4500., 7000., 7050., 8700., 9500., 12000., 18000., 22500., 32000.] {
+        for pct in [0.80, 0.97, 1.] {
+            let shift = effective_shift_rpm(cut, pct);
+            let enter = LIMITER_IN_PCT * cut;
+            assert!(shift <= enter);
+            let mut latch = LimiterLatch::default();
+            let mut hold = LimiterHold::default();
+            let mut sample = |rpm: f32, changed: bool| {
+                let mut s = signals(rpm, shift, cut);
+                s.on_limiter = latch.update(rpm, cut);
+                s.limiter_held = hold.update(s.on_limiter, changed, 1. / 60.);
+                s
+            };
+            let before = sample(shift - 1., false);
+            assert_eq!(phase_of(&before, true), Phase::Below);
+            let approach = Stage::from_signals(&before);
+            assert_eq!(approach.fill[2], 0.);
+            assert!(!approach.white_gear);
+
+            // With the OSD at 100% both transitions land on the same
+            // sample. No synthetic frame of earlier shift is inserted.
+            if shift < enter {
+                for frame in 0..=120 {
+                    let rpm = if frame == 0 { shift } else { (shift + enter) * 0.5 };
+                    let s = sample(rpm, false);
+                    assert!(!s.on_limiter && !s.limiter_held);
+                    assert_eq!(phase_of(&s, frame % 2 == 0), Phase::Shift);
+                    let light = Stage::from_signals(&s);
+                    assert_eq!(light.fill, [1.; 3]);
+                    assert_eq!(light.gain, 1.);
+                    assert!(light.white_gear);
+                }
+            }
+            let first = sample(enter, false);
+            assert!(first.on_limiter && first.limiter_held);
+            assert_eq!(phase_of(&first, true), Phase::LimOn);
+            assert_eq!(phase_of(&first, false), Phase::LimOff);
+            let held = Stage::from_signals(&first);
+            assert_eq!(held.fill, [1.; 3]);
+            assert_eq!(held.gain, 0.6);
+            assert!(held.white_gear);
+            let mut dip = sample(cut * 0.92, false);
+            dip.limiter_peak_rpm = enter;
+            assert!(!dip.on_limiter && dip.limiter_held);
+            assert_eq!(Stage::from_signals(&dip), held);
+            let upshift = sample(cut * 0.62, true);
+            assert_eq!(phase_of(&upshift, true), Phase::Below);
+            let released = Stage::from_signals(&upshift);
+            assert!(!released.white_gear);
+            assert_eq!(released.gain, 1.);
+            assert_eq!(released.fill[2], 0.);
+        }
+    }
 }

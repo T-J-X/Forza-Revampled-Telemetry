@@ -42,6 +42,9 @@ You send it back when:
 
 ## Settled decisions
 
+- As of 22 December, board 229, the review badge is the original pearl TJX dial artwork with the car-logo fit. The Sport zone is 282.5 × 75 at (330, −241.25) from the tach centre. Keep its own colour. Only the active face carries the badge. The live brand follows the driven car and driver settings.
+- When the car display is dimmed, keep the black backing and the bevel of the measured 720S case. Check the upper and lower edges on both test cars in every new fit.
+
 - **Hood v4.2** (Lead Design 11:19 and 11:55, Supercar 12:28 UTC on 2026-12-22). One carbon unit. The film at 13.4 s shows Track with a broad arc and large gear. The ring opens into the arc. It stays in the cockpit. At 13.55 to 15.56 s the display folds into a thin scale with white figures and no orange fill.
 - **Board v4 replaces v3.3** (orch-supercar 07:38 and Lead · Design 07:48, 2026-12-22). The first build's look goes; its code for limiter, fold and strobe stays, with the tests.
 - **The twist is the unfold.** The display opens from the strip's hinge once at the first race start of a launch, or when the player changes the mode. It never moves by itself while driving.
@@ -66,6 +69,12 @@ All 2026-12-09, in the orch-supercar chat unless it says otherwise.
 ## The rev limiter
 
 Track and slim use three equal blocks. Green grows from 0.75 to 0.93 of shift rpm, red from 0.93 to 1.00 (RL21, original hardware). Blue lights in full on the shift frame. These colours stay fixed across brands. The end lamp alone flashes on the limiter, 26 x 22 on Track and 26 x 18 on slim. Read light_rpm() for the lights, limiter_held for the steady reduction and limiter_light_on(limiter_style) for the flash.
+
+Both faces use the same red emitter, #FF5445. The 60% drive is linear. Judge it against the empty strip above the block, clear of its green and blue neighbours, as directed in 313. Keep the full-frame audit with the separate measurement.
+
+On Track and slim the bright sector ends exactly at the live cut. The numeral beyond it keeps its printed red. A fixed continuation no brighter than 40% of the red rail reaches that last mark. The small white cut tick uses the scale ink. No sweep, flash or moving accent enters the continuation. See photo 05 and Lead Design ruling 277.
+
+Review stills use TJX's original three-letter pearl mark, with the standard fit and a single linear gain of 0.60 at full face light. Keep driven-car and menu behaviour in the live display.
 
 Historical build v3.3, superseded by v4.2:
 
