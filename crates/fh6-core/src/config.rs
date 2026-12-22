@@ -528,6 +528,10 @@ pub enum ScrimStyle {
     /// The feathered black dome (`"Dome"`).
     #[default]
     Dome,
+    /// Each cluster's own cover (`"ClusterOwn"`): black glass for a screen, say, and carbon round a
+    /// case. `fh6_clusters::binnacle` knows which, and what is drawn is always one of the others
+    /// ([`ScrimStyle::or_own`]).
+    ClusterOwn,
     /// A bolted forged-carbon blanking plate with a gloss clear coat (`"CarbonGloss"`).
     CarbonGloss,
     /// The same plate with a frosted coat (`"CarbonFrosted"`).
@@ -543,15 +547,30 @@ pub enum ScrimStyle {
 
 impl ScrimStyle {
     /// Every style, in the order the OSD steps through them.
-    pub const ALL: [ScrimStyle; 7] = [
+    pub const ALL: [ScrimStyle; 8] = [
         ScrimStyle::Off,
         ScrimStyle::Dome,
+        ScrimStyle::ClusterOwn,
         ScrimStyle::CarbonGloss,
         ScrimStyle::CarbonFrosted,
         ScrimStyle::CarbonShadow,
         ScrimStyle::BlackOled,
         ScrimStyle::SoftShadow,
     ];
+
+    /// The cover of a cluster that brings none of its own: the plate TJX picked on 2026-12-15
+    /// ("frosted darkest").
+    pub const PLAIN: ScrimStyle = ScrimStyle::CarbonFrosted;
+
+    /// The cover that is drawn: `own` where the driver leaves it to the cluster, or else the one the
+    /// driver picked.
+    #[must_use]
+    pub const fn or_own(self, own: ScrimStyle) -> ScrimStyle {
+        match self {
+            ScrimStyle::ClusterOwn => own,
+            picked => picked,
+        }
+    }
 
     /// True for the styles that cover the car's own dials in the outline of its plate
     /// ([`crate::stencil`]): all but off and the dome.
@@ -561,7 +580,8 @@ impl ScrimStyle {
     }
 
     /// True for the plates of carbon, on which a dash needs glass or a case of its own. The others
-    /// are black, like the dash's own ground.
+    /// are black, like the dash's own ground. A question for the cover that is drawn
+    /// ([`ScrimStyle::or_own`]).
     #[must_use]
     pub const fn is_carbon(self) -> bool {
         matches!(
@@ -576,6 +596,7 @@ impl ScrimStyle {
         match self {
             ScrimStyle::Off => "Off",
             ScrimStyle::Dome => "Dome",
+            ScrimStyle::ClusterOwn => "ClusterOwn",
             ScrimStyle::CarbonGloss => "CarbonGloss",
             ScrimStyle::CarbonFrosted => "CarbonFrosted",
             ScrimStyle::CarbonShadow => "CarbonShadow",
@@ -590,6 +611,7 @@ impl ScrimStyle {
         match self {
             ScrimStyle::Off => "Off",
             ScrimStyle::Dome => "Dome",
+            ScrimStyle::ClusterOwn => "Cluster's own",
             ScrimStyle::CarbonGloss => "Carbon plate gloss",
             ScrimStyle::CarbonFrosted => "Carbon plate frosted",
             ScrimStyle::CarbonShadow => "Carbon plate shadow",
@@ -634,7 +656,8 @@ impl fmt::Display for ScrimStyle {
 
 serde_by_name!(
     ScrimStyle,
-    "a dash blocker style (Off, Dome, CarbonGloss, CarbonFrosted, CarbonShadow, BlackOled or SoftShadow)"
+    "a dash blocker style (Off, Dome, ClusterOwn, CarbonGloss, CarbonFrosted, CarbonShadow, BlackOled or \
+     SoftShadow)"
 );
 
 /// One of the six charms a dash may hang in its charm lane (`CharmStyle`; spec
@@ -1049,7 +1072,7 @@ pub struct AppConfig {
     // The dome scrim that hides the OEM dash (4K px at user scale 1.0).
     /// Core opacity of the scrim in the cockpit (0..=100; the hood and chase force 0).
     pub oem_dash_opaque_pct: i32,
-    /// What hides the factory dash: off, the dome, or the carbon plate (gloss or frosted).
+    /// What hides the factory dash: off, the dome, a plate of carbon or black, or each cluster's own.
     pub oem_dash_style: ScrimStyle,
     /// Vertical dome offset (px, ±600).
     pub oem_dash_binnacle_offset_y: i32,
@@ -1264,9 +1287,10 @@ impl Default for AppConfig {
             resync_camera_index: 3,
             resync_hold_ms: 1000,
             // TJX, 2026-12-15: "frosted darkest" (the carbon plate, not the dome); full strength
-            // until the 73% he named is confirmed (at 73% the factory dials show through).
+            // until the 73% he named is confirmed (at 73% the factory dials show through). And on
+            // 2026-12-16: "each scrim and dash fit is custom for each dash we make".
             oem_dash_opaque_pct: 100,
-            oem_dash_style: ScrimStyle::CarbonFrosted,
+            oem_dash_style: ScrimStyle::ClusterOwn,
             oem_dash_binnacle_offset_y: 0,
             oem_dash_width_scale: 1.0,
             oem_dash_offset_x: 0,
@@ -2583,14 +2607,16 @@ mod tests {
     #[test]
     fn the_dash_blocker_steps_through_every_style_and_loads_each() {
         let mut style = AppConfig::default().oem_dash_style;
+        assert_eq!(style, ScrimStyle::ClusterOwn);
         for next in [
+            ScrimStyle::CarbonGloss,
+            ScrimStyle::CarbonFrosted,
             ScrimStyle::CarbonShadow,
             ScrimStyle::BlackOled,
             ScrimStyle::SoftShadow,
             ScrimStyle::Off,
             ScrimStyle::Dome,
-            ScrimStyle::CarbonGloss,
-            ScrimStyle::CarbonFrosted,
+            ScrimStyle::ClusterOwn,
         ] {
             assert_eq!(next.step(-1), style, "back from {next}");
             style = style.step(1);
@@ -2601,9 +2627,14 @@ mod tests {
             let twins = ScrimStyle::ALL.iter().filter(|s| s.label() == next.label());
             assert_eq!(twins.count(), 1, "{next}'s label is its own");
             assert!(next.is_plate() || !next.is_carbon(), "{next}");
+            // A cluster's own cover gives way to the driver's pick.
+            for own in [ScrimStyle::BlackOled, ScrimStyle::PLAIN] {
+                let drawn = if next == ScrimStyle::ClusterOwn { own } else { next };
+                assert_eq!(next.or_own(own), drawn);
+            }
         }
-        assert_eq!(ScrimStyle::ALL.len(), 7);
-        assert_eq!(ScrimStyle::ALL.iter().filter(|s| s.is_plate()).count(), 5);
+        assert_eq!(ScrimStyle::ALL.len(), 8);
+        assert_eq!(ScrimStyle::ALL.iter().filter(|s| s.is_plate()).count(), 6);
         assert_eq!(ScrimStyle::ALL.iter().filter(|s| s.is_carbon()).count(), 3);
     }
 

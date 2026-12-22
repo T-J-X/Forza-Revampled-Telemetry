@@ -6,10 +6,13 @@
 use crate::fit::{CameraApply, CockpitFit};
 use crate::palette_edit::{ColourTarget, Hsv, PRESETS};
 use crate::revs::{self, CarRevsView, RevsBackend, RevsEdit, RevsMode, RevsView};
+use fh6_clusters::binnacle;
 use fh6_clusters::catalog::{self, Category, CAROUSEL_CATEGORIES};
 use fh6_clusters::common::charm::{self, CharmDecl, CharmFit, CharmLane};
 use fh6_core::config::FOV_RANGE;
-use fh6_core::{AppConfig, CharmId, ClusterTheme, ColorMode, FaceLight, LimiterStyle, LogoZone, PowerUnit, SpeedUnit};
+use fh6_core::{
+    AppConfig, CharmId, ClusterTheme, ColorMode, FaceLight, LimiterStyle, LogoZone, PowerUnit, ScrimStyle, SpeedUnit,
+};
 use fh6_kit::View;
 use std::fmt::{self, Write as _};
 
@@ -239,7 +242,8 @@ pub enum RowId {
     ClusterHeight,
     /// Cluster scale.
     ClusterScale,
-    /// What hides the factory dash: off, the dome, or the carbon plate (`OemDashStyle`).
+    /// What hides the factory dash: off, the dome, each cluster's own cover, or one for all of them
+    /// (`OemDashStyle`).
     BlockerStyle,
     /// A slider of the cover (scrim), from the cockpit-fit backend: shown while the chosen cover
     /// follows it.
@@ -910,21 +914,50 @@ pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
     })
 }
 
+/// The dash in the live view: the car's own from its profile, or the one of the view's row.
+pub fn shown_dash(ctx: Ctx<'_>) -> ClusterTheme {
+    ctx.edit
+        .live_dash
+        .unwrap_or_else(|| theme_for_view(ctx.cfg, ctx.edit.view))
+}
+
+/// What the Limiter light row's help line says of a dash with a light that flashes on the limiter
+/// (`CatalogEntry::limiter_light`), or without one: it has to be true on the dash on screen.
+#[must_use]
+pub fn limiter_help(flashes: bool, style: LimiterStyle) -> &'static str {
+    match style {
+        _ if !flashes => "For your other clusters; this one stays lit on the limiter",
+        LimiterStyle::Strobe => "Flashes ten times a second on the limiter",
+        LimiterStyle::Breath => "Swells twice a second on the limiter, never dark",
+        LimiterStyle::Steady => "Stays fully lit on the limiter; nothing flashes",
+    }
+}
+
 /// Writes the help line under the focused `row` into `out`; false when it has none. The
 /// current car's rows say where their values come from and how to change them.
 pub fn help_line(row: RowId, ctx: Ctx<'_>, out: &mut Line) -> bool {
     out.clear();
+    if row == RowId::BlockerStyle && !ctx.edit.profile_override {
+        let says = match ctx.cfg.oem_dash_style {
+            // Only the cockpit has a cover.
+            ScrimStyle::ClusterOwn if ctx.edit.view != View::Cockpit => {
+                out.write_str("In the cockpit each cluster brings its own")
+            }
+            ScrimStyle::ClusterOwn => {
+                write!(
+                    out,
+                    "This cluster's own: {}",
+                    binnacle::own_cover(shown_dash(ctx), ctx.cfg).label()
+                )
+            }
+            _ => out.write_str("One choice for all clusters"),
+        };
+        return says.is_ok();
+    }
     if row == RowId::LimiterStyle && !ctx.edit.profile_override {
         // What the chosen light does on the dash in the live view, which is on its limiter now.
-        let shown = ctx.edit.live_dash;
-        let dash = catalog::entry(shown.unwrap_or_else(|| theme_for_view(ctx.cfg, ctx.edit.view)));
-        let light = match ctx.cfg.limiter_style {
-            _ if dash.is_some_and(|d| !d.limiter_light) => "For your other clusters; this one stays lit on the limiter",
-            LimiterStyle::Strobe => "Flashes ten times a second on the limiter",
-            LimiterStyle::Breath => "Swells twice a second on the limiter, never dark",
-            LimiterStyle::Steady => "Stays fully lit on the limiter; nothing flashes",
-        };
-        return out.write_str(light).is_ok();
+        let flashes = catalog::entry(shown_dash(ctx)).is_none_or(|d| d.limiter_light);
+        return out.write_str(limiter_help(flashes, ctx.cfg.limiter_style)).is_ok();
     }
     if row == RowId::FaceLight && !ctx.edit.profile_override {
         let light = match ctx.cfg.face_light {
@@ -1748,7 +1781,7 @@ fn select_theme(cfg: &mut AppConfig, edit: &EditState, next: ClusterTheme) -> Ef
 mod tests {
     use super::*;
     use crate::fit::{ConfigOnlyFit, EveryRowFit};
-    use fh6_core::{ScrimStyle, WeatherMode};
+    use fh6_core::WeatherMode;
 
     fn ctx<'a>(cfg: &'a AppConfig, edit: &'a EditState) -> Ctx<'a> {
         Ctx {
@@ -1892,6 +1925,38 @@ mod tests {
         assert_eq!(section(RowId::SpeedUnit), Some("Units"));
         assert_eq!(section(RowId::PowerUnit), None);
         assert!(!labels("Cluster", &cfg, &edit).contains(&"Speed units"));
+    }
+
+    #[test]
+    fn the_blocker_row_says_which_cover_the_cluster_on_screen_brings() {
+        let mut line = Line::new();
+        let mut says = |theme, cover, view| {
+            let cfg = AppConfig {
+                cockpit_hud_style: theme,
+                oem_dash_style: cover,
+                ..AppConfig::default()
+            };
+            let edit = EditState {
+                view,
+                ..EditState::default()
+            };
+            assert!(help_line(RowId::BlockerStyle, ctx(&cfg, &edit), &mut line));
+            line.as_str().to_string()
+        };
+        let (amg, bosch) = (ClusterTheme::AmgMbuxSupersport, ClusterTheme::BoschDdu);
+        let own = ScrimStyle::ClusterOwn;
+        assert_eq!(says(amg, own, View::Cockpit), "This cluster's own: Black OLED");
+        assert_eq!(
+            says(bosch, own, View::Cockpit),
+            "This cluster's own: Carbon plate frosted"
+        );
+        // The other views have no cover of their own to name.
+        for view in [View::Hood, View::Chase] {
+            assert_eq!(says(amg, own, view), "In the cockpit each cluster brings its own");
+        }
+        for cover in ScrimStyle::ALL.into_iter().filter(|cover| *cover != own) {
+            assert_eq!(says(amg, cover, View::Cockpit), "One choice for all clusters");
+        }
     }
 
     #[test]
@@ -2959,24 +3024,29 @@ mod tests {
     }
 
     #[test]
-    fn on_a_dash_without_a_limiter_light_the_help_line_says_so() {
-        // Lead · Design, 2026-12-22: a help line must be true on the dash that is on screen.
+    fn the_limiter_light_help_line_is_true_on_the_dash_on_screen() {
+        // Lead · Design, 2026-12-22: a help line must be true on the dash that is on screen. The
+        // catalogue says of each dash whether a light of it flashes (`dash_gates` holds it to
+        // that), and each view has its own dash.
         const NONE: &str = "For your other clusters; this one stays lit on the limiter";
-        let mut cfg = AppConfig {
-            cockpit_hud_style: ClusterTheme::AmgMbuxSupersport,
-            ..AppConfig::default()
-        };
         let mut edit = EditState::default();
         let mut line = Line::new();
         for style in LimiterStyle::ALL {
-            cfg.limiter_style = style;
-            edit.view = View::Cockpit;
-            assert!(help_line(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line));
-            assert_eq!(line.as_str(), NONE, "{style:?}");
-            // The hood view shows another dash.
-            edit.view = View::Hood;
-            assert!(help_line(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line));
-            assert_ne!(line.as_str(), NONE, "{style:?}");
+            assert_eq!(limiter_help(false, style), NONE);
+            assert_ne!(limiter_help(true, style), NONE);
+            for e in &catalog::CATALOG {
+                let cfg = AppConfig {
+                    cockpit_hud_style: e.theme,
+                    limiter_style: style,
+                    ..AppConfig::default()
+                };
+                edit.view = View::Cockpit;
+                assert_eq!(shown_dash(ctx(&cfg, &edit)), e.theme);
+                assert!(help_line(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line));
+                assert_eq!(line.as_str(), limiter_help(e.limiter_light, style), "{}", e.theme);
+                edit.view = View::Hood;
+                assert_eq!(shown_dash(ctx(&cfg, &edit)), theme_for_view(&cfg, View::Hood));
+            }
         }
     }
 

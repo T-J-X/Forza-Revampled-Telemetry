@@ -58,6 +58,11 @@
 //! and `--logo-zone Brand|Name|Both|TJX` another choice of the config's `LogoZone`; the brand is
 //! then that of `--car`, else of car 4122, the 2025 BMW M4 CS. A dial is loaded from
 //! `assets/logos/` in one call (`LogoIndex::load_dial`; the app loads it on a worker thread).
+//! `--car-colours` with `--cluster NAME` draws the dash in the colours the game gives the car of
+//! `--car` (`Palette::for_car`, the default colour mode) instead of its family's: many brands'
+//! first colour is close to the alarm red. Without `--car` they are those of car 3667, the 2021
+//! Porsche 911 GT3, one of these brands. The output goes to `mockups/car-colours-<ORDINAL>/`
+//! unless `--out` says otherwise.
 //! `--no-assets` renders what a player without the asset folder sees: every dash and the OSD are
 //! built with no assets (`assets: None`, as `fh6-app` does when `assets/` is missing), no pack
 //! fonts are loaded, the OSD gets an empty car database and the logo zone shows only the custom
@@ -99,6 +104,9 @@ const MAX_GLYPH_PASSES: usize = 16;
 /// The car whose brand a logo zone shows when it asks for one and no `--car` names it (`--logo-zone
 /// Both`, the OSD states that show a brand): the 2025 BMW M4 CS.
 const BRAND_CAR: i32 = 4122;
+/// The car whose colours `--car-colours` takes when no `--car` names one: the 2021 Porsche 911 GT3,
+/// whose brand's first colour is close to the alarm red.
+const COLOURS_CAR: i32 = 3667;
 /// The driver's custom name in every preview config: what a dash's greeting says, and what the
 /// logo zone falls back to.
 pub(crate) const DRIVER_NAME: &str = "TJX";
@@ -119,6 +127,8 @@ struct Args {
     no_timing: bool,
     /// The car whose brand to show (`--car`; 0 for no car).
     car: Option<i32>,
+    /// With `--cluster`: the car's own colours instead of the family's (`--car-colours`).
+    car_colours: bool,
     no_assets: bool,
     /// What every logo zone shows (`--logo-zone`; the config's `LogoZone`). See [`Args::zone`].
     logo_zone: Option<LogoZone>,
@@ -164,6 +174,11 @@ impl Args {
         };
         self.logo_zone.unwrap_or(unnamed)
     }
+
+    /// The car whose colours `--car-colours` gives the dash.
+    fn colours_car(&self) -> i32 {
+        self.car.unwrap_or(COLOURS_CAR)
+    }
 }
 
 /// Reads the arguments after the program's name.
@@ -179,6 +194,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
         osd_state: None,
         no_timing: false,
         car: None,
+        car_colours: false,
         no_assets: false,
         logo_zone: None,
         fonts: false,
@@ -204,6 +220,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
             "--no-timing" => args.no_timing = true,
             "--stills" => args.stills = true,
             "--revs-motion" => args.revs_motion = true,
+            "--car-colours" => args.car_colours = true,
             "--osd-state" => {
                 args.osd = true;
                 args.osd_state = Some(it.next().ok_or("--osd-state needs a name")?);
@@ -234,7 +251,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
             }
             "-h" | "--help" => {
                 println!(
-                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME [--stills]] [--frames N] [--out DIR] [--backdrop PNG] [--plate-study FILE] [--car ORDINAL] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--face-light real|dim|dark] [--logo-zone Brand|Name|Both|TJX] [--no-assets]"
+                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME [--stills]] [--frames N] [--out DIR] [--backdrop PNG] [--plate-study FILE] [--car ORDINAL] [--car-colours] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--face-light real|dim|dark] [--logo-zone Brand|Name|Both|TJX] [--no-assets]"
                 );
                 std::process::exit(0);
             }
@@ -243,6 +260,9 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
     }
     if args.stills && args.cluster.is_none() {
         return Err("--stills needs --cluster NAME".into());
+    }
+    if args.car_colours && (args.cluster.is_none() || args.car == Some(0) || args.no_assets) {
+        return Err("--car-colours needs --cluster NAME and a car, and the assets".into());
     }
     Ok(args)
 }
@@ -302,6 +322,9 @@ fn run() -> Result<()> {
         }
         if args.other_face_light() {
             base = base.join(format!("face-{}", args.face_light.name().to_ascii_lowercase()));
+        }
+        if args.car_colours {
+            base = base.join(format!("car-colours-{}", args.colours_car()));
         }
         base
     });
@@ -367,8 +390,8 @@ fn run() -> Result<()> {
     let cars = if args.no_assets {
         // The app's no-asset path: an empty database, so no brand palettes and no car names.
         whole_run.then(CarDatabase::default)
-    } else if whole_run || (zone != LogoZone::Tjx && args.car != Some(0)) {
-        load_cars(&asset_dir, whole_run)?
+    } else if whole_run || args.car_colours || (zone != LogoZone::Tjx && args.car != Some(0)) {
+        load_cars(&asset_dir, whole_run || args.car_colours)?
     } else {
         None
     };
@@ -377,12 +400,27 @@ fn run() -> Result<()> {
     if !matches!(zone, LogoZone::Brand | LogoZone::Tjx) {
         println!("logo zone: {zone} (the custom name {DRIVER_NAME:?})");
     }
+    // Whose colours the dash wears: the car's, as in the game, or the family's.
+    let colours = cars
+        .as_ref()
+        .filter(|_| args.car_colours)
+        .map(|cars| (cars, args.colours_car()));
     if args.revs_motion {
         let name = args.cluster.as_deref().ok_or("--revs-motion needs --cluster NAME")?;
         if args.other_face_light() {
             return Err("--revs-motion renders the Real face light only; leave out --face-light".into());
         }
-        return cluster::run_revs(&ctx, &mut kit, &tokens, assets, &out, name, &logo, args.limiter_style);
+        return cluster::run_revs(
+            &ctx,
+            &mut kit,
+            &tokens,
+            assets,
+            &out,
+            name,
+            &logo,
+            args.limiter_style,
+            colours,
+        );
     }
     if let Some(name) = args.cluster.as_deref() {
         return cluster::run(
@@ -400,6 +438,7 @@ fn run() -> Result<()> {
             args.max_rpm,
             args.limiter_style,
             args.face_light,
+            colours,
         );
     }
     if let (true, Some(file)) = (args.fit, &args.plate_study) {
@@ -836,6 +875,23 @@ mod tests {
 
     fn args(list: &[&str]) -> Result<Args> {
         parse_args(list.iter().map(|a| (*a).to_string()))
+    }
+
+    #[test]
+    fn a_dash_can_be_drawn_in_its_cars_own_colours() {
+        let a = args(&["--cluster", "AmgMbuxSupersport", "--car-colours"]).expect("--car-colours");
+        assert!(a.car_colours && a.colours_car() == COLOURS_CAR);
+        assert_eq!(a.zone(), LogoZone::Tjx, "a car's colours, and TJX's own logo");
+        let named = args(&["--cluster", "AmgMbuxSupersport", "--car-colours", "--car", "4122"]).expect("a car");
+        assert_eq!((named.colours_car(), named.zone()), (4122, LogoZone::Brand));
+        assert!(!args(&["--cluster", "AmgMbuxSupersport"]).expect("a dash").car_colours);
+        for without in [
+            &["--car-colours"][..],
+            &["--cluster", "BoschDdu", "--car-colours", "--car", "0"][..],
+            &["--cluster", "BoschDdu", "--car-colours", "--no-assets"][..],
+        ] {
+            assert!(args(without).is_err(), "{without:?}");
+        }
     }
 
     #[test]
