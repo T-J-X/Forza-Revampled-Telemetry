@@ -7,9 +7,10 @@
 //! - [`make_patch`]: a texture that is used once and never repeats.
 //!
 //! A repeating texture is made as txt2img → rolled by half → its old borders, now a cross through
-//! the centre, repainted and given the picture's own grain and tone → the picture's pixels put back
-//! everywhere else → 4x upscale with the far side as padding → [`tile::vet`]. A texture that fails
-//! the test stops the build.
+//! the centre, repainted and given the picture's own grain and tone → the picture's pixels put
+//! back everywhere else → the same for the two ends of the cross, where they do not meet across the
+//! wrap → 4x upscale with the far side as padding → [`tile::vet`]. A texture that fails the test
+//! stops the build.
 //!
 //! Every job is cached next to its output with a `.fp` fingerprint of the graph, so reruns are
 //! free and a changed prompt or seed regenerates. Jobs run one at a time and VRAM is freed
@@ -220,20 +221,27 @@ fn make(c: &Comfy, r: &Recipe, job: &Job, size: (usize, usize), wrap: Wrap, out:
     let run = |graph: &Value| -> Result<Img> {
         Ok(first_image(c.run_retry(graph, Duration::from_secs(900))?, r.name)?.to_channels(3))
     };
+    // `picture` with what is under `mask` painted again.
+    let repaint = |picture: &Img, mask: &Img, pass: &str| -> Result<Img> {
+        let png = img::encode_png(picture, false, true)?;
+        let up = c.upload_image(&format!("{}_{pass}.png", r.name), &png)?;
+        let png = img::encode_png(mask, false, false)?;
+        let mk = c.upload_image(&format!("{}_{pass}_mask.png", r.name), &png)?;
+        let mut again = job.clone();
+        again.control = None;
+        again.init = Some((up, SEAM_DENOISE));
+        again.mask = Some(mk);
+        again.prefix = format!("hero_{}_{pass}", r.name);
+        Ok(tile::join(picture, &run(&sdxl::build(&again))?, mask, wrap))
+    };
     let base = run(&sdxl::build(job))?;
     let rolled = tile::roll(&base, wrap);
-    let mask = tile::seam_mask(rolled.w, rolled.h, SEAM_BAND, wrap);
-    let up = c.upload_image(
-        &format!("{}_rolled.png", r.name),
-        &img::encode_png(&rolled, false, true)?,
-    )?;
-    let mk = c.upload_image(&format!("{}_seam.png", r.name), &img::encode_png(&mask, false, false)?)?;
-    let mut seam = job.clone();
-    seam.control = None;
-    seam.init = Some((up, SEAM_DENOISE));
-    seam.mask = Some(mk);
-    seam.prefix = format!("hero_{}_seam", r.name);
-    let joined = tile::join(&rolled, &run(&sdxl::build(&seam))?, &mask, wrap);
+    let (w, h) = (rolled.w, rolled.h);
+    let mut joined = repaint(&rolled, &tile::seam_mask(w, h, SEAM_BAND, wrap), "seam")?;
+    if wrap == Wrap::Tile && !tile::ends_meet(&joined, SEAM_BAND) {
+        let ends = repaint(&tile::turn(&joined, 1), &tile::ends_mask(w, h, SEAM_BAND), "ends")?;
+        joined = tile::turn(&ends, -1);
+    }
     let padded = c.upload_image(
         &format!("{}_joined.png", r.name),
         &img::encode_png(&tile::pad(&joined, WRAP_PAD, wrap), false, true)?,

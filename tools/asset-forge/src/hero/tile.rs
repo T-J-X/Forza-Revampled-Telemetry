@@ -41,6 +41,13 @@ pub fn roll(src: &Img, wrap: Wrap) -> Img {
     window(src, dx as isize, dy as isize, src.w, src.h)
 }
 
+/// Rolls a tile by `quarters` of its size both ways.
+#[must_use]
+pub fn turn(src: &Img, quarters: isize) -> Img {
+    let by = |n: usize| -quarters * (n / 4) as isize;
+    window(src, by(src.w), by(src.h), src.w, src.h)
+}
+
 /// `src` with `by` px of its far side added on every side it repeats.
 #[must_use]
 pub fn pad(src: &Img, by: usize, wrap: Wrap) -> Img {
@@ -71,6 +78,34 @@ pub fn seam_mask(w: usize, h: usize, band: f32, wrap: Wrap) -> Img {
         };
         let v = 1.0 - img::smoothstep(0.6, 1.0, d);
         [v, v, v, 1.0]
+    })
+}
+
+/// The repaint mask for the ends of a tile's cross, for the tile turned by one quarter
+/// ([`turn`]): white in a soft disc round each of the two places where an arm of [`seam_mask`]'s
+/// cross meets itself across the wrap. SDXL paints both ends of an arm without knowing that they
+/// are neighbours, and where the picture has large shapes that is a cut (clouds; see
+/// [`ends_meet`]).
+#[must_use]
+pub fn ends_mask(w: usize, h: usize, band: f32) -> Img {
+    // The solid part of the disc, 0.6 of its radius, spans the arm.
+    let radius = band / 0.6;
+    let from = |v: usize, n: usize, at: f32| (v as f32 + 0.5) / n as f32 - at;
+    Img::from_fn(w, h, 3, |x, y| {
+        let d = [(0.25, 0.75), (0.75, 0.25)].map(|(cx, cy)| from(x, w, cx).hypot(from(y, h, cy)) / radius);
+        let v = 1.0 - img::smoothstep(0.6, 1.0, d[0].min(d[1]));
+        [v, v, v, 1.0]
+    })
+}
+
+/// Whether the arms of a tile's repainted cross, `band` wide to each side, meet across the wrap.
+#[must_use]
+pub fn ends_meet(t: &Img, band: f32) -> bool {
+    [false, true].into_iter().all(|down| {
+        let (n, across) = if down { (t.h, t.w) } else { (t.w, t.h) };
+        let (middle, reach) = (across / 2, (across as f32 * band) as usize);
+        let arm = &lines(t, down)[(middle - reach) * n..(middle + reach) * n];
+        wrap_step(arm, n) <= MAX_STEP
     })
 }
 
@@ -316,17 +351,51 @@ impl fmt::Display for Report {
 /// meet, borders that are a copy of the centre, and one stamp repeated inside the tile.
 #[must_use]
 pub fn vet(t: &Img, wrap: Wrap) -> Report {
-    // Brightness as stored: the eye sees a seam in the encoded picture.
+    Report {
+        x: axis(&lines(t, false), t.w),
+        y: (wrap == Wrap::Tile).then(|| axis(&lines(t, true), t.h)),
+    }
+}
+
+/// A picture's brightness row by row, or `down` its columns. As stored: the eye sees a seam in the
+/// encoded picture.
+fn lines(t: &Img, down: bool) -> Vec<f32> {
     let grey = |x: usize, y: usize| match t.c {
         0..=2 => t.get(x, y, 0),
         _ => 0.2126 * t.get(x, y, 0) + 0.7152 * t.get(x, y, 1) + 0.0722 * t.get(x, y, 2),
     };
-    let rows: Vec<f32> = (0..t.w * t.h).map(|i| grey(i % t.w, i / t.w)).collect();
-    let y = (wrap == Wrap::Tile).then(|| {
-        let cols: Vec<f32> = (0..t.w * t.h).map(|i| rows[(i % t.h) * t.w + i / t.h]).collect();
-        axis(&cols, t.h)
-    });
-    Report { x: axis(&rows, t.w), y }
+    let n = if down { t.h } else { t.w };
+    (0..t.w * t.h)
+        .map(|i| if down { grey(i / n, i % n) } else { grey(i % n, i / n) })
+        .collect()
+}
+
+/// The value that `share` of `values` are at or below.
+fn quantile(values: &[f64], share: f64) -> f64 {
+    let mut sorted = values.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    sorted[((sorted.len() - 1) as f64 * share) as usize]
+}
+
+/// The sum over `lines` lines of a difference that 8 bits cannot tell from none, so a flat texture
+/// is sound and not a division by zero.
+fn equal(lines: usize) -> f64 {
+    lines as f64 * 1e-4
+}
+
+/// The step across the wrap of lines of `n` px, over the 99th percentile of the steps between
+/// neighbours inside.
+fn wrap_step(px: &[f32], n: usize) -> f32 {
+    // Per position: the summed difference to the neighbour before it. Position 0 is the wrap.
+    let mut step = vec![0.0_f64; n];
+    for line in px.chunks_exact(n) {
+        let mut before = line[n - 1];
+        for (s, &v) in step.iter_mut().zip(line) {
+            *s += f64::from((v - before).abs());
+            before = v;
+        }
+    }
+    (step[0] / quantile(&step[1..], 0.99).max(equal(px.len() / n))) as f32
 }
 
 /// [`vet`] along lines of `n` px.
@@ -340,31 +409,17 @@ fn axis(px: &[f32], n: usize) -> Axis {
             every: 0,
         };
     }
-    // Per position: the summed difference to the neighbour before it (position 0 is the wrap),
-    // and to the place half a texture on.
-    let mut step = vec![0.0_f64; n];
+    // Per position: the summed difference to the place half a texture on.
     let mut far = vec![0.0_f64; half];
     for line in px.chunks_exact(n) {
-        let mut before = line[n - 1];
-        for (s, &v) in step.iter_mut().zip(line) {
-            *s += f64::from((v - before).abs());
-            before = v;
-        }
         for (d, (a, b)) in far.iter_mut().zip(line.iter().zip(&line[half..])) {
             *d += f64::from((a - b).abs());
         }
     }
-    let at = |values: &[f64], share: f64| {
-        let mut sorted = values.to_vec();
-        sorted.sort_by(f64::total_cmp);
-        sorted[((sorted.len() - 1) as f64 * share) as usize]
-    };
-    // Closer than this is equal on 8 bits, so a flat texture is sound and not a division by zero.
     let lines = px.len() / n;
-    let equal = lines as f64 * 1e-4;
     let strip = (n / 512).max(1);
     let border = (far[..strip].iter().sum::<f64>() + far[half - strip..].iter().sum::<f64>()) / (2 * strip) as f64;
-    let middle = at(&far, 0.5);
+    let middle = quantile(&far, 0.5);
 
     // The texture against itself at every shift up to half of it, on a grid of samples.
     let (skip, stride) = ((lines / 64).max(1), (n / 256).max(1));
@@ -387,8 +442,12 @@ fn axis(px: &[f32], n: usize) -> Axis {
         .min_by(|&a, &b| shift[a].total_cmp(&shift[b]))
         .unwrap_or(half);
     Axis {
-        step: (step[0] / at(&step[1..], 0.99).max(equal)) as f32,
-        copy: if middle > equal { (border / middle) as f32 } else { 1.0 },
+        step: wrap_step(px, n),
+        copy: if middle > equal(lines) {
+            (border / middle) as f32
+        } else {
+            1.0
+        },
         repeat: if mean > samples * 1e-4 {
             (shift[every] / mean) as f32
         } else {
@@ -555,6 +614,30 @@ mod tests {
             let (new, old) = (row(&joined, y), row(&base, y));
             assert!((new - old).abs() < 0.02, "row {y}: {new} for {old}");
         }
+    }
+
+    #[test]
+    fn an_arm_that_does_not_meet_itself_is_repainted_inside_a_turned_tile() {
+        let (n, band) = (256, 0.08);
+        // `into` with other content where `mask` is white, as SDXL leaves it.
+        let paint = |into: &Img, mask: &Img, seed: u32| {
+            let other = picture(n, 64, seed);
+            Img::from_fn(n, n, 3, |x, y| {
+                let k = mask.get(x, y, 0);
+                let v = |ch: usize| into.get(x, y, ch) * (1.0 - k) + other.get(x, y, ch) * k;
+                [v(0), v(1), v(2), 1.0]
+            })
+        };
+        let rolled = roll(&picture(n, 64, 1), Wrap::Tile);
+        let crossed = paint(&rolled, &seam_mask(n, n, band, Wrap::Tile), 9);
+        assert!(!ends_meet(&crossed, band), "both ends of each arm were painted alone");
+        let turned = turn(&crossed, 1);
+        let done = turn(&paint(&turned, &ends_mask(n, n, band), 5), -1);
+        assert!(ends_meet(&done, band));
+        assert!(vet(&done, Wrap::Tile).faults().is_empty(), "{}", vet(&done, Wrap::Tile));
+        // Away from the two ends nothing moved.
+        assert_eq!(turn(&turned, -1), crossed);
+        assert_eq!(done.get(64, 64, 0), crossed.get(64, 64, 0));
     }
 
     #[test]
