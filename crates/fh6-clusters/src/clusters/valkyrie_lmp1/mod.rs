@@ -717,13 +717,14 @@ impl Cluster for ValkyrieLmp1 {
             &self.palette,
             input.t,
             dt,
-            input.reduced_flash,
+            input.limiter_style,
         );
         if snap {
             self.gear.snap(sig.gear);
         } else {
-            // A 2 Hz pulse after 0.5 s on the limiter itself (S4).
-            self.gear.update_on_limiter(sig.gear, sig.on_limiter, dt);
+            // A 2 Hz pulse after 0.5 s on the limiter itself (S4); none in the steady limiter style.
+            self.gear
+                .update_on_limiter_styled(sig.gear, sig.on_limiter, input.limiter_style, dt);
         }
         self.speed.update(sig.speed);
 
@@ -1480,6 +1481,15 @@ mod tests {
             lamp_conditions(&sig, lamp::FWD, 20.0),
             [false, false],
             "no TC on front drive"
+        );
+    }
+
+    #[test]
+    fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
+        crate::no_gpu::assert_follows_the_limiter_style(
+            fh6_core::ClusterTheme::ValkyrieLmp1,
+            ValkyrieLmp1::new,
+            |dash, pal| (0..PODS as usize).map(|i| dash.shift.color_of(i, pal)).collect(),
         );
     }
 }

@@ -351,7 +351,7 @@ pub fn targets(ctl: &OsdController, cfg: &AppConfig, fit: &dyn CockpitFit, fonts
         key: [key.min.x, key.min.y, key.max.x, key.max.y],
         scroll,
         echo_lift: if camera { 1.0 } else { 0.0 },
-        calm: cfg.reduced_flash,
+        calm: cfg.limiter_style.reduced_flash(),
         // The host adds the live cluster's revs ([`crate::OsdHost::update`]).
         rev: 0.0,
         at_shift: false,

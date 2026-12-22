@@ -511,3 +511,12 @@ fn the_wordmark_shape_is_its_files() {
     let (w, h) = fh6_kit::images::png_size(&bytes).expect("a PNG header");
     assert_eq!(w as f32 / h as f32, MAKER_ASPECT, "{w} x {h}");
 }
+
+#[test]
+fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
+    crate::no_gpu::assert_follows_the_limiter_style(
+        fh6_core::ClusterTheme::PorscheAnalog,
+        PorscheAnalog::new,
+        |dash, pal| (0..LEDS).map(|i| dash.lens_color(&GEOM, i, pal)).collect(),
+    );
+}
