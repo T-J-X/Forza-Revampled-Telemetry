@@ -62,7 +62,7 @@ gpu-lock.exe release --thread "<thread name>"
 
 `take` keeps running while it holds, so it is started in the background; `wait` returns as soon as it holds. While a thread holds the lane with `take`, its own `run`s go at once.
 
-`--wait-minutes N` gives up after N minutes in line (exit code 3). The run leaves the line, so it holds nobody up, but its place is kept for 15 minutes: the thread's next `run` or `take` on that lane, in the same class, comes back to it.
+`--wait-minutes N` (at most 240; more is refused at once) gives up after N minutes in line (exit code 3). The run leaves the line, so it holds nobody up, but its place is kept for 15 minutes: the thread's next `run` or `take` on that lane, in the same class, comes back to it.
 
 ## The build lane's rules
 

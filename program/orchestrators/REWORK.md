@@ -55,7 +55,7 @@ The design sign-off board set the order: `PorscheAnalog` first (TJX rejected it)
 A rework changes both the look and the cost. Mixed in one commit, nobody can tell whether a saving cost quality. So each dash takes two steps, each with its own commits.
 
 **Step 1: lighter, with the look untouched.** Only changes that should leave every pixel as it is.
-- The proof is the dash's goldens: byte-identical on lavapipe in WSL, checked twice, with none rewritten (`docs/goldens.md`).
+- The proof is the dash's goldens: byte-identical on lavapipe with none rewritten, in GitHub's `goldens` run or in two runs in WSL (`docs/goldens.md`).
 - Where a golden does change, the step is not lossless as it stands. Either take the change out, or show it with `visual-review diff` against the render before (the crop pairs and the heat map at 1:1) and have `orch-reviewers` answer yes or no to "is anything worse". A no sends it back.
 - Measure before and after with the same command, on the same card, in the same states: `preview-export --cluster <Name>` prints the GPU time per state, and the live bench (`--bench-seconds`) gives the CPU share.
 
