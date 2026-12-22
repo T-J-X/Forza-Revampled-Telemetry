@@ -107,7 +107,7 @@ You send it back when:
 | Direction, research, speed | [OSD_DIRECTION.md](../../docs/design/OSD_DIRECTION.md), [OSD_RESEARCH.md](../../docs/design/OSD_RESEARCH.md), [docs/perf/osd.md](../../docs/perf/osd.md) |
 | App side (`crates/fh6-app/src/`) | `render_loop.rs` (`struct Osd`), `osd_fit.rs` (the camera patch notice and the camera-ring resync), `osd_revs.rs` (car profiles), `refraction.rs` (screen capture for the glass) |
 | Core and input | `fh6-core`: `visibility.rs`, `oled_care.rs`, `shift_learn.rs`. `fh6-input`: `hold_state.rs` (the opening hold), `poller.rs` (the pad, 125 times a second) |
-| Review states | `tools/preview-export/src/osd.rs`: 58 states, a 180-frame sequence and a run of LB held on the keyboard |
+| Review states | `tools/preview-export/src/osd.rs`: 60 states, a 180-frame sequence and a run of LB held on the keyboard |
 | Art and fallback font | `assets/osd/` with its ledger, recipe `tools/asset-forge/src/recipes/osd.rs`. `assets/fonts/NotoSans-Regular.ttf` in this crate is built in by `fh6-kit` (`crates/fh6-kit/src/text.rs`), so do not move it |
 | Boards | Penpot page `09 · OSD next`; `09 · OSD` holds the states of 2026-11-28 |
 | Disk | `D:\FH6\osd\`: `POSTS.md`, `boards\`, `audit\`, `references\`, `batch1\` to `batch3\`, `revs\`, `atlas\`, `renders\`, `masters\`, `standin\`. `plate-study\` and `dash-in-wheel-delete\` are the scrim orchestrator's research |

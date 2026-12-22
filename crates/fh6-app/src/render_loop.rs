@@ -1935,15 +1935,14 @@ mod tests {
 
     #[test]
     fn the_idle_dim_covers_the_carbon_plate() {
-        // The default scrim since Scrim v3 is the carbon plate, which reaches past the cluster's
-        // glow: the dim must take in all of it, or part of the plate would stay at full light
-        // beside a dimmed dash.
+        // The carbon plate reaches past the cluster's glow: the dim must take in all of it, or
+        // part of the plate would stay at full light beside a dimmed dash.
         let cfg = AppConfig {
+            oem_dash_style: ScrimStyle::CarbonFrosted,
             oem_dash_opaque_pct: 100,
             oem_gauge_shapes: fh6_core::Stencil::reference_plate(),
             ..AppConfig::default()
         };
-        assert_eq!(cfg.oem_dash_style, ScrimStyle::CarbonFrosted);
         let layout = Layout::centered(vec2(1920.0, 1835.0), 1.0, (3840, 2160));
         let fit = ScrimFit::from_config(&cfg, View::Cockpit.fit_view());
         let plate = scrim::bounds(&fit);

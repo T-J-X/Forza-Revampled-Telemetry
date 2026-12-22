@@ -90,7 +90,9 @@ impl FitView {
 pub struct ScrimFit {
     /// Core opacity 0..=1 (`OemDashOpaquePct / 100`); 0 in hood and chase.
     pub opacity: f32,
-    /// What is drawn: the dome, a plate of carbon or black, or nothing (`OemDashStyle`).
+    /// What is drawn: the dome, a plate of carbon or black, or nothing (`OemDashStyle`). Never
+    /// [`ScrimStyle::ClusterOwn`]: `fh6_clusters::binnacle::Placed::scrim` puts the cluster's own in,
+    /// and until then it is [`ScrimStyle::PLAIN`].
     pub style: ScrimStyle,
     /// Dome centre in cluster local units (origin = the drawn cluster origin, i.e. the anchor
     /// raised by the height offset). The cockpit height offset is added back so the dome stays
@@ -162,7 +164,7 @@ impl ScrimFit {
         let stencil = dials.grown(margin).nudged((w, h), nudge);
         Self {
             opacity,
-            style: cfg.oem_dash_style,
+            style: cfg.oem_dash_style.or_own(ScrimStyle::PLAIN),
             center: (nudge.0, DOME_CENTER_DY + nudge.1 + pin),
             semi_axes: (DOME_SEMI_A * w, DOME_SEMI_B * h),
             exponent_top: exponent(cfg.oem_dash_top_arch),
@@ -542,11 +544,24 @@ mod tests {
     }
 
     #[test]
-    fn the_default_is_the_frosted_plate() {
+    fn the_default_is_the_frosted_plate_until_a_cluster_brings_its_own() {
         // TJX, 2026-12-15: "frosted darkest".
         let s = ScrimFit::from_config(&AppConfig::default(), FitView::Cockpit);
-        assert_eq!(s.style, crate::config::ScrimStyle::CarbonFrosted);
+        assert_eq!(s.style, ScrimStyle::CarbonFrosted);
         assert_eq!(s.opacity, 1.0);
+        // The kit draws one of the real covers, whatever the config says.
+        for style in ScrimStyle::ALL {
+            let cfg = AppConfig {
+                oem_dash_style: style,
+                ..AppConfig::default()
+            };
+            let drawn = ScrimFit::from_config(&cfg, FitView::Cockpit).style;
+            assert_ne!(drawn, ScrimStyle::ClusterOwn);
+            assert!(
+                drawn == style || style == ScrimStyle::ClusterOwn,
+                "{style} draws {drawn}"
+            );
+        }
     }
 
     #[test]
