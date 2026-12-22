@@ -389,7 +389,7 @@ Branch `claude/limiter-look-strip` (PR 231), by the coordinator. Until now the s
 
 - **Shift:** all 16 cabochons in the paler shift lamp, steady. **Limiter:** 14 turn red and hold, and in the two over the gear a white core flashes, as the driver chose: strobe, breath or steady. The gear stands still.
 - **What flashes:** the two white cores, 36 x 26 px each, light included. Lit against dark they read 10.4:1 at the glance gate, and 3.5:1 against the red beside them.
-- **Flash audit, 192 frames at 60 Hz:** 1,456 px flash on the held limiter, against 20,550 before. In bounces of 3, 5 and 8% it is 4,373, 2,823 and 3,134 px, against 23,649, 21,728 and 22,039. In Breath and Steady 588 px remain: the glass still fuses during the first quarter second, as before. The fall from the limiter keeps its old no from the rolling digits.
+- **Flash audit, 192 frames at 60 Hz:** 1,456 px flash on the held limiter, against 20,550 before. In bounces of 3, 5 and 8% it is 4,373, 2,823 and 3,134 px, against 23,649, 21,728 and 22,039. In Breath and Steady 588 px remain: the glass fuses during the first quarter second, and its blue reflections slide on slowly, both as before. The fall from the limiter keeps its old no from the rolling digits.
 - **Light of the whole frame:** rest 34.3k, build-up 43.5k, shift 47.2k, limiter 39.2k lit and 38.6k dark. The shift is the brightest (before: 41.8k, darker than the build-up).
 - **Glance gate:** gear 17.0:1 at the shift and 17.8:1 on the limiter, speed 13.9:1.
 - **R0:** the drawing passed on 2026-12-22 at 14:24 UTC, with five terms for the code, all met here. They are in `D:\FH6\orchestrators\reviewers\limiter-style\board\strip_review_lead-design\FINDINGS.md`.
