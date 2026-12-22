@@ -1,17 +1,11 @@
-//! How the needles move, without a painter.
+//! How the rev needle moves, without a painter: the tokens' `needle` spring with the three rules of a
+//! rev hand (`instrument-motion`, section 3). It rests on the peak while the engine shakes on its
+//! limiter, it takes no feed-forward for 0.15 s after a gear change, and what it shows stays between
+//! its last place and the data.
 //!
-//! - [`RevNeedle`], the rev counter's: the tokens' `needle` spring with the three rules of a rev
-//!   hand (`instrument-motion`, section 3). It rests on the peak while the engine shakes on its
-//!   limiter, it takes no feed-forward for 0.15 s after a gear change, and what it shows stays
-//!   between its last place and the data.
-//! - [`PodNeedle`], one of the three on the dash top: a stepper motor. It runs to its place at a
-//!   limited speed, so it cannot pass it.
-//! - [`StartSweep`], the run of the pod needles to the end of their faces and back when the race
-//!   starts.
-//! - [`Wake`] tells all of them when to jump to the live value instead of running there.
-use super::faces::SWEEP_DEG;
+//! [`Wake`] tells every needle of the dash when to jump to the live value instead of running there.
 use fh6_kit::math::finite_or;
-use fh6_kit::{Gear, Signals, Smoothed, Spring, SpringSpec};
+use fh6_kit::{Gear, Signals, Spring, SpringSpec};
 
 /// After a gap this long (s) the dash was hidden, and nothing sweeps to catch up. The host caps a
 /// frame at 0.1 s.
@@ -32,18 +26,6 @@ const REST_SINK: f32 = 400.0;
 const POWER_FROM: f32 = 0.5;
 /// This close to the data (rpm) and still, the needle is there: less than a fiftieth of a degree.
 const LANDED_RPM: f32 = 0.5;
-
-/// The top speed of a pod needle (degrees/s): about what the common meter stepper can do (Switec
-/// X25). That the real pods have one is our reading, not a source (`RESEARCH.md`).
-const STEPPER_DEG_S: f32 = 600.0;
-/// This close to its place (share of the sweep) a pod needle is there.
-const LANDED_SHARE: f32 = 1e-4;
-
-/// How long the start sweep holds the pod needles at the end of their faces (s); at
-/// [`STEPPER_DEG_S`] the way there takes 0.375 s and the way back the same.
-const SWEEP_UP_S: f32 = 0.40;
-/// Above this speed (m/s, 1 km/h) there is no sweep: the driver needs the gauges.
-const SWEEP_BELOW_MS: f32 = 1.0 / 3.6;
 
 /// Tells when the needles jump: on the first frame, when the race starts or stops, and after a gap
 /// of [`RESUME_DT`]. The dash asks it once a frame, for all of them.
@@ -170,97 +152,6 @@ impl RevNeedle {
     #[must_use]
     pub fn animating(&self) -> bool {
         self.shown != self.live
-    }
-}
-
-/// The needle of a pod, as a share of its face's sweep (0 at the start, 1 at the end).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct PodNeedle {
-    /// The reading, smoothed where the packet's is rough.
-    reading: Smoothed<f32>,
-    shown: f32,
-    live: f32,
-}
-
-impl PodNeedle {
-    /// A needle whose reading is smoothed over `tau` seconds (0 for one that comes smoothed).
-    #[must_use]
-    pub fn new(tau: f32) -> Self {
-        Self {
-            reading: Smoothed::new(0.0, tau),
-            shown: 0.0,
-            live: 0.0,
-        }
-    }
-
-    /// Advances by `dt` towards `share`. The end stops come before any motion, so a crash of 12 g
-    /// rests on the last mark and leaves it on the frame it is over. While `sweep` holds
-    /// ([`StartSweep::up`]) the needle runs to the end of the face; `jump` puts it on the reading
-    /// ([`Wake`]).
-    pub fn update(&mut self, share: f32, sweep: bool, jump: bool, dt: f32) {
-        let dt = finite_or(dt, 0.0).max(0.0);
-        self.live = finite_or(share, 0.0).clamp(0.0, 1.0);
-        if jump || sweep {
-            self.reading.reset(self.live);
-        }
-        if jump {
-            self.shown = self.live;
-        }
-        let read = self.reading.update(self.live, dt);
-        let target = if sweep { 1.0 } else { read };
-        let step = STEPPER_DEG_S / SWEEP_DEG * dt;
-        self.shown += (target - self.shown).clamp(-step, step);
-        // A smoothed value comes ever closer and never arrives: the last hair is a jump.
-        if !sweep && (self.shown - self.live).abs() < LANDED_SHARE {
-            self.reading.reset(self.live);
-            self.shown = self.live;
-        }
-    }
-
-    /// Where the needle stands, 0 to 1 of the sweep.
-    #[must_use]
-    pub fn share(&self) -> f32 {
-        self.shown
-    }
-
-    /// True while the needle moves without new telemetry.
-    #[must_use]
-    pub fn animating(&self) -> bool {
-        self.shown != self.live
-    }
-}
-
-/// The sweep of the pod needles: once, on the first race start the dash has seen, at a standstill.
-/// A dash built in the middle of a race has seen none and takes the car as it is.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub(super) struct StartSweep {
-    seen_off: bool,
-    spent: bool,
-    /// Time left at the top (s).
-    left: f32,
-}
-
-impl StartSweep {
-    /// Advances by `dt`.
-    pub fn update(&mut self, race_on: bool, speed_ms: f32, dt: f32) {
-        let stands = finite_or(speed_ms, 0.0).abs() < SWEEP_BELOW_MS;
-        if self.spent {
-            self.left = (self.left - finite_or(dt, 0.0).max(0.0)).max(0.0);
-        } else if race_on {
-            self.spent = true;
-            self.left = if self.seen_off { SWEEP_UP_S } else { 0.0 };
-        } else {
-            self.seen_off = true;
-        }
-        if !stands || !race_on {
-            self.left = 0.0;
-        }
-    }
-
-    /// True while the needles run to the end of their faces and wait there.
-    #[must_use]
-    pub fn up(&self) -> bool {
-        self.left > 0.0
     }
 }
 
@@ -427,98 +318,16 @@ mod tests {
         assert!(!wake.jumps(true, 0.016));
         assert!(wake.jumps(true, 0.1), "after a gap");
         assert!(!wake.jumps(true, f32::NAN));
-        let (mut n, mut p) = (needle(), PodNeedle::new(0.10));
+        let mut n = needle();
         n.update(&pull(5_000.0, 9_000.0), true, 0.1);
-        p.update(0.7, false, true, 0.1);
-        assert_eq!((n.rpm(), p.share()), (5_000.0, 0.7));
-        assert!(!n.animating() && !p.animating());
+        assert_eq!(n.rpm(), 5_000.0);
+        assert!(!n.animating());
     }
 
     #[test]
-    fn a_pod_needle_keeps_to_its_motors_speed_and_never_passes_its_place() {
-        for hz in RATES {
-            for tau in [0.0, 0.10] {
-                let (dt, mut n) = (1.0 / hz, PodNeedle::new(tau));
-                n.update(0.0, false, true, dt);
-                for (to, name) in [(0.9, "up"), (0.2, "down")] {
-                    let from = n.share();
-                    let mut frames = 0;
-                    while n.animating() || frames == 0 {
-                        let before = n.share();
-                        n.update(to, false, false, dt);
-                        let turned = (n.share() - before).abs() * SWEEP_DEG;
-                        assert!(turned <= STEPPER_DEG_S * dt + 1e-2, "{hz} Hz {name}: {turned} degrees");
-                        let (lo, hi) = (from.min(to), from.max(to));
-                        assert!((lo..=hi).contains(&n.share()), "{hz} Hz {name}: {}", n.share());
-                        frames += 1;
-                        assert!(frames as f32 * dt < 1.3, "{hz} Hz {name}: never arrives");
-                    }
-                    assert_eq!(n.share(), to, "{hz} Hz {name}: lands on its place");
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn a_crash_rests_on_the_end_stop_and_leaves_it_at_once() {
-        for hz in RATES {
-            let (dt, mut n) = (1.0 / hz, PodNeedle::new(0.0));
-            n.update(0.1, false, true, dt);
-            for _ in 0..(0.6 * hz) as usize {
-                n.update(8.0, false, false, dt);
-                assert!(n.share() <= 1.0);
-            }
-            assert_eq!(n.share(), 1.0);
-            n.update(0.1, false, false, dt);
-            assert!(n.share() < 1.0, "{hz} Hz: no waiting on the stop");
-            n.update(-3.0, false, true, dt);
-            assert_eq!(n.share(), 0.0);
-        }
-    }
-
-    #[test]
-    fn the_start_sweep_runs_once_and_ends_within_a_second() {
-        for hz in RATES {
-            let (dt, mut sweep, mut n) = (1.0 / hz, StartSweep::default(), PodNeedle::new(0.10));
-            sweep.update(false, 0.0, dt);
-            n.update(0.3, sweep.up(), true, dt);
-            let (mut top, mut t) = (0.0f32, 0.0);
-            sweep.update(true, 0.0, dt);
-            n.update(0.3, sweep.up(), true, dt);
-            while sweep.up() || n.animating() {
-                sweep.update(true, 0.0, dt);
-                n.update(0.3, sweep.up(), false, dt);
-                t += dt;
-                top = top.max(n.share());
-                assert!(n.share() >= 0.3 - 1e-6, "{hz} Hz: under the live value");
-                assert!(t < 1.0, "{hz} Hz: longer than a second");
-            }
-            assert!(top > 0.999, "{hz} Hz: only to {top}");
-            sweep.update(false, 0.0, dt);
-            sweep.update(true, 0.0, dt);
-            assert!(!sweep.up(), "{hz} Hz: a second start");
-        }
-    }
-
-    #[test]
-    fn no_sweep_for_a_dash_built_mid_race_or_a_car_that_moves() {
-        let mut built = StartSweep::default();
-        built.update(true, 0.0, 0.016);
-        assert!(!built.up());
-        let mut moving = StartSweep::default();
-        moving.update(false, 0.0, 0.016);
-        moving.update(true, 0.0, 0.016);
-        assert!(moving.up());
-        moving.update(true, 0.5, 0.016);
-        assert!(!moving.up(), "cut off as soon as the car rolls");
-        moving.update(true, 0.0, 0.016);
-        assert!(!moving.up());
-    }
-
-    #[test]
-    fn broken_packets_leave_every_needle_on_its_scale() {
+    fn broken_packets_leave_the_needle_on_its_scale() {
         let bad = [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, -1.0, 0.0, 1.0e30];
-        let (mut n, mut p, mut s) = (needle(), PodNeedle::new(0.10), StartSweep::default());
+        let mut n = needle();
         for a in bad {
             for b in bad {
                 let sig = Signals {
@@ -529,10 +338,7 @@ mod tests {
                 };
                 for dt in bad {
                     n.update(&sig, false, dt);
-                    p.update(a, false, false, dt);
-                    s.update(true, a, dt);
                     assert!(n.rpm().is_finite() && n.rpm() >= 0.0, "{a} {b} {dt}");
-                    assert!((0.0..=1.0).contains(&p.share()), "{a} {b} {dt}");
                 }
             }
         }

@@ -200,7 +200,7 @@ packet carries it and its unit is not stated. Its `boost` shows on the `engine` 
 | `SimPitWall` | Sim Pit Wall | `rpm`, `max_rpm`, `gear`, `speed` |
 | `KaleidoscopeMirror` | Kaleidoscope Mirror | `rpm`, `max_rpm`, `gear`, `speed` |
 | `RevueltoCorsa` | Revuelto Corsa | `rpm`, `max_rpm`, `gear`, `speed` |
-| `ZNismoSport` | Z Nismo Sport | `rpm`, `max_rpm`, `gear`, `speed` |
+| `ZNismoSport` | Z Nismo Sport | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `tyre_combined_slip`, `tyre_temp` |
 | `GoldenAngle` | Golden Angle | `rpm`, `max_rpm`, `gear`, `speed` |
 | `MclarenSlimDisplay` | McLaren Slim Display | `rpm`, `max_rpm`, `gear`, `speed` |
 | `HopfFibration` | Hopf Fibration | `rpm`, `max_rpm`, `gear`, `speed` |

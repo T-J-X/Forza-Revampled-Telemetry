@@ -6,6 +6,7 @@
 //! noon. **Limiter:** the row stays red at about half its light, and a white core in the red cell
 //! strobes: the only thing on the dash that does. With no gear to shift to
 //! ([`Signals::no_shift_cue`]) the first two are left out and the limiter still shows.
+use super::ink::board;
 use fh6_kit::math::finite_or;
 use fh6_kit::{vec2, Color, LimiterStyle, Rect, Signals, Strobe, StrobeClock, Vec2};
 
@@ -55,14 +56,6 @@ pub(super) enum Look {
     Shift,
     /// On the limiter, or on the bounce off it.
     Limiter,
-}
-
-/// `rgb` at an opacity of the board, over black. The board's picture mixes encoded values and the
-/// kit mixes light, so its opacities are never used as they are: 0.55 there is 0.27 of the light.
-#[must_use]
-pub(super) fn board(rgb: u32, alpha: f32) -> Color {
-    let [_, r, g, b] = rgb.to_be_bytes().map(|c| f32::from(c) / 255.0 * alpha);
-    Color::srgb(r, g, b, 1.0)
 }
 
 /// How one cell shows.
@@ -131,13 +124,14 @@ impl ShiftRow {
     /// Cell `i`, counted from the left.
     #[must_use]
     pub fn cell(&self, i: usize) -> Cell {
-        let red = |alpha: f32| Cell {
+        let red = |alpha: f32, glow: f32| Cell {
             ink: board(inks(RED).0, alpha),
-            glow: alpha,
+            glow,
         };
         match self.look {
-            Look::Shift => red(1.0),
-            Look::Limiter => red(LIMITER_ALPHA),
+            Look::Shift => red(1.0, 1.0),
+            // The glow of the board at that opacity, in light.
+            Look::Limiter => red(LIMITER_ALPHA, 0.37),
             Look::BuildUp => {
                 let pair = i.min(CELLS - 1 - i.min(CELLS - 1));
                 let (lit, dark) = inks(pair);

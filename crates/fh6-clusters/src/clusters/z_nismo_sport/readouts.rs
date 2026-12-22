@@ -44,6 +44,8 @@ struct HeldPercent {
     shown: i64,
     /// Time since it last changed (s), counted up to [`FIGURE_S`].
     since: f32,
+    /// The input has moved on, and the figure waits for its time to follow.
+    waits: bool,
 }
 
 impl HeldPercent {
@@ -54,6 +56,7 @@ impl HeldPercent {
         if now != self.shown && (jump || end || self.since >= FIGURE_S) {
             (self.shown, self.since) = (now, 0.0);
         }
+        self.waits = now != self.shown;
     }
 }
 
@@ -131,6 +134,12 @@ impl Readouts {
         for (figure, share) in self.slip_figures.iter_mut().zip(self.slip) {
             figure.update(share, jump, dt);
         }
+    }
+
+    /// True while a figure waits to follow its input.
+    #[must_use]
+    pub fn animating(&self) -> bool {
+        self.pedal_figures.iter().chain(&self.slip_figures).any(|f| f.waits)
     }
 
     /// The speed in the driver's unit.

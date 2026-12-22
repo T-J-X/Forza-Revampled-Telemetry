@@ -14,7 +14,11 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 ## Blender plan
 
-Recipe `z_nismo_sport.rs` on the branch: Cycles at 128 samples, seed 5701, three light keys (`l110`, `l135`, `l160`), highlights rolled off to 0.33. v5 passed Asset check on 2026-12-16. v5.1 (17:58 UTC) has not been checked; do not send it, its hood hides the print.
+Recipe `z_nismo_sport/housing.rs` on the branch (2026-12-22): the whole housing is one lit scene on the hero library, under the shared film rig. Dash top, three hooded pods with their hubs, the metal line, the walls and the lens rim shade each other.
+- **Place:** a frame of 1440 x 570 px whose upper left corner is (-720, -330) from the cockpit anchor, (1200, 1505) on the screen. Pods at x -212, 0 and 212, y -224, R 78.
+- **Heights over the glass:** metal edge 100 px, pods' rims 106, their faces 84, lens rim 14.
+- **Output:** `housing_k0` to `_k2.png`, one for each position of the key, and `ring_light.png`: the light that the tach's ring throws on the metal, a layer of its own because it follows the revs.
+- The older pods (v5, v5.1) came from a script of their own. It left the recipe and stays in Git at `7fb10d4f`; their plates go when the new ones have passed.
 
 **The pod, measured on ref_01 with the same steps as the board (`measure_r5.py`, 2026-12-22).** R is the outer radius of the pod's ring: 91 px on the photo, 78 px on R5. The older numbers here had taken 94 and were 3% off or more.
 - Satin ring 1.00 to 0.81 R, its thin bright line at 0.94, black groove, the step's lit lip at 0.76, its inner edge at 0.67, the face inside it. Scale arc 0.64, numerals 0.11 high. Hub dome 0.216, which is 0.31 of the face. Needle 0.556 out and 0.22 back, 0.048 wide.
@@ -46,6 +50,7 @@ From the back to the front:
 | Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
 |---|---|---|---|---|---|
 | Dash top | moulded soft skin with the pods sunk into it, `Part::mesh` | falls to black at both ends, a dark gap round each pod | leather grain of 3 to 5 px (ref_12): a ComfyUI plate in `mat::leather` | painted on R5 with the hood, the metal edge, the walls and the glass of ref_02 | the pods stand in it, not on a shelf |
+| Edge, walls and lens rim | dash top's inner edge in satin metal, black walls down to the glass, a thin rim round the lens | on ref_02, linear: the metal line 0.29 to 0.32 at the top (5.3 px on R5), its left slope 0.37 to 0.43 (12.7 px), its right one 0.25 to 0.34 (10.6 px), the upright sides 0.007 to 0.022, the bottom 0.07 to 0.16. Leather 0.02 to 0.05 on the lit shoulder, falling to 0.002; walls 0.001 at most; lens rim 0.008 at the top, 0.02 to 0.06 at the left. The metal comes down to the caps of 0.20 and 0.35 | leather grain up to the metal | modelled in `housing.rs`; look test 1 waits for the card | walls under 0.005 down into the corners |
 | Pod body | black tube behind the ring, `mat::matte` | a black crescent on each side below the hood's ends | none | not visible on v5.1 | the ring has a body behind it |
 | Pod faces | matt black print base; the kit draws the print | the hood's shade over the upper half | `face_grain.png`, multiplied at 0.88 to 1 | passed Asset check | no pattern, only a matt surface |
 | Hub | matte black dome, `Part::dome`: 0.31 of the face, 33 px at R = 78 | a small soft light at the upper left | none | v5.1 rendered at 20 px, too small | the needle runs over it |
@@ -60,13 +65,13 @@ From the back to the front:
 
 ## Motion plan
 
-Rows marked **code** are written and tested at 60, 120 and 144 Hz in `needles.rs`, `faces.rs`, `row.rs` and `readouts.rs` (2026-12-22), not yet drawn. The others are proposals from the brief, the tokens, the sources named or [instrument-motion](../../../../../.claude/skills/instrument-motion/SKILL.md).
+Rows marked **code** are written and tested at 60, 120 and 144 Hz (2026-12-22): `needles.rs`, `row.rs`, `readouts.rs` and `scale.rs`, which `screen.rs` draws, and `pods.rs` and `faces.rs`, which wait for the pods' plates. The others are proposals from the brief, the tokens, the sources named or [instrument-motion](../../../../../.claude/skills/instrument-motion/SKILL.md).
 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
 | Tach needle | rpm | the token `needle` spring (0.070 s, 0.75) with feed-forward, none for 0.15 s after a gear change; it never passes the data | `Spring::update_tracking`; `Shape::needle` set on the 0.30 D circle, no tail, widest at its end at 0.95 D | **code** (`RevNeedle`) |
 | Tach needle on the limiter | the bouncing rpm | under power it rests on the peak through a drop of less than 1.2 % of the limiter, held 0.1 s, then sinking at 400 rpm/s. A deeper bounce is followed: 3 % moves the tip 21 px, and a needle may rest through that only from 42 px on (rev-limiter spec, "Note on needles" under RL13). A lift or a gear change lets go on its frame | kit | **code** (`Rest`) |
-| Groove light and ring fill | rpm | end exactly at the needle, no spring of their own | kit: white in the grooves (ref_19), pink in the ring | drawn on R5 |
+| Groove light and ring fill | rpm | end exactly at the needle, no spring of their own | kit: white in the grooves (ref_19), pink in the ring | the grooves are **code** (`screen::dial`), the ring waits for its plate |
 | Shift row | rpm against `shift_rpm` | on the car the pairs light about 2,400, 1,800, 1,200 and 600 rpm early (manual p. 5-26); ours at 0.66, 0.74, 0.83 and 0.91 of `shift_rpm`, full on that frame, off 120 rpm under with a 25 ms decay | slanted cells, mirrored at the centre | drawn on R5, **code** (`ShiftRow`) |
 | Shift | `shift_rpm`, not with `no_shift_cue` | the whole row red and steady on the frame the needle reaches noon | the same cells | drawn on R5 |
 | Limiter | `on_limiter` | 10 Hz, white-hot, on a core of about 30 px so that core and glow stay in 42; the other cells stay red | the core of the red cell: `Strobe` on a `StrobeClock`, so that it starts lit. The row's own look follows `limiter_held`, so a bouncing engine never flickers it | drawn on R5, 30 x 9 px, **code** (`ShiftRow::core`) |

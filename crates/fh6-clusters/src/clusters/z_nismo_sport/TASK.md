@@ -6,7 +6,7 @@
 - **At work since 2026-12-22 22:12 UTC, on TJX's words in orch-retro's chat: "start ZNismoSport blender round now".** Item 2 goes before item 1; the words cover the Blender round only (no merge, no deploy).
 - The housing stands as one scene in `tools/asset-forge/src/recipes/z_nismo_sport/housing.rs`, on the hero library with the film's parts (branch `claude/tools-blender-film`, PR 268, merged in here). Look test 1 is in line for the card: `D:\FH6\dashes\z_nismo_sport\renders\2026-12-22_look-housing-1\`, one light to a picture, so that their balance is settled on the CPU afterwards.
 - What passed is `boards\r5\v11\`, and Penpot shows it. Lead · Design said yes to `v13\` too (22:19). The newest picture is `v14\` (item 1).
-- On the branch, not on `main`: the pods v5 (`d719d09a`, 2026-12-16), then v5.1 of the pods and hub on top (rendered 2026-12-16 17:58 UTC, committed 2026-12-22), the plastic grain and their recipe. `mod.rs` is still the scaffold, on the branch and on `main`; `scale.rs` (the uneven rev scale), `needles.rs`, `faces.rs`, `row.rs` and `readouts.rs` stand beside it for the tests only.
+- On the branch, not on `main`: the pods v5 (`d719d09a`, 2026-12-16), then v5.1 of the pods and hub on top (rendered 2026-12-16 17:58 UTC, committed 2026-12-22), the plastic grain and their recipe. `mod.rs` on the branch draws the screen (`screen.rs`: row, dial, needle, gear, speed, twin gauges); `main` still has the scaffold. `faces.rs` and `pods.rs` stand ready for the pods, for the tests only.
 - v5.1 is a record, not a plate: its hub is too small, and its hoods cover the upper ticks and the 0.5 of the boost face. R5's numbers replace the recipe's.
 - Light, since 2026-12-22 20:05 UTC: metal p95 at most 0.20 and never over 0.35, the ring's highlight too. The 0.75 is gone. Print stands at one constant 0.50, the screen's too.
 - Needs: its turn on the 3070, then a build slot, goldens, a panel seat.
@@ -54,9 +54,10 @@ Done when: every closing line is answered, orch-retro has run the six-lead panel
 
 ## While you wait
 
-- Done 2026-12-22: `row.rs`, `needles.rs`, `faces.rs` and `readouts.rs` with their tests. They stand beside `scale.rs` for the tests only, until the drawing code uses them.
-- Write the drawing code of the screen, which may start before the plates (item 3, and the terms in the shared rules, section 3): the row, the marks and grooves of the dial, the rev needle, gear and speed, the twin gauges. The ring, the flare and everything on the pods wait for their plates.
-- The board's opacities mix encoded values and the kit mixes light, so take each through `row::board`: 0.55 there is 0.27 of the light.
+- Done 2026-12-22: the logic modules, and the drawing code of the screen in `screen.rs`, put together in `mod.rs`. Not looked at yet: a render against the board waits for the plates (the shared rules, section 3, term 4).
+- Still without a plate and so not written: the ring, the flare and everything on the pods. The logo waits for the shared zone (Orchestrator · OSD) and stands on the flare.
+- The driver's options (pod needle, face and lamp, `RESEARCH.md` section 11) as `config.extra` keys.
+- The board's opacities mix encoded values and the kit mixes light, so take each through `ink.rs`: 0.55 there is 0.27 of the light.
 - Write the recipe for all the plates on the hero library, up to the render call. It needs no lane until it renders.
 - Cut the evidence sheets on the CPU: references 01, 12 and 15 and frames 45, 165 and 265 of `ref_19`, each at the size its part has on the board.
 
