@@ -33,7 +33,7 @@ use fh6_clusters::review::{
     REVS_BOUNCE_PHASES, REVS_CUT_RPM, REVS_PHASES, REVS_PULL_FRAMES, REVS_PULL_PHASES, REVS_SEQUENCE_FRAMES,
     SEQUENCE_DT, SEQUENCE_FRAMES, STATES, WET_SETTLE_FRAMES,
 };
-use fh6_core::{AppConfig, FH6TelemetryData, FaceLight, LimiterStyle};
+use fh6_core::{AppConfig, CarDatabase, FH6TelemetryData, FaceLight, LimiterStyle};
 use fh6_gpu::GpuContext;
 use fh6_kit::color::srgb_to_linear;
 use fh6_kit::scrim::{self, PlateLook, Wash};
@@ -187,6 +187,15 @@ pub fn figure_pixels(cat: &CatalogEntry, cluster: &dyn Cluster, layout: &Layout)
     Some(crate::gallery::zone_pixels(layout, zone, W, H))
 }
 
+/// The colours a dash of `family` wears: those the game gives the car of `colours`
+/// (`--car-colours`), else its family's.
+fn dash_palette(tokens: &Tokens, colours: Option<(&CarDatabase, i32)>, family: &str) -> Palette {
+    colours.map_or_else(
+        || Palette::family(tokens, family),
+        |(cars, car)| Palette::for_car(tokens, cars, car, family),
+    )
+}
+
 /// Runs the per-cluster export for `name`.
 #[allow(clippy::too_many_arguments)]
 pub fn run(
@@ -204,6 +213,7 @@ pub fn run(
     max_rpm: f32,
     limiter_style: LimiterStyle,
     face_light: FaceLight,
+    colours: Option<(&CarDatabase, i32)>,
 ) -> Result<()> {
     let Some(cat) = catalog::find(name) else {
         let mut names = String::new();
@@ -225,7 +235,7 @@ pub fn run(
         face_light,
         ..Default::default()
     };
-    let palette = Palette::family(tokens, entry.family.key());
+    let palette = dash_palette(tokens, colours, entry.family.key());
     kit.set_palette(palette);
     let fonts = kit.font_choice(None);
     let photo = background(root, "cockpit_with_wheel.jpg").ok().map(Arc::new);
@@ -517,6 +527,7 @@ pub fn run_revs(
     name: &str,
     logo: &Logo,
     limiter_style: LimiterStyle,
+    colours: Option<(&CarDatabase, i32)>,
 ) -> Result<()> {
     let cat = catalog::find(name).ok_or_else(|| format!("unknown cluster {name:?}"))?;
     let entry = registry::entry(cat.theme).ok_or_else(|| format!("{} is not registered", cat.theme))?;
@@ -532,7 +543,7 @@ pub fn run_revs(
         custom_driver_name: crate::DRIVER_NAME.to_string(),
         ..Default::default()
     };
-    let palette = Palette::family(tokens, entry.family.key());
+    let palette = dash_palette(tokens, colours, entry.family.key());
     kit.set_palette(palette);
     let fonts = kit.font_choice(None);
     let mut views = views(cat);
