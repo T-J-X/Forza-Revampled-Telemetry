@@ -59,8 +59,9 @@ You send it back when:
 - 2026-12-09, when asked how much to keep: "All of it, start over"
 - 2026-12-09, on the v6 work: "im switching you to fable because you are so close"
 - 2026-12-22, when asked how to go on with v8: "Carry on now"
+- 2026-12-22, about 21:26 UTC, in the chat of Lead · TJX desk, whose question had named the look of board v8.5: "All yes"
 
-No answer on the look of v7 or v8 is on file (2026-12-22).
+The desk passed that on as the yes to the look (v8.5).
 
 ## The rev limiter
 

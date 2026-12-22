@@ -2,18 +2,18 @@
 
 ## Now
 
-- Stage: board
+- Stage: plates
 - Board v8.5 passed R0 at Lead · Design on 2026-12-22 at 21:18 UTC, ten times yes, in all five layouts; no new board. Its four points for the code are in item 4. Orchestrator · Motorsport's answer is still out (request: `D:\FH6\orchestrators\reviewers\requests\20261222-2109_DriftGlass_board_v8.5_R0.md`). It draws in one round what the R0 of v8.3 (10:13 and 10:40 UTC) and of v8.4 (11:19) still asked: 70 boards in four layouts and two cars' own panels, still with stand-in art. Sizes, lights and measurements: `BOARD.md`.
-- TJX was asked in this chat how to go on, with the hold and this week's usage in view, and answered on 2026-12-22 (about 19:35 UTC): "Carry on now". That covered the kerb distance and these boards. The look itself is still open (item 2).
+- TJX's yes to the look: "All yes" (TJX, 2026-12-22, about 21:26 UTC, in the chat of Lead · TJX desk, which had asked for the yes to this look there at 21:19 with the picture `boards\v8\v8.5\P2_the_look.png`; the desk passed it on as the yes). It clears the look test of the 3D car first. Its first render goes beside TJX's film at its own size and to Lead · Design before anything is built on it; the code comes after that.
 - `kerb.rs` measures from the tyre nearest to the kerb since `4befe8dd`, with 14 tests; GitHub's check is green on that head (20:19 UTC), the recipe included. `motion.rs`, `rev.rs` and `smoke.rs` hold the logic (`015bedf4`) and are not declared yet. Nothing draws from the four, and `rev.rs` still has v8.3's green and amber steps.
-- The recipe for car, wheel, kerb, road, smoke and light is on the branch (PR 24). No render of it exists. Look test 1 is ready in `C:\fh6-work\slot-8-drift\look\` and out of the card's line until TJX has said yes.
+- The recipe for car, wheel, kerb, road, smoke and light is on the branch (PR 24). Look test 1 (`C:\fh6-work\slot-8-drift\look\test1.json`, `run_look.sh`) draws the car at 0 and at -38 degrees lamp by lamp, with this recipe's five lamps and with the nine of the library's film light (`Rig::film`, on `claude/tools-blender-film`), so every mix can be tried afterwards without the card.
 - What the branch draws is still v3, which TJX rejected on 2026-12-09. On `main`: the scaffold, its four goldens and an empty recipe.
-- The Project Lead held this chat to board work on 2026-12-09 until TJX has seen the board: no dash code, no cargo, no 3070. The hold stands (Lead · TJX desk, 2026-12-22, 11:55 UTC).
-- Needs: a review, then TJX, then the 3070, then WSL goldens, then a panel seat. Tests and release tools come from GitHub; only the live bench needs a build slot here.
+- The Project Lead's hold of 2026-12-09 (board work only until TJX has seen the board) ended with that yes.
+- Needs: the 3070, a review of the first render, then WSL goldens, then a panel seat. Everyday builds: `work-build.sh "Build DriftGlass dash" build -p asset-forge`; tests come from GitHub; only the live bench needs a release build here.
 
 ## Next action
 
-Take Orchestrator · Motorsport's answer to the R0 of v8.5, and TJX's to the look (item 2). A point that comes back is drawn in one more round. Once TJX has said yes to the look, item 3 starts with look test 1: `build_forge.sh`, then `run_look.sh` through `gpu-lock run --lane local --priority merge --minutes 15` (Lead · Efficiency allowed the merge class for it, 2026-12-22, 20:41 UTC).
+Mix the lamps of look test 1 (its pictures lie in `C:\fh6-work\slot-8-drift\look\out1\`), put the car on the road at the size of the chase view, lay it beside TJX's film with `beside_film.py`, and send that sheet to Lead · Design. Write the lamps that win into `look.rs`. Orchestrator · Motorsport's answer to the R0 of v8.5 is still out; a point that comes back is drawn in one more round.
 
 ## Left, in order
 
@@ -31,9 +31,9 @@ Done when: `D:\FH6\dashes\drift_glass\POSTS.md` has the P2 row, each contrast is
 
 ### 2. TJX looks at the board
 Lane: TJX
-One question, asked in this chat and on the desk's list (`D:\FH6\orchestrators\desk\FOR-TJX.md`, row 2): is this the look, so that the real 3D car and the code can start?
+One question, asked in this chat and on the desk's list (`D:\FH6\orchestrators\desk\FOR-TJX.md`): is this the look, so that the real 3D car and the code can start?
 Done when: their words are in `HISTORY.md` and in AGENTS.md.
-- Done: no
+- Done: yes, 2026-12-22
 
 ### 3. A car that looks real
 Lane: the 3070, a review
@@ -86,5 +86,4 @@ Orchestrator · Motorsport passed v7 (R0, 2026-12-15) with these five points and
 
 | Question | Who answers | Since |
 |---|---|---|
-| Is the newest board the look, so that the real 3D car and the code can start? | TJX | 2026-12-15 |
 | Do the four rumble flags and the world position read right in the game, and which point of the car do velocity and position belong to? | a check against the real game | 2026-12-09 |
