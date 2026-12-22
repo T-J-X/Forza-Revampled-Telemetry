@@ -1,115 +1,82 @@
 # RetroCyber: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: merged, rework
+- On `main`: the first build (PR 9, 2026-11-28), and since 2026-12-16 its red marks and strobe on the car's real shift and limiter rpm (`ca29d2b3`, merged with `08a41d8d`). The sign-off board said no on 2026-12-01: 36 findings, issue #102. No six-lead panel ever ran.
+- Board R2.5 is the design in force: Lead · Design passed R2.2 to R2.5 on 2026-12-22 (mails of 08:10 to 11:19 UTC). It has the real meter's colours, one bar per 100 rpm, digits in the real proportions, print at 0.25, and side gauges with the real lean, mirror and step.
+- On the branch, pushed, not on `main`: the recipe with Asset check's three fixes (`a60269ca`), the dash rewritten to R2.3 (`a84cc865` to `9b927573`), `RESEARCH.md` measured again on four photos of lit meters (`34192a03`), and the shared limiter style and hold (`517ecea6`, 2026-12-22 10:03 UTC). After it came the code of R2.4 and R2.5 (`d33de189`, `fd5c35e0`), not compiled yet. `34192a03` also edits the old versions of these pages, so expect a conflict there when `main` brings these in.
+- GitHub's check was red on `a84cc865` and `9186c017`: a name that did not compile, a clippy finding, a test of the lens edge, a shared test. `9b927573` and `517ecea6` answer all four. On `517ecea6` lint and the release builds were green at 10:15 UTC; the tests still ran at 10:19.
+- Asset check sent plates v2 back on 2026-12-22: glints at 1.0, a cut corner on the hood, a grain 8 times too strong. Its first grain fix (coarser grains) is withdrawn: the addendum of 06:30 UTC counts, and it passes the lip's metal (record: `D:\FH6\orchestrators\tools\asset-checks\retro_cyber.md`). The corrected recipe is not rendered yet.
+- The only render of the rework is from 2026-12-16 17:56 UTC, before R2.1, with `--car 460`, in `mockups\RetroCyber\` of the worktree `dreamy-mcnulty-b6b098`. GPU 0.59 to 0.60 ms in the cockpit view and 0.54 in the hood view: over the 0.5 limit.
+- The car-aware revs on `main` went in without a board, R0 or panel. The Project Lead ruled on 2026-12-22 that Lead · Design looks at them after Bugatti; the panel is the one that closes this rework.
+- Needs: a review for the sheet of item 1, the 3070 for the plates, then WSL goldens and a panel seat.
+- These pages were rewritten on 2026-12-21 from `434889e6`, and corrected on 2026-12-22 to board R2.3 and `517ecea6`. The old ones are in `D:\FH6\dashes\retro_cyber\archive\pages_2026-12-21\`.
 
-- Status on `main`: ✅ done by the Done rule (merged 2026-11-28, PR #9). Merged is not proof that TJX accepted it: no TJX verdict on its look is recorded, and the design sign-off board thread plans a rework of every built dash on a `claude/rework-*` branch.
-- Exists: `RESEARCH.md` (changes A to G), Penpot page `07 · RetroCyber` with eight state boards and motion notes (drawn after the code), a ComfyUI phosphor plate and graphite grain, a Blender surround per view, `mod.rs` with its unit tests, eight goldens, `HANDOVER.md` with the closing review and V1 to V26.
-- Missing: a six-lead review panel (the dash merged before the rule; it is in `BEFORE_THE_PANEL`); the Retro rule's OSD colour key.
-- No open branch or thread for this dash on 2026-12-01.
+## Next action
 
-## Audit 2026-12-01
+Draw the answers of item 1 and the limiter's look of item 3 on the board: the unlit cells at 4%, the moulding's profile, the last red segment dark until the limiter. Send them to Lead · Design on one sheet. Meanwhile write the profile into the recipe and the rest of item 1 into the code, push, and see GitHub's check of the branch's head through to green; what is red is fixed on the branch and pushed again. None of this needs a lane. Then fetch `asset-forge` from that run (`gh-check.sh --forge`) and start item 2. Proof: `ALL GREEN <sha>`, and the answer to the sheet as a row in the mailbox.
 
-From `D:\FH6\audit\2026-12-01\findings.md`, section RetroCyber (4K crop, mid cruise): items 1 to 4 below. The audit also notes the VFD look is convincing on the speed and the rev bar.
+## Left, in order
 
-Design sign-off issue: [#102](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/102), opened 2026-12-01 by the design sign-off board: `DESIGN SIGN-OFF RetroCyber: no`, 36 confirmed findings on the build of `main` 5fbe5a14.
+### 1. One sheet to Lead · Design: the six answers on the board
+Lane: a review
+All six points have their answer, judged against `bench_lhd.jpg` at 5x (Lead · Design, 2026-12-22, no. 177):
+- the slanted gauges stay as passed on R2.5;
+- the hundreds cell stays a whole 8, because km/h passes 400 here;
+- the unlit cells keep the dark teal and go from 7 to 4%: nearly gone as on the photo, not cream;
+- the moulding gets its shoulder, ledge, land and wall: the first render had an even grey outline with hairlines that never end;
+- the print moves under G by at most 2 px and the lit cells stand still; the code does the reverse;
+- no scan lines, a tube has a mesh; the code still draws them. The family spec gives way on this point.
 
-## What is left, in order
-
-### 1. Bring the GPU time back under 0.5 ms
-The audit measured p50 0.506 ms, p99 0.512 ms on `main` (limit 0.5). The handover had every state at 0.423 to 0.487 ms at `a1fd67c` on the same card; the audit does not say what grew. Find it with `preview-export` timings per state and view, and cut it (the handover names the costs: surround fills, the glass layer, mesh and scanlines).
-- Done when: every state of both views, parked and dimmed included, is under 0.5 ms p50 and p99 on the card, recorded in the handover.
+What a still can show of this goes on one sheet: `bench_lhd.jpg`, R2.5 and the changed board at one scale.
+Done when: every change is on one sheet that Lead · Design has passed.
 - Done: no
 
-### 2. Make the unlit VFD segments read as hardware
-The audit sees the unlit slip, power, boost and brake segments as near-invisible smudges. Keep the 7 % ghosts of the family spec but render the VFD packages so unlit segments read as dark phosphor behind the filter, not dirt.
-- Done when: a 3x macro crop (AHP12) and the full-frame cockpit render show unlit segments as segments, and `static` stays at or under 0.20.
+### 2. Plates v3: the three fixes and the moulding in one render
+Lane: the 3070, a review
+The fixes are in the recipe. The moulding has its yes (item 1): write its profile with `Part::mesh` before the render, with a unit test on the width of each band, so that Asset check and stage 4 look once, not twice. The "opening" in step 4 of `film-grade-hardware` gives the proportions. `asset-forge` comes from GitHub's build of the branch (`gh-check.sh --forge`).
+Done when: `VERDICTS.md` has a PASS for all four surrounds and the phosphor, and Lead · Design has passed them at 1:1 beside `bench_lhd.jpg` and film still 02.
 - Done: no
 
-### 3. Rework the shift bracket so it does not read as a leftover
-The audit reads the small upper rev block at 6 to 9 as a leftover; the closing cold reviewer found the strip small and crowded on the 7 and 8 (finding 2), and the closing cold look's premortem said "the shift pods looking added on". Draw the change on the board first.
-- Done when: the closing cold reviewer reads the bracket as the shift light and the board shows the change before the code.
+### 3. The code beside R2.5, GPU under 0.5 ms
+Lane: the 3070, a review
+First the answers of item 1 go into the code, and the limiter in the light style Steady: the last piece lit and steady, white-hot, at the level of the strobe's lit frame, and nothing else blinks. It differs from the shift because that piece is dark until the limiter (Lead · Design, 2026-12-22, no. 178). Today the last red segment lights red with the others at the shift: leave it dark there.
+Render both views in four states once, with the new plates and the default Porsche. `main` measured 0.506 ms p50 and 0.512 ms p99 on 2026-12-01; the rework 0.60 ms on its first render, with 36 bars. The new code draws up to 121, but the glass along the lens's edge only, and it is not measured yet: read the GPU time first. The shared Face light setting takes over the levels of frames and print once it is on `main`. No word of 7 px under a small emblem (R0 of R2.1).
+Done when: both views in four states stand in `POSTS.md` beside the board in force and `bench_lhd.jpg`, each difference is fixed or listed, Lead · Design has said yes to the render, and every state, parked and dimmed too, is under 0.5 ms p50 and p99.
 - Done: no
 
-### 4. Resolve the white gear against the VFD colour set
-The audit says the white gear digit breaks the VFD colour set. It is white on purpose: a magenta gear measured 6.3:1 in the blur gate, under the gear's 7:1 (`RESEARCH.md` change E). Find a phosphor colour from the A70's five tube colours (yellow, blue, red, green, orange) that reaches 7:1, or keep white and give the reason in the sign-off issue.
-- Done when: the gear's colour is a period phosphor at 7:1 or more in every state, or the sign-off issue records the reason white stays.
+### 4. Verify in one pass
+Lane: the 3070, WSL goldens
+One render set settles all of it: RL1 to RL22; the flash audit carried from R0, on 21 limiter frames or more, in all three limiter styles; no light that changes over a limiter hold in Steady (coordinator, 2026-12-22); the blind read (the first build failed on the rpm zone); the static check on seven states; the sector boot in the review sequence (finding F29); the eight goldens.
+Done when: all of it passes in both views on one head, the goldens twice on lavapipe.
 - Done: no
 
-### 5. Add the Retro rule's OSD colour key
-DESIGN_BAR §3 and the Retro wish ask every Retro dash for OSD keys; `mod.rs` reads no `config.extra` key. Add a display or backlight colour key (the VFD phosphor as a physical tube or filter colour), default the A70's colours, keep gear, speed and shift light readable in every choice; the dash has no needle or dial face, so those keys do not apply. List the key in `spec.md`, `mod.rs` and `HANDOVER.md`, and add its OSD row.
-- Done when: the key exists, is listed in the three files, shows in the OSD, and a glance check passes with each choice.
+### 5. Records
+Lane: Penpot
+The Penpot page gets the board in force. The OSD gets a row for `RetroCyberPhosphor` (through orch-osd). `RESEARCH.md` is rewritten on the branch (`34192a03`): check that it has the selector's place, the white numerals 7 and 8, and the hundreds cell without its upper left segment, which ours keeps whole (item 1).
+Done when: all three are done.
 - Done: no
 
-### 6. Run the six-lead review panel
-The dash never had one. Run it on the reworked build as [panel.md](../../../../../.claude/skills/fh6-visual-review/references/panel.md) says, post `REVIEW PANEL RetroCyber`, write `## Review panel` in `HANDOVER.md` and take `retro_cyber` off `BEFORE_THE_PANEL`.
-- Done when: `cargo test -p fh6-clusters --test review_panel_gate` passes with `retro_cyber` removed from the list.
+### 6. Handover, closing review, panel, merge
+Lane: a review, a panel seat, WSL goldens
+The shared limiter style and hold have to be on `main` first (`D:\FH6\orchestrators\MERGE-ORDER.md`).
+Done when: issue #102 is answered line by line, the six-lead panel has run, `retro_cyber` is off `BEFORE_THE_PANEL`, and `MERGED RetroCyber` is posted.
 - Done: no
 
-### 7. Check the goldens on lavapipe in WSL
-The handover says the eight goldens were rendered and checked in the cloud at `f5a33f2`. DESIGN_BAR §5.5 and [docs/goldens.md](../../../../../docs/goldens.md) now give goldens to lavapipe in WSL only.
-- Done when: the goldens are written or confirmed on lavapipe in WSL and pass twice in a row without rewriting.
+### 7. Compact layout for the binnacle
+Lane: a review, a build slot
+One 1200 x 540 layout by `D:\FH6\orchestrators\scrim\compact\COMPACT-BOX.md`, board over the GT-R first. Orch-scrim calls it not urgent, and the kit on `main` has no compact view yet.
+Done when: its board has R0 and the layout is in code.
 - Done: no
 
-### 8. Answer the open closing-review noes
-V5 (rpm zone not given on 3 of 8 glances; the limiter tick too small at glance size), V13 (the car not named) and V15 (different from R1 and R2 in both orders). The surround's material reads only at 2x (cold look). Re-run them once after the rework and report each.
-- Done when: each has a fresh answer in the rework's `## Visual review`.
-- Done: no
+## While you wait
 
-### 9. Close the rust review's open points
-The SDXL cache fingerprint leaves out steps and cfg; the recipe's geometry is hand-copied from the dash; the display font revert pattern (shared with LiquidGlass and Gt7HoodPro).
-- Done when: each is fixed or reported again in the rework's handover with its reason.
-- Done: no
+- **Finish the phosphor plate.** It is computed on the CPU: check sd/mean at drawn size (0.03) and equal tails, then give it its own row in Asset check's `INBOX.md`.
+- **Log the evidence.** R2.2 names four photos of three cars; `SOURCES.md` lists two. Add the others and the teardown link, so that A4 and the panel can open them.
+- **Time the real meter** from an owner's video in the browser: tach steps, digit refresh, the order of lighting at the ignition. `RESEARCH.md` has no timing. Our readings stay live either way.
+- **Answer issue #102** line by line in `HANDOVER.md` from what the branch already proves.
 
-### 10. Rework the dash through the remaining steps
-Steps 2 to 10 of [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md) on a `claude/rework-*` branch: board first, ComfyUI then Blender, direction check, verify (both views, parked and dimmed bench), product page, handover, closing review, panel, rule 16 merge.
-- Done when: the Done rule holds on `origin/main` with the rework's handover sections and `MERGED RetroCyber` is posted.
-- Done: no
+## Open questions
 
-### 11. Fix the design sign-off board's findings (issue #102)
-The board reviewed the dash on 1:1 crops of the 4K review set of `main` 5fbe5a14 and confirmed 36 findings. Each is a checklist item on [issue #102](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/102), with its evidence and the fix asked; the one-line list below is a pointer, the issue is the record. Do this before the merge item above.
-
-- F1 (design director, HMI/UX, cold reviewer) At the limiter the lit shift pods are dimmer than the tach and the G readout.
-- F2 (HMI/UX, cold reviewer) The printed labels, the scale figures and the rev numerals 0 to 7 are under 4.5:1.
-- F3 (HMI/UX) The lit power and boost slants are under 3:1 at glance size in cruise: 2.7:1 in the cockpit view and 2.9:1 in the hood view (gauges zone in `D:\FH6\dashes\retro_cyber\review\seat_ux\glance_02_mid_cruise\` and `glance_hood_02_mid_cruise\`).
-- F4 (HMI/UX) The power-scale figure re-ranges ("200 HP" in state 02, "500 HP" in state 03), so it is a dynamic readout.
-- F5 (design director, cold reviewer) The G readout is drawn as hollow outline digits and is brighter than the speed: p95 0.765 at 1462,1878 against the speed's 0.524 (`D:\FH6\dashes\retro_cyber\review\seat_director\gload_3x.png`; `mod.rs:1307-1313`).
-- F6 (HMI/UX) Gear 10 draws as "0." in one cell (`crates/fh6-clusters/src/common/seg7.rs:130`; the test at lines 1308 to 1312 asserts "10th gear reads 0.").
-- F7 (cold reviewer; confirmed in part) The lit pods' halo comes within about 1 px of the top of the numeral 7 and about 10 px of the 8 (`D:\FH6\dashes\retro_cyber\review\seat_checker\pods_f40_3x.png`).
-- F8 (cold reviewer; confirmed in part) The boost zero tick and its "0" sit in the gap between the POWER and BOOST slants (about 2470,1895; `mod.rs:1659-1669`).
-- F9 (research scout, cold reviewer) The tach is not the A70's shape, and the change is not logged.
-- F10 (research scout, cold reviewer) The red zone is described wrongly, and the render copies the error.
-- F11 (design director, research scout) The hues depart from the A70 with no logged change.
-- F12 (research scout) The pictograms that `RESEARCH.md` table row 14 promises ("Titillium Web labels (OFL) with drawn pictograms") are not drawn.
-- F13 (research scout) The shift bracket departs from `RESEARCH.md:71`.
-- F14 (cold reviewer; confirmed in part) The gear and the speed use different digit styles, and only the colour is logged.
-- F15 (research scout) The match table in `RESEARCH.md` (lines 53 to 63) marks rows "matched" with no measured render value beside the reference value.
-- F16 (design director) The family spec and the 3C mandate still describe the old pattern-setter.
-- F17 (design director, HMI/UX, research scout, cold reviewer; confirmed in part) What `RESEARCH.md` change F calls the 2027 step does not show at glance scale.
-- F18 (design director, research scout, cold reviewer) The A70's lens cannot be seen as a material and shows no reflections.
-- F19 (design director; the technical artist notes it cannot be tested) No render shows the lens bending anything.
-- F20 (research scout) The lens is palette-tinted sapphire, not the smoked acrylic the research sourced.
-- F21 (technical artist) The ComfyUI phosphor plate is a foam of round domes, 10 to 60 px across, not powdery phosphor (`assets/clusters/retro_cyber/phosphor_grain.png`; `D:\FH6\dashes\retro_cyber\review\seat_artist\asset_phosphor_1to1.png`).
-- F22 (technical artist) The plate tiles through a 20% crossfade (`img::make_seamless(&grey, 0.2)`, recipe line 409).
-- F23 (cold reviewer, technical artist; confirmed in part) The rendered surround is 12 px wide, and 10 px in the hood view, so at glance size it reads as a line.
-- F24 (design director; confirmed in part) Bright strokes stay lit in all 54 pictures of the cockpit static audit (`D:\FH6\dashes\retro_cyber\review\static_cockpit.txt`), above the 0.20 cap: the first tach bars (area 1 at 1420,1691, p95 0.510) and the G readout's "0." (areas 3 and 4 at 1462,1878,…
-- F25 (technical artist) The hood static audit ran on 4 pictures only, so its result (static p95 0.290, "no") is unconfirmed.
-- F26 (HMI/UX) After the upshift the pods show stages the rpm no longer calls for.
-- F27 (HMI/UX) Twelve halo pixels at the bracket's edge flash at 12 to 15 Hz with uneven phases: 8 px at 1 on / 3 off and 4 px at 2 on / 3 off, the fastest at 15.0 Hz (`D:\FH6\dashes\retro_cyber\review\flash.txt`).
-- F28 (cold reviewer; confirmed in part) In the strobe's off phase a single glance shows no shift cue.
-- F29 (design director, HMI/UX, research scout) The family's signature moment, the sector boot, is not in the review sequence.
-- F30 (design director, research scout) The dash has no Retro OSD colour key. A search of `crates/fh6-clusters/src/clusters/retro_cyber/` for "extra" or "config." finds nothing, `spec.md` and `README.md` list no key, and the only colour control is the global palette. `docs/DESIGN_BAR.md` section…
-- F31 (design director, research scout, technical artist) `RESEARCH.md` has no five-golden inspection note, names no reference packet, and has no sibling-uniqueness section and no reuse inventory.
-- F32 (research scout; confirmed in part) Two source attributions in `RESEARCH.md` do not match the cited pages.
-- F33 (research scout; confirmed in part) The tach scale clamps at 12,000 rpm (`MAX_THOUSANDS = 12`, `mod.rs:80` and `mod.rs:375`), so a car whose limiter is above 12,000 rpm saturates the tach before its limiter.
-- F34 (design director; confirmed in part) No render shows a square emblem or the Toyota mark in the logo zone.
-- F35 (technical artist) The asset recipe bypasses the hero library.
-- F36 (technical artist; confirmed in part) The Blender surround is written 8-bit at 2 px per local px (`depth='8'`, recipe line 281; 2864x1092 and 3520x772), and `assets/clusters/retro_cyber/ASSETS.md` has no column that names the masters.
-
-- Done when: every item is ticked on issue #102, or listed there as an open no with its reason, and the board has posted `DESIGN SIGN-OFF RetroCyber: yes` on the issue (or the remaining no's).
-- Done: no
-
-## Review loop (2026-12-09)
-
-One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+None.

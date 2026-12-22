@@ -1,85 +1,91 @@
-# IsochromaticLoadPath: skills, tools and reuse
+# IsochromaticLoadPath: skills, Blender plan and motion plan
 
-The root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU lock and build lock rules (section 5); the phase list is in [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step of CLUSTER_PROMPT.md | Load | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) | Freeze expectations: a black field where light exists only under load, four pinch points on a car outline. |
-| 1. R&D | web search, built-in browser | Start from [RESEARCH.md](RESEARCH.md). Re-check M1 to M6, the polycarbonate constant C ≈ 84 (Covestro), the Michel-Lévy order, and the corrected sweep of §4.3 by re-running its Jones-calculus numbers. Find a lawful copy of Sadd Fig. 8-28. Fetch R1 to R13 to `D:\FH6\dashes\isochromatic_load_path\research\`. Write the pre-flight charts (`DGM15`): loops per patch for 4-cyl, V8, V12 and EV, emitter aliasing at high N, GPU budget. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (`KPR1`–`KPR5`) | No pre-build kit (PREBUILD.md lists this dash among those that draw their figure from the model). Record the reuse list below in `RESEARCH.md`. |
-| 2. Penpot | Penpot copy from `gpu-lock take --lane penpot`, `driver-glance-and-motion-audit` | Page `07 · IsochromaticLoadPath`. Decide the open questions of RESEARCH.md §9 on the board: sweep form, monochrome or white light, wing fan cap 5 or 6, in-plane load direction. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (`KPR8`, `KPR9`), `comfyui-hero-textures` | Polycarbonate surface wear, 4096² seamless, roughness and normal only (RESEARCH.md §8). Prompt the raw material only. |
-| 4. Blender | `blender-hero-assets` | The engraved polariscope angle scale disc (black anodised, 100 divisions) and the plan-view single-seater line art (RESEARCH.md §8 LIBRARY GAP lines). |
-| 5. First build and direction check | `fh6-visual-review` (DC lines), `cold-reviewer` agent, `automotive-hardware-parity` (`AHP1`–`AHP7`, `AHP11`), `optical-oled-physics-audit` (`OOP1`–`OOP4`, `OOP11`), `driver-glance-and-motion-audit` (`DGM1`, `DGM2`, `DGM8`, `DGM10`, `DGM15`), `design:design-critique` | Reference for the parity check is the loaded-disc benchmark (R1, R3, R8). Check the black floor with `visual-review stretch`. |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | Per-pixel Flamant sum over the patch clips; the load model and ε mapping as pure functions with tests. |
-| 7. Verify | `rust-testing`, `gpu-lock` | Goldens on lavapipe in WSL ([docs/goldens.md](../../../../../docs/goldens.md)); parked bench; extreme car specs. |
-| 8. Product page | `preview-export` | `mockups/IsochromaticLoadPath/index.html`. |
-| 9. Handover | [HANDOVER_TEMPLATE](../../../../../program/HANDOVER_TEMPLATE.md) | Departures: the three pre-research corrections, slip thresholds, any white-light choice. |
-| 10. Closing review and panel | all of the above plus `design:accessibility-review`, `rust-review`, `requesting-code-review`, the six panel agents and `review-panel-checker` | Panel hat for the design director: 3C. |
+| Board r3.1 | `fh6-hmi-design-rules`, `fh6-visual-review`, `kit-and-prebuild-reuse-gate`, `driver-glance-and-motion-audit` | The load path below, both layouts in one picture; probe idle and cruise for the 0.20 limit |
+| Wear map | `comfyui-hero-textures` | Hairline scratches and scribe marks for roughness only, no colour |
+| Plate | `film-grade-hardware`, `blender-hero-assets` | Clear plastic, not metal: take its lit edges, true heights and double-size render. In FG3 name the black faces: they are the dark field |
+| Code | `rust-best-practices`, `instrument-motion` | Loads, unit maps, wing cells and movers in files without a `Painter`, tests first |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Fringes against digits at 960x540; no shimmer of thin fringes in the sequence |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel | Run by orch-psychedelic |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `fh6_kit::optics` (`spectrum_to_linear_srgb`): the white-light colour table of RESEARCH.md §4.6, if the board picks white light.
-- `fh6_kit::anim` springs: `fast` (patch loads, 2% deadband), `ribbon` with feed-forward (puck), `snap` (fan release), `light` (ε sweep).
-- `common::shift` (`ShiftLights`): the 13 pills, outside-in, strobe on the strip's own clock.
-- `common::hero_gear` and `common::speed` (`TabularSpeed`): gear glyph and speed, in the user's font.
-- `common::label` (`LogoZone`, `MicroLabel`): the car's logo or the custom name; the `MODEL` label on modelled loads.
-- `fh6_kit::Hysteresis`: hold the frozen cap and any order figure at the limiter.
-- `review.rs` for the four states and the 60-frame sequence; `housing.rs` (`housing::shown`) if any housing is added.
-- `assets/glass/blue_noise_128.png` for low-alpha fringe tails; Exo 2 from `assets/fonts/exo-2/`.
-- `assets/adas/*.glb` give GT and SUV top-view outlines; none is an open-wheel single-seater.
-- The kit has no per-dash fragment shader (`Paint` is `Solid`, `Gradient`, `Image`, `Glass` or `OpticalGlass`). The per-pixel Flamant field takes one of the four routes of CATALOG.md "Real geometry and maths": CPU evaluation into shapes, a texture built at load, the dash's own small compute pass registered with `Images::register_view` (as `fh6_kit::Fluid` does), or a new kit paint, which is shared code the coordinator schedules.
-- Library gaps named in RESEARCH.md §8: plan-view single-seater outlines (plus GT, SUV, truck) as 1 px-rim SVG paths; a white-light isochromatic colour table (1024×1, 16-bit linear, 0 to 2,300 nm); an engraved polariscope angle scale disc (4096², Blender); polycarbonate surface wear (4096², ComfyUI).
+There is no plate yet. Lead · Design lets the sheet start now with the board's outline; start it when `car.py` of r3.1 is final, because the wall and the rear blade shape the cut. One scene, dark field, at least 256 samples, no denoiser, twice its size on screen and box-filtered. The camera is orthographic and tilted 4.3 degrees back, which shows 2.5 px more of a rear wall. Three light keys for lateral G, at -152, -118 and -84 degrees, as the board swings them.
 
-## Assets
+The rig is four `Light::strip` at 12 to 14 degrees round the plate, `hdri` 0 and nothing overhead, as in r2's proof. Not `Rig::hero`: its key at 38 and its skies at 64 and 76 degrees lay a grey veil on flat faces seen from above.
 
-- Pre-build kit: none (PREBUILD.md).
-- Recipe: [isochromatic_load_path.rs](../../../../../tools/asset-forge/src/recipes/isochromatic_load_path.rs), empty body today.
-- Build: `cargo run --release -p asset-forge -- --lane cloud --masters isochromatic_load_path build --set isochromatic_load_path`, queued with `gpu-lock run --lane cloud`.
-- ComfyUI: polycarbonate wear (hairline scratches, polishing swirl), converted to normal and roughness in Blender, at most 3% luminance contribution.
-- Blender: the angle scale disc and the single-seater plan-view line art; both stay at the family's low lit area.
-- Masters go to `D:\FH6\dashes\isochromatic_load_path\masters\` (Google Drive `FH6 WheelDash v2 - 4K Masters\isochromatic_load_path\` is the fallback). Runtime files go to `assets/clusters/isochromatic_load_path/` with an `ASSETS.md` row each.
+| Part, from the bottom up | Material and finish | Light and edge | Status | Check at 1:1 |
+|---|---|---|---|---|
+| Body: nose, tub, floor, blades and four tyres in one outline, taken from `car.py` | clear polycarbonate, milled and polished: `mat::glass([0.97, 0.985, 1.0]).rough(0.035).set("ior", 1.585)`; one `Part::extrude`, 33 px thick; wear map for roughness and normal, 3% at most | faces black; a polished chamfer of about 11 px: two lines of 3.75 px at 0.20 with 3.5 px clear between | board, by formula, on a wall of 7 px | one unbroken outline, never a grey tube |
+| Tub hoop and sidepods, the inner lines | the same plate, milled steps 3 px high | thinner and dimmer than the outline (board: 0.125), a soft shade on the lower face | board, by formula | you can tell which face is higher |
+| Tyre faces | the same plate | black corners; the fringe under the face, not on it | board | a block with depth, not a printed tile |
+| Front and rear wing with their endplates | two plates of the same sheet, laid on the body | their edges run on where the body passes under them; a contact shade beside them | board, by formula | you can tell which lies on top |
+| Puck: a loading roller seen end-on, 22 px across | hardened steel, `mat::polished`; its end is black in the dark field | a thin rim and a contact shade; a sprite of its own; the face also in the emission pass, white-hot | board, by formula | black metal with a rim, not a hole |
+| Second roller, on the trailing edge 31 px inboard | the same steel, a little smaller, never strobes | the same rim and shade | not drawn; asked | the lines on that edge start at a body you can see |
 
-## Penpot
+Baked highlights stay at 0.35 or less, their p95 at 0.20 or less.
 
-- Page `07 · IsochromaticLoadPath` in the master file (see [PENPOT.md](../../../../../docs/design/PENPOT.md)); page and board IDs: not recorded (no board yet).
-- Export every board to `D:\FH6\dashes\isochromatic_load_path\boards\`.
+**The field.** The fringes are always the model's, never painted. The board solves all three shapes on the CPU (`physics.py`, `sheet.py`); that is the reference for the Rust version.
 
-## Review commands
+| Shape | Solution | N at run time |
+|---|---|---|
+| Wing | exact: Flamant under each roller, the rest of the strip as a Fourier integral. Rerun on 2026-12-22: pure bending to 2e-5, shear through the cut 1.0000 of the load | the highest order times one table of (distance from the puck, depth) |
+| Tyre | 1 px plane-stress elements, Poisson's ratio 0.37 (to confirm); road and blade press on opposite faces; five pressed spots, up to 27 px from the middle in front and 36 behind | `sqrt((sx - sy)^2 + 4 txy^2) x w / 2.459 x 2.0 x load`. A second solver gives the middle's stress within 7% |
+| Body and blades | 2 px elements on the outline, held inside the tub's hoop. Four unit loads on the tyres' outer faces: along and across the car, front and rear; mirrored for the left side. A second solver took 4 s for all four | sum the stresses first, then `sqrt((sx - sy)^2 + 4 txy^2)` times the sheet's constant; loads in quarters of the weight |
 
-| Command | Lane |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster IsochromaticLoadPath` | local `gpu.lock` via `gpu-lock run` |
-| `cargo test -p fh6-clusters isochromatic_load_path` (goldens on lavapipe in WSL) | build lane; lavapipe per `docs/goldens.md` |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane, no GPU |
-| `VR="cargo run --release -p visual-review --"`; `$VR glance mockups/IsochromaticLoadPath/<state>_cockpit.png --anchor cockpit --zone gear:...` | none (CPU) |
-| `$VR stretch mockups/IsochromaticLoadPath/02_mid_cruise.png --view cockpit` (the black field must stay at 0) | none |
-| `$VR static` over the four states and `sequence` (chassis rims ≤ 0.20) | none |
-| `$VR flash mockups/IsochromaticLoadPath/sequence --frames 30-41` (only the pills flash) | none |
-| `$VR motion mockups/IsochromaticLoadPath/sequence` (idle must be still) | none |
-| `$VR cvd mockups/IsochromaticLoadPath/03_redline_strobe.png` | none |
-| `$VR sheet` of the `02_mid_cruise` render beside every finished Psychedelic dash (sibling check) | none |
-| Live bench: `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster IsochromaticLoadPath --stats --bench-seconds 60 --bench-out mockups/IsochromaticLoadPath/live_bench.md` with `mock-udp` | local card, tell TJX first |
+- **The sheet's constant: 8 px, not 16.** r3.1 has 16 (`SHEET_ORDERS`, 10:11 UTC). In a corner at 0.58 g of braking that still reads: 4.8 orders, 4.0 px a fringe. At 1 g 70% of the front blade falls under 3 px a fringe and fades to grey, just when it should say the most. With 8 px it has 3.4 orders at 1 g and nothing under 3 px; the rear neck has 2.9 at 0.62 g of drive, and cruise stays under 0.4. [solved 2026-12-22 on r3.1's outline, inside the walls]
+- **The wing at the shift.** Black fringes in the plain shift colour average 0.14 over the wing, less than the build-up's 0.21. With crests of 62% shift colour and 38% ink they average 0.26, and the shift stays the brightest.
+- `primary` has a luminance of 0.63: a lamp of 0.317 gives the 0.20 of rest. The board has that at idle, and 0.46 in cruise.
+- White light is `led_table`: bands at 455, 530 and 625 nm, 12, 18 and 12 wide, looked up by N. `RESEARCH.md` 4.6 has the flat white.
 
-View: cockpit only.
+## Motion plan
 
-## Who to ask, and the asset gate (2026-12-09)
+The optics have no lag: all smoothing is in the springs (`RESEARCH.md` section 3).
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Puck, and the end of the light | `rpm`, `rpm_rate` | token `ribbon`, 0.070 s, damping 0.9, feed-forward; x from -516 at 0 to +516 at the limiter | sprite and wing cell at one x | board |
+| Lines on the wing | the same value over `shift_rpm` | the order law of AGENTS.md; lines enter at both edges and move inward; held from the shift until 2% under it (board note) | two nearest cells, mixed | board |
+| Wing light | the same share | lamp 0.31 up to 0.6 of the shift point, then up to 0.66 at the shift | tint | board climbs from 0.1 on |
+| Shift | `shift_rpm`, `no_shift_cue` | wing, its cut edge and the gear's rim on one frame, no spring | the same cells, tinted hot | board |
+| Limiter | `on_limiter` | 10 Hz, lit on frame 1, the dark half black; 2 Hz breath with reduced flash | `StrobeClock` on the puck, 42 px at most with its glow | board |
+| Load path in blades and floor | `g_long`, `g_lat` | braking 60/40, drive on the driven axle, `g_lat` times each load; token `fast`, 0.168 s, damping 0.9; dead band 2% (proposal) | own pass | r3.1 |
+| Tyre loops | the same | load model of `RESEARCH.md` 4.4 on the same springs, so that tyre and blade move as one | own pass | board |
+| Light of tyres and sheet | each load, each grip | tyre 0.20 at the static load, growing to the power 2.4, 0.80 at most; sheet 0.25 at 1.2 units, power 1.7 (r3.1) | level of the pass | board |
+| Pressed spot | the same | lean `atan(Ft / Fn)`, at most atan 1.2, eased by tanh to 27 px in front and 36 behind | tables mixed | board |
+| Dark brushes | `g_lat` | both plates turn 45 degrees at 1.2 g, token `light`, 0.150 s; tyres only | own pass | board |
+| Gear change | `gear` | the puck jumps on the frame; the wing's order runs from 0 to its new value on token `snap`, 0.102 s, so the lines come in again from both edges (proposal) | cells | to draw |
+| Light in the plate's edges | `g_lat` | 34 degrees to each side at 1.2 g, 0.150 s | cross-fade of three keys | board |
+| Airborne | all suspension under 0.05 for 3 frames | the loops fade out in 0.15 s (board note) | level | field to confirm |
+| First light | the first race start | rims in 0.4 s, loads then grow; the digits are live from frame 1 | level | board note |
 
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+At a steady load `animating()` is false. After a gap of 0.09 s or more everything snaps.
 
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+## Reuse
+
+- `common::HeroGear`, `common::speed::TabularSpeed`, `common::label`; `fh6_kit::{LogoZone, Hysteresis, StrobeClock}`; `assets/glass/blue_noise_128.png` for the field's gradients.
+- **The wing needs no shader.** Its picture depends only on the order and the distance from the puck. Bake 57 cells, orders 0 to 3.5 in steps of 1/16, each 72 x 62 px round the puck: 576 x 496 px, one channel, drawn as an `ImagePaint` with a `tint`. The straight part is the cell's left edge, stretched to the endplate. `common::liquid::atlas_cell(8, 8, 57, 1.0, step)` finds the cell; hold `step` at 56, the function wraps.
+- **Tyres and sheet need a pass of their own:** ten tyre tables and four sheet maps of three stresses each, and the colour table. `Fluid::step_submit` in `crates/fh6-kit/src/fluid.rs` shows a pass from `Cluster::update`, and `Images::register_view` how to draw its result.
+
+## Commands
+
+```
+cargo test -p fh6-clusters isochromatic_load_path
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters isochromatic_load_path build --set isochromatic_load_path
+cargo run --release -p preview-export -- --cluster IsochromaticLoadPath --out D:\FH6\dashes\isochromatic_load_path\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\IsochromaticLoadPath\held_sequence --frames 45-71
+```
+
+## Gaps
+
+- The kit has no paint that sums images or puts their value through a formula or a colour table. Tyres and sheet need it (TASK item 6).
+- The hero beauty pass always denoises (`gpu_cycles(.., denoise=True, ..)` in `tools/asset-forge/src/hero/bpy.rs`), and on black faces that leaves mottle; cutting it away broke r2's outline. Add a switch there, and a dark-field rig; name both in the handover.
+- `Part::extrude` has one round bevel and one material. The hero library has no polycarbonate: use the `mat::glass` call above.
+- `img::cap_highlights` is in commit 2e3b1a14, not on `main`. No tool here solves a stress field: the recipe brings its own conjugate-gradient solver, with no new crate.
+- An outline scan under the glance blur has to see black on all sides: cut the frame close under the rear wing and it reads 2.2:1 instead of 2.5:1.

@@ -1,97 +1,65 @@
 # MclarenSlimDisplay: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-22
+- 2026-12-22. Cockpit and compact passed R0 with Supercar at 11:01 and Lead Design at 11:55. See D:\FH6\dashes\mclaren_slim_display\review\R0_v4_1_review_orch-reviewers\FINDINGS.md. The five minor terms apply without resubmission. Preserve the 12 px needle clearance, 16.5 px labels, TRIP, fixed orange and 24 px figures down to 0.74 scale.
+- Board v4.2 is in boards\v4_2_codex. The first 32 boards are on Penpot page 07 with exports under penpot\export. The one-piece fold carries gear and speed on the main face through 59 degrees and on the strip from 60. Check review\handoff.png. The film comparison is review\film.png.
+- First blind storyboard reading recovered gear, speed and shift state on all eight frames, rev band on five. The reader could not name the make. The follow-up in work\candidate.py enlarges the pointer, makes the blocks nearly contiguous, moves speed and HP inward and quiets the folded cowl. See review\feedback.png and review\candidate2.log. This is still a board. The live motion read and final gates remain open.
+- Use the later hood ruling in AGENTS.md. In code preserve the per-car boost latch, change to or from torque only at closed throttle and reset on car change. Register the measured cockpit opening with the scrim owner, minimum 0.74, compact for smaller openings. Use y 1540 to 1940 for the hood. Check the old 30 Hz flicker in both needle and digits.
 
-- Code: `a9ff648f` has the first build of both views. Its structure stays, its look goes (direction check: no-go; [HISTORY.md](HISTORY.md)).
-- Board: v4 has its yes on the direction from both reviewers, with changes ([HISTORY.md](HISTORY.md)). v4.1 carries them: drafts in `D:\FH6\dashes\mclaren_slim_display\boards\v4\draft\` (`v41_*.png`), scripts in `boards\v4\work\` (`v41.py`, `v41h.py`, `measure41.py`; `pen_layers.py` and `serve.py` hand the layers to Penpot).
-- Penpot page `07 · MclarenSlimDisplay` is drawn (2026-12-22 10:00 UTC): 11 cockpit boards, 6 hood, 5 slim, 5 compact, 5 fold key frames, 7 in-view boards, the real display beside the board, and a notes board. All at 1:1 with named layers, every board named `v4.1 · ...`. The exports are in `boards\v4\penpot\export\`, the checks in `boards\v4\work\_final_check5.log` (`final_check.py`).
-- Contrast on the exports: every zone yes in every state at 1.0, 0.84 and 0.74 (cockpit), 1.0 (hood, slim) and at the GT-R's and the Subaru's size (compact), except the empty pedal bar at idle.
-- **R0 (Orchestrator · Supercar, 12-22 11:01 UTC): cockpit and compact pass** (`D:\FH6\dashes\mclaren_slim_display\review\R0_v4_1\R0.md`). Hood, slim and fold wait for v4.2.
-- **Paused at 12-22 11:15 UTC on the save-state order.** Go on when rung after the usage reset at 13:00 UTC, in this order:
-  1. Send cockpit and compact to Lead · Design: a row in `mail\lead-design.md` for `reviewers\requests\20261222-1030_MclarenSlimDisplay_board_v4.1_R0.md`, then the bell. Ask with it whether the hood drops the ring, as the film's Track screen has none (Orchestrator · Supercar recommends it).
-  2. The five small points on those two boards: the compact lamp at least 12 px from the needle tip; labels at a 16.5 px cap, one °C a side, X1000 at 16.5 or gone; TRIP beside the miles; the orange fixed, never `palette.primary`; the notes board says 24 px and 0.74.
-  3. Finish v4.2 (`boards\v4\work\v42h.py`; drafts `boards\v4\draft\v42_*.png`, laid beside the film in `v42_film_vs_draft.png`). Drawn: hood cruise and shift, slim cruise, three unroll frames, three fold frames. **Written but never run:** the one-body version of `fold42`, `measure42.py` (contrast) and `pen42.py` (Penpot layers).
-  4. Still to change in v4.2, from the film and R0: no orange on the strip, its numerals white, the blade below the bar; the bar at least 20 px tall; green 0.75 to 0.93 and red 0.93 to 1.00 of the shift point, blue whole on the shift frame; the lamp at the end of the bar, 8 px or more from blue and clear of the blade; the hood logo clear of the glass edge; at 90 ms of the unroll the speed covers the 9.
-  5. Then contrast, lamp box and light levels, Penpot, the request file, and ring Orchestrator · Supercar.
-- **Before the next drawing:** read the three pages a specialist rewrote for this dash (`AGENTS.md`, `SKILLS.md`, `TASK.md`; not on `main` yet at 11:20 UTC, the project-organising chat merges them). They measure the strip on photo 05: window 64, brow 32, sill 5, tows 4 px. Their larger hood ring waits for Lead · Design's answer on dropping it.
-- **Builds run on GitHub now:** merge `origin/main`, push, then `gh-check.sh` as `D:\FH6\orchestrators\BUILDS-ON-GITHUB.md` says. This branch has no workflow file until that merge. Goldens, renders and the live bench stay on the PC. A push that needs no build carries `[skip ci]`.
-- Drawing code for cockpit and compact may start after Lead · Design's pass, with the plate job in line, on the four terms in BRIEFING.md section 2.
-- Two terms for the left gauge in code (R0, answer 4): remember per car that it has shown boost and clear that when the car changes; never swap boost and torque during a pull, only with the throttle closed.
-- Cockpit opening (Orchestrator · Scrim, 12-22 08:59): agreed at x +/-710 from the envelope's centre with my own top and bottom. No generic window: at code time add one row to `crates/fh6-clusters/src/binnacle.rs` (pull request 130) with `marks` (the bounds of everything lit), `least_scale` and a `Stand` (`Case` with the 720S screen's outline, or `Pane`). Local units there run from the anchor (1920, 1835), 40 px below my centre.
-- `least_scale` is 0.74: live figures have a 24 px cap, so they are 17.8 px there, and the Alpine gives 0.74 with a `Case` (Orchestrator · Scrim's correction, 12-22 09:52; the Subaru gives 0.84, the Skyline 0.85). Smaller openings (GT-R, 992) take the compact box.
-- Plates after R0: ring and rim, wedges, needle, tab, fan blades, gauges, car with tyre and brake masks, hood shell (carbon cowl, Alcantara cheeks), fold flipbook of 12 to 24 frames, an Alcantara nap from ComfyUI. Code comes last.
-- Also open in the code: the digits and the needle flicker at 30 Hz on the limiter (spring and hysteresis), and the hood envelope starts at y 1540, not 1560.
-- Limiter hold (Lead · Design, 12-22 08:28): write no timer. The flashing lamp reads `sig.on_limiter`; the dimmed band, the red rim end and the white gear read `sig.limiter_held`, which stays on for 0.5 s after the last limiter frame and ends at an upshift. It is pull request 183; until that is on `main`, build against the branch `claude/limiter-hold`.
+## Next action
 
-## State on 2026-12-01
+Export the revised v4.2 hood, slim, fold and unroll on page 07 and submit their combined R0 with printed checks through the board. Cockpit and compact have their own pass.
 
-- Status on `main`: ☐ not started; `mod.rs` is the scaffold (`Scaffold::new`).
-- Research: the pre-research [RESEARCH.md](RESEARCH.md) of 2026-11-28; no film frame viewed yet.
-- Assets: the pre-build `antiglare_matte_grain` and `alcantara_black` on `main`; no bespoke asset; recipe registered, empty.
-- Board, code: none. Goldens: 8 scaffold goldens (cockpit and hood).
-- Thread, branch, pull request: none.
+## Left, in order
 
-## Audit 2026-12-01
-
-No findings recorded for this dash (`D:\FH6\audit\2026-12-01\findings.md` has no MclarenSlimDisplay section).
-
-Design sign-off issue: not opened yet (2026-12-01)
-
-## What is left, in order
-
-### 1. Open the thread and keep a before
-Open with `DASH MclarenSlimDisplay`, the task, the rule files and what done looks like; draft pull request with the first push. Render the scaffold (cockpit and hood) and keep both `02_mid_cruise` full frames.
-- Done when: the introduction is posted, the draft PR is open, the before renders are saved.
+### 1. Board v4.1, everything in one R0
+Lane: Penpot, a review
+One request holds the hood and the cockpit at idle, cruise, shift and limiter; the folded state; the fold's key frames, with gear and speed on exactly one face in each; free roam with no lap and no tyre values, never dashes; a car with boost and one without; the compact layout of 1200 x 540; and the Porsche logo or TJX, readable at 1:1, in every frame. Beside it: photo 05, photo 09, a film still and crops of the drawn hardware at one scale. The same request asks the rulings under "Open questions", so that nobody has to ask twice. Not on the sheet of 09:48: free roam, a car without boost, the three blocks beside the swelling band, the name TJX.
+Done when: every zone passes its glance line (gear 7:1, live 4.5:1, printed 2.5:1), a blind read names build-up, shift and limiter, the strobe box is at most 42 px, and orch-supercar and then Lead · Design say yes.
 - Done: no
 
-### 2. Check and extend the research from the film (step 1)
-Step through McLaren's film (RESEARCH.md §2, photos 1–4): fold direction and hinge, duration in frames, ramps or overshoot, the strip's order, proportions, colours, typeface and shift-light count; the full display's per-mode screens. Measure the screen against the 8-inch central screen; check the 600LT. Save the frames as references. Send the LIBRARY GAP lines to the coordinator.
-- Done when: RESEARCH.md §1a R13 items are each answered or marked unfound, frames saved, five-golden notes written.
-- Done: no (partly: 10 still photos saved on D: and 11.4 five-golden notes written, but no frames of McLaren's film were saved, and R13 items on the full display's own shift lights and the strip's shift-light count are not marked)
-
-### 3. Reuse gate (step 1b)
-Run KPR1–KPR5; vet both pre-build surfaces at 1:1; record the twill swatches and the kit pieces; pick the bespoke ComfyUI asset.
-- Done when: the answers and the ComfyUI choice are in RESEARCH.md.
-- Done: no (partly: KPR1 to KPR5 answered in RESEARCH.md 11.5, but the 1:1 vet of antiglare_matte_grain and alcantara_black and the ComfyUI asset choice are not recorded)
-
-### 4. Penpot board (step 2)
-On `07 · MclarenSlimDisplay`: the full slab with gear, speed, 12-cell strip, rev bar, G and pedals left, power and boost right, the replacement gauges (tyre temperatures, session time, trip, status marks); the slim strip with gear tab, slip slider in the mode slot, rev bar, speed and shift cells; the fold key frames; the rulings on the round tach, the three looks and the strip contents (RESEARCH.md §9); four states per view. Write the page and board IDs into README.md.
-- Done when: four states per view and the fold are on the board, rulings written, IDs recorded, exports in `D:\FH6\dashes\mclaren_slim_display\boards\`.
-- Done: no (partly: both views' four states, page id and shape ids in README.md, exports in D:\FH6\dashes\mclaren_slim_display\boards\v1\; the fold is not drawn and the rulings are not all written)
-
-### 5. ComfyUI asset (step 3)
-Make the chosen bespoke surface on the cloud lane, raw material words only; vet at 1:1.
-- Done when: the master is on the FH6 drive with an `ASSETS.md` row.
+### 2. Plates v4, one batch
+Lane: the 3070, a review
+The Alcantara from ComfyUI first, then one Blender scene with every row of the plan in [SKILLS.md](SKILLS.md). Look at the ring, the pointer and the brow at 1:1 before the rest is rendered at full samples.
+Done when: a sheet of film still, photo and plate shows no part that reads flatter, one Asset check row passes every file on every light key, and Lead · Design passes the look.
 - Done: no
 
-### 6. Blender display body (step 4)
-Render the display body (housing, glass face, hinge edge) at five fold angles with normal maps, the satin polymer swatch, the hinge-knuckle strip and the carbon-clad strip in `recipes/mclaren_slim_display.rs`; compute the cabin reflection environment.
-- Done when: the runtime files are in `assets/clusters/mclaren_slim_display/` with `ASSETS.md` rows, masters on the FH6 drive.
+### 3. Code v4
+Lane: a build slot, the 3070
+New geometry and plates; the folded state; the fold's free edge narrower than its hinge; pointer, strip cursor and digits steady on the limiter; the cockpit's own layout in place of the hood's at 0.82; the hood's envelope from y 1540, not 1560; the limiter's hold from the kit (PR 183); one row for this dash in `crates/fh6-clusters/src/binnacle.rs` with the outline of the 720S screen (PR 130; orch-scrim, 2026-12-22 08:59). Each row marked "proposal" in the motion plan is built, or refused with a reason in `HISTORY.md`.
+Done when: the render matches v4 at 1:1 in both views and folded, and the dash's tests and `dash_gates` pass on the head.
 - Done: no
 
-### 7. First build and direction check (step 5)
-First build with the rendered body at full strength and the data roughed in, both views; post it; run the DC review with real-versus-render sheets and post `DIRECTION CHECK MclarenSlimDisplay`.
-- Done when: the decision and findings are in the handover draft.
+### 4. Time the fold
+Lane: research
+Done when: the opening is measured frame by frame from McLaren's film and set in `fold.rs`, or RESEARCH.md says that it cannot be measured and 0.6 s is our choice.
 - Done: no
 
-### 8. Build (step 6)
-Implement the fold (trapezoid profile with 15% ramps over the measured duration ≤ 1,000 ms, the perspective homography, Lambert shade, the strip face turning in, the Alcantara occluder, reversal from the current angle), the welcome unfold once per launch, `MclarenSlimDisplayMode` (and `MclarenSlimDisplayLook` if kept) in `config.extra`, the rev bar numbered from max rpm, the shift cells, the tab roll, the replacement gauges with their free-roam fallbacks, the hood dimming pad.
-- Done when: unit tests assert the profile, projection, edge-on and Lambert values listed in AGENTS.md "Done means".
+### 5. Verify
+Lane: a build slot, the 3070, WSL goldens
+Done when: the flash audit passes on at least 60 limiter frames with at most three flashes in any second and names no 30 Hz part, every still part stays at the level that R0 passed, the pointer shows no double image between two keys, the blind read is 8 of 8, the live bench is inside the budget, and the goldens match twice on WSL lavapipe.
 - Done: no
 
-### 9. Verify (step 7)
-`preview-export` for both views (GPU under 0.5 ms; brief estimate 0.12 ms), goldens on WSL lavapipe twice, parked/dimmed cost, `dash_gates` with the updated matrix row (power, boost, pedals, G, fuel, tyre temps, velocity), clippy, rustfmt, the live bench against a scaffold baseline; the hood strip's glance gate over a bright road.
-- Done when: every number and output is in the handover.
+### 6. Handover, closing review, panel, merge
+Lane: a review, a panel seat, a build slot, WSL goldens
+Done when: every closing line is answered, orch-supercar has run the six-lead panel, each confirmed finding is fixed, and `MERGED MclarenSlimDisplay` is posted.
 - Done: no
 
-### 10. Product page and handover (steps 8 and 9)
-Generate `mockups/MclarenSlimDisplay/index.html`; write `HANDOVER.md` with the parts kept and every departure (rev bar, looks, strip contents, fold model and timing, proportions, colours and type, replaced gauges).
-- Done when: `HANDOVER.md` exists with every template section.
-- Done: no
+## While you wait
 
-### 11. Closing review, panel and merge (step 10)
-Walk the checklist, run the review skills once each, the six-lead panel (`hmi-design-director` on hat 3B) and the checker; fix confirmed findings; post `REVIEW PANEL MclarenSlimDisplay`; merge by AGENTS.md rule 16.
-- Done when: the Done rule holds on `origin/main`.
-- Done: no
+- **Pointer and digits:** write a `readout.rs` with no `Painter`: a pointer on the `needle` token that rests on the peak, and `Hysteresis` for power and boost. Test it at 60, 120 and 144 Hz and through a limiter bounce.
+- **Fold:** give `fold.rs` a function that places a group at its own height. Test 0.91 at 45 degrees, and that gear and speed are always on exactly one of the two faces.
+- **Recipe:** write the v4 shapes into `tools/asset-forge/src/recipes/mclaren_slim_display.rs`: spear, ring with wedge seats and tab, fan blades, cowl with brow and throat, soft edge, short knuckles. Shapes need no render.
+- **Folded state:** run `visual-review glance` on the drafts `v41_slim_cruise.png` and `v41_slim_shift.png`, and at 0.74 of their size on all four layouts. Note the result in `HANDOVER.md`.
+- **RESEARCH.md:** section 11.10 on the branch corrects the speed's box and the band. Still wrong in 11.3: the caps in photo 05 are 0.21 h for the gear, 0.17 h for the speed and 0.075 h for the numerals, not 55, 40 and 30%. Add from the Senna handbook the shift lights, the swap of gear and speed, the moving red number and the four fold settings (page 4.15), and from photo 10 the fold's direction.
+- **Evidence:** open `HANDOVER.md` with RL1 to RL22 and what is already measured: strobe box 28 x 31 px, GPU 0.130 to 0.214 ms, gear and speed 8 of 8 in the blind read.
+
+## Questions recorded before the 11:55 ruling
+
+Lead · Design and orch-supercar answered the questions of 07:30 UTC between 07:38 and 07:51 UTC on 2026-12-22. The questions below record the earlier alternatives. Follow the v4.1 findings and the v4.2 hood ruling above.
+
+- **Shift device (Lead · Design):** the car's green, red and blue blocks, or the band that swells to one lamp? The golden rule takes the device from the reference. Green at 0.85, red at 0.93 and blue at the shift point keep live red to stage 3 (RL18). Pure blue carries a tenth of green's light, so it has to be lightened until the shift frame is the brightest (RL11).
+- **Pointer in white lacquer (Lead · Design):** the car's is white at every angle; the chrome one passed on 2026-12-16.
+- **Alcantara hood in the cockpit (orch-scrim):** the opening is settled: ±710 from the centre, top -315 and bottom +222 from the anchor, in a carbon case with this dash's own outline (08:59 UTC). Does the car's Alcantara hood go into that case? Inside our frame it would cut the ring from 250 to 203.
+- **Free roam (orch-supercar):** what stands in for the lap and the tyres before their first value.

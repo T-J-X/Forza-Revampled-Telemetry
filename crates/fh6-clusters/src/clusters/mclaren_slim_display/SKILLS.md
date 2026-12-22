@@ -1,55 +1,87 @@
-# MclarenSlimDisplay: skills, tools and reuse
+# MclarenSlimDisplay: skills, Blender plan and motion plan
 
-Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU and build lock rules (section 5); the per-step table of the phase is [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step | Load | What it means for MclarenSlimDisplay |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`; read [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) once | Render the scaffold (cockpit and hood) as the "before". |
-| 1. R&D | web search, the built-in browser | Start from [RESEARCH.md](RESEARCH.md). Step through McLaren's film frame by frame: fold direction, hinge, duration (frame count), ramps or overshoot, strip order and proportions, colours, typeface, shift-light count. Measure the driver screen against the 8-inch central screen in a 765LT press photo. Check a 600LT cabin photo. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1–KPR5) | Vet `antiglare_matte_grain` and `alcantara_black` at 1:1; list the twill swatches below. |
-| 2. Penpot | `penpot` MCP (copy from `gpu-lock take --lane penpot`), `driver-glance-and-motion-audit` | Page `07 · MclarenSlimDisplay`: the full slab (cockpit) and the slim strip (hood), the fold key frames, the three looks (Comfort, Sport, Track) if kept, four states per view, the hood strip over a bright road. AHP11 checks (1000+ HP on the right-hand readouts, square emblem). |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | The brief's anti-glare screen matrix and Alcantara dash top exist as computed kit surfaces; CLUSTER_PROMPT still needs one bespoke ComfyUI asset visibly used: decide which at step 1b (for example a ComfyUI Alcantara or carbon surface), raw material words only. |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | The display body (satin-black housing, glass face, hinge edge) at five fold angles with normal maps (brief); satin soft-touch polymer swatch and hinge-knuckle profile strip (LIBRARY GAP); the carbon-clad strip from the twill swatches. |
-| 5. First build, direction check | `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (AHP1–AHP7, AHP11), `optical-oled-physics-audit` (OOP1–OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Real-versus-render sheets against the film frames; sibling sheet against the finished Supercar dashes (the AMG dashes among them). |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | The trapezoid profile and the homography as plain Rust with tests; θ is state, so a reversal starts from the current angle. |
-| 7. Verify | `rust-testing`, `fh6-visual-review` | Goldens on WSL lavapipe ([goldens.md](../../../../../docs/goldens.md)); cockpit ↔ hood switches (DGM12, the fold is that switch). |
-| 8. Product page | — | `mockups/MclarenSlimDisplay/index.html`; read Penpot `10 · Configurator` first. |
-| 9. Handover | — | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md); parts kept and departures (RESEARCH.md §1b and §9). |
-| 10. Closing review, panel | review skills as in the phase table; agents `hmi-design-director` (hat 3B), `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`, `review-panel-checker` | Accessibility covers the fold as motion (reduced-flash option: a 150 ms crossfade) and stage cues by cell count. |
+| Board v4.1 | `fh6-hmi-design-rules`, `kit-and-prebuild-reuse-gate`, then the `penpot` MCP on one writer | Cockpit, hood, slim, compact, the fold's key frames, the logo zone, free roam without lap or tyre values |
+| Board check | `fh6-visual-review`, `automotive-hardware-parity` | `visual-review glance` on every state: on the first build labels measured 1.4 to 2.3 (2.5 needed) and the G value 3.5 to 4.3 (4.5 needed) |
+| Plates v4 | `film-grade-hardware`, `comfyui-hero-textures`, `blender-hero-assets` | The table below in one batch, the Alcantara first |
+| Code | `rust-best-practices`, `rust-testing`, `instrument-motion` | The pointer and the digits first, as types with no `Painter` |
+| Verify | `driver-glance-and-motion-audit`, `optical-oled-physics-audit`, `fh6-visual-review` | Limiter, fold, folded state, white bonnet |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3B) | Run by orch-supercar |
 
-## Reuse from the kit and common/
+## Track and folded views, 2026-12-22
 
-- Pre-build kit: `antiglare_matte_grain` (computed, 4096², seed 160001, ≤4% modulation on the screen face) and `alcantara_black` (computed, 4096², seed 650002, the dash top and the occluder of the 20.6 px sliver at 90°).
-- Shared swatches (RESEARCH.md §8): `carbon_twill_surround` and `carbon_twill_pane_frame` (GtrNismoMfd, T50Floodlit) for the carbon-clad strip and the optional carbon surround.
-- `fh6_kit::perspective` and `fh6_kit::math` for the fold homography; `fh6_kit::anim` (`fast` spring for the tab roll; the fold itself is a timed profile).
-- `common::shift` (`ShiftLights`) for the 12 cells and the strip's cells; `common::tach` (`bar`) for the rev bar; `common::hero_gear`; `common::speed` (`TabularSpeed`); `common::gball` for the G dot; `common::signed_bar` or plain bars for the pedals; `common::VirtualLight` for the housing edges; `common::label` (`LogoZone`); `common::type_sets`.
-- `housing.rs` (`housing::shown`, the slab toggle), `review.rs`; `fh6_kit::Hysteresis` on stages and digits.
-- LIBRARY GAP lines (RESEARCH.md §8): satin soft-touch black polymer swatch (Blender), dark-cabin reflection environment for the cover glass (computed), hinge-knuckle profile strip (Blender).
+Use the film alongside photo 05. The ring plate belongs to the cockpit. Use the film arc for Track, three fixed-colour blocks and one separate end lamp on each hood face. Match the carbon to the window height at one tow per sixteenth. Use a single projected body and switch the readings exactly at 60 degrees. The code still needs the live coverage test in both directions.
 
-## Assets
+## Blender plan
 
-- Pre-build kit: `antiglare_matte_grain`, `alcantara_black`. Command: `cargo run --release -p asset-forge -- --lane cloud prebuild mclaren_slim_display`.
-- Recipe: `tools/asset-forge/src/recipes/mclaren_slim_display.rs`, registered, empty body.
-- Build: `cargo run --release -p asset-forge -- --lane cloud --masters mclaren_slim_display build --set mclaren_slim_display` under `gpu-lock run --lane cloud`.
-- Blender: the display body at five fold angles, the polymer swatch, the hinge strip. ComfyUI: one bespoke surface chosen at step 1b. Each visibly used, each with an `ASSETS.md` row.
-- Masters: `D:\FH6\dashes\mclaren_slim_display\masters\`; Google Drive `FH6 WheelDash v2 - 4K Masters\mclaren_slim_display\` is the fallback.
+Plates v3.2 (`33e18007`) passed Asset check and stage 4 on 2026-12-16. The direction check of 2026-12-22 found their hardware too dark and too thin to see, and three shapes differ from the real display. This is the plan for v4, from the back to the front; R and h as in [AGENTS.md](AGENTS.md). Put all still parts into one `Scene`, each at its own `z`, so that they shade and mirror each other. The speed box plate goes: the real speed has no box.
 
-## Penpot
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| 1. Hood round the screen, cockpit only | black Alcantara over a shell, 0.36 R at the sides, 0.71 R at the top; `mat::leather(..).rough(0.92).set("sheen", 1.0)` on `Part::mesh` | the nap lights along the upper roll and dies into the opening; no gloss | ComfyUI nap of 4096 px through `texture`: this dash's bespoke ComfyUI asset | rows 1 to 3 are the housing, which the v4 sheet leaves to orch-scrim: hand this recipe over. The nap itself is made here, for row 7 | nap and roll beside photo 09, not an even grey |
+| 2. Trim over the hood | satin aluminium, `mat::brushed(metal::ALUMINIUM)`, 0.09 R | brightest at the top, gone at the sides | none | with row 1 | it fades; it is no outline |
+| 3. Bead on the sill | `mat::polished(metal::CHROME)`, 0.015 R | a hairline glint that ends before the corners | none | with row 1 | broken, not even |
+| 4. Ring | rim 1.000 to 0.976 R, `mat::spun(metal::ALUMINIUM)`; black gap; floor 0.971 to 0.844 R, `mat::anodised`; at each 1,000 a wedge seat, 0.047 R wide outside and 0.024 R inside; small triangles at the 500s; the car's START/STOP tab closes the ring at six o'clock (RESEARCH.md 11.11 on the branch) | rim brightest at 12 o'clock; each wedge has one lit edge; the light band lies in a groove | none; grain by `aniso` | new plate: v3.2 is R 128 with a grain nobody can see | grain fans round the rim; wedges read as cuts, not lines |
+| 5. Pointer | the spear of AGENTS.md, crowned: `mat::enamel([0.90, 0.90, 0.92])`, 8 light keys | white at every angle, a soft line along the crest; the kit draws its shadow | none | new plate, for the cockpit only: v3.2 is chrome, thick inside, pointing out; lacquer for chrome needs Lead · Design's yes | thick end at the rim, white on all 8 keys |
+| 6. Strip cowl | 2x2 twill under gloss: `mat::carbon(4.0).set("floats", 1.0)` for a 64 px window, 4.6 for the 74 px of v4.1, with `coat`; brow 0.5 h and sill 0.08 h on the car (v4.1: 20 and 13 px, and a rail of 20 under the window), window set back 0.2 h, a splayed cheek at each end | one gloss patch on the left shoulder; a thin lit line on the brow's lower lip, dark throat under it | none: a regular twill is geometry, ComfyUI cannot keep it in step | new plate: v3.2 has tows of 2.5 px on a 10 px rim. Tows of 4 px failed on that rim, because one repeat (16 px) did not fit | 14 to 18 tows to the window's height, the diagonal visible on brow and rail, no brickwork |
+| 7. Soft edge under the strip | the screen's front edge seen when folded; the hood's material | flat and dark: in photo 05 its median is 0.020 and its p95 0.025 | the hood's nap | to build | a matte band against the gloss above it |
+| 8. Hinge | satin gunmetal, `mat::brushed(metal::GUNMETAL).rough(0.55)` | a crown of light on each barrel, a dark gap between two | none | built with 16 knuckles of 72 x 8 px, nine times as long as thick, so it reads as a line with ticks. Make them about 24 px long, in one group at each end | barrels you can count; no 1 px glint |
+| 9. Car from above | generic supercar, 0.75 R x 0.39 R: dark body, silver edge light, four wheels; start from `assets/adas/supercar.glb` | rim light all round, the roof darker than the edges | none | today flat outlines from the kit; one sprite | a body, not a rounded box; no maker's marks |
+| 10. Fold face | anti-glare glass at four fold angles | broad soft sheen | none | built, shown only while folding. Board v4 proposes the shell's move as a flipbook instead: its free edge has to narrow as in the motion plan | no banding at 12x stretch |
+| 11. Drift fan, left panel | nine blades on one pivot, like a hand fan (RESEARCH.md 11.12 on the branch); material to choose at R0 | dimmer than the ring | none | new in v4.1, in place of the G dish that Lead · Design refused | the ring stays the first thing seen |
 
-Page `07 · MclarenSlimDisplay` in the master file ([PENPOT.md](../../../../../docs/design/PENPOT.md)). Page and board IDs: not recorded (no board yet). Export boards to `D:\FH6\dashes\mclaren_slim_display\boards\`.
+**Light.** The v3.2 recipe darkened the metals themselves (0.010 to 0.075), so their glints went dark too. Give each part its real metal's colour, lower the exposure (`sc.rig.exposure = -3.0`), push four `Light::soft` at 30 degrees round the plate, and hold the caps with the recipe's `knee_static`: since 2026-12-22 this dash has 0.30 for metal and 0.75 for highlights, with Face light. The target is photo 05's brow, where the p95 is 6 times the median (0.162 and 0.027).
 
-## Review commands
+## Motion plan
 
-| Command | Lock lane |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster MclarenSlimDisplay` (cockpit and hood) | build lane to compile, then `gpu.lock` |
-| `cargo test -p fh6-clusters mclaren_slim_display` (goldens: WSL lavapipe only) | build lane; GPU on lavapipe |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane (no GPU) |
-| `VR="cargo run --release -p visual-review --"`; `$VR glance` on the four cockpit states and `$VR glance mockups/MclarenSlimDisplay/hood_<state>.png --anchor hood --zone gear:... --zone speed:...` (the 86 px strip) | none (CPU) |
-| `$VR sheet <film frames> mockups/MclarenSlimDisplay/02_mid_cruise.png@cockpit --labels "real|render"` and the same for the hood strip | none |
-| `$VR flash mockups/MclarenSlimDisplay/sequence --frames 30-41`; `$VR motion` | none |
-| `$VR static` over the four cockpit states plus `sequence`, and the four hood states (housing edges) | none |
-| `$VR tiles ... --zoom 3` on the hinge edge and strip tab (AHP12); `$VR cvd`; `$VR blind ... --mask <logo zone>` | none |
-| Live bench with `mock-udp` (`bmw_m4_cs`, then `parked`): `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster MclarenSlimDisplay --stats --bench-seconds 60 --bench-out mockups/MclarenSlimDisplay/live_bench.md` | `gpu.lock` (tell TJX first) |
+From the code at `a9ff648f` and the direction check. Rows marked "proposal" are not in the code.
+
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Unfold | first race start, or a mode change | motor: `trapezoid` with 15% ramps over 0.6 s, 4% overshoot, settles in 0.3 s (board v3.3); the 0.6 s is a placeholder | one `Affine::scale_xy` for the whole body, so it squashes. Proposal: place each group at its own height with `fold::project`; the free edge is then 0.93 of the hinge's width at 30 degrees, 0.91 at 45, 0.89 at 60 (RESEARCH.md section 4) | built; v4.1 draws it anew: the head with the strip sinks while the glass tips away behind it |
+| Handover of gear and speed to the strip | the fold angle | exact frame at 60 degrees, where the display has half its height; never both, never neither | text on the strip | drawn on v4.2, verify in code |
+| Hinge glow, ghost sweep of the ring | the same move | only while it moves | kit | built |
+| Pointer | `rpm`, `rpm_rate` | today raw, so it alternates at 30 Hz on the limiter. Proposal: token `needle` (0.070 s, ζ 0.75) with `Spring::update_tracking`; it rests on the peak within 200 rpm of the limiter and never passes the data | sprite, `Painter::rotate_about` | to correct |
+| Wake | the pointer's one value | 30 degrees behind it, fading to nothing (photo 09, at idle) | `Shape::arc` with `Gradient::conic` | proposal |
+| Ring band | the pointer's one value, `sig.limiter_held` | whole at every rpm: 0.20 ahead of the pointer, 0.45 behind it, full at the shift, about 60% on the limiter and for 0.5 s after it (the kit's hold, PR 183: no timer of our own) | kit | v4.1; the code still fills it up to the pointer |
+| Rim's end, gear, lamp, cockpit only | `shift_rpm`, `limiter_light_on(limiter_style)` | at the shift the rim's end goes red and the gear white on the frame; the lamp stays dark until the limiter, then strobes in 21 x 36 px | kit | v4.1 |
+| Strip fill, cursor, marks | `rpm` against `shift_rpm` | marks on the exact frame; the cursor takes the pointer's value | kit | the cursor alternates at 30 Hz |
+| Sector | `shift_rpm`, `limiter_light_on(limiter_style)` | steps on the frame; `Strobe::LIMITER` with a `StrobeClock` on the limiter only | kit | built |
+| Three blocks, if Lead · Design takes them | `rpm` against `shift_rpm` | green at 0.85, red at 0.93, blue at the shift, each whole on its frame; on the limiter the last 42 px of blue strobe | kit | proposal |
+| Gear | `gear` | changes on the frame. Proposal: `HeroGear`, 24 px out at 1.12 scale, then `fast` (0.168 s) | text | built without the entry |
+| Speed | `speed` | `TabularSpeed` | text | built |
+| Power, boost digits | `power`, `boost`; torque on a car that has shown no boost (RESEARCH.md 11.13 on the branch) | today raw: the last digit alternates at 30 Hz on the limiter. Proposal: `Hysteresis`, power 3 hp or 1% | text | to correct |
+| Drift fan | `Signals::slip_deg` | the blades spread to the side the car slides to; held at 0 under about 10 mph, where the angle is noise; a mark keeps the best angle of the run | kit over the blades | v4.1; today a G dot is built |
+| Light on the hardware | `g_lat` | `VirtualLight`, cross-fade of three keys; the pointer between its two nearest of 8 | sprites | built |
+
+## Reuse
+
+- `common::label::logo_zone` for the logo, `common::gball`, `common::hero_gear`, `common::speed`, `common::lap` for the lap text.
+- `LimiterHold` and `Readout` in `porsche_analog/readout.rs`: private to that dash, so copy the pattern and its tests.
+- `fold.rs` is the only motor-driven fold in the project; other dashes may copy its `trapezoid`.
+- `tests.rs` holds shift and limiter tests for several cars.
+
+## Commands
+
+Run each through its lane (shared rules).
+
+```
+cargo test -p fh6-clusters mclaren_slim_display
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters mclaren_slim_display build --set mclaren_slim_display
+cargo run --release -p preview-export -- --cluster MclarenSlimDisplay --out D:\FH6\dashes\mclaren_slim_display\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\MclarenSlimDisplay\sequence --frames 30-41
+```
+
+## Gaps
+
+- No measured time for the real fold. McLaren's film (YouTube `PUHm-rzsbsI`) is the source to time.
+- No photo of a lit 765LT strip, and none of the display in Track mode with its shift lights in colour.
+- No ComfyUI asset can be seen on this dash, and every dash must show one: the Alcantara of rows 1 and 7.
+- KIT GAP: nothing in the kit bends a drawn group in perspective. Placing each group with `fold::project` avoids it.
+- LIBRARY GAP: `mat::alcantara` names no `texture` key; `mat::leather` does.

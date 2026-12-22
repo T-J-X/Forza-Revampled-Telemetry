@@ -5,6 +5,11 @@
 //!
 //! Colours are **linear** RGB. Metals use measured F0 reflectance (the `metal` module) rather
 //! than eyeballed greys; everything else is albedo.
+//!
+//! **Brushed, sunray and spun metal on a new plate: `.set("across", true)`.** Grooves scatter
+//! light across themselves, so a turned ring shines in line with the light, and a sunray dial at
+//! right angles to it. The kit lights them that way too (`docs/specs/optics.md` §7). Without
+//! `across` the shine is a quarter turn off: the default stays because older plates were lit for it.
 use serde_json::{json, Map, Value};
 
 /// Measured metal reflectance at normal incidence (linear RGB, from published n/k data).
@@ -125,7 +130,7 @@ pub fn jewel(color: [f32; 3], glow: f32, radius: f32) -> Mat {
         .set("radius", radius)
 }
 
-/// Linear brushed metal (grain along x).
+/// Linear brushed metal (grain along x). New plates add `across` (see the module's top).
 #[must_use]
 pub fn brushed(base: [f32; 3]) -> Mat {
     Mat::new("metal", "brushed")
@@ -137,7 +142,8 @@ pub fn brushed(base: [f32; 3]) -> Mat {
 }
 
 /// Sunray (sunburst) dial: grain runs radially from the centre, so a bright wedge pair turns
-/// with the light. Full strength: this is the dial, not an overlay.
+/// with the light. Full strength: this is the dial, not an overlay. New plates add `across` (see
+/// the module's top).
 #[must_use]
 pub fn sunray(base: [f32; 3]) -> Mat {
     Mat::new("metal", "sunray")
@@ -148,7 +154,8 @@ pub fn sunray(base: [f32; 3]) -> Mat {
         .set("grain", 0.7)
 }
 
-/// Spun / turned (concentric grain, like a lathe-turned bezel top or a CD).
+/// Spun / turned (concentric grain, like a lathe-turned bezel top or a CD). New plates add `across`
+/// (see the module's top).
 #[must_use]
 pub fn spun(base: [f32; 3]) -> Mat {
     Mat::new("metal", "spun")

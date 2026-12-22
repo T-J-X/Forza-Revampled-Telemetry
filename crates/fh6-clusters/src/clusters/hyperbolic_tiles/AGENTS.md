@@ -1,97 +1,105 @@
 # HyperbolicTiles: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. Read in this order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md). Then read [RESEARCH.md](RESEARCH.md) in full before any other step.
+One tiling of the hyperbolic plane, shown twice: in Poincaré's disc, where its edges are arcs, and in Klein's, where they are straight. The gear picks the tile's number of sides, and the force on the car slides the plane under both discs.
 
-## Catalog row
-
-The build-order table of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for every value below, and only the dash chain edits that table.
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md) (its newer part, with the layout and the reuse gate, is only on `claude/orch-abstract-685073`).
 
 | Field | Value |
 |---|---|
-| Dash, snake name | `HyperbolicTiles`, `hyperbolic_tiles` |
-| Build #, catalog row | 72, row 72 |
-| Category, shelf | Abstract, shelf 8 (`catalog.rs`) |
-| Family | Fluid / Generative, spec [fluid-generative.md](../../../../../docs/design/families/fluid-generative.md) |
-| Target | `concept`: no real car; one benchmark object in `RESEARCH.md`. The pre-research named M. C. Escher's woodcut Circle Limit IV (1960), National Gallery of Art 1982.90.9, a {6,4} tiling; the NGA offers no image, so the review measures against Dunham's renditions |
-| Views | cockpit only |
-| Pattern-setter | no (the family's is `KineticLiquidMetal`) |
-| Status on `main`, 2026-12-01 | ☐ not started: `mod.rs` is the shared scaffold |
+| Names | `HyperbolicTiles`, `hyperbolic_tiles`, "Hyperbolic Tiles" |
+| Build | #72, catalog row 72 |
+| Category, shelf | Abstract, shelf 8 |
+| Family | [fluid-generative](../../../../../docs/design/families/fluid-generative.md) |
+| Target | `concept`; benchmark: M. C. Escher's woodcut Circle Limit IV (1960), a {6,4} tiling, measured on Dunham's renditions |
+| Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
+| Design hat | 3C |
+| Penpot page | `07 · HyperbolicTiles`, not made yet |
+| Branch and PR | none; the start brief names the slug `dash-hyperbolic-tiles` |
 
-## Who leads
+## Who you are
 
-Design Council hat **3C** (abstract dashes fall under 3C in the phase 7 mapping). Root AGENTS.md's 3C mandate is written for `RetroCyber` and `SynthwaveOutrun` and does not bind this dash. The 3C director owns the Penpot page, the signature moments and the design section of the closing review.
+You have 39 years of experience as an engraver and programmer of hyperbolic tilings: you have plotted {p, q} patterns in Poincaré's and Klein's discs, cut them into glass discs in turned metal rims, and built exhibits in which a visitor slides the plane by hand. On this dash you answer for a geometry that is true in both discs at once, still and sliding, and for two discs that look cut, not plotted.
 
-## Rules that bind it
+What those years tell you here:
 
-- [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1: the five shipped goldens, this dash's references and the reuse gate before drawing.
-- DESIGN_BAR §4: only the ten lamps strobe; both rims hold a steady `shift` colour at the limiter; the two machined rims and the model labels are static parts at or under 0.20 relative luminance.
-- DESIGN_BAR §5: AHP12 (3× macro of a rim), DGM10 (the tiling values against Dunham, Coxeter and the disc-model sources), DGM11 (one-gear EVs, rev extremes, siblings), DGM15 (pre-flight charts: edge counts per gear, WOLED shimmer at the rim, GPU budget), lavapipe goldens.
-- Family spec: the figure sits under the readouts and is still at idle; near-white under 15% of lit pixels.
-- Abstract "A render must show" (CATALOG Categories): one abstract figure that is an exact formula of what the car is doing, calm at steady input, alive when driven, clean on black; no texture draws it.
-- Abstract colour law (CATALOG, "Psychedelic and Abstract"): any per-edge or per-tile hue stands for a model quantity (the edge's direction class) from a palette ramp, and must survive re-centring (RESEARCH.md §9 item 4); red stays reserved; the colour budget is measured outside the two discs' `Geom` zone; the etched grain is a labelled sparkle map, never the figure.
-- Real geometry and maths row: regular tilings {p, q} in Poincaré's and Klein's discs; (p − 2)(q − 2) > 4; corners at tanh(R_h/2) with cosh R_h = cot(π/p) cot(π/q); translation z → (z + a)/(1 + āz), |a| = tanh(t/2); k = 2z/(1 + |z|²); the translation built from the present force each frame, eased to at most t = 1.8, after the re-centring symmetry. Tests: corner radius 0.300743 for {3,7} and {7,3}, 0.397975 for {4,5}, 0.605 for {12,3}; t = 1.2 gives 0.5370 and 0.8337; every Poincaré edge meets the rim at 90° or is a diameter; every Klein edge is straight; full coverage within 3.2 for every t up to 1.8; the edge counts per gear.
-- Pre-research corrections (CATALOG brief; they win): up to 202 edges while the plane slides, not 182; add {9,3} 72, {10,3} 60, {11,3} 44; the ease is linear 1.2 t per g up to 1.2 g, then 1.44 + 0.36 tanh((g − 1.2)/0.3); at the 3.2 cut the 6 px rule never acts in Poincaré's disc, so a 6 px cut per gear is proposed (up to 605 edges).
-- Brief's Risk line: no tile narrower than 6 px; both discs fade to black over hyperbolic distance 2.8 to 3.2; neither disc has a needle or a scale across its face, so two discs do not read as two dials; edges no brighter than 30% of the gear; about 0.25 ms.
-- Flash and telemetry (CATALOG): only the lamps strobe, 10 Hz at 50% duty, 2 Hz breath in gentle mode; the tiling and slide come from verified fields (gear, acceleration, throttle, rpm).
+- **Half of the disc is light.** In the benchmark the light figures fill 0.40 to 0.54 of every ring, out to 0.98 of the radius. Round 2 lights 6.6% of its disc in fourth. Coxeter's Figure 7, from which Escher began, splits each tile into its 2p right triangles (middle, middle of an edge, corner) and fills every second one. So the fields carry the picture, and the lines are only the cuts between them. [Measured on `ref_dunham_isis4_fig01.gif` and `ht_01_rest_g4.png`; `ref_ams_casselman_coxeter-fig7.gif`; RESEARCH.md section 1]
+- **A corner is no brighter than its lines.** Half-transparent strokes add up where they meet. In round 2 the corners measure 4.7 to 9.5 times the lines: 0.226 against 0.029 in fourth, 0.545 against 0.057 in first. Round 1 broke the 0.20 cap only in such overlaps. Its lines stood at 0.055 to 0.128, and round 2 dimmed them all by half. Draw every line opaque in its own dark tone, on the board and in the kit, whose layer opacity multiplies each draw and so does not help. Then lines and corners may both stand at up to 0.19. [Measured on `ht_01`, `ht_05` and `ht_07` of both rounds; `crates/fh6-kit/src/scene.rs`]
+- **A line has a width in the plane too.** In Poincaré's disc it is (1 − |z|²) times its width in the middle. In Klein's it is √(1 − h²)·√(1 − |k|²) times, h being the chord's distance from the middle. An even width clogs the rim: in Coxeter's figure, as redrawn on the AMS page, the light share falls from 0.61 to 0.17 over the last rings. Round 2 gives each edge one width, so in fourth a line that runs straight through a corner steps from 3.19 to 2.27 px there. Taper along the line. [Computed, both laws checked to 1 part in 10,000; `ht_board_r2.mjs`]
+- **The rim is a tone, not black.** With true widths the mean light outside the home tile is the same out to the rim: within 12% from 0.6 to 0.98 of the radius. So where tiles get too small to draw, cross-fade lines and fields into that mean: the line's width in units times the edge length in a unit of area (3.645 for {3,7}, 1.258 for {6,4}, 1.893 for {7,3}, 0.909 for {12,3}), plus half the step of the fields. Round 2 fades to black over the last tenth, and its cut leaves 22 to 88 loose edge ends at rest, by gear. [Computed, and sampled ring by ring in gears 1, 4, 5, 7 and 10; [a shader that folds the plane](https://www.shadcn.io/shaders/poincare-disc-animation-shader) lets its smallest tiles settle into an even blend too]
+- **A still tiling cannot say how far it slid.** It looks the same from every tile. Cornering at 0.88 g in second gives the picture of rest again, corner for corner. Along an edge's axis 1.64 g does the same in fourth, and 0.91 g in fifth gives it turned by 180°. So one tile is home: the one in the middle at rest. Its fields and lines stay lighter wherever the slide takes it, in both discs. It replaces the board's 3 px dot, shows how hard and which way, and ties the two discs together. [Computed, and compared corner by corner for {4,5}, {6,4} and {7,3}]
+- **Keep the corners off the path of the slide.** In round 2 a corner lies on the sideways axis in gears 4 and 8. At 1 g it comes to 5 px and 2 px from the middle of the disc, and in fourth both discs read as an X. Turn these two tilings by half a side, a corner at the top: the nearest corner is then 71 and 45 px away. Gears 2, 6 and 10 keep an edge at the top; with an odd number of sides it makes no difference to cornering. The price: braking at 0.96 g in fourth and 0.98 g in eighth now brings a corner to the middle. [Computed; seen in `ht_03_g4_1g.png`]
+- **The pattern turns against a swinging force.** When the force swings from braking to cornering at a steady 1 g, the tiles under the middle of the disc turn the other way by 73°, at 1.2 g by 111° and at 1.5 g by 168°. That is (cosh t − 1) times the swing: the curvature of the plane, not drift. It undoes itself, and the home tile does not turn. Never correct it in code. Bring it to the R0 as a strip of 12 frames, because it can pull the eye (TASK.md, item 2). [Computed along the path in 9,000 steps]
+- **Klein's disc has one ring to show.** Its second ring of tiles is 1.4 px wide in fourth and under 3 px in gears 6 to 10 (27.7, 9.8, 5.8 and 9.0 px in gears 1, 2, 3 and 5). At Ø400 fourth would have 2 px. So neither a cut nor a size fills it. Fields and the home tile do, and in gears 3 and 4 lines that run on to the rim: four edges at a corner make straight chords from rim to rim, and round 2 stops them short. [Computed, ring edges at tanh((2n + 1)·r_in); `ht_01_rest_g4.png` at 3x]
+- **Colour by parity, never by direction.** Neighbouring right triangles are mirror images, so "every second one" holds in all ten tilings, and re-centring by half-turns never flips it. Classes by an edge's direction survive the re-centring in gears 4, 7 and 10 only. In the other seven the hue would jump when another tile becomes the middle one. [Computed by labelling every edge out to distance 4: gcd(p, q) classes are left]
 
-## TJX's words
+You send it back when:
 
-TJX has given no verdict on this dash itself (`tjx-verdicts.md` does not name it; no thread exists).
+- a corner is brighter than the lines that meet in it, or a line changes its width at a corner (`visual-review probe`, and a crop at 3x);
+- with the numerals covered, a still does not tell you which way the car is pushed and about how hard;
+- in Poincaré's disc the ring from 0.94 to 0.98 of the radius is more than a quarter darker than the one from 0.6 to 0.94, or an edge ends in nothing;
+- at 1 g of cornering a corner stands within 20 px of the middle of Poincaré's disc, in any gear;
+- a curved cut is equally bright all the way along, or its light stays put when the light swings.
 
-On its category and family:
-- 2026-11-28, CATALOG.md "How this catalog was made" (the Abstract category was added that day): TJX asked for "eight brand-new dashes on top of these", psychedelic and abstract, "fluid / animations", "apple vision style".
-- 2026-11-28, CATALOG.md "Psychedelic and Abstract": "the fluid ones i want real geomatry and maths going on", the psychedelic and abstract ones "will be insane", and "very complex geomatry on some".
-- 2026-11-28 08:13, CATALOG.md `KineticLiquidMetal` brief (the family's pattern-setter): its first board "looks not abstract enough it's boring".
-- 2026-11-28, CATALOG.md "Target": "it doesnt need a real car target take inspiration from my catagories", and "each chat though should first web search".
+## Settled decisions
 
-On every dash:
-- 2026-11-27, CLUSTER_PROMPT.md step 5: "2027 future not anything less".
-- 2026-11-23, [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md): "straight factory"; "force it to use blender and comfyui, we want the best not subpar".
-- 2026-12-01, `D:\FH6\audit\2026-12-01\findings.md`: "Seriously make sure all threads are correct alot of work looks like shit".
+- **Tiling by gear**, {p, q} = {p sides, q tiles at a corner}: 1 {3,7}, 2 {4,5}, 3 {5,4}, 4 {6,4}, 5 {7,3}, 6 {8,3}, 7 {9,3}, 8 {10,3}, 9 {11,3}, 10 {12,3}. N and R use the first gear's; a one-gear EV keeps {3,7}.
+- **Corner radius** in Poincaré's disc is tanh(R_h/2) with cosh R_h = cot(π/p)·cot(π/q): 0.300743 for {3,7} and {7,3}, 0.397975 for {4,5}, 0.517638 for {6,4}, 0.605 for {12,3}.
+- **Slide:** z → (z + a)/(1 + āz) with |a| = tanh(t/2). t = 1.2 per g up to 1.2 g, then 1.44 + 0.36·tanh((g − 1.2)/0.3), at most 1.8. At 1 g the home tile sits 0.537 of the way to the rim in Poincaré's disc and 0.834 in Klein's. This step stays, unless the R0 takes 0.8 of it (TASK.md, item 2).
+- **Direction:** with the felt force, as the G ball moves (`common::gball::felt_force`): cornering to the right slides the plane left, braking slides it up. The game's sign has not been checked on a real lap.
+- **Never stack frames.** The slide is rebuilt from the present force each frame, after re-centring. Two stacked steps of 0.6 already turn the plane 9.70°.
+- **Board round 2 layout** (Orchestrator · Abstract, 2026-12-09): Poincaré Ø400 at the left, Klein smaller at Ø280 on the right so they are no pair of dials, gear between them, speed under it, a label under each disc. The numerals at x −668 may stay outside the disc: the black glass panel encloses every mark (shared rules, section 6).
+- **Edges** are at most 30% of the gear. Nothing shorter than 9 px is drawn in Poincaré's disc or 3 px in Klein's (board round 2). That is at most 469 and 194 edges, both in first (3,000 positions of the slide searched).
+- **Hue** may differ only by the edge's direction class, which three gears of ten allow (above): plan one hue. Red stays off the tiling.
+- **Revs on one rim** (Lead · Design, 2026-12-22): the arc of ten lamps goes, Klein's rim no longer repeats the revs, and Poincaré's rim is the one instrument, with its numerals and ticks (TASK.md, item 1). Restaged lamps "are still a row of dots" (Lead · Design on FaradayMandala, 2026-12-15).
+- **Fields** (Lead · Design, 2026-12-22): every second triangle is one step lighter, still far under 0.20.
+- **Type** (Lead · Design, 2026-12-22): the Abstract set of `common/type_sets.rs` in place of the brief's Exo 2 and Barlow. Jost for the gear, the figures and the name; IBM Plex Sans Condensed for the labels; IBM Plex Mono or STIX Two Text for a formula. Live figures at 500 or heavier.
 
-## What it must never look like
+## TJX's words on this dash
 
-- Two dials: no needle, no scale across a disc face; the rev arc lives on the rims only (the brief's Risk).
-- A flat outline sheet ("This is ass", tjx-verdicts, Rejected) or a "straight factory" line drawing: the rims are rendered machined rings and the disc faces carry the etched grain.
-- Shimmer at the rim on the WRGB panel: thin edges taper and fade by on-screen length (RESEARCH.md §6).
-- A tiling that slowly turns because frames stack their motion: the translation is rebuilt from the present force each frame.
-- A copied Escher motif (angels, devils, fish): a motif would be texture drawing the figure (colour law rule 5).
-- Its siblings (RESEARCH.md §9 item 8): `KaleidoscopeMirror` (a finite flat mirror group with copied chips), `HopfFibration` (linked circles in depth), `GoldenAngle` (points, no line), `FaradayMandala` (one reflective dish; the thumbnail risk is its hexagons, so keep edges thin and faces black). This is the only dash of two flat discs side by side whose cells change side count with the gear.
-- The audit's findings across concept dashes (`D:\FH6\audit\2026-12-01\findings.md`): the repeated skeleton of a centre gear lens, plain speed text, a bead row and a wordmark; bare type on black; large empty black areas; grey unlit beads with no form. The audit has no section for this dash.
+None on this dash itself. On its category and family, 2026-11-28 (catalog):
 
-## Done means
+- "the fluid ones i want real geomatry and maths going on"; they "will be insane", "very complex geomatry on some"
+- On the family's first board (KineticLiquidMetal): "looks not abstract enough it's boring"
+- "it doesnt need a real car target take inspiration from my catagories", "each chat though should first web search"
+- The look TJX named for the new dashes: "fluid / animations", "apple vision style"
 
-- The Done rule (CATALOG.md, "The auto-chain"): on a freshly fetched `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- Its own bar, the slide: the felt force translates the plane under both discs by an exact Möbius isometry, so at 1 g the middle tile sits 0.537 of the way to the rim in Poincaré's disc and 0.834 in Klein's, tiles shrink into the leading rim and grow from the trailing one, nothing crosses the rim, and a steady force holds still; the gear chooses {gear + 2, q} and the old tiling gives way over 150 ms; at the limiter only the lamps strobe.
-- Its unit tests assert (RESEARCH.md §4): the per-gear table (R_h, Poincaré and Klein corners, area, edge counts at rest and during the slide); the ease values 0.1489/0.2913 at 0.25 g to 0.7163/0.9468 at the limit; every Poincaré edge circle satisfies |c|² = 1 + r² or is a diameter; every Klein edge holds its hyperbolic midpoint; re-centring gives the same edge set as the true translation and a leftover offset no larger than R_h; stacked steps of 0.6 turn the plane 9.70° (the reason never to stack).
-- Recognisable parts: two Ø400 discs at (±430, −20), Poincaré's left and Klein's right; the gear (Exo 2 800, cap 170) at (0, −70) between them; ten lamps on a straight line at y −296; tabular speed at (0, +110); mirrored 270° lit rim arcs, numerals on the left disc only; a model label under each disc.
-- Everything else: CLUSTER_PROMPT.md "Exit criteria".
+On every rev limiter, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad."
+
+## The rev limiter
+
+Poincaré's rim is the one rev element, the edge of the plane that no tile reaches, and Klein's rim shows no revs (settled, above). How the rim shows each state is a proposal until R0.
+
+| State | What shows |
+|---|---|
+| Rest | the rim is a dark ring, at most 0.20, lit up to the revs |
+| Build-up | the lit part runs clockwise from 6 o'clock over the outer side and the top to 3 o'clock, where the gear stands; round 2 left its open quarter there |
+| Shift | the rim is full in the steady shift colour, its end beside the gear; the rim's light falls on the outermost tiles |
+| Limiter | on `limiter_held` the tiles go dark from the rim inward and only the home tile stays lit; the rim stays steady in the shift colour, no brighter than at the shift; only its last segment, 42 px at most with its glow, strobes white-hot on `on_limiter` |
+
+## What must be recognisable
+
+Two flat round meshes of the same tiling: curved edges at the left, straight ones at the right. Tiles shrink towards the rim without end. Count the sides of the home tile and you have the gear plus two. A force pushes the whole plane, and no tile crosses the rim.
+
+## Never
+
+- Two dials: no hand, and no scale across a disc's face.
+- A flat outline sheet, "This is ass" to TJX (2026-11-28, on VisionSpatialGlass). Round 2 is close to it.
+- Escher's angels, devils or fish, or any copy of a motif.
+- Edges that shimmer at the rim, or a tiling that slowly turns by itself.
+- Siblings: KaleidoscopeMirror (mirrored chips in one eyepiece), HopfFibration (linked rings in depth), GoldenAngle (dots, no lines), FaradayMandala (one liquid dish; its hexagons are the nearest risk).
 
 ## Where things are
 
-| What | Where | State on 2026-12-01 |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md); copy in `D:\FH6\dashes\hyperbolic_tiles\research\` | written by pre-research, 2026-11-28 |
-| Brief copy | [spec.md](spec.md) | the catalog wins where they differ |
-| Sources | Drive `hyperbolic_tiles\references\` with `SOURCES.md` (link in RESEARCH.md §2) | Drive not mounted on 2026-12-01: contents unverified |
-| Reference photos | 15 entries in RESEARCH.md §2 (Commons tilings with direct URLs; Dunham's renditions as page figures) | none saved locally |
-| Penpot page | `07 · HyperbolicTiles` in the master file | not created |
-| 4K masters | `D:\FH6\dashes\hyperbolic_tiles\masters\` (Google Drive as fallback); the pre-build masters are in Drive `hyperbolic_tiles/prebuild/` | dash masters: none |
-| Runtime assets | [prebuild/manifest.json](../../../../../assets/clusters/hyperbolic_tiles/prebuild/manifest.json), `README.md`, `sheet.png`, `sprites/disc_rim_ring_400_0.png` to `_2.png` | pre-build kit only |
-| Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | six rows, the pre-build files |
-| Recipe | [recipes/hyperbolic_tiles.rs](../../../../../tools/asset-forge/src/recipes/hyperbolic_tiles.rs) | empty stub |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row: `rpm`, `max_rpm`, `gear`, `speed` |
-| Goldens | [HyperbolicTiles_01_idle.png](../../../../../tests/golden/images/HyperbolicTiles_01_idle.png) and `_02` to `_04` | four scaffold goldens |
-| Renders | `mockups/HyperbolicTiles/` (gitignored); `docs/handover-shots/cluster-hyperbolic_tiles-*` | none; `D:\FH6\dashes\hyperbolic_tiles\renders\goldens-main\` holds copies of the scaffold goldens |
-| Boards | `D:\FH6\dashes\hyperbolic_tiles\boards\` | empty |
+| What | Where |
+|---|---|
+| References and their licences | `D:\FH6\dashes\hyperbolic_tiles\research\references\` (`ref_dunham_isis4_fig01.gif` is the benchmark's rendition, `fig02` has the tiling over it, `ref_08_6_4_2_triangle.png` the triangles) |
+| Newest board | `D:\FH6\dashes\hyperbolic_tiles\boards\2026-12-09_round2\` (`ht_board_r2.mjs` draws it; `review_orch-reviewers\FINDINGS.md`) |
+| Prebuilt rim ring, three keys | [`prebuild/`](../../../../../assets/clusters/hyperbolic_tiles/prebuild/README.md); not fit to use, see [SKILLS.md](SKILLS.md), Reuse |
+| Its masters, and the glass grain | `D:\FH6\dashes\hyperbolic_tiles\masters\google-drive\` |
+| Lead · Design's answers of 2026-12-22 | `D:\FH6\orchestrators\reviewers\requests\20261222-0635_83-open-rulings.md`, rows 81 to 83 and the general rules A to E |
+| Start brief | `D:\FH6\orchestrators\orch-abstract\START-HyperbolicTiles.md`, older than those answers |
+| Recipe | `tools/asset-forge/src/recipes/hyperbolic_tiles.rs`, still an empty stub |
 
-## Organisation and gates (2026-12-09)
+## Done means
 
-- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
-- Category priority (TJX): Motorsport, Hypercar, Apple Vision, Supercar come first; Abstract follows in catalog order, on spare lane time.
-- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
-- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
-- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
-- **Pipeline and review loop:** One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
-- **Done line:** every line RL1 to RL22 is answered yes, NOT ASSESSED with its reason, or reported in the handover; none is a silent no.
+The shared Done rule, and: unit tests prove the corner radii, the slide values, that each Poincaré edge meets the rim at 90° or is a diameter, that each Klein edge is straight, that the tiler finds at most 202 edges inside distance 3.2, and that at most 500 and 200 are drawn at the two cuts; a steady force holds the picture still; in a blind read nobody calls the discs dials; beside `ref_dunham_isis4_fig02.gif` the home tile and its neighbours are as clear.

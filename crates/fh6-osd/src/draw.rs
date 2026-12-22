@@ -17,8 +17,8 @@ use fh6_kit::optics::absorption_coefficient;
 use fh6_kit::scrim::{self, Wash};
 use fh6_kit::{
     vec2, Affine, Align, BlendMode, Cap, Cluster, Color, FontId, FontRole, Fonts, Glow, Gradient, ImageId,
-    LayerOptions, Layout, OpticalGlass, Painter, Palette, Piece, Pool, Rect, Shape, Stroke, TextStyle, VAlign, Vec2,
-    View,
+    LayerOptions, Layout, OpticalGlass, Painter, Palette, Piece, Pool, Pools, Rect, Shape, Stroke, TextStyle, VAlign,
+    Vec2, View,
 };
 use std::fmt::Write as _;
 use std::time::Duration;
@@ -333,7 +333,7 @@ pub fn tab_slots(fonts: &Fonts) -> ([f32; 5], [f32; 5], f32) {
 #[must_use]
 pub fn targets(ctl: &OsdController, cfg: &AppConfig, fit: &dyn CockpitFit, fonts: &Fonts, frame: Frame) -> AnimTargets {
     let rows = model::rows(ctl.tab(), ctl.ctx(cfg, fit));
-    let fi = ctl.focus_index().min(rows.len().saturating_sub(1));
+    let fi = ctl.focus_index(&rows);
     let (geo, total) = geometry(&rows, ctl.ctx(cfg, fit), fi);
     let g = geo[fi];
     let scroll = scroll_target(&geo[..rows.len()], fi, total);
@@ -351,7 +351,7 @@ pub fn targets(ctl: &OsdController, cfg: &AppConfig, fit: &dyn CockpitFit, fonts
         key: [key.min.x, key.min.y, key.max.x, key.max.y],
         scroll,
         echo_lift: if camera { 1.0 } else { 0.0 },
-        calm: cfg.reduced_flash,
+        calm: cfg.limiter_style.reduced_flash(),
         // The host adds the live cluster's revs ([`crate::OsdHost::update`]).
         rev: 0.0,
         at_shift: false,
@@ -369,12 +369,13 @@ struct Ink {
     /// never so grey that the field reads as a slate or navy box.
     field: Color,
     text: FontId,
-    /// The text family at [`STRONG_WEIGHT`] (the Cluster card's centre name), or the text face.
+    /// The text family at [`STRONG_WEIGHT`] (the focused row's help line, the tags, the keycap letters), or the
+    /// text face.
     strong: FontId,
     display: FontId,
 }
 
-/// The weight of the Cluster card's centre name (Titillium Web SemiBold, as on the board).
+/// The weight of [`Ink::strong`] (Titillium Web SemiBold, as on the board).
 const STRONG_WEIGHT: u16 = 600;
 
 impl Ink {
@@ -478,60 +479,29 @@ fn dim_light(dim: f32) -> f32 {
     }
 }
 
-/// The soft black pools under the OSD, at most [`Pools::MAX`]: behind the live cluster, the
-/// focus echo, the driving position and the control column. They keep the menu dark over a
-/// bright game frame and are invisible on OLED black.
+/// The soft black pools under the OSD, in target pixels: behind the live cluster, the focus
+/// echo, the driving position and the control column. They keep the menu dark over a bright game
+/// frame and are invisible on OLED black. `blocker` is the real dash blocker while it stands
+/// under the live cluster ([`live_backing`]): it is the backing then, and its soft shadow style is a
+/// black pool of its own. The driving position's pool shrinks with it above a raised cluster
+/// ([`drive_fit`]).
 ///
 /// The host passes them to `Kit::set_pools` every frame, as it passes [`underlay`] to
 /// `Kit::set_underlay`. Painted as shapes they cost about 0.4 ms of GPU time in a 4K frame (a
 /// soft shape blends into two HDR targets for every pixel it covers); the kit writes them in a
 /// pass that blends nothing.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Pools {
-    list: [Pool; Pools::MAX],
-    len: usize,
-}
-
-impl Pools {
-    /// Most pools one OSD frame has.
-    pub const MAX: usize = 4;
-
-    /// No pools: what a host sets while the OSD is closed.
-    pub const NONE: Pools = Pools {
-        list: [Pool::Ellipse {
-            center: Vec2::ZERO,
-            radii: Vec2::ZERO,
-            alpha: 0.0,
-        }; Pools::MAX],
-        len: 0,
-    };
-
-    /// The pools, in the order they lie over each other.
-    #[must_use]
-    pub fn as_slice(&self) -> &[Pool] {
-        self.list.get(..self.len).unwrap_or(&[])
-    }
-
-    fn push(&mut self, pool: Pool) {
-        if let Some(slot) = self.list.get_mut(self.len) {
-            *slot = pool;
-            self.len += 1;
-        }
-    }
-}
-
-/// This frame's pools, in target pixels. `live_pool` is false while the real dash blocker
-/// stands under the live cluster ([`live_backing`]): the blocker is the backing then. The
-/// driving position's pool shrinks with it above a raised cluster ([`drive_fit`]).
 #[must_use]
-pub fn pools(anim: &OsdAnim, frame: Frame, layout: &Layout, cfg: &AppConfig, live_pool: bool) -> Pools {
+pub fn pools(anim: &OsdAnim, frame: Frame, layout: &Layout, cfg: &AppConfig, blocker: Option<&ScrimFit>) -> Pools {
     let open = anim.open.progress().clamp(0.0, 1.0);
     // The live-zone overlays and the panel fade in on this ease ([`ui`]), and their pools with
     // them.
     let eased = 1.0 - (1.0 - open) * (1.0 - open);
     let k = frame.k;
     let mut pools = Pools::NONE;
-    if live_pool {
+    if let Some(black) = blocker.and_then(|fit| scrim::soft_plate(fit, layout)) {
+        pools.push(black);
+    }
+    if blocker.is_none() {
         // Behind the live cluster, so the game's own lit gauges do not compete with it.
         let s = layout.scale;
         pools.push(Pool::Ellipse {
@@ -722,13 +692,11 @@ fn focus_echo(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, cx: f32) {
         return;
     }
     let up = ECHO_LIFT * lift;
-    // The Every car shift point says so: the current car's section has a Shift point too.
-    let echo_label = if row == RowId::ShiftPoint && inp.ctl.edit.revs.shown() {
-        "Shift point \u{b7} every car"
-    } else {
-        model::label(row, inp.fit)
-    };
-    p.text(vec2(cx, 740.0 - up), echo_label, &centered(ink.echo_label()));
+    p.text(
+        vec2(cx, 740.0 - up),
+        model::label(row, inp.fit),
+        &centered(ink.echo_label()),
+    );
     let mut value = Line::new();
     if model::is_revs_row(row) {
         // The value without its share of the redline (the rev map under it shows that), and
@@ -768,26 +736,9 @@ fn focus_echo(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, cx: f32) {
             return;
         }
     }
-    if let RowKind::Slider(spec) = kind {
-        let f = spec.fraction(model::slider_value(row, ctx));
-        let track = Rect::from_xywh(cx - 360.0, 966.0 - up, 720.0, 8.0);
-        if row == RowId::Hue {
-            // The Hue row's track is the spectrum, and so is its mirror.
-            p.fill(&Shape::round_rect(track, 4.0), hue_track(track));
-            p.fill(
-                &Shape::circle(vec2(track.min.x + track.width() * f, track.center().y), 10.0),
-                ink.ink(),
-            );
-        } else {
-            p.fill(&Shape::round_rect(track, 4.0), ink.quiet());
-            p.fill(
-                &Shape::round_rect(Rect::from_xywh(track.min.x, track.min.y, 720.0 * f, 8.0), 4.0),
-                ink.acc,
-            );
-        }
-    }
-    // The help line is on the focused platter, beside the control it explains; the echo shows
-    // the value and what it changes.
+    // The help line is on the focused platter, beside the control it explains, and so is the
+    // row's slider, the one slider: the echo shows the value for the couch and what it changes,
+    // never a second slider (board OSD batch 3 round 1, audit W12).
     if row == RowId::ClusterHeight {
         default_height_line(p, inp, ink);
     }
@@ -1006,33 +957,61 @@ pub fn drive_fit(live: &Layout, frame: Frame, seat_mm: f32) -> (f32, f32) {
     (scale, fade)
 }
 
-/// A dashed line where the cluster sits at height offset 0, across the live zone, named at its
-/// right end (its left end lies on the game's minimap).
+/// Where the cluster sits at height offset 0: one marker of the platter floor's light beside the
+/// live cluster, brightest at its outer end and fading toward the dash, named over that end
+/// (board OSD batch 3 round 1, audit W15: main's dashed line, unlabelled on its left, read as a
+/// developer overlay and ran onto the game's minimap). It stands [`GUIDE_CLEAR`] right of the
+/// cluster, or left of it when a wide or enlarged dash leaves no room before the live zone's edge.
 fn default_height_line(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
     // The edited view's anchor (Phase 8 per-view placement); a car profile may move it, and the
-    // line follows what the live view really uses.
+    // marker follows what the live view really uses.
     let y = inp.ctl.edit.live_anchor_y.unwrap_or(match inp.ctl.edit.view {
         View::Hood => inp.cfg.bonnet_anchor_y as f32,
         View::Chase => inp.cfg.chase_anchor_y as f32,
         View::Cockpit => inp.cfg.cockpit_anchor_y as f32,
     });
-    let x1 = LIVE_ZONE_RIGHT + inp.frame.ox - 120.0;
-    // The line breaks round the live cluster, so it never runs through its readouts.
     let k = inp.frame.k.max(1e-6);
     let env = inp.live.envelope;
-    let gap_lo = inp.live.to_target(vec2(env.min.x, 0.0)).x / k - 40.0;
-    let gap_hi = inp.live.to_target(vec2(env.max.x, 0.0)).x / k + 40.0;
-    let mut x = 200.0;
-    while x < x1 {
-        let end = (x + 28.0).min(x1);
-        if end < gap_lo || x > gap_hi {
-            p.fill(&Shape::line(vec2(x, y), vec2(end, y), 3.0), ink.muted());
-        }
-        x += 48.0;
-    }
+    let left = inp.live.to_target(vec2(env.min.x, 0.0)).x / k - GUIDE_CLEAR;
+    let right = inp.live.to_target(vec2(env.max.x, 0.0)).x / k + GUIDE_CLEAR;
+    let (near, far, align) = guide_span(left, right, LIVE_ZONE_RIGHT + inp.frame.ox - GUIDE_EDGE);
+    let light = ink.field.with_alpha(1.0);
+    let ramp = Gradient::linear(vec2(far, y), vec2(near, y))
+        .stop(0.0, light)
+        .stop(1.0, light.with_alpha(GUIDE_NEAR));
+    let bar = Shape::round_rect(
+        Rect::from_points(
+            vec2(near.min(far), y - GUIDE_W * 0.5),
+            vec2(near.max(far), y + GUIDE_W * 0.5),
+        ),
+        GUIDE_W * 0.5,
+    );
+    p.glow(&bar, ramp, Glow::new(GUIDE_GLOW, 0.5));
+    p.fill(&bar, ramp);
     let mut style = ink.section().paint(ink.label());
-    style.align = Align::Right;
-    p.text(vec2(x1, y - 36.0), "Default height", &style);
+    style.align = align;
+    p.text(vec2(far, y - GUIDE_LABEL_RISE), "Default height", &style);
+}
+
+/// The default-height marker: its space from the live cluster's envelope, its length, its
+/// thickness and glow, its light at the cluster's end (a share of the outer end's), how far its
+/// label's cap middle sits above it, and how far it keeps from the live zone's right edge.
+const GUIDE_CLEAR: f32 = 40.0;
+const GUIDE_LEN: f32 = 240.0;
+const GUIDE_W: f32 = 3.0;
+const GUIDE_GLOW: f32 = 8.0;
+const GUIDE_NEAR: f32 = 0.35;
+const GUIDE_LABEL_RISE: f32 = 33.0;
+const GUIDE_EDGE: f32 = 120.0;
+
+/// The marker's ends (the one by the cluster, the outer one) and its label's alignment: right of
+/// the cluster when `right + GUIDE_LEN` is within `limit`, else left of it.
+fn guide_span(left: f32, right: f32, limit: f32) -> (f32, f32, Align) {
+    if right + GUIDE_LEN <= limit {
+        (right, right + GUIDE_LEN, Align::Right)
+    } else {
+        (left, left - GUIDE_LEN, Align::Left)
+    }
 }
 
 // ----- panel --------------------------------------------------------------------------------
@@ -1329,7 +1308,7 @@ fn rows(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
     let fit = inp.fit;
     let ctx = inp.ctl.ctx(inp.cfg, fit);
     let list = model::rows(inp.ctl.tab(), ctx);
-    let fi = inp.ctl.focus_index().min(list.len().saturating_sub(1));
+    let fi = inp.ctl.focus_index(&list);
     let (geo, total) = geometry(&list, ctx, fi);
     let mut heading = Line::new();
     let scroll = inp.anim.scroll.value();
@@ -1442,26 +1421,6 @@ fn hue_track(rect: Rect) -> Gradient {
 const KNOB_R: f32 = 22.0;
 const KNOB_R_QUIET: f32 = 15.0;
 
-/// The values a slider row starts from in a fresh config, where its track marks the default
-/// (the menu has no reset button: A, B, X and Y stay with the gearbox).
-fn defaults() -> &'static AppConfig {
-    static DEFAULTS: std::sync::OnceLock<AppConfig> = std::sync::OnceLock::new();
-    DEFAULTS.get_or_init(AppConfig::default)
-}
-
-/// Where a slider's track marks its default: the fresh config's value, or for the current
-/// car's Redline and Shift point what Auto would use (learned, else the game's figure); none for
-/// the colour rows.
-fn slider_default(row: RowId, inp: &DrawInput<'_>) -> Option<f32> {
-    match (row, inp.ctl.edit.revs.car()) {
-        // Auto is the Every car shift point's default, and it is no place on the scale.
-        (RowId::Hue | RowId::Saturation | RowId::Brightness | RowId::ShiftPoint, _) => None,
-        (RowId::Redline, Some(c)) => Some(c.learned_redline_rpm.unwrap_or(c.game_redline_rpm)),
-        (RowId::CarShift, Some(c)) => Some(c.learned_shift_rpm.unwrap_or(c.redline_rpm * revs::DEFAULT_SHIFT_SHARE)),
-        _ => Some(model::slider_value(row, inp.ctl.ctx(defaults(), inp.fit))),
-    }
-}
-
 /// A source tag ("Learned", "Yours") left of a value that starts at `value_left`, kept
 /// [`LABEL_GAP`] clear of the label that ends at `label_right`. A tag that would come closer
 /// is left out: that happens only on the focused row, whose larger value is longer and whose
@@ -1570,7 +1529,7 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
                     if focused { ink.acc } else { ink.quiet() },
                 );
             }
-            if let Some(default) = slider_default(row, inp) {
+            if let Some(default) = model::slider_default(row, ctx) {
                 let at = x_at(default);
                 p.fill(
                     &Shape::round_rect(Rect::from_xywh(at - 1.0, ty - 14.0, 2.0, 28.0), 1.0),
@@ -1594,11 +1553,7 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
                 p.fill(&Shape::circle(thumb, KNOB_R_QUIET), ink.muted());
             }
             if let Some(help) = help {
-                p.text(
-                    vec2(TX, top + place.help),
-                    help,
-                    &ink.style(ink.text, HELP_CAP, ink.ink(), Align::Left),
-                );
+                p.text(vec2(TX, top + place.help), help, &help_style(ink));
             }
             return;
         }
@@ -1660,13 +1615,15 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
     }
     // The Cluster card has no help line: its count and names say what left and right do.
     if let Some(help) = help.filter(|_| kind != RowKind::Carousel) {
-        // On the lit platter secondary ink drops under 4.5:1: help is in full ink.
-        p.text(
-            vec2(TX, top + place.help),
-            help,
-            &ink.style(ink.text, HELP_CAP, ink.ink(), Align::Left),
-        );
+        p.text(vec2(TX, top + place.help), help, &help_style(ink));
     }
+}
+
+/// The help line on the focused platter: full ink (secondary ink drops under 4.5:1 there) in
+/// SemiBold, whose strokes keep their light through the blur gate over the platter's inner light
+/// (board OSD batch 3 round 1: 5.1 to 6.2:1, the regular face 4.5 to 5.1:1).
+fn help_style(ink: &Ink) -> TextStyle {
+    ink.style(ink.strong, HELP_CAP, ink.ink(), Align::Left)
 }
 
 /// The face buttons' row (Controls, Gearbox): its height, its label's cap middle and its second
@@ -1753,8 +1710,10 @@ fn chevron(p: &mut Painter<'_>, tip: Vec2, dir: f32, paint: Color) {
 //
 // Every place is below the focused row's top, which is the platter's top edge.
 
-/// The focused Cluster row's height: its card, the platter's padding included.
-const CARD_H: f32 = 638.0;
+/// The focused Cluster row's height: its card, the platter's padding included. The centre card
+/// has no caption (the live zone's header names the dash: board OSD batch 3 round 1, "one name,
+/// one place"), so the platter ends 36 px or more under the side names' second line.
+const CARD_H: f32 = 558.0;
 /// The card's header, the label left and the count right: their cap middle.
 const CARD_HEAD_Y: f32 = 66.0;
 /// The count's right edge: the column of the other rows' chevron tips, 52 px inside the
@@ -1804,7 +1763,7 @@ const SIDE_DX: f32 = CENTRE_W * 0.5 + SIDE_GAP + SIDE_W * 0.5;
 /// A neighbour from another category: its category's name over its card (cap middle) in SemiBold
 /// and tag ink, a tag rather than a third line of the dash's name (the cold read of 2026-12-16), and a
 /// divider between it and the centre card, halfway across the gap, from `DIVIDER_TOP` to
-/// `DIVIDER_BOTTOM` (the centre card's bottom, clear of a long centre name), `DIVIDER_W` wide.
+/// `DIVIDER_BOTTOM` (the centre card's bottom), `DIVIDER_W` wide.
 const CROSSING_LABEL_Y: f32 = 196.0;
 const DIVIDER_DX: f32 = CENTRE_W * 0.5 + SIDE_GAP * 0.5;
 const DIVIDER_TOP: f32 = 171.0;
@@ -1816,11 +1775,6 @@ const SIDE_NAME_CAP: f32 = 34.0;
 const SIDE_NAME_Y: f32 = 411.0;
 const SIDE_NAME_LEAD: f32 = 50.0;
 const SIDE_NAME_W: f32 = SIDE_W + 24.0;
-/// The centre name: cap middle, its cap, and the least it steps down to (1 px at a time) to keep
-/// within the centre card's width.
-const CENTRE_NAME_Y: f32 = 523.0;
-const CENTRE_NAME_CAP: f32 = 46.0;
-const CENTRE_NAME_MIN_CAP: f32 = 40.0;
 /// Text under this size in a thumbnail draws as a grey bar: thumbnails keep the gear, the speed
 /// and the shapes.
 const THUMB_MIN_TEXT_PX: f32 = 12.0;
@@ -1828,16 +1782,6 @@ const THUMB_MIN_TEXT_PX: f32 = 12.0;
 /// its labels and pods empty (audit W6); at 7 px they draw, as on the board, while the live view
 /// beside the panel shows the dash at full size.
 const CENTRE_MIN_TEXT_PX: f32 = 7.0;
-
-/// The largest cap from `start` down to `floor`, in 1 px steps, at which `width(cap)` is within
-/// `max_w`; `floor` when none is.
-fn fit_cap(start: f32, floor: f32, max_w: f32, mut width: impl FnMut(f32) -> f32) -> f32 {
-    let mut cap = start;
-    while cap > floor && width(cap) > max_w {
-        cap = (cap - 1.0).max(floor);
-    }
-    cap
-}
 
 /// A side card's name: one line when it is within `max_w`, else two lines split at the space
 /// that keeps the longer line shortest. Never cut short: a name with no space stays one line.
@@ -1859,9 +1803,9 @@ fn split_name(name: &str, max_w: f32, width: impl Fn(&str) -> f32) -> (&str, Opt
 }
 
 /// The focused Cluster row's card: the count right of the label ("2 of 3", the dash's place
-/// among its category's shipped dashes), the selected dash's live thumbnail with its name under
-/// it, and the previous and next shipped dash at either side, smaller and a little higher, each
-/// named under its card. A neighbour from another category carries that category's name over its
+/// among its category's shipped dashes), the selected dash's live thumbnail in its bright rim
+/// (the live zone's header names it, once), and the previous and next shipped dash at either
+/// side, smaller and a little higher, each named under its card. A neighbour from another category carries that category's name over its
 /// card and a divider between it and the centre card. `ly` is the header's cap middle.
 fn cluster_card(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, top: f32, ly: f32) {
     let theme = model::theme_for_view(inp.cfg, inp.ctl.edit.view);
@@ -1909,12 +1853,6 @@ fn cluster_card(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, top: f32, l
 
     let centre = Rect::from_center_size(vec2(mid, top + CENTRE_Y), vec2(CENTRE_W, CENTRE_H));
     thumb_card(p, inp, ink, centre, CENTRE_LOOK, inp.thumbs[1].as_ref());
-    let name = model::theme_label(theme);
-    let style = |cap: f32| ink.style(ink.strong, cap, ink.ink(), Align::Center);
-    let cap = fit_cap(CENTRE_NAME_CAP, CENTRE_NAME_MIN_CAP, CENTRE_W, |cap| {
-        p.measure(name, &style(cap)).width
-    });
-    p.text(vec2(mid, top + CENTRE_NAME_Y), name, &style(cap));
 }
 
 /// One card of the Cluster card: a dark face, the dash drawn live inside it when its thumbnail
@@ -2445,6 +2383,20 @@ mod tests {
     }
 
     #[test]
+    fn the_default_height_marker_goes_left_only_without_room_on_its_right() {
+        let limit = LIVE_ZONE_RIGHT - GUIDE_EDGE;
+        assert_eq!(limit, 2260.0);
+        let fits = limit - GUIDE_LEN;
+        // Exactly 240 px of room is room: the marker runs right, its label ending at its outer end.
+        assert_eq!(guide_span(300.0, fits, limit), (fits, limit, Align::Right));
+        // One pixel less and it stands left of the cluster, its label starting at its outer end.
+        assert_eq!(
+            guide_span(300.0, fits + 1.0, limit),
+            (300.0, 300.0 - GUIDE_LEN, Align::Left)
+        );
+    }
+
+    #[test]
     fn geometry_stacks_rows_and_sections() {
         let cfg = AppConfig::default();
         let ctl = OsdController::new();
@@ -2541,9 +2493,9 @@ mod tests {
             let lift = targets(&ctl, &cfg, &fit, &fonts, frame).echo_lift;
             assert_eq!(lift, if lifted { 1.0 } else { 0.0 }, "{row:?}");
         }
-        // The lifted echo's lowest mark (the slider mirror's knob, centred on the 8 px track at
-        // 966) stays clear of the view.
-        let echo_bottom = 966.0 + 4.0 + 10.0 - ECHO_LIFT;
+        // The lifted echo's lowest mark (its value, 84 px caps on a cap middle at 860, with
+        // descenders a quarter of the cap under the baseline) stays clear of the view.
+        let echo_bottom = 860.0 + 42.0 + 21.0 - ECHO_LIFT;
         assert!(
             echo_bottom < DRIVE_TOP - 80.0,
             "drive.rs keeps the fan's tip within 80 px of the top"
@@ -2584,6 +2536,66 @@ mod tests {
         }
     }
 
+    /// What the light's front edge still has to go to a row when the focus leaves it, as a share of
+    /// its way there, at its worst while `dir` is held through the Fit tab.
+    fn way_left_in_a_hold(dir: u16, fps: u32) -> f32 {
+        let fonts = Fonts::new().expect("embedded font loads");
+        let mut cfg = AppConfig::default();
+        let (mut fit, frame) = (crate::fit::ConfigOnlyFit, Frame::new((3840, 2160)));
+        let mut ctl = OsdController::new();
+        ctl.open(&cfg, View::Cockpit);
+        let rows = model::rows(Tab::Fit, ctl.ctx(&cfg, &fit));
+        let from = if dir == crate::nav::DOWN { 0 } else { rows.len() - 1 };
+        assert!(ctl.focus_row(Tab::Fit, rows.as_slice()[from], &cfg, &fit));
+        let mut anim = OsdAnim::new(&fh6_kit::Tokens::default());
+        anim.reset(1920.0);
+        let front = |t: &AnimTargets| {
+            if dir == crate::nav::DOWN {
+                t.focus_bot
+            } else {
+                t.focus_top
+            }
+        };
+        let mut last = targets(&ctl, &cfg, &fit, &fonts, frame);
+        anim.settle(&last);
+        let (mut way, mut worst) = (f32::INFINITY, 0.0f32);
+        for i in 0..fps * 3 {
+            let input = crate::nav::NavInput {
+                held: dir,
+                pressed: if i == 0 { dir } else { 0 },
+                now: std::time::Duration::from_secs(1) * i / fps,
+                ..crate::nav::NavInput::default()
+            };
+            ctl.step(&input, &mut cfg, &mut fit, &mut crate::revs::NoRevs);
+            let to = targets(&ctl, &cfg, &fit, &fonts, frame);
+            if front(&to) != front(&last) {
+                let at = if dir == crate::nav::DOWN {
+                    anim.focus_bot.value()
+                } else {
+                    anim.focus_top.value()
+                };
+                worst = worst.max((front(&last) - at).abs() / way);
+                way = (front(&to) - front(&last)).abs();
+            }
+            anim.update(&to, 1.0 / fps as f32);
+            last = to;
+        }
+        worst
+    }
+
+    #[test]
+    fn the_light_reaches_a_held_row_before_the_focus_leaves_it() {
+        for (dir, fps) in [
+            (crate::nav::DOWN, 60),
+            (crate::nav::DOWN, 120),
+            (crate::nav::UP, 60),
+            (crate::nav::UP, 120),
+        ] {
+            let left = way_left_in_a_hold(dir, fps);
+            assert!(left <= 0.1, "button {dir}, {fps} fps: {left} of the way left");
+        }
+    }
+
     /// The motion of an OSD that is fully open, with the echo lifted by `echo_lift` (0 or 1).
     fn open_anim(echo_lift: f32) -> OsdAnim {
         let mut anim = OsdAnim::new(&fh6_kit::Tokens::default());
@@ -2603,7 +2615,7 @@ mod tests {
         let alpha = |pools: &Pools, at: Vec2| Pool::combined_alpha(pools.as_slice(), at);
 
         // A plain row: the cluster's pool, the echo's and the column's.
-        let rest = pools(&open_anim(0.0), frame, &layout, &AppConfig::default(), true);
+        let rest = pools(&open_anim(0.0), frame, &layout, &AppConfig::default(), None);
         assert_eq!(rest.as_slice().len(), 3);
         assert!(
             (alpha(&rest, vec2(1150.0, 1825.0)) - LIVE_SCRIM).abs() < 0.01,
@@ -2635,8 +2647,8 @@ mod tests {
         assert_eq!(alpha(&rest, vec2(160.0, 196.0)), 0.0, "the header has no pool");
 
         // A camera row: the echo's pool rises with it and one comes up under the driving position.
-        let lifted = pools(&open_anim(1.0), frame, &layout, &AppConfig::default(), true);
-        assert_eq!(lifted.as_slice().len(), Pools::MAX);
+        let lifted = pools(&open_anim(1.0), frame, &layout, &AppConfig::default(), None);
+        assert_eq!(lifted.as_slice().len(), 4);
         assert!((alpha(&lifted, vec2(cx, 880.0 - ECHO_LIFT)) - ECHO_SCRIM).abs() < 0.01);
         let view_centre = vec2(cx, DRIVE_TOP + drive::VIEW.y * 0.5);
         assert!(
@@ -2645,14 +2657,37 @@ mod tests {
         );
 
         // While the real dash blocker stands under the cluster, the cluster has no pool.
-        let blocked = pools(&open_anim(0.0), frame, &layout, &AppConfig::default(), false);
+        let cfg = AppConfig {
+            oem_gauge_shapes: fh6_core::Stencil::reference_plate(),
+            ..AppConfig::default()
+        };
+        let plate = ScrimFit::from_config(&cfg, fh6_core::FitView::Cockpit);
+        let blocked = pools(&open_anim(0.0), frame, &layout, &cfg, Some(&plate));
         assert_eq!(blocked.as_slice().len(), 2);
         assert!(alpha(&blocked, vec2(1150.0, 1825.0)) < 0.01);
+
+        // The soft shadow is a pool itself: all of them fit, a raised cluster's among them.
+        let cfg = AppConfig {
+            oem_dash_style: fh6_core::ScrimStyle::SoftShadow,
+            ..AppConfig::default()
+        };
+        let soft = ScrimFit::from_config(&cfg, fh6_core::FitView::Cockpit);
+        let covered = pools(&open_anim(1.0), frame, &layout, &cfg, Some(&soft));
+        assert_eq!(covered.as_slice().len(), 4);
+        assert!(covered.as_slice().len() <= fh6_kit::MAX_POOLS);
+        assert!(
+            alpha(&covered, vec2(1150.0, 1825.0)) > 0.999,
+            "opaque behind the cluster"
+        );
+        assert!(
+            (alpha(&covered, vec2(mid_x, mid_y)) - POOL_ALPHA).abs() < 0.01,
+            "and the rows keep theirs"
+        );
 
         // On the first frame of the open the pools show nothing yet, and `NONE` has none at all.
         let mut opening = OsdAnim::new(&fh6_kit::Tokens::default());
         opening.reset(1920.0);
-        let first = pools(&opening, frame, &layout, &AppConfig::default(), true);
+        let first = pools(&opening, frame, &layout, &AppConfig::default(), None);
         assert!(first.as_slice().iter().all(|pool| !pool.is_visible()));
         assert!(Pools::NONE.as_slice().is_empty());
     }
@@ -2662,7 +2697,7 @@ mod tests {
         let anim = open_anim(0.0);
         let column = |frame: Frame| {
             let layout = Layout::centered(vec2(0.0, 0.0), frame.k, frame.size);
-            match pools(&anim, frame, &layout, &AppConfig::default(), false)
+            match pools(&anim, frame, &layout, &AppConfig::default(), None)
                 .as_slice()
                 .last()
                 .copied()
@@ -2713,7 +2748,7 @@ mod tests {
     }
 
     /// The shipped text face and its SemiBold, which the OSD sets keycap letters, the face
-    /// buttons' letters and the Cluster card's centre name in.
+    /// buttons' letters and the focused row's help line in.
     fn shipped_fonts_and_strong() -> (Fonts, FontId, FontId) {
         let (mut fonts, text) = shipped_fonts();
         let path = concat!(
@@ -2816,12 +2851,12 @@ mod tests {
 
     #[test]
     fn every_row_and_help_line_fits_the_column_at_ten_foot_sizes() {
-        let (fonts, text) = shipped_fonts();
-        let cfg = AppConfig::default();
+        let (fonts, text, strong) = shipped_fonts_and_strong();
         let ctl = OsdController::new();
         let fit = crate::fit::ConfigOnlyFit;
         let focus = TextStyle::new(text, FOCUS_CAP);
-        let help = TextStyle::new(text, HELP_CAP);
+        // The help line is set in SemiBold (help_style).
+        let help = TextStyle::new(strong, HELP_CAP);
         // SemiBold is a little wider than the regular face the test measures with.
         let tag_style = TextStyle::new(text, TAG_CAP);
         let unfocused = TextStyle::new(text, LABEL_CAP);
@@ -2840,13 +2875,24 @@ mod tests {
             e.revs = revs.view;
             edits.push(e);
         }
+        // The Limiter light's value and help line follow its style, and the help line the dash.
+        let mut configs = vec![AppConfig {
+            cockpit_hud_style: ClusterTheme::AmgMbuxSupersport,
+            ..AppConfig::default()
+        }];
+        configs.extend(fh6_core::LimiterStyle::ALL.map(|limiter_style| AppConfig {
+            limiter_style,
+            ..AppConfig::default()
+        }));
+        // Face light: a help line for each choice, on a dash that has the row.
+        configs.extend(fh6_core::FaceLight::ALL.map(|face_light| AppConfig {
+            cockpit_hud_style: ClusterTheme::T50Floodlit,
+            face_light,
+            ..AppConfig::default()
+        }));
         let mut help_line = Line::new();
-        for edit in &edits {
-            let ctx = Ctx {
-                cfg: &cfg,
-                edit,
-                fit: &fit,
-            };
+        for (cfg, edit) in configs.iter().flat_map(|c| edits.iter().map(move |e| (c, e))) {
+            let ctx = Ctx { cfg, edit, fit: &fit };
             for tab in Tab::ALL {
                 for row in model::rows(tab, ctx).as_slice() {
                     let label = fonts.measure(model::label(*row, &fit), &focus).width;
@@ -2944,22 +2990,21 @@ mod tests {
             assert!(MID + SIDE_DX + SIDE_NAME_W * 0.5 <= GLASS_X1 - INSET + 0.5);
             assert!(COUNT_RIGHT <= GLASS_X1 - INSET);
             assert!(CARD_HEAD_Y - FOCUS_CAP * 0.5 >= 36.0);
-            assert!(CENTRE_NAME_Y + CENTRE_NAME_CAP * (0.5 + 0.45) <= CARD_H - 36.0);
+            assert!(SECOND_LINE_LOW <= CARD_H - 36.0);
+            assert!(CENTRE_Y + CENTRE_H * 0.5 <= CARD_H - 36.0);
             // The cards keep their gap; each divider lies in it.
             assert!(SIDE_DX - SIDE_W * 0.5 - CENTRE_W * 0.5 >= SIDE_GAP - 0.01);
             assert!(DIVIDER_DX > CENTRE_W * 0.5 && DIVIDER_DX < SIDE_DX - SIDE_W * 0.5);
             // Top to bottom: the header, a crossing's category name, the side card, its name (two
-            // lines at most), the centre card, then the centre name.
+            // lines at most); the centre card has no caption.
             assert!(CARD_HEAD_Y + FOCUS_CAP * 0.5 < DIVIDER_TOP);
             assert!(DIVIDER_TOP < CROSSING_LABEL_Y - SIDE_NAME_CAP * 0.5);
             assert!(CROSSING_LABEL_Y + SIDE_NAME_CAP * 0.5 + 24.0 <= SIDE_TOP);
             assert!(SIDE_BOTTOM + 16.0 <= SIDE_NAME_Y - SIDE_NAME_CAP * 0.5);
-            assert!(SECOND_LINE_LOW < CENTRE_NAME_Y - CENTRE_NAME_CAP * 0.5);
-            assert!(CENTRE_Y + CENTRE_H * 0.5 + 16.0 <= CENTRE_NAME_Y - CENTRE_NAME_CAP * 0.5);
-            // A divider ends 16 px or more above the centre name's caps.
-            assert!(DIVIDER_BOTTOM + 16.0 <= CENTRE_NAME_Y - CENTRE_NAME_CAP * 0.5);
+            // A divider ends with the centre card.
+            assert!(DIVIDER_BOTTOM <= CARD_H - 36.0);
             // The ten-foot floor holds for every name.
-            assert!(SIDE_NAME_CAP >= 34.0 && CENTRE_NAME_MIN_CAP >= 34.0);
+            assert!(SIDE_NAME_CAP >= 34.0);
         }
     }
 
@@ -3009,23 +3054,6 @@ mod tests {
                 }
                 (a, Some(b)) => assert_eq!(format!("{a} {b}"), e.display),
             }
-        }
-    }
-
-    #[test]
-    fn the_centre_name_steps_down_to_fit_but_never_under_its_floor() {
-        let fit = |per_px: f32| fit_cap(CENTRE_NAME_CAP, CENTRE_NAME_MIN_CAP, CENTRE_W, |cap| cap * per_px);
-        assert_eq!(fit(10.0), CENTRE_NAME_CAP, "fits at once");
-        assert_eq!(fit(14.0), 42.0, "1 px steps: 42 is the first that fits");
-        assert_eq!(fit(15.0), 40.0, "fits exactly at the floor");
-        assert_eq!(fit(20.0), CENTRE_NAME_MIN_CAP, "too long: stays at the floor");
-        // With the shipped face: every name either fits the centre card or sits at the floor.
-        let (fonts, text) = shipped_fonts();
-        for e in &fh6_clusters::catalog::CATALOG {
-            let width = |cap: f32| fonts.measure(e.display, &TextStyle::new(text, cap)).width;
-            let cap = fit_cap(CENTRE_NAME_CAP, CENTRE_NAME_MIN_CAP, CENTRE_W, width);
-            assert!((CENTRE_NAME_MIN_CAP..=CENTRE_NAME_CAP).contains(&cap));
-            assert!(width(cap) <= CENTRE_W || cap == CENTRE_NAME_MIN_CAP, "{}", e.display);
         }
     }
 

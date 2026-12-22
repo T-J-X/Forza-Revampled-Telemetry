@@ -35,6 +35,38 @@ impl CameraApply {
     }
 }
 
+/// Where the gauge calibration ("Fit factory dash") is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LearnStatus {
+    /// Not asked for.
+    #[default]
+    Idle,
+    /// Asked for: it runs once the OSD closes in the cockpit view.
+    Armed,
+    /// Capturing the factory dials (about 3 s).
+    Capturing,
+    /// Saved for this car, with the calibration's confidence.
+    Saved {
+        /// Confidence, 0..=100.
+        confidence_pct: u8,
+    },
+    /// It did not work, and why (sentence case, short).
+    Failed(&'static str),
+}
+
+impl LearnStatus {
+    /// The row's value.
+    pub fn write(self, out: &mut impl std::fmt::Write) -> std::fmt::Result {
+        match self {
+            Self::Idle => out.write_str("Run"),
+            Self::Armed => out.write_str("Close the menu, park, blip 3 s"),
+            Self::Capturing => out.write_str("Blip the throttle..."),
+            Self::Saved { confidence_pct } => write!(out, "Saved ({confidence_pct}%)"),
+            Self::Failed(why) => out.write_str(why),
+        }
+    }
+}
+
 /// One numeric fit setting with its config binding (a scrim parameter, say).
 #[derive(Debug, Clone, Copy)]
 pub struct FitRow {
@@ -77,6 +109,19 @@ pub trait CockpitFit: Send {
 
     /// Runs the resync action with the current config (`ResyncCameraIndex`).
     fn resync(&mut self, _cfg: &AppConfig) {}
+
+    /// Whether "Fit factory dash" (the gauge calibration, Scrim v3) is offered.
+    fn can_learn(&self) -> bool {
+        false
+    }
+
+    /// Arms the gauge calibration: it runs once the OSD closes in the cockpit view.
+    fn learn_gauges(&mut self, _cfg: &AppConfig) {}
+
+    /// Where the gauge calibration is, for its row.
+    fn learn_status(&self) -> LearnStatus {
+        LearnStatus::Idle
+    }
 }
 
 fn get_opacity(c: &AppConfig) -> f32 {
@@ -132,6 +177,18 @@ fn get_void(c: &AppConfig) -> f32 {
 }
 fn set_void(c: &mut AppConfig, v: f32) {
     c.oem_dash_column_void_px = v.clamp(0.0, 600.0);
+}
+fn get_margin(c: &AppConfig) -> f32 {
+    c.oem_gauge_margin_px
+}
+fn set_margin(c: &mut AppConfig, v: f32) {
+    c.oem_gauge_margin_px = v.clamp(0.0, fh6_core::stencil::MARGIN_MAX);
+}
+fn get_pool(c: &AppConfig) -> f32 {
+    c.void_pool_pct as f32
+}
+fn set_pool(c: &mut AppConfig, v: f32) {
+    c.void_pool_pct = (v.round() as i32).clamp(0, 100);
 }
 
 /// The dash-blocker rows, bound to Phase 8's `OemDash*` keys with `AppConfig::sanitized`'s
@@ -226,6 +283,26 @@ pub static SCRIM_ROWS: &[FitRow] = &[
         decimals: 0,
         get: get_void,
         set: set_void,
+    },
+    FitRow {
+        label: "Plate margin",
+        unit: " px",
+        min: 0.0,
+        max: 120.0,
+        step: 4.0,
+        decimals: 0,
+        get: get_margin,
+        set: set_margin,
+    },
+    FitRow {
+        label: "Shadow behind dash",
+        unit: "%",
+        min: 0.0,
+        max: 100.0,
+        step: 5.0,
+        decimals: 0,
+        get: get_pool,
+        set: set_pool,
     },
 ];
 

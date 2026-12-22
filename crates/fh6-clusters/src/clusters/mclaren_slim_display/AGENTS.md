@@ -1,83 +1,111 @@
 # MclarenSlimDisplay: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. Read in this order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md). Then read [RESEARCH.md](RESEARCH.md) in full before any other work.
+The McLaren 720S folding driver display, made more dramatic: the full display with its orange ring opens out of the slim strip's hinge, and the hood uses the Track display that folds down to the slim strip.
 
-## Catalog row
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md).
 
 | Field | Value |
 |---|---|
-| Dash, snake name | `MclarenSlimDisplay`, `mclaren_slim_display` (`ClusterTheme::MclarenSlimDisplay`, display name "McLaren Slim Display") |
-| Build #, catalog row | 65, catalog row 70 |
-| Category, shelf | Supercar, shelf 8 of 8 |
-| Family | Modern Digital 2027, spec [modern-digital.md](../../../../../docs/design/families/modern-digital.md) |
-| Target | `inspired`: keeps the named parts of the McLaren Folding Driver Display (720S; the in-game 2021 McLaren 765LT has it too, per McLaren's 765LT release) and lists every departure with its reason |
-| Views | cockpit (Full Display Mode) + hood (Slim Display Mode) |
-| Pattern-setter | no (the Modern Digital pattern-setter is `Gt7HoodPro`, also this dash's hood-view benchmark) |
-| Status on `main`, 2026-12-01 | ☐ not started: `mod.rs` is the scaffold, `RESEARCH.md` is the pre-research note, a pre-build kit is on `main` |
+| Names | `MclarenSlimDisplay`, `mclaren_slim_display`, "McLaren Slim Display" |
+| Build | #65, catalog row 70 |
+| Category, shelf | Supercar, shelf 8 |
+| Family | [modern-digital](../../../../../docs/design/families/modern-digital.md) |
+| Target | `inspired` |
+| Views | hood: anchor (1920, 1740), 1760 x 400. Cockpit: anchor (1920, 1835), 1440 x 560 |
+| Design hat | 3B |
+| Penpot page | `07 · MclarenSlimDisplay`, `38e3645b-0ebb-80a7-8009-10f1217f55a6`; board v3.3 is `23ba23bd-4108-8001-8009-19bfb58f925a`, the new ones are named `v4.1 · ...` |
+| Branch and PR | `claude/dash-mclaren-slim-display`, draft PR 146; worktree `%USERPROFILE%\Documents\fh6-worktrees\mclaren_slim_display` |
 
-The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order) is the source for this row, and only the dash chain edits it.
+## Who you are
 
-## Who leads
+You have 39 years of experience as a builder of motorised instrument displays, the trade behind McLaren's Folding Driver Display: you have designed, driven and repaired instrument units that rise, turn and fold, with their hinges, gear motors, screens and carbon shells, and you have measured the 720S and Senna unit open and folded. On this dash you answer for one thing: whoever knows a 720S names it at first sight, open and folded, and reads gear, revs and speed in both.
 
-Design Council hat **3B** (the phase 7 [AGENTS.md](../../../../../program/phases/07-cluster-factory/AGENTS.md) maps Modern Digital 2027 there). Root `AGENTS.md` Agent 3B owns `Gt7HoodPro`, the hood-view pattern-setter: a frameless swept tach and a compact gear and speed pod. This dash takes GT7's hood discipline for the slim strip and keeps a real physical display body for the cockpit slab.
+What those years tell you here (R is the outer edge of the ring's white rim, h the height of the strip's window):
 
-## Rules that bind it
+- **Folded, it still drives the car.** The real strip has the gear at its left end and the speed at its right. The first build has neither: `draw_strip` draws only the scale, and `draw_body_folded`, which holds both, returns once the display is folded. Test both at every fold angle. The real caps are 0.21 h and 0.17 h, too small for us: let them fill the window, clear of its lip. [photo 05, measured; `mod.rs` at `a9ff648f`]
+- **Green, red, blue.** McLaren's shift lights are three equal blocks above the scale, lit in that order in Track mode; once blue is lit, change up. Photo 05 shows no colour but red, so there they read grey, red, grey (34, 33 and 32% of the band). Put them on the board beside today's sector. [[Senna handbook](https://s3cf792cad773e861.jimcontent.com/download/version/1587975116/module/15676314022/name/McLaren%20Senna%20Owner's%20Manual.pdf), page 3.02; photo 05]
+- **Gear and speed change places.** In Comfort the speed stands in the ring and the gear beside it; in Sport and Track the gear takes the middle. Photos 02 and 10 are the first kind, photo 09 the second: never mix their parts. We draw Sport: gear cap 0.52 R in the centre, speed cap 0.18 R at (0.63 R, 0.44 R), in the ring's open corner. It has no box: the "box" in photo 09 is the digit 0. [handbook, pages 3.03 and 3.15; `MEASURED.md`]
+- **The screen cuts the ring.** The lit picture is 5.15 R wide and 1.94 R high, and its lower edge cuts the ring at 0.90 R. So height makes the ring: every 10 px for the strip or for carbon cost 5 px of R. On the hood v4.1 has R 136 (the first build 128), because strip, brow and rail take 114 of the 400 px. The cockpit has no strip: its screen allows 279, v4.1 draws 250, and the Alcantara hood drawn inside the frame would leave 203. [`MEASURED.md`; `v41h.py`; computed]
+- **The band is lit all the way round.** At idle, with the pointer near 950 rpm, it is already orange from 1 to 9, at a luminance of 0.35 or more. Only the pointer moves, with a wake of about 30 degrees behind it; a band that is dark ahead of the pointer reads as a progress bar. Ours is whole too: 0.20 ahead of the pointer, 0.45 behind it (Lead · Design, 2026-12-22). Photos 05 and 09 were both taken at about 1,000 rpm, so the wake's length at speed is our choice, not a fact. [photo 09; `MEASURED.md`; RESEARCH.md 11.11 on the branch]
+- **The pointer hangs from the scale.** It is a white spear with its thick end at the rim: from 0.985 R inward to a point at 0.43 R, widest (0.085 R) at 0.86 R. Our plate is the wrong way round, thick inside and pointing out, and 0.32 R long instead of 0.56. Render it again for the cockpit; the ring on the hood has no pointer. [`MEASURED.md`; `NEEDLE` and `NEEDLE_WIDEST` in the recipe]
+- **The red moves.** The red number is the engine's limit at this moment: it comes down while the oil is cold or the car is in neutral. A red zone that follows `limiter_rpm` is the real behaviour; a fixed red 8 and 9 is the copy. [handbook, page 3.02]
+- **Sixteen tows to the window.** One repeat of the cowl's 2x2 twill is four tows, 52 px wide and 59 px high beside a window of 224 px, so a tow is h/16; the brow above the window is 0.5 h and the sill 0.08 h. Finer tows read as plain black (plates v3.2, h/32), coarser ones as brickwork (first v4 draft, h/7). v4.1's window of 74 px takes tows of 4 to 5 px. [photo 05, measured]
+- **One body, two faces.** Strip and screen are two panels on one unit that turns and slides, and each shows its instruments in its own position. Folded, the screen's soft front edge lies under the strip: the screen is face down behind the lower rail, and its free edge is the far one. `fold.rs` has that sign right, but the drawing only squashes. At 45 degrees the free edge must be 0.91 of the hinge's width. [[McLaren's patent](https://patents.google.com/patent/US20180118031A1/en); photos 05 and 10; RESEARCH.md section 4]
 
-- [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1: the five goldens (`Gt7HoodPro` above all for the hood strip) and Drive `mclaren_slim_display\references\` before Penpot; `kit-and-prebuild-reuse-gate` over the pre-build surfaces.
-- DESIGN_BAR §4: the strip's shift lights follow real hardware order (outside-in, only they strobe); the full display's fuel and lap blocks fall back cleanly in free roam (fuel hidden if it never changes, laps only when lap_number > 0); the housing edges stay at or below 0.20 relative luminance.
-- DESIGN_BAR §5: envelope 1440×560 and 1760×400, 4-digit power on the right-hand readouts, square emblems in the logo zone, daylight hood contrast of the 86 px strip over a bright road (OOP), 3× macro of the hinge edge (AHP12), lavapipe goldens.
-- Family spec `modern-digital.md`: GT7 discipline (gear the largest glyph, red only for limits), the scale mapped to the car's shift rpm, hood glyphs with black keylines and a dimming pad; "Is not" a SimHub template or glossy gradient slabs. The family is frameless, but the real display is a physical body, so this dash may keep a thin housing (brief).
-- Target `inspired`: the parts kept are the two physical states, the fold as a rigid body, the welcome unfold, the strip order (gear, mode slot, revs, speed, shift lights) and the carbon-clad strip; each departure (rev bar instead of the round tach, mode slot, replaced gauges) is listed with its reason in RESEARCH.md §1b and the handover.
-- Supercar category, "A render must show": a named car whose recognisable display parts are there; a production screen or dial, not a race logger.
-- No row in "Real geometry and maths"; the fold is its own modelled figure (RESEARCH.md §4: trapezoid motor profile, perspective homography, Lambert shade).
-- Pre-research corrections that win over the brief: the `default` spring settles in about 0.18 s and cannot carry a 600 ms fold, so the fold uses a timed motor profile; cos θ is only the far-eye limit, the true perspective fold keystones; the 765LT and Senna have the folding display; the real slim strip also shows a gearbox-mode slot and shift lights.
-- The glass rule and the Psychedelic/Abstract colour law do not apply (the cover glass reflection is still computed, not painted).
-- Brief's Risk line: the fold is a large moving object beside the road view and runs only on a view or setting change, never by itself while driving; the 86 px strip sits over a bright road with the scrim at 0%, so the gear tab and speed need a feathered dimming pad and must pass the blur gate; strip order, rev graphic and colours come from the frames.
+You send it back when:
 
-## TJX's words
+- the folded dash, or any frame of the fold, shows no gear or no speed at 960x540;
+- the ring stands clear of the screen's lower edge, or the hood retains a ring after the transition;
+- the pointer's thick end is nearer to the gear than to the rim, or the pointer touches the gear;
+- at half open the display's free edge is as wide as its hinge;
+- fewer than 14 tows stand in the strip window's height, so that the weave reads as bricks.
 
-On this dash: none recorded (no thread; tjx-verdicts names no verdict on it).
+## Settled decisions
 
-On its category, Supercar: "some hypercars and supercars inspiration clusters" (2026-11-28, CATALOG.md, `T50Floodlit` brief). On the AMG named-car dashes of this category (CATALOG.md and [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md), 2026-11-28): "multi versions of AMG MBUX i love this", "each version i want as close as possible"; on `AmgMbuxSuperscreen` board v4: "It's so close to perfect", "Just don't lose the clouds they look sick and will animate nice"; on the rejected boards: "It looks nothing like how it should", "still not 100% the same", "looks nothing like MBUX", "So many ideas you had when researching why am I doing this".
+- **Hood v4.2** (Lead Design 11:19 and 11:55, Supercar 12:28 UTC on 2026-12-22). One carbon unit. The film at 13.4 s shows Track with a broad arc and large gear. The ring opens into the arc. It stays in the cockpit. At 13.55 to 15.56 s the display folds into a thin scale with white figures and no orange fill.
+- **Board v4 replaces v3.3** (orch-supercar 07:38 and Lead · Design 07:48, 2026-12-22). The first build's look goes; its code for limiter, fold and strobe stays, with the tests.
+- **The twist is the unfold.** The display opens from the strip's hinge once at the first race start of a launch, or when the player changes the mode. It never moves by itself while driving.
+- **The mode** is `MclarenSlimDisplayMode` in `config.extra`, "full" or "slim". A change in the middle of a move reverses from where the display stands.
+- **The cockpit's ring follows the car:** the whole band is lit inside a white rim line, as above (Lead · Design, 2026-12-22, in place of the calm ring of 2026-12-15). Only the dim inner band is red-brown at the start of the scale, as on the car.
+- **No window glass on the strip, and no slab behind the open display** (Lead · Design, 2026-12-15). The one shell is the hood unit's own (yes of 2026-12-22). The dark face plate shows only while the display folds.
+- **On a white bonnet** each live part has a 3 px black keyline and a soft dark pool behind it.
+- **Honest labels.** The gearbox letter and the drive mode of the real screen are gone, because the game sends neither. The drivetrain label is the packet's.
+- **Tyre temperatures** are white and turn amber from 100 °C; the real display also goes from white to amber (handbook, page 3.07).
+- **The cockpit has its own frame:** the whole 720S display without the strip, boost centred on 1.16 R and power on 2.57 R as on the car (orch-supercar, 2026-12-22 07:38 and 07:51; the re-fit of 2026-12-16 is withdrawn). The left panel is a fan that shows the drift angle; a G dish is refused (Lead · Design).
+- **Light:** white print at 0.75 at most, metal at 0.30 with highlights to 0.75 through a knee, and the Face light setting (Lead · Design, 2026-12-22).
 
-On its family, Modern Digital 2027 (tjx-verdicts.md, `Gt7HoodPro`, 2026-11-28): "i like what you made"; "nrautiful"; "amazing"; "this design is clean the two befores are so bad"; the old `Gt7HoodPro`: "shit".
+## TJX's words on this dash
 
-On all work (`D:\FH6\audit\2026-12-01\findings.md`, the audit of 2026-12-01): "Seriously make sure all threads are correct alot of work looks like shit". On every dash (tjx-verdicts.md): "exactly we want 2027 future not anything less just modern in all fairness" (2026-11-27); "force it to use blender and comfyui, we want the best not subpar" (2026-11-23).
+All 2026-12-09, in the orch-supercar chat unless it says otherwise.
 
-## What it must never look like
+- Asked what the dash should be, TJX picked: "Real display + slim strip photo".
+- "Yes but as we know we make a big twist and customise them way better than original"
+- "i want both for mclaren", through the Project Lead's desk: the full display and the slim strip, both in the hood view
+- On the unfold: "Yes animation wild crazy unique"
 
-- A display an owner would not recognise as the McLaren's ("looks nothing like MBUX" is the closest rejected pattern): the strip order, the fold and the carbon-clad strip come from the frames of McLaren's film, not from guesses.
-- A part-for-part copy with dead slots: the gauges the game cannot feed (engine and outside temperature, warnings, trip range, gearbox mode) are replaced by telemetry-driven ideas (RESEARCH.md §5), never left empty or faked.
-- A fold that runs by itself while driving, or a spring-driven fold that settles in 0.18 s instead of a motor move.
-- A flat rectangle posing as the display body: the housing, glass face and hinge are rendered in Blender at the fold angles.
-- The old `Gt7HoodPro` (swept cyan ribbons, glass gear pod), a SimHub template or glossy gradient slabs.
-- Its siblings (RESEARCH.md §9 item 9): `RevueltoCorsa` (honeycomb and a Y strip), `LfaV10Nurburgring` (hubless ring, light-wedge needle), `ValkyrieLmp1` (wheel OLED), `PaganiHorologerie` (watch movement). This dash is the only Supercar dash whose display physically changes shape, with one long strip in the hood view.
-- The audit of 2026-12-01 has no section for this dash. Its "Seen across the concept dashes" lines apply as warnings: the repeated skeleton, bare type on black, large empty black areas, formless grey unlit lamps.
+## The rev limiter
 
-## Done means
+Track and slim use three equal blocks. Green grows from 0.75 to 0.93 of shift rpm, red from 0.93 to 1.00 (RL21, original hardware). Blue lights in full on the shift frame. These colours stay fixed across brands. The end lamp alone flashes on the limiter, 26 x 22 on Track and 26 x 20 on slim. Read light_rpm() for the lights, limiter_held for the steady reduction and limiter_light_on(limiter_style) for the flash.
 
-- The Done rule of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#the-auto-chain), "The auto-chain": `RESEARCH.md` and `HANDOVER.md` on a freshly fetched `origin/main`, and no `Scaffold::new` in `mod.rs`.
-- Signature moment "The fold" in `mockups/MclarenSlimDisplay/`: on the first `race_on` 0 → 1 after launch the slab unfolds (never on unpause); on a view change or the OSD setting `MclarenSlimDisplayMode` the slab tips about its edge as a rigid body (trapezoid profile, perspective homography, Lambert shade) while the strip face turns in; a view change mid-fold reverses from the current angle; gear and speed stay readable throughout. At the limiter only the shift cells strobe and the last tenth of the rev bar holds a steady `shift` colour.
-- Gear change: the tab roll about a horizontal axis on the `fast` spring (RESEARCH.md §7), or the option the board picks.
-- Both views: the full slab (900 × 330 starting size) in the cockpit, the slim strip (1500 × 86 starting size) in the hood, with proportions measured from the film where the blur gate allows.
-- Unit tests assert, without a GPU: the trapezoid profile for Θ = 90° (θ(0.10) = 3.529°, θ(0.15) = 7.941°, θ(0.25) = 18.529°, θ(0.50) = 45.000°, θ(0.75) = 71.471°, θ(0.90) = 86.471°, θ(1) = 90°; symmetry θ(u) + θ(1 − u) = Θ; peak 176.5°/s at 600 ms); the projection table of RESEARCH.md §4 (forward top edge 277.7, 227.1, 165.0, 95.1, 20.6 px and widths 840.0 to 787.5 px; backward 295.1 to −27.5 px and 969.2 to 1,050.0 px); edge-on at 94.09° and 85.91°; Lambert n·l = 0.766 at rest, 0.643 at 90°.
-- Recognisable parts: a floating display body in a thin satin-black housing with a glass face and hinge edge; a straight 12-cell shift strip; the gear (Saira Condensed 800, cap 200) with tabular speed beside it; a horizontal rev bar numbered from `EngineMaxRpm`; the slim strip with the gear in a raised centre tab, a mode slot, the rev bar, the speed and shift cells, clad in carbon; the McLaren factory palette from `car_brands.json` as default.
-- The rest is [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md#exit-criteria), "Exit criteria".
+Historical build v3.3, superseded by v4.2:
+
+| State | What shows |
+|---|---|
+| Rest | a thin dim track; the sector from shift to limiter in dark red |
+| Build-up | the white fill turns amber at 0.85 of the shift point and orange at 0.93; marks at 0.75, 0.85 and 0.93 |
+| Shift | the sector grows from 7 px to 25 px high in steady coral, and the gear turns the same coral |
+| Limiter | the sector alone strobes 10 Hz between warm white and dark red, box 34 x 25 px; with reduced flash it breathes at 2 Hz |
+
+With `no_shift_cue` set the shift look stays off. The blind reader found the sector easy to miss, so v4 lets the band swell towards it, 42 px at most.
+
+The cockpit has no strip, so its ring carries the cue (Lead · Design, 2026-12-22). At the shift the rim's end turns red, the band is full, the gear goes white, and the lamp in the rim stays dark. On the limiter the lamp alone flashes, in a box of 21 x 36 px, and the band drops to about 60%. Band, rim's end and gear read `sig.limiter_held`, the lamp reads limiter_light_on(limiter_style) (PR 183): write no timer. The other strobe boxes on v4.1: hood 32 x 24 px, compact 20 x 34.
+
+## What must be recognisable
+
+- Photo 09: one orange ring with its numerals inside, a big orange gear in the middle, thin orange lines that run straight, turn 21 degrees towards the ring and fade out, and the car from above as a lit body with four tyre values.
+- Photo 05: the slim strip set back in its glossy carbon cowl.
+- The hinge between them, and the display that opens from it.
+
+## Never
+
+- A fold on a spring, or a fold that starts by itself on the road. The real one is a motor.
+- A row of small cells on the strip: removed in v3.
+- A ring that turns white-hot or flashes.
+- A gearbox or drive-mode label.
+- A McLaren mark in the code. The logo zone follows the driven car.
 
 ## Where things are
 
-| What | Where | Today (2026-12-01) |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | pre-research of 2026-11-28 |
-| Brief copy, readme | [spec.md](spec.md), [README.md](README.md) | on `main` |
-| Sources and reference photos | Drive `FH6 WheelDash v2 - 4K Masters\mclaren_slim_display\references\` with `SOURCES.md`; McLaren's film and press pages in RESEARCH.md §2 | not verified on 2026-12-01 (Drive app not mounted); RESEARCH.md says no image bytes were saved and no frame of the film was viewed |
-| Penpot page | `07 · MclarenSlimDisplay` ([PENPOT.md](../../../../../docs/design/PENPOT.md)) | none yet |
-| Pre-build kit | `assets/clusters/mclaren_slim_display/prebuild/` (`manifest.json`, `README.md`, `sheet.png`) | on `main`; `antiglare_matte_grain` (seed 160001) and `alcantara_black` (seed 650002) are master-only |
-| Masters | `D:\FH6\dashes\mclaren_slim_display\masters\` (Drive as fallback) | empty |
-| Recipe | `tools/asset-forge/src/recipes/mclaren_slim_display.rs` | registered, empty body |
-| Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | three rows for the pre-build files |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row: `rpm`, `max_rpm`, `gear`, `speed` |
-| Goldens | `tests/golden/images/MclarenSlimDisplay_*.png` | 8 scaffold goldens (4 cockpit, 4 hood) |
-| Handover shots | `docs/handover-shots/cluster-mclaren_slim_display-*` | none |
-| Renders | `mockups/MclarenSlimDisplay/` (gitignored) | none |
-| FH6 drive | `D:\FH6\dashes\mclaren_slim_display\` | `research\` holds copies of `README.md`, `RESEARCH.md`, `spec.md`; `renders\goldens-main\` holds the 8 scaffold goldens; `boards\` and `masters\` empty |
+| What | Where |
+|---|---|
+| Photos | `D:\FH6\dashes\mclaren_slim_display\research\references\` (09 full display, 05 slim strip, 10 both) |
+| Measures of photo 09, and board v4.1 | `D:\FH6\dashes\mclaren_slim_display\boards\v4\MEASURED.md`; every state at 1:1 as `v41_*.png` in `D:\FH6\dashes\mclaren_slim_display\boards\v4\draft\`, drawn by `v41.py` and `v41h.py` in `work\` beside it |
+| Direction answers on v4 | `D:\FH6\dashes\mclaren_slim_display\boards\v4_review_orch-reviewers\FINDINGS.md`, `D:\FH6\dashes\mclaren_slim_display\review\orch_direction_v4\NOTES.md` |
+| Board as built, hood | `D:\FH6\dashes\mclaren_slim_display\boards\v3_3\`, verdict in `boards\v3.2_review_orch-reviewers\FINDINGS.md` |
+| Direction check | `D:\FH6\dashes\mclaren_slim_display\review\direction_check_2026-12-21\`, with the P6 sheet; raw frames in `mockups\MclarenSlimDisplay\` of the branch's worktree |
+| Plates and masters | `assets/clusters/mclaren_slim_display/` on the branch; `D:\FH6\dashes\mclaren_slim_display\masters\`; verdict in `review\plates_v32_stage4_review_orch-reviewers\FINDINGS.md` |
+| Code | `mod.rs`, `fold.rs`, `hardware.rs`, `tests.rs` on the branch |
+
+## Done means
+
+The shared Done rule, and: photo 09, photo 05, the board and the render on one sheet; the folded state shows gear, revs and speed; the fold timed from McLaren's film or its 0.6 s logged as our own choice; both views pass every gate; the strip reads in 8 of 8 blind frames.
