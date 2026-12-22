@@ -14,7 +14,7 @@ use fh6_gpu::{FrameOutcome, GpuContext, GpuError, OverlaySurface};
 use fh6_input::InputShared;
 use fh6_kit::color::srgb_to_linear;
 use fh6_kit::logo::CarLogo;
-use fh6_kit::scrim::{self, KeySwing, PlateLook, Wash};
+use fh6_kit::scrim::{self, KeySwing, PlateLook, Seat, Wash};
 use fh6_kit::{
     vec2, Affine, Align, BlendMode, Cluster, Color, Family, FontId, FrameInput, FrameStats as KitFrameStats, Kit,
     Layout, Painter, Palette, Pools, Rect, Shape, SignalSmoother, StackStr, TextStyle, VAlign, View,
@@ -332,6 +332,8 @@ struct DashBlocker {
     /// The carbon plate's light: the key swings with lateral G.
     look: PlateLook,
     wash: Wash,
+    /// What a dash that is set into the binnacle stands on: nothing of it is outside the carbon.
+    seat: Option<Seat>,
 }
 
 /// Everything the dash lights, in cluster units: the cluster's envelope with `glow_reach` of
@@ -865,16 +867,21 @@ impl Loop {
         // where painting it cost about 0.4 ms of GPU time in a 4K frame. With the OSD open that is
         // the OSD's. In the game it is the scrim's: the cover of a car with no fit, or the carbon
         // plate's wheel-void pool behind the cluster (Scrim v3 §2b), softer behind a dash with its
-        // own housing.
+        // own housing and gone behind one that is set into the binnacle.
         let pools = match (osd, scrim.as_ref()) {
             (Some(o), _) if draw => o.host.pools(layout, o.frame, o.cfg, blocker.map(|(fit, _)| fit)),
-            (None, Some(DashBlocker { fit, .. })) if draw => {
+            (None, Some(DashBlocker { fit, seat, .. })) if draw => {
                 let housed = self
                     .active
                     .as_ref()
                     .and_then(|a| fh6_clusters::catalog::entry(a.theme))
                     .is_some_and(|e| e.category == fh6_clusters::catalog::Category::Retro);
-                scrim::pools(fit, layout, if housed { scrim::POOL_HOUSED_CAP } else { 1.0 })
+                let cap = match (seat.is_some(), housed) {
+                    (true, _) => 0.0,
+                    (false, true) => scrim::POOL_HOUSED_CAP,
+                    (false, false) => 1.0,
+                };
+                scrim::pools(fit, layout, cap)
             }
             _ => Pools::NONE,
         };
@@ -889,10 +896,15 @@ impl Loop {
                 if osd.is_some() {
                     // The cluster glides to the OSD's live zone, over the blocker or the pool.
                     fh6_osd::draw::live_backing(&mut p, blocker);
-                } else if let Some(DashBlocker { fit, look, wash }) = scrim {
-                    // Game frame, scrim, wash, cluster (SCRIM_FIT §3).
-                    scrim::draw_scrim_with(&mut p, &fit, look);
-                    scrim::draw_wash(&mut p, &fit, wash);
+                } else if let Some(DashBlocker { fit, look, wash, .. }) = &scrim {
+                    // Game frame, scrim, wash, what the cluster stands on, cluster (SCRIM_FIT §3).
+                    scrim::draw_scrim_with(&mut p, fit, *look);
+                    scrim::draw_wash(&mut p, fit, *wash);
+                }
+                if osd.is_none() || blocker.is_some() {
+                    if let Some((seat, look)) = scrim.as_ref().and_then(|s| Some((s.seat?, s.look))) {
+                        scrim::draw_seat(&mut p, &seat, look);
+                    }
                 }
                 if let Some(active) = self.active.as_ref() {
                     active.cluster.draw(&mut p, layout);
@@ -1306,7 +1318,10 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         }
         // The OSD's live view shows the view being edited, gliding into the live zone.
         let view = if osd_open { osd.host.edit_view() } else { camera_view };
-        let base_layout = Layout::from_config(&cfg, &lp.resources.tokens, view, lp.size);
+        // With a fit for the car, the cockpit's dash is set into that car's own binnacle.
+        let own_layout = Layout::from_config(&cfg, &lp.resources.tokens, view, lp.size);
+        let placed = fh6_clusters::binnacle::place(cfg.theme(view.fit_view()), &cfg, own_layout);
+        let base_layout = placed.layout;
         let layout = if osd_open {
             osd.host.live_layout(&base_layout, osd_frame)
         } else {
@@ -1353,12 +1368,12 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
             }
         }
         // Cockpit: scrim + wash under the cluster. Hood and chase: scrim 0 (`ScrimFit` gives 0).
-        // It stays on the factory dials when the cluster is clamped to the screen, and reaches as
-        // far as the game's wider view at speed moves them. The OSD holds the game still, and the
-        // dyno's speed is not the car's.
+        // It stays on the factory dials when the cluster is clamped to the screen, reaches down to
+        // hold a dash that is set into it, and as far as the game's wider view at speed moves the
+        // dials. The OSD holds the game still, and the dyno's speed is not the car's.
         let sway_mph = if osd_open || synthetic { 0.0 } else { data.speed_mph() };
-        let scrim_fit =
-            scrim::pinned(ScrimFit::from_config(&cfg, view.fit_view()), &base_layout).at_speed(sway_mph, &cfg);
+        let scrim_fit = ScrimFit::from_config(&cfg, view.fit_view()).holding(placed.plate_foot);
+        let scrim_fit = scrim::pinned(scrim_fit, &base_layout).at_speed(sway_mph, &cfg);
         if let Some(learner) = learner.as_ref() {
             learner.tick(
                 crate::gauge_learner::TickInput {
@@ -1377,6 +1392,7 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
             fit: scrim_fit,
             look: PlateLook::DEFAULT.swung(swing),
             wash: Wash::from_config(&cfg, lp.palette.primary),
+            seat: placed.seat,
         });
         let built = build_start.elapsed();
 

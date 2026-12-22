@@ -20,12 +20,13 @@
 use crate::anim::Spring;
 use crate::cluster::{Layout, Setup};
 use crate::color::Color;
-use crate::math::{vec2, Affine, Rect, Vec2};
+use crate::math::{deg, vec2, Affine, Rect, Vec2};
 use crate::paint::{Gradient, ImageId, ImagePaint, Relight};
 use crate::painter::Painter;
 use crate::pool::{Pool, Pools};
-use crate::shape::{blob_distance, Dome, Glow, Piece, Shape, Stroke};
+use crate::shape::{blob_distance, Dome, Glow, Outline, Piece, Shadow, Shape, Stroke};
 use crate::tokens::Tokens;
+use fh6_core::binnacle::GLASS_CLEAR_PX;
 use fh6_core::config::{AppConfig, ScrimStyle};
 use fh6_core::fit::ScrimFit;
 use fh6_core::stencil::{ref_to_target, GaugeShape, Stencil, MAX_SHAPES};
@@ -389,6 +390,168 @@ fn draw_plate(p: &mut Painter<'_>, fit: &ScrimFit, body: Option<ImageId>, dzus: 
     });
 }
 
+/// What a dash that is set into the car's binnacle meets the carbon with, in its local units
+/// (`docs/design/SCRIM_FIT.md` §2c).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Stand {
+    /// A pane of black glass with rounded corners round everything it lights (these bounds).
+    Pane(Rect),
+    /// A pane of black glass that follows its round dials (centre and radius of each, at most
+    /// [`MAX_DIALS`]): round instruments on a tablet look wrong.
+    Dials(&'static [(Vec2, f32)]),
+    /// Its own case, with this outline.
+    Case(Shape<'static>),
+}
+
+/// A dash's [`Stand`] at the size it is drawn.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Seat {
+    /// What it stands on.
+    pub stand: Stand,
+    /// One 4K reference px in the dash's local units.
+    pub px: f32,
+}
+
+/// The most dials one pane follows.
+pub const MAX_DIALS: usize = 5;
+/// The pane's corner radius in the dash's local units. A larger one brings the corner nearer than
+/// [`GLASS_CLEAR_PX`] to a mark (AMG MBUX Superscreen's lowest line).
+pub const GLASS_RADIUS: f32 = 48.0;
+/// The least corner radius on the screen (4K px).
+pub const GLASS_RADIUS_MIN: f32 = 26.0;
+/// How far the notch between two dials is filled (4K px): the blend of their smooth union.
+pub const GLASS_FILLET: f32 = 8.0;
+/// The ground chamfer round the glass (4K px).
+pub const GLASS_CHAMFER: f32 = 3.0;
+/// The chamfer's light (linear) from the corner that faces the key to the one that looks away:
+/// position and light. Bright at the top left, dark at the bottom right.
+const CHAMFER_LIGHT: [(f32, f32); 5] = [(0.0, 0.19), (0.25, 0.12), (0.5, 0.05), (0.75, 0.018), (1.0, 0.006)];
+/// The chamfer's light where it faces the key straight on (linear), on a short stretch: under the
+/// 0.35 a sparse static glint may have.
+pub const GLASS_CATCH: f32 = 0.33;
+/// The azimuth of the key the chamfer is ground for, and how far it swings to either side with
+/// lateral G (degrees, clockwise from 3 o'clock).
+const CHAMFER_KEY: (f32, f32) = (-130.0, 20.0);
+/// The dark gap between a dash's own case and the carbon (4K px).
+pub const CASE_GAP: f32 = 2.0;
+
+impl Seat {
+    /// `stand` under a dash drawn through `layout`.
+    #[must_use]
+    pub fn new(stand: Stand, layout: &Layout) -> Self {
+        let (k, _) = ref_to_target(layout.target);
+        Self {
+            stand,
+            px: k / layout.scale.max(1e-3),
+        }
+    }
+
+    /// The glass: its pieces, how many there are and their blend. No pieces for a dash with its
+    /// own case.
+    fn glass(&self) -> ([Piece; MAX_DIALS], usize, f32) {
+        let clear = GLASS_CLEAR_PX * self.px;
+        let mut pieces = [Piece::circle(Vec2::ZERO, 0.0); MAX_DIALS];
+        match self.stand {
+            Stand::Pane(marks) => {
+                let rect = marks.expand(clear);
+                let most = 0.5 * rect.width().min(rect.height());
+                let radius = GLASS_RADIUS.max(GLASS_RADIUS_MIN * self.px).min(most);
+                pieces[0] = Piece::round_rect(rect, radius);
+                (pieces, 1, 0.0)
+            }
+            Stand::Dials(dials) => {
+                for (piece, (centre, radius)) in pieces.iter_mut().zip(dials) {
+                    *piece = Piece::circle(*centre, radius + clear);
+                }
+                (pieces, dials.len().min(MAX_DIALS), GLASS_FILLET * self.px)
+            }
+            Stand::Case(_) => (pieces, 0, 0.0),
+        }
+    }
+
+    /// How far `at` lies from the edge of the glass, in local units (negative on the glass).
+    /// `None` for a dash with its own case.
+    #[must_use]
+    pub fn glass_distance(&self, at: Vec2) -> Option<f32> {
+        let (pieces, n, smooth) = self.glass();
+        (n > 0).then(|| blob_distance(&pieces[..n], smooth, at))
+    }
+}
+
+/// Draws what a dash stands on, after the carbon and before the dash: for a dash with its own case
+/// the dark gap round it and its shadow on the carbon; for the others the pane of black glass (the
+/// panel's own black, an off pixel) in its contact shadow, with a ground chamfer that is bright
+/// towards the key and dark away from it, and swings with the plate's light (`look`).
+pub fn draw_seat(p: &mut Painter<'_>, seat: &Seat, look: PlateLook) {
+    let px = seat.px;
+    if let Stand::Case(case) = &seat.stand {
+        p.shadow(
+            case,
+            Shadow {
+                offset: vec2(0.0, 7.0 * px),
+                sigma: 8.0 * px,
+                spread: 2.0 * px,
+                color: Color::BLACK.with_alpha(0.62),
+            },
+        );
+        let gap = Stroke::outer((CASE_GAP * px).max(p.device_px()));
+        p.stroke(case, Color::BLACK.with_alpha(0.92), gap);
+        return;
+    }
+    let (pieces, n, smooth) = seat.glass();
+    let pieces = &pieces[..n];
+    let Some((lo, hi)) = blob_bounds(pieces) else { return };
+    let pane = Shape::Blob { pieces, smooth };
+    p.shadow(
+        &pane,
+        Shadow {
+            offset: vec2(0.0, 2.0 * px),
+            sigma: 5.0 * px,
+            spread: 6.0 * px,
+            color: Color::BLACK.with_alpha(0.72),
+        },
+    );
+    p.fill(&pane, Color::BLACK);
+    let ground = Stroke::inner((GLASS_CHAMFER * px).max(p.device_px()));
+    let light = |v: f32, a: f32| Color::linear(v, v, v, a);
+    // Light by how far the edge lies towards the key, with the pane's width and height counted
+    // alike, so a wide pane is lit from corner to corner as a square one would be.
+    let key = deg(CHAMFER_KEY.0 + CHAMFER_KEY.1 * look.swing);
+    let (centre, half) = ((lo + hi) * 0.5, (hi - lo) * 0.5);
+    let (kx, ky) = (key.cos(), key.sin());
+    let towards = vec2(kx / half.x.max(1e-3), ky / half.y.max(1e-3));
+    let reach = (kx.abs() + ky.abs()) / (towards.x * towards.x + towards.y * towards.y).max(1e-12);
+    let along = CHAMFER_LIGHT.iter().fold(
+        Gradient::linear(centre + towards * reach, centre - towards * reach),
+        |g, (at, v)| g.stop(*at, light(*v, 1.0)),
+    );
+    p.stroke(&pane, along, ground);
+    // The short stretch of each corner or dial that faces the key straight on.
+    for (i, piece) in pieces.iter().enumerate() {
+        let (at, size) = match piece.outline {
+            Outline::RoundRect { rect, radius } => (
+                Vec2::polar(rect.min + Vec2::splat(radius), radius, key),
+                radius.min(56.0 * px),
+            ),
+            Outline::Circle { center, radius } => (Vec2::polar(center, radius, key), (0.3 * radius).min(56.0 * px)),
+            _ => continue,
+        };
+        let hidden = |other: &Piece| other.outline.distance(at) < size * 0.5;
+        if pieces.iter().enumerate().any(|(j, other)| j != i && hidden(other)) {
+            continue;
+        }
+        let catch = [(0.0, 1.0), (0.2, 0.88), (0.45, 0.5), (0.7, 0.16), (1.0, 0.0)]
+            .iter()
+            .fold(Gradient::radial(at, size), |g, (t, a)| {
+                g.stop(*t, light(GLASS_CATCH, *a))
+            });
+        p.scoped(|p| {
+            p.clip(Rect::from_center_size(at, Vec2::splat(2.0 * size)), 0.0);
+            p.stroke(&pane, catch, ground);
+        });
+    }
+}
+
 /// Where the plate's face is laid: one square tile over the whole plate, its swell from the smooth
 /// union included, so it never repeats inside the outline. `px` is one device pixel in 4K
 /// reference px.
@@ -635,6 +798,53 @@ mod tests {
         // A plate that fits keeps one texel per device pixel.
         let small = plate_tile(vec2(1672.0, 1415.0), vec2(2188.0, 1620.0), LIP_FUSE, 1.0);
         assert!((small.max.x - small.min.x - PLATE_TILE).abs() < 0.01);
+    }
+
+    #[test]
+    fn the_glass_holds_every_mark_with_12_px_to_spare_at_any_size() {
+        const DIALS: [(Vec2, f32); 3] = [
+            (vec2(-396.0, -8.0), 184.0),
+            (vec2(0.0, -40.0), 248.0),
+            (vec2(396.0, -8.0), 184.0),
+        ];
+        let marks = Rect::from_points(vec2(-576.0, -297.0), vec2(658.0, 226.0));
+        for (scale, target) in [(1.0, (3840, 2160)), (0.64, (3840, 2160)), (0.35, (1920, 1080))] {
+            let layout = Layout::centered(vec2(1920.0, 1835.0), scale, target);
+            // On the screen, in 4K px.
+            let up = scale * 2160.0 / target.1 as f32;
+            let pane = Seat::new(Stand::Pane(marks), &layout);
+            assert!((pane.px * up - 1.0).abs() < 1e-4, "{scale} {target:?}");
+            let c = marks.center();
+            for edge in [
+                vec2(marks.min.x, c.y),
+                vec2(marks.max.x, c.y),
+                vec2(c.x, marks.min.y),
+                vec2(c.x, marks.max.y),
+            ] {
+                let d = pane.glass_distance(edge).expect("glass") * up;
+                assert!((d + GLASS_CLEAR_PX).abs() < 1e-2, "{scale} {target:?}: {d}");
+            }
+            // Round dials get round glass: 12 px outside each, never less where two meet.
+            let dials = Seat::new(Stand::Dials(&DIALS), &layout);
+            for (centre, radius) in DIALS {
+                for i in 0..72 {
+                    let rim = Vec2::polar(centre, radius, deg(5.0 * i as f32));
+                    let d = dials.glass_distance(rim).expect("glass") * up;
+                    assert!(d <= -GLASS_CLEAR_PX + 1e-2, "{scale} {target:?}: {d} at {rim:?}");
+                }
+            }
+            let corner = vec2(-396.0 - 184.0, -40.0 - 248.0);
+            assert!(
+                dials.glass_distance(corner).expect("glass") > 0.0,
+                "no glass in the corners"
+            );
+        }
+        let layout = Layout::centered(vec2(1920.0, 1835.0), 1.0, (3840, 2160));
+        let case = Seat::new(Stand::Case(Shape::round_rect(marks, 40.0)), &layout);
+        assert_eq!(case.glass_distance(Vec2::ZERO), None);
+        // Static light stays under the caps of the house rules, and falls off away from the key.
+        assert!(GLASS_CATCH <= 0.35 && CHAMFER_LIGHT.iter().all(|(_, v)| *v <= 0.20));
+        assert!(CHAMFER_LIGHT.windows(2).all(|w| w[0].0 < w[1].0 && w[0].1 > w[1].1));
     }
 
     #[test]

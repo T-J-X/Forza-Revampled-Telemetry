@@ -366,7 +366,7 @@ impl Piece {
     /// A piece with a flat cross-section (give it one with [`Piece::section`] or
     /// [`Piece::dome`]).
     #[must_use]
-    pub fn new(outline: Outline) -> Self {
+    pub const fn new(outline: Outline) -> Self {
         Self {
             outline,
             thickness: 0.0,
@@ -377,13 +377,13 @@ impl Piece {
 
     /// A disc.
     #[must_use]
-    pub fn circle(center: Vec2, radius: f32) -> Self {
+    pub const fn circle(center: Vec2, radius: f32) -> Self {
         Self::new(Outline::Circle { center, radius })
     }
 
     /// A rounded rectangle.
     #[must_use]
-    pub fn round_rect(rect: Rect, radius: f32) -> Self {
+    pub const fn round_rect(rect: Rect, radius: f32) -> Self {
         Self::new(Outline::RoundRect { rect, radius })
     }
 
@@ -406,7 +406,7 @@ impl Piece {
 
     /// A round-ended band of full `width` along an arc.
     #[must_use]
-    pub fn arc(center: Vec2, radius: f32, width: f32, start: f32, sweep: f32) -> Self {
+    pub const fn arc(center: Vec2, radius: f32, width: f32, start: f32, sweep: f32) -> Self {
         Self::new(Outline::Arc {
             center,
             radius,

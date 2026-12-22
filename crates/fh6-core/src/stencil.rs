@@ -498,6 +498,31 @@ impl Stencil {
             .reduce(|a, b| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)))
     }
 
+    /// The body of a car's plate: its largest rounded rectangle, `(x0, y0, x1, y1)`. `None` for a
+    /// stencil of round dials and arches only.
+    #[must_use]
+    pub fn body(&self) -> Option<(f32, f32, f32, f32)> {
+        let area = |b: &(f32, f32, f32, f32)| (b.2 - b.0) * (b.3 - b.1);
+        self.shapes()
+            .iter()
+            .filter(|s| matches!(s, GaugeShape::RoundRect { .. }))
+            .map(GaugeShape::bounds)
+            .max_by(|a, b| area(a).total_cmp(&area(b)))
+    }
+
+    /// The plate with its [`Stencil::body`] reaching down to `foot` at least. Without a body, or
+    /// with one that reaches that far, nothing changes.
+    #[must_use]
+    pub fn reaching(&self, foot: f32) -> Self {
+        let Some(body) = self.body() else { return *self };
+        self.map(|s| match *s {
+            GaugeShape::RoundRect { x0, y0, x1, y1, r } if (x0, y0, x1, y1) == body && foot > y1 => {
+                rect(x0, y0, x1, foot, r)
+            }
+            other => other,
+        })
+    }
+
     /// Every shape grown by `m`.
     #[must_use]
     pub fn grown(&self, m: f32) -> Self {
@@ -603,6 +628,27 @@ impl<'de> Deserialize<'de> for Stencil {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_plate_reaches_down_with_its_body_only() {
+        let body = rect(1300.0, 1540.0, 2530.0, 1950.0, 4.0);
+        let lamp = rect(1400.0, 1500.0, 1500.0, 1530.0, 4.0);
+        let dial = GaugeShape::Circle {
+            cx: 1920.0,
+            cy: 1540.0,
+            r: 90.0,
+        };
+        let plate = Stencil::from_shapes(&[dial, body, lamp]);
+        let held = plate.reaching(2100.0);
+        assert_eq!(held.body(), Some((1300.0, 1540.0, 2530.0, 2100.0)));
+        assert_eq!((held.shapes()[0], held.shapes()[2]), (dial, lamp), "the rest stays");
+        // Never shorter, and nothing to grow without a body.
+        for foot in [0.0, 1950.0, f32::NAN] {
+            assert_eq!(plate.reaching(foot), plate, "{foot}");
+        }
+        let dials = Stencil::from_shapes(&[dial]);
+        assert_eq!(dials.reaching(2100.0), dials);
+    }
 
     #[test]
     fn a_binnacle_fill_holds_four_learned_dials_as_well() {

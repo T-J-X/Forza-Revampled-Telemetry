@@ -29,6 +29,8 @@ pub const COLUMN_VOID_FEATHER: f32 = 24.0;
 
 /// The middle of the 4K reference screen, which the cabin slides toward as the view widens.
 pub const SCREEN_CENTRE: (f32, f32) = (1920.0, 1080.0);
+/// Where the cockpit cluster's anchor stands until the driver moves it (the config's default).
+pub const COCKPIT_ANCHOR: (f32, f32) = (1920.0, 1835.0);
 /// The game's driver camera widens its field of view with speed: `SpeedMPH` to `FOV` in the
 /// `DriverCam` block of `data/CameraPhysics.xml`, unsprung. The curve is (mph, share of
 /// [`SPEED_FOV_DEG`]).
@@ -136,8 +138,7 @@ impl ScrimFit {
             FitView::Cockpit => (cfg.oem_dash_opaque_pct.clamp(0, 100) as f32) / 100.0,
             FitView::Hood | FitView::Chase => 0.0,
         };
-        let w = finite_clamp(cfg.oem_dash_width_scale, 1.0, 0.5, 1.6);
-        let h = finite_clamp(cfg.oem_dash_height_scale, 1.0, 0.5, 1.6);
+        let ((w, h), nudge) = plate_nudge(cfg);
         let feather = finite_clamp(cfg.oem_dash_feather_px, 96.0, 8.0, 240.0);
         let void_w = finite_clamp(cfg.oem_dash_column_void_px, 220.0, 0.0, 600.0);
         // The factory binnacle and the steering column do not move when the user raises or
@@ -161,20 +162,11 @@ impl ScrimFit {
         };
         let margin = finite_clamp(cfg.oem_gauge_margin_px, DEFAULT_MARGIN, 0.0, MARGIN_MAX);
         // The dome's nudge rows move and size the plate as well (about the plate's centre).
-        let stencil = dials.grown(margin).nudged(
-            (w, h),
-            (
-                cfg.oem_dash_offset_x.clamp(-600, 600) as f32,
-                cfg.oem_dash_binnacle_offset_y.clamp(-600, 600) as f32,
-            ),
-        );
+        let stencil = dials.grown(margin).nudged((w, h), nudge);
         Self {
             opacity,
             style: cfg.oem_dash_style,
-            center: (
-                cfg.oem_dash_offset_x.clamp(-600, 600) as f32,
-                DOME_CENTER_DY + cfg.oem_dash_binnacle_offset_y.clamp(-600, 600) as f32 + pin,
-            ),
+            center: (nudge.0, DOME_CENTER_DY + nudge.1 + pin),
             semi_axes: (DOME_SEMI_A * w, DOME_SEMI_B * h),
             exponent_top: exponent(cfg.oem_dash_top_arch),
             exponent_bottom: exponent(cfg.oem_dash_corner_softness),
@@ -205,6 +197,17 @@ impl ScrimFit {
         self.stencil = self
             .stencil
             .swept(SCREEN_CENTRE, speed_zoom(mph, cfg.wheel_less_cockpit_fov));
+        self
+    }
+
+    /// The fit with a car's own plate reaching down to `foot` (4K reference px): the carbon that
+    /// holds a dash set into the binnacle ([`crate::binnacle`]). The plate never gets shorter, and
+    /// the cover of a car with no fit stays as it is.
+    #[must_use]
+    pub fn holding(mut self, foot: f32) -> Self {
+        if self.learned {
+            self.stencil = self.stencil.reaching(foot);
+        }
         self
     }
 
@@ -292,6 +295,28 @@ impl ScrimFit {
         let void = smoothstep(-f * 0.5, f * 0.5, dv);
         dome * void
     }
+}
+
+/// The driver's size and move of the scrim (the dome's nudge rows): `((width, height), (x, y))`.
+fn plate_nudge(cfg: &AppConfig) -> ((f32, f32), (f32, f32)) {
+    (
+        (
+            finite_clamp(cfg.oem_dash_width_scale, 1.0, 0.5, 1.6),
+            finite_clamp(cfg.oem_dash_height_scale, 1.0, 0.5, 1.6),
+        ),
+        (
+            cfg.oem_dash_offset_x.clamp(-600, 600) as f32,
+            cfg.oem_dash_binnacle_offset_y.clamp(-600, 600) as f32,
+        ),
+    )
+}
+
+/// The opening a dash can be set into ([`crate::binnacle`]): the body of the car's plate as the
+/// driver nudged it, inside the carbon's margin. 4K reference px. `None` for a car with no fit.
+#[must_use]
+pub fn opening(cfg: &AppConfig) -> Option<(f32, f32, f32, f32)> {
+    let (scale, offset) = plate_nudge(cfg);
+    cfg.oem_gauge_shapes.nudged(scale, offset).body()
 }
 
 /// Maps a 0..1 slider (0 = flat/square, 1 = round) to a superellipse exponent 4..2.
@@ -532,6 +557,21 @@ mod tests {
         let s = ScrimFit::from_config(&AppConfig::default(), FitView::Cockpit);
         assert_eq!(s.style, crate::config::ScrimStyle::CarbonFrosted);
         assert_eq!(s.opacity, 1.0);
+    }
+
+    #[test]
+    fn only_a_cars_own_plate_grows_down_to_hold_a_dash() {
+        let body = crate::stencil::GaugeShape::round_rect(1300.0, 1540.0, 2530.0, 1950.0, 4.0);
+        let cfg = AppConfig {
+            oem_gauge_shapes: Stencil::from_shapes(&[body]),
+            ..AppConfig::default()
+        };
+        let fit = ScrimFit::from_config(&cfg, FitView::Cockpit);
+        let foot = |f: &ScrimFit| f.stencil.body().map(|b| b.3);
+        assert_eq!(foot(&fit.holding(2140.0)), Some(2140.0));
+        assert_eq!(fit.holding(0.0), fit, "a dash that is not set in asks for nothing");
+        let cover = ScrimFit::from_config(&AppConfig::default(), FitView::Cockpit);
+        assert_eq!(cover.holding(2140.0), cover);
     }
 
     #[test]
