@@ -17,21 +17,13 @@ Item 2. When look test 1 has rendered: settle the light, lay it beside photos 01
 
 ## Left, in order
 
-### 1. Board picture v14, with Lead · Design's points
+### 1. Board picture v14: drawn, two steps left
 Lane: none, then Penpot
-In `D:\FH6\dashes\z_nismo_sport\boards\r5\`: `NOTES.md` says what each file does. `rerun.sh V OPT V/check` renders and checks everything in two minutes, `logos.sh` and `review_set.py` add what a review needs, `full_run.sh` paints the housing first, `pen_layers.py` and `pen_pictures.py` cut the layers for Penpot, `serve.mjs` hands them to the tab.
-- Draw it in mph, the setting TJX drives with. The pods follow the same setting: BOOST then prints psi with -15, -10, 0, 10 and 20, as the US screen does in `ref_19`, POWER hp.
-- The pods run out on strong cars: POWER ends at 400 kW (536 hp), BOOST and G at 1.5. Same face with doubled figures, chosen from the car's own values at a car change and never under way (ruling 181, HakosukaS20).
-- The housing is far too light. On `ref_02` the walls beside the screen measure 0.0003 to 0.001 and only a thin line of metal shines; the board's walls have 0.035 to 0.063, their lower corners 0.18, the dash top between the pods an even 0.12. Wanted: black leather with one sheen that dies away, walls black down into the corners, one thin bright line along the metal edge.
-- A name whose letters would be under 8 px high in the centre (BAC's full name: 5) takes the maker's short mark or emblem.
-- From orch-retro's second look at v13 (2026-12-22 22:08):
-  - Red past the limiter needs Lead · Design's exception to RL15. Asked for on HakosukaS20's terms: full light from the shift to `limiter_rpm`, a weaker spill from there to the end tick, so that the scale marks the limiter again. Draw it so unless the answer says otherwise.
-  - **Gear 10 does not fit.** Its figures are 129 px wide at 88 px high, the box has 96, and the shift row starts 76 px from the gear's middle; the narrowest cut of the font still needs 103. Find its size or place, and draw a picture of it.
-  - In cruise the rev needle reads 2.2:1 at the glance and the lit grooves 2.0:1. Lift the live reading to 3:1, with 0.50 as the cap.
-  - The pods' needles read 1.6 to 2.3:1. Whether small gauges need 3:1 is asked of Lead · Design, for HakosukaS20 too.
+v14 stands in `D:\FH6\dashes\z_nismo_sport\boards\r5\v14\` with every point of Lead · Design's (mph, psi and hp faces, doubled figures, both needles, red past the limiter, gear 10, short marks) and TJX's own logo in the zone. All its checks say yes; the numbers for the code are in [SKILLS.md](SKILLS.md), "What v14 adds".
+- The housing: Blender's look test takes the place of the painted one (`hw_black.png`), then the walls measure under 0.005.
 - Then bring Penpot up to v14.
 
-Done when: `rerun.sh` says yes on v14 in mph, with zones for the rev needle and the grooves and with a picture in gear 10, the walls measure under 0.005, Lead · Design has seen the red zone and the housing, and Penpot shows the same picture.
+Done when: `rerun.sh` says yes with Blender's housing in it, the walls measure under 0.005, and Penpot shows the same picture.
 - Done: no
 
 ### 2. Plates, all in one render session

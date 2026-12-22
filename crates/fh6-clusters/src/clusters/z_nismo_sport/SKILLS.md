@@ -30,6 +30,15 @@ Recipe `z_nismo_sport.rs` on the branch: Cycles at 128 samples, seed 5701, three
 
 **R5 as drawn, in 4K pixels:** pods at (1708 / 1920 / 2132, 1611), R 78; dial centre (1920, 1893), D 148; row y 1719 to 1730; gear centred at x 1706, cap 88 on baseline 1816, box 96 x 106; speed right-aligned to x 2285, cap 82; twin gauges at (1603 / 2237, 1937), r 76; logo 150 x 44 at most, centred on the dial; name centred 0.584 D above it, cap 15; strobe 30 x 9 in the red cell.
 
+**What v14 adds (2026-12-22, Lead · Design's points of 22:19), for the code:**
+- **Pod faces follow the units.** mph: BOOST in psi from -15 to 20, zero at 3/7 of the sweep, marks each 5 with one between, labels -15, -10, 0, 10, 20; POWER in x100 hp from 0 to 6, marks each 100 with three between. km/h: x100 kPa from -1.0 to 1.5, x100 kW from 0 to 4. G is the same in both, 0 to 1.5.
+- **Strong cars get the same face with doubled figures** (BOOST to 40 psi or 3.0, POWER to 12 or 8, G to 3.0), chosen from the car's own stored values, only at a standstill or with the next car. The vacuum half of BOOST never doubles: no engine draws more than one atmosphere.
+- **Labels** end a hair inside their mark: centre at `.523 R - (|sin| w + |cos| h) / 2 - .028 R |sin|`, w and h the label's size.
+- **Needles:** pods 5 px, edge #F0793A, core #FF9654 over 72 % of the width (2.1 to 2.2:1 at the glance, 2:1 asked). Rev needle 5 px at .30 D to 8 px at .955 D, #FF6E4C with a core of #FF9C7E over 80 %, a soft black shadow under it (3.1:1 at the tip, 3.5:1 in the middle, 3:1 asked).
+- **Red zone:** full light from the shift to `limiter_rpm`, 0.4 of it from there to the end mark (RL15's exception).
+- **Gear 10:** the box keeps its right edge at x 1754 and grows from 96 to 165 px; the figures keep their height and stand in its middle.
+- **Logo zone:** pictures show TJX's own pearl logo in its own colours, dimmed by light only (0.62, so 0.50 at the p95), without the name above it. In the game the zone follows the car. BAC, Hennessey, Radical and Apollo show the first word of their wordmark, cut from the thin file (`_mono`), 20 px high at most: the bold one closes C and S.
+
 Three causes of the flat look are in the recipe: one key light and nothing else bright to mirror; a thin bead of dark plastic for a ring; and `TILT_DEG` 14, which pulls the hood's edge 21 px down (88 x sin 14). On ref_01 the ring is a circle, so its face points at the camera: tilt 0 to 3. Use the hero library: four large soft lights round the pods at 30 degrees, `sc.rig.exposure = -3.0`, then a soft knee with `img::cap_highlights` (commit `2e3b1a14`, not on `main`): from 0.12 to 0.35, the pods' ring included. All still parts go in one scene, so the hood shades the ring. Proofs at 48 samples beside the photo first, finals at 256.
 
 From the back to the front:
