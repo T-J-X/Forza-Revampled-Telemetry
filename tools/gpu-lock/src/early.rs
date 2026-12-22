@@ -8,8 +8,8 @@
 //! touches the card.
 //!
 //! A program that does not know the file would use the card beside the holder, so `gpu-lock`
-//! looks for the variable's name in `<program>` first. Without the name, with too little RAM or
-//! behind a measurement the command starts at its turn, as it does without `--early`.
+//! looks for the variable's name in `<program>` first. Without the name, with too little RAM, and
+//! beside or behind a measurement the command starts at its turn, as it does without `--early`.
 
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
@@ -101,12 +101,11 @@ impl Early {
         self.child
     }
 
-    /// The run leaves the line without the lock. How the command ended, or `None` when it had not
-    /// started or had to be stopped.
-    #[must_use]
-    pub fn leave(self) -> Option<ExitStatus> {
-        if let (None, Some(mut child)) = (self.ended, self.child) {
-            crate::stop_tree(&mut child);
+    /// The run leaves the line without the lock, so a command that is at work is stopped. How it
+    /// ended, when it did so by itself.
+    pub fn leave(&mut self) -> Option<ExitStatus> {
+        if let (None, Some(child)) = (self.ended, &mut self.child) {
+            crate::stop_tree(child);
         }
         self.ended
     }
