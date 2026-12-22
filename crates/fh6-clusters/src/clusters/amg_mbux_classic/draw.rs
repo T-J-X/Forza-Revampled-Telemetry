@@ -207,7 +207,7 @@ impl AmgMbuxClassic {
         self.draw_ticks(p, None);
         self.draw_tank(p, Tank::Fuel);
         self.draw_needle(p, deg, false);
-        self.draw_numerals(p, self.speed_scale.ticks(), 27.5);
+        self.draw_numerals(p, self.speed_scale.ticks(), 27.5, |deg, _, _| polar(NUMERAL_R, deg));
         let (at, style) = slanted(
             vec2(0.0, -6.0),
             self.own_or_users(p, self.faces.numeral).digits(92.0, ink.live),
@@ -230,7 +230,10 @@ impl AmgMbuxClassic {
         self.draw_ticks(p, Some(self.zone));
         self.draw_tank(p, Tank::Tyre);
         self.draw_needle(p, deg, self.stage.past_shift());
-        self.draw_numerals(p, self.rev_scale.ticks(), 30.5);
+        let limiter = self.zone[1];
+        self.draw_numerals(p, self.rev_scale.ticks(), 30.5, |deg, n, half| {
+            rev_numeral(deg, n >= 10, half, limiter)
+        });
         let gear = self.own_or_users(p, self.faces.gear);
         self.gear.draw(p, vec2(0.0, -12.0), gear.id, 170.0 * gear.cap, ink.live);
         slanted_text(p, vec2(0.0, 78.0), "x1000/min", self.faces.figure.at(24.0, ink.unit));
@@ -302,14 +305,23 @@ impl AmgMbuxClassic {
         }
     }
 
-    fn draw_numerals(&self, p: &mut Painter<'_>, ticks: impl Iterator<Item = (f32, Option<u32>)>, size: f32) {
+    /// A scale's numerals; `at` places one by its board angle, its number and half its size.
+    fn draw_numerals(
+        &self,
+        p: &mut Painter<'_>,
+        ticks: impl Iterator<Item = (f32, Option<u32>)>,
+        size: f32,
+        at: impl Fn(f32, u32, Vec2) -> Vec2,
+    ) {
         let style = self.own_or_users(p, self.faces.numeral).at(size, self.inks.numeral);
         let mut text = StackStr::<8>::new();
         for (deg, numeral) in ticks {
             if let Some(n) = numeral {
                 text.clear();
                 let _ = write!(text, "{n}");
-                slanted_text(p, polar(NUMERAL_R, deg), text.as_str(), style);
+                let width = p.fonts().measure(text.as_str(), &style).width + SLANT * style.cap;
+                let half = vec2(width, style.cap) * 0.5;
+                slanted_text(p, at(deg, n, half), text.as_str(), style);
             }
         }
     }

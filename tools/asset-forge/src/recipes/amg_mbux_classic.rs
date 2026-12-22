@@ -122,7 +122,7 @@ const RING_WORLD: f32 = 0.012;
 /// cluster shows between the face and the ring.
 const FACE_CLIP: f32 = 205.0;
 const FACE_R: f32 = 205.5;
-const FACE_GROUND: f32 = 210.0;
+const FACE_GROUND: f32 = 210.3;
 /// The faces' sprite side (px).
 const FACE_SPRITE: f32 = 452.0;
 /// The navy face: a radial gradient whose centre sits up and left, as the light does (offset and

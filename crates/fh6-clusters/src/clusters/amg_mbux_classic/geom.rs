@@ -25,6 +25,7 @@ pub(super) const TICK_MINOR: f32 = 190.0;
 /// The hairlines behind the scale, which fade towards the middle.
 pub(super) const LINE_OUT: f32 = 192.0;
 pub(super) const LINE_IN: f32 = 95.0;
+/// The circle the numerals stand on ([`rev_numeral`] has the exceptions).
 pub(super) const NUMERAL_R: f32 = 153.0;
 /// The needle, and its white core.
 pub(super) const NEEDLE_IN: f32 = 80.0;
@@ -174,6 +175,35 @@ impl Scale {
     }
 }
 
+/// Where a numeral of the rev counter stands, from the dial's centre: on the numerals' circle, or
+/// further in where a wide one (two figures) would touch the red zone, or where any would crowd the
+/// limiter's block. `half` is half its width and height, and `limiter` the limiter's board angle.
+/// Nothing else counts, so no numeral moves while the car is driven (RL16).
+#[must_use]
+pub(super) fn rev_numeral(deg: f32, wide: bool, half: Vec2, limiter: f32) -> Vec2 {
+    /// How far out a numeral's corner may reach: beside the block, and any wide one.
+    const BESIDE: f32 = ZONE_IN - 9.0;
+    const WIDE: f32 = ZONE_IN - 2.0;
+    let (sin, cos) = deg.to_radians().sin_cos();
+    let (sin, cos) = (sin.abs(), cos.abs());
+    let either_side = ((half.x * cos + half.y * sin) / NUMERAL_R).to_degrees();
+    let block = limiter + BLOCK_GAP;
+    let reach = if deg + either_side > block && deg - either_side < block + BLOCK_SWEEP {
+        BESIDE
+    } else if wide {
+        WIDE
+    } else {
+        return polar(NUMERAL_R, deg);
+    };
+    // The radius at which the far corner of the numeral's box is `reach` from the centre.
+    let along = half.x * sin + half.y * cos;
+    let r = (along * along + reach * reach - half.x * half.x - half.y * half.y)
+        .max(0.0)
+        .sqrt()
+        - along;
+    polar(r.clamp(0.0, NUMERAL_R), deg)
+}
+
 /// One of a gauge's four segments (board angles; they fall from left to right): its left end, its
 /// right end, and how far its light reaches from the left one.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -290,6 +320,66 @@ mod tests {
                 "{limiter}: {}",
                 s.lines().count()
             );
+        }
+    }
+
+    /// Half the box of a rev numeral: Saira figures of 30.5, slanted (a figure is 0.65 em at most).
+    fn half(n: u32) -> Vec2 {
+        let figures = if n < 10 { 1.0 } else { 2.0 };
+        vec2(figures * 0.65 * 30.5 + 4.5, 21.0) * 0.5
+    }
+
+    /// The board's numerals: on their circle, with the 9 beside the limiter's block at 142.
+    #[test]
+    fn the_numeral_beside_the_block_steps_in_as_on_the_board() {
+        let s = Scale::revs(8_700.0);
+        let limiter = s.zone(8_439.0, 8_700.0)[1];
+        for (deg, n) in s.ticks().filter_map(|(d, n)| n.map(|n| (d, n))) {
+            let r = rev_numeral(deg, false, half(n), limiter).length();
+            let board = if n == 9 { 142.0 } else { NUMERAL_R };
+            assert!(near(r, board, 0.3), "{n}: {r}");
+        }
+    }
+
+    /// RL16: at every limiter the numerals clear the block, each other and, when wide, the zone.
+    #[test]
+    fn no_numeral_touches_the_zone_the_block_or_its_neighbour() {
+        for limiter in LIMITERS {
+            let s = Scale::revs(limiter);
+            let to = s.zone(0.97 * limiter, limiter)[1];
+            let boxes: Vec<(f32, Vec2, Vec2)> = s
+                .ticks()
+                .filter_map(|(deg, n)| n.map(|n| (deg, rev_numeral(deg, n >= 10, half(n), to), half(n))))
+                .collect();
+            for (deg, at, half) in &boxes {
+                let corner = vec2(at.x.abs() + half.x, at.y.abs() + half.y).length();
+                let most = if (to..=to + BLOCK_GAP + BLOCK_SWEEP).contains(deg) {
+                    ZONE_IN - 9.0
+                } else if half.x > 15.0 {
+                    ZONE_IN - 2.0
+                } else {
+                    BLOCK_IN - 2.0
+                };
+                assert!(
+                    corner <= most + 1e-2,
+                    "{limiter}: the numeral at {deg} reaches {corner}"
+                );
+                assert!(
+                    at.length() > 130.0,
+                    "{limiter}: the numeral at {deg} is {} out",
+                    at.length()
+                );
+            }
+            for pair in boxes.windows(2) {
+                let gap = pair[0].1 - pair[1].1;
+                let room = pair[0].2 + pair[1].2;
+                assert!(
+                    gap.x.abs() >= room.x + 3.0 || gap.y.abs() >= room.y + 3.0,
+                    "{limiter}: the numerals at {} and {} touch",
+                    pair[0].0,
+                    pair[1].0
+                );
+            }
         }
     }
 
