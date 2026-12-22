@@ -18,8 +18,10 @@
 //!   one round the gear. In the plate their cores are dark. The light they give, on themselves and on
 //!   the metal beside them, is a picture of its own ([`LAMPS_FILE`]), which the cluster uncovers along
 //!   the arc, tints and adds.
-//! - **The shade on the liquid** ([`turned::light_on_liquid`]): what the bezel and the collar keep from
-//!   it, and the light's fall across the dish, as black with alpha in the plates' open ring.
+//! - **The shade on the liquid** ([`SHADE_FILE`], [`turned::light_on_liquid`]): what the bezel and the
+//!   collar keep from it, and the light's fall across the dish. It is a picture of its own under the
+//!   plate, so the cluster turns it with the light: laid into the three plates it would lie double
+//!   while one hands over to the next.
 //!
 //! **The lamp head (ComfyUI):** [`LAMP_HEAD`], one round lamp of milky glass with twelve small lamps
 //! behind it, seen straight up from the dish in a dark room, painted over the drawing
@@ -175,6 +177,11 @@ const CORE_TOP: f32 = 0.95;
 const GLOW_LINE: (f32, f32) = (1.0, 1.2);
 const GLOW: f32 = 2.6;
 
+/// The shade on the liquid for the key at rest, black with alpha, and half the side of its square frame
+/// (round the dish's centre): its rim ends unseen under the bezel.
+const SHADE_FILE: &str = "shade.png";
+pub const SHADE_HALF: f32 = 204.0;
+
 /// Builds the runtime map and the plates, writes the runtime files, the dash's ledger and the
 /// previews.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
@@ -231,10 +238,9 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
                 format!("{name}: luminance p95 {p95:.3} over the static limit {LIMIT_P95}; lower EXPOSURE"),
             ));
         }
-        shade_liquid(&mut plate, az);
         let bytes = img::save_png(&plate, &out_dir.join(&name), false, true)?;
         rows.push(format!(
-            "| `{name}` | the hardware as one assembly: cast aluminium body with a turned scale plate and both side displays under domed glass, the dish's bezel, the rev arc and the gear's thin tube as clear glass with dark cores, the gear's collar; in the open ring the shade on the liquid (black with alpha); key at {az}° (sRGB, straight alpha) | {w}x{h} | {kb} KB | blender:hero (faraday_mandala::hardware_scene, Cycles {SAMPLES} samples, ortho at {MASTER_SCALE} px per 4K px over x {x0}..{x1}, y {y0}..{y1} round the dish's centre, exposure {EXPOSURE} stops, box-filtered to 1:1 by `img::box_down`, highlights rolled off from {knee} to {cap} by `img::cap_highlights`, `shade_liquid`) seed=0; luminance p95 {p95:.3} | MIT (asset-forge) | drawn over the liquid metal, under the tubes' light, the scale and the readouts, the dish's centre {RISE} px over the cockpit anchor; the cluster shows the azimuth nearest the virtual light. Master `hero_{scene_name}/{file}` (16-bit) |",
+            "| `{name}` | the hardware as one assembly: cast aluminium body with a turned scale plate and both side displays under domed glass, the dish's bezel, the rev arc and the gear's thin tube as clear glass with dark cores, the gear's collar; open over the liquid; key at {az}° (sRGB, straight alpha) | {w}x{h} | {kb} KB | blender:hero (faraday_mandala::hardware_scene, Cycles {SAMPLES} samples, ortho at {MASTER_SCALE} px per 4K px over x {x0}..{x1}, y {y0}..{y1} round the dish's centre, exposure {EXPOSURE} stops, box-filtered to 1:1 by `img::box_down`, highlights rolled off from {knee} to {cap} by `img::cap_highlights`) seed=0; luminance p95 {p95:.3} | MIT (asset-forge) | drawn over the liquid metal, under the tubes' light, the scale and the readouts, the dish's centre {RISE} px over the cockpit anchor; the cluster shows the azimuth nearest the virtual light. Master `hero_{scene_name}/{file}` (16-bit) |",
             w = plate.w,
             h = plate.h,
             kb = bytes.div_ceil(1024),
@@ -265,7 +271,18 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         over = GLOW_LINE.0,
     ));
 
-    // 4. Previews beside the masters, and the ledger.
+    // 4. The shade on the liquid.
+    let shade = liquid_shade();
+    let bytes = img::save_png(&shade, &out_dir.join(SHADE_FILE), false, true)?;
+    rows.push(format!(
+        "| `{SHADE_FILE}` | the shade on the liquid: the bezel's shadow, broad on the key's side, the collar's away from it, and the light's fall across the dish; key at {az}° (black, straight alpha) | {w}x{h} | {kb} KB | procedural (faraday_mandala::liquid_shade) | MIT (asset-forge) | drawn over the liquid and under the plate, turned with the virtual light |",
+        az = SWING[0],
+        w = shade.w,
+        h = shade.h,
+        kb = bytes.div_ceil(1024),
+    ));
+
+    // 5. Previews beside the masters, and the ledger.
     let previews = write_previews(ctx.paths.masters.as_deref(), &masters, &scratch.join("previews"))?;
     let mut md = format!(
         "# FaradayMandala assets\n\nWritten by `tools/asset-forge/src/recipes/faraday_mandala.rs` (`asset-forge build --set faraday_mandala`); do not edit by hand. The 4K masters of these files are on the FH6 drive in `D:\\FH6\\dashes\\{MASTERS_SUB}\\masters\\` (the `--masters` folder of the build); a Drive copy under `FH6 WheelDash v2 - 4K Masters/{MASTERS_SUB}/` older than these files is superseded. The retired pictures of the lamp band's opal (the frost of 2026-11-29, seed 73211, and the etch of 2026-12-15, seed 73527) stay in `comfyui/` there as the record: since board r13 the band is black acrylic without a texture. The pre-built kit (studio environment, mercury and chrome matcaps, Fresnel tables) is in `prebuild/`, with its own manifest.\n\n| File | What | Size | Bytes | Recipe and seed | Licence | Use and master |\n|---|---|---|---|---|---|---|\n",
@@ -535,25 +552,14 @@ fn join_lamps(tubes: &Img, glow: &Img) -> Img {
     })
 }
 
-/// Puts the shade on the liquid under what the plate shows of its open ring, for a key at `az`: black,
-/// as opaque as the light that is missing there.
-fn shade_liquid(plate: &mut Img, az: f32) {
-    for y in 0..plate.h {
-        for x in 0..plate.w {
-            let p = [x as f32 + 0.5 + FRAME[0], y as f32 + 0.5 + FRAME[1]];
-            let r = p[0].hypot(p[1]);
-            if r < turned::COLLAR.1 - 2.0 || r > turned::BEZEL.0 + 2.0 {
-                continue;
-            }
-            let over = plate.get(x, y, 3);
-            let all = over + (1.0 - over) * (1.0 - turned::light_on_liquid(p, az));
-            for c in 0..3 {
-                let light = img::srgb_decode(plate.get(x, y, c)) * over / all.max(1e-4);
-                plate.set(x, y, c, img::srgb_encode(light));
-            }
-            plate.set(x, y, 3, all);
-        }
-    }
+/// [`SHADE_FILE`]: black, as opaque as the light that is missing there.
+fn liquid_shade() -> Img {
+    let side = 2 * SHADE_HALF as usize;
+    let at = |i: usize| i as f32 + 0.5 - SHADE_HALF;
+    Img::from_fn(side, side, 4, |x, y| {
+        let light = turned::light_on_liquid([at(x), at(y)], SWING[0]);
+        [0.0, 0.0, 0.0, 1.0 - light]
+    })
 }
 
 /// The drawing that [`LAMP_HEAD`] is painted over, at SDXL's own size: a disc of milky glass,
@@ -881,22 +887,15 @@ mod tests {
     }
 
     #[test]
-    fn the_shade_lies_only_where_the_plate_is_open() {
-        let mut open = blank([0.0; 4]);
-        shade_liquid(&mut open, SWING[0]);
-        let at = |im: &Img, x: f32, y: f32| {
-            let (x, y) = px(x, y);
-            im.get(x, y, 3)
-        };
-        // Darkest under the bezel on the key's side, clear in the middle of the ring there.
-        assert!(at(&open, -140.0, -140.0) > 0.9 && at(&open, -112.0, -112.0) < 0.1);
-        assert_eq!(at(&open, 0.0, 0.0), 0.0);
-        assert_eq!(at(&open, 260.0, 0.0), 0.0);
-        // Metal that covers the ring keeps its colour.
-        let mut metal = blank([0.5, 0.4, 0.3, 1.0]);
-        shade_liquid(&mut metal, SWING[0]);
-        let (x, y) = px(-112.0, -112.0);
-        assert!((metal.get(x, y, 0) - 0.5).abs() < 0.002 && metal.get(x, y, 3) == 1.0);
+    fn the_shade_is_deep_under_the_bezel_towards_the_key_and_clear_beside_it() {
+        let shade = liquid_shade();
+        let at = |x: f32, y: f32| shade.get((x + SHADE_HALF) as usize, (y + SHADE_HALF) as usize, 3);
+        assert!(at(-140.0, -140.0) > 0.9 && at(-112.0, -112.0) < 0.1);
+        // The far side lies darker, and is not black.
+        assert!((0.6..0.85).contains(&at(112.0, 112.0)), "{}", at(112.0, 112.0));
+        // Its square ends under the bezel and holds no colour.
+        const { assert!(SHADE_HALF > turned::BEZEL.0 + 2.0 && SHADE_HALF < turned::BEZEL.1) };
+        assert!((0..shade.w).all(|x| (0..3).all(|c| shade.get(x, x, c) == 0.0)));
     }
 
     /// The map's light `(dx, dy)` px off its middle, as a multiple of the light in the lamp's middle.
