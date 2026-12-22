@@ -16,10 +16,11 @@
 Look test 1 is rendered (2026-12-22, 22:32 UTC): `D:\FH6\dashes\drift_glass\looks\test1\`, beside TJX's film in `beside_film_cockpit.png` and `beside_film_chase.png`. This chat's own answer to the film bar's first question is no. Lead · Design has the sheets. Test 2 changes, in the recipe:
 1. paint: a darker base under the lacquer, thin strips of light along the shoulders in place of broad grey; the key lamp goes, because at 38 degrees it lies as a white patch on the windscreen (a lamp at elevation 90 - 2t shows in a face tilted by t; the screen is tilted about 25 degrees);
 2. forged carbon: chips about twice as large (tile 800 instead of 400 car px), and a softened copy of the layout map, because the library's relief of 0.8 px is 10 mm at this scale and reads as scratches;
-3. panel gaps: from about 1.9 to 0.9 car px (`GAP`, `LIP` in `car.rs`); at the dash's size they read as ink;
-4. cage and glass border as panels of their own, so their edges are smooth;
+3. panel gaps: from about 1.9 to 0.9 car px (`GAP`, `LIP` in `car.rs`); at the dash's size they read as ink. Done;
+4. cage and glass border as panels of their own, so their edges are smooth. Done;
 5. a light layer for the ring on sills and bumpers (`Lamps::Ring`), beside the brake lamps' and the cabin's;
 6. ComfyUI's asphalt, kerb paint and smoke in the same launch.
+Lamps, from a preview on the processor that draws the same patches as the card's render: anything between 28 and 46 degrees high shows as a white band in the windscreen or the rear screen, at every yaw. So: a thin ring of strips at 16 to 24 degrees for the line along the shoulders, a soft overhead light above 50 degrees for bonnet and roof, nothing between.
 The mixes that worked best in test 1: `m3.json` there (no key lamp, the two side strips 3.2 to 3.6 times as strong).
 
 ## Left, in order
