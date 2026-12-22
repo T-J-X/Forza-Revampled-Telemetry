@@ -571,7 +571,7 @@ const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[
     (
         ClusterTheme::RackFocus,
         Scenario {
-            name: "race lap under power, rear wheelspin",
+            name: "race lap under power, rear wheelspin, low fuel",
             packet: |i| {
                 let secs = i as f32 * SEQUENCE_DT;
                 let base = base_packet();
@@ -589,7 +589,7 @@ const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[
                     tire_combined_slip_fr: 0.4,
                     tire_combined_slip_rl: 0.6,
                     tire_combined_slip_rr: 0.6,
-                    fuel: 0.62,
+                    fuel: 0.08,
                     lap_number: 2,
                     race_position: 4,
                     best_lap: 92.4,

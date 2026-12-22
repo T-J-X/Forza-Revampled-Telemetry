@@ -5,7 +5,8 @@
 //!
 //! Local 4K px, y down, heights towards the viewer.
 use crate::hero::geom::Mesh;
-use crate::procedural::Rng;
+use crate::img::Img;
+use crate::procedural::{fbm, pnoise, Rng};
 use std::collections::HashMap;
 use std::f64::consts::{SQRT_2, TAU};
 
@@ -39,6 +40,26 @@ fn flakes(x: f64, y: f64) -> f64 {
         }
     }
     nearest.1
+}
+
+/// The bands lava froze in as it flowed: a tile of thin layers, gently folded, that fade in and out
+/// along their length. They run 18 degrees off level, three down for one across, so they meet
+/// themselves at the tile's edges.
+pub(super) fn flow_bands(size: usize) -> Img {
+    /// Layers per tile along the fold: how many, and how much of the pattern.
+    const LAYERS: [(i64, f32); 3] = [(40, 0.50), (97, 0.34), (230, 0.20)];
+    Img::from_fn(size, size, 1, |x, y| {
+        let (u, v) = (x as f32 / size as f32, y as f32 / size as f32);
+        let fold = 0.16 * fbm(u, v, 2, 3, 0.5, 580_003) + 0.03 * fbm(u, v, 7, 2, 0.5, 580_004);
+        let along = (3.0 * v + u + fold).rem_euclid(1.0);
+        let layers: f32 = LAYERS
+            .iter()
+            .map(|&(n, share)| share * pnoise(along * n as f32, 0.37, n, 580_005 + n as u64))
+            .sum();
+        let strong = (0.55 + 0.9 * fbm(u, v, 3, 2, 0.5, 580_006)).clamp(0.1, 1.0);
+        let cloud = 0.16 * fbm(u, v, 2, 3, 0.5, 580_007);
+        [(0.42 + layers * strong + cloud).clamp(0.0, 1.0); 4]
+    })
 }
 
 /// Knots of a curve: `[position, value]`, linear between them and level outside.
@@ -294,7 +315,7 @@ impl Slab {
     }
 
     /// `(along, in from)` each edge.
-    fn from_edges(&self, x: f64, y: f64) -> [[f64; 2]; 3] {
+    fn edge_coords(&self, x: f64, y: f64) -> [[f64; 2]; 3] {
         let up = self.foot - y;
         [
             [x - self.x0, up - along(self.lines[0], x)],
@@ -305,7 +326,7 @@ impl Slab {
 
     /// Px to the broken outline, positive inside.
     pub(super) fn outline(&self, x: f64, y: f64) -> f64 {
-        let [b, l, r] = self.from_edges(x, y);
+        let [b, l, r] = self.edge_coords(x, y);
         [b, l, r]
             .iter()
             .zip(&self.edges)
@@ -317,7 +338,7 @@ impl Slab {
 
     /// True on the crushed glass along the break.
     pub(super) fn crushed(&self, x: f64, y: f64) -> bool {
-        self.from_edges(x, y)
+        self.edge_coords(x, y)
             .iter()
             .zip(&self.edges)
             .any(|(p, e)| e.crushed(p[0], p[1]))
@@ -326,7 +347,7 @@ impl Slab {
     pub(super) fn height(&self, x: f64, y: f64) -> f64 {
         let q = (1.0 - self.outline(x, y) / ROLL).clamp(0.0, 1.0);
         let broken = self
-            .from_edges(x, y)
+            .edge_coords(x, y)
             .iter()
             .zip(&self.edges)
             .map(|(p, e)| e.depth(p[0], p[1]))
@@ -688,6 +709,28 @@ pub(super) fn cast(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_flow_bands_meet_themselves_and_use_their_range() {
+        let n = 256;
+        let t = flow_bands(n);
+        // A step over the tile's edge is no larger than the steps inside it.
+        let step = |a: (usize, usize), b: (usize, usize)| (t.get(a.0, a.1, 0) - t.get(b.0, b.1, 0)).abs();
+        let (mut edge, mut inside) = (0.0_f32, 0.0_f32);
+        for i in 0..n {
+            edge = edge.max(step((i, n - 1), (i, 0))).max(step((n - 1, i), (0, i)));
+            for j in 1..n {
+                inside = inside.max(step((i, j - 1), (i, j))).max(step((j - 1, i), (j, i)));
+            }
+        }
+        assert!(edge <= inside, "{edge} over the edge, {inside} inside");
+        let mean = t.data.iter().sum::<f32>() / t.data.len() as f32;
+        let (lo, hi) = t
+            .data
+            .iter()
+            .fold((1.0_f32, 0.0_f32), |(a, b), &v| (a.min(v), b.max(v)));
+        assert!((0.3..0.55).contains(&mean) && lo < 0.2 && hi > 0.65, "{lo} {mean} {hi}");
+    }
 
     #[test]
     fn the_instruments_stand_clear_of_the_break() {

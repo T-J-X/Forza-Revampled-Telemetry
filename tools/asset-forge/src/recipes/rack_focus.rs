@@ -50,8 +50,9 @@ const GAIN: f32 = 3.04;
 const KNEE: f32 = 0.12;
 const CAP: f32 = 0.35;
 
-/// The seamless flow-banding texture (ComfyUI, seed 580001) in the dash's masters folder.
-const RELIEF: &str = "prebuild/textures/obsidian_volcanic_glass.png";
+/// The stone's flow bands ([`stone::flow_bands`]): the tile's size, and its file beside the scenes.
+const BANDS: usize = 4096;
+const BANDS_FILE: &str = "flow_bands.png";
 
 /// One runtime picture: its file stem and its rectangle in the view's own local px.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -271,14 +272,9 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
     let scratch = ctx.scratch(NAME)?;
-    let relief = crate::lane::masters_dir(NAME)
-        .ok()
-        .map(|d| d.join(RELIEF))
-        .filter(|p| p.is_file())
-        .map(|p| p.to_string_lossy().into_owned());
-    if relief.is_none() {
-        eprintln!("  {RELIEF} is missing: the stone renders without its flow banding");
-    }
+    let bands = scratch.join(BANDS_FILE);
+    img::save_png(&stone::flow_bands(BANDS), &bands, false, false)?;
+    let relief = Some(bands.to_string_lossy().into_owned());
     let mut rows = Vec::new();
     let beauty = |name: &str, frame: [f64; 4], parts: Vec<Part>, exposure: f32, samples: u32| -> Result<_> {
         let s = scene(name, frame, parts, exposure, samples);
@@ -293,7 +289,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             false,
         )?;
         let under_rail = (stone::RAIL_Y - l.frame[1]) as usize;
-        for key in 0..SWING.len() {
+        for (key, angle) in SWING.iter().enumerate() {
             let mut parts = plate::rail(&l);
             parts.extend(plate::stone(&l, relief.clone()));
             parts.extend(plate::wells(&l));
@@ -314,7 +310,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
                 let name = format!("{}_{}_{key}.png", l.name, c.plane.stem());
                 let bytes = save(&crop(&whole, l.frame, c.rect), &out_dir.join(&name))?;
                 let what = format!(
-                    "{} at ({}, {}) in the scene, key light at {}°",
+                    "{} at ({}, {}) in the scene, key light at {angle}°",
                     match c.plane {
                         Plane::Rail => "plane 0, the lens barrel with its unlit lamps,",
                         Plane::Stone => "plane 1, the obsidian with the unlit rev bar and the tyre seats,",
@@ -322,7 +318,6 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
                     },
                     c.rect[0],
                     c.rect[1],
-                    SWING[key],
                 );
                 rows.push(row(
                     &name,
@@ -360,7 +355,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         }
     }
 
-    for key in 0..SWING.len() {
+    for (key, angle) in SWING.iter().enumerate() {
         let (frame, parts) = turning(key);
         let job = format!("turning_{key}");
         let view = develop(&beauty(&job, frame, parts, EXPOSURE, SAMPLES)?, GAIN, true)?;
@@ -369,9 +364,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let strip = with_blur(&crop(&view, frame, [frame[0] as i32, frame[1] as i32, w, h]));
         let bytes = save(&strip, &out_dir.join(&name))?;
         let what = format!(
-            "the drive ring in {} steps of one tooth, left to right, then their mean (the ring in motion), key light at {}°",
-            plate::PHASES,
-            SWING[key]
+            "the drive ring in {} steps of one tooth, left to right, then their mean (the ring in motion), key light at {angle}°",
+            plate::PHASES
         );
         rows.push(row(
             &name,
@@ -395,7 +389,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     Ok(())
 }
 
-const LEDGER: &str = "# RackFocus assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters rack_focus build --set rack_focus` (recipe `tools/asset-forge/src/recipes/rack_focus.rs`). The 16-bit masters, at twice this size, go to `D:\\FH6\\dashes\\rack_focus\\masters\\`, one folder per job. The obsidian's flow banding is the prebuilt `obsidian_volcanic_glass.png` there (ComfyUI SDXL, seed 580001; `prebuild/` lists it). The cluster draws a plain fallback for every file that is missing.\n\nPlanes: the picture of each view is cut by focal plane, because the dash racks them separately. The hood's scene coordinates are its local ones less 82 px in y, the compact box's less 44.\n\n## Runtime files (in git)\n\n| File | What it is | Size | Bytes | Generator | Licence |\n|---|---|---|---|---|---|\n";
+const LEDGER: &str = "# RackFocus assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters rack_focus build --set rack_focus` (recipe `tools/asset-forge/src/recipes/rack_focus.rs`). The 16-bit masters, at twice this size, go to `D:\\FH6\\dashes\\rack_focus\\masters\\`, one folder per job. The obsidian's flow bands are computed (`rack_focus/stone.rs`, `flow_bands`). The cluster draws a plain fallback for every file that is missing.\n\nPlanes: the picture of each view is cut by focal plane, because the dash racks them separately. The hood's scene coordinates are its local ones less 82 px in y, the compact box's less 44.\n\n## Runtime files (in git)\n\n| File | What it is | Size | Bytes | Generator | Licence |\n|---|---|---|---|---|---|\n";
 
 /// Takes a light sprite down to nothing over its outer `x` and `y` px, so its box never shows.
 fn fade_out(sprite: &Img, x: usize, y: usize) -> Img {
@@ -537,7 +531,7 @@ mod tests {
         let all = lights(&Layout::cockpit());
         let [.., w, h] = all.iter().find(|v| v.0 == "lit_jewel").expect("the jewel").1;
         assert!(w <= 42 && h <= 42);
-        assert!(plate::JEWEL_R * 2.0 < 42.0);
+        const { assert!(plate::JEWEL_R * 2.0 < 42.0) };
         // The compact box shows it at 0.90 at most, where 46 local px are 42 on the screen.
         assert!(matches!(Layout::compact().rail, Rail::Short(k) if f64::from(w) * k <= 46.0));
     }

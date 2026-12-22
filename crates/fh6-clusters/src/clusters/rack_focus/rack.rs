@@ -449,7 +449,7 @@ mod tests {
             assert!((sigma(n, 1090.9) / mm_per_px - 4.0 * e).abs() < 5e-3, "plane 1 at {e}");
         }
         // Plane 1 is drawn softer on the eye than the lens would have it: the stated departure.
-        assert!(SIGMA[0] < 4.0);
+        const { assert!(SIGMA[0] < 4.0) };
     }
 
     #[test]

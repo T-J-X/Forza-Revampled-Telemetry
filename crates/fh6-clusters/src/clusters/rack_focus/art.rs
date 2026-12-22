@@ -166,9 +166,9 @@ impl Art {
         let Some(s) = &self.sprites else {
             let window = Shape::round_rect(Rect::from_center_size(at, plain), plain.y * 0.5);
             if matches!(lamp, Lamp::Pod) {
-                p.glow(&window, color.fade(0.10 * light), Glow::new(9.0, 1.0));
+                p.glow(&window, added(color, 0.10 * light), Glow::new(9.0, 1.0));
             }
-            p.fill(&window, color.fade(light));
+            p.fill(&window, added(color, light));
             return;
         };
         let image = match lamp {
@@ -188,7 +188,7 @@ impl Art {
         let b = &g.bar;
         let Some(v) = self.plates(g) else {
             for i in from..to {
-                p.fill(&Shape::round_rect(plain::cell(g, i), 1.5), color.fade(light));
+                p.fill(&Shape::round_rect(plain::cell(g, i), 1.5), added(color, light));
             }
             return;
         };

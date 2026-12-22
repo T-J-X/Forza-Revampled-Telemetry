@@ -413,7 +413,7 @@ mod tests {
                 brake: bad,
                 g_lat: bad,
                 g_long: bad,
-                ..sig.clone()
+                ..sig
             };
             let mut tiles = fresh();
             tiles.update(&t, &sig, bad);

@@ -225,11 +225,14 @@ fn fade(light: f32, decay: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::LazyLock;
 
     const DT: f32 = 1.0 / 60.0;
 
+    /// The family's colours, read once: these tests ask for them per lamp and frame.
     fn pal() -> Palette {
-        Palette::family(&Tokens::default(), "raceDash")
+        static PALETTE: LazyLock<Palette> = LazyLock::new(|| Palette::family(&Tokens::default(), "raceDash"));
+        *PALETTE
     }
 
     fn at_limit(rpm: f32, limiter: f32, shift: f32) -> Signals {
@@ -343,7 +346,7 @@ mod tests {
     #[test]
     fn an_engine_that_hunts_at_the_shift_point_moves_nothing() {
         let mut r = fresh();
-        let sig = |i: u32| at_limit(if i % 2 == 0 { 8470.0 } else { 8530.0 }, 8700.0, 8439.0);
+        let sig = |i: u32| at_limit(if i.is_multiple_of(2) { 8470.0 } else { 8530.0 }, 8700.0, 8439.0);
         step(&mut r, &sig(0), 1);
         step(&mut r, &sig(1), 1);
         let still = r.clone();

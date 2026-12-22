@@ -115,8 +115,8 @@ Dash scenarios (`DASH_SCENARIOS`):
 | Valkyrie LMP1 | threshold braking, brake off | `brake` (ABS: brake over 30% at 0.85 g deceleration) |
 | Valkyrie LMP1 | power oversteer, front drive | `drivetrain` (TC: throttle and growing body slip, not front drive) |
 | Valkyrie LMP1 | power on, rear drive, straight | `velocity` (TC: the body slip grows) |
+| Rack Focus | race lap under power, rear wheelspin, low fuel | `drivetrain` (SPIN: the driven wheels' slip ratio), `tyre_combined_slip` (a tyre past its grip), `fuel` (the FUEL lamp under a tenth of a tank) |
 | AMG MBUX Supersport | lugging under the idle, power on | `idle_rpm` (the torque model's floor of n) |
-| Rack Focus | race lap under power, rear wheelspin | `drivetrain` (SPIN: the driven wheels' slip ratio), `tyre_combined_slip` (a tyre past its grip) |
 
 Every other dash's inputs are reachable in the common scenarios.
 
