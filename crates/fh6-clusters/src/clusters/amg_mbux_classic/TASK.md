@@ -2,27 +2,26 @@
 
 ## Now
 
-- Stage: plates v4 are built and wait for their two reviews. Board v3.7 is in force: v3.5 and v3.6 passed R0 on 2026-12-22, and Lead · Design said yes to the ring and the glass of v3.7 at 14:34 UTC.
-- In code since `bcd7b6db`: every part of the board that is light or print; laid over the board it matches in every state. The four plates are in `assets/clusters/amg_mbux_classic/`: ring and landscape since `f0b63eb6`, the two faces since `b170c3e4`. The dash draws none of them yet.
+- Stage: the whole board is in the code, plates included, since `ac0285ee`. No picture of it with the plates exists yet. Board v3.7 is in force: v3.5 and v3.6 passed R0 on 2026-12-22, and Lead · Design said yes to the ring and the glass of v3.7 at 14:34 UTC.
+- Plates v4 passed Lead · Design's stage 4 at 15:38 UTC, all four. Asset check passed ring and landscape at 15:13; the two faces, built again at 15:34, are back with them.
 - Not on `main`: `main` has the scaffold. Build 1 and build 2 (board v3.3) are gone from the branch.
-- The parts that wait for the plates: faces, ring, the page's landscape, and the red light, star and glows that fall on them. They lie ready in `D:\FH6\dashes\amg_mbux_classic\code_draft\plates_v4\` and go in when the plates have passed stage 4 (orch-supercar, 2026-12-22 10:07 UTC: no look check, P6, goldens or panel before that).
-- Asset check passed the four plates at 15:13 UTC. The two faces were built again at 15:34 for the glass's lower edge and are back with them.
-- Needs: that verdict, Lead · Design's stage 4, GitHub's checks and goldens, a panel seat.
+- Needs: Asset check's verdict on the faces, GitHub's checks and goldens, a panel seat.
 
 ## Next action
 
-Read two answers in this dash's mailbox: Asset check on the two faces (the row of 2026-12-22 15:36 in `D:\FH6\orchestrators\asset-check\INBOX.md`), and Lead · Design's stage 4 (`D:\FH6\orchestrators\reviewers\requests\20261222-1520_AmgMbuxClassic_plates_v4_stage4.md`). When both are yes, from the worktree: `python D:/FH6/dashes/amg_mbux_classic/code_draft/plates_v4/apply.py D:/FH6/dashes/amg_mbux_classic/code_draft/plates_v4/plates.rs`, then `rustfmt`, commit, push, and the first full render with the program GitHub builds.
+Render every review state with the program GitHub built for `ac0285ee` (light lane), as soon as Asset check has passed the two faces (the row of 2026-12-22 15:36 in `D:\FH6\orchestrators\asset-check\INBOX.md`; no look check before that, orch-supercar 10:07 UTC). Lay it over board v3.7, look at the dark patches behind the numerals and at the red light on the ring, fix what differs, then the direction check.
 
 ## Left, in order
 
 ### 1. Plates v4 through their reviews
 Lane: a review
-Built on 2026-12-22 at 15:03 UTC and passed by Asset check at 15:13. The two faces were composed again at 15:34, on the processor: the glass ends in the car's clear edge.
+Built on 2026-12-22 at 15:03 UTC and passed by Asset check at 15:13. The two faces were composed again at 15:34, on the processor: the glass ends in the car's clear edge. Lead · Design passed all four at 15:38 and does not need to see them again.
 Done when: Asset check passes every plate, the ring with photos 01 and 02 beside it, and Lead · Design passes them at 1:1.
 - Done: no
 
 ### 2. The plates in the code
 Lane: a GitHub check
+`ac0285ee` has the code (`plates.rs`).
 Done when: the dash draws its four plates, still draws plainly without them, `dash_gates` passes, and `02_mid_cruise` beside board v3.7 differs only in logged points.
 - Done: no
 

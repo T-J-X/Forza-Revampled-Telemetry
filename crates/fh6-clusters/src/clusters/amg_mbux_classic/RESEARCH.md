@@ -437,6 +437,7 @@ Ruler: the circle of the ticks, 198 units from the dial's centre, fitted as an e
 | Glass, wall | from about 197.6; it covers the upper half and ends round at 90 degrees | 01, 02 |
 | Glass, bright line | centre 203.65, 1.0 to 1.1 wide; 0.5 to 0.6 of the ring's peak at 12 o'clock | 01, 02 |
 | Gap between glass and ring | black, 1.8 to 2.1 wide | 01, 02 |
+| Glass, lower edge | from the wall's two rounded ends one clear edge runs across the dial and hangs 12 px in the middle; the light over it is 1.2 to 3.9 times the light under it at 120 to 180 px from the centre, and the edge is lost in the dark middle. A line 1 wide at R 197.2 runs on down the rim to about 136 degrees | 01, 02 |
 | Small gauge | from 203.8 to 206.6 inside to 209.7 to 210.3 outside; its ends stand 32.8 degrees either side of 6 o'clock | 01 |
 | Hairlines | ten to a numbered step, from the ticks to about half the radius | 02 |
 | Light behind the needle | an eighth is left 20 degrees behind it | 03, on a small tile |

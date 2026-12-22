@@ -89,3 +89,8 @@ Eight finishes of the ring in one Blender launch, beside photos 01 and 02. The o
 Asset check passed all four plates at 15:13 UTC and named one thing: the glass faded out below, as asked on board v3.4, and left its wall as two stubs at nine and three o'clock. All four dials of photos 01 and 02 show no stubs. From the wall's rounded end one clear edge runs on across the dial, hangs 12 px in the middle, and is lost in the dark there; a line 1 px wide runs on down the rim. `8f22fdce` puts both into the recipe with a test, `b170c3e4` holds the two new faces. Measured beside the car, the step at the edge is 1.4 to 3.1 (the car 1.2 to 3.9). Ring and landscape are byte for byte the same.
 
 The drawing code of v3.7 was rendered for the first time and laid over the board: every part matches. Without the plates its thin lines look too dark, because a half-clear line over nothing shows darker than over a solid dial. That is no fault: judge them once the faces are in.
+
+### 2026-12-22 · The plates in the code
+Lead · Design passed plates v4 at 15:38 UTC: ring, landscape and the glass's clear edge, three times yes. Their "soften the lower edge" of board v3.4 falls, "the photos win". `ac0285ee` draws the four plates (`plates.rs`), and over them the needle's red light: the pool on the face, the crescent along the ring and the star. Every plate has a plain drawing for the case that its file is missing.
+
+A Rust review of the module and of that file found one fault: `animating` asked `on_limiter`, but the breath runs on `limiter_held`, so between two packets of a bounce the breath could stand still. It now asks the strobe's own clock.
