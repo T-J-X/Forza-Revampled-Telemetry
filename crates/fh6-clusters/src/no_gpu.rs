@@ -7,9 +7,10 @@
 )]
 use crate::registry;
 use crate::review::{
-    held_sequence_frame, DriveContext, Driver, HELD_LIMITER_FRAMES, HELD_SEQUENCE_FRAMES, SEQUENCE_DT,
+    held_sequence_frame, revs_bounce_frame, revs_car, DriveContext, Driver, HELD_LIMITER_FRAMES, HELD_SEQUENCE_FRAMES,
+    REVS_BOUNCE_FRAMES, REVS_BOUNCE_PHASES, REVS_CUT_RPM, SEQUENCE_DT,
 };
-use fh6_core::{AppConfig, ClusterTheme, LimiterStyle};
+use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData, LimiterStyle};
 use fh6_kit::cluster::Setup;
 use fh6_kit::{Cluster, Color, Kit, Logo, Palette, Tokens, View};
 use std::future::Future;
@@ -37,6 +38,32 @@ pub(crate) fn drive_held<C: Cluster>(
     theme: ClusterTheme,
     make: impl FnOnce(&mut Setup<'_>) -> C,
     style: LimiterStyle,
+    probe: impl FnMut(u32, &C, &Palette),
+) {
+    let packets = (0..HELD_SEQUENCE_FRAMES).map(|i| held_sequence_frame(i, LIMITER_RPM));
+    drive(theme, make, style, Driver::new(), packets, probe);
+}
+
+/// [`drive_held`] over the bounce sequence ([`revs_bounce_frame`]): an engine that drops off its
+/// limiter by 3, 5 and 8% eight times a second.
+pub(crate) fn drive_bounce<C: Cluster>(
+    theme: ClusterTheme,
+    make: impl FnOnce(&mut Setup<'_>) -> C,
+    style: LimiterStyle,
+    probe: impl FnMut(u32, &C, &Palette),
+) {
+    let packets = (0..REVS_BOUNCE_FRAMES).map(revs_bounce_frame);
+    drive(theme, make, style, Driver::with_revs(revs_car()), packets, probe);
+}
+
+/// Builds the dash with `make`, feeds it `packets` through `driver` with the limiter in `style`,
+/// and calls `probe` after every update.
+fn drive<C: Cluster>(
+    theme: ClusterTheme,
+    make: impl FnOnce(&mut Setup<'_>) -> C,
+    style: LimiterStyle,
+    mut driver: Driver,
+    packets: impl Iterator<Item = FH6TelemetryData>,
     mut probe: impl FnMut(u32, &C, &Palette),
 ) {
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
@@ -64,9 +91,8 @@ pub(crate) fn drive_held<C: Cluster>(
         view: View::Cockpit,
         limiter_style: style,
     };
-    let mut driver = Driver::new();
-    for i in 0..HELD_SEQUENCE_FRAMES {
-        driver.step(&mut dash, &held_sequence_frame(i, LIMITER_RPM), &ctx, SEQUENCE_DT);
+    for (i, packet) in (0..).zip(packets) {
+        driver.step(&mut dash, &packet, &ctx, SEQUENCE_DT);
         probe(i, &dash, &palette);
     }
 }
@@ -126,4 +152,102 @@ pub(crate) fn assert_follows_the_limiter_style<C: Cluster>(
             );
         }
     }
+}
+
+/// The dash's limiter light runs through an engine's bounce off the limiter (3, 5 and 8%, and 5%
+/// in the top gear; [`revs_bounce_frame`]), for a dash on the car-aware revs. In Steady no light of
+/// `lights` changes at all; the breath runs on from the first limiter frame: no light goes dark or
+/// jumps (rev-limiter spec, the note under RL13). In Strobe the light between two bounces is the
+/// steady light of the shift point, never a build-up colour.
+pub(crate) fn assert_holds_through_a_bounce<C: Cluster>(
+    theme: ClusterTheme,
+    make: impl Fn(&mut Setup<'_>) -> C,
+    lights: impl Fn(&C, &Palette) -> Vec<Option<Color>>,
+) {
+    // 2 Hz at 40% depth moves the light by at most 5.3% of what it shows, from one frame to the
+    // next; a breath that starts again jumps by up to 40%.
+    for (style, step) in [(LimiterStyle::Steady, 0.001), (LimiterStyle::Breath, 0.06)] {
+        let mut last: Option<(u32, Vec<f32>)> = None;
+        drive_bounce(theme, &make, style, |i, dash, pal| {
+            let bouncing = REVS_BOUNCE_PHASES
+                .iter()
+                .any(|p| p.name.contains("bounce") && (p.start..p.end).contains(&i));
+            if !bouncing {
+                return;
+            }
+            let now: Vec<f32> = lights(dash, pal)
+                .iter()
+                .map(|c| c.map_or(0.0, |c| c.luminance() * c.a))
+                .collect();
+            assert!(
+                now.iter().all(|&v| v > 0.0),
+                "{theme}: {style}, bounce frame {i} has a dark light: {now:?}"
+            );
+            if let Some((at, before)) = &last {
+                let still = *at + 1 != i
+                    || before
+                        .iter()
+                        .zip(&now)
+                        .all(|(b, n)| (b - n).abs() <= step * b.max(*n) + 1e-4);
+                assert!(
+                    still,
+                    "{theme}: {style}, bounce frame {i} jumps from {before:?} to {now:?}"
+                );
+            }
+            last = Some((i, now));
+        });
+        assert!(last.is_some(), "{theme}: {style}: no bounce frame was seen");
+    }
+    let shown = |c: &Option<Color>| c.map_or(0.0, |c| c.luminance() * c.a);
+    let bounces = REVS_BOUNCE_PHASES[0].start..REVS_BOUNCE_PHASES[2].end;
+    let (mut shift, mut seen) = (Vec::new(), 0_u32);
+    drive_bounce(theme, &make, LimiterStyle::Strobe, |i, dash, pal| {
+        let rpm = revs_bounce_frame(i).current_engine_rpm;
+        if rpm >= fh6_kit::LIMITER_OUT_PCT * REVS_CUT_RPM {
+            return;
+        }
+        let now = lights(dash, pal);
+        if i < bounces.start {
+            // The last frame before the limiter: past the shift point, steady.
+            shift = now;
+        } else if bounces.contains(&i) {
+            seen += 1;
+            assert!(
+                now.iter()
+                    .zip(&shift)
+                    // A light that is dark at the shift point is the limiter's own: it holds.
+                    .filter(|(_, s)| shown(s) > 0.0)
+                    .all(|(n, s)| (shown(n) - shown(s)).abs() <= 0.02 * shown(s)),
+                "{theme}: between two bounces, frame {i} at {rpm:.0} rpm, {now:?} is not the shift light {shift:?}"
+            );
+        }
+    });
+    assert!(
+        seen > 30 && shift.iter().any(|c| shown(c) > 0.0),
+        "{theme}: the shift light was seen"
+    );
+}
+
+/// A light that shows the revs (a ribbon's head, the outermost lit ring) stays at the peak of an
+/// engine's bounce off its limiter ([`fh6_kit::Signals::light_rpm`]): over the 3, 5 and 8% bounces
+/// and the top gear's its `share` of the scale stands still, and when the driver lifts it goes down
+/// with the revs.
+pub(crate) fn assert_rev_light_stays_through_a_bounce<C: Cluster>(
+    theme: ClusterTheme,
+    make: impl FnOnce(&mut Setup<'_>) -> C,
+    share: impl Fn(&C) -> f32,
+) {
+    let mut seen = Vec::new();
+    drive_bounce(theme, make, LimiterStyle::Strobe, |_, dash, _| seen.push(share(dash)));
+    // The first 15 frames on each limiter are the climb to it.
+    for held in [&seen[27..102], &seen[165..180]] {
+        let low = held.iter().copied().fold(f32::MAX, f32::min);
+        let high = held.iter().copied().fold(f32::MIN, f32::max);
+        assert!(high - low <= 0.005, "{theme}: the light moves from {low} to {high}");
+    }
+    assert!(
+        seen[137] < seen[101] - 0.2,
+        "{theme}: the light stays up at {} after the lift",
+        seen[137]
+    );
 }

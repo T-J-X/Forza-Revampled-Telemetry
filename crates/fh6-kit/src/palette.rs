@@ -216,6 +216,22 @@ impl Palette {
         self.shift.lerp(ink, k)
     }
 
+    /// The palette with the shift colour of `family` in place of the car brand's: 18 of the 37
+    /// brands of `car_brands.json` flash white, which reads as the limiter's own light, or red,
+    /// which reads as an alarm. The brand keeps its primary, secondary and accent. A colour the
+    /// driver chose ([`PaletteSource::Custom`]) and a random roll stay as they are.
+    ///
+    /// Opt-in: a dash calls it on its frame's palette, and one that copies real hardware keeps the
+    /// colour in its photo. [`Palette::with_distinct_shift`] is no way to it: that one may pick
+    /// white.
+    #[must_use]
+    pub fn with_family_shift(mut self, tokens: &Tokens, family: &str) -> Self {
+        if self.source == PaletteSource::Factory {
+            self.shift = Self::family(tokens, family).shift;
+        }
+        self
+    }
+
     /// The palette with a shift colour at least 60° of hue from `primary` (tokens
     /// `revStages.shift.note`: the palette validator), picked as [`Palette::random`] picks one:
     /// the candidate (white, accent, `#7C5CFF`, `#00E5FF`) farthest from the warning colour among
@@ -483,6 +499,35 @@ mod tests {
                 "{name}"
             );
             assert_eq!(fixed.primary, p.primary, "{name}: only the shift changes");
+        }
+    }
+
+    #[test]
+    fn the_family_shift_replaces_every_brands_flash_and_nothing_else() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/car_brands/car_brands.json");
+        let text = std::fs::read_to_string(&path).expect("assets/car_brands/car_brands.json reads");
+        let json: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).expect("valid JSON");
+        let brands: Vec<&String> = json["BrandPalettes"].as_object().expect("the brands").keys().collect();
+        assert!(brands.len() >= 37, "{} brands", brands.len());
+        let cars = CarDatabase::load(&path).expect("assets/car_brands/car_brands.json loads");
+        let t = repo_tokens();
+        for fam in &t.family_defaults {
+            let family = Palette::family(&t, &fam.family);
+            for brand in &brands {
+                let own = Palette::factory(&t, cars.brand_palette(brand).expect("a brand"), &fam.family);
+                let want = Palette {
+                    shift: family.shift,
+                    ..own
+                };
+                let got = own.with_family_shift(&t, &fam.family);
+                assert_eq!(got, want, "{brand} on {}", fam.family);
+            }
+        }
+        // The driver's own colour and a random roll are nobody's brand.
+        let shift = Color::rgb_u32(0xFF8800);
+        let custom = Palette::custom(&t, Color::rgb_u32(0x38BDF8), Color::WHITE, shift, None);
+        for p in [custom, Palette::random(&t, 7), Palette::family(&t, "raceDash")] {
+            assert_eq!(p.with_family_shift(&t, "liquidGlass"), p);
         }
     }
 
