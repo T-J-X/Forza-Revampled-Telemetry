@@ -91,7 +91,7 @@ The columns and the arc that joins them over the gear. Nothing is added beside t
 | Lead · Design's findings | `D:\FH6\dashes\solaris_warp_core\boards\r5_review_orch-reviewers\FINDINGS.md` and `D:\FH6\dashes\solaris_warp_core\boards\r4_pod_strip_ruling_orch-reviewers\FINDINGS.md` |
 | Asset check's record | `D:\FH6\orchestrators\tools\asset-checks\solaris_warp_core.md` |
 | Masters | `D:\FH6\dashes\solaris_warp_core\masters\` (`graded` holds the coil sprites at 4x, `comfyui` the striation tile) |
-| Code render | none yet |
+| Code render | `D:\FH6\dashes\solaris_warp_core\renders\code\2026-12-16_first_build_e5a7adba\` (first build; its coils have no opening yet) |
 | Code and recipe | `mod.rs`, `model.rs` and `tools/asset-forge/src/recipes/solaris_warp_core.rs` on the branch; main still has the scaffold |
 
 ## Done means

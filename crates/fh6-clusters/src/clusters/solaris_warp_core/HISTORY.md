@@ -46,3 +46,21 @@ Board r5 (Penpot page `07 · SolarisWarpCore`, boards 01-04 edited in place, 05 
 
 ### 2026-12-16 · Striation tile v2 passes, loaded in the dash
 Tools · Asset check passed the v2 tile at `a0512aa9` (Check 2: axial, seamless in x and y, no cobweb; the 1 px hairlines are 0.13% and read as filaments). Lead · Design passed the 1:1 look with one term: map it as a multiplier of about 0.70 to 1.0, because the full range would cut the filament into stripes (`D:\FH6\dashes\solaris_warp_core\review\plates_v2\striation_v2_look_orch-reviewers\FINDINGS.md`). `draw_striation` replaces the three procedural knots when the file loads: one multiply pass over each filament's sheath, the tile at 1:1 (1024 px), each column on its own slice, scrolled up the column by the distance travelled and boost at a quarter of the knots' rate (idle stays still). The tint maps the tile's darkest stored value (sRGB 0.251) to 0.70 and its brightest (0.902) to 1.0, tested in `the_striation_tile_multiplies_between_0_70_and_1_0`. The knots stay as the fallback without assets. A10 and the range are checked on the direction-check render.
+
+### 2026-12-16 · First code render
+Built from `e5a7adba`, 17:19 UTC: the four states in both views, their crops and composites, and the 60-frame sequence. It lay only in the `mockups` folder of the worktree until Orchestrator · Sci-Fi copied all 187 files to `D:\FH6\dashes\solaris_warp_core\renders\code\2026-12-16_first_build_e5a7adba\` on 2026-12-22. The tyre cells are dark in it, because a fresh dash started them in the middle of their crossfade.
+
+### 2026-12-22 · The tyre cells start at their step
+A fresh dash, a change of the race flag and a resume snap the cells to their thermal step; a live change still fades over 100 ms. Test: `a_snap_shows_the_thermal_step_at_once_and_a_live_change_crossfades`. Evidence: commit `38238448`.
+
+### 2026-12-22 · The striation tile's PASS taken back
+Tools · Asset check withdrew the PASS of the striation tile v2 (check A12): the seam step of asset-forge had damaged every ComfyUI tile made since 2026-11-27. The mended step is `c8eb8d7b` on `main`; the tile is made again. The coil sprites stand.
+
+### 2026-12-22 · `main` and the film's light merged in
+`main` at `b8cab59e` (merge `87c88ca1`; this dash's AGENTS, SKILLS and TASK pages come from `main`) and `claude/tools-blender-film` at `3195aff7` (merge `717dd221`). 18 of 18 dash tests pass on the merged code.
+
+### 2026-12-22 · Five questions on the first render
+Measured on the pictures of 2026-12-16, sheet `D:\FH6\dashes\solaris_warp_core\renders\code\item1_first_render_vs_board_r5_five_questions.png`. (1) The streaks cannot be counted in either column: inside one flat band the light changes by 2% at most, by 5.6% while they move. (2) The coils' static p95 is 0.155 at idle and 0.144 at cruise, max 0.274: inside the cap of 0.20. (3) At idle 31 of 380 px of plasma show, in the lowest gap only, peak 0.149. (4) The arc lights from the caps inward, one segment a side from frame 21 of the sequence, closed at 27. (5) On the limiter only the keystone changes, 0.93 on and 0.06 off, three frames each; arc, gear, speed, power and torque stand still. Beside TJX's film the coils are a no: thin grey rings without an opening.
+
+### 2026-12-22 · Orders and answers for board r6
+TJX, about 22:09 UTC, in the chat of Orchestrator · Sci-Fi: "keep going with solaris". That chat then ordered a look test of one coil column before the board, and answered the open questions in `D:\FH6\dashes\solaris_warp_core\look\film_2026-12-22\ORDER-r6.md`: boost drives the coils (a theta pinch, the width goes as 1 ÷ √B, the end values stay), the closed arc is `#FF53A0` with the build-up at 50%, the N at idle stays at 72%, no compact layout on r6.

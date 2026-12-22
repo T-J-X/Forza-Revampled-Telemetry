@@ -2,19 +2,18 @@
 
 ## Now
 
-- Stage: first build
-- On the branch, not on `main`: the whole dash in code, coil sprites v2 and the plasma striation tile v2 (`e5a7adba`, 2026-12-16 13:38 UTC). `main` has the scaffold and three older coil sprites. The branch is 25 commits behind `main` (2026-12-22).
-- Lead · Design passed board r5 (12:41), the coil sprites and the tile (stage 4) on 2026-12-16. Tools · Asset check passed both sets of plates and let both stand on 2026-12-22 (06:35). 17 dash tests, `dash_gates` and clippy passed at `e5a7adba`.
+- Stage: first build; before board r6, the look test of one coil column
+- On the branch, not on `main`: the whole dash in code, coil sprites v2 and the plasma striation tile v2 (`e5a7adba`, 2026-12-16 13:38 UTC). `main` has the scaffold and three older coil sprites. `main` of 2026-12-22 is merged in (`87c88ca1`), and so are the film's light and finish of Tools · Blender (`717dd221`).
+- Lead · Design passed board r5 (12:41), the coil sprites and the tile (stage 4) on 2026-12-16. Tools · Asset check let the coil sprites stand on 2026-12-22; it took back the PASS of the tile the same day (A12, damage of the seam step). 18 dash tests pass at `717dd221`; `dash_gates` and clippy passed at `e5a7adba`.
 - Measured on 2026-12-22, and all of it goes on one board and into one Blender job: the hoop sprites have no opening (board r5: 12 px); the end winding is closed too and no wider than a hoop; in one column the streaks change the light by 2%; the plasma is brightest in its middle and has no skin; the lit tyre bars (0.452) outshine the plasma (0.193). Sources: [AGENTS.md](AGENTS.md), "Who you are".
-- No code render exists: the first one was queued on 2026-12-16 and has no result on file.
-- One change in the chat's worktree is not committed: the tyre cells take their first value at once instead of fading in, with a test.
+- The first code render is of 2026-12-16, built from `e5a7adba`: `D:\FH6\dashes\solaris_warp_core\renders\code\2026-12-16_first_build_e5a7adba\`, four states, the hood view and the sequence. Its tyre cells are dark; that is mended (`38238448`, with a test).
 - Needs: a build slot, then the 3070, then Penpot, then the 3070 again, then WSL goldens, then a panel seat.
-- The tile step of asset-forge is mended on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` first, then ComfyUI tiles and panoramas may run again. The fault reached the striation tile v2 as well: hold it against its 1024 px base at 1:1; if it is damaged it is made again, although it has passed.
+- The striation tile v2 is damaged and is made again. The mended step (`c8eb8d7b`) is in this branch.
 - These pages were rewritten on 2026-12-21 from `e5a7adba`. The old ones are in `D:\FH6\dashes\solaris_warp_core\archive\pages_2026-12-21\`.
 
 ## Next action
 
-Commit the tyre-cell change in the chat's worktree, merge `origin/main` (it brings the shared rule for no shift cue in top gear), draw the striation tile 256 px wide instead of 1024 in `draw_striation` (else the render shows no streaks to judge), build `preview-export`, and render `--cluster SolarisWarpCore` once to `D:\FH6\dashes\solaris_warp_core\renders\`. The proof is the 4K mid-cruise render beside `r5_02_mid_cruise.png` on one sheet, posted as P6.
+The look test of one coil column in Blender (order of Orchestrator · Sci-Fi, 2026-12-22 22:17): hoops with the 10.8 px opening, a winding of twelve turns in two halves, tie rods behind, the light of `Rig::film`, twelve numbered variants in one launch, set `solaris_warp_core` with `--only column_look`. The proof is one sheet at the size on the screen beside TJX's film, with a yes from Lead · Design or the Project Lead to "as real as the film". While it waits for the card: the striation tile again, then board r6 with the fifteen lines of `D:\FH6\dashes\solaris_warp_core\look\film_2026-12-22\ORDER-r6.md`.
 
 ## Left, in order
 
@@ -24,11 +23,11 @@ Each gate is asked once, with everything in it: one R0 (item 2), one plate check
 Lane: a build slot, the 3070
 No gate is asked here. Beside board r5 at 1:1, answer: can the streaks be counted in both columns; is the coils' static p95 at most 0.20; how much plasma shows at idle; does the arc light from the caps inward; is the keystone the only thing that changes on the limiter.
 Done when: each line has a yes or a measured no on one sheet, and each no is on the list for board r6 or fixed in code.
-- Done: no
+- Done: 2026-12-22, `D:\FH6\dashes\solaris_warp_core\renders\code\item1_first_render_vs_board_r5_five_questions.png`. Streaks: no, 2% in one band at most. Coils' p95: yes, 0.155 at idle. Plasma at idle: 31 of 380 px, the lowest gap only. The arc from the caps inward: yes. Only the keystone on the limiter: yes.
 
 ### 2. Board r6: every open change in one round
 Lane: Penpot, a review
-All states, full size and compact, on one R0 request:
+All states at full size on one R0 request, which goes to Orchestrator · Sci-Fi first. The compact layout comes after the merge. The fifteen yes or no lines are in `ORDER-r6.md` (see "Next action") and count before this list:
 - hoops with the opening of r5; an end winding of twelve turns, with the plasma rising out of its bore;
 - plasma with a bright skin, an even width and a top that fades, beside references 04 and 18;
 - tie rods behind the hoops, because a real coil stack is held together: two or three thin dark rods, one fine glint each, never in front of the plasma (Lead · Design, 2026-12-22, no. 231);
@@ -81,5 +80,6 @@ Done when: every closing line is answered, the six-lead panel has run, each conf
 
 | Question | Who answers | Since |
 |---|---|---|
-| Does the game send tyre temperature in Fahrenheit, torque in newton metres and a running distance? | a real packet from the game, through Orchestrator · Sci-Fi | 2026-11-28 (RESEARCH.md) |
-| PINCH MODEL prints a Z-pinch law, but coils squeeze a column by their field: the width goes as 1/√B, so 40 to 22 px needs 3.3 times the field. Keep the Bennett law, or let boost drive the coils? | Orchestrator · Sci-Fi, for the maths row in `CATALOG.md` | 2026-12-22 |
+| Does the game send tyre temperature in Fahrenheit, torque in newton metres and a running distance? | a real packet from the game, through Orchestrator · Sci-Fi | 2026-11-28 (RESEARCH.md). No recording of a real drive exists (2026-12-22): the guards and the note "unverified" stay |
+
+Answered on 2026-12-22 (`ORDER-r6.md`): boost drives the coils, so the column is as wide as 40 ÷ √(B ÷ B₀) px with the same end values and the label PINCH MODEL; the closed arc is `#FF53A0`; the N at idle stays at 72%.
