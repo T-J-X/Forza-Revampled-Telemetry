@@ -5,11 +5,11 @@
 - Stage: verify. The direction check ended 2026-12-22 at 17:05 UTC with go: its three changes are in the code since `896b99e2` (board v3.8) and were seen on its render.
 - The closing look at that render found three more small ones, in the code since `fba3d102` (board v3.9): the mirror floor under the two symbols and the logo, TYRE at FUEL's height, and the short red rules in the plain brand red. `122e311e` adds a tenth gear that keeps clear of the needle (state 10 of the same board).
 - After that, the light between the dials: a fix of 18:05 (`342eab45`) was right on the plain pictures and too bright over the plate the game has under the dash. It is right on both now (HISTORY.md, Light over the game's cover plate); of the four plates only `page_land.png` changed.
-- Stage 4 is complete: Lead · Design passed all four plates at 15:38 UTC, Asset check ring and landscape at 15:13, the two faces at 15:52 and the landscape's new fade at 18:53.
+- Stage 4 is complete: Lead · Design passed all four plates at 15:38 UTC, Asset check ring and landscape at 15:13, the two faces at 15:52. The landscape's last file (`1e306f68`) passed Asset check at 19:41, over the game's cover plate and over nothing.
 - Not on `main`: `main` has the scaffold. Build 1 and build 2 (board v3.3) are gone from the branch.
-- The closing render set of `fba3d102` is drawn, measured and looked at, and has to be drawn again after the last fix; the answers are drafted in `D:\FH6\dashes\amg_mbux_classic\review\` (`CLOSING_draft.md`, `AUDITS_draft.md`, `HANDOVER_draft.md`), the evidence is in `review\closing\`.
-- The eight goldens were drawn on GitHub for `342eab45` (run 51139380673), looked at one by one at 1:1 and committed; no other dash's golden changed.
-- Needs: on the head that has them, the goldens a second time, the closing set and the live bench, all on that one head; then Orchestrator · Supercar's gate and a panel seat. The dash's code is still that of `342eab45`. A short bench of `122e311e` gave 0.24 ms GPU in every state and 0.10 ms CPU for the dash itself.
+- The closing render set of `fba3d102` was drawn, measured and looked at. It is drawn again on the head that has the new goldens; the answers are drafted in `D:\FH6\dashes\amg_mbux_classic\review\` (`CLOSING_draft.md`, `AUDITS_draft.md`, `HANDOVER_draft.md`), the evidence is in `review\closing\`.
+- The eight goldens were drawn again on GitHub after the last fix, for `00c76e01` (run 51150231011), looked at one by one at 1:1 and committed; no other dash's golden changed.
+- Needs: on the head that has them, the goldens a second time, the closing set and the live bench, all on that one head; then Orchestrator · Supercar's gate and a panel seat. The dash's code is that of `1e306f68`. A short bench of `122e311e` gave 0.24 ms GPU in every state and 0.10 ms CPU for the dash itself.
 
 ## Next action
 

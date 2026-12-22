@@ -132,5 +132,5 @@ A Rust review of the module and of that file found one fault: `animating` asked 
 
 ### 2026-12-22 · The goldens, and a field the merge brought
 
-- The eight goldens were drawn on GitHub for `342eab45` (run 51139380673): rest, cruise, limiter and braking, each without and with race data. Each was looked at 1:1 before it was committed; none of the other 388 pictures changed.
+- The eight goldens were drawn on GitHub for `342eab45` (run 51139380673): rest, cruise, limiter and braking, each without and with race data. Each was looked at 1:1 before it was committed; none of the other 388 pictures changed. They were drawn once more for `00c76e01` (run 51150231011), after the light fix above, and looked at the same way.
 - The check of the same head was red in three jobs (lint, forge, test-rest) for one reason: the merge of `main` had brought `Rig::env`, and the ring's recipe builds its rig by hand. `eff7f2e4` fills it in with `None`; the plates and their masters came out byte for byte the same. The dash's own tests were green. **After a merge of `main`, lint `asset-forge` too before the push**, not only the dash: it takes 90 seconds with `work-build.sh`, and the red check cost 20 minutes.
