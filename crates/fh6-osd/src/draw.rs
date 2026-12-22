@@ -2587,6 +2587,66 @@ mod tests {
         }
     }
 
+    /// How far behind the focus the light's front edge is, in rows, at its worst while `dir` is
+    /// held through the Fit tab: 1 is the row the focus has just left.
+    fn light_behind_a_hold(dir: u16, fps: u32) -> f32 {
+        let fonts = Fonts::new().expect("embedded font loads");
+        let mut cfg = AppConfig::default();
+        let (mut fit, frame) = (crate::fit::ConfigOnlyFit, Frame::new((3840, 2160)));
+        let mut ctl = OsdController::new();
+        ctl.open(&cfg, View::Cockpit);
+        let rows = model::rows(Tab::Fit, ctl.ctx(&cfg, &fit));
+        let from = if dir == crate::nav::DOWN { 0 } else { rows.len() - 1 };
+        assert!(ctl.focus_row(Tab::Fit, rows.as_slice()[from], &cfg, &fit));
+        let mut anim = OsdAnim::new(&fh6_kit::Tokens::default());
+        anim.reset(1920.0);
+        let front = |t: &AnimTargets| {
+            if dir == crate::nav::DOWN {
+                t.focus_bot
+            } else {
+                t.focus_top
+            }
+        };
+        let mut last = targets(&ctl, &cfg, &fit, &fonts, frame);
+        anim.settle(&last);
+        let (mut row, mut worst) = (1.0f32, 0.0f32);
+        for i in 0..fps * 3 {
+            let input = crate::nav::NavInput {
+                held: dir,
+                pressed: if i == 0 { dir } else { 0 },
+                now: std::time::Duration::from_secs(1) * i / fps,
+                ..crate::nav::NavInput::default()
+            };
+            ctl.step(&input, &mut cfg, &mut fit, &mut crate::revs::NoRevs);
+            let to = targets(&ctl, &cfg, &fit, &fonts, frame);
+            if front(&to) != front(&last) {
+                row = (front(&to) - front(&last)).abs();
+            }
+            anim.update(&to, 1.0 / fps as f32);
+            let at = if dir == crate::nav::DOWN {
+                anim.focus_bot.value()
+            } else {
+                anim.focus_top.value()
+            };
+            worst = worst.max((front(&to) - at).abs() / row);
+            last = to;
+        }
+        worst
+    }
+
+    #[test]
+    fn the_light_stays_within_a_row_of_a_held_focus() {
+        for (dir, fps) in [
+            (crate::nav::DOWN, 60),
+            (crate::nav::DOWN, 120),
+            (crate::nav::UP, 60),
+            (crate::nav::UP, 120),
+        ] {
+            let behind = light_behind_a_hold(dir, fps);
+            assert!(behind <= 1.0, "button {dir}, {fps} fps: {behind} rows behind");
+        }
+    }
+
     /// The motion of an OSD that is fully open, with the echo lifted by `echo_lift` (0 or 1).
     fn open_anim(echo_lift: f32) -> OsdAnim {
         let mut anim = OsdAnim::new(&fh6_kit::Tokens::default());

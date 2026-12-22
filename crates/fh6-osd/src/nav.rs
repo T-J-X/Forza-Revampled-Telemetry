@@ -543,6 +543,7 @@ mod tests {
         ctl: OsdController,
         cfg: AppConfig,
         fit: ConfigOnlyFit,
+        revs: Box<dyn RevsBackend>,
         held: u16,
     }
 
@@ -555,8 +556,53 @@ mod tests {
                 ctl,
                 cfg,
                 fit: ConfigOnlyFit,
+                revs: Box::new(crate::revs::NoRevs),
                 held: 0,
             }
+        }
+
+        /// A rig that shows every slider of the menu: the custom colour's, and those of a
+        /// 9,000 rpm car with revs of its own.
+        fn with_every_slider() -> Self {
+            let mut r = Self::new();
+            r.cfg.color_mode = fh6_core::config::ColorMode::Custom;
+            let mut revs = crate::revs::FixedRevs::car("Test car", 900.0, 9000.0, None);
+            revs.apply(crate::revs::RevsEdit::Mode(crate::revs::RevsMode::Manual));
+            r.ctl.edit.revs = revs.view();
+            r.revs = Box::new(revs);
+            r
+        }
+
+        fn sliders(&self) -> Vec<(Tab, RowId, model::SliderSpec)> {
+            let ctx = self.ctl.ctx(&self.cfg, &self.fit);
+            let mut out = Vec::new();
+            for tab in Tab::ALL {
+                for row in model::rows(tab, ctx).as_slice() {
+                    if let RowKind::Slider(spec) = model::kind(*row, ctx) {
+                        out.push((tab, *row, spec));
+                    }
+                }
+            }
+            out
+        }
+
+        /// Focuses the slider `row` with its value at one end: the low one for `dir` RIGHT.
+        fn at_the_far_end_from(&mut self, tab: Tab, row: RowId, dir: u16) {
+            assert!(self.ctl.focus_row(tab, row, &self.cfg, &self.fit));
+            let away = if dir == RIGHT { -1 } else { 1 };
+            model::adjust_with(
+                row,
+                away,
+                100_000,
+                &mut self.cfg,
+                &mut self.ctl.edit,
+                &mut self.fit,
+                &mut *self.revs,
+            );
+        }
+
+        fn value(&self, row: RowId) -> f32 {
+            model::slider_value(row, self.ctl.ctx(&self.cfg, &self.fit))
         }
 
         /// The focused row's place in the list.
@@ -566,17 +612,20 @@ mod tests {
         }
 
         fn frame(&mut self, t: u64, press: u16, release: u16) -> NavOutput {
+            self.frame_at(MS(t), press, release)
+        }
+
+        fn frame_at(&mut self, now: Duration, press: u16, release: u16) -> NavOutput {
             self.held = (self.held | press) & !release;
             let input = NavInput {
                 held: self.held,
                 pressed: press,
                 released: release,
-                now: MS(t),
+                now,
                 toggle_mask: self.cfg.osd_toggle_mask,
                 hold_ms: self.cfg.osd_hold_ms,
             };
-            self.ctl
-                .step(&input, &mut self.cfg, &mut self.fit, &mut crate::revs::NoRevs)
+            self.ctl.step(&input, &mut self.cfg, &mut self.fit, &mut *self.revs)
         }
 
         fn tap(&mut self, t: u64, b: u16) -> NavOutput {
@@ -613,34 +662,190 @@ mod tests {
         assert_eq!(r.at(), last, "repeats stop at the end");
     }
 
-    #[test]
-    fn repeat_timing_and_acceleration() {
-        let mut rep = Repeater::default();
-        assert_eq!(rep.update(RIGHT, RIGHT, MS(0)).count, 1);
-        assert_eq!(rep.update(RIGHT, 0, MS(270)).count, 0);
-        assert_eq!(rep.update(RIGHT, 0, MS(281)).count, 1);
-        assert_eq!(rep.update(RIGHT, 0, MS(346)).count, 1);
-        let late = rep.update(RIGHT, 0, MS(1500));
-        assert!(late.count >= 1 && late.held_for == MS(1500));
-        assert_eq!(rep.update(0, 0, MS(1516)).count, 0, "release stops it");
-        assert_eq!(accel(MS(100)), 1);
-        assert_eq!(accel(MS(1300)), 4);
-        assert_eq!(accel(MS(3000)), 10);
+    /// The time of frame `i` at `fps`.
+    fn frame_time(i: u32, fps: u32) -> Duration {
+        Duration::from_secs(1) * i / fps
+    }
+
+    /// Holds `button` for `secs` and returns the times (s) at which `seen` changed.
+    fn changes<T: PartialEq>(r: &mut Rig, button: u16, fps: u32, secs: u32, seen: impl Fn(&Rig) -> T) -> Vec<f32> {
+        let mut last = seen(r);
+        let mut out = Vec::new();
+        for i in 0..fps * secs {
+            r.frame_at(frame_time(i, fps), if i == 0 { button } else { 0 }, 0);
+            let now = seen(r);
+            if now != last {
+                out.push(frame_time(i, fps).as_secs_f32());
+                last = now;
+            }
+        }
+        r.frame_at(frame_time(fps * secs, fps), 0, button);
+        out
+    }
+
+    /// The press at once, the first repeat after 280 ms, then one every `every` seconds, each
+    /// on the frame it falls due.
+    fn assert_steady(times: &[f32], every: f32, fps: u32, what: &str) {
+        let frame = 1.0 / fps as f32 + 1e-3;
+        assert!(times.len() > 3 && times[0] == 0.0, "{what}: {times:?}");
+        for (i, t) in times.iter().enumerate().skip(1) {
+            let due = 0.28 + (i - 1) as f32 * every;
+            assert!(
+                (due - 1e-3..=due + frame).contains(t),
+                "{what}: step {i} at {t} s, due at {due} s"
+            );
+        }
     }
 
     #[test]
-    fn held_slider_accelerates() {
-        let mut r = Rig::new();
-        assert!(r.ctl.focus_row(Tab::Fit, RowId::ClusterHeight, &r.cfg, &r.fit));
-        assert_eq!(r.ctl.focused_row(&r.cfg, &r.fit), Some(RowId::ClusterHeight));
-        r.frame(0, RIGHT, 0);
-        let one = model::slider_value(RowId::ClusterHeight, r.ctl.ctx(&r.cfg, &r.fit));
-        assert_eq!(one, 4.0);
-        for t in (16..3000).step_by(16) {
-            r.frame(t, 0, 0);
+    fn a_held_slider_stands_near_where_the_thumb_let_go() {
+        // An eye and a thumb take about 250 ms from "there" to letting go.
+        let all = Rig::with_every_slider().sliders();
+        for row in [
+            RowId::ShiftPoint,
+            RowId::Redline,
+            RowId::CarShift,
+            RowId::Hue,
+            RowId::FovCockpit,
+            RowId::Scrim(0),
+            RowId::HoldTime,
+        ] {
+            assert!(all.iter().any(|(_, r, _)| *r == row), "{row:?} is a slider");
         }
-        let v = model::slider_value(RowId::ClusterHeight, r.ctl.ctx(&r.cfg, &r.fit));
-        assert_eq!(v, 240.0, "reaches the end within 3 s thanks to acceleration");
+        for (tab, row, spec) in all {
+            for (dir, fps) in [(RIGHT, 60), (RIGHT, 120), (LEFT, 60), (LEFT, 120)] {
+                let gone = |r: &Rig| {
+                    let share = spec.fraction(r.value(row));
+                    if dir == RIGHT {
+                        share
+                    } else {
+                        1.0 - share
+                    }
+                };
+                let mut r = Rig::with_every_slider();
+                r.at_the_far_end_from(tab, row, dir);
+                assert!(gone(&r) < 1e-3, "{row:?} starts at its end");
+                let mut middle = None;
+                let mut i = 0;
+                while middle.is_none_or(|m| frame_time(i, fps) <= m + MS(250)) {
+                    r.frame_at(frame_time(i, fps), if i == 0 { dir } else { 0 }, 0);
+                    if middle.is_none() && gone(&r) >= 0.5 {
+                        middle = Some(frame_time(i, fps));
+                    }
+                    i += 1;
+                    assert!(i < fps * 6, "{row:?} never reaches its middle");
+                }
+                let stands = gone(&r);
+                assert!(
+                    stands <= 0.625 + 1e-4,
+                    "{row:?} at {fps} fps: let go at the middle, it stands at {stands}"
+                );
+                // It still gets to the other end while you wait.
+                while gone(&r) < 0.999 {
+                    r.frame_at(frame_time(i, fps), 0, 0);
+                    i += 1;
+                    assert!(i < fps * 7 / 2, "{row:?} at {fps} fps: not at its end after 3.5 s");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_held_slider_rests_on_its_default_and_goes_on() {
+        let default = AppConfig::default().wheel_less_cockpit_fov;
+        for (dir, fps) in [(RIGHT, 60), (LEFT, 60), (RIGHT, 120), (LEFT, 120)] {
+            let mut r = Rig::new();
+            r.at_the_far_end_from(Tab::Fit, RowId::FovCockpit, dir);
+            let mut stood = 0;
+            for i in 0..fps * 4 {
+                r.frame_at(frame_time(i, fps), if i == 0 { dir } else { 0 }, 0);
+                stood += u32::from(r.value(RowId::FovCockpit) == default);
+            }
+            let rest = stood as f32 / fps as f32;
+            assert!((0.28..=0.36).contains(&rest), "it stood on {default} for {rest} s");
+            assert_eq!(
+                r.value(RowId::FovCockpit),
+                if dir == RIGHT { 110.0 } else { 40.0 },
+                "then it went on"
+            );
+        }
+        // Single presses walk straight through it, however quick.
+        let mut r = Rig::new();
+        assert!(r.ctl.focus_row(Tab::Fit, RowId::FovCockpit, &r.cfg, &r.fit));
+        r.cfg.wheel_less_cockpit_fov = default - 1.0;
+        for (i, want) in [default, default + 1.0, default + 2.0].into_iter().enumerate() {
+            r.tap(i as u64 * 40, RIGHT);
+            assert_eq!(r.value(RowId::FovCockpit), want);
+        }
+        // Off the default a hold leaves at once: the press, and the first repeat after 280 ms.
+        let mut r = Rig::new();
+        assert!(r.ctl.focus_row(Tab::Fit, RowId::FovCockpit, &r.cfg, &r.fit));
+        let times = changes(&mut r, RIGHT, 120, 1, |r| r.value(RowId::FovCockpit).to_bits());
+        assert!(times[0] == 0.0 && (0.279..0.29).contains(&times[1]), "{times:?}");
+    }
+
+    #[test]
+    fn a_held_list_goes_a_row_every_tenth_of_a_second() {
+        for fps in [60, 120] {
+            for (tab, dir) in [(Tab::Fit, DOWN), (Tab::Cluster, DOWN)] {
+                let mut r = Rig::with_every_slider();
+                r.ctl.set_tab(tab);
+                let times = changes(&mut r, dir, fps, 3, Rig::at);
+                assert_steady(&times, 0.1, fps, "down the list");
+                let last = model::rows(tab, r.ctl.ctx(&r.cfg, &r.fit)).len() - 1;
+                assert_eq!(
+                    (r.at(), times.len()),
+                    (last, last),
+                    "one row at a time, to the last one"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_held_cluster_card_shows_each_dash_for_a_moment() {
+        for fps in [60, 120] {
+            let mut r = Rig::new();
+            assert!(r.ctl.focus_row(Tab::Cluster, RowId::Cluster, &r.cfg, &r.fit));
+            let times = changes(&mut r, RIGHT, fps, 3, |r| model::theme_for_view(&r.cfg, View::Cockpit));
+            assert_steady(&times, 0.3, fps, "the Cluster card");
+        }
+    }
+
+    #[test]
+    fn a_held_direction_on_the_keyboard_goes_a_key_every_tenth_of_a_second() {
+        for fps in [60, 120] {
+            let mut r = Rig::new();
+            r.ctl.start_keyboard(&r.cfg);
+            let times = changes(&mut r, RIGHT, fps, 1, |r| r.ctl.keyboard().focused());
+            assert_steady(&times, 0.1, fps, "the keyboard");
+        }
+    }
+
+    #[test]
+    fn a_stalled_frame_never_makes_a_hold_jump() {
+        // Hold down the list for half a second, then a frame that comes 700 ms late.
+        let mut r = Rig::new();
+        r.ctl.set_tab(Tab::Fit);
+        for i in 0..30 {
+            r.frame_at(frame_time(i, 60), if i == 0 { DOWN } else { 0 }, 0);
+        }
+        let before = r.at();
+        r.frame(1200, 0, 0);
+        assert!(r.at() <= before + 1, "from row {before} to row {}", r.at());
+        // The same on the longest slider, at its full speed.
+        let mut r = Rig::with_every_slider();
+        r.at_the_far_end_from(Tab::Colour, RowId::Hue, RIGHT);
+        for i in 0..90 {
+            r.frame_at(frame_time(i, 60), if i == 0 { RIGHT } else { 0 }, 0);
+        }
+        let before = r.value(RowId::Hue);
+        r.frame(2200, 0, 0);
+        assert!(
+            r.value(RowId::Hue) - before <= 358.0 / 8.0,
+            "from {before} to {}",
+            r.value(RowId::Hue)
+        );
     }
 
     #[test]
