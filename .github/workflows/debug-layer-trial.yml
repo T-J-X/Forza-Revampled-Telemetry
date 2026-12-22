@@ -1,5 +1,5 @@
-# A trial, not for main: on which machines does Windows' software graphics card crash, and with which settings?
-# It downloads nothing that check.yml does not download too.
+# A trial, not for main: do glass_gpu and render_gpu still crash when each runs one test at a time, side by side?
+# With the debug layer off, which makes the crash frequent. It downloads nothing that check.yml does not download too.
 name: debug-layer-trial
 
 on:
@@ -23,26 +23,23 @@ jobs:
       - run: rustup toolchain install 1.100 --profile minimal; rustup default 1.100
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with: { save-if: false }
-      - run: cargo test -p fh6-kit --locked --no-run --test render_gpu
+      - run: cargo test -p fh6-kit --locked --no-run --test render_gpu --test glass_gpu
       - run: |
           New-Item -ItemType Directory out | Out-Null
-          Copy-Item (Get-ChildItem target/debug -Recurse -Filter 'render_gpu-*.exe')[0].FullName out/render_gpu.exe
+          foreach ($n in 'render_gpu', 'glass_gpu') { Copy-Item (Get-ChildItem target/debug -Recurse -Filter "$n-*.exe")[0].FullName "out/$n.exe" }
       - uses: actions/upload-artifact@v4
         with: { name: trial, path: out, retention-days: 1 }
 
-  # Two starts with the settings that crashed 18 times of 18 on one machine. A machine that survives them ends here;
-  # on one that crashes, the other settings follow.
-  probe:
+  cure:
     needs: build
-    name: probe (${{ matrix.os }}, ${{ matrix.machine }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    name: cure (${{ matrix.compiler }} compiler, ${{ matrix.machine }})
+    runs-on: windows-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
-      max-parallel: 6
       matrix:
-        machine: [1, 2, 3, 4, 5, 6]
-        os: [windows-latest, windows-2022]
+        compiler: [old, new]
+        machine: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -50,69 +47,31 @@ jobs:
       - run: |
           Add-Type -Namespace Crash -Name Win -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
           [void][Crash.Win]::SetErrorMode(0x8001)
-          New-Item -Force 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps' | Out-Null
-          $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
-          $card = (Get-Item C:\Windows\System32\d3d10warp.dll).VersionInfo.ProductVersion
-          "TRIAL machine: $($cpu.Name.Trim()), $($cpu.NumberOfCores) cores, $($cpu.NumberOfLogicalProcessors) threads, AVX-512 $([System.Runtime.Intrinsics.X86.Avx512F]::IsSupported), WARP $card"
-          $sdk = 'C:\Program Files (x86)\Windows Kits\10\Redist\D3D\x64'
-          "TRIAL newer compiler here: $(Test-Path "$sdk\dxcompiler.dll")"
-          $path = $env:PATH
-          $script:crashes = 0
-          function Start-Once($compiler, $layer, $threads, $need) {
-            $env:PATH = if ($compiler -eq 'new') { "$sdk;$path" } else { $path }
-            $env:WGPU_VALIDATION = $layer
-            $out = "$env:RUNNER_TEMP\out.txt"
-            Remove-Item $out -ErrorAction SilentlyContinue
-            $p = Start-Process "$PWD\bin\render_gpu.exe" "--test-threads=$threads" -WorkingDirectory "$PWD\crates\fh6-kit" -RedirectStandardOutput $out -RedirectStandardError "$out.err" -NoNewWindow -PassThru
-            $null = $p.Handle
-            $clock = [Diagnostics.Stopwatch]::StartNew()
-            do {
-              $ended = $p.WaitForExit(250)
-              $ok = @(Select-String ' \.\.\. ok' $out -ErrorAction SilentlyContinue).Count
-            } until ($ended -or $ok -ge $need -or $clock.Elapsed.TotalSeconds -gt 150)
-            $s = [int]$clock.Elapsed.TotalSeconds
-            if ($ended -and $p.ExitCode -eq 0) { return "fine, the whole program in $s s" }
-            if ($ended) { $script:crashes++; return "ENDED 0x$('{0:x8}' -f $p.ExitCode) after $s s, $ok tests done" }
-            $used = @($p.Modules | Where-Object ModuleName -in 'dxcompiler.dll', 'd3dcompiler_47.dll', 'D3D12SDKLayers.dll' | ForEach-Object ModuleName) -join ' '
-            $p.Kill(); $p.WaitForExit()
-            "fine, $ok tests in $s s ($used)"
-          }
-          function Start-Set($times, $compiler, $layer, $threads, $need) {
-            foreach ($n in 1..$times) { "TRIAL $compiler compiler, layer $layer, $threads at once: $(Start-Once $compiler $layer $threads $need)" }
-          }
-          Start-Set 2 old 0 4 3
-          if ($script:crashes -eq 0) { 'TRIAL a good machine'; exit 0 }
-          'TRIAL A BAD MACHINE'
-          Start-Set 2 old 0 1 3
-          Start-Set 3 new 0 4 3
-          Start-Set 2 new 0 1 3
-          Start-Set 5 new 1 4 99
-          Start-Set 2 old 1 4 99
-          exit 0
-      - if: always()
-        run: |
-          foreach ($dump in Get-ChildItem "$env:LOCALAPPDATA\CrashDumps" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime) {
-            $top = & 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe' -y 'srv*' -z $dump.FullName -c '.ecxr; k 5; q' |
-              Select-String '^[0-9a-f`]+ [0-9a-f`]+ +(\S+!.*)' | ForEach-Object { $_.Matches[0].Groups[1].Value }
-            "TRIAL stack: $($top -join ' < ')"
-          }
-          exit 0
-
-  # Would the kit's tests pass on the older Windows as they are?
-  whole:
-    name: whole (windows-2022)
-    runs-on: windows-2022
-    timeout-minutes: 30
-    env:
-      WGPU_VALIDATION: "1"
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup toolchain install 1.100 --profile minimal; rustup default 1.100
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with: { save-if: false }
-      - run: '''C:\Program Files (x86)\Windows Kits\10\Redist\D3D\x64'' >> $env:GITHUB_PATH'
-      - run: |
           "TRIAL machine: $((Get-CimInstance Win32_Processor | Select-Object -First 1).Name.Trim())"
-          cargo test -p fh6-kit --locked --no-fail-fast 2>&1 | ForEach-Object { "$_" } | Tee-Object out.txt
-          Select-String '^test result|FAILED|panicked|exit code|Running' out.txt | ForEach-Object { "TRIAL $($_.Line)" }
+          if ('${{ matrix.compiler }}' -eq 'new') { $env:PATH = "C:\Program Files (x86)\Windows Kits\10\Redist\D3D\x64;$env:PATH" }
+          $env:WGPU_VALIDATION = '0'
+          function Start-Program($name, $threads) {
+            $out = "$env:RUNNER_TEMP\$name.txt"
+            Remove-Item $out -ErrorAction SilentlyContinue
+            $p = Start-Process "$PWD\bin\$name.exe" "--test-threads=$threads" -WorkingDirectory "$PWD\crates\fh6-kit" -RedirectStandardOutput $out -RedirectStandardError "$out.err" -NoNewWindow -PassThru
+            $null = $p.Handle
+            $p
+          }
+          function Get-Done($name) { @(Select-String ' \.\.\. ok' "$env:RUNNER_TEMP\$name.txt" -ErrorAction SilentlyContinue).Count }
+          # As check.yml ran them until today: four at once. Only the start, until three tests are done.
+          $times = if ('${{ matrix.compiler }}' -eq 'new') { 12 } else { 4 }
+          foreach ($n in 1..$times) {
+            $p = Start-Program render_gpu 4
+            do { $ended = $p.WaitForExit(250) } until ($ended -or (Get-Done render_gpu) -ge 3)
+            if ($ended) { "TRIAL four at once: ENDED 0x$('{0:x8}' -f $p.ExitCode), $(Get-Done render_gpu) tests done" } else { $p.Kill(); $p.WaitForExit(); 'TRIAL four at once: fine' }
+          }
+          # The cure: one at a time, both programs side by side, to their end.
+          $times = if ('${{ matrix.compiler }}' -eq 'new') { 3 } else { 1 }
+          foreach ($n in 1..$times) {
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            $both = 'glass_gpu', 'render_gpu' | ForEach-Object { Start-Program $_ 1 }
+            $both | ForEach-Object { [void]$_.WaitForExit(500000) }
+            $line = foreach ($p in $both) { "$($p.ProcessName) $(if ($p.HasExited) { "0x$('{0:x8}' -f $p.ExitCode) after $([int]($p.ExitTime - $p.StartTime).TotalSeconds) s" } else { 'still running' })" }
+            "TRIAL one at a time, side by side: $($line -join ', '); $(Get-Done glass_gpu) + $(Get-Done render_gpu) tests ok"
+          }
           exit 0
