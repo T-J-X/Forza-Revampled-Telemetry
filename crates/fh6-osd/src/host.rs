@@ -435,19 +435,43 @@ mod tests {
     use crate::fit::{ConfigOnlyFit, SCRIM_ROWS};
     use crate::model::{RowId, PROFILE_OVERRIDE_NOTE};
     use crate::nav::RIGHT;
+    use crate::revs::FixedRevs;
     use fh6_core::LimiterStyle;
+
+    /// The review car, its revs learned or not.
+    fn gt3(learned: bool) -> Box<FixedRevs> {
+        let revs = learned.then_some((9000.0, 8900.0));
+        Box::new(FixedRevs::car("2021 Porsche 911 GT3", 950.0, 9000.0, revs))
+    }
+
+    /// Right pressed at `t_ms` and let go; what the press did.
+    fn press_right(host: &mut OsdHost, cfg: &mut AppConfig, t_ms: u64) -> NavOutput {
+        let press = NavInput {
+            held: RIGHT,
+            pressed: RIGHT,
+            released: 0,
+            now: Duration::from_millis(t_ms),
+            toggle_mask: cfg.osd_toggle_mask,
+            hold_ms: cfg.osd_hold_ms,
+        };
+        let out = host.step(&press, cfg);
+        let release = NavInput {
+            held: 0,
+            pressed: 0,
+            released: RIGHT,
+            now: Duration::from_millis(t_ms + 16),
+            ..press
+        };
+        host.step(&release, cfg);
+        out
+    }
 
     #[test]
     fn only_the_limiter_light_row_holds_the_dash_on_its_limiter() {
         let mut host = OsdHost::new(&Tokens::default(), Box::new(ConfigOnlyFit));
         let mut cfg = AppConfig::default();
         host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
-        host.set_revs(Box::new(crate::revs::FixedRevs::car(
-            "2021 Porsche 911 GT3",
-            950.0,
-            9000.0,
-            Some((9000.0, 8900.0)),
-        )));
+        host.set_revs(gt3(true));
         let (mut dwell, mut limiter) = (Vec::new(), Vec::new());
         for tab in Tab::ALL {
             let rows = model::rows(tab, host.ctl.ctx(&cfg, &ConfigOnlyFit));
@@ -477,15 +501,7 @@ mod tests {
 
         // Right changes the light, and the dyno hears of it.
         assert!(host.focus_row(Tab::Cluster, RowId::LimiterStyle, &cfg));
-        let press = NavInput {
-            held: RIGHT,
-            pressed: RIGHT,
-            released: 0,
-            now: Duration::from_millis(16),
-            toggle_mask: cfg.osd_toggle_mask,
-            hold_ms: cfg.osd_hold_ms,
-        };
-        assert!(host.step(&press, &mut cfg).changed);
+        assert!(press_right(&mut host, &mut cfg, 16).changed);
         assert_eq!(host.dyno_show(&cfg), DynoShow::Limiter(LimiterStyle::Breath));
 
         // The keyboard covers the rows.
@@ -494,32 +510,80 @@ mod tests {
     }
 
     #[test]
-    fn relearn_does_not_put_the_focus_on_the_limiter_light() {
-        // The row goes once the car's revs are forgotten; nobody chose the row under it, which
-        // would make the dash flash.
+    fn relearn_hands_the_focus_to_a_row_a_second_press_leaves_alone() {
+        // The row goes once the car's revs are forgotten, and nobody chose the one that takes its
+        // focus: Right on the Shift lights above it turns them off in this car, and the Limiter
+        // light under it makes the dash flash.
         let mut cfg = AppConfig::default();
         let mut host = OsdHost::new(&Tokens::default(), Box::new(ConfigOnlyFit));
-        let gt3 = crate::revs::FixedRevs::car("2021 Porsche 911 GT3", 950.0, 9000.0, Some((9000.0, 8900.0)));
-        host.set_revs(Box::new(gt3));
+        host.set_revs(gt3(true));
         host.open(&cfg, View::Cockpit, 1920.0);
         assert!(host.focus_row(Tab::Cluster, RowId::Relearn, &cfg));
-        let relearn = host.ctl.focus_index();
-        let press = NavInput {
-            held: RIGHT,
-            pressed: RIGHT,
-            released: 0,
-            now: Duration::from_millis(16),
-            toggle_mask: cfg.osd_toggle_mask,
-            hold_ms: cfg.osd_hold_ms,
-        };
-        assert!(host.step(&press, &mut cfg).revs);
+        assert!(press_right(&mut host, &mut cfg, 16).revs);
         let row = host.ctl.focused_row(&cfg, &ConfigOnlyFit);
-        assert_eq!(row, Some(RowId::ShiftLights), "the row above it");
+        assert_eq!(row, Some(RowId::CarShift));
         assert_eq!(host.dyno_show(&cfg), DynoShow::Dwell);
-        // Relearn is gone, and the Limiter light stands in its place.
-        host.ctl.set_focus_index(relearn);
+
+        let before = (host.revs(), cfg.clone());
+        let again = press_right(&mut host, &mut cfg, 400);
+        assert!(!again.revs && !again.changed, "a second press: {again:?}");
+        assert_eq!((host.revs(), cfg), before);
+    }
+
+    #[test]
+    fn the_focus_keeps_its_row_when_the_rows_change_while_the_menu_is_closed() {
+        let mut cfg = AppConfig::default();
+        let mut host = OsdHost::new(&Tokens::default(), Box::new(ConfigOnlyFit));
+        // Left on the Limiter light; then the car is learned, and Relearn comes above that row.
+        host.set_revs(gt3(false));
+        host.open(&cfg, View::Cockpit, 1920.0);
+        assert!(host.focus_row(Tab::Cluster, RowId::LimiterStyle, &cfg));
+        host.set_revs(gt3(true));
+        host.open(&cfg, View::Cockpit, 1920.0);
         let row = host.ctl.focused_row(&cfg, &ConfigOnlyFit);
         assert_eq!(row, Some(RowId::LimiterStyle));
+        let out = press_right(&mut host, &mut cfg, 16);
+        assert!(
+            out.changed && !out.revs,
+            "Right sets the light and forgets nothing: {out:?}"
+        );
+        assert_eq!(host.revs().car().map(|c| c.learned()), Some(true));
+
+        // Left on Relearn; the next car has nothing to forget. Its menu does not open on the
+        // Limiter light, which would flash unasked.
+        assert!(host.focus_row(Tab::Cluster, RowId::Relearn, &cfg));
+        host.set_revs(gt3(false));
+        host.open(&cfg, View::Cockpit, 1920.0);
+        let row = host.ctl.focused_row(&cfg, &ConfigOnlyFit);
+        assert_eq!(row, Some(RowId::CarShift));
+        assert_eq!(host.dyno_show(&cfg), DynoShow::Dwell);
+    }
+
+    #[test]
+    fn the_limiter_light_row_speaks_of_the_dash_in_the_live_view() {
+        // A car's profile can have its own dash, which the live view shows and the row does not.
+        const NONE: &str = "Nothing flashes on this dash's limiter";
+        const STROBE: &str = "Flashes ten times a second on the limiter";
+        let global = AppConfig::default();
+        let own = AppConfig {
+            cockpit_hud_style: ClusterTheme::AmgMbuxSupersport,
+            ..global.clone()
+        };
+        let mut host = OsdHost::new(&Tokens::default(), Box::new(ConfigOnlyFit));
+        host.open(&global, View::Cockpit, 1920.0);
+        assert!(host.focus_row(Tab::Cluster, RowId::LimiterStyle, &global));
+        for (rows, live, help) in [
+            (&global, &own, NONE),
+            (&own, &global, STROBE),
+            (&global, &global, STROBE),
+            (&own, &own, NONE),
+        ] {
+            host.note_profile(rows, live);
+            let mut line = model::Line::new();
+            let row = host.ctl.ctx(rows, host.fit());
+            assert!(model::help_line(RowId::LimiterStyle, row, &mut line));
+            assert_eq!(line.as_str(), help, "the live view shows {:?}", live.cockpit_hud_style);
+        }
     }
 
     #[test]
@@ -581,7 +645,7 @@ mod gates {
     use crate::model::RowId;
     use crate::nav::{LB, RIGHT, VIEW};
     use crate::LiveDynoGenerator;
-    use fh6_core::ColorMode;
+    use fh6_core::{ColorMode, FH6TelemetryData};
     use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
     use fh6_kit::{Logo, Palette, SignalSmoother};
     use std::future::Future;
@@ -909,6 +973,49 @@ mod gates {
             std::hint::black_box(vec![0u8; 64]);
         });
         assert!(info.count_total >= 1, "allocation-counter is not the global allocator");
+    }
+
+    #[test]
+    fn the_limiter_light_row_keeps_its_colour_on_the_limiter() {
+        // Lead · Design, 2026-12-22: red under a menu row reads as a warning, and this row holds
+        // the dash on its limiter for as long as it has focus.
+        let nk = NoopKit::new();
+        let cfg = AppConfig::default();
+        let mut host = OsdHost::new(&nk.tokens, Box::new(ConfigOnlyFit));
+        host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
+        let data = FH6TelemetryData {
+            engine_max_rpm: 9000.0,
+            engine_idle_rpm: 950.0,
+            current_engine_rpm: 9000.0,
+            gear: 3,
+            ..Default::default()
+        };
+        let signals = SignalSmoother::new().update(&data, &cfg, &nk.tokens, DT);
+        let palette = Palette::family(&nk.tokens, "liquidGlass");
+        let logo = Logo::default();
+        let input = FrameInput {
+            telemetry: &data,
+            signals: &signals,
+            dt: DT,
+            t: 0.0,
+            config: &cfg,
+            palette: &palette,
+            tokens: &nk.tokens,
+            fonts: nk.kit.font_choice(None),
+            logo: &logo,
+            view: View::Cockpit,
+            limiter_style: cfg.limiter_style,
+            reduced_flash: cfg.limiter_style.reduced_flash(),
+        };
+        for (row, colour) in [(RowId::ShiftPoint, 1.0), (RowId::LimiterStyle, 0.0)] {
+            assert!(host.focus_row(Tab::Cluster, row, &cfg));
+            for _ in 0..120 {
+                host.update(&input, &nk.kit, Frame::new(TARGET), &cfg);
+            }
+            let (tint, light) = (host.anim.shift_tint.value(), host.anim.breath.value());
+            assert!((tint - colour).abs() < 0.01, "{row:?}: {tint} of the shift colour");
+            assert!(light > 0.95, "{row:?}: lit by the revs: {light}");
+        }
     }
 
     #[test]

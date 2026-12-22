@@ -47,7 +47,10 @@ use fh6_core::telemetry::{decode, encode, MAX_ABS, PACKET_LEN};
 use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData, LimiterStyle, PowerUnit, SpeedUnit};
 use fh6_kit::math::repairs;
 use fh6_kit::testing::{Offscreen, OFFSCREEN_FORMAT};
-use fh6_kit::{wgpu, Cluster, ClusterEntry, FontChoice, Kit, Layout, Logo, Palette, Tokens, View};
+use fh6_kit::{
+    vec2, wgpu, Cluster, ClusterEntry, Color, FontChoice, FrameInput, Kit, Layout, Logo, Painter, Palette, Scene,
+    Setup, Shape, Strobe, Tokens, View,
+};
 use serde_json::{Map, Value};
 use std::any::Any;
 use std::cell::RefCell;
@@ -1459,9 +1462,18 @@ const STEADY_NOT_ADOPTED: [ClusterTheme; 1] = [ClusterTheme::RetroCyber];
 /// light still is.
 const STEADY_WITHOUT_ASSETS: [ClusterTheme; 1] = [ClusterTheme::LiquidGlass];
 
-/// The frames (of [`STEADY_FRAMES`]) that differ from the first, for `entry` held on the limiter
-/// at a standstill in `style`. Measured again when the glyph atlas grew on the way.
-fn limiter_changes(nk: &mut NoopKit, entry: &ClusterEntry, view: View, style: LimiterStyle) -> Vec<u32> {
+/// What `read` makes of each of `frames` drawn frames of `entry` held on the limiter at a
+/// standstill in `style`, [`STEADY_DT`] apart, after [`STEADY_LEAD`] updates and one of `offset`
+/// seconds. Measured again when the glyph atlas grew on the way.
+fn on_the_limiter<T>(
+    nk: &mut NoopKit,
+    entry: &ClusterEntry,
+    view: View,
+    style: LimiterStyle,
+    offset: Option<f32>,
+    frames: u32,
+    read: impl Fn(&Scene) -> T,
+) -> Vec<T> {
     // Standing still: the surfaces that travel with the car's speed do not move.
     let packet = FH6TelemetryData {
         is_race_on: 1,
@@ -1483,21 +1495,31 @@ fn limiter_changes(nk: &mut NoopKit, entry: &ClusterEntry, view: View, style: Li
         for _ in 0..STEADY_LEAD {
             driver.step(cluster.as_mut(), &packet, &ctx, STEADY_DT);
         }
-        let mut first = None;
-        let mut changed = Vec::new();
-        for i in 0..STEADY_FRAMES {
+        if let Some(offset) = offset {
+            driver.step(cluster.as_mut(), &packet, &ctx, offset);
+        }
+        let mut seen = Vec::new();
+        for _ in 0..frames {
             driver.step(cluster.as_mut(), &packet, &ctx, STEADY_DT);
             nk.draw_complete(cluster.as_ref(), &layout);
-            let print = nk.kit.scene().fingerprint();
-            if *first.get_or_insert(print) != print {
-                changed.push(i);
-            }
+            seen.push(read(nk.kit.scene()));
         }
         if nk.kit.fonts().atlas_generation() == start {
-            return changed;
+            return seen;
         }
     }
     panic!("the glyph atlas grew on four runs of the same hold");
+}
+
+/// The frames (of [`STEADY_FRAMES`]) that differ from the first, for `entry` held on the limiter
+/// at a standstill in `style`.
+fn limiter_changes(nk: &mut NoopKit, entry: &ClusterEntry, view: View, style: LimiterStyle) -> Vec<u32> {
+    let prints = on_the_limiter(nk, entry, view, style, None, STEADY_FRAMES, Scene::fingerprint);
+    (0..)
+        .zip(&prints)
+        .filter(|(_, print)| Some(*print) != prints.first())
+        .map(|(i, _)| i)
+        .collect()
 }
 
 /// Every registry dash, so one that merges later is covered too. The recorder cannot tell a light
@@ -1537,10 +1559,96 @@ fn the_steady_limiter_style_never_flashes_in_any_dash() {
     assert!(failures.is_empty(), "steady limiter failures:\n{}", failures.join("\n"));
 }
 
-/// The OSD's Limiter light row says so when nothing flashes on a dash's limiter, and reads it from
-/// the dash's catalogue row (`CatalogEntry::limiter_light`). The 2 Hz breath settles which it is:
-/// a limiter light swells, and whatever else moves by itself rests with the reduced-flash flag that
-/// style sets, as the steady gate above shows.
+/// Frames of one cycle of the 10 Hz strobe at [`STEADY_DT`], and the cycles the strobe check
+/// compares: half a second, one whole swell of the 2 Hz breath.
+const STROBE_FRAMES: usize = 4;
+const STROBE_CYCLES: usize = 5;
+
+/// Whether a light on `entry`, held on the limiter in Strobe, goes on and off ten times a second:
+/// some piece is drawn at one point of every cycle and never at another point. What only swells
+/// at 2 Hz, and what moves by itself (sparks), is not the same at one point of every cycle.
+fn strobes(nk: &mut NoopKit, entry: &ClusterEntry, view: View) -> bool {
+    // Half a step in, so no frame falls on an edge of the strobe.
+    let frames = on_the_limiter(
+        nk,
+        entry,
+        view,
+        LimiterStyle::Strobe,
+        Some(0.5 * STEADY_DT),
+        (STROBE_CYCLES * STROBE_FRAMES) as u32,
+        |scene| scene.piece_prints().into_iter().collect::<BTreeSet<u64>>(),
+    );
+    let at = |point: usize| frames.iter().skip(point).step_by(STROBE_FRAMES);
+    (0..STROBE_FRAMES).any(|on| {
+        let always = at(on).skip(1).fold(frames[on].clone(), |all, frame| &all & frame);
+        (0..STROBE_FRAMES).any(|off| always.iter().any(|piece| at(off).all(|frame| !frame.contains(piece))))
+    })
+}
+
+/// What a [`Lamp`] does on the limiter.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Show {
+    /// The 10 Hz strobe, its dark half at a low level, as on most dashes.
+    Flashes,
+    /// The 2 Hz breath.
+    Swells,
+    /// Always lit and never twice in the same place, like a spark.
+    Drifts,
+}
+
+/// A dash of one lamp, for the check of the strobe check.
+struct Lamp {
+    show: Show,
+    t: f32,
+}
+
+impl Cluster for Lamp {
+    fn update(&mut self, input: &FrameInput<'_>) {
+        self.t = if input.signals.on_limiter {
+            self.t + input.dt
+        } else {
+            0.0
+        };
+    }
+
+    fn draw(&self, p: &mut Painter<'_>, _layout: &Layout) {
+        let (x, light) = match self.show {
+            Show::Flashes if Strobe::LIMITER.on(self.t) => (0.0, 1.0),
+            Show::Flashes => (0.0, 0.3),
+            Show::Swells => (0.0, Strobe::breath(self.t)),
+            Show::Drifts => (self.t, 1.0),
+        };
+        p.fill(&Shape::circle(vec2(x, 0.0), 10.0), Color::WHITE.with_alpha(light));
+    }
+}
+
+#[test]
+fn the_strobe_check_sees_a_flash_and_neither_a_swell_nor_a_spark() {
+    type Make = fn(&mut Setup<'_>) -> Box<dyn Cluster>;
+    fn lamp(show: Show) -> Box<dyn Cluster> {
+        Box::new(Lamp { show, t: 0.0 })
+    }
+    let mut nk = NoopKit::new(false);
+    let lamps: [(Show, Make); 3] = [
+        (Show::Flashes, |_| lamp(Show::Flashes)),
+        (Show::Swells, |_| lamp(Show::Swells)),
+        (Show::Drifts, |_| lamp(Show::Drifts)),
+    ];
+    for (show, make) in lamps {
+        let entry = ClusterEntry { make, ..REGISTRY[0] };
+        assert_eq!(
+            strobes(&mut nk, &entry, View::Cockpit),
+            show == Show::Flashes,
+            "{show:?}"
+        );
+    }
+}
+
+/// The help line of the OSD's Limiter light row is read from the dash's catalogue row
+/// (`CatalogEntry::limiter_light`), so all it can say has to be true: with a limiter light, that
+/// it flashes ten times a second in Strobe and swells in Breath; without one, that nothing on the
+/// dash does either. A dash that does only one of the two fails here, whatever its row says: the
+/// line has no words for it.
 #[test]
 fn every_dash_says_in_the_catalogue_whether_it_has_a_limiter_light() {
     let failures = for_each_dash(true, 2, |nk, entry| {
@@ -1548,10 +1656,11 @@ fn every_dash_says_in_the_catalogue_whether_it_has_a_limiter_light() {
         let says = catalog::entry(theme).is_some_and(|row| row.limiter_light);
         let mut failures = Vec::new();
         for view in designed_views(entry) {
-            let has = !limiter_changes(nk, entry, view, LimiterStyle::Breath).is_empty();
-            if says != has {
+            let flashes = strobes(nk, entry, view);
+            let swells = !limiter_changes(nk, entry, view, LimiterStyle::Breath).is_empty();
+            if (flashes, swells) != (says, says) {
                 failures.push(format!(
-                    "{theme}, {view:?}: its catalogue row says limiter_light: {says}, and the dash on its limiter says {has}"
+                    "{theme}, {view:?}: its catalogue row says limiter_light: {says}. On its limiter, a light flashes at 10 Hz in Strobe: {flashes}; something changes in Breath: {swells}"
                 ));
             }
         }

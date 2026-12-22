@@ -359,12 +359,12 @@ mod tests {
             self.frame_after(self.dt, show)
         }
 
-        /// The frame `dt` after the last one. The dash's clocks take at most 0.1 s of it, as in
-        /// the overlay's render loop.
+        /// The frame `dt` after the last one. The dash's clocks take at most [`MAX_STEP`] of it,
+        /// as in the overlay's render loop.
         fn frame_after(&mut self, dt: f32, show: DynoShow) -> Seen {
             self.dyno.set_engine(Some(self.engine), show);
             let data = self.dyno.tick(dt);
-            let dt = dt.min(0.1);
+            let dt = dt.min(MAX_STEP);
             let sig = self
                 .smoother
                 .update_with_revs(&data, &self.cfg, &self.tokens, &self.revs, dt);
@@ -445,8 +445,9 @@ mod tests {
             let mut live = Live::at(hz);
             let frames = live.frames(STROBE, (3.5 * hz) as usize);
             let (at, n) = *holds(&frames).first().unwrap_or(&(0, 0));
+            // 1.6 s, or up to the last dark half of it.
             assert!(
-                (n as f32 / hz - 1.6).abs() <= 1.0 / hz,
+                (1.55..1.6 + 1.0 / hz).contains(&(n as f32 / hz)),
                 "{hz} Hz: on the limiter for {n} frames, not 1.6 s"
             );
             let hold = &frames[at..at + n];
@@ -458,6 +459,41 @@ mod tests {
                 assert_eq!(f.data.current_engine_rpm, GT3.1, "the revs stay at the redline");
                 assert_eq!(f.data.gear, hold[0].data.gear, "the gear stays");
                 assert_eq!((f.data.accel, f.data.brake), (255, 0), "full throttle, no brake light");
+            }
+        }
+    }
+
+    #[test]
+    fn a_dash_whose_clock_is_a_little_off_gets_no_stray_flash() {
+        // A dash times its strobe itself. AmgMbuxSuperscreen's clock counts its first limiter
+        // frame too, and the overlay times the dash a little later in the frame than the dyno.
+        for hz in [59.94, 60.0, 100.0, 120.0, 144.0, 165.0, 240.0] {
+            let long = |frames: &[Seen]| -> Vec<(usize, usize)> {
+                let stays = stays(frames).into_iter();
+                stays.filter(|(_, n)| *n as f32 > 0.5 * hz).collect()
+            };
+            // The rounds, and holds that a press made longer.
+            let mut holds = Vec::new();
+            let frames = Live::at(hz).frames(STROBE, (10.0 * hz) as usize);
+            holds.extend(long(&frames).into_iter().map(|(_, n)| n));
+            assert_eq!(holds.len(), 3, "{hz} Hz");
+            for wait in (1..(1.5 * hz) as usize).step_by(5) {
+                let mut live = Live::at(hz);
+                live.onto_the_limiter(STROBE);
+                let mut frames = live.frames(STROBE, wait);
+                frames.extend(live.frames(BREATH, (2.0 * hz) as usize));
+                let (at, n) = *long(&frames).first().unwrap_or(&(usize::MAX, 0));
+                assert_eq!(at, 0, "{hz} Hz, pressed after {wait} frames: the light goes out");
+                holds.push(1 + n);
+            }
+            for off in [-0.005, 0.0, 0.005, 1.0 / hz] {
+                for n in &holds {
+                    let t = (n - 1) as f32 / hz + off;
+                    assert!(
+                        !Strobe::LIMITER.on(t + StrobeClock::LEAD),
+                        "{hz} Hz: a hold of {n} frames ends on a lit one when the dash's clock is {off} s off"
+                    );
+                }
             }
         }
     }
@@ -483,7 +519,9 @@ mod tests {
             let mut live = Live::at(60.0);
             live.engine = engine;
             let frames = live.frames(STROBE, 640);
-            for pair in holds(&frames).windows(2) {
+            let rounds = holds(&frames);
+            assert_eq!(rounds.len(), 3, "{engine:?}: {rounds:?}");
+            for pair in rounds.windows(2) {
                 let (from, to) = (pair[0].0 + pair[0].1, pair[1].0);
                 let rpm = |i: &usize| frames[*i].data.current_engine_rpm;
                 let low = (from..to).min_by(|a, b| rpm(a).total_cmp(&rpm(b))).unwrap_or(to);
@@ -505,7 +543,11 @@ mod tests {
                 let frames = live.frames(STROBE, 640);
                 let case = format!("{old} to {new} rpm, from {start}");
                 let first = stays(&frames).first().map_or(0, |(at, _)| *at);
-                assert!(first >= 53, "{case}: on the limiter after {first} frames");
+                // The way up from the sweep's lowest revs is the longest: 1.7 s.
+                assert!(
+                    (53..=102).contains(&first),
+                    "{case}: on the limiter after {first} frames"
+                );
                 let rounds = holds(&frames);
                 assert_eq!(rounds.len(), 3, "{case}: {rounds:?}");
                 assert!(rounds.iter().all(|(_, n)| (95..=97).contains(n)), "{case}: {rounds:?}");
@@ -596,7 +638,7 @@ mod tests {
             let after = live.frames(STROBE, 120);
             let (at, n) = *stays(&after).first().unwrap_or(&(usize::MAX, 1));
             assert_eq!(at, 0, "after {wait} frames: not on the limiter on the next one");
-            assert!((96..102).contains(&n), "after {wait} frames: held for {n}, not 1.6 s");
+            assert!((95..102).contains(&n), "after {wait} frames: held for {n}, not 1.6 s");
             assert_eq!(
                 after[n - 1].strobe,
                 Some(false),
