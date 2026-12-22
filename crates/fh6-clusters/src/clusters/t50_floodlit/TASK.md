@@ -2,7 +2,7 @@
 
 ## Now
 
-- Stage: code, plates, stage 4 passed (Lead · Design, 2026-12-22 16:47 UTC: "PASS for the metal: its code may start now")
+- Stage: the code is done and the direction check posted (2026-12-22 22:15 UTC, go with changes, all in); the closing review runs on the final set
 - The board is final (R0 at 07:12 UTC, five photo answers at 13:07, stage 4's changes, last patch 42 at 17:36) and stands on Penpot page 07.
 - The metal is in the code since `4559174f`: `plates.rs` draws the housing and the lamps' light, `dial.rs` the print, `hardware.rs` the shadows and the plain stand-ins.
 - Lead · Design saw the four changes of stage 4 in the code at 18:44 UTC: yes to all six questions, and one change, the step into the shift. orch-hypercar at 18:49: one no, the boxes behind the figures. Both are in; the answers: `D:\FH6\dashes\t50_floodlit\look\code_look\`.
@@ -41,7 +41,7 @@ Done when: the plate passes Asset check and Lead · Design's 1:1 look, beside ph
 Lane: a build slot, the 3070, a review
 Draw from `motion.rs`. The limiter must also show in top gear: the `RevLatch` in `mod.rs` clears it with `no_shift_cue`, the one in `motion.rs` does not.
 Done when: the render matches the board and passes the direction check; only the 12 o'clock window strobes, and it is dark at the shift; the limiter shows in top gear, with a test; the needle never reads under the new rpm after an upshift, nor past the data; the print holds its three Face light levels; the G dot has one filter; the dash's tests and `dash_gates` pass.
-- Done: the board, the metal, the lamps' light, the needle's picture, the housing's light with lateral G; the limiter in top gear with its test. the hole in the carbon plate, the housing's row in the OSD, the findings of the three looks. Open: after the merge the compact layout through `layout.compact`
+- Done: the board, the metal, the lamps' light, the needle's picture, the housing's light with lateral G; the limiter in top gear with its test; the hole in the carbon plate, the housing's row in the OSD, the findings of the three looks. Open: after the merge the compact layout through `layout.compact`
 
 ### 5. Verify, on the final review set
 Lane: a build slot, the 3070, WSL goldens, a review

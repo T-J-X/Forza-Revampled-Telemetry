@@ -5,7 +5,7 @@ Catalog row 63 · `ClusterTheme::T50Floodlit` (config value `"T50Floodlit"`) · 
 Status: **in work**, on `claude/t50-floodlit` (PR 142). It draws board v5; what is done and what comes next is in [TASK.md](TASK.md). Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
 
 ## What it is
-One deep round dial that makes no light of its own, after the rev counter of the Gordon Murray T.50. Six lamps hidden under the rim flood its turned metal face, and the needle throws two computed shadows. As the shift point comes, the lamps turn from blue to amber, from the top down. On the limiter the wall burns red and one window at 12 o'clock strobes white. Speed and tyre temperatures stand on the left screen, G and power on the right, both under navy leather.
+One deep round dial that makes no light of its own, after the rev counter of the Gordon Murray T.50. Six lamps hidden under the rim flood its turned metal face, and the needle throws two computed shadows. As the shift point comes, the lamps turn from blue to amber, from the top down, and at the shift point all six jump to gold on one frame. On the limiter the wall burns red and one window at 12 o'clock strobes white. Speed and tyre temperatures stand on the left screen, G and power on the right, both under navy leather.
 
 ## Files this dash owns
 - `crates/fh6-clusters/src/clusters/t50_floodlit/`: `mod.rs` (the `Cluster` impl and `make`), `motion.rs` (needle, lamps, limiter), `scale.rs`, `dial.rs`, `hardware.rs`, `panels.rs` and `screens.rs` (what the two screens show), and the pages: `AGENTS.md`, `SKILLS.md`, `TASK.md`, `HISTORY.md`, `RESEARCH.md`, `spec.md` (the brief), `HANDOVER.md`.
