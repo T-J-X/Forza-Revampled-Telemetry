@@ -21,6 +21,7 @@ use crate::hero::texture::Models;
 use crate::hero::{bpy, plate_stats, Scene};
 use crate::img::{self, Img};
 use crate::ledger::fingerprint;
+use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -51,41 +52,85 @@ const FADE: [f32; 2] = [0.165, 0.42];
 const FLOOR: f32 = 0.10;
 const BLACK: f32 = 0.03;
 
+/// The garage's three files.
+pub(super) struct Garage {
+    /// What SDXL drew.
+    pub drawn: PathBuf,
+    /// That, enlarged by the 4x model: the master.
+    pub raw: PathBuf,
+    /// The master graded to its lights, as Blender hangs it.
+    pub lights: PathBuf,
+}
+
+/// The job's graph, which also saves the picture before the 4x model enlarges it: the asset check
+/// holds the two side by side.
+fn graph(job: &Job) -> Value {
+    let mut graph = sdxl::build(job);
+    if let Some(nodes) = graph.as_object_mut() {
+        let drawn = nodes
+            .values()
+            .find(|n| n["class_type"] == "ImageUpscaleWithModel")
+            .map(|n| n["inputs"]["image"].clone());
+        if let Some(drawn) = drawn {
+            let prefix = format!("{}_base", job.prefix);
+            nodes.insert(
+                "base".into(),
+                json!({ "class_type": "SaveImage", "inputs": { "images": drawn, "filename_prefix": prefix } }),
+            );
+        }
+    }
+    graph
+}
+
+/// A PNG's width and height, from its header.
+fn png_size(png: &[u8]) -> Option<(u32, u32)> {
+    let word = |at: usize| {
+        let b: [u8; 4] = png.get(at..at + 4)?.try_into().ok()?;
+        Some(u32::from_be_bytes(b))
+    };
+    Some((word(16)?, word(20)?))
+}
+
 /// The garage picture, graded, for [`card`]. The name carries the fingerprint of the job and the
 /// grade, because the render cache keys on the scene and not on file contents.
-pub(super) fn ceiling(ctx: &Ctx, dir: &Path) -> Result<(PathBuf, PathBuf)> {
+pub(super) fn ceiling(ctx: &Ctx, dir: &Path) -> Result<Garage> {
     let raw = dir.join("gt7mt_pit_garage.png");
+    let drawn = dir.join("gt7mt_pit_garage_base.png");
     let mut job = Job::new(PROMPT, NEGATIVE, SEED);
     job.size = DRAFT;
     job.upscale = Some(crate::paths::UPSCALER.into());
     job.prefix = "gt7mt_pit_garage".into();
     job.init = Some(("gt7mt_garage_layout.png".into(), DENOISE));
     let drawing = img::encode_png(&layout(), false, true)?;
-    let graph = serde_json::to_string(&sdxl::build(&job)).unwrap_or_default();
-    let fp = fingerprint(&[graph.as_bytes(), b"refiner 0.8", &drawing]);
+    let nodes = serde_json::to_string(&graph(&job)).unwrap_or_default();
+    let fp = fingerprint(&[nodes.as_bytes(), b"refiner 0.8", &drawing]);
     let fp_path = raw.with_extension("fp");
-    if raw.is_file() && std::fs::read_to_string(&fp_path).is_ok_and(|s| s == fp) {
+    if raw.is_file() && drawn.is_file() && std::fs::read_to_string(&fp_path).is_ok_and(|s| s == fp) {
         println!("  = comfyui pit garage (fresh)");
     } else {
         println!("  comfyui pit garage (SDXL, {}x{})", PLATE.0, PLATE.1);
         let c = Comfy::connect(&ctx.paths)?;
         job.refiner = Models::probe(&c).refiner.map(|m| (m, 0.8));
         job.init = Some((c.upload_image("gt7mt_garage_layout.png", &drawing)?, DENOISE));
-        let images = c.run_retry(&sdxl::build(&job), Duration::from_secs(600));
+        let images = c.run_retry(&graph(&job), Duration::from_secs(600));
         c.free();
-        let png = images?
-            .into_iter()
-            .next()
-            .ok_or_else(|| tool_err("comfyui", "pit garage: no image"))?;
-        img::write_file(&raw, &png)?;
+        let images = images?;
+        // They come back in no fixed order.
+        for (path, size) in [(&raw, (PLATE.0 as u32, PLATE.1 as u32)), (&drawn, DRAFT)] {
+            let png = images
+                .iter()
+                .find(|png| png_size(png) == Some(size))
+                .ok_or_else(|| tool_err("comfyui", format!("pit garage: no {}x{} picture", size.0, size.1)))?;
+            img::write_file(path, png)?;
+        }
         img::write_file(&fp_path, fp.as_bytes())?;
     }
     let key = fingerprint(&[fp.as_bytes(), format!("grade v1 {FADE:?} {FLOOR} {BLACK}").as_bytes()]);
-    let graded = dir.join(format!("gt7mt_pit_garage_lights_{}.png", &key[..key.len().min(10)]));
-    if !graded.is_file() {
-        img::save_png(&grade(&img::load(&raw)?), &graded, true, true)?;
+    let lights = dir.join(format!("gt7mt_pit_garage_lights_{}.png", &key[..key.len().min(10)]));
+    if !lights.is_file() {
+        img::save_png(&grade(&img::load(&raw)?), &lights, true, true)?;
     }
-    Ok((raw, graded))
+    Ok(Garage { drawn, raw, lights })
 }
 
 /// The room as the drawing has it, in one-point perspective (metres, the camera at the origin):
@@ -183,9 +228,9 @@ pub(super) fn glass(name: &str, relief: &str, at: [f32; 2], half: [f32; 2], spre
         .set("hi", super::GLASS_ALBEDO[1])
         .set("bump", super::MATRIX_BUMP)
         .set("coat_rough", super::GLASS_HAZE)
-        .set("at", serde_json::json!([at[0], -at[1]]))
-        .set("half", serde_json::json!(half))
-        .set("crown", serde_json::json!(crown))
+        .set("at", json!([at[0], -at[1]]))
+        .set("half", json!(half))
+        .set("crown", json!(crown))
         .set("bulge", bulge)
 }
 
@@ -194,7 +239,7 @@ pub(super) fn card(picture: &Path) -> Part {
     let m = Mat::new("card", "gt7mt_pit_garage")
         .set("texture", picture.to_string_lossy().to_string())
         .set("radiance", RADIANCE)
-        .set("wh", serde_json::json!(CARD));
+        .set("wh", json!(CARD));
     let sheet = super::trim::sheet(&Outline::rrect(0.0, 0.0, CARD[0], CARD[1], 0.0, 1), 0.0);
     Part::mesh(CARD_NAME, [0.0, CARD_Y], CARD_Z, sheet, vec![m])
 }
@@ -324,6 +369,31 @@ mod tests {
         // Nothing of the library is lost.
         assert_eq!(s.len(), bpy::HERO.len() + EXTENSION.len() + 1);
         assert!(EXTENSION.contains(&format!("'{CARD_NAME}'")));
+    }
+
+    #[test]
+    fn the_picture_is_saved_before_the_4x_model_too() {
+        let mut job = Job::new(PROMPT, NEGATIVE, SEED);
+        job.upscale = Some("4x.pth".into());
+        job.prefix = "garage".into();
+        let g = graph(&job);
+        // The class of the node whose picture each file holds.
+        let source = |prefix: &str| {
+            let save = g.as_object().and_then(|nodes| {
+                nodes
+                    .values()
+                    .find(|n| n["class_type"] == "SaveImage" && n["inputs"]["filename_prefix"] == prefix)
+            });
+            let id = save.and_then(|n| n["inputs"]["images"][0].as_str()).expect(prefix);
+            g[id]["class_type"].clone()
+        };
+        assert_eq!(source("garage"), "ImageUpscaleWithModel");
+        assert_eq!(source("garage_base"), "VAEDecodeTiled");
+        // The two are told apart by their size.
+        let png = img::encode_png(&layout(), false, true).expect("png");
+        assert_eq!(png_size(&png), Some(DRAFT));
+        assert_eq!(png_size(b"not a picture"), None);
+        assert_eq!((PLATE.0 as u32, PLATE.1 as u32), (DRAFT.0 * 4, DRAFT.1 * 4));
     }
 
     #[test]

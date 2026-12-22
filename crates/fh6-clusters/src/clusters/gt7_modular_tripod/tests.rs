@@ -152,12 +152,23 @@ fn both_views_keep_every_part_in_their_envelope() {
     }
 }
 
-/// The width and height of what a strip's strobe changes, glow included.
+/// The width and height of what a strip's strobe changes, glow included: the box round its tip
+/// lenses' corners. (The kit's bounds of an arc leave room for round ends, which the tip's run
+/// has not got.)
 fn strobe_box(strip: &Strip) -> Vec2 {
-    let tip = strip.tip_run().bounds();
+    let (mut min, mut max) = (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN));
+    let half = strip.lens * 0.5;
+    for i in LENSES - strip.tip..LENSES {
+        let (at, lean) = strip.lens(i);
+        for corner in [half, vec2(half.x, -half.y)] {
+            let out = corner.rotate(lean);
+            min = min.min(at + out).min(at - out);
+            max = max.max(at + out).max(at - out);
+        }
+    }
     // The tip's glow fades out in three sigmas of 2 px, and is under the audit's delta of 12
     // grey levels from the first.
-    vec2(tip.width(), tip.height()) + Vec2::splat(2.0 * 2.0)
+    max - min + Vec2::splat(2.0 * 2.0)
 }
 
 #[test]

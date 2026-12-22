@@ -436,28 +436,39 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     ));
 
     // 2. ComfyUI: the room the glasses mirror.
-    let (garage, lights) = room::ceiling(ctx, &tex_dir)?;
+    let garage = room::ceiling(ctx, &tex_dir)?;
     rows.push(format!(
-        "| (no runtime file: mirrored in `plate_*.png`) | pit garage, seen along its ceiling lights | {w}x{h} | master | comfyui:gt7_modular_tripod::room (SDXL base 1.0 + refiner when installed, 1216x832, dpmpp_2m karras 30 steps cfg 6, img2img at denoise {denoise} from the drawing `room::layout`, 4x-UltraSharp) seed={seed} prompt=\"{prompt}\", graded to its lamps: neutral, murk cut to black, fading from the top to the middle | CreativeML Open RAIL++-M output (SDXL) | the light every glass of the dash mirrors, and with it the crown of each. Masters `{raw}` and, graded, `{graded}` |",
+        "| (no runtime file: mirrored in `plate_*.png`) | pit garage, seen along its ceiling lights | {w}x{h} | master | comfyui:gt7_modular_tripod::room (SDXL base 1.0 + refiner when installed, 1216x832, dpmpp_2m karras 30 steps cfg 6, img2img at denoise {denoise} from the drawing `room::layout`, 4x-UltraSharp) seed={seed} prompt=\"{prompt}\", graded to its lamps: neutral, murk cut to black, fading from the top to the middle | CreativeML Open RAIL++-M output (SDXL) | the light every glass of the dash mirrors, and with it the crown of each. Masters `{raw}` (`{drawn}` is what SDXL drew, before the 4x model) and, graded, `{graded}` |",
         w = room::PLATE.0,
         h = room::PLATE.1,
         seed = room::SEED,
         denoise = room::DENOISE,
         prompt = room::PROMPT,
-        raw = file_name(&garage),
-        graded = file_name(&lights),
+        raw = file_name(&garage.raw),
+        drawn = file_name(&garage.drawn),
+        graded = file_name(&garage.lights),
     ));
+    let room::Garage { drawn, raw, lights } = garage;
     masters.push((
-        garage,
+        raw,
         format!(
             "pit garage at night (ComfyUI, seed {}, from the drawn lights, 4x upscale)",
             room::SEED
         ),
     ));
     masters.push((
+        drawn,
+        "the garage as SDXL drew it, before the 4x model: for check A12".into(),
+    ));
+    masters.push((
         lights.clone(),
         "the garage graded to its lights, as Blender hangs it".into(),
     ));
+    // Blender's renders reach the masters folder by themselves; the textures go from here, under
+    // the names the ledger gives.
+    for (path, _) in &masters {
+        keep(ctx, path)?;
+    }
 
     // 3. Blender: the three plates and the box sprites.
     let relief = matrix.to_string_lossy().to_string();
@@ -534,12 +545,24 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     for r in &rows {
         let _ = writeln!(md, "{r}");
     }
-    md.push_str("\n## 4K masters (`D:\\FH6\\dashes\\gt7_modular_tripod\\masters\\`, Drive as fallback)\n\nCopied by `--masters gt7_modular_tripod`, one sub-folder per job (`hero_gt7_modular_tripod_<stem>`).\n\n| Master | What it is |\n|---|---|\n");
+    md.push_str("\n## 4K masters (`D:\\FH6\\dashes\\gt7_modular_tripod\\masters\\`, Drive as fallback)\n\nCopied by `--masters gt7_modular_tripod`: the textures to `textures`, the renders to one sub-folder per job (`hero_gt7_modular_tripod_<stem>`).\n\n| Master | What it is |\n|---|---|\n");
     for (path, what) in &masters {
         let _ = writeln!(md, "| `{}` | {what} |", file_name(path));
     }
     img::write_file(&ctx.abs(&format!("{DIR}/ASSETS.md")), md.as_bytes())?;
     println!("  wrote {DIR}/ ({} runtime files + ASSETS.md)", rows.len() - 2);
+    Ok(())
+}
+
+/// Copies a texture to the masters folder, when the run asks for masters.
+fn keep(ctx: &Ctx, path: &Path) -> Result<()> {
+    let Some(masters) = &ctx.paths.masters else {
+        return Ok(());
+    };
+    let dir = masters.join("textures");
+    std::fs::create_dir_all(&dir).map_err(|e| io_err(&dir, e))?;
+    let to = dir.join(file_name(path));
+    std::fs::copy(path, &to).map_err(|e| io_err(&to, e))?;
     Ok(())
 }
 
