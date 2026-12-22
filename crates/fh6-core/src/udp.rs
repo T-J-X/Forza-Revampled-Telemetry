@@ -16,6 +16,7 @@ use crate::capture::PacketTap;
 use crate::config::TelemetryPorts;
 use crate::shift_learn::{LearnedRevs, ShiftLearner, ShiftPointsHandle};
 use crate::telemetry::{decode, FH6TelemetryData, PACKET_LEN};
+use crate::trip::{TripComputer, TripTotals};
 
 /// How long a stream may be silent before it counts as stale (menus, pause, alt-tab).
 pub const STALE_AFTER: Duration = Duration::from_millis(250);
@@ -46,6 +47,8 @@ pub struct TelemetryFrame {
     /// What the receive thread has learned of this car's revs ([`crate::shift_learn`]); all zeros
     /// for a synthetic frame (the OSD dyno), which never reaches the learner.
     pub learned: LearnedRevs,
+    /// The trip in this car up to this packet ([`crate::trip`]).
+    pub trip: TripTotals,
 }
 
 impl TelemetryFrame {
@@ -57,6 +60,7 @@ impl TelemetryFrame {
             seq: 0,
             race_resumed_at: None,
             learned: LearnedRevs::default(),
+            trip: TripTotals::default(),
         }
     }
 
@@ -152,6 +156,8 @@ struct ReceiveState {
     was_racing: bool,
     /// Learns each car's cut and shift points from the published packets (zero allocation).
     learner: ShiftLearner,
+    /// Counts the trip from the published packets, shown or not (zero allocation).
+    trip: TripComputer,
 }
 
 impl ReceiveState {
@@ -179,12 +185,14 @@ impl ReceiveState {
         self.last_received = Some(now);
         self.seq += 1;
         let learned = self.learner.update(&data);
+        let trip = self.trip.update(&data);
         Some(TelemetryFrame {
             data,
             received_at: Some(now),
             seq: self.seq,
             race_resumed_at: self.race_resumed_at,
             learned,
+            trip,
         })
     }
 }
@@ -296,6 +304,9 @@ impl TelemetryEngine {
         let forward = Arc::new(forward);
         let state = Arc::new(Mutex::new(ReceiveState {
             learner: ShiftLearner::with_store(self.shift_store.clone()),
+            // An engine restarted on new ports goes on with the trip: the reader still holds the
+            // last frame of the old one.
+            trip: TripComputer::resume(self.reader.latest().trip),
             ..ReceiveState::default()
         }));
 
@@ -552,6 +563,67 @@ mod tests {
             !f4.is_driving_active(t4 + Duration::from_millis(300)),
             "stale after 250 ms"
         );
+    }
+
+    #[test]
+    fn every_published_packet_counts_towards_the_trip_and_a_second_copy_does_not() {
+        let mut state = ReceiveState::default();
+        let t0 = Instant::now();
+        let mut trip = TripTotals::default();
+        for n in 0..=100u32 {
+            let data = FH6TelemetryData {
+                speed_ms: 20.0,
+                ..packet(1, 1_000 + 10 * n)
+            };
+            let at = t0 + Duration::from_millis(u64::from(10 * n));
+            let copy = data.clone();
+            trip = state.next_frame(PRIMARY, data, at).expect("published").trip;
+            assert!(state.next_frame(FALLBACK, copy, at).is_none());
+        }
+        assert!((trip.distance_m - 20.0).abs() < 1e-6, "20 m/s for a second: {trip:?}");
+        assert!((trip.driving_s - 1.0).abs() < 1e-6, "{trip:?}");
+    }
+
+    #[test]
+    fn an_engine_restarted_on_new_ports_goes_on_with_the_trip() {
+        let so_far = TripTotals {
+            car_ordinal: 0,
+            distance_m: 1_200.0,
+            driving_s: 60.0,
+            peak_power_w: 300_000.0,
+        };
+        let reader = TelemetryReader::new();
+        reader.publish(TelemetryFrame {
+            trip: so_far,
+            ..TelemetryFrame::empty()
+        });
+        // An OS-chosen free port, so the test does not depend on a running game.
+        let probe = UdpSocket::bind("127.0.0.1:0").expect("probe bind");
+        let port = probe.local_addr().expect("probe addr").port();
+        drop(probe);
+        let mut engine = TelemetryEngine::with_reader(
+            TelemetryPorts {
+                primary: port,
+                fallback: None,
+                forward: None,
+                all_interfaces: false,
+            },
+            reader,
+        );
+        engine.start().expect("engine starts");
+        let mut pkt = [0u8; PACKET_LEN];
+        pkt[0..4].copy_from_slice(&1i32.to_le_bytes());
+        pkt[4..8].copy_from_slice(&42u32.to_le_bytes());
+        pkt[256..260].copy_from_slice(&30.0f32.to_le_bytes());
+        let sender = UdpSocket::bind("127.0.0.1:0").expect("sender bind");
+        sender.send_to(&pkt, ("127.0.0.1", port)).expect("send");
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while engine.latest().seq == 0 && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(2));
+        }
+        let frame = engine.latest();
+        assert_eq!((frame.seq, frame.trip), (1, so_far));
+        engine.shutdown();
     }
 
     #[test]

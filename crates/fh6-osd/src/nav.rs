@@ -5,15 +5,17 @@
 //! frame. A, B, X and Y are stripped before anything looks at the buttons.
 //!
 //! - D-pad up/down moves the focus (wraps on a press, stops at the ends while held); left/right
-//!   adjusts. Held directions repeat after 280 ms, every 65 ms, then every 25 ms after 900 ms;
-//!   sliders also take bigger steps the longer they are held (×4 after 1.2 s, ×10 after 2.5 s).
+//!   adjusts. A held direction repeats at the pace of what it moves ([`crate::hold`]), and a held
+//!   slider rests on its default mark when it comes to it. Choices, switches and actions act once
+//!   for each press.
 //! - LB / RB switch tabs.
 //! - View or Menu goes back (closes the OSD). A button that is part of the OSD toggle acts on
 //!   release when it was held for less than the hold time, so holding it still closes the OSD
 //!   through the hold toggle and never does both.
 use crate::fit::CockpitFit;
+use crate::hold::{Fire, Pace, Repeater, DASH_EVERY, ROW_EVERY};
 use crate::keyboard::{KeyOutcome, Keyboard};
-use crate::model::{self, Ctx, EditState, RowId, RowKind, Tab};
+use crate::model::{self, Ctx, EditState, RowId, RowKind, RowList, SliderSpec, Tab};
 use crate::remap::{RemapCapture, RemapOutcome};
 use crate::revs::RevsBackend;
 use fh6_core::config::MASK_MANUAL_LOCK;
@@ -38,15 +40,6 @@ pub const LB: u16 = 0x0100;
 /// Right bumper.
 pub const RB: u16 = 0x0200;
 const DPAD: u16 = UP | DOWN | LEFT | RIGHT;
-
-/// First repeat after this long.
-pub const REPEAT_DELAY: Duration = Duration::from_millis(280);
-/// Repeat interval until [`REPEAT_FAST_AFTER`].
-pub const REPEAT_SLOW: Duration = Duration::from_millis(65);
-/// Repeat interval after [`REPEAT_FAST_AFTER`].
-pub const REPEAT_FAST: Duration = Duration::from_millis(25);
-/// When repeats speed up.
-pub const REPEAT_FAST_AFTER: Duration = Duration::from_millis(900);
 
 /// One frame of controller input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -80,87 +73,6 @@ pub struct NavOutput {
     pub revs: bool,
 }
 
-/// What the D-pad did this frame.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Fire {
-    /// The direction bit, or 0.
-    pub dir: u16,
-    /// Steps to apply (0 when nothing fired).
-    pub count: u32,
-    /// True for the press itself (not a repeat).
-    pub first: bool,
-    /// How long the direction has been held.
-    pub held_for: Duration,
-}
-
-/// Hold-to-repeat for the D-pad, with acceleration.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Repeater {
-    dir: u16,
-    since: Duration,
-    next: Duration,
-}
-
-impl Repeater {
-    /// Feeds one frame; returns what fired.
-    pub fn update(&mut self, held: u16, pressed: u16, now: Duration) -> Fire {
-        let fresh = pressed & DPAD;
-        if fresh != 0 {
-            let dir = [UP, DOWN, LEFT, RIGHT]
-                .into_iter()
-                .find(|b| fresh & b != 0)
-                .unwrap_or(0);
-            self.dir = dir;
-            self.since = now;
-            self.next = now + REPEAT_DELAY;
-            if held & dir == 0 {
-                // Pressed and released within one frame: one step, no repeat.
-                self.dir = 0;
-            }
-            return Fire {
-                dir,
-                count: 1,
-                first: true,
-                held_for: Duration::ZERO,
-            };
-        }
-        if self.dir == 0 || held & self.dir == 0 {
-            self.dir = 0;
-            return Fire::default();
-        }
-        let mut count = 0;
-        while now >= self.next && count < 6 {
-            count += 1;
-            let step = if self.next.saturating_sub(self.since) < REPEAT_FAST_AFTER {
-                REPEAT_SLOW
-            } else {
-                REPEAT_FAST
-            };
-            self.next += step;
-        }
-        if now >= self.next {
-            // Far behind (a stalled frame): drop the backlog instead of jumping.
-            self.next = now + REPEAT_FAST;
-        }
-        Fire {
-            dir: self.dir,
-            count,
-            first: false,
-            held_for: now.saturating_sub(self.since),
-        }
-    }
-}
-
-/// Slider step multiplier for a direction held for `held_for`.
-#[must_use]
-pub fn accel(held_for: Duration) -> i32 {
-    match held_for.as_millis() {
-        0..=1199 => 1,
-        1200..=2499 => 4,
-        _ => 10,
-    }
-}
-
 /// The controller's mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Mode {
@@ -185,11 +97,40 @@ pub struct Notice {
 /// How long notices stay up.
 pub const NOTICE_TIME: Duration = Duration::from_millis(2200);
 
+/// Which row of a tab has focus: the row itself, which keeps the focus when others come or go,
+/// and its place in the list.
+#[derive(Debug, Clone, Copy, Default)]
+struct Focus {
+    at: usize,
+    row: Option<RowId>,
+}
+
+impl Focus {
+    fn on(rows: &RowList, at: usize) -> Self {
+        Self { at, row: rows.get(at) }
+    }
+
+    /// Its place in `rows`. Where its row is gone it keeps the place, but Relearn hands it to the
+    /// car's Shift point: a second press on Right would turn the car's shift lights off on the row
+    /// above, and make the dash flash on the one below.
+    fn place(self, rows: &RowList) -> usize {
+        let find = |row| rows.as_slice().iter().position(|r| *r == row);
+        let gone = |row| find(RowId::CarShift).filter(|_| row == RowId::Relearn);
+        let at = self.row.and_then(|row| find(row).or_else(|| gone(row)));
+        at.unwrap_or(self.at).min(rows.len().saturating_sub(1))
+    }
+
+    /// Settles on the row it has in `rows`.
+    fn follow(&mut self, rows: &RowList) {
+        *self = Self::on(rows, self.place(rows));
+    }
+}
+
 /// The OSD's navigation and editing state.
 #[derive(Debug, Clone)]
 pub struct OsdController {
     tab: Tab,
-    focus: [usize; 5],
+    focus: [Focus; 5],
     mode: Mode,
     /// Edit state shared with the rows.
     pub edit: EditState,
@@ -213,7 +154,7 @@ impl OsdController {
     pub fn new() -> Self {
         Self {
             tab: Tab::Cluster,
-            focus: [0; 5],
+            focus: [Focus::default(); 5],
             mode: Mode::Browse,
             edit: EditState::default(),
             keyboard: Keyboard::default(),
@@ -248,15 +189,10 @@ impl OsdController {
         self.tab = tab;
     }
 
-    /// The focused row index on the active tab.
+    /// The focused row's index in `rows`, the active tab's rows now.
     #[must_use]
-    pub fn focus_index(&self) -> usize {
-        self.focus[self.tab.index()]
-    }
-
-    /// Sets the focused row index on the active tab (previews, tests).
-    pub fn set_focus_index(&mut self, i: usize) {
-        self.focus[self.tab.index()] = i;
+    pub fn focus_index(&self, rows: &RowList) -> usize {
+        self.focus[self.tab.index()].place(rows)
     }
 
     /// Jumps to `tab` and focuses `row` there (previews, tests). Returns false, focusing the
@@ -265,7 +201,7 @@ impl OsdController {
         self.tab = tab;
         let rows = model::rows(tab, self.ctx(cfg, fit));
         let found = rows.as_slice().iter().position(|r| *r == row);
-        self.set_focus_index(found.unwrap_or(0));
+        self.focus[tab.index()] = Focus::on(&rows, found.unwrap_or(0));
         found.is_some()
     }
 
@@ -273,7 +209,7 @@ impl OsdController {
     #[must_use]
     pub fn focused_row(&self, cfg: &AppConfig, fit: &dyn CockpitFit) -> Option<RowId> {
         let rows = model::rows(self.tab, self.ctx(cfg, fit));
-        rows.get(self.focus_index().min(rows.len().saturating_sub(1)))
+        rows.get(self.focus_index(&rows))
     }
 
     /// The mode.
@@ -415,17 +351,23 @@ impl OsdController {
                 }
             }
         }
-        let fire = self.repeater.update(held, pressed, now);
-        if fire.count == 0 {
-            return;
-        }
         let rows = model::rows(self.tab, self.ctx(cfg, &*fit));
+        let ti = self.tab.index();
+        self.focus[ti].follow(&rows);
+        let cur = self.focus[ti].at;
+        let pace = match (self.repeater.dir(), rows.get(cur)) {
+            (LEFT | RIGHT, Some(row)) => match model::kind(row, self.ctx(cfg, &*fit)) {
+                RowKind::Slider(spec) => Pace::Range(spec.steps()),
+                RowKind::Carousel => Pace::Every(DASH_EVERY),
+                _ => Pace::Once,
+            },
+            _ => Pace::Every(ROW_EVERY),
+        };
+        let fire = self.repeater.update(held, pressed, now, pace);
         let n = rows.len();
-        if n == 0 {
+        if fire.count == 0 || n == 0 {
             return;
         }
-        let ti = self.tab.index();
-        let cur = self.focus[ti].min(n - 1);
         match fire.dir {
             UP | DOWN => {
                 let d: i64 = if fire.dir == UP { -1 } else { 1 };
@@ -438,18 +380,15 @@ impl OsdController {
                         f = f.clamp(0, n as i64 - 1);
                     }
                 }
-                self.focus[ti] = f as usize;
+                self.focus[ti] = Focus::on(&rows, f as usize);
                 out.moved = true;
             }
             LEFT | RIGHT => {
                 let Some(row) = rows.get(cur) else { return };
                 let dir = if fire.dir == LEFT { -1 } else { 1 };
-                let kind = model::kind(row, self.ctx(cfg, &*fit));
-                let (times, mult) = match kind {
-                    RowKind::Slider(_) => (1, fire.count as i32 * accel(fire.held_for)),
-                    RowKind::Carousel => (fire.count, 1),
-                    _ if fire.first => (1, 1),
-                    _ => (0, 1),
+                let (times, mult) = match model::kind(row, self.ctx(cfg, &*fit)) {
+                    RowKind::Slider(spec) => (1, self.slide(row, spec, dir, fire, cfg, &*fit)),
+                    _ => (fire.count, 1),
                 };
                 for _ in 0..times {
                     let e = model::adjust_with(row, dir, mult, cfg, &mut self.edit, fit, revs);
@@ -463,8 +402,8 @@ impl OsdController {
                         self.start_remap(now);
                     }
                     if e.rows {
-                        let len = model::rows(self.tab, self.ctx(cfg, &*fit)).len();
-                        self.focus[ti] = self.focus[ti].min(len.saturating_sub(1));
+                        let rows = model::rows(self.tab, self.ctx(cfg, &*fit));
+                        self.focus[ti].follow(&rows);
                     }
                 }
             }
@@ -472,8 +411,32 @@ impl OsdController {
         }
     }
 
+    /// The steps slider `row` takes for `fire`. A held one that comes to its default lands on it
+    /// and rests, so the value the driver may want back needs no aim.
+    fn slide(
+        &mut self,
+        row: RowId,
+        spec: SliderSpec,
+        dir: i32,
+        fire: Fire,
+        cfg: &AppConfig,
+        fit: &dyn CockpitFit,
+    ) -> i32 {
+        let due = fire.count as i32;
+        let ctx = self.ctx(cfg, fit);
+        let from = model::slider_value(row, ctx);
+        let ahead = model::slider_default(row, ctx).map(|to| ((spec.snap(to) - from) / spec.step).round() as i32 * dir);
+        match ahead {
+            Some(steps) if !fire.first && (1..=due).contains(&steps) => {
+                self.repeater.rest();
+                steps
+            }
+            _ => due,
+        }
+    }
+
     fn type_name(&mut self, held: u16, pressed: u16, now: Duration, cfg: &mut AppConfig, out: &mut NavOutput) {
-        let fire = self.repeater.update(held, pressed, now);
+        let fire = self.repeater.update(held, pressed, now, Pace::Every(ROW_EVERY));
         for _ in 0..fire.count {
             match fire.dir {
                 UP => self.keyboard.move_focus(0, -1),
@@ -521,6 +484,7 @@ mod tests {
         ctl: OsdController,
         cfg: AppConfig,
         fit: ConfigOnlyFit,
+        revs: Box<dyn RevsBackend>,
         held: u16,
     }
 
@@ -533,22 +497,76 @@ mod tests {
                 ctl,
                 cfg,
                 fit: ConfigOnlyFit,
+                revs: Box::new(crate::revs::NoRevs),
                 held: 0,
             }
         }
 
+        /// A rig that shows every slider of the menu: the custom colour's, and those of a
+        /// 9,000 rpm car with revs of its own.
+        fn with_every_slider() -> Self {
+            let mut r = Self::new();
+            r.cfg.color_mode = fh6_core::config::ColorMode::Custom;
+            let mut revs = crate::revs::FixedRevs::car("Test car", 900.0, 9000.0, None);
+            revs.apply(crate::revs::RevsEdit::Mode(crate::revs::RevsMode::Manual));
+            r.ctl.edit.revs = revs.view();
+            r.revs = Box::new(revs);
+            r
+        }
+
+        fn sliders(&self) -> Vec<(Tab, RowId, model::SliderSpec)> {
+            let ctx = self.ctl.ctx(&self.cfg, &self.fit);
+            let mut out = Vec::new();
+            for tab in Tab::ALL {
+                for row in model::rows(tab, ctx).as_slice() {
+                    if let RowKind::Slider(spec) = model::kind(*row, ctx) {
+                        out.push((tab, *row, spec));
+                    }
+                }
+            }
+            out
+        }
+
+        /// Focuses the slider `row` with its value at one end: the low one for `dir` RIGHT.
+        fn at_the_far_end_from(&mut self, tab: Tab, row: RowId, dir: u16) {
+            assert!(self.ctl.focus_row(tab, row, &self.cfg, &self.fit));
+            let away = if dir == RIGHT { -1 } else { 1 };
+            model::adjust_with(
+                row,
+                away,
+                100_000,
+                &mut self.cfg,
+                &mut self.ctl.edit,
+                &mut self.fit,
+                &mut *self.revs,
+            );
+        }
+
+        fn value(&self, row: RowId) -> f32 {
+            model::slider_value(row, self.ctl.ctx(&self.cfg, &self.fit))
+        }
+
+        /// The focused row's place in the list.
+        fn at(&self) -> usize {
+            let rows = model::rows(self.ctl.tab(), self.ctl.ctx(&self.cfg, &self.fit));
+            self.ctl.focus_index(&rows)
+        }
+
         fn frame(&mut self, t: u64, press: u16, release: u16) -> NavOutput {
+            self.frame_at(MS(t), press, release)
+        }
+
+        fn frame_at(&mut self, now: Duration, press: u16, release: u16) -> NavOutput {
             self.held = (self.held | press) & !release;
             let input = NavInput {
                 held: self.held,
                 pressed: press,
                 released: release,
-                now: MS(t),
+                now,
                 toggle_mask: self.cfg.osd_toggle_mask,
                 hold_ms: self.cfg.osd_hold_ms,
             };
-            self.ctl
-                .step(&input, &mut self.cfg, &mut self.fit, &mut crate::revs::NoRevs)
+            self.ctl.step(&input, &mut self.cfg, &mut self.fit, &mut *self.revs)
         }
 
         fn tap(&mut self, t: u64, b: u16) -> NavOutput {
@@ -575,44 +593,230 @@ mod tests {
         let mut r = Rig::new();
         let last = model::rows(Tab::Cluster, r.ctl.ctx(&r.cfg, &r.fit)).len() - 1;
         r.tap(0, UP);
-        assert_eq!(r.ctl.focus_index(), last, "wrapped to the last Cluster row");
+        assert_eq!(r.at(), last, "wrapped to the last Cluster row");
         // Hold down: first press moves, repeats clamp at the end.
         r.frame(100, DOWN, 0);
-        assert_eq!(r.ctl.focus_index(), 0, "press wraps from the last row");
+        assert_eq!(r.at(), 0, "press wraps from the last row");
         for t in (116..2000).step_by(16) {
             r.frame(t, 0, 0);
         }
-        assert_eq!(r.ctl.focus_index(), last, "repeats stop at the end");
+        assert_eq!(r.at(), last, "repeats stop at the end");
     }
 
-    #[test]
-    fn repeat_timing_and_acceleration() {
-        let mut rep = Repeater::default();
-        assert_eq!(rep.update(RIGHT, RIGHT, MS(0)).count, 1);
-        assert_eq!(rep.update(RIGHT, 0, MS(270)).count, 0);
-        assert_eq!(rep.update(RIGHT, 0, MS(281)).count, 1);
-        assert_eq!(rep.update(RIGHT, 0, MS(346)).count, 1);
-        let late = rep.update(RIGHT, 0, MS(1500));
-        assert!(late.count >= 1 && late.held_for == MS(1500));
-        assert_eq!(rep.update(0, 0, MS(1516)).count, 0, "release stops it");
-        assert_eq!(accel(MS(100)), 1);
-        assert_eq!(accel(MS(1300)), 4);
-        assert_eq!(accel(MS(3000)), 10);
+    /// The time of frame `i` at `fps`.
+    fn frame_time(i: u32, fps: u32) -> Duration {
+        Duration::from_secs(1) * i / fps
     }
 
-    #[test]
-    fn held_slider_accelerates() {
-        let mut r = Rig::new();
-        assert!(r.ctl.focus_row(Tab::Fit, RowId::ClusterHeight, &r.cfg, &r.fit));
-        assert_eq!(r.ctl.focused_row(&r.cfg, &r.fit), Some(RowId::ClusterHeight));
-        r.frame(0, RIGHT, 0);
-        let one = model::slider_value(RowId::ClusterHeight, r.ctl.ctx(&r.cfg, &r.fit));
-        assert_eq!(one, 4.0);
-        for t in (16..3000).step_by(16) {
-            r.frame(t, 0, 0);
+    /// Holds `button` for `secs` and returns the times (s) at which `seen` changed.
+    fn changes<T: PartialEq>(r: &mut Rig, button: u16, fps: u32, secs: u32, seen: impl Fn(&Rig) -> T) -> Vec<f32> {
+        let mut last = seen(r);
+        let mut out = Vec::new();
+        for i in 0..fps * secs {
+            r.frame_at(frame_time(i, fps), if i == 0 { button } else { 0 }, 0);
+            let now = seen(r);
+            if now != last {
+                out.push(frame_time(i, fps).as_secs_f32());
+                last = now;
+            }
         }
-        let v = model::slider_value(RowId::ClusterHeight, r.ctl.ctx(&r.cfg, &r.fit));
-        assert_eq!(v, 240.0, "reaches the end within 3 s thanks to acceleration");
+        r.frame_at(frame_time(fps * secs, fps), 0, button);
+        out
+    }
+
+    /// The press at once, the first repeat after 280 ms, then one every `every` seconds, each
+    /// on the frame it falls due.
+    fn assert_steady(times: &[f32], every: f32, fps: u32, what: &str) {
+        let frame = 1.0 / fps as f32 + 1e-3;
+        assert!(times.len() > 3 && times[0] == 0.0, "{what}: {times:?}");
+        for (i, t) in times.iter().enumerate().skip(1) {
+            let due = 0.28 + (i - 1) as f32 * every;
+            assert!(
+                (due - 1e-3..=due + frame).contains(t),
+                "{what}: step {i} at {t} s, due at {due} s"
+            );
+        }
+    }
+
+    #[test]
+    fn a_held_slider_stands_near_where_the_thumb_let_go() {
+        // An eye and a thumb take about 250 ms from "there" to letting go.
+        let all = Rig::with_every_slider().sliders();
+        for row in [
+            RowId::ShiftPoint,
+            RowId::Redline,
+            RowId::CarShift,
+            RowId::Hue,
+            RowId::FovCockpit,
+            RowId::Scrim(0),
+            RowId::HoldTime,
+        ] {
+            assert!(all.iter().any(|(_, r, _)| *r == row), "{row:?} is a slider");
+        }
+        for (tab, row, spec) in all {
+            for (dir, fps) in [(RIGHT, 60), (RIGHT, 120), (LEFT, 60), (LEFT, 120)] {
+                let gone = |r: &Rig| {
+                    let share = spec.fraction(r.value(row));
+                    if dir == RIGHT {
+                        share
+                    } else {
+                        1.0 - share
+                    }
+                };
+                let mut r = Rig::with_every_slider();
+                r.at_the_far_end_from(tab, row, dir);
+                assert!(gone(&r) < 1e-3, "{row:?} starts at its end");
+                let mut middle = None;
+                let mut i = 0;
+                while middle.is_none_or(|m| frame_time(i, fps) <= m + MS(250)) {
+                    r.frame_at(frame_time(i, fps), if i == 0 { dir } else { 0 }, 0);
+                    if middle.is_none() && gone(&r) >= 0.5 {
+                        middle = Some(frame_time(i, fps));
+                    }
+                    i += 1;
+                    assert!(i < fps * 6, "{row:?} never reaches its middle");
+                }
+                let stands = gone(&r);
+                assert!(
+                    stands <= 0.625 + 1e-4,
+                    "{row:?} at {fps} fps: let go at the middle, it stands at {stands}"
+                );
+                // It still gets to the other end while you wait.
+                while gone(&r) < 0.999 {
+                    r.frame_at(frame_time(i, fps), 0, 0);
+                    i += 1;
+                    assert!(i < fps * 7 / 2, "{row:?} at {fps} fps: not at its end after 3.5 s");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_held_slider_rests_on_its_default_and_goes_on() {
+        let default = AppConfig::default().wheel_less_cockpit_fov;
+        for (dir, fps) in [(RIGHT, 60), (LEFT, 60), (RIGHT, 120), (LEFT, 120)] {
+            let mut r = Rig::new();
+            r.at_the_far_end_from(Tab::Fit, RowId::FovCockpit, dir);
+            let mut stood = 0;
+            for i in 0..fps * 4 {
+                r.frame_at(frame_time(i, fps), if i == 0 { dir } else { 0 }, 0);
+                stood += u32::from(r.value(RowId::FovCockpit) == default);
+            }
+            let rest = stood as f32 / fps as f32;
+            assert!((0.28..=0.36).contains(&rest), "it stood on {default} for {rest} s");
+            assert_eq!(
+                r.value(RowId::FovCockpit),
+                if dir == RIGHT { 110.0 } else { 40.0 },
+                "then it went on"
+            );
+        }
+        // Single presses walk straight through it, however quick.
+        let mut r = Rig::new();
+        assert!(r.ctl.focus_row(Tab::Fit, RowId::FovCockpit, &r.cfg, &r.fit));
+        r.cfg.wheel_less_cockpit_fov = default - 1.0;
+        for (i, want) in [default, default + 1.0, default + 2.0].into_iter().enumerate() {
+            r.tap(i as u64 * 40, RIGHT);
+            assert_eq!(r.value(RowId::FovCockpit), want);
+        }
+        // Off the default a hold leaves at once: the press, and the first repeat after 280 ms.
+        let mut r = Rig::new();
+        assert!(r.ctl.focus_row(Tab::Fit, RowId::FovCockpit, &r.cfg, &r.fit));
+        let times = changes(&mut r, RIGHT, 120, 1, |r| r.value(RowId::FovCockpit).to_bits());
+        assert!(times[0] == 0.0 && (0.279..0.29).contains(&times[1]), "{times:?}");
+    }
+
+    #[test]
+    fn turning_round_starts_slowly_again() {
+        // Lead · Design, 2026-12-22: an overshoot is put right in small steps.
+        let mut r = Rig::with_every_slider();
+        r.at_the_far_end_from(Tab::Colour, RowId::Hue, RIGHT);
+        for i in 0..120 {
+            r.frame_at(frame_time(i, 60), if i == 0 { RIGHT } else { 0 }, 0);
+        }
+        let past = r.value(RowId::Hue);
+        let mut back = Vec::new();
+        for i in 120..150 {
+            let turn = i == 120;
+            r.frame_at(
+                frame_time(i, 60),
+                if turn { LEFT } else { 0 },
+                if turn { RIGHT } else { 0 },
+            );
+            back.push((past - r.value(RowId::Hue)) / 2.0);
+        }
+        assert_eq!(
+            (back[0], back[16]),
+            (1.0, 1.0),
+            "the press is one step, then the usual wait"
+        );
+        assert!(
+            (3.0..=6.0).contains(&back[29]),
+            "about ten steps a second at first: {back:?}"
+        );
+    }
+
+    #[test]
+    fn a_held_list_goes_a_row_every_tenth_of_a_second() {
+        for fps in [60, 120] {
+            for (tab, dir) in [(Tab::Fit, DOWN), (Tab::Cluster, DOWN)] {
+                let mut r = Rig::with_every_slider();
+                r.ctl.set_tab(tab);
+                let times = changes(&mut r, dir, fps, 3, Rig::at);
+                assert_steady(&times, 0.1, fps, "down the list");
+                let last = model::rows(tab, r.ctl.ctx(&r.cfg, &r.fit)).len() - 1;
+                assert_eq!(
+                    (r.at(), times.len()),
+                    (last, last),
+                    "one row at a time, to the last one"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_held_cluster_card_shows_each_dash_for_a_moment() {
+        for fps in [60, 120] {
+            let mut r = Rig::new();
+            assert!(r.ctl.focus_row(Tab::Cluster, RowId::Cluster, &r.cfg, &r.fit));
+            let times = changes(&mut r, RIGHT, fps, 3, |r| model::theme_for_view(&r.cfg, View::Cockpit));
+            assert_steady(&times, 0.3, fps, "the Cluster card");
+        }
+    }
+
+    #[test]
+    fn a_held_direction_on_the_keyboard_goes_a_key_every_tenth_of_a_second() {
+        for fps in [60, 120] {
+            let mut r = Rig::new();
+            r.ctl.start_keyboard(&r.cfg);
+            let times = changes(&mut r, RIGHT, fps, 1, |r| r.ctl.keyboard().focused());
+            assert_steady(&times, 0.1, fps, "the keyboard");
+        }
+    }
+
+    #[test]
+    fn a_stalled_frame_never_makes_a_hold_jump() {
+        // Hold down the list for half a second, then a frame that comes 700 ms late.
+        let mut r = Rig::new();
+        r.ctl.set_tab(Tab::Fit);
+        for i in 0..30 {
+            r.frame_at(frame_time(i, 60), if i == 0 { DOWN } else { 0 }, 0);
+        }
+        let before = r.at();
+        r.frame(1200, 0, 0);
+        assert!(r.at() <= before + 1, "from row {before} to row {}", r.at());
+        // The same on the longest slider, at its full speed.
+        let mut r = Rig::with_every_slider();
+        r.at_the_far_end_from(Tab::Colour, RowId::Hue, RIGHT);
+        for i in 0..90 {
+            r.frame_at(frame_time(i, 60), if i == 0 { RIGHT } else { 0 }, 0);
+        }
+        let before = r.value(RowId::Hue);
+        r.frame(2200, 0, 0);
+        assert!(
+            r.value(RowId::Hue) - before <= 358.0 / 8.0,
+            "from {before} to {}",
+            r.value(RowId::Hue)
+        );
     }
 
     #[test]
@@ -645,11 +849,11 @@ mod tests {
             assert_eq!(o, NavOutput::default(), "{b:#06x}");
         }
         assert_eq!(r.ctl.tab(), Tab::Cluster);
-        assert_eq!(r.ctl.focus_index(), 0);
+        assert_eq!(r.at(), 0);
         assert_eq!(r.cfg, before);
         // ABXY held together with the D-pad: only the D-pad counts.
         r.frame(1000, DOWN | 0x1000, 0);
-        assert_eq!(r.ctl.focus_index(), 1);
+        assert_eq!(r.at(), 1);
     }
 
     #[test]
@@ -811,6 +1015,24 @@ mod tests {
             assert!(!r.tap(1100 + i as u64 * 100, b).changed);
         }
         assert_eq!(model::theme_for_view(&r.cfg, View::Cockpit), now);
+    }
+
+    #[test]
+    fn the_face_light_steps_once_per_press_and_never_on_a_gearbox_button() {
+        let mut r = Rig::new();
+        r.cfg.cockpit_hud_style = fh6_core::ClusterTheme::T50Floodlit;
+        r.ctl.open(&r.cfg, View::Cockpit);
+        assert!(r.ctl.focus_row(Tab::Cluster, RowId::FaceLight, &r.cfg, &r.fit));
+        assert!(r.frame(0, RIGHT, 0).changed);
+        assert_eq!(r.cfg.face_light, fh6_core::FaceLight::Dim);
+        for t in (16..1000).step_by(16) {
+            assert!(!r.frame(t, 0, 0).changed, "still held at {t} ms");
+        }
+        r.frame(1016, 0, RIGHT);
+        for (i, b) in [0x1000u16, 0x2000, 0x4000, 0x8000, 0xF000].into_iter().enumerate() {
+            assert!(!r.tap(1100 + i as u64 * 100, b).changed, "button {b:#06x}");
+        }
+        assert_eq!(r.cfg.face_light, fh6_core::FaceLight::Dim);
     }
 
     #[test]

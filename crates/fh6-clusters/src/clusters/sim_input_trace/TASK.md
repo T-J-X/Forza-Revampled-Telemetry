@@ -1,83 +1,81 @@
 # SimInputTrace: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+The dash's chat keeps this page current. "Done" is `yes` or `no`, and only with the evidence in hand.
 
-## State on 2026-12-01
+## Now
 
-- Status on `main`: ☐ not started; `mod.rs` draws the shared scaffold.
-- Research: `RESEARCH.md` written by pre-research on 2026-11-28; benchmark images on D:.
-- Board: none. Assets: the pre-build kit (carrier swatch, LED sprites, matte grain); no bespoke asset.
-- Code: scaffold only. Goldens: eight of the scaffold frame (cockpit and hood).
-- Thread, branch, pull request: none.
+- Stage: plates
+- Board r5.1 (cockpit and hood) and the compact layout have the R0 pass: Lead · Design, 2026-12-22, 07:48 UTC, four yes. Two notes came with it, and both are in the code: a shift number fades out over its last 40 px (`geom.rs`), and the limiter look follows the kit's hold, `sig.limiter_held` (`f536d8fd`).
+- That review looked at still pictures, and the 45 degree stripes fail the flash rule as soon as the chart moves ([AGENTS.md](AGENTS.md), "Who you are"). Board r5.2 changes only what moves on the chart. It has the R0 pass in all three layouts: Lead · Design, 2026-12-22, 11:17 UTC, five times yes.
+- The plate recipe has all three scenes, the compact one since 08:46 UTC (`f55799f1`). r5.1 changed type only, so the plates wait for the 3070, not for a board; `asset-forge` comes from the branch's GitHub run. A ComfyUI look test of the metal (4 prompts, 2 seeds) stood 24th in the local lane at 09:29.
+- On `main`: the scaffold, its eight goldens, the prebuild kit and an empty recipe.
+- Pushed as draft PR 186: the recipe, `trace.rs`, `revs.rs` and `geom.rs`, with their tests (head `60f3d9d8`, 09:19 UTC). GitHub's check of that head is red in one shared test only, which names other dashes and is corrected in `1015367c` on `claude/limiter-style` (orch-github, 09:58).
+- Shared code: `keeps_over_view_change` (PR 179) and the driven run-up (PR 182) go in one check and one push, right after the stack of PR 176, PR 177 and PR 180 (Coordinator, 08:36 UTC). The one test that failed in that check was the Coordinator's own and is corrected in `1015367c`: merge it and push. The goldens wait for the Coordinator's ring (09:12).
+- Needs: the 3070 and a review for the plates, then WSL goldens, then a panel seat. GitHub runs the tests; `bench-render` and the live bench need a build slot here.
+- These pages were rewritten on 2026-12-21 from `ad1b3951` (`claude/orch-motorsport-dc3a69`) and corrected on 2026-12-22. The old ones are in `D:\FH6\dashes\sim_input_trace\archive\pages_2026-12-21\`.
 
-## Audit 2026-12-01
+## Next action
 
-No findings recorded for this dash.
+Start item 5 with the chart as r5.2 shows it, the traces first, then the numbers and the print. They are light on black glass and touch no plate, so Lead · Design lets this code start before stage 4 (2026-12-22, 11:17 UTC, on the four terms in section 2 of `D:\FH6\orchestrators\BRIEFING.md`). The rail, the frame and the lenses wait for their plates. It needs no lane: GitHub runs the tests at every push. Proof: a green run on the pushed head, with one test for the stripes and one for the left turn.
 
-Design sign-off issue: not opened yet (2026-12-01)
+## Left, in order
 
-## What is left, in order
+Item 1 is done. Items 2 to 4 can run side by side, and the chart, the numbers and the print of item 5 with them. The rest of item 5 needs 4; item 6 needs 3 and 5.
 
-### 1. Open the thread
-Post the introduction with `DASH SimInputTrace` as its first line, the task, the rule files and what done looks like. Render the scaffold with `preview-export --cluster SimInputTrace` and keep its `02_mid_cruise` as the "before". Open a draft pull request with the first push.
-- Done when: the introduction is posted, the before render is kept, and a draft pull request exists.
+### 1. One small board round for what moves
+Lane: a review, Penpot
+Board r5.2 changes nothing Lead · Design had passed but what moves on the chart, in both views and the compact layout. Its eight changes, and the flicker counted on 78 moving frames, are in `D:\FH6\orchestrators\reviewers\requests\20261222-1048_SimInputTrace_board_r5.2.md`. The five answers are in `D:\FH6\dashes\sim_input_trace\boards\r5.1_review_orch-reviewers\FINDINGS.md`.
+Done when: Lead · Design has passed r5.2 in all three layouts, the audit finds nothing but the last lens, and the P2 post is up.
+- Done: yes. R0 pass at 11:17 UTC, P2 post at 10:41 UTC. Besides the last lens the audit finds only lines and letters that pass a pixel, on 8.5% of a 10 degree field at most (the limit is 25%).
+
+### 2. A green check of what is pushed
+Lane: none
+The recipe, `trace.rs`, `revs.rs` and `geom.rs` are on the branch, without the shared ledgers. Merge `1015367c` and push: GitHub runs their tests and clippy at every push. Once that run is green, the chat's old ticket in the PC's build lane can go (`gpu-lock cancel`).
+Done when: the run is green on the pushed head, and a test shows that the recipe's sizes equal those in `geom.rs` in all three layouts.
 - Done: no
 
-### 2. Step 1: check and extend the research
-Check every RESEARCH.md point at its source; capture references 7 to 10; compare RaceLab's overlay with irdashies from owner captures and record which one the review measures. Add the five-golden notes, the sibling check against `SimPitWall`, `RackFocus` and `BoschDdu`, and DGM10 sources.
-- Done when: RESEARCH.md says what was checked, corrected and added, with sources, and its LIBRARY GAP lines have gone to the coordinator.
+### 3. The two shared changes
+Lane: WSL goldens
+Both are written and go to `main` together, in the place the Coordinator gave them (`D:\FH6\orchestrators\MERGE-ORDER.md`). Push only on the Coordinator's word, and only when the head ahead of yours is on `main` (`git merge-base --is-ancestor <that head> origin/main` exits 0).
+- `keeps_over_view_change` (draft PR 179): today every change of camera rebuilds the dash and empties the trace.
+- A driven run-up before each review state (draft PR 182): today a still holds half a second of flat line in an 8 s window. WindshieldHud (07:08 UTC), TreadSeismograph (07:18, newer code 08:03) and Lightpainter (07:33) wrote what they need from it in `D:\FH6\orchestrators\mail\SimInputTrace.md`.
+
+Done when: both are on `main`, no golden of a dash that did not opt in has changed, and the Coordinator has both commits.
 - Done: no
 
-### 3. Step 1: settle the open questions
-Decide, with reasons in RESEARCH.md: the 64 Hz time base and the catalog and `spec.md` wording to fix (item 1); the hood window (1024 bins at 125 px/s recommended, item 2); the hood LED row and whether gear (cap 150 at least) and speed fit beside the 1500 px window (item 3); trace roles `go`, `warning`, `primary`, `secondary` with the brake area at rank 4 (item 4); straight segments, no spline (item 5); LED banding, for example 6 / 6 / 4 (item 6); a still idle (item 7); `LOCK` and `SPIN` from slip ratio after check C (item 8); the previous-lap ghost and AI-brake ticks (item 9).
-- Done when: each of RESEARCH.md section 9 items 1 to 11 has a recorded choice.
+### 4. Plates and light sprites to the film's bar
+Lane: the 3070, a review
+First a look test at 3x, cockpit, one key light: a stretch of rim, one lens, a piece of glass. If lip, ledge, land and wall cannot be counted on it, the 4 px rim is too thin; ask Lead · Design for a wider one before the full render. Then the macro, the cockpit, the hood, the compact scene and the light sprites in one booking, one row to Tools · Asset check with the FG answers and a photo of real bead-blasted hard anodise, and one stage 4 request.
+Done when: Asset check passes the macro, the plates and the sprites, an unlit cap measures 0.20 or less, and Lead · Design passes stage 4 at 1:1 beside `D:\FH6\shared\references\film-bar_2026-12-21\03-black-titanium-G04621.png`.
 - Done: no
 
-### 4. Step 1b: reuse gate
-Run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 and write the inventory into RESEARCH.md: the kit, `PathRibbon`, `race`, `shift`, `tach`, `hero_gear`, `speed`, `label`, the blue-noise tile, the hero library's anodised and LED-cap parts.
-- Done when: the inventory is in RESEARCH.md.
+### 5. Draw it in code
+Lane: a build slot, the 3070
+The trace first, measured before anything else is drawn: three whole polylines were worked out at about 4.3 ms, so they go out in pieces of 8. The stripes of the limiter lane and of the trail braking run along the travel, as on r5.2 (Lead · Design, 2026-12-22, no. 98). A left turn goes up, as on r5.2 (Lead · Design, 2026-12-22, no. 99). Then the rest of r5.2 over the plates, in the cockpit, on the hood and compact, with the telemetry matrix row in the same commit.
+Done when: `bench-render` shows the traces inside the GPU budget at 4K, `dash_gates` passes, and the first render lies beside r5.2 at 1:1, posted as P6.
 - Done: no
 
-### 5. Step 1: measure the trace cost
-Before anything else is built (brief), draw three traces of 512 bins as `PathRibbon` height fields and in chunks of 8 segments in a test frame and record the GPU time of each in RESEARCH.md.
-- Done when: RESEARCH.md holds both measurements and the chosen method.
+### 6. Verify
+Lane: a build slot, the 3070, WSL goldens
+One `preview-export` run gives the pictures for all of it: the flash audit on a moving chart (a limiter hold and a trail braking, both views), a seeded blind read, static parts on a full-throttle pull, top gear with `no_shift_cue`, a low-rev and a high-rev car, an EV, the hood over `#B9BDC2`. One live run then covers the bench and a change of camera in mid-corner.
+Done when: only the last lens strobes, the live bench is inside the budget when active, parked and dimmed, and the goldens match twice on lavapipe in WSL.
 - Done: no
 
-### 6. Step 2: Penpot board
-On page `07 · SimInputTrace`, draw both views at 3840 × 2160 with their guides on a strict grid: the 16-LED row in its carrier, the rev bar, gear and speed, the trace window with throttle line, brake area and steering line, live bars and steering tick at its right edge, labels and the 1 s grid, in four states per view, plus the shift mark, `COAST` gap bracket and limiter hatch as motion notes. Write the page and board IDs into README.md; add the `Geom` tables to `mod.rs`. Export to `D:\FH6\dashes\sim_input_trace\boards\`.
-- Done when: the board has four states per view, the IDs are in README.md, and the exports are on D:.
+### 7. Handover, closing review, panel, merge
+Lane: a review, a panel seat, WSL goldens
+Done when: every closing line has its answer, each confirmed finding of the panel is fixed, and `MERGED SimInputTrace` is posted.
 - Done: no
 
-### 7. Steps 3 and 4: ComfyUI and Blender
-Make the etched anti-glare cover glass macro (ComfyUI, raw material words) and the anodised frame-edge profile strip and LED carrier (Blender, three light azimuths) through asset-forge on the cloud lane; vet the kit and the new assets at 1:1. Rows in the folder `ASSETS.md`, masters in `D:\FH6\dashes\sim_input_trace\masters\`.
-- Done when: both bespoke assets are in `assets/clusters/sim_input_trace/` with rows and masters.
-- Done: no
+## While you wait
 
-### 8. Step 5: first build and direction check
-Replace the scaffold with a first module: the rendered carrier and LEDs, the window's frame edge, the traces roughed in from the bins. Render `02_mid_cruise` in both views, post the first-build update, then run the DC review and post `DIRECTION CHECK SimInputTrace` with the decision.
-- Done when: the direction check is posted and its decision and findings are in the handover draft.
-- Done: no
+- Add the compact layout to `geom.rs`, with the sizes of the recipe's `COMPACT`, and a test that the two agree.
+- Add two tests to `geom.rs`: marks 8 s apart stay 1000 px apart, and traces, marks and stripes move the same distance in a frame at 60, 120 and 144 Hz. Write the pieces of 8 for a trace beside them as plain data, cut at breaks and where a pedal is up.
+- Find a photo of a bead-blasted, hard-anodised black housing, best a race display's case, and note its link for the FG1 sheet. `D:\FH6\dashes\sim_input_trace\research\references\` holds only pictures of overlays.
+- Check the plot of PR 182's run-up (`D:\FH6\dashes\sim_input_trace\renders\2026-12-22_run-up\review_drive_4_states.png`): a pull through one upshift, a braking with an early peak and a long bleed into a bend, an overlap, a coast and a stay on the limiter each have to be in the window of one state.
+- Carry section 11 of the research over from `claude/orch-motorsport-dc3a69` and add the stripe test to it; write the telemetry matrix row (`accel`, `brake`, `steer`); answer the RL and FG lines that r5.1 and the recipe already settle.
 
-### 9. Step 6: build
-Finish the cluster: the 64 Hz bins in fixed rings from `FrameInput.t`, the three traces and the optional G trace, the sub-pixel scroll, shift marks with up or down notches, the limiter hatch, `COAST` and the coast-gap bracket, the break mark after a stale stream, the LED fill and strobe, the replacements of RESEARCH.md section 5 once their fields pass check C. Keep `update()` and `draw()` allocation-free.
-- Done when: every part of the board is drawn from live telemetry in both views and the sequence shows the shift mark and the strobe.
-- Done: no
+## Open questions
 
-### 10. Step 7: verify
-Write the time-base tests (RESEARCH.md section 4), run `preview-export`, the goldens on lavapipe in WSL twice, `dash_gates`, clippy and rustfmt, the parked-state GPU measure in both views, the view-switch memory check and the live bench against a scaffold baseline.
-- Done when: every step 7 command passes with its output saved for the handover, GPU under 0.5 ms in both views and CPU share under 0.3 ms.
-- Done: no
-
-### 11. Steps 8 and 9: product page and handover
-Generate `mockups/SimInputTrace/index.html`; check the OSD carousel, the car-brand logo and the custom name in `preview-export --osd`. Write `HANDOVER.md` from the template with the before and after pair, perf numbers, assets, masters, departures and the fields that wait for check C.
-- Done when: the product page exists and HANDOVER.md has every section of the template.
-- Done: no
-
-### 12. Step 10: closing review, panel, merge
-Walk the closing checklist (lines 1 to 44), run the review skills once each, run the six-lead panel and its checker, fix what they confirm, then merge by AGENTS.md rule 16 and post the `MERGED SimInputTrace` line with the `origin/main` head.
-- Done when: the Done rule holds on `origin/main`.
-- Done: no
-
-## Review loop (2026-12-09)
-
-One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+| Question | Who answers | Since |
+|---|---|---|
+| Do clutch, handbrake, slip and rumble read right in the game, is `steer` positive to the right, and does `accel` dip on a shift? Their marks stay out until then. | a check against the real game | 2026-11-28 |
