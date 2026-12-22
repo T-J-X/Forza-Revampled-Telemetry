@@ -25,7 +25,7 @@ bash ~/Documents/Dash_Tools/bin/gh-check.sh --goldens --pictures <an empty folde
 
 It asks for the run (`gh workflow run goldens.yml --ref <branch>`), waits and prints the verdict. The run does three things on one machine:
 
-1. **Twice:** your branch draws every picture two times. The bytes must be the same.
+1. **Twice:** your branch draws every picture two times, the second time with the dashes in another order. The bytes must be the same.
 2. **Check:** where git holds other bytes for a picture, the test compares the two within its own tolerance.
 3. **Main:** `main`'s code is built in the same place and draws them too. A picture whose bytes your branch changes must be in git with exactly the new bytes. So a change in shared code can no longer move another dash's picture unnoticed.
 
@@ -58,15 +58,15 @@ The test device is DX12 only, so the WSL build needs two local edits:
 
 Before committing, undo them (`git checkout -- Cargo.toml Cargo.lock crates/fh6-gpu/src/context.rs`) and stage the golden PNGs by explicit path. A Windows build in the same folder needs them undone too.
 
-## In WSL: writing and checking the goldens
+## In WSL: writing and checking a dash's goldens
 
 From the worktree root in Git Bash (WSL starts in the same folder), with the build through the gpu-lock `build` lane (lavapipe uses the CPU, not the card):
 
 ```
-gpu-lock.exe run --lane build --thread "<thread>" --job "lavapipe goldens" -- wsl.exe -u root -e bash -lc 'set -eo pipefail; . ~/.cargo/env; command -v cargo; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json CARGO_TARGET_DIR=/mnt/d/fh6-targets/wsl-<worktree> CARGO_BUILD_JOBS=4; FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters --test golden_images -- --test-threads=1 --nocapture'
+gpu-lock.exe run --lane build --thread "<thread>" --job "lavapipe goldens <snake_name>" -- wsl.exe -u root -e bash -lc 'set -eo pipefail; . ~/.cargo/env; command -v cargo; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json CARGO_TARGET_DIR=/mnt/d/fh6-targets/wsl-<worktree> CARGO_BUILD_JOBS=4; FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters --test golden_images <snake_name> -- --nocapture'
 ```
 
-- **Always the whole set, and one test at a time (`--test-threads=1`), about 80 seconds.** All dashes share one sheet of letters, which fills in the order in which they are drawn, and the bytes depend on that order. Measured on 2026-12-22: with cargo's default threads 35 of 392 pictures differed one time and 46 the next; one dash drawn by its name gave other bytes too. It is a few pixels by one or two levels, which no eye sees and the byte check does.
+- **One dash by its name, or the whole set: the bytes are the same.** Every dash's test starts with an empty glyph atlas (`Fonts::forget_glyphs`, since 2026-12-22). Before that all dashes shared one, and what a dash drew depended on the dashes before it: two typefaces added to one dash changed 14 pictures of five others, and the atlas was so full that ValkyrieLmp1 lost letters.
 
 - **Run it as root (`-u root`).** The toolchain is installed for root only (`/root/.cargo/bin`), and since 2026-12-08 WSL's default user is no longer root. Without `-u root`, cargo is not found. A script that then prints SHA-256 lines shows the old PNGs and can still exit 0, so nothing is written or checked (seen on 2026-12-08). `set -eo pipefail` and `command -v cargo` make a missing toolchain fail the job.
 - **Proof that it ran:** the log shows cargo `Compiling` or `Finished` lines and the `image goldens:` line below. A SHA-256 list alone proves nothing.
