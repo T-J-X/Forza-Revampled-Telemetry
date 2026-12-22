@@ -779,5 +779,7 @@ pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
     Box::new(SkylineR34Mfd::new(setup))
 }
 
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod looks;
 #[cfg(test)]
 mod tests;

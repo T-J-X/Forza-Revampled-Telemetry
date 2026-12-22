@@ -45,7 +45,7 @@ const GEAR: [f32; 2] = [108.0, 88.0];
 const GLASS: [f32; 3] = [0.80, 0.285, 0.53];
 const SPEED: f32 = 45.0;
 /// Its three cells stand this much closer than the face's own (em).
-const CLOSE: f32 = -0.07;
+const CLOSE: f32 = -0.126;
 
 /// A needle's lit bar: three places along it (tail, waist, tip) and half its width there.
 const BAR: [[f32; 2]; 3] = [[-0.23, 0.0235], [0.42, 0.0165], [0.85, 0.0085]];
