@@ -21,9 +21,7 @@
 //! | `hands.rs` | how the needles move |
 //! | `page.rs` | the centre page and the trip's figures |
 //! | `draw.rs` | the drawing |
-//!
-//! The rings, the faces and the page's picture are plates. They join when they have passed Lead ·
-//! Design's look check; until then a dial has no ring.
+//! | `plates.rs` | the ring, the faces and the page's picture, and the red light on them |
 //!
 //! No housing and AMG red by default: the `amgMbux` palette, which the car's brand never changes
 //! ([`palette`]), so the shift light has the same red in every car, as on the real display.
@@ -32,6 +30,7 @@ mod geom;
 mod hands;
 mod lights;
 mod page;
+mod plates;
 
 use crate::common::{face_light, GearGlyph};
 use crate::housing;
@@ -47,6 +46,7 @@ use geom::{fuel_fraction, tyre_fraction, Scale, A0, K, SPEEDO, SWEEP, TACH};
 use hands::{Hand, LongScale, RevHand, Revs};
 use lights::{Lamps, Stage};
 use page::{Page, TripText};
+use plates::{Dial, Plates};
 
 /// The AMG MBUX dashes' own default palette (tokens `palettes.amgMbux`: AMG red).
 const PALETTE_KEY: &str = "amgMbux";
@@ -158,6 +158,7 @@ impl Gauge {
 #[derive(Debug, Clone)]
 pub struct AmgMbuxClassic {
     faces: Faces,
+    plates: Plates,
     /// The driver's own font for the figures, when they chose one.
     users_font: Option<FontId>,
     own_palette: Palette,
@@ -211,6 +212,7 @@ impl AmgMbuxClassic {
         let own_palette = Palette::family(t, PALETTE_KEY);
         Self {
             faces,
+            plates: Plates::load(setup),
             users_font: None,
             own_palette,
             face_light: FaceLight::Real,
@@ -346,11 +348,13 @@ impl Cluster for AmgMbuxClassic {
             self.draw_page(p);
             p.scoped(|p| {
                 p.translate(SPEEDO);
+                self.draw_dial(p, Dial::Speed);
                 p.scale(K);
                 self.draw_speedometer(p);
             });
             p.scoped(|p| {
                 p.translate(TACH);
+                self.draw_dial(p, Dial::Revs);
                 p.scale(K);
                 self.draw_rev_counter(p);
             });
@@ -359,7 +363,8 @@ impl Cluster for AmgMbuxClassic {
     }
 
     fn animating(&self) -> bool {
-        self.sig.on_limiter
+        // The strobe's clock also runs while a breath holds through the engine's bounce.
+        self.strobe.running()
             || self.gear.animating()
             || !self.speed_hand.stands_on(self.sig.speed, 0.05)
             || self.rev_hand.moving(self.sig.rpm, 2.0)

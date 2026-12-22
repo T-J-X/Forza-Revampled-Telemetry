@@ -43,6 +43,14 @@ pub(super) const BLOCK_OUT: f32 = 194.0;
 pub(super) const BLOCK_GAP: f32 = 0.9;
 pub(super) const BLOCK_SWEEP: f32 = 6.6;
 
+/// The ring round a dial: its inner edge, where its narrow land meets its chamfer, its outer edge,
+/// and how far either side of 12 o'clock it runs. The face lies inside it.
+pub(super) const RING_IN: f32 = 206.2;
+pub(super) const RING_LAND: f32 = 207.55;
+pub(super) const RING_R: f32 = 211.0;
+pub(super) const RING_END: f32 = 146.4;
+pub(super) const FACE_R: f32 = 205.5;
+
 /// The gauge in a ring's open bottom: its left end (empty, cold), its right end (full, hot), its
 /// radii and how far the hooks at its ends reach in, as measured on the car.
 pub(super) const GAUGE_LEFT: f32 = 212.8;

@@ -13,8 +13,8 @@ use fh6_core::FaceLight;
 use fh6_kit::color::{linear_to_srgb, srgb_to_linear};
 use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::{
-    vec2, Align, Cap, Color, Gear, Gradient, Painter, Palette, Rect, Shape, SpeedUnit, StackStr, Stroke, TextStyle,
-    Vec2,
+    vec2, Align, Cap, Color, Gear, Gradient, Painter, Palette, Rect, Shadow, Shape, SpeedUnit, StackStr, Stroke,
+    TextStyle, Vec2,
 };
 use std::fmt::Write as _;
 
@@ -36,8 +36,8 @@ const STRIP: [&str; 4] = ["P", "R", "N", "D"];
 #[derive(Debug, Clone, Copy, Default)]
 pub(super) struct Inks {
     /// The dials' red, the same when lit, and the shift block's two pinks (inner and outer edge).
-    red: Color,
-    lit: Color,
+    pub red: Color,
+    pub lit: Color,
     hot: [Color; 2],
     /// The needle's core, the warm bar under the gear, the limiter's block, a gauge that warns.
     core: Color,
@@ -45,7 +45,7 @@ pub(super) struct Inks {
     block: Color,
     amber: Color,
     /// Live figures, and the trip's quieter ones.
-    live: Color,
+    pub live: Color,
     figure: Color,
     /// Print: numerals, a gauge's marks (and its 1, which is so thin that it needs a step more),
     /// units, labels, the logo.
@@ -55,10 +55,12 @@ pub(super) struct Inks {
     unit: Color,
     print: Color,
     logo: Color,
+    /// The star at a needle's tip.
+    pub star: Color,
     /// The two lines round the centre page.
     line: Color,
     /// The unlit hairlines behind a scale.
-    hairline: Color,
+    pub hairline: Color,
     /// A gauge: its light, its empty body and that body's inner edge; the last two and its print
     /// with no data.
     tank: Color,
@@ -67,7 +69,7 @@ pub(super) struct Inks {
     body_off: Color,
     edge_off: Color,
     print_off: Color,
-    black: Color,
+    pub black: Color,
 }
 
 impl Inks {
@@ -91,6 +93,7 @@ impl Inks {
             unit: print(0.42),
             print: print(0.36),
             logo: print(0.18),
+            star: Color::WHITE,
             line: print(0.18),
             hairline: Color::linear(ink.r * 0.474, ink.g * 0.587, ink.b * 0.726, 1.0),
             tank: grey(0.62),
@@ -119,8 +122,22 @@ fn tint(color: Color, white: f32) -> Color {
 }
 
 /// `color` at a board opacity.
-fn thin(color: Color, opacity: f32) -> Color {
+pub(super) fn thin(color: Color, opacity: f32) -> Color {
     color.fade(srgb_to_linear(opacity.clamp(0.0, 1.0)))
+}
+
+/// A soft light (or dark) round a shape. The board blurs in sRGB, where the kit's shadow keeps to
+/// linear light: a blur of the board is a `sigma` of about 0.8 of it here, drawn in by `spread`.
+pub(super) fn soft(p: &mut Painter<'_>, shape: &Shape<'_>, sigma: f32, spread: f32, color: Color) {
+    p.shadow(
+        shape,
+        Shadow {
+            offset: Vec2::ZERO,
+            sigma,
+            spread,
+            color,
+        },
+    );
 }
 
 /// A ramp straight up from a dial's middle, from radius `from` to radius `to`; `opacity` gives the
@@ -144,12 +161,12 @@ fn line(a: Vec2, b: Vec2, width_a: f32, width_b: f32) -> Shape<'static> {
 }
 
 /// The same straight up from a dial's middle, `x` beside it, between two radii.
-fn upright(x: f32, from: f32, to: f32, width_from: f32, width_to: f32) -> Shape<'static> {
+pub(super) fn upright(x: f32, from: f32, to: f32, width_from: f32, width_to: f32) -> Shape<'static> {
     line(vec2(x, -from), vec2(x, -to), width_from, width_to)
 }
 
 /// The part of a dial between two radii and two board angles.
-fn band(inner: f32, outer: f32, from: f32, to: f32) -> Shape<'static> {
+pub(super) fn band(inner: f32, outer: f32, from: f32, to: f32) -> Shape<'static> {
     let radius = (inner + outer) * 0.5;
     Shape::arc(
         Vec2::ZERO,
@@ -163,7 +180,7 @@ fn band(inner: f32, outer: f32, from: f32, to: f32) -> Shape<'static> {
 
 /// Draws with the dial turned so that the board angle `deg` points straight up. A thin shape then
 /// covers a thin quad, whatever its angle.
-fn turned(p: &mut Painter<'_>, deg: f32, f: impl FnOnce(&mut Painter<'_>)) {
+pub(super) fn turned(p: &mut Painter<'_>, deg: f32, f: impl FnOnce(&mut Painter<'_>)) {
     p.scoped(|p| {
         p.rotate_about(deg.to_radians(), Vec2::ZERO);
         f(p);
@@ -230,6 +247,7 @@ impl AmgMbuxClassic {
         let ink = &self.inks;
         let deg = self.speed_scale.degrees(self.speed_hand.value());
         self.draw_lines(p, self.speed_scale.lines(), deg, 1.0);
+        self.draw_halo(p, deg, 1.0);
         self.draw_ticks(p, None);
         self.draw_tank(p, Tank::Fuel);
         self.draw_needle(p, deg, false);
@@ -249,6 +267,7 @@ impl AmgMbuxClassic {
         let deg = self.rev_scale.degrees(self.rev_hand.value());
         let lights = self.lamps.now();
         self.draw_lines(p, self.rev_scale.lines(), deg.max(self.rev_light), lights.lines);
+        self.draw_halo(p, deg, lights.lines);
         self.draw_zone(p);
         self.draw_ticks(p, Some(self.zone));
         self.draw_tank(p, Tank::Tyre);
@@ -344,7 +363,11 @@ impl AmgMbuxClassic {
                 let _ = write!(text, "{n}");
                 let width = p.fonts().measure(text.as_str(), &style).width + SLANT * style.cap;
                 let half = vec2(width, style.cap) * 0.5;
-                slanted_text(p, at(deg, n, half), text.as_str(), style);
+                let at = at(deg, n, half);
+                // A soft dark patch keeps the figure clear of the hairlines and the landscape.
+                let patch = Shape::round_rect(Rect::from_points(at - half, at + half), 6.0);
+                soft(p, &patch, 4.0, 0.0, self.inks.black.with_alpha(0.45));
+                slanted_text(p, at, text.as_str(), style);
             }
         }
     }
@@ -369,6 +392,7 @@ impl AmgMbuxClassic {
             across(&|t| thin(ink.red, (lights.zone * (0.45 + 0.80 * t)).min(1.0))),
         );
         if lights.hot > 0.0 {
+            soft(p, &zone, 3.28, -2.4, ink.hot[0].fade(0.446 * lights.hot));
             p.scoped(|p| {
                 p.set_opacity(lights.hot);
                 p.fill(&zone, across(&|t| ink.hot[0].lerp(ink.hot[1], t)));
@@ -382,6 +406,10 @@ impl AmgMbuxClassic {
         } else {
             thin(ink.red, 0.10)
         };
+        if self.block > 0.0 {
+            let lamp = band(BLOCK_IN, BLOCK_OUT, start, end);
+            soft(p, &lamp, 1.68, -1.2, ink.block.fade(0.263 * self.block));
+        }
         p.fill(&band(BLOCK_IN, BLOCK_OUT, start, end), block);
         let line = if self.stage.past_shift() { ink.lit } else { ink.red };
         p.fill(&band(ZONE_OUT - 3.0, ZONE_OUT, from, A0 + SWEEP), line);
@@ -404,6 +432,7 @@ impl AmgMbuxClassic {
                 ramp(ink.core, CORE_IN, NEEDLE_OUT, |t| (t + 0.04).powf(0.6)),
             );
         });
+        self.draw_star(p, deg);
     }
 
     /// The gauge in a ring's open bottom: four segments that fill from the left, a hook at each end,
@@ -462,6 +491,7 @@ impl AmgMbuxClassic {
     /// The centre page, open between two thin lines: this car's trip, or the menu until the car
     /// first moves.
     pub(super) fn draw_page(&self, p: &mut Painter<'_>) {
+        self.draw_page_ground(p);
         let ink = &self.inks;
         let small = self.print_face();
         let along = [
