@@ -108,13 +108,17 @@ pub fn steel() -> Mat {
         .set("grain", 0.7)
         .named("steel_satin")
 }
-/// Steel, turned: the column wheel.
-pub fn steel_spun() -> Mat {
-    mat::spun(STEEL)
-        .rough(0.28)
+/// Steel, turned and left grey: the column wheel's ratchet, which lies in the dark between its tops.
+pub fn ratchet() -> Mat {
+    mat::spun(STEEL.map(|c| 0.4 * c))
+        .rough(0.34)
         .set("aniso", 0.85)
         .set("grain", 0.7)
-        .named("steel_spun")
+        .named("ratchet")
+}
+/// Steel, lapped flat: the tops of the seven columns, evenly lit and all alike on reference 14.
+pub fn column_top() -> Mat {
+    mat::polished(STEEL_EDGE).rough(0.26).named("column_top")
 }
 /// Steel, turned: the split-seconds wheel's ring.
 pub fn wheel() -> Mat {
@@ -144,9 +148,10 @@ pub fn bridge() -> Mat {
 pub fn steel_edge() -> Mat {
     mat::polished(STEEL_EDGE).rough(0.14).named("steel_polished")
 }
-/// Steel turned smooth, with no grain to be seen: the pins in the wheel's ring and their sinks.
-pub fn smooth(name: &str, rough: f32) -> Mat {
-    mat::polished(STEEL_EDGE).rough(rough).named(name)
+/// Steel turned smooth, with no grain to be seen: the pins in the wheel's ring and their sinks. `share`
+/// is how much of the polished steel's light it gives back.
+pub fn smooth(name: &str, rough: f32, share: f32) -> Mat {
+    mat::polished(STEEL_EDGE.map(|c| share * c)).rough(rough).named(name)
 }
 /// Steel, its edges broken on the stone: the wheel, whose 180 teeth would sparkle like beads if they
 /// were polished.

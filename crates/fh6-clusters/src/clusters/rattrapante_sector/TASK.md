@@ -4,7 +4,7 @@
 
 - Stage: drawing code on the branch, six small groups of the metal made again. Board v4.1 has its R0 PASS (Lead · Design, 2026-12-22, 16:00 UTC): `D:\FH6\dashes\rattrapante_sector\boards\v4.1_review_orch-reviewers\FINDINGS.md`.
 - The chat "Build RattrapanteSector dash" (Orchestrator · Hypercar) is at work. Draft pull request #143.
-- Board v4.1 is in `D:\FH6\dashes\rattrapante_sector\boards\v4.1\` and in Penpot: both views in seven states at 4K, a car each with low, high and electric revs, the housing, and v4 beside v4.1.
+- Board v4.1 is in `D:\FH6\dashes\rattrapante_sector\boards\v4.1\`: both views in seven states at 4K, a car each with low, high and electric revs, the housing, and v4 beside v4.1. Board v4.2 (`boards\v4.2\`, and the frames in Penpot) adds the counter's black edges and an `RPM × 1000` one pixel larger.
 - Plate v2 is rendered once for good: 113 pictures in `assets/clusters/rattrapante_sector/`, 30 scenes of 16-bit masters at twice their size on D:. Beside the photos: `D:\FH6\dashes\rattrapante_sector\renders\2026-12-22_final_plates\board\P1_sheet.png` and `terms_beside_photos.png` (pins, ruby's bowl, carbon, clamp arms).
 - On the branch, not on `main` (which holds the scaffold): plate v2 with its recipe, and code v2 (`mod.rs`, `geom.rs`, `art.rs`, `motion.rs`, `catchup.rs`, `lights.rs`, `tiles.rs`).
 - The drawing code for the new pictures is on the branch since stage 4 (Lead · Design, 2026-12-22, 18:20 UTC). It has board v4.1's geometry, the hands' rest on the limiter and through a flutter past the shift point, the hand that fades into dark shade but covers what lies behind it (the R0's term for the hood at idle), the case of its own, a black dial of its own under the hood view, and numerals that follow the driver's font.

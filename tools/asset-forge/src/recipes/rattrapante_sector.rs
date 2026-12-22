@@ -60,6 +60,7 @@ use crate::hero::part::Part;
 use crate::hero::rig::{Light, Rig};
 use crate::hero::{Passes, Scene};
 use crate::img::{self, Img};
+use crate::prebuild::fx::noise3;
 use parts::{mech, Side, LIMIT};
 use ply::PlyMap;
 use std::fmt::Write as _;
@@ -167,6 +168,50 @@ const STUDIO: &[Lamp] = &[
     ("sheen", 265.236, 75.319, 1.3439, [0.16, 0.16], 0.04, [0.94, 0.97, 1.0]),
 ];
 
+/// The studio of small polished faces that lie flat: the blued screws. The camera looks straight down,
+/// so a flat face mirrors only what stands straight over it, and [`STUDIO`]'s `sheet` stands over the
+/// left half alone. Here one soft roof lies over all of them, as over the movement on reference 03, and
+/// a closed ring draws each chamfer as one unbroken line, brightest towards the key.
+const ROOFED: &[Lamp] = &[
+    ("key", 0.0, 38.0, 2.2, [0.35, 0.35], 0.40, [1.0, 0.97, 0.92]),
+    ("roof", 0.0, 89.0, 1.5, [1.5, 1.3], 0.54, [1.0, 0.99, 0.97]),
+    ("ring0", 0.0, 32.0, 1.7, [1.42, 0.42], 0.36, [1.0, 0.985, 0.96]),
+    ("ring1", 45.0, 32.0, 1.7, [1.42, 0.42], 0.32, [1.0, 0.985, 0.96]),
+    ("ring2", 90.0, 32.0, 1.7, [1.42, 0.42], 0.24, [1.0, 0.985, 0.96]),
+    ("ring3", 135.0, 32.0, 1.7, [1.42, 0.42], 0.17, [0.95, 0.975, 1.0]),
+    ("ring4", 180.0, 32.0, 1.7, [1.42, 0.42], 0.14, [0.95, 0.975, 1.0]),
+    ("ring5", 225.0, 32.0, 1.7, [1.42, 0.42], 0.17, [0.95, 0.975, 1.0]),
+    ("ring6", 270.0, 32.0, 1.7, [1.42, 0.42], 0.24, [1.0, 0.985, 0.96]),
+    ("ring7", 315.0, 32.0, 1.7, [1.42, 0.42], 0.32, [1.0, 0.985, 0.96]),
+];
+
+/// The studio of the two pins in the wheel's ring: the same roof, for their tops, and strips on the
+/// key's side only. The half of each wall that faces them is as light as the metal round it; the other
+/// half lies in the dark (reference 03).
+const SINKS: &[Lamp] = &[
+    ("key", 0.0, 38.0, 2.2, [0.35, 0.35], 0.40, [1.0, 0.97, 0.92]),
+    ("roof", 0.0, 89.0, 1.5, [1.5, 1.3], 0.54, [1.0, 0.99, 0.97]),
+    ("lit0", 0.0, 30.0, 1.7, [1.42, 0.42], 0.170, [1.0, 0.985, 0.96]),
+    ("lit1", 45.0, 30.0, 1.7, [1.42, 0.42], 0.165, [1.0, 0.985, 0.96]),
+    ("lit2", 315.0, 30.0, 1.7, [1.42, 0.42], 0.165, [1.0, 0.985, 0.96]),
+    ("lit3", 90.0, 30.0, 1.7, [1.42, 0.42], 0.080, [1.0, 0.985, 0.96]),
+    ("lit4", 270.0, 30.0, 1.7, [1.42, 0.42], 0.080, [1.0, 0.985, 0.96]),
+];
+
+/// The column wheel's studio: [`STUDIO`] with the roof in place of its two small sheets, so that the
+/// seven tops are alike (reference 14).
+const COLUMNS: &[Lamp] = &[
+    ("key", 0.0, 38.0, 2.2, [0.35, 0.35], 0.80, [1.0, 0.97, 0.92]),
+    ("roof", 0.0, 89.0, 1.5, [1.5, 1.3], 0.54, [1.0, 0.99, 0.97]),
+    ("ring_key", 5.0, 32.0, 1.7, [1.0, 0.42], 0.75, [1.0, 0.98, 0.94]),
+    ("ring0", 45.0, 32.0, 1.7, [0.8, 0.16], 0.11, [1.0, 0.98, 0.95]),
+    ("ring1", 118.0, 31.0, 1.7, [1.7, 0.14], 0.09, [0.92, 0.96, 1.0]),
+    ("ring2", 212.0, 25.0, 1.7, [1.5, 0.20], 0.15, [0.95, 0.975, 1.0]),
+    ("ring3", 263.0, 30.5, 1.7, [0.417, 0.28], 0.17, [1.0, 0.985, 0.96]),
+    ("ring4", 304.0, 30.5, 1.7, [0.478, 0.28], 0.19, [1.0, 0.985, 0.96]),
+    ("ring5", 334.0, 30.5, 1.7, [0.297, 0.28], 0.08, [1.0, 0.985, 0.96]),
+];
+
 /// The gold markers' studio, with the same key: on the real dial (reference 06) one long side of a
 /// baton is bright, the other a seventh as bright, and the small facet at its inner end the brightest.
 /// From -55 to +20 degrees, and with the key swung by 25, a baton's left facet looks at 235 to 360
@@ -220,6 +265,7 @@ fn studio(lamps: &[Lamp], span: f32, key: f32, aim: [f32; 2]) -> Rig {
         hdri_rot: key,
         target: [aim[0], aim[1], 0.0],
         exposure: STOPS,
+        env: None,
     }
 }
 
@@ -329,6 +375,9 @@ const COLUMN: Grade = Grade {
     },
     ..HARDWARE
 };
+/// The pins' faces are polished flat and look straight into the roof light, whatever the key does. In
+/// reference 03 a pin is 1.0 to 1.3 times as bright as the wheel round it; so are these.
+const PINS: Grade = Grade { gain: 0.97, ..HARDWARE };
 /// Rose gold pales as it brightens: on the real markers (reference 06) its green is 0.45 of its red in
 /// the dark facets and 0.61 in the lit ones, its blue 0.22 and 0.36.
 const ROSE_PALE: f32 = 0.87;
@@ -517,9 +566,13 @@ struct Picture {
     lamps: &'static [Lamp],
     keys: &'static [f32],
     grade: Grade,
-    /// The shadows it throws while it moves: the end of the file's name, and the radius over which
-    /// it blurs.
-    shadows: &'static [(&'static str, f32)],
+    /// The shadows it throws while it moves.
+    shadows: &'static [Shadow],
+    /// Its parts that are rendered apart, in a studio of their own, and laid over it.
+    insets: Vec<Picture>,
+    /// The centre and radius of a turned floor in it (frame px), whose grooves are finer than a px
+    /// ([`turned_floor`]).
+    turned: Option<[f32; 3]>,
     /// The radius its teeth stand on and their pitch (degrees), for a wheel that can turn faster
     /// than the eye follows ([`blur_teeth`]).
     teeth: Option<[f32; 2]>,
@@ -528,17 +581,21 @@ struct Picture {
     parts: Vec<Part>,
 }
 
+/// A shadow that a moving part throws: the end of its file's name, the radius over which it blurs, and
+/// how many px wider than the part its picture is on each side, so that the blur runs out inside it.
+type Shadow = (&'static str, f32, usize);
+
 /// The hands' shadows, softer the higher the hand rides: the split hand is on top, and throws one
 /// far off on the dial and another close by on the main hand.
-const HAND_SHADOW: &[(&str, f32)] = &[("shadow", 1.6)];
-const SPLIT_SHADOWS: &[(&str, f32)] = &[("shadow", 2.3), ("near", 0.9)];
+const HAND_SHADOW: &[Shadow] = &[("shadow", 1.6, 0)];
+const SPLIT_SHADOWS: &[Shadow] = &[("shadow", 2.3, 4), ("near", 0.9, 0)];
 
 /// The pictures of one view. Only the cockpit shows the movement, and with it the carbon of `map`.
 fn pictures(v: &View, map: Option<&PlyMap>) -> Vec<Picture> {
     let pivot = [0.0, v.piv];
     let span = |r0: f32, r1: f32, half: f32| Frame::rect(-half, -r1, 2.0 * half, r1 - r0);
     let mut out = vec![plate(v, map)];
-    let mut own = |file: &str, what, frame, keys, grade, shadows: &'static [(&'static str, f32)], parts| {
+    let mut own = |file: &str, what, frame, keys, grade, shadows: &'static [Shadow], parts| {
         out.push(Picture {
             file: format!("{file}_{}", v.tag),
             what,
@@ -548,6 +605,8 @@ fn pictures(v: &View, map: Option<&PlyMap>) -> Vec<Picture> {
             keys,
             grade,
             shadows,
+            insets: Vec::new(),
+            turned: None,
             teeth: None,
             spills: Vec::new(),
             parts,
@@ -682,6 +741,8 @@ fn lamps(v: &View, lens: Frame) -> Vec<Picture> {
             ..HARDWARE
         },
         shadows: &[],
+        insets: Vec::new(),
+        turned: None,
         teeth: None,
         spills,
         parts,
@@ -780,6 +841,8 @@ fn plate(v: &View, map: Option<&PlyMap>) -> Picture {
             ..HARDWARE
         },
         shadows: &[],
+        insets: Vec::new(),
+        turned: Some([v.count[0], v.count[1], parts::COUNTER_FLOOR]),
         teeth: None,
         spills: Vec::new(),
         parts: all,
@@ -788,8 +851,8 @@ fn plate(v: &View, map: Option<&PlyMap>) -> Picture {
 
 /// The cockpit's movement.
 fn movement(v: &View) -> Vec<Picture> {
-    const ARM_SHADOW: &[(&str, f32)] = &[("shadow", 1.3)];
-    const BLADE_SHADOW: &[(&str, f32)] = &[("shadow", 1.0)];
+    const ARM_SHADOW: &[Shadow] = &[("shadow", 1.3, 0)];
+    const BLADE_SHADOW: &[Shadow] = &[("shadow", 1.0, 0)];
     let (pivot, anchor) = ([0.0, v.piv], [0.0, 0.0]);
     let [cx, cy, _] = mech::COLUMN;
     let [fx, fy, _] = mech::FOOT;
@@ -802,9 +865,29 @@ fn movement(v: &View) -> Vec<Picture> {
         keys,
         grade: HARDWARE,
         shadows: &[],
+        insets: Vec::new(),
+        turned: None,
         teeth: None,
         spills: Vec::new(),
         parts,
+    };
+    // The blued screws of a part, rendered apart and laid over the ones in its picture.
+    let screws = |of: &str, frame, origin, grade: Grade, parts: Vec<Part>| {
+        vec![Picture {
+            file: format!("{of}_screws"),
+            what: "its blued screws under a soft roof",
+            frame,
+            origin,
+            lamps: ROOFED,
+            keys: &STILL,
+            grade,
+            shadows: &[],
+            insets: Vec::new(),
+            turned: None,
+            teeth: None,
+            spills: Vec::new(),
+            parts: parts.into_iter().filter(|p| p.name.contains("_screw")).collect(),
+        }]
     };
     let mut teeth = of(
         "wheel_teeth",
@@ -825,6 +908,7 @@ fn movement(v: &View) -> Vec<Picture> {
         parts::bridge(),
     );
     bridge.grade.tint = run_out;
+    bridge.insets = screws("bridge", bridge.frame, anchor, bridge.grade, parts::bridge());
     let mut arms = vec![
         of(
             "arm_l",
@@ -843,7 +927,13 @@ fn movement(v: &View) -> Vec<Picture> {
             parts::arm(Side::Right),
         ),
     ];
-    arms.iter_mut().for_each(|p| p.shadows = ARM_SHADOW);
+    for (p, (side, [x, y])) in arms
+        .iter_mut()
+        .zip([Side::Left, Side::Right].into_iter().zip(mech::ARMS))
+    {
+        p.shadows = ARM_SHADOW;
+        p.insets = screws(&p.file, Frame::square(x, y, 28.0), anchor, p.grade, parts::arm(side));
+    }
     let mut blades = vec![
         of(
             "blade_l",
@@ -862,7 +952,16 @@ fn movement(v: &View) -> Vec<Picture> {
             parts::blade(Side::Right),
         ),
     ];
-    blades.iter_mut().for_each(|p| p.shadows = BLADE_SHADOW);
+    for (p, side) in blades.iter_mut().zip([Side::Left, Side::Right]) {
+        p.shadows = BLADE_SHADOW;
+        p.insets = screws(
+            &p.file,
+            Frame::square(0.0, 0.0, 16.0),
+            p.origin,
+            p.grade,
+            parts::blade(side),
+        );
+    }
     let mut case = of(
         "case",
         "the chamfer of the dash's own case, for the wheel-delete cockpit, and the first px of its black glass",
@@ -873,17 +972,17 @@ fn movement(v: &View) -> Vec<Picture> {
     );
     case.lamps = CASE;
     case.grade = CASING;
-    let mut out = vec![
-        teeth,
-        of(
-            "wheel_pins",
-            "the two steel pins in polished sinks on the wheel's ring, one pair on the whole wheel",
-            Frame::rect(-42.0, -460.0, 84.0, 32.0),
-            pivot,
-            &TURNING,
-            parts::wheel_pins(),
-        ),
-    ];
+    let mut pins = of(
+        "wheel_pins",
+        "the two steel pins in polished sinks on the wheel's ring, one pair on the whole wheel",
+        Frame::rect(-42.0, -460.0, 84.0, 34.0),
+        pivot,
+        &TURNING,
+        parts::wheel_pins(),
+    );
+    pins.lamps = SINKS;
+    pins.grade = PINS;
+    let mut out = vec![teeth, pins];
     let mut column = of(
         "column_wheel",
         "the column wheel: 14 ratchet teeth, seven columns",
@@ -893,21 +992,19 @@ fn movement(v: &View) -> Vec<Picture> {
         parts::column_wheel(),
     );
     column.grade = COLUMN;
+    column.lamps = COLUMNS;
+    let mut screw = of(
+        "column_screw",
+        "the column wheel's blued screw, which stands still",
+        Frame::square(0.0, 0.0, 28.0),
+        [cx, cy],
+        &STILL,
+        parts::column_screw(),
+    );
+    screw.lamps = ROOFED;
     out.extend(arms);
     out.extend(blades);
-    out.extend([
-        column,
-        of(
-            "column_screw",
-            "the column wheel's blued screw, which stands still",
-            Frame::square(0.0, 0.0, 28.0),
-            [cx, cy],
-            &STILL,
-            parts::column_screw(),
-        ),
-        bridge,
-        case,
-    ]);
+    out.extend([column, screw, bridge, case]);
     out
 }
 
@@ -951,12 +1048,90 @@ fn soften(im: &Img, blur: f32) -> Img {
     pass(&pass(im, [1, 0]), [0, 1])
 }
 
-/// The soft black silhouette of `im`, for the shadow it throws while it moves.
-fn silhouette(im: &Img, blur: f32) -> Img {
+/// The soft black silhouette of `im`, for the shadow it throws while it moves, `pad` px wider on each
+/// side.
+fn silhouette(im: &Img, blur: f32, pad: usize) -> Img {
     const DARK: f32 = 0.62;
-    let alpha = Img::from_fn(im.w, im.h, 1, |x, y| [im.get(x, y, 3), 0.0, 0.0, 0.0]);
+    let alpha = Img::from_fn(im.w + 2 * pad, im.h, 1, |x, y| {
+        let inside = (pad..im.w + pad).contains(&x);
+        [if inside { im.get(x - pad, y, 3) } else { 0.0 }, 0.0, 0.0, 0.0]
+    });
     let soft = soften(&alpha, blur);
-    Img::from_fn(im.w, im.h, 4, |x, y| [0.0, 0.0, 0.0, DARK * soft.get(x, y, 0)])
+    Img::from_fn(alpha.w, im.h, 4, |x, y| [0.0, 0.0, 0.0, DARK * soft.get(x, y, 0)])
+}
+
+/// The turned floor of radius `r` px round (`cx`, `cy`) (px of `im`, a master) as it looks at the
+/// dash's size: on a real sub-dial (reference 06) the grooves are finer than a px and run together into
+/// one smooth fan of light, where the library's stand apart like a record's. Averaged along the radius
+/// over [`GROOVES`], in light, with a trace of them left. What the eye still sees of a turned face at
+/// that size is short fine lines along the turn, each a little lighter or darker than the next: without
+/// them it is an even tone, like card.
+fn turned_floor(im: &Img, [cx, cy, r]: [f32; 3]) -> Img {
+    /// The width of the average (px of the dash), and how much of the single groove stays.
+    const GROOVES: f32 = 5.0;
+    const TRACE: f32 = 0.07;
+    /// The fine lines: how many begin round the floor, how wide each is (px of the dash), and how far
+    /// from the fan's light they go.
+    const LINES: i32 = 48;
+    const LINE: f32 = 1.0;
+    const GRAIN: f32 = 0.22;
+    const SEED: u32 = 29;
+    let step = 0.5 * MASTER as f32;
+    let sigma = GROOVES * MASTER as f32;
+    let reach = (2.5 * sigma / step).ceil() as i32;
+    let bell: Vec<(f32, f32)> = (-reach..=reach)
+        .map(|k| k as f32 * step)
+        .map(|d| (d, (-0.5 * (d / sigma).powi(2)).exp()))
+        .collect();
+    let mut light = im.clone();
+    for px in light.data.chunks_exact_mut(4) {
+        px.iter_mut().take(3).for_each(|p| *p = img::srgb_decode(*p));
+    }
+    Img::from_fn(im.w, im.h, im.c, |c, row| {
+        let own = [0, 1, 2, 3].map(|ch| im.get(c, row, ch));
+        let (x, y) = (c as f32 + 0.5 - cx, row as f32 + 0.5 - cy);
+        let at = x.hypot(y);
+        if at >= r {
+            return own;
+        }
+        // Along the radius, through the centre and out of the other side, folded back at the floor's border.
+        let (ux, uy) = if at > 1e-3 { (x / at, y / at) } else { (1.0, 0.0) };
+        let (mut sum, mut total) = ([0.0f32; 3], 0.0f32);
+        for (d, w) in &bell {
+            let border = r - 1.0;
+            let q = if at + d > border { 2.0 * border - at - d } else { at + d };
+            let p = [cx + ux * q, cy + uy * q];
+            for (ch, s) in sum.iter_mut().enumerate() {
+                *s += w * light.sample(p[0], p[1], ch, false);
+            }
+            total += w;
+        }
+        let round = (0.5 + y.atan2(x) / std::f32::consts::TAU) * LINES as f32;
+        let line = 1.0 + GRAIN * noise3(round, at / (LINE * MASTER as f32), 0.5, [LINES, 4096, 1], SEED);
+        let [red, green, blue] = [0, 1, 2].map(|ch| {
+            let mean = sum[ch] / total;
+            img::srgb_encode(line * (mean + TRACE * (light.get(c, row, ch) - mean)))
+        });
+        [red, green, blue, own[3]]
+    })
+}
+
+/// Lays `top` over `im` with its corner at (`x`, `y`) px, in light. Both hold straight alpha.
+fn lay(im: &mut Img, top: &Img, [x, y]: [usize; 2]) {
+    for (c, r) in (0..top.h).flat_map(|r| (0..top.w).map(move |c| (c, r))) {
+        let (i, j) = (c + x, r + y);
+        let a = top.get(c, r, 3);
+        if a <= 0.0 || i >= im.w || j >= im.h {
+            continue;
+        }
+        let under = im.get(i, j, 3) * (1.0 - a);
+        let cover = a + under;
+        for ch in 0..3 {
+            let sum = img::srgb_decode(top.get(c, r, ch)) * a + img::srgb_decode(im.get(i, j, ch)) * under;
+            im.set(i, j, ch, img::srgb_encode(sum / cover));
+        }
+        im.set(i, j, 3, cover);
+    }
 }
 
 /// A wheel's teeth as they look when they pass faster than the eye follows: in the ring outside
@@ -1015,8 +1190,53 @@ fn dither(im: &mut Img, seed: u32) {
     }
 }
 
+impl Picture {
+    /// The runtime picture of one of its masters.
+    fn develop(&self, v: &View, master: &Img) -> Img {
+        let floor = self.turned.map(|[x, y, r]| {
+            let m = MASTER as f32;
+            turned_floor(master, [(x - self.frame.x) * m, (y - self.frame.y) * m, r * m])
+        });
+        self.grade.develop(v, floor.as_ref().unwrap_or(master), |c, r| {
+            let px = |n: usize| (n as f32 + 0.5) / MASTER as f32;
+            [
+                self.frame.x + px(c) + self.origin[0],
+                self.frame.y + px(r) + self.origin[1],
+            ]
+        })
+    }
+}
+
+/// What was rendered apart from a picture and lies over it: a picture for each key, and its corner in
+/// it (px).
+type Laid = (Vec<Img>, [usize; 2]);
+
+/// Renders and develops the insets of `pic`.
+fn insets(ctx: &Ctx, v: &View, pic: &mut Picture, scratch: &std::path::Path) -> Result<Vec<Laid>> {
+    let mut out = Vec::new();
+    for mut inset in std::mem::take(&mut pic.insets) {
+        let sc = inset.scene(v);
+        println!(
+            "  blender {} ({} parts, laid over {})",
+            inset.file,
+            sc.parts.len(),
+            pic.file
+        );
+        let render = sc.render(&ctx.paths, &scratch.join(&inset.file))?;
+        let keys: Result<Vec<Img>> = render
+            .beauty
+            .iter()
+            .map(|path| Ok(inset.develop(v, &img::load(path)?)))
+            .collect();
+        let corner = [inset.frame.x - pic.frame.x, inset.frame.y - pic.frame.y];
+        out.push((keys?, corner.map(|d| d.round().max(0.0) as usize)));
+    }
+    Ok(out)
+}
+
 /// Renders `pic`, writes its runtime files into the repo and adds their ledger rows.
 fn keep(ctx: &Ctx, v: &View, mut pic: Picture, scratch: &std::path::Path, rows: &mut Vec<String>) -> Result<()> {
+    let over = insets(ctx, v, &mut pic, scratch)?;
     let sc = pic.scene(v);
     println!(
         "  blender {} ({} parts, {} keys)",
@@ -1054,15 +1274,22 @@ fn keep(ctx: &Ctx, v: &View, mut pic: Picture, scratch: &std::path::Path, rows: 
     }
     for (i, (path, key)) in out.beauty.iter().zip(pic.keys).enumerate() {
         let master = img::load(path)?;
-        let mut im = g.develop(v, &master, |c, r| {
-            let px = |n: usize| (n as f32 + 0.5) / MASTER as f32;
-            [fr.x + px(c) + pic.origin[0], fr.y + px(r) + pic.origin[1]]
-        });
-        for (end, blur) in pic.shadows.iter().filter(|_| i == 0) {
+        let mut im = pic.develop(v, &master);
+        for (keys, corner) in &over {
+            if let Some(top) = keys.get(i) {
+                lay(&mut im, top, *corner);
+            }
+        }
+        for (end, blur, pad) in pic.shadows.iter().filter(|_| i == 0) {
+            let wider = if *pad > 0 {
+                format!(", {pad} px wider on each side")
+            } else {
+                String::new()
+            };
             row(
                 &format!("{}_{end}.png", pic.file),
-                &silhouette(&im, *blur),
-                &format!("the alpha of `{}_k0.png`, blurred {blur} px", pic.file),
+                &silhouette(&im, *blur, *pad),
+                &format!("the alpha of `{}_k0.png`, blurred {blur} px{wider}", pic.file),
                 "its shadow, thrown away from the light while it moves",
             )?;
         }
@@ -1080,8 +1307,18 @@ fn keep(ctx: &Ctx, v: &View, mut pic: Picture, scratch: &std::path::Path, rows: 
             )?;
         }
         dither(&mut im, i as u32);
+        let also = match (over.is_empty(), pic.turned) {
+            (false, _) => format!(
+                "; over it its screws, rendered apart under a soft roof (master `hero_{}_screws`)",
+                sc.name
+            ),
+            (true, Some(_)) => {
+                "; the shift counter's floor averaged along its radius, as grooves finer than a px are".to_owned()
+            }
+            (true, None) => String::new(),
+        };
         let how = format!(
-            "blender:hero (Cycles {SAMPLES} samples, seed 0, master `D:\\FH6\\dashes\\rattrapante_sector\\masters\\hero_{}\\beauty_{i}.png` at {MASTER}x, frame ({:.0}, {:.0}) {:.0}x{:.0} px, key {key:.0}°; exposure x{}, {}, dithered)",
+            "blender:hero (Cycles {SAMPLES} samples, seed 0, master `D:\\FH6\\dashes\\rattrapante_sector\\masters\\hero_{}\\beauty_{i}.png` at {MASTER}x, frame ({:.0}, {:.0}) {:.0}x{:.0} px, key {key:.0}°; exposure x{}, {}, dithered{also})",
             sc.name, fr.x, fr.y, fr.w, fr.h, g.gain, g.shoulder.describe()
         );
         row(&format!("{}_k{i}.png", pic.file), &im, &how, pic.what)?;
@@ -1141,6 +1378,14 @@ mod tests {
         pictures(v, v.mech.then_some(&map))
     }
 
+    /// The pictures of a view, and what is rendered apart and laid over them.
+    fn with_insets(v: &View) -> Vec<Picture> {
+        let mut out = all(v);
+        let insets: Vec<Picture> = out.iter_mut().flat_map(|p| std::mem::take(&mut p.insets)).collect();
+        out.extend(insets);
+        out
+    }
+
     /// The bounds of a part's drawn outline in its picture's px, if it is a mesh or an extrusion.
     fn bounds(p: &Part) -> Option<[f32; 4]> {
         let points: Vec<[f32; 2]> = match &p.shape {
@@ -1162,7 +1407,7 @@ mod tests {
     #[test]
     fn every_mesh_is_sound() {
         for v in [COCKPIT, HOOD] {
-            for pic in all(&v) {
+            for pic in with_insets(&v) {
                 assert!(!pic.parts.is_empty(), "{}", pic.file);
                 for p in &pic.parts {
                     if let Shape::Mesh(m) = &p.shape {
@@ -1179,7 +1424,7 @@ mod tests {
     fn every_part_lies_in_its_frame() {
         for v in [COCKPIT, HOOD] {
             // A picture of lamps is a cut-out of the dial: its parts run on past it.
-            for pic in all(&v).into_iter().filter(|p| p.spills.is_empty()) {
+            for pic in with_insets(&v).into_iter().filter(|p| p.spills.is_empty()) {
                 let f = pic.frame;
                 for p in &pic.parts {
                     let Some([x0, y0, x1, y1]) = bounds(p) else { continue };
@@ -1328,7 +1573,7 @@ mod tests {
     #[test]
     fn the_studio_turns_with_the_key_and_aims_at_one_point() {
         for v in [COCKPIT, HOOD] {
-            for mut pic in all(&v) {
+            for mut pic in with_insets(&v) {
                 let (keys, lamps, origin) = (pic.keys, pic.lamps, pic.origin);
                 let sc = pic.scene(&v);
                 let rigs = sc.rigs();
@@ -1619,16 +1864,135 @@ mod tests {
     }
 
     #[test]
+    fn the_blued_screws_of_a_part_are_laid_over_it_under_the_soft_roof() {
+        let mut found = Vec::new();
+        for pic in all(&COCKPIT) {
+            for inset in &pic.insets {
+                let (f, g) = (&pic.frame, &inset.frame);
+                assert!(g.x >= f.x && g.x + g.w <= f.x + f.w, "{}", inset.file);
+                assert!(g.y >= f.y && g.y + g.h <= f.y + f.h, "{}", inset.file);
+                assert!(
+                    (g.x - f.x).fract() == 0.0 && (g.y - f.y).fract() == 0.0,
+                    "{}",
+                    inset.file
+                );
+                assert_eq!((inset.keys, inset.origin), (pic.keys, pic.origin));
+                // Every one of its screws, whole: a well, a head and a slot.
+                let screws = pic.parts.iter().filter(|p| p.name.contains("_screw")).count();
+                assert_eq!(inset.parts.len(), screws, "{}", inset.file);
+                assert_eq!(screws % 3, 0, "{}", inset.file);
+                found.push((inset.file.clone(), screws / 3));
+            }
+        }
+        let want = [
+            ("arm_l", 1),
+            ("arm_r", 1),
+            ("blade_l", 1),
+            ("blade_r", 1),
+            ("bridge", 7),
+        ];
+        assert_eq!(found, want.map(|(n, k)| (format!("{n}_screws"), k)));
+        // The roof stands straight over the parts and reaches past the outermost of them.
+        for lamps in [ROOFED, SINKS, COLUMNS] {
+            let roof = lamps.iter().find(|l| l.0 == "roof").expect("it has a roof");
+            assert!(roof.2 > 85.0 && roof.4[0].min(roof.4[1]) * COCKPIT.anchor.envelope[2] > 2.0 * mech::BRIDGE[2]);
+        }
+    }
+
+    #[test]
+    fn an_inset_covers_what_lies_under_it_and_nothing_beside_it() {
+        let grey = |v: f32, a: f32| Img::from_fn(8, 8, 4, |_, _| [v, v, v, a]);
+        let mut im = grey(0.2, 1.0);
+        let top = Img::from_fn(4, 4, 4, |x, _| [0.6, 0.6, 0.6, if x == 0 { 0.5 } else { 1.0 }]);
+        lay(&mut im, &top, [2, 3]);
+        assert_eq!((im.get(1, 3, 0), im.get(3, 2, 0), im.get(3, 7, 0)), (0.2, 0.2, 0.2));
+        assert!((im.get(4, 4, 0) - 0.6).abs() < 1e-3);
+        // A soft border mixes in light, not in code values.
+        let half = img::srgb_encode(0.5 * (img::srgb_decode(0.6) + img::srgb_decode(0.2)));
+        assert!((im.get(2, 4, 0) - half).abs() < 1e-3);
+        // Beside the part it lies on, it keeps its own colour and its own cover.
+        let mut bare = grey(0.0, 0.0);
+        lay(&mut bare, &top, [2, 3]);
+        assert!((bare.get(2, 4, 0) - 0.6).abs() < 1e-3 && (bare.get(2, 4, 3) - 0.5).abs() < 1e-3);
+        // What would run over the border is left out.
+        lay(&mut bare, &top, [6, 6]);
+    }
+
+    #[test]
+    fn a_turned_floor_keeps_its_fan_of_light_and_loses_its_single_rings() {
+        const R: f32 = 80.0;
+        let c = [100.0, 100.0];
+        let polar = |x: usize, y: usize| {
+            let (dx, dy) = (x as f32 + 0.5 - c[0], y as f32 + 0.5 - c[1]);
+            (dx.hypot(dy), dy.atan2(dx))
+        };
+        // A fan that is four times as bright one way as across it, cut by grooves 7 px wide.
+        let fan = |turn: f32| 0.05 + 0.15 * turn.cos().powi(2);
+        let master = Img::from_fn(200, 200, 4, |x, y| {
+            let (r, turn) = polar(x, y);
+            let groove = 1.0 + 0.4 * (r * std::f32::consts::TAU / 7.0).sin();
+            let l = if r < R { fan(turn) * groove } else { 0.5 };
+            let e = img::srgb_encode(l);
+            [e, e, e, 1.0]
+        });
+        let im = turned_floor(&master, [c[0], c[1], R]);
+        let mut rings = vec![(0.0f32, 0u32); R as usize];
+        for (x, y) in (0..200).flat_map(|y| (0..200).map(move |x| (x, y))) {
+            let (r, turn) = polar(x, y);
+            let l = img::srgb_decode(im.get(x, y, 0));
+            if r > R + 1.0 {
+                assert_eq!(im.get(x, y, 0), master.get(x, y, 0));
+            } else if (25.0..R - 2.0).contains(&r) {
+                let off = l / fan(turn) - 1.0;
+                assert!(off.abs() < 0.2, "{r} px out, {turn}: {off}");
+                let ring = &mut rings[r as usize];
+                *ring = (ring.0 + off, ring.1 + 1);
+            }
+        }
+        // All the way round, no groove is left lighter or darker than its neighbours.
+        for (r, (sum, n)) in rings.iter().enumerate().filter(|(_, ring)| ring.1 > 60) {
+            let ring = sum / *n as f32;
+            assert!(ring.abs() < 0.05, "the ring {r} px out: {ring}");
+        }
+    }
+
+    #[test]
+    fn a_turned_floor_is_never_one_even_tone() {
+        let even = Img::from_fn(200, 200, 4, |_, _| {
+            let e = img::srgb_encode(0.15);
+            [e, e, e, 1.0]
+        });
+        let im = img::box_down(&turned_floor(&even, [100.0, 100.0, 90.0]), MASTER);
+        let (mut card, mut all) = (0, 0);
+        for (x, y) in (0..100).flat_map(|y| (0..100).map(move |x| (x, y))) {
+            if (x as f32 - 49.5).hypot(y as f32 - 49.5) > 40.0 {
+                continue;
+            }
+            let near = (0..25).map(|k| img::srgb_decode(im.get(x + k % 5 - 2, y + k / 5 - 2, 0)));
+            let (lo, hi) = near.fold((f32::INFINITY, 0.0f32), |(lo, hi), l| (lo.min(l), hi.max(l)));
+            all += 1;
+            card += usize::from(hi - lo <= 0.08 * lo);
+        }
+        assert!(card * 20 < all, "{card} of {all} px stand in an even tone");
+    }
+
+    #[test]
     fn a_silhouette_is_black_soft_and_no_darker_than_a_shadow() {
         let disc = Img::from_fn(40, 40, 4, |x, y| {
             let on = (x as f32 - 19.5).hypot(y as f32 - 19.5) < 10.0;
             [1.0, 1.0, 1.0, f32::from(u8::from(on))]
         });
-        let s = silhouette(&disc, 1.8);
+        let s = silhouette(&disc, 1.8, 0);
         assert_eq!(s.get(19, 19, 0), 0.0);
         assert!((s.get(19, 19, 3) - 0.62).abs() < 1e-3);
         assert!(s.get(0, 0, 3) < 1e-3);
         let edge = s.get(29, 19, 3);
         assert!(edge > 0.1 && edge < 0.5, "{edge}");
+        // A part as wide as its picture needs a wider one for its shadow to run out in.
+        let bar = Img::from_fn(12, 30, 4, |_, _| [1.0; 4]);
+        let wide = silhouette(&bar, 2.3, 4);
+        assert_eq!((wide.w, wide.h), (20, 30));
+        assert!(wide.get(0, 15, 3) < 0.05, "{}", wide.get(0, 15, 3));
+        assert!((wide.get(10, 15, 3) - 0.62).abs() < 0.02);
     }
 }

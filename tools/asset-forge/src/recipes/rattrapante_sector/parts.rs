@@ -320,6 +320,9 @@ pub fn lit_hand(v: &View) -> Vec<Part> {
     out
 }
 
+/// The radius of the counter's floor, a hair inside the foot of its rim.
+pub const COUNTER_FLOOR: f32 = 53.8;
+
 /// The counter that keeps the last five shifts, anchor-relative: a turned black floor sunk in a
 /// slim titanium rim, as a chronograph's sub-dial stands.
 pub fn counter(v: &View) -> Part {
@@ -634,9 +637,9 @@ pub fn column_wheel() -> Vec<Part> {
         let step = 360.0 / 7.0;
         let a = angle(x, y);
         let off = a - (a / step).round() * step;
-        smin((25.4 - q).min(q - 12.6), (14.0 - off.abs()).to_radians() * q, 2.5)
+        smin((25.4 - q).min(q - 12.6), (16.5 - off.abs()).to_radians() * q, 1.2)
     };
-    let mats = || vec![m::steel_spun(), m::steel_edge(), m::wall()];
+    let mats = |face: Mat| vec![face, m::steel_edge(), m::wall()];
     let base = zoned(
         [-35.0, -35.0, 35.0, 35.0],
         0.35,
@@ -650,12 +653,14 @@ pub fn column_wheel() -> Vec<Part> {
         0.35,
         5.0,
         column,
-        &crowned(16.0, 1.7, 0.5, 5.0),
+        // Flat, broad and sharp at the corners, as on reference 14: a crown would turn each top to
+        // another part of the room, and no two would be alike.
+        &chamfered(16.0, 0.9, 0.55),
         2,
     );
     vec![
-        part("ratchet", 0.0, base, mats()),
-        part("columns", 0.0, columns, mats()),
+        part("ratchet", 0.0, base, mats(m::ratchet())),
+        part("columns", 0.0, columns, mats(m::column_top())),
     ]
 }
 
@@ -733,31 +738,38 @@ pub fn split_wheel(span: f32, toothed: bool) -> Part {
 }
 
 /// The one pair of steel pins the wheel carries on its ring, drawn at 12 o'clock, 40 px apart. As on
-/// reference 03 each stands in a wide sink with a dark wall and a light floor, a dark gap round it, and
-/// its flat polished head is light all over. The wall leans half way, so it mirrors the dark round the
-/// light and not its own floor. The gap has a floor of its own: the wheel's face lies under this picture.
+/// reference 03 each stands in a wide shallow sink, and its flat polished head is the brightest thing
+/// there, 1.2 times its sink's floor. Two thin walls lean by 31 degrees, the sink's and the small one
+/// right round the pin, so they mirror what stands 28 degrees up: on the half that faces the key they are
+/// as light as the metal beside them and all but vanish, on the other they are a dark line. The gap has a
+/// floor of its own: the wheel's face lies under this picture.
 pub fn wheel_pins() -> Vec<Part> {
     let ([r, half], z) = (mech::PINS, mech::WHEEL_Z + 1.9);
     let sink = section(&[
         (14.8, 0.05, 0, true),
-        (12.9, -2.4, 1, true),
-        (8.2, -2.4, 2, true),
-        (8.1, -5.0, 2, true),
+        (12.9, -1.09, 1, true),
+        (8.3, -1.09, 0, true),
+        (7.0, -1.87, 2, true),
+        (6.9, -5.0, 2, true),
         (0.0, -5.0, 2, false),
     ]);
     let pin = section(&[
         (6.4, -4.0, 1, true),
-        (6.4, 0.1, 1, true),
-        (6.0, 0.5, 0, true),
-        (5.2, 0.8, 0, false),
+        (6.4, 0.3, 1, true),
+        (6.1, 0.6, 0, true),
+        (5.6, 0.8, 0, false),
         (0.0, 0.82, 0, false),
     ]);
     let mut out = Vec::new();
     for (tag, side) in [("l", -half), ("r", half)] {
         let at = polar(r, side);
-        let hole = vec![m::smooth("sink_wall", 0.22), m::smooth("sink_floor", 0.28), m::recess()];
+        let hole = vec![
+            m::smooth("sink_wall", 0.22, 1.0),
+            m::smooth("sink_floor", 0.30, 0.8),
+            m::recess(),
+        ];
         out.push(Part::lathe(&format!("sink_{tag}"), at, z, sink.clone(), hole));
-        let head = vec![m::smooth("pin_head", 0.28), m::smooth("pin_edge", 0.24)];
+        let head = vec![m::smooth("pin_head", 0.28, 1.0), m::smooth("pin_edge", 0.24, 1.0)];
         out.push(Part::lathe(&format!("pin_{tag}"), at, z, pin.clone(), head));
     }
     out
