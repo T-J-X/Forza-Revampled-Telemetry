@@ -1,334 +1,233 @@
 //! StarSailOrigami bespoke assets (`assets/clusters/star_sail_origami/`, ledger
 //! `assets/clusters/star_sail_origami/ASSETS.md`), set `star_sail_origami`.
 //!
-//! **Film crinkle v6: a cloth simulation.** This is the LIBRARY GAP of the dash's `RESEARCH.md`
-//! section 8: crinkled aluminised polyimide film, as on IKAROS, ACS3 and NanoSail-D (`ref_07`).
-//! History:
-//! - The SDXL tiles (`film_crinkle_v1`, `_v2`) failed at 1:1.
-//! - v3c (Voronoi slope shade) was sent back by Lead · Design at stage 4 as cracked plaster.
-//! - v4 and v5 (hand-drawn fold tents) were sent back by Tools · Asset check as cellophane shards.
+//! **The sail film, version 7: a flipbook of the real folded sail.** Aluminised polyimide film, as on
+//! ACS3 (`ref_07`) and NanoSail-D (`ref_09`), folded along the Miura creases and rendered in Cycles
+//! at [`film::STEPS`] fold angles. The dash blends the two steps next to the live one. Versions 1 to 6
+//! laid a flat crinkle tile under each facet, and every one was sent back; the dash's `HISTORY.md`
+//! says why. The steps of the build:
+//! 1. **Heights** ([`bpy::HEIGHTS`], [`heights`]): headless Blender on the CPU, with no render and no
+//!    GPU device. A thin-plate solver pulls each wing's film from its mast and tip fittings, so it
+//!    buckles into long folds that fan out of them; a cloth sheet that grows inside a fixed border
+//!    gives the short crinkle between the folds. Cached beside the masters. `--only heights` stops here.
+//! 2. **Orbit panorama** ([`ORBIT`]): SDXL, seam repaint, 4x upscale.
+//! 3. **Sky** ([`film::Sky`]): what the film mirrors at each step, dark with narrow bright bands whose
+//!    lights follow the folds, over the clouds of the panorama.
+//! 4. **Sail** ([`bpy::SAIL`], [`sail`]): Cycles, one 16-bit picture per wing and step at
+//!    [`film::SS`] samples per px, with one film sheet per wing and the folds rounded over 1 px.
+//! 5. **Bake** ([`film::Shot`], [`bake`]): each facet family at the design's tone, one exposure per
+//!    step that holds the 95th percentile, a knee under the peak, and the sheet `film_sail_steps.png`.
+//! 6. **Capsule studio** ([`capsule_studio`]): the kit's analytic studio with the panorama behind it,
+//!    as the octahedral map that the glass capsule mirrors.
 //!
-//! After the second BACK, the Project Lead changed the method (2026-12-16): the film is made
-//! physically, and the folds come from the simulation.
-//! - **Sim ([`CLOTH_BPY`]):** headless Blender, CPU physics only, with no render and no GPU device
-//!   (`-b -t 4`; Lead · Efficiency's terms of 2026-12-16 allow this outside `gpu.lock`). A
-//!   [`GRID`]-cut sheet carries a small random lift. Its border is pinned and drawn in (squeezed to
-//!   [`SQUEEZE`]), so the sheet buckles, while two pinned tension patches are pulled apart. Then it
-//!   relaxes a little. Subdivision x2 smooths the result. The vertex grid is cached in the masters
-//!   folder ([`CLOTH_CACHE`]) with its parameters, and the sim runs again only when they change.
-//! - **Bake:** the sheet's centre ([`CROP`] of its half-width) is rasterized to a [`MASTER`] px
-//!   height: the triangles of the grid, keeping the topmost surface where the film folds over.
-//!   Then `img::make_seamless` makes it wrap.
-//! - **Fine crinkle:** ridged periodic noise between the folds, about ±3 % of the diffuse, plus
-//!   sparse 1 to 2 px glints.
-//! - **Shading:** two maps, lit by the dash's rest light (azimuth -135 deg, elevation 40 deg).
-//!   - `film_crinkle_shade.png` is a gentle diffuse, Multiplied over each facet, with a linear mean
-//!     of [`SHADE_MEAN`] and sd [`SHADE_SD`] (±14 %).
-//!   - `film_crinkle_spec.png` is a narrow lobe on the folds that face the key. The dash Adds it
-//!     with a per-facet gain that keeps the facet at 0.35 or under.
-//!   - Both maps are 8-bit sRGB, since the kit decodes every PNG as sRGB.
-//!
-//! `cargo run --release -p asset-forge -- --masters star_sail_origami build --set
-//! star_sail_origami`. The 4096 px masters and the sim cache go to the dash's masters folder, in
-//! `film_crinkle_v6\`.
+//! `cargo run --release -p asset-forge -- --masters star_sail_origami build --set star_sail_origami`
+//! (in one hold of the local lane: steps 2 and 4 use the card).
+mod bpy;
+mod film;
+
 use crate::ctx::Ctx;
 use crate::error::{io_err, tool_err, Result};
-use crate::img;
-use crate::procedural;
+use crate::hero::texture::{make_panorama, Recipe};
+use crate::img::{self, Img};
+use crate::ledger::fingerprint;
+use film::{Fold, Shot, Sky, CELL, COLS, STEPS};
+use serde_json::{json, Value};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-/// Output folder (repo-relative).
+/// Output folder (repo-relative) and the versioned folder of the masters.
 const DIR: &str = "assets/clusters/star_sail_origami";
-/// Build size (2x) and runtime size (px).
-const MASTER: usize = 4096;
-const RUNTIME: usize = 2048;
-/// Versioned master subfolder, and the sim cache inside it.
-const VERSION: &str = "film_crinkle_v6";
-const CLOTH_CACHE: &str = "cloth";
-/// Seed of the sheet's lift and of the fine crinkle.
-const SEED: u64 = 700_206;
-/// The sim: grid cuts, frames, border squeeze (x, y), pull of the tension patches (BU, on a 2 BU
-/// sheet), the tension points, and the starting lift.
-const GRID: u32 = 180;
-const FRAMES: u32 = 70;
-const SQUEEZE: [f32; 2] = [0.80, 0.84];
-const PULL: f32 = 0.16;
-const TENSION: [[f32; 2]; 2] = [[-0.38, 0.30], [0.42, -0.28]];
-const LIFT: f32 = 0.012;
-const WAVES: u32 = 12;
-/// Blender's worker threads (Lead · Efficiency: builds keep their cores).
+const VERSION: &str = "film_sail_v7";
+/// Blender's worker threads for the CPU steps (Lead · Efficiency: builds keep their cores).
 const THREADS: &str = "4";
-/// The baked square: this share of the sheet's half-width round its centre.
-const CROP: f32 = 0.52;
-/// The seamless blend band (share of the tile).
-const SEAM_BAND: f32 = 0.12;
-/// The diffuse tile's linear mean (the dash fills a facet at `tone / SHADE_MEAN`) and its sd.
-const SHADE_MEAN: f32 = 0.55;
-const SHADE_SD: f32 = 0.075;
-/// Fold height (tile units) to slope.
-const SLOPE: f32 = 0.50;
-/// The fine crinkle's slope per unit of its normalised noise, per tile width (its diffuse share is
-/// about ±3 %).
-const FINE_SLOPE: f32 = 0.06 / 2048.0;
-/// The fine crinkle's octaves: lattice cells per tile and weight.
-const FINE_OCTAVES: [(i64, f32); 3] = [(43, 1.0), (93, 0.6), (205, 0.35)];
-/// The specular lobe's exponent on `n . h` (narrow: only folds turned toward the key).
-const SPEC_EXP: i32 = 80;
-/// The dash's rest light in screen axes (x right, y down, z toward the viewer): azimuth -135 deg,
-/// elevation 40 deg (`miura::light_dir`).
-const REST_LIGHT: [f32; 3] = [-0.541_675, -0.541_675, 0.642_788];
 
-/// The cloth sim (bpy, after `recipes::PRELUDE`). It writes `cloth_verts.bin`: the subdivided
-/// grid's evaluated positions as little-endian f32 triples, row by row (rows along +y, columns
-/// along +x), and `cloth_meta.json` with the grid's side.
-const CLOTH_BPY: &str = r##"
-# A pinned sheet: its border is drawn in (compression, so it buckles) while two tension patches
-# are pulled apart along a diagonal; the cloth sim makes the folds, then it relaxes a little.
-G = int(ARGS.get('grid', 180))
-END = int(ARGS.get('frames', 70))
-sc = reset()
-sc.frame_start, sc.frame_end = 1, END
-sc.gravity = (0.0, 0.0, 0.0)
-bpy.ops.mesh.primitive_grid_add(x_subdivisions=G, y_subdivisions=G, size=2.0)
-ob = bpy.context.active_object
-me = ob.data
-rnd = random.Random(SEED)
-# symmetry breakers: a little low-frequency lift plus per-vertex jitter
-waves = [(rnd.uniform(2, 14), rnd.uniform(0, 6.283), rnd.uniform(0, 6.283), rnd.uniform(0, 6.283)) for _ in range(int(ARGS.get('waves', 6)))]
-for v in me.vertices:
-    x, y = v.co.x, v.co.y
-    z = sum(float(ARGS.get('lift', 0.004)) / f * math.sin(f * (x * math.cos(a) + y * math.sin(a)) + p) for f, a, p, _ in waves)
-    v.co.z = z + rnd.uniform(-0.0015, 0.0015)
-TENS = ARGS.get('tension', [[-0.38, 0.30], [0.42, -0.28]])
-PULL = float(ARGS.get('pull', 0.14))
-SQX, SQY = float(ARGS.get('squeeze_x', 0.86)), float(ARGS.get('squeeze_y', 0.90))
-PATCH = float(ARGS.get('patch', 0.05))
-pin = ob.vertex_groups.new(name='pin')
-edge = 2.0 / G * 1.5
-ids_border, ids_patch = [], {}
-for v in me.vertices:
-    x, y = v.co.x, v.co.y
-    if abs(x) > 1.0 - edge or abs(y) > 1.0 - edge:
-        ids_border.append(v.index)
-    for k, (tx, ty) in enumerate(TENS):
-        if (x - tx) ** 2 + (y - ty) ** 2 < PATCH * PATCH:
-            ids_patch[v.index] = k
-pin.add(ids_border, 1.0, 'REPLACE')
-pin.add(list(ids_patch.keys()), 1.0, 'REPLACE')
-ob.shape_key_add(name='Basis')
-key = ob.shape_key_add(name='Pull')
-c = [sum(t[0] for t in TENS) / len(TENS), sum(t[1] for t in TENS) / len(TENS)]
-for i in ids_border:
-    co = me.vertices[i].co
-    key.data[i].co = Vector((co.x * SQX, co.y * SQY, co.z))
-for i, k in ids_patch.items():
-    co = me.vertices[i].co
-    tx, ty = TENS[k]
-    dx, dy = tx - c[0], ty - c[1]
-    n = math.hypot(dx, dy) or 1.0
-    key.data[i].co = Vector((co.x + PULL * dx / n, co.y + PULL * dy / n, co.z))
-key.value = 0.0
-key.keyframe_insert('value', frame=1)
-key.value = 1.0
-key.keyframe_insert('value', frame=int(END * 0.5))
-key.value = float(ARGS.get('relax', 0.9))
-key.keyframe_insert('value', frame=int(END * 0.8))
-cl = ob.modifiers.new('Cloth', 'CLOTH')
-s = cl.settings
-s.quality = int(ARGS.get('quality', 8))
-s.mass = 0.15
-s.tension_stiffness = float(ARGS.get('tension_k', 40))
-s.compression_stiffness = float(ARGS.get('compression_k', 40))
-s.shear_stiffness = 10
-s.bending_stiffness = float(ARGS.get('bending', 0.05))
-s.air_damping = 1.0
-s.vertex_group_mass = 'pin'
-s.pin_stiffness = 1.0
-s.effector_weights.gravity = 0.0
-cl.collision_settings.use_collision = False
-cl.collision_settings.use_self_collision = bool(ARGS.get('self_collision', False))
-cl.collision_settings.self_distance_min = 0.002
-cl.point_cache.frame_start, cl.point_cache.frame_end = 1, END
-import time
-t0 = time.time()
-for f in range(1, END + 1):
-    sc.frame_set(f)
-log('sim', END, 'frames in', round(time.time() - t0, 1), 's')
-SUB = int(ARGS.get('subdiv', 2))
-sub = ob.modifiers.new('Subsurf', 'SUBSURF')
-sub.levels = SUB
-sub.render_levels = SUB
-import struct
-def grab():
-    dg = bpy.context.evaluated_depsgraph_get()
-    ev = ob.evaluated_get(dg)
-    m = ev.to_mesh()
-    pts = [v.co.copy() for v in m.vertices]
-    ev.to_mesh_clear()
-    return pts
-pos = grab()
-# the same subdivided grid flat (no cloth, no shape key) gives each vertex its row and column
-cl.show_viewport = False
-ob.data.shape_keys.key_blocks['Pull'].mute = True
-flat = grab()
-n = int(round(math.sqrt(len(flat))))
-step = 2.0 / (n - 1)
-by_y = sorted(range(len(flat)), key=lambda i: flat[i].y)
-order = []
-for r in range(n):
-    order += sorted(by_y[r * n:(r + 1) * n], key=lambda i: flat[i].x)
-buf = bytearray()
-for i in order:
-    p = pos[i]
-    buf += struct.pack('<3f', p.x, p.y, p.z)
-open(os.path.join(OUT, 'cloth_verts.bin'), 'wb').write(bytes(buf))
-json.dump({'grid': n, 'count': len(flat)}, open(os.path.join(OUT, 'cloth_meta.json'), 'w'))
-zs = [p.z for p in pos]
-log('grid', n, 'z range', round(min(zs), 4), round(max(zs), 4))
-print('FORGE-OK')
-"##;
+/// One wing's film.
+struct Wing {
+    /// The letter in its file names, and its side (-1 left, 1 right).
+    name: &'static str,
+    side: f64,
+    /// The solver's seed, and the fittings that pull the film: px outward from the mast, px down from
+    /// the centre line, and the pull (negative at the tip).
+    seed: u64,
+    pulls: &'static [[f64; 3]],
+    /// Its part of the crinkle sheet: the seed of the patches, whether the sheet is turned half way
+    /// round, and the first column.
+    patches: u64,
+    turned: bool,
+    from: f64,
+}
 
-/// Builds the set: the film's diffuse and specular maps.
+const WINGS: [Wing; 2] = [
+    Wing {
+        name: "l",
+        side: -1.0,
+        seed: 44,
+        pulls: &[
+            [-8.0, -72.0, 1.0],
+            [-8.0, -14.0, 0.9],
+            [-8.0, 58.0, 1.0],
+            [648.0, -60.0, -1.2],
+            [648.0, 8.0, -0.6],
+            [648.0, 64.0, -1.1],
+        ],
+        patches: 9,
+        turned: true,
+        from: 8.0,
+    },
+    Wing {
+        name: "r",
+        side: 1.0,
+        seed: 41,
+        pulls: &[
+            [-8.0, -66.0, 1.0],
+            [-8.0, 0.0, 0.9],
+            [-8.0, 66.0, 1.0],
+            [648.0, -56.0, -1.45],
+            [648.0, 56.0, -1.45],
+        ],
+        patches: 3,
+        turned: false,
+        from: 2.0,
+    },
+];
+/// Seed of the crinkle sheet.
+const SEED: u64 = 700_311;
+/// The height grids: samples per px and the margin round the flat wing (px).
+const PPX: u32 = 2;
+const MARGIN: f64 = 8.0;
+/// Rms slope of the folds, the crinkle and the slow billow of a film sheet.
+const SLOPES: [f64; 3] = [0.15, 0.11, 0.10];
+
+/// Rows of the sky pictures (twice as many columns).
+const SKY_ROWS: usize = 512;
+/// The film's roughness, and Cycles samples per texel.
+const ROUGH: f64 = 0.08;
+const SAMPLES: u32 = 96;
+/// Steps on each side over which the exposure is smoothed.
+const REACH: usize = 2;
+
+/// The panorama (px wide), and the rows of it that hold the clouds.
+const ORBIT: Recipe = Recipe {
+    name: "orbit_plate",
+    prompt: "360 degree equirectangular panorama from low Earth orbit, the whole lower half filled with \
+             sunlit cloud bands, long parallel cloud streets and cirrus streaks in rows, deep blue ocean \
+             gaps between them, thin glowing atmosphere limb, black empty space above, hard sunlight, very \
+             high contrast, NASA photograph, sharp detail",
+    negative: "spacecraft, satellite, astronaut, stars, galaxy, nebula, text, logo, watermark, frame, \
+               border, painting, illustration, blurry, city lights",
+    seed: 700_411,
+};
+const ORBIT_WIDTH: usize = 4096;
+const DECK: film::Deck = [0.60, 0.95];
+
+/// The capsule's studio: its size, the radiance of a white cloud, and the radiance that the map's
+/// white stands for (`ENV_WHITE` of the dash).
+const STUDIO_SIZE: usize = 2048;
+const ORBIT_LIGHT: f32 = 1.5;
+const STUDIO_WHITE: f32 = 16.0;
+
+/// Builds the set: the sail flipbook and the capsule's studio.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
-    let vdir = ctx.paths.masters.as_deref().map(|d| d.join(VERSION));
-    let cache = vdir
-        .clone()
-        .unwrap_or_else(|| ctx.paths.scratch.join("star_sail_origami"))
-        .join(CLOTH_CACHE);
-    let (side, verts) = cloth(&ctx.paths.blender, &cache)?;
-    println!("  film crinkle v6: cloth sheet {side}x{side}, baked at {MASTER} px");
-    let height = img::make_seamless(&bake(&verts, side, MASTER), SEAM_BAND);
-    let fine = fine_crinkle(MASTER, SEED);
-    let (diffuse, spec) = shade(&height, &fine);
-    let shade_rt = srgb(&diffuse.resize(RUNTIME, RUNTIME, true));
-    let spec_rt = srgb(&spec.resize(RUNTIME, RUNTIME, true));
-    let shade_out = ctx.abs(&format!("{DIR}/film_crinkle_shade.png"));
-    let spec_out = ctx.abs(&format!("{DIR}/film_crinkle_spec.png"));
-    img::save_png(&shade_rt, &shade_out, false, true)?;
-    img::save_png(&spec_rt, &spec_out, false, true)?;
-
-    let mut master_note = String::new();
-    match vdir {
-        Some(vdir) => {
-            std::fs::create_dir_all(&vdir).map_err(|e| io_err(&vdir, e))?;
-            let (lo, hi) = min_max(&height);
-            let mut grey = height.clone();
-            for v in &mut grey.data {
-                *v = (*v - lo) / (hi - lo).max(1e-9);
-            }
-            let masters: [(&img::Img, &str, bool); 3] = [
-                (&grey, "film_crinkle_height_master.png", true),
-                (&srgb(&diffuse), "film_crinkle_shade_master.png", false),
-                (&srgb(&spec), "film_crinkle_spec_master.png", false),
-            ];
-            for (image, name, sixteen) in masters {
-                if let Err(e) = img::save_png(image, &vdir.join(name), sixteen, !sixteen) {
-                    eprintln!("  {name} not written: {e}");
-                    master_note = " (some not written: see the build log)".into();
-                }
-            }
-        }
-        None => master_note = " (not written: no `--masters` folder)".into(),
+    let scratch = ctx.scratch("star_sail_origami")?;
+    let keep = ctx
+        .paths
+        .masters
+        .as_deref()
+        .map_or_else(|| scratch.join(VERSION), |d| d.join(VERSION));
+    let films = heights(&ctx.paths.blender, &keep.join("film"))?;
+    if ctx.only.as_deref() == Some("heights") {
+        return Ok(());
     }
-
-    let kb = |p: &Path| std::fs::metadata(p).map_or(0, |m| m.len() / 1024);
-    let mut md = String::from(
-        "# StarSailOrigami assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters star_sail_origami build --set star_sail_origami` (recipe `tools/asset-forge/src/recipes/star_sail_origami.rs`). The Blender asset of the dash is also the pre-build kit swatch `brushed_film_hairline`.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
-    );
-    let generator = format!(
-        "blender-cloth:star_sail_origami v6 (sheet {GRID} cuts, border squeezed to {}x{}, 2 tension patches pulled {PULL} BU, {FRAMES} frames, subdivision x2; centre {CROP} baked at {MASTER} px, made seamless, box-downsampled; ridged fine crinkle; seed={SEED})",
-        SQUEEZE[0], SQUEEZE[1]
-    );
-    let _ = writeln!(
-        md,
-        "| `film_crinkle_shade.png` | diffuse, 8-bit sRGB grey, linear mean {SHADE_MEAN}, sd {SHADE_SD}, seamless | {RUNTIME}x{RUNTIME} | {} KB | {generator}, n.l from the rest light | MIT (asset-forge, computed) | Multiplied over each Miura facet filled at tone / {SHADE_MEAN} |",
-        kb(&shade_out)
-    );
-    let _ = writeln!(
-        md,
-        "| `film_crinkle_spec.png` | specular, 8-bit sRGB grey, (n.h)^{SPEC_EXP} from the rest light, seamless | {RUNTIME}x{RUNTIME} | {} KB | {generator} | MIT (asset-forge, computed) | Added over each facet with a gain that keeps it at 0.35 or under (the fold glints) |",
-        kb(&spec_out)
-    );
-    let _ = write!(
-        md,
-        "\n## 4K masters (`D:\\FH6\\dashes\\star_sail_origami\\masters\\{VERSION}\\`)\n\n| File | What it is |\n|---|---|\n| `film_crinkle_height_master.png` | the {MASTER} px height, 16-bit grey, normalised{master_note} |\n| `film_crinkle_shade_master.png` | the {MASTER} px diffuse, sRGB |\n| `film_crinkle_spec_master.png` | the {MASTER} px specular, sRGB |\n| `{CLOTH_CACHE}\\cloth_verts.bin`, `cloth_params.json` | the sim's vertex grid and the parameters it was run with |\n\nRetired: `film_crinkle_v1`, `_v2` (SDXL, failed at 1:1), `v3`/`v3b`/`v3c` (Voronoi; plaster at stage 4), `v4`/`v5` (hand-drawn fold tents; shards at Asset check).\n"
-    );
-    img::write_file(&ctx.abs(&format!("{DIR}/ASSETS.md")), md.as_bytes())?;
-    println!("  wrote {DIR}/ (film_crinkle_shade.png, film_crinkle_spec.png, ASSETS.md)");
+    let plate_path = make_panorama(&ctx.paths, &ORBIT, ORBIT_WIDTH, &keep)?;
+    let plate = img::load(&plate_path)?;
+    let renders = sail(ctx, &films, &Sky::new(&plate, DECK), &scratch)?;
+    let steps_out = ctx.abs(&format!("{DIR}/film_sail_steps.png"));
+    img::save_png(&bake(&renders)?, &steps_out, false, true)?;
+    let studio = capsule_studio(&plate, STUDIO_SIZE);
+    let studio_out = ctx.abs(&format!("{DIR}/capsule_studio.png"));
+    img::save_png(&srgb(&studio), &studio_out, false, true)?;
+    img::save_png(&studio, &keep.join("capsule_studio_master.png"), true, false)?;
+    let ledger = assets_md(&steps_out, &studio_out);
+    img::write_file(&ctx.abs(&format!("{DIR}/ASSETS.md")), ledger.as_bytes())?;
+    println!("  wrote {DIR}/ (film_sail_steps.png, capsule_studio.png, ASSETS.md)");
     Ok(())
 }
 
-/// The sim's parameters, as the bpy reads them.
-fn cloth_params(out: &Path) -> serde_json::Value {
-    serde_json::json!({
-        "out": out.to_string_lossy().replace('\\', "/"),
-        "seed": SEED,
-        "grid": GRID,
-        "frames": FRAMES,
-        "squeeze_x": SQUEEZE[0],
-        "squeeze_y": SQUEEZE[1],
-        "pull": PULL,
-        "tension": TENSION,
-        "lift": LIFT,
-        "waves": WAVES,
-        "subdiv": 2,
+/// `path` as Blender's Python reads it.
+fn posix(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/")
+}
+
+/// The arguments of [`bpy::HEIGHTS`].
+fn heights_args(out: &Path) -> Value {
+    let wings: serde_json::Map<String, Value> = WINGS
+        .iter()
+        .map(|w| {
+            let folds = json!({
+                "seed": w.seed, "src": w.pulls, "steps": 300, "lam": 15, "lam_end": 8, "reach": 120,
+                "ec": 0.012, "ec_end": 0.085, "et": 0.012, "ecrit": 0.0012, "patch": 0.2, "vary": 0.15,
+                "swirl": 0.06,
+            });
+            let wing = json!({ "folds": folds, "patches": w.patches, "turn": w.turned, "from": w.from });
+            (w.name.to_owned(), wing)
+        })
+        .collect();
+    let flat = Fold::at(STEPS - 1);
+    json!({
+        "out": posix(out), "seed": SEED, "span": film::SPAN, "tall": flat.tall(), "ppx": PPX, "margin": MARGIN,
+        "crumple": { "seed": SEED, "nx": 504, "ny": 156, "frames": 5, "growth": 0.03, "bending": 2 },
+        "mix": {
+            "crest": 1.1, "cell": [1.35, 1.755], "soft": 0.3, "patch": 0.7,
+            "fold": SLOPES[0], "crinkle": SLOPES[1], "billow": SLOPES[2],
+        },
+        "wings": wings,
     })
 }
 
-/// The simulated sheet: its grid side and positions. Read from `cache` when it holds a run with the
-/// same parameters, else simulated there with `blender` (CPU only).
-fn cloth(blender: &Path, cache: &Path) -> Result<(usize, Vec<[f32; 3]>)> {
-    std::fs::create_dir_all(cache).map_err(|e| io_err(cache, e))?;
-    let params = cloth_params(cache);
-    let stamp = cache.join("cloth_params.json");
-    let fresh = std::fs::read_to_string(&stamp)
-        .ok()
-        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
-        .is_some_and(|old| old == params);
-    let bin = cache.join("cloth_verts.bin");
-    if !(fresh && bin.is_file()) {
-        println!("  simulating the film (Blender cloth, CPU, -t {THREADS}; about 3 min)");
-        simulate(blender, cache, &params)?;
-        let text = serde_json::to_string_pretty(&params).unwrap_or_default();
-        std::fs::write(&stamp, text).map_err(|e| io_err(&stamp, e))?;
-    } else {
-        println!("  cloth sim cached in {}", cache.display());
+/// The folder with both wings' film sheets, made in `dir` unless it holds a run of the same script
+/// and arguments.
+fn heights(blender: &Path, dir: &Path) -> Result<PathBuf> {
+    std::fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
+    let args = heights_args(dir);
+    let key = fingerprint(&[bpy::HEIGHTS.as_bytes(), args.to_string().as_bytes()]);
+    let stamp = dir.join("film.key");
+    let made = WINGS.iter().all(|w| dir.join(format!("film_{}.npy", w.name)).is_file());
+    if made && std::fs::read_to_string(&stamp).is_ok_and(|s| s.trim() == key) {
+        println!("  = film sheets (fresh)");
+        return Ok(dir.to_owned());
     }
-    let bytes = std::fs::read(&bin).map_err(|e| io_err(&bin, e))?;
-    let verts: Vec<[f32; 3]> = bytes
-        .chunks_exact(12)
-        .map(|c| {
-            let f = |i: usize| f32::from_le_bytes([c[i], c[i + 1], c[i + 2], c[i + 3]]);
-            [f(0), f(4), f(8)]
-        })
-        .collect();
-    let side = (verts.len() as f64).sqrt().round() as usize;
-    if side < 2 || side * side != verts.len() {
-        return Err(tool_err("blender", format!("cloth grid of {} vertices is not square", verts.len())));
-    }
-    Ok((side, verts))
+    println!("  film sheets: thin-plate folds and cloth crinkle (Blender on the CPU, -t {THREADS})");
+    simulate(blender, dir, &args)?;
+    std::fs::write(&stamp, key).map_err(|e| io_err(&stamp, e))?;
+    Ok(dir.to_owned())
 }
 
-/// Runs [`CLOTH_BPY`] in headless Blender on the CPU: no render, no GPU device, [`THREADS`] threads,
-/// and no ComfyUI VRAM free (that is for GPU jobs under `gpu.lock`).
-fn simulate(blender: &Path, dir: &Path, params: &serde_json::Value) -> Result<()> {
+/// Runs [`bpy::HEIGHTS`] in headless Blender on the CPU: no render, no GPU device, [`THREADS`]
+/// threads. Unlike [`crate::blender::run`] it leaves ComfyUI's models alone, since it may run outside
+/// `gpu.lock`.
+fn simulate(blender: &Path, dir: &Path, args: &Value) -> Result<()> {
     if !blender.is_file() {
         return Err(tool_err("blender", format!("not found at {}", blender.display())));
     }
-    let script: PathBuf = dir.join("cloth.py");
-    let args = dir.join("cloth.json");
-    let source = format!("{}\n{}\n", crate::recipes::PRELUDE, CLOTH_BPY);
+    let (script, args_file) = (dir.join("film.py"), dir.join("film.json"));
+    let source = format!("{}\n{}\n", crate::recipes::PRELUDE, bpy::HEIGHTS);
     std::fs::write(&script, source).map_err(|e| io_err(&script, e))?;
-    let text = serde_json::to_string_pretty(params).unwrap_or_default();
-    std::fs::write(&args, text).map_err(|e| io_err(&args, e))?;
+    std::fs::write(&args_file, args.to_string()).map_err(|e| io_err(&args_file, e))?;
     let out = std::process::Command::new(blender)
-        .args(["-b", "-t", THREADS, "--factory-startup", "--python-exit-code", "3", "-P"])
+        .args([
+            "-b",
+            "-t",
+            THREADS,
+            "--factory-startup",
+            "--python-exit-code",
+            "3",
+            "-P",
+        ])
         .arg(&script)
         .arg("--")
-        .arg(&args)
+        .arg(&args_file)
         .output()
         .map_err(|e| tool_err("blender", e.to_string()))?;
     let stdout = String::from_utf8_lossy(&out.stdout);
@@ -336,144 +235,187 @@ fn simulate(blender: &Path, dir: &Path, params: &serde_json::Value) -> Result<()
         println!("  {line}");
     }
     if !out.status.success() || !stdout.contains("FORGE-OK") {
-        let log = dir.join("cloth.log");
-        let _ = std::fs::write(&log, format!("{stdout}\n--- stderr ---\n{}", String::from_utf8_lossy(&out.stderr)));
-        return Err(tool_err("blender", format!("cloth sim failed ({}); log {}", out.status, log.display())));
+        let log = dir.join("film.log");
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        let _ = std::fs::write(&log, format!("{stdout}\n--- stderr ---\n{stderr}"));
+        return Err(tool_err(
+            "blender",
+            format!("the film sheets failed ({}); log {}", out.status, log.display()),
+        ));
     }
     Ok(())
 }
 
-/// The sheet's centre square (half-width [`CROP`] in BU) as a `size` px height in tile units,
-/// mean 0. Each grid quad is two triangles, rasterized with barycentric heights; where the film
-/// folds over itself the topmost surface wins. A pixel no triangle covers takes the mean.
-fn bake(verts: &[[f32; 3]], side: usize, size: usize) -> img::Img {
-    let n = size as f32;
-    let to_px = |p: [f32; 3]| [(p[0] + CROP) / (2.0 * CROP) * n, (CROP - p[1]) / (2.0 * CROP) * n, p[2] / (2.0 * CROP)];
-    let mut h = vec![f32::NEG_INFINITY; size * size];
-    let mut tri = |a: [f32; 3], b: [f32; 3], c: [f32; 3]| {
-        let x0 = a[0].min(b[0]).min(c[0]).floor().max(0.0) as usize;
-        let x1 = (a[0].max(b[0]).max(c[0]).ceil().min(n)) as usize;
-        let y0 = a[1].min(b[1]).min(c[1]).floor().max(0.0) as usize;
-        let y1 = (a[1].max(b[1]).max(c[1]).ceil().min(n)) as usize;
-        let den = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
-        if den.abs() < 1e-12 {
-            return;
-        }
-        for y in y0..y1 {
-            let py = y as f32 + 0.5;
-            for x in x0..x1 {
-                let px = x as f32 + 0.5;
-                let w0 = ((b[1] - c[1]) * (px - c[0]) + (c[0] - b[0]) * (py - c[1])) / den;
-                let w1 = ((c[1] - a[1]) * (px - c[0]) + (a[0] - c[0]) * (py - c[1])) / den;
-                let w2 = 1.0 - w0 - w1;
-                if w0 < -1e-6 || w1 < -1e-6 || w2 < -1e-6 {
-                    continue;
-                }
-                let z = w0 * a[2] + w1 * b[2] + w2 * c[2];
-                let cell = &mut h[y * size + x];
-                *cell = cell.max(z);
+/// The arguments of [`bpy::SAIL`].
+fn sail_args(films: &Path, skies: &Path, out: &Path) -> Value {
+    let theta: Vec<f64> = (0..STEPS).map(|k| Fold::at(k).theta.to_degrees()).collect();
+    let taut: Vec<f64> = (0..STEPS).map(|k| Fold::at(k).taut()).collect();
+    let steps: Vec<usize> = (0..STEPS).collect();
+    json!({
+        "out": posix(out), "films": posix(films), "skies": posix(skies), "seed": SEED,
+        "panels": film::PANELS, "root": film::ROOT, "span": film::SPAN, "side": film::SIDE,
+        "ppx": PPX, "margin": MARGIN, "bleed": 6, "round": 1.0, "cell": CELL, "ss": film::SS,
+        "rows": SKY_ROWS, "rough": ROUGH, "samples": SAMPLES, "theta": theta, "taut": taut, "steps": steps,
+    })
+}
+
+/// A wing's render at step `k`.
+fn render_path(renders: &Path, k: usize, wing: &Wing) -> PathBuf {
+    renders.join(format!("step_{k:02}_{}.png", wing.name))
+}
+
+/// Renders both wings at every step (Cycles on the card) into a scratch folder, unless it holds the
+/// renders of the same script, arguments, film sheets and sky.
+fn sail(ctx: &Ctx, films: &Path, sky: &Sky, scratch: &Path) -> Result<PathBuf> {
+    let (out, skies) = (scratch.join("sail"), scratch.join("sky"));
+    for dir in [&out, &skies] {
+        std::fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
+    }
+    let args = sail_args(films, &skies, &out);
+    let mut parts = vec![bpy::SAIL.as_bytes().to_vec(), args.to_string().into_bytes()];
+    for w in &WINGS {
+        parts.push(crate::ctx::read(&films.join(format!("film_{}.npy", w.name)))?);
+    }
+    for k in 0..STEPS {
+        let light: Vec<u8> = sky
+            .equirect(&Fold::at(k), SKY_ROWS)
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        parts.push(fingerprint(&[&light]).into_bytes());
+        let path = skies.join(format!("sky_{k:02}.f32"));
+        std::fs::write(&path, &light).map_err(|e| io_err(&path, e))?;
+    }
+    let parts: Vec<&[u8]> = parts.iter().map(Vec::as_slice).collect();
+    let (key, stamp) = (fingerprint(&parts), scratch.join("sail.key"));
+    let made = (0..STEPS).all(|k| WINGS.iter().all(|w| render_path(&out, k, w).is_file()));
+    if made && std::fs::read_to_string(&stamp).is_ok_and(|s| s.trim() == key) {
+        println!("  = sail renders (fresh)");
+        return Ok(out);
+    }
+    println!("  sail: {STEPS} fold steps x 2 wings (Cycles, {SAMPLES} samples)");
+    let log = crate::blender::run(&ctx.paths, "star_sail_origami_sail", bpy::SAIL, &args)?;
+    for line in log.lines().filter(|l| l.contains("[forge]")) {
+        println!("  {line}");
+    }
+    std::fs::write(&stamp, key).map_err(|e| io_err(&stamp, e))?;
+    Ok(out)
+}
+
+/// Grades the renders and packs them: cell `2 * step + wing` (0 left, 1 right), [`COLS`] in a row.
+fn bake(renders: &Path) -> Result<Img> {
+    let picture = |i: usize| img::load(&render_path(renders, i / 2, &WINGS[i % 2]));
+    let shot = |render, i: usize| Shot {
+        render,
+        fold: Fold::at(i / 2),
+        side: WINGS[i % 2].side,
+    };
+    let mut grades = Vec::with_capacity(2 * STEPS);
+    for i in 0..2 * STEPS {
+        grades.push(shot(&picture(i)?, i).grade());
+    }
+    let asked: Vec<f32> = grades.chunks(2).map(|g| g[0].exposure.min(g[1].exposure)).collect();
+    let exposure = film::smooth_down(&asked, REACH);
+    let mut cells = Vec::with_capacity(grades.len());
+    for (i, grade) in grades.iter_mut().enumerate() {
+        grade.exposure = exposure[i / 2];
+        cells.push(shot(&picture(i)?, i).develop(grade));
+    }
+    let (lo, hi) = exposure
+        .iter()
+        .fold((f32::MAX, 0.0_f32), |(l, h), e| (l.min(*e), h.max(*e)));
+    println!(
+        "  baked {} cells of {}x{} px, exposure {lo:.2} to {hi:.2}",
+        cells.len(),
+        CELL[0],
+        CELL[1]
+    );
+    Ok(img::atlas(&cells, COLS))
+}
+
+type V3 = [f32; 3];
+
+fn dot(a: V3, b: V3) -> f32 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+/// The share of a soft-edged light panel seen along `d` (`softbox` of the kit's `shape.wgsl`): its
+/// centre, its two axes and its half sizes.
+fn softbox(d: V3, centre: V3, across: V3, along: V3, half: [f32; 2]) -> f32 {
+    let depth = dot(d, centre);
+    if depth <= 0.02 {
+        return 0.0;
+    }
+    let q = [
+        (dot(d, across) / depth).abs() - half[0],
+        (dot(d, along) / depth).abs() - half[1],
+    ];
+    let outside = q[0].max(0.0).hypot(q[1].max(0.0)) + q[0].max(q[1]).min(0.0);
+    1.0 - img::smoothstep(-0.02, 0.02, outside)
+}
+
+/// The kit's analytic studio along the unit direction `d` (x right, y down, z toward the viewer),
+/// line for line `studio` of `shape.wgsl` for a sharp reflection.
+fn kit_studio(d: V3) -> V3 {
+    let key = softbox(
+        d,
+        [-0.5417, -0.5417, 0.6428],
+        [0.7071, -0.7071, 0.0],
+        [0.4545, 0.4545, 0.7660],
+        [0.75, 0.08],
+    );
+    let strip = softbox(
+        d,
+        [0.6409, 0.6409, 0.4226],
+        [-0.7071, 0.7071, 0.0],
+        [-0.2988, -0.2988, 0.9063],
+        [1.30, 0.06],
+    );
+    let sky = 0.10 * img::smoothstep(0.0, 1.0, -d[1]) * img::smoothstep(-0.1, 0.4, d[2]);
+    let band = img::smoothstep(-0.01, 0.01, d[2]) * (1.0 - img::smoothstep(0.1464, 0.1664, d[2]));
+    let len = d[0].hypot(d[1]).max(1e-4);
+    let to_key = (-0.7071 * (d[0] + d[1]) / len).max(0.0).powi(6);
+    let to_far = (0.7071 * (d[0] + d[1]) / len).max(0.0).powi(6);
+    let (strip_rgb, far_rgb) = ([4.2, 4.7, 5.2], [1.98, 2.2, 2.46]);
+    std::array::from_fn(|c| 8.0 * key + strip_rgb[c] * strip + sky + band * (0.9 + 5.0 * to_key + far_rgb[c] * to_far))
+}
+
+/// The studio the capsule's glass mirrors, as the kit's octahedral map of radiance over
+/// [`STUDIO_WHITE`] (linear, `n` px square): [`kit_studio`] with the orbit panorama behind it, Earth
+/// below and space above. The panorama is black within 45 deg of the viewer, so a flat face mirrors
+/// nothing and the numerals under it keep their contrast.
+fn capsule_studio(plate: &Img, n: usize) -> Img {
+    let (w, h) = (plate.w as f32, plate.h as f32);
+    let along = |d: V3| -> V3 {
+        let (u, v) = (
+            0.5 + d[0].atan2(d[2]) / std::f32::consts::TAU,
+            0.5 + d[1].clamp(-1.0, 1.0).asin() / std::f32::consts::PI,
+        );
+        let clear = 1.0 - img::smoothstep(45.0_f32.to_radians().cos(), 44.0_f32.to_radians().cos(), d[2]);
+        let studio = kit_studio(d);
+        std::array::from_fn(|c| {
+            let orbit = img::srgb_decode(plate.sample(u * w, (v * h).clamp(0.5, h - 0.5), c, true));
+            studio[c] + ORBIT_LIGHT * clear * orbit
+        })
+    };
+    Img::from_fn(n, n, 3, |x, y| {
+        let mut sum = [0.0_f32; 4];
+        for (dx, dy) in [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)] {
+            let c = along(crate::prebuild::liquid::oct_dir(
+                (x as f32 + dx) / n as f32,
+                (y as f32 + dy) / n as f32,
+            ));
+            for ch in 0..3 {
+                sum[ch] += 0.25 * c[ch];
             }
         }
-    };
-    for j in 0..side - 1 {
-        for i in 0..side - 1 {
-            let p = |jj: usize, ii: usize| to_px(verts[jj * side + ii]);
-            let (a, b, c, d) = (p(j, i), p(j, i + 1), p(j + 1, i), p(j + 1, i + 1));
-            tri(a, b, c);
-            tri(d, c, b);
-        }
-    }
-    let covered: Vec<f32> = h.iter().copied().filter(|v| v.is_finite()).collect();
-    let mean = if covered.is_empty() { 0.0 } else { covered.iter().sum::<f32>() / covered.len() as f32 };
-    let mut out = img::Img::new(size, size, 1);
-    for (o, v) in out.data.iter_mut().zip(&h) {
-        *o = if v.is_finite() { v - mean } else { 0.0 };
-    }
-    out
+        sum.map(|v| (v / STUDIO_WHITE).clamp(0.0, 1.0))
+    })
 }
 
-/// The lowest and highest value of a one-channel image.
-fn min_max(h: &img::Img) -> (f32, f32) {
-    h.data
-        .iter()
-        .fold((f32::MAX, f32::MIN), |(l, u), v| (l.min(*v), u.max(*v)))
-}
-
-/// The fine crinkle of a `size` px tile: ridged periodic noise (`-|n|`, so its creases are sharp
-/// valleys) over [`FINE_OCTAVES`], normalised to unit sd.
-fn fine_crinkle(size: usize, seed: u64) -> img::Img {
-    let n = size as f32;
-    let mut f = img::Img::from_fn(size, size, 1, |x, y| {
-        let (u, v) = ((x as f32 + 0.5) / n, (y as f32 + 0.5) / n);
-        let mut acc = 0.0;
-        for (i, (cells, w)) in FINE_OCTAVES.iter().enumerate() {
-            let c = *cells as f32;
-            acc -= w * procedural::pnoise(u * c, v * c, *cells, seed + i as u64).abs();
-        }
-        [acc, 0.0, 0.0, 0.0]
-    });
-    let len = f.data.len().max(1) as f32;
-    let mean = f.data.iter().sum::<f32>() / len;
-    let sd = (f.data.iter().map(|v| (v - mean) * (v - mean)).sum::<f32>() / len).sqrt().max(1e-6);
-    for v in &mut f.data {
-        *v = (*v - mean) / sd;
-    }
-    f
-}
-/// The diffuse and specular maps of the fold `height` (tile units) and the `fine` crinkle (unit sd),
-/// lit from the rest light with the view straight on. Diffuse: `n . l` over the flat film's,
-/// centred on [`SHADE_MEAN`] with sd [`SHADE_SD`]. Specular: `(n . h)^SPEC_EXP`, 0..1.
-fn shade(height: &img::Img, fine: &img::Img) -> (img::Img, img::Img) {
-    let (mut lambert, spec) = lit(height, fine);
-    let (mean, sd) = mean_sd(&lambert.data);
-    let gain = SHADE_SD / sd.max(1e-6);
-    for v in &mut lambert.data {
-        *v = (SHADE_MEAN + gain * (*v - mean)).clamp(0.0, 1.0);
-    }
-    (lambert, spec)
-}
-
-/// The mean and sd of `data`.
-fn mean_sd(data: &[f32]) -> (f32, f32) {
-    let n = data.len().max(1) as f32;
-    let mean = data.iter().sum::<f32>() / n;
-    (mean, (data.iter().map(|v| (v - mean) * (v - mean)).sum::<f32>() / n).sqrt())
-}
-
-/// The raw maps of [`shade`]: `n . l` over the flat film's, and `(n . h)^SPEC_EXP`.
-fn lit(height: &img::Img, fine: &img::Img) -> (img::Img, img::Img) {
-    let size = height.w;
-    let k = size as f32 * 0.5 * SLOPE;
-    let kf = size as f32 * 0.5 * FINE_SLOPE;
-    let l = REST_LIGHT;
-    let hv = {
-        let v = [l[0], l[1], l[2] + 1.0];
-        let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-        [v[0] / len, v[1] / len, v[2] / len]
-    };
-    let mut lambert = img::Img::new(size, size, 1);
-    let mut spec = img::Img::new(size, size, 1);
-    for y in 0..size {
-        for x in 0..size {
-            let (xi, yi) = (x as isize, y as isize);
-            let gx = (height.get_wrap(xi + 1, yi, 0) - height.get_wrap(xi - 1, yi, 0)) * k
-                + (fine.get_wrap(xi + 1, yi, 0) - fine.get_wrap(xi - 1, yi, 0)) * kf;
-            let gy = (height.get_wrap(xi, yi + 1, 0) - height.get_wrap(xi, yi - 1, 0)) * k
-                + (fine.get_wrap(xi, yi + 1, 0) - fine.get_wrap(xi, yi - 1, 0)) * kf;
-            let len = (gx * gx + gy * gy + 1.0).sqrt();
-            let nv = [-gx / len, -gy / len, 1.0 / len];
-            let ndl = (nv[0] * l[0] + nv[1] * l[1] + nv[2] * l[2]).max(0.0);
-            let ndh = (nv[0] * hv[0] + nv[1] * hv[1] + nv[2] * hv[2]).max(0.0);
-            lambert.data[y * size + x] = ndl / l[2];
-            spec.data[y * size + x] = ndh.powi(SPEC_EXP);
-        }
-    }
-    (lambert, spec)
-}
-
-/// `img`'s linear values encoded as sRGB, as the kit decodes every PNG (`save_png`'s `srgb` only
+/// `image`'s linear values encoded as sRGB, as the kit decodes every PNG (`save_png`'s `srgb` only
 /// tags the file).
-fn srgb(image: &img::Img) -> img::Img {
+fn srgb(image: &Img) -> Img {
     let mut out = image.clone();
     for v in &mut out.data {
         *v = img::srgb_encode(*v);
@@ -481,78 +423,110 @@ fn srgb(image: &img::Img) -> img::Img {
     out
 }
 
+/// The dash's own ledger.
+fn assets_md(steps: &Path, studio: &Path) -> String {
+    let kb = |p: &Path| std::fs::metadata(p).map_or(0, |m| m.len() / 1024);
+    let (rows, last) = ((2 * STEPS).div_ceil(COLS), STEPS - 1);
+    let mut md = String::from(
+        "# StarSailOrigami assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters star_sail_origami build --set star_sail_origami` (recipe `tools/asset-forge/src/recipes/star_sail_origami.rs`).\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+    );
+    let _ = writeln!(
+        md,
+        "| `film_sail_steps.png` | flipbook, 8-bit sRGB, opaque: cell `2 * step + wing` (0 left, 1 right), {COLS} cells in a row | {}x{} ({}x{} a cell) | {} KB | blender:star_sail_origami_sail (one aluminised film sheet per wing, folded along the Miura creases at {STEPS} fold angles from {} deg to flat; Cycles, {SAMPLES} samples at {}x, no denoise; the film's folds from a thin-plate solver, seeds {} and {}, its crinkle from a Blender cloth sheet, seed {SEED}), graded and packed by `film.rs` | MIT (asset-forge) | the sail's film: the dash draws the steps before and after the live fold, facet by facet |",
+        COLS * CELL[0],
+        rows * CELL[1],
+        CELL[0],
+        CELL[1],
+        kb(steps),
+        film::FOLDED_DEG,
+        film::SS,
+        WINGS[0].seed,
+        WINGS[1].seed,
+    );
+    let _ = writeln!(
+        md,
+        "| `capsule_studio.png` | environment map, octahedral, 8-bit sRGB of radiance / {STUDIO_WHITE} | {STUDIO_SIZE}x{STUDIO_SIZE} | {} KB | computed: the kit's analytic studio with the orbit panorama behind it | MIT (asset-forge) | what the glass capsule and the MPH chip mirror |",
+        kb(studio)
+    );
+    let _ = writeln!(
+        md,
+        "| (no runtime file: in both files above) | orbit panorama, closed left to right | {ORBIT_WIDTH}x{} | (master) | comfyui:star_sail_origami::orbit_plate (SDXL base 1.0 + refiner when installed, 1408x704, 32 steps, seam column repainted at denoise 0.55, 4x-UltraSharp) seed={} prompt=\"{}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the clouds that the film and the capsule mirror |",
+        ORBIT_WIDTH / 2,
+        ORBIT.seed,
+        ORBIT.prompt
+    );
+    let _ = write!(
+        md,
+        "\n## Masters (`D:\\FH6\\dashes\\star_sail_origami\\masters\\`)\n\n| File | What it is |\n|---|---|\n| `star_sail_origami_sail\\step_00_l.png` to `step_{last}_r.png` | the Cycles renders, 16-bit RGBA, {}x{} px |\n| `{VERSION}\\film\\film_l.npy`, `film_r.npy` | the film sheets: heights in px, {PPX} samples per px (`film.py` and `film.json` made them) |\n| `{VERSION}\\orbit_plate.png` | the orbit panorama |\n| `{VERSION}\\capsule_studio_master.png` | the capsule's studio, 16-bit, linear |\n\nRetired crinkle tiles, each sent back at 1:1: `film_crinkle_v1` and `_v2` (SDXL), `_v3` to `_v3c` (Voronoi: plaster), `_v4` and `_v5` (hand-drawn folds: shards). `_v6` (a gathered cloth sheet) never left its test.\n",
+        CELL[0] * film::SS,
+        CELL[1] * film::SS,
+    );
+    md
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// A small wrinkled sheet on a regular grid over the crop: `side` x `side` vertices.
-    fn sheet(side: usize) -> Vec<[f32; 3]> {
-        let mut v = Vec::with_capacity(side * side);
-        for j in 0..side {
-            for i in 0..side {
-                let x = -1.0 + 2.0 * i as f32 / (side - 1) as f32;
-                let y = -1.0 + 2.0 * j as f32 / (side - 1) as f32;
-                v.push([x * 0.9, y * 0.9, 0.01 * (9.0 * x + 4.0 * y).sin() + 0.004 * (23.0 * y).cos()]);
-            }
+    #[test]
+    fn the_height_script_gets_what_it_reads_and_never_renders() {
+        let a = heights_args(Path::new("x"));
+        assert_eq!(a["wings"]["l"]["folds"]["src"].as_array().map(Vec::len), Some(6));
+        assert_eq!(a["wings"]["r"]["folds"]["seed"], 41);
+        assert!(
+            (a["tall"].as_f64().unwrap_or(0.0) - 170.8).abs() < 0.05,
+            "{}",
+            a["tall"]
+        );
+        assert!(bpy::HEIGHTS.contains("FORGE-OK"));
+        assert!(!bpy::HEIGHTS.contains("render.render") && !bpy::HEIGHTS.contains("gpu_cycles"));
+        // The crinkle sheet covers the wing and its margin.
+        let columns = (film::SPAN + 2.0 * MARGIN) / 1.35;
+        assert!(WINGS.iter().all(|w| w.from + columns < 503.0));
+    }
+
+    #[test]
+    fn the_sail_script_gets_every_step() {
+        let a = sail_args(Path::new("f"), Path::new("s"), Path::new("o"));
+        let theta: Vec<f64> = a["theta"]
+            .as_array()
+            .map(|v| v.iter().filter_map(Value::as_f64).collect())
+            .unwrap_or_default();
+        assert_eq!(theta.len(), STEPS);
+        assert!((theta[0] - film::FOLDED_DEG).abs() < 1e-9 && theta[STEPS - 1].abs() < 1e-9);
+        assert_eq!(a["cell"][0], CELL[0]);
+        for key in [
+            "films", "skies", "rows", "rough", "samples", "bleed", "round", "ppx", "margin", "ss",
+        ] {
+            assert!(
+                !a[key].is_null() && bpy::SAIL.contains(&format!("ARGS['{key}']")),
+                "{key}"
+            );
         }
-        v
     }
 
     #[test]
-    fn the_bake_covers_the_tile_and_keeps_the_heights() {
-        let h = bake(&sheet(121), 121, 256);
-        let (lo, hi) = min_max(&h);
-        // Every pixel covered (the 0.9-scaled sheet still spans the crop), mean 0, range of the
-        // input heights in tile units (0.014 BU / 1.04).
-        let (mean, _) = mean_sd(&h.data);
-        assert!(mean.abs() < 1e-4, "mean {mean}");
-        assert!(hi - lo > 0.015 && hi - lo < 0.03, "range {}", hi - lo);
-        // Smooth: no step between neighbours bigger than the slope allows.
-        let step = (1..256).map(|x| (h.get(x, 128, 0) - h.get(x - 1, 128, 0)).abs()).fold(0.0_f32, f32::max);
-        assert!(step < 0.002, "step {step}");
+    fn the_capsule_mirrors_the_studio_above_and_earth_below() {
+        // Space above, clouds below.
+        let plate = Img::from_fn(64, 32, 3, |_, y| if y < 16 { [0.0; 4] } else { [1.0; 4] });
+        let map = capsule_studio(&plate, 128);
+        // The octahedral map: the viewer in the centre, up at the top edge's middle.
+        let at = |u: f32, v: f32| map.get((u * 128.0) as usize, (v * 128.0) as usize, 0) * STUDIO_WHITE;
+        assert!(at(0.5, 0.5) < 0.05, "a flat face mirrors nothing: {}", at(0.5, 0.5));
+        assert!(kit_studio([-0.5417, -0.5417, 0.6428])[0] > 7.9, "the key");
+        // Behind the screen (the map's outer triangles): clouds below, nothing above.
+        let (below, above) = (at(0.5, 0.97), at(0.5, 0.03));
+        assert!((below - ORBIT_LIGHT).abs() < 0.1, "{below}");
+        assert!(above < 0.05, "{above}");
     }
 
     #[test]
-    fn the_seamless_height_wraps() {
-        let h = img::make_seamless(&bake(&sheet(121), 121, 256), SEAM_BAND);
-        let wrap = (0..256).map(|y| (h.get(255, y, 0) - h.get(0, y, 0)).abs()).fold(0.0_f32, f32::max);
-        let inside = (0..256).map(|y| (h.get(128, y, 0) - h.get(127, y, 0)).abs()).fold(0.0_f32, f32::max);
-        assert!(wrap <= 2.0 * inside + 1e-5, "wrap {wrap} vs inside {inside}");
-    }
-
-    #[test]
-    fn the_diffuse_is_gentle_and_the_spec_is_narrow() {
-        let h = bake(&sheet(121), 121, 512);
-        let (d, s) = shade(&h, &fine_crinkle(512, SEED));
-        let (mean, sd) = mean_sd(&d.data);
-        assert!((mean - SHADE_MEAN).abs() < 0.01, "mean {mean}");
-        assert!((sd - SHADE_SD).abs() < 0.01, "sd {sd}");
-        // No black lines: the darkest diffuse stays well above zero.
-        let darkest = d.data.iter().copied().fold(1.0_f32, f32::min);
-        assert!(darkest > 0.05, "darkest {darkest}");
-        assert!(s.data.iter().all(|v| (0.0..=1.0).contains(v)));
-    }
-
-    #[test]
-    fn the_fine_crinkle_is_seamless_and_gentle() {
-        const N: usize = 1024;
-        let f = fine_crinkle(N, SEED);
-        let wrap = (0..N).map(|y| (f.get(N - 1, y, 0) - f.get(0, y, 0)).abs()).sum::<f32>() / N as f32;
-        let inside = (0..N).map(|y| (f.get(N / 2, y, 0) - f.get(N / 2 - 1, y, 0)).abs()).sum::<f32>() / N as f32;
-        assert!(wrap < 1.5 * inside, "wrap {wrap} vs inside {inside}");
-        // Alone, the fine crinkle moves the diffuse by a few percent of the mean, at the slope the
-        // folds are shaded with.
-        let (alone, _) = lit(&img::Img::new(N, N, 1), &f);
-        let (_, sd) = mean_sd(&alone.data);
-        assert!((0.005..0.05).contains(&sd), "fine sd {sd}");
-    }
-
-    #[test]
-    fn the_cloth_params_name_the_sim() {
-        let p = cloth_params(Path::new("x"));
-        assert_eq!(p["grid"], GRID);
-        assert_eq!(p["frames"], FRAMES);
-        assert!(CLOTH_BPY.contains("CLOTH") && CLOTH_BPY.contains("FORGE-OK"));
-        assert!(!CLOTH_BPY.contains("render.render") && !CLOTH_BPY.contains("gpu_cycles"));
+    fn the_ledger_names_the_files_and_seeds() {
+        let md = assets_md(Path::new("none"), Path::new("none"));
+        assert!(md.contains("film_sail_steps.png") && md.contains("capsule_studio.png"));
+        assert!(
+            md.contains("3984x2024") && md.contains(&format!("seed={}", ORBIT.seed)),
+            "{md}"
+        );
     }
 }

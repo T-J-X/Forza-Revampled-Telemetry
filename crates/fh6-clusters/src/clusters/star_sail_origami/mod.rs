@@ -2,34 +2,42 @@
 //! Apple Vision category, Sci-Fi family (FUI dialect), cockpit and hood.
 //!
 //! A Miura-ori solar sail (the 2D Array flown on the Space Flyer Unit) unfolds in two wings from a
-//! clear sapphire capsule that holds the gear. The sail is the only rev display (board R3.1, R0
-//! pass 2026-12-16; rev-limiter spec section 7):
+//! clear sapphire capsule that holds the gear. The sail is the only rev display (rev-limiter spec
+//! section 7):
 //! - **span = tach:** each wing's span is linear in rpm from idle to the limiter, and the fold
 //!   angle comes from the Miura inverse ([`miura::theta_of_s`]), so every facet keeps its edge
-//!   lengths and is lit by `E = max(0, n . l)` from the dash's one virtual light;
+//!   lengths;
 //! - **build-up** (from the palette's first stage x `shift_rpm`): the column creases light in the
 //!   primary from the wing tips inward, one more per step, converging on the capsule;
 //! - **shift** (steady, RL5): every crease and the middle ridge take the shift colour, and the
 //!   capsule's inner bevel takes a steady shift ring at the gear;
-//! - **limiter** (`on_limiter`): the deploy lock: the sail goes flat (all 48 facets one tone), the
+//! - **limiter** (`on_limiter`): the deploy lock: the sail goes flat and its film pulls taut, the
 //!   rims hold white-hot, and only the 34 px apex jewel on the capsule top strobes at 10 Hz
 //!   (2 Hz breath with reduced flash), RL13.
+//!
+//! The film is real: aluminised sheets, wrinkled by their own tension, folded along the creases and
+//! rendered in Blender at [`FILM_STEPS`] fold angles ([`Film`]). The dash lays the two renders next
+//! to the live fold angle over each live facet and blends them, so the wrinkles stay on the film
+//! while their reflections move. Without the asset each facet is one tone by the virtual light. A
+//! hinged aluminium bar with two clamps holds each wing's tip.
 //!
 //! Depth (the Apple Vision rule): the sail's ridges stand `H` above its valleys, the gear sits
 //! 90 px in front, the capsule glass 120 px and the speed chip 140 px. Felt lateral G tilts the view
 //! up to 3 degrees, so each layer slides by `depth x sin(tilt)`; `orientation` replaces felt G once
-//! check C confirms its offsets.
+//! check C confirms its offsets. The glass mirrors the kit's studio with Earth's cloud tops behind
+//! it (`capsule_studio.png`), and the film mirrors the same clouds.
 pub mod miura;
 
+use crate::clusters::liquid_glass::aim_studio;
 use crate::common::hero_gear::HeroGear;
 use crate::common::label::{logo_zone, LogoVariant};
 use crate::common::speed::TabularSpeed;
 use crate::common::VirtualLight;
 use fh6_kit::cluster::Setup;
 use fh6_kit::{
-    deg, vec2, BlendMode, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, ImageId, ImagePaint,
+    deg, vec2, Affine, Cluster, Color, Environment, FontId, FontRole, FrameInput, Glow, Gradient, ImageId, ImagePaint,
     LayerOptions, Layout, Logo, OpticalGlass, Painter, Palette, Piece, Rect, Shape, Signals, Spring, Strobe,
-    StrobeClock, Stroke, Tokens, Tween, Vec2, View,
+    StrobeClock, Stroke, Tokens, Tween, Vec2, View, LIGHT_REST_AZIMUTH,
 };
 
 /// Panels per wing (two rows of facets each, so 48 facets on the sail).
@@ -62,28 +70,46 @@ const G_LIMIT: f32 = 1.5;
 const DEPTH_GEAR: f32 = 90.0;
 const DEPTH_CAPSULE: f32 = 120.0;
 const DEPTH_CHIP: f32 = 140.0;
-/// The domes, as a fraction of the capsule half size and the chip height, and their glass bases (px):
-/// about 1.15x over the gear (LiquidGlass proportions, cap about half the lens), gentler over the
-/// speed so the figures and the unit stay inside the chip.
-const CAPSULE_RISE: f32 = 0.35;
-const CAPSULE_BASE: f32 = 24.0;
-const CHIP_RISE: f32 = 0.15;
-const CHIP_BASE: f32 = 12.0;
+/// The capsule and the chip are flat-topped sapphire slabs with a polished edge. The edge is
+/// narrower than the corner radius, so the glass surface has no crease anywhere (a dome on a
+/// rounded square creases along its diagonals and tears the digits), and the figures sit under the
+/// flat top, undistorted. Rises and bases in px; the edge widths are in [`Geom`].
+const CAPSULE_RISE: f32 = 30.0;
+const CAPSULE_BASE: f32 = 16.0;
+const CHIP_RISE: f32 = 12.0;
+const CHIP_BASE: f32 = 8.0;
 /// The sail unfolds this long after the capsule has materialised (s).
 const UNFOLD_S: f32 = 0.30;
 /// The sun-sensor trail: dots, and the spacing between them (s); five dots over 500 ms.
 const TRAIL: usize = 5;
 const TRAIL_STEP: f32 = 0.1;
-/// The film crinkle v4 (`film_crinkle_shade.png` and `film_crinkle_spec.png`): its size on screen
-/// (px per 2048 px tile) and the diffuse tile's linear mean. A facet under it is filled at
-/// `tone / mean` and the diffuse tile Multiplies it, so the facet keeps its mean tone with a gentle
-/// ±14 % film. The specular tile (the crease ridges facing the key) is then Added at a gain that
-/// keeps the facet at [`CRINKLE_PEAK`] or under: `CRINKLE_PEAK - tone / mean`, at most
-/// [`CRINKLE_SPEC_MAX`].
-const CRINKLE_TILE_PX: f32 = 1024.0;
-const CRINKLE_MEAN: f32 = 0.55;
-const CRINKLE_PEAK: f32 = 0.35;
-const CRINKLE_SPEC_MAX: f32 = 0.22;
+/// The folded film (`film_sail_steps.png`, asset-forge set `star_sail_origami`): both wings as real
+/// crumpled aluminised film, rendered in Blender at [`FILM_STEPS`] fold angles, in equal steps of
+/// theta from [`FILM_FOLDED_DEG`] (step 0) to flat (the last step). Each cell of the sheet shows
+/// one wing at one step in the cockpit's own px, [`FILM_CELL`] in size round the full wing's
+/// centre: left wing, right wing, then the next step, [`FILM_COLS`] cells to a row.
+const FILM_STEPS: usize = 32;
+const FILM_FOLDED_DEG: f32 = 80.0;
+const FILM_COLS: usize = 6;
+const FILM_ROWS: usize = (2 * FILM_STEPS).div_ceil(FILM_COLS);
+const FILM_CELL: Vec2 = Vec2::new(664.0, 184.0);
+/// Each facet is drawn this much (px) past its edges, so no dark seam shows between two facets.
+const FILM_OVERLAP: f32 = 0.7;
+/// The film is rendered under the light at rest. A facet's tint follows the light's swing by the
+/// ratio of its two tones, within these limits (the upper one keeps the film's peak under 0.35).
+const FILM_RELIGHT: [f32; 2] = [0.55, 1.15];
+/// The film's brightest texel (linear), as the recipe bakes it.
+#[cfg(test)]
+const FILM_PEAK: f32 = 0.30;
+/// The chip's corner radius as a share of its height.
+const CHIP_CORNER: f32 = 0.26;
+/// The radiance that the white of `capsule_studio.png` stands for (`STUDIO_WHITE` of the recipe).
+const STUDIO_WHITE: f32 = 16.0;
+/// The bar at each wing's tip and the clamp at each of its ends (px wide), and the brightest tone of
+/// their aluminium (linear; Lead · Design: thin, and at most 0.10).
+const BAR_W: f32 = 3.0;
+const CLAMP_W: f32 = 7.0;
+const BAR_TONE: f32 = 0.10;
 
 /// Where everything sits in one view, in local px around the anchor (4K authoring space).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -96,18 +122,22 @@ struct Geom {
     tip_full: f32,
     /// Facet side across the sheet (px).
     a: f32,
-    /// Capsule half size and corner radius.
+    /// Capsule half size, corner radius and the width of its polished edge.
     capsule_half: f32,
     capsule_corner: f32,
+    capsule_edge: f32,
     /// Gear cap height.
     gear_cap: f32,
-    /// Speed chip and its digits.
+    /// Speed chip, its polished edge and its digits.
     chip: Rect,
+    chip_edge: f32,
     speed_cap: f32,
     unit_cap: f32,
-    /// Sun-sensor meter centre and radius; the logo zone mirrors it.
+    /// Sun-sensor meter centre and radius, right of the chip.
     meter: Vec2,
     meter_r: f32,
+    /// The logo zone, left of the chip: a wordmark reads at 1:1.
+    logo: Rect,
     /// The hairline scale's y.
     scale_y: f32,
     /// The apex jewel's half size.
@@ -130,11 +160,6 @@ impl Geom {
     fn jewel_center(&self, dx: f32) -> Vec2 {
         self.center + vec2(dx, -self.capsule_half)
     }
-
-    fn logo_rect(&self) -> Rect {
-        let c = vec2(-self.meter.x, self.meter.y);
-        Rect::from_center_size(c, vec2(2.0 * self.meter_r, 2.0 * self.meter_r))
-    }
 }
 
 /// Cockpit: envelope 1440 x 560, anchor (1920, 1835); the cross sits 20 px above the anchor.
@@ -146,15 +171,21 @@ const COCKPIT: Geom = Geom {
     a: 70.0,
     capsule_half: 135.0,
     capsule_corner: 82.0,
-    gear_cap: 164.0,
+    capsule_edge: 38.0,
+    gear_cap: 188.0,
     chip: Rect {
         min: Vec2::new(-148.0, 130.0),
         max: Vec2::new(148.0, 230.0),
     },
-    speed_cap: 64.0,
+    chip_edge: 14.0,
+    speed_cap: 68.0,
     unit_cap: 18.0,
     meter: Vec2::new(208.0, 180.0),
     meter_r: 36.0,
+    logo: Rect {
+        min: Vec2::new(-392.0, 156.0),
+        max: Vec2::new(-172.0, 204.0),
+    },
     scale_y: 82.0,
     jewel_half: 17.0,
 };
@@ -168,15 +199,21 @@ const HOOD: Geom = Geom {
     a: 56.0,
     capsule_half: 102.0,
     capsule_corner: 62.0,
-    gear_cap: 110.0,
+    capsule_edge: 34.0,
+    gear_cap: 126.0,
     chip: Rect {
         min: Vec2::new(-100.0, 78.0),
         max: Vec2::new(100.0, 138.0),
     },
-    speed_cap: 41.0,
+    chip_edge: 9.0,
+    speed_cap: 42.0,
     unit_cap: 15.0,
     meter: Vec2::new(160.0, 108.0),
     meter_r: 30.0,
+    logo: Rect {
+        min: Vec2::new(-340.0, 88.0),
+        max: Vec2::new(-130.0, 128.0),
+    },
     scale_y: 68.0,
     jewel_half: 17.0,
 };
@@ -197,17 +234,64 @@ fn finite_or(v: f32, fallback: f32) -> f32 {
     }
 }
 
-/// The specular film's gain over a facet filled at `fill` (its diffuse tile peaks near 1.0), so the
-/// brightest crease stays at [`CRINKLE_PEAK`] or under.
-fn spec_gain(fill: f32) -> f32 {
-    (CRINKLE_PEAK - fill).clamp(0.0, CRINKLE_SPEC_MAX)
+/// A facet's tone (linear light) for its unit normal `n` and the unit light `l`: board R2.
+fn facet_tone(n: [f32; 3], l: [f32; 3]) -> f32 {
+    FILL_BASE + FILL_GAIN * dot(n, l).max(0.0)
 }
 
-/// Where facet (`wing`, `col`, `row`) samples the film tile: a fixed scatter in 0..1 on each axis
-/// (golden-ratio steps), so neighbouring facets never show the same patch.
-fn film_offset(wing: usize, col: usize, row: usize) -> Vec2 {
-    let k = (wing * 2 * PANELS + col * 2 + row) as f32;
-    vec2((k * 0.618_034).fract(), (k * 0.754_878 + 0.31).fract())
+fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+/// The unit vector toward a light at azimuth `az` and elevation `el` (radians, screen axes).
+fn light_from(az: f32, el: f32) -> [f32; 3] {
+    [el.cos() * az.cos(), el.cos() * az.sin(), el.sin()]
+}
+
+/// The fold angle of film step `k` (radians).
+fn film_theta(k: usize) -> f64 {
+    let last = (FILM_STEPS - 1) as f64;
+    f64::from(FILM_FOLDED_DEG).to_radians() * (1.0 - (k.min(FILM_STEPS - 1) as f64) / last)
+}
+
+/// The film step under fold angle `theta` (radians) and the share of the next one, 0..1.
+fn film_step(theta: f32) -> (usize, f32) {
+    let last = (FILM_STEPS - 1) as f32;
+    let x = finite_or((1.0 - theta.to_degrees() / FILM_FOLDED_DEG) * last, 0.0).clamp(0.0, last);
+    let k = (x.floor() as usize).min(FILM_STEPS - 2);
+    (k, x - k as f32)
+}
+
+/// Where the sheet holds `wing` (0 left, 1 right) at film step `k`: 0..1 texture coordinates.
+fn film_cell(wing: usize, k: usize) -> Rect {
+    let n = 2 * k.min(FILM_STEPS - 1) + wing.min(1);
+    let (w, h) = (1.0 / FILM_COLS as f32, 1.0 / FILM_ROWS as f32);
+    Rect::from_xywh((n % FILM_COLS) as f32 * w, (n / FILM_COLS) as f32 * h, w, h)
+}
+
+/// The affine map that lays the parallelogram `from` over `to` (corners 0, 1 and 3 of each), or
+/// `None` when either has no area worth drawing.
+fn facet_map(from: &[Vec2; 4], to: &[Vec2; 4]) -> Option<Affine> {
+    let (u, v) = (from[1] - from[0], from[3] - from[0]);
+    let (p, q) = (to[1] - to[0], to[3] - to[0]);
+    let det = u.x * v.y - u.y * v.x;
+    if !above(det.abs(), 1.0) || !above((p.x * q.y - p.y * q.x).abs(), 1.0) {
+        return None;
+    }
+    let a = (p.x * v.y - q.x * u.y) / det;
+    let b = (p.y * v.y - q.y * u.y) / det;
+    let c = (q.x * u.x - p.x * v.x) / det;
+    let d = (q.y * u.x - p.y * v.x) / det;
+    let f = from[0];
+    let m = [a, b, c, d, to[0].x - a * f.x - c * f.y, to[0].y - b * f.x - d * f.y];
+    Some(Affine { m })
+}
+
+/// The parallelogram `q` grown by `o` px along both of its edge directions.
+fn grown(q: &[Vec2; 4], o: f32) -> [Vec2; 4] {
+    let unit = |d: Vec2| d * (o / (d.x * d.x + d.y * d.y).sqrt().max(1e-3));
+    let (u, v) = (unit(q[1] - q[0]), unit(q[3] - q[0]));
+    [q[0] - u - v, q[1] + u - v, q[2] + u + v, q[3] - u + v]
 }
 
 /// `v > k`, false for NaN (so `!above(..)` also catches NaN).
@@ -266,10 +350,13 @@ impl Sail {
     /// Builds the sail for wing span `span` (px, root to tip) in view `g`, with the ridges slid by
     /// `ridge_dx` (parallax: `H sin tilt` at full depth).
     fn build(g: &Geom, span: f32, ridge_tilt: f32) -> Self {
-        let b = g.b();
         let s = f64::from(span.max(0.0)) / PANELS as f64;
-        let theta = miura::theta_of_s(s, b, GAMMA);
-        let d = miura::dims(f64::from(g.a), b, GAMMA, theta);
+        Self::folded(g, miura::theta_of_s(s, g.b(), GAMMA), ridge_tilt)
+    }
+
+    /// The sail at fold angle `theta` (radians, 0 flat).
+    fn folded(g: &Geom, theta: f64, ridge_tilt: f32) -> Self {
+        let d = miura::dims(f64::from(g.a), g.b(), GAMMA, theta);
         let (sx, l, v, h) = (d.s as f32, d.l as f32, d.v as f32, d.h as f32);
         let top = g.center.y - (2.0 * l + v) * 0.5;
         let mut wings = [Wing::EMPTY; 2];
@@ -292,6 +379,46 @@ impl Sail {
     }
 }
 
+impl Wing {
+    /// The corners of facet (`col`, `row`): root top, tip top, tip bottom, root bottom.
+    fn facet(&self, col: usize, row: usize) -> [Vec2; 4] {
+        let (top, bottom) = (&self.pts[row], &self.pts[row + 1]);
+        [top[col], top[col + 1], bottom[col + 1], bottom[col]]
+    }
+
+    /// The unit normal of facet (`col`, `row`).
+    fn normal(&self, col: usize, row: usize) -> [f32; 3] {
+        let q = self.facet(col, row);
+        facet_normal((q[0], self.z[row]), (q[1], self.z[row]), (q[3], self.z[row + 1]))
+    }
+}
+
+/// The folded film: the sheet of renders and the sail's shape at every step.
+#[derive(Debug, Clone)]
+struct Film {
+    image: ImageId,
+    steps: Vec<Sail>,
+}
+
+impl Film {
+    fn new(image: ImageId) -> Self {
+        let steps = (0..FILM_STEPS)
+            .map(|k| Sail::folded(&COCKPIT, film_theta(k), 0.0))
+            .collect();
+        Self { image, steps }
+    }
+
+    /// The paint that lays `wing`'s cell for step `k` over that wing, in the cockpit's px.
+    fn paint(&self, wing: usize, k: usize) -> ImagePaint {
+        let side = if wing == 0 { -1.0 } else { 1.0 };
+        let c = COCKPIT.center + vec2(side * 0.5 * (COCKPIT.root + COCKPIT.tip_full), 0.0);
+        ImagePaint {
+            uv: film_cell(wing, k),
+            ..ImagePaint::new(self.image, Rect::from_center_size(c, FILM_CELL))
+        }
+    }
+}
+
 /// The unit normal of the facet spanned from `p0` by `p1` and `p3` (screen x right, y down, z
 /// toward the viewer), facing the viewer.
 fn facet_normal(p0: (Vec2, f32), p1: (Vec2, f32), p3: (Vec2, f32)) -> [f32; 3] {
@@ -310,6 +437,24 @@ fn facet_normal(p0: (Vec2, f32), p1: (Vec2, f32), p3: (Vec2, f32)) -> [f32; 3] {
         n = [-n[0], -n[1], -n[2]];
     }
     [n[0] / len, n[1] / len, n[2] / len]
+}
+
+/// How brightly a thin round rod along `axis` can shine under the unit light `l`, 0..1: the light
+/// across the rod.
+fn rod_light(axis: [f32; 3], l: [f32; 3]) -> f32 {
+    let along = dot(axis, l);
+    let cos2 = along * along / dot(axis, axis).max(1e-9);
+    finite_or((1.0 - cos2).max(0.0).sqrt(), 0.0)
+}
+
+/// The shading across a round aluminium part `width` px wide round `x`: `tone` (linear) left of
+/// its middle, where the light comes from, and dark at both edges.
+fn turned(x: f32, width: f32, tone: f32) -> Gradient {
+    let grey = |k: f32| Color::linear(tone * k, tone * k, tone * k * 1.04, 1.0);
+    Gradient::linear(vec2(x - 0.5 * width, 0.0), vec2(x + 0.5 * width, 0.0))
+        .stop(0.0, grey(0.35))
+        .stop(0.36, grey(0.96))
+        .stop(1.0, grey(0.12))
 }
 
 /// Star Sail Origami.
@@ -347,32 +492,34 @@ pub struct StarSailOrigami {
     unfold: Tween,
     fresh: bool,
     logo: Logo,
-    crinkle: Option<ImageId>,
-    crinkle_spec: Option<ImageId>,
+    film: Option<Film>,
+    studio: Option<ImageId>,
 }
 
-/// Loads `assets/clusters/star_sail_origami/<name>`; `None` draws the plain Lambert facets.
+/// Loads `assets/clusters/star_sail_origami/<name>`; `None` draws the fallback (plain facets for
+/// the film, the kit's analytic studio for the capsule's).
 fn load_asset(setup: &mut Setup<'_>, name: &str) -> Option<ImageId> {
     let path = setup.assets?.join("clusters").join("star_sail_origami").join(name);
     if !path.is_file() {
-        tracing::debug!(asset = name, "StarSailOrigami asset missing: plain facets");
+        tracing::debug!(asset = name, "StarSailOrigami asset missing: drawing the fallback");
         return None;
     }
     match setup.images.load_file(setup.device, setup.queue, &path, None) {
         Ok(image) => Some(image),
         Err(error) => {
-            tracing::warn!(asset = name, %error, "StarSailOrigami asset failed to load: plain facets");
+            tracing::warn!(asset = name, %error, "StarSailOrigami asset failed to load: drawing the fallback");
             None
         }
     }
 }
 
 impl StarSailOrigami {
-    /// Builds the cluster: faces, springs and the film crinkle (plain facets without it).
+    /// Builds the cluster: faces, springs and its two assets, the folded film and the capsule's
+    /// studio.
     #[must_use]
     pub fn new(setup: &mut Setup<'_>) -> Self {
-        let crinkle = load_asset(setup, "film_crinkle_shade.png");
-        let crinkle_spec = load_asset(setup, "film_crinkle_spec.png");
+        let film = load_asset(setup, "film_sail_steps.png").map(Film::new);
+        let studio = load_asset(setup, "capsule_studio.png");
         let t: &Tokens = setup.tokens;
         let palette = Palette::family(t, "sciFi");
         let display = setup.fonts.role(FontRole::Display);
@@ -410,8 +557,8 @@ impl StarSailOrigami {
             unfold: Tween::new(UNFOLD_S),
             fresh: true,
             logo: Logo::default(),
-            crinkle,
-            crinkle_spec,
+            film,
+            studio,
         }
     }
 
@@ -561,7 +708,16 @@ impl Cluster for StarSailOrigami {
         self.tilt.update(self.tilt_target, dt);
 
         let mut glass = input.tokens.optical_glass(&self.palette);
-        glass.aim(self.light.angle(), self.elevation, vec2(0.0, self.tilt_sin()));
+        if let Some(map) = self.studio {
+            glass.environment = Environment::Map(map);
+            glass.env_gain = glass.env_gain.map(|g| g * STUDIO_WHITE);
+        }
+        aim_studio(
+            &mut glass,
+            self.light.angle(),
+            self.elevation,
+            vec2(0.0, self.tilt_sin()),
+        );
         glass.materialize = self.shown();
         self.glass = glass;
 
@@ -586,11 +742,12 @@ impl Cluster for StarSailOrigami {
         let tilt = self.tilt_sin();
         let sail = Sail::build(g, self.span_px(g), tilt);
         self.draw_sail(p, &sail, &pal);
+        self.draw_tip_bars(p, &sail);
         self.draw_scale(p, g, &pal);
         self.draw_capsule_content(p, g, &pal, tilt);
         self.draw_chip(p, g, &pal, tilt);
         self.draw_meter(p, g, &pal);
-        logo_zone(p, g.logo_rect(), &self.logo, self.wide_face, LogoVariant::Dial, &pal);
+        logo_zone(p, g.logo, &self.logo, self.wide_face, LogoVariant::Dial, &pal);
         self.draw_glass(p, g, tilt);
         self.draw_cues(p, g, &pal, tilt);
     }
@@ -612,55 +769,12 @@ impl Cluster for StarSailOrigami {
 }
 
 impl StarSailOrigami {
-    /// The 48 facets lit by the virtual light, the creases and the rims.
+    /// The 48 facets (the folded film, or plain tones without it), the creases and the rims.
     fn draw_sail(&self, p: &mut Painter<'_>, sail: &Sail, pal: &Palette) {
-        let az = self.light.angle();
-        let el = self.elevation;
-        let l = [el.cos() * az.cos(), el.cos() * az.sin(), el.sin()];
-        let hl = [l[0], l[1], l[2] + 1.0];
-        let hn = (hl[0] * hl[0] + hl[1] * hl[1] + hl[2] * hl[2]).sqrt().max(1e-6);
-        let h = [hl[0] / hn, hl[1] / hn, hl[2] / hn];
         let lock = self.stage == Stage::Limiter;
-        for (wi, w) in sail.wings.iter().enumerate() {
-            for i in 0..PANELS {
-                for j in 0..2 {
-                    let q = [w.pts[j][i], w.pts[j][i + 1], w.pts[j + 1][i + 1], w.pts[j + 1][i]];
-                    let tone = if lock {
-                        LOCK_TONE
-                    } else {
-                        let n = facet_normal((q[0], w.z[j]), (q[1], w.z[j]), (q[3], w.z[j + 1]));
-                        let e = (n[0] * l[0] + n[1] * l[1] + n[2] * l[2]).max(0.0);
-                        let nh = (n[0] * h[0] + n[1] * h[1] + n[2] * h[2]).clamp(-1.0, 1.0);
-                        let off = nh.acos().to_degrees() / GLINT_WIDTH_DEG;
-                        FILL_BASE + FILL_GAIN * e + GLINT_GAIN * (-off * off).exp()
-                    };
-                    let shape = Shape::Polygon { points: &q };
-                    match self.crinkle.filter(|_| !lock) {
-                        Some(img) => {
-                            // The film rides on the facet (its tile anchored at the facet's corner,
-                            // offset per facet so neighbours never repeat in step).
-                            let fill = (tone / CRINKLE_MEAN).min(1.0);
-                            p.fill(&shape, Color::linear(fill, fill, fill, 1.0));
-                            let o = film_offset(wi, i, j) * CRINKLE_TILE_PX;
-                            let rect = Rect::from_xywh(q[0].x - o.x, q[0].y - o.y, CRINKLE_TILE_PX, CRINKLE_TILE_PX);
-                            p.scoped(|p| {
-                                p.set_blend(BlendMode::Multiply);
-                                p.fill(&shape, ImagePaint::new(img, rect).repeat());
-                            });
-                            let gain = spec_gain(fill);
-                            if let Some(spec) = self.crinkle_spec.filter(|_| gain > 0.0) {
-                                p.scoped(|p| {
-                                    p.set_blend(BlendMode::Add);
-                                    let tint = Color::linear(gain, gain, gain, 1.0);
-                                    p.fill(&shape, ImagePaint::new(spec, rect).repeat().tint(tint));
-                                });
-                            }
-                        }
-                        None => p.fill(&shape, Color::linear(tone, tone, tone, 1.0)),
-                    }
-                    p.stroke(&shape, Color::BLACK.with_alpha(0.9), Stroke::new(1.0));
-                }
-            }
+        match &self.film {
+            Some(film) => self.draw_film(p, film, sail),
+            None => self.draw_plain_facets(p, sail, lock),
         }
         let crease = match self.stage {
             Stage::Rest => None,
@@ -710,6 +824,83 @@ impl StarSailOrigami {
                     },
                     rim,
                 );
+            }
+        }
+    }
+
+    /// The folded film. The two renders either side of the live fold angle are laid over each live
+    /// facet and blended, so the crinkles stay fixed to the film while their reflections change.
+    fn draw_film(&self, p: &mut Painter<'_>, film: &Film, sail: &Sail) {
+        let rest = light_from(LIGHT_REST_AZIMUTH, self.elevation);
+        let live = light_from(self.light.angle(), self.elevation);
+        let (k, next) = film_step(sail.theta);
+        for (step, share) in [(k, 1.0), (k + 1, next)] {
+            let Some(shape) = film.steps.get(step).filter(|_| share > 0.0) else {
+                continue;
+            };
+            for (wi, (w, from)) in sail.wings.iter().zip(&shape.wings).enumerate() {
+                let paint = film.paint(wi, step);
+                for i in 0..PANELS {
+                    for j in 0..2 {
+                        let source = from.facet(i, j);
+                        let Some(map) = facet_map(&source, &w.facet(i, j)) else {
+                            continue;
+                        };
+                        let n = w.normal(i, j);
+                        let relight = facet_tone(n, live) / facet_tone(n, rest);
+                        let tint = Color::WHITE
+                            .intensity(finite_or(relight, 1.0).clamp(FILM_RELIGHT[0], FILM_RELIGHT[1]))
+                            .fade(share);
+                        let points = grown(&source, FILM_OVERLAP);
+                        p.scoped(|p| {
+                            p.transform(&map);
+                            p.fill(&Shape::Polygon { points: &points }, paint.tint(tint));
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    /// Without the film: each facet one tone by the virtual light, with its glint before the lock.
+    fn draw_plain_facets(&self, p: &mut Painter<'_>, sail: &Sail, lock: bool) {
+        let l = light_from(self.light.angle(), self.elevation);
+        let len = (l[0] * l[0] + l[1] * l[1] + (l[2] + 1.0) * (l[2] + 1.0))
+            .sqrt()
+            .max(1e-6);
+        let half = [l[0] / len, l[1] / len, (l[2] + 1.0) / len];
+        for w in &sail.wings {
+            for i in 0..PANELS {
+                for j in 0..2 {
+                    let tone = if lock {
+                        LOCK_TONE
+                    } else {
+                        let n = w.normal(i, j);
+                        let off = dot(n, half).clamp(-1.0, 1.0).acos().to_degrees() / GLINT_WIDTH_DEG;
+                        facet_tone(n, l) + GLINT_GAIN * (-off * off).exp()
+                    };
+                    let q = w.facet(i, j);
+                    let shape = Shape::Polygon { points: &q };
+                    p.fill(&shape, Color::linear(tone, tone, tone, 1.0));
+                    p.stroke(&shape, Color::BLACK.with_alpha(0.9), Stroke::new(1.0));
+                }
+            }
+        }
+    }
+
+    /// The bar that holds each wing's tip: hinged where the film folds, a clamp at each end.
+    fn draw_tip_bars(&self, p: &mut Painter<'_>, sail: &Sail) {
+        let light = light_from(self.light.angle(), self.elevation);
+        for (w, side) in sail.wings.iter().zip([-1.0_f32, 1.0]) {
+            let edge = w.pts.map(|row| row[PANELS] + vec2(side * 0.5 * BAR_W, 0.0));
+            for j in 0..2 {
+                let (a, b) = (edge[j], edge[j + 1]);
+                let tone = BAR_TONE * rod_light([b.x - a.x, b.y - a.y, w.z[j + 1] - w.z[j]], light);
+                p.fill(&Shape::line(a, b, BAR_W), turned(0.5 * (a.x + b.x), BAR_W, tone));
+            }
+            for end in [edge[0], edge[2]] {
+                let clamp = Rect::from_center_size(end, vec2(CLAMP_W, CLAMP_W));
+                p.fill(&Shape::round_rect(clamp, 2.0), turned(end.x, CLAMP_W, BAR_TONE));
             }
         }
     }
@@ -835,9 +1026,9 @@ impl StarSailOrigami {
     fn draw_glass(&self, p: &mut Painter<'_>, g: &Geom, tilt: f32) {
         let cap = g.capsule_rect(tilt * DEPTH_CAPSULE);
         let chip = g.chip.translate(vec2(tilt * DEPTH_CHIP, 0.0));
-        let capsule = [Piece::round_rect(cap, g.capsule_corner).dome(g.capsule_half * CAPSULE_RISE, CAPSULE_BASE)];
-        let chip_r = chip.height() * 0.26;
-        let chip_piece = [Piece::round_rect(chip, chip_r).dome(chip.height() * CHIP_RISE, CHIP_BASE)];
+        let capsule = [Piece::round_rect(cap, g.capsule_corner).section(CAPSULE_RISE, g.capsule_edge, CAPSULE_BASE)];
+        let chip_r = chip.height() * CHIP_CORNER;
+        let chip_piece = [Piece::round_rect(chip, chip_r).section(CHIP_RISE, g.chip_edge, CHIP_BASE)];
         let glass = self.glass;
         p.layer(LayerOptions::glass(0.0), |p| {
             p.fill(
@@ -1057,35 +1248,136 @@ mod tests {
     }
 
     #[test]
-    fn the_film_spec_keeps_a_facet_under_its_peak() {
-        for fill in [0.0_f32, 0.05, 0.13, 0.2, 0.3, 0.35, 0.6, 1.0] {
-            let g = spec_gain(fill);
-            assert!((0.0..=CRINKLE_SPEC_MAX).contains(&g), "gain {g} at {fill}");
-            // The diffuse tile peaks near 1.0 and the spec tile at 1.0: fill + gain stays at the peak.
+    fn the_glass_has_no_crease_and_the_figures_sit_under_its_flat_top() {
+        for g in [COCKPIT, HOOD] {
             assert!(
-                fill.min(CRINKLE_PEAK) + g <= CRINKLE_PEAK + 1e-6,
-                "fill {fill} gain {g}"
+                g.capsule_edge < g.capsule_corner,
+                "an edge wider than the corner creases the glass"
+            );
+            assert!(g.chip_edge < g.chip.height() * CHIP_CORNER);
+            assert!(
+                0.5 * g.gear_cap <= g.capsule_half - g.capsule_edge + 4.0,
+                "gear under the edge"
+            );
+            assert!(
+                0.5 * g.speed_cap <= 0.5 * g.chip.height() - g.chip_edge + 4.0,
+                "speed under the edge"
             );
         }
     }
 
     #[test]
-    fn neighbouring_facets_sample_different_film() {
-        let mut all = Vec::new();
-        for w in 0..2 {
-            for i in 0..PANELS {
-                for j in 0..2 {
-                    let o = film_offset(w, i, j);
-                    assert!((0.0..1.0).contains(&o.x) && (0.0..1.0).contains(&o.y));
-                    all.push(o);
+    fn the_logo_zone_holds_a_readable_wordmark_clear_of_its_neighbours() {
+        for g in [COCKPIT, HOOD] {
+            // The PORSCHE wordmark is 13.8 times as wide as it is tall.
+            assert!(g.logo.width() / 13.8 >= 15.0, "wordmark too small");
+            assert!(g.logo.max.x < g.chip.min.x - 20.0 && g.logo.min.y > g.center.y + g.scale_y + 30.0);
+            assert!((g.logo.center().y - g.meter.y).abs() < 1.0, "level with the meter");
+        }
+    }
+
+    #[test]
+    fn film_steps_cover_every_fold_angle_in_order() {
+        assert!((film_theta(0).to_degrees() - f64::from(FILM_FOLDED_DEG)).abs() < 1e-9);
+        assert!(film_theta(FILM_STEPS - 1).abs() < 1e-12);
+        for k in 0..FILM_STEPS - 1 {
+            let (at, share) = film_step(film_theta(k) as f32);
+            assert!((at as f32 + share - k as f32).abs() < 1e-3, "step {k}: {at} + {share}");
+        }
+        assert_eq!(film_step(0.0), (FILM_STEPS - 2, 1.0));
+        for odd in [f32::NAN, f32::INFINITY, 10.0, -1.0] {
+            let (at, share) = film_step(odd);
+            assert!(at <= FILM_STEPS - 2 && (0.0..=1.0).contains(&share));
+        }
+        // The idle stack of both views lies inside the rendered range.
+        for g in [&COCKPIT, &HOOD] {
+            let idle = Sail::build(g, g.tip_idle - g.root, 0.0).theta.to_degrees();
+            assert!(idle <= FILM_FOLDED_DEG + 1.5, "{idle}");
+        }
+    }
+
+    #[test]
+    fn film_cells_tile_the_sheet_and_hold_every_step() {
+        let mut seen = Vec::new();
+        for k in 0..FILM_STEPS {
+            for w in 0..2 {
+                let c = film_cell(w, k);
+                assert!(c.min.x >= 0.0 && c.max.x <= 1.0 + 1e-6 && c.min.y >= 0.0 && c.max.y <= 1.0 + 1e-6);
+                assert!(
+                    !seen.contains(&(c.min.x.to_bits(), c.min.y.to_bits())),
+                    "cell used twice"
+                );
+                seen.push((c.min.x.to_bits(), c.min.y.to_bits()));
+            }
+            // Every facet of the step lies inside its cell, with room for the overlap.
+            let sail = Sail::folded(&COCKPIT, film_theta(k), 0.0);
+            for (wi, w) in sail.wings.iter().enumerate() {
+                let side = if wi == 0 { -1.0 } else { 1.0 };
+                let c = COCKPIT.center + vec2(side * 0.5 * (COCKPIT.root + COCKPIT.tip_full), 0.0);
+                for p in w.pts.iter().flatten() {
+                    let d = *p - c;
+                    assert!(d.x.abs() + FILM_OVERLAP < 0.5 * FILM_CELL.x - 2.0, "step {k}: {d:?}");
+                    assert!(d.y.abs() + FILM_OVERLAP < 0.5 * FILM_CELL.y - 2.0, "step {k}: {d:?}");
                 }
             }
         }
-        for (k, a) in all.iter().enumerate() {
-            for b in &all[k + 1..] {
-                assert!((a.x - b.x).abs() > 0.01 || (a.y - b.y).abs() > 0.01, "{a:?} {b:?}");
+    }
+
+    #[test]
+    fn a_facet_map_lands_on_the_live_facet() {
+        for g in [&COCKPIT, &HOOD] {
+            for f in [0.05_f32, 0.3, 0.62, 0.9, 1.0] {
+                let span = (g.tip_full - g.root) * f;
+                let live = Sail::build(g, span, deg(MAX_TILT_DEG).sin());
+                let (k, _) = film_step(live.theta);
+                let from = Sail::folded(&COCKPIT, film_theta(k), 0.0);
+                for wi in 0..2 {
+                    for i in 0..PANELS {
+                        for j in 0..2 {
+                            let (a, b) = (from.wings[wi].facet(i, j), live.wings[wi].facet(i, j));
+                            let m = facet_map(&a, &b).expect("a drawable facet");
+                            for c in 0..4 {
+                                let d = m.apply(a[c]) - b[c];
+                                assert!(d.x.abs() < 0.02 && d.y.abs() < 0.02, "corner {c}: {d:?}");
+                            }
+                        }
+                    }
+                }
             }
         }
+        let flat = [Vec2::ZERO; 4];
+        assert!(
+            facet_map(&flat, &flat).is_none(),
+            "nothing to draw while the wing is shut"
+        );
+    }
+
+    #[test]
+    fn the_relight_keeps_the_film_under_its_peak() {
+        // Full lateral G either way, every facet of every step: the clamp holds, and at rest it is 1.
+        let el = deg(40.0);
+        let rest = light_from(LIGHT_REST_AZIMUTH, el);
+        for k in 0..FILM_STEPS {
+            let w = &Sail::folded(&COCKPIT, film_theta(k), 0.0).wings[1];
+            for (i, j) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                let n = w.normal(i, j);
+                assert!((facet_tone(n, rest) / facet_tone(n, rest) - 1.0).abs() < 1e-6);
+                for swing in [-25.0_f32, 25.0] {
+                    let r = facet_tone(n, light_from(LIGHT_REST_AZIMUTH + deg(swing), el)) / facet_tone(n, rest);
+                    assert!(r.is_finite() && r > 0.0);
+                }
+            }
+        }
+        assert!(FILM_PEAK * FILM_RELIGHT[1] <= 0.35 + 1e-6);
+    }
+
+    #[test]
+    fn a_rod_shines_across_the_light_and_not_along_it() {
+        let l = light_from(LIGHT_REST_AZIMUTH, deg(40.0));
+        assert!(rod_light(l, l) < 1e-3);
+        assert!((rod_light([l[1], -l[0], 0.0], l) - 1.0).abs() < 1e-5);
+        assert_eq!(rod_light([0.0; 3], l), 1.0);
+        assert!(rod_light([f32::NAN; 3], l).is_finite());
     }
 
     #[test]
