@@ -58,3 +58,6 @@ jobs:
           echo "files in git: $(git ls-files tests/golden/images | wc -l)"
           echo "changed bytes: $(git status --porcelain tests/golden/images | wc -l)"
           git status --porcelain tests/golden/images | head -80
+      - name: The SHA256 of every written picture, to compare with the PC
+        if: always()
+        run: sha256sum tests/golden/images/*.png
