@@ -70,7 +70,7 @@ fn every_part_floats_inside_the_cockpit_envelope() {
 #[test]
 fn the_tunnel_bands_and_widgets_never_collide() {
     let g = Geom::COCKPIT;
-    // The scale numerals (three digits at cap 25 are about 50 px wide, but the band runs nearly
+    // The scale numerals (three digits at cap 22 are about 60 px wide, but the band runs nearly
     // upright, so a numeral spans about its cap height across the band) sit on the band, inside
     // the ticks (14 px majors, inward from the rim), as on the real display.
     assert!(g.scale_numeral_r - g.scale_cap > g.band_in);

@@ -89,6 +89,9 @@ const PODS: u32 = 10;
 const HOOD_SCALE: f32 = 0.7;
 /// How far the big figures lean (the tangent of 8 degrees), as on the car's screen.
 const FIGURE_SLANT: f32 = 0.14;
+/// Spacing of the words on the screen (em). The print on the wheel's face keeps the wide spacing of
+/// engraved capitals.
+const WORD_TRACKING: f32 = 0.02;
 /// The wheel face's parallax at full lateral G (px). The data on the screen stays.
 const PARALLAX_FACE: f32 = 4.0;
 /// The Blender renders' key-light azimuths (degrees), in file order k0, k1, k2.
@@ -1000,9 +1003,9 @@ impl ValkyrieLmp1 {
         p.fill(&Shape::circle(at(self.comet.back(0)), 4.0), roles.ink);
         let label = TextStyle::new(self.faces.label, 14.0)
             .paint(roles.ink.with_alpha(on_screen(LABEL_ALPHA)))
-            .tracking(self.tracking)
+            .tracking(WORD_TRACKING)
             .align(Align::Left, VAlign::Baseline);
-        p.text(c + vec2(r + 14.0, r), "G", &label);
+        p.text(c + vec2(r + 14.0, r), "g", &label);
     }
 
     /// The round rev counter: track, red band, lit arc, ticks, numerals and the label.
@@ -1084,9 +1087,9 @@ impl ValkyrieLmp1 {
         }
         let label = TextStyle::new(self.faces.label, g::LABEL_CAP)
             .paint(roles.ink.with_alpha(on_screen(LABEL_ALPHA)))
-            .tracking(self.tracking)
+            .tracking(WORD_TRACKING)
             .align(Align::Center, VAlign::CapMiddle);
-        p.text(g::RPM_LABEL, "RPM x1000", &label);
+        p.text(g::RPM_LABEL, "rpm ×1000", &label);
     }
 
     /// Gear, speed and power.
@@ -1107,14 +1110,13 @@ impl ValkyrieLmp1 {
             .align(Align::Right, VAlign::CapMiddle)
             .set_figures();
         speed.slant = FIGURE_SLANT;
-        let (head, last) = p.fonts().set_widths("00", &speed);
-        let at = g::SPEED + vec2((head + last) * 0.5, 0.0);
+        let at = g::SPEED + vec2(p.fonts().set_width(100, &speed) * 0.5, 0.0);
         p.number(at, self.speed.value(), 3, &speed, None);
         let unit = TextStyle::new(self.faces.label, g::UNIT_CAP)
             .paint(roles.ink.with_alpha(on_screen(UNIT_ALPHA)))
-            .tracking(self.tracking)
+            .tracking(WORD_TRACKING)
             .align(Align::Center, VAlign::CapTop);
-        p.text(g::UNIT, self.sig.unit.label(), &unit);
+        p.text(g::UNIT, self.sig.unit.label_lower(), &unit);
 
         let mut value = TextStyle::new(self.faces.digits, g::POWER_CAP)
             .paint(roles.ink)
@@ -1125,18 +1127,18 @@ impl ValkyrieLmp1 {
         p.number(g::POWER, self.power_value, 4, &value, None);
         let unit = TextStyle::new(self.faces.label, g::POWER_UNIT_CAP)
             .paint(roles.ink.with_alpha(on_screen(UNIT_ALPHA)))
-            .tracking(self.tracking)
+            .tracking(WORD_TRACKING)
             .align(Align::Left, VAlign::CapMiddle);
         let unit_label = match self.sig.power_unit {
-            PowerUnit::Hp => "HP",
-            PowerUnit::Kw => "KW",
+            PowerUnit::Hp => "hp",
+            PowerUnit::Kw => "kW",
         };
         p.text(g::POWER_UNIT, unit_label, &unit);
         let label = TextStyle::new(self.faces.label, g::LABEL_CAP)
             .paint(roles.ink.with_alpha(on_screen(LABEL_ALPHA)))
-            .tracking(self.tracking)
+            .tracking(WORD_TRACKING)
             .align(Align::Center, VAlign::CapTop);
-        p.text(g::POWER_LABEL, "POWER", &label);
+        p.text(g::POWER_LABEL, "Power", &label);
     }
 
     /// The engineer trace: the last 4 s (3 s in the hood), newest on the right.
@@ -1189,14 +1191,14 @@ impl ValkyrieLmp1 {
         }
         let label = TextStyle::new(self.faces.label, g::LABEL_CAP)
             .paint(roles.ink.with_alpha(on_screen(LABEL_ALPHA)))
-            .tracking(self.tracking)
+            .tracking(0.06)
             .align(Align::Right, VAlign::CapTop);
         // Right-aligned on the trace's right edge, so the caption ends inside the window
         // (closing review: centred, it ran past the window's edge).
         let text = if vi == 1 {
-            "THR BRK STR · 3 S"
+            "THR BRK STR · 3 s"
         } else {
-            "THR BRK STR · 4 S"
+            "THR BRK STR · 4 s"
         };
         p.text(g::TRACE_LABEL, text, &label);
     }

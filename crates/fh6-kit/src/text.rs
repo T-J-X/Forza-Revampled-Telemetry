@@ -32,6 +32,12 @@ pub const ATLAS_WIDTH: u32 = 2048;
 pub const ATLAS_MAX_HEIGHT: u32 = 4096;
 /// Tabular digit cell, in em (tokens `type.tabular`: 0.60 em).
 pub const TABULAR_CELL_EM: f32 = 0.60;
+/// Air between the ink of two digits under [`Figures::Set`], in em: 0.14 of the digits' height, as
+/// on real instruments and in TJX's Tourbillon film.
+const SET_AIR_EM: f32 = 0.10;
+/// Air beside the widest digit in a tight tabular cell ([`Fonts::tabular_tight`]), in em. Less than
+/// [`SET_AIR_EM`], for nearly every digit is narrower than its cell and brings air of its own.
+const CELL_AIR_EM: f32 = 0.065;
 /// Characters generated when a font loads.
 pub const PRELOAD: &str =
     " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~°·–—±×";
@@ -291,6 +297,8 @@ struct Face {
     cap_ratio: f32,
     /// Advance of the widest digit `0-9`, in em (0 when the face has no digits).
     digit_em: f32,
+    /// Where the ink of each digit begins on its advance and how wide it is, in em.
+    digit_ink: [(f32, f32); 10],
     glyphs: HashMap<char, Glyph>,
     kerning: HashMap<(u16, u16), f32>,
     /// Whether [`PRELOAD`] has been rasterised (folder loads defer it until the face is used).
@@ -812,6 +820,17 @@ impl Fonts {
             .map(f32::from)
             .fold(0.0_f32, f32::max)
             / upm;
+        let digit_ink = std::array::from_fn(|i| {
+            let digit = char::from(b'0' + i as u8);
+            face.glyph_index(digit)
+                .and_then(|g| face.glyph_bounding_box(g))
+                .map_or((0.0, 0.0), |b| {
+                    (
+                        f32::from(b.x_min) / upm,
+                        f32::from(b.x_max.saturating_sub(b.x_min)) / upm,
+                    )
+                })
+        });
         let kerning = kerning.unwrap_or_else(|| measure_kerning(&data, index, wght));
 
         let id = FontId(self.faces.len() as u16);
@@ -823,6 +842,7 @@ impl Fonts {
             units_per_em: upm,
             cap_ratio,
             digit_em,
+            digit_ink,
             glyphs: HashMap::with_capacity(if preload { 160 } else { 0 }),
             kerning,
             preloaded: false,
@@ -938,17 +958,25 @@ impl Fonts {
         (widest - TABULAR_CELL_EM).max(0.0) + air.max(0.0)
     }
 
-    /// The tracking (em) that makes a tabular cell exactly as wide as the widest digit of `font`:
-    /// below 0 for narrow faces, whose digits stand apart in the 0.60 em cell. For figures that
-    /// change in every place at once (rpm, power); a speed reads better with [`Figures::Set`].
+    /// The tracking (em) that brings a tabular cell down to the widest digit of `font` and
+    /// [`CELL_AIR_EM`] beside it, never wider than the face's own spacing: figures that change in
+    /// every place at once (rpm, power) then stand as close as those of [`Figures::Set`].
     #[must_use]
     pub fn tabular_tight(&self, font: FontId) -> f32 {
-        let widest = self.faces.get(usize::from(font.0)).map_or(0.0, |f| f.digit_em);
-        if widest > 0.0 {
-            widest - TABULAR_CELL_EM
+        let own = self.faces.get(usize::from(font.0)).map_or(0.0, |f| f.digit_em);
+        let ink = self.widest_ink(font);
+        if own > 0.0 && ink > 0.0 {
+            own.min(ink + CELL_AIR_EM) - TABULAR_CELL_EM
         } else {
             0.0
         }
+    }
+
+    /// The ink width of the widest digit of `font`, in em.
+    fn widest_ink(&self, font: FontId) -> f32 {
+        self.faces
+            .get(usize::from(font.0))
+            .map_or(0.0, |f| f.digit_ink.iter().fold(0.0_f32, |w, ink| w.max(ink.1)))
     }
 
     /// Width of one tabular digit cell for `style`, in local units.
@@ -958,22 +986,45 @@ impl Fonts {
         em * (TABULAR_CELL_EM + style.tracking)
     }
 
-    /// Under [`Figures::Set`]: the width of the digits before the last one with their spacing, and
-    /// the width of the last one's cell (the font's widest digit), in local units.
-    #[must_use]
-    pub fn set_widths(&self, head: &str, style: &TextStyle) -> (f32, f32) {
+    /// One character of a [`Figures::Set`] number: where its ink begins on its advance, and how
+    /// wide the ink is, in local units (its whole advance for anything but a digit).
+    pub(crate) fn set_ink(&self, one: &str, style: &TextStyle) -> (f32, f32) {
+        let digit = one.bytes().next().filter(u8::is_ascii_digit);
+        match (digit, self.faces.get(usize::from(style.font.0))) {
+            (Some(d), Some(face)) => {
+                let em = finite_or(style.cap, 0.0).max(0.0) / face.cap_ratio;
+                let (left, width) = face.digit_ink[usize::from(d - b'0')];
+                (left * em, width * em)
+            }
+            _ => (0.0, self.measure(one, style).width),
+        }
+    }
+
+    /// The air between two digits under [`Figures::Set`], in local units.
+    pub(crate) fn set_air(&self, style: &TextStyle) -> f32 {
         let em = finite_or(style.cap, 0.0).max(0.0) / self.cap_ratio(style.font);
-        let widest = self
-            .faces
-            .get(usize::from(style.font.0))
-            .map_or(TABULAR_CELL_EM, |f| f.digit_em);
-        let head_w = if head.is_empty() {
-            0.0
+        em * (SET_AIR_EM + style.tracking)
+    }
+
+    /// The width [`Painter::number`](crate::Painter::number) gives a whole number `value` under
+    /// [`Figures::Set`]: that of the widest number with as many digits, where a leading 1 stays a
+    /// 1. So the last digit, and a unit placed beside the number, move only when the count of
+    /// digits changes, and from 199 to 200.
+    #[must_use]
+    pub fn set_width(&self, value: i64, style: &TextStyle) -> f32 {
+        let em = finite_or(style.cap, 0.0).max(0.0) / self.cap_ratio(style.font);
+        let widest = em * self.widest_ink(style.font);
+        let (mut first, mut rest) = (value.unsigned_abs(), 0.0);
+        while first >= 10 {
+            first /= 10;
+            rest += 1.0;
+        }
+        let lead = if first == 1 && rest > 0.0 {
+            self.set_ink("1", style).1
         } else {
-            // `measure` leaves out the spacing behind the last glyph.
-            self.measure(head, style).width + style.tracking * em
+            widest
         };
-        (head_w, em * widest)
+        lead + rest * (widest + self.set_air(style))
     }
 
     /// Measures `text` in `style`.
@@ -1684,26 +1735,36 @@ mod tests {
         let mut f = fonts();
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
         f.load_dir(&dir).unwrap();
-        for (family, weight) in [("Inter Tight", 700), ("Outfit", 500), ("Manrope", 600)] {
+        for (family, weight) in [
+            ("Inter Tight", 700),
+            ("Outfit", 500),
+            ("Titillium Web", 700),
+            ("Saira", 500),
+        ] {
             let id = f.find(family, weight, false).unwrap();
             f.ensure_preloaded(id);
             let set = TextStyle::new(id, 100.0).set_figures();
-            let (head, cell) = f.set_widths("11", &set);
-            let three_cells = 3.0 * f.tabular_cell(&set);
-            assert!(
-                head + cell < three_cells * 0.9,
-                "{family}: 118 is {} of {three_cells}",
-                head + cell
-            );
+            let cells = TextStyle::new(id, 100.0).tabular();
+            let widest = f.set_width(8, &set);
             for digit in ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"] {
-                let w = f.measure(digit, &set).width;
-                assert!(w <= cell + 0.01, "{family}: {digit} is {w} wide in a cell of {cell}");
+                let (_, ink) = f.set_ink(digit, &set);
+                assert!(
+                    ink > 10.0 && ink <= widest,
+                    "{family}: {digit} is {ink} wide, the widest {widest}"
+                );
             }
-            assert_eq!(f.set_widths("", &set).0, 0.0, "a single digit has nothing before it");
-            let tight = TextStyle::new(id, 100.0).tabular().tracking(f.tabular_tight(id));
+            // As wide as its digits and the air between them: narrower than three fixed cells.
+            let (hundred, two_hundred) = (f.set_width(118, &set), f.set_width(218, &set));
+            assert!(hundred < 3.0 * f.tabular_cell(&cells), "{family}: {hundred}");
             assert!(
-                (f.tabular_cell(&tight) - cell).abs() < 0.01,
-                "{family}: one cell, one width"
+                hundred < two_hundred,
+                "{family}: a leading 1 takes no more room than a 1"
+            );
+            assert_eq!(hundred, f.set_width(199, &set), "{family}: counting moves nothing");
+            let tight = cells.tracking(f.tabular_tight(id));
+            assert!(
+                f.tabular_cell(&tight) >= widest,
+                "{family}: digits in tight cells do not touch"
             );
         }
     }

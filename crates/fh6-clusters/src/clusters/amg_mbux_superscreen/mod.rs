@@ -1305,7 +1305,11 @@ impl AmgMbuxSuperscreen {
             .tracking(p.fonts().tabular_tight(numerals));
         style.slant = NUMERAL_SLANT;
         draw_fixed(p, c + vec2(0.0, -4.0), value, decimals, &style);
-        p.text(c + vec2(0.0, 26.0), unit, &small);
+        // Its unit leans with it, like every unit on this display.
+        let mut lean = small;
+        lean.font = self.faces.numerals;
+        lean.slant = NUMERAL_SLANT;
+        p.text(c + vec2(0.0, 26.0), unit, &lean);
     }
 
     /// The G dot: a hot core with a red halo and a short fading trail (in the bloom layer).
@@ -1371,12 +1375,14 @@ impl AmgMbuxSuperscreen {
         let Gear::Forward(n) = self.drive.gear else {
             return;
         };
-        // Upright, like the gear beside it: one posture in the gear block.
-        let style = TextStyle::new(face, g.m_cap)
+        // It leans like the gear beside it: one posture in the gear block.
+        let mut style = TextStyle::new(face, g.m_cap)
             .paint(static_ink(pal.roles.ink, STATIC_LUMA))
             .align(Align::Right, VAlign::CapMiddle);
-        // Half the gear's width: one digit, or two for the 10th gear.
-        let half = g.gear_cap * if n >= 10 { 0.66 } else { 0.36 };
+        style.slant = NUMERAL_SLANT;
+        // Half the gear's width at its foot, which leans away to the left: one digit, or two for
+        // the 10th gear.
+        let half = g.gear_cap * (if n >= 10 { 0.74 } else { 0.42 } + NUMERAL_SLANT * 0.5);
         let x = g.gear.x - half - g.m_gap;
         let y = g.gear.y + (g.gear_cap - g.m_cap) * 0.5;
         p.text(vec2(x, y), "M", &style);

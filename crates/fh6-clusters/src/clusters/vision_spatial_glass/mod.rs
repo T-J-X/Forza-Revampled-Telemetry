@@ -285,9 +285,9 @@ const COCKPIT: Geom = Geom {
     pane_radius: 72.0,
     core_inset: 22.0,
     gear_baseline: 108.0,
-    gear_cap: 236.0,
-    speed_baseline: -144.0,
-    speed_cap: 64.0,
+    gear_cap: 200.0,
+    speed_baseline: -118.0,
+    speed_cap: 92.0,
     puck: vec2(0.0, 170.0),
     puck_r: 54.0,
     blade: Rect {
@@ -1287,16 +1287,16 @@ impl VisionSpatialGlass {
             .paint(pal.roles.ink)
             .align(Align::Center, VAlign::CapMiddle)
             .set_figures();
-        // One figure on the gear's axis; it moves only when its tens change.
-        p.number(speed_at, self.speed.value(), 3, &digits, None);
-        // The unit sits on the speed's baseline, just right of the widest three digits, so it
-        // never moves, in the static ink.
-        let (head, last) = p.fonts().set_widths("00", &digits);
+        // One figure on the gear's axis, and its unit on the same baseline just right of it, in
+        // the static ink. Both move only when the speed gains or loses a digit, and at 200.
+        let speed = self.speed.value();
+        p.number(speed_at, speed, 3, &digits, None);
+        let width = p.fonts().set_width(speed, &digits);
         let unit = TextStyle::new(self.faces.label, self.label_cap)
             .paint(static_ink(pal.roles.ink, 1.0))
             .align(Align::Left, VAlign::Baseline);
         p.text(
-            vec2(speed_at.x + (head + last) * 0.5 + 12.0, g.speed_baseline),
+            vec2(speed_at.x + width * 0.5 + 12.0, g.speed_baseline),
             self.sig.unit.label_lower(),
             &unit,
         );

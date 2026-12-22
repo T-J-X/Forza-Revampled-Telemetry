@@ -280,6 +280,16 @@ const LAP_PAD: f32 = 3.0;
 /// The gap (px) between the boost value and its unit after it: a thin space at the label cap,
 /// which leaves the value 7.5 px clear of the accent label at the widest value ("60.0").
 const UNIT_GAP: f32 = 2.0;
+/// The machine letters of a row stand this much closer (em), so that BOOST, its value and its unit
+/// share the narrowest panel.
+const ROW_TRACKING: f32 = -0.02;
+/// The size of a gear with two digits, against one with a single digit: "10" fits the beam.
+const TWO_DIGIT_GEAR: f32 = 0.77;
+/// The speed's digits stand this much closer (em), so that three wide ones fit the narrowest panel.
+const SPEED_TRACKING: f32 = -0.02;
+/// The machine letters come in one thin weight: this much bolder (the kit's synthetic weight, two
+/// thirds of a pixel on a stroke at the label's size), their strokes hold at a glance.
+const LABEL_WEIGHT: f32 = 0.5;
 /// The red zone on the scale ring (px wide), and its strength (alpha of `warning`; a static part,
 /// held under [`STATIC_CAP`]).
 const RED_BAND: f32 = 5.0;
@@ -1573,6 +1583,15 @@ fn solid(color: Color) -> Color {
     Color { a: 1.0, ..color }
 }
 
+/// The gear's size against that of a single digit.
+fn gear_scale(label: &str) -> f32 {
+    if label.len() > 1 {
+        TWO_DIGIT_GEAR
+    } else {
+        1.0
+    }
+}
+
 impl BoschDdu {
     /// True when the fine print is drawn: not in the hood view ([`shows`]).
     fn fine_print(&self) -> bool {
@@ -1580,16 +1599,16 @@ impl BoschDdu {
     }
 
     fn label(&self, cap: f32, ink: Color, align: Align) -> TextStyle {
-        TextStyle::new(self.faces.label, cap)
+        let mut style = TextStyle::new(self.faces.label, cap)
             .paint(ink)
-            .align(align, VAlign::CapMiddle)
+            .align(align, VAlign::CapMiddle);
+        style.weight = LABEL_WEIGHT;
+        style
     }
 
-    /// A row label inside a panel: no tracking, so label and value share the narrow panel.
+    /// A row label inside a panel, its letters [`ROW_TRACKING`] closer.
     fn row_label(&self, cap: f32, ink: Color) -> TextStyle {
-        TextStyle::new(self.faces.label, cap)
-            .paint(ink)
-            .align(Align::Left, VAlign::CapMiddle)
+        self.label(cap, ink, Align::Left).tracking(ROW_TRACKING)
     }
 
     /// Figures that run in every place at once: fixed cells, as wide as the face's widest digit.
@@ -1857,7 +1876,8 @@ impl BoschDdu {
         p.scoped(|p| {
             p.clip(g.screen, 0.0);
             p.layer(glow, |p| {
-                self.gear.draw_with(p, g.gear_at, self.faces.gear, g.gear_cap, ink);
+                let cap = g.gear_cap * gear_scale(self.gear.gear().label());
+                self.gear.draw_with(p, g.gear_at, self.faces.gear, cap, ink);
             });
         });
     }
@@ -2235,7 +2255,9 @@ impl BoschDdu {
     fn draw_speed(&self, p: &mut Painter<'_>, g: &Geom, s: Slot, pal: &Palette) {
         self.header(p, g, s, "SPEED", pal);
         // One figure: 118 keeps together, and its last digit stays where it is.
-        let digits = self.figures(p, g.speed_cap, pal.roles.ink, Align::Right).tracking(0.0);
+        let digits = self
+            .figures(p, g.speed_cap, pal.roles.ink, Align::Right)
+            .tracking(SPEED_TRACKING);
         p.number(
             vec2(s.x.1, s.head + g.speed_dy),
             self.speed.value(),
@@ -3422,7 +3444,7 @@ mod tests {
         }
         // A value keeps at least this much air from the label and unit before it.
         const AIR: f32 = 4.0;
-        let row = TextStyle::new(label, g.label_cap);
+        let row = TextStyle::new(label, g.label_cap).tracking(ROW_TRACKING);
         let small = run(g.value_cap);
         let boost = width("BOOST", &row) + AIR + width("60.0", &small) + UNIT_GAP + width("psi", &row);
         assert!(boost <= narrow, "BOOST row: {boost} px in {narrow}");
@@ -3435,8 +3457,11 @@ mod tests {
         let power = run(g.power_cap);
         assert!(4.0 * fonts.tabular_cell(&power) <= narrow, "four power cells");
         assert!(width("POWER", &row) + ROW_GAP + width("kW", &row) <= narrow);
-        let speed = run(g.speed_cap);
-        assert!(3.0 * fonts.tabular_cell(&speed) <= narrow, "three speed cells");
+        let speed = TextStyle::new(figures, g.speed_cap)
+            .tracking(SPEED_TRACKING)
+            .set_figures();
+        let widest = fonts.set_width(288, &speed);
+        assert!(widest <= narrow, "three speed digits: {widest} px in {narrow}");
         // LAP TIMES: the lap and position after ACTUAL, a running lap of up to 59:59.9, the
         // widest gap, and a boxed time to the hundredth after PRED or BEST.
         let laps = width("ACTUAL", &row) + AIR + width("L99 P99", &row);
@@ -3483,7 +3508,10 @@ mod tests {
         for raw in 0..=11u8 {
             let label = Gear::from_raw(raw).label();
             let entry = if label.len() > 1 { 1.0 } else { 1.12 };
-            let w = width(label, &TextStyle::new(gear_face, g.gear_cap * entry));
+            let w = width(
+                label,
+                &TextStyle::new(gear_face, g.gear_cap * gear_scale(label) * entry),
+            );
             assert!(w <= beam_w, "gear {label} ({w} px) in the beam ({beam_w} px)");
         }
         // The rpm digits (five cells at most) stay inside the disc.

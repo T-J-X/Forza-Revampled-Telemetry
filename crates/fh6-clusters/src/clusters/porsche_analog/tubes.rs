@@ -9,6 +9,8 @@ use fh6_kit::{
     vec2, Align, Cap, Color, Glow, Gradient, Painter, Palette, Shape, SpeedUnit, Stroke, TextStyle, VAlign, Vec2,
 };
 
+/// Spacing of the units in lower case (em).
+const UNIT_TRACKING: f32 = 0.02;
 /// Speed scales: top and numeral step (mph: 0 to 220 every 20; km/h: 0 to 360 every 40), with a
 /// minor tick at every half step.
 const MPH_SCALE: (f32, f32) = (220.0, 20.0);
@@ -164,7 +166,7 @@ impl PorscheAnalog {
         let frac = (hp / top).clamp(0.0, 1.0);
         let digits = self.power_digits.value().max(0.0);
         match self.sig.unit {
-            SpeedUnit::Mph => (digits, "HP", frac),
+            SpeedUnit::Mph => (digits, "hp", frac),
             SpeedUnit::Kmh => (digits * HP_TO_KW, "kW", frac),
         }
     }
@@ -177,8 +179,8 @@ impl PorscheAnalog {
         let frac = ((psi - BOOST_VACUUM_PSI) / (top - BOOST_VACUUM_PSI)).clamp(0.0, 1.0);
         let digits = self.boost_digits.value();
         match self.sig.unit {
-            SpeedUnit::Mph => (digits, "PSI", frac),
-            SpeedUnit::Kmh => (digits * PSI_TO_BAR, "BAR", frac),
+            SpeedUnit::Mph => (digits, "psi", frac),
+            SpeedUnit::Kmh => (digits * PSI_TO_BAR, "bar", frac),
         }
     }
 
@@ -215,11 +217,11 @@ impl PorscheAnalog {
                 let (top, _, _) = self.speed_scale();
                 let pointer = self.speed_needle.value().max(0.0);
                 let digits = self.speed.value().clamp(0, 999) as f32;
-                ((pointer / top).clamp(0.0, 1.0), digits, 0, self.sig.unit.label())
+                ((pointer / top).clamp(0.0, 1.0), digits, 0, self.sig.unit.label_lower())
             }
             Content::GForce => {
                 let (_, frac) = self.g_reading();
-                (frac, self.g_digits.value(), 2, "G")
+                (frac, self.g_digits.value(), 2, "g")
             }
             Content::Power => {
                 let (v, unit, frac) = self.power_reading();
@@ -300,9 +302,13 @@ impl PorscheAnalog {
         p.number(c + vec2(0.0, -6.0), value, cells, &digits_style, None);
         let unit = TextStyle::new(self.faces.label, self.unit_cap * 0.8)
             .paint(pal.roles.ink_label)
-            .tracking(self.tracking)
+            .tracking(UNIT_TRACKING)
             .align(Align::Center, VAlign::CapTop);
-        p.text(c + vec2(0.0, g.speed_cap * 0.5 + 18.0), self.sig.unit.label(), &unit);
+        p.text(
+            c + vec2(0.0, g.speed_cap * 0.5 + 18.0),
+            self.sig.unit.label_lower(),
+            &unit,
+        );
     }
 
     /// G: the felt-force dot over rings at 0.5, 1 and 1.5 g, throttle and brake arcs on the
@@ -376,7 +382,7 @@ impl PorscheAnalog {
             .align(Align::Left, VAlign::CapMiddle);
         let at = c + vec2(-6.0, G_VALUE.0);
         let field = fixed(p, at, self.g_digits.value(), 2, &value);
-        p.text(vec2(field.max.x + 5.0, at.y), "G", &unit);
+        p.text(vec2(field.max.x + 5.0, at.y), "g", &unit);
     }
 
     /// Power or boost in a side tube: a 270° scale, the rendered pointer and the value.
@@ -418,7 +424,7 @@ impl PorscheAnalog {
         fixed(p, c + vec2(0.0, -4.0), value, decimals, &style);
         let label = TextStyle::new(self.faces.label, self.unit_cap * 0.8)
             .paint(pal.roles.ink_label)
-            .tracking(self.tracking)
+            .tracking(UNIT_TRACKING)
             .align(Align::Center, VAlign::CapTop);
         p.text(c + vec2(0.0, g.speed_cap * 0.35 + 18.0), unit, &label);
     }
@@ -478,7 +484,7 @@ impl PorscheAnalog {
         fixed(p, at, gauge.value, gauge.decimals, &style);
         let label = TextStyle::new(self.faces.label, self.nano_cap)
             .paint(pal.roles.ink_label)
-            .tracking(self.tracking)
+            .tracking(UNIT_TRACKING)
             .align(Align::Center, VAlign::CapTop);
         p.text(at + vec2(0.0, FAR_VALUE.1 * 0.5 + 8.0), gauge.unit, &label);
     }

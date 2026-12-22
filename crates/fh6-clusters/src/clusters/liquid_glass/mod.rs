@@ -166,10 +166,10 @@ const TWO_DIGIT_GEAR: f32 = 0.78;
 /// 55-inch panel (0.317 mm a pixel), above ISO 15008's 20 arcmin at 0.9 m (16.5 px here) and the
 /// 17.7 px floor of the visual review's checklist.
 const MIN_LETTER: f32 = 22.0;
-/// Cap height of the words and units. They are in lower case, and Inter Tight's small letters
-/// are three quarters of the capitals: 25 px.
-const LABEL_CAP: f32 = 34.0;
-const _: () = assert!(LABEL_CAP * 0.74 >= MIN_LETTER);
+/// Cap height of the words and units: Inter's small letters, three quarters of the capitals, then
+/// stand 22.5 px high.
+const LABEL_CAP: f32 = 30.0;
+const _: () = assert!(LABEL_CAP * 0.75 >= MIN_LETTER);
 /// Cap height of a wordmark in the logo zone.
 const WORDMARK_CAP: f32 = 24.0;
 /// Smallest cap height of the rpm readout (px). It sits in the open, where no lens magnifies it,
@@ -676,7 +676,7 @@ impl LiquidGlass {
             gear: setup.fonts.find("Manrope", 700, false).unwrap_or(display),
             speed: setup.fonts.find("Manrope", 600, false).unwrap_or(display),
             metric: setup.fonts.find("Manrope", 600, false).unwrap_or(display),
-            label: setup.fonts.find("Inter Tight", 700, false).unwrap_or(text),
+            label: setup.fonts.find("Inter", 500, false).unwrap_or(text),
             wide: setup.fonts.role(FontRole::Wide),
             role_display: display,
         };
@@ -1174,9 +1174,9 @@ impl LiquidGlass {
                 .paint(roles.ink)
                 .align(Align::Right, VAlign::CapMiddle)
                 .set_figures();
-            let (head, last) = p.fonts().set_widths("00", &digits);
-            let right = sc.x + (head + last - gap - unit_w) * 0.5;
-            p.number(vec2(right, sc.y), self.speed.value(), 3, &digits, None);
+            let speed = self.speed.value();
+            let right = sc.x + (p.fonts().set_width(speed, &digits) - gap - unit_w) * 0.5;
+            p.number(vec2(right, sc.y), speed, 3, &digits, None);
             p.text(vec2(right + gap, sc.y + g.speed_cap * 0.5), unit_label, &unit);
 
             // Power and boost: the label at the left, the value and its unit at the right, one
@@ -1205,9 +1205,9 @@ impl LiquidGlass {
             ];
             p.number(vec2(right, rows[0]), self.readouts.hp, 4, &value, None);
             p.text(vec2(unit_x, rows[0]), "hp", &small);
-            p.text(vec2(label_x, rows[0]), "power", &small);
+            p.text(vec2(label_x, rows[0]), "Power", &small);
             // Boost with one decimal: whole cells, a narrow point, then the tenth (no allocation).
-            let cell = p.fonts().tabular_cell(&value);
+            let cell = p.fonts().set_width(0, &value);
             let tenths = self.readouts.boost_tenths;
             let (whole, tenth) = (tenths.abs() / 10, tenths.abs() % 10);
             let tenth_r = p.number(vec2(right, rows[1]), tenth, 1, &value, None);
@@ -1227,7 +1227,7 @@ impl LiquidGlass {
                 p.text(vec2(whole_r.min.x - cell * 0.3, rows[1]), "-", &point);
             }
             p.text(vec2(unit_x, rows[1]), "psi", &small);
-            p.text(vec2(label_x, rows[1]), "boost", &small);
+            p.text(vec2(label_x, rows[1]), "Boost", &small);
         });
     }
 
@@ -1245,7 +1245,8 @@ impl LiquidGlass {
             let rpm_style = TextStyle::new(self.faces.metric, rpm_cap)
                 .paint(data_ink)
                 .align(Align::Right, VAlign::CapMiddle)
-                .set_figures();
+                .tabular()
+                .tracking(p.fonts().tabular_tight(self.faces.metric));
             let rpm = self.readouts.rpm;
             let rpm_label = TextStyle::new(self.faces.label, LABEL_CAP)
                 .paint(open_ink)
@@ -1254,7 +1255,7 @@ impl LiquidGlass {
             let foot = vec2(g.speed.x, g.foot_y);
             // To the nearest 10, the last digit is always 0: a static part, so that cell is drawn
             // in the static ink and only the digits that change are bright.
-            let rpm_cell = p.fonts().set_widths("", &rpm_style).1;
+            let rpm_cell = p.fonts().tabular_cell(&rpm_style);
             let right = foot.x + (4.0 * rpm_cell - label_w - 10.0) * 0.5;
             let zero_style = TextStyle { ..rpm_style }.paint(open_ink);
             let zero = p.number(vec2(right, g.foot_y), 0, 1, &zero_style, None);

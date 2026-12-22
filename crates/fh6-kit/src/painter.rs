@@ -475,15 +475,16 @@ impl<'f> Painter<'f> {
     /// without a digit show a ghost `8` in `ghost` when given, so the field width never changes.
     /// `pos` is the field's anchor per `style.align`. Allocation-free.
     ///
-    /// With [`Figures::Set`](crate::text::Figures::Set) the digits stand at their own widths, only
-    /// the last one in a fixed cell: `pos` anchors the figure itself, there is no ghost, and the
-    /// rectangle returned is as wide as the figure. Right-aligned, counting moves no digit.
+    /// With [`Figures::Set`](crate::text::Figures::Set) the digits stand by their ink with the same
+    /// air between them, only the last one in a cell of the widest digit: `pos` anchors the figure
+    /// itself, there is no ghost, and the rectangle returned is
+    /// [`Fonts::set_width`](crate::Fonts::set_width) wide. Right-aligned, the last digit never moves.
     pub fn number(&mut self, pos: Vec2, value: i64, cells: u8, style: &TextStyle, ghost: Option<Paint>) -> Rect {
         let mut buf = [0u8; 24];
         let text = format_int(value, &mut buf);
         let cells = usize::from(cells.clamp(1, 20));
         if style.figures == crate::text::Figures::Set {
-            return self.set_number(pos, &text[text.len().saturating_sub(cells)..], style);
+            return self.set_number(pos, value, &text[text.len().saturating_sub(cells)..], style);
         }
         let mut tab = *style;
         tab.figures = crate::text::Figures::Tabular;
@@ -514,25 +515,36 @@ impl<'f> Painter<'f> {
 
     // ----- internals ---------------------------------------------------------------------
 
-    /// [`Painter::number`] with `Figures::Set`; `digits` is ASCII.
-    fn set_number(&mut self, pos: Vec2, digits: &str, style: &TextStyle) -> Rect {
-        let (head, last) = digits.split_at(digits.len().saturating_sub(1));
+    /// [`Painter::number`] with `Figures::Set`; `digits` is `value` in ASCII.
+    fn set_number(&mut self, pos: Vec2, value: i64, digits: &str, style: &TextStyle) -> Rect {
+        let width = self.fonts.set_width(value, style);
+        let right = match style.align {
+            crate::text::Align::Left => pos.x + width,
+            crate::text::Align::Center => pos.x + width * 0.5,
+            crate::text::Align::Right => pos.x,
+        };
         let mut own = *style;
         own.figures = crate::text::Figures::Proportional;
         own.align = crate::text::Align::Left;
-        let (head_w, cell) = self.fonts.set_widths(head, &own);
-        let width = head_w + cell;
-        let left = match style.align {
-            crate::text::Align::Left => pos.x,
-            crate::text::Align::Center => pos.x - width * 0.5,
-            crate::text::Align::Right => pos.x - width,
-        };
-        if !head.is_empty() {
-            self.text(vec2(left, pos.y), head, &own);
+        let air = self.fonts.set_air(style);
+        let cell = self.fonts.set_width(0, style);
+        // From the last digit, centred in a cell of the widest one, back to the first.
+        let mut x = right - cell;
+        let mut field = Rect::from_points(vec2(right - width, pos.y), vec2(right, pos.y));
+        for i in (0..digits.len()).rev() {
+            let one = digits.get(i..i + 1).unwrap_or_default();
+            let (bearing, ink) = self.fonts.set_ink(one, style);
+            let at = if i + 1 == digits.len() {
+                x + (cell - ink) * 0.5
+            } else {
+                x -= ink + air;
+                x
+            };
+            let r = self.text(vec2(at - bearing, pos.y), one, &own);
+            field.min.y = field.min.y.min(r.min.y);
+            field.max.y = field.max.y.max(r.max.y);
         }
-        own.align = crate::text::Align::Center;
-        let r = self.text(vec2(left + head_w + cell * 0.5, pos.y), last, &own);
-        Rect::from_points(vec2(left, r.min.y), vec2(left + width, r.max.y))
+        field
     }
 
     fn draw(&mut self, shape: &Shape<'_>, paint: &Paint, coverage_mode: u32, style: [f32; 4], flags: u32, pad: f32) {

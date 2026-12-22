@@ -178,7 +178,7 @@ impl Geom {
         scale_to: 3.769_911,   // 216°
         scale_span: Vec2 { x: 0.08, y: 0.92 },
         scale_numeral_r: 338.0,
-        scale_cap: 25.0,
+        scale_cap: 22.0,
         torque_value: Vec2 { x: -400.0, y: 163.0 },
         power_value: Vec2 { x: 400.0, y: 163.0 },
         value_cap: 28.0,
