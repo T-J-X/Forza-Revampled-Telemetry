@@ -361,7 +361,7 @@ Parallax proof (Computed): at 30 m/s on 4 m cells the lattice passes at 7.5 cell
 
 Where this section differs from the ones before it, this one wins. It settles sections 9 and 11.7, but for the meaning of a combined slip of 1.0 (check C).
 
-The board is R2.5, `D:\FH6\dashes\geodesic_well\boards\R2_round2\R2.5\`. **Measured** means read off a rendered frame with `visual-review`.
+The board is R2.6, `D:\FH6\dashes\geodesic_well\boards\R2_round2\R2.6\`. **Measured** means read off a rendered frame with `visual-review`.
 
 ### 12.1 Departures from the brief
 
@@ -371,7 +371,7 @@ The board is R2.5, `D:\FH6\dashes\geodesic_well\boards\R2_round2\R2.5\`. **Measu
 | The ring closes at its near point | It closes at its far point, and snaps shut at the shift | The far point sits right under the gear, where the driver already looks |
 | The predicted path is drawn on the floor | No path, and no trail behind the ball | Lead · Design, 2026-12-22: "No. The dent and the ball are the picture, and WindshieldHud already draws a predicted path." With it goes the yaw rate; nothing on the dash reads it now |
 | Lap time, with a timer as its fallback | Hidden in free roam | Lead · Design, 2026-12-22: "Hide it." A timer the game did not send would pose as a lap |
-| The well slides half a sigma per g | It sets off at that rate and eases off toward a limit: `lim (1 - e^(-0.5 s g / lim))`, with its own limit to the side, ahead and back in each view (12.3) | Half a sigma per g ran the rim through the speed from about 0.4 g of throttle, behind the gear under braking, and into the lap time in a fast bend |
+| The well slides half a sigma per g | Ahead and back it sets off at that rate and eases off toward a limit: `lim (1 - e^(-0.5 s g / lim))`, with its own limit in each view. To the side the ring's far point stands `60 (1 - 0.25^g)` px beside the gear (12.3) | Half a sigma per g ran the rim through the speed from about 0.4 g of throttle, behind the gear under braking, and into the lap time in a fast bend |
 | s = 150, D at most 60 | s = 330 (cockpit and compact) and 360 (hood), D = 0.32 s at rest, + 0.107 s per g, at most 0.427 s: the same shape, larger | At s = 150 the rim is 208 × 91 px, too small for the rank 3 instrument (11.7 item 2) |
 | A 28 px puck with a β notch, tilted by the suspension | A polished steel ball of 52 px (hood 40, compact 56), and a chevron on the sheet for β. No tilt | A ball shows the sheet, the rim and the lights in its mirror; a tilt would not show on it |
 | The β notch always shows | The chevron fades in between 2 and 6 degrees of slip, clear of the ball | A blind reader took it for a hook on the ball. Below 2 degrees it says nothing the driver needs |
@@ -394,17 +394,23 @@ The rule, in [motion.rs](motion.rs) as `Flow::keep` and on the board since R2.4:
 - Inside a lit bowl and its halo the grey lattice gives way to the light, and is back 56 px outside the rim. Over the red bowl of the limiter a grey line takes enough red away to count as a red flash (Measured: 8,277 px on the first draft, still 43 px tall at half its light; with the lattice gone only the jewel's own 36 × 26 px flash).
 - With the comfort switch on, nothing streams and every line keeps its light.
 
-### 12.3 Where the rim may go
+### 12.3 Where the rim may go, and how far it leans
 
-The rim is the one part that moves among readings that stand still, so its travel is bounded by them, not by the packet. The limits below keep it at least 6 px clear of the side figures, 5 px of the speed and 4 px of the gear, at every load up to 3 g in every direction, and the hood's near wall never turns its back to the eye (Computed; `the_rim_stays_clear_of_every_reading_up_to_three_g` and `every_view_sees_the_whole_cup_under_any_load`).
+The rim is the one part that moves among readings that stand still, so its travel is bounded by them, not by the packet. Lead · Design ruled on it on 2026-12-22 (no. 144 to 146):
 
-| View | To the side | Ahead (braking) | Back (throttle) |
-|---|---|---|---|
-| Cockpit | 445 u | 174 u | 85 u |
-| Hood | 486 u | 48 u | 48 u |
-| Compact | 445 u | 174 u | 61 u |
+- The ball lies at the lowest point of the dent and goes with it. "The still gear and speed show how far the well has moved."
+- The hood's eye is 296 units up, not 240, so that nothing has to be hidden. The ring keeps at least 12 px to gear and speed in every state.
+- "The arms close under the gear's own width: at most 60 px to the side at any G, eased, about 45 at 1 g, cockpit and hood. More G shows in the ring's tilt."
 
-Near 0 g the well still moves at half a sigma per g, so a light touch of the throttle shows as before.
+| View | Slide ahead (braking) | Slide back (throttle) | Lean ahead | Lean back | Smallest gap to the gear, to the speed |
+|---|---|---|---|---|---|
+| Cockpit | 174 u | 30 u | 9° | 3.5° | 15.6 px, 13.5 px |
+| Hood | 64 u | 14 u | 1.5° | 1.5° | 13.3 px, 12.5 px |
+| Compact | 174 u | 28 u | 9° | 3° | 14.5 px, 15.9 px |
+
+The gaps are the smallest at any load up to 3 g in any direction, measured on the board from the hoop's outline (Computed, `solve.js`); `the_rim_stays_clear_of_every_reading_up_to_three_g` and `every_view_sees_the_whole_cup_under_any_load` hold the code to it. To the side the lean eases toward 12° in every view.
+
+**The lean** starts at 6° per g: 4.7° at 1 g to the side and 6.7° at 1.65 g. That is a choice to be read at a glance, not a copy of a car. What a web search shows for real cars is lower and rests on forum posts of which only the search's summary was read, so none of it is Verified: about 2.4° per g for a C5 Corvette (corvetteforum.com, "Suspension roll and pitch angles"), 1.8° per g measured on one race car (hpacademy.com forum, "Roll gradients different front and rear"), 4 to 5° per g for heavy sports cars and roughly 6° in all at 0.8 to 0.9 g for a production car (eng-tips.com, "Body roll").
 
 ### 12.4 Colours and brightness
 
@@ -417,8 +423,18 @@ The lit arms are the live reading. At idle and in cruise they are at most 0.48 b
 - The dash is a HUD, so its pane is frameless: no bezel, no cover glass and no backing plate of its own. Everything unlit is `#000000`. The ball, the rim's steel channel and the jewel stand on the sheet and are the only hardware.
 - In the cockpit with the wheel deleted, the housing round it belongs to orch-scrim and draws only when `housing::shown` says so. It may not put a shadow or a reflection on a reading.
 - In a tight binnacle the dash uses its own compact layout of 1200 × 540: gear cap 168, speed cap 84 in a heavier cut, MPH cap 50, no boost and no lap. Measured at the GT-R's scale of 0.438, the tightest opening: gear at least 16.0:1, speed 7.5:1, MPH 2.6:1. At the Subaru's 0.674: 18.3:1, 10.2:1 and 3.1:1.
-- Open: the look of the housing itself (orch-scrim), and the kit's hook for a compact layout, which does not exist yet.
+- What it stands on (TJX, 2026-12-22, about 21:50 UTC, for every dash): OLED black over the car's whole display. On the scrim that is the cover "BlackOled" of `docs/design/SCRIM_FIT.md` ("a screen, or glass that floats"); on the carbon finish it is the black glass pane. Where the driver only dims the car's display, the dash brings a black ground of 1400 × 536 px that fades out over 95 px: with nothing under it the car's own numerals can be read above our gear (board R2.6, `P2_R26_dimmed.png`).
+- Open: the kit's hook for a compact layout, which does not exist yet.
 
 ### 12.6 The blind read (2026-12-22)
 
 One `cold-reviewer` saw eight masked frames of board R2.4 without a name or a note: 8 of 8 right for gear, speed, light stage and rpm zone, in all three views. The findings, and what board R2.5 does about each, are in `boards\R2_round2\R2.4\selfcheck\blind_read_71.md`.
+
+### 12.7 The ring and the floor as objects (board R2.6)
+
+TJX asked on 2026-12-22 that every dash look like the renders of the Bugatti film. So the ring is a turned steel hoop with a glass light tube in its groove, and the floor is thin steel wires. The sizes and the lamps are in `NOTE.md` and `sources\` of the board; the rules that the code needs are these.
+
+- **One light.** Five lamps stand round the scene. The key is 45° to the left and 38° up, and turns by up to 25° with lateral G at 1.5 g, as `common::VirtualLight` does. A soft fill reaches the hoop alone; without it the unlit half was a black wire beside the film (lit median of the whole picture 0.008 against the film's 0.034, Measured).
+- **The gleam of a wire.** A thin round wire mirrors a lamp wherever the lamp's direction L and the eye's direction V, both measured along the wire's tangent T, cancel out. For each lamp, with the half widths a and b of the lamp across its two axes u and w: `d = L·T + V·T`, `e² = ((a u·T)² + (b w·T)²) / 3 + 0.045²`, gleam = `weight / e · exp(-d² / 2e²)`. The sum is held at 0.22 and multiplied by the family's `Flow::keep`, so a gleam never streams (12.2). The bare wire is 0.007 linear. The 0.045 and the weights are chosen by eye.
+- **Light of the tube.** In idle and cruise at most 0.50 of the screen's light, 0.85 at the end of the build-up, full from the shift on.
+- **A closer 1.** In a speed from 100 to 199 the leading 1 stands 0.11 of the figure's size closer, because its own space made it look like a figure apart. It holds over the whole range, so nothing jumps.
