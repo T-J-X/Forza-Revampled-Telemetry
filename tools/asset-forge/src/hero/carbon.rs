@@ -264,12 +264,17 @@ pub fn file(dir: &Path, size: usize, seed: u32) -> Result<Filed> {
         layout: named(""),
         direction: named("_direction"),
     };
-    if !(filed.layout.is_file() && filed.direction.is_file()) {
+    if !(whole(&filed.layout) && whole(&filed.direction)) {
         let f = forged(size, seed);
         img::save_png(&encoded(f.layout), &filed.layout, true, true)?;
         img::save_png(&f.direction, &filed.direction, false, false)?;
     }
     Ok(filed)
+}
+
+/// Whether `path` is a PNG down to its last bytes: a run that was stopped leaves half of one.
+fn whole(path: &Path) -> bool {
+    std::fs::read(path).is_ok_and(|png| png.ends_with(b"IEND\xaeB`\x82"))
 }
 
 /// `file`'s two maps, and the tile under a key in both finishes as `…_gloss.png` and `…_frosted.png`:
@@ -449,12 +454,30 @@ mod tests {
             assert!((layout.get(x, y, 0) - img::srgb_encode(drawn.layout.get(x, y, 0))).abs() < 0.003);
             assert!((direction.get(x, y, 1) - drawn.direction.get(x, y, 1)).abs() < 0.003);
         }
-        // Drawn and packed once: a finished pair is left alone.
-        std::fs::write(&filed.layout, b"as it was").unwrap();
+        // Drawn and packed once: a finished pair is left alone, whatever its pictures show.
+        std::fs::copy(&filed.direction, &filed.layout).unwrap();
         assert_eq!(file(&dir, 64, 7).unwrap(), filed);
-        assert_eq!(std::fs::read(&filed.layout).unwrap(), b"as it was");
+        assert!(std::fs::read(&filed.layout).unwrap() == std::fs::read(&filed.direction).unwrap());
         // Blender keeps its renders by the texture's name, so other flakes need another name.
         assert_ne!(file(&dir, 64, 8).unwrap().layout, filed.layout);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// `gpu-lock` stops a run at its time limit, in the middle of a file too.
+    #[test]
+    fn a_map_left_half_written_is_drawn_again() {
+        let dir = std::env::temp_dir().join(format!("forge_carbon_half_{}", std::process::id()));
+        let filed = file(&dir, 64, 7).unwrap();
+        for map in [&filed.layout, &filed.direction] {
+            let whole = std::fs::read(map).unwrap();
+            std::fs::write(map, &whole[..whole.len() / 2]).unwrap();
+            assert_eq!(file(&dir, 64, 7).unwrap(), filed);
+            assert!(
+                std::fs::read(map).unwrap() == whole,
+                "{} is still cut off",
+                map.display()
+            );
+        }
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
