@@ -186,7 +186,8 @@ pub fn draw_scrim_with(p: &mut Painter<'_>, fit: &ScrimFit, look: PlateLook, sea
             return;
         }
         ScrimStyle::CarbonGloss => plates.gloss,
-        ScrimStyle::CarbonFrosted | ScrimStyle::CarbonShadow => plates.frosted,
+        // A fit holds the cover itself, never the choice to leave it to the cluster.
+        ScrimStyle::CarbonFrosted | ScrimStyle::CarbonShadow | ScrimStyle::ClusterOwn => plates.frosted,
     };
     let hidden = seat.map_or(Holes::NONE, |seat| seat.covers().through(&p.current_transform()));
     draw_plate(p, fit, body, plates.dzus, look, seat, &hidden);
