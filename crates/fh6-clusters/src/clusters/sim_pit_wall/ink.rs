@@ -13,6 +13,8 @@ use std::fmt::Write as _;
 pub(super) const STILL: f32 = 0.1975;
 /// The most light a live rev part gives off before the build-up (rev-limiter spec, RL18).
 const AT_REST: f32 = 0.50;
+/// New ink gives off this share of the light of the pen that has just written it.
+const NEW_INK: f32 = 0.47;
 /// How much white the middle of the lit pipe takes on.
 pub(super) const CORE_WHITE: f32 = 0.22;
 /// The family whose own colours stand in for a brand that a rev stage already uses.
@@ -77,9 +79,11 @@ pub(super) struct Inks {
     pub grid: Color,
     pub rule: Color,
     pub black: Color,
-    /// The engine's own trace, the learned curve, and what has just grown.
+    /// The engine's own trace, the learned curve, the same just after a pen at rest and at its
+    /// full light has written it, and what the g-g diagram has just gained.
     pub trace: Color,
     pub curve: Color,
+    pub new_ink: [Color; 2],
     pub gain: Color,
     pub go: Color,
     pub caution: Color,
@@ -100,20 +104,22 @@ impl Inks {
         let grey = |light: f32| live.intensity(light / live.luminance().max(0.1));
         let trace = own_trace(palette, tokens);
         let curve = at_most(trace, STILL);
+        let live_at_rest = at_most(live, AT_REST);
         let of = Color::rgb_u32;
         Self {
             live,
-            live_at_rest: at_most(live, AT_REST),
+            live_at_rest,
             print: grey(STILL),
-            tick: grey(0.098),
-            axis: grey(0.060),
+            tick: grey(0.119),
+            axis: grey(0.0685),
             ring: grey(0.034),
-            grid: grey(0.0194),
+            grid: grey(0.0685),
             rule: grey(0.0103),
             black: roles.oled_black,
             // The pipe's middle is whiter than the trace, and it is the middle that is capped.
             trace: at_most(trace, (AT_REST - CORE_WHITE) / (1.0 - CORE_WHITE)),
             curve,
+            new_ink: [live_at_rest, live].map(|pen| at_most(trace, NEW_INK * pen.luminance())),
             gain: trace.lerp(live, 0.37),
             go: roles.go,
             caution: roles.caution,
@@ -282,6 +288,11 @@ impl Face {
         cap / BOARD_CAP_EM * self.cap_em
     }
 
+    /// `spacing` px between two letters at cap height `cap`, as the text style wants it (em).
+    fn tracking(&self, spacing: f32, cap: f32) -> f32 {
+        spacing * BOARD_CAP_EM / cap.max(1.0)
+    }
+
     fn style(&self, cap: f32, ink: Color, align: Align) -> TextStyle {
         TextStyle::new(self.font, self.cap(cap))
             .paint(ink)
@@ -296,6 +307,18 @@ impl Face {
     /// Sets `text` on the baseline at `(x, y)`.
     pub fn text(&self, p: &mut Painter<'_>, [x, y]: [f32; 2], text: &str, cap: f32, ink: Color, align: Align) {
         p.text(vec2(x, y), text, &self.style(cap, ink, align));
+    }
+
+    /// The width of `text` with `spacing` px between its letters.
+    pub fn spaced_width(&self, p: &Painter<'_>, text: &str, cap: f32, spacing: f32) -> f32 {
+        let style = self.style(cap, Color::WHITE, Align::Left);
+        p.measure(text, &style.tracking(self.tracking(spacing, cap))).width
+    }
+
+    /// Sets `text` from `(x, y)` to the right, with `spacing` px between its letters.
+    pub fn spaced(&self, p: &mut Painter<'_>, [x, y]: [f32; 2], text: &str, [cap, spacing]: [f32; 2], ink: Color) {
+        let style = self.style(cap, ink, Align::Left);
+        p.text(vec2(x, y), text, &style.tracking(self.tracking(spacing, cap)));
     }
 
     /// Sets a figure on the baseline at `(x, y)`, every digit in a cell as wide as the widest
@@ -359,6 +382,15 @@ mod tests {
                 assert!(still.luminance() <= STILL + 1.0e-3, "{hex:06X}: {still:?}");
             }
             assert!(inks.red_zone.luminance() < 0.02);
+            // New ink stands out from the line, and stays under half of its pen's light.
+            for (ink, pen) in inks.new_ink.iter().zip([inks.live_at_rest, inks.live]) {
+                let (ink, line) = (ink.luminance(), inks.curve.luminance());
+                assert!(
+                    ink < 0.5 * pen.luminance() && ink >= line,
+                    "{hex:06X}: {ink} over {line}"
+                );
+            }
+            assert!(inks.new_ink[1].luminance() > 1.5 * inks.curve.luminance(), "{hex:06X}");
         }
     }
 

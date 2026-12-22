@@ -29,15 +29,13 @@ mod stint;
 
 use crate::common::VirtualLight;
 use fh6_kit::cluster::Setup;
-use fh6_kit::{
-    vec2, Axis, Cluster, Color, FrameInput, Layout, LimiterStyle, Logo, Painter, Palette, Rect, SegmentedBar, Shape,
-};
+use fh6_kit::{vec2, Axis, Cluster, Color, FrameInput, Layout, Logo, Painter, Palette, Rect, SegmentedBar, Shape};
 use gg_view::Total;
 use hardware::{Hardware, Light};
 use ink::{FaceChoice, Faces, Inks};
 use rev_view::RevFlag;
-use revs::Stage;
-use session::{Session, StageRule};
+use revs::{Stage, StageRule};
+use session::Session;
 
 /// The longest step one frame may advance (s).
 const MAX_STEP_S: f32 = 0.25;
@@ -55,7 +53,6 @@ pub struct SimPitWall {
     inks: Inks,
     palette: Palette,
     logo: Logo,
-    limiter_style: LimiterStyle,
 }
 
 impl SimPitWall {
@@ -73,7 +70,6 @@ impl SimPitWall {
             inks: Inks::new(&palette, setup.tokens),
             palette,
             logo: Logo::default(),
-            limiter_style: LimiterStyle::default(),
         }
     }
 }
@@ -93,7 +89,6 @@ impl Cluster for SimPitWall {
             self.logo.clone_from(input.logo);
         }
         self.faces.choose(input.fonts);
-        self.limiter_style = input.limiter_style;
 
         let rule = StageRule {
             starts: input.palette.stages,
@@ -114,7 +109,6 @@ impl Cluster for SimPitWall {
             inks: &self.inks,
             faces: self.faces.faces(p.fonts()),
             light: Light::new(self.light.angle()),
-            limiter_style: self.limiter_style,
         };
         p.scoped(|p| {
             p.translate(offset);
@@ -144,19 +138,28 @@ struct Frame<'a> {
     inks: &'a Inks,
     faces: Faces,
     light: Light,
-    limiter_style: LimiterStyle,
 }
 
 impl Frame<'_> {
-    /// The ink of what rides on the revs. It gets its full light with the first rev stage, so that
-    /// nothing on the rev recorder is bright while it asks nothing of the driver.
-    fn mark_ink(&self) -> Color {
+    /// True from the first rev stage on. Before it nothing on the rev recorder has its full light,
+    /// because it asks nothing of the driver.
+    fn roused(&self) -> bool {
         let revs = &self.session.revs;
-        if revs.stage() > Stage::Rest || revs.near() {
+        revs.stage() > Stage::Rest || revs.near()
+    }
+
+    /// The ink of what rides on the revs.
+    fn mark_ink(&self) -> Color {
+        if self.roused() {
             self.inks.live
         } else {
             self.inks.live_at_rest
         }
+    }
+
+    /// The ink that the power pen has just laid down.
+    fn fresh_ink(&self) -> Color {
+        self.inks.new_ink[usize::from(self.roused())]
     }
 }
 
@@ -201,6 +204,52 @@ fn flag(p: &mut Painter<'_>, inks: &Inks, area: Rect) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::no_gpu;
+    use fh6_core::ClusterTheme;
+    use fh6_kit::LimiterStyle;
+
+    const THEME: ClusterTheme = ClusterTheme::SimPitWall;
+
+    /// The limiter's segment of the pipe, as it is drawn.
+    fn limiter_light(dash: &SimPitWall) -> Option<Color> {
+        let (revs, [dark, bright]) = (&dash.session.revs, dash.inks.strobe);
+        revs.limiter_look().then(|| dark.lerp(bright, revs.limiter_light()))
+    }
+
+    #[test]
+    fn the_limiter_light_follows_the_drivers_style() {
+        no_gpu::assert_follows_the_limiter_style(THEME, SimPitWall::new, |dash, _| vec![limiter_light(dash)]);
+    }
+
+    #[test]
+    fn a_bounce_off_the_limiter_moves_nothing_but_the_strobe() {
+        // The red mark of the shift point stands from the last stage on, and through every bounce.
+        no_gpu::assert_holds_through_a_bounce(THEME, SimPitWall::new, |dash, _| {
+            let mark = dash.session.revs.near().then_some(dash.inks.warning);
+            vec![limiter_light(dash), mark]
+        });
+        // The strip ends at the peak of the bounce, and the arm stands where it ends.
+        no_gpu::assert_rev_light_stays_through_a_bounce(THEME, SimPitWall::new, |dash| {
+            let revs = &dash.session.revs;
+            revs.scale().map_or(0.0, |scale| scale.at(revs.fill()))
+        });
+    }
+
+    #[test]
+    fn the_gear_the_pens_and_the_look_are_calm_between_two_bounces() {
+        let mut last: Option<(bool, f32)> = None;
+        let mut looks = 0;
+        no_gpu::drive_bounce(THEME, SimPitWall::new, LimiterStyle::Strobe, |_, dash, _| {
+            let session = &dash.session;
+            let now = (session.revs.limiter_look(), session.power.reading());
+            if let Some((look, _)) = last {
+                looks += u32::from(look != now.0);
+            }
+            last = Some(now);
+        });
+        // On at each limiter and off after it: the 3, 5 and 8% bounces are one stay.
+        assert!(looks <= 4, "the look changed {looks} times");
+    }
 
     #[test]
     fn dashes_fill_a_line_without_running_past_it() {

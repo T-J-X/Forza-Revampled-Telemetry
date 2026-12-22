@@ -2,20 +2,27 @@
 //!
 //! - [`PowerCurve`]: the most power seen at full throttle at the middle of each of 48 rpm bands.
 //! - [`Pull`]: the full-throttle pull in progress, which teaches the curve.
+//! - [`NewInk`]: what a pull has just written, which stays lit for a moment.
 //! - [`Ratios`]: the road speed each gear gives per rpm.
 //! - [`Shifts`]: the rpm that the last upshift landed on.
 //!
 //! The curve is read where the revs cross the middle of a band, between two packets, so it does
-//! not depend on where in a band a packet happened to fall. The fuel cut at the limiter is not
-//! part of it.
+//! not depend on where in a band a packet happened to fall; past the last of them it goes on to the
+//! highest revs a pull has reached, so its end is where the pen has been. The fuel cut at the
+//! limiter is not part of it.
 use fh6_kit::{Gear, MIN_LIMITER_RPM};
 
 /// Bands in the learned curve.
 pub(super) const BANDS: usize = 48;
+/// The most points the curve has: every band, and the end it has reached.
+pub(super) const POINTS: usize = BANDS + 1;
 /// The narrowest band (rpm). An engine that revs past 12,000 gets wider ones.
 const BAND_MIN_RPM: f32 = 250.0;
 /// Bands that must hold data before the curve shows.
 const BANDS_TO_SHOW: usize = 3;
+/// A set of bands, one bit each.
+pub(super) type Bands = u64;
+const _: () = assert!(BANDS <= Bands::BITS as usize);
 /// Two known bands this far apart still join up; past it the curve has a gap.
 const JOIN_BANDS: usize = 2;
 /// Full throttle, as the game sends it.
@@ -26,6 +33,12 @@ const MOVING_MS: f32 = 3.0;
 const CUT_SHARE: f32 = 0.3;
 /// More than this is a bad packet (W).
 const PLAUSIBLE_W: f32 = 4.0e6;
+/// A band that rises by less than this share has not been written anew: no pull is quite like the
+/// one before.
+const NEW_SHARE: f32 = 0.01;
+/// How long new ink stays lit, steady, and then how long it takes to look like the rest (s).
+const NEW_HOLD_S: f32 = 1.5;
+const NEW_FADE_S: f32 = 0.15;
 /// Nothing is learned for this long after a gear change (s): the packet's gear, revs and power
 /// do not change on the same frame. The shared shift learner waits as long.
 const SETTLE_S: f32 = 0.15;
@@ -37,8 +50,9 @@ const GRIP_SHARE: f32 = 0.004;
 /// a gear look shorter than it is, so the ratio rises quickly and falls slowly.
 const RATIO_RISE: f32 = 0.5;
 const RATIO_FALL: f32 = 0.02;
-/// More brake than this may be locking a wheel.
+/// More brake than this may be locking a wheel, and more clutch than this may be slipping.
 const BRAKE_FREE: f32 = 0.02;
+const CLUTCH_FREE: f32 = 0.1;
 /// Samples that make a ratio known.
 const RATIO_SAMPLES: u8 = 8;
 /// Slower than this, a gear's ratio is not measured (m/s).
@@ -80,6 +94,8 @@ pub(super) struct PowerCurve {
     /// Power at the middle of each band (W), 0 where none has been seen.
     watts: [f32; BANDS],
     peak: Reading,
+    /// The highest revs that a pull has reached, and the power there.
+    end: Reading,
 }
 
 impl PowerCurve {
@@ -89,6 +105,7 @@ impl PowerCurve {
             width: (finite(max_rpm) / BANDS as f32).max(BAND_MIN_RPM),
             watts: [0.0; BANDS],
             peak: Reading::default(),
+            end: Reading::default(),
         }
     }
 
@@ -102,17 +119,23 @@ impl PowerCurve {
         (band as f32 + 0.5) * self.width
     }
 
-    /// The known points, by rising rpm.
-    pub fn points(&self) -> impl Iterator<Item = Reading> + '_ {
+    /// The bands that hold data, by rising rpm.
+    fn known(&self) -> impl DoubleEndedIterator<Item = Reading> + '_ {
         (0..BANDS).filter(|&b| self.watts[b] > 0.0).map(|b| Reading {
             rpm: self.middle(b),
             watts: self.watts[b],
         })
     }
 
+    /// The known points, by rising rpm: the middle of each band, and the end past the last one.
+    pub fn points(&self) -> impl Iterator<Item = Reading> + '_ {
+        let last = self.known().next_back().map_or(f32::MAX, |r| r.rpm);
+        self.known().chain((self.end.rpm > last).then_some(self.end))
+    }
+
     /// True once enough of the curve is known to show it.
     pub fn shown(&self) -> bool {
-        self.points().nth(BANDS_TO_SHOW - 1).is_some()
+        self.known().nth(BANDS_TO_SHOW - 1).is_some()
     }
 
     /// True when two neighbouring points of [`PowerCurve::points`] belong to one line.
@@ -120,12 +143,20 @@ impl PowerCurve {
         (b.rpm - a.rpm).abs() < (JOIN_BANDS as f32 + 0.5) * self.width
     }
 
+    /// True when `pen` stands past the end of the line and still belongs to it.
+    pub fn leads_to(&self, pen: Reading) -> bool {
+        let last = self.points().last();
+        last.is_some_and(|end| pen.rpm > end.rpm && self.joined(end, pen))
+    }
+
     /// The most power seen at full throttle, and where.
     pub fn peak(&self) -> Option<Reading> {
         (self.peak.watts > 0.0).then_some(self.peak)
     }
 
-    /// Power on the learned line at `rpm`, or `None` where the line has not been learned.
+    /// Power on the learned line at `rpm`, or `None` where the line has not been learned. Its end
+    /// is up to two packets behind the revs of the pull that wrote it, so it counts for one band
+    /// more.
     pub fn at(&self, rpm: f32) -> Option<f32> {
         let rpm = finite(rpm);
         let mut below: Option<Reading> = None;
@@ -141,11 +172,13 @@ impl PowerCurve {
             }
             below = Some(point);
         }
-        below.filter(|b| rpm - b.rpm <= 0.5 * self.width).map(|b| b.watts)
+        below.filter(|b| rpm - b.rpm <= self.width).map(|b| b.watts)
     }
 
-    /// Takes in the stretch of a pull between two readings.
-    fn learn(&mut self, a: Reading, b: Reading) {
+    /// Takes in the stretch of a pull between two readings, and returns the bands it has written:
+    /// those that held nothing or have clearly risen, and the one that the end has moved on in.
+    fn learn(&mut self, a: Reading, b: Reading) -> Bands {
+        let mut written: Bands = 0;
         let (low, high) = if a.rpm <= b.rpm { (a, b) } else { (b, a) };
         let span = high.rpm - low.rpm;
         if span > 0.0 {
@@ -154,6 +187,9 @@ impl PowerCurve {
                 if middle > low.rpm && middle <= high.rpm {
                     let t = (middle - low.rpm) / span;
                     let watts = low.watts + (high.watts - low.watts) * t;
+                    if watts > self.watts[band] * (1.0 + NEW_SHARE) {
+                        written |= 1 << band;
+                    }
                     self.watts[band] = self.watts[band].max(watts);
                 }
             }
@@ -163,6 +199,46 @@ impl PowerCurve {
                 self.peak = reading;
             }
         }
+        if high.rpm > self.end.rpm {
+            self.end = high;
+            written |= 1 << self.band(high.rpm);
+        }
+        written
+    }
+}
+
+/// The bands that a pull has just written. They stay lit behind the pen for a moment, on one
+/// dash only: they are not part of what is kept for the car.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct NewInk {
+    /// Time since each band was written (s).
+    age: [f32; BANDS],
+}
+
+impl Default for NewInk {
+    fn default() -> Self {
+        Self { age: [f32::MAX; BANDS] }
+    }
+}
+
+impl NewInk {
+    /// Advances one frame, on which the bands in `written` were written.
+    pub fn update(&mut self, written: Bands, dt: f32) {
+        let dt = finite(dt).max(0.0);
+        for (band, age) in self.age.iter_mut().enumerate() {
+            *age = if (written >> band) & 1 == 1 { 0.0 } else { *age + dt };
+        }
+    }
+
+    /// How far `band` still stands out from the rest of the line: 1 for new ink, 0 for old.
+    pub fn light(&self, band: usize) -> f32 {
+        let age = self.age.get(band).copied().unwrap_or(f32::MAX);
+        (1.0 - (age - NEW_HOLD_S) / NEW_FADE_S).clamp(0.0, 1.0)
+    }
+
+    /// True while some of it is lit.
+    pub fn animating(&self) -> bool {
+        (0..BANDS).any(|band| self.light(band) > 0.0)
     }
 }
 
@@ -178,38 +254,44 @@ pub(super) struct Pull {
 }
 
 impl Pull {
+    /// True while the pull teaches the curve.
+    pub fn writing(&self) -> bool {
+        self.checked.is_some()
+    }
+
     /// Ends the pull.
     pub fn end(&mut self) {
         *self = Self::default();
     }
 
-    /// Takes one packet of a pull and teaches `curve`.
-    pub fn feed(&mut self, reading: Reading, curve: &mut PowerCurve) {
+    /// Takes one packet of a pull and teaches `curve`. Returns the bands it has written.
+    pub fn feed(&mut self, reading: Reading, curve: &mut PowerCurve) -> Bands {
         let sound = reading.rpm.is_finite() && reading.watts > 0.0 && reading.watts <= PLAUSIBLE_W;
         if self.filled > 0 && reading == self.last[0] {
             // The same packet, drawn again on a screen faster than the game sends.
-            return;
+            return 0;
         }
         let cut = self
             .checked
             .is_some_and(|c| reading.watts < c.watts * (1.0 - CUT_SHARE));
         if !sound || cut {
             self.end();
-            return;
+            return 0;
         }
         self.last.rotate_right(1);
         self.last[0] = reading;
         self.filled = (self.filled + 1).min(self.last.len());
         if self.filled < self.last.len() {
-            return;
+            return 0;
         }
         let [c, b, a] = self.last.map(|r| r.watts);
         let checked = Reading {
             rpm: self.last[1].rpm,
             watts: a.min(b).max(a.max(b).min(c)),
         };
-        curve.learn(self.checked.unwrap_or(checked), checked);
+        let written = curve.learn(self.checked.unwrap_or(checked), checked);
         self.checked = Some(checked);
+        written
     }
 }
 
@@ -275,6 +357,9 @@ pub(super) struct Shifts {
     /// The revs on the last frame in gear.
     rpm: f32,
     last_ratio: f32,
+    /// The clutch has been seen let go, and it slips now.
+    clutch_seen: bool,
+    slipping: bool,
     pending: Option<Pending>,
     landing: Option<Landing>,
     shown_for: f32,
@@ -288,6 +373,8 @@ impl Default for Shifts {
             out_of_gear: f32::MAX,
             rpm: 0.0,
             last_ratio: 0.0,
+            clutch_seen: false,
+            slipping: false,
             pending: None,
             landing: None,
             shown_for: 0.0,
@@ -305,6 +392,7 @@ pub(super) struct Engine {
     /// 0 to 1.
     pub throttle: f32,
     pub brake: f32,
+    pub clutch: f32,
     pub idle_rpm: f32,
 }
 
@@ -328,6 +416,12 @@ impl Shifts {
         if self.landing().is_none() {
             self.landing = None;
         }
+        // The clutch byte has not been checked against the real game yet (RESEARCH.md, check C).
+        // It counts only once it has been seen let go: a car that always sent it pressed would
+        // teach nothing.
+        let pressed = engine.clutch > CLUTCH_FREE;
+        self.clutch_seen |= !pressed;
+        self.slipping = self.clutch_seen && pressed;
         let Gear::Forward(gear) = engine.gear else {
             self.out_of_gear = if engine.gear == Gear::Neutral {
                 self.out_of_gear + dt
@@ -359,9 +453,10 @@ impl Shifts {
         }
     }
 
-    /// True when the gear has been in long enough for its readings to belong together.
+    /// True when the gear has been in long enough, on a clutch that does not slip, for its
+    /// readings to belong together.
     pub fn settled(&self) -> bool {
-        self.in_gear >= SETTLE_S
+        self.in_gear >= SETTLE_S && !self.slipping
     }
 
     fn changed(&mut self, gear: u8, followed: bool, speed: f32, ratios: &Ratios) {
@@ -416,8 +511,9 @@ impl Shifts {
     }
 }
 
-/// Teaches `curve` this frame's power, when it is a full-throttle pull in a settled gear.
-pub(super) fn learn_power(pull: &mut Pull, curve: &mut PowerCurve, shifts: &Shifts, engine: Engine) {
+/// Teaches `curve` this frame's power, when it is a full-throttle pull in a settled gear. Returns
+/// the bands it has written.
+pub(super) fn learn_power(pull: &mut Pull, curve: &mut PowerCurve, shifts: &Shifts, engine: Engine) -> Bands {
     let pulling = matches!(engine.gear, Gear::Forward(_))
         && shifts.settled()
         && engine.throttle >= FULL_THROTTLE
@@ -427,9 +523,10 @@ pub(super) fn learn_power(pull: &mut Pull, curve: &mut PowerCurve, shifts: &Shif
             rpm: engine.rpm,
             watts: engine.watts,
         };
-        pull.feed(reading, curve);
+        pull.feed(reading, curve)
     } else {
         pull.end();
+        0
     }
 }
 
@@ -614,6 +711,7 @@ mod tests {
                     speed_ms: d.speed_ms,
                     throttle: d.throttle_pct(),
                     brake: d.brake_pct(),
+                    clutch: d.clutch_pct(),
                     idle_rpm: d.engine_idle_rpm,
                 };
                 self.feed(engine, dt);
@@ -672,6 +770,7 @@ mod tests {
                     speed_ms: 12.0,
                     throttle: 1.0,
                     brake: 0.0,
+                    clutch: 0.0,
                     idle_rpm: 900.0,
                 };
                 rig.feed(engine, DT);
@@ -679,6 +778,66 @@ mod tests {
             assert_eq!(rig.curve.peak(), None, "{gear:?}");
             assert_eq!(rig.ratios, Ratios::default(), "{gear:?}");
         }
+    }
+
+    #[test]
+    fn a_pressed_clutch_teaches_nothing() {
+        let drive = |clutch: fn(usize) -> f32| {
+            let mut rig = Rig::new(&SimCar::NA_SCREAMER);
+            for i in 0..150 {
+                let rpm = 2000.0 + i as f32 * 30.0;
+                let engine = Engine {
+                    gear: Gear::Forward(3),
+                    rpm,
+                    watts: engine_a(rpm),
+                    speed_ms: rpm * 0.005,
+                    throttle: 1.0,
+                    brake: 0.0,
+                    clutch: clutch(i),
+                    idle_rpm: 900.0,
+                };
+                rig.feed(engine, DT);
+            }
+            rig
+        };
+        // Let go for one frame, then slipping: neither the power nor the ratio counts.
+        let slipping = drive(|i| if i == 0 { 0.0 } else { 0.4 });
+        assert_eq!(slipping.curve.peak(), None);
+        assert_eq!(slipping.ratios, Ratios::default());
+        // Let go again half way up: the curve starts there.
+        let half = drive(|i| if (1..60).contains(&i) { 0.4 } else { 0.0 });
+        let first = half.curve.points().next().expect("the second half teaches");
+        assert!(first.rpm > 3700.0, "{}", first.rpm);
+        // A pedal at rest within the game's dead zone, and a byte that is never seen let go (no
+        // proof that it is the clutch at all), stop nothing.
+        for clutch in [(|_| 0.08) as fn(usize) -> f32, |_| 1.0] {
+            let free = drive(clutch);
+            assert!(free.curve.shown() && free.ratios != Ratios::default());
+        }
+    }
+
+    #[test]
+    fn only_what_a_pull_writes_is_new_ink() {
+        let bands = |written: Bands| (0..BANDS).filter(|b| (written >> b) & 1 == 1).count();
+        let mut curve = PowerCurve::new(8000.0);
+        let mut again = |share: f32, to: f32| {
+            let (mut pull, mut written) = (Pull::default(), 0);
+            let mut rpm = 2000.0;
+            while rpm <= to {
+                let watts = engine_a(rpm) * share;
+                written |= pull.feed(Reading { rpm, watts }, &mut curve);
+                rpm += 40.0;
+            }
+            bands(written)
+        };
+        // The first pull writes everything it passes.
+        assert!(again(1.0, 6000.0) >= 15);
+        // The same again writes nothing, and neither does one a little better.
+        assert_eq!(again(1.0, 6000.0), 0);
+        assert_eq!(again(1.008, 6000.0), 0);
+        // A clearly better one writes it all anew, and one that goes on writes the rest.
+        assert!(again(1.03, 6000.0) >= 15);
+        assert!((3..=6).contains(&again(1.03, 7000.0)));
     }
 
     #[test]
@@ -693,6 +852,7 @@ mod tests {
             speed_ms,
             throttle: 1.0,
             brake: 0.0,
+            clutch: 0.0,
             idle_rpm: 900.0,
         };
         for _ in 0..40 {
@@ -764,6 +924,7 @@ mod tests {
             speed_ms: 30.0,
             throttle: 0.0,
             brake: 0.0,
+            clutch: 0.0,
             idle_rpm: 900.0,
         };
         for _ in 0..20 {
@@ -799,6 +960,7 @@ mod tests {
                 speed_ms,
                 throttle: 1.0,
                 brake: 0.0,
+                clutch: 0.0,
                 idle_rpm: 900.0,
             };
             shifts.update(engine, &mut ratios, DT);
@@ -836,6 +998,7 @@ mod tests {
                 speed_ms: rpm * 0.002,
                 throttle: 1.0,
                 brake: 0.0,
+                clutch: 0.0,
                 idle_rpm: 900.0,
             };
             shifts.update(engine, &mut ratios, DT);
@@ -857,6 +1020,7 @@ mod tests {
                 speed_ms: 1.0e6,
                 throttle: 1.0,
                 brake: bad,
+                clutch: bad,
                 idle_rpm: bad,
             };
             rig.feed(engine, if i % 2 == 0 { DT } else { bad });

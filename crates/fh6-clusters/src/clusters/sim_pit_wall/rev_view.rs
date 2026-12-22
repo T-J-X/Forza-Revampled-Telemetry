@@ -2,9 +2,9 @@
 //! filled up to the revs; the light pipe under it; and the arm that carries the power pen along
 //! the ruler.
 use super::channels::Figure;
-use super::curve::{Landing, PowerCurve, Reading, BANDS};
+use super::curve::{Landing, NewInk, PowerCurve, Reading, POINTS};
 use super::geom::rev::{self, x, y};
-use super::geom::{index, rect};
+use super::geom::{index, rect, snap};
 use super::ink::{digits, faint, shade, veil, Inks, CORE_WHITE};
 use super::revs::{Mark, Revs, Scale, Stage, Stages};
 use super::session::Session;
@@ -17,6 +17,10 @@ use std::fmt::Write as _;
 const FILL_TRACE: f32 = 0.34;
 const FILL_STAGE: f32 = 0.30;
 const FILL_LIMITER: f32 = 0.16;
+/// The dotted grid, as i2 draws it: two px on, two off.
+const GRID_DOTS: [f32; 2] = [2.0, 2.0];
+/// The arrow's shaft reaches this far into its head.
+const ARROW_OVERLAP: f32 = 2.0;
 /// How strongly the pipe shows in the limiter's grey.
 const PIPE_LIMITER: f32 = 0.42;
 /// The lit pipe from its top edge to its bottom one: the place, the light, and the white mixed in.
@@ -34,10 +38,8 @@ const SPILL_UP: f32 = 0.34;
 const SPILL_DOWN: f32 = 0.20;
 /// The dark that an arm's rods throw on the plot (board opacity).
 const ROD_SHADE: f32 = 0.45;
-/// The dashed line from the landing back to where the shift began (board opacity).
-const LANDING_LINE: f32 = 0.6;
-/// The landing's flag fades over this many px when the arm comes over it.
-const FLAG_FADE: f32 = 8.0;
+/// The most points one stretch of the curve has: all of them, and the pen's place.
+const RUN: usize = POINTS + 1;
 /// The rpm figure counts in tens and moves for a change of this many of them.
 const RPM_UNIT: f32 = 10.0;
 const RPM_STEP: f32 = 5.0;
@@ -166,11 +168,12 @@ fn lens(p: &mut Painter<'_>, [from, to]: [f32; 2], color: Color, opacity: f32) {
     });
 }
 
-/// Hands `each` every part of the curve that has no gap in it.
-fn runs(curve: &PowerCurve, mut each: impl FnMut(&[Reading])) {
-    let mut run = [Reading::default(); BANDS];
+/// Hands `each` every part of the curve that has no gap in it. The last one runs on to `pen`,
+/// where a pull is writing it on.
+fn runs(curve: &PowerCurve, pen: Option<Reading>, mut each: impl FnMut(&[Reading])) {
+    let mut run = [Reading::default(); RUN];
     let mut len = 0;
-    for point in curve.points().take(BANDS) {
+    for point in curve.points().chain(pen).take(RUN) {
         if len > 0 && !curve.joined(run[len - 1], point) {
             each(&run[..len]);
             len = 0;
@@ -184,10 +187,10 @@ fn runs(curve: &PowerCurve, mut each: impl FnMut(&[Reading])) {
 }
 
 /// The outline of what lies under `run` up to `revs`, or `None` when that is nothing.
-fn under(run: &[Reading], revs: f32, place: impl Fn(&Reading) -> Vec2) -> Option<([Vec2; BANDS + 2], usize)> {
-    let mut outline = [Vec2::ZERO; BANDS + 2];
+fn under(run: &[Reading], revs: f32, place: impl Fn(&Reading) -> Vec2) -> Option<([Vec2; RUN + 2], usize)> {
+    let mut outline = [Vec2::ZERO; RUN + 2];
     let mut len = 0;
-    for (i, point) in run.iter().enumerate().take(BANDS) {
+    for (i, point) in run.iter().enumerate().take(RUN) {
         if point.rpm < revs {
             outline[len] = place(point);
             len += 1;
@@ -208,19 +211,34 @@ fn under(run: &[Reading], revs: f32, place: impl Fn(&Reading) -> Vec2) -> Option
     Some((outline, len + 2))
 }
 
-/// What the landing's flag says, the long text first.
-fn landing_text(landing: &Landing, share: Option<f32>) -> [StackStr<48>; 2] {
+/// What the rail says of an upshift: the words before the arrow, and those after it. Both shares
+/// are of the engine's best power, where the shift left off and where it landed.
+type Landed = (StackStr<40>, Option<StackStr<16>>);
+
+/// The landing in the past tense, the longest text first. Without the first share there is no
+/// arrow, and without the second there is only the place.
+fn landed(landing: &Landing, shares: [Option<f32>; 2]) -> [Landed; 3] {
     let rpm = digits((landing.rpm / 10.0).round() as i64 * 10, 0);
-    let rpm = rpm.as_str();
-    let mut long = StackStr::new();
-    let mut short = StackStr::new();
-    // Both fit their 48 letters.
-    let _ = write!(long, "{}-{} LANDED {rpm}", landing.from, landing.to);
-    if let Some(share) = share {
-        let _ = write!(long, " · {:.0}% PWR", share * 100.0);
-    }
-    let _ = write!(short, "LANDED {rpm}");
-    [long, short]
+    let [left, found] = shares.map(|share| share.map(|s| (s * 100.0).round() as i64));
+    let text = |verb: &str, shares: bool| {
+        // The longest of these has 31 letters, so none is cut short.
+        let (mut words, mut after) = (StackStr::new(), None);
+        let _ = write!(words, "{}-{} {verb}{}", landing.from, landing.to, rpm.as_str());
+        match (left, found) {
+            (Some(left), Some(found)) if shares => {
+                let _ = write!(words, " · {left}");
+                let mut more = StackStr::new();
+                let _ = write!(more, "{found}% PWR");
+                after = Some(more);
+            }
+            (None, Some(found)) if shares => {
+                let _ = write!(words, " · {found}% PWR");
+            }
+            _ => {}
+        }
+        (words, after)
+    };
+    [text("LANDED ", true), text("", true), text("LANDED ", false)]
 }
 
 /// What the recorder's flag remembers between frames.
@@ -234,7 +252,7 @@ pub(super) struct RevFlag {
 impl RevFlag {
     /// Advances one frame.
     pub fn update(&mut self, session: &Session, dt: f32) {
-        let rpm = session.arm.rpm();
+        let rpm = session.revs.fill();
         self.rpm.update(rpm / RPM_UNIT, RPM_STEP, dt, session.fresh());
         let turns = rev::RPM_LEFT[usize::from(self.left && !session.fresh())];
         self.left = along(session.revs.scale(), rpm) > turns;
@@ -252,7 +270,7 @@ impl RevFlag {
 
 /// Draws everything on the rev recorder that is not metal.
 pub(super) fn draw(p: &mut Painter<'_>, f: &Frame<'_>, rpm: &RevFlag) {
-    let (session, revs, inks) = (f.session, &f.session.revs, f.inks);
+    let (revs, inks) = (&f.session.revs, f.inks);
     let scale = revs.scale();
     let mark = revs
         .has_cue()
@@ -270,9 +288,10 @@ pub(super) fn draw(p: &mut Painter<'_>, f: &Frame<'_>, rpm: &RevFlag) {
         let line = Rect::from_xywh(mark - rev::SHIFT_MARK * 0.5, top, rev::SHIFT_MARK, foot - top);
         p.fill(&Shape::rect(line), inks.warning);
     }
-    let arm = along(scale, session.arm.rpm());
+    // The arm stands where the light ends.
+    let arm = along(scale, revs.fill());
     if let Some(scale) = scale {
-        landing(p, f, scale, arm);
+        landing(p, f, scale);
     }
     rev_arm(p, f, arm);
     let live = f.mark_ink();
@@ -289,16 +308,17 @@ pub(super) fn draw(p: &mut Painter<'_>, f: &Frame<'_>, rpm: &RevFlag) {
     print(p, f, mark.filter(|_| revs.near()));
 }
 
-/// The plot's grid: a line at every numeral, and at half and all of the engine's best.
+/// The plot's grid: a dotted line at every numeral, and at half and all of the engine's best, where
+/// the power axis has its ticks on the cheek.
 fn grid(p: &mut Painter<'_>, f: &Frame<'_>, scale: Scale) {
     let [top, bottom] = rev::BED;
     let ink = f.inks.grid;
     for (rpm, mark) in scale.marks() {
-        let at = x(scale.at(rpm)).round();
+        let at = snap(x(scale.at(rpm)), 1.0);
         // The first and the last stand on the bed's own ends.
         if matches!(mark, Mark::Numeral(_)) && at > rev::ENDS[0] + 12.0 && at < rev::ENDS[1] - 12.0 {
             let line = Rect::from_xywh(at - 0.5, top, 1.0, bottom - top);
-            dashes(p, line, Axis::Vertical, [2.0, 4.0], ink);
+            dashes(p, line, Axis::Vertical, GRID_DOTS, ink);
         }
     }
     let Some(learned) = f.session.learned().filter(|l| l.curve.shown()) else {
@@ -306,17 +326,22 @@ fn grid(p: &mut Painter<'_>, f: &Frame<'_>, scale: Scale) {
     };
     let best = learned.curve.peak().map_or(0.0, |peak| peak.watts) / f.session.w_scale();
     for share in [0.5, 1.0] {
+        let at = y(best * share);
         let line = Rect::from_xywh(
             rev::ENDS[0] + 12.0,
-            y(best * share).round() - 0.5,
+            snap(at, 1.0) - 0.5,
             rev::ENDS[1] - rev::ENDS[0] - 24.0,
             1.0,
         );
-        dashes(p, line, Axis::Horizontal, [2.0, 4.0], ink);
+        dashes(p, line, Axis::Horizontal, GRID_DOTS, ink);
+        let [left, length, width] = rev::POWER_TICK;
+        let tick = Rect::from_xywh(left, snap(at, width) - width * 0.5, length, width);
+        p.fill(&Shape::rect(tick), f.inks.print);
     }
 }
 
-/// The power curve so far, filled up to the revs in the colours of the pipe under it.
+/// The power curve so far, filled up to the revs in the colours of the pipe under it. What the
+/// last pull has just written stays lit for a moment.
 fn plot(p: &mut Painter<'_>, f: &Frame<'_>, scale: Scale, lit: &[Stretch; 4]) {
     let Some(learned) = f.session.learned().filter(|l| l.curve.shown()) else {
         return;
@@ -333,7 +358,8 @@ fn plot(p: &mut Painter<'_>, f: &Frame<'_>, scale: Scale, lit: &[Stretch; 4]) {
     let place = |r: &Reading| vec2(x(scale.at(r.rpm)), y((r.watts / full).clamp(0.0, 1.0)));
     let revs = f.session.revs.fill();
     let filled = !fill.stops().is_empty();
-    runs(&learned.curve, |run| {
+    let (curve, pen) = (&learned.curve, f.session.writing_to());
+    runs(curve, pen, |run| {
         if let Some((outline, len)) = under(run, revs, place).filter(|_| filled) {
             p.fill(
                 &Shape::Polygon {
@@ -343,8 +369,9 @@ fn plot(p: &mut Painter<'_>, f: &Frame<'_>, scale: Scale, lit: &[Stretch; 4]) {
             );
         }
     });
-    runs(&learned.curve, |run| {
-        let mut line = [Vec2::ZERO; BANDS];
+    let (old, new) = (f.inks.curve, f.fresh_ink());
+    runs(curve, pen, |run| {
+        let mut line = [Vec2::ZERO; RUN];
         for (at, reading) in line.iter_mut().zip(run) {
             *at = place(reading);
         }
@@ -354,9 +381,23 @@ fn plot(p: &mut Painter<'_>, f: &Frame<'_>, scale: Scale, lit: &[Stretch; 4]) {
                 width: rev::CURVE,
                 closed: false,
             };
-            p.fill(&line, f.inks.curve);
+            p.fill(&line, old);
+        }
+        for pair in run.windows(2) {
+            let light = ink_light(&f.session.new_ink, curve, pair);
+            if light > 0.0 {
+                let line = Shape::line(place(&pair[0]), place(&pair[1]), rev::CURVE);
+                p.fill(&line, old.lerp(new, light));
+            }
         }
     });
+}
+
+/// How new the ink between two neighbouring points of the curve is: as new as the newer end.
+fn ink_light(ink: &NewInk, curve: &PowerCurve, ends: &[Reading]) -> f32 {
+    ends.iter()
+        .map(|end| ink.light(curve.band(end.rpm)))
+        .fold(0.0, f32::max)
 }
 
 /// The light pipe: the red zone once the revs come near it, what is lit, and the limiter.
@@ -370,17 +411,12 @@ fn pipe(p: &mut Painter<'_>, f: &Frame<'_>, scale: Scale, lit: &[Stretch; 4]) {
     for stretch in lit {
         lens(p, [stretch.from, stretch.to], stretch.color, stretch.pipe);
     }
-    if revs.limiting() {
+    if revs.limiter_look() {
         let [from, to] = strobe_ends(&stages, scale);
-        // What the strobe leaves of a wide red zone is steady.
+        // What the strobe leaves of a wide red zone is steady, and stays so between two bounces.
         lens(p, [at(stages.shift), from], inks.warning, 1.0);
         let [dark, bright] = inks.strobe;
-        lens(
-            p,
-            [from, to],
-            dark.lerp(bright, revs.limiter_light(f.limiter_style)),
-            1.0,
-        );
+        lens(p, [from, to], dark.lerp(bright, revs.limiter_light()), 1.0);
     }
 }
 
@@ -391,10 +427,10 @@ fn ruler(p: &mut Painter<'_>, f: &Frame<'_>, scale: Scale) {
         let at = x(scale.at(rpm));
         let ([w, h], ink) = match mark {
             Mark::Numeral(_) => (rev::TICKS[0], inks.print),
-            Mark::Half => (rev::TICKS[1], inks.tick),
+            Mark::Half => (rev::TICKS[1], inks.print),
             Mark::Fine => (rev::TICKS[2], inks.tick),
         };
-        let tick = Rect::from_xywh(at - w * 0.5, rev::TICK_FOOT - h, w, h);
+        let tick = Rect::from_xywh(snap(at, w) - w * 0.5, rev::TICK_FOOT - h, w, h);
         p.fill(&Shape::rect(tick), ink);
         if let Mark::Numeral(n) = mark {
             let Some(text) = THOUSANDS.get(usize::from(n)) else {
@@ -409,40 +445,62 @@ fn ruler(p: &mut Painter<'_>, f: &Frame<'_>, scale: Scale) {
     }
 }
 
-/// Where the revs landed after the last upshift, and what that gear has left there.
-fn landing(p: &mut Painter<'_>, f: &Frame<'_>, scale: Scale, arm: f32) {
+/// The mark in the pipe where the revs landed after the last upshift.
+fn landing(p: &mut Painter<'_>, f: &Frame<'_>, scale: Scale) {
     let Some((landing, light)) = f.session.landing() else {
         return;
     };
-    let to = x(scale.at(landing.rpm)).round();
-    let left_at = x(scale.at(landing.left_rpm));
-    let ink = f.inks.live;
+    let [w, top] = rev::LANDING;
+    let left = snap(x(scale.at(landing.rpm)), w) - w * 0.5;
     p.scoped(|p| {
         p.set_opacity(light);
-        let [y, h] = rev::LANDING_LINE;
-        let back = Rect::from_xywh(to + 1.5, y, (left_at - to - 1.5).max(0.0), h);
-        dashes(p, back, Axis::Horizontal, [6.0, 4.0], veil(ink, LANDING_LINE));
-        let [w, top] = rev::LANDING;
-        p.fill(
-            &Shape::rect(Rect::from_xywh(to - w * 0.5, top, w, rev::FOOT - top)),
-            ink,
-        );
+        let mark = Rect::from_xywh(left, top, w, rev::FOOT - top);
+        p.fill(&Shape::rect(mark), f.inks.live);
+    });
+}
 
-        let right = (to - rev::LANDING_GAP).min(rev::LANDING_RIGHT);
-        p.set_opacity(((arm - right) / FLAG_FADE).clamp(0.0, 1.0));
-        let texts = landing_text(&landing, f.session.landing_share(&landing));
-        for text in &texts {
-            let text = text.as_str();
-            let w = f.faces.row.width(p, text, rev::FLAG_CAP) + 2.0 * rev::LANDING_PAD;
-            if right - w < rev::ENDS[0] + rev::LANDING_PAD {
-                continue;
-            }
-            flag(p, f.inks, rect([right - w, rev::FLAG_Y, w, rev::FLAG_H]));
-            let at = [right - rev::LANDING_PAD, rev::FLAG_BASE];
-            f.faces.row.text(p, at, text, rev::FLAG_CAP, ink, Align::Right);
-            break;
+/// The last upshift in words, in the rail's window up to `limit` (x). Returns where they end.
+fn landing_words(p: &mut Painter<'_>, f: &Frame<'_>, landing: &Landing, light: f32, limit: f32) -> f32 {
+    let (face, ink) = (&f.faces.print, f.inks.live);
+    let (cap, start) = (rev::LANDED_CAP, rev::WINDOW[0]);
+    let shares = [landing.left_rpm, landing.rpm].map(|rpm| f.session.power_share(rpm));
+    let [shaft, head] = rev::ARROW;
+    // From the arrow's tail to the words after it.
+    let arrow = shaft[0] + head[0] + 2.0 * rev::ARROW_GAP - ARROW_OVERLAP;
+    let texts = landed(landing, shares);
+    let width = |p: &Painter<'_>, (words, after): &Landed| {
+        let wide = |text: &str| face.spaced_width(p, text, cap, rev::LANDED_SPACING);
+        let more = after
+            .as_ref()
+            .map_or(0.0, |a| rev::ARROW_GAP + arrow + wide(a.as_str()));
+        [wide(words.as_str()), more]
+    };
+    let fits = |p: &Painter<'_>, text: &Landed| start + width(p, text).iter().sum::<f32>() <= limit;
+    let Some(text) = texts.iter().find(|text| fits(p, text)) else {
+        return start;
+    };
+    let [first, more] = width(p, text);
+    let (y, set) = (rev::WINDOW_Y, [cap, rev::LANDED_SPACING]);
+    p.scoped(|p| {
+        p.set_opacity(light);
+        face.spaced(p, [start, y], text.0.as_str(), set, ink);
+        if let Some(after) = &text.1 {
+            let (tail, middle) = (start + first + rev::ARROW_GAP, y - rev::ARROW_UP);
+            p.fill(
+                &Shape::rect(Rect::from_xywh(tail, middle - shaft[1] * 0.5, shaft[0], shaft[1])),
+                ink,
+            );
+            let base = tail + shaft[0] - ARROW_OVERLAP;
+            let points = [
+                vec2(base, middle - head[1] * 0.5),
+                vec2(base + head[0], middle),
+                vec2(base, middle + head[1] * 0.5),
+            ];
+            p.fill(&Shape::Polygon { points: &points }, ink);
+            face.spaced(p, [tail + arrow, y], after.as_str(), set, ink);
         }
     });
+    start + first + more
 }
 
 /// The arm on the revs with its hairline and index, and the power pen on it.
@@ -469,8 +527,8 @@ fn rev_arm(p: &mut Painter<'_>, f: &Frame<'_>, arm: f32) {
     p.fill(&Shape::circle(pen, rev::TIP_R), live);
 }
 
-/// The rail's print: what the plot shows, the engine's best, and the shift point once the revs
-/// are near its `mark`.
+/// The rail's print: what the plot shows; in its window the engine's best, or for a moment the last
+/// upshift; and the shift point once the revs are near its `mark`.
 fn print(p: &mut Painter<'_>, f: &Frame<'_>, mark: Option<f32>) {
     let (session, inks, face) = (f.session, f.inks, &f.faces.print);
     let unit = unit_word(session.signals().power_unit);
@@ -483,8 +541,19 @@ fn print(p: &mut Painter<'_>, f: &Frame<'_>, mark: Option<f32>) {
     left(p, rev::RPM_X, "RPM ×1000");
 
     let [start, end] = rev::WINDOW;
+    // The red word stands at its mark, and the words before it take what it leaves.
+    let mut shift = StackStr::<16>::new();
+    let mut taken = 0.0;
+    if mark.is_some() {
+        let rpm = (session.revs.stages().shift / 10.0).round() as i64 * 10;
+        let _ = write!(shift, "SHIFT {}", digits(rpm, 0).as_str());
+        taken = face.width(p, shift.as_str(), rev::SHIFT_CAP);
+    }
     let mut from = start;
-    if let Some(peak) = session.peak() {
+    if let Some((landing, light)) = session.landing() {
+        let limit = mark.map_or(end, |m| (m - rev::SHIFT_GAP).min(end) - taken - rev::WORD_GAP);
+        from = landing_words(p, f, &landing, light, limit) + rev::WORD_GAP;
+    } else if let Some(peak) = session.peak() {
         words.clear();
         let _ = write!(
             words,
@@ -501,26 +570,27 @@ fn print(p: &mut Painter<'_>, f: &Frame<'_>, mark: Option<f32>) {
         from += face.width(p, text, rev::PEAK_CAP) + rev::WORD_GAP;
     }
     if let Some(mark) = mark {
-        words.clear();
-        let rpm = (session.revs.stages().shift / 10.0).round() as i64 * 10;
-        let _ = write!(words, "SHIFT {}", digits(rpm, 0).as_str());
-        let text = words.as_str();
-        let width = face.width(p, text, rev::SHIFT_CAP);
-        let right = (mark - rev::SHIFT_GAP).max(from + width).min(end);
+        let right = (mark - rev::SHIFT_GAP).max(from + taken).min(end);
         let at = [right, rev::WINDOW_Y];
-        face.text(p, at, text, rev::SHIFT_CAP, inks.warning, Align::Right);
+        face.text(p, at, shift.as_str(), rev::SHIFT_CAP, inks.warning, Align::Right);
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::curve::Pull;
+    use super::super::revs::StageRule;
     use super::*;
     use crate::review;
     use fh6_core::AppConfig;
     use fh6_kit::{LimiterStyle, Palette, SignalSmoother, Signals, Tokens};
 
     const DT: f32 = 1.0 / 60.0;
-    const STARTS: [f32; 3] = [0.75, 0.85, 0.93];
+    const RULE: StageRule = StageRule {
+        starts: [0.75, 0.85, 0.93],
+        release_rpm: 120.0,
+        limiter: LimiterStyle::Strobe,
+    };
     /// The limiters of the rev-limiter spec's tests, and one past 20,000 rpm.
     const LIMITERS: [f32; 8] = [4500.0, 7000.0, 7050.0, 8700.0, 9500.0, 12_000.0, 18_000.0, 21_000.0];
 
@@ -540,6 +610,7 @@ mod tests {
             shift_rpm: limiter * 0.97,
             on_limiter,
             limiter_held: on_limiter,
+            limiter_peak_rpm: if on_limiter { rpm } else { 0.0 },
             no_shift_cue: false,
             ..sig
         }
@@ -547,7 +618,7 @@ mod tests {
 
     fn revs(limiter: f32, rpm: f32, on_limiter: bool) -> (Revs, Scale) {
         let mut revs = Revs::default();
-        revs.update(&signals(limiter, rpm, on_limiter), STARTS, 120.0, DT, true);
+        revs.update(&signals(limiter, rpm, on_limiter), RULE, DT, true);
         let scale = revs.scale().expect("the engine has a rev limit");
         (revs, scale)
     }
@@ -591,14 +662,14 @@ mod tests {
         let mut sig = signals(8000.0, 7900.0, false);
         sig.no_shift_cue = true;
         let mut revs = Revs::default();
-        revs.update(&sig, STARTS, 120.0, DT, true);
+        revs.update(&sig, RULE, DT, true);
         let scale = revs.scale().expect("a scale");
         let lit = stretches(&revs, scale, &inks);
         assert!(lit.iter().filter(|s| !s.is_empty()).all(|s| s.color == inks.trace));
         assert!(revs.near());
         (sig.on_limiter, sig.limiter_held) = (true, true);
-        revs.update(&sig, STARTS, 120.0, DT, false);
-        assert!(revs.limiting() && revs.limiter_light(LimiterStyle::Strobe) > 0.0);
+        revs.update(&sig, RULE, DT, false);
+        assert!(revs.limiter_look() && revs.limiter_light() > 0.0);
     }
 
     #[test]
@@ -608,7 +679,7 @@ mod tests {
                 let mut sig = signals(limiter, limiter, true);
                 sig.shift_rpm = limiter * shift;
                 let mut revs = Revs::default();
-                revs.update(&sig, STARTS, 120.0, DT, true);
+                revs.update(&sig, RULE, DT, true);
                 let scale = revs.scale().expect("a scale");
                 let [from, to] = strobe_ends(&revs.stages(), scale);
                 assert!(to >= from && to - from <= rev::STROBE_MAX, "{limiter} x {shift}");
@@ -642,13 +713,65 @@ mod tests {
         assert!(under(&run, 400.0, place).is_none());
         assert_eq!(under(&run, 9000.0, place).map(|(_, len)| len), Some(12));
         // The longest curve fits.
-        let whole: Vec<Reading> = (0..BANDS)
+        let whole: Vec<Reading> = (0..RUN)
             .map(|i| Reading {
                 rpm: i as f32 * 100.0,
                 watts: 1.0,
             })
             .collect();
-        assert_eq!(under(&whole, 1.0e6, place).map(|(_, len)| len), Some(BANDS + 2));
+        assert_eq!(under(&whole, 1.0e6, place).map(|(_, len)| len), Some(RUN + 2));
+    }
+
+    /// A curve of six bands, written by one pull from 2,000 to 3,500 rpm.
+    fn young() -> (PowerCurve, NewInk) {
+        let (mut curve, mut pull, mut ink) = (PowerCurve::new(8000.0), Pull::default(), NewInk::default());
+        for i in 0..=30 {
+            let rpm = 2000.0 + i as f32 * 50.0;
+            let written = pull.feed(Reading { rpm, watts: rpm * 30.0 }, &mut curve);
+            ink.update(written, DT);
+        }
+        (curve, ink)
+    }
+
+    #[test]
+    fn the_ink_runs_on_to_the_pen_that_writes_it() {
+        let (curve, _) = young();
+        let pen = Reading {
+            rpm: 3500.0,
+            watts: 105_000.0,
+        };
+        assert!(curve.leads_to(pen));
+        for (pen, end) in [(None, 3450.0), (Some(pen), 3500.0)] {
+            let mut seen = Vec::new();
+            runs(&curve, pen, |run| seen.push(run.to_vec()));
+            assert_eq!(seen.len(), 1, "one pull is one line");
+            assert_eq!(seen[0].last().map(|r| r.rpm), Some(end));
+        }
+        // A pen far past the curve writes on its own, and one inside it adds nothing.
+        for rpm in [3000.0, 3450.0, 6000.0] {
+            assert!(!curve.leads_to(Reading { rpm, ..pen }), "{rpm}");
+        }
+    }
+
+    #[test]
+    fn new_ink_is_lit_behind_the_pen_and_only_there() {
+        let (curve, mut ink) = young();
+        let points: Vec<Reading> = curve.points().collect();
+        let lights = |ink: &NewInk| -> Vec<f32> { points.windows(2).map(|w| ink_light(ink, &curve, w)).collect() };
+        // The whole of a pull that took half a second.
+        assert!(lights(&ink).iter().all(|&light| light == 1.0));
+        // Its first stretch goes dark first, and nothing of it is left soon after 1.5 s.
+        for _ in 0..(1.25 / DT) as u32 {
+            ink.update(0, DT);
+        }
+        let now = lights(&ink);
+        assert!(now[0] < 1.0 && now[now.len() - 1] == 1.0, "{now:?}");
+        assert!(now.windows(2).all(|w| w[0] <= w[1]), "{now:?}");
+        for _ in 0..(0.45 / DT) as u32 {
+            ink.update(0, DT);
+        }
+        assert!(lights(&ink).iter().all(|&light| light == 0.0));
+        assert!(!ink.animating());
     }
 
     #[test]
@@ -659,11 +782,22 @@ mod tests {
             left_rpm: 7000.0,
             rpm: 5183.0,
         };
-        let [long, short] = landing_text(&landing, Some(0.857));
-        assert_eq!(long.as_str(), "3-4 LANDED 5,180 · 86% PWR");
-        assert_eq!(short.as_str(), "LANDED 5,180");
-        let [long, _] = landing_text(&landing, None);
-        assert_eq!(long.as_str(), "3-4 LANDED 5,180");
+        let said = |landing: &Landing, shares| {
+            landed(landing, shares).map(|(words, after)| match after {
+                Some(after) => format!("{} > {}", words.as_str(), after.as_str()),
+                None => words.as_str().to_owned(),
+            })
+        };
+        let both = [
+            "3-4 LANDED 5,180 · 93 > 86% PWR",
+            "3-4 5,180 · 93 > 86% PWR",
+            "3-4 LANDED 5,180",
+        ];
+        assert_eq!(said(&landing, [Some(0.93), Some(0.857)]), both);
+        // Without the share it left there is no arrow, and without the other there is only the place.
+        let found = ["3-4 LANDED 5,180 · 86% PWR", "3-4 5,180 · 86% PWR", "3-4 LANDED 5,180"];
+        assert_eq!(said(&landing, [None, Some(0.857)]), found);
+        assert_eq!(said(&landing, [Some(0.93), None])[0], "3-4 LANDED 5,180");
         // The longest text there can be is not cut.
         let far = Landing {
             from: 10,
@@ -671,8 +805,8 @@ mod tests {
             left_rpm: 24_000.0,
             rpm: 21_980.0,
         };
-        let [long, _] = landing_text(&far, Some(1.0));
-        assert_eq!(long.as_str(), "10-11 LANDED 21,980 · 100% PWR");
+        let long = "10-11 LANDED 21,980 · 100 > 100% PWR";
+        assert_eq!(said(&far, [Some(1.0), Some(1.0)])[0], long);
     }
 
     #[test]

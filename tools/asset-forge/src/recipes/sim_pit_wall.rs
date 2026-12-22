@@ -1730,7 +1730,11 @@ fn mixed(dir: &Path, key: usize, share: impl Fn(&Layer) -> f32) -> Result<Img> {
         if total.data.len() != one.data.len() {
             return Err(tool_err(
                 "blender",
-                format!("{}: not the size of its first layer", path.display()),
+                format!(
+                    "{}: the {} layer is not the size of the first one",
+                    path.display(),
+                    layer.name
+                ),
             ));
         }
         for (t, o) in total.data.chunks_exact_mut(4).zip(one.data.chunks_exact(4)) {

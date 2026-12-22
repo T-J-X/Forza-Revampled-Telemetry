@@ -2,7 +2,7 @@
 //! dots coloured by speed, and the pen on its slide between two rulers.
 use super::channels::Figure;
 use super::geom::gg::{self, place};
-use super::geom::{index, rect};
+use super::geom::{index, rect, snap};
 use super::gg::{sector_direction, speed_bands, Envelope, Paper, Push, Trace, Trail, DOTS, SECTORS, TRAIL};
 use super::ink::{digits, faint, shade, veil};
 use super::session::Session;
@@ -10,6 +10,8 @@ use super::{dashes, flag, Frame};
 use fh6_kit::{vec2, Align, Axis, Cap, Painter, Rect, Shape, SpeedUnit, StackStr, Stroke, Vec2};
 use std::fmt::Write as _;
 
+/// The dotted grid, as i2 draws it: two px on, two off.
+const GRID_DOTS: [f32; 2] = [2.0, 2.0];
 /// How strongly a dot of the trace shows (board opacity), and how many of the oldest dots fade
 /// out before they go.
 const DOT: f32 = 0.62;
@@ -41,7 +43,7 @@ struct Marks {
 
 const NARROW: Marks = Marks {
     per_g: 10,
-    last: 19,
+    last: 18,
     rings: &[0.5, 1.0, 1.5],
     numerals: &[(-1, "−1"), (0, "0"), (1, "1")],
 };
@@ -110,14 +112,14 @@ pub(super) fn draw(p: &mut Painter<'_>, f: &Frame<'_>, total: &Total) {
 /// The grid, the g rings and the two axes.
 fn grid(p: &mut Painter<'_>, f: &Frame<'_>, marks: &Marks, full: f32) {
     let (bed, inks) = (rect(gg::BED), f.inks);
-    let upright = |x: f32| Rect::from_xywh(x.round() - 0.5, bed.min.y, 1.0, bed.height());
-    let level = |y: f32| Rect::from_xywh(bed.min.x, y.round() - 0.5, bed.width(), 1.0);
+    let upright = |x: f32| Rect::from_xywh(snap(x, 1.0) - 0.5, bed.min.y, 1.0, bed.height());
+    let level = |y: f32| Rect::from_xywh(bed.min.x, snap(y, 1.0) - 0.5, bed.width(), 1.0);
     let centre = Vec2::from(gg::CENTRE);
     for &g in marks.rings {
         for side in [-g, g] {
             let at = place(vec2(side, side), full);
-            dashes(p, upright(at.x), Axis::Vertical, [2.0, 4.0], inks.grid);
-            dashes(p, level(at.y), Axis::Horizontal, [2.0, 4.0], inks.grid);
+            dashes(p, upright(at.x), Axis::Vertical, GRID_DOTS, inks.grid);
+            dashes(p, level(at.y), Axis::Horizontal, GRID_DOTS, inks.grid);
         }
         let ring = Shape::circle(centre, place(vec2(g, 0.0), full).x - centre.x);
         p.stroke(&ring, inks.ring, Stroke::new(1.0));
@@ -258,14 +260,14 @@ fn rulers(p: &mut Painter<'_>, f: &Frame<'_>, marks: &Marks, full: f32, pen: Vec
         let ([len, w], ink) = if i % marks.per_g == 0 {
             (gg::TICKS[0], inks.print)
         } else if (i * 2) % marks.per_g == 0 {
-            (gg::TICKS[1], inks.tick)
+            (gg::TICKS[1], inks.print)
         } else {
             (gg::TICKS[2], inks.tick)
         };
         let g = i as f32 / marks.per_g as f32;
         let at = place(vec2(g, g), full);
-        let top = Rect::from_xywh(at.x - w * 0.5, gg::TOP_FOOT - len, w, len);
-        let side = Rect::from_xywh(gg::SIDE_FOOT - len, at.y - w * 0.5, len, w);
+        let top = Rect::from_xywh(snap(at.x, w) - w * 0.5, gg::TOP_FOOT - len, w, len);
+        let side = Rect::from_xywh(gg::SIDE_FOOT - len, snap(at.y, w) - w * 0.5, len, w);
         p.fill(&Shape::rect(top), ink);
         p.fill(&Shape::rect(side), ink);
     }
@@ -338,7 +340,7 @@ mod tests {
     fn no_mark_stands_past_the_plots_edge_and_none_on_it() {
         for (marks, full) in [(NARROW, 2.0), (WIDE, 3.0)] {
             let end = marks.last as f32 / marks.per_g as f32;
-            assert!(end < full && end > full * 0.9, "{end}");
+            assert!(end < full && end >= full * 0.9 - 1.0e-6, "{end}");
             assert!(marks.rings.iter().all(|&g| g < full));
             assert!(marks.numerals.iter().all(|&(g, _)| (g as f32).abs() < full));
         }

@@ -4,11 +4,12 @@
 //!   and picks its marks so that they stay legible from a 3,400 rpm diesel to a 24,000 rpm motor.
 //! - [`Revs`]: the stage the revs are in, and the limiter's strobe.
 //!
-//! The strip fills with the raw rpm. On the limiter it stands full, because the engine bounces
-//! there and a bright end that bounces is a flash. Only the limiter strobes. What else the limiter
-//! changes (the pipe and the fill turn grey, the shift cursors go) keeps that look for as long as
-//! the shared signals hold it ([`Signals::limiter_held`]), so that bouncing revs cannot make the whole
-//! strip flicker; an upshift ends it at once (rev-limiter spec, note under RL13).
+//! The strip fills with the raw rpm, and the arm stands where it ends. On the limiter it rests on
+//! the highest point the engine reached there ([`Signals::light_rpm`]), because a bright end that
+//! bounces is a flash. Only the limiter strobes. What else the limiter changes (the pipe and the
+//! fill turn grey, the shift cursors go) keeps that look for as long as the shared signals hold it
+//! ([`Signals::limiter_held`]), so that bouncing revs cannot make the whole strip flicker; an
+//! upshift ends it at once (rev-limiter spec, note under RL13).
 use fh6_kit::{Gear, LimiterStyle, Signals, Strobe, StrobeClock, MIN_LIMITER_RPM};
 
 /// The width the ruler is laid out for (px), which decides how fine its marks may be.
@@ -108,6 +109,17 @@ pub(super) enum Stage {
     Limiter,
 }
 
+/// How the revs are shown.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct StageRule {
+    /// Where the first three rev stages start (shares of the shift rpm).
+    pub starts: [f32; 3],
+    /// How far under its start a stage lets go (rpm).
+    pub release_rpm: f32,
+    /// What the driver wants of the limiter.
+    pub limiter: LimiterStyle,
+}
+
 /// Where the strip's stages start (rpm).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(super) struct Stages {
@@ -150,7 +162,9 @@ pub(super) struct Revs {
     stages: Stages,
     stage: Stage,
     fill: f32,
+    /// The clock and the style of the limiter's light.
     strobe: StrobeClock,
+    style: LimiterStyle,
     gear: Option<u8>,
     /// Time left of the quiet after an upshift (s).
     quiet: f32,
@@ -176,14 +190,9 @@ impl Revs {
         self.stage
     }
 
-    /// True on the limiter, where the strip strobes and the gear pulses.
-    pub fn limiting(&self) -> bool {
-        self.stage == Stage::Limiter
-    }
-
-    /// True on the limiter and while the shared signals hold its look after it: the pipe and the
-    /// fill are grey and the shift cursors are off. The strobe itself stops with the limiter
-    /// ([`Revs::limiting`]).
+    /// True on the limiter and while the shared signals hold its look between two bounces off it:
+    /// the pipe and the fill are grey, the shift cursors are off and the gear pulses. The strobe
+    /// itself stops with the limiter ([`Revs::limiter_light`]).
     pub fn limiter_look(&self) -> bool {
         self.held
     }
@@ -199,24 +208,25 @@ impl Revs {
         self.near
     }
 
-    /// The rpm the strip is lit up to.
+    /// The rpm the strip is lit up to, and where the arm stands.
     pub fn fill(&self) -> f32 {
         self.fill
     }
 
-    /// How brightly the limiter's segment shows on this frame in the driver's `style`: 0 or 1 at
-    /// 10 Hz (it starts lit), the slow breath, or steady at its full light. Dark off the limiter.
-    pub fn limiter_light(&self, style: LimiterStyle) -> f32 {
-        Strobe::LIMITER.limiter_light(&self.strobe, self.strobe.t(), style)
+    /// How brightly the limiter's segment shows on this frame, in the driver's style: 0 or 1 at
+    /// 10 Hz (it starts lit), the slow breath, or steady at its full light. Dark off the limiter;
+    /// the breath and the steady light go on between two bounces.
+    pub fn limiter_light(&self) -> f32 {
+        Strobe::LIMITER.limiter_light(&self.strobe, self.strobe.t(), self.style)
     }
 
-    /// Advances one frame. `starts` are the first three stages as shares of the shift rpm, and
-    /// a stage lets go `release_rpm` under its start. `snap` takes the state as it is, with
-    /// nothing held over from the last frame.
-    pub fn update(&mut self, sig: &Signals, starts: [f32; 3], release_rpm: f32, dt: f32, snap: bool) {
+    /// Advances one frame. `snap` takes the state as it is, with nothing held over from the last
+    /// frame.
+    pub fn update(&mut self, sig: &Signals, rule: StageRule, dt: f32, snap: bool) {
         let rpm = finite(sig.rpm).max(0.0);
+        let release = if snap { 0.0 } else { finite(rule.release_rpm).max(0.0) };
         self.scale = Scale::new(finite(sig.max_rpm).max(finite(sig.limiter_rpm)));
-        self.stages = Stages::new(sig, starts);
+        self.stages = Stages::new(sig, rule.starts);
         self.cue = !sig.no_shift_cue;
         let known = self.scale.is_some() && self.stages.limiter >= MIN_LIMITER_RPM;
 
@@ -241,7 +251,6 @@ impl Revs {
         } else if !self.cue {
             Stage::Rest
         } else {
-            let release = if snap { 0.0 } else { finite(release_rpm).max(0.0) };
             // Up at once; down only once the revs are clear of the stage. Off the limiter the
             // stage comes from the revs again.
             let (up, down) = (self.stages.of(rpm), self.stages.of(rpm + release));
@@ -255,15 +264,17 @@ impl Revs {
         };
         // The shared hold lasts while the old gear's revs are still on the limiter; here the look
         // goes with the gear.
-        self.held = known && sig.limiter_held && self.quiet <= 0.0;
-        self.fill = if self.limiting() { self.stages.limiter } else { rpm };
-        let release = if self.near && !snap {
-            finite(release_rpm).max(0.0)
+        let speaks = known && self.quiet <= 0.0;
+        self.held = speaks && sig.limiter_held;
+        self.fill = if self.held {
+            finite(sig.light_rpm()).max(rpm)
         } else {
-            0.0
+            rpm
         };
-        self.near = known && (self.limiter_look() || rpm + release >= self.stages.ready);
-        self.strobe.update(self.limiting(), dt);
+        let release = if self.near { release } else { 0.0 };
+        self.near = known && (self.held || rpm + release >= self.stages.ready);
+        self.style = rule.limiter;
+        self.strobe.update(speaks && sig.limiter_light_on(rule.limiter), dt);
     }
 
     /// True while the strip changes with no new packet.
@@ -280,8 +291,11 @@ mod tests {
     use fh6_kit::{SignalSmoother, Tokens};
 
     const DT: f32 = 1.0 / 60.0;
-    const STARTS: [f32; 3] = [0.75, 0.85, 0.93];
-    const RELEASE: f32 = 120.0;
+    const RULE: StageRule = StageRule {
+        starts: [0.75, 0.85, 0.93],
+        release_rpm: 120.0,
+        limiter: LimiterStyle::Strobe,
+    };
     /// The limiters of the rev-limiter spec's tests, and the two ends the dash gates drive.
     const LIMITERS: [f32; 10] = [
         3400.0, 4500.0, 7000.0, 7050.0, 8700.0, 9500.0, 12_000.0, 18_000.0, 21_000.0, 24_000.0,
@@ -297,13 +311,14 @@ mod tests {
             shift_rpm: limiter * 0.97,
             on_limiter,
             limiter_held: on_limiter,
+            limiter_peak_rpm: if on_limiter { rpm } else { 0.0 },
             gear: Gear::Forward(gear),
             ..Signals::default()
         }
     }
 
     fn feed(revs: &mut Revs, sig: &Signals) {
-        revs.update(sig, STARTS, RELEASE, DT, false);
+        revs.update(sig, RULE, DT, false);
     }
 
     /// The revs behind the shared signals, as the host drives them: an engine that cuts at 8,000.
@@ -312,6 +327,7 @@ mod tests {
         config: AppConfig,
         tokens: Tokens,
         dt: f32,
+        rule: StageRule,
         revs: Revs,
     }
 
@@ -322,6 +338,7 @@ mod tests {
                 config: AppConfig::default(),
                 tokens: Tokens::default(),
                 dt: 1.0 / hz,
+                rule: RULE,
                 revs: Revs::default(),
             }
         }
@@ -335,7 +352,7 @@ mod tests {
                 ..FH6TelemetryData::default()
             };
             let sig = self.smoother.update(&data, &self.config, &self.tokens, self.dt);
-            self.revs.update(&sig, STARTS, RELEASE, self.dt, false);
+            self.revs.update(&sig, self.rule, self.dt, false);
             &self.revs
         }
     }
@@ -439,26 +456,17 @@ mod tests {
         for _ in 0..60 {
             feed(&mut revs, &signals(7800.0, 8000.0, 3));
             assert_eq!(revs.stage(), Stage::Shift);
-            for style in LimiterStyle::ALL {
-                assert_eq!(revs.limiter_light(style), 0.0, "{style}");
-            }
+            assert_eq!(revs.limiter_light(), 0.0);
         }
-        let mut lights = Vec::new();
         for i in 0..24 {
             // The bounce of the cut, inside the shared latch.
             let mut sig = signals(if i % 2 == 0 { 7990.0 } else { 7850.0 }, 8000.0, 3);
-            sig.on_limiter = true;
-            sig.limiter_held = true;
+            (sig.on_limiter, sig.limiter_held) = (true, true);
+            sig.limiter_peak_rpm = 7990.0;
             feed(&mut revs, &sig);
-            lights.push(revs.limiter_light(LimiterStyle::Strobe));
-            assert_eq!(revs.fill(), 8000.0, "the strip stands still on the limiter");
-            let calm = revs.limiter_light(LimiterStyle::Breath);
-            assert!((0.6 - 1e-4..=1.0 + 1e-4).contains(&calm), "{calm}");
-            assert_eq!(revs.limiter_light(LimiterStyle::Steady), 1.0);
-        }
-        for (i, light) in lights.iter().enumerate() {
             let want = if (i / 3) % 2 == 0 { 1.0 } else { 0.0 };
-            assert_eq!(*light, want, "frame {i}: three on, three off");
+            assert_eq!(revs.limiter_light(), want, "frame {i}: three on, three off");
+            assert_eq!(revs.fill(), 7990.0, "the strip stands still on the limiter");
         }
     }
 
@@ -466,19 +474,49 @@ mod tests {
     fn revs_that_bounce_off_the_limiter_do_not_flicker_the_strip() {
         for hz in [60.0_f32, 120.0, 144.0] {
             let mut bench = Bench::new(hz);
-            let (mut on, mut off, mut looks) = (0, 0, 0);
+            let (mut on, mut off, mut looks, mut ends) = (0, 0, 0, [f32::MAX, 0.0]);
             for i in 0..(2.0 * hz) as u32 {
                 // 4% at 8 Hz, deeper than the shared latch: it leaves the limiter on every bounce.
                 let t = i as f32 / hz;
                 let rpm = 8000.0 * (0.98 + 0.02 * (std::f32::consts::TAU * 8.0 * t).cos());
                 let was = bench.revs.limiter_look();
                 let revs = bench.step(rpm, 4);
-                on += u32::from(revs.limiting());
-                off += u32::from(!revs.limiting());
+                let limiting = revs.stage() == Stage::Limiter;
+                on += u32::from(limiting);
+                off += u32::from(!limiting);
                 looks += u32::from(revs.limiter_look() != was);
+                ends = [revs.fill().min(ends[0]), revs.fill().max(ends[1])];
             }
             assert!(on > 20 && off > 20, "{hz} Hz: {on} frames on the limiter, {off} off it");
             assert_eq!(looks, 1, "{hz} Hz: the look changed {looks} times");
+            // One rpm is a sixth of a pixel on the ruler.
+            assert!(ends[1] - ends[0] <= 1.0, "{hz} Hz: the strip ends between {ends:?}");
+        }
+    }
+
+    #[test]
+    fn the_calm_limiter_lights_go_on_between_two_bounces() {
+        for (limiter, step) in [(LimiterStyle::Steady, 0.0), (LimiterStyle::Breath, 0.06)] {
+            let mut bench = Bench::new(60.0);
+            bench.rule.limiter = limiter;
+            bench.step(7700.0, 4);
+            assert_eq!(bench.revs.limiter_light(), 0.0, "{limiter}");
+            let mut last = bench.step(8000.0, 4).limiter_light();
+            let mut off = 0;
+            for i in 1..120_u32 {
+                // 4% down and up again, eight times a second.
+                let rpm = if i % 8 < 4 { 8000.0 } else { 7680.0 };
+                let revs = bench.step(rpm, 4);
+                off += u32::from(revs.stage() != Stage::Limiter);
+                let light = revs.limiter_light();
+                assert!(light >= 0.6 - 1.0e-4, "{limiter}, frame {i}: {light}");
+                assert!(
+                    (light - last).abs() <= step + 1.0e-4,
+                    "{limiter}, frame {i}: {last} to {light}"
+                );
+                last = light;
+            }
+            assert!(off > 20, "{limiter}: the engine never left the limiter");
         }
     }
 
@@ -487,7 +525,7 @@ mod tests {
         let mut bench = Bench::new(60.0);
         bench.step(8000.0, 3);
         let revs = bench.step(7700.0, 3);
-        assert!(revs.limiter_look() && !revs.limiting());
+        assert!(revs.limiter_look() && revs.stage() != Stage::Limiter);
         assert!(!bench.step(7690.0, 4).limiter_look());
         // Also when the revs have not fallen yet.
         bench.step(6000.0, 4);
@@ -503,8 +541,8 @@ mod tests {
             let mut edges = 0;
             let mut last = true;
             for i in 0..(2.0 * hz) as u32 {
-                revs.update(&sig, STARTS, RELEASE, 1.0 / hz, false);
-                let lit = revs.limiter_light(LimiterStyle::Strobe) > 0.5;
+                revs.update(&sig, RULE, 1.0 / hz, false);
+                let lit = revs.limiter_light() > 0.5;
                 assert!(i > 0 || lit, "{hz} Hz starts dark");
                 edges += u32::from(lit != last);
                 last = lit;
@@ -524,7 +562,7 @@ mod tests {
         for rpm in [7990.0, 7900.0, 7780.0] {
             feed(&mut revs, &signals(rpm, 8000.0, 4));
             assert_eq!(revs.stage(), Stage::Ready, "{rpm} rpm in the new gear");
-            assert_eq!(revs.limiter_light(LimiterStyle::Strobe), 0.0);
+            assert_eq!(revs.limiter_light(), 0.0);
         }
         feed(&mut revs, &signals(6200.0, 8000.0, 4));
         assert_eq!(revs.stage(), Stage::Go);
@@ -592,10 +630,10 @@ mod tests {
         let mut revs = Revs::default();
         feed(&mut revs, &signals(7800.0, 8000.0, 3));
         // 60 rpm under the shift is held by the release, but not across a gap.
-        revs.update(&signals(7700.0, 8000.0, 3), STARTS, RELEASE, DT, true);
+        revs.update(&signals(7700.0, 8000.0, 3), RULE, DT, true);
         assert_eq!(revs.stage(), Stage::Ready);
         // Coming back in a higher gear on the limiter is no upshift.
-        revs.update(&signals(8000.0, 8000.0, 5), STARTS, RELEASE, DT, true);
+        revs.update(&signals(8000.0, 8000.0, 5), RULE, DT, true);
         assert_eq!(revs.stage(), Stage::Limiter);
     }
 

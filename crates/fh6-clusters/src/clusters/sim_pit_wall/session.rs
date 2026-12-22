@@ -9,14 +9,14 @@
 //! preview learns too, so the curve draws itself there, but on its own sheet: the driver's own
 //! sheet returns with the race.
 use super::channels::{Live, Peak, Reading, RecordGate, Records, Row, Table, ROWS};
-use super::curve::{learn_power, Engine, Landing, PowerCurve, Pull, Ratios, Shifts};
+use super::curve::{self, learn_power, Engine, Landing, NewInk, PowerCurve, Pull, Ratios, Shifts};
 use super::gg::{speed_band, Envelope, Paper, Recorder, Sample};
-use super::motion::{top_from, ArmInput, GPen, PowerPen, RevArm};
-use super::revs::Revs;
+use super::motion::{GPen, PowerPen};
+use super::revs::{Revs, StageRule};
 use crate::common::hero_gear::HeroGear;
 use crate::common::speed::TabularSpeed;
 use fh6_core::FH6TelemetryData;
-use fh6_kit::{vec2, Gear, LimiterStyle, Signals, Smoothed, Tokens, Vec2};
+use fh6_kit::{vec2, Gear, Signals, Smoothed, Tokens, Vec2};
 use std::cell::Cell;
 
 /// A frame this long ends a gap (s): the state is taken as it is. The host caps `dt` at 0.1 s.
@@ -109,17 +109,6 @@ fn power_scale(peak_w: f32) -> f32 {
     POWER_SCALE_FROM_W * POWER_SCALE_STEP.powf((steps - 1.0e-3).ceil().max(0.0))
 }
 
-/// How the revs are shown.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct StageRule {
-    /// Where the first three rev stages start (shares of the shift rpm).
-    pub starts: [f32; 3],
-    /// How far under its start a stage lets go (rpm).
-    pub release_rpm: f32,
-    /// What the driver wants of the limiter.
-    pub limiter: LimiterStyle,
-}
-
 /// The state of the whole dash.
 #[derive(Debug, Clone)]
 pub(super) struct Session {
@@ -132,8 +121,8 @@ pub(super) struct Session {
     pull: Pull,
     shifts: Shifts,
     table: Table,
+    pub new_ink: NewInk,
     pub revs: Revs,
-    pub arm: RevArm,
     pub power: PowerPen,
     pub pen: GPen,
     pub gear: HeroGear,
@@ -155,8 +144,8 @@ impl Session {
             pull: Pull::default(),
             shifts: Shifts::default(),
             table: Table::default(),
+            new_ink: NewInk::default(),
             revs: Revs::default(),
-            arm: RevArm::new(tokens.springs.needle),
             power: PowerPen::default(),
             pen: GPen::default(),
             gear: HeroGear::new(tokens),
@@ -192,11 +181,22 @@ impl Session {
         self.shifts.landing()
     }
 
-    /// The share of the engine's best power that a landing finds, once the curve knows it.
-    pub fn landing_share(&self, landing: &Landing) -> Option<f32> {
+    /// The pen's place while a pull takes the curve past its end: the ink reaches the pen, two
+    /// packets before the curve takes them in. `None` while the pen is still on its way there.
+    pub fn writing_to(&self) -> Option<curve::Reading> {
+        let pen = curve::Reading {
+            rpm: self.revs.fill(),
+            watts: self.power.watts(),
+        };
+        let there = self.pull.writing() && !self.power.animating();
+        (there && self.learned.as_ref()?.curve.leads_to(pen)).then_some(pen)
+    }
+
+    /// The share of its best power that the engine has at `rpm`, once the curve knows it.
+    pub fn power_share(&self, rpm: f32) -> Option<f32> {
         let curve = &self.learned.as_ref()?.curve;
         let peak = curve.peak()?.watts;
-        curve.shown().then(|| curve.at(landing.rpm))?.map(|w| w / peak)
+        curve.shown().then(|| curve.at(rpm))?.map(|w| w / peak)
     }
 
     /// The full scale of the g-g diagram (g).
@@ -242,23 +242,15 @@ impl Session {
         if snap {
             self.restart(sig, raw, g, &learned);
         }
-        let gear_changed = !snap && sig.gear != self.sig.gear;
         self.sig = *sig;
 
-        self.revs.update(sig, rule.starts, rule.release_rpm, dt, snap);
-        let arm = ArmInput {
-            rpm: sig.rpm,
-            rate: sig.rpm_rate,
-            top_from_rpm: top_from(sig.shift_rpm, sig.limiter_rpm, rule.release_rpm),
-            gear_changed,
-        };
-        self.arm.update(arm, dt);
+        self.revs.update(sig, rule, dt, snap);
+        // What the limiter calms stays calm between two bounces off it.
+        let bouncing = self.revs.limiter_look();
         let full_w = self.w_scale.value();
-        self.power
-            .update(raw.power_watts, sig.throttle, sig.on_limiter, full_w, dt);
-        let pen = self.pen.update(g, sig.on_limiter, dt);
-        self.gear
-            .update_on_limiter_styled(sig.gear, self.revs.limiting(), rule.limiter, dt);
+        self.power.update(raw.power_watts, sig.throttle, bouncing, full_w, dt);
+        let pen = self.pen.update(g, bouncing, dt);
+        self.gear.update_on_limiter_styled(sig.gear, bouncing, rule.limiter, dt);
         self.speed.update(sig.speed);
 
         let engine = Engine {
@@ -268,10 +260,12 @@ impl Session {
             speed_ms: sig.speed_ms,
             throttle: sig.throttle,
             brake: sig.brake,
+            clutch: sig.clutch,
             idle_rpm: sig.idle_rpm,
         };
         self.shifts.update(engine, &mut learned.ratios, dt);
-        learn_power(&mut self.pull, &mut learned.curve, &self.shifts, engine);
+        let written = learn_power(&mut self.pull, &mut learned.curve, &self.shifts, engine);
+        self.new_ink.update(written, dt);
         let sample = Sample {
             pen,
             raw: vec2(raw.lateral_g(), raw.longitudinal_g()),
@@ -319,7 +313,7 @@ impl Session {
         self.record_gate.restart();
         self.pull.end();
         self.shifts = Shifts::default();
-        self.arm.snap(sig.rpm);
+        self.new_ink = NewInk::default();
         self.power.snap(raw.power_watts);
         self.pen.snap(g);
         self.gear.snap(sig.gear);
@@ -334,8 +328,8 @@ impl Session {
         let Some(learned) = &self.learned else { return false };
         let (g_scale, w_scale) = Self::scales(learned);
         self.revs.animating()
-            || self.arm.animating()
             || self.power.animating()
+            || self.new_ink.animating()
             || self.gear.animating()
             || self.recorder.animating()
             || self.shifts.animating()
@@ -353,7 +347,7 @@ mod tests {
     use crate::review;
     use fh6_core::shift_sim::{SimCar, SimDrive, SimScript};
     use fh6_core::AppConfig;
-    use fh6_kit::SignalSmoother;
+    use fh6_kit::{LimiterStyle, SignalSmoother};
 
     const DT: f32 = 1.0 / 60.0;
 
@@ -426,7 +420,8 @@ mod tests {
         let dots = |l: &Learned| l.gg.trace.newest_first().count();
         assert!(dots(&before) > 0 && dots(host.learned()) >= dots(&before));
         assert!(!host.session.gear.animating(), "the camera change is no gear change");
-        assert_eq!(host.session.arm.rpm(), last.current_engine_rpm);
+        assert_eq!(host.session.revs.fill(), last.current_engine_rpm);
+        assert!(!host.session.new_ink.animating(), "what was known is not new");
     }
 
     #[test]
@@ -563,16 +558,16 @@ mod tests {
         let state = &review::STATES[1];
         host.feed(&state.telemetry(), DT);
         let session = &host.session;
-        assert_eq!(session.arm.rpm(), 5200.0);
+        assert_eq!(session.revs.fill(), 5200.0);
         assert!((session.power.watts() - state.telemetry().power_watts).abs() < 1.0);
-        assert!(!session.gear.animating() && !session.arm.animating());
+        assert!(!session.gear.animating() && !session.power.animating());
         assert_eq!(session.landing(), None);
         // Back from a pause two gears higher: no gear motion, no landing marker.
         let mut later = state.telemetry();
         later.gear += 2;
         later.current_engine_rpm = 3100.0;
         host.feed(&later, 0.1);
-        assert_eq!(host.session.arm.rpm(), 3100.0);
+        assert_eq!(host.session.revs.fill(), 3100.0);
         assert!(!host.session.gear.animating());
         assert_eq!(host.session.landing(), None);
     }
@@ -594,11 +589,14 @@ mod tests {
                 if b == a + 1 {
                     let (landing, light) = host.session.landing().expect("at once");
                     assert_eq!((landing.from, landing.to, light), (a, b, 1.0));
-                    let share = host.session.landing_share(&landing).expect("a known curve");
+                    let share = host.session.power_share(landing.rpm).expect("a known curve");
                     let watts = |rpm: f32| car.torque(rpm) * rpm;
                     let best = (0..720).map(|i| watts(i as f32 * 10.0)).fold(0.0, f32::max);
                     let want = watts(landing.rpm) / best;
                     assert!((share - want).abs() < 0.02, "{a} to {b}: {share} for {want}");
+                    let left = host.session.power_share(landing.left_rpm).expect("where it shifted");
+                    let want = watts(landing.left_rpm) / best;
+                    assert!((left - want).abs() < 0.02, "{a} to {b}: {left} for {want}");
                     assert!(host.session.revs.stage() <= Stage::Ready);
                     seen += 1;
                 }
@@ -647,7 +645,7 @@ mod tests {
             }
             host.feed(&data, if i % 11 == 0 { bad } else { DT });
             let s = &host.session;
-            assert!(s.arm.rpm().is_finite() && s.power.watts().is_finite());
+            assert!(s.revs.fill().is_finite() && s.power.watts().is_finite());
             assert!(s.pen.at().length().is_finite());
             assert!(s.g_scale().is_finite() && s.w_scale().is_finite() && s.w_scale() > 0.0);
             assert!(host

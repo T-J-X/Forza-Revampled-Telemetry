@@ -1,5 +1,5 @@
 //! Where everything stands: the numbers of the approved board (Penpot page `07 · SimPitWall`,
-//! round r5b) in local 4K px round the cockpit anchor (1920, 1835), x to the right and y down.
+//! round r5c) in local 4K px round the cockpit anchor (1920, 1835), x to the right and y down.
 //! The Blender plate (`tools/asset-forge/src/recipes/sim_pit_wall.rs`) is built on the same ones.
 use fh6_kit::{vec2, Rect, Vec2};
 
@@ -9,6 +9,16 @@ pub(super) const PLATE: [f32; 4] = [-720.0, -320.0, 1440.0, 560.0];
 /// A rectangle from the tables' `x, y, w, h`.
 pub(super) fn rect([x, y, w, h]: [f32; 4]) -> Rect {
     Rect::from_xywh(x, y, w, h)
+}
+
+/// The middle of a mark `width` px across (a whole number) at `at`, moved so that both its edges
+/// stand on whole pixels.
+pub(super) fn snap(at: f32, width: f32) -> f32 {
+    if width.rem_euclid(2.0) < 0.5 {
+        at.round()
+    } else {
+        at.floor() + 0.5
+    }
 }
 
 /// The rectangle `r` moved by `at`: a sprite's frame, or a part measured from its mover.
@@ -45,11 +55,14 @@ pub(super) mod rev {
     /// The power axis: no power, and the full scale (y).
     pub const POWER: [f32; 2] = [-194.0, -254.0];
     /// The learned curve's width.
-    pub const CURVE: f32 = 6.0;
+    pub const CURVE: f32 = 8.0;
+    /// The ticks of the power axis on the left cheek, at half and at all of the engine's best:
+    /// left edge, length and width.
+    pub const POWER_TICK: [f32; 3] = [-678.0, 8.0, 3.0];
     /// The ruler: where its ticks stand, their width and height (numeral, half, fine), and the
     /// numerals' baseline and cap height.
     pub const TICK_FOOT: f32 = -269.0;
-    pub const TICKS: [[f32; 2]; 3] = [[3.0, 11.0], [1.5, 8.0], [1.5, 5.0]];
+    pub const TICKS: [[f32; 2]; 3] = [[3.0, 11.0], [2.0, 20.0], [1.0, 9.0]];
     pub const NUMERAL_Y: f32 = -280.0;
     pub const NUMERAL_CAP: f32 = 31.0;
     /// The end of the ruler's tape, which no numeral crosses.
@@ -68,26 +81,20 @@ pub(super) mod rev {
     pub const PEN: [f32; 2] = [-250.0, -206.0];
     pub const TIP_R: f32 = 4.0;
 
-    /// The flags with the live revs and the landing: top, height, baseline and cap height.
+    /// The flag with the live revs: top, height, baseline and cap height.
     pub const FLAG_Y: f32 = -229.0;
     pub const FLAG_H: f32 = 34.0;
     pub const FLAG_BASE: f32 = -200.5;
     pub const FLAG_CAP: f32 = 22.0;
-    /// The rpm flag: its width and its distance from the arm.
+    /// Its width and its distance from the arm.
     pub const RPM_W: f32 = 88.0;
     pub const RPM_GAP: f32 = 22.0;
-    /// Past the first x the rpm flag hangs on the arm's left, until the arm is back under the
+    /// Past the first x the flag hangs on the arm's left, until the arm is back under the
     /// second. On the left it keeps this far from the red shift mark.
     pub const RPM_LEFT: [f32; 2] = [560.0, 520.0];
     pub const RPM_OFF_MARK: f32 = 14.0;
-    /// The landing marker: its width and top; the dashed line back to where the shift began; and
-    /// its flag's distance from it, its margins, and the furthest right it may reach, which
-    /// leaves the rpm flag its place on the arm's left.
+    /// The mark where an upshift landed: its width and top.
     pub const LANDING: [f32; 2] = [3.0, -201.0];
-    pub const LANDING_LINE: [f32; 2] = [-196.0, 2.0];
-    pub const LANDING_GAP: f32 = 10.0;
-    pub const LANDING_PAD: f32 = 12.0;
-    pub const LANDING_RIGHT: f32 = 398.0;
 
     /// The rail's print: its baseline, cap height, and where its two words start.
     pub const PRINT_Y: f32 = -138.0;
@@ -98,9 +105,17 @@ pub(super) mod rev {
     /// ends of the window's text.
     pub const WINDOW_Y: f32 = -138.5;
     pub const PEAK_CAP: f32 = 18.0;
+    /// The landing's words, which stand where the peak does: cap height and letter spacing. Between
+    /// its two shares an arrow, drawn: its shaft's length and width, its head's length and height,
+    /// how far it stands from the figures, and how far its middle is over the baseline.
+    pub const LANDED_CAP: f32 = 18.5;
+    pub const LANDED_SPACING: f32 = 1.2;
+    pub const ARROW: [[f32; 2]; 2] = [[9.0, 3.0], [8.0, 12.0]];
+    pub const ARROW_GAP: f32 = 4.0;
+    pub const ARROW_UP: f32 = 9.0;
     pub const SHIFT_CAP: f32 = 19.0;
     pub const WINDOW: [f32; 2] = [134.0, 666.0];
-    /// The SHIFT word's distance from its mark, and from the peak.
+    /// The SHIFT word's distance from its mark, and from the words before it.
     pub const SHIFT_GAP: f32 = 6.0;
     pub const WORD_GAP: f32 = 16.0;
 
@@ -125,10 +140,11 @@ pub(super) mod rev {
 pub(super) mod gg {
     use fh6_kit::{vec2, Vec2};
 
-    /// The plot's bed, its centre, and half its side.
+    /// The plot's bed; its centre, which is the middle of a pixel, so that both axes are one pixel
+    /// wide; and how far from it the scale ends (70 px for one g).
     pub const BED: [f32; 4] = [-634.0, -71.0, 284.0, 284.0];
-    pub const CENTRE: [f32; 2] = [-492.0, 71.0];
-    pub const HALF: f32 = 142.0;
+    pub const CENTRE: [f32; 2] = [-491.5, 71.5];
+    pub const REACH: f32 = 140.0;
 
     /// A dot of the trace: radius and line width.
     pub const DOT: [f32; 2] = [3.2, 1.2];
@@ -151,7 +167,7 @@ pub(super) mod gg {
     /// width (whole g, half, fine), the numerals' cap height, and their places.
     pub const TOP_FOOT: f32 = -85.0;
     pub const SIDE_FOOT: f32 = -649.0;
-    pub const TICKS: [[f32; 2]; 3] = [[9.0, 2.5], [7.0, 1.3], [4.0, 1.3]];
+    pub const TICKS: [[f32; 2]; 3] = [[9.0, 3.0], [20.0, 1.0], [9.0, 1.0]];
     pub const NUMERAL_CAP: f32 = 28.0;
     pub const TOP_NUMERAL_Y: f32 = -95.0;
     pub const SIDE_NUMERAL_X: f32 = -661.0;
@@ -191,8 +207,8 @@ pub(super) mod gg {
     /// The place of `g` (x to the right, y forwards) on a diagram that ends at `full` g. What is
     /// past the end stands on the edge.
     pub fn place(g: Vec2, full: f32) -> Vec2 {
-        let k = HALF / full.max(0.1);
-        let on = |v: f32| (v * k).clamp(-HALF, HALF);
+        let k = REACH / full.max(0.1);
+        let on = |v: f32| (v * k).clamp(-REACH, REACH);
         vec2(CENTRE[0] + on(g.x), CENTRE[1] - on(g.y))
     }
 }
@@ -322,23 +338,36 @@ mod tests {
     fn the_g_g_diagram_puts_left_to_the_left_and_braking_at_the_bottom() {
         let at = |x, y| gg::place(vec2(x, y), 2.0);
         assert_eq!(at(0.0, 0.0), vec2(gg::CENTRE[0], gg::CENTRE[1]));
-        assert_eq!(at(1.0, 0.0), vec2(gg::CENTRE[0] + 71.0, gg::CENTRE[1]));
-        assert_eq!(at(0.0, -1.0), vec2(gg::CENTRE[0], gg::CENTRE[1] + 71.0));
-        // The edge of the plot is the end of the scale, and nothing leaves the plot.
+        assert_eq!(at(1.0, 0.0), vec2(gg::CENTRE[0] + 70.0, gg::CENTRE[1]));
+        assert_eq!(at(0.0, -1.0), vec2(gg::CENTRE[0], gg::CENTRE[1] + 70.0));
+        // Past the end of the scale the pen stands on it, and nothing leaves the plot.
         let bed = rect(gg::BED);
         for far in [at(9.0, 9.0), at(-9.0, -9.0)] {
             assert!(bed.expand(0.01).contains(far), "{far:?}");
         }
-        assert_eq!(at(9.0, 0.0).x, bed.max.x);
+        assert_eq!(at(9.0, 0.0), at(2.0, 0.0));
+    }
+
+    #[test]
+    fn a_snapped_mark_stands_on_whole_pixels() {
+        for at in [-677.5, -10.0, 0.0, 0.2, 0.5, 71.49, 402.75] {
+            for width in [1.0_f32, 2.0, 3.0, 8.0] {
+                let middle = snap(at, width);
+                assert_eq!((middle - width * 0.5).fract(), 0.0, "{at} x {width}");
+                assert!((middle - at).abs() <= 0.5, "{at} x {width}: {middle}");
+            }
+        }
+        // Both axes of the g-g diagram are one pixel wide.
+        assert_eq!(gg::CENTRE.map(|c| snap(c, 1.0)), gg::CENTRE);
     }
 
     #[test]
     fn the_live_parts_stay_clear_of_the_print_beside_them() {
-        // The rpm flag on the arm's right ends before the cheek, and on its left it never meets
-        // the landing's flag.
+        // The rpm flag on the arm's right ends before the cheek.
         const { assert!(rev::RPM_LEFT[0] + rev::RPM_GAP + rev::RPM_W <= rev::ENDS[1]) };
-        let leftmost = rev::RPM_LEFT[1] - rev::RPM_GAP - rev::RPM_W;
-        assert!(rev::LANDING_RIGHT < leftmost);
+        // The power axis' ticks stand on the cheek, up to the plot.
+        let [left, length, _] = rev::POWER_TICK;
+        assert!(left >= bench::CHEEKS[0][0] && left + length <= rev::ENDS[0]);
         // The pen's carriage stays between the beam and the pipe.
         let half = rev::PEN_BODY[3] * 0.5;
         assert!(rev::PEN[0] - half >= rev::BED[0] - 5.0);

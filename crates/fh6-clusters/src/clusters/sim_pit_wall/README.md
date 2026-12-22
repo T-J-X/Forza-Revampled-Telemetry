@@ -2,14 +2,14 @@
 
 Catalog row 65 · `ClusterTheme::SimPitWall` (config value `"SimPitWall"`) · Motorsport category · target `concept` · Race Dash family · cockpit.
 
-Status: **in work** (branch `claude/dash-sim-pit-wall`, PR #148): the approved board r5b is in code, its Blender plate is not rendered yet. What is left is in [TASK.md](TASK.md). Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
+Status: **in work** (branch `claude/dash-sim-pit-wall`, PR #148): the approved board is in code (r5c: r5b with Lead · Design's answers of 2026-12-22), its Blender plate is not rendered yet. What is left is in [TASK.md](TASK.md). Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
 
 Two pen recorders on one machine. The rev recorder learns the engine's power curve and shows where the revs stand under it; the g-g recorder dots down the G the car has held. The gear and the speed stand between them, and a channel report beside them reads each channel now and at its best.
 
 | Module | Holds |
 |---|---|
 | `session.rs` | everything that is learned or moves, advanced once a frame; it never draws |
-| `revs.rs`, `curve.rs`, `gg.rs`, `channels.rs`, `motion.rs` | its parts: the rev stages, the power curve and the landing after an upshift, the g-g recorder, the report's figures, the arms and pens |
+| `revs.rs`, `curve.rs`, `gg.rs`, `channels.rs`, `motion.rs` | its parts: the rev stages, the power curve and the landing after an upshift, the g-g recorder, the report's figures, the two pens |
 | `rev_view.rs`, `gg_view.rs`, `report_view.rs`, `hero_view.rs` | the drawing |
 | `geom.rs`, `ink.rs`, `hardware.rs` | the places, the colours and type, the Blender parts and their shadows |
 
