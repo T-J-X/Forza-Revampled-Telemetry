@@ -1,11 +1,12 @@
-//! The seam between the OSD's Fit & camera tab and the cockpit-fit backend (Phase 8).
+//! The seam between the OSD's Fit and Camera tabs and the cockpit-fit backend (Phase 8).
 //!
 //! The OSD owns the rows and the live editing; the [`CockpitFit`] implementation owns what the
 //! values mean outside `config.json`: the game's camera files (written by Phase 8's camera sync
-//! service, never while the game runs) and the camera-ring resync. The dash-blocker rows bind
+//! service, never while the game runs) and the camera-ring resync. The cover's sliders bind
 //! straight to Phase 8's `OemDash*` keys ([`SCRIM_ROWS`]). [`ConfigOnlyFit`] keeps every value in
 //! `config.json` (previews and tests); the app passes its patcher-backed implementation.
-use fh6_core::AppConfig;
+use fh6_clusters::catalog;
+use fh6_core::{binnacle, AppConfig, FitView, ScrimStyle};
 
 /// What a camera change (FOV, seat height, wheel offset) will do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -45,24 +46,104 @@ pub enum LearnStatus {
     Armed,
     /// Capturing the factory dials (about 3 s).
     Capturing,
-    /// Saved for this car, with the calibration's confidence.
-    Saved {
-        /// Confidence, 0..=100.
-        confidence_pct: u8,
-    },
-    /// It did not work, and why (sentence case, short).
-    Failed(&'static str),
+    /// Saved for this car.
+    Saved,
+    /// It saved nothing.
+    Failed(LearnFailure),
+}
+
+/// Why the gauge calibration saved nothing. The log has the details.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LearnFailure {
+    /// Nothing in the picture moved with the revs.
+    NoDials,
+    /// It found dials and is not sure of them.
+    Unsure,
+    /// The car has no round dial: the plate keeps its full width.
+    NoRoundDial,
+    /// The cockpit view did not come up in time.
+    NoCockpit,
+    /// The game's picture could not be captured.
+    NoPicture,
+    /// The car's profile could not be written.
+    NotWritten,
 }
 
 impl LearnStatus {
-    /// The row's value.
-    pub fn write(self, out: &mut impl std::fmt::Write) -> std::fmt::Result {
+    /// Every state, with each failure.
+    pub const ALL: [LearnStatus; 10] = [
+        Self::Idle,
+        Self::Armed,
+        Self::Capturing,
+        Self::Saved,
+        Self::Failed(LearnFailure::NoDials),
+        Self::Failed(LearnFailure::Unsure),
+        Self::Failed(LearnFailure::NoRoundDial),
+        Self::Failed(LearnFailure::NoCockpit),
+        Self::Failed(LearnFailure::NoPicture),
+        Self::Failed(LearnFailure::NotWritten),
+    ];
+
+    /// The row's value, one or two words: the row's name stands beside it.
+    #[must_use]
+    pub fn value(self) -> &'static str {
         match self {
-            Self::Idle => out.write_str("Run"),
-            Self::Armed => out.write_str("Close the menu, park, blip 3 s"),
-            Self::Capturing => out.write_str("Blip the throttle..."),
-            Self::Saved { confidence_pct } => write!(out, "Saved ({confidence_pct}%)"),
-            Self::Failed(why) => out.write_str(why),
+            Self::Idle => "Run",
+            Self::Armed => "Ready",
+            Self::Capturing => "Running",
+            Self::Saved => "Saved",
+            Self::Failed(_) => "Not saved",
+        }
+    }
+
+    /// The row's help line: what to do next.
+    #[must_use]
+    pub fn help(self) -> &'static str {
+        match self {
+            Self::Idle => "Press Right, close the menu, park, blip the throttle for 3 s",
+            Self::Armed => "Close the menu, park and blip the throttle for 3 s",
+            Self::Capturing => "Close the menu and keep blipping for 3 s",
+            Self::Saved => "The plate now fits this car's own dash",
+            Self::Failed(why) => match why {
+                LearnFailure::NoDials => "No dials seen \u{b7} press Right again, park, blip the throttle",
+                LearnFailure::Unsure => "Not sure enough \u{b7} press Right again, park, blip the throttle",
+                LearnFailure::NoRoundDial => "No round dial seen \u{b7} the wide plate stays, nothing to do",
+                LearnFailure::NoCockpit => "Cockpit view needed \u{b7} press Right again and switch to it",
+                LearnFailure::NoPicture => "The game's picture could not be read \u{b7} press Right again",
+                LearnFailure::NotWritten => "This car's file could not be written \u{b7} press Right again",
+            },
+        }
+    }
+}
+
+/// The covers a slider moves something on: the tab shows it with those and no others.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Acts {
+    /// Every cover: the dome and the plates.
+    EveryCover,
+    /// The dome alone.
+    Dome,
+    /// The plates alone ([`ScrimStyle::is_plate`]).
+    Plates,
+    /// The shadow behind the dash, with a plate. At 100% strength the dash stands on the plate and
+    /// has none (`fh6_clusters::binnacle::Placed::void_cap`), but a head-up dash floats.
+    Shadow,
+}
+
+impl Acts {
+    /// Whether the slider moves something on the cover that `cfg` has now.
+    #[must_use]
+    pub fn on(self, cfg: &AppConfig) -> bool {
+        let cover = cfg.oem_dash_style;
+        let dome = cover == ScrimStyle::Dome;
+        match self {
+            Self::EveryCover => dome || cover.is_plate(),
+            Self::Dome => dome,
+            Self::Plates => cover.is_plate(),
+            Self::Shadow => {
+                let floats = catalog::entry(cfg.theme(FitView::Cockpit)).is_some_and(|dash| dash.views.raised_hud);
+                cover.is_plate() && (floats || !binnacle::dials_covered(cfg))
+            }
         }
     }
 }
@@ -72,6 +153,8 @@ impl LearnStatus {
 pub struct FitRow {
     /// Row label (sentence case).
     pub label: &'static str,
+    /// The covers it acts on.
+    pub acts: Acts,
     /// Unit suffix shown after the value (`"%"`, `" px"`, `"×"`).
     pub unit: &'static str,
     /// Smallest value.
@@ -88,7 +171,7 @@ pub struct FitRow {
     pub set: fn(&mut AppConfig, f32),
 }
 
-/// The cockpit-fit backend behind the Fit & camera tab.
+/// The cockpit-fit backend behind the Fit and Camera tabs.
 ///
 /// Every method is called from the render thread: implementations must not block or do file
 /// I/O there (the camera sync service does the writing on its own thread).
@@ -97,7 +180,7 @@ pub trait CockpitFit: Send {
     /// saves it to `config.json`). Says what the change will do.
     fn camera_changed(&mut self, cfg: &AppConfig) -> CameraApply;
 
-    /// The rows shown under "Dash blocker".
+    /// The sliders under "Factory dash blocker", each shown for the covers it acts on.
     fn scrim_rows(&self) -> &'static [FitRow] {
         SCRIM_ROWS
     }
@@ -191,11 +274,11 @@ fn set_pool(c: &mut AppConfig, v: f32) {
     c.void_pool_pct = (v.round() as i32).clamp(0, 100);
 }
 
-/// The dash-blocker rows, bound to Phase 8's `OemDash*` keys with `AppConfig::sanitized`'s
-/// ranges.
+/// The cover's sliders, bound to Phase 8's `OemDash*` keys with `AppConfig::sanitized`'s ranges.
 pub static SCRIM_ROWS: &[FitRow] = &[
     FitRow {
         label: "Blocker strength",
+        acts: Acts::EveryCover,
         unit: "%",
         min: 0.0,
         max: 100.0,
@@ -206,6 +289,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
     },
     FitRow {
         label: "Blocker width",
+        acts: Acts::EveryCover,
         unit: "×",
         min: 0.50,
         max: 1.60,
@@ -216,6 +300,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
     },
     FitRow {
         label: "Blocker height",
+        acts: Acts::EveryCover,
         unit: "×",
         min: 0.50,
         max: 1.60,
@@ -226,6 +311,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
     },
     FitRow {
         label: "Crown arch",
+        acts: Acts::Dome,
         unit: "%",
         min: 0.0,
         max: 100.0,
@@ -236,6 +322,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
     },
     FitRow {
         label: "Corner softness",
+        acts: Acts::Dome,
         unit: "%",
         min: 0.0,
         max: 100.0,
@@ -246,6 +333,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
     },
     FitRow {
         label: "Blocker left / right",
+        acts: Acts::EveryCover,
         unit: " px",
         min: -600.0,
         max: 600.0,
@@ -256,6 +344,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
     },
     FitRow {
         label: "Blocker up / down",
+        acts: Acts::EveryCover,
         unit: " px",
         min: -600.0,
         max: 600.0,
@@ -266,6 +355,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
     },
     FitRow {
         label: "Edge feather",
+        acts: Acts::Dome,
         unit: " px",
         min: 8.0,
         max: 240.0,
@@ -276,6 +366,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
     },
     FitRow {
         label: "Steering column gap",
+        acts: Acts::Dome,
         unit: " px",
         min: 0.0,
         max: 600.0,
@@ -286,6 +377,7 @@ pub static SCRIM_ROWS: &[FitRow] = &[
     },
     FitRow {
         label: "Plate margin",
+        acts: Acts::Plates,
         unit: " px",
         min: 0.0,
         max: 120.0,
@@ -295,7 +387,8 @@ pub static SCRIM_ROWS: &[FitRow] = &[
         set: set_margin,
     },
     FitRow {
-        label: "Shadow behind dash",
+        label: "Shadow behind cluster",
+        acts: Acts::Shadow,
         unit: "%",
         min: 0.0,
         max: 100.0,
@@ -321,9 +414,89 @@ impl CockpitFit for ConfigOnlyFit {
     }
 }
 
+/// A backend that offers every row the overlay's own does, and touches no file.
+#[cfg(test)]
+#[derive(Debug, Default, Clone, Copy)]
+pub(crate) struct EveryRowFit;
+
+#[cfg(test)]
+impl CockpitFit for EveryRowFit {
+    fn camera_changed(&mut self, cfg: &AppConfig) -> CameraApply {
+        ConfigOnlyFit.camera_changed(cfg)
+    }
+
+    fn can_resync(&self) -> bool {
+        true
+    }
+
+    fn can_learn(&self) -> bool {
+        true
+    }
+}
+
+/// A backend whose gauge calibration is in the given state.
+#[cfg(test)]
+pub(crate) struct LearnFit(pub LearnStatus);
+
+#[cfg(test)]
+impl CockpitFit for LearnFit {
+    fn camera_changed(&mut self, cfg: &AppConfig) -> CameraApply {
+        ConfigOnlyFit.camera_changed(cfg)
+    }
+
+    fn can_learn(&self) -> bool {
+        true
+    }
+
+    fn learn_status(&self) -> LearnStatus {
+        self.0
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_state_of_the_fit_row_is_a_word_or_two_and_says_what_to_do_next() {
+        // Board "The row Fit factory dash" r1, with the three sentences of Lead · Design's review.
+        use LearnFailure::{NoCockpit, NoDials, NoPicture, NoRoundDial, NotWritten, Unsure};
+        let want = [
+            ("Run", "Press Right, close the menu, park, blip the throttle for 3 s"),
+            ("Ready", "Close the menu, park and blip the throttle for 3 s"),
+            ("Running", "Close the menu and keep blipping for 3 s"),
+            ("Saved", "The plate now fits this car's own dash"),
+            (
+                "Not saved",
+                "No dials seen \u{b7} press Right again, park, blip the throttle",
+            ),
+            (
+                "Not saved",
+                "Not sure enough \u{b7} press Right again, park, blip the throttle",
+            ),
+            (
+                "Not saved",
+                "No round dial seen \u{b7} the wide plate stays, nothing to do",
+            ),
+            (
+                "Not saved",
+                "Cockpit view needed \u{b7} press Right again and switch to it",
+            ),
+            (
+                "Not saved",
+                "The game's picture could not be read \u{b7} press Right again",
+            ),
+            (
+                "Not saved",
+                "This car's file could not be written \u{b7} press Right again",
+            ),
+        ];
+        assert_eq!(LearnStatus::ALL.map(|s| (s.value(), s.help())), want);
+        assert_eq!(
+            LearnStatus::ALL[4..],
+            [NoDials, Unsure, NoRoundDial, NoCockpit, NoPicture, NotWritten].map(LearnStatus::Failed)
+        );
+    }
 
     #[test]
     fn scrim_rows_round_trip_within_their_ranges() {
