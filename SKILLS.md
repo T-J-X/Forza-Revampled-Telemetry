@@ -155,7 +155,8 @@ There is one GPU lane (TJX, 2026-12-08: "okay so as project manager we are no lo
 
 - Commit, `git push`, then start `bash ~/Documents/Dash_Tools/bin/gh-check.sh` in the background: it prints each job, then `ALL GREEN <sha>` or the failing lines. `--forge <folder>` fetches `asset-forge.exe` as soon as it is built; `--exes <folder>` fetches all three tools. They work on the worktree you start them from.
 - `ALL GREEN` on the exact head is the workspace gate of AGENTS.md rule 16. Put the run's link in the handover.
-- Goldens have their own run on GitHub, on request: `gh-check.sh --goldens` on the pushed head (`docs/goldens.md`). Renders and the live bench stay on the PC. So does a short `cargo check` or one unit test while you write code, when the build lane has no line.
+- Goldens have their own run on GitHub, on request: `gh-check.sh --goldens` on the pushed head (`docs/goldens.md`). The live bench stays on the PC. So does a short `cargo check` or one unit test while you write code, when the build lane has no line.
+- The motion frames too: `gh-check.sh --frames` compares every frame of your pushed head with `main`'s, for a branch with shared code. When the card has a line, `gh-check.sh --render <Name> <folder>` fetches the review renders of one dash from GitHub (`docs/goldens.md`).
 - The repository and its logs are public. Push at a real step, not after each line: one push starts five jobs.
 
 **The build lane: two cargo builds at a time, three while 5 GB of RAM is free** (2026-11-29, from the tools monitor: with 12 dash chats compiling at once the PC had 20 `rustc` processes and 1.4 GB of memory free, which also stalled the Penpot writers' browsers; the RAM rule is from 2026-12-22, when three workspace gates left no free RAM). The same `gpu-lock` queue has a lane `build` with three lock files (`build-1.lock` to `build-3.lock`). It guards the PC's memory and CPU, not a GPU.
