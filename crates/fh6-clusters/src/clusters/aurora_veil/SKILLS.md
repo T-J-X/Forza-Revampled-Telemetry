@@ -74,6 +74,6 @@ cargo run --release -p visual-review -- glance <frame>.png --zone now:X,Y,W,H:2.
 ## Gaps
 
 - No skill covers terrain or snow, and the hero library has no terrain, snow, ice or light along a curve: the recipe brings its own.
-- `Signals::limiter_held` is on branch `claude/limiter-hold`, not on `main` (2026-12-22).
+- `Signals::limiter_held` is on `main` since 2026-12-22.
 - `img::cap_highlights` is in commit 2e3b1a14, not on `main`; the recipe has no brightness cap of its own.
 - `RESEARCH.md` has no section "Housing in the wheel delete".

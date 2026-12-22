@@ -8,7 +8,7 @@
 - Lead · Design answered this page's three open questions on 2026-12-22: the ladder is full at the shift point, live revs are never hidden, the sphere is polished metal. The row of 15 gaps goes. So one more board round comes before the plates, although the start brief says to go on to plates.
 - In the queue since 2026-12-16 08:21 UTC (`D:\FH6\orchestrators\START-QUEUE.md`). Queued dashes start one at a time, after every chat that exists has had its turn, and only with 5 GB of memory and 60 GB of the system disk free.
 - Needs: Penpot and the 3070, then a build slot, then WSL goldens, then a panel seat.
-- No ComfyUI tile or panorama until the fix of asset-forge's tile step is on `main` (BRIEFING, 2026-12-22 10:17 UTC; branch `claude/tools-comfy-tile-seam`). Here that is `hv_hall_pano`.
+- The tile step of asset-forge is mended on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` first, then ComfyUI tiles and panoramas may run again. Here that is `hv_hall_pano`.
 - These pages were rewritten on 2026-12-21 from `main` at `9cdcf267`; "Who you are", the lanes and the rulings came on 2026-12-22. The old ones are in `D:\FH6\dashes\arc_ladder_cascade\archive\pages_2026-12-21\`.
 
 ## Next action
@@ -21,9 +21,12 @@ On Penpot page `07 · ArcLadderCascade`, copy the boards to r4, take the row of 
 Lane: Penpot, the 3070, a review
 Ask for R0 once, with all of this on it:
 - rest, build-up, shift and limiter, the limiter lit and dark; the ladder at 80, 90 and 100 % of the range; the cascade as its three frames, the main arc from stage 12
-- the new bay beside the passed one at 1:1, with black resistor rods in place of r3's two rails
+- the new bay beside the passed one at 1:1: a stage of about 54 x 44 px, with balls of 28 px that stand across the arch, in place of the 8 px plates and the 13 px balls along it (Lead · Design, 2026-12-22, no. 238); black resistor rods in place of r3's two rails
+- each stage fully lit at half charge, not glowing with its voltage: the revs must be readable up to the shift point (Lead · Design, 2026-12-22, no. 239)
+- the clutch darkens the supply lug only; r2's dim of the whole ladder goes, because the clutch never dims the revs (Lead · Design, 2026-12-22, no. 240)
+- the core of the main arc 10 px wide, as on reference 16, in place of 2 px and inside the 3,000 px²; for the one arc of an upshift, 50 ms long and at least 333 ms apart. On the limiter only the one piece of at most 42 px flashes (Lead · Design, 2026-12-22, no. 241)
+- the brighter levels of a recreation for the sphere (reference 16) and the gap balls (05), to ask for on this board. The plates carry the revs and stay at 0.20 until they are lit (Lead · Design, 2026-12-22, no. 242)
 - one small look render of the sphere and three bays, in the library's own studio, beside the film still `02-natural-aluminium-G04351.png` and references 01, 05 and 16. It is a test for the board: it goes into `renders\`, never into `masters\`
-- the five proposals under "Open questions", each as old beside new
 - the real logo art at the left (r3 has the word PORSCHE in the board's own type), or the name TJX, readable at 1:1
 - a caption on the log that says what below the line means: RESEARCH.md says early, the r2 review read it as a downshift
 - the housing for the wheel delete, agreed with Orchestrator · Scrim & dash fit, and the compact 1200 x 540 layout on its own board
@@ -66,10 +69,4 @@ Done when: every closing line is answered, the six-lead panel has run, each conf
 
 ## Open questions
 
-| Question | Who answers | Since |
-|---|---|---|
-| May a stage grow to about 54 x 44 px, with balls of 28 px that stand across the arch, in place of the passed 8 px plates and 13 px balls along it? | Lead · Design, with r4 | 2026-12-22 |
-| May a stage be fully lit at half charge, instead of glowing with its voltage? Only then can the front be read up to the shift point | Lead · Design, with r4 | 2026-12-22 |
-| May the clutch darken the supply lug only, so that r2's dim of the whole ladder goes? | Lead · Design, with r4 | 2026-12-22 |
-| May the main arc's core be 10 px, as on reference 16, in place of the 2 px of the brief and of r2, inside the 3,000 px²? | Lead · Design, with r4 | 2026-12-22 |
-| Which parts get the brighter levels of a recreation: the sphere (reference 16), the balls (05), the plates (01)? The rule is settled: a part that copies a named photo may have them once R0 says yes, every other part keeps 0.20 and 0.35 (general answer A in the rulings file) | Lead · Design, with r4 | 2026-12-22 |
+None. The five of 2026-12-22 are answered (no. 238 to 242): the size of a stage, its light, the clutch, the main arc and the brighter parts all stand in item 1.

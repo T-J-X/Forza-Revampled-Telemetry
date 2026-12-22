@@ -13,7 +13,7 @@
 
 ## Next action
 
-Make the dash's worktree from `origin/main` (slug `dash-golden-angle`), then write one tray of stones into its empty recipe and render it: the pointed stone, a lozenge of 44 x 29 px, in its socket, in sixteen turns and three sizes, unlit and lit, in three light keys. The proof is its 1:1 crop beside reference 07 and the rubies of `07-gear-train-wheels.png`.
+Make the dash's worktree from `origin/main` (slug `dash-golden-angle`), then write one tray of stones into its empty recipe and render it: the pointed stone, a lozenge of 44 x 29 px for now (item 2 sizes each stone to its own pitch), in its socket, in sixteen turns and three sizes, unlit and lit, in three light keys. The proof is its 1:1 crop beside reference 07 and the rubies of `07-gear-train-wheels.png`.
 
 ## Left, in order
 
@@ -26,15 +26,18 @@ Done when: one lit and one unlit stone stand at 1:1 on one sheet with reference 
 ### 2. The field and its tests
 Lane: a build slot
 Bring over the longer `RESEARCH.md` from `origin/claude/orch-abstract-685073` first: the layout is in it. Then write the field in a file without the painter: positions, keyhole and ellipse, the lit order from the tips inward, the angle spring, the contrast rule and a flash count.
-Done when: tests at 60, 120 and 144 Hz prove 889 and 1,594 seeds, the 34 and 55 spokes and the order of drawing, and a 1 g step and a 0.8 g slalom with every stone lit stay under 25% of a 10-degree field in both views.
+- The spacing grows with the seeds, as on a real head (Lead · Design, 2026-12-22, no. 267). So c·√n, the rule for seeds of one size, is out. With a spacing from 22 to 32 px the 34 spokes start at 137 px instead of 192, with at least a third more seeds and a faster rim. Compute again every count, radius, stone size and speed that these pages give for c·√n.
+- In a quick turn the stones slide and lose contrast. No cross-fade: it shows two fields at once and falls behind the car. The proof is the flash count: under 25% of a 10-degree field in both views, for a 1 g step and for a 0.8 g slalom (Lead · Design, 2026-12-22, no. 268).
+
+Done when: tests at 60, 120 and 144 Hz prove the seed count of each view, the 34 and 55 spokes and the order of drawing, and that flash count holds with every stone lit.
 - Done: no
 
 ### 3. Board round 2 and R0, asked once
 Lane: Penpot, a review
 One page, `07 · GoldenAngle`, holds every open point:
-- the field in the tray's stones, nearly touching, one narrow ramp, the unlit stones light enough to show the arms; once on c·√n and once with a spacing that grows as the stones do;
+- the field in the tray's stones, nearly touching, one narrow ramp, the unlit stones light enough to show the arms, with the spacing that grows as the stones do (item 2);
 - the rev limiter in the rim in the four states of AGENTS.md, in place of the ten petals, the seeds lighting inward from both tips; no seed turns orange;
-- one frame in the middle of a turn, with falling contrast and with the cross-fade;
+- one frame in the middle of a turn, with the falling contrast (item 2);
 - all type from the Abstract set, no slit in its "5", power moved or larger, "kW" and the small labels over 18 px, mph shown, and the Porsche logo from `assets/logos/` or the name TJX in place of the grey word;
 - dish, sockets, rim and keyhole as one object, lit from one side.
 
@@ -60,7 +63,7 @@ Done when: a recording of a right-hand corner in the game confirms which side sh
 
 ### 7. Verify
 Lane: the 3070, WSL goldens
-Done when: a slalom shows no spin or shake, the flash audit passes on a held limiter and on that slalom, 1,594 seeds hold the CPU and GPU budgets in the hood, and the goldens match twice on WSL lavapipe.
+Done when: a slalom shows no spin or shake, the flash audit passes on a held limiter and on that slalom, all the seeds of the hood hold the CPU and GPU budgets, and the goldens match twice on WSL lavapipe.
 - Done: no
 
 ### 8. Handover, closing review, panel, merge
@@ -72,7 +75,7 @@ Done when: every closing line is answered, orch-abstract has run the six-lead pa
 
 - Write the tray into the recipe, then dish, rim and keyhole for each view. Count the stone's facets: a table, eight above and eight below.
 - Write the field file and its tests (item 2), and the dash's row for the [telemetry matrix](../../../../../docs/TELEMETRY_USAGE_MATRIX.md): it lists only rpm, highest rpm, gear and speed today.
-- Change a copy of `ga_board.mjs` to place stone pictures instead of circles, lit from the tips inward, with both spacings: it computes the board's field.
+- Change a copy of `ga_board.mjs` to place stone pictures instead of circles, lit from the tips inward, with the spacing that grows (item 2): it computes the board's field.
 - Find two free photos with a known licence, small stones set close together and one lozenge or marquise cut from above, and put them in `research\references\` with their source. There is none there, and Asset check passes no stone without a named real photo.
 - Measure seeds on reference 07 near the core and at the rim. Half-way out, 59 of them are 1.6 times as long as wide and lie about 8° off the radius (2026-12-22); the other two rings show how the lozenge changes.
 - Write the R0 request: each round 1 finding and where the new board answers it, with reference 07 beside the field, because from the front the pointed seed is a lozenge.
@@ -81,6 +84,4 @@ Done when: every closing line is answered, orch-abstract has run the six-lead pa
 
 | Question | Who answers | Since |
 |---|---|---|
-| c·√n is the rule for seeds of one size ([ABOP, page 101](https://algorithmicbotany.org/papers/abop/abop-ch4.pdf)), and the seeds grow toward the rim (ruled 2026-12-22). May the spacing grow with them, as on a real head? From 22 to 32 px the 34 spokes would start at 137 px instead of 192, with a third more seeds and a faster rim | Lead · Design, at R0 | 2026-12-22 |
-| In a quick turn: stones that slide and lose contrast, or a cross-fade between held angles? | Lead · Design, at R0 | 2026-12-22 |
 | 0.25 or 0.38 degrees per g, so that a road car reaches the arms? At 0.38 every stone runs half as fast again | orch-abstract, at R0 | 2026-11-28 |
