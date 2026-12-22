@@ -124,16 +124,21 @@ pub fn light_weights(angle: f32) -> [f32; KEYS] {
 /// Draws `set` over `rect` (rest key at full strength, the swing keys on top at their weights),
 /// tinted. False when the rest key is missing.
 pub fn blend(p: &mut Painter<'_>, set: &Set, rect: Rect, tint: Color, w: [f32; KEYS]) -> bool {
+    blend_in(p, set, &Shape::rect(rect), rect, tint, w)
+}
+
+/// As [`blend`], but only the part of the picture that lies in `shape`.
+pub fn blend_in(p: &mut Painter<'_>, set: &Set, shape: &Shape<'_>, rect: Rect, tint: Color, w: [f32; KEYS]) -> bool {
     let Some(base) = set[0] else {
         return false;
     };
-    p.fill(&Shape::rect(rect), ImagePaint::new(base, rect).tint(tint));
+    p.fill(shape, ImagePaint::new(base, rect).tint(tint));
     for (image, weight) in set.iter().zip(w).skip(1) {
         if let Some(image) = image {
             if weight > 0.003 {
                 p.scoped(|p| {
                     p.set_opacity(weight.min(1.0));
-                    p.fill(&Shape::rect(rect), ImagePaint::new(*image, rect).tint(tint));
+                    p.fill(shape, ImagePaint::new(*image, rect).tint(tint));
                 });
             }
         }

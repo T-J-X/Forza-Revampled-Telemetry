@@ -88,6 +88,11 @@ const HEAT: [HeatStop; 7] = [
     (0.88, [0.178, 0.828, 1.0], [0.011, 0.057, 0.561]),
     (1.00, [0.133, 1.0, 1.0], [0.008, 0.076, 0.522]),
 ];
+/// The screwed tabs that lie on the rev ring (the recipe's `tab`): their places, half their width and where they
+/// begin (shares of R). The heat runs under them.
+const TAB_DEG: [f32; 4] = [45.0, 135.0, 225.0, 315.0];
+const TAB_HALF: f32 = 0.0585;
+const TAB_FROM: f32 = 0.4875;
 /// On the limiter the whole ring holds one steady red.
 const HEAT_LIMITER: [HeatStop; 3] = [
     (0.00, [1.0, 0.241, 0.248], [0.383, 0.016, 0.017]),
@@ -444,7 +449,9 @@ impl BugattiTourbillon {
         self.draw_plate(p, &pal, w);
         self.draw_movement(p, w);
         self.draw_speed_scale(p, &pal);
-        self.draw_heat(p);
+        if self.draw_heat(p) {
+            self.draw_tabs(p, w);
+        }
         self.draw_rev_print(p, &pal);
         self.draw_line(p, &pal);
         self.draw_rubies(p);
@@ -561,12 +568,12 @@ impl BugattiTourbillon {
     /// The raised rev ring heats up behind the rev hand (TJX, 2026-12-16: "add out own unique 100x
     /// better than the original spin on things"): the steel takes the colours a blued hand passes
     /// through, straw at low revs to blue at the shift point, and ends in a crisp edge at the revs.
-    /// On the limiter the whole heated part holds one steady red (RL13).
-    fn draw_heat(&self, p: &mut Painter<'_>) {
+    /// On the limiter the whole heated part holds one steady red (RL13). False while nothing is hot.
+    fn draw_heat(&self, p: &mut Painter<'_>) -> bool {
         let from = self.scale.angle(0.0);
         let to = self.scale.angle(self.rev.value());
         if to - from < 0.2 {
-            return;
+            return false;
         }
         let hottest = self.band().map_or(self.scale.top(), |(shift, _)| shift);
         let reach = (self.scale.angle(hottest) - from).max(1.0);
@@ -590,6 +597,19 @@ impl BugattiTourbillon {
             p.set_blend(BlendMode::Screen);
             p.fill(&ring, light);
         });
+        true
+    }
+
+    /// The plate's four tabs once more, over the heat: they are steel of their own and lie on the ring.
+    fn draw_tabs(&self, p: &mut Painter<'_>, w: [f32; KEYS]) {
+        let tint = Color::WHITE.intensity(self.metal());
+        for deg in TAB_DEG {
+            let side = at(Vec2::ZERO, TAB_HALF * R, deg + 90.0);
+            let (near, far) = (at(C, TAB_FROM * R, deg), at(C, HEAT_R.1 * R + 1.0, deg));
+            let points = [near - side, near + side, far + side, far - side];
+            let tab = Shape::Polygon { points: &points };
+            art::blend_in(p, &self.art.plate, &tab, art::PLATE, tint, w);
+        }
     }
 
     /// The raised ring's figures (thousands; those at or past the limiter red) and its legend.

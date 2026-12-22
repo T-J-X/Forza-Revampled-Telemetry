@@ -168,6 +168,11 @@ const SKIN_CARBON_TILE: f32 = 900.0;
 /// The plate's exposure before the highlight roll-off (linear scale, on the light as it would
 /// be at 0 stops): the brushed aluminium body lands at about 0.30 (board v2.9 R0).
 const PLATE_EXPOSURE: f32 = 0.38;
+/// The photo's contrast: tones spread by this power round [`CONTRAST_MID`] (linear) before the roll-off. A light
+/// set straight onto the casting gave the photo's middle greys with flatter shadows and rims (2026-12-22).
+const CONTRAST: f32 = 1.3;
+/// The tone the contrast leaves alone: the housing's median on reference 02.
+const CONTRAST_MID: f32 = 0.24;
 /// Raw linear luminance (at 0 stops) from which a mirror glint becomes a streak (fully at
 /// [`STREAK_TO`]).
 const STREAK_FROM: f32 = 1.6;
@@ -1319,7 +1324,7 @@ mod m {
     /// The X arms' and hub plate's broad faces: grained steel at 0.10 to 0.12 on the plate, so the
     /// white hands stand off them by 4.5:1 (Lead · Design, 2026-12-16 13:40).
     pub fn bridge_steel() -> Mat {
-        mat::sunray(tone([0.24, 0.243, 0.252]))
+        mat::sunray(tone([0.295, 0.299, 0.31]))
             .set("aniso", 0.6)
             .rough(0.35)
             .set("grain", 0.8)
@@ -1329,7 +1334,7 @@ mod m {
     /// The bright rev ring and the fine lips: turned steel (reference 02), whose
     /// grooves throw one bright sweep towards the light and one away from it.
     pub fn rev_ring() -> Mat {
-        mat::spun(tone([0.31, 0.316, 0.33]))
+        mat::spun(tone([0.216, 0.22, 0.23]))
             .rough(0.2)
             .set("across", true)
             .named("rev_ring")
@@ -1364,7 +1369,7 @@ mod m {
         let lacquer = match super::skin().as_str() {
             "rose_gold" => [0.040, 0.075, 0.190],
             "burnt_titanium" => [0.105, 0.060, 0.150],
-            _ => [0.075, 0.076, 0.082],
+            _ => [0.135, 0.137, 0.147],
         };
         mat::spun(lacquer).rough(0.42).set("across", true).named("number_ring")
     }
@@ -1536,30 +1541,46 @@ fn screw(sc: &mut Scene, name: &str, at: [f32; 2], z: f32, r: f32, deg: f32) {
 /// brightness of each, evenly round the screen clockwise from 12 o'clock (1: a flat mirror shows plain white).
 type LampRing<'a> = (f32, f32, &'a [f32]);
 
-/// The cabin's light on reference 02. Starting values, set by hand on 2026-12-22: the fit of the light study
-/// (`BUGATTI_SKIN=lamps`, every lamp alone over the casting) replaces them.
-const CABIN: [LampRing<'static>; 5] = [
-    (90.0, 0.34, &[0.30]),
-    (80.0, 0.42, &[0.45, 0.35, 0.25, 0.20, 0.20, 0.25, 0.35, 0.40]),
+/// The cabin's light on reference 02, fitted on 2026-12-22: each lamp was rendered alone over the casting
+/// (`BUGATTI_SKIN=lamps`), and this is the smooth sky whose housing comes nearest to the photo's.
+const CABIN: [LampRing<'static>; 7] = [
+    (90.0, 0.46, &[0.03]),
+    (78.0, 0.48, &[5.05, 0.34, 1.32, 0.05, 0.00, 2.26]),
     (
         66.0,
-        0.62,
-        &[0.55, 0.40, 0.25, 0.20, 0.20, 0.20, 0.20, 0.30, 0.40, 0.50],
+        0.47,
+        &[2.37, 0.00, 0.00, 0.85, 0.00, 1.41, 1.38, 0.00, 1.53, 0.13, 0.59, 0.00],
     ),
     (
-        50.0,
-        0.85,
-        &[0.60, 0.50, 0.30, 0.20, 0.20, 0.30, 0.20, 0.20, 0.35, 0.50],
+        54.0,
+        0.51,
+        &[
+            1.52, 1.63, 0.00, 0.00, 0.25, 0.00, 0.00, 0.45, 0.00, 0.00, 0.06, 0.51, 0.00, 0.00, 2.17, 0.00,
+        ],
+    ),
+    (
+        42.0,
+        0.65,
+        &[
+            0.58, 4.55, 2.14, 1.78, 2.67, 0.82, 0.52, 0.08, 0.30, 0.13, 1.33, 0.37, 0.38, 0.09, 0.35, 1.77,
+        ],
     ),
     (
         30.0,
-        1.05,
-        &[0.70, 0.80, 0.60, 0.30, 0.30, 0.50, 0.30, 0.20, 0.40, 0.60],
+        0.76,
+        &[
+            0.00, 0.00, 0.00, 1.71, 2.59, 4.26, 0.16, 0.00, 0.00, 1.52, 0.00, 0.00, 0.00, 0.00, 0.00, 0.26,
+        ],
+    ),
+    (
+        15.0,
+        1.14,
+        &[1.02, 1.97, 2.81, 1.87, 0.46, 2.73, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00],
     ),
 ];
 
-/// The studio surround under [`CABIN`]'s lamps.
-const CABIN_SKY: f32 = 0.0;
+/// The studio surround under [`CABIN`]'s lamps, from the same fit.
+const CABIN_SKY: f32 = 0.000;
 
 /// How far the lamps hang from the plate's middle, spans of the plate.
 const LAMP_DIST: f32 = 2.2;
@@ -1574,7 +1595,7 @@ const PLATE_MID: f32 = -40.0;
 const EYE: f32 = 1300.0;
 
 /// Where the light study and the trials go. No asset is touched by either.
-const LOOK_DIR: &str = r"D:\FH6\dashes\bugatti_tourbillon\masters\look";
+const LOOK_DIR: &str = r"D:\FH6\dashes\bugatti_tourbillon\renders\look";
 
 /// One lamp over a plate `span` px wide.
 fn lamp(span: f32, az: f32, el: f32, size: f32, bright: f32) -> Light {
@@ -2906,8 +2927,8 @@ fn save_keys(ctx: &Ctx, sc: &Scene, ims: &[img::Img], file: &str, what: &str, ro
 }
 
 /// The plate's light balance (straight alpha, sRGB-encoded, rendered [`PLATE_STOPS`] down):
-/// back to the light at 0 stops, exposure [`PLATE_EXPOSURE`], then every pixel rolls off under
-/// [`BODY_CAP`], except the brightest raw glints (from [`STREAK_FROM`], fully at
+/// back to the light at 0 stops, exposure [`PLATE_EXPOSURE`], the photo's [`CONTRAST`], then every pixel rolls off
+/// under [`BODY_CAP`], except the brightest raw glints (from [`STREAK_FROM`], fully at
 /// [`STREAK_TO`]), which take the soft [`STREAK_KNEE`] instead. The hue is kept (the linear RGB
 /// is scaled); alpha is untouched.
 fn balance_plate(im: &mut img::Img) {
@@ -2944,7 +2965,7 @@ fn balance_plate(im: &mut img::Img) {
             continue;
         }
         let y = y_m * stops;
-        let z = y * PLATE_EXPOSURE;
+        let z = CONTRAST_MID * (y * PLATE_EXPOSURE / CONTRAST_MID).powf(CONTRAST);
         let s = ((y - STREAK_FROM) / (STREAK_TO - STREAK_FROM)).clamp(0.0, 1.0);
         let s = s * s * (3.0 - 2.0 * s);
         let base = roll(z, BODY_CAP);
@@ -3497,9 +3518,12 @@ mod tests {
             balance_plate(&mut im);
             img::srgb_decode(im.get(0, 0, 0))
         };
-        // The body (0 stops: 0.8 -> 0.30 at exposure 0.38) and a body highlight under the cap.
+        // The body: the photo's middle grey stays, a brighter satin gains by the contrast, a highlight keeps
+        // under the cap.
         let stops = 2f32.powf(PLATE_STOPS);
-        assert!((px(0.8 * stops) - 0.304).abs() < 0.01, "{}", px(0.8 * stops));
+        let mid = px(CONTRAST_MID / PLATE_EXPOSURE * stops);
+        assert!((mid - CONTRAST_MID).abs() < 0.005, "{mid}");
+        assert!((px(0.8 * stops) - 0.326).abs() < 0.01, "{}", px(0.8 * stops));
         assert!(px(1.3 * stops) < 0.7);
         // Streaks: rising but soft, never over 0.75 (board v2.9 R0 fix 2), a mid streak under the tips.
         let (a, b, c) = (px(3.0 * stops), px(6.0 * stops), px(1.0));

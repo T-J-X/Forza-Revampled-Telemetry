@@ -473,11 +473,13 @@ def eye_lean(m, eye):
     lk(nt, flat.outputs[0], add.inputs[1])
     nm = node(nt, 'ShaderNodeVectorMath', operation='NORMALIZE')
     lk(nt, add.outputs[0], nm.inputs[0])
-    to = bs.inputs['Normal']
-    if to.is_linked:
-        b = to.links[0].from_node
-        to = b.inputs['Normal']
-    lk(nt, nm.outputs[0], to)
+    # The clear coat has a normal of its own, which otherwise keeps mirroring one spot. A bump that is linked
+    # to either one stays, on the leaning normal.
+    for name in ('Normal', 'Coat Normal'):
+        to = bs.inputs[name]
+        if to.is_linked:
+            to = to.links[0].from_node.inputs['Normal']
+        lk(nt, nm.outputs[0], to)
 
 def make_mat(d):
     m = BUILDERS.get(d.get('kind'), mat_dielectric)(d)
