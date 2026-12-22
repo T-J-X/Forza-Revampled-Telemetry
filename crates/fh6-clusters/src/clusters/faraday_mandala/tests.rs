@@ -350,6 +350,41 @@ fn the_orange_brightens_along_its_own_hue() {
 }
 
 #[test]
+fn the_lit_band_holds_its_hue_from_wall_to_middle() {
+    // Rule G again: the orange and its hot middle, mixed in light, are salmon half way between them.
+    let d = Drive::new();
+    for (state, rpm) in [
+        ("cruise", 5200.0),
+        ("build-up", 7600.0),
+        ("shift", 8460.0),
+        ("limiter", 8650.0),
+    ] {
+        let mut c = bare();
+        for _ in 0..3 {
+            d.step(&mut c, &revs(rpm), 1.0 / 60.0);
+        }
+        let [wall, half, middle] = c.band_across();
+        let hue = wall.to_oklch().h;
+        let mut before = 0.0;
+        for i in 0..=20_u8 {
+            let t = f32::from(i) / 10.0;
+            let light = if t < 1.0 {
+                wall.lerp(half, t)
+            } else {
+                half.lerp(middle, t - 1.0)
+            };
+            let off = Oklch::hue_distance(light.to_oklch().h, hue);
+            assert!(off < 2.0, "{state}, {t} in: {light} is {off} degrees off");
+            assert!(
+                light.luminance() > before,
+                "{state}, {t} in: the band dips on its way in"
+            );
+            before = light.luminance();
+        }
+    }
+}
+
+#[test]
 fn every_brand_keeps_the_family_shift_and_builds_up_in_another_hue() {
     // Rules F and G. The brand keeps its secondary and accent, and its primary when that is far
     // enough from the shift orange.

@@ -193,6 +193,8 @@ const SHIFT_CORE_LUMA: f32 = 0.66;
 /// no saturated red.
 const LIMIT_LUMA: f32 = 0.7;
 const LIMIT_CORE_LUMA: f32 = 0.9;
+/// The band's light at its two walls, as a share of its body's.
+const BAND_WALL: f32 = 0.7;
 /// v22: the strobe is the band's last stretch at the limiter end (degrees): at R 230 a 9° arc
 /// at the scale's 4:30 end stands about 30 px tall, under RL13's 42.
 const STROBE_DEG: f32 = 9.0;
@@ -559,6 +561,20 @@ impl FaradayMandala {
         }
     }
 
+    /// The band's light across its width: at its walls, half way in, and in its middle.
+    fn band_across(&self) -> [Color; 3] {
+        let (body, middle) = self.band_light();
+        let wall = body.intensity(BAND_WALL);
+        let half = if self.limiter_look() {
+            self.hot.limit_half
+        } else if self.at_shift() {
+            self.hot.shift_half
+        } else {
+            wall.lerp(middle, 0.5)
+        };
+        [wall, half, middle]
+    }
+
     /// What the metal mirrors of the band: its colour, how far the lamp over the dish takes it, and
     /// the metal's share of the light. On the limiter the colour is the white-hot one held at the
     /// shift colour's light, so the cut's first frame is no flare.
@@ -912,12 +928,12 @@ impl FaradayMandala {
         // The band's light for its state (`band_light`), added as light over the rendered acrylic,
         // as lamps behind a diffuser are, so the diffuser's surface still shows. In the limiter look
         // the strobe's stretch is drawn lit or dark on its own (`lit_sweep`).
-        let (c, hot) = self.band_light();
+        let (c, _) = self.band_light();
         let body = self.lit_sweep(g);
         p.scoped(|p| {
             p.set_blend(BlendMode::Add);
             if body * g.band_r >= 1.0 {
-                Self::draw_lit_arc(p, g, c, hot, body);
+                Self::draw_lit_arc(p, g, c, self.band_across(), body);
             }
             if self.limiter_look() {
                 Self::draw_strobe(p, g, pal.roles.ink, Self::strobe_sweep(g), self.strobe_light());
@@ -941,9 +957,9 @@ impl FaradayMandala {
     }
 
     /// The lit arc of the band in colour `c` over `sweep` (radians) from the arc's start: its body
-    /// with a soft glow round it (sigma 0.3 of the band's width, about 5 px), its middle `hot`, and
-    /// both ends feathered.
-    fn draw_lit_arc(p: &mut Painter<'_>, g: &Geom, c: Color, hot: Color, sweep: f32) {
+    /// with a soft glow round it (sigma 0.3 of the band's width, about 5 px), its light `across` its
+    /// width (`band_across`), and both ends feathered.
+    fn draw_lit_arc(p: &mut Painter<'_>, g: &Geom, c: Color, across: [Color; 3], sweep: f32) {
         // Both ends feather over `FEATHER_DEG`, as a lamp leaks into its neighbour under the
         // diffuser: the start at 0 rpm too, so the arc never starts on a hard cut (closing panel
         // v15, finding 48).
@@ -972,12 +988,15 @@ impl FaradayMandala {
         let inner = g.band_r - g.band_w * 0.5;
         // Below the shift the middle keeps the band's hue: lerping it towards the ink washed the
         // shift orange to salmon (v16d panel, D10). From the shift only the middle runs hot.
+        let [wall, half, middle] = across;
         p.fill(
             &arc,
             Gradient::radial(g.dish, outer)
-                .stop(inner / outer, c.intensity(0.7))
-                .stop(g.band_r / outer, hot)
-                .stop(1.0, c.intensity(0.7)),
+                .stop(inner / outer, wall)
+                .stop(0.5 * (inner + g.band_r) / outer, half)
+                .stop(g.band_r / outer, middle)
+                .stop(0.5 * (g.band_r + outer) / outer, half)
+                .stop(1.0, wall),
         );
     }
 
@@ -1321,21 +1340,28 @@ fn brighten(c: Color, ink: Color, luma: f32) -> Color {
     at(high)
 }
 
-/// The shift colour made hot (rule G): the shift band's middle, and the limiter's body and middle.
-/// Worked out once for each palette, not on every frame.
+/// The shift colour made hot (rule G): the shift band's middle, the limiter's body and middle, and
+/// the band half way from its walls to its middle in both. A mix of the orange and its hot middle
+/// is salmon, so that half way point has a colour of its own on the orange's hue. Worked out once
+/// for each palette, not on every frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Hot {
+    shift_half: Color,
     shift_core: Color,
     limit: Color,
+    limit_half: Color,
     limit_core: Color,
 }
 
 impl Hot {
     fn of(pal: &Palette) -> Self {
         let to = |luma| brighten(pal.shift, pal.roles.ink, luma);
+        let half = |body: f32, core: f32| to(0.5 * (BAND_WALL * body + core));
         Self {
+            shift_half: half(at_luminance(pal.shift, 1.0).luminance(), SHIFT_CORE_LUMA),
             shift_core: to(SHIFT_CORE_LUMA),
             limit: to(LIMIT_LUMA),
+            limit_half: half(LIMIT_LUMA, LIMIT_CORE_LUMA),
             limit_core: to(LIMIT_CORE_LUMA),
         }
     }
@@ -1356,10 +1382,12 @@ fn own_palette(given: &Palette, tokens: &Tokens) -> Palette {
     own
 }
 
-/// An arc of `sweep` from `start` (radians) whose ends fade over `feather`: three steps at each end
-/// as (start, sweep, share of the light), and the full-light body between them as (start, sweep).
-/// `feather` is cut to a third of the sweep.
-fn feathered(start: f32, sweep: f32, feather: f32) -> ([(f32, f32, f32); 6], (f32, f32)) {
+/// A piece of a lit arc: its start and sweep (radians) and its share of the light.
+type ArcPiece = (f32, f32, f32);
+
+/// An arc of `sweep` from `start` (radians) whose ends fade over `feather`: three steps at each end,
+/// and the full-light body between them as (start, sweep). `feather` is cut to a third of the sweep.
+fn feathered(start: f32, sweep: f32, feather: f32) -> ([ArcPiece; 6], (f32, f32)) {
     let feather = feather.min(sweep / 3.0).max(0.0);
     let step = feather / 3.0;
     let ends = core::array::from_fn(|i| {

@@ -14,9 +14,9 @@
 //! - **The lamp band,** R 222 to 238: a bar of black acrylic in that groove, crowned, with rolled
 //!   edges ([`band_profile`]). It is black when off; the cluster lights the rpm on it. It was a
 //!   frosted opal until v22 (Lead · Design, question 271, 2026-12-22: no speckle, no frost).
-//! - **The pods and necks:** brushed gunmetal, one machined body. The pods have a low crown
-//!   ([`pod_mesh`]), the necks a barrel top ([`neck_mesh`]), so the light changes across them, and
-//!   a facet cut into the bare metal draws one bright line round them ([`edge_steps`]). Each pod
+//! - **The pods and necks:** gunmetal, the pods brushed and the necks bead-blasted. The pods have a
+//!   low crown ([`pod_mesh`]), the necks a barrel top ([`neck_mesh`]), so the light changes across
+//!   them, and a facet cut into the bare metal draws one bright line round them ([`edge_steps`]). Each pod
 //!   holds an anti-reflection black window behind a sloped, polished edge ([`window_edge_mesh`]);
 //!   the cluster writes the rpm (left) and the speed (right) into it.
 //! - **The brim,** R 94 to 97: a thin chrome edge round the still middle, with one facet that falls
@@ -196,16 +196,18 @@ const LAMP_SOFT_DEG: f32 = 0.35;
 /// Exposure of the plates (stops). Every metal has its measured reflectance and the lights are set
 /// for that; this is what brings the plates down to the 20% a static part may show.
 const EXPOSURE: f32 = -4.5;
-/// The brim is exposed a stop lower: it stays darker than the gear and the lit band.
-const BRIM_EXPOSURE: f32 = EXPOSURE - 1.0;
+/// The brim is exposed two stops lower: its one glint is a tenth of so thin a ring, and it stays
+/// darker than the gear and the lit band.
+const BRIM_EXPOSURE: f32 = EXPOSURE - 2.0;
 /// Roughness of the finishes, chosen on the light sheet of 2026-12-22 (`_look-plate-v25` on the
 /// FH6 drive): soft enough that a light becomes a glow with a beginning and an end. The lip's two
-/// polished rolls, its spun land, the brushed gunmetal, the windows' edges, and the acrylic's body
-/// and clear coat.
+/// polished rolls, its spun land, the brushed pods, the blasted necks, the windows' edges, and the
+/// acrylic's body and clear coat.
 const LIP_INNER_ROUGH: f32 = 0.18;
 const LIP_OUTER_ROUGH: f32 = 0.22;
 const LAND_ROUGH: f32 = 0.34;
 const POD_ROUGH: f32 = 0.34;
+const NECK_ROUGH: f32 = 0.38;
 const EDGE_ROUGH: f32 = 0.2;
 const ACRYLIC_ROUGH: (f32, f32) = (0.2, 0.1);
 
@@ -249,7 +251,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         (
             hardware_scene(),
             "hardware",
-            "the dish hardware: turned chrome lip, spun gunmetal groove, black acrylic lamp band, two brushed gunmetal pods with recessed anti-reflection black windows, joined by crowned necks",
+            "the dish hardware: turned chrome lip, spun gunmetal groove, black acrylic lamp band, two brushed gunmetal pods with recessed anti-reflection black windows, joined by bead-blasted necks",
             "drawn at full strength round the live metal, under the lit band and the readouts; the cluster shows the azimuth nearest the virtual light",
         ),
         (
@@ -435,17 +437,25 @@ fn edge_inset() -> f32 {
     (POD[2] - WINDOW[2]) * 0.5 - EDGE_MARGIN
 }
 
+/// One closed ring of a mesh: its points, and the material slot of the faces that lead to it.
+type Ring = (Vec<[f32; 3]>, u8);
+
+/// The ring along `outline` at the height `z`.
+fn level(outline: Outline, z: f32, slot: u8) -> Ring {
+    (outline.points.into_iter().map(|[x, y]| [x, y, z]).collect(), slot)
+}
+
 /// A smooth mesh through closed `rings` with the same number of points, outermost first, open in
-/// the middle. A ring is its outline, its height and the material slot of the faces that lead to it.
-fn ring_mesh(rings: impl IntoIterator<Item = (Outline, f32, u8)>) -> Mesh {
+/// the middle.
+fn ring_mesh(rings: impl IntoIterator<Item = Ring>) -> Mesh {
     let mut m = Mesh {
         smooth: true,
         ..Mesh::default()
     };
     let mut last: Option<(u32, u32)> = None;
-    for (ring, z, slot) in rings {
-        let (first, n) = (m.verts.len() as u32, ring.points.len() as u32);
-        m.verts.extend(ring.points.into_iter().map(|[x, y]| [x, y, z]));
+    for (ring, slot) in rings {
+        let (first, n) = (m.verts.len() as u32, ring.len() as u32);
+        m.verts.extend(ring);
         if let Some((a, _)) = last.filter(|&(_, k)| k == n) {
             m.faces
                 .extend((0..n).map(|i| vec![a + i, a + (i + 1) % n, first + (i + 1) % n, first + i]));
@@ -456,23 +466,42 @@ fn ring_mesh(rings: impl IntoIterator<Item = (Outline, f32, u8)>) -> Mesh {
     m
 }
 
-/// A pod on side `sx`, open under its window: a wall down past the necks, the bright edge (slot 1),
-/// then a low crown (slot 0), so the light changes across its frame as on a machined housing.
+/// The rounded rectangle `[centre x, width, height, corner radius]`, mirrored to side `sx` and
+/// grown by `by` on every side.
+fn rounded([cx, w, h, r]: [f32; 4], sx: f32, by: f32) -> Outline {
+    Outline::rrect(sx * cx, 0.0, w + 2.0 * by, h + 2.0 * by, r + by, POD_SEGS)
+}
+
+/// How far `(x, y)` lies inside such a rounded rectangle (negative outside it).
+fn inset([x, y]: [f32; 2], [cx, w, h, r]: [f32; 4]) -> f32 {
+    let (u, v) = ((x.abs() - cx).abs() - (0.5 * w - r), y.abs() - (0.5 * h - r));
+    r - u.max(0.0).hypot(v.max(0.0)) - u.max(v).min(0.0)
+}
+
+/// A pod on side `sx`, open at its window: a wall down past the necks, the bright edge (slot 1),
+/// then a low crown (slot 0), so the light changes across its frame as on a machined housing. The
+/// frame is 26 px wide over the window and 11 px at its ends, so its rings run from the pod's
+/// outline to the window's edge, and end just under that edge.
 fn pod_mesh(sx: f32) -> Mesh {
-    let [cx, w, h, r] = POD;
-    let ring = |d: f32| Outline::rrect(sx * cx, 0.0, w - 2.0 * d, h - 2.0 * d, r - d, POD_SEGS);
-    let face = [0.02_f32, 0.08, 0.18, 0.3, 0.45, 0.6, 0.8].map(|t| EDGE_W + (POD_REACH - EDGE_W) * t);
+    let outer = rounded(POD, sx, -EDGE_W).points;
+    let inner = rounded(WINDOW, sx, EDGE_MARGIN - 0.3).points;
+    let face = [0.02_f32, 0.08, 0.18, 0.3, 0.45, 0.6, 0.8, 1.0].map(|t| {
+        let across = |(a, b): (&[f32; 2], &[f32; 2])| {
+            let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+            [p[0], p[1], pod_height(inset(p, POD))]
+        };
+        (outer.iter().zip(&inner).map(across).collect(), 0)
+    });
     ring_mesh(
-        std::iter::once((ring(0.0), -POD_LIFT, 1))
-            .chain(edge_steps().map(|d| (ring(d), pod_height(d), 1)))
-            .chain(face.map(|d| (ring(d), pod_height(d), 0))),
+        std::iter::once(level(rounded(POD, sx, 0.0), -POD_LIFT, 1))
+            .chain(edge_steps().map(|d| level(rounded(POD, sx, -d), pod_height(d), 1)))
+            .chain(face),
     )
 }
 
 /// The polished edge of the window on side `sx`: up over a small roll, then a slope down to the
 /// glass.
 fn window_edge_mesh(sx: f32) -> Mesh {
-    let [cx, w, h, r] = WINDOW;
     let (m, foot) = (EDGE_MARGIN, pod_height(edge_inset()));
     let steps = [
         (-0.6_f32, -2.0_f32),
@@ -485,11 +514,7 @@ fn window_edge_mesh(sx: f32) -> Mesh {
         (m + 0.2, -EDGE_DEPTH),
         (m + 0.2, -EDGE_DEPTH - 2.1),
     ];
-    ring_mesh(steps.map(|(d, z)| {
-        let grow = 2.0 * (m - d);
-        let ring = Outline::rrect(sx * cx, 0.0, w + grow, h + grow, r + m - d, POD_SEGS);
-        (ring, foot + z, 0)
-    }))
+    ring_mesh(steps.map(|(d, z)| level(rounded(WINDOW, sx, m - d), foot + z, 0)))
 }
 
 /// A neck on side `sx`: a bar with the bright edge along both sides (slot 1) and a barrel top (slot
@@ -668,7 +693,15 @@ fn hardware_scene() -> Scene {
             .set("coat_rough", ACRYLIC_ROUGH.1)
             .named("fm_band")],
     ));
-    let gunmetal = |name: &str| grained(mat::brushed(metal::GUNMETAL).set("grain", 0.5), POD_ROUGH, name);
+    // One metal in two finishes, so the pods and the necks read as two parts: brushed and blasted.
+    let brushed = || grained(mat::brushed(metal::GUNMETAL).set("grain", 0.5), POD_ROUGH, "fm_pod");
+    let blasted = || {
+        mat::machined_alu()
+            .color(metal::GUNMETAL)
+            .rough(NECK_ROUGH)
+            .set("grain", 0.6)
+            .named("fm_neck")
+    };
     let cut_edge = || lip_chrome("fm_cut_edge", EDGE_ROUGH);
     for (side, sx) in [("l", -1.0_f32), ("r", 1.0)] {
         let at = [0.0, 0.0];
@@ -678,7 +711,7 @@ fn hardware_scene() -> Scene {
             at,
             0.0,
             neck_mesh(sx),
-            vec![gunmetal("fm_neck"), cut_edge()],
+            vec![blasted(), cut_edge()],
         ));
         s.add(Part::extrude(
             &part("neck_joint"),
@@ -693,7 +726,7 @@ fn hardware_scene() -> Scene {
             at,
             0.0,
             pod_mesh(sx),
-            vec![gunmetal("fm_pod"), cut_edge()],
+            vec![brushed(), cut_edge()],
         ));
         s.add(Part::mesh(
             &part("window_edge"),
@@ -972,15 +1005,13 @@ mod tests {
             for m in [&pod, &edge] {
                 assert_eq!(m.faces.len(), m.verts.len() - ring, "a gap between two rings");
             }
-            // The pod's innermost ring lies under the edge, outside the glass.
-            let half_h = pod.verts[pod.verts.len() - ring..]
-                .iter()
-                .map(|v| v[1].abs())
-                .fold(0.0, f32::max);
-            assert!(
-                half_h > WINDOW[2] * 0.5 && half_h < WINDOW[2] * 0.5 + EDGE_MARGIN,
-                "{half_h}"
-            );
+            // The pod stays off the glass all the way round, its ends too, and its innermost ring
+            // lies just under the edge.
+            for (i, v) in pod.verts.iter().enumerate() {
+                let into = inset([v[0], v[1]], WINDOW) + EDGE_MARGIN;
+                assert!(into < 0.31, "{v:?} lies {into} px inside the edge");
+                assert!(i < pod.verts.len() - ring || into > 0.29, "a gap of {into} px at {v:?}");
+            }
             // The edge rises over the pod's face and falls to under it, so it has a light and a dark side.
             let face = pod_height(edge_inset());
             let (lo, hi) = heights(&edge);
@@ -988,6 +1019,15 @@ mod tests {
         }
         // The crown keeps rising up to the window.
         assert!(pod_height(edge_inset()) > pod_height(10.0) && pod_height(10.0) > pod_height(EDGE_W));
+    }
+
+    #[test]
+    fn the_inset_is_the_distance_from_a_rounded_outline() {
+        for by in [-1.5_f32, 0.0, 6.0] {
+            for [x, y] in rounded(POD, -1.0, -by).points {
+                assert!((inset([x, y], POD) - by).abs() < 1e-3, "({x}, {y}) for {by}");
+            }
+        }
     }
 
     #[test]
