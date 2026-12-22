@@ -2,21 +2,22 @@
 
 ## Now
 
-- Stage: plate v8, the same metal in the film's light. Nothing else goes on before it passes
+- Stage: plate v8, its last render pass; then board v4.5 on it, and the code
+- Plate v8 is as real as TJX's film render at the dash's own size: yes from Lead · Design (22:59 UTC) and the Project Lead (23:09 UTC), 2026-12-22. The last pass brings the lower light from the left, a gleam on the right shoulder, room for the glints, and a small render of the screen with its own edge for the dash without its outside frame. Lead · Design needs no new sheet; Asset check gets the last pass.
 - Plate v7.13 passed Asset check and stage 4 on 2026-12-22 and was taken back the same evening (20:06 UTC): beside TJX's film render its metal is one even light grey sheet, median 0.119 against 0.034 (`D:\FH6\orchestrators\reviewers\film-bar\README.md`). Its shapes, parts, colours, lettering and layout stay passed, and so does board v4.4 with its shift and limiter.
 - Lead · Design's answers stand in [AGENTS.md](AGENTS.md): the band stays red at the limiter, the red figure stays at 1.9:1 at rest, the gilt wheel stays.
 - Needs: the 3070, a build slot, the goldens on GitHub, a panel seat.
 
 ## Next action
 
-Plate v8 (section 2): look tests beside the film render until the answer to "as real?" is yes, then the plate and all its sprites once, Asset check and stage 4. Then board v4.5 on the new plate (`gen55.mjs` is written: the hand's white end has a ridge and two sides), the same hand in the code, and the review set (section 4).
+The last pass of plate v8 waits for the card (`asset-forge build --set pagani_horologerie`, about 11 minutes). When it is there: the gate, `check.py plate`, the film sheet and a look at 1:1, a row to Asset check, then the runtime files. After that board v4.5 on it, with and without the outside frame, each over the two dimmed cars, for Lead · Design; then the frame's switch in the code (written, not committed before the board) and the review set (section 4).
 
 ## Left, in order
 
 ### 1. Board v4.5
 Lane: Penpot, a review
-Board v4.4 (passed) shows the needle, the porthole and the red end as on the car, and the car's own screen, in ten states. v4.5 is the same board on plate v8, with a hand whose white end has two sides and a ridge instead of one flat white. The compact board and the housing come after the merge (section 7).
-Done when: the ten states are on Penpot page 07; the needles lead the figures at the squint in all four states; Lead · Design says yes to the hand.
+Board v4.4 (passed) shows the needle, the porthole and the red end as on the car, and the car's own screen, in ten states. v4.5 is the same board on plate v8, with a hand whose white end has two sides and a ridge instead of one flat white (yes from Lead · Design, 2026-12-22 22:59; in the code), TJX's own logo, and the dash both with and without its outside frame (TJX, 2026-12-22 22:05: "It doesn't always need a frame btw this does look cool as fuck though so always keep as an option"). The compact board comes after the merge (section 7).
+Done when: the ten states are on Penpot page 07; the needles lead the figures at the squint in all four states; the four lines of `reviewers\dimmed\README.md` are yes; Lead · Design says yes to the ground and to the dash without its frame.
 - Done: no
 
 ### 2. Plate v8: the metal of v7.13 in the film's light, with all its sprites, in one job
