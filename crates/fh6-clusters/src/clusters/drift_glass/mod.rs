@@ -48,6 +48,9 @@
 mod drift;
 mod geom;
 mod hardware;
+// The v8 rebuild (`BOARD.md`): its logic lands before its drawing, so only the tests use it yet.
+#[cfg(test)]
+mod kerb;
 
 use crate::common::hero_gear::HeroGear;
 use crate::common::shift::{draw_pod, PodShape, PodStyle};

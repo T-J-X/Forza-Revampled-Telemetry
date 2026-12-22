@@ -152,7 +152,12 @@ impl KerbMap {
     /// Advances one frame of `dt` seconds.
     pub fn update(&mut self, i: &Input, dt: f32) {
         self.contact = i.wheels;
-        let finite = i.pos.iter().chain([&i.side, &i.speed, &i.normal]).all(|v| v.is_finite()) && dt.is_finite();
+        let finite = i
+            .pos
+            .iter()
+            .chain([&i.side, &i.speed, &i.normal])
+            .all(|v| v.is_finite())
+            && dt.is_finite();
         if !finite {
             self.fade(false, 0.0);
             return;
@@ -256,11 +261,14 @@ impl KerbMap {
     /// The touches round the car in the travel frame (m: right, back).
     fn around(&self, pos: [f32; 2], dir: [f32; 2]) -> impl Iterator<Item = [f32; 2]> + '_ {
         let k = self.sign();
-        self.x[..self.len].iter().zip(&self.z[..self.len]).filter_map(move |(x, z)| {
-            let (dx, dz) = (x - pos[0], z - pos[1]);
-            let p = [k * (dx * dir[1] - dz * dir[0]), -(dx * dir[0] + dz * dir[1])];
-            (p[0].abs() < ACROSS_M && p[1].abs() < REACH_M).then_some(p)
-        })
+        self.x[..self.len]
+            .iter()
+            .zip(&self.z[..self.len])
+            .filter_map(move |(x, z)| {
+                let (dx, dz) = (x - pos[0], z - pos[1]);
+                let p = [k * (dx * dir[1] - dz * dir[0]), -(dx * dir[0] + dz * dir[1])];
+                (p[0].abs() < ACROSS_M && p[1].abs() < REACH_M).then_some(p)
+            })
     }
 
     /// The kerb nearest to the car: the nearest touch, then the curve through its neighbours.
@@ -351,9 +359,14 @@ impl KerbMap {
                 foot: [p[0] + across, p[1] - across * slope],
             }
         };
-        [corner(1.0, 1.0), corner(-1.0, 1.0), corner(1.0, -1.0), corner(-1.0, -1.0)]
-            .into_iter()
-            .min_by(|a, b| a.metres.total_cmp(&b.metres))
+        [
+            corner(1.0, 1.0),
+            corner(-1.0, 1.0),
+            corner(1.0, -1.0),
+            corner(-1.0, -1.0),
+        ]
+        .into_iter()
+        .min_by(|a, b| a.metres.total_cmp(&b.metres))
     }
 
     /// True while the strip comes or goes.
@@ -483,7 +496,11 @@ mod tests {
             assert!(line.side > 0.0 && shown > 0.9, "mirror {mirror}: {line:?}");
             let gap = m.gap(0.0).expect("a gap");
             let want = 1.5 + WHEEL_M[0] - HALF_TYRE_M - CORNER_M[0];
-            assert!((gap.metres - want).abs() < 0.1, "mirror {mirror}: {} m, not {want}", gap.metres);
+            assert!(
+                (gap.metres - want).abs() < 0.1,
+                "mirror {mirror}: {} m, not {want}",
+                gap.metres
+            );
         }
     }
 
@@ -499,7 +516,12 @@ mod tests {
             m.gap(side).expect("a gap")
         };
         let (straight, slide) = (gap(0.0, &m), gap(-38.0, &m));
-        assert!(slide.metres < straight.metres - 0.5, "{} to {}", straight.metres, slide.metres);
+        assert!(
+            slide.metres < straight.metres - 0.5,
+            "{} to {}",
+            straight.metres,
+            slide.metres
+        );
         // The nose is left of travel, so the tail's right corner leads towards the kerb.
         assert!(slide.corner[0] > 0.0 && slide.corner[1] > 0.0);
         assert!(slide.foot[0] > slide.corner[0]);
@@ -560,7 +582,13 @@ mod tests {
         // Backwards along a kerb on the car's own left: right of the way it moves.
         let mut m = KerbMap::new();
         let (mut p, mut h) = ([0.0, 0.0], 0.0);
-        drive(&mut m, &mut p, &mut h, (0.0, 20.0, 180.0, 1.0), [true, false, true, false]);
+        drive(
+            &mut m,
+            &mut p,
+            &mut h,
+            (0.0, 20.0, 180.0, 1.0),
+            [true, false, true, false],
+        );
         let (line, _) = m.line().expect("a learned kerb");
         assert!(line.side > 0.0 && line.a > 0.0, "{line:?}");
     }
