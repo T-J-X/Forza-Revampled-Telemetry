@@ -508,6 +508,49 @@ mod tests {
         }
     }
 
+    /// A measured car ([`MEASURED_CARS`]) as the calibration fits it: the plate its rev counter gives.
+    fn calibrated(car: usize) -> AppConfig {
+        let (name, dials, recess) = MEASURED_CARS[car];
+        let plate = Stencil::from_shapes(&dials[..1]).binnacle_fill(fill_half(name), recess);
+        AppConfig {
+            oem_gauge_shapes: plate.expect("a round dial"),
+            ..AppConfig::default()
+        }
+    }
+
+    #[test]
+    fn who_goes_in_where_is_what_the_spec_says() {
+        // The table of docs/design/SCRIM_FIT.md, 2c, in its order: Alpine, Subaru, Skyline, 992, GT-R.
+        const SPEC: [(ClusterTheme, [bool; 5]); 10] = [
+            (ClusterTheme::AmgMbuxSuperscreen, [true, true, true, true, false]),
+            (ClusterTheme::AmgMbuxSupersport, [true, false, true, false, false]),
+            (ClusterTheme::BoschDdu, [true; 5]),
+            (ClusterTheme::Gt7CockpitPro, [false; 5]),
+            (ClusterTheme::LiquidGlass, [false; 5]),
+            (ClusterTheme::PorscheAnalog, [false; 5]),
+            (ClusterTheme::RetroCyber, [false; 5]),
+            (ClusterTheme::TeslaAdas, [false; 5]),
+            (ClusterTheme::ValkyrieLmp1, [true, true, true, true, false]),
+            (ClusterTheme::VisionSpatialGlass, [true, true, true, true, false]),
+        ];
+        let mut wrong = Vec::new();
+        for (theme, goes_in) in SPEC {
+            for (car, spec) in [3, 2, 4, 1, 0].into_iter().zip(goes_in) {
+                let (name, cfg) = (MEASURED_CARS[car].0, calibrated(car));
+                let own = Layout::from_config(&cfg, &Tokens::default(), View::Cockpit, (3840, 2160));
+                let mut any_size = row(theme, &cfg).expect("a row");
+                let fits = place_row(&any_size, &cfg, own).layout != own;
+                any_size.face.least_scale = 0.0;
+                let size = place_row(&any_size, &cfg, own).layout.scale;
+                println!("{theme} in {name}: {size:.3} {}", if fits { "in" } else { "-" });
+                if fits != spec {
+                    wrong.push(format!("{theme} in {name}: {size:.3}"));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:?}");
+    }
+
     /// Points all over what `seat` stands on (local units), each with how far it lies in from the
     /// edge.
     fn on_stand(seat: &Seat, marks: (f32, f32, f32, f32)) -> Vec<(Vec2, f32)> {
@@ -532,7 +575,7 @@ mod tests {
     #[test]
     fn nothing_a_dash_lights_ever_stands_on_bare_carbon() {
         let tokens = Tokens::default();
-        for cfg in [fitted(), alpine(), AppConfig::default()] {
+        for cfg in [fitted(), alpine(), calibrated(3), AppConfig::default()] {
             for target in [(3840, 2160), (1920, 1080), (5120, 2160)] {
                 let own = Layout::from_config(&cfg, &tokens, View::Cockpit, target);
                 let to_4k = |p: Vec2| {
@@ -576,10 +619,7 @@ mod tests {
     #[test]
     fn a_plates_fasteners_stand_clear_of_the_dash_and_of_its_edge() {
         let tokens = Tokens::default();
-        let learned = MEASURED_CARS.iter().map(|(car, dials)| {
-            let dials = Stencil::from_shapes(dials);
-            (*car, dials.binnacle_fill(fill_half(car)).unwrap_or(dials))
-        });
+        let learned = (0..MEASURED_CARS.len()).map(|car| (MEASURED_CARS[car].0, calibrated(car).oem_gauge_shapes));
         for (car, stencil) in learned.chain([("a car with no fit", Stencil::EMPTY)]) {
             let cfg = AppConfig {
                 oem_gauge_shapes: stencil,

@@ -14,7 +14,7 @@
 
 ## Next action
 
-Copy `gen_v10_4.mjs` to `gen_v10_5.mjs` in `D:\FH6\dashes\gt3_rs_apogee\boards\v10\` and give the counter the car's edges from the Blender plan: bezel, wall, tick band, ledge, batons, needle, hub and pillar. It needs no lane until the import into Penpot. The drawn counter laid over photo 01 at the same diameter, posted as P2, proves it. Send that sheet to orch-supercar as the answer to its row of 07:49 and ask whether the render may wait for v10.5. On a no, the same edges go straight into the recipe (item 3).
+Copy `gen_v10_4.mjs` to `gen_v10_5.mjs` in `D:\FH6\dashes\gt3_rs_apogee\boards\v10\` and give the counter the car's edges from the Blender plan: bezel, wall, tick band, ledge, batons, ring, needle, hub and pillar, the ring and the needle as item 1 has them. It needs no lane until the import into Penpot. The drawn counter laid over photo 01 at the same diameter, posted as P2, proves it. Send that sheet to orch-supercar as the answer to its row of 07:49 and ask whether the render may wait for v10.5. On a no, the same edges go straight into the recipe (item 3).
 
 ## Left, in order
 
@@ -27,7 +27,8 @@ One request to orch-supercar, then to Lead · Design, holds all of it:
 - the speedometer in mph on the car's own scale (ruled on 2026-12-22);
 - the limiter against Lead · Design's general rule D of 2026-12-22: the piece that flashes stays dark until the limiter, also at the shift point, where v10.4 lights it red;
 - the compact 1200 x 540 layout over the GT-R at 1:1;
-- the two rings of the first open question, beside photo 12.
+- the ring, by rule A (section 8 of [the shared rules](../AGENTS.md)) with photo 12 named in the request: one constant yellow round the whole ring, at most 0.50, with the car's ring width and numerals. The fill in the ring then goes and the needle alone reads the revs, so it is white with a dark edge and stays readable at 960x540 where it crosses the yellow. The yes counts with the R0 of this board (Lead · Design, 2026-12-22, no. 153);
+- the unlit tell-tales of photo 01 on the face, as dark print at 0.01 to 0.02, no brighter than on photo 01. They never light, and none stands behind the logo (Lead · Design, 2026-12-22, no. 155).
 
 Done when: both pass the nine states and the compact sheet, and `RESEARCH.md` 12.1 names every departure that is left.
 - Done: no
@@ -41,6 +42,7 @@ Done when: a seamless 4096 px height map reads at 1:1 as the moulded plastic on 
 ### 3. The recipe at v10.5, and one render of the whole set
 Lane: a build slot, the 3070
 Write the recipe while the board is in review. Answer FG1 to FG12 before the render, not after it.
+The bezel is blasted satin anthracite with one soft lobe of light and no turning rings: that meets the plate term "machined metal". The fine grooves belong on the black ring inside the dial, lower half, where photo 01 has them; on that photo it is the ring with the numerals (Lead · Design, 2026-12-22, no. 154).
 Done when: `tach`, `baton`, `needle`, `hub`, `screen` and `pillar` are in `masters\` with a new date, the caps are measured on every light key, and P4 shows the new `tach` beside photo 02 at 1:1.
 - Done: no
 
@@ -85,8 +87,6 @@ Done when: every closing line is answered, the orchestrator's gate says yes, the
 
 | Question | Who answers | Since |
 |---|---|---|
-| May the ring be one constant yellow, on the terms of section 8 of the shared rules, with the car's own ring width and numerals? The settled mustard needs both at about 1.7 times the size on photo 01. On photo 12 the whole ring is bright. General rule A of 2026-12-22 allows it by type; the yes comes with the R0, with photo 12 named | Lead · Design | 2026-12-22 |
-| Does blasted satin anthracite, as on photos 01 and 02, meet the plate term "machined metal"? The recipe's turning rings are not on the car | Lead · Design | 2026-12-22 |
-| May the face carry the unlit tell-tales of photo 01 as dark print? D17 leaves out the lit ones | Lead · Design | 2026-12-22 |
+| Is the constant yellow ring right beside photo 12, with the white needle across it (item 1)? The yes is given and counts with the R0 | Lead · Design, in the R0 of board v10.5 | 2026-12-22 |
 | Where does the ComfyUI asset go? Proposal: the pillar's grain, if photo 01 shows it at 1:1 (general rule B of 2026-12-22: a surface texture only where a photo shows one). Else a panorama that the gloss parts mirror | orch-supercar | 2026-12-21 |
 | Does the game send tyre temperatures in Fahrenheit or Celsius? | a check in the real game (check C) | not recorded |

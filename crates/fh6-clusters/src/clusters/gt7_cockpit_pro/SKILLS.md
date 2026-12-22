@@ -33,17 +33,17 @@ One scene, rendered at 2x with Gt7HoodPro's rig (`band_rig`), the dash's own pan
 | Pedal slots | a black-glass channel sunk in a black-chrome base | one streak along the length, broken by the rim's shadow | none | built as rounded bars that stand 3 px over the base | reads as a groove |
 | G puck | satin black-glass dish, 14 px deep, in a 4 px gunmetal ring | a soft sheen low in the bowl | none | built; the best part of the plate | the ring keeps an edge under the knee |
 | Slide lamp | domed lens, 64 px, in a 4 px ring, dead-front | none at rest | none | built; at rest it is nearly lost | reads as a lamp when off |
-| Tile, a sprite | red enamel, `mat::enamel`, on a black-chrome base | deep face, thin lip | none | the hood dash's sprite; seen pink, (239, 86, 94) against GT7's (243, 4, 8) | digit 4.5:1 |
+| Tile, a sprite | enamel in GT7's red, `mat::enamel`, on a black-chrome base | deep face, thin lip | none | the hood dash's sprite; seen pink, (239, 86, 94) against GT7's (243, 4, 8) | the black digit reads 4.5:1 |
 
 ## Motion plan
 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
 | Rev run | raw rpm, 0 to the limiter | none: on its own frame; ink at 0.32, head at 0.5, the most RL18 allows a live fill in cruise (2026-12-22) | `Arch::lens`, one `Shape::Line` per cell | built |
-| Alert | 93% of `shift_rpm`, then the shift point | red at once, core 0.25 warm, then 0.45 hot; held until 120 rpm under | the same cells, a core line in each | built; the 93% waits for the hood dash's GT7 video |
+| Alert | 0.86 of `shift_rpm`, the constant all three GT7 dashes share, then the shift point | red at once, core 0.25 warm, then 0.45 hot; held until 120 rpm under | the same cells, a core line in each | built from 0.93 |
 | Limiter, today | `on_limiter` only | 10 Hz, dark phase keeps 0.2; 2 Hz breath with reduced flash | `Strobe::LIMITER`, `Strobe::breath` | built on the whole arch; PR 177 adds Steady |
-| Limiter's piece | `on_limiter` and the driver's limiter style | lenses 94 and 95 white-hot, 4.5:1 or more: 10 Hz and lit on the first frame, 2 Hz breath, or steady. The run stops at lens 93 until `on_limiter`; at most 3 px of glow | the same two cells | ruled 2026-12-22 (rows D and 5); item 1 |
-| Run on the limiter | the bouncing rpm | none needed: while `on_limiter` holds, the run does not follow the rpm (`RevArch::update`) | none | built |
+| Limiter's piece | `on_limiter` and the driver's limiter style | lenses 94 and 95 white-hot, 4.5:1 or more: 10 Hz and lit on the first frame, 2 Hz breath, or steady. The run stops at lens 93 until `on_limiter`; at most 3 px of glow. In the compact layout they use the full 46 local px | the same two cells | ruled 2026-12-22; item 1 of [TASK.md](TASK.md) |
+| Run on the limiter | `limiter_held`, not the bouncing rpm | the whole strip turns pale and stays steady, at 60% of the shift frame's level | the same cells | ruled 2026-12-22; item 1 of [TASK.md](TASK.md). Built: red, and it does not follow the rpm while `on_limiter` holds (`RevArch::update`) |
 | Light on the lip | the lit count | takes the run's colour at a low level, ends where the run ends, never strobes | short lines at radius 1,087; one large ring cost over 0.5 ms | proposal for the board |
 | Gear | `gear` | `HeroGear`; its 2 Hz pulse on the limiter goes, in every style (row D) | text | built with the pulse |
 | Tile | shift state, gear change | pops 8% on the token snap spring, folds in 0.10 s, fades with 0.01 s, slides into the gear at 55%. The old digit must be gone before the new one is within a digit's width, so that no frame reads 44 (row 2, ruled for the hood dash's same part) | sprite and glyph | built; the overlap has to go |
@@ -59,6 +59,7 @@ One scene, rendered at 2x with Gt7HoodPro's rig (`band_rig`), the dash's own pan
 
 - `common::HeroGear`, `common::gball::GBall`, `common::speed::TabularSpeed`, `common::VirtualLight`, `common::label` for the logo zone.
 - From PR 177: `FrameInput::limiter_style` for Strobe, Breath and Steady.
+- The wide face for speed and gear: "Reuse" in [gt7_modular_tripod](../gt7_modular_tripod/SKILLS.md) says how to draw it.
 - Forged carbon: `D:\FH6\orchestrators\scrim\forged_carbon\` (v3b layout and direction maps).
 - The readout, tile and steering code is a copy of the hood dash's. Ask the coordinator to move it to `common/` before either dash changes it.
 - Lens sprites in the dash's `prebuild` folder are not used: try them for the lit lens, or drop them.
