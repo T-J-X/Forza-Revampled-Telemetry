@@ -1,7 +1,7 @@
 //! The dish's rendered hardware: the Blender plates from `assets/clusters/faraday_mandala/`
 //! (recipe `tools/asset-forge/src/recipes/faraday_mandala.rs`, board r13): the chrome lip, the band
-//! of black satin acrylic, the necks and the two pods with their smoked windows, and, as a plate of
-//! its own over the metal, the brim round the gear's black middle. Each is rendered at three
+//! of black satin acrylic, the necks and the two pods with their black glass windows, and, as a plate
+//! of its own over the metal, the brim round the gear's black middle. Each is rendered at three
 //! key-light azimuths and cross-faded by the virtual light; a procedural fallback stands in when a
 //! file is missing. The lamp the liquid metal mirrors comes from the same recipe.
 //!
@@ -12,13 +12,13 @@ use fh6_kit::{vec2, Gradient, ImageId, ImagePaint, Painter, Palette, Rect, Shape
 
 /// The metal's radius: the lip starts here.
 pub(super) const METAL_R: f32 = 203.0;
-/// The lip's outer radius, the lamp channel's radii and the diffuser's.
+/// The lip's outer radius, the lamp channel's radii and the acrylic band's.
 const LIP_OUT: f32 = 216.0;
 const CHANNEL: (f32, f32) = (217.0, 240.0);
 pub(super) const BAND: (f32, f32) = (222.0, 238.0);
 /// The brim round the black middle: its inner and outer radius.
 pub(super) const BRIM: (f32, f32) = (94.0, 97.0);
-/// The pods (mirrored): centre |x|, width, height, corner radius; their smoked windows; the necks.
+/// The pods (mirrored): centre |x|, width, height, corner radius; their windows; the necks.
 pub(super) const POD: [f32; 4] = [465.0, 318.0, 150.0, 64.0];
 pub(super) const WINDOW: [f32; 4] = [465.0, 296.0, 98.0, 36.0];
 pub(super) const NECK: [f32; 4] = [275.0, 100.0, 90.0, 8.0];
@@ -32,9 +32,8 @@ const SWING_DEG: f32 = 25.0;
 /// A swing render under this weight is not drawn (under one 8-bit step).
 const MIN_WEIGHT: f32 = 0.003;
 
-/// The plates' frame (local px): its top at y −320, kept from the v14–v21 crown, the dish to
-/// R 240 and the pods (x ±624),
-/// the cockpit envelope's full height.
+/// The plates' frame (local px): the cockpit envelope's full height, wide enough for the pods
+/// (x ±624).
 pub(super) const FRAME: Rect = Rect {
     min: Vec2 { x: -700.0, y: -320.0 },
     max: Vec2 { x: 700.0, y: 240.0 },
@@ -162,8 +161,7 @@ pub(super) fn light_weights(angle: f32) -> [f32; AZIMUTHS] {
 
 /// The hardware without its plates: the necks and the pods in dark gunmetal with their
 /// windows near black under a thin rim, a chrome lip as a ring of graded greys with a bright inner
-/// edge, a dark channel and the diffuser as dark frosted grey. Every
-/// part stays under the static cap.
+/// edge, a dark channel and the band as a plain dark ring. Every part stays under the static cap.
 fn fallback(p: &mut Painter<'_>, pal: &Palette) {
     let ink = pal.roles.ink;
     let lip_w = LIP_OUT - METAL_R;

@@ -215,7 +215,7 @@ const SHIFT_HALF_LUMA: f32 = 0.43;
 /// v22: the strobe is the band's last stretch at the limiter end (degrees): at R 230 a 9° arc
 /// at the scale's 4:30 end stands about 30 px tall, under RL13's 42.
 const STROBE_DEG: f32 = 9.0;
-/// v19: lit light scattered ahead of the band's head inside the opal: how far (degrees) and how
+/// v19: lit light scattered ahead of the band's head inside the acrylic: how far (degrees) and how
 /// strong at the head (a share of the band's light), falling to nothing.
 const SCATTER_DEG: f32 = 9.0;
 const SCATTER: f32 = 0.15;
@@ -223,14 +223,10 @@ const _: () = assert!(BUILD_HOLD < 1.0 && LIMIT_LUMA > SHIFT_CORE_LUMA && LIMIT_
 // The build-up's middle (at most `BUILD_HOLD` of the saturated shift colour, #FF5A1F at 0.287,
 // times `BUILD_MIDDLE`) stays under the shift band's middle.
 const _: () = assert!(0.29 * BUILD_HOLD * BUILD_MIDDLE < SHIFT_CORE_LUMA);
-/// From the shift point (v22: while the band leads; until v21 while a lamp was lit), the speed and
-/// rpm digits step down to this share of their light, as the key already does, so the rev cue
-/// (rank 1) leads them at the glance; at 0.5 the speed
-/// still stands about 5:1 at the blur gate (v16d panel, D1 and U1). v17: 0.56 for the speed (0.62 tied the lamps at frames 53 and 56); the
-/// rpm digits, a smaller cap over a window whose glass sweep shows, step down less (at 0.62 they
-/// fell to 4.0:1 in state 04), and still stand under the lit lamps. v18: the speed (rank 2) at 0.62 and
-/// the rpm (rank 3) at 0.68, so the speed leads the rpm again while the lamps still lead both (v17g
-/// panel, D7 and U4: at 0.56 and 0.70 the rpm read brighter than the speed).
+/// From the shift point the speed and the rpm digits step down to this share of their light, so the
+/// rev cue (rank 1: the band) leads them at the glance (v16d panel, D1 and U1). The rpm, a smaller
+/// cap, steps down less, or it falls under 4.5:1 at the glance; the speed (rank 2) still leads it
+/// (v17g panel, D7 and U4: at 0.56 and 0.70 the rpm read brighter than the speed).
 const READOUT_UNDER_SHIFT: f32 = 0.62;
 const RPM_UNDER_SHIFT: f32 = 0.68;
 /// The necks cross the scale at 9 and 3 o'clock: the scale's marks leave a gap this much wider
@@ -293,8 +289,8 @@ const PRINT_LUMA: f32 = 0.195;
 /// (the static check's areas 7 and 8 read 0.207 at the shared 0.19).
 const TICK_LUMA: f32 = 0.16;
 /// The lamp band's lit arc below the first shift stage: its luminance, added as light over the
-/// rendered opal (about 0.025), so it stands at least 3:1 against its own channel and apart from
-/// the neutral lip in hue. v19: 0.45 (from 0.32), so the head keeps 3:1 over the milky opal.
+/// rendered black acrylic (about 0.003 unlit), so its head stands at least 3:1 at the glance against
+/// the dark band ahead of it, and apart from the neutral lip in hue.
 const BAND_LUMA: f32 = 0.45;
 /// The lit arc's leading end feathers over this angle (degrees).
 const FEATHER_DEG: f32 = 1.2;
@@ -549,14 +545,14 @@ impl FaradayMandala {
     /// (the shared `on_limiter` latch, rev-limiter law RL4 to RL9) and the half second after its
     /// last frame, ended at once by a gear change (the note under RL13, and RL10). Everything that
     /// changes on the limiter keys on it but the strobe: the white-hot band and its lit length, the
-    /// ring the metal mirrors, the metal's cut and the held rpm. So an engine that bounces off its
+    /// light the metal mirrors, the metal's cut and the held rpm. So an engine that bounces off its
     /// limiter moves nothing but the strobe.
     fn limiter_look(&self) -> bool {
         self.sig.limiter_held
     }
 
     /// The shift state: over the shift point, or in the limiter look, which always implies it (RL6).
-    /// The band, the ring and the metal's contours turn on the kit's shift latch, not on the held
+    /// The band, the lamp over the dish and the metal turn on the kit's shift latch, not on the held
     /// rpm (closing panel, 2026-12-08: the held rpm could turn them a frame late).
     fn at_shift(&self) -> bool {
         self.lights.over_shift() || self.limiter_look()
@@ -1004,12 +1000,12 @@ impl FaradayMandala {
                 fill_inside: false,
             },
         );
-        // The diffuser's light across its width: brightest along its middle, paled towards the
-        // ink, falling off to its walls (closing panel v14f: a hard core stripe over a flat body).
+        // The acrylic's light across its width: brightest along its middle, falling off to its
+        // walls (closing panel v14f: a hard core stripe over a flat body).
         let outer = g.band_r + g.band_w * 0.5;
         let inner = g.band_r - g.band_w * 0.5;
-        // Below the shift the middle keeps the band's hue: lerping it towards the ink washed the
-        // shift orange to salmon (v16d panel, D10). From the shift only the middle runs hot.
+        // In every state the middle keeps the band's hue: mixed with the ink, the shift orange
+        // washes out to salmon (v16d panel, D10; rule G).
         let mut light = Gradient::radial(g.dish, outer);
         for (t, c) in BAND_PLACES.into_iter().zip(across) {
             light = light.stop((inner + (g.band_r - inner) * t) / outer, c);
@@ -1135,8 +1131,8 @@ impl FaradayMandala {
     /// pod, the rpm and the response line in the left pod, and the logo.
     fn draw_readouts(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let roles = pal.roles;
-        // v20: the windows are the plate's piano-black glass with one reflection band each; no
-        // smoke is painted over them (re-panel on f58ac408, G15).
+        // The windows are the plate's own black glass, with its faint strips of light; nothing is
+        // painted over them (re-panel on f58ac408, G15).
         // The shared numeral plays its own entry; here it plays the share that has room inside the
         // brim, so no frame of a change puts it over the waves (G23).
         let (slide, size) = self.gear.entry();
