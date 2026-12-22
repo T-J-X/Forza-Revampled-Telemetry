@@ -1,6 +1,9 @@
 //! Unit tests of the layout and the dash's own state (no GPU): the physics has its own in
 //! `physics.rs`, and the renders are checked by the golden harness and `dash_gates`.
 use super::*;
+use crate::review::{DriveContext, Driver};
+use fh6_core::telemetry::FH6TelemetryData;
+use fh6_kit::LIMITER_HOLD_S;
 
 /// The cockpit envelope (local px): x −720..720, y −320..240.
 const ENVELOPE: Rect = Rect {
@@ -348,11 +351,11 @@ fn the_rev_arc_runs_from_zero_to_max() {
 struct Drive {
     tokens: Tokens,
     palette: Palette,
-    telemetry: fh6_core::telemetry::FH6TelemetryData,
+    telemetry: FH6TelemetryData,
     config: fh6_core::AppConfig,
     logo: Logo,
     fonts: fh6_kit::FontChoice,
-    reduced_flash: bool,
+    limiter_style: LimiterStyle,
 }
 
 impl Drive {
@@ -368,11 +371,11 @@ impl Drive {
         Self {
             tokens,
             palette,
-            telemetry: fh6_core::telemetry::FH6TelemetryData::default(),
+            telemetry: FH6TelemetryData::default(),
             config: fh6_core::AppConfig::default(),
             logo: Logo::default(),
             fonts: fh6_kit::FontChoice { display, text, wide },
-            reduced_flash: false,
+            limiter_style: LimiterStyle::Strobe,
         }
     }
 
@@ -389,9 +392,94 @@ impl Drive {
             fonts: self.fonts,
             logo: &self.logo,
             view: View::Cockpit,
-            limiter_style: self.reduced_flash.into(),
-            reduced_flash: self.reduced_flash,
+            limiter_style: self.limiter_style,
+            reduced_flash: self.limiter_style.reduced_flash(),
         });
+    }
+}
+
+/// The review car on the road: packets through the host's own smoother ([`Driver`]), so the limiter
+/// state and its hold are the kit's, not a test's. Flat out, at `hz` frames a second.
+struct Road {
+    drive: Drive,
+    driver: Driver,
+    dt: f32,
+}
+
+impl Road {
+    fn new(limiter_style: LimiterStyle, hz: f32) -> Self {
+        Self {
+            drive: Drive {
+                limiter_style,
+                ..Drive::new()
+            },
+            driver: Driver::new(),
+            dt: 1.0 / hz,
+        }
+    }
+
+    /// One frame at `rpm` in `gear`.
+    fn step(&mut self, c: &mut FaradayMandala, rpm: f32, gear: u8) {
+        let d = &self.drive;
+        let packet = FH6TelemetryData {
+            is_race_on: 1,
+            engine_max_rpm: 8700.0,
+            engine_idle_rpm: 800.0,
+            current_engine_rpm: rpm,
+            gear,
+            accel: 255,
+            ..FH6TelemetryData::default()
+        };
+        let ctx = DriveContext {
+            config: &d.config,
+            palette: &d.palette,
+            tokens: &d.tokens,
+            fonts: d.fonts,
+            logo: &d.logo,
+            view: View::Cockpit,
+            limiter_style: d.limiter_style,
+        };
+        self.driver.step(c, &packet, &ctx, self.dt);
+    }
+
+    /// `seconds` in 3rd, bouncing off the limiter eight times a second: 40% of each cycle at
+    /// 8,690 rpm, the rest `drop` under it. `each` looks at the dash after every frame.
+    fn bounce(
+        &mut self,
+        c: &mut FaradayMandala,
+        seconds: f32,
+        drop: f32,
+        mut each: impl FnMut(usize, &FaradayMandala),
+    ) {
+        for i in 0..(seconds / self.dt) as usize {
+            let cut = (i as f32 * self.dt * 8.0).fract() >= 0.4;
+            self.step(c, 8690.0 * if cut { 1.0 - drop } else { 1.0 }, 3);
+            each(i, c);
+        }
+    }
+}
+
+/// Everything the drawing reads that revs can move, but the strobe's stretch.
+#[derive(Debug, PartialEq)]
+struct Look {
+    band: (Color, Color),
+    lit: f32,
+    metal: OpticalGlass,
+    metal_dark: bool,
+    inks_down: bool,
+    digits: i64,
+    response: f32,
+}
+
+fn look(c: &FaradayMandala) -> Look {
+    Look {
+        band: c.band_light(&c.palette),
+        lit: c.lit_sweep(&COCKPIT),
+        metal: c.metal,
+        metal_dark: c.metal_dark,
+        inks_down: c.at_shift(),
+        digits: c.rpm_shown,
+        response: c.hz_held,
     }
 }
 
@@ -414,13 +502,15 @@ fn bare() -> FaradayMandala {
 
 /// The review car's revs (2021 911 GT3: idle 800, shift 8,439, max 8,700) at `rpm`, flat out in 3rd.
 fn revs(rpm: f32) -> Signals {
+    let on_limiter = rpm >= fh6_kit::LIMITER_IN_PCT * 8700.0;
     Signals {
         rpm,
         idle_rpm: 800.0,
         max_rpm: 8700.0,
         shift_rpm: 8439.0,
         limiter_rpm: 8700.0,
-        on_limiter: rpm >= fh6_kit::LIMITER_IN_PCT * 8700.0,
+        on_limiter,
+        limiter_held: on_limiter,
         shift_fraction: rpm / 8439.0,
         throttle: 1.0,
         gear: Gear::Forward(3),
@@ -552,14 +642,14 @@ fn the_band_is_steady_at_the_shift_point_and_only_its_end_strobes_on_the_limiter
     // colour, its end never strobing (RL5).
     for i in 0..30 {
         d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
-        assert!(c.at_shift() && !c.on_limiter, "frame {i}");
+        assert!(c.at_shift() && !c.sig.on_limiter, "frame {i}");
         assert_eq!(c.band_color(&pal), pal.shift, "frame {i}");
         assert_eq!(c.strobe_light(), 0.0, "frame {i}: the strobe ran at the shift point");
-        assert!(c.cut == 0.0, "frame {i}: the cut came before the limiter");
+        assert!(!c.limiter_look(), "frame {i}: the limiter look came before the limiter");
     }
     // On the limiter: lit on its first frame (RL9), then dark frames come (RL13).
     d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
-    assert!(c.on_limiter && c.strobe_light() == 1.0, "the strobe starts lit");
+    assert!(c.sig.on_limiter && c.strobe_light() == 1.0, "the strobe starts lit");
     let mut dark = false;
     for _ in 0..12 {
         d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
@@ -587,7 +677,7 @@ fn the_strobe_is_a_short_white_end_of_the_band() {
     d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
     let (shift, _) = c.band_light(&pal);
     d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
-    assert!(c.on_limiter);
+    assert!(c.sig.on_limiter);
     let (hot, core) = c.band_light(&pal);
     assert!(
         hot.luminance() > shift.luminance() + 0.2,
@@ -648,7 +738,7 @@ fn the_shift_band_is_the_brightest_the_band_shows_before_the_limiter() {
     }
     assert!(built, "no build-up frame");
     d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
-    assert!(c.at_shift() && !c.on_limiter);
+    assert!(c.at_shift() && !c.sig.on_limiter);
     let (body, hot) = c.band_light(&pal);
     assert!(
         body.luminance() >= most[0],
@@ -678,7 +768,7 @@ fn the_limiter_implies_the_shift_at_every_osd_shift_point() {
                 ..revs(rpm)
             };
             d.step(&mut c, &sig, 1.0 / 60.0);
-            assert!(!c.on_limiter || c.at_shift(), "shift point {pct}, {rpm} rpm");
+            assert!(!c.sig.on_limiter || c.at_shift(), "shift point {pct}, {rpm} rpm");
         }
         // Held on the limiter, the band and the ring show the limiter's white-hot shift colour:
         // neither keeps a build-up colour (RL6).
@@ -690,7 +780,7 @@ fn the_limiter_implies_the_shift_at_every_osd_shift_point() {
                 ..revs(8650.0)
             };
             d.step(&mut c, &sig, 1.0 / 60.0);
-            assert!(c.on_limiter, "shift point {pct}, frame {i}");
+            assert!(c.sig.on_limiter, "shift point {pct}, frame {i}");
             assert_eq!(
                 c.band_color(&pal),
                 pal.shift.lerp(pal.roles.ink, LIMIT_WHITE),
@@ -703,11 +793,11 @@ fn the_limiter_implies_the_shift_at_every_osd_shift_point() {
 #[test]
 fn under_reduced_flash_the_limiter_breathes_and_never_goes_dark() {
     let (mut c, mut d) = (bare(), Drive::new());
-    d.reduced_flash = true;
+    d.limiter_style = LimiterStyle::Breath;
     let mut alphas = Vec::new();
     for i in 0..60 {
         d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
-        assert!(c.on_limiter);
+        assert!(c.sig.on_limiter);
         let light = c.strobe_light();
         assert!(light > 0.0, "frame {i}: the band's end went dark under reduced flash");
         alphas.push(light);
@@ -775,7 +865,7 @@ fn the_ring_lends_the_metal_less_light_through_the_cue() {
     d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
     assert_eq!(c.metal_level(), METAL_AT_SHIFT);
     d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
-    assert!(c.on_limiter);
+    assert!(c.sig.on_limiter);
     assert_eq!(c.metal_level(), METAL_AT_SHIFT);
 }
 
@@ -867,7 +957,7 @@ fn a_pull_moves_no_crest_past_the_rim_faster_than_the_crest_rate() {
     // Under reduced flash the slew runs at half the rate.
     let mut calm = bare();
     let quiet = Drive {
-        reduced_flash: true,
+        limiter_style: LimiterStyle::Breath,
         ..Drive::new()
     };
     quiet.step(&mut calm, &revs(2000.0), dt);
@@ -884,38 +974,139 @@ fn a_pull_moves_no_crest_past_the_rim_faster_than_the_crest_rate() {
 fn the_limiter_cuts_the_waves_to_a_flat_mirror_and_they_return_after_it() {
     // G2 and RL4: the limiter's still differs from the shift's. The cut stops the forcing, the
     // waves decay, and the bounce off the limiter keeps them down.
-    let (mut c, d) = (bare(), Drive::new());
-    let dt = 1.0 / 60.0;
+    let (mut c, mut road) = (bare(), Road::new(LimiterStyle::Strobe, 60.0));
+    // 8,460 rpm: over the shift point (8,439), under the revs at which the limiter lets go.
     for _ in 0..120 {
-        d.step(&mut c, &revs(8500.0), dt);
+        road.step(&mut c, 8460.0, 3);
     }
     assert!(c.at_shift() && c.tilt > 0.0, "the shift still has its waves");
     let at_shift = c.tilt;
     // 0.3 s on the limiter, bouncing off it every other frame.
     for i in 0..18 {
-        let rpm = if i % 2 == 0 { 8650.0 } else { 8540.0 };
-        d.step(&mut c, &revs(rpm), dt);
+        road.step(&mut c, if i % 2 == 0 { 8650.0 } else { 8400.0 }, 3);
+        assert_eq!(
+            c.tilt_target, 0.0,
+            "frame {i}: the cut starts on the limiter's first frame"
+        );
     }
     assert!(
         c.tilt < 0.05 * at_shift,
         "the waves did not decay: {} of {at_shift}",
         c.tilt
     );
-    assert_eq!(c.tilt_target, 0.0);
-    // Off the limiter the cut holds CUT_HOLD_S, then the waves regrow.
+    // Off the limiter the kit holds the limiter look for LIMITER_HOLD_S, then the waves regrow. The
+    // bounce's last frame was already off it.
     let mut back = None;
-    for i in 0..60 {
-        d.step(&mut c, &revs(8500.0), dt);
+    for i in 1..60 {
+        road.step(&mut c, 8460.0, 3);
         if back.is_none() && c.tilt_target > 0.0 {
             back = Some(i);
         }
     }
+    let hold = (LIMITER_HOLD_S / road.dt).round() as usize;
     let back = back.unwrap_or(usize::MAX);
-    assert!(
-        (CUT_HOLD_S / dt) as usize - 2 <= back && back <= (CUT_HOLD_S / dt) as usize + 2,
-        "regrew at frame {back}"
-    );
+    assert!((hold - 1..=hold + 1).contains(&back), "regrew at frame {back}");
     assert!(c.tilt > 0.5 * at_shift, "the waves did not return");
+}
+
+#[test]
+fn a_deep_limiter_bounce_moves_only_the_strobe() {
+    // The note under RL13: an engine that bounces 3% or more leaves the limiter state eight times a
+    // second. Everything but the strobe's stretch keeps the limiter look: nothing large flashes.
+    for (hz, drop) in [(60.0, 0.03), (60.0, 0.05), (60.0, 0.08), (120.0, 0.05), (144.0, 0.08)] {
+        let (mut c, mut road) = (bare(), Road::new(LimiterStyle::Strobe, hz));
+        for _ in 0..(1.5 * hz) as usize {
+            road.step(&mut c, 8690.0, 3);
+        }
+        let still = look(&c);
+        assert!(still.metal_dark, "{hz} Hz: the metal lies flat on the limiter");
+        let (mut states, mut lights) = (Vec::new(), Vec::new());
+        road.bounce(&mut c, 2.0, drop, |i, c| {
+            assert_eq!(look(c), still, "{hz} Hz, {drop}, frame {i}: more than the strobe moved");
+            let light = c.strobe_light();
+            assert!(
+                c.sig.on_limiter || light == 0.0,
+                "{hz} Hz, {drop}, frame {i}: a strobe off the limiter"
+            );
+            states.push(c.sig.on_limiter);
+            lights.push(light);
+        });
+        let switches = states.windows(2).filter(|w| w[0] != w[1]).count();
+        assert!(
+            switches >= 28,
+            "{hz} Hz, {drop}: the limiter state switched {switches} times"
+        );
+        assert!(
+            lights.contains(&1.0) && lights.contains(&0.0),
+            "{hz} Hz, {drop}: the band's end does not strobe through the bounce"
+        );
+    }
+}
+
+#[test]
+fn a_deep_bounce_cannot_flash_the_breath_or_the_steady_light() {
+    // RL14 and the Steady style: neither has a dark phase, so a bounce must not give them one.
+    for style in [LimiterStyle::Breath, LimiterStyle::Steady] {
+        let (mut c, mut road) = (bare(), Road::new(style, 60.0));
+        for _ in 0..90 {
+            road.step(&mut c, 8690.0, 3);
+        }
+        let still = look(&c);
+        let mut last = c.strobe_light();
+        road.bounce(&mut c, 2.0, 0.05, |i, c| {
+            assert_eq!(look(c), still, "{style}, frame {i}");
+            let light = c.strobe_light();
+            assert!(light > 0.0, "{style}, frame {i}: the band's end went dark");
+            assert!((light - last).abs() < 0.2, "{style}, frame {i}: the light jumped");
+            assert!(style == LimiterStyle::Breath || light == 1.0, "frame {i}: Steady moved");
+            last = light;
+        });
+    }
+}
+
+#[test]
+fn an_upshift_ends_the_limiter_look_on_its_frame() {
+    // RL10. From a bounce, off the limiter while its look still holds: the upshift's own frame shows
+    // the new gear's revs, in the build-up light, with the pull standing.
+    for hz in [60.0, 120.0] {
+        let (mut c, mut road) = (bare(), Road::new(LimiterStyle::Strobe, hz));
+        for _ in 0..hz as usize {
+            road.step(&mut c, 8690.0, 3);
+        }
+        let limiter = look(&c);
+        road.step(&mut c, 8250.0, 3);
+        assert!(!c.sig.on_limiter, "{hz} Hz: off the limiter");
+        assert_eq!(look(&c), limiter, "{hz} Hz: the look holds in the limiter's gear");
+        road.step(&mut c, 7510.0, 4);
+        assert!(
+            !c.limiter_look() && !c.at_shift(),
+            "{hz} Hz: the look outlived the upshift"
+        );
+        assert_eq!(c.band_color(&c.palette), c.palette.primary, "{hz} Hz");
+        assert_eq!(c.rpm_shown, 7510, "{hz} Hz: the digits follow at once");
+        let rpm = c.lit_sweep(&COCKPIT) / COCKPIT.arc_sweep * 8700.0;
+        assert!((rpm - 7510.0).abs() <= REV_BAND, "{hz} Hz: the band shows {rpm} rpm");
+        assert!(c.tilt_target > 0.0, "{hz} Hz: the pull stands on the upshift's frame");
+        assert_eq!(c.strobe_light(), 0.0, "{hz} Hz");
+    }
+}
+
+#[test]
+fn a_resume_on_the_limiter_shows_that_cars_revs() {
+    // The digits only rise while the limiter look holds, but a frame after a gap (another car, a
+    // restart) shows its own revs, also when it lands on a lower limiter.
+    let (mut c, d) = (bare(), Drive::new());
+    d.step(&mut c, &revs(8690.0), 1.0 / 60.0);
+    let other = Signals {
+        rpm: 6980.0,
+        limiter_rpm: 7000.0,
+        max_rpm: 7000.0,
+        shift_rpm: 6790.0,
+        ..revs(8690.0)
+    };
+    d.step(&mut c, &other, RESUME_DT);
+    assert!(c.limiter_look());
+    assert_eq!((c.rpm_shown, c.rpm_held), (6980, 6980.0));
 }
 
 #[test]
@@ -923,38 +1114,46 @@ fn an_upshift_off_the_limiter_ends_the_cut_and_the_pull_stands_at_once() {
     // v21 (the verification runs on 79272e39 and a8137658): the cut held through the upshift, so
     // the pull in 4th drew a flat mirror. Off the limiter in a new gear the cut ends; the waves
     // stand within GROW_S. The same-gear bounce still holds (the test above).
-    let (mut c, d) = (bare(), Drive::new());
-    let dt = 1.0 / 60.0;
+    let (mut c, mut road) = (bare(), Road::new(LimiterStyle::Strobe, 60.0));
     for _ in 0..120 {
-        d.step(&mut c, &revs(8500.0), dt);
+        road.step(&mut c, 8460.0, 3);
     }
     let at_shift = c.tilt;
     for i in 0..12 {
-        let rpm = if i % 2 == 0 { 8650.0 } else { 8540.0 };
-        d.step(&mut c, &revs(rpm), dt);
+        road.step(&mut c, if i % 2 == 0 { 8650.0 } else { 8540.0 }, 3);
     }
-    assert!(c.cut > 0.0 && c.tilt < 0.5 * at_shift, "the limiter cut the waves");
+    assert!(c.limiter_look() && c.tilt < 0.5 * at_shift, "the limiter cut the waves");
     // The upshift to 4th as the review sequence draws it: the gear changes on a frame still on
     // the limiter (8,600 rpm), then the revs fall through 7,510 to 6,420.
-    let fourth = |rpm: f32| Signals {
-        gear: Gear::Forward(4),
-        ..revs(rpm)
-    };
-    d.step(&mut c, &fourth(8600.0), dt);
-    assert!(c.on_limiter && c.cut > 0.0, "the shift frame is still on the limiter");
-    d.step(&mut c, &fourth(7510.0), dt);
-    assert_eq!(c.cut, 0.0, "off the limiter in 4th the cut did not end");
-    d.step(&mut c, &fourth(6420.0), dt);
+    road.step(&mut c, 8600.0, 4);
+    assert!(
+        c.sig.on_limiter && c.limiter_look(),
+        "the shift frame is still on the limiter"
+    );
+    road.step(&mut c, 7510.0, 4);
+    assert!(!c.limiter_look(), "off the limiter in 4th the cut did not end");
     assert!(c.tilt_target > 0.0, "the pull in 4th has no target");
-    let frames = (GROW_S / dt).ceil() as usize;
+    let frames = (GROW_S / road.dt).ceil() as usize;
     for i in 0..frames {
-        d.step(&mut c, &fourth(6420.0 + 20.0 * i as f32), dt);
+        road.step(&mut c, 6420.0 + 20.0 * i as f32, 4);
     }
     assert!(
         c.tilt > 0.9 * c.tilt_target,
         "the pull in 4th is not standing after GROW_S: {} of {}",
         c.tilt,
         c.tilt_target
+    );
+}
+
+#[test]
+fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
+    crate::no_gpu::assert_follows_the_limiter_style(
+        fh6_core::ClusterTheme::FaradayMandala,
+        FaradayMandala::new,
+        |dash, pal| {
+            let light = dash.strobe_light();
+            vec![(light > 0.0).then(|| pal.roles.ink.intensity(light))]
+        },
     );
 }
 
@@ -1086,20 +1285,21 @@ fn with_no_shift_cue_the_band_never_takes_the_shift_yet_the_limiter_strobes() {
     assert!(!c.at_shift(), "no shift colour without a shift cue");
     assert_eq!(c.lights.level(), 0.0, "no stages without a shift cue");
     d.step(&mut c, &cue_off(8700.0), 1.0 / 60.0);
-    assert!(c.on_limiter && c.strobe_light() > 0.0, "the limiter still strobes");
+    assert!(c.sig.on_limiter && c.strobe_light() > 0.0, "the limiter still strobes");
 }
 
 #[test]
 fn a_cut_below_the_engines_max_holds_and_strobes_on_the_cars_own_limiter() {
     // Car-aware revs: a car whose cut is 8,000 rpm against an EngineMaxRpm of 8,700. The shared
-    // latch (`on_limiter`, 0.985 of `limiter_rpm`) starts the cut's hold, the white-hot band and
-    // the strobe there; the band fills the whole arc at the car's own limiter.
+    // latch (`on_limiter`, 0.985 of `limiter_rpm`) starts the limiter look and the strobe there;
+    // the band fills the whole arc at the car's own limiter.
     let (mut c, d) = (bare(), Drive::new());
     let car = |rpm: f32| Signals {
         limiter_rpm: 8000.0,
         shift_rpm: 7760.0,
         shift_fraction: rpm / 7760.0,
         on_limiter: rpm >= fh6_kit::LIMITER_IN_PCT * 8000.0,
+        limiter_held: rpm >= fh6_kit::LIMITER_IN_PCT * 8000.0,
         ..revs(rpm)
     };
     for i in 0..30 {
@@ -1107,10 +1307,10 @@ fn a_cut_below_the_engines_max_holds_and_strobes_on_the_cars_own_limiter() {
     }
     d.step(&mut c, &car(7990.0), 1.0 / 60.0);
     assert!(
-        c.on_limiter,
+        c.sig.on_limiter,
         "the limiter at the car's cut, 700 rpm under the engine's max"
     );
-    assert!(c.cut > 0.0, "the cut's hold starts on the car's own limiter");
+    assert_eq!(c.tilt_target, 0.0, "the cut starts on the car's own limiter");
     assert!(c.strobe_light() > 0.0, "the strobe starts on the car's own limiter");
     assert_eq!(FaradayMandala::arc_fraction(&c.sig, 8000.0), 1.0);
 }

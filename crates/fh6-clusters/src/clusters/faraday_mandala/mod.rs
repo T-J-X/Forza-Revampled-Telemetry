@@ -30,10 +30,11 @@
 //! - **Shift and limiter (v22):** from the shift rpm the lamp band holds the steady `shift`
 //!   colour, its brightest steady light, so every contour the metal mirrors turns that colour too:
 //!   the optics carry the cue into the figure. On the limiter the cut stops the forcing: the waves
-//!   decay over a quarter second and the metal lies flat, a black mirror with only its meniscus
-//!   lit, held through the limiter's bounce (RL4: the limiter's still differs from the shift's),
-//!   and the band runs white-hot. Only the band's last `STROBE_DEG` at the limiter end strobes
-//!   (10 Hz, white on and dark off, on the dash's own clock), and the gear pulses.
+//!   decay over a quarter second and the metal lies flat, a black mirror (RL4: the limiter's still
+//!   differs from the shift's), and the band runs white-hot. That look and the rev digits hold
+//!   through the limiter's bounce (`Signals::limiter_held`, the note under RL13). Only the band's
+//!   last `STROBE_DEG` at the limiter end strobes (10 Hz, white on and dark off, on the dash's own
+//!   clock), or breathes, or stays lit, as the driver's `LimiterStyle` says. The gear holds still.
 //! - **Gear change:** the new wavelength regrows inwards from about half the metal's radius, as the meniscus at a wall
 //!   sends the first waves (G2), and the strobe slips half a response period as the clutch bites,
 //!   so the surface stands again as its own negative (G1): hexagons turn into their honeycomb.
@@ -56,8 +57,8 @@ use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::optics::Conductor;
 use fh6_kit::{
     deg, vec2, Align, BlendMode, Cap, Cluster, Color, Environment, FontId, FontRole, FrameInput, Gear, Glow, Gradient,
-    Hysteresis, ImageId, LayerOptions, Layout, Logo, OpticalGlass, Painter, Palette, PlaneWave, Rect, RingLight, Shape,
-    Signals, Spring, StandingWaves, StrobeClock, TextStyle, Tokens, Tween, VAlign, Vec2, View,
+    Hysteresis, ImageId, LayerOptions, Layout, LimiterStyle, Logo, OpticalGlass, Painter, Palette, PlaneWave, Rect,
+    RingLight, Shape, Signals, Spring, StandingWaves, StrobeClock, TextStyle, Tokens, Tween, VAlign, Vec2, View,
 };
 use hardware::Hardware;
 use physics::Mix;
@@ -306,15 +307,11 @@ fn stands(was: bool, throttle: f32) -> bool {
     throttle > if was { ONSET_OFF } else { ONSET_ON }
 }
 /// Growth and decay of the waves' height (s, to about 95%): a design time far faster than the
-/// real viscous time, faster still at high revs (`RESEARCH.md` §9).
+/// real viscous time, faster still at high revs (`RESEARCH.md` §9). The limiter cuts the forcing,
+/// so the waves decay and the metal lies flat while the limiter look holds (v20; re-panel on
+/// f58ac408, G2 and RL4: the shift and limiter stills were one picture).
 const GROW_S: f32 = 0.12;
 const DECAY_S: f32 = 0.25;
-/// v20: the limiter cuts the forcing, so the waves decay (`DECAY_S`) and the metal lies flat while
-/// the limiter strobes (re-panel on f58ac408, G2 and RL4: the shift and limiter stills were one
-/// picture). The cut holds this long after each limiter frame, so a bounce off the limiter keeps
-/// the surface down instead of pumping it (s). v21: the hold belongs to the limiter's gear, so off
-/// the limiter in the next gear it ends at once and the pull stands (v20 drew frames 42-65 flat).
-const CUT_HOLD_S: f32 = 0.4;
 /// The gear change: the sign slips over `FLIP_S` (G1) while the waves regrow from the rim over
 /// `REGROW_S` (G2) behind a front `FRONT_W` wide.
 const FLIP_S: f32 = 0.08;
@@ -417,12 +414,10 @@ pub struct FaradayMandala {
     speed: TabularSpeed,
     lights: ShiftLights,
     cue: LimiterCue,
-    /// The strobe's clock: from the frame the shift point is reached.
+    /// The strobe's clock: it runs from the frame the limiter is reached.
     strobe: StrobeClock,
-    /// The limiter state this frame: the shared `Signals::on_limiter` latch (rev-limiter law RL4
-    /// to RL9, `REV-LIMITER-SPEC.md` §4). Only the limiter strobes and melts the lattice; at the
-    /// shift point the band is steady.
-    on_limiter: bool,
+    /// The driver's limiter style: the band's end strobes, breathes or stays lit.
+    limiter_style: LimiterStyle,
     /// The faces `new()` chose, restored when the user's display font goes back to the default.
     default_faces: Faces,
     /// The virtual light's angle last frame, and whether it moved this frame (its spring is not
@@ -444,16 +439,13 @@ pub struct FaradayMandala {
     tilt: f32,
     tilt_target: f32,
     standing: bool,
-    /// Seconds left of the limiter's cut: while over 0 the waves decay to a flat mirror.
-    cut: f32,
-    /// The gear the cut started in: off the limiter in any other gear the cut ends (v21).
-    cut_gear: Gear,
     /// The surface's answer to a gear change (G1 and G2).
     change: GearChange,
     /// The response frequency held for the readout (Hz).
     hz_held: f32,
     /// The rpm the surface and the lamp band follow: the raw rpm through a `REV_BAND` backlash,
-    /// so a pull moves it every frame and the limiter bounce leaves it still.
+    /// so a pull moves it every frame and the limiter bounce leaves it still. While the limiter
+    /// look holds it only rises, so a deep bounce leaves it still too.
     rpm_held: f32,
     /// The rpm readout: the raw rpm to the unit through an `RPM_HOLD` hysteresis, and its value.
     rpm_readout: Hysteresis,
@@ -510,7 +502,7 @@ impl FaradayMandala {
             lights: ShiftLights::new(STAGES).with_release(0.0),
             cue: LimiterCue::new(),
             strobe: StrobeClock::default(),
-            on_limiter: false,
+            limiter_style: LimiterStyle::Strobe,
             default_faces: faces,
             light_last: deg(-135.0),
             light_moving: false,
@@ -523,8 +515,6 @@ impl FaradayMandala {
             tilt: 0.0,
             tilt_target: 0.0,
             standing: false,
-            cut: 0.0,
-            cut_gear: Gear::default(),
             change: GearChange::new(),
             hz_held: 0.0,
             rpm_held: 0.0,
@@ -577,11 +567,21 @@ impl FaradayMandala {
         }
     }
 
-    /// The shift state: over the shift point, or on the limiter, which always implies it (RL6).
+    /// The limiter look this frame: the kit's `Signals::limiter_held`, which is the limiter state
+    /// (the shared `on_limiter` latch, rev-limiter law RL4 to RL9) and the half second after its
+    /// last frame, ended at once by a gear change (the note under RL13, and RL10). Everything that
+    /// changes on the limiter keys on it but the strobe: the white-hot band and its lit length, the
+    /// ring the metal mirrors, the metal's cut and the held rpm. So an engine that bounces off its
+    /// limiter moves nothing but the strobe.
+    fn limiter_look(&self) -> bool {
+        self.sig.limiter_held
+    }
+
+    /// The shift state: over the shift point, or in the limiter look, which always implies it (RL6).
     /// The band, the ring and the metal's contours turn on the kit's shift latch, not on the held
     /// rpm (closing panel, 2026-12-08: the held rpm could turn them a frame late).
     fn at_shift(&self) -> bool {
-        self.lights.over_shift() || self.on_limiter
+        self.lights.over_shift() || self.limiter_look()
     }
 
     /// The band's light this frame (v22, ruling A): its body and its hot middle. Below the first
@@ -590,7 +590,7 @@ impl FaradayMandala {
     /// its middle lifted to `SHIFT_CORE_LUMA`; on the limiter white-hot (`LIMIT_WHITE`).
     fn band_light(&self, pal: &Palette) -> (Color, Color) {
         let ink = pal.roles.ink;
-        if self.on_limiter {
+        if self.limiter_look() {
             let c = at_luminance(pal.shift.lerp(ink, LIMIT_WHITE), LIMIT_LUMA);
             (c, lift(c, ink, LIMIT_CORE_LUMA))
         } else if self.at_shift() {
@@ -613,7 +613,7 @@ impl FaradayMandala {
     /// The colour of the ring the metal mirrors: the band's, as the palette gives it (the metal's
     /// own radiance sets its level).
     fn band_color(&self, pal: &Palette) -> Color {
-        if self.on_limiter {
+        if self.limiter_look() {
             pal.shift.lerp(pal.roles.ink, LIMIT_WHITE)
         } else if self.at_shift() {
             pal.shift
@@ -634,19 +634,26 @@ impl FaradayMandala {
         }
     }
 
-    /// The strobe at the band's limiter end: its light this frame (0 dark, 1 lit). Only on the
-    /// limiter: 10 Hz, lit on its first frame, or the 2 Hz breath under reduced flash (RL13, RL14).
+    /// The light of the band's limiter end this frame (0 dark, 1 lit) in the driver's limiter
+    /// style: the 10 Hz strobe, lit on its first frame (RL13), the 2 Hz breath, which never goes
+    /// dark (RL14), or a steady light. 0 while its clock stands.
     fn strobe_light(&self) -> f32 {
-        if !self.on_limiter {
-            return 0.0;
-        }
-        let t = self.strobe.t();
-        if self.calm {
-            fh6_kit::Strobe::breath(t)
-        } else if fh6_kit::Strobe::LIMITER.lit(&self.strobe) {
-            1.0
+        fh6_kit::Strobe::LIMITER.limiter_light(&self.strobe, self.strobe.t(), self.limiter_style)
+    }
+
+    /// The strobe's stretch at the scale's limiter end (rad).
+    fn strobe_sweep(g: &Geom) -> f32 {
+        deg(STROBE_DEG).min(g.arc_sweep)
+    }
+
+    /// The band's lit length (rad): the held rpm's share of the scale. In the limiter look it stops
+    /// short of the scale's end by the strobe's stretch, which has its own light (v22, ruling A).
+    fn lit_sweep(&self, g: &Geom) -> f32 {
+        let lit = g.arc_sweep * Self::arc_fraction(&self.sig, self.rpm_held);
+        if self.limiter_look() {
+            lit.min(g.arc_sweep - Self::strobe_sweep(g))
         } else {
-            0.0
+            lit
         }
     }
 
@@ -729,7 +736,8 @@ impl Cluster for FaradayMandala {
         let sig = *input.signals;
         self.sig = sig;
         self.palette = *input.palette;
-        self.calm = input.reduced_flash;
+        self.limiter_style = input.limiter_style;
+        self.calm = input.limiter_style.reduced_flash();
         self.view = input.view;
         if input.fonts.display != self.faces.role_display {
             self.faces = if input.fonts.display == self.default_faces.role_display {
@@ -761,11 +769,15 @@ impl Cluster for FaradayMandala {
         self.cylinders = physics::cylinders(input.telemetry.num_cylinders, setting);
         self.cylinders_known = physics::cylinders_known(input.telemetry.num_cylinders, setting);
 
-        // The kit's stages and shift latch set the band's state; the limiter latch runs the strobe clock from the
-        // frame the limiter is reached, and the gear's limiter cue.
-        self.on_limiter = sig.on_limiter;
-        let over = self.on_limiter;
-        let t = self.strobe.update(over, dt);
+        // The kit's stages and shift latch set the band's state, and only the strobe keys on
+        // `on_limiter`, its clock running from the frame the limiter is reached. The breath and the
+        // steady light last as long as the limiter look: they have no dark phase, so a bounce must
+        // not give them one.
+        let lit = match self.limiter_style {
+            LimiterStyle::Strobe => sig.on_limiter,
+            LimiterStyle::Breath | LimiterStyle::Steady => sig.limiter_held,
+        };
+        let t = self.strobe.update(lit, dt);
         // The shift holds until the rpm falls the tokens' hysteresis under the shift point (v17g
         // panel, U2); only the limiter strobes, on the dash's own clock (`strobe_light`).
         self.lights.update_split(
@@ -775,9 +787,9 @@ impl Cluster for FaradayMandala {
             &self.palette,
             t,
             dt,
-            self.calm,
+            self.limiter_style,
         );
-        self.cue.update(over, 0.25, dt);
+        self.cue.update(sig.on_limiter, 0.25, dt);
 
         // The gear and its change. A new gear starts the flip (G1): every wave slips half a wave,
         // so the old pattern turns into its negative at full height; at the slip's midpoint the new
@@ -792,14 +804,16 @@ impl Cluster for FaradayMandala {
 
         // The surface: the wavenumber follows the held rpm (v19: through its slew limit, below), with no smoothing of its
         // own (a backlash, not a filter); the band mix follows the held rpm at once;
-        // the tilt follows the throttle at the design times.
+        // the tilt follows the throttle at the design times. While the limiter look holds, the held
+        // rpm and the readout only rise: a bounce of 3% or more moves neither the band's length nor
+        // the digits (the note under RL13).
         self.rpm_held = if resume || !self.rpm_held.is_finite() {
             if sig.rpm.is_finite() {
                 sig.rpm
             } else {
                 0.0
             }
-        } else if sig.rpm.is_finite() {
+        } else if sig.rpm.is_finite() && (sig.rpm >= self.rpm_held || !self.limiter_look()) {
             self.rpm_held.clamp(sig.rpm - REV_BAND * 0.5, sig.rpm + REV_BAND * 0.5)
         } else {
             self.rpm_held
@@ -809,7 +823,9 @@ impl Cluster for FaradayMandala {
         if resume {
             self.rpm_readout = Hysteresis::new(if sig.rpm.is_finite() { sig.rpm } else { 0.0 }, RPM_HOLD);
         }
-        self.rpm_shown = self.rpm_readout.update(sig.rpm).clamp(0, 99_999);
+        if resume || sig.rpm >= self.rpm_shown as f32 || !self.limiter_look() {
+            self.rpm_shown = self.rpm_readout.update(sig.rpm).clamp(0, 99_999);
+        }
         let max = sig.max_rpm.max(sig.idle_rpm + 1.0);
         // The zoom is the car's: solved again only when the max rpm or the cylinder count changes.
         // It stays on the engine's max (the cell cap's rpm), not the car-aware limiter: it sizes the
@@ -853,7 +869,9 @@ impl Cluster for FaradayMandala {
         self.mix = Mix::at(self.rpm_held, sig.idle_rpm, top);
         let throttle = if sig.throttle.is_finite() { sig.throttle } else { 0.0 };
         self.standing = stands(self.standing, throttle);
-        let target = if self.standing && self.k > 0.0 && self.cut <= 0.0 {
+        // The limiter's cut: in the limiter look nothing drives the surface, so the waves decay and
+        // a bounce cannot pump them. The pull stands again on the frame the look ends.
+        let target = if self.standing && self.k > 0.0 && !self.limiter_look() {
             physics::target_tilt(throttle, deg(MAX_TILT_DEG))
         } else {
             0.0
@@ -869,21 +887,6 @@ impl Cluster for FaradayMandala {
                 self.tilt = target;
             }
         }
-
-        // The limiter's cut: held `CUT_HOLD_S` past the last limiter frame (cleared on a resume
-        // off the limiter). v21: the hold belongs to the gear the limiter was hit in, so off the
-        // limiter in another gear it ends at once, also when the gear changed on a limiter frame
-        // (the review sequence's frame 42: 4th at 8,600 rpm).
-        self.cut = if over {
-            if self.cut <= 0.0 {
-                self.cut_gear = sig.gear;
-            }
-            CUT_HOLD_S
-        } else if resume || sig.gear != self.cut_gear {
-            0.0
-        } else {
-            (self.cut - dt.max(0.0)).max(0.0)
-        };
 
         // The light rig: lateral G swings the key; longitudinal G leans the mirror on the slosh
         // spring.
@@ -940,13 +943,12 @@ impl Cluster for FaradayMandala {
 
     fn animating(&self) -> bool {
         self.lights.animating()
-            || self.on_limiter
+            || self.limiter_look()
             || self.gear.animating()
             || self.cue.animating()
             || self.change.running()
             || self.strobe.running()
             || self.light_moving
-            || self.cut > 0.0
             || self.tilt != self.tilt_target
             || !self.lean.settled(0.0, 1e-4)
     }
@@ -1014,23 +1016,17 @@ impl FaradayMandala {
             return;
         }
         // The band's light for its state (`band_light`), added as light over the rendered opal,
-        // as lamps behind a diffuser are, so the diffuser's grain still shows. On the limiter the
-        // lit arc stops short of the scale's end by the strobe's stretch, which is drawn lit or
-        // dark on its own (v22, ruling A).
+        // as lamps behind a diffuser are, so the diffuser's grain still shows. In the limiter look
+        // the strobe's stretch is drawn lit or dark on its own (`lit_sweep`).
         let (c, hot) = self.band_light(pal);
-        let strobe = deg(STROBE_DEG).min(g.arc_sweep);
-        let body = if self.on_limiter {
-            (g.arc_sweep * lit).min(g.arc_sweep - strobe)
-        } else {
-            g.arc_sweep * lit
-        };
+        let body = self.lit_sweep(g);
         p.scoped(|p| {
             p.set_blend(BlendMode::Add);
             if body * g.band_r >= 1.0 {
                 Self::draw_lit_arc(p, g, c, hot, body);
             }
-            if self.on_limiter {
-                Self::draw_strobe(p, g, pal.roles.ink, strobe, self.strobe_light());
+            if self.limiter_look() {
+                Self::draw_strobe(p, g, pal.roles.ink, Self::strobe_sweep(g), self.strobe_light());
                 return;
             }
             // v19: the light the opal carries past the head (`SCATTER`), fading over
