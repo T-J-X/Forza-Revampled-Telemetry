@@ -2,12 +2,27 @@
 
 The dash's own thread ("Build VisionPetals dash") owns this file from 2026-12-01 and keeps it current; each item has a "Done:" line that is yes or no.
 
-## State on 2026-12-22
+## State on 2026-12-22, 11:40 UTC
 
-- Branch `claude/dash-vision_petals` (draft PR #58): board v3.1 (R0 yes) and v3.2 (the limiter after ruling 69, R0 asked) in code since `3b630388`. The branch holds PR 176, 177 and 183, so it merges after them.
-- Next: render it (studio with soft strip ends, four states, sequence, held limiter), check it at 1:1, then R1 and Lead · Design's look at the petals' rims.
-- The dusk plate and the studio are made again once PR 194 is on `main` (Asset check A12).
+Paused on the Efficiency lead's word: the rest of the week's usage goes to the merges until 13:00 UTC.
+
+- Branch `claude/dash-vision_petals` (draft PR #58), code head `b835fc5d`. It holds PR 176, 177 and 183, so it merges after them.
+- Board v3.2 has its R0 yes (`D:\FH6\dashes\vision_petals\review\R0_board_v3.2.md`). Its points: N5 done (whole set exported again to `D:\FH6\dashes\vision_petals\boards\v3.2\`, gear on the ring's centre), N6 done (`b835fc5d`, bounce test at 3, 5 and 8% in Breath and Steady), N7 open (the crown's box on the runtime render, at most 42 px with its glow), N1 open (the petals' rims on the first runtime render).
+- GitHub run 51044524088 on `b835fc5d`: lint, forge and tools green; the two test jobs were still running at 11:36 UTC.
+- The studio rebuild and render r2 wait in the card's line and need no chat: `C:\FH6\dashes\vision_petals\scratch\gpu_r2.sh`, log `r2-gpu.log` beside it. It gives up about 13:22 UTC.
+- Penpot page `07 · VisionPetals`, board v3.2: 01 `005c537e-0bee-80da-8009-1abf60c9394d`, 02 `005c537e-0bee-80da-8009-1abf64af37a3`, 03 `48683b57-ee84-8015-8009-229524f792e8`, 04 `005c537e-0bee-80da-8009-1ac00f5f4c64`, stages `48683b57-ee84-8015-8009-22952356e557`, gears `433b5fd7-3661-80be-8009-22a4d541a796`, limiter in N, 1st, 2nd, top gear and on a Porsche `433b5fd7-3661-80be-8009-22a4e2ebda6c`.
+- Brand colours: in the game the shift colour is the car's brand's, white or red on 18 of 37 brands (458 of 693 cars). White reads as the white-hot limiter piece and red as the red stage, so `with_own_shift` keeps the family violet there.
 - `main`: the scaffold, `RESEARCH.md` §1 to §10 and four scaffold goldens.
+
+Next step, in this order:
+
+1. `gh run view 51044524088`: fix whatever is red.
+2. Read `r2-gpu.log`. If the job ran, `git checkout --` the four shared ledgers, commit `assets/clusters/vision_petals/studio_env.png`, and review r2 at 1:1 (`scratch\r2_check.py`, then `visual-review` glance, cvd, static, flash and motion, and the crown's box). The rings over the pool may pass the 0.20 static cap (RL18). Post P6 with the head, the run and the SHA-256 of `preview-export.exe`. If it did not run, queue `gpu_r2.sh` again.
+3. Send the first runtime render to Lead · Design (petal rims, ruling 68) and the four states to Orchestrator · Abstract for R1.
+4. Carry N5, N6 and the brand rule into `README.md`, `AGENTS.md`, `HISTORY.md` and `HANDOVER.md`. Two requests for shared code go there: one guard for the shift colour in the kit's palette, and a brand palette option in `preview-export`, which always draws the family's.
+5. The coordinator puts "Breath and Steady read `limiter_held`" into the shared `update_split` after PR 183. Once it is on `main`, drop the pick in `RevInstrument::update` and keep the test.
+6. Once PR 194 is on `main`: make the dusk plate and the studio again (Asset check A12), update the plate hash in `gpu_r2.sh`, and file both with the plate's 1024 px base.
+7. Then items 1, 2, 4 and 6 to 11 below.
 
 ## Audit 2026-12-01
 
