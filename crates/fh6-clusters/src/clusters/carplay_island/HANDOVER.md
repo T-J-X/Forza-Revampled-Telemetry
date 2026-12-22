@@ -60,6 +60,7 @@ The no-go on r3 changed the look, so these lines of the inventory change with th
 - **The Blender assets** are the two dials' bodies with their light in three positions, the channel's light masks, and the car with its brake lamps.
 - **The G figure** is the length of the lateral and longitudinal G together; the fuel arc shows only while the game sends a fuel level between 0 and 0.995, else the foot shows the trip.
 - **The rpm figure rests on the limiter** (`Signals::light_rpm`), so it does not flicker while the engine bounces; the scale's light rests with it.
+- **The word under the gear** is the car's driven wheels. It reads FWD in the four plain review states, because their telemetry leaves `drivetrain` at 0; the race states send rear drive and read RWD. Changing the plain states would light Valkyrie LMP1's TC lamp, so `review.rs` stays as it is.
 - **KIT GAP:** no shared ring scale with a ramp, an ink swap at its front and a hard head; `geom.rs` and `light.rs` hold it here.
 - **KIT GAP:** the kit's glass mirrors a room without end and has no lamp near it, so a straight edge shows one level from corner to corner; `edge.rs` gives each place its share. Its cut edges need 4 px: on a narrower one the outermost facet mirrors the black under the glass and shows as dots.
 - **KIT GAP:** the shared letter atlas nicks figures built from overlapping contours at large sizes; the gear's 4 is drawn from its own outline (`geom::four`).
