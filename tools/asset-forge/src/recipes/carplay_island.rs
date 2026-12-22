@@ -198,6 +198,8 @@ const METAL_TONE: Tone = Tone {
     knee: 0.12,
     top: 0.35,
 };
+/// How far a master is softened before it is reduced, in pixels of the small picture.
+const SOFTEN_PX: f32 = 0.4;
 /// The car is rendered two stops under, so its gain lifts it again.
 const CAR_TONE: Tone = Tone {
     gain: 1.60,
@@ -379,7 +381,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             let im = if is_light {
                 light_picture(&img::load(&master)?, ro, ri)
             } else {
-                tone(&img::box_down(&img::load(&master)?, DIAL_SCALE), METAL_TONE)
+                tone(&reduced(&img::load(&master)?, DIAL_SCALE), METAL_TONE)
             };
             parts.push(Part::save(ctx, &out, im, !is_light, what)?);
         }
@@ -407,7 +409,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             &mut master_rows,
         );
         let brake = file == "car_brake.png";
-        let down = img::box_down(&img::load(&master)?, CAR_SCALE);
+        let down = reduced(&img::load(&master)?, CAR_SCALE);
         let level = light_of(&down).0;
         let rest = *rest.get_or_insert(level);
         let (im, what) = if brake {
@@ -538,6 +540,25 @@ fn tone(im: &Img, t: Tone) -> Img {
     })
 }
 
+/// A straight-alpha, sRGB-encoded render master at `1 / k` of its size: [`img::box_down`] after a
+/// blur of [`SOFTEN_PX`], in linear light and weighted by coverage as that is. The box alone turns
+/// an edge thinner than a pixel, such as the chamfer round a dial, into a row of beads.
+fn reduced(master: &Img, k: usize) -> Img {
+    let last = master.c.max(1) - 1;
+    let light = Img::from_fn(master.w, master.h, 4, |x, y| {
+        let a = if master.c > 3 { master.get(x, y, 3) } else { 1.0 };
+        let [r, g, b] = [0, 1, 2].map(|c: usize| img::srgb_decode(master.get(x, y, c.min(last))) * a);
+        [r, g, b, a]
+    });
+    let soft = blur(&light, SOFTEN_PX * k as f32, false);
+    let soft = Img::from_fn(soft.w, soft.h, 4, |x, y| {
+        let a = soft.get(x, y, 3);
+        let [r, g, b] = [0, 1, 2].map(|c| img::srgb_encode(soft.get(x, y, c) / a.max(1e-6)));
+        [r, g, b, a]
+    });
+    img::box_down(&soft, k)
+}
+
 /// The car's exposure for a light key whose lit pixels reach `level`, so that they come out as
 /// bright as those of the key at `rest`.
 fn car_tone(level: f32, rest: f32) -> Tone {
@@ -551,7 +572,7 @@ fn car_tone(level: f32, rest: f32) -> Tone {
 /// between the crests `ro` and `ri` (4K px), white at [`LIGHT_WHITE`] times that and rolled off
 /// by [`LIGHT_TONE`].
 fn light_picture(master: &Img, ro: f32, ri: f32) -> Img {
-    let down = img::box_down(master, DIAL_SCALE);
+    let down = reduced(master, DIAL_SCALE);
     let half = DIAL_PX as f32 / 2.0;
     let mut floor = Vec::new();
     for y in 0..down.h {
@@ -824,6 +845,41 @@ mod tests {
             assert!(v < LIGHT_WHITE && (k == 0 || v > last + 0.001), "{k}: {v}");
             last = v;
         }
+    }
+
+    #[test]
+    fn a_line_thinner_than_a_pixel_loses_its_beads_and_none_of_its_light() {
+        // A line half a small pixel wide that climbs one small pixel in ten.
+        let (k, side) = (4, 160);
+        let master = Img::from_fn(side, side, 4, |x, y| {
+            let on = (y as f32 - 70.0 - 0.1 * x as f32).abs() < 1.0;
+            let v = if on { 0.8 } else { 0.0 };
+            [v, v, v, 1.0]
+        });
+        // The brightest pixel of each column, and all the light, away from the borders.
+        let measure = |im: &Img| {
+            let column = |x: usize| (0..im.h).map(move |y| (x, y));
+            let (mut low, mut high, mut sum) = (f32::MAX, 0.0_f32, 0.0_f32);
+            for x in 8..im.w - 8 {
+                let peak = column(x).map(|(x, y)| luminance(im, x, y)).fold(0.0, f32::max);
+                (low, high) = (low.min(peak), high.max(peak));
+                sum += column(x).map(|(x, y)| luminance(im, x, y)).sum::<f32>();
+            }
+            (high / low, sum)
+        };
+        let (boxed, soft) = (measure(&img::box_down(&master, k)), measure(&reduced(&master, k)));
+        assert!(
+            boxed.0 > 1.6 && soft.0 < 0.85 * boxed.0,
+            "beads: {} from {}",
+            soft.0,
+            boxed.0
+        );
+        assert!(
+            (soft.1 / boxed.1 - 1.0).abs() < 0.01,
+            "light: {} from {}",
+            soft.1,
+            boxed.1
+        );
     }
 
     #[test]

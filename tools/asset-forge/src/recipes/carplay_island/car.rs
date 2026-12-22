@@ -7,6 +7,7 @@
 //!
 //! A weak light from all round (the world at 0.1) keeps every panel just above black in all three
 //! keys, as a real car's paint is; the caps and the shape come from the key and the two strips.
+//! The strips hang 10 cm under the key: level with it, each cut pieces out of the other.
 
 /// The scene. s is metres from the nose, x metres from the centre line, z up.
 pub const SCRIPT: &str = r#"
@@ -238,8 +239,7 @@ COOL = (.86, .93, 1.0)
 # A broad, weak key models the whole body from the dark side to the light one. It stays under a
 # tenth of white after the tone curve: brighter, the roof would come out as one even grey card. Two
 # long, thin strips over the car's flanks draw the crests as crisp lines, which run over the body in
-# a corner; they hang under the key, never level with it, or each would cut into the other. Each
-# light: its place, and its share of the swing.
+# a corner. Each light: its place, and its share of the swing.
 MOVING = [(soft_box('key', (.70, .10, 3.0), (3.20, 8.2), .34, (math.pi, 0, 0)), .70, .60),
           (soft_box('strip_right', (1.30, .10, 2.9), (.28, 8.2), 9.5, (math.pi, 0, 0)), 1.30, 1.0),
           (soft_box('strip_left', (-1.30, .10, 2.9), (.28, 8.2), 6.0, (math.pi, 0, 0), COOL), -1.30, 1.0)]
