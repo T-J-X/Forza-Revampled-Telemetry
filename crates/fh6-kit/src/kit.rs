@@ -510,9 +510,8 @@ mod tests {
         assert_eq!(kit.scene().instance_count(), 0, "a rehearsal is not shown");
         dash(&mut kit.begin_frame(&layout));
         assert_eq!(kit.scene().instance_count(), 2, "its first frame has every letter");
-        assert!(
-            kit.fonts().glyph(face.0, '4').is_some(),
-            "and the figures that come next"
-        );
+        kit.begin_frame(&layout)
+            .text(vec2(0.0, 0.0), "4 7", &TextStyle::new(face, 10.0));
+        assert_eq!(kit.scene().instance_count(), 2, "and the figures that come next");
     }
 }
