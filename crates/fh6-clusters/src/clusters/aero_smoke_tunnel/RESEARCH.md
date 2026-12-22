@@ -37,6 +37,12 @@ Direct image URLs could not be read (the browser's page text gives no image sour
 | R9 | Potential flow round a circle: stream function and potential contours over the pressure field | not known (Wikimedia files on the page) | https://en.wikipedia.org/wiki/Potential_flow_around_a_circular_cylinder |
 | R10 | Joukowsky map of a circle to an airfoil, with the circle-plane velocity formula | not known (Wikimedia files on the page) | https://en.wikipedia.org/wiki/Joukowsky_transform |
 | R11 | Vasconcelos, Moura and Schakel, Fig. 1 (vortex pair behind a cylinder) and Fig. 2 (Föppl phase portrait, κ = 45/32) | not known | https://ar5iv.arxiv.org/html/1208.5656 |
+| R12 | Clay model on the mill, Porsche AG 2024 (`DSC_7016.jpeg`, `DSC_6448.jpeg`): red-brown clay, film-black glass, shut lines cut in, the ball mill's passes left visible. **The car's look** | on the page | https://newsroom.porsche.com/en/2024/company/porsche-hybrid-design-process-style-porsche-35627.html |
+| R13 | Smoke threads round a half-body, TecQuipment AF80: thin bright cores in a fainter sheath, denser bursts that travel down the thread with a sharp front and a long tail, roll-ups on the lee side. **The smoke's look** | `Smoke-Trails-Flow-Visualisation-AF80.jpg` | https://www.tecquipment.com/flow-visualisation-wind-tunnel |
+| R14 | Stainless tube fitting, Swagelok SS-400-6 product photo: satin flats, one even tone per face, crisp edges without a visible bevel, a turned collar behind the hexagon. **The nozzles' nuts and taps** | `SS-400-6PD.jpg` | https://products.swagelok.com/en/c/straights/p/SS-400-6 |
+| R15 | CNC-milled aluminium, as machined and bead-blasted, Geomiq. **The frame's finish** | on the page | https://geomiq.com/cnc-surface-finishes/ |
+
+R12 to R15 were opened in the browser on 2026-12-22 and nothing was saved. No close photo of a whole rake was found: the Aerolab tunnel's (R7) is about 20 px wide in its picture, and TecQuipment shows only its threads. The rake here is assembled from parts that have a photo.
 
 Drive `references` folder: https://drive.google.com/drive/folders/1w3qPkizPC2Ax4dF1bUtgV2wSpoZZ2RWo (holds `SOURCES.md`; no image bytes could be saved from this run).
 
@@ -157,6 +163,13 @@ A smoke tunnel has few states; each is mapped to a dash state below.
 LIBRARY GAP: plan-view 1 px outline silhouettes of sedan, SUV and supercar (hypercar and coupe as extras), closed SVG paths about 180 px long with wheels and mirrors on separate layers, from the `assets/adas` meshes by a Blender orthographic line-art pass, shared with IsochromaticLoadPath's plan outlines.
 LIBRARY GAP: smoke-filament grain, 4096×4096 seamless, a soft streak density texture (alpha only, fine turbulent grain, ≤3% modulation) laid along the computed lines, never drawing them; ComfyUI (SDXL) master.
 LIBRARY GAP: smoke-rake nozzle tile, a single brushed-steel nozzle with its vapour bead, 64×96 px at 4K, tileable along the rake at the top of the flow window; Blender.
+### Kit and prebuild reuse gate (2026-12-22, before the plates)
+- `KPR1`: yes. `PREBUILD.md` lists this dash as one that draws its figure from the model: no kit, no manifest, no `assets/clusters/aero_smoke_tunnel/`. The three gaps above were never filled by the library; the plates below replace them.
+- `KPR2`: yes. Threads: `Shape::Polyline` in chunks of at most 8 segments with a gradient per chunk. Plate: `ImagePaint` at three light angles. Print: MSDF text. Motion: `Spring`, `Hysteresis`, `StrobeClock`. Logo: `logo::CarLogo`. Not used: `fluid` (the stream function is exact and costs 13 to 35 µs), `particles`, `OpticalGlass` (nothing live passes behind the tube's glass, so the plate carries it).
+- `KPR3`: yes. `common::VirtualLight` for the light's swing, `TabularSpeed` for the speed, `label::logo_zone` for the brand or name, `PathRibbon` for the light in the tube. `HeroGear` without its pulse, because the strobe sits beside the gear (RL20).
+- `KPR4`: yes. `hero::Scene`, `Rig`, `Mat`, `Part::mesh`, `lathe` and `extrude`, `img::box_down`. No bpy of its own.
+- `KPR5`: yes. `solid.rs` (a solid cut from a distance field, and pipes that lie in the picture plane) and `car.rs` (the clay car's height field) sit in the dash's own recipe: the library turns and extrudes, which makes neither a crowned frame round a curved window nor a car body. A highlight knee and a mirror-only light plane are missing from the library; they go to Tools · Blender if the look test keeps them.
+- `KPR8`, `KPR9`: NOT ASSESSED until the first texture exists. The ceiling's prompt names lamps, panels and a tunnel ceiling, no instrument.
 
 ## 9. Departures and open questions for the board
 1. **The flow window is too short.** A 180 px car heading up in a 900×200 window leaves 10 px above and below, so there is no upstream or wake. Options: a 900×420 window; a 90 px silhouette; or the car heading sideways. Recommended: 900×420.
@@ -183,6 +196,12 @@ LIBRARY GAP: smoke-rake nozzle tile, a single brushed-steel nozzle with its vapo
 - NASA Glenn, Smoke and tuft flow visualization: https://www.grc.nasa.gov/WWW/K-12/airplane/tunvsmoke.html
 - Oda and Hoshino, SAE 741029, Three-Dimensional Airflow Visualization by Smoke Tunnel: https://saemobilus.sae.org/papers/three-dimensional-airflow-visualization-smoke-tunnel-741029
 - DLR, Schlörwagen flow image: https://www.dlr.de/en/images/2011/2/schloerwagen-flow-image_1835/
+- TecQuipment, AF80 flow visualisation wind tunnel: https://www.tecquipment.com/flow-visualisation-wind-tunnel
+
+**Hardware**
+- Porsche AG, Style Porsche on the hybrid design process (clay model): https://newsroom.porsche.com/en/2024/company/porsche-hybrid-design-process-style-porsche-35627.html
+- Swagelok, SS-400-6 tube fitting: https://products.swagelok.com/en/c/straights/p/SS-400-6
+- Geomiq, CNC surface finishes: https://geomiq.com/cnc-surface-finishes/
 - Smoke-wire leads, unread: https://ui.adsabs.harvard.edu/abs/1977icia.cong...74C/abstract and https://ui.adsabs.harvard.edu/abs/1981aiaa.meetS....J/abstract
 
 **Repo**

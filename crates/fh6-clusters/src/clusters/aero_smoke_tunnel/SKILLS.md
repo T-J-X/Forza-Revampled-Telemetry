@@ -32,7 +32,7 @@ Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or
 ## Assets
 
 - Pre-build kit: none (no kit section in PREBUILD.md).
-- Recipe: `tools/asset-forge/src/recipes/aero_smoke_tunnel.rs`, registered, empty body.
+- Recipe: `tools/asset-forge/src/recipes/aero_smoke_tunnel.rs` with `layout.rs` (positions of both layouts), `car.rs` (the clay car as a height field), `solid.rs` (cut plates, lying pipes and turned parts) and `scene.rs` (parts, finishes, light) in the folder of the same name.
 - Build: `asset-forge.exe --masters aero_smoke_tunnel build --set aero_smoke_tunnel` under `gpu-lock run` on the PC's lane. GitHub builds the exe (`gh-check.sh --forge`). The cloud lane is closed.
 - ComfyUI: the tunnel's ceiling. Blender: car, nozzles, frame and tube. Each visibly used, each with an `ASSETS.md` row.
 - Masters: `D:\FH6\dashes\aero_smoke_tunnel\masters\`; Google Drive `FH6 WheelDash v2 - 4K Masters\aero_smoke_tunnel\` is the fallback.

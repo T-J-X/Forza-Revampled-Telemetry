@@ -6,7 +6,7 @@ Status: **scaffold**. `mod.rs` draws the shared under-construction frame from `c
 
 ## Files this dash owns
 - `crates/fh6-clusters/src/clusters/aero_smoke_tunnel/`: `mod.rs` (the `Cluster` impl and `make`), `spec.md` (the brief), this README, `HANDOVER.md`, and any private submodules.
-- `assets/clusters/aero_smoke_tunnel/` (with its own `ASSETS.md`) and `tools/asset-forge/src/recipes/aero_smoke_tunnel.rs` (registered, empty until the dash needs bespoke assets).
+- `assets/clusters/aero_smoke_tunnel/` (with its own `ASSETS.md`) and `tools/asset-forge/src/recipes/aero_smoke_tunnel.rs` (plate and rev light of both layouts, from Blender).
 - `tests/golden/images/AeroSmokeTunnel_*.png` (its goldens) and its row in `docs/TELEMETRY_USAGE_MATRIX.md`.
 
 Everything else (catalog, registry, theme enum, `common/`, the golden harness, the tools) is shared: ask the coordinator in your handover.

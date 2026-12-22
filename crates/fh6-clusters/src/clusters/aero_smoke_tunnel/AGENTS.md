@@ -77,7 +77,7 @@ On all work (`D:\FH6\audit\2026-12-01\findings.md`, the audit of 2026-12-01): "S
 | Penpot page | `07 · AeroSmokeTunnel` ([PENPOT.md](../../../../../docs/design/PENPOT.md)) | none yet |
 | Masters | `D:\FH6\dashes\aero_smoke_tunnel\masters\` (Drive as fallback) | empty |
 | Runtime assets | `assets/clusters/aero_smoke_tunnel/` with its `ASSETS.md` | none (folder does not exist) |
-| Recipe | `tools/asset-forge/src/recipes/aero_smoke_tunnel.rs` | registered, empty body |
+| Recipe | `tools/asset-forge/src/recipes/aero_smoke_tunnel.rs` | builds the plate and the rev light of both layouts; no render accepted yet |
 | Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | none |
 | Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row: `rpm`, `max_rpm`, `gear`, `speed` |
 | Goldens | `tests/golden/images/AeroSmokeTunnel_*.png` | 4 scaffold goldens (cockpit) |

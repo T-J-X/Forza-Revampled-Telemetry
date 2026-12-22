@@ -7,6 +7,7 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 - Current step: 4, board r3, and the look tests of step 6 (Lead · Design: "the Blender plates for the clay car, the nozzles and the frame may start now").
 - The verdict on r2 is HOLD, narrow: `D:\FH6\dashes\aero_smoke_tunnel\boards\r2_review_orch-reviewers\FINDINGS.md`, items 1 to 5. The rev limiter's form (the tube round to the gear) passed; the strobe becomes its one end piece.
 - Built: `flow.rs`, the smoke itself, with 13 tests (run them with `cargo test -p fh6-clusters aero_smoke`). The board draws its smoke from the numbers this file prints (`dump_threads`).
+- The recipe `aero_smoke_tunnel` holds both layouts, the car and the scene, with 10 tests. It gives the same parts as the scratch scene of the look test (compared vertex by vertex). Its light and finishes change with the look test.
 - Scratch generators, look tests and drafts: `D:\FH6\dashes\aero_smoke_tunnel\boards\gen\r3\` and `renders\2026-12-22_look\`.
 - Next: when the look test has rendered, compose all seven states in both layouts, measure them (glance, static, flash, colour vision, envelope), place the compact one over the GT-R at 1:1 and the Subaru, request R0. Then the ComfyUI ceiling, the recipe and Asset check.
 - Open for Lead · Design: the window is 814 to 862 px wide instead of the 980 agreed in r2 (room for the logo and larger print); the recess is black instead of grey panels.
