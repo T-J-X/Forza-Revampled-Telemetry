@@ -30,7 +30,8 @@
 //! car's real limiter, the middle of each hold for one that says 8% more, every frame of an
 //! engine that bounces off its limiter by 3, 5 and 8% and then falls in the same gear
 //! (`revs_bounce_frame`), and `key.csv` with each frame's rev signals; the hood view's folders
-//! start with `hood_`.
+//! start with `hood_`. With `--limiter-style breath` or `steady` the folder is
+//! `revs_motion_breath/` or `revs_motion_steady/`.
 //!
 //! `--max-rpm RPM` sets the review car's `EngineMaxRpm` (default 8,700, the golden review car)
 //! for a low- or high-rpm car: every state's rpm scale with it, and the output goes to
@@ -344,13 +345,10 @@ fn run() -> Result<()> {
     }
     if args.revs_motion {
         let name = args.cluster.as_deref().ok_or("--revs-motion needs --cluster NAME")?;
-        if args.other_limiter_style() {
-            return Err("--revs-motion renders the Strobe limiter only; leave out --limiter-style".into());
-        }
         if args.other_face_light() {
             return Err("--revs-motion renders the Real face light only; leave out --face-light".into());
         }
-        return cluster::run_revs(&ctx, &mut kit, &tokens, assets, &out, name, &logo);
+        return cluster::run_revs(&ctx, &mut kit, &tokens, assets, &out, name, &logo, args.limiter_style);
     }
     if let Some(name) = args.cluster.as_deref() {
         return cluster::run(

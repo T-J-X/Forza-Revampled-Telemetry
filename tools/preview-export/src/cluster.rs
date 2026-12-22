@@ -417,7 +417,9 @@ const REVS_RUNS: [RevsRun; 3] = [
 /// `exact/` (every frame; the packet's `EngineMaxRpm` is the car's real limiter), `high/` (the
 /// middle of each hold; the packet says 8% more), `bounce/` (every frame of an engine that bounces
 /// off its limiter, then falls in the same gear) and `key.csv` (the rev signals of each frame).
-/// The hood view's folders start with `hood_`; it has no `high/` of its own.
+/// The hood view's folders start with `hood_`; it has no `high/` of its own. Breath and Steady go
+/// to `revs_motion_breath/` and `revs_motion_steady/`.
+#[allow(clippy::too_many_arguments)]
 pub fn run_revs(
     gpu: &GpuContext,
     kit: &mut Kit,
@@ -426,11 +428,18 @@ pub fn run_revs(
     out: &Path,
     name: &str,
     logo: &Logo,
+    limiter_style: LimiterStyle,
 ) -> Result<()> {
     let cat = catalog::find(name).ok_or_else(|| format!("unknown cluster {name:?}"))?;
     let entry = registry::entry(cat.theme).ok_or_else(|| format!("{} is not registered", cat.theme))?;
-    let dir = out.join(cat.theme.to_string()).join("revs_motion");
+    let folder = match limiter_style {
+        LimiterStyle::Strobe => "revs_motion",
+        LimiterStyle::Breath => "revs_motion_breath",
+        LimiterStyle::Steady => "revs_motion_steady",
+    };
+    let dir = out.join(cat.theme.to_string()).join(folder);
     let cfg = AppConfig {
+        limiter_style,
         current_camera_index: 3,
         custom_driver_name: crate::DRIVER_NAME.to_string(),
         ..Default::default()
@@ -461,7 +470,7 @@ pub fn run_revs(
             fonts,
             logo,
             view,
-            limiter_style: cfg.limiter_style,
+            limiter_style,
         };
         for run in REVS_RUNS.iter().filter(|r| n == 0 || r.every_frame) {
             let folder = format!("{prefix}{}", run.name);
