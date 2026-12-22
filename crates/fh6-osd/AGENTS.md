@@ -66,6 +66,7 @@ You send it back when:
 | 2026-12-22 | Lead · Design, Project Lead | Limiter light, board r1b: a help line for each choice, and the live dash holds its limiter while that row has focus. A press shows on the next frame and restarts the 1.6 s; three rounds without a press bring the sweep back; no other row does it. The row keeps two choices until all eleven shipped dashes have Steady, which holds lit one piece that is dark at the shift point |
 | 2026-12-22 | Lead · Design | A help line is true on the dash that is on screen. Where nothing flashes on its limiter (only AmgMbuxSupersport, `CatalogEntry::limiter_light`), the Limiter light row says so. The row keeps the menu's cyan while it holds the dash on its limiter: red under a menu row for that long reads as a warning |
 | 2026-12-22 | Lead · Design | The lower of the two Shift point rows is called "Shift point, every car": the list scrolls, so the label has to say it without the heading |
+| 2026-12-22 | Lead · Design | Face light, board r1b: one row for every dash in `common::face_light::supported`, where Weather stands, with a help line for each choice. Two older help lines got clearer words with it. The share in "Shift point, every car" is "of its rev limit", never "of redline": on our dashes the red zone begins at the shift point. A dash whose limiter light burns steady says so, read from its catalogue row, never from its name |
 
 ## TJX's words
 

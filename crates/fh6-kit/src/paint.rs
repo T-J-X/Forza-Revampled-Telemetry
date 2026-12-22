@@ -230,6 +230,37 @@ pub struct ImagePaint {
     pub tint: Color,
     /// Edge behaviour.
     pub wrap: ImageWrap,
+    /// Shows the image's three channels as one lit surface (`None`: as the picture it is).
+    pub relight: Option<Relight>,
+}
+
+/// The light on an image that holds one grey surface rendered under three positions of the key:
+/// red with the key swung to the left, green with it at rest, blue with it swung to the right.
+/// The kit mixes them into one grey and lights it with a soft pool, so a still texture's glints
+/// travel with the key at the cost of one fill.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Relight {
+    /// Where the key stands: -1 swung left, 0 at rest, 1 swung right.
+    pub swing: f32,
+    /// Centre of the pool, in local units.
+    pub center: Vec2,
+    /// The pool's half width and half height, in local units: that far out it is down to a fifth.
+    pub half: Vec2,
+    /// The light away from the pool, as a share of the render's.
+    pub ambient: f32,
+    /// What the pool adds at its centre.
+    pub pool: f32,
+    /// Haze of a clear coat at the pool's centre (linear), over the surface.
+    pub veil: f32,
+}
+
+impl Relight {
+    /// How much of each render shows (red, green, blue); they add up to 1.
+    #[must_use]
+    pub fn mix(&self) -> [f32; 3] {
+        let swing = finite_or(self.swing, 0.0).clamp(-1.0, 1.0);
+        [(-swing).max(0.0), 1.0 - swing.abs(), swing.max(0.0)]
+    }
 }
 
 impl ImagePaint {
@@ -242,7 +273,15 @@ impl ImagePaint {
             uv: Rect::from_xywh(0.0, 0.0, 1.0, 1.0),
             tint: Color::WHITE,
             wrap: ImageWrap::Clamp,
+            relight: None,
         }
+    }
+
+    /// Lit as one surface rendered under three positions of the key (see [`Relight`]).
+    #[must_use]
+    pub fn relight(mut self, light: Relight) -> Self {
+        self.relight = Some(light);
+        self
     }
 
     /// With a tint (also how to fade an image: `Color::WHITE.fade(0.5)`).
@@ -936,6 +975,26 @@ mod tests {
         assert!((g.sample(0.5).r - 0.5).abs() < 1e-6);
         let r = g.spread(Spread::Reflect);
         assert!((r.sample(1.25).r - 0.75).abs() < 1e-5);
+    }
+
+    #[test]
+    fn a_relit_surface_mixes_two_neighbouring_renders() {
+        let mix = |swing| {
+            Relight {
+                swing,
+                center: Vec2::ZERO,
+                half: Vec2::ONE,
+                ambient: 1.0,
+                pool: 0.0,
+                veil: 0.0,
+            }
+            .mix()
+        };
+        assert_eq!(mix(0.0), [0.0, 1.0, 0.0]);
+        assert_eq!(mix(-0.25), [0.25, 0.75, 0.0]);
+        assert_eq!(mix(0.5), [0.0, 0.5, 0.5]);
+        assert_eq!(mix(7.0), [0.0, 0.0, 1.0]);
+        assert_eq!(mix(f32::NAN), [0.0, 1.0, 0.0]);
     }
 
     #[test]
