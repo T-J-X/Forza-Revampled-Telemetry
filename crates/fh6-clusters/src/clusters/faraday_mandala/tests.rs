@@ -391,19 +391,30 @@ fn the_lit_band_holds_its_hue_from_wall_to_middle() {
     }
 }
 
-#[test]
-fn every_brand_keeps_the_family_shift_and_builds_up_in_another_hue() {
-    // Rules F and G. The brand keeps its secondary and accent, and its primary when that is far
-    // enough from the shift orange.
+/// Every brand's colours as the dash gets them, by name.
+pub(super) fn brands() -> Vec<(String, Palette)> {
     let t = Tokens::default();
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/car_brands/car_brands.json");
     let json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).expect("the brands are in git")).expect("valid JSON");
     let cars = fh6_core::CarDatabase::load(&path).expect("the brands load");
+    let names = json["BrandPalettes"].as_object().expect("the brands").keys();
+    names
+        .map(|name| {
+            let brand = cars.brand_palette(name).expect("a brand");
+            (name.clone(), Palette::factory(&t, brand, FAMILY))
+        })
+        .collect()
+}
+
+#[test]
+fn every_brand_keeps_the_family_shift_and_builds_up_in_another_hue() {
+    // Rules F and G. The brand keeps its secondary and accent, and its primary when that is far
+    // enough from the shift orange.
+    let t = Tokens::default();
     let family = Palette::family(&t, FAMILY);
     let mut gave_way = Vec::new();
-    for name in json["BrandPalettes"].as_object().expect("the brands").keys() {
-        let given = Palette::factory(&t, cars.brand_palette(name).expect("a brand"), FAMILY);
+    for (name, given) in brands() {
         let own = own_palette(&given, &t);
         assert_eq!(own.shift, family.shift, "{name}");
         assert_eq!((own.secondary, own.accent), (given.secondary, given.accent), "{name}");
@@ -415,7 +426,7 @@ fn every_brand_keeps_the_family_shift_and_builds_up_in_another_hue() {
         );
         if own.primary != given.primary {
             assert_eq!(own.primary, family.primary, "{name}");
-            gave_way.push(name.clone());
+            gave_way.push(name);
         }
     }
     assert!(gave_way.iter().any(|n| n == "PORSCHE"), "{gave_way:?}");
@@ -478,7 +489,7 @@ fn the_rev_arc_runs_from_zero_to_max() {
 /// kit's embedded fallback, loaded once).
 pub(super) struct Drive {
     tokens: Tokens,
-    palette: Palette,
+    pub(super) palette: Palette,
     telemetry: FH6TelemetryData,
     config: fh6_core::AppConfig,
     logo: Logo,

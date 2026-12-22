@@ -1,7 +1,7 @@
 //! The light on the liquid metal, worked out on the CPU as the kit's shader does it
 //! (`docs/specs/optics.md` section 7: the waves' slope, the mirrored lamps, the metal's reflectance),
 //! so the net and its light are held by tests that need no GPU.
-use super::tests::{bare, revs, Drive};
+use super::tests::{bare, brands, revs, Drive};
 use super::*;
 use fh6_kit::color::srgb_to_linear;
 use fh6_kit::images::decode_png;
@@ -49,8 +49,8 @@ fn lamp(dir: Vec3) -> f32 {
     row(top) + (row(top + 1) - row(top)) * y.fract()
 }
 
-/// The luminance of the metal at `p` (local px), with the shade and the gear change's front over it.
-fn light_at(c: &FaradayMandala, p: Vec2) -> f32 {
+/// The light of the metal at `p` (local px), with the shade and the gear change's front over it.
+fn colour_at(c: &FaradayMandala, p: Vec2) -> [f32; 3] {
     let (g, m) = (&COCKPIT, &c.metal);
     let slope = m.standing.sample(p).gradient;
     let nz = 1.0 / (slope.dot(slope) + 1.0).sqrt();
@@ -68,21 +68,35 @@ fn light_at(c: &FaradayMandala, p: Vec2) -> f32 {
         .change
         .front(g.metal_r)
         .map_or(0.0, |r| 1.0 - (((p - g.dish).length() - r) / FRONT_W).clamp(0.0, 1.0));
-    Color::linear(rgb[0], rgb[1], rgb[2], 1.0).luminance() * (1.0 - shade) * (1.0 - front)
+    rgb.map(|v| v * (1.0 - shade) * (1.0 - front))
 }
 
-/// The metal's light between the radii `ring`, on a grid of points `step` px apart: a square of
-/// `side` points a side, `None` outside the ring.
-fn picture(c: &FaradayMandala, ring: (f32, f32), step: f32) -> (usize, Vec<Option<f32>>) {
+/// The luminance of the metal at `p` (local px).
+fn light_at(c: &FaradayMandala, p: Vec2) -> f32 {
+    let [r, g, b] = colour_at(c, p);
+    Color::linear(r, g, b, 1.0).luminance()
+}
+
+/// `light` between the radii `ring`, on a grid of points `step` px apart: a square of `side` points
+/// a side, `None` outside the ring.
+fn over(ring: (f32, f32), step: f32, light: impl Fn(Vec2) -> f32) -> (usize, Vec<Option<f32>>) {
     let side = (2.0 * ring.1 / step).ceil() as usize + 1;
     let at = |i: usize| i as f32 * step - ring.1;
     let points = (0..side * side).map(|i| {
         let p = vec2(at(i % side), at(i / side));
         let r = p.length();
-        (r >= ring.0 && r <= ring.1).then(|| if c.metal_dark { 0.0 } else { light_at(c, p) })
+        (r >= ring.0 && r <= ring.1).then(|| light(p))
     });
     (side, points.collect())
 }
+
+/// The metal's luminance between the radii `ring`, on the grid of [`over`].
+fn picture(c: &FaradayMandala, ring: (f32, f32), step: f32) -> (usize, Vec<Option<f32>>) {
+    over(ring, step, |p| if c.metal_dark { 0.0 } else { light_at(c, p) })
+}
+
+/// The grid's own noise between two pictures of the same light.
+const GRID_NOISE: f32 = 1.015;
 
 /// The metal's mean light, as an eye that does not follow single lines takes it. A point every 3 px
 /// measures it to within 1%; every 7 px, against waves of 22 px, was up to 13% off.
@@ -112,8 +126,7 @@ fn assert_no_flare(name: &str, frames: impl IntoIterator<Item = Signals>) {
     let mut c = settled(&d, first);
     let before = mean_light(&c);
     let after = mean_light(&settled(&d, last));
-    // The grid's own noise between two pictures of the same light.
-    let most = before.max(after) * 1.015 + 1e-4;
+    let most = before.max(after) * GRID_NOISE + 1e-4;
     for (i, sig) in frames.iter().enumerate() {
         d.step(&mut c, sig, 1.0 / 60.0);
         let now = mean_light(&c);
@@ -169,6 +182,38 @@ fn the_metal_never_flares_through_a_gear_change() {
 fn the_metal_never_flares_as_the_limiter_cuts() {
     let cut = core::iter::once(revs(8500.0)).chain(core::iter::repeat_n(revs(8650.0), 30));
     assert_no_flare("the limiter's cut", cut);
+}
+
+#[test]
+fn the_metal_keeps_its_light_at_the_shift_whatever_the_brand() {
+    // RL11, gate of 2026-12-22: the metal mirrors the band's colour, and the orange has less than half
+    // the light of the pale blue. With too small a share the dish fell back by an eighth on the frame
+    // the shift came on, and the limiter was the brighter picture.
+    let mut d = Drive::new();
+    let shift = mean_light(&settled(&d, &revs(8460.0)));
+    let build = mean_light(&settled(&d, &revs(8430.0)));
+    assert!(
+        shift > 1.05 * build,
+        "the family's own blue: {build:.4}, then {shift:.4}"
+    );
+    for (name, palette) in brands() {
+        d.palette = palette;
+        let build = mean_light(&settled(&d, &revs(8430.0)));
+        assert!(
+            shift * GRID_NOISE >= build,
+            "{name}: the metal falls from {build:.4} to {shift:.4}"
+        );
+    }
+}
+
+#[test]
+fn the_shift_orange_never_clips_on_the_metal() {
+    // A clipped red would flatten the crests and turn the orange towards yellow (rule G).
+    let c = settled(&Drive::new(), &revs(8460.0));
+    let (_, red) = over(SEEN, 1.0, |p| colour_at(&c, p)[0]);
+    let most = red.into_iter().flatten().fold(0.0, f32::max);
+    let limit = srgb_to_linear(250.0 / 255.0);
+    assert!(most < limit, "the brightest crest has {most:.3} red, over {limit:.3}");
 }
 
 /// The share of the lit metal that hangs together in one piece, by the count of `SKILLS.md`: lit is

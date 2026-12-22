@@ -42,9 +42,12 @@ const SPARK_POWER: [f32; 3] = [2.6, 1.4, 1.6];
 /// The metal's share of the light in the twelve-fold pattern: it turns more metal to the lamp than
 /// the hexagons do, and from the first shift stage on the band leads the metal.
 const TWELVE_LEVEL: f32 = 0.7;
-/// The metal's share of the light from the shift point on. The orange is a third as light as the
-/// colours before it, so this holds the metal's light where the build-up had it.
-pub(super) const SHIFT_LEVEL: f32 = 0.9;
+/// The metal's share of the light from the shift point on. The metal mirrors the band's colour, and
+/// the orange has less than half the light of the pale blue before it, so it takes a bigger share for
+/// the dish to step up with the band (RL11). 1.03 holds the light on the review car and 1.15 after
+/// the brightest brand's green, which 1.13 misses by 1.5%; from 1.16 on, the red of the crests passes
+/// 250 of 255 (`light_tests.rs`).
+pub(super) const SHIFT_LEVEL: f32 = 1.13;
 /// The lamps' light goes with this power of the waves' height. The flatter the waves, the more
 /// metal faces the lamp: the squares need 2.7 for their light to fall as they lie down, the other
 /// patterns less.
