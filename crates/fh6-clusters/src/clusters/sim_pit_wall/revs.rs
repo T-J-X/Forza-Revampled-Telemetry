@@ -495,6 +495,40 @@ mod tests {
     }
 
     #[test]
+    fn the_shift_never_comes_after_the_limiter_on_the_way_up() {
+        // At 1.00 the engine is on its limiter before it reaches the shift point.
+        for (share, shifts) in [(0.80, true), (0.97, true), (1.0, false)] {
+            let mut bench = Bench::new(60.0);
+            bench.config.shift_point_pct = Some(share);
+            let (mut last, mut seen) = (Stage::Rest, false);
+            for i in 0..=400 {
+                let rpm = 4000.0 + 10.0 * i as f32;
+                let revs = bench.step(rpm, 3);
+                assert!(revs.stage() >= last, "{share}: {last:?} to {:?} at {rpm}", revs.stage());
+                last = revs.stage();
+                seen |= last == Stage::Shift;
+                // The limiter implies the shift: its red zone shows too.
+                assert!(last < Stage::Shift || revs.near(), "{share}: {last:?} at {rpm}");
+            }
+            assert_eq!((last, seen), (Stage::Limiter, shifts), "{share}");
+        }
+    }
+
+    #[test]
+    fn waiting_past_the_shift_point_never_looks_like_the_limiter() {
+        for (share, rpm) in [(0.80, 6500.0), (0.80, 7850.0), (0.97, 7850.0)] {
+            let mut bench = Bench::new(60.0);
+            bench.config.shift_point_pct = Some(share);
+            for i in 0..150 {
+                let revs = bench.step(rpm, 3);
+                assert_eq!(revs.stage(), Stage::Shift, "{share}, {rpm} rpm, frame {i}");
+                assert_eq!(revs.beside_gear(), Beside::Cursors, "{share}, {rpm} rpm, frame {i}");
+                assert_eq!(revs.limiter_light(), 0.0, "{share}, {rpm} rpm, frame {i}");
+            }
+        }
+    }
+
+    #[test]
     fn revs_that_bounce_off_the_limiter_do_not_flicker_the_strip() {
         for hz in [60.0_f32, 120.0, 144.0] {
             let mut bench = Bench::new(hz);
