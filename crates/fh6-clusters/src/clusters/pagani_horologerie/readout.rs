@@ -1,4 +1,4 @@
-//! The screen's readouts (board v4.3, photographs A7 and D2). Over the crossbar stand the boost bar,
+//! The screen's readouts (board v4.4, photographs A7 and D2). Over the crossbar stand the boost bar,
 //! the speed in figures and the fuel bar; under it, two rows each side of the gear. Every value comes
 //! from the packet:
 //!
@@ -17,7 +17,8 @@
 //! The tyres' offset is unverified, and a car that was just loaded has no trip yet, so a slot without a
 //! value shows lateral or longitudinal G from the verified acceleration instead of a dead "0 °F" or
 //! "0.0 mi" (R1 gate AHP9, OOP10). A figure and its unit are drawn apart, the unit smaller (AHP11). The torque
-//! unit follows the power unit (N·m with kW, lb-ft with hp), as every figure here follows the config.
+//! unit follows the power unit (N·m with kW, lb-ft with hp), as every figure here follows the config; it
+//! stands by the label ([`Row::unit_by_label`]).
 //!
 //! The rows change at most four times a second, and only once the value has moved by more than its
 //! band ([`Values::held`]), so a figure never flickers between two values. The speed keeps the
@@ -91,6 +92,14 @@ impl Row {
             Row::LatG => "Lateral",
             Row::LongG => "Accel",
         }
+    }
+
+    /// Whether the unit stands by the label instead of the figure: the torque's, in every state. Beside
+    /// a four-digit figure it ran into the glow of the gear's line, and nothing may jump when a fourth
+    /// digit comes (Lead · Design, 2026-12-22).
+    #[must_use]
+    pub fn unit_by_label(self) -> bool {
+        self == Row::Torque
     }
 }
 
@@ -445,7 +454,7 @@ mod tests {
     }
 
     #[test]
-    fn a_four_digit_torque_figure_and_its_small_unit_stay_apart() {
+    fn a_four_digit_torque_figure_stands_alone_and_its_unit_by_the_label() {
         let v = Values {
             torque_nm: 1_681.0,
             ..Values::default()
@@ -456,6 +465,9 @@ mod tests {
             "lb-ft"
         );
         assert_eq!(out.as_str(), "1240");
+        for row in LEFT.into_iter().chain(RIGHT).chain([Row::LatG, Row::LongG]) {
+            assert_eq!(row.unit_by_label(), row == Row::Torque, "{row:?}");
+        }
     }
 
     #[test]

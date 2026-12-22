@@ -7,7 +7,7 @@ Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALO
 
 **Category note.** The Pagani Huayra is in the game and the Utopia is not. Step 1 names the Pagani whose dials this dash recreates.
 
-**What was built (2026-12-22).** The dash is a recreation of the Pagani Utopia's own cluster, true to the photos part by part (`RESEARCH.md`), on board v4.3. The text below is the first brief of 2026-11-28, kept as the catalog has it. Where they differ, the car wins:
+**What was built (2026-12-22).** The dash is a recreation of the Pagani Utopia's own cluster, true to the photos part by part (`RESEARCH.md`), on board v4.4. The text below is the first brief of 2026-11-28, kept as the catalog has it. Where they differ, the car wins:
 
 | The brief | Built, as on the car |
 |---|---|

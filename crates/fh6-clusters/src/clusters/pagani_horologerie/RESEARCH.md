@@ -406,7 +406,7 @@ A plane-to-picture fit (8 parameters) on the inner ends of the ticks, or on the 
 - The rows on the shift lights, RL20 and RL21 above, in their parts only: the chapter ring is now a band on the tach's bevel, the drum's lip is the gear's two bowed lines, and the red end of the scale is dark print at rest (0.17) that lights up at the shift (Lead · Design, 2026-12-22 12:35). The stages and the one strobing tip are the same. `docs/design/families/classic-analog.md` says it the same way.
 - Reuse gate: the speedometer's scale is the car's. The speed figure uses the kit's `Painter::number` and `common`'s `SpeedReadout` (the 0.6 hold), as `common/speed.rs` does; that component centres its three cells, and the car's figure stands right-aligned before its unit.
 
-### Departures of boards v4.0 to v4.3
+### Departures of boards v4.0 to v4.4
 Lead · Design's R0 of v4.0: PASS (2026-12-22, `boards\v4.0_review_orch-reviewers\FINDINGS.md`).
 
 | Departure | Why |

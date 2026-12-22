@@ -91,3 +91,8 @@ A first render of the code on the new sprites, laid beside the board, showed fou
 - **In the car's last gear the band still built up,** though there is no gear left to ask for (RL17). Now nothing builds up there, and only the limiter shows. Board first (state 08), then the code.
 - **The smallest live figure read 4.3:1 through the blur gate.** The live figures and the two bars are a step brighter than the print now.
 - **The hands lost to the figures at the squint, and at the shift the rev hand read 4.0:1,** because the lit red figure stands beside it. Their light is white and fills the baton now, 7.2 px wide instead of 6.4; the baton itself keeps its 8 px. The rev hand reads 4.3:1 there now (a graphic asks 3:1), and at the squint both hands lead the figures in every state but idle, where the speed hand on 0 is level with them.
+
+### 2026-12-22 · Board v4.4: soft glows, and the torque's unit by its label
+Lead · Design's stage 4 (18:39 UTC) had one point on the board. In state 07 the unit of a four-digit torque stood 4 px from the gear's lit line, inside its glow, and that glow was a flat band with a hard edge. Board first (v4.4), then the code:
+- "lb-ft" stands on the label's line in every state, so nothing jumps when a fourth digit comes. 11 px of black stay between it and the lit line (10 is the least).
+- The glow of the gear's lines, the rev band and the hub lamp fades out softly, on the kit's own `glow`: 0.053 of light at the line's edge, as on the board, and nothing after 12 px. The test `the_lights_give_the_boards_picture` now holds both ends of the falloff.

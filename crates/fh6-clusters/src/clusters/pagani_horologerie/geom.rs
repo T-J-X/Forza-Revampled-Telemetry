@@ -1,6 +1,6 @@
 //! The zone table: every part's place, in local px round the cockpit anchor (1920, 1835) on the
-//! 3840 × 2160 frame, x right, y down. The numbers are board v4.3's
-//! (`D:\FH6\dashes\pagani_horologerie\boards\v4.3\`, on v4.0's R0 PASS of 2026-12-22; board px less
+//! 3840 × 2160 frame, x right, y down. The numbers are board v4.4's
+//! (`D:\FH6\dashes\pagani_horologerie\boards\v4.4\`, on v4.0's R0 PASS of 2026-12-22; board px less
 //! (720, 320))
 //! and the plate's own (`tools/asset-forge/src/recipes/pagani_horologerie/shape.rs`), measured off
 //! photographs of the car (`RESEARCH.md`).
@@ -82,7 +82,8 @@ pub const SPEED_UNIT_X: f32 = 42.0;
 pub const DRUM: [f32; 4] = [-75.0, -154.0, 150.0, 246.0];
 /// The bowed lines each side of the drum: how far out they stand at their middle, and their bow.
 pub const LINE: [f32; 2] = [84.0, 9.0];
-/// The clear space a row keeps from a line's middle: half its 18 px halo plus 5 px.
+/// The clear space a row keeps from a line's middle: half the lit line (2.5 px) and more than the 10 px
+/// of black that Lead · Design asks for beside it (2026-12-22).
 pub const LINE_CLEAR: f32 = 14.0;
 /// The current gear's cap height in the drum (Outfit 600 at 168 px).
 pub const GEAR_CAP: f32 = 118.0;
@@ -93,8 +94,9 @@ pub const ROWS: [f32; 2] = [-104.0, -2.0];
 pub const ROW_DROP: f32 = 34.0;
 /// The width a row may take, from its inset to a line's clear space.
 pub const ROW_ROOM: f32 = -SCREEN[0] - INSET - LINE[0] - LINE_CLEAR;
-// The room holds a 3-digit figure (0.59 em a digit at 34 px) and the longest unit at full size.
-const _: () = assert!(ROW_ROOM >= 3.0 * 20.1 + 3.0 + 33.0);
+// The room holds a 3-digit figure (0.59 em a digit at 34 px) and the longest unit at full size, and a
+// 4-digit torque alone (its unit stands by the label).
+const _: () = assert!(ROW_ROOM >= 3.0 * 20.1 + 3.0 + 33.0 && ROW_ROOM >= 4.0 * 20.1);
 
 /// The logo zone, on the black under the gear: wide enough for a wordmark (Porsche's is 7.5 times
 /// as wide as it is high) and as high as a crest needs.

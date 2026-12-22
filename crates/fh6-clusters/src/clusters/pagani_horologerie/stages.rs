@@ -1,4 +1,4 @@
-//! The rev indication's four stages (rev-limiter spec section 4; board v4.3). It lives in
+//! The rev indication's four stages (rev-limiter spec section 4; board v4.4). It lives in
 //! parts the car has: the red end of the rev scale (its figure and its heavy ticks, print), the band
 //! outside the ticks, and the two bowed light lines round the gear (the real screen draws them red in
 //! SPORT). No lamp row.

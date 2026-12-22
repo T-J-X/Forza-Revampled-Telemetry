@@ -1,4 +1,4 @@
-//! Drawing, in board order (board v4.3, `gen53.mjs`): the plate, the screen (the strip over its
+//! Drawing, in board order (board v4.4, `gen54.mjs`): the plate, the screen (the strip over its
 //! crossbar, the gear between its lines, the rows, the logo zone), the rev counter, the speedometer.
 //! Every part reads its state from [`PaganiHorologerie`]; nothing here allocates.
 use super::geom::{self, at};
@@ -64,25 +64,38 @@ const NEIGHBOUR_CAP: f32 = cap(46.0);
 const NEIGHBOUR_LIGHT: f32 = 0.354;
 /// The width a gear may take in the window (a tenth gear's two figures).
 const GEAR_ROOM: f32 = 140.0;
-/// The lit gear lines' halo: width and light (0.2).
-const LINE_HALO: [f32; 2] = [18.0, 0.036];
+/// The glow round a lit part: full at the part's edge, then fading softly to nothing, never a flat band
+/// with an edge of its own (Lead · Design, 2026-12-22). In light, it is board v4.4's picture on the ground
+/// each part lies on: the gear lines on black (0.28 over 5 px), the rev band on the black ring (the same),
+/// the hub lamp on the metal (0.3 over 3.2 px).
+const LINE_GLOW: Glow = soft_glow(3.7, 0.065);
+const BAND_GLOW: Glow = soft_glow(4.2, 0.103);
+const HUB_GLOW: Glow = soft_glow(2.95, 0.189);
+
+/// A glow that starts under its part, so that no dark seam shows between the two.
+const fn soft_glow(sigma: f32, intensity: f32) -> Glow {
+    Glow {
+        sigma,
+        intensity,
+        fill_inside: true,
+    }
+}
 /// The strip's quiet print, as shares of the cream's light: the ticks under a bar, the turbine, the pump
 /// (0.7, 0.8, 0.85).
 const STRIP_PRINT: [f32; 3] = [0.45, 0.61, 0.69];
 
-/// A row: its label, its figure, its unit, and the space between the two.
+/// A row: its label, its figure, its unit, the space between figure and unit, and between a label and
+/// its unit ([`readout::Row::unit_by_label`]).
 const ROW_LABEL_CAP: f32 = cap(20.0);
 const ROW_CAP: f32 = cap(34.0);
 const ROW_UNIT_CAP: f32 = cap(17.0);
 const ROW_UNIT_GAP: f32 = 3.0;
+const LABEL_UNIT_GAP: f32 = 4.0;
 
-/// The rev band's halo: its width and its light on the black ring (0.18).
-const BAND_HALO: [f32; 2] = [24.0, 0.054];
 /// The limiter tip's white core.
 const TIP_CORE_W: f32 = 5.0;
-/// The hub lamp (Lead · Design R0), a ring of light on the hub's bevel: its radius, its width, its
-/// halo's width and light on the metal (0.18).
-const HUB_LAMP: [f32; 4] = [27.0, 3.0, 11.0, 0.11];
+/// The hub lamp (Lead · Design R0), a ring of light on the hub's bevel: its radius and its width.
+const HUB_LAMP: [f32; 2] = [27.0, 3.0];
 /// The lit outer rim (Lead · Design R3): a 3 px ring on the bevel outside the print, white at the top to
 /// lavender at the bottom, faint on the black wall (0.19; under the 0.20 static cap, and the dash has no
 /// lit night state).
@@ -322,9 +335,10 @@ impl PaganiHorologerie {
         self.draw_porthole(p, pal, geom::TACH_C, self.tach_wheel, &self.tach_spin, w);
         self.draw_hand(p, pal, c, self.tach_angle, w);
         if let Some(h) = look.hub {
-            let ([r, width, halo, glow], light) = (HUB_LAMP, hue(pal, h));
-            p.fill(&Shape::ring(c, r, halo), light.fade(glow));
-            p.fill(&Shape::ring(c, r, width), light);
+            let ([r, width], light) = (HUB_LAMP, hue(pal, h));
+            let ring = Shape::ring(c, r, width);
+            p.glow(&ring, light, HUB_GLOW);
+            p.fill(&ring, light);
         }
     }
 
@@ -340,12 +354,11 @@ impl PaganiHorologerie {
         if a1 - a0 <= 1e-4 || level <= 0.0 {
             return;
         }
-        let light = hue(pal, h);
+        let (band, light) = (arc(a0, a1, stages::BAND_W), hue(pal, h).fade(level));
         if look.glow {
-            let [width, glow] = BAND_HALO;
-            p.fill(&arc(a0, a1, width), light.fade(glow * level));
+            p.glow(&band, light, BAND_GLOW);
         }
-        p.fill(&arc(a0, a1, stages::BAND_W), light.fade(level));
+        p.fill(&band, light);
         // RL13 (c): the one part that strobes, the band's tip at the limiter mark, behind a black seam.
         if let Some(lit) = self.rev.tip() {
             let t0 = a1 - deg(stages::TIP_DEG).min(a1 - a0);
@@ -389,7 +402,7 @@ impl PaganiHorologerie {
     ) {
         let print = inked(PRINT_INK, self.still.print);
         let end = |v: f32| red.filter(|r| v >= r.from - 1e-3);
-        let [soft, strong, halo, middle] = RED_GLOW;
+        let [sigma, strong, halo, middle] = RED_GLOW;
         for i in 0..s.ticks() {
             let (v, numbered) = s.tick(i);
             let end = end(v);
@@ -400,12 +413,7 @@ impl PaganiHorologerie {
             let a = s.angle(v);
             let tick = Shape::line(polar(c, geom::TICK_IN, a), polar(c, out, a), width);
             if let Some(r) = end.filter(|r| r.lit) {
-                let glow = Glow {
-                    sigma: soft,
-                    intensity: strong,
-                    fill_inside: true,
-                };
-                p.glow(&tick, r.ink, glow);
+                p.glow(&tick, r.ink, soft_glow(sigma, strong));
             }
             p.fill(&tick, end.map_or(print, |r| r.ink).fade(light));
         }
@@ -636,12 +644,11 @@ impl PaganiHorologerie {
         for side in [-1.0f32, 1.0] {
             let (c, r, half) = geom::line_arc(side);
             let from = if side < 0.0 { PI } else { 0.0 } - half;
-            let line = |width: f32| Shape::arc(c, r, width, from, 2.0 * half, Cap::Butt);
+            let line = Shape::arc(c, r, look.line_width, from, 2.0 * half, Cap::Butt);
             if look.glow {
-                let [width, glow] = LINE_HALO;
-                p.fill(&line(width), faded(drum, light.fade(glow)));
+                p.glow(&line, faded(drum, light), LINE_GLOW);
             }
-            p.fill(&line(look.line_width), faded(drum, light.fade(look.line_level)));
+            p.fill(&line, faded(drum, light.fade(look.line_level)));
         }
     }
 
@@ -715,7 +722,7 @@ impl PaganiHorologerie {
     }
 
     /// The rows each side of the gear: torque and power; the tyres and the trip, or lateral and
-    /// longitudinal G. Each figure carries its unit, smaller, beside it.
+    /// longitudinal G. Each figure carries its unit, smaller, beside it; the torque's stands by its label.
     fn draw_rows(&self, p: &mut Painter<'_>) {
         let [sx, _, sw, _] = geom::SCREEN;
         let v = self.readouts.values();
@@ -736,9 +743,18 @@ impl PaganiHorologerie {
                 let unit = readout::format(row, v, self.sig.unit, self.sig.power_unit, &mut fig);
                 let label = style(self.faces.label, ROW_LABEL_CAP, label_ink).align(align, VAlign::Baseline);
                 p.text(vec2(x, y), row.label(), &label);
-                let set = |p: &Painter<'_>, k: f32| {
+                let small = |k: f32| style(self.faces.figure, ROW_UNIT_CAP * k, print);
+                if row.unit_by_label() {
+                    let across = p.measure(row.label(), &label).width + LABEL_UNIT_GAP;
+                    p.text(vec2(x + across, y), unit, &small(1.0));
+                    let value = style(self.faces.bold, ROW_CAP, live);
+                    let k = fit_scale(p.measure(fig.as_str(), &value).width, geom::ROW_ROOM);
                     let value = style(self.faces.bold, ROW_CAP * k, live);
-                    let small = style(self.faces.figure, ROW_UNIT_CAP * k, print);
+                    p.text(vec2(x, y + geom::ROW_DROP), fig.as_str(), &value);
+                    continue;
+                }
+                let set = |p: &Painter<'_>, k: f32| {
+                    let (value, small) = (style(self.faces.bold, ROW_CAP * k, live), small(k));
                     let left = p.measure(fig.as_str(), &value).width + ROW_UNIT_GAP;
                     (value, small, left, left + p.measure(unit, &small).width)
                 };
@@ -867,7 +883,7 @@ mod tests {
 
     #[test]
     fn a_row_too_wide_for_its_column_shrinks_and_one_that_fits_does_not() {
-        assert_eq!(fit_scale(80.0, geom::ROW_ROOM), 1.0, "a 4-digit figure and unit fit");
+        assert_eq!(fit_scale(4.0 * 20.1, geom::ROW_ROOM), 1.0, "a four-digit figure fits");
         let k = fit_scale(2.0 * geom::ROW_ROOM, geom::ROW_ROOM);
         assert!((k - 0.5).abs() < 1e-6);
         assert!((fit_scale(1.25 * geom::ROW_ROOM, geom::ROW_ROOM) * 1.25 - 1.0).abs() < 1e-5);
@@ -916,15 +932,33 @@ mod tests {
         };
         let (black, wall, ring, bevel, silver) = (0.0, 0.007, 0.014, 0.115, 0.28);
         let warm = Hue::Warm.rgb();
+        // A glow `d` px from its part's edge, and what is left of the board's after one softness.
+        let out = |g: Glow, d: f32| g.intensity * (-0.5 * (d / g.sigma).powi(2)).exp();
+        let fall = (-0.5_f32).exp();
         for (name, light, board) in [
             ("drum, middle", DRUM_GLOW[0], seen(LABEL_INK, 0.27, black)),
             ("drum, further out", DRUM_GLOW[1], seen(LABEL_INK, 0.09, black)),
             ("neighbour", NEIGHBOUR_LIGHT, seen(LABEL_INK, 0.62, black)),
             ("line at rest", stages::LINE_REST[1], seen(Hue::Cool.rgb(), 0.55, black)),
-            ("line halo", LINE_HALO[1], seen(warm, 0.2, black)),
-            ("band halo", BAND_HALO[1], seen(warm, 0.18, ring)),
+            ("line glow", LINE_GLOW.intensity, seen(warm, 0.28, black)),
+            (
+                "line glow, 5 px out",
+                out(LINE_GLOW, 5.0),
+                seen(warm, 0.28 * fall, black),
+            ),
+            ("band glow", BAND_GLOW.intensity, seen(warm, 0.28, ring)),
+            (
+                "band glow, 5 px out",
+                out(BAND_GLOW, 5.0),
+                seen(warm, 0.28 * fall, ring),
+            ),
             ("band, building up", stages::BUILD_LEVEL, seen(PRINT_INK, 0.85, ring)),
-            ("hub halo", HUB_LAMP[3], seen(warm, 0.18, bevel)),
+            ("hub glow", HUB_GLOW.intensity, seen(warm, 0.3, bevel)),
+            (
+                "hub glow, 3.2 px out",
+                out(HUB_GLOW, 3.2),
+                seen(warm, 0.3 * fall, bevel),
+            ),
             ("lit rim", LIT_RIM_LEVEL, seen(0x00FF_FFFF, 0.19, wall)),
             ("long tick", TICKS[0][2], seen(PRINT_INK, 0.95, ring)),
             ("short tick", TICKS[1][2], seen(PRINT_INK, 0.7, ring)),
