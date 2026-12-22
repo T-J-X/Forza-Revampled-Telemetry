@@ -9,7 +9,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 | Board v5's open points | `automotive-hardware-parity`, `fh6-hmi-design-rules`, `penpot` MCP on one writer | One picture for Lead · Design, the dial beside photos 01 and 08 ([TASK.md](TASK.md), "While you wait"); `MEASURED.md` holds each part's place and size |
 | Suede | `comfyui-hero-textures` | Seamless, 4096 px, nap one way, local lane, seeds recorded. One master serves two places, black and the car's blue: make it neutral grey and let the material colour it |
 | Plate | `film-grade-hardware`, `blender-hero-assets` | The table below. Plate v3.7 is one of that skill's two "ours" examples of what still reads flat |
-| Motion | `instrument-motion`, `rust-best-practices` | `motion.rs` is on the branch since `81ca538b`, with its tests; the drawing still has to use it |
+| Motion | `instrument-motion`, `rust-best-practices` | `motion.rs` has the needle, the lamps and the limiter, with tests; the drawing uses it since `ce1d62ad` |
 | Code | `rust-skills`, `optical-oled-physics-audit` | The lamp layers with `BlendMode::Add`; the logo zone; the compact box |
 | Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | A held limiter, the static map with the new plate, the live bench |
 | Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3B) | Run by orch-hypercar |
@@ -44,17 +44,17 @@ Rows run from the back to the front. "To do" follows board v5, passed on 2026-12
 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
-| Needle | rpm with its rate | token `needle` (0.070 s, ζ 0.75) through `Spring::update_tracking`, with the three rules of `instrument-motion` section 3 on every frame: it rests on the limiter, drops the feed-forward for 0.15 s after a gear change, and never passes the data | one sprite, `Painter::rotate_about` | `motion.rs` has all three (`Needle`); the drawing still runs without rules 2 and 3 |
-| Two shadows | the needle's angle | place: lamp + (point - lamp) x H / (H - h), H 40 and h 7 in code, 46 and 8 on board v5, whose streaks use a lamp height of 16: pick one; depth: that lamp's share of the light there, E = w H / (H² + d²)^1.5; core blur 1.5, outer blur 5 | `Painter::shadow` on a `Shape::Line`, clamped to the face | built with a constant depth, as on the board: asked of Lead · Design |
-| Lamps | rpm against `shift_rpm` | code: all from cool to amber from 0.9 of the shift point; level 0.4 to 1.0, 1.2 at the shift, 1.0 on the limiter. Board v5: from the top down, starting at 0, 0.12, 0.28, 0.34, 0.60 and 0.72 of the ramp, each over 0.28; level 0.62 to 1.02, 1.25, 0.80; at the shift the rim is 1.35 times brighter and the ground between the rays stays black. No spring: light has no inertia | the six lamp layers, tinted live | `motion.rs` has board v5's (`Flood`); the drawing still turns two lamps together |
+| Needle | rpm with its rate | token `needle` (0.070 s, ζ 0.75) through `Spring::update_tracking`, with the three rules of `instrument-motion` section 3 on every frame: it rests on the limiter, drops the feed-forward for 0.15 s after a gear change, and never passes the data | one sprite, `Painter::rotate_about` | built (`motion.rs`, `Needle`) |
+| Two shadows | the needle's angle | place: lamp + (point - lamp) x H / (H - h), H 46 and h 8, as on board v5; 50 and 8 in the proposal to Lead · Design; depth: that lamp's share of the light there, E = w H / (H² + d²)^1.5; core blur 1.5, outer blur 5 | `Painter::shadow` on a `Shape::Line`, clamped to the face | built with a constant depth, as on the board: asked of Lead · Design |
+| Lamps | rpm against `shift_rpm` | from cool to amber from the top down, starting at 0, 0.12, 0.28, 0.34, 0.60 and 0.72 of the ramp, each over 0.28; level 0.62 to 1.02, 1.25, 0.80; at the shift the rim is 1.35 times brighter and the ground between the rays stays black. No spring: light has no inertia | the six lamp layers, tinted live | built (`motion.rs`, `Flood`), on plain shapes until the plate |
 | Streaks | nothing | lamps and driver do not move, so G never swings them | lamp layers | with the plate |
 | Gear ring | the same ramp | closes clockwise from 12, shut from the shift point on | kit | built |
-| Strobe | `on_limiter` only | 10 Hz, lit first, `Strobe::LIMITER`; the window at 12 o'clock, 34 x 9 px at radius 242 to 251, dark until the limiter; 36 x 10 px with its glow | kit | `motion.rs` has the one window, lit in top gear too; the drawing still has v4.1's two crescents |
+| Strobe | `on_limiter` only | 10 Hz, lit first, `Strobe::LIMITER`; the window at 12 o'clock, 34 x 9 px at radius 242 to 251, dark until the limiter; 36 x 10 px with its glow | kit | built: the one window, lit in top gear too |
 | Red arc | shift point and limiter | turns only when `Signals` gives a new shift point; steady, brighter on the limiter | kit, untinted | built; as the land: asked of Lead · Design |
-| Print level | the Face light setting | 0.62, 0.35 or 0.195, constant: it follows neither the revs nor the floodlight | kit | to add, with the shared setting from `KoenigseggGyro`'s branch |
+| Print level | the Face light setting | 0.62, 0.35 or 0.195, constant: it follows neither the revs nor the floodlight | kit | built with `common::face_light`; Dim and Dark not looked at yet |
 | Gear | gear | `HeroGear`: whole on its first frame | text | built |
 | Speed | speed | hysteresis 0.6 | text | built |
-| G dot | lateral and longitudinal G | `GBall`, then a filter of 0.08 s on top: `Signals` already smooths the G, so drop one | kit | built; to check |
+| G dot | lateral and longitudinal G | straight from `Signals`, which already smooths it: no filter of its own | kit | built |
 | Power and peak | `power_watts` | steps of 3; the peak of a pull holds until the next one (throttle 0.9 or more) | kit | built |
 | Tyres, fuel, oil lamp | packet values | cold under 50 C, hot over 100 C; dark when the game sends nothing | kit | built; the unit the game sends is not confirmed |
 | Light on the housing | lateral G | `VirtualLight` cross-fades the three studio renders, on rows 1 to 7 only | sprites | built for plate, needle and cap: take the dial out |
@@ -64,7 +64,7 @@ With both flanks alike, the needle needs one render, not the eight that `porsche
 
 ## Reuse
 
-- `common::{HeroGear, GBall, VirtualLight}` and `common::label::logo_zone`, in use. `common::needle_dial` cannot start its scale at 4:40, so the dash draws its own.
+- In use: `common::hero_gear::HeroGear`, `common::face_light`, `common::bezel::on_screen`, `common::gball::felt_force`, `common::race::{draw_fixed, abs_condition}` and `fh6_kit::logo`. `VirtualLight` comes back with the plate. The G ring is the car's climate ring, so the dash draws it itself. `common::needle_dial` cannot start its scale at 4:40, so the dash draws its own.
 - `img::cap_highlights` and `img::box_down` came with the branch; the first is not on `main`. Try a knee of 0.12 and a ceiling of 0.35 with the glint's p95 at most 0.20: today 243 px pile up at 0.19 to 0.195.
 - `porsche_analog/readout.rs`: the tests for a needle that rests on the limiter and lets go at once.
 - The slate sunburst in `assets/classic/` has rays from the hub. The real grain is circular, so do not use it for this face.

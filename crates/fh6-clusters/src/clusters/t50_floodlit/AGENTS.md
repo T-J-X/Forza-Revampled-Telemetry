@@ -42,16 +42,16 @@ You send it back when:
 
 ## Settled decisions
 
-- **Board v5 and its compact layout are in force** (R0 by Lead · Design, 2026-12-22 07:12 UTC, all six questions yes; confirmed for the final frames at 07:58). The code still draws v4.1.
+- **Board v5 and its compact layout are in force** (R0 by Lead · Design, 2026-12-22 07:12 UTC, all six questions yes; confirmed for the final frames at 07:58). The code draws it since `ce1d62ad`, on plain shapes until the plate.
 - **The photos win over the brief.** The face is dark gunmetal with circular grain, not matt black. No lamp can be seen on the car. The scale starts at about 4:40 and runs clockwise for 271 degrees, with its gap at 3 o'clock.
 - **Geometry:** dial centre (0, -50); rail 196 to 205 px, wall 207 to 228, tube out to 264; the brows run from x 1176 to 2664, inside the golden crop; the screens have 0.7 of their real width. Compact box: gear 168 and speed 98 units high, without brows, vents, switches and suede.
 - **The scale** ends at the next whole thousand over the live limiter.
-- **The print** (numerals, rail, RPM x1000, TYRE TEMP) copies a photographed print, so it takes the recreation levels: a constant 0.62 at Face light Real, 0.35 at Dim, 0.195 at Dark, never off. Metal stays at 0.35. The floodlight is live light and ignores the setting. The shared setting comes from `KoenigseggGyro`'s branch: do not write your own (Lead · Design, 2026-12-22 07:17 UTC).
+- **The print** (numerals, rail, RPM x1000, TYRE TEMP) copies a photographed print, so it takes the recreation levels: a constant 0.62 at Face light Real, 0.35 at Dim, 0.195 at Dark, never off. Metal stays at 0.35. The floodlight is live light and ignores the setting. The setting is `common::face_light` (Lead · Design, 2026-12-22 07:17 UTC).
 - **Two main lamps** at -34 and 62 degrees, the right one brighter; they throw the needle's two shadows. Four weaker ones stand at 96, 178, 208 and 292 degrees.
 - **The gear on a cap** of 160 px with a digit of 112 px (200 and 137 on v4.1) is this dash's own. The real hub is small and the car shows no gear.
 - **The speed** stays on the left pane, as in the car, with faint leading zeros. The right pane holds G and power in place of climate and clock.
 - **The oil lamp** at 12 o'clock is lit while the tyres are cold and reads TYRE TEMP: the game sends no oil temperature.
-- **The logo** stands at the top of the right screen, where the Porsche wordmark is 164 px wide. In code it still sits in the scale's gap at 3 o'clock, the place of the car's emblem, too small to read.
+- **The logo** stands at the top of the right screen, where the Porsche wordmark is 164 px wide, not at 3 o'clock, the place of the car's emblem: too small to read there.
 - **Leather and suede:** smooth navy leather without stitching on the brows (photo 09), black suede on the hood's underside, the car's blue suede with one stitched seam on the lower dash (Lead · Design, 2026-12-22).
 - **Closing line 32 has no exemption** (orch-hypercar, 2026-12-16): this dash needs one ComfyUI texture that can be seen. It is the suede.
 - **Colour:** its own token palette `t50Floodlit`; no Gordon Murray colour is invented.
@@ -71,7 +71,7 @@ The dial's own floodlight. The real car has no shift lights, so none are added.
 | Shift | all six steady amber at their brightest (1.25); the amber lies in the rays and on the rim only, and the ground between them stays black metal (Lead · Design, 07:58); the ring is shut; the window stays dark (Lead · Design, 2026-12-22 07:25 UTC) |
 | Limiter | the wall, the ring and the red patch hold a steady red; only the window strobes, white-hot at 10 Hz, 36 x 10 px; the needle rests on the limiter |
 
-The code still draws v4.1: both lamps turn together, and two lamp crescents strobe. With reduced flash the strobe breathes at 2 Hz. In top gear the shift look stays off. The code drops the limiter's look there too, against the shared rule: TASK item 4.
+With reduced flash the window breathes at 2 Hz. In top gear the shift look stays off and the limiter's look stays, with a test. The strobe reads `on_limiter`; the red wall, ring and patch read `limiter_held`, so an engine that bounces off its limiter cannot make them flicker.
 
 ## What must be recognisable
 
@@ -91,7 +91,7 @@ One round floodlit dial, deep in a knurled tube; rays that show only where the l
 |---|---|
 | Photos | `D:\FH6\dashes\t50_floodlit\references\` (01 the dial at night, 08 the driver's view by day, 09 the left brow and switches, 02 and 06 the hood); the crops measured here are in `references\crops\` |
 | Board in force | `D:\FH6\dashes\t50_floodlit\boards\v5\`: the state crops, `P2_board_after_fixes.png` (the newest picture, 08:21 UTC), `materials.png`, `MEASURED.md` (it corrects `PLAN.md`), `gen5.mjs`; its R0 in `D:\FH6\dashes\t50_floodlit\boards\v5_review_orch-reviewers\FINDINGS.md` |
-| Board of the code | `D:\FH6\dashes\t50_floodlit\boards\v4.1\` |
+| Proposal with Lead · Design's five open questions | `D:\FH6\dashes\t50_floodlit\boards\v5\q2\`, made by `gen5q.mjs` |
 | Masters | `D:\FH6\dashes\t50_floodlit\masters\` (`hero_t50_plate_cockpit`, `hero_t50_needle`, `hero_t50_gear_cap`) |
 | Newest render | `D:\FH6\dashes\t50_floodlit\renders\2026-12-16_round4c\T50Floodlit\` |
 | Plate review | `D:\FH6\dashes\t50_floodlit\review\plates_v37_stage4\FINDINGS.md` |
