@@ -5,9 +5,16 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 ## State on 2026-12-22
 
 - Board r2.1 passed R0, full and compact (Lead · Design, 09:19 UTC; `boards\r21_review_orch-reviewers\FINDINGS.md`). One change goes into the code: the bead over the gear stays dark until the limiter. At the shift it is a dark hole in the violet border, as in cruise, and the dark half of the flash goes there too. The bead reads `on_limiter`; the 60% on curtain, border and mountains reads `limiter_held` (pull request 183).
-- Both plates are allowed. The land is grown in Rust (`tools/asset-forge/src/recipes/aurora_veil/terrain.rs`) and lit in Blender (`scene.rs` beside it); the recipe that makes the runtime plates is written and passes its tests on GitHub. Its first look test in Blender and six SDXL sky tests wait in the local GPU line; the release build and the masters are queued behind them.
+- Both plates are allowed. The land is grown in Rust (`tools/asset-forge/src/recipes/aurora_veil/terrain.rs`) and lit in Blender (`scene.rs` beside it); the recipe that makes the runtime plates is written and passes its tests on GitHub. Neither plate has been rendered yet.
 - The design is proven to move and to be drawable with the kit's sprites (RESEARCH.md 9.3), and its colours have a rule for every brand (9.4; Lead · Design said yes on 2026-12-22).
-- Next: judge the look test, tune the scene, render the masters with `asset-forge build --set aurora_veil`, then Tools · Asset check. No code of the dash before both plates pass (the brief's rule).
+- **Saved on 2026-12-22 at 11:33 UTC** on the order of Lead · Efficiency (weekly usage). The three waiting jobs (look test, release build, masters) were cancelled before their turn, so nothing of them ran. No seat or lock is held.
+- **Next step, after the reset at 13:00 UTC, in this order:**
+  1. Queue the look test in the local lane: `python look.py` renders two versions of the snow massif in Blender (settings in `look.json`), then six SDXL sky tests (`sky.py`). About 4 minutes. The scripts are in `D:\FH6\dashes\aurora_veil\plates\massif\src\save_1222\` as `.txt`; the land comes from `land_main.rs` with `z7 320107 1.85 0.9 0.80 0.5 320123 6.8 46 320137 2`.
+  2. Judge both massifs at 1:1 beside reference 2 and tune `scene.rs`: at most 0.35 and a p95 of 0.20 per light key, at the shift too. Post it as P4.
+  3. Choose the sky and set its prompt and seed in the recipe. Keep the picture as it was before the 4x upscaler beside the master: Asset check now compares the two (line A12). Read pull request 194 first; Asset check tells other dashes to remake their pictures after it.
+  4. Build `asset-forge` in the build lane, then run `asset-forge -- --masters aurora_veil build --set aurora_veil` in the local lane.
+  5. Answer FG1 to FG12, file both plates with Tools · Asset check, then ask Lead · Design for the look at 1:1.
+- No code of the dash before both plates pass (the brief's rule).
 - Pull request: #160 (draft).
 
 ## State on 2026-12-16
