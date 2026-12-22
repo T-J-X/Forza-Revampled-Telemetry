@@ -593,16 +593,6 @@ const STATES: &[OsdState] = &[
         setup: |h, c| revs_state(h, c, review_car(true), RowId::LimiterStyle),
     },
     OsdState {
-        name: "39_limiter_light_none",
-        caption: "Cluster tab · Limiter light on a dash whose limiter never flashes: its help line says so",
-        drive: false,
-        setup: |h, c| {
-            c.cockpit_hud_style = ClusterTheme::AmgMbuxSupersport;
-            h.open(c, View::Cockpit, c.cockpit_anchor_x as f32);
-            revs_state(h, c, review_car(true), RowId::LimiterStyle)
-        },
-    },
-    OsdState {
         name: "40_cluster_face_light",
         caption: "Cluster tab · a dash that copies a car's lit dial: its Face light row (Real, Dim or Dark), set to Dark",
         drive: false,
