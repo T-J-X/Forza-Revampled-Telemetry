@@ -12,15 +12,15 @@
 - The frames and plates with the carbon on the hub (2026-12-16, in the worktree, not committed) are out of date: v5b has no carbon hub.
 - **Face light** came from this chat and is on `main` since 81325db3.
 - `HANDOVER.md` is drafted: what the code and the boards prove is answered, the rest says open.
-- GitHub's check is green on `d9a29098` (run 51057865276, five of five).
+- GitHub's check is green on `43a7a05c` (five of five, 2026-12-22 14:43 UTC).
 - Not run yet: the direction check, the GPU time of the new sprites, goldens, the live bench.
 - Needs: the 3070, then Asset check and Lead · Design, then goldens, then a panel seat.
 
 ## Next action
 
-1. The plates in one hold of the card, `--priority merge`: the carbon tile, every sprite in the rest light, a look at 1:1 beside photos 02 and 03, then the other lights. The recipe has the frame's chrome and the light measured off photo 03.
-2. The tile: `asset-forge tile-vet`, 2 x 2, and its 1024 px base beside the master (check A12).
-3. FG1 to FG12, the pre-check, one row in Asset check's inbox, then stage 4 on the same photo sheet.
+1. The last look at the plates at 1:1 beside photos 02 and 03, on all three lights.
+2. Two rows in Asset check's inbox: the plates with FG1 to FG12 and the printed pre-check, and the carbon tile with its 1024 px base. The evidence lies in `D:\FH6\dashes\koenigsegg_gyro\renders\stage4_2026-12-22\`.
+3. Stage 4 from Lead · Design on the same photo sheet, then the new `hardware.rs`.
 
 ## Left, in order
 
@@ -51,7 +51,7 @@ Done when: the render matches the board, the leading rev cell fills in part, the
 
 ### 5. Direction check, with the tilt in the picture
 Lane: the 3070, a review
-Done when: every row of the freeze list for v5b has a yes, no or NOT ASSESSED with a crop; a render or a live capture shows the frame at -4 and at +4 degrees with the zone level; orch-hypercar has said yes to the look.
+Done when: every row of the freeze list for v5b (`D:\FH6\dashes\koenigsegg_gyro\renders\FREEZE_b5.md`, written on 2026-12-22 before the first render) has a yes, no or NOT ASSESSED with a crop; a render or a live capture shows the frame at -4 and at +4 degrees with the zone level; orch-hypercar has said yes to the look.
 - Done: no
 
 ### 6. Verify
@@ -67,9 +67,6 @@ Done when: `HANDOVER.md` answers every closing line, the panel has run, each con
 ## While you wait
 
 - **The movers.** `motion.rs` has them all, with tests at 60, 120 and 144 Hz. Still to add with the new `hardware.rs`: the frame's light less its tilt, the 3.7 px gap at -4, 0 and +4 degrees, and the band level at every step of a sweep.
-- **`RESEARCH.md`, what `777e9960` left open.** Section 11 has the measurements, the housing and the departures. Still to do: photo 02 turns by 56 degrees; R2, because on [Qt's page](https://www.qt.io/koenigsegg-built-with-qt) the words about the wheel's orientation seem to mean the pads on the spokes.
-- **The freeze list for v5b,** a new file beside `FREEZE_b3.md`: each feature with its measured place and its tolerance.
-- **The evidence sheets.** Cut the photo crop of every part in the Blender plan now, at the board's size, so that each render drops into its place (`visual-review sheet`, CPU only). The G-meter: photo 02 at 5x.
 - **One row to the coordinator** for a review state that steers. Without it no render ever shows this dash's one signature move.
 
 ## Open questions
