@@ -537,8 +537,9 @@ pub struct ValkyrieLmp1 {
     /// True until the first update: a freshly built cluster (a view switch rebuilds it) snaps the
     /// gear instead of animating an entry for a shift that did not happen.
     fresh: bool,
-    /// The limiter state: the shared latch on the car's limiter (`Signals::on_limiter`, 0.985 in,
-    /// 0.975 out), so an rpm bouncing on the limiter never flickers the dial.
+    /// The limiter look of the dial and the tunnel (`Signals::limiter_held`: the car's limiter and
+    /// half a second after its last frame), so an engine bouncing off the limiter never flickers
+    /// them.
     limiter: bool,
     /// The shift lights' release under the shift point (tokens `revStages.hysteresisRpm`).
     hyst: f32,
@@ -666,7 +667,7 @@ impl Cluster for ValkyrieLmp1 {
         let snap = self.fresh || sig.race_on != self.sig.race_on || input.dt >= RESUME_DT;
         self.fresh = false;
         self.sig = sig;
-        self.limiter = sig.on_limiter;
+        self.limiter = sig.limiter_held;
         self.palette = *input.palette;
         self.view = input.view;
         self.face = crate::housing::shown(input.config, ClusterTheme::ValkyrieLmp1);
@@ -717,13 +718,14 @@ impl Cluster for ValkyrieLmp1 {
             &self.palette,
             input.t,
             dt,
-            input.reduced_flash,
+            input.limiter_style,
         );
         if snap {
             self.gear.snap(sig.gear);
         } else {
-            // A 2 Hz pulse after 0.5 s on the limiter itself (S4).
-            self.gear.update_on_limiter(sig.gear, sig.on_limiter, dt);
+            // A 2 Hz pulse after 0.5 s on the limiter itself (S4); none in the steady limiter style.
+            self.gear
+                .update_on_limiter_styled(sig.gear, sig.on_limiter, input.limiter_style, dt);
         }
         self.speed.update(sig.speed);
 
@@ -1052,8 +1054,9 @@ impl ValkyrieLmp1 {
             );
         }
         // On the limiter the arc holds at the limiter (the rpm bouncing on it would flicker its
-        // head) and keeps its colour: only the LED strip changes state there.
-        let f = frac(if limiter { sig.limiter_rpm } else { sig.rpm }).clamp(0.0, 1.0);
+        // head) and keeps its colour: only the LED strip changes state there. Off it the arc is
+        // the rpm at once: the look holds, the figure never does.
+        let f = frac(if sig.on_limiter { sig.limiter_rpm } else { sig.rpm }).clamp(0.0, 1.0);
         if f > 1e-3 {
             let lit = pal.primary;
             // No halo: an OLED pixel does not bloom (Race Dash: no ornamental glow).
@@ -1481,5 +1484,15 @@ mod tests {
             [false, false],
             "no TC on front drive"
         );
+    }
+
+    #[test]
+    fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
+        let lights = |dash: &ValkyrieLmp1, pal: &Palette| -> Vec<Option<Color>> {
+            (0..PODS as usize).map(|i| dash.shift.color_of(i, pal)).collect()
+        };
+        let theme = fh6_core::ClusterTheme::ValkyrieLmp1;
+        crate::no_gpu::assert_follows_the_limiter_style(theme, ValkyrieLmp1::new, lights);
+        crate::no_gpu::assert_holds_through_a_bounce(theme, ValkyrieLmp1::new, lights);
     }
 }
