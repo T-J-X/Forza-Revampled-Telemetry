@@ -5,7 +5,7 @@
 //!   states at 3840x2160 over OLED black, warmed up through `update` exactly as the overlay runs;
 //! - `<state>_crop.png`: a 1:1 crop of the view envelope;
 //! - `<state>_cockpit.png`: the cockpit view over `assets/reference/cockpit_with_wheel.jpg` with
-//!   the OEM scrim (100%) and wash, as the driver sees it;
+//!   the OEM scrim (100%) and wash, as the driver of a car with no fit sees it;
 //! - `_thumbs/*.png`: 960x540 box-downsamples;
 //! - `sequence/frame_NN.png`: the 60-frame motion sequence (idle → redline strobe → gear change,
 //!   `fh6_clusters::review::sequence_frame`) as 1:1 envelope crops, with GPU time per frame;
@@ -17,23 +17,29 @@
 //!   limiter hold) as 1:1 envelope crops, for the flash audit and the motion profile;
 //! - `index.html`: the product page of the dash (no script): the cockpit view, the motion sequence
 //!   as a looping reel, every state, the measured badges and the GPU p50/p99.
+//!
+//! With `--stills` only the states are written: no sequences and no page.
 use crate::fit::{background, composite};
 use crate::gallery::Badges;
+use crate::save::{self, Saver};
 use crate::{Result, DT, H, MAX_GLYPH_PASSES, THUMB_FACTOR, W};
+use fh6_clusters::binnacle;
 use fh6_clusters::catalog::{self, CatalogEntry};
 use fh6_clusters::registry;
 use fh6_clusters::review::{
-    self, held_sequence_frame, sequence_frame, DriveContext, Driver, HELD_SEQUENCE_FRAMES, HELD_SETTLE_FRAMES,
-    HELD_STATES, RACE_PAGE, SEQUENCE_DT, SEQUENCE_FRAMES, STATES, WET_SETTLE_FRAMES,
+    self, held_sequence_frame, revs_bounce_frame, revs_sequence_frame, sequence_frame, DriveContext, Driver, RevsPhase,
+    HELD_SEQUENCE_FRAMES, HELD_SETTLE_FRAMES, HELD_STATES, RACE_PAGE, REVS_BOUNCE_FRAMES, REVS_BOUNCE_PHASES,
+    REVS_CUT_RPM, REVS_PHASES, REVS_SEQUENCE_FRAMES, SEQUENCE_DT, SEQUENCE_FRAMES, STATES, WET_SETTLE_FRAMES,
 };
-use fh6_core::{AppConfig, FitView, ScrimFit};
+use fh6_core::{AppConfig, FH6TelemetryData, FaceLight, FitView, LimiterStyle, ScrimFit};
 use fh6_gpu::GpuContext;
-use fh6_kit::scrim::{self, Wash};
+use fh6_kit::scrim::{self, PlateLook, Wash};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
-use fh6_kit::{Cluster, FrameStats, Kit, Layout, Logo, Palette, Tokens, View};
+use fh6_kit::{Cluster, FrameStats, Kit, Layout, Logo, Palette, SignalSmoother, Tokens, View};
 use std::fmt::Write as _;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Instant;
 
 /// Frames timed once the picture is complete; the GPU time reported is their median, so a
@@ -152,6 +158,14 @@ fn envelope_crop(layout: &Layout, margin: f32) -> (u32, u32, u32, u32) {
     (x0, y0, x1.saturating_sub(x0).max(1), y1.saturating_sub(y0).max(1))
 }
 
+/// Hands a motion frame to the workers: the crop `(x, y, width, height)` of `img` over OLED black.
+/// The crop comes first, so the queue does not hold whole 4K frames.
+fn save_frame(saver: &Saver, img: &RgbaImage, (x, y, w, h): (u32, u32, u32, u32), path: PathBuf) -> Result<()> {
+    let cut = img.crop(x, y, w, h);
+    saver.save(move || save::png(&cut.over([0, 0, 0]), &path))?;
+    Ok(())
+}
+
 fn percentile(sorted: &[f64], q: f64) -> Option<f64> {
     if sorted.is_empty() {
         return None;
@@ -181,9 +195,12 @@ pub fn run(
     out: &Path,
     name: &str,
     frames: u32,
+    stills: bool,
     timing: bool,
     logo: &Logo,
     max_rpm: f32,
+    limiter_style: LimiterStyle,
+    face_light: FaceLight,
 ) -> Result<()> {
     let Some(cat) = catalog::find(name) else {
         let mut names = String::new();
@@ -196,16 +213,20 @@ pub fn run(
     let theme = cat.theme.to_string();
     let dir = out.join(&theme);
     fs::create_dir_all(dir.join("_thumbs"))?;
-    fs::create_dir_all(dir.join("sequence"))?;
     let cfg = AppConfig {
         current_camera_index: 3,
         custom_driver_name: crate::DRIVER_NAME.to_string(),
+        // The cockpit photo is the reference car's.
+        oem_gauge_shapes: fh6_core::Stencil::reference_plate(),
+        limiter_style,
+        face_light,
         ..Default::default()
     };
     let palette = Palette::family(tokens, entry.family.key());
     kit.set_palette(palette);
     let fonts = kit.font_choice(None);
-    let photo = background(root, "cockpit_with_wheel.jpg").ok();
+    let photo = background(root, "cockpit_with_wheel.jpg").ok().map(Arc::new);
+    let saver = Saver::new()?;
     let mut sh = Shooter {
         gpu,
         kit,
@@ -231,7 +252,7 @@ pub fn run(
             fonts,
             logo,
             view,
-            reduced_flash: false,
+            limiter_style: cfg.limiter_style,
         };
         // The four states, the dash's wet states, then the same four in a race for a dash with a
         // race page.
@@ -262,34 +283,43 @@ pub fn run(
             }
             let shot = sh.render(&layout, |p| cluster.draw(p, &layout))?;
             let stem = format!("{prefix}{}{}", if in_race { "race_" } else { "" }, state.name);
-            let shown = shot.img.over([0, 0, 0]);
-            shown.save_png(&dir.join(format!("{stem}.png")))?;
-            shown
-                .downsample(THUMB_FACTOR)
-                .save_png(&dir.join("_thumbs").join(format!("{stem}.png")))?;
-            shown
-                .crop(crop.0, crop.1, crop.2, crop.3)
-                .save_png(&dir.join(format!("{stem}_crop.png")))?;
+            let figure = figure_pixels(cat, cluster.as_ref(), &layout);
+            let badges = Badges::compute(&shot.img, &palette, tokens, &shot.stats, shot.gpu_ms, figure);
+            let full = dir.join(format!("{stem}.png"));
+            let thumb = dir.join("_thumbs").join(format!("{stem}.png"));
+            let crop_path = dir.join(format!("{stem}_crop.png"));
+            saver.save(move || {
+                let shown = shot.img.over([0, 0, 0]);
+                save::png(&shown, &full)?;
+                save::png(&shown.downsample(THUMB_FACTOR), &thumb)?;
+                save::png(&shown.crop(crop.0, crop.1, crop.2, crop.3), &crop_path)
+            })?;
             let mut cockpit = None;
             if let (View::Cockpit, Some(bg)) = (view, photo.as_ref()) {
-                // The driver's view: OEM scrim at 100% and the wash under the cluster.
-                let fit = ScrimFit::from_config(&cfg, FitView::Cockpit);
+                // The driver's view: OEM scrim at 100%, the wash, and what the cluster stands on.
+                let placed = binnacle::place(cat.theme, &cfg, layout);
+                let (layout, seat) = (placed.layout, placed.seat.as_ref());
+                let fit = scrim::pinned(ScrimFit::from_config(&cfg, FitView::Cockpit), &layout);
+                let fit = placed.scrim(fit);
                 let wash = Wash::from_config(&cfg, palette.primary);
                 let over = sh.render(&layout, |p| {
-                    scrim::draw_scrim(p, &fit);
+                    scrim::draw_scrim_with(p, &fit, PlateLook::DEFAULT, seat);
                     scrim::draw_wash(p, &fit, wash);
+                    if let Some(seat) = seat {
+                        scrim::draw_seat(p, seat, PlateLook::DEFAULT);
+                    }
                     cluster.draw(p, &layout);
                 })?;
                 let file = format!("{stem}_cockpit.png");
-                let shown = composite(&over.img, bg);
-                shown.save_png(&dir.join(&file))?;
-                shown
-                    .downsample(THUMB_FACTOR)
-                    .save_png(&dir.join("_thumbs").join(&file))?;
+                let (full, thumb) = (dir.join(&file), dir.join("_thumbs").join(&file));
+                let bg = Arc::clone(bg);
+                saver.save(move || {
+                    let shown = composite(&over.img, &bg);
+                    save::png(&shown, &full)?;
+                    save::png(&shown.downsample(THUMB_FACTOR), &thumb)
+                })?;
                 cockpit = Some(file);
             }
-            let figure = figure_pixels(cat, cluster.as_ref(), &layout);
-            let badges = Badges::compute(&shot.img, &palette, tokens, &shot.stats, shot.gpu_ms, figure);
             println!(
                 "  {stem:<24} {:>6.3} ms GPU  {:>3} draws  {:>4} instances  ({:.1} s)",
                 shot.gpu_ms.unwrap_or(f64::NAN),
@@ -315,6 +345,15 @@ pub fn run(
         }
     }
 
+    if stills {
+        saver.finish()?;
+        println!(
+            "Cluster stills written to {} (no motion sequences, no page)",
+            dir.display()
+        );
+        return Ok(());
+    }
+
     // The motion sequence, in the first view the cluster is designed for.
     let (seq_view, _) = views(cat).first().copied().unwrap_or((View::Cockpit, ""));
     let layout = Layout::from_config(&cfg, tokens, seq_view, (W, H));
@@ -326,8 +365,9 @@ pub fn run(
         fonts,
         logo,
         view: seq_view,
-        reduced_flash: false,
+        limiter_style: cfg.limiter_style,
     };
+    fs::create_dir_all(dir.join("sequence"))?;
     let mut cluster = sh.build(entry, assets);
     let mut driver = Driver::new();
     let mut gpu_times = Vec::with_capacity(SEQUENCE_FRAMES as usize);
@@ -337,10 +377,8 @@ pub fn run(
         if let Some(ms) = shot.gpu_ms {
             gpu_times.push(ms);
         }
-        shot.img
-            .over([0, 0, 0])
-            .crop(crop.0, crop.1, crop.2, crop.3)
-            .save_png(&dir.join("sequence").join(format!("frame_{i:02}.png")))?;
+        let path = dir.join("sequence").join(format!("frame_{i:02}.png"));
+        save_frame(&saver, &shot.img, crop, path)?;
     }
     // The held rev-limiter sequence (spec S7), for the flash audit over a held shift and a
     // limiter hold of more than 21 frames. Not part of the GPU percentiles of the main sequence.
@@ -350,11 +388,10 @@ pub fn run(
     for i in 0..HELD_SEQUENCE_FRAMES {
         driver.step(cluster.as_mut(), &held_sequence_frame(i, max_rpm), &ctx, SEQUENCE_DT);
         let shot = sh.render(&layout, |p| cluster.draw(p, &layout))?;
-        shot.img
-            .over([0, 0, 0])
-            .crop(crop.0, crop.1, crop.2, crop.3)
-            .save_png(&dir.join("held_sequence").join(format!("frame_{i:02}.png")))?;
+        let path = dir.join("held_sequence").join(format!("frame_{i:02}.png"));
+        save_frame(&saver, &shot.img, crop, path)?;
     }
+    saver.finish()?;
     println!("  held sequence: {HELD_SEQUENCE_FRAMES} frames (EngineMaxRpm {max_rpm:.0})");
     gpu_times.sort_by(f64::total_cmp);
     let p50 = percentile(&gpu_times, 0.5);
@@ -366,6 +403,151 @@ pub fn run(
     );
     write_page(&dir, cat, &rows, p50, p99, gpu.adapter_summary().to_string().as_str())?;
     println!("Cluster review written to {}", dir.display());
+    Ok(())
+}
+
+/// Frames kept from the middle of each hold when only the key frames are written: one whole
+/// 10 Hz strobe period.
+const REVS_KEY_FRAMES: u32 = 6;
+
+/// One run of `--revs-motion`: its folder, its packets, and whether every frame is written (else
+/// only the middle of each hold).
+struct RevsRun {
+    name: &'static str,
+    frames: u32,
+    packet: fn(u32) -> FH6TelemetryData,
+    phases: &'static [RevsPhase],
+    every_frame: bool,
+}
+
+/// The runs of `--revs-motion`, in the order they are written.
+const REVS_RUNS: [RevsRun; 3] = [
+    RevsRun {
+        name: "exact",
+        frames: REVS_SEQUENCE_FRAMES,
+        packet: |i| revs_sequence_frame(i, REVS_CUT_RPM),
+        phases: &REVS_PHASES,
+        every_frame: true,
+    },
+    RevsRun {
+        name: "high",
+        frames: REVS_SEQUENCE_FRAMES,
+        packet: |i| revs_sequence_frame(i, 1.08 * REVS_CUT_RPM),
+        phases: &REVS_PHASES,
+        every_frame: false,
+    },
+    RevsRun {
+        name: "bounce",
+        frames: REVS_BOUNCE_FRAMES,
+        packet: revs_bounce_frame,
+        phases: &REVS_BOUNCE_PHASES,
+        every_frame: true,
+    },
+];
+
+/// Writes the car-aware revs sequences of `name` (`--revs-motion`) to `<out>/<Theme>/revs_motion/`:
+/// `exact/` (every frame; the packet's `EngineMaxRpm` is the car's real limiter), `high/` (the
+/// middle of each hold; the packet says 8% more), `bounce/` (every frame of an engine that bounces
+/// off its limiter, then falls in the same gear) and `key.csv` (the rev signals of each frame).
+/// The hood view's folders start with `hood_`; it has no `high/` of its own. Breath and Steady go
+/// to `revs_motion_breath/` and `revs_motion_steady/`.
+#[allow(clippy::too_many_arguments)]
+pub fn run_revs(
+    gpu: &GpuContext,
+    kit: &mut Kit,
+    tokens: &Tokens,
+    assets: Option<&Path>,
+    out: &Path,
+    name: &str,
+    logo: &Logo,
+    limiter_style: LimiterStyle,
+) -> Result<()> {
+    let cat = catalog::find(name).ok_or_else(|| format!("unknown cluster {name:?}"))?;
+    let entry = registry::entry(cat.theme).ok_or_else(|| format!("{} is not registered", cat.theme))?;
+    let folder = match limiter_style {
+        LimiterStyle::Strobe => "revs_motion",
+        LimiterStyle::Breath => "revs_motion_breath",
+        LimiterStyle::Steady => "revs_motion_steady",
+    };
+    let dir = out.join(cat.theme.to_string()).join(folder);
+    let cfg = AppConfig {
+        limiter_style,
+        current_camera_index: 3,
+        custom_driver_name: crate::DRIVER_NAME.to_string(),
+        ..Default::default()
+    };
+    let palette = Palette::family(tokens, entry.family.key());
+    kit.set_palette(palette);
+    let fonts = kit.font_choice(None);
+    let mut views = views(cat);
+    if views.is_empty() {
+        views.push((View::Cockpit, ""));
+    }
+    let mut sh = Shooter {
+        gpu,
+        kit,
+        target: Offscreen::new(&gpu.device, W, H),
+        timing: false,
+    };
+    let saver = Saver::new()?;
+    let revs = review::revs_car();
+    let mut key =
+        String::from("run,frame,phase,gear,rpm,shift_rpm,limiter_rpm,on_limiter,no_shift_cue,source,limiter_held\n");
+    for (n, (view, prefix)) in views.into_iter().enumerate() {
+        let layout = Layout::from_config(&cfg, tokens, view, (W, H));
+        let crop = envelope_crop(&layout, 48.0);
+        let ctx = DriveContext {
+            config: &cfg,
+            palette: &palette,
+            tokens,
+            fonts,
+            logo,
+            view,
+            limiter_style,
+        };
+        for run in REVS_RUNS.iter().filter(|r| n == 0 || r.every_frame) {
+            let folder = format!("{prefix}{}", run.name);
+            fs::create_dir_all(dir.join(&folder))?;
+            let mut cluster = sh.build(entry, assets);
+            let mut driver = Driver::with_revs(revs);
+            let mut smoother = SignalSmoother::new();
+            let mut written = 0_u32;
+            for i in 0..run.frames {
+                let data = (run.packet)(i);
+                driver.step(cluster.as_mut(), &data, &ctx, SEQUENCE_DT);
+                let s = smoother.update_with_revs(&data, &cfg, tokens, &revs, SEQUENCE_DT);
+                let phase = run.phases.iter().find(|p| (p.start..p.end).contains(&i));
+                let _ = writeln!(
+                    key,
+                    "{folder},{i},{},{},{:.0},{:.0},{:.0},{},{},{},{}",
+                    phase.map_or("", |p| p.name),
+                    data.gear,
+                    s.rpm,
+                    s.shift_rpm,
+                    s.limiter_rpm,
+                    s.on_limiter,
+                    s.no_shift_cue,
+                    s.shift_source.label(),
+                    s.limiter_held
+                );
+                let in_key_frames = phase.is_some_and(|p| {
+                    let first = (p.start + p.end - REVS_KEY_FRAMES) / 2;
+                    (first..first + REVS_KEY_FRAMES).contains(&i)
+                });
+                if !run.every_frame && !in_key_frames {
+                    continue;
+                }
+                let shot = sh.render(&layout, |p| cluster.draw(p, &layout))?;
+                let path = dir.join(&folder).join(format!("frame_{i:03}.png"));
+                save_frame(&saver, &shot.img, crop, path)?;
+                written += 1;
+            }
+            println!("  {} revs {folder}: {written} frames", cat.theme);
+        }
+    }
+    saver.finish()?;
+    fs::write(dir.join("key.csv"), key)?;
+    println!("Revs sequences written to {}", dir.display());
     Ok(())
 }
 
@@ -616,6 +798,20 @@ fn write_page(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_frame_cropped_first_is_the_same_frame() {
+        // Every byte value and alpha, so that each rounding of the compositing is met.
+        let img = RgbaImage {
+            width: 64,
+            height: 32,
+            pixels: (0..64 * 32 * 4_u32).map(|i| (i * 7 + i / 256) as u8).collect(),
+        };
+        for (x, y, w, h) in [(0, 0, 64, 32), (5, 3, 40, 20), (60, 30, 64, 32)] {
+            let whole = img.over([0, 0, 0]).crop(x, y, w, h);
+            assert_eq!(img.crop(x, y, w, h).over([0, 0, 0]), whole, "{:?}", (x, y, w, h));
+        }
+    }
 
     #[test]
     fn readme_text_becomes_safe_html() {

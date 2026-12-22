@@ -4,7 +4,7 @@
 
 ## Language
 Two dialects share one rulebook:
-- **VFD / retro-futurist** (RetroCyber, SynthwaveOutrun): a true-black vacuum-fluorescent cavity, phosphor segments with ghosts, a control-grid mesh and scanlines inside the cavity only, behind a thin 45° chamfered bezel.
+- **VFD / retro-futurist** (RetroCyber, SynthwaveOutrun): a true-black vacuum-fluorescent cavity, phosphor segments with ghosts, a control-grid mesh and scanlines inside the cavity only, behind a thin 45° chamfered bezel (RetroCyber: the A70's stepped smoked lens).
 - **FUI / film** (the other members and new concepts): hairline structure on a dot lattice, procedural geometry, a three-term neon light (core, 6 px halo, 24 px bloom at 0.12), brand hue as a "faction" colour.
 
 Both follow Oblivion and Tron's discipline: one graphic language, rationed greeble, glitch and aberration only as events, and the screen as a 3-state machine (initial, action, loop).

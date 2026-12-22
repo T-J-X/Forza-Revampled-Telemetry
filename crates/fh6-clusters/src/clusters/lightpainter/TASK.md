@@ -1,76 +1,77 @@
 # Lightpainter: task
 
-The dash's thread keeps this file current; each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: plates
+- Board R3 passed R0 on 2026-12-22 at 07:58 UTC: cockpit, hood and compact, with three changes. The shift is the brightest frame, the lens always keeps the last stretch of road, the speed is heavier. R3.1 (posted 08:57 UTC, 76 of 76 glance checks) has all three. In it the trail is the road that the car's lamps lit. R2.1 is history.
+- Four things of R3 still stand in its sources or pictures (read on 2026-12-22, 09:24 UTC). The head light drops by 55% on the brake. The leg towards the lens is only 1.2 times as bright as the leg away from it (frames of 07:36 UTC). The rail's thread at rest is at 0.32. The label "SLIP 31° · ×6" is missing.
+- The viewfinder plates of 2026-12-16 (17:18 UTC) show R2's 5 px brackets and 3 px rail. R3 draws other parts, so do not repair or file them. The bright chamfer line that orch-apple-vision asked for (17:20 UTC) moves to the new plates.
+- On the branch, draft PR 181: board R2, the research, the plate recipe with 11 tests, and the first code with its tests: `trail.rs`, `odometer.rs`, `stops.rs`, `film.rs`, `lens.rs`. The PC is one commit ahead (`68a5ccd8`, 08:59 UTC). Uncommitted: a newer recipe and the plates of R2. `mod.rs` still draws the scaffold.
+- Needs: the 3070 and Penpot now, then a review, a build slot, WSL goldens and a panel seat. Tests and clippy run on GitHub.
+- The pages from before 2026-12-21 are in `D:\FH6\dashes\lightpainter\archive\pages_2026-12-21\`.
 
-- Status on `main`: ☐ not started. `mod.rs` draws the shared scaffold (`Scaffold::new`).
-- Research: `RESEARCH.md` written by pre-research on 2026-11-28 (Stelvio long-exposure benchmark); not yet checked by a dash thread.
-- Assets: none (no pre-build kit). Board and code: none. Goldens: eight scaffold goldens (cockpit and hood).
-- No thread, no branch, no pull request.
+## Next action
 
-## Audit 2026-12-01
+Correct four things in `r3_road.py` and `r3_board.py` and redraw the three views: a leg towards the lens 2.6 to 3.4 times as bright as the leg away from it (now 1.2); a braked stretch no darker than the same leg without the brake (now 0.17 beside 0.37); the thread in the rail at rest at 0.20 or less (RL18; now 0.32); and the settled label "SLIP 31° · ×6" back in the drift frames. Draw the tail lines and the light by speed of item 1 in the same round. Queue no ComfyUI tile: the Project Lead stopped them on 2026-12-22 at 10:17 UTC (item 3).
 
-No findings recorded for this dash (`D:\FH6\audit\2026-12-01\findings.md` has no section for it).
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
+### 1. Board R3.1: four corrections and two rulings, then Penpot
+Lane: Penpot
 
-## What is left, in order
+The corrections are under "Next action". The two rulings go into the same pictures:
+- The tail lines stay, because the two pairs show the slide, but as dim amber with at most a third of the head lamps' light. Full red only while braking (Lead · Design, 2026-12-22, no. 142). R3.1's drift frames still have them red without the brake.
+- The time spent counts too: the trail is brighter where the car was slow, by at most one stop between fast and slow. The same light on a narrower line is brighter, so width and light tell one story. The throttle keeps its 0.75 stop on top, and the head of the trail stays the brightest place (Lead · Design, 2026-12-22, no. 143).
 
-### 1. Check and extend the research
-Read `RESEARCH.md` in full and check each point against its source. View the Stelvio photo (R1) at 1:1 for stacked hairpins and lamp colours (B4, B5); read one light-trail guide; find a source for white reversing lamps; list the check C items (sign of world y, rewind behaviour, `distance_traveled` reset). Fetch R1 to R12 to `D:\FH6\dashes\lightpainter\research\`. Add the five-golden notes.
-- Done when: `RESEARCH.md` has a dated step-1 section marking each point kept or corrected, and the photos are on the FH6 drive.
-- Done: no
-Open (2026-12-09): RESEARCH.md section 11 is dated and has the five-golden notes, but only 6 of the 12 photos are on D: (four Commons files were rate-limited), and the Stelvio photo was not checked for stacked hairpins and lamp colours beyond section 11.1 V6.
-
-### 2. Report the catalog wording and the kit request
-Send the coordinator the brief and row corrections of RESEARCH.md §4 ("stops (exposure compensation sense)"; "−3 stops to the limiter, over-range mark beyond") and, if the board needs it, the request for a kit `BlendMode::Max`.
-- Done when: the message is sent and its answer is recorded in HISTORY.md.
-- Done: no
-Open (2026-12-09): no message to the coordinator is recorded and HISTORY.md has no answer (the BlendMode::Max request is only written in RESEARCH.md 11.4 and 11.8).
-
-### 3. Reuse gate
-Run `kit-and-prebuild-reuse-gate` `KPR1`–`KPR5` and write the inventory into `RESEARCH.md`: `fh6_core::trail`, `perspective`, the blue-noise tile, the blade swatch, `ShiftLights`, `HeroGear`, `TabularSpeed`, `LogoZone`, `VirtualLight`, `Hysteresis`, the paint and instance budgets.
-- Done when: the inventory has a yes or no per KPR line.
-- Done: no
-Open (2026-12-09): RESEARCH.md section 11.3 answers KPR1, KPR2, KPR3 and KPR5 yes, but KPR4, KPR8 and KPR9 are NOT ASSESSED.
-
-### 4. Penpot board
-Take a Penpot copy and draw page `07 · Lightpainter`: a 3840×2160 board per view, cockpit envelope 1440×560 from (1200, 1515) and hood envelope 1760×400 from (1040, 1540), four states each. Show the 2 km streak in elevation from the pitch-38° camera, the altitude curtain, the nine-pod shutter strip, the exposure meter from −3 stops to the limiter with the over-range mark, the gear and speed couplet in viewfinder corners, and the axle split in the drift state. Decide the scale end, brightness rule, split exaggeration, camera placement and best-lap exposure. Check `1000+ HP` and a square emblem (`AHP11`). Write IDs into `README.md`, export to `D:\FH6\dashes\lightpainter\boards\`, write the zone tables (one per view) in `mod.rs`.
-- Done when: both views' four states are on the page, IDs are in `README.md`, exports are on the FH6 drive.
-- Done: yes (2026-12-09: page 07 · Lightpainter, cockpit R1_A to R1_D and hood R1H_A to R1H_D with ids in README.md, PNGs on D: boards\R1 and R1_hood; review open)
-Open (2026-12-16): R1 was not a pass. Board R2 (4K frames, cockpit A to F, hood A to E) is at R0 with Lead · Design; its Penpot import waits for a seat. Done again when R0 passes and the R2 board ids are in README.md.
-
-### 5. ComfyUI asset
-Make the long-exposure dark-frame grain, seamless 4096², ≤ 2% modulation, raw-material prompt, through `--lane cloud`; vet at 1:1 (`KPR8`, `KPR9`).
-- Done when: the master is in `masters\` and its row is in `assets/clusters/lightpainter/ASSETS.md`.
+Then bring the three views into Penpot.
+Done when: the four corrections and the two rulings are in the pictures and measured, the logo or the name TJX reads at 1:1, and the Penpot ids are in `README.md`.
 - Done: no
 
-### 6. Blender asset and computed maps
-Through the hero library: the shutter blade sprite (rest and two G-swing keys). In asset-forge: the 18-point diffraction star and the streak cross-section table.
-- Done when: each is made, used in the build, and has an `ASSETS.md` row.
+### 2. Save the work
+Lane: none
+
+Commit the recipe with explicit paths, without the shared ledgers and without R2's viewfinder plates. Push it with `68a5ccd8`, which is on the PC only.
+Done when: the recipe is on GitHub, and the `check` workflow is green on that head.
 - Done: no
 
-### 7. First build and direction check
-Replace the scaffold: blades at full strength, the trail ring and streak roughed in, meter, gear and speed, in both views. Render with `preview-export --cluster Lightpainter`, post the first-build update, then run the DC review once against the Stelvio photo.
-- Done when: `DIRECTION CHECK Lightpainter` is posted with its decision and the findings are in the handover.
+### 3. Plates, in one GPU session
+Lane: the 3070, a review
+
+Two ComfyUI tiles (asphalt, guard stone), then in Blender the lit road strips, the viewfinder of all three views and the gear numerals, by the plan in [SKILLS.md](SKILLS.md). File them with the computed star, lamp and grain tables in one row of `asset-check\INBOX.md`, with the FG1 sheet and the one picture of the new shift and limiter that Lead · Design asked for. The seam fix is on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` first. The tiles and panoramas made between 2026-11-27 and that fix are damaged, with shards where the upscaler met leftover noise.
+Done when: Asset check says PASS on every file, Lead · Design passes the three views at 1:1 in one look, and P3 and P4 are posted.
 - Done: no
 
-### 8. Build and maths tests
-Finish the `Cluster`: the 1,024-node ring with arc length, fade by distance, width from speed, brightness from throttle (or dwell), the `warning` core at +2.32 stops, β hidden below 5 m/s, the axle split, the jump reset at 100 m, the stop scale with 60 rpm hysteresis, colour runs inside the paint budget. Tests assert the RESEARCH.md §4 values.
-- Done when: `cargo test -p fh6-clusters lightpainter` passes with those tests.
+### 4. First build, with its fixture
+Lane: a build slot, the 3070, a review
+
+Ring, road strip, camera, rail, star, chevrons, gear, speed and logo in all three layouts, and a review path with stacked hairpins, braking, a drift and a camera move. The first `preview-export` then shows everything at once.
+Done when: `mod.rs` has no `Scaffold::new`, the dash tests pass (stops, width, split, fade, jump reset), the review set holds the four events in both views, the compact gear and speed keep caps of at least 168 and 84 px in the 1200 x 540 box, and the direction check is posted with P6.
 - Done: no
 
-### 9. Verify
-Goldens on lavapipe in WSL for both views, passing twice without a rewrite; `dash_gates` with the matrix row grown; GPU under 0.5 ms (brief: under 0.06 ms for the streak) in every view and parked; live bench within 0.3 ms of a scaffold dash; `glance`, `flash`, `motion`, `static`, `cvd`, `DGM12` view switches and the sibling sheet.
-- Done when: each result is in the handover with its real output.
+### 5. Verify
+Lane: the 3070, a build slot, WSL goldens
+
+Done when: the flash audit passes on 21 or more limiter frames, top gear shows no shift look, `dash_gates` passes with the matrix row updated, GPU and CPU are in budget, and the goldens match twice on WSL lavapipe.
 - Done: no
 
-### 10. Handover, closing review, panel, merge
-Write `HANDOVER.md` with every departure, walk the closing checklist, run the six-lead panel and its checker once, fix or report each confirmed finding, then merge by AGENTS.md rule 16 and post `MERGED Lightpainter · <sha>`.
-- Done when: the Done rule of CATALOG.md holds on `origin/main`.
+### 6. Handover, closing review, panel, merge
+Lane: a panel seat, a review, a build slot, WSL goldens
+
+Done when: every closing line is answered, orch-apple-vision has run the panel, each confirmed finding is fixed, and `MERGED Lightpainter` is posted.
 - Done: no
 
-## Review loop (2026-12-09)
+## While you wait
 
-One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+- **Prove the budget before the look is fixed.** Write the segment maths (road metres to one affine map and two widths) in a file with no `Painter`, and a test that counts instances and paints for a full ring in the three views. The chat plans one atlas and about 1,500 pieces (`D:\FH6\dashes\lightpainter\boards\R3\kit\R3_1_board_and_kit.png`, 2026-12-22 09:46 UTC).
+- **Test the moving lens** (`lens.rs`) on the whole review path, pass, B-road and highway, at 60, 120 and 144 Hz: the last stretch of road never leaves the picture, also just after a hairpin.
+- **Port the review path** into a Rust fixture: `road()` of `r3_live.py` (9 km of pass, B-road and highway) and `drive()` of `r3_scene.py`.
+- **Finish the recipe** for the new viewfinder from `VIEWS` in `r3_board.py`, with the film's titanium values, and the two ComfyUI prompts, which name only the raw material.
+- **Lay out the FG1 sheet:** the black-titanium still, a photo of an engraved, paint-filled scale on a lens barrel, and a place for our crop at the same scale.
+- **Send the coordinator one row** that asks for a strip with a width, a texture place and a tint per point, and for a blend mode that keeps the brighter layer.
+
+## Open questions
+
+| Question | Who answers | Since |
+|---|---|---|
+| Do bytes 244 to 255 hold the world position, which way does height run, and what does a rewind do? | a check in the real game | 2026-11-28 |
+| Can the kit get a blend mode that keeps the brighter layer? No request is recorded as sent | Coordinator | 2026-12-01 |
