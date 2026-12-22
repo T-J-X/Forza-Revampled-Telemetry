@@ -160,7 +160,7 @@ packet carries it and its unit is not stated. Its `boost` shows on the `engine` 
 | `AeroPlasmaBlade` | Aero Plasma Blade | `rpm`, `max_rpm`, `gear`, `speed` |
 | `ShibuyaChromaticPrisma` | Shibuya Chromatic Prisma | `rpm`, `max_rpm`, `gear`, `speed` |
 | `KineticLiquidMetal` | Kinetic Liquid Metal | `rpm`, `max_rpm`, `gear`, `speed` |
-| `CymaticResonanceField` | Cymatic Resonance Field | `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed` |
+| `CymaticResonanceField` | Cymatic Resonance Field | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed` |
 | `ChronoMultiverse` | Chrono Multiverse | `rpm`, `max_rpm`, `gear`, `speed` |
 | `LumenEtch` | Lumen Etch | `rpm`, `max_rpm`, `gear`, `speed` |
 | `VernierLoupe` | Vernier Loupe | `rpm`, `max_rpm`, `gear`, `speed` |
