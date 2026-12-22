@@ -53,7 +53,7 @@ A blanking plate, as a race car closes its dash with, fills the binnacle under t
 | The car | Its plate |
 |---|---|
 | has its own stencil (`OemGaugeShapes`, at most 8 shapes in 4K px, in the config or the car's profile) | those shapes, plus `OemGaugeMarginPx` (24) |
-| calibrated from the OSD | the calibration finds what moves with the revs. From its tallest round dial, `Stencil::binnacle_fill` cuts one plate for the whole set: 1.65 dial heights to each side of the screen's middle (2.45 in a Porsche 911, which has five dials; `stencil::fill_half`), 0.10 below, under an arched lip |
+| calibrated from the OSD | the calibration finds what moves with the revs. From its tallest round dial, `Stencil::binnacle_fill` cuts one plate for the whole set: 1.65 dial heights to each side of the screen's middle (2.45 in a Porsche 911, which has five dials; `stencil::fill_half`), 0.10 below, under an arched lip. Where the dials stand in a dark recess that is much higher than they are, as in an Alpine A110, the calibration also measures how far it reaches up to the cowl (`gauge_learn::recess_over`): the lip goes up to there, and the plate covers the recess and the ring of trim round it |
 | calibrated without a round dial, or never fitted | `Stencil::unfitted_board`: one large board with an arched lip over the binnacle of any car. It is sized to the five cars measured on game frames (`MEASURED_CARS`), from the GT-R's high, narrow one to the Skyline's low, wide one |
 
 A plate that would end within 60 px of the screen's bottom edge runs off it with straight sides, so no strip of the cabin shows below or beside a corner.
@@ -79,12 +79,13 @@ A plate that would end within 60 px of the screen's bottom edge runs off it with
 - **Swing:** lateral G over 1.5 g moves the key, on the tokens' `light` spring, the same swing as the dashes' own metal (Lead · Design, 2026-12-22). The flakes that face the key glint, and the glints travel.
 - **Pool:** 30% of the light everywhere, the other 70% in one soft pool under the hood lip, upper left at rest, that moves with the key. A clear coat's haze of 0.003 sits in the pool, dithered.
 - **Cap:** p95 at most 0.20, sparse glints at most 0.35 (linear), held by the bake (`asset-forge scrim-plate`): the pool never adds up to more than the bake's own light. A cabin darker than the reference (`OemCowlLuma`) takes the plate down with it, a brighter one never lifts it.
+- **Thickness:** the plate is a board 4 mm thick, seen from above its top edge: 5 px of its top wall show over the face (`PLATE_WALL`), lit where the pool of light falls in and darker to both ends. Only the solid plate has it.
 - **Edges:** a 4 px shadow gap, a 2.5 px machined edge lit from the top left (its light swings with the face's), the hood lip's shadow (72 px, 0.55 at the lip), and four Dzus fasteners, one in each corner of the plate and all at the same depth, each in its contact shadow. A fastener keeps at least 5 px of carbon to the plate's edge and to what the dash stands on; where there is less, both of that row are hidden under the dash.
 - **Without the files** the plate is a flat dark face of the same outline, never the dome.
 
 **The wheel void.** With the wheel deleted, a soft black ellipse of 1800 × 720 (`VoidPoolPct` 82) stands behind the cluster, below the plate; behind a dash with a housing of its own it is at most half as strong.
 
-**Next, each in its own change:** the compact layouts for the dashes and cars §2c leaves outside; a car that fits itself on its first drive; the trim round a binnacle that is higher than its dials (the Alpine's blue ring shows above the plate).
+**Next, each in its own change:** the compact layouts for the dashes and cars §2c leaves outside; a car that fits itself on its first drive.
 
 ## 2c. The dash in the binnacle
 In the cockpit of a car with a fit, a dash is set into the opening instead of floating over it (the six-lead panel's placement A, 2026-12-16; Lead · Design, 2026-12-22). Where its figures would be too small to read there, and in a car with no fit, it keeps its own size and place, and the plate grows round it. Nothing a dash lights ever stands on bare carbon. Code: `fh6_core::binnacle`, `fh6_kit::scrim::draw_seat`, `fh6_clusters::binnacle` (one row per dash; `place` decides).

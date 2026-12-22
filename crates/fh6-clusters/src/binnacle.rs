@@ -518,6 +518,54 @@ mod tests {
         }
     }
 
+    #[test]
+    fn who_goes_in_where_is_what_the_spec_says() {
+        // The table of docs/design/SCRIM_FIT.md, 2c, in its order: Alpine, Subaru, Skyline, 992, GT-R.
+        const SPEC: [(ClusterTheme, [bool; 5]); 10] = [
+            (ClusterTheme::AmgMbuxSuperscreen, [true, true, true, true, false]),
+            (ClusterTheme::AmgMbuxSupersport, [true, true, true, false, false]),
+            (ClusterTheme::BoschDdu, [true; 5]),
+            (ClusterTheme::Gt7CockpitPro, [false; 5]),
+            (ClusterTheme::LiquidGlass, [false; 5]),
+            (ClusterTheme::PorscheAnalog, [false; 5]),
+            (ClusterTheme::RetroCyber, [false; 5]),
+            (ClusterTheme::TeslaAdas, [false; 5]),
+            (ClusterTheme::ValkyrieLmp1, [true, true, true, true, false]),
+            (ClusterTheme::VisionSpatialGlass, [true, true, true, true, false]),
+        ];
+        let mut wrong = Vec::new();
+        for (theme, goes_in) in SPEC {
+            for (car, spec) in [3, 2, 4, 1, 0].into_iter().zip(goes_in) {
+                let (name, dials, recess) = MEASURED_CARS[car];
+                // It goes in whichever of the large round dials the calibration takes for the rev
+                // counter; the plate follows that dial's height.
+                let height = |d: &GaugeShape| d.bounds().3 - d.bounds().1;
+                let tallest = dials.iter().map(height).fold(0.0, f32::max);
+                let plates = dials
+                    .iter()
+                    .filter(|d| height(d) >= 0.9 * tallest)
+                    .filter_map(|dial| Stencil::from_shapes(&[*dial]).binnacle_fill(fill_half(name), recess));
+                let (mut fits, mut size) = (true, f32::INFINITY);
+                for plate in plates {
+                    let cfg = AppConfig {
+                        oem_gauge_shapes: plate,
+                        ..AppConfig::default()
+                    };
+                    let own = Layout::from_config(&cfg, &Tokens::default(), View::Cockpit, (3840, 2160));
+                    let mut any_size = row(theme, &cfg).expect("a row");
+                    fits &= place_row(&any_size, &cfg, own).layout != own;
+                    any_size.face.least_scale = 0.0;
+                    size = size.min(place_row(&any_size, &cfg, own).layout.scale);
+                }
+                println!("{theme} in {name}: {size:.3} {}", if fits { "in" } else { "-" });
+                if fits != spec {
+                    wrong.push(format!("{theme} in {name}: {size:.3}"));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:?}");
+    }
+
     /// Points all over what `seat` stands on (local units), each with how far it lies in from the
     /// edge.
     fn on_stand(seat: &Seat, marks: (f32, f32, f32, f32)) -> Vec<(Vec2, f32)> {

@@ -954,6 +954,78 @@ fn each_plate_style_hides_its_outline_and_only_a_shadow_reaches_past_it() {
     kit.set_pools(&[]);
 }
 
+/// A solid plate is a board seen from above: its top wall shows over the face and nowhere else, and
+/// no light of the cabin comes through where two parts of its edge meet.
+#[test]
+fn a_solid_plate_shows_its_thickness_along_the_top_and_leaks_no_light() {
+    let (ctx, mut kit) = setup();
+    // An arched top, so its edge crosses the pixels at every height.
+    let (half, rise, w) = (284.0_f32, 30.0, 16.0);
+    let r = (half * half + rise * rise) / (2.0 * rise);
+    let stencil = Stencil::from_shapes(&[
+        GaugeShape::round_rect(480.0 - half - w, 120.0, 480.0 + half + w, 420.0, w),
+        GaugeShape::Arch {
+            cx: 480.0,
+            cy: 120.0 + w - rise + r,
+            r,
+            w,
+            a: (half / r).asin(),
+        },
+    ]);
+    for style in ScrimStyle::ALL.into_iter().filter(|style| style.is_carbon()) {
+        for pct in [100, 80] {
+            let cfg = AppConfig {
+                oem_dash_style: style,
+                oem_dash_opaque_pct: pct,
+                ..AppConfig::default()
+            };
+            let fit = ScrimFit {
+                stencil,
+                cluster_origin: (480.0, 270.0),
+                cluster_scale: 0.5,
+                ..ScrimFit::from_config(&cfg, FitView::Cockpit)
+            };
+            // The flat face: every part of it has the same light.
+            let look = PlateLook::DEFAULT.with_lip_shadow(0.0);
+            let img = render_named(&mut kit, &ctx, &format!("edge_{style}_{pct}"), |p| {
+                draw_scrim_with(p, &fit, look, None);
+            });
+            let px = |x: u32, y: u32| {
+                let i = ((y * W + x) * 4) as usize;
+                [img.pixels[i], img.pixels[i + 3]]
+            };
+            // The top of the face in the middle column is at y 90, its foot at 420.
+            let [face, _] = px(480, 270);
+            let ([wall, over], [_, clear]) = (px(480, 87), px(480, 78));
+            assert_eq!(clear, 0, "{style} at {pct}%: nothing over the outline");
+            assert_eq!(
+                wall > 2 * face,
+                pct == 100,
+                "{style} at {pct}%: wall {wall}, face {face}"
+            );
+            assert_eq!(over == 255, pct == 100, "{style} at {pct}%: {over} of the cabin hidden");
+            // The dark gap, not a wall, beside it and below it.
+            for (x, y) in [(177, 270), (782, 270), (480, 422)] {
+                let [light, hidden] = px(x, y);
+                assert!(
+                    light == 0 && hidden > 150,
+                    "{style} at {pct}%: {light}, {hidden} at ({x}, {y})"
+                );
+            }
+            if pct == 100 {
+                for x in 200..760 {
+                    let mut down = (60..270).map(|y| px(x, y)[1]).skip_while(|a| *a < 225);
+                    let least = down.by_ref().min();
+                    assert!(
+                        least >= Some(225),
+                        "{style}: light comes through in column {x}: {least:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
 /// The brand logo path the app takes on a car change: the index names the car's brand, its dial
 /// is decoded without a device (the app does that on its worker thread) and uploaded from 512 px
 /// down, and the logo zone draws that image instead of the wordmark.

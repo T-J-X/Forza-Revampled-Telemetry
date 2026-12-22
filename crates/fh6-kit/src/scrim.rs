@@ -91,6 +91,8 @@ pub struct PlateLook {
     pub swing: f32,
     /// The machined edge's light at its brightest (linear).
     pub edge: f32,
+    /// The light on the plate's top wall at its brightest (linear): see [`PLATE_WALL`].
+    pub wall: f32,
     /// The hood lip's shadow on the plate's top edge, 0..=1 (its alpha at the lip; 0 draws none).
     /// It fades out [`LIP_SHADOW`] below the lip.
     pub lip_shadow: f32,
@@ -104,6 +106,7 @@ impl PlateLook {
         veil: 0.003,
         swing: 0.0,
         edge: 0.045,
+        wall: 0.04,
         lip_shadow: LIP_SHADOW_ALPHA,
     };
 
@@ -216,6 +219,11 @@ pub const PLATE_GAP: f32 = 4.0;
 /// The shadow the plate throws on the cabin round it in [`ScrimStyle::CarbonShadow`]: how far it
 /// falls, its softness (4K reference px) and its darkness (alpha). TJX, 2026-12-22: a tame one.
 pub const PLATE_SHADOW: (f32, f32, f32) = (10.0, 20.0, 0.62);
+/// How much of the plate's top wall shows over its face (4K reference px). The plate is a board 4 mm
+/// thick and the driver looks down on it, about 15 degrees below the horizon: so much of its thickness
+/// is in sight along the top, and none of it at the sides and the foot, which taper away behind the
+/// face.
+pub const PLATE_WALL: f32 = 5.0;
 /// The machined edge: one light line just inside the outline (clean pass: 2.5 px).
 pub const PLATE_EDGE: f32 = 2.5;
 /// The machined edge's light at its brightest (linear; under the 0.20 cap for static parts).
@@ -426,9 +434,11 @@ fn draw_plate(
         // Strokes that carry an edge keep at least one device pixel at any screen size.
         let px = p.device_px();
         let (gap, line) = (PLATE_GAP.max(px), PLATE_EDGE.max(px));
+        let up = vec2(0.0, -PLATE_WALL);
         // Everything the plate draws, and the middle its two strokes along the outline never reach.
-        let area = Rect { min: lo, max: hi }.expand(gap + swell(smooth) + 2.0 * px);
-        let middle = Holes::within(&shape, line + 2.0 * px).through(&p.current_transform());
+        let mut area = Rect { min: lo, max: hi }.expand(gap + swell(smooth) + 2.0 * px);
+        area.min.y += up.y;
+        let middle = Holes::within(&shape, gap.max(line) + 2.0 * px).through(&p.current_transform());
         if fit.style == ScrimStyle::CarbonShadow {
             let (fall, sigma, alpha) = PLATE_SHADOW;
             let shadow = Shadow::new(vec2(0.0, fall), sigma, Color::BLACK.with_alpha(alpha * o));
@@ -437,10 +447,27 @@ fn draw_plate(
             let hidden = if o < 1.0 { &Holes::NONE } else { &middle };
             around(p, area.expand(4.0 * sigma + fall), hidden, |p| p.shadow(&shape, shadow));
         }
-        around(p, area, &middle, |p| {
-            p.stroke(&shape, Color::BLACK.with_alpha(0.9 * o), Stroke::outer(gap));
-        });
         let cabin = cabin_light(fit.cowl_luma);
+        // The top wall lies under the face, so a plate that lets the cabin through would show it
+        // twice: it is there only with the solid plate, and fades in last.
+        let solid = ((o - 0.9) / 0.1).clamp(0.0, 1.0);
+        around(p, area, &middle, |p| {
+            // Under a solid plate the black goes on below its edge: two soft edges side by side would
+            // let a line of the cabin through.
+            let line = if o < 1.0 {
+                Stroke::outer(gap)
+            } else {
+                Stroke::new(2.0 * gap)
+            };
+            p.stroke(&shape, Color::BLACK.with_alpha(0.9 * o), line);
+            if solid > 0.0 {
+                p.scoped(|p| {
+                    p.translate(up);
+                    p.stroke(&shape, Color::BLACK.with_alpha(0.9 * solid), line);
+                    p.fill(&shape, wall_paint(lo, hi, look, cabin, solid));
+                });
+            }
+        });
         match body {
             // One texel per device pixel at any screen size: the flakes keep the size the asset
             // check passed. A plate wider than the tile stretches it instead of repeating it: the
@@ -512,6 +539,20 @@ fn draw_plate(
             }
         }
     });
+}
+
+/// The light along the plate's top wall: brightest where the pool falls in ([`PlateLook::light`]), and
+/// falling off to both ends, further to the one away from the key.
+fn wall_paint(lo: Vec2, hi: Vec2, look: PlateLook, cabin: f32, alpha: f32) -> Gradient {
+    let e = look.wall.clamp(0.0, PLATE_EDGE_LIGHT) * cabin;
+    let tone = |k: f32| {
+        let [r, g, b] = COAT.map(|c| c * e * k);
+        Color::linear(r, g, b, alpha)
+    };
+    Gradient::linear(lo, vec2(hi.x, lo.y))
+        .stop(0.0, tone(0.55))
+        .stop(0.40 + 0.16 * look.swing, tone(1.0))
+        .stop(1.0, tone(0.30))
 }
 
 /// A gradient over a part with the bounds `lo`..`hi`, from its side towards the key at `azimuth`
