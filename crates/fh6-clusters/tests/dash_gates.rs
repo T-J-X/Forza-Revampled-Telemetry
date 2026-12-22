@@ -1441,7 +1441,8 @@ fn g5_hostile_telemetry_and_odd_targets_stay_finite() {
 // --- The steady limiter style ---------------------------------------------------------------
 
 /// Updates on the limiter before the steady gate looks: the springs, the gear's entry, the limiter
-/// cue's ramp and the gear's 0.5 s pulse delay are all over.
+/// cue's ramp and the gear's 0.5 s pulse delay are all over. A dash that shows a longer past gets
+/// as many as it takes until the hold is all of that past.
 const STEADY_LEAD: u32 = 600;
 /// Frames the steady gate compares: one second, two whole periods of the 2 Hz breath.
 const STEADY_FRAMES: u32 = 60;
@@ -1472,7 +1473,8 @@ fn limiter_changes(nk: &mut NoopKit, entry: &ClusterEntry, view: View, style: Li
         let mut cluster = nk.make(entry, true);
         let ctx = drive.ctx(view);
         let mut driver = Driver::new();
-        for _ in 0..STEADY_LEAD {
+        let past = cluster.history().map_or(0.0, |h| h.seconds + 1.0);
+        for _ in 0..STEADY_LEAD.max((past / SEQUENCE_DT) as u32) {
             driver.step(cluster.as_mut(), &packet, &ctx, SEQUENCE_DT);
         }
         let mut first = None;
