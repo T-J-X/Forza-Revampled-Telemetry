@@ -99,6 +99,7 @@ pub fn build(ctx: &mut Ctx, set: &str) -> Result<()> {
         "hopf_fibration" => crate::recipes::hopf_fibration::build(ctx),
         "hyperbolic_tiles" => crate::recipes::hyperbolic_tiles::build(ctx),
         "faraday_mandala" => crate::recipes::faraday_mandala::build(ctx),
+        "twin_dial_charm" => crate::recipes::twin_dial_charm::build(ctx),
         _ => Ok(()),
     }
 }

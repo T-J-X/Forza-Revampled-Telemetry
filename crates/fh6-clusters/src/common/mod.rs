@@ -4,10 +4,12 @@
 //! cluster composes them in a few lines and every family gets the same token behaviour.
 pub mod adas_road;
 pub mod bezel;
+pub mod charm;
 pub mod gball;
 pub mod glass_plate;
 pub mod hero_gear;
 pub mod label;
+pub mod lap;
 pub mod liquid;
 pub mod needle_dial;
 pub mod race;
@@ -29,6 +31,13 @@ use fh6_kit::{
 /// Sequential shift lights (tokens `colorRoles.revStages`, `motion.shiftLights`,
 /// `motion.limiterStrobe`): fill outside-in onto the centre pod, 0 ms attack, <= 50 ms release,
 /// unlit pods neutral, the limiter strobes 10 Hz on the strip only.
+///
+/// Two update paths:
+/// - [`ShiftLights::update`] (today's behaviour, kept for every dash that has not moved yet):
+///   shift and limiter are one state, and the strip strobes from the shift point.
+/// - [`ShiftLights::update_split`] (rev-limiter spec S2, opt-in): the shift point lights the
+///   whole strip in a steady [`Palette::shift_lamp`] that releases 120 rpm (tokens
+///   `revStages.hysteresisRpm`) under the shift rpm, and only [`Signals::on_limiter`] strobes.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ShiftLights {
     /// Number of pods. Odd counts land on one centre pod; even counts (the Liquid Glass 16-pill
@@ -36,6 +45,11 @@ pub struct ShiftLights {
     pub count: u32,
     level: f32,
     over_shift: bool,
+    /// True while the strobe's state holds: the shift point on [`ShiftLights::update`], the
+    /// limiter on [`ShiftLights::update_split`].
+    limiter: bool,
+    /// True when updated with [`ShiftLights::update_split`]: the steady shift takes the lamp.
+    split: bool,
     strobe_on: bool,
     breath: f32,
     /// Time on the limiter: the strobe starts lit the moment the limiter is reached.
@@ -53,24 +67,27 @@ impl ShiftLights {
             count: count.max(2),
             level: 0.0,
             over_shift: false,
+            limiter: false,
+            split: false,
             strobe_on: false,
             breath: 1.0,
             strobe_clock: StrobeClock::default(),
         }
     }
 
-    /// Advances with this frame's signals.
-    pub fn update(&mut self, sig: &Signals, palette: &Palette, t: f32, dt: f32, reduced_flash: bool) {
-        let start = palette.stages[0];
-        let target = ((sig.shift_fraction - start) / (1.0 - start).max(1e-3)).clamp(0.0, 1.0);
+    /// Moves the fill level toward `target`: 0 ms attack, the short release.
+    fn follow(&mut self, target: f32, dt: f32) {
         if target >= self.level {
             self.level = target;
         } else {
             let k = 1.0 - (-dt.max(0.0) / RELEASE_TAU).exp();
             self.level += (target - self.level) * k;
         }
-        self.over_shift = sig.shift_fraction >= 1.0;
-        self.strobe_clock.update(self.over_shift, dt);
+    }
+
+    /// Runs the strobe clock on `strobing` and reads the strobe (or the reduced-flash breath).
+    fn run_strobe(&mut self, strobing: bool, t: f32, dt: f32, reduced_flash: bool) {
+        self.strobe_clock.update(strobing, dt);
         self.strobe_on = Strobe::LIMITER.lit(&self.strobe_clock);
         self.breath = Strobe::breath(t);
         if reduced_flash {
@@ -80,10 +97,74 @@ impl ShiftLights {
         }
     }
 
+    /// Advances with this frame's signals (today's behaviour: the strip strobes from the shift
+    /// point; see [`ShiftLights::update_split`] for the split the tokens ask for).
+    pub fn update(&mut self, sig: &Signals, palette: &Palette, t: f32, dt: f32, reduced_flash: bool) {
+        let start = palette.stages[0];
+        let target = ((sig.shift_fraction - start) / (1.0 - start).max(1e-3)).clamp(0.0, 1.0);
+        self.follow(target, dt);
+        self.split = false;
+        self.over_shift = sig.shift_fraction >= 1.0;
+        self.limiter = self.over_shift;
+        self.run_strobe(self.limiter, t, dt, reduced_flash);
+    }
+
+    /// Advances with this frame's signals, with the shift and the limiter split (rev-limiter
+    /// spec S2, tokens `revStages.doc`): from the shift rpm the whole strip shows the steady
+    /// shift lamp (no strobe, no breath), released only once the rpm falls `hysteresis_rpm`
+    /// (tokens `revStages.hysteresisRpm`) under the shift rpm; only `on_limiter` (normally
+    /// [`Signals::on_limiter`]) strobes, lit on its first frame, and it implies the shift.
+    /// With [`Signals::no_shift_cue`] set (the top gear, or a car with no shift cue; RL17) the
+    /// strip shows no build-up stage and no shift lamp, only the limiter.
+    #[allow(clippy::too_many_arguments)]
+    pub fn update_split(
+        &mut self,
+        sig: &Signals,
+        on_limiter: bool,
+        hysteresis_rpm: f32,
+        palette: &Palette,
+        t: f32,
+        dt: f32,
+        reduced_flash: bool,
+    ) {
+        let shift_rpm = fh6_kit::math::finite_or(sig.shift_rpm, 0.0);
+        let rpm = fh6_kit::math::finite_or(sig.rpm, 0.0);
+        let hysteresis = fh6_kit::math::finite_or(hysteresis_rpm, 0.0).max(0.0);
+        self.split = true;
+        self.limiter = on_limiter;
+        if sig.no_shift_cue {
+            // RL17: no gear to shift to (the top gear, or a car with no shift cue). No build-up
+            // stage and no steady shift lamp; the limiter still lights and strobes the strip
+            // (`Signals::no_shift_cue`: "the limiter state still shows").
+            self.over_shift = on_limiter;
+            self.follow(if on_limiter { 1.0 } else { 0.0 }, dt);
+            self.run_strobe(self.limiter, t, dt, reduced_flash);
+            return;
+        }
+        self.over_shift = if shift_rpm < 1.0 {
+            on_limiter
+        } else if on_limiter || rpm >= shift_rpm {
+            true
+        } else if rpm < shift_rpm - hysteresis {
+            false
+        } else {
+            self.over_shift
+        };
+        let start = palette.stages[0];
+        let fraction = if shift_rpm >= 1.0 { rpm / shift_rpm } else { 0.0 };
+        let target = if self.over_shift {
+            1.0
+        } else {
+            ((fraction - start) / (1.0 - start).max(1e-3)).clamp(0.0, 1.0)
+        };
+        self.follow(target, dt);
+        self.run_strobe(self.limiter, t, dt, reduced_flash);
+    }
+
     /// True while the limiter strobe runs (the host keeps rendering between packets).
     #[must_use]
     pub fn animating(&self) -> bool {
-        self.over_shift || (self.level > 0.0 && self.level < 1.0)
+        self.limiter || (self.level > 0.0 && self.level < 1.0)
     }
 
     /// The colour of pod `i`, or `None` when it is unlit (or strobed off).
@@ -99,7 +180,14 @@ impl ShiftLights {
             return None;
         }
         if self.over_shift {
-            return self.strobe_on.then(|| palette.shift.fade(self.breath));
+            if !self.split {
+                return self.strobe_on.then(|| palette.shift.fade(self.breath));
+            }
+            let lamp = palette.shift_lamp();
+            if self.limiter {
+                return self.strobe_on.then(|| lamp.fade(self.breath));
+            }
+            return Some(lamp);
         }
         let start = palette.stages[0];
         Some(palette.rev_stage(start + rank * (1.0 - start)))
@@ -342,5 +430,40 @@ mod tests {
         assert_eq!(s.value(), 118);
         s.update(1500.0);
         assert_eq!(s.value(), 999);
+    }
+
+    #[test]
+    fn rl17_no_shift_cue_shows_no_stage_and_no_shift_lamp_but_the_limiter() {
+        let t = Tokens::default();
+        let pal = Palette::family(&t, "raceDash");
+        let at = |rpm: f32, no_shift_cue: bool| Signals {
+            rpm,
+            max_rpm: 8700.0,
+            limiter_rpm: 8700.0,
+            shift_rpm: 8439.0,
+            shift_fraction: rpm / 8439.0,
+            no_shift_cue,
+            ..Signals::default()
+        };
+        let hyst = t.rev_stages.hysteresis_rpm;
+        for rpm in [6500.0, 7800.0, 8450.0, 8560.0] {
+            let mut s = ShiftLights::new(15);
+            s.update_split(&at(rpm, true), false, hyst, &pal, 0.0, 1.0 / 60.0, false);
+            assert!(
+                !s.over_shift && (0..15).all(|i| s.pod_color(i, &pal).is_none()),
+                "{rpm}"
+            );
+            let mut cued = ShiftLights::new(15);
+            cued.update_split(&at(rpm, false), false, hyst, &pal, 0.0, 1.0 / 60.0, false);
+            assert!(
+                (0..15).any(|i| cued.pod_color(i, &pal).is_some()),
+                "{rpm} lights with a cue"
+            );
+        }
+        // On the limiter the strip still strobes, lit on its first frame.
+        let mut s = ShiftLights::new(15);
+        s.update_split(&at(8680.0, true), true, hyst, &pal, 0.0, 1.0 / 60.0, false);
+        assert!(s.over_shift && s.animating());
+        assert_eq!(s.pod_color(7, &pal), Some(pal.shift_lamp()));
     }
 }

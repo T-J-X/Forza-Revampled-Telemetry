@@ -12,7 +12,9 @@ use std::time::{Duration, Instant};
 
 use arc_swap::ArcSwap;
 
+use crate::capture::PacketTap;
 use crate::config::TelemetryPorts;
+use crate::shift_learn::{LearnedRevs, ShiftLearner, ShiftPointsHandle};
 use crate::telemetry::{decode, FH6TelemetryData, PACKET_LEN};
 
 /// How long a stream may be silent before it counts as stale (menus, pause, alt-tab).
@@ -41,6 +43,9 @@ pub struct TelemetryFrame {
     pub seq: u64,
     /// When the current `IsRaceOn == 1` stretch began, if racing.
     pub race_resumed_at: Option<Instant>,
+    /// What the receive thread has learned of this car's revs ([`crate::shift_learn`]); all zeros
+    /// for a synthetic frame (the OSD dyno), which never reaches the learner.
+    pub learned: LearnedRevs,
 }
 
 impl TelemetryFrame {
@@ -51,6 +56,7 @@ impl TelemetryFrame {
             received_at: None,
             seq: 0,
             race_resumed_at: None,
+            learned: LearnedRevs::default(),
         }
     }
 
@@ -144,6 +150,8 @@ struct ReceiveState {
     seq: u64,
     race_resumed_at: Option<Instant>,
     was_racing: bool,
+    /// Learns each car's cut and shift points from the published packets (zero allocation).
+    learner: ShiftLearner,
 }
 
 impl ReceiveState {
@@ -170,11 +178,13 @@ impl ReceiveState {
         self.was_racing = racing;
         self.last_received = Some(now);
         self.seq += 1;
+        let learned = self.learner.update(&data);
         Some(TelemetryFrame {
             data,
             received_at: Some(now),
             seq: self.seq,
             race_resumed_at: self.race_resumed_at,
+            learned,
         })
     }
 }
@@ -184,6 +194,8 @@ pub struct TelemetryEngine {
     ports: TelemetryPorts,
     reader: TelemetryReader,
     notify: Option<PacketNotify>,
+    tap: Option<PacketTap>,
+    shift_store: Option<ShiftPointsHandle>,
     running: Arc<AtomicBool>,
     threads: Vec<thread::JoinHandle<()>>,
     bound: Vec<u16>,
@@ -210,6 +222,8 @@ impl TelemetryEngine {
             ports,
             reader,
             notify: None,
+            tap: None,
+            shift_store: None,
             running: Arc::new(AtomicBool::new(false)),
             threads: Vec::new(),
             bound: Vec::new(),
@@ -220,6 +234,22 @@ impl TelemetryEngine {
     #[must_use]
     pub fn with_notify(mut self, notify: PacketNotify) -> Self {
         self.notify = Some(notify);
+        self
+    }
+
+    /// Records every published packet through `tap` (`--capture-packets`; [`crate::capture`]).
+    /// The receive thread only copies the packet into the tap's queue; it never waits on the disk.
+    #[must_use]
+    pub fn with_tap(mut self, tap: Option<PacketTap>) -> Self {
+        self.tap = tap;
+        self
+    }
+
+    /// Starts each car's revs learner from its stored table in `store` (`data/shift_points.json`;
+    /// [`crate::shift_learn`]). Without it, every car starts unlearned.
+    #[must_use]
+    pub fn with_shift_store(mut self, store: Option<ShiftPointsHandle>) -> Self {
+        self.shift_store = store;
         self
     }
 
@@ -264,7 +294,10 @@ impl TelemetryEngine {
             None => None,
         };
         let forward = Arc::new(forward);
-        let state = Arc::new(Mutex::new(ReceiveState::default()));
+        let state = Arc::new(Mutex::new(ReceiveState {
+            learner: ShiftLearner::with_store(self.shift_store.clone()),
+            ..ReceiveState::default()
+        }));
 
         for (port, socket) in sockets {
             let ctx = ReceiveContext {
@@ -274,6 +307,7 @@ impl TelemetryEngine {
                 latest: Arc::clone(&self.reader.latest),
                 forward: Arc::clone(&forward),
                 notify: self.notify.clone(),
+                tap: self.tap.clone(),
                 running: Arc::clone(&self.running),
             };
             let handle = thread::Builder::new()
@@ -341,6 +375,7 @@ struct ReceiveContext {
     latest: Arc<ArcSwap<TelemetryFrame>>,
     forward: Arc<Option<(UdpSocket, SocketAddr)>>,
     notify: Option<PacketNotify>,
+    tap: Option<PacketTap>,
     running: Arc<AtomicBool>,
 }
 
@@ -380,6 +415,9 @@ impl ReceiveContext {
         }
         if let Some(notify) = &self.notify {
             notify();
+        }
+        if let Some(tap) = &self.tap {
+            tap.offer(bytes);
         }
         if let Some((sock, addr)) = self.forward.as_ref() {
             let _ = sock.send_to(bytes, addr);
