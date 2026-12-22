@@ -279,6 +279,23 @@ pub struct Signals {
     pub trip: TripTotals,
 }
 
+impl Signals {
+    /// Whether the dash's limiter light runs this frame in the driver's `style`
+    /// (`FrameInput::limiter_style`; the note under RL13). The strobe runs on
+    /// [`Signals::on_limiter`] itself, so it is lit on the limiter's first frame and gone with its
+    /// last. The breath and the steady light run on [`Signals::limiter_held`]: an engine that
+    /// bounces off its limiter neither starts the breath again nor switches the light off and on.
+    /// Feed a [`crate::StrobeClock`] or the dash's own clock with it. Everything on the dash that is
+    /// not the limiter light reads [`Signals::limiter_held`] in every style.
+    #[must_use]
+    pub fn limiter_light_on(&self, style: LimiterStyle) -> bool {
+        match style {
+            LimiterStyle::Strobe => self.on_limiter,
+            LimiterStyle::Breath | LimiterStyle::Steady => self.on_limiter || self.limiter_held,
+        }
+    }
+}
+
 /// The limiter state comes on at this fraction of [`Signals::limiter_rpm`] (the shared fallback
 /// of the rev-limiter spec, S1 and risk 5: the 03 review state, 8,680 of 8,700, still strobes).
 pub const LIMITER_IN_PCT: f32 = 0.985;
@@ -981,6 +998,28 @@ mod tests {
             assert!((held - LIMITER_HOLD_S).abs() <= 2.0 / hz, "{hz} Hz: held {held} s");
             assert!(!after[after.len() - 1].1, "{hz} Hz: and it stays off");
         }
+    }
+
+    #[test]
+    fn only_the_strobe_leaves_the_limiter_with_a_bounce() {
+        // A 5% bounce, eight times a second: the strobe's light goes with the limiter state, the
+        // breath and the steady light run through it.
+        let (t, cfg) = (Tokens::default(), AppConfig::default());
+        let mut s = SignalSmoother::new();
+        for i in 0..120 {
+            let cut = (i as f32 / 60.0 * 8.0).fract() >= 0.4;
+            let rpm = 8690.0 * if cut { 0.95 } else { 1.0 };
+            let data = FH6TelemetryData {
+                gear: 4,
+                ..packet(rpm, 8700.0)
+            };
+            let sig = s.update(&data, &cfg, &t, 1.0 / 60.0);
+            assert_eq!(sig.limiter_light_on(LimiterStyle::Strobe), sig.on_limiter, "frame {i}");
+            assert_eq!(sig.on_limiter, !cut, "frame {i}");
+            assert!(sig.limiter_light_on(LimiterStyle::Breath), "frame {i}");
+            assert!(sig.limiter_light_on(LimiterStyle::Steady), "frame {i}");
+        }
+        assert!(!Signals::default().limiter_light_on(LimiterStyle::Steady));
     }
 
     #[test]

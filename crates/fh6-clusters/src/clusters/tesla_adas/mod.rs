@@ -928,10 +928,11 @@ mod tests {
 
     #[test]
     fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
-        crate::no_gpu::assert_follows_the_limiter_style(
-            fh6_core::ClusterTheme::TeslaAdas,
-            TeslaAdas::new,
-            |dash, pal| (0..SEGMENTS as usize).map(|i| dash.shift.color_of(i, pal)).collect(),
-        );
+        let lights = |dash: &TeslaAdas, pal: &Palette| -> Vec<Option<Color>> {
+            (0..SEGMENTS as usize).map(|i| dash.shift.color_of(i, pal)).collect()
+        };
+        let theme = fh6_core::ClusterTheme::TeslaAdas;
+        crate::no_gpu::assert_follows_the_limiter_style(theme, TeslaAdas::new, lights);
+        crate::no_gpu::assert_holds_through_a_bounce(theme, TeslaAdas::new, lights);
     }
 }

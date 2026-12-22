@@ -158,7 +158,9 @@ impl ShiftLights {
     /// With [`Signals::no_shift_cue`] set (the top gear, or a car with no shift cue; RL17) the
     /// strip shows no build-up stage and no shift lamp, only the limiter. On the limiter `style`
     /// (`FrameInput::limiter_style`, or the old `FrameInput::reduced_flash`) picks the 10 Hz
-    /// strobe, the 2 Hz breath or the steady lamp at its full level.
+    /// strobe, the 2 Hz breath or the steady lamp at its full level; the breath and the steady lamp
+    /// also hold while [`Signals::limiter_held`] does ([`Signals::limiter_light_on`]), so an engine
+    /// that bounces off its limiter neither starts the breath again nor flashes the strip.
     #[allow(clippy::too_many_arguments)]
     pub fn update_split(
         &mut self,
@@ -171,6 +173,7 @@ impl ShiftLights {
         style: impl Into<LimiterStyle>,
     ) {
         let style = style.into();
+        let on_limiter = on_limiter || (style != LimiterStyle::Strobe && sig.limiter_held);
         let shift_rpm = fh6_kit::math::finite_or(sig.shift_rpm, 0.0);
         let rpm = fh6_kit::math::finite_or(sig.rpm, 0.0);
         let hysteresis = fh6_kit::math::finite_or(hysteresis_rpm, 0.0).max(0.0);

@@ -7,9 +7,10 @@
 )]
 use crate::registry;
 use crate::review::{
-    held_sequence_frame, DriveContext, Driver, HELD_LIMITER_FRAMES, HELD_SEQUENCE_FRAMES, SEQUENCE_DT,
+    held_sequence_frame, revs_bounce_frame, revs_car, DriveContext, Driver, HELD_LIMITER_FRAMES, HELD_SEQUENCE_FRAMES,
+    REVS_BOUNCE_FRAMES, REVS_BOUNCE_PHASES, SEQUENCE_DT,
 };
-use fh6_core::{AppConfig, ClusterTheme, LimiterStyle};
+use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData, LimiterStyle};
 use fh6_kit::cluster::Setup;
 use fh6_kit::{Cluster, Color, Kit, Logo, Palette, Tokens, View};
 use std::future::Future;
@@ -37,6 +38,32 @@ pub(crate) fn drive_held<C: Cluster>(
     theme: ClusterTheme,
     make: impl FnOnce(&mut Setup<'_>) -> C,
     style: LimiterStyle,
+    probe: impl FnMut(u32, &C, &Palette),
+) {
+    let packets = (0..HELD_SEQUENCE_FRAMES).map(|i| held_sequence_frame(i, LIMITER_RPM));
+    drive(theme, make, style, Driver::new(), packets, probe);
+}
+
+/// [`drive_held`] over the bounce sequence ([`revs_bounce_frame`]): an engine that drops off its
+/// limiter by 3, 5 and 8% eight times a second.
+pub(crate) fn drive_bounce<C: Cluster>(
+    theme: ClusterTheme,
+    make: impl FnOnce(&mut Setup<'_>) -> C,
+    style: LimiterStyle,
+    probe: impl FnMut(u32, &C, &Palette),
+) {
+    let packets = (0..REVS_BOUNCE_FRAMES).map(revs_bounce_frame);
+    drive(theme, make, style, Driver::with_revs(revs_car()), packets, probe);
+}
+
+/// Builds the dash with `make`, feeds it `packets` through `driver` with the limiter in `style`,
+/// and calls `probe` after every update.
+fn drive<C: Cluster>(
+    theme: ClusterTheme,
+    make: impl FnOnce(&mut Setup<'_>) -> C,
+    style: LimiterStyle,
+    mut driver: Driver,
+    packets: impl Iterator<Item = FH6TelemetryData>,
     mut probe: impl FnMut(u32, &C, &Palette),
 ) {
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
@@ -64,9 +91,8 @@ pub(crate) fn drive_held<C: Cluster>(
         view: View::Cockpit,
         limiter_style: style,
     };
-    let mut driver = Driver::new();
-    for i in 0..HELD_SEQUENCE_FRAMES {
-        driver.step(&mut dash, &held_sequence_frame(i, LIMITER_RPM), &ctx, SEQUENCE_DT);
+    for (i, packet) in (0..).zip(packets) {
+        driver.step(&mut dash, &packet, &ctx, SEQUENCE_DT);
         probe(i, &dash, &palette);
     }
 }
@@ -125,5 +151,49 @@ pub(crate) fn assert_follows_the_limiter_style<C: Cluster>(
                 "{theme}: the breath is never dark"
             );
         }
+    }
+}
+
+/// The dash's limiter light runs through an engine's bounce off the limiter (3, 5 and 8%, and 5%
+/// in the top gear; [`revs_bounce_frame`]), for a dash on the car-aware revs. In Steady no light of
+/// `lights` changes at all; the breath runs on from the first limiter frame: no light goes dark or
+/// jumps (rev-limiter spec, the note under RL13).
+pub(crate) fn assert_holds_through_a_bounce<C: Cluster>(
+    theme: ClusterTheme,
+    make: impl Fn(&mut Setup<'_>) -> C,
+    lights: impl Fn(&C, &Palette) -> Vec<Option<Color>>,
+) {
+    // 2 Hz at 40% depth moves the light by 4.2% a frame at most.
+    for (style, step) in [(LimiterStyle::Steady, 0.001), (LimiterStyle::Breath, 0.05)] {
+        let mut last: Option<(u32, Vec<f32>)> = None;
+        drive_bounce(theme, &make, style, |i, dash, pal| {
+            let bouncing = REVS_BOUNCE_PHASES
+                .iter()
+                .any(|p| p.name.contains("bounce") && (p.start..p.end).contains(&i));
+            if !bouncing {
+                return;
+            }
+            let now: Vec<f32> = lights(dash, pal)
+                .iter()
+                .map(|c| c.map_or(0.0, |c| c.luminance() * c.a))
+                .collect();
+            assert!(
+                now.iter().all(|&v| v > 0.0),
+                "{theme}: {style}, bounce frame {i} has a dark light: {now:?}"
+            );
+            if let Some((at, before)) = &last {
+                let still = *at + 1 != i
+                    || before
+                        .iter()
+                        .zip(&now)
+                        .all(|(b, n)| (b - n).abs() <= step * b.max(*n) + 1e-4);
+                assert!(
+                    still,
+                    "{theme}: {style}, bounce frame {i} jumps from {before:?} to {now:?}"
+                );
+            }
+            last = Some((i, now));
+        });
+        assert!(last.is_some(), "{theme}: {style}: no bounce frame was seen");
     }
 }
