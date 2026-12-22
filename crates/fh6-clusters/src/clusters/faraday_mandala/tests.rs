@@ -389,6 +389,7 @@ impl Drive {
             fonts: self.fonts,
             logo: &self.logo,
             view: View::Cockpit,
+            limiter_style: self.reduced_flash.into(),
             reduced_flash: self.reduced_flash,
         });
     }
