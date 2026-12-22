@@ -4,8 +4,8 @@
 
 - Stage: merged, rework
 - On `main` since 2026-11-27 (`a40b0192`, merged with `af87bf4`). The car-aware revs (`cc80264a`) landed with `08a41d8d` on 2026-12-16: the shift is steady and only the limiter strobes.
-- That change stays on `main` while it is reviewed (Project Lead, 2026-12-22 06:00). The coordinator draws its before and after board for Lead · Design's R0, and a change panel of its own follows. This chat has nothing to build for it.
-- Two shared changes to this dash's limiter are on `main` since 2026-12-22: the driver's limiter style, Strobe, Breath or Steady (PR 177, `claude/limiter-style`), and shift lamps that go out after a lift, with a 0.5 s limiter hold (PR 183).
+- The car-aware revs passed Lead · Design's R0 on 2026-12-22. Its change panel is still owed and also covers the limiter's look below. This chat has nothing to build for either.
+- Three shared changes to this dash's limiter, all of 2026-12-22: the driver's limiter style, Strobe, Breath or Steady (PR 177), shift lamps that go out after a lift, with a 0.5 s limiter hold (PR 183), and the limiter's own look, red with two white lights over the gear, with a paler shift colour (`claude/limiter-look-strip`, PR 231).
 - Approved by Lead · Design on 2026-12-22: the 16 cabochons go and the ribbon carries the revs. The brief in `CATALOG.md` still asks for them; the coordinator edits it and the family page.
 - The design sign-off board said no on 2026-12-01 with 45 confirmed findings (issue 97, open). The rev-limiter spec of 2026-12-09 says no on R1, R2, R3, R6 and R10.
 - Three findings have a measured cause since 2026-12-22 ([AGENTS.md](AGENTS.md), "Who you are"): the grey in the empty rod is our own hairline (F30), the even line on the capsules comes from their straight sides (F35), and the lemon is a blend of 56 px (F27).
@@ -40,7 +40,7 @@ Done when: `studio_env.png` and `liquid_light.png` pass Asset check in one reque
 
 ### 3. Code in one pass
 Lane: a build slot
-Start from a `main` that holds PR 177, because it changes the same functions of `mod.rs`. The build slot is for short checks while you write; GitHub runs the tests at each push. The board in both views: no hairline, the new rod and its light, the front edges as the reading and never past the data, the beads apart until the shift point, one neck piece for each joint, bowed drops, gear 10 at its own cap, the numeral still on an upshift (F36), dim marks by light and not alpha (F28), black behind the open parts on the hood (F10), the limiter style on the neck alone. The compact layout may land after the merge.
+Start from a `main` that holds PR 177 and PR 231, because they change the same functions of `mod.rs`. The build slot is for short checks while you write; GitHub runs the tests at each push. The board in both views: no hairline, the new rod and its light, the front edges as the reading and never past the data, the beads apart until the shift point, one neck piece for each joint, bowed drops, gear 10 at its own cap, the numeral still on an upshift (F36), dim marks by light and not alpha (F28), black behind the open parts on the hood (F10), the limiter style on the neck alone. The compact layout may land after the merge.
 Done when: each is in `mod.rs` with a test, and one test runs over limiters of 6,000 to 20,000 rpm (F41).
 - Done: no
 
