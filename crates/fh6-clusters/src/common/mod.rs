@@ -5,6 +5,7 @@
 pub mod adas_road;
 pub mod bezel;
 pub mod charm;
+pub mod face_light;
 pub mod gball;
 pub mod glass_plate;
 pub mod hero_gear;
