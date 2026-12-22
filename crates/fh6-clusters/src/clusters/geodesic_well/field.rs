@@ -20,7 +20,8 @@ const SLIDE_PER_G: f32 = 0.5;
 const SIDE_MAX: f32 = 60.0;
 /// The share of [`SIDE_MAX`] that is still left at 1 g to the side: the point then stands 45 px off.
 const SIDE_LEFT: f32 = 0.25;
-/// The rim leans by this many degrees per g at first, as a road car's body does.
+/// The rim leans by this many degrees per g at first: chosen to be read at a glance, more than most
+/// cars lean (RESEARCH.md section 12).
 const LEAN_PER_G: f32 = 6.0;
 /// Its limit in a corner (degrees). Ahead and back the view decides ([`Limits`]).
 const LEAN_SIDE: f32 = 12.0;
@@ -668,7 +669,8 @@ mod tests {
     fn the_rim_stays_clear_of_every_reading_up_to_three_g() {
         /// What stands still over the sheet on board R2.6, in local px.
         struct Fixed {
-            /// The foot of the gear and half its width.
+            /// The lowest mark of the gear and half its width. A round figure hangs 1 or 2 px under
+            /// the line it stands on.
             gear: (f32, f32),
             /// The top of the speed and half the width of its three figures.
             speed: (f32, f32),
