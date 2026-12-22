@@ -548,10 +548,14 @@ fn a_run_alone_that_is_cancelled_frees_the_whole_card() {
     let out = folder.output(&["cancel", "--thread", "Bench"]);
     assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
     assert_eq!(finish(&mut bench, LONG), 4);
-    for (at, (lane, slot)) in card.into_iter().enumerate() {
-        let next = format!("N{at}");
-        let mut take = folder.hold(&next, lane, slot, &[]);
-        folder.let_go(&next, lane, &mut take);
+    // The next three jobs hold the three slots at the same time.
+    let next = ["N1", "N2", "N3"];
+    let mut takes: Vec<Child> = Vec::new();
+    for (thread, (lane, slot)) in next.into_iter().zip(card) {
+        takes.push(folder.hold(thread, lane, slot, &[]));
+    }
+    for ((thread, (lane, _)), take) in next.into_iter().zip(card).zip(&mut takes) {
+        folder.let_go(thread, lane, take);
     }
 }
 
