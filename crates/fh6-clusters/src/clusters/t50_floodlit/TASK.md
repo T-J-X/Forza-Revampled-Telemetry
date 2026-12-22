@@ -31,7 +31,7 @@ Done when: it has passed Asset check with no blotch and no repeat at 1:1, and it
 Lane: a review, Penpot
 The board passed with a needle that reaches into the raised blocks, bent streaks and a red patch on the rail; the photos show something else. One picture and one request settled it before the plate was rendered.
 Done when: Lead · Design has answered and `gen5.mjs` follows the answers; Penpot page 07 holds the full and the compact layout; `RESEARCH.md` has "Housing in the wheel delete"; Orchestrator · Scrim & dash fit says yes to the compact box.
-- Done: answered at 13:07 UTC and on the board (patch 40); orch-scrim said yes to the compact box at 10:44; `RESEARCH.md` has its housing section. Open: Penpot page 07 with the final frames
+- Done: 2026-12-22. Answered at 13:07 UTC and on the board (patch 40, final at 13:52); orch-scrim said yes to the compact box at 10:44; `RESEARCH.md` has its housing section; Penpot page 07 holds the 12 final frames and their notes since 14:01 (ids in `README.md`)
 
 ### 3. The new plate, its lamp layers, the needle and the cap
 Lane: the 3070, a review
