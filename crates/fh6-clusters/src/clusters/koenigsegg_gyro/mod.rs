@@ -54,6 +54,7 @@ use crate::common::VirtualLight;
 mod geom;
 mod glass;
 mod hardware;
+mod mirrored;
 mod motion;
 mod screen;
 

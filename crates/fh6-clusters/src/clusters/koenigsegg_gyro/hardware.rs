@@ -1,19 +1,20 @@
 //! The metal round the glass, rendered in Blender (`tools/asset-forge/src/recipes/koenigsegg_gyro.rs`):
 //! the G-meter, which hangs level left of the frame with its pendulum in it; the frame, which turns with
 //! the wheel; and the hub's ring in front of the open recess. Each is rendered in several lights, and the
-//! drive chooses between them: [`VirtualLight`](crate::common::VirtualLight) swings the lamps, and what
-//! turns under them (the frame, the pendulum) shows them from its own side.
+//! drive chooses between them (`mirrored.rs`): [`VirtualLight`](crate::common::VirtualLight) swings the
+//! lamps, and what turns under them (the frame, the pendulum) shows them from its own side.
 //!
 //! On black glass the legs run out over the last 27 px above the floor; the frame's own sprite goes on
 //! below it, because that line stays level while the frame turns.
 use fh6_core::config::LogoZone;
 use fh6_kit::cluster::Setup;
 use fh6_kit::{
-    vec2, BlendMode, Cap, Color, Gradient, ImageId, ImagePaint, Logo, Painter, Palette, Rect, Shadow, Shape, Stroke,
-    TextStyle, Vec2,
+    vec2, BlendMode, Cap, Color, Gradient, ImageId, Logo, Painter, Palette, Rect, Shadow, Shape, Stroke, TextStyle,
+    Vec2,
 };
 
 use super::geom::{Geom, SIDES};
+use super::mirrored::{Mix, CROWN, SWING_DEG, WINDOWS, WINDOWS_END};
 use super::screen::Colors;
 use super::KoenigseggGyro;
 use crate::common::face_light;
@@ -38,22 +39,16 @@ const UNDER: f32 = 3.0;
 
 /// The hub's ring: its middle, and the line on its polished shoulder that is steep enough (47 to 60
 /// degrees) to look down on the screen, 9.5 to 10.7 px inside the ring's outline.
-const RING_AT: Vec2 = Vec2 { x: 0.0, y: 669.0 };
-const RING_R: f32 = 448.0;
+pub(super) const RING_AT: Vec2 = Vec2 { x: 0.0, y: 669.0 };
+pub(super) const RING_R: f32 = 448.0;
 const SHOULDER: f32 = RING_R - 10.1;
 const SHOULDER_WIDE: f32 = 1.2;
 /// The share of the screen's light that the shoulder gives back. Real chrome mirrors over half of it,
 /// but no glint on the metal may pass 0.35 (Lead · Design, 2026-12-22), a white cell's neither.
 const CHROME: f32 = 0.34;
 
-/// The light's rest key and the swing to the outer ones (degrees).
+/// The light's rest key (degrees).
 const REST_DEG: f32 = -135.0;
-const SWING_DEG: f32 = 25.0;
-/// How far the room turns with the light between two pictures of the frame (the recipe's `SLIDE`,
-/// degrees).
-const SLIDE_DEG: f32 = 3.0;
-/// The pendulum's first picture and the step to the next (the recipe's `TURNS`, degrees).
-const TURN_DEG: [f32; 2] = [-70.0, 35.0];
 
 /// 95th percentile and brightest light of each part as rendered: the highest reading over its three
 /// pictures, by the plate gate (this dash's `ASSETS.md`) and by the pre-check, whichever is stricter.
@@ -97,64 +92,6 @@ fn load(setup: &mut Setup<'_>, name: &str) -> Option<ImageId> {
         Err(error) => {
             tracing::warn!(asset = %path.display(), %error, "a KoenigseggGyro asset did not load");
             None
-        }
-    }
-}
-
-/// Two pictures of a set, and how far the light has gone from the first to the second.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Mix {
-    pair: [usize; 2],
-    share: f32,
-}
-
-impl Mix {
-    /// Between the rest key (picture 0) and an outer one: 1 at a `swing` of -1, 2 at a swing of 1.
-    fn key(swing: f32) -> Self {
-        let swing = super::finite(swing).clamp(-1.0, 1.0);
-        Self {
-            pair: [0, if swing < 0.0 { 1 } else { 2 }],
-            share: swing.abs(),
-        }
-    }
-
-    /// The frame's pictures while the light has `turned` from its rest key and the frame leans by
-    /// `lean` (degrees). A part turned one way under a still light is the light turned the other way,
-    /// so the room stays where it is.
-    fn leaning(turned: f32, lean: f32) -> Self {
-        Self::key(turned / SWING_DEG - lean / SLIDE_DEG)
-    }
-
-    /// Between the two pictures on either side of the pendulum's turn.
-    fn turn(deg: f32) -> Self {
-        let at = ((super::finite(deg) - TURN_DEG[0]) / TURN_DEG[1]).clamp(0.0, 4.0);
-        let first = (at as usize).min(3);
-        Self {
-            pair: [first, first + 1],
-            share: at - first as f32,
-        }
-    }
-
-    /// Lays the two pictures over `rect`, each cut to its own `parts`, at `level` of their light. The
-    /// first covers what lies below and the second only adds its light, so nothing shines through while
-    /// one turns into the other.
-    fn lay<const N: usize>(self, p: &mut Painter<'_>, set: &[ImageId; N], rect: Rect, parts: [&[Rect]; 2], level: f32) {
-        for (i, share, cover) in [(0, 1.0 - self.share, 1.0), (1, self.share, 0.0)] {
-            let light = level * share;
-            let Some(image) = set.get(self.pair[i]) else { continue };
-            if cover == 0.0 && light < 0.002 {
-                continue;
-            }
-            let tint = Color {
-                r: light,
-                g: light,
-                b: light,
-                a: cover,
-            };
-            let paint = ImagePaint::new(*image, rect).tint(tint);
-            for part in parts[i] {
-                p.fill(&Shape::rect(*part), paint);
-            }
         }
     }
 }
@@ -219,7 +156,14 @@ impl KoenigseggGyro {
         self.draw_frame(p, g, turned);
         let level = face_light::metal(self.face, RING_LIGHT[0], RING_LIGHT[1]);
         match &self.art.ring {
-            Some(set) => still.lay(p, set, rect(RING), [&[rect(RING)]; 2], level),
+            Some(set) => {
+                let at = rect(RING);
+                still.lay(p, set, at, [&[at]; 2], level);
+                p.scoped(|p| {
+                    p.clip(Rect::from_points(at.min, vec2(at.max.x, WINDOWS_END)), 0.0);
+                    still.round(p, set, at, &WINDOWS, level);
+                });
+            }
             None => fallback_ring(p, &self.palette),
         }
         self.mirror_screen(p, g);
@@ -299,6 +243,8 @@ impl KoenigseggGyro {
                         let level = face_light::metal(self.face, FRAME_LIGHT[0], FRAME_LIGHT[1]);
                         let mix = Mix::leaning(turned, angle.to_degrees());
                         mix.lay(p, set, rect(FRAME), [&parts[0], &parts[1]], level);
+                        mix.along(p, set, rect(FRAME), level);
+                        mix.round(p, set, rect(FRAME), &CROWN, level);
                     }
                     None => fallback_frame(p, &self.palette, g),
                 }
@@ -385,72 +331,9 @@ mod tests {
     use crate::clusters::koenigsegg_gyro::geom::FULL;
 
     #[test]
-    fn a_light_between_two_keys_mixes_them_and_no_third() {
-        for (swing, pair, share) in [
-            (0.0, [0, 2], 0.0),
-            (-1.0, [0, 1], 1.0),
-            (0.5, [0, 2], 0.5),
-            (7.0, [0, 2], 1.0),
-        ] {
-            assert_eq!(Mix::key(swing), Mix { pair, share }, "{swing}");
-        }
-        assert_eq!(Mix::key(f32::NAN).share, 0.0);
-    }
-
-    #[test]
     fn the_screen_in_the_ring_stays_under_the_glints_cap() {
         // White is the brightest a cell can be; the shoulder itself is nearly black there (0.004).
         assert!(Color::WHITE.intensity(CHROME).luminance() + 0.004 <= 0.35);
-    }
-
-    /// The room turns by [`SLIDE_DEG`] between the frame's pictures. Drawn at the frame's lean it must
-    /// stand still for the eye while the light does, and swing no further than the pictures do.
-    #[test]
-    fn the_room_stands_still_while_the_frame_leans() {
-        let seen = |turned: f32, lean: f32| {
-            let room = [0.0, -SLIDE_DEG, SLIDE_DEG];
-            let mix = Mix::leaning(turned, lean);
-            room[mix.pair[0]] * (1.0 - mix.share) + room[mix.pair[1]] * mix.share + lean
-        };
-        for lean in [-3.0_f32, -1.0, 0.0, 2.0, 3.0] {
-            assert!(seen(0.0, lean).abs() < 1e-5, "{lean}");
-        }
-        // The pictures end a degree before the frame's stops.
-        for lean in [-4.0_f32, 4.0] {
-            assert!((seen(0.0, lean) - lean.signum()).abs() < 1e-5, "{lean}");
-        }
-        for (turned, lean, room) in [
-            (25.0, 0.0, 3.0),
-            (-25.0, 0.0, -3.0),
-            (12.5, 1.0, 1.5),
-            (-12.5, -1.0, -1.5),
-        ] {
-            assert!((seen(turned, lean) - room).abs() < 1e-5, "{turned}, {lean}");
-        }
-    }
-
-    #[test]
-    fn the_pendulum_always_lies_between_two_of_its_pictures() {
-        for (deg, pair, share) in [
-            (0.0, [2, 3], 0.0),
-            (-70.0, [0, 1], 0.0),
-            (-52.5, [0, 1], 0.5),
-            (70.0, [3, 4], 1.0),
-            (200.0, [3, 4], 1.0),
-        ] {
-            let mix = Mix::turn(deg);
-            assert_eq!(mix.pair, pair, "{deg}");
-            assert!((mix.share - share).abs() < 1e-5, "{deg}: {mix:?}");
-        }
-        // No jump where one pair hands over to the next.
-        for i in 0..1400 {
-            let at = |deg: f32| {
-                let m = Mix::turn(deg);
-                m.pair[0] as f32 + m.share
-            };
-            let deg = -70.0 + i as f32 * 0.1;
-            assert!((at(deg + 0.1) - at(deg)).abs() < 0.004, "{deg}");
-        }
     }
 
     #[test]
