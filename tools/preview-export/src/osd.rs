@@ -508,25 +508,37 @@ const STATES: &[OsdState] = &[
         },
     },
     OsdState {
-        name: "40_blocker_carbon",
+        name: "40_cluster_face_light",
+        caption: "Cluster tab · a dash that copies a car's lit dial: its Face light row (Real, Dim or Dark), set to Dark",
+        drive: false,
+        setup: |h, c| {
+            c.cockpit_hud_style = ClusterTheme::T50Floodlit;
+            c.face_light = fh6_core::FaceLight::Dark;
+            h.open(c, View::Cockpit, c.cockpit_anchor_x as f32);
+            focus(h, c, Tab::Cluster, RowId::FaceLight);
+            Duration::ZERO
+        },
+    },
+    OsdState {
+        name: "41_blocker_carbon",
         caption: "Fit & camera · Blocker style: the frosted carbon plate",
         drive: false,
         setup: |h, c| blocker_state(h, c, ScrimStyle::CarbonFrosted),
     },
     OsdState {
-        name: "41_blocker_carbon_shadow",
+        name: "42_blocker_carbon_shadow",
         caption: "Fit & camera · Blocker style: the carbon plate with a soft shadow round it",
         drive: false,
         setup: |h, c| blocker_state(h, c, ScrimStyle::CarbonShadow),
     },
     OsdState {
-        name: "42_blocker_black_oled",
+        name: "43_blocker_black_oled",
         caption: "Fit & camera · Blocker style: a panel of pure black",
         drive: false,
         setup: |h, c| blocker_state(h, c, ScrimStyle::BlackOled),
     },
     OsdState {
-        name: "43_blocker_soft_shadow",
+        name: "44_blocker_soft_shadow",
         caption: "Fit & camera · Blocker style: black with a soft edge",
         drive: false,
         setup: |h, c| blocker_state(h, c, ScrimStyle::SoftShadow),
