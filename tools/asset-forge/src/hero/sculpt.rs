@@ -377,25 +377,26 @@ pub fn sweep(stops: &[Stop], rails: &[Rail], fit: impl Fn(&Stop) -> [f32; 2]) ->
 }
 
 /// A turned face as the tool leaves it: ridges and furrows from `a` to `b` (radius, height), `pitch`
-/// px apart on average and up to `steep` px deep per px of their width, no two the same (the same ones
-/// at every call). Leave it unsmoothed: its light then gathers in the two wedges a lathe-cut face
-/// shows, one towards the lamp and one away from it.
+/// px apart on average and up to `steep` px deep per px of their width. Any few furrows side by side
+/// hold the same mix of depths, so the face is even along its radius and shows no rings. Leave it
+/// unsmoothed: its light then changes with the angle alone and gathers in the wedges a lathe-cut face
+/// shows, one towards each lamp and one away from it.
 #[must_use]
 pub fn marks(a: [f32; 2], b: [f32; 2], pitch: f32, steep: f32, slot: u8) -> Vec<Rail> {
-    let mut seed = 0x2545_F491_u32;
-    let mut next = || {
-        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-        seed as f32 / 4_294_967_296.0
-    };
+    // Steps of these two irrational numbers fall evenly over 0 to 1, however few of them are taken.
+    const DEPTH: f32 = 0.618_034;
+    const WIDTH: f32 = 0.754_878;
     let rise = (b[1] - a[1]) / (b[0] - a[0]);
     let mut out = Vec::new();
-    let (mut r, mut furrow) = (a[0], false);
+    let (mut r, mut k) = (a[0], 0_usize);
     while r < b[0] - 0.175 * pitch {
-        let w = 0.5 * pitch * (0.6 + 0.8 * next());
-        let depth = if furrow { w * steep * (0.3 + 0.7 * next()) } else { 0.0 };
+        let depth = match k % 2 {
+            0 => 0.0,
+            _ => 0.5 * pitch * steep * (0.3 + 0.7 * ((k / 2) as f32 * DEPTH).fract()),
+        };
         out.push(Rail::soft(r, a[1] + rise * (r - a[0]) - depth, slot));
-        r += w;
-        furrow = !furrow;
+        r += 0.5 * pitch * (0.85 + 0.3 * (k as f32 * WIDTH).fract());
+        k += 1;
     }
     out.push(Rail::soft(b[0], b[1], slot));
     out
@@ -792,7 +793,19 @@ mod tests {
             let run = w[1].at - w[0].at;
             assert!((0.12..0.5).contains(&run), "{run} px at {}", w[0].at);
             let slope = (w[1].z - w[0].z) / run - 0.01;
-            assert!(slope.abs() < 0.71 && slope.abs() > 0.01, "{slope} at {}", w[0].at);
+            assert!(slope.abs() < 0.36 && slope.abs() > 0.01, "{slope} at {}", w[0].at);
+        }
+        // Even along the radius: any eight furrows are as deep on average as any other eight.
+        let deep: Vec<f32> = m
+            .iter()
+            .skip(1)
+            .step_by(2)
+            .map(|r| 5.0 + 0.01 * (r.at - 10.0) - r.z)
+            .collect();
+        let mean = deep.iter().sum::<f32>() / deep.len() as f32;
+        for w in deep[..deep.len() - 1].windows(8) {
+            let here = w.iter().sum::<f32>() / 8.0;
+            assert!((here / mean - 1.0).abs() < 0.1, "{here} against {mean}");
         }
         assert!(m.iter().all(|r| r.slot == 3 && !r.sharp));
         assert_eq!(m, marks([10.0, 5.0], [80.0, 5.7], 0.7, 0.3, 3));

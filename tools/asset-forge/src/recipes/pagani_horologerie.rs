@@ -3,7 +3,7 @@
 //! binnacle from board v4.2 (`crates/fh6-clusters/src/clusters/pagani_horologerie/RESEARCH.md`;
 //! board, photos and masters in `D:\FH6\dashes\pagani_horologerie\`).
 //!
-//! - **Milling macro (ComfyUI, SDXL):** the tool chatter of a milled aluminium face, seamless and
+//! - **Milling macro (ComfyUI, SDXL):** the uneven grain of a blasted aluminium face, seamless and
 //!   grey. It is no picture of the metal: it moves the tops of the machined lines up and down by
 //!   about a tenth of a px, so the light runs unevenly along them as on a real cut.
 //! - **Binnacle plate (Blender, Cycles, the hero library):** the cockpit view's static hardware at
@@ -43,18 +43,19 @@ use shape::{Cut, Finish};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-/// The milling macro. SDXL draws the organic part, the tool chatter and the uneven cut; the lines
-/// themselves are modelled, because SDXL cannot hold an exact pitch. The prompt asks for none.
+/// The milling macro. SDXL draws the organic part, the metal's uneven grain; the lines themselves are
+/// modelled, because SDXL cannot hold an exact pitch. The prompt and the seed are the best of six in
+/// the look tests of 2026-12-22 (prompts that name milling drew dents, stains and folded sheets).
 const MILLING: Recipe = Recipe {
     name: "pagani_horologerie_milling",
-    prompt: "extreme macro photograph of a finely milled anodised aluminium face, subtle tool chatter \
-             and uneven cutter marks, soft irregular patches where the cut ran deeper or shallower, \
-             a completely flat metal surface filling the whole frame, top-down, even soft diffuse \
-             light, seamless tileable texture, physically based material scan, neutral grey",
-    negative: "parallel grooves, stripes, lines, grid, brushed streaks, scratches, dents, screws, holes, \
-               edges, corners, reflections, specular highlights, colour tint, rust, dust, fingerprints, \
-               fabric, leather pores, carbon weave, gradient",
-    seed: 34_216,
+    prompt: "close-up texture of sandblasted aluminium, fine irregular metal grain, matte, seamless \
+             tileable texture, flat orthographic material scan, uniform all over, even diffuse light, \
+             neutral grey, high detail",
+    negative: "frame, border, box, object, sheet, fold, crease, bend, edge, corner, hole, screw, diamond \
+               plate, tread plate, embossed pattern, grid, tiles, large dents, large scratches, rust, \
+               stain, text, logo, perspective, shadow, strong reflection, highlight, gradient, \
+               vignette, blurry, cartoon, colour tint, fabric, leather, carbon",
+    seed: 40_221,
 };
 /// The macro's size, and how many of its px make one texel of the relief.
 const MILL_SIZE: usize = 4096;
@@ -134,7 +135,7 @@ fn material(f: Finish) -> Mat {
         Finish::Print => mat::polished([0.045, 0.046, 0.05]).rough(0.42),
         Finish::Ticks => mat::polished([0.062, 0.063, 0.068]).rough(0.38),
         Finish::Bevel => mat::polished([0.10, 0.10, 0.11]).rough(0.36),
-        Finish::Collar => mat::polished([0.40, 0.41, 0.43]).rough(0.34),
+        Finish::Collar => mat::polished([0.29, 0.30, 0.32]).rough(0.34),
         Finish::Silver => mat::polished(SILVER).rough(0.24),
         Finish::Almond => mat::polished(SILVER).rough(0.26),
         Finish::Steel => mat::polished(metal::STEEL).rough(0.22),
@@ -432,7 +433,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         copy_master(m, "comfyui", &macro_png)?;
     }
     let mut rows = vec![format!(
-        "| (no runtime file: cut into the plate's face) | seamless milling macro | {MILL_SIZE}x{MILL_SIZE} | master | comfyui:pagani_horologerie::MILLING (SDXL base 1.0 + refiner when installed, 1024², dpmpp_2m karras, half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed={seed} prompt=\"{prompt}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the machined face's tool chatter: it lifts the lines by {MILL_DEPTH} px per deviation, one repeat per {MILL_TILE} px. Master `D:\\FH6\\dashes\\pagani_horologerie\\masters\\comfyui\\{file}` |",
+        "| (no runtime file: cut into the plate's face) | seamless milling macro | {MILL_SIZE}x{MILL_SIZE} | master | comfyui:pagani_horologerie::MILLING (SDXL base 1.0 + refiner when installed, 1024², dpmpp_2m karras, half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed={seed} prompt=\"{prompt}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the machined face's grain: it lifts the lines by {MILL_DEPTH} px per deviation, one repeat per {MILL_TILE} px. Master `D:\\FH6\\dashes\\pagani_horologerie\\masters\\comfyui\\{file}` |",
         seed = MILLING.seed,
         prompt = MILLING.prompt.split_whitespace().collect::<Vec<_>>().join(" "),
         file = file_name(&macro_png),
@@ -540,7 +541,7 @@ mod tests {
         assert!((im.get(3, 0, 3) - 0.5).abs() < 1e-6);
     }
 
-    /// The macro is evened out round zero, so it adds chatter and no slope.
+    /// The macro is evened out round zero, so it adds grain and no slope.
     #[test]
     fn the_relief_is_even_and_shallow() {
         let texels = Img::from_fn(64, 64, 3, |x, y| {

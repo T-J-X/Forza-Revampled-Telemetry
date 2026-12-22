@@ -27,6 +27,10 @@ pub const RING: f32 = 168.0;
 const WALL: f32 = 174.0;
 const LIP: [f32; 2] = [181.4, 186.0];
 const COLLAR: f32 = 194.6;
+/// How far it stands over the body's face at its foot; the face is cut to this radius, under the
+/// collar, so that every line runs up to the collar's wall; and the room it asks of its neighbours.
+const SEAT: f32 = 4.6;
+const BORE: f32 = 193.8;
 const GAP: f32 = 195.4;
 /// The silver centre, and the turned step its two screws sit on.
 pub const CENTRE: f32 = 96.0;
@@ -46,7 +50,7 @@ const BELL_R: f32 = 52.0;
 const BELL_LEAN: f32 = 22.0;
 const BELL_FOOT: f32 = 167.0;
 /// Its two screws (from the pivot, either side).
-const BELL_SCREW: [f32; 2] = [59.0, 146.5];
+const BELL_SCREW: [f32; 2] = [57.0, 145.5];
 /// The left button, the smooth land round its gap, and its lobe of the body.
 pub const BUTTON: [f32; 2] = [-634.0, 192.0];
 const BUTTON_R: f32 = 30.0;
@@ -73,8 +77,8 @@ const RAYS: usize = 720;
 const FACE_RAYS: usize = 180;
 /// The lathe's marks: how far apart and how steep they are on the silver and on the printed ring.
 /// They are finer than a pixel, so the eye sees no rings, only the fan of light they add up to.
-const TURNED: [f32; 2] = [0.24, 0.3];
-const TURNED_PRINT: [f32; 2] = [0.3, 0.3];
+const TURNED: [f32; 2] = [0.12, 0.45];
+const TURNED_PRINT: [f32; 2] = [0.15, 0.26];
 /// The machined lines: pitch, half a rib's width, the slope of its side, how far it is crowned and
 /// how deep the line is cut (each line has its own depth, [`own`]).
 pub const PITCH: f32 = 6.0;
@@ -503,7 +507,7 @@ fn rib(x: f32) -> f32 {
 /// How far a point lies inside a smooth pad, the strip along the collar that the lines leave free for
 /// a word (A5): positive on the pad, its outer corners rounded.
 fn pad(word: usize, x: f32, y: f32) -> f32 {
-    const CORNER: f32 = 3.0;
+    const CORNER: f32 = 9.0;
     let (_, side, mid, half) = WORDS[word];
     let (dx, dy) = (x - side * -DIAL[0], y - DIAL[1]);
     let r = dx.hypot(dy);
@@ -559,15 +563,14 @@ fn face(relief: &dyn Fn(f32, f32) -> f32) -> [Mesh; 3] {
             };
             d - w + 0.5
         };
-        let gap = far(DIAL, GAP);
-        if window + gap < 2.0 {
-            // Between the window's lip and the dial's gap no metal is left.
+        if window + far(DIAL, GAP) < 2.0 {
+            // Between the window's lip and the dial's collar no metal is left.
             return -1.0;
         }
         (body.distance(x, y) - 7.6)
             .min(-sight.distance(x, y) - SCREEN_LIP + 0.5)
             .min(window)
-            .min(gap)
+            .min(far(DIAL, BORE))
             .min(far(BUTTON, BUTTON_LAND - 0.4))
             .min(far(SCREWS[0], SINK_R - 0.4))
             .min(far(SCREWS[1], SINK_R - 0.4))
@@ -584,7 +587,7 @@ fn face(relief: &dyn Fn(f32, f32) -> f32) -> [Mesh; 3] {
         let (_, side, mid, half) = WORDS[k];
         let ends = [mid - half, mid + half].map(f32::to_radians);
         let across = |f: fn(f32) -> f32, c: f32, sign: f32| {
-            let at = ends.map(|a| [GAP, PAD_R + 1.0].map(|r| c + sign * r * f(a)));
+            let at = ends.map(|a| [BORE, PAD_R + 1.0].map(|r| c + sign * r * f(a)));
             let all = at.concat();
             let (a, b) = all.iter().fold((f32::MAX, f32::MIN), |(a, b), &v| (a.min(v), b.max(v)));
             grid(a - 1.0, b + 1.0, 0.5)
@@ -640,17 +643,29 @@ fn disc(r: f32, z: f32) -> Mesh {
     turned(&[Rail::soft(0.0, z, 0), Rail::soft(r, z, 0)], None, 128)
 }
 
-/// The brow: its rolled edge, and its inside, a raised rim along the top and round the dropped ends
-/// (slot 3, plain lacquer as on A4) with a hollow of carbon that slopes down to the lower edge.
-fn carbon() -> [Mesh; 2] {
+/// The brow: its rolled edge; its inside, a hollow of carbon that slopes down to the lower edge; and
+/// the raised rim along the top and round the dropped ends (slot 3, plain lacquer as on A4), one band
+/// drawn along the outline, which thins out into both claws.
+fn carbon() -> [Mesh; 3] {
     const ROLL: f32 = 3.0;
-    const RIM: f32 = 7.4;
+    // The band, by its distance from the outline where it is full: the lacquer ends at 7.4.
+    const BAND: [f32; 13] = [3.0, 3.8, 4.6, 5.5, 6.2, 7.0, 7.4, 8.0, 8.7, 9.4, 10.1, 10.8, 11.5];
     let whole = brow();
     let (rim, lower) = brow_edges(&whole);
+    let stops = rim.walk(0.8);
+    let tip = stops.first().map_or([0.0; 2], |s| s.at);
+    // How wide and high the band is here, and how far across it a point lies.
+    let full = |x: f32, y: f32| 0.15 + 0.85 * ease(8.0, 60.0, (x.abs() - tip[0].abs()).hypot(y - tip[1]));
+    let across = |x: f32, y: f32| {
+        let o = rim.distance(x, y).abs();
+        o.min(ROLL) + (o - ROLL).max(0.0) / full(x, y)
+    };
     let top = |x: f32, y: f32| {
         let (o, l) = (rim.distance(x, y).abs(), lower.distance(x, y).abs());
-        let crest = (5.0 - o).max(0.0);
-        FACE + 2.0 + 3.0 * l / (o + l).max(1e-3) + 6.0 * (1.0 - ease(5.5, 10.5, o)) - 0.12 * crest * crest
+        let u = across(x, y);
+        let crest = (5.0 - u).max(0.0);
+        let wall = 6.0 * full(x, y) * (1.0 - ease(5.5, 10.5, u));
+        FACE + 2.0 + 3.0 * l / (o + l).max(1e-3) + wall - 0.12 * crest * crest
     };
     let edge = sweep(&whole.walk(1.0), &rolled(-14.0, 0.0, ROLL, 4.0), |s| {
         let p = [s.at[0] + s.inward[0] * ROLL, s.at[1] + s.inward[1] * ROLL];
@@ -658,14 +673,31 @@ fn carbon() -> [Mesh; 2] {
     });
     let [x0, y0, x1, y1] = whole.bounds();
     let inside = cast(
-        &grid(x0, x1, 1.0),
+        &grid(x0, x1, 0.5),
         &grid(y0, y1, 0.5),
         FACE - 6.0,
-        |x, y| whole.distance(x, y) - ROLL + 0.1,
+        // The weave starts just under the band's foot, and there is none under the rest of it.
+        |x, y| (whole.distance(x, y) - ROLL + 0.1).min((across(x, y) - 9.3) * full(x, y)),
         top,
-        |x, y| if rim.distance(x, y).abs() < RIM { 3 } else { 0 },
+        |_, _| 0,
     );
-    [edge, inside]
+    let rows: Vec<Vec<[f32; 3]>> = stops
+        .iter()
+        .map(|s| {
+            BAND.map(|b| {
+                let r = ROLL + (b - ROLL) * full(s.at[0], s.at[1]);
+                let p = [s.at[0] + s.inward[0] * r, s.at[1] + s.inward[1] * r];
+                // Its foot dives into the weave, so the two meet in one clean line.
+                let over = 0.08 - 0.45 * (b - BAND[9]).max(0.0);
+                [p[0], p[1], top(p[0], p[1]) + over]
+            })
+            .to_vec()
+        })
+        .collect();
+    let slots: Vec<u8> = BAND[..12].iter().map(|&b| if b < 7.4 { 3 } else { 0 }).collect();
+    let mut band = loft(&rows, &slots);
+    band.smooth = true;
+    [edge, inside, band]
 }
 
 /// The crossbar: half a rod, its ends let into the screen's lip.
@@ -711,11 +743,6 @@ fn socket(a: f32) -> impl Fn(f32, f32) -> f32 {
     }
 }
 
-/// A driver's slot `w` px wide, turned `deg`.
-fn slot(w: f32, deg: f32) -> impl Fn(f32, f32) -> f32 {
-    move |x, y| unturned([x, y], deg)[1].abs() - w * 0.5
-}
-
 /// A socket screw of radius `r` in its burred hole, on a surface at height `z`: the hole, then the
 /// head, whose hexagon is `hex` px from its middle to its flats.
 fn bolt(r: f32, z: f32, hex: f32) -> [Mesh; 2] {
@@ -757,8 +784,8 @@ fn dial(side: f32, out: &mut Vec<Cut>) {
     let rim = [
         Rail::soft(RING - 0.4, 0.6, 3),
         Rail::soft(169.8, 3.8, 3),
-        Rail::soft(172.0, 9.0, 3),
-        Rail::soft(WALL + 0.1, 14.2, 3),
+        Rail::soft(172.2, 10.5, 3),
+        Rail::soft(WALL + 0.1, 14.2 + SEAT, 3),
     ];
     add("rim", at, turned(&rim, None, RAYS), [Polished, Wall, Bevel]);
     add("collar", at, turned(&collar(), None, RAYS), [Collar, Black, Lip]);
@@ -832,16 +859,16 @@ fn dial(side: f32, out: &mut Vec<Cut>) {
 }
 
 /// The dial's collar from its foot on the rim outwards: a satin slope (slot 0), the slim lip leaning
-/// out (slot 3) and a satin slope that dives past the body's face.
+/// out (slot 3), a satin slope down, and an upright wall that stands on the body's face.
 fn collar() -> Vec<Rail> {
-    const TOP: f32 = 20.6;
+    const TOP: f32 = 20.6 + SEAT;
     const LEAN: f32 = 0.4;
-    const FOOT: f32 = 10.8;
+    const FOOT: f32 = 10.8 + SEAT;
     let [start, end] = LIP;
     let mut r: Vec<Rail> = (0..=8)
         .map(|k| {
             let t = k as f32 / 8.0;
-            Rail::soft(WALL + (start - WALL) * t, 14.0 + 7.0 * t - 0.9 * t * t, 0)
+            Rail::soft(WALL + (start - WALL) * t, 14.0 + SEAT + 7.0 * t - 0.9 * t * t, 0)
         })
         .collect();
     r.extend((0..=12).map(|k| {
@@ -856,11 +883,11 @@ fn collar() -> Vec<Rail> {
     }));
     let (z, run) = (TOP - LEAN * (end - start) - 0.5, COLLAR - end);
     let (a, b) = (0.62, (z - FOOT - 0.62 * run) / (run * run));
-    r.extend((1..=12).map(|k| {
+    r.extend((1..12).map(|k| {
         let t = run * k as f32 / 12.0;
         Rail::soft(end + t, z - a * t - b * t * t, 0)
     }));
-    r.push(Rail::soft(GAP + 0.6, FOOT - 0.4, 0));
+    r.extend([Rail::sharp(COLLAR, FOOT, 0), Rail::soft(COLLAR, FACE - 6.0, 0)]);
     r
 }
 
@@ -1041,9 +1068,10 @@ pub fn binnacle(relief: &dyn Fn(f32, f32) -> f32) -> Vec<Cut> {
     for (text, side, mid, _) in WORDS {
         cuts.push(Cut::plain(&text.to_lowercase(), o, word(text, side, mid), Ink));
     }
-    let [edge, inside] = carbon();
+    let [edge, inside, rim] = carbon();
     cuts.push(Cut::plain("brow_edge", o, edge, Lacquer));
     cuts.push(Cut::new("brow", o, inside, [Carbon, Wall, Lacquer]));
+    cuts.push(Cut::new("brow_rim", o, rim, [Carbon, Wall, Lacquer]));
     cuts
 }
 
@@ -1144,7 +1172,7 @@ pub fn needle() -> Vec<Cut> {
 #[must_use]
 pub fn hub() -> Vec<Cut> {
     let mut face = vec![Rail::soft(0.0, 5.6, 0)];
-    face.extend(marks([0.4, 5.6], [HUB - 3.0, 5.3], TURNED[0], 0.35, 0));
+    face.extend(marks([0.4, 5.6], [HUB - 3.0, 5.3], TURNED[0], TURNED[1], 0));
     let edge = [
         Rail::soft(HUB - 3.1, 5.3, 0),
         Rail::soft(HUB - 2.3, 5.0, 0),
@@ -1352,7 +1380,7 @@ mod tests {
     }
 
     /// The collar's lip is the car's: one slim band, higher than the slopes on both its sides, and the
-    /// collar ends below the body's face without a gap.
+    /// collar's wall stands on the body's face, deeper than the deepest line, and hides the face's cut.
     #[test]
     fn the_collar_has_one_slim_lip() {
         let c = collar();
@@ -1360,7 +1388,10 @@ mod tests {
         assert!((lip[0].at - LIP[0]).abs() < 1e-4 && lip.len() == 12);
         assert!((4.0..5.5).contains(&(LIP[1] - LIP[0])));
         let top = c.iter().map(|r| r.z).fold(0.0, f32::max);
-        for w in c.windows(2) {
+        let last = c[c.len() - 1];
+        assert!(last.at > BORE + 0.5 && last.z < FACE - CUT * 1.25 - CROWN);
+        assert!(c[c.len() - 2].at == last.at && c[c.len() - 2].z > FACE);
+        for w in c[..c.len() - 1].windows(2) {
             assert!(w[1].at > w[0].at - 1e-4, "{} after {}", w[1].at, w[0].at);
             assert!(
                 (w[1].z - w[0].z).abs() < 1.3,
@@ -1375,8 +1406,6 @@ mod tests {
                 assert!(w[1].z < w[0].z);
             }
         }
-        let last = c[c.len() - 1];
-        assert!(last.at > GAP && last.z < FACE - CUT * 1.25 - CROWN);
     }
 
     /// The almond stands on the silver centre, clear of the hub, the step and the screws.
@@ -1425,7 +1454,7 @@ mod tests {
         for v in &tops {
             let x = -v[0].abs();
             assert!(screen().distance(x, v[1]) < -SCREEN_LIP + 0.7, "{v:?}");
-            assert!((x - DIAL[0]).hypot(v[1] - DIAL[1]) > GAP - 0.1, "{v:?}");
+            assert!((x - DIAL[0]).hypot(v[1] - DIAL[1]) > BORE - 0.1, "{v:?}");
             assert!((x - BUTTON[0]).hypot(v[1] - BUTTON[1]) > BUTTON_R - 0.1, "{v:?}");
         }
         // The lines leave the words' pads free, and the pads fill just that room. (The lines' coarser
