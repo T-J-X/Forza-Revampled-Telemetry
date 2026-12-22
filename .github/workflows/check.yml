@@ -86,6 +86,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install 1.100 --profile minimal; rustup default 1.100
+      # Microsoft's newer shader compiler, from the runner's own Windows SDK. wgpu takes it when it finds the file on the PATH.
+      # The older one, built into Windows, takes far longer to start each test program that draws.
+      - run: |
+          $dir = 'C:\Program Files (x86)\Windows Kits\10\Redist\D3D\x64'
+          $dll = Get-Item "$dir\dxcompiler.dll" -ErrorAction SilentlyContinue
+          if ($dll) { $dir >> $env:GITHUB_PATH; "dxcompiler.dll $($dll.VersionInfo.FileVersion)" } else { 'no dxcompiler.dll here: the older compiler' }
       - if: needs.plan.outputs.code == 'true'
         run: |
           # GitHub's agent starts programs with Windows' crash reports off (error mode 0x8003). On again, so that a crash leaves a dump.
@@ -115,6 +121,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install 1.100 --profile minimal; rustup default 1.100
+      # Microsoft's newer shader compiler, from the runner's own Windows SDK. wgpu takes it when it finds the file on the PATH.
+      # The older one, built into Windows, takes far longer to start each test program that draws.
+      - run: |
+          $dir = 'C:\Program Files (x86)\Windows Kits\10\Redist\D3D\x64'
+          $dll = Get-Item "$dir\dxcompiler.dll" -ErrorAction SilentlyContinue
+          if ($dll) { $dir >> $env:GITHUB_PATH; "dxcompiler.dll $($dll.VersionInfo.FileVersion)" } else { 'no dxcompiler.dll here: the older compiler' }
       - if: needs.plan.outputs.code == 'true'
         run: |
           # Crash reports on again, as in test-dashes.
