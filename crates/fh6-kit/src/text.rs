@@ -360,6 +360,8 @@ pub(crate) struct Atlas {
     pub dirty: Vec<DirtyRect>,
     /// Bumped when the atlas grows (the GPU texture must be recreated).
     pub generation: u32,
+    /// A glyph found no room at [`ATLAS_MAX_HEIGHT`].
+    full: bool,
 }
 
 impl Atlas {
@@ -373,6 +375,7 @@ impl Atlas {
             shelf_h: 0,
             dirty: Vec::with_capacity(256),
             generation: 0,
+            full: false,
         }
     }
 
@@ -389,6 +392,7 @@ impl Atlas {
         }
         while self.shelf_y + ph > self.height {
             if self.height >= ATLAS_MAX_HEIGHT {
+                self.full = true;
                 return None;
             }
             self.height *= 2;
@@ -729,6 +733,31 @@ impl Fonts {
                 face.preloaded = true;
             }
         }
+    }
+
+    /// Empties the glyph atlas, so that what is drawn next depends on nothing drawn before it: every
+    /// face forgets its glyphs, then the fallback and the role faces get their preload set again.
+    ///
+    /// The golden tests call it before each dash, and [`Kit::begin_frame`](crate::Kit::begin_frame)
+    /// when the atlas is full. Never call it between recording a frame and rendering it: the
+    /// recorded text would sample the emptied atlas.
+    pub fn forget_glyphs(&mut self) {
+        for face in &mut self.faces {
+            face.glyphs.clear();
+            face.preloaded = false;
+        }
+        // A new generation makes the renderer start a new texture and upload all of it.
+        let generation = self.atlas.generation.wrapping_add(1);
+        self.atlas = Atlas::new();
+        self.atlas.generation = generation;
+        for font in std::iter::once(FontId::FALLBACK).chain(self.roles) {
+            self.ensure_preloaded(font);
+        }
+    }
+
+    /// True once a glyph found no room in the atlas at its greatest height.
+    pub(crate) fn atlas_full(&self) -> bool {
+        self.atlas.full
     }
 
     /// Rasterises every character of `text` for `font` now, on top of its preload set, so a face
@@ -1510,6 +1539,30 @@ mod tests {
                  {short:.2} short. The overlap repair that reads the field as the GPU does (a4e03309) guards this."
             )
         })
+    }
+
+    /// The goldens of a dash must not move when another dash brings a face of its own: after
+    /// `forget_glyphs` the same words land on the same texels, whatever was drawn before.
+    #[test]
+    fn a_forgotten_atlas_fills_the_same_way_whatever_came_before() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
+        let (mut quiet, mut busy) = (fonts(), fonts());
+        for f in [&mut quiet, &mut busy] {
+            f.load_dir(&dir).unwrap();
+        }
+        for family in ["Josefin Sans", "Jost", "Orbitron"] {
+            let face = busy.find(family, 500, false).unwrap();
+            busy.ensure_preloaded(face);
+        }
+        let used = busy.atlas_generation();
+        for f in [&mut quiet, &mut busy] {
+            f.forget_glyphs();
+            let face = f.find("Michroma", 400, false).unwrap();
+            f.preload_text(face, "mph");
+        }
+        assert_ne!(busy.atlas_generation(), used, "the renderer needs a new texture");
+        assert_eq!(quiet.atlas.height, busy.atlas.height);
+        assert!(quiet.atlas.pixels == busy.atlas.pixels, "the two atlases differ");
     }
 
     #[test]
