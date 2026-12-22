@@ -39,3 +39,12 @@ The restart page of 2026-12-22 raised the hardware bar to TJX's Bugatti film ren
 
 ### 2026-12-22 · Record logic written ahead of the drawing
 `record.rs` (four records of 256 bins x 0.5 m: peak hold, fill between sparse packets, 3 s average, spin, lock, kerb, air, lift and water) and `quarter_car.rs` (the model and its fallback) with 18 tests, compiled for tests only until the plates pass. The lift is a time, not one bin: a pen needs time to rise and land, and the one-bin gap of the board cannot be seen past the first metres.
+
+### 2026-12-22 · The movers, ahead of the drawing
+`motion.rs` (12 tests, at 60, 120 and 144 Hz, for tests only until the plates pass): the stylus head with its rest over a limiter bounce, its lock on the shift notch and its run to the stop, the 1.5 s line, the two lamps, the pens' lift at a gear change, the rows' step under lateral g, and how paper and spokes blur with speed. `road.rs` writes the four wheels into a review packet from the distance still to go, so stills and the sequence show a real record.
+
+### 2026-12-22 · Round 3 hardware: four yes (Lead · Design, 07:12 UTC)
+Yes to the uprights, spoked drums and ground rod; to pen carriages that slide with the trace; to a clear glass head with its own rim, the violet inside it; and to plates in the board's own perspective (FG12 is for front-on dials). Soot and trace may take the warm hue of the real sheet at the same luminance. On the limiter the head runs on to the stop with its trace and keeps its steady glow; only the 8 x 34 px lens strobes. `motion.rs` was changed to that the same morning.
+
+### 2026-12-22 · Round 3 recipe
+The recipe renders 31 plates a view (belts, two rows in three lights, four spun wheels, twelve pens, the rail, nine stylus places, two lamps) as one lit scene in the dash's own pinhole, rolls the highlights off, measures every plate at 1:1 against the caps and packs one atlas a view with a table. The hood's front row stands 3.15 m away instead of the board's 2.89, because the modelled drums would have crossed the envelope's lower edge.

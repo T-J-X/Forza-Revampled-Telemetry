@@ -373,3 +373,19 @@ Files are in `D:\FH6\dashes\tread_seismograph\references\` with `SOURCES.md`. La
 5. R2 to R7 and R9 to R15 as in-page or in-PDF figures: not needed for the dash's design; the Steffen Fig. 7 colour could be read from the PDF if the board wants it (the PDF is cached in the orchestrator's tool results, not in `references\`).
 6. The Drive `prebuild/` folder (`KPR1`) and the 1:1 read of the five goldens: need the PC session at the build thread's step 1; the Penpot board itself is not research.
 7. The three `FAILED_429_*.html` files stay in `references\` (instruction: leave them).
+
+## 12. Motion: gaps (not verified) (build chat, 2026-12-22)
+
+Constants of `motion.rs` and `record.rs` that have no source. Each is this chat's own choice, to be judged on the sequence and in the real game.
+
+| Constant | Value | Why this value | Check |
+|---|---|---|---|
+| `LIFT_S`, `RISE_S`, `FALL_S` | 0.055 s up, 0.016 s to rise, 0.035 s to fall | A pen lifter is a small solenoid; a lift of about 0.1 s in all is long enough to leave a gap in the first metres of record | the upshift frames of the sequence |
+| `STEP` | 0.10 m per g, at most 0.15 m | The eye leans like a driver's head; at 0.15 m the front row moves 41 px in the cockpit view and stays inside the envelope | the drift state, both views |
+| `STROBE_FLOOR` | 0.2 of the light in the strobe's dark half | A still of the dark half must not look like the shift picture | `flash` audit over 21 frames or more |
+| `paper_blur` | grain gone by 3 m/s, spokes a disc by 1.5 m/s | One 10 mm grain cell or one spoke pitch per frame at 60 Hz is where the eye loses it | the run-up from standstill |
+| `FULL_SWING` | 0.25 of the stroke takes a pen to its stop | A kerb must reach the stop and a smooth road must not be flat | the real game: suspension travel on a road, a kerb and a jump |
+| `ROUGH`, `KERB` | 0.35; 0.55 plus 0.45 | How far the teeth reach at full `surface_rumble`; the teeth are a drawing convention | the real game, on gravel and on a kerb |
+| `SILENT_S` | 2 s, then 8 s once the fields have moved | Calls the quarter-car model (`MODEL`) when the packet's suspension fields stand still while driving | the real game: never shown if the fields work |
+
+Not drawn: tyre temperature. The unit of `tire_temp` is not confirmed, and a colour on the record would claim one.

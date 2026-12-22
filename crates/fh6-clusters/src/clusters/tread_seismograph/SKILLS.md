@@ -41,6 +41,23 @@ Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or
 
 Page `07 · TreadSeismograph` in the master file ([PENPOT.md](../../../../../docs/design/PENPOT.md)). Page and board IDs: not recorded (no board yet). Export boards to `D:\FH6\dashes\tread_seismograph\boards\`.
 
+## Motion plan (2026-12-22)
+
+One value per mechanism per frame; the movers are in `motion.rs` and `record.rs`, neither of which has a `Painter`. All of them take the live value on the first frame, when the race flag changes and after a gap of 0.09 s.
+
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| The four papers, away from the pens | `speed_ms` x `dt` | Exact: 128 m of record in 256 bins of 0.5 m; stands still under 0.3 m/s | Kit: trace, notches and grain over the belts plate | logic tested |
+| A pen across its paper, and its carriage | suspension travel of its wheel | Travel less its own 3 s average, 0.25 of the stroke to the stop (gap); the pen reads the newest value, so it is always on the end of its trace | Blender plate per wheel, moved along the rod | logic tested |
+| Needle bars, up at a gear change | `gear` | 0.055 s up, 0.016 s rise, 0.035 s fall (gaps); a wheel in the air holds its bar up | Three Blender poses | logic tested |
+| Drums and their flanges | `speed_ms` | The paper's own speed over an 11 px radius | Blender: spokes at rest, a turned blur from 0.3 to 1.5 m/s (gap) | plate in round 3 |
+| Stylus head | `rpm`, `rpm_rate` | Token `needle` (0.070 s, 0.75) with the three rules of `instrument-motion`; put on the shift notch at the shift and run to the stop on the limiter (Lead · Design, 2026-12-22) | Nine Blender places, the two nearest blended | logic tested |
+| The 1.5 s line | the head's place | 45 samples of 1/30 s, up to 72 px (hood 40) | Kit polyline | logic tested |
+| Head lamp | the rev stage | Full on the first frame; token `shiftLights.releaseMaxMs` (25 ms) to go out | Blender lamp pass, added | logic tested |
+| Stop lens | the limiter's own latch | `Strobe::LIMITER` 10 Hz, first frame lit, 0.2 in the dark half (gap); `Strobe::breath` under reduced flash | Blender lamp pass, added | logic tested; takes `limiter_style` once PR 177 is on `main` |
+| The rows under lateral g | `g_lat` | Token `parallax.omegaRadS` (12 rad/s, critically damped), 0.10 m per g, at most 0.15 m (gap) | The whole picture sheared about the horizon | logic tested |
+| Light on the hardware | `g_lat` | `VirtualLight` | Three Blender lights, blended | plate in round 3 |
+
 ## Review commands
 
 | Command | Lock lane |

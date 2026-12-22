@@ -46,11 +46,13 @@ Open (2026-12-09): R1 did not pass (wireframe ribbons, puddle glass, stylus agai
 Make the smoked-paper soot ground (4096² seamless, ≤3%) on the cloud lane; vet at 1:1.
 - Done when: the master is on the FH6 drive with an `ASSETS.md` row.
 - Done: no
+2026-12-22: seeds 630103 and 630104 with a uniform soot prompt are in the recipe (`--only soot`), not rendered yet; the dash uses the fine grain only, as a tile that runs with the paper.
 
 ### 6. Blender stylus parts (step 4)
 Render the stylus pod sprite (pen-up and pen-down keys plus G-swing) and the rpm stylus head (with the pinned emissive variant) in `recipes/tread_seismograph.rs`.
 - Done when: the runtime sprites are in `assets/clusters/tread_seismograph/` with `ASSETS.md` rows, masters on the FH6 drive.
 - Done: no
+2026-12-22: round 3 (four recorders, sliding pens, glass head, stop) has Lead · Design's four yes and its recipe; look-dev 3 renders the light passes that set the balance under the caps. Next: masters, FG1 to FG12, Asset check, stage 4.
 
 ### 7. First build and direction check (step 5)
 First build with the soot ground, ribbons, pods and readouts roughed in; post it; run the DC review and post `DIRECTION CHECK TreadSeismograph`.
@@ -61,6 +63,7 @@ First build with the soot ground, ribbons, pods and readouts roughed in; post it
 Implement the 0.5 m bins with peak hold per packet and fill between sparse packets, ribbon height from normalised suspension travel minus a 3 s per-wheel baseline frozen when stopped, the 40 px clip, teeth from surface rumble and the rumble flag, puddle segments by distance in water, lateral smear from normalised slip angle, spin bands and lock dashes from slip ratio with throttle or brake, the learned thermal window, the airborne gap, the gear-change lift, the quarter-car `MODEL` fallback after 2 s of stuck suspension fields.
 - Done when: unit tests assert the quarter-car values and the bin logic listed in AGENTS.md "Done means".
 - Done: no
+2026-12-22: records, quarter-car model, movers and the review road are written with 35 tests; the drawing waits for the plates.
 
 ### 9. Verify (step 7)
 `preview-export` for both views (GPU under 0.5 ms; brief estimate under 0.05 ms), goldens on WSL lavapipe twice, parked/dimmed cost, `dash_gates` with the matrix row grown to the per-wheel fields, clippy, rustfmt, the live bench against a scaffold baseline.
