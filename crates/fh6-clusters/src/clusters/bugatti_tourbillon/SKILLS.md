@@ -7,7 +7,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 | Step | Load | For this dash |
 |---|---|---|
 | Board | `automotive-hardware-parity` (AHP3, AHP5, AHP11), `instrument-motion` (gears reference, section 1, for each mesh), `penpot` MCP on one writer | What stands where from references 02 and 04 at 5x; tooth shape, bevels and hands from 11; how the arms join from 03. Every compare sheet in both orders, at true 1:1 and at one exposure |
-| Textures | `comfyui-hero-textures` | None on the aluminium skin: its sunray and its turned rings are Blender's. Stone, ice and carbon are for the later skins |
+| Textures | `comfyui-hero-textures` | The brushing of the right dial's cross, one straight sheet without the seam repaint (`make_patch`), bent round the hub in Blender. The sunray and the turned rings are Blender's own. Stone, ice and carbon are for the later skins |
 | Plate and sprites | `film-grade-hardware`, `blender-hero-assets` | The table below, all of it in one render. The film's stills are the bar |
 | Code | `rust-best-practices`, `instrument-motion` | `draw.rs`, `train.rs`, `zone.rs`, `art.rs` |
 | Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Blind read of the code render, held limiter, hands against the cross |

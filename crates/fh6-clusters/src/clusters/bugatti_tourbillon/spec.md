@@ -23,7 +23,7 @@ A recreation of the car's three-dial cluster: one machined aluminium housing, th
 |---|---|
 | Idle, cruise | a white line on the ring's inner bezel from 0 to the hand; the figures the hand has passed are bright, the others dim; behind the hand the steel is tempered, from straw towards blue at the shift point |
 | Build-up | the red line from the shift point to the 10 brightens in three steps, and the rubies light one by one |
-| Shift | steady: the white line at full, the red line at full with its halo, every ruby lit, the gear red. The brightest picture of all |
+| Shift | steady: the white line at full, the red line at full with its halo, every ruby lit; the gear stays white, as on the car. The brightest picture of all |
 | Limiter | the whole ring and its line hold one steady red, a little darker than the shift; only the line's last 28 px flash, white over dark steel, at 10 Hz; the gear pulses at 2 Hz. All of it but the flash stays steady while the engine bounces off its limiter, and the hand shows the bounce |
 | Top gear | no build-up, no shift look and no gear pulse, because there is no gear to shift to; the limiter still shows |
 

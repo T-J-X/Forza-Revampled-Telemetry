@@ -3,15 +3,14 @@
 ## Now
 
 - Stage: first build, on `claude/admiring-cray-fd889f` (PR 135). `origin/main` is merged in (2026-12-22).
-- The final plate, round 23, and every sprite are rendered (2026-12-22, 14:18 UTC): the movement as the car has it, the two long arms as sprites, the turned rings lit by place, the small dials brushed in a sunray, no line across the bracket tabs. The code draws them, with the limiter hold, the top gear and the Face light from `main`.
-- Board v2.9d stands on that plate: seven states and four badges. It has not been to R0.
-- Lead · Design passed board v2.9c (R0), its code render (stage 4), the hand lengths and the Face light levels, and answered four questions on 2026-12-22 (`RESEARCH.md` 11.w). Asset check passed plate round 20 and took the PASS back for the sub-dial frost, which is gone.
-- The hardware gate of 2026-12-16 said no on AHP3 (five measured gaps), AHP5 and AHP11. orch-hypercar laid plate round 22 beside photo 02 on 2026-12-22 and left three changes, all in round 23.
+- Board v2.9d is through R0 (Lead · Design, 2026-12-22, 14:30 UTC) with four spots for the plate, figures ahead of the hand at 0.45 and a gear that stays white. The monogram stays.
+- Every sprite has Asset check's PASS (plate round 23, 14:36 UTC). The plate goes back once more: three places from Asset check, four from orch-hypercar beside photo 02 (AHP11 yes, AHP3 and AHP5 not yet), four from Lead · Design. Round 24 has all eleven, and the dash's ComfyUI picture, the brushing of the right dial's cross.
+- The code follows: speed scale over 270 degrees, every small print measured again.
 - First claim on every line, right behind the merge that is next (BRIEFING section 3): TJX made this dash the priority on 2026-12-16.
 
 ## Next action
 
-One request to Lead · Design for board v2.9d (R0) and one row to Asset check for plate round 23, both with the printed pre-check, then `R1-READY` to orch-hypercar.
+Render plate round 24 and both covers in three lights, then one row to Asset check (its three places, and that nothing else moved), one sheet with the eleven spots to Lead · Design (stage 4) and one line to orch-hypercar.
 
 ## Left, in order
 
@@ -23,13 +22,13 @@ Done when: board v2.9d shows each of them beside references 02, 09 and 11 at one
 
 ### 2. Openings, pods, badge slot and figures
 Lane: Penpot.
-The openings and the pod edges retraced; the badge slot; 1001 at the end of the power scale; the tyre icons, F, R and the lower 90 clear of the hands; the white line on the rev ring from 0 up to the hand, at 0.50 at idle and cruise, with the passed figures at 0.75 and the others at 0.30 (Lead · Design, 2026-12-22, no. 110).
+The openings and the pod edges retraced; the badge slot; 1001 at the end of the power scale; the tyre icons, F, R and the lower 90 clear of the hands; the white line on the rev ring from 0 up to the hand, at 0.50 at idle and cruise, with the passed figures at 0.75 and the others at 0.45 (Lead · Design at R0, 2026-12-22).
 Done when: an overlay shows `LOWER_IN` and the pod tops within 4 px of reference 02 or explains the rest by the photo's perspective (the pod tops on reference 01 too), the Toyota badge and the Bugatti oval read at 1:1 and 3x (AHP11), CHARGE measures 2.5:1 or is dropped, the ring's line and figures measure the levels above, and no print lies under a resting hand.
 - Done: built and drawn; the sheets are `openings_photo_plate23.png` in the same folder and `boards\v2.9d\badges\P1_badges_four_marks.png`. The reviews of items 4 and 5 say whether it holds.
 
 ### 3. Metal and depth against the film
 Lane: the 3070.
-First the sub-dial faces: brushed in a sunray, as references 04, 07 and 11 show. The ruling of 2026-12-16 for plain ones was wrong. The body is 0.05 or darker, with one soft pair of rays from the key light and the print as passed. The frosted grain goes. The brushing may be this dash's ComfyUI asset, as a 1024 px picture without the seam repaint (Lead · Design, 2026-12-22, no. 111).
+First the sub-dial faces: brushed in a sunray, as references 04, 07 and 11 show. The ruling of 2026-12-16 for plain ones was wrong. The body is 0.05 or darker, with one soft pair of rays from the key light and the print as passed. The frosted grain goes. This dash's ComfyUI asset is the brushing of the right dial's cross, from the hub outwards, as a picture without the seam repaint (Lead · Design, 2026-12-22, 14:57 UTC).
 Then compare the plate with the film's aluminium still at the same size: gear depth, the arms' bevel, cover glass, deep walls in the openings, the ring's join between 0 and 4, the stones' second hue.
 Done when: the faces read as a brushed sunray beside references 04, 07 and 11, a brushing from ComfyUI shows the lines of its 1024 px picture at 1:1 (A12), and each of the six is changed on the board, or kept with its reason in `HISTORY.md`.
 - Done: built and drawn; the reviews of items 4 and 5 say whether it holds
@@ -38,7 +37,7 @@ Done when: the faces read as a brushed sunray beside references 04, 07 and 11, a
 Lane: a review.
 One row to Lead · Design with the sheets of items 1 to 3 and the open question below. orch-hypercar walks AHP3, AHP5 and AHP11 again on the same sheets.
 Done when: both say yes to board v2.9d.
-- Done: no
+- Done: Lead · Design yes (14:30 UTC), Penpot lane closed; orch-hypercar walks AHP3 and AHP5 on the code render
 
 ### 5. Final plate and sprites
 Lane: the 3070, a review.
@@ -78,11 +77,10 @@ Done when: each skin has its Asset check pass and the OSD's Skin row switches th
 
 - Watch Bugatti's film on the cluster (episode 13; the channel is in `references\SOURCES.md`) frame by frame: does it bear out the reading of item 6, and what moves the sector, the lever and the short arm? These three stand still until the film shows it ([SKILLS.md](SKILLS.md), motion plan).
 - Prepare the evidence for AHP1 to AHP12: references 02, 09 and 11 beside the board at one scale and one exposure, and the eight blind-read frames.
-- Next round, not this one: the gear figure larger than the car's, or white with a red bar at the shift, to reach 7:1 at the glance size.
+- Next round, not this one: the gear figure larger than the car's, to reach 7:1 at the glance size.
 
 ## Open questions
 
 | Question | Who answers | Since |
 |---|---|---|
-| The EB monogram is cut in the movement, as on the car, while the window shows the logo of the car that is driven. Does it stay on another brand's car? | Lead · Design at R0 | 2026-12-22 |
-| The car's gear letter is 15 px high, ours 19, and it reads at 5.5:1 white and 2.2:1 red at the glance size, not at 7:1. Does the real window's proportion win? | Lead · Design at R0 | 2026-12-22 |
+| None. Both of 2026-12-22 are answered: the monogram stays, and the gear stays white in the window's own proportion (Lead · Design at R0). | | |

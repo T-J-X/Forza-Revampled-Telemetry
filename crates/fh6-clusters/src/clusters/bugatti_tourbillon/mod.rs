@@ -19,8 +19,8 @@
 //! Signature moments:
 //! - **The heat and the limiter:** the steel rev ring takes the colours of tempered steel behind the
 //!   rev hand, straw to blue at the shift point, and the movement's rubies light one by one into the
-//!   shift. The red line brightens in three steps and lights full at the shift with the gear in the
-//!   window turning red (`zone.rs`). On the limiter the whole ring holds one steady red, only the
+//!   shift. The red line brightens in three steps and lights full at the shift (`zone.rs`); the gear in
+//!   the window stays white, as on the car. On the limiter the whole ring holds one steady red, only the
 //!   line's last 28 px flash white (10 Hz on the shared strobe), and the gear pulses at 2 Hz
 //!   (HeroGear; rev-limiter spec RL4, RL13, RL20).
 //! - **The retrograde drop:** on an upshift the rev hand falls back on its spring, and the wheel it
@@ -106,9 +106,9 @@ const RUBY_TOP: (f32, f32, f32) = (0.644, 0.0, 0.98);
 /// The rev hand's full sweep: from −135° (zero) over 270°.
 const REV_START_DEG: f32 = -135.0;
 const REV_SWEEP_DEG: f32 = 270.0;
-/// The speed scale: from −131° over 262°.
-const SPEED_START_DEG: f32 = -131.0;
-const SPEED_SWEEP_DEG: f32 = 262.0;
+/// The speed scale: from −135° over 270° (reference 02: one step of 50 km/h is 24.67°).
+const SPEED_START_DEG: f32 = -135.0;
+const SPEED_SWEEP_DEG: f32 = 270.0;
 /// The speed scale's top in each unit: the real car's dials run to 550 km/h (numerals every 50)
 /// and, on the MPH cluster (Bugatti's VP1 MPH plate, reference 12), to 360 mph (numerals every 30).
 const SPEED_TOP_KMH: f32 = 550.0;

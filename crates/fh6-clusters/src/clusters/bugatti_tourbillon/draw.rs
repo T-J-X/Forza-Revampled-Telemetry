@@ -66,8 +66,8 @@ const METAL_PEAK: f32 = 0.73;
 /// every arm of the cross on all three light keys (4.0 on the worst arm before, measured on round 23).
 const LEVEL_CENTRE_HANDS: f32 = 1.12;
 /// A rev figure the hand has not reached yet, and the white line behind the hand (references 01 and 07; Lead ·
-/// Design, 2026-12-22: 0.30, and at most 0.50 at idle and cruise; at the shift point the line is as bright as print).
-const Y_AHEAD: f32 = 0.30;
+/// Design, 2026-12-22: 0.45, and at most 0.50 at idle and cruise; at the shift point the line is as bright as print).
+const Y_AHEAD: f32 = 0.45;
 const Y_REV_LINE: f32 = 0.50;
 /// A rev figure lights over this many degrees before the hand reaches it, so revs that hover there never flicker.
 const FIGURE_RAMP_DEG: f32 = 2.0;
@@ -80,11 +80,12 @@ const BARLOW_CAP: f32 = 0.70;
 const SAIRA_CAP: f32 = 0.688;
 
 /// A raised figure's cast shadow and its lower edge (offset, colour, alpha), as the real applied
-/// numerals (reference 01).
+/// numerals (reference 01), for a cap of [`LIFT_CAP`] and more. Smaller prints stand lower.
 const LIFT: [(Vec2, u32, f32); 2] = [
     (Vec2 { x: 1.6, y: 2.6 }, 0x00_0000, 0.7),
     (Vec2 { x: 0.8, y: 1.1 }, 0x6E_7278, 1.0),
 ];
+const LIFT_CAP: f32 = 9.8;
 
 /// The heat ring: its band on the raised rev ring (shares of R).
 const HEAT_R: (f32, f32) = (0.489, 0.572);
@@ -159,9 +160,6 @@ const HAND_OUTLINE: [Vec2; 4] = [
 ];
 const CAST: [(Vec2, f32); 2] = [(Vec2 { x: 2.0, y: 3.5 }, 0.45), (Vec2 { x: 3.2, y: 5.4 }, 0.3)];
 
-/// The gear's red from the shift (RL20), a share of the way from the palette's red to the ink, so
-/// it keeps its read on black.
-const GEAR_RED_LIFT: f32 = 0.25;
 /// A full tank never drains in free roam: the fuel hand dims to this level (OOP10).
 const FUEL_FULL_LEVEL: f32 = 0.2;
 /// How wide the arbor's wheels show, px: their teeth stand only in the upper and the lower window.
@@ -189,6 +187,11 @@ const CHARGE_LABEL: u32 = 0x8F_D0FF;
 
 /// A two-digit gear ("10") at this share of the gear cap.
 const TWO_DIGIT_GEAR: f32 = 0.76;
+
+/// One small tick of the speed scale (km/h or mph), and how far the first and the last numeral stand inside their
+/// ticks (degrees), both measured on references 02 and 12.
+const SPEED_SMALL: f32 = 10.0;
+const SPEED_END_IN_DEG: f32 = 3.5;
 /// The window's readout as the real car sets it (reference 02): the speed centred in three cells
 /// with its leading zeros dimmed, the gear small at the left, the unit at the right, and the car's
 /// logo on the row under the speed (board v2.9c).
@@ -196,15 +199,19 @@ const GEAR_CAP: f32 = 27.0 * SAIRA_CAP;
 const GEAR_AT: Vec2 = Vec2 { x: -76.0, y: 60.7 };
 const SPEED_CAP: f32 = 45.0 * SAIRA_CAP;
 const SPEED_AT: Vec2 = Vec2 { x: 0.0, y: 63.5 };
+/// Brings the kit's digit cell (0.60 em) to the face's own widest digit, so the three stand as close as on the car.
+const SPEED_TRACKING: f32 = -0.11;
 const UNIT_CAP: f32 = 15.0 * BARLOW_CAP;
 const UNIT_AT: Vec2 = Vec2 { x: 76.0, y: 60.7 };
 /// The dimmed leading zeros, as a share of the speed's ink (board v2.9c: white at half opacity).
 const LEVEL_LEADING_ZERO: f32 = 0.22;
+/// Their colour on the car (reference 01).
+const LEADING_ZERO: u32 = 0xA7_B7CA;
 /// A logo at least this much wider than high is a wordmark: it takes the row under the speed. A
 /// badge takes the window's right side, and the unit moves under the speed.
-const WORDMARK_ASPECT: f32 = 4.0;
+const WORDMARK_ASPECT: f32 = 3.8;
 const ROW_AT: Vec2 = Vec2 { x: 0.0, y: 89.5 };
-const ROW_SIZE: Vec2 = Vec2 { x: 102.0, y: 14.0 };
+const ROW_SIZE: Vec2 = Vec2 { x: 106.0, y: 16.8 };
 const BADGE_AT: Vec2 = Vec2 { x: 65.5, y: 55.5 };
 const BADGE_SIZE: Vec2 = Vec2 { x: 46.0, y: 30.0 };
 const UNIT_UNDER_AT: Vec2 = Vec2 { x: 0.0, y: 90.5 };
@@ -310,8 +317,9 @@ fn raised(p: &mut Painter<'_>, pos: Vec2, turn_deg: f32, text: &str, style: &Tex
             });
         }
     };
+    let low = (style.cap / LIFT_CAP).min(1.0);
     for (offset, rgb, alpha) in LIFT {
-        set(pos + offset, &style.paint(Color::rgb_u32(rgb).with_alpha(alpha)));
+        set(pos + offset * low, &style.paint(Color::rgb_u32(rgb).with_alpha(alpha)));
     }
     set(pos, style);
 }
@@ -363,13 +371,19 @@ fn steel(c: Vec2, r: f32, k: f32) -> Gradient {
 fn ruby(p: &mut Painter<'_>, c: Vec2, r: f32, lit: f32, magenta: bool) {
     let lit = lit.clamp(0.0, 1.0);
     if lit > 0.02 {
+        // Its light on the metal and the glass round it, fallen off as fast as on the board (measured there
+        // in rings 4 px apart).
+        let red = |alpha: f32| Color::srgb(0.878, 0.078, 0.11, alpha);
         let spill = Gradient::radial(c, r * 3.4)
-            .stop(0.0, Color::srgb(1.0, 0.165, 0.141, 0.85))
-            .stop(0.35, Color::srgb(0.878, 0.078, 0.11, 0.38))
-            .stop(1.0, Color::srgb(0.878, 0.078, 0.11, 0.0));
+            .stop(0.0, Color::srgb(1.0, 0.165, 0.141, 0.76))
+            .stop(0.35, red(0.21))
+            .stop(0.51, red(0.095))
+            .stop(0.66, red(0.044))
+            .stop(0.81, red(0.016))
+            .stop(1.0, red(0.0));
         p.scoped(|p| {
             p.set_blend(BlendMode::Screen);
-            p.set_opacity(lit * 0.9);
+            p.set_opacity(lit);
             p.fill(&Shape::circle(c, r * 3.4), spill);
         });
     }
@@ -551,21 +565,23 @@ impl BugattiTourbillon {
         }
     }
 
-    /// The speed scale on the black ring: every 10 km/h or 6 mph, a long tick and a raised numeral
-    /// every 50 km/h or 30 mph, and the unit between 0 and the first numeral (reference 12).
+    /// The speed scale on the black ring: a small tick every 10 km/h or 10 mph, a long one and a raised
+    /// numeral every 50 km/h or 30 mph (references 02 and 12), and the unit between 0 and the first
+    /// numeral. The first and the last numeral stand inside their ticks, so the hand at rest leaves the 0
+    /// free.
     fn draw_speed_scale(&self, p: &mut Painter<'_>, pal: &Palette) {
         let ink = pal.roles.ink;
         let white = self.still(ink, Y_PRINT);
         let minor = self.still(ink, Y_MINOR);
         let top = self.speed_top();
-        let (nums, step, small, unit): (&[&str], f32, f32, &str) = match self.sig.unit {
-            SpeedUnit::Kmh => (&SPEED_NUMS_KMH, 50.0, 10.0, "KM/H"),
-            SpeedUnit::Mph => (&SPEED_NUMS_MPH, 30.0, 6.0, "MPH"),
+        let (nums, per, unit): (&[&str], u32, &str) = match self.sig.unit {
+            SpeedUnit::Kmh => (&SPEED_NUMS_KMH, 5, "KM/H"),
+            SpeedUnit::Mph => (&SPEED_NUMS_MPH, 3, "MPH"),
         };
         let deg = |v: f32| SPEED_START_DEG + SPEED_SWEEP_DEG * v / top;
-        for k in 0..=(top / small).round() as u32 {
-            let a = deg(k as f32 * small);
-            if k % 5 == 0 {
+        for k in 0..=(top / SPEED_SMALL).round() as u32 {
+            let a = deg(k as f32 * SPEED_SMALL);
+            if k.is_multiple_of(per) {
                 tick(p, C, 0.705 * R, 0.762 * R, a, 4.0, white);
             } else {
                 tick(p, C, 0.725 * R, 0.750 * R, a, 1.8, minor);
@@ -574,11 +590,18 @@ impl BugattiTourbillon {
         let cap = 22.5 * BARLOW_CAP;
         let style = centred(self.faces.dial, cap, white);
         for (i, text) in nums.iter().enumerate() {
-            let a = deg(i as f32 * step);
+            let a = deg(i as f32 * per as f32 * SPEED_SMALL);
             let size = vec2(p.measure(text, &style).width, cap);
-            raised(p, clear_of(C, 0.786 * R, a, size), 0.0, text, &style);
+            let pos = if i == 0 {
+                at(C, 0.86 * R, a + SPEED_END_IN_DEG)
+            } else if i + 1 == nums.len() {
+                at(C, 0.86 * R, a - SPEED_END_IN_DEG)
+            } else {
+                clear_of(C, 0.786 * R, a, size)
+            };
+            raised(p, pos, 0.0, text, &style);
         }
-        let a = deg(top * 0.039);
+        let a = deg(top * 0.05);
         let pos = at(C, 0.875 * R, a);
         p.scoped(|p| {
             p.rotate_about((a + 180.0).to_radians(), pos);
@@ -765,8 +788,10 @@ impl BugattiTourbillon {
     }
 
     /// The window at 6 o'clock, the real car's lens: the speed in three cells with dimmed leading
-    /// zeros, the gear small at the left (red from the shift, RL20), the unit, and the current
-    /// car's logo (a constant print).
+    /// zeros, the gear small at the left, the unit, and the current car's logo (a constant print).
+    /// The gear stays white at the shift and on the limiter, as the car's does: in red it fell from
+    /// 4.9:1 to 2.0:1 at the glance size (Lead · Design, 2026-12-22, in place of RL20's cue at the
+    /// gear). The ring, the rubies and the red line carry the shift.
     fn draw_window(&self, p: &mut Painter<'_>, pal: &Palette) {
         let gear = self.gear.gear();
         let cap = if matches!(gear, Gear::Forward(g) if g >= 10) {
@@ -774,13 +799,10 @@ impl BugattiTourbillon {
         } else {
             GEAR_CAP
         };
-        if self.zone.gear_red() {
-            let red = pal.roles.warning.lerp(pal.roles.ink, GEAR_RED_LIFT);
-            self.gear.draw_with(p, GEAR_AT, self.faces.gear, cap, red);
-        } else {
-            self.gear.draw(p, GEAR_AT, self.faces.gear, cap, pal);
-        }
-        let style = centred(self.faces.speed, SPEED_CAP, pal.roles.ink).tabular();
+        self.gear.draw(p, GEAR_AT, self.faces.gear, cap, pal);
+        let style = centred(self.faces.speed, SPEED_CAP, pal.roles.ink)
+            .tabular()
+            .tracking(SPEED_TRACKING);
         let v = self.speed.value().clamp(0, 999);
         let field = p.number(SPEED_AT, v, 3, &style, None);
         let digits = if v >= 100 {
@@ -792,9 +814,9 @@ impl BugattiTourbillon {
         };
         let zeros = LEADING_ZEROS[3 - digits];
         if !zeros.is_empty() {
-            let dim = style
-                .paint(pal.roles.ink.intensity(LEVEL_LEADING_ZERO))
-                .align(Align::Left, VAlign::CapMiddle);
+            let blue = Color::rgb_u32(LEADING_ZERO);
+            let level = LEVEL_LEADING_ZERO * pal.roles.ink.luminance() / blue.luminance().max(1e-3);
+            let dim = style.paint(blue.intensity(level)).align(Align::Left, VAlign::CapMiddle);
             p.text(vec2(field.min.x, SPEED_AT.y), zeros, &dim);
         }
         let image = self.logo_brand.image.filter(|_| !self.logo_brand.loading);
@@ -834,7 +856,7 @@ impl BugattiTourbillon {
         let red = self.still_own(RED);
         let red_figure = self.still_own(RED_FIGURE);
         let font = self.faces.dial;
-        let cap = 12.0 * BARLOW_CAP;
+        let cap = 13.8 * BARLOW_CAP;
         let s = SUBS[0];
         let half = |t: f32| TYRE_HALF_SWEEP_DEG * (2.0 * t - 1.0);
         for k in 0..=24 {
@@ -847,8 +869,7 @@ impl BugattiTourbillon {
             let y = side * 12.0;
             label(p, s + vec2(-0.50 * SUB_R, y), "50°", font, cap, white);
             label(p, s + vec2(0.52 * SUB_R, y), "130°", font, cap, red_figure);
-            // Beside the hands' upright, so a tyre near 90 °C never hides its own figure.
-            label(p, s + vec2(13.0, side * 0.60 * SUB_R), "90°", font, cap, white);
+            label(p, s + vec2(0.0, side * 0.60 * SUB_R), "90°", font, cap, white);
         }
         p.fill(
             &Shape::round_rect(Rect::from_center_size(s, vec2(1.72 * SUB_R, 5.0)), 1.5),
@@ -859,7 +880,7 @@ impl BugattiTourbillon {
             let tyre = s + vec2(-9.8, y);
             p.stroke(&Shape::circle(tyre, 4.6), white, Stroke::new(2.4));
             p.fill(&Shape::circle(tyre, 1.1), white);
-            label(p, s + vec2(8.0, y), axle, font, cap, white);
+            label(p, s + vec2(8.0, y), axle, font, 12.0 * BARLOW_CAP, white);
         }
         for deg in [half(self.sat[2].value()), 180.0 - half(self.sat[3].value())] {
             self.draw_hand(p, &self.art.hand_sub, (s, deg), 1.0, w);
@@ -882,7 +903,7 @@ impl BugattiTourbillon {
             for (k, text) in nums.iter().enumerate() {
                 let color = if fuel && k == 0 { red } else { white };
                 let pos = at(s, 0.56 * SUB_R, -135.0 + 67.5 * k as f32);
-                label(p, pos, text, self.faces.dial, 12.5 * BARLOW_CAP, color);
+                label(p, pos, text, self.faces.dial, 14.4 * BARLOW_CAP, color);
             }
             let cap = 7.5 * BARLOW_CAP;
             let style = centred(self.faces.label, cap, white).tracking(0.05);
@@ -917,7 +938,6 @@ impl BugattiTourbillon {
         const RUBY_AT: [f32; 4] = [0.0, 90.0, 180.0, 270.0];
         let ink = pal.roles.ink;
         let white = self.still(ink, Y_PRINT);
-        let minor = self.still(ink, Y_MINOR);
         let font = self.faces.dial;
         for deg in RUBY_AT {
             let turn = RIGHT.side_deg(self.trains[2].hand_deg);
@@ -927,13 +947,10 @@ impl BugattiTourbillon {
         self.draw_bridge(p, &self.art.bridge_right, RT, BRIDGE_OPEN[1], w);
         let p_deg = |f: f32| POWER_START_DEG + POWER_SWEEP_DEG * f;
         let t_deg = |f: f32| TORQUE_START_DEG + TORQUE_SWEEP_DEG * f;
+        // All of a scale's small ticks are alike, bright and short; only those at a figure are wider (reference 02).
         for k in 0..=40 {
-            let (r1, wd, color) = if k % 4 == 0 {
-                (0.855, 3.0, white)
-            } else {
-                (0.840, 1.6, minor)
-            };
-            tick(p, RT, 0.815 * RTR, r1 * RTR, p_deg(k as f32 / 40.0), wd, color);
+            let wd = if k % 8 == 0 { 3.4 } else { 2.5 };
+            tick(p, RT, 0.812 * RTR, 0.856 * RTR, p_deg(k as f32 / 40.0), wd, white);
         }
         let nums = if self.power_top > 1000.0 {
             POWER_NUMS_2K
@@ -948,12 +965,8 @@ impl BugattiTourbillon {
             raised(p, at(RT, 0.903 * RTR, deg), turn, text, &style);
         }
         for k in 0..=20 {
-            let (r1, wd, color) = if k % 4 == 0 {
-                (0.560, 2.6, white)
-            } else {
-                (0.545, 1.4, minor)
-            };
-            tick(p, RT, 0.520 * RTR, r1 * RTR, t_deg(k as f32 / 20.0), wd, color);
+            let wd = if k % 4 == 0 { 3.0 } else { 2.3 };
+            tick(p, RT, 0.519 * RTR, 0.561 * RTR, t_deg(k as f32 / 20.0), wd, white);
         }
         let style = centred(font, 14.5 * BARLOW_CAP, white);
         for (i, text) in TORQUE_NUMS.iter().enumerate() {
@@ -1110,6 +1123,8 @@ mod tests {
     fn every_window_mark_sits_inside_the_lens() {
         for (pos, size) in [
             (ROW_AT, vec2(NAME_W, NAME_CAP)),
+            // The wordmark's picture inside the shared zone's padding (Porsche's, the widest).
+            (ROW_AT, vec2(102.0, 12.75)),
             (PAIR_LOGO_AT, PAIR_LOGO_SIZE),
             (PAIR_NAME_AT, vec2(PAIR_NAME_W, PAIR_NAME_CAP)),
             (BADGE_AT, BADGE_SIZE),

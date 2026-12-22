@@ -60,3 +60,14 @@ Known departure from the family's gear-first rule, frozen here so it is not disc
   - The rev instrument is the real dial's red zone (the golden rule); the ruby row (the frozen "seven shift rubies") is removed.
   - The window is the real D-shaped lens with no accent rim. RL20 is now the gear turning red from the shift.
   - The movement's train and bridges are bright steel with dark bridge faces; the frozen "movement at or under 0.20" is replaced by bridge faces at or under 0.12.
+- 2026-12-16 16:45 to 17:25, board v2.9c (Lead · Design's R0 PASS and code PASS): the rev ring carries the revs as heat-tempered steel with a crisp end, the four rubies light one by one into the shift, and on the limiter the whole ring stands steady red while only the last 28 px of its line flash. The current car's logo stands under the speed, the driver's name takes its place in Name mode, and a square badge has a slot at the right. The key frames read accordingly: 30 to 41 flash the line's tip only.
+- 2026-12-22, board v2.9d (orch-hypercar's gate of 2026-12-16 and its row of 2026-12-22 13:14; Lead · Design's four answers of 2026-12-22):
+  - F2: the speed hand is 0.84 R, the power hand 0.92 R, the torque hand lies under the power hand, and every hand has its open slot.
+  - F3: measured again on reference 02 (orch-hypercar, 14:43): one step of 50 km/h is 24.67°, so the scale sweeps 270° from −135°, like the revs, and its first and last figure stand 3.5° inside their ticks. The frozen 262° ± 4° from −131° ± 3° had been read from the figures.
+  - F5: the white line runs from 0 to the rev hand; figures the hand has passed stand at 0.75, the others at 0.45 (0.30 was too dark, Lead · Design at R0, 14:30).
+  - F7: the gear stays white at the shift and on the limiter, as on the car, in place of RL20's red one (Lead · Design at R0: in red it fell from 4.9:1 to 2.0:1). The three speed digits stand as close as the car's, and the leading zeros have the car's pale blue at the same brightness.
+  - F8: the movement as counted on references 02, 09 and 11: two hub wheels, one per hand, each against one side wheel at 32 to 30; no wheel at 3 o'clock; the EB monogram at 9 o'clock is the movement's own and not the logo zone; two long arms that swing with their hands.
+  - F9: the three small dials are brushed in a sunray (the frosted paint of 2026-12-16 is withdrawn). The left dial has the car's three raised plates and its seventh screw, and the figures are 15% larger.
+  - F10: 1001 at the end of the power scale; wheels with 52 teeth under the right dial's cross; all small ticks of a scale alike, as on the car.
+  - F11: the lower openings have no pin and no small block (Lead · Design at R0); the housing under the window is one arch, highest in its middle.
+  - Key frames: the top gear has no build-up and no shift, but shows the limiter (RL17 as changed on 2026-12-22); while the engine bounces off its limiter only the tip changes (RL13's note).

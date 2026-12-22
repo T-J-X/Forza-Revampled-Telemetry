@@ -45,7 +45,7 @@ You send it back when:
 
 - **The real car wins** over the brief and over the 0.20 static cap: bright aluminium, white numerals (TJX, 2026-12-16). In the cap's place (Lead · Design): lit median 0.30 at most, numerals constant at 0.74 but for the rev ring's figures, which light up as the hand passes them, highlights roll off to 0.75, the cross's faces 0.10 to 0.12 so the hands read at 4.5:1.
 - **Geometry** comes from reference 02, traced at 5x: `D:\FH6\dashes\bugatti_tourbillon\boards\v2.9b\MEASURED.md`. Dial centres and radii: (1920, 1759) R 210, (1570, 1899) R 140, (2270, 1899) R 135.
-- **Speed** runs 0 to 360 mph over 262 degrees; the OSD's Speed units row switches to 0 to 550 km/h with its own numerals.
+- **Speed** runs 0 to 360 mph over 270 degrees with a small tick every 10; the first and the last figure stand 3.5 degrees inside their ticks, as on the car. The OSD's Speed units row switches to 0 to 550 km/h with its own numerals.
 - **Hands:** speed 0.84 R and on top, as on the real car; power 0.92 of its dial (Lead · Design, yes on the code render, 2026-12-22). Where speed covers revs, the revs may be read from the end of the heated ring (Lead · Design, 2026-12-16 15:24).
 - **Window:** gear small at the left, speed in the centre, the car's logo or the driver's name in the bottom row (96 x 13 px). A square or oval badge stands in a slot of 46 x 30 px at the right, and the unit moves under the speed (drawn on board v2.9d).
 - **Lettering is metal, not print:** 1/250, CRAFTED and BY TJX are cut into the plate and 99 – ∞ stands on the power ring, all modelled in Blender.
@@ -75,12 +75,12 @@ The real dial's own red zone and rev ring; nothing is added beside them.
 
 | State | What shows |
 |---|---|
-| Rest | the printed red line, from the car's shift point to the end of the scale; the ring's white line from 0 up to the hand at 0.50, the figures it has passed at 0.74 and the others at 0.30 |
+| Rest | the printed red line, from the car's shift point to the end of the scale; the ring's white line from 0 up to the hand at 0.50, the figures it has passed at 0.74 and the others at 0.45 |
 | Build-up | the steel ring takes the colours of tempered steel behind the hand, straw to blue; the rubies light at 80, 86, 92 and 97% of the shift point; the red line brightens in three steps |
-| Shift | the red line full and steady, the white line full, the gear red: the brightest picture |
+| Shift | the red line full and steady, the white line full: the brightest picture. The gear stays white, as on the car (Lead · Design, 2026-12-22, in place of RL20) |
 | Limiter | the whole ring and its white line one steady red; only the red line's last 28 px flash white (box 42 px at most, no red in its on phase) |
 | A bounce off the limiter | the hand shows it; the red, the ring's end and the rubies stand still (`limiter_held`, `light_rpm()`) |
-| Top gear | no steps, no rubies, no red gear and no pulse; the limiter shows as above |
+| Top gear | no steps, no rubies and no pulse; the limiter shows as above |
 
 ## What must be recognisable
 

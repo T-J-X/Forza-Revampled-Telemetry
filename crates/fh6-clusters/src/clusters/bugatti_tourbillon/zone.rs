@@ -6,19 +6,18 @@
 //! - **build-up:** the same line brighter at the tokens' stages 1 to 3 of the shift rpm (0.75,
 //!   0.85 and 0.93), each step released the tokens' hysteresis (`revStages.hysteresisRpm`, 120)
 //!   under its threshold;
-//! - **shift:** the zone fully lit and steady, its light spilling onto the ring, the rubies lit, and the gear in
-//!   the window takes its red (the shared [`ShiftLights::update_split`] latch, released the same
-//!   hysteresis under the shift rpm, RL10, RL20);
+//! - **shift:** the zone fully lit and steady, its light spilling onto the ring, and the rubies lit (the
+//!   shared [`ShiftLights::update_split`] latch, released the same hysteresis under the shift rpm,
+//!   RL10). The gear in the window stays white, as on the car (Lead · Design, 2026-12-22, for RL20);
 //! - **limiter:** the zone holds lit, the heated ring holds one steady red, and only the last
 //!   [`TIP_PX`] before the limiter flash white in the driver's limiter style (only
 //!   [`Signals::limiter_light_on`] keys it, RL5, RL7, RL13), dark steel on the off phase. All but
 //!   the tip keeps this look while the engine bounces off its limiter ([`Signals::limiter_held`]).
 //!
-//! In the top gear ([`Signals::no_shift_cue`], RL17) there is no build-up, no shift and no red
-//! gear; the limiter still shows.
+//! In the top gear ([`Signals::no_shift_cue`], RL17) there is no build-up and no shift; the
+//! limiter still shows.
 //!
-//! No allocation, no GPU: the cluster asks [`RedZone::level`], [`RedZone::tip`] and
-//! [`RedZone::gear_red`] per frame.
+//! No allocation, no GPU: the cluster asks [`RedZone::level`] and [`RedZone::tip`] per frame.
 use crate::common::ShiftLights;
 use fh6_kit::math::finite_or;
 use fh6_kit::tokens::RevStages;
@@ -75,8 +74,6 @@ pub struct RedZone {
     hysteresis: f32,
     steps: [bool; 3],
     phase: Phase,
-    /// False in the top gear (RL17).
-    cue: bool,
 }
 
 impl Default for RedZone {
@@ -100,7 +97,6 @@ impl RedZone {
             hysteresis: finite_or(stages.hysteresis_rpm, RevStages::DEFAULT_HYSTERESIS_RPM).max(0.0),
             steps: [false; 3],
             phase: Phase::Rest,
-            cue: true,
         }
     }
 
@@ -110,8 +106,11 @@ impl RedZone {
         self.lights
             .update_split(sig, sig.on_limiter, self.hysteresis, palette, t, dt, style);
         let rpm = finite_or(sig.rpm, 0.0);
-        self.cue = !sig.no_shift_cue;
-        let shift = if self.cue { finite_or(sig.shift_rpm, 0.0) } else { 0.0 };
+        let shift = if sig.no_shift_cue {
+            0.0
+        } else {
+            finite_or(sig.shift_rpm, 0.0)
+        };
         let hysteresis = self.hysteresis;
         for (lit, f) in self.steps.iter_mut().zip(self.stages) {
             let at = f * shift;
@@ -184,14 +183,6 @@ impl RedZone {
         matches!(self.phase, Phase::LimiterOn | Phase::LimiterOff | Phase::LimiterHeld)
     }
 
-    /// True when the gear in the window takes the zone's red: from the shift through the limiter
-    /// (RL20), never in the top gear (RL17). It reads the zone's phase, so it changes on the zone's
-    /// frame (RL2).
-    #[must_use]
-    pub fn gear_red(&self) -> bool {
-        self.cue && (self.phase == Phase::Shift || self.on_limiter())
-    }
-
     /// The limiter lamp's level this frame (1 on the strobe's on phase, the 2 Hz breath with
     /// reduced flash, 0 off the limiter or on the off phase).
     #[must_use]
@@ -251,7 +242,6 @@ mod tests {
         assert_eq!(run(&mut row, &pal, 850.0, false), Phase::Rest);
         assert_eq!(row.level(), LEVEL_REST);
         assert_eq!(row.tip(&pal), Tip::Zone);
-        assert!(!row.gear_red());
         // 0.75, 0.85 and 0.93 of 8,600: the line brightens in three steps.
         assert_eq!(run(&mut row, &pal, 6450.0, false), Phase::BuildUp(1));
         assert_eq!(row.level(), LEVEL_STEPS[0]);
@@ -259,11 +249,9 @@ mod tests {
         assert_eq!(row.level(), LEVEL_STEPS[1]);
         assert_eq!(run(&mut row, &pal, 8000.0, false), Phase::BuildUp(3));
         assert_eq!(row.level(), LEVEL_STEPS[2]);
-        assert!(!row.gear_red());
         assert_eq!(run(&mut row, &pal, 8650.0, false), Phase::Shift);
         assert_eq!(row.level(), 1.0);
         assert_eq!(row.tip(&pal), Tip::Zone);
-        assert!(row.gear_red());
         // The limiter strobes the tip, white-hot on its first frame, the zone held full.
         assert_eq!(run(&mut row, &pal, 9400.0, true), Phase::LimiterOn);
         assert_eq!(row.tip(&pal), Tip::Hot(1.0));
@@ -274,7 +262,6 @@ mod tests {
                 off = true;
                 assert_eq!(row.tip(&pal), Tip::Dark);
                 assert_eq!(row.level(), 1.0);
-                assert!(row.gear_red());
             }
         }
         assert!(off, "the limiter has an off phase");
@@ -385,7 +372,6 @@ mod tests {
                 ..sig(rpm, on_limiter)
             };
             row.update(&sig, &pal, 0.0, DT, LimiterStyle::Strobe);
-            assert!(!row.gear_red(), "no cue at the gear at {rpm} rpm");
             row.phase()
         };
         for rpm in [6500.0, 8000.0, 8700.0, 9200.0] {
@@ -413,7 +399,6 @@ mod tests {
                     continue;
                 }
                 assert!(row.on_limiter(), "{style:?}, frame {i}: the ring leaves its red");
-                assert!(row.gear_red(), "{style:?}, frame {i}: the gear leaves its red");
                 assert_eq!(row.level(), 1.0, "{style:?}, frame {i}");
                 match row.phase() {
                     Phase::LimiterOn => seen[0] = true,
@@ -475,9 +460,9 @@ mod tests {
 
     #[test]
     fn rl2_every_rev_element_changes_on_the_same_frame() {
-        // The zone's level, its tip and the gear's red all read this one phase, so they change
-        // together: the gear is red exactly from the frame the phase reaches the shift, and the
-        // tip is white-hot exactly on the strobe's on phase.
+        // The zone's level and its tip read this one phase, so they change together: the zone is
+        // full exactly from the frame the phase reaches the shift, and the tip is white-hot exactly
+        // on the strobe's on phase.
         let pal = Palette::family(&Tokens::default(), "classicAnalog");
         let mut row = RedZone::new(&Tokens::default().rev_stages);
         let mut prev = Phase::Rest;
@@ -489,12 +474,12 @@ mod tests {
             (8000.0, false),
         ] {
             let phase = run(&mut row, &pal, rpm, on);
-            let red = row.gear_red();
+            let full = row.level() == 1.0;
             match phase {
-                Phase::Shift => assert!(red && row.level() == 1.0 && row.tip(&pal) == Tip::Zone),
-                Phase::LimiterOn => assert!(red && row.limiter_level(&pal) > 0.99),
-                Phase::LimiterOff => assert!(red && row.tip(&pal) == Tip::Dark && row.limiter_level(&pal) == 0.0),
-                _ => assert!(!red && row.level() < 1.0),
+                Phase::Shift => assert!(full && row.tip(&pal) == Tip::Zone),
+                Phase::LimiterOn => assert!(full && row.limiter_level(&pal) > 0.99),
+                Phase::LimiterOff => assert!(full && row.tip(&pal) == Tip::Dark && row.limiter_level(&pal) == 0.0),
+                _ => assert!(!full && row.level() < 1.0),
             }
             prev = phase;
         }
