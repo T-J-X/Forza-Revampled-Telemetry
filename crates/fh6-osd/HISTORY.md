@@ -29,3 +29,4 @@ Append only, oldest first, one line per event. Times are UTC. Every commit named
 - 2026-12-22 11:22: TJX says yes to deleting two old build folders of the OSD and to using the programs GitHub builds for its branch.
 - 2026-12-22 11:56: Lead · Design passes the code of the Limiter light row with one change: the row keeps the menu's cyan. Two code reads came before it; their findings, the fixes (`742b1d61`, `2ba4c868`) and what was left on purpose are in `D:\FH6\osd\limiter-light\REVIEW.md`.
 - 2026-12-22: the Limiter light row and the new name go to `main` with this page, #184.
+- 2026-12-22 13:12: Lead · Design passes board `face-light` r1b with one word changed ("of its rev limit"). The Face light row goes to `main` with this page, #213, with clearer help lines for Limiter light and Shift point, every car.
