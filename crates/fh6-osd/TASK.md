@@ -1,33 +1,29 @@
 # OSD: what to do now
 
-State checked on 2026-12-22 at 13:30 UTC, with `origin/main` at `b80e2707`, #184 on the merge train and #213 after it; on `main` this page means that both have merged. The OSD chat is at work, so look at the last rows of `mail\orch-osd.md` first. The rules are in [AGENTS.md](AGENTS.md), the how in [SKILLS.md](SKILLS.md), the past in [HISTORY.md](HISTORY.md). Whoever finishes a step updates this page in the same commit and adds a line to HISTORY.md.
+State checked on 2026-12-22 at 14:00 UTC, with `origin/main` at `67dfd12a`, #213 ready for the merge train and #218 after it; on `main` this page means that both have merged. The OSD chat is at work, so look at the last rows of `mail\orch-osd.md` first. The rules are in [AGENTS.md](AGENTS.md), the how in [SKILLS.md](SKILLS.md), the past in [HISTORY.md](HISTORY.md). Whoever finishes a step updates this page in the same commit and adds a line to HISTORY.md.
 
 ## Now
 
 | Field | Value |
 |---|---|
-| Stage | On `main`: the rebuild, batches 1 to 3, the revs rows, the glyph-atlas fix (#175), the Limiter light row and the new name of the lower Shift point row (#184) and, with this page, the Face light row (#213) |
-| Branch | `claude/osd-face-light` (#213) ends with its merge. The next item starts a branch of its own from `main` |
-| Board at work | None. Item 1 needs a prototype sequence for Lead · Design, item 2 the next board |
+| Stage | On `main`: the rebuild, batches 1 to 3, the revs rows, the glyph-atlas fix (#175), the Limiter light row and the new name of the lower Shift point row (#184), the Face light row (#213) and, with this page, holds you can stop (#218) |
+| Branch | `claude/osd-holds` (#218) ends with its merge. The next item starts a branch of its own from `main` |
+| Board at work | None. Item 2 starts with the next board |
 | Installed in the game folder | `main` at `4540c821`, put there on 2026-12-10. It has batch 1 and the shipped-only carousel. It has no Charm rows, batch 2, revs rows, batch 3 or atlas fix |
 
 ## Next action
 
-Item 1, holds you can stop: the tests in `nav.rs` first (the repeater takes the time as a number, so every hold is a unit test and GitHub compiles it), then the code, then a prototype sequence for Lead · Design with a request file in `D:\FH6\orchestrators\reviewers\requests\`.
+Item 2, fewer presses, with the dash's name back under the middle card: agree the order of the Fit & camera rows with Orchestrator · Scrim & dash fit, draw the next board on Penpot page `09 · OSD next`, and ask Lead · Design with a request file in `D:\FH6\orchestrators\reviewers\requests\`. Tests first once it has passed, then the code.
 
-**Done when** item 1's own line below is met, GitHub's `check` run is green on the exact head and the coordinator has the `ready` row. A merge goes with the merge train (`D:\FH6\orchestrators\merge-train\README.md`).
+**Done when** item 2's own line below is met, GitHub's `check` run is green on the exact head and the coordinator has the `ready` row. A merge goes with the merge train (`D:\FH6\orchestrators\merge-train\README.md`).
 
 ## Left, in order
 
-Items 1 to 4 come from the measurements of 2026-12-22 (AGENTS.md, "Who you are"). The rest is what `STATUS.md`, the audit of 2026-12-01, the board specs, the defect list and the code leave open. A build slot is GitHub's `check` run since 2026-12-22, not the PC.
-
-### 1. Holds you can stop
-Lane: a build slot, a review
-In `nav.rs`, a held slider crosses its range in about 2 s whatever its number of steps and rests for a moment on the default tick; the stages of 4 and 10 steps go. A held list steps every 100 ms. **Done when** tests show that letting go 250 ms after the middle lands within an eighth of the range on every slider and that the light's front edge stays within one row, and Lead · Design has passed a prototype sequence.
+Every item keeps its number, because other pages and requests name it. Item 1, holds you can stop, is done (#218). Items 2 to 4 come from the measurements of 2026-12-22 (AGENTS.md, "Who you are"). The rest is what `STATUS.md`, the audit of 2026-12-01, the board specs, the defect list and the code leave open. A build slot is GitHub's `check` run since 2026-12-22, not the PC.
 
 ### 2. Fewer presses
 Lane: Penpot, a review, a build slot
-Open a fresh start on the Cluster row, not on Edit view. On Fit & camera, put the rows that act at once before the five camera rows; agree it with Orchestrator · Scrim & dash fit, whose PR #130 adds four rows there (the farthest would be 12 presses away). Let Font repeat while held (47 choices, up to 23 presses) and LB on the keyboard (14 presses to clear a full name). **Done when** a test counts the presses to every row from a fresh start, and Lead · Design has said how the last rows come within six: a sixth tab, or L3 and R3, which the button lock leaves free, as a jump between sections.
+On the same board, from Lead · Design (2026-12-22): the dash's name goes back under the middle card, SemiBold, and the header drops it while the Cluster card is open. Open a fresh start on the Cluster row, not on Edit view. On Fit & camera, put the rows that act at once before the five camera rows; agree it with Orchestrator · Scrim & dash fit, whose PR #130 adds four rows there (the farthest would be 12 presses away). Let Font repeat while held (47 choices, up to 23 presses) and LB on the keyboard (14 presses to clear a full name). **Done when** a test counts the presses to every row from a fresh start, and Lead · Design has said how the last rows come within six: a sixth tab, or L3 and R3, which the button lock leaves free, as a jump between sections.
 
 ### 3. Left puts it back
 Lane: Penpot, a review, a build slot
@@ -54,8 +50,8 @@ Lane: a review, a build slot
 Carousel step, slider and switch knobs, key press, notice (SKILLS.md, "Motion"). **Done when** each has a token spring and a calm form, passed by Lead · Design on a prototype sequence.
 
 ### 9. Driving position
-Lane: Penpot, a review, the 3070
-The legend is a 26 px cap, under the 34 px floor. The seat, wheel and dash hardly show their materials; the 3070 is only for a new render. Its ComfyUI alcantara of 2026-11-28 (seed 90101) is damaged: only the cross through its middle is suede, the rest is hatched shards (Tools · Asset check, 2026-12-22 12:24). In the sprites it is shrunk 31 times and does not show, so the seat and wheel that ship may stay. Build it again with the seam fix of #194 (delete its `.fp` file first), look at seat and wheel rim at 1:1 before and after, and send it to Tools · Asset check with its `_base.png`; no new render of the position before that. **Done when** the legend is at least 34 px and 4.5:1 in states 06, 12 and 13, and the render question below is answered.
+Lane: Penpot, a review; the 3070 for the later render only
+The legend is a 26 px cap, under the 34 px floor: 34 px at 4.5:1 now, and that closes this item (Lead · Design, 2026-12-22). A new render of seat, wheel and dash is wanted too, but it waits until the first eight dashes have their plates: at 1:1 the dash is a bare block with flat facets and the seat's quilting hardly shows. It starts with one look test beside a named photo of a real bucket seat and wheel, and gets an item of its own then. For that day: its ComfyUI alcantara of 2026-11-28 (seed 90101) is damaged: only the cross through its middle is suede, the rest is hatched shards (Tools · Asset check, 2026-12-22 12:24). In the sprites it is shrunk 31 times and does not show, so the seat and wheel that ship may stay. Build it again with the seam fix of #194 (delete its `.fp` file first), look at seat and wheel rim at 1:1 before and after, and send it to Tools · Asset check with its `_base.png`; no new render of the position before that. **Done when** the legend is at least 34 px and 4.5:1 in states 06, 12 and 13.
 
 ### 10. Text size row
 Lane: Penpot, a review, a build slot
@@ -85,8 +81,6 @@ TJX, 2026-11-29 (AGENTS.md): the new dash's thumbnail fills the card, its name f
 | Question | Who answers |
 |---|---|
 | What do the slider, switch, keys and hold bar become? Round 1 proposed the LiquidGlass rod and cabochons | Lead · Design, on the board |
-| Does the driving position need a new render, now that hardware is held to TJX's film ([shared dash rules](../fh6-clusters/src/clusters/AGENTS.md), section 2), or only a larger legend? | Lead · Design |
-| At 1 m the header's name stands 45 degrees from the card you choose on. Does "only the header names the dash" (batch 3) still hold? Until then it does | Lead · Design |
 | Who writes the option lists in `fh6-clusters`, the OSD or the coordinator? | The coordinator |
 | Which lands first, item 2 or PR #130? The draft edits `model.rs`, `fit.rs`, `host.rs` and `lib.rs` and adds Blocker style, Plate margin, Shadow behind dash and Fit factory dash | Orchestrator · Scrim & dash fit |
 

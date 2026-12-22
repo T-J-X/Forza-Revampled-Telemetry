@@ -10,7 +10,7 @@ The skill table of the root [SKILLS.md](../../SKILLS.md) applies. This file hold
 | 2. Board | `fh6-hmi-design-rules`, `kit-and-prebuild-reuse-gate` | Penpot page `09 · OSD next`, with a seat from `gpu-lock take --lane penpot`. Refine it in several passes until it reads as finished. Then ask Lead · Design: a request file in `D:\FH6\orchestrators\reviewers\requests\` and a row in `mail\lead-design.md` |
 | 3. Textures, 4. Blender | `comfyui-hero-textures`, `blender-hero-assets`, [film-grade-hardware](../../.claude/skills/film-grade-hardware/SKILL.md) | Only the driving position uses them today. Tools · Asset check passes a new render before a board or code uses it |
 | 5. Motion | [instrument-motion](../../.claude/skills/instrument-motion/SKILL.md), `driver-glance-and-motion-audit` | Springs come from the tokens. A new stretch, light or colour change turns off with the Breath and Steady limiter styles (`LimiterStyle::reduced_flash`), as the built ones do |
-| 6. Code | `rust-best-practices`, `rust-skills`, `rust-testing` | New rows go in `model.rs`, holds and repeats in `nav.rs`, new motion in `anim.rs`, drawing in `draw.rs`. A hold or a repeat gets a unit test with the clock passed in |
+| 6. Code | `rust-best-practices`, `rust-skills`, `rust-testing` | New rows go in `model.rs`, holds and repeats in `hold.rs`, new motion in `anim.rs`, drawing in `draw.rs`. A hold or a repeat gets a unit test with the clock passed in |
 | 7. Review | `fh6-visual-review`, the agent `cold-reviewer`, `design:design-critique`, `design:accessibility-review`, `optical-oled-physics-audit` | Each once per round, on 1:1 tiles, over black and over the game picture in `D:\FH6\osd\standin\` |
 | 8. Merge | Root AGENTS.md rule 16 | Push on the coordinator's word, in the order of `D:\FH6\orchestrators\MERGE-ORDER.md`. The OSD has no goldens of its own. The dashes' goldens run twice on lavapipe in WSL ([docs/goldens.md](../../docs/goldens.md)), then the P6 post |
 
@@ -35,6 +35,7 @@ All live. The springs are the tokens' `fast`, `default` and `expressive` (`data/
 | Movement | Driven by | Model and constants | Status |
 |---|---|---|---|
 | Open | The held button | The glass grows from nothing in 200 ms, the column slides 64 px, the dash glides to x 1190 on `default`. Closing takes one frame | Built |
+| Held slider | D-pad left, right, held | Speed climbs smoothly from 10 steps a second to 45 % of the range a second in 0.6 s (`hold.rs`); stands 0.3 s on its default mark when it comes to it | Built (#218) |
 | Focused row; tab underline; keyboard focus | D-pad; LB, RB | Leading edge on `fast`, trailing edge on `expressive`, so the light stretches and settles, on the keyboard on all four edges of the glass cap. The rows scroll on `default` and crossfade in 150 ms from tab to tab | Built |
 | Change light; breathing light | A new value; the live dash's revs | `default`, held 0.18 s after the last step; luminance 0.15 to 0.19 on `default`, turning to the shift colour at the shift point, held 0.25 s, but never on the Limiter light row | Built; the breathing as a prototype, TJX's answer is not on file |
 | Glass highlights | The height of the focused row | The key light leans by up to 0.07 rad | Built |
@@ -60,10 +61,10 @@ Worked out on 2026-12-22 from the code at `9353666c` and the render `D:\FH6\osd\
 
 | Thing | Number today |
 |---|---|
-| Held D-pad (`nav.rs`) | First repeat after 280 ms, then every 65 ms, every 25 ms from 900 ms. A slider takes 4 steps a time from 1.2 s and 10 from 2.5 s, but the longest slider, Hue, is at its end after 2.2 s |
-| Let go 250 ms after the middle | Lands on the far end: the three FOV rows, Saturation, Brightness, Cluster scale, Blocker width and height, Edge feather, Steering column gap. Hue lands at 73 %, Seat height at 79 % |
+| Held D-pad (`hold.rs`, #218) | First repeat after 280 ms. Then a row or a key every 100 ms, a dash of the Cluster card every 300 ms, a slider 45 % of its range a second. A slider goes from end to end in 2.3 to 3.0 s |
+| Let go 250 ms after the middle | Every one of the 23 sliders stands at 62.5 % at most, at 60 and at 120 frames a second (a test in `nav.rs`). Before #218, 11 stood at the far end |
 | Choice, switch and action rows; LB on the keyboard | One press, one step; holding does nothing more |
-| Focus light | Front edge 90 % there after 92 ms, back edge after 153, the list's scroll after 129 |
+| Focus light | Front edge 90 % there after 92 ms, back edge after 153, the list's scroll after 129. Down a held list the front edge stays within one row of the focus (a test in `draw.rs`) |
 | Presses to the farthest row from a fresh start | Cluster 6 (13 rows), Colour 4, Type & logo 4, Fit & camera 10 (17 rows), Controls 3. The first and last row of a tab are one press apart. TJX on the keyboard takes 17 |
 | Eye angle at 1 m | From a value in the column to the live dash 44 degrees, from the large value above the dash 16, from the Cluster card to the header's name 45 |
 | Outer 5% | 192 px at the sides, 108 at top and bottom. Lit pixels start 160 px in on the left (header), 109 on the right (scroll bar), 178 at the top and 116 at the bottom |

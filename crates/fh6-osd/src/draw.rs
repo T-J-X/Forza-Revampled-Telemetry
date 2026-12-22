@@ -1452,26 +1452,6 @@ fn hue_track(rect: Rect) -> Gradient {
 const KNOB_R: f32 = 22.0;
 const KNOB_R_QUIET: f32 = 15.0;
 
-/// The values a slider row starts from in a fresh config, where its track marks the default
-/// (the menu has no reset button: A, B, X and Y stay with the gearbox).
-fn defaults() -> &'static AppConfig {
-    static DEFAULTS: std::sync::OnceLock<AppConfig> = std::sync::OnceLock::new();
-    DEFAULTS.get_or_init(AppConfig::default)
-}
-
-/// Where a slider's track marks its default: the fresh config's value, or for the current
-/// car's Redline and Shift point what Auto would use (learned, else the game's figure); none for
-/// the colour rows.
-fn slider_default(row: RowId, inp: &DrawInput<'_>) -> Option<f32> {
-    match (row, inp.ctl.edit.revs.car()) {
-        // Auto is the Every car shift point's default, and it is no place on the scale.
-        (RowId::Hue | RowId::Saturation | RowId::Brightness | RowId::ShiftPoint, _) => None,
-        (RowId::Redline, Some(c)) => Some(c.learned_redline_rpm.unwrap_or(c.game_redline_rpm)),
-        (RowId::CarShift, Some(c)) => Some(c.learned_shift_rpm.unwrap_or(c.redline_rpm * revs::DEFAULT_SHIFT_SHARE)),
-        _ => Some(model::slider_value(row, inp.ctl.ctx(defaults(), inp.fit))),
-    }
-}
-
 /// A source tag ("Learned", "Yours") left of a value that starts at `value_left`, kept
 /// [`LABEL_GAP`] clear of the label that ends at `label_right`. A tag that would come closer
 /// is left out: that happens only on the focused row, whose larger value is longer and whose
@@ -1580,7 +1560,7 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
                     if focused { ink.acc } else { ink.quiet() },
                 );
             }
-            if let Some(default) = slider_default(row, inp) {
+            if let Some(default) = model::slider_default(row, ctx) {
                 let at = x_at(default);
                 p.fill(
                     &Shape::round_rect(Rect::from_xywh(at - 1.0, ty - 14.0, 2.0, 28.0), 1.0),

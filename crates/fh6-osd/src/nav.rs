@@ -5,15 +5,17 @@
 //! frame. A, B, X and Y are stripped before anything looks at the buttons.
 //!
 //! - D-pad up/down moves the focus (wraps on a press, stops at the ends while held); left/right
-//!   adjusts. Held directions repeat after 280 ms, every 65 ms, then every 25 ms after 900 ms;
-//!   sliders also take bigger steps the longer they are held (×4 after 1.2 s, ×10 after 2.5 s).
+//!   adjusts. A held direction repeats at the pace of what it moves ([`crate::hold`]), and a held
+//!   slider rests on its default mark when it comes to it. Choices, switches and actions act once
+//!   for each press.
 //! - LB / RB switch tabs.
 //! - View or Menu goes back (closes the OSD). A button that is part of the OSD toggle acts on
 //!   release when it was held for less than the hold time, so holding it still closes the OSD
 //!   through the hold toggle and never does both.
 use crate::fit::CockpitFit;
+use crate::hold::{Fire, Pace, Repeater, DASH_EVERY, ROW_EVERY};
 use crate::keyboard::{KeyOutcome, Keyboard};
-use crate::model::{self, Ctx, EditState, RowId, RowKind, RowList, Tab};
+use crate::model::{self, Ctx, EditState, RowId, RowKind, RowList, SliderSpec, Tab};
 use crate::remap::{RemapCapture, RemapOutcome};
 use crate::revs::RevsBackend;
 use fh6_core::config::MASK_MANUAL_LOCK;
@@ -38,15 +40,6 @@ pub const LB: u16 = 0x0100;
 /// Right bumper.
 pub const RB: u16 = 0x0200;
 const DPAD: u16 = UP | DOWN | LEFT | RIGHT;
-
-/// First repeat after this long.
-pub const REPEAT_DELAY: Duration = Duration::from_millis(280);
-/// Repeat interval until [`REPEAT_FAST_AFTER`].
-pub const REPEAT_SLOW: Duration = Duration::from_millis(65);
-/// Repeat interval after [`REPEAT_FAST_AFTER`].
-pub const REPEAT_FAST: Duration = Duration::from_millis(25);
-/// When repeats speed up.
-pub const REPEAT_FAST_AFTER: Duration = Duration::from_millis(900);
 
 /// One frame of controller input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -78,87 +71,6 @@ pub struct NavOutput {
     pub moved: bool,
     /// The current car's revs changed (the revs backend saves them, not `config.json`).
     pub revs: bool,
-}
-
-/// What the D-pad did this frame.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Fire {
-    /// The direction bit, or 0.
-    pub dir: u16,
-    /// Steps to apply (0 when nothing fired).
-    pub count: u32,
-    /// True for the press itself (not a repeat).
-    pub first: bool,
-    /// How long the direction has been held.
-    pub held_for: Duration,
-}
-
-/// Hold-to-repeat for the D-pad, with acceleration.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Repeater {
-    dir: u16,
-    since: Duration,
-    next: Duration,
-}
-
-impl Repeater {
-    /// Feeds one frame; returns what fired.
-    pub fn update(&mut self, held: u16, pressed: u16, now: Duration) -> Fire {
-        let fresh = pressed & DPAD;
-        if fresh != 0 {
-            let dir = [UP, DOWN, LEFT, RIGHT]
-                .into_iter()
-                .find(|b| fresh & b != 0)
-                .unwrap_or(0);
-            self.dir = dir;
-            self.since = now;
-            self.next = now + REPEAT_DELAY;
-            if held & dir == 0 {
-                // Pressed and released within one frame: one step, no repeat.
-                self.dir = 0;
-            }
-            return Fire {
-                dir,
-                count: 1,
-                first: true,
-                held_for: Duration::ZERO,
-            };
-        }
-        if self.dir == 0 || held & self.dir == 0 {
-            self.dir = 0;
-            return Fire::default();
-        }
-        let mut count = 0;
-        while now >= self.next && count < 6 {
-            count += 1;
-            let step = if self.next.saturating_sub(self.since) < REPEAT_FAST_AFTER {
-                REPEAT_SLOW
-            } else {
-                REPEAT_FAST
-            };
-            self.next += step;
-        }
-        if now >= self.next {
-            // Far behind (a stalled frame): drop the backlog instead of jumping.
-            self.next = now + REPEAT_FAST;
-        }
-        Fire {
-            dir: self.dir,
-            count,
-            first: false,
-            held_for: now.saturating_sub(self.since),
-        }
-    }
-}
-
-/// Slider step multiplier for a direction held for `held_for`.
-#[must_use]
-pub fn accel(held_for: Duration) -> i32 {
-    match held_for.as_millis() {
-        0..=1199 => 1,
-        1200..=2499 => 4,
-        _ => 10,
-    }
 }
 
 /// The controller's mode.
@@ -439,15 +351,23 @@ impl OsdController {
                 }
             }
         }
-        let fire = self.repeater.update(held, pressed, now);
         let rows = model::rows(self.tab, self.ctx(cfg, &*fit));
         let ti = self.tab.index();
         self.focus[ti].follow(&rows);
+        let cur = self.focus[ti].at;
+        let pace = match (self.repeater.dir(), rows.get(cur)) {
+            (LEFT | RIGHT, Some(row)) => match model::kind(row, self.ctx(cfg, &*fit)) {
+                RowKind::Slider(spec) => Pace::Range(spec.steps()),
+                RowKind::Carousel => Pace::Every(DASH_EVERY),
+                _ => Pace::Once,
+            },
+            _ => Pace::Every(ROW_EVERY),
+        };
+        let fire = self.repeater.update(held, pressed, now, pace);
         let n = rows.len();
         if fire.count == 0 || n == 0 {
             return;
         }
-        let cur = self.focus[ti].at;
         match fire.dir {
             UP | DOWN => {
                 let d: i64 = if fire.dir == UP { -1 } else { 1 };
@@ -466,12 +386,9 @@ impl OsdController {
             LEFT | RIGHT => {
                 let Some(row) = rows.get(cur) else { return };
                 let dir = if fire.dir == LEFT { -1 } else { 1 };
-                let kind = model::kind(row, self.ctx(cfg, &*fit));
-                let (times, mult) = match kind {
-                    RowKind::Slider(_) => (1, fire.count as i32 * accel(fire.held_for)),
-                    RowKind::Carousel => (fire.count, 1),
-                    _ if fire.first => (1, 1),
-                    _ => (0, 1),
+                let (times, mult) = match model::kind(row, self.ctx(cfg, &*fit)) {
+                    RowKind::Slider(spec) => (1, self.slide(row, spec, dir, fire, cfg, &*fit)),
+                    _ => (fire.count, 1),
                 };
                 for _ in 0..times {
                     let e = model::adjust_with(row, dir, mult, cfg, &mut self.edit, fit, revs);
@@ -494,8 +411,32 @@ impl OsdController {
         }
     }
 
+    /// The steps slider `row` takes for `fire`. A held one that comes to its default lands on it
+    /// and rests, so the value the driver may want back needs no aim.
+    fn slide(
+        &mut self,
+        row: RowId,
+        spec: SliderSpec,
+        dir: i32,
+        fire: Fire,
+        cfg: &AppConfig,
+        fit: &dyn CockpitFit,
+    ) -> i32 {
+        let due = fire.count as i32;
+        let ctx = self.ctx(cfg, fit);
+        let from = model::slider_value(row, ctx);
+        let ahead = model::slider_default(row, ctx).map(|to| ((spec.snap(to) - from) / spec.step).round() as i32 * dir);
+        match ahead {
+            Some(steps) if !fire.first && (1..=due).contains(&steps) => {
+                self.repeater.rest();
+                steps
+            }
+            _ => due,
+        }
+    }
+
     fn type_name(&mut self, held: u16, pressed: u16, now: Duration, cfg: &mut AppConfig, out: &mut NavOutput) {
-        let fire = self.repeater.update(held, pressed, now);
+        let fire = self.repeater.update(held, pressed, now, Pace::Every(ROW_EVERY));
         for _ in 0..fire.count {
             match fire.dir {
                 UP => self.keyboard.move_focus(0, -1),
@@ -782,6 +723,36 @@ mod tests {
         assert!(r.ctl.focus_row(Tab::Fit, RowId::FovCockpit, &r.cfg, &r.fit));
         let times = changes(&mut r, RIGHT, 120, 1, |r| r.value(RowId::FovCockpit).to_bits());
         assert!(times[0] == 0.0 && (0.279..0.29).contains(&times[1]), "{times:?}");
+    }
+
+    #[test]
+    fn turning_round_starts_slowly_again() {
+        // Lead · Design, 2026-12-22: an overshoot is put right in small steps.
+        let mut r = Rig::with_every_slider();
+        r.at_the_far_end_from(Tab::Colour, RowId::Hue, RIGHT);
+        for i in 0..120 {
+            r.frame_at(frame_time(i, 60), if i == 0 { RIGHT } else { 0 }, 0);
+        }
+        let past = r.value(RowId::Hue);
+        let mut back = Vec::new();
+        for i in 120..150 {
+            let turn = i == 120;
+            r.frame_at(
+                frame_time(i, 60),
+                if turn { LEFT } else { 0 },
+                if turn { RIGHT } else { 0 },
+            );
+            back.push((past - r.value(RowId::Hue)) / 2.0);
+        }
+        assert_eq!(
+            (back[0], back[16]),
+            (1.0, 1.0),
+            "the press is one step, then the usual wait"
+        );
+        assert!(
+            (3.0..=6.0).contains(&back[29]),
+            "about ten steps a second at first: {back:?}"
+        );
     }
 
     #[test]
