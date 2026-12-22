@@ -142,11 +142,8 @@ impl MainHand {
         let live = hand_rpm(s);
         let limiter = finite_or(s.limiter_rpm, 0.0).max(0.0);
         let drop = self.target - live;
-        let flutters = !steps
-            && s.throttle > LIFT
-            && self.target >= s.shift_rpm
-            && drop > 0.0
-            && drop < FLUTTER * limiter;
+        let flutters =
+            !steps && s.throttle > LIFT && self.target >= s.shift_rpm && drop > 0.0 && drop < FLUTTER * limiter;
         if flutters {
             self.under += dt;
             let sink = if self.under > FLUTTER_HOLD_S {
