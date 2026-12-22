@@ -289,10 +289,7 @@ fn a_frame_that_starts_in_a_blurred_layer_shows_nothing_of_the_frame_before() {
     let mut worst = 0u8;
     for y in 0..H {
         for x in 0..W {
-            let (a, b) = (
-                first.pixel(x, y).unwrap_or([0; 4]),
-                after.pixel(x, y).unwrap_or([0; 4]),
-            );
+            let (a, b) = (first.pixel(x, y).unwrap_or([0; 4]), after.pixel(x, y).unwrap_or([0; 4]));
             for (ca, cb) in a.iter().zip(b.iter()) {
                 worst = worst.max(ca.abs_diff(*cb));
             }
