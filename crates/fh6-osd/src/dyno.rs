@@ -1,7 +1,9 @@
 //! The live dyno: synthetic telemetry that sweeps the revs through six gears, so the cluster in
 //! the OSD live view (and the demo, bench and previews) keeps moving while the game is paused.
+//! While the Limiter light row has focus it holds the dash on its limiter, so the light shows.
 use fh6_core::telemetry::FH6TelemetryData;
 use fh6_core::LimiterStyle;
+use fh6_kit::{LimiterLatch, Strobe, StrobeClock, LIMITER_OUT_PCT, MIN_LIMITER_RPM};
 
 /// Seconds of sweep per full six-gear cycle at rate 1.
 const CYCLE: f32 = 6.0;
@@ -9,7 +11,8 @@ const CYCLE: f32 = 6.0;
 /// Telemetry for the dyno sweep at `phase` (0..6, one unit per gear).
 #[must_use]
 pub fn dyno_telemetry(phase: f32) -> FH6TelemetryData {
-    sweep(phase.rem_euclid(CYCLE), 9000.0, 850.0, SWEEP_FROM)
+    let phase = phase.rem_euclid(CYCLE);
+    sweep(phase, share_at(phase, SWEEP_FROM), (850.0, 9000.0))
 }
 
 /// Where each gear's sweep starts, as a share of the band from idle to the redline: the full
@@ -17,12 +20,43 @@ pub fn dyno_telemetry(phase: f32) -> FH6TelemetryData {
 const SWEEP_FROM: f32 = 0.35;
 const DWELL_FROM: f32 = 0.6;
 
-fn sweep(phase: f32, max_rpm: f32, idle_rpm: f32, from: f32) -> FH6TelemetryData {
-    let gear = ((phase.floor() as i32) + 1).clamp(1, 6) as u8;
+/// The Limiter light row's loop (board `limiter-steady` r1b): from [`DWELL_FROM`] of the band
+/// the revs climb to the limiter in about 0.9 s, stay on it for [`HOLD_S`] and fall back in
+/// about 0.5 s. The rates are shares of the band per second.
+const CLIMB_RATE: f32 = 0.402;
+const FALL_RATE: f32 = 0.73;
+/// A whole number of the limiter strobe's cycles.
+const HOLD_S: f32 = 1.6;
+/// Where the climb ends, as a share of the redline: under the limiter's release and the default
+/// shift point, so no dash flashes before the hold.
+const CLIMB_TO_PCT: f32 = LIMITER_OUT_PCT - 0.01;
+/// Holds without a press; then the ordinary sweep, so a 10 Hz strobe never runs for as long as
+/// the menu is left on the row.
+const ROUNDS: u8 = 3;
+
+/// The gear of the sweep at `phase`.
+fn gear_at(phase: f32) -> u8 {
+    ((phase.floor() as i32) + 1).clamp(1, 6) as u8
+}
+
+/// The revs of the sweep at `phase`, as a share of the band, when a gear starts at `from`.
+fn share_at(phase: f32, from: f32) -> f32 {
+    from + (1.0 - from) * phase.fract()
+}
+
+/// The sweep's frame at `phase` with the revs at `share` of the band of `engine` (idle, redline).
+fn sweep(phase: f32, share: f32, engine: (f32, f32)) -> FH6TelemetryData {
     let sub = phase.fract();
-    let rpm = idle_rpm + (max_rpm - idle_rpm) * (from + (1.0 - from) * sub);
+    let pedals = if sub > 0.95 { (0, 204) } else { (255, 0) };
+    pull(gear_at(phase), sub, share, engine, pedals)
+}
+
+/// One frame in `gear`, `sub` (0..1) of the way through its pull, with the revs at `share` of
+/// the band of `engine` (idle, redline) and `pedals` as (throttle, brake).
+fn pull(gear: u8, sub: f32, share: f32, engine: (f32, f32), pedals: (u8, u8)) -> FH6TelemetryData {
+    let (idle_rpm, max_rpm) = engine;
+    let rpm = idle_rpm + (max_rpm - idle_rpm) * share;
     let speed_mph = f32::from(gear) * 28.0 + sub * 22.0;
-    let lifting = sub > 0.95;
     FH6TelemetryData {
         is_race_on: 0,
         engine_max_rpm: max_rpm,
@@ -30,8 +64,8 @@ fn sweep(phase: f32, max_rpm: f32, idle_rpm: f32, from: f32) -> FH6TelemetryData
         current_engine_rpm: rpm,
         speed_ms: speed_mph * 0.447_04,
         gear,
-        accel: if lifting { 0 } else { 255 },
-        brake: if lifting { 204 } else { 0 },
+        accel: pedals.0,
+        brake: pedals.1,
         boost_psi: if sub > 0.3 { 16.5 * sub } else { 2.0 },
         power_watts: 450_000.0 * (rpm / max_rpm),
         ..Default::default()
@@ -57,14 +91,29 @@ pub enum DynoShow {
     Sweep,
     /// The top of the band only (one of the current car's revs rows has focus).
     Dwell,
-    /// The dash on its limiter (the Limiter light row has focus). The style is the row's.
+    /// The dash on its limiter, three times (the Limiter light row has focus). It carries the
+    /// row's value: a change of it is a press, which shows the new light at once.
     Limiter(LimiterStyle),
+}
+
+/// Where the Limiter light row's loop is.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+enum Stage {
+    /// Not running: the sweep.
+    #[default]
+    Off,
+    /// Up to just under the limiter.
+    Climb,
+    /// On the limiter, until the dash has been on it this long (s).
+    Hold(f32),
+    /// Back down.
+    Fall,
 }
 
 /// Generates the dyno sweep frame by frame (0.8 gears per second).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LiveDynoGenerator {
-    /// Position in the sweep (0..6).
+    /// Position in the sweep (0..6). The loop stays in its gear.
     pub phase: f32,
     /// Redline of the synthetic engine.
     pub max_rpm: f32,
@@ -72,6 +121,14 @@ pub struct LiveDynoGenerator {
     pub idle_rpm: f32,
     /// What it shows.
     show: DynoShow,
+    stage: Stage,
+    /// Holds since the row took focus or a press.
+    rounds: u8,
+    /// The revs of the last frame, as a share of the band from idle to the redline.
+    share: f32,
+    limiter: LimiterLatch,
+    /// How long the dash has been on its limiter (s), as its own strobe clock counts it.
+    on_for: Option<f32>,
 }
 
 impl Default for LiveDynoGenerator {
@@ -81,6 +138,11 @@ impl Default for LiveDynoGenerator {
             max_rpm: 8500.0,
             idle_rpm: 950.0,
             show: DynoShow::Sweep,
+            stage: Stage::Off,
+            rounds: 0,
+            share: SWEEP_FROM,
+            limiter: LimiterLatch::default(),
+            on_for: None,
         }
     }
 }
@@ -95,25 +157,123 @@ impl LiveDynoGenerator {
     /// Advances by `dt` seconds and returns the frame. Allocation-free.
     pub fn tick(&mut self, dt: f32) -> FH6TelemetryData {
         let dt = if dt.is_finite() { dt.clamp(0.0, 0.25) } else { 0.0 };
-        self.phase = (self.phase + dt * 0.8).rem_euclid(CYCLE);
-        let from = if self.show == DynoShow::Dwell {
-            DWELL_FROM
-        } else {
-            SWEEP_FROM
+        self.advance(dt);
+        let engine = (self.idle_rpm, self.max_rpm);
+        // The loop's speed and boost are the sweep's at the same revs, and it never brakes.
+        let sub = ((self.share - SWEEP_FROM) / (1.0 - SWEEP_FROM)).max(0.0);
+        let data = match self.stage {
+            Stage::Off => sweep(self.phase, self.share, engine),
+            Stage::Climb | Stage::Hold(_) => pull(gear_at(self.phase), sub, self.share, engine, (255, 0)),
+            Stage::Fall => pull(gear_at(self.phase), sub, self.share, engine, (0, 0)),
         };
-        sweep(self.phase, self.max_rpm, self.idle_rpm, from)
+        let on = self.limiter.update(data.current_engine_rpm, data.engine_max_rpm);
+        self.on_for = on.then(|| self.on_for.map_or(0.0, |t| t + dt));
+        data
     }
 
-    /// Runs on `engine` (idle, redline in rpm) when given, else the sample engine, and shows
-    /// `show` ([`crate::OsdHost::dyno_engine`], [`crate::OsdHost::dyno_show`]).
+    /// Runs on `engine` (idle, redline in rpm) when given, else the sample engine (also for a
+    /// redline too low for any dash to have a limiter, which would hold for ever), and shows
+    /// `show` ([`crate::OsdHost::dyno_engine`], [`crate::OsdHost::dyno_show`]). Call it every
+    /// frame, also while the dyno is not drawn: the loop starts when `show` becomes the
+    /// limiter, starts over on a press, and ends when `show` is anything else.
     pub fn set_engine(&mut self, engine: Option<(f32, f32)>, show: DynoShow) {
         let sample = Self::default();
         let (idle, max) = engine
-            .filter(|(i, m)| i.is_finite() && m.is_finite() && *m > *i + 500.0)
+            .filter(|(i, m)| i.is_finite() && m.is_finite() && *m > *i + 500.0 && *m >= MIN_LIMITER_RPM)
             .unwrap_or((sample.idle_rpm, sample.max_rpm));
         self.idle_rpm = idle.max(0.0);
         self.max_rpm = max;
-        self.show = show;
+        let was = std::mem::replace(&mut self.show, show);
+        if was == show {
+            return;
+        }
+        match (was, show) {
+            (DynoShow::Limiter(_), DynoShow::Limiter(_)) => {
+                self.rounds = 0;
+                self.hold();
+            }
+            (_, DynoShow::Limiter(_)) => {
+                // From wherever the sweep is: never on the limiter sooner than the climb takes,
+                // so scrolling past the row does not flash.
+                let (low, top) = self.loop_band();
+                self.rounds = 0;
+                self.stage = if self.share > low { Stage::Fall } else { Stage::Climb };
+                self.share = self.share.min(top);
+            }
+            _ if self.stage != Stage::Off => self.resume(),
+            _ => {}
+        }
+    }
+
+    /// One frame of the sweep or of the loop.
+    fn advance(&mut self, dt: f32) {
+        let (low, top) = self.loop_band();
+        match self.stage {
+            Stage::Off => {
+                self.phase = (self.phase + dt * 0.8).rem_euclid(CYCLE);
+                self.share = share_at(self.phase, self.sweep_from());
+            }
+            Stage::Climb => {
+                self.share += CLIMB_RATE * dt;
+                if self.share >= top {
+                    self.hold();
+                }
+            }
+            Stage::Hold(until) => {
+                // What the dash's strobe clock would read on this frame.
+                if self.on_for.is_some_and(|t| t + dt + StrobeClock::LEAD >= until) {
+                    self.stage = Stage::Fall;
+                    self.share = top;
+                }
+            }
+            Stage::Fall => {
+                self.share = (self.share - FALL_RATE * dt).max(low);
+                if self.share <= low {
+                    if self.rounds < ROUNDS {
+                        self.stage = Stage::Climb;
+                    } else {
+                        self.resume();
+                    }
+                }
+            }
+        }
+    }
+
+    /// Puts the dash on its limiter for at least [`HOLD_S`], to the end of a strobe cycle: a cut
+    /// cycle would show as a stray short flash.
+    fn hold(&mut self) {
+        let hz = Strobe::LIMITER.hz;
+        // A dash that is on its limiter already does not start its strobe clock again.
+        let until = self
+            .on_for
+            .map_or(HOLD_S, |t| (((t + HOLD_S) * hz + 1e-3).floor() + 1.0) / hz);
+        self.stage = Stage::Hold(until);
+        self.share = 1.0;
+        self.rounds += 1;
+    }
+
+    /// Ends the loop: the sweep carries on from the same revs, after a hold in the next gear.
+    fn resume(&mut self) {
+        let from = self.sweep_from();
+        let sub = ((self.share - from) / (1.0 - from)).clamp(0.0, 1.0);
+        self.phase = (self.phase.floor() + sub).rem_euclid(CYCLE);
+        self.stage = Stage::Off;
+    }
+
+    /// Where each gear of the sweep starts for what is shown, as a share of the band.
+    fn sweep_from(&self) -> f32 {
+        if self.show == DynoShow::Dwell {
+            DWELL_FROM
+        } else {
+            SWEEP_FROM
+        }
+    }
+
+    /// The loop's lowest revs and the top of its climb, as shares of the band.
+    fn loop_band(&self) -> (f32, f32) {
+        let top = (CLIMB_TO_PCT * self.max_rpm - self.idle_rpm) / (self.max_rpm - self.idle_rpm).max(1.0);
+        let top = top.clamp(0.0, 1.0);
+        (DWELL_FROM.min(top), top)
     }
 }
 
@@ -368,6 +528,14 @@ mod tests {
             }
             assert_eq!(top, max, "idle {idle}, redline {max}");
         }
+    }
+
+    #[test]
+    fn an_engine_too_slow_for_a_limiter_runs_as_the_sample_engine() {
+        // Under `MIN_LIMITER_RPM` no dash has a limiter, so a hold on it would never end.
+        let mut dyno = LiveDynoGenerator::new();
+        dyno.set_engine(Some((100.0, 900.0)), STROBE);
+        assert_eq!(dyno.tick(1.0 / 60.0).engine_max_rpm, LiveDynoGenerator::new().max_rpm);
     }
 
     #[test]

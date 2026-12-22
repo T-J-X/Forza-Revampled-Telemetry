@@ -137,14 +137,16 @@ impl OsdHost {
             .map(|c| (c.idle_rpm.max(0.0), c.redline_rpm))
     }
 
-    /// What the live dyno shows for the focused row: near the top on one of the current car's
-    /// rows, so the shift lights show, and the ordinary sweep on every other.
+    /// What the live dyno shows for the focused row: the dash on its limiter on the Limiter
+    /// light row, near the top on one of the current car's rows, so the shift lights show, and
+    /// the ordinary sweep on every other.
     #[must_use]
     pub fn dyno_show(&self, cfg: &AppConfig) -> DynoShow {
         if self.ctl.mode() != Mode::Browse {
             return DynoShow::Sweep;
         }
         match self.ctl.focused_row(cfg, &*self.fit) {
+            Some(RowId::LimiterStyle) => DynoShow::Limiter(cfg.limiter_style),
             Some(row) if model::is_revs_row(row) => DynoShow::Dwell,
             _ => DynoShow::Sweep,
         }

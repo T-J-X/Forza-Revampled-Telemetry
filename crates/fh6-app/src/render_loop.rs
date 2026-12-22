@@ -297,7 +297,10 @@ fn dyno_frame(dyno: &mut LiveDynoGenerator, dt: f32, last_raced_car: i32) -> FH6
     }
 }
 
-/// Tells the dyno which engine to run on and what the OSD's focused row wants to see.
+/// Tells the dyno which engine to run on (the current car's when the OSD knows it, else its
+/// sample engine) and what the OSD's focused row wants to see. Called on every frame, whether
+/// the dyno is drawn or not: a closed menu asks for the ordinary sweep, so the Limiter light's
+/// rounds start again when the menu reopens on that row.
 fn steer_dyno(dyno: &mut LiveDynoGenerator, osd: &OsdHost, osd_open: bool, cfg: &AppConfig) {
     let show = if osd_open { osd.dyno_show(cfg) } else { DynoShow::Sweep };
     dyno.set_engine(osd.dyno_engine(), show);
@@ -1175,11 +1178,9 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         }
         let live_preview = osd_open;
         let synthetic = uses_dyno(bypass, live_preview, fresh, race_on);
+        steer_dyno(&mut dyno, &osd.host, osd_open, &base_cfg);
         let synth_data;
         let data = if synthetic {
-            // The dyno runs on the current car's revs when the OSD knows them (its sample
-            // engine otherwise), and near the top while one of the car's revs rows has focus.
-            steer_dyno(&mut dyno, &osd.host, osd_open, &base_cfg);
             synth_data = dyno_frame(&mut dyno, dt.as_secs_f32(), last_car_ordinal);
             &synth_data
         } else {

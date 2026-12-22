@@ -83,7 +83,8 @@ pub struct AnimTargets {
     pub scroll: f32,
     /// The focus echo's lift (1 on a camera row, else 0).
     pub echo_lift: f32,
-    /// Calm motion (`ReducedFlash`): no stretch, no energise light and no breathing.
+    /// Calm motion (the Breath or Steady limiter style): no stretch, no energise light and no
+    /// breathing.
     pub calm: bool,
     /// The live cluster's rpm as a fraction of the limiter (0..1), which the platter's light
     /// breathes with.

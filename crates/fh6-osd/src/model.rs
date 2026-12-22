@@ -180,7 +180,7 @@ pub enum RowId {
     Relearn,
     /// The Every car shift point: Auto, or a share of each car's redline.
     ShiftPoint,
-    /// 10 Hz strobe or gentle pulse.
+    /// Every dash's limiter light: 10 Hz strobe or 2 Hz breath (Steady only from a file today).
     LimiterStyle,
     /// Factory, custom, random.
     ColourMode,
@@ -834,7 +834,6 @@ pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
         RowId::CharmSwing => "One choice for every charm; Still parks it",
         RowId::Weather => "Auto follows the game; one choice for all dashes",
         RowId::ShiftPoint => "Auto: each car's own \u{b7} a % here replaces learned ones",
-        RowId::LimiterStyle => "Breathes at 2 Hz instead of the 10 Hz strobe; never off",
         RowId::FactorySwatches => "From the car's brand colours",
         RowId::Reroll => "Right rolls a new palette and keeps it",
         RowId::PaletteLock => "Off: a new palette for every car",
@@ -855,6 +854,15 @@ pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
 /// current car's rows say where their values come from and how to change them.
 pub fn help_line(row: RowId, ctx: Ctx<'_>, out: &mut Line) -> bool {
     out.clear();
+    if row == RowId::LimiterStyle && !ctx.edit.profile_override {
+        // What the chosen light does; the live view shows it on the limiter meanwhile.
+        let light = match ctx.cfg.limiter_style {
+            LimiterStyle::Strobe => "Flashes ten times a second on the limiter",
+            LimiterStyle::Breath => "Swells twice a second on the limiter, never dark",
+            LimiterStyle::Steady => "Stays fully lit on the limiter; nothing flashes",
+        };
+        return out.write_str(light).is_ok();
+    }
     if !is_revs_row(row) {
         return help(row, ctx.edit).is_some_and(|h| out.write_str(h).is_ok());
     }
