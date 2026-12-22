@@ -119,7 +119,7 @@ const TAB_HALF: f32 = 0.0445;
 const TAB_FROM: f32 = 0.489;
 
 /// The rev figures' ring (a share of R).
-const FIGURE_RING: f32 = 0.522;
+pub(super) const FIGURE_RING: f32 = 0.522;
 /// A cut figure's black filling and the light on its far wall (offset, level), and the dark seam round one that
 /// reaches over a tab's edge (width, px).
 const CUT_FILL: u32 = 0x0E_0F11;
@@ -719,8 +719,8 @@ impl BugattiTourbillon {
                 Setting::Ring => raised(p, pos, 0.0, text, &style),
                 Setting::Edge => {
                     let seam = style.paint(Color::rgb_u32(CUT_FILL));
-                    for k in 0..8 {
-                        p.text(at(pos, SEAM, k as f32 * 45.0), text, &seam);
+                    for step in 0..8 {
+                        p.text(at(pos, SEAM, step as f32 * 45.0), text, &seam);
                     }
                     raised(p, pos, 0.0, text, &style);
                 }
@@ -738,8 +738,8 @@ impl BugattiTourbillon {
     /// The line on the ring's polished inner bezel: white from 0 to the rev hand, at most to the red one (references
     /// 01 and 07), and red from the live shift rpm to the end of the scale (RL15, `zone.rs`). The white one comes up to
     /// full at the shift point, so the held shift is the brightest picture, and turns red with the ring on the limiter.
-    /// The red one, rest: the printed line. Build-up: brighter in three steps. Shift: full, with its halo. Limiter: held full, and only its
-    /// last [`zone::TIP_PX`] flash white over dark steel (RL13).
+    /// The red one, rest: the printed line. Build-up: brighter in three steps. Shift: full, with its halo. Limiter:
+    /// held full, and only its last [`zone::TIP_PX`] flash white over dark steel (RL13).
     fn draw_line(&self, p: &mut Painter<'_>, pal: &Palette) {
         let band_rpm = self.band();
         let (from, hand) = (self.scale.angle(0.0), self.light_deg());
@@ -847,7 +847,10 @@ impl BugattiTourbillon {
         } else {
             GEAR_CAP
         };
-        self.gear.draw(p, GEAR_AT, self.faces.gear, cap, pal);
+        // The car's display swaps its digit in place. The shared entry slide is made for a gear six times as tall: it
+        // took this one over the lens's polished rim (code render of 2026-12-22, the first frames of an upshift).
+        let (slide, _) = self.gear.entry();
+        self.gear.draw(p, GEAR_AT - vec2(0.0, slide), self.faces.gear, cap, pal);
         let style = centred(self.faces.speed, SPEED_CAP, pal.roles.ink)
             .tabular()
             .tracking(SPEED_TRACKING);

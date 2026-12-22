@@ -661,15 +661,15 @@ mod tests {
             // No figure is lost on the bright steel of an upper tab: it is cut into it, or has a seam round it.
             for k in (0..=s.top_k).step_by(s.numeral_step() as usize) {
                 let deg = s.angle(k as f32 * 1000.0);
-                let off = (deg.abs() - 45.0).abs().to_radians() * 0.522 * R;
+                let off = (deg.abs() - 45.0).abs().to_radians() * draw::FIGURE_RING * R;
                 match draw::setting(deg, if k < 10 { 1 } else { 2 }) {
                     draw::Setting::Tab => assert!(off < 2.4 && k < 10, "limiter {lim}: {k} is cut off the tab"),
                     draw::Setting::Edge => assert!(off < 18.0, "limiter {lim}: {k} has a seam on the ring"),
                     draw::Setting::Ring => assert!(off > 14.0, "limiter {lim}: {k} lies on a tab"),
                 }
             }
-            // Numeral spacing along the ring at 0.522 R stays over 18 px.
-            let spacing = (0.522 * R) * (s.deg_per_k * s.numeral_step() as f32).to_radians();
+            // Numeral spacing along the figures' ring stays over 18 px.
+            let spacing = (draw::FIGURE_RING * R) * (s.deg_per_k * s.numeral_step() as f32).to_radians();
             assert!(spacing > 18.0, "numerals {spacing} px apart at limiter {lim}");
         }
     }
