@@ -55,9 +55,12 @@ const CAR_FRAME: [f32; 4] = [-96.0, -192.0, 192.0, 384.0];
 const WHEEL_FRAME: [f32; 4] = [-16.0, -32.0, 32.0, 64.0];
 /// One repeat of the kerb, with a margin on either side for its edges.
 const KERB_FRAME: [f32; 4] = [-2.0, -104.0, 48.0, 208.0];
-/// The kerb's render scale: its sprite is small, its paint is not.
+/// Runtime px per car px of every sprite: the largest view, the compact layout, draws the car at
+/// 1.25, so no view enlarges one.
+const DENSITY: f32 = 1.25;
+/// Render px per runtime px of the kerb: its sprite is small, its paint is not.
 const KERB_SCALE: f32 = 8.0;
-/// Margin round the car's shadow (car px), and its resolution (a blur needs no more than half).
+/// Margin round the car's shadows (car px), and car px per px of theirs (a blur needs no more).
 const SHADOW_PAD: usize = 48;
 const SHADOW_DOWN: usize = 2;
 /// Stops under the plates' exposure: a glint eight times over white survives into the 16-bit
@@ -427,7 +430,7 @@ fn scene(look: &Look, name: &str, frame: [f32; 4], scale: f32, turns: &[f32]) ->
 /// The car's plates, one per yaw, and its shadow.
 fn make_car(paths: &Paths, look: &Look, parts: &[Body], work: &Path, out: &Path, book: &mut Book) -> Result<()> {
     let turns = look.turns();
-    let mut s = scene(look, "drift_glass_car", CAR_FRAME, look.scale, &turns);
+    let mut s = scene(look, "drift_glass_car", CAR_FRAME, look.scale * DENSITY, &turns);
     for p in parts {
         s.add(p.part(look, Lamps::Day));
     }
@@ -446,7 +449,7 @@ fn make_car(paths: &Paths, look: &Look, parts: &[Body], work: &Path, out: &Path,
         return Ok(());
     };
     book.rows.push(format!(
-        "| `car_00.png` to `car_{:02}.png` | the drift coupé from above, nose up, one plate per {}° of yaw under a studio that stays put (sRGB, straight alpha); covers x {}..{}, y {}..{} car px round the car's centre, {PX_PER_M} px per metre; turns about ({}, {}) | {}x{} each | {} KB together | blender:hero (drift_glass::car, Cycles {} samples, ortho at {} px per 4K px, highlights rolled off from {} to {}, box-filtered to 1:1 and sharpened {}) | MIT (asset-forge) | the hero: turned by the slip angle, the two nearest plates cross-faded. Masters `hero_drift_glass_car/beauty_*.png` |",
+        "| `car_00.png` to `car_{:02}.png` | the drift coupé from above, nose up, one plate per {}° of yaw under a studio that stays put (sRGB, straight alpha); covers x {}..{}, y {}..{} car px round the car's centre, {PX_PER_M} px per metre; turns about ({}, {}) | {}x{} each | {} KB together | blender:hero (drift_glass::car, Cycles {} samples, ortho at {} px per runtime px and {DENSITY} runtime px per car px, highlights rolled off from {} to {}, box-filtered and sharpened {}) | MIT (asset-forge) | the hero: turned by the slip angle, the two nearest plates cross-faded. Masters `hero_drift_glass_car/beauty_*.png` |",
         plates.len() - 1,
         look.step,
         CAR_FRAME[0],
@@ -464,14 +467,19 @@ fn make_car(paths: &Paths, look: &Look, parts: &[Body], work: &Path, out: &Path,
         look.car.cap,
         look.car.sharpen,
     ));
-    let dark = shadow(first);
-    let bytes = img::save_png(&dark, &out.join("car_shadow.png"), false, true)?;
-    book.rows.push(format!(
-        "| `car_shadow.png` | the car's soft shadow: its silhouette blurred, black, straight alpha; the sprite's frame and {SHADOW_PAD} px round it | {}x{} | {} KB | asset-forge (drift_glass::shadow, from `car_00.png`'s alpha) | MIT (asset-forge) | turns with the car, offset on the screen away from the light |",
-        dark.w,
-        dark.h,
-        bytes / 1024,
-    ));
+    let used = [
+        "turns with the car, offset on the screen away from the light",
+        "turns with the car, no offset: it parts the car from the road all round",
+    ];
+    for ((name, dark), used) in ["car_shadow", "car_contact"].into_iter().zip(shadows(first)).zip(used) {
+        let bytes = img::save_png(&dark, &out.join(format!("{name}.png")), false, true)?;
+        book.rows.push(format!(
+            "| `{name}.png` | the car's silhouette blurred, black, straight alpha; the sprite's frame and {SHADOW_PAD} car px round it, one px per {SHADOW_DOWN} car px | {}x{} | {} KB | asset-forge (drift_glass::shadows, from `car_00.png`'s alpha) | MIT (asset-forge) | {used} |",
+            dark.w,
+            dark.h,
+            bytes / 1024,
+        ));
+    }
     img::save_png(
         &sheet(&plates, &turns),
         &ensure(work.join("sheets"))?.join("car.png"),
@@ -483,7 +491,7 @@ fn make_car(paths: &Paths, look: &Look, parts: &[Body], work: &Path, out: &Path,
 
 /// The brake lamps' light alone, as it falls on the lamps, the wing and the diffuser.
 fn make_brake(paths: &Paths, look: &Look, parts: &[Body], work: &Path, out: &Path, book: &mut Book) -> Result<()> {
-    let mut s = scene(look, "drift_glass_brake", CAR_FRAME, look.scale, &[0.0]);
+    let mut s = scene(look, "drift_glass_brake", CAR_FRAME, look.scale * DENSITY, &[0.0]);
     s.passes.emission = true;
     for p in parts {
         s.add(p.part(look, Lamps::Brake));
@@ -528,7 +536,7 @@ fn make_brake(paths: &Paths, look: &Look, parts: &[Body], work: &Path, out: &Pat
 
 /// The light in the cabin at the shift point, through the panes and round the cage.
 fn make_cabin(paths: &Paths, look: &Look, parts: &[Body], work: &Path, out: &Path, book: &mut Book) -> Result<()> {
-    let mut s = scene(look, "drift_glass_cabin", CAR_FRAME, look.scale, &[0.0]);
+    let mut s = scene(look, "drift_glass_cabin", CAR_FRAME, look.scale * DENSITY, &[0.0]);
     s.passes.emission = true;
     for p in parts {
         s.add(p.part(look, Lamps::Cabin));
@@ -554,7 +562,13 @@ fn make_cabin(paths: &Paths, look: &Look, parts: &[Body], work: &Path, out: &Pat
 /// round, so it takes the plate half a circle on.
 fn make_wheel(paths: &Paths, look: &Look, work: &Path, out: &Path, book: &mut Book) -> Result<()> {
     let turns: Vec<f32> = (0..8).map(|i| i as f32 * 45.0).collect();
-    let mut s = scene(look, "drift_glass_wheel", WHEEL_FRAME, look.scale * 2.0, &turns);
+    let mut s = scene(
+        look,
+        "drift_glass_wheel",
+        WHEEL_FRAME,
+        look.scale * 2.0 * DENSITY,
+        &turns,
+    );
     for p in car::wheel() {
         s.add(Body::from(p).part(look, Lamps::Day));
     }
@@ -572,8 +586,8 @@ fn make_wheel(paths: &Paths, look: &Look, work: &Path, out: &Path, book: &mut Bo
     book.rows.push(format!(
         "| `wheel.png` | the right front wheel from above, tread, shoulders and the rim's outer lip and spokes under {}° of camber, eight yaws side by side (45° apart), each {}x{} centred on the steering axis; the left wheel is the plate for yaw + 180°, turned half round | {}x{} | {} KB | blender:hero (drift_glass::wheel) | MIT (asset-forge) | drawn under the car at (±{}, {}) and turned by the steering; {} x {} car px |",
         car::CAMBER,
-        WHEEL_FRAME[2],
-        WHEEL_FRAME[3],
+        atlas.w / 8,
+        atlas.h,
         atlas.w,
         atlas.h,
         bytes / 1024,
@@ -598,7 +612,7 @@ fn make_kerb(paths: &Paths, look: &Look, work: &Path, out: &Path, book: &mut Boo
     for m in &mut part.mats {
         *m = m.clone().set("texture", json!(paint));
     }
-    let mut s = scene(look, "drift_glass_kerb", KERB_FRAME, KERB_SCALE, &[0.0]);
+    let mut s = scene(look, "drift_glass_kerb", KERB_FRAME, KERB_SCALE * DENSITY, &[0.0]);
     s.add(part);
     let r = s.render(paths, &work.join("kerb"))?;
     let Some(beauty) = r.beauty.first() else {
@@ -606,6 +620,9 @@ fn make_kerb(paths: &Paths, look: &Look, work: &Path, out: &Path, book: &mut Boo
     };
     let plate = develop(&img::load(beauty)?, look.kerb, KERB_SCALE);
     println!("    kerb: {}", Levels::of(&plate));
+    let fast = kerb_streak(&plate);
+    println!("    kerb at speed: {}", Levels::of(&fast));
+    let streak = img::save_png(&fast, &out.join("kerb_fast.png"), false, true)?;
     let bytes = img::save_png(&plate, &out.join("kerb.png"), false, true)?;
     book.rows.push(format!(
         "| `kerb.png` | a circuit kerb from above, the road on its left: ribbed blocks in worn red and white paint; one repeat along y ({} px, four blocks of 0.65 m), {} px wide with a 2 px margin | {}x{} | {} KB | blender:hero (drift_glass::kerb) over comfyui:kerb_paint | MIT (asset-forge); CreativeML Open RAIL++-M output (SDXL) | the learned kerb beside the car. Master `hero_drift_glass_kerb/beauty_0.png` |",
@@ -614,6 +631,12 @@ fn make_kerb(paths: &Paths, look: &Look, work: &Path, out: &Path, book: &mut Boo
         plate.w,
         plate.h,
         bytes / 1024,
+    ));
+    book.rows.push(format!(
+        "| `kerb_fast.png` | the same kerb from 20 mph on: every column averaged over one red and one white block, so nothing in it can strobe, with the scuffs drawn out along it; covers the same repeat | {}x{} | {} KB | asset-forge (drift_glass::kerb_streak, from `kerb.png`) | as `kerb.png` | cross-faded with `kerb.png` by speed |",
+        fast.w,
+        fast.h,
+        streak / 1024,
     ));
     book.masters.push((beauty.clone(), "kerb, one repeat".into()));
     Ok(())
@@ -795,6 +818,48 @@ fn still(paths: &Paths, p: &Picture, base: &Path, dir: &Path) -> Result<PathBuf>
     Ok(out)
 }
 
+/// The kerb at speed: every column averaged over exactly one red and one white block, so no step is
+/// left between the paints, however the repeat is cut. What differs from column to column (scuffs,
+/// chips) is a fraction of its strength after that, so it is stretched about its neighbours' mean.
+fn kerb_streak(plate: &Img) -> Img {
+    const ROWS: usize = 26;
+    const SPREAD: usize = 7;
+    const STRETCH: f32 = 2.2;
+    let (w, h) = (plate.w, plate.h);
+    let pair = (h / 2).max(1);
+    // Premultiplied light, summed over the pair of blocks that starts at each row.
+    let mean = |x: usize, y0: usize| {
+        let mut sum = [0.0_f32; 4];
+        for y in (0..pair).map(|i| (y0 + i) % h) {
+            let a = plate.get(x, y, 3);
+            for (ch, s) in sum.iter_mut().enumerate().take(3) {
+                *s += img::srgb_decode(plate.get(x, y, ch)) * a;
+            }
+            sum[3] += a;
+        }
+        let a = sum[3].max(1e-4);
+        ([sum[0] / a, sum[1] / a, sum[2] / a], sum[3] / pair as f32)
+    };
+    let mut out = Img::from_fn(w, ROWS, 4, |_, _| [0.0; 4]);
+    for row in 0..ROWS {
+        let columns: Vec<_> = (0..w).map(|x| mean(x, row * h / ROWS)).collect();
+        for x in 0..w {
+            let (rgb, a) = columns[x];
+            let near = &columns[x.saturating_sub(SPREAD)..(x + SPREAD + 1).min(w)];
+            let light = |c: [f32; 3]| img::luma(c[0], c[1], c[2]);
+            let (sum, weight) = near
+                .iter()
+                .fold((0.0, 1e-4), |(s, n), (c, a)| (s + light(*c) * a, n + a));
+            let k = (1.0 + STRETCH * (light(rgb) / (sum / weight).max(1e-4) - 1.0)).clamp(0.6, 1.5);
+            for (ch, v) in rgb.into_iter().enumerate() {
+                out.set(x, row, ch, img::srgb_encode(v * k));
+            }
+            out.set(x, row, 3, a);
+        }
+    }
+    out
+}
+
 /// The road at rest and at speed, from the asphalt master: grey, pressed to a dark range that
 /// keeps its grain, a quarter of the master's size; and the same with its columns smeared.
 fn roads(src: &Img) -> (Img, Img) {
@@ -949,25 +1014,25 @@ fn cabin(src: &Img, scale: f32) -> Img {
     })
 }
 
-/// The car's shadow: a wide soft one and a tight one under the sills, from its silhouette.
-fn shadow(plate: &Img) -> Img {
-    let (w, h) = (
-        (plate.w + 2 * SHADOW_PAD) / SHADOW_DOWN,
-        (plate.h + 2 * SHADOW_PAD) / SHADOW_DOWN,
-    );
-    let mut cover = vec![0.0_f32; w * h];
-    for (i, v) in cover.iter_mut().enumerate() {
-        let (x, y) = ((i % w) * SHADOW_DOWN, (i / w) * SHADOW_DOWN);
-        if x >= SHADOW_PAD && y >= SHADOW_PAD && x - SHADOW_PAD < plate.w && y - SHADOW_PAD < plate.h {
-            *v = plate.get(x - SHADOW_PAD, y - SHADOW_PAD, 3);
-        }
-    }
+/// The car's two shadows, from its silhouette: the wide soft one, and the dark line where it stands
+/// on the road, darkest under the sills and gone 12 car px (15 cm) out.
+fn shadows(plate: &Img) -> [Img; 2] {
+    let px = plate.w as f32 / CAR_FRAME[2];
+    let size = |i: usize| (CAR_FRAME[i] as usize + 2 * SHADOW_PAD) / SHADOW_DOWN;
+    let (w, h) = (size(2), size(3));
+    let cover: Vec<f32> = (0..w * h)
+        .map(|i| {
+            let car = |v: usize| ((v as f32 + 0.5) * SHADOW_DOWN as f32 - SHADOW_PAD as f32) * px;
+            let (x, y) = (car(i % w), car(i / w));
+            if x < 0.0 || y < 0.0 || x >= plate.w as f32 || y >= plate.h as f32 {
+                return 0.0;
+            }
+            plate.sample(x, y, 3, false)
+        })
+        .collect();
     let soft = |r: usize| (0..3).fold(cover.clone(), |f, _| img::box_blur_wrap(&f, w, h, r));
-    let (wide, tight) = (soft(8), soft(2));
-    Img::from_fn(w, h, 4, |x, y| {
-        let i = y * w + x;
-        [0.0, 0.0, 0.0, (0.55 * wide[i] + 0.45 * tight[i]).clamp(0.0, 1.0)]
-    })
+    let black = |v: &[f32], k: f32| Img::from_fn(w, h, 4, |x, y| [0.0, 0.0, 0.0, (k * v[y * w + x]).clamp(0.0, 0.95)]);
+    [black(&soft(9), 0.9), black(&soft(2), 1.5)]
 }
 
 /// Linear luminance of a plate's covered pixels: what the static caps are checked against.
@@ -1151,6 +1216,52 @@ mod tests {
         assert!((at(96, 190) - 1.0).abs() < 0.02);
         assert!(at(61, 121) < 0.6 && at(61, 121) > 0.3);
         assert!(at(20, 20) < 1e-4);
+    }
+
+    #[test]
+    fn the_kerb_at_speed_keeps_no_step_between_its_paints() {
+        // Red and white blocks with a scuff down one column, and a clear margin.
+        let plate = Img::from_fn(60, 260, 4, |x, y| {
+            let paint = if (y / 65) % 2 == 0 {
+                [0.6, 0.1, 0.1]
+            } else {
+                [0.7, 0.7, 0.68]
+            };
+            let k = if x == 30 { 0.7 } else { 1.0 };
+            let a = if (3..57).contains(&x) { 1.0 } else { 0.0 };
+            [paint[0] * k, paint[1] * k, paint[2] * k, a]
+        });
+        let fast = kerb_streak(&plate);
+        assert_eq!(fast.w, plate.w);
+        let level = |x: usize, y: usize| {
+            let c = |ch: usize| img::srgb_decode(fast.get(x, y, ch));
+            img::luma(c(0), c(1), c(2))
+        };
+        for x in 4..56 {
+            let column: Vec<f32> = (0..fast.h).map(|y| level(x, y)).collect();
+            let (lo, hi) = column
+                .iter()
+                .fold((f32::MAX, 0.0_f32), |(lo, hi), v| (lo.min(*v), hi.max(*v)));
+            assert!(hi - lo < 0.01 * hi, "column {x}: {lo} to {hi}");
+        }
+        // The scuff stays, stronger than its share, and the margin stays clear.
+        assert!(level(30, 5) < 0.7 * level(20, 5), "{} {}", level(30, 5), level(20, 5));
+        assert!(fast.get(0, 5, 3) < 1e-3 && fast.get(30, 5, 3) > 0.99);
+    }
+
+    #[test]
+    fn the_contact_shadow_hugs_the_car_and_the_soft_one_reaches_further() {
+        let on = |x: usize, y: usize| (60..180).contains(&x) && (60..420).contains(&y);
+        let plate = Img::from_fn(240, 480, 4, |x, y| [0.1, 0.1, 0.1, if on(x, y) { 1.0 } else { 0.0 }]);
+        let [soft, contact] = shadows(&plate);
+        assert_eq!((soft.w, soft.h), (contact.w, contact.h));
+        // Car px from the sprite's left edge, half way down the car.
+        let at = |s: &Img, x: f32| s.sample((x + SHADOW_PAD as f32) / SHADOW_DOWN as f32, s.h as f32 / 2.0, 3, false);
+        // The side stands at car px 48. There the contact shadow is at its darkest that shows, half
+        // of its full 1.5 times cover; 14 px out it is gone.
+        assert!((at(&contact, 48.0) - 0.75).abs() < 0.06, "{}", at(&contact, 48.0));
+        assert!(at(&contact, 34.0) < 0.02, "{}", at(&contact, 34.0));
+        assert!(at(&soft, 34.0) > 0.1, "{}", at(&soft, 34.0));
     }
 
     #[test]
