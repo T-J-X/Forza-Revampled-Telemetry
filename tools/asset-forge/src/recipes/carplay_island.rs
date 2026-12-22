@@ -164,10 +164,11 @@ const LEGEND: &str = "RPM \u{d7} 1000";
 const LEGEND_FONT: &str = "assets/fonts/inter-tight/InterTight[wght].ttf";
 
 /// The three dial bodies: name, the crests of the channel's outer and inner wall (4K px), whether
-/// the legend is engraved, whether this run also renders the scale's light.
+/// the legend is engraved, whether this run also renders the scale's light. Both dials of the
+/// full layout share one light, so it comes from the one without the legend, which would catch it.
 const DIALS: [(&str, f32, f32, bool, bool); 3] = [
-    ("rev", 207.9, 127.9, true, true),
-    ("speed", 207.9, 127.9, false, false),
+    ("rev", 207.9, 127.9, true, false),
+    ("speed", 207.9, 127.9, false, true),
     ("compact", 193.0, 139.0, false, true),
 ];
 
@@ -753,6 +754,12 @@ mod tests {
             );
             assert!((b - a - 2e-3).abs() < 1.1e-3, "a step at the knee: {a} to {b}");
         }
+    }
+
+    #[test]
+    fn the_scales_light_never_carries_a_legend() {
+        assert!(DIALS.iter().all(|&(_, _, _, legend, light)| !(legend && light)));
+        assert_eq!(DIALS.iter().filter(|d| d.4).count(), 2);
     }
 
     #[test]

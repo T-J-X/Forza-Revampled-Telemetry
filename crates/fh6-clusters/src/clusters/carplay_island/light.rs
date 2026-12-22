@@ -14,7 +14,7 @@ use fh6_core::FaceLight;
 use fh6_kit::color::Oklch;
 use fh6_kit::{deg, vec2, Color, Gradient, Palette, Vec2};
 
-/// White in the rendered picture of the scale's light (`light_rev.png`, `light_compact.png`)
+/// White in the rendered picture of the scale's light (`light_speed.png`, `light_compact.png`)
 /// stands for this many times the median of its lit floor (`LIGHT_WHITE` of the recipe), so the
 /// light under it is drawn this much brighter.
 pub(super) const LIGHT_WHITE: f32 = 1.10;

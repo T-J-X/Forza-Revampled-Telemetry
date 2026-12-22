@@ -106,7 +106,7 @@ impl Plates {
             Size::Full => (
                 ["dial_speed_0.png", "dial_speed_1.png", "dial_speed_2.png"],
                 ["dial_rev_0.png", "dial_rev_1.png", "dial_rev_2.png"],
-                "light_rev.png",
+                "light_speed.png",
             ),
             Size::Compact => {
                 let both = ["dial_compact_0.png", "dial_compact_1.png", "dial_compact_2.png"];
