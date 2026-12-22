@@ -53,7 +53,7 @@ pub use anim::{Easing, Hysteresis, Smoothed, Spring, SpringSpec, Strobe, StrobeC
 pub use cluster::{
     auto_shift_cap, effective_shift_rpm, CarRevs, Cluster, ClusterEntry, FontChoice, FrameInput, Gear, Layout,
     LimiterHold, LimiterLatch, LimiterStyle, Logo, LogoZone, PowerUnit, Setup, ShiftSource, SignalSmoother, Signals,
-    SpeedUnit, TripTotals, View, AUTO_SHIFT_WINDOW_RPM, LIMITER_HOLD_S, LIMITER_IN_PCT, LIMITER_OUT_PCT,
+    SpeedUnit, TripTotals, View, AUTO_SHIFT_WINDOW_RPM, BOUNCE_DEPTH, LIMITER_HOLD_S, LIMITER_IN_PCT, LIMITER_OUT_PCT,
     MIN_LIMITER_RPM,
 };
 pub use color::Color;

@@ -294,7 +294,21 @@ impl Signals {
             LimiterStyle::Breath | LimiterStyle::Steady => self.on_limiter || self.limiter_held,
         }
     }
+
+    /// Whether the shift look stays on although the revs dipped under the shift point: the engine
+    /// bounces off its limiter ([`Signals::limiter_held`]) and the revs are still within a bounce
+    /// ([`BOUNCE_DEPTH`]) of it. Without this a shift strip would drop to its build-up colours and
+    /// back several times a second. A driver who lifts gets the normal release a moment later.
+    /// Never with [`Signals::no_shift_cue`].
+    #[must_use]
+    pub fn shift_look_holds(&self) -> bool {
+        self.limiter_held && !self.no_shift_cue && self.rpm >= (1.0 - BOUNCE_DEPTH) * self.limiter_rpm
+    }
 }
+
+/// How far under its limiter a bouncing engine's revs still count as the bounce, as a share of the
+/// limiter: the deepest bounce the review runs is 8% (`fh6_clusters::review::REVS_BOUNCE_PHASES`).
+pub const BOUNCE_DEPTH: f32 = 0.10;
 
 /// The limiter state comes on at this fraction of [`Signals::limiter_rpm`] (the shared fallback
 /// of the rev-limiter spec, S1 and risk 5: the 03 review state, 8,680 of 8,700, still strobes).
@@ -1020,6 +1034,35 @@ mod tests {
             assert!(sig.limiter_light_on(LimiterStyle::Steady), "frame {i}");
         }
         assert!(!Signals::default().limiter_light_on(LimiterStyle::Steady));
+    }
+
+    #[test]
+    fn the_shift_look_stays_through_a_bounce_and_goes_when_the_driver_lifts() {
+        let (t, cfg) = (Tokens::default(), AppConfig::default());
+        let at = |s: &mut SignalSmoother, gear: u8, rpm: f32| {
+            let data = FH6TelemetryData {
+                gear,
+                ..packet(rpm, 8700.0)
+            };
+            s.update(&data, &cfg, &t, 1.0 / 60.0)
+        };
+        let mut s = SignalSmoother::new();
+        // Under the limiter nothing holds, past the shift point or not.
+        assert!(!at(&mut s, 4, 8000.0).shift_look_holds());
+        for i in 0..60 {
+            let cut = (i as f32 / 60.0 * 8.0).fract() >= 0.4;
+            let sig = at(&mut s, 4, 8690.0 * if cut { 0.92 } else { 1.0 });
+            assert!(sig.shift_look_holds(), "frame {i}");
+        }
+        // Lifting: the revs fall through the bounce's depth, long before the half second is over.
+        let sig = at(&mut s, 4, 0.89 * 8700.0);
+        assert!(sig.limiter_held && !sig.shift_look_holds());
+        // No gear left to shift to: the limiter look holds, the shift look never shows.
+        let top = Signals {
+            no_shift_cue: true,
+            ..at(&mut s, 4, 8690.0)
+        };
+        assert!(top.limiter_held && !top.shift_look_holds());
     }
 
     #[test]

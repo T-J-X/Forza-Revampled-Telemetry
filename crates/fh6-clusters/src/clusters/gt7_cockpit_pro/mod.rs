@@ -216,7 +216,9 @@ impl RevArch {
         // RL17: with no gear to shift to (`no_shift_cue`) neither the warning stage nor the shift
         // state shows; the limiter still does.
         let cue = !sig.no_shift_cue;
-        self.over = known && (self.limiter || (cue && rpm >= if self.over { shift - h } else { shift }));
+        // Between two bounces off the limiter the shift state stays.
+        self.over = known
+            && (self.limiter || sig.shift_look_holds() || (cue && rpm >= if self.over { shift - h } else { shift }));
         let stage = palette.stages[2] * shift;
         self.alert = known && (self.over || (cue && rpm >= if self.alert { stage - h } else { stage }));
         self.mark = known.then(|| (shift / max).clamp(0.0, 1.0));

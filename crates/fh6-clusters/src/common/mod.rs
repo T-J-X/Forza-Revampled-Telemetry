@@ -161,6 +161,8 @@ impl ShiftLights {
     /// strobe, the 2 Hz breath or the steady lamp at its full level; the breath and the steady lamp
     /// also hold while [`Signals::limiter_held`] does ([`Signals::limiter_light_on`]), so an engine
     /// that bounces off its limiter neither starts the breath again nor flashes the strip.
+    /// Between two bounces the strobe style shows the steady shift lamp
+    /// ([`Signals::shift_look_holds`]), not the build-up stages.
     #[allow(clippy::too_many_arguments)]
     pub fn update_split(
         &mut self,
@@ -190,7 +192,7 @@ impl ShiftLights {
         }
         self.over_shift = if shift_rpm < 1.0 {
             on_limiter
-        } else if on_limiter || rpm >= shift_rpm {
+        } else if on_limiter || rpm >= shift_rpm || sig.shift_look_holds() {
             true
         } else if rpm < shift_rpm - hysteresis {
             false

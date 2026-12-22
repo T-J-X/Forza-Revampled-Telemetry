@@ -242,7 +242,9 @@ impl RevBar {
             0.0
         };
         self.limiter = known && sig.limiter_light_on(self.style);
-        self.over = known && (self.limiter || (cue && shift >= if self.over { 1.0 - h } else { 1.0 }));
+        // Between two bounces off the limiter the shift state stays: the bar is full and steady.
+        self.over = known
+            && (self.limiter || sig.shift_look_holds() || (cue && shift >= if self.over { 1.0 - h } else { 1.0 }));
         let stage = palette.stages[2];
         self.alert = known && (self.over || (cue && shift >= if self.alert { stage - h } else { stage }));
         // GT7's strip: dark below the alert, lit across the alert range, full while it strobes.

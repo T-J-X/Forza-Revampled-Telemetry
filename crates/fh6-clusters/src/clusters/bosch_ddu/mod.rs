@@ -790,7 +790,8 @@ impl TopLeds {
         } else {
             frac >= 1.0
         };
-        let over = limiter || (known && cue && crossed);
+        // Between two bounces off the limiter the strip keeps its steady shift look.
+        let over = limiter || (known && cue && (crossed || sig.shift_look_holds()));
         self.strobe_t = if limiter && self.limiter {
             self.strobe_t + dt
         } else {

@@ -8,7 +8,7 @@
 use crate::registry;
 use crate::review::{
     held_sequence_frame, revs_bounce_frame, revs_car, DriveContext, Driver, HELD_LIMITER_FRAMES, HELD_SEQUENCE_FRAMES,
-    REVS_BOUNCE_FRAMES, REVS_BOUNCE_PHASES, SEQUENCE_DT,
+    REVS_BOUNCE_FRAMES, REVS_BOUNCE_PHASES, REVS_CUT_RPM, SEQUENCE_DT,
 };
 use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData, LimiterStyle};
 use fh6_kit::cluster::Setup;
@@ -157,7 +157,8 @@ pub(crate) fn assert_follows_the_limiter_style<C: Cluster>(
 /// The dash's limiter light runs through an engine's bounce off the limiter (3, 5 and 8%, and 5%
 /// in the top gear; [`revs_bounce_frame`]), for a dash on the car-aware revs. In Steady no light of
 /// `lights` changes at all; the breath runs on from the first limiter frame: no light goes dark or
-/// jumps (rev-limiter spec, the note under RL13).
+/// jumps (rev-limiter spec, the note under RL13). In Strobe the light between two bounces is the
+/// steady light of the shift point, never a build-up colour.
 pub(crate) fn assert_holds_through_a_bounce<C: Cluster>(
     theme: ClusterTheme,
     make: impl Fn(&mut Setup<'_>) -> C,
@@ -197,4 +198,32 @@ pub(crate) fn assert_holds_through_a_bounce<C: Cluster>(
         });
         assert!(last.is_some(), "{theme}: {style}: no bounce frame was seen");
     }
+    let shown = |c: &Option<Color>| c.map_or(0.0, |c| c.luminance() * c.a);
+    let bounces = REVS_BOUNCE_PHASES[0].start..REVS_BOUNCE_PHASES[2].end;
+    let (mut shift, mut seen) = (Vec::new(), 0_u32);
+    drive_bounce(theme, &make, LimiterStyle::Strobe, |i, dash, pal| {
+        let rpm = revs_bounce_frame(i).current_engine_rpm;
+        if rpm >= fh6_kit::LIMITER_OUT_PCT * REVS_CUT_RPM {
+            return;
+        }
+        let now = lights(dash, pal);
+        if i < bounces.start {
+            // The last frame before the limiter: past the shift point, steady.
+            shift = now;
+        } else if bounces.contains(&i) {
+            seen += 1;
+            assert!(
+                now.iter()
+                    .zip(&shift)
+                    // A light that is dark at the shift point is the limiter's own: it holds.
+                    .filter(|(_, s)| shown(s) > 0.0)
+                    .all(|(n, s)| (shown(n) - shown(s)).abs() <= 0.02 * shown(s)),
+                "{theme}: between two bounces, frame {i} at {rpm:.0} rpm, {now:?} is not the shift light {shift:?}"
+            );
+        }
+    });
+    assert!(
+        seen > 30 && shift.iter().any(|c| shown(c) > 0.0),
+        "{theme}: the shift light was seen"
+    );
 }
