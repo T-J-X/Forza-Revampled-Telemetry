@@ -23,6 +23,10 @@ pub(super) const SCALE_TICKS: usize = 21;
 /// See [`SCALE_TICKS`].
 pub(super) const SCALE_MAJOR_EVERY: usize = 5;
 
+/// How far round from 9 and 3 o'clock the limiter's red dots reach in the gap (degrees): their light
+/// is gone just inside the crescents' tips.
+const GAP_HALF_DEG: f32 = 58.0;
+
 /// Geometry of the cockpit view.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Geom {
@@ -141,6 +145,9 @@ pub(super) struct Geom {
     pub dish_rect: Rect,
     /// The margin the lens plate keeps round its widget.
     pub lens_margin: f32,
+    /// The limiter's cell, one a side in the gap at 9 and 3 o'clock: the size of its dark bed, which
+    /// ends before the red line on the crescent's edge.
+    pub cell_bed: Vec2,
 }
 
 impl Geom {
@@ -221,6 +228,7 @@ impl Geom {
             max: Vec2 { x: -422.0, y: 26.0 },
         },
         lens_margin: 12.0,
+        cell_bed: Vec2 { x: 18.0, y: 42.0 },
     };
 
     /// Angle (screen convention) of the left crescent at fill `t` (0 = bottom tip, 1 = top tip).
@@ -235,6 +243,36 @@ impl Geom {
         let (r, w) = (self.crescent_r, self.crescent_w);
         let d = (r * r - (r - w) * (r - w)) / (2.0 * (r - w - r * self.crescent_half.cos()));
         (d, r - w + d)
+    }
+
+    /// How far above and below the tunnel's middle the red dots in the gap reach.
+    pub(super) fn gap_top(&self) -> f32 {
+        self.crescent_r * GAP_HALF_DEG.to_radians().sin()
+    }
+
+    /// The gap between the tunnel and a crescent, `dy` from the tunnel's middle: the distances from
+    /// its axis where it starts (2.5 px outside the tube) and ends (4 px before the crescent). It
+    /// starts past its end where there is no gap.
+    pub(super) fn gap(&self, dy: f32) -> (f32, f32) {
+        let tube = self.crescent_r - self.crescent_w - self.ring_inset + 2.5;
+        let (d, r) = self.lune();
+        let r = r - 4.0;
+        let near = (tube * tube - dy * dy).max(0.0).sqrt();
+        let far = (r * r - dy * dy).max(0.0).sqrt() - d;
+        (near.max(dy.abs() / GAP_HALF_DEG.to_radians().tan()), far)
+    }
+
+    /// The light of the dots `dy` from the tunnel's middle: 1 at 9 and 3 o'clock, 0 at the ends.
+    pub(super) fn gap_level(&self, dy: f32) -> f32 {
+        let (near, far) = self.gap(dy);
+        let a = dy.abs().atan2(0.5 * (near + far)).to_degrees() / GAP_HALF_DEG;
+        (a.min(1.0) * core::f32::consts::FRAC_PI_2).cos().powi(2)
+    }
+
+    /// The middle of the limiter's cell on `side`: in the gap at 9 or 3 o'clock.
+    pub(super) fn cell(&self, side: f32) -> Vec2 {
+        let (near, far) = self.gap(0.0);
+        self.tunnel + vec2(side * 0.5 * (near + far), 0.0)
     }
 
     /// Thickness of the crescent along its ray at fill `t`: 0 at the tips, `crescent_w` in the

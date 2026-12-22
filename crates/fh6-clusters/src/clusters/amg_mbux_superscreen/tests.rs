@@ -1,7 +1,7 @@
 use super::geom::{Geom, CRESCENT_SAMPLES, RINGS, SKY_SAMPLES};
 use super::hardware::crescent_polygon;
 use super::*;
-use fh6_kit::Tokens;
+use fh6_kit::{LimiterStyle, Tokens};
 use std::path::Path;
 
 /// The repository's tokens (the AMG palette lives only there, not in `Tokens::default`).
@@ -224,22 +224,22 @@ fn static_parts_stay_under_the_static_light_cap() {
 #[test]
 fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
     let lights = |dash: &AmgMbuxSuperscreen, pal: &Palette| -> Vec<Option<Color>> {
-        vec![dash.drive.limiter.then(|| pal.shift.intensity(dash.drive.strobe_light))]
+        vec![(dash.drive.cell > 0.0).then(|| pal.roles.ink.intensity(dash.drive.cell))]
     };
     let theme = fh6_core::ClusterTheme::AmgMbuxSuperscreen;
     crate::no_gpu::assert_follows_the_limiter_style(theme, AmgMbuxSuperscreen::new, lights);
-    // The shift light: the pale rings, the crescents' edges and the strip, all on one switch.
+    // The near rings, the crescents' edges and the strip, all on one switch.
     let with_shift = |dash: &AmgMbuxSuperscreen, pal: &Palette| -> Vec<Option<Color>> {
         let mut all = lights(dash, pal);
-        all.push(dash.drive.pale().then_some(pal.roles.ink));
+        all.push(dash.drive.late().then(|| dash.cue(pal)));
         all
     };
     crate::no_gpu::assert_holds_through_a_bounce(theme, AmgMbuxSuperscreen::new, with_shift);
     crate::no_gpu::assert_rev_light_stays_through_a_bounce(theme, AmgMbuxSuperscreen::new, |d| d.drive.fill);
 }
 
-/// The shift look, the lines that strobe, the road's reach and the first pale ring on each frame of
-/// the bounce sequence.
+/// The shift or limiter look, the cells' light, the hold and the first hot ring on each frame of the
+/// bounce sequence.
 fn bounce_frames() -> Vec<(bool, bool, bool, f32)> {
     let mut frames = Vec::new();
     crate::no_gpu::drive_bounce(
@@ -248,16 +248,16 @@ fn bounce_frames() -> Vec<(bool, bool, bool, f32)> {
         LimiterStyle::Strobe,
         |_, dash, _| {
             let d = &dash.drive;
-            frames.push((d.pale(), d.limiter, d.held, dash.hot_from()));
+            frames.push((d.late(), d.cell > 0.0, d.held, dash.hot_from()));
         },
     );
     frames
 }
 
 #[test]
-fn the_pale_rings_hold_from_the_shift_point_through_a_bounce() {
-    // Lead Design, 2026-12-22: pale and steady from the shift point on, also while the engine
-    // bounces off its limiter; only the horizon line and the strip follow the limiter itself.
+fn the_near_rings_hold_from_the_shift_point_through_a_bounce() {
+    // Lead Design, 2026-12-22: steady from the shift point on, also while the engine bounces off
+    // its limiter; only the cells follow the limiter itself.
     let frames = bounce_frames();
     let first = frames.iter().position(|f| f.0).expect("the shift point is crossed");
     assert!(
@@ -268,7 +268,7 @@ fn the_pale_rings_hold_from_the_shift_point_through_a_bounce() {
     assert!(frames[first..102].iter().all(|f| f.0), "the shift look drops");
     assert!(frames[12..102].iter().all(|f| f.2), "the road and the underline drop");
     let switches = frames[12..102].windows(2).filter(|w| w[0].1 != w[1].1).count();
-    assert!(switches >= 18, "the limiter's own lines follow the bounce: {switches}");
+    assert!(switches >= 18, "the cells follow the bounce: {switches}");
     // The revs fall in the same gear: gone by the first stage, and no pale ring is left over.
     assert!(!frames[137].0 && !frames[137].2);
     // The top gear: nothing at the shift point (RL17), then the limiter look, held.
@@ -302,4 +302,79 @@ fn a_car_that_shifts_far_under_its_limiter_shows_the_pale_rings_too() {
         assert_eq!(dash.hot_from(), 9.0, "{fill}: the red zone below the shift point");
     }
     assert!(dash.drive.heat() > 0.99, "the heat builds under the shift point");
+}
+
+#[test]
+fn the_shift_is_white_and_the_limiter_is_red_and_holds() {
+    // The board of 2026-12-22 (limiter-style/board/superscreen): the same parts, two colours.
+    let mut looks = Vec::new();
+    crate::no_gpu::drive_bounce(
+        fh6_core::ClusterTheme::AmgMbuxSuperscreen,
+        AmgMbuxSuperscreen::new,
+        LimiterStyle::Strobe,
+        |_, dash, pal| {
+            looks.push((
+                dash.drive.late(),
+                dash.drive.held,
+                dash.drive.pale(),
+                dash.cue(pal),
+                *pal,
+            ))
+        },
+    );
+    let first = looks.iter().position(|l| l.0).expect("the shift point is crossed");
+    let (_, held, pale, cue, pal) = looks[first];
+    assert!(!held && pale, "the shift point comes first");
+    assert_eq!(cue, pal.shift.intensity(EDGE_LIGHT));
+    for (i, (_, held, pale, cue, pal)) in looks.iter().enumerate().take(102).skip(12) {
+        assert!(*held && !*pale, "frame {i}: the limiter look holds");
+        assert_eq!(*cue, pal.roles.warning.intensity(EDGE_LIGHT), "frame {i}");
+    }
+}
+
+#[test]
+fn a_cell_burns_inside_the_gap_and_its_42_px() {
+    let g = Geom::COCKPIT;
+    let heart = CELL_HEART + Vec2::splat(6.4 * CELL_SIGMA);
+    assert!(g.cell_bed.x <= 42.0 && g.cell_bed.y <= 42.0, "{:?}", g.cell_bed);
+    assert!(heart.x <= g.cell_bed.x && heart.y <= g.cell_bed.y, "{heart:?}");
+    let (_, r) = g.lune();
+    let (d, _) = g.lune();
+    for side in [-1.0_f32, 1.0] {
+        let at = g.cell(side);
+        assert_eq!(at.y, g.tunnel.y);
+        for dy in [-0.5 * g.cell_bed.y, 0.0, 0.5 * g.cell_bed.y] {
+            let x = (at.x - g.tunnel.x).abs();
+            let (inner, outer) = (x - 0.5 * g.cell_bed.x, x + 0.5 * g.cell_bed.x);
+            // The tube ends before the bed, and the crescent's line of light starts after it.
+            let (_, tube) = g.ring(RINGS - 1);
+            assert!(inner >= (tube * tube - dy * dy).sqrt(), "{inner} at {dy}");
+            let line = r - EDGE_W * 0.75;
+            assert!(outer <= (line * line - dy * dy).sqrt() - d + 0.05, "{outer} at {dy}");
+        }
+    }
+}
+
+#[test]
+fn the_red_dots_stay_in_the_gap() {
+    let g = Geom::COCKPIT;
+    assert_eq!(g.gap_level(0.0), 1.0);
+    assert!(g.gap_level(g.gap_top()) < 0.01 && g.gap_level(-g.gap_top()) < 0.01);
+    let row = GAP_PITCH * 0.866;
+    let mut most = 0;
+    let rows = (g.gap_top() / row) as i32;
+    for k in -rows..=rows {
+        let dy = k as f32 * row;
+        let (near, far) = g.gap(dy);
+        for shift in [0.0, 0.5] {
+            let Some((x, count)) = dots((near, far), shift) else {
+                continue;
+            };
+            assert!(x - 0.5 * GAP_DOT >= near - 1e-3, "{dy}: {x} under {near}");
+            let last = x + (count - 1) as f32 * GAP_PITCH;
+            assert!(last + 0.5 * GAP_DOT <= far + 1e-3, "{dy}: {last} past {far}");
+            most = most.max(count);
+        }
+    }
+    assert!((4..=16).contains(&most), "{most} dots in the longest row");
 }
