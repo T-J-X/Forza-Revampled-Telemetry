@@ -22,6 +22,21 @@ A dash that draws what it has learned is empty on its first frame, so its review
 
 Everything else (catalog, registry, theme enum, `common/`, the golden harness, the tools) is shared: ask the coordinator in your handover.
 
+## Board
+Penpot page `07 · SimPitWall` (`716abfcb-648b-80e7-8009-10e854822edd`), board r5c. Its sources and renders are in `D:\FH6\dashes\sim_pit_wall\boards\src\r5c\`.
+
+| Frame | Full, 1440 x 590 | Compact, 1200 x 540 |
+|---|---|---|
+| cruise | `58da99c2-7ff2-80ef-8009-226b9c2ba824` | `58da99c2-7ff2-80ef-8009-226c74e75b8f` |
+| build-up | `58da99c2-7ff2-80ef-8009-226bb154cb19` | `58da99c2-7ff2-80ef-8009-226c8d5b60bd` |
+| shift, steady | `58da99c2-7ff2-80ef-8009-226bcd739a8b` | `58da99c2-7ff2-80ef-8009-226c7550ec83` |
+| limiter, strobe on | `58da99c2-7ff2-80ef-8009-226be39d0ffa` | `58da99c2-7ff2-80ef-8009-226c8d989b9e` |
+| limiter, strobe off | `58da99c2-7ff2-80ef-8009-226bff313d64` | `58da99c2-7ff2-80ef-8009-226ce110d731` |
+| drift and braking | `58da99c2-7ff2-80ef-8009-226c1e2ab1f3` | none |
+| 1,480 hp fit | `58da99c2-7ff2-80ef-8009-226c419ec24b` | `58da99c2-7ff2-80ef-8009-226d3b02cc6f` |
+| landing after an upshift | `2b084a70-b62f-8093-8009-227489670432` | `2b084a70-b62f-8093-8009-2274ad00d2ec` |
+| new car, first pull | `af2007a6-b497-803c-8009-233113d51704` | none |
+
 ## Commands
 ```
 cargo run --release -p preview-export -- --cluster SimPitWall

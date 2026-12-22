@@ -53,7 +53,6 @@ Done when: every closing line is answered, each confirmed panel finding is fixed
 
 ## While you wait
 
-- Bring the Penpot page `07 · SimPitWall` from r5b to r5c, full and compact frames.
 - Lay the look test's edges and shadows beside the measures of `ref_14` in [RESEARCH.md](RESEARCH.md) section 1b: joints of 1 to 2 px, one lit edge to each face, two shadows to each moving part.
 - Draft for `HANDOVER.md` the answers to RL1 to RL22 that the board and the tests settle.
 

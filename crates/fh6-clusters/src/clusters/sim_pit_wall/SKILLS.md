@@ -7,7 +7,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 | Step | Load | For this dash |
 |---|---|---|
 | Learning logic | `rust-best-practices`, `instrument-motion` section 6 | Each part in a file with no `Painter`, with tests. Written: `session.rs` and its five parts |
-| Board r5b, full and compact | `fh6-hmi-design-rules`, `automotive-hardware-parity`, `penpot` MCP on one writer | R0 passed on 2026-12-22. The answers that go beyond it are drawn into board r5c; the Penpot page still shows r5b |
+| Board r5b, full and compact | `fh6-hmi-design-rules`, `automotive-hardware-parity`, `penpot` MCP on one writer | R0 passed on 2026-12-22. The answers that go beyond it are in board r5c, on Penpot too. Import a compact zone at scale 2 and double its stroke widths afterwards: Penpot scales the shapes, not the strokes |
 | Stone | `comfyui-hero-textures` | One picture of lapped black diabase, `GRANITE` in the recipe: satin, not polished, crystals 1 to 2 px on screen. The beds are cut from the inside of its 4096 px, so it needs no seamless edge. Two SDXL etches failed here before (seam cross, dot grid, cracks): look at 4x and at 8 times the gain |
 | Plates round 4 | `film-grade-hardware`, `blender-hero-assets` | The table below. Compare at 1:1 with `03-black-titanium-G04621.png`: a thin line of light on the top edge, one soft pool, the rest nearly black |
 | Visual code | `rust-best-practices`, `instrument-motion` | Light and print may be written while the plates wait, on the four terms of `D:\FH6\orchestrators\BRIEFING.md` section 2; no look check, P6, goldens or panel before the plates pass |
