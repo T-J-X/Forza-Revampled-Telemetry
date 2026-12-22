@@ -2852,6 +2852,12 @@ mod tests {
             limiter_style,
             ..AppConfig::default()
         }));
+        // Face light: a help line for each choice, on a dash that has the row.
+        configs.extend(fh6_core::FaceLight::ALL.map(|face_light| AppConfig {
+            cockpit_hud_style: ClusterTheme::T50Floodlit,
+            face_light,
+            ..AppConfig::default()
+        }));
         let mut help_line = Line::new();
         for (cfg, edit) in configs.iter().flat_map(|c| edits.iter().map(move |e| (c, e))) {
             let ctx = Ctx { cfg, edit, fit: &fit };
