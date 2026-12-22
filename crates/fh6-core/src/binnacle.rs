@@ -37,13 +37,13 @@ pub fn dials_covered(cfg: &AppConfig) -> bool {
 }
 
 /// How dark a dimmed display is at the least while a dash stands over it. At 70% black the car's
-/// speed still stands between ours (its best lit digit keeps 1.34:1 on the five measured cars, seen
-/// through the glance blur); at 90% nothing on it reads (1.06:1) and only the shapes are left.
-pub const DIM_LEAST: f32 = 0.9;
+/// speed still stands between ours: its best lit digit keeps 1.34:1 on the five measured cars, seen
+/// through the glance blur. At 90% (1.06:1) the Subaru's sunlit dial can still be read up close; at
+/// 95% (1.03:1) only the shapes are left.
+pub const DIM_LEAST: f32 = 0.95;
 
 /// The black over the car's display under a dash, for a cover of `strength` (0 to 1): from
-/// [`DIM_LEAST`] just above 0 to all of it at 1, so that every step of the driver's setting shows.
-/// 0 stays 0: no cover.
+/// [`DIM_LEAST`] just above 0 to all of it at 1. 0 stays 0: no cover.
 #[must_use]
 pub fn dimmed(strength: f32) -> f32 {
     if strength > 0.0 {
