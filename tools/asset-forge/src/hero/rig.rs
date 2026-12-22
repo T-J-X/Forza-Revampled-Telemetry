@@ -182,6 +182,20 @@ impl Rig {
         }
     }
 
+    /// Adds something bright for the metal to mirror: four big soft lights round a plate `span` px
+    /// across. Machined edges, rolled rims and lips show only what stands round them, and in the hero
+    /// rig's dark studio they go black (94 % of KoenigseggGyro's rounded shoulder did). They turn with
+    /// the swing like the rest. Bright metal under this rig belongs at an exposure of about -4.5
+    /// stops, or -3 for a named real part whose highlights may reach 0.75.
+    #[must_use]
+    pub fn surround(mut self, span: f32) -> Self {
+        let s = span.max(100.0);
+        for (name, az) in [("cyc_n", -90.0), ("cyc_e", 0.0), ("cyc_s", 90.0), ("cyc_w", 180.0)] {
+            self.lights.push(Light::soft(name, az, 30.0, s * 2.2, s * 1.3, 0.30));
+        }
+        self
+    }
+
     /// Aims the rig at `(x, y)` local px, height `z` px.
     #[must_use]
     pub fn at(mut self, x: f32, y: f32, z: f32) -> Self {
@@ -234,5 +248,17 @@ mod tests {
         assert!(r.lights.iter().any(|l| l.el < 20.0 && l.strip));
         let j = r.to_json();
         assert_eq!(j["lights"].as_array().map(Vec::len), Some(5));
+    }
+
+    #[test]
+    fn the_surround_stands_on_all_four_sides_and_the_key_stays_first() {
+        let r = Rig::hero(500.0, -135.0).surround(500.0);
+        assert_eq!(r.lights.len(), 9);
+        // The swing turns every light by what it turns the first one.
+        assert_eq!(r.lights[0].name, "key");
+        let mut az: Vec<f32> = r.lights[5..].iter().map(|l| l.az).collect();
+        az.sort_by(f32::total_cmp);
+        assert_eq!(az, [-90.0, 0.0, 90.0, 180.0]);
+        assert!(r.lights[5..].iter().all(|l| l.size[0] == 650.0 && l.dist == 1100.0));
     }
 }
