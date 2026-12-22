@@ -28,9 +28,10 @@ Done when: Asset check passes the granite and the plates (A1 to A12, FG1 to FG12
 To tell Lead · Design with that request:
 - the g-g dots stay on the paper, one for each place the pen has been, all of a lap;
 - the trace takes the family palette's blue, `#00B4FF`, instead of the board's `#3B8BFF`;
-- frame 04 reads about `+0.05 g` where the board says `+0.04 g`, with the pen on the left: the review packet is a left-hander;
+- frame 04 reads `+0.19 g` where the board says `+0.04 g`, with the pen on the left: the review packet is a left-hander, and the practice lap is gentler there;
 - the slots of `ref_14` are scaled to our bed: 9 x 3 px at a pitch of 29.6;
-- new ink is dimmer while the pen has its light of rest, so that it stays under half the pen's light.
+- new ink is dimmer while the pen has its light of rest, so that it stays under half the pen's light;
+- in the compact layout the rail is 64 high instead of 52, with the full layout's face in its window, and the gear 200 instead of 208, so that a comma stays inside the window.
 - Done: no
 
 ### 3. The board in code, and its check on the same render
@@ -52,7 +53,7 @@ Done when: every closing line is answered, each confirmed panel finding is fixed
 
 ## While you wait
 
-- Bring the Penpot page `07 · SimPitWall` from r5b to r5c, and draw r5c's compact frames.
+- Bring the Penpot page `07 · SimPitWall` from r5b to r5c, full and compact frames.
 - Lay the look test's edges and shadows beside the measures of `ref_14` in [RESEARCH.md](RESEARCH.md) section 1b: joints of 1 to 2 px, one lit edge to each face, two shadows to each moving part.
 - Draft for `HANDOVER.md` the answers to RL1 to RL22 that the board and the tests settle.
 

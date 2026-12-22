@@ -217,8 +217,9 @@ const REV_COMPACT: RevBench = RevBench {
     channel: [-512.0, 512.0],
     lip: [-88.0, 6.0],
     pipe: [-82.0, 40.0],
-    rail: Rect::new(-560.0, -38.0, 1120.0, 52.0, 10.0),
-    window: Rect::new(194.4, -33.2, 339.2, 42.4, 4.0),
+    rail: Rect::new(-560.0, -38.0, 1120.0, 64.0, 10.0),
+    // As high as a comma needs under capitals of 42, the box's smallest type.
+    window: Rect::new(106.4, -33.2, 427.2, 54.4, 4.0),
     beam_edge: [3.0, 1.8],
     rail_edge: [2.8, 1.6],
     screws: &[
@@ -1827,13 +1828,16 @@ mod tests {
             .sum()
     }
 
+    fn corner(r: Rect) -> [f32; 2] {
+        [r.x, r.y]
+    }
+
     #[test]
     fn the_full_layout_sits_where_board_r5c_draws_it() {
         // Board r5c, frame px: A { x 1222, y 1517, w 1396, beam 54, yTop 1571, yLip 1643, yS 1648,
         // yB 1670, rail 1674, railH 28 }, B { x 1222, y 1706, x0 1286, y0 1764, size 284, rim 12,
         // lip 8 }, C { x 2190, y 1706, w 428, beam 36 }; the anchor is (1920, 1835).
         let local = |x: f32, y: f32| [x - 1920.0, y - 1835.0];
-        let corner = |r: Rect| [r.x, r.y];
         assert_eq!(corner(REV.beam), local(1222.0, 1517.0));
         assert_eq!(far(REV.beam), local(2618.0, 1571.0));
         assert_eq!([REV.channel[0], REV.lip[0]], local(1250.0, 1643.0));
@@ -1856,12 +1860,22 @@ mod tests {
 
     #[test]
     fn the_compact_layout_is_the_board_s_half_units_doubled() {
-        // Board K: x -280, w 560, y -129, beam 43, x0 -256, yLip -44, yS -41, yB -21, rail -19, railH 26.
+        // Board K: x -280, w 560, y -129, beam 43, x0 -256, yLip -44, yS -41, yB -21, rail -19, railH 32,
+        // win 52; the window's cut is 1.2 wide, and the gear's cap line lies at 21.
         assert_eq!(REV_COMPACT.beam.area(), [-560.0, -258.0, 1120.0, 86.0]);
         assert_eq!(REV_COMPACT.channel, [-512.0, 512.0]);
         assert_eq!(REV_COMPACT.lip, [-88.0, 6.0]);
         assert_eq!(REV_COMPACT.pipe, [-82.0, 40.0]);
-        assert_eq!(REV_COMPACT.rail.area(), [-560.0, -38.0, 1120.0, 52.0]);
+        assert_eq!(REV_COMPACT.rail.area(), [-560.0, -38.0, 1120.0, 64.0]);
+        assert_eq!(corner(REV_COMPACT.window), [106.4, -33.2]);
+        assert_eq!(
+            far(REV_COMPACT.window).map(|v| (v * 10.0).round() / 10.0),
+            [533.6, 21.2]
+        );
+        assert!(
+            42.0 - far(REV_COMPACT.rail)[1] >= 8.0,
+            "black between the rail and the gear"
+        );
     }
 
     #[test]

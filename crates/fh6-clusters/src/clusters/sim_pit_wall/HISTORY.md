@@ -56,3 +56,6 @@ GitHub's check of `50801512` had one red line, a field of the recipe that nothin
 
 ### 2026-12-22 · The review pictures start after a practice lap
 The dash asks the shared drive (`Cluster::history`) for 43.6 s before each review picture and writes its own lap of 31.6 s into the first of them. Every packet of the lap follows from its time alone: the G runs on a smooth line through 35 points, the speed is the sum of the longitudinal G, and the gears change at set times. The upshifts moved from 99.75% to 98% of the limiter, so that only the state itself reaches it and its strobe starts on the state's first frame. No shared code changed, and the overlay never drives the lap.
+
+### 2026-12-22 · The compact rail got room for a comma
+Drawn at full size for the first time since r5c, the compact frames showed the comma of `SHIFT 7,760` and `PEAK 1,480 HP` hanging over the lower edge of its window and off the rail. The compact box allows no type under 42, so the rail grew from 52 to 64, its window from 339 x 42 to 427 x 54, the words took the full layout's own face, whose comma is shorter, and the gear went from 208 to 200 to keep the black under the rail. Board first (`boards\src\r5c\render\r5c_compact_2026-12-22.png`), then the recipe.
