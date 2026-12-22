@@ -1,12 +1,14 @@
-//! The porthole movements: a 30-tooth crown wheel under a jewelled bridge at 6 o'clock in each
-//! dial, geared to its needle (Hypercar category: "a gear train turning at its hand's ratio";
-//! Rust lead: "every gear and wheel angle is tested as the hand angle times its ratio"). The wheel
-//! moves only when its needle moves, so idle is still (AGENTS.md, signature moments).
+//! The porthole movements: the open wheel with thirty teeth and five spokes that shows through each
+//! dial at 6 o'clock (photographs C2 and D2, `RESEARCH.md`), geared to its hand (Hypercar category:
+//! "a gear train turning at its hand's ratio"; Rust lead: "every gear and wheel angle is tested as
+//! the hand angle times its ratio"). The wheel moves only when its hand moves, so idle is still
+//! (AGENTS.md, signature moments).
 //!
-//! What turns in the real Utopia's porthole is not shown by any source (RESEARCH.md, still
-//! open); the ratios below put board v3's motion on a real gear train: the tach wheel turns 36°
-//! per 1,000 rpm on the Utopia's 0–7 face (a 28-tooth pinion on the 30-tooth wheel), the speed
-//! wheel 1.2° per km/h (48 on 30).
+//! No source shows the train between the hand and the wheel. Here a pinion on the hand's arbor
+//! drives the wheel through an idler that stays hidden under the silver centre; two meshes turn the
+//! wheel the same way as its hand. The ratios are this dash's own: the tach wheel turns 36° per
+//! 1,000 rpm on the Utopia's 0–7 face (a 27-tooth pinion for the 30-tooth wheel), the speed wheel
+//! 1.2° per km/h (48 for 30).
 
 use fh6_kit::anim::Smoothed;
 use fh6_kit::math::{finite_or, smoothstep};
@@ -14,7 +16,7 @@ use fh6_kit::math::{finite_or, smoothstep};
 /// The crown wheel's teeth.
 pub const TEETH: u32 = 30;
 /// Tach train: driving pinion teeth over the wheel's.
-pub const TACH_RATIO: f32 = 28.0 / 30.0;
+pub const TACH_RATIO: f32 = 27.0 / 30.0;
 /// Speed train.
 pub const SPEED_RATIO: f32 = 48.0 / 30.0;
 /// The teeth start to fade at this wheel speed (degrees/s): a quarter of the tooth pitch per
@@ -37,8 +39,8 @@ pub fn teeth(deg_per_s: f32) -> f32 {
     1.0 - smoothstep(FADE_FROM_DEG_S, FADE_TO_DEG_S, finite_or(deg_per_s, 0.0).abs())
 }
 
-/// The wheel speed's smoothing (s). The needle spring's step per frame is uneven, so the raw
-/// speed flicked the teeth between sharp and blurred for single frames (R1 gate, V24); smoothed,
+/// The wheel speed's smoothing (s). The hand's step per frame is uneven, so the raw speed flicked
+/// the teeth between sharp and blurred for single frames (R1 gate, V24); smoothed,
 /// the blur rises and falls over several frames.
 pub const SPIN_TAU_S: f32 = 0.1;
 /// The blur's spread when the teeth are gone: two tooth pitches, so the teeth run together into
@@ -85,6 +87,12 @@ impl Spin {
         teeth(self.speed.value())
     }
 
+    /// True while the teeth still blur: the wheel's speed settles after its hand has stopped.
+    #[must_use]
+    pub fn blurred(&self) -> bool {
+        self.spread() > 0.0
+    }
+
     /// The blur's spread (radians), 0 while the teeth are sharp.
     #[must_use]
     pub fn spread(&self) -> f32 {
@@ -104,9 +112,9 @@ mod tests {
         for rpm in [0.0, 850.0, 3_600.0, 6_700.0] {
             let travel = tach.angle(rpm) - tach.angle(0.0);
             let w = wheel_angle(travel, TACH_RATIO);
-            assert!((w - travel * 28.0 / 30.0).abs() < 1e-5);
+            assert!((w - travel * 27.0 / 30.0).abs() < 1e-5);
         }
-        // Board v3 on the Utopia face: 36° per 1,000 rpm.
+        // Board v4.0 on the Utopia face: 36° per 1,000 rpm.
         let per_k = wheel_angle(tach.angle(1_000.0) - tach.angle(0.0), TACH_RATIO).to_degrees();
         assert!((per_k - 36.0).abs() < 1e-3, "{per_k}");
         let speed = Scale::speed(SpeedUnit::Kmh);
@@ -159,6 +167,10 @@ mod tests {
             fast.update(FADE_TO_DEG_S * 2.0, dt);
         }
         assert!((fast.spread() - BLUR_SPREAD_DEG.to_radians()).abs() < 1e-3);
+        for _ in 0..30 {
+            fast.update(0.0, dt);
+        }
+        assert!(!fast.blurred(), "sharp again within half a second of stopping");
         fast.reset();
         assert_eq!(fast.teeth(), 1.0);
     }

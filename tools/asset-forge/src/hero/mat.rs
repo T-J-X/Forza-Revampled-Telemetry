@@ -179,8 +179,8 @@ pub fn knurled(base: [f32; 3], pitch: f32, reeded: bool) -> Mat {
         .set("knurl_kind", if reeded { "reeded" } else { "diamond" })
 }
 
-/// Guilloché: `clous` (Clous de Paris pyramids), `rose` (rosette waves), `wave` (barleycorn
-/// waves) or `flute` (diagonal flutes with an anisotropic lobe along them), pitch in px.
+/// Guilloché: `clous` (Clous de Paris pyramids), `rose` (rosette waves) or `wave` (barleycorn
+/// waves), pitch in px.
 #[must_use]
 pub fn guilloche(base: [f32; 3], pattern: &str, pitch: f32) -> Mat {
     Mat::new("guilloche", "guilloche")

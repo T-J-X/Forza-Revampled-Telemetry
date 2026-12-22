@@ -182,36 +182,6 @@ def mat_guilloche(d):
         lobes = M(nt, 'MULTIPLY', M(nt, 'SINE', M(nt, 'MULTIPLY', th, 12.0)), amp)
         w = M(nt, 'DIVIDE', M(nt, 'ADD', r, lobes), p / 6.2831853)
         h = M(nt, 'MULTIPLY_ADD', M(nt, 'SINE', w), 0.5, 0.5)
-    elif pat == 'flute':
-        # Diagonal flutes running along (1, -1), `pitch` px apart measured across them. A pitch of
-        # 5 / sqrt(2) puts one period on every 5 px of x + y, so the grooves lock to the pixel
-        # lattice and never beat. An anisotropic lobe along the flutes moves with the key.
-        w = M(nt, 'DIVIDE', M(nt, 'ADD', x, y), p * 1.41421356 / 6.2831853)
-        h = M(nt, 'MULTIPLY_ADD', M(nt, 'SINE', w), 0.5, 0.5)
-        setin(bs, 'Anisotropic', d.get('aniso', 0.8))
-        tn = node(nt, 'ShaderNodeVectorMath', operation='NORMALIZE')
-        lk(nt, vec3(nt, 1.0, -1.0, 0.0), tn.inputs[0])
-        lk(nt, tn.outputs[0], bs.inputs['Tangent'])
-        # An optional neutral texture (mean 0.5, one deviation = 'spread'; e.g. an SDXL milling
-        # macro) mapped flat in local px, one repeat per 'tile_px': it varies the flutes' depth
-        # (tool chatter, 'tex_depth' per deviation), adds a faint height of its own ('tex_bump')
-        # and varies the roughness ('rough_sd' per deviation). The flutes stay exact.
-        tex = d.get('texture')
-        if tex and os.path.isfile(tex):
-            im = node(nt, 'ShaderNodeTexImage', interpolation='Cubic', extension='REPEAT')
-            im.image = bpy.data.images.load(tex, check_existing=True)
-            im.image.colorspace_settings.name = 'Non-Color'
-            tile = float(d.get('tile_px', 1024.0))
-            lk(nt, vec3(nt, M(nt, 'DIVIDE', x, tile), M(nt, 'DIVIDE', y, tile), 0.0), im.inputs['Vector'])
-            bw = node(nt, 'ShaderNodeRGBToBW')
-            lk(nt, im.outputs['Color'], bw.inputs[0])
-            zs = M(nt, 'DIVIDE', M(nt, 'SUBTRACT', bw.outputs[0], 0.5), max(float(d.get('spread', 0.08)), 1e-3))
-            gain = M(nt, 'MAXIMUM', M(nt, 'MULTIPLY_ADD', zs, float(d.get('tex_depth', 0.2)), 1.0), 0.2)
-            h = M(nt, 'MULTIPLY_ADD', zs, float(d.get('tex_bump', 0.06)), M(nt, 'MULTIPLY', h, gain))
-            rr = M(nt, 'MULTIPLY_ADD', zs, float(d.get('rough_sd', 0.04)), float(d.get('rough', 0.2)))
-            lk(nt, M(nt, 'MINIMUM', M(nt, 'MAXIMUM', rr, 0.05), 1.0), bs.inputs['Roughness'])
-        elif tex:
-            log('guilloche flute: texture missing, exact flutes only', tex)
     elif pat == 'wave':
         w = M(nt, 'ADD', M(nt, 'DIVIDE', y, p / 6.2831853), M(nt, 'MULTIPLY', M(nt, 'SINE', M(nt, 'DIVIDE', x, p)), 1.8))
         h = M(nt, 'MULTIPLY_ADD', M(nt, 'SINE', w), 0.5, 0.5)
@@ -328,8 +298,6 @@ def mat_dielectric(d):
     setin(bs, 'Roughness', d.get('rough', 0.5))
     if 'spec' in d:
         setin(bs, 'Specular IOR Level', d['spec'])
-    if 'ior' in d:
-        setin(bs, 'IOR', d['ior'])
     if d.get('coat', 0.0) > 0:
         setin(bs, 'Coat Weight', d['coat'])
         setin(bs, 'Coat Roughness', d.get('coat_rough', 0.03))
@@ -578,31 +546,6 @@ def camera(sc, f):
 
 LIGHTS = []
 
-def mat_names(ob):
-    # The hero materials an object carries (Blender may suffix a reused name with .001).
-    return {s.material.name.split('.')[0] for s in ob.material_slots if s.material}
-
-def link_light(light, only, skip):
-    # Light linking: the light lights only the meshes carrying a material in 'only', or every mesh
-    # except those carrying one in 'skip'. Both build an INCLUDE-only receiver collection.
-    if not only and not skip:
-        return
-    meshes = [o for o in bpy.data.objects if o.type == 'MESH']
-    if only:
-        chosen = [o for o in meshes if mat_names(o) & set(only)]
-    else:
-        chosen = [o for o in meshes if not (mat_names(o) & set(skip))]
-    coll = bpy.data.collections.new('ll_' + light.name)
-    for o in chosen:
-        coll.objects.link(o)
-    try:
-        light.light_linking.receiver_collection = coll
-        for co in coll.collection_objects:
-            co.light_linking.link_state = 'INCLUDE'
-    except Exception as e:
-        log('light linking', light.name, e)
-    log('light linking', light.name, 'only' if only else 'skip', len(chosen), 'of', len(meshes))
-
 def rig(sc, r):
     for ob in LIGHTS:
         bpy.data.objects.remove(ob, do_unlink=True)
@@ -613,7 +556,6 @@ def rig(sc, r):
             ob.visible_camera = False
         except Exception:
             pass
-        link_light(ob, l.get('only') or [], l.get('skip') or [])
         LIGHTS.append(ob)
     # A material may ask for a brighter studio world ('world'): a matcap sphere has to mirror an
     # environment, or a polished ball renders black between the lights.

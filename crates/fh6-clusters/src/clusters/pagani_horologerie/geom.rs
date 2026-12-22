@@ -1,97 +1,131 @@
-//! The zone table: every part's place, ported from board v3's generator
-//! (`D:\FH6\dashes\pagani_horologerie\boards\v3\gen4.mjs`, R0 PASS 2026-12-15) and its
-//! `*.layers.json`. Board px are the 1440 × 560 cockpit envelope at 4K with its origin at the top
-//! left ((1200, 1515) on the 3840 × 2160 frame). [`b`] and [`br`] move a board point or rect into
-//! the cluster's local px round the cockpit anchor (1920, 1835), where the envelope is
-//! (−720, −320) .. (720, 240).
+//! The zone table: every part's place, in local px round the cockpit anchor (1920, 1835) on the
+//! 3840 × 2160 frame, x right, y down. The numbers are board v4.0's
+//! (`D:\FH6\dashes\pagani_horologerie\boards\v4.0\`, R0 PASS 2026-12-22; board px less (720, 320))
+//! and the plate's own (`tools/asset-forge/src/recipes/pagani_horologerie/shape.rs`), measured off
+//! photographs of the car (`RESEARCH.md`).
 //!
-//! | Zone | What | Board px | Rank |
+//! | Zone | What | Local px | Rank |
 //! |---|---|---|---|
-//! | Plate | the Blender binnacle (plate v6): fluted crescent with the LIFTER lobe, two dials (satin-black chapter ring, polished silver dome centre), screen recess, plaque | 0, 0, 1440 × 560 | 5 |
-//! | Tach | rev counter, left; chapter ring carries the rev indication | centre (261, 337), D 340 | 2 |
-//! | Speedometer | right; its needle is the one speed readout (v2 item 1) | centre (1179, 337), D 340 | 3 |
-//! | Screen | black, sparse readouts in two columns | 499, 31, 442 × 401 | 4 |
-//! | Gear drum | the rolling gear in the screen's centre, its lip the shift and limiter cue | 645, 118, 150 × 240 | 1 |
-//! | Portholes | crown wheel under a jewelled bridge, turned by its needle | 110 × 110 at (261, 449) and (1179, 449) | 5 |
-//! | Logo zone | the oval plaque under the screen: the car's brand or the custom name | 645, 452, 150 × 44 | 5 |
+//! | Gear | the rolling gear between two bowed light lines, the shift and limiter cue | x ±75 (lines ±84), y −154 to 92 | 1 |
+//! | Tach | rev counter, left; its printed ring carries the rev indication | centre (−459, 17), ring r 100 to 168 | 2 |
+//! | Speed | the figure over the crossbar, and the speedometer's needle | right end (14, −189); centre (459, 17) | 3 |
+//! | Screen | boost and fuel bars over the crossbar, two rows each side of the gear | x ±221, y −266 to 160 | 4 |
+//! | Logo zone | the oval's place at the screen's foot: the car's brand or the custom name | −125, 106, 250 × 44 | 5 |
+//! | Portholes | a crown wheel turned by its needle, seen through the dial | r 38 at 122 under each pivot | 5 |
+//! | Plate | the Blender binnacle: light aluminium, two dials, screen, windows, buttons | −720, −320, 1440 × 560 | 5 |
 
 use fh6_kit::{vec2, Rect, Vec2};
 
-/// The board's origin in local px.
-pub const ORIGIN: [f32; 2] = [-720.0, -320.0];
-/// The board (the cockpit envelope).
-pub const BOARD: [f32; 4] = [0.0, 0.0, 1440.0, 560.0];
+/// The cockpit envelope, which the plate fills 1:1.
+pub const BOARD: [f32; 4] = [-720.0, -320.0, 1440.0, 560.0];
 
-/// The dial's diameter (board v3 `D`; the design input's 420 does not fit the envelope).
-pub const D: f32 = 340.0;
-/// The dial's radius.
-pub const R: f32 = D / 2.0;
-/// The dials' centres: `CX ± 1.35 D`, `DY` 1852 on the frame.
-pub const TACH_C: [f32; 2] = [720.0 - 1.35 * D, 337.0];
-/// The speedometer's centre.
-pub const SPEED_C: [f32; 2] = [720.0 + 1.35 * D, 337.0];
-/// The chapter ring's radius, where the rev fill and the red zone run (`R × 0.955`).
-pub const RING_R: f32 = R * 0.955;
-/// Tick radii: inner, and the outer ends of minor and major ticks.
-pub const TICK_IN: f32 = R * 0.83;
-/// Outer end of a minor tick.
-pub const TICK_MINOR_OUT: f32 = R * 0.88;
-/// Outer end of a major tick.
-pub const TICK_MAJOR_OUT: f32 = R * 0.92;
+/// The rev counter's pivot.
+pub const TACH_C: [f32; 2] = [-459.0, 17.0];
+/// The speedometer's pivot.
+pub const SPEED_C: [f32; 2] = [459.0, 17.0];
+/// The printed ring's edges.
+pub const PRINT: [f32; 2] = [100.0, 168.0];
+/// The radius of the rev band and the red zone, outside the ticks.
+pub const RING_R: f32 = 162.35;
+/// Tick radii: the outer end, and the inner ends of a numbered and a plain tick.
+pub const TICK_OUT: f32 = 154.0;
+/// Inner end of a numbered tick.
+pub const TICK_MAJOR_IN: f32 = 142.0;
+/// Inner end of a plain tick.
+pub const TICK_MINOR_IN: f32 = 146.0;
 /// The numerals' centre radius.
-pub const NUMERAL_R: f32 = R * 0.68;
-/// The needle sprite's side (pivot at its centre).
-pub const NEEDLE_SIDE: f32 = 325.0;
+pub const NUMERAL_R: f32 = 121.0;
+/// The lit rim's radius, on the bevel outside the print.
+pub const LIT_RIM_R: f32 = 171.0;
+/// The silver centre's radius, and its step.
+pub const CENTRE_R: f32 = 96.0;
+/// The hub's radius.
+pub const HUB_R: f32 = 29.0;
+/// Where the needle's blade starts and ends.
+pub const NEEDLE_REACH: [f32; 2] = [HUB_R, 151.0];
 
-/// The porthole sits `0.33 D` below its dial's centre.
-pub const PORT_DROP: f32 = 0.33 * D;
-/// The porthole sprites' side (wheel and bridge, pivot at the centre).
-pub const PORT_SIDE: f32 = 110.0;
+/// Sprite sides, pivot at the centre: needle, hub, crown wheel, the porthole's bearing.
+pub const NEEDLE_SIDE: f32 = 312.0;
+/// The hub sprite's side.
+pub const HUB_SIDE: f32 = 64.0;
+/// The crown wheel sprite's side.
+pub const WHEEL_SIDE: f32 = 76.0;
+/// The bearing sprite's side.
+pub const BEARING_SIDE: f32 = 80.0;
 
-/// The screen: `1.3 D` × `1.18 D`, its top `0.40 D` above the dials' tops.
-pub const SCREEN: [f32; 4] = [720.0 - 0.65 * D, 337.0 - R - 0.40 * D, 1.3 * D, 1.18 * D];
-/// The gear drum: 150 × 240, centred in the screen and 6 px low.
-pub const DRUM: [f32; 4] = [720.0 - 75.0, SCREEN[1] + (SCREEN[3] - 240.0) / 2.0 + 6.0, 150.0, 240.0];
-/// The drum's lip (the window round the current gear): 156 × 168 round the drum's middle.
-pub const DRUM_LIP: [f32; 4] = [DRUM[0] - 3.0, DRUM[1] + DRUM[3] / 2.0 - 84.0, DRUM[2] + 6.0, 168.0];
-/// The screen rows' inset from the screen's sides (board v3.1 `SX + 34`).
-pub const ROW_INSET: f32 = 34.0;
-/// The clear space a row keeps from the drum lip: half its 18 px halo plus 5 px (R1 gate AHP11).
-pub const LIP_CLEAR: f32 = 14.0;
-/// The width a screen row may take, from its inset to the lip's clear space (the same both sides).
-pub const ROW_ROOM: f32 = DRUM_LIP[0] - LIP_CLEAR - (SCREEN[0] + ROW_INSET);
-// The room holds a 4-digit figure and its unit (about 4 × 11 px + 5 px + 32 px for "1240 lb-ft")
-// before a row has to shrink.
-const _: () = assert!(ROW_ROOM >= 4.0 * 11.0 + 5.0 + 32.0);
-/// The current gear's cap height in the drum (Saira Condensed 700 at 168 px: cap ≈ 0.7 em).
+/// A porthole's drop below its dial's pivot, and its radius.
+pub const PORT_DROP: f32 = 122.0;
+/// The porthole's radius.
+pub const PORT_R: f32 = 38.0;
+
+/// The screen's opening; its top is an arc that falls 20 px to the corners.
+pub const SCREEN: [f32; 4] = [-221.0, -266.0, 442.0, 426.0];
+/// The crossbar's top and bottom edges.
+pub const CROSSBAR: [f32; 2] = [-180.0, -169.0];
+/// The screen rows' and bars' inset from the screen's sides.
+pub const INSET: f32 = 26.0;
+
+/// The boost and fuel bars: width, height and top.
+pub const BAR: [f32; 3] = [112.0, 6.0, -196.0];
+/// The speed figure's right end and baseline.
+pub const SPEED: [f32; 2] = [14.0, -189.0];
+/// Its unit's left end: 0.38 of the figure's height further on, as on the car
+/// (`RESEARCH.md`; orch-hypercar, 2026-12-22).
+pub const SPEED_UNIT_X: f32 = 30.0;
+
+/// The gear drum's window.
+pub const DRUM: [f32; 4] = [-75.0, -154.0, 150.0, 246.0];
+/// The bowed lines each side of the drum: how far out they stand at their middle, and their bow.
+pub const LINE: [f32; 2] = [84.0, 9.0];
+/// The clear space a row keeps from a line's middle: half its 18 px halo plus 5 px.
+pub const LINE_CLEAR: f32 = 14.0;
+/// The current gear's cap height in the drum (Saira Condensed 700 at 168 px).
 pub const GEAR_CAP: f32 = 118.0;
 
-/// The logo zone: the plaque oval under the screen (board v3's `PAGANI` at y 482). A square
-/// crest fits its 44 px height (`AHP11`).
-pub const LOGO: [f32; 4] = [645.0, 452.0, 150.0, 44.0];
+/// The two rows' label baselines, and the drop from a label to its figure.
+pub const ROWS: [f32; 2] = [-104.0, -2.0];
+/// From a label's baseline to its figure's.
+pub const ROW_DROP: f32 = 39.0;
+/// The width a row may take, from its inset to a line's clear space.
+pub const ROW_ROOM: f32 = -SCREEN[0] - INSET - LINE[0] - LINE_CLEAR;
+// The room holds a 4-digit figure and its unit before a row has to shrink much.
+const _: () = assert!(ROW_ROOM >= 4.0 * 14.0 + 5.0 + 32.0);
 
-/// A board point in local px.
+/// The logo zone, on the black under the gear: wide enough for a wordmark (Porsche's is 7.5 times
+/// as wide as it is high) and as high as a crest needs.
+pub const LOGO: [f32; 4] = [-125.0, 106.0, 250.0, 44.0];
+const _: () = assert!(DRUM[2] >= 150.0 && GEAR_CAP >= 110.0 && LOGO[2] >= LOGO[3]);
+
+/// A point.
 #[must_use]
-pub fn b(v: [f32; 2]) -> Vec2 {
-    vec2(v[0] + ORIGIN[0], v[1] + ORIGIN[1])
+pub fn at(v: [f32; 2]) -> Vec2 {
+    vec2(v[0], v[1])
 }
 
-/// A board rect `[x, y, w, h]` in local px.
+/// A rect `[x, y, w, h]`.
 #[must_use]
-pub fn br(r: [f32; 4]) -> Rect {
-    Rect::from_xywh(r[0] + ORIGIN[0], r[1] + ORIGIN[1], r[2], r[3])
+pub fn rect(r: [f32; 4]) -> Rect {
+    Rect::from_xywh(r[0], r[1], r[2], r[3])
 }
 
-/// The porthole centre under a dial centre (board px).
+/// The porthole's centre under the pivot `c`.
 #[must_use]
 pub fn port(c: [f32; 2]) -> [f32; 2] {
     [c[0], c[1] + PORT_DROP]
 }
 
-// Brief, Risk: the gear window ≥ 150 wide with the gear cap ≥ 110 in the board's drum (the brief's
-// 220 / 150 were for the dropped date window; a recorded departure in RESEARCH.md). AHP11: a
-// square crest fits the logo zone. Checked when the crate compiles.
-const _: () = assert!(DRUM[2] >= 150.0 && GEAR_CAP >= 110.0 && LOGO[2] >= LOGO[3]);
+/// The arc of a bowed gear line on `side` (−1 left, 1 right): its centre, its radius, and its half
+/// angle.
+#[must_use]
+pub fn line_arc(side: f32) -> (Vec2, f32, f32) {
+    let ([out, bow], half) = (LINE, DRUM[3] / 2.0);
+    let r = (half * half + bow * bow) / (2.0 * bow);
+    (
+        vec2(side * (out - r), DRUM[1] + half),
+        r,
+        (half / r).clamp(-1.0, 1.0).asin(),
+    )
+}
 
 #[cfg(test)]
 mod tests {
@@ -104,45 +138,75 @@ mod tests {
             && inner[1] + inner[3] <= outer[1] + outer[3]
     }
 
+    /// Board v4.0's generator (`gen50.mjs`), in its own board px.
     #[test]
-    fn the_board_v3_numbers_land_where_the_generator_puts_them() {
-        // gen4.mjs: LX = 1920 − 1.35 D = 1461 on the frame, DY = 1852; plate at (1200, 1515).
-        assert!((TACH_C[0] - 261.0).abs() < 1e-3);
-        assert!((SPEED_C[0] - 1179.0).abs() < 1e-3);
-        assert!((TACH_C[1] - (1852.0 - 1515.0)).abs() < 1e-3);
-        // layers.json: crown wheel at (1406, 1909.2) frame px, 110 square.
-        let p = port(TACH_C);
-        assert!((p[0] - PORT_SIDE / 2.0 - (1406.0 - 1200.0)).abs() < 1e-3);
-        assert!((p[1] - PORT_SIDE / 2.0 - (1909.2 - 1515.0)).abs() < 1e-2);
-        // Needle sprite: (1298.5, 1689.5), 325 square.
-        assert!((TACH_C[0] - NEEDLE_SIDE / 2.0 - (1298.5 - 1200.0)).abs() < 1e-3);
-        assert!((TACH_C[1] - NEEDLE_SIDE / 2.0 - (1689.5 - 1515.0)).abs() < 1e-3);
+    fn the_zones_are_board_v4_0s() {
+        let board = |x: f32, y: f32| [x - 720.0, y - 320.0];
+        assert_eq!(TACH_C, board(261.0, 337.0));
+        assert_eq!(SPEED_C, board(1179.0, 337.0));
+        assert_eq!([SCREEN[0], DRUM[1]], board(499.0, 166.0));
+        assert_eq!(DRUM[1] + DRUM[3], board(0.0, 412.0)[1]);
+        assert_eq!([SCREEN[0] + INSET, BAR[2]], board(525.0, 124.0));
+        assert_eq!(ROWS, [board(0.0, 216.0)[1], board(0.0, 318.0)[1]]);
+        assert_eq!(LOGO[1] + LOGO[3] / 2.0, board(0.0, 448.0)[1]);
+        assert_eq!(SPEED[1], board(0.0, 131.0)[1]);
     }
 
     #[test]
-    fn every_zone_sits_inside_the_envelope_and_the_drum_inside_the_screen() {
-        for z in [SCREEN, DRUM, DRUM_LIP, LOGO] {
+    fn every_zone_sits_inside_the_envelope_and_the_screens_parts_inside_the_screen() {
+        for z in [SCREEN, DRUM, LOGO] {
             assert!(inside(BOARD, z), "{z:?}");
         }
-        assert!(inside(SCREEN, DRUM));
-        assert!(inside(SCREEN, DRUM_LIP));
-        // Both columns have the same room.
-        let right_room = SCREEN[0] + SCREEN[2] - ROW_INSET - (DRUM_LIP[0] + DRUM_LIP[2] + LIP_CLEAR);
-        assert!((ROW_ROOM - right_room).abs() < 1e-3, "{ROW_ROOM} vs {right_room}");
+        for z in [DRUM, LOGO] {
+            assert!(inside(SCREEN, z), "{z:?}");
+        }
         for c in [TACH_C, SPEED_C] {
-            assert!(inside(BOARD, [c[0] - R, c[1] - R, D, D]));
+            let r = PRINT[1];
+            assert!(inside(BOARD, [c[0] - r, c[1] - r, 2.0 * r, 2.0 * r]));
             let p = port(c);
             assert!(inside(
                 BOARD,
-                [p[0] - PORT_SIDE / 2.0, p[1] - PORT_SIDE / 2.0, PORT_SIDE, PORT_SIDE]
+                [p[0] - PORT_R, p[1] - PORT_R, 2.0 * PORT_R, 2.0 * PORT_R]
             ));
+        }
+        // The gear's window starts under the crossbar, the speed figure ends above it.
+        const { assert!(DRUM[1] > CROSSBAR[1] && SPEED[1] < CROSSBAR[0]) };
+        // The wheel shows whole in its porthole, and its sprite clears the hub.
+        const { assert!(PORT_DROP - WHEEL_SIDE / 2.0 > HUB_R) };
+    }
+
+    #[test]
+    fn the_scale_fits_on_the_print() {
+        const { assert!(TICK_MAJOR_IN < TICK_MINOR_IN && TICK_MINOR_IN < TICK_OUT) };
+        // The rev band (11 px) stands between the ticks and the print's edge.
+        const { assert!(RING_R - 5.5 > TICK_OUT && RING_R + 5.5 <= PRINT[1]) };
+        // The needle's tip ends inside the ticks, off the silver centre.
+        const { assert!(NEEDLE_REACH[1] < TICK_OUT && NEEDLE_REACH[1] > PRINT[0]) };
+        const { assert!(NUMERAL_R - 19.0 > PRINT[0] && NUMERAL_R + 19.0 < TICK_MAJOR_IN) };
+        const { assert!(CENTRE_R < PRINT[0]) };
+    }
+
+    #[test]
+    fn the_bowed_lines_pass_their_three_points() {
+        for side in [-1.0_f32, 1.0] {
+            let (c, r, half) = line_arc(side);
+            let mid = if side < 0.0 { core::f32::consts::PI } else { 0.0 };
+            let on = |a: f32| c + vec2(a.cos(), a.sin()) * r;
+            let m = on(mid);
+            assert!((m.x - side * LINE[0]).abs() < 1e-2, "{m:?}");
+            let (a, b) = (on(mid - half), on(mid + half));
+            for p in [a, b] {
+                assert!((p.x - side * (LINE[0] - LINE[1])).abs() < 1e-2, "{p:?}");
+            }
+            assert!((a.y - b.y).abs() > DRUM[3] - 1e-1);
         }
     }
 
     #[test]
-    fn local_px_put_the_envelope_round_the_anchor() {
-        let r = br(BOARD);
-        assert_eq!((r.min.x, r.min.y, r.max.x, r.max.y), (-720.0, -320.0, 720.0, 240.0));
-        assert_eq!(b([720.0, 320.0]), vec2(0.0, 0.0));
+    fn the_speed_figure_keeps_its_gap_and_its_bars() {
+        // 0.38 of a 43 px figure.
+        assert!((SPEED_UNIT_X - SPEED[0] - 0.38 * 43.4).abs() < 1.0);
+        // Three digits (27 px each at most) clear the boost bar.
+        assert!(SPEED[0] - 3.0 * 27.5 > SCREEN[0] + INSET + BAR[0] + 10.0);
     }
 }

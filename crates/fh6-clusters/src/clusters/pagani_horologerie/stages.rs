@@ -1,30 +1,39 @@
-//! The rev indication's four stages (rev-limiter spec section 4; board v3, R0 PASS). The tach's
-//! own chapter ring is the instrument, with no lamp row:
+//! The rev indication's four stages (rev-limiter spec section 4; board v4.0, R0 PASS). It lives in
+//! two parts the car has: the band outside the rev counter's ticks, and the two bowed light lines
+//! round the gear (the real screen draws them red in SPORT). No lamp row.
 //!
-//! | Stage | Comes on | Ring | Drum lip | Hub lamp |
+//! | Stage | Comes on | Rev band | Gear lines | Hub lamp |
 //! |---|---|---|---|---|
-//! | Rest | | dark (the printed scale only) | dark | dark |
-//! | Build-up | `stage2` (0.85) × the live shift rpm | cream arc from there to the rpm, 75% | dark | dark |
-//! | Shift | the live shift rpm | warm `shift`, full, steady | warm, steady | warm, steady |
-//! | Limiter | `Signals::on_limiter` | red, steady; only its tip strobes (below) | red, steady | warm, steady |
+//! | Rest | | the red zone, dim | cool white, thin and dim | dark |
+//! | Build-up | `stage2` (0.85) × the live shift rpm | cream, from there to the rpm, 85% | the same | dark |
+//! | Shift | the live shift rpm | warm, full, steady | warm, steady | warm, steady |
+//! | Limiter | `Signals::on_limiter` | red, steady; only its tip strobes (below) | red, steady | red, steady |
 //!
-//! On the limiter only the ring's tip strobes (RL13 option (c), Lead · Design 2026-12-15, board v3.2): the last
-//! [`TIP_DEG`] of the red sector, ending at the limiter mark, white-hot [`TIP_ON`] when lit and red-dark [`TIP_OFF`]
+//! With nothing to shift to (`Signals::no_shift_cue`: the top gear, or a car without the cue) the
+//! build-up runs on to the limiter and the shift stage stays out (RL17).
+//!
+//! On the limiter only the band's tip strobes (RL13 option (c), Lead · Design 2026-12-15): its last
+//! [`TIP_DEG`], ending at the limiter mark, white-hot [`TIP_ON`] when lit and red-dark [`TIP_OFF`]
 //! when off, at 10 Hz from its first frame (the 2 Hz breath when calm), behind a black seam so it never
 //! flashes red. That keeps the flashing area under the 42 px shift-strip line.
 //! Every stage reads Signals (raw rpm, `shift_rpm`, `on_limiter`) and lands on the crossing
 //! frame; build-up and shift release `revStages.hysteresisRpm` under their thresholds (RL8–RL10).
-//! The hub lamp is Lead · Design's R0 item: a lume hub that warms at the shift and never strobes.
+//! The hub lamp is Lead · Design's R0 item: a ring of light on the hub that never strobes.
 
+use super::needles::REST_BAND_RPM;
 use fh6_kit::math::finite_or;
 use fh6_kit::tokens::RevStages;
 use fh6_kit::{Signals, Strobe, StrobeClock};
 
-/// The build-up arc's light, as a share of the shift's (board v3.3: 0.85, so it reads against rest at a squint, R1 gate V7), so the shift
-/// frame is the brightest the ring shows (RL11).
+/// The build-up's light, as a share of the shift's: it reads against rest at a squint (R1 gate,
+/// V7), and the shift frame is the brightest the band shows (RL11).
 pub const BUILD_LEVEL: f32 = 0.85;
-/// The limiter tip's length along the ring, in dial degrees: 11° is a 31 px chord at the ring's radius,
-/// under RL13's 42 px.
+/// The rev band's width (px), and the black bed that sets its strobing tip off.
+pub const BAND_W: f32 = 11.0;
+/// The black bed under the tip (px).
+pub const TIP_BED_W: f32 = 13.0;
+/// The limiter tip's length along the band, in dial degrees: 33 px from corner to corner, under
+/// RL13's 42 px.
 pub const TIP_DEG: f32 = 11.0;
 /// The black seam between the steady red sector and the tip, in dial degrees, so the tip's edge never blends
 /// into a red flash.
@@ -90,13 +99,21 @@ impl RevState {
             self.shift_rpm = shift;
             self.build_from = build_pct * shift;
             self.limiter = sig.on_limiter;
-            self.shift = latch(self.shift, rpm, shift, hyst) || self.limiter;
+            let past_shift = latch(self.shift, rpm, shift, hyst) && !sig.no_shift_cue;
+            self.shift = past_shift || self.limiter;
             self.build = latch(self.build, rpm, self.build_from, hyst) || self.shift;
         }
         if limiter > 0.0 {
             self.limiter_rpm = limiter;
         }
         self.clock.update(self.limiter, dt);
+    }
+
+    /// True at the top of the revs: from the shift cue on, or within [`REST_BAND_RPM`] of the
+    /// limiter. The rev hand rests on its peak there.
+    #[must_use]
+    pub fn top(&self) -> bool {
+        self.stage() >= Stage::Shift || (self.limiter_rpm > 0.0 && self.rpm >= self.limiter_rpm - REST_BAND_RPM)
     }
 
     /// This frame's stage.
@@ -132,9 +149,8 @@ impl RevState {
         Some((self.build_from, self.rpm.min(top).max(self.build_from)))
     }
 
-    /// The ring's and the drum lip's light this frame, 0..=1: the build-up at
-    /// [`BUILD_LEVEL`], full and steady from the shift on, the limiter included (only the
-    /// [`RevState::tip`] strobes).
+    /// The band's light this frame, 0..=1: the build-up at [`BUILD_LEVEL`], full and steady from
+    /// the shift on, the limiter included (only the [`RevState::tip`] strobes).
     #[must_use]
     pub fn level(&self) -> f32 {
         match self.stage() {
@@ -160,48 +176,26 @@ impl RevState {
         })
     }
 
-    /// The drum lip's light: dark until the shift, then [`RevState::level`] (RL20: the cue
-    /// lands on the gear).
-    #[must_use]
-    pub fn lip(&self) -> f32 {
-        if self.stage() >= Stage::Shift {
-            self.level()
-        } else {
-            0.0
-        }
-    }
-
-    /// The hub lamp (R0): warm and steady from the shift on, the limiter included; dark below.
-    #[must_use]
-    pub fn hub_lamp(&self) -> f32 {
-        if self.stage() >= Stage::Shift {
-            1.0
-        } else {
-            0.0
-        }
-    }
-
     /// True while something here changes without new telemetry (the tip's strobe or breath).
     #[must_use]
     pub fn animating(&self) -> bool {
         self.limiter
     }
 
-    /// The board's look for the ring, the red zone and the drum lip at this stage (board v3.1,
-    /// `gen41.mjs` lines 31 to 73), before [`RevState::level`] scales the light.
+    /// The board's look for every lit part at this stage.
     #[must_use]
     pub fn look(&self) -> Look {
         Look::of(self.stage())
     }
 }
 
-/// Which of the board's three lights a part shows.
+/// Which of the board's lights a part shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Hue {
-    /// The dials' cream print, `#E8DEC8` (board v3.4 `C.ink`): the build-up arc, at
-    /// [`BUILD_LEVEL`] (gate round 2, R8: the board's cream, not the palette's cool ink). The
-    /// lip's unlit edge is [`LIP_DARK`].
+    /// The dials' cream print, `#E8DEC8`: the build-up, at [`BUILD_LEVEL`].
     Ink,
+    /// The gear lines at rest, `#C9CCD6`: the cool white of the real screen's lines.
+    Cool,
     /// The shift's warm, `#FFE9C2`, steady.
     Warm,
     /// The limiter's red, `#FF2A1E`, steady (only the white-hot tip strobes).
@@ -214,72 +208,66 @@ impl Hue {
     pub const fn rgb(self) -> u32 {
         match self {
             Self::Ink => 0x00E8_DEC8,
+            Self::Cool => 0x00C9_CCD6,
             Self::Warm => 0x00FF_E9C2,
             Self::Red => 0x00FF_2A1E,
         }
     }
 }
 
-/// The drum lip's unlit edge (board v3.1: `#3A3D42`, 1.5 px).
-pub const LIP_DARK: u32 = 0x003A_3D42;
-
-/// The board's strokes, colours and opacities for one stage, in board px.
+/// The board's lights, strokes (px) and opacities for one stage.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Look {
-    /// The ring arc's light, `None` at rest.
+    /// The rev band's light, `None` at rest.
     pub ring: Option<Hue>,
-    /// The ring arc's stroke width: 5 in the build-up, 9 from the shift.
-    pub ring_width: f32,
-    /// The ring arc's opacity: 0.85 in the build-up ([`BUILD_LEVEL`], board v3.3), 1 from the shift.
-    pub ring_opacity: f32,
-    /// The ring's glow (22 px at 0.18) from the shift on; none in the build-up.
-    pub glow: bool,
-    /// The red zone's opacity (live shift to live limiter): 0.35, full on the limiter.
+    /// The red zone's opacity (live shift to live limiter).
     pub zone_opacity: f32,
-    /// The drum lip's light, `None` for the unlit [`LIP_DARK`] edge.
-    pub lip: Option<Hue>,
-    /// The drum lip's stroke: 1.5 unlit, 4 lit.
-    pub lip_width: f32,
-    /// The red halo round the drum window (18 px at 0.2), on the limiter only, steady.
-    pub lip_halo: bool,
-    /// The hub lamp's light (R0): warm from the shift on, never red, never strobing.
+    /// The gear lines' light.
+    pub line: Hue,
+    /// The gear lines' stroke.
+    pub line_width: f32,
+    /// The gear lines' opacity.
+    pub line_opacity: f32,
+    /// The hub lamp's light (R0), `None` below the shift; it never strobes.
     pub hub: Option<Hue>,
+    /// From the shift on, the band and the lines glow.
+    pub glow: bool,
 }
 
 /// The red zone's opacity off the limiter.
-pub const ZONE_DIM: f32 = 0.35;
+pub const ZONE_DIM: f32 = 0.5;
+/// The gear lines at rest: their stroke (px) and opacity.
+pub const LINE_REST: [f32; 2] = [2.5, 0.42];
+/// The gear lines' stroke from the shift on (px).
+pub const LINE_LIT_W: f32 = 5.0;
 
 impl Look {
     /// The look of a stage.
     #[must_use]
     pub const fn of(stage: Stage) -> Self {
-        let lit = matches!(stage, Stage::Shift | Stage::Limiter);
-        let ring = match stage {
-            Stage::Rest => None,
-            Stage::Build => Some(Hue::Ink),
+        let cue = match stage {
+            Stage::Rest | Stage::Build => None,
+            // Warm at the shift, red on the limiter: a still limiter frame reads one red band, lines
+            // and hub (gate round 2, RL12).
             Stage::Shift => Some(Hue::Warm),
             Stage::Limiter => Some(Hue::Red),
         };
+        let [rest_w, rest_opacity] = LINE_REST;
+        let (line, line_width, line_opacity) = match cue {
+            Some(hue) => (hue, LINE_LIT_W, 1.0),
+            None => (Hue::Cool, rest_w, rest_opacity),
+        };
         Self {
-            ring,
-            ring_width: 9.0,
-            ring_opacity: if lit { 1.0 } else { BUILD_LEVEL },
-            glow: lit,
+            ring: match stage {
+                Stage::Build => Some(Hue::Ink),
+                _ => cue,
+            },
             zone_opacity: if matches!(stage, Stage::Limiter) { 1.0 } else { ZONE_DIM },
-            lip: match stage {
-                Stage::Shift => Some(Hue::Warm),
-                Stage::Limiter => Some(Hue::Red),
-                Stage::Rest | Stage::Build => None,
-            },
-            lip_width: if lit { 4.0 } else { 1.5 },
-            lip_halo: matches!(stage, Stage::Limiter),
-            // Warm at the shift, steady red on the limiter (gate round 2, RL12: a still limiter frame
-            // reads one red ring, lip and hub, not "high revs"); it never strobes (RL13 (c)).
-            hub: match stage {
-                Stage::Shift => Some(Hue::Warm),
-                Stage::Limiter => Some(Hue::Red),
-                Stage::Rest | Stage::Build => None,
-            },
+            line,
+            line_width,
+            line_opacity,
+            hub: cue,
+            glow: cue.is_some(),
         }
     }
 }
@@ -367,8 +355,8 @@ mod tests {
         f.at(LIMITER);
         assert_eq!(f.rev.stage(), Stage::Limiter);
         assert_eq!(f.at(4_200.0).stage(), Stage::Rest, "RL10: upshift frame");
-        assert_eq!(f.rev.lip(), 0.0);
-        assert_eq!(f.rev.hub_lamp(), 0.0);
+        assert_eq!(f.rev.look().line, Hue::Cool);
+        assert_eq!(f.rev.look().hub, None);
     }
 
     #[test]
@@ -387,7 +375,10 @@ mod tests {
                     "RL6 at {pct}: shift after limiter"
                 );
                 if s == Stage::Limiter {
-                    assert!(f.rev.hub_lamp() > 0.0, "RL6 at {pct}: the limiter implies the shift");
+                    assert!(
+                        f.rev.look().hub.is_some(),
+                        "RL6 at {pct}: the limiter implies the shift"
+                    );
                 }
                 rpm += 10.0;
             }
@@ -413,12 +404,11 @@ mod tests {
         let mut lit = [false; 30];
         for l in &mut lit {
             *l = f.at(LIMITER).tip().expect("on the limiter") > 0.5;
-            assert_eq!(f.rev.level(), 1.0, "RL13 (c): the ring and lip hold steady red");
+            assert_eq!(f.rev.level(), 1.0, "RL13 (c): the band holds steady red");
         }
         // 10 Hz at 60 fps: three frames lit, three off, from the first frame.
         assert_eq!(&lit[..6], &[true, true, true, false, false, false]);
         assert_eq!(lit.iter().filter(|l| **l).count(), 15);
-        assert_eq!(f.rev.hub_lamp(), 1.0, "the hub lamp never strobes");
 
         let mut c = Feed::new(0.97);
         c.calm = true;
@@ -435,14 +425,44 @@ mod tests {
     }
 
     #[test]
-    fn the_shift_frame_is_the_brightest_and_the_lip_waits_for_it() {
+    fn the_shift_frame_is_the_brightest_and_the_gear_lines_wait_for_it() {
         let mut f = Feed::new(0.97);
         let shift = effective_shift_rpm(LIMITER, 0.97);
         let build = f.at(shift - 10.0).level();
-        assert_eq!(f.rev.lip(), 0.0, "the lip is dark in the build-up");
+        assert_eq!(f.rev.look().line, Hue::Cool, "the lines rest in the build-up");
         let at_shift = f.at(shift).level();
-        assert!(at_shift >= build, "RL11");
-        assert_eq!(f.rev.lip(), at_shift, "RL20: the cue lands on the gear at the shift");
+        assert!(at_shift > build, "RL11");
+        assert_eq!(
+            f.rev.look().line,
+            Hue::Warm,
+            "RL20: the cue lands on the gear at the shift"
+        );
+    }
+
+    /// RL17: in the top gear the build-up runs on to the limiter.
+    #[test]
+    fn with_nothing_to_shift_to_only_the_limiter_shows() {
+        let shift = effective_shift_rpm(LIMITER, 0.97);
+        let mut rev = RevState::new();
+        let mut latch = LimiterLatch::default();
+        let mut at = |rpm: f32| {
+            let sig = Signals {
+                rpm,
+                limiter_rpm: LIMITER,
+                shift_rpm: shift,
+                on_limiter: latch.update(rpm, LIMITER),
+                no_shift_cue: true,
+                ..Signals::default()
+            };
+            rev.update(&sig, &RevStages::default(), false, DT);
+            rev.stage()
+        };
+        assert_eq!(at(shift - 10.0), Stage::Build);
+        for _ in 0..30 {
+            assert_eq!(at(shift + 20.0), Stage::Build, "no shift cue");
+        }
+        assert_eq!(at(LIMITER), Stage::Limiter, "the limiter still shows");
+        assert_eq!(at(shift + 20.0), Stage::Build, "and leaves no shift behind it");
     }
 
     #[test]
@@ -478,44 +498,23 @@ mod tests {
     }
 
     #[test]
-    fn the_look_follows_board_v3_1_stage_by_stage() {
+    fn the_look_follows_board_v4_0_stage_by_stage() {
         let rest = Look::of(Stage::Rest);
-        assert_eq!(
-            (rest.ring, rest.lip, rest.hub, rest.glow, rest.lip_halo),
-            (None, None, None, false, false)
-        );
+        assert_eq!((rest.ring, rest.hub, rest.glow), (None, None, false));
+        assert_eq!((rest.line, rest.line_width, rest.line_opacity), (Hue::Cool, 2.5, 0.42));
         assert_eq!(rest.zone_opacity, ZONE_DIM, "the red zone is printed dim at rest");
         let build = Look::of(Stage::Build);
+        assert_eq!(build.ring, Some(Hue::Ink));
+        assert_eq!(Look { ring: None, ..build }, rest, "only the band builds");
+        for (stage, hue, zone) in [(Stage::Shift, Hue::Warm, ZONE_DIM), (Stage::Limiter, Hue::Red, 1.0)] {
+            let l = Look::of(stage);
+            assert_eq!((l.ring, l.line, l.hub), (Some(hue), hue, Some(hue)), "RL12: one colour");
+            assert_eq!((l.line_width, l.line_opacity, l.glow), (LINE_LIT_W, 1.0, true));
+            assert_eq!(l.zone_opacity, zone, "the zone lights only on the limiter");
+        }
         assert_eq!(
-            (build.ring, build.ring_width, build.ring_opacity),
-            (Some(Hue::Ink), 9.0, BUILD_LEVEL)
-        );
-        assert_eq!(
-            (build.lip, build.hub, build.glow),
-            (None, None, false),
-            "only the ring builds"
-        );
-        let shift = Look::of(Stage::Shift);
-        assert_eq!(
-            (shift.ring, shift.lip, shift.hub),
-            (Some(Hue::Warm), Some(Hue::Warm), Some(Hue::Warm))
-        );
-        assert_eq!(
-            (shift.ring_width, shift.lip_width, shift.glow, shift.lip_halo),
-            (9.0, 4.0, true, false)
-        );
-        assert_eq!(shift.zone_opacity, ZONE_DIM, "the zone lights only on the limiter");
-        let lim = Look::of(Stage::Limiter);
-        assert_eq!((lim.ring, lim.lip), (Some(Hue::Red), Some(Hue::Red)));
-        assert_eq!((lim.zone_opacity, lim.lip_halo), (1.0, true));
-        assert_eq!(
-            lim.hub,
-            Some(Hue::Red),
-            "RL12: the hub lamp holds steady red on the limiter"
-        );
-        assert_eq!(
-            (Hue::Warm.rgb(), Hue::Red.rgb(), LIP_DARK),
-            (0xFF_E9C2, 0xFF_2A1E, 0x3A_3D42)
+            [Hue::Ink, Hue::Cool, Hue::Warm, Hue::Red].map(Hue::rgb),
+            [0xE8_DEC8, 0xC9_CCD6, 0xFF_E9C2, 0xFF_2A1E]
         );
     }
 
@@ -526,8 +525,7 @@ mod tests {
         for _ in 0..30 {
             let rev = f.at(LIMITER);
             assert_eq!(rev.look(), Look::of(Stage::Limiter));
-            assert_eq!(rev.hub_lamp(), 1.0, "R0: the hub lamp never strobes");
-            assert_eq!((rev.level(), rev.lip()), (1.0, 1.0), "RL13 (c): ring and lip steady");
+            assert_eq!(rev.level(), 1.0, "RL13 (c): the band is steady");
             let t = rev.tip();
             if t == Some(1.0) {
                 lit += 1;
@@ -547,10 +545,11 @@ mod tests {
 
     #[test]
     fn the_tip_stays_under_the_42_px_line_and_off_red() {
-        // The tip's chord at the ring's radius (board px), stroke included.
+        // The tip's longest extent: from an inner corner to the outer one at its other end.
         let r = super::super::geom::RING_R;
-        let chord = 2.0 * r * (TIP_DEG.to_radians() / 2.0).sin() + 9.0;
-        assert!(chord <= 42.0, "RL13: {chord} px");
+        let (a, b) = (r - BAND_W / 2.0, r + BAND_W / 2.0);
+        let across = (a * a + b * b - 2.0 * a * b * TIP_DEG.to_radians().cos()).sqrt();
+        assert!(across <= 42.0, "RL13: {across} px");
         // Off phase: R / (R + G + B) under 0.8, so it is no saturated red (WCAG 2.3.1).
         let (r8, g8, b8) = ((TIP_OFF >> 16) & 0xFF, (TIP_OFF >> 8) & 0xFF, TIP_OFF & 0xFF);
         assert!((r8 as f32) / ((r8 + g8 + b8) as f32) < 0.8);

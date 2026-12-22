@@ -1,17 +1,25 @@
-//! The rendered hardware: plate v5.1 from `assets/clusters/pagani_horologerie/` (recipe
-//! `tools/asset-forge/src/recipes/pagani_horologerie.rs`, Tools · Asset check PASS 2026-12-16,
-//! Check 4), loaded once at startup. Each part has three keys: `_k0` at the virtual light's rest
-//! azimuth (−135°) and `_k1` / `_k2` at its swing (−160°, −110°), cross-faded by
-//! [`light_weights`]. The plate covers the cockpit envelope at 1:1 (1440 × 560 from
-//! [`geom::ORIGIN`]); each sprite is a square frame with its pivot at the centre. Every part has a
-//! procedural fallback, so the dash draws without `assets/`.
+//! The rendered hardware: plate v7 and its sprites from `assets/clusters/pagani_horologerie/` (recipe
+//! `tools/asset-forge/src/recipes/pagani_horologerie.rs`), loaded once at startup. How a part is lit
+//! follows from how it moves:
+//!
+//! | Part | Files | Keys |
+//! |---|---|---|
+//! | plate, hub, bearing | `plate_cockpit_k*`, `hub_k*`, `port_bearing_k*` | three: the light at rest (−135°) and at its swing (−160°, −110°), mixed by [`light_weights`] |
+//! | needle | `needle_k*` | eight: the light every 45° round it, the two nearest mixed by [`hand_weights`], so its highlight stays on the light's side while it turns |
+//! | crown wheel | `crown_wheel_k0` | one, lit evenly from all round, so it can turn freely |
+//!
+//! The plate covers the cockpit envelope at 1:1; each sprite is a square frame with its pivot at the
+//! centre, and the two that turn ship at 2x. Every part has a procedural fallback, so the dash draws
+//! without `assets/`.
 
-use super::geom::{self, b, br};
+use super::geom;
 use fh6_kit::cluster::Setup;
-use fh6_kit::{Rect, Vec2};
+use fh6_kit::{vec2, ImageId, Rect, Vec2};
 
-/// Keys of each sprite: rest, then the light's swing to each side.
+/// Keys of a part that stands still: rest, then the light's swing to each side.
 pub const KEYS: usize = 3;
+/// Keys of a hand: the light every 45° round it.
+pub const HAND_KEYS: usize = 8;
 /// The light's rest azimuth and its swing (degrees, screen convention; ASSETS.md key azimuths).
 pub const REST_DEG: f32 = -135.0;
 /// The swing: `_k1` at −160°, `_k2` at −110°.
@@ -23,103 +31,78 @@ const DIR: &str = "pagani_horologerie";
 const PLATE: &str = "plate_cockpit_k";
 const NEEDLE: &str = "needle_k";
 const HUB: &str = "hub_k";
-/// The hub sprite's side (px): plate v6, the dome 0.17 of the dial's outer ring (Lead · Design R3).
-pub const HUB_SIDE: f32 = 80.0;
-const CROWN: &str = "crown_wheel_k";
-const BRIDGE: &str = "port_bridge_k";
+const WHEEL: &str = "crown_wheel_k";
+const BEARING: &str = "port_bearing_k";
 
-/// One part's three keys (`None` where a file is missing).
-pub type Keys = [Option<fh6_kit::ImageId>; KEYS];
+/// One part's keys (`None` where a file is missing).
+pub type Keys<const N: usize> = [Option<ImageId>; N];
 
 /// The loaded sprites.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Sprites {
-    /// The binnacle plate: crescent, screen recess, logo plaque, both dials' collars, rims,
-    /// faces, cones and portholes.
-    pub plate: Keys,
-    /// The needle's blade and counterweight (to 0.92 R), pivot at the centre; turned.
-    pub needle: Keys,
-    /// The needle's hub dome, drawn unturned over the blade so its highlight stays with the
-    /// key light (R1 gate, OOP3: baked into the needle, it turned with the needle).
-    pub hub: Keys,
-    /// The porthole's 30-tooth crown wheel, the part that turns.
-    pub crown: Keys,
-    /// The porthole bridge (screws and jewel), drawn above the wheel.
-    pub bridge: Keys,
+    /// The binnacle: body, openings, brow, crossbar, buttons, screws and both dials.
+    pub plate: Keys<KEYS>,
+    /// The needle: two bevelled bars joined into a square blade, and its looped counterweight.
+    pub needle: Keys<HAND_KEYS>,
+    /// The needle's hub, drawn unturned over the blade, so its highlight stays with the light (R1
+    /// gate, OOP3: baked into the needle, it turned with the needle).
+    pub hub: Keys<KEYS>,
+    /// The porthole's wheel, which turns.
+    pub wheel: Keys<1>,
+    /// What stands over the wheel: its polished bearing and the gilt cock.
+    pub bearing: Keys<KEYS>,
 }
 
-/// Loads `assets/clusters/pagani_horologerie/<stem><k>.png` when the assets folder holds it.
-fn load(setup: &mut Setup<'_>, stem: &str, k: usize) -> Option<fh6_kit::ImageId> {
-    let path = setup.assets?.join("clusters").join(DIR).join(format!("{stem}{k}.png"));
-    if !path.is_file() {
-        return None;
-    }
-    match setup.images.load_file(setup.device, setup.queue, &path, None) {
-        Ok(image) => Some(image),
-        Err(error) => {
+/// Loads `assets/clusters/pagani_horologerie/<stem><k>.png` for every key, where the assets folder
+/// holds it.
+fn load<const N: usize>(setup: &mut Setup<'_>, stem: &str) -> Keys<N> {
+    let mut keys = [None; N];
+    let Some(assets) = setup.assets else { return keys };
+    let dir = assets.join("clusters").join(DIR);
+    for (k, key) in keys.iter_mut().enumerate() {
+        let path = dir.join(format!("{stem}{k}.png"));
+        if !path.is_file() {
+            continue;
+        }
+        match setup.images.load_file(setup.device, setup.queue, &path, None) {
+            Ok(image) => *key = Some(image),
             // The dash still draws: every part has a procedural fallback.
-            tracing::warn!(asset = %path.display(), %error, "a PaganiHorologerie asset did not load");
-            None
+            Err(error) => {
+                tracing::warn!(asset = %path.display(), %error, "a PaganiHorologerie asset did not load");
+            }
         }
     }
+    keys
 }
 
 impl Sprites {
     /// Loads every key of every part, once.
     pub fn load(setup: &mut Setup<'_>) -> Self {
-        let mut s = Self::default();
-        for k in 0..KEYS {
-            s.plate[k] = load(setup, PLATE, k);
-            s.needle[k] = load(setup, NEEDLE, k);
-            s.hub[k] = load(setup, HUB, k);
-            s.crown[k] = load(setup, CROWN, k);
-            s.bridge[k] = load(setup, BRIDGE, k);
+        Self {
+            plate: load(setup, PLATE),
+            needle: load(setup, NEEDLE),
+            hub: load(setup, HUB),
+            wheel: load(setup, WHEEL),
+            bearing: load(setup, BEARING),
         }
-        s
     }
 }
 
 /// Where the plate goes: the whole envelope, 1:1.
 #[must_use]
 pub fn plate_rect() -> Rect {
-    br(geom::BOARD)
+    geom::rect(geom::BOARD)
 }
 
-/// A square sprite frame of `side` px centred on the board point `c`.
+/// A square sprite frame of `side` px centred on `c`.
 #[must_use]
-pub fn frame(c: [f32; 2], side: f32) -> Rect {
-    let h = side / 2.0;
-    let centre: Vec2 = b(c);
-    Rect::from_xywh(centre.x - h, centre.y - h, side, side)
+pub fn frame(c: Vec2, side: f32) -> Rect {
+    let half = vec2(side, side) * 0.5;
+    Rect::from_points(c - half, c + half)
 }
 
-/// The needle frames: the tach's, then the speedometer's.
-#[must_use]
-pub fn needle_frames() -> [Rect; 2] {
-    [
-        frame(geom::TACH_C, geom::NEEDLE_SIDE),
-        frame(geom::SPEED_C, geom::NEEDLE_SIDE),
-    ]
-}
-
-/// The hub frames, on the needles' pivots: the tach's, then the speedometer's.
-#[must_use]
-pub fn hub_frames() -> [Rect; 2] {
-    [frame(geom::TACH_C, HUB_SIDE), frame(geom::SPEED_C, HUB_SIDE)]
-}
-
-/// The porthole frames (wheel and bridge share them): the tach's, then the speedometer's.
-#[must_use]
-pub fn port_frames() -> [Rect; 2] {
-    [
-        frame(geom::port(geom::TACH_C), geom::PORT_SIDE),
-        frame(geom::port(geom::SPEED_C), geom::PORT_SIDE),
-    ]
-}
-
-/// Weights of the keys (rest, −25°, +25°) for the virtual light's `angle` (radians). The rest
-/// entry is always 1 and only marks the slot; the compositor draws the rest key at 1 minus the
-/// swing, so the weights add to one coverage.
+/// The weights of a still part's keys (rest, −25°, +25°) for the virtual light's `angle` (radians).
+/// They add up to 1.
 #[must_use]
 pub fn light_weights(angle: f32) -> [f32; KEYS] {
     let d = (angle.to_degrees() - REST_DEG) / SWING_DEG;
@@ -127,56 +110,113 @@ pub fn light_weights(angle: f32) -> [f32; KEYS] {
         return [1.0, 0.0, 0.0];
     }
     let d = d.clamp(-1.0, 1.0);
-    [1.0, (-d).max(0.0), d.max(0.0)]
+    [1.0 - d.abs(), (-d).max(0.0), d.max(0.0)]
+}
+
+/// The weights of a hand's keys for the light at `angle` and the hand turned by `turn` from 12
+/// o'clock (both radians, clockwise): the two renders nearest to the light as the hand meets it. They
+/// add up to 1.
+#[must_use]
+pub fn hand_weights(angle: f32, turn: f32) -> [f32; HAND_KEYS] {
+    let mut w = [0.0; HAND_KEYS];
+    let place = ((angle - turn).to_degrees() - REST_DEG) / (360.0 / HAND_KEYS as f32);
+    if !place.is_finite() {
+        w[0] = 1.0;
+        return w;
+    }
+    let place = place.rem_euclid(HAND_KEYS as f32);
+    let (lo, share) = (place.floor() as usize % HAND_KEYS, place.fract());
+    w[lo] = 1.0 - share;
+    w[(lo + 1) % HAND_KEYS] += share;
+    w
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use core::f32::consts::TAU;
 
     #[test]
-    fn the_rest_key_carries_the_light_at_rest_and_the_swings_add_up() {
-        assert_eq!(light_weights(REST_DEG.to_radians()), [1.0, 0.0, 0.0]);
-        let w = light_weights((REST_DEG - SWING_DEG).to_radians());
-        assert!((w[1] - 1.0).abs() < 1e-4 && w[2] == 0.0);
-        let w = light_weights((REST_DEG + 2.0 * SWING_DEG).to_radians());
-        assert!(w[1] == 0.0 && (w[2] - 1.0).abs() < 1e-4);
+    fn a_still_part_mixes_the_rest_key_with_one_swing_key() {
+        let near = |w: [f32; KEYS], want: [f32; KEYS]| w.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-4);
+        assert!(near(light_weights(REST_DEG.to_radians()), [1.0, 0.0, 0.0]));
+        assert!(near(
+            light_weights((REST_DEG - SWING_DEG).to_radians()),
+            [0.0, 1.0, 0.0]
+        ));
+        assert!(near(
+            light_weights((REST_DEG + 0.5 * SWING_DEG).to_radians()),
+            [0.5, 0.0, 0.5]
+        ));
+        assert!(near(
+            light_weights((REST_DEG + 2.0 * SWING_DEG).to_radians()),
+            [0.0, 0.0, 1.0]
+        ));
         assert_eq!(light_weights(f32::NAN), [1.0, 0.0, 0.0]);
     }
 
+    /// IM7: at every turn the two renders nearest to the light, as the hand meets it.
     #[test]
-    fn the_frames_match_the_ledger_sizes_and_stay_in_the_envelope() {
-        let env = plate_rect();
-        assert_eq!(
-            (env.width(), env.height()),
-            (1440.0, 560.0),
-            "plate_cockpit_k*.png is 1440x560"
+    fn a_hand_mixes_the_two_renders_nearest_to_the_light() {
+        let rest = REST_DEG.to_radians();
+        let near = |w: [f32; HAND_KEYS], k: usize, want: f32| (w[k] - want).abs() < 1e-3;
+        assert!(near(hand_weights(rest, 0.0), 0, 1.0), "upright, the light at rest");
+        // A quarter turn to the right: the light, at the upper left, now meets the hand from its lower
+        // left (−135° − 90° = 135°), the seventh render.
+        assert!(near(hand_weights(rest, 90f32.to_radians()), 6, 1.0));
+        assert!(near(hand_weights(rest, 180f32.to_radians()), 4, 1.0));
+        let w = hand_weights(rest, 22.5f32.to_radians());
+        assert!(
+            near(w, 7, 0.5) && near(w, 0, 0.5),
+            "between the last render and the first"
         );
-        for r in needle_frames().into_iter().chain(port_frames()) {
-            assert!(r.min.x >= env.min.x && r.max.x <= env.max.x, "{r:?}");
-            assert!(r.min.y >= env.min.y && r.max.y <= env.max.y, "{r:?}");
+        for step in 0..720 {
+            let turn = step as f32 / 720.0 * TAU;
+            let w = hand_weights(rest, turn);
+            assert!((w.iter().sum::<f32>() - 1.0).abs() < 1e-4);
+            assert!(w.iter().filter(|v| **v > 0.0).count() <= 2);
+            let again = hand_weights(rest, turn - TAU);
+            assert!(w.iter().zip(again).all(|(a, b)| (a - b).abs() < 1e-3), "a whole turn");
         }
-        assert_eq!(needle_frames()[0].width(), 325.0, "needle_k*.png is 325x325");
-        assert_eq!(
-            port_frames()[1].width(),
-            110.0,
-            "crown_wheel_k*.png and port_bridge_k*.png are 110x110"
-        );
+        assert!(near(hand_weights(f32::NAN, 0.0), 0, 1.0));
     }
 
+    #[test]
+    fn every_frame_stays_in_the_envelope() {
+        let env = plate_rect();
+        assert_eq!((env.width(), env.height()), (1440.0, 560.0));
+        for c in [geom::TACH_C, geom::SPEED_C] {
+            for r in [
+                frame(geom::at(c), geom::NEEDLE_SIDE),
+                frame(geom::at(c), geom::HUB_SIDE),
+                frame(geom::at(geom::port(c)), geom::WHEEL_SIDE),
+                frame(geom::at(geom::port(c)), geom::BEARING_SIDE),
+            ] {
+                assert!(env.contains(r.min) && env.contains(r.max), "{r:?}");
+            }
+        }
+    }
+
+    /// The files the dash loads, at the sizes its frames expect (the turning ones at 2x).
     #[test]
     fn every_ledger_file_exists_at_its_size() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../assets/clusters")
             .join(DIR);
-        for (stem, w, h) in [
-            (PLATE, 1440, 560),
-            (NEEDLE, 325, 325),
-            (HUB, 80, 80),
-            (CROWN, 110, 110),
-            (BRIDGE, 110, 110),
+        let px = |v: f32| v as u32;
+        for (stem, keys, w, h) in [
+            (PLATE, KEYS, px(geom::BOARD[2]), px(geom::BOARD[3])),
+            (
+                NEEDLE,
+                HAND_KEYS,
+                px(2.0 * geom::NEEDLE_SIDE),
+                px(2.0 * geom::NEEDLE_SIDE),
+            ),
+            (HUB, KEYS, px(geom::HUB_SIDE), px(geom::HUB_SIDE)),
+            (WHEEL, 1, px(2.0 * geom::WHEEL_SIDE), px(2.0 * geom::WHEEL_SIDE)),
+            (BEARING, KEYS, px(geom::BEARING_SIDE), px(geom::BEARING_SIDE)),
         ] {
-            for k in 0..KEYS {
+            for k in 0..keys {
                 let path = dir.join(format!("{stem}{k}.png"));
                 let bytes = std::fs::read(&path).unwrap_or_default();
                 assert!(bytes.len() > 24, "{} missing", path.display());

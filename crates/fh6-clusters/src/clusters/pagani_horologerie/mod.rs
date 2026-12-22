@@ -1,18 +1,18 @@
 //! Pagani Horologerie (`ClusterTheme::PaganiHorologerie`), catalog row 8.
 //! Hypercar category, Classic Analog family, cockpit. A recreation of the Pagani Utopia cluster
-//! (`RESEARCH.md`): two bright-metal dials in a satin crescent (rev counter left, speedometer
-//! right), a porthole at 6 o'clock in each whose crown wheel turns with its needle, and the
-//! central screen holding the gear drum and six figures (board v3.1, R0 PASS; plate v5.1,
-//! Tools · Asset check PASS and Lead · Design's stage-4 look, 2026-12-16).
+//! (`RESEARCH.md`): a light aluminium binnacle with two dials (rev counter left, speedometer right),
+//! each with a satin-black printed ring, a spun silver centre and a porthole at 6 o'clock whose wheel
+//! turns with its hand, and between them the screen: the gear on its drum, the speed in figures, four
+//! rows and two bars (board v4.0, R0 PASS 2026-12-22; plate v7).
 //!
-//! The rev indication is built into the tach's own chapter ring (TJX's golden rule): it fills from
-//! `stage2` × the live shift rpm, turns warm and steady at the shift, and red and strobing only on
-//! the limiter; the drum lip echoes the shift and the limiter, and the hub lamp warms at the shift
-//! and never strobes ([`stages`]). The red zone runs from the live shift rpm to the live limiter
-//! and the rev scale ends one step above the limiter ([`scale`]).
+//! The rev indication lives in two parts the car has (TJX's golden rule): the band on the rev
+//! counter's printed ring, which fills from `stage2` × the live shift rpm, and the two bowed light lines
+//! round the gear, warm and steady at the shift and red on the limiter; the hub lamp warms with them.
+//! Only the band's tip strobes, and only on the limiter ([`stages`]). The red zone runs from the live
+//! shift rpm to the live limiter and the rev scale ends one step above the limiter ([`scale`]).
 //!
-//! Modules: [`geom`] (the zone table), [`hardware`] (the plate and sprites), [`scale`],
-//! [`stages`], [`needles`], [`drum`], [`porthole`], [`readout`] and `draw`.
+//! Modules: [`geom`] (the zone table), [`hardware`] (the plate and sprites), [`scale`], [`stages`],
+//! [`needles`], [`drum`], [`porthole`], [`readout`] and `draw`.
 pub(crate) mod draw;
 pub(crate) mod drum;
 pub(crate) mod geom;
@@ -29,13 +29,17 @@ use drum::Drum;
 use fh6_kit::cluster::Setup;
 use fh6_kit::tokens::RevStages;
 use fh6_kit::{Cluster, FontId, FontRole, FrameInput, Layout, Logo, Painter, Signals};
-use needles::{Needle, Sweep};
+use needles::{Needle, RevHand, Sweep};
+use porthole::Spin;
 use readout::Readouts;
 use scale::Scale;
 use stages::RevState;
 
 /// A frame gap after which the dash snaps instead of animating (a resume from pause).
 const RESUME_DT: f32 = 0.09;
+/// A move of the speed hand under this (km/h or mph) cannot be seen: 0.02 is a twentieth of a pixel
+/// at the tip.
+const SPEED_STILL: f32 = 0.02;
 
 /// Pagani Horologerie.
 #[derive(Debug, Clone)]
@@ -49,16 +53,17 @@ pub struct PaganiHorologerie {
     stages: RevStages,
     rev: RevState,
     rev_scale: Scale,
-    tach: Needle,
+    tach: RevHand,
     speed: Needle,
     sweep: Sweep,
+    /// The hands' angles (kit radians) and their portholes' wheels (radians from rest).
     tach_angle: f32,
     speed_angle: f32,
     tach_wheel: f32,
     speed_wheel: f32,
-    /// Each crown wheel's smoothed spin, which sets its blur.
-    tach_spin: porthole::Spin,
-    speed_spin: porthole::Spin,
+    /// Each wheel's smoothed spin, which sets its blur.
+    tach_spin: Spin,
+    speed_spin: Spin,
     drum: Drum,
     readouts: Readouts,
     light: VirtualLight,
@@ -74,13 +79,12 @@ impl PaganiHorologerie {
         let t = setup.tokens;
         let display = setup.fonts.role(FontRole::Display);
         let text = setup.fonts.role(FontRole::Text);
-        let wide = setup.fonts.role(FontRole::Wide);
         let faces = Faces {
-            gear: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(display),
-            numeral: setup.fonts.find("Saira Semi Condensed", 700, false).unwrap_or(display),
-            value: setup.fonts.find("Saira Condensed", 600, false).unwrap_or(display),
+            bold: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(display),
+            figure: setup.fonts.find("Saira Condensed", 600, false).unwrap_or(display),
             label: setup.fonts.find("Titillium Web", 700, false).unwrap_or(text),
-            wide,
+            cut: setup.fonts.find("STIX Two Text", 600, false).unwrap_or(text),
+            wide: setup.fonts.role(FontRole::Wide),
         };
         let rev_scale = Scale::rev(0.0);
         Self {
@@ -93,21 +97,39 @@ impl PaganiHorologerie {
             stages: t.rev_stages,
             rev: RevState::new(),
             rev_scale,
-            tach: Needle::new(t.springs.needle),
-            speed: Needle::new(t.springs.needle),
+            tach: RevHand::new(t.springs.needle),
+            speed: Needle::new(t.springs.needle, SPEED_STILL),
             sweep: Sweep::new(),
-            tach_angle: rev_scale.angle(0.0),
-            speed_angle: rev_scale.angle(0.0),
+            tach_angle: scale::ZERO,
+            speed_angle: scale::ZERO,
             tach_wheel: 0.0,
             speed_wheel: 0.0,
-            tach_spin: porthole::Spin::new(),
-            speed_spin: porthole::Spin::new(),
+            tach_spin: Spin::new(),
+            speed_spin: Spin::new(),
             drum: Drum::new(drum::ROLL_SPRING),
             readouts: Readouts::new(),
             light: VirtualLight::new(t),
             logo: Logo::default(),
             fresh: true,
         }
+    }
+
+    /// The font the driver picked replaces the figures' faces; the dash's own come back with the
+    /// default choice.
+    fn choose_faces(&mut self, display: FontId) {
+        if display == self.seen_display {
+            return;
+        }
+        self.seen_display = display;
+        self.faces = if display == self.role_display {
+            self.own
+        } else {
+            Faces {
+                bold: display,
+                figure: display,
+                ..self.own
+            }
+        };
     }
 }
 
@@ -119,59 +141,62 @@ impl Cluster for PaganiHorologerie {
             0.0
         };
         let sig = *input.signals;
-        self.sig = sig;
-        let display = input.fonts.display;
-        if display != self.seen_display {
-            self.seen_display = display;
-            self.faces = if display == self.role_display {
-                self.own
-            } else {
-                Faces {
-                    gear: display,
-                    numeral: display,
-                    value: display,
-                    ..self.own
-                }
-            };
-        }
+        self.choose_faces(input.fonts.display);
         if self.logo != *input.logo {
             self.logo.clone_from(input.logo);
         }
-        let fresh = self.fresh || dt >= RESUME_DT;
+        let (rev_scale, speed_scale) = (Scale::rev(sig.limiter_rpm), Scale::speed(sig.unit));
+        // Everything that moves jumps to its value on the first frame, when a race starts or stops, after
+        // a gap, and when a dial's scale changes under its hand.
+        let snap = self.fresh
+            || dt >= RESUME_DT
+            || sig.race_on != self.sig.race_on
+            || sig.unit != self.sig.unit
+            || rev_scale != self.rev_scale;
+        let shifted = !snap && sig.gear != self.sig.gear;
+        (self.sig, self.rev_scale, self.fresh) = (sig, rev_scale, false);
 
         self.rev.update(&sig, &self.stages, input.reduced_flash, dt);
-        self.rev_scale = Scale::rev(sig.limiter_rpm);
-        let speed_scale = Scale::speed(sig.unit);
-
-        self.sweep.update(sig.race_on, dt);
-        let rpm = self.sweep.apply(sig.rpm.max(0.0), self.rev_scale.full);
+        self.sweep.update(sig.race_on, input.reduced_flash, dt);
+        let sweeping = self.sweep.animating();
+        let rpm = self.sweep.apply(sig.rpm.max(0.0), rev_scale.full);
         let speed = self.sweep.apply(sig.speed.max(0.0), speed_scale.full);
-        self.tach.update(rpm, sig.rpm_rate, dt);
-        self.speed.update(speed, 0.0, dt);
-        self.tach_angle = self.rev_scale.angle(self.tach.value());
-        self.speed_angle = speed_scale.angle(self.speed.value());
-        let tach_wheel = porthole::wheel_angle(self.tach_angle - scale::ZERO, porthole::TACH_RATIO);
-        let speed_wheel = porthole::wheel_angle(self.speed_angle - scale::ZERO, porthole::SPEED_RATIO);
-        if dt > 0.0 && !fresh {
-            self.tach_spin
-                .update((tach_wheel - self.tach_wheel).to_degrees() / dt, dt);
-            self.speed_spin
-                .update((speed_wheel - self.speed_wheel).to_degrees() / dt, dt);
-        } else if fresh {
-            self.tach_spin.reset();
-            self.speed_spin.reset();
-        }
-        self.tach_wheel = tach_wheel;
-        self.speed_wheel = speed_wheel;
-
-        if fresh {
+        if snap {
+            self.tach.snap(rpm);
+            self.speed.snap(speed);
             self.drum.snap(sig.gear);
         } else {
+            let rate = if sweeping { 0.0 } else { sig.rpm_rate };
+            self.tach.update(rpm, rate, self.rev.top() && !sweeping, shifted, dt);
+            self.speed.update(speed, 0.0, dt);
             self.drum.update(sig.gear, dt);
         }
-        self.readouts.update(input.telemetry, dt);
+        self.tach_angle = rev_scale.angle(self.tach.value());
+        self.speed_angle = speed_scale.angle(self.speed.value());
+        for (angle, ratio, wheel, spin) in [
+            (
+                self.tach_angle,
+                porthole::TACH_RATIO,
+                &mut self.tach_wheel,
+                &mut self.tach_spin,
+            ),
+            (
+                self.speed_angle,
+                porthole::SPEED_RATIO,
+                &mut self.speed_wheel,
+                &mut self.speed_spin,
+            ),
+        ] {
+            let turned = porthole::wheel_angle(angle - scale::ZERO, ratio);
+            if snap {
+                spin.reset();
+            } else if dt > 0.0 {
+                spin.update((turned - *wheel).to_degrees() / dt, dt);
+            }
+            *wheel = turned;
+        }
+        self.readouts.update(input.telemetry, &sig, snap, dt);
         self.light.update(sig.g_lat, dt);
-        self.fresh = false;
     }
 
     fn draw(&self, p: &mut Painter<'_>, layout: &Layout) {
@@ -184,6 +209,9 @@ impl Cluster for PaganiHorologerie {
             || self.speed.animating()
             || self.sweep.animating()
             || self.drum.animating()
+            || self.tach_spin.blurred()
+            || self.speed_spin.blurred()
+            || self.readouts.animating()
     }
 }
 

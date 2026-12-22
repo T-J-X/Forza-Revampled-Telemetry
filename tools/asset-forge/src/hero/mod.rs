@@ -14,6 +14,7 @@
 //! - [`mat`]: the PBR cookbook as data (metals by measured F0, finishes, glass, leather …).
 //! - [`geom`]: lathe profiles with fillets, outlines, needle blades, all in px.
 //! - [`part`]: bezels, faces, rings, crystals, domes, housings, needles, stitches.
+//! - [`sculpt`]: swept edges, faces cut to any outline, bored turned discs, lettering.
 //! - [`bpy`]: the Blender side, a Rust string constant.
 //! - [`sdxl`] and [`texture`]: ComfyUI graphs (txt2img, refiner, ControlNet, seamless, detail
 //!   pass) and the per-material prompt cookbook.
@@ -25,6 +26,7 @@ pub mod mat;
 pub mod part;
 pub mod rig;
 pub mod scrim;
+pub mod sculpt;
 pub mod sdxl;
 pub mod smoke;
 pub mod texture;

@@ -1,5 +1,5 @@
 //! The gear drum in the screen's centre (the Utopia's vertical drum, RESEARCH.md "Step 1
-//! completed ahead", answer 9; board v3): the previous gear dim above, the current one bright
+//! completed ahead", answer 9; board v4.0): the previous gear dim above, the current one bright
 //! in the window, the next dim below. On a change the drum rolls one place, like a date disc at
 //! midnight: an upshift brings the new gear up from below. The roll starts a third of a place
 //! out, so the new gear is in the window and large on its first frame, and settles inside six
@@ -10,7 +10,7 @@ use fh6_kit::anim::{Spring, SpringSpec};
 use fh6_kit::math::finite_or;
 use fh6_kit::Gear;
 
-/// The roll's spring: T 0.08 s, critically damped (settled to under 2 px of the 112 px pitch
+/// The roll's spring: T 0.08 s, critically damped (settled to under 2 px of the 102 px pitch
 /// within six 60 Hz frames).
 pub const ROLL_SPRING: SpringSpec = SpringSpec::new(0.08, 1.0);
 /// How far out (in places) a new gear starts its roll.
@@ -149,7 +149,7 @@ mod tests {
         for _ in 0..5 {
             d.update(Gear::Forward(4), 1.0 / 60.0);
         }
-        assert!(d.roll().abs() * 112.0 < 2.0, "settled by frame 6: {}", d.roll());
+        assert!(d.roll().abs() * 102.0 < 2.0, "settled by frame 6: {}", d.roll());
         assert!(d.roll() >= -1e-4, "no overshoot past the window's centre");
 
         let mut e = Drum::new(ROLL_SPRING);
