@@ -176,6 +176,18 @@ const RUBY_RAMP: f32 = 0.02;
 const RUBY_PX: f32 = 8.0;
 const RUBY_TOP_PX: f32 = 6.6;
 const RUBY_RIGHT_PX: f32 = 5.4;
+/// How dark an unlit stone is round its middle (clock degrees, share of black): light falls through it unevenly, crimson
+/// at the left and the upper right, nearly black at the lower right (reference 02, read every 45° on two stones).
+const RUBY_SHADE: [(f32, f32); 8] = [
+    (0.0, 0.39),
+    (42.0, 0.06),
+    (88.0, 0.36),
+    (150.0, 0.66),
+    (205.0, 0.42),
+    (258.0, 0.0),
+    (288.0, 0.0),
+    (360.0, 0.39),
+];
 
 /// The hands' dark outline (Lead · Design, board v2.9 R0 fix 3): four copies of the sprite in
 /// black, this far out; then their soft shadow, two more copies (offset, alpha).
@@ -405,9 +417,9 @@ fn steel(c: Vec2, r: f32, k: f32) -> Gradient {
         .stop(1.0, Color::rgb_u32(0x4A_4F55).intensity(k))
 }
 
-/// A bearing ruby as reference 02 shows it: a smooth dark stone, its pivot hole dark to the lower
-/// left, a hard glint to the upper right and a thin black shadow ring, no facets. `lit` (0 to 1)
-/// lights it from inside; `magenta` is the small one above the rev ring.
+/// A bearing ruby as reference 02 shows it: a smooth dark stone, lit unevenly ([`RUBY_SHADE`]), its pivot
+/// hole dark to the lower left, a hard glint to the upper right and a thin black shadow ring, no facets.
+/// `lit` (0 to 1) lights it from inside; `magenta` is the small one above the rev ring, with a smaller glint.
 fn ruby(p: &mut Painter<'_>, c: Vec2, r: f32, lit: f32, magenta: bool) {
     let lit = lit.clamp(0.0, 1.0);
     if lit > 0.02 {
@@ -428,9 +440,9 @@ fn ruby(p: &mut Painter<'_>, c: Vec2, r: f32, lit: f32, magenta: bool) {
         });
     }
     let (rim, mid, core) = if magenta {
-        ([70.0, 0.0, 40.0], [205.0, 8.0, 118.0], [150.0, 0.0, 80.0])
+        ([84.0, 0.0, 48.0], [226.0, 14.0, 134.0], [128.0, 0.0, 70.0])
     } else {
-        ([46.0, 0.0, 12.0], [150.0, 10.0, 38.0], [96.0, 4.0, 24.0])
+        ([74.0, 0.0, 22.0], [206.0, 24.0, 70.0], [104.0, 4.0, 30.0])
     };
     let core = mix(core, [255.0, 120.0, 96.0], lit);
     let stone = Gradient::radial(c - vec2(r * 0.08, 0.0), r * 1.12)
@@ -439,20 +451,28 @@ fn ruby(p: &mut Painter<'_>, c: Vec2, r: f32, lit: f32, magenta: bool) {
         .stop(0.62, mix(mid, [255.0, 34.0, 40.0], lit))
         .stop(0.86, mix(rim, [170.0, 0.0, 20.0], lit))
         .stop(1.0, mix([14.0, 0.0, 4.0], [90.0, 0.0, 10.0], lit));
-    p.fill(&Shape::circle(c, r * 1.16), Color::rgb_u32(0x05_0405));
+    p.fill(&Shape::circle(c, r * 1.11), Color::rgb_u32(0x05_0405));
     p.fill(&Shape::circle(c, r), stone);
+    if lit < 1.0 {
+        let mut shade = Gradient::conic(c, (-90.0_f32).to_radians());
+        for (deg, dark) in RUBY_SHADE {
+            shade = shade.stop(deg / 360.0, Color::srgb(0.04, 0.0, 0.016, dark * (1.0 - lit)));
+        }
+        p.fill(&Shape::circle(c, r), shade);
+    }
     p.fill(
         &Shape::circle(c + vec2(-r * 0.12, r * 0.10), r * 0.27),
         mix([8.0, 0.0, 3.0], [255.0, 200.0, 180.0], lit),
     );
     let glint = c + vec2(r * 0.14, -r * 0.10);
     let along = Vec2::polar(Vec2::ZERO, r * 0.055, 38.0_f32.to_radians());
+    let wide = if magenta { 0.36 } else { 0.47 } * r;
     p.fill(
         &Shape::Line {
             a: glint - along,
             b: glint + along,
-            width_a: r * 0.47,
-            width_b: r * 0.47,
+            width_a: wide,
+            width_b: wide,
             cap: Cap::Round,
         },
         Color::WHITE.with_alpha(0.92),
