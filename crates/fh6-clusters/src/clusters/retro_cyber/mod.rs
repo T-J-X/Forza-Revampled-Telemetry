@@ -348,13 +348,16 @@ fn geom(view: View) -> &'static Geom {
     }
 }
 
-/// The tach scale for a car: thousands shown and where the red numerals start.
+/// The tach scale for a car: thousands shown, where the red zone starts (the car's shift point,
+/// RL15) and where its limiter sits.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Scale {
     /// The top numeral (thousands).
     top: usize,
-    /// The first red numeral (thousands).
+    /// The first red numeral (thousands): the first whole thousand at or past the shift point.
     red_from: usize,
+    /// Where the printed red line starts: the shift point itself (0..1 along the scale).
+    red_at: f32,
     /// Where the bracket starts and ends (0..1 along the scale).
     bracket: (f32, f32),
     /// The limiter (0..1 along the scale).
@@ -364,7 +367,8 @@ struct Scale {
 impl Scale {
     /// The scale for a limiter of `max_rpm`, a shift point of `shift_rpm` and a first shift
     /// stage at `stage0` of the shift point: the first whole thousand at least 250 rpm above the
-    /// limiter, red from the thousand nearest the shift point.
+    /// limiter, red from the shift point (the line) and the first thousand at or past it (the
+    /// numerals). The limiter tick sits at `max_rpm` until [`Scale::with_limiter`] moves it.
     fn new(max_rpm: f32, shift_rpm: f32, stage0: f32) -> Self {
         let max_rpm = if max_rpm.is_finite() { max_rpm.max(1.0) } else { 8000.0 };
         let shift_rpm = if shift_rpm.is_finite() {
@@ -374,7 +378,7 @@ impl Scale {
         };
         let top = (((max_rpm + 250.0) / 1000.0).ceil() as usize).clamp(MIN_THOUSANDS, MAX_THOUSANDS);
         let span = top as f32 * 1000.0;
-        let red_from = ((shift_rpm / 1000.0).round() as usize).clamp(1, top);
+        let red_from = (((shift_rpm - 0.5) / 1000.0).ceil() as usize).clamp(1, top);
         let stage0 = if stage0.is_finite() {
             stage0.clamp(0.3, 0.99)
         } else {
@@ -385,9 +389,19 @@ impl Scale {
         Self {
             top,
             red_from,
+            red_at: (shift_rpm / span).clamp(0.0, 1.0),
             bracket: (a, b),
             limit: (max_rpm / span).clamp(0.0, 1.0),
         }
+    }
+
+    /// The limiter tick at the car's own limiter (`Signals::limiter_rpm`, car-aware revs) on the
+    /// same scale, held inside it; a limiter that is not a number or under 1 rpm leaves it.
+    fn with_limiter(mut self, limiter_rpm: f32) -> Self {
+        if limiter_rpm.is_finite() && limiter_rpm >= 1.0 {
+            self.limit = (limiter_rpm / (self.top as f32 * 1000.0)).clamp(0.0, 1.0);
+        }
+        self
     }
 
     fn bars(&self) -> usize {
@@ -944,6 +958,10 @@ pub struct RetroCyber {
     on_limiter: f32,
     /// The bracket's strobe phase this frame (`None` in reduced-flash mode).
     strobe: Option<bool>,
+    /// The bracket's reduced-flash breath on the limiter's clock (RL14).
+    breath: f32,
+    /// The shift state's release under the shift point (tokens `revStages.hysteresisRpm`).
+    hyst: f32,
     bars_lit: usize,
     tip_duty: f32,
     gear: Seg7Digit,
@@ -1032,6 +1050,8 @@ impl RetroCyber {
             scale,
             hold: LimiterHold::default(),
             on_limiter: 0.0,
+            breath: 1.0,
+            hyst: t.rev_stages.hysteresis_rpm,
             strobe: Some(false),
             bars_lit: 0,
             tip_duty: 0.0,
@@ -1070,11 +1090,14 @@ impl RetroCyber {
     /// and follows the strip's strobe.
     fn pod_color(&self, i: usize, pal: &Palette) -> Option<Color> {
         if self.shift.over_shift() {
-            // The strobe opens on the limiter with its on phase; reduced-flash mode takes
-            // `ShiftLights`' breath (its outermost pod, always lit).
+            // The shift point is steady (RL5). The strobe opens on the limiter with its on phase;
+            // reduced-flash mode breathes on the limiter's clock instead (RL14).
+            if !self.shift.strobing() {
+                return Some(pal.shift);
+            }
             return match self.strobe {
                 Some(on) => on.then_some(pal.shift),
-                None => self.shift.color_of(0, pal),
+                None => Some(pal.shift.fade(self.breath)),
             };
         }
         let level = self.shift.level();
@@ -1127,7 +1150,7 @@ impl Cluster for RetroCyber {
 
         // Tach scale, bars, bracket and the limiter cue. The bars show the peak of a bounce off
         // the limiter, and the rpm itself from the frame the gear changes.
-        self.scale = Scale::new(sig.max_rpm, sig.shift_rpm, self.palette.stages[0]);
+        self.scale = Scale::new(sig.max_rpm, sig.shift_rpm, self.palette.stages[0]).with_limiter(sig.limiter_rpm);
         if self.zones_key != (self.view, self.scale) {
             self.zones_key = (self.view, self.scale);
             self.zones = geom(self.view).mesh_zones(&self.scale);
@@ -1135,9 +1158,20 @@ impl Cluster for RetroCyber {
         if gear_changed {
             self.hold.release();
         }
-        (self.bars_lit, self.tip_duty) = self.scale.lit(self.hold.feed(sig.rpm, sig.max_rpm, dt));
-        self.shift.update(&sig, &self.palette, input.t, dt, input.reduced_flash);
-        self.cue.update(self.shift.over_shift(), 0.12, dt);
+        (self.bars_lit, self.tip_duty) = self.scale.lit(self.hold.feed(sig.rpm, sig.limiter_rpm, dt));
+        // A steady shift from the shift point, the strobe only on the limiter, nothing of the
+        // shift in the top gear (car-aware revs; RL5, RL13, RL17).
+        self.shift.update_split(
+            &sig,
+            sig.on_limiter,
+            self.hyst,
+            &self.palette,
+            input.t,
+            dt,
+            input.reduced_flash,
+        );
+        // The gear halo warms on the limiter itself, never on time past the shift (RL7).
+        self.cue.update_on_limiter(&sig, 0.12, dt);
         // The bracket's strobe is timed from the moment the limiter is reached, so it always
         // opens with its on phase (the pods never go dark as the limiter arrives); in
         // reduced-flash mode the strip's breath is used instead.
@@ -1146,7 +1180,8 @@ impl Cluster for RetroCyber {
         } else {
             Some(Strobe::LIMITER.on(self.on_limiter))
         };
-        self.on_limiter = if self.shift.over_shift() {
+        self.breath = Strobe::breath(self.on_limiter);
+        self.on_limiter = if self.shift.strobing() {
             self.on_limiter + dt.max(0.0)
         } else {
             0.0
@@ -1589,7 +1624,7 @@ impl RetroCyber {
         // The red zone on the scale itself: a printed red line under the baseline from the first
         // red thousand to the scale's end, and a tick at the limiter.
         let px = p.device_px();
-        let from = self.scale.red_from as f32 / top as f32;
+        let from = self.scale.red_at;
         let under = |u: f32| vec2(g.x_at(u), g.base_at(u) + RED_LINE_DROP);
         for k in 0..RED_LINE_PARTS {
             let u0 = from + (1.0 - from) * k as f32 / RED_LINE_PARTS as f32;
@@ -1928,6 +1963,25 @@ mod tests {
         let silly = Scale::new(f32::NAN, f32::NAN, f32::NAN);
         assert!(silly.top >= MIN_THOUSANDS && silly.top <= MAX_THOUSANDS);
         assert_eq!(Scale::new(1e9, 1e9, 0.75).top, MAX_THOUSANDS);
+    }
+
+    #[test]
+    fn rl15_the_red_zone_starts_at_the_shift_point_and_the_tick_sits_at_the_limiter() {
+        // The review car: the shift point at 8,439 starts the red line there, and the first red
+        // numeral is the first thousand past it (9), never the nearest thousand (8).
+        let s = Scale::new(8700.0, 8439.0, 0.75).with_limiter(8700.0);
+        assert_eq!((s.top, s.red_from), (9, 9));
+        assert!((s.red_at - 8439.0 / 9000.0).abs() < 1e-6);
+        assert!((s.limit - 8700.0 / 9000.0).abs() < 1e-6);
+        // A learned cut under EngineMaxRpm (case B): the tick moves to the cut, the scale stays.
+        let b = Scale::new(9720.0, 8865.0 - 120.0, 0.75).with_limiter(9000.0);
+        assert_eq!(b.top, 10);
+        assert!((b.limit - 0.9).abs() < 1e-6);
+        // A limiter past the scale is held at its end; none known leaves EngineMaxRpm.
+        assert_eq!(Scale::new(8000.0, 7760.0, 0.75).with_limiter(30_000.0).limit, 1.0);
+        let none = Scale::new(8000.0, 7760.0, 0.75);
+        assert_eq!(none.with_limiter(0.0), none);
+        assert_eq!(none.with_limiter(f32::NAN), none);
     }
 
     #[test]
