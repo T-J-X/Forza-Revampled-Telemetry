@@ -178,6 +178,9 @@ impl ShiftLights {
 /// The red of a strip on the limiter, as a share of `warning`'s light: under the shift lamps
 /// before it (RL11) and far under the white core beside it.
 const LIMITER_RED: f32 = 0.5;
+/// The breath's clock runs a quarter of a period ahead, so it starts at its peak: the core is at
+/// full light on the limiter's first frame in every style.
+const BREATH_LEAD: f32 = 0.25 / Strobe::REDUCED_FLASH_HZ;
 
 /// The white-hot part of a [`LimiterLamps`] core (px) and the sigma (px) its light fades with. The
 /// light is gone about 3.2 sigma past the hot part: keep that inside 42 px (RL13).
@@ -220,7 +223,7 @@ impl LimiterLamps {
         let style = style.into();
         self.held = sig.on_limiter || sig.limiter_held;
         let t = self.clock.update(sig.limiter_light_on(style), dt);
-        self.light = Strobe::LIMITER.limiter_light(&self.clock, t, style);
+        self.light = Strobe::LIMITER.limiter_light(&self.clock, t + BREATH_LEAD, style);
     }
 
     /// True while the limiter look holds: the strip is red and the core's lamps are dark lenses.
