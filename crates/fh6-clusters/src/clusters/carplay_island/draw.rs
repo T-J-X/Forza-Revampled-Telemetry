@@ -238,7 +238,7 @@ impl CarplayIsland {
         }
         let (outline, counter) = four(cap);
         let (below, scale) = self.gear.entry();
-        let ink = self.gear.pulsed(self.gear.color(&self.palette));
+        let ink = self.gear.color(&self.palette);
         p.scoped(|p| {
             p.translate(at + vec2(0.0, below));
             p.scale(scale);

@@ -44,7 +44,7 @@ As in `motion.rs`, which has no `Painter`; every mover is tested at 60, 120 and 
 | Level of the light | the front's share of the scale | 0.20 of its rise at zero, all of it from half the scale on | stops set again every frame |
 | Speed, rev and tyre figures | `speed`, the rev front's target, tyre temperature | `Hysteresis`: 0.6, 100 rpm (shown to the nearest 50), 0.6 °C; the rev figure rests with the light through a bounce | digits |
 | G figure | `g_lat`, `g_long` | `CalmFigure`: a band of 0.02 g, and every number stands for at least 0.2 s | digits |
-| Gear | `gear`; `shift_look_holds()` for its pulse | `HeroGear` (shared), slow 2 Hz pulse | numeral |
+| Gear | `gear` | `HeroGear` (shared), its entry motion only; steady on the shift and the limiter | numeral |
 | Word under the gear | `drivetrain` | none: FWD, RWD or AWD, nothing for any other value | label |
 | Island's light | raw `rpm` against `shift_rpm` | none: on its frame, 0 at 75 % of the shift rpm, full at the shift point, released 120 rpm lower | one bar under the glass |
 | Island's glass | the light inside it | opens with the light; closes behind it, critically damped at 14 rad/s | glass capsule, 184 to 800 px |

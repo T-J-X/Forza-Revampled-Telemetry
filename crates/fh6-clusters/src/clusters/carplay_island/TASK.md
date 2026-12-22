@@ -61,9 +61,8 @@ Done when: fuel, tyre temperature, tyre load, trip and cylinders are checked on 
 ## Open questions
 
 - The typeface is answered: Inter Tight passed at stage 4 (Lead · Design, 2026-12-22 16:40 UTC).
-- The gear at cap 124 beside the speed at 80, with the driven wheels as a word under it: asked in orch-apple-vision's mailbox (2026-12-22 12:41 UTC); it stands unless the answer is no.
-- The gear keeps its slow 2 Hz pulse on the limiter while only the 36 x 14 px centre piece strobes: the same question to orch-apple-vision.
-- The review telemetry sets the driven wheels only on the race page, so the plain review states read FWD (`review.rs`, shared): ask its owner before the goldens.
+- The gear at cap 124 beside the speed at 80, with the driven wheels as a word under it: yes (orch-apple-vision, 2026-12-22 20:22 UTC). Three sizes lie outside the token minimums (gear 124 of 150, speed 80 of 84, speed 944 px from the gear where 460 is the most), as on Apple's own display; orch-apple-vision asked Lead · Design for the exception at 20:22 UTC. The answer goes into HANDOVER.md.
+- The review telemetry sets the driven wheels only on the race page, so the plain review states read FWD beside a Porsche logo (`review.rs`, shared): the coordinator was asked on 2026-12-22 20:50 UTC; it has to be in before the goldens.
 
 ## Next round
 

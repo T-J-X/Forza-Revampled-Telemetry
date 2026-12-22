@@ -75,7 +75,7 @@ The island is the device; the real display documents no shift light. The scale a
 | Build-up | from 75% of the shift point the pill grows from the centre, and one continuous light grows with it |
 | Shift | the island is 800 px wide, its light full, steady and violet: the brightest frame. The tach's zone from the shift point to the limiter, a dim violet until then, comes up, and the accent ring closes round the gear |
 | Limiter | the bar stays steady at about half its shift level; the centre piece alone, 36 x 14 px, goes white-hot and strobes at 10 Hz (or breathes at 2 Hz, or stays lit, as the driver chose). It follows the kit's `Signals::limiter_light_on`, the rest of the look `shift_look_holds()`, so a bounce of 3, 5 or 8 % keeps the look and an upshift ends it at once |
-| Top gear | no shift cue, no build-up and no gear pulse (`no_shift_cue`); the limiter still shows in the centre piece |
+| Top gear | no shift cue and no build-up (`no_shift_cue`); the limiter still shows in the centre piece |
 
 Shift and limiter switch on the exact frame, and the shift goes out 120 rpm below its point. R7's neck to the card is gone: the reviewer saw "a T-handle or coat-hanger shape".
 

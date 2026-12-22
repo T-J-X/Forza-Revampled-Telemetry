@@ -37,11 +37,11 @@
 //! - **Shift:** the island is full and at its brightest, and a violet ring closes round the gear.
 //!   Steady.
 //! - **Limiter:** the island falls to about half that light and one small piece in its middle
-//!   strobes at 10 Hz, breathes or stays lit, as the driver's [`LimiterStyle`](fh6_kit::LimiterStyle) says; the gear
-//!   takes the tokens' 2 Hz pulse. The piece follows the kit's `limiter_light_on`. The bar, the
-//!   ring and the gear keep the look while `limiter_held` does, and the light in the scale and its
-//!   figure rest on `light_rpm`, so an engine that bounces off its limiter makes none of them
-//!   flicker (RL13, RL14).
+//!   strobes at 10 Hz, breathes or stays lit, as the driver's [`LimiterStyle`](fh6_kit::LimiterStyle) says. The
+//!   piece follows the kit's `limiter_light_on`. The bar and the ring keep the look while
+//!   `limiter_held` does, and the light in the scale and its figure rest on `light_rpm`, so an
+//!   engine that bounces off its limiter makes none of them flicker (RL13, RL14). The gear holds
+//!   steady in every style: nothing but the piece may move there (RL20).
 //!
 //! In the top gear, or in a car without a shift cue, only the piece in the middle speaks, and only
 //! on the limiter (RL17). One colour per meaning: the primary colour for speed and revs, `shift`
@@ -289,8 +289,7 @@ impl CarplayIsland {
         } else {
             self.g.update(g.min(999.0), dt);
         }
-        self.gear
-            .update_on_limiter_styled(sig.gear, sig.shift_look_holds(), input.limiter_style, dt);
+        self.gear.update(sig.gear, 0.0, dt);
         self.top_speed.update(&sig);
         self.show.update(dt);
     }
