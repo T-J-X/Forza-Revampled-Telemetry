@@ -2,7 +2,7 @@
 
 Catalog row 70 · `ClusterTheme::MclarenSlimDisplay` (config value `"MclarenSlimDisplay"`) · Supercar category · target `inspired` · Modern Digital 2027 family · cockpit+hood.
 
-Status: **scaffold**. `mod.rs` draws the shared under-construction frame from `common::scaffold` until the dash thread replaces it. Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
+Status: **board v4.1 in review (2026-12-22)**. `mod.rs` still draws the first build (`a9ff648f`, board v3.3), whose look is replaced by board v4.1 once the board and the plates pass; what is next stands in [TASK.md](TASK.md). Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
 
 ## Files this dash owns
 - `crates/fh6-clusters/src/clusters/mclaren_slim_display/`: `mod.rs` (the `Cluster` impl and `make`), `spec.md` (the brief), this README, `HANDOVER.md`, and any private submodules.
@@ -20,7 +20,23 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster MclarenSlimDisplay 
 ```
 `preview-export --cluster` writes `mockups/MclarenSlimDisplay/`: the 4 review states at 4K (cockpit and hood), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
 
-## Penpot board (drawn ahead by orch-supercar, 2026-12-08)
+## Penpot board: v4.1 (2026-12-22, the current one)
+Page `07 · MclarenSlimDisplay` (`38e3645b-0ebb-80a7-8009-10f1217f55a6`), from y 14220 down. 41 boards named `v4.1 · ...`, at 1:1 with named layers. The first board of each group:
+
+| Group | Boards | Size | First to open |
+|---|---|---|---|
+| cockpit | 11 states: idle, cruise, build-up, shift, limiter (lamp lit and dark), drift, braking, early-shift car, no turbo, electric with four digits | 1440 x 560 | `02 cruise` = `ae66f733-eed6-80dd-8009-2293246911e9` |
+| hood | 6 states | 1480 x 412 | `02 cruise` = `ae66f733-eed6-80dd-8009-228853b385e5` |
+| slim | 5 states, the hood unit folded | 1480 x 412 | `02 cruise` = `ae66f733-eed6-80dd-8009-22893ea9fabf` |
+| compact | 5 states | 1200 x 540 | `02 cruise` = `ae66f733-eed6-80dd-8009-2290946eb74d` |
+| fold | 5 key frames, 0 to 90 degrees | 1480 x 412 | `1 of 5` = `ae66f733-eed6-80dd-8009-22899ad97688` |
+| in view | 7: cockpit without a wheel, hood and slim on a bonnet, compact in the GT-R and the Subaru | as the picture | `cockpit without a wheel, cruise` = `ae66f733-eed6-80dd-8009-22970326bc2d` |
+| real 720S beside the board | 1 | 1500 x 750 | `ae66f733-eed6-80dd-8009-229706424af7` |
+| notes: sizes, colours, packet fields, timing | 1 | 1500 wide | `ae66f733-eed6-80dd-8009-22904a6de811` |
+
+Exports, view pictures, scripts and checks are in `D:\FH6\dashes\mclaren_slim_display\boards\v4\` (`work\README.txt` says which script does what). The measurements of the real display behind it are in [RESEARCH.md](RESEARCH.md) 11.10 to 11.13.
+
+## Older boards (v1 to v3.3, history)
 - Round v1, direction A "Folding Binnacle" of `RESEARCH.md` §11.6: the cockpit view shows the full binnacle and the hood view the slim strip. Renders are in `D:\FH6\dashes\mclaren_slim_display\boards\v1\`:
   - the four cockpit states and four hood states, with their crops;
   - `sheet_v1.png`, and `sheet_board_vs_real.png` (the board beside the real 720S display and the press photo of the slim display);

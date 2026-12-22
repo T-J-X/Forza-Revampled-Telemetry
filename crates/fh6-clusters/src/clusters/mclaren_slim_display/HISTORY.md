@@ -39,3 +39,6 @@ Orchestrator · Supercar (07:38 and 07:51 UTC) withdrew the ruling of 12-16: the
 
 ### 2026-12-22 · Board v4.1 drawn
 Cockpit, hood, slim and compact redrawn to those terms, with the fold as one mechanism: the head with the strip sinks while the glass tips away behind it, and the gear and the speed step into the strip as it makes room. New against v4: the car's own START/STOP tab closes the ring ([RESEARCH.md](RESEARCH.md) 11.11), and the left gauge shows torque on a car that has no boost (11.13).
+
+### 2026-12-22 · Board v4.1 on the Penpot page, sent to R0
+41 boards on page `07 · MclarenSlimDisplay` ([README.md](README.md)). Orchestrator · Scrim agreed the cockpit opening (x +/-710 from the envelope's centre) and corrected the size a fitted car gives the dash: 0.74 in the Alpine, 0.84 in the Subaru, 0.85 in the Skyline. So the live figures grew to a 24 px cap (boost and power 25), which is 17.8 px at 0.74, and the pedal bar and the tab text got brighter. Two faults found on the way and fixed: the torque figure of the default 911 GT3 stood 3 px from the limiter lamp, and an electric car had a red end on its scale although it has no shift point.
