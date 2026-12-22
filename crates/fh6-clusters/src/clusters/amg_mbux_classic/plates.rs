@@ -5,7 +5,7 @@
 //! anchor. The car shows them on a screen, so their light stands still. A file that is missing is
 //! drawn plainly.
 
-use super::draw::{band, soft, thin, turned, upright};
+use super::draw::{band, dyed, soft, thin, turned, upright};
 use super::geom::*;
 use super::AmgMbuxClassic;
 use crate::common::face_light;
@@ -28,6 +28,18 @@ const PAGE_LAND: Rect = Rect {
 /// without its coverage).
 const RING_P95: f32 = 0.624;
 const RING_PEAK: f32 = 0.701;
+
+/// The light of what lies under the needle's red light, by the degrees from twelve o'clock, alike on
+/// both sides: the ring's two bands and the wall of the glass inside them. Measured on the plates;
+/// the plain ring takes its light from here too.
+const LAND: ByAngle = [(60.0, 0.60), (85.0, 0.255), (128.0, 0.23), (RING_END, 0.09)];
+const CHAMFER: ByAngle = [(8.0, 0.52), (57.0, 0.45), (76.0, 0.10), (86.0, 0.008)];
+const WALL: ByAngle = [(0.0, 0.068), (60.0, 0.045), (88.0, 0.016), (93.0, 0.002)];
+type ByAngle = [(f32, f32); 4];
+/// The glass lights the upper half of a face, this many degrees to each side; its light where the
+/// fine lines run (the median, measured on both faces).
+pub(super) const GLASS_END: f32 = 88.0;
+const GLASS: f32 = 0.012;
 
 /// The needle's red light: how far it reaches along the ring (degrees each way), and the pool on
 /// the face round the needle's tip (its centre and its radius).
@@ -89,6 +101,17 @@ impl Plates {
     }
 }
 
+impl Plates {
+    /// The light of the glass under the fine lines, or none where the face is drawn plainly.
+    pub fn glass(&self) -> f32 {
+        if self.face_speed.is_some() {
+            GLASS
+        } else {
+            0.0
+        }
+    }
+}
+
 impl AmgMbuxClassic {
     /// A dial's face with its glass, and the ring round it. In px round the dial's centre.
     pub(super) fn draw_dial(&self, p: &mut Painter<'_>, dial: Dial) {
@@ -115,7 +138,7 @@ impl AmgMbuxClassic {
             None => p.scoped(|p| {
                 // Its two bands and how bright each is, by the degrees from 12 o'clock.
                 p.scale(K);
-                let lit = |stops: [(f32, f32); 4]| {
+                let lit = |stops: ByAngle| {
                     let stops = stops.map(|(a, l)| (a, ink.live.intensity(l * level)));
                     let (left, right) = (stops.iter().rev(), stops.iter());
                     left.map(|&(a, c)| (-a, c))
@@ -124,10 +147,8 @@ impl AmgMbuxClassic {
                             g.stop((a + RING_END) / 360.0, c)
                         })
                 };
-                let land = lit([(66.0, 0.64), (94.0, 0.26), (128.0, 0.26), (RING_END, 0.10)]);
-                p.fill(&band(RING_IN, RING_LAND, -RING_END, RING_END), land);
-                let chamfer = lit([(10.0, 0.60), (52.0, 0.50), (88.0, 0.03), (RING_END, 0.03)]);
-                p.fill(&band(RING_LAND, RING_R, -RING_END, RING_END), chamfer);
+                p.fill(&band(RING_IN, RING_LAND, -RING_END, RING_END), lit(LAND));
+                p.fill(&band(RING_LAND, RING_R, -RING_END, RING_END), lit(CHAMFER));
             }),
         }
     }
@@ -155,19 +176,25 @@ impl AmgMbuxClassic {
             });
             let blade = upright(0.0, NEEDLE_OUT - 1.0, NEEDLE_IN + 24.0, 8.0, 8.0);
             soft(p, &blade, 2.72, -0.4, ink.red.fade(0.108));
-            // The crescent: red on the face, against the ring's inner edge, and weaker on the ring.
-            let glow = |color: Color, opacity: f32, power: f32| {
+            // The crescent: red on the glass's wall, against the ring's inner edge, and weaker on the
+            // ring, where it dyes the metal.
+            let glow = |color: Color, opacity: f32, power: f32, under: &ByAngle, light: f32| {
                 (0..=6).fold(Gradient::conic(Vec2::ZERO, kit_angle(-HALO)), |g, i| {
                     let t = i as f32 / 6.0;
                     let near = 1.0 - (2.0 * t - 1.0).abs();
-                    g.stop(t * 2.0 * HALO / 360.0, thin(color, opacity * near.powf(power)))
+                    let under = light * at(under, deg + (2.0 * t - 1.0) * HALO);
+                    g.stop(t * 2.0 * HALO / 360.0, dyed(color, opacity * near.powf(power), under))
                 })
             };
             let [from, to] = reach(deg);
             if to > from {
                 let points = &crescent([from, to]);
-                p.fill(&Shape::Polygon { points }, glow(ink.red, 0.95, 0.75));
-                p.fill(&band(CRESCENT_OUT, RING_R, from, to), glow(ink.lit, 0.45, 1.0));
+                p.fill(&Shape::Polygon { points }, glow(ink.red, 0.95, 0.75, &WALL, 1.0));
+                let metal = face_light::metal(self.face_light, RING_P95, RING_PEAK);
+                let land = glow(ink.lit, 0.45, 1.0, &LAND, metal);
+                p.fill(&band(CRESCENT_OUT, RING_LAND, from, to), land);
+                let chamfer = glow(ink.lit, 0.45, 1.0, &CHAMFER, metal);
+                p.fill(&band(RING_LAND, RING_R, from, to), chamfer);
             }
         });
     }
@@ -195,6 +222,20 @@ impl AmgMbuxClassic {
 
 /// The crescent's outer edge lies just under the ring's inner one.
 const CRESCENT_OUT: f32 = RING_IN + 0.3;
+
+/// The light in a table at `deg` from twelve o'clock.
+fn at(lights: &ByAngle, deg: f32) -> f32 {
+    let deg = deg.abs();
+    let mut last = lights[0];
+    for &next in lights {
+        if deg < next.0 {
+            let t = (deg - last.0) / (next.0 - last.0).max(1e-3);
+            return last.1 + (next.1 - last.1) * t.max(0.0);
+        }
+        last = next;
+    }
+    last.1
+}
 
 /// The degrees either side of a needle at `deg` that its red light reaches along the ring. It ends
 /// where the ring does.
@@ -241,11 +282,28 @@ mod tests {
         assert!(wide(CRESCENT / 2) > 6.9 && wide(0) < 1.7 && wide(CRESCENT - 1) < 1.7);
     }
 
+    /// A table of lights holds its first value up to its first angle and its last one from there on.
+    #[test]
+    fn the_lights_run_from_one_angle_to_the_next() {
+        for table in [LAND, CHAMFER, WALL] {
+            assert!(table.windows(2).all(|w| w[0].0 < w[1].0 && w[0].1 > w[1].1));
+            for (deg, light) in table {
+                assert!((at(&table, deg) - light).abs() < 1e-6 && (at(&table, -deg) - light).abs() < 1e-6);
+            }
+            assert!((at(&table, 0.0) - table[0].1).abs() < 1e-6);
+            assert!((at(&table, 170.0) - table[3].1).abs() < 1e-6);
+            let half = (table[1].0 + table[2].0) / 2.0;
+            assert!((at(&table, half) - (table[1].1 + table[2].1) / 2.0).abs() < 1e-5);
+        }
+    }
+
     /// Every plate covers what it is meant to, and the page's picture runs on under both dials.
     #[test]
     fn the_plates_cover_their_parts() {
         assert!(FACE.width() * 0.5 > FACE_R * K && RING.width() * 0.5 > RING_R * K);
-        assert!(PAGE_LAND.min.x < SPEEDO.x + RING_R * K && PAGE_LAND.max.x > TACH.x - RING_R * K);
-        assert!(FACE_R < RING_IN && RING_IN < RING_LAND && RING_LAND < RING_R);
+        const {
+            assert!(PAGE_LAND.min.x < SPEEDO.x + RING_R * K && PAGE_LAND.max.x > TACH.x - RING_R * K);
+            assert!(FACE_R < RING_IN && RING_IN < RING_LAND && RING_LAND < RING_R);
+        }
     }
 }

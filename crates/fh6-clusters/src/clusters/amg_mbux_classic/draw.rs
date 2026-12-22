@@ -2,11 +2,13 @@
 //! is the board's; what belongs to a scale is in [`super::geom`].
 //!
 //! The board blends its opacities in sRGB and the kit blends in linear light, so a board opacity
-//! goes through [`thin`], which gives the same light over a dark face.
+//! goes through [`thin`], which gives the same light over black. Over a ground that is lit itself it
+//! goes through [`cover`] (a light ink) or [`dyed`] (an ink that takes a bright ground away).
 
 use super::geom::*;
 use super::lights::Stage;
 use super::page::{self, Page};
+use super::plates::GLASS_END;
 use super::{AmgMbuxClassic, Face};
 use crate::common::face_light;
 use fh6_core::FaceLight;
@@ -121,9 +123,28 @@ fn tint(color: Color, white: f32) -> Color {
     Color::srgb(up(r), up(g), up(b), 1.0)
 }
 
-/// `color` at a board opacity.
+/// `color` at a board opacity, over black.
 pub(super) fn thin(color: Color, opacity: f32) -> Color {
-    color.fade(srgb_to_linear(opacity.clamp(0.0, 1.0)))
+    color.fade(cover(opacity, 0.0))
+}
+
+/// How much of a light ink lands on a ground of its own light `ground` (0 to 1) at a board opacity.
+fn cover(opacity: f32, ground: f32) -> f32 {
+    let under = linear_to_srgb(ground);
+    let mixed = srgb_to_linear(under + (1.0 - under) * opacity.clamp(0.0, 1.0));
+    ((mixed - ground) / (1.0 - ground).max(0.1)).clamp(0.0, 1.0)
+}
+
+/// `color` at a board opacity over a grey ground of the light `ground`, which may be brighter than
+/// the ink: it takes as much of that light away as the board's ink does.
+pub(super) fn dyed(color: Color, opacity: f32, ground: f32) -> Color {
+    let ground = ground.max(1e-4);
+    let under = linear_to_srgb(ground);
+    let (r, g, b) = color.straight_rgb();
+    let mixed = [r, g, b].map(|c| srgb_to_linear(under + (linear_to_srgb(c) - under) * opacity.clamp(0.0, 1.0)));
+    let left = (mixed[0].min(mixed[1]).min(mixed[2]) / ground).clamp(0.0, 1.0);
+    let [r, g, b] = mixed.map(|c| (c - ground * left).max(0.0));
+    Color { r, g, b, a: 1.0 - left }
 }
 
 /// A soft light (or dark) round a shape. The board blurs in sRGB, where the kit's shadow keeps to
@@ -141,11 +162,11 @@ pub(super) fn soft(p: &mut Painter<'_>, shape: &Shape<'_>, sigma: f32, spread: f
 }
 
 /// A ramp straight up from a dial's middle, from radius `from` to radius `to`; `opacity` gives the
-/// board's opacity along it (0 to 1).
-fn ramp(color: Color, from: f32, to: f32, opacity: impl Fn(f32) -> f32) -> Gradient {
+/// board's opacity along it (0 to 1), over a ground of the light `ground`.
+fn ramp(color: Color, from: f32, to: f32, ground: f32, opacity: impl Fn(f32) -> f32) -> Gradient {
     (0..STOPS).fold(Gradient::linear(vec2(0.0, -from), vec2(0.0, -to)), |g, i| {
         let t = i as f32 / (STOPS - 1) as f32;
-        g.stop(t, thin(color, opacity(t)))
+        g.stop(t, color.fade(cover(opacity(t), ground)))
     })
 }
 
@@ -290,14 +311,19 @@ impl AmgMbuxClassic {
     fn draw_lines(&self, p: &mut Painter<'_>, lines: impl Iterator<Item = f32>, needle: f32, level: f32) {
         // The light left along a line, from its outer end to its inner one.
         let fade = |t: f32| (1.021 - t).clamp(0.0, 1.0).powf(1.25);
-        let unlit = ramp(self.inks.hairline, LINE_OUT, LINE_IN, |t| 0.34 * fade(t));
-        let lit = ramp(self.inks.lit, LINE_OUT, LINE_IN, |t| (1.35 * fade(t)).min(1.0));
+        // Over the black foot of the face, and over its lit glass.
+        let lines_over = [0.0, self.plates.glass()].map(|ground| {
+            let unlit = ramp(self.inks.hairline, LINE_OUT, LINE_IN, ground, |t| 0.34 * fade(t));
+            let lit = ramp(self.inks.lit, LINE_OUT, LINE_IN, ground, |t| (1.35 * fade(t)).min(1.0));
+            (ground, unlit, lit)
+        });
         for deg in lines {
+            let (ground, unlit, lit) = lines_over[usize::from(deg.abs() < GLASS_END)];
             turned(p, deg, |p| {
                 if deg <= needle + 1e-3 {
                     let k = (FALL_TO + (1.0 - FALL_TO) * (-(needle - deg) / FALL_DEG).exp()) * level;
                     let width = 1.3 + 0.9 * k;
-                    p.set_opacity(srgb_to_linear(k));
+                    p.set_opacity(cover(k, ground));
                     p.fill(&upright(0.0, LINE_OUT, LINE_IN, width, width), lit);
                 } else {
                     p.fill(&upright(0.0, LINE_OUT, LINE_IN, 1.0, 1.0), unlit);
@@ -364,9 +390,15 @@ impl AmgMbuxClassic {
                 let width = p.fonts().measure(text.as_str(), &style).width + SLANT * style.cap;
                 let half = vec2(width, style.cap) * 0.5;
                 let at = at(deg, n, half);
-                // A soft dark patch keeps the figure clear of the hairlines and the landscape.
+                // The board's soft dark edge keeps the figure clear of the lines and the landscape: a
+                // faint patch, and two dark copies of the figure set a little apart.
                 let patch = Shape::round_rect(Rect::from_points(at - half, at + half), 6.0);
-                soft(p, &patch, 4.0, 0.0, self.inks.black.with_alpha(0.45));
+                soft(p, &patch, 3.5, 0.0, self.inks.black.with_alpha(0.30));
+                let mut dark = style.paint(self.inks.black.with_alpha(0.50));
+                dark.weight = 1.0;
+                for apart in [vec2(-1.5, -1.3), vec2(1.5, 1.3)] {
+                    slanted_text(p, at + apart, text.as_str(), dark);
+                }
                 slanted_text(p, at, text.as_str(), style);
             }
         }
@@ -425,11 +457,11 @@ impl AmgMbuxClassic {
             }
             p.fill(
                 &upright(0.0, NEEDLE_IN, NEEDLE_OUT, 3.0, 6.4),
-                ramp(ink.lit, NEEDLE_IN, NEEDLE_OUT, |t| 1.1 * (t + 0.06).powf(0.8)),
+                ramp(ink.lit, NEEDLE_IN, NEEDLE_OUT, 0.0, |t| 1.1 * (t + 0.06).powf(0.8)),
             );
             p.fill(
                 &upright(0.0, CORE_IN, NEEDLE_OUT, 1.1, 3.2),
-                ramp(ink.core, CORE_IN, NEEDLE_OUT, |t| (t + 0.04).powf(0.6)),
+                ramp(ink.core, CORE_IN, NEEDLE_OUT, 0.0, |t| (t + 0.04).powf(0.6)),
             );
         });
         self.draw_star(p, deg);
@@ -739,6 +771,33 @@ mod tests {
         assert!((half.luminance() * half.a - 0.214).abs() < 2e-3);
         assert_eq!(thin(Color::WHITE, 1.0), Color::WHITE);
         assert_eq!(thin(Color::WHITE, 0.0).a, 0.0);
+    }
+
+    /// What an ink gives over a lit ground is the board's own sRGB mix: exactly with [`dyed`], and
+    /// with [`cover`] for white.
+    #[test]
+    fn an_ink_over_a_lit_ground_gives_the_boards_light() {
+        let red = Color::rgb_u32(0xE3_12_2E);
+        for ground in [0.60, 0.25, 0.05, 0.012] {
+            for opacity in [0.0, 0.1, 0.45, 0.95, 1.0] {
+                let board = |c: f32| {
+                    let under = linear_to_srgb(ground);
+                    srgb_to_linear(under + (linear_to_srgb(c) - under) * opacity)
+                };
+                let ink = dyed(red, opacity, ground);
+                for (c, own) in [(ink.r, red.r), (ink.g, red.g), (ink.b, red.b)] {
+                    let light = ground * (1.0 - ink.a) + c;
+                    assert!(
+                        (light - board(own)).abs() < 1e-3,
+                        "{ground} {opacity}: {light} {}",
+                        board(own)
+                    );
+                }
+                let white = cover(opacity, ground);
+                assert!((ground * (1.0 - white) + white - board(1.0)).abs() < 1e-3);
+            }
+        }
+        assert!(dyed(red, 0.0, 0.0).a < 1e-3, "no ink over black is no ink");
     }
 
     #[test]
