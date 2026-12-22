@@ -12,6 +12,7 @@
 //!   surrounds, visors), including a smooth union of circles for binnacle shrouds.
 //! - **Meshes** ([`Mesh`]): explicit vertices and faces (needles).
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
 
 /// One profile point: radius and height (px), the material slot of the band from this point to
@@ -72,6 +73,18 @@ impl Profile {
             sharp: radius <= 0.0,
         });
         self.pending.push((self.points.len() - 1, radius));
+        self
+    }
+
+    /// Appends a point of a curve that is already sampled, with or without a crisp edge.
+    #[must_use]
+    pub fn line(mut self, r: f32, z: f32, mat: u8, sharp: bool) -> Self {
+        self.points.push(ProfilePoint {
+            r: r.max(0.0),
+            z,
+            mat,
+            sharp,
+        });
         self
     }
 
@@ -331,6 +344,113 @@ pub struct Outline {
 }
 
 impl Outline {
+    /// `points` as a closed outline, turned to the library's winding (positive [`Outline::area`]).
+    #[must_use]
+    pub fn closed(points: Vec<[f32; 2]>) -> Self {
+        let mut o = Self { points }.dedup();
+        if o.area() < 0.0 {
+            o.points.reverse();
+        }
+        o
+    }
+
+    /// A polygon whose corners are rounded with a radius of `r` px (less where a side is too short
+    /// for that): a traced opening or pocket.
+    #[must_use]
+    pub fn rounded(corners: &[[f32; 2]], r: f32) -> Self {
+        let n = corners.len();
+        let mut points = Vec::new();
+        for i in 0..n {
+            let (a, b, c) = (corners[(i + n - 1) % n], corners[i], corners[(i + 1) % n]);
+            let (la, lc) = ((a[0] - b[0]).hypot(a[1] - b[1]), (c[0] - b[0]).hypot(c[1] - b[1]));
+            let to = |p: [f32; 2], l: f32| [(p[0] - b[0]) / l.max(1e-6), (p[1] - b[1]) / l.max(1e-6)];
+            let (u, v) = (to(a, la), to(c, lc));
+            // Half the angle between the two sides.
+            let half = (u[0] * v[0] + u[1] * v[1]).clamp(-1.0, 1.0).acos() * 0.5;
+            if r <= 0.0 || half < 1e-3 || half > PI * 0.5 - 1e-3 {
+                points.push(b);
+                continue;
+            }
+            let t = (r / half.tan()).min(0.5 * la.min(lc));
+            let r = t * half.tan();
+            let mid = [u[0] + v[0], u[1] + v[1]];
+            let k = r / half.sin() / mid[0].hypot(mid[1]).max(1e-6);
+            let o = [b[0] + mid[0] * k, b[1] + mid[1] * k];
+            let (p, q) = ([b[0] + u[0] * t, b[1] + u[1] * t], [b[0] + v[0] * t, b[1] + v[1] * t]);
+            let from = (p[1] - o[1]).atan2(p[0] - o[0]);
+            let mut turn = (q[1] - o[1]).atan2(q[0] - o[0]) - from;
+            if turn > PI {
+                turn -= TAU;
+            } else if turn < -PI {
+                turn += TAU;
+            }
+            let steps = (turn.abs().to_degrees() / 6.0).ceil().max(2.0) as usize;
+            for s in 0..=steps {
+                let g = from + turn * s as f32 / steps as f32;
+                points.push([o[0] + r * g.cos(), o[1] + r * g.sin()]);
+            }
+        }
+        Self::closed(points)
+    }
+
+    /// Px from `(x, y)` to the border: positive inside, negative outside.
+    #[must_use]
+    pub fn inner(&self, x: f32, y: f32) -> f32 {
+        let n = self.points.len();
+        let (mut best, mut inside) = (f32::MAX, false);
+        for i in 0..n {
+            let (a, b) = (self.points[i], self.points[(i + 1) % n]);
+            let (ex, ey) = (b[0] - a[0], b[1] - a[1]);
+            let (wx, wy) = (x - a[0], y - a[1]);
+            let t = ((wx * ex + wy * ey) / (ex * ex + ey * ey).max(1e-9)).clamp(0.0, 1.0);
+            let (dx, dy) = (wx - ex * t, wy - ey * t);
+            best = best.min(dx * dx + dy * dy);
+            if (a[1] > y) != (b[1] > y) && x < ex * (y - a[1]) / (b[1] - a[1]) + a[0] {
+                inside = !inside;
+            }
+        }
+        if inside {
+            best.sqrt()
+        } else {
+            -best.sqrt()
+        }
+    }
+
+    /// Px to the border as the whole outline makes itself felt at `(x, y)`: the distance to a lone
+    /// straight side, and less near a corner or between two sides. Smooth on either side of the
+    /// border, where the distance to the nearest side has a crease half way between two sides, which
+    /// a polished face shows as a line. (The pull of a side falls off with the fourth power.)
+    #[must_use]
+    pub fn feel(&self, x: f32, y: f32) -> f32 {
+        let mut pull = 0.0_f64;
+        for (k, a) in self.points.iter().enumerate() {
+            let b = self.points[(k + 1) % self.points.len()];
+            let [ax, ay, bx, by] = [a[0] - x, a[1] - y, b[0] - x, b[1] - y].map(f64::from);
+            let (dx, dy) = (bx - ax, by - ay);
+            // Not hypot: that call alone made a cockpit plate take seconds.
+            let len = (dx * dx + dy * dy).sqrt();
+            if len < 1e-9 {
+                continue;
+            }
+            let mid = (0.5 * (ax + bx)).powi(2) + (0.5 * (ay + by)).powi(2);
+            if len * len < 0.01 * mid {
+                pull += len / (mid * mid);
+                continue;
+            }
+            // The integral of ds / (h^2 + s^2)^2 along the side, h px off its line.
+            let (s0, s1) = ((ax * dx + ay * dy) / len, (bx * dx + by * dy) / len);
+            let h = ((ax * dy - ay * dx) / len).abs();
+            pull += if s0 * s1 > 0.0 && h < 0.02 * s0.abs().min(s1.abs()) {
+                (s0.powi(-3) - s1.powi(-3)).abs() / 3.0
+            } else {
+                let h = h.max(1e-6);
+                let part = |s: f64| s / (2.0 * h * h * (h * h + s * s)) + (s / h).atan() / (2.0 * h.powi(3));
+                part(s1) - part(s0)
+            };
+        }
+        (std::f64::consts::FRAC_PI_2 / pull.max(1e-30)).cbrt() as f32
+    }
+
     /// A rounded rectangle centred on `(cx, cy)`.
     #[must_use]
     pub fn rrect(cx: f32, cy: f32, w: f32, h: f32, r: f32, segs: usize) -> Self {
@@ -351,6 +471,29 @@ impl Outline {
         Self { points }.dedup()
     }
 
+    /// A circle, with sides of about 4 px (they stand off the true circle by 0.01 px at a radius of 200).
+    #[must_use]
+    pub fn circle(at: [f32; 2], r: f32) -> Self {
+        let n = ((r * PI * 0.5).ceil() as usize).clamp(48, 720);
+        Self::closed(
+            (0..n)
+                .map(|k| {
+                    let a = TAU * k as f32 / n as f32;
+                    [at[0] + r * a.cos(), at[1] + r * a.sin()]
+                })
+                .collect(),
+        )
+    }
+
+    /// The same outline `by` px further on.
+    #[must_use]
+    pub fn moved(mut self, by: [f32; 2]) -> Self {
+        for p in &mut self.points {
+            *p = [p[0] + by[0], p[1] + by[1]];
+        }
+        self
+    }
+
     /// The smooth union of circles `(cx, cy, r)`, filleted with blend width `k` px, sampled at
     /// `n` angles from `(ox, oy)` (the shape must be star-shaped from there).
     #[must_use]
@@ -368,6 +511,14 @@ impl Outline {
             .map(|&(cx, cy, r)| ((cx - origin.0).powi(2) + (cy - origin.1).powi(2)).sqrt() + r + k)
             .fold(0.0_f32, f32::max)
             * 1.5;
+        Self::traced([origin.0, origin.1], reach, n, sdf)
+    }
+
+    /// The outline of a shape given as a distance (`field`, 0 or less inside it), found at `n` angles
+    /// from `origin` and at most `reach` px away. The shape must be star-shaped from there. Put a
+    /// housing together from circles and boxes with [`smin`], and its fillets come by themselves.
+    #[must_use]
+    pub fn traced(origin: [f32; 2], reach: f32, n: usize, field: impl Fn(f32, f32) -> f32) -> Self {
         let mut points = Vec::with_capacity(n);
         for i in 0..n {
             let a = TAU * i as f32 / n as f32;
@@ -377,7 +528,7 @@ impl Outline {
             let mut lo = 0.0;
             for s in 1..=steps {
                 let t = reach * s as f32 / steps as f32;
-                if sdf(origin.0 + dx * t, origin.1 + dy * t) <= 0.0 {
+                if field(origin[0] + dx * t, origin[1] + dy * t) <= 0.0 {
                     lo = t;
                 }
             }
@@ -385,13 +536,13 @@ impl Outline {
             let mut lo2 = lo;
             for _ in 0..30 {
                 let mid = 0.5 * (lo2 + hi);
-                if sdf(origin.0 + dx * mid, origin.1 + dy * mid) <= 0.0 {
+                if field(origin[0] + dx * mid, origin[1] + dy * mid) <= 0.0 {
                     lo2 = mid;
                 } else {
                     hi = mid;
                 }
             }
-            points.push([origin.0 + dx * lo2, origin.1 + dy * lo2]);
+            points.push([origin[0] + dx * lo2, origin[1] + dy * lo2]);
         }
         Self { points }
     }
@@ -466,11 +617,147 @@ pub struct Mesh {
 }
 
 impl Mesh {
+    /// Adds another mesh to this one.
+    pub fn join(&mut self, other: Mesh) {
+        let base = self.verts.len() as u32;
+        self.verts.extend(other.verts);
+        self.faces.extend(
+            other
+                .faces
+                .into_iter()
+                .map(|f| f.into_iter().map(|i| i + base).collect()),
+        );
+        self.mats.extend(other.mats);
+    }
+
     /// JSON for Blender.
     #[must_use]
     pub fn to_json(&self) -> Value {
         json!({ "verts": self.verts, "faces": self.faces, "mats": self.mats, "smooth": self.smooth })
     }
+}
+
+/// How high a rounded edge of radius `r` stands `d` px in from its border (0 at the border, `r` from
+/// `r` px on).
+#[must_use]
+pub fn round_over(d: f32, r: f32) -> f32 {
+    let u = (r - d).clamp(0.0, r.max(0.0));
+    (r * r - u * u).max(0.0).sqrt()
+}
+
+/// A grid point that lies on a border (within a thousandth of a cell) counts as on it. Rounding puts
+/// it on either side otherwise, and the slivers of cells it leaves have no usable normal.
+pub(super) fn on_border(d: f32, step: f32) -> f32 {
+    if d.abs() < step * 1e-3 {
+        0.0
+    } else {
+        d
+    }
+}
+
+/// A sculpted body: the area of `bounds` (`x0, y0, x1, y1`) where `field` (px to the nearest border)
+/// is positive, its top at `height(x, y, d)`. `slot(x, y, d)` picks the material and `wall` drops the
+/// borders to a height, in a slot. Cells on a border are cut along it, so outlines are smooth and
+/// openings are real holes. A crease inside the body follows the grid: cut edges come from
+/// [`super::edge`], not from here (at 0.6 px a cell they came out beaded).
+#[must_use]
+pub fn cast(
+    bounds: [f32; 4],
+    step: f32,
+    wall: Option<(f32, u8)>,
+    field: impl Fn(f32, f32) -> f32,
+    height: impl Fn(f32, f32, f32) -> f32,
+    slot: impl Fn(f32, f32, f32) -> u8,
+) -> Mesh {
+    let [x0, y0, x1, y1] = bounds;
+    let step = step.max(0.05);
+    let (nx, ny) = (
+        ((x1 - x0) / step).ceil().max(1.0) as usize,
+        ((y1 - y0) / step).ceil().max(1.0) as usize,
+    );
+    let cells = (0..ny).flat_map(|j| (0..nx).map(move |i| (i, j)));
+    cast_cells([x0, y0], step, cells, wall, field, height, slot)
+}
+
+/// [`cast`] over chosen cells of a grid only: columns and rows of `step` px from `origin`.
+pub(super) fn cast_cells(
+    origin: [f32; 2],
+    step: f32,
+    cells: impl IntoIterator<Item = (usize, usize)>,
+    wall: Option<(f32, u8)>,
+    field: impl Fn(f32, f32) -> f32,
+    height: impl Fn(f32, f32, f32) -> f32,
+    slot: impl Fn(f32, f32, f32) -> u8,
+) -> Mesh {
+    let [x0, y0] = origin;
+    let at = |(i, j): (usize, usize)| [x0 + i as f32 * step, y0 + j as f32 * step];
+    // How far inside each grid corner lies, worked out once.
+    let mut known: HashMap<(usize, usize), f32> = HashMap::new();
+    let mut mesh = Mesh {
+        smooth: true,
+        ..Mesh::default()
+    };
+    // A vertex is a grid corner (a, a), or where the border crosses the grid line (a, b), a < b.
+    let mut index: HashMap<[(usize, usize); 2], u32> = HashMap::new();
+    // A wall has its own top vertices, so its shading never smears over the border.
+    let mut walls: HashMap<u32, [u32; 2]> = HashMap::new();
+    let mut add = |verts: &mut Vec<[f32; 3]>, key: [(usize, usize); 2], v: [f32; 3]| -> u32 {
+        *index.entry(key).or_insert_with(|| {
+            verts.push(v);
+            (verts.len() - 1) as u32
+        })
+    };
+    for (i, j) in cells {
+        let c = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)];
+        let d = c.map(|g| {
+            *known.entry(g).or_insert_with(|| {
+                let [x, y] = at(g);
+                on_border(field(x, y), step)
+            })
+        });
+        if d.iter().all(|&d| d <= 0.0) {
+            continue;
+        }
+        let mut poly: Vec<(u32, bool)> = Vec::with_capacity(6);
+        for k in 0..4 {
+            let q = (k + 1) % 4;
+            let (pp, pq, dp, dq) = (at(c[k]), at(c[q]), d[k], d[q]);
+            if dp > 0.0 {
+                let v = [pp[0], pp[1], height(pp[0], pp[1], dp)];
+                poly.push((add(&mut mesh.verts, [c[k], c[k]], v), false));
+            }
+            if (dp > 0.0) != (dq > 0.0) {
+                let t = (dp / (dp - dq)).clamp(0.0, 1.0);
+                let (x, y) = (pp[0] + (pq[0] - pp[0]) * t, pp[1] + (pq[1] - pp[1]) * t);
+                let v = [x, y, height(x, y, 0.0)];
+                poly.push((add(&mut mesh.verts, [c[k].min(c[q]), c[k].max(c[q])], v), true));
+            }
+        }
+        if poly.len() < 3 {
+            continue;
+        }
+        for k in 0..poly.len() {
+            let (a, b) = (poly[k], poly[(k + 1) % poly.len()]);
+            if let (Some((floor, slot)), true, true) = (wall, a.1, b.1) {
+                let mut down = |v: u32| {
+                    *walls.entry(v).or_insert_with(|| {
+                        let [x, y, z] = mesh.verts[v as usize];
+                        let first = mesh.verts.len() as u32;
+                        mesh.verts.extend([[x, y, z], [x, y, floor]]);
+                        [first, first + 1]
+                    })
+                };
+                let ([ta, wa], [tb, wb]) = (down(a.0), down(b.0));
+                mesh.faces.push(vec![ta, tb, wb, wa]);
+                mesh.mats.push(slot);
+            }
+        }
+        let [mx, my] = [x0 + (i as f32 + 0.5) * step, y0 + (j as f32 + 0.5) * step];
+        // Blender's y points up, so the order turns round.
+        mesh.faces.push(poly.iter().rev().map(|v| v.0).collect());
+        mesh.mats.push(slot(mx, my, field(mx, my).max(0.0)));
+    }
+    mesh
 }
 
 /// A faceted dauphine blade along the screen's −y axis, pivot at the origin. The blade runs from
@@ -627,6 +914,59 @@ mod tests {
         let f = o.points[0];
         let l = o.points[o.points.len() - 1];
         assert!((f[0] - l[0]).abs() + (f[1] - l[1]).abs() > 1e-3);
+    }
+
+    #[test]
+    fn a_rounded_polygon_has_real_arcs_in_either_winding() {
+        let square = [[0.0, 0.0], [100.0, 0.0], [100.0, 60.0], [0.0, 60.0]];
+        let back: Vec<[f32; 2]> = square.iter().rev().copied().collect();
+        for corners in [&square[..], &back[..]] {
+            let o = Outline::rounded(corners, 12.0);
+            assert!(o.area() > 0.0);
+            // What four corners of radius 12 leave of the rectangle: (4 - pi) r^2 less.
+            assert!((o.area() - (6000.0 - (4.0 - PI) * 144.0)).abs() < 1.5, "{}", o.area());
+            // The distance to the border, inside, outside and off a corner.
+            assert!((o.inner(50.0, 30.0) - 30.0).abs() < 1e-3);
+            assert!((o.inner(50.0, -8.0) + 8.0).abs() < 1e-3);
+            let off = 12.0 - 12.0 * 2.0_f32.sqrt();
+            assert!((o.inner(0.0, 0.0) - off).abs() < 0.03, "{}", o.inner(0.0, 0.0));
+        }
+    }
+
+    #[test]
+    fn a_cast_body_has_true_borders_and_walls() {
+        let ring = |x: f32, y: f32| (40.0 - x.hypot(y)).min(x.hypot(y) - 20.0);
+        let m = cast(
+            [-42.0, -42.0, 42.0, 42.0],
+            1.0,
+            Some((-5.0, 2)),
+            ring,
+            |_, _, d| 3.0 + round_over(d, 4.0),
+            |_, _, d| u8::from(d < 1.6),
+        );
+        assert!(m.faces.iter().flatten().all(|&i| (i as usize) < m.verts.len()));
+        assert_eq!(m.faces.len(), m.mats.len());
+        let top = m.verts.iter().map(|v| v[2]).fold(f32::MIN, f32::max);
+        assert!((top - 7.0).abs() < 1e-3);
+        // The walls stand on the two circles, not on grid lines.
+        for v in m.verts.iter().filter(|v| v[2] == -5.0) {
+            let r = v[0].hypot(v[1]);
+            assert!((r - 40.0).abs() < 0.01 || (r - 20.0).abs() < 0.01, "{r}");
+        }
+        let area: f32 = m
+            .faces
+            .iter()
+            .zip(&m.mats)
+            .filter(|(_, s)| **s != 2)
+            .map(|(f, _)| {
+                let o = f.iter().map(|&i| m.verts[i as usize]).map(|v| [v[0], v[1]]).collect();
+                -Outline { points: o }.area()
+            })
+            .sum();
+        assert!((area - PI * 1200.0).abs() < 12.0, "{area}");
+        // Without a wall there is only the top.
+        let flat = cast([-42.0, -42.0, 42.0, 42.0], 1.0, None, ring, |_, _, _| 1.0, |_, _, _| 0);
+        assert!(flat.verts.iter().all(|v| v[2] == 1.0));
     }
 
     #[test]

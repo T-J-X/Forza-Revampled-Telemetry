@@ -10,7 +10,7 @@
 //! cargo run --release -p asset-forge -- hero-scene <scene.json> <out_dir> --set rigs.key.power=0.8 ... # try a look, no build
 //! cargo run --release -p asset-forge -- texture <name> <out_dir> [size] # one cookbook texture or environment, no ledger change
 //! cargo run --release -p asset-forge -- tile-vet <png>...  # does a tile wrap, with no copied border and no stamp?
-//! cargo run --release -p asset-forge -- gate <png or folder>... [--level normal|recreation|live] # would these plates come back?
+//! cargo run --release -p asset-forge -- gate <png or folder>... [--level normal|print|live] # would these plates come back?
 //! ```
 //! `build` is idempotent: a job is skipped when its fingerprint (recipe source, parameters,
 //! seed) matches `assets/forge.lock.json` and its files exist.
@@ -365,7 +365,7 @@ fn dispatch(paths: &paths::Paths, args: &[String]) -> Result<()> {
             sheet::write(&paths, &ledger)
         }
         _ => Err(ForgeError::Usage(
-            "asset-forge [--lane local|cloud] [--masters <snake_name>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | scrim-plate <masters> <direction map> <out> | selftest | prebuild --list|<snake_name>...|--all [--preview] | texture <name> <out_dir> [size] | tile-vet <png>... | gate <png or folder>... [--level normal|recreation|live] | hero-demo [--preview] | hero-smoke [--cpu-ok] | hero-proof <name> <out_dir> | hero-scene <scene.json> <out_dir> [--check] [--set <path>=<value>]... [--try <name> ...]... | hero-scrim <out_dir> [--texture <png>] [--direction <png>] [--tile <px>] [--only <scene>] [--sky <share>] [--fibre-rough|--fibre-dark|--fibre-light|--frost-fibre-rough|--frost-fibre-light <v>] [--preview] | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
+            "asset-forge [--lane local|cloud] [--masters <snake_name>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | scrim-plate <masters> <direction map> <out> | selftest | prebuild --list|<snake_name>...|--all [--preview] | texture <name> <out_dir> [size] | tile-vet <png>... | gate <png or folder>... [--level normal|print|live] | hero-demo [--preview] | hero-smoke [--cpu-ok] | hero-proof <name> <out_dir> | hero-scene <scene.json> <out_dir> [--check] [--set <path>=<value>]... [--try <name> ...]... | hero-scrim <out_dir> [--texture <png>] [--direction <png>] [--tile <px>] [--only <scene>] [--sky <share>] [--fibre-rough|--fibre-dark|--fibre-light|--frost-fibre-rough|--frost-fibre-light <v>] [--preview] | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
         )),
     }
 }

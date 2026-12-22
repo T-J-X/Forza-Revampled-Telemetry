@@ -12,8 +12,8 @@
 /// Options of [`HERO`] that came after dashes had rendered their plates, by JSON key. An
 /// option's code is an `if` that names its key in quotes, or a function called `<key>_...`: that
 /// code stays out of the fingerprint of every scene that does not use the option
-/// ([`script_for`]). (`eye` comes with BugattiTourbillon.)
-const OPTIONS: &[&str] = &["across", "env_picture", "eye", "ortho_tilt"];
+/// ([`script_for`]).
+const OPTIONS: &[&str] = &["across", "catcher", "env_picture", "eye", "ortho_tilt", "unseen"];
 
 /// The part of [`HERO`] that the scene `params` can run: the text without the options it does
 /// not use. A render's fingerprint covers this, so a new option renders no finished plate again,
@@ -498,8 +498,38 @@ BUILDERS = {
     'leather': mat_leather, 'alcantara': mat_alcantara, 'emission': mat_emission,
 }
 
+def eye_lean(m, eye):
+    # The camera is parallel, so a flat face mirrors one spot of the room and reads as flat paint. A
+    # driver's eye sees each part under its own angle: lean the shading normal by half that angle.
+    nt = m.node_tree
+    bs = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+    if bs is None:
+        return
+    geo = node(nt, 'ShaderNodeNewGeometry')
+    off = node(nt, 'ShaderNodeVectorMath', operation='SUBTRACT')
+    lk(nt, geo.outputs['Position'], off.inputs[0])
+    off.inputs[1].default_value = (eye['x'], eye['y'], 0.0)
+    flat = node(nt, 'ShaderNodeVectorMath', operation='MULTIPLY')
+    lk(nt, off.outputs[0], flat.inputs[0])
+    k = 0.5 / eye['distance']
+    flat.inputs[1].default_value = (k, k, 0.0)
+    add = node(nt, 'ShaderNodeVectorMath', operation='ADD')
+    lk(nt, geo.outputs['Normal'], add.inputs[0])
+    lk(nt, flat.outputs[0], add.inputs[1])
+    nm = node(nt, 'ShaderNodeVectorMath', operation='NORMALIZE')
+    lk(nt, add.outputs[0], nm.inputs[0])
+    # The clear coat has a normal of its own, which otherwise keeps mirroring one spot. A bump that is linked
+    # to either one stays, on the leaning normal.
+    for name in ('Normal', 'Coat Normal'):
+        to = bs.inputs[name]
+        if to.is_linked:
+            to = to.links[0].from_node.inputs['Normal']
+        lk(nt, nm.outputs[0], to)
+
 def make_mat(d):
     m = BUILDERS.get(d.get('kind'), mat_dielectric)(d)
+    if P.get('eye'):
+        eye_lean(m, P['eye'])
     m['forge_rough'] = float(d.get('rough', 0.5))
     m['forge_metal'] = 1.0 if d.get('kind') in ('metal', 'guilloche') else (0.6 if d.get('kind') == 'carbon' else 0.0)
     return m
@@ -582,6 +612,12 @@ def build_part(p):
     ob.location = (ob.location.x + p['loc'][0], ob.location.y + p['loc'][1], ob.location.z + p['loc'][2])
     ob.rotation_euler = (0.0, 0.0, p.get('rot', 0.0))
     assign(ob, p['mats'])
+    if p.get('unseen'):
+        # It shades the others and is mirrored in them, but the camera looks through it.
+        ob.visible_camera = False
+    if p.get('catcher'):
+        # The film is clear, so all that is left of it is the shadow, as alpha.
+        ob.is_shadow_catcher = True
     return ob
 
 def camera(sc, f):
