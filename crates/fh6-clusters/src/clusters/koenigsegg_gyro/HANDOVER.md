@@ -15,6 +15,7 @@ Build #52, catalog row 11 · Hypercar · target `recreation` · Classic Analog f
 | Module complete, goldens pass | open | the module is complete; the goldens are next |
 | 4K renders, 60-frame sequence, product page | yes | `renders\look9_2026-12-22\`: ten sets of the four states (three cars; limiters 4,500, 8,500, 8,700, 18,000 and 20,500; two leans; the compact layout; Face light Dark), the sequence, the held shift and limiter, `1_porsche_8700\KoenigseggGyro\index.html` |
 | Live bench, GPU under 0.5 ms | GPU yes, live bench open | p99 over the sequence: full 0.190 ms, compact 0.181, frame at its stop 0.196 (`renders\gpu_2026-12-22.txt`); the withdrawn plates took 0.762 |
+| Handover pictures | yes | `docs/handover-shots/cluster-koenigsegg_gyro-*.png`: the four states at 1:1 and the placeholder they replace |
 | Direction check | done, ruling asked | V4 and V13 no, V10 in part, the other lines yes; "Direction check" below |
 | Closing review, V1 to V26, the three audits | answered, but for the goldens and the live bench | below |
 | Six-lead review panel | open | run by Orchestrator · Hypercar |
@@ -216,7 +217,7 @@ Golden rule: yes. The device is the screen's own ring, band and arrows; no light
 52. RL7 yes, the same test: at the shift point for 2 s nothing changes.
 53. RL8 yes. The dash holds no threshold of its own for either state. Its one rev constant is the arrows' fill (the last 8 %); the bounce is the kit's (`BOUNCE_DEPTH`).
 54. RL9 yes. `a_lamp_is_whole_on_its_first_frame_and_goes_out`.
-55. RL10 yes. `the_shift_lets_go_a_hysteresis_under_its_point`, `an_upshift_ends_the_limiter_look_as_the_revs_fall`.
+55. RL10 yes for the state: it lets go on the frame the revs fall (`the_shift_lets_go_a_hysteresis_under_its_point`, `an_upshift_ends_the_limiter_look_as_the_revs_fall`). The chevrons' light has the token's short tail (`shiftLights.releaseMaxMs` 50, "like an LED behind a lens"), as the shared lights have: 52, 27 and 15 % on frames 43 to 45.
 56. RL11 in part. The light of the whole element: shift 45.6k, limiter lit 40.4k, dark 39.6k (compact 67.2k, 61.5k, 60.2k), so the shift is the brightest. At the glance size the arrows reach 6.3:1 at the shift, but 3.6:1 while the limiter lights them (4.5 wanted; board v5 final 4.2 to 4.8), because the band's lit rim, one of the board review's changes, stands beside them. The chevrons hold 6.5:1 throughout. Put to Orchestrator · Hypercar; a change would need a board.
 57. RL12 yes for the shape: two chevrons, 57 px wide, appear at the shift (`sheets\e_stages_glance_squint.png`). The blind reader told build-up and limiter apart on every frame; the draw held no frame at the shift point, so for that stage NOT ASSESSED.
 58. RL13 yes in code and on the boards: 10 Hz, 36 × 36 px each in the full layout. Not "lit first": the car's lime heads are lit from the shift on, so the limiter's first frame turns them off; in top gear, where they are dark, it turns them on (Lead · Design, 2026-12-22 14:24 UTC, with the flashing heads as passed on v5b and v5c: the arrows are the car's own on ref_01 and ref_03). In the compact layout the box is 44 × 44 local px, drawn at 0.90 or less, so 39.6 px at most on the screen. `only_a_small_piece_strobes`, `a_bounce_off_the_limiter_moves_nothing_but_the_strobe`. Flash audit over 27 frames of the held limiter: 3 on, 3 off, 35 × 36 px each, worst field 1,294 of 21,526 px², no red; 0 px over 30 frames of the held shift. `check.py board` prints 43 × 39 px because it adds single pixels beside the head that move by at most 25 of 255 levels; at 1:1 the head is 36 × 36.
@@ -278,9 +279,9 @@ On look 9. V1 to V4, V6, V10, V13 to V17, V19 and V20 are answered under "Direct
   - Not applicable, no such part: G1 to G23, E1 to E3, T3, N3 to N5.
 - V21 yes. No stall. One jump, at frame 28: the limiter's first frame, on which the ring's lit cells calm to 0.50. Gear, cells, arrows and strobe change on the frame the data does.
 - V22 yes. 10 Hz, 3 frames on and 3 off, 35 × 36 px each; worst field 1,294 of 21,526 px²; no red; 0 px over the held shift. Slower flashing is not in the pictures: the code has one strobe (10 Hz) and one breath (2 Hz).
-- V23 yes (`sheets\f_gear_change_1to1.png`). The 4 stands on frame 42, the first one of the new gear; its tile brightens for that frame. Nothing blank, nothing double.
+- V23 yes (`sheets\f2_gear_change_39_to_50.png`, all twelve frames at 1:1). The 4 stands on frame 42, the first one of the new gear; its tile brightens for that frame. Nothing blank, nothing double.
 - V24 yes. Every change follows the data; at idle frames 6 to 9 stand still (under 0.1 %).
-- V25 yes. Before is `main`'s placeholder (`renders\goldens-main\`: "UNDER CONSTRUCTION", a bar and a row of dots). Nothing of it was worth keeping.
+- V25 yes. Before is `main`'s placeholder (`docs/handover-shots/cluster-koenigsegg_gyro-before_02_mid_cruise.png`: "UNDER CONSTRUCTION", a bar and a row of dots). Nothing of it was worth keeping.
 - V26 open (goldens).
 
 **Automotive hardware parity.** AHP1 to AHP7 and AHP11: "Direction check".
@@ -302,7 +303,7 @@ On look 9. V1 to V4, V6, V10, V13 to V17, V19 and V20 are answered under "Direct
 - DGM11 yes. Limiters from 4,500 to 20,500 drawn; `hostile_values_leave_every_part_finite`; siblings in `RESEARCH.md` section 9, point 9.
 - DGM12 yes. One view, so no switch between two; the pictures load once in `make`, and `warm_frames_do_not_allocate` passes.
 - DGM13 open (goldens).
-- DGM14 yes. Nothing replays after a gap (`every_part_is_in_place_on_the_first_frame_and_after_a_gap`); the arrows are dark on the second frame of the new gear, and the chevrons go out within five (0.69 to 0.03); gear 10 fits (board 07, `every_figure_holds_its_size_and_its_place`).
+- DGM14 in part. Nothing replays after a gap (`every_part_is_in_place_on_the_first_frame_and_after_a_gap`), and gear 10 fits (board 07, `every_figure_holds_its_size_and_its_place`). No strobe runs on over the new gear and the arrows are dark on its second frame, but the chevrons are not dark at once: RL10's tail, under 15 % after 50 ms and just visible up to frame 49.
 
 ## Second opinions (once each, on look 9)
 
