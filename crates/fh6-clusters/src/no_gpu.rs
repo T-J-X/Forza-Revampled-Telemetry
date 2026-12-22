@@ -163,8 +163,9 @@ pub(crate) fn assert_holds_through_a_bounce<C: Cluster>(
     make: impl Fn(&mut Setup<'_>) -> C,
     lights: impl Fn(&C, &Palette) -> Vec<Option<Color>>,
 ) {
-    // 2 Hz at 40% depth moves the light by 4.2% a frame at most.
-    for (style, step) in [(LimiterStyle::Steady, 0.001), (LimiterStyle::Breath, 0.05)] {
+    // 2 Hz at 40% depth moves the light by at most 5.3% of what it shows, from one frame to the
+    // next; a breath that starts again jumps by up to 40%.
+    for (style, step) in [(LimiterStyle::Steady, 0.001), (LimiterStyle::Breath, 0.06)] {
         let mut last: Option<(u32, Vec<f32>)> = None;
         drive_bounce(theme, &make, style, |i, dash, pal| {
             let bouncing = REVS_BOUNCE_PHASES
