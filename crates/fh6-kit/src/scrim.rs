@@ -698,57 +698,57 @@ pub fn pinned(mut fit: ScrimFit, base: &Layout) -> ScrimFit {
 /// well): the [`soft_plate`] and the [`void_pool`] behind the cluster.
 #[must_use]
 pub fn pools(fit: &ScrimFit, layout: &Layout, cap: f32) -> Pools {
-    let mut pools = soft_plate(fit, layout);
-    if let Some(pool) = void_pool(fit, layout, cap) {
+    let mut pools = Pools::NONE;
+    for pool in [soft_plate(fit, layout), void_pool(fit, layout, cap)]
+        .into_iter()
+        .flatten()
+    {
         pools.push(pool);
     }
     pools
 }
 
 /// Softness of the edge of [`ScrimStyle::SoftShadow`] (4K reference px).
-pub const SOFT_SIGMA: f32 = 24.0;
+pub const SOFT_SIGMA: f32 = 16.0;
 /// How far that black reaches past the plate's outline before it is half gone (4K reference px): at
 /// the outline 0.6% is left of what lies under it, and of a dial, which lies further in, next to
 /// nothing.
 pub const SOFT_REACH: f32 = 2.5 * SOFT_SIGMA;
-/// The pool under a plate's arched lip: its share of the body's half width, and its corner radius
-/// (4K reference px).
-const SOFT_LIP: (f32, f32) = (0.6, 160.0);
 
-/// The whole of [`ScrimStyle::SoftShadow`]: the plate in black with a soft edge, opaque at the fit's
-/// opacity over every factory dial. Its body is one pool and the arch of its lip a second. Empty
-/// for the other styles and when nothing shows.
+/// The whole of [`ScrimStyle::SoftShadow`]: the plate in black with a soft edge, its arched lip
+/// included, opaque at the fit's opacity over every factory dial. `None` for the other styles and
+/// when nothing shows.
 #[must_use]
-pub fn soft_plate(fit: &ScrimFit, layout: &Layout) -> Pools {
-    let mut pools = Pools::NONE;
-    let plate = fit.stencil.body().or_else(|| fit.stencil.bounds());
-    let (Some((x0, y0, x1, y1)), true) = (plate, fit.style == ScrimStyle::SoftShadow && fit.visible()) else {
-        return pools;
-    };
+pub fn soft_plate(fit: &ScrimFit, layout: &Layout) -> Option<Pool> {
+    if fit.style != ScrimStyle::SoftShadow || !fit.visible() {
+        return None;
+    }
+    let shapes = fit.stencil.shapes();
+    // What stands under the lip: the body, and every dial wherever it lies.
+    let (x0, y0, x1, y1) = shapes
+        .iter()
+        .filter(|s| !matches!(s, GaugeShape::Arch { .. }))
+        .map(GaugeShape::bounds)
+        .reduce(|a, b| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)))
+        .or_else(|| fit.stencil.bounds())?;
+    let lip = shapes.iter().find_map(|s| match *s {
+        GaugeShape::Arch { w, .. } => Some((w, s.bounds().1)),
+        _ => None,
+    });
+    let (corner, rise) = lip.map_or((0.0, 0.0), |(w, top)| (w, (y0 - top).max(0.0)));
     let k = layout.scale / fit.cluster_scale.max(1e-3);
     let at = |x: f32, y: f32| {
         let (x, y) = fit.to_local((x, y));
         layout.to_target(vec2(x, y))
     };
-    let black = |(x0, y0, x1, y1): (f32, f32, f32, f32), radius: f32| Pool::RoundRect {
-        rect: Rect::from_points(at(x0, y0), at(x1, y1)),
-        radius: radius * k,
+    let g = SOFT_REACH;
+    Some(Pool::Arched {
+        rect: Rect::from_points(at(x0 - g, y0 - g), at(x1 + g, y1 + g)),
+        radius: (corner + g) * k,
+        rise: rise * k,
         sigma: SOFT_SIGMA * k,
         alpha: fit.opacity,
-    };
-    let g = SOFT_REACH;
-    let lip = fit.stencil.shapes().iter().find_map(|s| match *s {
-        GaugeShape::Arch { cx, w, .. } => Some((cx, w, s.bounds().1)),
-        _ => None,
-    });
-    let corner = lip.map_or(0.0, |(_, w, _)| w);
-    pools.push(black((x0 - g, y0 - g, x1 + g, y1 + g), corner + g));
-    if let Some((cx, _, top)) = lip {
-        let (share, radius) = SOFT_LIP;
-        let half = share * 0.5 * (x1 - x0);
-        pools.push(black((cx - half, top - g, cx + half, 0.5 * (y0 + y1)), radius));
-    }
-    pools
+    })
 }
 
 /// The wheel-void pool behind the cluster (Scrim v3 §2b): a soft ellipse 1800 × 720 (4K px) under
@@ -1085,7 +1085,7 @@ mod tests {
         assert!(center.y - radii.y >= bottom - 0.5, "the pool reaches the plate");
         assert!(void_pool(&fit, &layout, POOL_HOUSED_CAP).is_some_and(|p| match p {
             Pool::Ellipse { alpha, .. } => (alpha - 0.5).abs() < 1e-5,
-            Pool::RoundRect { .. } => false,
+            Pool::RoundRect { .. } | Pool::Arched { .. } => false,
         }));
         let dome = AppConfig {
             oem_dash_style: ScrimStyle::Dome,
@@ -1165,7 +1165,7 @@ mod tests {
     }
 
     #[test]
-    fn only_the_soft_shadow_is_drawn_with_pools() {
+    fn only_the_soft_shadow_is_drawn_as_a_pool() {
         let layout = Layout::centered(vec2(1920.0, 1835.0), 1.0, (3840, 2160));
         let count = |cfg: &AppConfig, view| {
             let fit = ScrimFit::from_config(cfg, view);
@@ -1185,8 +1185,7 @@ mod tests {
                 oem_gauge_shapes: Stencil::reference_plate(),
                 ..unfitted.clone()
             };
-            // The plate's body and the arch of its lip.
-            let black = 2 * usize::from(style == ScrimStyle::SoftShadow);
+            let black = usize::from(style == ScrimStyle::SoftShadow);
             let wheel_void = usize::from(style.is_plate());
             for cfg in [&fitted, &unfitted] {
                 assert_eq!(
@@ -1224,6 +1223,40 @@ mod tests {
         let (left, y) = (around.0, 0.5 * (around.1 + around.3));
         assert!((covered(left - SOFT_REACH, y) - 0.5).abs() < 0.01, "half gone");
         assert!(covered(left - SOFT_REACH - 3.0 * SOFT_SIGMA, y) < 0.002, "gone");
+    }
+
+    #[test]
+    fn the_soft_shadow_fades_at_the_same_distance_all_round_the_plate() {
+        // A fitted car's plate, the board of a car with no fit, and each round a large dash. On a
+        // ray from the plate's middle it is half gone SOFT_REACH past the outline.
+        for shapes in [Stencil::reference_plate(), Stencil::EMPTY] {
+            let cfg = AppConfig {
+                oem_dash_style: ScrimStyle::SoftShadow,
+                oem_gauge_shapes: shapes,
+                ..AppConfig::default()
+            };
+            let base = Layout::from_config(&cfg, &Tokens::default(), View::Cockpit, (3840, 2160));
+            let fit = pinned(ScrimFit::from_config(&cfg, FitView::Cockpit), &base);
+            for fit in [fit, fit.holding(base.plate_box(&LARGEST))] {
+                let black = soft_plate(&fit, &base).expect("a pool");
+                let (x0, y0, x1, y1) = fit.stencil.bounds().expect("a plate");
+                let middle = vec2(0.5 * (x0 + x1), 0.5 * (y0 + y1));
+                for i in 0..90 {
+                    let ray = Vec2::from_angle(deg(4.0 * i as f32));
+                    let (mut near, mut far) = (0.0, 2.0 * (x1 - x0));
+                    for _ in 0..40 {
+                        let q = middle + ray * (0.5 * (near + far));
+                        if fit.stencil.distance(q.x, q.y) < SOFT_REACH {
+                            near = 0.5 * (near + far);
+                        } else {
+                            far = 0.5 * (near + far);
+                        }
+                    }
+                    let a = black.alpha_at(middle + ray * near);
+                    assert!((a - 0.5).abs() < 0.01, "{} degrees round {fit:?}: {a}", 4 * i);
+                }
+            }
+        }
     }
 
     #[test]

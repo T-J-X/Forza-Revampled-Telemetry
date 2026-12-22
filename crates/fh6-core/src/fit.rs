@@ -301,7 +301,8 @@ fn plate_nudge(cfg: &AppConfig) -> ((f32, f32), (f32, f32)) {
 }
 
 /// The opening a dash can be set into ([`crate::binnacle`]): the body of the car's plate as the
-/// driver nudged it, inside the carbon's margin. 4K reference px. `None` for a car with no fit.
+/// driver nudged it, inside the carbon's margin. 4K reference px. `None` for a car with no fit, or
+/// with one of separate dials.
 #[must_use]
 pub fn opening(cfg: &AppConfig) -> Option<(f32, f32, f32, f32)> {
     let (scale, offset) = plate_nudge(cfg);

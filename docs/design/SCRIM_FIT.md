@@ -65,7 +65,7 @@ A plate that would end within 60 px of the screen's bottom edge runs off it, so 
 | "CarbonFrosted" (the default), "CarbonGloss" | the lit carbon plate below |
 | "CarbonShadow" | the frosted plate, with a soft shadow round it on the cabin: 10 px down, sigma 20, black at 0.62. It lifts the plate off the cabin without a dark halo (TJX, 2026-12-22: "Do one also with shadow that's tamw") |
 | "BlackOled" | the outline in plain `#000000`, a screen that is off: no carbon, no edge light |
-| "SoftShadow" | no plate, only black that is opaque over the outline and fades out within about 110 px of it. It goes to the kit as pools |
+| "SoftShadow" | no plate, only black that is opaque over the outline and fades out within about 90 px of it (sigma 16), at the same distance all round, the arched lip included. It goes to the kit as one pool (`Pool::Arched`) |
 
 "Dome" and "Off" are in the same row. Off, and any finish below 100% opacity, let the car's own dials show: that is the driver's choice.
 

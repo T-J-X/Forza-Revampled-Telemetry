@@ -356,6 +356,18 @@ const POOLS: [Pool; 2] = [
     },
 ];
 
+/// A pool under an arched lip (target pixels).
+const ARCHED: Pool = Pool::Arched {
+    rect: Rect {
+        min: Vec2 { x: 250.0, y: 230.0 },
+        max: Vec2 { x: 710.0, y: 430.0 },
+    },
+    radius: 40.0,
+    rise: 70.0,
+    sigma: 14.0,
+    alpha: 0.9,
+};
+
 /// The same two pools drawn with the painter, in the test layout's local units (half scale
 /// round the centre): a radial gradient on an ellipse and a shadow.
 fn paint_pools(p: &mut Painter<'_>) {
@@ -517,24 +529,29 @@ fn a_faint_halo_does_not_show_where_a_pool_ends() {
 #[test]
 fn pools_show_under_an_empty_frame_and_match_their_formula() {
     let (ctx, mut kit) = setup();
-    kit.set_pools(&POOLS);
-    let img = render_named(&mut kit, &ctx, "pools_alone", |_| {});
-    let mut worst = 0u8;
-    for y in (0..H).step_by(3) {
-        for x in (0..W).step_by(3) {
-            let centre = vec2(x as f32 + 0.5, y as f32 + 0.5);
-            let inside = POOLS.iter().any(|pool| pool.bounds().contains(centre));
-            let want = if inside {
-                (Pool::combined_alpha(&POOLS, centre) * 255.0).round() as u8
-            } else {
-                0
-            };
-            let got = img.pixel(x, y).unwrap_or([0; 4]);
-            assert_eq!(&got[..3], &[0, 0, 0], "pools are black at ({x}, {y})");
-            worst = worst.max(got[3].abs_diff(want));
+    let mut check = |pools: &[Pool], name: &str| {
+        kit.set_pools(pools);
+        let img = render_named(&mut kit, &ctx, name, |_| {});
+        let mut worst = 0u8;
+        for y in (0..H).step_by(3) {
+            for x in (0..W).step_by(3) {
+                let centre = vec2(x as f32 + 0.5, y as f32 + 0.5);
+                let inside = pools.iter().any(|pool| pool.bounds().contains(centre));
+                let want = if inside {
+                    (Pool::combined_alpha(pools, centre) * 255.0).round() as u8
+                } else {
+                    0
+                };
+                let got = img.pixel(x, y).unwrap_or([0; 4]);
+                assert_eq!(&got[..3], &[0, 0, 0], "{name}: pools are black at ({x}, {y})");
+                worst = worst.max(got[3].abs_diff(want));
+            }
         }
-    }
-    assert!(worst <= 1, "the pool pass is off its formula by {worst}");
+        assert!(worst <= 1, "{name}: the pool pass is off its formula by {worst}");
+        img
+    };
+    check(&[ARCHED], "pool_arched");
+    let img = check(&POOLS, "pools_alone");
     // Both pools reach this pixel: together they are darker than either alone.
     let both = vec2(520.5, 220.5);
     let (a, b) = (POOLS[0].alpha_at(both), POOLS[1].alpha_at(both));
@@ -857,14 +874,14 @@ fn each_plate_style_hides_its_outline_and_only_a_shadow_reaches_past_it() {
     // 600 x 300 target pixels round the middle of this small target.
     let outline = Stencil::from_shapes(&[GaugeShape::round_rect(180.0, 120.0, 780.0, 420.0, 16.0)]);
     let layout = Layout::centered(vec2(480.0, 270.0), 0.5, (W, H));
-    // How much of the cabin is hidden 8, 30 and 100 px below the foot (of 255).
+    // How much of the cabin is hidden 8, 30 and 60 px below the foot (of 255).
     let none = [0..=0, 0..=0, 0..=0];
     let styles = [
         (ScrimStyle::CarbonGloss, none.clone()),
         (ScrimStyle::CarbonFrosted, none.clone()),
-        (ScrimStyle::CarbonShadow, [60..=110, 10..=40, 0..=1]),
+        (ScrimStyle::CarbonShadow, [60..=110, 10..=40, 0..=3]),
         (ScrimStyle::BlackOled, none),
-        (ScrimStyle::SoftShadow, [245..=255, 200..=245, 1..=30]),
+        (ScrimStyle::SoftShadow, [240..=254, 170..=205, 15..=40]),
     ];
     for (style, below) in styles {
         let cfg = AppConfig {
@@ -894,7 +911,7 @@ fn each_plate_style_hides_its_outline_and_only_a_shadow_reaches_past_it() {
             }
         }
         assert_eq!(at(&img, Vec2::ZERO)[1] > 0, style.is_carbon(), "{style}'s own light");
-        for (past, hidden) in [8.0, 30.0, 100.0].into_iter().zip(below) {
+        for (past, hidden) in [8.0, 30.0, 60.0].into_iter().zip(below) {
             let [r, g, b, a] = at(&img, vec2(0.0, 2.0 * (150.0 + past)));
             assert!(hidden.contains(&a), "{style}, {past} px below: {a}, not {hidden:?}");
             assert_eq!([r, g, b], [0; 3], "{style}: only shade {past} px below");

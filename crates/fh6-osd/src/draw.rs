@@ -482,8 +482,8 @@ fn dim_light(dim: f32) -> f32 {
 /// The soft black pools under the OSD, in target pixels: behind the live cluster, the focus
 /// echo, the driving position and the control column. They keep the menu dark over a bright game
 /// frame and are invisible on OLED black. `blocker` is the real dash blocker while it stands
-/// under the live cluster ([`live_backing`]): it is the backing then, and its soft shadow style is
-/// black pools of its own. The driving position's pool shrinks with it above a raised cluster
+/// under the live cluster ([`live_backing`]): it is the backing then, and its soft shadow style is a
+/// black pool of its own. The driving position's pool shrinks with it above a raised cluster
 /// ([`drive_fit`]).
 ///
 /// The host passes them to `Kit::set_pools` every frame, as it passes [`underlay`] to
@@ -497,7 +497,10 @@ pub fn pools(anim: &OsdAnim, frame: Frame, layout: &Layout, cfg: &AppConfig, blo
     // them.
     let eased = 1.0 - (1.0 - open) * (1.0 - open);
     let k = frame.k;
-    let mut pools = blocker.map_or(Pools::NONE, |fit| scrim::soft_plate(fit, layout));
+    let mut pools = Pools::NONE;
+    if let Some(black) = blocker.and_then(|fit| scrim::soft_plate(fit, layout)) {
+        pools.push(black);
+    }
     if blocker.is_none() {
         // Behind the live cluster, so the game's own lit gauges do not compete with it.
         let s = layout.scale;
@@ -2625,15 +2628,14 @@ mod tests {
         assert_eq!(blocked.as_slice().len(), 2);
         assert!(alpha(&blocked, vec2(1150.0, 1825.0)) < 0.01);
 
-        // The soft shadow is pools itself: all of them fit, with a raised cluster's and in a car
-        // with no fit, whose plate takes one more.
+        // The soft shadow is a pool itself: all of them fit, a raised cluster's among them.
         let cfg = AppConfig {
             oem_dash_style: fh6_core::ScrimStyle::SoftShadow,
             ..AppConfig::default()
         };
         let soft = ScrimFit::from_config(&cfg, fh6_core::FitView::Cockpit);
         let covered = pools(&open_anim(1.0), frame, &layout, &cfg, Some(&soft));
-        assert_eq!(covered.as_slice().len(), 5);
+        assert_eq!(covered.as_slice().len(), 4);
         assert!(covered.as_slice().len() <= fh6_kit::MAX_POOLS);
         assert!(
             alpha(&covered, vec2(1150.0, 1825.0)) > 0.999,

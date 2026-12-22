@@ -86,7 +86,7 @@ impl Holes {
 fn inner(outline: &Outline, margin: f32) -> Option<Rect> {
     use std::f32::consts::FRAC_1_SQRT_2;
     let rect = match *outline {
-        Outline::Circle { center, radius } => {
+        Outline::Circle { center, radius } if radius > margin => {
             Rect::from_center_size(center, Vec2::splat(2.0 * FRAC_1_SQRT_2 * (radius - margin)))
         }
         Outline::RoundRect { rect, radius } => {

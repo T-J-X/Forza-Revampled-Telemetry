@@ -506,6 +506,27 @@ mod tests {
         }
     }
 
+    /// Points all over what `seat` stands on (local units), each with how far it lies in from the
+    /// edge.
+    fn on_stand(seat: &Seat, marks: (f32, f32, f32, f32)) -> Vec<(Vec2, f32)> {
+        const STEP: f32 = 8.0;
+        if let Stand::Case(Shape::Polygon { points }) = seat.stand {
+            return points.iter().map(|q| (*q, 0.0)).collect();
+        }
+        let depth = |q: Vec2| match seat.stand {
+            Stand::Case(Shape::Blob { pieces, smooth }) => -blob_distance(pieces, smooth, q),
+            Stand::Case(other) => panic!("a case of another kind: {other:?}"),
+            Stand::Pane(_) | Stand::Dials(_) => -seat.glass_distance(q).expect("glass"),
+        };
+        let (x0, y0) = (marks.0 - 48.0, marks.1 - 48.0);
+        let (nx, ny) = ((marks.2 + 48.0 - x0) / STEP, (marks.3 + 48.0 - y0) / STEP);
+        (0..=ny as usize)
+            .flat_map(|j| (0..=nx as usize).map(move |i| vec2(x0 + STEP * i as f32, y0 + STEP * j as f32)))
+            .map(|q| (q, depth(q)))
+            .filter(|(_, depth)| *depth >= 0.0)
+            .collect()
+    }
+
     #[test]
     fn nothing_a_dash_lights_ever_stands_on_bare_carbon() {
         let tokens = Tokens::default();
@@ -520,17 +541,17 @@ mod tests {
                     let placed = place(theme, &cfg, own);
                     assert!(placed.on_plate() && placed.seat.is_some(), "{theme} stands on nothing");
                     assert_eq!(placed.void_cap(theme), 0.0, "{theme} hides the pool");
-                    // The plate reaches past all of it, the glass and the carbon round that included.
+                    // The plate shows all round the glass or the case, on which all of it stands
+                    // (`the_marks_and_the_glass_hold_everything_a_dash_lights`).
                     let plate = plate(&placed, &cfg);
                     let face = row(theme, &cfg).expect("a row").face;
-                    let (x0, y0, x1, y1) = face.marks;
-                    let least = face.clear_px() + CARBON_PX;
-                    for x in [x0, 0.5 * (x0 + x1), x1] {
-                        for y in [y0, 0.5 * (y0 + y1), y1] {
-                            let at = to_4k(placed.layout.to_target(vec2(x, y)));
-                            let inside = -plate.distance(at.0, at.1);
-                            assert!(inside > least - 0.1, "{theme} at ({x}, {y}): {inside} px of plate");
-                        }
+                    let stand = on_stand(&placed.seat.expect("a seat"), face.marks);
+                    assert!(stand.len() >= 42, "{theme}: {} points", stand.len());
+                    let scale = placed.layout.scale * 2160.0 / target.1 as f32;
+                    for (q, depth) in stand {
+                        let at = to_4k(placed.layout.to_target(q));
+                        let round = -plate.distance(at.0, at.1) - depth * scale;
+                        assert!(round > CARBON_PX - 0.1, "{theme}: {round} px of plate past {q:?}");
                     }
                 }
             }

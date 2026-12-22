@@ -542,16 +542,24 @@ impl Stencil {
             .reduce(|a, b| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)))
     }
 
-    /// The body of a car's plate: its largest rounded rectangle, `(x0, y0, x1, y1)`. `None` for a
-    /// stencil of round dials and arches only.
+    /// The body of a car's plate: its largest rounded rectangle, `(x0, y0, x1, y1)`, when the middle
+    /// of every dial lies on it. `None` for dials on their own, square ones included.
     #[must_use]
     pub fn body(&self) -> Option<(f32, f32, f32, f32)> {
         let area = |b: &(f32, f32, f32, f32)| (b.2 - b.0) * (b.3 - b.1);
-        self.shapes()
+        let body = self
+            .shapes()
             .iter()
             .filter(|s| matches!(s, GaugeShape::RoundRect { .. }))
             .map(GaugeShape::bounds)
-            .max_by(|a, b| area(a).total_cmp(&area(b)))
+            .max_by(|a, b| area(a).total_cmp(&area(b)))?;
+        let on_it = |dial: &GaugeShape| {
+            let (x0, y0, x1, y1) = dial.bounds();
+            let (x, y) = (0.5 * (x0 + x1), 0.5 * (y0 + y1));
+            (body.0..=body.2).contains(&x) && (body.1..=body.3).contains(&y)
+        };
+        let mut dials = self.shapes().iter().filter(|s| !matches!(s, GaugeShape::Arch { .. }));
+        dials.all(on_it).then_some(body)
     }
 
     /// The plate with room for a dash: its [`Stencil::body`] reaches round `around`
@@ -782,6 +790,12 @@ mod tests {
         let held = Stencil::from_shapes(&dials).holding((1500.0, 1600.0, 2300.0, 1990.0));
         assert_eq!(held.body(), Some((1420.0, 1552.0, 2414.0, 1990.0)));
         assert!((1552.0 - lip_top(&held) - LIP_RISE).abs() < 0.05);
+        // A square dial beside the others is no plate: the GT-R has two.
+        let gtr = Stencil::from_shapes(MEASURED_CARS[0].1);
+        assert_eq!(gtr.body(), None);
+        let (_, top, _, _) = gtr.bounds().unwrap();
+        let held = gtr.holding((1500.0, 1450.0, 2300.0, 1990.0));
+        assert_eq!(held.body(), Some((1500.0, top, 2300.0, 1990.0)));
         // A body with no lip of its own stays without one and keeps its corners, and a full list
         // still gets its plate.
         let bare = rect(1300.0, 1540.0, 2530.0, 1950.0, 4.0);
