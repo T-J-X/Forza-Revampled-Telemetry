@@ -1270,10 +1270,24 @@ fn post(u: f32, at: f32, wide: f32, deep: f32) -> f32 {
     1.0 - deep * (-((u - at) / wide).powi(2)).exp()
 }
 
-/// The right window (photo 03): white, brightest outside, with two thin posts.
+/// The light that the plate's knee turns into `shown`.
+fn before_the_knee(shown: f32) -> f32 {
+    let [knee, cap] = GRADE;
+    let span = cap - knee;
+    if shown <= knee {
+        shown
+    } else {
+        knee - span * (1.0 - (shown - knee) / span).ln()
+    }
+}
+
+/// The right window (photo 03): white, brightest outside, with two thin posts. On the plate, after the
+/// knee, it sinks by 2.7 % a px, so its band stays over half its peak for 24 px (the car's is 25 to 34 px
+/// wide). Slower, and beside a post, where the light comes up again, it would lie even for 5 px.
 fn right_light(u: f32, px: f32) -> [f32; 3] {
-    let fall = (-0.065 * px.min(10.0) - 0.055 * (px - 10.0).max(0.0)).exp();
-    let k = fall * post(u, 0.30, 0.04, 0.30) * post(u, 0.62, 0.05, 0.28);
+    const PEAK: f32 = 0.636;
+    let fall = before_the_knee(PEAK * (-0.027 * px).exp()) / before_the_knee(PEAK);
+    let k = fall * post(u, 0.30, 0.030, 0.30) * post(u, 0.62, 0.0375, 0.28);
     blend([1.0, 0.955, 0.92], [1.0, 0.92, 0.88], u).map(|c| c * k)
 }
 
