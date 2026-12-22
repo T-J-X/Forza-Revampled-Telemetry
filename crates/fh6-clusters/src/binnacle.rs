@@ -134,6 +134,83 @@ const VALKYRIE_CASE: [Vec2; 42] = [
     vec2(-546.0, -300.0),
 ];
 
+/// The left half of T.50 Floodlit's housing, from the key block on the pod's crown down to the
+/// pod's foot: the pod, the leather brow, the switches and the suede bar. Its corners lie on the
+/// parts' own edge or up to 2.4 px inside it, so the dark gap round it never shows as a line on the
+/// carbon.
+const T50_LEFT: [Vec2; 55] = [
+    vec2(-21.0, -315.0),
+    vec2(-78.0, -302.0),
+    vec2(-114.0, -288.0),
+    vec2(-147.0, -269.0),
+    vec2(-201.0, -284.0),
+    vec2(-252.0, -291.0),
+    vec2(-369.0, -287.0),
+    vec2(-504.0, -275.0),
+    vec2(-594.0, -261.0),
+    vec2(-651.0, -247.0),
+    vec2(-681.0, -234.0),
+    vec2(-702.0, -220.0),
+    vec2(-719.0, -203.0),
+    vec2(-732.0, -182.0),
+    vec2(-739.0, -161.0),
+    vec2(-741.0, -125.0),
+    vec2(-735.0, -107.0),
+    vec2(-723.0, -99.0),
+    vec2(-693.0, -98.0),
+    vec2(-686.0, -90.0),
+    vec2(-704.0, -63.0),
+    vec2(-707.0, -45.0),
+    vec2(-715.0, -30.0),
+    vec2(-715.0, -18.0),
+    vec2(-700.0, 1.0),
+    vec2(-700.0, 7.0),
+    vec2(-716.0, 24.0),
+    vec2(-721.0, 39.0),
+    vec2(-734.0, 52.0),
+    vec2(-737.0, 67.0),
+    vec2(-733.0, 79.0),
+    vec2(-719.0, 89.0),
+    vec2(-695.0, 87.0),
+    vec2(-689.0, 96.0),
+    vec2(-710.0, 126.0),
+    vec2(-722.0, 149.0),
+    vec2(-722.0, 161.0),
+    vec2(-714.0, 173.0),
+    vec2(-702.0, 179.0),
+    vec2(-684.0, 179.0),
+    vec2(-675.0, 182.0),
+    vec2(-636.0, 183.0),
+    vec2(-631.0, 188.0),
+    vec2(-631.0, 197.0),
+    vec2(-639.0, 203.0),
+    vec2(-639.0, 215.0),
+    vec2(-644.0, 221.0),
+    vec2(-734.0, 222.0),
+    vec2(-740.0, 229.0),
+    vec2(-733.0, 253.0),
+    vec2(-725.0, 259.0),
+    vec2(-257.0, 259.0),
+    vec2(-245.0, 253.0),
+    vec2(-221.0, 217.0),
+    vec2(-218.0, 215.0),
+];
+/// T.50 Floodlit's housing: [`T50_LEFT`] and its mirror image.
+const T50_CASE: [Vec2; 110] = both_sides(&T50_LEFT);
+
+/// `half` and then its mirror image, back the way it came.
+const fn both_sides<const N: usize, const M: usize>(half: &[Vec2; N]) -> [Vec2; M] {
+    const { assert!(M == 2 * N, "a mirrored outline has twice the corners") };
+    let mut all = [half[0]; M];
+    let mut i = 0;
+    while i < N {
+        all[i] = half[i];
+        all[M - 1 - i] = vec2(-half[i].x, half[i].y);
+        i += 1;
+    }
+    all
+}
+
 /// Porsche Analog's five tubes, to the outside of their bezels.
 const PORSCHE_DIALS: [(Vec2, f32); 5] = [
     (vec2(-612.0, 16.0), 108.0),
@@ -213,6 +290,15 @@ pub fn row(theme: ClusterTheme, cfg: &AppConfig) -> Option<Row> {
                 smooth: RETRO_FILLET,
             },
         ),
+        ClusterTheme::T50Floodlit => {
+            if housed {
+                let marks = rect(-744.0, -318.0, 744.0, 263.0);
+                cased(marks, OWN_SIZE, Shape::Polygon { points: &T50_CASE })
+            } else {
+                // Without its housing the dial, its limiter lamp and the two screens stand on glass.
+                pane(rect(-620.0, -308.0, 620.0, 195.0), OWN_SIZE)
+            }
+        }
         ClusterTheme::TeslaAdas => pane(rect(-596.0, -364.0, 604.0, 290.0), 0.88),
         ClusterTheme::ValkyrieLmp1 => {
             let marks = rect(-704.0, -300.0, 704.0, 240.0);
@@ -334,7 +420,7 @@ mod tests {
     use fh6_kit::Tokens;
     use std::path::Path;
 
-    const ROWS: [ClusterTheme; 10] = [
+    const ROWS: [ClusterTheme; 11] = [
         ClusterTheme::AmgMbuxSuperscreen,
         ClusterTheme::AmgMbuxSupersport,
         ClusterTheme::BoschDdu,
@@ -342,6 +428,7 @@ mod tests {
         ClusterTheme::LiquidGlass,
         ClusterTheme::PorscheAnalog,
         ClusterTheme::RetroCyber,
+        ClusterTheme::T50Floodlit,
         ClusterTheme::TeslaAdas,
         ClusterTheme::ValkyrieLmp1,
         ClusterTheme::VisionSpatialGlass,

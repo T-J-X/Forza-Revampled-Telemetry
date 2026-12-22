@@ -321,7 +321,52 @@ impl Plates {
 
 #[cfg(test)]
 mod tests {
+    use super::super::CENTRE;
     use super::*;
+    use crate::binnacle;
+    use fh6_core::config::AppConfig;
+    use fh6_core::theme::ClusterTheme;
+    use fh6_kit::images::decode_png;
+    use fh6_kit::scrim::Stand;
+    use fh6_kit::shape::polygon_distance;
+
+    #[test]
+    fn the_cut_out_in_the_carbon_follows_the_housing() {
+        let stand = binnacle::row(ClusterTheme::T50Floodlit, &AppConfig::default()).map(|row| row.stand);
+        let Some(Stand::Case(Shape::Polygon { points })) = stand else {
+            panic!("the housing is not the dash's own case: {stand:?}");
+        };
+        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/clusters/t50_floodlit");
+        for key in 0..KEYS.len() {
+            let bytes = std::fs::read(format!("{folder}/housing_k{key}.png")).expect("the housing's picture");
+            let (w, h, rgba) = decode_png(&bytes).expect("it decodes");
+            let (w, h) = (w as usize, h as usize);
+            // Past the picture's last pixel `wrapping_sub` gives a place far outside it.
+            let solid = |x: usize, y: usize| x < w && y < h && rgba[4 * (y * w + x) + 3] >= 128;
+            let mut edge = Vec::new();
+            for (x, y) in (0..h).flat_map(|y| (0..w).map(move |x| (x, y))) {
+                let inside =
+                    solid(x.wrapping_sub(1), y) && solid(x + 1, y) && solid(x, y.wrapping_sub(1)) && solid(x, y + 1);
+                if solid(x, y) && !inside {
+                    edge.push(vec2(x as f32 + 0.5, y as f32 + 0.5) + HOUSING.min + CENTRE);
+                }
+            }
+            for at in &edge {
+                let past = polygon_distance(points, *at);
+                assert!(
+                    past < 2.9,
+                    "key {key}: the housing reaches {past} px past its cut-out at {at:?}"
+                );
+            }
+            for corner in points {
+                let beside = edge.iter().map(|at| (*at - *corner).length()).fold(f32::MAX, f32::min);
+                assert!(
+                    beside < 3.2,
+                    "key {key}: the cut-out's corner {corner:?} stands {beside} px from the housing"
+                );
+            }
+        }
+    }
 
     #[test]
     fn the_housings_light_leans_to_the_side_the_car_does() {

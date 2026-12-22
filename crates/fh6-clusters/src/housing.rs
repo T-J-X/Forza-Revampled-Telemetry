@@ -34,6 +34,8 @@ pub const fn default_for(theme: ClusterTheme) -> Option<bool> {
         | ClusterTheme::AmgMbuxClassic => Some(false),
         // The carbon wheel face round the screen.
         ClusterTheme::ValkyrieLmp1 => Some(true),
+        // The pod's rim, the leather brows, the vents, the screens' frames and the switches.
+        ClusterTheme::T50Floodlit => Some(true),
         _ => None,
     }
 }

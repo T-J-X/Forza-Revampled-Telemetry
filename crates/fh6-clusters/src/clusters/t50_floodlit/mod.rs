@@ -217,10 +217,7 @@ impl Cluster for T50Floodlit {
         } else {
             input.fonts.display
         };
-        // The OSD has a Housing row for this dash once `housing::default_for` lists it (a request
-        // in HANDOVER.md). Until then the housing is always there.
-        self.housing = !crate::housing::has_housing(ClusterTheme::T50Floodlit)
-            || crate::housing::shown(input.config, ClusterTheme::T50Floodlit);
+        self.housing = crate::housing::shown(input.config, ClusterTheme::T50Floodlit);
 
         for scale in &mut self.scales {
             scale.fit(limiter(&sig));
