@@ -842,7 +842,16 @@ impl VisionPetals {
             .paint(roles.ink.intensity(SPEED_LEVEL))
             .align(Align::Center, VAlign::CapMiddle)
             .tabular();
-        p.number(g.speed, self.speed.value(), 1, &digits, None);
+        // Centred under the dome: as many cells as the speed has digits (one to three).
+        let v = self.speed.value();
+        let cells = if v >= 100 {
+            3
+        } else if v >= 10 {
+            2
+        } else {
+            1
+        };
+        p.number(g.speed, v, cells, &digits, None);
         let unit = TextStyle::new(self.faces.label, self.label_cap)
             .paint(static_ink(roles.ink))
             .tracking(self.tracking)
@@ -1031,7 +1040,13 @@ mod tests {
 
     #[test]
     fn neighbouring_centres_at_the_shift_point_are_2r_sin_pi_over_n() {
-        for (n, want) in [(2, 2.0), (3, 1.7321), (4, std::f32::consts::SQRT_2), (6, 1.0), (10, 0.6180)] {
+        for (n, want) in [
+            (2, 2.0),
+            (3, 1.7321),
+            (4, std::f32::consts::SQRT_2),
+            (6, 1.0),
+            (10, 0.6180),
+        ] {
             let c = centers(n, 1.0);
             let gap = (c[1] - c[0]).length() / R;
             assert!((gap - want).abs() < 1e-3, "n {n}: {gap}");

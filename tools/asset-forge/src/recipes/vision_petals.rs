@@ -71,6 +71,9 @@ const PLATE_RADIANCE: f32 = 0.35;
 /// linear light): a sapphire rim compresses the studio into a few pixels, and sharp detail there
 /// reads as scratches (the pilot's lesson, `docs/kit/README.md` §13).
 const PLATE_SOFTEN_PX: f32 = 6.0;
+/// The plate fades to black over this many degrees next to its top and bottom edges, so the edge
+/// of the black caps cannot show as a line on a grazing rim (Tools · Asset check, 2026-12-22).
+const CAP_FADE_DEG: f32 = 10.0;
 
 /// Octahedral map size.
 const ENV_SIZE: usize = 4096;
@@ -292,12 +295,19 @@ fn copy_master(masters: Option<&Path>, src: &Path, name: &str, rows: &mut Vec<St
     rows.push(format!("| `{name}` | {what}{state} |"));
 }
 
-/// The plate as the cyclorama shows it: blurred in linear light by [`PLATE_SOFTEN_PX`], cached
-/// by fingerprint beside the plate.
+/// What row `y` of an equirectangular plate `h` rows tall keeps: 0 at the top and bottom edges,
+/// rising smoothly to 1 at [`CAP_FADE_DEG`] from them.
+fn cap_fade(y: usize, h: usize) -> f32 {
+    let lat_from_edge = (y.min(h.saturating_sub(1).saturating_sub(y)) as f32 + 0.5) * 180.0 / h.max(1) as f32;
+    img::smoothstep(0.0, CAP_FADE_DEG, lat_from_edge)
+}
+
+/// The plate as the cyclorama shows it: blurred in linear light by [`PLATE_SOFTEN_PX`] and faded
+/// to black over [`CAP_FADE_DEG`] at the caps, cached by fingerprint beside the plate.
 fn soften_plate(plate: &Path, scratch: &Path) -> Result<PathBuf> {
     let out = scratch.join("dusk_plate_soft.png");
     let src = crate::ctx::read(plate)?;
-    let fp = fingerprint(&[&src, format!("soften v1 {PLATE_SOFTEN_PX}").as_bytes()]);
+    let fp = fingerprint(&[&src, format!("soften v2 {PLATE_SOFTEN_PX} {CAP_FADE_DEG}").as_bytes()]);
     let fp_path = out.with_extension("fp");
     if out.is_file() && std::fs::read_to_string(&fp_path).is_ok_and(|s| s == fp) {
         return Ok(out);
@@ -307,8 +317,12 @@ fn soften_plate(plate: &Path, scratch: &Path) -> Result<PathBuf> {
         *v = img::srgb_decode(*v);
     }
     let mut soft = crate::procedural::blur(&linear, PLATE_SOFTEN_PX, false);
-    for v in &mut soft.data {
-        *v = img::srgb_encode(*v);
+    let (w, h, c) = (soft.w, soft.h, soft.c);
+    for y in 0..h {
+        let k = cap_fade(y, h);
+        for v in &mut soft.data[y * w * c..(y + 1) * w * c] {
+            *v = img::srgb_encode(*v * k);
+        }
     }
     img::save_png(&soft, &out, false, true)?;
     img::write_file(&fp_path, fp.as_bytes())?;
@@ -514,6 +528,16 @@ mod tests {
             assert_eq!(j.get(128, 1, c), p.get(128, 1, c));
         }
         assert!(PLATE_NEGATIVE.contains("people") && PLATE_NEGATIVE.contains("hikers"));
+    }
+
+    #[test]
+    fn the_plate_fades_to_black_at_its_caps() {
+        let h = 2048;
+        assert!(cap_fade(0, h) < 0.01 && cap_fade(h - 1, h) < 0.01);
+        // 10 degrees is h / 18 rows; past it the plate is untouched.
+        assert_eq!(cap_fade(h / 18 + 1, h), 1.0);
+        assert_eq!(cap_fade(h / 2, h), 1.0);
+        assert!((cap_fade(5, h) - cap_fade(h - 6, h)).abs() < 1e-6);
     }
 
     #[test]
