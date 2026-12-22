@@ -11,7 +11,7 @@
 //! | Limiter | `Signals::limiter_held` | lit, steady | red, steady; only its tip strobes (below) | red, steady | red, steady |
 //!
 //! With nothing to shift to (`Signals::no_shift_cue`: the top gear, or a car without the cue) the
-//! build-up runs on to the limiter and the shift stage stays out (RL17).
+//! build-up and the shift stay out, and only the limiter shows (RL17).
 //!
 //! On the limiter only the band's tip strobes (RL13 option (c), Lead · Design 2026-12-15): its last
 //! [`TIP_DEG`], ending at the limiter mark, white-hot [`TIP_ON`] when lit and red-dark [`TIP_OFF`]
@@ -108,9 +108,10 @@ impl RevState {
             self.build_from = build_pct * shift;
             self.limiter = sig.limiter_held;
             self.cut = sig.on_limiter;
-            let past_shift = latch(self.shift, rpm, shift, hyst) && !sig.no_shift_cue;
-            self.shift = past_shift || self.limiter;
-            self.build = latch(self.build, rpm, self.build_from, hyst) || self.shift;
+            // With nothing to shift to nothing builds up either (RL17).
+            let cue = !sig.no_shift_cue;
+            self.shift = cue && latch(self.shift, rpm, shift, hyst) || self.limiter;
+            self.build = cue && latch(self.build, rpm, self.build_from, hyst) || self.shift;
         }
         if limiter > 0.0 {
             self.limiter_rpm = limiter;
@@ -463,7 +464,7 @@ mod tests {
         );
     }
 
-    /// RL17: in the top gear the build-up runs on to the limiter.
+    /// RL17: in the top gear nothing builds up and nothing asks for a shift; the limiter still shows.
     #[test]
     fn with_nothing_to_shift_to_only_the_limiter_shows() {
         let shift = effective_shift_rpm(LIMITER, 0.97);
@@ -484,9 +485,9 @@ mod tests {
             rev.update(&sig, &RevStages::default(), LimiterStyle::Strobe, DT);
             rev.stage()
         };
-        assert_eq!(at(shift - 10.0), Stage::Build);
+        assert_eq!(at(shift - 10.0), Stage::Rest, "nothing builds up");
         for _ in 0..30 {
-            assert_eq!(at(shift + 20.0), Stage::Build, "no shift cue");
+            assert_eq!(at(shift + 20.0), Stage::Rest, "no shift cue");
         }
         assert_eq!(at(LIMITER), Stage::Limiter, "the limiter still shows");
         let held = (0..60).take_while(|_| at(shift + 20.0) == Stage::Limiter).count();
@@ -494,7 +495,7 @@ mod tests {
             (28..=31).contains(&held),
             "the look holds half a second, got {held} frames"
         );
-        assert_eq!(at(shift + 20.0), Stage::Build, "and leaves no shift behind it");
+        assert_eq!(at(shift + 20.0), Stage::Rest, "and leaves nothing behind it");
     }
 
     /// The note under RL13: an engine that bounces off its limiter flickers nothing but the tip.
