@@ -1,31 +1,35 @@
 //! CarplayIsland bespoke assets (`assets/clusters/carplay_island/`, ledger
 //! `assets/clusters/carplay_island/ASSETS.md`), set `carplay_island`. The glass is maths in the
 //! kit (`fh6_kit::OpticalGlass`, `docs/specs/optics.md`); these assets are what it reflects.
-//! They fill the two LIBRARY GAPs of the dash's `RESEARCH.md` §8.
 //!
 //! Order (ComfyUI first, Blender last):
 //! - **Cabin plate (ComfyUI, SDXL + 4x-UltraSharp):** a 4096 × 2048 seamless panorama of a dark
 //!   car cabin at night with a few warm practical lights. It hangs on the cyclorama of the
-//!   Blender step, so the rims show it only as faint detail between the lights.
-//! - **Studio environment (Blender, Cycles):** six 4096 px cube faces from the cluster's position,
-//!   resampled to one octahedral map. One light only (board R5: one key light): a long thin
-//!   horizontal key strip straight above the line of sight, 53° up from the view axis, so the
-//!   island capsule's straight top rim (a facet tilted about 26° towards the viewer) mirrors it
-//!   as one continuous line at every width, and the strip's 116° span still reaches the capsule's
-//!   rounded ends. Below it, the family's horizon ring, its bright lobe turned to the key.
+//!   studio, so the glass shows it only as faint detail between the lights.
+//! - **Studio environment (Blender):** six 4096 px cube faces from the cluster's position,
+//!   resampled to one octahedral map: the four soft boxes of board R8.1 (key high on the left,
+//!   kick on the right, two weak fills) and the family's horizon ring with its lobe at the key.
+//! - **Dial bodies (Blender, [`dial`]):** the turned aluminium seat, its polished lips and the
+//!   scale's channel, for the rev dial (with its engraved legend), the speed dial and the compact
+//!   layout's dial, each at the virtual light's rest azimuth and its ±25° swing; and the scale's
+//!   own light on the channel, which the dash opens up to the value.
+//! - **Plan-view car (Blender, [`car`]):** a generic grand tourer at the same three lights, and
+//!   its brake lamps alone.
 //!
-//! The Blender script is Liquid Glass's (`liquid_glass::STUDIO`, panels as data) and so are the
+//! The studio script is Liquid Glass's (`liquid_glass::STUDIO`, panels as data) and so are the
 //! plate, softening and octahedral steps, so the two studios differ only in their lights and
-//! their plate. The kit's analytic studio (the fallback when the file is missing) keeps Liquid
-//! Glass's two panels; the dash says so in its README.
+//! their plate. The dash draws a procedural fallback for every file that is missing.
 //!
 //! `cargo run --release -p asset-forge -- --masters carplay_island build --set carplay_island`
-//! (hold the local GPU lock while the plate or the faces are stale). The 4K masters go to the
-//! `--masters` folder (`D:\FH6\dashes\carplay_island\masters\`).
+//! (hold the local GPU lock while a render is stale). The masters go to the `--masters` folder
+//! (`D:\FH6\dashes\carplay_island\masters\`).
+mod car;
+mod dial;
+
 use crate::blender;
 use crate::ctx::Ctx;
-use crate::error::{io_err, Result};
-use crate::img;
+use crate::error::{io_err, tool_err, Result};
+use crate::img::{self, Img};
 use crate::ledger::fingerprint;
 use crate::recipes::liquid_glass::{self, PlateSpec};
 use serde_json::json;
@@ -49,7 +53,7 @@ const CABIN_SEAM: (f32, f32) = (0.85, 0.12);
 /// Plate size (2:1).
 const PLATE_SIZE: (usize, usize) = (4096, 2048);
 /// Radiance of the plate's white on the cyclorama: faint second reflections, well under the key.
-const PLATE_RADIANCE: f32 = 0.30;
+const PLATE_RADIANCE: f32 = 0.20;
 /// How much of the plate's colour survives on the cyclorama (asset check A4: a warm cabin must not
 /// tint the glass at environment gain 16). The plate is a neutral dark cabin.
 const PLATE_KEEP_COLOUR: f32 = 0.12;
@@ -61,25 +65,111 @@ const FACE_FOV_DEG: f32 = 94.0;
 const STUDIO_SAMPLES: u32 = 256;
 const BLENDER_SEED: u64 = 18_301;
 
-/// The key strip, in the kit's environment frame (x right, y down the screen, z at the viewer):
-/// centre 53.1° up from the view axis, tangent x along the screen's width, half size in tangent
-/// units (±58° wide, ±3.4° tall), radiance and edge softness.
-const KEY_C: [f32; 3] = [0.0, -0.80, 0.60];
-const KEY_TX: [f32; 3] = [1.0, 0.0, 0.0];
-const KEY_TY: [f32; 3] = [0.0, 0.60, 0.80];
-const KEY_HALF: [f32; 2] = [1.60, 0.06];
-const KEY_RADIANCE: [f32; 3] = [8.0, 8.0, 8.0];
-const KEY_SOFT: f32 = 0.02;
+/// A soft box of the studio in the kit's environment frame (x right, y down the screen, z at the
+/// viewer): the direction of its centre, its long side, its half size in tangent units and its
+/// radiance.
+struct SoftBox {
+    name: &'static str,
+    centre: [f32; 3],
+    along: [f32; 3],
+    half: [f32; 2],
+    radiance: f32,
+}
 
-/// The horizon ring (Liquid Glass's values), its bright lobe at the key's azimuth (straight up
-/// the screen) and the cooler lobe opposite.
+/// Board R8.1's studio: the key high on the left, the kick on the right that closes the far rims,
+/// and two weak fills, so a straight rim shows one long highlight that fades towards its ends. No
+/// box covers another: the dark border of one would cut a hard edge into its neighbour's light.
+const PANELS: [SoftBox; 4] = [
+    SoftBox {
+        name: "key",
+        centre: [-0.62, -0.74, 0.28],
+        along: [1.0, -0.4, 0.0],
+        half: [0.95, 0.28],
+        radiance: 3.2,
+    },
+    SoftBox {
+        name: "kick",
+        centre: [0.93, -0.20, 0.28],
+        along: [0.0, 1.0, 0.0],
+        half: [0.80, 0.24],
+        radiance: 1.3,
+    },
+    SoftBox {
+        name: "left",
+        centre: [-0.83, 0.48, 0.28],
+        along: [0.0, 1.0, 0.0],
+        half: [0.55, 0.24],
+        radiance: 0.36,
+    },
+    SoftBox {
+        name: "low",
+        centre: [0.27, 0.92, 0.28],
+        along: [1.0, 0.0, 0.0],
+        half: [0.80, 0.24],
+        radiance: 0.55,
+    },
+];
+/// Softness of every box's edge, in tangent units.
+const PANEL_SOFT: f32 = 0.09;
+
+/// The horizon ring: a faint outline on the steepest facets, its bright lobe at the key's azimuth
+/// and a cooler one at the kick's.
 const RING_ELEV_DEG: f32 = 9.0;
-const RING_BASE: f32 = 0.9;
-const RING_KEY: [f32; 3] = [5.0, 5.0, 5.0];
-const RING_FAR: [f32; 3] = [1.98, 2.2, 2.46];
-const RING_KEY_AZ_DEG: f32 = -90.0;
-const RING_FAR_AZ_DEG: f32 = 90.0;
+const RING_BASE: f32 = 0.36;
+const RING_KEY: [f32; 3] = [2.0, 2.0, 2.0];
+const RING_FAR: [f32; 3] = [0.79, 0.88, 0.98];
+const RING_KEY_AZ_DEG: f32 = -130.0;
+const RING_FAR_AZ_DEG: f32 = -10.0;
 const RING_POWER: f32 = 6.0;
+
+/// The dial pictures cover 500 × 500 4K pixels round the dial's centre and are rendered at 4 times
+/// that; the car's covers 2.30 × 4.90 m, 310 px long, rendered at 8 times.
+const DIAL_PX: usize = 500;
+const DIAL_SCALE: usize = 4;
+const CAR_PX: [usize; 2] = [146, 310];
+const CAR_SCALE: usize = 8;
+const CAR_VIEW_M: [f32; 2] = [2.308, 4.90];
+const DIAL_SEED: u64 = 18_411;
+const CAR_SEED: u64 = 18_401;
+const PART_SAMPLES: u32 = 512;
+/// The virtual light's swing, rest first: degrees for the dials, metres of the key for the car.
+const DIAL_SWINGS_DEG: [f32; 3] = [0.0, -25.0, 25.0];
+const CAR_SWINGS_M: [f32; 3] = [0.0, -0.9, 0.9];
+/// The legend engraved on the rev dial's seat, in the dash's face.
+const LEGEND: &str = "RPM \u{d7} 1000";
+const LEGEND_FONT: &str = "assets/fonts/inter-tight/InterTight[wght].ttf";
+
+/// The three dial bodies: name, the crests of the channel's outer and inner wall (4K px), whether
+/// the legend is engraved, whether this run also renders the scale's light.
+const DIALS: [(&str, f32, f32, bool, bool); 3] = [
+    ("rev", 207.9, 127.9, true, true),
+    ("speed", 207.9, 127.9, false, false),
+    ("compact", 193.0, 139.0, false, true),
+];
+
+/// Exposure and roll-off of the parts that never move, on linear luminance: under `knee` the
+/// render as it is, above it an exponential shoulder that never passes `top`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Tone {
+    gain: f32,
+    knee: f32,
+    top: f32,
+}
+const METAL_TONE: Tone = Tone {
+    gain: 0.78,
+    knee: 0.12,
+    top: 0.35,
+};
+const CAR_TONE: Tone = Tone {
+    gain: 0.58,
+    knee: 0.0,
+    top: 0.35,
+};
+/// The rule for static parts (WOLED burn-in): 95 % of a part's lit pixels at most this bright.
+const STATIC_P95: f32 = 0.20;
+/// White of a light picture, as a multiple of the lit floor's median: the walls and the caustics
+/// have room above it.
+const LIGHT_WHITE: f32 = 1.10;
 
 /// Cube faces in Blender's frame (x right, y up the screen, z at the viewer): name, forward, up.
 const FACES: [(&str, [f32; 3], [f32; 3]); 6] = [
@@ -134,10 +224,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         "samples": STUDIO_SAMPLES,
         "plate": soft_plate.to_string_lossy(),
         "plate_radiance": PLATE_RADIANCE,
-        "panels": [json!({
-            "name": "key", "c": KEY_C, "tx": KEY_TX, "ty": KEY_TY, "half": KEY_HALF,
-            "radiance": KEY_RADIANCE, "soft": KEY_SOFT, "grid": false,
-        })],
+        "panels": PANELS.iter().map(SoftBox::json).collect::<Vec<_>>(),
         "ring": json!({
             "elev_deg": RING_ELEV_DEG, "base": RING_BASE, "key": RING_KEY, "far": RING_FAR,
             "key_az": RING_KEY_AZ_DEG, "far_az": RING_FAR_AZ_DEG, "power": RING_POWER,
@@ -157,7 +244,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     if faces_exist && std::fs::read_to_string(&fp_path).is_ok_and(|s| s == fp) {
         println!("  = blender studio (fresh)");
     } else {
-        println!("  blender studio ({FACE_SIZE} px x 6 faces, one key strip)");
+        println!("  blender studio ({FACE_SIZE} px x 6 faces, four soft boxes)");
         blender::run(&ctx.paths, "carplay_island_studio", liquid_glass::STUDIO, &params)?;
         img::write_file(&fp_path, fp.as_bytes())?;
     }
@@ -165,7 +252,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     // 3. The octahedral environment map and its 16-bit master.
     let env_out = ctx.abs(&format!("{DIR}/studio_env.png"));
     let env_master = scratch.join("studio_env_master.png");
-    let env_fp = fingerprint(&[fp.as_bytes(), b"carplay env v1"]);
+    let env_fp = fingerprint(&[fp.as_bytes(), b"carplay env v2"]);
     let env_fp_path = scratch.join("studio_env.fp");
     let env_fresh =
         env_out.is_file() && env_master.is_file() && std::fs::read_to_string(&env_fp_path).is_ok_and(|s| s == env_fp);
@@ -201,6 +288,100 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         &mut master_rows,
     );
 
+    // 4. Blender: the dial bodies, the scale's light and the car.
+    let mut parts = Vec::new();
+    for (name, ro, ri, legend, light) in DIALS {
+        let params = json!({
+            "out": scratch.to_string_lossy(),
+            "seed": DIAL_SEED,
+            "name": name,
+            "size": DIAL_PX * DIAL_SCALE,
+            "span": DIAL_PX,
+            "samples": PART_SAMPLES,
+            "ro": ro,
+            "ri": ri,
+            "swings": DIAL_SWINGS_DEG,
+            "legend": if legend { LEGEND } else { "" },
+            "font": ctx.abs(LEGEND_FONT).to_string_lossy(),
+            "light": light,
+        });
+        let mut files: Vec<String> = (0..DIAL_SWINGS_DEG.len())
+            .map(|k| format!("{name}_metal_{k}.png"))
+            .collect();
+        if light {
+            files.push(format!("{name}_light.png"));
+        }
+        render(
+            ctx,
+            &scratch,
+            &format!("carplay_island_{name}"),
+            dial::SCRIPT,
+            &params,
+            &files,
+        )?;
+        for (k, file) in files.iter().enumerate() {
+            let master = scratch.join(file);
+            copy_master(
+                masters.as_deref(),
+                &master,
+                file,
+                "a dial pass of the Blender scene, 16-bit",
+                &mut master_rows,
+            );
+            let is_light = k == DIAL_SWINGS_DEG.len();
+            let out = if is_light {
+                format!("light_{name}.png")
+            } else {
+                format!("dial_{name}_{k}.png")
+            };
+            let what = if is_light {
+                "the scale's own light on the channel's floor and walls, white = 1.25 x the floor's median; the dash multiplies its live light with it"
+            } else {
+                "dial body under one light key (rest, -25 deg, +25 deg), cross-faded by the virtual light"
+            };
+            let im = if is_light {
+                light_picture(&img::load(&master)?, ro, ri)
+            } else {
+                tone(&img::box_down(&img::load(&master)?, DIAL_SCALE), METAL_TONE)
+            };
+            parts.push(Part::save(ctx, &out, &im, !is_light, what)?);
+        }
+    }
+    let params = json!({
+        "out": scratch.to_string_lossy(),
+        "seed": CAR_SEED,
+        "size": [CAR_PX[0] * CAR_SCALE, CAR_PX[1] * CAR_SCALE],
+        "view": CAR_VIEW_M,
+        "samples": PART_SAMPLES,
+        "swings": CAR_SWINGS_M,
+    });
+    let files = ["car_0.png", "car_1.png", "car_2.png", "car_brake.png"].map(str::to_owned);
+    render(ctx, &scratch, "carplay_island_car", car::SCRIPT, &params, &files)?;
+    for file in &files {
+        let master = scratch.join(file);
+        copy_master(
+            masters.as_deref(),
+            &master,
+            file,
+            "a pass of the plan-view car, 16-bit",
+            &mut master_rows,
+        );
+        let brake = file == "car_brake.png";
+        let down = img::box_down(&img::load(&master)?, CAR_SCALE);
+        let (im, what) = if brake {
+            (
+                down,
+                "the brake lamps alone and the light they throw, added by the brake pedal",
+            )
+        } else {
+            (
+                tone(&down, CAR_TONE),
+                "plan-view car under one light key (rest, left, right), cross-faded by the virtual light",
+            )
+        };
+        parts.push(Part::save(ctx, file, &im, !brake, what)?);
+    }
+
     // The cluster's own ledger.
     let env_kb = std::fs::metadata(&env_out).map_or(0, |m| m.len() / 1024);
     let mut md = String::from(
@@ -208,19 +389,207 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     );
     let _ = writeln!(
         md,
-        "| `studio_env.png` | environment, octahedral (z at the viewer in the centre), sRGB, white = radiance 16 | 4096x4096 | {env_kb} KB | blender:liquid_glass::STUDIO via carplay_island (Cycles, 6 faces {FACE_SIZE} px, fov {FACE_FOV_DEG}°, {STUDIO_SAMPLES} samples, seed={BLENDER_SEED}): one key strip 116x7° at 53° above the view axis, radiance 8; horizon ring 0..{RING_ELEV_DEG}° (lobe to the key); cyclorama with the ComfyUI cabin plate (comfyui:carplay_island::cabin_plate, SDXL base 1.0 + refiner when installed, 1408x704, 32 steps, seam band ±{}% repainted at denoise {}, 4x-UltraSharp, {}x{}, seed={PLATE_SEED}, prompt=\"{PLATE_PROMPT}\") softened and at radiance {PLATE_RADIANCE}; resampled to octahedral, cleared round the viewer | CreativeML Open RAIL++-M output (SDXL plate); MIT (asset-forge) | what the island, the cards and the dials' glass reflect (`OpticalGlass` environment, gain 16): the island's top rim mirrors the key strip as one line at every width |",
+        "| `studio_env.png` | environment, octahedral (z at the viewer in the centre), sRGB, white = radiance 16 | 4096x4096 | {env_kb} KB | blender:liquid_glass::STUDIO via carplay_island (Cycles, 6 faces {FACE_SIZE} px, fov {FACE_FOV_DEG}°, {STUDIO_SAMPLES} samples, seed={BLENDER_SEED}): four soft boxes (key high on the left at radiance {}, kick on the right, two fills); horizon ring 0..{RING_ELEV_DEG}°; cyclorama with the ComfyUI cabin plate (comfyui:carplay_island::cabin_plate, SDXL base 1.0 + refiner when installed, 1408x704, 32 steps, seam band ±{}% repainted at denoise {}, 4x-UltraSharp, {}x{}, seed={PLATE_SEED}, prompt=\"{PLATE_PROMPT}\") softened and at radiance {PLATE_RADIANCE}; resampled to octahedral, cleared round the viewer | CreativeML Open RAIL++-M output (SDXL plate); MIT (asset-forge) | what the island, the pane and the dials' sapphire reflect (`OpticalGlass` environment, gain 16) |",
+        PANELS[0].radiance,
         CABIN_SEAM.1 * 100.0,
         CABIN_SEAM.0,
         PLATE_SIZE.0,
         PLATE_SIZE.1
     );
+    for part in &parts {
+        let _ = writeln!(md, "{}", part.row());
+    }
     md.push_str("\n## 4K masters (`D:\\FH6\\dashes\\carplay_island\\masters\\`)\n\n| File | What it is |\n|---|---|\n");
     for r in master_rows {
         let _ = writeln!(md, "{r}");
     }
     img::write_file(&ctx.abs(&format!("{DIR}/ASSETS.md")), md.as_bytes())?;
-    println!("  wrote {DIR}/ (studio_env.png + ASSETS.md)");
+    println!("  wrote {DIR}/ (studio_env.png, {} parts, ASSETS.md)", parts.len());
     Ok(())
+}
+
+impl SoftBox {
+    /// Its frame: unit centre, long side at right angles to it, short side.
+    fn frame(&self) -> [[f32; 3]; 3] {
+        let c = unit(self.centre);
+        let k = dot(self.along, c);
+        let tx = unit([0, 1, 2].map(|i| self.along[i] - k * c[i]));
+        let ty = [
+            c[1] * tx[2] - c[2] * tx[1],
+            c[2] * tx[0] - c[0] * tx[2],
+            c[0] * tx[1] - c[1] * tx[0],
+        ];
+        [c, tx, ty]
+    }
+
+    /// The panel as `liquid_glass::STUDIO` reads it.
+    fn json(&self) -> serde_json::Value {
+        let [c, tx, ty] = self.frame();
+        json!({
+            "name": self.name, "c": c, "tx": tx, "ty": ty, "half": self.half,
+            "radiance": [self.radiance; 3], "soft": PANEL_SOFT, "grid": false,
+        })
+    }
+}
+
+fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn unit(v: [f32; 3]) -> [f32; 3] {
+    let k = dot(v, v).sqrt().max(1e-6);
+    v.map(|x| x / k)
+}
+
+/// Runs one Blender scene unless every file it writes is already there for the same script and
+/// parameters.
+fn render(
+    ctx: &Ctx,
+    scratch: &Path,
+    name: &str,
+    script: &str,
+    params: &serde_json::Value,
+    files: &[String],
+) -> Result<()> {
+    let fp = fingerprint(&[script.as_bytes(), params.to_string().as_bytes()]);
+    let fp_path = scratch.join(format!("{name}.fp"));
+    if files.iter().all(|f| scratch.join(f).is_file()) && std::fs::read_to_string(&fp_path).is_ok_and(|s| s == fp) {
+        println!("  = blender {name} (fresh)");
+        return Ok(());
+    }
+    println!("  blender {name} ({} passes)", files.len());
+    blender::run(&ctx.paths, name, script, params)?;
+    img::write_file(&fp_path, fp.as_bytes())
+}
+
+/// The roll-off of `t` for linear luminance `y`.
+fn shoulder(y: f32, t: Tone) -> f32 {
+    let y = y * t.gain;
+    let room = t.top - t.knee;
+    if y <= t.knee {
+        y
+    } else {
+        t.knee + room * (1.0 - (-(y - t.knee) / room).exp())
+    }
+}
+
+/// Exposes a straight-alpha, sRGB-encoded picture through `t`, keeping its hues.
+fn tone(im: &Img, t: Tone) -> Img {
+    Img::from_fn(im.w, im.h, 4, |x, y| {
+        let lin = [0, 1, 2].map(|c| img::srgb_decode(im.get(x, y, c)));
+        let l = img::luma(lin[0], lin[1], lin[2]);
+        let k = if l > 1e-6 { shoulder(l, t) / l } else { t.gain };
+        let [r, g, b] = lin.map(|v| img::srgb_encode((v * k).min(1.0)));
+        [r, g, b, im.get(x, y, 3)]
+    })
+}
+
+/// The scale's light as a neutral picture at 1:1, normalised to the median of the lit floor
+/// between the crests `ro` and `ri` (4K px), white at [`LIGHT_WHITE`] times that.
+fn light_picture(master: &Img, ro: f32, ri: f32) -> Img {
+    let down = img::box_down(master, DIAL_SCALE);
+    let luma_at = |x: usize, y: usize| {
+        let lin = [0, 1, 2].map(|c| img::srgb_decode(down.get(x, y, c)));
+        img::luma(lin[0], lin[1], lin[2])
+    };
+    let half = DIAL_PX as f32 / 2.0;
+    let mut floor = Vec::new();
+    for y in 0..down.h {
+        for x in 0..down.w {
+            let r = (x as f32 + 0.5 - half).hypot(y as f32 + 0.5 - half);
+            if r > ri + 12.0 && r < ro - 9.0 {
+                floor.push(luma_at(x, y));
+            }
+        }
+    }
+    let white = percentile(&mut floor, 0.5).max(1e-4) * LIGHT_WHITE;
+    Img::from_fn(down.w, down.h, 3, |x, y| {
+        let v = img::srgb_encode((luma_at(x, y) / white).min(1.0));
+        [v, v, v, 1.0]
+    })
+}
+
+/// The `q` quantile of `values` (0 for none).
+fn percentile(values: &mut [f32], q: f32) -> f32 {
+    values.sort_unstable_by(f32::total_cmp);
+    let last = values.len().saturating_sub(1);
+    values.get((last as f32 * q).round() as usize).copied().unwrap_or(0.0)
+}
+
+/// One runtime picture and what the ledger says about it.
+struct Part {
+    file: String,
+    size: (usize, usize),
+    bytes: u64,
+    p95: f32,
+    max: f32,
+    is_static: bool,
+    what: &'static str,
+}
+
+impl Part {
+    /// Writes the picture and measures its light. A part that never moves must keep the static
+    /// rule, or the build fails: the fix is its [`Tone`], never a looser rule.
+    fn save(ctx: &Ctx, file: &str, im: &Img, is_static: bool, what: &'static str) -> Result<Self> {
+        let path = ctx.abs(&format!("{DIR}/{file}"));
+        let mut lit = Vec::new();
+        for y in 0..im.h {
+            for x in 0..im.w {
+                let lin = [0, 1, 2].map(|c| img::srgb_decode(im.get(x, y, c)));
+                let l = img::luma(lin[0], lin[1], lin[2]);
+                if (im.c < 4 || im.get(x, y, 3) > 0.5) && l > 0.002 {
+                    lit.push(l);
+                }
+            }
+        }
+        let p95 = percentile(&mut lit, 0.95);
+        let max = lit.last().copied().unwrap_or(0.0);
+        if is_static && (p95 > STATIC_P95 || max > METAL_TONE.top + 0.005) {
+            return Err(tool_err(
+                "carplay_island",
+                format!(
+                    "{file}: p95 {p95:.3} (at most {STATIC_P95}), brightest {max:.3} (at most {})",
+                    METAL_TONE.top
+                ),
+            ));
+        }
+        let bytes = img::save_png(im, &path, false, true)?;
+        println!(
+            "  {file}: {}x{}, p95 {p95:.3}, brightest {max:.3}, {} KB",
+            im.w,
+            im.h,
+            bytes / 1024
+        );
+        Ok(Self {
+            file: file.to_owned(),
+            size: (im.w, im.h),
+            bytes,
+            p95,
+            max,
+            is_static,
+            what,
+        })
+    }
+
+    /// The ledger's row.
+    fn row(&self) -> String {
+        let car = self.file.starts_with("car_");
+        let (script, seed) = if car { ("car", CAR_SEED) } else { ("dial", DIAL_SEED) };
+        let light = if self.is_static {
+            format!(" (relative luminance: p95 {:.3}, brightest {:.3})", self.p95, self.max)
+        } else {
+            String::new()
+        };
+        format!(
+            "| `{}` | sprite, sRGB, straight alpha | {}x{} | {} KB | blender:carplay_island::{script} (Cycles, {PART_SAMPLES} samples, seed={seed}), box-filtered from the {}x master | MIT (asset-forge) | {}{light} |",
+            self.file,
+            self.size.0,
+            self.size.1,
+            self.bytes / 1024,
+            if car { CAR_SCALE } else { DIAL_SCALE },
+            self.what
+        )
+    }
 }
 
 /// Pulls the plate's colour towards its luminance, keeping `keep` of it, and writes it back.
@@ -261,22 +630,52 @@ fn copy_master(masters: Option<&Path>, src: &Path, name: &str, what: &str, rows:
 mod tests {
     use super::*;
 
-    fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
-        a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    #[test]
+    fn every_soft_box_has_a_square_frame_and_stays_clear_of_the_viewer_cone() {
+        for p in &PANELS {
+            let [c, tx, ty] = p.frame();
+            for v in [c, tx, ty] {
+                assert!((dot(v, v) - 1.0).abs() < 1e-5, "{}", p.name);
+            }
+            assert!(dot(c, tx).abs() < 1e-5 && dot(c, ty).abs() < 1e-5 && dot(tx, ty).abs() < 1e-5);
+            // The octahedral map is black within 45° of the viewer: no corner may reach in there.
+            for (a, b) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+                let corner = unit([0, 1, 2].map(|i| c[i] + a * p.half[0] * tx[i] + b * p.half[1] * ty[i]));
+                assert!(corner[2] < 45.0_f32.to_radians().cos(), "{} corner {corner:?}", p.name);
+            }
+        }
     }
 
     #[test]
-    fn the_key_strip_frame_is_orthonormal_and_clear_of_the_viewer_cone() {
-        for v in [KEY_C, KEY_TX, KEY_TY] {
-            assert!((dot(v, v) - 1.0).abs() < 1e-5);
+    fn the_shoulder_is_smooth_monotone_and_never_passes_its_top() {
+        for t in [METAL_TONE, CAR_TONE] {
+            let mut last = -1.0;
+            for i in 0..=400 {
+                let y = shoulder(i as f32 * 0.01, t);
+                assert!(y >= last && y <= t.top, "{y} after {last}");
+                last = y;
+            }
+            let (a, b) = (
+                shoulder((t.knee - 1e-3).max(0.0) / t.gain, t),
+                shoulder((t.knee + 1e-3) / t.gain, t),
+            );
+            assert!((b - a - 2e-3).abs() < 1.1e-3, "a step at the knee: {a} to {b}");
         }
-        assert!(dot(KEY_C, KEY_TX).abs() < 1e-6);
-        assert!(dot(KEY_C, KEY_TY).abs() < 1e-6);
-        assert!(dot(KEY_TX, KEY_TY).abs() < 1e-6);
-        // The octahedral map is black within 45° of the viewer; the strip's nearest edge
-        // (centre minus half its height) must sit outside that cone.
-        let up = KEY_C[2].acos().to_degrees();
-        let half_h = KEY_HALF[1].atan().to_degrees();
-        assert!(up - half_h > 45.0, "nearest edge {:.1}°", up - half_h);
+    }
+
+    #[test]
+    fn the_light_picture_puts_the_floor_at_four_fifths_of_white() {
+        // A flat grey master: every floor pixel is the median, so it lands at 1 / LIGHT_WHITE.
+        let side = DIAL_PX * DIAL_SCALE;
+        let master = Img::from_fn(side, side, 3, |_, _| [0.5, 0.5, 0.5, 1.0]);
+        let im = light_picture(&master, 207.9, 127.9);
+        let v = img::srgb_decode(im.get(DIAL_PX / 2, 80, 0));
+        assert!((v - 1.0 / LIGHT_WHITE).abs() < 0.01, "{v}");
+    }
+
+    #[test]
+    fn a_percentile_of_nothing_is_zero() {
+        assert_eq!(percentile(&mut [], 0.95), 0.0);
+        assert_eq!(percentile(&mut [3.0, 1.0, 2.0], 0.5), 2.0);
     }
 }

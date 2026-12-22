@@ -1,0 +1,588 @@
+//! What the dash draws, back to front: the two dials, the pane with the car, the island, then all
+//! the glass in one layer, so it bends everything under it.
+//!
+//! | Depth | Part | Moves with lateral G |
+//! |---|---|---|
+//! | 0 | the dials | not at all |
+//! | 1 | the pane, the car and the figures in it | 2 px per g |
+//! | 2 | the island | 4 px per g |
+use super::geom::{Capsule, Line, Pane, Scale, Tick, FUEL_START, FUEL_SWEEP, SCALE_START, SCALE_SWEEP, TOP_MARK_HALF};
+use super::hardware::{car, dial_metal, light_the_channel, Part, LIGHT_EDGE};
+use super::light::{glow, strength, Zone, BLEED_SWEEP, TAIL_SWEEP};
+use super::motion::{tyre_loads, Stage};
+use super::{CarplayIsland, G_LIMIT};
+use crate::common::label::{logo_zone, LogoVariant};
+use core::fmt::Write as _;
+use fh6_kit::math::finite_or;
+use fh6_kit::shape::TickRing;
+use fh6_kit::{
+    deg, vec2, Affine, Align, BlendMode, Cap, Color, FontId, Glow, Gradient, LayerOptions, Paint, Painter, Piece, Rect,
+    Shape, SpeedUnit, StackStr, TextStyle, VAlign, Vec2,
+};
+
+/// Parallax of the two upper depths (px per g of lateral G).
+const PANE_PX_PER_G: f32 = 2.0;
+const ISLAND_PX_PER_G: f32 = 4.0;
+/// Opacity of the black under a piece that holds figures.
+const CORE_ALPHA: f32 = 0.92;
+/// How high a glass piece rises for each px of its cut edge, and the glass under its rim.
+const GLASS_RISE: f32 = 0.86;
+const GLASS_BASE: f32 = 6.0;
+/// The line that ends the light in a scale: its width, and how far it stands behind the front.
+const FRONT_LINE: f32 = 2.6;
+const FRONT_LINE_BACK: f32 = 1.4;
+/// The light under a tyre is this much longer than wide.
+const POOL_ASPECT: f32 = 1.3;
+/// The mark at the top speed shows once the light has fallen this far behind it (degrees).
+const TOP_MARK_CLEAR: f32 = 3.0;
+/// Tyre temperature from which a tyre reads hot (°C).
+const TYRE_HOT_C: i64 = 100;
+
+/// The two dials, in the order of the per-dial entries of the layout table.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Side {
+    Speed = 0,
+    Rev = 1,
+}
+
+/// One dial this frame.
+#[derive(Debug, Clone, Copy)]
+struct Face<'a> {
+    side: Side,
+    center: Vec2,
+    metal: &'a Part,
+    scale: Scale,
+    /// Where the light in the scale ends (degrees).
+    front: f32,
+    zone: Option<Zone>,
+    stage: Stage,
+}
+
+impl Face<'_> {
+    /// The front, or `None` while the scale is dark.
+    fn lit_to(&self) -> Option<f32> {
+        (strength(self.front) > 0.0).then_some(self.front)
+    }
+}
+
+/// Writes `value` with a thousands separator (`7,950`).
+fn write_grouped(out: &mut StackStr<16>, value: i64) {
+    let v = value.clamp(0, 999_999);
+    // 16 bytes hold every such number, so a write never fails.
+    let _ = if v >= 1000 {
+        write!(out, "{},{:03}", v / 1000, v % 1000)
+    } else {
+        write!(out, "{v}")
+    };
+}
+
+impl CarplayIsland {
+    /// Draws the whole dash in its own coordinates.
+    pub(super) fn draw_dash(&self, p: &mut Painter<'_>) {
+        let drift = finite_or(self.sig.g_lat, 0.0).clamp(-G_LIMIT, G_LIMIT);
+        let (pane_x, island_x) = (drift * PANE_PX_PER_G, drift * ISLAND_PX_PER_G);
+        self.draw_speed_dial(p);
+        self.draw_rev_dial(p);
+        p.scoped(|p| {
+            p.translate(vec2(pane_x, 0.0));
+            self.draw_pane(p);
+        });
+        p.scoped(|p| {
+            p.translate(vec2(island_x, 0.0));
+            self.draw_island(p);
+        });
+        self.draw_glass(p, pane_x, island_x);
+        logo_zone(
+            p,
+            self.geom.logo,
+            &self.logo,
+            self.faces.wide,
+            LogoVariant::Full,
+            &self.palette,
+        );
+    }
+
+    // ------------------------------------------------------------------------------- the dials
+
+    fn draw_speed_dial(&self, p: &mut Painter<'_>) {
+        let g = self.geom;
+        let c = g.speed_center();
+        let scale = self.speed_scale;
+        let front = scale.angle(self.speed_front.value());
+        self.draw_face(
+            p,
+            &Face {
+                side: Side::Speed,
+                center: c,
+                metal: &self.plates.speed,
+                scale,
+                front,
+                zone: None,
+                stage: Stage::Rest,
+            },
+        );
+        let top = scale.angle(self.session.top_speed(self.sig.unit));
+        if let Some((inner, outer)) = g.dial.top_mark.filter(|_| top - front > TOP_MARK_CLEAR) {
+            let from = top - TOP_MARK_HALF;
+            p.fill(
+                &Shape::arc(
+                    c,
+                    0.5 * (inner + outer),
+                    outer - inner,
+                    deg(from),
+                    deg(2.0 * TOP_MARK_HALF),
+                    Cap::Butt,
+                ),
+                self.inks.figure,
+            );
+        }
+        let mut buf: StackStr<16> = StackStr::new();
+        if let Some(fuel) = self.fuel {
+            let (track, fill) = g.dial.fuel;
+            let arc =
+                |from: f32, sweep: f32, width: f32| Shape::arc(c, track.r, width, deg(from), deg(sweep), Cap::Butt);
+            p.fill(&arc(FUEL_START, FUEL_SWEEP, track.width), self.inks.fuel_track);
+            let left = FUEL_SWEEP * fuel;
+            p.fill(&arc(FUEL_START + FUEL_SWEEP - left, left, fill), self.inks.figure);
+            let _ = write!(buf, "{}%", (fuel * 100.0).round() as i64);
+            self.draw_foot(p, c, -24.0, "FUEL", buf.as_str());
+        } else {
+            let unit = match self.sig.unit {
+                SpeedUnit::Mph => "mi",
+                SpeedUnit::Kmh => "km",
+            };
+            let trip = self.session.trip_tenths(self.sig.unit);
+            let _ = write!(buf, "{}.{} {unit}", trip / 10, trip % 10);
+            self.draw_foot(p, c, -24.0, "TRIP", buf.as_str());
+        }
+        buf.clear();
+        let _ = write!(buf, "{}", self.speed.value().clamp(0, 999));
+        let figure = self.text(self.faces.speed, g.speed.cap, self.inks.figure);
+        p.text(
+            c + vec2(0.0, g.speed.y),
+            buf.as_str(),
+            &figure.tabular().tracking(-0.012),
+        );
+        let label = self.text(self.faces.label, g.unit.cap, self.inks.label);
+        p.text(c + vec2(0.0, g.unit.y), self.sig.unit.label(), &label.tracking(0.03));
+    }
+
+    fn draw_rev_dial(&self, p: &mut Painter<'_>) {
+        let g = self.geom;
+        let c = g.rev_center();
+        let scale = self.rev_scale;
+        self.draw_face(
+            p,
+            &Face {
+                side: Side::Rev,
+                center: c,
+                metal: &self.plates.rev,
+                scale,
+                front: scale.angle(self.rev_front.value()),
+                zone: self.rev_zone(),
+                stage: if self.cue.calls_shift() {
+                    self.cue.stage()
+                } else {
+                    Stage::Rest
+                },
+            },
+        );
+        let mut buf: StackStr<16> = StackStr::new();
+        write_grouped(&mut buf, self.rpm_shown);
+        self.draw_foot(p, c, -14.0, "RPM", buf.as_str());
+        self.gear
+            .draw(p, c + vec2(0.0, g.gear.y), self.faces.gear, g.gear.cap, &self.palette);
+    }
+
+    /// The shift zone on the rev scale: from the live shift point to the live limiter, never to
+    /// the rounded end of the scale (RL15). It is part of the scale, as a printed redline is, so
+    /// the top gear keeps it; only its brighter stages are a cue (RL17).
+    fn rev_zone(&self) -> Option<Zone> {
+        let (shift, limiter) = (finite_or(self.sig.shift_rpm, 0.0), finite_or(self.sig.limiter_rpm, 0.0));
+        (shift > 0.0 && limiter > shift).then(|| (self.rev_scale.angle(shift), self.rev_scale.angle(limiter)))
+    }
+
+    /// The body, the light in its scale, the metal over it, and the marks.
+    fn draw_face(&self, p: &mut Painter<'_>, f: &Face<'_>) {
+        let d = &self.geom.dial;
+        p.fill(&Shape::circle(f.center, d.body), self.palette.roles.oled_black);
+        self.draw_light(p, f);
+        dial_metal(p, f.metal, f.center, d, &self.palette, self.light.angle(), self.shown());
+        self.draw_ticks(p, f);
+        self.draw_numerals(p, f);
+        self.draw_ring(p, f);
+    }
+
+    /// The scale's light: added up on the black body, then taken through the rendered picture of
+    /// the channel, which spreads it over the walls and the lips.
+    fn draw_light(&self, p: &mut Painter<'_>, f: &Face<'_>) {
+        let (d, c, inks) = (&self.geom.dial, f.center, &self.inks);
+        let (inner, outer) = if self.plates.light.is_some() {
+            (d.core, d.body - LIGHT_EDGE)
+        } else {
+            d.floor
+        };
+        let band = |from: f32, to: f32| {
+            Shape::arc(
+                c,
+                0.5 * (inner + outer),
+                outer - inner,
+                deg(from),
+                deg(to - from),
+                Cap::Butt,
+            )
+        };
+        let strength = strength(f.front);
+        p.scoped(|p| {
+            p.set_blend(BlendMode::Add);
+            let (from, to) = f
+                .zone
+                .map_or((SCALE_START, SCALE_START + 360.0), |z| (z.1, z.0 + 360.0));
+            p.fill(&band(from, to), inks.track(c, d));
+            if let Some(zone) = f.zone.filter(|z| f.front < z.1) {
+                p.fill(&band(f.front.max(zone.0), zone.1), inks.zone(c, zone, f.stage));
+            }
+            if strength > 0.0 {
+                p.set_opacity(strength);
+                p.fill(&band(SCALE_START - TAIL_SWEEP, SCALE_START), inks.tail(c));
+                let split = f.zone.map_or(f.front, |z| z.0.min(f.front));
+                p.fill(&band(SCALE_START, split), inks.lit(c, f.front, false));
+                if f.front > split {
+                    p.fill(&band(split, f.front), inks.lit(c, f.front, true));
+                }
+                p.fill(&band(f.front, f.front + BLEED_SWEEP), inks.bleed(c, f.front));
+            }
+        });
+        light_the_channel(p, self.plates.light, c, d);
+        if strength > 0.0 {
+            let (inner, outer) = d.floor;
+            let back = (FRONT_LINE_BACK / (0.5 * (inner + outer))).to_degrees();
+            let angle = deg(f.front - back);
+            let in_zone = f.zone.is_some_and(|z| f.front > z.0);
+            p.scoped(|p| {
+                p.set_blend(BlendMode::Add);
+                p.fill(
+                    &Shape::line(
+                        Vec2::polar(c, inner + 0.5 * FRONT_LINE, angle),
+                        Vec2::polar(c, outer - 0.5 * FRONT_LINE, angle),
+                        FRONT_LINE,
+                    ),
+                    inks.line[usize::from(in_zone)].fade(strength),
+                );
+            });
+        }
+    }
+
+    fn draw_ticks(&self, p: &mut Painter<'_>, f: &Face<'_>) {
+        let (ticks, inks) = (&self.geom.dial.ticks, &self.inks);
+        let steps = f.scale.steps();
+        let mut ring = |tick: &Tick, spaces: u32, lit: Color| {
+            let plain = if tick.faint { inks.minor } else { inks.major };
+            p.fill(
+                &Shape::Ticks(
+                    TickRing::new(f.center, tick.r, deg(SCALE_START), deg(SCALE_SWEEP), spaces + 1)
+                        .minor(tick.length, tick.width),
+                ),
+                inks.marks(f.center, f.lit_to(), f.zone, [lit, plain, inks.mark_zone]),
+            );
+        };
+        if let Some(fine) = &ticks.fine {
+            ring(fine, f.scale.fine, inks.fine_lit);
+        }
+        ring(&ticks.minor, steps * ticks.per_step[f.side as usize], inks.mark_lit);
+        if let Some(mid) = &ticks.mid {
+            ring(mid, steps * 2, inks.mark_lit);
+        }
+        ring(&ticks.major, steps, inks.mark_lit);
+    }
+
+    /// The numerals change from light to dark exactly where the front of the light crosses them,
+    /// as the real display's do.
+    fn draw_numerals(&self, p: &mut Painter<'_>, f: &Face<'_>) {
+        let Some((r, caps)) = self.geom.dial.numerals else {
+            return;
+        };
+        let inks = &self.inks;
+        let cap = caps[f.side as usize];
+        // Half the widest numeral, with room to spare: only one the front crosses is split.
+        let half = (1.3 * cap / r).to_degrees();
+        let mut buf: StackStr<16> = StackStr::new();
+        for i in 0..=f.scale.steps() {
+            let angle = f.scale.step_angle(i);
+            let ahead = inks.numeral_at(angle, f.zone);
+            let paint: Paint = match f.lit_to() {
+                Some(front) if front > angle + half => inks.mark_lit.into(),
+                Some(front) if front > angle - half => inks
+                    .marks(f.center, Some(front), None, [inks.mark_lit, ahead, ahead])
+                    .into(),
+                _ => ahead.into(),
+            };
+            buf.clear();
+            let _ = write!(buf, "{}", f.scale.numeral(i));
+            let style = self.text(self.faces.figure, cap, paint).tracking(-0.005);
+            p.text(Vec2::polar(f.center, r, deg(angle)), buf.as_str(), &style);
+        }
+    }
+
+    /// The ring round the figure follows the value. At the shift point it closes round the gear.
+    fn draw_ring(&self, p: &mut Painter<'_>, f: &Face<'_>) {
+        let (d, c, inks) = (&self.geom.dial, f.center, &self.inks);
+        if f.stage >= Stage::Shift {
+            p.fill(&Shape::ring(c, d.shift.r, d.shift.width), inks.ring_shift);
+            return;
+        }
+        p.fill(&Shape::ring(c, d.accent.r, d.accent.width), inks.ring[0]);
+        if let Some(front) = f.lit_to() {
+            let arc = Shape::arc(
+                c,
+                d.accent.r,
+                d.accent.width,
+                deg(SCALE_START),
+                deg(front - SCALE_START),
+                Cap::Butt,
+            );
+            p.fill(&arc, inks.ring[1]);
+        }
+    }
+
+    /// The readout at the foot of a dial: `label` and `value` meet `split` px from its middle.
+    fn draw_foot(&self, p: &mut Painter<'_>, c: Vec2, split: f32, label: &str, value: &str) {
+        let Some(Line { cap, y }) = self.geom.foot else {
+            return;
+        };
+        let at = c + vec2(split, y);
+        let style = self
+            .text(self.faces.label, cap, self.inks.label)
+            .align(Align::Right, VAlign::CapMiddle)
+            .tracking(0.02);
+        p.text(at - vec2(6.0, 0.0), label, &style);
+        let style = self
+            .text(self.faces.figure, cap, self.inks.figure)
+            .align(Align::Left, VAlign::CapMiddle)
+            .tabular();
+        p.text(at + vec2(4.0, 0.0), value, &style);
+    }
+
+    /// Text centred on its cap height.
+    fn text(&self, font: FontId, cap: f32, paint: impl Into<Paint>) -> TextStyle {
+        TextStyle::new(font, cap)
+            .paint(paint)
+            .align(Align::Center, VAlign::CapMiddle)
+    }
+
+    // -------------------------------------------------------------------- the pane and the car
+
+    fn draw_pane(&self, p: &mut Painter<'_>) {
+        let g = self.geom;
+        if let Some(pane) = &g.pane {
+            // Black under the figures, so they keep their contrast over a bright cabin.
+            let core = Shape::round_rect(pane.rect.inset(10.0), pane.radius - 10.0);
+            let soft = Glow {
+                sigma: 6.0,
+                intensity: 1.0,
+                fill_inside: true,
+            };
+            p.glow(&core, self.palette.roles.oled_black.with_alpha(CORE_ALPHA), soft);
+        }
+        let loads = tyre_loads(self.sig.g_lat, self.sig.g_long);
+        for (i, load) in loads.into_iter().enumerate() {
+            let hot = self.tyres.is_some_and(|t| t[i] >= TYRE_HOT_C);
+            self.draw_pool(p, g.car.tyre(i), (2.0 * load - 0.25).clamp(0.0, 1.0), hot);
+        }
+        car(
+            p,
+            &self.plates,
+            &g.car,
+            &self.palette,
+            self.light.angle(),
+            self.brake.level(),
+            self.shown(),
+        );
+        if let Some(pane) = &g.pane {
+            self.draw_pane_figures(p, pane);
+        }
+    }
+
+    /// The light on the ground under a tyre: wider and brighter the more weight it carries.
+    fn draw_pool(&self, p: &mut Painter<'_>, at: Vec2, load: f32, hot: bool) {
+        let car = &self.geom.car;
+        let r = 26.0 + car.pool_grow * load;
+        let level = car.pool_rest + (1.0 - car.pool_rest) * load;
+        let (ink, peak) = if hot {
+            (self.inks.pool_hot, 0.80)
+        } else {
+            (self.inks.pool, 0.62)
+        };
+        p.scoped(|p| {
+            p.translate(at);
+            p.transform(&Affine::scale_xy(1.0, POOL_ASPECT));
+            p.fill(&Shape::circle(Vec2::ZERO, r), glow(ink, peak * level, r));
+        });
+    }
+
+    fn draw_pane_figures(&self, p: &mut Painter<'_>, pane: &Pane) {
+        let inks = &self.inks;
+        let mut buf: StackStr<16> = StackStr::new();
+        if let Some(tyres) = self.tyres {
+            for (i, t) in tyres.into_iter().enumerate() {
+                let tyre = self.geom.car.tyre(i);
+                let at = vec2(pane.temp_x.copysign(tyre.x), tyre.y);
+                let (figure, unit) = if t >= TYRE_HOT_C {
+                    (inks.hot, inks.hot)
+                } else {
+                    (inks.figure, inks.label)
+                };
+                buf.clear();
+                let _ = write!(buf, "{}°", t.clamp(-99, 999));
+                let style = self.text(self.faces.figure, pane.temp.cap, figure);
+                p.text(at + vec2(0.0, pane.temp.y), buf.as_str(), &style);
+                let style = self.text(self.faces.label, pane.temp_unit.cap, unit);
+                p.text(at + vec2(0.0, pane.temp_unit.y), "C", &style);
+            }
+        }
+        buf.clear();
+        let _ = write!(buf, "{}.{:02}", self.g_shown / 100, self.g_shown % 100);
+        let value = self
+            .text(self.faces.figure, pane.g.cap, inks.figure)
+            .align(Align::Right, VAlign::CapMiddle)
+            .tabular();
+        p.text(vec2(10.0, pane.g.y), buf.as_str(), &value);
+        let unit = self
+            .text(self.faces.label, pane.g.cap, inks.label)
+            .align(Align::Left, VAlign::CapMiddle);
+        p.text(vec2(19.0, pane.g.y), "G", &unit);
+    }
+
+    // ------------------------------------------------------------------------------- the island
+
+    /// The light in the island: a dim guide at rest, a bar that grows from the middle in the
+    /// build-up, full and brightest at the shift point, and on the limiter the bar at half its
+    /// light with one small piece in the middle that strobes (RL13).
+    fn draw_island(&self, p: &mut Painter<'_>) {
+        let i: &Capsule = &self.geom.island;
+        let inks = &self.inks.island;
+        let glass = i.half.0 + (i.half.1 - i.half.0) * self.island.open();
+        let core = Rect::from_center_size(vec2(0.0, i.y), vec2(2.0 * glass, i.height)).inset(3.0);
+        p.fill(
+            &Shape::round_rect(core, 0.5 * core.height()),
+            self.palette.roles.oled_black.with_alpha(CORE_ALPHA),
+        );
+
+        let half = i.half.0 + (i.half.1 - i.half.0) * self.cue.light() - i.inset;
+        let h = i.light;
+        // A round-ended bar from `x0` to `x1`, `height` high.
+        let bar = |x0: f32, x1: f32, height: f32| {
+            let rect = Rect::from_points(vec2(x0, i.y - 0.5 * height), vec2(x1, i.y + 0.5 * height));
+            Shape::round_rect(rect, 0.5 * height)
+        };
+        match self.cue.stage() {
+            Stage::Rest => {
+                p.fill(&bar(-half, half, h), inks.rest);
+                let glint = Rect::from_points(
+                    vec2(-half + 0.5 * h, i.y - 0.30 * h),
+                    vec2(half - 0.5 * h, i.y - 0.08 * h),
+                );
+                p.fill(&Shape::round_rect(glint, 0.11 * h), inks.glint);
+            }
+            Stage::Build => {
+                for side in [-1.0, 1.0] {
+                    p.scoped(|p| {
+                        p.translate(vec2(side * (half - 26.0), i.y));
+                        p.transform(&Affine::scale_xy(40.0, 1.25 * h));
+                        p.fill(&Shape::circle(Vec2::ZERO, 1.0), glow(inks.halo, 0.55, 1.0));
+                    });
+                }
+                // Brightest at its two fronts, like the light in the scales.
+                let across = |[end, middle]: [Color; 2]| {
+                    Gradient::linear(vec2(-half, i.y), vec2(half, i.y))
+                        .stop(0.0, end)
+                        .stop(0.5, middle)
+                        .stop(1.0, end)
+                };
+                p.fill(&bar(-half, half, h), across(inks.build));
+                p.fill(&bar(-half + 0.4 * h, half - 0.4 * h, 0.5 * h), across(inks.build_core));
+            }
+            Stage::Shift => {
+                p.fill(
+                    &bar(-half - 4.0, half + 4.0, 2.5 * h),
+                    self.inks.shift_glow(i.y, 1.25 * h),
+                );
+                p.fill(&bar(-half, half, h), inks.shift);
+                p.fill(&bar(-half + 0.35 * h, half - 0.35 * h, 0.62 * h), inks.shift_core);
+            }
+            Stage::Limiter => {
+                let gap = 0.5 * i.strobe.x + i.gap;
+                // Without a shift cue the bar stays at rest and only its middle speaks (RL17).
+                let (side, core) = if self.cue.calls_shift() {
+                    (inks.side, inks.side_core)
+                } else {
+                    (inks.rest, inks.rest)
+                };
+                for (x0, x1) in [(-half, -gap), (gap, half)] {
+                    p.fill(&bar(x0, x1, h), side);
+                    p.fill(&bar(x0 + 0.35 * h, x1 - 0.35 * h, 0.62 * h), core);
+                }
+                // Between two touches of the limiter the piece keeps the bar's own light.
+                let ink = match self.cue.strobe(self.limiter_style) {
+                    Some(level) => inks.dark.lerp(Color::WHITE, level),
+                    None => core,
+                };
+                p.fill(&bar(-0.5 * i.strobe.x, 0.5 * i.strobe.x, i.strobe.y), ink);
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------------- the glass
+
+    /// All the sapphire in one layer over the light: the crystals of the dials, the pane and the
+    /// island. Nothing else is glass, and no piece lies over another.
+    fn draw_glass(&self, p: &mut Painter<'_>, pane_x: f32, island_x: f32) {
+        let g = self.geom;
+        let edge = |piece: Piece, bevel: f32| piece.section(GLASS_RISE * bevel, bevel, GLASS_BASE);
+        let crystal = g.dial.crystal;
+        let i = &g.island;
+        let half = i.half.0 + (i.half.1 - i.half.0) * self.island.open();
+        let island = Rect::from_center_size(vec2(island_x, i.y), vec2(2.0 * half, i.height));
+        let pieces = [
+            Some(edge(Piece::circle(g.speed_center(), crystal.r), crystal.width)),
+            Some(edge(Piece::circle(g.rev_center(), crystal.r), crystal.width)),
+            g.pane.map(|pane| {
+                let rect = pane.rect.translate(vec2(pane_x, 0.0));
+                edge(Piece::round_rect(rect, pane.radius), pane.bevel)
+            }),
+            Some(edge(Piece::pill(island), i.bevel)),
+        ];
+        p.layer(LayerOptions::glass(0.0), |p| {
+            for piece in pieces.iter().flatten() {
+                p.fill(
+                    &Shape::Blob {
+                        pieces: core::slice::from_ref(piece),
+                        smooth: 0.0,
+                    },
+                    self.glass,
+                );
+            }
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn revs_carry_a_thousands_separator() {
+        for (value, want) in [
+            (0, "0"),
+            (800, "800"),
+            (7_950, "7,950"),
+            (18_050, "18,050"),
+            (-5, "0"),
+            (2_000_000, "999,999"),
+        ] {
+            let mut b = StackStr::new();
+            write_grouped(&mut b, value);
+            assert_eq!(b.as_str(), want);
+        }
+    }
+}

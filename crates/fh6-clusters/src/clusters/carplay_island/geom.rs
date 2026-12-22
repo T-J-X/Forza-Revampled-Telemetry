@@ -1,0 +1,512 @@
+//! Where everything sits (local 4K px round the anchor, y down) and what the two scales read.
+//!
+//! One [`Geom`] per layout, measured off board R8.1: [`COCKPIT`] fills the cockpit envelope,
+//! [`COMPACT`] the 1200 x 540 box of a car's instrument opening. The compact one is drawn anew and
+//! never the big one shrunk: larger labels, two ticks per numeral step and no numerals.
+use fh6_kit::cluster::MIN_LIMITER_RPM;
+use fh6_kit::math::finite_or;
+use fh6_kit::{vec2, Rect, SpeedUnit, Vec2};
+
+/// Both scales start here and run this far (degrees, clockwise from 3 o'clock).
+pub(super) const SCALE_START: f32 = 139.5;
+pub(super) const SCALE_SWEEP: f32 = 261.0;
+/// The fuel arc at the foot of the speed dial fills from its left end (degrees).
+pub(super) const FUEL_START: f32 = 60.0;
+pub(super) const FUEL_SWEEP: f32 = 60.0;
+/// Half the angle of the top-speed mark (degrees).
+pub(super) const TOP_MARK_HALF: f32 = 0.8;
+
+/// One kind of tick: its outer end, how far it runs inwards, its width, and whether it takes the
+/// fainter grey ahead of the light.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Tick {
+    pub r: f32,
+    pub length: f32,
+    pub width: f32,
+    pub faint: bool,
+}
+
+impl Tick {
+    const fn new(r: f32, length: f32, width: f32) -> Self {
+        Self {
+            r,
+            length,
+            width,
+            faint: false,
+        }
+    }
+
+    const fn faint(r: f32, length: f32, width: f32) -> Self {
+        Self {
+            faint: true,
+            ..Self::new(r, length, width)
+        }
+    }
+}
+
+/// The ticks of a layout. `per_step` counts them from one numeral to the next, on the speed dial
+/// and on the rev dial.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Ticks {
+    pub major: Tick,
+    pub mid: Option<Tick>,
+    pub minor: Tick,
+    pub fine: Option<Tick>,
+    pub per_step: [u32; 2],
+}
+
+/// A band round a dial's centre.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Band {
+    pub r: f32,
+    pub width: f32,
+}
+
+/// A run of text: cap height and the height of its middle over the centre of its part.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Line {
+    pub cap: f32,
+    pub y: f32,
+}
+
+/// What both dials share.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Dial {
+    /// Half the side of the rendered pictures, and the radius of the body in them.
+    pub picture: f32,
+    pub body: f32,
+    /// The lit floor of the scale, inner and outer radius.
+    pub floor: (f32, f32),
+    /// The black disc under the figures.
+    pub core: f32,
+    /// The sapphire over the dial: its radius and the width of its cut edge.
+    pub crystal: Band,
+    pub ticks: Ticks,
+    /// The numerals: their radius and cap heights on the speed and the rev dial.
+    pub numerals: Option<(f32, [f32; 2])>,
+    /// The ring round the figure that follows the value, and the one that closes at the shift.
+    pub accent: Band,
+    pub shift: Band,
+    /// The fuel arc: its track, and the width of the fill.
+    pub fuel: (Band, f32),
+    /// The mark at the top speed of the session: inner and outer radius.
+    pub top_mark: Option<(f32, f32)>,
+}
+
+/// The island: the glass capsule and the light in it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Capsule {
+    pub y: f32,
+    pub height: f32,
+    pub bevel: f32,
+    /// Half its width at rest and fully open.
+    pub half: (f32, f32),
+    /// The light stops this far from each end and is this high.
+    pub inset: f32,
+    pub light: f32,
+    /// The piece in the middle that strobes on the limiter, and the gap on each side of it.
+    pub strobe: Vec2,
+    pub gap: f32,
+}
+
+/// The car seen from above. Everything about it scales with `length`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct CarView {
+    pub center: Vec2,
+    pub length: f32,
+    /// How much a fully loaded tyre widens its pool, and the light of a pool without load.
+    pub pool_grow: f32,
+    pub pool_rest: f32,
+}
+
+impl CarView {
+    /// The rendered car is 4.62 m long in a picture of 2.308 x 4.90 m.
+    const CAR_M: f32 = 4.62;
+    const PICTURE_M: Vec2 = Vec2 { x: 2.308, y: 4.90 };
+    /// The tyres from the middle and behind the nose, in metres.
+    const TYRE_X_M: f32 = 0.86;
+    const AXLES_M: [f32; 2] = [0.98, 3.60];
+
+    fn px_per_m(&self) -> f32 {
+        self.length / Self::CAR_M
+    }
+
+    /// Where the rendered pictures go.
+    pub fn picture(&self) -> Rect {
+        Rect::from_center_size(self.center, Self::PICTURE_M * self.px_per_m())
+    }
+
+    /// The middle of tyre `i` (front left, front right, rear left, rear right).
+    pub fn tyre(&self, i: usize) -> Vec2 {
+        let k = self.px_per_m();
+        let side = if i.is_multiple_of(2) { -1.0 } else { 1.0 };
+        let axle = Self::AXLES_M[usize::from(i > 1)];
+        self.center + vec2(side * Self::TYRE_X_M * k, axle * k - 0.5 * self.length)
+    }
+}
+
+/// The clear pane between the dials and the figures in it (the full layout only).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Pane {
+    pub rect: Rect,
+    pub radius: f32,
+    pub bevel: f32,
+    /// The tyre temperatures: their distance from the middle, the figure and the unit under it,
+    /// each measured from the tyre's own height.
+    pub temp_x: f32,
+    pub temp: Line,
+    pub temp_unit: Line,
+    /// The G figure.
+    pub g: Line,
+}
+
+/// One layout. The dials mirror each other: the speed on the left, the revs on the right.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Geom {
+    dial_x: f32,
+    dial_y: f32,
+    pub dial: Dial,
+    /// The speed and its unit, the gear, and the readout at the foot of each dial.
+    pub speed: Line,
+    pub unit: Line,
+    pub gear: Line,
+    pub foot: Option<Line>,
+    pub island: Capsule,
+    pub pane: Option<Pane>,
+    pub car: CarView,
+    pub logo: Rect,
+}
+
+impl Geom {
+    pub fn speed_center(&self) -> Vec2 {
+        vec2(-self.dial_x, self.dial_y)
+    }
+
+    pub fn rev_center(&self) -> Vec2 {
+        vec2(self.dial_x, self.dial_y)
+    }
+}
+
+/// A rectangle from its middle and its size (`Rect::from_center_size` is not `const`).
+const fn around(x: f32, y: f32, width: f32, height: f32) -> Rect {
+    Rect {
+        min: Vec2 {
+            x: x - 0.5 * width,
+            y: y - 0.5 * height,
+        },
+        max: Vec2 {
+            x: x + 0.5 * width,
+            y: y + 0.5 * height,
+        },
+    }
+}
+
+/// The full layout (board R8.1, cockpit).
+pub(super) const COCKPIT: Geom = Geom {
+    dial_x: 472.0,
+    dial_y: -30.0,
+    dial: Dial {
+        picture: 250.0,
+        body: 244.0,
+        floor: (132.4, 203.6),
+        core: 124.0,
+        crystal: Band { r: 220.6, width: 12.0 },
+        ticks: Ticks {
+            major: Tick::new(202.5, 14.0, 3.6),
+            mid: Some(Tick::faint(202.5, 10.0, 2.8)),
+            minor: Tick::faint(202.5, 7.0, 1.9),
+            fine: Some(Tick::faint(139.8, 5.6, 1.6)),
+            per_step: [4, 10],
+        },
+        numerals: Some((161.0, [18.5, 23.0])),
+        accent: Band { r: 117.5, width: 5.0 },
+        shift: Band { r: 115.5, width: 9.0 },
+        fuel: (Band { r: 215.0, width: 7.0 }, 5.0),
+        top_mark: Some((186.0, 206.5)),
+    },
+    speed: Line { cap: 80.0, y: -4.0 },
+    unit: Line { cap: 22.0, y: 62.0 },
+    gear: Line { cap: 160.0, y: 0.0 },
+    foot: Some(Line { cap: 22.0, y: 168.0 }),
+    island: Capsule {
+        y: -290.0,
+        height: 40.0,
+        bevel: 10.0,
+        half: (92.0, 400.0),
+        inset: 16.0,
+        light: 12.0,
+        strobe: vec2(36.0, 14.0),
+        gap: 8.0,
+    },
+    pane: Some(Pane {
+        rect: around(0.0, -18.0, 426.0, 396.0),
+        radius: 58.0,
+        bevel: 15.0,
+        temp_x: 138.0,
+        temp: Line { cap: 27.0, y: -13.0 },
+        temp_unit: Line { cap: 22.0, y: 21.0 },
+        g: Line { cap: 24.0, y: 140.0 },
+    }),
+    car: CarView {
+        center: vec2(0.0, -46.0),
+        length: 292.0,
+        pool_grow: 30.0,
+        pool_rest: 0.22,
+    },
+    logo: around(0.0, 222.0, 220.0, 36.0),
+};
+
+/// The compact layout (board R8.1, compact), for a car's own instrument opening.
+pub(super) const COMPACT: Geom = Geom {
+    dial_x: 352.0,
+    dial_y: 38.0,
+    dial: Dial {
+        picture: 250.0,
+        body: 229.2,
+        floor: (143.5, 188.7),
+        core: 136.0,
+        crystal: Band { r: 205.7, width: 12.0 },
+        ticks: Ticks {
+            major: Tick::new(186.0, 26.0, 7.0),
+            mid: None,
+            minor: Tick::new(186.0, 13.0, 4.5),
+            fine: None,
+            per_step: [2, 2],
+        },
+        numerals: None,
+        accent: Band { r: 129.0, width: 8.0 },
+        shift: Band { r: 126.5, width: 13.0 },
+        fuel: (Band { r: 199.5, width: 11.0 }, 8.0),
+        top_mark: None,
+    },
+    speed: Line { cap: 84.0, y: -18.0 },
+    unit: Line { cap: 42.0, y: 62.0 },
+    gear: Line { cap: 172.0, y: 0.0 },
+    foot: None,
+    island: Capsule {
+        y: -238.0,
+        height: 54.0,
+        bevel: 13.0,
+        half: (88.0, 414.0),
+        inset: 21.0,
+        light: 17.0,
+        strobe: vec2(42.0, 19.0),
+        gap: 10.0,
+    },
+    pane: None,
+    car: CarView {
+        center: vec2(0.0, 26.0),
+        length: 304.0,
+        pool_grow: 26.0,
+        pool_rest: 0.25,
+    },
+    logo: around(0.0, 230.0, 240.0, 24.0),
+};
+
+/// What a dial reads: from 0 to `top`, a numeral every `step`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Scale {
+    pub top: f32,
+    pub step: f32,
+    /// How many of the scale's units one unit of a numeral stands for.
+    per_numeral: f32,
+    /// How many fine ticks run round its inner edge.
+    pub fine: u32,
+}
+
+impl Scale {
+    /// The rev scale of a car: a numeral every 1,000 rpm (every 2,000 above a 12,000 limiter, so
+    /// that they keep their distance), up to the first numeral at or over the limiter.
+    pub fn revs(limiter_rpm: f32) -> Self {
+        let limiter = finite_or(limiter_rpm, 0.0);
+        // No limiter in the packet yet (a menu): an 8,000 rpm scale without a zone.
+        let limiter = if limiter < MIN_LIMITER_RPM { 8_000.0 } else { limiter };
+        let step = if limiter <= 12_000.0 {
+            1_000.0
+        } else if limiter <= 28_000.0 {
+            2_000.0
+        } else {
+            5_000.0
+        };
+        let steps = (limiter / step).ceil().clamp(1.0, 20.0);
+        Self {
+            top: steps * step,
+            step,
+            per_numeral: 1_000.0,
+            fine: steps as u32 * 10,
+        }
+    }
+
+    /// The speed scale. It ends at 220 mph, as the real display's; the figure goes on.
+    pub fn speed(unit: SpeedUnit) -> Self {
+        let (top, step, fine) = match unit {
+            SpeedUnit::Mph => (220.0, 20.0, 110),
+            SpeedUnit::Kmh => (360.0, 40.0, 90),
+        };
+        Self {
+            top,
+            step,
+            per_numeral: 1.0,
+            fine,
+        }
+    }
+
+    /// How many steps it has; its numerals run from 0 to this one.
+    pub fn steps(&self) -> u32 {
+        (self.top / self.step).round() as u32
+    }
+
+    /// The numeral at step `i`.
+    pub fn numeral(&self, i: u32) -> i64 {
+        (i as f32 * self.step / self.per_numeral).round() as i64
+    }
+
+    /// The angle of `value` (degrees), held on the scale.
+    pub fn angle(&self, value: f32) -> f32 {
+        SCALE_START + SCALE_SWEEP * (finite_or(value, 0.0) / self.top).clamp(0.0, 1.0)
+    }
+
+    /// The angle of step `i` (degrees).
+    pub fn step_angle(&self, i: u32) -> f32 {
+        SCALE_START + SCALE_SWEEP * i as f32 / self.steps().max(1) as f32
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fh6_kit::cluster::effective_shift_rpm;
+
+    /// How far a layout's own parts reach.
+    fn reach(g: &Geom) -> Rect {
+        let dial = |c: Vec2| Rect::from_center_size(c, vec2(2.0, 2.0) * g.dial.body);
+        let island = around(0.0, g.island.y, 2.0 * g.island.half.1, g.island.height);
+        let mut all = dial(g.speed_center()).union(&dial(g.rev_center()));
+        for part in [island, g.logo, g.car.picture()] {
+            all = all.union(&part);
+        }
+        g.pane.map_or(all, |pane| all.union(&pane.rect))
+    }
+
+    #[test]
+    fn the_full_layout_stays_in_the_cockpit_envelope() {
+        // 1440 x 560 round (1920, 1795): 40 px over the anchor.
+        let r = reach(&COCKPIT);
+        assert!(r.min.x >= -720.0 && r.max.x <= 720.0, "{r:?}");
+        assert!(r.min.y >= -320.0 && r.max.y <= 240.0, "{r:?}");
+    }
+
+    #[test]
+    fn the_compact_layout_stays_in_its_box_and_keeps_its_smallest_sizes() {
+        // 1200 x 540, corners 80 (D:\FH6\orchestrators\scrim\compact\COMPACT-BOX.md).
+        let g = &COMPACT;
+        let r = reach(g);
+        assert!(r.min.x >= -600.0 && r.max.x <= 600.0, "{r:?}");
+        assert!(r.min.y >= -270.0 && r.max.y <= 270.0, "{r:?}");
+        // The round dials keep clear of the box's round corners.
+        let corner = vec2(520.0, 190.0);
+        for c in [g.speed_center(), g.rev_center()] {
+            let far = vec2(c.x.abs(), c.y) - corner;
+            assert!(far.length() + g.dial.body < 80.0 + corner.length(), "{c:?}");
+            for i in 0..90 {
+                let p = Vec2::polar(vec2(c.x.abs(), c.y), g.dial.body, (i as f32).to_radians());
+                let out = p - corner;
+                assert!(
+                    out.x <= 0.0 || out.y <= 0.0 || out.length() <= 80.0,
+                    "{p:?} at {i} degrees"
+                );
+            }
+        }
+        assert!(g.gear.cap >= 168.0 && g.speed.cap >= 84.0 && g.unit.cap >= 42.0);
+        assert!(g.dial.ticks.minor.width >= 2.5 && g.dial.accent.width >= 2.5);
+        assert!(g.island.strobe.x <= 46.0 && g.island.strobe.y <= 46.0);
+    }
+
+    #[test]
+    fn the_strobe_piece_stays_small_and_the_light_inside_the_glass() {
+        for g in [COCKPIT, COMPACT] {
+            let i = g.island;
+            assert!(i.strobe.x <= 42.0 && i.strobe.y < i.height - 2.0 * i.bevel, "{i:?}");
+            assert!(i.light < i.height - 2.0 * i.bevel, "the light clears the cut edge");
+            assert!(i.inset >= i.bevel, "and the glass's round ends");
+        }
+    }
+
+    #[test]
+    fn the_dials_the_pane_and_the_island_keep_their_distance() {
+        let g = &COCKPIT;
+        let pane = g.pane.map(|p| p.rect).unwrap_or(g.logo);
+        assert!(g.rev_center().x - g.dial.body - pane.max.x >= 12.0);
+        assert!(pane.min.y - (g.island.y + 0.5 * g.island.height) >= 12.0);
+        assert!(g.logo.min.y - pane.max.y >= 12.0);
+        // The open island passes over the shoulders of the dials without touching their glass.
+        let end = vec2(g.island.half.1 - 0.5 * g.island.height, g.island.y);
+        let gap = (g.rev_center() - end).length() - 0.5 * g.island.height - g.dial.body;
+        assert!(gap >= 0.0, "{gap}");
+    }
+
+    #[test]
+    fn the_tyres_stand_under_the_car() {
+        let car = COCKPIT.car;
+        let [fl, fr, rl, rr] = [0, 1, 2, 3].map(|i| car.tyre(i));
+        assert!((fl.x + fr.x).abs() < 1e-3 && (rl.x + rr.x).abs() < 1e-3);
+        assert!(fl.y == fr.y && rl.y == rr.y && fl.y < rl.y, "the nose is up");
+        assert!([fl, fr, rl, rr].iter().all(|t| car.picture().contains(*t)));
+    }
+
+    #[test]
+    fn the_rev_scale_holds_every_car() {
+        for (limiter, top, steps) in [
+            (4_500.0, 5_000.0, 5),
+            (7_000.0, 7_000.0, 7),
+            (7_050.0, 8_000.0, 8),
+            (8_700.0, 9_000.0, 9),
+            (9_500.0, 10_000.0, 10),
+            (12_000.0, 12_000.0, 12),
+            (18_000.0, 18_000.0, 9),
+            (20_500.0, 22_000.0, 11),
+            (30_000.0, 30_000.0, 6),
+        ] {
+            let scale = Scale::revs(limiter);
+            assert_eq!((scale.top, scale.steps()), (top, steps), "limiter {limiter}");
+            assert_eq!(scale.numeral(steps) as f32 * 1_000.0, top);
+            // The zone runs from the live shift point to the live limiter (RL15).
+            for pct in [0.80, 0.97, 1.0] {
+                let shift = effective_shift_rpm(limiter, pct);
+                let (from, to) = (scale.angle(shift), scale.angle(limiter));
+                assert!((from - SCALE_START - SCALE_SWEEP * shift / top).abs() < 0.01);
+                assert!((to - SCALE_START - SCALE_SWEEP * limiter / top).abs() < 0.01);
+                assert!(from <= to && to <= SCALE_START + SCALE_SWEEP + 0.01);
+            }
+        }
+        assert_eq!(Scale::revs(0.0).top, 8_000.0);
+        assert_eq!(Scale::revs(f32::NAN).top, 8_000.0);
+        assert!(
+            Scale::revs(1.0e9).steps() <= 20,
+            "a broken packet draws no thousand numerals"
+        );
+    }
+
+    #[test]
+    fn the_numerals_never_touch() {
+        // The widest numeral is two digits of cap 23 (32 px) or three of cap 18.5 (41 px).
+        let (r, caps) = COCKPIT.dial.numerals.unwrap_or((0.0, [0.0; 2]));
+        let pitch = |s: &Scale| (s.step_angle(1) - s.step_angle(0)).to_radians() * r;
+        for limiter in [4_500.0, 7_050.0, 8_700.0, 12_000.0, 18_000.0, 28_000.0] {
+            let s = Scale::revs(limiter);
+            assert!(pitch(&s) > 1.4 * caps[1] + 8.0, "limiter {limiter}: {}", pitch(&s));
+        }
+        for unit in [SpeedUnit::Mph, SpeedUnit::Kmh] {
+            assert!(pitch(&Scale::speed(unit)) > 2.2 * caps[0] + 8.0);
+        }
+    }
+
+    #[test]
+    fn a_value_off_the_scale_stays_at_its_end() {
+        let s = Scale::speed(SpeedUnit::Mph);
+        assert_eq!(s.angle(-5.0), SCALE_START);
+        assert_eq!(s.angle(300.0), SCALE_START + SCALE_SWEEP);
+        assert_eq!(s.angle(f32::NAN), SCALE_START);
+        assert_eq!(s.numeral(11), 220);
+    }
+}
