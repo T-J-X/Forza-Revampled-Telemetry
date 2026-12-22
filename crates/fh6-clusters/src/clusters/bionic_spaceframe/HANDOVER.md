@@ -35,7 +35,7 @@ Cited but not yet checked against the game (**check C**); each has a reading for
 |---|---|---|
 | `tire_temp_*` (read as °F, as BoschDdu does) | the four tyre figures, the ring of a hot tyre | no figure |
 | `tire_combined_slip_*` (1.0 = the grip limit) | the ring near the limit and past it | no ring |
-| `tire_slip_ratio_*` | SPIN (rear pair over 1.0 with throttle), LOCK (front pair over 1.0 with brake); both labelled MODEL | dark |
+| `tire_slip_ratio_*` | SPIN (a driven pair over 1.0 with throttle), LOCK (front pair over 1.0 with brake); both labelled MODEL | dark |
 | `fuel` (0 to 1) | FUEL under 10 %, only once the level has moved 0.5 % since it was first seen | dark; also in free roam, whose tank never drains |
 | `lap_number`, `current_lap`, `last_lap`, `best_lap`, `race_position` | the tiles in an event | the free-roam tiles: power, boost, trip |
 | `car_performance_index` | the left plate | left out; the driven wheels stay |
@@ -83,7 +83,7 @@ Two more came out of a CPU preview of the casting before the first render (`mast
 ## Requests for shared code
 
 - **`ShiftLights` never lands on 0 after a lift** (`common/mod.rs`, `follow`): in f32 the fill stops at about 1e-45, and `pod_color` lights the outermost pods for any fill over 0. This dash has its own floor of 0.02. Sent to the coordinator on 2026-12-22.
-- **KIT GAP: no public lamp type.** Every dash writes its own lens light (body, hot core, spill) and its own hold and decay.
+- **KIT GAP: a lamp that lights an opening in the hardware.** `AlarmColumn` keeps the levels but draws its own column or row of lenses and has no public level, so a dash whose lamps are part of its plate writes its own lens light (body, hot core, spill), hold and decay.
 - **`VirtualLight` has no snap.** After a gap this dash advances it by a second instead.
 
 ## What sibling dashes must know

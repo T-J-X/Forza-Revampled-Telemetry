@@ -5,7 +5,8 @@
 //! cited, not yet checked against the game (check C); each has a reading for "not sent".
 use super::motion::{Lamp, PeakHold};
 use crate::common::lap::{lap_text, RaceFields};
-use crate::common::race::{abs_condition, tc_condition};
+use crate::common::race::{abs_condition, tc_condition, ABS_BRAKE};
+use crate::common::tyre_slip::THERMAL_EDGES_C;
 use core::fmt::Write as _;
 use fh6_core::FH6TelemetryData;
 use fh6_kit::math::finite_or;
@@ -14,7 +15,7 @@ use fh6_kit::{Hysteresis, PowerUnit, Signals, SpeedUnit, StackStr};
 /// Forza titles have sent the tyre temperatures in °F, as `BoschDdu` reads them (check C).
 const TYRE_TEMP_IN_F: bool = true;
 /// A tyre is hot from here (°C; tokens `colorRoles.thermal`), and cools through a little less.
-const HOT_C: f32 = 100.0;
+const HOT_C: f32 = THERMAL_EDGES_C[1];
 const HOT_HYST_C: f32 = 1.5;
 /// Combined slip (1.0 is the grip limit) from which a tyre's ring lights, and past which it warns.
 const SLIP_NEAR: f32 = 0.8;
@@ -146,9 +147,16 @@ impl Lamps {
     pub fn update(&mut self, t: &FH6TelemetryData, sig: &Signals, lim: bool, dt: f32) {
         let rolling = sig.speed_ms > SLIP_MIN_MS;
         let worst = |a: f32, b: f32| finite_or(a, 0.0).abs().max(finite_or(b, 0.0).abs());
-        let rear = worst(t.tire_slip_ratio_rl, t.tire_slip_ratio_rr);
         let front = worst(t.tire_slip_ratio_fl, t.tire_slip_ratio_fr);
-        self.lamps[SPIN].update(rolling && tc_condition(rear, sig.throttle), dt);
+        let rear = worst(t.tire_slip_ratio_rl, t.tire_slip_ratio_rr);
+        // Only driven wheels spin up, and front wheels that slip under the brakes are locking.
+        let pulling = if sig.brake > ABS_BRAKE { 0.0 } else { front };
+        let driven = match t.drivetrain_type {
+            0 => pulling,
+            1 => rear,
+            _ => pulling.max(rear),
+        };
+        self.lamps[SPIN].update(rolling && tc_condition(driven, sig.throttle), dt);
         self.lamps[LOCK].update(rolling && abs_condition(front, sig.brake), dt);
         self.lamps[LIM].set(lim);
 
@@ -369,6 +377,7 @@ mod tests {
             [SPIN, FUEL, LIM, LOCK].map(|i| l.level(i) > 0.0)
         };
         let spinning = FH6TelemetryData {
+            drivetrain_type: 1,
             tire_slip_ratio_rl: 1.6,
             ..Default::default()
         };
@@ -396,6 +405,45 @@ mod tests {
         let mut l = Lamps::default();
         l.update(&FH6TelemetryData::default(), &signals(20.0), true, DT);
         assert_eq!(l.level(LIM), 1.0);
+    }
+
+    #[test]
+    fn only_a_driven_wheel_spins_up() {
+        let spin_and_lock = |drivetrain_type: i32, front: f32, rear: f32, throttle: f32, brake: f32| {
+            let t = FH6TelemetryData {
+                drivetrain_type,
+                tire_slip_ratio_fl: front,
+                tire_slip_ratio_rr: rear,
+                ..Default::default()
+            };
+            let sig = Signals {
+                throttle,
+                brake,
+                ..signals(20.0)
+            };
+            let mut l = Lamps::default();
+            l.update(&t, &sig, false, DT);
+            [SPIN, LOCK].map(|i| l.level(i) > 0.0)
+        };
+        // Front, rear and all-wheel drive.
+        for (drive, by_front, by_rear) in [(0, true, false), (1, false, true), (2, true, true)] {
+            assert_eq!(
+                spin_and_lock(drive, 1.6, 0.1, 1.0, 0.0),
+                [by_front, false],
+                "drive {drive}"
+            );
+            assert_eq!(
+                spin_and_lock(drive, 0.1, 1.6, 1.0, 0.0),
+                [by_rear, false],
+                "drive {drive}"
+            );
+            // On both pedals, front wheels past their grip are locking.
+            assert_eq!(
+                spin_and_lock(drive, -1.4, 0.1, 0.5, 0.8),
+                [false, true],
+                "drive {drive}"
+            );
+        }
     }
 
     #[test]

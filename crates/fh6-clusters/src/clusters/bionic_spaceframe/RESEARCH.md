@@ -248,3 +248,40 @@ Shading
 Telemetry
 - https://support.forza.net/hc/en-us/articles/51744149102611-Forza-Horizon-6-Data-Out-Documentation (via the RackFocus note, not re-read)
 - Repo: `program/phases/07-cluster-factory/CATALOG.md`, `CLUSTER_PROMPT.md`, `docs/design/families/race-dash.md`, `docs/specs/optics.md`, `data/design_tokens.json`, `docs/TELEMETRY_USAGE_MATRIX.md`, `crates/fh6-kit/src/cluster.rs`, `crates/fh6-core/src/telemetry.rs`, `crates/fh6-clusters/src/common/bezel.rs`, sibling notes in `crates/fh6-clusters/src/clusters/`; PREBUILD.md and the kit manifest on branch `claude/project-thread-ib67x9`.
+
+## 12. Benchmarks and reuse
+
+Written on 2026-12-22, after the board and plate v2. `docs/DESIGN_BAR.md` section 1 and `kit-and-prebuild-reuse-gate` ask for both before Penpot, so the closing review answers those lines no. Nothing below changes the board.
+
+### 12.1 The five golden dashes
+
+Compared in cruise at one scale beside a CPU preview of our casting: `five_goldens.png` and `squint.png` in `D:\FH6\dashes\bionic_spaceframe\research\goldens_2026-12-22\`.
+
+| Golden | What it teaches | Here |
+|---|---|---|
+| `LiquidGlass` | One large gear in its own lens, speed beside it, separate pieces on black | The same order: gear in the hub, speed in the left module, three tiles in the right |
+| `PorscheAnalog` | The hardware is nearly black and shows by its edges; only ticks, numerals and needles are bright | Our casting is pale metal, as the real one is, so its brightness has to be watched (below) |
+| `BoschDdu` | Lap tiles that fall back in free roam, one lamp per warning | The same fallback, and lamps that stay dark until they have a cause |
+| `Gt7HoodPro` | A shift strip that is dark until it matters, then unmistakable | The ten windows are dark at idle; the shift point lights them all, and the limiter adds one strobing lens |
+| `RetroCyber` | The tach is the instrument's own shape | The beam's windows are the only rev scale |
+
+**Finding.** In the preview, 17.7 % of the envelope lies between 0.05 and 0.35 relative luminance; the five goldens have 4.3 to 5.4 %. The mean is about twice theirs. With the picture blurred the gear still reads first and the speed second, so the frame may stay pale, but it gets no brighter than this: the casting's median stays at 0.07 or below.
+
+### 12.2 What is reused
+
+| Need | Taken from |
+|---|---|
+| Gear, speed, logo zone | `common`: `HeroGear`, `TabularSpeed`, `label::logo_zone` |
+| Rev states | `common::ShiftLights` (levels and thresholds only; the windows are drawn by the dash) |
+| Lap fields and text, SPIN and LOCK causes, the hot-tyre edge | `common::lap`, `common::race`, `common::tyre_slip` |
+| Light swing, springs, held digits | `common::VirtualLight`, the kit's `Spring` and `Hysteresis` |
+| Light, metals, parts and the ComfyUI texture | `asset-forge`'s hero library (`Rig::hero`, `Mat`, `Part`, `make_texture`) |
+
+Left out, with the reason:
+
+- **`brushed_titanium_strut`**, the only item of the dash's pre-built kit: the photos show blasted aluminium, not brushed titanium (S7, and Lead · Design on 2026-12-22).
+- **`AlarmColumn`**: it draws a column or row of its own lenses. The four lamps here are openings in the casting, so the dash lights those, by the causes in `common::race`.
+- **`TyreSlipQuad`**: it draws a car from above. Here each tyre has its own turned socket.
+- **`shift::draw_pod`**: a pod strip over the beam would be a second rev display (RL1).
+
+New in the recipe: the casting itself, one height field over the struts, nodes and webs. The hero library has lathes, extrusions and bezels but no blended casting.
