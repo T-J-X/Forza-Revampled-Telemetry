@@ -2,13 +2,15 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
-## State on 2026-12-16
+## State on 2026-12-22
 
-- Chat "Build LfaV10Nurburgring dash" owns the dash (orchestrator orch-supercar), branch `claude/dash-lfa-v10-nurburgring-e63f20`.
-- Board v3 drawn and measured (`D:\FH6\dashes\lfa_v10_nurburgring\boards\v3\`); P1 posted; on Penpot page `07 · LfaV10Nurburgring` (ids in README).
-- R0 (orch-supercar): v3 HOLD; v3.1 fixes 1 to 3 all yes. Lead · Design granted the RL18 and RL11 recreation exception on conditions. Board v3.2 (`boards\v3_2\`, CHECK `check\CHECK_v3_2.md`) meets them: constant face 0.72; Face light Real, Dim and Dark; one limiter lamp. P2b posted; re-check filed.
-- Carried to code: the Face light setting (OSD), fade the wing fill-bar roots, the AUTO needle white or D8, the needle_dial.rs request; OLED orbit and parked idle dim from fh6_core::oled_care.
-- Next: the re-check, then Lead · Design; v3.2 onto Penpot; then plates (ring with 12 slots, satin finish) on the 3070, Tools · Asset check, code.
+- Chat "Build LfaV10Nurburgring dash" owns the dash (orchestrator orch-supercar), branch `claude/dash-lfa-v10-nurburgring-e63f20`, draft pull request #152.
+- Board v3.3 passed R0 with orch-supercar and Lead · Design on 2026-12-16. Board v4 (`D:\FH6\dashes\lfa_v10_nurburgring\boards\v4\`) redraws it from the photos and is in work; it goes through R0 again because the look changes.
+- The first ring plate was refused by this chat and archived. The ring is being remodelled in Blender look tests; the recipe in `tools/asset-forge` still holds the old flat ring and is replaced once a look test is right.
+- Scale, rev-stage and needle logic with tests: `scale.rs`, `revs.rs`, `motion.rs`, not wired into `mod.rs` yet.
+- Next: ring look test, all v4 states and their checks, R0, Penpot, plates at 2x in three keys, Tools · Asset check, Lead · Design stage 4, visual code.
+- Lead · Design's yes needed on v4: metal base at 0.30 or less and highlights at 0.75 or less; printed scales outside the face at one constant 0.60; white-face numerals at the real weight, 1.6 to 2.0:1 at the glance size; the dial centre 40 px above the anchor; the dial at 540 px.
+- Carried to code: the Face light setting (OSD), no shift cue in top gear or an EV, OLED orbit and parked idle dim from `fh6_core::oled_care`, a flash audit of at least 21 frames, the AUTO needle white or logged as D8, the `needle_dial.rs` request.
 
 ## State on 2026-12-01
 
@@ -38,7 +40,7 @@ Inspect the five shipped goldens at 1:1; run `kit-and-prebuild-reuse-gate` KPR1 
 ### 3. Penpot board (step 2)
 Create `07 · LfaV10Nurburgring` and draw, from photos 1 to 3, the SPORT white face (8 at 12, knee at 4, red sector 9 to 10) as the default and the AUTO face as a setting; the ring (Ø480, 24 px); the hubless line needle; the centre stack (speed, unit, rule, gear or R N D row, mode pill, stopwatch line); the side arcs with their replacements (RESEARCH.md §5); the Rev Indicator stages and the steady red band; the ghost after an upshift; the shift strip (the ring's slots, option A, or the shelf); the OSD slide to the right. Four review states and motion notes. Check AHP11 and a square emblem. Write the zone table into `mod.rs` and the IDs into README.md.
 - Done when: the page exists with both faces, the states and the real meter's moments, IDs are in README.md, and exports are in `D:\FH6\dashes\lfa_v10_nurburgring\boards\`.
-- Done: no (board v3 drawn and posted 2026-12-16; Penpot page and R0 pending)
+- Done: v3.3 yes (R0 passed 2026-12-16, page `07 · LfaV10Nurburgring`); v4 no
 
 ### 4. ComfyUI asset (step 3)
 Make the asset named at item 2 on the cloud lane with a raw-material prompt (KPR9) and vet it at 1:1 (KPR8), or carry the "no" and its reason to the handover.

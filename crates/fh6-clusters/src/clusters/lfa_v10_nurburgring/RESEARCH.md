@@ -176,13 +176,14 @@ LIBRARY GAP: the ring finish as the real car has it, satin silver to light champ
 ### 11.1 The ring, from the outside in
 | Part | Radii | What it is |
 |---|---|---|
-| Outer flank | 1.00 to 0.925 | A cone falling outward, satin with a fine sandy grain. One long patch of it, from 7:30 to 10 o'clock in `ref_13`, mirrors the studio's window at almost full white; the rest is near black. |
-| Step | 0.925 to 0.905 | A crisp dark gap between the flank and the land. |
-| Land | about 0.90 to 0.88 | Narrow, flat and brighter (0.18 against 0.07 around it). |
-| Barrel | 0.88 to 0.845 | About six fine concentric steps going down to the glass, neutral grey with dark lines. The lit face mirrors in it. |
+| Outer bevel | 1.00 to 0.926 | A cone falling outward, satin with a fine sandy grain. |
+| Crest | 0.926 | Where the two bevels meet: one crisp edge, no flat land and no dark gap (`ref_13` unrolled at 4x, confirmed on photo 2). |
+| Inner bevel | 0.926 to 0.895 | A smooth satin slope facing the display. |
+| Barrel | 0.893 to 0.850 | Six pale concentric steps going down to the glass, luminance 0.10 to 0.17, parted by thin low-contrast lines at about 0.07. The lit face mirrors in it. |
 | Glass edge | 0.845 | A thin glossy lip, then the display. |
 
-- **The 12 marks are round-ended light pipes in raised metal lugs**, not printed ticks. A pipe runs from 0.909 to 0.978 and is 0.016 wide. Its lug is 0.040 wide, stands proud of the rim (to 1.008 and more) and has a bright top and a dark side.
+- **The light (`ref_13`, luminance by clock position, 0 = 12 o'clock):** one bright window at the left explains all of it. The outer bevel is near black except from 255 to 300 degrees, where it is 0.58 to 0.99 with hard edges. The inner bevel answers on the opposite side: 0.79 at 125 degrees and 0.17 to 0.58 from 75 to 155, else 0.01 to 0.06. The steps stay at 0.04 to 0.10, with humps to 0.34 at 105 to 135 and to 0.21 at 275 to 345.
+- **The 12 marks are round-ended light pipes in raised metal lugs**, not printed ticks. A pipe runs from 0.909 to 0.978 and is 0.016 wide. It starts on the inner bevel and crosses the crest. Its lug is 0.040 wide, stands proud of the rim by about 0.016 and has a bright top and a dark side.
 - **Which pipes are lit:** white from the scale's start to its end, red at the scale's end (2 o'clock in SPORT, 4 o'clock in AUTO), dark beyond it. In `ref_13` the 5 o'clock pipe is dark because the scale ends at 4 o'clock.
 - The black line and thin white band outside the white face in photo 1 are the face mirrored in the barrel, seen from the lower left. They are not drawn on the display.
 

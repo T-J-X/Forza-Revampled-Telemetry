@@ -67,3 +67,15 @@ The chat "Build LfaV10Nurburgring dash" took the dash (TJX 07:47: "thats fine we
 - The plate recipe is in `tools/asset-forge/src/recipes/lfa_v10_nurburgring.rs`, with unit tests and not rendered until Lead · Design passes:
   - the satin-titanium ring as one mesh with 12 open through-slots;
   - the neutral paper grain for the white face.
+
+## 2026-12-16 to 2026-12-22 · v3.3 passes R0; the first plate refused by this chat; board v4
+- Lead · Design passed v3.3 at 11:38 on 2026-12-16. The pause of 2026-12-16 ended on 2026-12-22 (TJX: "Then get to work", as relayed by the chat "Project folder organization").
+- The first ring plate (three keys and the paper grain, rendered on 2026-12-16) never went to Asset check: beside `ref_13` it reads as a flat washer. Archived in `archive\plate_v1_2026-12-16\` on D:; none of it is in the repo.
+- The real meter was measured on the photos (RESEARCH.md section 11): the ring is two bevels meeting at a crest over a barrel of six steps, with 12 light pipes standing in raised lugs.
+- Board v4 (`boards\v4\`) redraws the dash from those measurements and keeps every condition of v3.3's ruling:
+  - the needle is long and passes behind the speed;
+  - Saira for the thin type and Geist for the bold, matched on the photos' own glyphs;
+  - side gauges and the AUTO face from `ref_13`;
+  - the 12 pipes carry the rev stages, and the ring is a Blender render composited over the drawn display.
+- The compact layout for small binnacles (`boards\v4\compact\`): the gear alone in the dial, the speed to its right, lap and stopwatch to its left. At the GT-R's 0.438x: gear 15:1, speed 12:1, strobe box 28x28 before scaling.
+- Logic written before the plates: `scale.rs`, `revs.rs` and `motion.rs`, 19 tests. `mod.rs` does not use them yet.
