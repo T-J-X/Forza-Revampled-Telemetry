@@ -5,8 +5,10 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 ## State on 2026-12-22
 
 - Code: `a9ff648f` has the first build of both views. Its structure stays, its look goes (direction check: no-go; [HISTORY.md](HISTORY.md)).
-- Board: v4 is drafted in `D:\FH6\dashes\mclaren_slim_display\boards\v4\` (cockpit, hood, folded hood, compact box) and measured. It waits for a yes on the direction from Lead · Design and Orchestrator · Supercar.
-- **Next step:** after the yes, draw v4 on the Penpot page `07 · MclarenSlimDisplay` with the logo zone filled, then R0 from both. New plates follow (ring at two sizes, wedges, needle, G dish, car, hood shell, fold flipbook, an Alcantara grain from ComfyUI). Code comes last.
+- Board: v4 has its yes on the direction from both reviewers, with changes ([HISTORY.md](HISTORY.md)). v4.1 carries them: drafts in `D:\FH6\dashes\mclaren_slim_display\boards\v4\draft\` (`v41_*.png`), scripts in `boards\v4\work\` (`v41.py`, `v41h.py`, `measure41.py`; `pen_layers.py` and `serve.py` hand the layers to Penpot).
+- **Next step:** finish the Penpot page `07 · MclarenSlimDisplay` (boards named `v4.1 · ...`: cockpit, hood, slim, compact over the GT-R and the Subaru, fold key frames), then R0 from Orchestrator · Supercar, then from Lead · Design. Name the photo behind each bright part in the request. Plates start only after both.
+- Asked and open: Orchestrator · Scrim for the car's own screen opening in the cockpit (right edge at x +710 from the envelope's centre; their mailbox, 12-22 08:06). Without it the power figure moves in.
+- Plates after R0: ring and rim, wedges, needle, tab, fan blades, gauges, car with tyre and brake masks, hood shell (carbon cowl, Alcantara cheeks), fold flipbook of 12 to 24 frames, an Alcantara nap from ComfyUI. Code comes last.
 - Also open in the code: the digits and the needle flicker at 30 Hz on the limiter (spring and hysteresis), and the hood envelope starts at y 1540, not 1560.
 
 ## State on 2026-12-01

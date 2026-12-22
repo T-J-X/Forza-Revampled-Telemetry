@@ -33,3 +33,9 @@ The files are in `D:\FH6\dashes\mclaren_slim_display\review\direction_check_2026
 
 ### 2026-12-22 · Board v4 drafted
 The real 720S display as hardware, for cockpit, hood, folded hood and compact box, drawn on the CPU from the measurements (`D:\FH6\dashes\mclaren_slim_display\boards\v4\`). The direction question went to Lead · Design and Orchestrator · Supercar; Penpot follows their answer.
+
+### 2026-12-22 · Direction yes for board v4, with changes
+Orchestrator · Supercar (07:38 and 07:51 UTC) withdrew the ruling of 12-16: the cockpit is board v4, not v3.3 re-fit. Lead · Design (07:48 UTC): go with changes. The terms: the whole band is lit, 0.20 ahead of the needle and 0.45 behind it; at the shift the rim's end turns red, the band is full and the gear goes white while the lamp stays dark; on the limiter the lamp flashes and the band drops to about 60%; the white rim line comes back; the hood's strip is its only rev device, so the ring below it loses its needle and frames the gear; the left panel is a drift fan, not a G dish; boost and power stand where the car has them. Files: `boards\v4_review_orch-reviewers\FINDINGS.md` and `review\orch_direction_v4\NOTES.md` in the dash's folder on the FH6 drive. No plate renders before both have passed the Penpot page (R0).
+
+### 2026-12-22 · Board v4.1 drawn
+Cockpit, hood, slim and compact redrawn to those terms, with the fold as one mechanism: the head with the strip sinks while the glass tips away behind it, and the gear and the speed step into the strip as it makes room. New against v4: the car's own START/STOP tab closes the ring ([RESEARCH.md](RESEARCH.md) 11.11), and the left gauge shows torque on a car that has no boost (11.13).

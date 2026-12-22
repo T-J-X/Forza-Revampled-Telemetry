@@ -376,3 +376,22 @@ Measured on photo 09 at 3x and 4x, in units of the ring's radius R. The full tab
 - **Right panel:** the car from above between two curved gauges (oil and coolant temperature), the fuel bar under them. The packet sends neither temperature, so the dash puts boost and power there, and the pedals in the fuel bar's place.
 
 TJX on this dash, 2026-12-09 (Orchestrator · Supercar's chat and `LEAD-STATE.md`): "Yes but as we know we make a big twist and customise them way better than original"; "Yes animation wild crazy unique"; on the hood view, "i want both for mclaren, and the others no add more" (the full display and the slim strip together).
+
+### 11.11 Finer details of the real display (2026-12-22, 5x crops of photo 09 and McLaren's film frame `ref_01`)
+
+- **The START/STOP tab ends the ring.** At six o'clock a trapezoid with an orange outline covers the start of the ring: its top edge is at 0.700 R below the centre and 0.184 R to each side, its foot 0.2245 R to each side. So the ring needs no cut edge and no end cap.
+- **The rim** is a thin white line, 0.976 to 1.000 R. It is brightest at the top (0.91 to 0.97 of white between 120 and 165 degrees, counted clockwise from six o'clock), falls to about 0.65 at the sides, and turns red from its outer edge from about 232 degrees to fully red at 268.
+- **The band** is one even orange all the way round, luminance 0.35 to 0.38, about `#FC8224`. The inner band beside it is a dark brown, 0.012 to 0.02, warmer towards the low end.
+- **The gauges beside the car** are channels 0.086 R wide: a white line on the outer edge, tapered ticks, and the green fill on the inner half only.
+- **The numerals** have an aspect of 1.12 and a stem of 0.224 of the cap. Michroma with a stroke of 0.10 of the cap added comes closest among the shipped OFL faces. Hair ticks stand every 200 rpm.
+- **The slim strip (photo 05)** reads gear on the left, then a bar above a thin scale line with the numerals under it and a white blade on the scale, then the speed on the right.
+
+### 11.12 The left panel: a drift fan (Our reading, approved in the direction answers of 2026-12-22)
+
+The real car's own drift display is the source. McLaren's Variable Drift Control lets the driver set the slide with a slider beside a picture of a 720S in a corner ([CAR magazine](https://carmagazine.co.uk/car-news/tech/mclaren-variable-drift-control-how-does-it-work), [Autoblog](https://www.autoblog.com/2017/03/01/mclaren-720s-driver-interface/), [Jalopnik](https://jalopnik.com/1794894685)), and it has nine levels ([IEEE Spectrum](https://spectrum.ieee.org/2018s-top-ten-tech-cars-mclaren-720s)). Search summaries only; the pages were not opened.
+
+So the panel is nine blades on one pivot, like a hand fan. They lie stacked when the car runs straight and spread to the side it slides to. The white marker points where the car travels, the figure at the pivot is the angle, and a small orange mark keeps the best angle of the run. The value is `Signals::slip_deg`, held at 0 below about 10 mph, where the angle is noise.
+
+### 11.13 The left gauge on a car without a turbo
+
+Boost stays at 0.0 on every naturally aspirated and every electric car, the default 911 GT3 included, so the gauge would be dead on them. It shows boost once the car has shown any, and torque until then. Torque is power divided by the engine's angular speed, both already in the matrix, so no new packet field is needed.
