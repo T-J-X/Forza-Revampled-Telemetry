@@ -4,14 +4,16 @@
 
 - Stage: plates. Board v4.2 passed R0 on 2026-12-22 21:02 UTC; Lead · Design wants a quick proof of the whole Blender scene first, on the sheet of `beside_film.py`, with one limiter picture beside it
 - On `main`: the scaffold, four scaffold goldens and the prebuild kit. Nothing of the design is merged.
-- On the branch: the plate recipe for board v4.1 with 7 tests (`26dd9fec`) and the sprites of plate run 2 (`54fac489`, marked not passed; v4.2 replaces their parts). The cluster code is still the old v3 layout of 2026-11-29, now with the driver's limiter style: the centre pair of the lamp row is steady at the shift point and strobes, breathes or stays lit only on the limiter.
+- On the branch: the cluster code draws board v4.2 since 2026-12-22 (`27382cea`): both dials, the gear and speed windows, the limiter's parts, the three display pages, on plain bodies (`hardware.rs`) that stand in for the plates. The recipe is still v4.1's, and the sprites of plate run 2 (`54fac489`, not passed) are no longer drawn: F43 lists them at the end.
 - Board v4.2 is drawn and checked (2026-12-22): `D:\FH6\dashes\skyline_r34_mfd\boards\v4.2\`, generator `gen42.mjs`, 22 states in `png\`, sheets and printed checks in `check\`, the photo measurements in `measure\`. Board v4.1 passed R0 on 2026-12-16; v4.2 follows Lead · Design's answers 175 and 176.
 - Not one of the eight dashes at work this week (BRIEFING, 2026-12-22): TJX asked for it in this chat. Work that needs no lane goes on; the 3070 goes to the eight first.
 - Needs: a build slot, the 3070, goldens and a panel seat.
 
 ## Next action
 
-The unit stands as one scene in `tools/asset-forge/src/recipes/skyline_r34_mfd/scene.rs` (hood, aluminium, both wells, needles, MFD housing). `R34_SCENES=<folder>` before `cargo test -p asset-forge skyline_r34_mfd` writes its two JSON files; `asset-forge hero-scene` out of this branch's own build draws them. The first look test (`renders\2026-12-22_look-unit1`, job `tools\r34-look1.sh` on D:) is in line for the card. When it is drawn: put plate, print (`boards\v4.2\print\png\env_02_mid_cruise.png`, made by `make_print.mjs`) and lamps together with `tools\compose.py`, look at it beside TJX's film with `beside_film.py` and beside the car's photo, correct the scene by the eight points of the R0 report (AGENTS.md), then send the sheet with `boards\v4.2\check\env_rev_d_limiter_on.png` beside it to Lead · Design, before any high-quality render. In that message say that the torque row has no red mark unless the driver sets one.
+The unit stands as one scene in `tools/asset-forge/src/recipes/skyline_r34_mfd/scene.rs` (hood, aluminium, both wells, needles, MFD housing). `R34_SCENES=<folder>` before `cargo test -p asset-forge skyline_r34_mfd` writes its two JSON files; `asset-forge hero-scene` out of this branch's own build draws them. The first look test (`renders\2026-12-22_look-unit1`, job `tools\r34-look1.sh` on D:) is in line for the card. When it is drawn: put plate, print (`boards\v4.2\print\png\env_02_mid_cruise.png`, made by `make_print.mjs`) and lamps together with `tools\compose.py`, look at it beside TJX's film with `beside_film.py` and beside the car's photo, correct the scene by the eight points of the R0 report (AGENTS.md), then send the sheet with `boards\v4.2\check\env_rev_d_limiter_on.png` beside it to Lead · Design, before any high-quality render. In that message say that the torque row has no red mark unless the driver sets one. Say too: the red ticks start at the car's red line (92 % of the limiter, on a tick) or at the shift point, whichever is lower; km/h gets a 0 to 320 face with the small mph scale inside; every preset's print stands at 0.45.
+
+Beside it, without the card: the dash's row in `binnacle.rs`, the OSD rows of its options, the limiter pull at 1:1 against `boards\v4.2\png` (first renders: `renders\2026-12-22_code-v4.2`), and the history and G pages on a render, with all-wheel drive (F17, F20).
 
 ## Left, in order
 
@@ -39,7 +41,7 @@ Done when: `VERDICTS.md` says PASS for the print and every sprite, and Lead · D
 Lane: a build slot
 Rewrite the drawing in `mod.rs`, `hardware.rs` and `mfd.rs`; keep `model.rs` and put the scale behind `TachScale::angle`. Remove the lamp row, the digital speed box and the pods. Add the OSD key for the MFD page. Red ticks from the live shift rpm to `limiter_rpm`, every numeral white, no red band; the white limiter mark strobes on `limiter_light_on(limiter_style)`, the REV. LED, the amber frame and the red bow read `limiter_held` and `shift_look_holds()`; `no_shift_cue` read, so top gear shows no shift state (carried from R0).
 Done when: the dash tests, `dash_gates` and clippy pass, and RL1 to RL22 are answered.
-- Done: no
+- Done: the drawing, the housing switch and 28 tests (`27382cea`); still open: every glow and every shadow that falls on a plate, the scrim row, the OSD rows, RL1 to RL22 answered
 
 ### 5. Verify, from one set of renders
 Lane: the 3070, a build slot, WSL goldens

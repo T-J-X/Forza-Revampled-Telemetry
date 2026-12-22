@@ -9,7 +9,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 | Board v4.2 | `fh6-hmi-design-rules`, `automotive-hardware-parity`, `fh6-visual-review` | Drawn offline as SVG; every point beside the photo at one size |
 | Recipe and plates | `film-grade-hardware`, `blender-hero-assets` | The table below. Panel and wells in one scene, so that they shade each other |
 | Dial face texture | `comfyui-hero-textures` | No new job. The print gets its finer grain from a smaller tile; the housing needs no texture |
-| Code | `rust-best-practices`, `instrument-motion` | `model.rs` and its tests stay; `mod.rs`, `hardware.rs` and `mfd.rs` still draw board v3 |
+| Code | `rust-best-practices`, `instrument-motion` | `mod.rs`, `dials.rs`, `mfd.rs` and `model.rs` draw board v4.2; `hardware.rs` holds plain bodies until the plates come |
 | Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Glance figures to hold: gear 14.7:1, speed 7.1 to 8.2:1, rev print 3.1:1 |
 | Closing review | the four audit skills, `rust-review`, then the six-lead panel | Run by orch-retro |
 
