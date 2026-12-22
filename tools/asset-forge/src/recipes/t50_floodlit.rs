@@ -114,9 +114,10 @@ const LAMPS: [Lamp; 6] = [
 ];
 /// What the brightest streak is in the picture: the rim gains and the turning marks need the rest.
 const CREST: f32 = 0.75;
-/// The light a streak throws beside itself: shares, and widths in degrees. A cut face is never clean,
-/// so the car's streaks stand on a soft skirt.
-const SKIRT: [[f32; 2]; 3] = [[0.62, 0.30], [0.26, 1.1], [0.12, 2.8]];
+/// The light a streak throws beside itself: shares, and widths in degrees. The cuts alone give the
+/// car's streak down to a tenth of its peak; a face is never clean, so 5 degrees off the car still
+/// keeps a twentieth.
+const SKIRT: [[f32; 2]; 2] = [[0.90, 0.15], [0.10, 5.0]];
 /// How uneven the lathe left the face from ring to ring, fine and coarse.
 const MARKS: [f32; 2] = [0.30, 0.22];
 /// The lamp as the turned face mirrors it: how far off it stands (px), how high over the dial
@@ -163,8 +164,9 @@ const SUEDE: Recipe = Recipe {
                hair strands, woven, glossy, scratches",
     seed: 50_141,
 };
-/// How much of the start picture SDXL may paint over.
-const RESTYLE: f32 = 0.5;
+/// How much of the start picture SDXL may paint over. More turns the nap into fur (0.5) or
+/// smooth leather (0.65).
+const RESTYLE: f32 = 0.35;
 /// The suede master's side.
 const SUEDE_SIZE: usize = 4096;
 /// The neutral copy: its window (px) and the spread of one deviation. The window is wide, so the long
