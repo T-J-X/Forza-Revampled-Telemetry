@@ -6,7 +6,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 | Step | Load | For this dash |
 |---|---|---|
-| Board r6 | `kit-and-prebuild-reuse-gate`, `penpot-uiux-design`, `automotive-hardware-parity` | The measured table in [TASK.md](TASK.md), item 1. Trace the rest at 4x on `ref_18`, `ref_20` and `ref_21`; `visual-review unwrap` round the pivot gives a photo's radii |
+| Board r6 (drawn), the compact one later | `kit-and-prebuild-reuse-gate`, `penpot-uiux-design`, `automotive-hardware-parity` | The measures in [RESEARCH.md](RESEARCH.md) 11.9, the places in r6's `NOTES.md`. `visual-review unwrap` round the pivot gives a photo's radii |
 | Parts, one round | `film-grade-hardware`, `blender-hero-assets` | The table below, in one scene. `ref_13`, `ref_21` and the film's stills are the bar |
 | Grains | `comfyui-hero-textures` | The drawing of the PVC is good (seed 4812), its tile is not: `asset-forge tile-vet` refuses it, because `img::make_seamless` in our recipe copies the centre to the edges (2026-12-22). A hood covers only 0.56 of 890 px, so it needs no tile: draw it with `hero::texture::make_patch`, which also files the 1024 px base for check A12, same prompt and seed, and look at it at 1:1 again. The card stock (seed 4803) is refused too and is the wrong material |
 | Code | `rust-best-practices`, `instrument-motion` | Scale, needles, drum, counters, zone and jewel each in a file without a `Painter` |
@@ -24,17 +24,17 @@ Recipe on the branch: Cycles at 128 samples, seed 4801, two light keys (l160, l1
 
 | Part, from the back | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
 |---|---|---|---|---|---|
-| Counter wheels: trip 3 + 1, odometer 5; in the compact layout also the speed | `mat::matte` black, figures in `mat::ink`, white, and yellow for the tenths; grey plates 0.6 of a wheel wide between the trip wheels, a thin white line between the odometer's | fade to black at the top and bottom of the well | none | not started | gaps, plates and lines as on `ref_13` at 3x |
-| Gear drum, 12 faces | the same; radius 338 px for the board's step of 177 px | tilts only 18 degrees at the window's edge, so shading must show the curve | none | not started | the numeral darkens at top and bottom |
-| Gear bay, 112 x 224 | satin bezel, black sloped throat | light from the slot's top edge | none | rendered | the drum sits behind it, not in it |
+| Counter wheels: trip 3 + 1 in a well of 95 x 32, odometer 5 in 98 x 36; in the compact layout also the speed | `mat::matte` black, figures in `mat::ink`, white, and yellow for the tenths; grey plates 0.6 of a wheel wide between the trip wheels, a thin white line between the odometer's | fade to black at the top and bottom of the well | none | not started | gaps, plates and lines as on `ref_13` at 3x |
+| Gear drum, 12 faces, figures 134 px high | the same; radius 338 px for r5's step of 177 px | tilts only 18 degrees at the window's edge, so shading must show the curve | none | not started | the numeral darkens at top and bottom |
+| Gear slot, 98 x 218 | the hood's vinyl rolled round the edge, black sloped throat | two amber lamps behind its ends (shift), a line of light round the drum (limiter), each an emission pass of its own | PVC grain | the 112 x 224 one is rendered; r6 replaces it | the drum sits behind it, not in it; light reads as light through glass, not as a drawn frame |
 | Dial faces (344, 110) | matt black plastic sheet, `mat::matte`; print in `mat::ink`, a little glossier | wells roll over about 4 px into black, no frame; hood shadow on the top (on `ref_13` 120 to 160 keep a twentieth of the light on 40; ours stays r5's narrow lip shadow, which Lead · Design accepted because the top numerals keep 2.5:1) | a fine even matt grain, no fibres | rendered as one flat grey; the odometer's satin frame goes | sheet and print told apart by their sheen, top darker than bottom |
-| Face screws, two on each large dial | black cross-head, 14 px, 59 px left and right of the pivot | one glint in the cross | none | missing; r5 has grey dots at 88 px | a screw, not a dot |
-| REV jewel, 36 px | amber stone in a collar, `Part::jewel` | panes of light in the stone; colour on the collar | none | off and on rendered | a stone, not a dot |
+| Face screws, two on each large dial | black cross-head, 13 px, 56 px left and right of the pivot and 7 above it | one glint in the cross | none | missing; r5 has grey dots at 88 px | a screw, not a dot |
+| Limiter jewel, lens 28 px in a collar of 35, no label | a clear stone, dark when off and white when lit, `Part::jewel` | panes of light in the stone; colour on the collar | none | off and on rendered | a stone, not a dot |
 | Label plates of the small gauges | the face's black, raised | a curved edge that throws a line of shadow on the scale | none | missing | the pointer goes under it |
-| Pointers: two of 139 x 5, four small | orange `mat::enamel`, a slight ridge, blunt tip | live shadow on the face; 8 light renders | none | not rendered; vector on the board | a painted hand with thickness, its tail behind the hub |
-| Hub, 34 px | `mat::polished` collar 3 px wide on a black skirt, round a flat matt cap | a glint on the collar, the skirt dark | none | rendered 40 px wide with a glossy dome, hardly visible | collar, skirt and cap told apart |
-| Cone round the face | gloss black, `mat::matte` with `.rough(0.12)` to start | mirrors print and zone | none | missing | numerals upside down in it, faint |
-| Ring, at the cone's outer edge | polished, .70, roughness .16 | broken where the hood shades it | none | nearly black: the whole cowl peaks at 0.15 | brightest 10 degrees at least 7 times the darkest |
+| Pointers: two of 129 x 5.2, four small | orange `mat::enamel`, a slight ridge, blunt tip | live shadow on the face; 8 light renders | none | not rendered; vector on the board | a painted hand with thickness, its tail behind the hub |
+| Hub, 35 px | `mat::polished` collar 3 px wide on a black skirt, round a flat matt cap | a glint on the collar, the skirt dark | none | rendered 40 px wide with a glossy dome, hardly visible | collar, skirt and cap told apart |
+| Cone round the face, r 172 to 206 | gloss black, `mat::matte` with `.rough(0.12)` to start | mirrors print and zone | none | missing | numerals upside down in it, faint |
+| Ring, at the cone's outer edge, r 206 to 209 | polished, .70, roughness .16 | broken where the hood shades it | none | nearly black: the whole cowl peaks at 0.15 | brightest 10 degrees at least 7 times the darkest |
 | Large hoods (496 round 344) | black padded PVC, .018; throat glossier, roughness .30 | rolled mouth lit on one side; a long reflection that ends before the cone | PVC grain | curved throat rendered 2026-12-16 (`a4023cc9`): a wide soft grey ring, no grain; the reflection at the top leans green (OKLCH hue 173, chroma 0.008), and on `ref_13` none does (hues 82, 271 and 301, chroma 0 to 0.009) | beside `ref_13`: near-black wall, one crisp window reflection, pebbles on the roll |
 | Small hoods (160 round 110) | the same | the same | PVC grain | as above | reads as a tube at its real size |
 
@@ -57,6 +57,8 @@ Nothing is in code: every row is a proposal from `instrument-motion`, the design
 | Zone heat | rpm against the live shift point | rises with rpm, no spring; about 40 ms lamp decay (Our reading), ended on 0 below 1e-4 | kit light under the print | proposal |
 | Colour on cone and wall | the zone's heat | the same value on the same frame, at most a tenth of the zone's level | emission pass, `BlendMode::Add` | new with r6 |
 | BRAKE lens | the handbrake | on the exact frame; BEAM and CHG stay dark | kit light on the lens | proposal |
+| Lamps at the ends of the gear slot | rpm past the live shift point, dark on the limiter | on the exact frame, no spring; steady | emission pass, `BlendMode::Add` | new with r6 |
+| Line round the gear, and the zone's step to 55 % | `limiter_held` | on the exact frame; ends with the hold of 0.5 s, on an upshift at once | emission pass, `BlendMode::Add` | new with r6 |
 | Jewel | `on_limiter` only | 10 Hz, half on, lit on its first frame | off and on sprites | sprites exist |
 | Reflection in the throat | lateral G | the two keys cross-faded; board: 28 degrees for each g from -40 | sprites | sprites exist |
 
@@ -67,7 +69,7 @@ Left out on purpose: the idle tremble and the cable flutter of RESEARCH.md secti
 - `common::VirtualLight`, `common::label` for the logo zone, `common::shift::LimiterCue` for the zone's heat.
 - `porsche_analog/readout.rs` for the held needle and `porsche_analog/hardware.rs` for the 8 light renders of a hand: the code, not the look.
 - PaganiHorologerie's gear drum has the 12 faces, both constants and the tests: `git show 241bf232:crates/fh6-clusters/src/clusters/pagani_horologerie/drum.rs`.
-- The board generator is `gen_r5.js.txt` in the r5 folder; r4's is `D:\FH6\orchestrators\orch-retro\board-generators\hako_board_r4.mjs`.
+- r6's board generator is `boards\r6\src\` in the dash's folder: `digits.json` and `print.js` hold the car's own ten figures as outlines, ready for the face's print. r5's is `gen_r5.js.txt` in the r5 folder; r4's is `D:\FH6\orchestrators\orch-retro\board-generators\hako_board_r4.mjs`.
 
 ## Commands
 
@@ -84,4 +86,4 @@ cargo run --release -p visual-review -- flash <render folder>\HakosukaS20\held_s
 ## Gaps
 
 - The kit has no drum type and no counter with a carry. The hero library has no recessed instrument (hood, ring, cone, face with wells) and no preset for a bright surround.
-- No OFL face with the car's print has been found: digits 0.43 as wide as high, stems 0.09 of the height, a 7 with a curved stem. Barlow Condensed 400 is the closest so far.
+- No OFL face with the car's print has been found: digits 0.43 as wide as high, stems 0.09 of the height, a 7 with a curved stem. Barlow Condensed 400 is the closest so far. r6 traced the ten digits off `ref_20` instead (at most 0.5 % of their height off the photo); R, P, M, H, N and X are drawn by hand to match, the other letters are Barlow.

@@ -311,3 +311,47 @@ Rank order: gear (drum window brightest), then speed (drums), then the shift lam
 - Sampling the default colours (11.1).
 - The five-golden inspection (11.3), the pre-Penpot reuse gate (11.4) and the sibling separation (11.5).
 - A first layout inside the envelope with every zone's box (11.6). The thread still runs its own direction check and draws the board; the open questions (11.7) go to that check.
+
+### 11.9 Measured for board r6, and corrections to 11.1 (2026-12-22)
+T is the radius where the ticks of a large dial end. Read at 4x: `ref_20` is 1920 px wide with the pivot at (959.5, 958.5) and T = 491 px; the windows are from `ref_13`, the edge of the face, the cone and the small gauge from `ref_21`.
+
+| Part | On the car |
+|---|---|
+| Edge of the face | T is 0.67 of its radius |
+| Rev counter ticks | from -125.1 to +125.1 degrees, one every 12.5; long from 0.786 T, 0.026 T wide; short from 0.863 T, 0.013 T wide; all end at T |
+| Coloured band | 0.90 T to T, the ticks run through it |
+| Numerals | 0.205 T high, on their tick's ray, nearest edge at 1.07 to 1.08 T |
+| Gaps in a numeral, in hundredths of its height | 2:17, 3:16, 4:14, 5:15, 6:16, 7:13, 8:14, 9:14, 0:16 before a 0; after a 1: 25 in "10", 15 in a three-figure one |
+| X100, RPM, Km/h | centre 0.49, 0.79, 0.735 T under the pivot; 0.136, 0.168, 0.157 T high |
+| BRAKE, BEAM, CHG | centre 1.08 T under the pivot (CHG 1.06), the first two 0.30 T to the side, 0.075 T high; their lamps at 1.225 T (CHG 1.18), 0.175 T across (CHG 0.15) |
+| Face screws | 0.51 T to each side, 0.06 T above the pivot, 0.12 T across |
+| Pointer | tip 0.89 to 0.91 T, tail 0.30 T, 0.047 T wide, a joint at 0.77 T |
+| Hub collar | 0.307 T across, 0.025 T thick |
+| Speedometer's 0 | a second thin tick, 0.056 T clockwise beside it |
+| Trip well, odometer well | 0.86 x 0.29 T, 0.35 T above the pivot; 0.89 x 0.33 T, 0.40 T under it; figures 0.45 to 0.48 of the well's height |
+| Cone, luminance | 0.023 to 0.027 at the top, 0.012 to 0.016 at the side, 0.002 to 0.009 at the foot |
+| Bright ring, luminance | 0.29 at 60 degrees, 0.13 at 90, 0.14 at 120, 0.05 to 0.12 on to 270, none from 300 over the top to 30 |
+| Small gauge (OIL) | 23 degrees to each side; pivot under a raised plate with a sagging edge; figures outside the ticks |
+
+Corrections to 11.1:
+- The trip has four wheels, three white and a yellow tenths wheel, not five.
+- The counter windows have no frame: the sheet rolls over into a black well.
+- The face is a matt black plastic sheet, silk-screened ([the maker of the reproduction](https://car.watch.impress.co.jp/docs/news/1485447.html)), not card.
+- Between face and hood runs a glossy black cone that mirrors the print; the bright ring lies at its outer edge, not at the mouth.
+- The yellow of `ref_13` runs from 100 to 195 km/h; that is the GT-R's, so r6 uses it.
+
+A gap: the 0.6 s of TEMP and FUEL in SKILLS.md's motion plan is a guess. No source for a C10 was found.
+
+Reuse gate for r6 (11.4 stands for the rest):
+- `KPR2`, `KPR3`: yes. New needs mapped: light of the zone, the slot's lamps and the line round the gear are emission passes drawn with `BlendMode::Add`; the hold on the limiter is the kit's `sig.limiter_held`; the logo is `logo.rs`.
+- `KPR5`: yes. The face's print is a private table of outlines, because no OFL face has the car's figures; the counters with a carry are private, because the kit has none.
+
+## 12. Housing in the wheel delete (2026-12-22)
+
+TJX drives in the cockpit without a wheel, and no factory dial may show. Each of the six dials stands in its own hood, as on the car; there is no slab behind them (ruled at r2 and r3).
+
+- **What it stands on:** the scrim's forged carbon, with a pane of black glass that follows the dials 12 px outside every mark, in one flowing outline, 1464 x 526 px at (1188, 1552) (docs/design/SCRIM_FIT.md, section 2c, "a pane that follows its dials"). The pane also closes the small openings between hoods, slot and logo, so that no carbon shows between them.
+- **Picture:** `D:\FH6\dashes\hakosuka_s20\boards\r6\on_the_carbon_cover.png`, 1:1, over `assets/scrim/plate/frosted/body.png` at one position of its light.
+- **Why not the car's own binnacle:** the six hoods are one padded moulding there. A moulding of our own would be the slab again, and it would hide the plate the driver picks in the OSD.
+- **Light:** nothing of the dash lights the carbon; the lit zone and the jewel fall on cone and hood only.
+- **Open:** Orchestrator · Scrim & dash fit builds the pane and fits it for each car, once r6 has passed.
