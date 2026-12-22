@@ -80,7 +80,7 @@ their paths. Don't restore the whole folder: other threads keep their shots ther
   −135° = upper-left = the kit's rest key. Elevation in degrees above the dial plane.
 - Power is calibrated: power 1.0 straight above a white diffuse plane ≈ 0.8 linear, at any
   distance (energy = power × 10 × d²). Think in stops, not watts.
-- `Rig::hero(span, key_az)`: hard key (el 38°, power 2.6), overhead sky softbox (el 76°, 1.6 ×
+- `Rig::hero(span, key_az)`: hard key (el 38°, power 1.6), overhead sky softbox (el 76°, power 0.14, 2.0 ×
   span), second smaller sky opposite (sheen gradient), cool low rim strip opposite the key, warm
   low kicker at +95°, dim `studio.exr` HDRI (camera-invisible) for curved reflections.
 - `Rig::raking(span, az)`: one low light for relief proofs (guilloché, leather grain).
@@ -101,7 +101,7 @@ procedural in object space round the part's own centre — no UVs.
 | `machined_alu()` | housings, bead-blasted parts | rough 0.28, isotropic grain bump |
 | `anodised(tint)` | coloured alloy (red calipers, blue trims) | metal + tinted coat (Coat Tint), coat rough 0.18 |
 | `brushed(base)` | linear grain plates | anisotropic 0.85, tangent +x, streak noise |
-| `sunray(base)` | dial faces | radial tangent, aniso 0.95, rough 0.22 — **full strength, it is the dial** |
+| `sunray(base)` | dial faces | radial tangent, aniso 0.95, rough 0.17 — **full strength, it is the dial** |
 | `spun(base)` | lathe-turned bezel tops | concentric tangent, aniso 0.9 |
 | `polished(base)` | chamfers, needles, hubs | rough 0.05 + 0.02 variation |
 | `knurled(base, pitch, reeded)` | bezel outer chamfer, knobs | diamond / reeded bump round the axis |
@@ -135,8 +135,8 @@ the kit after the needle), as `hero-demo` does.
 ## Cycles and colour
 
 - `gpu_cycles`: OptiX → CUDA → CPU, OptiX denoise, 16 bounces, caustics on, indirect clamp 20.
-- Samples: 384 for 4K beauty, 64 for `--preview`, 16 for data passes (no denoise).
-- View transform **Standard**, look None, exposure 0; never AgX for plates that must hit exact
+- Samples: 256 is a scene's default, 384 for a final 4K beauty, 64 for `--preview`, 16 for data passes (no denoise).
+- View transform **Standard**, look None, exposure 0 (the swatch rig sits at −0.8 stops); never AgX for plates that must hit exact
   colours. Display sRGB.
 - Film transparent + `film_transparent_glass` (roughness ≤ 0.1): glass over nothing stays clear,
   so crystals contribute only their reflections.

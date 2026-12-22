@@ -1,6 +1,6 @@
 ---
 name: driver-glance-and-motion-audit
-description: Audits an FH6 WheelDash cluster for driver glanceability, motion integrity, and verification discipline: 960x540 blur-gate hierarchy, zero-delay shift-point frame transitions, > 3 Hz flash isolation on limiter digits via Hysteresis and WCAG 2.3.1, colour-vision redundancy, primary-source physics constants, extreme car-spec math & sibling uniqueness, cockpit/hood view-switch memory stability, and Windows RTX card-golden discipline. Use at Step 2 (board check), Step 5 (direction check), Step 7 (verify), Step 10 (closing review), and in the six-lead panel. Findings and yes/no only, never scores.
+description: Audits an FH6 WheelDash cluster for driver glanceability, motion integrity, and verification discipline: 960x540 blur-gate hierarchy, zero-delay shift-point frame transitions, > 3 Hz flash isolation on limiter digits via Hysteresis and WCAG 2.3.1, colour-vision redundancy, primary-source physics constants, extreme car-spec math & sibling uniqueness, cockpit/hood view-switch memory stability, and golden discipline (written and checked on lavapipe in WSL only). Use at Step 2 (board check), Step 5 (direction check), Step 7 (verify), Step 10 (closing review), and in the six-lead panel. Findings and yes/no only, never scores.
 ---
 
 # Driver Glance & Motion Audit

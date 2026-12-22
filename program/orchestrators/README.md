@@ -75,17 +75,17 @@ Other chats work beside these, such as kit fix threads, the quality audit chat a
 
 | Question | To |
 |---|---|
-| Anything only TJX can answer | TJX, in your own chat (AGENTS.md rule 1). The Project manager's 97% watch helps, and `pm-tracker` lists what waits on TJX. Nobody answers for TJX. |
+| Anything only TJX can answer | TJX, in your own chat (AGENTS.md rule 1). Lead · Tracking lists what waits on TJX. Nobody answers for TJX. |
 | A dash's research, board or category kit | That category's orchestrator. |
 | Starting, pausing or resuming a dash thread | The coordinator. |
 | Shared code: the kit, `common/`, `fh6-core` | The coordinator, as a note in your thread (CLUSTER_PROMPT.md, "Messages"). |
 | A review of a board, a direction or a fix | `orch-reviewers`, on its `REQUEST.md` form. |
 | A merged dash's sign-off or rework | Its category orchestrator: the rework runs in the dash's own chat (CLUSTER_PROMPT.md, "The dash pipeline and the review loop"), from the findings on the dash's issue. A design call goes to Lead · Design. |
-| A lane that waits too long | `pm-queue`, which nudges the holder; it never releases another chat's lock. |
-| A dead Penpot lock, a Penpot writer that hangs, or an export that fails | The tools monitor. |
+| A lane that waits too long | Lead · Efficiency & models, which nudges the holder; it never releases another chat's lock. |
+| A dead Penpot lock, a Penpot writer that hangs, or an export that fails | Tools · Penpot. |
 | A branch, a pull request, a worktree or the drive layout | `orch-github`. |
-| A chat that struggles at its model or effort | `pm-models`. |
-| Anything else, or a clash between two chats | The Project manager. |
+| A chat that struggles at its model or effort | Lead · Efficiency & models. |
+| Anything else, or a clash between two chats | The Project Lead. |
 
 ## Queues and pace
 
