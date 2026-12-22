@@ -75,8 +75,8 @@ const TABLE: usize = 2048;
 /// Grains of each figure that fly when a gear change throws the sand: [`SECTORS`] sectors of
 /// equal count, each sorted from the centre outwards, so grain i of one figure lies near grain i of
 /// any other.
-pub const POOL: usize = 600;
-const SECTORS: usize = 24;
+pub const POOL: usize = 2_400;
+const SECTORS: usize = 48;
 
 /// Bessel series: J_m(x) for `sign` -1, I_m(x) for `sign` +1, exact to f64 for the λ in use.
 fn bessel(m: u32, x: f64, sign: f64) -> f64 {

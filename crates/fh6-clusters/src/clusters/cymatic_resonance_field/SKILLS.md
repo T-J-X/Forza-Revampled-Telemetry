@@ -48,7 +48,7 @@ Sand positions are always the model's, never a texture's.
 | Limiter jewel | `on_limiter` | 10 Hz, lit on frame 1; 2 Hz breath with reduced flash | kit, 28 px, no bloom | built 2026-12-22 in all three limiter styles |
 | Sand warmth | `limiter_held` (PR 183) | linear, 0.25 s each way, 80% toward shift at equal luminance | tint | built on the held limiter |
 | Mode change | rpm band, 120 rpm hysteresis; (2,2) while the limiter is held | 0.3 s. Proposal: old figure out over the first 0.12 s, new one in after it, so that two never stand at half light | two images | built as one cross-fade |
-| Throw | `gear` | a grain leaves at the plate's own speed: height 34 px × W², time 0.12 s × \|W\|, W the new mode at its place; a grain on a new nodal line stays | circles, a pool of 600 | built with one height for all; lands on the old mode, because the rpm has not dropped yet on that frame |
+| Throw | `gear` | a grain leaves at the plate's own speed: height 34 px × W², time 0.12 s × \|W\|, W the new mode at its place; a grain on a new nodal line stays | circles, a pool of 2,400 (600 until 2026-12-22: with so few the plate looked empty in the air, F24 of issue 106) | built with one height for all; lands on the old mode, because the rpm has not dropped yet on that frame |
 | Landing | the throw | two hops, 8 px in 0.06 s, then 2 px in 0.03 s, none past rest: restitution 0.5, a guess. 2 mm glass balls on brass give [0.76 to 0.80](https://pmc.ncbi.nlm.nih.gov/articles/PMC7079616/); for sand on aluminium no value was found | the same pool | proposal |
 | Figure angle | `g_lat`, latched | 20° at 1 g, in steps of 10° | one picture per step, mirrored for the other side | built 2026-12-22 |
 | Light on the plate | `g_lat` | `VirtualLight`: 25° at 1.5 g, 0.150 s, critically damped | cross-fade of three keys | built, waits for the plates |
@@ -67,7 +67,7 @@ At idle nothing moves. A rebuilt or re-shown dash snaps: no throw is replayed.
 ## Reuse
 
 - `common::HeroGear`, `TabularSpeed`, `VirtualLight`; `fh6_kit::StrobeClock` for the jewel; the kit's logo code.
-- Live grains are ruled out by the kit's instance limit (`RESEARCH.md` section 13), and pictures made at load get new ids each time the dash is built, which `dash_gates` refuses. So the recipe writes one sheet per view (26 pictures at 1:1: eight figures at 0°, 10° and 20°, two of rings alone; 3384 x 2520 and 3024 x 1638 px, 54 MB in memory) and `grains.bin`, the places of the 600 grains of each figure that fly. A lean to the left is the mirrored picture.
+- Live grains are ruled out by the kit's instance limit (`RESEARCH.md` section 13), and pictures made at load get new ids each time the dash is built, which `dash_gates` refuses. So the recipe writes one sheet per view (26 pictures at 1:1: eight figures at 0°, 10° and 20°, two of rings alone; 3384 x 2520 and 3024 x 1638 px, 54 MB in memory) and `grains.bin`, the places of the 2,400 grains of each figure that fly. A second sheet per view, `sand_ring_<view>.png`, holds the light of the lit ring on the sand of the shift and the limiter (six pictures, 2 rows of 3), to add over the sand in the ring's colour; board r1.3 decides how much. A lean to the left is the mirrored picture.
 - `D:\FH6\dashes\cymatic_resonance_field\masters\prebuild-worktree\` holds an older anodised swatch and grain maps; origin not recorded, so do not ship them.
 
 ## Commands

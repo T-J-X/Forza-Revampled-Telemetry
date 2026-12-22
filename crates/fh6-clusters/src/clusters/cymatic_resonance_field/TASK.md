@@ -4,7 +4,7 @@
 
 - Stage: plates (the recipe is written, its render waits in the local lane)
 - On the branch, not on `main`: the ring's four states as on board r1.2 (the jewel at the seam strobes, the ring holds at half its light), the settled sand as files out of the recipe, the sand macro, the plate recipe that renders lamp by lamp. `main` was merged in on 2026-12-22 20:1x UTC (`0329c5e2`), no conflict.
-- Two sand sheets wait for Asset check and stay out of git until then (`masters\sand_cockpit.png`, `sand_hood.png`). Without them the cluster draws 600 still grains for each figure.
+- Four sand sheets wait for Asset check and stay out of git until then (`masters\sand_cockpit.png`, `sand_hood.png`, `sand_ring_cockpit.png`, `sand_ring_hood.png`). Without them the cluster draws 2,400 still grains for each figure.
 - Passed: board r1.2 (R0, Lead · Design, 2026-12-16 11:40); sand macro b (Tools · Asset check, 2026-12-16). Render of `a90aa5e4`: GPU p50 0.198 ms, p99 0.230 ms; its flash audit said no (the whole ring strobes). Whether the unit tests and `dash_gates` pass on that head is not recorded.
 - Kept out of git on purpose: the six runtime plates of 2026-12-16, because they never passed Asset check. Copies: `D:\FH6\dashes\cymatic_resonance_field\renders\2026-12-16_plates-r1_runtime\`. The next render replaces them; until it passes, the cluster draws its procedural plate.
 - From Asset check, 2026-12-22 06:35: the sand keeps its PASS; real grains vary more in brightness, p95/p5 2.7 against our 2.0. The new sheets use 2.7.

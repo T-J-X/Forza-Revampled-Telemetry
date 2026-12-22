@@ -13,7 +13,7 @@ const LIMITER_LABEL: &str = "MODE (2,2)";
 /// Figures in the files.
 const FIGURES: usize = MODES.len() + 1;
 /// Grains of each figure that fly.
-pub const POOL: usize = 600;
+pub const POOL: usize = 2_400;
 
 /// The micro-label of figure `k`.
 pub fn label(k: usize) -> &'static str {
