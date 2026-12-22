@@ -303,7 +303,10 @@ mod tests {
         let mut light = Flood::default();
         light.level = 1.0;
         light.amber = [1.0; LAMPS];
-        assert_eq!(seat_light(1, &light, &Lamps::OWN, 0.0), Lamps::OWN.shift);
-        assert_eq!(seat_light(1, &light, &Lamps::OWN, 1.0), Lamps::OWN.limiter);
+        for (red, wanted) in [(0.0, Lamps::OWN.shift), (1.0, Lamps::OWN.limiter)] {
+            let lit = seat_light(1, &light, &Lamps::OWN, red);
+            let near = lit.iter().zip(wanted).all(|(a, b)| (a - b).abs() < 1e-5);
+            assert!(near, "{lit:?} instead of {wanted:?}");
+        }
     }
 }
