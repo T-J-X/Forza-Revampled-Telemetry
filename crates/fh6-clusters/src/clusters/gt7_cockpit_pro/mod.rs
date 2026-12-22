@@ -62,9 +62,9 @@ use crate::common::speed::TabularSpeed;
 use crate::common::VirtualLight;
 use fh6_kit::cluster::Setup;
 use fh6_kit::{
-    vec2, Align, Bloom, Cluster, Color, FontId, FontRole, FrameInput, Gear, Hysteresis, LayerOptions, Layout, Logo,
-    Painter, Palette, PowerUnit, Rect, Shape, Signals, Smoothed, SpeedUnit, Spring, Strobe, Stroke, TextStyle, Tokens,
-    VAlign, Vec2, MIN_LIMITER_RPM,
+    vec2, Align, Bloom, Cluster, Color, FontId, FontRole, FrameInput, Gear, Hysteresis, LayerOptions, Layout,
+    LimiterStyle, Logo, Painter, Palette, PowerUnit, Rect, Shape, Signals, Smoothed, SpeedUnit, Spring, Strobe, Stroke,
+    TextStyle, Tokens, VAlign, Vec2, MIN_LIMITER_RPM,
 };
 use geom::{b, br, ARCH};
 use hardware::Sprites;
@@ -245,26 +245,25 @@ impl RevArch {
     }
 
     /// The strobe's share of the light this frame (1 off the limiter).
-    fn level(&self, calm: bool) -> f32 {
+    fn level(&self, style: LimiterStyle) -> f32 {
         let Some(t) = self.since else {
             return 1.0;
         };
         let t = t + STROBE_LEAD;
-        if calm {
-            Strobe::breath(t).max(STROBE_FLOOR)
-        } else if Strobe::LIMITER.on(t) {
-            1.0
-        } else {
-            STROBE_FLOOR
+        match style {
+            LimiterStyle::Strobe if Strobe::LIMITER.on(t) => 1.0,
+            LimiterStyle::Strobe => STROBE_FLOOR,
+            LimiterStyle::Breath => Strobe::breath(t).max(STROBE_FLOOR),
+            LimiterStyle::Steady => 1.0,
         }
     }
 
     /// The run's body and head colours: ink below the warning stage, then GT7's red, at full
     /// from the shift point (the brightest the arch shows), times the strobe on the limiter.
-    fn colors(&self, pal: &Palette, calm: bool) -> (Color, Color) {
+    fn colors(&self, pal: &Palette, style: LimiterStyle) -> (Color, Color) {
         let red = pal.roles.warning;
         if self.over {
-            let c = red.intensity(self.level(calm));
+            let c = red.intensity(self.level(style));
             (c, c)
         } else if self.alert {
             (red.intensity(ALERT_BODY), red)
@@ -419,7 +418,7 @@ pub struct Gt7CockpitPro {
     seen_display: FontId,
     sprites: Sprites,
     sig: Signals,
-    calm: bool,
+    limiter_style: LimiterStyle,
     fresh: bool,
     logo: Logo,
     light: VirtualLight,
@@ -468,7 +467,7 @@ impl Gt7CockpitPro {
             seen_display: display,
             sprites,
             sig: Signals::default(),
-            calm: false,
+            limiter_style: LimiterStyle::Strobe,
             fresh: true,
             logo: Logo::default(),
             light: VirtualLight::new(t),
@@ -500,7 +499,7 @@ impl Cluster for Gt7CockpitPro {
         };
         let sig = *input.signals;
         self.sig = sig;
-        self.calm = input.reduced_flash;
+        self.limiter_style = input.limiter_style;
         let display = input.fonts.display;
         if display != self.seen_display {
             self.seen_display = display;
@@ -525,8 +524,10 @@ impl Cluster for Gt7CockpitPro {
             self.gear.snap(sig.gear);
         }
         let shown = self.gear.gear();
-        // The gear counts its own time on the limiter and pulses at 2 Hz after 0.5 s there (S4).
-        self.gear.update_on_limiter(sig.gear, self.rev.limiter, dt);
+        // The gear counts its own time on the limiter and pulses at 2 Hz after 0.5 s there (S4),
+        // never in the steady limiter style.
+        self.gear
+            .update_on_limiter_styled(sig.gear, self.rev.limiter, input.limiter_style, dt);
         let changed = !fresh && self.gear.gear() != shown;
         // No next gear to name in the top gear (RL17), also on the limiter.
         self.tile
@@ -660,8 +661,8 @@ impl Gt7CockpitPro {
         if n == 0 {
             return;
         }
-        let (body, head) = self.rev.colors(pal, self.calm);
-        let level = self.rev.level(self.calm);
+        let (body, head) = self.rev.colors(pal, self.limiter_style);
+        let level = self.rev.level(self.limiter_style);
         let draw = |p: &mut Painter<'_>, body: Color, head: Color, core: Option<Color>| {
             for i in 0..n {
                 p.fill(&ARCH.lens(i, LIT_INSET), if i + 1 == n { head } else { body });
@@ -1148,16 +1149,16 @@ mod tests {
         assert!(r.alert && !r.over);
         // Shift: on its frame, steady (RL5, RL9).
         let r = g.at(shift + 0.5);
-        assert!(r.over && !r.limiter && (r.level(false) - 1.0).abs() < 1e-6);
+        assert!(r.over && !r.limiter && (r.level(LimiterStyle::Strobe) - 1.0).abs() < 1e-6);
         // Two seconds between the shift point and the limiter never give the limiter look (RL7).
         for _ in 0..120 {
             let r = g.at(lim_in - 1.0);
-            assert!(r.over && !r.limiter && (r.level(false) - 1.0).abs() < 1e-6);
+            assert!(r.over && !r.limiter && (r.level(LimiterStyle::Strobe) - 1.0).abs() < 1e-6);
         }
         // Limiter: on its frame the whole arch, lit first (RL9).
         let r = g.at(lim_in + 0.5);
         assert!(r.limiter && r.count(95) == 95 && r.since == Some(0.0));
-        assert!((r.level(false) - 1.0).abs() < 1e-6);
+        assert!((r.level(LimiterStyle::Strobe) - 1.0).abs() < 1e-6);
         // The bounce holds the latch; under 97.5% it lets go and the shift stays.
         assert!(g.at(lim_out + 5.0).limiter);
         let r = g.at(lim_out - 5.0);
@@ -1240,15 +1241,15 @@ mod tests {
         let mut on = 0;
         for i in 0..60 {
             r.since = Some(i as f32 / 60.0);
-            if r.level(false) > 0.5 {
+            if r.level(LimiterStyle::Strobe) > 0.5 {
                 on += 1;
             } else {
-                assert!((r.level(false) - STROBE_FLOOR).abs() < 1e-6);
+                assert!((r.level(LimiterStyle::Strobe) - STROBE_FLOOR).abs() < 1e-6);
             }
         }
         assert_eq!(on, 30, "50% duty at 60 Hz");
         r.since = Some(0.1);
-        assert!(r.level(true) >= STROBE_FLOOR);
+        assert!(r.level(LimiterStyle::Breath) >= STROBE_FLOOR);
     }
 
     #[test]
@@ -1323,5 +1324,17 @@ mod tests {
         }
         assert_eq!(cells(486), 3);
         assert_eq!(cells(1001), 4);
+    }
+
+    #[test]
+    fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
+        crate::no_gpu::assert_follows_the_limiter_style(
+            fh6_core::ClusterTheme::Gt7CockpitPro,
+            Gt7CockpitPro::new,
+            |dash, pal| {
+                let (body, head) = dash.rev.colors(pal, dash.limiter_style);
+                vec![Some(body), Some(head)]
+            },
+        );
     }
 }

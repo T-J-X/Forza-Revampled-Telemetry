@@ -1,48 +1,88 @@
 # AmgOneF1: task
 
-Rule: from 2026-12-01 the dash's own thread (`Build AmgOneF1 dash`) keeps this file current; each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-22 (UTC)
+- Stage: board
+- The dash's chat works again since 2026-12-22, on a new design, v8: "the revs light the room" ([RESEARCH.md](RESEARCH.md), section v8). The real screen's drawn room becomes a lit hall behind the glass; its ceiling is the tach and throws its light on the gear.
+- Branch head `5b2ad6fe` (2026-12-22 11:10 UTC), documents only; `main` at `7ac3db52` is merged on top of it. `mod.rs` there still draws v7 (`37a6997c`), and the recipe still builds v6's wheel bar. `main` has only the scaffold.
+- The chat's own `AGENTS.md`, `SKILLS.md` and `TASK.md` for v8 (`f4debba1` to `5b2ad6fe`), written in the same hours as these pages, met them in that merge. This form stands, with what was newer there: the strobe on the blade tips, `limiter_held`, the board in Penpot. No test has run on the merged head yet; GitHub checks it (`gh run list --branch claude/dash-amg_one_f1 -L 1`).
+- Nine pictures are posted (`POSTS.md`, 2026-12-22): look 1 at 07:09, look 2 at 07:40, look 3 with the new frame and the compact layout at 08:10, rest, build-up and drift at 08:41, a gear numeral with a brushed face at 09:17, and at 09:55 UTC the final plates: cruise, build-up, shift and limiter (`P4_v8_final_plates.png`), the board in Penpot as a draft at 10:28, the blade tips on the limiter at 10:53, and at 11:20 a new light for shift and limiter. TJX has not answered.
+- The board stands in Penpot as a draft (page `07 · AmgOneF1`, row at y 9200): nine full states, seven compact ones and the real screen beside them. Digits, lines and colours are live; the pictures behind them come from "hall v8 final for the board", rendered from 09:42 to 09:50 UTC. No R0 has been asked for. How it is made: `D:\FH6\dashes\amg_one_f1\boards\v8\NOTES.md` and `src\` beside it.
+- The final plates have smooth numerals, but the faults of look 3 are still in them (seen and measured on the posted picture): the scale constant 1.3, upright lines beside boost and dial, side blades in one long sweep, blue brackets, no shadow under the gear, a carbon strip of 22 px.
+- The flash audit says yes for the held limiter on the final plates (30 frames, only the two blade tips), and on look 1's passes for quick upshifts after two limits on the moving light ([RESEARCH.md](RESEARCH.md), "Flash in quick upshifts and on the limiter"). In the glance test every label passed but the scale's 1; its cap went from 26 to 28.5 px.
+- orch-hypercar, 2026-12-22, in `mail\AmgOneF1.md`. At 06:41 UTC: carry on to a board, no dash code before TJX's yes. At 07:35: "a strong start", with one fix before the board: the limiter was brighter than the shift, so the ceiling and its light drop with the blades' latch. The chat took it at 07:39 and set it at 7%.
+- Looks 2 and 3 were measured beside reference 13 the same day. They have the depth and the idea that v7 lacked. What still differs from the real screen is in [AGENTS.md](AGENTS.md), "Who you are".
+- It is row 12 of `D:\FH6\orchestrators\TJX-ORDER-QUEUE.md`: a new design, its board to TJX first. TJX stopped v7 on 2026-12-09: "give up on this for now move onto next".
+- Needs: Penpot, TJX, the 3070, a build slot, WSL goldens, a panel seat.
+- The pages of before 2026-12-21 are in `D:\FH6\dashes\amg_one_f1\archive\pages_2026-12-21\`.
 
-- **A new design, v8, is being drawn.** TJX rejected v7 on 2026-12-09 ("wtf is this", "give up on this for now move onto next") and said why on 2026-12-10, in this chat: "it kind of looks ridiculous and nothing like any of the other dashes. It almost looks a little bit retro, but isn't. It's lacking a lot of depth and textures that the others have, but also creativity. It's rather basic and kind of not really what we want going on." v8 is not a tune of v6 or v7: depth and real textures at the level of the other dashes, and a creative idea of its own.
-- The restart is row 12 of TJX's order queue (`D:\FH6\orchestrators\TJX-ORDER-QUEUE.md`: "AmgOneF1: new design | board to TJX first") and `D:\FH6\orchestrators\RESTART-2026-12-22.md`.
-- The idea, its measurements, the four rev pictures and the departures are in `RESEARCH.md`, "v8 (2026-12-21): the revs light the room".
-- Orchestrator · Hypercar looked at the first pictures on 2026-12-22 (07:35 UTC): "a strong start", with one fix, the limiter darker than the shift (done: 7% down). It answers R0 first, then Lead · Design, then TJX.
-- **Where the board stands (2026-12-22, 09:20 UTC).** All 16 boards of v8 are in Penpot (nine full states, seven compact, the real screen beside them) with their live text and lines; the pictures behind them wait for the final Blender passes, which are queued on the PC's card. The scripts, their settings and what each does are in `D:\FH6\dashes\amg_one_f1\boards\v8\` (`NOTES.md`, `src\`). Next action: render, run `checks.sh` on the final passes, put the pictures into the boards, write the R0 request to `D:\FH6\orchestrators\reviewers\requests\`.
-- **The wheel's shift lights are gone (Lead · Design, 2026-12-22 07:40 UTC).** "They go with v7. In the new design the screen alone carries the revs. Rim lamps return only if they sit in a real wheel rim as on ref_01 and nothing on the screen repeats them." v8 has none, so nothing changes. Source: `D:\FH6\orchestrators\reviewers\requests\20261222-0635_83-open-rulings.md`.
-- `mod.rs` on this branch still draws v7, the rejected look. No visual code of v8 is written before TJX has said yes to the board.
-- `origin/main` was merged at `fa324882` (2026-12-22 UTC). No cargo gate has run on that head yet. Tests, clippy and the workspace gate now run on GitHub at every push that changes code (`D:\FH6\orchestrators\BRIEFING.md`, 2026-12-22 08:21 UTC); goldens, renders and the live bench stay on the PC.
+## Next action
 
-## What is left, in order
+Correct the scene (`D:\FH6\dashes\amg_one_f1\boards\v8\src\hall8.py` and `house6.py` beside it) and queue one more pass of the hall; the last one took under 8 minutes on the card. In it: scale constant 1.19; nothing lit past the rev line but the red zone's dim mark; no upright lines beside boost and dial; side blades as two straight runs with a short knee; clear brackets; a shadow under gear and brackets; a frame of 4 px with a bright and a dark side; the carbon strip 36 px high or gone. The board's live layer already stands in Penpot over the plates of 09:55: change the plates when the pass is back. Proof: a sheet at one scale with reference 13, the plates of 09:55 and the new hall, with the five "send it back" lines of [AGENTS.md](AGENTS.md) answered in numbers.
 
-### 1. The room in Blender, look-dev
-- Done when: the cruise, build-up, shift and limiter pictures read as one real lit room at 1:1 beside the real screen and the film stills (`D:\FH6\shared\references\film-bar_2026-12-21\`), and every printed label passes 2.5:1 at the blur gate, every live value 4.5:1, the gear 7:1.
+## Left, in order
+
+### 1. The final hall for the board, in one more pass
+Lane: the 3070
+Cruise, build-up, shift and limiter from one scene, written in `tools/asset-forge/src/recipes/amg_one_f1.rs` and not in a loose script. Then a yes turns into plates by raising size and samples, not by building again.
+Done when: the four pictures read as one real lit room at 1:1 beside reference 13 and the film stills in `D:\FH6\shared\references\film-bar_2026-12-21\`, no "send it back" line applies, and the shift's sum of light is above the limiter's.
 - Done: no
 
-### 2. The board in Penpot, page `07 · AmgOneF1`
-- Done when: the cockpit view stands in idle, cruise, build-up, shift, limiter (both strobe phases) and drift-braking, plus the compact layout, beside the real screen, with the logo zone filled; exports are in `D:\FH6\dashes\amg_one_f1\boards\v8\`.
+### 2. One board round with everything in it
+Lane: Penpot, a review
+The board carries the look at 1:1, so that R0 and TJX judge the real picture. On it:
+- idle, cruise, build-up, shift, limiter in both strobe phases, drift with braking, cruise with the housing off, a car that revs to 4,500 and one to 18,000 (RL22), and the compact layout in its 1200 x 540 box;
+- reference 13 and rejected v7 at the same scale, with one line and one crop for each of the five reasons of 2026-12-10;
+- the logo zone with the Porsche logo or the name TJX, readable at 1:1;
+- the blur gate, measured: gear 7 to 1, live readouts 4.5 to 1, rev light 3 to 1, printed scale 2.5 to 1;
+- orch-hypercar's numbers measured again, with the GPU time at 4K, which is still open, and the questions below.
+
+Done when: the board has its P1 row in `POSTS.md`, and orch-hypercar and then Lead · Design have answered R0 with yes.
 - Done: no
 
-### 3. R0
-- Done when: P1 is posted (a row in `D:\FH6\dashes\amg_one_f1\POSTS.md`), Orchestrator · Hypercar has answered, then Lead · Design has written R0.
+### 3. TJX sees the board, once
+Lane: TJX
+One sheet, one question. Until the answer: no dash code and no final plate.
+Done when: TJX's answer is quoted in `HISTORY.md` with its date.
 - Done: no
 
-### 4. TJX sees the board
-- Done when: TJX has answered in this chat, in TJX's own words, quoted here.
+### 4. Plates
+Lane: the 3070, a review
+The ComfyUI haze plate first. Then the approved scene at twice its size on screen: hall, gear cells with their shadows, light steps, frame, plinth.
+Done when: Tools · Asset check says PASS on A1 to A12 for every master, FG1 to FG12 are answered, and Lead · Design says yes to the plate at 1:1.
 - Done: no
 
-### 5. Plates (only after 4)
-- Done when: the hall, the gear cells, the light steps, the frame and one ComfyUI plate come out of `tools/asset-forge/src/recipes/amg_one_f1.rs` as 4K masters, pass Tools · Asset check A1 to A11 and Lead · Design's stage 4 at 1:1.
+### 5. The new build
+Lane: a build slot, the 3070
+Small files instead of one `mod.rs`; the shared rev-limiter API (`shift_rpm`, `limiter_rpm`, `on_limiter`, `limiter_held`, `no_shift_cue`); the row in the telemetry matrix in the same commit; v7's code gone.
+Done when: the code render matches the board in every state and shows the logo at 1:1, and a test holds the scale's shape (64% of its end at the middle of the rail, no channel lit past the line).
 - Done: no
 
-### 6. Code (only after 5)
-- Done when: `mod.rs` draws v8 from the plates with the shared rev signals (`shift_rpm`, `limiter_rpm`, `on_limiter`, `limiter_held`, `no_shift_cue`), its tests, `dash_gates` and the workspace gate pass, the goldens pass twice on lavapipe in WSL, GPU p99 is under 0.5 ms and the dash's CPU share under 0.3 ms.
+### 6. Verify
+Lane: a build slot, the 3070, WSL goldens
+Tests and `dash_gates` first. Then one booking of the card for the review set, the held limiter and the live bench (active, parked, dimmed; tell TJX first). The goldens last, when nothing visible will change any more.
+Done when: the blind read, the flash audit, `dash_gates`, the live bench (under 0.5 ms of GPU, under 0.3 ms of CPU) and the workspace gate pass, and the goldens match twice on WSL lavapipe.
 - Done: no
 
-### 7. Closing review, panel, merge by rule 16
-- Done when: the closing checklist and the review panel are in `HANDOVER.md` with no open hardware gap, and the Done rule holds on `origin/main`.
+### 7. Handover, closing review, panel, merge
+Lane: a review, a panel seat, a build slot, WSL goldens
+Done when: every closing line is answered, orch-hypercar has run the six-lead panel, no hardware gap is left open, and `MERGED AmgOneF1` is posted.
 - Done: no
 
-## Overtaken
+## While you wait
 
-The v7 plan (plates A1 to A8, code B1 to B11, boards C, order D) and the open list after the v6 panel described the wheel bar with its LED row and the flat screen. v8 has neither, so those lists are closed; they are in git at `fa324882` and summed up in `HISTORY.md`. Three lessons of theirs still bind: vet a whole plate in 1:1 tiles and not in crops; keep small printed labels at cap 18 or more; one key light for every highlight.
+- Run the flash audit again on the final hall's passes, held limiter and quick upshifts: its two limits hold for one light mix only, and the 7% drop is new.
+- Write the R0 request now and leave gaps for the numbers of the final hall: gear contrast, pixels that differ between shift and limiter, light sums, texture memory, GPU time.
+- Correct `RESEARCH.md`: the 1.75 to 1 of row F1, the constant 1.3, and the missing motion rows for start-up and for the light on the frame. Log the gear's size as a departure: 32% of the glass's height in look 1, 21% on the real screen.
+- Move the look's scene into the recipe file and commit it; ask Tools · Blender for the lens shift.
+- Measure reference 13 at 4x: the pitch of the floor's dots near and far, the two lines of a bracket, the joints in the lip.
+- Write the text of the row for the telemetry matrix: which part of v8 reads which field.
+
+## Open questions
+
+| Question | Who answers | Since |
+|---|---|---|
+| Is v8 the design? It can be asked only with the board of item 2 | TJX | 2026-12-10 |
+| The dial shows G, which belongs to AmgMbuxTrackPace. The real dial is the traction control: may it show `slip_deg`? | orch-hypercar, on the board | 2026-12-22 |
+| The real glass stays black over the picture, for a fifth of the panel's height; v8 is lit up to its frame. Departure or fault? | Lead · Design, on the board | 2026-12-22 |
+| Frame, carbon strip and plinth are the optional housing, and the AMG rule keeps that off by default. Where does the hall end without it? | Lead · Design, on the board | 2026-12-22 |

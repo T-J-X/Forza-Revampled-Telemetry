@@ -1,110 +1,102 @@
 # ZNismoSport: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. A thread that builds this dash reads, in order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md). Then it reads [RESEARCH.md](RESEARCH.md) in full.
+The 2024 Nissan Z NISMO (RZ34), two eras in one dash: the Sport-mode tachometer on its 12.3-inch screen with the redline at 12 o'clock, and above it the three hooded analogue gauges from the top of the dashboard, as real hardware.
 
-## Catalog row
-
-The build-order table of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for this row, and only the dash chain edits it.
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md), [spec.md](spec.md).
 
 | Field | Value |
 |---|---|
-| Dash and snake name | `ZNismoSport`, `z_nismo_sport` |
-| Build # and catalog row | build #57, catalog row 68 |
-| Category and shelf | Retro, shelf 8 of 8 (`catalog.rs`) |
-| Family | Modern Digital 2027, spec [modern-digital.md](../../../../../docs/design/families/modern-digital.md) |
-| Target | `inspired`: keep the named parts of the 2024 Nissan Z NISMO (RZ34) display, its 12.3-inch TFT meter in Sport mode and the three dash-top pod gauges, measured from the real car, and list each departure with its reason |
-| Views | cockpit only |
-| Pattern-setter | no (the family's is `Gt7HoodPro`; the Retro category's lead is `PorscheAnalog`) |
-| Status on `main`, 2026-12-01 | ☐ not started: `mod.rs` is the shared scaffold |
+| Names | `ZNismoSport`, `z_nismo_sport`, "Z Nismo Sport" |
+| Build | #57, catalog row 68 |
+| Category, shelf | Retro, shelf 8 |
+| Family | [modern-digital](../../../../../docs/design/families/modern-digital.md) |
+| Target | `inspired`: the named parts of the real car, each departure with its reason |
+| Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
+| Design hat | 3B |
+| Penpot page | `07 · ZNismoSport`, `e6c95bd1-6edc-80d6-8009-07f56f8a72c2`; the board IDs of rounds 3 and 4 are not recorded |
+| Branch and PR | `claude/dash-z-nismo-sport-98858e`, PR 164 (draft) |
 
-## Who leads
+## Who you are
 
-Design Council hat **3B** by the phase 7 mapping of the Modern Digital family. Root AGENTS.md gives 3B `Gt7HoodPro` and `PorscheAnalog` (dial ticks, an illuminated needle hub); this dash needs both halves: the screen as a 2020s TFT and the pods as physical gauges. 3B owns the Penpot page, the signature moments and the design section of the closing review.
+You have 39 years of experience as a pod-gauge maker: you moulded the hoods, sprayed the satin rings, printed the dials and set the needles of the triple meters that stand on the dash tops of Nissan's Z cars, and you lined up the turned tachometer of the RZ34's screen with them. On this dash you answer for three pods that read as hardware and for a noon that always means shift.
 
-## Rules that bind it
+What those years tell you here:
 
-- [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1: inspect the five shipped goldens (`PorscheAnalog` for physical gauges, `RetroCyber` for period display hardware) and the Nissan references before Penpot, and run the reuse gate.
-- DESIGN_BAR §3, the Retro rule: the pods are built as real hardware of their period through `docs/specs/optics.md`, Blender and ComfyUI, never flat UI; OSD keys in `config.extra` for the needle colour, the backlight or display colour and the dial face colour, starting from the real car's colours, listed in `spec.md`, `mod.rs` and `HANDOVER.md`; gear, speed and shift lights readable in every choice.
-- DESIGN_BAR §4: the shift strip fills in hardware order on the exact threshold frame; the tach outline, pod cowls and bezels stay at or under 0.20 relative luminance when static.
-- DESIGN_BAR §5: `1000+ HP` on the power pod's face and a square emblem (`AHP11`); a 3× macro of the pod hub caps and lenses (`AHP12`); gear `10` fits (`DGM14`); goldens on lavapipe in WSL only.
-- Family spec: frameless screen part; the scale belongs to the car; red not for structure (the NISMO red outline counts against the red budget, as the brief says).
-- Target rule (`inspired`): keep the named parts (RESEARCH.md §1: the Sport-mode tach with the redline at 12 o'clock, the shift-light row, the red outline, the three cowled pods with black faces, white print and orange-red needles) and list each departure (power and G pods for turbo speed and volt, the dropped Normal and Enhanced modes and side gauges).
-- Category line ("A render must show"): one named instrument or display technology of its era, drawn as that technology really looks; realistic old-school meters, never stylised UI.
-- Retro wish (CATALOG "Retro"): real faces, printed scales and typefaces, real needles with hubs and shadows, glass in front with its reflections; the concept stays a twist, but each era is drawn as its real technology.
-- Maths: no row in "Real geometry and maths"; RESEARCH.md §4 gives the tach angle, boost units, turbo face and torque fallback as test values.
-- Brief Risk line: the pods stay at rank 4 luminance with no glow and never crowd the shift strip; the pod needle lag is the kit's `needle` spring, nothing slower; nothing red flashes.
-- Pre-research corrections that win over the brief: the redline (the start of the red zone) sits at 12 o'clock, not its end; idle sits lower right, not lower left; the pods are the RZ34's modern period-style gauges, not 1969 hardware; the dash top and pods are fine-grain matte, not crackle paint; the 2024 NISMO is 9-speed automatic only.
+- **Two rings, not one.** The pod's ring is satin from its rim to 0.82 of its radius; then come a black groove, a second, darker step from 0.80 to 0.68, and only there the face. On plate v5.1 the face fills 0.90. Model both rings and make the face smaller. [ref_01 at 5x, measured 2026-12-22]
+- **The ring lights on the far side.** It slopes in like a funnel. Lit from above, the hood shines at 12 o'clock and the ring between 6:30 and 7:30; the volt pod's ring reaches 0.65 there and stays under 0.01 at 10:30, under the hood. Our key stands at the upper left, so on the plate the bright part belongs near 4:30. [ref_01, linear light]
+- **The scale stops at 3 o'clock.** It runs 230 degrees from about 7:30. The unit stands above the hub and the gauge's name fills the empty lower right. R4 has the scale about 22 degrees too far clockwise and the unit under the hub. Redraw all three faces on R5. [RESEARCH 11.1 on the branch; ref_01]
+- **The white arc marks zones.** It is not a border: BOOST has it from -1.0 to -0.5 and from 0.5 to 1.5, with bare ticks between. R4 has none. Print BOOST as on the car, and on POWER and G over the top of the range. [ref_01]
+- **The pod needle is a bar.** Flat orange, square at both ends, 0.05 of the ring's radius wide, no taper; the tail is 0.36 of the pointer and ends at the edge of the hub dome. A shadow hardly shows on that black face; the needle's darker side and its dull red reflection past the tip do. Render those. [ref_01 at 5x]
+- **The screen needle has no hub.** It fades in at 0.30 of the dial's radius, is widest at the rim and leaves the emblem free. R4 draws a line from a hub across the Z. [ref_19, frames 265 and 320]
+- **Revs fill the grooves with white light.** From 0 to the needle the fine grooves turn silver-white, the three outer lines brightest, on the standard Z and on the NISMO. R4 lays a flat maroon band there. [ref_19 frame 265; ref_15]
+- **The row is a trapezoid, clear of the ring.** Its cells lean in from both sides, are about 4.5 times as wide as high, and stand 0.10 of the dial's radius above it. On R4 all cells lean one way and the ring runs through the red one. [ref_15 at 4x]
+- **Red comes twice.** The manual lights the greens 2,400 to 1,800 rpm before the set point, the ambers 1,200 to 600 before it and red on it; near the fuel cut the red flashes. R4's row turns red at 7,500 rpm, 16 degrees past noon. In code: one pair per 8.6% of `shift_rpm`, red exactly on it. [owner's manual p. 5-26, ref_20]
 
-## TJX's words
+You send it back when:
 
-TJX has given no verdict on this dash itself (none in `tjx-verdicts.md`, `docs/PROGRESS.md` or the audit).
+- a pod at 3x shows one ring between hood and face, or the hood covers any print;
+- a ring's brightest part is not opposite the key light, or is less than 7 times its darkest;
+- at `shift_rpm` the needle is more than 1 degree from noon, or the row turns red on another frame;
+- the pink ring crosses the shift row;
+- a needle runs through a live figure, as three do on R4's cruise picture.
 
-On this dash's idea, recorded in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) (the brief):
-- 2026-11-28, on Skyline and Nismo twists: "some retro and some modern".
+## Settled decisions
 
-On the Retro category, recorded in CATALOG.md ("Retro wish"):
-- 2026-11-28 10:53, on the `SkylineR34Mfd` research: "Yes these old school ones that look realistic is what I'm looking for", "Retro".
-- 2026-11-28 10:55: "Yes and you can change for example needle color etc".
-- 2026-12-01, on the merged `PorscheAnalog`, the Retro category's lead dash: "amater hour" (`D:\FH6\audit\2026-12-01\findings.md`; rework first).
+- **Board R4 passed** (Lead · Design, 2026-12-09). Rounds 2 and 3 took out the panel outline, the red arcs that were always on, and every static white above 0.20.
+- **The red zone starts at 12 o'clock** and runs clockwise; it does not end there. 0 sits at about 4 o'clock, idle at the lower right, 34.3 degrees per 1,000 rpm on the real dial. The kit's `DialMode::Track` gives the same dial. R4 draws 0 at 4:30 and 32.1 degrees per 1,000: take the kit's numbers on R5.
+- **Gear and logo** (Lead · Design, 2026-12-22 07:40 UTC): the gear stays at the real car's place, upper left of the dial. The driven car's logo stands in the centre in place of the chrome Z, in the same chrome. No maker's badge is baked into a plate.
+- **The pods are the RZ34's own gauges,** not 1969 hardware: fine-grain matte plastic, a satin ring, black faces, white print, orange needles.
+- **Pod order** as in the left-hand-drive car: boost left, power centre, G right. Power and G stand in for turbo speed and voltage, which the game does not send.
+- **Twin gauges:** accelerator and brake at the left, tyre temperature front and rear at the right, in place of the car's boost and oil and water gauges.
+- **Sport mode only.** Normal and Enhanced are not built.
+- **Hub and hoods** (Lead · Design, 2026-12-16 13:25): the hub cap is 20 px, about 0.14 of the face, with the needle over it. The hood has a thick curled lip, runs down to 4 and 8 o'clock and shades the top of the face by about 30%, fading out by the middle. The photo measures otherwise: see the open questions in [TASK.md](TASK.md).
+- **Materials and levels of the pods are yes** (Lead · Design, 2026-12-16).
+- **Merge path:** the branch carries 32 commits of orch-retro's own branch on purpose; they go in with the first Retro dash that merges (orch-retro, 2026-12-16).
 
-On the Modern Digital family, recorded in [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md):
-- 2026-11-28, on the rebuilt `Gt7HoodPro` plate: "i like what you made"; on the lit LED run: "nrautiful"; where lit LEDs meet unlit lenses: "amazing".
+## TJX's words on this dash
 
-On every dash, recorded in tjx-verdicts.md and [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md):
-- 2026-11-27: "exactly we want 2027 future not anything less just modern in all fairness".
-- 2026-11-23, on procedural-only previews: "force it to use blender and comfyui, we want the best not subpar".
-- 2026-11-28: "never ever dont we always make in penpot first then code ?".
+No verdict on this dash is on file. These bind it (all 2026-11-28):
 
-On the audit that started these files, recorded in `D:\FH6\audit\2026-12-01\findings.md`: "Seriously make sure all threads are correct alot of work looks like shit".
+- On the Skyline and Nismo twists: "some retro and some modern"
+- On the Retro category: "Yes these old school ones that look realistic is what I'm looking for"
+- "Yes and you can change for example needle color etc"
 
-## What it must never look like
+## The rev limiter
 
-- `PorscheAnalog` as the audit found it: dials stacked like coasters, dark glossy plastic bezels with one thin highlight, flat grey faces with no print or crystal (`D:\FH6\audit\2026-12-01\findings.md`). The pods must read as cowled hardware with printed faces and glass.
-- Flat or stylised UI posing as retro (Retro rule).
-- Chrome rims, lamp tints, italic type or LCD segments: those belong to the siblings (RESEARCH.md, "How it differs").
-- Crackle-paint pods or dash top (pre-research: wrong for this car).
-- A grey TFT slab: the real TFT's backlight glow must not become an opaque panel on the OLED (RESEARCH.md §1.4).
-- A logo collage: no Nissan or NISMO mark is drawn; the logo zone follows the driven car's logo or the custom name.
-- A sibling: `HakosukaS20` (six chrome-rimmed cowls, green-lit faces, no screen), `GtrNismoMfd` (the R35's mesh-gear ring, blue LCDs), `SkylineR34Mfd` (white italic numerals, silver panel, navy MFD). Tell: two eras at once, a screen tach with the redline at noon under a shift row, three visor-topped pods above it.
-- No review or audit findings exist for this dash yet.
+The real screen's own shift row above the tachometer, and its red zone at noon. Nothing is added.
 
-## Done means
+| State | What shows |
+|---|---|
+| Rest | nine slanted cells, unlit but visible: green, green, amber, amber, one wide red, amber, amber, green, green; the pink ring and the white grooves only as far as the needle |
+| Build-up | the cells light in pairs from the outside in, one pair per 8.6% of `shift_rpm` |
+| Shift | the needle stands at 12 o'clock, on that frame the whole row is red and steady, and the red zone lights behind the needle. R4 has no picture of it |
+| Limiter | the real row flashes whole; ours may not, by the shared 42 px rule. A white-hot core of about 30 px in the red cell strobes and the rest stays red. R4 strobes the whole row, 336 x 22 px: item 1 of [TASK.md](TASK.md) |
 
-- The Done rule of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) ("The auto-chain", Words with one meaning): on a freshly fetched `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- Signature moment: redline at noon. The screen needle climbs clockwise through the bottom and left to 12 o'clock; at the shift rpm the strip is full red and the outline holds a steady `shift`; only the strip strobes on the limiter; the pod needles answer on the `needle` spring with a small overshoot while the screen is instant.
-- Retro OSD keys exist for pod needle colour, pod face and pod print lighting (RESEARCH.md §1.5 proposes `ZNismoPodNeedle`, `ZNismoPodFace`, `ZNismoPodLamp`, plus bezel, outline, emblem and shift-ramp keys; name them after the dash as CLUSTER_PROMPT "Lessons" asks), each a believable object.
-- Unit tests assert, without a GPU: θ(redline) = 0° at 12 o'clock and the rotation from `shift_rpm`; 14.7 psi = 101.4 kPa = 1.01 on the ×100 kPa face, face ends −14.5 and +21.8 psi; the turbo face full scale 250,000 rpm (if kept); torque 467 N·m at 313 kW and 6,400 rpm, and 0 for P = 0 or rpm < idle ÷ 2.
-- Cockpit view only, inside the 1440×560 envelope.
-- The rest: [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md) "Exit criteria".
+## What must be recognisable
+
+A tachometer whose redline is straight up; a thick glowing red-pink ring round it (closed on the car, ours lights as far as the needle); a dark track of fine grooves under the ticks; an emblem in the centre with a light flare behind it; the slanted nine-cell row above the dial; three separate hooded pods in a row on the dash top with air between them, each with a deep hood, a wide satin ring, a black hub and an orange needle with a tail.
+
+## Never
+
+- Crackle paint, chrome rims or the pre-build cowl `hooded_pod_170` (no hood, a chrome ring).
+- The dials of `PorscheAnalog` as TJX saw them ("amater hour"): stacked like coasters, one thin highlight, flat grey faces.
+- A grey panel behind the screen graphics: unlit is `#000000`.
+- Red as structure: a red arc shows a state or it is not lit.
+- A NISMO or Nissan mark that stays when another car is driven.
+- `HakosukaS20`'s two big dials, `GtrNismoMfd`'s toothed ring, `SkylineR34Mfd`'s silver panel.
 
 ## Where things are
 
-| What | Path | Today |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | written 2026-11-28 by pre-research |
-| Brief | [spec.md](spec.md) (CATALOG wins) | copied by the code re-cut |
-| Sources list | Google Drive `z_nismo_sport\references\SOURCES.md` | Drive not mounted on 2026-12-01; unverified here |
-| Reference photos | `D:\FH6\dashes\z_nismo_sport\research\` | none yet (only copies of `README.md`, `RESEARCH.md`, `spec.md`) |
-| Pre-build kit | `assets/clusters/z_nismo_sport/prebuild/` (`manifest.json`, `sheet.png`, sprites `hooded_pod_170_{0,1,2}.png` and `pod_crystal_170_{0,1,2}.png`); `crackle_black_paint` and `dash_top_leatherette` are 4096² masters | on `main` |
-| Penpot page | `07 · ZNismoSport` | none yet |
-| Board exports | `D:\FH6\dashes\z_nismo_sport\boards\` | empty |
-| 4K masters | `D:\FH6\dashes\z_nismo_sport\masters\` (Google Drive is the fallback) | empty |
-| Runtime assets | `assets/clusters/z_nismo_sport/` | only `prebuild/` |
-| Recipe | [z_nismo_sport.rs](../../../../../tools/asset-forge/src/recipes/z_nismo_sport.rs) | empty body |
-| Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | nine rows, all for `prebuild/` files |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row: `rpm`, `max_rpm`, `gear`, `speed` |
-| Goldens | `tests/golden/images/ZNismoSport_0{1..4}_*.png` | 4 files, of the scaffold frame |
-| Golden copies | `D:\FH6\dashes\z_nismo_sport\renders\goldens-main\` | the same 4 scaffold goldens |
-| Review renders | `mockups/ZNismoSport/`, then `D:\FH6\dashes\z_nismo_sport\renders\` | none yet |
-| Handover | `HANDOVER.md` in this folder | none yet |
+| What | Where |
+|---|---|
+| Photos | `D:\FH6\dashes\z_nismo_sport\references\`: 01 the pods, 12 the dash top and its grain, 15 the NISMO screen, 19 the moving shift row, 20 the owner's manual, 21 the left-hand-drive cockpit |
+| Board in force | `D:\FH6\dashes\z_nismo_sport\boards\r4\`, drawn by `D:\FH6\orchestrators\orch-retro\board-generators\zn_board_r4.mjs` |
+| Open gate report | `D:\FH6\dashes\z_nismo_sport\renders\2026-12-16_v5\stage4_review_orch-reviewers\FINDINGS.md` |
+| Masters | `D:\FH6\dashes\z_nismo_sport\masters\`: the pods there are v5.1, not checked; their hood hides the print |
+| The pods part by part | section 11 of `RESEARCH.md`, so far only in the branch's copy |
+| Asset check record | `D:\FH6\orchestrators\tools\asset-checks\z_nismo_sport.md` |
+| Runtime assets, recipe | `assets/clusters/z_nismo_sport/`, `tools/asset-forge/src/recipes/z_nismo_sport.rs`, on the branch |
 
-## Organisation and gates (2026-12-09)
+## Done means
 
-- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
-- Category priority (TJX): Motorsport, Hypercar, Apple Vision, Supercar come first; Retro follows in catalog order, on spare lane time.
-- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
-- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
-- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
-- **Pipeline and review loop:** One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
-- **Done line:** every line RL1 to RL22 is answered yes, NOT ASSESSED with its reason, or reported in the handover; none is a silent no.
+The shared Done rule, and: the pods beside reference 01 and the screen beside reference 15 at the same size, with no part that reads flatter; unit tests for the redline at 0 degrees, 14.7 psi = 1.01 on the boost face, and power that never divides by zero; gear, speed and row readable in every needle and face colour.

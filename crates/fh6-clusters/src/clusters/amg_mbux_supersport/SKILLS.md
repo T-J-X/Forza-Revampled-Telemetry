@@ -1,97 +1,84 @@
-# AmgMbuxSupersport: skills, tools and reuse
+# AmgMbuxSupersport: skills, Blender plan and motion plan
 
-The root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU and build lock rules (section 5); [the phase 7 SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md) maps the steps.
+What to load at each step of the rework, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step | Skills, agents, MCP | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §2 | Read the branch's `HANDOVER.md` and `mockups/AmgMbuxSupersport/review/closing/`: the closing review is under way |
-| 1. R&D | web search, built-in browser | Done in three passes; still open (RESEARCH.md "Gaps"): the walls' travel speed and the limiter in motion, the typeface, the G-force page's values; "Sources still to open" lists press galleries and owner videos. Read the `Shared AMG MBUX notes` in [AmgMbuxSuperscreen's RESEARCH.md](../amg_mbux_superscreen/RESEARCH.md) |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (`KPR1`–`KPR5`) | Recorded in RESEARCH.md; the closing KPR review found two departures with no written reason and one stale line (`review/closing/skill_kpr.md`) |
-| 2. Penpot | one local copy through `gpu-lock take --lane penpot`, `mcp__penpot-<n>__*`; `driver-glance-and-motion-audit` | Page `07 · AmgMbuxSupersport`; every change (labels, sparks, ribbon tip, floor, hills, the bottom-band idea) goes on a board v6 first (TJX: board first, even for small moves) |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (`KPR8`, `KPR9`), `comfyui-hero-textures` | The hills panorama (raw landscape prompt, `HILLS_PROMPT`); its 1:1 vetting note is still open (KPR8); make the hills read as filled ridges, not line traces |
-| 4. Blender | `blender-hero-assets` | The tunnel relief (anodised wall panels, brushed ribs, polished rim, lane rails) at three key azimuths; it cannot be named at 3x and the key swing barely shows (mean dE about 1): re-render so the materials and the swing read; Cycles speckle on the swing keys (panel 49) |
-| 5. Direction check | done 2026-11-30 / 2026-12-01: go with changes | Recorded in HANDOVER.md with every finding and fix |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | `geom.rs` keeps the zone table and the scale map; `mod.rs` the cluster |
-| 7. Verify | `rust-testing`; WSL lavapipe per [goldens.md](../../../../../docs/goldens.md) | goldens written twice and checked; live bench with a scaffold baseline; parked bench; GPU under 0.5 ms (last: sequence p99 0.485 ms) |
-| 8. Product page | `preview-export` | `mockups/AmgMbuxSupersport/index.html` |
-| 9. Handover | `program/HANDOVER_TEMPLATE.md` | add the closing review, handover shots `docs/handover-shots/cluster-amg_mbux_supersport-*.png`, the before and after pair, cloud spend |
-| 10. Closing review | `fh6-visual-review` (V1–V26), `kit-and-prebuild-reuse-gate`, `automotive-hardware-parity`, `optical-oled-physics-audit`, `driver-glance-and-motion-audit`, `design:design-critique`, `design:accessibility-review`, `rust-review` with `rust-skills`, `mattpocock-skills:code-review`, the six-lead panel (`hmi-design-director`, `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`) and `review-panel-checker` | The skill findings ran once on f60900f (review/closing); the cold reviewer ran once (seed 5307); the closing panel has not run. A sibling sheet beside every finished AMG dash (CATALOG "Tell it apart from its siblings") |
+| Board v6 | `kit-and-prebuild-reuse-gate`, `automotive-hardware-parity`, `driver-glance-and-motion-audit`, `penpot` MCP on one writer | The first frame in the GT 63 photo's own state, with the values of "Who you are" in [AGENTS.md](AGENTS.md). `visual-review render-svg` and `glance` give the PNG and the blur gate on the CPU |
+| Dot masks | none; Rust in the recipe | `Img::from_fn`, then `img::save_png` |
+| Hills | `comfyui-hero-textures` | Only if the present panorama has no ridge that takes a lit line: seed 4908 in the recipe |
+| Rim, floor, lip and ring | `film-grade-hardware` (FG1 to FG12), `blender-hero-assets` | One `Scene`, the table below |
+| Code | `rust-best-practices`, `instrument-motion` (IM1 to IM12) | `mod.rs`, `geom.rs` |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Blur gate on every label, held shift against held limiter, banding in the near-black blue |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3B) | Run by orch-supercar |
 
-## Reuse from the kit and common/
+## Blender plan
 
-From the branch's `RESEARCH.md` (KPR2, KPR3):
-- Kit: `ImagePaint` for the Blender relief, three keys crossfaded by `common::VirtualLight`; radial and linear `Gradient`s; `Shape::arc`, `Shape::Line` chains (`band`) for the walls and the plasma ribbon; `Shape::Polygon` for jets and floor; `SegmentedBar` rows for the halftone (`Geom::wedge_row`); `Spring::update_tracking`, `Spring`, `Smoothed`, `Hysteresis`; one `LayerOptions::bloom()` layer; the speed drawn after it, crisp.
-- `common/`: `common::label::logo_zone`, `common::bezel::level_alpha` with `housing::shown`, `common::VirtualLight`; `review::sequence_frame` drives the motion check.
-- Not used, with reasons in RESEARCH.md: `TabularSpeed`, `micro_label`, `HeroGear` (the gear rolls in a three-gear strip), `ShiftLights` (no strip), `TachArc`, `GBall`; no optical glass, fluid or mesh pass. `common::ribbon::PathRibbon` is not in the KPR3 list (closing KPR finding).
-- Perf lesson from this dash (HANDOVER.md): a polygon costs its point count on every pixel of its box, so the walls and ribbons became chains of butt-ended tapered lines and the plate draws cover only the relief's extent.
+Recipe `tools/asset-forge/src/recipes/amg_mbux_supersport.rs`: Cycles at 256 samples, three light keys. The masters are 2880 x 1120, neutral grey, tinted in code. The status column is what the render of 2026-12-08 shows.
 
-## Assets
+The real page is a picture, so most of it is light. Render only what has an edge you can see at 1:1: rim, floor joints, lip and ring. Dots and ribs are 1 to 5 px wide; a modelled hole of that size shows no wall, so a mask and the kit draw them. The layers, from the far end to the viewer:
 
-- Pre-build kit ([manifest](../../../../../assets/clusters/amg_mbux_supersport/prebuild/manifest.json)): `fire_jet_band` (kept, the jet's glow body at low strength), `horizon_haze` (kept, fog at the tunnel's end), `fuse_sparks` (passed at 1:1, not used: sparks are primitives), `fuse_line` and `flame_front_loop` (rejected at 1:1: the real line is a smooth plasma ribbon and the wall a smooth arc), `blue_perforated_panel` (master only). Deferred to the thread: the halftone dots, ribs and scales, procedural.
-- Recipe: [amg_mbux_supersport.rs](../../../../../tools/asset-forge/src/recipes/amg_mbux_supersport.rs) is empty on `main`; the branch's recipe makes the ComfyUI hills (`sdxl_plate.json`, screened into the halftone) and the Blender tunnel relief through the hero library (`Scene`, `Frame::envelope(&frame::COCKPIT)`, `mat::anodised`/`brushed`/`polished`, `Part::extrude`). It also writes `tunnel_ao.png`, which the dash does not load.
-- Commands: `cargo run --release -p asset-forge -- --lane cloud --masters amg_mbux_supersport build --set amg_mbux_supersport`; the kit: `cargo run --release -p asset-forge -- --lane cloud prebuild amg_mbux_supersport`. Queue each with `gpu-lock run --lane cloud`.
-- Masters (HANDOVER.md): `hills_raw.png` (6144×2560 SDXL panorama), `hero_amg_mbux_supersport_tunnel\` (beauty 0..2 at 2880×1120, normal, height, depth, AO), `board_v1..v3\`, `prebuild\`, `references\`. They go to `D:\FH6\dashes\amg_mbux_supersport\masters\`; Google Drive `FH6 WheelDash v2 - 4K Masters\amg_mbux_supersport\` is the fallback. The Drive set is mixed (panel 47): tidy it and list it in the handover.
-- Cloud spend: not recorded yet; add `asset-forge cloud spend` and `cloud down` to the handover.
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Hills | flat shapes, two ridges a side, seen through the wall | a lit blue ridge line, brightest at the rim, sinking to the horizon; black below | `hills_left.png`, `hills_right.png`; `HILLS_RECT` ends at 596 px, widen it to 720 | inside the rim only, almost invisible | the ridge reads at 960x540 on both sides of the rim |
+| Ground outside the rim | black, with dots | dots under 0.02 that fall to black at 720 px | the floor's mask | missing | no edge against the glass |
+| Wall | dark glass: black in the plate, no panel, no brushing | in code: a smooth blue glow that is gone about 65 px inside the rim, and the fire's orange through the dots | `dots_wall.png`, a mask from the recipe | wrong: lit `mat::anodised` panels, a seam at 12 o'clock | under 0.006 between the dots ahead of the fire |
+| Ribs | light, not hardware | hairlines, live from the scale | none | wrong: 13 `mat::brushed` ribs, over the crown too | each on its short tick |
+| Floor | long strips of gloss over black, `mat::piano_black()`; a centre joint and four a side (counted on the photo's left half) | each joint a dark groove with one lit edge; brightest at the viewer, black at the far end; the front edge bends down into a blade past each rim | `dots_floor.png`, finer than the wall's | flat blue gradient in code over `mat::anodised`, three joints a side | the grooves have a wall, and the fire's foot shows in the gloss |
+| Front lip | the strips' cut ends: a `mat::polished` edge over a `mat::matte` face | two hairlines 5 to 7 px apart with a dark face between them | none | missing | the lip has a thickness at 3x |
+| Rim | a polished tube: `Part::mesh` with one `Mesh.mats` slot for each band (`mat::polished`, `mat::brushed`, `mat::matte`) | from the inside out: a lit edge of 3 to 5 px, a dim body, a dark ledge, a hairline about 18 px outside the lit edge (0.44, 0.03 and 0.24 on the SL 55); gone at the tip | none | two hard teal bands in code over one `Part::extrude` bevel | four tones at 3x, under 0.01 at the tip |
+| Gear opening | a black well behind a polished ring, `Part::bezel`. No photo has a ring here: it is ours, for the shift cue (RL20) | the ring lit blue from the tunnel, the inside black | none | reads as brown rings | black inside, blue on the ring |
+| Arc rails | two dark rails, `mat::anodised` at 0.08 | one hairline; the photos show little more than the ticks | none | built | the rail is quieter than its ticks |
+| Fire light on the metal | no part of its own: one more light pass with the fire at the scale's end, for rim, lip and ring | orange on the side that faces the fire, blended in as the walls come near | none | missing | the walls light the tunnel they stand in |
+| Glass pane | dead-front black glass, made by orch-scrim, not in this recipe | nothing falls on live data | none | see TASK.md | no seam |
 
-## Penpot
+**Draw order in code.** The fire's light on the walls as gradients; `dots_wall.png` once over it with `BlendMode::Multiply`; with `BlendMode::Add` the blue glow and the hills; the ribs; the rim plate; the floor with its mask and the fire's tail; front and lines in the `LayerOptions::bloom()` layer; last the scale, the numbers, the gear and the speed. This replaces `draw_wall_dots` and `dot_rows`. The mask stands still, so no dot crawls on the limiter. Not proven: the GPU time of that wide multiply. Measure it in the first build against today's 0.28 to 0.37 ms.
 
-Page `07 · AmgMbuxSupersport` (`347e5ae2-9e0b-80b1-8009-039ab96ca3ef`) in the master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`. IDs as the branch's `README.md` and `HANDOVER.md` record them:
+## Motion plan
 
-| Board | ID |
-|---|---|
-| v1 · 01 idle / 02 / 03 / 04 / 05 motion notes | `347e5ae2-9e0b-80b1-8009-039d00b23109`, `…039d3565c1ab`, `…039d38b57107`, `…039d3c31af94`, `…039d8eb1d71c` |
-| v2 · 01 / 02 / 03 / 04 | `347e5ae2-9e0b-80b1-8009-03a02ede3ed6`, `…03a0327b599f`, `…03a03648412d`, `…03a03a859dc7` |
-| v3 · 01 / 02 / 03 / 04 | `347e5ae2-9e0b-80b1-8009-03a8ee595be1`, `…03a8f3c502fe`, `…03a8f93273e6`, `…03a8ff2f2124` |
-| v4 · 01 idle | `10456061-031e-800e-8009-04d5feb30265` |
-| v4 · 02 mid cruise | `10456061-031e-800e-8009-04d605004fda` |
-| v4 · 03 redline | `10456061-031e-800e-8009-04d60ff30bbb` |
-| v4 · 04 drift braking | `10456061-031e-800e-8009-04d61b2b1971` |
-| v4 · 05 motion and signature moments | `10456061-031e-800e-8009-04d6ceaee8d1` |
-| v5 · 01 idle | `545af598-83ec-8012-8009-0652c4b5b9e9` |
-| v5 · 02 / 03 / 04 | recorded in HANDOVER.md only as suffixes `…06527b952450`, `…0652d581089b`, `…0652ec434f48` |
+A constant marked (guess) has no source: replace it from the owner films (TASK.md, "While you wait").
 
-How to write: [PENPOT.md](../../../../../docs/design/PENPOT.md). On 2026-12-01 only the 03 board of v5 was saved as a PNG; the thread started exporting the rest after the Penpot writers came back that day, and whether all of them landed is not recorded. Export every board to `D:\FH6\dashes\amg_mbux_supersport\boards\`.
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Fire walls | rpm with its rate | token `needle` spring with 0.01 s of lead, reset when it crosses the data; dips under 120 rpm inside the gate are held for 0.1 s | kit | built |
+| Ribs, scale line and numbers | the walls' one value | none, because light has no inertia: a rib turns from blue to orange and a number from blue-grey to white as the front reaches it (GT 63, CLE 53), and back 120 rpm lower (token hysteresis). 0 and 1 are lit on every drive, so they stay under the 0.20 cap | kit: `Shape::arc`, `Painter::number` | numbers built, but passed ones fade inwards; ribs to board, then build |
+| Tail, warm strip and ribs on the floor | the walls' one value (IM2) | none of their own | kit | to board, then build |
+| Red gate | `shift_rpm`, `on_limiter`, `no_shift_cue` | on at once, off 120 rpm lower | kit | built; shift and limiter look the same |
+| Ripple along the lines | throttle, revs | phase speed 0.25 + 1.6 x rev share (guess). On the car each press of the pedal makes the flames flare ([evo on the C 63](https://www.evo.co.uk/mercedes/c63/205529/mercedes-amg-c63-s-e-performance-2023-review)); ours bursts from 1 to 0 in 0.4 s when the throttle rises faster than 4 a second (guess) | kit, 28 samples | built, at half the real thickness |
+| Orange glow in the tunnel | throttle | `Smoothed`, 0.15 s. On the car a rev-match blip stays orange-red for about half a second (`RESEARCH.md`, "Driving frames") | kit | built; its fade is shorter than the car's |
+| Sparks | throttle, lateral G | 24 at most, 6 + 40 x throttle a second, life 0.35 to 0.70 s (guess); none with reduced flash | kit | built |
+| Torque and power arcs | power, power over revs | token `ribbon` spring; peaks held 0.15 s; figures held by 3 kW and 3 N·m | kit | built; the power arc steps 1 px a frame on the limiter |
+| Gear change | gear | rings 0.18 s up, flare 0.12 s down; neighbour gears roll 0.1 s, show 0.3 s, fade 0.15 s (proposals; the real strip is in "Driving frames") | kit | built; rings to start from the lit portal |
+| Lane dashes | speed | scroll by distance driven. No photo has white dashes: open question in TASK.md | kit | built |
+| Horizon and hills | lateral and long G; throttle x rev share | rolls and lifts; their light eases over 0.4 s | sprites | built |
+| Light on rim, floor and ring | lateral G | `VirtualLight` between the keys -160, -135 and -110 degrees | plate, 3 keys | built |
+| Limiter flare on the red ends | `sig.limiter_held` (PR 183): on with the limiter and for 0.5 s after it | one steady rise in 0.12 s with `LimiterCue`, as `retro_cyber` has it (proposal) | kit | to board, then build |
 
-## Review commands
+## Reuse
 
-Run from the repo root of the branch worktree. `VR="cargo run --release -p visual-review --"`.
+- `common::HeroGear`, `TabularSpeed`, `VirtualLight`, `common::shift::LimiterCue`, `label` for the logo row.
+- `prebuild/` holds `fire_jet_band` and `horizon_haze`, both in use. Four other files there are not used.
+- A second tunnel render of 2026-12-10 is in `D:\FH6\dashes\amg_mbux_supersport\masters\night-forge-2026-12-10\`: same recipe, same seam, no Asset check on record. Do not ship it.
+- AmgMbuxSuperscreen has its own tunnel and its own halftone: share the rim recipe and the mask function, not the look.
 
-| Command | Lock lane |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster AmgMbuxSupersport` | `gpu.lock` (local card) through `gpu-lock run`; the build through `--lane build` |
-| `$VR glance mockups/AmgMbuxSupersport/<state>_cockpit.png --anchor cockpit` with zones for gear, speed, torque, power, the red gate, `M`, "x1000/min", "MODEL" | none (CPU) |
-| `$VR probe` on the floor (chroma and hue against the photos) and on each label | none |
-| `$VR sheet` of `D:\FH6\dashes\amg_mbux_supersport\research\references\gt63_c192_supersport_idle_01.jpg` (and the SL 63 photo) beside `02_mid_cruise.png@cockpit`, both orders, plus `--blur 8` | none |
-| `$VR tiles … --zoom 3` on the tunnel wall and rim (are the materials nameable) | none |
-| `$VR flash mockups/AmgMbuxSupersport/sequence --frames 30-41`, `$VR motion mockups/AmgMbuxSupersport/sequence` (wall bounce, gear strip) | none |
-| `$VR static` over the four states and the sequence; `$VR stretch`; `$VR cvd` | none |
-| `$VR blind mockups/AmgMbuxSupersport --seed <n> --anchor cockpit --mask <logo zone>` | none |
-| `$VR sheet` beside `AmgMbuxSuperscreen` and every finished AMG dash | none |
-| `cargo test -p fh6-clusters amg_mbux_supersport` (twice, no golden rewrite) | `--lane build` |
-| `FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters amg_mbux_supersport` on lavapipe in WSL; the local Vulkan switch is never committed and is undone after | the WSL run (queued through `gpu-lock` by this thread as "lavapipe goldens amg_mbux_supersport") |
-| `cargo test -p fh6-clusters --test dash_gates` | `--lane build`, no GPU |
-| live bench: `mock-udp --scenario bmw_m4_cs` + `FH6_WheelDash --demo --cluster AmgMbuxSupersport --stats --bench-seconds 60 --bench-out mockups/AmgMbuxSupersport/live_bench.md`, a scaffold baseline, and the `parked` scenario | `gpu.lock`; tell TJX first, it draws on the main display |
-| `preview-export --osd` (carousel, brand logo on car change, custom name, the `AmgMbuxSupersportCentre` option) | `gpu.lock` |
+## Commands
 
-View: cockpit only.
+Run each through its lane (shared rules). `visual-review.exe` in `%USERPROFILE%\Documents\Dash_Tools\bin\` needs none.
 
-## Who to ask, and the asset gate (2026-12-09)
+```
+cargo test -p fh6-clusters amg_mbux_supersport
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters amg_mbux_supersport build --set amg_mbux_supersport
+cargo run --release -p preview-export -- --cluster AmgMbuxSupersport --out D:\FH6\dashes\amg_mbux_supersport\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\AmgMbuxSupersport\held_sequence --frames 45-71
+```
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
+## Gaps
 
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
-
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+- The near-black blue shows bands. A dither in the kit's last pass would help every dark dash: ask the coordinator.
+- No light pass split by lamp in the hero library, which the fire light needs. The Bugatti recipe on its branch has one.
+- The knee for baked highlights, `img::cap_highlights`, is in commit `2e3b1a14` and not on `main`. The rim needs it.
+- `visual-review` cannot straighten a photo taken from the side, so photo and render are compared by ratios, not laid over each other.
+- Gear 10, the G-force page and the engine page were never rendered for review.
