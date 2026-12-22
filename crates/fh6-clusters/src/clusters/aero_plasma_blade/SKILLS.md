@@ -1,80 +1,76 @@
-# AeroPlasmaBlade: skills, tools and reuse
+# AeroPlasmaBlade: skills, Blender plan and motion plan
 
-The root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU lock and build lock rules (section 5); the phase list is in [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step of CLUSTER_PROMPT.md | Load | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) | Freeze expectations: a 55° delta in perspective across the hood, a discharge along both leading edges, vortex spirals at shift, readable in daylight. |
-| 1. R&D | web search, built-in browser | Start from [RESEARCH.md](RESEARCH.md). Read NASA TN D-3767 Figs 6 and 9 for K_p and K_v; search delta-wing sideslip vortex asymmetry; cite a textbook for the starting vortex and the 343 m/s Mach constant; confirm which file is the Wikipedia plasma-glow photo (ref 8); check B612 Mono is in `assets/fonts/`. Fetch the remaining references next to the five already in `D:\FH6\dashes\aero_plasma_blade\research\references\`. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (`KPR1`–`KPR5`) | No pre-build kit. Inventory the shared parts below. |
-| 2. Penpot | Penpot copy from `gpu-lock take --lane penpot`, `driver-glance-and-motion-audit` | Page `07 · AeroPlasmaBlade`, hood only. Decide RESEARCH.md §9 items 1 (18.24° view), 3 (leading-edge vortices), 4 (discharge colour), 5 (one-sided halo), 7 (crown strip span) and 10 (burst station). |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (`KPR8`, `KPR9`), `comfyui-hero-textures` | `dbd_filament_band_luma` (4096 × 512) and `dye_filament_luma` (2048 × 256), greyscale dressings only (RESEARCH.md §8). Raw material only. |
-| 4. Blender | `blender-hero-assets` | `delta_planform_kapton_strip`: copper electrode on amber Kapton over black glossy dielectric at the 18.24° view, rest and two G-swing keys; the hero library has no polyimide material yet, so add it there. |
-| 5. First build and direction check | `fh6-visual-review` (DC lines), `cold-reviewer` agent, `automotive-hardware-parity` (`AHP1`–`AHP7`, `AHP11`), `optical-oled-physics-audit` (`OOP1`–`OOP4`, `OOP11`, daylight hood contrast), `driver-glance-and-motion-audit` (`DGM1`, `DGM2`, `DGM8`, `DGM10`, `DGM15`), `design:design-critique` | Reference: the ONERA water-tunnel photograph and the DBD photos; compare with `AeroSmokeTunnel` if it exists by then. |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | Edges and spirals as SDF in chunks of at most 8 segments; the winding from a LUT. |
-| 7. Verify | `rust-testing`, `gpu-lock` | Goldens on lavapipe in WSL ([docs/goldens.md](../../../../../docs/goldens.md)), hood only. |
-| 8. Product page | `preview-export` | `mockups/AeroPlasmaBlade/index.html`. |
-| 9. Handover | [HANDOVER_TEMPLATE](../../../../../program/HANDOVER_TEMPLATE.md) | Departures: the 18.24° view, the maths row wording, leading-edge vortices, the incidence MODEL. |
-| 10. Closing review and panel | all of the above plus `design:accessibility-review`, `rust-review`, `requesting-code-review`, the six panel agents and `review-panel-checker` | Panel hat for the design director: 3C. |
+| Board r4 | `fh6-hmi-design-rules`, `driver-glance-and-motion-audit`, `instrument-motion`, `penpot` MCP on one writer | Draw every state over a bright sky and over black. A vector board proves neither glass nor foil: put an early render of the wing on the same sheet |
+| ComfyUI texture | `comfyui-hero-textures`, `kit-and-prebuild-reuse-gate` (KPR8, KPR9) | `dbd_filament_band_luma` only: the grain of the discharge, never its shape |
+| Blender parts | `film-grade-hardware`, `blender-hero-assets` | The table below. References 07 and 08d beside every crop; 17 is another discharge |
+| Code | `rust-best-practices`, `instrument-motion` | One quad per pad; coils and flow lines in short chunks of at most 8 segments; the coil from its formula |
+| Verify | `fh6-visual-review`, `optical-oled-physics-audit` (daylight bonnet) | Glance over the sky and over black, static, held limiter |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3C) | Run by orch-sci-fi |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `common::shift` (`ShiftLights`) for the 16-pod crown strip; the `shift_led_32_off` / `_on` sprites of PREBUILD.md for the 34 px pods only if the board accepts the size.
-- `common::hero_gear`, `common::speed` (`TabularSpeed` with the 0.6 hysteresis), `common::label` (`MicroLabel` for the Mach label, `LogoZone`).
-- `common::ribbon::PathRibbon` or chunked segments for the edges and streamlines (long polylines are costly; CLUSTER_PROMPT "Lessons").
-- `fh6_kit::perspective` for the 18.24° camera; `common::VirtualLight` for the G light on rims and spars.
-- `fh6_kit::Hysteresis` for the discharge step and the speed.
-- ChronoEventHorizon's `accretion_shear_filaments` may be trialled as a dressing inside the discharge band, never as the figure; `antiglare_matte_grain` does not suit (no screen face).
-- `review.rs` for the hood states and sequence.
-- Library gaps named in RESEARCH.md §8: `dbd_filament_band_luma` (ComfyUI), `delta_planform_kapton_strip` (Blender, with a new polyimide material), `lamb_oseen_winding_lut` (computed, 1024 × 1), `dye_filament_luma` (ComfyUI).
+Nothing is rendered yet. The hardware is the electrode, the film, the fuselage and the chevron; the glass is live in the kit. Render at twice the size of the 1760 x 400 envelope, all still parts in one scene, with three light keys blended by lateral G. Give each metal its real colour and lower the exposure (start at -4 stops), then a knee so that no highlight passes 0.35 and each glint's p95 stays at 0.20 or under.
 
-## Assets
+Scale (a proposal for r4): a glow 14 px wide stands for the 3.8 mm of reference 07. Then 1 mm is 3.7 px, a pad is 7 px wide, and foil has no thickness to see. The parts stand in the order of their layers, from the bottom.
 
-- Pre-build kit: none.
-- Recipe: [aero_plasma_blade.rs](../../../../../tools/asset-forge/src/recipes/aero_plasma_blade.rs), empty body today.
-- Build: `cargo run --release -p asset-forge -- --lane cloud --masters aero_plasma_blade build --set aero_plasma_blade`, queued with `gpu-lock run --lane cloud`.
-- ComfyUI: the two filament dressings. Blender: the Kapton electrode strip. Computed: the winding LUT.
-- Masters go to `D:\FH6\dashes\aero_plasma_blade\masters\` (Google Drive `FH6 WheelDash v2 - 4K Masters\aero_plasma_blade\` is the fallback). Runtime files go to `assets/clusters/aero_plasma_blade/` with an `ASSETS.md` row each.
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Wing | smoked glass, polished, thin: `fh6_kit::OpticalGlass` on one `Shape::Polygon`; only the curve in the nose needs short segments, enough to keep it within half a pixel (r3's S-curve took 21 a side) | sharp rim, one reflection that ends on the wing | none | tinted panel on r3; live in the kit | the sky is visible through it, darker. It does not bend: with `Refraction::OwnLayers`, the default, the game shows through as it is |
+| Covered strip | copper under the film, one piece along the whole edge, 14 px wide, all of it on the inner side of the pads | no gleam; its outline shows through the film as a step in tone | faint brush grain | to render; missing from r3 | the tones of reference 07: dark brown where nothing lies below (sRGB 93, 35, 9), red-brown under two layers of film (116, 42, 9), gold under one (203, 157, 14) |
+| Film | amber polyimide, clear gloss over a dark base, opaque, from the pads to 4 px past the covered strip | one soft reflection that ends on the part | none | to render; the hero library has no polyimide | amber only where the light falls, near black elsewhere; no sky through it |
+| Pads, 20 an edge | copper foil, 7 px wide, 4 px apart, rounded ends: `Part::extrude` with `mat::brushed`, roughness about 0.34. Write each outline in scene coordinates: `Part::rotated` turns the grain with the pad | a bright hairline on both cut edges, and a dark line half as wide as the pad on the inner side; never a round bar | brush grain in one straight direction for all 40 | to render, along the edge of r4, curved in the nose and straight after it (the one straight strip in RESEARCH.md 8 does not fit) | beside reference 07: cut sheet metal, not a drawn line; the unlit pads can be counted |
+| Feed holes | a plated hole of 3 px at the outer end of each pad | a ring that gleams on one side | none | to render, if r4 passes it | one per pad |
+| Fuselage behind the figures | black lacquer, or black titanium (`mat::machined_alu` at .085, .086, .096), crowned so that its flat is not one value | a rolled border with a lip and a dark ledge; a shadow onto the glass | none | flat black shape on r3; to render | edge tones change along the outline; nothing brighter than 0.05 behind the figures (proposal) |
+| Apex chevron | a small clear lens in a dark metal seat: `mat::led_cap`, lit from the emission pass | a glint and a lit far edge; its light falls on the copper beside it | none | two grey lines on r3; to render, lit and unlit | a lens with depth, lit part at most 42 px with its glow |
+| Discharge | light, not hardware: brightest at the pad's edge, then a plateau and a soft end; on the film only | its colour lies on the pads' cut edge and on the glass rim | `dbd_filament_band_luma`, 4096 x 512, seamless. At twice the size one tile is 2048 px long, more than both edges together while each stays under 1,024 px (943 on r3), so nothing repeats | flat bars on r3; to make | uneven beads on the edge of the metal, 5 to 7 px apart, as in reference 08d |
 
-## Penpot
+## Motion plan
 
-- Page `07 · AeroPlasmaBlade` in the master file (see [PENPOT.md](../../../../../docs/design/PENPOT.md)); page and board IDs: not recorded (no board yet).
-- Export every board to `D:\FH6\dashes\aero_plasma_blade\boards\`.
+There is no code yet. Every row is a proposal from RESEARCH.md, the tokens and the motion skill.
 
-## Review commands
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Discharge | raw `rpm` | no spring: light has no inertia, and a real one lights within one cycle of a supply of 3 to 15 kHz (RESEARCH.md 3 and 4.4). Whole pads, 20 a side, from the tips to the apex, held by one step of hysteresis | one `ImagePaint` quad of the texture per lit pad, laid on the film from the pad's inner edge and turned with `Painter::rotate_about`; check in the nose that one step leaves the curve by half a pixel at most, as on r3. Not `Painter::glow`, which spreads to all sides | proposal |
+| Glow width | boost | 10 px, up to 14 px at the highest boost seen; 10 px on cars without boost; `Smoothed`, 0.10 s. A real discharge reaches further in line with its voltage (RESEARCH.md 4.4). It replaces the brief's core brightness, which would compete with the shift look | the width of the quads | proposal |
+| Shift look and coils | `shift_rpm`, off when `no_shift_cue` | on the exact frame, steady; coil r = √(Γt ÷ 2πθ) with a finite core, three turns, radius 44 px, centre (1920 ± 510, 1804), the core height of 10 degrees of incidence (RESEARCH.md 11.7). It stands still: never turn it like a wheel, because the air at half the radius goes round four times as fast | kit polylines | proposal |
+| Limiter | `on_limiter` only | the chevron, dark until then, at 10 Hz, lit on its first frame; 2 Hz breath with reduced flash; simply lit in Steady. On the same frame the coils burst: half as wide again, four dashes a turn, steady (sizes to settle on r4) | sprite pair; kit polylines | proposal |
+| Flow lines | `Signals::slip_deg` (already smoothed over 80 ms) | screen angle atan(tan β ÷ sin 17.55°), β clamped to ±35°; hidden below 5 m/s with a 120 ms fade | kit hairlines, 1 px on a black line | proposal; drawn on r3's drift board |
+| Dashes on the flow lines | distance travelled, or speed added up over time until the offset is confirmed | move at the car's speed, backwards in reverse | kit | proposal |
+| Wing tips | nothing | no droop: the pads are one baked plate that cannot bend, r3 does not show it, and the packet offset of the suspension travel is not confirmed. Name it in the handover | none | left out |
+| Light on copper, lacquer and glass | `g_lat` | one light, token `light` (0.150 s, critically damped) | three keys, and the glass's light direction | proposal |
+| Gear, speed | `gear`, `speed` | `HeroGear`; `TabularSpeed` with 0.6 hysteresis | kit text | proposal |
+| Upshift | `gear` | the discharge falls with the rpm. The chevron stays dark: it belongs to the limiter. The 80 ms re-strike of RESEARCH.md 7 is left out: it would hide the live revs | sprite | proposal |
+| Start-up | first race start | sweep up in 0.35 s, back in 0.30 s, never under the live value | kit | proposal |
 
-| Command | Lane |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster AeroPlasmaBlade` | local `gpu.lock` via `gpu-lock run` |
-| `cargo test -p fh6-clusters aero_plasma_blade` (goldens on lavapipe in WSL, hood) | build lane; lavapipe per `docs/goldens.md` |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane, no GPU |
-| `VR="cargo run --release -p visual-review --"`; `$VR glance mockups/AeroPlasmaBlade/hood_<state>.png --anchor hood --zone gear:... --zone speed:...` | none (CPU) |
-| `$VR tiles mockups/AeroPlasmaBlade/hood_02_mid_cruise.png` (the hood envelope at 1:1, two tiles) | none |
-| `$VR static mockups/AeroPlasmaBlade/hood_01_idle.png ... hood_04_drift_braking.png mockups/AeroPlasmaBlade/sequence` (rims and ticks ≤ 0.20) | none |
-| `$VR flash mockups/AeroPlasmaBlade/sequence --frames 30-41` (only the crown strip flashes) | none |
-| `$VR motion`, `$VR cvd`, `$VR stretch` | none |
-| `$VR sheet` of the hood `02_mid_cruise` render beside every finished Sci-Fi dash and `AeroSmokeTunnel` (sibling check) | none |
-| Live bench: `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster AeroPlasmaBlade --stats --bench-seconds 60 --bench-out mockups/AeroPlasmaBlade/live_bench.md` with `mock-udp` | local card, tell TJX first |
+## Reuse
 
-View: hood only.
+- `common::hero_gear::HeroGear`, `common::speed::TabularSpeed`, `common::VirtualLight`, `common::label::logo_zone`, `common::glass_plate::legibility_halo` for thin figures over the sky.
+- `common::shift::ShiftLights` for its latch and strobe timing only, not its strip.
+- The hood lesson of Gt7HoodPro: a 2 px black line is too thin round thin digits; use a soft outer ring too (RESEARCH.md 11.8).
+- Not needed: the winding table and `dye_filament_luma` of RESEARCH.md 8. The coil is a formula and the flow lines are 1 px (RESEARCH.md 11.4).
 
-## Who to ask, and the asset gate (2026-12-09)
+## Commands
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
+Run each through its lane (shared rules).
 
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+```
+cargo test -p fh6-clusters aero_plasma_blade
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters aero_plasma_blade build --set aero_plasma_blade
+cargo run --release -p preview-export -- --cluster AeroPlasmaBlade --out D:\FH6\dashes\aero_plasma_blade\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\AeroPlasmaBlade\held_sequence --frames 45-71
+```
 
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+## Gaps
+
+- The hero library has copper (`metal::COPPER`) and no polyimide film. Add it in the dash's recipe and name it in the handover.
+- Nobody has tested `OpticalGlass` on a 1700 px wing, for look or for cost. A polygon costs more with each point (`docs/kit/README.md`): r3's edge has about 45, the new one needs fewer. The budget is 0.5 ms for the whole dash.
+- The metal on reference 07 is not named and photographs paler than copper (sRGB 224, 197, 156). Compare `metal::COPPER` under our own light first.
+- No source read so far gives the incidence at which the vortex of a 55 degree wing bursts at the rear edge; the 19 degrees are for 65 degrees of sweep.
+- Which side of the car a positive `slip_deg` means is not confirmed in the real game.

@@ -62,15 +62,17 @@ mod hardware;
 
 use crate::common::gball::felt_force;
 use crate::common::hero_gear::HeroGear;
+use crate::common::label::{
+    keyline_number, keyline_offset, keyline_text, keyline_width, Keyline, KEYLINE_ALPHA, KEYLINE_MIN,
+};
 use crate::common::speed::TabularSpeed;
 use crate::common::VirtualLight;
-use core::f32::consts::TAU;
 use fh6_kit::cluster::Setup;
 use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::{
     vec2, Align, BlendMode, Bloom, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Gradient, LayerOptions,
-    Layout, Logo, Paint, Painter, Palette, Rect, Shape, Signals, Smoothed, SpeedUnit, Spring, Strobe, Stroke,
-    TextStyle, Tokens, VAlign, Vec2,
+    Layout, LimiterStyle, Logo, Paint, Painter, Palette, Rect, Shape, Signals, Smoothed, SpeedUnit, Spring, Strobe,
+    Stroke, TextStyle, Tokens, VAlign,
 };
 use geom::{rect, Geom, HOOD};
 use hardware::Sprites;
@@ -161,16 +163,6 @@ const TILE_MARGIN: f32 = 10.0;
 /// The tile's face brightens on the frame the driver takes the gear (a click of light, kept
 /// below the gear's own light so the new gear leads).
 const FLASH_ALPHA: f32 = 0.4;
-/// Hood keylines (tokens `type.keyline`: a black ring round the strokes, never a box, alpha
-/// 230): the ring's width per cap height, its narrowest and widest, and its coverage.
-const KEYLINE_PER_CAP: f32 = 0.1;
-const KEYLINE_MIN: f32 = 3.0;
-const KEYLINE_MAX: f32 = 8.0;
-const KEYLINE_ALPHA: f32 = 0.9;
-/// The rings of a keyline: copies, radius in keyline widths and coverage, the outermost first.
-/// The gear and the speed add a wider, soft ring, so their edge holds over a sunlit road.
-const KEYLINE_HARD: [(usize, f32, f32); 1] = [(8, 1.0, KEYLINE_ALPHA)];
-const KEYLINE_SOFT: [(usize, f32, f32); 2] = [(12, 1.7, 0.25), (8, 1.0, KEYLINE_ALPHA)];
 /// The speed's synthetic weight: Michroma has one weight, and its thin strokes faded before
 /// the side groups in the squint view.
 const SPEED_WEIGHT: f32 = 0.3;
@@ -222,6 +214,8 @@ struct RevBar {
     over: bool,
     /// On the limiter (`Signals::on_limiter`) the whole bar strobes.
     limiter: bool,
+    /// The driver's limiter style; set before each update.
+    style: LimiterStyle,
     /// Seconds on the limiter (wrapped at 1 s, a whole number of strobe and breath periods);
     /// `None` off it.
     since: Option<f32>,
@@ -232,7 +226,8 @@ impl RevBar {
     /// shift point, strobing only on `Signals::on_limiter`. The frame that reaches the limiter
     /// reads 0 on the strip's clock, so the strobe starts on its lit phase whatever the app's
     /// clock reads. With `no_shift_cue` (RL17) neither the alert nor the shift state shows; the
-    /// limiter still does.
+    /// limiter still does. In the breath and steady styles the limiter state also holds through a
+    /// bounce off the limiter ([`Signals::limiter_light_on`]).
     fn update(&mut self, sig: &Signals, palette: &Palette, ticks: usize, dt: f32, fresh: bool) {
         // No backlash: the limiter's bounce sits above the shift point, where the whole bar is
         // lit, and inside the 590 rpm alert range a held rpm would draw a pull LEDs behind.
@@ -246,8 +241,10 @@ impl RevBar {
         } else {
             0.0
         };
-        self.limiter = known && sig.on_limiter;
-        self.over = known && (self.limiter || (cue && shift >= if self.over { 1.0 - h } else { 1.0 }));
+        self.limiter = known && sig.limiter_light_on(self.style);
+        // Between two bounces off the limiter the shift state stays: the bar is full and steady.
+        self.over = known
+            && (self.limiter || sig.shift_look_holds() || (cue && shift >= if self.over { 1.0 - h } else { 1.0 }));
         let stage = palette.stages[2];
         self.alert = known && (self.over || (cue && shift >= if self.alert { stage - h } else { stage }));
         // GT7's strip: dark below the alert, lit across the alert range, full while it strobes.
@@ -288,33 +285,34 @@ impl RevBar {
     }
 
     /// The strobe's share of the light this frame (1 off the limiter: the shift is steady).
-    fn level(&self, calm: bool) -> f32 {
+    fn level(&self, style: LimiterStyle) -> f32 {
         if !self.limiter {
             1.0
-        } else if calm {
-            Strobe::breath(self.clock()).max(STROBE_FLOOR)
-        } else if Strobe::LIMITER.on(self.clock()) {
-            1.0
         } else {
-            STROBE_FLOOR
+            match style {
+                LimiterStyle::Strobe if Strobe::LIMITER.on(self.clock()) => 1.0,
+                LimiterStyle::Strobe => STROBE_FLOOR,
+                LimiterStyle::Breath => Strobe::breath(self.clock()).max(STROBE_FLOOR),
+                LimiterStyle::Steady => 1.0,
+            }
         }
     }
 
     /// The colours of the lit run's body and its head LED, in the only colour the bar ever
     /// lights in: GT7's strip is red or dark, whatever the car, so it takes the fixed `warning`
     /// red (as the suggested-gear tile does), never the brand's shift colour.
-    fn colors(&self, pal: &Palette, calm: bool) -> (Color, Color) {
+    fn colors(&self, pal: &Palette, style: LimiterStyle) -> (Color, Color) {
         let red = pal.roles.warning;
         if self.over {
-            let c = red.intensity(self.level(calm));
+            let c = red.intensity(self.level(style));
             return (c, c);
         }
         (red.intensity(TICK_BODY), red)
     }
 
     /// The hot core of every lit LED, which makes the run read as LEDs driven hard.
-    fn core(&self, pal: &Palette, calm: bool) -> Color {
-        pal.roles.ink.intensity(CORE_LIGHT * self.level(calm))
+    fn core(&self, pal: &Palette, style: LimiterStyle) -> Color {
+        pal.roles.ink.intensity(CORE_LIGHT * self.level(style))
     }
 
     fn animating(&self) -> bool {
@@ -419,7 +417,7 @@ pub struct Gt7HoodPro {
     seen_display: FontId,
     sprites: Sprites,
     sig: Signals,
-    calm: bool,
+    limiter_style: LimiterStyle,
     /// True until the first frame: a cluster built mid-race shows what it finds, with no gear
     /// change, pop or sweep played.
     fresh: bool,
@@ -470,7 +468,7 @@ impl Gt7HoodPro {
             seen_display: display,
             sprites,
             sig: Signals::default(),
-            calm: false,
+            limiter_style: LimiterStyle::Strobe,
             fresh: true,
             logo: Logo::default(),
             light: VirtualLight::new(t),
@@ -499,7 +497,7 @@ impl Cluster for Gt7HoodPro {
         };
         let sig = *input.signals;
         self.sig = sig;
-        self.calm = input.reduced_flash;
+        self.limiter_style = input.limiter_style;
         // A user display font (FontChoice.display differs from the role) replaces the numerals;
         // back on the role, the dash's own faces return.
         let display = input.fonts.display;
@@ -522,6 +520,7 @@ impl Cluster for Gt7HoodPro {
         let g = &HOOD;
         let fresh = self.fresh;
 
+        self.rev.style = input.limiter_style;
         self.rev.update(&sig, input.palette, g.ticks, dt, fresh);
         if fresh {
             self.gear.snap(sig.gear);
@@ -565,8 +564,9 @@ impl Cluster for Gt7HoodPro {
             } else {
                 slip >= SLIDE_ON_DEG && moving >= SLIDE_MIN_MS
             };
-        // The limiter lamp is the shared latch on the car's limiter (0.985 in, 0.975 out).
-        self.limiter = self.rev.limiter;
+        // The limiter lamp: the shared latch on the car's limiter (0.985 in, 0.975 out), held
+        // through a bounce off it, so the lamp never blinks (the note under RL13).
+        self.limiter = self.rev.limiter || (finite(sig.limiter_rpm) >= MIN_LIMITER_RPM && sig.limiter_held);
 
         self.light.update(sig.g_lat, dt);
         self.fresh = false;
@@ -629,8 +629,8 @@ impl Gt7HoodPro {
         if n == 0 {
             return;
         }
-        let (body, head) = self.rev.colors(pal, self.calm);
-        let core = self.rev.core(pal, self.calm);
+        let (body, head) = self.rev.colors(pal, self.limiter_style);
+        let core = self.rev.core(pal, self.limiter_style);
         let opts = LayerOptions {
             bloom: Some(ALERT_BLOOM),
             ..LayerOptions::default()
@@ -674,7 +674,7 @@ impl Gt7HoodPro {
             .align(Align::Center, VAlign::CapTop);
         for (i, label) in ["BRK", "THR"].into_iter().enumerate() {
             let pos = vec2(g.slots_x[i], g.slot_label_top);
-            keyline_text(p, pos, label, &style, pal.roles.oled_black, &KEYLINE_HARD);
+            keyline_text(p, pos, label, &style, pal.roles.oled_black, Keyline::Hard);
             p.text(pos, label, &style);
         }
     }
@@ -726,7 +726,7 @@ impl Gt7HoodPro {
             .tracking(LABEL_TRACKING)
             .align(Align::Center, VAlign::CapTop);
         let pos = vec2(g.boost_c.x, g.boost_label_top);
-        keyline_text(p, pos, "BOOST", &style, pal.roles.oled_black, &KEYLINE_HARD);
+        keyline_text(p, pos, "BOOST", &style, pal.roles.oled_black, Keyline::Hard);
         p.text(pos, "BOOST", &style);
     }
 
@@ -811,7 +811,7 @@ impl Gt7HoodPro {
         let bias = tabular_bias(p, &speed);
         let pos = vec2(g.speed_right + bias, g.speed_top);
         let value = self.speed.value().clamp(0, 999);
-        keyline_number(p, pos, value, g.speed_cells, &speed, black, &KEYLINE_SOFT);
+        keyline_number(p, pos, value, g.speed_cells, &speed, black, Keyline::Soft);
         p.number(pos, value, g.speed_cells, &speed, None);
 
         let ink = static_ink(pal.roles.ink);
@@ -825,7 +825,7 @@ impl Gt7HoodPro {
             .tracking(LABEL_TRACKING)
             .align(Align::Right, VAlign::CapTop);
         let unit_pos = vec2(g.speed_right - bias, g.unit_top);
-        keyline_text(p, unit_pos, unit, &unit_style, black, &KEYLINE_HARD);
+        keyline_text(p, unit_pos, unit, &unit_style, black, Keyline::Hard);
         p.text(unit_pos, unit, &unit_style);
         let divider = rect(g.divider);
         p.fill(
@@ -855,7 +855,7 @@ impl Gt7HoodPro {
         p.scoped(|p| {
             p.translate(center + vec2(0.0, dy));
             p.scale(scale);
-            keyline_text(p, at, label, &style, black, &KEYLINE_SOFT);
+            keyline_text(p, at, label, &style, black, Keyline::Soft);
             p.text(at, label, &style);
         });
     }
@@ -1029,54 +1029,6 @@ fn trip_parts(units: f64) -> (i64, i64) {
     (tenths / 10, tenths % 10)
 }
 
-/// The keyline's width for a cap height.
-fn keyline_width(cap: f32) -> f32 {
-    (cap * KEYLINE_PER_CAP).clamp(KEYLINE_MIN, KEYLINE_MAX)
-}
-
-/// Offset `i` of a keyline ring's `n` copies.
-fn keyline_offset(i: usize, n: usize, r: f32) -> Vec2 {
-    Vec2::polar(Vec2::ZERO, r, i as f32 * TAU / n.max(1) as f32)
-}
-
-/// Hood keyline: black copies of a text run in `rings` round `pos`, so it reads over a bright
-/// road or sky. The width follows the cap height.
-fn keyline_text(
-    p: &mut Painter<'_>,
-    pos: Vec2,
-    text: &str,
-    style: &TextStyle,
-    black: Color,
-    rings: &[(usize, f32, f32)],
-) {
-    let width = keyline_width(style.cap);
-    for &(n, k, alpha) in rings {
-        let key = style.paint(black.with_alpha(alpha));
-        for i in 0..n {
-            p.text(pos + keyline_offset(i, n, width * k), text, &key);
-        }
-    }
-}
-
-/// [`keyline_text`] for a tabular number.
-fn keyline_number(
-    p: &mut Painter<'_>,
-    pos: Vec2,
-    value: i64,
-    cells: u8,
-    style: &TextStyle,
-    black: Color,
-    rings: &[(usize, f32, f32)],
-) {
-    let width = keyline_width(style.cap);
-    for &(n, k, alpha) in rings {
-        let key = style.paint(black.with_alpha(alpha));
-        for i in 0..n {
-            p.number(pos + keyline_offset(i, n, width * k), value, cells, &key, None);
-        }
-    }
-}
-
 /// Builds the cluster (the registry's constructor).
 pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
     Box::new(Gt7HoodPro::new(setup))
@@ -1153,11 +1105,11 @@ mod tests {
         for _ in 0..120 {
             rev.update(&signals(8500.0), &pal, 95, 1.0 / 60.0, false);
             assert!(rev.over && !rev.limiter && rev.since.is_none() && rev.count(95) == 95);
-            assert_eq!(rev.colors(&pal, false).1, pal.roles.warning);
+            assert_eq!(rev.colors(&pal, LimiterStyle::Strobe).1, pal.roles.warning);
         }
         // RL13: the limiter strobes, lit on its first frame.
         rev.update(&signals(8690.0), &pal, 95, 1.0 / 60.0, false);
-        assert!(rev.limiter && rev.since == Some(0.0) && rev.level(false) == 1.0);
+        assert!(rev.limiter && rev.since == Some(0.0) && rev.level(LimiterStyle::Strobe) == 1.0);
         // RL17: no warning stage and no shift state in the top gear; the limiter still shows.
         let top = |rpm: f32| Signals {
             top_gear: true,
@@ -1182,14 +1134,14 @@ mod tests {
         // The warning stage: the run lights red-pink from the left, steady.
         rev.update(&signals(8000.0), &pal, 95, 1.0 / 60.0, false);
         assert!(rev.alert && !rev.over && rev.count(95) > 0);
-        let (body, head) = rev.colors(&pal, false);
+        let (body, head) = rev.colors(&pal, LimiterStyle::Strobe);
         assert_eq!(head, pal.roles.warning);
         assert_eq!(body, pal.roles.warning.intensity(TICK_BODY));
         // The shift point: the strobe starts on its lit phase, three frames on, three off at 60 fps.
         let mut lit = Vec::new();
         for _ in 0..12 {
             rev.update(&signals(8690.0), &pal, 95, 1.0 / 60.0, false);
-            lit.push(rev.colors(&pal, false).1 == pal.roles.warning);
+            lit.push(rev.colors(&pal, LimiterStyle::Strobe).1 == pal.roles.warning);
         }
         assert_eq!(
             lit,
@@ -1197,9 +1149,15 @@ mod tests {
         );
         // The dark phase keeps a fifth of the light, so a still never reads as idle.
         rev.since = Some(0.06);
-        assert_eq!(rev.colors(&pal, false).1, pal.roles.warning.intensity(STROBE_FLOOR));
+        assert_eq!(
+            rev.colors(&pal, LimiterStyle::Strobe).1,
+            pal.roles.warning.intensity(STROBE_FLOOR)
+        );
         // Reduced flash: a breath, never below the floor.
-        assert!(rev.colors(&pal, true).1.luminance() >= pal.roles.warning.intensity(STROBE_FLOOR).luminance() * 0.99);
+        assert!(
+            rev.colors(&pal, LimiterStyle::Breath).1.luminance()
+                >= pal.roles.warning.intensity(STROBE_FLOOR).luminance() * 0.99
+        );
     }
 
     #[test]
@@ -1364,17 +1322,28 @@ mod tests {
         let pal = palette();
         let mut rev = RevBar::default();
         rev.update(&signals(8000.0), &pal, 95, 1.0 / 60.0, true);
-        let core = rev.core(&pal, false);
+        let core = rev.core(&pal, LimiterStyle::Strobe);
         assert!(core.luminance() > pal.roles.warning.intensity(TICK_BODY).luminance());
         // On the strobe the core follows the run into its dark phase.
         rev.update(&signals(8690.0), &pal, 95, 1.0 / 60.0, false);
         rev.since = Some(0.06);
-        assert!(rev.core(&pal, false).luminance() < core.luminance() * 0.3);
+        assert!(rev.core(&pal, LimiterStyle::Strobe).luminance() < core.luminance() * 0.3);
     }
 
     #[test]
     fn static_ink_survives_bad_numbers() {
         assert_eq!(static_ink(Color::BLACK), Color::BLACK);
         assert!(static_ink(Color::WHITE).luminance() <= STATIC_LUMA + 1e-4);
+    }
+
+    #[test]
+    fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
+        let lights = |dash: &Gt7HoodPro, pal: &Palette| -> Vec<Option<Color>> {
+            let (body, head) = dash.rev.colors(pal, dash.limiter_style);
+            vec![Some(body), Some(head), Some(dash.rev.core(pal, dash.limiter_style))]
+        };
+        let theme = fh6_core::ClusterTheme::Gt7HoodPro;
+        crate::no_gpu::assert_follows_the_limiter_style(theme, Gt7HoodPro::new, lights);
+        crate::no_gpu::assert_holds_through_a_bounce(theme, Gt7HoodPro::new, lights);
     }
 }
