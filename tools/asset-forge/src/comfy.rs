@@ -98,8 +98,12 @@ impl Comfy {
         net::get_json(&self.agent, &format!("{}/system_stats", self.base))
     }
 
-    /// Queues `workflow` and waits for it; returns every output image's bytes.
+    /// Queues `workflow` and waits for it; returns every output image's bytes. On this PC the
+    /// Blender of this run closes first, so the models get the card.
     pub fn run(&self, workflow: &Value, timeout: Duration) -> Result<Vec<Vec<u8>>> {
+        if self.tag.is_none() {
+            crate::blender::close();
+        }
         let body = serde_json::json!({ "prompt": workflow, "client_id": "asset-forge" });
         let resp = net::post_json(&self.agent, &format!("{}/prompt", self.base), &body)?;
         let id = resp
