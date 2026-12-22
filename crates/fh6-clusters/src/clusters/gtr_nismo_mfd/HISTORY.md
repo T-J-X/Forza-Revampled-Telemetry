@@ -63,3 +63,14 @@ Lead · Design held r5 on the limiter on-phase only: the strobe measured 44x44 p
 - Measured: a shift by one weave repeat differs by 0.066, against 0.186 at a random offset (ratio 0.35, was 0.15). The tile edge steps like any other tow boundary.
 - The classic `carbon_twill` already on main reads as sticks too, so it was not reused.
 - The recipe now honours `--only`. `build --set gtr_nismo_mfd --only face_carbon` rebuilds just the face on the CPU and replaces only its own row in the folder ledger. The Blender EXRs are cached by a fingerprint of the script and its parameters.
+
+## 2026-12-22 · The car wins: board r6, R0 PASS, and new plates
+
+- Asset check sent face v4 BACK a second time (it read as wicker) and withdrew the PASS of the rings and the bezel: held against the photos they did not match the car. Its first carbon list (crowned tows, a drape) was withdrawn too; only its list of 2026-12-22 counts.
+- Lead · Design ruled that the rings, the trim, the numerals and the scale follow the car on the recreation terms: print and scale at one level up to 0.75, metal highlights up to 0.75 through a knee, the red band 0.20 or less. The carbon keeps the normal caps.
+- Board r6 (`D:\FH6\dashes\gtr_nismo_mfd\boards\r6\`) was drawn again from measurements on ref_01, ref_03, ref_09, ref_11 and the Auto Express close-up of the 2014 NISMO (RESEARCH.md section 12). The needle is the instrument. The red teeth, the car's own bar-and-block lamp and the pod's ring light at the shift and hold. On the limiter one tooth flashes white-hot and nothing else moves.
+- **R0 PASS on r6 at 08:42 UTC**, in place of r5.1, with seven small changes that need no new R0: the boost scale of ref_03, solid LCD figures, the pod ring at 60 % on the limiter, lighter rings (at least 0.15 all round, highlights up to 0.75 in two places), one polished inner edge about 5 px wide, and in the compact layout MPH and BOOST at 42 px and the boost figure at 4.5:1. The driver's name never stands there twice.
+- Board r6.1 (`boards\r6_1\`) has all seven, and one more found beside the photo: on the carbon face the light fell at the upper right, where the car has it at the lower left, and the car's red zone there is ticks without a band. Checks in `boards\r6_1\checks\checks.txt`.
+- Carbon face: v5 climbed the wrong way and had resin lines, v6 had square, equal steps that read as pixels at 8x, and v7 has the car's tilted, uneven step ends and its contrast, grain and flecks (table in RESEARCH.md 12.2). Its light is measured off the photo and comes as two plates the dash lays over the tile.
+- The hardware is one Blender scene of swept cross-sections with seven light groups, mixed and toned per material by the recipe. It waits for the graphics card.
+- Builds and tests now run on GitHub (`check.yml`); the asset-forge program comes from the run of this branch.

@@ -293,6 +293,7 @@ Tools · Asset check held the plates and the board against the photos and the bo
 | Blue light at the tooth roots | on the standard carbon face only, not on the NISMO | yes |
 | Red zone, standard face | red ticks only, no band behind them; the band is the NISMO's | yes |
 | Edge of the standard plate | the carbon ends at r 164; a plain satin bevel runs down to the teeth and catches the light from 45° to 92° only (0.08 to 0.11 at r 166, gone at r 180) | yes |
+| Behind the ticks, standard face | carbon again, deeper: linear light 0.001 at the left, 0.006 at the top, 0.030 at 55° and 0.013 at 90° (r 187 to 200) | yes, by the dash as a conic gradient over the tile |
 
 The 2014 NISMO has a red ring behind the ticks; the 2017 and later car (ref_11, ref_13) has a black one with white ticks and a red comb from 7 to 8. The game's cars are the 2020 and the 2024, so the board follows the later car.
 
@@ -308,7 +309,7 @@ The 2014 NISMO has a red ring behind the ticks; the 2017 and later car (ref_11, 
 
 The tows lie flat and are told apart by direction only. The steps climb to the right, their lit ends tilt and no two are the same length. There is no crown, drape or resin line: the lists that asked for a crown and a drape were withdrawn.
 
-The light on it (mean linear light with the print, the needle and the LCD masked out, angles clockwise from the top): a glow at the lower left, 0.038 at 225° and r 105; 0.002 at the top and 0.005 at the right. The cup round the hub (r < 76) is lit the other way round: its wall, from r 46 out, has a crescent of 0.06 at 45° and 0.004 at 180°, its flat floor holds 0.015, and the hub throws an oval shadow over the floor at the right. The recipe's `face_light` and `cup_light` are fitted to these values.
+The light on it (mean linear light where there is no print, green channel because the needle's glow is red, angles clockwise from the top): a glow at the lower left, 0.038 at 225° and r 105; 0.004 at the top and 0.006 at the right. The cup round the hub (r < 76) is lit the other way round: its wall, from r 46 out, has a crescent of 0.065 at 55°, 0.022 at the top, 0.012 at 310° and 0.004 at 180°; its flat floor holds 0.015 and is half as bright at the top; the hub throws an oval shadow over the floor at the right. The recipe's `face_light` and `cup_light` are fitted to these values and stand within 10 % of the photo over each part.
 
 ### 12.3 The Multi Function Meter (ref_03, ref_09)
 - Frame: smooth dark chrome in two steps, a dark glossy outer slope about 9 px wide with a crisp edge, a white crest of 3 to 4 px with a fine second line, then a satin wall lit at the left and the foot. Not brushed, not grey.

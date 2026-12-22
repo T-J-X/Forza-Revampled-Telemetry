@@ -18,3 +18,22 @@ Starting layout, detached parts. Rank 3: a Ø460 tachometer at (0, −20) as a r
 
 - **Board round 3 (2026-12-09, orch-reviewers' R2 review):** the MFM tabs are 1 to 4, then A and B, as on ref_03 (no second "5"). The gear lens is dark blue, so the white digit holds 11.4 to 11.8:1. Every static part (chrome rims, dial numerals and ticks, pod print, MFM labels and ticks, the blue LCD) sits at or under 0.20 (static p95 yes). The MFM is a recessed LCD behind a dim brushed bezel, with a finer boost scale (80 ticks). The PEDALS heading is dropped (ACC and BRK label the bars), and ODO is 26 px. Pending TJX: the default face (orch-retro proposes red, carbon as the OSD option) and the 12-lamp row (orch-retro proposes dropping it). The board's default has no lamp row; the car's own shift cue is used instead, the red 7 to 8 band and its numerals lighting past 6,800 rpm. The lamp row is kept as the option state `03_redline_option_lamp_row`. Open rule question: static print at the 0.20 cap measures about 2 to 4:1 at the glance (ODO 2.2 to 5.1:1).
 - **Decided (2026-12-09):** the face is red; the 12-lamp row is dropped (the real car has none), so the dial's red 7 to 8 band is the shift cue. These replace the "pending TJX" notes above. Static print is settled (project manager, 2026-12-09 01:30 UTC, after TJX: "It gas reviews and orch you done need me do the tasks"): printed scale text stays at or under 0.20 and needs at least 2.5:1 at the glance; live readouts keep 4.5:1, 7:1 for the gear.
+
+## The design now: board r6.1 (2026-12-22, R0 PASS on r6)
+
+This replaces the starting layout and the round 3 notes above wherever they differ. Pictures: `D:\FH6\dashes\gtr_nismo_mfd\boards\r6_1\`. Measurements and the reasons for each departure: `RESEARCH.md` section 12.
+
+| Part | Centre, 4K px | Size | What it shows |
+|---|---|---|---|
+| Tachometer | 1920, 1795 | radius 230 | rpm on the car's scale (0 at -134.4°, full scale at +74.7°), the upshift lamp, speed and trip in the blue LCD |
+| Gear pod | 2248, 1692 | radius 118 | the gear in segments on blue |
+| Fuel pod | 2224, 1899 | radius 95 | fuel |
+| Heat pod | 2399, 1836 | radius 95 | mean tyre temperature, with a tyre as its sign |
+| Multi Function Meter | 1434, 1751 | 466 x 300 | boost large, torque, accelerator and brake, lap clock, page name |
+| Brand plate | 1434, 1953 | 212 x 72 | the car's brand, the driver's name, or both |
+
+- **Rev cue.** At rest the red zone is print, from the car's shift rpm to its limiter. In the last 700 rpm before the shift the lamp's three bars come on in amber, one after another. At the shift the red teeth, the whole lamp and the pod's ring light at once and hold. On the limiter the last piece of the teeth flashes white-hot at 10 Hz, 42 px at most with its glow, and the pod's ring drops to 60 % and holds still. The flash reads `on_limiter`; everything else that changes on the limiter reads `limiter_held`.
+- **Faces.** The NISMO's red band (default) or the standard car's carbon with the blue light at the tooth roots.
+- **Name.** The brand stands on the plate and the driver's name, when one is set, in the bar under the 8. With the logo zone on Name the plate carries the name and the bar stays blank. The carbon face has no bar, so Both puts both on the plate.
+- **Scales.** Full scale is the car's highest rpm rounded up to the next 1,000. Up to 8 every thousand has its numeral in the car's own places; 9 and 10 get smaller figures; above 10 the numerals step by 2 or more.
+- **Compact layout** (1200 x 540, for the car's own opening): boost and its figure, the tach with speed, the gear pod, the heat pod and the plate, laid out again and not scaled down.

@@ -72,9 +72,11 @@ const FACE_ENDS: f32 = 0.10;
 /// the lit tows 0.23-0.34 and 0.30 of it, their flecks 2.15-2.45 and 2.47 times it at the 99th
 /// percentile.
 const FACE_DARK: f32 = 0.44;
-/// The tile's mean in linear light: the dash draws the tile at a light map's brightest value over
-/// this, so the lit carbon has the photo's brightness.
+/// The tile's mean and the brightest light on the carbon, both linear. The dash draws the tile once,
+/// tinted by the second over the first; every light map is measured against that light. The tile's
+/// brightest fleck then stays under 0.35 whichever way the light turns.
 const FACE_MEAN: f32 = 0.201;
+const LIGHT_PEAK: f32 = 0.068;
 /// Half the side of the two light maps, screen px: the whole face, and the cup round the hub.
 const FACE_HALF: f32 = 204.0;
 const CUP_HALF: f32 = 77.0;
@@ -1109,53 +1111,56 @@ fn turned(a: f32, b: f32) -> f32 {
     (a - b + 180.0).rem_euclid(360.0) - 180.0
 }
 
+/// A light round the dial that is brightest at `at` degrees and falls off over `before` and `after`.
+fn lobe(a: f32, at: f32, before: f32, after: f32) -> f32 {
+    let t = turned(a, at);
+    (-(t / if t < 0.0 { before } else { after }).powi(2)).exp()
+}
+
 /// A light on the carbon: the light on the print at `(x, y)` and the glint to add, both linear.
 type Lit = fn(f32, f32) -> (f32, f32);
 
 /// The light on the flat carbon at `(x, y)`, linear, and the glint on the plate's bevelled rim (from
-/// 163 px out), which has no weave. Fitted to ref_01 with the print, the needle and the display
-/// masked out: a streak and a wide glow at the lower left, about a seventeenth of that at the top,
-/// and the bevel lit at the right only.
+/// 163 px out), which has no weave. Fitted to ref_01 where it has no print: a streak and a wide glow
+/// at the lower left, about a tenth of that at the top, and the bevel lit at the right only.
 fn face_light(x: f32, y: f32) -> (f32, f32) {
     let (a, r) = polar(x, y);
     let (dx, dy) = (x + 54.0, y - 89.0);
     let (sin, cos) = (-44.0f32).to_radians().sin_cos();
     let (across, along) = (dx * cos + dy * sin, dy * cos - dx * sin);
-    let streak = 0.0186 * (-(across / 21.5).powi(2) - (along / 95.0).powi(2)).exp();
-    let wide = 0.018 * (-(dx * dx + dy * dy) / (126.0 * 126.0)).exp();
+    let streak = 0.0205 * (-(across / 21.5).powi(2) - (along / 95.0).powi(2)).exp();
+    let wide = 0.0195 * (-(dx * dx + dy * dy) / (126.0 * 126.0)).exp();
     let print = ((184.0 - r) / 30.0).clamp(0.1, 1.0) * (1.0 - 0.85 * img::smoothstep(163.0, 165.5, r));
-    let bevel = img::smoothstep(163.2, 166.2, r);
-    let lit = (-(turned(a, 66.0) / 23.0).abs().powi(3)).exp() * (-(r - 166.4).max(0.0) / 6.8).exp();
-    ((0.0022 + streak + wide) * print, bevel * (0.1 * lit + 0.0022))
+    let bevel = img::smoothstep(163.4, 167.4, r);
+    let lit = lobe(a, 66.0, 17.0, 21.0) * (-(r - 167.8).max(0.0) / 6.2).exp();
+    ((0.0022 + streak + wide) * print, bevel * (0.095 * lit + 0.0022))
 }
 
-/// The light in the cup round the hub, linear, fitted to ref_01: a flat floor out to 46 px, a wall
-/// that catches the light at the upper right, and the hub's shadow on the floor beside it.
+/// The light in the cup round the hub, linear, fitted to ref_01: a flat floor out to 46 px that is
+/// darker at the top, a wall that catches the light at the upper right, and the hub's shadow on the
+/// floor beside it.
 fn cup_light(x: f32, y: f32) -> (f32, f32) {
     let (a, r) = polar(x, y);
-    let t = turned(a, 44.0);
-    let wall = 0.0035 + 0.074 * (-(t / 50.0).powi(2)).exp() + 0.0054 * (-(turned(t, -150.0) / 50.0).powi(2)).exp();
+    let wall = 0.0035 + 0.064 * lobe(a, 54.0, 44.0, 48.0) + 0.009 * lobe(a, -35.0, 40.0, 40.0);
+    let floor = 0.0155 * (1.0 - 0.6 * lobe(a, 0.0, 45.0, 45.0));
     let on_wall = 1.0 / (1.0 + (-(r - 46.0) / 1.4).exp());
     let shadow = ((x - 26.0) / 33.0).hypot((y + 4.0) / 32.0) - 1.0;
     let clear = 1.0 - 0.96 / (1.0 + (shadow * 34.0).exp());
     let rim = 1.0 - 0.6 * img::smoothstep(74.6, 76.6, r);
-    ((0.0155 * (1.0 - on_wall) + wall * on_wall) * clear * rim, 0.0)
+    ((floor * (1.0 - on_wall) + wall * on_wall) * clear * rim, 0.0)
 }
 
-/// A light as a plate to lay over the tile, `SCALE` times its size on screen, and its brightest
-/// value: the alpha takes the tile down to the light at each place, the colour adds the glint.
-fn light_map(half: f32, light: Lit) -> (Img, f32) {
+/// A light as a plate to lay over the tile, `SCALE` times its size on screen: the alpha takes the
+/// tile down from `LIGHT_PEAK` to the light at each place, the colour adds the glint.
+fn light_map(half: f32, light: Lit) -> Img {
     let n = (2.0 * half) as usize * SCALE;
     let at = |i: usize| (i as f32 + 0.5) / SCALE as f32 - half;
-    let field: Vec<(f32, f32)> = (0..n * n).map(|k| light(at(k % n), at(k / n))).collect();
-    let peak = field.iter().fold(1e-6f32, |m, l| m.max(l.0));
-    let map = Img::from_fn(n, n, 4, |x, y| {
-        let (l, glint) = field[y * n + x];
-        let a = 1.0 - l / peak;
+    Img::from_fn(n, n, 4, |x, y| {
+        let (l, glint) = light(at(x), at(y));
+        let a = (1.0 - l / LIGHT_PEAK).clamp(0.0, 1.0);
         let v = img::srgb_encode(glint / a.max(1e-3));
         [v, v, v, a]
-    });
-    (map, peak)
+    })
 }
 
 /// What each plate is drawn for, for the folder's ledger.
@@ -1229,7 +1234,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         if !wants(name) {
             continue;
         }
-        let (master, peak) = light_map(half, light);
+        let master = light_map(half, light);
         let map = img::box_down(&master, DOWN);
         let bytes = img::save_png(&map, &ctx.abs(&format!("{DIR}/{name}.png")), false, true)?;
         if let Some(masters) = &ctx.paths.masters {
@@ -1237,9 +1242,9 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             img::write_file(&masters.join("plates").join(format!("{name}.png")), &png)?;
         }
         rows.push(format!(
-            "| `{name}.png` | light map, straight alpha | {s}x{s} | {} KB | asset-forge:gtr_nismo_mfd::light_map the light on the carbon, fitted to ref_01; alpha 1 - light / {peak:.4}, box_down {DOWN} | MIT (asset-forge) | {used}: laid over `face_carbon.png` drawn at a linear tint of {:.3}, and turned by lateral G |",
+            "| `{name}.png` | light map, straight alpha | {s}x{s} | {} KB | asset-forge:gtr_nismo_mfd::light_map the light on the carbon, fitted to ref_01; alpha 1 - light / {LIGHT_PEAK}, box_down {DOWN} | MIT (asset-forge) | {used}: laid over `face_carbon.png` drawn at a linear tint of {:.3}, and turned by lateral G |",
             bytes / 1024,
-            peak / FACE_MEAN,
+            LIGHT_PEAK / FACE_MEAN,
             s = map.w
         ));
     }
@@ -1545,16 +1550,20 @@ mod tests {
     }
 
     #[test]
-    fn a_light_map_is_clear_where_its_light_is_brightest() {
-        for (half, light) in [(FACE_HALF, face_light as Lit), (CUP_HALF, cup_light)] {
-            let (map, peak) = light_map(half, light);
+    fn a_light_map_never_asks_for_more_light_than_the_tile_has() {
+        for (half, light, brightest) in [
+            (FACE_HALF, face_light as Lit, 0.03..0.05),
+            (CUP_HALF, cup_light, 0.06..LIGHT_PEAK),
+        ] {
+            let map = light_map(half, light);
             assert_eq!((map.w, map.c), ((2.0 * half) as usize * SCALE, 4));
-            assert!((0.03..0.09).contains(&peak), "peak {peak}");
             assert!(map.data.iter().all(|v| (0.0..=1.0).contains(v)));
             let clearest = map.data.iter().skip(3).step_by(4).fold(1.0f32, |m, a| m.min(*a));
-            assert!(clearest < 1e-3, "clearest {clearest}");
+            let peak = (1.0 - clearest) * LIGHT_PEAK;
+            assert!(brightest.contains(&peak), "peak {peak}");
             assert!(map.get(0, 0, 3) > 0.9, "the corner is closed");
         }
+        assert!(LIGHT_PEAK / FACE_MEAN < 0.35, "the brightest fleck of the tile");
     }
 
     #[test]
