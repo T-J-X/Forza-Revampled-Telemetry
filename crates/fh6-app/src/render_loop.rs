@@ -1379,6 +1379,10 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
                 .record(build_start.saturating_duration_since(wake));
             lp.stats.after_present.record(frame_end.saturating_duration_since(at));
             lp.stats.cpu_frame.record(cpu);
+            if cpu > refresh {
+                // A dash that is built inside its frame, for one. `RUST_LOG=fh6_app=debug` shows each.
+                tracing::debug!(ms = cpu.as_secs_f64() * 1000.0, "a frame took longer than a refresh");
+            }
             if is_dimmed(care.dim) {
                 lp.stats.cpu_frame_dimmed.record(cpu);
             }
