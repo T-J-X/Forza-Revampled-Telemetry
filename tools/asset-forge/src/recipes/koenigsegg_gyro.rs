@@ -36,8 +36,10 @@
 //!   sprite takes the lights at its own levels ([`LEVELS`]), as a photographer lights one part at a
 //!   time.
 //! - The metals keep their real colours and the exposure is turned down three stops; highlights go
-//!   through a knee, never a clamp ([`GRADE`], Lead · Design's terms for this recreation: base at
-//!   most 0.30, highlights at most 0.75). Masters are 16 bit at twice their size on screen.
+//!   through a knee, never a clamp ([`GRADE`]). Masters are 16 bit at twice their size on screen.
+//! - From them the metal is developed about one stop darker ([`develop`]; orch-hypercar 2026-12-22, for
+//!   it was brighter and more even than TJX's film): 95 % of every still part at or under 0.20, its
+//!   brightest point under 0.35. The lime face keeps its own grade ([`lime_grade`]).
 //!
 //! The carbon (ComfyUI, before Blender): a computed 2x2 twill with exact tows, restyled by SDXL
 //! through ControlNet canny so SDXL adds the filaments and resin and never invents the weave, then
@@ -2134,6 +2136,7 @@ fn studio(levels: &Levels, sprite: &str, key: f32, slide: f32) -> Rig {
         hdri_rot: key,
         target: [0.0; 3],
         exposure: EXPOSURE,
+        env: None,
     }
 }
 
@@ -2155,6 +2158,8 @@ fn studio_at(levels: &Levels, turn: f32) -> Rig {
 struct Sprite {
     file: &'static str,
     frame: Frame,
+    /// The share of its light that the metal keeps when it is developed.
+    light: f32,
     what: &'static str,
 }
 
@@ -2164,21 +2169,26 @@ fn sprites() -> [Sprite; 4] {
         Sprite {
             file: "meter",
             frame: Frame::rect(-608.0, -108.0, 266.0, 216.0),
+            light: 0.40,
             what: "the analogue G-meter without its pendulum: polished silver rim with its marks, domed satin lime face, and the arm to the frame",
         },
         Sprite {
             file: "pendulum",
             frame: Frame::square(0.0, 0.0, 144.0),
+            // It moves, so it cannot burn in, and has to stand off from the lime under it.
+            light: 0.70,
             what: "the G-meter's pendulum: polished bar, black needle across it, and the cap; pivot in the middle",
         },
         Sprite {
             file: "frame",
             frame: Frame::rect(-388.0, -274.0, 776.0, g::LEG + 274.0 - 2.0),
+            light: 0.50,
             what: "the frame that turns with the wheel: polished edge, chrome body, lip round the screen, and the open recess with its gloss twill; the screen is a hole and the legs run on below the envelope's floor",
         },
         Sprite {
             file: "ring",
             frame: Frame::rect(-256.0, 205.0, 512.0, g::FLOOR - 205.0),
+            light: 0.415,
             what: "the airbag's stepped chrome ring and leather in front of the recess, with the shadow it throws; over the last 27 px above the envelope's floor it goes black, and stays opaque",
         },
     ]
@@ -2277,6 +2287,38 @@ fn satin_tooth(im: &mut Img, frame: &Frame) {
     }
 }
 
+/// How much of a pixel at (`x`, `y`) lies on the G-meter's lime face.
+fn on_lime(x: f32, y: f32) -> f32 {
+    (g::FACE_R - (x - g::METER[0]).hypot(y - g::METER[1]) + 0.5).clamp(0.0, 1.0)
+}
+
+/// Develops the metal: it keeps `light` of what the master holds. The lime face keeps all of it.
+fn develop(im: &mut Img, frame: &Frame, light: f32) {
+    for py in 0..im.h {
+        for px in 0..im.w {
+            let lime = on_lime(frame.x + px as f32 + 0.5, frame.y + py as f32 + 0.5);
+            let k = light + (1.0 - light) * lime;
+            for ch in 0..3 {
+                let v = img::srgb_decode(im.get(px, py, ch)) * k;
+                im.set(px, py, ch, img::srgb_encode(v));
+            }
+        }
+    }
+}
+
+/// The G-meter with its lime face cut out: what the plate gate reads as its metal.
+fn without_lime(im: &Img, frame: &Frame) -> Img {
+    let mut metal = im.clone();
+    for py in 0..im.h {
+        for px in 0..im.w {
+            if on_lime(frame.x + px as f32 + 0.5, frame.y + py as f32 + 0.5) > 0.0 {
+                metal.set(px, py, 3, 0.0);
+            }
+        }
+    }
+    metal
+}
+
 /// Renders one sprite in one light, grades it, brings it to its size on screen, writes the runtime
 /// file, and returns its ledger row and what the plate gate has against it.
 fn keep(
@@ -2305,40 +2347,49 @@ fn keep(
         }
         _ => {}
     }
+    develop(&mut im, &sprite.frame, sprite.light);
     img::dither_8bit(&mut im, index as u32);
     // The gate reads what the file will hold.
     for v in &mut im.data {
         *v = (v.clamp(0.0, 1.0) * 255.0).round() / 255.0;
     }
-    // The pendulum moves, so it cannot burn in; the others are metal measured off the real car (Lead ·
-    // Design's terms, board v5b).
-    let report = gate::check(
-        &im,
-        if sprite.file == "pendulum" {
-            Level::Live
-        } else {
-            Level::Recreation
-        },
-    );
+    // The pendulum moves, so it cannot burn in. The G-meter's lime is measured off the real car (Lead ·
+    // Design's terms, board v5b); its metal is held to the caps alone.
+    let level = match sprite.file {
+        "pendulum" => Level::Live,
+        "meter" => Level::Recreation,
+        _ => Level::Normal,
+    };
+    let report = gate::check(&im, level);
     println!("  {name}: {report}");
+    let mut faults: Vec<String> = report.faults().iter().map(|f| format!("{name}: {f}")).collect();
+    let mut measured = format!(
+        "gate {}: median {:.3}, p95 {:.3}, max {:.3}",
+        report.level.name(),
+        report.median,
+        report.p95,
+        report.max
+    );
     for note in report.notes() {
         println!("    look: {note}");
     }
-    let faults: Vec<String> = report.faults().iter().map(|f| format!("{name}: {f}")).collect();
+    if sprite.file == "meter" {
+        let metal = gate::check(&without_lime(&im, &sprite.frame), Level::Normal);
+        println!("  {name}, its metal: {metal}");
+        faults.extend(metal.faults().iter().map(|f| format!("{name}, its metal: {f}")));
+        let _ = write!(measured, "; its metal alone p95 {:.3}, max {:.3}", metal.p95, metal.max);
+    }
     let rel = format!("{DIR}/{name}.png");
     let bytes = img::save_png(&im, &ctx.abs(&rel), false, true)?;
     let row = format!(
-        "| `{name}.png` | colour, straight alpha | {}x{} | {} KB | blender:hero (Cycles {SAMPLES} samples, seed 0, 16-bit master at {SCALE}x `D:\\FH6\\dashes\\koenigsegg_gyro\\masters\\hero_{}\\beauty_0.png`, ortho, {EXPOSURE} stops, knee {} to {}, dithered); {light}; gate {}: median {:.3}, p95 {:.3}, max {:.3} | MIT (asset-forge) | {} |",
+        "| `{name}.png` | colour, straight alpha | {}x{} | {} KB | blender:hero (Cycles {SAMPLES} samples, seed 0, 16-bit master at {SCALE}x `D:\\FH6\\dashes\\koenigsegg_gyro\\masters\\hero_{}\\beauty_0.png`, ortho, {EXPOSURE} stops, knee {} to {}, the metal developed at {} of that light, dithered); {light}; {measured} | MIT (asset-forge) | {} |",
         im.w,
         im.h,
         bytes / 1024,
         sc.name,
         GRADE[0],
         GRADE[1],
-        report.level.name(),
-        report.median,
-        report.p95,
-        report.max,
+        sprite.light,
         sprite.what,
     );
     Ok((row, faults))
@@ -3181,6 +3232,7 @@ mod tests {
             hdri_rot: 0.0,
             target: [0.0; 3],
             exposure: 0.0,
+            env: None,
         };
         let (s, ([cx, ky], a0)) = (FrameSections::new(), corner());
         let round = g::CORNER * a0;
@@ -3287,6 +3339,34 @@ mod tests {
         }
         let (c, was): ([f32; 3], [f32; 3]) = (read(5, 5), at(5, 5));
         assert!((c[1] - was[1]).abs() < 1e-4);
+    }
+
+    #[test]
+    fn the_metal_is_developed_darker_and_the_lime_is_not() {
+        for sprite in sprites() {
+            let f = &sprite.frame;
+            let mut im = Img::from_fn(f.w as usize, f.h as usize, 4, |_, _| [0.5, 0.6, 0.7, 1.0]);
+            develop(&mut im, f, sprite.light);
+            let kept = |x: f32, y: f32| {
+                let (px, py) = ((x - f.x) as usize, (y - f.y) as usize);
+                std::array::from_fn(|ch| img::srgb_decode(im.get(px, py, ch)) / img::srgb_decode([0.5, 0.6, 0.7][ch]))
+            };
+            // The hue stays: all three channels keep the same share.
+            let [r, g, b]: [f32; 3] = kept(f.x + 3.0, f.y + 3.0);
+            for k in [r, g, b] {
+                assert!((k - sprite.light).abs() < 1e-3, "{}: {k}", sprite.file);
+            }
+            if sprite.file == "meter" {
+                let [x, y] = g::METER;
+                for (dx, share) in [(0.0, 1.0), (g::FACE_R - 2.0, 1.0), (g::FACE_R + 2.0, sprite.light)] {
+                    let [k, ..]: [f32; 3] = kept(x + dx, y);
+                    assert!((k - share).abs() < 1e-3, "{dx}: {k}");
+                }
+                let metal = without_lime(&im, f);
+                assert_eq!(metal.get((x - f.x) as usize, (y - f.y) as usize, 3), 0.0);
+                assert_eq!(metal.get(3, 3, 3), 1.0);
+            }
+        }
     }
 
     #[test]
