@@ -2,7 +2,7 @@
 //! Modern Digital 2027 family, cockpit.
 //!
 //! The Classic menu of the second-generation MBUX driver display on AMG cars, laid out after TJX's
-//! own twin-gauge picture and built to board v3.7 (`D:\FH6\dashes\amg_mbux_classic\boards\v3_7\`).
+//! own twin-gauge picture and built to board v3.9 (`D:\FH6\dashes\amg_mbux_classic\boards\v3_9\`).
 //! It is a screen, so everything on it is light or print. Speed stands in the left dial and the gear
 //! in the right one. A needle of red light runs over a fan of hairlines in each and leaves the lines
 //! behind it glowing. The open bottom of a ring holds a gauge, fuel on the left and the hottest tyre

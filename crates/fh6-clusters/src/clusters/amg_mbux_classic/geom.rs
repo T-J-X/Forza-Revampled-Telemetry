@@ -1,5 +1,5 @@
-//! AmgMbuxClassic's layout and scales, from board v3.7
-//! (`D:\FH6\dashes\amg_mbux_classic\boards\v3_7\`). No `Painter` in here, so the tests
+//! AmgMbuxClassic's layout and scales, from board v3.9
+//! (`D:\FH6\dashes\amg_mbux_classic\boards\v3_9\`). No `Painter` in here, so the tests
 //! need no GPU.
 //!
 //! Board degrees run clockwise from 12 o'clock; the kit's angles run clockwise from 3 o'clock

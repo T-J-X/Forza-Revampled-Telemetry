@@ -13,7 +13,7 @@ Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), 
 | Target | `recreation` |
 | Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
 | Design hat | 3B |
-| Penpot page | `07 · AmgMbuxClassic`, `7d82493a-995e-805c-8009-10eb782df0e5`; the boards "v3.5 APPROVED · …", listed in [README.md](README.md) |
+| Penpot page | `07 · AmgMbuxClassic`, `7d82493a-995e-805c-8009-10eb782df0e5`; the boards "IN FORCE", listed in [README.md](README.md) |
 | Branch and PR | `claude/dash-amg-mbux-classic`, draft PR 145 |
 
 ## Who you are
@@ -48,12 +48,13 @@ You send it back when:
 - **The form is TJX's twin-gauge picture,** made better (Project Lead, 2026-12-09): two gauges, a centre page, a P R N D strip under it. Its two outer arcs became small gauges in the foot of the rings with board v3.5 (Lead · Design, 2026-12-22). The parts that tell it as an AMG come from the photo of the GT 63 Pro.
 - **The centre page while driving is the real Trip page,** not a driven trail: distance since the start, driving time, average speed, and at most one AMG line such as peak power. Set in the dash's own type, no glow. Lead · Design ruled it on 2026-12-16 14:33 and passed it on 2026-12-22. The trail in the code goes; the driven-line map is `AmgMbuxTrackPace`'s alone. Parked for 2 s, the page shows the menu.
 - **Scales:** 130.5 degrees to each side of twelve o'clock. Speed 0 to 220 mph or 0 to 330 km/h, the car's own two scales; for a car that has gone past that, 0 to 330 mph or 0 to 550 km/h. Revs end on the first number that leaves room for the limiter's block: 8,700 gives 9,000.
-- **Small gauges:** fuel left, 0 to 1; the hottest tyre right, C to H; no range figure. With no data the track stays empty and the label dim. Throttle and brake do not stand in for them.
+- **Small gauges:** fuel left, 0 to 1; the hottest tyre right, C to H; no range figure. With no data the track stays empty and the label dim. Throttle and brake do not stand in for them. Both symbols stand at one height.
+- **A mirror floor under the symbols and the logo,** as on photos 01 and 02: each shows its foot again under itself, faint and gone after 8 px. Not under a driver's name, not under a gauge without data. The short red rules beside "mi" and P R N D never move, so they take the plain brand red, 0.17, not the brighter one of the red zone (board v3.9).
 - **Faces are smooth navy paint,** nearly black in the middle. The ComfyUI grain of plates v1 read as scratches and is gone. The dash's ComfyUI asset is the panorama that its glass mirrors: one still dusk landscape that runs on behind page and dials, p95 at most 0.20, brightest along the horizon, black before the edge of the envelope, no clouds, no road, no tile and no seam repaint (Lead · Design, 2026-12-22).
 - **The needles are blades of light** with no hub and no tail. Type: Saira at normal width, weight 400, leaning 15 degrees, for speed and numerals; Saira Condensed 800, upright, for the gear; Saira Condensed and Semi Condensed for the labels and the trip's figures. The units and the gauges' marks use the scale's own letters, as on the car: Saira 500 at 22 and 24, leaning too, 0.58 bright, and 600 on Face light Dim and Dark (board v3.8). The digital speed is set close, its figures not in equal cells: a written exception to closing line 17, for this figure only.
 - **Red by default** (`amgMbux`), housing off. The brand of the driven car never colours this dash: only a colour the driver picks does (rule F). No AMG or Mercedes mark: the logo zone shows the driven car's logo or the driver's name.
 - **In the wheel delete, one black glass pane** with no frame, made by Orchestrator · Scrim & dash fit. No seam may show inside it (Lead · Design, 2026-12-15).
-- **Board v3.7 is in force.** v3.5 passed R0 on 2026-12-22, full and compact, and v3.6 the same day (units, open page, lean). v3.7 draws ring, glass and small gauges as measured on the photos; Lead · Design, 14:34: "Yes, build the plate this way: the photo wins." In force with them: numerals at a constant 0.72 and the ring at 0.68, both with the Face light setting; P R N D without the S. The compact layout has twin dials, gear, speed and logo, and neither page nor small gauges; its code comes after the merge.
+- **Board v3.9 is in force.** v3.5 passed R0 on 2026-12-22, full and compact, and v3.6 the same day (units, open page, lean). v3.7 draws ring, glass and small gauges as measured on the photos; Lead · Design, 14:34: "Yes, build the plate this way: the photo wins." v3.8 changes the letters of the units and the gauges' marks, v3.9 adds the mirror floor and puts both symbols at one height, each for the same reason and nothing else. In force with them: numerals at a constant 0.72 and the ring at 0.68, both with the Face light setting; P R N D without the S. The compact layout has twin dials, gear, speed and logo, and neither page nor small gauges; its code comes after the merge.
 
 ## TJX's words on this dash
 
@@ -94,7 +95,7 @@ Speed left, revs right, a page between them; full round faces; the lit stretch o
 |---|---|
 | TJX's picture | `D:\FH6\orchestrators\references\tjx-reference-dual-gauge-cluster.webp` |
 | Real photos | `D:\FH6\dashes\amg_mbux_classic\research\references\`: 01 GT 63 Pro; 02 CLE 53, the sharpest lit frame, with the Trip page; 03 Mercedes' own picture of Classic on the move, on its style tile; 05 C 63 S E; 12 the light round the needle |
-| Board in force, v3.7 | `D:\FH6\dashes\amg_mbux_classic\boards\v3_7\`: full states, compact frames, sheets and the generator `gen5r.mjs.txt`; the ring beside the photos in `boards\v3_7_review_orch-reviewers\` |
+| Board in force, v3.9 | `D:\FH6\dashes\amg_mbux_classic\boards\v3_9\`: the states, the feet of the dials beside photo 01, the generator `gen5w.mjs.txt`. The labels beside photo 02 are in `boards\v3_8\`. The compact frames and the ring's sheets are those of `boards\v3_7\`; the ring beside the photos in `boards\v3_7_review_orch-reviewers\` |
 | Its R0 | `boards\v3_6_review_orch-reviewers\FINDINGS.md` and `boards\v3_7_review_orch-reviewers\FINDINGS.md` in the same place; before them `boards\v3_5_review_orch-reviewers\FINDINGS.md` and `review\R0_v3_5\R0.md` |
 | Board v3.4 | `D:\FH6\dashes\amg_mbux_classic\boards\v3_4\`, drawn by `gen_v3_4.mjs.txt`, with `sheet_real_vs_v3_4.png`; findings in `D:\FH6\dashes\amg_mbux_classic\boards\v3_4_review_orch-reviewers\FINDINGS.md`; rulings of 2026-12-22 in `D:\FH6\orchestrators\reviewers\requests\20261222-0635_83-open-rulings.md` |
 | Older plate findings | `D:\FH6\dashes\amg_mbux_classic\renders\2026-12-16_plates_v3_stage4_review_orch-reviewers\FINDINGS.md`, `D:\FH6\orchestrators\tools\asset-checks\amg_mbux_classic.md` |

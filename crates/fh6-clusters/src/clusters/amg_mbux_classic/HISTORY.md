@@ -112,3 +112,10 @@ A Rust review of the module and of that file found one fault: `animating` asked 
 - **The bar under the gear outlived the upshift** by six frames: the revs still stand at the shift point on the first frame of the new gear, and a tail with a time constant of 25 ms still shows on an OLED. `Handover` puts the shift's lights out on the upshift's own frame (spec RL10).
 - **A new gear covered the word "gear"** for two frames. It now slides 5 px instead of 24.
 - Measured and left as it is: the reader found our fine lines heavier than the car's. Ours are 1.4 to 1.5 px wide ahead of the needle and 1.7 to 2.1 where they are lit; the photos have 1.3 to 1.9 and 1.6 to 2.0. A first measurement, at the wrong scale, had said 2.0 to 2.7 for the photos.
+
+### 2026-12-22 · The mirror floor
+
+- The direction check was posted at 17:05 UTC with the render of `896b99e2`: go. The closing look at the same render, at 3x beside photos 01 and 02, found three small gaps at the foot of the dials. Board v3.9 draws them, `fba3d102` has them in the code.
+- **What stands on the car's display shows again under itself.** Measured on photo 01: under the pump and the coolant symbol after a gap of 1 to 2 px, 6 to 8 px deep, from 0.10 to 0.15 of the symbol's own light down to nothing; under the AMG letters after 5 px, from 0.11, gone after 8. `floor_light` and `mirror_logo` in `draw.rs` do the same for the two symbols and the logo. Every logo file has 29 of 1,024 px clear round its ink, so the letters' foot is known from the drawn width alone.
+- **TYRE stood 8 px lower than FUEL.** On both photos the two symbols stand at one height.
+- **The four short red rules never move and had 0.23**, over the 0.20 for still light. They take the plain brand red, 0.17.

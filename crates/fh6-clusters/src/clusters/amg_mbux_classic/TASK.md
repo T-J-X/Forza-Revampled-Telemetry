@@ -2,14 +2,15 @@
 
 ## Now
 
-- Stage: the direction check. Decided 2026-12-22 at 16:56 UTC: go with changes. The three changes are in the code since `896b99e2` (board v3.8): the units in the scale's letters, an upshift that puts its lights out at once, a new gear that stays clear of its words.
+- Stage: verify. The direction check ended 2026-12-22 at 17:05 UTC with go: its three changes are in the code since `896b99e2` (board v3.8) and were seen on its render.
+- The closing look at that render found three more small ones, in the code since `fba3d102` (board v3.9): the mirror floor under the two symbols and the logo, TYRE at FUEL's height, and the short red rules in the plain brand red.
 - Stage 4 is complete: Lead · Design passed all four plates at 15:38 UTC, Asset check ring and landscape at 15:13 and the two faces at 15:52.
 - Not on `main`: `main` has the scaffold. Build 1 and build 2 (board v3.3) are gone from the branch.
 - Needs: GitHub's checks and goldens, the live bench alone on the card, a panel seat.
 
 ## Next action
 
-Render the full set (light lane) with the program GitHub builds for the newest head, look at frames 41 to 48 and 72 to 78 at 1:1 and at the units beside photos 01 and 02, and post the direction check. Then ask GitHub for the eight goldens.
+Render the full set and its variants (light lane) with the program GitHub builds for `fba3d102` or newer, look at the feet of both dials beside photo 01 and answer the closing lines that need a render. Then ask GitHub for the eight goldens.
 
 ## Left, in order
 
@@ -27,9 +28,9 @@ Done when: the dash draws its four plates, still draws plainly without them, `da
 
 ### 3. Direction check with a cold reviewer
 Lane: a review, then one render on the light lane
-The reviewer ran once, 16:34 UTC. The answers are in `D:\FH6\dashes\amg_mbux_classic\review\direction_check_v3_7\`, the decision is go with changes.
+The reviewer ran once, 16:34 UTC. The answers are in `D:\FH6\dashes\amg_mbux_classic\review\direction_check_v3_7\`.
 Done when: the three changes are seen on a render of the new head and the check is posted.
-- Done: no
+- Done: yes, 2026-12-22 17:05 UTC: go
 
 ### 4. Verify
 Lane: the light lane, GitHub goldens, the live bench alone on the card
@@ -43,12 +44,12 @@ Done when: every closing line is answered, the panel has run once, each confirme
 
 ### 6. The compact layout, after the merge
 Lane: a GitHub check
-Done when: the compact frames of board v3.7 are drawn in code, the digital speed 10 px further right than on v3.5.
+Done when: the compact frames of board v3.7 are drawn in code, the digital speed 10 px further right than on v3.5, and its unit in the scale's letters as on v3.8.
 - Done: no
 
 ## Done so far
 
-- Board v3.7 is on the Penpot page; `README.md` lists its boards.
+- Board v3.9 is on the Penpot page; `README.md` lists its boards.
 - Look test 2 chose the ring's finish and plates v4 are built, both on the local lane through the queue.
 - The shared trip computer (PR 178) and the limiter hold (PR 183) are on `main` since 2026-12-22 12:52 UTC.
 - The three questions v3.5 left open are answered (Lead · Design, no. 166 to 168 and 272): the unit over the gear, the open page, the speed scale that waits for a standstill.

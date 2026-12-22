@@ -221,6 +221,7 @@ Everything else on the dials is measured off the photos. These are the places wh
 | One speed scale, to 330 km/h | A long one beside it, for a car that has gone past the end; it comes only at a standstill or with the next car | Cars in the game go faster than that, and a needle must not jump back while the car gains speed |
 | The scene behind the page is a plain with a drawn grid (01, 05) | Still dunes at dusk, no grid and no road | It must differ from Superscreen and Supersport |
 | Coolant gauge in the right ring | Tyre temperature | The game sends no coolant temperature |
+| The coolant symbol mirrors in full, waves and all, for 6 px; the AMG letters for about 8 | Both symbols and the logo mirror for 8 px (board v3.9) | One floor for everything that stands on it |
 | Fuel range figure and a filler arrow | Left out | The game sends neither |
 | Nothing marks the limiter | A small block just past it, dark until the limiter, then lit | One small piece may flash; the red zone stays steady |
 | A warm bar does not exist | A bar under the gear at the shift point | A steady cue at the gear |
