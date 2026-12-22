@@ -66,7 +66,7 @@ Done when: its board has passed R0 and the glance gate holds at the size in the 
 ## While you wait
 
 - Cut the photo half of the FG1 sheet at our size: panel edge with well, cap with needle, oil dial, odometer, joystick, REV. lamp. The plates then only have to be dropped in.
-- Mark each of F1 to F44 of issue #105 in a draft of `HANDOVER.md`: answered by the board, by the plate, or by the code; F26 by the photo (item 1).
+- **No `HANDOVER.md` in this folder before the dash is finished:** `crates/fh6-clusters/build.rs` then lists it as shipped in the OSD, and `review_panel_gate` asks for the panel. The answers to F1 to F44 of issue #105 stand in `D:\FH6\dashes\skyline_r34_mfd\FINDINGS-105.md` (2026-12-22) until then; its rows marked Code belong to the code for v4.2.
 - Write the tests for the red zone, the REV. LED and top gear. (The dash's row in the telemetry matrix is right since 2026-12-22.)
 
 ## Open questions

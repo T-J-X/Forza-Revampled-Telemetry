@@ -315,6 +315,7 @@ Read off `references\more\stock_cluster_straight_on_lit_qest.jpg` with the scrip
 - Red ticks run from the shift point to the limiter only, and a white mark stands at the limiter. The car's red runs from 8,000 to the end.
 - The scale follows the car, as above. The mile face stays at 200.
 - The MFD stands beside the meters, and its screen takes 0.68 of the housing's width so that the figures can be read. The brand stands in the lamp bay.
+- Past a red mark the car's whole bar turns red. Ours turns red from the mark on, and the caption inverts, the figure turns pale red and a triangle stands beside it.
 - The Nismo faces change the colours, not the scale. The water and fuel dials are left out.
 
 Board v4.2 asks R0 for the print at 0.45 luminance and for the strobe on the limiter mark. Until that answer, section 20 stands on both points.

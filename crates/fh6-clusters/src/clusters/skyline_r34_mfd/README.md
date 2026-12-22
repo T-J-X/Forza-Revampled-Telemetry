@@ -2,7 +2,7 @@
 
 Catalog row 50 · `ClusterTheme::SkylineR34Mfd` (config value `"SkylineR34Mfd"`) · Retro category · target `inspired` · Classic Analog family · cockpit.
 
-Status: **scaffold**. `mod.rs` draws the shared under-construction frame from `common::scaffold` until the dash thread replaces it. Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
+Status: in work, not on `main`. Board v4.2 is with the reviewers (R0); the branch's code still draws the layout before it. The steps and their state are in [TASK.md](TASK.md). Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
 
 ## Files this dash owns
 - `crates/fh6-clusters/src/clusters/skyline_r34_mfd/`: `mod.rs` (the `Cluster` impl and `make`), `spec.md` (the brief), this README, `HANDOVER.md`, and any private submodules.
