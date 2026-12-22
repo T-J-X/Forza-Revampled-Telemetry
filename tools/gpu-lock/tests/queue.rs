@@ -1,7 +1,7 @@
 //! Real `gpu-lock` processes sharing one folder: the order of the queue and the hand-over gap,
 //! holders and waiters whose process dies, a lock file made by hand, the time limit, `take`,
 //! `release`, `cancel`, `status`, the light lane beside the card's own, a run that has the whole
-//! card (`--alone`), the cloud lane's ten slots, the penpot lane's ten, the build lane's three with
+//! card (`--alone`), a command that starts before its turn (`--early`), the cloud lane's ten slots, the penpot lane's ten, the build lane's three with
 //! its RAM and golden-run limits, a place kept for a run that gave up waiting, and merge priority
 //! (`--priority merge`, with a waiter in the older format).
 //!
@@ -34,6 +34,25 @@ fn sleeper() {
         .and_then(|ms| ms.parse().ok())
         .unwrap_or(0);
     std::thread::sleep(Duration::from_millis(ms));
+}
+
+/// Not a test: a job that waits for its turn before it uses the card, as asset-forge does. It
+/// leaves the mark when it starts and writes to `<mark>.beat` as long as it waits, then leaves
+/// `<mark>.turn`.
+#[test]
+#[ignore = "the job the tests of --early run"]
+fn patient() {
+    let mark = std::env::var("GPU_LOCK_TEST_MARK").unwrap();
+    fs::write(&mark, "started").unwrap();
+    if let Some(turn) = std::env::var_os("GPU_LOCK_TURN") {
+        let mut beats = 0_u32;
+        wait_until("its turn", LONG, || {
+            beats += 1;
+            fs::write(format!("{mark}.beat"), beats.to_string()).unwrap();
+            PathBuf::from(&turn).exists()
+        });
+    }
+    fs::write(format!("{mark}.turn"), "").unwrap();
 }
 
 /// One line of the log.
@@ -75,14 +94,13 @@ impl Folder {
 
     /// The job's command line: this test binary, running only `sleeper`.
     fn job() -> Vec<String> {
+        Self::job_named("sleeper")
+    }
+
+    /// The same, running only `name`.
+    fn job_named(name: &str) -> Vec<String> {
         let me = std::env::current_exe().unwrap().display().to_string();
-        vec![
-            me,
-            "sleeper".into(),
-            "--exact".into(),
-            "--ignored".into(),
-            "--quiet".into(),
-        ]
+        vec![me, name.into(), "--exact".into(), "--ignored".into(), "--quiet".into()]
     }
 
     /// A queued run of `thread` on `lane` whose job sleeps `ms`.
@@ -97,6 +115,24 @@ impl Folder {
             .stdout(Stdio::null())
             .stderr(Stdio::null());
         command.spawn().unwrap()
+    }
+
+    /// A run on the local lane whose job `job` starts early if `program` can wait for its turn.
+    fn early(&self, thread: &str, program: &str, job: &str, extra: &[&str]) -> Child {
+        let mut command = self.command(&["run", "--thread", thread, "--job", "a plate", "--early", program]);
+        command
+            .args(extra)
+            .arg("--")
+            .args(Self::job_named(job))
+            .env("GPU_LOCK_TEST_MARK", self.mark(thread))
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        command.spawn().unwrap()
+    }
+
+    /// What the job of `thread` left behind under this name, if anything.
+    fn left(&self, thread: &str, name: &str) -> Option<String> {
+        fs::read_to_string(self.0.join(format!("{thread}.started.{name}"))).ok()
     }
 
     fn mark(&self, thread: &str) -> PathBuf {
@@ -596,6 +632,114 @@ fn a_run_alone_that_is_cancelled_frees_the_whole_card() {
     for ((thread, (lane, _)), take) in next.into_iter().zip(card).zip(&mut takes) {
         folder.let_go(thread, lane, take);
     }
+}
+
+/// This test binary reads `GPU_LOCK_TURN`, so it is a program that can wait.
+fn me() -> String {
+    std::env::current_exe().unwrap().display().to_string()
+}
+
+#[test]
+fn an_early_command_works_while_another_run_holds_the_card_and_waits_for_its_turn() {
+    let folder = Folder::new("early");
+    let mut a = folder.hold("A", "local", "gpu.lock", &[]);
+    let mut b = folder.early("B", &me(), "patient", &[]);
+    wait_until("B's command to start", LONG, || folder.left("B", "beat").is_some());
+    assert_eq!(folder.holder("gpu.lock").as_deref(), Some("A"));
+    assert_eq!(folder.left("B", "turn"), None, "the card is still A's");
+    let text = folder.status("local");
+    assert!(text.contains(" (run, normal, at work already): a plate"), "{text}");
+    folder.let_go("A", "local", &mut a);
+    assert_eq!(finish(&mut b, LONG), 0);
+    assert!(folder.left("B", "turn").is_some());
+    assert_eq!(folder.took(), ["A", "B"]);
+    assert!(
+        folder.event("early", "B").is_some(),
+        "the log says that it started early"
+    );
+    let left = fs::read_dir(folder.0.join("gpu-queue").join("local")).unwrap().count();
+    assert_eq!(left, 0, "its files are gone from the queue");
+}
+
+#[test]
+fn a_program_that_cannot_wait_starts_at_its_turn() {
+    let folder = Folder::new("early-old");
+    let old = folder.0.join("asset-forge.exe");
+    fs::write(&old, "a program from before the turn file").unwrap();
+    let mut a = folder.hold("A", "local", "gpu.lock", &[]);
+    let mut b = folder.early("B", &old.display().to_string(), "patient", &[]);
+    wait_until("B to wait", LONG, || folder.waiting("local", "B"));
+    std::thread::sleep(Duration::from_secs(1));
+    assert!(!folder.started("B"));
+    folder.let_go("A", "local", &mut a);
+    assert_eq!(finish(&mut b, LONG), 0);
+    assert_eq!(folder.left("B", "beat"), None, "it was told of no turn to wait for");
+}
+
+#[test]
+fn one_command_at_a_time_starts_early_and_only_with_5_gb_free() {
+    let folder = Folder::new("early-ram");
+    folder.free_ram(5 * 1024 - 1);
+    let mut a = folder.hold("A", "local", "gpu.lock", &[]);
+    let mut b = folder.early("B", &me(), "patient", &[]);
+    wait_until("B to wait", LONG, || folder.waiting("local", "B"));
+    std::thread::sleep(Duration::from_secs(1));
+    assert!(!folder.started("B"), "too little RAM");
+    folder.free_ram(5 * 1024);
+    wait_until("B's command to start", LONG, || folder.started("B"));
+    // A merge run that comes later is ahead of B, whose command goes on waiting.
+    let mut c = folder.early("C", &me(), "patient", &["--priority", "merge"]);
+    wait_until("C to wait", LONG, || folder.waiting("local", "C"));
+    std::thread::sleep(Duration::from_secs(1));
+    assert!(!folder.started("C"), "B's command is at work already");
+    folder.let_go("A", "local", &mut a);
+    assert_eq!(finish(&mut c, LONG), 0);
+    assert_eq!(folder.left("C", "beat"), None);
+    assert_eq!(finish(&mut b, LONG), 0);
+    assert_eq!(folder.took(), ["A", "C", "B"]);
+}
+
+#[test]
+fn no_command_starts_early_beside_a_measurement() {
+    let folder = Folder::new("early-alone");
+    let mut bench = folder.run("Bench", "local", 60_000, &["--alone"]);
+    wait_until("the bench to start", LONG, || folder.started("Bench"));
+    let mut b = folder.early("B", &me(), "patient", &[]);
+    wait_until("B to wait", LONG, || folder.waiting("local", "B"));
+    std::thread::sleep(Duration::from_secs(1));
+    assert!(!folder.started("B"));
+    let out = folder.output(&["cancel", "--thread", "Bench"]);
+    assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
+    assert_eq!(finish(&mut bench, LONG), 4);
+    assert_eq!(finish(&mut b, LONG), 0);
+}
+
+#[test]
+fn an_early_command_that_ends_before_its_turn_leaves_the_line_with_its_code() {
+    let folder = Folder::new("early-done");
+    let mut a = folder.hold("A", "local", "gpu.lock", &[]);
+    let mut b = folder.early("B", &me(), "sleeper", &[]);
+    assert_eq!(finish(&mut b, LONG), 0, "everything it needed was there already");
+    let mut c = folder.early("C", &me(), "--no-such-option", &[]);
+    assert_eq!(finish(&mut c, LONG), 101, "its own exit code");
+    assert_eq!(folder.took(), ["A"], "the card never waited for them");
+    assert!(!folder.waiting("local", "B") && !folder.waiting("local", "C"));
+    folder.let_go("A", "local", &mut a);
+}
+
+#[test]
+fn a_cancel_stops_a_command_that_started_early() {
+    let folder = Folder::new("early-cancel");
+    let mut a = folder.hold("A", "local", "gpu.lock", &[]);
+    let mut b = folder.early("B", &me(), "patient", &[]);
+    wait_until("B's command to start", LONG, || folder.left("B", "beat").is_some());
+    let out = folder.output(&["cancel", "--thread", "B"]);
+    assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
+    assert_eq!(finish(&mut b, LONG), 4);
+    let beats = folder.left("B", "beat");
+    std::thread::sleep(Duration::from_millis(400));
+    assert_eq!(folder.left("B", "beat"), beats, "it no longer runs");
+    folder.let_go("A", "local", &mut a);
 }
 
 #[test]

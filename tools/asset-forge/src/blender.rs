@@ -6,7 +6,9 @@
 //! On this PC one Blender stays open for all the scripts of a run ([`Open`]). A new one takes 5 s
 //! before its first scene (1 s to start, 4 s to list the graphics cards), all of it with the card
 //! reserved and idle; measured over 36 launches on 2026-12-22, that was half of a small render.
-//! Every script still starts from an empty scene and factory settings.
+//! Every script still starts from an empty scene and factory settings. In a run that `gpu-lock`
+//! started before its turn, Blender builds the first scene and waits with its first picture
+//! until the card is this run's ([`crate::turn`]).
 //!
 //! On the cloud lane the same script runs on the pod instead ([`crate::cloud::remote`]) and
 //! its output folder is copied back, so the caller sees no difference.
@@ -17,13 +19,14 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{channel, Receiver, Sender};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// What the open Blender runs: one JSON line per script on its standard input, and `FORGE-END`
 /// with `ok` or `failed` on both outputs after each. It leaves when the input closes, so it never
-/// outlives the run. The cards are listed once, up front: Cycles remembers them.
+/// outlives the run. The cards are listed once, up front: Cycles remembers them. A line [`GO`]
+/// says that the card is this run's; the first picture waits for it.
 const LOOP: &str = r"
-import bpy, gc, json, sys, traceback
+import bpy, gc, json, os, sys, traceback
 HEAD = sys.argv[:sys.argv.index('--') + 1]
 try:
     cycles = bpy.context.preferences.addons['cycles'].preferences
@@ -31,7 +34,19 @@ try:
     cycles.get_devices()
 except Exception as e:
     print('[forge] cards', e, flush=True)
-for line in sys.stdin:
+CARD = []
+@bpy.app.handlers.persistent
+def turn(*_):
+    while not CARD:
+        line = sys.stdin.readline()
+        if not line:
+            os._exit(1)
+        CARD.extend(line.split())
+bpy.app.handlers.render_init.append(turn)
+for line in iter(sys.stdin.readline, ''):
+    if line.split() == ['go']:
+        CARD.append('go')
+        continue
     job = json.loads(line)
     sys.argv = HEAD + [job['args']]
     end = 'ok'
@@ -48,6 +63,8 @@ for line in sys.stdin:
     for s in (sys.stdout, sys.stderr):
         print('\nFORGE-END', end, file=s, flush=True)
 ";
+/// The line that says that the card is this run's.
+const GO: &str = "go";
 /// How a script's end is announced.
 const END: &str = "FORGE-END ";
 /// Parameters above this many bytes leave Python holding gigabytes, so Blender closes after them.
@@ -89,12 +106,11 @@ fn run_local(paths: &Paths, name: &str, source: &str, params: &serde_json::Value
     // Started first, so that Blender comes up while the parameters are written.
     let mut open = slot();
     if open.is_none() {
-        crate::comfy::free_local_vram(paths);
-        *open = Some(Open::start(&paths.blender, &dir)?);
+        *open = Some(open_at_its_turn(paths, &dir)?);
     }
     std::fs::write(&script, source).map_err(|e| io_err(&script, e))?;
     let heavy = write_params(&args, params)? > HEAVY;
-    let ran = match open.as_mut() {
+    let ran = match open.as_ref() {
         Some(blender) => blender.script(&script, &args),
         None => Ran::default(),
     };
@@ -125,6 +141,30 @@ fn run_local(paths: &Paths, name: &str, source: &str, params: &serde_json::Value
             tail[tail.len().saturating_sub(25)..].join("\n")
         ),
     ))
+}
+
+/// Starts a Blender that draws once the card is this run's and ComfyUI's models are off it. Before
+/// the run's turn a thread waits for that, and Blender builds its scene meanwhile.
+fn open_at_its_turn(paths: &Paths, dir: &Path) -> Result<Open> {
+    if crate::turn::here() {
+        crate::comfy::free_local_vram(paths);
+        let open = Open::start(&paths.blender, dir)?;
+        open.jobs.send(GO);
+        return Ok(open);
+    }
+    let open = Open::start(&paths.blender, dir)?;
+    let (jobs, paths) = (open.jobs.clone(), paths.clone());
+    std::thread::spawn(move || match crate::turn::wait() {
+        Ok(()) => {
+            crate::comfy::free_local_vram(&paths);
+            jobs.send(GO);
+        }
+        Err(e) => {
+            eprintln!("  {e}");
+            jobs.close();
+        }
+    });
+    Ok(open)
 }
 
 /// Writes a script's parameters and returns their size in bytes.
@@ -199,10 +239,33 @@ impl Ran {
     }
 }
 
+/// The open Blender's standard input, which a thread that waits for the run's turn shares. Closing
+/// it makes Blender leave.
+#[derive(Clone)]
+struct Jobs(Arc<Mutex<Option<ChildStdin>>>);
+
+impl Jobs {
+    fn pipe(&self) -> MutexGuard<'_, Option<ChildStdin>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Sends a line. When that fails, Blender is gone; listening to it says so, with what it
+    /// printed last.
+    fn send(&self, line: &str) {
+        if let Some(pipe) = self.pipe().as_mut() {
+            let _ = writeln!(pipe, "{line}").and_then(|()| pipe.flush());
+        }
+    }
+
+    fn close(&self) {
+        *self.pipe() = None;
+    }
+}
+
 /// A Blender that waits for scripts.
 struct Open {
     child: Child,
-    jobs: ChildStdin,
+    jobs: Jobs,
     lines: Receiver<(From, String)>,
 }
 
@@ -229,21 +292,21 @@ impl Open {
         let (tx, lines) = channel();
         read_lines(From::Out, out, tx.clone());
         read_lines(From::Err, err, tx);
+        let jobs = Jobs(Arc::new(Mutex::new(Some(jobs))));
         Ok(Self { child, jobs, lines })
     }
 
     /// Runs one script to its end.
-    fn script(&mut self, script: &Path, args: &Path) -> Ran {
+    fn script(&self, script: &Path, args: &Path) -> Ran {
         let job = serde_json::json!({ "script": script.to_string_lossy(), "args": args.to_string_lossy() });
-        // A failed write means Blender is gone; listening then says so, with what it printed last.
-        let _ = writeln!(self.jobs, "{job}").and_then(|()| self.jobs.flush());
+        self.jobs.send(&job.to_string());
         Ran::listen(&self.lines)
     }
 
     /// Lets it leave by itself (it may still be in a script that failed to end), then insists.
     fn shut(self) {
         let Self { mut child, jobs, .. } = self;
-        drop(jobs);
+        jobs.close();
         for _ in 0..50 {
             if !matches!(child.try_wait(), Ok(None)) {
                 return;

@@ -54,11 +54,12 @@ use std::cell::Cell;
 use std::fmt;
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::{self, Write};
+use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::clock;
-use crate::ram::Ram;
+use crate::ram::{self, Ram};
 
 /// How often a holder looks at its slot, and a waiting run whose turn may be next glances at the
 /// queue.
@@ -379,6 +380,10 @@ pub fn valid_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 40 && id.bytes().all(|b| b.is_ascii_digit() || b == b'-')
 }
 
+/// The files of a place beside its `.live` one: its ticket, the wish that it lets go, and for a
+/// command that starts early that it has, and that its turn has come.
+const PLACE_FILES: [&str; 4] = ["ticket", "release", "early", "turn"];
+
 fn place_file(dir: &Path, id: &str, extension: &str) -> PathBuf {
     dir.join(format!("{id}.{extension}"))
 }
@@ -411,7 +416,7 @@ fn life(path: &Path) -> Life {
 /// Removes a dead place. `held` is the lock of its `.live` file, which this process now holds,
 /// so nobody else removes it at the same time.
 fn clean_up(dir: &Path, id: &str, held: Option<File>) {
-    for extension in ["ticket", "release"] {
+    for extension in PLACE_FILES {
         let _ = fs::remove_file(place_file(dir, id, extension));
     }
     let _ = fs::remove_file(place_file(dir, id, "live"));
@@ -470,6 +475,8 @@ pub struct Ticket {
     pub joined: u64,
     /// It was asked to let go and is leaving.
     pub leaving: bool,
+    /// Its command has started before its turn ([`crate::early`]).
+    pub early: bool,
 }
 
 fn read_ticket(dir: &Path, id: &str) -> Ticket {
@@ -485,6 +492,7 @@ fn read_ticket(dir: &Path, id: &str) -> Ticket {
         legacy: field(&text, "priority").is_none(),
         joined: field(&text, "joined").and_then(|v| v.parse().ok()).unwrap_or(0),
         leaving: place_file(dir, id, "release").exists(),
+        early: place_file(dir, id, "early").exists(),
     }
 }
 
@@ -619,7 +627,7 @@ impl fmt::Display for Pause {
             Self::Ram { needs_mb, free_mb } => {
                 write!(f, "it starts at {} GB of free RAM", needs_mb / 1024)?;
                 match free_mb {
-                    Some(mb) => write!(f, " ({}.{} GB now)", mb / 1024, mb % 1024 * 10 / 1024),
+                    Some(mb) => write!(f, " ({} now)", ram::gb(*mb)),
                     None => Ok(()),
                 }
             }
@@ -819,6 +827,15 @@ pub fn scan(home: &Home, lane: Lane, me: Option<&str>) -> View {
     View { lane, tickets, slots }
 }
 
+/// Whether a holder in `view` measures (`run --alone`): it then has places on the light lane too,
+/// under the same thread and job.
+#[must_use]
+pub fn measuring(home: &Home, view: &View) -> bool {
+    let light = scan(home, Lane::Light, None);
+    view.holders()
+        .any(|holder| light.tickets.iter().any(|ticket| ticket.who == holder.who))
+}
+
 fn judge(home: &Home, name: &str, now: u64, tickets: &[Ticket], me: Option<&str>) -> Slot {
     let path = home.slot(name);
     let text = match fs::read_to_string(&path) {
@@ -981,6 +998,18 @@ impl Place {
         place_file(&self.dir, &self.id, "release").exists()
     }
 
+    /// The file that says that the turn of this place has come, for a command that started early.
+    #[must_use]
+    pub fn turn_file(&self) -> PathBuf {
+        place_file(&self.dir, &self.id, "turn")
+    }
+
+    /// The file that says that the command of this place has started early.
+    #[must_use]
+    pub fn early_file(&self) -> PathBuf {
+        place_file(&self.dir, &self.id, "early")
+    }
+
     /// Keeps the place for the thread for [`KEPT_SECS`] from when it is dropped. It leaves the
     /// line all the same, so it holds nobody up meanwhile.
     pub fn keep(&mut self) {
@@ -1032,7 +1061,7 @@ impl Place {
 
 impl Drop for Place {
     fn drop(&mut self) {
-        for extension in ["ticket", "release"] {
+        for extension in PLACE_FILES {
             let _ = fs::remove_file(place_file(&self.dir, &self.id, extension));
         }
         if let Some(live) = self.live.take() {
@@ -1322,6 +1351,8 @@ pub enum Wait {
     Asked,
     /// It waited as long as it was allowed to.
     GaveUp,
+    /// `look` broke the wait off.
+    Ended,
 }
 
 /// What a glance at a lane sees: when somebody last joined or left its line, and which of its
@@ -1395,7 +1426,7 @@ impl Awake {
 
 /// Waits in line until `place` holds a slot. `give_up_at` is a time in seconds since the epoch;
 /// `report` sees every look at the queue, for progress messages, with the reason when the build
-/// lane keeps a free slot from this run.
+/// lane keeps a free slot from this run. It can break the wait off.
 ///
 /// # Errors
 ///
@@ -1405,7 +1436,7 @@ pub fn wait_turn(
     place: &mut Place,
     limit_secs: u64,
     give_up_at: Option<u64>,
-    report: &mut dyn FnMut(&View, Option<Pause>),
+    report: &mut dyn FnMut(&View, Option<Pause>) -> ControlFlow<()>,
 ) -> io::Result<Wait> {
     let late = || give_up_at.is_some_and(|at| clock::now_secs() >= at);
     let awake = Awake::new();
@@ -1428,7 +1459,9 @@ pub fn wait_turn(
         if late() {
             return Ok(Wait::GaveUp);
         }
-        report(&view, pause);
+        if report(&view, pause).is_break() {
+            return Ok(Wait::Ended);
+        }
         let my_turn = view.open() > 0 && view.turn().is_some_and(|ticket| ticket.id == place.id());
         let (step, most) = match pause {
             // No file changes when RAM comes free, so the one run that waits for it looks itself.
