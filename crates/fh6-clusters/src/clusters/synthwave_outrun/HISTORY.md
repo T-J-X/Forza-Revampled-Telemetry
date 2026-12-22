@@ -39,3 +39,6 @@ orch-retro started the one build chat for this dash (TJX, 2026-12-16: "turn all 
 
 ### 2026-12-22 · R4f submitted to Lead Design
 The first pass in r4_codex preserved the branch work in ecaa047c. The picture size and the sunset colour were cleared in 31 and 54. The fresh read of the earlier study gave 8/8 for speed and gear and identified a tube. It also caught the dark limiter looking like the shift, the horizon crossing the speed and soft corner type. R4f separates the shift with its last three slats, darkens the horizon behind the speed and raises the live values above their labels. In boards/r4_codex see proof4f/changes.png and the luminance sheets. All 30 exports match the submitted drawings. In 40 settings all 240 zone readings passed. Request 165 is for R0. No approval of the look or the motion is implied.
+
+### 2026-12-22 · Scan geometry under test
+The dashboard still draws the earlier layout. While R4f is in review, scene::raster checks all 14 slats in each aperture. The two scan weights sum to one and keep the centroid of a moving line in 8,193 positions. The warm-white cut cannot reach either red tip.

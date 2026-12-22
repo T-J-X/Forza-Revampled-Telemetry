@@ -4,6 +4,11 @@
 //! (rev-limiter spec section 4, on the shared `Signals` thresholds), the car's own elevation
 //! trail for the ridge, and the six `config.extra` options of the Retro rule.
 
+// Exercise the scan geometry before the new board is wired to the Painter.
+#[cfg(test)]
+#[path = "raster.rs"]
+pub(super) mod raster;
+
 use fh6_core::config::AppConfig;
 use fh6_kit::math::finite_or;
 use fh6_kit::{Color, Signals};

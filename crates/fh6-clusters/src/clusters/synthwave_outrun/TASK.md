@@ -8,7 +8,7 @@
 
 ## Next action
 
-While Lead Design reviews R4f, implement and test the scan pitch, slat spans and moving line weights in scene.rs.
+Prepare the two raw 4K material recipes for the phosphor and ABS before submitting the hardware job. R4f still needs its verdict.
 
 ## Left, in order
 
@@ -46,7 +46,7 @@ Use the separate compact study and its results at GT-R size. Check for an explic
 
 ## While you wait
 
-- Write the line helpers in `scene.rs` with their tests: a height snapped to the 4 px lines, the height of slat k in whole lines, and the two shares of a cross line, which add up to 1.
+- The tests for the two scan weights and each slat run in scene::raster. Wire that geometry to the renderer once the drawing is approved.
 - Make `mask_tile()` return two tiles that take their dark rows from `beam_profile` (96% for the gear, 45% for the small type), with slots shaped as on reference 06. Set both beside the photo at 3x.
 - Write the Blender scene into the recipe, parts 2 to 7, with a test that the faceplate falls 80 px at the sides and 11 px at top and bottom.
 - Lay out the FG1 sheet: reference 01's tube, reference 16's recess, a film still, and a free place for our crop.
