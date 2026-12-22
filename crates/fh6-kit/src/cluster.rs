@@ -193,6 +193,7 @@ impl Gear {
 }
 
 pub use fh6_core::config::{LimiterStyle, LogoZone, PowerUnit, SpeedUnit};
+pub use fh6_core::TripTotals;
 
 /// Telemetry decoded and smoothed for drawing.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -228,6 +229,13 @@ pub struct Signals {
     /// the limiter's bounce. The only state a limiter strobe may key on (the shift point is a
     /// steady state; spec RL5, RL7).
     pub on_limiter: bool,
+    /// True while the limiter **look** holds: every [`Signals::on_limiter`] frame, and
+    /// [`LIMITER_HOLD_S`] after the last one ([`LimiterHold`]). An engine that bounces deeper than
+    /// the latch's band leaves the limiter state several times a second, and any large part that
+    /// followed `on_limiter` would flash with it (RL13). So the strobing piece keys on
+    /// `on_limiter`, and everything else that changes on the limiter keys on this. It implies the
+    /// shift look, as the limiter state does.
+    pub limiter_held: bool,
     /// Where [`Signals::shift_rpm`] comes from this frame: the car's profile, the global OSD
     /// shift point, the learned table, the known limiter alone, or today's fallback (car-aware revs,
     /// rev-limiter spec 5.5; [`fh6_core::shift_learn`]).
@@ -265,6 +273,10 @@ pub struct Signals {
     pub position: [f32; 3],
     /// Car ordinal.
     pub car_ordinal: i32,
+    /// The trip in this car so far: distance, driving time and peak power. The receive thread
+    /// counts it, also while no dash shows ([`fh6_core::trip`]); the host copies it here from the
+    /// frame's `trip`, and the smoother leaves it empty.
+    pub trip: TripTotals,
 }
 
 /// The limiter state comes on at this fraction of [`Signals::limiter_rpm`] (the shared fallback
@@ -306,6 +318,43 @@ impl LimiterLatch {
     #[must_use]
     pub fn on(&self) -> bool {
         self.on
+    }
+}
+
+/// How long the limiter look ([`Signals::limiter_held`]) outlasts the last limiter frame, in
+/// seconds (rev-limiter spec, the note under RL13).
+pub const LIMITER_HOLD_S: f32 = 0.5;
+
+/// The hold behind [`Signals::limiter_held`]: on with the limiter state, and for
+/// [`LIMITER_HOLD_S`] after its last frame. A gear change ends it at once, and the revs that are
+/// still up there in the new gear start no new hold: only the next time the engine reaches the
+/// limiter does.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct LimiterHold {
+    /// Seconds left after the last limiter frame.
+    left: f32,
+    /// True from a gear change made on the limiter until the limiter state goes off.
+    falling: bool,
+}
+
+impl LimiterHold {
+    /// Advances with this frame's limiter state ([`LimiterLatch`]). `ends` is true on a frame that
+    /// ends the look at once: a gear change, or revs no limiter bounce reaches. Returns whether
+    /// the limiter look holds; it always does while `on_limiter` is set.
+    pub fn update(&mut self, on_limiter: bool, ends: bool, dt: f32) -> bool {
+        if ends {
+            self.left = 0.0;
+            self.falling = on_limiter;
+        }
+        if on_limiter {
+            if !self.falling {
+                self.left = LIMITER_HOLD_S;
+            }
+            return true;
+        }
+        self.falling = false;
+        self.left = (self.left - finite_or(dt, 0.0).max(0.0)).max(0.0);
+        self.left > 0.0
     }
 }
 
@@ -353,6 +402,7 @@ pub struct SignalSmoother {
     rpm_rate: Smoothed<f32>,
     last_rpm: Option<f32>,
     limiter: LimiterLatch,
+    limiter_hold: LimiterHold,
     /// The car revs in use (taken on a gear or car change, or under the first stage).
     held_revs: Option<CarRevs>,
     last_gear: Option<Gear>,
@@ -376,6 +426,7 @@ impl SignalSmoother {
             rpm_rate: Smoothed::new(0.0, 0.04),
             last_rpm: None,
             limiter: LimiterLatch::default(),
+            limiter_hold: LimiterHold::default(),
             held_revs: None,
             last_gear: None,
             last_shift_rpm: 0.0,
@@ -414,6 +465,7 @@ impl SignalSmoother {
         };
         self.last_rpm = Some(rpm);
         let gear = Gear::from_raw(data.gear);
+        let shifted = self.last_gear.is_some_and(|last| last != gear);
         let revs = self.adopt(revs, gear, rpm, tokens);
         // The OSD's shift point (`ShiftPointPct`, 0.80..1.00) overrides the tokens' value.
         let osd_pct = config
@@ -427,6 +479,9 @@ impl SignalSmoother {
             no_shift_cue,
         } = rev_thresholds(&revs, gear, data.engine_max_rpm, osd_pct, tokens.rev_stages.shift_pct);
         let on_limiter = self.limiter.update(rpm, limiter_rpm);
+        // Under the first stage no bounce is left to bridge: a rewind, a restart or a long lift.
+        let below_stages = rpm < finite_or(tokens.rev_stages.stage1, 0.75) * shift_rpm;
+        let limiter_held = self.limiter_hold.update(on_limiter, shifted || below_stages, dt);
         self.last_shift_rpm = shift_rpm;
         Signals {
             race_on: data.is_race_on == 1,
@@ -445,6 +500,7 @@ impl SignalSmoother {
             shift_rpm,
             limiter_rpm,
             on_limiter,
+            limiter_held,
             shift_source,
             top_gear,
             no_shift_cue,
@@ -461,6 +517,7 @@ impl SignalSmoother {
             yaw_rate: f(data.angular_velocity_y),
             position: [f(data.position_x), f(data.position_y), f(data.position_z)],
             car_ordinal: data.car_ordinal,
+            trip: TripTotals::default(),
         }
     }
 
@@ -877,6 +934,105 @@ mod tests {
         }
         assert!(!on(8482.0), "under 0.975 x 8,700 = 8,482.5 it releases");
         assert!(!on(8560.0), "and needs the entry threshold again");
+    }
+
+    /// The limiter state and the limiter look of each frame of `rpms` in `gear`, at `hz`.
+    fn limiter_frames(s: &mut SignalSmoother, gear: u8, rpms: &[f32], hz: f32) -> Vec<(bool, bool)> {
+        let (t, cfg) = (Tokens::default(), AppConfig::default());
+        rpms.iter()
+            .map(|&rpm| {
+                let data = FH6TelemetryData {
+                    gear,
+                    ..packet(rpm, 8700.0)
+                };
+                let sig = s.update(&data, &cfg, &t, 1.0 / hz);
+                (sig.on_limiter, sig.limiter_held)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_limiter_look_holds_through_a_deep_bounce() {
+        // RL13's note: a cut that drops 3% (or more), eight times a second. The limiter state goes
+        // on and off with it, and a part keyed on that would flash; the look must not drop once.
+        for (hz, drop) in [(60.0_f32, 0.03_f32), (60.0, 0.05), (120.0, 0.03), (144.0, 0.08)] {
+            let rpms: Vec<f32> = (0..(2.0 * hz) as usize)
+                .map(|i| {
+                    let cut = (i as f32 / hz * 8.0).fract() >= 0.4;
+                    8690.0 * if cut { 1.0 - drop } else { 1.0 }
+                })
+                .collect();
+            let frames = limiter_frames(&mut SignalSmoother::new(), 4, &rpms, hz);
+            let switches = frames.windows(2).filter(|w| w[0].0 != w[1].0).count();
+            assert!(switches >= 28, "{hz} Hz, {drop}: the state switches {switches} times");
+            assert!(frames.iter().all(|f| f.1), "{hz} Hz, {drop}: the look dropped");
+        }
+    }
+
+    #[test]
+    fn the_limiter_look_ends_half_a_second_after_the_last_limiter_frame() {
+        for hz in [60.0_f32, 120.0, 144.0] {
+            let mut s = SignalSmoother::new();
+            assert_eq!(limiter_frames(&mut s, 4, &[8690.0], hz), [(true, true)]);
+            // A lift that stays over the first stage.
+            let after = limiter_frames(&mut s, 4, &vec![7800.0; hz as usize], hz);
+            assert!(after.iter().all(|f| !f.0));
+            let held = after.iter().take_while(|f| f.1).count() as f32 / hz;
+            assert!((held - LIMITER_HOLD_S).abs() <= 2.0 / hz, "{hz} Hz: held {held} s");
+            assert!(!after[after.len() - 1].1, "{hz} Hz: and it stays off");
+        }
+    }
+
+    #[test]
+    fn a_gear_change_ends_the_limiter_look_at_once() {
+        let mut s = SignalSmoother::new();
+        limiter_frames(&mut s, 4, &[8690.0; 20], 60.0);
+        // The revs already dropped: gone on the first frame in the new gear.
+        assert_eq!(limiter_frames(&mut s, 5, &[7600.0], 60.0), [(false, false)]);
+        // The revs still up in the new gear: the state is still on, but it starts no new hold.
+        let mut s = SignalSmoother::new();
+        limiter_frames(&mut s, 4, &[8690.0; 20], 60.0);
+        assert_eq!(
+            limiter_frames(&mut s, 5, &[8600.0, 8500.0, 8200.0, 7600.0], 60.0),
+            [(true, true), (true, true), (false, false), (false, false)]
+        );
+        // The next time this gear reaches the limiter, the hold is back.
+        assert_eq!(
+            limiter_frames(&mut s, 5, &[8690.0, 8265.0], 60.0),
+            [(true, true), (false, true)]
+        );
+    }
+
+    #[test]
+    fn the_limiter_look_ends_under_the_first_stage() {
+        // A rewind or a restart from the limiter: no limiter look at 3,000 rpm.
+        let mut s = SignalSmoother::new();
+        limiter_frames(&mut s, 4, &[8690.0; 20], 60.0);
+        assert_eq!(limiter_frames(&mut s, 4, &[3000.0], 60.0), [(false, false)]);
+    }
+
+    #[test]
+    fn the_limiter_look_covers_the_limiter_state_with_hostile_steps() {
+        let mut hold = LimiterHold::default();
+        for (i, dt) in [f32::NAN, f32::INFINITY, -1.0, 0.0, 1e9, 0.016]
+            .into_iter()
+            .cycle()
+            .take(600)
+            .enumerate()
+        {
+            let on = i % 7 < 3;
+            let held = hold.update(on, i % 11 == 0, dt);
+            assert!(held || !on, "frame {i}");
+        }
+        // Never on without a limiter.
+        let (t, cfg) = (Tokens::default(), AppConfig::default());
+        let mut s = SignalSmoother::new();
+        for max in [0.0, 1.0, 900.0, f32::NAN] {
+            assert!(
+                !s.update(&packet(5000.0, max), &cfg, &t, 1.0 / 60.0).limiter_held,
+                "max {max}"
+            );
+        }
     }
 
     #[test]
