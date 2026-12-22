@@ -2,17 +2,27 @@
 
 Rule: from 2026-12-01 the dash's own thread (`Build FaradayMandala dash`) keeps this file current; each item has a "Done:" line that is yes or no.
 
+## Panel head (v24), started 2026-12-22 05:48 UTC on the Project Lead's PANEL GO
+1. Merge `origin/main` and `check.yml`; the Windows gate on `6da2adaa` (GitHub run 51012980962, green). Done: yes.
+2. A real `preview-export` build of `6da2adaa`, the render, and the picture comparison with v22d; HANDOVER `## Render evidence corrected`. Done: yes.
+3. GF5 (the RL13 note: the limiter look holds 0.5 s through a bounce). Ruled in before the panel, 2026-12-22. Merge `claude/limiter-hold` (`bc665558`), code and tests (`5884cee2`), the `--bounce` review sequence. Done: yes.
+4. GitHub's checks on the final head. Done: no.
+5. Render that head; compare with the `6da2adaa` pictures; the full measurement log; a flash audit over a bounce; the brand zone at 1:1. Done: no.
+6. Goldens twice on WSL lavapipe, and one bench pair, on the final head. Done: no.
+7. READY FOR GATE, then the panel (Orchestrator · Abstract runs it). Done: no.
+8. The coordinator's place in `MERGE-ORDER.md` (PR 178 and PR 183 go first), the rule 16 merge, MERGED. Done: no.
+
 ## Car-aware revs adoption (v23), started 2026-12-16 13:41 UTC on the Coordinator's message (TJX: "make revs normal on all cars")
 1. Merge `origin/main` (`702f7df8`, car-aware revs `8cf4f0a3` and the adoption `08a41d8d`). Done: yes.
 2. Key the arc, ticks, numerals and redline on `limiter_rpm`; no stage mark under `no_shift_cue`; limiter hold, cut and strobe on `on_limiter`; three tests (`eb239314`). Done: yes.
-3. Render and measure (`rm36.log`): 161 pictures byte-identical to v22e. Goldens on WSL lavapipe byte-identical; ValkyrieLmp1 passes alone. Workspace gate green. Done: yes.
+3. Render and measure: void, the v22d exe drew the pictures; redone on `6da2adaa` (see above). Goldens on WSL lavapipe byte-identical; ValkyrieLmp1 passes alone. Workspace gate green. Done: yes.
 4. HANDOVER `## Car-aware revs adopted`, RL15 and RL17 updated, board r11 note; READY FOR GATE. Done: yes.
 
 ## Gate round 11 (v22c to v22e, plate v22b), started 2026-12-16 10:45 UTC on Orchestrator · Abstract's GATE NO on `b4e2c496`
 1. GF1 (RL5): the metal's wavenumber holds while the shift is held, so nothing in the metal flashes under the held shift (`e9fa613b`; held 12–41: 0 px). Done: yes.
 2. GF2: the amber stage mark under `TICK_LUMA` (`e9fa613b`). Plate v22b rolls the chrome lip's highlights off under 0.17 (`2dd67095`), and passed Tools · Asset check Check 7. `static` over the four states now marks no area over the cap. Done: yes.
 3. GF4: the build-up middle 1.8 and the shift middle 0.66 (`2dd67095`); 04 bandTop 3.0:1; every zone in every state is quoted in HANDOVER. Done: yes.
-4. GF3: the dimmed share. The rerun confirmed it, and so did the same-pacing control. Fixed in v22e (`1a07ab67`): a flat, unlit metal is drawn as a black fill, all 161 renders are byte-identical and the goldens unchanged, and the shares are −0.060, −0.117 and −0.050 ms. Done: yes.
+4. GF3: the dimmed share. The rerun confirmed it, and so did the same-pacing control. Fixed in v22e (`1a07ab67`): a flat, unlit metal is drawn as a black fill, the goldens are unchanged (the picture comparison was void; redone on `6da2adaa`: 150 of 161 byte-identical, 11 idle pictures one level of 255 apart in one or two pixels), and the shares are −0.060, −0.117 and −0.050 ms. Done: yes.
 5. Board r11 notes for GF1, GF2 and GF4 under the board (Penpot text `d58ddb16…`, with its v22d amendment). Goldens at `2dd67095` (`19221995`), which v22e leaves byte-identical. Workspace gate green on v22e (`wsgate33.log`). Done: yes.
 6. HANDOVER `## Gate round 11 fixes`, the RL18 line corrected, `## Live bench` and `## Assets and masters` updated; READY FOR GATE. Done: yes.
 

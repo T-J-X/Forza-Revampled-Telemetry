@@ -30,6 +30,11 @@
 //! car's real limiter, the middle of each hold for one that says 8% more, and `key.csv` with
 //! each frame's rev signals.
 //!
+//! `--bounce PERCENT` with `--cluster NAME` writes only the limiter bounce sequence
+//! (`fh6_clusters::review::bounce_sequence_frame`: the revs fall that far under the limiter and
+//! meet it again eight times a second, for a second) to `<out>/<Name>/bounce_<PERCENT>/`, for the
+//! flash audit over frames 15 to 74. `--max-rpm` and `--limiter-style` apply to it.
+//!
 //! `--max-rpm RPM` sets the review car's `EngineMaxRpm` (default 8,700, the golden review car)
 //! for a low- or high-rpm car: every state's rpm scale with it, and the output goes to
 //! `mockups/max-rpm-<RPM>/` unless `--out` says otherwise.
@@ -108,6 +113,8 @@ struct Args {
     limiter_style: LimiterStyle,
     /// Only the car-aware revs sequence of `--cluster` (`--revs-motion`).
     revs_motion: bool,
+    /// Only the limiter bounce sequence of `--cluster`, this many percent deep (`--bounce`).
+    bounce: Option<f32>,
 }
 
 /// `EngineMaxRpm` of the review car every golden state uses.
@@ -143,6 +150,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
         max_rpm: REVIEW_MAX_RPM,
         limiter_style: LimiterStyle::Strobe,
         revs_motion: false,
+        bounce: None,
     };
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -176,13 +184,21 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
                 }
                 args.max_rpm = rpm;
             }
+            "--bounce" => {
+                let value = it.next().ok_or("--bounce needs a percentage")?;
+                let percent: f32 = value.parse().map_err(|e| format!("--bounce {value:?}: {e}"))?;
+                if !(1.0..=20.0).contains(&percent) {
+                    return Err(format!("--bounce {value:?}: give 1 to 20 (percent under the limiter)").into());
+                }
+                args.bounce = Some(percent);
+            }
             "--limiter-style" => {
                 let value = it.next().ok_or("--limiter-style needs strobe, breath or steady")?;
                 args.limiter_style = value.parse().map_err(|e| format!("--limiter-style {value:?}: {e}"))?;
             }
             "-h" | "--help" => {
                 println!(
-                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME] [--frames N] [--out DIR] [--backdrop PNG] [--car ORDINAL] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--logo-zone Brand|Name|Both] [--no-assets]"
+                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME] [--frames N] [--out DIR] [--backdrop PNG] [--car ORDINAL] [--max-rpm RPM] [--revs-motion] [--bounce PERCENT] [--limiter-style strobe|breath|steady] [--logo-zone Brand|Name|Both] [--no-assets]"
                 );
                 std::process::exit(0);
             }
@@ -319,6 +335,21 @@ fn run() -> Result<()> {
             return Err("--revs-motion renders the Strobe limiter only; leave out --limiter-style".into());
         }
         return cluster::run_revs(&ctx, &mut kit, &tokens, assets, &out, name, &logo);
+    }
+    if let Some(percent) = args.bounce {
+        let name = args.cluster.as_deref().ok_or("--bounce needs --cluster NAME")?;
+        return cluster::run_bounce(
+            &ctx,
+            &mut kit,
+            &tokens,
+            assets,
+            &out,
+            name,
+            &logo,
+            args.max_rpm,
+            args.limiter_style,
+            percent,
+        );
     }
     if let Some(name) = args.cluster.as_deref() {
         return cluster::run(
@@ -703,6 +734,20 @@ mod tests {
         assert_eq!(
             args(&["--max-rpm"]).expect_err("no value").to_string(),
             "--max-rpm needs an rpm"
+        );
+    }
+
+    #[test]
+    fn bounce_is_off_by_default_and_takes_1_to_20_percent() {
+        assert_eq!(args(&[]).expect("no arguments").bounce, None);
+        let a = args(&["--cluster", "FaradayMandala", "--bounce", "5"]).expect("--bounce 5");
+        assert_eq!(a.bounce, Some(5.0));
+        for bad in ["0", "21", "NaN", "abc"] {
+            assert!(args(&["--bounce", bad]).is_err(), "{bad}");
+        }
+        assert_eq!(
+            args(&["--bounce"]).expect_err("no value").to_string(),
+            "--bounce needs a percentage"
         );
     }
 

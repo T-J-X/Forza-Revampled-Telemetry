@@ -463,6 +463,41 @@ pub fn held_sequence_frame(i: u32, limiter_rpm: f32) -> FH6TelemetryData {
     }
 }
 
+/// Frames in the limiter bounce sequence (60 Hz, 2 s).
+pub const BOUNCE_SEQUENCE_FRAMES: u32 = 120;
+/// The frames in which its revs bounce: a whole second, as WCAG's count of flashes needs.
+pub const BOUNCE_FRAMES: std::ops::Range<u32> = 15..75;
+/// How often its revs bounce (Hz; the check of the note under RL13).
+pub const BOUNCE_HZ: f32 = 8.0;
+/// The share of each bounce spent on the limiter.
+const BOUNCE_ON: f32 = 0.4;
+
+/// Frame `i` of the limiter bounce sequence: the engine of an `EngineMaxRpm` of `limiter_rpm` cuts
+/// `drop` (a share, 0.05 is 5%) under its limiter and meets it again [`BOUNCE_HZ`] times a second.
+///
+/// The held sequence's pull and its way up to the limiter (0 to 14), the bounce
+/// ([`BOUNCE_FRAMES`]), then the revs rest `drop` under the limiter in the same gear, so the
+/// limiter look ends once. From the first bounce on only the revs move: what else changes in the
+/// pictures changes with them.
+#[must_use]
+pub fn bounce_sequence_frame(i: u32, limiter_rpm: f32, drop: f32) -> FH6TelemetryData {
+    let i = i.min(BOUNCE_SEQUENCE_FRAMES - 1);
+    let drop = if drop.is_finite() { drop.clamp(0.0, 1.0) } else { 0.0 };
+    let held = if i < HELD_SHIFT_FRAMES.start {
+        i
+    } else {
+        (HELD_SHIFT_FRAMES.end + i - HELD_SHIFT_FRAMES.start).min(HELD_LIMITER_FRAMES.start)
+    };
+    let mut data = held_sequence_frame(held, limiter_rpm);
+    data.timestamp_ms = i.saturating_mul(16).saturating_add(16);
+    if let Some(n) = i.checked_sub(BOUNCE_FRAMES.start) {
+        let on = BOUNCE_FRAMES.contains(&i) && (n as f32 * SEQUENCE_DT * BOUNCE_HZ).fract() < BOUNCE_ON;
+        let top = data.engine_max_rpm * (8690.0 / LIMITER_RPM);
+        data.current_engine_rpm = if on { top } else { top * (1.0 - drop) };
+    }
+    data
+}
+
 /// A named stretch of the car-aware revs sequence ([`revs_sequence_frame`]), `start..end`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RevsPhase {
@@ -895,6 +930,25 @@ mod tests {
             let after = held_sequence_frame(HELD_SEQUENCE_FRAMES - 1, limiter);
             assert_eq!(after.gear, 5);
             assert!((after.engine_max_rpm - limiter).abs() < 1e-3);
+        }
+    }
+
+    #[test]
+    fn the_bounce_sequence_meets_the_limiter_eight_times_and_its_look_ends_once() {
+        for limiter in [4500.0, LIMITER_RPM, 18000.0] {
+            for drop in [0.03, 0.05, 0.08] {
+                let mut s = SignalSmoother::new();
+                let (mut met, mut ended) = (0, 0);
+                let (mut on, mut held) = (false, false);
+                for i in 0..BOUNCE_SEQUENCE_FRAMES {
+                    let sig = signals_of(&bounce_sequence_frame(i, limiter, drop), &mut s);
+                    met += u32::from(sig.on_limiter && !on);
+                    ended += u32::from(held && !sig.limiter_held);
+                    (on, held) = (sig.on_limiter, sig.limiter_held);
+                    assert!(held || !BOUNCE_FRAMES.contains(&i), "{limiter} {drop} frame {i}");
+                }
+                assert_eq!((met, ended, held), (8, 1, false), "{limiter} {drop}");
+            }
         }
     }
 

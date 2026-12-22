@@ -1881,10 +1881,10 @@ The renders were made from preview-export built at `e06a7480`. The render log's 
   - 2,260 px over 24–35, worst field 1,842 px².
 
   The tool counts that orange as red. This is the live wave motion of Lead · Design's ruling (2) ("live motion, not a strobe"), not a shift pulse; the band itself does not flash. Reported.
-- RL6, RL7 yes: tests `the_limiter_implies_the_shift_at_every_osd_shift_point` and `the_shift_holds_until_the_rpm_falls_the_hysteresis_under_the_shift_point`. The band shows the limiter look only while `on_limiter`.
+- RL6, RL7 yes: tests `the_limiter_implies_the_shift_at_every_osd_shift_point` and `the_shift_holds_until_the_rpm_falls_the_hysteresis_under_the_shift_point`. The band shows the limiter look only while the limiter is held (`limiter_held` since v24).
 - RL8 yes: the stages read `shift_rpm`, `limiter_rpm` and `on_limiter` from Signals. `STAGES` (11) is only the count of the shared `ShiftLights` steps, not a threshold.
 - RL9 yes: the strobe is lit on the first limiter frame (test `the_band_is_steady_at_the_shift_point_and_only_its_end_strobes_on_the_limiter`), and the limiter look starts on held frame 45.
-- RL10 yes: the shift and limiter looks end on the upshift (held frames 72–74, sequence frames 42–44). The cut belongs to the gear it was hit in (v21b).
+- RL10 yes: the shift and limiter looks end on the upshift (held frames 72–74, sequence frames 42–44). Since v24 the kit ends the look on the gear change (`Signals::limiter_held`; test `an_upshift_ends_the_limiter_look_on_its_frame`).
 - RL11 yes:
   - In code, the shift band's body and middle are at least the brightest build-up band's (test `the_shift_band_is_the_brightest_the_band_shows_before_the_limiter`).
   - At the glance, the band top is 3.4:1 at the shift (h1) and 3.5:1 on the limiter (h2), against 3.2:1 at the cruise.
@@ -1896,7 +1896,9 @@ The renders were made from preview-export built at `e06a7480`. The render log's 
   - red 0 px; no rate between 3 and 6 Hz.
 
   The one-second count, over held frames 12–71 (one second ending in the hold), is yes: 1,864 px flash more than three times, worst field 1,115 px² (`flash_held1271.log`). Sequence frames 30–41 give the same 617 px at 10 Hz.
-- RL14 yes: in reduced flash the strobe is the 2 Hz breath and never goes dark (test `under_reduced_flash_the_limiter_breathes_and_never_goes_dark`, now on `strobe_light`).
+
+  Since v24 the look also holds through a deep bounce (3% to 8%): only the strobe's stretch moves (test `a_deep_limiter_bounce_moves_only_the_strobe`; the flash audit over a bounce is in "Limiter hold").
+- RL14 yes, in the driver's limiter style since v24: Breath is the 2 Hz breath, which never goes dark (test `under_reduced_flash_the_limiter_breathes_and_never_goes_dark`), and Steady stays lit without a change (test `the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold`; `dash_gates`' steady gate). A bounce gives neither a dark phase (`a_deep_bounce_cannot_flash_the_breath_or_the_steady_light`).
 - RL15, RL16 yes: renders at 4,500 and 12,000 rpm limiters (`mockups/max-rpm-4500/`, `max-rpm-12000/`, sequence p50 0.265 ms). The red mark runs from `shift_rpm` to the car's limiter (`limiter_rpm` since v23, car-aware revs; see "Car-aware revs adopted").
 - RL17 yes since v23 (car-aware revs): `Signals::no_shift_cue` (top gear, or a car whose profile has no shift cue) gives no stage, no stage mark and no shift colour, while the limiter still turns the band white-hot and strobes its end (test `with_no_shift_cue_the_band_never_takes_the_shift_yet_the_limiter_strobes`). EVs are flagged through the profile until the packet's EV check (check C).
 - RL18 yes since gate round 11 (v22d): the band at rest and in the cruise is at 0.45 of the band light at most. On v22b this line quoted a `probe` of the amber mark in state 01 alone (0.189), while `static` over the four states marked it over the cap (area 1, p95 0.205): that was a no. The mark is now under `TICK_LUMA`, and `static` over the four states marks no area over the cap (`rm28.log`; see "Gate round 11 fixes").
@@ -2022,7 +2024,7 @@ Round 10 answered each one in `## Review panel (re-panel on f58ac408 …)`. Roun
 ## Gate round 11 fixes (v22c, v22d and v22e, plate v22b; final code `1a07ab67`)
 Orchestrator · Abstract's gate on `b4e2c496` said NO, with four findings, GF1 to GF4 (`D:\FH6\orchestrators\orch-abstract\reviews\faraday_mandala.md`, "Gate round 11"). All four are fixed in the dash; no new ruling was asked for. The fixes were noted under board r11 first: Penpot text `d58ddb16-34f3-8024-8009-1adcc2449058`, page `07 · FaradayMandala`, y 18000. Its v22d amendment is in `D:\FH6\dashes\faraday_mandala\boards\r11_notes_gate11.md`. The amendment was added to the same Penpot text at 11:27 UTC. No board r11 picture changes: the shift picture is a still, and the build now holds still there too.
 
-The renders and measurements are in `rm28.log` (`D:\FH6\dashes\faraday_mandala\review\r11\`, `mockups/FaradayMandala/review/r11e/`). The render log's first line is `head e9fa613b … tree-changes 2`: the working tree held the v22d edits to `mod.rs` and the recipe. Those edits were committed unchanged as `2dd67095`, and the goldens were written at `2dd67095`. v22e (`1a07ab67`, GF3) renders all 161 of those pictures byte-identically (`v22e_vs_v22d_identity.log`), so `rm28.log` stands for the final code.
+The renders and measurements are in `rm28.log` (`D:\FH6\dashes\faraday_mandala\review\r11\`, `mockups/FaradayMandala/review/r11e/`). The render log's first line is `head e9fa613b … tree-changes 2`: the working tree held the v22d edits to `mod.rs` and the recipe. Those edits were committed unchanged as `2dd67095`, and the goldens were written at `2dd67095`. Corrected on 2026-12-22: this line said that v22e (`1a07ab67`, GF3) renders all 161 of those pictures byte-identically. That comparison was void. The real one is in "Render evidence corrected": 150 are byte-identical, and 11 idle pictures change by one level of 255 in one or two pixels.
 
 **GF1 (RL5): the held shift flashed.** v22b's metal kept slewing its wavenumber toward the shift rpm for 20 frames after the shift point. Its contours, in the shift colour, sparkled at 10 to 15 Hz. Fix (`e9fa613b`): while the shift is held the shown wavenumber stops slewing, and it slews on once the rpm falls back under the shift point (test `the_metal_holds_still_while_the_shift_is_held_and_slews_on_after_it`). The audit verdicts on v22d, quoted from `rm28.log`:
 - held 12–41: "general flashes faster than 3 Hz: 0 px"; "red flashes faster than 3 Hz: 0 px"; "covers at most 25% of any 10-degree field: yes (worst field holds 0 px2 of 21526)"; "no taller than the shift strip (42 px at scale 1.0): yes (tallest 0 px …)"; the WCAG count "NOT ASSESSED (30 frames is under one second at 60 fps; 0 px already flash more than three times within these 30 frames)".
@@ -2046,8 +2048,8 @@ Fixed in the dash, v22e (`1a07ab67`).
   - The dash's own work (`build` + `draw`, 0.069 ms p50) costs no more than the scaffold's (0.073–0.075 ms).
   - The extra is in "swapchain view, encoder, kit render, `finish`" outside the kit's own timer (0.645 against 0.45–0.50 ms), i.e. wgpu encoding the frame's render passes in `finish`.
   - The dash records 7.0 passes a frame against the scaffold's 2.7. The mercury is optical glass under an environment map, so its glass layer takes a backdrop copy and a mirror mip chain every frame, parked included.
-- The fix: with the throttle shut the metal settles flat (the tilt snaps to 0) and its key lamp goes out. A flat, unlit mercury disc renders pure black, so `draw_metal` then draws a black fill instead of the glass layer (`metal_dark`; test `a_flat_unlit_metal_is_a_black_fill_and_waves_bring_the_glass_back`). Under load the waves bring the optical metal back. This is a perf fix with no visible change, so it went straight to code (the dash's AGENTS.md, "Pipeline and review loop"):
-  - all 161 renders are byte-identical to v22d: the four states, parked-dimmed, the 60 sequence frames and the 96 held frames (`v22e_vs_v22d_identity.log`);
+- The fix: with the throttle shut the metal settles flat (the tilt snaps to 0) and its key lamp goes out. A flat, unlit mercury disc renders black (at idle one or two pixels at its edge differ from a plain fill by one level of 255), so `draw_metal` then draws a black fill instead of the glass layer (`metal_dark`; test `a_flat_unlit_metal_is_a_black_fill_and_waves_bring_the_glass_back`). Under load the waves bring the optical metal back. This is a perf fix with no visible change, so it went straight to code (the dash's AGENTS.md, "Pipeline and review loop"):
+  - 150 of the 161 renders are byte-identical to v22d, and 11 idle pictures change by one level of 255 in one or two pixels (corrected on 2026-12-22, see "Render evidence corrected"; the first comparison was void);
   - the four goldens rewrite byte-identically on WSL lavapipe (`goldens33.log`, no golden file changed).
 - The bench of v22e is under "## Live bench". Parked runs fall from 7.0 to 3.3 render passes. The shares are −0.060 ms driving, −0.117 ms parked and −0.050 ms on dimmed frames (`bench33.log`). Two earlier runs of the same build gave dimmed shares of 0.056 and −0.194 ms (`live_bench_*_x32{a,b}.md`).
 - In CPU per second the parked dash was never the heavier: 1.320 × 57.1 ≈ 75 ms/s against the scaffold's 1.160 × 75.9 ≈ 88 ms/s at `74266e44`.
@@ -2078,18 +2080,61 @@ TJX, 2026-12-16: "can we please make revs normal on all cars with the option to 
 - **The arc's scale** runs to the car's limiter (`scale_top`: `limiter_rpm`, or `max_rpm` when the car gives none). This covers the band's fill, the half-thousand ticks, the numerals, the redline's end and the decay rate. Before, it ran to `max_rpm`, so on a car whose cut sits below EngineMaxRpm the band never filled.
 - **The stage mark and the redline:** the amber stage mark runs from the first stage to `shift_rpm`, and the redline from `shift_rpm` to the limiter. Under `no_shift_cue` (top gear, or a car with no shift cue; RL17) the stage mark is left out. The redline stays, as a printed redline does in top gear.
 - **The shift and the build-up** come from the shared `ShiftLights::update_split` on `shift_rpm` and its hysteresis (unchanged since v17). Under `no_shift_cue` it gives no stage and no shift, so the band keeps its rest light through the revs.
-- **The limiter:** the white-hot band, the end strobe, the gear's limiter cue, and the cut's hold of the metal all run on `sig.on_limiter` (0.985 of `limiter_rpm`). They never ran on `max_rpm`, and they still show under `no_shift_cue`.
+- **The limiter:** the white-hot band, the end strobe, the gear's limiter cue, and the cut's hold of the metal all run on `sig.on_limiter` (0.985 of `limiter_rpm`; since v24 all but the strobe and the cue run on `limiter_held`). They never ran on `max_rpm`, and they still show under `no_shift_cue`.
 - **Kept on `max_rpm`:** only the metal's physics zoom (`physics::px_per_mm`), which sizes the cells at the engine's top rpm and marks no rev stage.
 - **Tests:**
   - `the_arc_tops_out_at_the_cars_own_limiter`;
   - `with_no_shift_cue_the_band_never_takes_the_shift_yet_the_limiter_strobes` (top gear and `no_shift_cue`: no stage and no shift colour, while the limiter still turns the band white-hot and strobes);
   - `a_cut_below_the_engines_max_holds_and_strobes_on_the_cars_own_limiter` (cut at 8,000 against an EngineMaxRpm of 8,700: the latch, the cut's hold and the strobe start at the car's own limiter, and the band fills the arc there).
   - 60 passed, 1 ignored (`build35.log`).
-- **Renders:** the review telemetry's limiter is the engine's max (8,700), and its fallback shift point stays 8,439. So nothing moves: all 161 pictures (the four states, parked and dimmed, 60 sequence and 96 held frames) are byte-identical to v22e (`v23_vs_v22e_identity.log`). Every glance zone and static area of `rm36.log` equals `rm28.log`. The flash verdicts are unchanged: held 12–41 0 px, 30–41 and 45–71 617 px at 10 Hz, 27 px tall. GPU: 0.236, 0.259, 0.253 and 0.340 ms for the states; sequence p50 0.267 ms. preview-export has no option for a limiter below the max, so that case is shown by the tests, not by a render.
+- **Renders:** the review telemetry's limiter is the engine's max (8,700), and its fallback shift point stays 8,439. So no mark moves. Corrected on 2026-12-22: the comparison and the numbers this line cited (`v23_vs_v22e_identity.log`, `rm36.log`) were void, because the v22d exe drew the pictures. The real comparison and GPU times are in "Render evidence corrected". preview-export has no option for a limiter below the max, so that case is shown by the tests, not by a render.
 - **Goldens:** on WSL lavapipe at v23: written, checked twice with 0 actual files, and rewritten byte-identical; no golden file changed (`goldens37.out`, `goldens37.log`). The all-dash check (run in parallel) failed only on ValkyrieLmp1, as at round 11. Run alone and single-threaded, ValkyrieLmp1 passes with 0 actual files (`valk38.log`): its red is the parallel run's drift, not a mismatch.
 - **Workspace gate** on v23: fmt, check, clippy (`-D warnings`) and the workspace tests exit 0 (51 ok result lines), `dash_gates` 15 passed, the app builds (`wsgate37.log`, `wstest37.log`).
 - Board r11: the adoption is noted in the same Penpot text as the gate fixes (`d58ddb16…`, penpot-3).
 - The draw path is unchanged (same passes and draws), so the v22e live bench stands.
+
+## Render evidence corrected (2026-12-22, head `6da2adaa`)
+**What was wrong.** The script that built v22e and v23 ran `cargo build -p fh6-app --bin FH6_WheelDash -p preview-export`. `--bin` leaves `preview-export` out, so its exe stayed v22d's. The render logs name the right head, but the v22d exe drew the pictures.
+- **Void:** the two "161 pictures byte-identical" results (`v22e_vs_v22d_identity.log`, `v23_vs_v22e_identity.log`), all of `rm36.log`, and the GPU times quoted for v22e and v23. Orchestrator · Abstract withdrew the GATE YES at `36f25364` and `249c2131`.
+- **Still good**, because they were compiled from their own heads: `goldens33` and `goldens37`, the unit tests, `wsgate33` and `wsgate37`, and the live bench `bench33`.
+
+**The head.** `ad2aac29` merges `origin/main` at `9cdcf267` (OSD batch 3), `d7f10f5a` merges it at `d8f9a89e` (the kit now draws a frame before it grows the glyph atlas), and `6da2adaa` merges `1c2336d9` (`check.yml`, on the Project Lead's word). No dash file changed. (`1c2336d9` has been on `main` since `aa0fb3a2`.)
+
+**The real render** (`render41.log`, `built41.ok`): exe `15d5830e7b6f23f1`, built 08:50:22 UTC from `6da2adaa`; 176 of 176 pictures are newer than the start of the render. Compared with the v22d set (two copies, equal on all 161):
+- 150 of the 161 pictures are byte-identical: `02`, `03`, `04`, `parked_dimmed`, sequence frames 10 to 59 and all 96 held frames.
+- 11 differ: `01_idle` and sequence frames 00 to 09. Each changes in one or two pixels by one level of 255, at the metal's edge (4K 1958,1635: 7,9,11 becomes 8,9,11). List `pairs41.log`; crop pairs `v22d_vs_6da2adaa_pairs.png`.
+- v22d always drew the metal as glass, so the switch between the black fill and the glass shows nowhere but in that one level, from frame 9 to frame 10. The glance, static and flash numbers of `rm28.log` hold for the 150 identical pictures.
+- The fill saves draws and GPU time wherever the metal is flat and unlit:
+
+| State | v22d: draws, GPU ms | `6da2adaa`: draws, GPU ms |
+|---|---|---|
+| 01 idle | 13, 0.236 | 8, 0.153 |
+| 02 mid cruise | 13, 0.259 | 13, 0.257 |
+| 03 redline strobe | 13, 0.253 | 8, 0.169 |
+| 04 drift braking | 14, 0.340 | 14, 0.339 |
+| shift held | 13, 0.265 | 13, 0.265 |
+| limiter held | 13, 0.254 | 8, 0.168 |
+| parked, dimmed | 14, 0.273 | 9, 0.187 |
+| sequence p50 | 0.267 | 0.266 |
+
+**Brand zone at 1:1** (TJX, 2026-12-16): the Porsche wordmark is 290 × 22 px and readable in the four states, both held states, parked and dimmed, two cockpit views, a sequence frame, a held frame and the 4,500 rpm variant (`brand_1to1_6da2adaa.png`).
+
+**Windows gate on `6da2adaa`:** GitHub run 51012980962, all five jobs green: fmt, clippy (`-D warnings`), 1,675 tests with none failed (61 of this dash), `dash_gates` 15 passed, parity 20 of 20 (`gh_run_51012980962.log`).
+
+**Goldens on `6da2adaa`** (WSL lavapipe): written, checked twice with 0 actual files and rewritten byte-identical; no golden file changed (`goldens41.log`). The check of the other dashes was stopped part way, because the limiter hold was about to change the head. The run that counts for the merge is the one on the final head.
+
+The logs of this section are in `D:\FH6\dashes\faraday_mandala\review\r12\`.
+
+## Limiter hold (v24, GF5; code `5884cee2`)
+Orchestrator · Abstract's GF5, from the note of 2026-12-22 under RL13 (`REV-LIMITER-SPEC.md`): whatever changes between shift and limiter keeps its limiter look for 0.5 s after the last limiter frame, so an engine that bounces off its limiter cannot make a large area flicker. The Project Lead ruled on 2026-12-22 that it goes in before the panel. `bc665558` merges `claude/limiter-hold` (`7d202fe7`: PR 183 on PR 177, with `origin/main` at `aa0fb3a2`); both go to `main` ahead of this branch.
+- **One look, one switch.** `limiter_look` reads the kit's `Signals::limiter_held`; the dash's own 0.4 s timer (`CUT_HOLD_S`) is gone. It drives the white-hot band and its lit length, the ring the metal mirrors, the metal's cut, and the held rpm. While it holds, the held rpm and the rpm digits only rise, so neither the band's length, the metal nor the digits follow a bounce of 3% or more.
+- **The strobe keeps `on_limiter`.** Its stretch is dark on the frames the engine is off the limiter.
+- **The driver's limiter style** (`LimiterStyle`): the 10 Hz strobe, the 2 Hz breath, which never goes dark, or a steady light. The breath and the steady light last as long as the look, because a bounce would otherwise give them a dark phase at 8 Hz.
+- **An upshift ends the look on its frame** (RL10). Where the new gear's packet still reads limiter revs (sequence frame 42, held frame 72), the look ends with those revs and no hold follows.
+- **What moves against v23:** the cut starts and ends on the signal's own frame. v23's own timer ran one frame behind.
+- **Tests:** `a_deep_limiter_bounce_moves_only_the_strobe` (3%, 5% and 8% at 8 Hz, at 60, 120 and 144 fps), `a_deep_bounce_cannot_flash_the_breath_or_the_steady_light`, `an_upshift_ends_the_limiter_look_on_its_frame`, `the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold`, `a_resume_on_the_limiter_shows_that_cars_revs`; the two cut tests now run on the real smoother.
+- **Review tool:** no review sequence bounced deeper than 0.6%, so `preview-export --bounce PERCENT` now writes one (`review::bounce_sequence_frame`: a whole second at 8 Hz, then the revs rest under the limiter), for the flash audit of any dash.
+- **Results on this head:** not measured yet. The render, the comparison with the `6da2adaa` pictures, the measurement log, the flash audit over a bounce, the goldens and the bench pair all follow on the final head; none of the numbers above stands for v24 until then.
 
 ## Before and after pair
 - Before: `mockups/_before/FaradayMandala/02_mid_cruise.png` (the scaffold, kept at the start).
@@ -2111,6 +2156,7 @@ RESEARCH.md §6, departures 1 to 29, and §11 (superseded lines marked there). I
 - Outside them, in `f21e5cbb` (fix round 6, v16): the kit, `crates/fh6-kit/src/paint.rs` (+128 lines: `RingLight::soft` and `RingLight::base`), `crates/fh6-kit/src/painter.rs` and `crates/fh6-kit/src/shaders/shape.wgsl` (the soft edge and the base glow in the ring record), `docs/specs/optics.md` (their text, marked a design model since v17), and `tools/asset-forge/src/hero/texture.rs` (+30 lines: `make_patch`, the untiled SDXL patch the opal etch uses). v17 also corrects `docs/specs/optics.md` S36 (title, and the 4.2° and 30 lamps marked not verified).
 - Outside them, in `899b95d0` (gate round 1, v19; G9): `tools/preview-export/src/main.rs` (+47 lines: the parked, idle-dimmed render and its GPU time, request 7).
 - Outside them, in round 10 (`3d11b8b7`, `1e293570`): `tools/asset-forge/src/hero/rig.rs` (+12: `Light::fixed`, a light that stays put in the swing passes) and `hero/mod.rs` (the swing turns only lights that are not fixed, with a test); `tools/asset-forge/src/img.rs` (`cap_highlights` and its test, byte for byte the copy on `claude/admiring-cray-fd889f`, so the two merge clean); `docs/design/families/fluid-generative.md` (a FaradayMandala row, G36).
+- Outside them, with v24: `crates/fh6-clusters/src/review.rs` (`bounce_sequence_frame` and its test) and `tools/preview-export/src/main.rs` and `cluster.rs` (`--bounce`).
 - The shared ledgers (`assets/ASSETS.md`, `assets/assets.json`, `assets/contact-sheet.html`, `assets/forge.lock.json`) are not committed by this thread; the coordinator regenerates them after the merge.
 
 ## Requests for shared code
@@ -2136,6 +2182,7 @@ RESEARCH.md §6, departures 1 to 29, and §11 (superseded lines marked there). I
 - A key light on a mirror metal lights the flat surface grey through its GGX tail: arm it by the slope you actually draw, and keep the roughness low (0.015).
 - `Tween::new` starts finished; `Painter::number` returns the full field rect (right-align a unit to `field.max.x`, or it jumps when the digit count changes).
 - A gear change on a standing-wave surface: slip every wave's phase by π over about 80 ms at full height (a flip through flat reads as the dish going dark), and regrow the new pattern from part way in (0.55 of the radius), not the rim; replay nothing on resume (`dt ≥ 0.09`, or the host's resume signal once it exists).
+- A dash that changes a large area on the limiter keys it on `Signals::limiter_held` and keeps only the strobe on `on_limiter`; hold its rev digits and band length too, or a deep bounce still moves them. Audit it with `preview-export --cluster <Name> --bounce 5` and `flash --frames 15-74`.
 - Before a golden run in WSL, check `cargo` is on the path of the user the script runs as.
 
 ## Live bench

@@ -23,9 +23,9 @@ use crate::{Result, DT, H, MAX_GLYPH_PASSES, THUMB_FACTOR, W};
 use fh6_clusters::catalog::{self, CatalogEntry};
 use fh6_clusters::registry;
 use fh6_clusters::review::{
-    self, held_sequence_frame, revs_sequence_frame, sequence_frame, DriveContext, Driver, HELD_SEQUENCE_FRAMES,
-    HELD_SETTLE_FRAMES, HELD_STATES, RACE_PAGE, REVS_CUT_RPM, REVS_PHASES, REVS_SEQUENCE_FRAMES, SEQUENCE_DT,
-    SEQUENCE_FRAMES, STATES, WET_SETTLE_FRAMES,
+    self, bounce_sequence_frame, held_sequence_frame, revs_sequence_frame, sequence_frame, DriveContext, Driver,
+    BOUNCE_SEQUENCE_FRAMES, HELD_SEQUENCE_FRAMES, HELD_SETTLE_FRAMES, HELD_STATES, RACE_PAGE, REVS_CUT_RPM,
+    REVS_PHASES, REVS_SEQUENCE_FRAMES, SEQUENCE_DT, SEQUENCE_FRAMES, STATES, WET_SETTLE_FRAMES,
 };
 use fh6_core::{AppConfig, FitView, LimiterStyle, ScrimFit};
 use fh6_gpu::GpuContext;
@@ -332,7 +332,7 @@ pub fn run(
             fonts,
             logo,
             view,
-            reduced_flash: false,
+            limiter_style: cfg.limiter_style,
         };
         let started = Instant::now();
         let mut cluster = sh.build(entry, assets);
@@ -509,6 +509,71 @@ pub fn run_revs(
     }
     fs::write(dir.join("key.csv"), key)?;
     println!("Revs sequence written to {}", dir.display());
+    Ok(())
+}
+
+/// Writes the limiter bounce sequence of `name`, `percent` deep (`--bounce`), to
+/// `<out>/<Theme>/bounce_<percent>/` as 1:1 envelope crops, for the flash audit.
+#[allow(clippy::too_many_arguments)]
+pub fn run_bounce(
+    gpu: &GpuContext,
+    kit: &mut Kit,
+    tokens: &Tokens,
+    assets: Option<&Path>,
+    out: &Path,
+    name: &str,
+    logo: &Logo,
+    max_rpm: f32,
+    limiter_style: LimiterStyle,
+    percent: f32,
+) -> Result<()> {
+    let cat = catalog::find(name).ok_or_else(|| format!("unknown cluster {name:?}"))?;
+    let entry = registry::entry(cat.theme).ok_or_else(|| format!("{} is not registered", cat.theme))?;
+    let dir = out.join(cat.theme.to_string()).join(format!("bounce_{percent}"));
+    fs::create_dir_all(&dir)?;
+    let cfg = AppConfig {
+        current_camera_index: 3,
+        custom_driver_name: crate::DRIVER_NAME.to_string(),
+        limiter_style,
+        ..Default::default()
+    };
+    let palette = Palette::family(tokens, entry.family.key());
+    kit.set_palette(palette);
+    let fonts = kit.font_choice(None);
+    let (view, _) = views(cat).first().copied().unwrap_or((View::Cockpit, ""));
+    let layout = Layout::from_config(&cfg, tokens, view, (W, H));
+    let crop = envelope_crop(&layout, 48.0);
+    let ctx = DriveContext {
+        config: &cfg,
+        palette: &palette,
+        tokens,
+        fonts,
+        logo,
+        view,
+        limiter_style,
+    };
+    let mut sh = Shooter {
+        gpu,
+        kit,
+        target: Offscreen::new(&gpu.device, W, H),
+        timing: false,
+    };
+    let mut cluster = sh.build(entry, assets);
+    let mut driver = Driver::new();
+    for i in 0..BOUNCE_SEQUENCE_FRAMES {
+        let data = bounce_sequence_frame(i, max_rpm, percent / 100.0);
+        driver.step(cluster.as_mut(), &data, &ctx, SEQUENCE_DT);
+        let shot = sh.render(&layout, |p| cluster.draw(p, &layout))?;
+        shot.img
+            .over([0, 0, 0])
+            .crop(crop.0, crop.1, crop.2, crop.3)
+            .save_png(&dir.join(format!("frame_{i:03}.png")))?;
+    }
+    println!(
+        "{} limiter bounce, {percent}% deep: {BOUNCE_SEQUENCE_FRAMES} frames (EngineMaxRpm {max_rpm:.0}) in {}",
+        cat.theme,
+        dir.display()
+    );
     Ok(())
 }
 

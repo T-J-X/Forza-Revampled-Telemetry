@@ -124,7 +124,16 @@ Orchestrator · Abstract's ROUND 11 GO (08:20 UTC) on Lead · Design's ruling A.
 - v22c (`e9fa613b`): the metal's wavenumber holds while the shift is held, and the stage mark sits under the tick cap.
 - v22d (`2dd67095`), with plate v22b: the lip's highlights are rolled off under 0.17 (Asset check Check 7 PASS); the build-up middle is 1.8 and the shift middle 0.66.
 - GF3 was not the frame-rate gap. The control run at 240 Hz packets kept the share at 0.37 ms. The cost was wgpu encoding the mercury's glass layer and mirror mip chain: 7 passes a frame, parked included.
-- v22e (`1a07ab67`): a flat, unlit metal is drawn as a black fill. That leaves 3.3 passes on a parked car, renders and goldens byte-identical, and shares under 0.
+- v22e (`1a07ab67`): a flat, unlit metal is drawn as a black fill. That leaves 3.3 passes on a parked car, goldens byte-identical, and shares under 0. (The render comparison was void; see 2026-12-22.)
 
 ### 2026-12-16 · Car-aware revs adopted (v23)
-- Merged `origin/main` (`702f7df8`), with TJX's car-aware revs. The arc and its marks now run to the car's own limiter, and top gear (`no_shift_cue`) shows no stage and no shift colour, while the limiter still strobes. The review car renders byte-identically.
+- Merged `origin/main` (`702f7df8`), with TJX's car-aware revs. The arc and its marks now run to the car's own limiter, and top gear (`no_shift_cue`) shows no stage and no shift colour, while the limiter still strobes. (The render comparison was void; see 2026-12-22.)
+
+### 2026-12-22 · Render evidence corrected (`6da2adaa`)
+- The v22e and v23 pictures had been drawn by the v22d exe: `cargo build` with `--bin` skips every other package. Redone with a real build: 150 of 161 pictures are byte-identical to v22d, and 11 idle pictures change by one level of 255 in one or two pixels. A parked car draws 9 instead of 14 (0.187 ms). Two GATE YES were withdrawn.
+- Merged `origin/main` (`d8f9a89e`) and `check.yml` (`1c2336d9`). GitHub's Windows machines ran the workspace gate: green.
+
+### 2026-12-22 · The limiter look holds through a bounce (v24, `5884cee2`)
+- Gate finding GF5: an engine that bounces 3% or more off its limiter would have flickered the whole band between orange and white. The band, the metal's cut, the held rpm and the digits now follow the kit's `limiter_held` (0.5 s, ended by an upshift); only the strobe follows `on_limiter`. The dash's own 0.4 s timer is gone.
+- The band's end follows the driver's limiter style: strobe, breath or steady.
+- `preview-export --bounce PERCENT` writes a deep-bounce sequence for the flash audit.
