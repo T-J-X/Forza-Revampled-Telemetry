@@ -64,3 +64,6 @@ Measured on the pictures of 2026-12-16, sheet `D:\FH6\dashes\solaris_warp_core\r
 
 ### 2026-12-22 · Orders and answers for board r6
 TJX, about 22:09 UTC, in the chat of Orchestrator · Sci-Fi: "keep going with solaris". That chat then ordered a look test of one coil column before the board, and answered the open questions in `D:\FH6\dashes\solaris_warp_core\look\film_2026-12-22\ORDER-r6.md`: boost drives the coils (a theta pinch, the width goes as 1 ÷ √B, the end values stay), the closed arc is `#FF53A0` with the build-up at 50%, the N at idle stays at 72%, no compact layout on r6.
+
+### 2026-12-22 · The squeeze law, the start-up and the look test's recipe
+`model.rs` has the coils' squeeze (field, width, temperature), the plasma's light on a coil, the bow between the windings and the streak step, each with tests. The start-up plays once: a race frame spends it, so closing the OSD no longer hides the plasma. 22 of 22 dash tests pass. The recipe has one coil column as one scene in twelve finishes, set `solaris_warp_core` with `--only column_look`; its ten geometry tests pass, among them the 10.75 px opening of every hoop and the film's lights at the film's places on the screen. The job was put in the card's line at 23:00 UTC.

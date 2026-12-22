@@ -47,7 +47,7 @@ You send it back when:
 - **Board r5 is the design in force** (Lead · Design, 5 of 5, 2026-12-16 12:41): `D:\FH6\dashes\solaris_warp_core\boards\r5_02_mid_cruise.png` and its six neighbours.
 - **No pod strip.** Lead · Design refused the 12 pods of board r4 (2026-12-16 11:11): a row laid over columns that already carry the revs, and a strobe that was too big. The rev arc ends in one keystone over the gear.
 - **Coils:** circular titanium hoops, ten a column; the first and last are wide end windings. Static p95 at most 0.20 on every key.
-- **Plasma height is the revs, plasma width is the boost.** Drawn 40 px wide at rest and 22 px at 20 psi, from the Bennett pinch relation. The dash prints that law's temperature ratio, x1.00 to x2.22, with the label PINCH MODEL, because it is a model, not a reading.
+- **Plasma height is the revs, plasma width is the boost.** Drawn 40 px wide at rest and 22 px at 20 psi. Boost drives the coils, not a current through the plasma: the field rises 3.3 times, the plasma keeps its flux, so its width goes as one over the root of the field (RESEARCH.md 4.2; Orchestrator · Sci-Fi, 2026-12-22 22:31). The dash prints the temperature ratio of that squeeze, x1.00 to x2.22, with the label PINCH MODEL, because it is a model, not a reading.
 - **Striations** move with distance travelled and with boost, never with the clock. The tile is a 0.70 to 1.0 multiplier on the plasma (Lead · Design, 2026-12-16 13:26).
 - **Floats on black:** no housing is drawn on the board. The binnacle's own housing is still to be designed (TASK item 2).
 - **Gear steady while the keystone strobes** (Lead · Design, 2026-12-16): no pulse at the limiter.

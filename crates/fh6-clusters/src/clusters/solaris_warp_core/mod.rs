@@ -25,18 +25,18 @@
 //!    keystone strobes, white-hot on, an 18% ember off (a 2 Hz breath with reduced flash).
 //! 2. Speed (Saira Condensed 700, cap 96) under the gear, its unit under it.
 //! 3. The plasma: height = (rpm − idle) ÷ (shift − idle) of the column on the ribbon spring; width
-//!    from the pinch law a = 40 × (1 + 0.48968 b⁺)^(−3/2) px; core level ∝ a^(−8/3) tone-mapped
+//!    from the coils' squeeze a = 40 ÷ √(1 + 2.3058 b⁺) px; core level ∝ a^(−8/3) tone-mapped
 //!    under 70%; brightness along the column × the mirror's local trapped fraction; it leans up to
 //!    18 px with the felt lateral force. Its striations advance only with distance travelled and
 //!    boost, never with the clock: a parked car revving in neutral stays still.
 //! 4. The tyre thermal cells under each column (front over rear; one to four bars in the step
 //!    colour), torque (left) and power (right) under them.
-//! 5. The car's logo zone on the left flank and the MODEL readout (the Bennett temperature ratio
-//!    T ÷ T₀ = (I ÷ I₀)², "PINCH MODEL") on the right flank.
+//! 5. The car's logo zone on the left flank and the MODEL readout (the temperature ratio of the
+//!    squeeze, T ÷ T₀ = (B ÷ B₀)^(2/3), "PINCH MODEL") on the right flank.
 //!
 //! Motion: an upshift runs a 60% rim flash down the coils, top to bottom, inside 50 ms (none with
-//! reduced flash); when the race starts (the race flag rises) the coils energise in pairs from the
-//! base in five 100 ms steps and the plasma follows.
+//! reduced flash); when the first race starts under a built dash the coils energise in pairs from the
+//! base in five 100 ms steps and the plasma follows. That start-up plays once ([`Boot`]).
 //!
 //! Telemetry: rpm, idle, the shift point and the limiter (`Signals`), gear, speed, lateral G,
 //! boost, distance travelled, power, torque (unit unstated on the FH6 page; Forza Motorsport sends
@@ -450,6 +450,43 @@ fn format_ratio(hundredths: i64, buf: &mut [u8; 8]) -> usize {
     n
 }
 
+/// The start-up: the coils energise in pairs from the base, then the plasma rises. It plays when a race
+/// starts under a dash that has shown no race frame yet, and only then. The OSD's preview clears the
+/// race flag, so a start-up on every rise of the flag hid the plasma for half a second each time the OSD
+/// closed.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Boot {
+    /// Seconds since it began, while it plays.
+    clock: Option<f32>,
+    /// A race frame was shown, so no start-up is left.
+    spent: bool,
+}
+
+impl Boot {
+    /// One frame on. A dash built in the middle of a race (a view switch builds it again) shows its
+    /// coils at once.
+    fn step(&mut self, race_on: bool, fresh: bool, dt: f32) {
+        if race_on && !self.spent {
+            self.spent = true;
+            self.clock = (!fresh).then_some(0.0);
+        } else if let Some(b) = self.clock {
+            let b = b + dt;
+            self.clock = (b < Self::coils_s() + BOOT_PULSE.2).then_some(b);
+        }
+    }
+
+    /// Its length before the plasma rises (s).
+    fn coils_s() -> f32 {
+        BOOT_STEPS as f32 * BOOT_STEP_S
+    }
+
+    /// The share of its height the plasma has reached.
+    fn plasma(self) -> f32 {
+        self.clock
+            .map_or(1.0, |b| ((b - Self::coils_s()) / BOOT_PULSE.2).clamp(0.0, 1.0))
+    }
+}
+
 /// The Solaris Warp Core cluster.
 #[derive(Debug, Clone)]
 pub struct SolarisWarpCore {
@@ -489,8 +526,7 @@ pub struct SolarisWarpCore {
     sprites: Option<Sprites>,
     /// The ComfyUI striation tile (`plasma_striation_luma.png`), or `None` for the procedural knots.
     striation: Option<ImageId>,
-    /// Boot clock (s since the race flag rose), or `None` when no boot runs.
-    boot: Option<f32>,
+    boot: Boot,
     /// The upshift cascade's window this frame: (previous, now) seconds since the gear change.
     cascade: Option<(f32, f32)>,
     reduced_flash: bool,
@@ -604,7 +640,7 @@ impl SolarisWarpCore {
             full,
             sprites,
             striation,
-            boot: None,
+            boot: Boot::default(),
             cascade: None,
             reduced_flash: false,
             cells: [Cell::OFF; 4],
@@ -640,11 +676,6 @@ impl SolarisWarpCore {
         // Pairs from the base: coils 9 and 8 first, 1 and 0 last.
         let pair = (g::COILS - 1 - k) / 2;
         pair as f32 * BOOT_STEP_S
-    }
-
-    /// The boot's length before the plasma rises.
-    fn boot_len() -> f32 {
-        BOOT_STEPS as f32 * BOOT_STEP_S
     }
 
     /// Recomputes the filament outlines from the springs (allocation-free).
@@ -686,16 +717,8 @@ impl Cluster for SolarisWarpCore {
         let dt = input.dt.max(0.0);
         let sig = *input.signals;
         let tm = input.telemetry;
-        let race_edge = sig.race_on && !self.sig.race_on;
         let snap = self.fresh || sig.race_on != self.sig.race_on || input.dt >= RESUME_DT;
-        // A freshly built dash (a view switch rebuilds it) shows its coils at once; the boot runs
-        // when the race starts under a built dash.
-        if race_edge && !self.fresh {
-            self.boot = Some(0.0);
-        } else if let Some(b) = self.boot {
-            let b = b + dt;
-            self.boot = (b < Self::boot_len() + BOOT_PULSE.2).then_some(b);
-        }
+        self.boot.step(sig.race_on, self.fresh, dt);
         self.fresh = false;
         self.sig = sig;
         self.palette = *input.palette;
@@ -768,11 +791,7 @@ impl Cluster for SolarisWarpCore {
             self.radius.update(self.targets[1], dt);
             self.push.update(self.targets[2], dt);
         }
-        let boot_share = match self.boot {
-            Some(b) => ((b - Self::boot_len()) / BOOT_PULSE.2).clamp(0.0, 1.0),
-            None => 1.0,
-        };
-        self.shown_h = self.height.value().clamp(0.0, model::COLUMN_H) * boot_share;
+        self.shown_h = self.height.value().clamp(0.0, model::COLUMN_H) * self.boot.plasma();
         let distance = tm.distance_traveled;
         let dd = if snap {
             0.0
@@ -807,10 +826,10 @@ impl Cluster for SolarisWarpCore {
         self.power_value = self.power_shown.update(shown).clamp(0, 9999);
         self.torque_value =
             torque_nm(tm.torque, raw, sig.rpm).map(|nm| self.torque_shown.update(nm.min(9999.0)).clamp(0, 9999));
-        let i_ratio = (self.radius.value() / model::REST_RADIUS)
-            .max(1e-3)
-            .powf(-(model::GAMMA - 1.0));
-        let hundredths = self.model_shown.update(model::temperature_ratio(i_ratio) * 100.0);
+        let squeeze = model::field_for(self.radius.value());
+        let hundredths = self
+            .model_shown
+            .update(model::temperature_ratio(squeeze, model::GAMMA) * 100.0);
         self.model_len = format_ratio(hundredths, &mut self.model_text);
     }
 
@@ -843,7 +862,7 @@ impl Cluster for SolarisWarpCore {
             || springs
             || self.light_moving
             || self.phase_moved
-            || self.boot.is_some()
+            || self.boot.clock.is_some()
             || self.cascade.is_some()
             || self.power_settling
             || self.cells.iter().any(Cell::animating)
@@ -895,7 +914,7 @@ impl SolarisWarpCore {
 
     /// The opacity of coil `k` during the boot (dim until it is energised).
     fn coil_opacity(&self, k: usize) -> f32 {
-        match self.boot {
+        match self.boot.clock {
             Some(b) if b < Self::energised_at(k) => UNPOWERED,
             _ => 1.0,
         }
@@ -1118,7 +1137,7 @@ impl SolarisWarpCore {
                 );
             });
         };
-        if let Some(b) = self.boot {
+        if let Some(b) = self.boot.clock {
             for k in 0..g::COILS {
                 let dt = b - Self::energised_at(k);
                 if !(0.0..BOOT_PULSE.2).contains(&dt) {
@@ -1388,6 +1407,37 @@ mod tests {
         assert_eq!(SolarisWarpCore::energised_at(8), 0.0);
         assert!((SolarisWarpCore::energised_at(7) - BOOT_STEP_S).abs() < 1e-6);
         assert!((SolarisWarpCore::energised_at(0) - 4.0 * BOOT_STEP_S).abs() < 1e-6);
+    }
+
+    #[test]
+    fn the_start_up_plays_once_and_the_osd_never_brings_it_back() {
+        let dt = 1.0 / 60.0;
+        let mut boot = Boot::default();
+        // Built in the menu; then the race starts.
+        boot.step(false, true, dt);
+        assert_eq!((boot.clock, boot.plasma()), (None, 1.0));
+        boot.step(true, false, dt);
+        assert_eq!(
+            (boot.clock, boot.plasma()),
+            (Some(0.0), 0.0),
+            "the coils come before the plasma"
+        );
+        for _ in 0..60 {
+            boot.step(true, false, dt);
+        }
+        assert_eq!((boot.clock, boot.plasma()), (None, 1.0), "over within a second");
+        // The OSD's preview clears the race flag; back in the race the plasma stands at once.
+        for _ in 0..30 {
+            boot.step(false, false, dt);
+        }
+        boot.step(true, false, dt);
+        assert_eq!((boot.clock, boot.plasma()), (None, 1.0));
+        // A dash built in the middle of a race has none.
+        let mut late = Boot::default();
+        late.step(true, true, dt);
+        late.step(false, false, dt);
+        late.step(true, false, dt);
+        assert_eq!((late.clock, late.plasma()), (None, 1.0));
     }
 
     #[test]

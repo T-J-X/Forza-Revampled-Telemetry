@@ -4,7 +4,7 @@
 
 - Stage: first build; before board r6, the look test of one coil column
 - On the branch, not on `main`: the whole dash in code, coil sprites v2 and the plasma striation tile v2 (`e5a7adba`, 2026-12-16 13:38 UTC). `main` has the scaffold and three older coil sprites. `main` of 2026-12-22 is merged in (`87c88ca1`), and so are the film's light and finish of Tools · Blender (`717dd221`).
-- Lead · Design passed board r5 (12:41), the coil sprites and the tile (stage 4) on 2026-12-16. Tools · Asset check let the coil sprites stand on 2026-12-22; it took back the PASS of the tile the same day (A12, damage of the seam step). 18 dash tests pass at `717dd221`; `dash_gates` and clippy passed at `e5a7adba`.
+- Lead · Design passed board r5 (12:41), the coil sprites and the tile (stage 4) on 2026-12-16. Tools · Asset check let the coil sprites stand on 2026-12-22; it took back the PASS of the tile the same day (A12, damage of the seam step). 22 dash tests pass with the changes of 2026-12-22; `dash_gates` and clippy passed at `e5a7adba`.
 - Measured on 2026-12-22, and all of it goes on one board and into one Blender job: the hoop sprites have no opening (board r5: 12 px); the end winding is closed too and no wider than a hoop; in one column the streaks change the light by 2%; the plasma is brightest in its middle and has no skin; the lit tyre bars (0.452) outshine the plasma (0.193). Sources: [AGENTS.md](AGENTS.md), "Who you are".
 - The first code render is of 2026-12-16, built from `e5a7adba`: `D:\FH6\dashes\solaris_warp_core\renders\code\2026-12-16_first_build_e5a7adba\`, four states, the hood view and the sequence. Its tyre cells are dark; that is mended (`38238448`, with a test).
 - Needs: a build slot, then the 3070, then Penpot, then the 3070 again, then WSL goldens, then a panel seat.
@@ -63,16 +63,15 @@ Done when: the flash audit passes, the idle picture does not change, the bench i
 
 ### 7. Handover, closing review, panel, merge
 Lane: a review, a panel seat, a build slot
-List the departures from the real machine: bare round hoops for the trap's coils, a heavier end pair, the driver's colour in the core, a pinch law taken from another machine (the Z-pinch), no fuel gauge.
+List the departures from the real machine: bare round hoops for the trap's coils, a heavier end pair, the driver's colour in the core, a column squeezed by boost (the trap's own coils are steady), no fuel gauge.
 Done when: every closing line is answered, the six-lead panel has run, each confirmed finding is fixed, and `MERGED SolarisWarpCore` is posted.
 - Done: no
 
 ## While you wait
 
-- Write the coil light and the bow into `model.rs`, with tests: 0.5 at the plasma's top, 0.81 one hoop below, 0.19 one above; no bow in either winding, 18 px at mid-column.
-- Write the streak step as a function, with tests: 0 at rest, 10.2 px a frame at 30 mph, 17.5 at 88 mph, under 20 at 200 mph with full boost; and a test on the tile's own pixels that each column's slice changes the light by 25% or more across 40 px.
+- Done 2026-12-22, with tests: the squeeze law, the coil light, the bow and the streak step in `model.rs`; the start-up that plays once in `mod.rs`. The drawing uses the last three from item 4 on.
+- When the tile is made again: a test on its own pixels that each column's slice changes the light by 25% or more across 40 px.
 - Change the recipe to the numbers in SKILLS.md, "How to build the column", with its two projection tests, ready for item 3.
-- Make the first race frame spend the start-up. Today it replays each time the OSD closes and hides the plasma for 0.5 s (SKILLS.md, motion plan). Test it with race, OSD preview, race: the plasma stands at its height on the first frame back.
 - Make the evidence sheet for r6 on the CPU: the coils of r5, the runtime sprites, references 02 and 15, at one size, with each opening measured.
 - Write "Housing in the wheel delete" in `RESEARCH.md`; board r6 needs it.
 

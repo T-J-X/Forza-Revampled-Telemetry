@@ -13,6 +13,9 @@
 //! tube end shows beside the plasma. The graded masters go to `masters\graded\`.
 //!
 //! `cargo run --release -p asset-forge -- --lane local --masters solaris_warp_core build --set solaris_warp_core`
+//!
+//! v3 is on its way (2026-12-22): the column as one scene under the film's light ([`column`]). Its look
+//! test is the job `--only column_look` and writes nothing into `assets/`.
 use crate::ctx::Ctx;
 use crate::error::{io_err, Result};
 use crate::hero::frame::Frame;
@@ -25,6 +28,8 @@ use crate::img::{self, Img};
 use std::f32::consts::{PI, TAU};
 use std::fmt::Write as _;
 use std::path::PathBuf;
+
+mod column;
 
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/solaris_warp_core";
@@ -244,6 +249,9 @@ fn jobs() -> [(&'static str, Scene, &'static str); 3] {
 
 /// Renders the coil sprites, writes the runtime files, their previews and the ledger.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
+    if ctx.only.as_deref() == Some(column::LOOK) {
+        return column::look(ctx);
+    }
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
     let scratch = ctx.scratch("solaris_warp_core")?;
