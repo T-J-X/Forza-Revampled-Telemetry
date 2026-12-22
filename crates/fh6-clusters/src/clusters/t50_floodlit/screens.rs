@@ -2,7 +2,8 @@
 //! painter in here, so every rule below has a test that needs no GPU.
 //!
 //! - Digits wait for a real change before they move, and on the limiter speed and power rest on
-//!   their peak ([`Held`]), so nothing the driver reads ever flickers.
+//!   their peak ([`Held`]), so nothing the driver reads ever flickers. The G figure shows each value
+//!   for a fifth of a second ([`Paced`]); the dot beside it moves at once.
 //! - A lamp lights on the frame its cause appears and stays lit for a moment after it goes, so a
 //!   wheel on the edge of its grip gives a steady lamp.
 //! - What the game does not send stays dark. It is never shown as a zero.
@@ -41,6 +42,9 @@ const PULL_GAP_S: f32 = 1.5;
 const BAR_TAU: f32 = 0.10;
 /// The bar rests once it is this close to its goal: 0.05 px of its 136.
 const BAR_REST: f32 = 4e-4;
+/// The G figure keeps a value this long (s). When the limiter cuts in, the force falls through six
+/// values in a tenth of a second: nobody can read that, and the digit's pixels would flash.
+const FIGURE_S: f32 = 0.2;
 /// A lamp stays lit this long (s) after its cause has gone, so it can never flash 3 times a second.
 const LAMP_HOLD_S: f32 = 0.4;
 
@@ -72,6 +76,38 @@ impl Stack {
     fn update(&mut self, share: f32) -> u8 {
         let cells = self.0.update(finite(share).clamp(0.0, 1.0) * f32::from(CELLS));
         u8::try_from(cells).unwrap_or(0).min(CELLS)
+    }
+}
+
+/// A figure that waits for a real change and then keeps each value for [`FIGURE_S`].
+#[derive(Debug, Clone)]
+struct Paced {
+    shown: Hysteresis,
+    figure: i64,
+    /// Until the next change (s).
+    wait: f32,
+}
+
+impl Paced {
+    /// A figure whose digits change once the value is `step` away from the one on show.
+    fn new(step: f32) -> Self {
+        Self {
+            shown: Hysteresis::new(0.0, step),
+            figure: 0,
+            wait: 0.0,
+        }
+    }
+
+    fn update(&mut self, value: f32, dt: f32, snap: bool) -> i64 {
+        self.wait = if snap { 0.0 } else { (self.wait - dt).max(0.0) };
+        if self.wait <= 0.0 {
+            let figure = self.shown.update(value);
+            if figure != self.figure {
+                self.figure = figure;
+                self.wait = FIGURE_S;
+            }
+        }
+        self.figure
     }
 }
 
@@ -340,7 +376,7 @@ pub(super) struct Screens {
     /// The size of that force, in tenths of a g.
     pub(super) g_tenths: i64,
     speed: Held,
-    g_shown: Hysteresis,
+    g_shown: Paced,
     brakes: Lamp,
     grip: Lamp,
     handbrake: Lamp,
@@ -355,7 +391,7 @@ impl Screens {
             g: Vec2::ZERO,
             g_tenths: 0,
             speed: Held::new(0.6),
-            g_shown: Hysteresis::new(0.0, 0.8),
+            g_shown: Paced::new(0.8),
             brakes: Lamp::default(),
             grip: Lamp::default(),
             handbrake: Lamp::default(),
@@ -402,7 +438,10 @@ impl Screens {
         let felt = felt_force(sig.g_lat, sig.g_long);
         let size = felt.length();
         self.g = if size > RING_G { felt * (RING_G / size) } else { felt };
-        self.g_tenths = self.g_shown.update(sig.g_lat.hypot(sig.g_long) * 10.0).clamp(0, 99);
+        self.g_tenths = self
+            .g_shown
+            .update(sig.g_lat.hypot(sig.g_long) * 10.0, dt, snap)
+            .clamp(0, 99);
 
         let slip = [
             data.tire_combined_slip_fl,
@@ -633,7 +672,7 @@ mod tests {
         let mut s = Screens::new();
         let mut at = |g_lat: f32, g_long: f32| {
             let sig = Signals { g_lat, g_long, ..sig() };
-            s.update(&sig, &FH6TelemetryData::default(), SEQUENCE_DT, false);
+            s.update(&sig, &FH6TelemetryData::default(), SEQUENCE_DT, true);
             (s.g, s.g_tenths)
         };
         let (g, tenths) = at(0.0, -1.0);
@@ -726,6 +765,27 @@ mod tests {
                 assert!((0..=99).contains(&s.g_tenths));
             }
         }
+    }
+
+    /// The force falls from 0.6 to 0.1 g as the limiter cuts in.
+    #[test]
+    fn the_g_figure_stays_up_long_enough_to_be_read() {
+        let (cfg, tokens) = (AppConfig::default(), Tokens::default());
+        let (mut smoother, mut s) = (SignalSmoother::new(), Screens::new());
+        let (mut last, mut frames, mut changes) = (0, 0_u8, 0);
+        for i in 0..review::SEQUENCE_FRAMES {
+            let data = review::sequence_frame(i);
+            let sig = smoother.update(&data, &cfg, &tokens, SEQUENCE_DT);
+            s.update(&sig, &data, SEQUENCE_DT, i == 0);
+            frames += 1;
+            if s.g_tenths != last {
+                let shown = f32::from(frames) * SEQUENCE_DT;
+                assert!(changes == 0 || shown > FIGURE_S - 1e-3, "{last} for {shown} s");
+                (last, frames) = (s.g_tenths, 0);
+                changes += 1;
+            }
+        }
+        assert!(changes > 2, "{changes}");
     }
 
     /// The review drive bounces off the limiter for 27 frames: no digit and no cell may flicker.

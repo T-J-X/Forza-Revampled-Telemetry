@@ -6,7 +6,8 @@
 //!   before the shift point; the inner wall, red on the limiter; the ring that closes round the
 //!   gear cap; and the one lamp window at 12 o'clock, the only part that ever flashes.
 //! - [`Needle`]: a light aluminium hand on a spring. It never reads past the data, rests on the
-//!   peak of a bounce off the limiter, and does not lead for a moment after a gear change.
+//!   peak of a bounce off the limiter, does not lead for a moment after a gear change, and stands
+//!   still while the engine only wobbles.
 //! - [`Held`]: a figure that rests on that same peak, so no digit flickers on the limiter.
 //!
 //! On the limiter only the lamp at 12 o'clock follows the cut itself ([`Signals::limiter_light_on`]).
@@ -246,6 +247,42 @@ impl Peak {
     }
 }
 
+/// Takes the wobble of an engine held at one speed out of the needle's goal: while the revs turn
+/// round with every new value, the goal is the middle of the last two. A real turn is half a step
+/// behind for one frame.
+#[derive(Debug, Clone, Copy, Default)]
+struct Steady {
+    value: f32,
+    /// The value before that one.
+    before: f32,
+    step: f32,
+    turned: bool,
+}
+
+impl Steady {
+    /// On `value` at once. `step` 0 means that the next change is never a turn.
+    fn on(value: f32) -> Self {
+        Self {
+            value,
+            before: value,
+            ..Self::default()
+        }
+    }
+
+    fn feed(&mut self, value: f32) -> f32 {
+        let step = value - self.value;
+        if step != 0.0 {
+            self.turned = step * self.step < 0.0;
+            (self.before, self.value, self.step) = (self.value, value, step);
+        }
+        if self.turned {
+            0.5 * (self.before + self.value)
+        } else {
+            self.value
+        }
+    }
+}
+
 /// The rev needle, in rpm.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Needle {
@@ -253,6 +290,7 @@ pub(super) struct Needle {
     shown: f32,
     goal: f32,
     peak: Peak,
+    steady: Steady,
     gear: Gear,
     since_shift: f32,
 }
@@ -265,6 +303,7 @@ impl Needle {
             shown: 0.0,
             goal: 0.0,
             peak: Peak::default(),
+            steady: Steady::default(),
             gear: Gear::default(),
             since_shift: SHIFT_LEAD_OFF_S,
         }
@@ -282,8 +321,9 @@ impl Needle {
         } else if self.gear != sig.gear {
             self.gear = sig.gear;
             self.since_shift = 0.0;
-            // The rpm that follows is the new gear's, never a bounce.
+            // The rpm that follows is the new gear's, never a bounce or a wobble.
             self.peak = Peak::default();
+            self.steady = Steady::on(self.steady.value);
         } else {
             self.since_shift = (self.since_shift + dt).min(SHIFT_LEAD_OFF_S);
         }
@@ -293,6 +333,10 @@ impl Needle {
             sig.max_rpm
         };
         let (goal, rate) = self.peak.feed(rpm, finite(sig.rpm_rate), finite(limiter), dt);
+        if snap {
+            self.steady = Steady::on(goal);
+        }
+        let goal = self.steady.feed(goal);
         self.goal = goal;
         if snap {
             self.spring.reset(goal);
@@ -312,8 +356,8 @@ impl Needle {
         if self.spring.velocity() * way < 0.0 {
             self.spring.reset(self.shown);
         }
-        // It leads only toward the data, and not while a gear change settles.
-        let lead = self.since_shift >= SHIFT_LEAD_OFF_S && rate * way > 0.0;
+        // It leads only toward the data, not while a gear change settles and not with a wobble.
+        let lead = self.since_shift >= SHIFT_LEAD_OFF_S && !self.steady.turned && rate * way > 0.0;
         let next = self.spring.update_tracking(goal, if lead { rate } else { 0.0 }, dt);
         // Between its last place and the data, never past either.
         self.shown = next.clamp(self.shown.min(goal), self.shown.max(goal));
@@ -647,6 +691,27 @@ mod tests {
         assert!(n.rpm() < 8690.0);
     }
 
+    /// An engine held at 6,000 rpm: 30 above and 30 below it in turn, with every packet.
+    #[test]
+    fn a_wobble_does_not_shake_the_needle_and_a_pull_moves_it_at_once() {
+        for hz in RATES {
+            let dt = 1.0 / hz;
+            let mut n = Needle::new(&tokens());
+            n.update(&at(5970.0, 4), dt, true);
+            for i in 1..(0.5 * hz) as u32 {
+                let up = (i as f32 * 60.0 * dt) as u32 % 2 == 1;
+                let (rpm, rpm_rate) = if up { (6030.0, 900.0) } else { (5970.0, -900.0) };
+                let before = n.rpm();
+                n.update(&Signals { rpm_rate, ..at(rpm, 4) }, dt, false);
+                let moved = (n.rpm() - before).abs();
+                assert!(i as f32 * dt < 0.25 || moved < 1.0, "{hz} Hz, frame {i}: {moved} rpm");
+            }
+            assert!((n.rpm() - 6000.0).abs() < 2.0, "{hz} Hz: {}", n.rpm());
+            n.update(&at(6200.0, 4), dt, false);
+            assert!(n.rpm() > 6005.0, "{hz} Hz: {}", n.rpm());
+        }
+    }
+
     #[test]
     fn a_hidden_dash_comes_back_on_the_data() {
         let mut n = Needle::new(&tokens());
@@ -713,6 +778,10 @@ mod tests {
             if review::HELD_SHIFT_FRAMES.contains(&i) {
                 assert_eq!(stage, Stage::Shift, "frame {i}");
                 assert!(f.beacon == 0.0 && f.red == 0.0, "frame {i}");
+                if i > review::HELD_SHIFT_FRAMES.start + 12 {
+                    let moved = (n.rpm() - before).abs();
+                    assert!(moved < 1.0, "the needle trembles by {moved} rpm, frame {i}");
+                }
             }
             if review::HELD_LIMITER_FRAMES.contains(&i) {
                 assert_eq!(stage, Stage::Limiter, "frame {i}");

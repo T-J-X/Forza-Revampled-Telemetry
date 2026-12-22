@@ -195,7 +195,7 @@ impl ReviewState {
 
 /// The dashes reviewed on [`RACE_STATES`] as well (goldens `<Theme>_race_<state>.png`,
 /// `preview-export`'s `race_<state>` renders): those that read the game's race fields.
-pub const RACE_PAGE: &[ClusterTheme] = &[ClusterTheme::BoschDdu];
+pub const RACE_PAGE: &[ClusterTheme] = &[ClusterTheme::BoschDdu, ClusterTheme::T50Floodlit];
 
 /// The review circuit's lap (m) and the reference lap's time (s), driven at an even pace.
 pub const RACE_LAP_M: f32 = 3200.0;

@@ -4,7 +4,6 @@
 //!
 //! Every coordinate counts from the dial's centre, in local px, y down.
 
-use super::dial::clean_weight;
 use super::screens::{Heat, Screens, Tank, CELLS};
 use crate::common::race::draw_fixed;
 use fh6_kit::{
@@ -55,38 +54,32 @@ pub(super) const LOGO_COMPACT: Rect = Rect {
 
 const DIGITS: [&str; 10] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
-/// How a caption is set. The board has them in Jost 700 to 900 and the font pack stops at 600, so
-/// `weight` adds the rest of each stem round the outline (1 is em/32 on each side) and `tracking`
-/// opens the letters until the word is as wide as the board's.
+/// How a caption is set: its size, and the air between its letters in em.
 #[derive(Debug, Clone, Copy)]
 struct Caption {
     em: f32,
-    weight: f32,
     tracking: f32,
 }
 
-const TYRE_STATUS: Caption = Caption::new(28.0, 0.84, 0.068);
-const DEGREES: Caption = Caption::new(35.8, 1.0, 0.0);
-const SPEED_UNIT: Caption = Caption::new(34.7, 1.0, 0.046);
-const POWER_UNIT: Caption = Caption::new(28.2, 1.0, 0.0);
-const MOST: Caption = Caption::new(30.4, 1.0, 0.0);
-const G_UNIT: Caption = Caption::new(27.0, 0.84, 0.0);
-const COMPACT_UNIT: Caption = Caption::new(60.0, 0.44, 0.09);
+const TYRE_STATUS: Caption = Caption::new(28.0, 0.6);
+const DEGREES: Caption = Caption::new(33.0, 0.0);
+const SPEED_UNIT: Caption = Caption::new(32.0, 2.0);
+const POWER_UNIT: Caption = Caption::new(26.0, -0.3);
+const MOST: Caption = Caption::new(28.0, -0.5);
+const G_UNIT: Caption = Caption::new(27.0, 0.0);
+const COMPACT_UNIT: Caption = Caption::new(60.0, 4.0);
 
 impl Caption {
-    const fn new(em: f32, weight: f32, tracking: f32) -> Self {
-        Self { em, weight, tracking }
+    /// `air` is what stands between two letters more than usual (px).
+    const fn new(em: f32, air: f32) -> Self {
+        Self { em, tracking: air / em }
     }
 
-    /// `device_px` is the painter's.
-    fn style(self, font: FontId, ink: Color, align: Align, device_px: f32) -> TextStyle {
-        TextStyle {
-            weight: self.weight.min(clean_weight(self.em, device_px)),
-            ..TextStyle::new(font, self.em * CAP)
-                .paint(ink)
-                .align(align, VAlign::Baseline)
-                .tracking(self.tracking)
-        }
+    fn style(self, font: FontId, ink: Color, align: Align) -> TextStyle {
+        TextStyle::new(font, self.em * CAP)
+            .paint(ink)
+            .align(align, VAlign::Baseline)
+            .tracking(self.tracking)
     }
 }
 
@@ -433,6 +426,8 @@ impl Car {
 #[derive(Debug, Clone)]
 pub(super) struct Panels {
     font: FontId,
+    /// The captions' heavier face.
+    words: FontId,
     inks: Inks,
     car: Car,
     pump: Symbol,
@@ -444,9 +439,10 @@ pub(super) struct Panels {
 
 impl Panels {
     /// `font` is Jost 600.
-    pub(super) fn new(font: FontId) -> Self {
+    pub(super) fn new([font, words]: [FontId; 2]) -> Self {
         Self {
             font,
+            words,
             inks: Inks::new(),
             car: Car::new(),
             pump: Symbol::pump(vec2(SPEED_X - 25.0, 230.0)),
@@ -501,11 +497,11 @@ impl Panels {
             }
         }
         let degrees = if unit == SpeedUnit::Mph { "°F" } else { "°C" };
-        let style = DEGREES.style(self.font, inks.caption, Align::Center, p.device_px());
+        let style = DEGREES.style(self.words, inks.caption, Align::Center);
         for sx in [-1.0, 1.0] {
             p.text(vec2(CAR.x + sx * BOX_X, CAR.y + 11.0), degrees, &style);
         }
-        let style = TYRE_STATUS.style(self.font, inks.caption, Align::Center, p.device_px());
+        let style = TYRE_STATUS.style(self.words, inks.caption, Align::Center);
         p.text(vec2(CAR.x, 239.0), "TYRE STATUS", &style);
     }
 
@@ -522,7 +518,7 @@ impl Panels {
             let text = usize::try_from(digit).ok().and_then(|d| DIGITS.get(d)).unwrap_or(&"0");
             p.text(vec2(x, 72.0), text, if i < zeros { &dim } else { &lit });
         }
-        let style = SPEED_UNIT.style(self.font, inks.caption, Align::Center, p.device_px());
+        let style = SPEED_UNIT.style(self.words, inks.caption, Align::Center);
         p.text(vec2(SPEED_X, 105.0), unit.label(), &style);
     }
 
@@ -595,7 +591,7 @@ impl Panels {
         p.fill(&Shape::circle(RING + now.g * G_PX, 9.5), inks.figure);
         let value = figure(self.font, 30.0, inks.figure, Align::Right);
         draw_fixed(p, RING + vec2(11.0, 84.0), now.g_tenths, 1, &value);
-        let style = G_UNIT.style(self.font, inks.caption, Align::Left, p.device_px());
+        let style = G_UNIT.style(self.words, inks.caption, Align::Left);
         p.text(RING + vec2(16.0, 84.0), "G", &style);
     }
 
@@ -604,7 +600,7 @@ impl Panels {
         let power = &now.power;
         // A car that has made 1,000 keeps the smaller figures, so they never change size in a pull.
         let (em, most_em) = if power.four_digits { (36.0, 25.5) } else { (45.0, 30.0) };
-        let style = POWER_UNIT.style(self.font, inks.caption, Align::Right, p.device_px());
+        let style = POWER_UNIT.style(self.words, inks.caption, Align::Right);
         let unit_left = p.text(vec2(RIGHT, 108.0), unit.label(), &style).min.x;
         let value = figure(self.font, em, inks.figure, Align::Right);
         draw_fixed(p, vec2(unit_left - 11.0, 108.0), power.figure(), 0, &value);
@@ -622,7 +618,7 @@ impl Panels {
                 inks.lit,
             );
         }
-        let style = MOST.style(self.font, inks.caption, Align::Left, p.device_px());
+        let style = MOST.style(self.words, inks.caption, Align::Left);
         p.text(vec2(464.0, 167.0), "MAX", &style);
         let value = figure(self.font, most_em, inks.figure, Align::Right);
         draw_fixed(p, vec2(RIGHT, 167.0), power.most, 0, &value);
@@ -638,7 +634,7 @@ impl Panels {
         ] {
             let style = figure(self.font, em, inks.figure, Align::Center);
             draw_fixed(p, vec2(x, 40.0), value, 0, &style);
-            let style = COMPACT_UNIT.style(self.font, inks.caption, Align::Center, p.device_px());
+            let style = COMPACT_UNIT.style(self.words, inks.caption, Align::Center);
             p.text(vec2(x, 112.0), unit, &style);
         }
     }

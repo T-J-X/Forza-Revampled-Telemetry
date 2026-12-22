@@ -91,10 +91,10 @@ One round floodlit dial, deep in a knurled tube; rays that show only where the l
 | What | Where |
 |---|---|
 | Photos | `D:\FH6\dashes\t50_floodlit\references\` (01 the dial at night, 08 the driver's view by day, 09 the left brow and switches, 02 and 06 the hood); the crops measured here are in `references\crops\` |
-| Board in force | `D:\FH6\dashes\t50_floodlit\boards\v5\`: the state crops, `p40\P2_board_final_1350.png` (the final board, 13:51 UTC, with the state pictures beside it), `materials.png`, `MEASURED.md` (it corrects `PLAN.md`), `gen5.mjs`; its R0 in `D:\FH6\dashes\t50_floodlit\boards\v5_review_orch-reviewers\FINDINGS.md` |
+| Board in force | `D:\FH6\dashes\t50_floodlit\boards\v5\`: `p42\` (the final board: every state at 4K and as a crop, with its checks), the materials in `look\materials_v4.png`, `MEASURED.md` (it corrects `PLAN.md`), `gen5.mjs`; its R0 in `D:\FH6\dashes\t50_floodlit\boards\v5_review_orch-reviewers\FINDINGS.md` |
 | The five photo questions, answered 2026-12-22 13:07 UTC | `D:\FH6\dashes\t50_floodlit\boards\v5\q2\`, made by `gen5q.mjs` |
 | Masters | `D:\FH6\dashes\t50_floodlit\masters\`: `hero_t50_housing`, `_face`, `_wall`, `_cap`, `_cap_compact`, `_block`, `_strobe`, `_tell_tale`, `_needle` (only `beauty_0`), and the suede in `comfyui\`. `hero_t50_plate_cockpit` and `hero_t50_gear_cap` are the old plate |
-| Newest render | `D:\FH6\dashes\t50_floodlit\renders\2026-12-16_round4c\T50Floodlit\` |
+| Newest render | `D:\FH6\dashes\t50_floodlit\renders\2026-12-22_fourth_metal\T50Floodlit\` |
 | Plate v4 beside the car, its numbers and states | `D:\FH6\dashes\t50_floodlit\look\stage4\`; the picks and why in `look\DECISIONS4.md` |
 | Review tables, second opinions | `HANDOVER.md` on the branch |
 | Recipe | `tools/asset-forge/src/recipes/t50_floodlit.rs` on the branch |

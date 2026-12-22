@@ -6,7 +6,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 | Step | Load | For this dash |
 |---|---|---|
-| Board v5 (final since 2026-12-22 13:51 UTC) | `automotive-hardware-parity`, `fh6-hmi-design-rules`, `penpot` MCP on one writer | Any later change starts in `boards\v5\patch40.py`, runs every check of `p40\check\` and goes to Penpot page 07; `MEASURED.md` holds each part's place and size |
+| Board v5 (final since 2026-12-22, patch 42) | `automotive-hardware-parity`, `fh6-hmi-design-rules`, `penpot` MCP on one writer | Any later change is a new patch beside `boards\v5\patch42.py`, with a folder of its own; `runall.sh` there renders every state and runs every check, then it goes to Penpot page 07; `MEASURED.md` holds each part's place and size |
 | Suede | `comfyui-hero-textures` | Seamless, 4096 px, nap one way, local lane, seeds recorded. One master serves two places, black and the car's blue: it is neutral grey and the material colours it. Passed on 2026-12-22 (seed 50141); not for a face higher than 380 px |
 | Plate | `film-grade-hardware`, `blender-hero-assets` | The table below. Plate v3.7 is one of that skill's two "ours" examples of what still reads flat |
 | Motion | `instrument-motion`, `rust-best-practices` | `motion.rs` has the needle, the lamps and the limiter, with tests; the drawing uses it since `ce1d62ad` |
@@ -19,7 +19,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 The recipe (`tools/asset-forge/src/recipes/t50_floodlit.rs` and its folder) holds every size and value; this table says what each part has to look like and where that came from. Each metal keeps its real colour, the scene is exposed 1.6 stops down, and all parts stand at their true heights. Two kinds of pictures come out of it:
 
 - **The housing** (`housing_k0` to `_k2`, rows 1 to 7): one scene under three keys, at rest and with the lights turned 25 degrees either way for lateral G. Its light is no studio rig. Look test 7 rendered eleven lights one by one, and their powers were solved so that the pod's rim is as bright as on photo 08 all the way round. The frame's roughness, colour and curved section were solved with them. For a new view do the same with `mix7.py`, `tilt7.py` and `fit7.py` in `D:\FH6\dashes\t50_floodlit\look\`; `raster.mjs` and `shade8.py` show a shape without the graphics card.
-- **The dial as light** (`face`, `wall`, `cap`, `block`; rows 8, 10, 12 and 14): grey pictures of one white lamp with every other light off. The wall alone is computed (`grade.rs`): on the car it is lit almost evenly, and a rendered cone read as a neon ring. The dash multiplies each with a lamp's live colour and level and adds it. The face's six cells already hold each streak's strength, so nothing weights them again. Their green follows the strength of the light, as on photo 01, and stands at full light's share (0.65 of the blue): the dash draws it 0.65 / 0.42 times the lamp's own green.
+- **The dial as light** (`face`, `wall`, `cap`, `block`; rows 8, 10, 12 and 14): grey pictures of one white lamp with every other light off. The wall alone is computed (`grade.rs`): on the car it is lit almost evenly, and a rendered cone read as a neon ring. The dash multiplies each with a lamp's live colour and level and adds it. While all six lamps shine in one colour, which is always but for the build-up to the shift, one picture of all six (`*_all.png`) does it instead of six passes. The face's six cells already hold each streak's strength, so nothing weights them again. Their green follows the strength of the light, as on photo 01, and stands at full light's share (0.65 of the blue): the dash draws it 0.65 / 0.42 times the lamp's own green.
 
 Rows run from the back to the front. All of them are in the recipe; the picks and their numbers are in `look\DECISIONS4.md`.
 
@@ -44,7 +44,7 @@ Rows run from the back to the front. All of them are in the recipe; the picks an
 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
-| Needle | rpm with its rate | token `needle` (0.070 s, ζ 0.75) through `Spring::update_tracking`, with the three rules of `instrument-motion` section 3 on every frame: it rests on the limiter, drops the feed-forward for 0.15 s after a gear change, and never passes the data | one sprite, `Painter::rotate_about` | built (`motion.rs`, `Needle`) |
+| Needle | rpm with its rate | token `needle` (0.070 s, ζ 0.75) through `Spring::update_tracking`, with the three rules of `instrument-motion` section 3 on every frame: it rests on the limiter, drops the feed-forward for 0.15 s after a gear change, and never passes the data. A fourth of our own: while the revs turn round with every new value, its goal is the middle of the last two (`Steady`), so an engine held at one speed does not make it tremble | one sprite, `Painter::rotate_about` | built (`motion.rs`, `Needle`) |
 | Two shadows | the needle's angle | place: lamp + (point - lamp) x H / (H - h), H 50 and h 8; depth: that lamp's share of the light there, E = w H / (H² + d²)^1.5, at least 0.25 | three nested blades with a gradient along them, clipped to the face | built (`needle_shadow` in `hardware.rs`) |
 | Lamps | rpm against `shift_rpm` | from cool to amber from the top down, starting at 0, 0.12, 0.28, 0.34, 0.60 and 0.72 of the ramp, each over 0.28; level 0.62 to 1.02, 1.25, 0.80; at the shift the wall is 1.12 times brighter, the whole dial is exposed a little lower the more light there is (`exposure` in `motion.rs`), and the ground between the rays stays black. No spring: light has no inertia | the six lamp layers, tinted live | built (`motion.rs`, `Flood`; drawn by `plates.rs`) |
 | Streaks | nothing | lamps and driver do not move, so G never swings them | lamp layers | built (`face.png`, one cell a lamp) |
@@ -55,6 +55,8 @@ Rows run from the back to the front. All of them are in the recipe; the picks an
 | Gear | gear | `HeroGear`: whole on its first frame | text | built |
 | Speed | speed | hysteresis 0.6 | text | built |
 | G dot | lateral and longitudinal G | straight from `Signals`, which already smooths it: no filter of its own | kit | built |
+| G figure | the size of that force | steps of 0.8 tenths, and each value stays for 0.2 s (`Paced`): when the limiter cuts in, the force falls through six values in a tenth of a second | text | built |
+| Captions | nothing | Jost 800 at the board's own sizes. The font pack has that weight from PR 243 on; before it the dash falls back to 600. Never thicken a word with the kit's `weight`: M and A grow spikes and the gaps close | text | built |
 | Power and peak | `power_watts` | steps of 3; the peak of a pull holds until the next one (throttle 0.9 or more) | kit | built |
 | Tyres, fuel, oil lamp | packet values | cold under 50 C, hot over 100 C; dark when the game sends nothing | kit | built; the unit the game sends is not confirmed |
 | Light on the housing | lateral G | `VirtualLight` cross-fades the three studio renders, on rows 1 to 7 only | sprites | built (`housing_k0` to `_k2`; the dial keeps still) |

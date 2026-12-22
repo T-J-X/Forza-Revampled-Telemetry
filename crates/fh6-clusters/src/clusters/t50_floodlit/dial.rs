@@ -185,7 +185,7 @@ fn band([inner, outer]: [f32; 2], start: f32, sweep: f32) -> Shape<'static> {
 /// `device_px` wide. Beyond it the whole box a letter stands in lights up: the letter's field ends
 /// 4 texels from its strokes (64 to the em), full weight takes 2 of them, and an edge is a pixel
 /// wide.
-pub(super) fn clean_weight(em: f32, device_px: f32) -> f32 {
+fn clean_weight(em: f32, device_px: f32) -> f32 {
     (2.0 - 16.5 * device_px / em).clamp(-1.0, 1.0)
 }
 

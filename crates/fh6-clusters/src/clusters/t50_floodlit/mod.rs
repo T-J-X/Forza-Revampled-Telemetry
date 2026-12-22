@@ -143,7 +143,7 @@ impl T50Floodlit {
             lamps: Lamps::OWN,
             dials: [false, true].map(|compact| Dial::new(print, compact)),
             scales: [false, true].map(|compact| Scale::new(0.0, compact)),
-            panels: Panels::new(find("Jost", 600, FontRole::Text)),
+            panels: Panels::new([600, 800].map(|weight| find("Jost", weight, FontRole::Text))),
             hardware,
             light: VirtualLight::new(setup.tokens),
             light_moves: false,

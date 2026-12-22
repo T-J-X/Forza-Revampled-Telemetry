@@ -25,7 +25,7 @@ The goldens are written and checked on lavapipe only, never on the card ([docs/g
 `preview-export --cluster` writes `mockups/T50Floodlit/`: the 4 review states at 4K (cockpit), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
 
 ## Penpot board
-Page `07 · T50Floodlit` (`aafb1b1d-d2ca-802d-8009-07f1f044fdf7`) in the master file. **Board v5 final (2026-12-22) is the one the dash follows**: R0 PASS, then Lead · Design's five photo answers. Source, 4K renders and every check: `D:\FH6\dashes\t50_floodlit\boards\v5\p40\`. The ids share the prefix `a0034bd7-29b7-8054-8009-`.
+Page `07 · T50Floodlit` (`aafb1b1d-d2ca-802d-8009-07f1f044fdf7`) in the master file. **Board v5 final (2026-12-22) is the one the dash follows**: R0 PASS, then Lead · Design's five photo answers and their four changes of stage 4. Source, 4K renders and every check: `D:\FH6\dashes\t50_floodlit\boards\v5\p42\`. The ids share the prefix `a0034bd7-29b7-8054-8009-`.
 
 | Board v5 final | ID ends in |
 |---|---|
@@ -34,6 +34,7 @@ Page `07 · T50Floodlit` (`aafb1b1d-d2ca-802d-8009-07f1f044fdf7`) in the master 
 | Cockpit 06 drift and braking, 07 the T.50's own scale | `22c7ac687849`, `22c7aef34ac5` |
 | Compact 1200 x 540: 02 mid cruise, 04 shift, 05 limiter, 07 the T.50's scale | `22c7b16e0ff8`, `22c7b3d0b668`, `22c7b5eeca62`, `22c7b8156b12` |
 | Notes | `22c7c959796e` |
+| Materials, twelve parts with their light (below the frames) | `5cf7d42c-e551-80a4-8009-22fc1b919097` |
 
 ### Older boards
 Board v1 (drawn ahead by orch-hypercar, 2026-12-01): one floodlit tube rev counter between two low panes, after the T.50's real dial (step 1 is in `RESEARCH.md`, "Step 1 completed ahead").
