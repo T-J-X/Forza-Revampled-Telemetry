@@ -50,7 +50,7 @@ bash ~/Documents/Dash_Tools/bin/gh-check.sh --frames --pictures <an empty folder
 
 - **Drawn:** every dash that is built on both sides, taken from the registry, as `preview-export` draws it: all states of both views, `sequence/`, `held_sequence/` and the `--revs-motion` runs, each with the three limiter styles. One placeholder stands for all dashes that are not built yet.
 - **Not drawn:** Face light Dim and Dark, other cars and logo zones, the OSD, and the times on the graphics card. Show those yourself when your change touches them.
-- Each dash and limiter style has a process of its own, on both sides. All dashes in one process share one glyph sheet, so a new font in one dash would change the bytes of every dash drawn after it.
+- Each dash and limiter style has a process of its own, on both sides. `preview-export` keeps one glyph atlas for everything it draws, so in one process a new font in one dash would change the bytes of every dash drawn after it. (The golden test empties the atlas before each dash.)
 
 | Verdict | What to do |
 |---|---|
