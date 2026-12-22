@@ -2,7 +2,7 @@
 
 Build #52, catalog row 11 · Hypercar · target `recreation` · Classic Analog family · cockpit, full and compact layout. Branch `claude/dash-koenigsegg_gyro`, draft PR T-J-X/Forza-Revampled-Telemetry#147.
 
-**Result: in build (2026-12-22).** The glass and the metal are in code and tested in both layouts; the frame's picture gets one more render. This page answers only what the code, the boards and GitHub's run already prove. "Open" means not answered yet; nothing is answered in advance.
+**Result: in build (2026-12-22).** The glass and the metal are in code and tested in both layouts; the second render of the frame and the airbag's ring is with both reviewers. This page answers only what the code, the boards and GitHub's run already prove. "Open" means not answered yet; nothing is answered in advance.
 
 ## Exit criteria
 
@@ -11,7 +11,7 @@ Build #52, catalog row 11 · Hypercar · target `recreation` · Classic Analog f
 | Introduction posted, chat not archived | yes | this dash's chat |
 | `RESEARCH.md` with sources, five-golden notes, reuse inventory | yes | sections 1 to 12; section 12 (benchmarks, KPR1 to KPR5) was written after the board, not before it |
 | Penpot page with its states, IDs in README and here | yes | "Penpot" below |
-| A bespoke ComfyUI and a bespoke Blender asset in use | open | the four sprites wait for the look test, Asset check and stage 4 |
+| A bespoke ComfyUI and a bespoke Blender asset in use | open | the carbon tile (seed 52011), the G-meter and its pendulum have Asset check's PASS (2026-12-22, 15:13 and 16:57 UTC); the frame and the airbag's ring are rendered again and with both reviewers |
 | Module complete, goldens pass | open | the module is complete; the goldens are next |
 | 4K renders, 60-frame sequence, product page | open | after stage 4 |
 | Live bench, GPU under 0.5 ms | GPU yes, live bench open | p99 over the sequence: full 0.190 ms, compact 0.181, frame at its stop 0.196 (`renders\gpu_2026-12-22.txt`); the withdrawn plates took 0.762 |
@@ -146,9 +146,26 @@ Golden rule: yes. The device is the screen's own ring, band and arrows; no light
 - IM11 open (flash audit).
 - IM12 yes in code: `animating()` ends with the last movement, and there is no flourish to leave out.
 
-## Film-grade hardware (FG1 to FG12), visual review (V1 to V26), AHP, OOP and DGM
+## Film-grade hardware (FG1 to FG12)
 
-Open. They are answered on the new plates and the first render with them.
+On the plates of 2026-12-22 19:01 UTC, over all three lights. Sheets and numbers: `D:\FH6\dashes\koenigsegg_gyro\renders\stage4b_2026-12-22\`.
+
+- FG1 yes. A still of the film (G04621), photos 02 and 03 and ours stand at one scale on `2_FG1_film_photo_ours.png`.
+- FG2 yes. Frame, airbag ring and G-meter are one real chrome (`metal::CHROME`) at -3 stops with a knee from 0.28 to 0.72. Highest p95 0.469, brightest 0.638; the terms of this recreation are 0.30 for the base and 0.75 for highlights.
+- FG3 yes. The middle of every metal part is lit (the darkest, the flanks above their light, 0.0020). Black on purpose: the crown and the bar under the screen (0.0056 and 0.0036, they mirror the dark roof, photo 03), the wells of the G-meter's rim (photo 02), the leather, the screen's opening.
+- FG4 yes. From the 5th to the 95th percentile: left flank 0.003 to 0.51, right flank 0.02 to 0.51, crown 0.0044 to 0.010 (2.3 times; photo 03 about 2.5), lime face 0.10 to 0.26 (2.7 times; photo 02 2.6). Every strip of light has one brightest place and dies away (photo 01; Lead · Design, 17:00 UTC).
+- FG5 yes. One studio lights all four sprites, every part at its height; the airbag ring's shadow is in its own alpha, the pendulum's is live.
+- FG6 no for the frame beside the airbag's ring: they are one metal, by Lead · Design's word (2026-12-22 12:35 UTC). Yes for all others: gloss twill, leather, satin lime, matt step, polished rim.
+- FG7 yes. The opening has a lip with four mitred sides, a matt step and the glass. The brightest 10 degrees over the darkest: G-meter's band 12 to 14 times (photo 02: 13.5), the thin lip round the lime face 2 to 3 (photo 2.4), airbag ring 30 to 43.
+- FG8 yes at x3 to x5: no steps, beads or breaks along the edges; the tows read as 2x2 twill, and the tile's own repeat no longer stands out (match after 192 px 0.53, other whole periods of the weave 0.51 to 0.58).
+- FG9 yes. The left window with its two posts and its sunlit half, the right window and the windscreen's two bars can be named, and each light ends or fades on its part.
+- FG10 yes. `asset-forge gate --level recreation` passes all nine still files: even areas at most 0.24 % (limit 0.25), no contour rings.
+- FG11 yes. 16-bit masters at twice the size on screen, box-filtered down.
+- FG12 yes. No depth of field, bloom, vignette or baked lamp. On `8_composed_with_the_screen.png` the gear, the rpm and the speed read first; once more on the first render.
+
+## Visual review (V1 to V26), AHP, OOP and DGM
+
+Open. They are answered on the first render with the new plates.
 
 ## Verification output
 

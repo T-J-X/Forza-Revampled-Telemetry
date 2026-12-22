@@ -2,7 +2,7 @@
 
 Catalog row 11 · `ClusterTheme::KoenigseggGyro` (config value `"KoenigseggGyro"`) · Hypercar category · target `recreation` · Classic Analog family · cockpit.
 
-Status: **in build** (2026-12-22): the Jesko SmartCluster recreation of board v5, full and compact, all of it in code: the glass in both layouts, and the metal (frame, airbag ring, G-meter with its pendulum) from Blender renders; the frame's gets one more render. Goldens, measurements and the closing review are next. Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
+Status: **in build** (2026-12-22): the Jesko SmartCluster recreation of board v5, full and compact, all of it in code: the glass in both layouts, and the metal (frame, airbag ring, G-meter with its pendulum) from Blender renders; the second render of the frame and the ring is with Tools · Asset check and Lead · Design. Goldens, measurements and the closing review are next. Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
 
 ## Files this dash owns
 - `crates/fh6-clusters/src/clusters/koenigsegg_gyro/`: the code below, `spec.md` (the catalog's brief), this README, and the dash's own rule pages.

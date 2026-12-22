@@ -57,8 +57,8 @@ const TURN_DEG: [f32; 2] = [-70.0, 35.0];
 /// 95th percentile and brightest light of each part as rendered: the highest reading over its three
 /// pictures, by the plate gate (this dash's `ASSETS.md`) and by the pre-check, whichever is stricter.
 const METER_LIGHT: [f32; 2] = [0.414, 0.638];
-const FRAME_LIGHT: [f32; 2] = [0.477, 0.631];
-const RING_LIGHT: [f32; 2] = [0.583, 0.638];
+const FRAME_LIGHT: [f32; 2] = [0.343, 0.617];
+const RING_LIGHT: [f32; 2] = [0.469, 0.638];
 
 /// The renders of each part. A set counts only when it is whole.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
