@@ -11,7 +11,16 @@ Board v3 passed R0 at Lead · Design on 2026-12-16 (09:37 UTC): nine 4K states, 
 
 Board v3.1 (2026-12-22, `boards\v3.1\`) changes only its lettering. The first test run showed texts that outgrew their hexagons, so every size was measured on the fonts' outlines: R, N, a three-digit speed, a trip past 100 and three-digit tyres now keep 6 px or more from the metal. The speed is 88 px tall for every value (it was 104, which only a speed that starts with a 1 fits), R and N are 212 against 232 for a digit, and digits stand in cells as wide as the 8. The board also reads as a driver on mph sees it: tyres in °F, boost in psi. Two states were added for the widest texts (`09_top_speed`, `10_reverse`).
 
-Both are on page `07 · BionicSpaceframe` (`aafb1b1d-d2ca-802d-8009-07f572d0ae3d`): eleven state boards at v3.1 and a spec board. Their IDs are in `README.md`.
+Board v3.2 (2026-12-22, `boards\v3.2\`) makes the small texts read at a glance, measured on a 960x540 view with `visual-review glance`:
+
+- **Print.** Units, tile labels, lamp names, MODEL and the plate line are Saira Semi Condensed 900 at 0.06 em in one ink, #767B83, whose luminance is the 0.20 cap. At 800 and 0.16 em the same ink gave 2.0 to 2.4:1 where 2.5:1 is asked. It now gives 2.7 to 4.4:1, by weight and size and not by brightness.
+- **Tyres.** The figures are 22 px tall at weight 800, in a 31 px bore. A hot tyre or one near the grip limit is lit by two brackets beside its figure, one past the limit by a closed red ring, all in the socket's groove. A lit ring close round a figure had cost it its contrast (2.2 to 4.2:1); it is now 5.5 to 8.5:1. The shapes tell the states apart without colour.
+- **Nameplates.** 160x46 instead of 146x42, with the line at 17 px. They read at 2.4 to 2.5:1. They name the car and are not read at speed.
+- **Lamps.** The row stands 4 px higher, so MODEL clears the casting.
+
+Gear 18 to 19:1, speed 16:1, tile values 10 to 12:1. R is 4.4:1, because the shared `HeroGear` draws it in the warning red.
+
+All of it is on page `07 · BionicSpaceframe` (`aafb1b1d-d2ca-802d-8009-07f572d0ae3d`): eleven state boards and a spec board at v3.2. Their IDs are in `README.md`.
 
 ## What was built
 
@@ -37,8 +46,8 @@ Cited but not yet checked against the game (**check C**); each has a reading for
 
 | Field | Used for | When it is not sent |
 |---|---|---|
-| `tire_temp_*` (read as °F, as BoschDdu does) | the four tyre figures, the ring of a hot tyre | no figure |
-| `tire_combined_slip_*` (1.0 = the grip limit) | the ring near the limit and past it | no ring |
+| `tire_temp_*` (read as °F, as BoschDdu does) | the four tyre figures, the brackets of a hot tyre | no figure |
+| `tire_combined_slip_*` (1.0 = the grip limit) | the brackets near the limit, the ring past it | no light |
 | `tire_slip_ratio_*` | SPIN (a driven pair over 1.0 with throttle), LOCK (front pair over 1.0 with brake); both labelled MODEL | dark |
 | `fuel` (0 to 1) | FUEL under 10 %, only once the level has moved 0.5 % since it was first seen | dark; also in free roam, whose tank never drains |
 | `lap_number`, `current_lap`, `last_lap`, `best_lap`, `race_position` | the tiles in an event | the free-roam tiles: power, boost, trip |
@@ -55,7 +64,7 @@ A lap time that does not exist yet gives its tile to power or boost. No tile eve
 | Casting | lateral g | 4 px per g, 4 px at most, critically damped at 12 rad/s; the figures stay still | the whole casting shifted |
 | Light on the casting | lateral g (`VirtualLight`) | 25° at 1.5 g; once, at the first race start, up from the left in 0.6 s while the gear, speed and revs are already live | cross-fade of the plate's three keys |
 | SPIN, FUEL, LOCK | their condition | on at once, held 0.35 s after its cause, then out in 25 ms | light in the lamp's lens |
-| Tyre rings | combined slip and temperature | at once; a worse ring is held 0.35 s | a ring on the socket's floor |
+| Tyre light | combined slip and temperature | at once; a worse one is held 0.35 s | two brackets, or past the limit a closed ring, in the socket's groove |
 
 At idle nothing moves.
 
@@ -66,7 +75,7 @@ Recipe `tools/asset-forge/src/recipes/bionic_spaceframe.rs`, one command: `asset
 - **Casting plate** (Blender): one scene at three key-light azimuths, 2880x1120 16-bit masters, 1440x560 runtime files.
 - **Printed skin** (ComfyUI, seed 68021): the grain of the as-printed metal, pressed into the casting as relief before the render.
 
-Plate v2 passed Asset check and Lead · Design's stage 4 on 2026-12-16. Plate v3 replaces it for the realism bar of 2026-12-21 (`film-grade-hardware`). Lead · Design cleared its seven differences from the board on 2026-12-22 (06:53 UTC): paler blasted aluminium, zinc bolts, a brick bond line at the strut joints, milled lips round the openings, and three small moves that make room for them (beam feet 9 px lower, tyre bosses 3 px larger, module bolts 5 px further out).
+Plate v2 passed Asset check and Lead · Design's stage 4 on 2026-12-16. Plate v3 replaces it for the realism bar of 2026-12-21 (`film-grade-hardware`). Lead · Design cleared its seven differences from the board on 2026-12-22 (06:53 UTC): paler blasted aluminium, zinc bolts, a brick bond line at the strut joints, milled lips round the openings, and three small moves that make room for them (beam feet 9 px lower, tyre bosses 3 px larger, module bolts 5 px further out). Board v3.2 changed two more shapes after that: larger, darker nameplates and the lamp row 4 px higher.
 
 Two more came out of a CPU preview of the casting before the first render (`masters\casting_preview.mjs`, the recipe's own maths): the webs in the crotches are hollow arcs that swell into the members and leave triangular windows, as on the 21C's rocker and uprights (`ref_05`), where the board has thin straight gussets; and the beam's lower chords bow 14 px instead of 9, so that no slit is left against the beam.
 

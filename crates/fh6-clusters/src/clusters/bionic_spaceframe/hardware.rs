@@ -120,7 +120,7 @@ fn plain_frame(p: &mut Painter<'_>, windows: &[WindowPts; g::WINDOWS]) {
         let strut = Shape::line(g::TYRES[i + 2], pad, 15.0);
         p.fill(&strut, metal);
         p.fill(&Shape::round_rect(body, g::PAD_R), metal);
-        p.fill(&Shape::round_rect(g::plate(i), 6.0), well);
+        p.fill(&Shape::round_rect(g::plate(i), 8.0), well);
     }
     for c in g::TYRES {
         p.fill(&Shape::circle(c, g::SOCKET_R), metal);

@@ -16,8 +16,9 @@
 //! Glance ranks:
 //! 1. The gear in its double hexagon, and the beam windows.
 //! 2. The speed in the left module, its unit under it.
-//! 3. The tyres: temperature, and a ring for a hot tyre, near the grip limit and past it. The right
-//!    module's three tiles: lap, last and best in an event; power, boost and trip in free roam.
+//! 3. The tyres: temperature, and light in the socket's groove: two arcs beside the figure for a hot
+//!    tyre and for one near the grip limit, a closed ring past it. The right module's three tiles:
+//!    lap, last and best in an event; power, boost and trip in free roam.
 //! 4. The lamps: SPIN and LOCK (worked out from the slip, so labelled MODEL), FUEL, LIM.
 //! 5. The plates: the performance index and the driven wheels on the left, the car's logo or the
 //!    driver's name on the right.
@@ -30,11 +31,11 @@
 //! | Z1 | beam windows | ten trapezoids, 112 px and 52 px wide, 38 px tall, centres x −468 + 104 i, y −282 |
 //! | Z1 | strobe lens | r 12 (light r 16) at (0, −176) |
 //! | Z1 | gear | double hexagon r 150 and 142 round (0, 0), cap 232 (R and N 212, two digits 168) |
-//! | Z2 | speed | cap middle (−390, −4), cap 88; unit cap 15 at y 64 |
-//! | Z3 | tiles | x 390, labels at y −74.5, −8.5 and 57.5, cap 13; values 27 under them, cap 27 |
-//! | Z3 | tyres | ring r 27 at (±240.8, ±99.7), figures cap 19 |
-//! | Z4 | lamps | 84 x 30 at x ±78 and ±285, y 205 |
-//! | Z5 | plates | 140 x 36 at (±470, 196) |
+//! | Z2 | speed | cap middle (−390, −4), cap 88; unit cap 16 at y 64 |
+//! | Z3 | tiles | x 390, labels at y −76, −10 and 56, cap 15; values 28 under them, cap 27 |
+//! | Z3 | tyres | sockets at (±240.8, ±99.7), figures cap 22; two arcs or a ring at r 33.2 |
+//! | Z4 | lamps | 84 x 30 at x ±78 and ±285, y 201 |
+//! | Z5 | plates | 160 x 46 at (±470, 196): the line cap 17, the logo in 144 x 36 |
 //! | Z5 | casting | the whole envelope |
 //!
 //! Hood: the cockpit layout at [`HOOD_SCALE`] in the hood envelope (a cockpit dash).
@@ -67,16 +68,15 @@ const HOOD_DROP: f32 = 8.0;
 const RESUME_DT: f32 = 0.09;
 /// The light counts as moving from here (radians a frame).
 const LIGHT_STILL: f32 = 1e-4;
-/// Letter spacing (em) of what is printed on the hardware: the lamps and the plate.
-const PRINT_TRACKING: f32 = 0.10;
+/// The labels' weight and letter spacing (em). Print may not be brighter than 0.20, so it reads at
+/// a glance by its weight; the tokens' 0.16 em is for light labels and would thin it out again.
+const LABEL_WEIGHT: u16 = 900;
+const LABEL_TRACKING: f32 = 0.06;
 
 /// Printed and structural inks, all under 0.20 linear luminance: they never change.
+const PRINT: [u8; 3] = [118, 123, 131];
 const HEX_RIM: [[u8; 3]; 2] = [[116, 121, 128], [74, 79, 87]];
-const END_ARC: [u8; 3] = [118, 123, 131];
-const PLATE_INK: [u8; 3] = [118, 123, 131];
 const TILE_RULE: [u8; 3] = [42, 46, 53];
-const LAMP_OFF_INK: [u8; 3] = [110, 115, 122];
-const MODEL_INK: [u8; 3] = [118, 123, 131];
 /// The strobe lens lit: white hot, no saturated red (R0).
 const STROBE_HOT: [u8; 3] = [255, 232, 236];
 const STROBE_CORE: [u8; 3] = [255, 246, 247];
@@ -185,11 +185,11 @@ impl Figures {
 /// The faces in use.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Faces {
+    /// The gear and the tyres' figures.
     gear: FontId,
+    /// The speed and the tiles' values.
     digits: FontId,
     label: FontId,
-    /// The lamps' names.
-    lamp: FontId,
     wide: FontId,
     /// The display role that goes with them.
     display: FontId,
@@ -199,16 +199,11 @@ impl Faces {
     fn load(setup: &Setup<'_>) -> Self {
         let display = setup.fonts.role(FontRole::Display);
         let find = |family: &str, weight: u16| setup.fonts.find(family, weight, false);
-        let label = |weight: u16| {
-            find("Saira SemiCondensed", weight)
-                .or_else(|| find("Saira Semi Condensed", weight))
-                .unwrap_or(setup.fonts.role(FontRole::Text))
-        };
+        let label = find("Saira SemiCondensed", LABEL_WEIGHT).or_else(|| find("Saira Semi Condensed", LABEL_WEIGHT));
         Self {
             gear: find("Saira Condensed", 800).unwrap_or(display),
             digits: find("Saira Condensed", 700).unwrap_or(display),
-            label: label(600),
-            lamp: label(800),
+            label: label.unwrap_or(setup.fonts.role(FontRole::Text)),
             wide: setup.fonts.role(FontRole::Wide),
             display,
         }
@@ -265,7 +260,6 @@ impl Plates {
 pub struct BionicSpaceframe {
     own_faces: Faces,
     faces: Faces,
-    label_tracking: f32,
     palette: Palette,
     view: View,
     unit: SpeedUnit,
@@ -299,7 +293,6 @@ impl BionicSpaceframe {
         Self {
             own_faces: faces,
             faces,
-            label_tracking: tokens.type_scale.label_tracking,
             palette: Palette::family(tokens, "raceDash"),
             view: View::Cockpit,
             unit: SpeedUnit::Mph,
@@ -421,11 +414,11 @@ impl Cluster for BionicSpaceframe {
 }
 
 impl BionicSpaceframe {
-    /// A label in the dash's label face, letter-spaced and centred on its cap middle.
-    fn label(&self, cap: f32, ink: Color) -> TextStyle {
+    /// A printed label, centred on its cap middle.
+    fn label(&self, cap: f32) -> TextStyle {
         TextStyle::new(self.faces.label, cap)
-            .paint(ink)
-            .tracking(self.label_tracking)
+            .paint(c8(PRINT))
+            .tracking(LABEL_TRACKING)
             .align(Align::Center, VAlign::CapMiddle)
     }
 
@@ -499,21 +492,30 @@ impl BionicSpaceframe {
         }
     }
 
+    /// The light in the sockets' grooves. Two arcs stand beside the figure, heavier near the grip
+    /// limit than for heat, and past the limit they close: the shape tells them apart without the
+    /// colour.
     fn draw_tyre_rings(&self, p: &mut Painter<'_>, pal: &Palette) {
         for (w, c) in g::TYRES.into_iter().enumerate() {
             let (color, width) = match self.tyres.ring(w) {
                 Ring::Quiet => continue,
                 Ring::Hot => (pal.primary.text_safe(), 2.0),
                 Ring::Near => (pal.roles.ink, 3.0),
-                Ring::Past => (pal.roles.warning, 3.0),
+                Ring::Past => {
+                    p.stroke(&Shape::circle(c, g::TYRE_R), pal.roles.warning, Stroke::new(3.0));
+                    continue;
+                }
             };
-            p.stroke(&Shape::circle(c, g::TYRE_R), color, Stroke::new(width));
+            for side in [0.0, 180.0] {
+                let (start, sweep) = (deg(side - g::TYRE_ARC), deg(2.0 * g::TYRE_ARC));
+                p.fill(&Shape::arc(c, g::TYRE_R, width, start, sweep, Cap::Round), color);
+            }
         }
     }
 
     fn draw_lamps(&self, p: &mut Painter<'_>, pal: &Palette) {
         const NAMES: [&str; 4] = ["SPIN", "FUEL", "LIM", "LOCK"];
-        let model = self.label(g::MODEL_CAP, c8(MODEL_INK));
+        let (style, model) = (self.label(g::LAMP_CAP), self.label(g::MODEL_CAP));
         for (i, (c, name)) in g::LAMPS.into_iter().zip(NAMES).enumerate() {
             let level = self.lamps.level(i);
             if level > 0.0 {
@@ -532,11 +534,7 @@ impl BionicSpaceframe {
                     p.fill(&lens, light);
                 });
             }
-            let ink = c8(LAMP_OFF_INK).lerp(pal.roles.oled_black, level);
-            let name_style = TextStyle::new(self.faces.lamp, g::LAMP_CAP)
-                .paint(ink)
-                .tracking(PRINT_TRACKING);
-            p.text(c, name, &name_style);
+            p.text(c, name, &style.paint(c8(PRINT).lerp(pal.roles.oled_black, level)));
             if matches!(i, readouts::SPIN | readouts::LOCK) {
                 p.text(c + vec2(0.0, g::MODEL_DY), "MODEL", &model);
             }
@@ -545,12 +543,12 @@ impl BionicSpaceframe {
 
     fn draw_plates(&self, p: &mut Painter<'_>, pal: &Palette) {
         let zone = |p: &mut Painter<'_>, i: usize, logo: &Logo| {
-            logo_zone(p, g::plate(i), logo, self.faces.wide, LogoVariant::Full, pal);
+            logo_zone(p, g::plate_logo(i), logo, self.faces.wide, LogoVariant::Full, pal);
         };
         match &self.plates.name {
             Some(name) => zone(p, 0, name),
             None => {
-                let line = self.label(g::PLATE_CAP, c8(PLATE_INK)).tracking(PRINT_TRACKING);
+                let line = self.label(g::PLATE_CAP).tracking(0.0);
                 p.text(g::PADS[0], self.plates.line.as_str(), &line);
             }
         }
@@ -582,12 +580,11 @@ impl BionicSpaceframe {
         // At most three digits: it always fits.
         let _ = write!(text, "{}", self.speed.value().clamp(0, 999));
         figures.draw(p, g::SPEED, text.as_str());
-        let unit = self.label(g::UNIT_CAP, pal.roles.ink_label);
-        p.text(g::UNIT, self.unit.label(), &unit);
+        p.text(g::UNIT, self.unit.label(), &self.label(g::UNIT_CAP));
     }
 
     fn draw_tiles(&self, p: &mut Painter<'_>, pal: &Palette) {
-        let label = self.label(g::TILE_LABEL_CAP, pal.roles.ink_label);
+        let label = self.label(g::TILE_LABEL_CAP);
         let figures = Figures::new(p.fonts(), self.faces.digits, g::TILE_VALUE_CAP, pal.roles.ink);
         for (k, tile) in self.tiles.rows.iter().enumerate() {
             let at = vec2(g::TIL.x, g::TILE_Y + g::TILE_PITCH * k as f32);
@@ -604,11 +601,8 @@ impl BionicSpaceframe {
     }
 
     fn draw_tyre_figures(&self, p: &mut Painter<'_>, pal: &Palette) {
-        let figures = Figures::new(p.fonts(), self.faces.digits, g::TYRE_CAP, pal.roles.ink).within(
-            p.fonts(),
-            "888",
-            g::TYRE_ROOM,
-        );
+        let figures =
+            Figures::new(p.fonts(), self.faces.gear, g::TYRE_CAP, pal.roles.ink).within(p.fonts(), "888", g::TYRE_ROOM);
         for (w, c) in g::TYRES.into_iter().enumerate() {
             if let Some(figure) = self.tyres.figure(w) {
                 let mut text = StackStr::<8>::new();
@@ -654,7 +648,7 @@ fn draw_beam_ends(p: &mut Painter<'_>) {
     for (side, start) in [(-1.0, 90.0), (1.0, -90.0)] {
         let c = vec2(side * g::END_X, top + r);
         let arc = Shape::arc(c, r, 2.0, deg(start), deg(180.0), Cap::Round);
-        p.fill(&arc, c8(END_ARC));
+        p.fill(&arc, c8(PRINT));
     }
 }
 
@@ -677,15 +671,7 @@ mod tests {
 
     #[test]
     fn printed_and_structural_inks_stay_under_a_fifth_of_white() {
-        for ink in [
-            HEX_RIM[0],
-            HEX_RIM[1],
-            END_ARC,
-            PLATE_INK,
-            TILE_RULE,
-            LAMP_OFF_INK,
-            MODEL_INK,
-        ] {
+        for ink in [PRINT, HEX_RIM[0], HEX_RIM[1], TILE_RULE] {
             assert!(c8(ink).luminance() < 0.20, "{ink:?}: {}", c8(ink).luminance());
         }
     }
@@ -768,15 +754,16 @@ mod tests {
     #[test]
     fn the_widest_figures_fit_their_places() {
         let mut fonts = fonts();
-        let (own, wide) = (
+        let (digits, tyre, wide) = (
             face(&mut fonts, "Saira Condensed", 700),
+            face(&mut fonts, "Saira Condensed", 800),
             face(&mut fonts, "Michroma", 400),
         );
         let row = |k: usize| g::TILE_Y + g::TILE_PITCH * k as f32 + g::TILE_VALUE_DY;
         let mut places = vec![
-            ("888", g::SPEED_CAP, g::module_room(g::SPEED.y, g::SPEED_CAP)),
-            ("888", g::TYRE_CAP, g::TYRE_ROOM),
-            ("-88", g::TYRE_CAP, g::TYRE_ROOM),
+            (digits, "888", g::SPEED_CAP, g::module_room(g::SPEED.y, g::SPEED_CAP)),
+            (tyre, "888", g::TYRE_CAP, g::TYRE_ROOM),
+            (tyre, "-88", g::TYRE_CAP, g::TYRE_ROOM),
         ];
         // The tiles' last row is the narrowest: a best lap, the trip, or power or boost for a
         // lap that is not there yet.
@@ -784,10 +771,11 @@ mod tests {
             "88:88.8", "8888 hp", "8888 kW", "88.8 psi", "88.8 mi", "88.8 km", "8888 mi", "8888 km",
         ] {
             for k in 0..3 {
-                places.push((text, g::TILE_VALUE_CAP, g::module_room(row(k), g::TILE_VALUE_CAP)));
+                let room = g::module_room(row(k), g::TILE_VALUE_CAP);
+                places.push((digits, text, g::TILE_VALUE_CAP, room));
             }
         }
-        for (text, cap, room) in places {
+        for (own, text, cap, room) in places {
             let set = |font: FontId| Figures::new(&fonts, font, cap, Color::WHITE).within(&fonts, text, room);
             assert_eq!(
                 set(own).style.cap,
@@ -798,32 +786,38 @@ mod tests {
             assert!(theirs.width(&fonts, text) <= room + 0.1, "{text} in a wide face");
         }
         // A digit's cell is the widest digit's own width: figures hold still, and none overlap.
-        let set = Figures::new(&fonts, own, 100.0, Color::WHITE);
+        let set = Figures::new(&fonts, digits, 100.0, Color::WHITE);
         assert_eq!(set.width(&fonts, "111"), set.width(&fonts, "888"));
         assert_eq!(set.width(&fonts, "8"), fonts.measure("8", &set.style).width);
+        // Three digits keep their corners off the socket's wall, and its light stays in the groove.
+        let half = 0.5 * Figures::new(&fonts, tyre, g::TYRE_CAP, Color::WHITE).width(&fonts, "888");
+        assert!(half.hypot(0.5 * g::TYRE_CAP) < g::SOCKET_WELL_R - 4.0, "{half}");
+        const { assert!(g::TYRE_R - 1.5 > g::SOCKET_WELL_R && g::TYRE_R + 1.5 < g::SOCKET_R) };
     }
 
     #[test]
     fn the_labels_fit_their_places() {
         let mut fonts = fonts();
-        let label = face(&mut fonts, "Saira Semi Condensed", 600);
-        let lamp = face(&mut fonts, "Saira Semi Condensed", 800);
-        let width = |text: &str, font: FontId, cap: f32, tracking: f32| {
-            fonts.measure(text, &TextStyle::new(font, cap).tracking(tracking)).width
+        let label = face(&mut fonts, "Saira Semi Condensed", LABEL_WEIGHT);
+        let width = |text: &str, cap: f32, tracking: f32| {
+            fonts
+                .measure(text, &TextStyle::new(label, cap).tracking(tracking))
+                .width
         };
-        let spaced = Tokens::default().type_scale.label_tracking;
-        assert!(width("KM/H", label, g::UNIT_CAP, spaced) < g::module_room(g::UNIT.y, g::UNIT_CAP));
+        let room = g::module_room(g::UNIT.y, g::UNIT_CAP);
+        assert!(width("KM/H", g::UNIT_CAP, LABEL_TRACKING) < room);
         for k in 0..3 {
-            let y = g::TILE_Y + g::TILE_PITCH * k as f32;
-            assert!(width("LAP 888", label, g::TILE_LABEL_CAP, spaced) < g::module_room(y, g::TILE_LABEL_CAP));
+            let room = g::module_room(g::TILE_Y + g::TILE_PITCH * k as f32, g::TILE_LABEL_CAP);
+            assert!(width("LAP 888", g::TILE_LABEL_CAP, LABEL_TRACKING) < room);
         }
-        let plate = width("PI 888 \u{b7} AWD", label, g::PLATE_CAP, PRINT_TRACKING);
-        assert!(plate < g::plate(0).width() - 8.0, "{plate}");
+        let plate = width("PI 888 \u{b7} AWD", g::PLATE_CAP, 0.0);
+        assert!(plate < g::plate(0).width() - 16.0, "{plate}");
         for name in ["SPIN", "FUEL", "LIM", "LOCK"] {
             // The straight part of the lamp's stadium.
-            let w = width(name, lamp, g::LAMP_CAP, PRINT_TRACKING);
+            let w = width(name, g::LAMP_CAP, LABEL_TRACKING);
             assert!(w < g::LAMP.x - g::LAMP.y, "{name}: {w}");
         }
+        assert!(width("MODEL", g::MODEL_CAP, LABEL_TRACKING) < g::LAMP.x);
     }
 
     #[test]

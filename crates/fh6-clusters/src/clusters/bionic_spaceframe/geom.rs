@@ -47,15 +47,15 @@ const MODULE_R: f32 = 125.0;
 pub const SPEED: Vec2 = vec2(-390.0, -4.0);
 pub const SPEED_CAP: f32 = 88.0;
 pub const UNIT: Vec2 = vec2(-390.0, 64.0);
-pub const UNIT_CAP: f32 = 15.0;
+pub const UNIT_CAP: f32 = 16.0;
 /// Tiles: the first row's label (cap middle), the row pitch, and the value and the rule from
 /// their row's label.
-pub const TILE_Y: f32 = -74.5;
+pub const TILE_Y: f32 = -76.0;
 pub const TILE_PITCH: f32 = 66.0;
-pub const TILE_VALUE_DY: f32 = 27.0;
-pub const TILE_LABEL_CAP: f32 = 13.0;
+pub const TILE_VALUE_DY: f32 = 28.0;
+pub const TILE_LABEL_CAP: f32 = 15.0;
 pub const TILE_VALUE_CAP: f32 = 27.0;
-pub const TILE_RULE_DY: f32 = -15.5;
+pub const TILE_RULE_DY: f32 = -14.0;
 pub const TILE_RULE_HALF: f32 = 58.0;
 /// Tyre nodes FL, FR, RL, RR: the crossings of ring 1 at ±22.5° and ±157.5°.
 pub const TYRES: [Vec2; 4] = [
@@ -64,40 +64,49 @@ pub const TYRES: [Vec2; 4] = [
     vec2(-240.810, 99.747),
     vec2(240.810, 99.747),
 ];
-/// The readout's lit ring, the turned socket's bore and the whole socket with its rim (plate
-/// recipe).
-pub const TYRE_R: f32 = 27.0;
+/// The turned socket's bore, the groove round it that lights, and the whole socket with its rim
+/// (plate recipe).
 pub const SOCKET_WELL_R: f32 = 31.0;
+pub const TYRE_R: f32 = 33.2;
 pub const SOCKET_R: f32 = 38.0;
-pub const TYRE_CAP: f32 = 19.0;
-/// How wide a figure in the ring may be.
-pub const TYRE_ROOM: f32 = 2.0 * (TYRE_R - 5.0);
+/// Each of the two lit arcs reaches this far (degrees) over and under the socket's middle: their
+/// light stays off the ground above and below the figure, where the eye reads its edge.
+pub const TYRE_ARC: f32 = 50.0;
+pub const TYRE_CAP: f32 = 22.0;
+/// How wide a figure in the bore may be.
+pub const TYRE_ROOM: f32 = 2.0 * (SOCKET_WELL_R - 6.0);
 /// Lamps SPIN, FUEL, LIM, LOCK.
 pub const LAMPS: [Vec2; 4] = [
-    vec2(-285.0, 205.0),
-    vec2(-78.0, 205.0),
-    vec2(78.0, 205.0),
-    vec2(285.0, 205.0),
+    vec2(-285.0, 201.0),
+    vec2(-78.0, 201.0),
+    vec2(78.0, 201.0),
+    vec2(285.0, 201.0),
 ];
 pub const LAMP: Vec2 = vec2(84.0, 30.0);
-pub const LAMP_CAP: f32 = 14.0;
+pub const LAMP_CAP: f32 = 15.0;
 /// `MODEL` under a derived lamp (cap middle below the lamp's centre).
-pub const MODEL_DY: f32 = 28.0;
-pub const MODEL_CAP: f32 = 12.0;
-/// The column pads: the mounts, half the length and the radius of their stadium, and the printed
-/// plates in them.
+pub const MODEL_DY: f32 = 31.0;
+pub const MODEL_CAP: f32 = 14.0;
+/// The column pads: the mounts, half the length and the radius of their stadium, the black plates
+/// set in them, and the part of a plate that a logo or a name may fill.
 pub const PADS: [Vec2; 2] = [vec2(-470.0, 196.0), vec2(470.0, 196.0)];
 pub const PAD_HALF: f32 = 94.0;
 pub const PAD_R: f32 = 30.0;
-pub const PLATE_CAP: f32 = 13.0;
-const PLATE: Vec2 = vec2(140.0, 36.0);
+pub const PLATE_CAP: f32 = 17.0;
+const PLATE: Vec2 = vec2(160.0, 46.0);
+const LOGO: Vec2 = vec2(144.0, 36.0);
 /// The beam's lens end arcs.
 pub const END_X: f32 = 610.0;
 pub const END_Y: [f32; 2] = [-306.0, -240.0];
 
-/// The printed area of pad `i` (0 left, 1 right).
+/// The black plate in pad `i` (0 left, 1 right).
 pub fn plate(i: usize) -> Rect {
     Rect::from_center_size(PADS[i.min(1)], PLATE)
+}
+
+/// Where a logo or a name stands on plate `i`.
+pub fn plate_logo(i: usize) -> Rect {
+    Rect::from_center_size(PADS[i.min(1)], LOGO)
 }
 
 /// How wide a line `cap` tall may be with its middle `y` below a module's centre: the opening is a
@@ -434,6 +443,7 @@ mod tests {
         for (i, pad) in PADS.into_iter().enumerate() {
             inside(plate(i).min);
             inside(plate(i).max);
+            assert!(plate(i).contains(plate_logo(i).min) && plate(i).contains(plate_logo(i).max));
             inside(pad - vec2(PAD_HALF + PAD_R, PAD_R));
             inside(pad + vec2(PAD_HALF + PAD_R, PAD_R));
         }

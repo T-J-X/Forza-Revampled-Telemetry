@@ -379,14 +379,16 @@ fn sag(x: f32) -> f32 {
     6.0 * (1.0 - (x / 600.0).powi(2))
 }
 
-/// Column-mount pads: centre (± x), half length of the pad's spine, its bolts' offset, half height.
+/// Column-mount pads: centre (± x), half length of the pad's spine, its bolts' offset, half height,
+/// and the black plate set in each.
 const PAD_X: f32 = 470.0;
 const PAD_Y: f32 = 196.0;
 const PAD_HALF: f32 = 94.0;
-const PAD_BOLT: f32 = 104.0;
+const PAD_BOLT: f32 = 105.5;
 const PAD_R: f32 = 30.0;
-/// The lamp bars under the hub (lamp centres; SPIN, FUEL, LIM, LOCK).
-const LAMPS: [[f32; 2]; 4] = [[-285.0, 205.0], [-78.0, 205.0], [78.0, 205.0], [285.0, 205.0]];
+const PAD_PLATE: [f32; 2] = [160.0, 46.0];
+/// The lamp bars under the hub, strung on the lower struts (lamp centres; SPIN, FUEL, LIM, LOCK).
+const LAMPS: [[f32; 2]; 4] = [[-285.0, 201.0], [-78.0, 201.0], [78.0, 201.0], [285.0, 201.0]];
 /// The one part that strobes on the limiter (R0, RL13): a lens in the hub ring's top boss, where
 /// the bolt at 90° was. Bezel radius 17 px (34 px across, under the 42 px limit), lens 12 px.
 const STROBE: [f32; 2] = [0.0, -R0];
@@ -556,11 +558,11 @@ fn stadium(c: [f32; 2], w: f32, h: f32) -> RoundPoly {
     }
 }
 
-/// The black plate set in a pad: `side` −1 the performance line, +1 the logo zone (140 by 36 px
-/// round ±470, 196), with 3 px of plate round it.
+/// The black plate set in a pad: `side` −1 the performance line, +1 the logo zone (144 by 36 px
+/// round ±470, 196).
 fn pad_plate(side: f32) -> RoundPoly {
     let (x, r) = (side * PAD_X, 8.0);
-    let (w, h) = (73.0 - r, 21.0 - r);
+    let (w, h) = (0.5 * PAD_PLATE[0] - r, 0.5 * PAD_PLATE[1] - r);
     RoundPoly {
         core: vec![
             [x - w, PAD_Y - h],
@@ -624,8 +626,8 @@ fn openings() -> Vec<Opening> {
             name: format!("pad_{i}"),
             outline: pad_plate(side),
             face: PAD_TOP,
-            width: 3.6,
-            depth: 4.0,
+            width: 3.0,
+            depth: 3.4,
             fill: Fill::Plate,
         });
     }
@@ -892,11 +894,11 @@ impl Casting {
             c.solid(
                 stadium(at, 2.0 * (PAD_HALF + PAD_R), 2.0 * PAD_R),
                 [1.0, PAD_TOP],
-                6.0,
+                4.0,
                 FILLET,
             );
             for dx in [-PAD_BOLT, PAD_BOLT] {
-                c.boss([at[0] + dx, at[1]], 19.0, [1.0, 27.0], 3.5, 9.0);
+                c.boss([at[0] + dx, at[1]], 17.5, [1.0, 27.0], 3.5, 7.0);
             }
         }
         // Upright bosses at the nodes and the beam's ends, their tops machined.
@@ -1504,8 +1506,8 @@ fn bolts() -> Vec<Bolt> {
             v.push(Bolt {
                 at: [side * PAD_X + dx, PAD_Y],
                 z: 27.0,
-                seat: 16.5,
-                r: 8.0,
+                seat: 15.0,
+                r: 7.5,
             });
         }
         v.push(Bolt {
@@ -1638,9 +1640,10 @@ mod m {
     pub fn socket() -> Mat {
         mat::spun([0.085, 0.086, 0.092]).rough(0.42).named("socket_floor")
     }
-    /// The plates in the pads: brushed, anodised black.
+    /// The plates in the pads: brushed, anodised black, dark enough for their print to read at a
+    /// glance (2.5:1).
     pub fn plate() -> Mat {
-        mat::brushed([0.075, 0.076, 0.082]).rough(0.38).named("black_plate")
+        mat::brushed([0.055, 0.056, 0.061]).rough(0.38).named("black_plate")
     }
     /// The smoked lenses (the kit lights them from inside).
     pub fn lens() -> Mat {
@@ -1926,14 +1929,14 @@ mod tests {
 
     #[test]
     fn the_logo_zone_lies_on_its_plate_and_clears_the_pad_bolts() {
-        // Logo zone on the right pad: x 400..540, y 178..214 (board v3 after R0).
+        // Logo zone on the right pad: x 398..542, y 178..214 (board v3.2).
         let plate = pad_plate(1.0);
-        for p in [[400.0, 178.0], [540.0, 178.0], [540.0, 214.0], [400.0, 214.0]] {
+        for p in [[398.0, 178.0], [542.0, 178.0], [542.0, 214.0], [398.0, 214.0]] {
             assert!(plate.sd(p) < 0.0, "{p:?} hangs over the plate's edge");
         }
         for b in bolts().iter().filter(|b| b.at[1] > 150.0 && b.at[0] > 300.0) {
             assert!(
-                plate.sd(b.at) > b.seat + 3.6,
+                plate.sd(b.at) > b.seat + 3.0,
                 "pad bolt at {:?} on the plate's rim",
                 b.at
             );

@@ -58,25 +58,63 @@ fn tyre_c(raw: f32) -> f32 {
     }
 }
 
+/// One tyre's readout.
+#[derive(Debug, Clone, Copy)]
+struct Tyre {
+    digits: Hysteresis,
+    figure: i64,
+    hot: bool,
+    ring: PeakHold<Ring>,
+}
+
+impl Tyre {
+    fn new() -> Self {
+        Self {
+            digits: Hysteresis::new(0.0, DIGIT_HYST),
+            figure: 0,
+            hot: false,
+            ring: PeakHold::default(),
+        }
+    }
+
+    /// One frame. `celsius` is `None` while the packet carries no temperatures.
+    fn update(&mut self, celsius: Option<f32>, slip: f32, unit: SpeedUnit, dt: f32) {
+        if let Some(c) = celsius {
+            let shown = match unit {
+                SpeedUnit::Mph => c * 1.8 + 32.0,
+                SpeedUnit::Kmh => c,
+            };
+            self.figure = self.digits.update(shown.clamp(-99.0, 999.0));
+        }
+        let edge = if self.hot { HOT_C - HOT_HYST_C } else { HOT_C };
+        self.hot = celsius.is_some_and(|c| c >= edge);
+        let slip = finite_or(slip, 0.0).abs();
+        let ring = if slip > SLIP_PAST {
+            Ring::Past
+        } else if slip > SLIP_NEAR {
+            Ring::Near
+        } else if self.hot {
+            Ring::Hot
+        } else {
+            Ring::Quiet
+        };
+        self.ring.update(ring, dt);
+    }
+}
+
 /// The four tyres: FL, FR, RL, RR.
 #[derive(Debug, Clone, Copy)]
 pub struct Tyres {
     /// False while the packet carries no temperature at all: no figure then.
     sent: bool,
-    digits: [Hysteresis; 4],
-    figure: [i64; 4],
-    hot: [bool; 4],
-    ring: [PeakHold<Ring>; 4],
+    each: [Tyre; 4],
 }
 
 impl Tyres {
     pub fn new() -> Self {
         Self {
             sent: false,
-            digits: [Hysteresis::new(0.0, DIGIT_HYST); 4],
-            figure: [0; 4],
-            hot: [false; 4],
-            ring: [PeakHold::default(); 4],
+            each: [Tyre::new(); 4],
         }
     }
 
@@ -89,40 +127,24 @@ impl Tyres {
             t.tire_combined_slip_rr,
         ];
         self.sent = temps.iter().any(|raw| finite_or(*raw, 0.0) > 0.0);
-        for (w, (raw, slip)) in temps.into_iter().zip(slips).enumerate() {
-            let c = tyre_c(raw);
-            let shown = match unit {
-                SpeedUnit::Mph => c * 1.8 + 32.0,
-                SpeedUnit::Kmh => c,
-            };
-            self.figure[w] = self.digits[w].update(shown.clamp(-99.0, 999.0));
-            let edge = if self.hot[w] { HOT_C - HOT_HYST_C } else { HOT_C };
-            self.hot[w] = self.sent && c >= edge;
-            let slip = finite_or(slip, 0.0).abs();
-            let ring = if slip > SLIP_PAST {
-                Ring::Past
-            } else if slip > SLIP_NEAR {
-                Ring::Near
-            } else if self.hot[w] {
-                Ring::Hot
-            } else {
-                Ring::Quiet
-            };
-            self.ring[w].update(ring, dt);
+        for ((tyre, raw), slip) in self.each.iter_mut().zip(temps).zip(slips) {
+            tyre.update(self.sent.then(|| tyre_c(raw)), slip, unit, dt);
         }
     }
 
     /// Tyre `w`'s temperature in the user's unit, when the packet carries one.
     pub fn figure(&self, w: usize) -> Option<i64> {
-        self.figure.get(w).copied().filter(|_| self.sent)
+        self.each.get(w).filter(|_| self.sent).map(|tyre| tyre.figure)
     }
 
+    /// What tyre `w`'s ring says now.
     pub fn ring(&self, w: usize) -> Ring {
-        self.ring.get(w).map_or(Ring::Quiet, PeakHold::shown)
+        self.each.get(w).map_or(Ring::Quiet, |tyre| tyre.ring.shown())
     }
 
+    /// A worse ring is held and will let go by itself.
     pub fn animating(&self) -> bool {
-        self.ring.iter().any(PeakHold::holding)
+        self.each.iter().any(|tyre| tyre.ring.holding())
     }
 }
 

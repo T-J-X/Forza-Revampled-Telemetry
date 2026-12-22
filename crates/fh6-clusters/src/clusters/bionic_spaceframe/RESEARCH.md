@@ -284,5 +284,6 @@ Left out, with the reason:
 - **`TyreSlipQuad`**: it draws a car from above. Here each tyre has its own turned socket.
 - **`shift::draw_pod`**: a pod strip over the beam would be a second rev display (RL1).
 - **The kit's tabular figures** (`Painter::number`, `TextStyle::tabular`): their cell is 0.60 em, and the widest digit of Saira Condensed Bold is 0.487 em. The figures would stand apart, and three digits would outgrow the left hexagon. The dash sets its digits in cells as wide as the face's own widest digit (`Figures` in `mod.rs`), so they still hold still as they change.
+- **The label style of the tokens** (Saira 600 to 800 at 0.16 em, as `label::micro_label` sets it): at 15 px and the 0.20 cap it reads at 2.0 to 2.4:1 on a 960x540 view, where print needs 2.5:1. The print here is weight 900 at 0.06 em, which gives 2.5 to 2.7:1 in the same ink. Heavier, not brighter, as the glance rule asks.
 
 New in the recipe: the casting itself, one height field over the struts, nodes and webs. The hero library has lathes, extrusions and bezels but no blended casting.
