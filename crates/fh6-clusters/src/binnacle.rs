@@ -134,6 +134,75 @@ const VALKYRIE_CASE: [Vec2; 42] = [
     vec2(-546.0, -300.0),
 ];
 
+/// Rattrapante Sector's case: the black glass that follows its fan, to the outside of its chamfer,
+/// clockwise from 12 o'clock.
+const RATTRAPANTE_CASE: [Vec2; 64] = [
+    vec2(0.0, -253.1),
+    vec2(55.1, -251.5),
+    vec2(109.5, -246.4),
+    vec2(163.5, -238.1),
+    vec2(217.0, -226.4),
+    vec2(269.6, -211.5),
+    vec2(321.5, -193.3),
+    vec2(371.9, -172.0),
+    vec2(421.3, -147.6),
+    vec2(469.4, -119.9),
+    vec2(515.7, -89.3),
+    vec2(559.9, -55.8),
+    vec2(602.1, -19.7),
+    vec2(623.3, 0.3),
+    vec2(643.9, 21.0),
+    vec2(663.8, 42.4),
+    vec2(682.9, 64.4),
+    vec2(705.7, 92.5),
+    vec2(727.0, 121.2),
+    vec2(736.2, 134.4),
+    vec2(737.5, 137.9),
+    vec2(738.0, 141.5),
+    vec2(736.3, 148.7),
+    vec2(731.9, 154.0),
+    vec2(667.2, 199.2),
+    vec2(639.0, 216.2),
+    vec2(614.3, 228.3),
+    vec2(588.6, 238.2),
+    vec2(562.1, 245.9),
+    vec2(535.1, 251.2),
+    vec2(510.6, 254.1),
+    vec2(485.6, 255.1),
+    vec2(0.0, 255.1),
+    vec2(-485.6, 255.1),
+    vec2(-510.6, 254.1),
+    vec2(-535.1, 251.2),
+    vec2(-562.1, 245.9),
+    vec2(-588.6, 238.2),
+    vec2(-614.3, 228.3),
+    vec2(-639.0, 216.2),
+    vec2(-667.2, 199.2),
+    vec2(-731.9, 154.0),
+    vec2(-736.3, 148.7),
+    vec2(-738.0, 141.5),
+    vec2(-737.5, 137.9),
+    vec2(-736.2, 134.4),
+    vec2(-727.0, 121.2),
+    vec2(-705.7, 92.5),
+    vec2(-682.9, 64.4),
+    vec2(-663.8, 42.4),
+    vec2(-643.9, 21.0),
+    vec2(-623.3, 0.3),
+    vec2(-602.1, -19.7),
+    vec2(-559.9, -55.8),
+    vec2(-515.7, -89.3),
+    vec2(-469.4, -119.9),
+    vec2(-421.3, -147.6),
+    vec2(-371.9, -172.0),
+    vec2(-321.5, -193.3),
+    vec2(-269.6, -211.5),
+    vec2(-217.0, -226.4),
+    vec2(-163.5, -238.1),
+    vec2(-109.5, -246.4),
+    vec2(-55.1, -251.5),
+];
+
 /// Porsche Analog's five tubes, to the outside of their bezels.
 const PORSCHE_DIALS: [(Vec2, f32); 5] = [
     (vec2(-612.0, 16.0), 108.0),
@@ -203,6 +272,17 @@ pub fn row(theme: ClusterTheme, cfg: &AppConfig) -> Option<Row> {
                 face: face(marks, OWN_SIZE, false),
                 stand: Stand::Dials(&PORSCHE_DIALS),
                 compact: None,
+            }
+        }
+        ClusterTheme::RattrapanteSector => {
+            if housed {
+                let case = Shape::Polygon {
+                    points: &RATTRAPANTE_CASE,
+                };
+                cased(rect(-740.0, -256.0, 740.0, 258.0), 0.36, case)
+            } else {
+                // With its case off the track, the hands and the readouts stand on glass.
+                pane(rect(-720.0, -238.0, 720.0, 240.0), 0.36)
             }
         }
         ClusterTheme::RetroCyber => cased(
@@ -334,13 +414,14 @@ mod tests {
     use fh6_kit::Tokens;
     use std::path::Path;
 
-    const ROWS: [ClusterTheme; 10] = [
+    const ROWS: [ClusterTheme; 11] = [
         ClusterTheme::AmgMbuxSuperscreen,
         ClusterTheme::AmgMbuxSupersport,
         ClusterTheme::BoschDdu,
         ClusterTheme::Gt7CockpitPro,
         ClusterTheme::LiquidGlass,
         ClusterTheme::PorscheAnalog,
+        ClusterTheme::RattrapanteSector,
         ClusterTheme::RetroCyber,
         ClusterTheme::TeslaAdas,
         ClusterTheme::ValkyrieLmp1,
@@ -521,13 +602,14 @@ mod tests {
     #[test]
     fn who_goes_in_where_is_what_the_spec_says() {
         // The table of docs/design/SCRIM_FIT.md, 2c, in its order: Alpine, Subaru, Skyline, 992, GT-R.
-        const SPEC: [(ClusterTheme, [bool; 5]); 10] = [
+        const SPEC: [(ClusterTheme, [bool; 5]); 11] = [
             (ClusterTheme::AmgMbuxSuperscreen, [true, true, true, true, false]),
             (ClusterTheme::AmgMbuxSupersport, [true, false, true, false, false]),
             (ClusterTheme::BoschDdu, [true; 5]),
             (ClusterTheme::Gt7CockpitPro, [false; 5]),
             (ClusterTheme::LiquidGlass, [false; 5]),
             (ClusterTheme::PorscheAnalog, [false; 5]),
+            (ClusterTheme::RattrapanteSector, [true; 5]),
             (ClusterTheme::RetroCyber, [false; 5]),
             (ClusterTheme::TeslaAdas, [false; 5]),
             (ClusterTheme::ValkyrieLmp1, [true, true, true, true, false]),

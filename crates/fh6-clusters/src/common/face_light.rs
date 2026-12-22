@@ -49,6 +49,7 @@ pub const fn supported(theme: ClusterTheme) -> bool {
         ClusterTheme::BugattiTourbillon
             | ClusterTheme::KoenigseggGyro
             | ClusterTheme::LfaV10Nurburgring
+            | ClusterTheme::RattrapanteSector
             | ClusterTheme::T50Floodlit
     )
 }

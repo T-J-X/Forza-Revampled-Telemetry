@@ -1,31 +1,37 @@
 //! What moves and how, with no painter: the main hand, the scale that turns when the shift point
-//! changes, the start-up sweep, the two wheels under the hands, the clamp and the light.
+//! changes, the start-up sweep, the split-seconds wheel, the clamp and the light.
 //!
 //! The main hand is the tokens' `needle` spring with feed-forward under three rules, so that it
 //! never shows a value the engine never had:
-//! 1. near the limiter it rests on the peak of the bounce and does not buzz with it;
-//! 2. for [`LEAD_OFF_S`] after a gear change the feed-forward is off, because the smoothed rate
-//!    still carries the old gear's climb;
+//! 1. while the engine bounces off its limiter under power it rests on the highest revs it reached
+//!    there ([`hand_rpm`]): 3% of a bounce would swing it through the whole red sector. Past the shift
+//!    point, where the scale is about ten times finer, it rests through a flutter as well ([`FLUTTER`]);
+//! 2. for [`LEAD_OFF_S`] after a gear change, and after the hand let go of the limiter, the feed-forward
+//!    is off, because the smoothed rate still carries the climb before it;
 //! 3. what it shows lies between where it stood and the data, on every frame.
 //!
-//! The split hand rides the split-seconds wheel and the main hand the chronograph wheel, as in a
-//! real rattrapante: each pair shares one arbor, so a wheel takes its hand's angle as it is. Cause
-//! comes before effect: the clamp is shut on the frame the split hand stops, and it opens on the
-//! frame before the hand leaves (`catchup`).
+//! The split hand rides the split-seconds wheel on one arbor, as in a real rattrapante, so the wheel
+//! takes the hand's angle as it is. Cause comes before effect: the clamp is shut on the frame the
+//! split hand stops, and it opens on the frame before the hand leaves (`catchup`).
 
 use super::geom::Scale;
 use crate::common::VirtualLight;
 use fh6_kit::math::{finite_or, smoothstep};
 use fh6_kit::{Gear, Signals, Spring, SpringSpec, Tokens};
 
-/// A drop of less than this (rpm) near the limiter is a bounce off it.
-pub const LIMITER_BAND: f32 = 200.0;
-/// How long a bounce keeps the peak exactly still (s).
-const PEAK_HOLD_S: f32 = 0.1;
-/// How fast a held peak sinks once no new one comes (rpm/s).
-const PEAK_SINK: f32 = 400.0;
-/// No feed-forward for this long after a gear change (s).
+/// At this share of full throttle or less the driver has lifted, and the hands leave the limiter.
+const LIFT: f32 = 0.5;
+/// No feed-forward for this long after a gear change, and after the hand let go of the limiter (s).
 const LEAD_OFF_S: f32 = 0.15;
+/// Past the shift point, under power, a drop of less than this leaves the hand at the highest revs: a
+/// flutter of 60 rpm would swing its tip over 60 px, thirty times a second. As a share of the limiter,
+/// because the revs of a faster engine flutter by more.
+const FLUTTER: f32 = 0.012;
+/// Once no new high has come for [`FLUTTER_HOLD_S`] the hand sinks to the revs, by this share of the
+/// limiter in a second.
+const FLUTTER_SINK: f32 = 0.046;
+/// See [`FLUTTER_SINK`] (s).
+const FLUTTER_HOLD_S: f32 = 0.1;
 /// A frame gap of at least this (s) means the dash was hidden: it takes the car as it is.
 pub const RESUME_DT: f32 = 0.09;
 /// Period of the scale's turn to a new shift point (s, critically damped).
@@ -34,12 +40,6 @@ const TURN_PERIOD_S: f32 = 0.9;
 pub const SWEEP_UP_S: f32 = 0.35;
 /// The way back (s).
 pub const SWEEP_DOWN_S: f32 = 0.30;
-/// Tooth pitch of the split-seconds wheel (degrees).
-pub const SPLIT_PITCH: f32 = 0.9;
-/// Tooth pitch of the chronograph wheel (degrees).
-pub const CHRONO_PITCH: f32 = 1.2;
-/// The split-seconds wheel repeats every other spoke: a ruby, then a screw.
-pub const SPLIT_PERIOD: f32 = 45.0;
 /// Time constant of a lamp that goes out (s; tokens `motion.shiftLights`), and where it is out.
 const LAMP_TAU: f32 = 0.025;
 const LAMP_OUT: f32 = 1e-4;
@@ -48,16 +48,34 @@ const BLUR_TAU: f32 = 0.1;
 /// The light turns while a frame moves it by more than this (degrees).
 const LIGHT_STILL_DEG: f32 = 1e-3;
 
+/// The revs the hands stand at: the engine's, and while it bounces off its limiter under power the
+/// highest it reached there. A lift, an upshift and the end of the limiter's hold let go on their own
+/// frame.
+#[must_use]
+pub fn hand_rpm(s: &Signals) -> f32 {
+    let rpm = if rests_on_limiter(s) { s.light_rpm() } else { s.rpm };
+    finite_or(rpm, 0.0).max(0.0)
+}
+
+/// True while the engine bounces off its limiter under power: the hands rest there.
+fn rests_on_limiter(s: &Signals) -> bool {
+    s.limiter_held && s.throttle > LIFT
+}
+
 /// The main hand.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MainHand {
     spring: Spring,
-    /// The rpm it is fed: the engine's, or the peak of a bounce off the limiter.
+    /// Where it is going: [`hand_rpm`], and the highest of a flutter.
     target: f32,
+    /// How long the revs have been under it, in a flutter (s).
+    under: f32,
     shown: f32,
-    since_peak: f32,
-    since_gear: f32,
+    /// Since a gear change, or since it let go of the limiter (s).
+    since_step: f32,
     gear: Gear,
+    /// It rested on the limiter in the last frame.
+    rested: bool,
 }
 
 impl MainHand {
@@ -67,10 +85,11 @@ impl MainHand {
         Self {
             spring: Spring::new(spec, 0.0),
             target: 0.0,
+            under: 0.0,
             shown: 0.0,
-            since_peak: 0.0,
-            since_gear: LEAD_OFF_S,
+            since_step: LEAD_OFF_S,
             gear: Gear::Neutral,
+            rested: false,
         }
     }
 
@@ -80,38 +99,32 @@ impl MainHand {
         self.shown
     }
 
-    /// Takes the engine as it is: the first frame, a race edge, the first frame after a gap.
-    pub fn snap(&mut self, s: &Signals) {
-        let rpm = finite_or(s.rpm, 0.0).max(0.0);
-        self.spring.reset(rpm);
-        self.target = rpm;
-        self.shown = rpm;
-        self.since_peak = 0.0;
-        self.since_gear = LEAD_OFF_S;
-        self.gear = s.gear;
+    /// The revs it stands at once its spring is at rest: a shift is caught there.
+    #[must_use]
+    pub fn stands_at(&self) -> f32 {
+        self.target
     }
 
-    /// Advances one frame; `limiter` is the rpm of the cut (0 when unknown).
-    pub fn update(&mut self, s: &Signals, limiter: f32, dt: f32) -> f32 {
-        let rpm = finite_or(s.rpm, 0.0).max(0.0);
+    /// Takes the engine as it is: the first frame, a race edge, the first frame after a gap.
+    pub fn snap(&mut self, s: &Signals) {
+        let rpm = hand_rpm(s);
+        self.spring.reset(rpm);
+        self.target = rpm;
+        self.under = 0.0;
+        self.shown = rpm;
+        self.since_step = LEAD_OFF_S;
+        (self.gear, self.rested) = (s.gear, rests_on_limiter(s));
+    }
+
+    /// Advances one frame.
+    pub fn update(&mut self, s: &Signals, dt: f32) -> f32 {
         let dt = finite_or(dt, 0.0).max(0.0);
-        let shifted = s.gear != self.gear;
-        self.gear = s.gear;
-        self.since_gear = if shifted { 0.0 } else { self.since_gear + dt };
-        let limiter = finite_or(limiter, 0.0);
-        let near = limiter > LIMITER_BAND && rpm >= limiter - LIMITER_BAND;
-        let drop = self.target - rpm;
-        let bounce = near && !shifted && drop > 0.0 && drop < LIMITER_BAND;
-        if bounce {
-            self.since_peak += dt;
-            if self.since_peak > PEAK_HOLD_S {
-                self.target = (self.target - PEAK_SINK * dt).max(rpm);
-            }
-        } else {
-            self.target = rpm;
-            self.since_peak = 0.0;
-        }
-        let rate = if bounce || self.since_gear < LEAD_OFF_S {
+        let rests = rests_on_limiter(s);
+        let steps = s.gear != self.gear || (self.rested && !rests);
+        (self.gear, self.rested) = (s.gear, rests);
+        self.since_step = if steps { 0.0 } else { self.since_step + dt };
+        self.aim(s, steps, dt);
+        let rate = if self.target > finite_or(s.rpm, 0.0) || self.since_step < LEAD_OFF_S {
             0.0
         } else {
             finite_or(s.rpm_rate, 0.0)
@@ -127,10 +140,36 @@ impl MainHand {
         self.shown
     }
 
-    /// True while it still moves towards the engine.
+    /// Takes the revs it goes to: the engine's, or the highest of a flutter past the shift point. A lift,
+    /// a gear change and a bigger drop let go on their own frame.
+    fn aim(&mut self, s: &Signals, steps: bool, dt: f32) {
+        let live = hand_rpm(s);
+        let limiter = finite_or(s.limiter_rpm, 0.0).max(0.0);
+        let drop = self.target - live;
+        let flutters = !steps
+            && s.throttle > LIFT
+            && !s.no_shift_cue
+            && self.target >= s.shift_rpm
+            && drop > 0.0
+            && drop < FLUTTER * limiter;
+        if flutters {
+            self.under += dt;
+            let sink = if self.under > FLUTTER_HOLD_S {
+                FLUTTER_SINK * limiter * dt
+            } else {
+                0.0
+            };
+            self.target = (self.target - sink).max(live);
+        } else {
+            self.under = 0.0;
+            self.target = live;
+        }
+    }
+
+    /// True while it still moves towards the engine, or rests above it.
     #[must_use]
     pub fn animating(&self) -> bool {
-        (self.shown - self.target).abs() > 0.5
+        self.under > 0.0 || (self.shown - self.target).abs() > 0.5
     }
 }
 
@@ -179,7 +218,7 @@ impl ScaleTurn {
     /// The scale this frame.
     #[must_use]
     pub fn scale(&self) -> Scale {
-        Scale::new(self.idle.value(), self.shift.value(), self.limit.value())
+        Scale::new(self.idle.value(), self.shift.value(), self.limit.value()).on(self.to.fan)
     }
 
     /// True while it turns.
@@ -425,8 +464,12 @@ impl KeyLight {
 
 #[cfg(test)]
 mod tests {
+    use super::super::geom::mech;
     use super::*;
-    use crate::review::{held_sequence_frame, sequence_frame, SEQUENCE_DT};
+    use crate::review::{
+        held_sequence_frame, revs_bounce_frame, revs_car, sequence_frame, HELD_SHIFT_FRAMES, REVS_BOUNCE_FRAMES,
+        SEQUENCE_DT,
+    };
     use fh6_core::AppConfig;
     use fh6_kit::cluster::SignalSmoother;
     use fh6_kit::Tokens;
@@ -464,18 +507,13 @@ mod tests {
                 }
                 let steps = (rate / 60.0).ceil() as u32;
                 for _ in 0..steps {
-                    h.update(s, s.limiter_rpm, SEQUENCE_DT / steps as f32);
+                    h.update(s, SEQUENCE_DT / steps as f32);
                 }
                 let v = h.value();
-                let hi = s.rpm.max(last) + 0.01;
-                // Resting on the peak of a bounce is the one time it stands above the engine.
-                let peak = if s.rpm >= s.limiter_rpm - LIMITER_BAND {
-                    LIMITER_BAND
-                } else {
-                    0.0
-                };
+                // Resting on the limiter is the one time it stands above the engine.
+                let hi = hand_rpm(s).max(last) + 0.01;
                 assert!(
-                    v <= hi + peak && v >= s.rpm.min(last) - 0.01,
+                    v <= hi && v >= s.rpm.min(last) - 0.01,
                     "frame {i} at {rate} Hz: {v} for {}",
                     s.rpm
                 );
@@ -490,7 +528,7 @@ mod tests {
         let all = review(0..30, false);
         h.snap(&all[0]);
         for (i, s) in all.iter().enumerate().skip(1) {
-            h.update(s, s.limiter_rpm, SEQUENCE_DT);
+            h.update(s, SEQUENCE_DT);
             if i > 14 {
                 let before = all[i - 1].rpm;
                 assert!(
@@ -510,7 +548,7 @@ mod tests {
         h.snap(&all[0]);
         let mut seen = Vec::new();
         for (i, s) in all.iter().enumerate().skip(1) {
-            h.update(s, s.limiter_rpm, SEQUENCE_DT);
+            h.update(s, SEQUENCE_DT);
             if (31..42).contains(&i) {
                 seen.push(h.value());
             }
@@ -524,24 +562,153 @@ mod tests {
     }
 
     #[test]
+    fn through_bounces_of_3_5_and_8_percent_it_stands_in_one_place() {
+        let (config, tokens, revs) = (AppConfig::default(), Tokens::default(), revs_car());
+        for hz in [60.0f32, 120.0, 144.0] {
+            let (mut smoother, mut h) = (SignalSmoother::new(), hand());
+            let steps = (hz / 60.0).ceil() as u32;
+            let (mut stand, mut frames) = ([f32::MAX, 0.0f32], 0);
+            for i in 0..REVS_BOUNCE_FRAMES {
+                let s = smoother.update_with_revs(&revs_bounce_frame(i), &config, &tokens, &revs, SEQUENCE_DT);
+                if i == 0 {
+                    h.snap(&s);
+                }
+                let before = h.value();
+                for _ in 0..steps {
+                    h.update(&s, SEQUENCE_DT / steps as f32);
+                }
+                match i {
+                    // From a tenth of a second after the first touch to the last frame under power.
+                    18..=101 => {
+                        stand = [stand[0].min(h.value()), stand[1].max(h.value())];
+                        frames += 1;
+                    }
+                    102 => assert!(h.value() < before, "{hz} Hz: a lift lets go on its own frame"),
+                    // In the top gear as well, where no shift cue shows.
+                    156.. => assert!(h.value() > 0.995 * s.limiter_rpm, "{hz} Hz, frame {i}: {}", h.value()),
+                    _ => {}
+                }
+            }
+            assert!(
+                frames == 84 && stand[1] - stand[0] < 0.5,
+                "{hz} Hz: it moves from {stand:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_flutter_past_the_shift_point_does_not_shake_it() {
+        let (config, tokens) = (AppConfig::default(), Tokens::default());
+        for max in [4_500.0f32, 8_700.0, 18_000.0] {
+            for hz in [60.0f32, 120.0, 144.0] {
+                let (mut smoother, mut h) = (SignalSmoother::new(), hand());
+                let steps = (hz / 60.0).ceil() as u32;
+                let mut stand = [f32::MAX, 0.0f32];
+                for i in 0..HELD_SHIFT_FRAMES.end {
+                    let s = smoother.update(&held_sequence_frame(i, max), &config, &tokens, SEQUENCE_DT);
+                    if i == 0 {
+                        h.snap(&s);
+                    }
+                    for _ in 0..steps {
+                        h.update(&s, SEQUENCE_DT / steps as f32);
+                    }
+                    // A tenth of a second after the revs got there.
+                    if i >= HELD_SHIFT_FRAMES.start + 6 {
+                        stand = [stand[0].min(h.value()), stand[1].max(h.value())];
+                    }
+                }
+                assert!(
+                    stand[1] - stand[0] < 1e-4 * max,
+                    "{max} at {hz} Hz: it moves from {stand:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_flutter_holds_a_tenth_of_a_second_and_a_real_drop_not_at_all() {
+        let at = |rpm: f32| Signals {
+            rpm,
+            shift_rpm: 8_439.0,
+            limiter_rpm: 8_700.0,
+            throttle: 1.0,
+            gear: Gear::Forward(4),
+            ..Signals::default()
+        };
+        let mut h = hand();
+        h.snap(&at(8_530.0));
+        // Six frames of rest, then down to the engine, and never under it.
+        for _ in 0..6 {
+            h.update(&at(8_470.0), SEQUENCE_DT);
+            assert!(h.value() == 8_530.0 && h.stands_at() == 8_530.0 && h.animating());
+        }
+        for _ in 0..30 {
+            let was = h.value();
+            h.update(&at(8_470.0), SEQUENCE_DT);
+            assert!(h.value() <= was && h.value() >= 8_470.0, "{}", h.value());
+        }
+        assert!((h.value() - 8_470.0).abs() < 0.5 && h.stands_at() == 8_470.0);
+        // A drop of more than a flutter, and one that begins under the shift point.
+        h.snap(&at(8_600.0));
+        h.update(&at(8_480.0), SEQUENCE_DT);
+        assert!(h.stands_at() == 8_480.0 && h.value() < 8_600.0);
+        h.snap(&at(8_400.0));
+        h.update(&at(8_340.0), SEQUENCE_DT);
+        assert!(h.stands_at() == 8_340.0 && h.value() < 8_400.0);
+        // A lift, and an upshift.
+        for s in [
+            Signals {
+                throttle: 0.2,
+                ..at(8_560.0)
+            },
+            Signals {
+                gear: Gear::Forward(5),
+                ..at(8_560.0)
+            },
+        ] {
+            h.snap(&at(8_600.0));
+            h.update(&s, SEQUENCE_DT);
+            assert!(h.stands_at() == 8_560.0 && h.value() < 8_600.0, "{}", h.value());
+        }
+    }
+
+    #[test]
     fn an_upshift_or_a_lift_lets_go_at_once() {
         let mut s = Signals {
             rpm: 8_690.0,
+            limiter_rpm: 8_700.0,
+            limiter_held: true,
+            limiter_peak_rpm: 8_690.0,
+            throttle: 1.0,
             gear: Gear::Forward(3),
             ..Signals::default()
         };
         let mut h = hand();
         h.snap(&s);
-        s.rpm = 8_640.0;
-        h.update(&s, 8_700.0, SEQUENCE_DT);
-        assert!((h.value() - 8_690.0).abs() < 1.0, "held on the peak");
-        s.gear = Gear::Forward(4);
-        s.rpm = 6_400.0;
-        h.update(&s, 8_700.0, SEQUENCE_DT);
+        s.rpm = 8_010.0;
+        h.update(&s, SEQUENCE_DT);
+        assert_eq!(h.value(), 8_690.0, "it rests on the peak of the deepest bounce");
+        let lift = Signals { throttle: 0.4, ..s };
+        let mut lifted = h;
+        lifted.update(&lift, SEQUENCE_DT);
+        assert!(
+            lifted.value() < 8_600.0,
+            "a lift lets go on its own frame: {}",
+            lifted.value()
+        );
+        // The kit ends the hold on the frame of the shift.
+        s = Signals {
+            rpm: 6_400.0,
+            limiter_held: false,
+            limiter_peak_rpm: 0.0,
+            gear: Gear::Forward(4),
+            ..s
+        };
+        h.update(&s, SEQUENCE_DT);
         let first = h.value();
         assert!(first < 8_600.0, "the shift lets go on its own frame: {first}");
         for _ in 0..12 {
-            h.update(&s, 8_700.0, SEQUENCE_DT);
+            h.update(&s, SEQUENCE_DT);
             assert!(
                 h.value() >= 6_400.0 - 0.01,
                 "and it never dips under the new rpm: {}",
@@ -618,32 +785,35 @@ mod tests {
 
     #[test]
     fn a_wheel_takes_its_hands_angle_and_turns_no_more_than_half_a_period() {
-        let mut w = Wheel::new(SPLIT_PERIOD, SPLIT_PITCH);
-        for k in -110..=40 {
-            let a = k as f32 * 0.5;
-            w.update(a, false, SEQUENCE_DT);
-            assert!(w.turn().abs() <= 0.5 * SPLIT_PERIOD + 1e-3);
-            let teeth = (a - w.turn()) / SPLIT_PERIOD;
-            assert!((teeth - teeth.round()).abs() < 1e-3, "whole periods only: {teeth}");
+        // The split-seconds wheel repeats at every tooth, the column wheel at every column.
+        for period in [mech::PITCH_DEG, mech::COLUMN_PERIOD_DEG] {
+            let mut w = Wheel::new(period, period);
+            for k in -110..=40 {
+                let a = k as f32 * 0.5;
+                w.update(a, false, SEQUENCE_DT);
+                assert!(w.turn().abs() <= 0.5 * period + 1e-3);
+                let teeth = (a - w.turn()) / period;
+                assert!((teeth - teeth.round()).abs() < 1e-3, "whole periods only: {teeth}");
+            }
         }
     }
 
     #[test]
     fn the_teeth_blur_before_they_alias_and_never_for_one_frame() {
-        let mut w = Wheel::new(SPLIT_PERIOD, SPLIT_PITCH);
+        let mut w = Wheel::new(mech::PITCH_DEG, mech::PITCH_DEG);
         let mut a = 0.0;
         for _ in 0..60 {
-            a += 0.6 * SPLIT_PITCH;
+            a += 0.6 * mech::PITCH_DEG;
             w.update(a, false, SEQUENCE_DT);
         }
         assert!(w.blur() > 0.99, "over half a pitch a frame: {}", w.blur());
         for _ in 0..60 {
-            a += 0.2 * SPLIT_PITCH;
+            a += 0.2 * mech::PITCH_DEG;
             w.update(a, false, SEQUENCE_DT);
         }
         assert!(w.blur() < 0.01, "under a quarter pitch a frame: {}", w.blur());
         // One uneven step does not flick them.
-        a += 1.0 * SPLIT_PITCH;
+        a += 1.0 * mech::PITCH_DEG;
         w.update(a, false, SEQUENCE_DT);
         assert!(w.blur() < 0.35, "{}", w.blur());
         for _ in 0..120 {
@@ -655,14 +825,14 @@ mod tests {
     #[test]
     fn the_teeth_are_sharp_from_the_frame_the_clamp_holds_them() {
         for hz in [60.0f32, 120.0, 144.0] {
-            // The split hand rides on a pull of 9,000 rpm a second, then it is caught.
-            let mut w = Wheel::new(SPLIT_PERIOD, SPLIT_PITCH);
+            // The split hand flies back at three teeth a frame, then it is caught again.
+            let mut w = Wheel::new(mech::PITCH_DEG, mech::PITCH_DEG);
             let mut a = -30.0;
             for _ in 0..(hz * 0.4) as u32 {
-                a += 72.0 / hz;
+                a += 3.0 * 60.0 * mech::PITCH_DEG / hz;
                 w.update(a, false, 1.0 / hz);
             }
-            assert!(w.blur() > 0.99, "{hz} Hz: a blur on the pull: {}", w.blur());
+            assert!(w.blur() > 0.99, "{hz} Hz: a blur on the way: {}", w.blur());
             for _ in 0..3 {
                 w.update(a + 0.05, true, 1.0 / hz);
                 assert_eq!(w.blur(), 0.0, "{hz} Hz: sharp on the clamp's own frame");
@@ -721,7 +891,7 @@ mod tests {
         h.snap(&all[0]);
         let mut seen = Vec::new();
         for (i, s) in all.iter().enumerate().skip(1) {
-            h.update(s, s.limiter_rpm, SEQUENCE_DT);
+            h.update(s, SEQUENCE_DT);
             if i >= 50 && s.on_limiter {
                 seen.push(h.value());
             }

@@ -84,12 +84,8 @@ impl Lights {
     pub fn update(&mut self, s: &Signals, style: LimiterStyle, dt: f32) {
         self.stage = stage_of(s, self.stage, self.hysteresis);
         self.style = style;
-        let flashing = match style {
-            LimiterStyle::Strobe => s.on_limiter,
-            LimiterStyle::Breath | LimiterStyle::Steady => s.limiter_held,
-        };
-        self.strobe.update(flashing, dt);
-        self.shift.update(self.shifting(), dt);
+        self.strobe.update(s.limiter_light_on(style), dt);
+        self.shift.update(self.shifting() && !s.no_shift_cue, dt);
         self.red.update(self.stage == Stage::Limiter, dt);
     }
 
@@ -110,7 +106,8 @@ impl Lights {
         matches!(self.stage, Stage::Shift | Stage::Limiter)
     }
 
-    /// How bright the shift lamps are: whole at the shift point, sunk while the red sector is lit.
+    /// How bright the shift lamps are: whole at the shift point, sunk while the red sector is lit, and
+    /// dark for good with no gear to shift to (RL17).
     #[must_use]
     pub fn shift(&self) -> f32 {
         self.shift.level() * (1.0 - (1.0 - SHIFT_ON_LIMITER) * self.red.level())
@@ -188,6 +185,43 @@ mod tests {
     }
 
     #[test]
+    fn the_limiter_never_shows_before_the_shift_at_any_shift_point_of_the_driver() {
+        // RL6, on a steady climb of 3,700 rpm in a second.
+        let climb: Vec<f32> = (0..=120).map(|i| 5000.0 + 3700.0 * i as f32 / 120.0).collect();
+        for pct in [0.80, 0.97, 1.00] {
+            let config = AppConfig {
+                shift_point_pct: Some(pct),
+                ..AppConfig::default()
+            };
+            let mut lights = styled(LimiterStyle::Steady);
+            let frames = drive_with(&config, &mut SignalSmoother::new(), &mut lights, 4, &climb, 120.0);
+            let first = |stages: &[Stage]| {
+                frames
+                    .iter()
+                    .position(|l| stages.contains(&l.stage()))
+                    .expect("the climb gets there")
+            };
+            let limiter = first(&[Stage::Limiter]);
+            assert!(first(&[Stage::Shift, Stage::Limiter]) <= limiter, "at {pct}");
+            for l in &frames[limiter..] {
+                assert!(l.stage() == Stage::Limiter && l.shift() > 0.0, "at {pct}");
+            }
+        }
+    }
+
+    #[test]
+    fn with_no_gear_to_shift_to_the_limiter_lights_no_shift_lamp() {
+        // RL17: top gear and electric cars. The red sector and the flash show, the amber does not.
+        let mut s = on_limiter(8000.0);
+        s.no_shift_cue = true;
+        let mut lights = Lights::new(HYST);
+        for _ in 0..30 {
+            lights.update(&s, LimiterStyle::Steady, 1.0 / 60.0);
+            assert_eq!([lights.shift(), lights.red(), lights.inlay()], [0.0, 1.0, 1.0]);
+        }
+    }
+
+    #[test]
     fn the_shift_state_releases_120_rpm_under_the_shift_point() {
         // RL10: an engine that hovers round the shift point keeps the shift state ...
         for rpm in [7759.0, 7700.0, 7640.0] {
@@ -221,7 +255,18 @@ mod tests {
 
     /// The lights of each frame of `rpms` in `gear`, through the kit's own smoother.
     fn drive(smoother: &mut SignalSmoother, lights: &mut Lights, gear: u8, rpms: &[f32], hz: f32) -> Vec<Lights> {
-        let (tokens, config) = (Tokens::default(), AppConfig::default());
+        drive_with(&AppConfig::default(), smoother, lights, gear, rpms, hz)
+    }
+
+    fn drive_with(
+        config: &AppConfig,
+        smoother: &mut SignalSmoother,
+        lights: &mut Lights,
+        gear: u8,
+        rpms: &[f32],
+        hz: f32,
+    ) -> Vec<Lights> {
+        let tokens = Tokens::default();
         rpms.iter()
             .map(|&rpm| {
                 let packet = FH6TelemetryData {
@@ -232,7 +277,7 @@ mod tests {
                     gear,
                     ..FH6TelemetryData::default()
                 };
-                let s = smoother.update(&packet, &config, &tokens, 1.0 / hz);
+                let s = smoother.update(&packet, config, &tokens, 1.0 / hz);
                 lights.update(&s, lights.style, 1.0 / hz);
                 *lights
             })

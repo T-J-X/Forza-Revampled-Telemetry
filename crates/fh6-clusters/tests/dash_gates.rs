@@ -574,6 +574,22 @@ const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[
             },
         },
     ),
+    // RattrapanteSector's hands rest at the top of the limiter through its bounces, until a lift lets
+    // them go: 5% between two touches of it, foot down.
+    (
+        ClusterTheme::RattrapanteSector,
+        Scenario {
+            name: "limiter bounce, foot down",
+            packet: |i| {
+                let mut t = with_extras(STATES[2].telemetry());
+                t.accel = 255;
+                if i % 4 != 0 {
+                    t.current_engine_rpm *= 0.95;
+                }
+                t
+            },
+        },
+    ),
     // AmgMbuxSupersport's torque model: under the idle with power on, the idle is the model's
     // floor of n (τ = P·60 / (2π·max(rpm, idle, 500))).
     (

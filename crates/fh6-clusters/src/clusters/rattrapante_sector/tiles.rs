@@ -26,12 +26,18 @@ pub enum Area {
     },
     /// A disc.
     Disc { center: Vec2, radius: f32 },
+    /// A straight bar between two points right of 12 o'clock, `half` px to either side of the line
+    /// between them, and its mirror image. It is never upright.
+    Bar { ends: [Vec2; 2], half: f32 },
 }
 
 impl Area {
     /// The stretch it takes up of the column between `x0` and `x1`: its top and its foot.
     fn stretch(&self, x0: f32, x1: f32) -> Option<[f32; 2]> {
-        let (Area::Fan { center, .. } | Area::Disc { center, .. }) = *self;
+        let center = match *self {
+            Area::Fan { center, .. } | Area::Disc { center, .. } => center,
+            Area::Bar { .. } => Vec2::ZERO,
+        };
         let (a, b) = (x0 - center.x, x1 - center.x);
         let far = a.abs().max(b.abs());
         let near = if a <= 0.0 && b >= 0.0 {
@@ -72,6 +78,19 @@ impl Area {
             Area::Disc { radius, .. } => {
                 let half = circle(radius, near);
                 (near < radius).then_some([center.y - half, center.y + half])
+            }
+            Area::Bar { ends: [from, to], half } => {
+                let along = to - from;
+                let length = along.length().max(f32::EPSILON);
+                // How far its corners reach past its ends, and its edges over and under its line.
+                let past = half * along.y.abs() / length;
+                let over = half * length / along.x.max(f32::EPSILON);
+                if far <= from.x - past || near >= to.x + past {
+                    return None;
+                }
+                let line = |x: f32| from.y + (x.clamp(from.x, to.x) - from.x) * along.y / along.x.max(f32::EPSILON);
+                let (y0, y1) = (line(near), line(far));
+                Some([y0.min(y1) - over, y0.max(y1) + over])
             }
         }
     }
@@ -185,7 +204,7 @@ pub fn whole_row(to: &Affine, y: f32) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use super::super::geom::{Geom, COCKPIT, HOOD};
+    use super::super::geom::{case, Geom, COCKPIT, HOOD};
     use super::*;
 
     /// Where the OSD, a small screen and the pixel orbit put a dash.
@@ -202,12 +221,13 @@ mod tests {
     }
 
     /// Every picture that is cut: its frame, what is in it, and into how many columns.
-    fn pictures(g: &Geom) -> [(Rect, Vec<Area>, usize); 3] {
+    fn pictures(g: &Geom) -> [(Rect, Vec<Area>, usize); 4] {
         let lens = g.placed(g.lens_frame);
         [
             (g.env, g.plate.to_vec(), 30),
             (lens, g.setting().to_vec(), 15),
             (lens, g.sapphire().to_vec(), 15),
+            (case::FRAME, case::RIM.to_vec(), 30),
         ]
     }
 
@@ -220,6 +240,11 @@ mod tests {
                 (r[0]..=r[1]).contains(&d.length()) && (turn[0]..=turn[1]).contains(&a)
             }
             Area::Disc { center, radius } => (p - center).length() <= radius,
+            Area::Bar { ends: [a, b], half } => {
+                let (q, length) = (vec2(p.x.abs(), p.y) - a, (b - a).length());
+                let along = (b - a) * (1.0 / length);
+                (0.0..=length).contains(&q.dot(along)) && (q - along * q.dot(along)).length() <= half
+            }
         }
     }
 
@@ -274,7 +299,7 @@ mod tests {
     #[test]
     fn most_of_an_envelope_is_never_painted() {
         for g in [&COCKPIT, &HOOD] {
-            for ((bounds, areas, columns), most) in pictures(g).into_iter().zip([0.4, 0.65, 0.8]) {
+            for ((bounds, areas, columns), most) in pictures(g).into_iter().zip([0.4, 0.65, 0.8, 0.2]) {
                 let tiles = Tiles::new(&place(PLACES[0]), bounds, &areas, columns);
                 let painted: f32 = tiles.iter().map(|t| t.width() * t.height()).sum();
                 let share = painted / (bounds.width() * bounds.height());

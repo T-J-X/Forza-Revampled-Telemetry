@@ -115,6 +115,7 @@ Dash scenarios (`DASH_SCENARIOS`):
 | Valkyrie LMP1 | threshold braking, brake off | `brake` (ABS: brake over 30% at 0.85 g deceleration) |
 | Valkyrie LMP1 | power oversteer, front drive | `drivetrain` (TC: throttle and growing body slip, not front drive) |
 | Valkyrie LMP1 | power on, rear drive, straight | `velocity` (TC: the body slip grows) |
+| Rattrapante Sector | limiter bounce, foot down | `throttle` (a lift lets the hands go from the limiter's top) |
 | AMG MBUX Supersport | lugging under the idle, power on | `idle_rpm` (the torque model's floor of n) |
 
 Every other dash's inputs are reachable in the common scenarios.
@@ -168,7 +169,7 @@ packet carries it and its unit is not stated. Its `boost` shows on the `engine` 
 | `FibreOpticCorona` | Fibre-Optic Corona | `rpm`, `max_rpm`, `gear`, `speed` |
 | `ApertureNine` | Aperture Nine | `rpm`, `max_rpm`, `gear`, `speed` |
 | `AeroSmokeTunnel` | Aero Smoke Tunnel | `rpm`, `max_rpm`, `gear`, `speed` |
-| `RattrapanteSector` | Rattrapante Sector | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `g_lat`, `car_ordinal` |
+| `RattrapanteSector` | Rattrapante Sector | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `g_lat`, `car_ordinal` |
 | `SapphireMystery` | Sapphire Mystery | `rpm`, `max_rpm`, `gear`, `speed` |
 | `RackFocus` | Rack Focus | `rpm`, `max_rpm`, `gear`, `speed` |
 | `BionicSpaceframe` | Bionic Spaceframe | `rpm`, `max_rpm`, `gear`, `speed` |

@@ -2,19 +2,19 @@
 
 ## Now
 
-- Stage: plates, final. Board v4.1 has its R0 PASS (Lead · Design, 2026-12-22, 16:00 UTC): `D:\FH6\dashes\rattrapante_sector\boards\v4.1_review_orch-reviewers\FINDINGS.md`.
+- Stage: drawing code on the branch, six small groups of the metal made again. Board v4.1 has its R0 PASS (Lead · Design, 2026-12-22, 16:00 UTC): `D:\FH6\dashes\rattrapante_sector\boards\v4.1_review_orch-reviewers\FINDINGS.md`.
 - The chat "Build RattrapanteSector dash" (Orchestrator · Hypercar) is at work. Draft pull request #143.
 - Board v4.1 is in `D:\FH6\dashes\rattrapante_sector\boards\v4.1\` and in Penpot: both views in seven states at 4K, a car each with low, high and electric revs, the housing, and v4 beside v4.1.
 - Plate v2 is rendered once for good: 113 pictures in `assets/clusters/rattrapante_sector/`, 30 scenes of 16-bit masters at twice their size on D:. Beside the photos: `D:\FH6\dashes\rattrapante_sector\renders\2026-12-22_final_plates\board\P1_sheet.png` and `terms_beside_photos.png` (pins, ruby's bowl, carbon, clamp arms).
-- On the branch, not on `main` (which holds the scaffold): plate v2 with its recipe, and code v2 without its look (`mod.rs`, `geom.rs`, `art.rs`, `motion.rs`, `catchup.rs`, `lights.rs`). The pictures of plate v1 that code v2 no longer needs (`clamp_*`, `lens_setting_*`, `ruby_k*`) go with the drawing code.
-- The drawing code for the new pictures lies in a scratch copy, where lint, 91 tests and the 19 shared gates pass; it comes onto the branch after stage 4. It has board v4.1's geometry, the hands' rest on the limiter, the hand that fades into dark shade but covers what lies behind it (the R0's term for the hood at idle), the case of its own, a black dial of its own under the hood view, and numerals that follow the driver's font.
-- Two picture tests are red on the branch until the drawing code lands: the code there still has board v3's sizes. All others pass.
-- Code v1's GPU cost was 0.67 to 0.71 ms in the cockpit view, over the 0.5 ms budget. The new drawing code draws the metal only where a picture shows something; its cost is measured next. The goldens have not run.
+- On the branch, not on `main` (which holds the scaffold): plate v2 with its recipe, and code v2 (`mod.rs`, `geom.rs`, `art.rs`, `motion.rs`, `catchup.rs`, `lights.rs`, `tiles.rs`).
+- The drawing code for the new pictures is on the branch since stage 4 (Lead · Design, 2026-12-22, 18:20 UTC). It has board v4.1's geometry, the hands' rest on the limiter and through a flutter past the shift point, the hand that fades into dark shade but covers what lies behind it (the R0's term for the hood at idle), the case of its own, a black dial of its own under the hood view, and numerals that follow the driver's font.
+- The print's weight, Jost 800, comes with `main` on 2026-12-23 (commit `82d60ae4`, pull request #243); until then the tests that need it are red on the branch.
+- GPU, card to itself (2026-12-22, 18:21 UTC): 0.34 to 0.45 ms in the cockpit view, 0.16 to 0.22 on the hood; code v1 took 0.67 to 0.71 and 0.41 to 0.53. Parked, dimmed and the sequence's p99 are open. The goldens have not run.
 - The shared ledgers under `assets/` stay out of every commit.
 
 ## Next action
 
-The final plates at Asset check, then stage 4: the row in `D:\FH6\orchestrators\asset-check\INBOX.md` with the answers to FG1 to FG12 and A1 to A12, and Lead · Design's look at the same sheet. Proof: PASS in `VERDICTS.md` and in Lead · Design's row. Then the drawing code comes onto the branch.
+Asset check's second yes for the parts made again: the blued screws, the two pins, the column wheel, the counter's floor and the split hand's shadow (Check 2 in `D:\FH6\orchestrators\tools\asset-checks\rattrapante_sector.md`; Lead · Design adds nothing to that list). Then the direction check of `fh6-visual-review`, cold look first, and the orchestrator's look check.
 
 ## Left, in order
 

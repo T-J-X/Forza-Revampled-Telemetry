@@ -7,9 +7,10 @@
 //! side while it turns. The sprite frames live in [`super::geom`]; keep both in step with the
 //! recipe.
 
-use super::tiles::{whole_row, Tiles};
+use super::geom::{kit_angle, Geom};
+use super::tiles::{whole_row, Area, Tiles};
 use fh6_kit::cluster::Setup;
-use fh6_kit::{deg, vec2, Affine, BlendMode, Color, ImageId, ImagePaint, Painter, Rect, Shape, Vec2, View};
+use fh6_kit::{deg, vec2, Affine, BlendMode, Cap, Color, ImageId, ImagePaint, Painter, Rect, Shape, Vec2, View};
 
 /// Key azimuths of a part that stands still (degrees, screen convention).
 pub const FIXED_DEG: [f32; 3] = [-135.0, -160.0, -110.0];
@@ -32,14 +33,35 @@ pub type Turning = Option<[ImageId; 5]>;
 pub struct ViewArt {
     pub plate: Fixed,
     pub baton: Turning,
+    /// The two bars at 12 o'clock, their blocks of lume dark.
+    pub double: Fixed,
     pub hand: Turning,
     pub split: Turning,
     /// Soft black silhouettes of both hands, for the shadows they throw.
     pub hand_shadow: Option<ImageId>,
     pub split_shadow: Option<ImageId>,
+    /// The shadow the split hand throws on the main hand close under it.
+    pub split_near: Option<ImageId>,
     pub setting: Fixed,
     /// What the sapphire reflects, on black: added to what is under it.
     pub crystal: Fixed,
+    pub glow: Lights,
+    /// What the track holds back of the light under it.
+    pub track_shade: Option<ImageId>,
+}
+
+/// What the lamps throw on the metal round them, as rendered: grey on black, for the lamp's colour.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Lights {
+    /// From the track up to the shift point, and from the red sector.
+    pub shift: Option<ImageId>,
+    pub red: Option<ImageId>,
+    /// The sapphire's bevel alight, and its setting.
+    pub lens: Option<ImageId>,
+    /// The double baton's blocks of lume, and their light on the gold and the track.
+    pub inlay: Option<ImageId>,
+    /// The main hand's lume and its slot's edge.
+    pub lume: Option<ImageId>,
 }
 
 /// Every rendered part.
@@ -50,23 +72,23 @@ pub struct Art {
     pub movement: MovementArt,
 }
 
-/// The cockpit's movement.
+/// The cockpit's movement. The arms and the blades are left, then right.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct MovementArt {
-    pub chrono: Fixed,
-    pub split: Turning,
-    /// The wheels' teeth as they look when they pass faster than the eye follows.
-    pub chrono_teeth: Fixed,
-    pub split_teeth: Turning,
-    pub lever_l: Fixed,
-    pub lever_r: Fixed,
+    /// The split-seconds wheel's teeth, and how they look when they pass faster than the eye follows.
+    pub teeth: Fixed,
+    pub teeth_blur: Fixed,
+    pub pins: Turning,
+    pub arms: [Fixed; 2],
+    pub blades: [Fixed; 2],
     pub column: Turning,
     pub column_screw: Fixed,
     pub bridge: Fixed,
+    /// The chamfer of the dash's own case, with the black glass along it.
+    pub case: Fixed,
     /// Soft black silhouettes, drawn under the parts that move.
-    pub split_shadow: Option<ImageId>,
-    pub lever_l_shadow: Option<ImageId>,
-    pub lever_r_shadow: Option<ImageId>,
+    pub arm_shadows: [Option<ImageId>; 2],
+    pub blade_shadows: [Option<ImageId>; 2],
 }
 
 /// Loads one file of this dash's asset folder; `None` when there is none.
@@ -102,29 +124,42 @@ impl Art {
         let view = |setup: &mut Setup<'_>, v: &str| ViewArt {
             plate: keys(setup, &format!("plate_{v}")),
             baton: keys(setup, &format!("baton_{v}")),
+            double: keys(setup, &format!("double_{v}")),
             hand: keys(setup, &format!("hand_{v}")),
             split: keys(setup, &format!("split_{v}")),
             hand_shadow: load(setup, &format!("hand_{v}_shadow.png")),
             split_shadow: load(setup, &format!("split_{v}_shadow.png")),
             setting: keys(setup, &format!("setting_{v}")),
             crystal: keys(setup, &format!("crystal_{v}")),
+            split_near: load(setup, &format!("split_{v}_near.png")),
+            glow: Lights {
+                shift: load(setup, &format!("spill_shift_{v}.png")),
+                red: load(setup, &format!("spill_red_{v}.png")),
+                lens: load(setup, &format!("spill_lens_{v}.png")),
+                inlay: load(setup, &format!("spill_inlay_{v}.png")),
+                lume: load(setup, &format!("spill_lume_{v}.png")),
+            },
+            track_shade: load(setup, &format!("track_shade_{v}.png")),
+        };
+        let pair = |setup: &mut Setup<'_>, stem: &str| ["l", "r"].map(|side| keys(setup, &format!("{stem}_{side}")));
+        let dark = |setup: &mut Setup<'_>, stem: &str| {
+            ["l", "r"].map(|side| load(setup, &format!("{stem}_{side}_shadow.png")))
         };
         Self {
             cockpit: view(setup, "cockpit"),
             hood: view(setup, "hood"),
             movement: MovementArt {
-                chrono: keys(setup, "wheel_chrono"),
-                split: keys(setup, "wheel_split"),
-                chrono_teeth: keys(setup, "wheel_chrono_teeth"),
-                split_teeth: keys(setup, "wheel_split_teeth"),
-                lever_l: keys(setup, "lever_l"),
-                lever_r: keys(setup, "lever_r"),
+                teeth: keys(setup, "wheel_teeth"),
+                teeth_blur: keys(setup, "wheel_teeth_blur"),
+                pins: keys(setup, "wheel_pins"),
+                arms: pair(setup, "arm"),
+                blades: pair(setup, "blade"),
                 column: keys(setup, "column_wheel"),
                 column_screw: keys(setup, "column_screw"),
                 bridge: keys(setup, "bridge"),
-                split_shadow: load(setup, "wheel_split_shadow.png"),
-                lever_l_shadow: load(setup, "lever_l_shadow.png"),
-                lever_r_shadow: load(setup, "lever_r_shadow.png"),
+                case: keys(setup, "case"),
+                arm_shadows: dark(setup, "arm"),
+                blade_shadows: dark(setup, "blade"),
             },
         }
     }
@@ -152,34 +187,56 @@ fn nearest(azimuths: &[f32], light: f32) -> (usize, usize, f32) {
     (i, i + 1, at - i as f32)
 }
 
-/// `image` over `rect`, `weight` of it.
-fn paint(image: ImageId, rect: Rect, weight: f32) -> ImagePaint {
-    ImagePaint::new(image, rect).tint(Color::WHITE.fade(weight.min(1.0)))
+/// The one light on the metal: where its key stands (degrees, screen convention), and how much of a
+/// part's light is shown. That is 1 for what moves with the car, and less for what stands still when
+/// the driver has turned the Face light down.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Key {
+    pub deg: f32,
+    pub level: f32,
 }
 
-fn sprite(p: &mut Painter<'_>, image: ImageId, rect: Rect, weight: f32) {
+impl Key {
+    /// The way a shadow falls that is `throw` px long on the screen.
+    #[must_use]
+    pub fn throw(self, throw: f32) -> Vec2 {
+        let a = self.deg.to_radians();
+        vec2(-a.cos(), -a.sin()) * throw
+    }
+
+    /// The tint of a picture of which `weight` is drawn.
+    fn tint(self, weight: f32) -> Color {
+        Color::WHITE.intensity(self.level).fade(weight.min(1.0))
+    }
+}
+
+/// `image` over `rect`, tinted.
+fn paint(image: ImageId, rect: Rect, tint: Color) -> ImagePaint {
+    ImagePaint::new(image, rect).tint(tint)
+}
+
+fn sprite(p: &mut Painter<'_>, image: ImageId, rect: Rect, key: Key, weight: f32) {
     if weight > MIN_WEIGHT {
-        p.fill(&Shape::rect(rect), paint(image, rect, weight));
+        p.fill(&Shape::rect(rect), paint(image, rect, key.tint(weight)));
     }
 }
 
 /// As [`sprite`], but only where the picture shows something.
-fn tiled(p: &mut Painter<'_>, image: ImageId, rect: Rect, tiles: &Tiles, weight: f32) {
-    if weight > MIN_WEIGHT {
+fn tiled(p: &mut Painter<'_>, image: ImageId, rect: Rect, tiles: &Tiles, tint: Color) {
+    if tint.a > MIN_WEIGHT {
         for tile in tiles.iter() {
-            p.fill(&Shape::rect(*tile), paint(image, rect, weight));
+            p.fill(&Shape::rect(*tile), paint(image, rect, tint));
         }
     }
 }
 
-/// As [`tiled`], with the picture turned about `at.pivot` and moved by `at.shift` under tiles that
-/// stand still.
-fn tiled_turned(p: &mut Painter<'_>, image: ImageId, rect: Rect, tiles: &Tiles, at: Turned, weight: f32) {
-    if weight <= MIN_WEIGHT {
+/// As [`tiled`], with the picture turned about `at.pivot` under tiles that stand still.
+fn tiled_turned(p: &mut Painter<'_>, image: ImageId, rect: Rect, tiles: &Tiles, at: Turned, tint: Color) {
+    if tint.a <= MIN_WEIGHT {
         return;
     }
-    let to = Affine::rotate_about(deg(at.turn), at.pivot).then(&Affine::translate(at.shift));
-    let back = Affine::translate(-at.shift).then(&Affine::rotate_about(deg(-at.turn), at.pivot));
+    let to = Affine::rotate_about(deg(at.turn), at.pivot);
+    let back = Affine::rotate_about(deg(-at.turn), at.pivot);
     // The soft edges of the piece that fills a tile fall outside it.
     let slack = 2.0 * p.device_px();
     for tile in tiles.iter() {
@@ -190,7 +247,7 @@ fn tiled_turned(p: &mut Painter<'_>, image: ImageId, rect: Rect, tiles: &Tiles, 
         p.scoped(|p| {
             p.clip(*tile, 0.0);
             p.transform(&to);
-            p.fill(&Shape::rect(own), paint(image, rect, weight));
+            p.fill(&Shape::rect(own), paint(image, rect, tint));
         });
     }
 }
@@ -203,82 +260,58 @@ fn leaning(set: &[ImageId; 3], light: f32) -> [(ImageId, f32); 2] {
 }
 
 /// Draws a part that stands still.
-pub fn fixed(p: &mut Painter<'_>, set: &[ImageId; 3], rect: Rect, light: f32) {
-    for (image, weight) in leaning(set, light) {
-        sprite(p, image, rect, weight);
+pub fn fixed(p: &mut Painter<'_>, set: &[ImageId; 3], rect: Rect, key: Key) {
+    for (image, weight) in leaning(set, key.deg) {
+        sprite(p, image, rect, key, weight);
     }
 }
 
 /// As [`fixed`], for a large part of which only `tiles` show something.
-pub fn fixed_tiled(p: &mut Painter<'_>, set: &[ImageId; 3], rect: Rect, tiles: &Tiles, light: f32) {
-    for (image, weight) in leaning(set, light) {
-        tiled(p, image, rect, tiles, weight);
+pub fn fixed_tiled(p: &mut Painter<'_>, set: &[ImageId; 3], rect: Rect, tiles: &Tiles, key: Key) {
+    for (image, weight) in leaning(set, key.deg) {
+        tiled(p, image, rect, tiles, key.tint(weight));
     }
 }
 
-/// As [`fixed`], turned by `turn` degrees about `pivot`: for a lever that moves a few degrees.
-/// `share` of 1 is all of it.
-pub fn fixed_turned(p: &mut Painter<'_>, set: &[ImageId; 3], rect: Rect, light: f32, at: Turned, share: f32) {
-    p.scoped(|p| {
-        p.rotate_about(deg(at.turn), at.pivot);
-        for (image, weight) in leaning(set, light) {
-            sprite(p, image, rect, share * weight);
-        }
-    });
-}
-
-/// How a part that turns stands: its centre, its turn (degrees), and how far it is moved after.
+/// How a part that turns stands: its centre and its turn (degrees).
 #[derive(Debug, Clone, Copy)]
 pub struct Turned {
     pub pivot: Vec2,
     pub turn: f32,
-    pub shift: Vec2,
 }
 
-impl Turned {
-    /// Turned by `turn` degrees about `pivot`.
-    pub fn about(pivot: Vec2, turn: f32) -> Self {
-        Self {
-            pivot,
-            turn,
-            shift: Vec2::ZERO,
-        }
-    }
-
-    /// Where its shadow lies, thrown away from the light by `throw` px on the screen.
-    fn thrown(self, light: f32, throw: f32) -> Self {
-        let a = light.to_radians();
-        Self {
-            shift: vec2(-a.cos(), -a.sin()) * throw,
-            ..self
-        }
-    }
-}
-
-/// Draws a turning part, lit for a light that stays at `light`: the render on one side whole, the
-/// one on the other side over it.
-pub fn turning(p: &mut Painter<'_>, set: &[ImageId; 5], rect: Rect, light: f32, at: Turned) {
-    let (a, b, k) = nearest(&TURNING_DEG, light - at.turn);
+/// As [`fixed`], turned: for a part that moves a few degrees.
+pub fn fixed_turned(p: &mut Painter<'_>, set: &[ImageId; 3], rect: Rect, key: Key, at: Turned) {
     p.scoped(|p| {
         p.rotate_about(deg(at.turn), at.pivot);
-        sprite(p, set[a], rect, 1.0);
-        sprite(p, set[b], rect, k);
+        fixed(p, set, rect, key);
     });
 }
 
-/// As [`turning`], for a large part of which only `tiles` show, `share` of it.
-pub fn turning_tiled(
+/// As [`fixed_tiled`], with the picture turned under its tiles, `share` of it.
+pub fn fixed_turned_tiled(
     p: &mut Painter<'_>,
-    set: &[ImageId; 5],
+    set: &[ImageId; 3],
     rect: Rect,
     tiles: &Tiles,
-    light: f32,
+    key: Key,
     at: Turned,
     share: f32,
 ) {
-    let (a, b, k) = nearest(&TURNING_DEG, light - at.turn);
-    tiled_turned(p, set[a], rect, tiles, at, share);
-    tiled_turned(p, set[b], rect, tiles, at, share * k);
+    for (image, weight) in leaning(set, key.deg) {
+        tiled_turned(p, image, rect, tiles, at, key.tint(share * weight));
+    }
+}
+
+/// Draws a turning part, lit for a light that stays where it is: the render on one side whole, the
+/// one on the other side over it.
+pub fn turning(p: &mut Painter<'_>, set: &[ImageId; 5], rect: Rect, key: Key, at: Turned) {
+    let (a, b, k) = nearest(&TURNING_DEG, key.deg - at.turn);
+    p.scoped(|p| {
+        p.rotate_about(deg(at.turn), at.pivot);
+        sprite(p, set[a], rect, key, 1.0);
+        sprite(p, set[b], rect, key, k);
+    });
 }
 
 /// Calls its argument with every angle a part is drawn at.
@@ -286,17 +319,10 @@ pub type Angles<'a> = dyn FnMut(&mut dyn FnMut(f32)) + 'a;
 
 /// Draws the same turning part at many angles. `each` calls its argument with every angle, once a
 /// render: all copies of one render make one run, which the kit merges into one draw.
-pub fn turning_run(
-    p: &mut Painter<'_>,
-    set: &[ImageId; 5],
-    rect: Rect,
-    light: f32,
-    pivot: Vec2,
-    each: &mut Angles<'_>,
-) {
+pub fn turning_run(p: &mut Painter<'_>, set: &[ImageId; 5], rect: Rect, key: Key, pivot: Vec2, each: &mut Angles<'_>) {
     for (i, image) in set.iter().enumerate() {
         each(&mut |turn| {
-            let (a, b, k) = nearest(&TURNING_DEG, light - turn);
+            let (a, b, k) = nearest(&TURNING_DEG, key.deg - turn);
             let weight = if a == i {
                 1.0
             } else if b == i {
@@ -306,15 +332,15 @@ pub fn turning_run(
             };
             p.scoped(|p| {
                 p.rotate_about(deg(turn), pivot);
-                sprite(p, *image, rect, weight);
+                sprite(p, *image, rect, key, weight);
             });
         });
     }
 }
 
 /// How a hand stands: its frame at 12 o'clock, the pivot, its turn (degrees), the rows of the screen
-/// over which its root leaves (top and foot), and how far it leaves: 1 is gone at the foot, 0 not at
-/// all.
+/// over which its root runs into the shade (top and foot), and how far it does: 1 is dark at the foot,
+/// 0 not at all.
 #[derive(Debug, Clone, Copy)]
 pub struct Pose {
     pub rect: Rect,
@@ -340,16 +366,18 @@ impl Pose {
     }
 }
 
-/// Draws one render of a hand; `weight` says how much of it lies where a given share of the hand
-/// is left. Its root leaves in steps that stand on whole pixel rows, so each pixel is painted once.
-fn rooted(p: &mut Painter<'_>, image: ImageId, pose: Pose, weight: &dyn Fn(f32) -> f32) {
-    let turned = |p: &mut Painter<'_>, own: Rect, weight: f32| {
+/// Draws one picture of a hand in `color`; `weight` says how much of it lies where the hand covers a
+/// given share of what is behind it. Its root runs into the shade in steps that stand on whole pixel
+/// rows, so each pixel is painted once.
+fn rooted(p: &mut Painter<'_>, image: ImageId, pose: Pose, color: Color, weight: &dyn Fn(f32) -> f32) {
+    let turned = |p: &mut Painter<'_>, own: Rect, light: f32, weight: f32| {
         p.rotate_about(deg(pose.turn), pose.pivot);
-        p.fill(&Shape::rect(own), paint(image, pose.rect, weight));
+        let color = color.intensity(light).fade(weight.min(1.0));
+        p.fill(&Shape::rect(own), paint(image, pose.rect, color));
     };
     if pose.leaves <= 0.0 {
         if weight(1.0) > MIN_WEIGHT {
-            p.scoped(|p| turned(p, pose.rect, weight(1.0)));
+            p.scoped(|p| turned(p, pose.rect, 1.0, weight(1.0)));
         }
         return;
     }
@@ -357,77 +385,172 @@ fn rooted(p: &mut Painter<'_>, image: ImageId, pose: Pose, weight: &dyn Fn(f32) 
     let slack = 2.0 * p.device_px();
     let [top, foot] = pose.fade;
     let step = |k: u32| whole_row(&to, top + (foot - top) * k as f32 / FADE_STEPS as f32);
-    let mut strip = |rows: [f32; 2], left: f32| {
+    let mut strip = |rows: [f32; 2], [light, cover]: [f32; 2]| {
         let own = pose.between(rows, slack);
-        if rows[1] > rows[0] && !own.is_empty() && weight(left) > MIN_WEIGHT {
+        if rows[1] > rows[0] && !own.is_empty() && weight(cover) > MIN_WEIGHT {
             p.scoped(|p| {
                 let side = vec2(REACH, 0.0);
                 let [a, b] = rows.map(|y| vec2(pose.pivot.x, y));
                 p.clip(Rect::from_points(a - side, b + side), 0.0);
-                turned(p, own, weight(left));
+                turned(p, own, light, weight(cover));
             });
         }
     };
-    strip([step(0) - REACH, step(0)], 1.0);
+    strip([step(0) - REACH, step(0)], [1.0, 1.0]);
     for k in 0..FADE_STEPS {
-        let gone = pose.leaves.min(1.0) * (k as f32 + 0.5) / FADE_STEPS as f32;
-        strip([step(k), step(k + 1)], 1.0 - gone);
+        let gone = [
+            1.0 - left_after((k as f32 + 0.5) / FADE_STEPS as f32),
+            1.0 - cover_in(k),
+        ];
+        strip([step(k), step(k + 1)], gone.map(|g| 1.0 - pose.leaves.min(1.0) * g));
     }
 }
 
+/// How much of what lies behind it a hand still covers in step `k` of its fade: all of it down to the
+/// last step, so that no numeral shines through a hand that stands in the shade (Lead · Design's R0 of
+/// board v4.1). The last step takes the end off, so that no cut edge shows over a bright bonnet.
+fn cover_in(k: u32) -> f32 {
+    if k + 1 < FADE_STEPS {
+        1.0
+    } else {
+        0.5
+    }
+}
+
+/// The light left of a hand where the share `t` of its fade has passed. An even fall in light looks
+/// like a cut at the end; this one falls evenly to the eye.
+fn left_after(t: f32) -> f32 {
+    (1.0 - t).clamp(0.0, 1.0).powf(2.2)
+}
+
 /// Draws a hand (see [`turning`]).
-pub fn hand(p: &mut Painter<'_>, set: &[ImageId; 5], pose: Pose, light: f32) {
-    let (a, b, k) = nearest(&TURNING_DEG, light - pose.turn);
-    // Where only `left` of the hand is left, the two still make up that much together.
-    rooted(p, set[a], pose, &|left| {
-        left * (1.0 - k) / (1.0 - k * left).max(MIN_WEIGHT)
+pub fn hand(p: &mut Painter<'_>, set: &[ImageId; 5], pose: Pose, key: Key) {
+    let (a, b, k) = nearest(&TURNING_DEG, key.deg - pose.turn);
+    // Where the hand covers only `c` of what is behind it, the two still make up that much together.
+    rooted(p, set[a], pose, Color::WHITE, &|c| {
+        c * (1.0 - k) / (1.0 - k * c).max(MIN_WEIGHT)
     });
-    rooted(p, set[b], pose, &|left| left * k);
+    rooted(p, set[b], pose, Color::WHITE, &|c| c * k);
+}
+
+/// Adds the light on a hand in `color`, from a picture with the hand's own frame, whose black is
+/// nothing.
+pub fn hand_light(p: &mut Painter<'_>, image: ImageId, pose: Pose, color: Color) {
+    p.scoped(|p| {
+        p.set_blend(BlendMode::Screen);
+        rooted(p, image, pose, color, &|c| c);
+    });
 }
 
 /// Draws a hand's soft shadow, thrown away from the light by `throw` px on the screen. It needs no
 /// fade: under the root there is nothing for it to fall on but the foot of the shift counter.
-pub fn hand_shadow(p: &mut Painter<'_>, image: ImageId, pose: Pose, light: f32, throw: f32) {
-    shadow(p, image, pose.rect, light, Turned::about(pose.pivot, pose.turn), throw);
+pub fn hand_shadow(p: &mut Painter<'_>, image: ImageId, pose: Pose, key: Key, throw: f32) {
+    let at = Turned {
+        pivot: pose.pivot,
+        turn: pose.turn,
+    };
+    shadow(p, image, pose.rect, key, at, throw);
+}
+
+/// Draws the shadow a hand throws, `throw` px long, on what lies close under it: only within
+/// `under`, an outline in the frame of a part that is turned by `turn` degrees about the same pivot.
+pub fn shadow_on<const N: usize>(
+    p: &mut Painter<'_>,
+    image: ImageId,
+    pose: Pose,
+    key: Key,
+    throw: f32,
+    (under, turn): ([Vec2; N], f32),
+) {
+    // Drawn in the hand's own frame, where its picture stands upright.
+    let into = Affine::rotate_about(deg(turn - pose.turn), pose.pivot);
+    let points = under.map(|q| into.apply(q));
+    let away = Affine::rotate(deg(-pose.turn)).apply(key.throw(throw));
+    p.scoped(|p| {
+        p.rotate_about(deg(pose.turn), pose.pivot);
+        p.fill(
+            &Shape::Polygon { points: &points },
+            paint(image, pose.rect.translate(away), Color::WHITE),
+        );
+    });
 }
 
 /// Draws what the sapphire reflects over what is under it.
-pub fn reflection(p: &mut Painter<'_>, set: &[ImageId; 3], rect: Rect, tiles: &Tiles, light: f32) {
-    let [(rest, _), (end, lean)] = leaning(set, light);
+pub fn reflection(p: &mut Painter<'_>, set: &[ImageId; 3], rect: Rect, tiles: &Tiles, key: Key) {
+    let [(rest, _), (end, lean)] = leaning(set, key.deg);
     p.scoped(|p| {
         p.set_blend(BlendMode::Add);
-        tiled(p, rest, rect, tiles, 1.0 - lean);
-        tiled(p, end, rect, tiles, lean);
+        tiled(p, rest, rect, tiles, key.tint(1.0 - lean));
+        tiled(p, end, rect, tiles, key.tint(lean));
     });
+}
+
+/// Draws the light a lamp of `color` throws on the metal round it: only on `areas`, or all of the
+/// picture where there are none.
+pub fn light(p: &mut Painter<'_>, image: ImageId, rect: Rect, areas: &[Area], color: Color) {
+    let tiles = (!areas.is_empty()).then(|| Tiles::new(&p.current_transform(), rect, areas, 15));
+    p.scoped(|p| {
+        p.set_blend(BlendMode::Screen);
+        match &tiles {
+            Some(tiles) => tiled(p, image, rect, tiles, color),
+            None => p.fill(&Shape::rect(rect), paint(image, rect, color)),
+        }
+    });
+}
+
+/// Where the shift's lamp began when its light on the metal was rendered (dial degrees, the recipe's
+/// `BUILD`). It ended at 12 o'clock.
+const LAMP_RENDERED_FROM: f32 = -6.2;
+/// How far past the lamp's end at 12 o'clock its light on the metal runs out (dial degrees).
+const LIGHT_RUNS_OUT: f32 = 0.6;
+
+/// The light of a shift lamp that is lit from `from` to `to` (dial degrees), in pieces of the rendered
+/// light: where each is seen, and how far the picture turns for it. The rail mirrors the lamp, so the
+/// light ends where the lamp ends. An engine that idles high has a longer lamp than the rendered one:
+/// its far half is the picture's far half, turned out to the lamp's end.
+fn pieces(from: f32, to: f32) -> [(f32, f32, f32); 2] {
+    let from = from.max(1.5 * LAMP_RENDERED_FROM);
+    let seam = if from < LAMP_RENDERED_FROM {
+        0.5 * LAMP_RENDERED_FROM
+    } else {
+        from
+    };
+    let end = if to < 0.0 { to } else { LIGHT_RUNS_OUT };
+    [(from, seam.min(end), from - LAMP_RENDERED_FROM), (seam, end, 0.0)]
+}
+
+/// Draws the light that the shift's lamp, lit over `lit` (dial degrees), throws on the metal round it.
+pub fn mirrored(p: &mut Painter<'_>, image: ImageId, g: &Geom, lit: [f32; 2], color: Color) {
+    let (near, far) = (-g.shift_light.max.y, -g.shift_light.min.y);
+    let light = paint(image, g.placed(g.shift_light), color);
+    for (a, b, turn) in pieces(lit[0], lit[1]) {
+        if b - a > 0.01 {
+            p.scoped(|p| {
+                p.set_blend(BlendMode::Screen);
+                p.rotate_about(deg(turn), g.pivot());
+                let (mid, width) = (0.5 * (near + far), far - near);
+                let piece = Shape::arc(g.pivot(), mid, width, kit_angle(a - turn), deg(b - a), Cap::Butt);
+                p.fill(&piece, light);
+            });
+        }
+    }
 }
 
 /// Draws a part's soft shadow: its silhouette turned with it, then thrown away from the light by
 /// `throw` px on the screen.
-pub fn shadow(p: &mut Painter<'_>, image: ImageId, rect: Rect, light: f32, at: Turned, throw: f32) {
+pub fn shadow(p: &mut Painter<'_>, image: ImageId, rect: Rect, key: Key, at: Turned, throw: f32) {
     p.scoped(|p| {
-        p.translate(at.thrown(light, throw).shift);
+        p.translate(key.throw(throw));
         p.rotate_about(deg(at.turn), at.pivot);
-        sprite(p, image, rect, 1.0);
+        p.fill(&Shape::rect(rect), paint(image, rect, Color::WHITE));
     });
-}
-
-/// As [`shadow`], for a large part of which only `tiles` show.
-pub fn shadow_tiled(
-    p: &mut Painter<'_>,
-    image: ImageId,
-    rect: Rect,
-    tiles: &Tiles,
-    light: f32,
-    at: Turned,
-    throw: f32,
-) {
-    tiled_turned(p, image, rect, tiles, at.thrown(light, throw), 1.0);
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::geom::{mech, COCKPIT, HOOD};
-    use super::super::tiles::Area;
+    use super::super::geom::{case, mech, Scale, COCKPIT, HOOD};
+    use super::super::lights::BUILD_FROM;
+    use super::super::METAL;
     use super::*;
     use fh6_kit::testing::RgbaImage;
     use std::path::{Path, PathBuf};
@@ -459,35 +582,159 @@ mod tests {
         for (v, g) in [("cockpit", COCKPIT), ("hood", HOOD)] {
             check(&format!("plate_{v}"), 3, g.env);
             check(&format!("baton_{v}"), 5, g.baton_frame);
+            check(&format!("double_{v}"), 3, g.double_frame);
             check(&format!("hand_{v}"), 5, g.hand_frame);
             check(&format!("split_{v}"), 5, g.split_frame);
             check(&format!("setting_{v}"), 3, g.lens_frame);
             check(&format!("crystal_{v}"), 3, g.lens_frame);
         }
         let square = |half: f32| Rect::from_center_size(Vec2::ZERO, vec2(2.0 * half, 2.0 * half));
-        for teeth in ["", "_teeth"] {
-            check(&format!("wheel_chrono{teeth}"), 3, mech::CHRONO);
-            check(&format!("wheel_split{teeth}"), 5, mech::SPLIT);
+        check("wheel_teeth", 3, mech::TEETH);
+        check("wheel_teeth_blur", 3, mech::TEETH);
+        check("wheel_pins", 5, mech::PINS);
+        for (side, [arm, blade]) in ["l", "r"].iter().zip([0, 1].map(|i| [mech::ARMS[i], mech::BLADES[i]])) {
+            check(&format!("arm_{side}"), 3, arm.rect);
+            check(&format!("blade_{side}"), 3, blade.rect);
         }
-        check("lever_l", 3, mech::LEVER_L);
-        check("lever_r", 3, mech::LEVER_R);
         check("column_wheel", 5, square(mech::COLUMN_HALF));
         check("column_screw", 3, square(mech::COLUMN_SCREW_HALF));
         check("bridge", 3, mech::BRIDGE);
-        for stem in [
-            "hand_cockpit",
-            "split_cockpit",
-            "hand_hood",
-            "split_hood",
-            "wheel_split",
-            "lever_l",
-            "lever_r",
-        ] {
+        check("case", 3, case::FRAME);
+        for (v, g) in [("cockpit", COCKPIT), ("hood", HOOD)] {
+            for (stem, frame) in [
+                ("spill_shift", g.shift_light),
+                ("spill_red", g.red_light),
+                ("spill_lens", g.lens_frame),
+                ("spill_inlay", g.inlay_light),
+                ("spill_lume", g.hand_frame),
+                ("track_shade", g.shade_frame),
+            ] {
+                let want = (frame.width().round() as u32, frame.height().round() as u32);
+                assert_eq!(size(&format!("{stem}_{v}.png")), want, "{stem}_{v}");
+            }
+            assert_eq!(size(&format!("split_{v}_near.png")), size(&format!("split_{v}_k0.png")));
+        }
+        for v in ["cockpit", "hood"] {
+            let (w, h) = size(&format!("split_{v}_k0.png"));
+            let wider = w + 2 * super::super::SPLIT_SHADOW_PAD as u32;
+            assert_eq!(size(&format!("split_{v}_shadow.png")), (wider, h), "split_{v}");
+        }
+        for stem in ["hand_cockpit", "hand_hood", "arm_l", "arm_r", "blade_l", "blade_r"] {
             assert_eq!(
                 size(&format!("{stem}_shadow.png")),
                 size(&format!("{stem}_k0.png")),
                 "{stem}"
             );
+        }
+    }
+
+    #[test]
+    fn the_light_on_the_rail_ends_where_its_lamp_ends() {
+        for g in [COCKPIT, HOOD] {
+            // From an electric motor without an idle to a diesel that idles at a quarter of its shift point.
+            for (idle, shift, limit) in [
+                (0.0, 17000.0, 18000.0),
+                (900.0, 7760.0, 8000.0),
+                (1050.0, 4200.0, 4500.0),
+            ] {
+                let from = Scale::new(idle, shift, limit).on(g.fan).angle(BUILD_FROM * shift);
+                for to in [0.9 * from, 0.4 * from, 0.0] {
+                    let [first, second] = pieces(from, to);
+                    let seen = [first, second].into_iter().filter(|(a, b, _)| b > a);
+                    let mut at = from;
+                    for (a, b, turn) in seen {
+                        assert!((a - at).abs() < 1e-4, "a gap at {a}, lamp {from} to {to}");
+                        at = b;
+                        // Each piece shows a stretch of the picture that has the lamp's light in it.
+                        assert!(a - turn > LAMP_RENDERED_FROM - 1e-4 && b - turn <= LIGHT_RUNS_OUT);
+                    }
+                    assert_eq!(at, if to < 0.0 { to } else { LIGHT_RUNS_OUT });
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_lamps_rendered_light_begins_and_ends_where_the_code_thinks() {
+        for (v, g) in [("cockpit", COCKPIT), ("hood", HOOD)] {
+            let im = RgbaImage::load_png(&file(&format!("spill_shift_{v}.png"))).expect("a picture");
+            let mut ends = [f32::MAX, f32::MIN];
+            for (i, px) in im.pixels.chunks_exact(4).enumerate() {
+                if px[0].max(px[1]).max(px[2]) > 128 {
+                    let at = vec2(
+                        (i % im.width as usize) as f32 + 0.5,
+                        (i / im.width as usize) as f32 + 0.5,
+                    );
+                    let at = at + g.shift_light.min;
+                    let a = at.x.atan2(-at.y).to_degrees();
+                    ends = [ends[0].min(a), ends[1].max(a)];
+                }
+            }
+            assert!((ends[0] - LAMP_RENDERED_FROM).abs() < 0.15, "{v}: {ends:?}");
+            assert!(ends[1].abs() < 0.15, "{v}: {ends:?}");
+        }
+    }
+
+    #[test]
+    fn the_metal_is_as_bright_as_measured() {
+        // The still parts under every light they are rendered for: what Face light turns down.
+        let mut worst = [0.0f32; 2];
+        for (stem, keys) in [
+            ("plate_cockpit", 3),
+            ("plate_hood", 3),
+            ("baton_cockpit", 5),
+            ("baton_hood", 5),
+            ("double_cockpit", 3),
+            ("double_hood", 3),
+            ("setting_cockpit", 3),
+            ("setting_hood", 3),
+            ("wheel_teeth", 3),
+            ("wheel_teeth_blur", 3),
+            ("wheel_pins", 5),
+            ("arm_l", 3),
+            ("arm_r", 3),
+            ("blade_l", 3),
+            ("blade_r", 3),
+            ("column_wheel", 5),
+            ("column_screw", 3),
+            ("bridge", 3),
+            ("case", 3),
+        ] {
+            for k in 0..keys {
+                let im = RgbaImage::load_png(&file(&format!("{stem}_k{k}.png"))).expect("a picture");
+                let solid = im.pixels.chunks_exact(4).filter(|px| px[3] > 127);
+                let mut light: Vec<f32> = solid
+                    .map(|px| Color::srgb8(px[0], px[1], px[2], 255).luminance())
+                    .collect();
+                light.sort_by(f32::total_cmp);
+                worst[0] = worst[0].max(light[light.len() * 95 / 100]);
+                worst[1] = worst[1].max(light[light.len() - 1]);
+            }
+        }
+        for (measured, stated) in worst.iter().zip(METAL) {
+            assert!(
+                (measured - stated).abs() < 0.003,
+                "measured {worst:?}, METAL is {METAL:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_last_step_of_a_hands_fade_is_all_but_dark() {
+        let last = left_after((FADE_STEPS as f32 - 0.5) / FADE_STEPS as f32);
+        assert!(last < 0.01, "{last}");
+        assert_eq!((left_after(0.0), left_after(1.0)), (1.0, 0.0));
+    }
+
+    #[test]
+    fn a_hand_in_the_shade_still_covers_every_numeral() {
+        for g in [COCKPIT, HOOD] {
+            let [top, foot] = g.hand_fade;
+            let row = |k: u32| top + (foot - top) * k as f32 / FADE_STEPS as f32;
+            // The foot of the lowest numeral stands 4 px over the envelope's edge, give or take half a px.
+            for k in (0..FADE_STEPS).filter(|&k| row(k) < g.env.max.y - 4.5) {
+                assert_eq!(cover_in(k), 1.0, "step {k} from row {}", row(k));
+            }
         }
     }
 
@@ -528,6 +775,39 @@ mod tests {
             }
         }
         out
+    }
+
+    #[test]
+    fn the_case_is_black_out_to_its_chamfer() {
+        let tiles = Tiles::new(&Affine::IDENTITY, case::FRAME, &case::RIM, 30);
+        let kept = painted(case::FRAME, &tiles);
+        // How far inside the black's edge a point lies.
+        let depth = |at: Vec2| {
+            let next = case::BLACK.iter().cycle().skip(1);
+            case::BLACK.iter().zip(next).fold(f32::INFINITY, |least, (a, b)| {
+                let (along, to) = (*b - *a, at - *a);
+                least.min((along.x * to.y - along.y * to.x) / along.length())
+            })
+        };
+        let w = case::FRAME.width() as usize;
+        for k in 0..3 {
+            let name = format!("case_k{k}.png");
+            let im = RgbaImage::load_png(&file(&name)).expect("a picture");
+            for (y, (row, kept)) in im.pixels.chunks_exact(4 * w).zip(kept.chunks_exact(w)).enumerate() {
+                let whole = |x: &usize| row[4 * x + 3] >= 250;
+                let inside = (0..w).find(whole).zip((0..w).rev().find(whole));
+                for x in 0..w {
+                    let at = case::FRAME.min + vec2(x as f32 + 0.5, y as f32 + 0.5);
+                    assert!(kept[x] || row[4 * x + 3] <= 2, "{name}: {at:?} lies outside the tiles");
+                    // Within the chamfer the glass is whole or the black lies under it; outside there is none.
+                    if inside.is_some_and(|(from, to)| (from..=to).contains(&x)) {
+                        assert!(whole(&x) || depth(at) >= 1.0, "{name}: a gap at {at:?}");
+                    } else {
+                        assert!(depth(at) <= 0.0, "{name}: black outside the case at {at:?}");
+                    }
+                }
+            }
+        }
     }
 
     #[test]

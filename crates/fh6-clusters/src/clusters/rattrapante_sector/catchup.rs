@@ -238,9 +238,9 @@ impl CatchUp {
         }
     }
 
-    /// Takes the car as it is: the split hand rides on the main hand at `main_deg`. `new_car` also
-    /// forgets the ratios and the shots, which belong to the car.
-    pub fn snap(&mut self, s: &Signals, scale: Scale, main_deg: f32, new_car: bool) {
+    /// Takes the car as it is: the split hand rides on the main hand, which stands at `stood` rpm and
+    /// shows `main_deg`. `new_car` also forgets the ratios and the shots, which belong to the car.
+    pub fn snap(&mut self, s: &Signals, scale: Scale, stood: f32, main_deg: f32, new_car: bool) {
         if new_car {
             self.ratios = [0.0; 10];
             self.shots = ShotRing::default();
@@ -252,12 +252,12 @@ impl CatchUp {
         self.since_gear = 0.0;
         self.away.reset(0.0);
         self.shown = finite_or(main_deg, self.shown);
-        self.remember(s, scale);
+        self.remember(s, scale, stood);
     }
 
-    /// Advances one frame. `scale` is the scale as drawn on this frame, `main_deg` the angle the
-    /// main hand shows on it.
-    pub fn update(&mut self, s: &Signals, scale: Scale, main_deg: f32, dt: f32) {
+    /// Advances one frame. `scale` is the scale as drawn on this frame, `stood` the rpm the main hand
+    /// stands at and `main_deg` the angle it shows.
+    pub fn update(&mut self, s: &Signals, scale: Scale, stood: f32, main_deg: f32, dt: f32) {
         let dt = finite_or(dt, 0.0).clamp(0.0, 0.25);
         let main_deg = finite_or(main_deg, self.shown);
         let rpm = finite_or(s.rpm, 0.0).max(0.0);
@@ -306,7 +306,7 @@ impl CatchUp {
             }
             Phase::Catching => self.fly(main_deg, dt),
         }
-        self.remember(s, scale);
+        self.remember(s, scale, stood);
     }
 
     /// Shuts the clamp when this frame's gear is above the last one's, or neutral on the way there.
@@ -405,10 +405,11 @@ impl CatchUp {
     }
 
     /// Keeps this frame for the next one's gear edge.
-    fn remember(&mut self, s: &Signals, scale: Scale) {
+    fn remember(&mut self, s: &Signals, scale: Scale, stood: f32) {
         self.before = Before {
             gear: s.gear,
-            rpm: finite_or(s.rpm, 0.0).max(0.0),
+            // Where the hand stood: a shift in the middle of a bounce is one off the limiter.
+            rpm: finite_or(stood, 0.0).max(0.0),
             point: finite_or(s.shift_rpm, scale.shift),
             no_shift_cue: s.no_shift_cue,
             scale,
@@ -501,7 +502,7 @@ impl CatchUp {
 
 #[cfg(test)]
 mod tests {
-    use super::super::motion::ScaleTurn;
+    use super::super::motion::{hand_rpm, ScaleTurn};
     use super::*;
 
     const RATES: [f32; 3] = [60.0, 120.0, 144.0];
@@ -546,7 +547,7 @@ mod tests {
                 main: 0.0,
                 dt: 1.0 / hz,
             };
-            rig.c.snap(&sig(900.0, 2, 0.0), Scale::default(), -55.0, true);
+            rig.c.snap(&sig(900.0, 2, 0.0), Scale::default(), 900.0, -55.0, true);
             // The car has driven in each gear.
             rig.hold(&sig(6000.0, 2, 6000.0 / K2), 1.0);
             rig.hold(&sig(6000.0, 4, 6000.0 / K4), 1.0);
@@ -567,8 +568,9 @@ mod tests {
             self.turn
                 .update(Scale::new(s.idle_rpm, s.shift_rpm, s.limiter_rpm), self.dt);
             let scale = self.turn.scale();
-            self.main = scale.angle(s.rpm);
-            self.c.update(s, scale, self.main, self.dt);
+            let stood = hand_rpm(s);
+            self.main = scale.angle(stood);
+            self.c.update(s, scale, stood, self.main, self.dt);
         }
 
         fn frames(&self, secs: f32) -> u32 {
@@ -781,6 +783,30 @@ mod tests {
     }
 
     #[test]
+    fn a_shift_in_the_middle_of_a_bounce_catches_the_hand_where_it_rests() {
+        for hz in RATES {
+            let mut rig = Rig::new(hz);
+            let speed = 7900.0 / K3;
+            rig.hold(&sig(8000.0, 3, speed), 0.2);
+            // The cut drops the revs by 8%, and both hands stay on the limiter.
+            rig.frame(&Signals {
+                limiter_held: true,
+                limiter_peak_rpm: 8000.0,
+                throttle: 1.0,
+                ..sig(7360.0, 3, speed)
+            });
+            let stood = rig.c.shown_deg();
+            assert!((stood - rig.turn.scale().angle(8000.0)).abs() < 1e-3);
+            rig.frame(&sig(7360.0, 4, speed));
+            assert!(rig.c.clamped() && (rig.c.shown_deg() - stood).abs() < 1e-3);
+            // It counts as a shift off the limiter: 240 late, not 400 early.
+            rig.hold(&sig(speed * K4, 4, speed), 0.2);
+            let shot = rig.c.shots().get(0);
+            assert!(shot.is_some_and(|d| (d - 240.0).abs() < 1.0), "{hz} Hz: {shot:?}");
+        }
+    }
+
+    #[test]
     fn neutral_between_two_gears_is_the_shift_itself() {
         let speed = 7700.0 / K3;
         let neutral = |rpm: f32| Signals {
@@ -882,11 +908,11 @@ mod tests {
         rig.hold(&sig(5900.0, 4, 7700.0 / K3), 0.3);
         assert!(rig.c.clamped() && !rig.c.shots().is_empty());
         let s = sig(900.0, 1, 0.0);
-        rig.c.snap(&s, Scale::default(), -55.0, false);
+        rig.c.snap(&s, Scale::default(), 900.0, -55.0, false);
         assert_eq!((rig.c.phase(), rig.c.shown_deg()), (Phase::Riding, -55.0));
         assert_eq!(rig.c.shots().len(), 1, "a pause keeps them");
         assert_eq!(rig.c.steps() % 2, 0, "and the clamp is open");
-        rig.c.snap(&s, Scale::default(), -55.0, true);
+        rig.c.snap(&s, Scale::default(), 900.0, -55.0, true);
         assert!(rig.c.shots().is_empty() && rig.c.ratio(3) == 0.0);
     }
 
@@ -897,8 +923,8 @@ mod tests {
             for gear in [3, 4, 5] {
                 let mut s = sig(v, gear, v);
                 (s.g_lat, s.shift_rpm, s.idle_rpm) = (v, v, v);
-                c.update(&s, Scale::new(v, v, v), v, v);
-                c.update(&sig(5000.0, gear, 40.0), Scale::default(), -20.0, 1.0 / 60.0);
+                c.update(&s, Scale::new(v, v, v), v, v, v);
+                c.update(&sig(5000.0, gear, 40.0), Scale::default(), 5000.0, -20.0, 1.0 / 60.0);
                 assert!(c.shown_deg().is_finite(), "{v}");
                 assert!(c
                     .coach()
