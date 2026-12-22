@@ -14,7 +14,7 @@
 
 ## Next action
 
-Answer the two open rows in `D:\FH6\orchestrators\mail\F35HelmetHmd.md`; neither needs a lane. 10:17 UTC: take the tile step out of the job that waits for the 3070, so that only its Blender part runs, and hold the older tiles against their 1024 px bases at 1:1. 09:33 UTC: work Lead · Design's ruling into the plan of board r4, `RESEARCH.md` 11.13: the limiter is the two ends of the rev line at the gear's box, not two carets ([AGENTS.md](AGENTS.md), "The rev limiter").
+Answer the open rows in `D:\FH6\orchestrators\mail\F35HelmetHmd.md`; none of them needs a lane. 10:17 UTC: take the tile step out of the job that waits for the 3070, so that only its Blender part runs, and hold the older tiles against their 1024 px bases at 1:1. 09:33 and 11:47 UTC: work Lead · Design's two rulings into the plan of board r4, `RESEARCH.md` 11.13. The rev line runs on round the gear's box, and its last piece, in the middle of the lower edge, at most 42 px with its glow, is the one that flashes, not two carets and not a pair at the box (Lead · Design, 2026-12-22, no. 230; [AGENTS.md](AGENTS.md), "The rev limiter").
 
 When the fix is on `main`: merge it, push, fetch the new exe from the GitHub run and queue tiles `_g` to `_j` again. Put them on one sheet at one scale: each beside its 1024 px base at 1:1 (check A12), 2 x 2, the MODIS day photo for the form, NASA's moonlit deck of 2012-09-27 for the tone. File the best as a new row in the Asset check inbox. The 2 x 2 must show no lattice, and column 0 must differ from column 2048.
 
@@ -37,7 +37,7 @@ One request asks for R0 on the board, the look check on the deck band at 1:1 and
 - **Places:** marker, ladder, horizon and bank arc as one group that goes sideways with the slip; the marker on the horizon and the pointer on the raised side; the marker at 20, 14 and 16 px and at 38, 27 and 31; lines cut 9 px clear; six dashes to a half rung; the ends of the bank arc twice as far out as the rungs' (r3: 0.4 times).
 - **Print:** the `5` rungs at 90 px, 18 px a degree for everything; the comma and point close to their digits.
 - **Light:** 3 px lines as bells beside reference 8 at 1:1, not the 6 px halo; the gear, the marker and the shift box a clear step over the rest; horizon and rungs at 0.20 or less while they stand level and still, which is most of the time until item 6 is done (r3: 0.749 and 0.52); the deck under a line at a third of it or less.
-- **Revs:** the four pictures of [AGENTS.md](AGENTS.md); lit and dark limiter frames that differ only in the two ends at the box, each inside 42 px; the box's top edge clear of the scale, which it touches on r3.
+- **Revs:** the four pictures of [AGENTS.md](AGENTS.md); lit and dark limiter frames that differ only in the last piece of the line, in the middle of the box's lower edge, inside 42 px; that piece drawn as a part of its own, so that it does not read as a gap while it is dark; the box's top edge clear of the scale, which it touches on r3.
 - **Views:** cockpit and hood with four states each (the hood has one); black edges round the hood's lines for daylight; the logo zone, which r3 lacks, with the Porsche logo or TJX readable at 1:1.
 - **Compact:** the 1200 x 540 layout over the GT-R at 1:1 and the Subaru.
 
@@ -91,5 +91,4 @@ Done when: the code draws the 1200 x 540 board that passed.
 
 | Question | Who answers | Since |
 |---|---|---|
-| Does the rev line stop at the gear's box, as ruled, or may it run on round the box and close at the middle of the lower edge (`RESEARCH.md` 11.13)? | Lead · Design, with board r4 | 2026-12-22, raised with these pages |
 | May the tile and a band made from it go to Asset check in one request? The tile is only ever seen through the band, but no recipe may use a tile before its PASS | Tools · Asset check | 2026-12-22, raised with these pages |

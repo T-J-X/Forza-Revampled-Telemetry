@@ -12,13 +12,13 @@
 
 ## Next action
 
-Write the look test of the glass; writing it needs no lane. Copy `lens5.py` from `D:\FH6\dashes\vision_petals\archive\scratch-from-c\v31\lens\` to `D:\FH6\dashes\liquid_morph\renders\<date>_look-lens\` and give it this dash's shapes, by the three rules of the Blender plan in SKILLS.md: three beads on the lit rail, the neck, the gear dome over its numeral, the speed drop once apart and once joined. Then queue all variants of item 1 as one job on the 3070. The proof is a 1:1 crop with the ribbon at least 1.5 times as high in a bead as beside it, the numeral enlarged by the amount set, and one skin round the joined pair.
+Write the look test of the glass; writing it needs no lane. Copy `lens5.py` from `D:\FH6\dashes\vision_petals\archive\scratch-from-c\v31\lens\` to `D:\FH6\dashes\liquid_morph\renders\<date>_look-lens\` and give it this dash's shapes, by the three rules of the Blender plan in SKILLS.md: three beads on the lit rail, the neck, the gear dome over its numeral, the speed drop once apart and once joined. Then queue all variants of item 1 as one job on the 3070. The proof is a 1:1 crop with the ribbon at least 1.5 times as high in a bead as beside it, the numeral enlarged 1.10 times, and one skin round the joined pair.
 
 ## Left, in order
 
 ### 1. The look of the glass, in one job
 Lane: the 3070
-Round 6 showed that a flat canvas cannot show glass, so the board needs a true picture of it. One job renders all that round 7 has to decide: the gear dome at 1.10 with the numeral at 180 px, and at 1.15 with 160 px; the drops apart, and joined at a blend length of 57 px; the thread over a light of 8 px; the cut with its two round ends, in the thread and in the bare rail. A look test needs no build.
+Round 6 showed that a flat canvas cannot show glass, so the board needs a true picture of it. One job renders all that round 7 needs: the gear dome at 1.10 times with the numeral at 180 px, because the gear is the hero (Lead · Design, 2026-12-22, no. 259); the drops apart, and joined at a blend length of 57 px; the thread over a light of 8 px; the cut with its two round ends, in the thread and in the bare rail. A look test needs no build.
 What reads flat on round 6 and must be gone: the drops are thin cyan rings round black; the bars cross the rim straight; the bridge is a grey blur with a kink at its top; the violet bar at the redline is one flat colour.
 Hold each crop beside `06-white-ceramic-G05692.png` in `D:\FH6\shared\references\film-bar_2026-12-21\`: a thin rim you can trace to a strip, and one soft window reflection that ends on the glass.
 Done when: the crops are posted with the values measured on them, and at the same size no drop reads as a drawn circle.
@@ -28,12 +28,14 @@ Done when: the crops are posted with the values measured on them, and at the sam
 Lane: Penpot, a review
 Redraw it on Penpot with the pictures of item 1 on it, so that R0 is asked once. On it stand:
 - rest, build-up, shift and limiter as four different pictures, with no light in the ten drops. The limiter has none yet: a cut above the gear drop, between the two middle drops, with round ends, a white-hot spark and 42 px at most. Draw it twice: in the thread, and in the beaded rail for the top gear, where `no_shift_cue` leaves no thread to cut;
-- each open question below, drawn as proposed: the ribbon behind the drops, the dome over the gear, the stop under hard braking;
+- the ribbon behind the ten drops, so that each shows it enlarged as the revs climb past. This does not count as lighting one by one: the drop has no light of its own and nothing steps (Lead · Design, 2026-12-22, no. 258);
+- the dome over the gear, as in item 1;
+- hard braking, where the blend length stops at 75 px, the value at 1 g (Lead · Design, 2026-12-22, no. 260);
 - the lines RL1 to RL22 of the rev-limiter spec, answered: the review of round 6 has none of them. The steady cue on the gear is new too: the violet light at the drop's foot replaces the painted ring;
 - every point of round 6: the "0" never lit at rest; HP and PEAK inside 720 px of the centre (they are cut off at the left edge); labels at 48 px, at most 0.20 and at least 2.5:1; a real enlargement over the gear;
 - the PORSCHE wordmark, which stays, readable at 1:1, and gear 10 at the size that fits the dome;
 - the compact 1200 x 540 layout on its own frame.
-Done when: R0 is yes from Orchestrator · Abstract and Lead · Design, the open questions have their answers, and the four states are told apart at 960 x 540 and without colour.
+Done when: R0 is yes from Orchestrator · Abstract and Lead · Design, and the four states are told apart at 960 x 540 and without colour.
 - Done: no
 
 ### 3. Masters, in one Asset check
@@ -70,7 +72,7 @@ Done when: every closing line is answered, the panel's confirmed findings are fi
 - Write the movers and tests of item 4, in a file with no `Painter`: they need `RESEARCH.md` section 4 and the motion plan, not the board.
 - Take six stills of the benchmark, from apart to joined, at 19:51 to 21:31 of [WWDC25 session 323](https://developer.apple.com/videos/play/wwdc2025/323/). The references folder holds four press pictures and none of the morph.
 - Lay out the evidence sheet for R0: figures 7 to 9 of `ref_08_09` (threads that break into beads), `ref_10a` and the board's rail, all cut to one thread width.
-- Measure the ink of "N", "8" and "10" in Saira Condensed 700, and find the size at which each stays inside 82 px of the drop's centre at 1.10 and inside 74 px at 1.15.
+- Measure the ink of "N", "8" and "10" in Saira Condensed 700 at 180 px, against the 82 px round the drop's centre that stay clear at 1.10 times, and find the size at which "10" fits.
 - Write the request for a blob with two blend lengths, with the numbers in SKILLS.md (Gaps) and round 6's kinked neck as evidence.
 - Work out the compact 1200 x 540 layout in numbers, before you take a Penpot seat.
 
@@ -78,8 +80,5 @@ Done when: every closing line is answered, the panel's confirmed findings are fi
 
 | Question | Who answers | Since |
 |---|---|---|
-| The ribbon runs behind the ten drops, so each shows it enlarged as the revs climb past. Does that count as lighting one by one, which the ruling of 2026-12-22 forbids? Proposed: no, the drop has no light of its own and nothing steps. | Lead · Design, on round 7 | 2026-12-22 |
-| A flat-topped gear drop cannot enlarge its numeral. A dome of 1.10 times with the numeral at 180 px, or 1.15 with it at 160 px? | Lead · Design, on round 7 | 2026-12-22 |
-| May braking stop at a blend length of 75 px (1 g)? The settled rule has no stop, and at 1.5 g the waist is as wide as the speed drop. | Lead · Design, on round 7 | 2026-12-22 |
 | Can the kit's blob take a second blend length, so that the neck joins the rail and the gear drop in one skin? | Coordinator | 2026-12-22 |
 | May the four duplicate photos in `D:\FH6\dashes\liquid_morph\references\` be deleted? They are also in `research\references\`. | TJX, through Lead · TJX desk | 2026-12-16 |

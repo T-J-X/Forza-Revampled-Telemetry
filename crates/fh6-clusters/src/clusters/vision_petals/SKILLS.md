@@ -10,7 +10,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 | Studio strips and lens proof | `film-grade-hardware`, `blender-hero-assets` | The Blender plan below. Optical rules: [optics.md](../../../../../docs/specs/optics.md) |
 | Board v4 | `penpot` MCP on one writer, `fh6-hmi-design-rules` | One row for all that can be seen, the lens proof and the Watch beside it |
 | The glass in code | `rust-best-practices`, `optical-oled-physics-audit` | `mod.rs` on the branch: `draw_pool`, `draw_lines`, `draw_glass`, `COCKPIT`, `LENS_KEY_SHARE`; and `lines.rs` |
-| The limiter in code | `instrument-motion` | Built: `RevInstrument`, `draw_corolla`, `CROWN_DEG`, `CROWN_GLOW`, and `with_own_shift` for a brand that flashes white or red |
+| The limiter in code | `instrument-motion` | Built: `RevInstrument`, `draw_corolla`, `CROWN_DEG`, `CROWN_GLOW`. `with_own_shift` gives the family's violet only to a brand that flashes white or red; from the next board on `Palette::with_family_shift()` gives it to every car (shared rules, section 4) |
 | Direction check | `fh6-visual-review`, `optical-oled-physics-audit` | 3x crops of every overlap beside the lens proof |
 | Verify | `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Held shift, held limiter, ten petals, a low and a high revving car |
 | Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3A) | Run by Orchestrator · Abstract |
@@ -47,7 +47,7 @@ Constants marked "code" are in `mod.rs` at `3b1bd728`; "ruled" is Lead · Design
 | Order of the petals | the petal's number | even petals over odd ones, and in each group the lower number on top (`above` in `lines.rs`); a gear change never turns two petals round | the stretch of a bevel under a higher petal is an arc of its own, bent and at 0.845 of the light; a glass layer for each group only if that is not enough | the rings follow it (`3b630388`); the bevels are to build |
 | Flower leans | lateral G | even petals 2 px and odd ones 4 px per g on the G spring, held at 1.5 g (code); by group of the order instead, 2, 3 and 4 px (proposal) | position only; the numeral stays still | built by number |
 | Pool of light | throttle | 0.8 + 0.2 x throttle on the `fast` spring (code) | kit gradient | built; reads as flat teal |
-| G marker | lateral and long G | G spring (0.168 s, damping 0.9), stops on the 1 g ring; the value holds within 0.06 g (code). Its sign is a ball's, not a bubble's | kit | built; ball or bubble is open |
+| G marker | lateral and long G | G spring (0.168 s, damping 0.9), stops on the 1 g ring; the value holds within 0.06 g (code). Its sign is a ball's, not a bubble's, and stays | kit | built as a bubble; to be drawn as a ball (TASK.md, item 3) |
 | Studio light | lateral and long G | swings 25 degrees at 1.5 g; the key leans 6 degrees per g (code, `VirtualLight`) | the glass's own reflection | built |
 | Corolla: build-up and shift | `ShiftLights::update_split` | the arc follows the revs; the whole ring lights on the exact frame and lets go 120 rpm under the shift point (code) | kit arcs | built |
 | Corolla: broken ring | `limiter_held` | steady in the shift violet, 0.5 s past the last limiter frame, ended at once by a gear change (ruled; PR 183) | kit arcs | built (`3b630388`) |

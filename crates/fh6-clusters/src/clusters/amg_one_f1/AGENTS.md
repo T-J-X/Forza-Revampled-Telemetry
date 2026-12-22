@@ -22,7 +22,7 @@ You have 39 years of experience as a Formula 1 driver-display and steering-wheel
 
 What those years tell you here:
 
-- **The glass is black at the top.** The lit panel is 1,285 x 490 px, 2.6 to 1. Round it the glass is black: 7.5% of the panel's width at each side, 20% of its height on top, nothing at the foot. Look 3 is still lit right up to its frame, which makes a box of it. Give the top band back on the board, or log the departure. [reference 13, measured; the 1.75 to 1 of RESEARCH.md, F1, came from a photo taken from the side]
+- **The glass is black at the top.** The lit panel is 1,285 x 490 px, 2.6 to 1. Round it the glass is black: 7.5% of the panel's width at each side, 20% of its height on top, nothing at the foot. Look 3 is still lit right up to its frame, which makes a box of it. That is a fault, as ruled (item 1 of [TASK.md](TASK.md)): give the black back on top and at both sides. [reference 13, measured; the 1.75 to 1 of RESEARCH.md, F1, came from a photo taken from the side]
 - **Behind the gear there is nothing.** Floor joints and ceiling rays run to one point, 42 to 44% down the panel, and between them the screen is black. Look 2 had a back wall, six thin upright lines across the boost block and the dial. Look 3 keeps four, clear of the figures, but one touches the dial and one the end of the boost rod. The real room has none: take them out. [references 13 and 05; RESEARCH.md, v8; looks 2 and 3]
 - **The rev scale stretches, by 1.19 and not 1.3.** It is 61 px from 1 to 2 and 166 px from 10 to 11, and 7 stands over the gear. With 0 and the top on the ends of v8's rail of 1,180 px, its constant of 1.3 misses the real marks by up to 23 px, 1.19 by up to 8. Look 3 still has 1.3. Change that one number; the last tenth of the revs keeps 16% of the rail. [reference 13, fitted; RESEARCH.md, v8]
 - **One line is the reading.** The real pointer is a blade: one gold line through the rail that leans like the ray beside it and stands upright at 7. In look 3 the line stands at 5,200 rpm, and the next three fins still carry amber on their flanks, to about 5,500 at the rail. That blurs the reading: to the right of the line only the red zone's dim mark may show. [references 13 and 05; look 3, measured]
@@ -46,7 +46,7 @@ You send it back when:
 - **The board goes to TJX first** (briefing of 2026-12-16). No dash code before TJX has said yes to it, and no chat can lift that (orch-hypercar, 2026-12-22).
 - **v8 goes on to a board** (orch-hypercar, 2026-12-22). It is the chat's design. Its first picture was posted for TJX on 2026-12-22 at 07:09 UTC; there is no answer yet.
 - **New hardware pictures**, "best of the best" (TJX, 2026-12-08): a hardware gap may not be merged as reported.
-- **The AMG house rules hold:** no housing slab by default (v8's frame, carbon strip and plinth are the optional housing, `housing::shown`), a red default accent, palette roles instead of fixed colours, and no AMG, Mercedes or ONE mark drawn. The logo zone shows the current car's brand.
+- **The AMG house rules hold:** no housing slab by default (v8's frame, carbon strip and plinth are the optional housing, `housing::shown`; without it the hall ends in the dark, item 1 of [TASK.md](TASK.md)), a red default accent, palette roles instead of fixed colours (the shift colour is the family's own on every car, section 4 of the shared rules), and no AMG, Mercedes or ONE mark drawn. The logo zone shows the current car's brand.
 - **Only data the game sends.** Battery, energy recovery, drive program, wing position and DRS are on the real screen and not in the packet. In v8 their places hold brake and power on the floor's lip, boost and its peak at the left, a figure in the dial at the right.
 - **The rev scale** is numbered from the car's own maximum rpm and holds up to 25,000.
 - **v8 has no wheel bar.** The twelve lamps go with v7, and the screen alone carries the revs (Lead · Design, 2026-12-22 07:40 UTC). They return only in a real wheel rim as on reference 01, with nothing on the screen repeating them: twelve round lamps in a straight carbon bar, never an arc, each a quarter of the bar's height and 0.7 of their pitch across, in a flat window over 56% of it, with 5 to 6 tows between two lamps (measured on reference 01; the old recipe had 18). In FH5 they fill from left to right, green first, then red. No source shows the real lamps lit.
@@ -82,8 +82,8 @@ orch-hypercar measured the first look at glance size (2026-12-22): the gear read
 
 - The screen (reference 13; 05 is the same screen in 2022): near-black, a pool of light on a dotted floor, italic numerals under the rail, a small speed below the floor's lip, and on that lip a meter with its zero in the middle.
 - Figures wide and squared, not condensed: a 0 is 0.71 as wide as it is high.
-- At the left a figure, its unit between two tapering amber lines, a second figure. At the right a dial of nine segments, open at the foot. In the bottom edge an arched plinth, here with the logo.
-- Depth: a room behind the glass, and the glass on a carbon shelf. Two layers, not one picture.
+- At the left a figure, its unit between two tapering amber lines, a second figure. At the right a dial of nine segments, open at the foot. In the bottom edge, with the housing on, an arched plinth, here with the logo.
+- Depth: a room behind the glass and, with the housing on, the glass on a carbon shelf. Two layers, not one picture.
 
 ## Never
 

@@ -21,20 +21,20 @@ Copy `ht_board_r2.mjs` into a round 3 folder and change seven things in it: opaq
 
 ### 1. Round 3 sheet
 Lane: none
-The next action, and on the same sheet what R0 has to settle: the rim with and without its numerals and ticks, and 12 frames in which 1 g swings from braking to cornering. Check it yourself before anything goes into Penpot. It needs no review of its own: only two questions are left, and R0 carries them.
+The next action, and on the same sheet 12 frames in which 1 g swings from braking to cornering, for the R0 (item 2). The numerals and ticks round Poincaré's rim stay (Lead · Design, 2026-12-22, no. 269). Check the sheet yourself before anything goes into Penpot. It needs no review of its own: only one question is left, and R0 carries it.
 Done when: the sheet stands in the round 3 folder and no line of "You send it back when" in `AGENTS.md` sends it back.
 - Done: no
 
-### 2. Penpot final, and R0 with both open questions in one row
+### 2. Penpot final, and R0 with the open question in one row
 Lane: Penpot, a review
-Make page `07 · HyperbolicTiles` from the script's SVGs, and refine it to finished quality before you ask: gears 1, 4 and 7, the four rev states, rest and 1 g. The real logo artwork or the name TJX, readable at 1:1, replaces the word PORSCHE. The R0 row carries the two questions below with their pictures, so nothing is asked twice.
-Done when: R0 is yes from Orchestrator · Abstract and then from Lead · Design, and both answers are in `AGENTS.md`.
+Make page `07 · HyperbolicTiles` from the script's SVGs, and refine it to finished quality before you ask: gears 1, 4 and 7, the four rev states, rest and 1 g. The real logo artwork or the name TJX, readable at 1:1, replaces the word PORSCHE. The R0 row carries the question below with the 12 frames, so nothing is asked twice. The slide keeps its true step: the turn belongs to the plane, it undoes itself, and the home tile does not turn. Bring the 12 frames to the R0. If the eye goes to the disc there before it goes to the gear, the slide takes 0.8 of its step, and the turn falls from 73 to about 45 degrees (Lead · Design, 2026-12-22, no. 270).
+Done when: R0 is yes from Orchestrator · Abstract and then from Lead · Design, and the step that it settled is in `AGENTS.md`.
 - Done: no
 
 ### 3. The maths in code
 Lane: a build slot
 It waits for no board: write it beside steps 1 and 2. One file without a `Painter`: the half-turn group, the re-centring, the slide, line widths, parity, the cuts and the mean tone.
-Done when: its unit tests hold the ten tilings, the corner radii, the slide values, the re-centring, 202 edges inside 3.2, at most 500 and 200 at the cuts and 73.0° of turn for a quarter swing at 1 g, with no allocation per frame.
+Done when: its unit tests hold the ten tilings, the corner radii, the slide values, the re-centring, 202 edges inside 3.2, at most 500 and 200 at the cuts and 73.0° of turn for a quarter swing at 1 g (about 45° if R0 takes 0.8 of the step), with no allocation per frame.
 - Done: no
 
 ### 4. Glass and rims at the film's bar
@@ -72,5 +72,4 @@ Done when: Orchestrator · Abstract writes GATE YES, the six-lead panel has run 
 
 | Question | Who answers | Since |
 |---|---|---|
-| Do the numerals and ticks round Poincaré's rim stay? They help to make the disc a dial (round 1, question 5). | Lead · Design | 2026-12-22 |
-| At a steady 1 g the pattern turns 73° while the force swings through 90°. Is that calm enough, or does the slide get a smaller step per g? | Lead · Design | 2026-12-22 |
+| In the 12 frames of a swing at 1 g, does the eye go to the disc before it goes to the gear? If so, the slide takes 0.8 of its step (item 2) | Lead · Design, at R0 | 2026-12-22 |

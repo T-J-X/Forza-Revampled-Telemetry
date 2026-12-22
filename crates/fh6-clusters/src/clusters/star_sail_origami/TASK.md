@@ -7,7 +7,7 @@
 - On the branch, not on `main`: a first build as a self-check (`996325f9`, last built version `e468426f`, 2026-12-16). `main` holds only the scaffold. Render 2 measured 0.286 ms GPU at p99.
 - Board R3.1 passed R0 (Lead · Design, 2026-12-16 08:46).
 - The film has a new form since 2026-12-22 07:12 UTC: Lead · Design agreed that the folded sail is rendered at each fold step, after three film tiles came back. The same answer allows a mast and a tip fitting, the mirror look, film on the lock, and the panorama as the ComfyUI asset. The terms are under "Settled decisions" in [AGENTS.md](AGENTS.md).
-- What exists of it: cloth runs up to v8 and CPU stand-ins up to film preview 13 (2026-12-22 10:00 UTC). On it long tension folds from the mast and the tip cross the creases, with the short crinkle between them. At the limiter the film pulls taut, at a mean of .080 to .086 against .037 to .052 while folded; p95 .153 to .185, peak under .35. On preview 11 the chat still read the lower row as rock at 3x. No Cycles render yet: look test 2 waits for the card, and the recipe is being written in Rust with 32 fold steps.
+- What exists of it: cloth runs up to v8 and CPU stand-ins up to film preview 13 (2026-12-22 10:00 UTC). On it long tension folds from the mast and the tip cross the creases, with the short crinkle between them. At the limiter the film pulls taut, at a mean of .080 to .086 against .037 to .052 while folded; p95 .153 to .185, peak under .35. On preview 11 the chat still read the lower row as rock at 3x. No Cycles render yet: look test 2 waits for the card, and the recipe is being written in Rust with 32 fold steps, which become 24 (item 1).
 - Needs: the 3070 and Penpot, then a build slot, WSL goldens and a panel seat.
 - These pages were rewritten on 2026-12-21 from `origin/claude/dash-star-sail-origami-2d6b46` at `a91f9edf`, and the specialist's part was added on 2026-12-22. The old ones are in `D:\FH6\dashes\star_sail_origami\archive\pages_2026-12-21\`.
 
@@ -21,7 +21,7 @@ Each gate is asked once, with everything in it. Items 1 and 2 use different lane
 
 ### 1. The folded sail: panorama, cloth and fold steps
 Lane: the 3070, a review
-Make the ComfyUI panorama first and file it, because the steps are lit by it. It waits until the fix of `claude/tools-comfy-tile-seam` is on `main`: the tiles and panoramas that asset-forge made since 2026-11-27 are damaged, with shards where the upscaler met leftover noise (Project Lead, 2026-12-22 10:17 UTC). Then render the steps in Cycles: 24 a wing, or the 32 the chat plans, equal in fold angle, with the key at −160°, −135° and −110°. One set serves all three layouts (SKILLS.md, "The steps"). Look at idle, 90% and flat before the rest is rendered. Un-fold each step to the flat sheet, and file one row with a sheet that answers the three terms.
+Make the ComfyUI panorama first and file it, because the steps are lit by it. It waits until the fix of `claude/tools-comfy-tile-seam` is on `main`: the tiles and panoramas that asset-forge made since 2026-11-27 are damaged, with shards where the upscaler met leftover noise (Project Lead, 2026-12-22 10:17 UTC). Then render the steps in Cycles: 24 a wing, not 32, equal in fold angle, with the key at −160°, −135° and −110°. The swing of the light stays on the sail, so there are three sets: the sail is the largest metal in the picture, and with a still light it reads as a print. If memory gets tight, drop to two sets before you take the light off the sail (Lead · Design, 2026-12-22, no. 137). The same pictures serve all three layouts (SKILLS.md, "The steps"). Look at idle, 90% and flat before the rest is rendered. Un-fold each step to the flat sheet, and file one row with a sheet that answers the three terms.
 Done when: Asset check says PASS, and Lead · Design passes the three terms at 1:1.
 - Done: no
 
@@ -77,5 +77,4 @@ Done when: every closing line is answered, orch-apple-vision has run the panel, 
 
 | Question | Who answers | Since |
 |---|---|---|
-| A rendered sail cannot be relit, so the light's swing of 25° with lateral G takes three sets, 144 small renders in place of 48 (192 in place of 64 at 32 steps). Keep it on the sail, or swing only the glass? Until then: three sets | Lead · Design | 2026-12-22 |
 | Which signs do the game's pitch and roll have? Felt G stands in until then | a check in the real game | 2026-12-01 |

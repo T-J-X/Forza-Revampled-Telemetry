@@ -31,7 +31,8 @@ Lane: Penpot, a review
 All states, full size and compact, on one R0 request:
 - hoops with the opening of r5; an end winding of twelve turns, with the plasma rising out of its bore;
 - plasma with a bright skin, an even width and a top that fades, beside references 04 and 18;
-- the plasma's light on the coils; the column with and without tie rods; end cheeks; a rendered keystone body;
+- tie rods behind the hoops, because a real coil stack is held together: two or three thin dark rods, one fine glint each, never in front of the plasma (Lead · Design, 2026-12-22, no. 231);
+- the plasma's light on the coils; end cheeks; a rendered keystone body;
 - the arc starting at the winding's edge (x 241 instead of 260), so that its first segments show whole; tyre bars at most 0.20;
 - the 1200 x 540 layout with the gear at least 72 px and the speed at least 36 px high, the binnacle housing, and the Porsche logo or the name TJX readable at 1:1.
 Done when: three blind readers of the crop beside reference 18 do not say "light sabre" or "bar", and Lead · Design passes r6 (R0) with a yes or no on each proposal.
@@ -39,7 +40,7 @@ Done when: three blind readers of the crop beside reference 18 do not say "light
 
 ### 3. All hardware in one Blender job
 Lane: the 3070, a review
-Each column as one scene with real titanium colour and lower exposure: hoops and windings in back and front halves, lights on four sides, the second finish, and a pass lit only by the plasma. The housing and the keystone body go into the same job.
+Each column as one scene with real titanium colour and lower exposure: hoops and windings in back and front halves, the tie rods behind them, lights on four sides, the second finish, and a pass lit only by the plasma. The housing and the keystone body go into the same job.
 Done when: every sprite passes Asset check on every key; the hoop's opening is 10 to 11 px; round each hoop and winding the brightest 10 degrees are at least 7 times the darkest on every key, leaving out 20 degrees at each cut end (v2 on key 1: 5.0 on the front halves, 3.6 on the windings); no two hoops look alike beside `03-black-titanium`; and Lead · Design says yes to stage 4.
 - Done: no
 
@@ -81,5 +82,4 @@ Done when: every closing line is answered, the six-lead panel has run, each conf
 | Question | Who answers | Since |
 |---|---|---|
 | Does the game send tyre temperature in Fahrenheit, torque in newton metres and a running distance? | a real packet from the game, through Orchestrator · Sci-Fi | 2026-11-28 (RESEARCH.md) |
-| Tie rods behind the hoops, or hoops that hang free as on r5? | Lead · Design, on board r6 | 2026-12-22 |
 | PINCH MODEL prints a Z-pinch law, but coils squeeze a column by their field: the width goes as 1/√B, so 40 to 22 px needs 3.3 times the field. Keep the Bennett law, or let boost drive the coils? | Orchestrator · Sci-Fi, for the maths row in `CATALOG.md` | 2026-12-22 |

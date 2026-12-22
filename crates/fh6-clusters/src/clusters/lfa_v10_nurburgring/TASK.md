@@ -19,19 +19,27 @@ Run ring look test 3 on the local lane through `gpu-lock`: neutral metal, six st
 
 ### 1. Board v4: everything the eye can settle, in one round
 Lane: the 3070, Penpot, a review
-The rev limiter stays as on v3.3, but with a steady gear (general rule D of 2026-12-22). Drawn already: the long needle, black numerals in the bath, dots at 100 rpm, the full red sector, the car's own side gauges, the logo zone, the trip and race pages, Dim and Dark, the compact layout. Still to put on it:
+The rev limiter stays as on v3.3, but with a steady gear (general rule D of 2026-12-22). Drawn already: the long needle, black numerals in the bath, dots at 100 rpm, the full red sector, the car's own side gauges, the logo zone, the trip and race pages, Dim and Dark, the compact layout.
+Ruled for this board:
+- the ring of v4 stands: 540 px across with 43 px of metal, its centre 40 px higher. It still fits the envelope and is the real ring's share (Lead · Design, 2026-12-22, no. 159);
+- one mark of the ring stands for one step of the scale on every car: 30 degrees for 500, 1,000 or 2,000 rpm, with the knee four steps below the top numeral. The numbers then always stand at the metal marks, as on the real meter. The 10,000 rpm scale stays as it is (Lead · Design, 2026-12-22, no. 160);
+- in the bath the numerals are black with the white outline, as on `ref_14`. At the shift point the red face is the message and nobody reads the scale; gear and speed stay white (Lead · Design, 2026-12-22, no. 161);
+- the numerals of the white face keep the car's own weight, version A of v4 (Saira 500, 30 px high). Needle and marks carry the glance; the heavy face is no longer an LFA (Lead · Design, 2026-12-22, no. 162);
+- in the menu the side gauges go out first, then the ring moves, as on the real meter (Lead · Design, 2026-12-22, no. 164).
+At the glance size the numerals of the white face read 1.6 to 2.0:1 and the black ones in the bath 1.6 to 2.3:1. Both have their yes at that, so the 2.5:1 for printed text does not send them back.
+Still to put on it:
 - the ring of look test 3: six steps, lugs 10.8 px wide, the pipes lit in the real pattern, the face's light in the barrel;
-- that ring at the levels it will ship with, a base of 0.30 and highlights of 0.75, and in the request the photo behind each bright part (general rule A);
+- that ring at the levels it will ship with, a base of 0.30 and highlights of 0.75, and the print outside the white face at 0.60. The answer is yes, with photos `ref_01` and `ref_13` named in the request; Lead · Design confirms it with the R0 of v4 (Lead · Design, 2026-12-22, no. 163);
 - 9 and 10 in Dark, which vanished on the lit red at 07:32: read them again on the newest states;
 - the needle 9, 12 and 3 px wide at the gear, the disc's edge and the tip (v4: 4.6, 9.2, 1.4);
 - "x1000 RPM" in SPORT too: v4 prints r/min beside MPH;
-- a frame of a 7,050 rpm car for the scale question, one of the menu in the maker's order, and the logo zone with a square badge and with the name TJX.
-Done when: orch-supercar and then Lead · Design pass it in one request, the open questions below are answered, and glance, static and flash are measured again on the 540 px ring.
+- a frame of a 7,050 rpm car on the scale law above, one of the menu with the side gauges out, and the logo zone with a square badge and with the name TJX.
+Done when: orch-supercar and then Lead · Design pass it in one request, the open question below is answered, and glance, static and flash are measured again on the 540 px ring.
 - Done: no
 
 ### 2. The plates, in one run
 Lane: a build slot, the 3070, a review
-The recipe has the measured form already: give it the metal and lights of look test 3. Render its three keys, the lamp plate and the screen-light plate in one session, with the ComfyUI plate that the last open question settles, and file them in one row. Post P3 and P4. Commit only the dash's own folder and recipe: the worktree also holds changed shared ledgers that stay uncommitted.
+The recipe has the measured form already: give it the metal and lights of look test 3. The dash's ComfyUI plate is the cabin that the ring mirrors, as on `ref_15`. Stop looking for grain seeds. Make the picture at 1024 px without the seam repaint, or after the fix is on `main` (Lead · Design, 2026-12-22, no. 165); the fix is there since `c8eb8d7b`. So the paper grain (`PAPER_GRAIN`) goes out of the recipe. Render the ring's three keys, the lamp plate and the screen-light plate in one session, and file them with the cabin in one row. Post P3 and P4. Commit only the dash's own folder and recipe: the worktree also holds changed shared ledgers that stay uncommitted.
 Done when: all three keys measure what R0 passed (0.30 and 0.75, or 0.20 and 0.35 without that yes), Tools · Asset check passes every plate, and then Lead · Design passes them at 1:1.
 - Done: no
 
@@ -60,7 +68,7 @@ Done when: every closing line is answered, the panel's confirmed findings are fi
 
 ## While you wait
 
-- Add one test to `scale.rs`: with every top numeral from 4 to 16, each printed number stands within 1 degree of a mark on the ring. By the formula only 4, 8 and 16 pass today. The result belongs in the scale question.
+- Give `scale.rs` the scale law of item 1 and one test: with every top numeral from 4 to 16, each printed number stands within 1 degree of a mark on the ring. By today's formula only 4, 8 and 16 pass.
 - Ask the coordinator for this dash in `review::RACE_PAGE`, so that its review states also run in a race. It has to be there before the goldens.
 - Write the learner for the peak-power rpm, which `scale.rs` takes as an input: no `Painter`, with tests at 60, 120 and 144 Hz. The trip computer (PR 178) keeps only the peak power, not its rpm.
 - Correct RESEARCH.md 4.2: the needle's lag is 16.7 ms, not 105. The kit's `T` is a full period, so the lag is 2 x 0.75 x 0.07 / (2 pi).
@@ -70,10 +78,4 @@ Done when: every closing line is answered, the panel's confirmed findings are fi
 
 | Question | Who answers | Since |
 |---|---|---|
-| Does v4's ring stand? It is 540 px across with 43 px of metal, the real share of its radius, and its centre moves up 40 px. v3.3 passed at 480 and 24. | Lead · Design, on board v4 | 2026-12-22 |
-| May one mark stand for one step of the scale on every car: 30 degrees for 500, 1,000 or 2,000 rpm, with the knee four steps below the top numeral? Today's law stretches the scale and the numbers leave the marks. The 10,000 rpm scale is the same either way. | Lead · Design, on board v4 | 2026-12-22 |
-| In the bath, black numerals with a white outline as in `ref_14`, in place of v3.3's white ones? At the glance size the black ones read 1.6 to 2.3:1 and the white ones 2.5 to 3.5:1; v4 shows both. | Lead · Design, on board v4 | 2026-12-22 |
-| May the numerals of the white face keep the car's own weight? They read 1.6 to 2.0:1 at the glance size, where printed text needs 2.5:1. | Lead · Design, on board v4 | 2026-12-22 |
-| The print outside the white face at 0.60, the ring's metal at 0.30 with highlights at 0.75: general rule A of 2026-12-22 allows both where a photo is named. The yes comes with the R0. | Lead · Design, on board v4 | 2026-12-22 |
-| In the menu, do the side gauges go out before the ring moves, as on the real meter? v3.3 took them along. v4 leaves them lit, and the ring stops on top of the right-hand one. | Lead · Design, on board v4 | 2026-12-22 |
-| General rule B of 2026-12-22 allows a surface texture only where a photo shows one, and the real face is a lit screen without grain. May the dash's ComfyUI plate then be the cabin that the ring mirrors in `ref_15`? This chat is still trying new grain seeds. | Lead · Design, on board v4 | 2026-12-22 |
+| The levels of no. 163 (print outside the white face at 0.60, metal at 0.30 with highlights at 0.75) have their yes. Are they confirmed on the finished board? | Lead · Design, with the R0 of v4 (item 1) | 2026-12-22 |

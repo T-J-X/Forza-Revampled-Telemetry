@@ -16,7 +16,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 ## Blender plan
 
-The parts stand in the order of their layers, from the driver's eye back. The kit draws those marked live; the dots and the whole hand are modelled, the hand in three light keys (Lead · Design, 2026-12-22). The hand's widths are shares of its length (240 px), so that they hold if R0 changes it.
+The parts stand in the order of their layers, from the driver's eye back. The kit draws those marked live; the dots and the whole hand are modelled, the hand in three light keys (Lead · Design, 2026-12-22). The hand's widths are shares of its length, 240 px.
 
 | Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
 |---|---|---|---|---|---|
@@ -25,7 +25,7 @@ The parts stand in the order of their layers, from the driver's eye back. The ki
 | Hand, top face | flat steel, satin with no grain direction, neutral in the render and tinted by the kit to the palette's colour, as a blued hand is; 6.5 % of its length wide at 15 %, 8 % half way, 9.4 % at 88 %, then the point | one even tone, 0.44 to 0.50, from the stone to the tip, the same in all three light keys. It comes from the rig's overhead sky, so it does not change as the hand turns | none: a brushed grain would change tone as the hand turns | thin and tapered the wrong way on v1r6; not modelled | beside `14_worldtempus_2013_1.jpg` |
 | Hand, bevels, in the same sprite | the same steel, polished, 2 to 3 px wide along both sides and the point, cut at 43° | they mirror the studio's horizon ring, brightest on the side towards the light. Proposal for the three keys: the light as it falls on the hand at 7:30, at 10:30 and at 1:30 | none | not modelled | no bevel goes dark between two keys; a thin line that changes along the hand, not an outline of one tone; `15_cle_mysterious_hour_4.jpg` |
 | Hand, root under the stone | the same hand, unbroken, with a round end at the pivot | it darkens evenly from the stone's edge to 0.07 behind the gear, so that a gear at 17.2:1 on black keeps 7:1 | none | v1r6 stops it at r 112 | no gap, no step, no black core |
-| Disc edge, live; it turns with the hand | clear sapphire, bevel of 2 to 4 px; 360 teeth, 4.5 px apart, 3.3 px high | below the limiter a crescent about 48 px long at the light; the teeth show only on the limiter | none: no dust, no scratch | to build | visible for a moment in a turn, else nothing |
+| Disc edge, live; it turns with the hand | clear sapphire, bevel of 2 to 4 px; 360 teeth, 4.5 px apart, 3.3 px high | below the limiter a crescent about 48 px long at the light; the teeth show only on the limiter, and as a smooth line in the compact | none: no dust, no scratch | to build | visible for a moment in a turn, else nothing |
 | Lume dots (`lume_index_24_off`, `lume_index_24_on`) | domed paint, a 24 px sprite drawn at 16 px, day colour `#E3EBC4`; mean luminance 0.17 to 0.20, or it misses 2.5:1 or the cap | a soft shadow side and a small sheen, so each is a drop of paint | none | recipe written, not rendered | a raised drop, not a flat disc |
 | Housing behind it all | black, `#000000`, with no edge | no shadow and no mirror image of the hand: nothing lies behind a mystery hand | none | not drawn yet | the disc cannot be found on it |
 
@@ -42,7 +42,7 @@ No dash code exists yet, so every constant below is a proposal from the design t
 | Dot layers | lateral G | 0, 2 and 4 px, critically damped at 12 rad/s; the 1st, 28th and 37th on the still layer | sprite offset | to build |
 | Crescent and glints | lateral G | `VirtualLight`: 25° at 1.5 g, critically damped, 0.150 s; they never turn with the hand | light angle of the glass | to build |
 | Gear change | gear | `HeroGear`, and the stone's power eases 1.15 to 1 and back over 180 ms | `OpticalGlass` profile | to build |
-| Disc rim | `limiter_held` | lit on its exact frame, steady; the kit's `limiter_held` keeps it 0.5 s after the last limiter frame and ends it at once on an upshift (note to RL13, 2026-12-22). The teeth stand still while lit: turning teeth change all round the dial, against the 42 px box of the flash rule | 360 teeth as `Shape::Ticks`, or `OpticalGlass::ring` with a `RingLight` on a black map: the kit study shows both | to build |
+| Disc rim | `limiter_held` | lit on its exact frame, steady; the kit's `limiter_held` keeps it 0.5 s after the last limiter frame and ends it at once on an upshift (note to RL13, 2026-12-22). The teeth stand still while lit: turning teeth change all round the dial, against the 42 px box of the flash rule | 360 teeth as `Shape::Ticks`; in the compact a smooth line, `OpticalGlass::ring` with a `RingLight` on a black map ([TASK.md](TASK.md), item 1) | to build |
 | Shift dots, flash of the last dot | `shift_rpm`, `on_limiter` | on the exact frame; the 37th dot at 10 Hz (`StrobeClock`), a 2 Hz breath with reduced flash | sprite tint | to build |
 | G dot | lateral and braking G | the token spring 0.168 s at 0.9 | kit | to build |
 | Start-up | the first race start it sees | the stone grows in over 200 ms (`materialize`) and the disc stays hidden; the hand sweeps up in 0.35 s and back in 0.30 s and charges each dot; gear and speed are live from the first frame | kit | to build |
@@ -50,7 +50,7 @@ No dash code exists yet, so every constant below is a proposal from the design t
 
 ## Reuse
 
-- `fh6_kit::OpticalGlass` with `Profile::magnifier` for the stone, `OpticalGlass::ring` for the rim. In `Rig::hero`'s studio a polished flat face mirrors black, as every face tilted under 22° does, so only the bevels are polished and the top is satin.
+- `fh6_kit::OpticalGlass` with `Profile::magnifier` for the stone, `OpticalGlass::ring` only for the compact's smooth rim. In `Rig::hero`'s studio a polished flat face mirrors black, as every face tilted under 22° does, so only the bevels are polished and the top is satin.
 - `Shape::Ticks` with `TickRing::new(.., 360).minor(3.3, 2.2)`: its sweep runs from the first tooth to the last, so it is 359°.
 - `fh6_kit::optics::contact_image_radius` gives where the stone shows a point: use it to draw the hand under the stone on the board.
 - Copy with their tests, both are private: `LimiterHold` ([porsche_analog/readout.rs](../porsche_analog/readout.rs)) and `light_weights` ([porsche_analog/hardware.rs](../porsche_analog/hardware.rs)), which blends three light keys.
@@ -76,7 +76,7 @@ cargo run --release -p visual-review -- flash <render folder>\SapphireMystery\se
 ## Gaps
 
 - No tool renders one `OpticalGlass` over a chosen figure for a board, and all six boards of this wave need it. Until there is one, the study is a test in this folder that copies the `render` helper of `crates/fh6-kit/tests/glass_gpu.rs`; with `FH6_KIT_DUMP` set to a folder it saves PNGs.
-- `OpticalGlass` has no anti-reflection coating. A drawn face would dim the game by about 9 of 255, so only the disc's edge is drawn (open question in `TASK.md`).
+- `OpticalGlass` has no anti-reflection coating. A drawn face would dim the game by about 9 of 255, so only the disc's edge is drawn (TASK.md, item 1).
 - The rim light may need no studio map: try the kit's `RingLight` in the study first (`RESEARCH.md` section 0).
 - The 0.5 s hold is the kit's `limiter_held`, never a timer of this dash. It is on `claude/limiter-hold` (PR 183) and not on `main` yet (2026-12-22).
 - The recipe `tools/asset-forge/src/recipes/sapphire_mystery.rs` is a stub.

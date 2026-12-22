@@ -25,13 +25,15 @@ Once TJX says go, draw the whole fix board of item 1 offline, as one SVG over `D
 Lane: a review, Penpot
 Both views. States: cruise at 5,200 rpm, held shift, limiter lit and unlit, one whip frame. On it:
 - the seven calls, with the logo inboard (the Porsche logo or the name TJX, readable at 1:1) and the hood reading up from 4.2:1
-- the loupe as a cap with its polished step; figures at the 1,000s; lines 0 and 10 lit at a whole hundred
+- the loupe as a cap instead of half a ball, with its polished step; figures at the tape's 1,000s; lines 0 and 10 lit at a whole hundred. Yes to all three. The dash is on hold until TJX says so (`BRIEFING.md`); this counts when it starts again (Lead · Design, 2026-12-22, no. 197)
+- the white rpm reading at most 0.50 in cruise and at idle, full from the shift point on (Lead · Design, 2026-12-22, no. 199). At 0.50 it reads about 6.5 to 9:1, computed from the 4.8 to 6.6:1 of today's 0.34, so measure the 7:1 on the board
 - ticks that fade in a pull, the tape inside the field, the whip as thin strokes
-- a clear step in brightness from build-up to shift; on the limiter only the last 8 degrees of the ring strobe, dark until then
+- a clear step in brightness from build-up to shift
+- on the limiter one piece of at most 42 px flashes, the last 8 degrees of the ring, dark until then; the ring holds steady. This replaces the ruling of 2026-12-15, by which the whole ring strobed (Lead · Design, 2026-12-22, no. 198)
 - the speed slab's bevel at 10 px or less, with the mph tape running under it
 
 R0 judges the offline PNGs, so it is asked once. Penpot gets the final in one sitting after the yes.
-Done when: Lead · Design's R0 is yes on every state in both views, and the open questions marked "at R0" are answered.
+Done when: Lead · Design's R0 is yes on every state in both views.
 - Done: no
 
 ### 2. The board in code
@@ -40,7 +42,7 @@ Merge `main` first. Then, in one build round:
 - the loupe: cap, step, a print that no longer shrinks, colour spread 0.04 or less, the key at 40 degrees
 - the print: figures, tick fade, a vernier lit only at rest
 - the seven calls, with a numeral that stays still and a ripple in its glass
-- the rev limiter: delete the old gear echo (`mod.rs`, lines 1376 to 1389 at `ff0b7a3c`), keep the digit white in both views, name or fix the upshift frame where the ring is lit and the echo is off; the strobing piece as R0 ruled, the rest of the ring on `limiter_held`
+- the rev limiter: delete the old gear echo (`mod.rs`, lines 1376 to 1389 at `ff0b7a3c`), keep the digit white in both views, name or fix the upshift frame where the ring is lit and the echo is off; the strobing piece and the light of the reading as in item 1, the rest of the ring steady on `limiter_held`
 - the code findings 54 to 58, 60 and 61 (60 and 61 may become requests in the handover)
 
 Done when: each finding has its commit, and a test fails if the echo is drawn twice, if a whole hundred lights no line, if a tick is sharp past half a pitch a frame, or if the swelled reading folds.
@@ -89,6 +91,3 @@ Done when: the board over the GT-R at 1:1 has the gear at 7:1 and the speed at 4
 | Question | Who answers | Since |
 |---|---|---|
 | Work the panel's 62 findings now, or hold this dash while a higher-priority one takes its slot? | TJX | 2026-12-15 |
-| The fix board adds three things to the seven calls: the loupe as a cap instead of half a ball, figures at the tape's 1,000s, and lines 0 and 10 lit at a whole hundred. Yes or no to each? | Lead · Design, at R0 | 2026-12-22 |
-| Does the rule of 2026-12-22 (one strobing piece of at most 42 px, dark until the limiter) replace the ruling of 2026-12-15 here, by which the whole ring strobes and counts by its stroke? The board draws the new rule. | Lead · Design, at R0 | 2026-12-22 |
-| Is the white rpm reading held to 0.50 in cruise by the note of 2026-12-22 on RL18? It would then read about 6.5 to 9:1 (computed from today's 4.8 to 6.6:1 at 0.34). | Lead · Design, at R0 | 2026-12-22 |

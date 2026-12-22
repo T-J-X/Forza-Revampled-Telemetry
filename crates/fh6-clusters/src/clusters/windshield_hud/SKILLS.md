@@ -6,7 +6,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 | Step | Load | For this dash |
 |---|---|---|
-| Blade p4 | `film-grade-hardware`, `blender-hero-assets` | The plan below, with its one change before the next render, for the panes of both views |
+| Blade p4 | `film-grade-hardware`, `blender-hero-assets` | The plan below, with its change before the next render, for the panes of both views |
 | The picture in the glass | `comfyui-hero-textures` | Made on 2026-12-22, seed 18407: a dusk sky over a tree line, which the glass mirrors in two car windows. It is this dash's ComfyUI asset. Hold it against its 1024 px picture at 1:1: the tiles and panoramas that asset-forge made since 2026-11-27 are damaged, with shards where the upscaler met leftover noise (Project Lead, 2026-12-22 10:17 UTC) |
 | Shared code, two pull requests | `rust-best-practices`, `rust-testing` | What goes in each is in the coordinator's rows of 2026-12-22, 06:30, 07:02 and 08:36 UTC (`D:\FH6\orchestrators\mail\WindshieldHud.md`) |
 | R4.3 on the Penpot page | `penpot` MCP on one writer, `fh6-visual-review` | With the points of TASK.md item 4. `render-svg`, `glance --over` and `cvd` measure a board on the CPU before anyone reviews it |
@@ -19,7 +19,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 Recipe `tools/asset-forge/src/recipes/windshield_hud.rs`, the p4 version in the worktree, read on 2026-12-22 at 07:43 UTC: its own bpy in `PLATE`, Cycles at 384 samples, seed 18403. A slab of crown glass, n 1.52, 13 mm thick, leans 30 degrees towards an eye 1.5 m away, with a wedge of 0.6 mrad, polished arrises of 1.7 mm and a ground wall. Three light keys stand 417, 268 (at rest) and 119 px left of the centre. The outline is given on the picture plane, 1340 px wide at the top, so lean and thickness change without moving it on screen. One px on screen is 1.34 mm. It renders 5760 x 2240 and averages down to 2880 x 1120, twice the screen size. The windows in the glass are no longer baked: the dash draws them.
 
-One change before the next render (proposal, computed): **`THICK` from 0.013 to 0.026.** The ground wall is then 6.3 px on screen at the crown's centre and 6.9 at the corners, in place of 3.2 and 3.5. Front line, land, dark line and rear line need about 6 px together. Leave the lean at 30.
+Change this before the next render: **`THICK` from 0.013 to 0.026, and a wall that gets thinner towards the ends** ([TASK.md](TASK.md), item 1). With one thickness all along, as the recipe has it, the ground wall is 6.3 px on screen at the crown's centre and 6.9 at the corners, in place of 3.2 and 3.5 (computed). Front line, land, dark line and rear line need about 6 px together. Leave the lean at 30.
 
 A look test needs one key at `SUPERSAMPLE` 1: a twelfth of the rays of the full build. Asset check reads two caps on every key: 0.35 at the peak, 0.20 at the 95th percentile of the highlights. Look test 3 passes the first (0.276, 0.267, 0.274) and misses the second (0.219, 0.206, 0.218).
 

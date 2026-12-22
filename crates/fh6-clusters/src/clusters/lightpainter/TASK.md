@@ -12,19 +12,19 @@
 
 ## Next action
 
-Correct four things in `r3_road.py` and `r3_board.py` and redraw the three views: a leg towards the lens 2.6 to 3.4 times as bright as the leg away from it (now 1.2); a braked stretch no darker than the same leg without the brake (now 0.17 beside 0.37); the thread in the rail at rest at 0.20 or less (RL18; now 0.32); and the settled label "SLIP 31° · ×6" back in the drift frames. Queue no ComfyUI tile: the Project Lead stopped them on 2026-12-22 at 10:17 UTC (item 3).
+Correct four things in `r3_road.py` and `r3_board.py` and redraw the three views: a leg towards the lens 2.6 to 3.4 times as bright as the leg away from it (now 1.2); a braked stretch no darker than the same leg without the brake (now 0.17 beside 0.37); the thread in the rail at rest at 0.20 or less (RL18; now 0.32); and the settled label "SLIP 31° · ×6" back in the drift frames. Draw the tail lines and the light by speed of item 1 in the same round. Queue no ComfyUI tile: the Project Lead stopped them on 2026-12-22 at 10:17 UTC (item 3).
 
 ## Left, in order
 
-### 1. Board R3.1: four corrections, then Penpot
+### 1. Board R3.1: four corrections and two rulings, then Penpot
 Lane: Penpot
 
-The corrections are under "Next action". Two more things were not in the request, and the verdict does not name them. Log each with its picture, so that Lead · Design answers them together with the plates:
-- ember tail lines, where the rule says red only for braking;
-- brightness from the throttle alone, or also from the time spent (open questions).
+The corrections are under "Next action". The two rulings go into the same pictures:
+- The tail lines stay, because the two pairs show the slide, but as dim amber with at most a third of the head lamps' light. Full red only while braking (Lead · Design, 2026-12-22, no. 142). R3.1's drift frames still have them red without the brake.
+- The time spent counts too: the trail is brighter where the car was slow, by at most one stop between fast and slow. The same light on a narrower line is brighter, so width and light tell one story. The throttle keeps its 0.75 stop on top, and the head of the trail stays the brightest place (Lead · Design, 2026-12-22, no. 143).
 
 Then bring the three views into Penpot.
-Done when: the four corrections are in the pictures and measured, the logo or the name TJX reads at 1:1, and the Penpot ids are in `README.md`.
+Done when: the four corrections and the two rulings are in the pictures and measured, the logo or the name TJX reads at 1:1, and the Penpot ids are in `README.md`.
 - Done: no
 
 ### 2. Save the work
@@ -73,7 +73,5 @@ Done when: every closing line is answered, orch-apple-vision has run the panel, 
 
 | Question | Who answers | Since |
 |---|---|---|
-| Do ember tail lines break "red only for braking"? | Lead · Design, with the plates; the verdict on R3 does not name it | 2026-12-22 |
-| A real exposure burns where the car is slow: a point passed at 11 m/s gets 2.2 stops more light than one passed at 50 m/s. The settled rule lights by throttle, so hairpins go dark. Should the time spent count too? | Lead · Design, with the plates; the verdict on R3 does not name it | 2026-12-22 |
 | Do bytes 244 to 255 hold the world position, which way does height run, and what does a rewind do? | a check in the real game | 2026-11-28 |
 | Can the kit get a blend mode that keeps the brighter layer? No request is recorded as sent | Coordinator | 2026-12-01 |

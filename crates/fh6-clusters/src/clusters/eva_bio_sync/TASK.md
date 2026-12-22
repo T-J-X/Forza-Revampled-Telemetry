@@ -23,10 +23,12 @@ Draw board r4 on the page `07 · EvaBioSync`: take the 14 round lamps off, let t
 ### 1. Board r4: every open look in one round
 Lane: Penpot, a review
 - States: rest, build-up, shift, limiter on, limiter off, slide. Shift and limiter differ in more than colour. The gel reaches its full level only from the shift zone on (RL18, note of 2026-12-22).
-- Scope: a zero line and a line at the grip cap on each side; propose them in place of the hexagon frame, since no wave on reference 15 has one. Shading at 3:1 or more. SYNC 56 to 60 px high. A clean fast corner beside the slide, with SYNC worked out both ways.
+- Scope: a zero line and a line at the grip cap on each side; propose them in place of the hexagon frame, since no wave on reference 15 has one. Shading at 3:1 or more. SYNC 56 to 60 px high. A clean fast corner beside the slide.
+- SYNC, in the slide and in the fast corner, comes from the gap between the two traces, no longer from tyre slip: label and picture then say the same thing (Lead · Design, 2026-12-22, no. 235).
+- The culture plate shows in the lit gel. Behind the scope it is plain black, as on reference 15 (Lead · Design, 2026-12-22, no. 236).
 - Marks: the brake mark is not red, and both pedal marks stand clear of the gear. The logo zone comes off the left edge and away from the STEER and CAR labels; the Porsche logo or the name TJX reads at 1:1 on every state.
 - In the same request: references 15 and 19 beside the board, named as the photos that monitor and foil copy, because a part that copies a named photo may use the brighter levels of a recreation once R0 says yes (general answer A of the same ruling file); the compact layout in 1200 x 540, gear at least 72 px and speed at least 36 px high; and a thumbnail sheet beside NeuralCyberSynapse, which the reviewers left NOT ASSESSED.
-Done when: Lead · Design passes r4 and the compact layout in all states, and has picked the SYNC formula and the place of the culture plate.
+Done when: Lead · Design passes r4 and the compact layout in all states.
 - Done: no
 
 ### 2. Plates in two lock runs
@@ -61,18 +63,16 @@ Done when: every closing line is answered, the orchestrator's gate and the six-l
 ## While you wait
 
 - **Recipe:** replace `cell_walls` with one patch per wing, built from `cells.csv`: one foil between two cells, two on the flats, 38 px deep, each wall's foot nearer the gear. Test the mesh: foot 4 px in at the root and 13 px at the tip, walls 1 and 2 px thick, no wall twice. Delete `lamp()`.
-- **`model.rs`, with no `Painter`:** demand, lag, cap, learned gain, gap and both SYNC formulas. Tests: the values of RESEARCH.md section 4, and a weave of 0.5 Hz in grip that stays within 5% of the cap for cars of 1 and of 4 degrees per g.
+- **`model.rs`, with no `Painter`:** demand, lag, cap, learned gain, gap and SYNC from the gap. Tests: the values of RESEARCH.md section 4 without its SYNC line, which is worked out from tyre slip, and a weave of 0.5 Hz in grip that stays within 5% of the cap for cars of 1 and of 4 degrees per g.
 - **`trace.rs`:** a ring of 256 samples written by time. Tests: the same picture at 60, 120 and 144 Hz; blank paper after a step of 0.09 s or more.
 - **The FG1 sheet:** six cells of reference 19 at our size, the `02-natural-aluminium` still beside them, a free place for our render, and the three wall tones under it.
-- **RESEARCH.md:** write "Housing in the wheel delete". Correct 11.9 (the double walls are the flats) and 11.10 (the large figures fill two thirds of their row; one third is right only for the pressure pairs).
+- **RESEARCH.md:** write "Housing in the wheel delete". Correct 11.9 (the double walls are the flats) and 11.10 (the large figures fill two thirds of their row; one third is right only for the pressure pairs). Sections 4, 5 and 11.1 still take SYNC from tyre slip, section 8 puts the culture plate behind the wings, and sections 8 and 11.5 give the scope a 4% grain: correct all three as item 1 has them.
 - **The thumbnail sheet for item 1:** r3 beside the NeuralCyberSynapse board, 480 px wide each, once in colour and once as black shapes.
 
 ## Open questions
 
 | Question | Who answers | Since |
 |---|---|---|
-| SYNC from the gap between the traces instead of tyre slip? With slip, four tyres at 0.9 read 10% over traces that run as one | Lead · Design, with r4 | 2026-12-22 |
-| Does the culture plate show in the lit gel, or behind the scope? The wave field of a monitor is plain black (reference 15) | Lead · Design, with r4 | 2026-12-22 |
 | A fixed 2 degrees per g, or a gain learned for each car? RESEARCH.md section 9, point 4 leaves it open | Orchestrator · Sci-Fi | 2026-11-28 |
 | Does the game's yaw rate match the model's sign and unit? | a real packet from the game, through Orchestrator · Sci-Fi | 2026-11-28 (RESEARCH.md) |
 | How far does the wheel turn (450 degrees is assumed)? | Orchestrator · Sci-Fi | 2026-12-09 (RESEARCH.md) |

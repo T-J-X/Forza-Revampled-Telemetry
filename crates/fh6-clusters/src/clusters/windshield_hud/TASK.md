@@ -13,7 +13,7 @@
 
 ## Next action
 
-Set `THICK` to 0.026 in the blade recipe before the next render, in the same step that brings the rim light under its cap. The ground wall then shows 6.3 to 6.9 px instead of 3, so that its front line, land, dark line and rear line can be told apart. Post one key at 3x beside the edge in `D:\FH6\dashes\windshield_hud\references\09_pzl_ts11_iskra_hud_combiner.jpg`. If it reads as cut glass, render the three keys of both panes: the plates of both views are what Lead · Design asked for next.
+Set `THICK` to 0.026 in the blade recipe before the next render, in the same step that brings the rim light under its cap, and let the edge get thinner towards the ends (item 1). The ground wall then shows 6.3 to 6.9 px at its thickest place instead of 3, so that its front line, land, dark line and rear line can be told apart. Post one key at 3x beside the edge in `D:\FH6\dashes\windshield_hud\references\09_pzl_ts11_iskra_hud_combiner.jpg`. If it reads as cut glass, render the three keys of both panes: the plates of both views are what Lead · Design asked for next.
 
 ## Left, in order
 
@@ -21,7 +21,8 @@ Items 1, 3 and 4 run side by side: the 3070, web research, and Penpot.
 
 ### 1. Blade p4: two panes, three keys each
 Lane: the 3070, a review
-Done when: the three keys of the cockpit pane and of the bonnet pane (1640 x 381 px) match target v2 at 1:1, the bottom edge is under its cap, one sheet shows the edge beside the real glass, P4 is posted, Asset check says PASS (A1 to A12), and Lead · Design's look check of the plates is a yes.
+The edge of the glass is 6.3 to 6.9 px wide at the thickest place, from a pane 26 mm thick, and thinner towards the ends as on real glass. It is judged with the glass plate (Lead · Design, 2026-12-22, no. 135). One thickness all along gives 6.3 px at the crown's centre and 6.9 at the corners, so the recipe has to narrow the wall towards the ends.
+Done when: the three keys of the cockpit pane and of the bonnet pane (1640 x 381 px) match target v2 at 1:1 but for that wider edge, the bottom edge is under its cap, one sheet shows the edge beside the real glass, P4 is posted, Asset check says PASS (A1 to A12), and Lead · Design's look check of the plates is a yes.
 - Done: no
 
 ### 2. Pull request 176: the trail and the keyline text
@@ -40,6 +41,7 @@ Done when: section 10 is on this branch, each answer is in `HISTORY.md`, and fiv
 Lane: Penpot
 The picture in force was drawn on the CPU and its copy on the page is still to come. Bring it in with these points on it, so that the code copies one picture:
 - "64 m" and "β +14°" at 20 px, PREDICTED at 24 px and one weight heavier (Lead · Design, 2026-12-22 09:32 UTC; drawn on look test 5);
+- the rev tape without the faint double of target v2: only the edge of the glass shows two lines; figures and tape stay single and sharp (Lead · Design, 2026-12-22, no. 136);
 - one dimming pad, alpha 150 at most with a 48 px fade, in place of 204, 235 and 242;
 - a rung every 20 m, and the small road level while the car rolls;
 - the engraved marks lit by the violet edge;
@@ -88,5 +90,4 @@ Done when: the signs of yaw rate, roll and world position are checked on a left 
 
 | Question | Who answers | Since |
 |---|---|---|
-| How wide may the blade's edge be? Target v2 says 2 to 3 px; on the real glass it is a band of 2.7% of the width, 36 px on ours. Proposal: 6.3 to 6.9 px, from a pane 26 mm thick | orch-apple-vision now, Lead · Design with the plates | 2026-12-22 |
-| Does the rev tape keep the faint double of target v2 (0.10, 7 px up)? The wedge engraved in the glass is there to remove it. Proposal: only the glass edge has two lines | Lead · Design, with the plates | 2026-12-22 |
+| Does the edge pass on the rendered plate, beside the real glass? Its width is ruled (item 1) | Lead · Design, with the glass plate of item 1 | 2026-12-22 |

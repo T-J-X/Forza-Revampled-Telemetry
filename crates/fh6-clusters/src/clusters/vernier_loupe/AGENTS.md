@@ -45,12 +45,12 @@ You send it back when:
 - **v2 is the design** (coordinator's option 1, 2026-12-08): a fixed loupe as the hero. The sliding loupe, the 1200 px rail, the 13 pods and the round gear lens are gone.
 - **The magnification is real:** the loupe refracts a detail plane by the contact magnifier's law, x2.5 at rest, swelling to n squared (x3.13) over the last 300 rpm before the shift point. n is 1.7682.
 - **The print reads to 10 rpm:** tape ticks every 100 rpm, and a vernier of 10 divisions over 9.
-- **The ring stays outside the glass,** as the loupe's lit bezel (Lead · Design, 2026-12-15). That ruling counts its 42 px strobe limit by the width of the lit stroke; a later rule for every dash is stricter (see The rev limiter).
+- **The ring stays outside the glass,** as the loupe's lit bezel (Lead · Design, 2026-12-15). That ruling also let the whole ring strobe; this part is replaced (see The rev limiter).
 - **The loupe is the only large round lens.** The small lens of the G zone stays.
 - **In the compact box the gear is the hero,** at cap 168; the loupe's rpm comes second (Lead · Design, 2026-12-22).
 - **The Cyclops's second print size is given up** (Lead · Design, 2026-12-15): nothing of the print shows outside the loupe. Its polished step stays, as a thin lit bevel round the loupe.
 - **Lead · Design's calls of 2026-12-16,** not yet in code:
-  - the rpm in the loupe is the hero: white, at least 7:1
+  - the rpm in the loupe is the hero: white, at least 7:1; its light has a limit in cruise and at idle ([TASK.md](TASK.md), item 1)
   - the speed and gear glass get rounded bevels, with a radius equal to today's cut, and no chrome catch at a corner
   - the gear numeral swaps in place, and a ripple in its glass carries the upshift
   - the "G" is 24 to 28 px, 8 to 10 px from its lattice
@@ -77,7 +77,7 @@ As coded on the branch. The ring runs 270 degrees clockwise from the lower left.
 
 The panel's three open points: the gear echo is drawn twice and tints the hood digit; one frame at the upshift has the ring lit with the echo off; the step from build-up to shift is small.
 
-The shared rule of 2026-12-22 (section 4, line 3) is not met: it allows one strobing piece of at most 42 px, where the fill ends, dark until the limiter. The coded ring strobes whole and is already lit at the shift. Proposal for the fix board: only the last 8 degrees of the ring strobe, white-hot (30 px at R 212, 42 with 6 px of glow at each end), and the rest holds still. Lead · Design decides ([TASK.md](TASK.md), Open questions).
+The shared rule of 2026-12-22 (section 4, line 3) is not met: it allows one strobing piece of at most 42 px, where the fill ends, dark until the limiter. The coded ring strobes whole and is already lit at the shift. The fix board takes the new rule: only the last 8 degrees of the ring strobe, white-hot (30 px at R 212, 42 with 6 px of glow at each end), and the ring holds steady (TASK.md, item 1).
 
 ## What must be recognisable
 

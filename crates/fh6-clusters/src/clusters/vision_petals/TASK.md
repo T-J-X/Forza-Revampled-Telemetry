@@ -13,7 +13,7 @@
 
 ## Next action
 
-Wait for all five jobs of run 51044524088 (`gh-check.sh`); lint has to be green this time. Answer N6 in Orchestrator · Abstract's mailbox with the commit and the names of the tests, and name the violet shift light in the same row: `b835fc5d` gives it to every brand that flashes white or red, and no board shows that. Then item 1 on exactly that head.
+Wait for all five jobs of run 51044524088 (`gh-check.sh`); lint has to be green this time. Answer N6 in Orchestrator · Abstract's mailbox with the commit and the names of the tests, and name the violet shift light in the same row: from the next board on it is the shift light on every car, never the brand's flash colour (shared rules, section 4). `b835fc5d` gives it only to a brand that flashes white or red, and no board shows it yet. Then item 1 on exactly that head.
 
 ## Left, in order
 
@@ -36,7 +36,8 @@ Lane: Penpot, a review
 First N5, then one row under it with everything else that can be seen, the Watch and the lens proof beside it:
 - N5: place the gear from the ring's centre on every board, where it is 4 to 11 px off today; draw the limiter in N, 1st and 2nd (three segments) and in top gear (the crown alone); give the gears sheet the gap at the crown; export the whole set again as v3.2;
 - the petals in the chosen cut and in their order, each bevelled, each ring broken at the bevel;
-- the speed dome and the G level with a still highlight of 0.35 at most, and a ball or a bubble;
+- the speed dome and the G level with a still highlight of 0.35 at most;
+- in the G level a ball, not a bubble, with the sign all dashes share (Lead · Design, 2026-12-22, no. 257);
 - the pool as it is and, beside it, with its colour running across the flower;
 - the compact layout as a board of its own, drawn new in the binnacle's 1200 x 540 box on a frameless pane; if it is late, the rest does not wait for it;
 - gears 1, 2, 3, 6 and 10 at the shift point, and this dash beside VernierLoupe, FaradayMandala and KineticLiquidMetal.
@@ -50,6 +51,7 @@ The rings are right after item 1. What is left is the petals themselves.
 - **The cut** of the board. Each ring ends at the bevel's inner edge, 3 px inside the rim (`Lens::edge` in `lines.rs`). With 28 px on 10 the ring ends there by itself, at 107.7 px. With 58.5 px and no base it would run back to its own place at the rim and show no break.
 - **The bevel and the order.** `above` in `lines.rs` holds the order: draw the petals by it too. Each bevel is a `Piece::arc`. The stretch of it that lies under a higher petal is an arc of its own, bent and at 0.845 of the light. That needs no new glass layer. Split the petals into three layers by group only if the crescents still seem to lie side by side, and time it first: two layers took 0.472 ms at the shift with five petals, and the limit is 0.5 ms.
 - **The still domes.** Less key light on the speed dome and the G level.
+- **The G level's ball** (item 3) in place of the bubble. Its sign in `update` stays as it is.
 
 Done when: 3x crops at cruise and at the shift show at every crossing which petal is on top, each ring broken cleanly at each rim, and nothing behind the numeral; no dome reads as a drawn circle beside the lens proof; Orchestrator · Abstract has passed the direction check; and Lead · Design has said yes to the petals' rims on this render.
 - Done: no
@@ -84,5 +86,4 @@ Done when: every closing line is answered, the gears sheet and the siblings shee
 | Question | Who answers | Since |
 |---|---|---|
 | Which cut: 28 px on 10 as settled (1.04 times), or 58.5 px with no base, which gives the 1.14 times the board draws? This page suggests the second: more bend, and the outer 43 px of a petal mirror the studio, not 17. | Orchestrator · Abstract, at R0 of item 3 | 2026-12-22 |
-| The G level's bubble runs like a ball. Draw a ball and keep the sign all dashes share, or keep the bubble and turn the sign? This page suggests the ball. | Lead · Design | 2026-12-22 |
 | May the pool's colour run across the flower, as on the Watch, under glass that stays clear? | Orchestrator · Abstract, at R0 of item 3 | 2026-12-22 |

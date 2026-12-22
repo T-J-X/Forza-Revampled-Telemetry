@@ -10,7 +10,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 | Board round 2 | `kit-and-prebuild-reuse-gate`, `fh6-hmi-design-rules`, `penpot` MCP on one writer | Compute the field at 4K from the tray's stones and place it as one PNG with `import_image`; keyhole, rim, gear, speed and power are live Penpot shapes |
 | Board check | `fh6-visual-review`, `driver-glance-and-motion-audit` | Arms at +0.5 and −0.21 g on a blurred sheet; one frame in the middle of a turn; cockpit and hood both |
 | ComfyUI asset | `comfyui-hero-textures` | The panorama in the last row of the Blender plan, before the plates |
-| Code | `rust-best-practices`, `instrument-motion` | Vogel field, angle spring, lit order, contrast rule and flash count in a file without the painter |
+| Code | `rust-best-practices`, `instrument-motion` | Seed field, angle spring, lit order, contrast rule and flash count in a file without the painter |
 | Verify | `driver-glance-and-motion-audit`, `optical-oled-physics-audit`, `fh6-visual-review` | Slalom at 60, 120 and 144 Hz, held shift, held limiter |
 
 ## Blender plan
@@ -37,10 +37,9 @@ All live constants here are a proposal until the code has them. `Signals` alread
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
 | Divergence angle | `g_lat`, clamped to ±3 g | ±0.03 g deadband; one critically damped spring, period 0.40 s, 95% there in 0.30 s (RESEARCH 4.5); at most 2 g a second; snaps to the live value after a gap of 0.09 s | sprite positions, always drawn from the highest n down | to build |
-| Contrast of a lit stone | its own speed on its circle: r·n times the angle's rate | 0.25 up to 50 px/s, 0.09 from 100 px/s on, a straight line between; the bed between the stones takes up that light, so the lit field keeps its mean | level of the lit pass; the bed is one soft mask of the field under the stones, tinted | proposal, needs R0 |
-| The same, second option | the held angle | held until the G is 0.1 g away, then the whole field cross-fades to the new angle in 0.25 s and nothing slides | two fields, faded | proposal, needs R0 |
+| Contrast of a lit stone | its own speed on its circle: r·n times the angle's rate | 0.25 up to 50 px/s, 0.09 from 100 px/s on, a straight line between; the bed between the stones takes up that light, so the lit field keeps its mean | level of the lit pass; the bed is one soft mask of the field under the stones, tinted | ruled, with no cross-fade; the flash count proves the numbers (TASK.md, item 2) |
 | Turn of a stone | its place, n·α | the nearest of sixteen baked turns; the rest, at most 5.6°, with `Painter::rotate_about`, so that the long corner never jumps | `ImagePaint` with `uv` | to build |
-| Spacing | `g_long`, clamped to ±1 g | c·(1 + 0.06·g) on the same spring | sprite positions | to build |
+| Spacing | `g_long`, clamped to ±1 g | the whole spacing times (1 + 0.06·g), on the same spring | sprite positions | to build |
 | Lit seeds | rpm | rank among the visible seeds from the highest n down, so the light comes in from the two tips to the gear; one seed of hysteresis; each fades up in 80 ms and lands exactly on its level | each stone whole before the next: its unlit picture, then its light with the level in the alpha, both `BlendMode::Normal`. One `Add` pass over the field would pile up 3 to 4 times on a spoke | to build |
 | Seed brightness | throttle | smoothed over 0.10 s, between 20 and 35% of the gear | lit pass | to build |
 | Rim fill | rpm to `limiter_rpm` | the token ribbon spring, 0.070 s, damping 0.9, with feed-forward and the three rules of `instrument-motion` section 3 (`LimiterHold` in `porsche_analog/readout.rs` is private: copy it with its test) | kit over the plate | to build |
@@ -54,12 +53,12 @@ All live constants here are a proposal until the code has them. `Signals` alread
 
 At steady speed on a straight road nothing moves and `animating()` is false.
 
-The two flash rows come from a simulation of 2026-12-22 on both fields: 31 px round stones, all lit (the lozenge has 6% more area), this spring and cap, a step to 1 g and a 0.8 g slalom at 0.5 Hz, steps of 0.10 counted in any one second, the worst circle of 331 px. Of that circle 90 to 98% flashed more than three times without a remedy, at most 4% with the first option, and none with the second (cockpit only). The 5 px glint of the unlit stones alone stays at 2%.
+The contrast row comes from a simulation of 2026-12-22 on both fields, with c·√n: 31 px round stones, all lit (the lozenge has 6% more area), this spring and cap, a step to 1 g and a 0.8 g slalom at 0.5 Hz, steps of 0.10 counted in any one second, the worst circle of 331 px. Of that circle 90 to 98% flashed more than three times without a remedy, and at most 4% with this one. The 5 px glint of the unlit stones alone stays at 2%. The spacing that grows makes the rim faster, so count again (TASK.md, item 2).
 
 ## Reuse
 
 - `common::HeroGear`, `TabularSpeed`, `VirtualLight`, `logo_zone`, and `ShiftLights` for its latch only.
-- `ImagePaint` with a `tint` for every seed: 210 to 230 stones a view in three or four images each, far under the kit's limit of 16,384.
+- `ImagePaint` with a `tint` for every seed: 210 to 230 stones a view with c·√n, more with the spacing that grows, in three or four images each, far under the kit's limit of 16,384.
 - FaradayMandala's branch (PR 25) for a rim that carries the revs and the 42 px strobe after its lamp row was removed.
 - The prebuild kit in [assets/clusters/golden_angle/prebuild/](../../../../../assets/clusters/golden_angle/prebuild/README.md): the sparkle map only, and only if the tray looks better with it.
 

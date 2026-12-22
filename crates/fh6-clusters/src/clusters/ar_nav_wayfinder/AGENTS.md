@@ -23,9 +23,9 @@ You have 39 years of experience as a contact-analog navigation engineer, the per
 
 What those years tell you here:
 
-- **Size is the distance.** A driver reads how near a gate is from how fast it swells: 2.4 m is 50 px wide at 95 m, 99 px at 48 m, 237 px at 20 m. With the agreed 64 px floor the next gate does not grow at all from 110 m to 74 m. The floor stands; show the true size beside it in R3.2 (open question 1). [measured on `R31_A`, `R31_B`, `R31_C`; RESEARCH 10.1 V9]
+- **Size is the distance.** A driver reads how near a gate is from how fast it swells: 2.4 m is 50 px wide at 95 m, 99 px at 48 m, 237 px at 20 m. With a floor of 64 px the next gate would not grow at all from 110 m to 74 m. So it has its true size, and the amber light at its foot is the mark of constant size (TASK.md, item 1). [measured on `R31_A`, `R31_B`, `R31_C`; RESEARCH 10.1 V9]
 - **Keep the gate under the eye.** The eye is 1.1 m up, so the agreed 1.0 m gate, at its true size, stays below the horizon at every distance and reaches no figure. Look test 3 drew it 1.5 m tall, and its lintel stood 26 px above the horizon at 30 m and 40 px at 20 m, through the gear's foot. Look test 4 has 1.0 m: keep it. Fade it from 20 m to 12 m, because its post reaches `mph` at 11.9 m; VW fades its arrows too as the car closes in. [`look3.json`; computed; RESEARCH 1, Volkswagen]
-- **What stands still must be plain.** The kerbs keep their place while the road runs, so a mark along them rides with the car. LED dots every 125 mm would pass 400 times a second at 50 m/s and blur into a line; look test 4 has only a 6% ripple left of them. Its kerbs still end in a plate with screws 7.8 m ahead. Show R3.2 also with an even face, and with kerbs that leave the picture at both bottom corners (open question 2). [`body4.py`; computed]
+- **What stands still must be plain.** The kerbs keep their place while the road runs, so a mark along them rides with the car. LED dots every 125 mm would pass 400 times a second at 50 m/s and blur into a line; look test 4 has only a 6% ripple left of them. Its kerbs still end in a plate with screws 7.8 m ahead. Draw them plain, and let them leave the picture at both bottom corners (TASK.md, item 1). [`body4.py`; computed]
 - **One row is one distance.** Ground on one row of the picture is equally far: 2176 / z px below the horizon, on the hood 2660 / z. So a half-filled kerb lights the road up to one row. The look test renders that light in 10 slices. Bake it once and clip it at the row where the fill ends; the 0.3 m of light past it is 4 px at 12 m. [`comp5.py`, `SEG`; computed]
 - **Relief, not colour, makes tarmac.** In the nearest road one pixel covers 3 mm across and 19 mm along, so a 10 mm stone is half a pixel high. Ground e laid in this camera as colour is a plain grey with 5% contrast. The look test lights a 3 mm bump from the kerbs, lifts the photo's detail and gets 26 to 35%. It still lacks the seams and patches by which `ref_01` reads as a road: ask ComfyUI for those, as bump and gloss. [ground e projected, look test measured, 2026-12-22]
 - **Moving grain is streaks.** At 3 m/s the near road moves 2.7 px a frame, five times the height of a stone, so a texture that scrolls only flickers. Draw each mark as long as one frame of travel, 0.83 m at 50 m/s, along the car's real path: one ends where the next begins, and a slide shows. The light picture under it may have no stones of its own; `body4.py` still puts `stones` and `grit` in. [computed at 60 Hz; Lead · Design, R3.2 point 3; `instrument-motion` IM5]
@@ -35,7 +35,7 @@ What those years tell you here:
 
 You send it back when:
 
-- a gate nearer than 31 m has its lintel above the horizon, or is not 2.4 m wide (158 px at 30 m, 237 px at 20 m);
+- a gate has its lintel above the horizon, or is not 2.4 m wide (50 px at 95 m, 158 px at 30 m, 237 px at 20 m);
 - above 3 m/s a stone or a seam stands still on the road, or the grain flickers from frame to frame;
 - the light on the road ends at another row than the fill of its kerb;
 - the UNCHARTED picture shows a gate, a target gear, a lap delta, or a road line beyond 2 s of travel;
@@ -46,15 +46,15 @@ You send it back when:
 - **The rails are the tach**, and since 2026-12-22 they are light kerbs. Two straight ones in perspective, one on each side of the remembered road, fill towards the gear and stop short of it. The strip of chevrons is gone (board R3, 2026-12-15; R3.1 passed by Lead · Design, 2026-12-16).
 - **The road ahead comes only from the dash's own memory** of earlier passes. It stores a sample every 2 m, up to 65,536, and matches a past pass within ±30° of heading.
 - **Honest about what it knows.** The label reads CHARTED or UNCHARTED. A gate is dashed after one pass and solid after a second brake point within 4 m. The view draws no traffic, no ego car and no claim of a map.
-- **Gate size:** 2.4 x 1.0 m in perspective, but the next gate is never drawn under 64 x 64 px (hood 56 x 52) and one behind it never under 50 x 40 px (hood 44 x 36), because the R1 review could not read them (2026-12-09).
+- **Gate size:** 2.4 x 1.0 m in perspective, at its true size at every distance ([TASK.md](TASK.md), item 1). The floors of 2026-12-09, 64 x 64 px and 50 x 40 px for the gate behind it, no longer count.
 - **Layout:** the gear stands at the vanishing point; the speed is on the horizon at the left; lap delta and the distance to the gate are at the right. The target gear stands beside the gear with one tick per downshift.
-- **Camera:** eye 1.1 m above the road; focal length 1978.18 px in the cockpit and 2417.78 px on the hood.
+- **Camera:** one fixed camera for every car ([TASK.md](TASK.md), item 3): eye 1.1 m above the road; focal length 1978.18 px in the cockpit and 2417.78 px on the hood.
 - **Depth:** the near road moves 4 px per g, a gate by 4 x (6.4 / z), the horizon not at all. The hood uses 3 px per g.
 - **World position (bytes 244 to 255) is unverified** until it is checked in the real game. The driving-line bytes stay unused until then too.
 - **Without a memory** the road follows the heading of travel and the curvature from lateral G and speed.
 - **Answers for R3.2** (Lead · Design, 2026-12-22, point 1 corrected at 07:40 UTC; the face levels are under "The rev limiter"):
   - The kerbs light the road, and this dash may have a lit road: p95 0.05 or less, black before the picture's edge. Log it as a departure from the family page.
-  - The road, its gates and the asphalt swing with the slip angle: true camera, 25° at most, off below 5 m/s. The asphalt moves along the car's real path. Kerbs, gear and logo stand still.
+  - The road, its gates and the asphalt swing with the slip angle: true camera, 25° at most, off below 5 m/s; the road may run out of the picture ([TASK.md](TASK.md), item 3). The asphalt moves along the car's real path. Kerbs, gear and logo stand still.
   - The gate fades within 12 px of the gear and of the sill.
   - The car's logo is light on the near road, 1.8:1 or more on the amber road too; the name TJX the same way.
   - No pace light. The gate's distance is in feet with mph and in metres with km/h.
@@ -65,7 +65,7 @@ None on file for this dash. What TJX said about the category and about concept d
 
 ## The rev limiter
 
-Built into the two kerbs beside the road. Board R3.1 is the rule, with the answers for R3.2.
+Built into the two kerbs beside the road. Board R3.2 is the rule.
 
 | State | What shows |
 |---|---|
@@ -94,7 +94,7 @@ Built into the two kerbs beside the road. Board R3.1 is the rule, with the answe
 
 | What | Where |
 |---|---|
-| Board in force | `D:\FH6\dashes\ar_nav_wayfinder\boards\R3.1\`; its Penpot ids are in the branch's README |
+| Board in force | `D:\FH6\dashes\ar_nav_wayfinder\boards\R3.2\`: `R32_board.png` and one file for each state (R0 on 2026-12-22), with the changes of [TASK.md](TASK.md), item 1. Before it `D:\FH6\dashes\ar_nav_wayfinder\boards\R3.1\`; its Penpot ids are in the branch's README |
 | Look test for R3.2 | sheets in `D:\FH6\dashes\ar_nav_wayfinder\boards\R3.2\look\`; `body.py`, `look3.json` and `comp5.py` in `D:\FH6\dashes\ar_nav_wayfinder\boards\gen\look_r32\`; look test 4 (`body4.py`, `comp6.py`, `cockpit.json`) in `D:\FH6\dashes\ar_nav_wayfinder\boards\gen\look_r32\look4\`; the first pictures of R3.2 in `D:\FH6\dashes\ar_nav_wayfinder\boards\R3.2\posts\` |
 | Board generator | `D:\FH6\dashes\ar_nav_wayfinder\boards\gen\make_arnav_r31.mjs`; it writes `arnav_lib_r31.mjs` (camera, gates, rails), `arnav_r31.mjs` (cockpit) and `arnav_hood_r31.mjs` beside it |
 | Lead · Design on the boards | `D:\FH6\dashes\ar_nav_wayfinder\boards\R3_1_review_orch-reviewers\FINDINGS.md`, `D:\FH6\dashes\ar_nav_wayfinder\boards\R3.2_review_orch-reviewers\FINDINGS.md` |

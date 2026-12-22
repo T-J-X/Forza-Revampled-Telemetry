@@ -27,7 +27,7 @@ The ring is one `Part::lathe` with a material slot for each band, listed from th
 | Inner wall, 105.5 to 104 px | `mat::matte`, black | 8 px deep, so that the gear stands in a well | none | missing | a wall you can see, not a 1 px circle |
 | Pad face | no render: `#000000`, drawn live under the numeral | none | none | code | the numeral sits on pure black, and every gear from R to 10 clears the wall by 5 px or more |
 | Wing light, left and right | the same ring, lit by a sheet of light where each wing stands, one pass for each | rendered in white and tinted live with the wing's colour, because the palette can change it; faded in with the figure | none | missing, proposal | the rim picks up the wing nearest to it |
-| Room | a dark laboratory with one tall window and one narrow strip lamp | what the land mirrors | ComfyUI panorama, 4096 px | missing; proposed instead of the brief's grain plate at 2% | the window keeps its straight edges in the land |
+| Room | a dark laboratory with one tall window and one narrow strip lamp | what the land mirrors | ComfyUI panorama, 4096 px | missing; it takes the place of the brief's grain plate at 2% (TASK.md, item 3) | the window keeps its straight edges in the land |
 
 Exposure -4.5 with a knee from 0.12 to 0.35, four `Light::soft` round the ring (`film-grade-hardware`, steps 1 and 3), one key at rest and two for the G-swing, `.scaled(2.0)`. The wings are light, so the ring hides them and never throws a shadow on them. The eyes need no sprite: `Painter::glow` draws them, with a sigma that keeps the glow inside 42 px.
 

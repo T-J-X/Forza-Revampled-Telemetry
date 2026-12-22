@@ -26,7 +26,7 @@ Lane: Penpot, a review
 | A. Rev limiter | rest, build-up, held shift and limiter at 1:1 and as squints; the shift point at 0.80, 0.90 and 1.00 of the OSD; no blade | RL1 to RL22; ring 15 alone has the shift colour; shift and limiter differ in a still in all three limiter styles; no pods; the wing track shows the shift zone at 0.18 or less |
 | B. Depth | the drift state at -1 g and at +1 g, laid over each other | rings, wings, pane and puck each move by their own amount; horizon and puck's line lean the same way; wing tips and ring 15 no longer meet |
 | C. Reading | one rpm scale, its steps growing from 25 px at the pane to 47 px at the tip; labels at 28 px cap; the idle 0 centred; a clear zone for the logo, crossed by no ring; the corner diagonals gone, or with data | MPH, the rpm label and the logo at 4.5:1 (today 1.9 to 2.7:1), with the contrast table on the sheet; the Porsche logo or the name TJX readable |
-| D. Glass | pane, wing and puck at 1:1 and 3x beside film still `06-white-ceramic-G05692.png`: solid core, a puck that hides what is behind it, and the pane twice: straight sides, and sides with a bow of 18 px | no side of the pane has one brightness from corner to corner |
+| D. Glass | pane, wing and puck at 1:1 and 3x beside film still `06-white-ceramic-G05692.png`: solid core, a puck that hides what is behind it, and the pane three times: straight sides, sides with a bow of 18 px, sides with a bow of 8 px. The bow has its yes, and so has the lower even base of the family's horizon ring in this dash's own studio map; draw both beside the straight pane. A visionOS window is the model: the bow may be felt in the light, never seen as a bulge. Lead · Design chooses there by eye (Lead · Design, 2026-12-22, no. 134) | no side of the pane has one brightness from corner to corner |
 | E. Compact | the 1200 x 540 box over the GT-R and the Subaru at 1:1; gear cap at least 168 px, speed at least 84 px and Saira 500 or heavier (the thin one failed at 3.8:1) | gear at 7:1 and speed at 4.5:1 at the GT-R's scale |
 
 Section 6.3 of the rev-limiter spec keeps the blade's cells and strobes them as one bar. The rulings of 2026-12-16 and 2026-12-22 are newer and win.
@@ -70,5 +70,5 @@ Done when: every finding of issue 98 is answered in `HANDOVER.md`, the panel has
 
 | Question | Who answers | Since |
 |---|---|---|
-| May the pane's sides bow by 18 px, where a visionOS window has straight ones, and may this dash's own studio map lower the even base of the family's horizon ring? Together they end the even outline | Lead · Design, with sheet D | 2026-12-22 |
+| Which pane does the dash get: straight sides, a bow of 8 px or a bow of 18 px? | Lead · Design, by eye, on sheet D (item 1) | 2026-12-22 |
 | Part 2 of `claude/limiter-style` gives the blade's pods a new limiter picture, with a board, an R0 and a change panel of its own. This rework deletes the pods. May part 2 leave this dash out, and may the panel of the rework answer for the car-aware revs as well? | Project Lead | 2026-12-22 |
