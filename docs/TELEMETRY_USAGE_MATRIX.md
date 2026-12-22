@@ -197,7 +197,7 @@ and peak power. The receive thread counts them (`fh6_core::trip`), so they reach
 | `GtrNismoMfd` | GT-R Nismo MFD | `rpm`, `max_rpm`, `gear`, `speed` |
 | `SimInputTrace` | Sim Input Trace | `rpm`, `max_rpm`, `gear`, `speed` |
 | `LorenzButterfly` | Lorenz Butterfly | `rpm`, `max_rpm`, `gear`, `speed` |
-| `AmgMbuxClassic` | AMG MBUX Classic | `rpm`, `max_rpm`, `gear`, `speed`, `tyre_temp`, `fuel` |
+| `AmgMbuxClassic` | AMG MBUX Classic | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `tyre_temp`, `fuel` |
 | `SuminagashiMarble` | Suminagashi Marble | `rpm`, `max_rpm`, `gear`, `speed` |
 | `T50Floodlit` | T.50 Floodlit | `rpm`, `max_rpm`, `gear`, `speed` |
 | `HakosukaS20` | Hakosuka S20 | `rpm`, `max_rpm`, `gear`, `speed` |

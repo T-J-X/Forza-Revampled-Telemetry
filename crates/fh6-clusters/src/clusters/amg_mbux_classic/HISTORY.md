@@ -48,3 +48,11 @@ The dials were measured off photos 01 and 02 and drawn again: 261° sweeps, a th
 
 ### 2026-12-22 · Board v3.5 in code
 `bb53a7da` and `0b23131b`: the parts that are light or print, in `geom.rs`, `lights.rs`, `hands.rs`, `page.rs` and `draw.rs`. They replace build 1 and build 2 of board v3.3. Plates v3 left git with the code that loaded them.
+
+### 2026-12-22 · First full check on GitHub
+Run 51036380011 (`0b23131b`) found three faults, and a line by line comparison with the board generator a fourth. `33ebfddb`, `db43c947` and `75e58ff8` fix them:
+- The face plate's ground ended 0.3 px inside the ring's inner edge. The entry "Plates v4 recipe" above is wrong there: run 51026782931 only built the tool, and this recipe test was red until `33ebfddb`.
+- Two fresh builds drew different figures, because a figure's cell came from letters that load during the first frames. It now comes from the font's own file.
+- The review trip read 8.6 mi where the board reads 8.7: the page cuts the tenths off as an odometer does, and the shared review value lay just under 8.7. That value is now 14,002 m (it travels with PR 178).
+- The 9 beside the limiter's block stood 11 px too far out. `geom::rev_numeral` moves in a figure that would touch the block or the red zone, at any limiter.
+- `race_on` joins the dash's row in `docs/TELEMETRY_USAGE_MATRIX.md`: the needles stand in place at once when a race starts or stops, as the motion rules ask.
