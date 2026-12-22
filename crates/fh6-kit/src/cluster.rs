@@ -666,6 +666,18 @@ pub trait Cluster {
         false
     }
 
+    /// Whether this one build serves every view. When the driver changes the camera and the new
+    /// view shows the same dash, the host then keeps it, with whatever it remembers (a trace, a
+    /// trail, a lap), and only [`FrameInput::view`] and [`Layout::view`] change. A dash that
+    /// says `false` is built again.
+    ///
+    /// Say `true` only if `update` and `draw` read the view each frame and nothing was loaded
+    /// for one view alone. A view that shows nothing (a chase camera without its HUD) is not
+    /// updated, so check the packet's timestamp for the time that went by.
+    fn keeps_over_view_change(&self) -> bool {
+        false
+    }
+
     /// The zone of the dash's rank-4 figure in local px under `layout` (the rect its `Geom` table
     /// names for `layout.view`), or `None`. Only a Psychedelic or Abstract dash names one:
     /// `preview-export` measures its colour budget outside this zone, where the colour law of

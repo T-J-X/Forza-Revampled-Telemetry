@@ -218,6 +218,7 @@ impl Needle {
 - `Spring` is closed-form (period `T`, damping `zeta`): exact at 60/120/144 Hz, any `dt`. Use the tokens' springs (`needle`, `ribbon`, `snap`, `fast`, `light`, `gBall`, `fluidSlosh`, ...). `update_tracking(target, target_rate, dt)` adds feed-forward so a climbing needle lags less than one 60 Hz frame.
 - `Smoothed<T>` (f32, Vec2, Color) for noisy channels; `Hysteresis` for the speed digit (changes only when the value moves by 0.6); `Easing` (tokens' M3 curves, 256-entry LUT); `Tween`; `Strobe::LIMITER` (10 Hz, 50%) and `Strobe::breath` for reduced-flash mode.
 - Animate only from `FrameInput::dt` and `t`, never a wall clock. Return `true` from `Cluster::animating` while something still moves without new telemetry, so the host renders between packets.
+- A dash is built again on every camera change, so what it remembers is lost. One that draws its own past (a trace, a trail, a lap) returns `true` from `Cluster::keeps_over_view_change`: when the new view shows the same dash, the host keeps the build and only the view changes. It must then read `FrameInput::view` and `Layout::view` every frame and load what every view needs in `make`.
 - Ready-made components with token motion: `fh6_clusters::common::{ShiftLights, GearGlyph, SpeedReadout, VirtualLight}`.
 
 ## 7. Effects
