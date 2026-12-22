@@ -78,7 +78,7 @@ Run as `fh6-visual-review` steps 1 to 6 with the six-lead panel (TJX, 2026-11-29
 ## Changes from the real display and from the brief
 - No bottom band (fuel, range, time, temperatures, telltales, the R N D P stack) and no assistance icons: no telemetry. The space goes to the logo zone.
 - No maker's mark: the logo zone shows the car's brand or the driver's custom name.
-- No upshift strip (TJS 09:52); the shift cue is the walls in the red gate, which burns steady. Nothing strobes.
+- No upshift strip (TJS 09:52); the shift cue is the walls in the red gate, which burns steady. Nothing strobes. (Until 2026-12-22; see "Limiter look" below.)
 - Speed bolder and larger than the real thin numeral (TJS 09:12).
 - `M` tag in the palette's primary, not literal yellow.
 - The catalog brief's round rev counter with wings is the first-generation display; the second generation (the target) is the tunnel, so the tunnel wins (CATALOG: "where the frames and this brief disagree, the frames win").
@@ -231,16 +231,16 @@ Branch `claude/revs-adopt-11` (the coordinator, relaying TJX's order: the shippe
 
 - The red gate starts at the car's shift point (`sig.shift_rpm`, RL15; the scale's measured share only when no shift point is known) and releases 120 rpm under it (tokens' hysteresis, was 100); under `no_shift_cue` only the limiter lights it.
 - Form unchanged. Goldens rewritten on lavapipe: all four (`AmgMbuxSupersport_01`..`04`: the red gate's start mark moves to 8,439 rpm). Crop pairs: `D:\FH6\dashes\amg_mbux_supersport\review\revs-adopt\`.
-- Owed (spec 6.x form items, not done): the cap flare and grey past the limiter, the gear's shift cue.
+- Owed (spec 6.x form items, not done): the cap flare and grey past the limiter. The gear's shift cue came with the limiter look.
 - Shared code in the same pass (commit 374b7f35 and the fmt pass after it): a learned or limiter-only shift point is capped at `0.985 x limiter - 120 rpm` (`fh6_kit::auto_shift_cap`), so a steady shift state always comes before the limiter state; a profile or OSD Manual shift point keeps the driver's number (0.985 clamp only), and the 0.97 fallback is unchanged. `ShiftLights::update_split` shows no stage and no shift lamp under `Signals::no_shift_cue` (RL17) but still strobes on the limiter; `LimiterCue` is not gated by it (the limiter still shows).
-- Owed, not done in this pass: the Penpot before/after board (step 2 of the Project Lead's order) and Lead · Design's R0 on the adopted dash; the six-lead review panel did not run on this change. PorscheAnalog's adoption belongs to its rework branch `claude/rework-porsche_analog`.
+- Order: the code came first. No Penpot board was drawn before it; Lead · Design's R0 passed on finished frames on 2026-12-22 at 11:03 UTC, and the six-lead panel is the change panel below. PorscheAnalog's adoption belongs to its rework branch `claude/rework-porsche_analog`.
 - The telemetry matrix row is unchanged: the gate probes packet inputs, and the dash reads the same ones (`limiter_rpm`, `shift_rpm` and `on_limiter` come from `max_rpm`, `rpm`, the car's profile and what was learned); `dash_gates` is green.
 
 ## Limiter look (2026-12-22)
 
 Branch `claude/limiter-look` (PR 222), by the coordinator. Until now the shift and the limiter looked the same, and Lead · Design's R0 of the car-aware revs asked for a picture of its own for each.
 
-- **Shift:** the ring round the gear, the frame's rim and the gear burn white, steady. The white is the AMG family's shift colour, never the car brand's. In the top gear nothing turns white.
+- **Shift:** the ring round the gear, the frame's rim and the gear burn white, steady. The white is the AMG family's shift colour, never the car brand's. In the top gear nothing turns white at the shift point; on the limiter the gear does, as in the other gears.
 - **Limiter:** both mouths turn red, the slot between the walls and the rim fills with red dots, and one cell a side flashes white-hot at the limiter mark, as the driver chose: strobe, breath or steady. All else holds for 0.5 s after the last limiter frame.
 - **Everywhere:** the tips of the fire burn deep orange, never red.
 - **R0:** the board passed at 13:58 UTC ("five times yes"), the frames from the code at 14:34 UTC ("Three times yes"). Both are in `D:\FH6\orchestrators\reviewers\limiter-style\board\supersport_review_lead-design\FINDINGS.md`.

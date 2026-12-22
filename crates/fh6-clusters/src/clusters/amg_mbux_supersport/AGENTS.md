@@ -75,8 +75,8 @@ The fire walls themselves, in the tunnel. Left is what is built, right is what t
 |---|---|---|
 | Rest | the red gate stands at the shift point at 0.8 of its light; the wall tips burn deep orange, never red | one dim red area from the shift point to the last tick |
 | Build-up | the walls travel from the far mesh to the viewer with the revs | keep |
-| Shift | the gate burns steady with a wide red glow; the ring round the gear and the frame's rim light white, and the gear moves 0.85 towards ink; lets go 120 rpm lower | keep |
-| Limiter | ring and rim turn red, the slot between the walls and the rim fills with red dots, and one cell of it a side flashes white-hot at the limiter mark (27 x 34 px); in top gear only this lights up | keep |
+| Shift | the red end burns steady, close round its lines; the ring round the gear (11 px, inwards) and the frame's rim light white, and the gear moves 0.85 towards ink; lets go 120 rpm lower | keep |
+| Limiter | ring and rim turn red, the slot between the walls and the rim fills with red dots, and one cell of it a side, in the same dots, flashes white-hot at the limiter mark (27 x 34 px); the walls rest where the engine's bounce peaks while the driver is on the throttle; in top gear only this lights up | keep |
 
 How the real display behaves on its limiter was never seen in a source.
 
