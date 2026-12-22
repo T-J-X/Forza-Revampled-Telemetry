@@ -66,7 +66,7 @@ pub const PORT_R: f32 = 37.0;
 /// The screen's opening; its top is an arc that falls 20 px to the corners.
 pub const SCREEN: [f32; 4] = [-221.0, -266.0, 442.0, 426.0];
 /// The crossbar's top and bottom edges.
-pub const CROSSBAR: [f32; 2] = [-180.0, -169.0];
+pub const CROSSBAR: [f32; 2] = [-182.0, -167.0];
 /// The screen rows' and bars' inset from the screen's sides.
 pub const INSET: f32 = 26.0;
 

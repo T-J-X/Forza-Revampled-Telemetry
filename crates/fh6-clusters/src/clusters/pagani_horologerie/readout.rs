@@ -10,13 +10,13 @@
 //! | Left 1 | Torque | `power_watts`, `current_engine_rpm`: P × 60 ÷ (2π n) | covered (computed) |
 //! | Left 2 | Power (kW or hp, the power unit) | `power_watts` | covered |
 //! | Right 1 | Tyres | mean of `tire_temp_*` (Forza sends °F; °C in km/h), when any is sent | decoded, unverified |
-//! | Right 2 | Trip | `distance_traveled` (km or mi), when sent | decoded, unverified |
+//! | Right 2 | Trip | `Signals::trip` (km or mi): the app's own sum of the speed, once the car has moved | covered |
 //! | Right 1, fallback | Lateral | `acceleration_x` ÷ g | covered by the golden packets |
 //! | Right 2, fallback | Accel | `acceleration_z` ÷ g | covered by the golden packets |
 //!
-//! The tyre and trip offsets are unverified, so a slot whose value the game does not send (0) shows
-//! lateral or longitudinal G from the verified acceleration instead of a dead "0 °F" or "0.0 mi" (R1
-//! gate AHP9, OOP10). A figure and its unit are drawn apart, the unit smaller (AHP11). The torque
+//! The tyres' offset is unverified, and a car that was just loaded has no trip yet, so a slot without a
+//! value shows lateral or longitudinal G from the verified acceleration instead of a dead "0 °F" or
+//! "0.0 mi" (R1 gate AHP9, OOP10). A figure and its unit are drawn apart, the unit smaller (AHP11). The torque
 //! unit follows the power unit (N·m with kW, lb-ft with hp), as every figure here follows the config.
 //!
 //! The rows change at most four times a second, and only once the value has moved by more than its
@@ -94,8 +94,8 @@ impl Row {
     }
 }
 
-/// What a slot shows for `v`: its own row, or its fallback when the game does not send the value
-/// (tyres, trip).
+/// What a slot shows for `v`: its own row, or its fallback while there is no value (tyres the game
+/// does not send, a car that has not moved yet).
 #[must_use]
 pub fn shown(row: Row, v: &Values) -> Row {
     match row {
@@ -154,7 +154,7 @@ pub struct Values {
     pub fuel: Option<f32>,
     /// Mean tyre temperature, °C; `None` when the game sends none.
     pub tyre_c: Option<f32>,
-    /// Distance, m; `None` when the game sends none.
+    /// The trip, m; `None` until the car has moved.
     pub trip_m: Option<f32>,
     /// Lateral acceleration, g.
     pub lat_g: f32,
@@ -163,13 +163,13 @@ pub struct Values {
 }
 
 impl Values {
-    /// From the packet and the engine rpm.
+    /// From the packet and the trip so far (m).
     #[must_use]
-    pub fn from_packet(t: &FH6TelemetryData) -> Self {
+    pub fn from_packet(t: &FH6TelemetryData, trip_m: f64) -> Self {
         let fuel = finite_or(t.fuel, 0.0);
         let tyres = [t.tire_temp_fl, t.tire_temp_fr, t.tire_temp_rl, t.tire_temp_rr];
         let sent = tyres.iter().any(|&r| finite_or(r, 0.0) > 0.0);
-        let trip = finite_or(t.distance_traveled, 0.0).clamp(0.0, 1.0e8);
+        let trip = finite_or(trip_m as f32, 0.0).clamp(0.0, 1.0e8);
         let g = |a: f32| (finite_or(a, 0.0) / G).clamp(-9.99, 9.99);
         Self {
             torque_nm: torque_nm(t.power_watts, t.current_engine_rpm).min(1.0e5),
@@ -286,7 +286,7 @@ impl Readouts {
         }
         self.since += dt;
         if snap || self.since >= REFRESH_S {
-            let next = Values::from_packet(t);
+            let next = Values::from_packet(t, sig.trip.distance_m);
             self.rows = if snap { next } else { self.rows.held(&next) };
             self.since = 0.0;
         }
@@ -385,36 +385,36 @@ mod tests {
             (f32::NAN, false),
         ] {
             t.fuel = fuel;
-            let v = Values::from_packet(&t);
+            let v = Values::from_packet(&t, 0.0);
             assert_eq!(v.fuel.is_some(), shown, "fuel {fuel}");
             assert!(!v.fuel_low(), "fuel {fuel}");
         }
         t.fuel = 0.08;
-        assert!(Values::from_packet(&t).fuel_low());
+        assert!(Values::from_packet(&t, 0.0).fuel_low());
     }
 
     #[test]
     fn tyres_convert_from_fahrenheit_and_average_the_four() {
         let mut t = FH6TelemetryData::default();
         (t.tire_temp_fl, t.tire_temp_fr, t.tire_temp_rl, t.tire_temp_rr) = (176.0, 176.0, 194.0, 194.0);
-        assert!((Values::from_packet(&t).tyre_c.unwrap_or(0.0) - 85.0).abs() < 1e-3);
+        assert!((Values::from_packet(&t, 0.0).tyre_c.unwrap_or(0.0) - 85.0).abs() < 1e-3);
     }
 
     #[test]
-    fn unsent_tyres_and_trip_show_lateral_and_longitudinal_g_instead() {
+    fn unsent_tyres_and_a_trip_of_nothing_show_lateral_and_longitudinal_g_instead() {
         let mut t = FH6TelemetryData {
             acceleration_x: 1.12 * G,
             acceleration_z: -0.84 * G,
             ..FH6TelemetryData::default()
         };
-        let v = Values::from_packet(&t);
+        let v = Values::from_packet(&t, 0.0);
         let (k, kw) = (SpeedUnit::Kmh, PowerUnit::Kw);
         assert_eq!(shown(Row::Tyres, &v), Row::LatG);
         assert_eq!(shown(Row::Trip, &v), Row::LongG);
         assert_eq!(text(Row::Tyres, &v, k, kw), "1.12 g");
         assert_eq!(text(Row::Trip, &v, k, kw), "-0.84 g");
-        (t.tire_temp_fl, t.distance_traveled) = (176.0, 12_400.0);
-        let v = Values::from_packet(&t);
+        t.tire_temp_fl = 176.0;
+        let v = Values::from_packet(&t, 12_400.0);
         assert_eq!(shown(Row::Tyres, &v), Row::Tyres, "one sent tyre is enough");
         assert_eq!(shown(Row::Trip, &v), Row::Trip);
         assert_eq!(text(Row::Trip, &v, k, kw), "12.4 km");
@@ -438,16 +438,10 @@ mod tests {
     fn hostile_packets_format_within_the_buffer() {
         let mut t = FH6TelemetryData::default();
         for x in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, f32::MAX, -f32::MAX, 0.0] {
-            (
-                t.boost_psi,
-                t.power_watts,
-                t.current_engine_rpm,
-                t.fuel,
-                t.distance_traveled,
-            ) = (x, x, x, x, x);
+            (t.boost_psi, t.power_watts, t.current_engine_rpm, t.fuel) = (x, x, x, x);
             (t.tire_temp_fl, t.tire_temp_fr, t.tire_temp_rl, t.tire_temp_rr) = (x, x, x, x);
             (t.acceleration_x, t.acceleration_z) = (x, x);
-            let v = Values::from_packet(&t);
+            let v = Values::from_packet(&t, f64::from(x));
             for row in LEFT.into_iter().chain(RIGHT) {
                 let row = shown(row, &v);
                 for speed in [SpeedUnit::Kmh, SpeedUnit::Mph] {

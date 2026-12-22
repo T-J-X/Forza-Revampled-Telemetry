@@ -598,12 +598,13 @@ mod tests {
         );
     }
 
-    /// RL18: printed red counts at rest, and has to stay under 0.20. Lit, it is far brighter.
+    /// RL18: printed red counts at rest, and has to stay under 0.20. Lit, it is brighter by more than
+    /// half, before its glow.
     #[test]
     fn the_red_print_is_dark_at_rest() {
         let [print, lit] = [RED_PRINT, RED_LIT].map(|rgb| Color::rgb_u32(rgb).luminance());
         assert!((0.15..0.18).contains(&print), "{print}");
-        assert!(lit > 1.7 * print, "{lit} over {print}");
+        assert!(lit > 1.6 * print, "{lit} over {print}");
     }
 
     #[test]

@@ -60,6 +60,8 @@ const MILLING: Recipe = Recipe {
 /// The macro's size, and how many of its px make one texel of the relief.
 const MILL_SIZE: usize = 4096;
 const MILL_STEP: usize = 8;
+/// The radius (px of the macro) over which its own light is evened out.
+const MILL_LEVEL: usize = 96;
 /// One repeat of the macro covers this many local px.
 const MILL_TILE: f32 = 1024.0;
 /// The window (relief texels) over which the macro's brightness and contrast are evened out, and one
@@ -119,7 +121,7 @@ impl Grade {
 }
 
 /// The material of a finish: real colours, which the exposure and the grade bring to the dash. The
-/// turned faces are plain polished metal: their marks are in the mesh.
+/// turned faces and the carbon are plain polished metal: their marks and weave are in the mesh.
 fn material(f: Finish) -> Mat {
     const ALU: [f32; 3] = [0.84, 0.88, 0.95];
     const SILVER: [f32; 3] = [0.88, 0.89, 0.91];
@@ -140,10 +142,10 @@ fn material(f: Finish) -> Mat {
         Finish::Almond => mat::polished(SILVER).rough(0.26),
         Finish::Steel => mat::polished(metal::STEEL).rough(0.22),
         Finish::Rolled => mat::polished(metal::STEEL).rough(0.30),
-        Finish::Blasted => mat::polished([0.16, 0.162, 0.17]).rough(0.34),
+        Finish::Blasted => mat::polished([0.40, 0.405, 0.425]).rough(0.36),
         Finish::Train => mat::spun([0.42, 0.43, 0.45]).rough(0.27),
-        Finish::Gilt => mat::polished([0.50, 0.33, 0.11]).rough(0.24),
-        Finish::Carbon => mat::carbon(3.0),
+        Finish::Gilt => mat::polished([0.72, 0.50, 0.18]).rough(0.24),
+        Finish::Carbon => mat::polished([0.075, 0.076, 0.082]).rough(0.30),
         Finish::Lacquer => mat::ink([0.006, 0.006, 0.007])
             .rough(0.34)
             .set("coat", 1.0)
@@ -330,6 +332,30 @@ impl Sprite {
     }
 }
 
+/// The macro with its light evened out. SDXL drew its picture a little brighter at the top than at the
+/// foot, and where the two edges met, that stayed as a faint line through the tile's middle. The grain
+/// keeps its contrast and its colour.
+fn level(tile: &Img) -> Img {
+    let (w, h) = (tile.w, tile.h);
+    let lum: Vec<f32> = (0..w * h)
+        .map(|i| {
+            img::luma(
+                tile.get(i % w, i / w, 0),
+                tile.get(i % w, i / w, 1),
+                tile.get(i % w, i / w, 2),
+            )
+        })
+        .collect();
+    let mean = lum.iter().map(|&v| f64::from(v)).sum::<f64>() / lum.len().max(1) as f64;
+    let soft = img::box_blur_wrap(&lum, w, h, MILL_LEVEL);
+    let soft = img::box_blur_wrap(&soft, w, h, MILL_LEVEL);
+    Img::from_fn(w, h, 3, |x, y| {
+        let k = mean as f32 / soft[y * w + x].max(1e-3);
+        let [r, g, b] = [0, 1, 2].map(|c| img::srgb_encode((img::srgb_decode(tile.get(x, y, c)) * k).min(1.0)));
+        [r, g, b, 1.0]
+    })
+}
+
 /// The milling macro as relief: the metal's own height (px) at a point of the machined face.
 struct Relief {
     texels: Img,
@@ -413,11 +439,16 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let scratch = ctx.scratch("pagani_horologerie")?;
     let looking = ctx.only.as_deref().is_some_and(|o| o.starts_with("look"));
     // 1. ComfyUI: the milling macro.
-    let macro_png = texture::make_texture(&ctx.paths, &MILLING, MILL_SIZE, &scratch.join("textures"));
+    let textures = scratch.join("textures");
+    let macro_png = texture::make_texture(&ctx.paths, &MILLING, MILL_SIZE, &textures).and_then(|tile| {
+        let to = textures.join("level").join(file_name(&tile));
+        img::save_png(&level(&img::load(&tile)?), &to, false, true)?;
+        Ok(to)
+    });
     if let (Some(m), Ok(tile)) = (&ctx.paths.masters, &macro_png) {
         // Asset check lays the tile beside the picture SDXL drew (A12).
         copy_master(m, "comfyui", tile)?;
-        copy_master(m, "comfyui", &tile.with_file_name(format!("{}_base.png", MILLING.name)))?;
+        copy_master(m, "comfyui", &textures.join(format!("{}_base.png", MILLING.name)))?;
     }
     let relief = match macro_png.as_deref().map(Relief::load) {
         Ok(r) => Some(r?),
@@ -435,7 +466,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
     let mut rows = vec![format!(
-        "| (no runtime file: cut into the plate's face) | seamless milling macro | {MILL_SIZE}x{MILL_SIZE} | master | comfyui:pagani_horologerie::MILLING (SDXL base 1.0 + refiner when installed, 1024², dpmpp_2m karras, half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed={seed} prompt=\"{prompt}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the machined face's grain: it lifts the lines by {MILL_DEPTH} px per deviation, one repeat per {MILL_TILE} px. Master `D:\\FH6\\dashes\\pagani_horologerie\\masters\\comfyui\\{file}` |",
+        "| (no runtime file: cut into the plate's face) | seamless milling macro | {MILL_SIZE}x{MILL_SIZE} | master | comfyui:pagani_horologerie::MILLING (SDXL base 1.0 + refiner when installed, 1024², dpmpp_2m karras, half-offset seam repaint at denoise 0.55, 4x-UltraSharp, its light evened out over {MILL_LEVEL} px) seed={seed} prompt=\"{prompt}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the machined face's grain: it lifts the lines by {MILL_DEPTH} px per deviation, one repeat per {MILL_TILE} px. Master `D:\\FH6\\dashes\\pagani_horologerie\\masters\\comfyui\\{file}` |",
         seed = MILLING.seed,
         prompt = MILLING.prompt.split_whitespace().collect::<Vec<_>>().join(" "),
         file = file_name(&macro_png),
@@ -541,6 +572,36 @@ mod tests {
             }
         }
         assert!((im.get(3, 0, 3) - 0.5).abs() < 1e-6);
+    }
+
+    /// The macro's own light goes, its grain stays.
+    #[test]
+    fn the_macro_is_levelled_and_keeps_its_grain() {
+        let n = 1024;
+        let light = |y: usize| 0.62 - 0.05 * y as f32 / n as f32;
+        let grain = |x: usize, y: usize| 0.02 * ((x * 7 + y * 13) % 5) as f32;
+        let tile = Img::from_fn(n, 8, 3, |x, y| {
+            let v = light(x) + grain(x, y);
+            [v, v, v, 1.0]
+        });
+        let out = level(&tile);
+        // Means over blocks of 32 px, clear of the wrap, and the spread inside one block.
+        let block = |im: &Img, b: usize| {
+            let v: Vec<f32> = (0..32 * 8).map(|i| im.get(b * 32 + i % 32, i / 32, 0)).collect();
+            let mean = v.iter().sum::<f32>() / v.len() as f32;
+            (mean, v.iter().map(|q| (q - mean).abs()).fold(0.0_f32, f32::max))
+        };
+        let (before, after) = ([8, 23].map(|b| block(&tile, b)), [8, 23].map(|b| block(&out, b)));
+        assert!((before[0].0 - before[1].0).abs() > 0.02, "{before:?}");
+        assert!((after[0].0 - after[1].0).abs() < 0.004, "{after:?}");
+        for (a, b) in after.iter().zip(&before) {
+            assert!(
+                (a.1 / b.1 - 1.0).abs() < 0.1,
+                "the grain keeps its contrast: {} {}",
+                a.1,
+                b.1
+            );
+        }
     }
 
     /// The macro is evened out round zero, so it adds grain and no slope.
