@@ -43,25 +43,25 @@ Constants are in the branch code of 2026-11-29 (`model.rs`, `mod.rs`); the model
 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
-| Rev needle | `rpm` with `rpm_rate` | the token `needle` spring (0.070 s, ζ 0.75) runs on the rpm, and the scale comes last: on the bent scale a degree is worth 200 rpm up to 500, 67 from there to 3,000 and 33 above, so a spring in degrees reads false where the scale bends. Three rules: hold on the limiter, no lead for 0.15 s after a gear change, never past the data (`feed_needle` in `porsche_analog/mod.rs`) | sprite at 8 light angles, live shadow | spring in code; rules and scale to add |
+| Rev needle | `rpm` with `rpm_rate` | the token `needle` spring (0.070 s, ζ 0.75) runs on the rpm, and the scale comes last: on the bent scale a degree is worth 200 rpm up to 500, 67 from there to 3,000 and 33 above, so a spring in degrees reads false where the scale bends. Three rules: hold on the limiter, no lead for 0.15 s after a gear change, never past the data | sprite at 8 light angles, live shadow | in code since 2026-12-22, scale and rules (`model::RevNeedle`) |
 | Speed needle | speed | the token `needle` without a lead: 16.7 ms late (`instrument-motion`, section 3). Past the last mark it rests there and the digits go on | sprite at 8 light angles | new with v4.1 |
 | Needle light | the dash shows | steady in time; along the bar it falls from tail to tip (night photo: red 231 to 72) | the emission sprite | new |
 | Red ticks in the wall | the red zone's light | the tick's own value on the same frame, times 0.04 (measured in the tach close-up) | kit: short strokes at 0.97 to 0.985 R | v4.2 |
 | Gear digit | gear | the new digit whole on its frame, the old one gone on the same frame | text in the window | change: the code cross-fades both over 80 ms |
 | Speed digits | speed | 0.6 step hold | text in the window | in code; new place |
-| MFD bars | boost, throttle, torque | token needle spring; digits held, boost at 2 Hz | kit | in code |
+| MFD bars | boost, throttle, torque | token needle spring; a figure changes at most 5 times a second; torque load against the most this car has given at full throttle (`model::TorqueLoad`) | kit | in code |
 | History | boost | 600 samples, one each 50 ms, 30 s | kit line | in code |
 | F-TORQUE | wheel speeds, throttle, lateral G | model: floor 0.10, ceiling 0.5, slip gain 0.03 past 3 degrees, lag 0.08 s, from 3 m/s; the white hand stays on the peak (RESEARCH 16.2) | kit dial with a peak hand | in code |
 | G dot | lateral and longitudinal G | token spring | kit | in code |
-| Light of the red ticks, gear rim | `shift_rpm` | steps on the exact frame, 120 rpm release | kit | rewrite for v4.2 |
-| REV. LED | shift, then `on_limiter` | steady at the shift; 10 Hz on the limiter; a 2 Hz breath with reduced flash | sprite and kit light | rewrite: the old code strobes a lamp row |
+| Light of the red ticks, amber frame, red bow | `shift_rpm`, then the limiter hold | steps on the exact frame, 120 rpm release | kit | rewrite for v4.2 |
+| Limiter mark | `limiter_light_on(limiter_style)` | 10 Hz on the limiter, lit on its first frame; a 2 Hz breath with reduced flash; black before | kit | rewrite for v4.2 |
+| REV. LED | the shift, held through the limiter | steady, never a strobe | sprite and kit light | rewrite: the old code strobes a lamp row |
 | Panel and wall light | lateral G | `VirtualLight`, three keys blended | sprites | in code for the old parts |
 | Start-up | a car change | logo, then the rows in turn, as on the car (RESEARCH M10); 1.0 s in all, logo 0.5 s (IM10); gear and speed live at once | kit | change: the code has 1.6 s and 0.8 s |
 
 ## Reuse
 
 - `fh6_kit::logo::draw` for the logo zone, `common::ShiftLights::update_split` (its latch), `VirtualLight`, `fh6_kit::Hysteresis`.
-- The limiter hold of `porsche_analog/readout.rs`: the needle must rest on the limiter, not flicker.
 - `FTORQUE_SCALE` with `ftorque_deg` in the branch's `model.rs` already walks a table of knots. The bent rev scale stands in `TachScale::angle` since 2026-12-22 (RESEARCH.md 21); print, red zone and needle all read it, so they cannot disagree.
 - `img::cap_highlights` from commit `2e3b1a14` for the knee; `inner_distance`, `round_over` and `cast` from `git show ec65a6fa:tools/asset-forge/src/recipes/bugatti_tourbillon.rs` (l.501 to 618) for the sculpted panel.
 

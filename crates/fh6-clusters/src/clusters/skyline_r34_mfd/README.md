@@ -2,7 +2,7 @@
 
 Catalog row 50 · `ClusterTheme::SkylineR34Mfd` (config value `"SkylineR34Mfd"`) · Retro category · target `inspired` · Classic Analog family · cockpit.
 
-Status: in work, not on `main`. Board v4.2 is with the reviewers (R0); the branch's code still draws the layout before it. The steps and their state are in [TASK.md](TASK.md). Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
+Status: in work, not on `main`. Board v4.2 passed its review (R0) on 2026-12-22 and the 3D parts come next; the branch's code still draws the layout before it. The steps and their state are in [TASK.md](TASK.md). Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
 
 ## Files this dash owns
 - `crates/fh6-clusters/src/clusters/skyline_r34_mfd/`: `mod.rs` (the `Cluster` impl and `make`), `spec.md` (the brief), this README, `HANDOVER.md`, and any private submodules.
@@ -25,7 +25,7 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster SkylineR34Mfd --sta
 Drawn offline (`D:\FH6\dashes\skyline_r34_mfd\boards\v4\gen4.mjs`, `visual-review render-svg`); its README there has the zone table, every answer and the departures. It replaces the floating-tile layout below, on orch-retro's findings of 2026-12-01, the design sign-off board (issue #105) and REV-LIMITER-SPEC section 4:
 - The R34's two dials on one satin aluminium binnacle with an arch per dial: tachometer (20,-40) R 240 with the gear window in the oil-pressure slot (cap 136), speedometer (478,-40) R 200, 0-320 km/h, speed digits in its odometer LCD window.
 - The real MFD housing on the centre-console side (x -720..-250): screen (bars by default; history + F-TORQUE and G pages by OSD key), REV. LED, PUSH ENTER/RESET, joystick, button row, and the logo zone on its lower bezel.
-- No lamp row: the revs ride on the needle, a red zone from the live shift rpm to the limiter with a limiter mark, the REV. LED (steady at the shift; on the limiter only its 22 px lens strobes, white-hot on, dark off) and a steady amber gear-window rim at the shift.
+- No lamp row: the revs ride on the needle and on a red zone of ticks from the live shift rpm to the limiter. At the shift the REV. LED lights red and an amber frame stands round the gear. On the limiter a white mark strobes on the scale, and a steady red bow stands under the gear.
 - Dropped: the 12-lamp row, the digital speed box, the mini speedometer, the floating tiles, the fuel dial.
 
 ## Design board plan, v1 to v3 (superseded by v4.1; kept for the history)

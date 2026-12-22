@@ -2,31 +2,26 @@
 
 ## Now
 
-- Stage: board v4.2, waiting for R0: the request is with orch-retro since 2026-12-22 (`D:\FH6\orchestrators\reviewers\requests\20261222-2018_SkylineR34Mfd_board_v4.2_R0.md`)
+- Stage: plates. Board v4.2 passed R0 on 2026-12-22 21:02 UTC; Lead · Design wants a quick proof of the whole Blender scene first, on the sheet of `beside_film.py`, with one limiter picture beside it
 - On `main`: the scaffold, four scaffold goldens and the prebuild kit. Nothing of the design is merged.
 - On the branch: the plate recipe for board v4.1 with 7 tests (`26dd9fec`) and the sprites of plate run 2 (`54fac489`, marked not passed; v4.2 replaces their parts). The cluster code is still the old v3 layout of 2026-11-29, now with the driver's limiter style: the centre pair of the lamp row is steady at the shift point and strobes, breathes or stays lit only on the limiter.
 - Board v4.2 is drawn and checked (2026-12-22): `D:\FH6\dashes\skyline_r34_mfd\boards\v4.2\`, generator `gen42.mjs`, 22 states in `png\`, sheets and printed checks in `check\`, the photo measurements in `measure\`. Board v4.1 passed R0 on 2026-12-16; v4.2 follows Lead · Design's answers 175 and 176.
 - Not one of the eight dashes at work this week (BRIEFING, 2026-12-22): TJX asked for it in this chat. Work that needs no lane goes on; the 3070 goes to the eight first.
-- Needs: R0 for v4.2; then a build slot, the 3070, goldens and a panel seat.
+- Needs: a build slot, the 3070, goldens and a panel seat.
 
 ## Next action
 
-Read `D:\FH6\orchestrators\mail\SkylineR34Mfd.md` for the R0 answer to board v4.2. On orch-retro's yes, put a row with the request's path into `mail\lead-design.md`. On Lead · Design's yes: ask the coordinator for the grain direction of `mat::brushed`, then edit the recipe (item 2). Until the answer comes, write the bent scale in `model.rs` ("While you wait"); it needs no lane.
+Edit the recipe (item 2) to one Blender scene for hood, aluminium, both wells, needles and MFD housing, after the eight points of the R0 report (AGENTS.md, "R0 report"). Render it quickly and small, lay it on the sheet of `beside_film.py` with `boards\v4.2\check\env_rev_d_limiter_on.png` beside it, and send both to Lead · Design before the high-quality render.
 
 ## Left, in order
 
 ### 1. Board v4.2: everything still open, in one R0
 Lane: a review
 Drawn, checked and sent on 2026-12-22. It holds the car in all five places where it differed from v4.1 (no. 175), the mile face, the brand zone, the upright grain, the wells, the face screws, the red bar over its cap, the gear behind its cut, the odometer's pointed frame, the joined key pairs, the smooth joystick ring, one lens, the shroud that stands round the panel in the wheel delete, the four states, the rev stages, the presets, a 6,500 and a 12,500 rpm car, 231 mph past the scale and the two other MFD pages.
-Points that R0 has to answer, because they depart from a rule or a ruling:
-- the speedometer ends at 200 mph on every face. Ruling 176 says 180 on the stock face, but the UK V-Spec's own dial runs 0 to 200 (AGENTS.md, "The mile face"). `alt_stock_180mph` shows the other choice;
-- the print stands at the night photo's own level, 0.45, constant;
-- the strobe is a white mark on the scale at the limiter (general rule D), no longer the REV. LED, which stays lit from the shift on;
-- the brand stands in the black lamp bay, not on the MFD's lower bezel;
-- the speed window is taller than the car's odometer, and the gear's cut has a raised roof, both for the glance test.
+R0 PASS, all seven questions yes: 200 mph on every face, the print at one constant 0.45, the strobe on the limiter mark, the brand in the lamp bay, the taller speed window and the raised roof of the gear's cut. Its two changes are drawn: the red bow under the gear (5.1:1 at the glance) and the limiter mark black before the limiter. A third is mine: no red mark on the torque row unless the driver sets one.
 
 Done when: Lead · Design has answered R0 for v4.2 with a yes or no on every point, and the Penpot page holds what passed.
-- Done: no
+- Done: R0 yes, 2026-12-22; the copy on the Penpot page is still open
 
 ### 2. The recipe, every part in one edit
 Lane: a build slot
@@ -42,7 +37,7 @@ Done when: `VERDICTS.md` says PASS for the print and every sprite, and Lead · D
 
 ### 4. Code to the board, with the rev limiter in it
 Lane: a build slot
-Rewrite the drawing in `mod.rs`, `hardware.rs` and `mfd.rs`; keep `model.rs` and put the scale behind `TachScale::angle`. Remove the lamp row, the digital speed box and the pods. Add the OSD key for the MFD page. Red ticks from the live shift rpm to `limiter_rpm`, every numeral white, no red band; the white limiter mark strobes on `limiter_light_on(limiter_style)`, the REV. LED and the gear's rim read `limiter_held` and `shift_look_holds()`; `no_shift_cue` read, so top gear shows no shift state (carried from R0).
+Rewrite the drawing in `mod.rs`, `hardware.rs` and `mfd.rs`; keep `model.rs` and put the scale behind `TachScale::angle`. Remove the lamp row, the digital speed box and the pods. Add the OSD key for the MFD page. Red ticks from the live shift rpm to `limiter_rpm`, every numeral white, no red band; the white limiter mark strobes on `limiter_light_on(limiter_style)`, the REV. LED, the amber frame and the red bow read `limiter_held` and `shift_look_holds()`; `no_shift_cue` read, so top gear shows no shift state (carried from R0).
 Done when: the dash tests, `dash_gates` and clippy pass, and RL1 to RL22 are answered.
 - Done: no
 

@@ -318,7 +318,7 @@ Read off `references\more\stock_cluster_straight_on_lit_qest.jpg` with the scrip
 - Past a red mark the car's whole bar turns red. Ours turns red from the mark on, and the caption inverts, the figure turns pale red and a triangle stands beside it.
 - The Nismo faces change the colours, not the scale. The water and fuel dials are left out.
 
-Board v4.2 asks R0 for the print at 0.45 luminance and for the strobe on the limiter mark. Until that answer, section 20 stands on both points.
+R0 said yes on 2026-12-22 to the print at one constant 0.45 and to the strobe on the limiter mark; both replace section 20. The 200 mph face stands after a replica maker's artwork; no photo of an original was found.
 
 ## 22. Housing in the wheel delete (2026-12-22)
 

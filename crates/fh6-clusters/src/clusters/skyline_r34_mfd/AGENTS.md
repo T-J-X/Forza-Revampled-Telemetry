@@ -41,7 +41,7 @@ You send it back when:
 
 ## Settled decisions
 
-- **Board v4.1 is the base of the design.** Lead · Design passed it (R0) on 2026-12-16 09:10. It replaces the floating tiles of v3, which the sign-off board refused ([issue #105](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/105)). In five places v4.2 takes the car instead ([TASK.md](TASK.md), item 1).
+- **Board v4.2 is the design.** Lead · Design passed it (R0) on 2026-12-22 21:02 UTC, with two small limiter changes that are drawn since. It replaces the floating tiles of v3, which the sign-off board refused ([issue #105](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/105)). What the plates have to be is in the report, eight points: "R0 report" below.
 - **One aluminium panel holds both dials,** two of one size, with the car's black lamp bay between them; v4.2 sets their centres, their radius and the panel's outline. v4.1 has an arch over each: rev counter centre (20, -40), ring R 240; speedometer centre (478, -40), ring R 200; panel x -238 to 700, y -302 to 222 (local px).
 - **The MFD is its real charcoal housing** at the left, x -720 to -250, y -196 to 156: screen, REV. LED, PUSH ENTER/RESET, joystick, four buttons.
 - **The gear** (cap 136) sits in the slot of the real oil-pressure dial. **The speed digits** (cap 44) sit in the odometer's window. Neither exists on the real car; both departures are logged.
@@ -60,16 +60,16 @@ You send it back when:
 
 ## The rev limiter
 
-The R34's own devices carry it: the needle, the red ticks, and the REV. LED on the MFD housing.
+The R34's own devices carry it: the needle, the red ticks, the limiter mark on the scale and the REV. LED on the MFD housing.
 
 | State | What shows |
 |---|---|
 | Rest | the needle; the red ticks dark, 0.05 at most |
 | Build-up | the backlight of the red ticks rises from the first rev stage |
-| Shift | red ticks full; REV. LED steady red; the rim of the gear window steady amber |
-| Limiter | only the 22 px lens of the REV. LED strobes: white-hot core with a red rim on, dark off; its halo stays steady. Measured box: 22 x 22 px |
+| Shift | red ticks full; REV. LED steady red; a steady amber frame round the gear window. The brightest state |
+| Limiter | only the limiter mark strobes, white-hot, 30 x 17 px with its glow; the REV. LED stays steady red; the amber frame gives way to a steady red bow under the gear: 185 px from the middle of the dial, 74 degrees wide, 14 px thick, round ends, `#FF3B30`, 3:1 or more at the glance |
 
-Board v4.2 asks R0 for one change to this table: by general rule D (2026-12-22) the strobe is the white limiter mark on the scale, 30 x 17 px with its glow; the REV. LED then stays steady red and the gear's rim turns from amber to red on the limiter. Until R0 answers, the table stands.
+The limiter mark is black in every state before the limiter, as in the dark half of the strobe: the end of the red ticks already says where it is (R0, 2026-12-22).
 
 On the scale only the ticks are red, from the live shift rpm to the limiter, which has a white mark; never at fixed numerals. The numerals stay white, 8, 9 and 10 too, and there is no red band.
 
@@ -93,7 +93,7 @@ On the scale only the ticks are red, from the live shift rpm to the limiter, whi
 |---|---|
 | Photos and notes | `D:\FH6\dashes\skyline_r34_mfd\research\references\` with `VISUAL_NOTES.md`. In `more\`: `stock_cluster_tach_closeup_qest.jpg`, `stock_cluster_speedo_closeup_qest.jpg` and `stock_cluster_straight_on_lit_qest.jpg` for the meters, `mfd_bezel_buttons_s30shiro.jpg` for the housing, `night_stock_meters_bulbs_kanibari.jpg` for the light. Never measure on `ref_small_stock_cluster.jpg`: it is a crop enlarged 1.75 times |
 | Board in force | `D:\FH6\dashes\skyline_r34_mfd\boards\v4\README.md` and `png\` beside it; plate brief `PLATE-RECIPE.md` |
-| R0 report | `D:\FH6\dashes\skyline_r34_mfd\boards\v4_review_orch-reviewers\FINDINGS.md` |
+| R0 report | `D:\FH6\dashes\skyline_r34_mfd\boards\v4.2\review_lead-design\FINDINGS.md` |
 | First plates | `D:\FH6\dashes\skyline_r34_mfd\boards\v4\plates\P4a_sheet.png` |
 | Newest masters | `D:\FH6\dashes\skyline_r34_mfd\masters\` (rendered 2026-12-16 17:55 UTC) |
 | Newest runtime sprites | `%USERPROFILE%\Documents\fh6-worktrees\slot-5-r34`, not committed |
