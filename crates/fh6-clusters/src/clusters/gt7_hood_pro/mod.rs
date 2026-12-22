@@ -62,9 +62,11 @@ mod hardware;
 
 use crate::common::gball::felt_force;
 use crate::common::hero_gear::HeroGear;
+use crate::common::label::{
+    keyline_number, keyline_offset, keyline_text, keyline_width, Keyline, KEYLINE_ALPHA, KEYLINE_MIN,
+};
 use crate::common::speed::TabularSpeed;
 use crate::common::VirtualLight;
-use core::f32::consts::TAU;
 use fh6_kit::cluster::Setup;
 use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::{
@@ -161,16 +163,6 @@ const TILE_MARGIN: f32 = 10.0;
 /// The tile's face brightens on the frame the driver takes the gear (a click of light, kept
 /// below the gear's own light so the new gear leads).
 const FLASH_ALPHA: f32 = 0.4;
-/// Hood keylines (tokens `type.keyline`: a black ring round the strokes, never a box, alpha
-/// 230): the ring's width per cap height, its narrowest and widest, and its coverage.
-const KEYLINE_PER_CAP: f32 = 0.1;
-const KEYLINE_MIN: f32 = 3.0;
-const KEYLINE_MAX: f32 = 8.0;
-const KEYLINE_ALPHA: f32 = 0.9;
-/// The rings of a keyline: copies, radius in keyline widths and coverage, the outermost first.
-/// The gear and the speed add a wider, soft ring, so their edge holds over a sunlit road.
-const KEYLINE_HARD: [(usize, f32, f32); 1] = [(8, 1.0, KEYLINE_ALPHA)];
-const KEYLINE_SOFT: [(usize, f32, f32); 2] = [(12, 1.7, 0.25), (8, 1.0, KEYLINE_ALPHA)];
 /// The speed's synthetic weight: Michroma has one weight, and its thin strokes faded before
 /// the side groups in the squint view.
 const SPEED_WEIGHT: f32 = 0.3;
@@ -674,7 +666,7 @@ impl Gt7HoodPro {
             .align(Align::Center, VAlign::CapTop);
         for (i, label) in ["BRK", "THR"].into_iter().enumerate() {
             let pos = vec2(g.slots_x[i], g.slot_label_top);
-            keyline_text(p, pos, label, &style, pal.roles.oled_black, &KEYLINE_HARD);
+            keyline_text(p, pos, label, &style, pal.roles.oled_black, Keyline::Hard);
             p.text(pos, label, &style);
         }
     }
@@ -726,7 +718,7 @@ impl Gt7HoodPro {
             .tracking(LABEL_TRACKING)
             .align(Align::Center, VAlign::CapTop);
         let pos = vec2(g.boost_c.x, g.boost_label_top);
-        keyline_text(p, pos, "BOOST", &style, pal.roles.oled_black, &KEYLINE_HARD);
+        keyline_text(p, pos, "BOOST", &style, pal.roles.oled_black, Keyline::Hard);
         p.text(pos, "BOOST", &style);
     }
 
@@ -811,7 +803,7 @@ impl Gt7HoodPro {
         let bias = tabular_bias(p, &speed);
         let pos = vec2(g.speed_right + bias, g.speed_top);
         let value = self.speed.value().clamp(0, 999);
-        keyline_number(p, pos, value, g.speed_cells, &speed, black, &KEYLINE_SOFT);
+        keyline_number(p, pos, value, g.speed_cells, &speed, black, Keyline::Soft);
         p.number(pos, value, g.speed_cells, &speed, None);
 
         let ink = static_ink(pal.roles.ink);
@@ -825,7 +817,7 @@ impl Gt7HoodPro {
             .tracking(LABEL_TRACKING)
             .align(Align::Right, VAlign::CapTop);
         let unit_pos = vec2(g.speed_right - bias, g.unit_top);
-        keyline_text(p, unit_pos, unit, &unit_style, black, &KEYLINE_HARD);
+        keyline_text(p, unit_pos, unit, &unit_style, black, Keyline::Hard);
         p.text(unit_pos, unit, &unit_style);
         let divider = rect(g.divider);
         p.fill(
@@ -855,7 +847,7 @@ impl Gt7HoodPro {
         p.scoped(|p| {
             p.translate(center + vec2(0.0, dy));
             p.scale(scale);
-            keyline_text(p, at, label, &style, black, &KEYLINE_SOFT);
+            keyline_text(p, at, label, &style, black, Keyline::Soft);
             p.text(at, label, &style);
         });
     }
@@ -1027,54 +1019,6 @@ fn trip_parts(units: f64) -> (i64, i64) {
         0
     };
     (tenths / 10, tenths % 10)
-}
-
-/// The keyline's width for a cap height.
-fn keyline_width(cap: f32) -> f32 {
-    (cap * KEYLINE_PER_CAP).clamp(KEYLINE_MIN, KEYLINE_MAX)
-}
-
-/// Offset `i` of a keyline ring's `n` copies.
-fn keyline_offset(i: usize, n: usize, r: f32) -> Vec2 {
-    Vec2::polar(Vec2::ZERO, r, i as f32 * TAU / n.max(1) as f32)
-}
-
-/// Hood keyline: black copies of a text run in `rings` round `pos`, so it reads over a bright
-/// road or sky. The width follows the cap height.
-fn keyline_text(
-    p: &mut Painter<'_>,
-    pos: Vec2,
-    text: &str,
-    style: &TextStyle,
-    black: Color,
-    rings: &[(usize, f32, f32)],
-) {
-    let width = keyline_width(style.cap);
-    for &(n, k, alpha) in rings {
-        let key = style.paint(black.with_alpha(alpha));
-        for i in 0..n {
-            p.text(pos + keyline_offset(i, n, width * k), text, &key);
-        }
-    }
-}
-
-/// [`keyline_text`] for a tabular number.
-fn keyline_number(
-    p: &mut Painter<'_>,
-    pos: Vec2,
-    value: i64,
-    cells: u8,
-    style: &TextStyle,
-    black: Color,
-    rings: &[(usize, f32, f32)],
-) {
-    let width = keyline_width(style.cap);
-    for &(n, k, alpha) in rings {
-        let key = style.paint(black.with_alpha(alpha));
-        for i in 0..n {
-            p.number(pos + keyline_offset(i, n, width * k), value, cells, &key, None);
-        }
-    }
 }
 
 /// Builds the cluster (the registry's constructor).
