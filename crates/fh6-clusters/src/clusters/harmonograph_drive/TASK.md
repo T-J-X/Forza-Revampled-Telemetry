@@ -15,6 +15,12 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 - Board r2 posted (P1, 08:52 UTC) at `D:\FH6\dashes\harmonograph_drive\boards\r2\`; R0 requested from Lead · Design. Penpot import waits for a seat.
 - Next: R0 loop until pass, then stage 3 (Blender brass rail and bobs, U-channel; ComfyUI soot card), Asset check.
 
+## State on 2026-12-22
+
+- Board r2: HOLD, narrow (07:40 UTC). Board r3.1 answers its four findings and adds the compact layout; posted as P2, in Penpot (IDs in [README.md](README.md)), R0 requested 09:18 UTC. The board's decisions and formulas are in [RESEARCH.md](RESEARCH.md) section 9.1.
+- Next, when the R0 answer is in `D:\FH6\orchestrators\mail\HarmonographDrive.md`: a HOLD goes back to the board; a PASS starts the Blender plates (rail, rods, bobs, weights, channels, maker's plate) and the ComfyUI panorama that they mirror, then Asset check. No code before the board and its plates pass.
+- Still open from step 1: the research checks, the reuse-gate notes, and a section "Housing in the wheel delete" in RESEARCH.md.
+
 ## Audit 2026-12-01
 
 No findings recorded for this dash in `D:\FH6\audit\2026-12-01\findings.md`.
@@ -41,7 +47,7 @@ Run `kit-and-prebuild-reuse-gate` `KPR1` to `KPR5` (no kit; other kits' matcaps 
 ### 4. Step 2: Penpot board
 On page `07 · HarmonographDrive`, decide RESEARCH §9: the rotary form, precession from tyre slip with clutch slip as the smear, k = r_gear ÷ 3.0, a taller card (at least about 165 px, 3:2), a white line on smoked glass, the interval caption, the ink-density model kept or dropped. Draw the 4 cockpit states as separate pieces with grip-is-stillness, the new card and the limiter in the motion notes; check the envelope, gear 10 and a square emblem (`AHP11`). Write the zone table at the top of `mod.rs` and the IDs in `README.md`; export to `D:\FH6\dashes\harmonograph_drive\boards\`.
 - Done when: the page has 4 states and the motion notes, the IDs are in `README.md`, and the exports are on D:.
-- Done: no
+- Done: yes (board r3.1, 2026-12-22; its R0 is not answered yet)
 
 ### 5. Step 3: ComfyUI
 The smoked-glass card texture (4096² seamless, soot on glass, 3% luminance modulation or less), raw-material prompt only, vetted at 1:1 (`KPR8`, `KPR9`).

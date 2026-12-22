@@ -202,6 +202,16 @@ LIBRARY GAP (optional): glass writing pen nib sprite, about 40 px, resting at th
 9. **Tell it apart:** LorenzButterfly (Abstract) is the other curve dash; this one is a damped, symmetric, single-stroke rosette on a small card, never two lobes in free space. Among the Psychedelic siblings it is the only one made of a single line.
 10. **Catalog text that is out of date:** the Telemetry and Risk lines say wheel speeds need a decoder extension; they are decoded now (offsets confirmed at check C).
 
+### 9.1 Drawn on board r3.1 (2026-12-22, R0 requested, not passed yet)
+
+- Points 1, 2, 3, 5 and 7 are drawn as proposed. Point 4: the card is 640 × 404 and the figure 356 px across. Point 8 is dropped: the line fades with its age instead.
+- **Decay (MODEL, shares chosen by eye):** with u the share of the drawing done, e(u) = 0.2 · e^(−1.6u) + 0.8 · (1 − 0.7u). The large linear part is the pen's dry friction; it keeps the turns evenly spaced and the centre open. Amplitudes 0.70 and 0.30.
+- **Turns (MODEL):** N · (0.62 + 0.38 · min(1, |k − round(k)| · N)), with N = 32 in the cockpit layout and 19 in the compact one. Near a whole ratio the turns lie side by side, so fewer are kept.
+- **Pen point:** a lit dot on the newest end of the line; an open ring while the pen is lifted.
+- **Sliding weight (display rule, not physics):** the left weight hangs max(30, 113 ÷ max(k, 1)) px under the rail, the right one at 113 px. A real pendulum's length goes with 1 ÷ k², which would leave 1st to 3rd looking the same. Lead · Design is asked which of the two.
+- **Rev limiter:** the arcs' last piece before the limiter mark is the only part that strobes. Its length is the arc from the shift point to the limiter, held between 14 and 24 px. Rings, arcs and drawing are steady: 0 to 40% over the last fifth below the shift point (rings only), 100% at the shift, 60% on the limiter. In code the piece reads `sig.on_limiter` and everything else `sig.limiter_held` (PR 183, not on `main` at 09:20 UTC), with no timer of the dash's own.
+- **Open:** the card's soot edge has a written source (point 5) but no reference photo. By Lead · Design's ruling B of 2026-12-22 it stays only if a photo shows it.
+
 ## 10. Sources
 
 Benchmark and machines
