@@ -9,8 +9,8 @@
 //! A repeating texture is made as txt2img → rolled by half → its old borders, now a cross through
 //! the centre, repainted and given the picture's own grain and tone → the picture's pixels put
 //! back everywhere else → the same for the two ends of the cross, where they do not meet across the
-//! wrap → 4x upscale with the far side as padding → [`tile::vet`]. A texture that fails the test
-//! stops the build.
+//! wrap → 4x upscale with the far side as padding → [`tile::vet`] and [`tile::drift`]. A texture
+//! that fails a test stops the build.
 //!
 //! Every job is cached next to its output with a `.fp` fingerprint of the graph, so reruns are
 //! free and a changed prompt or seed regenerates. Jobs run one at a time and VRAM is freed
@@ -281,7 +281,8 @@ fn make(c: &Comfy, r: &Recipe, job: &Job, size: (usize, usize), wrap: Wrap, out:
 /// rolled), its 2x2 sheet, its numbers and its stamp. One that fails stops the build: it is kept
 /// as `<name>_refused.png` to look at, without a stamp.
 fn file(t: &Img, base: &Img, wrap: Wrap, out: &Path, fp: &str) -> Result<()> {
-    let report = tile::vet(t, wrap);
+    let mut report = tile::vet(t, wrap);
+    report.drift = Some(tile::drift(base, t, SEAM_BAND, wrap));
     let faults = report.faults();
     let mut name = out.file_stem().and_then(|s| s.to_str()).unwrap_or("texture").to_owned();
     println!("  texture {name}: {report}");
@@ -555,6 +556,24 @@ mod tests {
         assert!(said.contains("left and right edges do not meet"), "{said}");
         assert!(dir.join("carbon_refused.png").is_file() && dir.join("carbon_refused_2x2.png").is_file());
         assert!(!out.exists() && !out.with_extension("fp").exists() && !vetted(&out, "abc"));
+    }
+
+    #[test]
+    fn a_tile_that_is_not_the_picture_sdxl_drew_stops_the_build() {
+        let dir = folder("drift");
+        let out = dir.join("leather.png");
+        let wave = |x: usize, turns: f32| (x as f32 * turns * std::f32::consts::TAU / 128.0).sin();
+        let drawn = Img::from_fn(128, 128, 3, |x, y| [0.5 + 0.2 * wave(x, 2.0) * wave(y, 2.0); 4]);
+        // Whole waves of noise: the edges still meet, and nothing else is wrong with it.
+        let noisy = Img::from_fn(128, 128, 3, |x, y| {
+            [drawn.get(x, y, 0) + 0.05 * wave(x, 6.0) * wave(y, 6.0); 4]
+        });
+        file(&drawn, &drawn, Wrap::Panorama, &out, "abc").unwrap();
+        let said = file(&noisy, &drawn, Wrap::Panorama, &out, "abc")
+            .unwrap_err()
+            .to_string();
+        assert!(said.contains("not the picture SDXL drew"), "{said}");
+        assert!(dir.join("leather_refused.png").is_file() && dir.join("leather_refused_base.png").is_file());
     }
 
     #[test]

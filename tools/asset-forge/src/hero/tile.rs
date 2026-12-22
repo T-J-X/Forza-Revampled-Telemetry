@@ -1,5 +1,5 @@
-//! Textures that repeat: rolling, masking and padding a picture across its wrap, and the test a
-//! tile has to pass before a build files it ([`vet`]).
+//! Textures that repeat: rolling, masking and padding a picture across its wrap, and the tests a
+//! tile has to pass before a build files it ([`vet`], [`drift`]).
 use crate::img::{self, Img};
 use std::fmt;
 
@@ -300,6 +300,8 @@ pub struct Report {
     pub x: Axis,
     /// Top to bottom; `None` for a panorama.
     pub y: Option<Axis>,
+    /// What [`drift`] measured; `None` without SDXL's picture.
+    pub drift: Option<f32>,
 }
 
 impl Report {
@@ -329,6 +331,12 @@ impl Report {
                 ));
             }
         }
+        if let Some(far) = self.drift.filter(|far| *far > MAX_DRIFT) {
+            out.push(format!(
+                "this is not the picture SDXL drew: noise or other content away from the repainted seam \
+                 ({far:.2}, limit {MAX_DRIFT})"
+            ));
+        }
         out
     }
 }
@@ -343,6 +351,9 @@ impl fmt::Display for Report {
                 a.step, a.copy, a.repeat, a.every
             )?;
         }
+        if let Some(far) = self.drift {
+            write!(f, "; {far:.2} from SDXL's picture")?;
+        }
         Ok(())
     }
 }
@@ -354,7 +365,46 @@ pub fn vet(t: &Img, wrap: Wrap) -> Report {
     Report {
         x: axis(&lines(t, false), t.w),
         y: (wrap == Wrap::Tile).then(|| axis(&lines(t, true), t.h)),
+        drift: None,
     }
+}
+
+/// The limit of [`drift`].
+const MAX_DRIFT: f32 = 0.07;
+/// The cells that [`drift`] compares, in px of SDXL's picture: one of its latent picture's.
+const DRIFT_CELL: usize = 8;
+/// Ups and downs that [`drift`] adds to a picture's own, 8 of 255 levels: on an even surface the
+/// upscaler's own small changes would count for too much.
+const EVEN: f64 = 8.0 / 255.0;
+
+/// How far a finished texture is from `base`, the picture SDXL drew (not rolled), over that
+/// picture's own ups and downs. The places that were painted again ([`seam_mask`], [`ends_mask`])
+/// do not count.
+///
+/// Compared as cells of [`DRIFT_CELL`] px: the 4x upscaler draws finer detail its own way, so there a
+/// sound texture can be as far off as a damaged one, but it keeps every broader tone. The seam pass
+/// of 2026-11-27 to 2026-12-22 left noise of that size in every tile, and no other test here saw it.
+#[must_use]
+pub fn drift(base: &Img, t: &Img, band: f32, wrap: Wrap) -> f32 {
+    let size = (base.w.div_ceil(DRIFT_CELL), base.h.div_ceil(DRIFT_CELL));
+    let tone = |i: &Img| lines(&i.resize(size.0, size.1, wrap == Wrap::Tile), false);
+    let mut again = plane(&seam_mask(size.0, size.1, band, wrap), 0);
+    if wrap == Wrap::Tile {
+        let ends = turn(&ends_mask(size.0, size.1, band), -1);
+        again.iter_mut().zip(plane(&ends, 0)).for_each(|(a, e)| *a = a.max(e));
+    }
+    let again = blur(&again, size, 1, wrap);
+    let ups_and_downs = |v: &[f32]| -> f64 {
+        let low = blur(v, size, 1, wrap);
+        let kept = v.iter().zip(&low).zip(&again).filter(|(_, a)| **a < 1e-3);
+        let (sum, n) = kept.fold((0.0, 0.0), |(sum, n), ((v, low), _)| {
+            (sum + f64::from(v - low).powi(2), n + 1.0)
+        });
+        (sum / f64::max(n, 1.0)).sqrt()
+    };
+    let (drawn, made) = (tone(&roll(base, wrap)), tone(t));
+    let off: Vec<f32> = made.iter().zip(&drawn).map(|(m, d)| m - d).collect();
+    (ups_and_downs(&off) / (ups_and_downs(&drawn) + EVEN)) as f32
 }
 
 /// A picture's brightness row by row, or `down` its columns. As stored: the eye sees a seam in the
@@ -638,6 +688,61 @@ mod tests {
         // Away from the two ends nothing moved.
         assert_eq!(turn(&turned, -1), crossed);
         assert_eq!(done.get(64, 64, 0), crossed.get(64, 64, 0));
+    }
+
+    #[test]
+    fn noise_outside_the_cross_is_refused_and_a_sharper_upscale_is_not() {
+        let band = 0.08;
+        let base = picture(256, 16, 1);
+        let rolled = roll(&base, Wrap::Tile);
+        let mask = seam_mask(256, 256, band, Wrap::Tile);
+        let ends = turn(&ends_mask(256, 256, band), -1);
+        let [other, noise] = [99, 5].map(|seed| roll(&picture(256, 16, seed), Wrap::Tile));
+        // Twice the size, with the cross and its ends painted anew, and `grain` and `left` over: finer
+        // detail that the upscaler invents, and the noise that the old seam pass left in.
+        let made = |grain: f32, left: f32| {
+            Img::from_fn(512, 512, 3, |x, y| {
+                let (u, v) = (x / 2, y / 2);
+                let k = mask.get(u, v, 0).max(ends.get(u, v, 0));
+                let more = grain * (hash(x, y, 8) - 0.5) + left * (noise.get(u, v, 0) - 0.475);
+                [0, 1, 2, 2].map(|ch| (rolled.get(u, v, ch) + more) * (1.0 - k) + other.get(u, v, ch) * k)
+            })
+        };
+        let far = |t: &Img| drift(&base, t, band, Wrap::Tile);
+        let (sound, noisy) = (made(0.1, 0.0), made(0.0, 0.2));
+        // The cross and its ends, both painted with another picture, do not count.
+        assert!(far(&made(0.0, 0.0)) < 0.1 * MAX_DRIFT, "{}", far(&made(0.0, 0.0)));
+        assert!(far(&sound) < 0.5 * MAX_DRIFT, "sound: {}", far(&sound));
+        assert!(far(&noisy) > 1.5 * MAX_DRIFT, "noisy: {}", far(&noisy));
+        // No other test of a tile sees that noise.
+        let mut report = vet(&noisy, Wrap::Tile);
+        assert_eq!(report.faults(), Vec::<String>::new());
+        report.drift = Some(far(&noisy));
+        let faults = report.faults();
+        assert!(
+            faults.len() == 1 && faults[0].contains("not the picture SDXL drew"),
+            "{faults:?}"
+        );
+        // Nor is it the same picture when nobody rolled it.
+        assert!(far(&base) > 1.5 * MAX_DRIFT, "not rolled: {}", far(&base));
+    }
+
+    #[test]
+    fn a_panorama_is_compared_away_from_its_column_only() {
+        let base = picture(256, 16, 1).crop(0, 0, 256, 128);
+        let rolled = roll(&base, Wrap::Panorama);
+        let mask = seam_mask(256, 128, 0.08, Wrap::Panorama);
+        let other = picture(256, 16, 99);
+        // The column painted anew; `rows` px of other content at the top.
+        let made = |rows: usize| {
+            Img::from_fn(256, 128, 3, |x, y| {
+                let k = if y < rows { 1.0 } else { mask.get(x, y, 0) };
+                [0, 1, 2, 2].map(|ch| rolled.get(x, y, ch) * (1.0 - k) + other.get(x, y, ch) * k)
+            })
+        };
+        let far = |t: &Img| drift(&base, t, 0.08, Wrap::Panorama);
+        assert!(far(&made(0)) < 0.1 * MAX_DRIFT, "{}", far(&made(0)));
+        assert!(far(&made(16)) > MAX_DRIFT, "{}", far(&made(16)));
     }
 
     #[test]
