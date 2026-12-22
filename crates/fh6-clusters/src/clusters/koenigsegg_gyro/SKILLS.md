@@ -29,16 +29,37 @@ The root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agen
 - `review.rs`; the hero library's polished-metal, carbon and lacquer materials.
 - Library gaps named in RESEARCH.md §8: a lacquered G-meter face swatch (orange and lime, 4096² disc); a glossy cover-glass reflection map (4096²); an engraved-line normal strip (2048 × 64). All Blender.
 
+## Motion plan
+
+As the skill `instrument-motion` asks (IM1). The code is [motion.rs](motion.rs): one value per part and frame, no clock of its own, no `Painter`; its tests step 60, 120 and 144 Hz. Positions are px round the pivot, the middle of the band.
+
+| Part | Fixed to | Driven by | Model and constants | Drawn |
+|---|---|---|---|---|
+| Frame, screen, lime circle, shields, four corner gauges | one piece, turning round the pivot | `steer` | steer × 0.1, at most ±4° (Orchestrator · Hypercar, 2026-12-16, variant A), critically damped at 12 rad/s (token `parallax`) | frame sprite in three light keys, the rest live, all by one angle |
+| Core: rev ring, POWER and BOOST, gear, band, logo, trip, speed; the ring of the hub below | the car's body | nothing | stays level, as in the car (RESEARCH R2) | live; the hub ring a sprite |
+| G-meter's bar, needle and cap with their shadow | the G-meter's axis at (−500, 0) | lateral G | −atan(g), at most ±70°, spring 0.5 s, ζ 0.6. **A guess**: no source gives the damping (RESEARCH 4.3) | five renders at −70, −35, 0, 35 and 70°, the two nearest cross-faded; the shadow live |
+| Rev cells | the ring | rpm, `limiter_held` | none, light has no inertia; full through a limiter bounce; lit cells at 0.50 while the limiter holds, so the shift stays the brightest moment | live |
+| Shift arrows | the band | rpm, shift point | fill from the tail over the last 8 % before the shift point, whole at it, no attack | live |
+| Arrow heads | the arrows | `on_limiter`, limiter style | Strobe 10 Hz, lit first, the dark half keeps a fifth; Breath 2 Hz, 40 % deep, from its top; Steady. The only parts that strobe | live |
+| Rim of the band's noses | the band | `limiter_held` | one steady rise, 0.6 of the lime | live |
+| Chevrons | the core | shift point | whole at once, out with 25 ms (token `shiftLights`); dark in top gear when the host says so | live |
+| POWER, BOOST | the ring | power, boost | `Smoothed`, 0.10 s | live |
+| Throttle, brake and G cells | the corner gauges | their raw values | none; between two cells they share one cell's light | live |
+| Digits | their cells | rpm, speed | hysteresis 60 rpm and 0.6; the rpm rests on the peak of a bounce | live |
+| Light on the metal | the room | lateral G | `VirtualLight`: −135° ± 25°, 0.150 s; the frame takes the light's angle less its own | three renders cross-faded |
+
+Start-up: none. The first frame, a race start and a gap of 0.09 s or more snap every part to the telemetry. Idle: nothing moves, and `Motion::moving` is false.
+
 ## Assets
 
 - Pre-build kit: sprites on `main`, swatches as masters; rebuild with `cargo run --release -p asset-forge -- --lane cloud prebuild koenigsegg_gyro`.
-- Recipe: [koenigsegg_gyro.rs](../../../../../tools/asset-forge/src/recipes/koenigsegg_gyro.rs), empty body today.
-- Build: `cargo run --release -p asset-forge -- --lane cloud --masters koenigsegg_gyro build --set koenigsegg_gyro`, queued with `gpu-lock run --lane cloud`.
+- Recipe: [koenigsegg_gyro.rs](../../../../../tools/asset-forge/src/recipes/koenigsegg_gyro.rs): four sprites (`frame`, `ring`, `meter`, `pendulum`) for board v5. `levels.txt` in its scratch folder brings a look test's light levels.
+- Build: `cargo run --release -p asset-forge -- --masters koenigsegg_gyro build --set koenigsegg_gyro`, on the PC's card through `gpu-lock run` (the cloud lane is closed).
 - Masters go to `D:\FH6\dashes\koenigsegg_gyro\masters\` (Google Drive `FH6 WheelDash v2 - 4K Masters\koenigsegg_gyro\` is the fallback). Runtime files go to `assets/clusters/koenigsegg_gyro/` with an `ASSETS.md` row each.
 
 ## Penpot
 
-- Page `07 · KoenigseggGyro` in the master file (see [PENPOT.md](../../../../../docs/design/PENPOT.md)); page and board IDs: not recorded (no board yet).
+- Page `07 · KoenigseggGyro` in the master file (see [PENPOT.md](../../../../../docs/design/PENPOT.md)); the IDs of its 15 boards are in [README.md](README.md).
 - Export every board to `D:\FH6\dashes\koenigsegg_gyro\boards\`.
 
 ## Review commands

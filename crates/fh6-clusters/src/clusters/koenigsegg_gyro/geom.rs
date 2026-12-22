@@ -5,18 +5,17 @@
 
 use fh6_kit::{vec2, Layout, Rect, Vec2};
 
-/// The pivot in the cockpit view's local px (screen (1920, 1790), the anchor is (1920, 1835)).
-pub(super) const PIVOT: Vec2 = Vec2 { x: 0.0, y: -45.0 };
-/// The cockpit envelope round the pivot; its foot, where the housing is cut level, is [`FLOOR`].
-pub(super) const ENVELOPE: [f32; 4] = [-720.0, -275.0, 1440.0, 560.0];
-/// See [`ENVELOPE`].
-pub(super) const FLOOR: f32 = ENVELOPE[1] + ENVELOPE[3];
-/// The full layout's screen (5:3, as the car's 108 x 64.8 mm).
-pub(super) const SCREEN: Vec2 = Vec2 { x: 640.0, y: 384.0 };
-/// The compact layout's box and its corner radius (`COMPACT-BOX.md`).
-pub(super) const BOX: Vec2 = Vec2 { x: 1200.0, y: 540.0 };
-/// See [`BOX`].
-pub(super) const BOX_R: f32 = 80.0;
+/// The two sides of everything that comes in pairs: left and right.
+pub(super) const SIDES: [f32; 2] = [-1.0, 1.0];
+
+/// Which of the two layouts a table describes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Size {
+    /// The car's own screen in its frame, for the open cockpit view.
+    Full,
+    /// The face alone, 1.37 times larger, for a car's own instrument opening.
+    Compact,
+}
 
 /// The rev ring's upper halves: cells from the band's noses up to the gear's tile.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -47,6 +46,11 @@ impl Revs {
     /// The upper end of the light at `share` of the scale.
     pub fn head(self, share: f32) -> f32 {
         Self::BAND - share.clamp(0.0, 1.0) * (Self::BAND - self.top)
+    }
+
+    /// True for a cell that holds the angle `shift` or follows it; the ring's own top is no cell's.
+    pub fn past(self, cell: [f32; 2], shift: f32) -> bool {
+        cell[0] < shift - 0.01
     }
 }
 
@@ -282,7 +286,7 @@ impl Tile {
     }
 }
 
-/// The lime circle: radius, stroke, the height it is cut level at, and its gap at the band.
+/// The lime circle: radius, stroke, the height it is cut level at, and its gap at the band (degrees).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Circle {
     pub r: f32,
@@ -292,47 +296,197 @@ pub(super) struct Circle {
 }
 
 impl Circle {
-    /// The four arcs `[from, to]` (degrees): each runs from the band to where the cut hides it.
+    /// Where the arcs start: half a degree before the cut line meets their inner edge.
+    fn start(self) -> f32 {
+        let inner = self.r - 0.5 * self.width;
+        (self.clip / inner).clamp(0.0, 1.0).acos().to_degrees() - 0.5
+    }
+
+    /// The four arcs `[from, to]` (degrees), from the band to just past the cut line.
     pub fn arcs(self) -> [[f32; 2]; 4] {
-        let cut = (self.clip / self.r).clamp(0.0, 1.0).acos().to_degrees();
+        let start = self.start();
         [
-            [cut, 90.0 - self.gap],
-            [90.0 + self.gap, 180.0 - cut],
-            [180.0 + cut, 270.0 - self.gap],
-            [270.0 + self.gap, 360.0 - cut],
+            [start, 90.0 - self.gap],
+            [90.0 + self.gap, 180.0 - start],
+            [180.0 + start, 270.0 - self.gap],
+            [270.0 + self.gap, 360.0 - start],
         ]
     }
+
+    /// The strips of ground that cut the arcs' ends off level, as the edge of the car's glass does.
+    pub fn cuts(self) -> [Rect; 4] {
+        let (inner, outer) = (self.r - 0.5 * self.width, self.r + 0.5 * self.width);
+        let (s, c) = self.start().to_radians().sin_cos();
+        // Two px more on the three sides that lie on the ground.
+        let near = inner * s - 2.0;
+        let far = (outer * outer - self.clip * self.clip).max(0.0).sqrt() + 2.0;
+        let top = outer * c + 2.0;
+        [(1.0, -1.0), (1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0)]
+            .map(|(x, y): (f32, f32)| Rect::from_points(vec2(x * near, y * self.clip), vec2(x * far, y * top)))
+    }
+}
+
+/// The panel behind the logo: a strip across the core whose ends lie on a circle.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Panel {
+    pub r: f32,
+    pub top: f32,
+    pub foot: f32,
+}
+
+/// Points on each end of the panel, less one.
+const END_STEPS: usize = 6;
+/// Points on the panel's outline.
+pub(super) const PANEL_POINTS: usize = 2 * (END_STEPS + 1);
+
+impl Panel {
+    /// The outline, clockwise from its upper right corner.
+    pub fn outline(self) -> [Vec2; PANEL_POINTS] {
+        let at = |y: f32| (y / self.r).clamp(-1.0, 1.0).asin();
+        let (from, to) = (at(self.top), at(self.foot));
+        let mut out = [Vec2::ZERO; PANEL_POINTS];
+        for i in 0..=END_STEPS {
+            let (s, c) = (from + (to - from) * i as f32 / END_STEPS as f32).sin_cos();
+            out[i] = vec2(self.r * c, self.r * s);
+            out[PANEL_POINTS - 1 - i] = vec2(-self.r * c, self.r * s);
+        }
+        out
+    }
+}
+
+/// The bar from a shield to the edge of the glass, between two lime rails.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Horizon {
+    /// Where it runs from and to.
+    pub from: f32,
+    pub to: f32,
+    /// Its half height, and where its rails stand and how thick they are.
+    pub half: f32,
+    pub rail: f32,
+    pub width: f32,
+}
+
+impl Horizon {
+    /// The bar on `side`, then its two rails.
+    pub fn bars(self, side: f32) -> [Rect; 3] {
+        let strip =
+            |y: f32, half: f32| Rect::from_points(vec2(side * self.from, y - half), vec2(side * self.to, y + half));
+        let half = 0.5 * self.width;
+        [strip(0.0, self.half), strip(-self.rail, half), strip(self.rail, half)]
+    }
+}
+
+/// The upshift tell-tale: two chevrons one above the other, in the middle or on both sides.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Chevrons {
+    /// The middle of the pair; off the axis it has a mirror image.
+    pub at: Vec2,
+    /// A chevron's half width and height, the step between the two, their stroke and their halo.
+    pub half: f32,
+    pub height: f32,
+    pub pitch: f32,
+    pub width: f32,
+    pub glow: f32,
+}
+
+impl Chevrons {
+    /// Where the pairs stand.
+    pub fn places(self) -> impl Iterator<Item = Vec2> {
+        let mirror = (self.at.x != 0.0).then(|| vec2(-self.at.x, self.at.y));
+        core::iter::once(self.at).chain(mirror)
+    }
+
+    /// The two chevrons of the pair at `at`, the upper one first.
+    pub fn pair(self, at: Vec2) -> [[Vec2; 3]; 2] {
+        [-0.5, 0.5].map(|k: f32| {
+            let c = at + vec2(0.0, k * self.pitch);
+            let foot = 0.5 * self.height;
+            [
+                c + vec2(-self.half, foot),
+                c + vec2(0.0, -foot),
+                c + vec2(self.half, foot),
+            ]
+        })
+    }
+}
+
+/// A corner gauge's pictogram in its lime ring, given for the right-hand side.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Icon {
+    pub at: Vec2,
+    /// The ring's radius and stroke.
+    pub r: f32,
+    pub width: f32,
+    /// How large the pictogram is drawn, and where its parts stand in the ring at 1.0: the pedal, the
+    /// x of the floor line under it, the brake disc.
+    pub zoom: f32,
+    pub pedal: Vec2,
+    pub floor: f32,
+    pub disc: Vec2,
 }
 
 /// One of the two layouts.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Geom {
+    pub size: Size,
+    /// Where the pivot stands in the view's local px at the layout's own scale.
+    pub pivot: Vec2,
+    /// The layout's outer bounds, the glass and the radius of its corners, all round the pivot.
+    pub bounds: Rect,
+    pub glass: Rect,
+    pub corner_r: f32,
+    /// The light of the glass and of the two tiles, as shares of the band's violet (0 is true black).
+    pub ground: f32,
+    pub tile: f32,
     pub revs: Revs,
     /// The ring's own row, and the finer one inside it (full layout only).
     pub fans: [Option<Fan>; 2],
     /// Where the fans' light stands at a full share.
     pub fan_top: f32,
     pub circle: Circle,
+    /// The band, and the dark gap round it, which the limiter's rim lights up.
     pub band: Band,
+    pub gap: f32,
     pub arrow: Arrow,
     pub shield: Shield,
+    pub horizon: Horizon,
     /// The gear's tile and numeral.
     pub gear_tile: Tile,
     pub gear: Figures,
-    /// The speed's tile and figures.
+    pub chevrons: Chevrons,
+    /// The speed's tile and figures, and its unit.
     pub speed_tile: Tile,
     pub speed: Figures,
+    pub unit: Figures,
     /// The rpm figures, with four digits and with five.
-    pub rpm: Figures,
-    pub rpm_five: f32,
-    /// The logo's zone.
+    pub rpm: [Figures; 2],
+    /// The logo's panel and zone. The kit pads the zone and lifts what stands in it by a fiftieth, so
+    /// that a wide word mark fills 206 px (268 in the compact layout), in the middle of the panel.
+    pub panel: Panel,
     pub logo: Rect,
     /// The corner gauges' cells: inner and outer radius.
     pub corner: [f32; 2],
+    /// The pictograms of the upper gauges, and of the lower ones where there is room for them.
+    pub upper: Icon,
+    pub lower: Option<Icon>,
 }
 
-/// Board v5 final, the full layout.
+/// Board v5 final, the full layout: the car's screen (5:3, as its 108 x 64.8 mm) in the cockpit envelope.
 pub(super) const FULL: Geom = Geom {
+    size: Size::Full,
+    // Screen (1920, 1790); the cockpit's anchor is (1920, 1835).
+    pivot: vec2(0.0, -45.0),
+    bounds: Rect {
+        min: vec2(-720.0, -275.0),
+        max: vec2(720.0, 285.0),
+    },
+    glass: Rect {
+        min: vec2(-320.0, -192.0),
+        max: vec2(320.0, 192.0),
+    },
+    corner_r: 3.0,
+    ground: 0.033,
+    tile: 0.674,
     revs: Revs {
         r: [169.2, 188.3],
         step: 9.0,
@@ -367,6 +521,7 @@ pub(super) const FULL: Geom = Geom {
         tip: 189.0,
         nose: 61.0,
     },
+    gap: 3.0,
     arrow: Arrow {
         tip: 179.5,
         head: 35.1,
@@ -382,15 +537,30 @@ pub(super) const FULL: Geom = Geom {
         len: 46.0,
         half: 17.2,
     },
+    horizon: Horizon {
+        from: 240.0,
+        to: 320.0,
+        half: 6.6,
+        rail: 11.3,
+        width: 3.4,
+    },
     gear_tile: Tile {
         outer: 40.0,
         inner: 28.6,
         y: -128.5,
     },
     gear: Figures {
-        at: Vec2 { x: 0.0, y: -156.5 },
+        at: vec2(0.0, -156.5),
         cap: 52.0,
         step: 0.0,
+    },
+    chevrons: Chevrons {
+        at: vec2(0.0, -75.0),
+        half: 25.0,
+        height: 24.0,
+        pitch: 22.0,
+        width: 7.0,
+        glow: 6.0,
     },
     speed_tile: Tile {
         outer: 83.1,
@@ -398,25 +568,71 @@ pub(super) const FULL: Geom = Geom {
         y: 115.4,
     },
     speed: Figures {
-        at: Vec2 { x: 0.0, y: 142.0 },
+        at: vec2(0.0, 142.0),
         cap: 43.0,
         step: 39.6,
     },
-    rpm: Figures {
-        at: Vec2 { x: -4.0, y: 0.0 },
-        cap: 38.8,
-        step: 34.4,
+    unit: Figures {
+        at: vec2(0.0, 175.5),
+        cap: 12.0,
+        step: 0.0,
     },
-    rpm_five: 31.0,
+    // Five stand closer and further left: the last one would touch the `rpm` beside it.
+    rpm: [
+        Figures {
+            at: vec2(-4.0, 0.0),
+            cap: 38.8,
+            step: 34.4,
+        },
+        Figures {
+            at: vec2(-12.0, 0.0),
+            cap: 38.8,
+            step: 31.0,
+        },
+    ],
+    panel: Panel {
+        r: 137.3,
+        top: 26.4,
+        foot: 79.0,
+    },
     logo: Rect {
-        min: Vec2 { x: -112.0, y: 32.0 },
-        max: Vec2 { x: 112.0, y: 72.0 },
+        min: vec2(-107.8, 32.8),
+        max: vec2(107.8, 72.8),
     },
     corner: [233.8, 257.2],
+    upper: ICON,
+    lower: Some(Icon {
+        at: vec2(275.4, 128.0),
+        ..ICON
+    }),
 };
 
-/// Board v5 final, the compact layout for tight binnacles.
+/// The full layout's upper pictograms; the lower ones differ in their place only.
+const ICON: Icon = Icon {
+    at: vec2(275.4, -126.0),
+    r: 27.7,
+    width: 2.9,
+    zoom: 1.0,
+    pedal: vec2(-4.0, -2.0),
+    floor: -4.0,
+    disc: vec2(-4.0, -3.0),
+};
+
+/// Board v5 final, the compact layout for tight binnacles (`COMPACT-BOX.md`): the box is the glass.
 pub(super) const COMPACT: Geom = Geom {
+    size: Size::Compact,
+    pivot: Vec2::ZERO,
+    bounds: Rect {
+        min: vec2(-600.0, -270.0),
+        max: vec2(600.0, 270.0),
+    },
+    glass: Rect {
+        min: vec2(-600.0, -270.0),
+        max: vec2(600.0, 270.0),
+    },
+    corner_r: 80.0,
+    ground: 0.0,
+    tile: 0.506,
     revs: Revs {
         r: [231.0, 258.0],
         step: 9.5,
@@ -445,6 +661,7 @@ pub(super) const COMPACT: Geom = Geom {
         tip: 259.0,
         nose: 82.0,
     },
+    gap: 4.0,
     arrow: Arrow {
         tip: 246.0,
         head: 44.0,
@@ -460,15 +677,31 @@ pub(super) const COMPACT: Geom = Geom {
         len: 63.0,
         half: 23.6,
     },
+    // It ends outside the box, so that a turned one still reaches its edge.
+    horizon: Horizon {
+        from: 328.0,
+        to: 630.0,
+        half: 9.0,
+        rail: 15.5,
+        width: 4.6,
+    },
     gear_tile: Tile {
         outer: 126.7,
         inner: 96.0,
         y: -62.0,
     },
     gear: Figures {
-        at: Vec2 { x: 0.0, y: -159.0 },
+        at: vec2(0.0, -159.0),
         cap: 168.0,
         step: 0.0,
+    },
+    chevrons: Chevrons {
+        at: vec2(158.0, -96.0),
+        half: 25.0,
+        height: 24.0,
+        pitch: 23.0,
+        width: 8.0,
+        glow: 0.0,
     },
     speed_tile: Tile {
         outer: 162.4,
@@ -476,21 +709,47 @@ pub(super) const COMPACT: Geom = Geom {
         y: 94.0,
     },
     speed: Figures {
-        at: Vec2 { x: 0.0, y: 146.0 },
+        at: vec2(0.0, 146.0),
         cap: 88.0,
         step: 81.0,
     },
-    rpm: Figures {
-        at: Vec2 { x: 0.0, y: 0.0 },
-        cap: 50.0,
-        step: 45.0,
+    unit: Figures {
+        at: vec2(0.0, 223.0),
+        cap: 42.0,
+        step: 0.0,
     },
-    rpm_five: 40.7,
+    rpm: [
+        Figures {
+            at: Vec2::ZERO,
+            cap: 50.0,
+            step: 45.0,
+        },
+        Figures {
+            at: Vec2::ZERO,
+            cap: 50.0,
+            step: 45.0,
+        },
+    ],
+    panel: Panel {
+        r: 214.0,
+        top: 39.5,
+        foot: 88.0,
+    },
     logo: Rect {
-        min: Vec2 { x: -146.0, y: 41.7 },
-        max: Vec2 { x: 146.0, y: 85.7 },
+        min: vec2(-139.3, 42.6),
+        max: vec2(139.3, 86.6),
     },
     corner: [321.0, 352.0],
+    upper: Icon {
+        at: vec2(377.0, -173.0),
+        r: 43.0,
+        width: 4.2,
+        zoom: 1.62,
+        pedal: vec2(1.0, 0.5),
+        floor: 0.0,
+        disc: vec2(-1.6, 1.6),
+    },
+    lower: None,
 };
 
 /// The corner gauges' cells: six of them from 9 degrees off the shield, 6.18 degrees apart and 5.1 wide.
@@ -509,16 +768,51 @@ pub(super) fn corner_light(i: usize, share: f32) -> f32 {
     (1.0 - (at - i as f32).abs()).clamp(0.0, 1.0)
 }
 
+/// The ends of the full layout's four corner scales: place on the right-hand side, figure, and whether
+/// it is printed in lime. The first two belong to the upper gauges.
+pub(super) const ENDS: [(Vec2, &str, bool); 4] = [
+    (vec2(236.0, -169.0), "100", true),
+    (vec2(271.0, -40.0), "0", false),
+    (vec2(272.0, 47.0), "2", true),
+    (vec2(212.0, 173.0), "0", false),
+];
+/// Their cap height.
+pub(super) const ENDS_CAP: f32 = 21.5;
+/// The full layout's right-hand trip figures (the left ones mirror them), and its `rpm`.
+pub(super) const TRIP: Figures = Figures {
+    at: vec2(49.0, 97.0),
+    cap: 24.0,
+    step: 22.6,
+};
+/// See [`TRIP`].
+pub(super) const RPM_WORD: Figures = Figures {
+    at: vec2(88.0, 13.6),
+    cap: 12.0,
+    step: 0.0,
+};
+/// The compact layout's `BOOST` (`POWER` mirrors it).
+pub(super) const NAME: Figures = Figures {
+    at: vec2(410.0, 150.0),
+    cap: 42.0,
+    step: 0.0,
+};
+/// How wide two gear digits are set, and how far left, in caps, so that they stand in the tile.
+pub(super) const TWO_DIGITS: (f32, f32) = (0.74, -2.0 / 168.0);
+
+/// The cap height of the full layout's small print.
+pub(super) const SMALL_CAP: f32 = 12.0;
 /// The curved labels' radius, and where each letter stands (degrees clockwise from 12).
 pub(super) const LABEL_R: f32 = 147.0;
 /// See [`LABEL_R`]: `POWER`, measured letter by letter on ref_01.
 pub(super) const POWER_AT: [f32; 5] = [-107.0, -112.9, -119.6, -126.2, -131.9];
-/// See [`LABEL_R`]: its unit in brackets.
-pub(super) const POWER_UNIT_AT: [f32; 4] = [-137.0, -140.0, -144.4, -148.3];
+/// See [`LABEL_R`]: its unit in brackets, `(kW)` as measured.
+pub(super) const KW_AT: [f32; 4] = [-137.0, -140.0, -144.4, -148.3];
+/// See [`LABEL_R`]: `(hp)`, spaced as closely as `(kW)` is.
+pub(super) const HP_AT: [f32; 4] = [-137.0, -139.9, -143.7, -146.6];
 /// See [`LABEL_R`]: `BOOST`.
 pub(super) const BOOST_AT: [f32; 5] = [142.6, 136.8, 130.9, 125.2, 120.0];
 /// See [`LABEL_R`]: its unit in brackets.
-pub(super) const BOOST_UNIT_AT: [f32; 5] = [115.0, 112.0, 108.6, 105.6, 103.3];
+pub(super) const BAR_AT: [f32; 5] = [115.0, 112.0, 108.6, 105.6, 103.3];
 
 /// A point at radius `r` and `deg` degrees clockwise from 12.
 pub(super) fn polar(r: f32, deg: f32) -> Vec2 {
@@ -526,17 +820,20 @@ pub(super) fn polar(r: f32, deg: f32) -> Vec2 {
     vec2(r * s, -r * c)
 }
 
-/// How the full layout sits in `layout`: 1 and the pivot when it is given the cockpit envelope, else
-/// the largest scale up to 1 that fits it, centred (another view, a thumbnail).
-pub(super) fn place(layout: &Layout) -> (f32, Vec2) {
-    let [x, y, w, h] = ENVELOPE;
-    let own = Rect::from_xywh(PIVOT.x + x, PIVOT.y + y, w, h);
-    let to = layout.envelope;
-    let k = (to.width() / w).min(to.height() / h).min(1.0);
-    if !(k.is_finite() && k > 0.0) || k >= 0.999 {
-        return (1.0, PIVOT);
+impl Geom {
+    /// Where the pivot stands in `layout`, and the scale: the layout's own place at 1.0 when the envelope
+    /// holds it there, else the largest scale up to 1 that fits it, centred (a binnacle, a thumbnail).
+    pub fn place(&self, layout: &Layout) -> (f32, Vec2) {
+        let own = Rect::from_points(self.pivot + self.bounds.min, self.pivot + self.bounds.max);
+        let to = layout.envelope;
+        let k = (to.width() / own.width()).min(to.height() / own.height());
+        let inside = |a: Vec2, b: Vec2| a.x <= b.x + 0.5 && a.y <= b.y + 0.5;
+        if !(k.is_finite() && k > 0.0) || (inside(to.min, own.min) && inside(own.max, to.max)) {
+            return (1.0, self.pivot);
+        }
+        let k = k.min(1.0);
+        (k, to.center() + (self.pivot - own.center()) * k)
     }
-    (k, to.center() + (PIVOT - own.center()) * k)
 }
 
 #[cfg(test)]
@@ -601,6 +898,20 @@ mod tests {
     }
 
     #[test]
+    fn only_the_cells_from_the_shift_point_on_take_its_colour() {
+        for r in [FULL.revs, COMPACT.revs] {
+            let last = r.cells().count() - 1;
+            // No shift cue: the zone is the whole scale, and no cell is past it (RL17).
+            assert!(r.cells().all(|c| !r.past(c, r.head(1.0))));
+            // The board's car, 8,200 of 8,500 rpm: the cells the shift point stands in or under.
+            let shift = r.head(8_200.0 / 8_500.0);
+            let lime: Vec<_> = r.cells().map(|c| r.past(c, shift)).collect();
+            assert!(lime[last] && !lime[0], "{lime:?}");
+            assert!(lime.iter().skip_while(|c| !**c).all(|c| *c), "{lime:?}");
+        }
+    }
+
+    #[test]
     fn only_a_small_piece_strobes() {
         // RL13: at most 42 px a side on screen with a pixel of soft edge on each side. The full layout
         // stands at 1.0, the compact one at 0.90 at most.
@@ -649,6 +960,39 @@ mod tests {
     }
 
     #[test]
+    fn the_lime_circle_is_cut_level() {
+        for g in [FULL, COMPACT] {
+            let (c, half) = (g.circle, 0.5 * g.circle.width);
+            for ([from, to], cut) in c.arcs().into_iter().zip(c.cuts()) {
+                assert!(to > from && to - from < 90.0);
+                // What stands past the line at the arc's cut end lies under the strip, and what stands
+                // short of it does not.
+                let end = if (from - 90.0).rem_euclid(180.0) < 10.0 {
+                    to
+                } else {
+                    from
+                };
+                for k in 0..=40 {
+                    let deg = end + (k as f32 / 40.0) * 4.0 * if end == from { 1.0 } else { -1.0 };
+                    for r in [c.r - half, c.r, c.r + half] {
+                        let q = polar(r, deg);
+                        let under = q.x >= cut.min.x && q.x <= cut.max.x && q.y >= cut.min.y && q.y <= cut.max.y;
+                        if (q.y.abs() - c.clip).abs() > 1e-3 {
+                            assert_eq!(under, q.y.abs() > c.clip, "{deg}: {q:?} {cut:?}");
+                        }
+                    }
+                }
+                // The strip touches nothing of the core.
+                let near = vec2(
+                    cut.min.x.abs().min(cut.max.x.abs()),
+                    cut.min.y.abs().min(cut.max.y.abs()),
+                );
+                assert!(near.length() > g.revs.r[1] + 10.0);
+            }
+        }
+    }
+
+    #[test]
     fn one_corner_cell_is_lit_at_a_time() {
         for i in 0..=500 {
             let share = i as f32 / 500.0;
@@ -663,14 +1007,34 @@ mod tests {
     #[test]
     fn every_figure_holds_its_size_and_its_place() {
         // The closing checklist's floors for the full layout, and `COMPACT-BOX.md`'s for the other.
-        assert!(FULL.gear.cap >= 40.0 && FULL.speed.cap >= 17.7 && FULL.rpm.cap >= 17.7);
-        assert!(COMPACT.gear.cap >= 168.0 && COMPACT.speed.cap >= 84.0 && COMPACT.rpm.cap >= 42.0);
+        let floors = [
+            (FULL.gear, 40.0),
+            (FULL.speed, 17.7),
+            (FULL.rpm[0], 17.7),
+            (FULL.rpm[1], 17.7),
+            (TRIP, 17.7),
+            (COMPACT.gear, 168.0),
+            (COMPACT.speed, 84.0),
+            (COMPACT.rpm[0], 42.0),
+            (COMPACT.rpm[1], 42.0),
+            (COMPACT.unit, 42.0),
+            (NAME, 42.0),
+        ];
+        for (figures, floor) in floors {
+            assert!(figures.cap >= floor, "{figures:?} is under {floor}");
+        }
         for g in [FULL, COMPACT] {
             // Four and five rpm figures (Russo One's digits are 0.81 of the cap wide) stay between the arrows.
-            for (n, step) in [(4, g.rpm.step), (5, g.rpm_five)] {
-                let half = 0.5 * ((n - 1) as f32 * step + 0.84 * g.rpm.cap);
-                assert!(g.rpm.at.x.abs() + half < g.arrow.far(), "{n} figures: {half}");
-                assert!(step > 0.78 * g.rpm.cap, "{n} figures touch");
+            for (n, f) in [4, 5].into_iter().zip(g.rpm) {
+                let half = 0.5 * ((n - 1) as f32 * f.step + 0.84 * f.cap);
+                assert!(f.at.x.abs() + half < g.arrow.far(), "{n} figures: {half}");
+                assert!(f.step > 0.78 * f.cap, "{n} figures touch");
+                // `rpm` is 2.02 em wide, at 0.7 of an em to the cap.
+                let word = RPM_WORD.at.x - 0.5 * 2.02 * RPM_WORD.cap / 0.7;
+                assert!(
+                    g.size == Size::Compact || f.at.x + half + 4.0 < word,
+                    "{n} figures: {half}"
+                );
             }
             // The speed stays on its tile, the gear on its own.
             assert!(g.speed.step + 0.42 * g.speed.cap < g.speed_tile.outer);
@@ -678,27 +1042,70 @@ mod tests {
             assert!(g.gear.at.y + 0.5 * g.gear.cap < g.gear_tile.y);
         }
         assert_eq!(FULL.speed.cell(1, 3), FULL.speed.at);
-        assert!((FULL.rpm.cell(0, 4).x + 4.0 + 1.5 * 34.4).abs() < 1e-4);
+        assert!((FULL.rpm[0].cell(0, 4).x + 4.0 + 1.5 * 34.4).abs() < 1e-4);
     }
 
     #[test]
-    fn the_layout_keeps_its_place_in_the_cockpit_and_shrinks_elsewhere() {
+    fn a_layout_keeps_its_place_in_the_cockpit_and_shrinks_elsewhere() {
         let target = (3840, 2160);
         let mut layout = Layout::centered(vec2(1920.0, 1835.0), 1.0, target);
         layout.envelope = Rect::from_xywh(-720.0, -320.0, 1440.0, 560.0);
-        assert_eq!(place(&layout), (1.0, PIVOT));
+        let g = FULL;
+        assert_eq!(g.place(&layout), (1.0, vec2(0.0, -45.0)));
+        // A larger opening leaves it where the host put it, a smaller one shrinks it.
+        layout.envelope = Rect::from_xywh(-900.0, -400.0, 1800.0, 800.0);
+        assert_eq!(g.place(&layout), (1.0, g.pivot));
         layout.envelope = Rect::from_xywh(-360.0, -140.0, 720.0, 280.0);
-        let (k, at) = place(&layout);
-        assert!((k - 0.5).abs() < 1e-4);
-        // Its envelope lands on the one given.
-        assert!((at.y + (ENVELOPE[1] + ENVELOPE[3]) * k - 140.0).abs() < 1e-3, "{at:?}");
+        let (k, at) = g.place(&layout);
+        assert!(k < 0.61 && (at + g.bounds.min * k).y >= -140.01 && (at + g.bounds.max * k).y <= 140.01);
+        assert!((at + g.bounds.min * k).x >= -360.01 && (at + g.bounds.max * k).x <= 360.01);
         for bad in [f32::NAN, 0.0, f32::INFINITY] {
             layout.envelope = Rect::from_xywh(0.0, 0.0, bad, bad);
-            let (k, at) = place(&layout);
+            let (k, at) = g.place(&layout);
             assert!(
                 k.is_finite() && k > 0.0 && at.x.is_finite() && at.y.is_finite(),
                 "{bad}"
             );
+        }
+    }
+
+    #[test]
+    fn every_part_stands_on_the_glass_of_its_layout() {
+        for g in [FULL, COMPACT] {
+            let on_glass = |p: Vec2| p.x.abs() <= g.glass.max.x && p.y >= g.glass.min.y && p.y <= g.glass.max.y;
+            for side in SIDES {
+                assert!(g.shield.outline(side).into_iter().all(on_glass));
+                for icon in [Some(g.upper), g.lower].into_iter().flatten() {
+                    let reach = icon.r + 0.5 * icon.width;
+                    let at = vec2(side * icon.at.x, icon.at.y);
+                    assert!(
+                        on_glass(at - Vec2::splat(reach)) && on_glass(at + Vec2::splat(reach)),
+                        "{icon:?}"
+                    );
+                }
+                // The bar begins under the shield and reaches the edge of the glass, or runs past it.
+                let [bar, rails @ ..] = g.horizon.bars(side);
+                assert!(bar.width() >= g.glass.max.x - g.horizon.from - 1e-3 && bar.height() > 0.0);
+                assert!(g.horizon.from < g.shield.nose + g.shield.len);
+                assert!(rails[0].max.y < bar.min.y && rails[1].min.y > bar.max.y);
+            }
+            // The panel stands under the band and over the speed's tile, the logo in it.
+            let panel = bounds(&g.panel.outline());
+            assert!(panel.min.y > g.band.half && panel.max.y < g.speed_tile.y && panel.max.x < g.revs.r[0]);
+            assert!(g.logo.min.y > panel.min.y && g.logo.max.y < panel.max.y && g.logo.max.x < panel.max.x);
+        }
+        // Full: the chevrons stand between the gear's tile and the band; compact: beside the numeral.
+        for (g, places) in [(FULL, 1), (COMPACT, 2)] {
+            assert_eq!(g.chevrons.places().count(), places);
+            for at in g.chevrons.places() {
+                let b = bounds(g.chevrons.pair(at).as_flattened());
+                let edge = 0.5 * g.chevrons.width;
+                assert!(b.max.y + edge < -g.band.half - g.gap, "{b:?}");
+                assert!(
+                    b.min.y - edge > if places == 1 { g.gear_tile.y } else { g.gear.at.y },
+                    "{b:?}"
+                );
+            }
         }
     }
 }

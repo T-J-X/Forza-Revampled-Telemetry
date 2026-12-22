@@ -2,6 +2,13 @@
 
 The dash's thread keeps this file current; each item has a "Done:" line that is yes or no.
 
+## State on 2026-12-22
+
+- Branch `claude/dash-koenigsegg_gyro`, draft PR #147. Board v5 final, full and compact, has its R0 (Lead · Design, 06:51 and 08:26 UTC); `README.md` lists the Penpot boards.
+- Plates: the hub-v1 set of 2026-12-16 is withdrawn (it did not match the car). Set v2 (`frame`, `ring`, `meter`, `pendulum`) is in the recipe and waits for its look test, Tools · Asset check and Lead · Design's stage 4. Its carbon tile is made again once the seam pass of `texture::restyle_texture` is mended.
+- Code: `motion.rs` (all movement), `geom.rs` (both layouts' geometry) and `screen.rs` (everything on the glass, full and compact) stand and are tested. `hardware.rs` still draws board v3's metal; it is replaced whole after stage 4. `draw_compact` waits for the host's flag (`layout.compact`, PR 130).
+- Shared: the driver's Face light setting comes from this chat (draft PR 180).
+
 ## State on 2026-12-16
 
 - GO from Orchestrator · Hypercar; branch `claude/dash-koenigsegg_gyro`, draft PR #147. Plates in (`assets/clusters/koenigsegg_gyro/`), board v3 R0 PASS. Module written; build, board v4 for the corner changes, renders, goldens, gates, handover and closing review remain. GPU work is local only (the cloud lane is closed).
@@ -24,7 +31,7 @@ Design sign-off issue: not opened yet (2026-12-01)
 ### 1. Check and extend the research
 Read `RESEARCH.md` in full and check each point against its source. Watch the Motor1 France video from 5 min 36 s: the counter-rotation timing, whether the corner icons turn (R13), and any start-up. Count the segment ring (R6) and read the POWER and BOOST fill (R10) on sharper frames. Capture photos 5 to 8 (Gemera, CC850, G-meter, Top Gear gallery) and fetch every photo to `D:\FH6\dashes\koenigsegg_gyro\research\`. Add the five-golden notes.
 - Done when: `RESEARCH.md` has a dated step-1 section that marks each R line confirmed or corrected, and the photos are on the FH6 drive.
-- Done: no
+- Done: yes, `RESEARCH.md` section 11
 
 ### 2. Reuse gate
 Run `kit-and-prebuild-reuse-gate` `KPR1`–`KPR5` and write the inventory into `RESEARCH.md`: the three kit items, `chrome_matcap`, `chrome_fresnel`, `alcantara_black`, Michroma, the Koenigsegg dial logo, `needle_dial`, `bezel`, `ShiftLights`, `HeroGear`, `TabularSpeed`, `LogoZone`.
@@ -34,7 +41,7 @@ Run `kit-and-prebuild-reuse-gate` `KPR1`–`KPR5` and write the inventory into `
 ### 3. Penpot board
 Take a Penpot copy and draw page `07 · KoenigseggGyro`: 3840×2160 board, cockpit envelope 1440×560 from (1200, 1515), four states, and a steering-turned state. Decide on the board: the frame shape (480 × 288 real rectangle, or a round frame holding a polished 5:3 window), the rotation range (±522° real mapping with a 'fixed frame' toggle, or a clamp), the pendulum G-meter in place of the horizon, the shift strip (the indicator arrows), the square digit face and the colour roles (lime to `accent`). Show the level zone: segment ring, lime arcs, gear at 12, rpm band, POWER and BOOST arcs, speed stack, four corner gauges with their replacements. Check `1000+ HP` and a square emblem (`AHP11`). Write IDs into `README.md`, export to `D:\FH6\dashes\koenigsegg_gyro\boards\`, write the zone table in `mod.rs`.
 - Done when: the page holds the four states, IDs are in `README.md`, exports are on the FH6 drive.
-- Done: no
+- Done: yes, board v5 final, 15 boards, R0 PASS 2026-12-22
 
 ### 4. ComfyUI asset
 Make one bespoke texture the hardware wears (for example the Alcantara rim band, if the board draws it), 4096² seamless, raw-material prompt, through `--lane cloud`; vet at 1:1 (`KPR8`, `KPR9`).

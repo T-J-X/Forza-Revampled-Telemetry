@@ -346,9 +346,9 @@
         "shift": "#FFFFFF"
       },
       "koenigseggGyro": {
-        "doc": "The Koenigsegg Gyro dash's own colours (the Jesko SmartCluster, board v3): violet cells, indigo band, lime arrows. Used while the palette is factory or family; Custom and Random override it.",
+        "doc": "The Koenigsegg Gyro dash's own colours (the Jesko SmartCluster, board v5): violet cells, indigo band, lime arrows. Used while the palette is factory or family; Custom and Random override it.",
         "primary": "#5B45B8",
-        "secondary": "#3A3182",
+        "secondary": "#5140AC",
         "accent": "#B8E840",
         "shift": "#B8E840"
       },
