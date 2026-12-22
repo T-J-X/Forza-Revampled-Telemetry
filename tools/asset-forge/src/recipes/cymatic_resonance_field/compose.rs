@@ -2,9 +2,11 @@
 //! lamps, with its lapped face and with the face black. Light adds up, so any balance of the lamps
 //! is a sum of those pictures and costs no render.
 //!
-//! The hardware (chamfer, wall, lip, nut) takes every group in full. The light the face itself
-//! gives back is weighted by the distance from the nut, as a grid in front of a softbox does it: a
-//! sheen round the nut, and the sand's ring as black as the lab's plate, the same on every key.
+//! The nut takes the lamps in full. The rim (chamfer, wall and lip) stands in even [`Band`]s of
+//! light too, and takes of each group what its [`Flag`] lets through: bright at the driver's upper
+//! left, dark at the lower right. The light the face itself gives back is weighted by the distance
+//! from the nut, as a grid in front of a softbox does it: a sheen round the nut, and the sand's
+//! ring as black as the lab's plate, the same on every key.
 use crate::img::{self, Img};
 
 /// The sand's ring on the face and the centre inside it (shares of the plate's radius).
@@ -14,6 +16,12 @@ const CENTRE: f32 = 0.55;
 const FALL: [f32; 2] = [0.15, 0.60];
 /// The weights the balance may choose from.
 const WEIGHTS: [f32; 2] = [1e-5, 4.0];
+/// From this share of the plate's radius on, its rim begins: the chamfer, the wall, the lip.
+const RIM: f32 = 0.985;
+/// How far a still lamp's edge is spread over the face (px on the plate), and from which share of
+/// the radius on: nearer to the nut its fan stays crisp.
+const SPREAD: f32 = 70.0;
+const SPREAD_FROM: [f32; 2] = [0.15, 0.40];
 /// Every third pixel each way is enough to read a zone.
 const STRIDE: usize = 3;
 
@@ -67,6 +75,26 @@ impl std::fmt::Display for Reading {
     }
 }
 
+/// A flag round the rim: what each angle of it gets of the lamps' light, as (degrees, share) in
+/// rising order. 0 is the driver's right, 90 the front, -90 the back. On a set it is a grey card
+/// between a lamp and the glass.
+pub type Flag = [(f32, f32)];
+
+/// What `flag` lets through at `degrees`, eased from one entry to the next and closed at +-180.
+#[must_use]
+pub fn through(flag: &Flag, degrees: f32) -> f32 {
+    let (Some(first), Some(last)) = (flag.first(), flag.last()) else {
+        return 1.0;
+    };
+    let next = flag.iter().position(|(d, _)| *d > degrees);
+    let (from, to) = match next {
+        Some(0) => ((last.0 - 360.0, last.1), *first),
+        Some(i) => (flag[i - 1], flag[i]),
+        None => (*last, (first.0 + 360.0, first.1)),
+    };
+    from.1 + (to.1 - from.1) * img::smoothstep(from.0, to.0.max(from.0 + 1e-3), degrees)
+}
+
 /// The plate as the camera sees it: local px round its centre, y down the screen.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Sight {
@@ -109,16 +137,43 @@ impl Sight {
         p[0].hypot(p[1] / self.cos.max(1e-3)) / self.r.max(1.0)
     }
 
+    /// Whether the nut stands at a screen spot, or `edge` px from it.
+    fn on_nut(&self, [x, y]: [f32; 2], edge: f32) -> bool {
+        let half = self.nut[0] * self.cos + edge;
+        x.abs() <= self.nut[0] + edge && y <= half && y >= -half - self.nut[1] * self.sin
+    }
+
+    /// How far a screen spot lies under the upper edge of the lip's front (px).
+    fn under_front(&self, [x, y]: [f32; 2]) -> f32 {
+        y - (self.lip[0] * self.lip[0] - x * x).max(0.0).sqrt() * self.cos + self.lip[1] * self.sin
+    }
+
+    /// How far a screen spot lies under the face's far edge (px).
+    fn under_back(&self, [x, y]: [f32; 2]) -> f32 {
+        y + (self.r * self.r - x * x).max(0.0).sqrt() * self.cos
+    }
+
+    /// The angle in degrees of the rim part that shows at a screen spot, as in a [`Flag`]: none
+    /// where the face or the nut shows.
+    #[must_use]
+    pub fn rim(&self, p: [f32; 2]) -> Option<f32> {
+        let across = (p[0] / (self.lip[0] + 2.0).max(1.0)).clamp(-1.0, 1.0);
+        let deep = (1.0 - across * across).sqrt();
+        if p[1] > 0.0 && self.under_front(p) >= 0.0 {
+            Some(deep.atan2(across).to_degrees())
+        } else if self.share(p) >= RIM {
+            Some((-deep).atan2(across).to_degrees())
+        } else {
+            None
+        }
+    }
+
     /// The zone of the face that shows at a screen spot: none where the nut or the front of the
     /// lip stands before it, between the zones, and off the plate.
     #[must_use]
     pub fn zone(&self, p: [f32; 2]) -> Option<Zone> {
         const EDGE: f32 = 3.0;
-        let [x, y] = p;
-        let nut_half = self.nut[0] * self.cos + EDGE;
-        let on_nut = x.abs() <= self.nut[0] + EDGE && y <= nut_half && y >= -nut_half - self.nut[1] * self.sin;
-        let front = (self.lip[0] * self.lip[0] - x * x).max(0.0).sqrt() * self.cos - self.lip[1] * self.sin;
-        if on_nut || (y > 0.0 && y + EDGE >= front) {
+        if self.on_nut(p, EDGE) || (p[1] > 0.0 && self.under_front(p) + EDGE >= 0.0) {
             return None;
         }
         let s = self.share(p);
@@ -250,7 +305,19 @@ impl Pair {
     }
 }
 
-/// A view's light: the lamps that stand still, and each key alone.
+/// A band of even light all round the plate, rendered with the face black. Alone it would draw the
+/// rim as one even line; its flag gives the line its light side and its dark one.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Band {
+    /// The render.
+    pub light: Linear,
+    /// What the rim takes of it.
+    pub flag: &'static Flag,
+    /// What the nut takes of it.
+    pub nut: f32,
+}
+
+/// A view's light: the lamps that stand still, each key alone, and the bands round the plate.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Groups {
     /// Coverage of each pixel.
@@ -259,6 +326,10 @@ pub struct Groups {
     pub still: Pair,
     /// The keys, the rest key first.
     pub keys: Vec<Pair>,
+    /// What the rim takes of the lamps that stand still and of the keys.
+    pub flag: &'static Flag,
+    /// The even light round the plate.
+    pub bands: Vec<Band>,
 }
 
 /// The weights of a view's lights on the face.
@@ -271,6 +342,29 @@ pub struct Balance {
 }
 
 impl Groups {
+    /// Spreads the lamps that stand still over the face. The lapped metal mirrors a softbox with
+    /// its edges, which read as a grey card lying on the plate; a larger, softer lamp has none.
+    pub fn soften(&mut self, sight: &Sight) {
+        let light = &mut self.still.face;
+        let (w, h) = (light.w, light.h);
+        let scale = w as f32 / sight.size[0].max(1.0);
+        let reach = [SPREAD * scale, SPREAD * scale * sight.cos].map(|r| (r / 2.0).round().max(1.0) as usize);
+        let spots: Vec<[f32; 2]> = (0..w * h).map(|i| sight.spot(w, h, i % w, i / w)).collect();
+        let on_face: Vec<f32> = spots
+            .iter()
+            .map(|p| f32::from(u8::from(sight.rim(*p).is_none() && !sight.on_nut(*p, 1.0))))
+            .collect();
+        let cover = spread(&on_face, w, h, reach);
+        for c in 0..3 {
+            let lit: Vec<f32> = light.rgb.iter().zip(&on_face).map(|(px, on)| px[c] * on).collect();
+            let soft = spread(&lit, w, h, reach);
+            for (i, px) in light.rgb.iter_mut().enumerate().filter(|(i, _)| on_face[*i] > 0.0) {
+                let k = img::smoothstep(SPREAD_FROM[0], SPREAD_FROM[1], sight.share(spots[i]));
+                px[c] += (soft[i] / cover[i].max(1e-4) - px[c]) * k;
+            }
+        }
+    }
+
     /// Chooses the weights on the face: the lamps that stand still first, then the most of each
     /// key that keeps the face under its limits. So all the keys read as one black plate.
     #[must_use]
@@ -323,7 +417,11 @@ impl Groups {
         let key = self.keys.get(k).zip(balance.keys.get(k));
         Img::from_fn(w, h, 4, |x, y| {
             let i = y * w + x;
-            let s = fallen(sight.share(sight.spot(w, h, x, y)));
+            let p = sight.spot(w, h, x, y);
+            let s = fallen(sight.share(p));
+            let rim = sight.rim(p);
+            let share = |flag: &Flag, nut: f32| rim.map_or(nut, |degrees| through(flag, degrees));
+            let hard = share(self.flag, 1.0);
             let mut out = [0.0_f32; 3];
             let mut take = |light: &Linear, weight: f32| {
                 if let Some(px) = light.rgb.get(i) {
@@ -332,15 +430,43 @@ impl Groups {
                     }
                 }
             };
-            take(&self.still.hard, 1.0);
+            take(&self.still.hard, hard);
             take(&self.still.face, balance.still.at(s));
             if let Some((pair, fall)) = key {
-                take(&pair.hard, 1.0);
+                take(&pair.hard, hard);
                 take(&pair.face, fall.at(s));
+            }
+            for band in &self.bands {
+                take(&band.light, share(band.flag, band.nut));
             }
             straight(out, self.alpha.get(i).copied().unwrap_or(0.0))
         })
     }
+}
+
+/// `v` averaged three times over `reach` px each way: near enough to a bell curve. Outside the
+/// picture there is no light.
+fn spread(v: &[f32], w: usize, h: usize, reach: [usize; 2]) -> Vec<f32> {
+    let mut v = v.to_vec();
+    let mut sums = Vec::new();
+    for _ in 0..3 {
+        for (count, length, step, stride, r) in [(h, w, w, 1, reach[0]), (w, h, 1, w, reach[1])] {
+            for line in 0..count {
+                sums.clear();
+                sums.push(0.0_f64);
+                let mut sum = 0.0;
+                for i in 0..length {
+                    sum += f64::from(v[line * step + i * stride]);
+                    sums.push(sum);
+                }
+                for i in 0..length {
+                    let (a, b) = (i.saturating_sub(r), (i + r + 1).min(length));
+                    v[line * step + i * stride] = ((sums[b] - sums[a]) / (2 * r + 1) as f64) as f32;
+                }
+            }
+        }
+    }
+    v
 }
 
 /// Light over black as a straight-alpha, sRGB-encoded pixel. A glint on clear glass is brighter
@@ -443,9 +569,10 @@ fn to_steps(mut im: Img) -> Img {
 
 /// The light of lit cells as a picture to add over the plate, its brightest cells at 1. The cells
 /// show in the face too; where sand lies that image stays at or under `on_sand` (95th percentile),
-/// so the sand keeps its contrast. The rim's own band keeps it in full.
+/// so the sand keeps its contrast. The rim's own band keeps it in full. With a `reach` the image in
+/// the face ends that many px under the rim, fading over the second half.
 #[must_use]
-pub fn lit(light: &Pair, sight: &Sight, on_sand: f32) -> Linear {
+pub fn lit(light: &Pair, sight: &Sight, on_sand: f32, reach: Option<f32>) -> Linear {
     let (w, h) = (light.hard.w, light.hard.h);
     let peak = (0..w * h).map(|i| light.hard.luminance(i)).fold(0.0_f32, f32::max);
     let cells = sorted((0..w * h).map(|i| light.hard.luminance(i)).filter(|l| *l > 0.2 * peak));
@@ -462,8 +589,10 @@ pub fn lit(light: &Pair, sight: &Sight, on_sand: f32) -> Linear {
     let keep = if under > on_sand { on_sand / under } else { 1.0 };
     let mut out = Linear::new(w, h);
     for (i, px) in out.rgb.iter_mut().enumerate() {
-        let share = sight.share(sight.spot(w, h, i % w.max(1), i / w.max(1)));
-        let weight = keep + (1.0 - keep) * img::smoothstep(SAND[1], 1.0, share);
+        let p = sight.spot(w, h, i % w.max(1), i / w.max(1));
+        let near = img::smoothstep(SAND[1], 1.0, sight.share(p));
+        let shown = reach.map_or(1.0, |px| 1.0 - img::smoothstep(px * 0.5, px, sight.under_back(p)));
+        let weight = (keep + (1.0 - keep) * near) * shown;
         for (c, v) in px.iter_mut().enumerate() {
             *v = (light.hard.rgb[i][c] + light.face.rgb[i][c] * weight) * gain;
         }
@@ -484,6 +613,7 @@ mod tests {
         nut: [14.0, 10.0],
         size: [460.0, 150.0],
     };
+    const FLAG: &Flag = &[(-150.0, 1.5), (-90.0, 0.5), (45.0, 0.1), (135.0, 0.8)];
     const W: usize = 460;
     const H: usize = 150;
 
@@ -524,6 +654,8 @@ mod tests {
             alpha: black().data.chunks_exact(4).map(|p| p[3]).collect(),
             still: pair(0.02),
             keys: levels.iter().map(|l| pair(*l)).collect(),
+            flag: FLAG,
+            bands: Vec::new(),
         }
     }
 
@@ -589,6 +721,71 @@ mod tests {
     }
 
     #[test]
+    fn a_flag_runs_round_the_rim_without_a_step() {
+        assert!((through(FLAG, -150.0) - 1.5).abs() < 1e-5);
+        assert!((through(FLAG, 45.0) - 0.1).abs() < 1e-5);
+        // From 135 over 180 to -150 it closes.
+        assert!((through(FLAG, 180.0) - through(FLAG, -180.0)).abs() < 1e-5);
+        assert!((through(FLAG, 172.5) - 1.15).abs() < 1e-3);
+        for i in 0..720 {
+            let at = |i: i32| through(FLAG, i as f32 * 0.5 - 180.0);
+            assert!((at(i) - at(i + 1)).abs() < 0.02, "a step at {i}");
+        }
+        assert!((through(&[], 10.0) - 1.0).abs() < 1e-6, "no flag, all the light");
+    }
+
+    #[test]
+    fn the_rim_has_an_angle_and_the_face_has_none() {
+        let near = |p: [f32; 2], degrees: f32| {
+            let at = SIGHT.rim(p).unwrap_or(f32::NAN);
+            assert!((at - degrees).abs() < 1.0, "{p:?}: {at}, not {degrees}");
+        };
+        near([0.0, 45.0], 90.0);
+        near([0.0, -54.0], -90.0);
+        near([-207.9, -6.0], -178.0);
+        near([147.0, -42.0], -45.0);
+        for p in [[0.0, 0.0], [100.0, 20.0], [-190.0, 0.0], [0.0, -45.0]] {
+            assert_eq!(SIGHT.rim(p), None, "{p:?}");
+        }
+    }
+
+    #[test]
+    fn a_softbox_leaves_no_edge_on_the_face() {
+        // A lamp's image with hard edges on the back of the face, as the render of 2026-12-22 had it.
+        let mut g = groups(&[]);
+        for (i, px) in g.still.face.rgb.iter_mut().enumerate() {
+            let [x, y] = SIGHT.spot(W, H, i % W, i / W);
+            let card = (-120.0..-60.0).contains(&x) && y < -10.0 && SIGHT.share([x, y]) < 1.0;
+            *px = [if card {
+                0.03
+            } else if SIGHT.share([x, y]) < 1.0 {
+                0.01
+            } else {
+                0.0
+            }; 3];
+        }
+        let before = g.still.face.clone();
+        g.soften(&SIGHT);
+        let mean = |l: &Linear| (0..W * H).map(|i| l.luminance(i)).sum::<f32>();
+        assert!(
+            (mean(&g.still.face) / mean(&before) - 1.0).abs() < 0.05,
+            "the light stays"
+        );
+        for i in (0..W * H).filter(|i| i % W + 1 < W) {
+            let on = |i: usize| SIGHT.zone(SIGHT.spot(W, H, i % W, i / W)).is_some();
+            if on(i) && on(i + 1) {
+                let step = (g.still.face.luminance(i) - g.still.face.luminance(i + 1)).abs();
+                // The card's edge was a step of 0.02.
+                assert!(
+                    step < 0.02 / 15.0,
+                    "a step of {step} at {:?}",
+                    SIGHT.spot(W, H, i % W, i / W)
+                );
+            }
+        }
+    }
+
+    #[test]
     fn a_glint_on_clear_glass_keeps_its_light() {
         let px = straight([0.5, 0.4, 0.3], 0.1);
         assert!((px[3] - 0.5).abs() < 1e-6);
@@ -627,7 +824,7 @@ mod tests {
                 }
             }
         }
-        let out = lit(&p, &SIGHT, 0.03);
+        let out = lit(&p, &SIGHT, 0.03, None);
         let peak = (0..W * H).map(|i| out.luminance(i)).fold(0.0_f32, f32::max);
         assert!((0.95..1.05).contains(&peak), "{peak}");
         let mut sand = Vec::new();
@@ -640,5 +837,40 @@ mod tests {
         }
         let p95 = quantile(&sorted(sand.into_iter()), 0.95);
         assert!(p95 <= 0.031 && p95 > 0.02, "{p95}");
+
+        // With a reach the image in the face ends there; the cells themselves stay.
+        let short = lit(&p, &SIGHT, 0.03, Some(20.0));
+        let at = |l: &Linear, y: f32| l.luminance(((y + 75.0) as usize) * W + W / 2);
+        assert!(
+            (at(&short, -45.5) - at(&out, -45.5)).abs() < 1e-6,
+            "near the rim it is whole"
+        );
+        assert!(
+            at(&short, -28.0) == 0.0 && at(&out, -28.0) > 0.0,
+            "past 20 px it is gone"
+        );
+        assert!((at(&short, -52.0) - at(&out, -52.0)).abs() < 1e-6, "the cell itself");
+    }
+
+    #[test]
+    fn the_rim_takes_of_a_band_what_its_flag_lets_through_and_the_nut_its_own_share() {
+        let mut g = groups(&[0.3]);
+        let mut light = Linear::new(W, H);
+        light.rgb.fill([0.2; 3]);
+        g.bands.push(Band {
+            light,
+            flag: FLAG,
+            nut: 0.25,
+        });
+        g.alpha.fill(1.0);
+        g.still = Pair::new(W, H);
+        g.keys = vec![Pair::new(W, H)];
+        let balance = g.balance(&SIGHT);
+        let plate = g.plate(&SIGHT, &balance, 0);
+        let at = |x: f32, y: f32| img::srgb_decode(plate.get((x + 230.0) as usize, (y + 75.0) as usize, 1));
+        assert!((at(0.0, 0.0) - 0.05).abs() < 0.003, "the nut: {}", at(0.0, 0.0));
+        // The upper left at one and a half times, the lower right at a tenth.
+        assert!((at(-178.4, -28.0) - 0.3).abs() < 0.02, "{}", at(-178.4, -28.0));
+        assert!(at(145.0, 30.0) < 0.03, "{}", at(145.0, 30.0));
     }
 }

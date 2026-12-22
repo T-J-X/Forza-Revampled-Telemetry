@@ -9,16 +9,17 @@
 //!   as one sheet of pictures for each view and the places of the grains that fly at a gear
 //!   change. The CPU makes them; `--only sand_figures` makes them alone.
 //! - **The plate (Blender, Cycles):** a black-anodised aluminium disc with a lapped (concentric)
-//!   top, a polished 45° chamfer and a bead-blasted wall, the centre nut that holds it (a polished
-//!   washer, a knurled body and a domed cap), and round it the smoked-glass sand lip that carries
+//!   top, a polished 45° chamfer and a bead-blasted wall, the centre nut that holds it (a washer, a
+//!   body with a cut diamond knurl and a domed cap), and round it the smoked-glass sand lip that carries
 //!   the rev cells (board r1: the rev limiter is built into the plate). Seen at each view's tilt in
 //!   orthographic projection ([`Frame::ortho_tilt`]), so the flat parts are squashed by exactly the
 //!   cluster's cos(tilt) and stay registered with the sand, while the lip shows its height. The
 //!   plate's top is z = 0, the plane the cluster draws the sand on.
 //! - **Lamp by lamp ([`Lamps`]):** each group of lamps is a render of its own, 2 px per 4K px, once
-//!   with the lapped face and once with the face black. [`compose`] joins them into the three
-//!   runtime plates (the key at rest and at its ±25° swing), so the balance of the light costs no
-//!   render.
+//!   with the lapped face and once with the face black. The rim stands in two even bands of light
+//!   besides, one above the plate's plane and one below it. [`compose`] joins them all into the
+//!   three runtime plates (the key at rest and at its ±25° swing) and shapes the rim's light by
+//!   angle, so the balance of the light costs no render.
 //! - **The light of the cells:** the light guides inside the lip, lit, as two pictures the cluster
 //!   adds over the plate in the colour of its state: the cells, and the limiter's jewel, which
 //!   stands over the ends of the last two cells at the seam.
@@ -38,12 +39,12 @@ use crate::hero::gate::{self, Level};
 use crate::hero::geom::{Mesh, Profile};
 use crate::hero::mat::{self, metal, Mat};
 use crate::hero::part::Part;
-use crate::hero::rig::{Light, Rig, SWING};
+use crate::hero::rig::{Rig, SWING};
 use crate::hero::sdxl::{self, Job};
 use crate::hero::texture::{self, Recipe};
 use crate::hero::{Passes, Scene};
 use crate::img::{self, Img};
-use compose::{Groups, Linear, Pair, Sight};
+use compose::{through, Band, Flag, Groups, Linear, Pair, Sight};
 use sand::By;
 use std::f32::consts::{FRAC_PI_2, PI};
 use std::fmt::Write as _;
@@ -64,7 +65,7 @@ const MASTER_SCALE: f32 = 2.0;
 const SAMPLES: u32 = 192;
 
 /// One view's plate: its radius (local px), its tilt (degrees from straight down; the cluster's
-/// `tilt_cos` is its cosine) and the lip's face height on screen (local px).
+/// `tilt_cos` is its cosine), the lip's face height on screen (local px), and the light of the rim.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PlateView {
     /// File stem (`plate_<name>_<k>.png`).
@@ -75,6 +76,9 @@ pub struct PlateView {
     pub tilt_deg: f32,
     /// Lip face height on screen.
     pub lip_h: f32,
+    /// What each angle of the rim gets of the lamps, of the band of light above the plate's plane
+    /// and of the one below it.
+    pub rim: [&'static Flag; 3],
 }
 
 /// The two views (the cluster's `COCKPIT` and `HOOD`).
@@ -84,13 +88,48 @@ pub const VIEWS: [PlateView; 2] = [
         r: 560.0,
         tilt_deg: 76.0,
         lip_h: 16.0,
+        rim: [LAMPS_ON_RIM, ABOVE_ON_RIM, BELOW_ON_RIM],
     },
     PlateView {
         name: "hood",
         r: 500.0,
         tilt_deg: 80.0,
         lip_h: 13.0,
+        rim: [LAMPS_ON_RIM, ABOVE_ON_RIM, BELOW_ON_RIM],
     },
+];
+
+/// The rim's light by angle (Lead · Design, board r1.3): brightest at the upper left, at least
+/// five times its lower right. Set on the first render of the bands.
+const LAMPS_ON_RIM: &Flag = &[
+    (-180.0, 0.6),
+    (-135.0, 1.0),
+    (-90.0, 0.7),
+    (-45.0, 0.35),
+    (0.0, 0.10),
+    (45.0, 0.08),
+    (90.0, 0.45),
+    (135.0, 0.6),
+];
+const ABOVE_ON_RIM: &Flag = &[
+    (-180.0, 0.5),
+    (-135.0, 1.2),
+    (-90.0, 0.6),
+    (-45.0, 0.2),
+    (0.0, 0.10),
+    (45.0, 0.08),
+    (90.0, 0.15),
+    (135.0, 0.3),
+];
+const BELOW_ON_RIM: &Flag = &[
+    (-180.0, 0.3),
+    (-135.0, 0.25),
+    (-90.0, 0.12),
+    (-45.0, 0.03),
+    (0.0, 0.08),
+    (45.0, 0.2),
+    (90.0, 0.5),
+    (135.0, 0.8),
 ];
 
 /// Plate thickness and the polished chamfer's run (px).
@@ -107,6 +146,16 @@ const WASHER: [f32; 3] = [14.0, 34.0, 2.0];
 const NUT: [f32; 2] = [26.0, 9.0];
 const CAP: [f32; 2] = [12.0, 5.0];
 const CAP_COLLAR: f32 = 1.5;
+/// The knurl cut into the nut's wall: diamonds round it, rows of them, how far they stand out of
+/// the grooves, and the share of a diamond that is its flat top. The hero library's knurl is a
+/// pattern over the radius, so on an upright wall it draws bars; this one is cut.
+const KNURL: usize = 48;
+const KNURL_ROWS: usize = 3;
+const KNURL_DEPTH: f32 = 0.9;
+const KNURL_TOP: f32 = 0.35;
+/// The plain collar under the knurl, and the chamfer over it.
+const NUT_FOOT: f32 = 1.0;
+const NUT_CHAMFER: f32 = 1.2;
 
 /// The rig runs under the hero rig's power, with the sky turned down: the face is black metal.
 const RIG_POWER: f32 = 0.6;
@@ -115,11 +164,30 @@ const SKY_SHARE: f32 = 0.4;
 const GROUP_STOPS: f32 = -3.0;
 /// The lip's smoked glass: the light one wall lets through, a little cool.
 const SMOKE: [f32; 3] = [0.42, 0.44, 0.48];
-/// The brightest lamp of each of the groups that light the edges: what the chamfer mirrors, what
-/// the lip's walls mirror, and the strip behind the plate for the far rim.
-const EDGE_POWER: f32 = 0.03;
-const WALL_POWER: f32 = 0.025;
-const BACK_POWER: f32 = 0.035;
+/// The two bands of even light round the plate, as radiance by elevation (degrees over its plane).
+/// The one above draws the line along the lip's round top and the chamfer; the one below lies where
+/// an upright wall mirrors the driver's view, so it fills the glass.
+const ABOVE: &Flag = &[
+    (-90.0, 0.0),
+    (-4.0, 0.0),
+    (10.0, 1.0),
+    (45.0, 1.0),
+    (80.0, 0.45),
+    (90.0, 0.4),
+];
+const BELOW: &Flag = &[
+    (-90.0, 0.0),
+    (-28.0, 0.0),
+    (-20.0, 1.0),
+    (-7.0, 1.0),
+    (-3.0, 0.0),
+    (90.0, 0.0),
+];
+/// What the nut takes of each: a satin part stands in the light of the whole room.
+const BANDS_ON_NUT: [f32; 2] = [0.12, 0.0];
+/// How far the jewel's image reaches into the face (px): with its own 16 px of lip it stays inside
+/// the 42 px a flashing light may have.
+const JEWEL_REACH: f32 = 20.0;
 /// The knee and the cap of the highlights (linear luminance): a static part stays under 0.35.
 const ROLL_OFF: [f32; 2] = [0.20, 0.34];
 
@@ -144,6 +212,7 @@ const _: () = {
     assert!(LIP_DR - LIP_T * 0.5 > 0.0);
     assert!(CHAMFER < PLATE_T);
     assert!(GUIDE_T < LIP_T);
+    assert!(KNURL_DEPTH < NUT_CHAMFER);
 };
 
 impl PlateView {
@@ -401,8 +470,10 @@ enum Lamps {
     Still,
     /// The key alone, at its rest place and at both ends of its swing.
     Keys,
-    /// The lamps that the chamfer and the glass mirror.
-    Edges,
+    /// No lamp: the band of even light above the plate's plane.
+    Above,
+    /// No lamp: the band below it.
+    Below,
     /// No lamp: the light guides of the rev cells inside the lip, lit white.
     Cells,
     /// No lamp: the limiter's jewel at the seam, lit white.
@@ -414,6 +485,26 @@ impl Lamps {
     fn guides(self) -> bool {
         matches!(self, Lamps::Cells | Lamps::Jewel)
     }
+
+    /// The band of light a group is, by elevation.
+    fn band(self) -> Option<&'static Flag> {
+        match self {
+            Lamps::Above => Some(ABOVE),
+            Lamps::Below => Some(BELOW),
+            _ => None,
+        }
+    }
+}
+
+/// A band of light as a picture of the room (a full turn wide, a half high) for Blender to put
+/// round the plate.
+fn room(band: &Flag) -> Img {
+    const H: usize = 512;
+    Img::from_fn(2 * H, H, 3, |_, y| {
+        let elevation = 90.0 - (y as f32 + 0.5) * 180.0 / H as f32;
+        let v = img::srgb_encode(through(band, elevation));
+        [v, v, v, 1.0]
+    })
 }
 
 /// The face in a render: as it is, or black, so that the difference is the light it gives back.
@@ -423,10 +514,9 @@ enum Face {
     Black,
 }
 
-/// The lamps of a group.
+/// The lamps of a group. A band's picture is added where it is rendered.
 fn rig(v: &PlateView, lamps: Lamps) -> Rig {
-    let span = v.frame_size()[0];
-    let mut r = Rig::hero(span, SWING[0]).power(RIG_POWER);
+    let mut r = Rig::hero(v.frame_size()[0], SWING[0]).power(RIG_POWER);
     r.exposure = GROUP_STOPS;
     if lamps != Lamps::Still {
         r.hdri = 0.0;
@@ -439,61 +529,17 @@ fn rig(v: &PlateView, lamps: Lamps) -> Rig {
             }
         }
         Lamps::Keys => r.lights.retain(|l| l.name == "key"),
-        Lamps::Edges => r.lights = edge_lamps(v, span),
+        Lamps::Above | Lamps::Below => {
+            r.lights.clear();
+            r.exposure = 0.0;
+            r.hdri = 1.0;
+        }
         Lamps::Cells | Lamps::Jewel => {
             r.lights.clear();
             r.exposure = 0.0;
         }
     }
     r
-}
-
-/// Where a mirror shows the driver a lamp: the lamp's azimuth and elevation for a surface whose
-/// normal points to screen azimuth `az`, `el` degrees up from the plate.
-fn mirrored(az: f32, el: f32, tilt_deg: f32) -> [f32; 2] {
-    let (t, a, e) = (tilt_deg.to_radians(), az.to_radians(), el.to_radians());
-    let to_eye = [0.0, t.sin(), t.cos()];
-    let n = [a.cos() * e.cos(), a.sin() * e.cos(), e.sin()];
-    let d = 2.0 * n.iter().zip(to_eye).map(|(a, b)| a * b).sum::<f32>();
-    let l = [d * n[0] - to_eye[0], d * n[1] - to_eye[1], d * n[2] - to_eye[2]];
-    [l[1].atan2(l[0]).to_degrees(), l[2].clamp(-1.0, 1.0).asin().to_degrees()]
-}
-
-/// How bright the edge facing screen azimuth `az` is, 0.06 to 1: brightest at the front left, on
-/// the key's side, falling evenly to the right.
-fn edge_light(az: f32) -> f32 {
-    let lean = 0.5 + 0.5 * ((az - 125.0) * 1.2).to_radians().cos();
-    0.06 + 0.94 * lean * lean
-}
-
-/// The lamps the edges mirror. A 45° chamfer and an upright glass wall each show the driver one
-/// line of the room, so the lamps stand along that line, side by side and in small steps of
-/// power: an unbroken edge that is bright on one side and nearly dark on the other. A strip low
-/// behind the plate draws the far rim.
-fn edge_lamps(v: &PlateView, span: f32) -> Vec<Light> {
-    let mut lamps: Vec<Light> = Vec::new();
-    for i in 0..=12 {
-        let az = 15.0 * i as f32;
-        let [la, le] = mirrored(az, 45.0, v.tilt_deg);
-        let power = EDGE_POWER * edge_light(az);
-        lamps.push(Light::soft("edge", la, le, span * 2.2, span * 0.85, power));
-    }
-    for i in 0..=15 {
-        let az = 15.0 + 10.0 * i as f32;
-        let [la, le] = mirrored(az, 0.0, v.tilt_deg);
-        let power = WALL_POWER * edge_light(az);
-        lamps.push(Light::soft("wall", la, le, span * 2.2, span * 0.8, power));
-    }
-    lamps.push(Light::strip(
-        "back",
-        -90.0,
-        8.0,
-        span * 1.8,
-        span * 2.4,
-        span * 0.25,
-        BACK_POWER,
-    ));
-    lamps
 }
 
 /// Black anodised aluminium, lapped: concentric grain, a dark dyed oxide over the metal.
@@ -567,7 +613,8 @@ fn plate(v: &PlateView, lamps: Lamps, face: Face) -> Scene {
         s.add(Part::mesh("guides", [0.0, 0.0], 0.0, guides(v, lamps), guide_mats()));
     }
 
-    // Centre nut: polished washer, knurled body with a polished top, domed cap.
+    // Centre nut: a turned washer, a satin body with its knurl and a finely turned top, a domed cap.
+    // Neighbours differ in finish, as on the real one.
     s.add(Part::ring(
         "washer",
         [0.0, 0.0],
@@ -575,13 +622,19 @@ fn plate(v: &PlateView, lamps: Lamps, face: Face) -> Scene {
         WASHER[0],
         WASHER[1],
         WASHER[2],
-        mat::polished(metal::STEEL).named("crf_washer"),
+        mat::polished(metal::STEEL).rough(0.16).named("crf_washer"),
     ));
+    let (groove, shoulder) = (NUT[0] - KNURL_DEPTH * 0.6, NUT[1] - NUT_CHAMFER);
     let body = Profile::new()
         .sharp(0.0, NUT[1], 0)
-        .round(NUT[0], NUT[1], 1, 2.0)
+        .round(NUT[0] - NUT_CHAMFER, NUT[1], 1, 0.4)
+        .sharp(NUT[0], shoulder, 1)
+        .sharp(groove - 0.05, shoulder, 1)
+        .sharp(groove - 0.05, NUT_FOOT, 1)
+        .sharp(NUT[0], NUT_FOOT, 1)
         .sharp(NUT[0], 0.0, 1)
         .build();
+    let satin = || mat::polished(metal::STEEL).rough(0.26).named("crf_nut_wall");
     s.add(Part::lathe(
         "nut",
         [0.0, 0.0],
@@ -589,11 +642,18 @@ fn plate(v: &PlateView, lamps: Lamps, face: Face) -> Scene {
         body,
         vec![
             mat::spun(metal::STEEL)
-                .rough(0.2)
+                .rough(0.32)
                 .set("across", true)
                 .named("crf_nut_top"),
-            mat::knurled(metal::STEEL, 4.0, false).named("crf_nut_knurl"),
+            satin(),
         ],
+    ));
+    s.add(Part::mesh(
+        "knurl",
+        [0.0, 0.0],
+        WASHER[2],
+        knurl(groove, [NUT_FOOT, shoulder]),
+        vec![satin()],
     ));
     s.add(Part::dome(
         "cap",
@@ -603,11 +663,39 @@ fn plate(v: &PlateView, lamps: Lamps, face: Face) -> Scene {
         CAP[1],
         CAP_COLLAR,
         [
-            mat::polished(metal::CHROME).named("crf_cap"),
-            mat::polished(metal::STEEL).named("crf_cap_collar"),
+            mat::polished(metal::CHROME).rough(0.10).named("crf_cap"),
+            mat::polished(metal::STEEL).rough(0.16).named("crf_cap_collar"),
         ],
     ));
     s
+}
+
+/// The knurl: diamonds with a small flat top between two sets of grooves that cross, `z[0]` to
+/// `z[1]` high, their grooves at radius `groove`.
+fn knurl(groove: f32, z: [f32; 2]) -> Mesh {
+    let mut mesh = Mesh::default();
+    let (turn, half) = (PI / KNURL as f32, (z[1] - z[0]) / (KNURL_ROWS + 1) as f32);
+    for row in 0..KNURL_ROWS {
+        let (middle, shift) = (z[0] + half * (row + 1) as f32, (row % 2) as f32);
+        for i in 0..KNURL {
+            let a = (2.0 * i as f32 + shift) * turn;
+            let base = mesh.verts.len() as u32;
+            for (size, r) in [(1.0, groove), (KNURL_TOP, groove + KNURL_DEPTH)] {
+                for (across, up) in [(-size, 0.0), (0.0, -size), (size, 0.0), (0.0, size)] {
+                    let phi = a + across * turn;
+                    mesh.verts.push([r * phi.cos(), r * phi.sin(), middle + up * half]);
+                }
+            }
+            for k in 0..4 {
+                let next = (k + 1) % 4;
+                mesh.faces
+                    .push(vec![base + k, base + next, base + 4 + next, base + 4 + k]);
+            }
+            mesh.faces.push((4..8).map(|k| base + k).collect());
+        }
+    }
+    mesh.mats = vec![0; mesh.faces.len()];
+    mesh
 }
 
 /// The guides' materials, one for each band from the foot up.
@@ -703,7 +791,12 @@ struct Joined {
 /// Renders a view's lamp groups and joins them.
 fn join(ctx: &Ctx, v: &PlateView, scratch: &Path) -> Result<Joined> {
     let render = |lamps: Lamps, face: Face| -> Result<Vec<Img>> {
-        let s = plate(v, lamps, face);
+        let mut s = plate(v, lamps, face);
+        if let Some(band) = lamps.band() {
+            let picture = scratch.join(format!("room_{lamps:?}.png").to_lowercase());
+            img::save_png(&room(band), &picture, true, true)?;
+            s.rig = s.rig.with_env(&picture);
+        }
         let out = s.render(&ctx.paths, &scratch.join(&s.name))?;
         out.beauty.iter().map(|p| img::load(p)).collect()
     };
@@ -718,32 +811,46 @@ fn join(ctx: &Ctx, v: &PlateView, scratch: &Path) -> Result<Joined> {
         p.add(full, Some(black), gain, 1.0);
         p
     };
+    let band = |lamps: Lamps, flag: &'static Flag, nut: f32| -> Result<Band> {
+        let one = render(lamps, Face::Black)?.pop().ok_or_else(none)?;
+        let mut light = Linear::new(one.w, one.h);
+        light.add(&one, 1.0);
+        Ok(Band { light, flag, nut })
+    };
 
-    let edges = render(Lamps::Edges, Face::Black)?.pop().ok_or_else(none)?;
-    let mut still = pair(&both(Lamps::Still)?.pop().ok_or_else(none)?, gain);
-    still.add(&edges, None, gain, 1.0);
-    let groups = Groups {
-        alpha: edges
+    let still = both(Lamps::Still)?.pop().ok_or_else(none)?;
+    let mut groups = Groups {
+        alpha: still
+            .1
             .data
-            .chunks_exact(edges.c.max(1))
+            .chunks_exact(still.1.c.max(1))
             .map(|px| px.get(3).copied().unwrap_or(1.0))
             .collect(),
-        still,
+        still: pair(&still, gain),
         keys: both(Lamps::Keys)?.iter().map(|k| pair(k, gain)).collect(),
+        flag: v.rim[0],
+        bands: vec![
+            band(Lamps::Above, v.rim[1], BANDS_ON_NUT[0])?,
+            band(Lamps::Below, v.rim[2], BANDS_ON_NUT[1])?,
+        ],
     };
     let sight = v.sight();
+    groups.soften(&sight);
     let balance = groups.balance(&sight);
     let plates = (0..groups.keys.len())
         .map(|k| groups.plate(&sight, &balance, k))
         .collect();
 
-    let light = |lamps: Lamps| -> Result<Img> {
+    let light = |lamps: Lamps, reach: Option<f32>| -> Result<Img> {
         let lit = pair(&both(lamps)?.pop().ok_or_else(none)?, 1.0);
-        Ok(over_black(&compose::lit(&lit, &sight, ON_SAND)))
+        Ok(over_black(&compose::lit(&lit, &sight, ON_SAND, reach)))
     };
     Ok(Joined {
         plates,
-        lights: [("cells", light(Lamps::Cells)?), ("jewel", light(Lamps::Jewel)?)],
+        lights: [
+            ("cells", light(Lamps::Cells, None)?),
+            ("jewel", light(Lamps::Jewel, Some(JEWEL_REACH))?),
+        ],
         balance,
     })
 }
@@ -793,7 +900,7 @@ impl Joined {
                 name,
                 small,
                 format!(
-                    "the Chladni plate of the {view} view at {tilt}° in orthographic projection, key at {az}°: black-anodised lapped aluminium (radius {r} px), polished 45° chamfer, bead-blasted wall, centre nut (washer, knurled body, domed cap) and the smoked-glass sand lip (mid-radius {lr} px, its face {lh} px on screen). Lamp groups joined on the CPU: {reading}; gate: p95 {p95:.3}, max {max:.3}. Straight alpha; the cluster cross-fades the azimuths with the virtual light",
+                    "the Chladni plate of the {view} view at {tilt}° in orthographic projection, key at {az}°: black-anodised lapped aluminium (radius {r} px), polished 45° chamfer, bead-blasted wall, centre nut (washer, body with a cut diamond knurl, domed cap) and the smoked-glass sand lip (mid-radius {lr} px, its face {lh} px on screen). Lamp groups joined on the CPU: {reading}; gate: p95 {p95:.3}, max {max:.3}. Straight alpha; the cluster cross-fades the azimuths with the virtual light",
                     view = v.name,
                     tilt = v.tilt_deg,
                     r = v.r,
@@ -946,7 +1053,14 @@ mod tests {
     #[test]
     fn every_group_is_seen_at_the_views_tilt_and_only_the_key_swings() {
         for v in &VIEWS {
-            for lamps in [Lamps::Still, Lamps::Keys, Lamps::Edges, Lamps::Cells, Lamps::Jewel] {
+            for lamps in [
+                Lamps::Still,
+                Lamps::Keys,
+                Lamps::Above,
+                Lamps::Below,
+                Lamps::Cells,
+                Lamps::Jewel,
+            ] {
                 let s = plate(v, lamps, Face::Lapped);
                 assert_eq!(s.passes.swing, lamps == Lamps::Keys);
                 assert_eq!(s.rigs().len(), SWING.len());
@@ -984,34 +1098,58 @@ mod tests {
     }
 
     #[test]
-    fn the_edge_lamps_stand_where_the_edges_mirror_them() {
-        // The front chamfer mirrors a lamp 76 degrees up at the driver's side; an upright wall
-        // mirrors what lies as far under the plate as the driver looks down on it.
-        let [az, el] = mirrored(90.0, 45.0, 76.0);
-        assert!((az - 90.0).abs() < 1e-3 && (el - 76.0).abs() < 1e-3, "{az} {el}");
-        let [az, el] = mirrored(60.0, 0.0, 76.0);
-        assert!((az - 30.0).abs() < 1e-3 && (el + 14.0).abs() < 1e-3, "{az} {el}");
+    fn the_bands_lie_where_the_rim_mirrors_the_driver() {
         for v in &VIEWS {
-            let lamps = edge_lamps(v, 1000.0);
-            for pair in lamps.windows(2).filter(|p| p[0].name == p[1].name) {
-                let dir = |l: &Light| {
-                    let (a, e) = (l.az.to_radians(), l.el.to_radians());
-                    [a.cos() * e.cos(), a.sin() * e.cos(), e.sin()]
-                };
-                let dot: f32 = dir(&pair[0]).iter().zip(dir(&pair[1])).map(|(a, b)| a * b).sum();
-                let apart = dot.clamp(-1.0, 1.0).acos();
-                // Side by side: no black gap between two lamps in the mirror.
-                let wide = 2.0 * (pair[0].size[0] * 0.5 / pair[0].dist).atan();
-                assert!(apart <= wide * 1.05, "{} apart {apart}, wide {wide}", pair[0].name);
+            // An upright wall mirrors what lies as far under the plate's plane as the driver looks
+            // down on it, and the lip's crown what lies as far over it: each band on its own.
+            let down = 90.0 - v.tilt_deg;
+            assert!(through(BELOW, -down) > 0.99 && through(ABOVE, -down) < 1e-3);
+            assert!(through(ABOVE, down) > 0.9 && through(BELOW, down) < 1e-3);
+            // They are the only light of their groups.
+            for lamps in [Lamps::Above, Lamps::Below] {
+                let r = rig(v, lamps);
+                assert!(r.lights.is_empty() && r.hdri > 0.0 && lamps.band().is_some());
             }
         }
-        // Bright on the key's side, at least 7 times darker on the other.
-        let levels: Vec<f32> = (0..=18).map(|i| edge_light(10.0 * i as f32)).collect();
-        let (lo, hi) = (
-            levels.iter().copied().fold(f32::MAX, f32::min),
-            levels.iter().copied().fold(0.0, f32::max),
+        let picture = room(ABOVE);
+        assert_eq!((picture.w, picture.h), (1024, 512));
+        assert!(picture.get(0, 180, 0) > 0.99, "28 degrees up");
+        assert!(picture.get(1023, 300, 0) < 1e-3, "15 degrees down");
+    }
+
+    #[test]
+    fn the_rims_light_asks_for_a_bright_upper_left_and_a_dark_lower_right() {
+        for v in &VIEWS {
+            for flag in v.rim.iter().take(2) {
+                assert!(through(flag, -135.0) >= 5.0 * through(flag, 45.0));
+            }
+        }
+    }
+
+    #[test]
+    fn the_knurl_is_a_closed_band_of_diamonds_on_the_nuts_wall() {
+        let groove = NUT[0] - KNURL_DEPTH * 0.6;
+        let z = [NUT_FOOT, NUT[1] - NUT_CHAMFER];
+        let mesh = knurl(groove, z);
+        assert_eq!(mesh.faces.len(), KNURL * KNURL_ROWS * 5);
+        assert_eq!(mesh.faces.len(), mesh.mats.len());
+        assert!(mesh.faces.iter().flatten().all(|i| (*i as usize) < mesh.verts.len()));
+        for p in &mesh.verts {
+            let r = p[0].hypot(p[1]);
+            assert!(r > groove - 1e-3 && r < groove + KNURL_DEPTH + 1e-3);
+            assert!(p[2] > z[0] - 1e-3 && p[2] < z[1] + 1e-3);
+            assert!(r < WASHER[1], "over the washer");
+        }
+        // Square diamonds, so the grooves cross at right angles.
+        let (across, up) = (PI * NUT[0] / KNURL as f32, (z[1] - z[0]) / (KNURL_ROWS + 1) as f32);
+        assert!((across / up - 1.0).abs() < 0.05, "{across} / {up}");
+        // The corner of one diamond is the corner of its neighbour in the next row.
+        let right = mesh.verts[2];
+        let foot = mesh.verts[KNURL * 8 + 1];
+        assert!(
+            right.iter().zip(foot).all(|(a, b)| (a - b).abs() < 1e-3),
+            "{right:?} {foot:?}"
         );
-        assert!(hi / lo >= 7.0, "{hi} / {lo}");
     }
 
     #[test]
