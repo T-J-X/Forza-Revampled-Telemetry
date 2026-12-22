@@ -5,7 +5,7 @@
 - Stage: merged, rework
 - On `main` since 2026-11-27 (`a40b0192`, merged with `af87bf4`). The car-aware revs (`cc80264a`) landed with `08a41d8d` on 2026-12-16: the shift is steady and only the limiter strobes.
 - That change stays on `main` while it is reviewed (Project Lead, 2026-12-22 06:00). The coordinator draws its before and after board for Lead · Design's R0, and a change panel of its own follows. This chat has nothing to build for it.
-- Two shared changes to this dash's limiter are on their way and not on `main` (2026-12-22 10:19 UTC): the driver's limiter style, Strobe, Breath or Steady (PR 177, `claude/limiter-style`), and shift lamps that go out after a lift, with a 0.5 s limiter hold (PR 183).
+- Two shared changes to this dash's limiter are on `main` since 2026-12-22: the driver's limiter style, Strobe, Breath or Steady (PR 177, `claude/limiter-style`), and shift lamps that go out after a lift, with a 0.5 s limiter hold (PR 183).
 - Approved by Lead · Design on 2026-12-22: the 16 cabochons go and the ribbon carries the revs. The brief in `CATALOG.md` still asks for them; the coordinator edits it and the family page.
 - The design sign-off board said no on 2026-12-01 with 45 confirmed findings (issue 97, open). The rev-limiter spec of 2026-12-09 says no on R1, R2, R3, R6 and R10.
 - Three findings have a measured cause since 2026-12-22 ([AGENTS.md](AGENTS.md), "Who you are"): the grey in the empty rod is our own hairline (F30), the even line on the capsules comes from their straight sides (F35), and the lemon is a blend of 56 px (F27).

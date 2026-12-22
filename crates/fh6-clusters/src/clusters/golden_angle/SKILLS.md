@@ -45,7 +45,7 @@ All live constants here are a proposal until the code has them. `Signals` alread
 | Rim fill | rpm to `limiter_rpm` | the token ribbon spring, 0.070 s, damping 0.9, with feed-forward and the three rules of `instrument-motion` section 3 (`LimiterHold` in `porsche_analog/readout.rs` is private: copy it with its test) | kit over the plate | to build |
 | Shift | `shift_rpm`, `no_shift_cue` | on and off on the exact frame, raw rpm | rim's lit pass | to build |
 | Limiter piece | `on_limiter` | `StrobeClock` at 10 Hz, 3 frames on and 3 off at 60 Hz; a 2 Hz breath with reduced flash | rim's lit pass | to build |
-| Seeds dark on the limiter | `limiter_held` | the kit holds it for 0.5 s after the last limiter frame and ends it at once on a gear change: no timer of your own (PR 183, branch `claude/limiter-hold`). Test a bounce of 3, 5 and 8% at 8 Hz | lit pass off | to build |
+| Seeds dark on the limiter | `limiter_held` | the kit holds it for 0.5 s after the last limiter frame and ends it at once on a gear change: no timer of your own (on `main` since 2026-12-22). Test a bounce of 3, 5 and 8% at 8 Hz | lit pass off | to build |
 | Gear change | gear | option: one faint ring of light from the rim to the gear in 250 ms, the way florets open (RESEARCH 3); off with reduced flash | lit pass | proposal, needs R0 |
 | Start-up | the first `race_on` the dash has seen | the same ring once, in 0.6 s; gear and speed are live from the first frame | lit pass | to build |
 | Power and its peak | power | digits held by `Hysteresis` on the raw value, 1% and at least 3 hp; the peak of a pull stays until the throttle is under 10% for 1 s | text | to build |

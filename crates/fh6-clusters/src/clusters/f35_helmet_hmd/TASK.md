@@ -5,7 +5,7 @@
 - Stage: plates
 - On the branch, not on `main`: the research, TJX's two answers and the asset recipe. Head `5766b8a9` (2026-12-22, 10:14 UTC), level with `origin/main` and 11 commits ahead. No dash code; `mod.rs` is the scaffold there and on `main`.
 - New on 2026-12-22: round 4 of the cloud tile (`2f8ea5e2`), the deck band as a cloud volume (`d046f1bc`), one scale of 18 px a degree (`73657c6e`), and the plan of board r4 (`d672eee7`; `RESEARCH.md` 11.11 to 11.13).
-- What holds it up: the 3070, and since 10:17 UTC a fault in asset-forge's tile step. Its tiles keep noise that the 4x upscale turns into shards, so no tile is made until the fix (`claude/tools-comfy-tile-seam`) is on `main`. One job has waited for the card since about 09:36 UTC, place 22 at 10:32: tiles `_g` to `_j`, four more looks, and a small sweep of the cloud volume.
+- What holds it up: the 3070. The fault in asset-forge's tile step, which left noise that the 4x upscale turned into shards, is mended on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` before the next tile. One job has waited for the card since about 09:36 UTC, place 22 at 10:32: tiles `_g` to `_j`, four more looks, and a small sweep of the cloud volume.
 - Passed: board r3 (Lead · Design's reviewers, 2026-12-09); the build chat checked the last two points itself on 2026-12-16.
 - Sent back: cloud tile `f`, by Asset check, for its seams on 2026-12-21 and for its form on 2026-12-22.
 - Found on r3 on 2026-12-22, by measuring it against the real page: the marker leaves its ladder, the bank pointer goes the wrong way, and the rung numbers do not fit the gain ([AGENTS.md](AGENTS.md), "Who you are"). All three go on board r4. The plan settles the third; the first two are still to be drawn.

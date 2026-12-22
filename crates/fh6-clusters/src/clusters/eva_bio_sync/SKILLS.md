@@ -80,4 +80,4 @@ cargo run --release -p visual-review -- flash <render folder>\EvaBioSync\held_se
 - The ComfyUI job filled the PC's memory on 2026-12-16. Lead · Efficiency's rule: one 4096 px plate per lock run, or 2048 px and then the 4x upscaler, and free ComfyUI's memory at the end. Since 2026-12-22 `asset-forge` on `main` does the last part (`9353666c`); the branch has it after a merge of `origin/main`.
 - The hero library has no pass per lit part, so the gel's light on its walls needs its own scene: the light plate above.
 - `common/` has no trace over time. Write ours in the dash's folder and name it in the handover beside SimInputTrace's.
-- `limiter_held` comes with PR 183 (branch `claude/limiter-hold`), not on `main` on 2026-12-22.
+- `limiter_held` is on `main` since 2026-12-22 (PR 183).

@@ -63,7 +63,7 @@ None on file for this dash. What TJX said about the category and about concept d
 
 ## The rev limiter
 
-Built into the car's lamps at "now" and the viewfinder's exposure rail. Board R3.1 is the rule. The chevrons read `sig.on_limiter`; everything else that changes on the limiter reads `sig.limiter_held`, which the kit holds for 0.5 s (PR 183, not on `main` yet).
+Built into the car's lamps at "now" and the viewfinder's exposure rail. Board R3.1 is the rule. The chevrons read `sig.on_limiter`; everything else that changes on the limiter reads `sig.limiter_held`, which the kit holds for 0.5 s (on `main` since 2026-12-22).
 
 | State | What shows |
 |---|---|

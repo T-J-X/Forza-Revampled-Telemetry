@@ -9,7 +9,7 @@
 - No code render exists: the first one was queued on 2026-12-16 and has no result on file.
 - One change in the chat's worktree is not committed: the tyre cells take their first value at once instead of fading in, with a test.
 - Needs: a build slot, then the 3070, then Penpot, then the 3070 again, then WSL goldens, then a panel seat.
-- No ComfyUI tile or panorama until the fix of asset-forge's tile step is on `main` (BRIEFING, 2026-12-22 10:17 UTC; branch `claude/tools-comfy-tile-seam`). The rule covers the striation tile v2 as well: hold it against its 1024 px base at 1:1; if it is damaged it is made again, although it has passed.
+- The tile step of asset-forge is mended on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` first, then ComfyUI tiles and panoramas may run again. The fault reached the striation tile v2 as well: hold it against its 1024 px base at 1:1; if it is damaged it is made again, although it has passed.
 - These pages were rewritten on 2026-12-21 from `e5a7adba`. The old ones are in `D:\FH6\dashes\solaris_warp_core\archive\pages_2026-12-21\`.
 
 ## Next action

@@ -9,7 +9,7 @@
 - Round 2 was measured again on 2026-12-22. Its corners glow, its lines stand at 0.029 to 0.057 where 0.19 is allowed, no tile is marked as home, and in fourth and eighth a corner slides to the middle at 1 g. The numbers and the fixes are in `AGENTS.md`, "Who you are".
 - Closed on 2026-12-22 by the shared rules: which way the plane slides, where the rim arc ends, the numerals against the housing. Answered by Lead · Design the same day (07:40 UTC): the lamps go and Poincaré's rim alone shows the revs, every second triangle is one step lighter, the type is the Abstract set. All of it is in `AGENTS.md`, "Settled decisions".
 - The start brief is queued since 2026-12-16. It waits for the Project Lead: queued dashes start one at a time, after every existing chat has had its turn (BRIEFING, 2026-12-22).
-- Two mail rows are open: these answers, and one for the code step (Orchestrator · Abstract, 2026-12-22): read `limiter_held` (PR 183, branch `claude/limiter-hold`, not on `main`), test a bounce of 3%, 5% and 8% at 8 Hz, and build `preview-export` on its own.
+- Two mail rows are open: these answers, and one for the code step (Orchestrator · Abstract, 2026-12-22): read `limiter_held` (on `main` since 2026-12-22), test a bounce of 3%, 5% and 8% at 8 Hz, and build `preview-export` on its own.
 - Needs: Penpot, then the 3070, then a build slot, then WSL goldens, then a panel seat.
 - These pages were rewritten on 2026-12-21 from `origin/main` (`9cdcf267`), PR 90's branch and the board folder, and gained the specialist's part on 2026-12-22. The old ones are in `D:\FH6\dashes\hyperbolic_tiles\archive\pages_2026-12-21\`.
 

@@ -10,7 +10,7 @@
 - 16 files of render 1 lie uncommitted in the chat's worktree. They failed: do not commit them.
 - The pause of 2026-12-16 for BugattiTourbillon ended on 2026-12-22, 05:48 UTC. That dash still goes first on the lanes and in reviews.
 - Needs: Penpot, then the 3070, then a build slot, then WSL goldens, then a panel seat.
-- No ComfyUI tile or panorama until the fix of asset-forge's tile step is on `main` (BRIEFING, 2026-12-22 10:17 UTC; branch `claude/tools-comfy-tile-seam`). Here that is the culture plate of item 2. `cell_nucleus_grain` on `main` has to be held against its 1024 px base at 1:1 too.
+- The tile step of asset-forge is mended on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` first, then ComfyUI tiles and panoramas may run again. Here that is the culture plate of item 2. `cell_nucleus_grain` on `main` has to be held against its 1024 px base at 1:1 too.
 - Seen on 2026-12-22: branch head `603302e8`, 25 commits behind `origin/main`; last PNG post 2026-12-16 13:52 UTC; two mail rows open: Lead · Efficiency, 2026-12-16 14:05 (one 4096 px plate per lock run), and the ruling, 2026-12-22 09:33.
 - These pages were rewritten on 2026-12-21 from `603302e8`; on 2026-12-22 the items were regrouped so that each gate is asked once. The old ones are in `D:\FH6\dashes\eva_bio_sync\archive\pages_2026-12-21\`.
 

@@ -8,7 +8,7 @@
 - Lead · Design answered this page's three open questions on 2026-12-22: the ladder is full at the shift point, live revs are never hidden, the sphere is polished metal. The row of 15 gaps goes. So one more board round comes before the plates, although the start brief says to go on to plates.
 - In the queue since 2026-12-16 08:21 UTC (`D:\FH6\orchestrators\START-QUEUE.md`). Queued dashes start one at a time, after every chat that exists has had its turn, and only with 5 GB of memory and 60 GB of the system disk free.
 - Needs: Penpot and the 3070, then a build slot, then WSL goldens, then a panel seat.
-- No ComfyUI tile or panorama until the fix of asset-forge's tile step is on `main` (BRIEFING, 2026-12-22 10:17 UTC; branch `claude/tools-comfy-tile-seam`). Here that is `hv_hall_pano`.
+- The tile step of asset-forge is mended on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` first, then ComfyUI tiles and panoramas may run again. Here that is `hv_hall_pano`.
 - These pages were rewritten on 2026-12-21 from `main` at `9cdcf267`; "Who you are", the lanes and the rulings came on 2026-12-22. The old ones are in `D:\FH6\dashes\arc_ladder_cascade\archive\pages_2026-12-21\`.
 
 ## Next action

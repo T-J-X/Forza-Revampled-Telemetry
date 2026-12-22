@@ -11,7 +11,7 @@
 - Tools · Blender asks for every look test on the card, all variants in one hold, none on the CPU (mail, 09:17 UTC).
 - BugattiTourbillon still goes first on the lanes and in reviews (2026-12-22, 05:48 UTC).
 - Needs: the 3070 and a review for r7, then a build slot, WSL goldens and a panel seat.
-- No ComfyUI tile or panorama until the fix of asset-forge's tile step is on `main` (BRIEFING, 2026-12-22 10:17 UTC; branch `claude/tools-comfy-tile-seam`). `haze_a`, although passed, has to be held against its 1024 px base at 1:1; if it is damaged it is made again.
+- The tile step of asset-forge is mended on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` first, then ComfyUI tiles and panoramas may run again. `haze_a`, although passed, has to be held against its 1024 px base at 1:1; if it is damaged it is made again.
 - These pages were rewritten on 2026-12-21 from `9c68c201`. The old ones are in `D:\FH6\dashes\neural_cyber_synapse\archive\pages_2026-12-21\`.
 
 ## Next action

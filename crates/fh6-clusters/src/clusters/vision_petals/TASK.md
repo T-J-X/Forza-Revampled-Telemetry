@@ -6,7 +6,7 @@
 - On the branch: the code of board v3.2, in `3b630388` (2026-12-22 10:54 UTC) and `b835fc5d` (11:20 UTC), both pushed. `lines.rs` with its six tests bends each 1000 rpm ring once, by the petal on top, and dims it by every petal over it. The limiter is in as ruled: only the crown piece strobes; the broken ring, the rims and the gear's ring read `limiter_held`; the gear does not pulse. In Breath and Steady the crown holds with `limiter_held` too, tested on bounces of 3, 5 and 8% (N6). The core is opaque.
 - GitHub's [run 51039336353](https://github.com/T-J-X/Forza-Revampled-Telemetry/actions/runs/51039336353) on `3b630388` failed in the lint job alone: clippy stopped at a constant assertion in the recipe, which `b835fc5d` mends. Its four other jobs passed. [Run 51044524088](https://github.com/T-J-X/Forza-Revampled-Telemetry/actions/runs/51044524088) checks `b835fc5d`: still at work at 11:28 UTC. The last green run, 51020475293, was on `3b1bd728`. PR 58 is open. The branch holds PR 176, 177 and 183, so it merges after them; `main` holds the scaffold.
 - Passed: board v3.1 at R0 (2026-12-16), and board v3.2 at R0 for the limiter (Orchestrator · Abstract, 2026-12-22 10:59 UTC). Three items are due before READY FOR GATE: N5 the boards, N6 the styles Breath and Steady (in the code since `b835fc5d`), N7 the size of the strobe's box. The full table is in `D:\FH6\dashes\vision_petals\review\R0_board_v3.2.md`.
-- Withdrawn: Asset check's PASS on dusk plate v4 and on the studio map (2026-12-22 10:45 UTC). asset-forge's seam step damaged the sky. The code goes on with the present map; both are made again once PR 194 is on `main`.
+- Withdrawn: Asset check's PASS on dusk plate v4 and on the studio map (2026-12-22 10:45 UTC). asset-forge's seam step damaged the sky. The code goes on with the present map; both are made again now that the mended seam step is on `main` (`c8eb8d7b`).
 - Not passed: the petals. The last render of the glass (`C:\FH6\dashes\vision_petals\renders\r1-v3.1\`) is of board v3.1's first code, older than every fix since. It showed each ring twice under two petals, with a black line at its true place.
 - Needs: a build slot, the 3070, then Penpot, then WSL goldens, then a panel seat.
 - The pages from before 2026-12-21 are in `D:\FH6\dashes\vision_petals\archive\pages_2026-12-21\`.
@@ -25,7 +25,7 @@ Done when: 88 is readable in `02_mid_cruise` and 152 in `03_redline_strobe`, whe
 
 ### 2. The studio again, and the lens proof, in one turn on the card
 Lane: the 3070, a review
-- **The plate and the studio map.** Wait for PR 194 on `main`: it mends the seam step. Then make the dusk plate and the map again. The recipe has soft strip ends since `3b630388` (Lead · Design, ruling 68). File both with Asset check, with the plate's 1024 px base beside it (A12).
+- **The plate and the studio map.** Merge `main`: it holds the mended seam step since 2026-12-22 (`c8eb8d7b`). Then make the dusk plate and the map again. The recipe has soft strip ends since `3b630388` (Lead · Design, ruling 68). File both with Asset check, with the plate's 1024 px base beside it (A12).
 - **The lens proof for R0's point N1.** Two and three separate domes on levels of their own, bevelled, uncoated, over the ring scale, in both cuts of SKILLS.md, beside a photo of real lenses. Never one fused body, as in try 5.
 
 Done when: `studio_env.png` is rebuilt, no glint ends in a straight cut and Asset check has passed plate and map; and the proof shows every ring once under two and under three petals, on a posted sheet (P4).

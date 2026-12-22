@@ -50,7 +50,7 @@ All live constants here are a proposal until the code has them.
 | Index ring, both halves from one value | rpm to `limiter_rpm` | the token ribbon spring, 0.070 s, damping 0.9, with feed-forward and the three rules of `instrument-motion` section 3 | kit over the plate | to build |
 | Shift | `shift_rpm`, `no_shift_cue` | on and off on the exact frame, raw rpm | lit pass | to build |
 | Limiter piece of the ring, at the crown | `on_limiter` | dark until the limiter, also at the shift; then white-hot at 10 Hz, 3 frames on and 3 off at 60 Hz, lit on the first frame; a 2 Hz breath with reduced flash; simply lit in Steady (Lead · Design, 2026-12-22) | lit pass | to build |
-| Dark star on the limiter | `limiter_held` (PR 183, not on `main` on 2026-12-22) | out for 0.5 s after the last limiter frame, back at once on an upshift; no timer of your own. Test bounces of 3, 5 and 8% at 8 Hz | disc and chips | to build |
+| Dark star on the limiter | `limiter_held` (on `main` since 2026-12-22) | out for 0.5 s after the last limiter frame, back at once on an upshift; no timer of your own. Test bounces of 3, 5 and 8% at 8 Hz | disc and chips | to build |
 | Glint on ring and chips | `g_lat` | `VirtualLight` between the three keys. In a mirrored copy the light side is mirrored too | sprites | after the plates |
 
 A 0.3 damped chip overshoots by 37% and settles in 2.5 to 4.2 s. At constant speed the glass hangs still and `animating()` is false.

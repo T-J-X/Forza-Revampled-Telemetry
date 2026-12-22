@@ -6,10 +6,10 @@
 - On `main` since 2026-11-28 (PR 7 and PR 33) and running. The car-aware revs change came with `886350da` (2026-12-16, merged at `08a41d8d`). All eight goldens are lavapipe's.
 - Not accepted: the design sign-off board answered no on 2026-12-01 with 48 confirmed findings (issue 103, open). The audit of the same day called the car an untextured white box.
 - Not reviewed: the revs change merged without its board, Lead · Design's R0 or the panel. Ruling of 2026-12-22, 06:00 UTC: it stays on `main` while it is reviewed. The coordinator draws a before and after board. The R0 comes with that board, when it is drawn (Lead · Design, 2026-12-22, no. 225). Then orch-sci-fi runs a change panel. Lead · Design, 07:40 UTC the same day: it waits for the coordinator's frames and is next in line after BugattiTourbillon.
-- In line for `main`, neither merged on 2026-12-22 at 09:20 UTC: `claude/limiter-style` (PR 177, `1015367c`, checks green) gives the strip the driver's limiter setting and stops the gear's pulse in Steady. `claude/limiter-hold` (PR 183) mends the shared strip, whose outer two pills can stay lit after a lift. The limiter's new look comes later, as part 2, with its own board, R0 and change panel. Cut the rework branch after PR 177 is in.
+- On `main` since 2026-12-22: `claude/limiter-style` (PR 177) gives the strip the driver's limiter setting and stops the gear's pulse in Steady. `claude/limiter-hold` (PR 183) mends the shared strip, whose outer two pills can stay lit after a lift. The limiter's new look comes later, as part 2, with its own board, R0 and change panel. Cut the rework branch from that `main`.
 - No rework branch and no chat of its own yet. It gets one when the rework starts.
 - Needs: research, then Penpot, then the 3070, then a build slot, then WSL goldens, then a panel seat.
-- No ComfyUI tile or panorama until the fix of asset-forge's tile step is on `main` (BRIEFING, 2026-12-22 10:17 UTC; branch `claude/tools-comfy-tile-seam`). Here that is the new night surround; a damaged tile from before is made again, also if it has passed.
+- The tile step of asset-forge is mended on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` first, then ComfyUI tiles and panoramas may run again. Here that is the new night surround; a damaged tile from before is made again, also if it has passed.
 - These pages were rewritten on 2026-12-21 from `main` at `886350da` and revised on 2026-12-22. The old ones are in `D:\FH6\dashes\tesla_adas\archive\pages_2026-12-21\`.
 
 ## Next action

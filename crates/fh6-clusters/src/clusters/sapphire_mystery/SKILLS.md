@@ -78,5 +78,5 @@ cargo run --release -p visual-review -- flash <render folder>\SapphireMystery\se
 - No tool renders one `OpticalGlass` over a chosen figure for a board, and all six boards of this wave need it. Until there is one, the study is a test in this folder that copies the `render` helper of `crates/fh6-kit/tests/glass_gpu.rs`; with `FH6_KIT_DUMP` set to a folder it saves PNGs.
 - `OpticalGlass` has no anti-reflection coating. A drawn face would dim the game by about 9 of 255, so only the disc's edge is drawn (TASK.md, item 1).
 - The rim light may need no studio map: try the kit's `RingLight` in the study first (`RESEARCH.md` section 0).
-- The 0.5 s hold is the kit's `limiter_held`, never a timer of this dash. It is on `claude/limiter-hold` (PR 183) and not on `main` yet (2026-12-22).
+- The 0.5 s hold is the kit's `limiter_held`, never a timer of this dash. It is on `main` since 2026-12-22.
 - The recipe `tools/asset-forge/src/recipes/sapphire_mystery.rs` is a stub.

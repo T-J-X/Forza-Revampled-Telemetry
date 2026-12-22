@@ -11,7 +11,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 | Shared code, two pull requests | `rust-best-practices`, `rust-testing` | What goes in each is in the coordinator's rows of 2026-12-22, 06:30, 07:02 and 08:36 UTC (`D:\FH6\orchestrators\mail\WindshieldHud.md`) |
 | R4.3 on the Penpot page | `penpot` MCP on one writer, `fh6-visual-review` | With the points of TASK.md item 4. `render-svg`, `glance --over` and `cvd` measure a board on the CPU before anyone reviews it |
 | Backdrops | `comfyui-hero-textures` | Only where a real FH6 frame is missing; review pictures, never shipped |
-| Code | `rust-best-practices`, `instrument-motion` | `tape.rs` and `ahead.rs` are written; left are rungs by distance, level, trail, depth, pad, blade and the drawing |
+| Code | `rust-best-practices`, `instrument-motion` | `tape.rs` and `ahead.rs` are written; left are rungs by distance, level, trail, depth, the smoke, blade and the drawing |
 | Verify | `fh6-visual-review` with `--anchor hud`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Glance test over five backdrops, premultiplied edges |
 | Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3D) | Run by orch-apple-vision |
 
@@ -59,9 +59,9 @@ Rows marked `tape.rs` or `ahead.rs` are written in the worktree with their tests
 ## Reuse
 
 - `ahead.rs` stands on `fh6_kit::perspective::Camera25` and `common::adas_road::curvature`; rungs and roll go there too. Not `RoadCurve::project_line`: it is a parabola and goes 62 m to the side where the true arc goes 36 (curvature 0.05, 50 m of road). Not `AdasRoad`, which is TeslaAdas's scene.
-- One `fh6_kit::pool::Pool::RoundRect` through `Kit::set_pools` as the dimming pad: alpha 0.59 (150 of 255) at most, sigma 19 px or more for the 48 px fade; `assets/glass/blue_noise_128.png` against banding.
+- The smoke of the pane: one vertical gradient in the pane's own shape, black at 55, 70, 80 and 84%, drawn before the readouts. Look for the gradient in the kit first; `assets/glass/blue_noise_128.png` against banding. The `Pool` pads are out.
 - `common::HeroGear`, `TabularSpeed`, `VirtualLight`, `logo_zone`.
-- From PR 176: `fh6_core::trail` with a brake value for each node, and Gt7HoodPro's `keyline_text` in `common/label.rs`. The trail's invented touge road must never feed a live frame.
+- From PR 176: `fh6_core::trail` with a brake value for each node, and `keyline_text` in `common/label.rs`, here for the tape only. Both are on `main` since 2026-12-22. The trail's invented touge road must never feed a live frame.
 
 ## Commands
 

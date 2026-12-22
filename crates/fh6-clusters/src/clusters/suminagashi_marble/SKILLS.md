@@ -44,7 +44,7 @@ All live constants here are a proposal until the code has them.
 | Newest ring's light | throttle | smoothed over 0.10 s, inside its brightness cap | kit | to build |
 | Reflection on lacquer, stone and water | `g_lat` | `VirtualLight` between the three keys; in the water it slides over the older ink | sprites | after the plates |
 | Shift edge and lip | `shift_rpm`, `no_shift_cue` | on and off on the exact frame | kit over the plate's lit pass | to build |
-| Dark gap in the lit edge | `limiter_held` (PR 183, branch `claude/limiter-hold`, until it is on `main`) | opens on the first limiter frame, closes 0.5 s after the last one or on an upshift; no timer of your own | kit | to build |
+| Dark gap in the lit edge | `limiter_held` (on `main` since 2026-12-22) | opens on the first limiter frame, closes 0.5 s after the last one or on an upshift; no timer of your own | kit | to build |
 | Flashing piece in the gap | `on_limiter` | 10 Hz, 3 frames on and 3 off at 60 Hz; a 2 Hz breath with reduced flash | kit | to build |
 | Force number | √(g_lat² + g_long²) | one decimal, `Hysteresis` 0.05 | text | to build |
 

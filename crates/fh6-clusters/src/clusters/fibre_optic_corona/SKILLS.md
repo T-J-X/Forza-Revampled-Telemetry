@@ -46,7 +46,7 @@ No code exists. Constants come from RESEARCH.md sections 0, 4.8 and 7, the desig
 | Knot | share of lit threads times the light level | half the level of the lit tips | the green layer, `Add`, under `fan_front` | proposal |
 | Shift | `shift_rpm`, `no_shift_cue` | all tips steady, full level, halo 12 px, in the shift colour on their own frame; the dome's lower edge takes the colour | tint and halo size | proposal |
 | Limiter | `on_limiter` | the middle pair at 10 Hz, lit first, the dark half at a fifth; 2 Hz breath with reduced flash | the two tips at x -7 and +7 | proposal |
-| Leak at the turns | `limiter_held` | steady, on its frame, no ramp; the kit keeps it 0.5 s after the last limiter frame and ends it on an upshift (PR 183, not on `main` yet) | a 60 px band of the lit image under the tips, `Add` | proposal |
+| Leak at the turns | `limiter_held` | steady, on its frame, no ramp; the kit keeps it 0.5 s after the last limiter frame and ends it on an upshift (on `main` since 2026-12-22) | a 60 px band of the lit image under the tips, `Add` | proposal |
 | Upshift wave | `gear` up | only lit threads carry it, so the innermost lit tip flashes first; front at 4,000 px/s (token `upshiftGlow`), 49 to 184 ms from the mouth; each tip up 60% for 16.7 ms, then the 25 ms lamp decay; a tail of 6.4% of its travel. The front passes at least 5 tips a side per frame at 60 Hz and 2 at 144 Hz: never write "one frame" | a polygon between two lines of equal length, filled with the lit image | proposal |
 | Downshift wave | `gear` down | the same in reverse; the mouth's lip glints for 16.7 ms when it lands | the same | proposal |
 | Gear numeral | `gear` | whole on its first frame; it never waits for the wave | `HeroGear` | proposal |

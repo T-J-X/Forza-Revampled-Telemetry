@@ -44,7 +44,7 @@ The recipe for the final plates is written as `cell.rs` and goes into `tools/ass
 | Side branchlets | the shift | dark until the shift, then all at once and steady: the whole cell fires | one light plate | board r7 |
 | Sixteen endings | revs near the shift | eight pairs, outside inward, 75% to 100% of the shift point; the glow runs 20 px down the branch | the endings' plate, one rectangle an ending | in code for r6 |
 | Strobe piece | `on_limiter` | 10 Hz, 3 frames on and 3 off, 1.0 against 0.18, white-hot, 32 px at local (-7, -66); 2 Hz breath with reduced flash | `Strobe::LIMITER` with a `StrobeClock` | board r7; the code strobes all sixteen |
-| Limiter picture | `limiter_held` | trunk and level 2 at 0, level 3 at 0.12, level 4 at 0.55, level 5 at 0.60, endings 0.62, membrane 0.8. On at once, off 0.5 s after the last limiter frame, at once on an upshift | light plates | the kit has it on `claude/limiter-hold` (PR 183) |
+| Limiter picture | `limiter_held` | trunk and level 2 at 0, level 3 at 0.12, level 4 at 0.55, level 5 at 0.60, endings 0.62, membrane 0.8. On at once, off 0.5 s after the last limiter frame, at once on an upshift | light plates | the kit has it (on `main` since 2026-12-22) |
 | Gear | gear, the shift | a steady cue at the shift; no pulse on the limiter | `HeroGear` | the code calls the 2 Hz pulse: drop it |
 | Upshift | gear change | the front falls with the rpm; the branches it leaves go to 0.55 of their resting level and are back after 100 ms (in the cell 50 to 100 ms) | strokes along them on the rest plate, `BlendMode::Multiply` | the code dims the light by 45% for 150 ms instead |
 | Drops | nothing | none (item 1 of TASK.md) | not drawn | twelve 16 px sprites in code: take them out |

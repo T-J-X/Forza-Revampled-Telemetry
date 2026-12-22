@@ -9,7 +9,7 @@
 - Settled by Lead · Design on 2026-12-22, 07:40 UTC: the windward side breaks up in a slide; the fill runs from the tips to the apex; the pods go and the chevron strobes ([AGENTS.md](AGENTS.md), "The rev limiter").
 - In the queue since 2026-12-16 08:21 UTC (`D:\FH6\orchestrators\START-QUEUE.md`). Queued dashes start one at a time, after every chat that exists has had its turn, and only with 5 GB of memory and 60 GB of `C:` free (`D:\FH6\orchestrators\BRIEFING.md`, 2026-12-22).
 - Needs: Penpot, then the 3070, then a build slot, then WSL goldens, then a panel seat.
-- No ComfyUI tile or panorama until the fix of asset-forge's tile step is on `main` (BRIEFING, 2026-12-22 10:17 UTC; branch `claude/tools-comfy-tile-seam`). Here that is `dbd_filament_band_luma`; the Blender parts may go first.
+- The tile step of asset-forge is mended on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` first, then ComfyUI tiles and panoramas may run again. Here that is `dbd_filament_band_luma`.
 - These pages were rewritten on 2026-12-21 from `main` at `9cdcf267`; the specialist's part came on 2026-12-22. The old ones are in `D:\FH6\dashes\aero_plasma_blade\archive\pages_2026-12-21\`.
 
 ## Next action
