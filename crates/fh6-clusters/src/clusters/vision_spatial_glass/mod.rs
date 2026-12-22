@@ -25,9 +25,9 @@
 //! numerals and the rims' glints over the glass, crisp, where no rim bends them.
 //!
 //! Signature moments:
-//! - **Limiter:** the blade strobes at 10 Hz on its own clock (`common::ShiftLights`), lit at the
-//!   moment the shift point is reached, and the whole lit tunnel holds a steady shift colour, as
-//!   do the wings' outer slab edges.
+//! - **Limiter:** the blade turns red and holds, and a white core flashes at 10 Hz in the pod over
+//!   the gear, lit from the limiter's first frame (`common::shift::LimiterLamps`). The lit tunnel,
+//!   the gear's glow, the rev bars and the wings' outer slab edges are the same red, steady.
 //! - **Z-hop upshift:** a glint lights the wings' rims, then the pane's 40 ms later, then the
 //!   blade's 40 ms after that; the pane recedes 6 px and the new gear enters from 1.12.
 //! - **Depth:** felt lateral G shears the stack by 0/6/12/18 px per g (wings, pane, puck,

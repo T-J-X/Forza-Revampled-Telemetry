@@ -37,11 +37,9 @@
 //! Signature moments:
 //! - **Shift point:** the cabochon strip lights whole in the shift colour, steady (car-aware revs:
 //!   `Signals::shift_rpm`, released 120 rpm under it; never in the top gear).
-//! - **Limiter:** on the limiter (`Signals::on_limiter`) only the cabochon strip strobes (10 Hz,
-//!   `common::ShiftLights`), on its own clock that starts lit, and its dark phase keeps a fifth of
-//!   the light; the 16 cabochons fuse into
-//!   one bar of glass. The upper rim of the gear lens
-//!   mirrors them. The steady cue is the bead: its light turns white with a warning halo. The
+//! - **Limiter:** the cabochons turn red and hold, and a white core flashes at 10 Hz in the two over
+//!   the gear, lit from the limiter's first frame (`common::shift::LimiterLamps`); the 16 fuse into
+//!   one bar of glass. The upper rim of the gear lens mirrors them. The steady cue is the bead: its light turns white with a warning halo. The
 //!   ribbon and the numerals keep their colours.
 //! - **Upshift:** the lens swells by a seventh and a light runs once round under its rim; once
 //!   the new gear has settled (about 100 ms), a ripple runs out through the rim and wobbles its
@@ -55,7 +53,7 @@
 //!   first frame; only the glass grows in over 200 ms, each piece in place (its thickness, so
 //!   its lensing and rim highlights; never its opacity). A cluster built mid-race shows the
 //!   gear and the ribbon where they are, with no gear change or sweep played.
-//! - **Reduced flash:** the strobe becomes a 2 Hz breath (`common::ShiftLights`), and the ripple,
+//! - **Reduced flash:** the core's flash becomes a 2 Hz breath (`LimiterLamps`), and the ripple,
 //!   the swell and the lap of light are left out.
 //!
 //! Telemetry is native: rpm (current, idle, limiter), the tokens' shift point, gear, speed,
@@ -453,7 +451,7 @@ pub struct LiquidGlass {
     label_cap: f32,
     rpm_cap: f32,
     tracking: f32,
-    /// Reduced-flash mode: the strobe becomes a breath, and the ripple, the swell and the lap
+    /// Reduced-flash mode: the core's flash becomes a breath, and the ripple, the swell and the lap
     /// of light are left out.
     calm: bool,
 }

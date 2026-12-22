@@ -20,8 +20,9 @@
 //! Glance ranks:
 //! 1. The gear (`race` Saira Condensed 800, cap 168) at the dial's centre, and the ten shift
 //!    lights: 76 × 30 lenses, filling outside-in (the two shoulder singles first, then the eight's
-//!    pairs onto the centre) in `primary`, all ten in `shift` at the shift point, and at the
-//!    limiter only the strip strobes (10 Hz, `ShiftLights`).
+//!    pairs onto the centre) in `primary`, all ten in `shift` at the shift point. On the limiter
+//!    they are red and steady, and a white core flashes at 10 Hz in the two over the gear
+//!    (`LimiterLamps`); nothing else flashes.
 //! 2. Tabular speed (cap 104, ghost 8s at 2%) left of the dial, its unit under it.
 //! 3. The rev counter: a 240° arc of r 190 from 0 to the scale top (the car's limiter rounded up
 //!    to the next thousand: 12 on an 11,100 rpm car), lit in `primary`, numbered every thousand.

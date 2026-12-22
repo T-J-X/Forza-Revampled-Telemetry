@@ -22,7 +22,8 @@
 //! | 5 | logo zone, card label, R · N · D row | left column top; right column foot | the same |
 //! | 5 | lap timer in a race, in the card label's place: time, then lap and position | caps 20 and 18 at y −178 and −147 | caps 18 and 18 at y −139 and −117.5 |
 //!
-//! The shift line is the only part that strobes (10 Hz at the shift point, 12 px tall). Below
+//! The shift line is steady at the shift point. On the limiter it is red and steady, and a white
+//! core flashes at 10 Hz in its last two pills (`LimiterLamps`), the only light that flashes. Below
 //! the first shift stage its pills fill dimly with the revs; the stage colours then replace them
 //! from the outside in. The glow under the ego car follows the same stages and holds the shift
 //! colour, steady, at the shift point.

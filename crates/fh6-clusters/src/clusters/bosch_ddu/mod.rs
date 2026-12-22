@@ -62,16 +62,15 @@
 //!   from there to the shift point, so nine are lit just under it and the tenth lights at it.
 //!   Each LED has its group's colour as BMW sets the M4 GT3's: two green, six amber, two red
 //!   (the palette's three stage colours). At the shift point all ten turn the shift lamp with a
-//!   hotter core, the brow's brightest state for any palette (lens and halo), and the middle
-//!   six strobe at 10 Hz on their own clock (the strobe's first frame is lit) while the outer
-//!   pairs stay lit, as the shared
-//!   `ShiftLights` strobes from the shift point too (the tokens' text says "at the limiter").
+//!   hotter core, the brow's brightest state for any palette (lens and halo), steady. On the
+//!   limiter they turn red and hold, and a white core flashes at 10 Hz in the two over the gear,
+//!   lit from the limiter's first frame (`common::shift::LimiterLamps`).
 //!   The LEDs go out within 50 ms of the rpm falling. Over the shift point the band cross-fades
 //!   to ink in 0.1 s (held at least 0.35 s, no bloom while ink). Over the shift point, or on a
 //!   limiter bounce just under it, the rpm digits and the band show the highest rpm of the last
 //!   0.3 s, so neither the digits nor the band's head flicker on a bounce; an upshift's drop
-//!   releases them at once. With reduced flash the middle six breathe at 2 Hz between 0.6
-//!   and full, from the peak, instead of strobing.
+//!   releases them at once. With reduced flash the two cores breathe at 2 Hz between 0.6 and
+//!   full, from the peak, instead of flashing.
 //! - **Gear change:** the token glyph motion inside the beam; the beam flares once.
 //! - **Light:** lateral G swings one key light 25° across the housing (three renders,
 //!   cross-faded).
@@ -111,8 +110,7 @@ use race::{FuelUse, LapTracker, Tyres};
 const HOOD_SCALE: f32 = 0.68;
 /// Top LEDs.
 const TOP_LEDS: usize = 10;
-/// The outer LEDs at each end of the brow (the 2 of the 2-6-2 groups) stay steady over the
-/// shift point while the middle six strobe.
+/// The outer LEDs at each end of the brow: the 2 of the 2-6-2 groups.
 const OUTER: usize = 2;
 /// LEDs in each side column.
 const SIDE_LEDS: usize = 5;
