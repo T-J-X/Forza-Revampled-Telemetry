@@ -323,7 +323,8 @@ impl Gt7ModularTripod {
         }
     }
 
-    /// BRAKE: which axle works nearer its lock, seen from the wheels under braking.
+    /// BRAKE: which axle works nearer its lock, seen from the wheels under braking. The figure
+    /// comes with the first braking.
     fn draw_brake(&self, p: &mut Painter<'_>, g: &Geom, look: &Look) {
         let s = sizes(g);
         let c = g.mfd.center();
@@ -339,7 +340,7 @@ impl Gt7ModularTripod {
             };
             p.fill(&hair(vec2(x, y + 8.0), vec2(x, y + long), 1.4), ink);
         }
-        let mut text = StackStr::<8>::new();
+        let (cap, down, under) = if g.hood { (30.0, 56.0, 78.0) } else { (34.0, 72.0, 98.0) };
         if let Some((front, percent)) = self.bias.front() {
             let x = bed.min.x + s.bias_w * front;
             let fill = Rect::from_points(bed.min, vec2(x.max(bed.min.x + 6.0), bed.max.y));
@@ -349,20 +350,18 @@ impl Gt7ModularTripod {
             p.fill(&Shape::round_rect(fill, 3.0), look.accent);
             let mark = Rect::from_center_size(vec2(x, y), vec2(6.0, 24.0));
             p.fill(&Shape::round_rect(mark, 3.0), look.ink);
+            let mut text = StackStr::<8>::new();
             // At most six characters: the write always fits.
             let _ = write!(text, "{percent}:{}", 100 - percent);
-        } else {
-            let _ = text.write_str("--:--");
+            let figure = label(self.faces.figure, cap, look.figures, Align::Center);
+            keyed(p, g, look, vec2(c.x, y + down), &figure, |p, at, style| {
+                p.text(at, text.as_str(), style);
+            });
         }
         let small = label(self.faces.label, MIN_CAP, look.scale(), Align::Left).tracking(0.034);
         p.text(vec2(bed.min.x, y - 18.0), "FRONT", &small);
         let right = small.align(Align::Right, fh6_kit::VAlign::Baseline);
         p.text(vec2(bed.max.x, y - 18.0), "REAR", &right);
-        let (cap, down, under) = if g.hood { (30.0, 56.0, 78.0) } else { (34.0, 72.0, 98.0) };
-        let figure = label(self.faces.figure, cap, look.figures, Align::Center);
-        keyed(p, g, look, vec2(c.x, y + down), &figure, |p, at, style| {
-            p.text(at, text.as_str(), style);
-        });
         let note = label(self.faces.label, 13.0, look.scale(), Align::Center).tracking(0.032);
         p.text(vec2(c.x, y + under), "LOCK BIAS, OBSERVED", &note);
     }
