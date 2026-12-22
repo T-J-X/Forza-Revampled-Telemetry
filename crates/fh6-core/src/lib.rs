@@ -16,6 +16,7 @@ pub mod shift_sim;
 pub mod telemetry;
 pub mod theme;
 pub mod trail;
+pub mod trip;
 pub mod udp;
 pub mod visibility;
 
@@ -23,8 +24,8 @@ pub use camera_status::{CameraPatchHandle, CameraPatchState, CameraPatchStatus, 
 pub use capture::{PacketCapture, PacketTap};
 pub use cars::{BrandPalette, CarDatabase, CarDatabaseError, CarEntry};
 pub use config::{
-    AppConfig, CharmId, CharmSwing, ColorMode, LimiterStyle, LogoZone, ParseSettingError, PowerUnit, SafeZone,
-    SpeedUnit, TelemetryPorts, WeatherMode,
+    AppConfig, CharmId, CharmSwing, ColorMode, FaceLight, LimiterStyle, LogoZone, ParseSettingError, PowerUnit,
+    SafeZone, SpeedUnit, TelemetryPorts, WeatherMode,
 };
 pub use config_watch::{ConfigHandle, ConfigWatcher};
 pub use fit::{FitView, ScrimFit, ViewPlacement};
@@ -35,5 +36,6 @@ pub use shift_learn::{
 pub use telemetry::FH6TelemetryData;
 pub use theme::{ClusterTheme, ParseClusterThemeError};
 pub use trail::WorldMapTrailBuffer;
+pub use trip::{TripComputer, TripTotals};
 pub use udp::{TelemetryEngine, TelemetryFrame, TelemetryReader};
 pub use visibility::{HideReason, Visibility, VisibilityController, VisibilityInputs};

@@ -62,6 +62,7 @@
   "LimiterStyle": "Strobe",
   "GlassRefraction": false,
   "Weather": "Auto",
+  "FaceLight": "Real",
   "CharmSwing": "Calm",
   "OsdAutoPauseGame": true,
   "OsdToggleMask": 32,
