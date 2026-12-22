@@ -1,11 +1,11 @@
 //! T50Floodlit's static hardware, plate v4 from board v5 (R0 PASS 2026-12-22), modelled as one
-//! scene at true heights: the pod (tube, notched band with its key block, the light line on its crest,
+//! scene at true heights: the pod (tube, notched band with its key block, the smooth roll inside it,
 //! black inner wall, the conical wall, turned face, gear cap), the lamp window at twelve o'clock, the
 //! panel under it, and the wings either side: a padded leather brow, suede on the hood's underside, the
-//! vent, a satin bar, the black screen in its tray, a bright rail, the strut that carries the pod, a
-//! suede sill with two rows of thread and the switch block. The wings are built for the right side and
-//! mirrored for the left. Outlines and measurements follow the board, which measured them on the car's
-//! photos (`references\`).
+//! pressed panel round the vent, which goes on as the bar over the screen, the black screen in its tray,
+//! the rail under it with the strut that carries the pod, a suede sill with two rows of thread and the
+//! switch block. The wings are built for the right side and mirrored for the left. Outlines and
+//! measurements follow the board, which measured them on the car's photos (`references\`).
 //!
 //! Local px round the dial centre, x right, y down, z towards the driver.
 use super::sculpt::Seg::{C, L, Q};
@@ -80,26 +80,30 @@ const ROOF_LOW: Curve = Curve(
         C([562.2, -146.0], [605.6, -114.0], [620.7, -62.0]),
     ],
 );
-/// The vent's frame and its opening.
-const FRAME: Curve = Curve(
+/// The panel round the vent, which goes on below it as the bar over the screen.
+const PANEL: Curve = Curve(
     [150.0, -182.0],
     &[
         L([250.0, -182.0]),
         C([330.0, -181.0], [420.0, -175.0], [501.9, -161.0]),
         C([564.1, -148.0], [607.5, -116.0], [622.6, -62.0]),
-        L([150.0, -62.0]),
+        L([630.0, -62.0]),
+        Q([642.0, -62.0], [642.0, -50.0]),
+        L([642.0, -36.0]),
+        L([150.0, -36.0]),
     ],
 );
+/// The vent's opening. Its end at the pod is as round as the car's (photo 08).
 const VENT: Curve = Curve(
-    [264.0, -155.0],
+    [280.0, -154.6],
     &[
         C([340.0, -154.0], [424.0, -148.0], [492.0, -137.0]),
         C([549.0, -126.0], [586.8, -104.0], [600.0, -75.0]),
-        Q([603.7, -66.0], [592.4, -66.0]),
-        L([262.0, -66.0]),
-        Q([246.0, -66.0], [248.0, -80.0]),
-        L([252.0, -145.0]),
-        Q([253.0, -155.0], [264.0, -155.0]),
+        Q([603.7, -65.0], [591.0, -65.0]),
+        L([273.0, -65.0]),
+        Q([247.0, -65.0], [247.0, -92.0]),
+        L([249.0, -126.0]),
+        Q([251.0, -155.0], [280.0, -154.6]),
     ],
 );
 /// The suede sill under the rail.
@@ -118,6 +122,8 @@ const SILL: Curve = Curve(
 const STRUT: [P2; 2] = [[176.0, 200.0], [231.6, 266.0]];
 /// The switch caps' centres.
 pub const CAPS: [P2; 3] = [[691.0, 25.0], [713.0, 115.0], [698.0, 205.0]];
+/// How deep the brow's deepest folds are (px).
+const FOLD: f32 = 0.75;
 /// How far a cap's foot stands from its top on the screen: the row leans out of the panel.
 pub const LEAN: P2 = [-33.0, -21.0];
 
@@ -153,17 +159,13 @@ pub mod m {
     pub fn wall() -> Mat {
         blasted("wall", [0.016, 0.017, 0.019], 0.42)
     }
-    /// The thin light line on the pod's crest.
-    pub fn line() -> Mat {
-        polished("line", [0.62, 0.63, 0.65], 0.20)
-    }
-    /// The notched band round it, and its smooth key block at twelve.
+    /// The pod's notched band with the smooth roll inside it, and the key block at twelve.
     pub fn band() -> Mat {
         polished("band", [0.40, 0.415, 0.44], 0.27)
     }
     /// See [`band`].
     pub fn key() -> Mat {
-        polished("key", [0.34, 0.355, 0.38], 0.30)
+        polished("key", [0.15, 0.157, 0.17], 0.34)
     }
     /// The panel under the dial, between the struts.
     pub fn shroud() -> Mat {
@@ -183,7 +185,7 @@ pub mod m {
     }
     /// The glass's ground edge.
     pub fn edge() -> Mat {
-        polished("edge", [0.30, 0.305, 0.325], 0.16)
+        polished("edge", [0.14, 0.143, 0.153], 0.24)
     }
     /// The turned face. The cuts are real ([`super::face_profile`]), so the library's own grain is
     /// stretched until it is flat, and the shine lies across the cuts, as on turned metal.
@@ -211,7 +213,7 @@ pub mod m {
     /// The navy leather of the brow. At this size the car's hide shows no grain (photo 08), only a
     /// lit crest, so it is a smooth skin; its folds are modelled.
     pub fn leather() -> Mat {
-        paint("leather", [0.012, 0.025, 0.072], 0.36, 0.5)
+        paint("leather", [0.012, 0.025, 0.072], 0.50, 0.5)
     }
     /// The suede, tinted: `nap` is the neutral ComfyUI texture, whose mid grey is 0.214 linear.
     fn suede(name: &str, nap: &Path, tint: [f32; 3]) -> Mat {
@@ -238,27 +240,15 @@ pub mod m {
     }
     /// The vent's frame, and the bright edge of its lip and vanes.
     pub fn satin() -> Mat {
-        blasted("satin", [0.150, 0.156, 0.174], 0.40)
+        blasted("satin", [0.080, 0.083, 0.093], 0.46)
     }
     /// See [`satin`].
     pub fn satin_edge() -> Mat {
-        polished("satin_edge", [0.30, 0.305, 0.325], 0.20)
+        polished("satin_edge", [0.20, 0.204, 0.22], 0.30)
     }
-    /// The bar over the screen.
-    pub fn bar() -> Mat {
-        metal("bar", [0.34, 0.35, 0.38], 0.30, "linear", 0.8).set("aniso", 0.7)
-    }
-    /// The bright rail under it.
-    pub fn rail() -> Mat {
-        metal("rail", [0.55, 0.56, 0.59], 0.28, "linear", 0.8).set("aniso", 0.7)
-    }
-    /// The strut and its chamfers.
-    pub fn strut() -> Mat {
-        blasted("strut", [0.42, 0.43, 0.455], 0.32)
-    }
-    /// See [`strut`].
-    pub fn strut_edge() -> Mat {
-        polished("strut_edge", [0.80, 0.82, 0.84], 0.16)
+    /// The frame round the screens: bar, rail and strut are one blasted plate.
+    pub fn blast() -> Mat {
+        blasted("blast", [0.34, 0.35, 0.38], 0.50)
     }
     /// The tray the screen sits in.
     pub fn tray() -> Mat {
@@ -389,10 +379,10 @@ fn band() -> Mesh {
     // Degrees from a place, its notch's edges doubled, and the band's section.
     const STEPS: [f32; 10] = [-0.75, -0.42, -0.33, -0.27, 0.0, 0.27, 0.33, 0.42, 0.75, 1.125];
     const SECTION: [P2; 9] = [
-        [257.6, 66.0],
-        [258.1, 66.6],
-        [259.35, 65.95],
-        [259.6, 65.8],
+        [258.2, 66.0],
+        [258.25, 66.5],
+        [259.35, 65.9],
+        [259.6, 65.76],
         [262.7, 64.1],
         [262.95, 63.95],
         [263.9, 63.4],
@@ -451,17 +441,15 @@ fn key() -> [Mesh; 2] {
 pub fn pod() -> Vec<Part> {
     let o = [0.0, 0.0];
     let housing = Profile::new()
-        .sharp(257.4, -60.0, 3)
-        .sharp(257.4, 64.6, 3)
-        .sharp(256.4, 64.2, 3)
-        .round(255.9, 68.6, 2, 0.3)
-        .round(255.2, 70.4, 2, 0.6)
-        .round(254.2, 70.4, 2, 0.6)
-        .round(253.4, 69.2, 1, 0.4)
-        .round(241.4, 62.4, 1, 0.6)
-        .round(240.6, 60.6, 1, 0.5)
-        .round(236.2, 58.6, 1, 0.6)
-        .sharp(235.2, 56.0, 3)
+        .sharp(258.3, -60.0, 3)
+        .sharp(258.3, 66.2, 3)
+        .sharp(258.15, 66.55, 2)
+        .round(255.2, 68.2, 2, 5.0)
+        .round(252.8, 68.0, 2, 0.7)
+        .round(241.4, 61.4, 1, 0.6)
+        .round(240.6, 59.8, 1, 0.5)
+        .round(236.2, 58.0, 1, 0.6)
+        .sharp(235.2, 55.5, 3)
         .sharp(235.2, 40.0, 3)
         .build();
     let glass = Profile::new()
@@ -485,7 +473,7 @@ pub fn pod() -> Vec<Part> {
             o,
             0.0,
             housing,
-            vec![m::tube(), m::wall(), m::line(), m::black()],
+            vec![m::tube(), m::wall(), m::band(), m::black()],
         ),
         Part::lathe("glass_edge", o, 0.0, glass, vec![m::edge(), m::black()]),
         Part::lathe("cone", o, 0.0, cone, vec![m::cone(), m::black()]),
@@ -623,30 +611,44 @@ fn body(o: &[P2], step: f32, floor: f32, height: impl Fn(f32, f32, f32) -> f32) 
     )
 }
 
-/// The brow's fan of fine creases on the inside of its bend, as a depth (px).
-fn creases(x: f32, y: f32) -> f32 {
+/// A number in 0 to 1 that looks random, the same for the same `k`.
+fn chance(k: f32) -> f32 {
+    ((k * 12.9898 + 4.1414).sin() * 43_758.547).rem_euclid(1.0)
+}
+
+/// How far the hide is drawn in at one place of the brow, 0 to about 1. Round the inside of its bend it
+/// is gathered into some eighty hair-fine folds of uneven width, depth and length, which thin out along
+/// the straight (photo 02 at 3x). `from_edge` is the distance from the brow's inner edge.
+fn folds(x: f32, y: f32, from_edge: f32) -> f32 {
+    const COUNT: u8 = 84;
     let (dx, dy) = (x - 519.0, y + 58.0);
-    let r = dx.hypot(dy);
     let a = dy.atan2(dx).to_degrees();
-    if !(112.0..=152.0).contains(&r) || !(-82.0..=-12.0).contains(&a) {
+    if from_edge > 80.0 || !(-119.0..=-1.0).contains(&a) {
         return 0.0;
     }
-    let lines: f32 = (0..15)
+    let r = dx.hypot(dy);
+    let last = f32::from(COUNT - 1);
+    let depth: f32 = (0..COUNT)
         .map(|k| {
-            let k = k as f32;
-            let centre = -78.0 + 61.0 * k / 14.0 + 1.6 * (k * 2.7).sin();
-            let width = 1.5 * (0.75 + 0.35 * (k * 1.9).sin());
-            (-((a - centre).to_radians() * r / width).powi(2)).exp()
+            let k = f32::from(k);
+            let centre = -116.0 + 112.0 * k / last + 0.9 * (chance(k) - 0.5);
+            let across = (a - centre).to_radians() * r / (0.75 + 0.4 * chance(k + 50.0));
+            let length = 24.0 + 56.0 * chance(k + 130.0);
+            let deep = 0.3 + 0.7 * chance(k + 90.0);
+            let ends = ease((k + 3.0) / 26.0) * ease((last + 3.0 - k) / 9.0);
+            deep * ends * (-across * across).exp() * ease((length - from_edge) / (0.7 * length))
         })
         .sum();
-    lines * ease((r - 113.0) / 9.0) * ease((150.0 - r) / 20.0)
+    depth * ease(from_edge / 4.0)
 }
 
 fn brow() -> Mesh {
     let o = BROW.outline(3.0);
+    let low = BROW_LOW.points(4.0);
     let pad = Pad::new(&o, 2.5, 900);
-    body(&o, 1.6, 20.0, |x, y, d| {
-        40.0 + 1.15 * pad.at(x, y) - 0.85 * creases(x, y) * (d / 4.0).clamp(0.0, 1.0)
+    body(&o, 0.6, 20.0, |x, y, d| {
+        let fold = FOLD * folds(x, y, near(&low, x, y)) * (d / 3.0).clamp(0.0, 1.0);
+        40.0 + 1.15 * pad.at(x, y) - fold
     })
 }
 
@@ -660,30 +662,24 @@ fn roof() -> Mesh {
     })
 }
 
-/// The vent's satin frame. Its opening is 1.3 px wider than the vent, whose swept lip fills it.
-fn frame() -> Mesh {
-    let (o, v) = (FRAME.outline(3.0), VENT.outline(2.0));
-    cast(
-        bounds(&o, 2.0),
-        1.2,
-        -44.0,
-        |x, y| inner(&o, x, y).min(-inner(&v, x, y) - 1.3).min(x.hypot(y) - CLEAR),
-        |x, y, _| 14.0 + round_over(inner(&o, x, y).max(0.0), 2.6),
-        |_| 0,
-    )
+/// The housing's blasted metal, `lit` px from an opening and `foot` px from its other edges. It is
+/// rounded over `round` px towards the opening and leans back a little from there on, so it mirrors
+/// the windscreen below an opening, falls off slowly further down and stays dark above (photo 08).
+fn leaning(lit: f32, foot: f32, round: f32) -> f32 {
+    let lit = lit.max(0.0);
+    round_over(lit, round) + 0.13 * lit.min(32.0) + round_over(foot.max(0.0), 1.0) - 1.0
 }
 
-fn vent_lip() -> Mesh {
-    sweep(
-        &resample(&VENT.outline(1.0), 900),
-        &[
-            (0.0, -44.0, 1, true),
-            (0.0, 15.3, 0, true),
-            (1.1, 17.0, 0, true),
-            (1.7, 17.0, 0, true),
-            (1.7, 10.0, 1, true),
-        ],
-        true,
+/// The panel round the vent and the bar over the screen: one pressed part.
+fn panel() -> Mesh {
+    let (o, v) = (PANEL.outline(3.0), VENT.outline(1.5));
+    cast(
+        bounds(&o, 2.0),
+        0.6,
+        -44.0,
+        |x, y| inner(&o, x, y).min(-inner(&v, x, y)).min(x.hypot(y) - CLEAR),
+        |x, y, _| 8.0 + leaning(-inner(&v, x, y), (-36.0 - y).min(642.0 - x), 5.5),
+        |_| 0,
     )
 }
 
@@ -716,10 +712,33 @@ fn vanes() -> Mesh {
     all
 }
 
-/// A round bar over a rounded rectangle, `lift` px of padding per px of half width.
-fn rod(o: &[P2], step: f32, base: f32, lift: f32) -> Mesh {
-    let pad = Pad::new(o, step.max(1.0), 700);
-    body(o, step, 0.0, |x, y, _| base + lift * pad.at(x, y))
+/// The greater of two distances, with the corner between them rounded over some `k` px.
+fn round_max(a: f32, b: f32, k: f32) -> f32 {
+    let h = (k - (a - b).abs()).max(0.0) / k;
+    a.max(b) + h * h * k / 4.0
+}
+
+/// The strut that carries the pod and the rail under the screen, joined by a round corner and cut
+/// off level with the rail's foot.
+fn rail() -> Mesh {
+    let [a, b] = STRUT;
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let l = dx.hypot(dy);
+    // How far a point lies from the strut's centre line, towards the screen.
+    let off = |x: f32, y: f32| ((x - a[0]) * dy - (y - a[1]) * dx) / l;
+    let lit = |x: f32, y: f32| round_max(15.0 - off(x, y), y - 251.0, 16.0);
+    let foot = |x: f32, y: f32| (off(x, y) + 15.0).min(266.0 - y).min(640.0 - x);
+    cast(
+        [90.0, 170.0, 642.0, 268.0],
+        0.5,
+        0.0,
+        |x, y| lit(x, y).min(foot(x, y)).min(x.hypot(y) - CLEAR),
+        |x, y, _| {
+            let strut = ease((15.0 - off(x, y) - (y - 251.0)) / 24.0 + 0.5);
+            14.0 + leaning(lit(x, y), foot(x, y), lerp(5.5, 8.0, strut))
+        },
+        |_| 0,
+    )
 }
 
 /// The screen's outline: it follows the pod, then the strut, with round outer corners.
@@ -784,47 +803,6 @@ fn tray() -> Mesh {
         |_, _, _| 6.0,
         |_| 0,
     )
-}
-
-/// A shallow crown from `p` towards `q` (which it leaves out), `rise` px high at its middle.
-fn crown(p: P2, q: P2, rise: f32) -> impl Iterator<Item = Edge> {
-    let (dx, dz) = (q[0] - p[0], q[1] - p[1]);
-    let l = dx.hypot(dz);
-    (0..6).map(move |i| {
-        let u = i as f32 / 6.0;
-        let h = 4.0 * rise * u * (1.0 - u);
-        (p[0] + dx * u - dz / l * h, p[1] + dz * u + dx / l * h, 0, i == 0)
-    })
-}
-
-/// The strut from the rail up to the pod: two crowned faces that meet in a crisp ridge, cut off
-/// level with the rail's foot.
-fn strut() -> Mesh {
-    let [a, b] = STRUT;
-    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-    let l = dx.hypot(dy);
-    let (d, n) = ([dx / l, dy / l], [dy / l, -dx / l]);
-    let mut section: Vec<Edge> = vec![(-15.0, 0.0, 2, true), (-15.0, 26.0, 1, true)];
-    section.extend(crown([-13.6, 27.6], [-4.6, 31.0], 0.55));
-    section.push((-4.6, 31.0, 1, true));
-    section.extend(crown([-3.8, 31.4], [13.4, 27.6], 0.9));
-    section.extend([(13.4, 27.6, 1, true), (15.0, 26.0, 2, true), (15.0, 0.0, 2, true)]);
-    let up = [a[0] - dx * 0.25, a[1] - dy * 0.25];
-    let start = |e: &Edge| [up[0] + n[0] * e.0, up[1] + n[1] * e.0, e.1];
-    let end = |e: &Edge| {
-        let p = [b[0] + n[0] * e.0, b[1] + n[1] * e.0];
-        let t = (b[1] - p[1]) / d[1];
-        [p[0] + d[0] * t, p[1] + d[1] * t, e.1]
-    };
-    let foot: Vec<[f32; 3]> = section.iter().map(end).collect();
-    let rows: [Vec<[f32; 3]>; 2] = [section.iter().map(start).collect(), foot.clone()];
-    let mut m = net(&rows, false, |j| section[j].2, |j| section[j].3);
-    let first = m.verts.len() as u32;
-    let count = foot.len() as u32;
-    m.verts.extend(foot);
-    m.faces.push((0..count).rev().map(|k| first + k).collect());
-    m.mats.push(1);
-    m
 }
 
 /// The padded sill with a seam sunk between its two rows of thread.
@@ -1011,23 +989,12 @@ pub fn wings(nap: &Path) -> Vec<Part> {
     let right: Vec<(&str, Mesh, Vec<Mat>)> = vec![
         ("brow", brow(), vec![m::leather(), m::leather(), m::leather()]),
         ("roof", roof(), vec![m::roof(nap), m::roof(nap), m::roof(nap)]),
-        ("frame", frame(), vec![m::satin(), m::satin(), m::black()]),
-        ("vent_lip", vent_lip(), vec![m::satin_edge(), m::black()]),
+        ("panel", panel(), vec![m::blast(), m::blast(), m::black()]),
         ("cavity", cavity(), vec![m::black()]),
         ("vanes", vanes(), vec![m::satin(), m::satin_edge()]),
-        (
-            "bar",
-            rod(&rrect(150.0, -62.0, 642.0, -36.0, 10.0), 1.1, 10.0, 1.0),
-            vec![m::bar(), m::bar(), m::black()],
-        ),
-        (
-            "rail",
-            rod(&rrect(210.0, 251.0, 640.0, 266.0, 5.0), 0.8, 14.0, 1.05),
-            vec![m::rail(), m::rail(), m::black()],
-        ),
+        ("rail", rail(), vec![m::blast(), m::blast(), m::black()]),
         ("screen", screen(), vec![m::screen(), m::screen_edge(), m::black()]),
         ("tray", tray(), vec![m::tray(), m::tray(), m::black()]),
-        ("strut", strut(), vec![m::strut(), m::strut_edge(), m::black()]),
         ("sill", sill(), vec![m::sill(nap), m::sill(nap), m::sill(nap)]),
         ("thread", thread(), vec![m::thread()]),
         ("nacelle", nacelle, vec![m::alu(), m::alu(), m::black()]),

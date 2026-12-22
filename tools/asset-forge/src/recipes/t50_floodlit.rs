@@ -171,27 +171,27 @@ const RESTYLE: f32 = 0.35;
 const SUEDE_SIZE: usize = 4096;
 /// The neutral copy: its window (px) and the spread of one deviation. The window is wide, so the long
 /// strokes stay.
-const NAP: (usize, f32) = (1400, 0.16);
+const NAP: (usize, f32) = (1400, 0.08);
 
-/// The film light: the library's hero rig, a strip of windscreen above it, which every crest and every
-/// rounded edge mirrors, and four broad faint sources round the horizon, weakest below.
+/// The housing's light, solved against photo 08 from single-light renders: two windows high on the
+/// left and the right, and next to nothing from the sides or from below.
 fn film() -> Rig {
     let span = COCKPIT[2];
-    let mut rig = Rig::hero(span, SWING[0]).at(0.0, 10.0, 0.0).power(0.7);
-    rig.exposure = EXPOSURE;
-    rig.hdri_rot = 0.0;
-    for (name, az, power) in [
-        ("above", -90.0, 0.21),
-        ("right", 0.0, 0.14),
-        ("left", 180.0, 0.14),
-        ("below", 90.0, 0.08),
-    ] {
-        rig.lights
-            .push(Light::soft(name, az, 30.0, span * 2.2, span * 1.3, power));
+    let lights = [
+        ("left", -122.0, 30.0, [1.20, 0.80], 0.100),
+        ("right", -58.0, 30.0, [1.20, 0.80], 0.100),
+        ("sky", -115.0, 76.0, [1.60, 1.60], 0.100),
+    ];
+    let light = |(name, az, el, [w, h], power): (&'static str, f32, f32, [f32; 2], f32)| {
+        Light::strip(name, az, el, span * 2.2, span * w, span * h, power)
+    };
+    Rig {
+        lights: lights.into_iter().map(light).collect(),
+        hdri: 0.060,
+        hdri_rot: 0.0,
+        target: [0.0, 10.0, 0.0],
+        exposure: EXPOSURE,
     }
-    rig.lights
-        .push(Light::strip("screen", -90.0, 32.0, span * 2.2, span * 2.4, span * 0.22, 1.5).tint([0.88, 0.94, 1.0]));
-    rig
 }
 
 /// Local px to Blender's units, y up.
