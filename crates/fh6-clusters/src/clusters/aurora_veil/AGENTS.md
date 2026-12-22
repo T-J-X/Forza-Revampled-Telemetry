@@ -76,7 +76,7 @@ On every dash:
 | Masters | `D:\FH6\dashes\aurora_veil\masters\` | empty |
 | Runtime assets | `assets/clusters/aurora_veil/` | does not exist; no pre-build kit (it draws its figure from the model) |
 | Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | none |
-| Recipe | [`tools/asset-forge/src/recipes/aurora_veil.rs`](../../../../../tools/asset-forge/src/recipes/aurora_veil.rs) | registered, empty (11 lines) |
+| Recipe | [`tools/asset-forge/src/recipes/aurora_veil.rs`](../../../../../tools/asset-forge/src/recipes/aurora_veil.rs) | written: the night sky (SDXL) and the snow massif (land grown in Rust, lit in Blender); not rendered yet |
 | Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row: `rpm`, `max_rpm`, `gear`, `speed` |
 | Goldens | `tests/golden/images/AuroraVeil_01_idle.png` to `_04_drift_braking.png` | four goldens of the scaffold frame (lavapipe, 2026-11-30) |
 | Renders | `mockups/AuroraVeil/` (gitignored); `D:\FH6\dashes\aurora_veil\renders\goldens-main\` | no dash render yet; the D: folder holds copies of the four scaffold goldens |

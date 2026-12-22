@@ -33,7 +33,7 @@
 ## Assets
 
 - Pre-build kit: none (PREBUILD.md: it draws its figure from the model).
-- Recipe: [`recipes/aurora_veil.rs`](../../../../../tools/asset-forge/src/recipes/aurora_veil.rs), registered and empty.
+- Recipe: [`recipes/aurora_veil.rs`](../../../../../tools/asset-forge/src/recipes/aurora_veil.rs), written: the night sky (`sky`) and the snow massif (`massif`, with `terrain.rs` and `scene.rs` in `recipes/aurora_veil/`). Run it with `asset-forge -- --masters aurora_veil build --set aurora_veil` under the local GPU lock.
 - Commands: `cargo run --release -p asset-forge -- --lane cloud --masters aurora_veil build --set aurora_veil` through `gpu-lock run --lane cloud`; `asset-forge cloud down` after the batch ([cloud-gpu.md](../../../../../docs/cloud-gpu.md)). There is no kit on `main` to `prebuild`.
 - ComfyUI: `polar_night_airglow_plate`, 3840 px wide, seamless left to right, faint airglow low over a black horizon with sparse stars. Blender: `black_glass_gloss`, 4096² seamless with normal and roughness passes. Computed: `aurora_line_colours`, a 16-bit linear table and a 256 × 1 ramp from `cie_xyz`.
 - Masters go to `D:\FH6\dashes\aurora_veil\masters\`; the Google Drive folder is the fallback.

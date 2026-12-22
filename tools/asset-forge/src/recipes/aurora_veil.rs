@@ -40,6 +40,15 @@ const MASSIF_FRAME: [usize; 4] = [1200, 1836, 1440, 260];
 const SKY_FRAME: [usize; 4] = [1200, 1515, 1440, 560];
 /// Master px per 4K px of the massif render.
 const MASTER_SCALE: usize = 4;
+/// How wide the plate runs out at the envelope's sides, and above [`FOOT`] (px of the plate).
+const RUN_OUT: [f32; 2] = [90.0, 40.0];
+/// The plate's row where the land has run out: the last row of the keogram's labels.
+const FOOT: f32 = 240.0;
+/// Where the ground has darkened to [`LABEL_SHADE`], over how many rows, so that the keogram's
+/// labels read on it.
+const SHADED: [f32; 2] = [178.0, 64.0];
+/// How much of its light the ground under the labels keeps.
+const LABEL_SHADE: f32 = 0.30;
 /// Cycles samples of the massif render.
 const SAMPLES: u32 = 256;
 /// Grid step of the grown land (4K px), and of the far range before it is shrunk.
@@ -321,16 +330,17 @@ fn split(lit: &Img, night: &Img, scale: usize) -> Plates {
         v.get(v.len() * 998 / 1000).copied().unwrap_or(1.0).max(1e-6)
     };
     let (white, dark) = (bright(&lit), bright(&night));
-    let edge = |x: usize, y: usize| edge_fade(x as f32 + 0.5, y as f32 + 0.5, lit.w as f32, lit.h as f32);
+    let edge = |x: usize, y: usize| edge_fade(x as f32 + 0.5, y as f32 + 0.5, lit.w as f32);
+    let shade = |y: usize| label_shade(y as f32 + 0.5);
     let group = |ch: usize| {
         Img::from_fn(lit.w, lit.h, 1, |x, y| {
-            let v = img::srgb_encode(lit.get(x, y, ch) / white * edge(x, y));
+            let v = img::srgb_encode(lit.get(x, y, ch) / white * edge(x, y) * shade(y));
             [v, v, v, 1.0]
         })
     };
     let night = Img::from_fn(night.w, night.h, 4, |x, y| {
         let a = night.get(x, y, 3);
-        let v = img::srgb_encode(night.get(x, y, 0) / a.max(1e-4) / dark);
+        let v = img::srgb_encode(night.get(x, y, 0) / a.max(1e-4) / dark * shade(y));
         [v, v, v, a * edge(x, y)]
     });
     Plates {
@@ -340,10 +350,16 @@ fn split(lit: &Img, night: &Img, scale: usize) -> Plates {
     }
 }
 
-/// The plate runs out before the envelope's sides and before the row of the keogram, so that no
-/// straight border shows on black.
-fn edge_fade(x: f32, y: f32, w: f32, h: f32) -> f32 {
-    smoothstep(0.0, 60.0, x.min(w - x)) * smoothstep(0.0, 40.0, h - 20.0 - y)
+/// How much of the plate is left at a point: it runs out at the envelope's sides and at [`FOOT`],
+/// so that no straight border shows on black.
+fn edge_fade(x: f32, y: f32, w: f32) -> f32 {
+    smoothstep(0.0, RUN_OUT[0], x.min(w - x)) * smoothstep(0.0, RUN_OUT[1], FOOT - y)
+}
+
+/// How much of its light the land keeps in a row: all of it down to the shore, [`LABEL_SHADE`]
+/// under the keogram's labels.
+fn label_shade(y: f32) -> f32 {
+    LABEL_SHADE + (1.0 - LABEL_SHADE) * smoothstep(0.0, SHADED[1], SHADED[0] - y)
 }
 
 /// Means over `scale` x `scale` blocks of raw values (linear, premultiplied).
@@ -472,6 +488,10 @@ mod tests {
         assert!((v(0) - 1.0).abs() < 0.01 && (v(1) - 0.5).abs() < 0.01 && v(2) == 0.0);
         assert!(p.groups[0].get(0, 100, 0) < 0.05);
         assert_eq!(p.groups[0].get(100, 255, 0), 0.0);
+        // Under the keogram's labels the land keeps its coverage and 30% of its light.
+        let under = img::srgb_decode(p.groups[0].get(100, 199, 0));
+        assert!((under - LABEL_SHADE).abs() < 0.01, "{under}");
+        assert!(p.night.get(100, 199, 3) > 0.99);
         assert_eq!(p.night.get(200, 100, 3), 0.0);
     }
 

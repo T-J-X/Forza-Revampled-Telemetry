@@ -204,7 +204,8 @@ LIBRARY GAP: computed `aurora_line_colours`, a 16-bit linear table of the three 
 | 1 Figure layer | The curtain is the tach and may carry the emission colours; the two beads that read the revs stay on the palette's primary. | Lead · Design's pass of board r2 |
 | 2 Colour | Emission body, taken from the green of reference photo 1 instead of the yellow-green a dark-adapted eye sees, with the violet N2 fringe along the base. No red crown. | Lead · Design: "greener" |
 | 3 Shift | At the shift point the curtain's whole lower border turns the palette's `shift` violet, thick and steady. The cruise fringe is thin and redder (hue 318), so the two cannot be confused. | Lead · Design, change 1 |
-| Limiter | Only the bead over the gear flashes: 10 Hz, lit on its first frame, 32 x 34 px with its glow. Everything else holds still at 60%. The corona splay on the limiter is dropped. | Lead · Design, change 1 (RL13) |
+| Limiter | Only the bead over the gear flashes: 10 Hz, lit on its first frame, 32 x 35 px with its glow. Everything else holds still at 60%. The corona splay on the limiter is dropped. | Lead · Design, change 1 (RL13) |
+| Bead before the limiter | Dark, at the shift too: a hole in the violet border with its printed red ring, as in cruise. The dark half of the flash is the same hole, so the flash reads 18.7:1 (it was 4.2:1). The bead reads `on_limiter`; the 60% reads `limiter_held` (pull request 183). | Lead · Design's pass of r2.1 |
 | 4 Heading tape | Not drawn. The keogram has the bottom row. | this thread |
 | 6 Rays | Vertical at rest; the whole curtain leans with side load, 12 degrees at most. | this thread |
 | 7 Lean scale | 12 degrees at 1.2 g stays a proposal until it runs on real data. | open |
@@ -217,8 +218,31 @@ LIBRARY GAP: computed `aurora_line_colours`, a 16-bit linear table of the three 
 - `KPR1`: yes. `PREBUILD.md` made no kit for this dash, `assets/clusters/aurora_veil/` does not exist, and the FH6 drive's masters folder holds no `prebuild`.
 - `KPR2`: yes. Rays: `Painter::image` with a tint, a transform and `BlendMode::Add`, one sprite per ray on a folded base line. Folds and ray phases: `noise::simplex2` and `simplex3`. Lean and lift: `anim::Spring` on fluidSlosh. Limiter: `StrobeClock`. Digits: `Hysteresis`. Colours: `Oklch`. Mountains: `ImagePaint` with a tint per light group.
 - `KPR3`: yes. `HeroGear`, `TabularSpeed`, `LimiterCue`, `label::logo_zone`, `label::micro_label`, and the review states of `review.rs`.
-- `KPR4`: NOT ASSESSED until the recipe is written. Plan: the sky through `hero/sdxl.rs` and `hero/texture.rs`; the massif with the shared bpy prelude.
+- `KPR4`: yes. The recipe (`recipes/aurora_veil.rs`) makes the sky with `hero::sdxl::Job` and `hero::texture::Models`, saves, fades and scales with `img`, and runs Blender through the shared prelude (`recipes::PRELUDE`). `hero/` has no terrain, sky light or snow, so the massif's scene is its own (`KPR5`).
 - `KPR5`: yes. One departure: nothing in `hero/` makes terrain, so the massif needs its own erosion model (stream power, thermal creep, snow laid by slope, lee and hollow) and its own scene.
+
+### 9.3 Pre-flight charts (2026-12-22)
+
+**The rev scale on eight cars** (Computed; drawn on the board's painter, `boards\preflight\P1_scale_eight_limiters_1030.png` on the FH6 drive). The arc's half length is 660 px and runs from idle to `limiter_rpm`, so the limiter is always the bead over the gear. The rule:
+
+- A numeral every 1,000, 2,000, 5,000 or 10,000 rpm: the first step that puts 100 px or more between two. A long tick every step of at least 60 px, a short one between them where they stand 24 px apart.
+- A numeral keeps 68 px from the end of the arc (78 px with two digits), so that it clears the peaks by 12 px or more, and 200 px from the middle, so that it clears the gear.
+- No tick within 16 px of the middle: at 7,050 rpm the ticks of 7,000 would stand as a pair under the bead.
+
+| Limiter (rpm) | Idle | Numerals (x 1,000) | Spacing (px) | Shift zone at 97% (px) |
+|---|---|---|---|---|
+| 4,500 (diesel) | 700 | 2, 3 | 174 | 35 |
+| 7,000 | 850 | 2, 3, 4 | 107 | 23 |
+| 7,050 | 850 | 2, 3, 4 | 106 | 22 |
+| 8,700 (the test car) | 900 | 2, 4, 6 | 169 | 22 |
+| 9,500 (V12) | 1,000 | 2, 4, 6 | 155 | 22 |
+| 12,000 | 1,300 | 4, 6, 8 | 123 | 22 |
+| 18,000 (V10) | 3,500 | 5, 10 | 228 | 25 |
+| 21,000 (electric) | 0 | 5, 10 | 157 | 20 |
+
+**No comb in the rays** (Computed). 64 rays stand 20.6 px apart and need a sigma of 10.7 px before the gaps drop under 1%, which is too soft for a ray. The curtain uses 340 rays 3.9 px apart with a sigma of 4.6 px or more, and their gaps vanish (ripple 2e-12). The narrowest bright ray is 5.2 px wide at half height on a 4K screen and 2.6 px on 1080p, so none flickers as it drifts.
+
+**What the curtain costs** (Computed; to be measured on the first build). All rays together cover 2.6 megapixels in cruise and 5.7 at the shift, where the wide soft rays of the back sheet are 3.3 of it. 48 back rays instead of 110 still leave no gaps and bring the shift to 3.8. That is about 390 sprites, far under the kit's limit of 16,384.
 
 ## 10. Sources
 
