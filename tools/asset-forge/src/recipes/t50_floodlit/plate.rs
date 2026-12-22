@@ -116,9 +116,9 @@ const SILL: Curve = Curve(
 /// The strut's centre line, from the pod down to the rail's foot.
 const STRUT: [P2; 2] = [[176.0, 200.0], [231.6, 266.0]];
 /// The switch caps' centres.
-const CAPS: [P2; 3] = [[691.0, 25.0], [713.0, 115.0], [698.0, 205.0]];
+pub const CAPS: [P2; 3] = [[691.0, 25.0], [713.0, 115.0], [698.0, 205.0]];
 /// How far a cap's foot stands from its top on the screen: the row leans out of the panel.
-const LEAN: P2 = [-33.0, -21.0];
+pub const LEAN: P2 = [-33.0, -21.0];
 
 /// The materials. The metals keep their real colour and the scene is exposed three stops down, so
 /// a broad source still models every surface; a darkened metal under full light reads flat.

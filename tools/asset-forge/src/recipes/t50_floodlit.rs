@@ -22,6 +22,7 @@
 //! card, under the local GPU lock). The cluster draws its procedural hardware when the files are
 //! missing.
 mod plate;
+mod print;
 mod sculpt;
 
 use crate::ctx::Ctx;
@@ -444,6 +445,7 @@ fn housing(ctx: &Ctx, rows: &mut Rows, nap: &Path) -> Result<()> {
         let mut im = img::box_down(im, MASTER);
         without_dial(&mut im, [-x, -y]);
         img::cap_highlights(&mut im, knee, cap);
+        print::lay(ctx, &mut im, COCKPIT)?;
         let note = format!(
             "at the key {:.0} degrees, highlights rolled off under {cap}, black inside {GLASS} px",
             SWING[i]
