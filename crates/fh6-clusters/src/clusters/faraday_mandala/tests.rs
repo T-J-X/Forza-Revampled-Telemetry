@@ -725,7 +725,7 @@ fn a_numeral_that_would_land_on_a_neck_is_left_out() {
     let at = |rpm: f32| g.numeral(g.arc_start + g.arc_sweep * (rpm / 8700.0), 1) - g.dish;
     assert!(numeral_on_neck(at(7000.0), 1, g.scale_cap));
     assert!(!numeral_on_neck(at(4000.0), 1, g.scale_cap));
-    // At most one numeral a side is lost, for every limiter: the scale still reads.
+    // At most two numerals are lost on these limiters: the scale still reads.
     for max in [4500.0_f32, 7000.0, 7050.0, 8700.0, 9500.0, 12_000.0] {
         let step = if max > 12_000.0 { 2.0 } else { 1.0 };
         let lost = (0..=MAX_NUMERALS)
@@ -1355,7 +1355,8 @@ fn a_car_with_no_range_above_idle_leaves_the_surface_flat() {
 #[test]
 fn no_scale_numeral_touches_a_mark_a_pod_or_the_logo_on_any_car() {
     // Board r13b: until v26 the "8" of an 8,700 rpm car touched the stage zone and the "11" of a
-    // 12,000 rpm car lay on it, because every numeral was centred on one radius.
+    // 12,000 rpm car lay on it, because every numeral was centred on one radius. Stage 4 of v26 asks
+    // for 10 px between any two parts.
     let g = &COCKPIT;
     let marks = REDLINE_R + REDLINE_W.max(ZONE_W) * 0.5;
     for max in (4_000..=20_000).step_by(100) {
@@ -1378,15 +1379,34 @@ fn no_scale_numeral_touches_a_mark_a_pod_or_the_logo_on_any_car() {
                 inside(ink) && ink.min.y > hardware::FRAME.min.y,
                 "limiter {max}: the {n} at {ink:?}"
             );
-            assert!(ink.intersect(&g.logo).is_empty(), "limiter {max}: the {n} on the logo");
-            for sx in [-1.0, 1.0] {
-                assert!(
-                    hardware::side_rect(hardware::POD, sx).intersect(&ink).is_empty(),
-                    "limiter {max}: the {n} on a pod"
-                );
+            if numeral_on_neck(at - g.dish, cells, g.scale_cap) {
+                continue;
+            }
+            let clear = ink.expand(NUMERAL_GAP);
+            assert!(
+                clear.intersect(&g.logo).is_empty(),
+                "limiter {max}: the {n} at the logo"
+            );
+            for part in [hardware::POD, hardware::NECK] {
+                for sx in [-1.0, 1.0] {
+                    assert!(
+                        hardware::side_rect(part, sx).intersect(&clear).is_empty(),
+                        "limiter {max}: the {n} within {NUMERAL_GAP} px of {part:?}"
+                    );
+                }
             }
         }
     }
+}
+
+#[test]
+fn the_metal_ends_under_the_opaque_middle_of_the_brim() {
+    // Stage 4 of v26: single lit pixels of the metal stood along the inner side of the brim, whose
+    // edge is anti-aliased from R 93 to 95 and from 96 to 98.
+    let (inner, outer) = hardware::BRIM;
+    let middle = 0.5 * (inner + outer);
+    assert!(METAL_EDGE.0 >= inner + 1.0 && METAL_EDGE.0 < middle);
+    assert!(METAL_EDGE.1 > middle && METAL_EDGE.1 <= outer - 0.5);
 }
 
 #[test]

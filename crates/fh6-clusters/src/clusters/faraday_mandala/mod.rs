@@ -21,7 +21,7 @@
 //! | Speed | text | right pod window, unit's right edge x 595 | cap 60 | rank 2: tabular speed (Exo 2 400), its unit (cap 26) right-aligned in the window and the digits to its left |
 //! | Lamp band | arc band | (0, 0) | R 222..238, 270° from 7:30 clockwise | rank 3, rank 1 from the shift: the lit arc is the rpm, 0 to `EngineMaxRpm`, in the palette's primary (held under the shift colour's light from the first stage), the steady shift colour from the shift point, white-hot on the limiter with its end strobing |
 //! | Rpm | text | left pod window, right edge of "RPM" x −353 | cap 44 | rank 3: the rpm to the unit, held through the limiter bounce by a 100 rpm hysteresis, and "RPM" (cap 26) after it. A car that revs to 10,000 or more: x −336, cap 40, five cells (`RPM_FIVE`) |
-//! | Scale | text | outside R 257 | cap 20 | rank 5: thousands of rpm, "×1000" under the 0; no numeral on a neck |
+//! | Scale | text | outside R 264 | cap 20 | rank 5: thousands of rpm, "×1000" under the 0; no numeral on a neck |
 //! | Dish | disc | (0, 0) | R 203, chrome lip to R 216 | rank 4: the liquid metal and its standing waves, from the brim to the wall, where one line of light runs round it |
 //! | Response | text | left pod window, bottom line | cap 22 | rank 5: the surface's response frequency and the cylinder count, when the count is known |
 //! | Logo | rect | (440, 182) | 320 × 56 | rank 5: the car's logo or the custom name |
@@ -302,10 +302,14 @@ const FEATHER_DEG: f32 = 1.2;
 const TICK_R: (f32, f32) = (242.0, 247.0);
 const TICK_W: f32 = 2.0;
 const ZONE_W: f32 = 6.0;
-/// The clear black between a scale numeral and the widest mark outside the band (px). Until v26 every
-/// numeral was centred on R 264 whatever its width: at an 8,700 rpm limiter the "8" touched the
-/// stage zone, and at 12,000 the "11" lay on it.
-const NUMERAL_GAP: f32 = 3.0;
+/// The clear black round a scale numeral (px): to the widest mark outside the band, and to the necks
+/// (Lead · Design's stage 4: 10 px between any two parts). Until v26 every numeral was centred on
+/// R 264 whatever its width: at an 8,700 rpm limiter the "8" touched the stage zone, and at 12,000
+/// the "11" lay on it.
+const NUMERAL_GAP: f32 = 10.0;
+/// Where the metal ends round the gear: black up to the first radius, whole from the second. Both lie
+/// under the brim, whose middle is opaque from R 95 to 96, so no wave shows on its inner side.
+const METAL_EDGE: (f32, f32) = (95.0, 96.5);
 /// The speed unit's cap, and its gap before it: the unit is right-aligned at the speed's x and
 /// the digits end this far left of it ("KM/H" is 4.0 caps of Exo 2 600, "MPH" 3.15).
 /// v19: 26 (from 24), with `PRINT_WEIGHT`, so the unit's strokes carry 2.5:1 through the glance
@@ -1071,7 +1075,12 @@ impl FaradayMandala {
                 );
             }
         }
-        p.fill(&Shape::circle(g.dish, g.still_r), Color::BLACK);
+        p.fill(
+            &Shape::circle(g.dish, METAL_EDGE.1),
+            Gradient::radial(g.dish, METAL_EDGE.1)
+                .stop(METAL_EDGE.0 / METAL_EDGE.1, Color::BLACK)
+                .stop(1.0, Color::TRANSPARENT),
+        );
         self.hardware.draw_brim(p, self.light.angle(), &self.palette);
         let (colour, _, _) = self.metal_light();
         draw_wall(p, g, at_luminance(colour, WALL_LUMA), self.arc_sweep(g));
@@ -1486,11 +1495,10 @@ fn numeral_ink(cells: u8, cap: f32) -> Vec2 {
     vec2(cap * (0.75 + 0.85 * (f32::from(cells) - 1.0)), cap)
 }
 
-/// The inlay under a scale numeral centred at `at` (relative to the dish) of `cells` digits at cap
-/// `cap`, when the numeral overlaps a neck; `None` over the black.
+/// True when a scale numeral of `cells` digits at cap `cap`, centred at `at` (relative to the dish),
+/// would stand on a neck or nearer to it than [`NUMERAL_GAP`].
 fn numeral_on_neck(at: Vec2, cells: u8, cap: f32) -> bool {
-    let size = vec2(cap * (0.95 + 0.65 * f32::from(cells)), cap * 1.7);
-    let numeral = Rect::from_center_size(at, size);
+    let numeral = Rect::from_center_size(at, numeral_ink(cells, cap)).expand(NUMERAL_GAP);
     [-1.0_f32, 1.0]
         .into_iter()
         .any(|sx| !hardware::side_rect(hardware::NECK, sx).intersect(&numeral).is_empty())
