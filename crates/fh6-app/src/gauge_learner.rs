@@ -17,7 +17,7 @@ use fh6_core::profiles::{CarProfilesFile, ProfilesError};
 use fh6_core::stencil::{fill_half, ref_to_target, Stencil};
 use fh6_core::udp::TelemetryReader;
 use fh6_core::{AppConfig, CarDatabase};
-use fh6_osd::LearnStatus;
+use fh6_osd::{LearnFailure, LearnStatus};
 use fh6_win::wgc::{self, CaptureFrame, CaptureRegion, Readback, WindowCapture};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -116,7 +116,7 @@ impl GaugeLearner {
         let Some(at) = *armed else { return };
         if at.elapsed() > ARMED_LIMIT {
             *armed = None;
-            self.set(LearnStatus::Failed("Not in the cockpit view in time"));
+            self.set(LearnStatus::Failed(LearnFailure::NoCockpit));
             return;
         }
         let ready = input.osd_closed && input.cockpit && input.race_on && input.foreground && input.car_ordinal > 0;
@@ -140,7 +140,7 @@ impl GaugeLearner {
         if let Err(error) = spawned {
             tracing::warn!(%error, "the gauge calibration thread did not start");
             self.shared.busy.store(false, Ordering::Release);
-            self.set(LearnStatus::Failed("Could not start"));
+            self.set(LearnStatus::Failed(LearnFailure::NoPicture));
         }
     }
 
@@ -193,28 +193,29 @@ struct Job {
 impl Job {
     fn run(self) {
         let status = match self.capture_and_learn() {
-            Ok(confidence) => LearnStatus::Saved {
-                confidence_pct: (confidence * 100.0).round().clamp(0.0, 100.0) as u8,
-            },
-            Err(reason) => {
+            Ok(()) => LearnStatus::Saved,
+            Err((why, reason)) => {
                 tracing::warn!(reason, car = self.car_ordinal, "gauge calibration failed");
-                LearnStatus::Failed(reason)
+                LearnStatus::Failed(why)
             }
         };
         self.learner.set(status);
         self.learner.shared.busy.store(false, Ordering::Release);
     }
 
-    fn capture_and_learn(&self) -> Result<f32, &'static str> {
+    /// Fits the plate and saves it, or says why not: for the row, and in words for the log.
+    fn capture_and_learn(&self) -> Result<(), (LearnFailure, &'static str)> {
+        let no_picture = |reason| (LearnFailure::NoPicture, reason);
         if !wgc::is_supported() {
-            return Err("Screen capture is not supported");
+            return Err(no_picture("screen capture is not supported"));
         }
-        let hwnd = wgc::find_process_window(&self.learner.game_process).ok_or("Game window not found")?;
+        let hwnd =
+            wgc::find_process_window(&self.learner.game_process).ok_or_else(|| no_picture("game window not found"))?;
         let (region, ref_per_client) = search_region(self.target);
         let max = (region.width.div_ceil(DOWNSCALE), region.height.div_ceil(DOWNSCALE));
         let mut capture = WindowCapture::start(hwnd, region, max).map_err(|error| {
             tracing::warn!(%error, "gauge calibration capture failed to start");
-            "Capture did not start"
+            no_picture("the capture did not start")
         })?;
         capture.set_readback(Readback::Blocking);
         let mut frame = CaptureFrame::with_capacity(region.width, region.height);
@@ -229,25 +230,25 @@ impl Job {
                 Ok(false) => continue,
                 Err(error) => {
                     tracing::warn!(%error, "gauge calibration capture failed");
-                    return Err("Capture failed");
+                    return Err(no_picture("the capture failed"));
                 }
             }
             let (w, h) = (frame.width as usize, frame.height as usize);
             if *size.get_or_insert((w, h)) != (w, h) {
-                return Err("The game window changed size");
+                return Err(no_picture("the game window changed size"));
             }
             if luma.is_empty() {
                 luma.reserve_exact(w * h * FRAMES);
             }
             let Some(px) = frame.pixels.get(..w * h * 4) else {
-                return Err("Capture failed");
+                return Err(no_picture("a frame was too short"));
             };
             luma.extend(px.chunks_exact(4).map(|p| linear_luma(p[0], p[1], p[2])));
             rpm.push(self.learner.reader.latest().data.current_engine_rpm);
         }
         drop(capture);
         let Some((w, h)) = size else {
-            return Err("No frames captured");
+            return Err(no_picture("no frames captured"));
         };
         let (x0, y0, _, _) = SEARCH_WINDOW;
         let frames = Frames {
@@ -261,19 +262,19 @@ impl Job {
         };
         let learned = gauge_learn::learn(&frames, &LearnParams::default()).map_err(|error| {
             tracing::warn!(%error, "gauge calibration found no dials");
-            "No dials found: blip the throttle"
+            (LearnFailure::NoDials, "no dials found")
         })?;
         if learned.confidence < MIN_CONFIDENCE {
-            return Err("Not sure enough: try again, parked, blipping");
+            return Err((LearnFailure::Unsure, "not sure enough"));
         }
         // The revs show the rev counter, not the dials beside it: the plate takes them in too.
         let plate = learned
             .stencil
             .binnacle_fill(self.fill_half, learned.recess_px)
-            .ok_or("No round dial: the plain plate stays")?;
+            .ok_or((LearnFailure::NoRoundDial, "no round dial"))?;
         self.save(&learned, plate).map_err(|error| {
             tracing::warn!(%error, "gauge calibration could not save the car profile");
-            "Could not save"
+            (LearnFailure::NotWritten, "could not save")
         })?;
         tracing::info!(
             car = self.car_ordinal,
@@ -284,7 +285,7 @@ impl Job {
             recess = learned.recess_px,
             "gauge calibration saved"
         );
-        Ok(learned.confidence)
+        Ok(())
     }
 
     fn save(&self, learned: &gauge_learn::Learned, plate: Stencil) -> std::io::Result<()> {
@@ -389,6 +390,11 @@ mod tests {
         };
         learner.tick(input, &AppConfig::default(), &CarDatabase::default());
         assert_eq!(learner.status(), LearnStatus::Armed, "not while the OSD is open");
+        // Two minutes without the cockpit view: the row asks for it.
+        let asked = Instant::now().checked_sub(ARMED_LIMIT + Duration::from_secs(1));
+        *learner.shared.armed_at.lock().expect("the lock") = asked;
+        learner.tick(input, &AppConfig::default(), &CarDatabase::default());
+        assert_eq!(learner.status(), LearnStatus::Failed(LearnFailure::NoCockpit));
     }
 
     #[test]

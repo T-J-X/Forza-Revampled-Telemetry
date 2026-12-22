@@ -19,8 +19,8 @@ use fh6_kit::{Cluster, FontChoice, FrameInput, Kit, Layout, Logo, Palette, Signa
 use fh6_osd::model::{self, RowId, Tab};
 use fh6_osd::nav::{NavInput, DOWN, LB, RB, RIGHT, VIEW};
 use fh6_osd::{
-    draw, CameraApply, CockpitFit, ConfigOnlyFit, DynoShow, FixedRevs, Frame, LiveDynoGenerator, LiveStatus, OsdHost,
-    RevsBackend as _, RevsEdit, RevsMode, RevsView,
+    draw, CameraApply, CockpitFit, ConfigOnlyFit, DynoShow, FixedRevs, Frame, LearnFailure, LearnStatus,
+    LiveDynoGenerator, LiveStatus, OsdHost, RevsBackend as _, RevsEdit, RevsMode, RevsView,
 };
 use std::fmt::Write as _;
 use std::path::Path;
@@ -130,9 +130,9 @@ impl Motion {
     }
 }
 
-/// Focuses `row` on the tab that lists it.
-/// The config alone, with "Fit factory dash" on offer as in the overlay.
-struct ReviewFit;
+/// The config alone, with "Fit factory dash" on offer as in the overlay, in the given state.
+#[derive(Default)]
+struct ReviewFit(LearnStatus);
 
 impl CockpitFit for ReviewFit {
     fn camera_changed(&mut self, cfg: &AppConfig) -> CameraApply {
@@ -142,13 +142,18 @@ impl CockpitFit for ReviewFit {
     fn can_learn(&self) -> bool {
         true
     }
+
+    fn learn_status(&self) -> LearnStatus {
+        self.0
+    }
 }
 
 /// The OSD as the overlay runs it, for a review state or a motion run.
 fn review_host(tokens: &Tokens) -> OsdHost {
-    OsdHost::new(tokens, Box::new(ReviewFit))
+    OsdHost::new(tokens, Box::new(ReviewFit::default()))
 }
 
+/// Focuses `row` on the tab that lists it.
 fn focus(host: &mut OsdHost, cfg: &AppConfig, row: RowId) {
     if !Tab::ALL.into_iter().any(|tab| host.focus_row(tab, row, cfg)) {
         eprintln!("OSD preview: no tab lists {row:?} with this config");
@@ -201,6 +206,14 @@ fn revs_state(host: &mut OsdHost, cfg: &AppConfig, revs: FixedRevs, row: RowId) 
 fn blocker_state(host: &mut OsdHost, cfg: &mut AppConfig, style: ScrimStyle) -> Duration {
     cfg.oem_dash_style = style;
     focus(host, cfg, RowId::BlockerStyle);
+    Duration::ZERO
+}
+
+/// "Fit factory dash" in the state `status`, with the menu opened on it.
+fn fit_row_state(host: &mut OsdHost, cfg: &AppConfig, status: LearnStatus) -> Duration {
+    *host = OsdHost::new(&Tokens::default(), Box::new(ReviewFit(status)));
+    host.open(cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
+    focus(host, cfg, RowId::LearnGauges);
     Duration::ZERO
 }
 
@@ -654,6 +667,66 @@ const STATES: &[OsdState] = &[
             press(h, c, 0, RIGHT, RIGHT);
             Duration::from_millis(400)
         },
+    },
+    OsdState {
+        name: "48_fit_row_run",
+        caption: "Fit tab · Fit factory dash: at rest",
+        drive: false,
+        setup: |h, c| fit_row_state(h, c, LearnStatus::Idle),
+    },
+    OsdState {
+        name: "49_fit_row_ready",
+        caption: "Fit tab · Fit factory dash: after Right",
+        drive: false,
+        setup: |h, c| fit_row_state(h, c, LearnStatus::Armed),
+    },
+    OsdState {
+        name: "50_fit_row_running",
+        caption: "Fit tab · Fit factory dash: while it looks at the dials",
+        drive: false,
+        setup: |h, c| fit_row_state(h, c, LearnStatus::Capturing),
+    },
+    OsdState {
+        name: "51_fit_row_saved",
+        caption: "Fit tab · Fit factory dash: it worked",
+        drive: false,
+        setup: |h, c| fit_row_state(h, c, LearnStatus::Saved),
+    },
+    OsdState {
+        name: "52_fit_row_no_dials",
+        caption: "Fit tab · Fit factory dash: it saw no dials",
+        drive: false,
+        setup: |h, c| fit_row_state(h, c, LearnStatus::Failed(LearnFailure::NoDials)),
+    },
+    OsdState {
+        name: "53_fit_row_unsure",
+        caption: "Fit tab · Fit factory dash: it was not sure of the dials",
+        drive: false,
+        setup: |h, c| fit_row_state(h, c, LearnStatus::Failed(LearnFailure::Unsure)),
+    },
+    OsdState {
+        name: "54_fit_row_no_round_dial",
+        caption: "Fit tab · Fit factory dash: the car has no round dial",
+        drive: false,
+        setup: |h, c| fit_row_state(h, c, LearnStatus::Failed(LearnFailure::NoRoundDial)),
+    },
+    OsdState {
+        name: "55_fit_row_no_cockpit",
+        caption: "Fit tab · Fit factory dash: the cockpit view never came",
+        drive: false,
+        setup: |h, c| fit_row_state(h, c, LearnStatus::Failed(LearnFailure::NoCockpit)),
+    },
+    OsdState {
+        name: "56_fit_row_no_picture",
+        caption: "Fit tab · Fit factory dash: it could not read the game's picture",
+        drive: false,
+        setup: |h, c| fit_row_state(h, c, LearnStatus::Failed(LearnFailure::NoPicture)),
+    },
+    OsdState {
+        name: "57_fit_row_not_written",
+        caption: "Fit tab · Fit factory dash: it could not write the car's file",
+        drive: false,
+        setup: |h, c| fit_row_state(h, c, LearnStatus::Failed(LearnFailure::NotWritten)),
     },
 ];
 
@@ -1365,6 +1438,16 @@ mod tests {
         let mut host = review_host(&Tokens::default());
         host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
         assert!(host.focus_row(Tab::Fit, RowId::LearnGauges, &cfg));
+        // And in each state it can be in, one picture each.
+        let shown: Vec<LearnStatus> = STATES
+            .iter()
+            .filter(|s| s.name.contains("_fit_row_"))
+            .map(|s| {
+                (s.setup)(&mut host, &mut review_config());
+                host.fit().learn_status()
+            })
+            .collect();
+        assert_eq!(shown, LearnStatus::ALL);
     }
 
     #[test]

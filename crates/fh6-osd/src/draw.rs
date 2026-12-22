@@ -3077,6 +3077,31 @@ mod tests {
     }
 
     #[test]
+    fn the_fit_row_fits_the_column_in_every_state() {
+        // On the screen its value ran into its name (2026-12-22): the test above knows it at rest only.
+        let (fonts, text, strong) = shipped_fonts_and_strong();
+        let (cfg, edit) = (AppConfig::default(), OsdController::new().edit);
+        let focus = TextStyle::new(text, FOCUS_CAP);
+        let label = fonts.measure("Fit factory dash", &focus).width;
+        let (mut value, mut help) = (Line::new(), Line::new());
+        for status in crate::fit::LearnStatus::ALL {
+            let fit = crate::fit::LearnFit(status);
+            let ctx = Ctx {
+                cfg: &cfg,
+                edit: &edit,
+                fit: &fit,
+            };
+            value.clear();
+            model::format_value(RowId::LearnGauges, ctx, &mut value);
+            let room = (VX - TX) - (label + 48.0 + fonts.measure(value.as_str(), &focus).width + 36.0);
+            assert!(room >= 0.0, "\"{}\" is {} px too wide", value.as_str(), -room);
+            assert!(model::help_line(RowId::LearnGauges, ctx, &mut help), "{status:?}");
+            let w = fonts.measure(help.as_str(), &TextStyle::new(strong, HELP_CAP)).width;
+            assert!(w > 0.0 && w <= VX - TX, "\"{}\" is {w} px", help.as_str());
+        }
+    }
+
+    #[test]
     fn the_unfocused_cluster_row_fits_every_dash_name_and_count() {
         let (fonts, text) = shipped_fonts();
         let label = fonts.measure("Cluster", &TextStyle::new(text, LABEL_CAP)).width;

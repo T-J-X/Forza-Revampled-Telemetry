@@ -1,15 +1,15 @@
 # OSD: what to do now
 
-State checked on 2026-12-22 at 15:51 UTC, with `origin/main` at `299f060c` and #238 ready for the merge train; on `main` this page means that it has merged. The OSD chat is at work, so look at the last rows of `mail\orch-osd.md` first. The rules are in [AGENTS.md](AGENTS.md), the how in [SKILLS.md](SKILLS.md), the past in [HISTORY.md](HISTORY.md). Whoever finishes a step updates this page in the same commit and adds a line to HISTORY.md.
+State checked on 2026-12-22 at 17:02 UTC, with `origin/main` at `8f974ca6` and #238 ready for the merge train; on `main` this page means that it has merged. The OSD chat is at work, so look at the last rows of `mail\orch-osd.md` first. The rules are in [AGENTS.md](AGENTS.md), the how in [SKILLS.md](SKILLS.md), the past in [HISTORY.md](HISTORY.md). Whoever finishes a step updates this page in the same commit and adds a line to HISTORY.md.
 
 ## Now
 
 | Field | Value |
 |---|---|
-| Stage | On `main`: the rebuild, batches 1 to 3, the revs rows, the glyph-atlas fix (#175), the Limiter light row and the new name of the lower Shift point row (#184), the Face light row (#213), holds you can stop (#218) and, with this page, fewer presses (#238) |
+| Stage | On `main`: the rebuild, batches 1 to 3, the revs rows, the glyph-atlas fix (#175), the Limiter light row and the new name of the lower Shift point row (#184), the Face light row (#213), holds you can stop (#218) and, with this page, fewer presses and the short words of Fit factory dash (#238) |
 | Branch | `claude/osd-fewer-presses` (#238) ends with its merge. The next item starts a branch of its own from `main` |
 | Board at work | None. The next one is for item 6, the controls that belong to the menu |
-| Installed in the game folder | `main` at `4540c821`, put there on 2026-12-10. It has batch 1 and the shipped-only carousel. It has no Charm rows, batch 2, revs rows, batch 3, atlas fix, holds you can stop or fewer presses |
+| Installed in the game folder | `main` at `b9da7e1b`, put there on 2026-12-22 at 16:32 UTC. It has everything above but #238 |
 
 ## Next action
 
@@ -51,7 +51,7 @@ Round 1's spec: 100, 115 or 130 % on the Controls tab (WCAG 1.4.4). 100 % is for
 
 ### 12. Defects and old records
 Lane: a build slot
-`docs/PROGRESS.md`: 14 (ESC on open is judged on a packet up to 250 ms old, and a face counts as loaded even when the glyph atlas was full), 19 (Power units changes nothing on LiquidGlass and PorscheAnalog), 20 (an OSD edit in a `--cluster` run saves the forced dash); 22 is fixed in the code but not struck. `docs/design/OSD.md` still measures its contrast for 2.2 m, not for the 1 m TJX sits at. The 18 pictures in `docs/design/osd/` are from 2026-11-28; `docs/design/PENPOT.md` does not list `09 · OSD next`. **Done when** each defect is fixed with a test or struck with the reason, and each record matches `main`.
+`docs/PROGRESS.md`: 14 (ESC on open is judged on a packet up to 250 ms old, and a face counts as loaded even when the glyph atlas was full), 19 (Power units changes nothing on LiquidGlass and PorscheAnalog), 20 (an OSD edit in a `--cluster` run saves the forced dash); 22 is fixed in the code but not struck. `docs/design/OSD.md` still measures its contrast for 2.2 m, not for the 1 m TJX sits at. The 18 pictures in `docs/design/osd/` are from 2026-11-28; `docs/design/PENPOT.md` does not list `09 · OSD next`. **Done when** each defect is fixed with a test or struck with the reason, and each record matches `main`. A calibration that failed after the menu was closed shows only when the menu is opened again (Fit factory dash, #238).
 
 ### 13. Every newly merged dash, and Steady
 Lane: the 3070

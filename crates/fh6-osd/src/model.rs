@@ -933,6 +933,9 @@ pub fn help_line(row: RowId, ctx: Ctx<'_>, out: &mut Line) -> bool {
         };
         return out.write_str(light).is_ok();
     }
+    if row == RowId::LearnGauges {
+        return out.write_str(ctx.fit.learn_status().help()).is_ok();
+    }
     if !is_revs_row(row) {
         return help(row, ctx.edit).is_some_and(|h| out.write_str(h).is_ok());
     }
@@ -1308,7 +1311,7 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
             }
             RowId::Reroll => out.write_str("Roll"),
             RowId::Resync => out.write_str("Run"),
-            RowId::LearnGauges => ctx.fit.learn_status().write(out),
+            RowId::LearnGauges => out.write_str(ctx.fit.learn_status().value()),
             RowId::OsdButton => {
                 crate::remap::mask_label(cfg.osd_toggle_mask, out);
                 Ok(())

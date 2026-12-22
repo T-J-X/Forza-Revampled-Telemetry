@@ -71,6 +71,7 @@ You send it back when:
 | 2026-12-22 | Lead · Design | With the Cluster card open, the dash's name goes back under the middle card, SemiBold, and the header drops it while the card is open: once, where the eyes are. The header is 45 degrees away, and the one card that counts was the only one without a name. Built with the next row's board |
 | 2026-12-22 | Lead · Design | Driving position: the larger legend now, a 34 px cap at 4.5:1. A new render later: at 1:1 the dash is a bare block and the seat's quilting hardly shows, which misses TJX's film. It waits until the first eight dashes have their plates, and starts with one look test beside a named photo of a real bucket seat and wheel |
 | 2026-12-22 | Lead · Design, Orchestrator · Scrim & dash fit | Fewer presses, board r1, five times yes (#238). Six tabs; a cover shows only the sliders that act on it, and Fit factory dash only with a plate; the menu opens on the Cluster card. Lead · Design's two terms: the unit rows have a heading of their own, Units, and LB on the keyboard repeats only after 0.4 s, because a usual press is over by then. "Cluster" is ours, "factory dash" is the car's |
+| 2026-12-22 | Lead · Design | Fit factory dash, board r1 (#238): the value is one or two words (Run, Ready, Running, Saved, Not saved), and the help line says what to do next, after a failure too. How sure the calibration was, in per cent, is in the log alone: a driver cannot use it |
 
 ## TJX's words
 
@@ -106,7 +107,7 @@ You send it back when:
 | Direction, research, speed | [OSD_DIRECTION.md](../../docs/design/OSD_DIRECTION.md), [OSD_RESEARCH.md](../../docs/design/OSD_RESEARCH.md), [docs/perf/osd.md](../../docs/perf/osd.md) |
 | App side (`crates/fh6-app/src/`) | `render_loop.rs` (`struct Osd`), `osd_fit.rs` (the camera patch notice and the camera-ring resync), `osd_revs.rs` (car profiles), `refraction.rs` (screen capture for the glass) |
 | Core and input | `fh6-core`: `visibility.rs`, `oled_care.rs`, `shift_learn.rs`. `fh6-input`: `hold_state.rs` (the opening hold), `poller.rs` (the pad, 125 times a second) |
-| Review states | `tools/preview-export/src/osd.rs`: 48 states, a 180-frame sequence and a run of LB held on the keyboard |
+| Review states | `tools/preview-export/src/osd.rs`: 58 states, a 180-frame sequence and a run of LB held on the keyboard |
 | Art and fallback font | `assets/osd/` with its ledger, recipe `tools/asset-forge/src/recipes/osd.rs`. `assets/fonts/NotoSans-Regular.ttf` in this crate is built in by `fh6-kit` (`crates/fh6-kit/src/text.rs`), so do not move it |
 | Boards | Penpot page `09 · OSD next`; `09 · OSD` holds the states of 2026-11-28 |
 | Disk | `D:\FH6\osd\`: `POSTS.md`, `boards\`, `audit\`, `references\`, `batch1\` to `batch3\`, `revs\`, `atlas\`, `renders\`, `masters\`, `standin\`. `plate-study\` and `dash-in-wheel-delete\` are the scrim orchestrator's research |
