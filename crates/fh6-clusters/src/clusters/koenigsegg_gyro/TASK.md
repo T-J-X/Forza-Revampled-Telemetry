@@ -16,8 +16,10 @@
 ## Next action
 
 1. The goldens: GitHub's run 51183052569 on 5014d6ac draws them. Lead · TJX desk puts the four pictures into `D:\FH6\dashes\koenigsegg_gyro\renders\goldens_5014d6ac\`. Open each one, copy it to `tests/golden/images/`, run the binnacle tests, commit, push; then a second run has to be green.
-2. The GPU time (`--alone`), then the live bench on the release programs of 4b10b2d8: dash, scaffold, parked, 60 s each. Tell TJX first, it draws on the main display.
-3. `R1-READY` to Orchestrator · Hypercar once V4, V10 and V13 have their ruling, with V11 and RL11 as they stand. The panel is the orchestrator's.
+2. GPU time and live bench. One card job in line (`--alone`) does the bench while driving, first this dash and then the scaffold ChronoEventHorizon, and then the GPU time; the app is built from 6808110f. The parked pair needs a second job. The bench has its own settings file, so that it never writes the game's camera files, and it stops when the game or a WheelDash is running. TJX is told before it starts.
+3. The Rust review: one fresh reader, read only, since 22:26 UTC. Record its findings in `HANDOVER.md`, each fixed or with the reason why not.
+4. TJX's own logo (21:52 UTC: the pearl TJX logo instead of PORSCHE on every new picture): `crown_name` leaves the driver's name out when the logo's brand reads the same, with a test. The shared code comes on `main` from Orchestrator · OSD; then draw the next picture with it. If their pull request is on `main` first, the four goldens may need a new run.
+5. `R1-READY` to Orchestrator · Hypercar once V4, V10 and V13 have their ruling, with V11, RL11 and DGM14 as they stand. The panel is the orchestrator's.
 
 ## Left, in order
 
