@@ -1384,7 +1384,7 @@ fn hex_head(r: f32, h: f32) -> Mesh {
             .collect()
     };
     let cut = 0.95 * flat;
-    let rings = vec![
+    let rings = [
         ring(&|_| 0.02, &|_| h - 0.5),
         ring(&|_| 0.48 * flat, &|_| h - 0.45),
         ring(&|_| 0.58 * flat, &|_| h),
@@ -1769,6 +1769,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         true,
     )?;
     let sc = plate_scene(STEP, Some(&skin));
+    // The mesh holds the relief now, and Blender needs the memory (4096² in three channels).
+    drop(skin);
     println!("  blender plate cockpit ({} parts)", sc.parts.len());
     let out = sc.render(&ctx.paths, &scratch.join("plate_cockpit"))?;
     let keys: Vec<f32> = core::iter::once(SWING[0]).chain(sc.swing.iter().copied()).collect();
