@@ -5,10 +5,12 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 ## State on 2026-12-22
 
 - **Next: board r7 to R0.** Lead · Design's ruling (open rulings, row 61): one strobing piece on the cell's membrane, where the trunk enters; the sixteen endings stay as the ends of the branches, in the branch's colour. Steps, in order:
-  1. Look test 3 on the local lane (queued; scene `look3_final.py`, sources in `D:\FH6\dashes\neural_cyber_synapse\boards\r7_src\port\`): the cell's seven passes at 2x, plus eight looks at the glass. Judge it against `D:\FH6\shared\references\film-bar_2026-12-21\` and the neuron and Blaschka photos.
-  2. `python plates.py <passes> <plates>` and `python board7.py <plates> cell7.json <fonts> <out>` (both with `PLATE_SCALE=2`): the seven states added up from the plates the dash will draw, and the limiter's difference sheet (one box, 42 px or less). `fit7.py` puts them in the GT-R and the Subaru.
+  1. Look test 3 on the local lane (queued; script `look3_final.py`, sources in `D:\FH6\dashes\neural_cyber_synapse\boards\r7_src\port\`): the cell's passes at 2x in the milky glass, four close-ups of the crown, and the passes again in two clearer glasses. Judge them against `D:\FH6\shared\references\film-bar_2026-12-21\` and the neuron and Blaschka photos, and pick one glass.
+  2. `after3.sh` (same folder) makes the plates and three states of each glass; then `board7.py` draws all seven states of the chosen one and the limiter's difference sheet (one box, 42 px or less). `fit7.py` puts them in the GT-R and the Subaru.
   3. Glance check at 960 x 540, Penpot page `07 · NeuralCyberSynapse`, a POSTS row, then the R0 request to Lead · Design.
-- **After R0:** `cell.rs` (written and formatted, same folder) goes into `tools/asset-forge/src/recipes/neural_cyber_synapse/`, replaces the bouton, soma and vesicle sprites, and renders the masters at 3x with three light keys; then Asset check, stage 4. Then `tree.rs` takes the new fibres, `mod.rs` one plate per level, `sig.on_limiter` for the strobe and `sig.limiter_held` for the rest (PR 183), and no gear pulse.
+- **After R0** (all of it is drafted and formatted in `boards\r7_src\`, none of it compiled yet):
+  - the recipe: `port\new\neural_cyber_synapse.rs` and `port\new\neural_cyber_synapse\cell.rs` replace the bouton, soma and vesicle sprites and render the masters at 3x with three light keys; then Asset check, stage 4;
+  - the dash: `code\mod.rs`, `tree.rs` and `plates.rs` (make `plates.rs` again from the final plates with `gen_plates.py`). It strobes on `sig.on_limiter` and holds the rest on `sig.limiter_held`, so it needs PR 183 on `main`; no gear pulse.
 - **GitHub's checks on 83d0cc08** (run 51012693955): lint, every build and all tests pass except two known ones: this dash's row in `docs/TELEMETRY_USAGE_MATRIX.md` (update it with the r7 code) and the sprite cap test in asset-forge (those sprites go away with r7).
 - **Asset check, 06:35 (re-grade the unlit bulb and the soma):** both parts are replaced by r7's plates, so there is nothing to re-grade.
 - **Blender runs on the card only** (Tools · Blender, 09:17), look tests included.
