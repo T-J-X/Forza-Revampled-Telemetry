@@ -14,7 +14,7 @@
 //! plates of their own.
 //!
 //! Every master is 16 bit at [`SCALE`] times its size on screen. Its highlights are rolled off
-//! under the static caps ([`KNEE`]), it is measured at its size on screen ([`CAPS`]; a plate over
+//! under the static caps ([`KNEE`], [`TOP`]), it is measured at its size on screen ([`CAPS`]; a plate over
 //! a cap stops the build), box filtered to [`RUNTIME`] times and packed into one atlas per view.
 //! `plates.json` says where each plate lies in the atlas and on the screen.
 //!
@@ -120,13 +120,19 @@ struct View {
     eye: [f32; 2],
     /// The rpm scale: 0 rpm, the limiter, the scale's line and the rail under it.
     scale: [f32; 4],
-    /// Height of the stop's block and of the stylus head.
+    /// Height of the stop's block and of the stylus head, before `size`.
     heights: [f32; 2],
+    /// Size of the rail's hardware: 1 in the two big views.
+    size: f32,
+    /// Whether the four recorders are rendered for this view too.
+    machine: bool,
 }
 
-/// The approved board's views (R2.1). The hood's front row stands 3.15 m away instead of 2.89, so
-/// that the modelled drums and uprights fit over the envelope's lower edge.
-const VIEWS: [View; 2] = [
+/// The approved board's views (R2.1), and the binnacle box (`COMPACT-BOX.md`). The hood's front row
+/// stands 3.15 m away instead of 2.89, so that the modelled drums and uprights fit over the
+/// envelope's lower edge. The box shows the cockpit's machine at 0.88 of its size, from the
+/// cockpit's plates; its larger rail is its own.
+const VIEWS: [View; 3] = [
     View {
         name: "cockpit",
         env: [-720.0, -320.0, 1440.0, 560.0],
@@ -135,6 +141,8 @@ const VIEWS: [View; 2] = [
         eye: [1.2, 3.0],
         scale: [-612.0, -96.0, -206.0, -188.0],
         heights: [40.0, 30.0],
+        size: 1.0,
+        machine: true,
     },
     View {
         name: "hood",
@@ -144,6 +152,19 @@ const VIEWS: [View; 2] = [
         eye: [0.9, 3.15],
         scale: [-760.0, -78.0, -164.0, -150.0],
         heights: [32.0, 26.0],
+        size: 1.0,
+        machine: true,
+    },
+    View {
+        name: "compact",
+        env: [-600.0, -270.0, 1200.0, 540.0],
+        focal: 820.0 * 0.88,
+        horizon: -62.0,
+        eye: [1.2, 3.0],
+        scale: [-556.0, -128.0, -183.0, -154.0],
+        heights: [34.0, 26.0],
+        size: 1.6,
+        machine: false,
     },
 ];
 
@@ -210,16 +231,31 @@ fn all(stem: &str) -> String {
 
 /// The plates of view `v`, back to front.
 fn plates(v: usize) -> Vec<Plate> {
-    let view = &VIEWS[v];
-    let plate = |name: String, rect, show: Vec<String>, hide: Vec<String>, light| Plate {
+    let mut out = if VIEWS[v].machine {
+        machine_plates(v)
+    } else {
+        Vec::new()
+    };
+    out.extend(rail_plates(v));
+    out
+}
+
+/// A plate with one master.
+fn plate(view: usize, name: String, rect: [i32; 4], show: Vec<String>, hide: Vec<String>, light: Light) -> Plate {
+    Plate {
         name,
-        view: v,
+        view,
         rect,
         show,
         hide,
         keys: &SWING[..1],
         light,
-    };
+    }
+}
+
+/// The belts, the two rows, their running wheels and the four pens in every pose.
+fn machine_plates(v: usize) -> Vec<Plate> {
+    let view = &VIEWS[v];
     let movers = || vec![all("front_pen"), all("rear_pen"), all("rpm_"), all("stylus_")];
     let with = |mut hide: Vec<String>, more: &[&str]| {
         hide.extend(more.iter().map(ToString::to_string));
@@ -229,6 +265,7 @@ fn plates(v: usize) -> Vec<Plate> {
 
     let edge = ROWS[1].1 * PX_PER_M + 61.0;
     out.push(plate(
+        v,
         "belts".into(),
         view.rect([-edge, GROUND, -34_000.0], [edge, GROUND, 5.0]),
         vec!["belts".into(), "lip".into()],
@@ -241,6 +278,7 @@ fn plates(v: usize) -> Vec<Plate> {
         out.push(Plate {
             keys: &SWING,
             ..plate(
+                v,
                 format!("row_{row}"),
                 view.rect([-end, ROD_Y - 10.0, z - 13.0], [end, AXLE_Y + 13.0, z + 16.0]),
                 vec![
@@ -257,6 +295,7 @@ fn plates(v: usize) -> Vec<Plate> {
             let x = sign * lane;
             let (a, b) = (x - sign * 60.0, x - sign * 72.0);
             out.push(plate(
+                v,
                 format!("spun_{row}{side}"),
                 view.rect([a.min(b), AXLE_Y - 13.4, z - 13.4], [a.max(b), AXLE_Y + 13.4, z + 13.4]),
                 vec![format!("{row}_flange{side}")],
@@ -271,6 +310,7 @@ fn plates(v: usize) -> Vec<Plate> {
                 hide.extend((0..LIFTS).filter(|i| *i != lift).map(bar));
                 hide.extend([all("rpm_"), all("stylus_"), "lip".into()]);
                 out.push(plate(
+                    v,
                     format!("pen_{row}{side}_{lift}"),
                     view.rect([x - 21.5, ROD_Y - 26.0, z - 14.0], [x + 21.5, GROUND + 1.0, z + 16.0]),
                     vec![pen.clone(), bar(lift)],
@@ -280,44 +320,47 @@ fn plates(v: usize) -> Vec<Plate> {
             }
         }
     }
+    out
+}
 
-    let [x0, x1, line, rail] = view.scale;
-    let [stop, head] = view.heights;
+/// The rpm rail with its stop, and the stylus at every place, each with its lamp as a plate of its
+/// own.
+fn rail_plates(v: usize) -> Vec<Plate> {
+    let view = &VIEWS[v];
+    let ([x0, x1, line, rail], [stop, head], size) = (view.scale, view.heights, view.size);
+    let px = |n: f32| (n * size).ceil() as i32;
     let (unit, pens) = (format!("rpm_{}", view.name), [all("front_pen"), all("rear_pen")]);
-    let top = (line - stop / 2.0) as i32 - 4;
-    let rect = [
-        x0 as i32 - 22,
-        top,
-        (x1 - x0) as i32 + 48,
-        (rail - line + stop / 2.0) as i32 + 18,
-    ];
     let away = |more: &[String]| more.iter().chain(&pens).cloned().collect::<Vec<_>>();
-    out.push(plate(
-        "rpm".into(),
-        rect,
-        vec![unit.clone(), format!("{unit}_lens")],
-        away(&[all("stylus_"), format!("{unit}_lamp")]),
-        Light::Studio,
-    ));
-    out.push(plate(
-        "stop_lit".into(),
-        [x1 as i32 + 2, top, 24, stop as i32 + 8],
-        vec![unit.clone(), format!("{unit}_lens"), format!("{unit}_lamp")],
-        away(&[all("stylus_")]),
-        Light::Lamp,
-    ));
+    let low = (rail + 14.0 * size).ceil() as i32;
+    let top = (line - stop * size / 2.0).floor() as i32 - 4;
+    let left = (x0 - 22.0 * size).floor() as i32;
+    let mut out = vec![
+        plate(
+            v,
+            "rpm".into(),
+            [left, top, (x1 - x0).ceil() as i32 + px(48.0), low - top],
+            vec![unit.clone(), format!("{unit}_lens")],
+            away(&[all("stylus_"), format!("{unit}_lamp")]),
+            Light::Studio,
+        ),
+        plate(
+            v,
+            "stop_lit".into(),
+            [(x1 + 2.0 * size).floor() as i32, top, px(24.0), px(stop) + 8],
+            vec![unit.clone(), format!("{unit}_lens"), format!("{unit}_lamp")],
+            away(&[all("stylus_")]),
+            Light::Lamp,
+        ),
+    ];
+    let top = (line - head * size / 2.0).floor() as i32 - 5;
     for i in 0..PLACES {
         let x = x0 + (x1 - x0) * i as f32 / (PLACES - 1) as f32;
         let one = format!("stylus_{}_{i}", view.name);
-        let rect = [
-            x.round_ties_even() as i32 - 24,
-            (line - head / 2.0) as i32 - 5,
-            48,
-            (rail - line + head / 2.0) as i32 + 19,
-        ];
+        let rect = [x.round_ties_even() as i32 - px(24.0), top, 2 * px(24.0), low - top];
         let shown = vec![one.clone(), format!("{one}_glass")];
         let hide = away(&[all("stylus_"), all("rpm_")]);
         out.push(plate(
+            v,
             format!("stylus_{i}"),
             rect,
             shown.clone(),
@@ -326,7 +369,7 @@ fn plates(v: usize) -> Vec<Plate> {
         ));
         if i == PLACES / 2 {
             let lit = [shown, vec![format!("{one}_lamp")]].concat();
-            out.push(plate("head_lit".into(), rect, lit, hide, Light::Lamp));
+            out.push(plate(v, "head_lit".into(), rect, lit, hide, Light::Lamp));
         }
     }
     out
@@ -356,14 +399,15 @@ const fn card(name: &'static str, at: [f32; 3], size: [f32; 2], power: f32, colo
     }
 }
 
-/// The studio.
+/// The studio. The powers were balanced from one render's light passes, so that every part keeps
+/// its glints and still holds the caps at its size on screen.
 const CARDS: [Card; 9] = [
     // Hard key, upper left and in front: chamfers, flange rims, the shadows.
     card(
         "key",
         [-1500.0, -1500.0, 1500.0],
         [420.0, 420.0],
-        3.0,
+        1.5,
         [1.0, 0.97, 0.92],
     ),
     // A long strip over the row: the line of light on every rod, drum and rim.
@@ -371,42 +415,42 @@ const CARDS: [Card; 9] = [
         "strip",
         [-250.0, -1150.0, 520.0],
         [2300.0, 90.0],
-        2.4,
+        1.06,
         [1.0, 0.99, 0.97],
     ),
     // Overhead sky: the body of every top and shoulder.
-    card("sky", [0.0, -1500.0, 100.0], [3600.0, 1100.0], 0.9, [0.97, 0.98, 1.0]),
+    card("sky", [0.0, -1500.0, 100.0], [3600.0, 1100.0], 0.54, [0.97, 0.98, 1.0]),
     // Behind the far end, over the horizon: top faces and the paper's sheen.
     Card {
         aim: [0.0, 206.0, -300.0],
-        ..card("back", [0.0, -760.0, -2700.0], [3000.0, 330.0], 0.62, [0.90, 0.95, 1.0])
+        ..card("back", [0.0, -760.0, -2700.0], [3000.0, 330.0], 1.0, [0.90, 0.95, 1.0])
     },
     // Broad soft cards in front, left and right, 30 degrees up, for the flat faces.
     card(
         "front",
         [-300.0, -900.0, 2000.0],
         [2600.0, 1100.0],
-        0.9,
+        0.63,
         [1.0, 1.0, 1.0],
     ),
     card(
         "left",
         [-2300.0, -900.0, 500.0],
         [1500.0, 1100.0],
-        0.5,
+        0.2,
         [0.95, 0.97, 1.0],
     ),
     card(
         "right",
         [2300.0, -900.0, 500.0],
         [1500.0, 1100.0],
-        0.5,
+        0.23,
         [0.95, 0.97, 1.0],
     ),
     // Cool strip low on the right: the far side of every edge.
-    card("rim", [1700.0, 120.0, 700.0], [90.0, 1300.0], 1.4, [0.82, 0.91, 1.0]),
+    card("rim", [1700.0, 120.0, 700.0], [90.0, 1300.0], 1.54, [0.82, 0.91, 1.0]),
     // Low front strip: the underside of the drums, as a light table would.
-    card("under", [200.0, 1000.0, 900.0], [2400.0, 90.0], 0.7, [0.85, 0.92, 1.0]),
+    card("under", [200.0, 1000.0, 900.0], [2400.0, 90.0], 0.91, [0.85, 0.92, 1.0]),
 ];
 
 /// The materials (linear colours; the bare metals are measured ones).
@@ -420,6 +464,7 @@ fn materials() -> Vec<Value> {
         turned("ground_rod", steel, 0.13, 0.45, 0.30, 0.10),
         turned("pen_alu", [0.86, 0.87, 0.89], 0.30, 0.4, 0.35, 0.08),
         metal("knee", [0.80, 0.79, 0.77], 0.12, "polished", 0.0, 0.0),
+        metal("needle", [0.86, 0.87, 0.89], 0.60, "bead", 0.0, 0.5),
         metal("edge", [0.70, 0.70, 0.70], 0.16, "polished", 0.0, 0.0),
         metal("edge_dark", [0.30, 0.30, 0.325], 0.17, "polished", 0.0, 0.0),
         metal("bright", [0.72, 0.72, 0.72], 0.20, "polished", 0.0, 0.0),
@@ -465,7 +510,7 @@ fn params(out: &Path, plates: &[Plate]) -> Value {
         .iter()
         .map(|v| {
             let ([x0, x1, line, rail], [stop, head]) = (v.scale, v.heights);
-            let unit = json!({"x0": x0, "x1": x1, "line": line, "rail": rail, "stop_h": stop, "head_h": head, "steps": PLACES});
+            let unit = json!({"x0": x0, "x1": x1, "line": line, "rail": rail, "u": v.size, "stop_h": stop, "head_h": head, "steps": PLACES});
             (v.name.to_owned(), unit)
         })
         .collect();
@@ -483,7 +528,7 @@ fn params(out: &Path, plates: &[Plate]) -> Value {
         .collect();
     json!({
         "out": out.to_string_lossy(), "seed": SEED, "samples": SAMPLES, "exposure": EXPOSURE,
-        "hdri": 0.05, "hdri_rot": -135.0,
+        "hdri": 0.07, "hdri_rot": -135.0,
         "wheelbase_px": ROWS[0].2 * PX_PER_M, "lane_front_px": ROWS[1].1 * PX_PER_M, "lane_rear_px": ROWS[0].1 * PX_PER_M,
         "views": views, "rpm": rpm, "materials": materials(), "lights": lights, "jobs": jobs,
     })
@@ -583,13 +628,26 @@ fn grain_tile(soot: &Img) -> Img {
 /// every key and sprite): 95 % of a part under the first, nothing over the second.
 const CAPS: (f32, f32) = (0.20, 0.35);
 
-/// Highlights bend from the first luminance towards the second, which they never reach.
-const KNEE: (f32, f32) = (0.10, 0.34);
+/// Where highlights start to bend, and the luminance they bend towards and never reach. The rpm
+/// rail is a thin rod that carries one line of light from end to end, so that line, and not a
+/// twentieth of the part, is its brightest: it bends towards the lower of the two.
+const KNEE: f32 = 0.04;
+const TOP: f32 = 0.30;
+const RAIL_TOP: f32 = 0.195;
 
-/// Rolls the highlights of a straight-alpha, sRGB-encoded image off under the caps; colour keeps
-/// its hue.
-fn roll_off(im: &mut Img) {
-    let (knee, top) = KNEE;
+/// The ceiling of a plate's highlights.
+fn top(p: &Plate) -> f32 {
+    if p.name == "rpm" {
+        RAIL_TOP
+    } else {
+        TOP
+    }
+}
+
+/// Rolls the highlights of a straight-alpha, sRGB-encoded image off under `top`; colour keeps its
+/// hue.
+fn roll_off(im: &mut Img, top: f32) {
+    let knee = KNEE;
     for p in im.data.chunks_exact_mut(4) {
         let y = img::luma(p[0], p[1], p[2]);
         if y > knee {
@@ -601,6 +659,9 @@ fn roll_off(im: &mut Img) {
     }
 }
 
+/// Luminance from which a part counts as lit (the film checklist's own threshold, FG3).
+const LIT: f32 = 0.002;
+
 /// Luminance of a part at its size on screen.
 #[derive(Debug, Clone, Copy)]
 struct Lit {
@@ -608,7 +669,7 @@ struct Lit {
     p50: f32,
     p95: f32,
     max: f32,
-    /// Share of the part the eye can see (over 0.01).
+    /// Share of the part that is lit: over [`LIT`].
     share: f32,
 }
 
@@ -628,7 +689,7 @@ fn measure(master: &Img) -> Option<Lit> {
         p50: at(0.50)?,
         p95: at(0.95)?,
         max: at(1.0)?,
-        share: y.iter().filter(|v| **v > 0.01).count() as f32 / y.len() as f32,
+        share: y.iter().filter(|v| **v > LIT).count() as f32 / y.len() as f32,
     })
 }
 
@@ -731,7 +792,7 @@ fn build_plates(ctx: &Ctx) -> Result<()> {
                     ));
                 }
                 if p.light != Light::Lamp {
-                    roll_off(&mut master);
+                    roll_off(&mut master, top(p));
                     if let Some(l) = measure(&master) {
                         let file = master_file(p, k);
                         println!(
@@ -791,8 +852,7 @@ fn write_ledger(ctx: &Ctx) -> Result<()> {
         "# TreadSeismograph assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters tread_seismograph build --set tread_seismograph` (recipe `tools/asset-forge/src/recipes/tread_seismograph.rs`). The dash draws a plain procedural part for each when a file is missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     let blender = format!(
-        "blender:recipes/tread_seismograph/scene.rs (Cycles {SAMPLES} samples, seed {SEED}, {SCALE}x masters in 16 bit, highlights rolled off from {} to {}, box filtered to {RUNTIME}x, dithered); masters `masters\\blender\\`",
-        KNEE.0, KNEE.1
+        "blender:recipes/tread_seismograph/scene.rs (Cycles {SAMPLES} samples, seed {SEED}, {SCALE}x masters in 16 bit, highlights rolled off from {KNEE} to {TOP} ({RAIL_TOP} on the rail), box filtered to {RUNTIME}x, dithered); masters `masters\\blender\\`"
     );
     let soot = &SOOT[GRAIN_FROM];
     let comfy = format!(
@@ -813,6 +873,13 @@ fn write_ledger(ctx: &Ctx) -> Result<()> {
             &blender,
             "MIT (asset-forge)",
             "the same parts of the hood view",
+        ),
+        (
+            "compact.png",
+            "colour, straight alpha, atlas",
+            &blender,
+            "MIT (asset-forge)",
+            "the larger rpm rail, stylus and stop of the binnacle box (its recorders come from `cockpit.png`)",
         ),
         (
             "grain.png",
@@ -877,7 +944,7 @@ mod tests {
     fn the_pinhole_is_the_boards() {
         // Front and rear pens on the paper (board R2.1; hood after its row moved to 3.15 m).
         let pens = |v: &View, row: (&str, f32, f32)| v.project([row.1 * PX_PER_M, GROUND, -row.2 * PX_PER_M]);
-        let [cockpit, hood] = &VIEWS;
+        let [cockpit, hood, compact] = &VIEWS;
         let at = [
             pens(cockpit, ROWS[1]),
             pens(cockpit, ROWS[0]),
@@ -888,13 +955,19 @@ mod tests {
         for (a, b) in at.iter().zip(&board) {
             assert!(near(a[0], b[0]) && near(a[1], b[1]), "{a:?} is not {b:?}");
         }
+        // The binnacle box shows the cockpit's machine, only smaller and moved.
+        for row in ROWS {
+            let ([x, y], [cx, cy]) = (pens(cockpit, row), pens(compact, row));
+            assert!(near(cx, 0.88 * x) && near(cy - compact.horizon, 0.88 * (y - cockpit.horizon)));
+        }
     }
 
     #[test]
     fn every_plate_is_whole_and_inside_its_view() {
         for (v, view) in VIEWS.iter().enumerate() {
             let plates = plates(v);
-            assert_eq!(plates.len(), 1 + 2 * (1 + 2 * (1 + LIFTS)) + 2 + PLACES + 1);
+            let machine = if view.machine { 1 + 2 * (1 + 2 * (1 + LIFTS)) } else { 0 };
+            assert_eq!(plates.len(), machine + 2 + PLACES + 1);
             let mut names: Vec<&str> = plates.iter().map(|p| p.name.as_str()).collect();
             names.sort_unstable();
             names.dedup();
@@ -938,16 +1011,19 @@ mod tests {
 
     #[test]
     fn highlights_roll_off_under_the_cap_and_the_rest_is_untouched() {
-        let mut last = -1.0;
-        for i in 0..=100 {
-            let v = i as f32 / 100.0;
-            let mut im = Img::from_fn(1, 1, 4, |_, _| [v, v, v, 0.5]);
-            roll_off(&mut im);
-            let (before, after) = (img::srgb_decode(v), img::srgb_decode(im.data[0]));
-            assert!(after > last && after < CAPS.1, "{after}");
-            assert!(before > KNEE.0 || im.data[0] == v);
-            assert_eq!(im.data[3], 0.5);
-            last = after;
+        for (top, cap) in [(TOP, CAPS.1), (RAIL_TOP, CAPS.0)] {
+            assert!(top < cap);
+            let mut last = -1.0;
+            for i in 0..=100 {
+                let v = i as f32 / 100.0;
+                let mut im = Img::from_fn(1, 1, 4, |_, _| [v, v, v, 0.5]);
+                roll_off(&mut im, top);
+                let (before, after) = (img::srgb_decode(v), img::srgb_decode(im.data[0]));
+                assert!(after > last && after <= top + 1e-4, "{after}");
+                assert!(before > KNEE || im.data[0] == v);
+                assert_eq!(im.data[3], 0.5);
+                last = after;
+            }
         }
     }
 

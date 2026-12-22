@@ -396,9 +396,9 @@ def carriage(layer, tag, X, z0):
     for (i, up) in enumerate(LIFTS):
         L = n + 7.2
         spindle(layer + '_bar%d' % i, tag + '_bar%d' % i, along(-7.2 - up), along(n - up),
-                [(0.0, 0.0, 0, False), (0.0, 1.7, 1, True), (0.4, 2.1, 1, False), (1.9, 2.1, 1, False), (2.3, 1.7, 1, True), (2.3, 1.3, 0, True),
-                 (L - 6.2, 1.3, 0, True), (L - 6.2, 1.95, 1, True), (L - 5.8, 2.2, 1, False), (L - 4.0, 2.2, 1, False), (L - 3.6, 1.95, 1, True),
-                 (L - 3.6, 1.05, 0, True), (L - 0.4, 0.40, 0, False), (L, 0.0, 0, False)], ['ground_rod', 'knee'])
+                [(0.0, 0.0, 0, False), (0.0, 1.7, 1, True), (0.4, 2.1, 1, False), (1.9, 2.1, 1, False), (2.3, 1.7, 1, True), (2.3, 1.5, 0, True),
+                 (L - 6.2, 1.5, 0, True), (L - 6.2, 1.95, 1, True), (L - 5.8, 2.2, 1, False), (L - 4.0, 2.2, 1, False), (L - 3.6, 1.95, 1, True),
+                 (L - 3.6, 1.05, 0, True), (L - 0.4, 0.40, 0, False), (L, 0.0, 0, False)], ['needle', 'knee'])
 
 LIFTS = (0.0, 4.4, 8.8)
 
@@ -464,61 +464,64 @@ def pill_dome(w, h, z0, zh, slot, steps=9):
     return out
 
 def rpm_unit(view, R):
-    # Everything the scale rides on, drawn at screen px of `view` in the z = 0 plane.
+    # Everything the scale rides on, placed at screen px of `view` in the z = 0 plane; `u` is the
+    # size of the hardware (1 in the big views).
     V = P['views'][view]
-    k = V['dist_px'] / V['f']
+    u, k = R['u'], V['dist_px'] / V['f']
+    ku = k * u
     ye = GROUND - V['eye_px']
     def at(x, y, z=0.0):
         return (x * k, ye + (y - V['yh']) * k, z * k)
     L = 'rpm_' + view
     x0, x1, line, rail, H = R['x0'], R['x1'], R['line'], R['rail'], R['stop_h']
     # The ground rail, between a small end block and the stop.
-    spindle(L, L + '_rail', at(x0 - 12.0, rail), at(x1 + 10.0, rail),
-            [(0.0, 0.0, 0, False), (0.0, 2.0 * k, 0, True), ((x1 - x0 + 22.0) * k, 2.0 * k, 0, True), ((x1 - x0 + 22.0) * k, 0.0, 0, False)], ['ground_rod'])
-    nested(L, L + '_end', at(x0 - 13.0, rail), [(9.0, 15.0, 1.6, -3.0, 0, True), (9.0, 15.0, 1.6, 3.0, 1, True), (8.6, 14.6, 1.5, 3.6, 1, False),
-           (8.0, 14.0, 1.4, 4.0, 0, True), (7.8, 13.8, 1.4, 4.0, 0, False)], ['cast', 'edge'], k)
-    screw(L, L + '_end_screw', at(x0 - 13.0, rail, 4.0), 2.3 * k)
+    spindle(L, L + '_rail', at(x0 - 12.0 * u, rail), at(x1 + 10.0 * u, rail),
+            [(0.0, 0.0, 0, False), (0.0, 2.0 * ku, 0, True), ((x1 - x0) * k + 22.0 * ku, 2.0 * ku, 0, True), ((x1 - x0) * k + 22.0 * ku, 0.0, 0, False)], ['ground_rod'])
+    nested(L, L + '_end', at(x0 - 13.0 * u, rail), [(9.0, 15.0, 1.6, -3.0, 0, True), (9.0, 15.0, 1.6, 3.0, 1, True), (8.6, 14.6, 1.5, 3.6, 1, False),
+           (8.0, 14.0, 1.4, 4.0, 0, True), (7.8, 13.8, 1.4, 4.0, 0, False)], ['cast', 'edge'], ku)
+    screw(L, L + '_end_screw', at(x0 - 13.0 * u, rail, 4.0 * u), 2.3 * ku)
     # The limiter stop: a steel block, the lens window milled into its face.
-    sx = x1 + 14.5
+    sx = x1 + 14.5 * u
     nested(L, L + '_stop', at(sx, line), [
         (12.0, H, 2.0, -5.0, 0, True), (12.0, H, 2.0, 6.2, 1, True), (11.6, H - 0.4, 1.9, 7.0, 1, False), (10.9, H - 1.1, 1.7, 7.5, 0, True),
         (9.9, H - 2.1, 1.9, 7.5, 1, True), (9.3, H - 2.7, 1.8, 7.2, 1, False), (9.0, H - 3.0, 1.7, 6.5, 2, True), (8.6, H - 3.4, 1.6, 6.4, 2, True),
-        (8.5, H - 3.5, 1.5, 2.0, 3, True), (8.3, H - 3.7, 1.5, 2.0, 3, False)], ['cast', 'edge', 'ledge', 'void'], k)
-    nested(L + '_lens', L + '_lens', at(sx, line), pill_dome(8.0, H - 6.0, 3.0, 3.4, 0), ['lens'], k)
-    nested(L + '_lamp', L + '_lamp', at(sx, line), [(6.6, H - 7.6, 1.6, 2.2, 0, True), (6.4, H - 7.8, 1.6, 2.4, 0, False)], ['lamp_white'], k)
+        (8.5, H - 3.5, 1.5, 2.0, 3, True), (8.3, H - 3.7, 1.5, 2.0, 3, False)], ['cast', 'edge', 'ledge', 'void'], ku)
+    nested(L + '_lens', L + '_lens', at(sx, line), pill_dome(8.0, H - 6.0, 3.0, 3.4, 0), ['lens'], ku)
+    nested(L + '_lamp', L + '_lamp', at(sx, line), [(6.6, H - 7.6, 1.6, 2.2, 0, True), (6.4, H - 7.8, 1.6, 2.4, 0, False)], ['lamp_white'], ku)
 
 def stylus(view, R, i, X):
     # The stylus on its saddle at x = 0 of the scale: the rail's own small carriage, a turned needle
     # and, round its tip, the glass head that reads the scale and fills with light at the shift.
     V = P['views'][view]
-    k = V['dist_px'] / V['f']
+    u, k = R['u'], V['dist_px'] / V['f']
+    ku = k * u
     ye = GROUND - V['eye_px']
     def at(x, y, z=0.0):
         return ((X + x) * k, ye + (y - V['yh']) * k, z * k)
     L = 'stylus_%s_%d' % (view, i)
     line, rail = R['line'], R['rail']
-    top = rail - 6.0
-    nested(L, L + '_saddle', at(0.0, rail + 1.5), [(20.0, 15.0, 2.0, -5.0, 0, True), (20.0, 15.0, 2.0, 6.0, 1, True), (19.4, 14.4, 1.9, 7.0, 1, False),
-           (18.4, 13.4, 1.7, 7.5, 0, True), (18.2, 13.2, 1.7, 7.5, 0, False)], ['black_box', 'edge_dark'], k)
-    nested(L, L + '_cover', at(0.0, rail + 2.6), [(15.6, 8.6, 1.2, 7.4, 0, True), (15.6, 8.6, 1.2, 8.2, 1, True), (15.0, 8.0, 1.0, 8.8, 0, True),
-           (14.8, 7.8, 1.0, 8.8, 0, False)], ['brushed_cover', 'edge'], k)
+    top = rail - 6.0 * u
+    nested(L, L + '_saddle', at(0.0, rail + 1.5 * u), [(20.0, 15.0, 2.0, -5.0, 0, True), (20.0, 15.0, 2.0, 6.0, 1, True), (19.4, 14.4, 1.9, 7.0, 1, False),
+           (18.4, 13.4, 1.7, 7.5, 0, True), (18.2, 13.2, 1.7, 7.5, 0, False)], ['black_box', 'edge_dark'], ku)
+    nested(L, L + '_cover', at(0.0, rail + 2.6 * u), [(15.6, 8.6, 1.2, 7.4, 0, True), (15.6, 8.6, 1.2, 8.2, 1, True), (15.0, 8.0, 1.0, 8.8, 0, True),
+           (14.8, 7.8, 1.0, 8.8, 0, False)], ['brushed_cover', 'edge'], ku)
     for sgn in (-1, 1):
-        screw(L, L + '_s%d' % sgn, at(sgn * 5.0, rail + 2.6, 8.8), 1.7 * k)
-    a, b = at(0.0, top + 1.0, 2.0), at(0.0, line - 2.0, 2.0)
+        screw(L, L + '_s%d' % sgn, at(sgn * 5.0 * u, rail + 2.6 * u, 8.8 * u), 1.7 * ku)
+    a, b = at(0.0, top + u, 2.0 * u), at(0.0, line - 2.0 * u, 2.0 * u)
     n = (v3(*b) - v3(*a)).length / PXU
-    spindle(L, L + '_needle', a, b, [(0.0, 0.0, 0, False), (0.0, 2.6 * k, 0, True), (2.4 * k, 2.6 * k, 1, True), (3.0 * k, 2.2 * k, 1, False), (3.2 * k, 1.5 * k, 0, True),
-            (n - 5.0 * k, 1.05 * k, 0, False), (n, 0.25 * k, 0, False), (n, 0.0, 0, False)], ['turned_steel', 'knee'])
+    spindle(L, L + '_needle', a, b, [(0.0, 0.0, 0, False), (0.0, 2.6 * ku, 0, True), (2.4 * ku, 2.6 * ku, 1, True), (3.0 * ku, 2.2 * ku, 1, False), (3.2 * ku, 1.5 * ku, 0, True),
+            (n - 5.0 * ku, 1.05 * ku, 0, False), (n, 0.25 * ku, 0, False), (n, 0.0, 0, False)], ['turned_steel', 'knee'])
     hh = R['head_h']
-    nested(L + '_glass', L + '_glass', at(0.0, line), pill_dome(15.0, hh, 0.0, 6.5, 0, 14), ['lens'], k)
+    nested(L + '_glass', L + '_glass', at(0.0, line), pill_dome(15.0, hh, 0.0, 6.5, 0, 14), ['lens'], ku)
     # The seat the glass is set in: a thin polished collar round its foot, the head's rim.
     ring = [(16.4, hh + 1.4, 8.2, -1.6, 0, True), (16.4, hh + 1.4, 8.2, 0.5, 1, True), (15.9, hh + 0.9, 7.95, 1.1, 1, False), (15.2, hh + 0.2, 7.6, 1.2, 1, True),
             (14.9, hh - 0.1, 7.45, 0.6, 0, True), (14.9, hh - 0.1, 7.45, -1.6, 0, True)]
-    nested(L, L + '_collar', at(0.0, line), ring, ['ledge', 'edge'], k, floor=False, cap=False)
-    nested(L + '_lamp', L + '_lamp', at(0.0, line), pill_dome(8.0, hh - 8.0, 1.0, 3.0, 0, 8), ['lamp_white'], k)
+    nested(L, L + '_collar', at(0.0, line), ring, ['ledge', 'edge'], ku, floor=False, cap=False)
+    nested(L + '_lamp', L + '_lamp', at(0.0, line), pill_dome(8.0, hh - 8.0, 1.0, 3.0, 0, 8), ['lamp_white'], ku)
 
 # ---------------------------------------------------------------- scene
 def build():
-    for view, R in P.get('rpm', {}).items():
+    for view, R in P['rpm'].items():
         rpm_unit(view, R)
         for i in range(R['steps']):
             stylus(view, R, i, R['x0'] + (R['x1'] - R['x0']) * i / (R['steps'] - 1))
@@ -584,6 +587,7 @@ for d in P['materials']:
     MATS[d['name']] = make_mat(d)
 build()
 dev = gpu_cycles(sc, samples=int(P.get('samples', 128)), denoise=bool(P.get('denoise', True)), bounces=12)
+sc.render.use_persistent_data = bool(P.get('persistent', True))
 sc.cycles.sample_clamp_indirect = 20.0
 sc.cycles.film_transparent_glass = True
 sc.cycles.film_transparent_roughness = 0.1
