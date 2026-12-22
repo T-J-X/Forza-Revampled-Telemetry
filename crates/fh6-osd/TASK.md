@@ -1,6 +1,6 @@
 # OSD: what to do now
 
-State checked on 2026-12-22 at 21:27 UTC, with `origin/main` at `7d2be522` and #245 ready for the merge train; on `main` this page means that it has merged. Look at the last rows of `mail\orch-osd.md` first. The rules are in [AGENTS.md](AGENTS.md), the how in [SKILLS.md](SKILLS.md), the past in [HISTORY.md](HISTORY.md). Whoever finishes a step updates this page in the same commit and adds a line to HISTORY.md.
+State checked on 2026-12-22 at 21:55 UTC, with `origin/main` at `6acf8631` and #245 ready for the merge train; on `main` this page means that it has merged. Look at the last rows of `mail\orch-osd.md` first. The rules are in [AGENTS.md](AGENTS.md), the how in [SKILLS.md](SKILLS.md), the past in [HISTORY.md](HISTORY.md). Whoever finishes a step updates this page in the same commit and adds a line to HISTORY.md.
 
 ## Now
 
