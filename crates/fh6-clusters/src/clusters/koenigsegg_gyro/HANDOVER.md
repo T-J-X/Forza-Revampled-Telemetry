@@ -2,7 +2,7 @@
 
 Build #52, catalog row 11 · Hypercar · target `recreation` · Classic Analog family · cockpit, full and compact layout. Branch `claude/dash-koenigsegg_gyro`, draft PR T-J-X/Forza-Revampled-Telemetry#147.
 
-**Result: in build (2026-12-22).** The glass and the metal are in code and tested in both layouts; the second render of the frame and the airbag's ring is with both reviewers. This page answers only what the code, the boards and GitHub's run already prove. "Open" means not answered yet; nothing is answered in advance.
+**Result: in build (2026-12-22).** The glass and the metal are in code and tested in both layouts, and every plate has its PASS from Tools · Asset check (19:12 UTC) and from Lead · Design (19:15 UTC). This page answers only what the code, the boards and GitHub's run already prove. "Open" means not answered yet; nothing is answered in advance.
 
 ## Exit criteria
 
@@ -11,7 +11,7 @@ Build #52, catalog row 11 · Hypercar · target `recreation` · Classic Analog f
 | Introduction posted, chat not archived | yes | this dash's chat |
 | `RESEARCH.md` with sources, five-golden notes, reuse inventory | yes | sections 1 to 12; section 12 (benchmarks, KPR1 to KPR5) was written after the board, not before it |
 | Penpot page with its states, IDs in README and here | yes | "Penpot" below |
-| A bespoke ComfyUI and a bespoke Blender asset in use | open | the carbon tile (seed 52011), the G-meter and its pendulum have Asset check's PASS (2026-12-22, 15:13 and 16:57 UTC); the frame and the airbag's ring are rendered again and with both reviewers |
+| A bespoke ComfyUI and a bespoke Blender asset in use | yes | the carbon tile (seed 52011, ComfyUI) and four Blender sprites (`frame`, `ring`, `meter`, `pendulum`). All PASS at Tools · Asset check (2026-12-22, 15:13, 16:57 and 19:12 UTC) and at Lead · Design (stage 4, 17:00 and 19:15 UTC, `…\renders\stage4b_2026-12-22\review_lead-design\FINDINGS.md`) |
 | Module complete, goldens pass | open | the module is complete; the goldens are next |
 | 4K renders, 60-frame sequence, product page | open | after stage 4 |
 | Live bench, GPU under 0.5 ms | GPU yes, live bench open | p99 over the sequence: full 0.190 ms, compact 0.181, frame at its stop 0.196 (`renders\gpu_2026-12-22.txt`); the withdrawn plates took 0.762 |

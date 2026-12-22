@@ -35,6 +35,8 @@ const UNLIT: f32 = 0.045;
 /// most, and the band's rim at this share of its colour.
 pub(super) const CALM: f32 = 0.50;
 const RIM: f32 = 0.6;
+/// The chevrons' halo is this share of their light: board v5b's, fitted to its picture.
+const HALO: f32 = 0.02;
 
 /// `color` at a relative luminance of `level` at most.
 fn at_most(color: Color, level: f32) -> Color {
@@ -444,7 +446,7 @@ impl KoenigseggGyro {
                         closed: false,
                     };
                     if halo {
-                        p.glow(&chevron, light, Glow::new(g.glow, 0.4));
+                        p.glow(&chevron, light, Glow::new(g.glow, HALO));
                     } else {
                         p.fill(&chevron, light);
                     }

@@ -560,7 +560,7 @@ pub(super) const FULL: Geom = Geom {
         height: 24.0,
         pitch: 22.0,
         width: 7.0,
-        glow: 6.0,
+        glow: 4.0,
     },
     speed_tile: Tile {
         outer: 83.1,

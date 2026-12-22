@@ -2,11 +2,11 @@
 
 ## Now
 
-- Stage: plates
+- Stage: code, first look
 - **Board v5 final is the board to build,** both parts with R0 by Lead · Design on 2026-12-22: v5b for the full layout (06:51 UTC, in place of v4; it is v5 with the recess open) and v5c for tight binnacles (08:26 UTC). The three changes of the second answer are in it: on the limiter the ring's lit cells at 0.50, the band's rim still, true black ground in the compact layout. It is on the Penpot page since 09:47 UTC. Answers and conditions: `D:\FH6\dashes\koenigsegg_gyro\boards\v5_review_orch-reviewers\FINDINGS.md` and `D:\FH6\dashes\koenigsegg_gyro\boards\v5c_review_orch-reviewers\FINDINGS.md`.
 - Measured on board v5 at 960x540, over seven states: gear at least 11.4:1, speed 5.6:1, rpm 4.6:1, printed scale 3.0:1.
 - **On the glass everything is in code,** for both layouts: `motion.rs` (all movement), `geom.rs` (the geometry) and `screen.rs`. Against the board at most 0.81% of the pixels differ in the full layout and 0.36% in the compact one. The dash draws the compact one when the host sets `layout.compact` (on `main` since 2026-12-22); the host does that once the dash has its row in `binnacle.rs`.
-- **The metal's four sprites are rendered** (`frame`, `ring`, `meter`, `pendulum`; masters on D:). They are in code since 2026-12-22 (`hardware.rs`). Both reviews have answered (16:57 and 17:00 UTC): the G-meter, its pendulum, the carbon's light and the ring's metal pass; the ring's leather had to be dark, and the frame's light had to run and die away. Both are rendered again, in one go, and with both reviewers. The G-meter's rim and pendulum are measured off photo 02 at five times its size, the frame's light off photo 03 face by face.
+- **The metal's four sprites are rendered** (`frame`, `ring`, `meter`, `pendulum`; masters on D:). They are in code since 2026-12-22 (`hardware.rs`). Both reviews have answered (16:57 and 17:00 UTC): the G-meter, its pendulum, the carbon's light and the ring's metal pass; the ring's leather had to be dark, and the frame's light had to run and die away. Both were rendered again in one go and pass too: Tools · Asset check 19:12 UTC, Lead · Design 19:15 UTC. No plate is open. The G-meter's rim and pendulum are measured off photo 02 at five times its size, the frame's light off photo 03 face by face.
 - **The frame is real chrome** (Lead · Design, 2026-12-22 12:35 UTC): the ring's metal, exposure lowered, the crown dark, one long soft light on each flank. Since then, each measured against photo 03: the crown fades towards the lip, the lip's two lines swell and break, single tows of the gloss carbon flash beside black ones, and the bar's right end fades into the dark.
 - **The carbon tile has its PASS** (seed 52011, Tools · Asset check, 2026-12-22 15:13 UTC; the no of `check.py tile` is a false alarm, for the weave itself).
 - The frames and plates of board v3 (`frame_k0..2`, `plate_cockpit_k0..2`) have left the tree with the old `hardware.rs`; git's history has the committed ones, `D:\FH6\dashes\koenigsegg_gyro\archive\plates_hub-v1_20261216\` the later ones.
@@ -15,13 +15,13 @@
 - GitHub's check is green on `2d5cad5d` (run 51091873040, 2026-12-22); the commits after it carry the plates and the switch to the compact layout.
 - **GPU time:** p99 0.19 ms in the full layout, 0.18 in the compact one, 0.20 with the frame at its stop (budget 0.5; `D:\FH6\dashes\koenigsegg_gyro\renders\gpu_2026-12-22.txt`).
 - Not run yet: the direction check, goldens, the live bench.
-- Needs: the 3070, then Asset check and Lead · Design, then goldens, then a panel seat.
+- Needs: the orchestrator's yes to the look, then goldens, then a panel seat.
 
 ## Next action
 
-1. The second look: Tools · Asset check at the frame and the airbag's ring, Lead · Design at the frame's light and the lime face. Fix what comes back.
-2. The first look on three cars, with the frame at both ends of its lean and the compact layout, to Orchestrator · Hypercar.
-3. The goldens on GitHub, with this dash's row in `binnacle.rs` (it goes into all five measured cars), then the live bench.
+1. The first look on three cars, with the frame at both ends of its lean and the compact layout, to Orchestrator · Hypercar: a yes or no. Lead · Design gets one picture with it: the first render beside board v5b, the last frame before the shift beside the shift.
+2. The direction check against `D:\FH6\dashes\koenigsegg_gyro\renders\FREEZE_b5.md`.
+3. The goldens (this dash's row in `binnacle.rs` is in; its test reads them), then the live bench.
 
 ## Left, in order
 
@@ -37,7 +37,7 @@ Done when: the goldens and the motion sequence of every shipped dash are unchang
 Lane: the 3070, a review
 Every row of the Blender plan in one request. The frame's metal is ruled and the G-meter ring has its two halves. The screen's light on the ring is drawn live, after the plates; the glass stays clear (HANDOVER, Departures).
 Done when: one row in Asset check's inbox carries every master with its FG1 to FG12 answers and gets PASS; Lead · Design says yes beside photos 02 and 03 and `D:\FH6\shared\references\film-bar_2026-12-21\03-black-titanium-G04621.png`; the light levels of [AGENTS.md](AGENTS.md) hold on all three keys; the dash's `ASSETS.md` rows are right.
-- Done: no
+- Done: yes. Tools · Asset check 2026-12-22 15:13 (carbon), 16:57 (G-meter, pendulum) and 19:12 UTC (frame, airbag's ring, lime face); Lead · Design 17:00 and 19:15 UTC
 
 ### 3. The housing and the compact box, seen by Scrim & dash fit
 Lane: a review
@@ -48,7 +48,7 @@ Done when: Orchestrator · Scrim & dash fit says yes to the housing, with the fr
 ### 4. Port both boards
 Lane: GitHub's check
 Done when: the render matches the board, the leading rev cell fills in part, the drawn G-meter is a bar, the peaks start again on a new car, and the dash's tests and `dash_gates` pass on the head.
-- Done: the glass yes (2026-12-22), the metal no
+- Done: yes (2026-12-22), the glass first and the metal with its plates
 
 ### 5. Direction check, with the tilt in the picture
 Lane: the 3070, a review
@@ -75,6 +75,7 @@ Done when: `HANDOVER.md` answers every closing line, the panel has run, each con
 - The G-meter, when it is rendered again for another reason: a comb of six teeth, 0.01 to 0.02 deep, where the light ends at ten o'clock. It does not show at 1:1 (Tools · Asset check, 2026-12-22 16:57 UTC).
 - The frame, when it is rendered again for another reason: the stroke in the right corner is 23 px long and fades over its last 9; on photo 03 it is bright for about 30 px and has a faint tail of about 25 more.
 - The airbag's ring, in the same case: with the light at -110 its left pane ends in a step of 15 x 4 px, because the lamp's own reflection sticks out below it (Tools · Asset check, 2026-12-22 19:12 UTC).
+- The G-meter's lime face: a grain under 1 % (it is 3.7 % and shows at 4x), when the face is rendered again anyway (Lead · Design, 2026-12-22 19:15 UTC).
 
 ## Open questions
 
