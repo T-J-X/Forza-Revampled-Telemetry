@@ -9,11 +9,16 @@
 //! - **The plate (Blender, Cycles):** a black-anodised aluminium disc with a lapped (concentric)
 //!   top, a polished 45° chamfer and a bead-blasted wall, the centre nut that holds it (a polished
 //!   washer, a knurled body and a domed cap), and round it the smoked-glass sand lip that carries
-//!   the rev cells (board r1: the rev limiter is built into the plate). One render per view, seen
-//!   at that view's tilt in orthographic projection ([`Frame::ortho_tilt`]), so the flat parts are
-//!   squashed by exactly the cluster's cos(tilt) and stay registered with the sand, while the lip
-//!   shows its height. 2 px per 4K px at the virtual light's rest azimuth and its ±25° swing,
-//!   box-filtered to 1:1. The plate's top is z = 0, the plane the cluster draws the sand on.
+//!   the rev cells (board r1: the rev limiter is built into the plate). Seen at each view's tilt in
+//!   orthographic projection ([`Frame::ortho_tilt`]), so the flat parts are squashed by exactly the
+//!   cluster's cos(tilt) and stay registered with the sand, while the lip shows its height. The
+//!   plate's top is z = 0, the plane the cluster draws the sand on.
+//! - **Lamp by lamp ([`Lamps`]):** each group of lamps is a render of its own, 2 px per 4K px, once
+//!   with the lapped face and once with the face black. [`compose`] joins them into the three
+//!   runtime plates (the key at rest and at its ±25° swing), so the balance of the light costs no
+//!   render.
+//! - **The light of the cells:** the light guides inside the lip, lit, as two pictures the cluster
+//!   adds over the plate in the colour of its state: the cells, and the limiter's jewel at the seam.
 //!
 //! The numbers mirror the cluster's `Geom` (`crates/fh6-clusters/src/clusters/
 //! cymatic_resonance_field/mod.rs`).
@@ -26,21 +31,26 @@ use crate::comfy::Comfy;
 use crate::ctx::Ctx;
 use crate::error::{io_err, tool_err, Result};
 use crate::hero::frame::Frame;
-use crate::hero::geom::Profile;
+use crate::hero::gate::{self, Level};
+use crate::hero::geom::{Mesh, Profile};
 use crate::hero::mat::{self, metal, Mat};
 use crate::hero::part::Part;
-use crate::hero::rig::{Rig, SWING};
+use crate::hero::rig::{Light, Rig, SWING};
 use crate::hero::sdxl::{self, Job};
 use crate::hero::texture::{self, Recipe};
 use crate::hero::{Passes, Scene};
 use crate::img::{self, Img};
+use compose::{Groups, Linear, Pair, Sight};
+use std::f32::consts::{FRAC_PI_2, PI};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+mod compose;
+
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/cymatic_resonance_field";
-/// This dash's folder name inside the Drive masters folder.
+/// This dash's folder name in the masters store.
 const MASTERS_SUB: &str = "cymatic_resonance_field";
 
 /// Render scale of the plate (image px per 4K px); the runtime file is box-filtered to 1:1.
@@ -91,19 +101,44 @@ pub const PLATE_MARGIN: f32 = 20.0;
 const WASHER: [f32; 3] = [14.0, 34.0, 2.0];
 const NUT: [f32; 2] = [26.0, 9.0];
 const CAP: [f32; 2] = [12.0, 5.0];
+const CAP_COLLAR: f32 = 1.5;
 
-/// The rig runs under the hero rig's power, with the sky turned down, so the black face stays
-/// under the static-parts cap (20% relative luminance) while the chamfer still glints.
+/// The rig runs under the hero rig's power, with the sky turned down: the face is black metal.
 const RIG_POWER: f32 = 0.6;
 const SKY_SHARE: f32 = 0.4;
-/// The lip's smoked glass: its transmission colour.
-const SMOKE: [f32; 3] = [0.16, 0.17, 0.19];
+/// Every lamp group is rendered this many stops under, so that no glint clips before the sum.
+const GROUP_STOPS: f32 = -3.0;
+/// The lip's smoked glass: the light one wall lets through, a little cool.
+const SMOKE: [f32; 3] = [0.42, 0.44, 0.48];
+/// The brightest lamp of each of the groups that light the edges: what the chamfer mirrors, what
+/// the lip's walls mirror, and the strip behind the plate for the far rim.
+const EDGE_POWER: f32 = 0.03;
+const WALL_POWER: f32 = 0.025;
+const BACK_POWER: f32 = 0.035;
+/// The knee and the cap of the highlights (linear luminance): a static part stays under 0.35.
+const ROLL_OFF: [f32; 2] = [0.20, 0.34];
+
+/// The light guides inside the lip: the cluster's cells per arm and the gap between them (share of
+/// a cell), the limiter's jewel (its width at the seam behind the plate), their thickness, and how
+/// far they stay from the plate's top and from the lip's.
+const CELLS: usize = 24;
+const CELL_GAP: f32 = 0.16;
+const JEWEL_W: f32 = 28.0;
+const GUIDE_T: f32 = 1.2;
+const GUIDE_FOOT: f32 = 1.0;
+const GUIDE_TOP: f32 = 2.5;
+/// A guide is lit from its foot: this many bands, from the first strength to the second.
+const BANDS: usize = 6;
+const GUIDE_LIGHT: [f32; 2] = [0.9, 0.5];
+/// The most of the lit cells' image that may lie on the sand (95th percentile, cells at 1).
+const ON_SAND: f32 = 0.03;
 
 // The nut sits well inside the plate, the lip outside it (checked at compile time).
 const _: () = {
     assert!(WASHER[1] < VIEWS[1].r * 0.1);
     assert!(LIP_DR - LIP_T * 0.5 > 0.0);
     assert!(CHAMFER < PLATE_T);
+    assert!(GUIDE_T < LIP_T);
 };
 
 impl PlateView {
@@ -122,7 +157,21 @@ impl PlateView {
         let half_h = r * t.cos() + up + PLATE_MARGIN;
         [2.0 * (r + PLATE_MARGIN), (2.0 * half_h).ceil()]
     }
+
+    /// The plate as the compose step reads it.
+    fn sight(&self) -> Sight {
+        let t = self.tilt_deg.to_radians();
+        Sight {
+            r: self.r,
+            cos: t.cos(),
+            sin: t.sin(),
+            lip: [self.r + LIP_DR - LIP_T * 0.5, self.lip_height()],
+            nut: [WASHER[1], WASHER[2] + NUT[1] + CAP[1] + CAP_COLLAR],
+            size: self.frame_size(),
+        }
+    }
 }
+
 /// The sand macro is SDXL's own 1024² base, kept as it came: the seam pass and the 4x upscale of
 /// `texture::make_texture` were rejected at 1:1 on 2026-12-16 (a blurred cross where the seams
 /// were repainted, hatched stripes the upscaler invented in the grain, blue and pink tints), and
@@ -252,49 +301,23 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     if ctx.only.as_deref().is_some_and(|o| o.contains("sand_macro")) {
         return Ok(());
     }
-    let scratch = ctx.scratch("cymatic_resonance_field")?;
+    let scratch = ctx.scratch(MASTERS_SUB)?;
     let mut masters: Vec<(PathBuf, String)> = Vec::new();
-
-    let jobs: Vec<(Scene, String, String)> = VIEWS
-        .iter()
-        .map(|v| {
-            let [w, h] = v.frame_size();
-            (
-                plate(v),
-                format!("plate_{}", v.name),
-                format!(
-                    "the Chladni plate of the {view} view, seen at {tilt}° in orthographic projection: black-anodised lapped aluminium (radius {r} px), polished 45° chamfer, bead-blasted wall, centre nut (polished washer, knurled body, domed cap), and the smoked-glass sand lip round it (mid-radius {lr} px, its face {lh} px on screen); a {w} x {h} px frame round the plate centre, the plate's top at z = 0",
-                    view = v.name,
-                    tilt = v.tilt_deg,
-                    r = v.r,
-                    lr = v.r + LIP_DR,
-                    lh = v.lip_h,
-                ),
-            )
-        })
-        .collect();
-    let scale = MASTER_SCALE;
-    for (scene, stem, what) in &jobs {
-        let out = scene.render(&ctx.paths, &scratch.join(stem))?;
-        let (w, h) = scene.frame.resolution();
-        let k = scale.round().max(1.0) as u32;
-        for (i, beauty) in out.beauty.iter().enumerate() {
-            let name = format!("{stem}_{i}.png");
-            let bytes = runtime_png(beauty, &out_dir.join(&name), k as usize)?;
-            rows.push(format!(
-                "| `{name}` | {what}; key at {az}° (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (cymatic_resonance_field::{stem}, Cycles {samples} samples, tilted ortho at {scale} px per 4K px, box-filtered to 1:1; hero rig at power {RIG_POWER} with the sky at {SKY_SHARE}) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light. Master `{stem}/{master}` |",
-                az = key_azimuth(scene, i),
-                rw = w / k,
-                rh = h / k,
-                kb = bytes / 1024,
-                samples = scene.samples,
-                master = file_name(beauty),
-            ));
-            masters.push((beauty.clone(), format!("{stem}, key {}°", key_azimuth(scene, i))));
-        }
+    let mut faults: Vec<String> = Vec::new();
+    for v in &VIEWS {
+        let made = join(ctx, v, &scratch)?;
+        rows.extend(made.write(v, &out_dir, &scratch, &mut masters, &mut faults)?);
     }
-
     let previews = write_previews(&masters, &scratch.join("previews"))?;
+    if !faults.is_empty() {
+        return Err(tool_err(
+            "gate",
+            format!(
+                "the masters and the 1:1 sheets are in the masters store, but a plate that would come back is not written: {}",
+                faults.join("; ")
+            ),
+        ));
+    }
 
     let mut md = String::from(
         "# CymaticResonanceField assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters cymatic_resonance_field build --set cymatic_resonance_field` (recipe `tools/asset-forge/src/recipes/cymatic_resonance_field.rs`, hero library `tools/asset-forge/src/hero/`). The cluster draws a procedural fallback for every file that is missing. The sand is not an asset: the cluster computes it from the plate's modes at load.\n\nThe plate is machined metal, made by the hero library's procedural lapped and bead finishes; ComfyUI makes the sand macro (an organic surface).\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
@@ -302,7 +325,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     for r in &rows {
         let _ = writeln!(md, "{r}");
     }
-    md.push_str("\n## 4K masters (Google Drive, `FH6 WheelDash v2 - 4K Masters/cymatic_resonance_field/`)\n\nCopied by `--masters cymatic_resonance_field`: the Blender outputs into one sub-folder per job, and a `*_preview.png` beside each.\n\n| Master | What it is |\n|---|---|\n");
+    md.push_str("\n## 4K masters (FH6 drive, `dashes/cymatic_resonance_field/masters/`)\n\nThe joined plates at 2 px per 4K px, 16 bit, with a `*_preview.png` and a 1:1 sheet; `--masters cymatic_resonance_field` copies the render of each lamp group beside them, one sub-folder per job.\n\n| Master | What it is |\n|---|---|\n");
     for (path, what) in &masters {
         let _ = writeln!(md, "| `{}` | {what} |", file_name(path));
     }
@@ -312,70 +335,168 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     Ok(())
 }
 
-/// The plate's rig: the hero rig at reduced power with its overhead sky turned down, so the
-/// lapped black face mirrors only a faint sheen and the chamfer carries the key's glint.
-fn plate_rig(span: f32) -> Rig {
-    let mut r = Rig::hero(span, SWING[0]);
-    for l in &mut r.lights {
-        if l.name.starts_with("sky") {
-            l.power *= SKY_SHARE;
+/// The lamp groups of a view, each a render of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Lamps {
+    /// What stands still over the plate: the sky, the rim and kick strips and the studio picture.
+    Still,
+    /// The key alone, at its rest place and at both ends of its swing.
+    Keys,
+    /// The lamps that the chamfer and the glass mirror.
+    Edges,
+    /// No lamp: the light guides inside the lip, the cells green and the jewel red.
+    Guides,
+}
+
+/// The face in a render: as it is, or black, so that the difference is the light it gives back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Face {
+    Lapped,
+    Black,
+}
+
+/// The lamps of a group.
+fn rig(v: &PlateView, lamps: Lamps) -> Rig {
+    let span = v.frame_size()[0];
+    let mut r = Rig::hero(span, SWING[0]).power(RIG_POWER);
+    r.exposure = GROUP_STOPS;
+    if lamps != Lamps::Still {
+        r.hdri = 0.0;
+    }
+    match lamps {
+        Lamps::Still => {
+            r.lights.retain(|l| l.name != "key");
+            for l in r.lights.iter_mut().filter(|l| l.name.starts_with("sky")) {
+                l.power *= SKY_SHARE;
+            }
+        }
+        Lamps::Keys => r.lights.retain(|l| l.name == "key"),
+        Lamps::Edges => r.lights = edge_lamps(v, span),
+        Lamps::Guides => {
+            r.lights.clear();
+            r.exposure = 0.0;
         }
     }
-    r.power(RIG_POWER)
+    r
+}
+
+/// Where a mirror shows the driver a lamp: the lamp's azimuth and elevation for a surface whose
+/// normal points to screen azimuth `az`, `el` degrees up from the plate.
+fn mirrored(az: f32, el: f32, tilt_deg: f32) -> [f32; 2] {
+    let (t, a, e) = (tilt_deg.to_radians(), az.to_radians(), el.to_radians());
+    let to_eye = [0.0, t.sin(), t.cos()];
+    let n = [a.cos() * e.cos(), a.sin() * e.cos(), e.sin()];
+    let d = 2.0 * n.iter().zip(to_eye).map(|(a, b)| a * b).sum::<f32>();
+    let l = [d * n[0] - to_eye[0], d * n[1] - to_eye[1], d * n[2] - to_eye[2]];
+    [l[1].atan2(l[0]).to_degrees(), l[2].clamp(-1.0, 1.0).asin().to_degrees()]
+}
+
+/// How bright the edge facing screen azimuth `az` is, 0.06 to 1: brightest at the front left, on
+/// the key's side, falling evenly to the right.
+fn edge_light(az: f32) -> f32 {
+    let lean = 0.5 + 0.5 * ((az - 125.0) * 1.2).to_radians().cos();
+    0.06 + 0.94 * lean * lean
+}
+
+/// The lamps the edges mirror. A 45° chamfer and an upright glass wall each show the driver one
+/// line of the room, so the lamps stand along that line, side by side and in small steps of
+/// power: an unbroken edge that is bright on one side and nearly dark on the other. A strip low
+/// behind the plate draws the far rim.
+fn edge_lamps(v: &PlateView, span: f32) -> Vec<Light> {
+    let mut lamps: Vec<Light> = Vec::new();
+    for i in 0..=12 {
+        let az = 15.0 * i as f32;
+        let [la, le] = mirrored(az, 45.0, v.tilt_deg);
+        let power = EDGE_POWER * edge_light(az);
+        lamps.push(Light::soft("edge", la, le, span * 2.2, span * 0.85, power));
+    }
+    for i in 0..=15 {
+        let az = 15.0 + 10.0 * i as f32;
+        let [la, le] = mirrored(az, 0.0, v.tilt_deg);
+        let power = WALL_POWER * edge_light(az);
+        lamps.push(Light::soft("wall", la, le, span * 2.2, span * 0.8, power));
+    }
+    lamps.push(Light::strip(
+        "back",
+        -90.0,
+        8.0,
+        span * 1.8,
+        span * 2.4,
+        span * 0.25,
+        BACK_POWER,
+    ));
+    lamps
 }
 
 /// Black anodised aluminium, lapped: concentric grain, a dark dyed oxide over the metal.
 fn black_lapped() -> Mat {
-    mat::spun([0.035, 0.035, 0.04]).rough(0.3).named("crf_black_lapped")
+    mat::spun([0.035, 0.035, 0.04])
+        .rough(0.3)
+        .set("across", true)
+        .named("crf_face")
 }
 
-/// One view's plate, seen at that view's tilt: the disc with its top at z = 0, the centre nut,
-/// and the smoked-glass sand lip round it, from the disc's foot to `lip_h` on screen above the
-/// top.
-fn plate(v: &PlateView) -> Scene {
+/// One view's plate under one group of lamps, seen at that view's tilt: the disc with its top at
+/// z = 0, the centre nut, and the smoked-glass sand lip round it, from the disc's foot to `lip_h`
+/// on screen above the top.
+fn plate(v: &PlateView, lamps: Lamps, face: Face) -> Scene {
     let [w, h] = v.frame_size();
     let mut s = Scene::new(
-        &format!("cymatic_resonance_field_plate_{}", v.name),
+        &format!("cymatic_resonance_field_{}_{lamps:?}_{face:?}", v.name).to_lowercase(),
         Frame::rect(-w * 0.5, -h * 0.5, w, h)
             .ortho_tilt(v.tilt_deg)
             .scaled(MASTER_SCALE),
     );
-    s.rig = plate_rig(w);
+    s.rig = rig(v, lamps);
     s.samples = SAMPLES;
     s.passes = Passes::BEAUTY;
-    s.passes.swing = true;
+    s.passes.swing = lamps == Lamps::Keys;
 
     // Disc: lapped top (slot 0), polished chamfer (slot 1), bead-blasted wall (slot 2).
     let a = v.r;
     let disc = Profile::new()
         .sharp(0.0, PLATE_T, 0)
-        .sharp(a - CHAMFER, PLATE_T, 1)
+        .round(a - CHAMFER, PLATE_T, 1, 1.0)
         .round(a, PLATE_T - CHAMFER, 2, 1.0)
         .sharp(a, 0.0, 2)
         .build();
+    let top = match face {
+        Face::Lapped => black_lapped(),
+        Face::Black => mat::matte([0.0; 3]).set("spec", 0.0).named("crf_face"),
+    };
     s.add(Part::lathe(
         "plate",
         [0.0, 0.0],
         -PLATE_T,
         disc,
         vec![
-            black_lapped(),
+            top,
             mat::polished(metal::ALUMINIUM).named("crf_chamfer"),
             mat::machined_alu().color([0.05, 0.05, 0.055]).named("crf_wall"),
         ],
     ));
 
-    // The sand lip: a smoked-glass wall round the disc, standing from the disc's foot.
-    let lr = a + LIP_DR;
-    s.add(Part::ring(
+    // The sand lip: a smoked-glass wall round the disc, standing from the disc's foot, its top
+    // turned to a full round. The guides are read by colour channel, so they need neutral glass.
+    let smoke = if lamps == Lamps::Guides { [SMOKE[1]; 3] } else { SMOKE };
+    let (inner, outer) = (a + LIP_DR - LIP_T * 0.5, a + LIP_DR + LIP_T * 0.5);
+    let wall_h = PLATE_T + v.lip_height();
+    let wall = Profile::new()
+        .sharp(inner, 0.0, 0)
+        .round(inner, wall_h, 0, LIP_T * 0.5)
+        .round(outer, wall_h, 0, LIP_T * 0.5)
+        .sharp(outer, 0.0, 0)
+        .build();
+    s.add(Part::lathe(
         "lip",
         [0.0, 0.0],
         -PLATE_T,
-        lr - LIP_T * 0.5,
-        lr + LIP_T * 0.5,
-        PLATE_T + v.lip_height(),
-        mat::glass(SMOKE).named("crf_lip_smoke"),
+        wall,
+        vec![mat::glass(smoke).rough(0.04).named("crf_lip_smoke")],
     ));
+    if lamps == Lamps::Guides {
+        s.add(Part::mesh("guides", [0.0, 0.0], 0.0, guides(v), guide_mats()));
+    }
 
     // Centre nut: polished washer, knurled body with a polished top, domed cap.
     s.add(Part::ring(
@@ -398,8 +519,11 @@ fn plate(v: &PlateView) -> Scene {
         WASHER[2],
         body,
         vec![
-            mat::polished(metal::STEEL).named("crf_nut_top"),
-            mat::knurled(metal::STEEL, 3.0, true).named("crf_nut_knurl"),
+            mat::spun(metal::STEEL)
+                .rough(0.2)
+                .set("across", true)
+                .named("crf_nut_top"),
+            mat::knurled(metal::STEEL, 4.0, false).named("crf_nut_knurl"),
         ],
     ));
     s.add(Part::dome(
@@ -408,49 +532,282 @@ fn plate(v: &PlateView) -> Scene {
         WASHER[2] + NUT[1],
         CAP[0],
         CAP[1],
-        1.5,
-        [mat::polished(metal::CHROME), mat::polished(metal::STEEL)],
+        CAP_COLLAR,
+        [
+            mat::polished(metal::CHROME).named("crf_cap"),
+            mat::polished(metal::STEEL).named("crf_cap_collar"),
+        ],
     ));
     s
 }
 
-/// The key azimuth of beauty `i` of `scene`.
-fn key_azimuth(scene: &Scene, i: usize) -> f32 {
-    if i == 0 {
-        SWING[0]
-    } else {
-        scene.swing.get(i - 1).copied().unwrap_or(SWING[0])
+/// The guides' materials: the cells' bands in green, then the jewel's in red.
+fn guide_mats() -> Vec<Mat> {
+    let band = |name: &str, colour: [f32; 3], b: usize| {
+        let t = b as f32 / (BANDS - 1) as f32;
+        let strength = GUIDE_LIGHT[0] + (GUIDE_LIGHT[1] - GUIDE_LIGHT[0]) * t;
+        mat::emissive(colour, strength).named(&format!("crf_{name}_{b}"))
+    };
+    let cells = (0..BANDS).map(|b| band("cell", [0.0, 1.0, 0.0], b));
+    let jewel = (0..BANDS).map(|b| band("jewel", [1.0, 0.0, 0.0], b));
+    cells.chain(jewel).collect()
+}
+
+/// The light guides: every cell of both arms where the cluster counts it, from the front of the
+/// plate round both sides, and the jewel where the arms meet, behind the plate.
+fn guides(v: &PlateView) -> Mesh {
+    let mut mesh = Mesh::default();
+    let r = v.r + LIP_DR;
+    let z = [GUIDE_FOOT, v.lip_height() - GUIDE_TOP];
+    // The last cells leave the jewel its place, with 3 px of glass on each side.
+    let end = 1.0 - (JEWEL_W * 0.5 + 3.0) / (PI * r);
+    for side in [1.0, -1.0] {
+        for k in 0..CELLS {
+            let u = |share: f32| ((k as f32 + share) / CELLS as f32).min(end);
+            let phi = [u(CELL_GAP * 0.5), u(1.0 - CELL_GAP * 0.5)].map(|u| FRAC_PI_2 + side * PI * u);
+            guide(&mut mesh, r, z, phi, 0);
+        }
+    }
+    let half = JEWEL_W * 0.5 / r;
+    guide(&mut mesh, r, z, [-FRAC_PI_2 - half, -FRAC_PI_2 + half], BANDS);
+    mesh
+}
+
+/// One guide: a thin upright block that follows the lip from `phi[0]` to `phi[1]`, `z[0]` to
+/// `z[1]` high, its bands in the slots from `slot` on.
+fn guide(mesh: &mut Mesh, r: f32, z: [f32; 2], phi: [f32; 2], slot: usize) {
+    let steps = (((phi[1] - phi[0]).abs() * r / 8.0).ceil() as usize).max(1);
+    let base = mesh.verts.len();
+    for i in 0..=steps {
+        let a = phi[0] + (phi[1] - phi[0]) * i as f32 / steps as f32;
+        for b in 0..=BANDS {
+            let height = z[0] + (z[1] - z[0]) * b as f32 / BANDS as f32;
+            for rr in [r - GUIDE_T * 0.5, r + GUIDE_T * 0.5] {
+                mesh.verts.push([rr * a.cos(), rr * a.sin(), height]);
+            }
+        }
+    }
+    let at = |i: usize, b: usize, side: usize| (base + (i * (BANDS + 1) + b) * 2 + side) as u32;
+    let mut quad = |corners: [u32; 4], band: usize| {
+        mesh.faces.push(corners.to_vec());
+        mesh.mats.push((slot + band) as u8);
+    };
+    for b in 0..BANDS {
+        for i in 0..steps {
+            for side in 0..2 {
+                quad(
+                    [
+                        at(i, b, side),
+                        at(i + 1, b, side),
+                        at(i + 1, b + 1, side),
+                        at(i, b + 1, side),
+                    ],
+                    b,
+                );
+            }
+        }
+        for i in [0, steps] {
+            quad([at(i, b, 0), at(i, b, 1), at(i, b + 1, 1), at(i, b + 1, 0)], b);
+        }
+    }
+    for (row, band) in [(0, 0), (BANDS, BANDS - 1)] {
+        for i in 0..steps {
+            quad(
+                [at(i, row, 0), at(i + 1, row, 0), at(i + 1, row, 1), at(i, row, 1)],
+                band,
+            );
+        }
     }
 }
 
-/// Box-filters a master (straight alpha) by `k`, averaging in linear light weighted by alpha,
-/// and saves it; returns the byte count.
-fn runtime_png(master: &Path, out: &Path, k: usize) -> Result<u64> {
-    let src = img::load(master)?;
-    let k = k.max(1);
-    let (w, h) = (src.w / k, src.h / k);
-    let small = Img::from_fn(w, h, 4, |x, y| {
-        let mut acc = [0.0_f32; 4];
-        for dy in 0..k {
-            for dx in 0..k {
-                let (sx, sy) = (x * k + dx, y * k + dy);
-                let a = src.get(sx, sy, 3);
-                for (ch, v) in acc.iter_mut().enumerate().take(3) {
-                    *v += img::srgb_decode(src.get(sx, sy, ch)) * a;
+/// A view's joined pictures at the renders' size.
+struct Joined {
+    /// The plate under each key, the rest key first.
+    plates: Vec<Img>,
+    /// The light of the lit cells and of the jewel, over black.
+    lights: [(&'static str, Img); 2],
+    /// The weights the balance chose, for the log.
+    balance: compose::Balance,
+}
+
+/// Renders a view's lamp groups and joins them.
+fn join(ctx: &Ctx, v: &PlateView, scratch: &Path) -> Result<Joined> {
+    let render = |lamps: Lamps, face: Face| -> Result<Vec<Img>> {
+        let s = plate(v, lamps, face);
+        let out = s.render(&ctx.paths, &scratch.join(&s.name))?;
+        out.beauty.iter().map(|p| img::load(p)).collect()
+    };
+    let both = |lamps: Lamps| -> Result<Vec<(Img, Img)>> {
+        let full = render(lamps, Face::Lapped)?;
+        Ok(full.into_iter().zip(render(lamps, Face::Black)?).collect())
+    };
+    let none = || tool_err("blender", format!("{}: a lamp group has no picture", v.name));
+    let gain = 2.0_f32.powf(-GROUP_STOPS);
+    let pair = |(full, black): &(Img, Img), gain: f32| {
+        let mut p = Pair::new(full.w, full.h);
+        p.add(full, Some(black), gain, 1.0);
+        p
+    };
+
+    let edges = render(Lamps::Edges, Face::Black)?.pop().ok_or_else(none)?;
+    let mut still = pair(&both(Lamps::Still)?.pop().ok_or_else(none)?, gain);
+    still.add(&edges, None, gain, 1.0);
+    let groups = Groups {
+        alpha: edges
+            .data
+            .chunks_exact(edges.c.max(1))
+            .map(|px| px.get(3).copied().unwrap_or(1.0))
+            .collect(),
+        still,
+        keys: both(Lamps::Keys)?.iter().map(|k| pair(k, gain)).collect(),
+    };
+    let sight = v.sight();
+    let balance = groups.balance(&sight);
+    let plates = (0..groups.keys.len())
+        .map(|k| groups.plate(&sight, &balance, k))
+        .collect();
+
+    let (full, black) = both(Lamps::Guides)?.pop().ok_or_else(none)?;
+    let light = |channel: usize| {
+        let lit = pair(&(one_channel(&full, channel), one_channel(&black, channel)), 1.0);
+        over_black(&compose::lit(&lit, &sight, ON_SAND))
+    };
+    Ok(Joined {
+        plates,
+        lights: [("cells", light(1)), ("jewel", light(0))],
+        balance,
+    })
+}
+
+/// One colour channel of a render as a grey picture.
+fn one_channel(im: &Img, channel: usize) -> Img {
+    let (c, last) = (channel.min(im.c.max(1) - 1), im.c.max(1) - 1);
+    Img::from_fn(im.w, im.h, 4, |x, y| {
+        let v = im.get(x, y, c);
+        [v, v, v, if last == 3 { im.get(x, y, 3) } else { 1.0 }]
+    })
+}
+
+/// Light as an opaque picture on black, for the cluster to add.
+fn over_black(light: &Linear) -> Img {
+    Img::from_fn(light.w, light.h, 4, |x, y| {
+        let px = light.rgb.get(y * light.w + x).copied().unwrap_or([0.0; 3]);
+        let e = |v: f32| img::srgb_encode(v.clamp(0.0, 1.0));
+        [e(px[0]), e(px[1]), e(px[2]), 1.0]
+    })
+}
+
+impl Joined {
+    /// Saves the 16-bit masters and the 1:1 sheet, then the runtime files when every one of them
+    /// is inside its limits (the others are named in `faults`). Returns the ledger's rows.
+    fn write(
+        &self,
+        v: &PlateView,
+        out_dir: &Path,
+        scratch: &Path,
+        masters: &mut Vec<(PathBuf, String)>,
+        faults: &mut Vec<String>,
+    ) -> Result<Vec<String>> {
+        let store = crate::lane::masters_dir(MASTERS_SUB).unwrap_or_else(|_| scratch.join("joined"));
+        let factor = MASTER_SCALE.round().max(1.0) as usize;
+        let sight = v.sight();
+        println!("  {}: weights on the face {:?}", v.name, self.balance);
+
+        let mut files: Vec<(String, Img, String)> = Vec::new();
+        let before = faults.len();
+        for (k, plate) in self.plates.iter().enumerate() {
+            let name = format!("plate_{}_{k}", v.name);
+            let small = compose::finish(plate, factor, ROLL_OFF, k as u32);
+            let (reading, report) = (compose::read(&small, &sight), gate::check(&small, Level::Normal));
+            println!("  {name}: {reading}; {report}");
+            if !reading.within(&compose::LIMIT) {
+                faults.push(format!("{name}: {reading}, over the limits ({})", compose::LIMIT));
+            }
+            faults.extend(report.faults().into_iter().map(|f| format!("{name}: {f}")));
+            let az = SWING.get(k).copied().unwrap_or(SWING[0]);
+            masters.push((
+                store.join(format!("{name}.png")),
+                format!("{} plate, key at {az}°", v.name),
+            ));
+            files.push((
+                name,
+                small,
+                format!(
+                    "the Chladni plate of the {view} view at {tilt}° in orthographic projection, key at {az}°: black-anodised lapped aluminium (radius {r} px), polished 45° chamfer, bead-blasted wall, centre nut (washer, knurled body, domed cap) and the smoked-glass sand lip (mid-radius {lr} px, its face {lh} px on screen). Lamp groups joined on the CPU: {reading}; gate: p95 {p95:.3}, max {max:.3}. Straight alpha; the cluster cross-fades the azimuths with the virtual light",
+                    view = v.name,
+                    tilt = v.tilt_deg,
+                    r = v.r,
+                    lr = v.r + LIP_DR,
+                    lh = v.lip_h,
+                    p95 = report.p95,
+                    max = report.max,
+                ),
+            ));
+        }
+        for (what, light) in &self.lights {
+            let name = format!("{what}_{}", v.name);
+            masters.push((
+                store.join(format!("{name}.png")),
+                format!("{} view, the light of the {what}", v.name),
+            ));
+            files.push((
+                name,
+                compose::settle(light, factor),
+                format!("the light of the {what} in the lip of the {} view, white over black: added over the plate in the colour of the state", v.name),
+            ));
+        }
+
+        for ((path, _), im) in masters[masters.len() - files.len()..]
+            .iter()
+            .zip(self.plates.iter().chain(self.lights.iter().map(|(_, l)| l)))
+        {
+            img::save_png(im, path, true, false)?;
+        }
+        let sheet = store.join(format!("plate_{}_1to1.png", v.name));
+        img::save_png(&one_to_one(&files), &sheet, false, true)?;
+        println!("  1:1 sheet: {}", sheet.display());
+        if faults.len() > before {
+            return Ok(Vec::new());
+        }
+        files
+            .iter()
+            .map(|(name, im, what)| {
+                let bytes = img::save_png(im, &out_dir.join(format!("{name}.png")), false, true)?;
+                Ok(format!(
+                    "| `{name}.png` | sRGB | {w}x{h} | {kb} KB | blender:hero (Cycles {SAMPLES} samples, seed 0, tilted ortho at {MASTER_SCALE} px per 4K px, one render per lamp group), box-filtered to 1:1 and dithered | MIT (asset-forge) | {what}. Master `{name}.png` |",
+                    w = im.w,
+                    h = im.h,
+                    kb = bytes / 1024,
+                ))
+            })
+            .collect()
+    }
+}
+
+/// Every runtime picture at 1:1 over black, stacked, and under them the rest key with its cells
+/// lit in the shift colour and its jewel in white: what to put beside a photo.
+fn one_to_one(files: &[(String, Img, String)]) -> Img {
+    const GAP: usize = 16;
+    const SHIFT: [f32; 3] = [1.0, 0.102, 0.014];
+    let (w, h) = files.first().map_or((1, 1), |(_, im, _)| (im.w, im.h));
+    let shown = |im: &Img, x: usize, y: usize, c: usize| img::srgb_decode(im.get(x, y, c)) * im.get(x, y, 3);
+    let mut sheet = Img::from_fn(w, (h + GAP) * (files.len() + 1) - GAP, 3, |_, _| [0.0; 4]);
+    let find = |stem: &str| files.iter().find(|(n, _, _)| n.starts_with(stem)).map(|(_, im, _)| im);
+    for y in 0..h {
+        for x in 0..w {
+            for (i, (_, im, _)) in files.iter().enumerate() {
+                for c in 0..3 {
+                    sheet.set(x, i * (h + GAP) + y, c, img::srgb_encode(shown(im, x, y, c)));
                 }
-                acc[3] += a;
+            }
+            for (c, shift) in SHIFT.iter().enumerate() {
+                let of = |stem: &str| find(stem).map_or(0.0, |im| shown(im, x, y, c));
+                let v = of("plate_") + of("cells_") * shift + of("jewel_");
+                sheet.set(x, files.len() * (h + GAP) + y, c, img::srgb_encode(v.min(1.0)));
             }
         }
-        let a = acc[3] / (k * k) as f32;
-        let inv = if acc[3] > 1e-6 { 1.0 / acc[3] } else { 0.0 };
-        [
-            img::srgb_encode(acc[0] * inv),
-            img::srgb_encode(acc[1] * inv),
-            img::srgb_encode(acc[2] * inv),
-            a,
-        ]
-    });
-    img::save_png(&small, out, false, true)
+    }
+    sheet
 }
 
 /// Writes a 1024 px preview of every master (flattened over black) and copies it to the Drive
@@ -527,16 +884,101 @@ mod tests {
     }
 
     #[test]
-    fn each_view_renders_every_swing_azimuth_at_its_tilt() {
+    fn every_group_is_seen_at_the_views_tilt_and_only_the_key_swings() {
         for v in &VIEWS {
-            let s = plate(v);
-            assert_eq!(s.rigs().len(), SWING.len());
-            assert!(s.passes.beauty && s.passes.swing);
-            let j = s.frame.to_json();
-            assert_eq!(j["type"], "ORTHO");
-            assert!((j["tilt"].as_f64().unwrap_or(0.0) - f64::from(v.tilt_deg)).abs() < 1e-6);
-            // The frame is centred on the plate, so the camera aims at its centre.
-            assert!(j["centre"][1].as_f64().unwrap_or(1.0).abs() < 1e-6);
+            for lamps in [Lamps::Still, Lamps::Keys, Lamps::Edges, Lamps::Guides] {
+                let s = plate(v, lamps, Face::Lapped);
+                assert_eq!(s.passes.swing, lamps == Lamps::Keys);
+                assert_eq!(s.rigs().len(), SWING.len());
+                let j = s.frame.to_json();
+                assert_eq!(j["type"], "ORTHO");
+                assert!((j["ortho_tilt"].as_f64().unwrap_or(0.0) - f64::from(v.tilt_deg)).abs() < 1e-6);
+                // The frame is centred on the plate, so the camera aims at its centre.
+                assert!(j["centre"][1].as_f64().unwrap_or(1.0).abs() < 1e-6);
+                // The black face is the same scene but for the one material.
+                let black = plate(v, lamps, Face::Black);
+                assert_eq!((&black.rig, &black.frame), (&s.rig, &s.frame));
+                assert_eq!(black.parts.len(), s.parts.len());
+                assert_ne!(black.name, s.name);
+            }
+            for (r, az) in plate(v, Lamps::Keys, Face::Lapped).rigs().iter().zip(SWING) {
+                assert_eq!(r.lights.len(), 1);
+                assert!((r.lights[0].az - az).abs() < 1e-4 && r.hdri == 0.0);
+            }
+        }
+    }
+
+    #[test]
+    fn the_groups_hold_the_whole_rig_once() {
+        let v = &VIEWS[0];
+        let whole = Rig::hero(v.frame_size()[0], SWING[0]);
+        let still = rig(v, Lamps::Still);
+        assert_eq!(
+            still.lights.len() + rig(v, Lamps::Keys).lights.len(),
+            whole.lights.len()
+        );
+        assert!(still.lights.iter().all(|l| l.name != "key") && still.hdri > 0.0);
+        assert!(rig(v, Lamps::Guides).lights.is_empty());
+        assert_eq!(rig(v, Lamps::Guides).hdri, 0.0);
+    }
+
+    #[test]
+    fn the_edge_lamps_stand_where_the_edges_mirror_them() {
+        // The front chamfer mirrors a lamp 76 degrees up at the driver's side; an upright wall
+        // mirrors what lies as far under the plate as the driver looks down on it.
+        let [az, el] = mirrored(90.0, 45.0, 76.0);
+        assert!((az - 90.0).abs() < 1e-3 && (el - 76.0).abs() < 1e-3, "{az} {el}");
+        let [az, el] = mirrored(60.0, 0.0, 76.0);
+        assert!((az - 30.0).abs() < 1e-3 && (el + 14.0).abs() < 1e-3, "{az} {el}");
+        for v in &VIEWS {
+            let lamps = edge_lamps(v, 1000.0);
+            for pair in lamps.windows(2).filter(|p| p[0].name == p[1].name) {
+                let dir = |l: &Light| {
+                    let (a, e) = (l.az.to_radians(), l.el.to_radians());
+                    [a.cos() * e.cos(), a.sin() * e.cos(), e.sin()]
+                };
+                let dot: f32 = dir(&pair[0]).iter().zip(dir(&pair[1])).map(|(a, b)| a * b).sum();
+                let apart = dot.clamp(-1.0, 1.0).acos();
+                // Side by side: no black gap between two lamps in the mirror.
+                let wide = 2.0 * (pair[0].size[0] * 0.5 / pair[0].dist).atan();
+                assert!(apart <= wide * 1.05, "{} apart {apart}, wide {wide}", pair[0].name);
+            }
+        }
+        // Bright on the key's side, at least 7 times darker on the other.
+        let levels: Vec<f32> = (0..=18).map(|i| edge_light(10.0 * i as f32)).collect();
+        let (lo, hi) = (
+            levels.iter().copied().fold(f32::MAX, f32::min),
+            levels.iter().copied().fold(0.0, f32::max),
+        );
+        assert!(hi / lo >= 7.0, "{hi} / {lo}");
+    }
+
+    #[test]
+    fn the_guides_stand_inside_the_glass_and_leave_the_jewel_its_place() {
+        for v in &VIEWS {
+            let mesh = guides(v);
+            assert_eq!(mesh.faces.len(), mesh.mats.len());
+            assert!(mesh.faces.iter().flatten().all(|i| (*i as usize) < mesh.verts.len()));
+            assert_eq!(guide_mats().len(), 2 * BANDS);
+            assert!(mesh.mats.iter().all(|m| (*m as usize) < 2 * BANDS));
+            let r = v.r + LIP_DR;
+            for p in &mesh.verts {
+                assert!((p[0].hypot(p[1]) - r).abs() < LIP_T * 0.5);
+                assert!(p[2] > 0.0 && p[2] < v.lip_height() - LIP_T * 0.5);
+            }
+            // At the seam behind the plate only the jewel is lit, 28 px wide on screen.
+            let (mut jewel, mut cells) = (0.0_f32, f32::MAX);
+            for (f, m) in mesh.faces.iter().zip(&mesh.mats) {
+                for p in f.iter().map(|i| mesh.verts[*i as usize]).filter(|p| p[1] < 0.0) {
+                    if (*m as usize) < BANDS {
+                        cells = cells.min(p[0].abs());
+                    } else {
+                        jewel = jewel.max(p[0].abs());
+                    }
+                }
+            }
+            assert!((jewel - JEWEL_W * 0.5).abs() < 0.1, "{jewel}");
+            assert!(cells > jewel + 2.5, "{cells} / {jewel}");
         }
     }
 

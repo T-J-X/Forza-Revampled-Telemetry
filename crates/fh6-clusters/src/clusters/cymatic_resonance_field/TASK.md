@@ -2,24 +2,26 @@
 
 ## Now
 
-- Stage: plates
-- On the branch, not on `main`: the lip ring in code (`a90aa5e4`, 2026-12-16) and the sand macro (head `4d44bd62`, 2026-12-16 13:52 UTC); 7 commits ahead of `main`, 25 behind on 2026-12-22. `main` has the scaffold.
+- Stage: plates (the recipe is written, its render waits in the local lane)
+- On the branch, not on `main`: the lip ring in code (`a90aa5e4`), the sand macro, the plate recipe that renders lamp by lamp, and work in progress on `lip.rs`, `sand.rs` and `plate.rs` (the strobe there is still 4 cells an arm). `main` was merged in on 2026-12-22 20:1x UTC (`0329c5e2`), no conflict.
 - Passed: board r1.2 (R0, Lead · Design, 2026-12-16 11:40); sand macro b (Tools · Asset check, 2026-12-16). Render of `a90aa5e4`: GPU p50 0.198 ms, p99 0.230 ms; its flash audit said no (the whole ring strobes). Whether the unit tests and `dash_gates` pass on that head is not recorded.
-- Not saved: 18 changed files in the worktree, with the recipe that made the plates, the six runtime plates and a hero-library change. The plates of 17:36 UTC have no Asset check row.
-- Open in the mailbox: Asset check, 2026-12-22 06:35. The sand keeps its PASS; real grains vary more in brightness, p95/p5 2.7 against our 2.0. Item 4 settles it in code.
-- New in the mailbox, orch-psychedelic, 2026-12-22 11:12 UTC: on the passed board the limiter is brighter than the shift. On the limiter the ring drops to half its light; sand and jewel stay (numbers in AGENTS.md). The before and after pair goes out with the next P row. The plate round goes on as planned.
-- Needs: the 3070 and a Penpot seat, then a build slot, WSL goldens, a panel seat.
+- Kept out of git on purpose: the six runtime plates of 2026-12-16, because they never passed Asset check. Copies: `D:\FH6\dashes\cymatic_resonance_field\renders\2026-12-16_plates-r1_runtime\`. The next render replaces them; until it passes, the cluster draws its procedural plate.
+- From Asset check, 2026-12-22 06:35: the sand keeps its PASS; real grains vary more in brightness, p95/p5 2.7 against our 2.0. Item 4 settles it in code.
+- Open in the mailbox, orch-psychedelic, 2026-12-22 14:57 UTC: rule G from the next board on (a brand colour under 60° of hue from the orange gives way to the family's pale blue, or to its own shades at 0.12; the orange gets brighter along its own hue).
+- Open in the mailbox, orch-psychedelic, 2026-12-22 11:12 UTC: on the passed board the limiter is brighter than the shift. On the limiter the ring drops to half its light; sand and jewel stay (numbers in AGENTS.md). The before and after pair goes out with the next P row. The plate round goes on as planned.
+- New for every look check, Project Lead, 2026-12-22 20:00 UTC: first the sheet of `reviewers\film-bar\beside_film.py`, the plate beside TJX's film at its own size: as real, yes or no.
+- Needs: the 3070 and a Penpot seat, then a build slot, goldens on GitHub, a panel seat. This dash is not one of the eight at work (BRIEFING section 1), so it takes normal priority on every line.
 - These pages were rewritten on 2026-12-21 from `4d44bd62`. The old ones are in `D:\FH6\dashes\cymatic_resonance_field\archive\pages_2026-12-21\`.
 
 ## Next action
 
-Commit the worktree's recipe and plates on the branch, with the hero-library change as a commit of its own and without the four shared ledger files. Then change the recipe so that each view renders the still studio and the three keys as two light groups and balances the three runtime plates on the CPU ([SKILLS.md](SKILLS.md), "Light it once"), and queue that one render. Lowering the two swing keys in `plate_rig` cannot work: the library turns every lamp and the studio image with the key.
+Look at the first render of the lamp groups (item 1). The recipe leaves the joined masters and the sheets `plate_cockpit_1to1.png` and `plate_hood_1to1.png` in `D:\FH6\dashes\cymatic_resonance_field\masters\`, also when a plate is over a limit. The balance of the light (`GROUP_STOPS`, the aims in `compose.rs`, the share of the edge lamps) is then changed on the CPU: the renders are cached, so `build` joins them again without the card. Only geometry, glass and lamp places need a new render.
 
 ## Left, in order
 
 ### 1. One plate render with everything in it
 Lane: the 3070
-The sand's ring of the face (0.60 to 0.97 R) has a p95 of 0.05, 0.72 and 0.60 on the three cockpit keys, and 0.07, 1.0 and 0.67 in the hood. The sand needs a median of 0.004 and a p95 of 0.013 there. The lip is black plastic with torn blotches at the upper left, the chamfer hardly shows, and the rim's light edge breaks into short pieces with hard ends and goes out at the front. The film still keeps an unbroken edge round every part. One job settles all of it: the two light groups, a clearer lip with a round top, a soft box of its own for the front chamfer, nine low lamps for the lip.
+The sand's ring of the face (0.60 to 0.97 R) has a p95 of 0.05, 0.72 and 0.60 on the three cockpit keys, and 0.07, 1.0 and 0.67 in the hood. The sand needs a median of 0.004 and a p95 of 0.013 there. The lip is black plastic with torn blotches at the upper left, the chamfer hardly shows, and the rim's light edge breaks into short pieces with hard ends and goes out at the front. The film still keeps an unbroken edge round every part. One job settles all of it. In the recipe since 2026-12-22 20:35 UTC: each lamp group a render of its own, once with the lapped face and once with the face black, joined in `recipes/cymatic_resonance_field/compose.rs`; a lip that lets 44% through, with a full round on top; lamps placed along the line of the room that the chamfer and the upright glass mirror (an upright wall mirrors what lies 14° under the plate, so the nine lamps 30° up that this page asked for would have shown in the round top only); the light of the lit cells and of the jewel as two pictures to add over the plate.
 Done when: the recipe's own check gives at most 0.004 (median) and 0.013 (p95) on the ring and 0.05 (p95) inside 0.55 R, on all three keys in both views; the three keys side by side read as one black plate with a moving sheen; the rim's edge can be followed all round; and a sheet at one scale with photo 01, `02-natural-aluminium-G04351.png` of the film bar and our plate shows no part that reads flatter, posted as P4.
 - Done: no
 
@@ -31,7 +33,7 @@ Done when: both views and the small box stand on one sheet beside photos 01 and 
 
 ### 3. Asset check, then one question to Lead · Design
 Lane: a review
-The request row names a real photo for each material (black plate at a low angle, smoked glass edge, knurled nut). The recipe needs `ortho_tilt`, a change in the shared `hero/bpy.rs` and `hero/frame.rs` that exists only here: ask its owner, through the coordinator, to accept it before it goes to `main`. Lead · Design gets the plate look and board r1.3 in one row.
+The request row names a real photo for each material (black plate at a low angle, smoked glass edge, knurled nut). Lead · Design gets the plate look and board r1.3 in one row.
 Done when: `VERDICTS.md` has PASS for both plates, and Lead · Design has said yes to the look and to r1.3.
 - Done: no
 
@@ -44,6 +46,10 @@ Done when: a sheet beside photos 01 and 02 shows single dotted bars and a bare c
 ### 5. Ring, limiter, throw and small box in code
 Lane: a build slot, the 3070
 The jewel at the seam (28 px, no glow) in place of the worktree's 4 strobing cells; the ring in the saturated shift token, at half its light while `limiter_held` is set; its light on the face; `animating()` false once the cell level has reached its target. The throw picks the landing mode from the rpm at landing, not on the gear's frame, and gives each grain its own height and time; no bloom on the grains; no replay after the OSD or a pause. One `preview-export` run serves items 4 and 5.
+Red on GitHub at `2a6553aa` (run 51159051270, `dash_gates`), all three from this dash's code against gates that came with `main`:
+- `g2_g3`: in the cockpit's cruise two fresh builds draw different frames from the same packets.
+- `the_steady_limiter_style_never_flashes`: 39 of 40 frames change on the limiter in the Steady style, because the ring reads its own clock and not the driver's limiter style.
+- `the_face_light_changes_the_listed_dashes_and_no_other`: both views change with the Face light, and the dash is not in `face_light::supported`.
 Done when: the on/off box measures at most 42 px on its longest side in both views, held shift and held limiter are told apart in a blind read, frames 42 to 50 show one figure at a time and end on the lower mode, with a test for it and for the replay, and the small box draws.
 - Done: no
 
@@ -68,12 +74,11 @@ Done when: every closing line is answered, orch-psychedelic has run the panel, e
 
 Nothing here draws the dash: no visual code before the plates pass (orch-psychedelic, 2026-12-16 09:49). The tests run in the next build slot.
 
-- Write the recipe's compose step with its tests on small made-up pictures: the masks for face, ring and hardware from the `Geom` numbers, the ring budget, the knee.
 - Write `settle()` with its tests: a bar 0.007 to 0.028 R wide between 0.70 and 0.95 R, at most 3% of the grains off the line, a dot as high as wide, the circles of (2,2), and the λ² values of the maths row.
 - Write one grain's flight and its two hops as a type of its own, without a `Painter`, and test it at 60, 120 and 144 Hz: height 34 px × W², time 0.12 s × |W|, landing on its place.
 - Find the three real photos item 3 needs, in the browser, and put their links in `RESEARCH.md` section 2.
 - Lay out the evidence sheet of item 1 with photo 01 and the film still, and answer FG1 to FG12 as far as the old plates allow.
-- Send the coordinator the row about `ortho_tilt`; do item 6 line by line.
+- Do item 6 line by line.
 
 ## Open questions
 
