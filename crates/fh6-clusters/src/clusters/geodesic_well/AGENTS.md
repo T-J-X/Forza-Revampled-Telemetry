@@ -95,6 +95,7 @@ A square lattice floor that runs off into black; one round, smooth dent in it; a
 |---|---|
 | Photos and plots | `D:\FH6\dashes\geodesic_well\references\` with `SOURCES.md` |
 | Board in force | `D:\FH6\dashes\geodesic_well\boards\R2_round2\R2.4\`: sheets `P2_R24_cockpit.png`, `P2_R24_hood.png` and `P2_R24_compact.png`, frames in `frames\`, the script in `sources\`. R2.3 lies beside it, R2 in the folder above |
+| Newest board, waiting for its yes | R2.6 beside it, with Lead · Design since 2026-12-22 23:24 UTC: the ring as a steel hoop with a glass light tube, steel wires for the floor, and rulings 144 to 146. `NOTE.md` there has every change; once it has its yes it replaces R2.4 on this page |
 | Its review | `D:\FH6\dashes\geodesic_well\boards\R2.2_review_orch-reviewers\FINDINGS.md`; on R2 `D:\FH6\dashes\geodesic_well\boards\R2_round2_review_orch-reviewers\FINDINGS.md` |
 | Plate preview, not used | `D:\FH6\dashes\geodesic_well\masters\plates\preview1\` |
 | Recipe | `tools/asset-forge/src/recipes/geodesic_well.rs` on the branch (`1c2787d8`, `21c0da0a`): ball, jewel, plate and the reference passes. On `main` it is empty |
