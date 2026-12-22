@@ -5,12 +5,13 @@
 //!   not the kit's parabola ([`fh6_kit::perspective::RoadCurve`]): on a 50 m bend three seconds
 //!   out the two part by metres.
 //! - **The stop** is where this much braking ends, v² / 2a.
-//! - **The road's camera** ([`COCKPIT`], [`HOOD`]) is the one board R4.1 is drawn with, fitted from
-//!   its paths and rungs to 0.06 px. It is the head-up display's own world, not the game's camera,
-//!   whose field of view the packet does not carry.
+//! - **The road's camera** ([`COCKPIT`], [`HOOD`]) is the one board R4.3 is drawn with, fitted from
+//!   its paths and rungs. It is the head-up display's own world, not the game's camera, whose field
+//!   of view the packet does not carry.
 //!
 //! World units are metres on flat ground: +x right, +z ahead, the car at the origin.
 use crate::common::adas_road::curvature;
+use fh6_kit::cluster::Gear;
 use fh6_kit::math::{finite_or, Vec3};
 use fh6_kit::perspective::Camera25;
 use fh6_kit::{Signals, Vec2};
@@ -20,13 +21,13 @@ const G: f32 = 9.806_65;
 /// How far ahead the path is drawn (seconds at the present speed), and where it starts to fade.
 const LOOKAHEAD_S: f32 = 3.0;
 const FADE_FROM_S: f32 = 1.5;
-/// Under this speed (m/s) there is no path to speak of, and the prediction leaves over
-/// [`FADE_OUT_S`] (seconds).
+/// Under this speed (m/s), and in reverse, there is no path to speak of, and the prediction leaves
+/// over [`FADE_OUT_S`] (seconds).
 const MIN_SPEED: f32 = 3.0;
 const FADE_OUT_S: f32 = 0.12;
 /// The highest speed (m/s) believed: 447 mph, more than any car in the game does. It keeps
 /// the path and the stop finite whatever the packet says.
-const MAX_SPEED: f32 = 200.0;
+pub(super) const MAX_SPEED: f32 = 200.0;
 /// The tightest path drawn (1/m): a 20 m radius. A spin asks for more than any road has.
 const MAX_BEND: f32 = 0.05;
 /// Lateral acceleration (g) that tells a turn while the packet's yaw rate reads exactly zero.
@@ -43,9 +44,9 @@ const MAX_SLIP_DEG: f32 = 90.0;
 pub(super) const HALF_WIDTH_M: f32 = 6.0;
 pub(super) const RUNGS_M: [f32; 5] = [12.0, 28.0, 52.0, 90.0, 150.0];
 
-/// The road's camera on board R41 (local px round the raised anchor).
-pub(super) const COCKPIT: Camera25 = camera(768.0, 10.93, 73.0);
-/// The road's camera on board R41H (local px round the hood anchor).
+/// The road's camera on the cockpit board (local px round the raised anchor).
+pub(super) const COCKPIT: Camera25 = camera(729.6, 10.93, 68.6);
+/// The road's camera on the bonnet board (local px round the hood anchor).
 pub(super) const HOOD: Camera25 = camera(810.0, 17.27, -124.0);
 
 /// A level camera `height` metres up, 73.6 m behind the car.
@@ -108,7 +109,11 @@ pub(super) struct Ahead {
 impl Ahead {
     /// Advances with this frame's signals.
     pub(super) fn update(&mut self, sig: &Signals, dt: f32) {
-        let speed = finite_or(sig.speed_ms, 0.0).clamp(0.0, MAX_SPEED);
+        let speed = if sig.gear == Gear::Reverse {
+            0.0
+        } else {
+            finite_or(sig.speed_ms, 0.0).clamp(0.0, MAX_SPEED)
+        };
         let step = finite_or(dt, 0.0).max(0.0) / FADE_OUT_S;
         if speed >= MIN_SPEED {
             self.arc = Arc { bend: bend(sig, speed) };
@@ -210,16 +215,16 @@ mod tests {
 
     #[test]
     fn the_cameras_draw_the_approved_boards() {
-        // Points read off R41_*.svg (frame 1440 x 600, raised anchor at 720, 355) and R41H_*.svg
+        // Points read off R43_*.svg (frame 1440 x 560, raised anchor at 720, 320) and R43H_*.svg
         // (frame 1760 x 400, hood anchor at 880, 220): the ends of the paths, and the rungs of the
         // straight road.
         let a = Arc { bend: -0.003_992 };
         let e = Arc { bend: 0.003_194 };
         let f = Arc { bend: 0.007_983 };
         for (cam, origin, arc, s, want) in [
-            (COCKPIT, (720.0, 355.0), a, 129.0, (593.4, 470.6)),
-            (COCKPIT, (720.0, 355.0), e, 156.0, (850.9, 465.6)),
-            (COCKPIT, (720.0, 355.0), f, 96.0, (887.5, 480.3)),
+            (COCKPIT, (720.0, 320.0), a, 129.0, (599.7, 429.1)),
+            (COCKPIT, (720.0, 320.0), e, 156.0, (844.4, 424.3)),
+            (COCKPIT, (720.0, 320.0), f, 96.0, (879.1, 438.3)),
             (HOOD, (880.0, 220.0), a, 129.0, (746.4, 167.0)),
             (HOOD, (880.0, 220.0), e, 156.0, (1018.2, 158.7)),
         ] {
@@ -228,15 +233,15 @@ mod tests {
             near(p.y + origin.1, want.1, 0.35, "y");
         }
         for (s, y, half) in [
-            (12.0, 526.0, 53.7),
-            (28.0, 510.6, 45.2),
-            (52.0, 494.8, 36.6),
-            (90.0, 479.3, 28.1),
-            (150.0, 465.5, 20.6),
+            (12.0, 481.7, 51.0),
+            (28.0, 467.1, 42.9),
+            (52.0, 452.1, 34.8),
+            (90.0, 437.3, 26.7),
+            (150.0, 424.2, 19.6),
         ] {
             let p = project(&COCKPIT, Arc::default(), s, HALF_WIDTH_M).expect("ahead of the camera");
             near(p.x, half, 0.2, "half width");
-            near(p.y + 355.0, y, 0.2, "rung");
+            near(p.y + 320.0, y, 0.2, "rung");
             assert!(RUNGS_M.contains(&s));
         }
     }
@@ -338,6 +343,18 @@ mod tests {
         }
         assert!(!a.animating());
         assert_eq!(a.stop_m(), None);
+        // Backing up at speed is no prediction either, though the packet's speed has no sign.
+        let mut a = settled(&driving(20.0));
+        for _ in 0..8 {
+            a.update(
+                &Signals {
+                    gear: Gear::Reverse,
+                    ..driving(8.0)
+                },
+                DT,
+            );
+        }
+        assert_eq!((a.strength(0.0), a.slip_deg()), (0.0, None));
     }
 
     #[test]

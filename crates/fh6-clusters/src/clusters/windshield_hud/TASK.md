@@ -2,6 +2,22 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
+## Where it stands, 2026-12-22 11:40 UTC (paused until 13:00 UTC for the usage reset)
+
+- Branch `claude/windshield-hud`, draft PR 172. It holds `claude/raised-placement` (PR 192, mine), which merges first, on the coordinator's ring. PR 176 (trail and keyline) goes in with the first push.
+- Passed: board R4.3, both views (R0, Lead · Design, 09:32 UTC). Smoked glass, black from 55 % at the crown to 84 % at the bottom, both views, and no compact layout (Lead · Design, 11:22 UTC). With the smoke the black patches go, and so do the black outlines of the gear, the speed, MPH and PREDICTED; the tape may keep its own.
+- Code, logic only: `ahead.rs` (camera now board R4.3), `tape.rs` (follows `LimiterStyle`), and new, **never compiled or tested yet**, `behind.rs` (the road driven, with the brake on it) and `depth.rs` (the slip of the planes, the light).
+- Glass plates: not passed. Look test 5 waits in the local card queue and needs nobody: both panes with the bottom light at 0.35, each with the ground edge 0.013 m and 0.026 m thick.
+
+Next, in this order:
+
+1. `cargo fmt --all -- --check`, merge `origin/main`, push without `[skip ci]`, and get `behind.rs` and `depth.rs` green on GitHub.
+2. Read the new `AGENTS.md`, `SKILLS.md` and `TASK.md` of this folder (on `main`, or in the worktree `project-folder-org-7c7149`) before the next render.
+3. Read look test 5: peak at most 0.35 and p95 at most 0.20 on every key, the bottom edge at 0.03 to 0.06. Pick the thickness beside photo 09 at 3x (the real ground edge is a band of 2.7 % of the glass width) and set `THICK` and `sill` in the recipe (today 0.013 and 1.0).
+4. Render the final keys, then Asset check, then Lead · Design at 1:1. No drawing code before that.
+5. Measure the gear (7:1) and the speed (4.5:1) again over plain white without outlines; put the smoke in the sixteen Penpot boards and take the patches and outlines out; show it once over the GT-R at 1:1 with the next post.
+6. `RESEARCH.md` and `README.md` from `claude/orch-apple-vision-54779c`, with the decisions of item 3, the housing section and the in-car finding.
+
 ## State on 2026-12-01
 
 - Status on `main`: ☐ not started; `mod.rs` draws the shared scaffold.

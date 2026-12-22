@@ -15,6 +15,16 @@ mod ahead;
     not(test),
     expect(dead_code, reason = "drawn once the glass plate passes its asset check")
 )]
+mod behind;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "drawn once the glass plate passes its asset check")
+)]
+mod depth;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "drawn once the glass plate passes its asset check")
+)]
 mod tape;
 
 use crate::common::scaffold::Scaffold;

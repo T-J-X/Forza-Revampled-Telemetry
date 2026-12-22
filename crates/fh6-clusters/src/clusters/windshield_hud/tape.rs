@@ -6,9 +6,10 @@
 //! while the revs build, thick with a light core at the shift, closed on the limiter. The bracket
 //! round the gear and the light in the glass's edge read the same stage, so every rev cue of the
 //! dash changes on the same frame (rev-limiter law RL2). One small piece flashes, in the gap
-//! between the halves and on the limiter alone ([`RevTape::flash`], RL13); at the shift the gap
-//! stays open and dark.
+//! between the halves and on the limiter alone ([`RevTape::flash`], RL13), in the style the driver
+//! chose; at the shift the gap stays open and dark.
 use crate::common::ShiftLights;
+use fh6_core::config::LimiterStyle;
 use fh6_kit::cluster::LIMITER_IN_PCT;
 use fh6_kit::math::finite_or;
 use fh6_kit::{Palette, Signals, Strobe, StrobeClock, Tokens};
@@ -60,18 +61,13 @@ impl RevTape {
         }
     }
 
-    /// Advances with this frame's signals. `reduced_flash` (`FrameInput::reduced_flash`) turns the
-    /// flash into the tokens' 2 Hz breath (RL14).
-    pub(super) fn update(&mut self, sig: &Signals, palette: &Palette, dt: f32, reduced_flash: bool) {
-        // The shared strip's own strobe belongs to its pods, which are never drawn.
+    /// Advances with this frame's signals. `style` (`FrameInput::limiter_style`) is how the driver
+    /// wants the limiter shown: the 10 Hz flash, a 2 Hz breath or a steady light (RL14).
+    pub(super) fn update(&mut self, sig: &Signals, palette: &Palette, dt: f32, style: LimiterStyle) {
         self.latch
-            .update_split(sig, sig.on_limiter, self.hysteresis_rpm, palette, 0.0, dt, false);
+            .update_split(sig, sig.on_limiter, self.hysteresis_rpm, palette, 0.0, dt, style);
         self.clock.update(sig.on_limiter, dt);
-        self.flash = match (sig.on_limiter, reduced_flash) {
-            (false, _) => 0.0,
-            (true, true) => Strobe::breath(self.clock.t()),
-            (true, false) => f32::from(u8::from(Strobe::LIMITER.lit(&self.clock))),
-        };
+        self.flash = Strobe::LIMITER.limiter_light(&self.clock, self.clock.t(), style);
         let (revs, hold) = reach(sig);
         self.half = match self.stage() {
             Stage::Revs => revs,
@@ -169,7 +165,7 @@ mod tests {
         palette: Palette,
         limiter: LimiterLatch,
         car: Signals,
-        reduced_flash: bool,
+        style: LimiterStyle,
     }
 
     impl Rig {
@@ -186,7 +182,7 @@ mod tests {
                     shift_rpm: effective_shift_rpm(limiter_rpm, shift_pct),
                     ..Signals::default()
                 },
-                reduced_flash: false,
+                style: LimiterStyle::Strobe,
             }
         }
 
@@ -200,7 +196,7 @@ mod tests {
                 on_limiter: self.limiter.update(rpm, self.car.limiter_rpm),
                 ..self.car
             };
-            self.tape.update(&sig, &self.palette, dt, self.reduced_flash);
+            self.tape.update(&sig, &self.palette, dt, self.style);
             self.tape.stage()
         }
 
@@ -293,24 +289,28 @@ mod tests {
     }
 
     #[test]
-    fn with_reduced_flash_the_piece_breathes_and_never_goes_out() {
-        // RL14.
-        let mut r = Rig::new(8700.0, 0.97);
-        r.reduced_flash = true;
-        r.at(r.car.shift_rpm);
-        assert_eq!(r.tape.flash(), 0.0, "dark at the shift");
-        let light: Vec<f32> = (0..120)
-            .map(|_| {
-                r.at(8700.0);
-                r.tape.flash()
-            })
-            .collect();
+    fn it_breathes_or_stays_lit_when_the_driver_asks_for_no_flash() {
+        // RL14: two seconds on the limiter in each of the two calm styles.
+        let light = |style| -> Vec<f32> {
+            let mut r = Rig::new(8700.0, 0.97);
+            r.style = style;
+            r.at(r.car.shift_rpm);
+            assert_eq!(r.tape.flash(), 0.0, "{style}: dark at the shift");
+            (0..120)
+                .map(|_| {
+                    r.at(8700.0);
+                    r.tape.flash()
+                })
+                .collect()
+        };
+        let breath = light(LimiterStyle::Breath);
         let floor = 1.0 - Strobe::REDUCED_FLASH_DEPTH;
-        assert!(light.iter().all(|f| (floor - 1.0e-4..=1.0).contains(f)), "{light:?}");
-        let step = light.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
+        assert!(breath.iter().all(|f| (floor - 1.0e-4..=1.0).contains(f)), "{breath:?}");
+        let step = breath.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
         assert!(step < 0.05, "no jump between two frames: {step}");
-        let peaks = light.windows(3).filter(|w| w[1] > w[0] && w[1] >= w[2]).count();
+        let peaks = breath.windows(3).filter(|w| w[1] > w[0] && w[1] >= w[2]).count();
         assert_eq!(peaks, 4, "2 Hz over two seconds");
+        assert!(light(LimiterStyle::Steady).iter().all(|&f| f == 1.0));
     }
 
     #[test]
