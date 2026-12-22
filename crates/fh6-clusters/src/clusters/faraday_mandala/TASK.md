@@ -2,9 +2,9 @@
 
 ## Now
 
-- Stage: board r13 has both its yeses; the new metal is code (v26); the lamp's picture and plate v23 are next, then one gate.
-- **Numbering:** the board this page called r12 is **r13**. r12 is the five-digit rpm (v25), drawn and built on 2026-12-22 before these pages arrived. "Rows marked r12" in the motion plan are r13's too.
-- On the branch: board r12, plate v22b and code v25 (`90e256ad`: the rpm of a car that revs past 10,000 stays in its window), green on GitHub at `6690997c` (run 51054214203, 1,775 tests), and `main` at `97d7bf02` merged in. `main` holds the scaffold, its four goldens and the prebuilt studio maps.
+- Stage: board r13 has both its yeses, the new metal is code (v26), and the lamp's picture, plate v23 and the brim are rendered. They wait for Tools · Asset check and for Lead · Design's stage 4; then one gate.
+- **Numbering:** r12 is the five-digit rpm (v25). The metal, the rig and the brim are board **r13**.
+- On the branch: board r13, plate v23 and code v26. `main` holds the scaffold, its four goldens and the prebuilt studio maps.
 - Item 1 is closed: the flash audit over a bounce passes in Strobe (5% and 8%), Breath and Steady (`HANDOVER.md`, "Limiter hold").
 - **Orchestrator · Abstract, 2026-12-22 12:32: items 2 to 4 go in before the READY, on six terms.** (1) Board r13 gets its R0, then the one of Lead · Design, before the panorama and the plate, with the PRE-CHECK output. (2) At 5,200 rpm the net holds over half of the light at 10, 42 and 100% throttle, and no grey glint makes balls of the cells: black with one small dot, as in the photograph. (3) The squares at 3,000 rpm are separate sharp marks, as in Fig. 1b, never woven cloth. (4) Over the twelve-fold the gear is still read first, shown at glance size. (5) One round: the acrylic, the brim as variant B, the family's shift colour on every car (rule F, from the kit's `with_family_shift` once it is on `main`) and every other visible change stand on this board; after R0 nothing opens again. (6) v25 needs no more proof: its pictures stay as the "before".
 - Lead · Design, question 271, the same day: the acrylic is a yes (black when off, satin, no speckle), and the brim goes on the board as variant B beside the fade: 3 px of the lip's chrome, one glint on the key's side, never a closed bright ring.
@@ -12,7 +12,7 @@
 
 ## Next action
 
-Choose the lamp's picture from the third sheet (`renders\2026-12-22_lamp-head\`), put its drawing and seed into the recipe, and run the final card job once: lamp, plate v23 and brim. Then PRE-CHECK, Tools · Asset check, and Lead · Design's stage 4 with the pictures it named (the lamp beside its 1024 px base; squares, cruise and held shift at 1:1 and 3x; the hood at 0.68).
+Read the verdicts on the lamp's picture and plate v23 (`asset-check\INBOX.md`, `mail\FaradayMandala.md`). While they are open: the full picture sets, the measurements and the bench on the head that carries the plate. Then the goldens twice and the READY.
 
 ## Left, in order
 
@@ -33,7 +33,7 @@ Done when: P1 is posted and R0 is yes, with a yes or no on the brim.
 
 ### 3. Panorama and plate v23
 Lane: the 3070, a review
-The lamp the metal mirrors first, then one plate with every change of the Blender plan. The etch leaves the band. The recipe is written.
+Rendered on 2026-12-22, 15:40 to 15:41 UTC: the lamp's picture, plate v23 and the brim. The numbers are in `HANDOVER.md`, "The metal drawn anew"; the request is in `asset-check\INBOX.md`.
 Done when: Tools · Asset check says PASS on both, with FG1 to FG12 answered, and Lead · Design passes stage 4.
 - Done: no
 
