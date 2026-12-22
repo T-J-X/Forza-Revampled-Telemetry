@@ -16,6 +16,7 @@ pub mod shift_sim;
 pub mod telemetry;
 pub mod theme;
 pub mod trail;
+pub mod trip;
 pub mod udp;
 pub mod visibility;
 
@@ -35,5 +36,6 @@ pub use shift_learn::{
 pub use telemetry::FH6TelemetryData;
 pub use theme::{ClusterTheme, ParseClusterThemeError};
 pub use trail::WorldMapTrailBuffer;
+pub use trip::{TripComputer, TripTotals};
 pub use udp::{TelemetryEngine, TelemetryFrame, TelemetryReader};
 pub use visibility::{HideReason, Visibility, VisibilityController, VisibilityInputs};

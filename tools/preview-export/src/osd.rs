@@ -7,6 +7,7 @@ use crate::cluster::{inline_html, PAGE_CSS};
 use crate::{rel, Result, DT, H, MAX_GLYPH_PASSES, THUMB_FACTOR, W};
 use fh6_clusters::common::charm::{CharmDecl, CharmLane, Pendant};
 use fh6_clusters::registry;
+use fh6_clusters::review::trip_so_far;
 use fh6_core::{AppConfig, CarDatabase, CharmId, ClusterTheme, ColorMode, LimiterStyle, LogoZone, ScrimFit};
 use fh6_gpu::GpuContext;
 use fh6_kit::scrim::Wash;
@@ -15,8 +16,8 @@ use fh6_kit::{Cluster, FontChoice, FrameInput, Kit, Layout, Logo, Palette, Signa
 use fh6_osd::model::{self, RowId, Tab};
 use fh6_osd::nav::{NavInput, DOWN, LB, RB, RIGHT, VIEW};
 use fh6_osd::{
-    draw, ConfigOnlyFit, FixedRevs, Frame, LiveDynoGenerator, LiveStatus, OsdHost, RevsBackend as _, RevsEdit,
-    RevsMode, RevsView,
+    draw, ConfigOnlyFit, DynoShow, FixedRevs, Frame, LiveDynoGenerator, LiveStatus, OsdHost, RevsBackend as _,
+    RevsEdit, RevsMode, RevsView,
 };
 use std::fmt::Write as _;
 use std::path::Path;
@@ -473,11 +474,39 @@ const STATES: &[OsdState] = &[
     },
     OsdState {
         name: "37_limiter_light_breath",
-        caption: "Cluster tab · Limiter light at 2 Hz breath (reduced flash); never off",
+        caption: "Cluster tab · Limiter light at 2 Hz breath: the live view holds the dash on its limiter",
         drive: false,
         setup: |h, c| {
             c.limiter_style = LimiterStyle::Breath;
             revs_state(h, c, review_car(true), RowId::LimiterStyle)
+        },
+    },
+    OsdState {
+        name: "38_limiter_light_strobe",
+        caption: "Cluster tab · Limiter light at 10 Hz strobe, in its lit half: the live view holds the dash on its limiter",
+        drive: false,
+        setup: |h, c| revs_state(h, c, review_car(true), RowId::LimiterStyle),
+    },
+    OsdState {
+        name: "39_limiter_light_none",
+        caption: "Cluster tab · Limiter light on a dash whose limiter never flashes: its help line says so",
+        drive: false,
+        setup: |h, c| {
+            c.cockpit_hud_style = ClusterTheme::AmgMbuxSupersport;
+            h.open(c, View::Cockpit, c.cockpit_anchor_x as f32);
+            revs_state(h, c, review_car(true), RowId::LimiterStyle)
+        },
+    },
+    OsdState {
+        name: "40_cluster_face_light",
+        caption: "Cluster tab · a dash that copies a car's lit dial: its Face light row (Real, Dim or Dark), set to Dark",
+        drive: false,
+        setup: |h, c| {
+            c.cockpit_hud_style = ClusterTheme::T50Floodlit;
+            c.face_light = fh6_core::FaceLight::Dark;
+            h.open(c, View::Cockpit, c.cockpit_anchor_x as f32);
+            focus(h, c, Tab::Cluster, RowId::FaceLight);
+            Duration::ZERO
         },
     },
 ];
@@ -661,7 +690,8 @@ impl Live {
     /// cluster got (the OSD's own `update` or `settle`).
     fn tick(&mut self, tokens: &Tokens, cfg: &AppConfig, then: impl FnOnce(&FrameInput<'_>)) {
         let data = self.dyno.tick(DT);
-        let signals = self.smoother.update(&data, cfg, tokens, DT);
+        let mut signals = self.smoother.update(&data, cfg, tokens, DT);
+        signals.trip = trip_so_far(&data);
         let input = FrameInput {
             telemetry: &data,
             signals: &signals,
@@ -735,8 +765,14 @@ pub fn render_all(
         let live_logo = if host.revs() == RevsView::NoCar { &no_logo } else { logo };
         let mut live = Live::new(ctx, kit, tokens, assets, cars, live_logo, &cfg, view, charm_override);
         // As the overlay does: the dyno runs on the current car's revs, near the top while a
-        // revs row has focus.
-        live.dyno.set_engine(host.dyno_engine(), host.revs_focused(&cfg));
+        // revs row has focus and on the limiter while the Limiter light row has it. That row is
+        // rendered 0.73 s after a press: from the other light to this one, on the limiter at once.
+        let show = host.dyno_show(&cfg);
+        if let DynoShow::Limiter(style) = show {
+            live.dyno
+                .set_engine(host.dyno_engine(), DynoShow::Limiter(style.step(1)));
+        }
+        live.dyno.set_engine(host.dyno_engine(), show);
         let palette = live.palette;
         let base = Layout::from_config(&cfg, tokens, view, (W, H));
         for i in 0..45 {

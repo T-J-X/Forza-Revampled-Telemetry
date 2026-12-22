@@ -31,6 +31,7 @@ A reading is **late** when it is more than one display frame behind the telemetr
 | Rpm or speed on a hand or ribbon | The token spring. Rpm adds feed-forward, which keeps it under one 60 Hz frame behind at 6,000 rpm/s. It may rest on the peak of a limiter bounce. It never passes the data | `anim.rs`, test `feed_forward_removes_ramp_lag`; `porsche_analog/readout.rs`; `common/tach.rs`, `approach` |
 | Rpm on a lit scale | None needed: light has no inertia. A limiter hold is allowed | six built dashes draw it raw (reference section 3) |
 | Digits | `Hysteresis` on the raw value: speed 0.6; rpm 100; power 1%, at least 3 hp; boost 0.3 psi | token `speedDisplay`; CLUSTER_PROMPT, "Hold every readout's digits" |
+| A figure that follows a pedal or another raw input | At most four readings a second; 0 and 100 show at once | SimInputTrace, 2026-12-22: a brake figure that changed on nearly every frame could not be read, and it flashed |
 | Power and boost on a hand or arc | `Smoothed`, 0.10 s. The figure beside it holds the raw value, as the row above says; PorscheAnalog's figure takes the smoothed one, so do not copy that | `porsche_analog/mod.rs`; `valkyrie_lmp1/mod.rs`, `POWER_TAU` |
 | G, slip, rpm rate | 60, 80 and 40 ms, already applied in `Signals`. Add no second filter; a G ball has its token spring on top | `cluster.rs`, `SignalSmoother` |
 

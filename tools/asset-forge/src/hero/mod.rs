@@ -20,6 +20,7 @@
 //! - [`look`]: `asset-forge hero-scene`, trials of lights, finishes and edges with no build.
 //! - [`sdxl`] and [`texture`]: ComfyUI graphs (txt2img, refiner, ControlNet, seamless, detail
 //!   pass) and the per-material prompt cookbook.
+//! - [`tile`]: joining a texture's wrap, and the test a tile passes before it is filed.
 pub mod bpy;
 pub mod demo;
 pub mod frame;
@@ -34,6 +35,7 @@ pub mod sdxl;
 pub mod ship;
 pub mod smoke;
 pub mod texture;
+pub mod tile;
 
 use crate::error::{io_err, Result};
 use crate::img::{self, Img};
