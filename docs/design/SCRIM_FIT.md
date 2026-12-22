@@ -65,7 +65,7 @@ A plate that would end within 60 px of the screen's bottom edge runs off it with
 | "CarbonFrosted", "CarbonGloss" | the lit carbon plate below |
 | "CarbonShadow" | the frosted plate, with a soft shadow round it on the cabin: 10 px down, sigma 20, black at 0.62. It lifts the plate off the cabin without a dark halo (TJX, 2026-12-22: "Do one also with shadow that's tamw") |
 | "BlackOled" | the outline in plain `#000000`, a screen that is off: no carbon, no edge light |
-| "SoftShadow" | no plate, only black that is opaque over the outline and fades out within about 90 px of it (sigma 16), at the same distance all round, the arched lip included. It goes to the kit as one pool (`Pool::Arched`). Below 100% its edge is tighter (§2c) |
+| "SoftShadow" | no plate, only black that is opaque over the outline and fades out within about 90 px of it (sigma 16), at the same distance all round, the arched lip included. It goes to the kit as one pool (`Pool::Arched`). Below 100% it ends at the outline of a car with a fit (§2c) |
 
 "Dome" and "Off" are in the same row. Below 100% opacity the car's display is only dimmed: every finish is then the same plain black with a soft edge (§2c, "Over a dimmed display"). Off covers nothing.
 
@@ -106,7 +106,7 @@ In the cockpit of a car with a fit, a dash is set into the opening instead of fl
 
 **Over a dimmed display** (any finish below 100%, and the dome; TJX, 2026-12-22: "sometimes we just dim the original display or dash cluster in place of mine it might need oiled background / housing with some bevel like carbon or other material or it might flow nice without", where "oiled" is read as OLED)
 - The dash keeps its own size and place, and its ground stays under it at full strength, at every opacity: its glass, the glass round its dials, or its own case. A dash that flows well with nothing behind it says so in its row (`Row::bare_when_dimmed`); on the plate it stands on its glass all the same.
-- The cover is plain black with a soft edge (the "SoftShadow" pool, tighter here: sigma 9, half gone 4 px past the outline, gone at 32 px, so that it ends at the car's hood and leaves a light cowl alone): no carbon and no fasteners, whatever the finish. The dome stays the dome.
+- The cover is plain black with a soft edge (the "SoftShadow" pool). In a car with a fit it ends at the plate's outline, so that no smudge lies on a light cowl (Lead · Design, 2026-12-22): sigma 5, half gone 10 px inside the outline, gone 8 px past it. In a car with no fit it keeps the wide soft end. No carbon and no fasteners, whatever the finish. The dome stays the dome.
 - No numeral or hand of the car can be read beside a dash that is narrower than the car's display. So the driver's 1 to 99% runs from 95% black to all of it (`fh6_core::binnacle::dimmed`), and the setting changes little there. The stencil knows the binnacle, not each dial in it, so the whole cover gets that black. On the five measured cars the best lit digit keeps at most 1.34:1 through the glance blur at 70% black, 1.06:1 at 90% (the Subaru's sunlit dial can still be read up close) and 1.03:1 at 95%.
 - Under a head-up dash the opacity stays the driver's own: nothing stands in front of the display there.
 

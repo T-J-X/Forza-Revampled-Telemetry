@@ -861,16 +861,18 @@ pub const SOFT_SIGMA: f32 = 16.0;
 /// the outline 0.6% is left of what lies under it, and of a dial, which lies further in, next to
 /// nothing.
 pub const SOFT_REACH: f32 = 2.5 * SOFT_SIGMA;
-/// Softness of its edge over a display that is only dimmed: it ends at the car's own hood, like the
-/// shade under it, and leaves a light cowl alone.
-pub const DIM_SIGMA: f32 = 9.0;
-/// How far the dimming reaches past the plate's outline before it is half gone. The outline keeps a
-/// margin of 24 px round the dials (`OemGaugeMarginPx`), where this is at its full strength again.
-pub const DIM_REACH: f32 = 4.0;
+/// Softness of its edge over a display that is only dimmed, in a car whose own outline is known
+/// ([`ScrimFit::learned`]): it ends at that outline, so that no smudge lies on a light cowl
+/// (Lead · Design, 2026-12-22).
+pub const DIM_SIGMA: f32 = 5.0;
+/// How far inside the outline the dimming is half gone there. The outline keeps a margin of 24 px
+/// round the dials (`OemGaugeMarginPx`), where it is at its full strength again.
+pub const DIM_INSET: f32 = 10.0;
 
 /// The whole of [`ScrimStyle::SoftShadow`]: the plate in black with a soft edge, its arched lip
-/// included, opaque at the fit's opacity over every factory dial. Below full strength the edge is
-/// tighter ([`DIM_SIGMA`]). `None` for the other styles and when nothing shows.
+/// included, opaque at the fit's opacity over every factory dial. Below full strength it ends at the
+/// outline of a car that has its own ([`DIM_SIGMA`]). `None` for the other styles and when nothing
+/// shows.
 #[must_use]
 pub fn soft_plate(fit: &ScrimFit, layout: &Layout) -> Option<Pool> {
     if fit.style != ScrimStyle::SoftShadow || !fit.visible() {
@@ -894,14 +896,14 @@ pub fn soft_plate(fit: &ScrimFit, layout: &Layout) -> Option<Pool> {
         let (x, y) = fit.to_local((x, y));
         layout.to_target(vec2(x, y))
     };
-    let (sigma, g) = if fit.opacity < 1.0 {
-        (DIM_SIGMA, DIM_REACH)
+    let (sigma, g) = if fit.opacity < 1.0 && fit.learned {
+        (DIM_SIGMA, -DIM_INSET)
     } else {
         (SOFT_SIGMA, SOFT_REACH)
     };
     Some(Pool::Arched {
         rect: Rect::from_points(at(x0 - g, y0 - g), at(x1 + g, y1 + g)),
-        radius: (corner + g) * k,
+        radius: (corner + g).max(0.0) * k,
         rise: rise * k,
         sigma: sigma * k,
         alpha: fit.opacity,
@@ -1478,8 +1480,12 @@ mod tests {
     }
 
     #[test]
-    fn the_dimming_is_whole_over_every_dial_and_ends_at_the_hood() {
-        for shapes in [Stencil::reference_plate(), Stencil::EMPTY] {
+    fn the_dimming_is_whole_over_every_dial_and_ends_at_a_known_outline() {
+        // Gone just past the outline the scrim has learned; soft round the board of a car with no fit.
+        for (shapes, end) in [
+            (Stencil::reference_plate(), 8.0),
+            (Stencil::EMPTY, SOFT_REACH + 3.0 * SOFT_SIGMA),
+        ] {
             let cfg = AppConfig {
                 oem_dash_style: ScrimStyle::SoftShadow,
                 oem_dash_opaque_pct: 70,
@@ -1493,8 +1499,8 @@ mod tests {
                 let ray = Vec2::from_angle(deg(4.0 * i as f32));
                 let dial = black.alpha_at(off_the_outline(&fit, ray, -cfg.oem_gauge_margin_px));
                 assert!(dial > 0.99 * fit.opacity, "{} degrees: {dial}", 4 * i);
-                let hood = black.alpha_at(off_the_outline(&fit, ray, 32.0));
-                assert!(hood < 0.01, "{} degrees: {hood}", 4 * i);
+                let past = black.alpha_at(off_the_outline(&fit, ray, end));
+                assert!(past < 0.01, "{} degrees: {past}", 4 * i);
             }
         }
     }
