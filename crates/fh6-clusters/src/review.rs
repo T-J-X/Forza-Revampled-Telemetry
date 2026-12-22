@@ -6,6 +6,7 @@
 //! race page ([`RACE_PAGE`]) is also reviewed on the same four states in a race
 //! ([`RACE_STATES`], [`Driver::settle_race`]): on the grid, then three moments of lap 3 of a
 //! 3.2 km circuit after a whole lap 2 that the dash can take as its reference.
+use fh6_core::shift_learn::{LearnedRevs, RevOverrides};
 use fh6_core::theme::ClusterTheme;
 use fh6_core::{AppConfig, FH6TelemetryData};
 use fh6_kit::{CarRevs, Cluster, FontChoice, FrameInput, LimiterStyle, Logo, Palette, SignalSmoother, Tokens, View};
@@ -462,6 +463,141 @@ pub fn held_sequence_frame(i: u32, limiter_rpm: f32) -> FH6TelemetryData {
     }
 }
 
+/// A named stretch of the car-aware revs sequence ([`revs_sequence_frame`]), `start..end`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RevsPhase {
+    /// Short name, used in the export's key.
+    pub name: &'static str,
+    /// Its first frame.
+    pub start: u32,
+    /// The frame after its last.
+    pub end: u32,
+}
+
+/// Frames in the car-aware revs sequence (60 Hz, 3.2 s).
+pub const REVS_SEQUENCE_FRAMES: u32 = 192;
+/// The holds of the car-aware revs sequence, in order. Each is at least 24 frames, more than the
+/// 21 the flash audit needs to see everything above 3 Hz (RL13).
+pub const REVS_PHASES: [RevsPhase; 6] = [
+    RevsPhase {
+        name: "below_shift",
+        start: 12,
+        end: 36,
+    },
+    RevsPhase {
+        name: "at_shift",
+        start: 38,
+        end: 62,
+    },
+    RevsPhase {
+        name: "under_limiter",
+        start: 64,
+        end: 88,
+    },
+    RevsPhase {
+        name: "limiter",
+        start: 90,
+        end: 120,
+    },
+    RevsPhase {
+        name: "top_gear_past_shift",
+        start: 136,
+        end: 160,
+    },
+    RevsPhase {
+        name: "top_gear_limiter",
+        start: 162,
+        end: 192,
+    },
+];
+/// The review car's real limiter: its learned cut (rpm).
+pub const REVS_CUT_RPM: f32 = 9000.0;
+/// The review car's shift point: the driver's own, the same in every gear (rpm).
+pub const REVS_SHIFT_RPM: f32 = 8500.0;
+/// The review car's learned top gear.
+pub const REVS_TOP_GEAR: u8 = 6;
+/// The review car's ordinal: `preview-export`'s default car, whose logo the renders show.
+pub const REVS_CAR_ORDINAL: i32 = 3667;
+
+/// The car of the revs sequence. Its limiter and its six gears are learned; its shift point is
+/// the driver's own, so it holds in the top gear too (a learned table has no point there, and the
+/// automatic one sits just under the limiter). Simulated: its numbers are not measured in the game.
+#[must_use]
+pub fn revs_car() -> CarRevs {
+    CarRevs {
+        car_ordinal: REVS_CAR_ORDINAL,
+        overrides: RevOverrides {
+            shift_rpm: Some(REVS_SHIFT_RPM),
+            ..RevOverrides::default()
+        },
+        learned: LearnedRevs {
+            car_ordinal: REVS_CAR_ORDINAL,
+            cut_rpm: REVS_CUT_RPM,
+            max_gear_seen: REVS_TOP_GEAR,
+            top_gear: REVS_TOP_GEAR,
+            revision: 1,
+            ..LearnedRevs::default()
+        },
+    }
+}
+
+/// Frame `i` of the car-aware revs sequence, for a car whose packet says `EngineMaxRpm` is
+/// `engine_max_rpm` (its real limiter stays [`REVS_CUT_RPM`]). A full-throttle pull in 4th, then
+/// the holds of [`REVS_PHASES`]: just below the shift point, just past it, close under
+/// the limiter, on the limiter; an upshift into the top gear, and there the same two holds past
+/// the shift point and on the limiter. Feed it with [`Driver::with_revs`] and [`revs_car`].
+#[must_use]
+pub fn revs_sequence_frame(i: u32, engine_max_rpm: f32) -> FH6TelemetryData {
+    let i = i.min(REVS_SEQUENCE_FRAMES - 1);
+    let even = i.is_multiple_of(2);
+    let ramp = |from: f32, to: f32, start: u32, end: u32| {
+        let t = ((i as f32 - start as f32) / (end as f32 - start as f32)).clamp(0.0, 1.0);
+        from + (to - from) * t * t * (3.0 - 2.0 * t)
+    };
+    let hold = |rpm: f32| if even { rpm - 30.0 } else { rpm + 30.0 };
+    let bounce = if even { 8990.0 } else { 8940.0 };
+    let (rpm, gear, mph, throttle, g_long) = match i {
+        0..=11 => (ramp(6500.0, 8350.0, 0, 11), 4, ramp(110.0, 126.0, 0, 11), 1.0, 0.5),
+        12..=35 => (hold(8400.0), 4, 126.5, 0.9, 0.2),
+        36..=37 => (ramp(8430.0, 8590.0, 35, 38), 4, 127.0, 1.0, 0.3),
+        38..=61 => (hold(8590.0), 4, 128.0, 0.9, 0.2),
+        62..=63 => (ramp(8620.0, 8790.0, 61, 64), 4, 128.5, 1.0, 0.3),
+        64..=87 => (hold(8790.0), 4, 129.0, 0.9, 0.2),
+        88..=89 => (ramp(8820.0, 8960.0, 87, 90), 4, 129.5, 1.0, 0.3),
+        90..=119 => (bounce, 4, 130.0, 1.0, 0.05),
+        120..=122 => (ramp(8900.0, 7000.0, 120, 122), REVS_TOP_GEAR, 130.5, 0.25, -0.05),
+        123..=135 => (
+            ramp(7000.0, 8760.0, 123, 135),
+            REVS_TOP_GEAR,
+            ramp(131.0, 150.0, 123, 135),
+            1.0,
+            0.4,
+        ),
+        136..=159 => (hold(8790.0), REVS_TOP_GEAR, 150.5, 0.9, 0.2),
+        160..=161 => (ramp(8820.0, 8960.0, 159, 162), REVS_TOP_GEAR, 151.0, 1.0, 0.3),
+        _ => (bounce, REVS_TOP_GEAR, 151.5, 1.0, 0.05),
+    };
+    let speed = mph * MPH_TO_MS;
+    FH6TelemetryData {
+        is_race_on: 1,
+        timestamp_ms: i.saturating_mul(16).saturating_add(16),
+        engine_max_rpm,
+        engine_idle_rpm: IDLE_RPM,
+        current_engine_rpm: rpm,
+        speed_ms: speed,
+        velocity_z: speed,
+        acceleration_x: 0.05 * G,
+        acceleration_z: g_long * G,
+        angular_velocity_y: 0.05 * G / speed,
+        power_watts: 310_000.0 * throttle * (rpm / REVS_CUT_RPM),
+        boost_psi: 18.0 * throttle - 2.0,
+        gear,
+        accel: (throttle * 255.0).round() as u8,
+        car_ordinal: REVS_CAR_ORDINAL,
+        ..Default::default()
+    }
+}
+
 /// What a [`Driver`] passes to every `update` besides the telemetry.
 #[derive(Debug, Clone, Copy)]
 pub struct DriveContext<'a> {
@@ -636,6 +772,39 @@ mod tests {
         assert_eq!(after.gear, 4);
         assert!(after.current_engine_rpm < 6500.0);
         assert_eq!(sequence_frame(500).gear, sequence_frame(59).gear);
+    }
+
+    #[test]
+    fn the_revs_sequence_holds_each_state_it_names() {
+        let (cfg, tokens, revs) = (AppConfig::default(), Tokens::default(), revs_car());
+        // The packet's EngineMaxRpm is right, then 8% above the real limiter.
+        for engine_max in [REVS_CUT_RPM, 1.08 * REVS_CUT_RPM] {
+            let mut smoother = SignalSmoother::new();
+            for i in 0..REVS_SEQUENCE_FRAMES {
+                let data = revs_sequence_frame(i, engine_max);
+                let s = smoother.update_with_revs(&data, &cfg, &tokens, &revs, SEQUENCE_DT);
+                let Some(phase) = REVS_PHASES.iter().find(|p| (p.start..p.end).contains(&i)) else {
+                    continue;
+                };
+                let past_shift = s.rpm >= s.shift_rpm;
+                let want = match phase.name {
+                    "below_shift" => (false, false, false),
+                    "at_shift" | "under_limiter" => (true, false, false),
+                    "limiter" => (true, true, false),
+                    "top_gear_past_shift" => (true, false, true),
+                    _ => (true, true, true),
+                };
+                assert_eq!(
+                    (past_shift, s.on_limiter, s.no_shift_cue),
+                    want,
+                    "{engine_max} frame {i}"
+                );
+            }
+        }
+        assert!(REVS_PHASES
+            .iter()
+            .all(|p| p.end - p.start >= 21 && p.end <= REVS_SEQUENCE_FRAMES));
+        assert!(REVS_PHASES.windows(2).all(|w| w[0].end <= w[1].start));
     }
 
     #[test]

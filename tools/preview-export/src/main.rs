@@ -24,6 +24,12 @@
 //! limiter states (`h1_shift_held`, `h2_limiter_held`) and the 96-frame held sequence
 //! (`held_sequence/`). These are extra review renders; the four golden states are unchanged.
 //!
+//! `--revs-motion` with `--cluster NAME` writes only the car-aware revs sequence
+//! (`fh6_clusters::review::revs_sequence_frame`: a car with a learned limiter, shift point and
+//! top gear) to `<out>/<Name>/revs_motion/`: every frame for a packet whose `EngineMaxRpm` is the
+//! car's real limiter, the middle of each hold for one that says 8% more, and `key.csv` with
+//! each frame's rev signals.
+//!
 //! `--max-rpm RPM` sets the review car's `EngineMaxRpm` (default 8,700, the golden review car)
 //! for a low- or high-rpm car: every state's rpm scale with it, and the output goes to
 //! `mockups/max-rpm-<RPM>/` unless `--out` says otherwise.
@@ -98,6 +104,8 @@ struct Args {
     max_rpm: f32,
     /// The driver's limiter style (`--limiter-style`; default Strobe, the golden one).
     limiter_style: LimiterStyle,
+    /// Only the car-aware revs sequence of `--cluster` (`--revs-motion`).
+    revs_motion: bool,
 }
 
 /// `EngineMaxRpm` of the review car every golden state uses.
@@ -132,6 +140,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
         fonts: false,
         max_rpm: REVIEW_MAX_RPM,
         limiter_style: LimiterStyle::Strobe,
+        revs_motion: false,
     };
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -144,6 +153,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
             "--backdrop" => args.backdrop = Some(PathBuf::from(it.next().ok_or("--backdrop needs a value")?)),
             "--osd" => args.osd = true,
             "--no-timing" => args.no_timing = true,
+            "--revs-motion" => args.revs_motion = true,
             "--osd-state" => {
                 args.osd = true;
                 args.osd_state = Some(it.next().ok_or("--osd-state needs a name")?);
@@ -170,7 +180,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
             }
             "-h" | "--help" => {
                 println!(
-                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME] [--frames N] [--out DIR] [--backdrop PNG] [--car ORDINAL] [--max-rpm RPM] [--limiter-style strobe|breath|steady] [--logo-zone Brand|Name|Both] [--no-assets]"
+                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME] [--frames N] [--out DIR] [--backdrop PNG] [--car ORDINAL] [--max-rpm RPM] [--revs-motion] [--limiter-style strobe|breath|steady] [--logo-zone Brand|Name|Both] [--no-assets]"
                 );
                 std::process::exit(0);
             }
@@ -289,6 +299,13 @@ fn run() -> Result<()> {
     let logo = car_logo(&ctx, &mut kit, &asset_dir, cars.as_ref(), car).with_zone(args.logo_zone);
     if args.logo_zone != LogoZone::Brand {
         println!("logo zone: {} (the custom name {DRIVER_NAME:?})", args.logo_zone);
+    }
+    if args.revs_motion {
+        let name = args.cluster.as_deref().ok_or("--revs-motion needs --cluster NAME")?;
+        if args.other_limiter_style() {
+            return Err("--revs-motion renders the Strobe limiter only; leave out --limiter-style".into());
+        }
+        return cluster::run_revs(&ctx, &mut kit, &tokens, assets, &out, name, &logo);
     }
     if let Some(name) = args.cluster.as_deref() {
         return cluster::run(
