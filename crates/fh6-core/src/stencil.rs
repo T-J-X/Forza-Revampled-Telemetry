@@ -464,14 +464,24 @@ mod tests {
     }
 
     #[test]
-    fn at_most_four_shapes() {
+    fn shapes_past_the_cap_are_dropped() {
         let c = GaugeShape::Circle {
             cx: 0.0,
             cy: 0.0,
             r: 1.0,
         };
-        let s = Stencil::from_shapes(&[c; 6]);
-        assert_eq!(s.shapes().len(), MAX_SHAPES);
+        let full = Stencil::from_shapes(&[c; MAX_SHAPES]);
+        assert_eq!(full.shapes().len(), MAX_SHAPES, "a full stencil keeps every shape");
+        let over = Stencil::from_shapes(&[c; MAX_SHAPES + 2]);
+        assert_eq!(over, full, "the list stops at the cap");
+        let mut s = full;
+        assert!(!s.push(c), "a push past the cap says so");
+        let json = serde_json::to_string(&vec![c; MAX_SHAPES + 2]).unwrap();
+        assert_eq!(
+            serde_json::from_str::<Stencil>(&json).unwrap(),
+            full,
+            "and so does a load"
+        );
     }
 
     #[test]
