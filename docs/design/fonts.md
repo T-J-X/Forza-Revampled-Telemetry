@@ -133,7 +133,7 @@ let rpm = TextStyle::new(faces.figures, 44.0).tabular().tracking(fit);
 - The user's font choice still wins: when `input.fonts.display` differs from the display role a dash saw in `new()`, it uses that face for numerals (`docs/kit/README.md`, section 13).
 - **Tabular fit:** the kit's tabular cell is 0.60 em for every face. `Fonts::tabular_fit_tracking(font, air)` returns the extra tracking that fits the face's widest digit (0 for most faces; 0.32 em for Unbounded 600, 0.33 for Audiowide, 0.24 for Monoton, 0.56 for Syne 800, measured from the font tables). The sheets print it per face.
 - **Atlas budget:** each face a dash resolves rasterises its preload set (about 100 glyphs, roughly 0.35 Mtexel) into the shared 2048 x 4096 atlas. Keep a dash at six faces or fewer, counting the token roles it also uses.
-- **Load cost:** the pack loads in about 2 s (release, 175 faces, kerning measured on up to 8 threads), the same as the 85-face pack took on one thread before. Glyphs are rasterised only for faces a dash uses.
+- **Load cost:** the pack loads in about 2 s (release, 176 faces, kerning measured on up to 8 threads), the same as the 85-face pack took on one thread before. Glyphs are rasterised only for faces a dash uses.
 
 ## Review
 
