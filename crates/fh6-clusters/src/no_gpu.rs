@@ -1,6 +1,10 @@
 //! Test support: a real dash driven through its own `update` on wgpu's no-op backend, with no GPU,
 //! fonts or assets, for unit tests that read a dash's private state (`tests/dash_gates.rs` checks
 //! what every dash draws in the same way).
+#![allow(
+    clippy::expect_used,
+    reason = "test harness: a setup step that fails should stop the test with its message"
+)]
 use crate::registry;
 use crate::review::{
     held_sequence_frame, DriveContext, Driver, HELD_LIMITER_FRAMES, HELD_SEQUENCE_FRAMES, SEQUENCE_DT,
