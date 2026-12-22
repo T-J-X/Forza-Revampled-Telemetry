@@ -25,7 +25,7 @@ bash ~/Documents/Dash_Tools/bin/gh-check.sh --goldens --pictures <an empty folde
 
 It asks for the run (`gh workflow run goldens.yml --ref <branch>`), waits and prints the verdict. The run does three things on one machine:
 
-1. **Twice:** your branch draws every picture two times. The bytes must be the same.
+1. **Twice:** your branch draws every picture two times, the second time with the dashes in another order. The bytes must be the same.
 2. **Check:** where git holds other bytes for a picture, the test compares the two within its own tolerance.
 3. **Main:** `main`'s code is built in the same place and draws them too. A picture whose bytes your branch changes must be in git with exactly the new bytes. So a change in shared code can no longer move another dash's picture unnoticed.
 
@@ -37,6 +37,37 @@ It asks for the run (`gh workflow run goldens.yml --ref <branch>`), waits and pr
 | `unstable` | the picture depends on something that is not the state (time, a random seed, the order of threads): fix that |
 | `gone` | a golden in git that nothing draws any more: delete it with the code that drew it |
 | "older than main's own code" | an old drift within the tolerance, not yours: leave it alone |
+
+## The motion frames, on GitHub
+
+The goldens are still pictures. Shared code can leave all of them alone and still change how a dash moves. The workflow `frames` (`.github/workflows/frames.yml`, since 2026-12-22) draws every motion frame with `main`'s code and with yours and compares the bytes. It uses the driver above, so it needs neither the card nor a lane.
+
+From your worktree in Git Bash, on a pushed head that holds `origin/main` (in the background, 20 to 30 minutes):
+
+```
+bash ~/Documents/Dash_Tools/bin/gh-check.sh --frames --pictures <an empty folder>
+```
+
+- **Drawn:** every dash that is built on both sides, taken from the registry, as `preview-export` draws it: all states of both views, `sequence/`, `held_sequence/` and the `--revs-motion` runs, each with the three limiter styles. One placeholder stands for all dashes that are not built yet.
+- **Not drawn:** Face light Dim and Dark, other cars and logo zones, the OSD, and the times on the graphics card. Show those yourself when your change touches them.
+- Each dash and limiter style has a process of its own, on both sides. `preview-export` keeps one glyph atlas for everything it draws, so in one process a new font in one dash would change the bytes of every dash drawn after it. (The golden test empties the atlas before each dash.)
+
+| Verdict | What to do |
+|---|---|
+| `FRAMES SAME <sha>` | nothing moves differently. On your head this is the proof that a branch with shared code owes the other dashes |
+| `FRAMES CHANGED <sha>`, green | only dashes whose own folder you change differ: look at the pairs in your folder and say in the handover what changed |
+| `this branch moves another dash`, red | your shared code changes the dashes it names: take the change back, or show the pairs to their chats first |
+| `FRAMES INCOMPLETE <sha>`, red | a dash failed, or drew fewer frames than `main`. The lines below say which and why. If a machine stopped, ask again with `--again` |
+
+The download holds at most 42 of the frames that differ, spread over the dashes, each as `<dash>-<sequence>-<frame>-branch.png` and `-main.png`.
+
+## Review renders without the card
+
+```
+bash ~/Documents/Dash_Tools/bin/gh-check.sh --render <Name> <an empty folder>
+```
+
+GitHub draws the dash from your pushed head, as `preview-export --cluster <Name>` does, and the folder comes back to you. `--flags "<list>"` adds any of `--stills`, `--revs-motion`, `--no-assets`, `--limiter-style breath|steady`, `--face-light dim|dark`, `--logo-zone Name|Both`, `--max-rpm <N>` and `--car <N>`. The page in it shows no GPU times: those are measured on the card.
 
 ## In WSL: one-time setup (Ubuntu, as root)
 
@@ -58,15 +89,15 @@ The test device is DX12 only, so the WSL build needs two local edits:
 
 Before committing, undo them (`git checkout -- Cargo.toml Cargo.lock crates/fh6-gpu/src/context.rs`) and stage the golden PNGs by explicit path. A Windows build in the same folder needs them undone too.
 
-## In WSL: writing and checking the goldens
+## In WSL: writing and checking a dash's goldens
 
 From the worktree root in Git Bash (WSL starts in the same folder), with the build through the gpu-lock `build` lane (lavapipe uses the CPU, not the card):
 
 ```
-gpu-lock.exe run --lane build --thread "<thread>" --job "lavapipe goldens" -- wsl.exe -u root -e bash -lc 'set -eo pipefail; . ~/.cargo/env; command -v cargo; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json CARGO_TARGET_DIR=/mnt/d/fh6-targets/wsl-<worktree> CARGO_BUILD_JOBS=4; FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters --test golden_images -- --test-threads=1 --nocapture'
+gpu-lock.exe run --lane build --thread "<thread>" --job "lavapipe goldens <snake_name>" -- wsl.exe -u root -e bash -lc 'set -eo pipefail; . ~/.cargo/env; command -v cargo; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json CARGO_TARGET_DIR=/mnt/d/fh6-targets/wsl-<worktree> CARGO_BUILD_JOBS=4; FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters --test golden_images <snake_name> -- --nocapture'
 ```
 
-- **Always the whole set, and one test at a time (`--test-threads=1`), about 80 seconds.** All dashes share one sheet of letters, which fills in the order in which they are drawn, and the bytes depend on that order. Measured on 2026-12-22: with cargo's default threads 35 of 392 pictures differed one time and 46 the next; one dash drawn by its name gave other bytes too. It is a few pixels by one or two levels, which no eye sees and the byte check does.
+- **One dash by its name, or the whole set: the bytes are the same.** Every dash's test starts with an empty glyph atlas (`Fonts::forget_glyphs`, since 2026-12-22). Before that all dashes shared one, and what a dash drew depended on the dashes before it: two typefaces added to one dash changed 14 pictures of five others, and the atlas was so full that ValkyrieLmp1 lost letters.
 
 - **Run it as root (`-u root`).** The toolchain is installed for root only (`/root/.cargo/bin`), and since 2026-12-08 WSL's default user is no longer root. Without `-u root`, cargo is not found. A script that then prints SHA-256 lines shows the old PNGs and can still exit 0, so nothing is written or checked (seen on 2026-12-08). `set -eo pipefail` and `command -v cargo` make a missing toolchain fail the job.
 - **Proof that it ran:** the log shows cargo `Compiling` or `Finished` lines and the `image goldens:` line below. A SHA-256 list alone proves nothing.

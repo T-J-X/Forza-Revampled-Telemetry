@@ -481,6 +481,36 @@ impl Active {
     }
 }
 
+/// The dash and view the menu has named and the live view has not built yet.
+#[derive(Debug, Default)]
+struct Named(Option<(ClusterTheme, View)>);
+
+impl Named {
+    /// What the live view shows in this frame: the dash and view that are `chosen`. While the
+    /// menu is open, a dash that has to be built for that waits one frame, in which the
+    /// `active` one stays: building can take many refreshes, and what a press chose is named on
+    /// its row before that.
+    fn shown(
+        &mut self,
+        active: Option<&mut Active>,
+        chosen: (ClusterTheme, View),
+        menu_open: bool,
+    ) -> (ClusterTheme, View) {
+        let Some(active) = active.filter(|_| menu_open) else {
+            self.0 = None;
+            return chosen;
+        };
+        if active.move_to(chosen.0, chosen.1) {
+            self.0 = None;
+        } else if self.0 != Some(chosen) {
+            tracing::debug!(theme = %chosen.0, "named in the menu, built in the next frame");
+            self.0 = Some(chosen);
+            return (active.theme, active.view);
+        }
+        chosen
+    }
+}
+
 struct Loop {
     gpu: Option<Gpu>,
     resources: KitResources,
@@ -496,6 +526,7 @@ struct Loop {
     fps_window: (Instant, u64),
     lost_since: Option<Instant>,
     active: Option<Active>,
+    named: Named,
     smoother: SignalSmoother,
     /// The key light's swing over the dash blocker's carbon plate.
     key: KeySwing,
@@ -696,9 +727,8 @@ impl Loop {
         }
     }
 
-    /// Makes sure the active cluster matches the config and view.
-    fn ensure_cluster(&mut self, cfg: &Arc<AppConfig>, view: View) {
-        let theme = cfg.theme(view.fit_view());
+    /// Makes sure the active cluster is `theme` in `view`.
+    fn ensure_cluster(&mut self, theme: ClusterTheme, view: View) {
         if self.active.as_mut().is_some_and(|a| a.move_to(theme, view)) {
             return;
         }
@@ -1095,6 +1125,7 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         fps_window: (Instant::now(), 0),
         lost_since: None,
         active: None,
+        named: Named::default(),
         smoother: SignalSmoother::new(),
         key,
         palette_cache: None,
@@ -1343,9 +1374,10 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         }
         // The OSD's live view shows the view being edited, gliding into the live zone.
         let view = if osd_open { osd.host.edit_view() } else { camera_view };
+        let chosen = (cfg.theme(view.fit_view()), view);
+        let (theme, view) = lp.named.shown(lp.active.as_mut(), chosen, osd_open);
         // With a fit for the car, the cockpit's dash is set into that car's own binnacle.
         let own_layout = Layout::from_config(&cfg, &lp.resources.tokens, view, lp.size);
-        let theme = cfg.theme(view.fit_view());
         let placed = fh6_clusters::binnacle::place(theme, &cfg, own_layout);
         let base_layout = placed.layout;
         let layout = if osd_open {
@@ -1355,7 +1387,7 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         };
         // The whole dash (scrim, wash and cluster) rides the pixel orbit.
         let layout = orbited(layout, care.offset_px);
-        lp.ensure_cluster(&cfg, view);
+        lp.ensure_cluster(theme, view);
         lp.ensure_palette(&cfg, data.car_ordinal);
         lp.poll_logos();
         lp.update_refraction(&cfg, &layout, &game_process);
@@ -1460,6 +1492,10 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
                 .record(build_start.saturating_duration_since(wake));
             lp.stats.after_present.record(frame_end.saturating_duration_since(at));
             lp.stats.cpu_frame.record(cpu);
+            if cpu > refresh {
+                // A dash that is built inside its frame, for one. `RUST_LOG=fh6_app=debug` shows each.
+                tracing::debug!(ms = cpu.as_secs_f64() * 1000.0, "a frame took longer than a refresh");
+            }
             if is_dimmed(care.dim) {
                 lp.stats.cpu_frame_dimmed.record(cpu);
             }
@@ -1627,6 +1663,36 @@ mod tests {
             assert!(!dash.move_to(ClusterTheme::BoschDdu, View::Cockpit));
             assert!(!dash.move_to(ClusterTheme::BoschDdu, View::Hood));
         }
+    }
+
+    #[test]
+    fn the_menu_names_a_dash_one_frame_before_it_is_built() {
+        // Building a dash can take many refreshes: what a press chose shows before that.
+        let mut named = Named::default();
+        let mut dash = active(false);
+        let now = (dash.theme, dash.view);
+        let next = (ClusterTheme::BoschDdu, View::Cockpit);
+        let after = (ClusterTheme::LiquidGlass, View::Cockpit);
+        assert_eq!(named.shown(Some(&mut dash), now, true), now);
+        assert_eq!(named.shown(Some(&mut dash), next, true), now, "its name first");
+        assert_eq!(named.shown(Some(&mut dash), next, true), next, "then it is built");
+        // Pressed on before it was built: the dash after it is named first too, and so is the
+        // first one when the choice comes back to it.
+        assert_eq!(named.shown(Some(&mut dash), after, true), now);
+        assert_eq!(named.shown(Some(&mut dash), now, true), now);
+        assert_eq!(named.shown(Some(&mut dash), after, true), now);
+        assert_eq!(named.shown(Some(&mut dash), after, true), after);
+        // The other view's dash waits the same way.
+        let hood = (dash.theme, View::Hood);
+        assert_eq!(named.shown(Some(&mut dash), hood, true), now);
+        assert_eq!(named.shown(Some(&mut dash), hood, true), hood);
+
+        // Nothing waits that need not: a dash that serves every view, the first dash, and a
+        // change without the menu (the camera, the car).
+        let mut every = active(true);
+        assert_eq!(named.shown(Some(&mut every), hood, true), hood);
+        assert_eq!(named.shown(None, next, true), next);
+        assert_eq!(named.shown(Some(&mut dash), next, false), next);
     }
 
     #[test]
