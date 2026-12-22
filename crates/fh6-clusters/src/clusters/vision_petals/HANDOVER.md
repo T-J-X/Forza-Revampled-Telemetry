@@ -63,3 +63,14 @@ TJX's rejection patterns to check against named crops: (a) nothing like the benc
     - The MPH unit and the G value use the 22 px minimum cap.
     - The limiter gear pulse is the kit's `HeroGear` pulse (25% dim at 2 Hz), not the board's ×1.06 size.
     - The petals' Fresnel darkening and rims come from `OpticalGlass`, not painted, by the glass rule.
+- 2026-12-22. First render of the v3.1 code, then two rulings and the v3.2 code (`3b630388`).
+  - **Black dashes.** On the first render the 1000 rpm rings broke into black dashes under overlapping petals. A glass layer hands every piece the same backdrop, so k petals take a thin line away k times and give it back beside itself. The rings and the petals' shift rims are now light drawn inside the glass layer, and `lines.rs` bends each ring through the petal on top (0.6 px against `optics::view_through`; the whole flower takes 0.06 ms of CPU in fifth and 0.13 ms in tenth). optics.md §8 has the rule.
+  - **The limiter, ruling 69 (Lead · Design).** One white-hot crown piece at 12 o'clock on the corolla: 8 degrees, 32.7 × 10 px, about 41 px with its glow. It alone strobes, on `on_limiter`, in the driver's limiter style. The broken ring, the petals' rims and the ring round the gear are steady and read `limiter_held`. The gear's 2 Hz pulse is gone, which also withdraws that departure from the board. In top gear only the crown piece shows (RL17). Tests drive a bounce of 3, 5 and 8% at 8 Hz through the smoother at 60, 120 and 144 Hz.
+  - **The studio, ruling 68.** Both light strips fade out over the last 45% of each half, in this dash's copy of the script only.
+  - The flower's opening stays a live reading on the limiter: a bounce of 3, 5 and 8% at 8 Hz moves the petals by at most 0.6, 2.7 and 6.4 px.
+  - **Asset check (A12)** withdrew its PASS on dusk plate v4: its sky is mottled by asset-forge's masked seam pass. The plate and the studio are made again after PR 194.
+
+## Requests for shared code
+
+- **Kit, glass layers:** a mode in which a piece sees the pieces under it (a backdrop per piece, or a depth order inside one layer). Without it a thin line under overlapping pieces turns black, and a dash has to bend its lines itself, as `lines.rs` does here. One glass layer per petal would do it today, at a full-screen copy each.
+- **Kit, the analytic studio** (`studio()` in `shape.wgsl`): soft ends on both strips, as in this dash's map. The fallback without assets still mirrors a strip with a hard straight end.

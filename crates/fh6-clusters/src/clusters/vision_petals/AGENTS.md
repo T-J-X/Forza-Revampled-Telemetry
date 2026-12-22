@@ -24,13 +24,13 @@ Design Council hat **3A** (the phase 7 mapping for the Liquid Glass family). Roo
 ## Rules that bind it
 
 - [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1: the five goldens and the Drive `vision_petals\references\` before Penpot and assets (done on the branch, `RESEARCH.md` §11.2).
-- DESIGN_BAR §4: the ten beads fill outside-in on exact thresholds and only they strobe at the limiter (10 Hz, starting lit); the flower holds still at d = R with steady `shift` rims; static labels, numerals and the logo at or under 0.20 relative luminance.
-- DESIGN_BAR §5: `DGM11` (car specs, siblings; done in §11.3 and §11.4), `DGM14` (gear `10` fits the gear lens, beads dark over a new gear), `OOP9` parked GPU cost, `AHP11` envelope and square emblems, goldens on WSL lavapipe only.
+- DESIGN_BAR §4 and the rev-limiter law: the corolla round the open flower is the rev instrument (no row of beads). It fills clockwise from the crown piece at 12 o'clock, turns wholly to the `shift` lamp at the shift point, and breaks into steady segments on the limiter. Only the crown piece strobes (white-hot, 10 Hz, starting lit, at most 42 px with its glow: ruling 69, 2026-12-22); the gear never pulses; the flower holds still at d = R with steady `shift` rims; static labels, numerals and the logo at or under 0.20 relative luminance.
+- DESIGN_BAR §5: `DGM11` (car specs, siblings; done in §11.3 and §11.4), `DGM14` (gear `10` fits the gear lens, the corolla dark over a new gear), `OOP9` parked GPU cost, `AHP11` envelope and square emblems, goldens on WSL lavapipe only.
 - Family ([liquid-glass.md](../../../../../docs/design/families/liquid-glass.md)): separate clear pieces over black; light lives under the glass; domes are lenses; numerals where the lens tilts under 22°; a black core under numerals; the strip at most 42 px tall; all glass in as few `LayerOptions::glass(0.0)` layers as the design allows.
-- Glass rule (CATALOG "Glass, and the two glass categories"): clear optical glass through `OpticalGlass` and [optics.md](../../../../../docs/specs/optics.md); no frost, no flat tint, no painted rim, no fresnel band. The branch adds "Stacked floating pieces" to optics.md §8 (`00b3205a`), not on `main` yet.
+- Glass rule (CATALOG "Glass, and the two glass categories"): clear optical glass through `OpticalGlass` and [optics.md](../../../../../docs/specs/optics.md); no frost, no flat tint, no painted rim, no fresnel band. The branch adds "Stacked floating pieces" to optics.md §8 (`00b3205a`), not on `main` yet: thin bright lines stay out of the backdrop that overlapping petals share (`lines.rs`).
 - Target `concept`: one named benchmark; every departure listed in the handover.
 - Abstract category, "A render must show": "One abstract figure that is an exact formula of what the car is doing: calm at steady input, alive when driven, clean on black. No texture draws it."
-- Psychedelic and Abstract rules (CATALOG): the figure solves a named equation; pattern, never constant motion; colour law: hue on the rank-4 figure only for a model quantity, from a ramp baked from the palette; gear, speed, beads and tach on their roles; baked assets never draw the figure.
+- Psychedelic and Abstract rules (CATALOG): the figure solves a named equation; pattern, never constant motion; colour law: hue on the rank-4 figure only for a model quantity, from a ramp baked from the palette; gear, speed and the corolla on their roles; baked assets never draw the figure.
 - "Real geometry and maths" row: a rosette of N equal circles; petal centres at d(cos φ_i, sin φ_i), φ_i = 90° + 360° · i ÷ N, d = R · (rpm − idle) ÷ (shift − idle) clamped to [0, R]; the flower turns by 360° ÷ N · d ÷ R; light under k petals is T^min(k, 6). Tests assert: at d = R every petal passes through the centre; the bounding radius is d + R; the rosette is unchanged by a turn of 360° ÷ N; for N = 6 at d = R neighbouring centres are R apart; two petals pass the square of one; below idle d is 0, never negative.
 - Pre-research corrections in the brief: sapphire loses 7.7% per face, so a petal passes about 0.852; Apple's patent gives 6 circles for one minute and 8 for two, partly transparent and darker where they overlap; after an upshift the flower closes by about 25 to 40%. The branch's step 1 adds departures D1 (darker overlaps, against the shipped Watch's lighter ones) and D2 (no cap at six petals' depth), both to be listed in the handover.
 - Brief's Risk line: blades round a centre are `ApertureNine`'s; ten overlapping panes can go grey (absorption only, the gear on its black core); glass is the costly paint (far petals as rims only if ten discs pass 0.3 ms). The direction check looks at gears 1 and 2 first.
@@ -59,7 +59,7 @@ On its target: "it doesnt need a real car target take inspiration from my catago
 ## Done means
 
 - The Done rule (CATALOG, "The auto-chain"): on a freshly fetched `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- The signature moment, "the bloom": closed at idle; the petals part with the revs and turn by one petal pitch; at the shift point every petal passes through the middle and the flower holds still with steady `shift` rims; on an upshift a new petal unfolds out of petal 0 while the flower closes by 15 to 42%; only the beads strobe.
+- The signature moment, "the bloom": closed at idle; the petals part with the revs and turn by one petal pitch; at the shift point every petal passes through the middle and the flower holds still with steady `shift` rims; on an upshift a new petal unfolds out of petal 0 while the flower closes by 15 to 42%; only the crown piece strobes.
 - The petal count is the gear (neutral the closed disc, reverse one petal pointing down), and reads at a glance at gears 1, 2, 6 and 10 and in the near-closed eighth gear.
 - The maths row's values asserted in unit tests without a GPU (the branch has `at_the_shift_point_every_petal_passes_through_the_middle`, `the_rosette_is_unchanged_by_a_turn_of_one_pitch`, `the_opening_is_zero_below_idle_and_never_a_nan` and others).
 - The cockpit view, inside the 1440×560 envelope round (1920, 1835).
@@ -68,18 +68,17 @@ On its target: "it doesnt need a real car target take inspiration from my catago
 
 ## Where things are
 
-| What | Where | State on 2026-12-01 |
+| What | Where | State on 2026-12-22 |
 |---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) on `main` (sections 1 to 10); sections 11 to 14 on the branch only; copies in `D:\FH6\dashes\vision_petals\research\` and `research\branch-vision_petals\` | written |
-| Sources | `RESEARCH.md` §10; Drive [`vision_petals\references\`](https://drive.google.com/drive/folders/1amdBgHG9WRPwdpXzqlIZ-6ZpEvr9vV0M) with `SOURCES.md` and `ref_01` to `ref_12` | Drive not mounted on 2026-12-01, so unverified here |
-| Penpot | page `07 · VisionPetals` (`e49e5e49-ddfa-80ee-8009-04f6443b9d0d`); v1 board IDs in the branch's `README.md`; board v2 drawn after the cold review | v2 board IDs not recorded |
-| Board exports | `D:\FH6\dashes\vision_petals\boards\scratch-vision_petals\` (v1, v1b and v2 exports) | copied from `E:\fh6-scratch\vision_petals`; `boards\` holds nothing else |
-| Masters | `D:\FH6\dashes\vision_petals\masters\asset-forge-vision_petals\` (ComfyUI dusk plate, six Blender cube faces), `masters\runtime-branch-vision_petals\studio_env.png`, `masters\prebuild-worktree\` | `studio_env.png` may be incomplete (the resample was cancelled) |
-| Runtime assets | `assets/clusters/vision_petals/studio_env.png`, untracked in the branch worktree | no `ASSETS.md` yet |
-| Recipe | [`tools/asset-forge/src/recipes/vision_petals.rs`](../../../../../tools/asset-forge/src/recipes/vision_petals.rs) | empty on `main`; 479 lines on the branch (ComfyUI dusk panorama, Blender studio environment) |
-| Ledger rows | none in `assets/ASSETS.md` | none |
-| Telemetry matrix | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) row `VisionPetals` | `rpm`, `max_rpm`, `gear`, `speed` (scaffold) |
-| Goldens | `tests/golden/images/VisionPetals_0{1..4}_*.png` | the scaffold's four; copies in `D:\FH6\dashes\vision_petals\renders\goldens-main\` |
-| Renders | first build of 2026-11-29: `D:\FH6\dashes\vision_petals\renders\VisionPetals\` (four states, cockpit composites, crops, sequence, `index.html`); review images in the branch worktree's `mockups/VisionPetals/review/` | the direction-check fixes are not rendered |
-| Module (branch) | `mod.rs` (zone table, 13 unit tests), `HANDOVER.md` | fixes compile at `9a963ab1` |
+| Research note | [RESEARCH.md](RESEARCH.md): sections 1 to 10 on `main`, 11 to 14 on the branch; copies in `D:\FH6\dashes\vision_petals\research\` | written |
+| Sources | `RESEARCH.md` §10; `D:\FH6\dashes\vision_petals\research\references\` with `SOURCES.md` and `ref_01` to `ref_12` | copied from Drive |
+| Penpot | page `07 · VisionPetals` (`e49e5e49-ddfa-80ee-8009-04f6443b9d0d`); board IDs in [README.md](README.md) | v3.1 (R0 yes) and v3.2 (the limiter) |
+| Board exports | `D:\FH6\dashes\vision_petals\boards\v3.1\` and `boards\v3.2\` | current |
+| Masters | `D:\FH6\dashes\vision_petals\masters\` (dusk plate, six Blender cube faces, 16-bit environment) | plate v4: Asset check withdrew its PASS (A12); remade after PR 194 |
+| Runtime assets | `assets/clusters/vision_petals/studio_env.png` and `ASSETS.md`, written by the recipe | committed; made again after PR 194 |
+| Recipe | [`tools/asset-forge/src/recipes/vision_petals.rs`](../../../../../tools/asset-forge/src/recipes/vision_petals.rs) | on the branch; soft strip ends since `3b630388` |
+| Telemetry matrix | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) row `VisionPetals` | the branch's own fields |
+| Goldens | `tests/golden/images/VisionPetals_0{1..4}_*.png` | still the scaffold's four; new ones come last, on WSL lavapipe |
+| Renders | `C:\FH6\dashes\vision_petals\` while the dash is in work; posts in `D:\FH6\dashes\vision_petals\POSTS.md` | v3.1 code rendered; the v3.2 code waits for its GPU turn |
+| Module | `mod.rs` and `lines.rs` on the branch | v3.2 in code (`3b630388`) |
 | FH6 drive | `D:\FH6\dashes\vision_petals\` with `research\`, `boards\`, `masters\`, `renders\` | filled 2026-12-01 (see HISTORY.md) |

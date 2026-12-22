@@ -2,13 +2,12 @@
 
 The dash's own thread ("Build VisionPetals dash") owns this file from 2026-12-01 and keeps it current; each item has a "Done:" line that is yes or no.
 
-## State on 2026-12-01
+## State on 2026-12-22
 
-- `main`: ◐; scaffold `mod.rs`; pre-research `RESEARCH.md` §1 to §10; four scaffold goldens; an empty recipe.
-- Branch `claude/dash-vision_petals` (draft PR #58, head `34fa3c4c`): `RESEARCH.md` §11 to §14, "Stacked floating pieces" in optics.md, Penpot boards v1, v1.1 and v2, a module whose direction-check fixes compile with 13 unit tests passing (`9a963ab1`).
-- One render exists, of the first build (2026-11-29); the fixes are not rendered. The cold reviewer has run once.
-- Assets: the ComfyUI dusk panorama and six Blender cube faces are made; `studio_env.png` is untracked and may be incomplete; no `ASSETS.md`.
-- The thread is paused.
+- Branch `claude/dash-vision_petals` (draft PR #58): board v3.1 (R0 yes) and v3.2 (the limiter after ruling 69, R0 asked) in code since `3b630388`. The branch holds PR 176, 177 and 183, so it merges after them.
+- Next: render it (studio with soft strip ends, four states, sequence, held limiter), check it at 1:1, then R1 and Lead · Design's look at the petals' rims.
+- The dusk plate and the studio are made again once PR 194 is on `main` (Asset check A12).
+- `main`: the scaffold, `RESEARCH.md` §1 to §10 and four scaffold goldens.
 
 ## Audit 2026-12-01
 
@@ -35,7 +34,7 @@ Audit: the gear is not readable from the petals alone. Check the petal count at 
 ### 3. Speed, rpm and G as instruments
 Audit: speed and rpm are bare text; the G bead is small and far left; the cold reviewer found the rpm readout competing with the speed and the G lens without a scale. Answer it on the board first: give each readout a form within the family (a glass piece or a lit element, not a panel), or drop the rpm readout the arc already carries.
 - Done when: the board shows the decision, the code follows it, and the handover records why.
-- Done: no
+- Done: yes (board v3.1: speed under its own low dome, the rpm readout dropped, G as a bubble level with 0.5 g and 1 g rings)
 
 ### 4. The shared skeleton
 Audit: the layout repeats the concept skeleton. Hold the board beside `VernierLoupe`, `FaradayMandala` and `KineticLiquidMetal` with `visual-review sheet` and decide what makes this dash's layout its own, from its benchmark (one ring of equal circles that opens and turns).
@@ -53,7 +52,7 @@ Runpod is closed (TJX, 2026-12-08): build on the local lane, `asset-forge build 
 - Done: no
 
 ### 7. Finish the build
-Allocation-free `update()` and `draw()`; the studio environment's procedural fallback; palette roles and the user's font; gear `10` inside the lens's flat part (cap 88); the new petal unfolding out of petal 0 on `snap`; the beads dark over a new gear.
+Allocation-free `update()` and `draw()`; the studio environment's procedural fallback; palette roles and the user's font; gear `10` inside the lens's flat part; the new petal unfolding out of petal 0 on `snap`; the corolla dark over a new gear.
 - Done when: closing-review lines A1 to A4 and B14 to B21 are yes with evidence.
 - Done: no
 
