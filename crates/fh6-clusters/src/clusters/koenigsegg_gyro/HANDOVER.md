@@ -2,7 +2,7 @@
 
 Build #52, catalog row 11 · Hypercar · target `recreation` · Classic Analog family · cockpit, full and compact layout. Branch `claude/dash-koenigsegg_gyro`, draft PR T-J-X/Forza-Revampled-Telemetry#147.
 
-**Result: in build (2026-12-22).** The glass and the metal are in code and tested in both layouts, and every plate has its PASS from Tools · Asset check (19:12 UTC) and from Lead · Design (19:15 UTC). This page answers only what the code, the boards and GitHub's run already prove. "Open" means not answered yet; nothing is answered in advance.
+**Result: in build (2026-12-22).** The screen, its cover glass and the metal are in code and tested in both layouts. Every plate has its PASS from Tools · Asset check (19:12 UTC, and 20:33 UTC for its darker light) and from Lead · Design (19:15 and 20:13 UTC), and the first look from the code has its yes (Orchestrator · Hypercar 20:10 UTC, Lead · Design 20:12 UTC). This page answers only what the code, the boards and GitHub's run already prove. "Open" means not answered yet; nothing is answered in advance.
 
 ## Exit criteria
 
@@ -11,7 +11,7 @@ Build #52, catalog row 11 · Hypercar · target `recreation` · Classic Analog f
 | Introduction posted, chat not archived | yes | this dash's chat |
 | `RESEARCH.md` with sources, five-golden notes, reuse inventory | yes | sections 1 to 12; section 12 (benchmarks, KPR1 to KPR5) was written after the board, not before it |
 | Penpot page with its states, IDs in README and here | yes | "Penpot" below |
-| A bespoke ComfyUI and a bespoke Blender asset in use | yes | the carbon tile (seed 52011, ComfyUI) and four Blender sprites (`frame`, `ring`, `meter`, `pendulum`). All PASS at Tools · Asset check (2026-12-22, 15:13, 16:57 and 19:12 UTC) and at Lead · Design (stage 4, 17:00 and 19:15 UTC, `…\renders\stage4b_2026-12-22\review_lead-design\FINDINGS.md`) |
+| A bespoke ComfyUI and a bespoke Blender asset in use | yes | the carbon tile (seed 52011, ComfyUI) and four Blender sprites (`frame`, `ring`, `meter`, `pendulum`). All PASS at Tools · Asset check (2026-12-22, 15:13, 16:57, 19:12 and 20:33 UTC) and at Lead · Design (stage 4, 17:00 and 19:15 UTC, `…\renders\stage4b_2026-12-22\review_lead-design\FINDINGS.md`) |
 | Module complete, goldens pass | open | the module is complete; the goldens are next |
 | 4K renders, 60-frame sequence, product page | open | after stage 4 |
 | Live bench, GPU under 0.5 ms | GPU yes, live bench open | p99 over the sequence: full 0.190 ms, compact 0.181, frame at its stop 0.196 (`renders\gpu_2026-12-22.txt`); the withdrawn plates took 0.762 |
@@ -26,6 +26,8 @@ Page `07 · KoenigseggGyro` (`aafb1b1d-d2ca-802d-8009-07f32968a772`), board v5 f
 
 - Full layout: R0 PASS by Lead · Design, 2026-12-22 06:51 UTC (`D:\FH6\dashes\koenigsegg_gyro\boards\v5_review_orch-reviewers\FINDINGS.md`).
 - Compact layout: R0 PASS, 08:26 UTC (`…\boards\v5c_review_orch-reviewers\FINDINGS.md`), with three small changes, all three on the boards and in the code.
+- Board v5d, the mark on the panel, at y 17200: full on a Koenigsegg `58f9dcdc-2b37-80ed-8009-2315ba0af05b` and on a Toyota `…2315bb9289c5`, compact `…2315bcf32c92` and `…2315be2befd3`, notes `…2315be5d50e4`. Orchestrator · Hypercar's yes 20:10 UTC, Lead · Design's 20:12 UTC.
+- Board v5e, the cover glass and the darker metal, at y 20600: full on a Koenigsegg `9010b1f4-e179-80a7-8009-23245fbc1106` and on a Toyota `…232462dc3318`, notes `…2324631262f8`. It draws the Project Lead's order of 20:10 UTC (after TJX's film) and the metal ruled at 20:11 and 20:13 UTC. The compact layout has neither, so its board stays v5d.
 
 ## Departures
 
@@ -40,7 +42,8 @@ Page `07 · KoenigseggGyro` (`aafb1b1d-d2ca-802d-8009-07f32968a772`), board v5 f
 | Lamp tell-tales in the dome | a pair of lime chevrons there from the shift point on (in the compact layout one pair on each side of the gear) | `RESEARCH.md`, departure 3; board v5b, R0 PASS |
 | "Koenigsegg" on the panel, "JESKO" on the crown | on a Koenigsegg the same lettering, with its line and the high i (board v5d); on every other car that car's logo, or the driver's name. On the crown the driver's name is engraved (blank when the panel already shows it) | the logo zone rule |
 | Photo 03 has a soft streak of light across the crown | the crown stays dark | Lead · Design allows it (2026-12-22 12:35 UTC: "The crown may go dark, because it mirrors the dark roof"); a streak there drew a stray curl where the crown's section changes |
-| Photo 02 has a strip of light across the glass | the glass is clear | our metal is lit as on photo 03, where the flat glass mirrors only the dark roof; the strip would lie across the speed |
+| Photo 02 has a hard strip of light across the lower right of the glass, photo 01 a soft patch at its right edge | one soft reflection from the upper right, beside the light of the frame's upper lip, that fades out above the trip figures (0.024 at most); the frame's shadow on the upper and left edge | the picture has to lie behind glass (Project Lead, 2026-12-22 20:10 UTC, after TJX's film). The strip of photo 02 would lie across the speed |
+| Chrome as bright as the room makes it (photo 03: 0.43 to 0.95) | the metal developed about one stop darker: 95 % of every still part at or under 0.20, its brightest point under 0.35 | TJX's film decides light and exposure, and the house caps hold for still metal again (Orchestrator · Hypercar 20:11 UTC, Lead · Design 20:13 UTC) |
 
 **From the board:** state 06 (steer 55) shows the frame at 4.0°; the code leans 3.5° there. Deliberate, with Orchestrator · Hypercar's yes (2026-12-22 13:14 UTC), and no new board. Details the boards do not show: `README.md`, "Where the code departs from the board".
 
@@ -77,13 +80,13 @@ Run 51091873040 is GitHub's green check on 2d5cad5d (lint, test-dashes, test-res
 18. Yes for the compact layout (true black ground). The full layout's glass has the car's dark violet ground, `#08071A`, inside the frame only; nothing fills the canvas.
 19. Open (goldens).
 20. Yes. Every colour comes from this dash's family in `data/design_tokens.json`; the module holds no colour literal.
-21. Not applicable to the glass: no refraction or spectral effect.
+21. Not applicable: the cover glass is flat, so it only reflects and shades; nothing refracts.
 
 **C. Design**
 
 22. Open in the render; on the boards, at 960 × 540, the gear reads 11.4:1, the rpm 4.6:1 and the speed 5.6:1.
 23. Open (render).
-24. Yes. `a_layout_keeps_its_place_in_the_cockpit_and_shrinks_elsewhere`, `both_layouts_draw_every_state_of_every_car_inside_their_box`; the catalog lists the cockpit view only. Again with the new sprites at ±4°.
+24. Yes. `a_layout_keeps_its_place_in_the_cockpit_and_shrinks_elsewhere`, `both_layouts_draw_every_state_of_every_car_inside_their_box`; the catalog lists the cockpit view only. The pictures at both stops of the frame: `renders\look5_2026-12-22\`.
 25. Yes. `RESEARCH.md` sections 1 to 11; the departures are listed above.
 26. Yes. The frame is the real display's own; frame, G-meter and airbag ring are separate parts, and nothing stands behind them.
 27. Open (stage 4).
@@ -105,10 +108,11 @@ Run 51091873040 is GitHub's green check on 2d5cad5d (lint, test-dashes, test-res
 41. No, for the order: the benchmark notes and KPR1 to KPR5 were written down after the board (`RESEARCH.md` section 12). Every line there is yes, and these are the closing ones:
     - KPR6 yes. Each part has its plain shape for a missing picture (`dashes_build_and_draw_without_assets`), and `dash_gates` is green on GitHub.
     - KPR7 no, for one point: the pre-build's `instrument_ring_540` (three files, 0.3 MB) is not used, because the car has no round ring. It is the pre-build thread's kit, no code loads it, and it stays in its folder as with the dashes before this one. Everything else in the recipe and the module is in use; clippy finds no dead code.
+    - KPR5 yes. The cover glass is this dash's own (`glass.rs`, 80 lines): neither the kit nor `common/` has a reflection for a flat screen (`Glass` is a slab that bends what lies under it). It is made of kit parts only: two gradients, one soft-edged polygon, added light.
     - KPR8 yes. Every picture was looked at 1:1 and at x3 to x5 beside its photo (`renders\stage4b_2026-12-22\`). Two came back and were made again: the first carbon tile (our own seam pass had damaged it) and a weave whose repeat showed every 192 px.
     - KPR9 yes. The one ComfyUI prompt names only the material (2x2 twill, 3K tows, clear epoxy), and the raw 4096 px tile was read at 1:1 by Tools · Asset check: no glyphs, no fibre pattern twice.
 42 to 44. Open.
-45. Yes. Tools · Asset check, all 2026-12-22: the carbon tile, seed 52011, PASS 15:13 UTC; the G-meter and the pendulum, PASS 16:57 UTC; the frame, the airbag's ring and the lime face, PASS 19:12 UTC on 04356810 (`D:\FH6\orchestrators\tools\asset-checks\koenigsegg_gyro.md`, Checks 3 to 5).
+45. Yes. Tools · Asset check, all 2026-12-22: the carbon tile, seed 52011, PASS 15:13 UTC; the G-meter and the pendulum, PASS 16:57 UTC; the frame, the airbag's ring and the lime face, PASS 19:12 UTC on 04356810; the darker light of all metal, PASS 20:33 UTC on ebc55985 (`D:\FH6\orchestrators\tools\asset-checks\koenigsegg_gyro.md`, Checks 3 to 6).
 
 **F. Rev-limiter law**
 
@@ -152,18 +156,18 @@ Golden rule: yes. The device is the screen's own ring, band and arrows; no light
 
 ## Film-grade hardware (FG1 to FG12)
 
-On the plates of 2026-12-22 19:01 UTC, over all three lights. Sheets and numbers: `D:\FH6\dashes\koenigsegg_gyro\renders\stage4b_2026-12-22\`.
+On the plates of 2026-12-22 19:01 UTC, over all three lights, and on their darker development of 20:24 UTC, which changes one factor a part and nothing else (alpha the same, colour within one level of 255). Sheets and numbers: `D:\FH6\dashes\koenigsegg_gyro\renders\stage4b_2026-12-22\` and `…\develop_2026-12-22\`.
 
-- FG1 yes. A still of the film (G04621), photos 02 and 03 and ours stand at one scale on `2_FG1_film_photo_ours.png`.
-- FG2 yes. Frame, airbag ring and G-meter are one real chrome (`metal::CHROME`) at -3 stops with a knee from 0.28 to 0.72. Highest p95 0.469, brightest 0.638; the terms of this recreation are 0.30 for the base and 0.75 for highlights.
+- FG1 yes. A still of the film (G04621), photos 02 and 03 and ours stand at one scale on `2_FG1_film_photo_ours.png`; the dash as drawn beside TJX's film at its own size: `develop_2026-12-22\beside_film.png` (Lead · Design 20:06 UTC: "yes, as real").
+- FG2 yes. Frame, airbag ring and G-meter are one real chrome (`metal::CHROME`) at -3 stops with a knee from 0.28 to 0.72, then developed at 0.50, 0.415 and 0.40 of that light. Highest p95 of still metal 0.195, brightest 0.309 (caps 0.20 and 0.35). The bar of the G-meter moves and keeps 0.70 (p95 0.300, brightest 0.337), or it would sink into the lime; the lime face is a printed dial and keeps its light (p95 0.27 of 0.28).
 - FG3 yes. The middle of every metal part is lit (the darkest, the flanks above their light, 0.0020). Black on purpose: the crown and the bar under the screen (0.0056 and 0.0036, they mirror the dark roof, photo 03), the wells of the G-meter's rim (photo 02), the leather, the screen's opening.
-- FG4 yes. From the 5th to the 95th percentile: left flank 0.003 to 0.51, right flank 0.02 to 0.51, crown 0.0044 to 0.010 (2.3 times; photo 03 about 2.5), lime face 0.10 to 0.26 (2.7 times; photo 02 2.6). Every strip of light has one brightest place and dies away (photo 01; Lead · Design, 17:00 UTC).
+- FG4 yes. From the 5th to the 95th percentile, before the development (which scales both ends alike): left flank 0.003 to 0.51, right flank 0.02 to 0.51, crown 0.0044 to 0.010 (2.3 times; photo 03 about 2.5), lime face 0.10 to 0.26 (2.7 times; photo 02 2.6). Every strip of light has one brightest place and dies away (photo 01; Lead · Design, 17:00 UTC).
 - FG5 yes. One studio lights all four sprites, every part at its height; the airbag ring's shadow is in its own alpha, the pendulum's is live.
 - FG6 no for the frame beside the airbag's ring: they are one metal, by Lead · Design's word (2026-12-22 12:35 UTC). Yes for all others: gloss twill, leather, satin lime, matt step, polished rim.
 - FG7 yes. The opening has a lip with four mitred sides, a matt step and the glass. The brightest 10 degrees over the darkest: G-meter's band 12 to 14 times (photo 02: 13.5), the thin lip round the lime face 2 to 3 (photo 2.4), airbag ring 30 to 43.
 - FG8 yes at x3 to x5: no steps, beads or breaks along the edges; the tows read as 2x2 twill, and the tile's own repeat no longer stands out (match after 192 px 0.53, other whole periods of the weave 0.51 to 0.58).
 - FG9 yes. The left window with its two posts and its sunlit half, the right window and the windscreen's two bars can be named, and each light ends or fades on its part.
-- FG10 yes. `asset-forge gate --level recreation` passes all nine still files: even areas at most 0.24 % (limit 0.25), no contour rings.
+- FG10 yes. The recipe's own gate passes every file at the house level (the lime face at the level of a printed dial): even areas at most 0.24 % (limit 0.25), no contour rings. `check.py plate` says no to the G-meter, for the lime face alone.
 - FG11 yes. 16-bit masters at twice the size on screen, box-filtered down.
 - FG12 yes. No depth of field, bloom, vignette or baked lamp. On `8_composed_with_the_screen.png` the gear, the rpm and the speed read first; once more on the first render.
 

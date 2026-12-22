@@ -57,3 +57,10 @@ Tools · Asset check passed the frame, the airbag's ring and the lime face at 19
 - **The mark on the panel was too small.** The shared pictures have a margin of their own (29 px of 1024 on each side), so a Porsche's word mark was 194 px long where the board has 206, a Toyota's badge 28 px tall, and on a Koenigsegg the maker's lettering 74 px where photo 03 shows 196. The zone now allows for the margin (206 px; badges 37), and the maker's own cars carry the lettering alone, 198 px long, with the line under it and the high i of the car's screen. Drawn first as board v5d (`boards/v5d_logo_panel/`, page 07 in Penpot).
 
 The dash's row in `binnacle.rs` is in: a box on black glass, x -608 to 608, y -315 to 240, and one for the compact layout.
+
+### 2026-12-22 · Beside TJX's film: the metal one stop darker, the picture behind glass
+TJX at 20:08 UTC, for every dash: "keep going, make them all look like the blender renders". Beside a still of TJX's film the metal held, but it stood about a stop too bright, and the still was only a screen in a frame. Three changes:
+
+- **The metal is developed darker, not rendered again.** One factor a part (frame 0.50, airbag's ring 0.415, G-meter 0.40, its bar 0.70), the lime face left alone. Highest p95 of still metal 0.195, brightest 0.309. Tools · Asset check passed the light at 20:33 UTC (Check 6).
+- **The picture lies behind glass** (`glass.rs`, board v5e, ordered by the Project Lead at 20:10 UTC): the frame's shadow on the upper and left edge, and one soft window. Its first place, x 148 to 268, belonged to no lamp of the frame: the upper lip is lit at x 60 to 150. It now comes in right beside that light (128 to 246) and slides the way the lip's light does, so the two read as one lamp that breaks at the edge. While the frame leans it stays where it is in the room.
+- **No white line at a cell's end.** The cold reviewer saw one, the first pixel of a cell that had just begun to fill. A cell's light now comes up over its first 1.5 degrees.

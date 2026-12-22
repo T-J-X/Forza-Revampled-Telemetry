@@ -9,9 +9,10 @@ use fh6_kit::{vec2, BlendMode, Color, Glow, Gradient, Painter, Rect, Shape, Vec2
 use super::geom::Geom;
 use super::KoenigseggGyro;
 
-/// Where the window's light begins and ends on the glass's upper edge (px round the pivot), how far its
-/// edges go sideways for each px down, and the line it ends on.
-const WINDOW: Range<f32> = 148.0..268.0;
+/// Where the window's light begins and ends on the glass's upper edge (px round the pivot): beside the
+/// light the frame's upper lip has at rest (x 60 to 150), so that the two read as one lamp that breaks at
+/// the edge. Then how far its edges go sideways for each px down, and the line it ends on.
+const WINDOW: Range<f32> = 128.0..246.0;
 const LEAN: f32 = -0.6;
 const END: f32 = 80.0;
 /// How soft its edges are (sigma, px), and its light at the brightest: a seventh of what the house allows
@@ -23,9 +24,10 @@ const LIGHT: Color = Color {
     b: 0.0233,
     a: 0.0,
 };
-/// How far it slides when the virtual light swings to either end (px), and how near its outer corner may
-/// come to the glass's edge, or it would lie on the metal.
-const SLIDE: f32 = 14.0;
+/// How far it slides when the virtual light swings to its outer key (px): to the left, as the lip's light
+/// does in the renders. And how near its outer corner may come to the glass's edge, or it would lie on
+/// the metal.
+const SLIDE: f32 = -14.0;
 const EDGE: f32 = 36.0;
 /// Its light at a depth under the glass's upper edge (px): it comes out of the frame's shadow and has run
 /// out before the trip's figures.
@@ -171,7 +173,7 @@ mod tests {
             // The core stands level: turned back into the room.
             let (s, c) = lean.sin_cos();
             let room = vec2(q.x * c - q.y * s, q.x * s + q.y * c);
-            if room.x.abs() < 44.0 && (-192.0..-124.0).contains(&room.y) {
+            if room.x.abs() < 28.0 && (-192.0..-124.0).contains(&room.y) {
                 gear = gear.max(v);
             }
             if room.x.abs() < 123.0 && room.y.abs() < 23.0 {
@@ -180,7 +182,7 @@ mod tests {
         });
         assert!((most - LIGHT.r).abs() < 0.001, "{most}");
         assert!(metal < 0.001, "{metal} on the metal");
-        assert!(gear < 0.0005, "{gear} on the gear");
+        assert!(gear < 0.0005, "{gear} on the gear's numeral");
         assert!(revs < 0.008, "{revs} on the revs");
     }
 

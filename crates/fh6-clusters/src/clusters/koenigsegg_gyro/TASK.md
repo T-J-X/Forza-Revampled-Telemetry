@@ -2,26 +2,21 @@
 
 ## Now
 
-- Stage: code, first look
-- **Board v5 final is the board to build,** both parts with R0 by Lead · Design on 2026-12-22: v5b for the full layout (06:51 UTC, in place of v4; it is v5 with the recess open) and v5c for tight binnacles (08:26 UTC). The three changes of the second answer are in it: on the limiter the ring's lit cells at 0.50, the band's rim still, true black ground in the compact layout. It is on the Penpot page since 09:47 UTC. Answers and conditions: `D:\FH6\dashes\koenigsegg_gyro\boards\v5_review_orch-reviewers\FINDINGS.md` and `D:\FH6\dashes\koenigsegg_gyro\boards\v5c_review_orch-reviewers\FINDINGS.md`.
-- Measured on board v5 at 960x540, over seven states: gear at least 11.4:1, speed 5.6:1, rpm 4.6:1, printed scale 3.0:1.
-- **On the glass everything is in code,** for both layouts: `motion.rs` (all movement), `geom.rs` (the geometry) and `screen.rs`. Against the board at most 0.81% of the pixels differ in the full layout and 0.36% in the compact one. The dash draws the compact one when the host sets `layout.compact` (on `main` since 2026-12-22); the host does that once the dash has its row in `binnacle.rs`.
-- **The metal's four sprites are rendered** (`frame`, `ring`, `meter`, `pendulum`; masters on D:). They are in code since 2026-12-22 (`hardware.rs`). Both reviews have answered (16:57 and 17:00 UTC): the G-meter, its pendulum, the carbon's light and the ring's metal pass; the ring's leather had to be dark, and the frame's light had to run and die away. Both were rendered again in one go and pass too: Tools · Asset check 19:12 UTC, Lead · Design 19:15 UTC. No plate is open. The G-meter's rim and pendulum are measured off photo 02 at five times its size, the frame's light off photo 03 face by face.
-- **The frame is real chrome** (Lead · Design, 2026-12-22 12:35 UTC): the ring's metal, exposure lowered, the crown dark, one long soft light on each flank. Since then, each measured against photo 03: the crown fades towards the lip, the lip's two lines swell and break, single tows of the gloss carbon flash beside black ones, and the bar's right end fades into the dark.
-- **The carbon tile has its PASS** (seed 52011, Tools · Asset check, 2026-12-22 15:13 UTC; the no of `check.py tile` is a false alarm, for the weave itself).
-- The frames and plates of board v3 (`frame_k0..2`, `plate_cockpit_k0..2`) have left the tree with the old `hardware.rs`; git's history has the committed ones, `D:\FH6\dashes\koenigsegg_gyro\archive\plates_hub-v1_20261216\` the later ones.
+- Stage: code, verify (step 5 of the pipeline)
+- **Boards.** v5 final is the board of record, both parts with R0 by Lead · Design on 2026-12-22: v5b for the full layout (06:51 UTC), v5c for tight binnacles (08:26 UTC). Two later boards change one thing each: v5d the mark on the panel, v5e the cover glass and the darker metal. IDs and sources: [README.md](README.md); answers and conditions: `FINDINGS.md` in `D:\FH6\dashes\koenigsegg_gyro\boards\v5_review_orch-reviewers\` and `…\v5c_review_orch-reviewers\`.
+- **Everything is in code,** for both layouts: `motion.rs` (all movement), `geom.rs` (the geometry), `screen.rs` (the picture), `glass.rs` (what lies on the cover glass) and `hardware.rs` (the metal). The compact layout, without glass and metal, is drawn when the host sets `layout.compact`; the dash's row in `binnacle.rs` is in.
+- **Every plate has passed** (`frame`, `ring`, `meter`, `pendulum`, the carbon tile): Tools · Asset check 15:13, 16:57, 19:12 and, for the light one stop darker, 20:33 UTC; Lead · Design 17:00, 19:15 and 20:13 UTC. No plate is open. Nothing is rendered again for the darker light: the recipe develops the same renders at 0.50 (frame), 0.415 (ring), 0.40 (G-meter) and 0.70 (its bar).
+- **The first look from the code has its yes** (Orchestrator · Hypercar 20:10 UTC, Lead · Design 20:12 UTC), beside TJX's film too ("yes, as real", 20:06 UTC). Lead · Design wants no further picture before the panel.
 - **Face light** came from this chat and is on `main` since 81325db3.
-- `HANDOVER.md` is drafted: what the code and the boards prove is answered, the rest says open.
-- GitHub's check is green on `2d5cad5d` (run 51091873040, 2026-12-22); the commits after it carry the plates and the switch to the compact layout.
-- **GPU time:** p99 0.19 ms in the full layout, 0.18 in the compact one, 0.20 with the frame at its stop (budget 0.5; `D:\FH6\dashes\koenigsegg_gyro\renders\gpu_2026-12-22.txt`).
-- Not run yet: the direction check, goldens, the live bench.
-- Needs: the orchestrator's yes to the look, then goldens, then a panel seat.
+- GitHub's check is green on `04356810` (run 51144797091, 2026-12-22). The commits after it carry the box on black glass, whose tests read this dash's goldens: they go up together with the goldens.
+- **GPU time** before the cover glass: p99 0.19 ms in the full layout, 0.18 in the compact one, 0.20 with the frame at its stop (budget 0.5; `D:\FH6\dashes\koenigsegg_gyro\renders\gpu_2026-12-22.txt`). Once more with the glass.
+- Not run yet: goldens, the live bench.
 
 ## Next action
 
-1. The first look on three cars, with the frame at both ends of its lean and the compact layout, to Orchestrator · Hypercar: a yes or no. Lead · Design gets one picture with it: the first render beside board v5b, the last frame before the shift beside the shift.
-2. The direction check against `D:\FH6\dashes\koenigsegg_gyro\renders\FREEZE_b5.md`.
-3. The goldens (this dash's row in `binnacle.rs` is in; its test reads them), then the live bench.
+1. The pictures of the last code (`renders\look6_2026-12-22\`), `PRE-CHECK.md`, and the direction check into `HANDOVER.md` against `renders\FREEZE_b5.md`.
+2. The goldens, drawn by GitHub (`gh-check.sh --goldens --pictures <new folder>`, by the Project Lead's order of 19:48 UTC never in WSL); every picture is opened before it goes to `tests/golden/images/`.
+3. The live bench (dash, scaffold, parked), then `R1-READY` to Orchestrator · Hypercar.
 
 ## Left, in order
 
@@ -53,11 +48,11 @@ Done when: the render matches the board, the leading rev cell fills in part, the
 ### 5. Direction check, with the tilt in the picture
 Lane: the 3070, a review
 Done when: every row of the freeze list for v5b (`D:\FH6\dashes\koenigsegg_gyro\renders\FREEZE_b5.md`, written on 2026-12-22 before the first render) has a yes, no or NOT ASSESSED with a crop; a render or a live capture shows the frame at -4 and at +4 degrees with the zone level; orch-hypercar has said yes to the look.
-- Done: no
+- Done: the look has its yes (20:10 UTC); the list is being answered on the last pictures
 
 ### 6. Verify
-Lane: the 3070, a build slot, WSL goldens
-Done when: the goldens match twice on WSL lavapipe; the held limiter passes the flash audit over 21 frames or more, one arrow head measured alone at no more than 42 px with the rim held still; the live bench is inside the budget active, parked and dimmed.
+Lane: the 3070, a build slot, GitHub's goldens
+Done when: GitHub's golden run is green on the head; the held limiter passes the flash audit over 21 frames or more, one arrow head measured alone at no more than 42 px with the rim held still; the live bench is inside the budget active, parked and dimmed.
 - Done: no
 
 ### 7. Handover, closing review, panel, merge

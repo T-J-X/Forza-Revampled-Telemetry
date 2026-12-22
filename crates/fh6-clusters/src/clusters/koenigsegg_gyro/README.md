@@ -2,14 +2,15 @@
 
 Catalog row 11 · `ClusterTheme::KoenigseggGyro` (config value `"KoenigseggGyro"`) · Hypercar category · target `recreation` · Classic Analog family · cockpit.
 
-Status: **in build** (2026-12-22): the Jesko SmartCluster recreation of board v5, full and compact, all of it in code: the glass in both layouts, and the metal (frame, airbag ring, G-meter with its pendulum) from Blender renders; the second render of the frame and the ring is with Tools · Asset check and Lead · Design. Goldens, measurements and the closing review are next. Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
+Status: **in build** (2026-12-22): the Jesko SmartCluster recreation of board v5, full and compact, all of it in code: the screen in both layouts, its cover glass, and the metal (frame, airbag ring, G-meter with its pendulum) from Blender renders, all of them passed. Goldens, the live bench and the closing review are next. Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
 
 ## Files this dash owns
 - `crates/fh6-clusters/src/clusters/koenigsegg_gyro/`: the code below, `spec.md` (the catalog's brief), this README, and the dash's own rule pages.
   - `mod.rs`: the `Cluster` impl, `make`, the choice between the two layouts, and the zone table of the full one
   - `geom.rs`: where everything stands, one table per layout, taken from the boards' generators
   - `motion.rs`: everything that moves or lights, one value per part (motion plan in [SKILLS.md](SKILLS.md))
-  - `screen.rs`: what stands on the glass, for both layouts, and the colours at the board's levels
+  - `screen.rs`: the picture on the screen, for both layouts, and the colours at the board's levels
+  - `glass.rs`: what lies on the cover glass of the full layout: the frame's shadow and one window's light
   - `hardware.rs`: the metal round the glass: which two of a part's renders the light asks for, the frame's lean, the pendulum with its shadow, the driver's name in the crown, the fade at the feet and the screen's light on the airbag's ring
   - `tests.rs`: both layouts recorded on wgpu's no-op device
 - `assets/clusters/koenigsegg_gyro/` (with its own `ASSETS.md`) and `tools/asset-forge/src/recipes/koenigsegg_gyro.rs` (four sprites: `frame`, `ring`, `meter`, `pendulum`).
@@ -58,5 +59,12 @@ The code follows **board v5 final (2026-12-22)**, on Penpot page `07 · Koenigse
 | compact, 06 drift braking | `22c762b5-3bf7-800c-8009-228d85400aa2` |
 | compact, 07 tenth gear | `22c762b5-3bf7-800c-8009-228d8649dfec` |
 | Notes v5 final | `22c762b5-3bf7-800c-8009-228d8669f336` |
+
+Two later boards change one thing each and stand below it:
+
+| Board | What changes | IDs | Sources in `D:\FH6\dashes\koenigsegg_gyro\boards\` |
+|---|---|---|---|
+| v5d, y 17200 | the mark on the panel: the maker's lettering alone on a Koenigsegg, every other logo as large as the panel allows | full `58f9dcdc-2b37-80ed-8009-2315ba0af05b` (Koenigsegg), `…2315bb9289c5` (Toyota); compact `…2315bcf32c92`, `…2315be2befd3` | `v5d_logo_panel\` |
+| v5e, y 20600 | the picture lies behind glass, the metal is about one stop darker, and no white line stands on a cell's end | full `9010b1f4-e179-80a7-8009-23245fbc1106` (Koenigsegg), `…232462dc3318` (Toyota) | `v5e_glass\`; `glass.py` lays the glass over the drawing in linear light, with the numbers of `glass.rs` |
 
 Earlier boards stay on the same page: v1 at y 0 and 2600 (2026-12-01, variants A and B), v3 at y 5200, v4 at y 8400 (2026-12-16). Their files are in `D:\FH6\dashes\koenigsegg_gyro\boards\v1` to `v4`, with Lead · Design's reviews beside them. v2 was never on Penpot.
