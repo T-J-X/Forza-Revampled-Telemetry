@@ -55,7 +55,7 @@ As the skill `instrument-motion` asks (IM1). The code is [motion.rs](motion.rs):
 | Chevrons | the core | shift point | whole at once, out with 25 ms (token `shiftLights`); dark in top gear when the host says so | live | built |
 | POWER, BOOST | the ring | power, boost | `Smoothed` 0.10 s against the car's own peak; the peak starts again when `car_ordinal` changes | live | built |
 | Throttle, brake and G cells | the corner gauges | their raw values | none; between two cells they share one cell's light | live | built |
-| Digits | their cells | rpm, speed | hysteresis 60 rpm and 0.6; they tell the truth, also in a bounce | live | built |
+| Digits | their cells | rpm, speed | hysteresis 0.8 % of the limiter (60 rpm at least) and 0.6; they tell the truth, also in a bounce | live | built |
 | Gear | the ring | gear | `HeroGear`: whole on its first frame, token `fast` | live | built |
 
 Start-up: none. The first frame, a race start and a gap of 0.09 s or more snap every part to the telemetry. Idle: nothing moves, and `Motion::moving` is false.

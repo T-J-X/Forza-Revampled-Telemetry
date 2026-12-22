@@ -115,7 +115,7 @@ Computed (`python3`). Our reading: whether FH6 reduces steer input with speed is
 | Frame (bezel, edge scales, 12 o'clock stripe) angle | `steer` (raw i8 in `FrameInput::telemetry`; not in `Signals`) | verified | 4.1, critically damped spring (brief: 12 rad/s, settles to 2% in 0.48 s, Computed 5.8/ω); optional clamp and a 'fixed frame' OSD toggle |
 | Level circle counter-rotation | the frame angle | derived | −θ each frame, same spring state, so it never lags |
 | Gear numeral at 12 | `gear` | verified | `Gear` to glyph; R `warning`, N 72% ink |
-| Digital rpm on the band | `rpm` | verified | integer, last digit held with 60 rpm hysteresis |
+| Digital rpm on the band | `rpm` | verified | integer, held within 0.8 % of the limiter, 60 rpm at least (first 60 rpm; see HISTORY, 2026-12-22) |
 | Segment ring | `rpm`, `idle_rpm`, `max_rpm`, `shift_rpm` | verified | segments lit = floor(n × rpm / max_rpm), `ribbon` spring |
 | POWER (kW) arc | `power` | verified | power ÷ peak power seen this session (learned), unit `signals.power_unit` |
 | BOOST (bar) arc | `boost` | verified | psi × 0.0689476 bar (12 psi = 0.83 bar, Computed); hidden for NA cars and EVs |
@@ -146,7 +146,7 @@ Computed (`python3`). Our reading: whether FH6 reduces steer input with speed is
 - **EVs and the Regera:** the Regera has a single-speed direct drive (its own cluster shows R N D, Photo 4); when gear stays 1 and `num_cylinders` is 0 (decoded), show **D**; hide BOOST.
 - **Reverse:** R in `warning`. **Neutral:** N at 72% ink. **Gear above 10:** two digits, the numeral box sized for "10".
 - **Units:** km/h or mph and kW or hp from `AppConfig`; the real screen prints "km/h" and "kW" (Photo 2), so print the user's unit in the same place.
-- **Limiter bounce (about 50 rpm a frame):** 60 rpm hysteresis on the last digit and on the segment edge, so a 50 rpm bounce never flickers.
+- **Limiter bounce (about 50 rpm a frame):** hysteresis of 0.8 % of the limiter (60 rpm at least) on the digits and on the end of the ring's light, so neither a 50 rpm bounce nor a held shift point (60 rpm a frame at 8,700) flickers.
 - **Steering spikes:** a crash snaps `steer`; the spring and a 720°/s slew cap keep the frame from whipping. Real mode at ±522° turns the frame upside down; content stays level, edge scales read upside down as on the car.
 - **Huge G, airborne:** the pendulum clamps at ±70°; in the air (`g_vert` near 0, verified) it eases to rest.
 - **Stale or paused:** the host hides the dash. **Palette extremes:** the level circle keeps contrast against true black; segments never take red except at the shift point.

@@ -60,7 +60,7 @@ Run 51091873040 is GitHub's green check on 2d5cad5d (lint, test-dashes, test-res
 4. Yes. `format!`, `Box::new` and `tracing::warn!` stand only in `Art::load` and `make`; `warm_frames_do_not_allocate` passes.
 5. Yes, 2026-12-22 16:48 UTC on the RTX 3070 Ti with the card to itself: p99 0.190 ms in the full layout, 0.181 in the compact one, 0.196 with the frame at 4 degrees; again on the last head.
 6. Open (live bench).
-7. Yes. Gear, shift and limiter take their raw signal on the frame itself, the ring takes raw rpm, the digits only hold (60 rpm, 0.6 of a unit). `the_review_sequences_never_read_past_the_data`.
+7. Yes. Gear, shift and limiter take their raw signal on the frame itself, the ring climbs with the raw rpm on its frame and lets go 0.8 % of the limiter under it, the digits only hold (the same 0.8 %, 60 rpm at least; 0.6 of a speed unit). `the_review_sequences_never_read_past_the_data`, `a_held_shift_point_moves_nothing`.
 8. Yes. The dash draws only when the host calls it.
 9. Yes. The recipe is Rust; the boards' generators are on the FH6 drive, not in git.
 10. Open: checked once more on the last head.
@@ -108,7 +108,7 @@ Run 51091873040 is GitHub's green check on 2d5cad5d (lint, test-dashes, test-res
     - KPR8 yes. Every picture was looked at 1:1 and at x3 to x5 beside its photo (`renders\stage4b_2026-12-22\`). Two came back and were made again: the first carbon tile (our own seam pass had damaged it) and a weave whose repeat showed every 192 px.
     - KPR9 yes. The one ComfyUI prompt names only the material (2x2 twill, 3K tows, clear epoxy), and the raw 4096 px tile was read at 1:1 by Tools · Asset check: no glyphs, no fibre pattern twice.
 42 to 44. Open.
-45. Open for the frame and the airbag's ring (with Tools · Asset check since 2026-12-22 19:07 UTC). PASS: the carbon tile, seed 52011 (15:13 UTC), the G-meter and the pendulum (16:57 UTC).
+45. Yes. Tools · Asset check, all 2026-12-22: the carbon tile, seed 52011, PASS 15:13 UTC; the G-meter and the pendulum, PASS 16:57 UTC; the frame, the airbag's ring and the lime face, PASS 19:12 UTC on 04356810 (`D:\FH6\orchestrators\tools\asset-checks\koenigsegg_gyro.md`, Checks 3 to 5).
 
 **F. Rev-limiter law**
 

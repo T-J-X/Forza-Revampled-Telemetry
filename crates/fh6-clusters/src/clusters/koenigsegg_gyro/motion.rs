@@ -8,7 +8,7 @@
 //! | [`Motion::pendulum`]: the G-meter's bar, needle and shadow | lateral G | hangs along the felt force, ±70° (RESEARCH 4.3), 0.5 s, ζ 0.6 (a guess, marked so there) |
 //! | [`Revs`]: ring cells, arrows, chevrons, noses' rim | raw rpm, shift point, limiter | none: light has no inertia; the chevrons go out in 25 ms |
 //! | [`Gauge`]: POWER and BOOST | power, boost | `Smoothed`, 0.10 s |
-//! | [`Digits`] | rpm, speed | hysteresis, 60 rpm and 0.6: figures tell the truth, also in a bounce |
+//! | [`Digits`] | rpm, speed | hysteresis, 0.8 % of the limiter (60 rpm at least) and 0.6: figures tell the truth, also in a bounce |
 //! | [`Trip`] | the shared trip computer, speed | none |
 //!
 //! **On the limiter only the two arrow heads strobe.** An engine that bounces off its limiter may
@@ -18,6 +18,10 @@
 //! the bounce. The heads are lit from the shift point on, so the strobe starts with them dark: the
 //! limiter's first frame is a change the driver sees. Heads that are dark until then (no shift cue)
 //! light up on it.
+//!
+//! **At the shift point nothing flickers (RL5).** An engine held there still moves by some 0.7 % of
+//! its limiter from frame to frame. So the rpm digits hold within [`REV_HOLD`], and the ring's light,
+//! which climbs with the revs on their frame, lets go only that far under them.
 //!
 //! Every part snaps to the telemetry on the first frame, when the race starts or stops, and after
 //! a gap of [`RESUME_DT`]: the dash was hidden, so nothing sweeps to catch up.
@@ -47,7 +51,9 @@ const GAUGE_TAU: f32 = 0.10;
 const REST: f32 = 1e-4;
 /// A gap in updates at least this long (s) ends in a snapped frame.
 pub(super) const RESUME_DT: f32 = 0.09;
-/// The rpm digits hold within this (rpm), the speed digits within 0.6 of a unit.
+/// The rpm digits and the end of the ring's light hold within this share of the limiter; the digits
+/// within 60 rpm at least, and the speed digits within 0.6 of a unit.
+const REV_HOLD: f32 = 0.008;
 const RPM_HOLD: f32 = 60.0;
 const SPEED_HOLD: f32 = 0.6;
 /// The smallest full scales: 100 kW and 1 bar, so the first frames do not fill a gauge.
@@ -144,7 +150,8 @@ impl Lamp {
 /// sides show the same (RL2).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(super) struct Revs {
-    /// How far the ring has filled: 0 at the band's noses, 1 at the gear's tile.
+    /// How far the ring has filled: 0 at the band's noses, 1 at the gear's tile. It climbs with the
+    /// revs and lets go [`REV_HOLD`] under them.
     pub fill: f32,
     /// Where the shift point stands on the same scale: the cells that hold it or follow it light
     /// lime. 1 with no shift cue (RL17).
@@ -183,7 +190,8 @@ impl Revs {
         self.shift = cue && (sig.shift_look_holds() || rpm >= shift - hyst);
 
         self.fill = if known {
-            (finite(sig.light_rpm()) / max).clamp(0.0, 1.0)
+            let light = (finite(sig.light_rpm()) / max).clamp(0.0, 1.0);
+            self.fill.clamp(light, (light + REV_HOLD).min(1.0))
         } else {
             0.0
         };
@@ -218,6 +226,11 @@ impl Revs {
     }
 }
 
+/// How far the rpm may move under the digits (rpm).
+fn rpm_hold(limiter_rpm: f32) -> f32 {
+    (REV_HOLD * finite(limiter_rpm)).max(RPM_HOLD)
+}
+
 /// The figures that hold still while their value wobbles.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Digits {
@@ -246,6 +259,7 @@ impl Digits {
             self.rpm_hold = Hysteresis::new(rpm, RPM_HOLD);
             self.speed_hold = Hysteresis::new(speed, SPEED_HOLD);
         }
+        self.rpm_hold.threshold = rpm_hold(sig.limiter_rpm);
         self.rpm = self.rpm_hold.update(rpm);
         self.speed = self.speed_hold.update(speed);
     }
@@ -435,7 +449,9 @@ impl Motion {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::review::{held_sequence_frame, sequence_frame, HELD_SEQUENCE_FRAMES, SEQUENCE_DT, SEQUENCE_FRAMES};
+    use crate::review::{
+        held_sequence_frame, sequence_frame, HELD_SEQUENCE_FRAMES, HELD_SHIFT_FRAMES, SEQUENCE_DT, SEQUENCE_FRAMES,
+    };
     use fh6_core::{AppConfig, FH6TelemetryData};
     use fh6_kit::{Gear, LimiterHold, LimiterLatch, SignalSmoother, Tokens, BOUNCE_DEPTH, LIMITER_HOLD_S};
 
@@ -500,6 +516,11 @@ mod tests {
         fn frames(&self, seconds: f32) -> usize {
             (seconds / self.dt).round() as usize
         }
+    }
+
+    /// The ring's light ends where the revs are, or within the hold over them.
+    fn on_the_revs(r: &Revs, light: f32) -> bool {
+        (-1e-6..=REV_HOLD + 1e-6).contains(&(r.fill - light))
     }
 
     /// What the rev device shows apart from its strobe.
@@ -699,7 +720,10 @@ mod tests {
                         let what = format!("{hz} Hz, {style}, {drop}, frame {i}");
                         assert_eq!(still(&b.motion), first, "{what}");
                         let figure = b.motion.digits.rpm;
-                        assert!((figure as f32 - rpm).abs() <= RPM_HOLD, "{what}: {figure} at {rpm}");
+                        assert!(
+                            (figure as f32 - rpm).abs() <= rpm_hold(MAX),
+                            "{what}: {figure} at {rpm}"
+                        );
                         // Breath stays slow through it, and Steady steady.
                         let step = (b.motion.revs.heads - heads).abs();
                         heads = b.motion.revs.heads;
@@ -726,7 +750,7 @@ mod tests {
             b.step(rpm);
             let r = b.motion.revs;
             assert!(!r.look && !r.shift && r.heads == 1.0, "{hz} Hz: {r:?}");
-            assert!((r.fill - 0.89).abs() < 1e-5, "{hz} Hz: {}", r.fill);
+            assert!(on_the_revs(&r, 0.89), "{hz} Hz: {}", r.fill);
             assert_eq!(b.motion.digits.rpm, rpm.round() as i64, "{hz} Hz");
             for _ in 0..b.frames(0.3) {
                 b.step(rpm);
@@ -747,7 +771,7 @@ mod tests {
             }
             let r = b.motion.revs;
             assert!(!r.look && !r.shift, "{hz} Hz: {r:?}");
-            assert!((r.fill - 0.92).abs() < 1e-5, "{hz} Hz: {}", r.fill);
+            assert!(on_the_revs(&r, 0.92), "{hz} Hz: {}", r.fill);
         }
     }
 
@@ -762,7 +786,7 @@ mod tests {
         let r = b.motion.revs;
         assert!(!r.look && !r.shift);
         assert_eq!((r.heads, r.arrows), (1.0, 0.0));
-        assert!((r.fill - 6_300.0 / MAX).abs() < 1e-5);
+        assert!(on_the_revs(&r, 6_300.0 / MAX));
         assert_eq!(b.motion.digits.rpm, 6_300);
         for _ in 0..14 {
             b.step(6_300.0);
@@ -918,16 +942,45 @@ mod tests {
         ];
         for (n, frame) in frames {
             let (mut smoother, mut m) = (SignalSmoother::default(), Motion::default());
+            let mut before = 0.0;
             for i in 0..n {
                 let sig = smoother.update(&frame(i), &config, &tokens, SEQUENCE_DT);
                 m.update(&sig, Raw::default(), LimiterStyle::Strobe, HYST, SEQUENCE_DT);
                 let (r, light) = (m.revs, sig.light_rpm() / sig.limiter_rpm);
-                assert!((r.fill - light.min(1.0)).abs() < 1e-6, "{n}/{i}: {}", r.fill);
+                let over = r.fill - light.min(1.0);
+                assert!(on_the_revs(&r, light.min(1.0)), "{n}/{i}: {}", r.fill);
+                assert!(over == 0.0 || r.fill <= before, "{n}/{i}: it climbs with the revs");
+                before = r.fill;
                 let rpm = m.digits.rpm;
-                assert!((rpm as f32 - sig.rpm).abs() < RPM_HOLD, "{n}/{i}: {rpm} at {}", sig.rpm);
+                let hold = rpm_hold(sig.limiter_rpm);
+                assert!((rpm as f32 - sig.rpm).abs() < hold, "{n}/{i}: {rpm} at {}", sig.rpm);
                 assert_eq!(r.look, sig.limiter_held, "{n}/{i}");
                 assert!((m.digits.speed as f32 - sig.speed).abs() <= SPEED_HOLD, "{n}/{i}");
             }
+        }
+    }
+
+    /// RL5: held at the shift point, where the revs move by 0.7 % from frame to frame, the figures
+    /// and every light stand still.
+    #[test]
+    fn a_held_shift_point_moves_nothing() {
+        let (config, tokens) = (AppConfig::default(), Tokens::default());
+        for limiter in [
+            4_500.0, 7_000.0, 7_050.0, 8_700.0, 9_500.0, 12_000.0, 18_000.0, 20_500.0,
+        ] {
+            let (mut smoother, mut m) = (SignalSmoother::default(), Motion::default());
+            let mut first = None;
+            for i in 0..HELD_SHIFT_FRAMES.end {
+                let sig = smoother.update(&held_sequence_frame(i, limiter), &config, &tokens, SEQUENCE_DT);
+                m.update(&sig, Raw::default(), LimiterStyle::Strobe, HYST, SEQUENCE_DT);
+                // Two frames in, the wobble has shown both its ends.
+                if i >= HELD_SHIFT_FRAMES.start + 2 {
+                    let now = (still(&m), m.revs.heads, m.digits.rpm, m.digits.speed);
+                    assert!(m.revs.shift && !m.revs.look, "{limiter}: frame {i}");
+                    assert_eq!(*first.get_or_insert(now), now, "{limiter}: frame {i}");
+                }
+            }
+            assert!(first.is_some(), "{limiter}");
         }
     }
 
