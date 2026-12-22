@@ -21,7 +21,7 @@ pub const PLATE: Rect = Rect {
 /// A part rendered at the three keys.
 pub type Set = [Option<ImageId>; KEYS];
 
-/// One sprite: its key renders and its square frame's side (local px, 1 image px each).
+/// One sprite: its key renders and its square frame's side (local px).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Sprite {
     pub set: Set,
@@ -36,22 +36,40 @@ impl Sprite {
     }
 }
 
+/// A wheel of the train: at rest, the same wheel in a blur, and its teeth's tips (px from its centre).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Wheel {
+    pub still: Sprite,
+    pub spun: Option<ImageId>,
+    pub tip: f32,
+}
+
 /// Every part this cluster loads.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Art {
     pub plate: Set,
-    /// The 30-tooth wheel under each centre ruby (its file keeps its first name).
-    pub wheel: Sprite,
-    /// The 18-tooth wheel under each of the right dial's rubies.
-    pub wheel_right: Sprite,
-    /// The four brackets that carry the centre rubies.
-    pub brackets: Sprite,
-    /// The centre hands' turned hub cap.
+    /// The 30-tooth wheel under the rubies at 12 and 6 o'clock.
+    pub wheel: Wheel,
+    /// The 32-tooth wheel on each centre hand's arbor.
+    pub wheel_hub: Wheel,
+    /// The 52-tooth wheel under each of the right dial's rubies.
+    pub wheel_right: Wheel,
+    /// The two long arms with their racks, each in a frame round what it turns about.
+    pub arm_left: Sprite,
+    pub arm_right: Sprite,
+    /// The metal over the centre dial's arms and wheels: the cross, the brackets of its rubies, the rev ring and
+    /// the small levers round it.
+    pub bridge: Sprite,
+    /// The right dial's: its cross with the four cocks.
+    pub bridge_right: Sprite,
+    /// The turned collar over the hands of every dial.
     pub hub_cap: Sprite,
     pub hand_rpm: Sprite,
     pub hand_speed: Sprite,
     pub hand_power: Sprite,
     pub hand_torque: Sprite,
+    /// The hand of the left dial's three small dials.
+    pub hand_sub: Sprite,
 }
 
 /// Loads one file under `assets/clusters/bugatti_tourbillon/`, when the assets folder is known
@@ -82,22 +100,39 @@ fn set(setup: &mut Setup<'_>, stem: &str) -> Set {
     out
 }
 
+/// A sprite of `side` local px (its files are 2 px to one).
+fn sprite(setup: &mut Setup<'_>, stem: &str, side: f32) -> Sprite {
+    Sprite {
+        set: set(setup, stem),
+        side,
+    }
+}
+
+fn wheel(setup: &mut Setup<'_>, stem: &str, side: f32, tip: f32) -> Wheel {
+    Wheel {
+        still: sprite(setup, stem, side),
+        spun: load(setup, &format!("{stem}_spun.png")),
+        tip,
+    }
+}
+
 impl Art {
     /// Loads every part once (in `new`, never per frame).
     pub fn load(setup: &mut Setup<'_>) -> Self {
-        let mut sprite = |stem: &str, side: f32| Sprite {
-            set: set(setup, stem),
-            side,
-        };
         Self {
-            wheel: sprite("wheel24", 64.0),
-            wheel_right: sprite("wheel18", 46.0),
-            brackets: sprite("brackets", 197.0),
-            hub_cap: sprite("hub_cap", 30.0),
-            hand_rpm: sprite("hand_rpm", 264.0),
-            hand_speed: sprite("hand_speed", 364.8),
-            hand_power: sprite("hand_power", 260.4),
-            hand_torque: sprite("hand_torque", 147.0),
+            wheel: wheel(setup, "wheel_centre", 64.0, 30.0),
+            wheel_hub: wheel(setup, "wheel_hub", 72.0, 32.0),
+            wheel_right: wheel(setup, "wheel_right", 54.0, 24.7),
+            arm_left: sprite(setup, "arm_left", 296.0),
+            arm_right: sprite(setup, "arm_right", 296.0),
+            bridge: sprite(setup, "bridge", 300.0),
+            bridge_right: sprite(setup, "bridge_right", 140.0),
+            hub_cap: sprite(setup, "hub_cap", 34.0),
+            hand_rpm: sprite(setup, "hand_rpm", 254.0),
+            hand_speed: sprite(setup, "hand_speed", 366.0),
+            hand_power: sprite(setup, "hand_power", 262.0),
+            hand_torque: sprite(setup, "hand_torque", 180.0),
+            hand_sub: sprite(setup, "hand_sub", 98.0),
             plate: set(setup, "plate_cockpit"),
         }
     }

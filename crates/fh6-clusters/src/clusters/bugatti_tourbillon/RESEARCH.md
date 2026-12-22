@@ -251,7 +251,7 @@ The videos were not watched (no tool here plays video). See 11.6.
 7. **Rev scale.** Inner ring, `TOURS MINUTE X1000`, numerals 1 to 10 (0 at about −135°, 5 at 12 o'clock, 10 at about +135°), so 270° and 27° per 1000 rpm. Small grey-white upright numerals. Cited (02, 07, 11).
 8. **Red zone.** On the production renders only a short red arc on the outer edge of the rev ring, from about 9,250 to 10,000 rpm, and a red `10`. No red on the speed scale. Cited (01, 07). The design draft (11) had an orange-red zone from 8 to 10 with 8, 9 and 10 in red; that draft is older and is not the target. Redline 9,000 rpm (R15) agrees.
 9. **Left satellite.** Three small round dials in a clover inside one round bezel: top left temperatures, top right `CHARGE` (battery), bottom `CARBURANT` (fuel). Cited (01, 02, 07). The temperature dial has two hands on one centre, an upper scale and a mirrored lower scale, each 50° – 90° – 130°, with `130°` and its ticks in red, and a coolant icon. Charge and fuel read 0 – 1/4 – 1/2 – 3/4 – 1, with `0` and the low ticks in red and a battery or pump icon. So four hands in three dials, as the Faulhaber story says. Which two temperatures (oil and coolant, most likely) is Our reading; no source names them. The bezel's sloped ring is engraved `1 / 250` at the top, `HORLOGERIE SUISSE` on the left and `HYBRIDE RECHARGEABLE` on the right. Cited (01, 07).
-10. **Right satellite.** `PUISSANCE V16` at the bottom. Outer scale 0 to 1000 (numerals 200, 400, 600, 800, 1000) over about 280°, numerals turned to follow the circle, unlike the centre dial. Inner scale `PUISSANCE EV` 0 to 10 (×100), with a cyan `CHARGE` sector before 0 (regeneration). Two hands on one centre. The same X bridge skeleton with four jewels shows through. Cited (01, 02, 07, 11). So it shows V16 power and electric power, with regeneration, not battery charge; the battery is on the left.
+10. **Right satellite.** `PUISSANCE V16` at the bottom. Outer scale 0 to 1001 (numerals 200, 400, 600, 800 and 1001, Bugatti's own number; corrected 2026-12-22 from reference 02 at 8x) over about 280°, numerals turned to follow the circle, unlike the centre dial. Inner scale `PUISSANCE EV` 0 to 10 (×100), with a cyan `CHARGE` sector before 0 (regeneration). Two hands on one centre. The same X bridge skeleton with four jewels shows through. Cited (01, 02, 07, 11). So it shows V16 power and electric power, with regeneration, not battery charge; the battery is on the left.
 11. **Typeface.** A DIN-like grotesque: upright, plain, slightly condensed, flat terminals, open round counters; the window digits are tall and rounded-rectangular. Not a serif or a watch-style font. Cited (01, 07, 11). Our reading: Barlow Semi Condensed (the family's `dial` face, itself DIN-like) matches it well; the window digits can use Barlow Semi Condensed or Saira Condensed at medium weight.
 12. **Colours.** Black faces, dark charcoal speed chapter ring, darker grey rev ring, white numerals and hands, red only for the hot and low zones and the `10`, cyan only for `CHARGE` on the right dial, pink-red ruby jewels, silver polished and brushed aluminium case. Cited (01, 02, 07, 09). Hex estimates are in `D:\FH6\dashes\bugatti_tourbillon\research\DESIGN_INPUT.md`.
 13. **Lighting.** In the real car (09) the speed numerals glow a warm white from behind (the translucent ceramic fill of R9), the `130°` marks glow orange-red, and the window digits are white. Cited (09). The real prototype (12) also shows a blue LED line round the speed track and cyan window digits; the production renders do not.
@@ -319,7 +319,7 @@ Section 8 LIBRARY GAP lines, checked:
 - **Motion:** start-up sweep, how the rpm hand moves on a shift, whether the visible wheels turn, and hand return at shut-down. Only the Bugatti 'A New Era' episode and the 2024 CG video can settle these; neither was watched.
 - **Production lighting:** the prototype's blue LED ring and cyan digits (12) against the white-lit production renders (01, 09). Our reading: follow the production car (white and warm white), keep blue only if the video shows it.
 - **Which two temperatures** the left dial shows (oil and coolant is our reading).
-- **Right dial units:** 0 to 1000 is probably PS for the V16 (1,000 PS engine); the EV inner scale reads 0 to 10 ×100, unit not printed in any photo.
+- **Right dial units:** 0 to 1001 is probably PS for the V16 (1,000 PS engine); the EV inner scale reads 0 to 10 ×100, unit not printed in any photo.
 - **House additions** for the board to decide: the jewel shift strip (none on the car), any cage, and the stand-ins for battery charge and electric power.
 - **Housing holes:** the hero `Outline` has no holes yet (11.5); the library addition is still to be made.
 
@@ -397,13 +397,52 @@ The rev indication is the rev-limiter law's golden rule applied to a bespoke das
 
 | Departure or choice | Why |
 |---|---|
-| The steel rev ring takes the colours of tempered steel (straw to blue) behind the rev hand and holds one steady red on the limiter | The rev indication built into the dial's own metal; the real car has none, and nothing is added beside the dial |
+| The steel rev ring takes the colours of tempered steel (straw to blue) behind the rev hand and holds one steady red on the limiter | The rev indication built into the dial's own metal; nothing is added beside the dial. It comes on top of the car's own cue, which the dash has too: a white line on the ring's inner bezel from 0 up to the hand (0.74 to 0.83 linear on the car, at most 0.50 here), and only the figures the hand has passed are bright (references 01, 02 and 07; Lead · Design, 2026-12-22: passed 0.75, the others 0.30) |
 | The rubies light one by one at 80, 86, 92 and 97 % of the shift point | The real bearings, used as the build-up cue |
 | The gear turns red from the shift point and pulses at 2 Hz on the limiter | The gear's own cue (RL20) |
 | CRAFTED and BY TJX are cut into the left carrier, 99 – ∞ stands on the power ring | TJX, 2026-12-16: imprinted or embossed, never white text laid on the metal; credit TJX |
 | The window's bottom row carries the current car's logo, or the driver's name; a square or oval badge stands at the right in a 50 x 34 px slot and the unit moves under the speed | TJX's logo rule on every dash; the real window shows no logo |
 | The left dial's first sub-dial shows tyre temperatures, front over rear, with a tyre icon and F or R | Forza sends no oil or coolant temperature |
-| Its "90°" stands 13 px right of the dial's centre line (the real one is centred) | Both hands stand near upright at working temperature and hid the 9 |
+| Its "90°" stands 13 px right of the dial's centre line (the real one is centred), and each row's tyre icon and letter stand either side of the hands | Both hands stand near upright at working temperature and hid them |
 | Labels of 7.5 to 8 px (BOOST BAR, CARBURANT, TOURS MINUTE, NM X100) | 1:1 with the real dial's own small print; none is a glance reading |
-| The racks and levers in the open ring are traced from reference 02 and stand still | The photo shows one position; which hand each rack follows is not known, so none is animated |
+| The two long arms swing, the left one with the speed's hand and the right one with the revs'; the short arm, the sector and the small levers stand still | Our reading, no photo proves it (see The movement). A wheel that turns beside a still rack reads as a fault (Lead · Design, 2026-12-22) |
 | On the limiter the rev hand stands at the bounce's peak | Its tip flickered at 30 Hz |
+| The heat colour runs under the four clamp tabs, which stay bare steel | They are parts of their own that lie on the ring |
+| The two turned rings' light is the car's by place, but at most 0.09 linear under a figure and about 0.20 where a hand passes; the rev ring's bright sweep lies at its foot, right of the lettering (142 to 160 degrees), where the car has a second one, not on the "5" | The real sweep reaches 0.9 under the 4, 5 and 6 and hides them. A figure the hand has not passed is 0.30 (Lead · Design, 2026-12-22), so 2.5:1 needs 0.09 under it (orch-hypercar, 2026-12-22) |
+| The white rev line comes up to full at the shift point and turns red on the limiter | The car's line has one brightness. Ours makes the held shift the brightest picture and tells the limiter from it without colour (pre-check, line 4) |
+| The cross's arms are about 0.10 linear, the real ones 0.29 | The white hands stand 4.5:1 off them |
+| No reflection of a cover glass | None shows on reference 02, and one would lie over the figures |
+| The revs drive the pair of wheels at 12 o'clock and the speed the pair at 6; on the right dial the power hand drives all four | Our reading: the real car has one motor per hand, and no source says which wheel belongs to which. What holds is that every wheel turns in step with its hand and against the wheel it meshes with (Lead · Design, 2026-12-22) |
+| A wheel that turns more than a quarter of a tooth in a frame shows its teeth blurred into a ring | Whole teeth would seem to run backwards; the eye sees the blur on the real wheel too |
+
+**The light** (2026-12-22). The casting was rendered under each of 80 lamps alone (elevations 90 to 15 degrees) and once
+under an even surround, and the smooth sky was solved whose sum comes nearest to the housing on reference 02 (blurred
+over 5 px it correlates 0.90; the hand-set lights gave 0.72 to 0.83). 48 lamps are left (`CABIN` in the recipe). The plate
+then takes the photo's contrast, a power of 1.3 round 0.24 linear. Housing levels at 2, 10, 25, 50, 75, 90 and 98 %: photo .02
+.09 .18 .24 .35 .56 .85, plate .05 .14 .18 .25 .33 .58 .87. The two swing keys turn the whole sky 25 degrees either way.
+
+**The movement** (2026-12-22, reference 02 at 8 to 26x, tooth shape and hub from reference 11). The hub carries two wheels one
+above the other, 32 teeth (64 px across) and in front of them the collars of both hands. Each meets a 30-tooth wheel (60 px)
+whose middle is 57.25 px from the arbor's axis, at 12 and at 6 o'clock; there is none at 3 or 9. The arbor's axis is 1.35 px
+above the middle of the hub cap, because the wheels lie deeper than the cap. So a side wheel turns 32/30 of its hand, the
+other way round. The right dial's hub wheel has about 39 teeth and its four side wheels 52 (49.4 px across): 39/52 of the hand.
+Behind the cross's left window stand the EB monogram (25 x 18 px), a slide and a pin.
+
+**The arms** (2026-12-22, references 02, 03, 10 and 11). The racks and levers that show in the open ring and in the windows
+are five whole parts, not many small ones. Two are long arms, one either side, whose pivots lie under the speed ring at
+(-160, -50) and (155, -50) px from the dial's middle:
+
+- Each is one flat plate with a wide polished edge: a spoke to an outer rack, whose teeth pass the hub's wheels, and an inner
+  rack on the other side of its window. The teeth stand 2.25 degrees apart and the racks are 141 and 142 px from the pivot.
+- The left one's outer rack has 26 teeth and its inner one 13; the right one's have 27 and 11, and a second plate shows under it.
+- On reference 11 one degree of an arm is 6.3 degrees of a hand, so a whole scale swings it 43 degrees, the other way round.
+- The outlines were traced on reference 03, where the movement lies open, then fitted to reference 02 part by part: each
+  visible piece lies within about 2 px of the photo.
+- **Against our reading:** on reference 11 the speed hand stands near 305 km/h, yet both arms stand as on reference 02 (within
+  about 2 degrees). So 11 shows either a display movement or arms that are not coupled the way we draw them. Nothing else
+  shows them in two places.
+- The short arm at 2 o'clock, the sector with its lever at 11 and the clip stand still in the plate.
+
+**The small dials** (2026-12-22, references 02, 04, 07 and 11). Each is a black metal disc brushed in a sunray from the hub, with
+one soft pair of light rays, inside a plain turned black ring that carries the marks and the name; a fine step parts the two at
+about three quarters of the radius. They were frosted until now, by a ruling of 2026-12-16 that Lead · Design took back.

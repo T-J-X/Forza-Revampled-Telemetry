@@ -152,3 +152,34 @@ This reverses two of Lead · Design's v2.1 fixes: the gear leading the window at
 - Cause: the X's dark faces leave two thin bright bevel lines per arm, the same form as a hand.
 - Defects found on the render: the limiter's off phase leaves a black bar in a red halo; the lower triangles' edges run through the centre dial; the speed ring and the window lens have the same grey.
 - TJX at 13:20, in Lead · Design's chat: "it does wowrk biy biulding a board first is usually better when this complex". Code waits for the board.
+
+## 2026-12-16 14:00 to 17:34 · boards v2.9b and v2.9c, plate rounds 1 to 20, and the board in code
+
+- Reference 02 was traced (`boards\v2.9b\MEASURED.md`): the hull, all four openings, the rev ring, the window and the left carrier of v2.9a were wrong, the dial centres and radii right. TJX on the way: "your missing fdepth, materials, cluster accuracy", "its close but as you see bevels ,issing, inside bevels, depth and complexcity, accuracy", "so close", "also cutouts are off", "how theyre milled, on bevels / depth there , location".
+- Lettering is placed by measurement (TJX, 14:59: "alot of the text is just been slapped on not careflly placed"), and the window carries the current car's logo.
+- The shift cue is the hardware's own: the rev ring takes heat colours behind the hand, the rubies light one by one into the shift, and the last 28 px of the red line strobe on the limiter.
+- Blind reads 2916, 2918 and 2919 were not a pass, 2920 was: Lead · Design lets the revs be read from the end of the heat ring where the hands overlap.
+- Asset check passed plate round 20 (brackets at 0.90 ink), Lead · Design the board (R0) and the code render.
+- Code at `ec65a6fa`: 30 dash tests, `dash_gates` and clippy passed at `b7c9eb07`.
+
+## 2026-12-21 and 2026-12-22 · board v2.9d: what the hardware gate still missed
+
+- The real toothed racks, levers, springs and the slide are in the open ring; the lower openings are retraced to the window's corner; the housing over the pods follows reference 02; the window has a slot for square and oval badges.
+- TJX on the film's Blender stills (2026-12-21): "the dashes looked so much more realistic than what we did or atleast the bugatti". So the plate was held against the film's aluminium still, point by point:
+  - **Light:** solved lamp by lamp from the photo (`RESEARCH.md`, "The light"), and each part is lit as the driver's eye sees it, not as a parallel camera does. The plate takes the photo's contrast.
+  - **Openings:** real holes with milled walls and the movement below them.
+  - **Rings:** each turned ring leans, so it shines on its own side; the heat colour runs under the four steel tabs, and the ring's join between 0 and 4 is gone.
+  - **Gears:** the wheels are traced tooth by tooth and turn under the cross and the rubies' brackets, whose shadow falls on them. They used to lie on top of the metal.
+  - **Cover glass:** no reflection, because reference 02 shows none and one would lie over the figures.
+- The black faces' ComfyUI frost is gone: asset-forge's seam repaint had left hatching in its master, and the real small dials are brushed in a sunray, not frosted (Lead · Design, 2026-12-22, took back the ruling of 2026-12-16). They come from Blender alone now: a brushed disc inside a turned ring.
+- The movement, counted and measured on references 02 and 11 instead of guessed (`RESEARCH.md`, "The movement"):
+  - Two wheels stand on the hub's arbor, one per hand, and each drives one side wheel at the car's 32 to 30. The wheel at 3 o'clock is gone, because the car has none, and so are the slowed turns: a fast wheel blurs its teeth instead. The right dial's wheels have 52 teeth (44 before).
+  - Every hand is one cut piece with a steel rail round its white; the speed hand and both power hands have their open slot. The springs still give them their stop, but no hand is drawn past the data.
+  - The hub is a turned collar with its bore, on the right dial as large as in the centre; the three small dials have smaller, darker ones.
+  - The cross's windows have flat ends, and the lower openings have milled walls, a pin and a recess. The bright line that ran round every opening is gone: the edges are the cast metal's own.
+  - Behind the windows: the EB monogram, the levers' toothed heads and the spring clip.
+- The power scale ends on 1001, as the car's does. The tyre icons and letters stand clear of the hands. The torque hand lies under the power hand.
+- Lead · Design's four answers of 2026-12-22, all in this round: the reading of which hand drives what stands as a reading; the long arms swing with their hands as sprites of their own; the white line runs from 0 to the rev hand and only the passed figures are bright; the small dials are brushed.
+- The casting was retraced once more on reference 02: the step in the arch, the rails along the lower edge, milled openings, a pin and a recess in the lower right one, and turned rings that lean. The cross has the second of three brushings (medians of its four arms 0.06 to 0.13, the brush lines visible); the other two left one arm too dark or all four too even.
+- orch-hypercar laid plate round 22 beside photo 02 (2026-12-22, 13:14): everything matched but the light on the two turned rings, 0.08 to 0.23 linear all round against the car's 0.03 to 0.85, and a line across each bracket tab that the car does not have. The rings' steel now changes by place (asset-forge's new `fan` key), solved from the light measured on the plain rings with all three keys: dark under every figure, the car's light between them and at the rev ring's foot. The small dials' steel is 3.7 times lighter, as the trial render came out at 0.004 linear against the car's 0.04. The line across the tabs is gone. The inner bezel is a darker polish, so the white rev line parts from it.
+- The pre-check found the lit limiter brighter than the held shift. The white line now comes up to full at the shift point and turns red with the ring on the limiter, and the limiter's red is a little darker (light of the two pictures: 53.0k against 52.5k).

@@ -134,6 +134,23 @@ def mat_metal(d):
         mx.inputs[6].default_value = (base[0] * 0.82, base[1] * 0.82, base[2] * 0.82, 1.0)
         mx.inputs[7].default_value = (min(base[0] * 1.12, 1.0), min(base[1] * 1.12, 1.0), min(base[2] * 1.12, 1.0), 1.0)
         lk(nt, mx.outputs[2], bs.inputs['Base Color'])
+        fan = d.get('fan')
+        if fan:
+            # The metal's share by place, in equal steps clockwise from 12 o'clock: a turned ring that
+            # carries figures needs dark metal under them and may shine between them.
+            im = bpy.data.images.new(d['name'] + '_fan', len(fan), 1, float_buffer=True)
+            im.colorspace_settings.name = 'Non-Color'
+            im.pixels.foreach_set([v for f in fan for v in (f, f, f, 1.0)])
+            im.update()
+            tx = node(nt, 'ShaderNodeTexImage', interpolation='Linear', extension='REPEAT')
+            tx.image = im
+            turn = M(nt, 'SUBTRACT', 0.25 + 0.5 / len(fan), M(nt, 'DIVIDE', th, 6.2831853))
+            lk(nt, vec3(nt, turn, 0.5, 0.0), tx.inputs[0])
+            mu = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY')
+            mu.inputs[0].default_value = 1.0
+            lk(nt, mx.outputs[2], mu.inputs[6])
+            lk(nt, tx.outputs[0], mu.inputs[7])
+            lk(nt, mu.outputs[2], bs.inputs['Base Color'])
     else:
         h = noise(nt, vec3(nt, x, y, z), 1.0 / grain, 6.0)
     if tang is not None and aniso > 0:
