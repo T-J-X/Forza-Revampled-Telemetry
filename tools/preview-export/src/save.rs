@@ -1,5 +1,6 @@
-//! Saves the pictures beside the render loop. The card draws a 4K frame in milliseconds, but its
-//! PNG takes far longer to encode, so a few worker threads do that while the next frame renders.
+//! Saves the pictures beside the render loop. The card draws a 4K frame in milliseconds, but the
+//! processor then lays it over its background, shrinks it and encodes the PNGs, up to 0.3 s for one
+//! picture over a photo. A few worker threads do that while the next frame renders.
 use fh6_kit::testing::RgbaImage;
 use std::path::Path;
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender};

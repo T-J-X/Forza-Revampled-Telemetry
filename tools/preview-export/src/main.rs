@@ -65,8 +65,8 @@
 //! `--fonts` renders only the category type-set specimen sheets into `mockups/fonts/` (see
 //! `fonts.rs` and `docs/design/fonts.md`).
 //!
-//! The pictures are encoded and written by worker threads while the next frame renders
-//! (`save.rs`); every file is complete before the run ends.
+//! Worker threads finish and write the pictures while the next frame renders (`save.rs`); every
+//! file is complete before the run ends.
 mod cluster;
 mod fit;
 mod fonts;
