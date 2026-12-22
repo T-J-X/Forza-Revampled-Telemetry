@@ -137,3 +137,8 @@ Orchestrator · Abstract's ROUND 11 GO (08:20 UTC) on Lead · Design's ruling A.
 - Gate finding GF5: an engine that bounces 3% or more off its limiter would have flickered the whole band between orange and white. The band, the metal's cut, the held rpm and the digits now follow the kit's `limiter_held` (0.5 s, ended by an upshift); only the strobe follows `on_limiter`. The dash's own 0.4 s timer is gone.
 - The band's end follows the driver's limiter style: strobe, breath or steady.
 - `preview-export --bounce PERCENT` writes a deep-bounce sequence for the flash audit.
+
+### 2026-12-22 · The rpm of a car that revs past 10,000 stays in its window (v25, `90e256ad`, board r12)
+- Found by looking through the 12,000 rpm review set at 1:1: the first of five digits stood on the pod's frame. It dates from v17, when "RPM" moved behind the digits and the fit test did not follow.
+- Such a car now has five fixed cells at cap 40, centred; every other car is unchanged. The test measures the label and the digits in the real font.
+- Lesson: look at every extra set (4,500 and 12,000 rpm, no assets) at 1:1 in each round, not only at the four states.
