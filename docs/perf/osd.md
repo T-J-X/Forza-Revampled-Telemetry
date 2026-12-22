@@ -90,7 +90,7 @@ No wgpu validation error or warning appeared in either run or in the kit's GPU t
 
 ```
 cargo build --release -p preview-export -p fh6-app -p stand-in-game -p mock-udp
-target/release/preview-export --osd                      # GPU table and mockups/osd/ (hold gpu.lock)
+target/release/preview-export --osd                      # GPU table and mockups/osd/ (gpu-lock run --alone)
 target/release/fh6-stand-in.exe                          # separate terminal
 target/release/FH6_WheelDash.exe --demo --open-osd --game-process fh6-stand-in.exe --config <copy of data/config.json> --bench-seconds 12 [--pad-script <file>]
 ```

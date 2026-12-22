@@ -1,85 +1,81 @@
-# ValkyrieLmp1: skills, tools and reuse
+# ValkyrieLmp1: skills, Blender plan and motion plan
 
-The root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU lock and build lane rules (section 5); the phase 7 [SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md) maps the steps to skills.
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md). P1 to S2 are the photos named in [AGENTS.md](AGENTS.md); "question 1" is in [TASK.md](TASK.md).
 
-## By step
+## Skills by step
 
-| Step (CLUSTER_PROMPT.md) | Skills, agents, MCP tools | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md) | DESIGN_BAR §1, §4, §5; the `BoschDdu` goldens are the family's benchmark for tabular discipline and LED lens caps. Freeze expectations before opening a render (the F1 to F11 inventory in HANDOVER.md is the template). |
-| 1. R&D on the web | web search, the built-in browser, `research-scout-lead` | Start from [RESEARCH.md](RESEARCH.md) (six passes). Save R1 and R2 (TweakTown replica review, images 13 and 40) into a `references\` folder with `SOURCES.md` on D: or Drive. Still not established: the screen's size and typeface, how the shift lights behave at the shift point, the production screen's mode pages. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1 to KPR5) | Write the inventory into RESEARCH.md before any board change (closing line 41 was no for order). |
-| 2. Penpot | the `penpot` MCP, `driver-glance-and-motion-audit`, `automotive-hardware-parity` AHP11 | Page `07 · ValkyrieLmp1`. Open board items: a hood layout of its own (the brief's shoulders spread to 1760 x 400), the logo zone's size (28 px tall; a width-limited wordmark comes out about 12 px), and board v3's tyre-temperature pips and lap delta once check C confirms the fields. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` KPR1, KPR4, KPR5, KPR8, KPR9; `comfyui-hero-textures` | The forged carbon is the computed chip layout restyled by SDXL img2img with ControlNet canny (`hero::texture::restyle_texture`, denoise about 0.35). Open: a finer, brighter marble closer to R1's silver-grey, a re-seeded tile without the SDXL marks on the left shoulder. |
-| 4. Blender | `kit-and-prebuild-reuse-gate` KPR4, KPR5; `blender-hero-assets` | The wheel face through the hero library (`Scene`, `Part`, `mat::forged`, `led_cap`, gold anodise): forged-carbon yoke, cover glass, anodised partition, 10 smoked LED caps, two gold-knurled encoders, three key azimuths per view. Open asset round: supersampled plates, an integer knurl count (no seam), the spun caps' tangent, more swing keys, a coat band on the face. |
-| Masters | `asset-forge --masters valkyrie_lmp1` | Masters to `D:\FH6\dashes\valkyrie_lmp1\masters\`; Google Drive is the fallback. |
-| 5. First build and direction check | `fh6-visual-review` (DC lines), `cold-reviewer`, the DC lines of `automotive-hardware-parity`, `optical-oled-physics-audit`, `driver-glance-and-motion-audit`, `design:design-critique` | The direction check of 28 Nov was "go with changes". A rework runs a new one with R1 and R2. |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | `mod.rs` holds the zone table `g`; constant layout checks as const asserts. |
-| 7. Verify | `rust-testing`, `gpu-lock` | See "Review commands"; both views, face on and face off. |
-| 8. Product page | `preview-export` | `mockups/ValkyrieLmp1/index.html`. |
-| 9. Handover | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | Add to [HANDOVER.md](HANDOVER.md); never rewrite its records. |
-| 10. Closing review and panel | the V1 to V26 checklist, the four audit skills, `design:design-critique`, `design:accessibility-review`, `rust-review` with `rust-skills`; agents `hmi-design-director` (hat 3B), `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`, then `review-panel-checker` | Include a `visual-review sheet` against every finished Hypercar dash and the Race Dash siblings (`BoschDdu`). |
+| References | `automotive-hardware-parity` | P1 to P3, R1, R2, S1 and S2; crop the light panel, the counter, the plate and a toggle at 4x |
+| Board v4 | `fh6-hmi-design-rules`, `film-grade-hardware`, `instrument-motion`, `penpot` MCP on one writer | Cockpit, hood, compact and housing-off in one round; limiter on and off frames side by side |
+| Carbon texture | `comfyui-hero-textures` | A flake layout and a fibre direction map; test the shared pair first (Reuse) |
+| Plates | `film-grade-hardware`, `blender-hero-assets` | The table below, both views in one recipe run |
+| Code | `rust-best-practices`, `instrument-motion` | `mod.rs` is one file of 1,485 lines: put the counter, the lights and the tunnel in files of their own with their tests |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Both views, Housing on and off, a held limiter, the Valkyrie's own 0 to 12 counter |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3B) | Run by orch-hypercar |
 
-## Reuse from the kit and common/
+## Blender plan
 
-Already used (HANDOVER "Review findings", KPR2 and KPR3):
-- `fh6-kit`: shapes and text, `ImagePaint` for the three key plates (crossfaded with the light), `Hysteresis` (power by 5), `Smoothed` (the power share, tau 0.10 s), `Strobe` with the 2 Hz breath in reduced flash.
-- `common/`: `ShiftLights` (outside-in, stage 1 at 0.75 of the shift point), `HeroGear`, `TabularSpeed`, `race::AlarmColumn` for the TC and ABS lamps, `VirtualLight`, `bezel` (`on_screen` over the window, `level_alpha` over the face or clear pixels), `label::logo_zone`, `gball` felt force for the friction circle's axes.
-- `housing.rs`: the OSD's Housing row turns the wheel face off; `review.rs` for the states and sequence.
-- Hero library: `mat::forged(texture, tile_px)` with `coat` and `sparkle`, and `hero::texture::restyle_texture`, both added by this dash.
+Recipe [valkyrie_lmp1.rs](../../../../../tools/asset-forge/src/recipes/valkyrie_lmp1.rs): one plate per view, three light keys blended by lateral G. The rows go from the lowest layer up; every still part stands in one `Scene` at its true height. "To do" means that the plate of today does not show it. Render at twice the size (`Frame::envelope(..).scaled(2.0)`, then `img::box_down(&im, 2)`), exposure 3 stops down, highlights through a knee.
 
-What the kit and shared code lack (HANDOVER "Requests for shared code"):
-- A configurable `common::gball::GBall` (full scale and reference rings): the dash re-implements its 2.5 g friction circle.
-- A `common::label` chin helper (logo zone plus custom name), shared with BoschDdu.
-- A per-dash entry size for `HeroGear` (its 24 px slide and 1.12 scale cross "RPM x1000" for two frames).
-- `preview-export --housing on|off`, a per-dash review car, a review state in gear 10, renders that keep their alpha for `glance --over`, a hardware zone the base-hue badge leaves out; `visual-review` SVG input.
-- The host keeping a car's power peak across a view-switch rebuild.
-- The pre-build knurl sprites are unused: the knurl is rendered inside the face plate in the same light rig.
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Frame with its arch | satin dark metal: `mat::machined_alu` [.085, .086, .096] at .36 | outer edge rolled over 7 px; a thin bright line on the inner edge | none | to do: the carbon runs to the outer edge | the frame reads as metal beside the carbon |
+| Plate | `mat::forged` with the direction map, at the film's values: dark flakes .0025, light .26, roughness .42, coat 1 at .10 | a scoop round the Start pad, built as `Part::mesh`; its crease carries one long streak | flake layout and direction map; a light contour every 32 to 87 px of P2, scaled to our plate | built flat; reads as matt grey camouflage: to do | beside P2 and `01-forged-carbon-G04083.png`: p95 at least 4 times the median, no repeat, no parallel lines |
+| Light panel | `mat::piano_black`, one piece with an arched top, flush in the frame | a hairline gap all round; one faint pane of light that ends on the panel | none | to do: it replaces ten keycaps and their trays | unlit, nothing shows through |
+| Ten lights | `mat::led_cap`, 30 px round, each at the foot of a black tube | dark wall, clear core | none | to do | lit: a core, a wall and a soft edge, not a flat disc |
+| Lit layer | the same scene, lamps only: `Passes { emission: true, .. }` | drawn over the plate with `BlendMode::Add` | none | to do | the light falls on the tube's wall, not on the kit's drawing |
+| Screen | `mat::piano_black`, flush in the plate | a faint pane of light that ends on the glass, never over a figure | none | to do on the board | the screen reads as a part behind the plate |
+| Window bezel | anodised aluminium | a lip and a land, bright on the lit side only | none | built; one even line | four tones from lip to wall at 3x |
+| Toggles | `mat::machined_alu` in the recipe's gold, bead blasted; pocket `mat::matte` | a stalk with a boss: one facet lit, one dark; contact shadow in the pocket | none | to do, if question 1 says toggles | it reads as a lever you can push; the pocket has depth |
+| Paddles, Start pad | the same gold; lettering engraved and dark | the paddle's hollow holds one band of light; the pad's ends are bevelled | none | to do on the board, where the chin has room | the band slides from key to key |
+| Rotaries | as on `main`: gold knurl, spun cap, black well | each tooth lit on one side; lip, dark ledge and wall in the well | none | built; the teeth alias to gold sparkle and the well is a flat grey disc. Redo only if question 1 keeps them | teeth can be counted; the ring's p95 at most 0.20 (it was 0.42) |
 
-## Assets
+One lit layer is enough for ten lights: their boxes are 42 px wide and 68 px apart, so the kit cuts each light out of it and draws only the lit ones.
 
-- Pre-build kit ([prebuild/](../../../../../assets/clusters/valkyrie_lmp1/prebuild/)): `encoder_ring_knurled_184` (Blender sprite, 200 px, keys at −135°, −160°, −110°; not used) and `forged_carbon_marble` (computed seamless, 4096²; the source of the restyle). Deferred by the pre-build: "the 1440x420 forged-carbon yoke with angled shoulders: shape needs the Penpot board" (the dash's own recipe built it). Command: `cargo run --release -p asset-forge -- --lane cloud prebuild valkyrie_lmp1`.
-- Recipe [recipes/valkyrie_lmp1.rs](../../../../../tools/asset-forge/src/recipes/valkyrie_lmp1.rs): the forged carbon (`ForgedMarble`, seed 90002, restyled, tiled at 2200 px), the wheel face for cockpit and hood at three keys, gold anodise (`GOLD_ANODISE`). It duplicates numbers from `mod.rs` because asset-forge cannot depend on fh6-clusters.
-- Build: `cargo run --release -p asset-forge -- --lane cloud --masters valkyrie_lmp1 build --set valkyrie_lmp1` in a `gpu-lock run --lane cloud` job; `cloud down` after the batch.
-- Masters: `comfyui\valkyrie_forged_carbon_restyled.png`, `forged_carbon_restyled_levels.png`, `hero_valkyrie_cockpit\beauty_{0,1,2}.png`, `hero_valkyrie_hood\beauty_{0,1,2}.png`, `build1\forged_carbon_marble_computed.png`, boards v1 to v3, `prebuild\` (Drive, by the handover). New masters go to `D:\FH6\dashes\valkyrie_lmp1\masters\`; Google Drive is the fallback.
+## Motion plan
 
-## Penpot
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Rev pointer | rpm | the raw rpm, no spring: it is a picture on a screen and has no mass; held at `limiter_rpm` on the limiter | kit: a red bar turned with `Painter::rotate_about` | today an arc that fills: to do |
+| Red zone | `shift_rpm`, `limiter_rpm` | its start follows a new shift point, critically damped, 0.9 s (`instrument-motion`, "Turning bezel or scale") | kit | built as a 5 px line to the end of the scale: to do |
+| Lights | rpm against `shift_rpm` | `ShiftLights::update_split`: on at once, off with a decay of 25 ms, let go 120 rpm lower, 10 Hz on `on_limiter` | `draw_at` with `PodShape::Jewel` over the lit layer | built with ten flashing lenses; one strobe of 42 px is TASK item 3 |
+| Tunnel | rpm | seven rings, unlit 0.06, lit 0.14 to 0.50, limiter 0.42 | kit | built; `REV-LIMITER-SPEC.md` 6.2 asks for 0.75 to 1.0 of the shift point |
+| Gear | gear | `HeroGear`: new numeral whole on its first frame, token `fast`; 2 Hz pulse after 0.5 s on the limiter | text | built; crosses "RPM x1000" for two frames |
+| Speed | speed | `TabularSpeed` with its hysteresis | text | built |
+| Power | `power_watts` | smoothed over 0.10 s, shown in steps of 5, peak held | kit | built |
+| Side bars | left: throttle and brake; right: share of the power peak | pedals raw, power as in its own row; a segment is on or off, never half lit | kit | today arcs round the rotaries (throttle outside, brake inside); bars if question 1 says toggles |
+| Friction circle | lateral and longitudinal G | full at 2.5 g; a trail of 8 samples over 0.5 s | kit | built |
+| Trace | throttle, brake, steering | 64 points over 4 s in the cockpit, 3 s in the hood view | kit | built |
+| Light on carbon and metal | lateral G | `VirtualLight`, keys at -135, -160 and -110 degrees | cross-fade of three plates | built |
+| Face under G | the light's swing | up to 4 px to the side; the panel, its lit lights and the window go with it, the figures stay | one `translate` for all of them | built; the lit lights stay 3 px behind (F29): to do |
 
-- Page `07 · ValkyrieLmp1` (`0642f537-df59-8061-8008-fdd5a2ae4179`) in the master file ([PENPOT.md](../../../../../docs/design/PENPOT.md)).
-- Board v3 (current), row at y 15600: cockpit `01_idle` `c4ded198-68a6-8085-8009-03d1de23d93b`, `02_mid_cruise` `…03d1defd6ee5`, `03_redline_strobe` `…03d1dfa1eac6`, `04_drift_braking` `…03d1e0533a3d`; hood `…03d1e0f7fc04`, `…03d1e194511c`, `…03d1e2345532`, `…03d1e2e44c0d`; "what changed and the build scope" `…03d1e38decd9` (ids start `c4ded198-68a6-8085-8009-`). Board v3.1 (the chin) `61d609ec-f984-8082-8009-04dc2f818399`. Boards v2 (y 13200) and v1 stay on the page, superseded; their ids are in [README.md](README.md).
-- No board PNG was saved to disk. Export the boards to `D:\FH6\dashes\valkyrie_lmp1\boards\` (empty on 2026-12-01).
+Toggles, paddles and rotaries do not move: the game sends no switch position.
 
-## Review commands
+## Reuse
 
-Run from the repo root with this thread's name in every `gpu-lock` call.
+- `common::{ShiftLights, HeroGear, TabularSpeed, VirtualLight}` and `common::label::logo_zone`, all in use.
+- `common::race::AlarmColumn` draws the TC and ABS lamps. `TC_REAR_SLIP` and `ABS_FRONT_SLIP` beside it, both 1.0, are the family's limits.
+- `D:\FH6\orchestrators\scrim\forged_carbon\forged_carbon_v3b_layout.png` and `forged_carbon_v3b_direction.png`: the film's carbon was made with these two maps. Try them on this face before a new ComfyUI job.
+- `D:\FH6\dashes\valkyrie_lmp1\masters\google-drive\comfyui\valkyrie_forged_carbon_restyled.png`: the texture of today, seed 90002. Keep it as the "before".
+- `Affine::skew_x` in the kit slants a figure, if the board takes the slanted speed and gear of P3.
 
-| Command | Lane |
-|---|---|
-| `cargo build --release -p preview-export`, then `cargo run --release -p preview-export -- --cluster ValkyrieLmp1` (cockpit and hood, four states each, sequence, `index.html`); also `--logo-zone` for the Name and Both modes; the face-off set needs a local `housing::set(&mut cfg, theme, false)` build until `--housing` exists, never committed | build lane, then `gpu.lock` |
-| `cargo run --release -p visual-review -- glance` on every `<state>_cockpit.png` (`--anchor cockpit`) and `hood_<state>.png` (`--anchor hood`) with gear, speed and pod zones | build lane (CPU tool) |
-| `visual-review flash mockups/ValkyrieLmp1/sequence --frames 30-41`, `motion`, `static` (four states, frames 10 to 59), `stretch`, `cvd` on `02` and `03` in both views, `tiles --zoom 3` on the knurl and the spun caps, `unwrap` on the dial, `blind`, `sheet` against R1, R2 and `BoschDdu` | build lane |
-| `cargo test -p fh6-clusters valkyrie_lmp1` | build with `--no-run` under the build lane, run under `gpu.lock` (it renders the golden on the card) |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane (no GPU) |
-| Goldens: `FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters valkyrie_lmp1` on WSL lavapipe only ([docs/goldens.md](../../../../../docs/goldens.md)), then twice without it | build lane |
-| Live bench: `mock-udp --scenario bmw_m4_cs` and `--scenario parked`, `fh6-app --bin FH6_WheelDash -- --demo --cluster ValkyrieLmp1 --stats --bench-seconds 60 --bench-out mockups/ValkyrieLmp1/live_bench.md`, and a scaffold dash for the baseline | `gpu.lock` |
+## Commands
 
-Views: cockpit and hood, each with the wheel face on and off.
+Run each through its lane (shared rules). 2968 is the 2023 Valkyrie, 3631 the AMR Pro.
 
-## Who to ask, and the asset gate (2026-12-09)
+```
+cargo test -p fh6-clusters valkyrie_lmp1
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters valkyrie_lmp1 build --set valkyrie_lmp1
+cargo run --release -p preview-export -- --cluster ValkyrieLmp1 --out D:\FH6\dashes\valkyrie_lmp1\renders\<date>_<label>
+cargo run --release -p preview-export -- --cluster ValkyrieLmp1 --car 2968 --max-rpm 11100 --out <render folder>
+cargo run --release -p visual-review -- flash <render folder>\ValkyrieLmp1\sequence --frames 30-41
+```
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
+## Gaps
 
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
-
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+- Shared code to ask the coordinator for: a `GBall` whose full scale can be set, a per-dash entry distance for `HeroGear`, a chin label helper, and `preview-export` switches for a tenth gear, over 1,000 hp and the Housing row (`--car`, `--max-rpm` and `--logo-zone` exist).
+- `asset-forge` has no knee for highlights on `main`: `img::cap_highlights` is in commit `2e3b1a14`.
+- Not found in any source: the shape and count of the lights on the road car itself, how fast its red zone moves, and what its thin red line from 5,000 to 7,000 rpm means (P1 and R2 have it).
+- Tyre pressure and temperature "pips" wait for the real-game check of those fields.

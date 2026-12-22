@@ -1,76 +1,80 @@
 # DriftGlass: task
 
-The dash's own thread ("Build DriftGlass dash") owns this file from 2026-12-01 and keeps it current; each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: board
+- Board v8.3 was posted on 2026-12-22 at 09:31 UTC, with stand-in art: eight cockpit frames, six chase frames beside the game car, and eight on the hood, one of them over a light bonnet. The gap in metres now stands in every view, and the ring fills from the nose to the exhaust.
+- `10fc2ef4` (10:02 UTC) brings v8.3's board text with its measurements, a motion plan and the chat's own task list to the branch: whoever merges second joins them with these pages by hand.
+- Pushed (PR 24, `e9f93235`, 09:19 UTC): the recipe for car, wheel, kerb, road, smoke and light, and `kerb.rs`, the learned kerb, with ten tests. GitHub's check is green on that head (09:35 UTC). No render of the recipe is posted. The old ticket in the PC's build lane can go (Lead · Efficiency, 09:55 UTC).
+- What the branch draws is still v3, which TJX rejected on 2026-12-09. On `main`: the scaffold, its four goldens and an empty recipe.
+- Orchestrator · Motorsport passed v7 (R0) on 2026-12-15 with five points for the code. The R0 of v8.3 was asked of Lead · Design at 09:56 UTC on 2026-12-22, with nine questions (`D:\FH6\orchestrators\reviewers\requests\20261222-0956_DriftGlass_board_v8.3_R0.md`); no answer was on file at 10:06.
+- The Project Lead held this chat to board work on 2026-12-09 until TJX has seen the board: no dash code, no cargo, no 3070. TJX's answer is not recorded, and no lifting of the hold is on file.
+- Needs: a review and Penpot, then TJX, then the 3070, then WSL goldens, then a panel seat. Tests and release tools come from GitHub; only the live bench needs a build slot here.
+- These pages were rewritten on 2026-12-21 and brought to v8 on 2026-12-22. The old ones are in `D:\FH6\dashes\drift_glass\archive\pages_2026-12-21\`.
 
-- `main`: ◐; the module is the scaffold; no `RESEARCH.md` or `HANDOVER.md`; four scaffold goldens; an empty recipe.
-- Branch `claude/project-thread-jqvmgb` (draft PR #24, head `4e98d1bc`): `RESEARCH.md` §1 to §15, Penpot v3 board "the judge's line", one ComfyUI and four Blender asset sets, a first-build module with 25 unit tests passing at `48a3de1e`.
-- The logo-zone change `fd18ec20` and the merges after it have not been compiled.
-- No render of the build exists; the direction check has not run; the matrix row on the branch is not reconfirmed by `dash_gates`.
-- The thread is paused (coordinator relaying TJX's "Back to 3").
+## Next action
 
-## Audit 2026-12-01
+Add three questions to the R0 request of v8.3 today, before Lead · Design answers it: it leaves out what [AGENTS.md](AGENTS.md) disputes. The gap's line starts at the wing's end instead of the rear tyre, the kerb's blocks stay sharp at 63 to 78 mph instead of turning into a smooth streak, and the car leaves no tyre marks. Give each its number from there. It needs no lane; while the answer is open, draw the missing frames of item 1. Proof: the three questions stand in the request file.
 
-From `D:\FH6\audit\2026-12-01\findings.md`, section "DriftGlass, SkylineR34Mfd, CymaticResonanceField":
-- Only a board export was found; on it the cluster fills a small part of the frame.
-- No build render to assess.
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
-
-## What is left, in order
-
-### 1. Answer the audit: how much of the frame the cluster fills
-Hold the v3 board against the 1440×560 envelope and the full 3840×2160 frame. Decide on the board, with the family's frameless rule and the brief's ranks, whether the zones use the envelope well, and record the decision and its reason in `HANDOVER.md`. Any change goes on the Penpot board first, then the code.
-- Done when: `HANDOVER.md` has a line on the audit finding with the board export it was judged on, and any board change is in `BOARD.md`.
+### 1. Board v8, next pass: one round with everything left in it
+Lane: Penpot, a review
+v8.3 has the sculpted car, the rev ring in its four pictures, the gap in metres in every view, the chase place, the hood over a light bonnet, a compact layout and a logo that reads. What Lead · Design's answer and this list still ask goes into one more pass:
+- the three points of the next action, with the wing's line and the tyre's line side by side, so that R0 can choose;
+- a contact shadow that parts the car from the road: bonnet against road is 1.11:1 on v8.3's cruise frame;
+- the frames still missing: a touched kerb with its red on the road and not on the paint, an inside kerb, a change of side, a spin;
+- the ring's last stage: it lights at the tail, where the smoke lies over it, so show that it reads there;
+- the difference of the limiter's lit and dark frame: only the two pops change, each at most 42 px with its glow, and it shows against the smoke at 960x540;
+- the logo at a luminance of 0.20 at most: its bright pixels measure 0.36 in the cockpit and 0.82 on the hood.
+Done when: `D:\FH6\dashes\drift_glass\POSTS.md` has the P2 row, each contrast is measured on the board, and Orchestrator · Motorsport and Lead · Design have passed v8 (R0).
 - Done: no
 
-### 2. Compile the logo-zone merge
-In the thread's cargo window: `cargo build --release -p preview-export -p visual-review`, then `cargo test -p fh6-clusters --lib drift_glass`. Fix whatever the merges of `origin/main` or the Brand / Name / Both change broke.
-- Done when: both commands pass on the branch head, with their output in the handover's work log.
+### 2. TJX looks at the board
+Lane: TJX
+Send the v8 views through Lead · TJX desk with one question: does this drifting car go into code?
+Done when: their words are in `HISTORY.md` and in AGENTS.md.
 - Done: no
 
-### 3. Reconfirm the telemetry matrix row
-Run `cargo test -p fh6-clusters --test dash_gates`. Check that each observed input is one the dash means to read (local velocity, acceleration, rpm, gear, speed, throttle, brake, distance travelled for LEN) and name every unverified field (rumble, tyre slip) and its fallback in the handover.
-- Done when: `dash_gates` passes in full on the branch head.
+### 3. A car that looks real
+Lane: the 3070, a review
+First a trial of the car at 0 and at -38 degrees beside reference 26 and `D:\FH6\shared\references\film-bar_2026-12-21\01-forged-carbon-G04083.png`. Then the whole set in one launch: 24 yaws, front wheel, brake lamps, the sharp and the blurred kerb. One sheet with the answers to FG1 to FG12 serves both checks.
+Done when: Asset check (A1 to A12) and Lead · Design (stage 4) pass every sprite.
 - Done: no
 
-### 4. First render and the direction check
-Render with `preview-export --cluster DriftGlass` under `gpu-lock`. Post the first-build caption, then run the direction check against the frozen expectations (F1 to F9, the four states, the key frames 27, 28 to 41, 42 and 43). Mark the result card, smoke and kerb hatch NOT ASSESSED with the reason, or render them through a scored slide. Check each of TJX's rejection patterns and the "too ai" tells of `RESEARCH.md` §15.1 against named crops. Run the six-lead panel at the direction check too. Post `DIRECTION CHECK DriftGlass`.
-- Done when: the decision and every DC line are under `## Direction check` in `HANDOVER.md`, and the post is in the thread.
+### 4. Code the new dash
+Lane: the 3070
+Keep `drift.rs` and `kerb.rs`, replace the v3 drawing in `mod.rs`, and draw the compact layout too. One size and one pivot for car, marks and gap. Take the v3 assets out of the module and the ledger.
+Done when: the dash's tests and `dash_gates` pass, one test finds each tyre mark under its tyre within 2 px at 0, 38 and 60 degrees, another finds a gap of zero on the frame of a wheel's flag, and the first render lies beside v8 at 1:1.
 - Done: no
 
-### 5. Fix the direction-check findings
-Every no and every accepted finding: board first, then ComfyUI and Blender where the assets change, then code.
-- Done when: each finding has its fix and evidence, or its reason, in the handover.
+### 5. Verify
+Lane: a build slot, the 3070, WSL goldens
+Flash audit on a held limiter, in chase, and with a kerb passing at 74 mph; live bench; a low-rev car, a high-rev car and an EV.
+Done when: only the flame strobes, the bench is inside the budget in every view, and the goldens match twice on WSL lavapipe.
 - Done: no
 
-### 6. Finish the build
-Complete `mod.rs`, `drift.rs`, `geom.rs` and `hardware.rs`: allocation-free `update()` and `draw()`, every asset with its procedural fallback, all colours from palette roles, numerals following `input.fonts.display`, speed and power in the user's units.
-- Done when: closing-review lines A1 to A4 and B14 to B21 are yes with evidence.
+### 6. Handover, closing review, panel, merge
+Lane: a review, a panel seat, WSL goldens
+Ask the coordinator to correct the catalog's view column.
+Done when: every closing line is answered, each confirmed panel finding is fixed, and `MERGED DriftGlass` is posted.
 - Done: no
 
-### 7. Verify
-Goldens written and checked on WSL lavapipe only (twice, byte-identical); `dash_gates`; clippy and rustfmt on the dash's files; GPU under 0.5 ms per state and in the parked state; the live bench against a scaffold baseline (dash share under 0.3 ms p50); gear `10` fits; the bar stays dark over a new gear; the OSD carousel, logo and custom name through `preview-export --osd`.
-- Done when: the real output of each is in the handover.
-- Done: no
+## While you wait
 
-### 8. Product page and handover
-`mockups/DriftGlass/index.html`; `HANDOVER.md` from `program/HANDOVER_TEMPLATE.md` with the before and after pair, perf, the asset and master lists, the cloud spend (`asset-forge cloud spend`), and every departure from the brief and the category note (visor, hexagon, light pipe and fan dropped after TJX's "too ai"; drift score, SPIN, signed angle, the judge's line added).
-- Done when: every section of the template is filled.
-- Done: no
+- Bring the branch's motion plan (`10fc2ef4`) in line with [AGENTS.md](AGENTS.md): it holds the angle figure by 1 degree, where the judged runs need 2, and it starts the gap at the rear corner.
+- Give car, marks and gap one pivot, the roof, and write the test for 0, 38 and 60 degrees.
+- Let `kerb.rs` measure from the tyre or from the wing by one constant, and correct its comment: 1.02 x 2.3 m are the ends of the wing, not the body's corners. Correct section 16.1 of RESEARCH.md too: it names the rear bumper for every zone, and rule 3.1 takes the body only where something solid borders one.
+- Put the two judged angle traces (references 28 and 29) into the tests of `drift.rs` as fixed points, and write what the figure, the over-rotation rule and the swing mark must do on them.
+- Write the blurred kerb into the recipe beside the blurred road, with a test that no red-white step is left along it.
+- Lay out the sheet for item 3: references 26 and 13, the film still, and places for our crops with FG1 to FG12 under them.
 
-### 9. Masters on the FH6 drive
-Put the 4K masters of `tarmac` and the Blender beauties under `D:\FH6\dashes\drift_glass\masters\` (Google Drive is the fallback) and list them in the handover; the Drive copy was unverified on 2026-12-01.
-- Done when: each master in `ASSETS.md` has a file on `D:` named in the handover.
-- Done: no
+## Open questions
 
-### 10. Closing review and the six-lead panel
-Walk the fixed checklist (lines 1 to 44), V1 to V26, the four audit skills, design critique, accessibility review and `rust-review`, then the six-lead panel and its checker. Post `REVIEW PANEL DriftGlass`.
-- Done when: every line is yes or NOT ASSESSED with its reason, or reported as unfixable, and `cargo test -p fh6-clusters --test review_panel_gate` passes.
-- Done: no
-
-### 11. Merge by rule 16
-Merge `origin/main` into the branch, run the gates on that head, post the `READY FOR MERGE DriftGlass · PR #24` line with the head's hash, fast-forward `main`, post the `MERGED DriftGlass` line with the `origin/main` hash, then check PR #24 and the branch by rule 17.
-- Done when: the Done rule holds on `origin/main` for `drift_glass`.
-- Done: no
+| Question | Who answers | Since |
+|---|---|---|
+| Does the drifting car of the newest board go into code? | TJX | 2026-12-15 |
+| Is the hold of 2026-12-09 (no dash code, no cargo, no 3070) still on? A build of this chat waits in the queue | Project Lead | 2026-12-22 |
+| Is the gap to a kerb measured from the end of the wing (v8) or from the tyre, as the 2026 rules do where no wall stands? | Lead · Design, at R0 of v8 | 2026-12-22 |
+| v8 moves the rev light from the drift lines to a ring under the car and drops the lines. Do the tyre marks come back? | Lead · Design, at R0 of v8 | 2026-12-22 |
+| Do the four rumble flags and the world position read right in the game, and which point of the car do velocity and position belong to? | a check against the real game | 2026-12-09 |
