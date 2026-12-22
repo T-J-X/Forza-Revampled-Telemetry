@@ -44,6 +44,7 @@ use crate::hero::texture::{self, Recipe};
 use crate::hero::{Passes, Scene};
 use crate::img::{self, Img};
 use compose::{Groups, Linear, Pair, Sight};
+use sand::By;
 use std::f32::consts::{FRAC_PI_2, PI};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -308,22 +309,38 @@ fn sand_figures(out_dir: &Path) -> Result<Vec<String>> {
         kb = bytes / 1024,
     )];
     let masters = crate::lane::masters_dir(MASTERS_SUB).ok();
+    let sheets = [
+        (
+            By::Studio,
+            "sand",
+            "the settled sand of every figure at 1:1, white with the light in the alpha",
+            "the sand on the plate, tinted by the cluster",
+        ),
+        (
+            By::Ring,
+            "sand_ring",
+            "the light of the lit cells on the sand of the shift's and the limiter's figure at 1:1, white with the light in the alpha",
+            "added over the sand in the colour of the ring",
+        ),
+    ];
     for v in &VIEWS {
-        let sheet = sand::sheet(v, &figures, SMOKE[1]);
-        let name = format!("sand_{}.png", v.name);
-        let path = out_dir.join(&name);
-        let bytes = img::save_png(&sheet, &path, false, true)?;
-        if let Some(d) = &masters {
-            let dst = d.join(&name);
-            std::fs::copy(&path, &dst).map_err(|e| io_err(&dst, e))?;
-            println!("    master {}", dst.display());
+        for (by, stem, what, use_) in sheets {
+            let sheet = sand::sheet(v, &figures, SMOKE[1], by);
+            let name = format!("{stem}_{}.png", v.name);
+            let path = out_dir.join(&name);
+            let bytes = img::save_png(&sheet, &path, false, true)?;
+            if let Some(d) = &masters {
+                let dst = d.join(&name);
+                std::fs::copy(&path, &dst).map_err(|e| io_err(&dst, e))?;
+                println!("    master {}", dst.display());
+            }
+            rows.push(format!(
+                "| `{name}` | {what} | {w}x{h} | {kb} KB | the recipe's own solver: each grain a ball 2 px across, heaped into ridges | own work | {use_} |",
+                w = sheet.w,
+                h = sheet.h,
+                kb = bytes / 1024,
+            ));
         }
-        rows.push(format!(
-            "| `{name}` | the settled sand of every figure at 1:1, white with the light in the alpha | {w}x{h} | {kb} KB | the recipe's own solver: each grain a ball 2 px across, heaped into ridges and lit by the plate's lamps | own work | the sand on the plate, tinted by the cluster |",
-            w = sheet.w,
-            h = sheet.h,
-            kb = bytes / 1024,
-        ));
     }
     Ok(rows)
 }
