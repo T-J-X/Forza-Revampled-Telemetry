@@ -45,7 +45,7 @@ You send it back when:
 
 - **The colour is `#66FF4D`, configurable** (TJX, 2026-12-16). The brief's `#3CFF7A` is out.
 - **TJX sits about 1 m from the screen** (2026-12-16). All type passes at that distance; strokes go from 4 to 3 px on board r4 (`RESEARCH.md` 11.10).
-- **Boxes, no tapes.** The published view of the real page has boxed figures. The revs are read on the line at the top.
+- **Boxes, no tapes.** The published view of the real page has boxed figures. The revs are read on the line at the top, which runs on round the gear's box.
 - **The gear takes the place of the boxed heading**, top centre. The speed box is left, the rpm box right.
 - **One hue.** Every state must therefore read by shape: an open or a closed box, a short or a full line, a boxed word.
 - **The marker is held at 256 px each side**, which is 14.2° at r4's scale, with a dashed line back to the centre; it never flashes there. The brief's 35 degrees would leave the window.
@@ -63,16 +63,16 @@ No verdict of TJX on the look of this dash is on file.
 
 ## The rev limiter
 
-The real page has a heading scale along the top and a bracket that closes when a value is on target. Those two carry the revs. Lead · Design ruled on 2026-12-22, 07:40 UTC (`D:\FH6\orchestrators\reviewers\requests\20261222-0635_83-open-rulings.md`, rows 59 and 60, general answer D): r3's twelve dashes count as a strip and go; the ticks stay as the scale; the revs are one line along it; the limiter is the piece where that line meets the gear's box.
+The real page has a heading scale along the top and a bracket that closes when a value is on target. Those two carry the revs. Lead · Design ruled on 2026-12-22, 07:40 UTC (`D:\FH6\orchestrators\reviewers\requests\20261222-0635_83-open-rulings.md`, rows 59 and 60, general answer D): r3's twelve dashes count as a strip and go; the ticks stay as the scale; the revs are one line along it. That ruling made the limiter a mirrored pair where the line meets the gear's box. The answer of 11:47 UTC (`D:\FH6\orchestrators\mail\F35HelmetHmd.md`) replaces the pair: the line runs on round the box, and its last piece, in the middle of the lower edge, is the limiter.
 
 | State | What the dash does |
 |---|---|
 | Rest | the scale with its ticks, thin and at 0.20 or less; the rev line dark; the gear's box dim |
-| Build-up | one line grows along the scale from both ends towards the gear's box |
-| Shift | the line is full up to its two short ends at the box, which stay dark; the box is closed and bright, and a boxed `SHIFT` stands under it, all steady |
-| Limiter | the same picture, steady, the gear too; only the two ends at the box flash: a mirrored pair, each at most 42 px with its glow, in the display's brightest green |
+| Build-up | one line grows along the scale from both ends to the gear's box and on round it, towards the middle of its lower edge |
+| Shift | the line has closed the box except for its last piece, which stays dark; the box is bright, and a boxed `SHIFT` stands under it, all steady |
+| Limiter | the same picture, steady, the gear too; only the last piece flashes, in the middle of the box's lower edge: one piece of at most 42 px with its glow, in the display's brightest green |
 
-Board r3 and the brief flash the whole 760 px line and the box's top bar, both far over 42 px. The plan of board r4 on the branch (`RESEARCH.md` 11.13, 2026-12-22 09:51 UTC) does not carry the ruling yet: it flashes two carets of 30 x 34 px beside a boxed `LIMIT`, and runs the line on round the box to the middle of its lower edge. Correct the first before r4 is drawn; show the second as a proposal.
+Board r3 and the brief flash the whole 760 px line and the box's top bar, both far over 42 px. The plan of board r4 on the branch (`RESEARCH.md` 11.13, 2026-12-22 09:51 UTC) already runs the line on round the box, but it flashes two carets of 30 x 34 px beside a boxed `LIMIT`. Put the last piece in their place before r4 is drawn.
 
 ## What must be recognisable
 

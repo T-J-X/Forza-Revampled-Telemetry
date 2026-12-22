@@ -15,7 +15,7 @@
 
 ## Next action
 
-Draft the v1r4 mid-cruise fan as an SVG and draw it with `%USERPROFILE%\Documents\Dash_Tools\bin\visual-review.exe render-svg <board>.svg --guide --dash fibre_optic_corona`. That runs on the CPU and waits for no lane. 96 threads leave one mouth 28 px wide at (0, +104), in two layers, and end on a curve, uneven by depth as on the lamp; lit ones stand at 1/25 of their tips and add up (`mix-blend-mode: screen`); tips are at most 0.50, each at its own level. Put the mouth and the row at 1:1 beside the two crops of `05_fantasia_leland_12.jpg` that AGENTS.md names, on one sheet. The sheet shows a knot at half the tips' level, where v1r3 has 0.05.
+Draft the v1r4 mid-cruise fan as an SVG and draw it with `%USERPROFILE%\Documents\Dash_Tools\bin\visual-review.exe render-svg <board>.svg --guide --dash fibre_optic_corona`. That runs on the CPU and waits for no lane. 96 threads leave one mouth about 28 px wide at the collar's top, at (0, +104), as on photo 05 (Lead · Design, 2026-12-22, no. 216). They run in two layers and end on a curve, uneven by depth. The sapphire bar goes: the tips end free on the curve, as on the lamp (Lead · Design, 2026-12-22, no. 217). Lit threads stand at 1/25 of their tips and add up (`mix-blend-mode: screen`); tips are at most 0.50, each at its own level. Put the mouth and the row at 1:1 beside the two crops of `05_fantasia_leland_12.jpg` that AGENTS.md names, on one sheet. The sheet shows a knot at half the tips' level, where v1r3 has 0.05.
 
 ## Left, in order
 
@@ -33,7 +33,7 @@ Done when: the four pictures differ at 960x540 and in grey; nothing above 0.20 r
 
 ### 3. Glass study and R0
 Lane: a build slot, the 3070, a review
-Done when: an `OpticalGlass` render of the numeral magnified by the gear dome, and of the threads bent at the bar's edge, stands beside the board; the request carries the first three questions below; Lead · Design has passed the round.
+Done when: an `OpticalGlass` render of the numeral magnified by the gear dome stands beside the board; Lead · Design has passed the round.
 - Done: no
 
 ### 4. Swept tube and the recipe
@@ -44,8 +44,8 @@ Done when: `geom::tube` is in the hero library with its test (SKILLS.md, Gaps); 
 
 ### 5. Plates, in one request to Asset check
 Lane: the 3070, a review
-The faceplate in ComfyUI first (seed 690001, or a computed one), then one Blender job for everything in SKILLS.md, both layouts together. The texture stays a layer of its own, so a BACK on it does not undo the render. What reads flat today: the chrome is a painted grey ring that mirrors nothing, the cells are flat dots, and the threads have no depth.
-Done when: the texture tiles and reads as fused cores beside the photos; beside the film's aluminium still and reference 05 at the same size you can name the light in the chrome and see threads in front of threads; FG1 to FG12 are answered; Asset check and Lead · Design say yes.
+The panorama that the chrome and the dome mirror comes first: it is this dash's one ComfyUI asset, and the cells of the collar's face get no texture (Lead · Design, 2026-12-22, no. 218). Then one Blender job for everything in SKILLS.md, both layouts together. What reads flat today: the chrome is a painted grey ring that mirrors nothing, the cells are flat dots, and the threads have no depth.
+Done when: the panorama closes without a seam; beside the film's aluminium still and reference 05 at the same size you can name the light in the chrome and see threads in front of threads; FG1 to FG12 are answered; Asset check and Lead · Design say yes.
 - Done: no
 
 ### 6. First build
@@ -67,7 +67,7 @@ Done when: every closing line is answered, orch-liquid-glass has run the gate an
 
 - Write `fan.rs`: the curve table, the polygon for N lit threads, the band between two equal lengths, the glint table, the fixed tip levels. Tests: length, tightest bend, `bend_loss` of 20% or less, no crossing, level spread of 2.5 or more.
 - Write `revs.rs`: the lit count with hysteresis, shift, limiter, the leak on the kit's `limiter_held` (no timer of its own), `no_shift_cue`. Test it at limiters of 4,500, 7,000, 7,050, 8,700, 9,500, 12,000, 18,000 and above 20,000 rpm (RL15).
-- Bring RESEARCH.md up to date: the turn toward the driver, the mouth, the curved tips and the middle pair in 0.2, 0.8, 4.7 and 4.8, and the section "Housing in the wheel delete", which it lacks.
+- Bring RESEARCH.md up to date: the turn toward the driver, the mouth, the curved tips without a bar, the panorama in place of the faceplate texture, and the middle pair in 0.2, 0.8, 4.7 and 4.8, and the section "Housing in the wheel delete", which it lacks.
 - Lay out the FG1 sheet with its left half filled: ferrule crop, crown crop, `02-natural-aluminium-G04351.png`, all at one scale. Only our render is then missing.
 - Measure on photo 05 how the threads bunch: threads per tuft and the gaps between tufts. It sets the recipe's sideways scatter, which must stay under a third of the pitch so that no thread crosses its neighbour.
 
@@ -75,7 +75,4 @@ Done when: every closing line is answered, orch-liquid-glass has run the gate an
 
 | Question | Who answers | Since |
 |---|---|---|
-| May the bundle leave one mouth about 28 px wide at the collar's top, like the lamp's ferrule, instead of round the collar's rim (RESEARCH.md 0.8, board v1r3)? On the rim the threads lie 1.2 deep and no knot forms; in the mouth 7 | Lead · Design, at R0 | 2026-12-22 |
-| The tips are curved and uneven now, but RESEARCH.md 0.2 sets them in a straight sapphire bar under the gear. Does the bar follow the curve, or does it go? | Lead · Design, at R0 | 2026-12-22 |
-| May the faceplate texture mask the light of the lit cell? At the planned 4% on a 14 px cell nobody sees it, and it is this dash's only ComfyUI asset. By Lead · Design's general rule of 2026-12-22 a panorama that the chrome and the dome mirror may be that asset instead | Lead · Design, at R0 | 2026-12-22 |
 | Unit and offset of combined tyre slip, which would spread the G cell | a run in the real game | 2026-12-01 |

@@ -44,10 +44,10 @@ You send it back when:
 
 ## Settled decisions
 
-- **Speed** is a needle on the right dial plus the odometer drum, once. There are no speed drums (option 1b, ruled in `BRIEFING.md` Update 11, 2026-12-09).
+- **Speed** is a needle on the right dial plus the odometer drum, once. There are no speed drums (option 1b, ruled in `BRIEFING.md` Update 11, 2026-12-09); only the compact layout has one small speed figure ([TASK.md](TASK.md), item 1).
 - **Order** as on the car: tachometer left, speedometer right. The gear drum in its own bay between them is a deliberate departure.
 - **Board r5 geometry** (Lead · Design, R0 PASS, 2026-12-16), 4K px: tach (1612, 1815), speedo (2228, 1815); mouth radius 248, face radius 172, lip 12, throat 62, chrome ring 3. Small dials at x 1280 and 2560, y 1735 and 1895, radius 80 round 55. Gear bay 112 x 224 at (1864, 1683), numeral in 200 px type, 142 px high. Odometer 134 x 43. It stands until r6 passes.
-- **Scales** as on the car: 0 to 240 km/h; 0 to 100 (x100 rpm) over 250 degrees, 0 at -125, 25 degrees for each 1,000 rpm. The speed scale's sweep is about 270 degrees; its yellow starts at 100 km/h and turns red at 195 (`ref_13`: half a block of each between 190 and 200).
+- **Scales** as on the car: 0 to 240 km/h, with doubled figures for a car whose stored top speed lies above it (TASK.md, item 1); 0 to 100 (x100 rpm) over 250 degrees, 0 at -125, 25 degrees for each 1,000 rpm. The speed scale's sweep is about 270 degrees; its yellow starts at 100 km/h and turns red at 195 (`ref_13`: half a block of each between 190 and 200).
 - **Colours:** needle #DB8D04, face #202020, print #F6F6F6 on the car and #7A7A76 on the board (the static cap), yellow #EEDB02 to #B6B025, red #B82429 to #A2131A.
 - **Small dials** show what the game sends: AMP is longitudinal G, OIL is torque in kgf·m, TEMP is tyre temperature, FUEL is fuel. The handover lists this as a change from the car.
 - **No second hand.** The brief's red peak-hold needle went at r3 and does not return: the car has none on its rev counter (Lead · Design, 2026-12-22 07:40 UTC).
@@ -77,14 +77,14 @@ The car's own printed zone, lit from behind, with one jewel telltale at 70 degre
 
 ## What must be recognisable
 
-Deep glossy black tubes, not flat rings; the thin polished ring down at the face (r5; its place is an open question); two large equal dials with light condensed numerals; the orange needle with a grey cap in a polished collar; the separate counter wheels; the yellow then red zone at the end of the tach.
+Deep glossy black tubes, not flat rings; the glossy black cone round the face, with the mirrored numerals on it, and the thin polished ring at its outer edge; two large equal dials with light condensed numerals; the orange needle with a grey cap in a polished collar; the separate counter wheels; the yellow then red zone at the end of the tach.
 
 ## Never
 
 - The look of `PorscheAnalog`: coaster dials, plastic bezels, a slab behind the dials.
-- A bright polished lip at the mouth of a cowl. The bright ring is at the bottom.
+- A bright polished lip at the mouth of a cowl. The bright ring is at the outer edge of the cone.
 - A row of lamps or dots over the tach (dropped on 2026-12-09, and again at r5).
-- Speed shown twice, crackle paint, carbon, or italic type.
+- Speed shown twice outside the compact layout, crackle paint, carbon, or italic type.
 
 ## Where things are
 
