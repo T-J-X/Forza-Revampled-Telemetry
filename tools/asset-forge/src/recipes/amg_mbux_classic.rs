@@ -345,6 +345,8 @@ const fn rgba(v: u32, a: f32) -> [f32; 4] {
 struct Picture {
     stem: &'static str,
     master: Img,
+    /// How it is dithered: before its 8-bit quantise, or after its fade too.
+    dither: fn(&mut Img, u32),
     what: String,
     used: &'static str,
 }
@@ -392,7 +394,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         img::save_png(&picture.master, &master, true, true)?;
         let name = format!("{}.png", picture.stem);
         let small = img::box_down(&picture.master, master_scale());
-        let m = write_runtime(&out_dir, &name, small, &GROUND, 0.0, DITHER_SEED + 16 + i as u32)?;
+        let seed = DITHER_SEED + 16 + i as u32;
+        let m = write_runtime(&out_dir, &name, small, &GROUND, 0.0, seed, picture.dither)?;
         rows.push(format!(
             "| `{name}` | {what} (sRGB, straight alpha) | {size} | {kb} KB | asset-forge:amg_mbux_classic::pictures from the landscape above, box-filtered from {MASTER_SCALE} px per 4K px; {light} | as the landscape | {used}. Master `comfyui/{file}` |",
             what = picture.what,
@@ -422,7 +425,15 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let master = scratch.join("ring_master.png");
     img::save_png(&ring, &master, true, true)?;
     let small = img::box_down(&ring, master_scale());
-    let m = write_runtime(&out_dir, "ring.png", small, &RING, RING_P95_MIN, DITHER_SEED)?;
+    let m = write_runtime(
+        &out_dir,
+        "ring.png",
+        small,
+        &RING,
+        RING_P95_MIN,
+        DITHER_SEED,
+        img::dither_8bit,
+    )?;
     rows.push(format!(
         "| `ring.png` | the dials' ring: one swept piece of polished chrome from R {RING_IN} to 211 (the car's units, {UNIT:.3} px each), a land {RING_LAND} wide lit all the way round and a chamfer lit across the top, open below {RING_END}° either side of 12 o'clock; and the glass's bright outer line at R {LINE_AT}, over the upper half; {RING_SPRITE} px square centred on the dial (sRGB, straight alpha) | {size} | {kb} KB | blender:hero (amg_mbux_classic::ring_scene, Cycles {samples} samples, ortho at {MASTER_SCALE} px per 4K px, one light, box-filtered to 1:1) seed=0 (Cycles seed fixed, not animated); the line asset-forge:amg_mbux_classic::add_glass_line; {light} | MIT (asset-forge) | {RING_USE}. Masters `hero_{scene_name}/{render}`, `comfyui/{file}` |",
         size = m.size(),
@@ -502,10 +513,18 @@ impl Written {
 
 /// Rolls off the highlights of one runtime file, dithers it, measures it and writes it. A file
 /// over its level, or duller than `at_least` at its 95th percentile, is refused.
-fn write_runtime(dir: &Path, name: &str, mut im: Img, level: &Level, at_least: f32, seed: u32) -> Result<Written> {
+fn write_runtime(
+    dir: &Path,
+    name: &str,
+    mut im: Img,
+    level: &Level,
+    at_least: f32,
+    seed: u32,
+    dither: fn(&mut Img, u32),
+) -> Result<Written> {
     img::cap_highlights(&mut im, level.knee, level.cap);
     // Last before the 8-bit quantise: the dark grades would otherwise store as contour rings.
-    img::dither_8bit(&mut im, seed);
+    dither(&mut im, seed);
     let (p95, peak) = (luminance_p95(&im), luminance_peak(&im));
     if p95 > level.p95 || peak >= level.peak {
         return Err(tool_err(
@@ -530,6 +549,28 @@ fn write_runtime(dir: &Path, name: &str, mut im: Img, level: &Level, at_least: f
         p95,
         peak,
     })
+}
+
+/// Dithers a picture that runs out by its alpha, after that fade. The kit multiplies the 8-bit
+/// colour by the alpha and stores the product in 8 bits again, so noise laid before the fade leaves
+/// one-level contours where the dark dunes end: straight edges on a black screen. One threshold
+/// serves the three channels of a pixel, so that the last level is grain without colour.
+fn dither_faded(im: &mut Img, seed: u32) {
+    if im.c != 4 {
+        return img::dither_8bit(im, seed);
+    }
+    let w = im.w.max(1);
+    for (i, px) in im.data.chunks_exact_mut(4).enumerate() {
+        let a = (px[3] * 255.0).round() / 255.0;
+        if a <= 0.0 {
+            continue;
+        }
+        let u = img::hash_unit((i % w) as u32, (i / w) as u32, 0, seed);
+        for v in px.iter_mut().take(3) {
+            let shown = (img::srgb_encode(img::srgb_decode(*v) * a) * 255.0 + u).floor();
+            *v = img::srgb_encode(img::srgb_decode(shown / 255.0) / a);
+        }
+    }
 }
 
 /// The relative luminance (linear) of pixel `(x, y)` of a straight-alpha sRGB image.
@@ -935,20 +976,23 @@ fn pictures(land: &Img) -> Vec<Picture> {
         Picture {
             stem: "face_speedo",
             master: face_plate(land, SPEEDO_AT),
+            dither: img::dither_8bit,
             what: face("speedometer", SPEEDO_AT),
             used: FACE_USE,
         },
         Picture {
             stem: "face_tach",
             master: face_plate(land, TACH_AT),
+            dither: img::dither_8bit,
             what: face("rev counter", TACH_AT),
             used: FACE_USE,
         },
         Picture {
             stem: "page_land",
             master: page_plate(land),
+            dither: dither_faded,
             what: format!(
-                "the landscape between the dials, open and soft at its ends; local x {x0}..{x1}, y {y0}..{y1}",
+                "the landscape between the dials, open and soft at its ends, dithered after its fade; local x {x0}..{x1}, y {y0}..{y1}",
                 x0 = PAGE[0],
                 x1 = PAGE[0] + PAGE[2],
                 y0 = PAGE[1],
@@ -1411,6 +1455,44 @@ mod tests {
     }
 
     #[test]
+    fn the_pages_picture_runs_out_as_grain_and_not_in_steps() {
+        // A dark dune of one and a half levels whose alpha falls to nothing over 120 rows.
+        let dark = 1.5 / 255.0;
+        let dune = || Img::from_fn(600, 120, 4, |_, y| [dark, dark, dark, 1.0 - y as f32 / 120.0]);
+        // What the kit shows over black, row by row, and its largest step from one row to the next.
+        let shown = |im: &Img, x: usize, y: usize| {
+            let eight = |ch: usize| (im.get(x, y, ch) * 255.0).round() / 255.0;
+            (img::srgb_encode(img::srgb_decode(eight(1)) * eight(3)) * 255.0).round()
+        };
+        let step = |im: &Img| {
+            let row = |y: usize| (0..im.w).map(|x| shown(im, x, y)).sum::<f32>() / im.w as f32;
+            (1..im.h).map(|y| (row(y) - row(y - 1)).abs()).fold(0.0, f32::max)
+        };
+        let (mut before, mut after) = (dune(), dune());
+        img::dither_8bit(&mut before, 5);
+        dither_faded(&mut after, 5);
+        assert!(step(&before) > 0.35, "{}", step(&before));
+        assert!(step(&after) < 0.2, "{}", step(&after));
+        // The light stays the same.
+        let sum = |im: &Img| {
+            (0..im.h)
+                .map(|y| (0..im.w).map(|x| shown(im, x, y)).sum::<f32>())
+                .sum::<f32>()
+        };
+        assert!(
+            (sum(&after) / (600.0 * 120.0 * 0.756) - 1.0).abs() < 0.03,
+            "{}",
+            sum(&after)
+        );
+        // Without alpha it is the plain dither.
+        let flat = Img::from_fn(8, 8, 3, |_, _| [dark, dark, dark, 1.0]);
+        let (mut a, mut b) = (flat.clone(), flat);
+        dither_faded(&mut a, 5);
+        img::dither_8bit(&mut b, 5);
+        assert_eq!(a.data, b.data);
+    }
+
+    #[test]
     fn the_landscape_is_dark_above_and_below_and_stays_under_its_cap() {
         assert_eq!(fade(0.0), 0.0);
         assert!((fade(HORIZON) - 1.0).abs() < 1e-5);
@@ -1466,6 +1548,7 @@ mod tests {
         let dir = std::env::temp_dir().join("fh6-forge-amc-gate");
         std::fs::create_dir_all(&dir).expect("a folder for the test");
         let grey = |v: f32| Img::from_fn(8, 8, 4, |_, _| [v, v, v, 1.0]);
+        let plain = img::dither_8bit;
         // Mid grey is luminance 0.214: rolled off under the ground's limit, and too dull for the
         // ring. A level whose roll-off lies over its own limit refuses it.
         let loose = Level {
@@ -1473,13 +1556,13 @@ mod tests {
             cap: 0.4,
             ..GROUND
         };
-        assert!(write_runtime(&dir, "a.png", grey(0.5), &loose, 0.0, 1).is_err());
-        assert!(write_runtime(&dir, "a.png", grey(0.5), &GROUND, 0.0, 1).is_ok());
-        assert!(write_runtime(&dir, "b.png", grey(0.5), &RING, RING_P95_MIN, 1).is_err());
-        let ok = write_runtime(&dir, "c.png", grey(0.75), &RING, RING_P95_MIN, 1).expect("in range");
+        assert!(write_runtime(&dir, "a.png", grey(0.5), &loose, 0.0, 1, plain).is_err());
+        assert!(write_runtime(&dir, "a.png", grey(0.5), &GROUND, 0.0, 1, plain).is_ok());
+        assert!(write_runtime(&dir, "b.png", grey(0.5), &RING, RING_P95_MIN, 1, plain).is_err());
+        let ok = write_runtime(&dir, "c.png", grey(0.75), &RING, RING_P95_MIN, 1, plain).expect("in range");
         assert!(ok.p95 > RING_P95_MIN && ok.peak < RING.peak && ok.size() == "8x8");
         // A white glint rolls off under the peak.
-        let ok = write_runtime(&dir, "d.png", grey(1.0), &RING, 0.0, 1).expect("rolled off");
+        let ok = write_runtime(&dir, "d.png", grey(1.0), &RING, 0.0, 1, plain).expect("rolled off");
         assert!(ok.peak < RING.peak);
         let _ = std::fs::remove_dir_all(&dir);
     }
