@@ -21,8 +21,8 @@
 //!   - turned spot faces with zinc flange bolts (`ref_05`, `ref_25`), socket joints with their
 //!     brick-red bond seal (`ref_02`, `ref_04`, `ref_05`), black plates set in the pads as in the
 //!     21C's rear caliper (`ref_04`), smoked lenses in the beam and the lamps.
-//! - Real metal colours, the exposure lowered [`STOPS`] stops, four soft lights round the plate
-//!   for the rims (the film-grade rules). Three keys (`_k0` rest, `_k1`, `_k2` the G-swing keys),
+//! - Real metal colours, the exposure lowered [`STOPS`] stops, two broad soft lights above and to
+//!   the left for the rims (the film-grade rules). Three keys (`_k0` rest, `_k1`, `_k2` the G-swing keys),
 //!   highlights rolled off from [`KNEE`] to under [`CEILING`].
 //!
 //! Not here: the window light (build-up, shift, the limiter strobe), the gear and its double
@@ -92,7 +92,7 @@ const SKIN_WINDOW: usize = 32;
 /// One standard deviation of the neutral skin round mid grey.
 const SKIN_SPREAD: f32 = 0.16;
 /// The relief pressed into the casting (px per standard deviation).
-const RELIEF: f32 = 0.10;
+const RELIEF: f32 = 0.02;
 
 /// The hub start radius (the spirals spring from the gear ring here).
 const R0: f32 = 176.0;
@@ -659,6 +659,9 @@ struct Tube {
     /// How much wider its ends are than its middle (a share of the radius), and where along each
     /// half (0 the middle, 1 the end) it starts to widen.
     flare: [f32; 2],
+    /// How a web's ends thin away inside its members: over so many px, to this share of the
+    /// radius (0 px: they do not).
+    tip: [f32; 2],
     /// Where a socket joint notches the member (running length).
     notches: Vec<f32>,
 }
@@ -668,6 +671,8 @@ const BONE: [f32; 2] = [0.45, 0.45];
 /// The webs' radius at the middle (px) and their flare: they grow out of the members.
 const WEB_R: f32 = 4.2;
 const WEB: [f32; 2] = [0.95, 0.1];
+/// Without thin tips a fillet would swell every member where a web ends in it.
+const WEB_TIP: [f32; 2] = [28.0, 0.05];
 
 impl Tube {
     fn new(pts: Vec<[f32; 3]>, ra: f32, rb: f32, flare: [f32; 2]) -> Self {
@@ -682,7 +687,16 @@ impl Tube {
             ra,
             rb,
             flare,
+            tip: [0.0, 1.0],
             notches: Vec::new(),
+        }
+    }
+
+    /// A web between two members.
+    fn web(pts: Vec<[f32; 3]>) -> Self {
+        Self {
+            tip: WEB_TIP,
+            ..Self::new(pts, WEB_R, WEB_R, WEB)
         }
     }
 
@@ -696,7 +710,13 @@ impl Tube {
         let t = (s / self.length().max(1e-3)).clamp(0.0, 1.0);
         let [share, from] = self.flare;
         let flare = img::smoothstep(from, 1.0, (2.0 * t - 1.0).abs());
-        lerp(self.ra, self.rb, t) * (1.0 + share * flare)
+        let [over, least] = self.tip;
+        let tip = if over > 0.0 {
+            lerp(least, 1.0, img::smoothstep(0.0, over, s.min(self.length() - s)))
+        } else {
+            1.0
+        };
+        lerp(self.ra, self.rb, t) * (1.0 + share * flare) * tip
     }
 
     /// The widest it gets (px).
@@ -849,7 +869,7 @@ impl Casting {
             c.push(Plan::Tube(t), [0.0; 2], 0.0, FILLET, b);
         }
         for pts in fr.webs() {
-            let t = Tube::new(pts, WEB_R, WEB_R, WEB);
+            let t = Tube::web(pts);
             let b = bbox(t.pts.iter().map(|p| [p[0], p[1]]), t.widest());
             c.push(Plan::Tube(t), [0.0; 2], 0.0, FILLET, b);
         }
@@ -1571,7 +1591,7 @@ mod m {
     pub fn skin() -> Mat {
         mat::machined_alu()
             .color([0.84, 0.88, 0.95])
-            .rough(0.38)
+            .rough(0.58)
             .named("printed_skin")
     }
     /// The sockets' collars, cut to size: smoother than the printed skin.
@@ -1603,7 +1623,7 @@ mod m {
     }
     /// Zinc-nickel bolts: a warm grey against the cool casting (`ref_25`).
     pub fn zinc() -> Mat {
-        mat::polished([0.62, 0.56, 0.45]).rough(0.20).named("zinc_bolt")
+        mat::polished([0.80, 0.76, 0.68]).rough(0.20).named("zinc_bolt")
     }
     /// Their washers.
     pub fn washer() -> Mat {
@@ -1647,13 +1667,13 @@ fn plate_scene(step: f32, skin: Option<&Img>) -> Scene {
         emission: false,
     };
     sc.rig.exposure = STOPS;
-    // Something bright to mirror all round (the film's surround): without it every rolled edge
-    // reflects the dark studio.
+    // Something bright to mirror (the film's surround), above and to the left only: lit evenly
+    // from all round, a satin casting shows no light side and no dark side, so it reads flat.
     let span = fr.w.max(fr.h);
-    for (name, az) in [("cyc_n", -90.0_f32), ("cyc_e", 0.0), ("cyc_s", 90.0), ("cyc_w", 180.0)] {
+    for (name, az, power) in [("cyc_n", -90.0_f32, 0.45), ("cyc_w", 180.0, 0.20)] {
         sc.rig
             .lights
-            .push(Light::soft(name, az, 30.0, span * 2.2, span * 1.3, 0.30));
+            .push(Light::soft(name, az, 30.0, span * 2.2, span * 1.3, power));
     }
 
     let frame3 = Frame3::board_v3();
@@ -1791,7 +1811,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         ));
     }
     let mut md = String::from(
-        "# BionicSpaceframe assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters bionic_spaceframe build --set bionic_spaceframe` (recipe `tools/asset-forge/src/recipes/bionic_spaceframe.rs`, plate v3 on board v3's layout: real metal values under the hero rig and four soft surround lights, the exposure 3 stops down). The plate covers the cockpit envelope at 1:1 (1440x560 from (-720, -320), anchor-relative px). `_k0` is the rest key, `_k1` and `_k2` the G-swing keys. The cluster draws its procedural frame when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# BionicSpaceframe assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters bionic_spaceframe build --set bionic_spaceframe` (recipe `tools/asset-forge/src/recipes/bionic_spaceframe.rs`, plate v3 on board v3's layout: real metal values under the hero rig and two soft surround lights, the exposure 3 stops down). The plate covers the cockpit envelope at 1:1 (1440x560 from (-720, -320), anchor-relative px). `_k0` is the rest key, `_k1` and `_k2` the G-swing keys. The cluster draws its procedural frame when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     for r in rows {
         let _ = writeln!(md, "{r}");
@@ -1870,6 +1890,19 @@ mod tests {
         let inside = c.solve(p[0] + n[0] * (r - 0.5), p[1] + n[1] * (r - 0.5), &mut col).0;
         let outside = c.solve(p[0] + n[0] * (r + 0.5), p[1] + n[1] * (r + 0.5), &mut col).0;
         assert!(inside < 0.0 && outside > 0.0, "{inside} {outside}");
+    }
+
+    #[test]
+    fn a_web_thins_away_at_its_ends_and_nowhere_else() {
+        for pts in Frame3::board_v3().webs() {
+            let t = Tube::web(pts);
+            let l = t.length();
+            for s in [0.0, l] {
+                assert!(t.radius(s) < 0.5, "{} px thick at its end", t.radius(s));
+            }
+            let middle = t.radius(0.5 * l);
+            assert!(middle > 0.8 * WEB_R && middle < 1.2 * WEB_R, "{middle} over {l} px");
+        }
     }
 
     #[test]
