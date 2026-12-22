@@ -72,7 +72,7 @@ use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::{
     vec2, Align, BlendMode, Bloom, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Gradient, LayerOptions,
     Layout, LimiterStyle, Logo, Paint, Painter, Palette, Rect, Shape, Signals, Smoothed, SpeedUnit, Spring, Strobe,
-    Stroke, TextStyle, Tokens, VAlign, Vec2,
+    Stroke, TextStyle, Tokens, VAlign,
 };
 use geom::{rect, Geom, HOOD};
 use hardware::Sprites;
