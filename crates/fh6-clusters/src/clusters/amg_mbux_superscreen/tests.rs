@@ -228,13 +228,14 @@ fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
     };
     let theme = fh6_core::ClusterTheme::AmgMbuxSuperscreen;
     crate::no_gpu::assert_follows_the_limiter_style(theme, AmgMbuxSuperscreen::new, lights);
-    // The near rings, the crescents' edges and the strip, all on one switch.
-    let with_shift = |dash: &AmgMbuxSuperscreen, pal: &Palette| -> Vec<Option<Color>> {
-        let mut all = lights(dash, pal);
-        all.push(dash.drive.late().then(|| dash.cue(pal)));
-        all
-    };
-    crate::no_gpu::assert_holds_through_a_bounce(theme, AmgMbuxSuperscreen::new, with_shift);
+    // The near rings, the crescents' edges and the strip are on one switch: red for as long as the
+    // cells burn, through every bounce.
+    crate::no_gpu::assert_strip_on_the_limiter(
+        theme,
+        AmgMbuxSuperscreen::new,
+        |dash| dash.lamps,
+        |dash, pal| dash.drive.late().then(|| dash.cue(pal)),
+    );
     crate::no_gpu::assert_rev_light_stays_through_a_bounce(theme, AmgMbuxSuperscreen::new, |d| d.drive.fill);
 }
 
@@ -343,9 +344,11 @@ fn a_cell_burns_inside_the_gap_and_its_42_px() {
     for side in [-1.0_f32, 1.0] {
         let at = g.cell(side);
         assert_eq!(at.y, g.tunnel.y);
-        for dy in [-0.5 * g.cell_bed.y, 0.0, 0.5 * g.cell_bed.y] {
+        // The bed has round ends: it is as wide as this between them, and nowhere wider.
+        let (half, straight) = (0.5 * g.cell_bed.x, 0.5 * (g.cell_bed.y - g.cell_bed.x));
+        for dy in [-straight, 0.0, straight] {
             let x = (at.x - g.tunnel.x).abs();
-            let (inner, outer) = (x - 0.5 * g.cell_bed.x, x + 0.5 * g.cell_bed.x);
+            let (inner, outer) = (x - half, x + half);
             // The tube ends before the bed, and the crescent's line of light starts after it.
             let (_, tube) = g.ring(RINGS - 1);
             assert!(inner >= (tube * tube - dy * dy).sqrt(), "{inner} at {dy}");
