@@ -1,9 +1,12 @@
 //! The live dyno: synthetic telemetry that sweeps the revs through six gears, so the cluster in
 //! the OSD live view (and the demo, bench and previews) keeps moving while the game is paused.
 //! While the Limiter light row has focus it holds the dash on its limiter, so the light shows.
+use crate::revs::DEFAULT_SHIFT_SHARE;
 use fh6_core::telemetry::FH6TelemetryData;
 use fh6_core::LimiterStyle;
-use fh6_kit::{LimiterLatch, Strobe, StrobeClock, LIMITER_OUT_PCT, MIN_LIMITER_RPM};
+use fh6_kit::{
+    auto_shift_cap, effective_shift_rpm, LimiterLatch, Strobe, StrobeClock, AUTO_SHIFT_WINDOW_RPM, MIN_LIMITER_RPM,
+};
 
 /// Seconds of sweep per full six-gear cycle at rate 1.
 const CYCLE: f32 = 6.0;
@@ -21,18 +24,26 @@ const SWEEP_FROM: f32 = 0.35;
 const DWELL_FROM: f32 = 0.6;
 
 /// The Limiter light row's loop (board `limiter-steady` r1b): from [`DWELL_FROM`] of the band
-/// the revs climb to the limiter in about 0.9 s, stay on it for [`HOLD_S`] and fall back in
-/// about 0.5 s. The rates are shares of the band per second.
-const CLIMB_RATE: f32 = 0.402;
-const FALL_RATE: f32 = 0.73;
+/// the revs climb to [`climb_to`] in this time (s), stay on the limiter for [`HOLD_S`] and fall
+/// back at [`FALL_RATE`], in about 0.5 s.
+const CLIMB_S: f32 = 0.9;
 /// A whole number of the limiter strobe's cycles.
 const HOLD_S: f32 = 1.6;
-/// Where the climb ends, as a share of the redline: under the limiter's release and the default
-/// shift point, so no dash flashes before the hold.
-const CLIMB_TO_PCT: f32 = LIMITER_OUT_PCT - 0.01;
+/// In shares of the band per second.
+const FALL_RATE: f32 = 0.73;
 /// Holds without a press; then the ordinary sweep, so a 10 Hz strobe never runs for as long as
 /// the menu is left on the row.
 const ROUNDS: u8 = 3;
+/// The longest step of a frame (s): the dash's clocks take no more either (`MAX_DT` in the
+/// overlay's render loop), so a stall does not end a hold inside a strobe cycle.
+const MAX_STEP: f32 = 0.1;
+
+/// Where the climb ends and a hold drops to (rpm): under the limiter's release, and under the
+/// release of an automatic shift point, because PorscheAnalog flashes from there.
+fn climb_to(redline: f32) -> f32 {
+    let shift = effective_shift_rpm(redline, DEFAULT_SHIFT_SHARE).min(auto_shift_cap(redline));
+    shift - AUTO_SHIFT_WINDOW_RPM - 10.0
+}
 
 /// The gear of the sweep at `phase`.
 fn gear_at(phase: f32) -> u8 {
@@ -156,7 +167,7 @@ impl LiveDynoGenerator {
 
     /// Advances by `dt` seconds and returns the frame. Allocation-free.
     pub fn tick(&mut self, dt: f32) -> FH6TelemetryData {
-        let dt = if dt.is_finite() { dt.clamp(0.0, 0.25) } else { 0.0 };
+        let dt = if dt.is_finite() { dt.clamp(0.0, MAX_STEP) } else { 0.0 };
         self.advance(dt);
         let engine = (self.idle_rpm, self.max_rpm);
         // The loop's speed and boost are the sweep's at the same revs, and it never brakes.
@@ -214,7 +225,8 @@ impl LiveDynoGenerator {
                 self.share = share_at(self.phase, self.sweep_from());
             }
             Stage::Climb => {
-                self.share += CLIMB_RATE * dt;
+                // At least slowly: an odd engine's band can leave no room to climb.
+                self.share += ((top - low) / CLIMB_S).max(0.1) * dt;
                 if self.share >= top {
                     self.hold();
                 }
@@ -271,7 +283,7 @@ impl LiveDynoGenerator {
 
     /// The loop's lowest revs and the top of its climb, as shares of the band.
     fn loop_band(&self) -> (f32, f32) {
-        let top = (CLIMB_TO_PCT * self.max_rpm - self.idle_rpm) / (self.max_rpm - self.idle_rpm).max(1.0);
+        let top = (climb_to(self.max_rpm) - self.idle_rpm) / (self.max_rpm - self.idle_rpm).max(1.0);
         let top = top.clamp(0.0, 1.0);
         (DWELL_FROM.min(top), top)
     }
@@ -640,7 +652,8 @@ mod tests {
                 let step = (f.data.current_engine_rpm - last.data.current_engine_rpm).abs();
                 // Focus from the very top of the sweep drops under the limiter at once.
                 let on_or_off = i == 0 || f.strobe.is_some() != last.strobe.is_some();
-                let most = if on_or_off { 420.0 } else { 100.0 };
+                // The drop of 400 rpm and one frame of the fall.
+                let most = if on_or_off { 500.0 } else { 100.0 };
                 assert!(
                     step <= most || f.data.gear != last.data.gear,
                     "from {start}, frame {i}: the revs jump {step} rpm"
@@ -652,7 +665,13 @@ mod tests {
 
     #[test]
     fn every_engine_reaches_its_limiter_and_nothing_goes_past_it() {
-        for (idle, max) in [(0.0, 16_000.0), (800.0, 3500.0), (5000.0, 5600.0), (10_000.0, 10_600.0)] {
+        for (idle, max) in [
+            (0.0, 16_000.0),
+            (800.0, 3500.0),
+            (5000.0, 5600.0),
+            (10_000.0, 10_600.0),
+            (19_400.0, 20_000.0),
+        ] {
             let mut dyno = LiveDynoGenerator::new();
             let mut top = 0.0f32;
             for _ in 0..400 {

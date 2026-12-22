@@ -298,12 +298,22 @@ fn dyno_frame(dyno: &mut LiveDynoGenerator, dt: f32, last_raced_car: i32) -> FH6
 }
 
 /// Tells the dyno which engine to run on (the current car's when the OSD knows it, else its
-/// sample engine) and what the OSD's focused row wants to see. Called on every frame, whether
-/// the dyno is drawn or not: a closed menu asks for the ordinary sweep, so the Limiter light's
-/// rounds start again when the menu reopens on that row.
-fn steer_dyno(dyno: &mut LiveDynoGenerator, osd: &OsdHost, osd_open: bool, cfg: &AppConfig) {
+/// sample engine) and what the OSD's focused row wants to see, and returns its next frame when
+/// the dash shows it (`synthetic`, see [`uses_dyno`]). Called on every frame: a closed menu asks
+/// for the ordinary sweep, also while the dyno is not drawn, so the Limiter light's rounds start
+/// again when the menu reopens on that row.
+fn live_dyno(
+    dyno: &mut LiveDynoGenerator,
+    osd: &OsdHost,
+    osd_open: bool,
+    cfg: &AppConfig,
+    synthetic: bool,
+    dt: f32,
+    last_raced_car: i32,
+) -> Option<FH6TelemetryData> {
     let show = if osd_open { osd.dyno_show(cfg) } else { DynoShow::Sweep };
     dyno.set_engine(osd.dyno_engine(), show);
+    synthetic.then(|| dyno_frame(dyno, dt, last_raced_car))
 }
 
 /// `layout` moved by the OLED orbit `offset` (whole target pixels). A move that would push the
@@ -1178,14 +1188,16 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         }
         let live_preview = osd_open;
         let synthetic = uses_dyno(bypass, live_preview, fresh, race_on);
-        steer_dyno(&mut dyno, &osd.host, osd_open, &base_cfg);
-        let synth_data;
-        let data = if synthetic {
-            synth_data = dyno_frame(&mut dyno, dt.as_secs_f32(), last_car_ordinal);
-            &synth_data
-        } else {
-            &frame.data
-        };
+        let dyno_data = live_dyno(
+            &mut dyno,
+            &osd.host,
+            osd_open,
+            &base_cfg,
+            synthetic,
+            dt.as_secs_f32(),
+            last_car_ordinal,
+        );
+        let data = dyno_data.as_ref().unwrap_or(&frame.data);
         // Per-car overrides switch with the car ordinal (cached; no allocation per frame).
         let cfg = car_config.resolve(&base_cfg, &profiles_now, data.car_ordinal);
         // Car-aware revs: this car's profile overrides (when profiles are on) and what the receive
@@ -1542,13 +1554,12 @@ mod tests {
         for menu in ["first opened", "opened again"] {
             let mut held = 0;
             for _ in 0..1200 {
-                steer_dyno(&mut dyno, &host, true, &cfg);
-                let d = dyno_frame(&mut dyno, 1.0 / 60.0, 0);
+                let d = live_dyno(&mut dyno, &host, true, &cfg, true, 1.0 / 60.0, 0).expect("drawn");
                 held += usize::from(d.current_engine_rpm == d.engine_max_rpm);
             }
             assert_eq!(held, 3 * 96, "{menu}: three holds of 1.6 s");
-            // Closed over live telemetry: the dyno is not drawn.
-            steer_dyno(&mut dyno, &host, false, &cfg);
+            // Closed over live telemetry: the dyno is not drawn, and hears of it all the same.
+            assert!(live_dyno(&mut dyno, &host, false, &cfg, false, 1.0 / 60.0, 0).is_none());
         }
     }
 

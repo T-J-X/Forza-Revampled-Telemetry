@@ -463,8 +463,11 @@ impl OsdController {
                         self.start_remap(now);
                     }
                     if e.rows {
-                        let len = model::rows(self.tab, self.ctx(cfg, &*fit)).len();
-                        self.focus[ti] = self.focus[ti].min(len.saturating_sub(1));
+                        // A row that is gone (Relearn, once pressed) gives the focus to the one
+                        // above it: the next one can belong to another section.
+                        let rows = model::rows(self.tab, self.ctx(cfg, &*fit));
+                        let at = rows.as_slice().iter().position(|r| *r == row);
+                        self.focus[ti] = at.unwrap_or(cur.saturating_sub(1)).min(rows.len().saturating_sub(1));
                     }
                 }
             }

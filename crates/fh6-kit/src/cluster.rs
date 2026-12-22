@@ -353,7 +353,8 @@ pub struct SignalSmoother {
     rpm_rate: Smoothed<f32>,
     last_rpm: Option<f32>,
     limiter: LimiterLatch,
-    /// The car revs in use (taken on a gear or car change, or under the first stage).
+    /// The car revs in use (taken on a gear or car change, under the first stage, or with the
+    /// race off).
     held_revs: Option<CarRevs>,
     last_gear: Option<Gear>,
     last_shift_rpm: f32,
@@ -394,7 +395,8 @@ impl SignalSmoother {
     /// `ShiftPointPct`; the global OSD `ShiftPointPct`; the learned point for this gear; 0.99 x
     /// a known limiter; today's tokens fraction x `EngineMaxRpm`. A shift point never sits above
     /// the limiter's entry threshold. New revs are taken on a gear change, a car change, or
-    /// while the rpm is under the first stage, so a mark never moves under the driver mid-pull.
+    /// while the rpm is under the first stage, so a mark never moves under the driver mid-pull;
+    /// with the race off (the OSD's live view) nobody is driving, and they are taken at once.
     pub fn update_with_revs(
         &mut self,
         data: &FH6TelemetryData,
@@ -414,7 +416,7 @@ impl SignalSmoother {
         };
         self.last_rpm = Some(rpm);
         let gear = Gear::from_raw(data.gear);
-        let revs = self.adopt(revs, gear, rpm, tokens);
+        let revs = self.adopt(revs, gear, rpm, data.is_race_on == 1, tokens);
         // The OSD's shift point (`ShiftPointPct`, 0.80..1.00) overrides the tokens' value.
         let osd_pct = config
             .shift_point_pct
@@ -465,15 +467,17 @@ impl SignalSmoother {
     }
 
     /// The revs this frame uses: `offered` once it may be taken (spec 5.5 item 4: on a gear or
-    /// car change, or while the rpm is under the first stage), else the ones held.
-    fn adopt(&mut self, offered: &CarRevs, gear: Gear, rpm: f32, tokens: &Tokens) -> CarRevs {
+    /// car change, or while the rpm is under the first stage; at once when nobody is `driving`),
+    /// else the ones held.
+    fn adopt(&mut self, offered: &CarRevs, gear: Gear, rpm: f32, driving: bool, tokens: &Tokens) -> CarRevs {
         let gear_changed = self.last_gear != Some(gear);
         self.last_gear = Some(gear);
         let take = match &self.held_revs {
             None => true,
             Some(held) if held == offered => false,
             Some(held) => {
-                held.car_ordinal != offered.car_ordinal
+                !driving
+                    || held.car_ordinal != offered.car_ordinal
                     || gear_changed
                     || rpm < finite_or(tokens.rev_stages.stage1, 0.75) * self.last_shift_rpm
             }

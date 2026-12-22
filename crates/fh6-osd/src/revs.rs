@@ -211,6 +211,11 @@ pub trait RevsBackend: Send {
     fn car_revs(&self) -> Option<CarRevs> {
         None
     }
+
+    /// The current car's idle and the redline the dash uses now (rpm), for the live dyno.
+    fn engine(&self) -> Option<(f32, f32)> {
+        self.view().car().map(|c| (c.idle_rpm, c.redline_rpm))
+    }
 }
 
 /// What the host knows of the current car, once a frame ([`RevsBackend::sync`]).
@@ -526,6 +531,16 @@ impl<S: RevsStore> RevsBackend for LiveRevs<S> {
 
     fn car_revs(&self) -> Option<CarRevs> {
         (self.enabled && self.ordinal > 0).then(|| self.revs())
+    }
+
+    fn engine(&self) -> Option<(f32, f32)> {
+        // With the profiles off the rows are hidden, and the dash still uses the learned cut.
+        let mut revs = self.revs();
+        if !self.enabled {
+            revs.overrides = RevOverrides::default();
+        }
+        let redline = revs.known_limiter().unwrap_or(self.engine_max_rpm);
+        self.has_car().then_some((self.engine_idle_rpm, redline))
     }
 }
 

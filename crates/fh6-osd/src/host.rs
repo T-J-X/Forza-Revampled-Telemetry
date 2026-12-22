@@ -124,17 +124,15 @@ impl OsdHost {
         self.revs.car_revs()
     }
 
-    /// The engine the live dyno should sweep, (idle, redline) in rpm, while the OSD shows a
-    /// current car: its idle and the redline it uses now, so the live view runs on the car's
-    /// revs. `None` keeps the dyno's sample engine.
+    /// The engine the live dyno should sweep, (idle, redline) in rpm, once there is a current
+    /// car: its idle and the redline the dash uses now, so the live view runs on the car's revs
+    /// ([`RevsBackend::engine`]). `None` keeps the dyno's sample engine.
     #[must_use]
     pub fn dyno_engine(&self) -> Option<(f32, f32)> {
-        self.ctl
-            .edit
-            .revs
-            .car()
-            .filter(|c| c.idle_rpm.is_finite() && c.redline_rpm.is_finite() && c.redline_rpm > c.idle_rpm + 500.0)
-            .map(|c| (c.idle_rpm.max(0.0), c.redline_rpm))
+        self.revs
+            .engine()
+            .filter(|(idle, redline)| idle.is_finite() && redline.is_finite() && *redline > idle + 500.0)
+            .map(|(idle, redline)| (idle.max(0.0), redline))
     }
 
     /// What the live dyno shows for the focused row: the dash on its limiter on the Limiter
