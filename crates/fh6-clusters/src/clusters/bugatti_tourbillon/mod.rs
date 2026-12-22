@@ -19,11 +19,6 @@ impl BugattiTourbillon {
     /// Builds the cluster (loads nothing yet).
     #[must_use]
     pub fn new(setup: &mut Setup<'_>) -> Self {
-        for (family, weight) in [("Josefin Sans", 400), ("Jost", 500)] {
-            if let Some(face) = setup.fonts.find(family, weight, false) {
-                setup.fonts.ensure_preloaded(face);
-            }
-        }
         Self {
             scaffold: Scaffold::new(setup, ClusterTheme::BugattiTourbillon),
         }

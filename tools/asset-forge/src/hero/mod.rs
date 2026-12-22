@@ -17,6 +17,7 @@
 //! - [`bpy`]: the Blender side, a Rust string constant.
 //! - [`ship`]: a render's light keys to runtime files, finished and measured; [`gate`]: the
 //!   limits Tools · Asset check reads, also as `asset-forge gate <png>...`.
+//! - [`look`]: `asset-forge hero-scene`, trials of lights, finishes and edges with no build.
 //! - [`sdxl`] and [`texture`]: ComfyUI graphs (txt2img, refiner, ControlNet, seamless, detail
 //!   pass) and the per-material prompt cookbook.
 //! - [`tile`]: joining a texture's wrap, and the test a tile passes before it is filed.
@@ -25,6 +26,7 @@ pub mod demo;
 pub mod frame;
 pub mod gate;
 pub mod geom;
+pub mod look;
 pub mod mat;
 pub mod part;
 pub mod rig;
@@ -162,7 +164,8 @@ impl Scene {
         out
     }
 
-    /// The rest rig plus one rig per swing azimuth (the key, sky and rims all turn with it).
+    /// The rest rig plus one rig per swing azimuth (the key, sky and rims all turn with it; a
+    /// [`rig::Light::fixed`] light stays put).
     #[must_use]
     pub fn rigs(&self) -> Vec<Rig> {
         let rest = self.rig.clone();
@@ -170,7 +173,7 @@ impl Scene {
         let mut v = vec![rest.clone()];
         for &az in &self.swing {
             let mut r = rest.clone();
-            for l in &mut r.lights {
+            for l in r.lights.iter_mut().filter(|l| !l.fixed) {
                 l.az += az - base;
             }
             r.hdri_rot += az - base;
@@ -211,10 +214,16 @@ impl Scene {
     /// retried once (another chat may have been holding the 8 GB card).
     pub fn render(&self, paths: &Paths, out: &Path) -> Result<Rendered> {
         std::fs::create_dir_all(out).map_err(|e| io_err(out, e))?;
-        let params = self.to_json(out);
+        let mut params = self.to_json(out);
+        if let Some(picture) = &self.rig.env {
+            // Without the picture Blender would light the plate with an even grey and not say so. A
+            // new picture under the old name is a new scene, so its contents count for the stamp.
+            let bytes = std::fs::read(picture).map_err(|e| io_err(picture, e))?;
+            params["env_print"] = crate::ledger::fingerprint(&[&bytes]).into();
+        }
         let text = serde_json::to_string(&params).unwrap_or_default();
         let fp = crate::ledger::fingerprint(&[
-            bpy::HERO.as_bytes(),
+            bpy::script_for(&text).as_bytes(),
             crate::recipes::PRELUDE.as_bytes(),
             text.as_bytes(),
         ]);
@@ -402,6 +411,22 @@ mod tests {
         for r in &rigs {
             assert!(((r.lights[3].az - r.lights[0].az) - 180.0).abs() < 1e-4);
         }
+    }
+
+    #[test]
+    fn a_fixed_light_stays_put_in_the_swing_rigs() {
+        let mut s = Scene::new("t", Frame::square(0.0, 0.0, 600.0));
+        s.rig
+            .lights
+            .push(rig::Light::strip("window", 30.0, 80.0, 1200.0, 600.0, 20.0, 0.1).fixed());
+        let rigs = s.rigs();
+        assert_eq!(rigs.len(), 1 + s.swing.len());
+        for r in &rigs {
+            let w = r.lights.last().map(|l| l.az);
+            assert_eq!(w, Some(30.0));
+        }
+        // The key still turns.
+        assert!(rigs.windows(2).all(|p| p[0].lights[0].az != p[1].lights[0].az));
     }
 
     #[test]

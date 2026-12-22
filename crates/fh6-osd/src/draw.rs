@@ -17,8 +17,8 @@ use fh6_kit::optics::absorption_coefficient;
 use fh6_kit::scrim::{self, Wash};
 use fh6_kit::{
     vec2, Affine, Align, BlendMode, Cap, Cluster, Color, FontId, FontRole, Fonts, Glow, Gradient, ImageId,
-    LayerOptions, Layout, OpticalGlass, Painter, Palette, Piece, Pool, Rect, Shape, Stroke, TextStyle, VAlign, Vec2,
-    View,
+    LayerOptions, Layout, OpticalGlass, Painter, Palette, Piece, Pool, Pools, Rect, Shape, Stroke, TextStyle, VAlign,
+    Vec2, View,
 };
 use std::fmt::Write as _;
 use std::time::Duration;
@@ -479,60 +479,29 @@ fn dim_light(dim: f32) -> f32 {
     }
 }
 
-/// The soft black pools under the OSD, at most [`Pools::MAX`]: behind the live cluster, the
-/// focus echo, the driving position and the control column. They keep the menu dark over a
-/// bright game frame and are invisible on OLED black.
+/// The soft black pools under the OSD, in target pixels: behind the live cluster, the focus
+/// echo, the driving position and the control column. They keep the menu dark over a bright game
+/// frame and are invisible on OLED black. `blocker` is the real dash blocker while it stands
+/// under the live cluster ([`live_backing`]): it is the backing then, and its soft shadow style is a
+/// black pool of its own. The driving position's pool shrinks with it above a raised cluster
+/// ([`drive_fit`]).
 ///
 /// The host passes them to `Kit::set_pools` every frame, as it passes [`underlay`] to
 /// `Kit::set_underlay`. Painted as shapes they cost about 0.4 ms of GPU time in a 4K frame (a
 /// soft shape blends into two HDR targets for every pixel it covers); the kit writes them in a
 /// pass that blends nothing.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Pools {
-    list: [Pool; Pools::MAX],
-    len: usize,
-}
-
-impl Pools {
-    /// Most pools one OSD frame has.
-    pub const MAX: usize = 4;
-
-    /// No pools: what a host sets while the OSD is closed.
-    pub const NONE: Pools = Pools {
-        list: [Pool::Ellipse {
-            center: Vec2::ZERO,
-            radii: Vec2::ZERO,
-            alpha: 0.0,
-        }; Pools::MAX],
-        len: 0,
-    };
-
-    /// The pools, in the order they lie over each other.
-    #[must_use]
-    pub fn as_slice(&self) -> &[Pool] {
-        self.list.get(..self.len).unwrap_or(&[])
-    }
-
-    fn push(&mut self, pool: Pool) {
-        if let Some(slot) = self.list.get_mut(self.len) {
-            *slot = pool;
-            self.len += 1;
-        }
-    }
-}
-
-/// This frame's pools, in target pixels. `live_pool` is false while the real dash blocker
-/// stands under the live cluster ([`live_backing`]): the blocker is the backing then. The
-/// driving position's pool shrinks with it above a raised cluster ([`drive_fit`]).
 #[must_use]
-pub fn pools(anim: &OsdAnim, frame: Frame, layout: &Layout, cfg: &AppConfig, live_pool: bool) -> Pools {
+pub fn pools(anim: &OsdAnim, frame: Frame, layout: &Layout, cfg: &AppConfig, blocker: Option<&ScrimFit>) -> Pools {
     let open = anim.open.progress().clamp(0.0, 1.0);
     // The live-zone overlays and the panel fade in on this ease ([`ui`]), and their pools with
     // them.
     let eased = 1.0 - (1.0 - open) * (1.0 - open);
     let k = frame.k;
     let mut pools = Pools::NONE;
-    if live_pool {
+    if let Some(black) = blocker.and_then(|fit| scrim::soft_plate(fit, layout)) {
+        pools.push(black);
+    }
+    if blocker.is_none() {
         // Behind the live cluster, so the game's own lit gauges do not compete with it.
         let s = layout.scale;
         pools.push(Pool::Ellipse {
@@ -1452,26 +1421,6 @@ fn hue_track(rect: Rect) -> Gradient {
 const KNOB_R: f32 = 22.0;
 const KNOB_R_QUIET: f32 = 15.0;
 
-/// The values a slider row starts from in a fresh config, where its track marks the default
-/// (the menu has no reset button: A, B, X and Y stay with the gearbox).
-fn defaults() -> &'static AppConfig {
-    static DEFAULTS: std::sync::OnceLock<AppConfig> = std::sync::OnceLock::new();
-    DEFAULTS.get_or_init(AppConfig::default)
-}
-
-/// Where a slider's track marks its default: the fresh config's value, or for the current
-/// car's Redline and Shift point what Auto would use (learned, else the game's figure); none for
-/// the colour rows.
-fn slider_default(row: RowId, inp: &DrawInput<'_>) -> Option<f32> {
-    match (row, inp.ctl.edit.revs.car()) {
-        // Auto is the Every car shift point's default, and it is no place on the scale.
-        (RowId::Hue | RowId::Saturation | RowId::Brightness | RowId::ShiftPoint, _) => None,
-        (RowId::Redline, Some(c)) => Some(c.learned_redline_rpm.unwrap_or(c.game_redline_rpm)),
-        (RowId::CarShift, Some(c)) => Some(c.learned_shift_rpm.unwrap_or(c.redline_rpm * revs::DEFAULT_SHIFT_SHARE)),
-        _ => Some(model::slider_value(row, inp.ctl.ctx(defaults(), inp.fit))),
-    }
-}
-
 /// A source tag ("Learned", "Yours") left of a value that starts at `value_left`, kept
 /// [`LABEL_GAP`] clear of the label that ends at `label_right`. A tag that would come closer
 /// is left out: that happens only on the focused row, whose larger value is longer and whose
@@ -1580,7 +1529,7 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
                     if focused { ink.acc } else { ink.quiet() },
                 );
             }
-            if let Some(default) = slider_default(row, inp) {
+            if let Some(default) = model::slider_default(row, ctx) {
                 let at = x_at(default);
                 p.fill(
                     &Shape::round_rect(Rect::from_xywh(at - 1.0, ty - 14.0, 2.0, 28.0), 1.0),
@@ -2587,6 +2536,66 @@ mod tests {
         }
     }
 
+    /// What the light's front edge still has to go to a row when the focus leaves it, as a share of
+    /// its way there, at its worst while `dir` is held through the Fit tab.
+    fn way_left_in_a_hold(dir: u16, fps: u32) -> f32 {
+        let fonts = Fonts::new().expect("embedded font loads");
+        let mut cfg = AppConfig::default();
+        let (mut fit, frame) = (crate::fit::ConfigOnlyFit, Frame::new((3840, 2160)));
+        let mut ctl = OsdController::new();
+        ctl.open(&cfg, View::Cockpit);
+        let rows = model::rows(Tab::Fit, ctl.ctx(&cfg, &fit));
+        let from = if dir == crate::nav::DOWN { 0 } else { rows.len() - 1 };
+        assert!(ctl.focus_row(Tab::Fit, rows.as_slice()[from], &cfg, &fit));
+        let mut anim = OsdAnim::new(&fh6_kit::Tokens::default());
+        anim.reset(1920.0);
+        let front = |t: &AnimTargets| {
+            if dir == crate::nav::DOWN {
+                t.focus_bot
+            } else {
+                t.focus_top
+            }
+        };
+        let mut last = targets(&ctl, &cfg, &fit, &fonts, frame);
+        anim.settle(&last);
+        let (mut way, mut worst) = (f32::INFINITY, 0.0f32);
+        for i in 0..fps * 3 {
+            let input = crate::nav::NavInput {
+                held: dir,
+                pressed: if i == 0 { dir } else { 0 },
+                now: std::time::Duration::from_secs(1) * i / fps,
+                ..crate::nav::NavInput::default()
+            };
+            ctl.step(&input, &mut cfg, &mut fit, &mut crate::revs::NoRevs);
+            let to = targets(&ctl, &cfg, &fit, &fonts, frame);
+            if front(&to) != front(&last) {
+                let at = if dir == crate::nav::DOWN {
+                    anim.focus_bot.value()
+                } else {
+                    anim.focus_top.value()
+                };
+                worst = worst.max((front(&last) - at).abs() / way);
+                way = (front(&to) - front(&last)).abs();
+            }
+            anim.update(&to, 1.0 / fps as f32);
+            last = to;
+        }
+        worst
+    }
+
+    #[test]
+    fn the_light_reaches_a_held_row_before_the_focus_leaves_it() {
+        for (dir, fps) in [
+            (crate::nav::DOWN, 60),
+            (crate::nav::DOWN, 120),
+            (crate::nav::UP, 60),
+            (crate::nav::UP, 120),
+        ] {
+            let left = way_left_in_a_hold(dir, fps);
+            assert!(left <= 0.1, "button {dir}, {fps} fps: {left} of the way left");
+        }
+    }
+
     /// The motion of an OSD that is fully open, with the echo lifted by `echo_lift` (0 or 1).
     fn open_anim(echo_lift: f32) -> OsdAnim {
         let mut anim = OsdAnim::new(&fh6_kit::Tokens::default());
@@ -2606,7 +2615,7 @@ mod tests {
         let alpha = |pools: &Pools, at: Vec2| Pool::combined_alpha(pools.as_slice(), at);
 
         // A plain row: the cluster's pool, the echo's and the column's.
-        let rest = pools(&open_anim(0.0), frame, &layout, &AppConfig::default(), true);
+        let rest = pools(&open_anim(0.0), frame, &layout, &AppConfig::default(), None);
         assert_eq!(rest.as_slice().len(), 3);
         assert!(
             (alpha(&rest, vec2(1150.0, 1825.0)) - LIVE_SCRIM).abs() < 0.01,
@@ -2638,8 +2647,8 @@ mod tests {
         assert_eq!(alpha(&rest, vec2(160.0, 196.0)), 0.0, "the header has no pool");
 
         // A camera row: the echo's pool rises with it and one comes up under the driving position.
-        let lifted = pools(&open_anim(1.0), frame, &layout, &AppConfig::default(), true);
-        assert_eq!(lifted.as_slice().len(), Pools::MAX);
+        let lifted = pools(&open_anim(1.0), frame, &layout, &AppConfig::default(), None);
+        assert_eq!(lifted.as_slice().len(), 4);
         assert!((alpha(&lifted, vec2(cx, 880.0 - ECHO_LIFT)) - ECHO_SCRIM).abs() < 0.01);
         let view_centre = vec2(cx, DRIVE_TOP + drive::VIEW.y * 0.5);
         assert!(
@@ -2648,14 +2657,37 @@ mod tests {
         );
 
         // While the real dash blocker stands under the cluster, the cluster has no pool.
-        let blocked = pools(&open_anim(0.0), frame, &layout, &AppConfig::default(), false);
+        let cfg = AppConfig {
+            oem_gauge_shapes: fh6_core::Stencil::reference_plate(),
+            ..AppConfig::default()
+        };
+        let plate = ScrimFit::from_config(&cfg, fh6_core::FitView::Cockpit);
+        let blocked = pools(&open_anim(0.0), frame, &layout, &cfg, Some(&plate));
         assert_eq!(blocked.as_slice().len(), 2);
         assert!(alpha(&blocked, vec2(1150.0, 1825.0)) < 0.01);
+
+        // The soft shadow is a pool itself: all of them fit, a raised cluster's among them.
+        let cfg = AppConfig {
+            oem_dash_style: fh6_core::ScrimStyle::SoftShadow,
+            ..AppConfig::default()
+        };
+        let soft = ScrimFit::from_config(&cfg, fh6_core::FitView::Cockpit);
+        let covered = pools(&open_anim(1.0), frame, &layout, &cfg, Some(&soft));
+        assert_eq!(covered.as_slice().len(), 4);
+        assert!(covered.as_slice().len() <= fh6_kit::MAX_POOLS);
+        assert!(
+            alpha(&covered, vec2(1150.0, 1825.0)) > 0.999,
+            "opaque behind the cluster"
+        );
+        assert!(
+            (alpha(&covered, vec2(mid_x, mid_y)) - POOL_ALPHA).abs() < 0.01,
+            "and the rows keep theirs"
+        );
 
         // On the first frame of the open the pools show nothing yet, and `NONE` has none at all.
         let mut opening = OsdAnim::new(&fh6_kit::Tokens::default());
         opening.reset(1920.0);
-        let first = pools(&opening, frame, &layout, &AppConfig::default(), true);
+        let first = pools(&opening, frame, &layout, &AppConfig::default(), None);
         assert!(first.as_slice().iter().all(|pool| !pool.is_visible()));
         assert!(Pools::NONE.as_slice().is_empty());
     }
@@ -2665,7 +2697,7 @@ mod tests {
         let anim = open_anim(0.0);
         let column = |frame: Frame| {
             let layout = Layout::centered(vec2(0.0, 0.0), frame.k, frame.size);
-            match pools(&anim, frame, &layout, &AppConfig::default(), false)
+            match pools(&anim, frame, &layout, &AppConfig::default(), None)
                 .as_slice()
                 .last()
                 .copied()

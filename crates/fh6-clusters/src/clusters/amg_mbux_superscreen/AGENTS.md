@@ -28,7 +28,7 @@ What those years tell you here:
 - **Haze stops at one hard line, red walls cross it.** At the height of the tube's centre the disc falls from 0.55 to 0.02 within 10 px, and the violet behind the scales from 0.40 to 0.005. Keep that edge under the sky, put black under it, and carry the red across. Ours does the reverse: the walls stop there and a brown band shows. [W214 measured; F14]
 - **Nothing closes the tube.** The crescents are its nearest ring, with five thin rings inside at 0.17, 0.28, 0.39, 0.51 and 0.65 R. Ours ends at 202 px in a round window with a black gap round it. Carry the dark wall out to the crescents' inner edge at 243 px. [W214 measured; `ring_inset` in geom.rs]
 - **The scales are short and have no ticks.** They sweep 48 degrees on the W214 and about 32 on the GLC, where 0 stands at the bottom as on ours: a plain 8 px band with one mark at 0. Ours uses 55 degrees and 21 ticks. The "about 100°" in RESEARCH.md is wrong and finding F8 rests on it: answer F8 with these numbers, and do not widen the scales. [both measured]
-- **The figures lean 15 degrees.** A real digit leans by 0.28 of its height and is 0.75 as wide as it is high. Ours leans 0.10, and Barlow Semi Condensed 500 is 0.56 wide. Show both on board v7; the font is an open question in TASK.md. [W214 and the font files measured]
+- **The figures lean 15 degrees.** A real digit leans by 0.28 of its height and is 0.75 as wide as it is high. Ours leans 0.10, and Barlow Semi Condensed 500 is 0.56 wide. Saira 450 slanted 0.28 has the real form, with a stroke of 0.14: it is the type from board v7 on ([TASK.md](TASK.md), item 1). [W214 and the font files measured]
 - **The thousands digit leads the rpm.** The real 1400 has its 1 about 1.4 times as high as the 400. Our last `00` never changes, so the 0.20 cap keeps it dim, and at full height 5200 reads as 52 (F5). Set a tall 5 and a small 200: it reads as five thousand even when the zeros are lost. [GLC measured: 14 and 10 px; mod.rs, rpm text]
 - **The real depth needs two eyes.** The optional 3D screen gives each eye its own picture, for a head 500 to 900 mm away. Ours can't, so depth comes from movement: rings that slide against each other with lateral G, the near ones most. [[Display Daily](https://displaydaily.com/?p=74216); motion plan in SKILLS.md]
 
@@ -49,7 +49,7 @@ You send it back when:
 - **The crescents do not fill.** They follow the throttle, softly; the revs belong to the tunnel.
 - **The logo lies on the road** (TJX). No AMG or Mercedes mark is drawn: the zone shows the driven car's logo.
 - **The gear stays at the bottom right,** as on the real display, cap 112 px today. Only the compact layout moves it, to reach 168. Its small `M` goes with this rework, because the game sends no gearbox mode (Lead · Design, 2026-12-22).
-- **Type:** Barlow Semi Condensed 500, slanted 0.10. The real numerals are wider and lean more.
+- **Type:** Saira 450, slanted 0.28, for the speed, the rpm and the scale figures ([TASK.md](TASK.md), item 1). `main` still has Barlow Semi Condensed 500, slanted 0.10.
 - **Weather follows the game,** and rain can be switched on in the OSD (TJX).
 - **Dropped, with no telemetry:** fuel, clock, telltales. Boost stands where the real car shows oil.
 - **The driven-line map** belongs to `AmgMbuxTrackPace`; "Keep both tunnels" (TJX, 2026-11-30) lets a sibling keep its own tunnel.
@@ -68,7 +68,7 @@ You send it back when:
 
 ## The rev limiter
 
-The tunnel's twelve walls and the road between them; nothing beside them. The code today, and the change the rev-limiter spec asks for (`D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, section 6.4):
+The light on the tunnel's walls, in twelve steps (the walls 0 to 11 below), and the road between them; nothing beside them. The tube itself has five rings ([TASK.md](TASK.md), item 1). The code today, and the change the rev-limiter spec asks for (`D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, section 6.4):
 
 | State | On `main` today | To change |
 |---|---|---|

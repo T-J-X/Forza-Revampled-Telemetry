@@ -261,7 +261,17 @@ impl<'f> Painter<'f> {
     /// axis-aligned target-space bounds of the transformed rectangle, intersected with any
     /// current clip.
     pub fn clip(&mut self, rect: Rect, radius: f32) {
-        let world = self.state.xf.apply_rect(&rect);
+        let r = finite_or(radius, 0.0).max(0.0) * self.state.xf.scale_factor();
+        self.clip_target(self.state.xf.apply_rect(&rect), r);
+    }
+
+    /// [`Painter::clip`] to a rectangle in target pixels: two that share an edge on a whole pixel
+    /// meet without a seam.
+    pub(crate) fn clip_px(&mut self, rect: Rect) {
+        self.clip_target(rect, 0.0);
+    }
+
+    fn clip_target(&mut self, world: Rect, r: f32) {
         let world = match self.state.clip_rect {
             Some(c) => world.intersect(&c),
             None => world,
@@ -270,7 +280,6 @@ impl<'f> Painter<'f> {
             self.scene.dropped += 1;
             return;
         }
-        let r = finite_or(radius, 0.0).max(0.0) * self.state.xf.scale_factor();
         self.scene.clips.push(GpuClip {
             rect: world.to_array(),
             params: [r, 0.0, 0.0, 0.0],
@@ -762,7 +771,8 @@ const MAX_WAVE_AMPLITUDE: f32 = 1.0e4;
 /// the wave count; `g0` = centre, wavenumber, still radius; `g1.x` = still width; `colors[i]` =
 /// unit direction, amplitude and phase of wave `i` (at most [`crate::MAX_STANDING_WAVES`], so
 /// `colors[6]` and `colors[7]` are free); `colors[6]` = the ring's angle off axis, half width,
-/// arc start and arc span (clamped to a whole turn); `colors[7].xyz` = its radiance; `g2` = the
+/// arc start and arc span (clamped to a whole turn); `colors[7].xyz` = its radiance and `.w` its
+/// soft edge; `g1.yzw` = its base glow; `g2` = the
 /// brushed finish's roughness along and across the grooves, the grooves' mode (0 along the
 /// outline, 1 fixed, 2 concentric, 3 radial) and fixed angle, `g3.xy` its centre. The
 /// wavenumber and amplitudes are clamped to [`MAX_WAVENUMBER`] and [`MAX_WAVE_AMPLITUDE`].
@@ -809,8 +819,11 @@ fn extra_record(gl: &OpticalGlass) -> (Option<GpuPaint>, u32) {
             finite_or(r.radiance[0], 0.0).max(0.0),
             finite_or(r.radiance[1], 0.0).max(0.0),
             finite_or(r.radiance[2], 0.0).max(0.0),
-            0.0,
+            finite_or(r.soft, 0.0).clamp(0.0, core::f32::consts::FRAC_PI_4),
         ];
+        g.g1[1] = finite_or(r.base[0], 0.0).max(0.0);
+        g.g1[2] = finite_or(r.base[1], 0.0).max(0.0);
+        g.g1[3] = finite_or(r.base[2], 0.0).max(0.0);
     }
     if let Some(b) = gl.brushed {
         flags |= optic_flag::BRUSHED;
@@ -876,6 +889,16 @@ fn gpu_paint(paint: &Paint, images: &Images) -> GpuPaint {
             let straight = if images.is_straight(img.image) { 1.0 } else { 0.0 };
             g.g2 = [w as f32, h as f32, images.mip_count(img.image) as f32, straight];
             g.colors[0] = img.tint.to_array();
+            if let Some(light) = img.relight {
+                let share = |v: f32| finite_or(v, 0.0).max(0.0);
+                let per = |half: f32| 1.0 / finite_or(half, 1.0).abs().max(1e-3);
+                let [left, rest, right] = light.mix();
+                let c = light.center.sanitized();
+                g.head[1] = 1;
+                g.g3 = [left, rest, right, share(light.veil)];
+                g.colors[1] = [c.x, c.y, per(light.half.x), per(light.half.y)];
+                g.colors[2] = [share(light.ambient), share(light.pool), 0.0, 0.0];
+            }
         }
         Paint::Glass(gl) => {
             let (w, h) = gl.caustic.and_then(|c| images.size(c)).unwrap_or((1, 1));
