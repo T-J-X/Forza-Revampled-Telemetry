@@ -29,3 +29,8 @@ The chat `Build AeroSmokeTunnel dash` opened on branch `claude/dash-aero-smoke-t
 - Rev limiter in the form: the 11 rake-nozzle tips are the stage lights; only they strobe on the limiter; the smoke never reacts to rpm.
 - Glance reads: gear 18.2:1, speed 13.6:1, smoke 3.0:1 (cruise) and 3.4:1 (drift), ribbon 5.7:1, shift ribbon head 8.8:1, shift nozzles 6.1:1.
 P1 posted (`D:\FH6\dashes\aero_smoke_tunnel\POSTS.md`); R0 request `D:\FH6\orchestrators\reviewers\requests\20261216-0903_AeroSmokeTunnel_board_r2_R0.md`; Penpot page import queued on the penpot lane.
+
+### 2026-12-22 · Board r2: HOLD, narrow; the smoke's own code
+Lead · Design's R0 on board r2 (07:40 UTC, `D:\FH6\dashes\aero_smoke_tunnel\boards\r2_review_orch-reviewers\FINDINGS.md`): the tube round to the gear is the rev limiter's form, yes. To change: smoke as 3 to 4 px threads that widen to 10 to 14 px and roll up in a slide; the strobe as the tube's last piece, one lamp, with the eleven tips dark; a real clay car of about 240 px with no outline; PEAK, FLOW · MODEL and TURNTABLE out; the brand's real logo; larger print; the frame 36 px up. The fan at the nose goes too ("amber belongs to the shift"). Plates for the car, the nozzles and the frame may start before r3 passes.
+- `flow.rs` holds the smoke: parcels on the exact stream of RESEARCH.md §4.1 and §4.4, and a guided vortex street in a slide (MODEL, §4.5). 13 tests: every value of §4.2, the outline as a streamline with wake and turn, the same picture at every frame rate, no smoke inside the car for 1,500 frames of wild input, still at rest. Timed on the busy PC: 13 µs a frame straight on, 30 to 45 µs in a slide.
+- The generators of board r3 and the first Blender scenes are written; no render has finished yet.
