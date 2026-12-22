@@ -233,8 +233,8 @@ const INPUTS: &[Input] = &[
     Input {
         key: "drivetrain",
         fields: "drivetrain_type",
-        // The scenarios are front drive (0): rear and all-wheel drive.
-        changes: &[|t| t.drivetrain_type = 1, |t| t.drivetrain_type = 2],
+        // The review car is rear-driven (1): front and all-wheel drive.
+        changes: &[|t| t.drivetrain_type = 0, |t| t.drivetrain_type = 2],
     },
     Input {
         key: "position",
@@ -468,9 +468,9 @@ const COMMON: &[Scenario] = &[
 /// then run in [`COMMON`] and in these. The matrix's `## Scenarios` table lists them.
 const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[
     // BoschDdu's race page: a lap under way, tyre temperatures, a draining tank, and wheelspin
-    // under throttle at the rear only, so the TC column's drivetrain (front drive in the base
-    // packet: its fronts are under the column's first step) and each tyre's grip pip (combined
-    // slip, which the probe lifts past 1.0 at the rear) are reachable.
+    // under throttle at the rear only, so the TC column's drivetrain (as front drive its fronts
+    // are under the column's first step) and each tyre's grip pip (combined slip, which the probe
+    // lifts past 1.0 at the rear) are reachable.
     (
         ClusterTheme::BoschDdu,
         Scenario {
