@@ -198,7 +198,7 @@ impl HandSpec {
             smooth: true,
             ..Mesh::default()
         };
-        let Some(core) = sweep(&mut rim, &o, false, &roll, THICK, 0.0) else {
+        let Some(core) = sweep(&mut rim, &o, false, &roll, &|_, _| THICK, 0.0) else {
             return fault("it is too narrow for its rolled edge");
         };
         let mut parts = vec![Part::mesh(

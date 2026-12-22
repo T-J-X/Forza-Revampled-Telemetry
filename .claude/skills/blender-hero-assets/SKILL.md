@@ -225,10 +225,11 @@ The metals and parts of TJX's Tourbillon film, each at its own height over the d
 let m = Metals::black_titanium(); // aluminium, burnt_titanium, rose_gold, white_ceramic, forged_carbon(..)
 let (dial, screen) = (Well::open(205.0), Screen::new(Form::Rect { w: 310.0, h: 200.0, corner: 22.0 }));
 let plate = Plate::new(outline, HOUSING)
-    .border(EdgeSpec::railed())                                 // the fine rail along the outer edge
-    .opening(Outline::circle(at, dial.r), EdgeSpec::swell(8.0)) // the rolled rim round a dial
-    .opening(screen.hole(there), EdgeSpec::rolled(1.4))         // the seat of the screen's frame
-    .opening(window, EdgeSpec::opening(10.0));                  // a milled hole
+    .domed(4.0, 30.0)                                              // the holes are cut through the crown
+    .border(EdgeSpec::railed())                                    // the fine rail along the outer edge
+    .opening(Outline::circle(at, dial.r), EdgeSpec::opening(10.0)) // the crisp bright lip round a dial
+    .opening(screen.hole(there), EdgeSpec::rolled(1.4))            // the seat of the screen's frame
+    .opening(window, EdgeSpec::opening(10.0));                     // a milled hole
 s.rig = Rig::film(span);
 s.eye = Some([0.0, -40.0, 1300.0]);
 s.add(m.shell("housing", &plate)?);
@@ -236,6 +237,10 @@ s.parts.extend(dial.parts("tach", at, &m));                     // rings, gap, r
 s.parts.extend(screen.parts("info", there, &m)?);               // frame, joint, cover glass
 ```
 
+- **Thin crisp lips on a calm face** make it read as machined. Take `domed`: under `crowned` the face also
+  sinks towards every opening, and round small holes that looks soft and blown up.
+- **Light without another render:** `ship` prints "room for 0.9 stops more light" when a plate lies under
+  the caps; add `Ship::gain(0.9)` and export again. Same number for every part that stands in one light.
 - `Outline::traced(origin, reach, n, field)` makes a housing out of circles and boxes joined with `smin`.
 - Small parts: `m.hub`, `m.screw`, `m.stone` (in its setting, its light on the metal beside it), `m.knob`,
   `slab` (one thick piece of glass), `HandSpec::parts` with `m.steel` and an inlay of `lacquer()`.
@@ -262,7 +267,8 @@ let raised = face.draw(&[Mark::word("KM/H", at, 30.0)])?.raised(|x, y| plate.fac
 ```
 
 - `Cut::Vee` is a graver's cut: its flanks mirror `Rig::surround`, so light draws the letters.
-  `Cut::Flat` has a floor and upright walls: give the ink an enamel for a filled letter.
+  `Cut::Flat` has a floor and upright walls: give the ink an enamel for a filled letter. `Cut::Milled` is
+  the film's: a dark floor and a broken upper edge that gleams, for words of 11 to 25 px.
 - `size` is the font size; words are centred on the middle of their capitals. Read the size and the
   place off the real part at 4x, not by eye.
 - A family, a weight or a letter that the pack lacks is refused, never replaced.

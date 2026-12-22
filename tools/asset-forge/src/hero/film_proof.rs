@@ -34,11 +34,14 @@ const PICTURE: [f32; 3] = [310.0, 200.0, 22.0];
 const LAMPS: [[f32; 2]; 3] = [[172.0, 128.0], [258.0, 128.0], [344.0, 128.0]];
 /// Where the hand stands (degrees clockwise from 12).
 const HAND: f32 = 38.0;
-/// The plate's exposure. Under the normal caps the film's light starts at [`FILM_STOPS`]; with this much
-/// dark in the picture there is room for half a stop more.
-const STOPS: f32 = FILM_STOPS + 0.5;
-/// How much brighter the print is: white lacquer then stands at 0.6, static print's own limit is 0.75.
-const PRINT: f32 = 1.6;
+/// The plate is rendered at the film's own exposure. Where that is more than the caps allow, the finished
+/// master is lit down, as [`super::ship::Ship::gain`] does it.
+const STOPS: f32 = FILM_STOPS + 1.5;
+/// How much brighter the print is: white lacquer then stands at 0.65, static print's own limit is 0.75.
+const PRINT: f32 = 1.9;
+/// The stones' colour, and their light: they glow a little by themselves, as in the film.
+const RUBY: [f32; 3] = [0.42, 0.004, 0.022];
+const GLOW: f32 = 1.0;
 /// The parts that are print.
 const PRINTED: [&str; 8] = [
     "numerals",
@@ -110,10 +113,20 @@ fn lamp() -> LensSpec {
     LensSpec::new(bar, Glass::Smoked)
 }
 
-/// The same scene with the first lamp on, for the light pass.
+/// Stone number `k` on the bridge.
+fn ruby(m: &Metals, k: usize, light: f32) -> Vec<Part> {
+    let at = polar(54.0, 90.0 * k as f32);
+    m.stone(&format!("ruby_{k}"), at, 14.0, 6.2, RUBY, light)
+}
+
+/// The same scene with the first lamp on, for the light pass. The stones' own glow is in the plate
+/// already, so here they are dark.
 fn switched_on(s: &Scene) -> Scene {
     let mut s = s.clone();
-    for lit in lamp().parts("lamp_0", LAMPS[0], HOUSING, channel(0, 0)) {
+    let m = Metals::aluminium();
+    let dark = (0..4).flat_map(|k| ruby(&m, k, 0.0));
+    let lamp = lamp().parts("lamp_0", LAMPS[0], HOUSING, channel(0, 0));
+    for lit in lamp.into_iter().chain(dark) {
         for p in s.parts.iter_mut().filter(|p| p.name == lit.name) {
             p.clone_from(&lit);
         }
@@ -132,7 +145,7 @@ pub(super) fn scene() -> Result<Scene> {
     s.passes = Passes::BEAUTY;
     s.swing.clear();
 
-    // The housing: a swelling rim round the dial, the screen's seat, two milled windows, three lamps.
+    // The housing: a crisp lip round the dial, the screen's seat, two milled windows, three lamps.
     let (dial, screen) = (
         Well::open(RECESS),
         Screen::new(Form::Rect {
@@ -143,8 +156,9 @@ pub(super) fn scene() -> Result<Scene> {
     );
     let lamp = lamp();
     let mut plate = Plate::new(hull(), HOUSING)
+        .domed(4.0, 30.0)
         .border(EdgeSpec::railed())
-        .opening(Outline::circle(DIAL, RECESS), EdgeSpec::swell(8.0))
+        .opening(Outline::circle(DIAL, RECESS), EdgeSpec::opening(10.0))
         .opening(screen.hole(INFO), EdgeSpec::rolled(1.4));
     for side in [-1.0, 1.0] {
         let window = [[18.0, 96.0 * side], [90.0, 160.0 * side], [90.0, 68.0 * side]];
@@ -154,7 +168,7 @@ pub(super) fn scene() -> Result<Scene> {
         plate = plate.opening(lamp.hole(at), lamp.seat);
     }
     let motto = words.draw(&[Mark::word("CRAFTED BY TJX", [258.0, 174.0], 19.0)])?;
-    s.add(m.shell("housing", &plate.engraved(motto, Cut::Flat(1.4)))?);
+    s.add(m.shell("housing", &plate.engraved(motto, Cut::Milled(1.4)))?);
     for (k, at) in LAMPS.into_iter().enumerate() {
         s.parts.extend(lamp.parts(&format!("lamp_{k}"), at, HOUSING, OFF));
     }
@@ -199,9 +213,7 @@ pub(super) fn scene() -> Result<Scene> {
         &[m.edge.clone(), ledge, m.edge.clone(), wall, m.bridge.clone()],
     )?);
     for k in 0..4 {
-        let at = polar(54.0, 90.0 * k as f32);
-        s.parts
-            .extend(m.stone(&format!("ruby_{k}"), at, 14.0, 6.2, [0.42, 0.004, 0.022], 1.5));
+        s.parts.extend(ruby(&m, k, GLOW));
     }
 
     // Four tabs hold the inner ring, each with its screw.
@@ -259,15 +271,14 @@ pub(super) fn scene() -> Result<Scene> {
 
     // The hand over all of it, and the hub on its pivot.
     let hand = HandSpec {
-        from: 40.0,
-        tail: 46.0,
-        width: 12.0,
-        point: 1.6,
+        from: 30.0,
+        tail: 50.0,
+        width: 15.0,
+        point: 2.4,
         hub: 0.0,
-        ridge: 3.0,
-        slot: Some([62.0, 112.0, 4.6]),
-        inlay: Some(lacquer()),
-        ..HandSpec::new(0.80 * RECESS, 12.0, m.steel.clone())
+        ridge: 3.6,
+        slot: Some([52.0, 92.0, 5.0]),
+        ..HandSpec::new(0.80 * RECESS, 15.0, m.steel.clone())
     };
     for mut p in hand.parts("hand", 21.0)? {
         p.at = DIAL;
@@ -282,7 +293,7 @@ fn picture(w: usize, h: usize) -> Result<Img> {
     let [pw, ph, corner] = PICTURE;
     let (x, y) = (INFO[0] - 0.5 * pw + 0.5 * w as f32, INFO[1] - 0.5 * ph + 0.5 * h as f32);
     let doc = format!(
-        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2126"/><stop offset="1" stop-color="#0a0d10"/></linearGradient></defs><rect x="{x}" y="{y}" width="{pw}" height="{ph}" rx="{corner}" fill="url(#g)"/><g font-family="Barlow Semi Condensed" font-weight="600" fill="#f2f4f6"><text x="{}" y="{}" font-size="128" text-anchor="middle">4</text><text x="{}" y="{}" font-size="72" text-anchor="end">128</text><text x="{}" y="{}" font-size="22" text-anchor="end" fill="#9aa3ab">mph</text></g><rect x="{}" y="{}" width="{}" height="2" fill="#5d666e"/></svg>"##,
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}"><rect x="{x}" y="{y}" width="{pw}" height="{ph}" rx="{corner}" fill="#000000"/><g font-family="Barlow Semi Condensed" font-weight="600" fill="#f2f4f6"><text x="{}" y="{}" font-size="128" text-anchor="middle">4</text><text x="{}" y="{}" font-size="72" text-anchor="end">128</text><text x="{}" y="{}" font-size="22" text-anchor="end" fill="#9aa3ab">mph</text></g><rect x="{}" y="{}" width="{}" height="2" fill="#5d666e"/></svg>"##,
         x + 78.0,
         y + 146.0,
         x + pw - 34.0,
@@ -306,7 +317,7 @@ fn layers(plate: &Img, print: &Img, picture: &Img, shadow: &Img, light: &Img, ti
         let bright = 1.0 - shadow.get(x, y, 3);
         let px = |c: usize| {
             // Digits of a screen stand under the same ceiling as static print.
-            let live = 0.6 * lin(picture, c) * bright;
+            let live = 0.75 * lin(picture, c) * bright;
             let still = lin(print, c) + lin(plate, c) * (1.0 - print.get(x, y, 3));
             img::srgb_encode(still + live + lin(light, 0) * tint[c])
         };
@@ -326,7 +337,13 @@ pub(super) fn render(paths: &Paths, out_dir: &Path) -> Result<()> {
     let s = scene()?;
     let (lit, parts) = (switched_on(&s), s.parts.len());
     let screen = Screen::new(Form::Round(1.0));
-    let plate = super::ship::film(&img::load(&one(&s, "plate")?)?, 1);
+    let mut master = img::load(&one(&s, "plate")?)?;
+    let room = gate::check(&super::ship::film(&master, 1), Level::Normal)
+        .room()
+        .min(0.0);
+    img::gain(&mut master, room);
+    let plate = super::ship::film(&master, 1);
+    println!("  plate: {STOPS} stops in the render, {room:+.2} in the master");
     let print = one(&s.clone().print_pass(&PRINTED, PRINT), "print")?;
     let print = finish(&img::load(&print)?.to_channels(4), 2, roll_off(Level::Print), 1);
     let small = |path: &Path| -> Result<Img> { Ok(img::box_down(&img::load(path)?.to_channels(4), 2)) };
@@ -374,11 +391,11 @@ mod tests {
             PRINTED.iter().all(|p| s.parts.iter().any(|q| q.name == *p)),
             "print by name"
         );
-        // The lit scene is the same scene: only the lamp's glass differs.
+        // The lit scene is the same scene: only the lamp's glass and the stones' glow differ.
         let lit = switched_on(&s);
         assert_eq!(lit.parts.len(), n);
         let changed = s.parts.iter().zip(&lit.parts).filter(|(a, b)| a != b).count();
-        assert_eq!(changed, 1);
+        assert_eq!(changed, 1 + 4, "the lamp and the four stones");
     }
 
     #[test]
@@ -400,11 +417,11 @@ mod tests {
         };
         // Print that covers half a pixel hides half of the plate there.
         let printed = img::srgb_decode(out(&half).get(0, 0, 0));
-        assert!((printed - (0.3 + 0.05 + 0.225)).abs() < 1e-3, "{printed}");
+        assert!((printed - (0.3 + 0.05 + 0.28125)).abs() < 1e-3, "{printed}");
         let out = out(&none);
         let at = |c: usize| img::srgb_decode(out.get(0, 0, c));
-        // 0.1 of the plate, 0.5 * 0.6 * 0.75 of the picture, and the lamp in green and half in blue.
-        for (c, want) in [(0, 0.325), (1, 0.525), (2, 0.425)] {
+        // 0.1 of the plate, 0.5 * 0.75 * 0.75 of the picture, and the lamp in green and half in blue.
+        for (c, want) in [(0, 0.38125), (1, 0.58125), (2, 0.48125)] {
             assert!((at(c) - want).abs() < 1e-3, "{c}: {}", at(c));
         }
     }

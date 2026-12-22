@@ -32,6 +32,8 @@ pub struct Ship<'a> {
     pub level: Level,
     /// The highlight roll-off `(knee, cap)` in linear light, or `None` to leave highlights alone.
     pub roll_off: Option<(f32, f32)>,
+    /// Stops of light added to the master before the roll-off: see [`Ship::gain`].
+    pub gain: f32,
 }
 
 impl<'a> Ship<'a> {
@@ -45,6 +47,7 @@ impl<'a> Ship<'a> {
             what,
             level: Level::Normal,
             roll_off: roll_off(Level::Normal),
+            gain: 0.0,
         }
     }
 
@@ -64,6 +67,14 @@ impl<'a> Ship<'a> {
         self
     }
 
+    /// Lights the finished master by `stops` more, without another render. [`ship`] prints how much room a
+    /// plate has under the caps; give the same number to every part of the dash that stands in one light.
+    #[must_use]
+    pub fn gain(mut self, stops: f32) -> Self {
+        self.gain = stops;
+        self
+    }
+
     /// Names the files `<stem>_0.png` instead of `<stem>_k0.png`.
     #[must_use]
     pub fn plain_names(mut self) -> Self {
@@ -75,6 +86,9 @@ impl<'a> Ship<'a> {
         format!("{}{}{key}.png", self.stem, self.mark)
     }
 }
+
+/// The film's own exposure. A plate is never lit brighter than that.
+const FILM_OWN: f32 = -3.0;
 
 /// The film's roll-off: from 0.12 towards 0.34, just under the cap (0.35 once dithered). At -4.5 stops the
 /// body of real metal lies far below the knee, so only the glints are touched.
@@ -108,7 +122,9 @@ pub fn ship(ctx: &Ctx, scene: &Scene, out: &Rendered, s: &Ship) -> Result<Vec<St
     let factor = scale(scene)?;
     let mut keys: Vec<(Img, Report)> = Vec::with_capacity(out.beauty.len());
     for (i, path) in out.beauty.iter().enumerate() {
-        let im = finish(&img::load(path)?.to_channels(4), factor, s.roll_off, i as u32);
+        let mut master = img::load(path)?.to_channels(4);
+        img::gain(&mut master, s.gain);
+        let im = finish(&master, factor, s.roll_off, i as u32);
         let report = gate::check(&im, s.level);
         println!("  {}: {report}", s.file(i));
         for note in report.notes() {
@@ -118,6 +134,14 @@ pub fn ship(ctx: &Ctx, scene: &Scene, out: &Rendered, s: &Ship) -> Result<Vec<St
             println!("    {line}");
         }
         keys.push((im, report));
+    }
+    let room = keys.iter().map(|(_, r)| r.room()).fold(f32::MAX, f32::min);
+    let room = room.min(FILM_OWN - scene.rig.exposure - s.gain);
+    if s.level == Level::Normal && !keys.is_empty() && room >= 0.25 {
+        println!(
+            "    look: room for {room:.1} stops more light under the caps: Ship::gain({:.1})",
+            s.gain + room
+        );
     }
     let faults: Vec<String> = keys
         .iter()
@@ -182,6 +206,11 @@ fn row(scene: &Scene, s: &Ship, i: usize, factor: usize, made: &str, r: &Report,
         || "highlights as rendered".to_owned(),
         |(knee, cap)| format!("highlights rolled off from {knee} towards {cap}"),
     );
+    let rolled = if s.gain == 0.0 {
+        rolled
+    } else {
+        format!("lit {:+.2} stops, {rolled}", s.gain)
+    };
     format!(
         "| `{}` | colour, straight alpha | {made} | blender:hero (Cycles {} samples, seed 0, master `hero_{}/beauty_{i}.png` at {factor} px per 4K px, box-filtered to 1:1, {rolled}, dithered); key azimuth {:.0}°; gate {}: median {:.3}, p95 {:.3}, max {:.3} | MIT (asset-forge) | {} |",
         s.file(i),
@@ -348,6 +377,26 @@ mod tests {
         assert_eq!((kept.w, kept.h), (240, 200));
         let sheet = img::load(&root.join("masters/hero_bar/plate_1to1.png")).unwrap();
         assert_eq!((sheet.w, sheet.h), (240, 3 * 200 + 2 * 16));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_gain_lights_every_key_and_stands_in_the_ledger() {
+        let (ctx, root) = bench("gain");
+        let out = rendered(&root, &[master(0.10)]);
+        let median = |s: &Ship| {
+            ship(&ctx, &scene(2.0), &out, s).unwrap();
+            let kept = img::load(&root.join("assets/clusters/test_dash/plate_k0.png")).unwrap();
+            gate::check(&kept, Level::Normal).median
+        };
+        let plain = Ship::new("test_dash", "plate", "a turned bar").film();
+        let (before, after) = (median(&plain), median(&plain.gain(1.0)));
+        assert!((after / before - 2.0).abs() < 0.15, "{before} {after}");
+        let row = &ship(&ctx, &scene(2.0), &out, &plain.gain(1.0)).unwrap()[0];
+        assert!(
+            row.contains("lit +1.00 stops, highlights rolled off from 0.12"),
+            "{row}"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 

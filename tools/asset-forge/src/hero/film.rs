@@ -9,9 +9,11 @@
 //! let m = Metals::black_titanium();
 //! let (dial, screen) = (Well::open(205.0), Screen::new(Form::Rect { w: 330.0, h: 210.0, corner: 22.0 }));
 //! let plate = Plate::new(outline, HOUSING)
-//!     .opening(Outline::circle(at, dial.r), EdgeSpec::swell(8.0)) // the rim round the dial
-//!     .opening(screen.hole(there), EdgeSpec::rolled(1.4))         // the frame's seat
-//!     .opening(window, EdgeSpec::opening(10.0));                  // a milled hole
+//!     .domed(4.0, 30.0)                                              // holes are cut through the crown
+//!     .border(EdgeSpec::railed())
+//!     .opening(Outline::circle(at, dial.r), EdgeSpec::opening(10.0)) // the crisp lip round the dial
+//!     .opening(screen.hole(there), EdgeSpec::rolled(1.4))            // the frame's seat
+//!     .opening(window, EdgeSpec::opening(10.0));                     // a milled hole
 //! s.rig = Rig::film(span);
 //! s.eye = Some([0.0, -40.0, 1300.0]);
 //! s.add(m.shell("housing", &plate)?);
@@ -182,14 +184,14 @@ impl Metals {
     }
 
     /// The housing: `plate` in these metals, its base on the dial plane. Letters of [`Cut::Vee`] are the
-    /// body's own metal, smoother, so light draws them; the floor of [`Cut::Flat`] is dark, as in the
+    /// body's own metal, smoother, so light draws them; the floor of [`Cut::Milled`] is dark, as in the
     /// film: take that one for words under 25 px.
     pub fn shell(&self, name: &str, plate: &Plate) -> Result<Part> {
         let mut mats = self.slots().to_vec();
         if let Some((_, cut)) = &plate.words {
             let floor = match cut {
                 Cut::Vee(_) => self.body.clone().rough(0.20),
-                Cut::Flat(_) => mat::matte([0.010, 0.010, 0.012]).set("spec", 0.2),
+                Cut::Flat(_) | Cut::Milled(_) => mat::matte([0.010, 0.010, 0.012]).set("spec", 0.2),
             };
             mats.push(floor.named(&format!("{}_cut", self.body.name())));
         }

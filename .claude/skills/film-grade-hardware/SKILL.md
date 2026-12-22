@@ -70,8 +70,8 @@ What the film shows at 1:1 and our plates do not (measured, settings.md sections
 - **No exception for metal:** the brighter terms for a part that copies a named photo ended on 2026-12-22, for they made plates
   light grey (TJX on the live Bugatti). Print alone may go up to .75: `Scene::print_pass` renders it as a layer of its own.
 - **asset-forge:** `Rig::film(span)` starts at -4.5 stops, for the plate and for its sprites; `Ship::film()` (or `ship::film` in a
-  recipe that puts layers together) reduces the master and applies the knee. Where the gate reads a p95 under .10, there is
-  room for half a stop more: `sc.rig.exposure = FILM_STOPS + 0.5`.
+  recipe that puts layers together) reduces the master and applies the knee. `ship` prints how many stops of light a plate has
+  left under the caps: `Ship::gain(stops)` adds them without another render, never past the film's own -3.
 - **See:** round a rim the brightest 10 degrees are at least 7 times the darkest (commands in settings.md section 11), with no
   flat band at the top. T.50's bezel went back as matte at 2.6 to 3.5 times and passed at 4.6 to 7 on the body with 15 to 25
   on its polished edge (VERDICTS l.16, l.17).
@@ -94,7 +94,7 @@ What the film shows at 1:1 and our plates do not (measured, settings.md sections
   strips, 22 to 38 the surround, on every side. The 45 degree chamfers of `BezelSpec` mirror the horizon, where only the dim
   HDRI stands, and just their thin fillets catch a light: roll the edge, or cut it at about 30 degrees with `Part::lathe`.
 - **Flat faces** mirror only what stands straight above them: in `Rig::hero` one even box, so one value, a grey card (Pagani
-  v6.1, VERDICTS l.37). Crown them: the housing rises 4 px over its outer 30 px (RECIPE l.1031), as `Plate::new` does. And
+  v6.1, VERDICTS l.37). Crown them: the housing rises 4 px over its outer 30 px (RECIPE l.1031): `Plate::domed(4.0, 30.0)`. And
   set `Scene::eye`: each spot of a flat face then mirrors the room as the driver's eye would see
   it. Under a flat clear coat dim the sky boxes and the HDRI, or they leave a veil of .063 (UPDATES l.78).
 - **See:** you can name the light's shape in a polished edge or a stone, and each highlight fades or ends on the part.
@@ -105,7 +105,8 @@ What the film shows at 1:1 and our plates do not (measured, settings.md sections
   black wall (RECIPE l.1055 to 1085). Lip and land are the body's own satin (.30), the ledge `brushed` [.16, .165, .18] at .34,
   the wall `matte` [.012, .012, .014]. Only bridge, carrier, tick ring and hub have a polished edge (.15).
 - **asset-forge:** `Plate` cuts these edges into any outline and `Rim` turns them on a lathe: `EdgeSpec::opening` for a milled
-  hole, `swell` for the rolled rim round a dial, `railed` for a housing's outer border, `rolled` for a frame that lies flush.
+  hole and for the lip round a dial, `railed` for a housing's outer border, `rolled` for a frame that lies flush, `swell` for a
+  rim that rises out of the face. A wide soft roll reads as plastic: the film's bright line is 2 to 3 px at 1:1.
   `Part::extrude` has one round bevel and one material: for glass and tabs, not for an edge that should gleam.
 - **Mesh step:** .35 px at cut edges. At .6 px "these edges came out beaded" (l.1059); the bridge, at 1 px, has saw teeth.
 - **See at 3x:** four tones from lip to wall, bright on the lit side and dark on the other.
