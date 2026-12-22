@@ -22,7 +22,8 @@
 //!    the arc over it (`ShiftLights::update_split`): the twelve segments fill outside-in in the rev
 //!    stages; from the shift point the arc is closed and steady in the shift colour (released
 //!    100 rpm under it, the keystone dark); on the limiter the arc stays steady and only the 30 px
-//!    keystone strobes, white-hot on, an 18% ember off (a 2 Hz breath with reduced flash).
+//!    keystone strobes, white-hot on, an 18% ember off (the driver's limiter style: this strobe, a
+//!    2 Hz breath, or steady white-hot).
 //! 2. Speed (Saira Condensed 700, cap 96) under the gear, its unit under it.
 //! 3. The plasma: height = (rpm − idle) ÷ (shift − idle) of the column on the ribbon spring; width
 //!    from the coils' squeeze a = 40 ÷ √(1 + 2.3058 b⁺) px; core level ∝ a^(−8/3) tone-mapped
@@ -68,8 +69,8 @@ use crate::common::{ShiftLights, VirtualLight};
 use fh6_kit::cluster::Setup;
 use fh6_kit::{
     deg, vec2, Align, BlendMode, Cap, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, Hysteresis,
-    ImageId, ImagePaint, Layout, Logo, Painter, Palette, PowerUnit, Rect, Shape, Signals, Smoothed, Spring, Stroke,
-    TextStyle, Tokens, VAlign, Vec2, View,
+    ImageId, ImagePaint, Layout, LimiterStyle, Logo, Painter, Palette, PowerUnit, Rect, Shape, Signals, Smoothed,
+    Spring, Stroke, TextStyle, Tokens, VAlign, Vec2, View,
 };
 use model::MirrorField;
 
@@ -133,6 +134,10 @@ const KEY_RIM: f32 = 0.35;
 const KEY_EMBER: f32 = 0.18;
 /// The keystone's glow when lit (white-hot; kept tight so the strobe stays under 42 px).
 const KEY_GLOW: (f32, f32) = (3.0, 0.5);
+/// The keystone on the limiter, `on` of the way from its ember to white-hot.
+fn key_color(on: f32, pal: &Palette) -> Color {
+    pal.roles.ink.with_alpha(over_clear(KEY_EMBER + (1.0 - KEY_EMBER) * on))
+}
 /// Titanium grey of the keystone (#9AA3AD, as board round 5).
 fn titanium() -> Color {
     Color::srgb8(0x9A, 0xA3, 0xAD, 255)
@@ -529,7 +534,7 @@ pub struct SolarisWarpCore {
     boot: Boot,
     /// The upshift cascade's window this frame: (previous, now) seconds since the gear change.
     cascade: Option<(f32, f32)>,
-    reduced_flash: bool,
+    limiter_style: LimiterStyle,
     cells: [Cell; 4],
     crossfade: f32,
     power_w: Smoothed<f32>,
@@ -642,7 +647,7 @@ impl SolarisWarpCore {
             striation,
             boot: Boot::default(),
             cascade: None,
-            reduced_flash: false,
+            limiter_style: LimiterStyle::Strobe,
             cells: [Cell::OFF; 4],
             crossfade,
             power_w: Smoothed::new(0.0, POWER_TAU),
@@ -723,7 +728,7 @@ impl Cluster for SolarisWarpCore {
         self.sig = sig;
         self.palette = *input.palette;
         self.view = input.view;
-        self.reduced_flash = input.reduced_flash;
+        self.limiter_style = input.limiter_style;
         if input.fonts.display != self.faces.role_display {
             self.faces = if input.fonts.display == self.own_faces.role_display {
                 self.own_faces
@@ -756,7 +761,7 @@ impl Cluster for SolarisWarpCore {
             &self.palette,
             input.t,
             dt,
-            input.reduced_flash,
+            input.limiter_style,
         );
         let before = self.gear.gear();
         if snap {
@@ -1062,6 +1067,18 @@ impl SolarisWarpCore {
         });
     }
 
+    /// How far the keystone is lit on the limiter (0 the ember between two flashes, 1 white-hot), or
+    /// `None` while it is dark titanium. The strip logic runs the limiter's light on every pod; the
+    /// keystone takes it from pod 0.
+    fn key_light(&self, pal: &Palette) -> Option<f32> {
+        self.shift.strobing().then(|| {
+            let lamp = pal.shift_lamp();
+            self.shift
+                .color_of(0, pal)
+                .map_or(0.0, |c| (c.a / lamp.a.max(1e-3)).clamp(0.0, 1.0))
+        })
+    }
+
     /// The rev arc between the columns' tops (board round 5). Under the shift point its twelve
     /// segments light outside-in in the rev stages (unlit ones show their stage dim); from the
     /// shift point the arc is closed and steady in the shift lamp. The keystone in the crown is
@@ -1099,20 +1116,12 @@ impl SolarisWarpCore {
         }
         let (start, sweep, radius, width) = g::keystone();
         let key = Shape::arc(g::ARC_C, radius, width, start, sweep, Cap::Butt);
-        let white = pal.roles.ink.with_alpha(1.0);
-        if self.shift.strobing() {
-            // The strip logic's strobe (or its breath) on pod 0 is the keystone's: lit when the
-            // pod shows, the ember between.
-            let lamp = pal.shift_lamp();
-            let on = self
-                .shift
-                .color_of(0, pal)
-                .map_or(0.0, |c| (c.a / lamp.a.max(1e-3)).clamp(0.0, 1.0));
-            let level = KEY_EMBER + (1.0 - KEY_EMBER) * on;
+        if let Some(on) = self.key_light(pal) {
             if on > 0.0 {
+                let white = pal.roles.ink.with_alpha(1.0);
                 p.glow(&key, white.fade(on), Glow::new(KEY_GLOW.0, KEY_GLOW.1));
             }
-            p.fill(&key, white.with_alpha(over_clear(level)));
+            p.fill(&key, key_color(on, pal));
             if on <= 0.0 {
                 p.stroke(&key, titanium().with_alpha(over_clear(KEY_RIM)), Stroke::rim_px(hair));
             }
@@ -1150,7 +1159,7 @@ impl SolarisWarpCore {
             }
         }
         if let Some((prev, now)) = self.cascade {
-            if self.reduced_flash {
+            if self.limiter_style.reduced_flash() {
                 return;
             }
             for k in 0..g::COILS {
@@ -1438,6 +1447,17 @@ mod tests {
         late.step(false, false, dt);
         late.step(true, false, dt);
         assert_eq!((late.clock, late.plasma()), (None, 1.0));
+    }
+
+    #[test]
+    fn the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold() {
+        let lights = |dash: &SolarisWarpCore, pal: &Palette| -> Vec<Option<Color>> {
+            let arc = dash.shift.over_shift().then(|| pal.shift_lamp());
+            vec![arc, dash.key_light(pal).map(|on| key_color(on, pal))]
+        };
+        let theme = fh6_core::ClusterTheme::SolarisWarpCore;
+        crate::no_gpu::assert_follows_the_limiter_style(theme, SolarisWarpCore::new, lights);
+        crate::no_gpu::assert_holds_through_a_bounce(theme, SolarisWarpCore::new, lights);
     }
 
     #[test]

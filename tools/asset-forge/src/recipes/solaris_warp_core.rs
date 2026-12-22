@@ -30,6 +30,7 @@ use std::fmt::Write as _;
 use std::path::PathBuf;
 
 mod column;
+mod viewport;
 
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/solaris_warp_core";
@@ -250,7 +251,8 @@ fn jobs() -> [(&'static str, Scene, &'static str); 3] {
 /// Renders the coil sprites, writes the runtime files, their previews and the ledger.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     if ctx.only.as_deref() == Some(column::LOOK) {
-        return column::look(ctx);
+        column::look(ctx)?;
+        return viewport::look(ctx);
     }
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
