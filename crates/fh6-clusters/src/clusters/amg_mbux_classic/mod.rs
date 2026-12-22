@@ -44,7 +44,7 @@ use fh6_kit::{
 };
 use geom::{fuel_fraction, tyre_fraction, Scale, A0, K, SPEEDO, SWEEP, TACH};
 use hands::{Hand, LongScale, RevHand, Revs};
-use lights::{Lamps, Stage};
+use lights::{Handover, Lamps, Stage};
 use page::{Page, TripText};
 use plates::{Dial, Plates};
 
@@ -110,12 +110,13 @@ impl Face {
 struct Faces {
     /// The speed and the scales' numerals.
     numeral: Face,
-    /// The gauges' marks.
-    mark: Face,
+    /// The units and the gauges' marks, in the letters of the scales as the car has them: at Face
+    /// light Real, and at Dim and Dark.
+    mark: [Face; 2],
     gear: Face,
-    /// The trip's figures and the units.
+    /// The trip's figures.
     figure: Face,
-    /// Labels, and the heavier ones: at Face light Real, and at Dim and Dark.
+    /// Labels, and the heavier ones: at Real, and at Dim and Dark.
     print: [Face; 2],
     bold: [Face; 2],
     wide: FontId,
@@ -178,6 +179,7 @@ pub struct AmgMbuxClassic {
     /// limiter (board angle).
     rev_light: f32,
     stage: Stage,
+    handover: Handover,
     lamps: Lamps,
     strobe: StrobeClock,
     /// The light of the limiter's block, which nothing smooths.
@@ -201,7 +203,7 @@ impl AmgMbuxClassic {
         let t = setup.tokens;
         let faces = Faces {
             numeral: Face::find(setup, "Saira", 400),
-            mark: Face::find(setup, "Saira", 600),
+            mark: [500, 700].map(|w| Face::find(setup, "Saira", w)),
             gear: Face::find(setup, "Saira Condensed", 800),
             figure: Face::find(setup, "Saira Semi Condensed", 600),
             print: [600, 800].map(|w| Face::find(setup, "Saira Condensed", w)),
@@ -227,6 +229,7 @@ impl AmgMbuxClassic {
             rev_hand: RevHand::new(t.springs.needle),
             rev_light: A0,
             stage: Stage::Rest,
+            handover: Handover::default(),
             lamps: Lamps::default(),
             strobe: StrobeClock::default(),
             block: 0.0,
@@ -291,15 +294,27 @@ impl Cluster for AmgMbuxClassic {
             A0
         };
 
-        // The rev lights: one state sets them all, and only the limiter's own block strobes.
-        self.stage = self.stage.next(&s, &input.tokens.rev_stages);
+        // The rev lights: one state sets them all, and only the limiter's own block strobes. An
+        // upshift puts them out, while the revs still stand where the last gear left them.
+        if snap {
+            self.handover.snap(s.gear);
+        }
+        let falling = self.handover.update(&s, dt);
+        self.stage = if falling {
+            Stage::after_upshift(&s, &input.tokens.rev_stages)
+        } else {
+            self.stage.next(&s, &input.tokens.rev_stages)
+        };
         let lights = self.stage.lights(s.no_shift_cue);
         if snap {
             self.lamps.snap(lights);
+        } else if falling {
+            self.lamps.hand_over(lights);
         } else {
             self.lamps.update(lights, dt);
         }
-        self.strobe.update(s.limiter_light_on(input.limiter_style), dt);
+        self.strobe
+            .update(s.limiter_light_on(input.limiter_style) && !falling, dt);
         self.block = Strobe::LIMITER.limiter_light(&self.strobe, self.strobe.t(), input.limiter_style);
 
         // The figures.

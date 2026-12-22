@@ -217,6 +217,7 @@ Everything else on the dials is measured off the photos. These are the places wh
 | The AMG mark in the speedometer | The logo of the car being driven, below the page | Every dash shows the brand of the car |
 | Two small red marks on the speed scale | Left out | The game has no source for them |
 | No lines round the page | Two thin lines, one over it and one under it, bent away at their ends | They stand on TJX's twin-gauge picture |
+| "x1000/min", the speed's unit and the gauges' marks are printed about 12 px high at our size | The same letters, 15 to 17 px high (board v3.8) | At the car's size they are gone in a glance at 0.9 m |
 | One speed scale, to 330 km/h | A long one beside it, for a car that has gone past the end; it comes only at a standstill or with the next car | Cars in the game go faster than that, and a needle must not jump back while the car gains speed |
 | The scene behind the page is a plain with a drawn grid (01, 05) | Still dunes at dusk, no grid and no road | It must differ from Superscreen and Supersport |
 | Coolant gauge in the right ring | Tyre temperature | The game sends no coolant temperature |

@@ -12,14 +12,24 @@
 //! back, and one block just past the limiter, dark until then, is the only light that strobes. The
 //! block follows `Signals::limiter_light_on`. The table's last row follows `Signals::limiter_held`,
 //! so an engine that bounces off its limiter never makes the large lights flash.
+//!
+//! An upshift puts all of it out on its own frame, though the revs are still up there then, and
+//! nothing comes back on while they fall ([`Handover`]).
 
 use fh6_kit::math::finite_or;
 use fh6_kit::tokens::RevStages;
-use fh6_kit::Signals;
+use fh6_kit::{Gear, Signals};
 
-/// A light goes out with this time constant (s): 26 % is left after two 60 Hz frames (tokens
-/// `shiftLights`: 0 ms on, at most 50 ms off).
-const RELEASE_TAU: f32 = 0.025;
+/// A light goes out with this time constant (s), and at once from [`GONE`] on, so that it is dark
+/// after 50 ms (tokens `shiftLights`: 0 ms on, at most 50 ms off).
+const RELEASE_TAU: f32 = 0.0125;
+/// What is left of a light that counts as out: a tail this faint still shows on an OLED.
+const GONE: f32 = 0.02;
+/// The longest that revs may take to fall after an upshift (s). If spinning wheels hold them up,
+/// the lights ask for the next gear after that.
+const HANDOVER: f32 = 0.25;
+/// Revs this far over their lowest point since the upshift (share of the limiter) climb again.
+const CLIMB: f32 = 0.01;
 
 /// The rev counter's state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -63,6 +73,20 @@ impl Stage {
         }
     }
 
+    /// The state while the revs fall after an upshift: the build-up step they stand at, never the
+    /// shift point or the limiter that the last gear left behind.
+    #[must_use]
+    pub fn after_upshift(s: &Signals, steps: &RevStages) -> Self {
+        let falling = Signals {
+            limiter_held: false,
+            ..*s
+        };
+        match Self::Rest.next(&falling, steps) {
+            Self::Shift | Self::Limiter => Self::Build(3),
+            state => state,
+        }
+    }
+
     /// True from the shift point on: the red zone is one solid block then, without its ticks.
     #[must_use]
     pub fn past_shift(self) -> bool {
@@ -98,7 +122,50 @@ pub(super) struct Lights {
     pub bar: f32,
 }
 
-/// The lights as drawn: full on their first frame, out in a few.
+/// The hand-over to a higher gear. On its first frames the revs still stand where the last gear left
+/// them, at the shift point or on the limiter, and ask for nothing (rev-limiter spec, RL10).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(super) struct Handover {
+    /// The gear now, and the last one that was not neutral or reverse.
+    gear: Gear,
+    forward: u8,
+    /// The time it may still take (s), and the lowest revs in it.
+    left: f32,
+    low: f32,
+}
+
+impl Handover {
+    /// Takes `gear` as the gear the car is in already.
+    pub fn snap(&mut self, gear: Gear) {
+        *self = Self {
+            gear,
+            forward: if let Gear::Forward(n) = gear { n } else { 0 },
+            ..Self::default()
+        };
+    }
+
+    /// True on the frame of an upshift and while the revs fall after it. It ends when they climb
+    /// again, on a downshift, and after [`HANDOVER`]. The game may show neutral between two gears.
+    pub fn update(&mut self, s: &Signals, dt: f32) -> bool {
+        self.left -= finite_or(dt, 0.0).max(0.0);
+        if s.gear != self.gear {
+            self.gear = s.gear;
+            let mut down = false;
+            if let Gear::Forward(n) = s.gear {
+                down = n < self.forward;
+                self.forward = n;
+            }
+            (self.left, self.low) = (if down { 0.0 } else { HANDOVER }, s.rpm);
+        }
+        self.low = self.low.min(s.rpm);
+        if s.rpm > self.low + CLIMB * s.limiter_rpm {
+            self.left = 0.0;
+        }
+        self.left > 0.0
+    }
+}
+
+/// The lights as drawn: full on their first frame, dark after 50 ms.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(super) struct Lamps {
     now: Lights,
@@ -116,12 +183,23 @@ impl Lamps {
         self.now = target;
     }
 
+    /// Follows `target` through a [`Handover`]: down at once, and never up. The hairlines are no
+    /// call to shift and take their level back.
+    pub fn hand_over(&mut self, target: Lights) {
+        self.now = Lights {
+            zone: self.now.zone.min(target.zone),
+            hot: self.now.hot.min(target.hot),
+            lines: target.lines,
+            bar: self.now.bar.min(target.bar),
+        };
+    }
+
     /// Follows `target` for `dt` seconds: up at once, down with [`RELEASE_TAU`].
     pub fn update(&mut self, target: Lights, dt: f32) {
         let keep = (-finite_or(dt, 0.0).max(0.0) / RELEASE_TAU).exp();
         let follow = |level: f32, target: f32| {
             let left = (level - target) * keep;
-            if left > 1e-3 {
+            if left > GONE {
                 target + left
             } else {
                 target
@@ -139,9 +217,11 @@ impl Lamps {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::review::{held_sequence_frame, sequence_frame, HELD_LIMITER_FRAMES, SEQUENCE_DT, SEQUENCE_FRAMES};
+    use crate::review::{
+        held_sequence_frame, sequence_frame, HELD_LIMITER_FRAMES, HELD_SEQUENCE_FRAMES, SEQUENCE_DT, SEQUENCE_FRAMES,
+    };
     use fh6_core::{AppConfig, FH6TelemetryData};
-    use fh6_kit::{Gear, LimiterStyle, SignalSmoother, Strobe, StrobeClock, Tokens};
+    use fh6_kit::{LimiterStyle, SignalSmoother, Strobe, StrobeClock, Tokens};
 
     const STEPS: RevStages = RevStages {
         stage1: 0.75,
@@ -159,21 +239,46 @@ mod tests {
         }
     }
 
-    /// Feeds telemetry through the shared smoother, as the overlay does: the signals, the state and
-    /// the strobing block's light of every frame.
-    fn drive(cfg: &AppConfig, frames: impl Iterator<Item = FH6TelemetryData>) -> Vec<(Signals, Stage, f32)> {
+    /// Feeds telemetry through the shared smoother, as the overlay does: the signals, the state, the
+    /// strobing block's light and the other lights of every frame.
+    fn drive(cfg: &AppConfig, frames: impl Iterator<Item = FH6TelemetryData>) -> Vec<(Signals, Stage, f32, Lights)> {
         let tokens = Tokens::default();
         let mut smoother = SignalSmoother::new();
         let (mut stage, mut strobe) = (Stage::Rest, StrobeClock::default());
+        let (mut handover, mut lamps) = (Handover::default(), Lamps::default());
         frames
-            .map(|data| {
+            .enumerate()
+            .map(|(i, data)| {
                 let s = smoother.update(&data, cfg, &tokens, SEQUENCE_DT);
-                stage = stage.next(&s, &tokens.rev_stages);
-                strobe.update(s.on_limiter, SEQUENCE_DT);
+                if i == 0 {
+                    handover.snap(s.gear);
+                }
+                let falling = handover.update(&s, SEQUENCE_DT);
+                if falling {
+                    stage = Stage::after_upshift(&s, &tokens.rev_stages);
+                    lamps.hand_over(stage.lights(s.no_shift_cue));
+                } else {
+                    stage = stage.next(&s, &tokens.rev_stages);
+                    lamps.update(stage.lights(s.no_shift_cue), SEQUENCE_DT);
+                }
+                strobe.update(s.on_limiter && !falling, SEQUENCE_DT);
                 let block = Strobe::LIMITER.limiter_light(&strobe, strobe.t(), LimiterStyle::Strobe);
-                (s, stage, block)
+                (s, stage, block, lamps.now())
             })
             .collect()
+    }
+
+    /// A pull in `gear` at `rpm` with the throttle open, on the review car.
+    fn revs(rpm: f32, gear: u8) -> FH6TelemetryData {
+        FH6TelemetryData {
+            is_race_on: 1,
+            engine_max_rpm: 8_700.0,
+            engine_idle_rpm: 900.0,
+            current_engine_rpm: rpm,
+            gear,
+            accel: 255,
+            ..FH6TelemetryData::default()
+        }
     }
 
     /// RL8 and RL15: the states read the live shift point of any car.
@@ -290,7 +395,7 @@ mod tests {
     fn on_the_review_drive_each_state_comes_on_the_frame_its_cause_does() {
         let run = drive(&AppConfig::default(), (0..SEQUENCE_FRAMES).map(sequence_frame));
         let (mut shift_seen, mut limiter_seen) = (false, false);
-        for (i, (s, stage, block)) in run.iter().enumerate() {
+        for (i, (s, stage, block, _)) in run[..42].iter().enumerate() {
             assert_eq!(*stage == Stage::Limiter, s.limiter_held, "frame {i}");
             assert!(
                 s.on_limiter || *block == 0.0,
@@ -306,12 +411,73 @@ mod tests {
             }
         }
         assert!(shift_seen && limiter_seen);
-        // The upshift, and the climb after it.
-        for (i, (s, stage, _)) in run.iter().enumerate().skip(43) {
-            if s.rpm < s.shift_rpm - 120.0 {
-                assert!(!stage.past_shift(), "frame {i}: {stage:?} after the upshift");
+    }
+
+    /// RL10: on the frame of an upshift the bar, the heat and the strobing block are dark, though the
+    /// revs still stand on the limiter, and no light comes up while they fall.
+    #[test]
+    fn an_upshift_puts_the_lights_out_on_its_own_frame() {
+        let cfg = AppConfig::default();
+        let review = drive(&cfg, (0..SEQUENCE_FRAMES).map(sequence_frame));
+        let held = drive(&cfg, (0..HELD_SEQUENCE_FRAMES).map(|i| held_sequence_frame(i, 8_700.0)));
+        for (name, run, at) in [("review", review, 42), ("held", held, HELD_LIMITER_FRAMES.end as usize)] {
+            assert!(
+                run[at - 1].3.bar > 0.5 && run[at].0.gear != run[at - 1].0.gear,
+                "{name}"
+            );
+            assert!(
+                run[at].0.rpm > run[at].0.shift_rpm,
+                "{name}: the revs are still up there"
+            );
+            for (i, (_, stage, block, lights)) in run.iter().enumerate().skip(at) {
+                assert!(!stage.past_shift() && *block == 0.0, "{name}, frame {i}: {stage:?}");
+                assert!(lights.bar == 0.0 && lights.hot == 0.0, "{name}, frame {i}: {lights:?}");
+            }
+            for f in run[at - 1..at + 3].windows(2) {
+                assert!(
+                    f[1].3.zone <= f[0].3.zone,
+                    "{name}: the red zone lights up as the revs fall"
+                );
             }
         }
+    }
+
+    /// The game shows neutral between two gears, wheels spin in the new gear, a driver goes down one.
+    #[test]
+    fn the_next_call_to_shift_comes_on_its_frame() {
+        let cfg = AppConfig::default();
+        // Through neutral, off the limiter: dark from the first frame out of the old gear on.
+        let through = drive(
+            &cfg,
+            (0..30).map(|i| match i {
+                0..=9 => revs(8_690.0, 3),
+                10..=13 => revs(8_600.0 - 60.0 * (i - 10) as f32, 11),
+                _ => revs((8_300.0 - 300.0 * (i - 14) as f32).max(6_400.0), 4),
+            }),
+        );
+        assert!(through[9].3.bar > 0.5);
+        assert!(through[10..].iter().all(|f| f.3.bar == 0.0 && f.2 == 0.0));
+        // Spinning wheels hold the revs on the limiter: it shows again after a quarter of a second.
+        let spin = drive(&cfg, (0..60).map(|i| revs(8_690.0, if i < 10 { 2 } else { 3 })));
+        let back = 10 + spin[10..].iter().position(|f| f.1 == Stage::Limiter).unwrap_or(99);
+        assert!((24..=26).contains(&back), "back on frame {back}");
+        assert_eq!(spin[back].2, 1.0, "the strobe starts dark");
+        // A downshift that throws the revs over the shift point, and a short gear that climbs there at once.
+        let down = drive(
+            &cfg,
+            (0..20).map(|i| if i < 10 { revs(6_000.0, 4) } else { revs(8_500.0, 3) }),
+        );
+        assert_eq!(down[10].1, Stage::Shift);
+        let climb = drive(
+            &cfg,
+            (0..20).map(|i| match i {
+                0..=9 => revs(8_500.0, 1),
+                10 => revs(7_600.0, 2),
+                _ => revs(7_600.0 + 300.0 * (i - 10) as f32, 2),
+            }),
+        );
+        assert_eq!((climb[12].1, climb[13].1), (Stage::Build(3), Stage::Shift));
+        assert_eq!(climb[13].3.bar, 1.0);
     }
 
     /// RL6: the limiter implies the shift point, wherever the driver sets it.
@@ -322,7 +488,7 @@ mod tests {
                 shift_point_pct: Some(point),
                 ..AppConfig::default()
             };
-            for (i, (s, stage, _)) in drive(&cfg, (0..42).map(sequence_frame)).iter().enumerate() {
+            for (i, (s, stage, _, _)) in drive(&cfg, (0..42).map(sequence_frame)).iter().enumerate() {
                 if s.on_limiter {
                     assert!(s.rpm >= s.shift_rpm, "{point}, frame {i}");
                 }
@@ -371,18 +537,13 @@ mod tests {
             let mut lamps = Lamps::default();
             lamps.update(shift, dt);
             assert_eq!(lamps.now(), shift, "{hz} Hz: no fade in");
-            let mut t = 0.0;
-            while t < 1.0 / 30.0 - 1e-4 {
-                lamps.update(rest, dt);
-                t += dt;
-            }
-            let left = (-t / RELEASE_TAU).exp();
+            lamps.update(rest, dt);
+            let left = (-dt / RELEASE_TAU).exp();
             assert!((lamps.now().hot - left).abs() < 2e-3, "{hz} Hz: {}", lamps.now().hot);
-            while t < 0.3 {
+            for _ in 1..(0.05 * hz).ceil() as u32 {
                 lamps.update(rest, dt);
-                t += dt;
             }
-            assert_eq!(lamps.now(), rest, "{hz} Hz: it never lands");
+            assert_eq!(lamps.now(), rest, "{hz} Hz: still lit after 50 ms");
         }
         let mut lamps = Lamps::default();
         lamps.snap(shift);

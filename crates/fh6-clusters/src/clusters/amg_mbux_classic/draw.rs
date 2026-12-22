@@ -27,6 +27,18 @@ const FALL_TO: f32 = 0.30;
 const FALL_DEG: f32 = 26.0;
 /// The kit's gradients hold this many stops.
 const STOPS: usize = 8;
+/// The gear's middle in its dial, and its font size.
+const GEAR_Y: f32 = -10.0;
+const GEAR_SIZE: f32 = 170.0;
+/// A new gear slides in over this share of the tokens' 24 px. Over all of it, it would cover the word
+/// under it, or the one over it on the way down.
+const GEAR_SLIDE: f32 = 0.2;
+/// The words in the dials: their font size, and where the speed's unit stands, "x1000/min" over the
+/// gear and "gear" under it.
+const UNIT_SIZE: f32 = 22.0;
+const SPEED_UNIT_Y: f32 = 54.0;
+const UNIT_OVER_Y: f32 = -92.0;
+const UNIT_UNDER_Y: f32 = 76.0;
 /// The page's title stands over its upper line.
 const TITLE_Y: f32 = -198.0;
 /// The menu's rows; the Trip page is the one the driver is on.
@@ -49,12 +61,9 @@ pub(super) struct Inks {
     /// Live figures, and the trip's quieter ones.
     pub live: Color,
     figure: Color,
-    /// Print: numerals, a gauge's marks (and its 1, which is so thin that it needs a step more),
-    /// units, labels, the logo.
+    /// Print: numerals, the units and the gauges' marks, labels, the logo.
     numeral: Color,
     mark: Color,
-    one: Color,
-    unit: Color,
     print: Color,
     logo: Color,
     /// The star at a needle's tip.
@@ -90,9 +99,7 @@ impl Inks {
             live: ink,
             figure: grey(0.70),
             numeral: print(0.72),
-            mark: print(0.48),
-            one: print(0.58),
-            unit: print(0.42),
+            mark: print(0.58),
             print: print(0.36),
             logo: print(0.18),
             star: Color::WHITE,
@@ -294,7 +301,12 @@ impl AmgMbuxClassic {
             SpeedUnit::Mph => "mph",
             SpeedUnit::Kmh => "km/h",
         };
-        slanted_text(p, vec2(0.0, 54.0), unit, self.faces.figure.at(25.0, ink.unit));
+        slanted_text(
+            p,
+            vec2(0.0, SPEED_UNIT_Y),
+            unit,
+            self.mark_face().at(UNIT_SIZE, ink.mark),
+        );
     }
 
     /// The right dial: revs, with the rev limiter built into its scale.
@@ -311,14 +323,25 @@ impl AmgMbuxClassic {
         self.draw_numerals(p, self.rev_scale.ticks(), 30.5, |deg, n, half| {
             rev_numeral(deg, n >= 10, half)
         });
-        let gear = self.own_or_users(p, self.faces.gear);
-        self.gear.draw(p, vec2(0.0, -10.0), gear.id, 170.0 * gear.cap, ink.live);
-        slanted_text(p, vec2(0.0, -92.0), "x1000/min", self.faces.figure.at(24.0, ink.unit));
-        slanted_text(p, vec2(0.0, 76.0), "gear", self.faces.figure.at(25.0, ink.unit));
+        self.draw_gear(p);
+        let word = self.mark_face().at(UNIT_SIZE, ink.mark);
+        slanted_text(p, vec2(0.0, UNIT_OVER_Y), "x1000/min", word);
+        slanted_text(p, vec2(0.0, UNIT_UNDER_Y), "gear", word);
         if lights.bar > 0.0 {
             let bar = Rect::from_xywh(-40.0, 101.0, 80.0, 20.0);
             p.fill(&Shape::round_rect(bar, 5.0), ink.bar.fade(lights.bar));
         }
+    }
+
+    /// The gear, with the tokens' gear-change motion between the two words round it.
+    fn draw_gear(&self, p: &mut Painter<'_>) {
+        let (slide, grow) = self.gear.entry();
+        let style = self.own_or_users(p, self.faces.gear).at(GEAR_SIZE, self.inks.live);
+        p.scoped(|p| {
+            p.translate(vec2(0.0, GEAR_Y + GEAR_SLIDE * slide));
+            p.scale(grow);
+            p.text(Vec2::ZERO, self.sig.gear.label(), &style);
+        });
     }
 
     /// The hairlines behind a scale: grey ones ahead of the needle, and red ones up to it that glow
@@ -514,8 +537,9 @@ impl AmgMbuxClassic {
         } else {
             p.fill(&hook(GAUGE_RIGHT), edge);
         }
-        let mark = |color: Color| self.faces.mark.at(26.0, if on { color } else { ink.print_off });
-        let last = if kind == Tank::Fuel { ink.one } else { ink.mark };
+        let mark = |color: Color| self.mark_face().at(24.0, if on { color } else { ink.print_off });
+        // The 1 is so thin that it needs the numerals' light.
+        let last = if kind == Tank::Fuel { ink.numeral } else { ink.mark };
         slanted_text(p, polar(185.5, GAUGE_LEFT - 0.6), marks[0], mark(ink.mark));
         slanted_text(p, polar(185.5, GAUGE_RIGHT + 0.6), marks[1], mark(last));
         let print = if on { ink.print } else { ink.print_off };
@@ -640,7 +664,12 @@ impl AmgMbuxClassic {
         })
     }
 
-    /// The labels' faces. Dimmer print is set heavier, so that it still reads at a glance.
+    /// The faces of the marks and the labels. Dimmer print is set heavier, so that it still reads at
+    /// a glance.
+    fn mark_face(&self) -> Face {
+        self.faces.mark[usize::from(self.face_light != FaceLight::Real)]
+    }
+
     fn print_face(&self) -> Face {
         self.faces.print[usize::from(self.face_light != FaceLight::Real)]
     }
@@ -700,6 +729,7 @@ fn tread(p: &mut Painter<'_>, at: Vec2, color: Color, dark: Color) {
 mod tests {
     use super::super::PALETTE_KEY;
     use super::*;
+    use crate::common::GearGlyph;
     use fh6_kit::Tokens;
     use std::path::Path;
 
@@ -716,6 +746,25 @@ mod tests {
             .iter()
             .zip(rgb)
             .all(|(a, b)| (i32::from(*a) - i32::from(b)).abs() <= within)
+    }
+
+    /// On its first frame a new gear stands 1.12 times as large and off its place, and still clear of
+    /// the word over it and the word under it.
+    #[test]
+    fn a_new_gear_never_covers_the_words_round_it() {
+        // Saira's capitals are 0.70 of its size, in every width.
+        let half = |size: f32| 0.35 * size;
+        let (over, under) = (UNIT_OVER_Y + half(UNIT_SIZE), UNIT_UNDER_Y - half(UNIT_SIZE));
+        for (from, to) in [(3, 4), (4, 3)] {
+            let mut gear = GearGlyph::new(&Tokens::default());
+            gear.snap(Gear::Forward(from));
+            gear.update(Gear::Forward(to), 0.0);
+            let (slide, grow) = gear.entry();
+            assert!(slide.abs() > 23.9 && grow > 1.119);
+            let (middle, half) = (GEAR_Y + GEAR_SLIDE * slide, half(GEAR_SIZE) * grow);
+            assert!(middle - half > over + 0.5, "{from} to {to}: over the word above");
+            assert!(middle + half < under - 0.5, "{from} to {to}: over the word below");
+        }
     }
 
     /// The board's own colours come out of the AMG palette.
@@ -738,8 +787,7 @@ mod tests {
         for (color, level) in [
             (ink.numeral, 0.72),
             (ink.figure, 0.70),
-            (ink.mark, 0.48),
-            (ink.unit, 0.42),
+            (ink.mark, 0.58),
             (ink.print, 0.36),
             (ink.logo, 0.18),
             (ink.tank, 0.62),
@@ -757,13 +805,7 @@ mod tests {
     #[test]
     fn the_face_light_dims_print_and_nothing_live() {
         let [real, dim, dark] = FaceLight::ALL.map(inks);
-        for of in [
-            |i: &Inks| i.numeral,
-            |i: &Inks| i.mark,
-            |i: &Inks| i.one,
-            |i: &Inks| i.unit,
-            |i: &Inks| i.print,
-        ] {
+        for of in [|i: &Inks| i.numeral, |i: &Inks| i.mark, |i: &Inks| i.print] {
             let [a, b, c] = [&real, &dim, &dark].map(|i| of(i).luminance());
             assert!(a > b && b > c && c <= 0.196, "{a} {b} {c}");
         }

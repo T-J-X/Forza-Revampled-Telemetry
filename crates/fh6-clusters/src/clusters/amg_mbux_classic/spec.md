@@ -2,7 +2,7 @@
 
 Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#briefs) (catalog row 61) by the code re-cut of 2026-11-28. The catalog stays the source of truth: where this copy and the catalog differ, the catalog wins, and the thread's web search comes first ([Rules for every dash](../../../../../program/phases/07-cluster-factory/CATALOG.md#rules-for-every-dash)).
 
-## As built (board v3.7, 2026-12-22)
+## As built (board v3.8, 2026-12-22)
 
 The brief below is where this dash started. The approved board replaced its starting layout with what the photos of the car show and with what must read first at a glance. Every departure has its reason in [RESEARCH.md](RESEARCH.md), "Deliberate changes" and section 9. What changed against the brief:
 
@@ -11,7 +11,7 @@ The brief below is where this dash started. The approved board replaced its star
 - The centre page is the Trip page, or the Classic menu until the car first moves. It is open: two thin lines and a dusk landscape that runs on behind both dials, no frame.
 - The ring is one still picture of polished chrome (Blender), open at the bottom for the small gauge. Over the upper half of each dial lies a clear glass that mirrors the landscape (ComfyUI). The needle's red light and its star are drawn live.
 - The small gauges hold fuel and tyre temperature, both decoded from the packet, not boost and throttle.
-- The type is Saira (numerals), Saira Condensed (gear, labels) and Saira Semi Condensed (units, trip figures).
+- The type is Saira (numerals, units, the gauges' marks), Saira Condensed (gear, labels) and Saira Semi Condensed (trip figures).
 
 ## The brief
 
