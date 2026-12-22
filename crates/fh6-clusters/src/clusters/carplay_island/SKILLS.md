@@ -13,7 +13,7 @@ Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or
 | 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | The bespoke cyclorama plate of RESEARCH.md §8 (dark cabin at night with a few warm practical lights, 4096 × 2048, seamless); describe the raw scene only, never gauges or dials |
 | 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | The bespoke studio environment of RESEARCH.md §8: one long thin horizontal key strip so the island's whole top rim mirrors one continuous line at every width, plus the horizon ring; octahedral 4096² and six cube faces |
 | 5. First build and direction check | `rust-best-practices`, `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (AHP1 to AHP7, AHP11), `optical-oled-physics-audit` (OOP1 to OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Glass optics from [optics.md](../../../../../docs/specs/optics.md) §2 (smooth union), §3 (Fresnel), §4 (rim refraction, 1.46 b), §6 (absorption), §7 (the G-driven studio light) |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | `Geom` zone table per the board; island spring with velocity kept on retarget and feed-forward by `rpm_rate` × 2 ÷ ω |
+| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns`, `instrument-motion` | `geom.rs` per the board; the motion plan below |
 | 7. Verify | `rust-testing`, `fh6-visual-review` | Unit tests for the maths row; goldens on WSL lavapipe ([goldens.md](../../../../../docs/goldens.md)) |
 | 8. Product page | none | `mockups/CarplayIsland/index.html` from `preview-export` |
 | 9. Handover | none | `HANDOVER.md` from `program/HANDOVER_TEMPLATE.md`; departures from RESEARCH.md §1.2 and §9 |
@@ -21,31 +21,43 @@ Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or
 
 ## Reuse from the kit and common/
 
-- `fh6_kit::OpticalGlass` and `tokens.optical_glass(&palette)`: the pane, the two widgets and the island are clear sapphire computed from their outlines (family spec; RESEARCH.md §8).
-- `fh6_kit::anim` springs: the island's critically damped ω = 14 spring; `motion.springs.parallax` (ω 12) for the three depths; `gearChange` for the numeral.
-- `fh6_kit::Hysteresis`: the speed digits and the seat count (half a seat of band).
-- `common::ribbon` (`PathRibbon`): the two dial arcs as light under the glass, drawn in chunks of at most 8 segments.
-- `common::speed::TabularSpeed` and `common::hero_gear::HeroGear`: ranks 2 and 1.
-- `common::tach::TachArc`: a starting point for the rising band of each dial (no needle, as the Aston theme).
-- `common::ShiftLights` with `common::shift` (`PodStyle`, `LimiterCue`): the ten seats and the 10 Hz strobe on the strip's own clock.
-- `common::gball::GBall`: the G-dot widget on the `gBall` spring (T 0.168 s, ζ 0.9).
-- `common::VirtualLight`: the studio light's azimuth from lateral G, shared by every rim.
-- `common::label` (`micro_label`, `logo_zone`): Titillium Web labels and the driven car's logo or custom name.
+- `fh6_kit::OpticalGlass` and `tokens.optical_glass(&palette)`, set up by `liquid_glass::studio_glass`: the two dial crystals, the pane and the island are clear sapphire computed from their outlines, all in one glass layer.
+- `common::VirtualLight`: the studio turns with lateral G, for the glass, the dial seats and the car alike.
+- `fh6_kit::Spring`, `Hysteresis`, `Strobe`, `StrobeClock`, `LimiterStyle`, and `Signals::{shift_rpm, limiter_rpm, on_limiter, limiter_held, no_shift_cue}`: every threshold and every limiter look comes from the kit.
+- `common::hero_gear::HeroGear` for the gear, `common::label::logo_zone` for the logo or the name.
+- Own files: `studio_env.png` and the dial, light and car plates in `assets/clusters/carplay_island/`; type is Inter Tight 600 and 700 from `assets/fonts`, the free face closest to the one on the real cluster.
 - `common::glass_plate` is the legacy slab glass: do not use it.
-- Shared files: `assets/clusters/liquid_glass/studio_env.png` and `assets/glass/blue_noise_128.png`; fonts from `assets/fonts` (Saira, Saira Condensed, Titillium Web).
-- LIBRARY GAP (RESEARCH.md §8): a bespoke Blender studio environment with a long thin key strip for the island's rim; a bespoke ComfyUI cyclorama plate. The brief's "LiquidGlass sapphire normal map" does not exist; the legacy `assets/glass/` normals belong to the rejected slab glass.
+
+## Motion plan
+
+Each mover is its own type in `motion.rs`, which has no `Painter`; the constants and their sources are in [RESEARCH.md](RESEARCH.md) §10.9. All of them show the live value at once on the first frame, when a race starts or ends, and after a gap of 0.09 s or more.
+
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Front of the light in the rev scale, its tail, the ring round the gear, the marks that turn dark in it | `rpm`, `rpm_rate` | token `ribbon` (0.070 s, ζ 0.9) with feed-forward; rests on the peak of a limiter bounce; no feed-forward for 0.15 s after a gear change; never past the data | live gradient on the rendered channel | in code, tested |
+| Front of the light in the speed scale and its ring | `speed` | token `ribbon`, no feed-forward (`Signals` has no speed rate) | same | in code, tested |
+| Speed, rev, G and tyre figures | `speed`, `rpm`, G, tyre temperature | `Hysteresis` on the raw value: 0.6, 100 rpm (shown to the nearest 50), 0.02 g, 0.6 °C | live text | in code |
+| Gear | `gear`; `limiter_held` for its pulse | `HeroGear` (shared) | live text | in code |
+| Light in the island | raw `rpm` against `shift_rpm` | none: on its frame, 0 at 75 % of the shift rpm, full at the shift point, released 120 rpm lower | live bar under the glass | in code, tested |
+| The island's glass | the light inside it | opens with the light; closes behind it, critically damped at 14 rad/s | live sapphire | in code, tested |
+| Middle piece on the limiter | `on_limiter` | 10 Hz strobe, 2 Hz breath or steady, as the driver chose; lit on its first frame | live bar | in code, tested |
+| Violet ring that closes round the gear | the shift point | on its frame | live arc | in code |
+| Brake lamps of the car | `brake` | full on the first frame, decay 25 ms | rendered pass, added | in code, tested |
+| Light under each tyre | `g_lat`, `g_long` | weight transfer of a rigid car | live glow | in code, tested |
+| Pane and island against the dials | `g_lat`, `g_long` | token `parallax`, 2 and 4 px per g | position | in code |
+| The studio's light on glass, metal and car | `g_lat` | `VirtualLight`; metal and car cross-fade three rendered lights in linear light | live glass; three plates | in code, plates to come |
 
 ## Assets
 
-- Pre-build kit: none. [PREBUILD.md](../../../../../program/phases/07-cluster-factory/PREBUILD.md) lists this dash among those that reuse the `liquid_glass` studio plate (seed 77203).
-- Recipe: [carplay_island.rs](../../../../../tools/asset-forge/src/recipes/carplay_island.rs), registered and empty (11 lines).
-- Build: `cargo run --release -p asset-forge -- --lane cloud --masters carplay_island build --set carplay_island`, queued with `gpu-lock run --lane cloud`. No `prebuild` command: the dash has no kit.
-- ComfyUI: the cyclorama plate (the dash's one bespoke ComfyUI asset). Blender: the studio environment with the island key strip (the bespoke Blender asset). Both are environment maps only: no texture inside the glass.
-- Masters go to `D:\FH6\dashes\carplay_island\masters\`; Google Drive `FH6 WheelDash v2 - 4K Masters\carplay_island\` is the fallback. The D: folder already holds `prebuild-worktree\envs\studio_env\` (the shared studio's cube faces): vet them at 1:1 (KPR8) before use.
+- Recipe: [carplay_island.rs](../../../../../tools/asset-forge/src/recipes/carplay_island.rs) with `carplay_island/dial.rs` and `car.rs`.
+- Build: `asset-forge --masters carplay_island build --set carplay_island` on the PC's card, queued with `gpu-lock run --lane local` (root [AGENTS.md](../../../../../AGENTS.md) rule 15: never the cloud lane).
+- ComfyUI: the cabin plate on the studio's cyclorama. Blender: the studio with its four soft boxes, the turned dial seats at three lights, the light in their channel, and the car from above at three lights with its brake lamps.
+- No plate holds the sapphire: the glass stays live. The metal seats and the rendered car were allowed by Lead · Design with board R8.1.
+- Masters go to `D:\FH6\dashes\carplay_island\masters\`; the Google Drive folder `FH6 WheelDash v2 - 4K Masters\carplay_island\` is the fallback.
 
 ## Penpot
 
-Page `07 · CarplayIsland` in the master file ([PENPOT.md](../../../../../docs/design/PENPOT.md)). Page and board IDs: not recorded (no board yet). Take a copy with `gpu-lock take --lane penpot` and use only that copy's tools. Export boards to `D:\FH6\dashes\carplay_island\boards\`.
+Page `07 · CarplayIsland` (`30cd9ce6-ec0a-8053-8009-07e1ce192195`) in the master file ([PENPOT.md](../../../../../docs/design/PENPOT.md)); the board ids are in [README.md](README.md). Take a copy with `gpu-lock take --lane penpot` and use only that copy's tools. Exports go to `D:\FH6\dashes\carplay_island\boards\<round>\`; the scripts that draw a round are in its `src\` folder.
 
 ## Review commands
 
@@ -58,7 +70,7 @@ All from the repo root. Cargo commands go through `gpu-lock run --lane build`; r
 | `cargo test -p fh6-clusters --test dash_gates` | build lane only (no GPU) |
 | `cargo run --release -p visual-review -- tiles mockups/CarplayIsland/02_mid_cruise_cockpit.png` | build lane (CPU only) |
 | `cargo run --release -p visual-review -- flash mockups/CarplayIsland/sequence --frames 30-41` (island strobe) | build lane |
-| `cargo run --release -p visual-review -- motion mockups/CarplayIsland/sequence` (island spring, no overshoot) | build lane |
+| `cargo run --release -p visual-review -- motion mockups/CarplayIsland/sequence` (no stall in the pulls) | build lane |
 | `cargo run --release -p visual-review -- static mockups/CarplayIsland/01_idle.png mockups/CarplayIsland/02_mid_cruise.png mockups/CarplayIsland/03_redline_strobe.png mockups/CarplayIsland/04_drift_braking.png mockups/CarplayIsland/sequence` (tick rings ≤ 0.20) | build lane |
 | `cargo run --release -p visual-review -- stretch mockups/CarplayIsland/02_mid_cruise.png --view cockpit` (glass must not read as a grey box) | build lane |
 | `cargo run --release -p visual-review -- cvd mockups/CarplayIsland/03_redline_strobe.png` | build lane |

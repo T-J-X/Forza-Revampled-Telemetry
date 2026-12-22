@@ -1,5 +1,7 @@
 # CarPlay Island (`CarplayIsland`): brief
 
+> **Board R8.1 replaced this layout** (R0 pass, 2026-12-22). The dash follows the real cluster of Apple's tyre-pressure page: wide lit bands in turned aluminium seats, the gear in the rev dial, the car from above in the pane, one continuous light in the island. Gone from the text below: the ten lamp seats, the widgets under the pane, the activity rings and the G dot. What changed and why: [RESEARCH.md](RESEARCH.md) §10.7. The text stays as the record of the brief.
+
 Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#briefs) (catalog row 53) by the code re-cut of 2026-11-28. The catalog stays the source of truth: where this copy and the catalog differ, the catalog wins, and the thread's web search comes first ([Rules for every dash](../../../../../program/phases/07-cluster-factory/CATALOG.md#rules-for-every-dash)).
 
 - **Category:** Apple Vision · **Target:** `inspired` · **Kind:** new · **View:** cockpit

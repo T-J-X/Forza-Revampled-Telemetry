@@ -479,7 +479,8 @@ fn render(
     }
     println!("  blender {name} ({} passes)", files.len());
     blender::run(&ctx.paths, name, script, params)?;
-    img::write_file(&fp_path, fp.as_bytes())
+    img::write_file(&fp_path, fp.as_bytes())?;
+    Ok(())
 }
 
 /// The roll-off of `t` for linear luminance `y`.

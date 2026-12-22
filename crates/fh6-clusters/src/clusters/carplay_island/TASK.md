@@ -2,6 +2,12 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
+## State on 2026-12-22
+
+- Board R8.1 passed R0 (Lead · Design, 07:48 UTC). The module (`mod.rs`, `geom.rs`, `light.rs`, `motion.rs`, `hardware.rs`, `draw.rs`) and the recipe follow it on `claude/dash-carplay_island`, PR #144; the code is a draft until the Blender plates pass Tools · Asset check and stage 4.
+- The branch holds `claude/limiter-hold` (PR #183) and `claude/limiter-style` (PR #177), so it reaches `main` only after them.
+- Next: run the recipe on the local graphics card, look at every plate at 1:1, ask for the asset check, then stage 4 and the second direction check (item 6b).
+
 ## State on 2026-12-01
 
 - Status on `main`: ☐ not started. `mod.rs` is the scaffold (`Scaffold::new`), so the dash is not done.
@@ -58,12 +64,12 @@ The fix starts on the Penpot board (the review loop below): dials that carry the
 - Done: no
 
 ### 7. Build the dash (step 6)
-The island spring (ω = 14, velocity kept on retarget, target fed forward by `rpm_rate` × 2 ÷ ω, edge clamped to 200 to 800 px), the seats that never move, the island-only strobe, steady `shift` arcs on the limiter, the 0 / 2 / 4 px per g parallax, rim refraction of the ticks, the three rings (power share, boost or THR, brake), the G-dot, the fuel and TYRE arcs with their fallbacks (ENERGY, LOAD), the logo zone and custom name, and the OSD carousel entry.
+Board R8.1 in code: the two lit scales with their zone and rings, the island's one light and its glass (opens with the light, closes on the ω = 14 spring), the strobe of the middle piece in the driver's limiter style, the pane with the car, its tyre temperatures and tyre light, the 0 / 2 / 4 px per g parallax, the fuel arc with the trip distance as its fallback, the logo zone and custom name, the compact layout, Face light (once PR #180 is on `main`), and the OSD carousel entry.
 - Done when: `mod.rs` has no `Scaffold::new`, and update and draw allocate nothing after warm-up.
 - Done: no
 
 ### 8. Test the maths (step 7)
-Unit tests without a GPU: t₅% = 0.33885 s from rest; the edge stays in 200 to 800 px for v₀ ≠ 0 (the case of RESEARCH.md §4); h(5) = 400.0 px; the seats span 760 px at every island width; rim displacement 1.46 b; the strip never taller than 42 px.
+Unit tests without a GPU: the island's glass within 5 % after 0.33885 s and never past the light; both layouts inside their boxes; the strobe piece at most 42 px; the front of the light at most 0.75; the scale and its zone at limiters from 4,500 to above 20,000 rpm; the four stages on their own frames at shift points 0.80, 0.97 and 1.00; no shift look in the top gear; the tyre loads and the trip.
 - Done when: `cargo test -p fh6-clusters carplay_island` passes with these tests.
 - Done: no
 

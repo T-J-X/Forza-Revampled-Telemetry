@@ -13,7 +13,7 @@ This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER
 | Target | `inspired`: keep the named, recognisable parts of the Aston Martin CarPlay Ultra twin-dial cluster, measured from the real display, and list every departure with its reason |
 | Views | cockpit only (anchor (1920, 1835), envelope 1440 × 560); no hood variant |
 | Pattern-setter | no (the family's is `LiquidGlass`) |
-| Status on `main`, 2026-12-01 | ☐ not started: `mod.rs` is the scaffold |
+| Status | in build on `claude/dash-carplay_island` (PR #144) since 2026-12-16; `main` still holds the scaffold |
 
 The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for this row, and only the dash chain edits it.
 
@@ -24,15 +24,17 @@ Design Council hat 3A (Optical Glassmorphism and Apple CarPlay Ultra Director). 
 ## Rules that bind it
 
 - [DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md) §1: inspect the five shipped goldens and this dash's references before Penpot, and run `kit-and-prebuild-reuse-gate`.
-- DESIGN_BAR §4: only the island's lamps strobe; both dial arcs hold a steady `shift`; digits hold by `fh6_kit::Hysteresis`; static tick rings and labels stay at or under 0.20 relative luminance.
+- **Board R8.1 is the design** (R0 pass, Lead · Design, 2026-12-22; ids in [README.md](README.md)). Where the brief, `spec.md` or an older line here differs, the board wins; RESEARCH.md §10.7 lists what changed and why.
+- DESIGN_BAR §4: only the island's middle piece strobes (36 × 14 px); digits hold by `fh6_kit::Hysteresis`; static tick rings and labels stay at or under 0.20 relative luminance, except the printed numerals, which copy the real cluster's (Lead · Design, 2026-12-22: 0.45 or more).
+- Light levels (Lead · Design, 2026-12-22): the front of the light in a scale is 0.75 at most and constant, whatever the revs; the shift point is the brightest frame; on the limiter the bar falls to about half its shift level and only the middle piece goes white-hot.
 - DESIGN_BAR §5: vet every texture at 1:1; check the envelope, 4-digit power and a square emblem in the logo zone; goldens on lavapipe in WSL only.
-- Family spec: one glass piece per instrument, light first and all glass in one `LayerOptions::glass(0.0)` layer, numerals where the lens tilts under 22°, a 0.92 black core under every numeral, pieces at rest at least 3 blend lengths apart, the strobing strip at most 42 px tall.
+- Family spec: one glass piece per instrument, light first and all glass in one `LayerOptions::glass(0.0)` layer, numerals under a flat face, a 0.92 black core under every figure on a pane, pieces at rest at least 3 blend lengths apart, the strobing piece at most 42 px on its longest side, glow included.
 - Target `inspired`: keep two round dials with a panel between them, the value as a rising band with no needle, white numerals, speed left and revs right; list every departure (RESEARCH.md §1.2 and §9).
-- Category Apple Vision, "A render must show": "Content at two or more real depths, which parallax proves, or graphics fixed to the world. Spatial, not frosted." Here that is the far dials, the middle pane and widgets, and the near island, sheared by lateral G at 0, 2 and 4 px per g.
+- Category Apple Vision, "A render must show": "Content at two or more real depths, which parallax proves, or graphics fixed to the world. Spatial, not frosted." Here that is the dials in their seats, the pane before them and the island nearest, moved by lateral G at 0, 2 and 4 px per g.
 - Glass rule (CATALOG "Glass, and the two glass categories"): clear optical glass from [optics.md](../../../../../docs/specs/optics.md); no frost, no flat tint, no painted rim, no fresnel band.
-- Real geometry and maths row: a critically damped spring for the island's edge, x(t) = x_T + (c₁ + c₂t)e^(−ωt), c₁ = x₀ − x_T, c₂ = v₀ + ωc₁, ω = 14 rad/s, with the edge clamped to 200 to 800 px; refraction at the pane's rim per optics.md §4.
+- Real geometry and maths row: the island's glass opens with the light inside it and closes behind it on a critically damped spring, x(t) = x_T + (c₁ + c₂t)e^(−ωt), c₁ = x₀ − x_T, c₂ = v₀ + ωc₁, ω = 14 rad/s, half width 92 to 400 px; the light under each tyre follows a rigid car's weight transfer (RESEARCH.md §10.8); refraction at the cut edges per optics.md §4.
 - Brief's Risk line: two round dials are what `AmgMbuxClassic` has; no Apple logo, no app icons, no Apple symbols and no word "CarPlay" on the dash; clear glass over black can read as a grey box, so tint by absorption only and keep every figure on a black core; budget est. 0.25 ms.
-- Pre-research correction: seats that follow the glass trail the revs by 2/ω = 143 ms, so the spring target is fed forward by the rpm rate (RESEARCH.md §4 and §9 Q1).
+- The light is never on a spring of its own that could trail the revs: the stages read the raw rpm, and the front of the rev scale is fed forward by the rpm rate (RESEARCH.md §4 and §9 Q1).
 
 ## TJX's words
 
@@ -50,7 +52,7 @@ On its family and category (from [tjx-verdicts.md](../../../../../.claude/skills
 
 - One frosted or tinted slab with pieces stuck on it ("liquid ass"), or flat-faced glass pills in the style of today's phone widgets ("2027 future not anything less").
 - A flat outline sheet of the glass pieces ("This is ass").
-- A copy of `AmgMbuxClassic` at thumbnail size: the glass pane, the island and the rings must separate the two on the sibling sheet.
+- A copy of `AmgMbuxClassic` at thumbnail size: the glass pane, the island and the wide bands of light must separate the two on the sibling sheet.
 - A copy of `LiquidGlass` or `VisionSpatialGlass`: no rev tunnel and no sky (those are `VisionSpatialGlass`'s).
 - Any Apple mark, app icon, SF Symbol, the word CarPlay, the green Aston livery or the "Made in Great Britain" script.
 - Clear glass that reads as a grey box over black.
@@ -59,10 +61,12 @@ On its family and category (from [tjx-verdicts.md](../../../../../.claude/skills
 ## Done means
 
 The Done rule ([CATALOG.md, "The auto-chain"](../../../../../program/phases/07-cluster-factory/CATALOG.md#the-auto-chain)): on a fresh `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` has no `Scaffold::new`. This dash's own bar on top of that:
-- The island: a 200 px pill at rest over ten seats that always span 760 px, stretching seat by seat to 800 px at the shift point with all ten lit, returning to the pill in one motion on an upshift, and only its lamps strobing on the limiter.
-- Three real depths that parallax proves, and dial ticks refracted through the pane's rim.
-- Unit tests that assert, without a GPU: t₅% = 4.74386 ÷ ω = 0.33885 s from rest; the edge held between 200 px and 800 px for v₀ ≠ 0 (the overshoot case of RESEARCH.md §4 reaches 182.5 px unclamped); h(n) = 20 + (n − 0.5) × 84.44 giving 400.0 px at n = 5; rim displacement 1.46 b.
-- Recognisable parts: two round dials with filled arcs and no needle, the panel between them, white numerals, speed left and revs right, the speed paired with a fuel arc.
+- The island: a 184 px capsule at rest with one dim bar of light in it, opening as one piece from 75 % of the shift rpm to 800 px at the shift point, closing in one motion on an upshift, and only its middle piece strobing on the limiter.
+- Three real depths that parallax proves.
+- Hardware that reads as metal and glass at 1:1: turned aluminium seats, a machined channel with light in it, cut sapphire edges that mirror one studio.
+- Unit tests that assert, without a GPU: the glass is within 5 % after 4.74386 ÷ ω = 0.33885 s and never closes past the light; every part stays inside the envelope, and the compact layout inside its box; the front of the light never passes 0.75; the scale and its zone hold for limiters from 4,500 to above 20,000 rpm; the four stages switch on the frame the revs cross their point.
+- Recognisable parts: two round dials with wide lit bands and no needle, the panel between them with the car from above and its tyre temperatures, white numerals, speed left and revs right with the gear in the middle, the speed paired with a fuel arc (a trip distance when the game sends no fuel).
+- A compact layout of 1200 × 540 px for the car's own instrument opening.
 - Cockpit view only. The rest of the exit bar is CLUSTER_PROMPT.md "Exit criteria".
 
 ## Where things are
@@ -73,17 +77,17 @@ The Done rule ([CATALOG.md, "The auto-chain"](../../../../../program/phases/07-c
 | Brief copy and README | [spec.md](spec.md), [README.md](README.md) | exist; spec.md is older than the catalog brief, which wins |
 | Sources | Drive `carplay_island\references\SOURCES.md` (folder link in RESEARCH.md §2) | not verified on 2026-12-01 (Drive not mounted) |
 | Reference photos | `D:\FH6\dashes\carplay_island\references\` | 11 Apple and Aston images (with 2x copies and a `lowres\` folder) |
-| Penpot page | `07 · CarplayIsland` in the master file | none yet |
-| Masters | `D:\FH6\dashes\carplay_island\masters\` | `prebuild-worktree\envs\studio_env\` (studio cube faces and soft plate); no bespoke master yet |
-| Runtime assets | `assets/clusters/carplay_island/` | none (folder does not exist on `main`) |
-| Recipe | [carplay_island.rs](../../../../../tools/asset-forge/src/recipes/carplay_island.rs) | registered, empty |
+| Penpot page | `07 · CarplayIsland` in the master file | boards R1 to R8.1; R8.1 passed R0 on 2026-12-22 (ids in README.md) |
+| Masters | `D:\FH6\dashes\carplay_island\masters\` | `prebuild-worktree\envs\studio_env\` (studio cube faces and soft plate); the cabin plate and the R7 studio of 2026-12-09; the R8.1 plates are next |
+| Runtime assets | `assets/clusters/carplay_island/` | the R7 `studio_env.png`; the R8.1 plates are next |
+| Recipe | [carplay_island.rs](../../../../../tools/asset-forge/src/recipes/carplay_island.rs) with `dial.rs` and `car.rs` | cabin plate (ComfyUI), studio, dial seats, scale light, car (Blender) |
 | Ledger rows | `assets/ASSETS.md` | none |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | `rpm`, `max_rpm`, `gear`, `speed` (the scaffold's row) |
+| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | ten inputs, checked by `dash_gates` |
 | Goldens | `tests/golden/images/CarplayIsland_0[1-4]_*.png` | four scaffold goldens |
 | Renders | `mockups/CarplayIsland/` (local, gitignored); `D:\FH6\dashes\carplay_island\renders\` | `renders\goldens-main\` holds copies of the four scaffold goldens |
-| Boards | `D:\FH6\dashes\carplay_island\boards\` | empty |
+| Boards | `D:\FH6\dashes\carplay_island\boards\` | R2 to R8_1, sources and PNGs |
 | Research copies | `D:\FH6\dashes\carplay_island\research\` | README.md, RESEARCH.md, spec.md |
-| Handover | `HANDOVER.md` in this folder | none yet |
+| Handover | [HANDOVER.md](HANDOVER.md) | frozen expectations and the first direction check |
 
 ## Organisation and gates (2026-12-09)
 
