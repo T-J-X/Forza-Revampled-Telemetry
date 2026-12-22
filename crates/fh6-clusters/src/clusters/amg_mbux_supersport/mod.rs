@@ -1251,12 +1251,10 @@ impl AmgMbuxSupersport {
                     };
                     let (long, along) = ((b - a).length(), (a - b).normalize_or_zero());
                     let (thin, hair) = RED_LINE;
-                    let (gap, own_tick) = red_end(long, 0.5 * RED_TICKS[0].2 + hair);
+                    let (gap, count) = red_end(long, 0.5 * RED_TICKS[0].2 + hair);
                     let near = b + along * gap;
                     let strokes = [tick(b, RED_TICKS[0]), Shape::line(a, near, thin), tick(a, RED_TICKS[1])];
-                    // A line shorter than half the last tick's width would lie under it.
-                    let line = long > 0.5 * RED_TICKS[0].2;
-                    for stroke in strokes.iter().take(1 + usize::from(line) + usize::from(own_tick)) {
+                    for stroke in strokes.iter().take(count) {
                         if self.in_gate {
                             // In the gate it burns, steady (deliberate change 8), close round its lines.
                             let burn = Glow {

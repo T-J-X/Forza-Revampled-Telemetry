@@ -327,15 +327,16 @@ impl RevScale {
 }
 
 /// The scale's red end when the shift point stands `long` px from the last tick: how far off that
-/// tick's middle the thin line stops (`hair` with a tick at each end), and whether the shift point
-/// has a tick of its own. Two ticks within 12 px read as an H, so there the line runs into the last
-/// tick alone: the red zone shows on every car (RL15).
+/// tick's middle the thin line stops (`hair` with a tick at each end), and how many of its three
+/// strokes are drawn: the last tick, the line, the shift point's own tick. Two ticks within 12 px
+/// read as an H, so there the line runs into the last tick alone: the red zone shows on every car
+/// (RL15). A line under 5 px would only thicken that tick.
 #[must_use]
-pub fn red_end(long: f32, hair: f32) -> (f32, bool) {
+pub fn red_end(long: f32, hair: f32) -> (f32, usize) {
     if long > 12.0 {
-        (hair, true)
+        (hair, 3)
     } else {
-        (0.0, false)
+        (0.0, if long >= 5.0 { 2 } else { 1 })
     }
 }
 
@@ -429,19 +430,24 @@ mod tests {
             // The game's own shift point, then the earliest one the OSD offers.
             for (share, least) in [(0.97, 4.0), (0.80, 20.0)] {
                 let long = g.r_end - g.radius(s.fraction(share * max));
-                let (gap, own_tick) = red_end(long, 5.0);
+                let (gap, strokes) = red_end(long, 5.0);
                 let line = long - gap.max(HALF_TICK);
                 assert!(
                     line >= least,
                     "limiter {max}, shift {share}: {line} px of red line are left of {long}"
                 );
                 // Never two ticks close enough to read as an H.
-                assert_eq!(own_tick, long > 12.0, "limiter {max}, shift {share}: {long} px");
+                let own_tick = usize::from(long > 12.0);
+                assert_eq!(strokes, 2 + own_tick, "limiter {max}, shift {share}: {long} px");
             }
         }
         // Both forms exist among the law's cars.
         let form = |max: f32| red_end(g.r_end - g.radius(RevScale::new(max).fraction(0.97 * max)), 5.0).1;
-        assert!(form(8700.0) && !form(7000.0));
+        assert_eq!((form(8700.0), form(7000.0)), (3, 2));
+        // A shift point on the last tick itself: that tick alone, and never a line past it.
+        for long in [0.0, 2.0, 4.9] {
+            assert_eq!(red_end(long, 5.0), (0.0, 1));
+        }
     }
 
     #[test]
