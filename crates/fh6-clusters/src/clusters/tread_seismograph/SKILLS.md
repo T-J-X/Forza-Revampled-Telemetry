@@ -1,74 +1,89 @@
-# TreadSeismograph: skills, tools and reuse
+# TreadSeismograph: skills, Blender plan and motion plan
 
-Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU and build lock rules (section 5); the per-step table of the phase is [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step | Load | What it means for TreadSeismograph |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`; read [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) once | Render the scaffold (cockpit and hood) as the "before". |
-| 1. R&D | web search, the built-in browser | Start from [RESEARCH.md](RESEARCH.md). Fetch R1–R15 (R1 and R8 by direct URL); view R1 and R3 at 1:1 to settle the trace colour (B2, unconfirmed); open Gillespie ch. 5 directly. Plan the check C reads: the suspension-travel sign, the slip-ratio sign for spin against lock, the tyre-temperature unit. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1–KPR5) | No kit (PREBUILD.md: procedural only by its brief). |
-| 2. Penpot | `penpot` MCP (copy from `gpu-lock take --lane penpot`), `driver-glance-and-motion-audit` | Page `07 · TreadSeismograph`: the low chase view, four ribbons at depth, cruise, kerb strike, spin and lock, puddle segment, airborne gap, gear-change lift, limiter off-scale; four states per view. Rule on reverse, baseline, clip and the Motorsport-trait question (RESEARCH.md §9). AHP11 checks. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | Smoked-paper soot ground, 4096² seamless, ≤3% modulation (LIBRARY GAP); optionally the shellac sheen. Raw material words only. |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | Stylus pod sprite (pen-carriage arm, polished steel, capillary tip; pen-up and pen-down keys plus G-swing) and the rpm stylus head (heated tip, emissive pinned variant). |
-| 5. First build, direction check | `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (AHP1–AHP7, AHP11), `optical-oled-physics-audit` (OOP1–OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Hold it against the Göttingen record; sibling sheet against `VisionSpatialGlass` and the finished Apple Vision dashes. |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | Four 256-bin ring buffers (24,576 bytes) updated in place; per-wheel fields from `FrameInput.telemetry`; the quarter-car `MODEL` fallback. |
-| 7. Verify | `rust-testing`, `fh6-visual-review` | Goldens on WSL lavapipe ([goldens.md](../../../../../docs/goldens.md)); still ribbons at a standstill; long-jump gaps. |
-| 8. Product page | — | `mockups/TreadSeismograph/index.html`; read Penpot `10 · Configurator` first. |
-| 9. Handover | — | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md); every decoded field marked "decoded, offset confirmed at check C"; the teeth named a drawing convention. |
-| 10. Closing review, panel | review skills as in the phase table; agents `hmi-design-director` (hat 3D), `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`, `review-panel-checker` | Accessibility covers shape cues (spin band, lock dashes, glass segment, teeth) beside colour. |
+| Soot | `comfyui-hero-textures` | An even powder and nothing else: Blender makes the bands and the brown. Vet at 1:1 for smoke clouds, hatching and the tile's seam |
+| Steel and glass | `film-grade-hardware`, `blender-hero-assets` | The table below. Compare with references 02 and 06, as stage 4 does, and with film stills 02 and 03 |
+| Board R3 | `penpot` MCP on one writer, `optical-oled-physics-audit` | Drawn first with `board_r3.mjs`, then imported: passed plates, compact layout, housing |
+| Code | `rust-best-practices`, `instrument-motion` | The logic stands in four files with no `Painter`; the drawing waits for the plates |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Kerb strike on the front and then the rear record, four moving carriages, moving paper in the flash audit, far band, puddle lens at 1:1 |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3D) | Requests go through orch-apple-vision |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `fh6_kit::perspective` (pinhole camera from the ADAS road) for the low chase view; `common::adas_road` for the family's camera and fade conventions.
-- `fh6_kit::OpticalGlass` for the puddle segment (water n 1.333, R₀ ≈ 0.020 computed by the kit).
-- `common::shift` (`ShiftLights`) for the ten stylus pods; `common::hero_gear`; `common::speed` (`TabularSpeed`); `common::tach` for the horizontal rpm scale; `common::ribbon` (`PathRibbon`) for the ribbons and the 1.5 s trace; `common::label`; `common::type_sets`.
-- `fh6_kit::Hysteresis` (60 rpm on pods and digits).
-- `housing.rs`, `review.rs`.
-- Shared assets: `assets/glass/blue_noise_128.png` for the 40% tail fade at alpha ≤140; the Saira Condensed, Saira and Titillium Web atlases.
-- LIBRARY GAP lines (RESEARCH.md §8): soot ground (ComfyUI), stylus pod sprite (Blender), rpm stylus head (Blender), shellac sheen (computed or ComfyUI).
+One lit Cycles scene holds every part in the board's own perspective: focal length 820 px, eye 1.2 m high, front pens at 3.0 m (hood 900 px, 0.9 m, 2.89 m). Each part that moves is a plate of its own. The recipe holds round 3 for the masters: 4x, 256 samples, up to three light keys (0, 24 and -24 degrees). The rows run from the paper up; sizes are cockpit px at the front pens, from `body.py`.
 
-## Assets
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Soot | an even coat of lamp black; only its grain is used | none, flat-lit | `texture::make_texture`, 4096 px, seeds 630103 and 630104 | seeds 630101 and 630102 rejected: smoke clouds and hatching. The new two were never rendered | an even powder: no cloud, hatching or seam |
+| Paper strip | `smoked`: dense and thin soot mixed by three widths of streak along the belt (34, 7 and 1.6 px), under a thin coat of shellac | bare margin of uneven width, cut edge, a notch every 10 m; no curl and no shadow outside it | the soot's grain, fixed to the paper | bands as on the photo; hue too grey; margin an even 0.9 px line; the grain is from rejected seed 630101 and lies on the strips as dark patches | beside the crop of reference 04: same bands, same hue |
+| Paper on the drum | the same sheet in one piece, 22 px across | one line of light along the drum, then dark | the same | reads as paper on a roller; the lit line has p95 0.16 | p95 at most 0.20 on all three keys |
+| Barrel and flanges | turned steel shoulders; blackened flanges of 26 px with a rounded, polished rim; a straw-coloured axle on the outer side | one highlight round the rim, dark far side | turning marks (`turned`) | new, as on the Weston drum | a turned part, not a capsule |
+| End face, inner side | blackened web 1.7 px deep, hub boss with its nut, five holes with a bright lip | lips and rim only | none | both versions are in the recipe, not rendered. Spun, the holes blur into an even ring, half dark (they fill 52% of their circle) | parked: five holes. Driving: a ring |
+| Uprights | machined link with an eye round the rod and one round the axle, a pocket, two clamp screws | chamfer bright on the light's side only | fine bead | new: something carries the drums now | it holds rod and axle |
+| Bridge rod | ground steel, 7 px thick, polished ends | one long line on top, dark below | faint grinding | reads well | a round rod |
+| Pen carriage | black motor box 30 x 18 px, brushed covers, two screws, a turned collar where the rod enters | polished edge on one side | bead on the box, brushing on the covers only | one plate per pen, apart from the rod | it slides with no seam in the rod |
+| Arm and needle | turned boss, tapered ground needle, dark collar, bare point | a line of light along it | none | replaces the ink nib of rounds 1 and 2 | the trace starts at the point |
+| Rpm rail and stylus | ground rail 4 px thick, black saddle with a brushed cover, turned needle | as the carriage | as the carriage | nine plates, one every 64 px of rail | the needle shows on black |
+| Glass head | clear glass (index 1.52), 15 x 30 px, hood 15 x 26, round the stylus tip; the violet lies inside it | its rim and one glint | none | `body.py` names a polished collar in a comment but models none; Lead · Design asked for the rim | the rim shows on black, dark and lit |
+| Limiter stop | steel block 12 x 40 px (hood 12 x 32) with a milled window; clear lens over a black well | polished steps down into the window | none | new | a lens also when dark; lit area 8 x 34 px (hood 8 x 26) |
+| Contact shadows | live (`Painter::shadow`), under carriages, arms and rod | away from the light, softer with height: 1.28 px for each px of height | none | none yet. Proposal | the rod floats over the paper. Drawn before the trace, because no shadow falls on live data |
 
-- Pre-build kit: none.
-- Recipe: `tools/asset-forge/src/recipes/tread_seismograph.rs`, registered, empty body.
-- Build: `cargo run --release -p asset-forge -- --lane cloud --masters tread_seismograph build --set tread_seismograph` under `gpu-lock run --lane cloud`.
-- ComfyUI: the soot ground. Blender: the stylus pods and the rpm stylus head. Each visibly used, each with an `ASSETS.md` row.
-- Masters: `D:\FH6\dashes\tread_seismograph\masters\`; Google Drive `FH6 WheelDash v2 - 4K Masters\tread_seismograph\` is the fallback.
+- `Frame::persp` of the hero library knows a lens and a tilt, not a horizon and an eye height. The scene brings its own camera; keep it in the recipe as a Rust string constant.
+- The recipe rolls the highlights off itself, from `KNEE` 0.04 to `TOP` 0.30, and measures each plate at its size on screen against `CAPS`: p95 0.20, peak 0.35. `look.py` of the look-dev used 0.12 to 0.35; the recipe is newer.
+- A half shadow takes paper at 0.017 (round 3) from step 35 to 23 of 255, but the board's 0.006 only from 18 to 10. That is the second reason to keep the paper of round 3.
 
-## Penpot
+## Motion plan
 
-Page `07 · TreadSeismograph` in the master file ([PENPOT.md](../../../../../docs/design/PENPOT.md)). Page and board IDs: not recorded (no board yet). Export boards to `D:\FH6\dashes\tread_seismograph\boards\`.
+The logic is written (`record.rs`, `motion.rs` and `ground.rs`, branch head `9f8976e4`); nothing is drawn. A constant with no source in brackets is from those files; "proposal" is not settled; "computed" comes from the board's camera.
 
-## Review commands
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Paper, notches, bands and grain, one value | distance driven | one bin per 0.5 m; still under 0.3 m/s and in reverse | ring buffers of 256 bins; the soot in slices, each with its own `Painter::transform` | value written |
+| Paper at speed | the same | 109 px a frame beside the pen at 60 m/s (computed). The grain fades out from 0.3 to 3.0 m/s; the bands stay, because they run along the travel | grain by its alpha; the trace smeared over one 60 Hz frame, sharp under 1.5 px (proposal, from the tape on VernierLoupe's branch) | value written |
+| Far record | the same | from bin 38 on (hood 34) a bin is under 1 px deep (computed) | near part as `Shape::Polyline`, then one `Shape::Polygon` between low and high of each row | proposal |
+| Drums | the same | radius 0.04 m, so 237 turns a second at 60 m/s. From 1.5 m/s on, five holes seem to stand or run backwards at 60 frames a second (computed) | cross-fade from the still to the spun end face, 0.3 to 1.5 m/s; the highlight stands still | value written, plate missing |
+| Four pens | suspension travel less its 3 s average | the raw value, peak held inside a bin; full swing at 0.25 of the stroke, 40 px (hood 32). No spring, because the trace is the reading | one plate per pen, moved along the rod with its shadow | value written |
+| Teeth | kerb flag and rumble | one tooth per bin, left and right in turn: 0.55 plus 0.45 of the rumble on a kerb, 0.35 of it on a rough surface | in the trace | value written |
+| Slide | normalised slip angle, full at 1.5 | the trace smears sideways | wider, fainter line | value written |
+| Wheelspin, lock-up | normalised slip over 1 with throttle, or with brake, over 0.1 | amber band, full width at slip 3; red dashes where the pen skips | in the trace; the band as one solid mark without a middle line ([TASK.md](TASK.md), item 2) | value written |
+| Puddle | puddle flag per wheel | the lens lies where the wheel met water and runs off with the paper | `OpticalGlass`, index 1.333, `Profile` with `thickness` = `bevel` and `exponent` 2 | value written |
+| Airborne | all travel under 0.02 | the pens leave the paper until the car lands | gap in the trace | value written |
+| Gear change | `gear` | one lift moves all four pens on the same frame, as the clock does for the minute mark (RESEARCH, B3): up in 16 ms, held 55 ms, down in 35 ms | plate raised, its shadow moved off | value written |
+| Rpm stylus | rpm with its rate | 0.070 s, damping 0.75, fed forward, never past the data. It locks on the notch at the shift and runs on to the stop on the limiter | plate on the rail | value written |
+| Rpm trace | time | 46 points in 1.5 s, up 72 px (hood 40, board R2), one width from end to end; only its tone fades | `Shape::Polyline` | value written |
+| Stop lens | `on_limiter` | 10 Hz, half on, lit on its first frame, 20% in the dark half; dies to a third in 25 ms; 2 Hz breath 40% deep with reduced flash | lens plate and one light, no glow | value written |
+| Sway of the paper | `g_lat` | 0.10 m per g, 0.15 m at most, 12 rad/s, critically damped | camera offset | value written |
+| Light on the steel | `g_lat` | the one dash light, same spring | cross-fade of the three keys | planned |
 
-| Command | Lock lane |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster TreadSeismograph` (cockpit and hood) | build lane to compile, then `gpu.lock` |
-| `cargo test -p fh6-clusters tread_seismograph` (goldens: WSL lavapipe only) | build lane; GPU on lavapipe |
-| `cargo test -p fh6-clusters --test dash_gates` (the matrix row grows to the per-wheel fields) | build lane (no GPU) |
-| `VR="cargo run --release -p visual-review --"`; `$VR glance` on the four cockpit and four hood states with gear and speed zones (ribbons must not outrank them) | none (CPU) |
-| `$VR motion mockups/TreadSeismograph/sequence` (still at a standstill), `$VR flash ... --frames 30-41` | none |
-| `$VR static` over the four cockpit states plus `sequence`, and the four hood states (footprint and scale) | none |
-| `$VR cvd mockups/TreadSeismograph/04_drift_braking.png`, `$VR stretch` (the soot ground near black), `$VR blind ... --mask <logo zone>` | none |
-| Live bench with `mock-udp` (`bmw_m4_cs`, then `parked`): `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster TreadSeismograph --stats --bench-seconds 60 --bench-out mockups/TreadSeismograph/live_bench.md` | `gpu.lock` (tell TJX first) |
+- Marks that cross the screen count as flashes. The 10 m notches pass more than 3 times a second above 30 m/s, so keep their step under 0.10 in luminance. The red lock-up dashes need the same check before they go to code.
+- Four black boxes of 30 x 18 px now move up to 40 px where a thin arm swung. Judge them at wheel hop (11.9 Hz) in the 60-frame sequence, beside speed and gear.
+- After a gap of 0.09 s or more every part snaps to the live value.
 
-## Who to ask, and the asset gate (2026-12-09)
+## Reuse
 
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
+- `fh6_kit::perspective::Camera25`, `Shape::Polyline`, `Shape::Polygon`, `OpticalGlass`, `Painter::shadow`, `Hysteresis`, `StrobeClock`; `HeroGear`, `TabularSpeed`, `VirtualLight`, the shared logo code.
+- The per-wheel fields come from `FrameInput.telemetry`; `Signals` does not carry them.
 
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+## Commands
 
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+Run each through its lane (shared rules). `--only soot` or `--only plates` after the forge command renders one half.
+
+```
+cargo test -p fh6-clusters tread_seismograph
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters tread_seismograph build --set tread_seismograph
+cargo run --release -p preview-export -- --cluster TreadSeismograph --out D:\FH6\dashes\tread_seismograph\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\TreadSeismograph\held_sequence --frames 45-71
+```
+
+## Gaps
+
+- KIT GAP: no image fill in perspective. `ImagePaint` maps to an upright rectangle and `Painter::transform` is affine, so lay the soot in slices, each sheared to its piece of the strip; otherwise the bands do not run along the paper.
+- LIBRARY GAP: no turned metal for a part that lies along the screen, no smoked paper and no camera with a horizon; `body.py` has all three. No highlight knee on `main`, and no pass that holds only a part's shadow.
+- The review packets carry no wheels, so all four records would render flat. `road::fill` on the branch adds them; its call belongs in `review.rs`, which the coordinator owns (TASK.md, item 4).
+- All per-wheel fields are decoded but not checked in the real game; the unit of tyre temperature is unknown.

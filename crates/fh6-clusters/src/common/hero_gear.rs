@@ -9,8 +9,10 @@
 //!   its own time on [`fh6_kit::Signals::on_limiter`], and [`HeroGear::draw`] and
 //!   [`HeroGear::draw_with`] draw the pulse at the tokens' `heroGearPulse` depth (25%).
 //!   [`HeroGear::update`] keeps today's behaviour: the pulse is computed but not drawn.
+//!   [`HeroGear::update_on_limiter_styled`] takes the driver's limiter style: with Steady the
+//!   glyph holds steady on the limiter and nothing pulses.
 use super::GearGlyph;
-use fh6_kit::{Color, FontId, Gear, Painter, Palette, Tokens, Vec2};
+use fh6_kit::{Color, FontId, Gear, LimiterStyle, Painter, Palette, Tokens, Vec2};
 
 /// The hero gear state.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -71,12 +73,20 @@ impl HeroGear {
     /// once the limiter has been held for the tokens' 0.5 s. Leaving the limiter ends the pulse
     /// on that frame.
     pub fn update_on_limiter(&mut self, gear: Gear, on_limiter: bool, dt: f32) {
+        self.update_on_limiter_styled(gear, on_limiter, LimiterStyle::Strobe, dt);
+    }
+
+    /// [`HeroGear::update_on_limiter`] in the driver's limiter style (`FrameInput::limiter_style`):
+    /// the 2 Hz pulse shows with [`LimiterStyle::Strobe`] and [`LimiterStyle::Breath`] (as
+    /// [`HeroGear::update_on_limiter`] does), and with [`LimiterStyle::Steady`] the glyph holds
+    /// steady on the limiter: nothing pulses ([`HeroGear::pulse`] still counts).
+    pub fn update_on_limiter_styled(&mut self, gear: Gear, on_limiter: bool, style: LimiterStyle, dt: f32) {
         let held = if on_limiter {
             self.limiter_held + fh6_kit::math::finite_or(dt, 0.0).max(0.0)
         } else {
             0.0
         };
-        self.draw_pulse = true;
+        self.draw_pulse = style != LimiterStyle::Steady;
         self.advance(gear, held, dt);
     }
 
@@ -266,5 +276,29 @@ mod tests {
         g.update_on_limiter(Gear::Forward(4), false, 1.0 / 60.0);
         assert_eq!(g.pulsed(ink), ink);
         assert_eq!(g.pulse(), 0.0);
+    }
+
+    #[test]
+    fn a_steady_limiter_style_holds_the_gear_steady_and_the_others_keep_the_pulse() {
+        let t = Tokens::default();
+        let pal = Palette::family(&t, "raceDash");
+        let ink = pal.roles.ink;
+        for style in LimiterStyle::ALL {
+            let mut g = HeroGear::new(&t);
+            g.snap(Gear::Forward(4));
+            let mut lowest = 1.0f32;
+            // 1.5 s on the limiter: past the 0.5 s the pulse waits for.
+            for _ in 0..90 {
+                g.update_on_limiter_styled(Gear::Forward(4), true, style, 1.0 / 60.0);
+                let k = g.pulsed(ink).luminance() * g.pulsed(ink).to_array()[3] / ink.luminance();
+                lowest = lowest.min(k);
+            }
+            assert!(g.pulse() > 0.0, "{style}: the pulse still counts");
+            if style == LimiterStyle::Steady {
+                assert_eq!(lowest, 1.0, "Steady: no frame dims the gear");
+            } else {
+                assert!(lowest < 0.80, "{style}: the 2 Hz pulse as before: {lowest}");
+            }
+        }
     }
 }
