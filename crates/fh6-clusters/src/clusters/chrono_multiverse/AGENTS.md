@@ -1,95 +1,103 @@
 # ChronoMultiverse: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they and this file differ, they win. Read in this order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md). Then read [RESEARCH.md](RESEARCH.md) in full before any other step.
+A crown of black ferrofluid spikes standing on the pole face of an electromagnet, seen from the side. The spikes rise from the left to the exact revs; the gear stands on an iron pole piece below. The name is older than the design: there is no clock and no multiverse in it.
 
-## Catalog row
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md) (section 11 is on the branch only).
 
 | Field | Value |
 |---|---|
-| Dash | `ChronoMultiverse` (`chrono_multiverse`), display name "Chrono Multiverse" |
-| Build # and catalog row | build #23, catalog row 29 (a rebuild) |
-| Category and shelf | Psychedelic, shelf 3 |
-| Family | Fluid / Generative ([fluid-generative.md](../../../../../docs/design/families/fluid-generative.md)) |
-| Target | `concept`: no real car. RESEARCH.md names Sachiko Kodama and Minako Takeno's ferrofluid installation "Protrude, Flow" (2001) as the benchmark, and the laboratory Rosensweig pattern as the physics benchmark |
-| Views | cockpit (anchor (1920, 1835), envelope 1440 × 560) and hood (anchor (1920, 1760), envelope 1760 × 400; the crown widens to 1600 px and flattens to rise 24, gear compact cap 150) |
-| Pattern-setter | no (the family's is `KineticLiquidMetal`) |
-| Status on `main`, 2026-12-01 | ☐ not started: `mod.rs` is the scaffold |
+| Names | `ChronoMultiverse`, `chrono_multiverse`, "Chrono Multiverse" |
+| Build | #23, catalog row 29 |
+| Category, shelf | Psychedelic, shelf 3 |
+| Family | [fluid-generative](../../../../../docs/design/families/fluid-generative.md) |
+| Target | `concept`; benchmark: Kodama and Takeno's installation "Protrude, Flow", and the laboratory Rosensweig pattern (`RESEARCH.md` section 1) |
+| Views | cockpit and hood |
+| Design hat | 3C |
+| Penpot page | `07 · ChronoMultiverse`, `ea1f2d55-c4b9-8054-8009-07e1c4b84bb4`; the r6.1 boards (R0 PASS) stand at y 3400 |
+| Branch and PR | `claude/dash-chrono-multiverse-ef8f46`, draft pull request #190 |
 
-The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for this row, and only the dash chain edits it.
+## Who you are
 
-## Who leads
+You have 39 years of experience as a builder of electromagnets for ferrofluid: you wound the coils, ground the iron pole faces, filled the troughs, and lit and photographed the spikes, for Rosensweig experiments in laboratories and for ferrofluid sculptures. On this dash you answer for one thing: that the crown reads as one black liquid, held up by a magnet that could really hold it.
 
-Design Council hat 3C (sci-fi, retro, synthwave and abstract, by the phase 7 mapping for the Fluid / Generative family). Root AGENTS.md writes 3C's mandate for the VFD dashes; for this family 3C leads with the family spec: live physics under the readouts, a dark material lit by one hard softbox line and a G-driven specular, and stillness at idle.
+What those years tell you here:
 
-## Rules that bind it
+- **Teeth, not needles.** In `Ferrofluid7spike.JPG` a spike stands about half a pitch above the saddle beside it (0.47, read off the photo on 2026-12-22, camera 36° up). The laboratory dish reaches 0.43 at 20 mT, and the model's curve ends near 1.1. A steeper magnet does not make them slimmer: height and spacing shrink together. r6 stood 2.3 to 3.1 pitches high and read as pins. r6.1 is right: 54 px from tip to tip, 0.95 of a pitch above the saddle in cruise and 1.12 at the shift (computed from its model). That is the ceiling. For a higher crown widen the pitch, never steepen the flank. [photo; `trace2.js`; [nlin/0604009](https://ar5iv.labs.arxiv.org/html/nlin/0604009) section 4.1; [arXiv 1711.09942](https://ar5iv.arxiv.org/html/1711.09942) section 2.2; `RESEARCH.md` section 4]
+- **The tip is a tiny dome.** A liquid holds a true point only above a permeability of 17.59; the reference fluid has 2.17. In `Ferrofluid_large_spikes.jpg` the tip's radius is about 0.02 of a pitch, which is 1.1 px here. r6 had a disc on a needle, the "ball". r6.1 and the recipe (`rho` 0.7) end in a radius of 0.25 to 0.30 px, thinner than a pixel: such a point sparkles as soon as it moves (our reading). Give the live surface and the Blender mesh 1 to 1.5 px. [[Li, Halsey, Lobkovsky 1994](https://arxiv.org/abs/cond-mat/9401061); photo; `trace2.js`, `rho` over the slope]
+- **A window and an arc, never an outline.** A spike is round across and hollow along its height. So one lamp shows as a wedge that widens from the tip down, and again as a short bright arc in the trough at the foot. On a round flank the streak spans half the lamp's angle. r6.1's softbox is 46° wide, so it stripes every flank and 32% of the liquid is brighter than 0.10; in the photo it is 11%. The recipe's key is now 30° wide, is brightest near its right edge and fades out above the foot: 20.5% in cruise, on the chat's CPU preview of 2026-12-22. The ruling asks for about 20%, so hold that share in Blender. In the live shader take the normals from the same height field: a stroke along both flanks brings r6's outline back. [both photos; mirror law; `trace2.js`; `crown.rs` on the branch; the shares of board and photo by Lead · Design]
+- **A black mirror changes only when its room changes.** The seam lies in the rail's front face and every spike stands behind that edge, so none of them can see it. The liquid is opaque, so nothing shines through it. The orange that r6.1 lets climb into the bodies at the shift, halving every 8 px, is therefore a licence, passed with R0. A real crown would show a lamp: from 9.5° up its faces mirror everything from 9.5° under the horizon upwards (computed), and near their edges what stands behind them. Turn the low light behind the crown to the shift colour and every spike carries it. [mirror law; `trace2.js`, `lam` and `studio.back`; nlin/0604009 section 1]
+- **Three mirrors, three strengths.** Head-on the liquid returns about 4% of a lamp (refractive index 1.46 to 1.50; r6.1's tracer uses 7%), iron 52%, copper 68%. So the iron belongs close to the copper, and the liquid about 18 times (four stops) under both: give the liquid its own exposure, with the same lamps. The recipe's iron is 6.7 times darker than its copper, real iron 1.3 times. A gain cannot mend that: on r6.1 the cores at gain 0.35 show copper at p95 .15 to .17 and the iron foot at .004 to .02, all but black. [[US 6813014](https://patents.google.com/patent/US6813014B2/en); [physicallybased.info](https://physicallybased.info/); recipe; measured on `r6_1_02_mid_cruise.png`]
+- **One camera.** r6.1 uses four: the crown and the rail from 9.5° up, the gear's disc from 8.5°, the slip dishes from 16°, the cores from 0°. So the bobbin cheeks are straight lines under a rail whose top you can see. Take the crown's 9.5° for cores, disc and rail, which must be rendered again anyway; a cheek then shows 12 px of its top. [`trace2.js`, `VIEWS`; recipe, `CORE_AXIS` and `POLE_ELEV_DEG`; computed]
+- **One coil on each core, both the same way round.** The six short coils were made to be the twelve shift lights; that job is gone. Wind each core full: 70 turns of 3.2 px from cheek to cheek, the second layer in the grooves of the first, 2.8 px further out. An iron bar across two opposite poles is a keeper: it closes the circuit, and little field is left to leave its face in the middle (our reading). So both cores push the same way: one sprite used twice, never mirrored. r6.1 still draws the six. [recipe header; `art.js`; [magnet keeper](https://en.wikipedia.org/wiki/Magnet_keeper)]
+- **The magnet holds the liquid.** A field gradient acts like extra gravity. Without it the lean of r6, atan(G), lays the crown 45° over at 1 g, and a pool tilted by only 5° stands 120 px higher at one end of the rail. So the spikes lean from their feet, by atan(a_lat ÷ (g + a_vert + 5 g)): 9.5° at 1 g, 14° at 1.5 g. The 5 g is a design value. [arXiv 1711.09942 eq. 2.24; computed]
+- **It jumps, and it is over in four frames.** A spike is born at 43% of its full height, never from zero, and drops out at 0.89 of the field it was born at. In a dish the surface swings with a period of 57 ms and a damping of 0.69 (computed for APG 512A); over a magnet that pulls with 5 g it takes 15 ms. So 57 ms is the slowest honest spring for the height, and anything slower reads as rubber. r6.1's model grows a spike from 14% to full over the last 48 px before the rev end: fine on a still, wrong in motion. [`RESEARCH.md` sections 3 and 4; computed; [Reimann et al. 2003](https://doi.org/10.1103/PhysRevE.68.036220): a decaying pattern oscillates]
 
-- [DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md) §1: inspect the five shipped goldens and the references before Penpot, and run `kit-and-prebuild-reuse-gate`.
-- DESIGN_BAR §4: only the twelve pole caps strobe; the crown spike holds a steady `shift`; digits hold by hysteresis; the pool's rims and static parts stay at or under 0.20 relative luminance.
-- DESIGN_BAR §5: primary-source constants (DGM10, the fluid's optical constants still open); extreme car specs and the sibling check against `FaradayMandala` and `KineticLiquidMetal` (DGM11); maths and optics pre-flight charts in RESEARCH.md before coding (DGM15); cockpit ↔ hood switches (DGM12); goldens on lavapipe in WSL only.
-- Family spec: the fluid sits behind and below the glyphs; idle is still; near-white under 15% of lit pixels; the gear knocked out of the pool with a black keyline; `fluidSlosh` (T 0.62, ζ 0.35).
-- Target `concept`: the benchmark is named in RESEARCH.md §1.
-- Category Psychedelic, "A render must show": "A figure that is the solution of a named equation, driven by telemetry and still at idle. Symmetry, interference or morphing; colour only where the model produces it."
-- Psychedelic and Abstract rules (CATALOG.md): every moving figure solves its named equation; pattern, never constant motion; the colour law (hue may change only across the rank-4 figure for a quantity of the model, from a ramp baked from the palette; gear, speed, shift lights and tach stay on their roles; red reserved); the colour budget measured outside the figure; baked assets dress the surface and never draw the figure; a solid figure is real 3D (mesh pass or computed facets with true normals).
-- Real geometry and maths row: the Rosensweig instability; spikes above a critical field as a jump with hysteresis, flat below; k_c = √(ρg ÷ σ); ζ = A · Σ cos(k_i · x) over three wave vectors 120° apart; k₁ + k₂ + k₃ = 0, ζ unchanged by a 60° turn about a peak, peak spacing 2λ_c ÷ √3; λ_c independent of the field (linear onset only, see below).
-- Brief's Risk line: black on black, so every cone keeps a 1 px rim at alpha ≥ 60 and the gear is an ink-filled pole piece, never a black ferro glyph (v1 shipped an opaque black box with a tiny gear); throttle passes the `snap` spring with a 2% deadband; 64 cone SDFs in a 1300 × 160 clip plus 4 drops, about 0.04 ms.
-- Pre-research corrections: add the onset M_c² = (2/μ₀)(1 + 1/r₀)√(ρgσ) and the magnetic Bond onset 2(1 + 1/μ_r) = 2.921; "λ_c does not depend on the field" holds only at linear onset; "compression toward the front like a field gradient" runs against the measurements; the Phase 6 ferrofluid flipbook is Voronoi noise and cannot be the fallback; never show the field from above (that is `FaradayMandala`'s view).
+You send it back when:
 
-## TJX's words
+- a spike stands more than 1.3 pitches above the saddle beside it, or two neighbours are equally high;
+- an even line runs up both flanks, or a dot sits on a tip;
+- the background shows between two feet where liquid should be;
+- a spike grows out of nothing, or shrinks into nothing, instead of jumping;
+- you see the top of the rail and of the disc, but not of the bobbin cheeks.
 
-On this dash: none yet. `tjx-verdicts.md` does not name it, and no thread exists.
+## Settled decisions
 
-On its category (CATALOG.md, "Psychedelic and Abstract", 2026-11-28): "the fluid ones i want real geomatry and maths going on", and the psychedelic and abstract ones "will be insane", with textures made in ComfyUI, Blender and Penpot and "very complex geomatry on some".
+- **This dash holds the ferrofluid crown** (after TJX split the three liquid metals, 2026-11-28).
+- **The skeleton is broken on purpose** (orch-psychedelic, `SIBLINGS.md`): the crown carries the tach, the shift light sits in the magnet's own pole face, the gear stands on the pole piece. No strip above the crown, no speed floating to the right of the gear.
+- **The electromagnet reads as one** (orch-reviewers on board r4): a curved iron pole face on two copper-wound cores.
+- **Board r6.1 has R0 PASS, cockpit and hood** (Lead · Design, 2026-12-22 09:10 UTC). Settled with it: one seam of light in the rail's face, on the limiter at full length and 60% of its light; only the tip of the tall spike flashes; a small dim spike marks the limiter in every state; the pole piece's rim is steady at 0.6 and the gear does not pulse. The ruling does not name the lean; the passed cruise frame draws it from the feet, over a level pool.
+- **Black first** (the same ruling, for the Blender crown): about 20% of the liquid brighter than 0.10; each highlight has a bright core that fades out, and its width changes along the rail; the thin blue rim and the merged feet stay; the crown holds 3:1 at the glance.
+- **The plates meet the caps as rendered** (the same ruling): in each light key p95 at most 0.20 and the peak at most 0.35, with no gain in the code.
+- **The spikes are the model, live, and never an image.** Their profile is the Rosensweig surface; they jump up at the critical field and fall at a lower one. Seen side-on they are three staggered ranks, the middle one tallest (r6.1).
+- **Spacing does not change with the revs.** The brief's "compression toward the front" is dropped: measurements run the other way (`RESEARCH.md` section 4).
+- **Steeper than a laboratory dish** is allowed, as a departure that `RESEARCH.md` logs with its number: 1.12 pitches on r6.1 against 0.43 in the dish.
+- **Not usable:** the Phase 6 ferrofluid flipbook (Voronoi noise, not the model) and the "0.2 mT" hysteresis of older notes (a wall effect, withdrawn).
 
-On the liquid-metal directions that left this dash the ferrofluid crown (CATALOG.md, "Categories", 2026-11-28 08:20): "Let's have all 3 as seperate clusters". At 08:52 the oil-slick blob became `KineticLiquidMetal` (the thread's recommended option, TJX away) and this dash kept the ferrofluid crown.
+## TJX's words on this dash
 
-On its family's pattern-setter `KineticLiquidMetal`, its first board, 2026-11-28 08:13: "looks not abstract enough it's boring" (CATALOG.md, that dash's brief).
+No quote about this dash's design is on file. What still bears on it, both 2026-11-28:
 
-On every dash: "exactly we want 2027 future not anything less just modern in all fairness" (2026-11-27, [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md)).
+- "Let's have all 3 as seperate clusters" (on the three liquid metals)
+- on its category: "the fluid ones i want real geomatry and maths going on"
 
-## What it must never look like
+## The rev limiter
+
+Lead · Design's ruling of 2026-12-22, with the numbers of board r6.1 (R0 PASS). The light sits in the iron that raises the spikes.
+
+| State | What shows |
+|---|---|
+| Rest | spikes up to the revs; the seam in the rail's face is dark |
+| Build-up | the seam grows from stage 1 (0.75 of the shift point) to the live revs, in the primary, 5.3:1 |
+| Shift | the seam glows steady along the whole rail in the shift token, 7.7:1; the pole piece's front rim is lit steady under the gear. This is the brightest frame: a light sum of 49.7k |
+| Limiter | the small spike at the limiter mark rises to 150 px and stands alone, with a dip round it (a "ferrosoliton", a real effect), and does not move; the seam keeps its length at about 60% of its light. 46.7k with the tip lit, 46.5k without |
+
+Only the tip of that spike flashes: white-hot, no red, 37 x 37 px with its glow (the limit is 42). On r6 a row of lamps flashed about 380 px wide; that does not come back. In the code the tip reads `on_limiter`; the tall spike, the seam's 60% and the rim read `limiter_held` (kit, PR 183), so that the spike does not collapse while the engine bounces.
+
+## What must be recognisable
+
+One black liquid, known only by what it mirrors; a row of teeth that ends at the revs; teeth at the ends of the rail that lean outward and stand lower; copper wire; the gear standing on iron.
+
+## Never
 
 - v1: an opaque black box with a tiny gear.
-- `FaradayMandala`: a bright mercury mirror seen from above with standing-wave lattices; this dash is black, opaque, static spikes seen side-on. The audit found `FaradayMandala`'s centre a full-white disc that carries no reading and will trip the OLED's brightness limiter.
-- `KineticLiquidMetal`: one chrome blob with an oil-film sheen. The audit found its rev arc grey with an unclear end and its G, slip and speed as bare text.
-- A screensaver: spikes that move at idle, or noise that only looks like physics.
-- A flipbook or sprite that draws the spikes (rule 5).
-- The audit's concept-dash pattern ("Seen across the concept dashes"): bare speed and G text with no instrument round them, a row of small grey beads, large empty black areas. The audit has no section for this dash.
-
-## Done means
-
-The Done rule ([CATALOG.md, "The auto-chain"](../../../../../program/phases/07-cluster-factory/CATALOG.md#the-auto-chain)): on a fresh `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` has no `Scaffold::new`. This dash's own bar on top of that:
-- Signature moments: the gear change as a field-collapse wave (each spike slumps to 30% and recovers on the upper branch, never vanishing; the glyph swaps in frame 1 and the rpm front stays exact), and the limiter crown (RESEARCH.md §7 recommends the ferrosoliton: one tall spike with its circular dip at the redline end, steady in `shift`, while only the pole caps strobe).
-- Unit tests, without a GPU: k₁ + k₂ + k₃ = 0; ζ unchanged by a 60° turn; for APG 512A λ_c = 9.978 mm and peak spacing 11.522 mm; λ_c independent of ε; Bo_M,c = 2(1 + 1 ÷ μ_r) = 2.921 at χ 1.172; A_H(0) = γ ÷ g_h = 4.532 and ε_F = −0.2025 for γ 0.281, g_h 0.062; ζ ≡ 0 below the fold, and below ε = 0 on the rising branch.
-- Recognisable parts of the benchmark: black fluid shown only by its highlights, hexagonal spikes that jump up at onset and hold still, the pole piece bristling with micro-spikes.
-- Cockpit and hood views. The rest of the exit bar is CLUSTER_PROMPT.md "Exit criteria".
+- The crown from above; that is `FaradayMandala`'s view. A bright metal drop is `KineticLiquidMetal`'s.
+- Spikes that move at idle, or that boil on a noisy throttle.
+- A gear made of black fluid. It stays filled ink with a dark keyline.
 
 ## Where things are
 
-| What | Where | Today |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | written 2026-11-28 by pre-research |
-| Brief copy and README | [spec.md](spec.md), [README.md](README.md) | exist; the catalog brief wins |
-| Sources | Drive `chrono_multiverse\references\SOURCES.md` (link in RESEARCH.md §2) | not verified on 2026-12-01 (Drive not mounted) |
-| Reference photos | `D:\FH6\dashes\chrono_multiverse\references\` | none on D:; RESEARCH.md §2 lists 15 entries to fetch |
-| Penpot page | `07 · ChronoMultiverse` | none yet |
-| Masters | `D:\FH6\dashes\chrono_multiverse\masters\` | `prebuild-worktree\computed\` (`ferrofluid_fresnel_lut_master.png`, `ferrofluid_matcap_master.png`, `schwarzschild_lensing_lut_master.png`), not on `main`; no bespoke master yet |
-| Runtime assets | `assets/clusters/chrono_multiverse/` | none (folder does not exist on `main`) |
-| Recipe | [chrono_multiverse.rs](../../../../../tools/asset-forge/src/recipes/chrono_multiverse.rs) | registered, empty |
-| Ledger rows | `assets/ASSETS.md` | none |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | `rpm`, `max_rpm`, `gear`, `speed` (the scaffold's row) |
-| Goldens | `tests/golden/images/ChronoMultiverse_0[1-4]_*.png` and `ChronoMultiverse_hood_0[1-4]_*.png` | eight scaffold goldens |
-| Renders | `mockups/ChronoMultiverse/` (local); `D:\FH6\dashes\chrono_multiverse\renders\` | `renders\goldens-main\` holds copies of the eight scaffold goldens |
-| Boards | `D:\FH6\dashes\chrono_multiverse\boards\` | empty |
-| Research copies | `D:\FH6\dashes\chrono_multiverse\research\` | README.md, RESEARCH.md, spec.md |
-| Handover | `HANDOVER.md` in this folder | none yet |
+| What | Where |
+|---|---|
+| Newest board, r6.1, with its measures | `D:\FH6\dashes\chrono_multiverse\boards\r6_1_sheet.png`, `D:\FH6\dashes\chrono_multiverse\boards\r6_1_review\` |
+| The crown as r6.1 computes it | `D:\FH6\dashes\chrono_multiverse\boards\r6_1\src\trace2.js` (`LOOK`, `VIEWS`, `f`) and `art.js` beside it. JavaScript for boards only; the repo is Rust |
+| The box of the compact layout | `D:\FH6\orchestrators\scrim\compact\COMPACT-BOX.md` |
+| Last review: r6.1, R0 PASS | `D:\FH6\dashes\chrono_multiverse\boards\r6_1_review_orch-reviewers\FINDINGS.md` |
+| Photos and licences | `D:\FH6\dashes\chrono_multiverse\references\` |
+| The crown lit black first, CPU previews | `D:\FH6\dashes\chrono_multiverse\crown\` (`crown_black_first_vs_photo.png`, `crown_black_first_states.png`) |
+| Crown, rail and room in the recipe | `crown.rs`, `liquid.rs` and `room.rs` in the recipe's folder, on the branch since 2026-12-22 |
+| Masters: core, pole piece, crown study | `D:\FH6\dashes\chrono_multiverse\masters\` |
+| Sibling rule | `D:\FH6\orchestrators\orch-psychedelic\SIBLINGS.md` |
 
-## Organisation and gates (2026-12-09)
+## Done means
 
-- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
-- Category priority (TJX): Motorsport, Hypercar, Apple Vision, Supercar come first; Psychedelic follows in catalog order, on spare lane time.
-- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
-- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
-- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
-- **Pipeline and review loop:** One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
-- **Done line:** every line RL1 to RL22 is answered yes, NOT ASSESSED with its reason, or reported in the handover; none is a silent no.
+The shared Done rule, and these tests without a GPU: the three wave vectors sum to zero and the surface is unchanged by a 60° turn; for the reference fluid APG 512A the wavelength is 9.978 mm and the peaks 11.522 mm apart; the onset Bond number is 2.921; the surface is exactly flat below the fold, and below the critical field on the way up. An upshift sends one dip along the crown while the gear changes on frame 1 and the rev front stays exact.

@@ -1,78 +1,46 @@
-# RattrapanteSector: skills, tools and reuse
+# RattrapanteSector: skills, Blender plan and motion plan
 
-Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU and build lock rules (section 5); the per-step table of the phase is [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step | Load | What it means for RattrapanteSector |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`; read [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) once | Render the scaffold (cockpit and hood) as the "before". |
-| 1. R&D | web search, the built-in browser | Start from [RESEARCH.md](RESEARCH.md). Open the 13 photos of §2 at full size (none were viewed). Measure hand tails and counterweights on photo 1; time a slow-motion rattrapante snap if a video exists; research the 1930s sector gauges, the Porsche 992.2 shift-at-12, AiM/MoTeC per-gear thresholds and the horology texts (§9 item 11). |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1–KPR5) | Vet `spun_titanium_arc_rail` at 1:1; list the shared studies below. |
-| 2. Penpot | `penpot` MCP (copy from `gpu-lock take --lane penpot`), `driver-glance-and-motion-audit` | Page `07 · RattrapanteSector`: the fan fitted to 1440×560 and to 1760×400 (R ≤ 938 or narrower), the hands passing behind the lens, the catch-up in its steps, the shot group, limiter; four states per view. AHP11 checks. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | RESEARCH.md names no ComfyUI gap; CLUSTER_PROMPT still needs one bespoke ComfyUI asset visibly used. Decide it at step 1b (for example a surface for the rail or the batons' lume fill), raw material words only. |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | Lume baton sprite (polished frame, matte lume fill, unlit and lit keys), pink-gold matcap for the main hand if the board takes the metal pairing; the rail from the spun-titanium swatch; the hidden pivot cap. |
-| 5. First build, direction check | `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (AHP1–AHP7, AHP11), `optical-oled-physics-audit` (OOP1–OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Hold the hands and batons against the Double Split photos; sibling sheet against the finished Hypercar dashes. |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | The scale, capture, hold, snap, [f32; 10] ratio table and [f32; 5] shot ring as plain Rust with tests. |
-| 7. Verify | `rust-testing`, `fh6-visual-review` | Goldens on WSL lavapipe ([goldens.md](../../../../../docs/goldens.md)); EV, diesel and 12,000 rpm cars (DGM11). |
-| 8. Product page | — | `mockups/RattrapanteSector/index.html`; read Penpot `10 · Configurator` first. |
-| 9. Handover | — | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md); departures of RESEARCH.md §9; clutch status from check C. |
-| 10. Closing review, panel | review skills as in the phase table; agents `hmi-design-director` (hat 3B), `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`, `review-panel-checker` | Accessibility covers the band cue without colour (arc length, ticks at ±100 and ±300). |
+| Logic and movers | `instrument-motion`, `rust-best-practices` | `catchup.rs`, `motion.rs`, `geom.rs`, `lights.rs`: no `Painter` in them, no plate needed |
+| Texture | `comfyui-hero-textures` | `hero::sdxl::Job` and `hero::texture::make_texture` at 4096 px: the thin-ply carbon of the main plate (the recipe's `ply.rs`), after the RM 50-03: SDXL draws it over a map of the plies, 4096 px, and Blender lights it by the direction of its fibres. Lead · Design said yes on 2026-12-22, for the main plate only. Asset check has not seen it |
+| Plate v2 | `film-grade-hardware`, `blender-hero-assets` | The table below. Stills 02, 03, 04 and 07 are the bar for rail, levers, gold and wheel; photos 03, 06 and 12 for wheel, batons and clamp |
+| Board v4 | `penpot` MCP on one writer, `automotive-hardware-parity` | The plate at 1:1, the logo zone, mph, the lens, the housing, the compact box and the catch-up strip, in one round |
+| Code | `rust-best-practices`, `instrument-motion` | `mod.rs` and `art.rs` to the board |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Held limiter over 21 frames or more, the catch-up sequence, tooth aliasing |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3B) | Run by orch-hypercar |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- Pre-build kit: swatch `spun_titanium_arc_rail` (Blender disc, 4096², anisotropy 0.9, roughness 0.26, `_normal`, `_rmh`).
-- Shared studies (RESEARCH.md §8): `spun_titanium` and `titanium_ring_480` (LfaV10Nurburgring), `brushed_titanium` (KoenigseggGyro), `polished_steel_matcap` (PaganiHorologerie) for hand facets and the pivot cap, `brushed_steel_linear` (BugattiTourbillon) for a blued-steel base.
-- `fh6_kit::OpticalGlass` and `fh6_kit::optics` for the sapphire lens (flat top over the gear; the bevel kink is the honest sign of glass).
-- `common::needle_dial` (the family's horology tach: needle spring, light-driven facets) as the base for the hands; `common::VirtualLight` for the rail and hand ridges; `common::shift` for the baton chord; `common::hero_gear`; `common::speed`; `common::label` (Michroma `wide` name, `LogoZone`); `common::type_sets`.
-- `fh6_kit::anim` (`needle` and `snap` springs), `fh6_kit::Hysteresis` (150 rpm on baton stages).
-- `housing.rs`, `review.rs`.
-- LIBRARY GAP lines (RESEARCH.md §8): blued-steel thin-film matcap (computed from optics.md §9), lume baton sprite (Blender), pink-gold polished matcap (Blender).
+Recipe `tools/asset-forge/src/recipes/rattrapante_sector.rs` with its folder `rattrapante_sector/` (`metals.rs`, `parts.rs`, `ply.rs`, `shape.rs`): Cycles at 256 samples, masters at 2x in 16 bit, then `img::box_down(&im, 2)`. The committed runtime files are still v1.4, which came back; v1.5 is dropped. The recipe is v2 as redrawn on 2026-12-22 (`f3f271ea`), after photos 03, 06 and 12. The real colour of each metal stays, the exposure is lowered, and a knee holds the caps: metal 0.30 at p95 and 0.75 at the peak, Lead · Design's terms of 2026-12-22 for a part that copies a named photo. Still parts share one `Scene` at their true heights.
 
-## Assets
+The rows run from the deepest layer to the top.
 
-- Pre-build kit: `spun_titanium_arc_rail`. Command: `cargo run --release -p asset-forge -- --lane cloud prebuild rattrapante_sector`.
-- Recipe: `tools/asset-forge/src/recipes/rattrapante_sector.rs`, registered, empty body.
-- Build: `cargo run --release -p asset-forge -- --lane cloud --masters rattrapante_sector build --set rattrapante_sector` under `gpu-lock run --lane cloud`.
-- Blender: the baton sprite, the pink-gold matcap, the rail render from the swatch. ComfyUI: one bespoke surface to be chosen at step 1b. Each visibly used, each with an `ASSETS.md` row.
-- Masters: `D:\FH6\dashes\rattrapante_sector\masters\`; Google Drive `FH6 WheelDash v2 - 4K Masters\rattrapante_sector\` is the fallback.
+| Part | Material and finish | Light and edge | Status | Check at 1:1 |
+|---|---|---|---|---|
+| Main plate, round the wheel | thin-ply carbon, broad soft dark grey bands on black (Lead · Design, 2026-12-22) | polished bevel at the opening, a sink round each screw | in the recipe, rendered in the test | the wheel lies deeper and takes the plate's shadow; no stripes |
+| Split-seconds wheel | hardened steel, one flat ring 0.146 of its radius wide, spun; two steel pins in polished sinks every 60 degrees | 180 teeth of 2 degrees cut into the ring; even light all round | in the recipe, rendered in the test | beside photo 03: a broad flat ring; no black between it and its teeth; no tooth longer than its pitch |
+| Column wheel | steel ratchet of 14 teeth; seven columns stand on it with flat polished tops; a still blued screw | each column's shadow falls on the ratchet | as above | you see two heights and two tooth counts |
+| Clamp arms, two | hardened steel, flat and grained along the arm, one curved piece each; the right one with a tail under the bar | polished bevel all round; 26 px or more wide at the jaw; a plain square nose as on photo 03 | as above | the bevel is a clean bright line at 3x, the grain follows the curve |
+| Clamp springs | thin polished steel blades, one to each arm (photos 03 and 12) | 2 to 3 px, high over the plate, each with its own shadow | as above | a bright hairline that presses on the arm |
+| Movement bar | brushed titanium with a hump for the ruby, blued screws | polished bevel; its shadow lies on the wheel; it fades to black at the envelope's edge | as above | it stands above the wheel and covers the hands' roots |
+| Ruby in its chaton | clear red dome, gold cup, three blued screws; it sits still in the bar (Lead · Design, 2026-12-22) | the studio's lights mirrored in the stone, its red on the cup's edge | as above | you can name the light in the stone |
+| Track | plain satin black flange, sloped, as on the RM 50-03 itself (Lead · Design, 2026-12-22) | a soft sheen; the rail's shadow falls on it | in the recipe | the slope and the step under the rail are visible |
+| Red sector | oxblood in the flange's material, in a sunk cell | a thin metal lip, darker at the edge | in the recipe | a filled cell, not a painted stripe |
+| Batons, double baton | rose gold, a roof: two long facets on a sharp ridge, hipped ends, upright walls, no flat top | lit facet about 7 times the dark one, fading along its length (photo 06: 0.71 to 0.10); a contact shadow | in the recipe, rendered in the test | beside photo 06 and still 04: one ridge line, a copper reflection |
+| Rail | grade-5 titanium with a satin crown and a polished lip, polished end cuts | a core that breaks up along the spun grain and fades to dark on both sides | in the recipe, rendered in the test | beside `02-natural-aluminium-G04351.png`: no even taupe band |
+| Lens setting | titanium frame as one satin bevel, a dark rebate inside | thin polished inner edge | in the recipe | the crystal reads as set into it |
+| Main hand | rose-gold lance, lume in a sunk surround | 21% of the width in gold on each side at the widest place (photo 06: 18%); its shadow follows the light | in the recipe | gold edge beside photo 06 |
+| Split hand, on top | blued steel | one thin blue-white line | in the recipe | blue at a glance, never black |
 
-## Penpot
-
-Page `07 · RattrapanteSector` in the master file ([PENPOT.md](../../../../../docs/design/PENPOT.md)). Page and board IDs: not recorded (no board yet). Export boards to `D:\FH6\dashes\rattrapante_sector\boards\`.
-
-## Review commands
-
-| Command | Lock lane |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster RattrapanteSector` (cockpit and hood) | build lane to compile, then `gpu.lock` |
-| `cargo test -p fh6-clusters rattrapante_sector` (goldens: WSL lavapipe only) | build lane; GPU on lavapipe |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane (no GPU) |
-| `VR="cargo run --release -p visual-review --"`; `$VR glance` on the four cockpit and four hood states with gear and speed zones | none (CPU) |
-| `$VR unwrap mockups/RattrapanteSector/02_mid_cruise.png --anchor cockpit --center 0,640 --radius <inner>,<outer> --from 215 --to 325` (12 o'clock is 270°; the pivot lies below the frame) to read the hand angles on the arc; `$VR annotate ... --protractor 0,640,<R>` | none |
-| `$VR sheet mockups/RattrapanteSector/sequence/frame_{39..50}.png ...` for the split, hold and snap; `$VR flash ... --frames 30-41`; `$VR motion` | none |
-| `$VR static` over the four cockpit states plus `sequence`, and the four hood states (rail, arc, unlit batons) | none |
-| `$VR tiles ... --zoom 3` on the pivot root, lens rim and hand tips (AHP12); `$VR cvd`; `$VR blind ... --mask <logo zone>` | none |
-| Live bench with `mock-udp` (`bmw_m4_cs`, then `parked`): `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster RattrapanteSector --stats --bench-seconds 60 --bench-out mockups/RattrapanteSector/live_bench.md` | `gpu.lock` (tell TJX first) |
-
-## Who to ask, and the asset gate (2026-12-09)
-
-| Problem or step | Ask |
-|---|---|
-| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
-| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
-| Penpot writers, seats or the MCP version | Tools · Penpot |
-| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
-| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
-| The ship board or this dash's row | Lead · Tracking |
-| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
-| Anything TJX must see | Lead · TJX desk |
-
-Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
-
-- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
-- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
-- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
+- **Light:** a still part has three renders, keys at -135, -160 and -110 degrees. A part that turns has five, with the key at five angles in its own frame, blended by `art::turning`. A wheel turns less than one period under an even ring of lights.
+- **The film's ruby:** `Part::dome` with `mat::jewel([0.42, 0.004, 0.022], 3.2, 7.8)` and `emit` [1.0, 0.006, 0.005]; without `emit` it glows white. Render it with `Passes { emission: true, .. }`.
+- **The lamps' own light:** `lamps_`, `inlay_` and `lume_` are the same parts lit by nothing but a lamp, cut into the pictures the code lays over the metal with Screen.
+- **Shadows:** a part h px above a surface throws its shadow about 1.28 h px away from the key light.
 
 ## Motion plan (IM1, 2026-12-22)
 
@@ -119,3 +87,28 @@ Rev-limiter lines that need no render:
 - **RL15** yes in code: 12 o'clock is `shift_rpm` and the stop is `limiter_rpm` of the live car, on no rounded scale end (tests in `geom.rs`).
 - **RL16**: the places of the numerals are tested; whether they read is answered on the renders of the four cars above.
 - **RL17** yes: with `no_shift_cue` neither the stages nor the coach run, and the limiter still lights (tests).
+
+## Reuse
+
+- `common::VirtualLight` and `TabularSpeed`; the kit's `Strobe::LIMITER` and `OpticalGlass`.
+- `common::face_light` (the driver's brightness for print and still metal) and `Strobe::limiter_light` (the driver's limiter style).
+- From `porsche_analog` on `main`: `readout.rs` (rest on the limiter), `feed_needle` and `RESUME_DT` in `mod.rs`, and `hardware.rs` (blend of the two nearest light renders).
+
+## Commands
+
+Run each through its lane (shared rules).
+
+```
+cargo test -p fh6-clusters rattrapante_sector
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters rattrapante_sector build --set rattrapante_sector
+cargo run --release -p preview-export -- --cluster RattrapanteSector --out D:\FH6\dashes\rattrapante_sector\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\RattrapanteSector\held_sequence --frames 45-71
+```
+
+## Gaps
+
+- `img::cap_highlights` is on this branch but not on `main`, and eight other branches hold it too: the merge must keep one version.
+- The hero library has no flat part whose chamfer has its own finish (`Part::extrude` has one material), no toothed ring and no ridged bar. This dash's v2 recipe has its own in `shape.rs` (`zoned`, `roof_bar`, `facet_bar`); other dashes with levers and wheels need the same.
+- The kit has no alpha mask. Code v2 covers the hands' roots with the movement bar and fades only what lies outside it.
+- `OpticalGlass` has no sector outline: the lens is a rendered sapphire whose reflection is added.

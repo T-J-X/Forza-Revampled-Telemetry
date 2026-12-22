@@ -1,86 +1,86 @@
 # RattrapanteSector: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: plates
+- The chat "Build RattrapanteSector dash" (Orchestrator · Hypercar) has been at work again since 2026-12-22 06:02 UTC: plate v2 to the film's bar, board v4 and code v2 beside it. Draft pull request #143.
+- On the branch, not on `main` (which holds the scaffold): the recipe of plate v2 with the movement as Lead · Design approved it (`f3f271ea`, 12:07 UTC), code v2 (`mod.rs`, `geom.rs`, `art.rs`, `motion.rs`, `catchup.rs`, `lights.rs`), and still plate v1.4 as the runtime files.
+- Lead · Design passed board v3 (R0, 2026-12-16) and answered the five questions about plate v2 on 2026-12-22 (`20261222-1040_open-rulings-2.md`, rows 125 to 129): carbon on the main plate only, the track stays plain satin black, the ruby stands still in the bar, a broad steel ring with 180 teeth and no gilt wheel, ticks in the red sector by the car. The redrawn movement: "yes, go on to board v4".
+- The cockpit's movement, plate and rail are rendered in a test (12:00 UTC); hands, lens frames and the hood stand in the local lane. Then board v4 is composed.
+- Code v2 loads the pictures of plate v2 by their new names, and those are not committed yet: two picture tests stay red until they are. All others pass (GitHub, `2628b29f`).
+- Code v1's GPU cost was 0.67 to 0.71 ms in the cockpit view, over the 0.5 ms budget. Code v2 draws the hardware only where a picture shows something; not measured yet. The goldens have not run.
+- The worktree has changed files of plate v1.5 under `assets/`, and the shared ledgers must stay out of any commit.
+- Needs: the 3070, then Penpot, then a look by Asset check and Lead · Design, then a panel seat.
+- These pages were rewritten on 2026-12-21 and checked against `00f3bc7e` on 2026-12-22. The old ones are in `D:\FH6\dashes\rattrapante_sector\archive\pages_2026-12-21\`.
 
-- Status on `main`: ☐ not started; `mod.rs` is the scaffold (`Scaffold::new`).
-- Research: the pre-research [RESEARCH.md](RESEARCH.md) of 2026-11-28; not yet checked by a dash thread.
-- Assets: the pre-build swatch `spun_titanium_arc_rail` on `main`; no bespoke asset; recipe registered, empty.
-- Board, code: none. Goldens: 8 scaffold goldens (cockpit and hood).
-- Thread, branch, pull request: none.
+## Next action
 
-## Audit 2026-12-01
+Board v4: compose both views from the test renders (`boards\v4\proto\board4.mjs`), judge them at 1:1 beside photos 03, 06 and 12 and film stills 02, 04 and 07, correct the recipe where a part falls short, and send Lead · Design the R0 request with the pre-check's output. Proof: the file in `D:\FH6\orchestrators\reviewers\requests\`.
 
-No findings recorded for this dash (`D:\FH6\audit\2026-12-01\findings.md` has no RattrapanteSector section). Its family pattern-setter `PorscheAnalog` was called "amater hour" by TJX on 2026-12-01 and is being reworked; read that audit section before the board.
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
+### 1. The shift, judged and held as a clamp does it
+Lane: a build slot
 
-## State on 2026-12-16
+The shift is judged by the point of the gear that was left, the held hand keeps its angle, the jaws shut on the capture's own frame and open one frame before the hand leaves, the teeth are sharp from the frame they are held, 2.4 degrees stay free at 12 o'clock, and `animating()` counts the light.
+Done when: each has a test at 60, 120 and 144 Hz; a shift at 7,750 rpm out of a gear with a point of 7,800 into one with 7,600 reads 50 early and the held angle does not move; the shift into top gear is scored; and the dash's tests, `dash_gates` and clippy pass on the head.
+- Done: yes (`2628b29f`, 2026-12-22; two picture tests wait for plate v2)
 
-- Thread: the chat "Build RattrapanteSector dash" (since 07:12 UTC, TJX "work"), branch `claude/dash-rattrapante_sector`, draft PR #143.
-- Board v3: R0 PASS (Lead · Design, 06:07), `D:\FH6\dashes\rattrapante_sector\boards\v3\`; it replaces the 15-baton chord and the linear 110° fan with the piecewise scale (idle −55°, shift 12 o'clock, limiter +20°).
-- The bespoke ComfyUI asset (item 5; corrected 2026-12-22): the thin-ply carbon of the movement's main plate and of the chapter track, after the Richard Mille RM 50-03 split-seconds chronograph. SDXL draws the ply texture over a layer map computed from this dash's own parts; Blender lights it through a fibre-direction map. It must read at 1:1. The earlier note that no ComfyUI asset is needed was wrong.
-- Blender plate v1.4 and sprites at f2f793ec: Asset check BACK on the rail crest only (plateau at 0.19), re-graded at knee 0.2 / ceiling 0.34 with dither (plate v1.5); everything else yes. Stage-4 look requested from Lead · Design.
-- Dash code v1 (item 8, first cut): `geom.rs` (board geometry, scale, envelope tests), `catchup.rs` (capture, ratio confirm, hold, snap, shot ring, with tests), `mod.rs` (draw).
+### 2. The compact box and the housing, drawn
+Lane: research, a review
 
-## What is left, in order
-
-### 1. Open the thread and keep a before
-Open with `DASH RattrapanteSector`, the task, the rule files and what done looks like; draft pull request with the first push. Render the scaffold (cockpit and hood) and keep both `02_mid_cruise` full frames.
-- Done when: the introduction is posted, the draft PR is open, the before renders are saved.
+Before the plate, so that one render run covers every view. The box keeps the split wheel and its clamp; the levers and the column wheel go (Lead · Design, 2026-12-22 07:40 UTC). `RESEARCH.md` on the branch has a draft of the housing since `2e540981` (09:42 UTC, section 11): a black opening 12 px outside the rail, with one 3 px chamfer. The draft plans no compact layout, because the full fan, scaled into the tightest car, keeps the gear at 77 px and the speed at 37. That is not what Lead · Design answered: settle it with them and with Orchestrator · Scrim & dash fit first.
+Done when: both exist, the gear is at least 168 and the speed at least 84 units high in the box, and Orchestrator · Scrim & dash fit says yes.
 - Done: no
 
-### 2. Check and extend the research (step 1)
-Check every point of RESEARCH.md; open the 13 photos at full size; measure the hand tails and counterweights; research the four unresearched references of §9 item 11; settle 12 o'clock = shift rpm in writing. Send the LIBRARY GAP lines to the coordinator.
-- Done when: RESEARCH.md carries each point confirmed or corrected and the five-golden notes, with `PorscheAnalog`'s audit findings named as what to avoid.
+### 3. The texture
+Lane: the 3070, a review
+
+One ComfyUI texture at 4096 px: the thin-ply carbon of the main plate (the recipe's `ply.rs`, seed 50031), as Lead · Design named it on 2026-12-22.
+Done when: at 1:1 it reads as its material with no repeat and no stripes, Asset check says PASS, and the recipe and seed are in the dash's `ASSETS.md`.
 - Done: no
 
-### 3. Reuse gate (step 1b)
-Run KPR1–KPR5; vet `spun_titanium_arc_rail` at 1:1; list the shared studies; pick the one bespoke ComfyUI asset.
-- Done when: the answers and the ComfyUI choice are in RESEARCH.md.
+### 4. Plate v2, to the film
+Lane: the 3070, a review
+
+Every view and the housing in one run, with the parts and checks of SKILLS.md. The recipe has the corrections: the baton is a roof with no flat, the steel wheel, its ring, teeth and pins and the ruby follow Lead · Design's answers, the arms are 26 px or more wide at the jaw, the right one has a tail, and each has its blade spring. Look at one draft at 1:1 beside the stills before the full run.
+Done when: a sheet of the plate beside film stills 02, 04 and 07 and photo 03 at the same size shows no flatter part, no key passes a p95 of 0.20 or a peak of 0.35, and Asset check says PASS. The recipe now goes to 0.30 and 0.75, Lead · Design's terms of 2026-12-22 for a part that copies a photo: they hold only for parts whose photo is named in board v4's R0.
 - Done: no
 
-### 4. Penpot board (step 2)
-On `07 · RattrapanteSector`: the fan at R 878 (or ±54.9°) in the cockpit and R ≤ 938 (or a narrower fan) in the hood; hands passing behind the sapphire lens; the catch-up as split, band fill, hold and snap; the shot group under the speed; the baton chord with its double centre baton; limiter; four states per view. Write the page and board IDs into README.md.
-- Done when: the board exists with four states per view and the catch-up steps, IDs recorded, exports in `D:\FH6\dashes\rattrapante_sector\boards\`.
+### 5. Board v4: one round for everything the driver sees
+Lane: Penpot, a review
+
+Board v3 shows "DRIVER", a test mark and km/h, and has no housing or compact box. Put plate v2 on the board at 1:1 and add a strip of the catch-up: capture, held, release, and one late shift.
+Done when: board v4 shows the plate at 1:1 beside the references, the Porsche logo and the name TJX readable at 1:1 in every view, mph, the lens as glass, the housing and the compact box; and Lead · Design gives R0 and passes stage 4.
 - Done: no
 
-### 5. ComfyUI asset (step 3)
-Make the chosen bespoke surface on the cloud lane, raw material words only; vet at 1:1.
-- Done when: the master is on the FH6 drive with an `ASSETS.md` row and its use on the board is named.
+### 6. Code to the board
+Lane: a build slot, the 3070
+
+Code v2 with the v2 sprites, the compact view and the motion plan of SKILLS.md. The split hand needs two shadow throws, one on the gold hand and one on the dial.
+Done when: every row of the motion plan is in the code with a test, the GPU cost is under 0.5 ms in both views, and the dash's tests, `dash_gates` and clippy pass on the head.
 - Done: no
 
-### 6. Blender hardware (step 4)
-Render the lume baton sprite (unlit and lit keys), the pink-gold matcap (if the board keeps the metal pairing), the blued-steel matcap (computed), the rail from the swatch and the pivot cap in `recipes/rattrapante_sector.rs`.
-- Done when: the runtime files are in `assets/clusters/rattrapante_sector/` with `ASSETS.md` rows, masters on the FH6 drive.
+### 7. Verify
+Lane: the 3070, WSL goldens
+
+Done when: the render passes the visual review in both views, the flash audit passes on the held sequence (27 limiter frames) with nothing but the double baton flashing, the catch-up sequence is whole, the live bench is inside the budget active, parked and dimmed, and the goldens match twice on WSL lavapipe.
 - Done: no
 
-### 7. First build and direction check (step 5)
-First build with the rendered rail, hands and batons at full strength and the data roughed in; post it; run the DC review and post `DIRECTION CHECK RattrapanteSector`.
-- Done when: the decision and findings are in the handover draft.
+### 8. Handover, closing review, panel, merge
+Lane: a review, a panel seat, a build slot
+
+The shared `tools/asset-forge/src/img.rs` is as on `main` again (`8ba58e33`); keep it so.
+Done when: every closing line is answered, orch-hypercar has run the six-lead panel, each confirmed finding is fixed or reported, and `MERGED RattrapanteSector` is posted.
 - Done: no
 
-### 8. Build (step 6)
-Implement the piecewise scale (idle → shift on −55° → 0°, shift → max on 0° → +20°), the capture on the forward gear edge with the previous frame's rpm, confirmation by the rpm drop matching k_{g+1} ÷ k_g within 15%, the live [f32; 10] table, the 1.2 s hold and `snap` catch-up, the [f32; 5] shot ring, the optional downshift rev-match, the split-hand role fallback, the sapphire lens through `OpticalGlass`. No capture into or out of R and N, on |g| > 3 or airborne; EVs hide the coach.
-- Done when: unit tests assert the values listed in AGENTS.md "Done means".
-- Done: no
+## While you wait
 
-### 9. Verify (step 7)
-`preview-export` for both views (GPU under 0.5 ms; brief estimate 0.12 ms), goldens on WSL lavapipe twice, parked/dimmed cost, `dash_gates` with the updated matrix row (gear edges, clutch, speed, g_lat), clippy, rustfmt, the live bench against a scaffold baseline. Log the clutch byte across automatic and manual shifts if check C allows.
-- Done when: every number and output is in the handover.
-- Done: no
+- Write the drawing code for the v2 pictures in a scratch copy, not on the branch: the parts out of Blender and every glow on them wait for stage 4 ([the shared rules](../AGENTS.md)).
+- Prepare the evidence sheets: stills 02, 04 and 07 and photos 03, 06 and 12, cropped to the size of our parts, so that only our crop has to be dropped in.
 
-### 10. Product page and handover (steps 8 and 9)
-Generate `mockups/RattrapanteSector/index.html`; write `HANDOVER.md` with the departures (lens physics, hood radius, 12 o'clock, scale density, `snap` spring, split hand on top, roles or metals, lume on the main hand, clutch, late band).
-- Done when: `HANDOVER.md` exists with every template section.
-- Done: no
+## Open questions
 
-### 11. Closing review, panel and merge (step 10)
-Walk the checklist, run the review skills once each, the six-lead panel (`hmi-design-director` on hat 3B) and the checker; fix confirmed findings; post `REVIEW PANEL RattrapanteSector`; merge by AGENTS.md rule 16.
-- Done when: the Done rule holds on `origin/main`.
-- Done: no
-
-## Review loop (2026-12-09)
-
-One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+| Question | Who answers | Since |
+|---|---|---|
+| Is a compact layout needed at all? In the tightest car the full layout keeps the gear at 77 px and the speed at 37; the ruled compact box has 74 and 37 | Lead · Design with Orchestrator · Scrim & dash fit | goes with board v4 |
