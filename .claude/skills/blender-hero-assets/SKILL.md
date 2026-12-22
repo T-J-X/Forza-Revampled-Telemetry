@@ -138,7 +138,7 @@ and sizes in px; the look stays your dash's own.
 ```rust
 let plate = Plate::new(outline, 20.0)                         // border rolled 7 px, face crowned 4 px
     .opening(Outline::rounded(&traced, 9.0), EdgeSpec::opening(10.0)); // the hole one sees through
-s.add(Part::machined("casting", 0.0, &plate, [satin.clone(), ledge, satin.clone(), wall, satin])?);
+s.add(Part::machined("casting", 0.0, &plate, &[satin.clone(), ledge, satin.clone(), wall, satin])?);
 s.add(Part::rim("tach_rim", at, 12.0, Rim::new(226.0, 250.0), rim_metals));
 s.rig = Rig::hero(span, -135.0).surround(span);
 s.rig.exposure = -4.5; // -3 only for a named real part whose highlights may reach 0.75
@@ -150,6 +150,27 @@ s.rig.exposure = -4.5; // -3 only for a named real part whose highlights may rea
   says which one.
 - `geom::cast` sculpts any other body from a distance field and a height; it is not for cut edges.
 - Proof: `asset-forge hero-proof machined_edge <dir>`.
+
+### Lettering and scales in the metal (`hero/lettering.rs`)
+
+Text laid over a finished render reads as a sticker. Cut it, or let it stand proud:
+
+```rust
+let face = Face::new("Barlow Semi Condensed", 600)?;           // a family and weight of assets/fonts
+let dial = Dial { at, from: -120.0, to: 120.0 };               // degrees clockwise from 12
+let mut marks = dial.ticks([108.0, 116.0], 1.6, 40);
+marks.extend(dial.numerals(86.0, 17.0, &["0", "50", "100"]));
+marks.push(Mark::ring("CRAFTED", at, 110.0, 180.0, 11.0));     // curved, upright on both halves
+let plate = plate.engraved(face.draw(&marks)?, Cut::Vee(1.1)); // then a sixth material: the ink
+let raised = face.draw(&[Mark::word("KM/H", at, 30.0)])?.raised(|x, y| plate.face(x, y), 1.6, 0.5);
+```
+
+- `Cut::Vee` is a graver's cut: its flanks mirror `Rig::surround`, so light draws the letters.
+  `Cut::Flat` has a floor and upright walls: give the ink an enamel for a filled letter.
+- `size` is the font size; words are centred on the middle of their capitals. Read the size and the
+  place off the real part at 4x, not by eye.
+- A family, a weight or a letter that the pack lacks is refused, never replaced.
+- Proof: `asset-forge hero-proof lettering <dir>`.
 
 ### Lenses and the light they throw (`hero/lens.rs`)
 

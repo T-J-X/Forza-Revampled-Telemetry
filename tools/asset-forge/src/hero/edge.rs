@@ -17,9 +17,11 @@
 //!
 //! The bands are swept along the outline, so a facet always runs with the edge. (Cut out of a
 //! grid instead, the edges came out beaded at 0.6 px a cell and saw-toothed at 1 px.)
-use super::geom::{cast, smin, Mesh, Outline, Profile};
+use super::geom::{cast_cells, Mesh, Outline, Profile};
+use super::lettering::{fine, Cut, Lettering};
 use crate::error::{tool_err, Result};
 use crate::img::smoothstep;
+use std::collections::BTreeSet;
 use std::f32::consts::{FRAC_PI_2, PI};
 
 /// Slot of the rolled lip.
@@ -32,6 +34,8 @@ pub const LAND: u8 = 2;
 pub const WALL: u8 = 3;
 /// Slot of the face.
 pub const FACE: u8 = 4;
+/// Slot of the lettering cut into the face, for a plate that has some.
+pub const INK: u8 = 5;
 
 /// Where the land starts to rise, where its metal starts, where it is up, and where it drops to
 /// the hole: shares of the way from the end of the roll to the hole (reference 02, Bugatti
@@ -41,6 +45,8 @@ const LAND_AT: [f32; 4] = [0.5, 0.5417, 0.75, 0.79];
 const FOOT: f32 = 74.0;
 /// Grid step of a plate's face (px): it only carries the crown, a slope of a few degrees.
 const FACE_STEP: f32 = 2.0;
+/// Round lettering every cell of the face is cut this many times across and down (0.25 px a cell).
+const FINER: usize = 8;
 /// How far the face runs on under the edges, and how far it lies below them there (px), so that no
 /// gap can open between the two.
 const UNDER: [f32; 2] = [0.6, 0.02];
@@ -373,6 +379,8 @@ pub struct Plate {
     pub crown: [f32; 2],
     /// Height of the face at its edges.
     pub thick: f32,
+    /// Lettering cut into the face.
+    pub words: Option<(Lettering, Cut)>,
 }
 
 impl Plate {
@@ -386,6 +394,7 @@ impl Plate {
             openings: Vec::new(),
             crown: [4.0, 30.0],
             thick,
+            words: None,
         }
     }
 
@@ -410,12 +419,19 @@ impl Plate {
         self
     }
 
+    /// With lettering cut into its face. The plate then has a sixth slot, [`INK`].
+    #[must_use]
+    pub fn engraved(mut self, words: Lettering, cut: Cut) -> Self {
+        self.words = Some((words, cut));
+        self
+    }
+
     /// Px from `(x, y)` to where the nearest edge begins, positive on the flat face.
-    fn inside(&self, x: f32, y: f32, blend: f32) -> f32 {
+    fn inside(&self, x: f32, y: f32) -> f32 {
         self.openings
             .iter()
             .map(|(o, e)| -o.inner(x, y) - e.width)
-            .fold(self.outline.inner(x, y) - self.border.width, |a, b| smin(a, b, blend))
+            .fold(self.outline.inner(x, y) - self.border.width, f32::min)
     }
 
     /// Height of the face at `(x, y)` (px over the plate's base).
@@ -425,11 +441,30 @@ impl Plate {
         if rise == 0.0 || run <= 0.0 {
             return self.thick;
         }
-        // Blended, so the crown has no crease half way between two openings.
-        self.thick + rise * smoothstep(0.0, run, self.inside(x, y, run * 0.5).max(0.0))
+        self.thick + rise * smoothstep(0.0, run, self.room(x, y))
     }
 
-    /// The mesh, with the slots [`LIP`] to [`FACE`].
+    /// Px of face round `(x, y)`, for the crown: as [`Self::inside`], but without its creases half way
+    /// between two edges and down the diagonal of a corner.
+    fn room(&self, x: f32, y: f32) -> f32 {
+        let near = self.inside(x, y);
+        // The smooth distance is never under 0.6 of the real one, so the crown is flat from here on.
+        if near <= 0.0 || near > 2.0 * self.crown[1] + self.border.width {
+            return near.max(0.0);
+        }
+        let holes = self.openings.iter().map(|(o, e)| (o, e.width));
+        let mut pull = 0.0;
+        for (o, width) in std::iter::once((&self.outline, self.border.width)).chain(holes) {
+            let d = o.feel(x, y) - width;
+            if d <= 0.0 {
+                return 0.0;
+            }
+            pull += d.powi(-3);
+        }
+        pull.cbrt().recip()
+    }
+
+    /// The mesh, with the slots [`LIP`] to [`FACE`], and [`INK`] when it has lettering.
     pub fn mesh(&self) -> Result<Mesh> {
         let mut mesh = Mesh {
             smooth: true,
@@ -457,15 +492,90 @@ impl Plate {
             }
         }
         let (x0, y0, x1, y1) = self.outline.bounds();
-        mesh.join(cast(
-            [x0, y0, x1, y1],
-            FACE_STEP,
-            None,
-            |x, y| self.inside(x, y, 0.0) + UNDER[0],
-            |x, y, d| self.face(x, y) - if d < 2.0 * UNDER[0] { UNDER[1] } else { 0.0 },
+        let origin = [x0, y0];
+        let count = |a: f32, b: f32| ((b - a) / FACE_STEP).ceil().max(1.0) as usize;
+        let (nx, ny) = (count(x0, x1), count(y0, y1));
+        let room = |x: f32, y: f32| self.inside(x, y) + UNDER[0];
+        let top = |x: f32, y: f32, d: f32| self.face(x, y) - if d < 2.0 * UNDER[0] { UNDER[1] } else { 0.0 };
+        // Near lettering the face has finer cells; both share the borders of the big ones.
+        let near = self
+            .words
+            .as_ref()
+            .map(|(w, _)| w.blocks(origin, FACE_STEP))
+            .unwrap_or_default();
+        let plain = (0..ny)
+            .flat_map(|j| (0..nx).map(move |i| (i, j)))
+            .filter(|c| !near.contains(c));
+        mesh.join(cast_cells(origin, FACE_STEP, plain, None, room, top, |_, _, _| FACE));
+        if let Some((words, cut)) = &self.words {
+            // They reach one big cell further than the big ones leave open. So the big cells run on
+            // underneath, and are shaded right up to the seam: with a seam edge to edge, a crowned face
+            // showed the finer patch as a faint rectangle.
+            let wide: BTreeSet<(usize, usize)> = near
+                .iter()
+                .flat_map(|&(i, j)| (0..9).map(move |k| (i + k % 3, j + k / 3)))
+                .filter(|c| c.0 > 0 && c.1 > 0)
+                .map(|(i, j)| (i - 1, j - 1))
+                .collect();
+            self.engrave(&mut mesh, words, *cut, &fine(&wide, FINER))?;
+        }
+        Ok(mesh)
+    }
+
+    /// Cuts `words` into the face: `cells` are the fine cells round them.
+    fn engrave(&self, mesh: &mut Mesh, words: &Lettering, cut: Cut, cells: &[(usize, usize)]) -> Result<()> {
+        let fault = |why: &str| Err(tool_err("machined plate", format!("its lettering {why}")));
+        if cut.depth() <= 0.0 || cut.depth() >= self.thick {
+            return fault("is not cut at all, or right through the plate");
+        }
+        let (x0, y0, ..) = self.outline.bounds();
+        let (origin, step) = ([x0, y0], FACE_STEP / FINER as f32);
+        let mut floor = f32::MAX;
+        for &(i, j) in cells {
+            let (x, y) = (x0 + (i as f32 + 0.5) * step, y0 + (j as f32 + 0.5) * step);
+            if words.inside(x, y) > 0.0 {
+                if self.inside(x, y) < 0.0 {
+                    return fault("runs into an edge, or off the plate");
+                }
+                floor = floor.min(self.face(x, y) - cut.depth());
+            }
+        }
+        if floor == f32::MAX {
+            return fault("lies off the plate");
+        }
+        // An upright wall ends just under the floor, and the floor runs on under the wall.
+        let flat = matches!(cut, Cut::Flat(_));
+        let (wall, on) = if flat {
+            (Some((floor - 0.2, INK)), 0.2)
+        } else {
+            (None, 0.0)
+        };
+        let grid = || cells.iter().copied();
+        // A hair over the big cells, level where an edge begins, and under the edge from there on.
+        let top = |x: f32, y: f32| {
+            let room = self.inside(x, y);
+            let lift = UNDER[1] * smoothstep(0.0, 4.0, room.max(0.0)) + 0.05 * room.min(0.0);
+            self.face(x, y) + lift
+        };
+        mesh.join(cast_cells(
+            origin,
+            step,
+            grid(),
+            wall,
+            |x, y| (self.inside(x, y) + UNDER[0]).min(-words.inside(x, y)),
+            |x, y, _| top(x, y),
             |_, _, _| FACE,
         ));
-        Ok(mesh)
+        mesh.join(cast_cells(
+            origin,
+            step,
+            grid(),
+            None,
+            |x, y| words.inside(x, y) + on,
+            |x, y, d| top(x, y) - cut.at(d),
+            |_, _, _| INK,
+        ));
+        Ok(())
     }
 
     /// True when a point `p` on the outline `o` has less than `width` px of metal to the edge of
@@ -712,6 +822,80 @@ mod tests {
         assert!(top > 23.0 && top < 24.01, "the crown rises 4 px: {top}");
         // A 1440 x 560 px cockpit plate keeps its scene file at a few MB.
         assert!(m.faces.len() < 40_000, "{} faces", m.faces.len());
+    }
+
+    #[test]
+    fn lettering_is_cut_into_the_face_and_leaves_no_gap() {
+        use super::super::lettering::{Face, Mark};
+        let face = Face::new("Barlow Semi Condensed", 600).unwrap();
+        let words = face
+            .draw(&[
+                Mark::word("HO", [0.0, 0.0], 24.0),
+                Mark::ring("1/250", [0.0, 0.0], 30.0, 180.0, 9.0),
+            ])
+            .unwrap();
+        let blank = Plate::new(Outline::rrect(0.0, 0.0, 130.0, 100.0, 12.0, 8), 10.0);
+        for cut in [Cut::Vee(1.0), Cut::Flat(0.8)] {
+            let p = blank.clone().engraved(words.clone(), cut);
+            let m = p.mesh().unwrap();
+            assert_eq!(m.faces.len(), m.mats.len());
+            let mut ink = 0;
+            for i in 0..75 {
+                for j in 0..80 {
+                    let (x, y) = (-18.0 + 0.487 * i as f32, -10.0 + 0.613 * j as f32);
+                    let (z, slot) = seen(&m, x, y).unwrap_or((f32::NAN, 9));
+                    let d = words.inside(x, y);
+                    if d.abs() < 0.08 {
+                        assert!(z.is_finite(), "a gap at ({x}, {y})");
+                        continue;
+                    }
+                    let want = p.face(x, y) - if d > 0.0 { cut.at(d) } else { 0.0 };
+                    assert!((z - want).abs() < 0.14, "({x}, {y}), {d} px in: {z}, not {want}");
+                    assert_eq!(slot, if d > 0.0 { INK } else { FACE }, "({x}, {y})");
+                    ink += usize::from(d > 0.0);
+                }
+            }
+            assert!(ink > 400, "{ink}");
+            assert!(m.faces.len() < 60_000, "{} faces", m.faces.len());
+        }
+        let say = |p: Plate| p.mesh().map_or_else(|e| e.to_string(), |_| "cut".into());
+        assert!(say(blank.clone().engraved(words.clone(), Cut::Flat(12.0))).contains("right through"));
+        let off = face.draw(&[Mark::word("H", [60.0, 0.0], 24.0)]).unwrap();
+        assert!(say(blank.clone().engraved(off, Cut::Vee(1.0))).contains("runs into an edge"));
+        let far = face.draw(&[Mark::word("H", [-400.0, 0.0], 24.0)]).unwrap();
+        assert!(say(blank.engraved(far, Cut::Vee(1.0))).contains("off the plate"));
+    }
+
+    #[test]
+    fn a_crown_has_no_crease() {
+        // Corners tighter than the crown is wide, and an opening near the border: both used to leave a
+        // line where the nearest edge changes.
+        let p = Plate::new(Outline::rrect(0.0, 0.0, 268.0, 268.0, 22.0, 12), 12.0).opening(
+            Outline::rrect(60.0, -50.0, 60.0, 50.0, 10.0, 8),
+            EdgeSpec::opening(10.0),
+        );
+        for (from, to) in [
+            ([90.0_f32, 124.0], [124.0_f32, 90.0]),
+            ([-124.0, -80.0], [-80.0, -124.0]),
+            ([102.0, -50.0], [125.0, -50.0]),
+            ([-110.0, 20.0], [110.0, 20.0]),
+        ] {
+            let len = (to[0] - from[0]).hypot(to[1] - from[1]);
+            let n = (len / 0.5) as usize;
+            let z: Vec<f32> = (0..=n)
+                .map(|k| k as f32 / n as f32)
+                .map(|t| p.face(from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t))
+                .collect();
+            let bend = z
+                .windows(3)
+                .map(|w| (w[0] - 2.0 * w[1] + w[2]).abs() / 0.25)
+                .fold(0.0, f32::max);
+            assert!(bend < 0.05, "{from:?} to {to:?}: bends by {bend} a px");
+            assert!(z.iter().all(|z| (12.0..=16.0).contains(z)));
+        }
+        // Along a straight side it is still the crown that was asked for.
+        assert!((p.face(-134.0 + 7.0 + 15.0, 20.0) - 14.0).abs() < 0.15);
+        assert!((p.face(-40.0, 40.0) - 16.0).abs() < 0.01);
     }
 
     #[test]

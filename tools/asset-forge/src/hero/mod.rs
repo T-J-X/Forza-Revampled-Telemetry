@@ -16,6 +16,7 @@
 //! - [`edge`]: the machined edge (lip, ledge, land, wall), cut into a plate or turned as a rim.
 //! - [`hand`]: hands and needles, lit from all round.
 //! - [`lens`]: lenses, lamp caps and stones, unlit and as a light layer.
+//! - [`lettering`]: words and scales cut into the metal or standing proud of it.
 //! - [`part`]: bezels, faces, rings, crystals, domes, housings, needles, stitches.
 //! - [`bpy`]: the Blender side, a Rust string constant.
 //! - [`sdxl`] and [`texture`]: ComfyUI graphs (txt2img, refiner, ControlNet, seamless, detail
@@ -27,6 +28,7 @@ pub mod frame;
 pub mod geom;
 pub mod hand;
 pub mod lens;
+pub mod lettering;
 pub mod mat;
 pub mod part;
 pub mod rig;

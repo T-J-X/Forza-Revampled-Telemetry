@@ -62,9 +62,9 @@ pub fn run(paths: &Paths, cpu_ok: bool) -> Result<()> {
 /// The proof renders (`asset-forge hero-proof <name> <out_dir>`), 256 samples, the hero rig: five
 /// cookbook materials, each on the part it is made for, 4096 × 4096, rest key; and the machined edge,
 /// 512 px of a dash at 4x under all three light keys ([`SWUNG`]); and the lens set, unlit under the
-/// three keys and as a light pass ([`LENSES`]); and three hands with the light from three sides
-/// ([`HANDS`]).
-pub const PROOFS: [&str; 8] = [
+/// three keys and as a light pass ([`LENSES`]); three hands with the light from three sides
+/// ([`HANDS`]); and a dial with cut and raised lettering ([`LETTERS`]).
+pub const PROOFS: [&str; 9] = [
     "polished_bezel",
     "sunray_dial",
     "knurled_crown",
@@ -73,6 +73,7 @@ pub const PROOFS: [&str; 8] = [
     SWUNG,
     LENSES,
     HANDS,
+    LETTERS,
 ];
 
 /// The proof that is also rendered at both swing keys: an edge has to be judged as the light moves.
@@ -83,6 +84,9 @@ const LENSES: &str = "lens_set";
 
 /// The proof whose light goes round: a hand's flanks have to swap.
 const HANDS: &str = "hand_set";
+
+/// The proof of lettering that is in the metal.
+const LETTERS: &str = "lettering";
 
 /// Local px across the proof frame; the output is 4096 px, so 4 output px per local px.
 const PROOF_SPAN: f32 = 1024.0;
@@ -230,6 +234,7 @@ fn proof_scene(name: &str) -> Option<(super::Scene, &'static str)> {
         SWUNG => (machined_edge().ok()?, "Part::machined with a traced opening (EdgeSpec::opening 10 px), a rolled border and a 4 px crown in satin aluminium [0.84, 0.88, 0.95] at 0.30 (ledge brushed at 0.34, walls matte black); Part::rim r 74-98 with a polished lip at 0.15 round a dark dial; a 5 px screen frame with EdgeSpec::lip at 0.20; Rig::hero with Rig::surround at -3 stops"),
         LENSES => (lens_proof(false).ok()?, "LensSpec::new in one Plate, a row each of smoked (r 20, 84x22 bar, hexagon 24), clear over a reflector (r 24, 76x28 pill, hexagon 24) and stone lenses (ruby r 16, sapphire drop, emerald r 9), domes 0.3 of the half width, seats 0.4 of it (10 px at most), in satin aluminium at 0.30; Rig::hero with Rig::surround at -4.5 stops; light/ is the light pass, a channel per row"),
         HANDS => (hand_proof().ok()?, "HandSpec three times on a dark spun dial: a needle 180 px long and 9 wide with a painted tip, an open baton 200 px long and 14 wide with a lume inlay, and a dauphine 170 px long and 18 wide in polished steel; hand::studio at -3 stops, the light at -135, -45 and 45 deg (beauty_0 to beauty_2)"),
+        LETTERS => (letter_proof().ok()?, "A plate of 272 px in satin aluminium (0.30) with Barlow Semi Condensed 600: a scale of 41 ticks and seven numerals of 17 px and a word of 11 px on the ring, all cut with Cut::Vee(1.1); a word of 30 px raised by 1.6 px in polished steel; a second plate with a word of 15 px cut with Cut::Flat(0.7) and filled with white enamel; Rig::hero with Rig::surround at -3 stops"),
         _ => return None,
     };
     Some((s, recipe))
@@ -286,7 +291,7 @@ fn machined_edge() -> Result<super::Scene> {
         "casting",
         0.0,
         &plate,
-        [satin.clone(), ledge.clone(), satin.clone(), wall.clone(), satin.clone()],
+        &[satin.clone(), ledge.clone(), satin.clone(), wall.clone(), satin.clone()],
     )?);
     s.add(Part::rim(
         "rim",
@@ -311,7 +316,7 @@ fn machined_edge() -> Result<super::Scene> {
         "frame",
         0.0,
         &ring,
-        [frame.clone(), ledge, frame.clone(), wall, frame],
+        &[frame.clone(), ledge, frame.clone(), wall, frame],
     )?);
     Ok(s)
 }
@@ -369,11 +374,83 @@ fn lens_proof(lit: bool) -> Result<super::Scene> {
         "plate",
         0.0,
         &plate,
-        [satin.clone(), ledge, satin.clone(), wall, satin],
+        &[satin.clone(), ledge, satin.clone(), wall, satin],
     )?);
     for p in glass {
         s.add(p);
     }
+    Ok(s)
+}
+
+/// Lettering the three ways it is made: cut by a graver, raised, and etched and filled.
+fn letter_proof() -> Result<super::Scene> {
+    use super::edge::Plate;
+    use super::frame::Frame;
+    use super::geom::Outline;
+    use super::lettering::{Cut, Dial, Face, Mark};
+    use super::mat::{self, metal};
+    use super::part::Part;
+    use super::rig::{Rig, SWING};
+    let mut s = super::Scene::new(LETTERS, Frame::rect(-136.0, -136.0, 272.0, 272.0).scaled(4.0));
+    s.rig = Rig::hero(272.0, SWING[0]).surround(272.0);
+    s.rig.exposure = -3.0;
+    let face = Face::new("Barlow Semi Condensed", 600)?.spaced(0.04);
+    let dial = Dial {
+        at: [0.0, 10.0],
+        from: -120.0,
+        to: 120.0,
+    };
+    let mut marks = Vec::new();
+    for (k, tick) in dial.ticks([108.0, 116.0], 1.6, 40).into_iter().enumerate() {
+        marks.push(if k % 10 == 0 {
+            let share = k as f32 / 40.0;
+            Mark::line(dial.point(share, 102.0), dial.point(share, 116.0), 2.4)
+        } else {
+            tick
+        });
+    }
+    marks.extend(dial.numerals(86.0, 17.0, &["0", "50", "100", "150", "200", "250", "300"]));
+    marks.push(Mark::ring("CRAFTED", dial.at, 110.0, 180.0, 11.0));
+    let plate =
+        Plate::new(Outline::rrect(0.0, 0.0, 268.0, 268.0, 22.0, 12), 12.0).engraved(face.draw(&marks)?, Cut::Vee(1.1));
+    let satin = mat::machined_alu()
+        .color([0.84, 0.88, 0.95])
+        .rough(0.3)
+        .named("letter_satin");
+    let wall = mat::matte([0.004, 0.004, 0.005]);
+    let bands = |ink: mat::Mat| {
+        [
+            satin.clone(),
+            satin.clone(),
+            satin.clone(),
+            wall.clone(),
+            satin.clone(),
+            ink,
+        ]
+    };
+    s.add(Part::machined(
+        "plate",
+        0.0,
+        &plate,
+        &bands(satin.clone().rough(0.2).named("letter_cut")),
+    )?);
+    let raised = face.draw(&[Mark::word("KM/H", [0.0, 0.0], 30.0)])?;
+    s.add(Part::mesh(
+        "raised",
+        [0.0, 0.0],
+        0.0,
+        raised.raised(|x, y| plate.face(x, y), 1.6, 0.5),
+        vec![mat::polished(metal::STEEL).rough(0.12).named("letter_steel")],
+    ));
+    let tag = Plate::new(Outline::rrect(0.0, 42.0, 78.0, 26.0, 6.0, 8), 19.0)
+        .crowned(0.0, 0.0)
+        .engraved(face.draw(&[Mark::word("1/250", [0.0, 42.0], 15.0)])?, Cut::Flat(0.7));
+    s.add(Part::machined(
+        "tag",
+        0.0,
+        &tag,
+        &bands(mat::enamel([0.85, 0.85, 0.82]).named("letter_paint")),
+    )?);
     Ok(s)
 }
 
@@ -436,7 +513,7 @@ pub fn proof(paths: &Paths, name: &str, out_dir: &std::path::Path) -> Result<()>
     })?;
     s.samples = 256;
     s.passes = Passes {
-        swing: [SWUNG, LENSES, HANDS].contains(&name),
+        swing: [SWUNG, LENSES, HANDS, LETTERS].contains(&name),
         ..Passes::BEAUTY
     };
     if !s.passes.swing {

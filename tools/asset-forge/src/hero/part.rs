@@ -181,9 +181,17 @@ impl Part {
     }
 
     /// A plate cut the way a machine leaves it ([`super::edge`]): a crowned face, a rolled border and
-    /// openings with a lip, a ledge, a land and a wall. Slots: lip, ledge, land, wall, face. Refuses
-    /// a plate whose edges do not fit it.
-    pub fn machined(name: &str, z: f32, plate: &Plate, mats: [Mat; 5]) -> Result<Self> {
+    /// openings with a lip, a ledge, a land and a wall. Slots: lip, ledge, land, wall, face, and ink
+    /// for a plate with lettering. Refuses a plate whose edges do not fit it.
+    pub fn machined(name: &str, z: f32, plate: &Plate, mats: &[Mat]) -> Result<Self> {
+        let slots = 5 + usize::from(plate.words.is_some());
+        if mats.len() != slots {
+            let why = format!(
+                "{name} has {} materials for {slots} slots (lip, ledge, land, wall, face, and ink with lettering)",
+                mats.len()
+            );
+            return Err(crate::error::tool_err("machined plate", why));
+        }
         Ok(Self::mesh(name, [0.0, 0.0], z, plate.mesh()?, mats.to_vec()))
     }
 

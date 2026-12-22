@@ -416,6 +416,41 @@ impl Outline {
         }
     }
 
+    /// Px to the border as the whole outline makes itself felt at `(x, y)`: the distance to a lone
+    /// straight side, and less near a corner or between two sides. Smooth on either side of the
+    /// border, where the distance to the nearest side has a crease half way between two sides, which
+    /// a polished face shows as a line. (The pull of a side falls off with the fourth power.)
+    #[must_use]
+    pub fn feel(&self, x: f32, y: f32) -> f32 {
+        let mut pull = 0.0_f64;
+        for (k, a) in self.points.iter().enumerate() {
+            let b = self.points[(k + 1) % self.points.len()];
+            let [ax, ay, bx, by] = [a[0] - x, a[1] - y, b[0] - x, b[1] - y].map(f64::from);
+            let (dx, dy) = (bx - ax, by - ay);
+            // Not hypot: that call alone made a cockpit plate take seconds.
+            let len = (dx * dx + dy * dy).sqrt();
+            if len < 1e-9 {
+                continue;
+            }
+            let mid = (0.5 * (ax + bx)).powi(2) + (0.5 * (ay + by)).powi(2);
+            if len * len < 0.01 * mid {
+                pull += len / (mid * mid);
+                continue;
+            }
+            // The integral of ds / (h^2 + s^2)^2 along the side, h px off its line.
+            let (s0, s1) = ((ax * dx + ay * dy) / len, (bx * dx + by * dy) / len);
+            let h = ((ax * dy - ay * dx) / len).abs();
+            pull += if s0 * s1 > 0.0 && h < 0.02 * s0.abs().min(s1.abs()) {
+                (s0.powi(-3) - s1.powi(-3)).abs() / 3.0
+            } else {
+                let h = h.max(1e-6);
+                let part = |s: f64| s / (2.0 * h * h * (h * h + s * s)) + (s / h).atan() / (2.0 * h.powi(3));
+                part(s1) - part(s0)
+            };
+        }
+        (std::f64::consts::FRAC_PI_2 / pull.max(1e-30)).cbrt() as f32
+    }
+
     /// A rounded rectangle centred on `(cx, cy)`.
     #[must_use]
     pub fn rrect(cx: f32, cy: f32, w: f32, h: f32, r: f32, segs: usize) -> Self {
@@ -609,72 +644,87 @@ pub fn cast(
         ((x1 - x0) / step).ceil().max(1.0) as usize,
         ((y1 - y0) / step).ceil().max(1.0) as usize,
     );
-    let at = |i: usize, j: usize| [x0 + i as f32 * step, y0 + j as f32 * step];
-    let id = |(i, j): (usize, usize)| j * (nx + 1) + i;
-    let d: Vec<f32> = (0..=ny)
-        .flat_map(|j| (0..=nx).map(move |i| at(i, j)))
-        .map(|[x, y]| on_border(field(x, y), step))
-        .collect();
+    let cells = (0..ny).flat_map(|j| (0..nx).map(move |i| (i, j)));
+    cast_cells([x0, y0], step, cells, wall, field, height, slot)
+}
+
+/// [`cast`] over chosen cells of a grid only: columns and rows of `step` px from `origin`.
+pub(super) fn cast_cells(
+    origin: [f32; 2],
+    step: f32,
+    cells: impl IntoIterator<Item = (usize, usize)>,
+    wall: Option<(f32, u8)>,
+    field: impl Fn(f32, f32) -> f32,
+    height: impl Fn(f32, f32, f32) -> f32,
+    slot: impl Fn(f32, f32, f32) -> u8,
+) -> Mesh {
+    let [x0, y0] = origin;
+    let at = |(i, j): (usize, usize)| [x0 + i as f32 * step, y0 + j as f32 * step];
+    // How far inside each grid corner lies, worked out once.
+    let mut known: HashMap<(usize, usize), f32> = HashMap::new();
     let mut mesh = Mesh {
         smooth: true,
         ..Mesh::default()
     };
     // A vertex is a grid corner (a, a), or where the border crosses the grid line (a, b), a < b.
-    let mut index: HashMap<(usize, usize), u32> = HashMap::new();
+    let mut index: HashMap<[(usize, usize); 2], u32> = HashMap::new();
     // A wall has its own top vertices, so its shading never smears over the border.
     let mut walls: HashMap<u32, [u32; 2]> = HashMap::new();
-    let mut add = |verts: &mut Vec<[f32; 3]>, key: (usize, usize), v: [f32; 3]| -> u32 {
+    let mut add = |verts: &mut Vec<[f32; 3]>, key: [(usize, usize); 2], v: [f32; 3]| -> u32 {
         *index.entry(key).or_insert_with(|| {
             verts.push(v);
             (verts.len() - 1) as u32
         })
     };
-    for j in 0..ny {
-        for i in 0..nx {
-            let c = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)];
-            if c.iter().all(|&g| d[id(g)] <= 0.0) {
-                continue;
-            }
-            let mut poly: Vec<(u32, bool)> = Vec::with_capacity(6);
-            for k in 0..4 {
-                let (p, q) = (c[k], c[(k + 1) % 4]);
-                let (ip, iq, pp, pq) = (id(p), id(q), at(p.0, p.1), at(q.0, q.1));
-                let (dp, dq) = (d[ip], d[iq]);
-                if dp > 0.0 {
-                    let v = [pp[0], pp[1], height(pp[0], pp[1], dp)];
-                    poly.push((add(&mut mesh.verts, (ip, ip), v), false));
-                }
-                if (dp > 0.0) != (dq > 0.0) {
-                    let t = (dp / (dp - dq)).clamp(0.0, 1.0);
-                    let (x, y) = (pp[0] + (pq[0] - pp[0]) * t, pp[1] + (pq[1] - pp[1]) * t);
-                    let v = [x, y, height(x, y, 0.0)];
-                    poly.push((add(&mut mesh.verts, (ip.min(iq), ip.max(iq)), v), true));
-                }
-            }
-            if poly.len() < 3 {
-                continue;
-            }
-            for k in 0..poly.len() {
-                let (a, b) = (poly[k], poly[(k + 1) % poly.len()]);
-                if let (Some((floor, slot)), true, true) = (wall, a.1, b.1) {
-                    let mut down = |v: u32| {
-                        *walls.entry(v).or_insert_with(|| {
-                            let [x, y, z] = mesh.verts[v as usize];
-                            let first = mesh.verts.len() as u32;
-                            mesh.verts.extend([[x, y, z], [x, y, floor]]);
-                            [first, first + 1]
-                        })
-                    };
-                    let ([ta, wa], [tb, wb]) = (down(a.0), down(b.0));
-                    mesh.faces.push(vec![ta, tb, wb, wa]);
-                    mesh.mats.push(slot);
-                }
-            }
-            let [mx, my] = [x0 + (i as f32 + 0.5) * step, y0 + (j as f32 + 0.5) * step];
-            // Blender's y points up, so the order turns round.
-            mesh.faces.push(poly.iter().rev().map(|v| v.0).collect());
-            mesh.mats.push(slot(mx, my, field(mx, my).max(0.0)));
+    for (i, j) in cells {
+        let c = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)];
+        let d = c.map(|g| {
+            *known.entry(g).or_insert_with(|| {
+                let [x, y] = at(g);
+                on_border(field(x, y), step)
+            })
+        });
+        if d.iter().all(|&d| d <= 0.0) {
+            continue;
         }
+        let mut poly: Vec<(u32, bool)> = Vec::with_capacity(6);
+        for k in 0..4 {
+            let q = (k + 1) % 4;
+            let (pp, pq, dp, dq) = (at(c[k]), at(c[q]), d[k], d[q]);
+            if dp > 0.0 {
+                let v = [pp[0], pp[1], height(pp[0], pp[1], dp)];
+                poly.push((add(&mut mesh.verts, [c[k], c[k]], v), false));
+            }
+            if (dp > 0.0) != (dq > 0.0) {
+                let t = (dp / (dp - dq)).clamp(0.0, 1.0);
+                let (x, y) = (pp[0] + (pq[0] - pp[0]) * t, pp[1] + (pq[1] - pp[1]) * t);
+                let v = [x, y, height(x, y, 0.0)];
+                poly.push((add(&mut mesh.verts, [c[k].min(c[q]), c[k].max(c[q])], v), true));
+            }
+        }
+        if poly.len() < 3 {
+            continue;
+        }
+        for k in 0..poly.len() {
+            let (a, b) = (poly[k], poly[(k + 1) % poly.len()]);
+            if let (Some((floor, slot)), true, true) = (wall, a.1, b.1) {
+                let mut down = |v: u32| {
+                    *walls.entry(v).or_insert_with(|| {
+                        let [x, y, z] = mesh.verts[v as usize];
+                        let first = mesh.verts.len() as u32;
+                        mesh.verts.extend([[x, y, z], [x, y, floor]]);
+                        [first, first + 1]
+                    })
+                };
+                let ([ta, wa], [tb, wb]) = (down(a.0), down(b.0));
+                mesh.faces.push(vec![ta, tb, wb, wa]);
+                mesh.mats.push(slot);
+            }
+        }
+        let [mx, my] = [x0 + (i as f32 + 0.5) * step, y0 + (j as f32 + 0.5) * step];
+        // Blender's y points up, so the order turns round.
+        mesh.faces.push(poly.iter().rev().map(|v| v.0).collect());
+        mesh.mats.push(slot(mx, my, field(mx, my).max(0.0)));
     }
     mesh
 }

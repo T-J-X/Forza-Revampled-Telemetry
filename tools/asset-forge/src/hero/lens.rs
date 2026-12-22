@@ -292,7 +292,7 @@ impl LensSpec {
         };
         s.rig = Rig::hero(span, SWING[0]).surround(span).at(at[0], at[1], 0.0);
         s.rig.exposure = -4.5;
-        s.add(Part::machined(&format!("{name}_collar"), 0.0, &plate, mats)?);
+        s.add(Part::machined(&format!("{name}_collar"), 0.0, &plate, &mats)?);
         for p in self.parts(name, [0.0, 0.0], thick, light) {
             s.add(p);
         }
