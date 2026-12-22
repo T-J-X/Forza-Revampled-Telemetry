@@ -225,7 +225,7 @@ The metals and parts of TJX's Tourbillon film, each at its own height over the d
 let m = Metals::black_titanium(); // aluminium, burnt_titanium, rose_gold, white_ceramic, forged_carbon(..)
 let (dial, screen) = (Well::open(205.0), Screen::new(Form::Rect { w: 310.0, h: 200.0, corner: 22.0 }));
 let plate = Plate::new(outline, HOUSING)
-    .domed(4.0, 30.0)                                              // the holes are cut through the crown
+    .domed(4.0, 30.0)                                              // level, and falls 4 px to the border
     .border(EdgeSpec::railed())                                    // the fine rail along the outer edge
     .opening(Outline::circle(at, dial.r), EdgeSpec::opening(10.0)) // the crisp bright lip round a dial
     .opening(screen.hole(there), EdgeSpec::rolled(1.4))            // the seat of the screen's frame

@@ -453,9 +453,10 @@ pub struct Plate {
     /// How far the face rises, and over how many px in from its edges. A dead flat face mirrors one
     /// spot of the room, so it renders as a grey card.
     pub crown: [f32; 2],
-    /// The face rises from the border alone and the openings are cut through it: see [`Plate::domed`].
+    /// The face falls away to the border alone and the openings are cut through it: see
+    /// [`Plate::domed`].
     pub through: bool,
-    /// Height of the face at its edges.
+    /// Height of the face at its edges; of a domed plate, in its middle.
     pub thick: f32,
     /// Lettering cut into the face.
     pub words: Option<(Lettering, Cut)>,
@@ -498,13 +499,13 @@ impl Plate {
         self
     }
 
-    /// Crowned by `rise` px over `run` px from the border alone, with the openings cut straight through,
-    /// the way a mill leaves a housing. Under [`Plate::crowned`] the face also sinks towards every opening:
-    /// round small holes that reads as soft and blown up.
+    /// The face lies level and falls away by `fall` px over the last `run` px before the border, and the
+    /// openings are cut straight through it, the way a mill leaves a housing. Under [`Plate::crowned`] it
+    /// sinks towards every opening too: round small holes that reads as soft and blown up.
     #[must_use]
-    pub fn domed(mut self, rise: f32, run: f32) -> Self {
+    pub fn domed(mut self, fall: f32, run: f32) -> Self {
         self.through = true;
-        self.crowned(rise, run)
+        self.crowned(fall, run)
     }
 
     /// With lettering cut into its face. The plate then has a sixth slot, [`INK`].
@@ -529,7 +530,8 @@ impl Plate {
         if rise == 0.0 || run <= 0.0 {
             return self.thick;
         }
-        self.thick + rise * smoothstep(0.0, run, self.room(x, y))
+        let low = if self.through { self.thick - rise } else { self.thick };
+        low + rise * smoothstep(0.0, run, self.room(x, y))
     }
 
     /// Px of face round `(x, y)`, for the crown: as [`Self::inside`], but without its creases half way
@@ -574,7 +576,12 @@ impl Plate {
             if o.points.len() < 3 || o.area() <= 0.0 {
                 return fault("its outline is empty or runs the wrong way round (see Outline::closed)");
             }
-            if self.thick < e.roll + e.wall - e.land {
+            let least = if self.through {
+                self.thick - self.crown[0]
+            } else {
+                self.thick
+            };
+            if least < e.roll + e.wall - e.land {
                 return fault("its edge is deeper than the plate is thick");
             }
             let level = |x: f32, y: f32| if self.through { self.face(x, y) } else { self.thick };
@@ -1024,18 +1031,23 @@ mod tests {
         let plate = |p: Plate| p.opening(hole.clone(), EdgeSpec::opening(8.0));
         let blank = || Plate::new(Outline::rrect(0.0, 0.0, 240.0, 160.0, 20.0, 12), 20.0);
         let (domed, sunk) = (plate(blank().domed(4.0, 30.0)), plate(blank().crowned(4.0, 30.0)));
-        // Where the hole's edge begins the dome is at its full height, the other face at its lowest.
-        assert!((domed.face(28.5, 0.0) - 24.0).abs() < 0.05, "{}", domed.face(28.5, 0.0));
+        // The dome lies level up to the hole's edge and falls to the border alone. The other face is at its
+        // lowest at both, and rises between them.
+        assert!((domed.face(28.5, 0.0) - 20.0).abs() < 0.05, "{}", domed.face(28.5, 0.0));
+        assert!(
+            (domed.face(112.5, 0.0) - 16.0).abs() < 0.05,
+            "{}",
+            domed.face(112.5, 0.0)
+        );
         assert!((sunk.face(28.5, 0.0) - 20.0).abs() < 0.05, "{}", sunk.face(28.5, 0.0));
-        // Both fall to the border alike.
-        assert!((domed.face(112.5, 0.0) - 20.0).abs() < 0.05);
+        assert!(sunk.face(70.0, 0.0) > 23.0);
         // The edge stands at the face's height all round, with no gap between the two.
         let m = domed.mesh().unwrap();
         for k in 0..24 {
             let (s, c) = (15.0 * k as f32).to_radians().sin_cos();
             let at = |r: f32| seen(&m, r * c, r * s).unwrap();
             assert!(
-                (at(28.3).0 - 24.0).abs() < 0.06 && (at(27.7).0 - 24.0).abs() < 0.2,
+                (at(28.3).0 - 20.0).abs() < 0.06 && (at(27.7).0 - 20.0).abs() < 0.2,
                 "{k}"
             );
             assert_eq!((at(29.0).1, at(26.0).1), (FACE, LIP));

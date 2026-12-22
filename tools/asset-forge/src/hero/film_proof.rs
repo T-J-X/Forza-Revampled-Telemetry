@@ -136,7 +136,9 @@ fn switched_on(s: &Scene) -> Scene {
     let lamp = lamp().parts(&format!("lamp_{LIT}"), at, HOUSING, channel(0, 0));
     for lit in lamp.into_iter().chain(dark) {
         for p in s.parts.iter_mut().filter(|p| p.name == lit.name) {
+            let z = p.z;
             p.clone_from(&lit);
+            p.z = z;
         }
     }
     s
@@ -175,21 +177,18 @@ pub(super) fn scene() -> Result<Scene> {
     for deg in LAMPS {
         plate = plate.opening(lamp.hole(polar(DIAL, 243.0, deg)), lamp.seat);
     }
+    // The lamps sit where the face already falls to the border.
+    let height = |at: [f32; 2]| plate.face(at[0], at[1]);
+    let seats = LAMPS.map(|deg| polar(DIAL, 243.0, deg)).map(|at| (at, height(at)));
     let motto = words.draw(&[Mark::ring("CRAFTED BY TJX", DIAL, 240.0, 0.0, 17.0)])?;
     s.add(m.shell("housing", &plate.engraved(motto, Cut::Milled(1.4)))?);
-    for (k, deg) in LAMPS.into_iter().enumerate() {
-        let at = polar(DIAL, 243.0, deg);
-        s.parts.extend(lamp.parts(&format!("lamp_{k}"), at, HOUSING, OFF));
+    for (k, (at, z)) in seats.into_iter().enumerate() {
+        s.parts.extend(lamp.parts(&format!("lamp_{k}"), at, z, OFF));
     }
     for (side, name) in [(-1.0, "left"), (1.0, "right")] {
         let at = on_arm(268.0, 0.0, side);
         s.parts
-            .extend(m.knob(&format!("knob_{name}"), at, HOUSING + 4.0, 19.0, 13.0, 24.0 * side));
-        for (k, deg) in [28.0, 90.0, 152.0].into_iter().enumerate() {
-            let at = polar([side * POD[0], POD[1]], 143.0, side * deg);
-            s.parts
-                .extend(m.screw(&format!("screw_{name}_{k}"), at, HOUSING + 0.6, 4.4, 31.0 * k as f32));
-        }
+            .extend(m.knob(&format!("knob_{name}"), at, HOUSING, 19.0, 13.0, 24.0 * side));
     }
     s.parts.extend(screen.parts("info", left, &m)?);
 
