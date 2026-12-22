@@ -96,3 +96,10 @@ A first render of the code on the new sprites, laid beside the board, showed fou
 Lead · Design's stage 4 (18:39 UTC) had one point on the board. In state 07 the unit of a four-digit torque stood 4 px from the gear's lit line, inside its glow, and that glow was a flat band with a hard edge. Board first (v4.4), then the code:
 - "lb-ft" stands on the label's line in every state, so nothing jumps when a fourth digit comes. 11 px of black stay between it and the lit line (10 is the least).
 - The glow of the gear's lines, the rev band and the hub lamp fades out softly, on the kit's own `glow`: 0.053 of light at the line's edge, as on the board, and nothing after 12 px. The test `the_lights_give_the_boards_picture` now holds both ends of the falloff.
+
+### 2026-12-22 · Plate v7.13, after both reviews
+Lead · Design's stage 4 (18:39 UTC) and Asset check (18:42) passed plate v7.12 except for two small places, and one render answered both lists.
+- **The silver centres had grain,** 3 to 5% strong, which reads as leather at 2x. The car's are smooth turned metal (A8, A9, G1). The grain had come in because `asset-forge gate` took the smooth disc of v7.10 for a flat even tone; that was the gate's fault and is corrected in it. Silver, hub and buttons are smooth now. Their fan of light stays: 3.4 to 4.8 times from its darkest to its lightest twentieth.
+- **Nearly every machined line ended in a bright dot at LIFTER and SOFT.** Its last 4 px rose to the surface, and that slope caught the light. On A5 and A10 the lines simply stop, so they keep their full depth now and end at the side of the word's smooth pad.
+
+Nothing else on the plate moved. Five sprites that no code has loaded since plate v7 left the branch; they are kept in `renders\2026-12-16_unused_sprites\`.

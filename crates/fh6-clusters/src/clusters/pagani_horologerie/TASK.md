@@ -2,11 +2,9 @@
 
 ## Now
 
-- Stage: plate v7.12 at Asset check and at stage 4 (Lead · Design)
-- Boards v4.0 and v4.1 passed R0 on 2026-12-22 (Lead · Design, 07:30 and 11:19 UTC; orch-hypercar 11:16). Lead · Design's four answers of 12:35 (the fork with a lit blade; the red end as print at 0.17, lit at the shift; blank almonds; Outfit on the screen) are on the board and in the code.
-- Plate v7.12 is final: rendered in three lights with all its sprites after eleven look tests, each laid beside the photos (their results are in [HISTORY.md](HISTORY.md)). The milling macro (ComfyUI, seed 40221) is sound: `tile-vet`, `check.py tile` and A12 beside its own SDXL base.
-- Board v4.3 is v4.2 on that plate, with a tenth state: the car's last gear.
-- The code follows board v4.3 in every light level, and the final sprites are in.
+- Stage: plate v7.13 and board v4.4 back at Asset check and Lead · Design, for the two small places and the one point they had left open
+- Both passed the binnacle at 18:39 and 18:42 UTC, except for the silver centres' grain and the dots at the ends of the machined lines. Both are gone on v7.13; nothing else moved ([HISTORY.md](HISTORY.md)).
+- Lead · Design's answers: the band stays red at the limiter, the red figure stays at 1.9:1 at rest, the gilt wheel stays, board v4.3 yes. The point on the board (soft glows, the torque's unit by its label) is on board v4.4 and in the code.
 - Needs: a yes from Asset check and Lead · Design, then the 3070, a build slot, WSL goldens, a panel seat.
 
 ## Next action
@@ -15,10 +13,10 @@ While the plate is judged: the review set on the head (section 4), with the froz
 
 ## Left, in order
 
-### 1. Board v4.3, compact board and housing
+### 1. Board v4.4
 Lane: Penpot, a review
-Board v4.3 shows the needle, the porthole and the red end as on the car and the car's screen, in ten states on the final plate. The 1200 x 540 compact board and the housing follow from the same numbers after the merge (no dash waits for them); the compact board also shows Outfit, as Lead · Design asked.
-Done when: the ten states are on Penpot page 07; the needles lead the figures at the squint in all four states; the compact board has R0, with the gear at least 168 and the speed at least 84 units high; `RESEARCH.md` has "Housing in the wheel delete" and Orchestrator · Scrim & dash fit says yes.
+Board v4.4 shows the needle, the porthole and the red end as on the car, and the car's own screen, in ten states on the final plate. The compact board and the housing come after the merge (section 7).
+Done when: the ten states are on Penpot page 07; the needles lead the figures at the squint in all four states; Lead · Design says yes to the soft glows and the torque's unit.
 - Done: no
 
 ### 2. Plate v7 in the light finish with all its sprites, in one job
@@ -50,6 +48,12 @@ Lane: a panel seat, a build slot, WSL goldens
 Done when: orch-hypercar has run the six-lead panel, each confirmed finding is fixed or reported, no hardware gap is left open, and `MERGED PaganiHorologerie` is posted.
 - Done: no
 
+### 7. After the merge: the compact board and the housing
+Lane: Penpot, a review
+The 1200 x 540 compact board follows from the same numbers and shows Outfit, as Lead · Design asked; no dash waits for it.
+Done when: the compact board has R0, with the gear at least 168 and the speed at least 84 units high; `RESEARCH.md` has "Housing in the wheel delete" and Orchestrator · Scrim & dash fit says yes.
+- Done: no
+
 ## While you wait
 
 - **The evidence:** the ten gate answers and IM1 to IM12 in `HANDOVER.md`.
@@ -57,7 +61,6 @@ Done when: orch-hypercar has run the six-lead panel, each confirmed finding is f
 ## Next round
 
 Ideas that hold no merge:
-- the 1200 x 540 compact board and the housing (Scrim & dash fit);
 - a button and lobe at the car's full size, if the cockpit envelope grows (they are 0.71 of it now).
 
 ## Open questions
