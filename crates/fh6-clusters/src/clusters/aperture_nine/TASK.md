@@ -1,68 +1,64 @@
 # ApertureNine: task
 
-The dash's thread keeps this file current; each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: board
+- On the branch `claude/orch-liquid-glass-d0376d` (PR 93, head `8e469a0c`, 2026-12-15 13:48 UTC, unchanged on 2026-12-22): research step 1 and the board records. On `main`: only the scaffold in `mod.rs`, the older research note and the rejected blade swatch. No dash code or plate exists, and nothing has been posted: there is no `POSTS.md`.
+- Board v1r4 (2026-12-08) came back from the design review of 2026-12-09 with "no" on glass. Its layout is its own (yes), and contrast passed: gear 19.4:1, speed at least 15.4:1. R0 has not passed.
+- Measured against the photos on 2026-12-22, v1r4 is also wrong as a mechanism: the opening turns the way its seams run out, and the seams are lighter than the blades. The numbers are in AGENTS.md, "Who you are".
+- Lead · Design ruled on 2026-12-22: the gear is seen through the lens, at 1.15 times, and the iris ends its travel at r 138. RESEARCH.md still draws the gear over the glass (0.8) and ends the travel at r 128.
+- Its own chat has been in the start queue since 2026-12-16 09:10 UTC. The queue waits for PC memory: 1.8 GB free at 2026-12-22 10:11 UTC (`D:\FH6\orchestrators\efficiency\LOG.md`).
+- Needs: Penpot, a build slot and the 3070 for the board round, then the 3070 for the plates, then a build slot, then WSL goldens, then a panel seat.
+- These pages were rewritten on 2026-12-21 from `8e469a0c`. The old ones are in `D:\FH6\dashes\aperture_nine\archive\pages_2026-12-21\`.
 
-- Status on `main`: ☐ not started. `mod.rs` draws the shared scaffold (`Scaffold::new`).
-- Research: `RESEARCH.md` written by pre-research on 2026-11-28 (Canon RF15-35mm benchmark); not yet checked by a dash thread.
-- Assets: the pre-build swatch `brushed_black_titanium_blade`. Board and code: none. Goldens: four scaffold goldens only.
-- No thread, no branch, no pull request.
+## Next action
 
-## Audit 2026-12-01
+Draw the mid-cruise lens of board v1r5 as an SVG at 1:1 and render it with `visual-review.exe render-svg`: no Penpot seat and no GPU (GLASS_METHOD, "Drawing route"). It has matte blades of one tone near 0.03, dark seams that run out under the stop's lip, the opening turned against them, a ring lamp with a dark middle of r 118, and the gear under the glass (drawn at cap 174, seen at 200). The front glass is r 216 and bends the seams 4 px at their outer ends. The studio's window lies across blades, seams and barrel as on reference 03, at 0.35 at most and never over the gear. The painted dot and the teal tint of v1r4 go (Lead · Design, 2026-12-22, no. 213). Put the lens beside references 01, 03, 04 and 14a on one sheet. The sheet shows layered blades where v1r4 has thin arcs on a flat disc.
 
-No findings recorded for this dash (`D:\FH6\audit\2026-12-01\findings.md` has no section for it).
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
+### 1. Board v1r5: everything R0 has to answer, in one round
+Lane: Penpot, a build slot, the 3070, a review
+The set: rest, build-up, shift and limiter as the table in AGENTS.md describes, with the 15 pills gone; a fifth frame with gear "10"; the lens at 1:1; an `OpticalGlass` render of the front element over the seams; the compact frame. Without the pills the layout is 1190 x 512 px, so it fits the 1200 x 540 box at full size once it is centred there. Its 22 px labels are under that box's floor of 42 and are left out of it.
+- The iris ends its travel at r 138. A ring 10 px wide is 2.5 px at the glance, and RL12 wants about 5. At the shift the ring of light is then 20 px wide, r 118 to 138, whole and steady. On the limiter one piece of at most 42 px flashes (shared rules, section 4), not a whole ring (Lead · Design, 2026-12-22, no. 214).
+- "10" is seen at cap 170 in both layouts (Lead · Design, 2026-12-22, no. 215).
 
-## What is left, in order
-
-### 1. Check and extend the research
-Read `RESEARCH.md` in full and check each point against its source. Time photo 5 (the Hasselblad iris video) frame by frame; check the blade edge is a circular arc on photo 3; re-read the Zeiss ghost formula; look for a maker's figure on how far a rounded iris stays round. Re-run the §4.1 table. Fetch the 13 direct-URL photos to `D:\FH6\dashes\aperture_nine\research\`. Add the five-golden notes.
-- Done when: `RESEARCH.md` has a dated step-1 section marking each point kept or corrected, and the photos are on the FH6 drive.
+Done when: the four pictures differ at 960x540 and in grey, and nothing above 0.20 rests at idle; the front element reads as a lens in all of them; the barrel has steps; "10" stands inside r 118 (at cap 170 its ink reaches r 114; the review counted the corners of its box); the rim arc at (1774, 1599) is under 0.20 (0.215 on v1r4; it is the painted edge of the glass at r 237 to 240, not a blade chip); RESEARCH.md has its "Housing in the wheel delete" section and orch-scrim agrees; P1 is posted with its row in `POSTS.md`; Lead · Design has passed the round.
 - Done: no
 
-### 2. Report the catalog wording
-Send the coordinator the two fixes from RESEARCH.md §9 items 1 and 7: the Signature line and maths row say "nine edges touch the r 128 ring at shift" instead of "one perfect circle", and the References line names the Canon RF15-35mm F2.8 L (or the NIKKOR Z 85mm f/1.8 S) instead of the 11-blade Summilux.
-- Done when: the message is sent and its answer is recorded in HISTORY.md.
+### 2. Plates in one request: panorama, studio map, lens body and blades, to the film's bar
+Lane: the 3070, a review
+What reads flat today: the barrel is one value from edge to edge, the ring's highlight is two grey wedges, and the blades have no thickness or shade. ComfyUI makes the panorama; one Blender session then bakes the studio map and renders the parts in SKILLS.md with the 32 steps of the iris.
+Done when: beside the film's black titanium still and references 14a and 14b at the same size every face runs from dark to light and touching parts differ in finish (the nine blades are one finish on purpose); the nine seams have equal shadows; the light's shape can be named in the front element; one inbox row carries every master with FG1 to FG12 answered; Asset check and Lead · Design say yes.
 - Done: no
 
-### 3. Reuse gate
-Run `kit-and-prebuild-reuse-gate` `KPR1`–`KPR5` and write the inventory into `RESEARCH.md`: the blade swatch, the studio plate, `OpticalGlass`, `Profile::magnifier`, `VirtualLight`, `optics::multilayer`, `ShiftLights`, `HeroGear`, `TabularSpeed`, `LogoZone`, `Hysteresis`, the fonts.
-- Done when: the inventory has a yes or no per KPR line.
+### 3. First build
+Lane: a build slot, the 3070
+Done when: `mod.rs` draws the board in all states and the compact layout with no scaffold; tests hold the iris values (r 138 at 62 px, corner 140.61, never under 138, turned 5.74 degrees against the seams, outer ends inside 3.2) and the rev states; the matrix row lists every field used; the direction check is posted.
 - Done: no
 
-### 4. Penpot board
-Take a Penpot copy and draw page `07 · ApertureNine`: 3840×2160 board, cockpit envelope 1440×560 from (1200, 1515), four states. Show the iris round at idle (r 200), the nonagon at shift with the etched r 128 ring and nine lit touch points, the front element, the 300° ring with Barlow numerals, the 15-pill crown, the gear inside the aperture, speed at +420, the light-meter ladder under the speed, and the boost exposure readout. Decide the spin or a lit index, the coating, the element power and the housing size on the board. Check that a 4-digit power value and a square emblem fit (`AHP11`). Write IDs into `README.md`, export to `D:\FH6\dashes\aperture_nine\boards\`, write the zone table in `mod.rs`.
-- Done when: the page holds the four states, IDs are in `README.md`, exports are on the FH6 drive.
+### 4. Verify
+Lane: the 3070, WSL goldens
+Done when: the blind read passes; the flash audit passes on the held limiter at scales 1.0 and 1.4; the live bench is inside the budget active, parked and dimmed; the goldens match twice on WSL lavapipe.
 - Done: no
 
-### 5. ComfyUI asset
-Make one bespoke visible surface for the hardware (the housing finish the board picks), 4096² seamless, raw-material prompt, through `--lane cloud`; vet at 1:1 (`KPR8`, `KPR9`). Nothing goes inside the glass.
-- Done when: the master is in `masters\` and its row is in `assets/clusters/aperture_nine/ASSETS.md`.
+### 5. Handover, closing review, panel, merge
+Lane: a review, a panel seat, a build slot, the 3070, WSL goldens
+Done when: every closing line is answered, orch-liquid-glass has run the gate and the six-lead panel, each confirmed finding is fixed, and `MERGED ApertureNine` is posted.
 - Done: no
 
-### 6. Blender assets
-Through the hero library: the nine blades with the swatch rotated per blade, the lens housing and the engraved ring, plus environment and normal maps for the element.
-- Done when: each is rendered at 4K, used in the build, and has an `ASSETS.md` row.
-- Done: no
+## While you wait
 
-### 7. First build and direction check
-Replace the scaffold: the Blender hardware at full strength, the iris and element roughed in, pills, gear and speed. Render with `preview-export --cluster ApertureNine`, post the first-build update, then run the DC review once against Canon photos 1 and 2.
-- Done when: `DIRECTION CHECK ApertureNine` is posted with its decision and the findings are in the handover.
-- Done: no
+- Write the iris maths with no `Painter`: swing, opening, turn, seam ends, step index, level of the light. Write its tests with it: the values of item 3, nothing visible in the first 3 px, light 0.14, 0.25 and 0.70 at rest, half and shift.
+- Write the recipe: the blade's outline, its pitch, nine copies by rotation, the 32 steps, and the letter outlines for the name ring.
+- Lay out the FG1 sheet: the film's `03-black-titanium-G04621.png`, references 14a and 14b, and an empty field for our crop, all with the stop at one size.
+- Step photo 5 of RESEARCH.md, a real iris going from f/2 to f/22 and back, frame by frame in the built-in browser. Write its start, speed and stop there: nobody has timed one.
+- Draft "Housing in the wheel delete" for RESEARCH.md: what stands round a lens that has no panel of its own.
+- Draft the row for the telemetry matrix: `rpm`, `idle_rpm`, `shift_rpm`, `limiter_rpm`, `gear`, `speed`, `g_long`, `g_lat`, `boost_psi`.
 
-### 8. Build and maths tests
-Finish the `Cluster`: R_b = 200, e = 72 t with a 100 rpm floor on (shift − idle), the clamp at r 128, the iris under the magnifier at r ÷ m, `snap` on upshift, the rim flash dropped in reduced flash, the ladder from `g_long`, boost in bar. Tests assert the RESEARCH.md §4.5 values.
-- Done when: `cargo test -p fh6-clusters aperture_nine` passes with those tests.
-- Done: no
+## Open questions
 
-### 9. Verify
-Goldens on lavapipe in WSL, passing twice without a rewrite; `dash_gates` with the matrix row updated (`idle_rpm`, `g_long`, `g_lat`, `boost` added if read); GPU under 0.5 ms in the sequence p99 and parked state; live bench within 0.3 ms of a scaffold dash; `glance`, `stretch`, `flash`, `static`, `motion`, `cvd`, the 3× macro and the sibling sheet.
-- Done when: each result is in the handover with its real output.
-- Done: no
-
-### 10. Handover, closing review, panel, merge
-Write `HANDOVER.md` with every departure, walk the closing checklist, run the six-lead panel and its checker once, fix or report each confirmed finding, then merge by AGENTS.md rule 16 and post `MERGED ApertureNine · <sha>`.
-- Done when: the Done rule of CATALOG.md holds on `origin/main`.
-- Done: no
+| Question | Who answers | Since |
+|---|---|---|
+| Where does the one flashing piece of the limiter sit? The ring of light is whole at the shift (no. 214), and the piece stays dark until the limiter (shared rules, section 4), so it needs a place of its own. v1r5 proposes one | Lead · Design, at R0 | 2026-12-22 |
+| Catalog wording: "nine edges touch the ring" for "one perfect circle", r 138 for r 128, and the Canon for the Leica, which now has 11 blades. No record that it was sent | Coordinator | 2026-12-01 |

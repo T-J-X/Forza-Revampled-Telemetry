@@ -14,7 +14,7 @@ use crate::images::Images;
 use crate::math::Rect;
 use crate::mesh::Meshes;
 use crate::paint::BlendMode;
-use crate::pool::{Pool, PoolBlock, MAX_POOLS};
+use crate::pool::{Pool, PoolBlock, MAX_POOLS, NO_POOL};
 use crate::scene::{
     DrawCmd, GpuClip, GpuPaint, Instance, Scene, MAX_CLIPS, MAX_INSTANCES, MAX_PAINTS, MAX_POINTS, MAX_SEGMENTS,
 };
@@ -89,6 +89,13 @@ struct Globals {
     /// max): its optical glass and `MIRROR_REACH` round it (`backdrop_mips`).
     mirror_min: [f32; 2],
     mirror_max: [f32; 2],
+    /// The share of the captured game's light that reaches the screen where nothing of ours
+    /// covers it: the black underlay's transmission (`Kit::set_underlay`), decoded, because the
+    /// compositor blends in encoded space. Glass that bends the game shows it at this gain, so a
+    /// lens over a dimmed game is no brighter than the game around it.
+    world_gain: f32,
+    /// Padding to 16 bytes.
+    pad: [f32; 3],
 }
 
 #[repr(C)]
@@ -478,6 +485,8 @@ pub(crate) struct Renderer {
     bloom_enabled: bool,
     /// Premultiplied black floor under the whole target (0 = none), see `Kit::set_underlay`.
     underlay: f32,
+    /// The black the captured world is seen through: the underlay, unless set apart from it.
+    world_veil: f32,
     /// The frame's pools (`Kit::set_pools`): the first `pool_count` are set, and all of them
     /// are visible.
     pools: [Pool; MAX_POOLS],
@@ -834,6 +843,7 @@ impl Renderer {
             queries_used: 2,
             bloom_enabled: true,
             underlay: 0.0,
+            world_veil: 0.0,
             pools: [NO_POOL; MAX_POOLS],
             pool_count: 0,
             globals: Vec::with_capacity(MAX_SEGMENTS),
@@ -847,6 +857,12 @@ impl Renderer {
     /// Sets the black underlay alpha (0..1) applied by the clear and the resolve.
     pub(crate) fn set_underlay(&mut self, alpha: f32) {
         self.underlay = if alpha.is_finite() { alpha.clamp(0.0, 1.0) } else { 0.0 };
+        self.world_veil = self.underlay;
+    }
+
+    /// Sets the black the captured world is seen through (see `Kit::set_world_veil`).
+    pub(crate) fn set_world_veil(&mut self, alpha: f32) {
+        self.world_veil = if alpha.is_finite() { alpha.clamp(0.0, 1.0) } else { 0.0 };
     }
 
     /// Sets the frame's pools (see `Kit::set_pools`): the visible ones, up to `MAX_POOLS`.
@@ -932,11 +948,28 @@ impl Renderer {
         }
         let old = self.targets.as_ref().map_or((0, 0), |t| t.cap);
         let cap = (grow(need.0.max(old.0), max.0), grow(need.1.max(old.1), max.1));
+        self.allocate_targets(device, cap);
+    }
+
+    /// Allocates the work targets with `cap` pixels, whatever size they had.
+    pub(crate) fn allocate_targets(&mut self, device: &wgpu::Device, cap: (u32, u32)) {
         tracing::debug!(?cap, "fh6-kit work targets (re)allocated");
         self.targets = Some(Targets::new(device, cap));
         self.shape_group = None;
         self.post_groups.clear();
         self.bloom_groups.clear();
+    }
+
+    /// The size of the work targets, once there are any.
+    #[cfg(all(test, not(target_arch = "wasm32")))]
+    pub(crate) fn targets_size(&self) -> Option<(u32, u32)> {
+        self.targets.as_ref().map(|t| t.cap)
+    }
+
+    /// The height of the glyph atlas texture the last frame sampled.
+    #[cfg(all(test, not(target_arch = "wasm32")))]
+    pub(crate) fn atlas_texture_height(&self) -> u32 {
+        self.atlas.size.1
     }
 
     fn upload_atlas(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, fonts: &mut Fonts) {
@@ -1522,6 +1555,8 @@ impl Renderer {
             world_size: [world_rect.width().max(1.0), world_rect.height().max(1.0)],
             mirror_min: [0.0; 2],
             mirror_max: [0.0; 2],
+            world_gain: crate::color::srgb_to_linear(1.0 - self.world_veil),
+            pad: [0.0; 3],
         };
         self.globals.clear();
         self.post.clear();
@@ -1805,7 +1840,8 @@ impl Renderer {
                     }
                 }
             }
-            scene_cleared = true;
+            // A blurred layer went into its own target: the scene is cleared when it is put there.
+            scene_cleared |= !into_layer;
             emissive_cleared = true;
             // A blurred layer is blurred and composited only round what it drew (nothing when
             // it drew nothing), not over the whole work rectangle.
@@ -1846,11 +1882,12 @@ impl Renderer {
                     src,
                     V::Scene,
                     (ww, wh),
-                    false,
+                    !scene_cleared,
                     params,
                     offs.post,
                     Some(scissor_at(region, 1, (ww, wh))),
                 );
+                scene_cleared = true;
             }
         }
         if bloom_on {
@@ -2167,13 +2204,6 @@ fn make_pools(device: &wgpu::Device, upload: &wgpu::Buffer) -> (wgpu::RenderPipe
     });
     (pipeline, group)
 }
-
-/// A pool slot that holds nothing.
-const NO_POOL: Pool = Pool::Ellipse {
-    center: crate::math::Vec2::ZERO,
-    radii: crate::math::Vec2::ZERO,
-    alpha: 0.0,
-};
 
 /// The caller's target, cleared to the premultiplied black underlay (`alpha` 0 = transparent).
 fn output_attachment(view: &wgpu::TextureView, alpha: f32) -> wgpu::RenderPassColorAttachment<'_> {

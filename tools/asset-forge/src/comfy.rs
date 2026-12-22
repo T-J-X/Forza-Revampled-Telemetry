@@ -20,8 +20,8 @@ pub struct Comfy {
 }
 
 impl Comfy {
-    /// Connects to the run's lane. Locally it starts the portable server when needed (waits up
-    /// to 4 minutes); on the cloud lane it starts the pod when needed and goes through the SSH
+    /// Connects to the run's lane. Locally it waits for this run's turn at the card
+    /// ([`crate::turn`]), then starts the portable server when needed (up to 4 minutes); on the cloud lane it starts the pod when needed and goes through the SSH
     /// forward to the pod's ComfyUI.
     pub fn connect(paths: &Paths) -> Result<Self> {
         let masters = paths.masters.clone();
@@ -36,6 +36,7 @@ impl Comfy {
                 tag: Some(tag),
             });
         }
+        crate::turn::wait()?;
         let agent = loopback_agent(120);
         let base = paths.comfy_url.trim_end_matches('/').to_owned();
         let me = Self {
@@ -98,8 +99,12 @@ impl Comfy {
         net::get_json(&self.agent, &format!("{}/system_stats", self.base))
     }
 
-    /// Queues `workflow` and waits for it; returns every output image's bytes.
+    /// Queues `workflow` and waits for it; returns every output image's bytes. On this PC the
+    /// Blender of this run closes first, so the models get the card.
     pub fn run(&self, workflow: &Value, timeout: Duration) -> Result<Vec<Vec<u8>>> {
+        if self.tag.is_none() {
+            crate::blender::close();
+        }
         let body = serde_json::json!({ "prompt": workflow, "client_id": "asset-forge" });
         let resp = net::post_json(&self.agent, &format!("{}/prompt", self.base), &body)?;
         let id = resp
@@ -211,6 +216,11 @@ impl Comfy {
             .send_json(serde_json::json!({ "unload_models": true, "free_memory": true }));
     }
 
+    /// True when `/queue` answers with nothing running and nothing pending.
+    fn queue_idle(&self) -> bool {
+        net::get_json(&self.agent, &format!("{}/queue", self.base)).is_ok_and(|q| is_idle(&q))
+    }
+
     /// Model files ComfyUI sees in `folder` (`checkpoints`, `controlnet`, `upscale_models` …).
     pub fn models(&self, folder: &str) -> Vec<String> {
         net::get_json(&self.agent, &format!("{}/models/{folder}", self.base))
@@ -237,12 +247,44 @@ impl Comfy {
     }
 }
 
+/// A run that ends leaves no models cached on the PC's ComfyUI: left there, they held 12 GB of
+/// system memory with an empty queue. Another run's queued work keeps them loaded.
+impl Drop for Comfy {
+    fn drop(&mut self) {
+        if self.tag.is_none() && self.queue_idle() {
+            self.free_now();
+        }
+    }
+}
+
+/// True for a `/queue` answer whose two lists are both there and empty.
+fn is_idle(queue: &Value) -> bool {
+    ["queue_running", "queue_pending"]
+        .iter()
+        .all(|key| queue.get(key).and_then(Value::as_array).is_some_and(Vec::is_empty))
+}
+
 /// The name an image is uploaded under: as given on the local lane, and with this run's tag in
 /// front on the cloud lane, where two runs share the pod's ComfyUI.
 fn upload_name(tag: Option<&str>, name: &str) -> String {
     match tag {
         Some(tag) => format!("{tag}_{name}"),
         None => name.to_owned(),
+    }
+}
+
+/// Before a local Blender job: if this PC's ComfyUI is up, asks it to unload its models, so
+/// Cycles gets the 8 GB card (a loaded SDXL keeps about 4.5 GB resident between jobs, and OptiX
+/// then runs out of memory on a 4K plate). Never starts ComfyUI, and gives up after 3 s; the
+/// next ComfyUI job loads its models again (10 to 20 s).
+pub fn free_local_vram(paths: &Paths) {
+    let url = format!("{}/free", paths.comfy_url.trim_end_matches('/'));
+    let freed = loopback_agent(3)
+        .post(&url)
+        .send_json(serde_json::json!({ "unload_models": true, "free_memory": true }))
+        .is_ok();
+    if freed {
+        println!("  comfyui: models unloaded so Blender gets the card");
     }
 }
 
@@ -302,6 +344,15 @@ mod tests {
         let v = super::patch(wf, &p).unwrap_or_default();
         assert_eq!(v["3"]["inputs"]["seed"], serde_json::json!(42));
         assert_eq!(v["3"]["inputs"]["text"], serde_json::json!("a plasma plate"));
+    }
+
+    #[test]
+    fn idle_needs_both_lists_empty() {
+        let idle = |v: serde_json::Value| super::is_idle(&v);
+        assert!(idle(serde_json::json!({"queue_running": [], "queue_pending": []})));
+        assert!(!idle(serde_json::json!({"queue_running": [1], "queue_pending": []})));
+        assert!(!idle(serde_json::json!({"queue_running": [], "queue_pending": [1]})));
+        assert!(!idle(serde_json::json!({})));
     }
 
     #[test]

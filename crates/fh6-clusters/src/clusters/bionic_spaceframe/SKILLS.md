@@ -1,64 +1,80 @@
-# BionicSpaceframe: skills, tools and reuse
+# BionicSpaceframe: skills, Blender plan and motion plan
 
-The root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU lock and build lock rules (section 5); the phase list is [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step (CLUSTER_PROMPT.md) | Load | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) | Freeze expectations: the frame is the dash; struts dim, ranks 1 to 3 dominate; idle is frozen. |
-| 1. R&D | web search, built-in browser | Start from [RESEARCH.md](RESEARCH.md). Frame-step an onboard 21C video (Goodwood 2024, Laguna Seca) for shift lights, rev bar and start-up (D7, unconfirmed); open the NeuralNode press images; confirm the Disney anisotropy mapping (Burley 2012) and the titanium F0; measure the 21C parts kept (target `inspired`). |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1 to KPR5) | The kit's `brushed_titanium_strut`; shared `liquid_metal_studio_env`, `brushed_titanium`, `spun_titanium`, `polished_steel_matcap`, `shift_led_32_*`. |
-| 2. Penpot | `penpot` MCP; `driver-glance-and-motion-audit` | Page `07 · BionicSpaceframe`: mounts at (±420, +210), beam, hub ring, sub-nodes, 36 px pod strip; exact spirals inside about r 300 and straight chords to beam and mounts beyond (the full wheel leaves the envelope, RESEARCH.md §4.2). AHP11: 1000+ HP in the free-roam tile, square emblems in the logo zone. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | Trabecular bone micro-structure height map (LIBRARY GAP 2), raw material only, vetted at 1:1. |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | The seeded lattice glTF (at most 20k triangles) from the stress-line recipe and its baked 1440×560 RG16F distance and tangent field; the as-printed node skin swatch (gap 1); the LED pod in a turned boss (gap 3); optional bolt sprite (gap 4). |
-| 5. First build and direction check | `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (AHP1 to AHP7, AHP11), `optical-oled-physics-audit` (OOP1 to OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Real versus render: the Quail 2023 chassis photos and the 21C interior; `visual-review sheet` against every finished Hypercar dash. |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | One pass over the envelope sampling the baked field with anisotropic specular; the glint as a 1D arc-length Gaussian of at least 140 px. |
-| 7. Verify | `rust-testing` | Unit tests of RESEARCH.md §4.1 and §4.2; GPU about 0.2 ms; parked and dimmed cost. |
-| 8. Product page | `preview-export` | Name the NeuralNode on the page; do not quote a 21C redline without the maker's figure (RESEARCH.md §6 item 2). |
-| 9. Handover | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | Parts kept and departures (target `inspired`). |
-| 10. Closing review and panel | all review skills above, `kit-and-prebuild-reuse-gate` (KPR1 to KPR9), `design:accessibility-review`, `rust-review`; six panel agents and `review-panel-checker` ([panel.md](../../../../../.claude/skills/fh6-visual-review/references/panel.md)) | Hat 3B for `hmi-design-director`. |
+| Skin texture | `comfyui-hero-textures` | Bead-blasted, laser-sintered aluminium, seamless 4096 px, seed 68021: `texture::make_texture`, evened out with `img::neutral_luma`, pressed into the casting by `RELIEF`: 0.02 px in the recipe since 2026-12-22, 0.10 before. By a simple model 0.04 gives the car's 2 % of grain: measure the look test, then choose |
+| Plate v3 | `film-grade-hardware`, `blender-hero-assets` | The table below, and FG1 to FG12 answered on it. FG7 asks for a ledge or land in every opening; the printed ones have none on the car (photo 05), so show the photo with that answer. Photo 25 is the master for skin and bolts, 05 for windows and bond line. Measure with `D:\FH6\dashes\bionic_spaceframe\masters\measure_plate.mjs` |
+| Compact layout | `fh6-hmi-design-rules`, `kit-and-prebuild-reuse-gate` | Another frame of fewer, thicker struts, drawn over the GT-R at 1:1 and the Subaru |
+| Code | `rust-best-practices`, `instrument-motion` | Five files on the branch, not compiled yet |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Held limiter over 21 frames or more, the glint, the light half-way between two keys (0.75 g), the logo at 1:1 |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3B) | Run by orch-hypercar |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `fh6_kit::mesh` (glTF pass) for the lattice, or the procedural fallback of at most 48 SDF capsules from the same seed baked to the same field at load (brief).
-- `fh6_kit::images` for the baked distance and tangent field; `fh6_kit::paint` and `optics` for the specular. The kit lacks an anisotropic GGX lobe: `docs/specs/optics.md` §7 has the isotropic form only (RESEARCH.md §4.3), so the anisotropic form goes there first.
-- `common::VirtualLight` (in `common/mod.rs`): light azimuth −135° + 25° × clamp(g_lat ÷ 1.5); lean 6° per g.
-- `common::race`: `AlarmColumn` lamps (LIM, FUEL, SPIN, LOCK) and data tiles for the lap and free-roam tiles.
-- `common::shift` (`ShiftLights`) for the 10 pods; `common::tach` `bar` for the 12 px beam channel; `common::tyre_slip` for the four tyre nodes; `common::speed`, `common::hero_gear`, `common::label`, `common::type_sets`.
-- `crate::housing`: respect `housing::shown(input.config, ClusterTheme::BionicSpaceframe)` for the frame, and `bezel::over_clear` / `bezel::level_alpha` over transparent pixels (OOP11).
+Recipe `tools/asset-forge/src/recipes/bionic_spaceframe.rs` on the branch: one lit assembly (`Scene`), Cycles at 256 samples, masters at 2x and `img::box_down`, three keys by `Scene::swing`, exposure 3 stops down (`sc.rig.exposure`), two broad soft lights 30 degrees up (`Light::soft`), above at 0.45 and left at 0.20: lit evenly from all round, a satin casting shows no light side and no dark side; highlights through `img::cap_highlights` from 0.12 to 0.30. That cap runs on the master after Cycles, so another cap costs no render. The runtime files on the branch are still plate v2. Plate v3 is written; its finish and light were chosen in a preview on the CPU, and Blender has never rendered it. From the lowest part to the highest (z in px):
 
-## Assets
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Walls and gaps, down to z -10 | `mat::matte` [.012, .012, .014] | near black, so an opening has depth | none | v3 | no grey floor in an opening |
+| Ten window lenses at z 25, four lamp lenses at 16 | smoked glass, `mat::piano_black` at .10, a 2.4 px pillow (`Part::mesh`) | one soft reflection; the lip's shadow on its upper left | none | v3; in v2 a flat dark fill | reads as glass when unlit |
+| Two pad plates at z 19 | black anodised, `mat::brushed` [.075, .076, .082] at .38 | the milled edge round it is the bright line | fine straight brushing | v3; not in v2 | logo and text on one even face |
+| Four tyre sockets, floor 8 px under a rim at 27 | `Part::lathe`: rim `mat::polished` at .15, floor `mat::spun` [.085, .086, .092] at .42 | lip, ledge, land, wall | turning rings | v3; in v2 the code covered the face with black | the rim is a real edge round the number |
+| Struts, axis at z 10 to 14 | printed aluminium, `mat::machined_alu` [.84, .88, .95] at .58; round, waisted, 1.45 times as thick at the ends; widths in [TASK.md](TASK.md), item 1 | each turns from a lit crest to near black at its side | the ComfyUI skin through `RELIEF` | v3, still 18, 16 and 14 px wide: change; v2 is one mid-grey | 8 to 1 from crest to underside, as on photo 25's strut; grain 2 to 3 % on a flat face |
+| Webs in the crotches | the same print, bridges 8 px wide at the middle that grow into the struts (`WEB_R`), fillets of up to 16 px that begin without a crease (`fillet`); their ends thin away inside the struts (`WEB_TIP`) | soft rolled lip, own wall in view, no cut edge | the same | v3 | the opening behind is a rounded triangle, never a jagged slit |
+| Fourteen bond joints (`JOINTS`) | collar cut to size, `mat::machined_alu` at .26; seal `mat::matte` [.24, .036, .014] | a dark gap with one lit side | none | v3; in v2 a jagged groove | 1 px of brick, at most 0.05 luminance, no pixel with R over 150 and over 1.8 times G. The car's seal is .30, .08 and .08 of the skin beside it in R, G and B: the recipe's is more orange |
+| Hub ring, z 2 to 24 | the casting outside, bore turned: `mat::spun` [.72, .74, .78] at .24 | a bright land at z 15, a polished inner lip | fine turning lines | v3 | the light moves along the ring between keys |
+| Hexagon frames at z 22, lamp bars 20, pads 23 | the casting, corner bosses and lugs 26 to 27 | soft shoulder, no fold line | the skin | v3; v2's pad had a hard fold | the pad is one swelling face |
+| Beam, z 5 to 30 | the casting, lower chords bowed 14 px (photo 02), ends rounded like lugs | the lips catch the light, not the whole beam | the skin | v3; v2 was a square bar | Warren webs of one width between the windows |
+| Milled edges, 3 to 5 px wide | `rim` swept round each lens, lamp, plate and hexagon: polished lip, dark ledge, bright land, black wall | bright on the lit side, dark on the other | none | v3 | four tones at 3x |
+| Thirty-one bolts, on bosses at z 26 to 35 | a turned spot face .9 px proud, a steel washer, a zinc flange and hex head, `mat::polished` [.80, .76, .68] at .20, no two clocked alike | a dark ring on the seat, two or three glints | none | v3; v2's looked sunk | median a third of the skin's, glints above it |
+| Strobe lens in the hub's top boss, z 28 | `Part::dome` in smoked glass, a turned bezel 34 px across | dark at rest | none | v3 | nothing else on the frame looks like it |
 
-- Pre-build kit (PREBUILD.md #68): swatch `brushed_titanium_strut` (Blender tile, seamless, 16-bit sRGB, with `_normal` and `_rmh`, 4096²; metal colour (0.542, 0.497, 0.449), aniso 0.85, roughness 0.3): "the struts' surface (base 12% luminance at most); the truss is the dash's Michell geometry". Master in Drive `bionic_spaceframe/prebuild/`; no runtime copy yet.
-- Recipe: [recipes/bionic_spaceframe.rs](../../../../../tools/asset-forge/src/recipes/bionic_spaceframe.rs), an empty stub.
-- Commands: `cargo run --release -p asset-forge -- --lane cloud --masters bionic_spaceframe build --set bionic_spaceframe`, and `cargo run --release -p asset-forge -- --lane cloud prebuild bionic_spaceframe` for the kit (both under `gpu-lock run --lane cloud`).
-- ComfyUI: trabecular bone height map, 4096² seamless greyscale (the dash's bespoke ComfyUI asset).
-- Blender: the lattice glTF and its baked field; the as-printed aluminium node skin (satin, layer lines, bead-blast); the LED lens pod (30 px lens in a 48 px boss), off and on, three light keys; optional 24 px socket-head bolt.
-- Masters go to `D:\FH6\dashes\bionic_spaceframe\masters\`; the Google Drive folder is the fallback.
+A part h px above a surface throws its shadow about 1.28 h px away from the key light. The frame's own shadow never falls on a reading.
 
-## Penpot
+## Motion plan
 
-- Page `07 · BionicSpaceframe` in the master file ([PENPOT.md](../../../../../docs/design/PENPOT.md)). Page and board IDs: not recorded (no board yet).
-- Board exports go to `D:\FH6\dashes\bionic_spaceframe\boards\`.
+A printed frame has no moving part: what moves is the light on it, and the frame as one stiff piece. `motion.rs` on the branch holds the movers, with tests at 60, 120 and 144 Hz. None of it has been compiled or run.
 
-## Review commands
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Light over the casting | lateral G | up to 25 degrees at 1.5 g, 0.150 s, no overshoot (token `light`) | `common::VirtualLight`; `hardware::Casting` cross-fades the keys at -135, -160 and -110 | written. The satin crest is about 85 degrees wide (plate v2's hub ring), so it slides; a polished lip is narrow: at 0.75 g look for two glints side by side |
+| Casting shift | lateral G | 4 px per g, 4 px at most, critically damped at 12 rad/s (token `parallax`), not rounded | `Painter::translate` round the plate, lenses, lamps, rings and pad text | written; the tyre numbers still stand while their sockets move: take them along (IM2) |
+| Beam windows | raw revs against the shift point | outside-in, lit at once, 120 rpm hysteresis (token `revStages.hysteresisRpm`), out in 25 ms (the tokens allow 50) | `ShiftLights::update_split` with ten steps, in `motion::Rev` | written |
+| Strobe lens | `on_limiter` only | 10 Hz, lit on its first frame; with reduced flash a 2 Hz breath that never falls under 0.6 (token `limiterStrobe`) | two circles, 32 px across | written |
+| Load-path glint | a change between two forward gears | 4,000 px a second (token `upshiftGlow`): 290.8 px in 73 ms, both sides at once, front 16 px, tail 120 px; hub to pads up, back down; it waits up to 0.25 s for the strobe to end | two `Shape::Polyline` (14 and 5 px) under one `Gradient::radial` round the hub | written; it paints over the metal. Proposal: `BlendMode::Add`, and the 5 px line 3 px towards the key, where the strut's own crest lies (measured on plate v2) |
+| Gear, speed | gear, speed | `HeroGear`, `TabularSpeed` | kit | written |
+| Tyre numbers | tyre temperature | 0.6 degree hysteresis; hot at 100 °C, 1.5 either side | kit | written; the packet's unit is not confirmed |
+| Tyre ring | combined slip | from 0.8 of the grip limit, warning past 1.0, held 0.35 s so that chatter cannot flash three times a second (WCAG 2.3.1) | `Painter::stroke` | written |
+| Lamps | their condition | on at once, held 0.35 s after the cause, out in 25 ms, ends on 0; LIM goes out with the rev display | `motion::Lamp` | written |
+| Start-up | the first race start the dash waited for | the light comes in from 25 degrees off in 0.6 s, slowing; a glint from the pads to the hub; the readings live from the first frame; none with reduced flash (`RESEARCH.md` 3, our own design; Lead · Design's third term) | `motion::Boot` | written |
+| Return after a pause | a gap of 0.09 s or more | everything jumps to the live value | `snap` | written |
 
-Thread name: `Build BionicSpaceframe dash`. `GL` is `"$USERPROFILE/Documents/Dash_Tools/bin/gpu-lock.exe"`.
+## Reuse
 
-| Command | Lock |
-|---|---|
-| `$GL run --lane build --thread "Build BionicSpaceframe dash" --job "build preview-export" -- cargo build --release -p preview-export` | build lane |
-| `$GL run --thread "Build BionicSpaceframe dash" --job "renders" -- cargo run --release -p preview-export -- --cluster BionicSpaceframe` | `gpu.lock` |
-| `cargo run --release -p visual-review -- tiles mockups/BionicSpaceframe/02_mid_cruise_cockpit.png`, plus a `--zoom 3` region on the hub and a node boss (AHP12) | none (CPU) |
-| `cargo run --release -p visual-review -- glance` on each state's `_cockpit.png` with `--anchor cockpit` and `--zone` boxes round the gear and the speed from the `Geom` table | none |
-| `cargo run --release -p visual-review -- static` over the four states and `sequence` (strut luminance under the cap) | none |
-| `cargo run --release -p visual-review -- flash mockups/BionicSpaceframe/sequence --frames 30-41` and `motion mockups/BionicSpaceframe/sequence` (glint, frozen idle) | none |
-| `cargo run --release -p visual-review -- sheet` with the Quail 2023 photos and `02_mid_cruise.png@cockpit`, labelled real and render | none |
-| `cargo run --release -p visual-review -- cvd mockups/BionicSpaceframe/03_redline_strobe.png` | none |
-| `$GL run --lane build --thread "Build BionicSpaceframe dash" --job "tests" -- cargo test -p fh6-clusters bionic_spaceframe --no-run`, then the same `cargo test` under `$GL run` | build lane, then `gpu.lock` |
-| `FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters bionic_spaceframe` on WSL lavapipe ([goldens.md](../../../../../docs/goldens.md)), then twice without a rewrite | WSL lavapipe only |
-| `$GL run --lane build --thread "Build BionicSpaceframe dash" --job "dash gates" -- cargo test -p fh6-clusters --test dash_gates` | build lane (no GPU) |
-| Live bench with `mock-udp --scenario bmw_m4_cs` and `--bench-out mockups/BionicSpaceframe/live_bench.md`; scaffold baseline; parked scenario | `gpu.lock`; tell TJX first |
+- `common::HeroGear`, `TabularSpeed`, `ShiftLights` (ten steps), `VirtualLight`, `label::logo_zone`, `lap::RaceFields`, `face_light` for metal and print ([TASK.md](TASK.md), item 2), and `race::tc_condition` and `abs_condition` for SPIN and LOCK.
+- `BoschDdu`'s race module is the pattern for tyre units and lap fields.
+- The pre-build swatch `brushed_titanium_strut` is for brushed struts; this casting is blasted, so it is not used.
 
-View: cockpit only.
+## Commands
+
+Run each through its lane (shared rules).
+
+```
+cargo test -p asset-forge bionic
+cargo test -p fh6-clusters --lib bionic
+cargo clippy -p fh6-clusters --all-targets -- -D warnings
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters bionic_spaceframe build --set bionic_spaceframe
+node D:\FH6\dashes\bionic_spaceframe\masters\measure_plate.mjs <plate.png>
+cargo run --release -p preview-export -- --cluster BionicSpaceframe --out D:\FH6\dashes\bionic_spaceframe\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\BionicSpaceframe\held_sequence --frames 45-71
+```
+
+## Gaps
+
+- The library has no smooth-union casting in three dimensions, no as-printed skin, no hex flange bolt and no milled opening. This recipe has all four (`Casting`, `PRINTED_SKIN`, `Bolt`, `rim` with `sweep`): ask Tools · Blender to take them in once plate v3 has passed.
+- `img::cap_highlights` is on this branch but not on `main`, and eight other branches hold it too: the merge must keep one version.

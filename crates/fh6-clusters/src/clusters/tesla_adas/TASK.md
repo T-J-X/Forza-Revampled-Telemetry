@@ -1,67 +1,84 @@
 # TeslaAdas: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: merged, rework
+- On `main` since 2026-11-28 (PR 7 and PR 33) and running. The car-aware revs change came with `886350da` (2026-12-16, merged at `08a41d8d`). All eight goldens are lavapipe's.
+- Not accepted: the design sign-off board answered no on 2026-12-01 with 48 confirmed findings (issue 103, open). The audit of the same day called the car an untextured white box.
+- Not reviewed: the revs change merged without its board, Lead · Design's R0 or the panel. Ruling of 2026-12-22, 06:00 UTC: it stays on `main` while it is reviewed. The coordinator draws a before and after board. The R0 comes with that board, when it is drawn (Lead · Design, 2026-12-22, no. 225). Then orch-sci-fi runs a change panel. Lead · Design, 07:40 UTC the same day: it waits for the coordinator's frames and is next in line after BugattiTourbillon.
+- On `main` since 2026-12-22: `claude/limiter-style` (PR 177) gives the strip the driver's limiter setting and stops the gear's pulse in Steady. `claude/limiter-hold` (PR 183) mends the shared strip, whose outer two pills can stay lit after a lift. The limiter's new look comes later, as part 2, with its own board, R0 and change panel. Cut the rework branch from that `main`.
+- No rework branch and no chat of its own yet. It gets one when the rework starts.
+- Needs: research, then Penpot, then the 3070, then a build slot, then WSL goldens, then a panel seat.
+- The tile step of asset-forge is mended on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` first, then ComfyUI tiles and panoramas may run again. Here that is the new night surround; a damaged tile from before is made again, also if it has passed.
+- These pages were rewritten on 2026-12-21 from `main` at `886350da` and revised on 2026-12-22. The old ones are in `D:\FH6\dashes\tesla_adas\archive\pages_2026-12-21\`.
 
-- Status on `main`: ✅ done by the Done rule (rebuild PR #7 and telemetry rework PR #33, both merged 2026-11-28). Merged is not proof that TJX accepted it: no TJX verdict on its look is recorded, and the design sign-off board thread plans a rework of every built dash on a `claude/rework-*` branch.
-- Exists: `RESEARCH.md` (changes A to Q), Penpot page `07 · TeslaAdas` with eight boards (not showing the rework's states), the ComfyUI tunnel plate and the Blender ego, parked and traffic images, `mod.rs` and `scene.rs`, eight goldens (made on the card), `HANDOVER.md` with the closing review, V1 to V26 and the six-lead panel of the telemetry rework.
-- No open branch or thread for this dash on 2026-12-01.
+## Next action
 
-## Audit 2026-12-01
+Save three pictures in a new `references` folder of the dash on D:, with `SOURCES.md`: [R1, driving](https://www.tesla.com/ownersmanual/images/GUID-8D04A490-CBDC-4A7C-9B4B-79013225F885-online-en-US.png), [R2, parked](https://www.tesla.com/ownersmanual/images/GUID-89F79559-7E83-45C3-B1C6-789F2E170EE1-online-en-US.png) and, for the dead R3, [the v14 photo](https://www.teslaoracle.com/wp-content/uploads/2025/10/Tesla-FSD-v14-Visualization-Blue-Indicator-1024x576.jpg) from [Tesla Oracle, 2025-10-11](https://www.teslaoracle.com/2025/10/11/tesla-improves-fsd-v14-driving-visualization-to-indicate-autopilot-in-use-video/), a Model Y's centre screen. All three open in the built-in browser. Then put R1 beside `02_mid_cruise_crop.png` at one panel width with `visual-review sheet`. The sheet proves it: our car is twice too large and our lane paint six times too bright.
 
-From `D:\FH6\audit\2026-12-01\findings.md`, section TeslaAdas (4K crop, mid cruise): items 1 to 4 below; GPU p50 0.317 ms, p99 0.324 ms.
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
+Each of the 48 findings stands in one item, so each gate is asked once.
 
-## What is left, in order
-
-### 1. Rebuild the car models to the FSD view's standard
-The audit sees an untextured white box with striped glass and toy-like traffic, "nothing like the FSD view's shaded models"; the cold reviewer saw a matte, clay-like ego and a toy kei box. Model the ego and traffic in Blender with real detail, paint and glass that read at full frame, against R3 and Tesla's 2026.14 car model (`RESEARCH.md` row 15).
-- Done when: a full-frame cockpit render and a 3x macro crop show paint, glass, lamps and wheels as rendered objects (V17, V18 yes), and the cold reviewer no longer calls them toys.
+### 1. The real display's numbers in RESEARCH.md
+Lane: research
+Measured on R1 on 2026-12-22: the lane lines would meet at 4% of the panel's height, not at 20, and are gone at 33%; the speed is 15% high with a stem of 0.16 of that, as Noto Sans at 550; the green piece lies at 49 to 59% of the power line, not left of its middle; the lit D is #1B6FFF. Tesla's manual lets that line fill white to the right, green to the left for regeneration and grey for the brakes ([page](https://www.tesla.com/ownersmanual/models/en_us/GUID-3DFFB071-C0F6-474D-8A45-17BE1A006365.html)). The two road standards (links in AGENTS.md) and the [kei limits](https://wwwtb.mlit.go.jp/tohoku/at/number2.htm) settle part of F43; the 330 x 165 mm plate still has no source. Covers F17, F19, F40, F43 to F47.
+Done when: the three pictures are on disk with their sources, and every number in `RESEARCH.md` names the picture or page it came from.
 - Done: no
 
-### 2. Give the road a surface, a horizon and depth
-The audit sees a black road with white dashes and no lane surface, horizon or depth cue. Keep it a dim pool of light (the direction check's fix for the grey slab) but add surface and a horizon cue, judged on `<state>_cockpit.png`.
-- Done when: the cockpit composite shows a road surface and a horizon with no rectangle edge (`stretch`) and the speed still passes the blur gate over the ground.
+### 2. One board round for everything
+Lane: Penpot, a review
+The camera, with your car at 102, 130 and 160 px, tinted in a pale and in a dark brand colour. Brightness: your car, the traffic, the path and the paint in R1's order. The rev line with its gate and dots in four states and three limiter settings, a build-up at a low limiter among them. A hood layout of its own, wider and lower. The compact box over the GT-R, 1200 x 540 with gear 168, speed 84 and other text 42. Live labels at 4.5:1, the power line named, the stop bar in state 04. The Porsche logo or TJX, readable at 1:1 in every state. Covers F1, F2, F4, F6 to F12, F14 to F16, F28, F48.
+- The posts carry white reflectors on the left at 120 cm and orange ones on the right at 90 cm, as the Japanese standard has them: the game is in Japan (Lead · Design, 2026-12-22, no. 227).
+- The road is a flat lit ground with no grain (Lead · Design, 2026-12-22, no. 228).
+- The lit D is blue as in R1, #1B6FFF, because this dash copies that display. The path keeps its own blue (Lead · Design, 2026-12-22, no. 229).
+
+Done when: Lead · Design says yes in one R0 to cockpit, hood and compact, with rest, build-up, shift and limiter side by side.
 - Done: no
 
-### 3. Fix the shift-pill row's dark middle
-The audit reads the dark middle of the grey pill row as a fault; the cold reviewer found lit and unlit pills hard to tell apart; the panel found the strobe can open dark and its off phase equals idle. Draw the change on the board first; shared request 7 (`common::Strobe::LIMITER` opening on its on phase, a dim limiter tint in the off half) fixes the strobe part for every dash.
-- Done when: in the squint view idle, the rev pre-fill, each stage and both strobe phases differ, and frames 27 to 29 at the limiter are lit.
+### 3. One render run with the board's camera
+Lane: the 3070, a review
+Your car at its angles with glow and brake passes, the parked car and the traffic: 16-bit masters at twice the drawn size. No extra picture set, neither for the brief's brake dive (F37) nor for a light that swings with G (F22): the real display has neither, and each one multiplies the renders (Lead · Design, 2026-12-22, no. 226). The recipe can be ready before R0, but render after it, because the camera is in every picture. Covers F13, F20, F21, F27, F38, F39, F41.
+Done when: one row in Asset check's inbox covers them all and each passes, and Lead · Design passes stage 4 beside R2, the v14 photo and a film still.
 - Done: no
 
-### 4. Decide the Japanese labels with TJX's words in view
-The audit says Japanese labels beside English ones "have no reason on this dash". They exist because TJX asked: "make it japan inspired as we are in horizon 6" (2026-11-28). Keep them unless TJX says otherwise; put the audit finding and TJX's request side by side in the sign-off issue so TJX can decide.
-- Done when: the sign-off issue records TJX's answer, or the labels stay with the reason written in the handover.
+### 4. The board and the renders in code
+Lane: a build slot, the 3070
+The pills leave `mod.rs`, and F3, F5 and F30 to F32 go with them. The rev line reads the live car's shift point, limiter, top gear and limiter setting. The yaw no longer steps (F35), no light leaves the envelope plus 40 px (F23), and the see-through car on pull-away is gone (F33). The family spec says what the dash draws (F18), so it no longer asks for a light that follows G (F22). In F37 the brake dive stands as a no, with no. 226 as its reason. Covers also F24 to F26, F29, F34, F36, F37, F42.
+Done when: each of the 48 is ticked in issue 103, or stands there as an open no with its reason.
 - Done: no
 
-### 5. Close the panel's pre-existing findings
-From `HANDOVER.md` "Review panel": the car outshines the speed at idle and the strip at redline (line 22, V10); light escapes the envelope in redline and drift (line 24); hood R · N · D at 4.3:1; traffic sprites upscaled 1.4x at run time and 8-bit masters (line 33); `tunnel_lights.png` ships unused; the `ASSETS.md` rows lack licence and master columns; the product page's lede is empty.
-- Done when: each is fixed or reported again in the rework's handover with its reason.
+### 5. Verify and closing review
+Lane: a build slot, WSL goldens, the 3070, a review
+The November panel measured 0.434 ms in the hood drift. A smaller car gives some of that back; a lit road takes some.
+Done when: every layout is in budget active, parked and dimmed; the goldens match twice; a cold reviewer names Tesla with the logo covered; every line of the closing checklist is answered.
 - Done: no
 
-### 6. Put the telemetry rework's states on the board and in review
-No board, cold reviewer, blind read or blurred comparison exists for the driving line, brake cue, kerb, puddle, grip and lap timer states, and `preview-export` has no state for them.
-- Done when: the Penpot page shows them, and the review covers them on cockpit composites.
+### 6. Panel and merge
+Lane: a panel seat, a build slot, WSL goldens
+Done when: the six seats and the checker have run on that head, no confirmed finding is left open, and `MERGED TeslaAdas` is posted.
 - Done: no
 
-### 7. Confirm the Data Out fields at real-game check C
-`LINE_SIGN`, `BRAKE_CUE_SIGN`, `LINE_FULL_M`, the time units and what the race fields read in free roam are unverified; the new fields are not in the golden packets (closing line 2 no). Run the card GPU A/B with every feature forced on (hood drift had 0.066 ms of margin).
-- Done when: each constant is confirmed or changed from a real capture, and the card figure with the features on is under 0.5 ms.
+### 7. The race and road fields in the real game
+Lane: TJX
+The signs of the driving line and the braking cue, the lap fields in free roam, the kerb and puddle flags. They have been on `main` since 2026-11-28, so they do not hold the merge.
+Done when: each constant is confirmed or changed from a capture, and named in `HANDOVER.md`.
 - Done: no
 
-### 8. Remake the goldens on lavapipe in WSL
-The eight goldens were made on the card (`goldens_v4`). DESIGN_BAR §5.5 and [docs/goldens.md](../../../../../docs/goldens.md) now give goldens to lavapipe in WSL only.
-- Done when: the goldens are written on lavapipe in WSL and pass twice in a row without rewriting.
-- Done: no
+## While you wait
 
-### 9. Answer V13 again
-The cold reviewer could not name Tesla in either run. After the car and road rework, run the cold reviewer once with the logo masked in every frame (the first run's glance frames were not masked).
-- Done when: the rework's `## Visual review` has a fresh V13 answer.
-- Done: no
+Nothing here needs a lane. Tests written now run in item 4's build slot.
 
-### 10. Rework the dash through the remaining steps
-Steps 2 to 10 of [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md) on a `claude/rework-*` branch: board first, ComfyUI then Blender, direction check, verify (both views, parked and dimmed bench), product page, handover, closing review, a new six-lead panel, rule 16 merge.
-- Done when: the Done rule holds on `origin/main` with the rework's handover sections and `MERGED TeslaAdas` is posted.
-- Done: no
+- The camera test, the first part of the board: an SVG of the lanes, the posts and your car's box, seen from 3.2, 6, 8 and 10 m at the three car sizes, drawn with `visual-review render-svg`.
+- `revline.rs`, numbers only: rpm, shift point, limiter, top gear and limiter setting in; fill, gate and dots out. Tests for limiters of 4,500, 7,000, 9,000, 12,100 and 16,000 rpm, a one-gear car and top gear (F42).
+- The recipe by the Blender plan: paint, glass, lamps, spokes, strips, a 16-bit beauty pass, and `CAM_H`, `CAM_D` and the lens shift as three numbers to fill in after R0.
+- Movers with tests at 60, 120 and 144 Hz: the two weights of the yaw (F35), the brake lamp's decay, the blur of the slow-down dashes.
+- The FG1 sheet for the car: R2, the v14 photo, today's parked render and film still 06 at one scale.
+- One row to the coordinator for `preview-export` states with the stop bar, a race, a kerb and a wet road (F16).
+
+## Open questions
+
+| Question | Who answers | Since |
+|---|---|---|
+| Does the car-aware revs change now on `main` pass its R0? | Lead · Design, with the coordinator's before and after board, when it is drawn (no. 225) | 2026-12-16 |
+| May the rework's closing panel also cover the revs change and the limiter's new look, as RetroCyber's does? | Project Lead | 2026-12-22 |

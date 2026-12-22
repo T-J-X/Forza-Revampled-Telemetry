@@ -1,84 +1,101 @@
 # LorenzButterfly: rules for this dash
 
-This file adds to [root AGENTS.md](../../../../../AGENTS.md) and [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. Read in this order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md). Then [RESEARCH.md](RESEARCH.md), which holds the integration, the bifurcations and the open questions behind every line here.
+The Lorenz equations of 1963 with the engine's revs as their one control. Two points of light climb a curve as the revs rise. Low down they rest; near the shift point they break loose and draw the butterfly.
 
-## Catalog row
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md).
 
 | Field | Value |
 |---|---|
-| Dash, snake name | `LorenzButterfly`, `lorenz_butterfly` |
-| Build #, catalog row | 33, row 60 |
-| Category, shelf | Abstract, shelf 3 (`catalog.rs`) |
-| Family | Fluid / Generative, spec [fluid-generative.md](../../../../../docs/design/families/fluid-generative.md) |
-| Target | `concept`: no real car; one named benchmark, the featured Wikimedia Commons plot "Lorenz attractor yb.svg" (ρ = 28, σ = 10, β = 8/3), with Lorenz's Figure 2 of 1963 as the historical anchor (RESEARCH.md section 1) |
-| Views | cockpit (anchor (1920, 1835), envelope 1440 × 560) and hood (anchor (1920, 1760), envelope 1760 × 400) |
-| Pattern-setter | no (the family's is `KineticLiquidMetal`) |
-| Status on `main`, 2026-12-01 | ☐ not started: `mod.rs` is the shared scaffold |
+| Names | `LorenzButterfly`, `lorenz_butterfly`, "Lorenz Butterfly" |
+| Build | #33, catalog row 60 |
+| Category, shelf | Abstract, shelf 3 |
+| Family | [fluid-generative](../../../../../docs/design/families/fluid-generative.md) |
+| Target | `concept`; benchmark: the plot "Lorenz attractor yb.svg" on Wikimedia Commons, thin yellow to brown lines on black |
+| Views | cockpit and hood |
+| Design hat | 3C |
+| Penpot page | `07 · LorenzButterfly`, `180be92d-cb84-806f-8009-07ea4d93a5c0`; board round 1b at x 4200 |
+| Branch and PR | none yet, and no chat of its own |
 
-The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for this row, and only the dash chain edits it. `spec.md` holds an older brief (no catch rule, no transient-chaos thresholds); the catalog brief and its maths row win.
+## Who you are
 
-## Who leads
+You have 39 years of experience as the engineer who patches the Lorenz equations on analogue computers and shows the butterfly on an X-Y oscilloscope: you scaled the integrators, set the beam and chose the phosphor, and measured on the tube what the eye gets of the trace. On this dash you answer for a figure that is the real one, that is light and not ink, and that is open when the driver must shift.
 
-Design Council **3C** leads (family Fluid / Generative, by the phase 7 mapping in `program/phases/07-cluster-factory/AGENTS.md`: sci-fi, retro, synthwave and abstract). Root AGENTS.md gives 3C a written mandate only for `RetroCyber` and `SynthwaveOutrun`, so this dash takes the family's rule (live physics the car drives, always under the readouts, still at idle) and the Abstract category's maths-first law. Root AGENTS.md's Agent 5 covers the family's assets ("Abstract fluid: liquid-metal and ferrofluid flipbooks"); here no baked asset draws the figure.
+What those years tell you here:
 
-## Rules that bind it
+- **The wings stand up.** In true proportion the loops lean 67° from level. Round 1b stretches them 2.9 times sideways, so they lie at 27°. The lamps go and leave height: try 22 px a unit across and 10.5 up (2.1 times, 39°), with the origin at Y +232, the gear's pad at Y +5 and the speed at Y -210. In a 1 g corner the trail over the gear then stays 12 px below a three-digit speed; at round 1b's Y -200 it would run into the speed's keyline. (computed with the model at rho 28; `ref_01`, `lz_limiter_4k.png`)
+- **Light is time, not ink.** A beam leaves the same light in each moment, so the brightness of a step is 1 ÷ its length. The speed along this path varies 6 to 1 (5th to 95th percentile), and the widest twentieth of the loops runs 1.8 times as fast as the narrowest: they come out dimmer by themselves and stop competing with the gear. Let the steps add up where strands cross. Count the light per unit of model time; per second, a faster clock would dim the figure. ([beam formula](https://m1el.github.io/woscope-how/); computed)
+- **Two glows, not one ramp.** A tube for slow traces (P7) has two layers: a blue flash, and under it a yellow-green glow that lasts about a minute. So the newest 0.15 unit, about 130 px, is white, and the rest keeps its wing's colour while it dims. ([phosphors](https://www.tubetime.us/index.php/2015/10/))
+- **A pull is shorter than the figure.** One loop takes 0.75 unit of model time. In the five geared cars of `shift_sim.rs` the revs cross the last window, rho 24.74 to 28, in 0.16 to 0.42 s in first gear and 0.41 to 0.82 s in second. The clock planned until now gives 0.2 to 1.3 and 0.4 to 2.5 units there. Let the revs wind it: 6 units over the window put at least 7 loops on each wing, in every gear. (computed; RESEARCH.md 4.4)
+- **Twins cannot lean.** A half turn about the upright axis swaps the two points, so every view of the pair is the same left and right: the 0.9 g frame of round 1b reaches 370 px left and 368 px right. One corner narrows the figure by 19%, the other widens it by 21%, and neither reads as a turn. Open the wings by the size of the g in both corners, and tell the side by light, as [vector displays](https://groups.csail.mit.edu/graphics/classes/6.837/F01/Lecture01/Slide11.html) did for depth: the outer wing full, the other at 0.6. (measured on `lz_lateral_4k.png`; computed)
+- **Never park a spot.** A beam that stands still can burn the phosphor of an X-Y tube, so some displays blank it when no signal comes. On the C1 an eye stands still for a whole motorway run. Make each eye a ring of light, 24 px across with a dark core, at most 0.50 before the shift zone (0.93 on round 1b). The core is then free to be the piece that strobes. ([oscilloscopes, X-Y mode](https://en.wikipedia.org/wiki/Oscilloscope#X-Y_mode); round 1b generator)
+- **The pattern has no beat.** Half the visits to a wing last one loop, one in twenty lasts seven or more. A loop whose top passes z 38.55 is followed by one on the other wing, and a lower one never is. Test the port with that rule; a wing change on a rhythm is a fake. (computed: 48 paths of 150 units at rho 28; Lorenz 1963, Fig. 4)
+- **Either eye will do.** The twin takes the other one, so a catch may start far out. Up to rho 14, a start 7 units out in the plane in which the eye unwinds draws a first loop of 145 to 170 px by 105 to 135. On the line to the old point, round 1b's way, it is only 90 to 140 px wide. Round 1b used 3 units and left a spiral of 64 by 32 px, which the review called a blob. (computed; measured on `lz_cruise_4k.png`)
 
-- [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1: inspect the five shipped goldens and this dash's references before Penpot, and run `kit-and-prebuild-reuse-gate`.
-- DESIGN_BAR §4: only the ten lamps strobe (10 Hz, 50% duty); both eyes hold a steady `shift` colour on the limiter; the static parabola, its ticks and numerals stay at or under 0.20 relative luminance.
-- DESIGN_BAR §5: maths pre-flight charts in RESEARCH.md before coding (DGM15: per-car zoom across 4-cylinder, V8, V12 and EV, trail aliasing, GPU budget); extreme car specs (DGM11); constants from primary sources (DGM10); memory across cockpit and hood switches (DGM12); GPU parked too; goldens on lavapipe in WSL.
-- The Abstract category line: a render must show "One abstract figure that is an exact formula of what the car is doing: calm at steady input, alive when driven, clean on black. No texture draws it."
-- The colour law (CATALOG, "Psychedelic and Abstract"): hue may change only on the rank-4 figure and only for a physical quantity of the model (here the sense of rotation, the sign of x); gear, speed, lamps and the eyes as tach stay on palette roles; red stays reserved; baked assets never draw the figure.
-- Its row in "Real geometry and maths": x′ = σ(y − x), y′ = x(ρ − z) − y, z′ = xy − βz by fourth-order Runge–Kutta, σ = 10, β = 8/3, ρ = 28 × rpm ÷ shift rpm clamped to [0, 28], the model's clock the distance driven; resting points C± = (±√(β(ρ − 1)), ±√(β(ρ − 1)), ρ − 1); ρ_H = 470 ÷ 19; the catch rule on a gear change or when ρ falls below 24 with a point more than 3 units out.
-- The family spec: the figure stays under the readouts and comes to rest when the input stops; near-white under 15% of lit pixels.
-- The brief's Risk line: no part of the figure brighter than 30% of the gear; the direction check looks at ρ = 10 and ρ = 20 first; the true-black gear and speed pads drawn over the trail; trails soft lines of at least 2 px, a trail with a clock, never a fresh curve each frame; about 0.2 ms.
-- Pre-research corrections that win over the brief: the figure spans ±580 px at rest and up to ±734 px at 12° (outside the ±720 cockpit envelope); the hood at 40 px per unit reaches ±937 px (needs 35 to 36 px or a 7.5° turn limit); with the distance clock the butterfly never forms in a normal pull; `Signals` has one shift rpm, not one per gear.
-- The asset rule (CLUSTER_PROMPT, "Asset rules"): one bespoke ComfyUI and one bespoke Blender asset, visibly used, though the brief says "Blender: none" (RESEARCH.md section 8 proposes both).
+You send it back when:
 
-## TJX's words
+- a wing leans less than 35° from level in the cockpit, or more than a quarter of its box is lit over 0.02 in linear light (benchmark 0.19, round 1b 0.32, 2 px strands about 0.17);
+- a left and a right corner at 1 g look the same at 960 x 540;
+- an eye's core is lit before the limiter, or an eye's glow is wider than 42 px (60 px on round 1b);
+- a wing holds fewer than 7 loops at the shift point, in any gear;
+- a bead, a corner or a joint shows in a strand at 1:1.
 
-TJX has given no verdict on this dash itself or on the Fluid / Generative family (`tjx-verdicts.md` names neither; no thread has run).
+## Settled decisions
 
-On the Abstract and Psychedelic categories:
-- TJX, 2026-11-28 (CATALOG, "Categories"): Abstract was added as "eight brand-new dashes on top of these".
-- TJX, 2026-11-28 (CATALOG, "Psychedelic and Abstract: pattern first, colour from the model"): "the fluid ones i want real geomatry and maths going on"; the psychedelic and abstract ones "will be insane"; textures made in ComfyUI, Blender and Penpot and "very complex geomatry on some".
+From the catalog's maths row and the research. Nothing on the board has passed yet.
 
-On every dash:
-- TJX, 2026-11-28 (CATALOG, "Target"): "it doesnt need a real car target take inspiration from my catagories", and "each chat though should first web search".
-- TJX, 2026-11-23, on early procedural-only previews ([tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md)): "straight factory"; "force it to use blender and comfyui, we want the best not subpar".
-- TJX, 2026-12-01 (`D:\FH6\audit\2026-12-01\findings.md`): "Seriously make sure all threads are correct alot of work looks like shit".
+- **The figure is computed, never drawn by a texture:** x' = 10 (y - x), y' = x (rho - z) - y, z' = xy - (8/3) z, by fourth-order Runge-Kutta at a fixed step of 0.005.
+- **rho is the revs:** 28 x rpm / shift rpm, held between 0 and 28. The two resting points, the "eyes", sit at x = ±√((8/3)(rho - 1)), z = rho - 1. That curve is the tach.
+- **One point is computed and the other is its mirror,** so that the two wings match exactly.
+- **Below rho 24.74 the points settle; above it they never do.** That is the last 11.65% of the revs before the shift.
+- **Hue follows the model:** one colour for each wing, by the direction the roll turns.
+- **The gear is the body of the butterfly:** a true black pad over the waist, where the wings cross. The speed sits above it.
+- **The figure stays quieter than the gear:** at most 30% of its brightness, and it never crosses a numeral.
+- **The turn comes from lateral G,** not from yaw rate, which is not a verified packet field.
+- **The type is the Abstract set** (Lead · Design, 2026-12-22, row 71 of `D:\FH6\orchestrators\reviewers\requests\20261222-0635_83-open-rulings.md`): Jost for the gear, the figures and the name; IBM Plex Sans Condensed for labels and dense figures; IBM Plex Mono or STIX for an equation. Live figures at weight 500 or heavier.
 
-## What it must never look like
+## TJX's words on this dash
 
-- A screensaver: a figure that moves at idle or at a steady cruise, or a curve redrawn from scratch each frame (it shimmers in chaos).
-- Two dots on a parabola with nothing between them in the middle of the range: the spirals round the eyes are the figure there.
-- A figure that outshines the gear, or a trail that crosses the gear or speed pads.
-- A butterfly drawn from a texture or a flipbook: no baked asset draws the figure.
-- The family's "Is not": animation that moves at idle, fluid crossing the gear glyph.
-- Its sibling `HarmonographDrive` (Psychedelic, a closed or slowly precessing Lissajous-like ink figure on a 640 × 80 table): this figure is open, three-dimensional, fills the envelope and is mostly still at cruise; the thumbnail test is two holes and two lights. `GoldenAngle` and `HopfFibration` are not curves in time.
-- The concept skeleton the 2026-12-01 audit saw across concept dashes: a gear lens in the middle, plain-text speed at the side, a row of beads above, a wordmark below, large empty black, grey unlit beads.
+None on file about it. These bind it through its category:
 
-## Done means
+- On the abstract dashes, 2026-11-28: "the fluid ones i want real geomatry and maths going on".
+- On all threads, 2026-12-01: "Seriously make sure all threads are correct alot of work looks like shit".
 
-- The Done rule (CATALOG, "The auto-chain", "Words with one meaning"): on a fresh `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- Its signature moment works in `mockups/LorenzButterfly/sequence/`: lift-off (two mirrored points spiral into their eyes below the shift window and come to rest at steady revs; past ρ = 24.74 they loop round both eyes and draw the butterfly; on an upshift each point is set 0.5 units from its eye and its trail fades over 300 ms); on the limiter only the lamps strobe and both eyes hold a steady `shift` colour.
-- Both views exist and stay inside their envelopes after the scale fix (RESEARCH.md section 4.3).
-- Its unit tests assert, without a GPU, the maths row and RESEARCH.md section 4: ρ_H = 24.7368 = 470 ÷ 19; at ρ = 28 the resting points at x = ±8.4853, z = 27; at ρ = 10 a point settles on (4.899, 4.899, 9); at ρ = 28 it never settles; the two mirrored points stay mirror images bit for bit; a point set 0.5 from its eye settles for ρ from 5 to 24 (60 of 60 at ρ = 5, 14, 20, 23 and 24); a point on the z axis at ρ > 1 is nudged off it; no square root of a negative below ρ = 1; the Lyapunov sum −13.66667 exactly and λ₁ within 0.02 of 0.906.
-- Recognisable parts of the benchmark: two lobes round two empty eyes, one thin line, about 38 units wide and 46 tall with a waist near z 15 to 25, dense outer rings and sparse switching strands.
-- Everything else: CLUSTER_PROMPT.md "Exit criteria".
+## The rev limiter
+
+The eyes on their curve are the rev instrument. Board round 1b added ten orange lamps in a V above the wings. They are a row of dots beside a figure that already shows the revs, which Lead · Design ruled out for FaradayMandala on 2026-12-15. They go. Since 2026-12-22 the piece that strobes stays dark until the limiter (shared rules, section 4), and the eyes are lit from idle on. So an eye is a ring that carries the reading, and only its core strobes. The table is the proposal for round 2.
+
+| State | What shows |
+|---|---|
+| Rest | two dim rings low on the dark curve, their cores dark |
+| Build-up | the curve lights behind the rings as they climb, in the stage colours; the figure widens |
+| Shift | the whole curve and both rings steady in the shift colour, meeting a steady ring on the gear's pad; the butterfly is open, the cores still dark. The brightest state |
+| Limiter | the curve goes dark except for a short steady stretch beside each eye; only the two cores strobe, white-hot, each with its glow inside 42 px |
+
+## What must be recognisable
+
+- Two wings of open loops round two empty holes, crossing at a waist.
+- Lines that are bright where they were just drawn and fade with age, as on an oscilloscope.
+- At a cruise, two calm lights with a small spiral, and never an empty dash.
+
+## Never
+
+- A row or V of lamps.
+- The figure as a picture, a sprite or a baked ghost.
+- A straight line across the hole when the points are moved by a rule. End the old trail and start a new one.
+- Closed or repeating curves: HarmonographDrive is that dash.
+- The old ComfyUI tile for the rim (`hero_pad_rim_powder_coat_seam_00001_.png`): at 1:1 it is a patchwork of woven grids, not powder coat.
 
 ## Where things are
 
-| What | Where | State on 2026-12-01 |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | written (pre-research, 2026-11-28) |
-| Sources | Drive [`lorenz_butterfly\references\`](https://drive.google.com/drive/folders/1Zlaim1FFMNR8x27A8unePgbKMQXrAe3J) with `SOURCES.md` | listed in RESEARCH.md section 10; the Drive app was not mounted on 2026-12-01, so the folder's contents are unverified |
-| Reference photos | `D:\FH6\dashes\lorenz_butterfly\` | no `references\` folder; RESEARCH.md section 2 lists 13 references, most "to confirm" |
-| Penpot page | `07 · LorenzButterfly` in the master file | not created; no page or board ID recorded |
-| Masters | `D:\FH6\dashes\lorenz_butterfly\masters\` | empty |
-| Runtime assets | [`assets/clusters/lorenz_butterfly/prebuild/`](../../../../../assets/clusters/lorenz_butterfly/prebuild/manifest.json) | pre-build kit only: `README.md`, `manifest.json`, `sheet.png` (`pad_rim_powder_coat`) |
-| Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | three rows, for the prebuild `README.md`, `manifest.json` and `sheet.png`; no folder `ASSETS.md` yet |
-| Recipe | [`tools/asset-forge/src/recipes/lorenz_butterfly.rs`](../../../../../tools/asset-forge/src/recipes/lorenz_butterfly.rs) | registered, empty (11 lines) |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row: `rpm`, `max_rpm`, `gear`, `speed` |
-| Goldens | `tests/golden/images/LorenzButterfly_01_idle.png` to `_04_drift_braking.png` and `LorenzButterfly_hood_01_idle.png` to `_04` | eight goldens of the scaffold frame (lavapipe, 2026-11-30) |
-| Renders | `mockups/LorenzButterfly/` (gitignored); `D:\FH6\dashes\lorenz_butterfly\renders\goldens-main\` | no dash render yet; the D: folder holds copies of the eight scaffold goldens |
-| FH6 drive | `D:\FH6\dashes\lorenz_butterfly\` with `research\`, `boards\`, `masters\`, `renders\` | `research\` holds copies of `RESEARCH.md`, `README.md` and `spec.md`; `boards\` and `masters\` are empty |
+| What | Where |
+|---|---|
+| Newest board and its generator | `D:\FH6\dashes\lorenz_butterfly\boards\2026-12-08_round1b\` (`lz_sheet.png`, `lorenz_board.html`, `lzcatch.mjs`); the state is the `?s=` in its address, and its `FONT` path points at another worktree |
+| Its review | `D:\FH6\dashes\lorenz_butterfly\boards\2026-12-08_round1b_review_orch-reviewers\FINDINGS.md` |
+| Start brief | `D:\FH6\orchestrators\orch-abstract\START-LorenzButterfly.md` |
+| References | `D:\FH6\dashes\lorenz_butterfly\research\references\` (01 the benchmark, 15 and 16 the change with rho) |
+| Pad rim grain, computed | `D:\FH6\dashes\lorenz_butterfly\masters\google-drive\prebuild\computed\`; its manifest is in `assets/clusters/lorenz_butterfly/prebuild/` |
+| Layout study and corrected sizes | `RESEARCH.md` in this folder on `origin/claude/orch-abstract-685073` (`c356a507`), sections "Research-ahead check" and "Layout that is not the shared skeleton" |
+
+## Done means
+
+The shared Done rule, and: unit tests hold 470/19, the eyes at ±8.4853 and 27 for rho 28, the exact mirror and the z 38.55 rule; each wing holds at least 7 loops at the shift point in every gear of the `shift_sim` cars; a blind reviewer tells rest, cruise, build-up, shift and limiter apart, and a left corner from a right one; the flash audit passes on 60 frames with the butterfly open, since a chaotic figure can flicker by itself.

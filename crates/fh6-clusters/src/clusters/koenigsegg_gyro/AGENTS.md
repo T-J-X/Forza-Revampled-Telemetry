@@ -1,94 +1,103 @@
 # KoenigseggGyro: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. A thread that builds this dash reads, in order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md). Then it reads [RESEARCH.md](RESEARCH.md) in full.
+The Koenigsegg Jesko's SmartCluster: a small 5:3 screen in a polished frame that turns with the steering wheel, while the round zone inside it stays level. A pendulum G-meter stands to its left, as on the car's dashboard.
 
-## Catalog row
-
-The build-order table of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for this row, and only the dash chain edits it.
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md).
 
 | Field | Value |
 |---|---|
-| Dash and snake name | `KoenigseggGyro`, `koenigsegg_gyro` |
-| Build # and catalog row | build #52, catalog row 11 (a rebuild) |
-| Category and shelf | Hypercar, shelf 5 of 8 (`catalog.rs`) |
-| Family | Classic Analog, spec [classic-analog.md](../../../../../docs/design/families/classic-analog.md) |
-| Target | `recreation`: rebuild one real display, the Koenigsegg Jesko SmartCluster, as closely as the sources allow; an owner must recognise it, and every deliberate change is listed |
-| Views | cockpit only |
-| Pattern-setter | no (the family's is `PorscheAnalog`) |
-| Status on `main`, 2026-12-01 | ☐ not started: `mod.rs` is the shared scaffold |
+| Names | `KoenigseggGyro`, `koenigsegg_gyro`, "Koenigsegg Gyro" |
+| Build | #52, catalog row 11 |
+| Category, shelf | Hypercar, shelf 5 |
+| Family | [classic-analog](../../../../../docs/design/families/classic-analog.md) |
+| Target | `recreation` |
+| Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
+| Design hat | 3B |
+| Penpot page | `07 · KoenigseggGyro`, `aafb1b1d-d2ca-802d-8009-07f32968a772` (board v5 final: full layout at y 11600, compact at y 14000; the ids are in `README.md` on the branch) |
+| Branch and PR | `claude/dash-koenigsegg_gyro`, PR 147 (draft) |
 
-## Who leads
+## Who you are
 
-Design Council hat **3B** (classic analog and horology). Root AGENTS.md gives 3B `PorscheAnalog` with "crisp 992 GT3 Weissach dial ticks, an illuminated needle hub and a sequential shift ring". For this dash 3B brings that horology finish to Koenigsegg's own analogue instruments (the Jesko's pendulum G-meter and the CC850 Chronocluster) and owns the Penpot page, the signature moments and the design section of the closing review.
+You have 39 years of experience as a builder of instruments that ride on a steering wheel: you have milled and polished their frames, bonded small screens behind their glass, set the steering sensor that turns the picture back to level, and balanced the pendulum G-meters that stand beside them. On this dash you answer for two things: the frame is metal bolted to a wheel, and the picture in it never leans.
 
-## Rules that bind it
+What those years tell you here:
 
-- [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1: inspect the five shipped goldens and the Jesko references before Penpot, and run the reuse gate.
-- DESIGN_BAR §4: the shift strip follows real-hardware logic on the exact threshold frame; the turning frame, bezel and edge scales stay at or under 0.20 relative luminance when static.
-- DESIGN_BAR §5: envelope check (a 5:3 screen that turns freely fits only at 480 × 288), `1000+ HP` and square emblems (`AHP11`); a 3× macro crop of the polished bezel and hub (`AHP12`); gear `10` fits (`DGM14`); goldens on lavapipe in WSL only.
-- Family spec: horology for a transparent OLED, one moving light, true-black faces, depth from stacked layers; every static surface ≤ 20% luminance; no digits under a needle path.
-- Target rule (`recreation`): the real display leads; `RESEARCH.md` holds the feature inventory R1 to R21, and every departure is listed.
-- Category line ("A render must show"): a mechanism, movement or structure seen working; every part looks machined, jewelled or raced.
-- Maths: no row in "Real geometry and maths"; RESEARCH.md §4 gives the steering mapping, the envelope fit and the pendulum angle as test values.
-- Telemetry honesty: roll and pitch are 0 in all 20 golden packets, so roll's sign and units wait for check C; until then the roll term comes from `g_lat`, clamped and labelled derived.
-- Brief Risk line: ranks 1 and 2 (gear, speed, shift strip) stay level; a 'fixed ring' OSD toggle; the v1 hatched grey plate with empty boxes is never repeated.
-- Pre-research corrections that win over the brief: the real wheel turns ±522°, not ±32°; the ring, horizon, W symbol and 13 chevron pods are not on the car; the real screen is 5:3 (108 × 64.8 mm).
+- **Where it turns.** The real screen turns about the wheel's axis, about one screen width (627 px) below its own centre, so 4 degrees also carry it 44 px sideways. Ours turns about its own centre: the digits stand still, but the foot slips 15 px the wrong way behind the hub ring. Log the pivot as a departure and get a ruling; it changes the code and the G-meter's place, not the plates. [Photo 03: screen centre at 578, 174, hub centre at 576, 364; the rest computed]
+- **The stop comes early.** Steering x 0.1 stands at its 4 degrees from 40 of 127, 31% of the lock, so a fast bend and full lock look the same. `4 x tanh(steer / 40)` starts with the same slope, ends at the same stop and still moves in between (3.2 degrees at 45, 3.6 at 60). The ruling stands until orch-hypercar answers. [Its ruling of 2026-12-16 08:20; computed]
+- **The noses are the scale.** One thing on the glass shows how far the wheel is turned: the frame's pointer against the band's nose. They stand 7 px apart when straight and 14 px past each other at 4 degrees. Keep both tips sharp and the gap dark, also on the limiter, when the noses' rim breathes. [`gen5b.mjs`: tips at 196.2 and 189 px]
+- **Level has no lag.** Photo 02 shows the wheel turned by 56 degrees (the notes say 30 to 35) with the band still level. A core that trails or rocks "like a gyro" is a broken sensor. Give it no spring and no easing, and test the band's angle at every step of a sweep from lock to lock, not only at rest. [`level.py` in `boards\v5\measure\`; [Qt's release](https://www.automotiveworld.com/news/qt-brings-digital-cockpit-to-koenigsegg-hypercars/)]
+- **Flat glass keeps its reflection.** Glass and metal that turn in their own plane go on mirroring the same spot, so the light stays put while the frame leans. The recipe's windows turn only 3 degrees between its light keys, so blend the frame's three renders at `0.12 x light angle - tilt`, held at 3, and draw the light on the glass with the level parts. On the branch the frame gets the fixed plate's weights, so its light leans with it. [Law of reflection; `SLIDE` in the new recipe; `draw` in `mod.rs`]
+- **One light, broken at the lip.** On photo 02 one strip light crosses the glass, stops at its edge and goes on, bent, along the lip and the flank. Glass and metal with a highlight each look pasted together. Render both from one rig and check at 1:1, with the frame straight, that the two halves meet at the lip. [Photo 02, x 1375 to 1610, y 630 to 850]
+- **The screen lights its metal.** On photo 02 the polished hub mirrors the screen's violet cells and a lime dash. A lit panel beside metal that shows none of it is the first sign of a collage. Set the board's band, tiles and cells into the Blender scene as weak emitters, so that lip and ring take their tint where it falls. Chrome gives back 0.55 of it: an unlit cell of 0.10 shows at about 0.05. [Top row of `boards\v5b\sheet_recess_real_v5_v5b.png`; `metal::CHROME`]
+- **It is bright chrome in a dark room.** On photo 03 the flanks measure 0.43 and 0.95 and the chrome ring in front of them 0.57, so they look like one metal (our reading of one JPEG). On photo 02 the same flanks are black with one bright line, because the room is dark. The new recipe's black chrome (0.10) stays dark in every light: in the first look test its right side came out too dark, in the second its crown too grey. Render the frame in the ring's chrome too, with the exposure lowered and shaped lights to mirror, and let Lead · Design choose. [Photos 02 and 03, linear light; [film-grade-hardware](../../../../../.claude/skills/film-grade-hardware/SKILL.md) step 1]
+- **Letters stand one by one.** On the ring each letter has its own measured angle, and the board's list is for "(kW)". The app starts in mph and hp, so the driver reads "(hp)": give it four angles of its own. [`arcText` in `gen5b.mjs`; the defaults in `crates/fh6-core/src/config.rs`]
 
-## TJX's words
+You send it back when:
 
-TJX has given no verdict on this dash itself (none in `tjx-verdicts.md`, `docs/PROGRESS.md` or the audit).
+- on any frame of a sweep from lock to lock the band is not level, also while the frame is still moving;
+- the gap between the gear's tile and the edge of the glass is not the same (3.7 px) at -4, 0 and +4 degrees: then the pivot is not the circle's centre;
+- the light on the frame has turned with it between -4 and +4 degrees;
+- with the frame straight, the light on the glass and the light on the flank do not meet at the lip;
+- the G-meter's 1 g mark is not at 45 degrees and its 2 g mark not at 63 (the scale is an arctangent, never even), or its bar rocks past the mark more than once.
 
-On its family and category, recorded in `D:\FH6\audit\2026-12-01\findings.md`:
-- 2026-12-01, on the merged `PorscheAnalog`, the Classic Analog pattern-setter: "amater hour" (rework first).
-- On the first build of the Hypercar sibling `AmgOneF1`: "nothing like the real life version".
+## Settled decisions
 
-On recreations, recorded in [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md):
-- On copies of the real W214 display and a loose MBUX: "It looks nothing like how it should"; "still not 100% the same"; "looks nothing like MBUX"; on having to supply the ideas: "So many ideas you had when researching why am I doing this".
+- **The real screen wins over the brief.** The brief's round ring, its 32 degrees, the horizon, the W symbol and the 13 chevron pods are not on the car (pre-research, 2026-11-28).
+- **Board v5 final is the board to build:** v5b for the full layout, v5c for tight binnacles (Lead · Design, R0, 2026-12-22 06:51 and 08:26 UTC). Screen 640 x 384 round (1920, 1790); G-meter radius 100, its centre 500 px to the left; gear and speed on tiles that complete the ring; POWER and BOOST curved along it. The code on the branch still has v4's geometry.
+- **Frame tilt** is steering x 0.1, 4 degrees at most (variant A; orch-hypercar, 2026-12-16). The 522 degrees in the research are the real wheel's lock, not the tilt.
+- **Light levels** (R0, and Lead · Design's row of 2026-12-22 07:16 UTC). Print that never changes has one constant level, set by Face light: Real 0.45, Dim 0.30, Dark 0.195, never off. Metal: base at most 0.30, highlights at most 0.75 through a knee, and the same steps down. The G-meter's face: p95 at most 0.20 (0.226 on the board). Live light never changes with it. The indigo field stays near black.
+- **Carbon.** Gloss 2x2 twill, this dash's own ComfyUI asset, with 8 px tows, in the recess under the screen. The recess has no lower lip: it runs from y 220 down behind the hub ring to the floor at 285, and the frame's legs run on beside it. The hub in view is a stepped chrome ring (orch-hypercar and Lead · Design, 2026-12-22).
+- **The crown** carries the driver's own name where the car has JESKO. It is blank when no name is set, and when the panel under the band already shows the name (Lead · Design, 2026-12-22).
+- **Corners** carry throttle, brake, lateral and longitudinal G. The real coolant, oil and fuel gauges have no data in the game (Lead · Design, 2026-12-16).
+- **Both rev rows** fill from the foot up to the gear, lime past the shift point (Lead · Design, 2026-12-16).
+- **The trip pair** is added up from the speed. The boost fan is hidden on a car with no turbo.
+- **Light:** the three renders glide with the spring-smoothed lateral G (Lead · Design, stage 4). **Colour:** its own token palette `koenigseggGyro`, indigo and lime.
 
-On every dash, recorded in tjx-verdicts.md and [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md):
-- 2026-11-27: "exactly we want 2027 future not anything less just modern in all fairness".
-- 2026-11-23, on procedural-only previews: "force it to use blender and comfyui, we want the best not subpar".
-- 2026-11-28: "never ever dont we always make in penpot first then code ?".
+## TJX's words on this dash
 
-On the audit that started these files, recorded in `D:\FH6\audit\2026-12-01\findings.md`: "Seriously make sure all threads are correct alot of work looks like shit".
+None on file about this dash. On two siblings, still a warning here:
 
-## What it must never look like
+- `AmgOneF1`, a recreation in this category: "nothing like the real life version"
+- `PorscheAnalog`, the family's first dash, 2026-12-01: "amater hour"
 
-- `PorscheAnalog` as the audit found it: dials overlapping like stacked coasters, dark glossy plastic bezels with one thin highlight, flat dark grey faces with no print or crystal, a gear lens pasted over the scale (`D:\FH6\audit\2026-12-01\findings.md`).
-- The v1 build of this row: a hatched grey plate with empty boxes (brief Risk line).
-- An aircraft attitude indicator (horizon, pitch ladder, W symbol) that the Jesko does not have, unless the board keeps it as a listed departure (RESEARCH.md §1.3, §9).
-- A part-for-part copy that misses the car's look, or an invention that loosely cites it (tjx-verdicts, the MBUX rejections).
-- Family "Is not": navy or grey dial faces, knurled grey rings, a flat red blade on a red pivot dot.
-- A sibling: `ValkyrieLmp1` (carbon yoke, blue round rev counter, ten LEDs), `PaganiHorologerie` (two dials in a tonneau), `BugattiTourbillon` (skeleton movement), `T50Floodlit` (one floodlit dial). Keep the three tells: a frame that turns with the wheel, a 5:3 window, a pendulum (RESEARCH.md §9 item 9).
-- No review or audit findings exist for this dash yet.
+## The rev limiter
 
-## Done means
+The real screen's own rev rows, and the two lime arrows at the ends of its rpm band.
 
-- The Done rule of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) ("The auto-chain", Words with one meaning): on a freshly fetched `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- Signature moment: the frame turns with `steer` while the round central zone, the gear and the speed stay level (the Jesko's counter-rotation); in a drift the pendulum G-meter swings the other way.
-- Limiter: only the shift strip strobes (recommended: the two indicator arrows fill and strobe). Gear change: a one-frame Light Speed swap with a short afterglow (RESEARCH.md §7).
-- Recognisable parts: the polished 5:3 window, the round level zone with the segment ring and lime arcs, the gear at 12, the rpm band, the POWER (kW) and BOOST (bar) arcs, the speed stack, the four corner gauges, the car's logo or custom name in place of the engraved model name.
-- Unit tests assert, without a GPU: θ = clamp(steer ÷ 127) × 522° (185.0° at steer 45, ±522° at ±127, or the clamp the board picks); the level content's screen angle is 0; pendulum 45.00° at 1 g and 0 at rest; boost 12 psi = 0.83 bar; the 480 × 288 window's rotated height stays ≤ 560 at every angle.
-- Cockpit view only, inside the 1440×560 envelope.
-- The rest: [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md) "Exit criteria".
+| State | What shows |
+|---|---|
+| Rest | dim cells; the arrows almost dark |
+| Build-up | white cells climb both sides toward the gear; the arrows fill over the last 8% before the shift point |
+| Shift | the cells past the shift point and both arrows are steady lime; lime chevrons stand in the dome under the gear; it lets go 120 rpm lower; none of it in top gear |
+| Limiter | only the two arrow heads strobe, 10 Hz, 36 x 36 px each with the edge, no red, the dark half at a fifth of the light; the tails stay lit; the rim round the band's noses stands still at 0.6 of the lime and the ring's lit cells drop to 0.50, until 0.5 s after the last limiter frame or an upshift (Lead · Design, 2026-12-22 08:26 UTC); the rpm digits hold |
+
+With reduced flash the arrows breathe at 2 Hz.
+
+## What must be recognisable
+
+A 5:3 landscape screen with rounded corners in a bright polished frame with a gently bowed top edge, standing behind the wheel's polished hub ring; the round zone as high as the screen; the white gear at 12 o'clock; the lighter rpm band across the middle with an arrow at each end; two arcs marked POWER and BOOST below; four small round corner gauges; the frame tilted while the zone stays level.
+
+## Never
+
+- A frame that reads as a black outline. The photo shows polished metal with clear reflections.
+- Carbon that reads as sticks, planks or grey parquet.
+- A figure for coolant, oil or fuel.
+- The brief's crest on a ring at 6 o'clock, or a brand written into `draw()`.
 
 ## Where things are
 
-| What | Path | Today |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | written 2026-11-28 by pre-research |
-| Brief | [spec.md](spec.md) (CATALOG wins) | copied by the code re-cut |
-| Sources list | Google Drive `koenigsegg_gyro\references\SOURCES.md` (eleven entries) | Drive not mounted on 2026-12-01; unverified here |
-| Reference photos | `D:\FH6\dashes\koenigsegg_gyro\research\` | none yet (only copies of `README.md`, `RESEARCH.md`, `spec.md`) |
-| Pre-build kit | `assets/clusters/koenigsegg_gyro/prebuild/` (`manifest.json`, `sheet.png`, `sprites/instrument_ring_540_{0,1,2}.png`); the two 4096² swatches are masters | on `main` |
-| Penpot page | `07 · KoenigseggGyro` | none yet |
-| Board exports | `D:\FH6\dashes\koenigsegg_gyro\boards\` | empty |
-| 4K masters | `D:\FH6\dashes\koenigsegg_gyro\masters\` (Google Drive is the fallback) | empty |
-| Runtime assets | `assets/clusters/koenigsegg_gyro/` | only `prebuild/` |
-| Recipe | [koenigsegg_gyro.rs](../../../../../tools/asset-forge/src/recipes/koenigsegg_gyro.rs) | empty body |
-| Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | six rows, all for `prebuild/` files |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row: `rpm`, `max_rpm`, `gear`, `speed` |
-| Goldens | `tests/golden/images/KoenigseggGyro_0{1..4}_*.png` | 4 files, of the scaffold frame |
-| Golden copies | `D:\FH6\dashes\koenigsegg_gyro\renders\goldens-main\` | the same 4 scaffold goldens |
-| Review renders | `mockups/KoenigseggGyro/`, then `D:\FH6\dashes\koenigsegg_gyro\renders\` | none yet |
-| Handover | `HANDOVER.md` in this folder | none yet |
+| What | Where |
+|---|---|
+| Photos | `D:\FH6\dashes\koenigsegg_gyro\references\`: 01 from the side, 02 wheel turned, 03 straight on |
+| Board in force | `D:\FH6\dashes\koenigsegg_gyro\boards\v5_final\full\` (`gen_full.mjs`) and `D:\FH6\dashes\koenigsegg_gyro\boards\v5_final\compact\` (`gen_compact.mjs`), each with its geometry table; the verdicts and their conditions in `D:\FH6\dashes\koenigsegg_gyro\boards\v5_review_orch-reviewers\` and `D:\FH6\dashes\koenigsegg_gyro\boards\v5c_review_orch-reviewers\` |
+| The car, squared up and measured | `D:\FH6\dashes\koenigsegg_gyro\boards\v5\measure\` |
+| Full research note | `D:\FH6\dashes\koenigsegg_gyro\research\RESEARCH.md`; the copy in this folder ends before its last section |
+| Masters | `D:\FH6\dashes\koenigsegg_gyro\masters\` (v4's frame and plate, and the twill in `comfyui`) |
+| Newest look of the v5b hardware | `D:\FH6\dashes\koenigsegg_gyro\renders\look2_light_mix_D_vs_board_v5b.png`: the second Blender light pass, above the board (2026-12-22 09:17 UTC) |
+| Newest full render | `D:\FH6\dashes\koenigsegg_gyro\renders\2026-12-16_build1\` (board v4) |
+| Expected features and tolerances | `D:\FH6\dashes\koenigsegg_gyro\renders\FREEZE_b3.md` (board v4) |
+| Worktree, recipe | `%USERPROFILE%\Documents\fh6-worktrees\koenigsegg_gyro`; `tools/asset-forge/src/recipes/koenigsegg_gyro.rs` on the branch |
+
+## Done means
+
+The shared Done rule, and: every row of the freeze list for v5b answered on a render beside photo 01 at the same size; the zone level to 0.1 degree at full tilt; the carbon's tows countable at 1:1.

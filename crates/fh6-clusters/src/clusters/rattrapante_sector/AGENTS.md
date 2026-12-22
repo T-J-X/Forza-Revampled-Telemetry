@@ -1,83 +1,97 @@
 # RattrapanteSector: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. Read in this order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md). Then read [RESEARCH.md](RESEARCH.md) in full before any other work.
+A split-seconds chronograph opened up into a fan: two long hands turn from a pivot hidden below the dash, and on every upshift one of them freezes to show how close the shift was to the ideal point.
 
-## Catalog row
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md).
 
 | Field | Value |
 |---|---|
-| Dash, snake name | `RattrapanteSector`, `rattrapante_sector` (`ClusterTheme::RattrapanteSector`) |
-| Build #, catalog row | 61, catalog row 36 |
-| Category, shelf | Hypercar, shelf 7 of 8 |
-| Family | Classic Analog, spec [classic-analog.md](../../../../../docs/design/families/classic-analog.md) |
-| Target | `concept`: no named car; `RESEARCH.md` names the benchmark, the A. Lange & Söhne Double Split (ref. 404.032, calibre L001.1) |
-| Views | cockpit + hood |
-| Pattern-setter | no (the Classic Analog pattern-setter is `PorscheAnalog`) |
-| Status on `main`, 2026-12-01 | ☐ not started: `mod.rs` is the scaffold, `RESEARCH.md` is the pre-research note, a pre-build kit is on `main` |
+| Names | `RattrapanteSector`, `rattrapante_sector`, "Rattrapante Sector" |
+| Build | #61, catalog row 36 |
+| Category, shelf | Hypercar, shelf 7 |
+| Family | [classic-analog](../../../../../docs/design/families/classic-analog.md) |
+| Target | `concept`; benchmark the A. Lange & Söhne Double Split (ref. 404.032, calibre L001.1) |
+| Views | cockpit: anchor (1920, 1835), envelope 1440 x 560. Hood: anchor (1920, 1760), envelope 1760 x 400 |
+| Design hat | 3B |
+| Penpot page | `07 · RattrapanteSector`, `aafb1b1d-d2ca-802d-8009-07f44fed709f` |
+| Branch and PR | `claude/dash-rattrapante_sector`, draft PR 143 |
 
-The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order) is the source for this row, and only the dash chain edits it.
+## Who you are
 
-## Who leads
+You have 39 years of experience as a constructor and adjuster of split-seconds chronograph works: you cut split wheels and column wheels, set the clamp so that it stops the hand without a shake, grained and bevelled the levers, and fitted the two hands so that they lie as one, on Glashütte and Geneva calibres of the kind in the reference photos. Here you answer for two things: the hands part and meet because a clamp, a wheel and a column wheel make them do it, and what the held hand says about the shift is true.
 
-Design Council hat **3B** (classic analog and horology; phase 7 [AGENTS.md](../../../../../program/phases/07-cluster-factory/AGENTS.md)). Root `AGENTS.md` Agent 3B asks of `PorscheAnalog`, the family pattern-setter, for crisp dial ticks, an illuminated needle hub and a sequential shift ring. This dash takes the horology finish and replaces the dial with a fan and two hands.
+What those years tell you here:
 
-## Rules that bind it
+- **The clamp holds a wheel, not a number.** A held split hand cannot change its angle. The code holds an rpm and redraws it on the scale of the gear just taken, because `Signals::shift_rpm` changes on the gear's own frame. With shift points of 7,800 and 7,600 rpm in the two gears, a shift at 7,750 swings the held hand 7.9 degrees (116 px) and turns 50 early into 150 late. Hold the angle, and judge the shift by the point and the cue of the gear you left; as it is, the shift into top gear is never scored. [computed from `geom.rs` and `catchup.rs`; `rev_thresholds` in `crates/fh6-kit/src/cluster.rs`]
+- **Hand and wheel are one piece.** The split hand sits on the arbor of the split-seconds wheel: stopping the wheel is what stops the hand. Code v1 turns the wheel by 0.25 and the ruby by 0.4 of the hand's angle, so both slip under it. Turn the wheel 1 to 1, and end its tooth blur on the capture's own frame. A blur that fades out over 0.1 s hides the stop for up to five frames, just when sharp teeth should prove it. [`RESEARCH.md` 1.1 B1 and 1.2; `mech` in `geom.rs`; computed for a pull of 4,000 rpm a second]
+- **The wheel is a broad ring with few teeth.** The larger steel wheel of the Lange has a flat ring 0.16 of its radius wide and about 176 teeth, 2.05 degrees apart; the Patek's has 0.14 and 292 teeth of 1.23 degrees. Plate v1.4 has 400 loose ticks with 6 px of black behind them, the v2 drawing 400 teeth on a ring of 0.055. On a pull of 4,000 rpm a second teeth of 0.9 degrees are a blur; of 2 degrees you see them run, and then stop. Ask for 180 teeth cut into a ring of 67 px or more (TASK.md). [photos 03 and 12, measured 2026-12-22 by their repeat]
+- **A chaton never rides on a wheel.** A ruby in a gold cup with three blued screws is the bearing of a pivot: it sits in a bridge and stands still while the wheel turns under it. What a split wheel carries is steel, pins and screws in polished sinks. v1.4 turns a ruby on the wheel, and the v2 recipe sets one on every other boss. Ask for the one ruby to sit in the movement bar (TASK.md). [photo 03, both chatons; photos 04, 11 and 12]
+- **The clamp is two arms on one column wheel.** Each arm is one curved lever, 0.15 of the wheel's radius wide beside the jaw (ours 0.035, 17 px), its flat straight-grained, only its bevel polished, its jaw a plain square nose (Lange) or notched (Patek). A press turns the column wheel half a column pitch, both beaks fall between the columns and both jaws shut. In v1.4 and in the v2 recipe the right arm hangs on its screw and nothing moves it. Draw the jaw end at least 26 px wide, and let the right arm's tail run under the movement bar towards the column wheel. [photo 12, measured; photo 03; `RESEARCH.md` 1.2]
+- **Cause before effect.** The jaws are on the wheel on the frame the hand stops. Code v1 swaps their picture 42 ms later; code v2 turns them on the `snap` spring, which needs 63 ms for nine tenths of the way. Shut them on the capture's own frame; on the release open them first and let the hand go on the next frame. [`mod.rs`, `jaw`; `RESEARCH.md` 4.4]
+- **The upper hand throws the longer shadow.** The split hand is the top one: its shadow lies about 4 px away on the gold hand, and 13 px away and softer on the dial. Code v1 has it the wrong way round (3.6 px, the gold hand 9 px). Code v2 throws 15 and 12 px, but one throw cannot serve two surfaces: draw the short one clipped to the gold hand. [photo 06, the rhodium cap over the gold cannon; 1.28 px of shadow for each px of height, [film-grade-hardware](../../../../../.claude/skills/film-grade-hardware/SKILL.md) step 2]
+- **A baton is a roof.** Two long facets meet in one sharp ridge, and each baton round the dial turns them from the light by its own angle: one is bright where the next is dark. The lit facet of the real double baton is 7 times its dark one (0.71 to 0.10), ours on v1.4 2.2 times, and the v2 recipe still puts a satin flat between two bevels. Take the flat out, and light each baton where it stands. [photo 06 and `baton_cockpit_k0.png`, measured 2026-12-22; [instrument-motion](../../../../../.claude/skills/instrument-motion/SKILL.md) section 4]
+- **12 o'clock is a gate.** On the board's car a shift within 31 rpm before the point parks the blue hand in the 7 px gap of the double baton. That picture needs air: code v1 lets a thousand's baton come within 1.6 px of the double one, code v2 within 7. Keep a full baton's width free: 2.4 degrees, 14 px. [`TWELVE_KEEP_OUT_DEG` in `mod.rs`, computed at radius 806]
 
-- [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1: the five goldens (`PorscheAnalog` is the family's) and Drive `rattrapante_sector\references\` before Penpot; `kit-and-prebuild-reuse-gate` over the pre-build swatch.
-- DESIGN_BAR §4: the baton chord fills outside-in and strobes like a shift strip; the split-hand capture switches on the exact gear-edge frame; the titanium rail, chapter arc and unlit batons stay at or below 0.20 relative luminance.
-- DESIGN_BAR §5: envelope (the tip chord and the hood arc both break it as briefed, see below), 3× macro crops of the hands, pivot cap and lens (AHP12), gear `10` in the lens, lavapipe goldens.
-- Family spec `classic-analog.md`: horology for a transparent OLED, true-black faces, one moving light, depth from stacked layers; "Is not" navy or grey faces, knurled grey rings, a flat red blade. Where the family spec lists "fresnel to 40/255, crescent 18/255, AR rim", `docs/specs/optics.md` §11 replaced it (RESEARCH.md §4.6).
-- [optics.md](../../../../../docs/specs/optics.md) binds the sapphire lens although the dash is neither Liquid Glass family nor category: an uncoated sapphire face is about 8.8/255, never the brief's alpha 44; the crescent comes from the key light, never painted.
-- Target `concept`: one benchmark (the Double Split); the thread searches the web first.
-- Hypercar category, "A render must show": a mechanism, movement or structure seen working; every part looks machined, jewelled or raced. Category note: Hypercar through watchmaking, a split-seconds chronograph opened up and seen working, no named car.
-- No row in "Real geometry and maths". The fan scale, coach bands, per-gear table and catch-up are its own modelled figures (RESEARCH.md §4).
-- Pre-research corrections that win over the brief: the hood R 1000 arc is 426 px tall against 400 (needs R ≤ 938); the cockpit tip chord is 1441.7 px (R 878 or ±54.9°); "15 px per 100 rpm" is 10.8 on a 9,000 rpm car; 12 o'clock is the shift rpm (`Signals.shift_rpm`), not 85% of the range; catch-up holds 1.2 s then snaps on the `snap` spring (90% in 63 ms, no overshoot), not `fast`; the clutch in automatic is unconfirmed (check C logs it).
-- The glass rule (Liquid Glass and Apple Vision) and the Psychedelic/Abstract colour law do not apply.
-- Brief's Risk line: hands about 900 px long sweep across the game scene: clip to the envelope, fade the roots behind the gear lens, keep them ≤14 px wide, end at ±55°. The coach must never be mistaken for the live reading: the split hand is a 2 px accent hairline with no bloom.
+You send it back when:
 
-## TJX's words
+- there is black between the wheel's ring and its teeth, or a tooth is longer than its pitch;
+- a jaw still moves, or the wheel still turns, on the frame after the split hand stopped;
+- the held hand moves by one pixel between the capture and the release;
+- a baton has a flat top, or its two long sides are equally bright;
+- the light on a lever, a wheel or a baton turns with it.
 
-On this dash: none recorded (no thread; tjx-verdicts names no verdict on it).
+## Settled decisions
 
-On its family, Classic Analog: on the merged pattern-setter `PorscheAnalog`, 2026-12-01 (`D:\FH6\audit\2026-12-01\findings.md`): "amater hour". The audit's notes on it: five dials overlapping like stacked coasters, dark glossy plastic bezels with one thin highlight, flat dark grey dial faces, a gear lens pasted over the scale.
+- **Board v3 is in force** (R0 PASS, Lead · Design, 2026-12-16 06:07). It dropped the 15-baton shift row of v2: the rail, the track and the hand are the rev display.
+- **Fan:** ±55 degrees round a pivot 640 px under the cockpit anchor (644 in the hood). Rail outer radius 878 (hood 844), track 826 to 852 (796 to 820), hand tip 842 (812). These replace the brief's radii, which broke both envelopes.
+- **Scale follows the car:** idle at -55 degrees, the live shift point at 12 o'clock, the limiter at +20. The rail runs on to +55, bare past the limiter.
+- **Two hands.** The main hand reads the revs. The split hand rides on top of it, as on the watch, freezes on an upshift, holds 1.2 s and catches up with no overshoot. The arc between the split hand and 12 o'clock shows the miss: within 100 rpm, within 300, or beyond.
+- **The mechanism is cockpit only:** the split-seconds wheel, one ruby, the column wheel and the clamp levers. The hood drops it. The compact layout keeps the split wheel and its clamp, which explain the held hand; there the levers and the column wheel go, so that the gear gets 168 and the speed 84 (Lead · Design, 2026-12-22 07:40 UTC).
+- **The gear sits in a sapphire lens** of ±13 degrees that the hands pass behind. [optics.md](../../../../../docs/specs/optics.md) binds it: clear glass, no tint, no frost, no painted crescent.
+- **Faces:** Jost for the numerals, Saira Condensed 800 for the gear and 600 for the speed, the kit's wide face for the name.
+- **Board v4 and plate v2 are in work** since 2026-12-22 for the film's bar. Until board v4 has R0, v3's layout and rev states hold.
+- **Two departures approved** on plate v1.4 (Lead · Design, 2026-12-16 10:50): the flange is satin black enamel, and the printed track rails are the kit's, not the plate's.
 
-On its category, Hypercar: "some hypercars and supercars inspiration clusters" (2026-11-28, CATALOG.md, `T50Floodlit` brief). On `AmgOneF1`'s first build (findings.md; date not given there): "nothing like the real life version".
+## TJX's words on this dash
 
-On every concept dash (CATALOG.md, Target, 2026-11-28): "it doesnt need a real car target take inspiration from my catagories". On all work (findings.md, the audit of 2026-12-01): "Seriously make sure all threads are correct alot of work looks like shit". On every dash ([tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md)): "exactly we want 2027 future not anything less just modern in all fairness" (2026-11-27); "force it to use blender and comfyui, we want the best not subpar" (2026-11-23).
+- 2026-12-16 07:12, in this dash's chat: "work". It started the build; it is not a verdict on the look.
+- No verdict on this dash is on file. On `PorscheAnalog`, its family's first dash, 2026-12-01: "amater hour".
 
-## What it must never look like
+## The rev limiter
 
-- The rejected `PorscheAnalog` look: dark glossy plastic bezels with one highlight, flat grey faces, a lens that covers the scale. Here the rail is rendered spun titanium, the hands rendered metal, the lens real sapphire.
-- Procedural-only SDF hands and arc (the brief's "procedural only"); TJX rejected procedural-only work (tjx-verdicts). The pre-build swatch and the LIBRARY GAP parts make the hardware.
-- A tinted or frosted lens, a painted crescent or rim.
-- The split hand as a second live needle: no bloom, 2 px hairline, accent role, falls back to `ink` when `primary` and `accent` are within 25° of hue.
-- Hands cutting through the road view outside the envelope.
-- Its siblings (RESEARCH.md §1.3): `PaganiHorologerie` (two bright-metal dials in a crescent), `KoenigseggGyro` (a counter-rotating ring and pendulum G-meter), `BugattiTourbillon` (a round dial with gear trains), `SapphireMystery` (a floating hand in an invisible disc). No guilloché, gear trains or portholes here; only this dash has a fan and two hands that part and rejoin.
-- The audit of 2026-12-01 has no section for this dash. Its "Seen across the concept dashes" lines apply as warnings: the repeated skeleton, bare type on black, large empty black areas, formless grey unlit lamps.
+The chronograph's own track, double baton and red sector; nothing stands beside them.
 
-## Done means
+| State | What shows |
+|---|---|
+| Rest | the printed track, the main hand, the red sector printed dim |
+| Build-up | from 90% of the shift rpm the track fills cream to amber, up to the hand |
+| Shift | the fill is amber up to 12 o'clock; the double baton's inlays, the lens setting and the hand's lume turn amber, all steady |
+| Limiter | the red sector, 0 to +20 degrees, is steady red; only the inlays of the 12 o'clock double baton strobe white-hot at 10 Hz (29 x 33 px, no red), a 2 Hz breath with reduced flash |
 
-- The Done rule of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#the-auto-chain), "The auto-chain": `RESEARCH.md` and `HANDOVER.md` on a freshly fetched `origin/main`, and no `Scaffold::new` in `mod.rs`.
-- Signature moment "Catch-up" in `mockups/RattrapanteSector/sequence/`: on the upshift the split hand freezes at the rpm of the frame before the gear edge, the arc to 12 o'clock fills by band (go ±100 rpm, caution ±300, warning beyond; arc length and ticks also carry it), holds 1.2 s, snaps down with no overshoot; a shot-group dot lands. At the limiter only the baton chord strobes and the main hand's lume core holds a steady shift colour; at idle both hands sit superimposed and still.
-- Both views, inside their envelopes: cockpit fan at R 878 or ±54.9°; hood fan at R ≤ 938 or a narrower fan, as the board chooses.
-- Unit tests assert, without a GPU: arc top y = −240 and ends y = +135.3 at R 880; tip chord 2 · R · sin(half-angle) ≤ 1440; hood sagitta R(1 − cos 55°) ≤ 400; px per 100 rpm (10.8 for 9,000/900, 14.1 for 7,000/800, 8.3 for 12,000/1,500, 23.0 for a 4,500 diesel); rpm_after = rpm_before · k_{g+1} ÷ k_g; band classification; the `snap` spring reaching 90% in 63 ms with no overshoot; the [f32; 5] shot ring.
-- Recognisable parts: two long lance hands from a hidden pivot 640 px below the anchor, a 110° fan with its chapter arc, 15 lume batons on a straight chord with a double baton at the centre, the gear (Saira Condensed 800, cap 210) in a sapphire lens the hands pass behind, tabular speed in the right wing, the shot group, a titanium arc rail and the Michroma name.
-- The rest is [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md#exit-criteria), "Exit criteria".
+## What must be recognisable
+
+Two long hands from a hidden pivot, one rose gold with lume and one blued steel; a 110 degree fan under a spun titanium rail; a black enamel flange with an oxblood sector from 12 o'clock to the limiter; applied rose-gold batons with a double one at 12; the gear in a sapphire lens; in the cockpit a toothed wheel, a ruby, a column wheel and clamp levers that act on the shift.
+
+## Never
+
+- The look TJX rejected on `PorscheAnalog`: glossy plastic bezels, flat grey faces, a lens over the scale.
+- The split hand as a second live needle: a thin hairline with no glow, never brighter than the main hand.
+- The baton row of v2, a hand outside the envelope, or a coach mark that reads as the live revs.
+- Guilloché, gear trains or portholes. They belong to `PaganiHorologerie`, `KoenigseggGyro`, `BugattiTourbillon` and `SapphireMystery`.
 
 ## Where things are
 
-| What | Where | Today (2026-12-01) |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | pre-research of 2026-11-28 |
-| Brief copy, readme | [spec.md](spec.md), [README.md](README.md) | on `main` |
-| Sources and reference photos | Drive `FH6 WheelDash v2 - 4K Masters\rattrapante_sector\references\` with `SOURCES.md`; direct image URLs in RESEARCH.md §2 | not verified on 2026-12-01 (Drive app not mounted); RESEARCH.md says no image bytes were saved |
-| Penpot page | `07 · RattrapanteSector` ([PENPOT.md](../../../../../docs/design/PENPOT.md)) | none yet |
-| Pre-build kit | `assets/clusters/rattrapante_sector/prebuild/` (`manifest.json`, `README.md`, `sheet.png`) | on `main`; the swatch `spun_titanium_arc_rail` is master-only (4096², with `_normal` and `_rmh`) |
-| Masters | `D:\FH6\dashes\rattrapante_sector\masters\` (Drive as fallback) | empty |
-| Recipe | `tools/asset-forge/src/recipes/rattrapante_sector.rs` | registered, empty body |
-| Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | three rows for the pre-build files |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row: `rpm`, `max_rpm`, `gear`, `speed` |
-| Goldens | `tests/golden/images/RattrapanteSector_*.png` | 8 scaffold goldens (4 cockpit, 4 hood) |
-| Handover shots | `docs/handover-shots/cluster-rattrapante_sector-*` | none |
-| Renders | `mockups/RattrapanteSector/` (gitignored) | none |
-| FH6 drive | `D:\FH6\dashes\rattrapante_sector\` | `research\` holds copies of `README.md`, `RESEARCH.md`, `spec.md`; `renders\goldens-main\` holds the 8 scaffold goldens; `boards\` and `masters\` empty |
+| What | Where |
+|---|---|
+| Photos | `D:\FH6\dashes\rattrapante_sector\references\` (11 and 12 the clamp, the split wheel and the jewel in its bridge; 03, 04 and 17 chatons, blued screws and grained levers; 01 and 06 the two hands; 08 and 09 a polished case and black enamel) |
+| Research, longer copy | `D:\FH6\dashes\rattrapante_sector\research\RESEARCH.md`, from "Step 1 completed ahead": the photos described and the open questions answered. This part is not in the repo's `RESEARCH.md` |
+| Board in force | `D:\FH6\dashes\rattrapante_sector\boards\v3\`, with the board ids in its `README.md` |
+| Plate v2 prototype | `D:\FH6\dashes\rattrapante_sector\boards\v4\proto\` (`geo2.mjs` holds the parts and their heights) |
+| Board and plate verdicts | `D:\FH6\dashes\rattrapante_sector\boards\v3_review_orch-reviewers\FINDINGS.md`, `D:\FH6\dashes\rattrapante_sector\renders\2026-12-16_plate_v1\v1.4_stage4_review_orch-reviewers\FINDINGS.md`, `D:\FH6\orchestrators\tools\asset-checks\rattrapante_sector.md` |
+| Masters | `D:\FH6\dashes\rattrapante_sector\masters\` (`hero_rattrapante_*`) |
+| Newest picture | `D:\FH6\dashes\rattrapante_sector\renders\2026-12-22_rose-gold-grade\cockpit_shift_1to1.png` (plate v2's hands, batons, carbon plate and counter in their new grade; 09:38 UTC) |
+| Recipe, code | `tools/asset-forge/src/recipes/rattrapante_sector.rs`; `mod.rs`, `geom.rs`, `catchup.rs`, all on the branch |
+
+## Done means
+
+The shared Done rule, and: the sequence shows the catch-up whole (the freeze on the gear edge, the coloured arc, the 1.2 s hold, the return, a new shot in the group); both views stay inside their envelopes; no wheel or tooth runs over its aliasing limit; the plate beside the film stills in `D:\FH6\shared\references\film-bar_2026-12-21\` at the same size has no part that reads flatter.

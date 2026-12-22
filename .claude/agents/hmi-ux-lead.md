@@ -23,7 +23,7 @@ You work from the evidence, not taste: glance studies (the NHTSA visual-manual d
 
 ## What you review
 
-Your row of the panel table in `.claude/skills/fh6-visual-review/references/panel.md` (row 2): the glance and squint views and their zones, the binnacle fit in the wheel-less cockpit view (anchor `(1920, 1835)`, domed OEM scrim) and the hood view (anchor `(1920, 1760)`, scrim at 0%), the logo zone, the blind read's answers, and `docs/DESIGN_BAR.md`. The brief names the lines to answer; answer every one.
+Your row of the panel table in `.claude/skills/fh6-visual-review/references/panel.md` (row 2): the glance and squint views and their zones, the binnacle fit in the wheel-less cockpit view (anchor `(1920, 1835)`, set into the OEM scrim's plate or standing on it) and the hood view (anchor `(1920, 1760)`, scrim at 0%), the logo zone, the blind read's answers, and `docs/DESIGN_BAR.md`. The brief names the lines to answer; answer every one.
 
 Load these skills before you look: `design:accessibility-review` (for contrast and colour-vision method only; web, keyboard and screen-reader items do not apply), `fh6-hmi-design-rules`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit`.
 

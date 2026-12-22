@@ -1,67 +1,79 @@
-# HyperbolicTiles: skills, tools and reuse
+# HyperbolicTiles: skills, Blender plan and motion plan
 
-The root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU lock and build lock rules (section 5); the phase list is [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step (CLUSTER_PROMPT.md) | Load | What it means for this dash |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) | Freeze expectations: two discs, the same tiles in both, still at idle, sliding exactly under the felt force, never two dials. |
-| 1. R&D | web search, built-in browser | Start from [RESEARCH.md](RESEARCH.md). Check on Dunham's fig. 2 whether Circle Limit IV is centred on a feet point or a wing-tip vertex (B6, unconfirmed); open the Circle Limit II and III records; read Coxeter 1957 and 1979 directly if reachable; re-read arXiv 2309.10844 and the Poincaré disc page; settle the sign of the slide (with the felt force, recommended). |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1 to KPR5) | The kit: `disc_rim_ring_400` and `etched_glass_grain`; the 28 px `hakosuka_s20` lamps fight a mathematical dash (RESEARCH.md §8). |
-| 2. Penpot | `penpot` MCP; `driver-glance-and-motion-audit` | Page `07 · HyperbolicTiles`: both discs at rest, at 0.5 g, at 1 g and at the 1.8 limit in fourth gear ({6,4}, the benchmark's tiling); the brief asks for rest and 1 g at least. AHP11. |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | Etched or acid-frosted glass macro with faint concentric lathe marks (LIBRARY GAP 1), raw material only, vetted at 1:1, at most 4% modulation. |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | The kit's `disc_rim_ring_400` (rest key −135°, swing −160° and −110°); ten 28 px clear neutral lamp lenses, off and on (LIBRARY GAP 2). |
-| 5. First build and direction check | `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (AHP1 to AHP7, AHP11), `optical-oled-physics-audit` (OOP1 to OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Against Dunham's Circle Limit IV rendition with {6,4} superimposed; `visual-review sheet` against every finished Abstract dash. |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | Möbius matrices composed in f64 on the CPU, renormalised to determinant 1; one `Shape::Arc` per Poincaré edge, `Shape::Line` for diameters and every Klein edge. |
-| 7. Verify | `rust-testing` | Unit tests of RESEARCH.md §4; GPU about 0.25 ms (the pre-research estimates well under 0.1 ms). |
-| 8. Product page | `preview-export` | Name the two disc models; describe the prints, never reproduce them. |
-| 9. Handover | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | Departures of RESEARCH.md §9 (cut radius, shared tiles, slide direction, ease, colouring). |
-| 10. Closing review and panel | all review skills above, `kit-and-prebuild-reuse-gate` (KPR1 to KPR9), `design:accessibility-review`, `rust-review`; six panel agents and `review-panel-checker` ([panel.md](../../../../../.claude/skills/fh6-visual-review/references/panel.md)) | Hat 3C for `hmi-design-director`. |
+| Round 3 sheet | `fh6-hmi-design-rules`, `fh6-visual-review` | The board script and `visual-review` run on the CPU, without a Penpot seat. Edges computed, never drawn by hand |
+| Penpot final | `kit-and-prebuild-reuse-gate`, `penpot` MCP on one writer | The script's SVG goes in whole. Pictures for rest, build-up, shift, limiter, 1 g, and gears 1, 4 and 7 |
+| Panorama | `comfyui-hero-textures` | The dark studio that the black glass and both rims mirror is this dash's ComfyUI asset; no surface gets a texture for its own sake (Lead · Design, 2026-12-22). The etched grain on the drive stays out: it shows upright folds like cloth and a seam across its middle, and there is no photo yet of satin-etched glass that shows a grain at this size |
+| Rims, cuts, faces | `film-grade-hardware`, `blender-hero-assets` | The table below, in one recipe and one turn on the card |
+| Code | `rust-best-practices`, `instrument-motion` | The tiling and slide in f64 in their own file with their tests, then the light |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Shimmer at the rim under a slow force, the blind read for "dials", the held limiter |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3C) | Run by Orchestrator · Abstract |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `fh6_kit::shape` (`Shape::Arc`, `Shape::Line` with `width_a` and `width_b` for tapered edges; the stroke draws lines under 1 px at 1 px with coverage scaled by width) and `fh6_kit::math` for the complex Möbius maths.
-- `fh6_kit::anim`: a 250 ms critically damped spring on a for landings, and the slew limit of 4 units per second on t (RESEARCH.md §6).
-- `fh6_kit::palette` for a hue ramp by edge direction class, if the board keeps one.
-- `fh6_kit::Hysteresis`: rim arcs (one-tick) and the speed digits.
-- `common::shift` (`ShiftLights`) for the ten lamps; `common::tach` (`arc`) for the mirrored 270° rim arcs; `common::speed`, `common::hero_gear`, `common::label` (the two model labels and the logo zone), `common::type_sets`.
-- `crate::housing`: the machined rims are the dash's hardware; respect `housing::shown` if the board treats them as housing.
+The tiling moves with every frame, so only the still parts are plates. The cuts get their light from one test ring: a round groove shows the cut in every direction at once. Put all parts in one `Scene` at their true heights, with the four soft lights of `film-grade-hardware` step 3 round them and the panorama behind those, `exposure = -4.5`, a knee to 0.35 and `.scaled(2.0)`. Both rims are `Part::lathe` with one `Profile`, a material slot per band.
 
-## Assets
+| Part, from the glass up | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Two discs of black glass, Ø400 and Ø280 | `mat::piano_black`, polished | 3 px below the land; the rim's shadow on the glass at one side; one faint window reflection near the edge that ends on the disc | none; it mirrors the panorama | board shows an even near-black fill | glass with depth, still black under the cuts |
+| Etched fields, every second triangle | the same glass, satin-etched: matte, no gloss | no edge of their own and no window reflection; one step lighter, start at 0.04 (`RESEARCH.md` section 5) | none, unless a photo shows a grain at this size | allowed 2026-12-22; render one 200 px swatch, the kit draws the fields | etched and polished glass tell apart without a line between them |
+| Test ring for the cuts, a V at R 100, 24 px wide and 6 deep | the same glass, polished walls | walls tilted 26°, so a V of 128°: from straight above they mirror the key, 38° up. A V of 90° mirrors the horizon and stays black on both sides | none | not made | unrolled with `visual-review unwrap`, each wall has one bright and one dark stretch, opposite each other |
+| Poincaré's rim, R 200 to 216 | track `mat::spun` in dark metal, lip and land `mat::polished`, wall `mat::matte` | from the glass out: wall 2 px, land 2, track 8 wide and 3 deep, lip 4. The brief's 8 px cannot hold them: the light on the board is 7 px wide by itself | turning marks round the ring | render again, see Reuse | four tones across the ring, its brightest 10° at least 7 times its darkest, dark opposite the light |
+| Lit rim | the rev light in the track, as light under a smoked cover | glow falls on the lip and the outer tiles | none | kit work | light in a groove, not a painted stroke |
+| Klein's rim, R 140 to 148 | `mat::brushed`, satin, a different finish from its neighbour | one soft lip, no light track | fine straight brushing | no ring of this size exists | the two rims do not read as a pair of dials |
 
-- Pre-build kit (PREBUILD.md #72):
-  - Sprite `disc_rim_ring_400` (Blender, 416 px at 1:1, 832 px master; rest key −135°, swing keys −160° and −110°): the 400 px thin machined rim (8 px width proposed), one render mirrored for both discs.
-  - Computed `etched_glass_grain` (4096² master, seed 720001, Worley soft bumps of 14 px cells, luminance 0.5 ± 0.03): the labelled sparkle map on the two disc faces; masters only, the dash downsizes it.
-- Recipe: [recipes/hyperbolic_tiles.rs](../../../../../tools/asset-forge/src/recipes/hyperbolic_tiles.rs), an empty stub.
-- Commands: `cargo run --release -p asset-forge -- --lane cloud --masters hyperbolic_tiles build --set hyperbolic_tiles`, and `cargo run --release -p asset-forge -- --lane cloud prebuild hyperbolic_tiles` for the kit (both under `gpu-lock run --lane cloud`).
-- ComfyUI: the etched-glass macro, 4096² seamless, the dash's bespoke ComfyUI asset (the pre-build grain came out computed).
-- Blender: the kit rim is the bespoke Blender asset; the ten 28 px lamp lenses are a gap.
-- The brief's Phase 6 line also names MSDF atlases for Exo 2 300 and 800 and Barlow Semi Condensed 500.
-- Masters go to `D:\FH6\dashes\hyperbolic_tiles\masters\`; the Google Drive folder is the fallback.
+**How a cut gets its light in the kit.** The normal of an arc points along the radius of its own circle, so a conic gradient round that circle's centre is the light on its wall.
 
-## Penpot
+- An edge broader than 1.5 px is two walls side by side. Each wall is a `Shape::Polygon` of 10 points, because `Shape::Arc` has one thickness and cannot taper.
+- Each wall of an arc is painted with `Gradient::conic` round the arc's centre. Its 8 stops are read from the test ring; the second wall's are turned by 180°. A V keeps its slope at every width, so one ring serves them all.
+- A chord or a diameter has one direction: two `Shape::Line`s that taper, one tone a wall.
+- A thinner edge is one `Shape::Arc` or `Shape::Line` in the mean tone of the walls. All of it is opaque.
+- First gear has the most: 104 broad edges, so 208 of the kit's 2,048 paints.
 
-- Page `07 · HyperbolicTiles` in the master file ([PENPOT.md](../../../../../docs/design/PENPOT.md)). Page and board IDs: not recorded (no board yet).
-- Board exports go to `D:\FH6\dashes\hyperbolic_tiles\boards\`.
+**Fields** are `Shape::Polygon` too, 12 points in Poincaré's disc and 3 in Klein's, while their short side is 5 px or more: at most 400 and 153. With the walls that is 7,400 of the kit's 16,384 points, and 13,200 while first fades into second (3,000 positions of the slide searched).
 
-## Review commands
+## Motion plan
 
-Thread name: `Build HyperbolicTiles dash`. `GL` is `"$USERPROFILE/Documents/Dash_Tools/bin/gpu-lock.exe"`.
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| The plane | `felt_force(g_lat, g_long)` | the token spring `gBall` (0.168 s, damping 0.9), then the slide law of `AGENTS.md`; both discs from one value. No filter of its own: `Signals` already smooths G by 60 ms (`instrument-motion`, section 1) | T(a) on stored corners, after re-centring by half-turns only | proposal |
+| The home tile | the same a | its corners are T(a) of the first tile's, so it needs no search. At 1 g it stands 107 px from the middle in Poincaré's disc and 117 px in Klein's | last, lighter fields and lines | proposal |
+| Turn under a swinging force | nothing of its own | (cosh t − 1) times the swing, against it | nothing to build; a test holds 73.0° for a quarter swing at 1 g | computed |
+| Tiling change | gear change | the new tiling at once, the old one fades in 150 ms; none is stacked | second edge set, at most 150 ms | proposal |
+| Edge light | throttle | an opaque tone from 0.08 to 0.19 in luminance, token spring `light` (0.150 s, 1.0). Round 2's 18 to 30% opacity came out at 0.029 to 0.057 | tint | proposal |
+| Light on cuts and rims | lateral g | the shared `VirtualLight`: −135°, up to 25° at 1.5 g | cuts: the conic gradient's start angle; rims: blend of the three keys | proposal |
+| Rev light in the rim | rpm | token spring `ribbon` (0.070 s, 0.9), never past the data, held at its peak on the limiter's bounce | arc in the track | proposal |
+| Lines and fields near the rim | their size on screen | cross-fade into the mean tone before the 9 px and 3 px cuts, 4% wide in Klein's disc, so none pops | opacity, and one ring of the mean tone per disc | cuts from the board; the tone is a proposal |
+| Limiter | `on_limiter` for the last segment, `limiter_held` for the dark tiles (0.5 s after the last limiter frame, ended by an upshift; PR 183) | the segment on `Strobe::LIMITER`; 2 Hz breath with reduced flash; no timer of its own | kit | shared rule |
+| At idle | nothing | the plane rests centred on the home tile | | rule |
 
-| Command | Lock |
-|---|---|
-| `$GL run --lane build --thread "Build HyperbolicTiles dash" --job "build preview-export" -- cargo build --release -p preview-export` | build lane |
-| `$GL run --thread "Build HyperbolicTiles dash" --job "renders" -- cargo run --release -p preview-export -- --cluster HyperbolicTiles` | `gpu.lock` |
-| `cargo run --release -p visual-review -- tiles mockups/HyperbolicTiles/02_mid_cruise_cockpit.png` and a `--zoom 3` region on each disc's rim band (shimmer, slivers in Klein's disc, the machined rim for AHP12) | none (CPU) |
-| `cargo run --release -p visual-review -- glance` on each state's `_cockpit.png` with `--anchor cockpit` and `--zone` boxes round the gear and the speed from the `Geom` table | none |
-| `cargo run --release -p visual-review -- stretch mockups/HyperbolicTiles/02_mid_cruise.png --view cockpit` (the 2.8 to 3.2 fade to black) | none |
-| `cargo run --release -p visual-review -- motion mockups/HyperbolicTiles/sequence` (still at idle; no drift or turn) and `flash mockups/HyperbolicTiles/sequence --frames 30-41` | none |
-| `cargo run --release -p visual-review -- static` over the four states and `sequence` (the rims and labels) | none |
-| `cargo run --release -p visual-review -- cvd mockups/HyperbolicTiles/03_redline_strobe.png` | none |
-| `$GL run --lane build --thread "Build HyperbolicTiles dash" --job "tests" -- cargo test -p fh6-clusters hyperbolic_tiles --no-run`, then the same `cargo test` under `$GL run` | build lane, then `gpu.lock` |
-| `FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters hyperbolic_tiles` on WSL lavapipe ([goldens.md](../../../../../docs/goldens.md)), then twice without a rewrite | WSL lavapipe only |
-| `$GL run --lane build --thread "Build HyperbolicTiles dash" --job "dash gates" -- cargo test -p fh6-clusters --test dash_gates` | build lane (no GPU) |
-| Live bench with `mock-udp --scenario bmw_m4_cs` and `--bench-out mockups/HyperbolicTiles/live_bench.md`; scaffold baseline; parked scenario | `gpu.lock`; tell TJX first |
+## Reuse
 
-View: cockpit only.
+- `common`: `HeroGear`, `TabularSpeed`, `VirtualLight`, `LogoZone`, `gball::felt_force`, and `ribbon::PathRibbon::arch` for the rim (track, fill and bead). Not `TachArc`: it draws a red sector from 92% of the limiter, which makes the rim a dial. The rim keeps its own numerals and ticks (TASK.md, item 1).
+- The prebuilt ring `disc_rim_ring_400` (three keys, 416 px) is not fit to use, not even on a board. Its metal lies at R 192 to 200, on the glass and not round it. Its light reaches 1.0 with a p95 of 0.81, against the caps of 0.35 and 0.20, and its brightest 10° are only 2.5 times its darkest (measured 2026-12-22 on the sprites).
+- `etched_glass_grain` with its height and normal maps (seed 720001) is on the drive and stays there, see "Skills by step".
+- FaradayMandala's branch has the end-segment strobe on a ring and the white-hot band. Its gate was withdrawn on 2026-12-22 over the limiter hold: copy it after that fix.
+
+## Commands
+
+Run each through its lane (shared rules).
+
+```
+cargo test -p fh6-clusters hyperbolic_tiles
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters hyperbolic_tiles build --set hyperbolic_tiles
+cargo run --release -p preview-export -- --cluster HyperbolicTiles --out D:\FH6\dashes\hyperbolic_tiles\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\HyperbolicTiles\sequence --frames 30-41
+```
+
+## Gaps
+
+- `Shape::Arc` has one thickness. Polygons are the way round; a second thickness is a request to the coordinator, only if the polygons cost too much.
+- The kit cannot flatten a group of half-transparent strokes before it fades them. Draw opaque.
+- `visual-review` has no command for the mean light by ring; `TASK.md`, "While you wait", has the script.
+- The 0.25 ms GPU figure is an estimate, made without tile fields. Fields add shapes: measure gear 1 and gear 5 first, the densest ones.

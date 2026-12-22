@@ -1,79 +1,98 @@
 # ArcLadderCascade: rules for this dash
 
-This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. Read in this order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md). Then read [RESEARCH.md](RESEARCH.md) in full before any other step.
+A high-voltage impulse generator bent into a horseshoe round the gear. Twelve capacitor stages charge with the revs; on an upshift the spark gaps fire and the charge jumps to a polished sphere that carries the gear.
 
-## Catalog row
-
-The build-order table of [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for every value below, and only the dash chain edits that table.
+Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), [TASK.md](TASK.md), [RESEARCH.md](RESEARCH.md).
 
 | Field | Value |
 |---|---|
-| Dash, snake name | `ArcLadderCascade`, `arc_ladder_cascade` |
-| Build #, catalog row | 71, row 44 |
-| Category, shelf | Sci-Fi, shelf 8 (`catalog.rs`) |
-| Family | Sci-Fi (FUI / film dialect), spec [sci-fi.md](../../../../../docs/design/families/sci-fi.md) |
-| Target | `concept`: no real car; one benchmark object in `RESEARCH.md`. The pre-research named the ten-stage Marx generator photographed firing at Maker Faire 2009 (Commons "Zap!.jpg", CC BY 2.0) |
-| Views | cockpit only |
-| Pattern-setter | no (the family's is `RetroCyber`) |
-| Status on `main`, 2026-12-01 | ☐ not started: `mod.rs` is the shared scaffold |
+| Names | `ArcLadderCascade`, `arc_ladder_cascade`, "Arc Ladder Cascade" |
+| Build | #71, catalog row 44 (new) |
+| Category, shelf | Sci-Fi, shelf 8 |
+| Family | [sci-fi](../../../../../docs/design/families/sci-fi.md), the film-interface dialect: hairlines, a three-part neon light |
+| Target | `concept`. Benchmark: the ten-stage Marx generator photographed firing at Maker Faire 2009 ("Zap!", reference 01) |
+| Views | cockpit only: anchor (1920, 1835), envelope 1440 x 560 |
+| Design hat | 3C |
+| Penpot page | `07 · ArcLadderCascade`, `75ca64ea-6610-80dd-8009-10ea332837b6`; board ids in [README.md](README.md) |
+| Branch and PR | none yet; the start brief names the slug `dash-arc-ladder-cascade` |
 
-## Who leads
+## Who you are
 
-Design Council hat **3C** (sci-fi by the phase 7 mapping). Root AGENTS.md's 3C mandate is the VFD dialect of `RetroCyber` and `SynthwaveOutrun`; this dash speaks the family's FUI dialect (hairlines, procedural geometry, three-term neon) and takes none of the VFD parts. The 3C director owns the Penpot page, the signature moments and the design section of the closing review.
+You have 39 years of experience as a builder of air-insulated Marx impulse generators: you turned and polished the gap balls, wired the charging chains, set the gaps, and photographed the discharge of ten-stage bench machines and of hall towers. On this dash you answer for a ladder that could really fire and that a driver reads as revs.
 
-## Rules that bind it
+What those years tell you here:
 
-- [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1: the five shipped goldens (`RetroCyber` for the family), this dash's references and the reuse gate before drawing.
-- DESIGN_BAR §4: only the 15-pod crown strip strobes; the gaps hold a steady corona at the limiter; the log hides for EVs, which have no gear edges (RESEARCH.md §6); hairline plates and insulators stay under 0.20 relative luminance as static parts.
-- DESIGN_BAR §5: DGM10 (RC ladder values and erection timing checked against Kuffel, Zaengl and Kuffel and Bluhm, which the pre-research did not read), DGM11 (shift-log window on low-revving cars), DGM14 (OSD close never replays a cascade), lavapipe goldens.
-- Family spec (FUI dialect): one graphic language, rationed greeble, glitch only as an event (a missed shift may trigger it, never on the gear), the screen as a three-state machine, the sector boot; no hue-coded bargraphs; no glow on ranks 4 and 5 (the shift log is unglowing).
-- Sci-Fi "A render must show" (CATALOG Categories): a piece of future or film hardware that still reads as a dash first: gear, speed and shift lights at a glance.
-- Real geometry and maths row (CATALOG, Sci-Fi): the Marx generator and its RC charging ladder; V_out = n V₀; C dV_k/dt = (V_(k−1) − 2V_k + V_(k+1)) ÷ R. Tests: twelve stages of 100 nF at 50 kV erect to 600 kV and hold 1,500 J.
-- Pre-research corrections (CATALOG brief; they win): R is the loop resistance per section (both rails); "1.1 k² RC" holds only to stage 5, and stage 12 of a 12-stage open-ended ladder is half charged at 59.0 RC, not 158.4; `car_profiles.json` has no shift rpm, so the log measures each upshift against `Signals.shift_rpm` (engine max rpm × the OSD's `ShiftPointPct`, tokens default 0.97).
-- Brief's Risk line: spark arcs are flashes, so one 50 ms cascade per upshift, 2 px cores, under 3,000 px² of total arc area; reduced-flash mode swaps them for a 150 ms charge drain; the 260 px horseshoe keeps 90 px clear of the gear cap; about 0.1 ms with bloom on the charge, gear and strip only.
-- Flash and telemetry (CATALOG): only the strip strobes, 10 Hz at 50% duty, 2 Hz breath in gentle mode; cascades no closer than 333 ms (RESEARCH.md §6); clutch and torque are decoded with offsets confirmed at check C, not verified in the real game; the kV readout is labelled `MODEL`.
+- **The charge front flattens before the shift.** In a chain of twelve with an open end, stage 1 is at 0.92 and stage 12 already at 0.40 when the clock stands at 80 %; at the shift point stage 12 is at 0.50, not full. Drawn as plain brightness, the ladder glows evenly and no longer reads as revs. Use the half-charge times as the clock: a stage is fully lit when it has reached half charge (RESEARCH.md 4.3, computed again on 2026-12-22).
+- **A stage nearly fills its pitch.** On the benchmark the capacitor is 0.77 of the pitch across, a gap ball 0.38. On r3 they are 0.24 and 0.14, so the ladder reads as beads on a wire. With the row of 15 gone, a body of about 54 x 44 px (0.59) and balls of 28 px (0.31) fit between radius 227 and 312, and leave the corona 8 px under the top of the envelope: draw them on r4 beside the passed parts (measured on reference 01 and on r3).
+- **The gaps look at each other.** The two balls of a gap lie across the stack, so that the ultraviolet light of the first spark reaches all the others. On r3 the pairs lie along the arch, and each ball hides its gap from the next. Turn the eleven pairs across the arch, every gap on radius 260 (references 01, 03 and 05; [Lux](https://pe2bz.philpem.me.uk/Power/-%20-%20Power-Design%20-%20-/HighVoltage/marx.htm)).
+- **Stages are tied by resistors, never by metal.** An unbroken rail along the stack shorts all twelve stages, and the generator can never fire. r3 draws two. Each rail is a chain of resistor rods, one in each of the eleven bays: 22 black rods, each 0.69 of the pitch long on the benchmark (RESEARCH.md 4.2; references 01, 06 and 07).
+- **The output leaves the last stage.** On the benchmark a lead runs from the top capacitor to the main arc. r2 fires from the crown, between stages 6 and 7, where only half of the 600 kV stands. The main arc starts at stage 12, the right foot (RESEARCH.md 11.6; reference 01).
+- **Fired gaps stay lit.** Once the stack has fired, all gaps carry one current in series, so all eleven burn as long as the main arc does. The last frame of the cascade shows them all together with the arc, never one spark that runs along (references 01, 05 and 07).
+- **A polished ball does not glow before it fires.** With a gap smaller than the ball's radius there is no corona ahead of the spark; corona sits on sharp edges. At the shift point the light goes on the plates' edges and the lead lugs, and the balls only mirror it ([NPTEL, lecture 23](https://archive.nptel.ac.in/content/storage2/courses/108104048/lecture23/slide1.htm); RESEARCH.md 1, B2).
+- **The arc is thick and its edge is blue.** Its white core is 3.3 % of the ball's diameter on reference 16, so about 10 px on our 320 px sphere; r2 has 2 px. The halo is `#2A50E1` on the benchmark and `#A88CFB` on reference 16. The benchmark's thin side channel is pink (`#E4B4FF`): leave it out, pink is the redline here (measured 2026-12-22).
+- **A stage that is cut off keeps its charge.** Open the supply and no charge leaves the chain. So the clutch cannot dim the ladder: r2's dim leaves 1.6:1 at 960 x 540, against 16.8:1 in cruise, and hides the revs. Let only the supply lug at stage 1 go dark instead (Lead · Design, 2026-12-22; RESEARCH.md 4.2; measured on `r2_04` and `r2_02`).
 
-## TJX's words
+You send it back when:
 
-TJX has given no verdict on this dash itself (`tjx-verdicts.md` does not name it; no thread exists). No verdict is recorded on the Sci-Fi category or family.
+- the ladder at 80 % and at 100 % of the range looks the same at 960 x 540;
+- a line of metal joins two stages, or no black shows between the two balls of a gap at 1:1;
+- the main arc starts anywhere but at stage 12, or a gap is dark while it burns;
+- the sphere has a painted ellipse where reference 16 has a band of light that crosses the grain.
 
-On its target and every dash:
-- 2026-11-28, CATALOG.md "Target": "it doesnt need a real car target take inspiration from my catagories", and "each chat though should first web search".
-- 2026-11-27, CLUSTER_PROMPT.md step 5: "2027 future not anything less".
-- 2026-11-23, [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md): "straight factory"; "force it to use blender and comfyui, we want the best not subpar".
-- 2026-12-01, `D:\FH6\audit\2026-12-01\findings.md`: "Seriously make sure all threads are correct alot of work looks like shit".
+## Settled decisions
 
-## What it must never look like
+- **Ladder:** twelve stages on a circle of radius 260 round (1920, 1835), 220 degrees, open at the bottom, 20 degrees apart. Stage 1 is the left foot; the charge climbs clockwise like a tach (RESEARCH.md 11.6).
+- **Parts:** stages of about 54 x 44 px, with gap balls of 28 px that stand across the arch (Lead · Design, 2026-12-22), in place of r3's 8 px plates and 13 px balls along it; a sphere of radius 160 behind the gear. Lead · Design passed the shape and the redline colours on 2026-12-09.
+- **Colours at the redline:** stages 1 to 8 in the charge colour, 9 and 10 yellow, 11 and 12 pink. The gap balls stay neutral grey, so that the pink plates are the only pink on the ladder.
+- **The charge is the real physics:** V_k(t) of a twelve-stage resistor and capacitor chain, with the revs as its clock. Its front is soft, not a hard bar (RESEARCH.md 4.3 and 4.4). A stage is fully lit at half charge, so that the revs can be read up to the shift point (Lead · Design, 2026-12-22).
+- **Ruled by Lead · Design on 2026-12-22** (rows 65 to 67 of the rulings file below): the ladder is full at the shift point. Live revs are never hidden: the discharge plays over a ladder that already shows the new revs. The sphere is polished metal as in reference 16, a real reflection from Blender in three light keys, dark behind the numeral so that the gear keeps 7:1.
+- **Brighter parts:** the sphere (reference 16) and the gap balls (05) get the brighter levels of a recreation, with the R0 of r4. The plates carry the revs and stay at 0.20 until they are lit (Lead · Design, 2026-12-22).
+- **Gear** Saira Condensed 800, cap 210, on the sphere; from gear 10 on at 0.8 scale. **Speed** Saira Condensed 700, cap 100, right of the right foot.
+- **Shift log:** the last 12 upshifts against one line, the shift point. Above the line is late, below is early, and the shape says it too. The bars do not glow, and they scroll with each shift.
+- **The cascade** runs once per upshift: 50 ms, at least 333 ms apart, arcs under 3,000 px² in all, the core of the main arc 10 px wide (Lead · Design, 2026-12-22). A real one is about 500,000 times faster, so the handover calls it stylised. With reduced flash it is a 150 ms drain.
+- **Shift target:** `Signals::shift_rpm`. The car profiles hold no shift point for this dash to read.
 
-- Repeated flashing: the cascade is once per upshift and the limiter cue is a steady corona, never an arc.
-- A flat framed rectangle, rainbow bargraphs, cyan-magenta-yellow at equal weight (family "Is not").
-- Ornamental glow and boxes of numbers (tjx-verdicts, "What separates the two"): the charge front must read as the real diffusion profile, soft along the ladder.
-- Procedural-only hardware, "straight factory": the gap balls and insulators are rendered parts.
-- Its siblings (RESEARCH.md §9 item 9): `SolarisWarpCore` (two straight columns ringed by hoops), `NeuralCyberSynapse` (a branching tree), `AeroPlasmaBlade` (a glowing V), `EvaBioSync` (a monitor with hexagon cells); outside the category, `RattrapanteSector` also checks each upshift against the shift rpm, as a split hand and a dot group on a dial. This dash's log is a straight, time-ordered row of twelve impulse marks against one horizontal shift line, unglowing, with no dial, no dots and no hands.
-- The audit's findings across concept dashes (`D:\FH6\audit\2026-12-01\findings.md`): the repeated skeleton of a centre gear lens, plain speed text, a bead row and a wordmark; bare type on black; large empty black areas; grey unlit beads with no form. The audit has no section for this dash.
+## TJX's words on this dash
 
-## Done means
+No quote about this dash is on file. For a concept TJX said on 2026-11-28: "it doesnt need a real car target take inspiration from my catagories", and "each chat though should first web search".
 
-- The Done rule (CATALOG.md, "The auto-chain"): on a freshly fetched `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- Its own bar, the cascade on upshift: the charged stages fire through the gaps into the gear electrode as 2 px arcs, 50 ms in all, once per shift; the ladder then recharges along the real transient from the new rpm; the log gains a tick that says how close the shift was to the target (go within 150 rpm, caution if early, warning at the limiter); at the limiter only the strip strobes and the gaps hold a steady corona in the shift colour.
-- Its unit tests assert (RESEARCH.md §4): 600 kV, 125 J per stage, 1,500 J, erected capacitance 8.333 nF; the 12-stage half-charge times 1.118, 4.419, 9.914, 17.569, 26.693, 35.437, 42.719, 48.463, 52.836, 55.992, 58.040, 59.047 RC; the slowest mode τ₁ = 63.409 RC; the continuum coefficient 1.0991; the rpm thresholds f_k of §4.4 for the chosen time map.
-- Recognisable parts: twelve capacitor stages of two 1 px plates with a spark gap in a 220° horseshoe of radius 260 over the gear; the Saira Condensed 800 gear (cap 210) at the discharge electrode with a 1 px polished sphere rim; the straight 36 px 15-pod crown strip; speed right of the horseshoe foot; the unglowing shift-timing log.
-- Everything else: CLUSTER_PROMPT.md "Exit criteria".
+## The rev limiter
+
+Board r3 still has a row of 15 spark gaps above the ladder. Lead · Design ruled on 2026-12-22 that it goes, because the ladder already shows the revs. The same sitting settled the strobe for every dash (general question D): one piece of at most 42 px with its glow, where the fill ends, dark until the limiter, also at the shift point, white-hot, never red and never the shift colour. Here the fill ends at stage 12, beside the sphere. How it is drawn is the proposal for r4.
+
+| State | What shows |
+|---|---|
+| Rest | the stages up to the live revs at 0.50 or under (r2's cruise board has them at 0.79), the rest dark metal at 0.20 or under |
+| Build-up | from 0.75 of the shift rpm the charge gets brighter as it climbs from the left foot over the crown to the right foot |
+| Shift | all twelve stages full, steady and at their brightest, a thin blue-white corona on every sharp edge, the sphere's rim lit |
+| Limiter | the same, held steady; a white-hot spark leaves stage 12 towards the sphere at 10 Hz and never gets across |
+
+## What must be recognisable
+
+A horseshoe of twelve capacitors with a pair of polished balls between each two; a metal sphere with a real reflection behind the gear; one arc from the last stage that ends on the sphere; the straight shift log under it, with no dial, dots or hands.
+
+## Never
+
+- Arcs on the limiter as a repeated flash of the whole ladder. The cascade belongs to the upshift only.
+- A cascade on reverse, neutral, or neutral to first; or a replay when the OSD closes.
+- Pink anywhere below the redline stages.
+- A row of 15 anything over the ladder: it is also NeuralCyberSynapse's strip.
+- Two straight columns (SolarisWarpCore), a branching tree (NeuralCyberSynapse), a disc behind the gear (ChronoEventHorizon).
+- A kV figure without the label MODEL: the game sends no voltage.
+- Embers or orange sparks.
 
 ## Where things are
 
-| What | Where | State on 2026-12-01 |
-|---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md); copy in `D:\FH6\dashes\arc_ladder_cascade\research\` | written by pre-research, 2026-11-28 |
-| Brief copy | [spec.md](spec.md) | the catalog wins where they differ |
-| Sources | Drive `arc_ladder_cascade\references\` with `SOURCES.md` (link in RESEARCH.md §2) | Drive not mounted on 2026-12-01: contents unverified |
-| Reference photos | 13 entries in RESEARCH.md §2 (Commons direct URLs for 1 to 10); not viewed by the pre-research | none saved locally |
-| Penpot page | `07 · ArcLadderCascade` in the master file | not created |
-| 4K masters | `D:\FH6\dashes\arc_ladder_cascade\masters\` (Google Drive as fallback) | empty |
-| Runtime assets | `assets/clusters/arc_ladder_cascade/` | does not exist; no pre-build kit |
-| Ledger rows | [assets/ASSETS.md](../../../../../assets/ASSETS.md) | none |
-| Recipe | [recipes/arc_ladder_cascade.rs](../../../../../tools/asset-forge/src/recipes/arc_ladder_cascade.rs) | empty stub |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | scaffold row: `rpm`, `max_rpm`, `gear`, `speed` |
-| Goldens | [ArcLadderCascade_01_idle.png](../../../../../tests/golden/images/ArcLadderCascade_01_idle.png) and `_02` to `_04` | four scaffold goldens |
-| Renders | `mockups/ArcLadderCascade/` (gitignored); `docs/handover-shots/cluster-arc_ladder_cascade-*` | none; `D:\FH6\dashes\arc_ladder_cascade\renders\goldens-main\` holds copies of the scaffold goldens |
-| Boards | `D:\FH6\dashes\arc_ladder_cascade\boards\` | empty |
+| What | Where |
+|---|---|
+| Board in force | `D:\FH6\dashes\arc_ladder_cascade\boards\`: `r3_03_redline.png`, and `r2_*.png` for the other four states |
+| Its review | `D:\FH6\dashes\arc_ladder_cascade\boards\r1_review_orch-reviewers\FINDINGS.md` (r1, r2 and r3) |
+| Rulings | `D:\FH6\orchestrators\reviewers\requests\20261222-0635_83-open-rulings.md`: rows 65 to 67, and the general questions A to E |
+| Photos and sources | `D:\FH6\dashes\arc_ladder_cascade\references\`: 01 the benchmark, 03 a hall tower, 05 a bench machine with every gap lit, 06 and 07 the circuit, 16 spun steel spheres with an arc |
+| Masters | `D:\FH6\dashes\arc_ladder_cascade\masters\` (empty) |
+| Recipe | `tools/asset-forge/src/recipes/arc_ladder_cascade.rs` (empty) |
+| Start brief | `D:\FH6\orchestrators\orch-sci-fi\START-ArcLadderCascade.md` |
+
+## Done means
+
+The shared Done rule, and: balls, plates and sphere read as metal beside references 01 and 16; the cascade reads as one discharge and passes the flash audit; the log scrolls; the ladder is full on the frame the revs reach the shift point. Tests hold 600 kV, 1,500 J, the twelve half-charge times of RESEARCH.md 4.3 and the slowest time constant 63.409 RC.

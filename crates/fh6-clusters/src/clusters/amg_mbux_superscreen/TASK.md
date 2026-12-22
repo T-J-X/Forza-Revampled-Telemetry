@@ -1,97 +1,79 @@
 # AmgMbuxSuperscreen: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: merged, rework
+- On `main`: merged on 2026-12-01 (`421334e3`, PR 17). The car-aware shift and limiter revs (`3a2eff0b`) followed on 2026-12-16 with `08a41d8d`; no golden changed.
+- The design sign-off of 2026-12-01 says no: 33 findings, all open in [issue 99](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/99). `3a2eff0b` has answered F24 since: the strip lights from the raw rpm (read in the code, not yet seen in a render). TJX on 2026-12-15: "the mbux fit in so badly".
+- Passed before the merge: the closing review and the six-lead panel (see [HANDOVER.md](HANDOVER.md)). GPU 0.404 ms at the median, 0.434 at p99; CPU 0.133 ms.
+- The rework has not started, checked on 2026-12-22 at 09:35 UTC: no rework branch, no `POSTS.md`, no board after v6, no render after the car-aware revs.
+- The coordinator is changing this dash's `mod.rs` now, on `claude/limiter-style` (PR 177, head `1015367c`). Part 1 passes the driver's limiter style through (Strobe, Breath or Steady) and is ready (row b of the stack in `D:\FH6\orchestrators\MERGE-ORDER.md`). Part 2 brings the limiter's new look after a board, an R0 and one change panel (Project Lead, 2026-12-22 07:14 UTC). Do not edit that branch.
+- The car-aware revs are on `main` without a design review. The coordinator draws their before and after frames, Lead · Design does the R0, and the change panel of part 2 covers them too. A no is fixed or reverted. This chat does not draw that board.
+- Needs: Penpot, the 3070, a build slot, WSL goldens, a panel seat.
+- On 2026-12-22 the real display was measured on two photos, engine off and at 1,400 rpm. The numbers are in [AGENTS.md](AGENTS.md) and [SKILLS.md](SKILLS.md); `RESEARCH.md` still holds the old ones.
+- These pages were rewritten on 2026-12-21 from `origin/main` (dash code last changed at `3a2eff0b`). The old ones are in `D:\FH6\dashes\amg_mbux_superscreen\archive\pages_2026-12-21\`.
 
-- On `main`: merged at `421334e3` (PR #17, 2026-12-01); the Done rule holds. TJX has not accepted it: the "Design sign-off board" thread plans a rework of every built dash on a `claude/rework-*` branch.
-- Exists: [RESEARCH.md](RESEARCH.md) (v3 to v6 rounds, Shared AMG MBUX notes), [HANDOVER.md](HANDOVER.md) (closing review and six-lead panel), Penpot board v6 (five boards), runtime assets (SDXL sky, Blender tunnel and lens, eight CPU light plates, prebuild rain kit), the module (`mod.rs`, `geom.rs`, `hardware.rs`, `weather.rs`, `rain.rs`, `tests.rs`), four goldens on WSL lavapipe.
-- Missing: the v6 Blender masters on Drive, a master-name column in `ASSETS.md`, a Drive `references\SOURCES.md`, board exports in `D:\FH6\dashes\amg_mbux_superscreen\boards\`.
-- Thread "Build AmgMbuxSuperscreen dash" is archived (Finished); its branch `claude/project-thread-aig4a0` was deleted by GitHub. A rework runs on a new branch.
+## Next action
 
-## Audit 2026-12-01
+Draw `02_mid_cruise` of board v7 in Penpot, traced over the W214 photo at our scale and from the measured sizes in [SKILLS.md](SKILLS.md): red bands of one width, a hot ring at the front of the lit walls, red across the horizon line with black under it, five rings down the tube, a thin line at each side of the speed, a tall thousands digit, the type of item 1. A sheet with both photos, the board and today's render, each with the crescents at R 300, proves it.
 
-From `D:\FH6\audit\2026-12-01\findings.md` (one reviewer's first look at a 4K crop of mid cruise; the design sign-off board's cold review replaces it where they differ). Each finding is an item below (items 1 to 3).
-- The road in the window is a flat grey wedge; the logo sits on the road under "rpm".
-- The gear sits alone at the bottom right, far from the driver's centre of view.
-- The red crescents are strong; the two scales behind them are faint.
-- GPU p50 0.404 ms, p99 0.434 ms (inside 0.5 ms).
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
+### 1. Board v7, one R0 for everything that shows
+Lane: Penpot, a review
+Draw all of it before you ask, so that the gate is asked once:
+- the four states in the real light. Today the crescents look like inflated plastic, with a pale stripe that outshines the speed; the road is a flat grey wedge with black corners at its far end; the walls stop on a grey-brown band; the ribs are even grey hairlines; a dark stain sits behind "mph"; the engine dial is a flat disc beside a glass one;
+- rest, build-up, shift and limiter, as the table in [AGENTS.md](AGENTS.md) asks, the limiter in its three styles;
+- the compact layout in its 1200 x 540 box, over the GT-R and the Subaru at 1:1, inside the black glass pane: gear at least 168 high, speed at least 84, anything read at least 42, all light inside the box;
+- speed, rpm and scale figures in Saira 450 slanted 0.28: the digits on the W214 photo are wide and lean that far. Gear and speed must still reach 7:1 and 4.5:1 at the glance; add weight, not height, if they do not (Lead · Design, 2026-12-22, no. 156);
+- five rings in the tube, as on the display. The twelve steps are told by the light and its front ring (Lead · Design, 2026-12-22, no. 157);
+- the scale figures and the speed's line over the 0.20 cap, with the W214 photo named in the request: at one constant level, at most 0.70. Lead · Design confirms it with the R0 of v7 (Lead · Design, 2026-12-22, no. 158);
+- the gear without its `M`;
+- the findings a board can settle: F1 to F9, F13, F14 and F20. The logo on the road needs enough size and light to read at 1:1 (PORSCHE is faint today).
 
-## What is left, in order
-
-### 1. Make the road a rendered, converging road
-The audit, the cold reviewer and the panel (items 14, 15) all read the road as a flat grey trapezoid pasted under the walls, with black wedges beside it at the vanishing point (`vanish_02_3x.png`) and its asphalt visible only at 1:1. Draw it on a Penpot board first, then re-render the Blender road with real gain (`asphalt_gain` is 3.0) and edges that converge to the vanishing point.
-- Done when: a 3x crop of the vanishing point shows no black wedge, and a full-frame `02_mid_cruise` crop shows asphalt texture without zoom (V17 yes for the road).
+Done when: orch-supercar and Lead · Design pass R0 on all of it, with both photos beside it; speed and gear outlast the crescents at the 960x540 glance; shift and limiter differ there and without colour; the strobing part measures 42 px or less with its glow; no edge of the compact layout shows inside the pane.
 - Done: no
 
-### 2. Move the road logo off the rpm figure
-The audit found the car's logo painted on the road directly under "rpm". Place it on the board where it does not touch the rpm figure, and check a square emblem with `--car` of such a brand (AHP11 is NOT ASSESSED for it).
-- Done when: the board and a render show the logo clear of the rpm figure and its unit, and a square-emblem render reads without zoom.
+### 2. Plates, one job
+Lane: the 3070, a build slot, a review
+The ComfyUI asphalt first, then the five ribs, road and dome in one Blender scene with its swing keys (F15 to F19, F23), to the level of the film stills: every highlight has a bright end, a dark end and a black horizon, and the two dials share one glass. The light plates come from `plates.rs` in the same build. File all masters in one row.
+Done when: Tools · Asset check passes every master, and Lead · Design passes them at 1:1 beside the photos.
 - Done: no
 
-### 3. Settle the glance order: gear, speed, then the crescents
-The crescents (rank 5) lead the cold reviewer's five-second read and outlast the speed in the squint view (V4, V10, panel item 5); the gear sits far out at the bottom right (audit). The crescents' brightness was TJX's round 7 and 8 choice ("Crescent depth pass"), so propose the change on a Penpot board and keep TJX's words in the handover.
-- Done when: a new cold reviewer names the gear or speed first, and in `glance` squint views the crescents fade before the speed.
+### 3. Code
+Lane: a build slot
+Start from a `main` that holds both parts of `claude/limiter-style`. The band, the tube out to the crescents, the front ring, the scales and the type of item 1; walls 0 to 10 to the shift point, wall 11 to the limiter; one small limiter piece in the three styles, its first phase as long as the rest (F25); near-wall heat and road glow from the shift point; the new plates, both layouts, light that follows lateral G. With it F21, F26 and F27, and idle rpm, velocity and the puddle flags in the telemetry matrix row. F22 sits in the kit's bloom shader: ask the coordinator.
+Done when: `cargo test -p fh6-clusters amg_mbux_superscreen` and `dash_gates` pass.
 - Done: no
 
-### 4. A shift cue a driver sees, and a limiter mark in the tunnel
-The blind reader saw no shift light on 8 of 8 frames; the cue is a 94 x 5 px strip and a 3 px horizon line (V5, V8, panel items 6 and 7), and the rpm zone cannot be read without the digits. Design a cue at shift-symbol size (40 px) and a fixed limiter mark in the tunnel on a board first; only a thin strip may strobe (DESIGN_BAR §2).
-- Done when: a blind read gives the rpm zone and the shift lights right on 8 of 8 frames, and `flash --frames 30-41` still shows only the strip strobing.
+### 4. One render for every check
+Lane: the 3070, WSL goldens, a review
+Render once with a held shift, a held limiter, gear 10, a 20,000 rpm car, an EV, rain and a car with a square emblem (F13). The glance, flash, static and blind reads and the sheet with photos, board and render all use that folder. Then the live bench (tell TJX first). The goldens come last, when nothing moves any more.
+Done when: the render matches board v7, a blind reader names the shift light (none was named on 2026-12-01), the flash audit passes on a held limiter, the bench is inside the budget, and the goldens match twice on WSL lavapipe.
 - Done: no
 
-### 5. Give the Engine data dial and the G-Force lens a physical finish
-The Engine data dial is a flat vector disc (an opaque #060608 to #16161C face with a hard rim) and the G-Force lens a grey pill drawn at 12% (V17, V18, panel items 14 and 19). Render an Engine data lens and the G-Force lens in Blender with the hero library.
-- Done when: both read as rendered objects at full frame (V17 yes) and `stretch` shows no hard-edged disc.
+### 5. Closing review, panel, merge
+Lane: a review, a panel seat, a build slot, WSL goldens
+Done when: every box in issue 99 is ticked with its commit or answered, every closing line is answered, the panel's confirmed findings are fixed or reported, and `MERGED AmgMbuxSuperscreen` is posted.
 - Done: no
 
-### 6. One key light that moves with G
-Nothing moves between `02` and `04`; the light-swing copies were dropped for cost, and the right crescent mirrors the left's light (OOP3, V18 L1, panel item 18).
-- Done when: highlights move between `02_mid_cruise` and `04_drift_braking`, inside 0.5 ms GPU.
+### 6. In the game
+Lane: TJX
+Check C of [HANDOVER.md](HANDOVER.md): the puddle flags, the weather and the fit in the wheel-less cockpit.
+Done when: TJX's words on it are in `HISTORY.md`.
 - Done: no
 
-### 7. Make the rings over the sky read as walls, not an overlay
-The cold reviewer and the panel (item 16) read the faint red rings over the clouds as an overlay, weaker than v4; the scale fills bloom into soft blobs (OOP8, item 17).
-- Done when: the design director seat answers the rings read as part of the tube, and the scale fills carry no halo larger than the pointer.
-- Done: no
+## While you wait
 
-### 8. Lift "mph" and the rpm "00" over 4.5:1
-"mph" measures 2.2 to 2.3:1 and the dim "00" tail 1.7 to 1.9:1 in the blur gate (V6); the cold reviewer found the dim "00" can read as "52" or "86".
-- Done when: `glance` measures both at 4.5:1 or more in all five states, with static parts still under the 0.2 cap.
-- Done: no
+- Rework `plates.rs`, a recipe, so it may go on before the plates pass: `lune()` becomes two arcs with a light mask by angle, `wall_screen` takes one angle step for all rows and runs out to 243 px, a front glow and a scale haze are added.
+- Write the two-part map of the walls and its tests, with gear 10 (F26), a 20,000 rpm car and an EV (F27). None of it draws. Leave the strobe lines of `mod.rs` alone until `claude/limiter-style` is on `main`: it changes them, and F25 follows it.
+- Port `ASSEMBLY_BPY` to the hero library as one `Scene` with five ribs, road and dome (F29), and put the recipe's records right: unused files (F30), where the masters go (F31), which asphalt went in (F32), the sky's wrap seam (F33). It renders later, in item 2.
+- Find a driving video of the Sporty style (W206, X254 or W214) and note the lit ring's radius against the rpm figure, frame by frame. It sets the front ring's path, closes gap 1 of `RESEARCH.md` and the open point of the rev-limiter spec.
+- Correct `RESEARCH.md` from the two photos: bands of one width, scales of 48 degrees with no ticks, a smooth disc, figures that lean 15 degrees. Answer F8 and F10 to F12 with it, find a source for water's index of 1.333 (F28), and store both photos with their links in `references\SOURCES.md`.
+- Build the comparison sheet for R0: both photos and today's render, each scaled to R 300.
 
-### 9. Tests for gear 10, extreme cars and `update()`
-No test or render covers gear 10 next to the `M`, no test runs a 20 000 rpm or EV car through the ring and scale maths, and no test calls `update()` (DGM11, DGM14, panel items 2, 26, 39).
-- Done when: unit tests cover gear 10's clearance from the `M`, a 20 000 rpm and an EV car, and an `update()` path, and pass.
-- Done: no
+## Open questions
 
-### 10. Fix the 2 px step at the tube's right rim and the code findings
-The step in drift (`tunnel_04_rightrim_3x.png`, the sky window's radius against the tube clip's r + 2), the road logo's strip clips inside the leaned scope, the boost `Hysteresis` across a unit change, the named constant in `draw_gear_strip`, `RESEARCH.md`'s 72 rain slots against the code's 140 (HANDOVER "rust-review" items 5, 6, 8, 11).
-- Done when: a 3x crop of the right rim in drift shows no step and each listed code finding is fixed or answered in the handover.
-- Done: no
-
-### 11. Masters, ledger and the recipe's stale parts
-Put the v6 Blender masters (`assembly_0.png`, `lens_0.png` at master size) in `D:\FH6\dashes\amg_mbux_superscreen\masters\` and on Drive, add a master-name column to `assets/clusters/amg_mbux_superscreen/ASSETS.md`, record a 1:1 check of the raw SDXL tiles, replace or vet the 1024 px `metal_brushed.png`, and remove or use the stale `CRESCENT` constant and the unused `rain_streaks` (closing lines 32, 33; KPR7, KPR9; panel items 29 to 32).
-- Done when: every runtime file has a master name in the ledger and its master on D:, and KPR7 and KPR9 answer yes.
-- Done: no
-
-### 12. Penpot catches up with the code
-Rounds 6 to 11 changed sizes in code with no board pass (V16, closing line 30): the crescents taller and thinner, the rpm at cap 50, the selector column reduced to `M`, the "Boost" label and the scales' violet bands gone. Bring the board in line, then export every board to `D:\FH6\dashes\amg_mbux_superscreen\boards\`.
-- Done when: `board_vs_render.png` shows every zone at the board's size and the exports are on D:.
-- Done: no
-
-### 13. Research gaps and references
-Write a Drive or D: `references\SOURCES.md` with the W214 and GLC photos (AHP1), open a driving video for gap 1 (how the Sporty display moves), and measure the real scale arc (the scout gives about 100°) instead of code values (AHP3, panel item 24).
-- Done when: the references folder holds `SOURCES.md` and the photos, and RESEARCH.md answers gap 1 or says what was looked at.
-- Done: no
-
-### 14. Real-game check C for the rain
-The puddle flags are not in the golden packets and are unverified (HANDOVER "Real-game check C", nine steps: puddle rate, ford test, snow, byte offsets 132 to 147, slip sign, speed units, packets stop, look at 20, 60 and 120 mph).
-- Done when: the nine steps are run on the PC with FH6 and the results are in the handover.
-- Done: no
-
-### 15. Rework by the design sign-off board, then a new panel
-Run the rework on a `claude/rework-*` branch: a direction check with DC answers recorded (closing line 35 was no), the closing review, the six-lead panel and the merge by AGENTS.md rule 16.
-- Done when: `REVIEW PANEL AmgMbuxSuperscreen` and `MERGED` are posted for the rework and the handover quotes TJX's verdict if TJX gives one.
-- Done: no
+| Question | Who answers | Since |
+|---|---|---|
+| Are the scale figures and the speed's line right at their constant level beside the W214 photo (item 1)? The yes is given; the R0 confirms it | Lead · Design, in the R0 of v7 | 2026-12-22 |

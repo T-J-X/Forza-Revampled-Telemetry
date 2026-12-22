@@ -1,60 +1,85 @@
-# RackFocus: skills, tools and reuse
+# RackFocus: skills, Blender plan and motion plan
 
-Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU and build lock rules (section 5); the per-step table of the phase is [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md).
 
-## By step
+## Skills by step
 
-| Step | Load | What it means for RackFocus |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`; read [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) once | Freeze expectations before any render. Render the scaffold's `02_mid_cruise` as the "before". |
-| 1. R&D | web search, the built-in browser | Start from [RESEARCH.md](RESEARCH.md). Fetch the 12 reference images listed in its §2 (none were saved). Check the open points: Cooke S4/i iris at T2, the "Cooke Look" frames, rack timing on reference 9, Lucid Gravity Zen and BMW Panoramic iDrive shy-tech (unconfirmed), ISO 15008. Inspect the five goldens. |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1–KPR5) | No pre-build kit exists. Record the inventory below in `RESEARCH.md`. |
-| 2. Penpot | `penpot` MCP (a copy from `gpu-lock take --lane penpot`), `driver-glance-and-motion-audit` | Page `07 · RackFocus`: cockpit 1400×500 slab and hood 1760×400 slab, the three planes, sharp and racked states, the gear change, SPIN/LOCK lamps, the free-roam laps tile. Check AHP11 (envelope, 1000+ HP, square emblem). |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | Obsidian volcanic-glass macro texture, 4096×4096 seamless (RESEARCH.md §8 LIBRARY GAP). Raw material words only in the prompt. |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | Polished obsidian swatch (normal, rough/metal/height, conchoidal micro-relief) for the rim and crescent at the rest key and two G-swing azimuths; slim 34 px LED lens pod sprite, off and on. |
-| 5. First build, direction check | `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (AHP1–AHP7, AHP11), `optical-oled-physics-audit` (OOP1–OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Hold the render against the Cooke benchmark and the Motorsport line; run the sibling sheet against `BoschDdu`, `Gt7HoodPro` and the other finished Motorsport dashes. |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | The rack state machine and the iris-pull σ in plain Rust with tests; plane 2 into a quarter-resolution target (360×130) with a 13-tap Gaussian (route (c) of CATALOG "What the kit can draw today": the dash's own small pass, or a shared kit paint through the coordinator). |
-| 7. Verify | `rust-testing`, `fh6-visual-review` | Goldens on WSL lavapipe ([goldens.md](../../../../../docs/goldens.md)); parked/dimmed GPU cost; cockpit ↔ hood switches; the blur pass inside 0.5 ms. |
-| 8. Product page | — | `mockups/RackFocus/index.html` from `preview-export`; read the Penpot page `10 · Configurator` first. |
-| 9. Handover | — | From [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md); list SPIN/LOCK as `MODEL`, the departures of RESEARCH.md §9 and the family TC threshold report. |
-| 10. Closing review, panel | `fh6-visual-review`, `kit-and-prebuild-reuse-gate`, `automotive-hardware-parity`, `optical-oled-physics-audit`, `driver-glance-and-motion-audit`, `design:design-critique`, `design:accessibility-review`, `rust-review` with `rust-skills`, `requesting-code-review`; agents `hmi-design-director` (hat 3B), `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`, `review-panel-checker` | Accessibility covers the rack as motion (reduced-flash: 500 ms each way, dim only to 85%). |
+| Board r7 | `fh6-hmi-design-rules`, `kit-and-prebuild-reuse-gate`, `driver-glance-and-motion-audit`, the `penpot` MCP on one writer | Every open point in one round (TASK, item 1). Measure the on/off box and the soft tyres before you ask |
+| Plate v2 | `film-grade-hardware`, `blender-hero-assets`, `comfyui-hero-textures` | The table below, all views from one recipe; bar stills 03 and 06. A cleaner obsidian texture only if the present one still reads as slate without its bump |
+| Code | `rust-best-practices`, `instrument-motion` | `rack.rs`, `revs.rs` and `tiles.rs` hold no `Painter`; `mod.rs` draws what they say |
+| Direction check | `fh6-visual-review`, `automotive-hardware-parity` | A sharp and a soft frame with the same data, beside r7, `ref_03` and `ref_08` |
+| Verify | `fh6-visual-review`, `driver-glance-and-motion-audit`, `optical-oled-physics-audit` | Held limiter; the ring's step per frame; the focus change must not draw the eye |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel | Run by Orchestrator · Motorsport |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `common::shift` / `ShiftLights`: the 10-pod strip, outside-in, 0 ms attack, strobe on the strip's clock (10 Hz, 2 Hz breath).
-- `common::hero_gear`: the gear glyph and the tokens' gear-change motion (outgoing 50 ms to 0.92, incoming from 1.12 with the 24 px slide).
-- `common::speed` (`TabularSpeed`): 3 fixed cells, 0.6 hysteresis.
-- `common::tach` (`bar` variant): base for the 60-segment bar with per-car numerals.
-- `common::race` (`AlarmColumn`, data tiles): lamps and tiles; `common::tyre_slip` (`TyreSlipQuad`) for the tyre quad; `common::gball` for the G-ball tile.
-- `common::label` (`MicroLabel`, `LogoZone`): labels and the car-logo or custom-name zone.
-- `common::type_sets`: the Motorsport faces (Saira Condensed, Titillium Web).
-- `fh6_kit::anim` for the emphasized-decelerate curve and springs; `fh6_kit::Hysteresis` for every readout.
-- `housing.rs` (`housing::shown`) and `review.rs` (states, sequence, `Driver`).
-- Shared assets: `assets/glass/blue_noise_128.png` (dither against banding on black), the MSDF fonts.
-- LIBRARY GAP lines (RESEARCH.md §8): obsidian volcanic-glass texture (ComfyUI), polished obsidian swatch (Blender), eight-leaf iris aperture kernels 256×256 at T2, T2.8, T4, T5.6, T8 (CPU computed), slim 34 px LED lens pod sprite (Blender). The kit has no blur paint a cluster can call per plane; RESEARCH.md §4 sizes it.
+`rack_focus.rs` on the dash's branch made v1, the cockpit plate that passed on 2026-12-15. v2 is there too since 2026-12-22 (`3e70d971`): `plate.rs` (the hardware), `stone.rs` (the obsidian) and `studio.rs` (the light), with one layout table per view, 256 samples, a straight-down camera, an exposure 3 stops down and highlights rolled off from 0.12 to 0.35. Each view is one scene, cut into one picture per focal plane. The rows run from the stone up. "v2" is look test 4 of 2026-12-22; its luminances are measured on the posted picture.
 
-## Assets
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Stone, plane 1 | polished obsidian: black, under a smooth clear coat of 0.03 | it shows only what it mirrors: one crescent under the rail that fades out above the numerals. The face falls away to the rail on a radius of 980 px | ComfyUI obsidian, seed 580001, in the colour only: `relief_bump` 0, tile 2600 px | v1 read as scratched slate, because its bump rippled the coat. v2 has that right, but the face is at 0.0005: no crescent yet | smooth glass with one soft light, beside still 03 and a real photo |
+| Struck edge | the same stone, broken | each shell is a hollow with a crisp ridge, lit on the side away from the light | none | v2, up to 0.09; on no board | hollows, not scales |
+| Rev bar slot, 1336 x 24 px, plane 1 | milled into the stone with a lip of 3.6 px; 60 smoked caps, 18 x 14 px | near wall dark, far wall lit | none | v1 was a strip on top; v2 reads as a channel | the caps sit below the face |
+| Seats, plane 2: four tyres 74 x 40 px, two pedals 26 x 94, four telltales of radius 15 | smoked cabochons that start below the face, in a milled lip | lip, ledge, wall | none | v2: lips at 0.07 to 0.12, under the lamps' 0.17, which is the right order | second rank: no lip as bright as a lamp's |
+| G dish, radius 60 px, plane 2 | black enamel, turned lip, painted engraving at half and one g | the lip rolls over into a shallow dish | none | v2: the paint is at 0.12 | the live dot is the brightest thing in it |
+| Barrel, radius 41 px, 1,320 px long, plane 0 | aluminium, hard anodised and bead blasted; a brushed insert, 796 x 52 px, in a milled flat | a broad light on one side that dies before the middle, a thin rim on the other; grooves 7 px apart | grain `bead` and `linear` | v2: the round body is at 0.001 to 0.004, so only its edges show | a tube, beside the maker's photos |
+| Iris ring, radius 43 px, and gear ring, plane 0 | the same anodise, turned round the barrel | a groove on each side; the witness line is on the fixed collar | the scale is painted live, ticks only | v2 has 36 teeth and needs a blurred ring for the pull (motion plan) | the ticks crowd towards the edges |
+| Name ring, 206 px long, plane 0 | the same anodise, left blank | the logo is lit like paint on a tube: it dims towards the top and bottom edge | the car's logo, drawn live | v2: in the recipe, outside the posted picture | the logo sits in the barrel, as the maker's name does in its photos |
+| Ten lamp windows, 62 x 38 px, plane 0 | smoked caps, 52 x 28 px, in a lip of 5.6 px | lip, ledge and wall in three tones; on the cap one small sharp glint inside a wide soft glow | none | v1 had grey pills. v2: the lips are right; the caps rise 5.2 px and look flat. The film's stones rise 0.62 of their half height: 8.6 px here | a lens with a curve, not a pill |
+| Limiter jewel, window radius 19 px, plane 0 | a clear dome in its own window, 8 px from lamps 5 and 6 | white core; its light ends inside 42 px, so that nothing else strobes | none | v2: unlit, it reads as part of the row | the same when lit |
+| Lamps, jewel, cells and telltales, lit | white light sprites, brighter in the middle, tinted live: a pod takes four colours | the light spills onto its own lip | none | v2: in the recipe, not seen | the glass is still visible when lit |
+| Hood | the same parts from the same table, a ribbed grip at each end of the barrel, slot 857 x 22 px | a rim lit from the same side | the same | v1 has no hood; v2: in the recipe, not seen | the same metal and stone as the cockpit |
+| Compact parts | the same parts at the sizes of the 1200 x 540 box | the same | the same | v2: in the recipe, not seen. The panel round the box is Orchestrator · Scrim & dash fit's | the same lamps as the cockpit |
 
-- Pre-build kit: none (PREBUILD.md lists RackFocus as procedural only by its brief; no `assets/clusters/rack_focus/prebuild/manifest.json`).
-- Recipe: `tools/asset-forge/src/recipes/rack_focus.rs`, registered, empty body.
-- Build: `cargo run --release -p asset-forge -- --lane cloud --masters rack_focus build --set rack_focus` under `gpu-lock run --lane cloud`.
-- ComfyUI: the obsidian volcanic-glass macro texture. Blender: the polished obsidian swatch and the slim pod sprite. Both must be visibly used (CLUSTER_PROMPT asset rules), with `ASSETS.md` rows.
-- Masters: `D:\FH6\dashes\rack_focus\masters\`; Google Drive `FH6 WheelDash v2 - 4K Masters\rack_focus\` is the fallback.
+To lift it: keep the real colour of the chrome and lower the exposure (3 stops on the film's plate), rather than darkening the material, so that the edges stay bright while the body stays dark.
 
-## Penpot
+## Motion plan
 
-Page `07 · RackFocus` in the master file ([PENPOT.md](../../../../../docs/design/PENPOT.md)). Page and board IDs: not recorded (no board yet). Export boards to `D:\FH6\dashes\rack_focus\boards\`.
+The pull, the revs, the tiles and the two rings are on the branch (`rack.rs`, `revs.rs`, `tiles.rs`, `barrel.rs`; `3e70d971`, 2026-12-22). Nothing is on screen yet. "Change" corrects that code or board r6; every other row is a proposal from r6, `RESEARCH.md` and the tokens.
 
-## Review commands
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| The iris ring, the one value of the pull | combined G at 0.85 or brake at 0.35; a crash (over 3 g for under 0.05 s, read from the raw G) is ignored | a motor: even speed with ramps of 15% of the time at both ends, over 93 degrees from T22 to T2 in 0.30 s. That is 115 teeth a second on average, 136 at its fastest, on the lens's 134-tooth iris gear; [ARRI's cforce MAX](https://www.arri.com/cforceMAX) does 400 | `rack.rs`. KIT GAP: no ramped move | change: `rack.rs` eases the blur, so its ring would jump 30 degrees in one frame; this way 6 |
+| Blur | the ring: sigma = 16 / T on plane 2, 4.4 / T on plane 1 | 0.7 px at T22, 2.4 at half time, 8 at T2; light to 70% with it | `Painter::layer(LayerOptions::blurred(sigma))`; under 1.4 px cross-fade with the sharp layer, at T22 the sharp layer alone. The plane's own plate picture goes into the same layer. Correct sigma for the kit's steps (`RESEARCH.md` 11.2, K2) | proposal |
+| Focus back in | under 0.5 g and 0.35 brake for 0.4 s, 1.2 s after the start | the same ring back in 0.50 s; at 0.25 s the blur is down to 2.4 px. A new trigger turns it from where it stands | the same layers | proposal |
+| Parallax between planes | lateral G: an iris shifts nothing, the driver's head does | plane 1 0.5 px, plane 2 4 px at 0.85 g; critically damped at 12 rad/s (token `parallax`) | layer offset | change: r6 and `rack.rs` tie it to the focus |
+| Light discs | the ring | the G dot's radius r is 4 + 24 / T (5 px at T22, 16 at T2), its brightness falls by (5 / r) squared; flat, no outline | `Painter::fill` with a circle; shapes wider than 32 px take the blurred layer | change: r6 draws a bright outline, and its disc filter leaves 6 px round the pedals where 16 are needed, so they end square |
+| Hood wings | the same ring | on the same frame as the centre | the same layers | change: `rack.rs` has a 0.05 s lead |
+| Per-car threshold | the car's own G over a drive | 75% of its 95th percentile, between 0.6 and 1.2 g; 0.85 until 30 s are learned | none | in `rack.rs` |
+| Rev bar | rpm | raw rpm, no spring; held at the limiter's peak | 60 cells | in `revs.rs` |
+| Pods and jewel | rpm against shift; the limiter flag | full on the first frame, then a 25 ms decay that ends on 0; 120 rpm hysteresis; the jewel at 10 Hz | light over the baked lenses | in `revs.rs` |
+| Gear | gear | the new one is sharp and whole on its first frame, on the token gear spring (0.168 s, damping 0.9). The board also lets the old one blur out in 0.05 s: leave that out, two gears must never read at once | `HeroGear` | proposal |
+| Light on the metal | lateral G | the shared virtual light cross-fades the three keys | `plate_0` to `plate_2`; in v2 one such set for each plane | proposal |
+| Pause, stale data, reduced flash | the host's flags | sharp at once after a pause; with reduced flash 0.50 s each way and 85% light | none | in `rack.rs` |
+| Start-up | first race start seen | the ring turns from T2 to T22 over 0.50 s, once; gear and speed live throughout | the same layers | in `rack.rs` |
+| T scale and gear, if r7 passes the barrel | the iris ring, by the same angle | a tick at angle a stands 43 sin(a) px from the witness line and narrows by cos(a). At 6.1 degrees a frame a 10-degree tooth moves 0.61 of its pitch and seems to run backwards; with 28 teeth it is 0.47 | live ticks, lit by the recipe's paint curve; the gear from its strip of 12 steps | in `barrel.rs`: 36 teeth, blurred from a quarter of a tooth a frame, fully from half |
 
-| Command | Lock lane |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster RackFocus` (cockpit and hood) | build lane to compile, then `gpu.lock` |
-| `cargo test -p fh6-clusters rack_focus` (goldens: WSL lavapipe only) | build lane; GPU on lavapipe |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane (no GPU) |
-| `VR="cargo run --release -p visual-review --"`; `$VR glance mockups/RackFocus/<state>_cockpit.png --anchor cockpit --zone gear:... --zone speed:...` and the hood equivalent | none (CPU) |
-| `$VR flash mockups/RackFocus/sequence --frames 30-41`; `$VR motion mockups/RackFocus/sequence` (the rack must not spike) | none |
-| `$VR static` over the four cockpit states plus `sequence`, and the four hood states (rim and crescent at or below 0.20) | none |
-| `$VR sheet mockups/RackFocus/sequence/frame_{39..50}.png ...` for the gear change; a sheet of a sharp and a racked frame at 1:1 for plane 2 legibility | none |
-| `$VR cvd`, `$VR stretch`, `$VR blind mockups/RackFocus --seed <n> --anchor cockpit --mask <logo zone>` | none |
-| Live bench: `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster RackFocus --stats --bench-seconds 60 --bench-out mockups/RackFocus/live_bench.md` with `mock-udp` streaming, plus `--scenario parked` | `gpu.lock` (tell TJX first) |
+## Reuse
+
+- `common::ShiftLights` fills from the outside in; with ten pods it ends on the centre pair.
+- `common::tach::TachBar::with_segments(60, gap)`, `HeroGear`, `TabularSpeed`, `gball`, `signed_bar`, `race::DataTile`, `label::logo_zone`.
+- `common::tyre_slip::TyreSlipQuad` fills each tyre with its temperature colour, which is what the soft state needs.
+- The kit's `Hysteresis` and `Strobe` do the states.
+- SPIN and LOCK can use `race::tc_condition` and `race::abs_condition`: since 2026-11-28 their limit is 1.0, the grip limit of the game's normalised slip. Feed them the largest slip of the driven wheels and of all four, and hold them 0.1 s.
+- The edges in `tyre_slip` (0.04, 0.08, 0.18) are still raw ratios: multiply the normalised slip by 0.08 first, as `tiles.rs` does.
+
+## Commands
+
+Run each through its lane (shared rules).
+
+```
+cargo test -p fh6-clusters rack_focus
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters rack_focus build --set rack_focus
+cargo run --release -p preview-export -- --cluster RackFocus --out D:\FH6\dashes\rack_focus\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\RackFocus\held_sequence --frames 45-71
+```
+
+## Gaps
+
+- The kit blurs with a Gaussian only; a lens makes flat, hard-rimmed discs, so the dash draws those itself.
+- The kit has no ramped move that can turn back half-way; `Tween` only restarts.
+- The hero library has no turned ring with teeth, no crowned pill and no struck edge; the chat builds them as `Part::mesh`.
+- No shared store for the G each car reaches.

@@ -9,7 +9,7 @@
 )]
 
 use fh6_clusters::review::{DriveContext, Driver, ReviewState};
-use fh6_core::AppConfig;
+use fh6_core::{AppConfig, LimiterStyle};
 use fh6_gpu::{AdapterSummary, GpuContext};
 use fh6_kit::cluster::ClusterEntry;
 use fh6_kit::testing::{compare, Offscreen, RgbaImage, Tolerance, OFFSCREEN_FORMAT};
@@ -21,6 +21,9 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 pub const W: u32 = 1920;
 /// See [`W`].
 pub const H: u32 = 1080;
+/// Size of the kit's work textures at the start of every dash's goldens: room for both views at this
+/// resolution (the hood is cropped to 928 x 248, the cockpit to 768 x 329), in the kit's steps of 256.
+const WORK: (u32, u32) = (1024, 512);
 /// Frame time used to settle clusters.
 pub const DT: f32 = 1.0 / 60.0;
 
@@ -73,6 +76,14 @@ pub fn gpu() -> MutexGuard<'static, Gpu> {
 }
 
 impl Gpu {
+    /// Forgets what earlier drawings left in the shared kit and later pictures would show: the
+    /// letters in the glyph atlas, and the size of the work textures. The next pictures are then the
+    /// same drawn alone, in any order, and after another dash brings new faces.
+    pub fn forget_earlier_drawings(&mut self) {
+        self.kit.fonts_mut().forget_glyphs();
+        self.kit.reset_work_size(&self.ctx.device, WORK);
+    }
+
     /// Renders whatever `draw` records under `layout` into a `W` x `H` image (repeating the frame
     /// until every glyph is in the atlas).
     pub fn render(&mut self, layout: &Layout, mut draw: impl FnMut(&mut Painter<'_>, &Layout)) -> RgbaImage {
@@ -107,6 +118,26 @@ impl Gpu {
     /// Builds `entry`'s cluster, settles it on `state` in `view` and renders it at `W` x `H`,
     /// cropped to the view envelope plus a margin.
     pub fn render_cluster(&mut self, entry: &ClusterEntry, view: View, state: &ReviewState) -> RgbaImage {
+        self.render_settled(entry, view, |driver, cluster, ctx| {
+            driver.settle(cluster, state, ctx, 30, DT);
+        })
+    }
+
+    /// [`Self::render_cluster`] on review state `index` in a race (`review::RACE_STATES`,
+    /// `Driver::settle_race`).
+    pub fn render_cluster_race(&mut self, entry: &ClusterEntry, view: View, index: usize) -> RgbaImage {
+        self.render_settled(entry, view, |driver, cluster, ctx| {
+            driver.settle_race(cluster, index, ctx, 30, DT);
+        })
+    }
+
+    /// Builds `entry`, lets `settle` drive it, and renders it cropped to the view's envelope.
+    fn render_settled(
+        &mut self,
+        entry: &ClusterEntry,
+        view: View,
+        settle: impl FnOnce(&mut Driver, &mut dyn fh6_kit::Cluster, &DriveContext<'_>),
+    ) -> RgbaImage {
         // A set driver name, so PorscheAnalog's parked greeting does not follow the default.
         let cfg = AppConfig {
             custom_driver_name: "TJX".into(),
@@ -132,9 +163,9 @@ impl Gpu {
             fonts: self.kit.font_choice(None),
             logo: &logo,
             view,
-            reduced_flash: false,
+            limiter_style: LimiterStyle::Strobe,
         };
-        Driver::new().settle(cluster.as_mut(), state, &ctx, 30, DT);
+        settle(&mut Driver::new(), cluster.as_mut(), &ctx);
         let img = self.render(&layout, |p, l| cluster.draw(p, l));
         let crop = envelope_crop(&layout, 24.0);
         img.crop(crop.0, crop.1, crop.2, crop.3).over([0, 0, 0])

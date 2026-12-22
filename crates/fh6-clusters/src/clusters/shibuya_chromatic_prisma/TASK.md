@@ -1,79 +1,79 @@
 # ShibuyaChromaticPrisma: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: board
+- Board v1r10 was reviewed by Lead · Design on 2026-12-09. Passed: the smoked fill is gone, the slit's brightness, the arc labels, gear at 19.4:1 and speed at 16.8:1. Not passed: the glass does not read as glass, the spectrum is thinner than the photo, the idle fan is too short to read at a glance.
+- Lead · Design ruled on 2026-12-22: the four rev states in the spectrum replace the dot row, and "10" takes a narrower two-digit form. The glass is F2 flint, no longer N-BK7 (item 1).
+- Measured on the same board on 2026-12-22 (`AGENTS.md`, "Who you are"): the fan's angle shrinks as the revs rise, the beam is a hairline, the slit's barrel does not point along the beam, and the ruler moves with the prism. In a slide a gear of cap 180 comes within 10 px of a face, under the 16 px bevel.
+- On `claude/orch-liquid-glass-d0376d` (`8e469a0c`, 2026-12-15), not on `main`: research section 0, the asset recipe, the environment and the rain plate. `mod.rs` is the shared scaffold there and on `main`; the goldens show the scaffold.
+- Its own chat has been in the start queue since 2026-12-16 09:10 UTC. The queue is paused for PC memory (1.8 GB free at 2026-12-22 10:11 UTC, `D:\FH6\orchestrators\efficiency\LOG.md`): nothing starts until memory allows.
+- Needs: no lane for the next action. Then a build slot and the 3070 for one kit render, Penpot, the 3070 for the plates, WSL goldens, a panel seat.
+- These pages were rewritten on 2026-12-21 from `8e469a0c`. The old ones are in `D:\FH6\dashes\shibuya_chromatic_prisma\archive\pages_2026-12-21\`.
 
-- Status on `main`: ☐ not started; `mod.rs` draws the shared scaffold.
-- Research: `RESEARCH.md` written by pre-research on 2026-11-28.
-- Board: none. Bespoke assets: none; the pre-build kit has the computed `wet_asphalt_ripple` map.
-- Code: scaffold only. Goldens: four of the scaffold frame.
-- Thread, branch, pull request: none.
+## Next action
 
-## Audit 2026-12-01
+Write the four upright states of board v1r11 as SVG files from the light table in `SKILLS.md`: rest, build-up, shift and limiter, no dot row, the spectrum alone carrying them as the table in `AGENTS.md` proposes. Render them with `visual-review render-svg` (CPU only, no seat; `D:\FH6\orchestrators\liquid-glass\GLASS_METHOD.md`, "Drawing route"). Do not draw over v1r10: its fan, beam, slit and ruler are each wrong. The proof is one sheet of the four at 960x540 in grey: four different pictures, the shift the brightest, and red to blue at the same angle in all four. Then judge the band in colour at full revs, as item 1 says.
 
-No findings recorded for this dash.
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
+### 1. Board v1r11: every finding, view and state in one round
+Lane: none
+- The glass is F2 and the beam stays 24 px wide. Judge the band on the 960 x 540 picture at full revs. The aim is photo 08: the colours stand beside each other. If it still reads as a white ray with coloured edges, show it at R0 before you change glass or beam (Lead · Design, 2026-12-22, nos. 200 and 283).
+- The beam 24 px wide, the fan three soft wedges that leave the glass white, and at idle and in cruise at 0.20, the cap. The fan is a shape, so 3:1 at a glance is enough: about 0.37 at the 15 degree stop, where a live reading may take up to 0.50 (no. 283; shared rules, section 4, line 5). If the settled base length of 180 px still does not read there, ask for a longer one at R0.
+- The slit head on the beam's line with two jaws and a gap, the base ray, the ruler fixed with its numbers above the fan. That also ends the notch the "2" cut into the fan.
+- The gear at cap 170 for one digit, centred on the prism's centre (0, −7.5), and a fifth frame with "10" in a narrower two-digit form, in the size that fits the glass, centred on the anchor. Both keep 19 px or more from every face through the whole turn. In the compact the gear has at least 168 (Lead · Design, 2026-12-22, no. 203).
+- The slide at 10° and at 15° of turn. The prism turns with the car, damped, and stops at 15 degrees; the light follows by the glass's own table (`SKILLS.md`). No jump at the start (Lead · Design, 2026-12-22, no. 202).
+- The Porsche wordmark readable at 1:1.
+- The compact layout for the 1200 x 540 box: a prism of 480 px, because the gear must be at least 168 px high there and "10" in the normal face is then 192 px wide (try whether the narrower form needs less); ruler strokes of 2.5 px.
 
-## What is left, in order
-
-### 1. Open the thread
-Post the introduction with `DASH ShibuyaChromaticPrisma` as its first line, the task, the rule files and what done looks like. Render the scaffold with `preview-export --cluster ShibuyaChromaticPrisma` and keep its `02_mid_cruise` as the "before". Open a draft pull request with the first push.
-- Done when: the introduction is posted, the before render is kept, and a draft pull request exists.
+Done when: the sheets above exist, every line of `v1r10_review_orch-reviewers\FINDINGS.md` has its answer in `v1r11_RESPONSE.md`, and each angle measured on the sheets is within 0.1° of the light table.
 - Done: no
 
-### 2. Step 1: check and extend the research
-Check every RESEARCH.md point at its source; open the benchmark photo and confirm B1 to B5; confirm image URLs 2 to 13; quote the Blade Runner 2049 source directly; read a source on variable-angle liquid prisms if departure 2(c) is kept. Add the five-golden notes, the sibling check against the seven other Liquid Glass dashes, and DGM10 sources for every constant.
-- Done when: RESEARCH.md says what was checked, corrected and added, with sources, and its LIBRARY GAP lines have gone to the coordinator.
+### 2. One kit render for all the glass
+Lane: a build slot, the 3070
+`OpticalGlass` on the triangle with its 16 px bevel, with the beam, the fan and the base ray crossing it, and the gear at its true size under the flat face (Lead · Design, 2026-12-22, no. 201).
+Done when: the render stands beside board v1r11 and photos 02 and 08 at 1:1, light bends where it crosses the bevel, and no edge is an even bright line from corner to corner.
 - Done: no
 
-### 3. Step 1: settle the open questions
-Decide, with reasons in RESEARCH.md: the glass (N-BK7 recommended, N-SF11 only after it is added to optics.md); one white ray at grip (accept the 5 px fringe, a recombining second prism, or a variable wedge); band colours (the beam's R, G, B components, or palette roles in deviation order) and the red band against "warning red is never used"; the slip-to-angle table (target split against |β|).
-- Done when: each of RESEARCH.md section 9 items 1 to 8 has a recorded choice.
+### 3. R0, asked once
+Lane: Penpot, a review
+Create `POSTS.md` in the dash's folder and post P1 first. Put the board on its Penpot page, merge `origin/main` into the new branch and open its draft PR. One request carries the sheets, the kit render and the photo sheet. Send orch-scrim the compact board and the housing section on the same day.
+Done when: Lead · Design answers R0 with a pass, and orch-scrim agrees to the housing.
 - Done: no
 
-### 4. Step 1b: reuse gate
-Run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 and write the inventory into RESEARCH.md: `fh6_kit::optics`, `OpticalGlass`, `VirtualLight`, `common::shift`, `hero_gear`, `speed`, `label`, the `wet_asphalt_ripple` map, the `liquid_glass` studio plate.
-- Done when: the inventory is in RESEARCH.md.
+### 4. The environment and the slit head, one Blender session
+Lane: the 3070, a review
+Soften and break the strip lights, model the slit head, then send the environment, the rain plate and the slit head to Asset check in one row, with the FG answers and the sheet.
+Done when: `VERDICTS.md` says PASS for each, and Lead · Design passes the look at 1:1.
 - Done: no
 
-### 5. Step 2: Penpot board
-On page `07 · ShibuyaChromaticPrisma`, draw the 3840 × 2160 board with the cockpit guide: the prism, beam, fan, 1 px rpm ruler, 15-pod strip, tyre beams and mirror, as separate pieces, in the four states, plus a full-slip frame and the spin-out blackout as motion notes. Check the envelope (AHP11), the logo zone for a square emblem, and the glance order. Write the page and board IDs into README.md; add the `Geom` zone table to `mod.rs`. Export to `D:\FH6\dashes\shibuya_chromatic_prisma\boards\`.
-- Done when: the board has four states, the IDs are in README.md, and the exports are on D:.
+### 5. First build
+Lane: a build slot, the 3070
+`trace.rs` and its tests are ready by now. Then beam, prism, fan, base ray, ruler, gear, speed and mirror, with the compact layout in the same build.
+Done when: `mod.rs` has no scaffold, the dash tests and `dash_gates` pass, and the direction check is answered.
 - Done: no
 
-### 6. Step 3: ComfyUI
-Make the rain-night street panorama (4096 × 2048, raw-material prompt, low-radiance distant neon), vet it at 1:1 (KPR8, KPR9), give it a row in the folder `ASSETS.md`, and put the master in `D:\FH6\dashes\shibuya_chromatic_prisma\masters\`.
-- Done when: the panorama is in git as a runtime file with its ledger row, and its master is on D:.
+### 6. Verify
+Lane: a build slot, the 3070, WSL goldens
+One `preview-export` run feeds the blind read, the flash audit, the static check and the sheets.
+Done when: the revs are read from the fan's tip in the blind read, the flash audit passes on a held limiter, the live bench is in budget active, parked and dimmed, and the goldens match twice on WSL lavapipe.
 - Done: no
 
-### 7. Step 4: Blender
-Render the rain-night octahedral environment (Liquid Glass studio rig, panorama on the cyclorama) and the slit collimator sprite with the hero library, and the 36 px pod caps if the board needs them. Rows in `ASSETS.md`, masters on D:.
-- Done when: both assets are in `assets/clusters/shibuya_chromatic_prisma/` with rows and masters.
+### 7. Handover, closing review, panel, merge
+Lane: a review, a panel seat, a build slot, WSL goldens
+Done when: every closing line is answered, orch-liquid-glass has run the panel, each confirmed finding is fixed, and `MERGED ShibuyaChromaticPrisma` is posted.
 - Done: no
 
-### 8. Step 5: first build and direction check
-Replace the scaffold with a first module: the prism through `OpticalGlass` in the rain-night environment, the beam and fan from `prism_deviation`, live data roughed in. Render `02_mid_cruise`, post the first-build update, then run the DC review and post `DIRECTION CHECK ShibuyaChromaticPrisma` with the decision.
-- Done when: the direction check is posted and its decision and findings are in the handover draft.
-- Done: no
+## While you wait
 
-### 9. Step 6: build
-Finish the cluster: the slip-turned prism, the fan length and opening from rpm against the ruler, the four tyre beams from combined slip, the mirror from puddle flags and surface rumble, the strip, the signature moments (fan steady at the ruler's end; experimentum crucis on a gear change; spin-out blackout as an event). Keep `update()` and `draw()` allocation-free.
-- Done when: every part of the board is drawn from live telemetry and the sequence shows both signature moments.
-- Done: no
+- Write `trace.rs` in the dash's folder, pure maths and no `Painter`: each colour's angle, band width and share, the base ray, the turn from the slide, the fan's end on the rev arc, the hold on the limiter. Its tests are the light table and `RESEARCH.md` 4.6 with F2's numbers, stepped at 60, 120 and 144 Hz.
+- Ask the coordinator for F2 in the kit and in `docs/specs/optics.md` (`SKILLS.md`, Gaps): item 2 needs it.
+- Write the recipe for the slit head and the new strip lights in `tools/asset-forge/src/recipes/shibuya_chromatic_prisma.rs`, without rendering.
+- Find two photos of a real spectrometer slit with its jaws. Harvard's instrument collection lists three (chsi.emuseum.com, objects 20759, 20760 and 20770); it refused an automated read on 2026-12-22, so open them in the browser. Log them in `SOURCES.md` and lay out the FG1 sheet beside `03-black-titanium-G04621.png`.
+- Measure the streaks on photos 11 and 12, their length to width and how the colour fades downwards, and write the numbers into `RESEARCH.md` 4.4 for the mirror strip.
+- Write the section "Housing in the wheel delete" of `RESEARCH.md`.
 
-### 10. Step 7: verify
-Write the maths tests (RESEARCH.md section 4.6), run `preview-export`, the goldens on lavapipe in WSL twice, `dash_gates`, clippy and rustfmt, the parked-state GPU measure and the live bench against a scaffold baseline. Compare renders with the board.
-- Done when: every step 7 command passes with its output saved for the handover, GPU under 0.5 ms and CPU share under 0.3 ms.
-- Done: no
+## Open questions
 
-### 11. Steps 8 and 9: product page and handover
-Generate `mockups/ShibuyaChromaticPrisma/index.html`; check the OSD carousel, the car-brand logo and the custom name in `preview-export --osd`. Write `HANDOVER.md` from the template with the before and after pair, perf numbers, assets, masters and departures.
-- Done when: the product page exists and HANDOVER.md has every section of the template.
-- Done: no
-
-### 12. Step 10: closing review, panel, merge
-Walk the closing checklist (lines 1 to 44), run the review skills once each, run the six-lead panel and its checker, fix what they confirm, then merge by AGENTS.md rule 16 and post the `MERGED ShibuyaChromaticPrisma` line with the `origin/main` head.
-- Done when: the Done rule holds on `origin/main`.
-- Done: no
+None.

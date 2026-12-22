@@ -1,66 +1,85 @@
-# CarplayIsland: skills, tools and reuse
+# CarplayIsland: skills, Blender plan and motion plan
 
-Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU and build lock rules (section 5); the phase table is [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+What to load at each step, and what to build with it. The steps are in [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); locks, lanes and who to ask are in [the shared rules](../AGENTS.md). The numbers behind the dial rows are in [AGENTS.md](AGENTS.md), "Who you are".
 
-## By step
+## Skills by step
 
-| Step of CLUSTER_PROMPT.md | Load | What it means for CarplayIsland |
+| Step | Load | For this dash |
 |---|---|---|
-| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md) | Freeze expectations from the Liquid Glass family spec, the Apple Vision "A render must show" line and the `LiquidGlass` goldens before opening any render |
-| 1. R&D | web search, built-in browser, `research-scout-lead` (optional fan-out) | Check RESEARCH.md R1 to R17 against their sources; fetch refs 01, 05 to 08 and 12 if Drive lacks them (`D:\FH6\dashes\carplay_island\references\` already holds the Apple and Aston images); measure the dial diameter to gap ratio from ref 01; read the Aston press release and the 2026 maker list that the budget skipped; record the `AmgMbuxClassic` sibling check (DGM11) |
-| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1 to KPR5) | No kit of its own; reuse the `liquid_glass` studio plate (seed 77203) and record the inventory below in RESEARCH.md |
-| 2. Penpot | `penpot` MCP (one copy via `gpu-lock take --lane penpot`), `driver-glance-and-motion-audit`, `automotive-hardware-parity` (AHP11) | Board the three depths, the island at rest, mid-stretch and full, the four states, the motion notes and the sibling sheet against `AmgMbuxClassic`; island top edge at y −310 sits 10 px inside the envelope |
-| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | The bespoke cyclorama plate of RESEARCH.md §8 (dark cabin at night with a few warm practical lights, 4096 × 2048, seamless); describe the raw scene only, never gauges or dials |
-| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | The bespoke studio environment of RESEARCH.md §8: one long thin horizontal key strip so the island's whole top rim mirrors one continuous line at every width, plus the horizon ring; octahedral 4096² and six cube faces |
-| 5. First build and direction check | `rust-best-practices`, `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (AHP1 to AHP7, AHP11), `optical-oled-physics-audit` (OOP1 to OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Glass optics from [optics.md](../../../../../docs/specs/optics.md) §2 (smooth union), §3 (Fresnel), §4 (rim refraction, 1.46 b), §6 (absorption), §7 (the G-driven studio light) |
-| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | `Geom` zone table per the board; island spring with velocity kept on retarget and feed-forward by `rpm_rate` × 2 ÷ ω |
-| 7. Verify | `rust-testing`, `fh6-visual-review` | Unit tests for the maths row; goldens on WSL lavapipe ([goldens.md](../../../../../docs/goldens.md)) |
-| 8. Product page | none | `mockups/CarplayIsland/index.html` from `preview-export` |
-| 9. Handover | none | `HANDOVER.md` from `program/HANDOVER_TEMPLATE.md`; departures from RESEARCH.md §1.2 and §9 |
-| 10. Closing review and panel | `fh6-visual-review` (V1 to V26), the four quality-bar skills, `design:design-critique`, `design:accessibility-review`, `rust-review` with `rust-skills`; panel agents `hmi-design-director` (hat 3A), `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`, then `review-panel-checker` | The panel brief is in [panel.md](../../../../../.claude/skills/fh6-visual-review/references/panel.md); every seat reads `panel-context.md` and `tjx-verdicts.md` first |
+| Board R8.1, its three corrections | `fh6-hmi-design-rules`, `penpot` MCP on one writer, `film-grade-hardware` | Dials, glass, car, figure sizes, housing and the compact box on one page, beside reference 01 at one scale |
+| Plates | `blender-hero-assets`, `film-grade-hardware` | The car from above, the dial's body and a glass preview, in one visit to the 3070 |
+| Code | `rust-best-practices`, `instrument-motion` | `geom.rs` holds the sizes, `light.rs` the light and the ink, `motion.rs` the movers, all without a `Painter`; `draw.rs` and `hardware.rs` draw |
+| Second direction check | `fh6-visual-review`, `automotive-hardware-parity`, `driver-glance-and-motion-audit` | The same lines as on r3, so that each no can be seen to turn |
+| Verify | `optical-oled-physics-audit`, `driver-glance-and-motion-audit`, `rust-profiling` | GPU p99 over a sequence and on the held limiter; a low-rev car, a high-rev car, an EV; the flash audit |
+| Closing review | the four audit skills, `rust-review`, then the six-lead panel (design hat 3A) | Run by orch-apple-vision |
 
-## Reuse from the kit and common/
+## Blender plan
 
-- `fh6_kit::OpticalGlass` and `tokens.optical_glass(&palette)`: the pane, the two widgets and the island are clear sapphire computed from their outlines (family spec; RESEARCH.md §8).
-- `fh6_kit::anim` springs: the island's critically damped ω = 14 spring; `motion.springs.parallax` (ω 12) for the three depths; `gearChange` for the numeral.
-- `fh6_kit::Hysteresis`: the speed digits and the seat count (half a seat of band).
-- `common::ribbon` (`PathRibbon`): the two dial arcs as light under the glass, drawn in chunks of at most 8 segments.
-- `common::speed::TabularSpeed` and `common::hero_gear::HeroGear`: ranks 2 and 1.
-- `common::tach::TachArc`: a starting point for the rising band of each dial (no needle, as the Aston theme).
-- `common::ShiftLights` with `common::shift` (`PodStyle`, `LimiterCue`): the ten seats and the 10 Hz strobe on the strip's own clock.
-- `common::gball::GBall`: the G-dot widget on the `gBall` spring (T 0.168 s, ζ 0.9).
-- `common::VirtualLight`: the studio light's azimuth from lateral G, shared by every rim.
-- `common::label` (`micro_label`, `logo_zone`): Titillium Web labels and the driven car's logo or custom name.
-- `common::glass_plate` is the legacy slab glass: do not use it.
-- Shared files: `assets/clusters/liquid_glass/studio_env.png` and `assets/glass/blue_noise_128.png`; fonts from `assets/fonts` (Saira, Saira Condensed, Titillium Web).
-- LIBRARY GAP (RESEARCH.md §8): a bespoke Blender studio environment with a long thin key strip for the island's rim; a bespoke ComfyUI cyclorama plate. The brief's "LiquidGlass sapphire normal map" does not exist; the legacy `assets/glass/` normals belong to the rejected slab glass.
+The real cluster is a flat panel, so its print and its light are drawn live. Blender makes what has a body: the car, the light channel, the studio the glass mirrors. R8's two studies (`car_study.py`, `dial_study.py` in `D:\FH6\dashes\carplay_island\boards\R8\src\`) are in the recipe since `994db548` as Rust string constants, `car.rs` and `dial.rs`, because the repo takes no Python. Recipe: `tools/asset-forge/src/recipes/carplay_island.rs` on the branch (LiquidGlass's studio script with one long key strip and a horizon ring, and a ComfyUI cabin plate, seed 18203, very soft on the cyclorama). The rows run from the back to the front.
 
-## Assets
+| Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
+|---|---|---|---|---|---|
+| Housing | black glass, off where unlit | only when `housing::shown` says so | none | not designed; RESEARCH.md has no "Housing in the wheel delete" | no grey round the dash |
+| Dial track | dark ring from 129 to 212 px, luminance 0.009 | both edges hard; `Shape::ring`, live | none | R8: 129 to 207 px | black between track and rim |
+| Light in the ring | white light with a trace of the palette's blue, in a clear channel | even ramp from the scale's end, through the foot, to the head, held at 0.75; live `Gradient::conic`, 8 stops, two at the head for the cut | the channel lit evenly all round, foot included (pass `light` of `dial_study.py`), laid over the live ramp with `BlendMode::Multiply`. Bake no ramp in: a round bevel moves light only along the radius, so one picture is right at every reading, in the rim too | R8.1: `ring2.py`, from the first Blender passes; the light fades out just below the zero mark, in `light.rs` over 38 degrees | the head is the brightest spot of the dial; the foot glows (0.06 at 6 o'clock on the photo's tach) |
+| Ticks, comb, numerals | flat ink, black on lit; white on dark, at a constant 0.45 or more | `TickRing` (speed 111 ticks, major every 5; radius 205, long 13 px, short 6 px) and `TextStyle::paint`, all with the conic hard stop: both take the paint per pixel | none | R8 swaps the ink, with speed ticks every 5 mph; `geom.rs` has the fine ones too, 110 over 220 mph | the numeral at the head has two inks |
+| Accent ring | thin ring of the palette's blue, 116 to 120 px: the only full colour in the dial | ends at the same angle as the band | none | on R8 | a second, colour reading of the value |
+| Rim ring and foot gauges | the lowest 82 degrees of the ring at the rim: fuel on the speed dial; R8 drops the tyre-heat dot, the four tyre figures carry it | a lit part on a dark track, its value in the foot | none | code: 6 px outside the lens, no figure; R8: inside, with its value | reads as part of the dial |
+| Two dial lenses | clear sapphire, n 1.768, no tint | `Piece::circle(c, 223.0).section(16.0, 40.0, 30.0)` as a start (r3 has 8, 10, 6): the band's light runs into the rim | none | built as hairlines; R7's Blender preview has the same thin section, so it is not a target for depth | beside the lit scale the rim is bright, beside the dark scale it is dark; content moves outwards, never inwards |
+| Lens seat | satin aluminium ring, polished inner lip (`Part::lathe`, `spun` 0.24, lip `polished` 0.15) | bright towards the key, dark opposite | grain 0.8 | 15 px wide, approved on R8 (Lead · Design, 2026-12-22); study in `dial_study.py` | four tones from lip to wall at 3x |
+| Card | the same glass, squircle corners | rim light along the top edge and one lower corner; `Painter::shadow` under it | none | code: a flat outline; R8: 430 x 396 px with a cut bevel of 15 px | stands in front of the dials |
+| Car from above | silver paint, black windows, no maker's shape, no badge; 121 x 298 px, as 0.27 by 0.67 dial diameters on reference 04 | one soft box over bonnet and roof, flanks falling to black; contact shadow on the card; highlights to 0.35, p95 0.20 (the photo's p95 is 0.92) | none | flat polygon in code; R8's study (`car_study.py`, a sculpted height field 4.62 m long) already reads as a car. Finish that one: `assets/adas/ego_coupe.glb` has 2,148 triangles and serves for proportions only | reads as a car at 1:1; wheels sit beside the four figures |
+| Island | the same glass, liquid when it moves | the long key strip runs as one line along the top rim at every width | none | built, the rim line is right; R8 rests at 184 px, so that its edge cuts no seat | one unbroken line at rest and at 800 px |
+| Island light | one bar of light under the glass, as long as the pill | r3 cut a fall-off of 32 px with a pill 26 px high, where it still had 91% of its alpha: that was the hexagon. Let the fall-off reach zero before the glass ends | none | R8.1; the code has ten lamps with the cut | round ends at 3x, and all light inside the glass |
+| Studio map | black, softbox strip, horizon ring, faint cabin | ends of the strip soft | ComfyUI cabin plate, blurred, 12% colour | built and passed (`studio_env.png`) | no cabin line in a lens rim at 2x |
 
-- Pre-build kit: none. [PREBUILD.md](../../../../../program/phases/07-cluster-factory/PREBUILD.md) lists this dash among those that reuse the `liquid_glass` studio plate (seed 77203).
-- Recipe: [carplay_island.rs](../../../../../tools/asset-forge/src/recipes/carplay_island.rs), registered and empty (11 lines).
-- Build: `cargo run --release -p asset-forge -- --lane cloud --masters carplay_island build --set carplay_island`, queued with `gpu-lock run --lane cloud`. No `prebuild` command: the dash has no kit.
-- ComfyUI: the cyclorama plate (the dash's one bespoke ComfyUI asset). Blender: the studio environment with the island key strip (the bespoke Blender asset). Both are environment maps only: no texture inside the glass.
-- Masters go to `D:\FH6\dashes\carplay_island\masters\`; Google Drive `FH6 WheelDash v2 - 4K Masters\carplay_island\` is the fallback. The D: folder already holds `prebuild-worktree\envs\studio_env\` (the shared studio's cube faces): vet them at 1:1 (KPR8) before use.
+## Motion plan
 
-## Penpot
+Values are those in `mod.rs` on the branch unless marked "R8". One value per dial and frame drives the light, the ink and the accent ring.
 
-Page `07 · CarplayIsland` in the master file ([PENPOT.md](../../../../../docs/design/PENPOT.md)). Page and board IDs: not recorded (no board yet). Take a copy with `gpu-lock take --lane penpot` and use only that copy's tools. Export boards to `D:\FH6\dashes\carplay_island\boards\`.
+| What moves | Driven by | Model and constants | Drawn how | Status |
+|---|---|---|---|---|
+| Rev light's head | rpm with its rate | R8: token `ribbon` (0.070 s, damping 0.9) through `Spring::update_tracking`, never past the data. Within 200 rpm of the limiter it rests on the peak: a smaller drop is held for 0.1 s, then sinks at 400 rpm/s (`instrument-motion` section 3) | conic hard stop | written in `motion.rs`, the rest on the peak too |
+| Speed light's head | speed | R8: the raw value. `Signals` has no speed rate, and at 1 g the edge moves 1.6 px a packet, so there is nothing to smooth | conic hard stop | `motion.rs` has the `ribbon` spring without feed-forward: compare it with the raw value |
+| Ramp behind the head | the same value | stops set again every frame: the shorter the reading, the steeper the ramp, as on the photo's two dials | `Gradient::conic` | R8 |
+| Accent ring | the same value; the shift point | closes round the gear in violet on the frame of the shift | ring | R8 |
+| Island width | the lit stage, led by the rpm rate | critical spring, 14 rad/s, keeps its speed on a new target, clamped to 200 to 800 px (R8: 184 to 800) | glass capsule | built |
+| Island light | the edge of the glass | fills the pill from the centre, full at the shift; the shift switches on the exact frame and goes out 120 rpm below | one bar under the glass | R8.1; the code has ten lamps in four steps |
+| Neck to the card | `on_limiter` | dropped on R8 | smooth union | take it out |
+| Limiter | `on_limiter`; the bar `limiter_held` | the bar drops to about half its shift level and stays steady; the centre piece alone, 36 x 14 px, goes white-hot and strobes at 10 Hz (`Strobe::LIMITER`, `StrobeClock`) | one bar, one piece | R8, approved with that change; R7 is steady |
+| Layers | felt lateral G, limit 1.5 g | smoothed over 0.08 s; dials 0, card 2, island 4 px per g; the dials with their numerals hold still | position | built |
+| Rim light | lateral G | the token light spring | studio turns | built |
+| G dot | felt G | the token G-ball spring, 40 px per g, ring at 92 | dot on the card | built; dropped on R8, the figure stays |
+| Light under each tyre | tyre load; its packet field is not named yet | R8: smoothed over 0.08 s like the layers, a cut-off of 2 Hz, so that kerbs do not make it flicker; amber together with its figure | glow inside the card | R8 |
+| Gear pulse | `on_limiter` | 2 Hz; open whether it stays beside the strobe (TASK.md) | numeral level | built |
+| Tyre figures | tyre temperature | held within 0.6 °C; orange from 100 °C | digits, tint | built, offset unconfirmed |
+| Notice | a new top speed: over by 3, above 60 | shown for 2 s, one at a time | text on the card | built; dropped on R8 |
+| Top-speed mark | the highest speed of the session | the exact value, upwards only | a light mark on the speed scale | written in `motion.rs` (`Session`) |
+| Every mover after a gap | `race_on`, or `dt` of 0.09 s and more | `Spring::reset` to the live value | none | written in `motion.rs` (`resumes`) |
 
-## Review commands
+## Reuse
 
-All from the repo root. Cargo commands go through `gpu-lock run --lane build`; renders also need `gpu.lock` (build first, then run under `gpu.lock`).
+- `common::HeroGear`, `TabularSpeed`, `GBall`, `VirtualLight`, `logo_zone`; `aim_studio` and `studio_glass` from `liquid_glass`.
+- The scale's front at 0.75 needs the Face light setting Real, Dim or Dark (shared rules, section 8) as an option of this dash.
+- Six cube faces of the studio in `D:\FH6\dashes\carplay_island\masters\` hold more range than the 8-bit map, if the rims need it.
+- Do not use `common::glass_plate::GlassPlate` (a tinted slab), nor `LayerOptions::bloom()`: the real edge has no glow, and a glow must end inside its glass.
 
-| Command | Lock |
-|---|---|
-| `cargo run --release -p preview-export -- --cluster CarplayIsland` (cockpit only) | build lane, then `gpu.lock` |
-| `cargo test -p fh6-clusters carplay_island` (unit tests and goldens; goldens written only on WSL lavapipe) | build lane; `gpu.lock` on the card |
-| `cargo test -p fh6-clusters --test dash_gates` | build lane only (no GPU) |
-| `cargo run --release -p visual-review -- tiles mockups/CarplayIsland/02_mid_cruise_cockpit.png` | build lane (CPU only) |
-| `cargo run --release -p visual-review -- flash mockups/CarplayIsland/sequence --frames 30-41` (island strobe) | build lane |
-| `cargo run --release -p visual-review -- motion mockups/CarplayIsland/sequence` (island spring, no overshoot) | build lane |
-| `cargo run --release -p visual-review -- static mockups/CarplayIsland/01_idle.png mockups/CarplayIsland/02_mid_cruise.png mockups/CarplayIsland/03_redline_strobe.png mockups/CarplayIsland/04_drift_braking.png mockups/CarplayIsland/sequence` (tick rings ≤ 0.20) | build lane |
-| `cargo run --release -p visual-review -- stretch mockups/CarplayIsland/02_mid_cruise.png --view cockpit` (glass must not read as a grey box) | build lane |
-| `cargo run --release -p visual-review -- cvd mockups/CarplayIsland/03_redline_strobe.png` | build lane |
-| `visual-review sheet` of `02_mid_cruise` beside `AmgMbuxClassic`, `VisionSpatialGlass` and `LiquidGlass` | build lane |
-| Live bench: `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster CarplayIsland --stats --bench-seconds 60 --bench-out mockups/CarplayIsland/live_bench.md` with `mock-udp --scenario bmw_m4_cs`, plus a scaffold baseline and the `parked` scenario | `gpu.lock`; tell TJX first |
+## Commands
+
+Run each through its lane (shared rules), from the branch's worktree. `unwrap` needs no lane: it unrolls a dial, so that ticks can be counted and radii read. Use a PNG copy of reference 01; its dial centres are (623.7, 551.7) and (1335.8, 552.1), radius 168.
+
+```
+%USERPROFILE%\Documents\Dash_Tools\bin\visual-review.exe unwrap <reference 01>.png --center 1335.8,552.1 --radius 84,176 --ppd 4
+%USERPROFILE%\Documents\Dash_Tools\bin\visual-review.exe unwrap <render folder>\CarplayIsland\02_mid_cruise_cockpit.png --center 2393.5,1805 --radius 112,234 --ppd 4
+cargo test -p fh6-clusters carplay_island
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p asset-forge -- --masters carplay_island build --set carplay_island
+cargo run --release -p preview-export -- --cluster CarplayIsland --out D:\FH6\dashes\carplay_island\renders\<date>_<label>
+cargo run --release -p visual-review -- flash <render folder>\CarplayIsland\held_sequence --frames 45-71
+```
+
+## Gaps
+
+- KIT GAP: no shared ring scale with the ramp, the ink swap and a hard head. It stands in `geom.rs` and `light.rs` here; name it in `HANDOVER.md`.
+- The car and the dial's body are in the recipe (`car.rs`, `dial.rs`), but no plate of them has gone to Asset check.
+- Fuel, tyre temperature and cylinder offsets need one run in the real game before their gauges count as proven, and so do R8's new readings, tyre load and trip.

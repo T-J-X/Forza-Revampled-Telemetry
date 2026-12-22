@@ -1,68 +1,94 @@
 # HakosukaS20: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: board. r5 passed R0 on 2026-12-16. Round r6 comes before new plates, because it changes the scale, the pointers, the counter windows, the small gauges and the edge round the face.
+- On the branch, not on `main`: the recipe and Blender parts for board r5 (`3e1a737a`, 2026-12-16 16:30 UTC). The dash itself is not written: `mod.rs` is the scaffold on the branch and on `main` (`9cdcf267`).
+- Not committed: 18 files in the worktree `dash-hakosuka-s20-b617af`, the parts rendered again with the curved throat (2026-12-16 17:57 UTC).
+- Lead · Design passed board r5 (R0, 2026-12-16 10:52, with Blender as the next step; now r6 goes first) and sent back the v3 parts before it (10:40: the cowls read as flat discs). Asset check has no row for the r5 parts.
+- On 2026-12-21 branch, posts and mailbox held nothing newer than 2026-12-16. Two mailbox rows are open: orch-retro's RAM limit, and since 2026-12-22 Lead · Design's answer that the second hand does not return.
+- Needs: Penpot and a review, then the 3070, then a build slot, WSL goldens and a panel seat.
+- These pages were rewritten on 2026-12-21 from `3e1a737a`. The old ones are in `D:\FH6\dashes\hakosuka_s20\archive\pages_2026-12-21\`.
 
-- Status on main: ☐ not started. [mod.rs](mod.rs) is the shared scaffold; no thread, branch or pull request exists.
-- Research: [RESEARCH.md](RESEARCH.md) pre-research of 2026-11-28; the red zone, speedometer range, needle colour and tell-tale reset are still open.
-- Assets: the six-item pre-build kit (one item, `crackle_black_paint`, is wrong for this car); no bespoke asset; no masters.
-- Board: none. Goldens: four of the scaffold frame. [spec.md](spec.md) is older than the catalog brief.
+## Next action
 
-## Audit 2026-12-01
+Commit the 18 files with explicit paths. Then copy `gen_r5.js.txt` into a folder `r6` beside r5 and redraw the two large dials from the table in item 1: ticks through the band, numerals by their nearest edge, the car's pointer with its tail, both counter wells, the black cone with the bright ring at its outer edge. Proof: one sheet at one scale with `ref_20`, `ref_13`, r5 and r6, where at 4x no numeral of r6 touches a tick, the band or the edge.
 
-No findings recorded for this dash (`D:\FH6\audit\2026-12-01\findings.md` has no section for it). The same audit rejects `PorscheAnalog` (TJX: "amater hour"); its findings are listed in [AGENTS.md](AGENTS.md).
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
+### 1. Board r6, with everything in one R0
+Lane: Penpot, a review
 
-## What is left, in order
+r6 goes before Blender (Lead · Design, 2026-12-22, no. 179). Measured on 2026-12-21: the print and the pointer on `ref_20`, the face edge on `ref_21`, the windows on `ref_13`. T is the radius where the ticks end. r5 is read from its generator.
 
-### 1. Find the real dial (step 1)
-Search the web first. Find a sharp, front-on photograph of an original KPGC10 dial and read off the red zone start, the speedometer range and odometer, the needle colour, tail and counterweight, the ×100 or ×1000 legend and the tach's side; find a manual or photo of a period tell-tale reset; save the photos to `D:\FH6\dashes\hakosuka_s20\research\`; update RESEARCH.md R7 to R10 and §9 items 6, 7 and 10. Pass the LIBRARY GAP lines to the coordinator.
-- Done when: each open point is settled from a viewed photo or source, or stays marked unconfirmed with what was searched.
+| Part | On the car | At T = 115 px | r5 |
+|---|---|---|---|
+| Ticks end | 0.67 of the face radius | 115 | 133 |
+| Long and short ticks start | 0.79 T, 0.86 T | 91, 99 | 115, 123 |
+| Coloured band | 0.90 to 1.00 T, the ticks run through it | 104 to 115 | 98 to 115, ticks outside it |
+| Numeral, nearest edge | 1.07 to 1.08 T | 124 | none: all centred on 150 |
+| Numeral height | 0.205 T | 24 | 33 and 30 |
+| Pointer: tip, tail, width | 0.91, 0.29, 0.047 T | 105, 34, 5 | 135, 18, 5 |
+| Hub collar, across | 0.30 T | 34 | 39 |
+| Face screws: from the pivot, across | 0.51, 0.12 T | 59, 14 | 88, 8 |
+| Trip window, centre over the pivot | 0.86 x 0.29 T, 0.35 T | 99 x 33, 40 | missing |
+| Odometer window, centre under it | 0.89 x 0.33 T, 0.40 T | 102 x 38, 46 | 134 x 43, 70 |
+
+Print size: 200 is 1.76 times as wide as it is high and must end inside r 168. That allows 25 px at T 115, 28 at T 110 and 31 at T 105. Take the largest T whose print passes 2.5:1 at the glance. The band may stay 16 px wide, because it is the limiter.
+
+In the same round:
+- the glossy black cone at the face, 34 px taken from the throat, with the mirrored numerals on it, and the bright ring at its outer edge, as on `ref_21` (Lead · Design, 2026-12-22, no. 180). The lit zone's colour falls on the cone (AGENTS.md);
+- the small gauges as on `ref_21`: numerals outside the ticks, no hub, the label printed on a raised plate;
+- the change from yellow to red at 195 km/h, and the mph face TJX drives with. Proposal: 0 to 160 in steps of 20 on the same sweep, yellow from 62, red from 121;
+- above 240 km/h, where the car's scale ends: the same face with doubled figures, chosen from the car's own stored top speed. It changes only at a standstill or with the next car; until then the needle rests on its last mark (Lead · Design, 2026-12-22, no. 181);
+- BEAM and CHG as dark lenses, as on a healthy car; BRAKE follows the handbrake (Lead · Design, 2026-12-22, no. 183);
+- the Porsche logo or the name TJX (RESEARCH.md proposes 110 x 70 at (1920, 1985)), missing on r5;
+- the compact 1200 x 540 layout. In this layout only, the speed is one small figure under the gear in the bay, on the same counter wheels (Lead · Design, 2026-12-22, no. 182);
+- the housing in the wheel delete, and r5 and r6 on the Penpot page;
+- the four states, with shift, limiter, strobe off and the dark half of the strobe, as on r5.
+
+Done when: Lead · Design passes r6 with, at 4x, no numeral on a tick, the band or the edge; all printed zones at 2.5:1 or more; and the logo or name readable at 1:1.
 - Done: no
 
-### 2. Benchmark and reuse gate (step 1b and DESIGN_BAR §1)
-Inspect the five shipped goldens at 1:1, with `PorscheAnalog`'s audit findings in mind; run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 over the kit (dropping `crackle_black_paint`), the Barlow atlases and `common/`; write the inventory into RESEARCH.md.
-- Done when: RESEARCH.md has the five-golden notes and the KPR1 to KPR5 inventory.
+### 2. All parts in one Blender round
+Lane: the 3070
+Every row of the Blender plan, after its four changes. The still parts as one assembly; the pointers in 8 light renders; the drum with 12 faces; the counter wheels. The next queue slot then settles light, grain, depth and the moving parts at once.
+Done when: the speedometer beside `ref_13` and a film still has no part that reads flatter; every static highlight stays at 0.35 or less with p95 at 0.20 or less on both keys; every moving part turns round its pivot without a wobble; and each part has a master and a runtime file.
 - Done: no
 
-### 3. Penpot board (step 2)
-Create `07 · HakosukaS20` and draw on the 3840 × 2160 board, following the catalog brief: the tachometer Ø420 at (+290, −20) and the speedometer Ø420 at (−290, −20) in deep cowls with thin chrome rims (swap sides if step 1 confirms the real order); the gear drum window at (0, −40) under the row of ten jewelled lamps (740 × 28); three speed drums in the speedometer's face; four Ø150 small dials stacked two high outboard (FUEL, TYRE on the TEMP face, kgf·m torque on the OIL face, longitudinal G on the centre-zero AMP face; boost only for a turbo car); the black padded PVC surround with the walnut console; day and night (green-filtered lamps) states; the tell-tale; the four review states and motion notes; the OSD colour choices for needle, face, lamp, bezel and surround. Check AHP11 and the contrast at the dimmest lamp. Write the zone table into `mod.rs`, the IDs into README.md, and update spec.md from the catalog brief.
-- Done when: the page exists with the states and the signature moment, IDs are in README.md, and exports are in `D:\FH6\dashes\hakosuka_s20\boards\`.
+### 3. Asset check, then Lead · Design stage 4
+Lane: a review
+One row for all parts, with the answers to FG1 to FG12 and the FG1 sheet.
+Done when: the row in `D:\FH6\orchestrators\asset-check\INBOX.md` has a PASS and Lead · Design passes the composed parts.
 - Done: no
 
-### 4. ComfyUI textures (step 3)
-Make the walnut console veneer and the black leather-grain PVC skin (and the dial-face print if the board needs a texture) on the cloud lane with raw-material prompts (KPR9, never "gauge" or "dial" in the prompt); vet each at 1:1 (KPR8).
-- Done when: at least one bespoke ComfyUI asset is in `assets/clusters/hakosuka_s20/` with its ledger row and master on D:.
+### 4. First build
+Lane: a build slot, the 3070
+Done when: the dash draws r6 from live signals, `cargo test -p fh6-clusters hakosuka_s20` and `dash_gates` pass, and the direction check is in `HANDOVER.md`.
 - Done: no
 
-### 5. Blender hardware (step 4)
-Render through the hero library: the cowls with the kit's rings, the baton needle with its hub, the tell-tale needle and knob, the figure drums (glTF and flipbook), the matt printed face swatch; static parts at or under 0.20 luminance; AHP12 macro crops.
-- Done when: the renders are in `assets/clusters/hakosuka_s20/` with ledger rows and masters on D:.
+### 5. Verify
+Lane: a build slot, the 3070, WSL goldens
+Done when: the flash audit over at least 21 held frames finds only the jewel; the zone stays dark on a car with no shift cue; the blind read passes; the live bench is in budget active, parked and dimmed; and the goldens match twice on WSL lavapipe.
 - Done: no
 
-### 6. First build and direction check (step 5)
-Replace the scaffold with a first build: the cowl plate at full strength, live needles and drums roughed in. Render `02_mid_cruise`, post the first-build update, run the DC checklist with the `cold-reviewer` and the DC lines of the audit skills (with the Retro rule), compare with PH1, PH2 and PH4 and the Retro sibling sheet, and post `DIRECTION CHECK HakosukaS20`.
-- Done when: the decision and every finding are in the handover draft and posted.
+### 6. Handover, closing review, panel, merge
+Lane: a review, a panel seat, WSL goldens
+Done when: every closing line is answered, the six-lead panel has run, each confirmed finding is fixed or reported, and `MERGED HakosukaS20` is posted.
 - Done: no
 
-### 7. Build the dash (step 6)
-Implement the tach with `needle` spring and feed-forward, the tell-tale peak hold and its return rule, the drums on `snap` with the 12-face gear drum (R, N, 1 to 10) and the speed units drum's hysteresis, the speedometer needle, the four small dials with their honest labels, the odometer from distance (fallback ∫ speed dt), the lamp row, the rim-lamp falloff, the OSD `config.extra` keys; no allocation after warm-up.
-- Done when: `mod.rs` has no `Scaffold::new`, the OSD keys are listed in spec.md and mod.rs, and the unit tests of RESEARCH.md §4 pass without a GPU.
-- Done: no
+## While you wait
 
-### 8. Verify (step 7)
-Run preview-export, the goldens on WSL lavapipe twice without a rewrite, `dash_gates` (update the matrix row), clippy and fmt on the dash's files, every OSD colour choice for legibility, the parked and active GPU cost under 0.5 ms, the live bench against a scaffold baseline; compare renders with the board and the photos.
-- Done when: every command's real output is in the handover and all pass.
-- Done: no
+- Write `scale.rs` without a `Painter`: rpm and speed to angle, numerals by their nearest edge, the zone from the live shift point. Test a car that shifts at 6,000 rpm, one at 12,000, an EV with no shift cue, 0 and 240 km/h on their ticks, and the doubled figures of item 1.
+- Write `counter.rs`: the yellow wheel from the distance, every other wheel by carry. Test 099.9 to 100.0, a jump in distance and a pause, at 60, 120 and 144 Hz.
+- Bring in the drum of PaganiHorologerie and the needle of `porsche_analog/readout.rs` with their tests (SKILLS.md, "Reuse").
+- Write the recipe's new scene: hood, cone, wells, hub, screws, zone light, and the PVC at tile 890. Compile it later, with the first build slot.
+- Correct RESEARCH.md 11.1: the trip has four wheels, not five; the windows have no frame; the face is plastic sheet; a cone runs round it. List the 0.6 s of TEMP and FUEL under its gaps. Add its missing section "Housing in the wheel delete", and put the fields of the small gauges and the counters into this dash's row of the telemetry matrix.
+- Build the FG1 sheet with a free place for our render: `ref_13`, `ref_21` and the film's `07-gear-train-wheels.png` at one scale.
 
-### 9. Product page and handover (steps 8 and 9)
-Generate `mockups/HakosukaS20/index.html`; write `HANDOVER.md` with the before and after pair, perf, assets, masters, cloud spend, the kept parts, the departures (drums, tell-tale, lamp row, relabelled small dials, dropped crackle paint) and the Retro OSD keys.
-- Done when: HANDOVER.md exists with every section of the template.
-- Done: no
+## Open questions
 
-### 10. Closing review, panel and merge (step 10)
-Walk the closing checklist; run the four quality-bar skills, design critique, accessibility review and `rust-review`; run the six-lead panel and the checker on the final build; fix or report each confirmed finding; merge by AGENTS.md rule 16 and post the `MERGED HakosukaS20` line with the `origin/main` head in the dash thread and the chain thread.
-- Done when: the Done rule holds on `origin/main` and HISTORY.md records the merge.
-- Done: no
+| Question | Who answers | Since |
+|---|---|---|
+| Which shared code stores a car's top speed, for the doubled figures of item 1? On `main` neither `profiles.rs` nor `shift_learn.rs` in `fh6-core` keeps one | Coordinator, before item 4 | 2026-12-22 |
+| Which small dial is AMP and which is OIL on the car? `ref_21` has OIL in the lower one, which fits r5 | research: a photo of a GT-R | not recorded |

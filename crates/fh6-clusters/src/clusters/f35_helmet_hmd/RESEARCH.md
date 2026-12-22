@@ -14,8 +14,8 @@ Labels used throughout. **Cited** means read on 2026-11-28 from the page linked.
 | R2 | **Field of view 30 by 40 degrees, binocular, 100 percent overlap**; the HUD, the HMD and visor-projected night vision are "fully integrated". The engineering helmet of 2007 had 30 by 50 degrees before the continuous visor. | Cited, [Collins Aerospace product page](https://www.collinsaerospace.com/what-we-do/Military-And-Defense/Displays-And-Controls/Airborne/Helmet-Mounted-Displays/F-35-Gen-Iii-Helmet-Mounted-Display-System); [FlightGlobal, 17 Apr 2007](https://www.flightglobal.com/fixed-wing/2007/04/f-35-takes-off-with-helmet-display/) |
 | R3 | **The virtual HUD is world-fixed ahead of the nose.** It "snaps into place digitally when the pilot looks forward" and "snaps over to the right as the pilot turns their head". | Cited, [TWZ, SRVL video, 2019](https://www.twz.com/29569/check-out-this-f-35-helmet-display-video-of-a-rolling-landing-on-the-hms-queen-elizabeth); [TWZ, Navy test videos, 2020](https://www.twz.com/12297/navy-presents-new-f-35-helmet-display-videos-and-flight-test-dangers) |
 | R4 | **Layout of the primary flight page.** On Lockheed's published simulated view: airspeed (625 kt) "displayed in a rectangle on the left", groundspeed "GS 786" just below it, an attitude indicator (pitch and roll against the horizon) in the centre, a heading scale at top centre (279 to 290), altitude "14,000" in a rectangle on the right. "The F-35 helmet-display layout and symbols are similar to those of F-22 and F-16 head-up displays." | Cited, [Air & Space, "Super Helmet", Sept 2017, gallery image 1 of 4](https://www.smithsonianmag.com/air-space-magazine/super-helmet-180964342/) |
-| R5 | **Boxes, not tapes.** R4 describes boxed digital airspeed and altitude, as in the F/A-18 and T-45 HUDs ("KIAS and barometric altitude digital data boxes"); the F-16 HUD has moving tapes. No public source read shows a moving tape on the F-35 virtual HUD. | Cited for the T-45, [NAVAIR P-1259 p. 9-4](https://navyflightmanuals.tpub.com/P-1259/Velocity-Vector-Relationship-To-Aircraft-Waterline-141.htm); Our reading for the F-35 (unconfirmed: step 1 checks frame grabs of the TWZ and Air & Space images) |
-| R6 | **Flight path marker with an on-speed bracket and an acceleration caret.** "Like a classic HUD, the HMD shows the pilot a flight path marker (or velocity vector), with a bracket to indicate if the aircraft is 'on speed'... a caret moves up or down in reference to the flight path marker to give an acceleration-deceleration cue." | Cited, F. Colucci, "Tailored to Trap", Avionics, 1 Dec 2012, quoted on [F-16.net forum](https://www.f-16.net/forum/viewtopic.php?p=241959) (original page gone; step 1 should find an archive copy) |
+| R5 | **Boxes, not tapes.** R4 describes boxed digital airspeed and altitude, as in the F/A-18 and T-45 HUDs ("KIAS and barometric altitude digital data boxes"); the F-16 HUD has moving tapes. No public source read shows a moving tape on the F-35 virtual HUD. | Cited for the T-45, [NAVAIR P-1259 p. 9-4](https://navyflightmanuals.tpub.com/P-1259/Velocity-Vector-Relationship-To-Aircraft-Waterline-141.htm); **for the F-35 confirmed 2026-12-01** on the Air & Space simulated view itself (both readouts are boxes, no tape; section 11.2) |
+| R6 | **Flight path marker with an on-speed bracket and an acceleration caret.** "Like a classic HUD, the HMD shows the pilot a flight path marker (or velocity vector), with a bracket to indicate if the aircraft is 'on speed'... a caret moves up or down in reference to the flight path marker to give an acceleration-deceleration cue." | Cited, F. Colucci, "Tailored to Trap", Avionics (Aviation Today), 1 Dec 2012, quoted on [F-16.net forum](https://www.f-16.net/forum/viewtopic.php?p=241959) (re-read 2026-12-01; the Aviation Today original now redirects to satellitetoday.com and 404s). The caret is visible on the Air & Space simulated view, a `>` on the FPM's left wing |
 | R7 | **Monochrome green.** The visor shows two "green spots" (the exit pupils); the LCD display shows a "green glow" in low light because its backlight lights the whole frame; OLED displays "avoid this effect by only illuminating the active pixels". The glow was too bright "even when set on the lowest level". OLED helmets went to the Navy and Marine Corps from 2020. | Cited, [Code One, "Lightning Sight", 2009](https://www.codeonemagazine.com/u2_article.html?item_id=12); [Penn State EOC, OLED HMD (quotes GAO-18-321)](https://eoc.psu.edu/project/oled-helmet-mounted-display-improves-performance-and-cost-for-f-35/); [Air Force Times, 8 Dec 2021](https://www.militarytimes.com/news/your-military/2021/12/08/f-35-helmets-that-fix-green-glow-are-on-their-way-but-not-to-the-air-force/) |
 | R8 | **Stability matters.** Program issues in 2012 included "jitter" (lack of stability of the displayed symbology), latency and alignment, since mitigated. | Cited, Senate testimony of 24 Apr 2013, quoted on [F-16.net forum](https://www.f-16.net/forum/viewtopic.php?p=241959) |
 | R9 | **Why green.** HUDs "typically use green light for their display symbology because the human eye is most sensitive to these wavelengths"; symbology is collimated and conformal (1:1 with the world). | Cited, [Radiant Vision Systems, "Quality Considerations for Aviation HUDs", 2018](https://www.radiantvisionsystems.com/blog/quality-considerations-aviation-head-displays-huds) |
@@ -31,7 +31,7 @@ Labels used throughout. **Cited** means read on 2026-11-28 from the page linked.
 | C4 | **Heading scale:** a moving 30 degree wide scale with digits every 10 degrees; turning right moves it right to left. Bank scale marks 0, 5, 15, 30, 45 degrees. | Cited, [NAVAIR P-1259 p. 4-5](https://navyflightmanuals.tpub.com/P-1259/Bank-Scale-And-Pointer-86.htm) |
 | C5 | **Digit steps:** airspeed in 1 kt steps; barometric altitude in 20 ft steps; vertical speed in 10 ft/min steps. | Cited, [NAVAIR P-1259 p. 4-5 and 4-6](https://navyflightmanuals.tpub.com/P-1259/Vertical-Speed-87.htm) |
 | C6 | **F-16 practice (simulator documentation, a lead only):** current G at upper left, maximum G latched on the left and reset by the pilot, scales switchable off leaving digital readouts, heading scale moves below the speed and altitude scales once the gear is up. | Our reading of the open-source FlightGear F-16 manual, [NikolaiVChr/f16 wiki, HUD](https://github.com/NikolaiVChr/f16/wiki/HUD); unconfirmed against a real -1 manual |
-| C7 | MIL-STD-1787 sets "symbol geometry, font, recommended dimensions, and mechanizations" for USAF displays, and leaves out colour, brightness and the dynamic behaviour. Its dimensions were not readable for free (shop pages only, DTIC was under maintenance). | Cited, [FAS summary of MIL-STD-1787A](https://man.fas.org/dod-101/sys/ac/equip/mil-std-1787.htm); line widths and character heights in mrad are **unconfirmed** |
+| C7 | MIL-STD-1787 sets "symbol geometry, font, recommended dimensions, and mechanizations" for USAF displays, and leaves out colour, brightness and the dynamic behaviour. Its dimensions were not readable for free (shop pages only, DTIC was under maintenance). **Replaced 2026-12-01 by the public handbook:** HUD line width 1 mrad has "been used for HUDs with good results"; one HUD required stroke width "between 0.12 and 0.2 times the symbol height"; "line widths from 0.5 to 1.5 mr are visually acceptable"; the large font for airspeed, altitude and heading is 24 arcmin ("007 criteria"), 22 arcmin the minimum for characters that move or rotate; monochrome displays were green because the P-43 phosphor is efficient, the eye is most sensitive to green, and narrow filters reject sunlight. | Cited, [MIL-HDBK-87213A (USAF), 8 Feb 2005, Distribution A](https://everyspec.com/MIL-HDBK/MIL-HDBK-9000-and-Up/MIL-HDBK-87213A_21776/), 3.2.1.2.3 and the font guidance; MIL-STD-1787 itself still unread (DTIC 403, retail only) |
 | C8 | **Typeface:** B612 was designed 2010 to 2012 for Airbus cockpit screens (Intactile DESIGN with ENAC and Université de Toulouse III) and opened in 2017. It is a civil cockpit face, not the F-35's stroke font, whose face is not public. | Cited, [Google Fonts, B612 Mono](https://fonts.google.com/specimen/B612+Mono/about) |
 
 **Our reading:** the recognisable F-35 page is sparse: two boxed numbers at the sides, a heading scale on top, a winged flight path marker over a thin ladder in the middle, all in one green on nothing. That matches the brief, with one correction: the brief's left speed tape and right rpm tape are F-16 conventions, and the F-35 page shows boxes (R4, R5). The better real target is unchanged; the recreation should lead with the boxes (section 9, D1).
@@ -97,8 +97,8 @@ Raw fields come from `FrameInput.telemetry` (`FH6TelemetryData`); smoothed ones 
 | Line under the rpm box | `position` y | decoded, offset confirmed at check C | `ALT 312` in m or ft; MODEL-free, it is the game's world height. Fallback: hide |
 | Pitch ladder offset | `orientation` pitch minus a 2 s baseline | decoded, offset confirmed at check C | ×4, 56 px per real degree (Computed: 14 × 4); fallback: ladder fixed at the horizon |
 | Ladder rotation | `orientation` roll | decoded, offset confirmed at check C | ×2, sprung; fallback: level |
-| FPM lateral | local `velocity` x, z | verified | β = atan2(v_x, v_z); 14 px per degree. Computed: (5, 20) m/s gives 14.04 degrees, 196.5 px; (−3, 25) gives −6.84 degrees, −95.8 px; (10, 10) gives 45 degrees, caged |
-| FPM vertical | local `velocity` y, z | verified | atan2(v_y, v_z) ×4 at 14 px per degree; Computed: (0.5, 30) gives 0.955 degrees, 53.5 px |
+| FPM lateral | local `velocity` x, z | decoded; magnitudes checked on the synthetic goldens, **sign and frame unverified** (section 11.5) | β = atan2(v_x, v_z); 14 px per degree. Computed: (5, 20) m/s gives 14.04 degrees, 196.5 px; (−3, 25) gives −6.84 degrees, −95.8 px; (10, 10) gives 45 degrees, caged |
+| FPM vertical | local `velocity` y, z | decoded; **v_y is 0 in all 20 goldens**, so untested (section 11.5) | atan2(v_y, v_z) ×4 at 14 px per degree; Computed: (0.5, 30) gives 0.955 degrees, 53.5 px |
 | Acceleration caret | `g_long` | verified | caret offset from the FPM wing, 40 px per G (Our reading), clamped ±1.5 G |
 | On-speed bracket, as on-shift bracket | `rpm`, shift rpm | verified | the F-35 bracket for "on speed" (R6) becomes a bracket on the rpm box that closes at the shift rpm |
 | Heading tape (shy) | `orientation` yaw | decoded, offset confirmed at check C | heading = yaw in degrees mod 360 (Computed: π/2 gives 90.0; sign to confirm at check C); fallback: integrate `yaw_rate` from the timestamp, relative heading only |
@@ -204,3 +204,137 @@ LIBRARY GAP: night cloud-deck band, 4096 × 1024 seamless, very low luminance, m
 - Wikimedia Commons, Category Helmet mounted displays: https://commons.wikimedia.org/wiki/Category:Helmet_mounted_displays
 
 **Not reachable on 2026-11-28 (step 1 retries):** Aviation Today 2010, 2015 and 2018 F-35 helmet articles (moved, 404); NATO STO HFM-350 educational note (404); DTIC ADA331767 and other DTIC reports (site maintenance). WebFetch's shared hourly budget ran out after one call, so the NASA report was read once by WebFetch and the rest in the PC browser.
+
+## 11. Ahead-of-build status (orch-sci-fi, 2026-12-01)
+
+Done by the Sci-Fi orchestrator ahead of the build thread, step 1 only (no board, no code, no assets). Labels as in section 1.
+
+### 11.1 Sources checked
+
+| Point | Result on 2026-12-01 |
+|---|---|
+| R1 (no HUD, two images at infinity, "HUD vector symbology as well as sensor video") | Cited, holds: re-read on [jsf.mil/hmds](https://www.jsf.mil/hmds) |
+| R2 (30 × 40°, 100% overlap) | Cited, holds: the Collins page now lives at [rtx.com/collinsaerospace/…/f-35-gen-iii-helmet-mounted-display-system](https://www.rtx.com/collinsaerospace/what-we-do/industries/military-and-defense/displays-and-controls/airborne/helmet-mounted-displays/f-35-gen-iii-helmet-mounted-display-system) ("bi-ocular, 30-by-40-degree-wide field-of-view has 100 percent overlap"); it states no resolution and no symbology |
+| R3 (virtual HUD snaps forward) | Cited, holds for the phrase: TWZ 29569's own summary calls it the "virtual HUD" the pilot sees looking forward; the "snaps" wording is in TWZ 12297, whose page text was not machine-readable this pass |
+| R4 (Lockheed simulated view: boxes, GS, heading 279 to 290, 14,000) | Cited, holds word for word: the Air & Space paragraph was read with a plain HTTP client (WebFetch gets 403); it adds "Diamonds are possible targets; circles, designated ones". The image itself was found and measured (11.2) |
+| R5 (boxes, not tapes) | Confirmed for the F-35 from the image (11.2), and by search results quoting Aviation Today 2015 ("airspeed on the left, altitude on the right", a "very close duplication" of the F-16/F-22 HUD); that page now 404s at its new host, so this second source is Our reading of a search summary |
+| R6 (FPM, on-speed bracket, acceleration caret) | Cited, holds (forum quote re-read); the caret is visible in the image |
+| R7 (green, LCD glow, OLED fix) | Cited, holds (Code One re-read: "two green spots"; Penn State EOC). OLED microdisplays are by eMagin under contract to Collins (press results; Our reading, press pages 403) |
+| R8 (jitter, latency) | Cited, holds (Bogdan SASC testimony, 24 Apr 2013, via the forum) |
+| R10 (airspeed, altitude, rate of climb, weapon aiming) | Cited, holds (Code One) |
+| C2 (NASA TM-4665 ladder) | Cited, holds: "dashed lines below", labels "slightly above and inboard from the end", "Leading minus signs", bent lines "rotated at an angle one-half of the angle from the horizon", the "winged and tailed airplane symbol" (PDF now on D:, 11.3) |
+| C1, C3, C4, C5 (NAVAIR P-1259) | Not re-fetched this pass; kept as Cited 2026-11-28 |
+| C7 (MIL-STD-1787 widths) | Still unreadable (DTIC 403, shops only). Replaced by MIL-HDBK-87213A (C7 row): 1 mrad lines, 0.5 to 1.5 mrad acceptable, stroke 0.12 to 0.2 × symbol height, 24 arcmin large font, green P-43 |
+| Green wavelength | P-43 (Gd₂O₂S:Tb) peaks at 545 nm, yellowish green (Cited, CRT phosphor tables from the search, e.g. [FH Münster CRT phosphors](https://en.fh-muenster.de/ciw/downloads/personal/juestel/juestel/CRT-Phosphors.pdf)); MIL-HDBK-87213A names P-43 as the usual monochrome cockpit phosphor. The F-35's own source is a microdisplay whose spectrum is not public: Our reading is "HUD green near 545 nm", not a measured F-35 value |
+
+### 11.2 The real page, measured (the board's target)
+
+The one published view of the F-35 HMD page is the Air & Space simulated view (2649 × 1506 px, copyrighted, URL in `D:\FH6\dashes\f35_helmet_hmd\references\SOURCES.md`). Measured on it (Computed; the ladder's 5° rungs are 208 px apart, so 41.6 px per page degree; positions are from the FPM, + up, + right):
+
+| Element | Real look | Position / size |
+|---|---|---|
+| Heading scale | conformal (labels every 10°, `26 27 28 29 30`, two-digit tens; minor ticks at 5°), scale spans the page; current heading boxed (`290`) above the scale with a caret down; a second value `279` with an underline (a set heading, Our reading) | labels +11.7°, ticks +10.8°, box +12.8°; 41.9 px per heading degree, so 1:1 with the ladder |
+| Airspeed | 3 digits in a thin rectangle, `GS 786` under it in smaller type; a small `20` with a slanted tick above the box (meaning unknown) | box centre −21.3°, +5.1°; box 2.4° × 1.3° (99 × 54 px); digit cap 30 px = 0.55 of box height; box width 3.3 × cap |
+| Left stack | `α 3.8`, `M 1.17`, `G 1.0`, one per line, left-aligned under the speed box | +1.1°, 0.0°, −1.0° (centred on horizon level), x at the box's left edge |
+| Altitude | `14,000` in a wider rectangle, `R 7,850` (radar altitude) under it | box +5.1° high, about 160 × 62 px (3.8° × 1.5°) |
+| Pitch ladder | straight rungs (not bent), each half 2.7° long with a 3.0° centre gap; positive rungs solid with an end tick pointing down to the horizon; negative rungs dashed (5 dashes a half) with the tick pointing up; numbers outboard at both ends (`10`, `5`, `-5`, `-10`); horizon line long and unlabelled | 5° spacing, conformal |
+| Flight path marker | small circle with wings on the horizon line and a short tail up; an acceleration caret `>` on the left wing (R6) | at the ladder's centre |
+| Bank scale | arc of short ticks below the FPM, open at the top, triangle pointer with a digital `0` under it | pointer −6.7° |
+| Bottom | steering text bottom centre-left (`R 58.4 NM`, `T 0:04:27`, `EMCON`, `DL 014`), altimeter setting `30.22` bottom right | −7° to −8° |
+| Line weight | one weight for everything: box lines, ladder, ticks and glyph stems | 3 to 4 px FWHM = 0.07 to 0.10° = 1.3 to 1.7 mrad (Computed); glyph stem / cap = 0.13, inside the handbook's 0.12 to 0.2 |
+| Colour | one green, no second hue, nothing filled, over a dark night picture | sampled peak `#30DD2A` (HSV hue 118°); it is a marketing render, so the hue is Our reading only |
+| Type | sans-serif, upright, regular weight, tabular digits; not a stroke-font look in this render | Our reading |
+
+Caveat (Our reading): in this render the airspeed box sits 21° left of the FPM but the altitude box only 1° left of it, so the page is not symmetric about the FPM; the FPM and ladder have drifted right of the display centre, as an FPM does with drift, while the boxes stay display-fixed. The public F-35 demonstrator photo of 2011 (reference 21) shows the same grammar: a left column of speed, `GS`, `M`, `G` and `α`; altitude top right; dashed negative rungs with up-ticks.
+
+Scale on the TV (Computed, 55" 16:9 4K: 1.2176 m wide, 0.3171 mm pixels; viewing distance d is an assumption, see open questions):
+
+| d | px per mrad | 1 mrad line | 2 px line | 24′ digits | the real 43′ digits | px per degree |
+|---|---|---|---|---|---|---|
+| 1.0 m | 3.15 | 3.2 px | 0.63 mrad | 22 px | 39 px | 55 |
+| 1.5 m | 4.73 | 4.7 px | 0.42 mrad | 33 px | 59 px | 83 |
+| 2.0 m | 6.31 | 6.3 px | 0.32 mrad | 44 px | 79 px | 110 |
+
+So at 1.5 m the brief's 2 px stroke is below the handbook's 0.5 mrad acceptable floor; a real HUD line is about 4 to 5 px. A conformal 40° page would be about 3,440 px wide at 1.5 m: the dash has to be a scaled copy of the page (36 px per page degree puts 40° into the 1,440 px envelope), with lines and type kept at or above their real angular size.
+
+**Board layout target (Our reading, from the table above; local 4K px from the anchor, + down; cockpit envelope x ±720, y −320 … +240):**
+
+| Zone | Real element it takes the place of | Geometry |
+|---|---|---|
+| Z1 lock line | heading scale (top row, ticks) | 12 dashes over 760 px at y −300, drawn in the scale's grammar (thin baseline, ticks), fill outside-in |
+| Z1 gear | boxed current heading above the scale | Saira Condensed, cap 170, centre (0, −185), four corner brackets that close to a box at the shift rpm (brief) |
+| Z2 speed box | airspeed box | centre (−390, −150); box 3.3 × cap wide, cap / 0.55 high; B612 Mono cap 72 to 96; one line weight |
+| Z2 under-speed line | `GS 786` | `G 1.2` at (−390, −80), cap about 0.4 × box cap |
+| rpm box | altitude box | centre (+390, −150), wider box (5 digits) |
+| under-rpm line | `R 7,850` | world height `ALT 312` or hidden (section 5) |
+| left stack | `α / M / G` | `β 4.2` and `G 1.2` at x −390, y +40 … +100 (horizon level) |
+| Z4 attitude | ladder, horizon, FPM, caret | window 560 × 240 centred (0, +60); straight rungs, half 93 px, gap 104 px (2.7° and 3.0° at 34.5 px per page degree), solid above with down-ticks, dashed below with up-ticks, labels outboard both ends; FPM with the acceleration caret on its left wing |
+| bank scale | bank arc | ticks on a 150 px arc under the FPM, triangle pointer, bottom near y +210 |
+| bottom right | `30.22` | lap clock (brief) at (+390, +200) |
+| line weight | one weight | 4 px at 4K for every stroke and box, glyph stems near 0.13 × cap; halo per the brief (ranks 1 to 3) |
+
+Hood: the same page, boxes at ±560, window 760 × 150 (brief), bank scale dropped (only ±1 rung fits, section 6).
+
+### 11.3 Reference photos
+
+`D:\FH6\dashes\f35_helmet_hmd\references\` (created), with `SOURCES.md` (file, URL, licence, what it shows): 18 files. The 8 Drive photos copied (`ref_01` … `ref_11`); the 2 rows SOURCES.md listed only by URL now fetched (`12_f16_autogcas_hud.webm`, `13_nasa_tm4665.pdf`); 8 new public-domain or CC items: `15_t45c_hud_video.webm` (real T-45C HUD video, boxed readouts in motion), `16_afrl_hmd_closeup_1994.jpeg`, `17_f22_cockpit_hud.jpg`, `18_f35a_pilot_hmds_nellis_2013.jpg`, `19_luke_gen3_hmds_2015.jpg`, `20_f35_demonstrator_2015.jpg`, `21_f35_navy_demonstrator_2011.jpg` (the only public-domain picture of F-35 HMD-style symbology found), `22_f35_casco_piloto.jpg` (CC BY 2.0). Copyrighted, URL only: the Air & Space simulated view (the key target), its helmet photo, and the two TWZ videos. Nothing was written to the Drive folder.
+
+### 11.4 Five-golden inspection (DESIGN_BAR §1) and the sibling
+
+| Golden | This dash takes | It avoids |
+|---|---|---|
+| `LiquidGlass` | true-black separation; one light colour on black; the strip-over-ribbon order at the crown | glass lenses, rims, any refraction or material: an HMD has no object in front of the symbols |
+| `PorscheAnalog` | the tight rank order (gear and speed lead) | rendered hardware, bezels, needles, a dial face |
+| `BoschDdu` | tabular discipline: fixed cells, numbers that never shift, a strict grid | the housing, coloured tiles, LED caps, two accent colours |
+| `Gt7HoodPro` (hood) | hood legibility with no box and no backing; a dark-until-alert strip; a compact, low row | the plinth, grey bars and the separate hardware pieces |
+| `RetroCyber` | one-colour emission; a ghost cell idea for fixed digits | the VFD cavity, scanlines, segment glyphs and the chamfered bezel (that is the Retro look, not a 2020s helmet) |
+| `TeslaAdas` (family sibling) | the family's boresight-free calm: one saturated hue only for what matters | the 3D road and cars, grey world, white type, Japanese labels, the gear and speed stacked at the right, the grey pod strip. F35HelmetHmd has no scene: only strokes, one hue, the gear at top centre and the boxes left and right |
+
+The current `F35HelmetHmd` goldens are the scaffold (title text, blue rev line, white numbers): nothing of it is kept.
+
+### 11.5 Open points from the pre-research, resolved
+
+1. **FPM cage at the 560 px window edge.** The real answer (C3): the marker is limited at the display edge and a ghost shows the true path; the T-45 flashes it, the house rule forbids flashing. Resolved: the solid FPM clamps at ±256 px (window half-width 280 minus a 24 px marker radius; 18.3° at 14 px/°); past it the marker stays at the edge with a short dashed leash, and the `β` digits keep the true angle. The brief's ±35° is dropped. Computed: (10, 10) m/s gives 45°, caged.
+2. **Boxes or tapes.** Boxes (R4, R5, 11.2). No tapes; the rpm analog read is the lock line. The brief's tapes stay out.
+3. **Telemetry for the attitude and FPM axes** (`crates/fh6-core/src/telemetry.rs`, `tests/golden/packets/*.json`):
+   - `velocity_x/y/z` (bytes 32, 36, 40) and `acceleration_x/y/z` (20 to 28) are decoded and covered by the 20 goldens, but those packets are synthetic (`mock-udp`): they prove the offsets, not the game's axes or signs. v_y is 0 in every golden. Packet 08 has v_x +8.2 with a_x +6.5 (same sign), which a real steady drift would not give (slip outward, acceleration inward), so the goldens cannot settle the sign of β.
+   - `yaw`, `pitch`, `roll` (56, 60, 64) are decoded but 0 in every golden: unverified until the real-game check.
+   - Use `FH6TelemetryData::car_slip_angle_rad` (it already tapers β below 3 m/s) instead of a new atan2.
+   - Resolved: FPM lateral from β (offsets verified, sign to confirm on a real capture); ladder pitch, roll and FPM vertical are built with the fallbacks of section 5 (ladder fixed and level, FPM vertical 0) until a real capture confirms them.
+
+### 11.6 Kit & prebuild reuse gate (pre-Penpot)
+
+- `KPR1`: yes. No `assets/clusters/f35_helmet_hmd/prebuild/manifest.json` on this head or `origin/main`; `PREBUILD.md` lists the dash as procedural only. The WIP branch `origin/claude/prebuild-followup-batch-a` (36df44d6) holds `assets/clusters/f35_helmet_hmd/prebuild/computed/hmd_stroke_glow.png` (the section 8 gap 1, 256 × 1, 16-bit), with masters on Drive `f35_helmet_hmd\prebuild\computed\` and `D:\FH6\dashes\f35_helmet_hmd\masters\prebuild-worktree\computed\`, no manifest. The same folders hold three `antiglare_matte_grain` masters; this dash has no screen face, so they do not apply.
+- `KPR2`: yes. Strokes, rungs, boxes, brackets and carets: `Painter::stroke` with `shape.wgsl` `sd_polyline`, `sd_polygon`, `sd_bar`, `sd_chevron`; lock-line dashes: `shape::SegmentedBar`; bank ticks: `shape::TickRing`; halo: `Painter::glow` (`shape::Glow`) and the bloom pyramid; type: `text.rs` MTSDF (B612 Mono, Saira Condensed); motion: `anim::Spring` (roll, pitch), `Hysteresis` (rpm digits), `Strobe`/`StrobeClock` (10 Hz limiter), `Tween` (FPM fade, bracket snap); colour lift: `color::Oklch`. Not needed: optics, fluid, particles, mesh, `perspective::Camera25`, pools.
+- `KPR3`: yes. `common::ShiftLights` / `shift::LimiterCue` (lock line and limiter), `common::HeroGear` (gear), `label::micro_label`, `label::shy`, `label::logo_zone`, `label::metric`, `gball::felt_force` (G readout). `housing.rs`: no housing (a stroke display has no hardware). `review.rs`: `STATES`, `Driver`, `sequence_frame`; `RACE_PAGE` and `LapTracker` are not on this head. Not used on purpose: `adas_road` (TeslaAdas's road, keeps the siblings apart), `seg7`, `bezel`, `glass_plate`, `needle_dial`.
+- `KPR4`: NOT ASSESSED (pre-cloud; no recipe yet; `tools/asset-forge/src/recipes/f35_helmet_hmd.rs` is empty).
+- `KPR5`: no. The stroke glow LUT (gap 1) overlaps `Painter::glow`; nothing in `RESEARCH.md` yet says what the LUT gives that a Gaussian glow does not. Smallest fix: the build thread either uses `Painter::glow` and drops the LUT, or writes one line of justification.
+- Findings:
+  - `hmd_stroke_glow.png`: on a WIP branch only; not on `main`, no manifest.
+  - `antiglare_matte_grain` masters in this dash's Drive and D: prebuild folders: not applicable to this dash.
+
+### 11.7 What the build thread can skip
+
+- Re-checking R1, R2, R4, R5, R6, R7, R8, R10 and C2 (done above, with fresh quotes).
+- Hunting for the F-35 page image: it is found, measured, and its URL recorded (11.2).
+- Fetching reference photos: 18 files are on D: with `SOURCES.md`; nothing left to fetch from the old list.
+- The MIL-STD-1787 hunt: MIL-HDBK-87213A gives the numbers the board needs.
+- The five-golden and sibling inspection (11.4) and the pre-Penpot reuse gate (11.6).
+- The three open points of the pre-research (11.5).
+
+It still owns: the direction check, the Penpot board from 11.2, the per-frame motion timings (reference 15 and 12 videos can be stepped), and the bespoke-asset decision (section 8, 9).
+
+### 11.8 Open questions
+
+1. TV viewing distance for the stroke and type sizes (11.2 assumes 1.5 m). A TJX question: one number.
+2. Line weight: the brief's 2 px against the real 4 to 5 px at 1.5 m. Recommend 4 px for every stroke; the brief and family spec say 2 px.
+3. Hue: the brief's `#3CFF7A` (HSV hue 139°, blue-green) against the real yellow-green (P-43 545 nm; the render samples at 118°). Recommend nudging the 'phosphor' preset toward yellow-green while keeping OKLCH L ≥ 0.80; a board decision.
+4. The signs of β and the pitch, roll and yaw offsets need one real-game capture.
+5. The bank scale: real, but it adds strokes; keep it shy or drop it in the hood view.
+6. Whether the `20` above the real speed box and the `279` heading value should be mirrored by anything (Our reading: no, their meaning is not public).
+
+### 11.6 Board round 3 (orch-reviewers' round 2 findings, 2026-12-09)
+- Static parts to the 0.20 cap: the speed and rpm boxes and the gear brackets (except at redline, where the closed brackets are the live shift cue) at stroke opacity 0.52 of `#66FF4D` (about 0.18); the heading-scale ticks and baseline at 0.40; the static labels (MPH, the shift target, the session max G) at 0.52. The boxes lose their glow. The numerals stay at full strength.
+- Live readouts at the gate: the G readout and the lap clock at full strength and 1.25 × size.
+- Redline: the SHIFT cue sits between the closed gear box and the +5 rungs (no overlap). Hood: the G readout moves down 22 px, clear of MPH.
+- Not changed: the flat green and the boxed-numeral grammar (orch-reviewers: the boxed numerals are this dash's own move; the green waits on TJX, `#3CFF7A` or the board's `#66FF4D`).

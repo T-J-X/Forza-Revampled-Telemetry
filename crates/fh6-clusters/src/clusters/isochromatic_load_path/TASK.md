@@ -1,68 +1,86 @@
 # IsochromaticLoadPath: task
 
-The dash's thread keeps this file current; each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: board
+- Board r3 came back on 2026-12-22 at 09:53 UTC: a HOLD for one more picture (`D:\FH6\dashes\isochromatic_load_path\boards\r3_review_orch-reviewers\FINDINGS.md`). Accepted: tyres in white light, the wing as a beam, the one outline with its solid blades, no nose line. R0 is not given yet: r1 did not pass on 2026-12-09, r2 was on HOLD the same morning.
+- That picture, board r3.1, is with Lead · Design since 11:02 UTC (`D:\FH6\orchestrators\reviewers\requests\20261222-1102_IsochromaticLoadPath_board_r3.1_R0.md`): the load path solved in one clear sheet, the puck black until the limiter, black fringes through the shift orange, RPM and MPH at 24 px, and a compact drawing of its own. No answer yet. orch-psychedelic checked it at 11:12 UTC: strobe 37 x 38 px, shift 64.3k against limiter 55.0k (compact 67.5k and 58.3k), the real logo. The request names what is short: the logo at 2.4:1, and 1.7:1 in the GT-R; no cold read; colour vision, motion and flash open.
+- Not in the request: `render.py` still has `SHEET_ORDERS` 16, and the wing's light in cruise is given as an average at the glance (0.14), while RL18 caps its p95 at 0.20.
+- The Blender sheet may start before the picture passes.
+- The branch holds notes only (`89a7481b`, 2026-12-22 11:04 UTC, 6 commits ahead) and is on this PC only: not on GitHub, no pull request. orch-psychedelic asked for both at 11:12 UTC (item 3). `main` has the scaffold (`Scaffold::new`) and its four goldens. No asset, no recipe, no dash code.
+- Needs: the 3070, Penpot, a build slot, WSL goldens, a panel seat.
+- These pages were rewritten on 2026-12-21 from `1204cc90`, and again on 2026-12-22 from r3 and its answer. The branch has a newer TASK.md and README.md of its own: join them at the next merge. The old pages are in `D:\FH6\dashes\isochromatic_load_path\archive\pages_2026-12-21\`.
 
-- Status on `main`: ☐ not started. `mod.rs` draws the shared scaffold (`Scaffold::new`).
-- Research: `RESEARCH.md` written by pre-research on 2026-11-28; not yet checked by a dash thread.
-- Board, assets, code: none. Goldens: four scaffold goldens only.
-- No thread, no branch, no pull request.
+## Next action
 
-## Audit 2026-12-01
+Read the posted r3.1 at 1:1 while its request is open, for the two things the request does not say: can the lines in a front blade be counted at 1 g of braking, and is the wing's p95 0.20 or less at idle and in cruise? If one is a no, set `SHEET_ORDERS` in `render.py` to 8, or hold `wing_lamp` at 0.31 until 0.6 of the shift point, and add the new frames to the same request before it is answered. It needs no lane.
 
-No findings recorded for this dash (`D:\FH6\audit\2026-12-01\findings.md` has no section for it).
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
+### 1. R0 on board r3.1, full and compact
+Lane: a review, Penpot
+The request is open. These points came out of r3.1's working files on 2026-12-22, before it was posted; check each on the posted frames:
+- At `SHEET_ORDERS` 16 the front blade goes grey at 1 g of braking: 70% of it falls under 3 px a fringe. At 8 it keeps 3.4 orders.
+- The wing's lines read 0.29 in cruise on r3. RL18 allows 0.20 at idle and in cruise.
+- Two thin lines need room. At 0.20 each has to be 3 to 4 px wide for 2.5:1 at the glance, and that fills a wall of 7 px; r3.1 has 7.5 px, and 9.5 toward the driver. At 11 px there are 3.5 px clear between them.
+- Turn the plates for the tyres only. Turned for the blades they take 63 to 90% of the light away, in the very corner Lead · Design asks to see.
+- The rear blade is one with the floor. Under power the light is a glow in the floor with two or three fringes at the tyre's neck.
 
-## What is left, in order
-
-### 1. Check and extend the research
-Read `RESEARCH.md` in full and check each point against its source. Re-run the Jones-calculus results of §4.3 (background 0.0302 for analyser-only at 10°; I = sin²(πN)·[1 − sin²2ε·sin²2(α − ε)] for the plate sweep) and the load table of §4.4. Find a lawful copy of Sadd Fig. 8-28 and a source on stress freezing before using that name. Fetch R1 to R13 into `D:\FH6\dashes\isochromatic_load_path\research\`. Add the pre-flight charts of `DGM15` (loops per patch for 4-cyl, V8, V12 and EV; fringe aliasing at N up to 8; GPU budget) and the five-golden benchmark notes.
-- Done when: `RESEARCH.md` has a dated step-1 section with each pre-research point marked kept or corrected, the charts, and the golden notes; the reference photos are on the FH6 drive.
+Done when: Lead · Design's PASS is on file with its date, for the full and the compact layout; the lines in the front blades can be counted at 1 g of braking; the body stays under 0.4 of an order in cruise; the wing's p95 is 0.20 or less in states 01 and 02.
 - Done: no
 
-### 2. Report the maths-row corrections
-Send the coordinator the two row changes from RESEARCH.md §9: "for every G at which no wheel lifts", and, if the board wants white light, "white-light isochromatic colours (Michel-Lévy order, 577 nm reference) may be used".
-- Done when: the message is sent and its answer is recorded in HISTORY.md.
+### 2. The clear sheet in Blender, with its wear map
+Lane: the 3070, a review
+Start once the wall of item 1 is settled; do not wait for the PASS. Take the lane once: first the wear map, then body, wings and rollers in one scene under the three keys, with the emission pass. What must no longer read flat: the cut edges, the milled steps, the tyre blocks, the rollers. One row to Tools · Asset check covers all of it, with the FG answers and the FG1 sheet; then Lead · Design's look check.
+Done when: `VERDICTS.md` has PASS for both, the look check is yes, `measure.py` finds 2.5:1 or better at every point of the plate's outline, and beside the ring photo and the film stills at one size no part reads flatter.
 - Done: no
 
-### 3. Reuse gate
-Run `kit-and-prebuild-reuse-gate` `KPR1`–`KPR5` and write the inventory into `RESEARCH.md`: optics, springs, `ShiftLights`, `HeroGear`, `TabularSpeed`, `LogoZone`, blue noise, Exo 2, the ADAS meshes, and the four LIBRARY GAP items.
-- Done when: the inventory section exists with a yes or no per KPR line.
+### 3. The branch on GitHub
+Lane: none
+Its commits exist in one place. Push `claude/dash-isochromatic-load-path-43781f` and open its draft pull request (rule 17).
+Done when: `git ls-remote origin` lists the branch, and the pull request's number stands in AGENTS.md.
 - Done: no
 
-### 4. Penpot board
-Take a Penpot copy and draw page `07 · IsochromaticLoadPath`: 3840×2160 board, cockpit envelope 1440×560 from (1200, 1515), four states. Show the wing tach with puck and fan, the 13 pills, the gear in the tub, speed on the engine cover, four contact patches, and the trail-brake moment (outside front about 6 loops, inside rear a dim knot) with leaning isoclinic rays. Decide RESEARCH.md §9 items 1, 3, 5 and 6 on the board. Check `1000+ HP` fit and a square emblem in the logo zone (`AHP11`). Write the page and board IDs into `README.md`, export the boards to `D:\FH6\dashes\isochromatic_load_path\boards\`, and write the zone table at the top of `mod.rs`.
-- Done when: four states exist on the page, their IDs are in `README.md`, and the exports are on the FH6 drive.
+### 4. Research closed
+Lane: none
+Write into `RESEARCH.md`: "Housing in the wheel delete", the golden dash notes, the reuse gate, and the three solved fields with their checks. Name what is drawn and not solved: the light cut at the puck, the tyres' fade, the sheet's own constant. Correct photo R3: the beam stands in a light field, not a dark one. After R0 send the coordinator one row with the catalog corrections: the load sum holds only while no wheel lifts; white-light colours; the 13 pills are out; the maths is a beam, four blocks and one sheet, not one force on a half-plane.
+Done when: the sections and the coordinator's row exist.
 - Done: no
 
-### 5. ComfyUI asset
-Make the polycarbonate surface wear, 4096² seamless, roughness and normal only, raw-material prompt, through `--lane cloud`. Vet the tile at 1:1 (`KPR8`, `KPR9`).
-- Done when: the master is in `masters\` and its row is in `assets/clusters/isochromatic_load_path/ASSETS.md`.
+### 5. How the fields are drawn
+Lane: a build slot, the 3070
+The wing is an atlas (SKILLS.md, Reuse). Tyres and sheet need a pass built like `Fluid::step_submit`: measure it over the outline, 425,000 px at most. If it breaks the budget, ask the coordinator for a kit paint.
+Done when: one route is chosen with its measured GPU and CPU time in `RESEARCH.md`, inside the shared budgets.
 - Done: no
 
-### 6. Blender assets
-Through the hero library: the engraved polariscope angle scale disc (black anodised, 100 divisions) and the single-seater plan-view line art, with the wear map on the chassis rims so the G-driven light glints along them.
-- Done when: both are rendered at 4K, used in the build, and each has an `ASSETS.md` row.
+### 6. First build
+Lane: a build slot, the 3070
+Loads, maps, wing cells and movers with their tests, then the drawing in both layouts. Only the puck reads `on_limiter`; the wing and the hoop read `limiter_held` (PR 183). Include top gear (`no_shift_cue`) and an engine maximum of 0. Update the telemetry matrix row.
+Done when: `cargo test -p fh6-clusters isochromatic_load_path` and `dash_gates` pass, and the first 4K render is posted beside the board (P6).
 - Done: no
 
-### 7. First build and direction check
-Replace the scaffold: draw the Blender parts at full strength and rough in the Flamant field, pills, gear and speed. Render with `preview-export --cluster IsochromaticLoadPath`, post the first-build update, then run the DC review once. The cold reviewer and `design:design-critique` compare against the loaded-disc benchmark.
-- Done when: `DIRECTION CHECK IsochromaticLoadPath` is posted with a go, go with changes, or no-go, and the findings are in the handover.
+### 7. Verify
+Lane: a build slot, the 3070, WSL goldens
+Goldens, live bench, flash audit, glance, and a low-rev, a high-rev and an electric car.
+Done when: the goldens pass twice in WSL, the GPU stays under 0.5 ms, and only the puck is flagged as `3 on / 3 off`.
 - Done: no
 
-### 8. Build and maths tests
-Finish the `Cluster`: four Flamant tensors per pixel, N capped at 8, fringes under 3 px faded, `fast` spring with 2% deadband on loads, ε = 45° × clamp(g_lat ÷ 1.2) on `light`, puck on `ribbon` with feed-forward, fan release on `snap`, airborne fade, EV fallback. Tests assert 0.636620, 1.273240 and 1.909859 × P; I = I₀ at N = 0.5; load sums 1.000000 in the §4.4 cases; background 0 for every ε; no NaN at `max_rpm` 0.
-- Done when: `cargo test -p fh6-clusters isochromatic_load_path` passes with those tests.
+### 8. Handover, closing review, panel, merge
+Lane: a review, a panel seat
+Done when: `HANDOVER.md` has both review sections with no open hardware gap, and the merge follows the shared rules.
 - Done: no
 
-### 9. Verify
-Goldens on lavapipe in WSL, passing twice without a rewrite; `dash_gates` with the matrix row updated; GPU under 0.5 ms in the sequence p99 and parked state; live bench within 0.3 ms of the scaffold; `static`, `flash`, `motion`, `cvd` and the sibling sheet.
-- Done when: each result is in the handover with its real output.
-- Done: no
+## While you wait
 
-### 10. Handover, closing review, panel, merge
-Write `HANDOVER.md`, walk the closing checklist, run the six-lead panel and its checker once, fix or report each confirmed finding, then merge by AGENTS.md rule 16 and post `MERGED IsochromaticLoadPath · <sha>`.
-- Done when: the Done rule of CATALOG.md holds on `origin/main`.
-- Done: no
+- Items 3 and 4 need no lane: do them while R0 is being read.
+- Write the load module and its tests: the table of `RESEARCH.md` section 4.4, the clamp at 2.5 g, the lean's limit, the sum while no wheel lifts. Running them takes a build slot, writing them does not.
+- Write the 57 wing cells and the four sheet maps in Rust from `physics.py` and `sheet.py`, with checks as tests: pure bending, the free edge, the shear through a cut, and equal forces in and out.
+- Write the plate's recipe: the outline from `car.py`, the tilted camera, the dark-field rig and the denoiser switch, so that item 2 is one job in the lane.
+- Write the wear map's prompt and graph, and the evidence sheets at one scale: the ring's contact beside a tyre, a polished steel edge of the film beside the puck.
+
+## Open questions
+
+For Lead · Design, to add to the open request of r3.1:
+
+- May a second small roller, black like the puck, show where the wing's support presses, 31 px inboard on the trailing edge? Lines meet there today and nothing touches the wing.
+- Is the glow in the floor enough for "rear blades lit under power", or should a slot free the rear blade as in front? The outline is accepted, so a change is theirs to allow.
