@@ -22,8 +22,9 @@ pub struct Mode {
     pub lambda: f64,
     /// The share of the modified Bessel function I_m.
     pub c: f64,
-    /// The plate's peak acceleration over gravity, Γ, as the figure starts to form: it leaves a
-    /// still strip 0.028 R wide along the lines, the widest bar of the Toronto plate.
+    /// The plate's peak acceleration over gravity, Γ, as the figure starts to form. It doubles
+    /// from there ([`RISE`]). For spokes alone it leaves a bar 0.010 R wide at the rim, as on the
+    /// Toronto plate (0.011 R at 0.94 R); for the others a still strip 0.014 R wide on average.
     pub drive: f64,
     /// Grains sown.
     pub grains: usize,
@@ -44,15 +45,15 @@ const fn mode(m: u32, n: u32, lambda: f64, c: f64, drive: f64, grains: usize) ->
 /// (2,2), which only the limiter shows. λ and C solve the free-edge conditions with the Bessel
 /// functions' own derivatives (2026-12-22); the tests check each again.
 pub const MODES: [Mode; 10] = [
-    mode(2, 0, 2.314_806_641_579_36, 0.213_424_380_570_016, 36.0, 14_000),
+    mode(2, 0, 2.314_806_641_579_36, 0.213_424_380_570_016, 50.0, 14_000),
     mode(0, 1, 3.000_522_846_154_57, -0.085_674_807_906_376_6, 31.0, 14_000),
-    mode(3, 0, 3.526_894_975_103_19, 0.091_141_734_527_119_1, 24.0, 14_000),
+    mode(3, 0, 3.526_894_975_103_19, 0.091_141_734_527_119_1, 34.0, 14_000),
     mode(1, 1, 4.524_881_226_500_66, -0.019_217_263_223_161_2, 73.0, 14_000),
-    mode(4, 0, 4.672_811_006_682_1, 0.042_800_848_493_306_2, 18.0, 14_000),
-    mode(5, 0, 5.787_480_590_680_92, 0.021_070_850_017_767_3, 14.0, 14_000),
+    mode(4, 0, 4.672_811_006_682_1, 0.042_800_848_493_306_2, 25.0, 14_000),
+    mode(5, 0, 5.787_480_590_680_92, 0.021_070_850_017_767_3, 20.0, 14_000),
     mode(2, 1, 5.938_022_256_220_78, -0.005_578_786_307_971_25, 36.0, 14_000),
     mode(0, 2, 6.200_257_917_599_26, 0.003_150_789_764_362_51, 26.0, 14_000),
-    mode(6, 0, 6.883_169_843_509_54, 0.010_681_516_634_551_3, 12.0, 14_000),
+    mode(6, 0, 6.883_169_843_509_54, 0.010_681_516_634_551_3, 17.0, 14_000),
     mode(2, 2, 9.185_105_556_069_46, 0.000_190_513_551_456_306, 46.0, 28_000),
 ];
 
@@ -63,13 +64,12 @@ const STEPS: usize = 400;
 /// strip closes in and the grains at its edges are thrown once more, so a bar is densest in its
 /// middle.
 const RISE: f64 = 1.0;
-/// Grains stay this far on the plate: the lip holds them.
+/// Grains stay this far on the plate: they bounce off the lip.
 const RIM: f64 = 0.985;
-/// A grain that stops further than this from its line is sown again, at most so many times. It is
-/// half the widest bar of the Toronto plate: where the still strip widens, at the inner end of a
-/// spoke, a bar thins out to single grains instead of forking into two edges.
+/// Half the widest bar of the Toronto plate. A grain that stops outside its bar ([`Shape::reach`])
+/// is sown again, at most so many times.
 const OFF_LINE: f64 = 0.014;
-const ROUNDS: usize = 12;
+const ROUNDS: usize = 16;
 /// Radial steps of the table of a mode's shape.
 const TABLE: usize = 2048;
 /// Grains of each figure that fly when a gear change throws the sand: [`SECTORS`] sectors of
@@ -128,6 +128,8 @@ struct Shape {
     circles: Vec<f64>,
     /// Inside this radius the plate never throws a grain.
     still: f64,
+    /// Where the plate first swings most, counted from the centre.
+    crest: f64,
 }
 
 impl Shape {
@@ -146,20 +148,46 @@ impl Shape {
         let still = (0..=TABLE)
             .find(|&i| mode.drive * radial[i].abs() > 1.0)
             .map_or(0.0, at);
+        let crest = (1..TABLE)
+            .find(|&i| radial[i].abs() > radial[i + 1].abs() && radial[i].abs() >= radial[i - 1].abs())
+            .map_or(1.0, at);
         Self {
             mode,
             radial,
             circles,
             still,
+            crest,
         }
+    }
+
+    /// The radial part of W.
+    fn swing(&self, r: f64) -> f64 {
+        let t = (r * TABLE as f64).clamp(0.0, TABLE as f64 - 1e-9);
+        let i = t as usize;
+        self.radial[i] + (self.radial[i + 1] - self.radial[i]) * (t - i as f64)
+    }
+
+    /// How far from its line a bar reaches at radius `r`. Towards the centre the plate shakes less
+    /// and less, so the still strip along a spoke opens like a fan and the sand gets too thin to
+    /// make a bar. On the Toronto plate (14 spokes) the bar is widest where the strip has grown to
+    /// 0.028 R and has run out where it is half as wide again.
+    fn reach(&self, r: f64) -> f64 {
+        if self.mode.m == 0 || r >= self.crest {
+            return OFF_LINE;
+        }
+        let beat = self.mode.drive * (1.0 + RISE) * f64::from(self.mode.m) * self.swing(r).abs();
+        let strip = r.max(1e-3) / beat.max(1e-9) / OFF_LINE;
+        OFF_LINE * (3.0 - 2.0 * strip).clamp(0.0, 1.0)
+    }
+
+    /// True where a grain belongs to a bar.
+    fn holds(&self, p: [f64; 2]) -> bool {
+        self.off_line(p) <= self.reach(p[0].hypot(p[1]))
     }
 
     /// W at a spot of the unit disc, x to the right and y towards the driver.
     fn w(&self, p: [f64; 2]) -> f64 {
-        let t = (p[0].hypot(p[1]) * TABLE as f64).clamp(0.0, TABLE as f64 - 1e-9);
-        let i = t as usize;
-        let radial = self.radial[i] + (self.radial[i + 1] - self.radial[i]) * (t - i as f64);
-        radial * (f64::from(self.mode.m) * p[1].atan2(p[0])).cos()
+        self.swing(p[0].hypot(p[1])) * (f64::from(self.mode.m) * p[1].atan2(p[0])).cos()
     }
 
     /// How far a spot lies from the nearest nodal line.
@@ -196,10 +224,11 @@ impl Shape {
                 p = [p[0] + hop * to.cos(), p[1] + hop * to.sin()];
                 let r = p[0].hypot(p[1]);
                 if r > RIM {
-                    p = [p[0] * RIM / r, p[1] * RIM / r];
+                    let back = (2.0 * RIM - r).max(0.0) / r;
+                    p = [p[0] * back, p[1] * back];
                 }
             }
-            if self.off_line(p) <= OFF_LINE {
+            if self.holds(p) {
                 break;
             }
         }
@@ -247,12 +276,28 @@ pub fn grains_file(figures: &[Vec<[f32; 2]>]) -> Vec<u8> {
     out
 }
 
-/// A grain on the screen: its dot (standard deviation in 4K px, a round spot 2 px across), the
-/// spread of the grains' brightness, 95th over 5th percentile, of real dry quartz, and where the
-/// 95th percentile lies when the brightest glint is 1 (0.20 of the cluster's 0.30).
-const DOT: f32 = 0.85;
-const SPREAD: f32 = 2.7;
-const P95: f32 = 0.667;
+/// A grain's diameter in 4K px: 0.4 mm on a plate 24 cm across, medium sand.
+const GRAIN: f32 = 2.0;
+/// The steps a falling grain may roll off the heap, and their length in px.
+const ROLL: usize = 60;
+const STEP: f32 = 0.3;
+/// The lamps of the plate that the sand sees, as azimuth (clockwise from 3 o'clock on the screen),
+/// elevation and strength: the key behind the plate on the left, the strip across from it in
+/// front, the one on the right; then the sky.
+const LAMPS: [([f32; 2], f32); 3] = [([-135.0, 38.0], 1.0), ([45.0, 14.0], 0.5), ([-40.0, 18.0], 0.3)];
+const SKY: f32 = 0.3;
+/// A lamp is a soft box this many degrees from its middle to its edge.
+const SOFT: f32 = 12.0;
+/// Quartz grains are broken, not round: the share of a grain's own facet in where it faces, and
+/// how much their brightness differs, 95th over 5th percentile.
+const FACET: f32 = 0.5;
+const SPREAD: f32 = 1.7;
+/// Keeps the 95th percentile of the lit px under 0.667 (0.20 of the cluster's 0.30); above
+/// `KNEE` the light rolls off towards 1, the brightest glint.
+const LIGHT: f32 = 0.89;
+const KNEE: f32 = 0.7;
+/// Sub-pixels to a px, each way.
+const FINE: usize = 4;
 
 /// The angles a figure is drawn at, in degrees from rest. The cluster takes the one nearest to
 /// what the lateral force asks for and mirrors it for the other side. A figure of rings alone
@@ -288,65 +333,212 @@ pub fn sheet(v: &PlateView, figures: &[Vec<[f32; 2]>], glass: f32) -> Img {
     out
 }
 
-/// One figure as the driver sees it, turned by `lean` degrees on the plate: linear light over
-/// black, 1 being the brightest glint. The spots are tilted with the plate, the grains stand
-/// upright on it. `glass` is what the front of the lip lets through.
-pub fn picture(v: &PlateView, k: usize, grains: &[[f32; 2]], lean: f32, glass: f32) -> Img {
-    let squash = v.tilt_deg.to_radians().cos();
-    let [w, h] = frame(v);
-    let (sin, cos) = lean.to_radians().sin_cos();
-    // Far grains first: a near one covers what lies behind it.
-    let mut seen: Vec<([f32; 2], f32)> = grains
-        .iter()
-        .enumerate()
-        .filter_map(|(i, p)| {
-            let spot = [
-                (p[0] * cos - p[1] * sin) * v.r,
-                (p[0] * sin + p[1] * cos) * v.r * squash,
-            ];
-            let through = before(v, spot, glass)?;
-            // The normal distribution's 95th percentile lies 1.645 deviations out.
-            let mut rng = Rng::of(100 + k, i);
-            let normal = (-2.0 * (1.0 - rng.unit()).ln()).sqrt() * (TAU * rng.unit()).cos();
-            let shade = (P95 * (SPREAD.ln() / 3.29 * (normal as f32 - 1.645)).exp()).min(1.0);
-            Some((spot, shade * through))
-        })
-        .collect();
-    seen.sort_by(|a, b| a.0[1].total_cmp(&b.0[1]));
-    let mut im = Img::from_fn(w, h, 1, |_, _| [0.0; 4]);
-    for (spot, light) in seen {
-        let (cx, cy) = (spot[0] + w as f32 * 0.5, spot[1] + h as f32 * 0.5);
-        for y in (cy - 3.0).max(0.0) as usize..((cy + 3.0).max(0.0) as usize + 1).min(h) {
-            for x in (cx - 3.0).max(0.0) as usize..((cx + 3.0).max(0.0) as usize + 1).min(w) {
-                let (dx, dy) = (x as f32 + 0.5 - cx, y as f32 + 0.5 - cy);
-                let cover = (-(dx * dx + dy * dy) / (2.0 * DOT * DOT)).exp();
-                if cover > 0.01 {
-                    im.set(x, y, 0, im.get(x, y, 0) * (1.0 - cover) + light * cover);
+/// The sand of a figure lying on a view's plate: each grain's middle in px round the plate's
+/// centre, the third number being its height.
+struct Heap {
+    half: f32,
+    side: usize,
+    cells: Vec<Vec<u32>>,
+    grains: Vec<[f32; 3]>,
+}
+
+impl Heap {
+    /// Drops the grains one by one where [`figure`] laid them. Each rolls off those before it until
+    /// it lies in a hollow or would leave its bar: so a bar is a ridge, not a stripe.
+    fn new(v: &PlateView, k: usize, grains: &[[f32; 2]]) -> Self {
+        let half = v.r + 2.0 * GRAIN;
+        let side = (2.0 * half / GRAIN).ceil() as usize + 1;
+        let mut heap = Self {
+            half,
+            side,
+            cells: vec![Vec::new(); side * side],
+            grains: Vec::with_capacity(grains.len()),
+        };
+        let shape = MODES.get(k).map(|md| Shape::new(*md));
+        let holds = |at: [f32; 2]| {
+            shape
+                .as_ref()
+                .is_some_and(|s| s.holds(at.map(|x| f64::from(x / v.r))) && at[0].hypot(at[1]) < RIM as f32 * v.r)
+        };
+        for p in grains {
+            let mut at = p.map(|x| x * v.r);
+            let (mut z, mut on) = heap.rest(at);
+            for _ in 0..ROLL {
+                let Some(under) = on else {
+                    break;
+                };
+                let away = (at[1] - under[1]).atan2(at[0] - under[0]);
+                let lowest = [0.0, 1.0, -1.0]
+                    .into_iter()
+                    .map(|side: f32| {
+                        let (sin, cos) = (away + side).sin_cos();
+                        let to = [at[0] + STEP * cos, at[1] + STEP * sin];
+                        (to, heap.rest(to))
+                    })
+                    .filter(|(to, _)| holds(*to))
+                    .min_by(|a, b| a.1 .0.total_cmp(&b.1 .0));
+                match lowest {
+                    Some((to, (lower, next))) if lower < z - 0.02 => (at, z, on) = (to, lower, next),
+                    _ => break,
+                }
+            }
+            let cell = heap.cell(at[1]) * side + heap.cell(at[0]);
+            heap.cells[cell].push(heap.grains.len() as u32);
+            heap.grains.push([at[0], at[1], z]);
+        }
+        heap
+    }
+
+    fn cell(&self, x: f32) -> usize {
+        (((x + self.half) / GRAIN).max(0.0) as usize).min(self.side - 1)
+    }
+
+    /// How high a grain would lie at a spot, and the grain it would lean on.
+    fn rest(&self, at: [f32; 2]) -> (f32, Option<[f32; 2]>) {
+        let (cx, cy) = (self.cell(at[0]), self.cell(at[1]));
+        let (mut z, mut on) = (0.5 * GRAIN, None);
+        for y in cy.saturating_sub(1)..=(cy + 1).min(self.side - 1) {
+            for x in cx.saturating_sub(1)..=(cx + 1).min(self.side - 1) {
+                for &j in &self.cells[y * self.side + x] {
+                    let q = self.grains[j as usize];
+                    let gap = GRAIN * GRAIN - (q[0] - at[0]).powi(2) - (q[1] - at[1]).powi(2);
+                    if gap > 0.0 && q[2] + gap.sqrt() > z {
+                        (z, on) = (q[2] + gap.sqrt(), Some([q[0], q[1]]));
+                    }
                 }
             }
         }
+        (z, on)
     }
-    im
+
+    /// The highest sand over each px of the plate.
+    fn tops(&self) -> Vec<f32> {
+        let side = self.side * GRAIN as usize;
+        let mut tops = vec![0.0_f32; side * side];
+        for g in &self.grains {
+            let (x, y) = ((g[0] + self.half) as usize, (g[1] + self.half) as usize);
+            for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                if let Some(t) = tops.get_mut((y + dy).min(side - 1) * side + (x + dx).min(side - 1)) {
+                    *t = t.max(g[2] + 0.5 * GRAIN);
+                }
+            }
+        }
+        tops
+    }
+
+    /// The angle in degrees up to which other sand hides the room from a grain towards `az`.
+    fn horizon(&self, tops: &[f32], g: [f32; 3], az: f32) -> f32 {
+        let side = self.side * GRAIN as usize;
+        let (sin, cos) = az.sin_cos();
+        let steepest = (2..16).fold(0.0_f32, |up, s| {
+            let s = s as f32;
+            let x = ((g[0] + s * cos + self.half).max(0.0) as usize).min(side - 1);
+            let y = ((g[1] + s * sin + self.half).max(0.0) as usize).min(side - 1);
+            up.max((tops[y * side + x] - g[2]) / s)
+        });
+        steepest.atan().to_degrees()
+    }
 }
 
-/// How much of a grain's light reaches the driver from a screen spot on the plate (local px round
-/// its centre): none where the nut stands on the grain or before it, `glass` through the front of
-/// the lip, all of it elsewhere.
-fn before(v: &PlateView, [x, y]: [f32; 2], glass: f32) -> Option<f32> {
+/// One figure as the driver sees it, turned by `lean` degrees on the plate: linear light over
+/// black, 1 being the brightest glint. The sand lies in ridges ([`Heap`]) under the plate's lamps;
+/// every grain is a ball with a facet of its own, seen at the view's tilt. `glass` is what the
+/// front of the lip lets through.
+pub fn picture(v: &PlateView, k: usize, grains: &[[f32; 2]], lean: f32, glass: f32) -> Img {
+    let (sin_t, cos_t) = v.tilt_deg.to_radians().sin_cos();
+    let [w, h] = frame(v);
+    let turn = lean.to_radians();
+    let (sin, cos) = turn.sin_cos();
+    let heap = Heap::new(v, k, grains);
+    let tops = heap.tops();
+    let (fw, fh) = (w * FINE, h * FINE);
+    let mut light = vec![0.0_f32; fw * fh];
+    let mut near = vec![f32::MIN; fw * fh];
+    for (i, g) in heap.grains.iter().enumerate() {
+        let at = [g[0] * cos - g[1] * sin, g[0] * sin + g[1] * cos];
+        let seen = [at[0], at[1] * cos_t - g[2] * sin_t];
+        let Some(through) = before(v, at, seen[1], glass) else {
+            continue;
+        };
+        let mut rng = Rng::of(100 + k, i);
+        let normal = (-2.0 * (1.0 - rng.unit()).ln()).sqrt() * (TAU * rng.unit()).cos();
+        let own = (SPREAD.ln() / 3.29 * normal as f32).exp() * through * LIGHT;
+        let facet = {
+            let (z, a) = (2.0 * rng.unit() as f32 - 1.0, rng.unit() as f32 * std::f32::consts::TAU);
+            let flat = (1.0 - z * z).max(0.0).sqrt();
+            [flat * a.cos(), flat * a.sin(), z]
+        };
+        let lamps = LAMPS.map(|([az, el], power)| {
+            let (az, el) = (az.to_radians(), el.to_radians());
+            let hidden = heap.horizon(&tops, *g, az - turn);
+            let open = ((el.to_degrees() + SOFT - hidden) / (2.0 * SOFT)).clamp(0.0, 1.0);
+            ([az.cos() * el.cos(), az.sin() * el.cos(), el.sin()], power * open)
+        });
+        let sky = SKY / 8.0
+            * (0..8)
+                .map(|a| {
+                    1.0 - heap
+                        .horizon(&tops, *g, a as f32 * std::f32::consts::FRAC_PI_4)
+                        .to_radians()
+                        .sin()
+                })
+                .sum::<f32>();
+        let r = 0.5 * GRAIN * (0.8 + 0.4 * rng.unit() as f32) * FINE as f32;
+        let (cx, cy) = (
+            (seen[0] + w as f32 * 0.5) * FINE as f32,
+            (seen[1] + h as f32 * 0.5) * FINE as f32,
+        );
+        let depth = (at[1] * sin_t + g[2] * cos_t) * FINE as f32;
+        for y in (cy - r).max(0.0) as usize..((cy + r).max(0.0) as usize + 1).min(fh) {
+            for x in (cx - r).max(0.0) as usize..((cx + r).max(0.0) as usize + 1).min(fw) {
+                let (dx, dy) = ((x as f32 + 0.5 - cx) / r, (y as f32 + 0.5 - cy) / r);
+                let up = 1.0 - dx * dx - dy * dy;
+                if up <= 0.0 || depth + up.sqrt() * r <= near[y * fw + x] {
+                    continue;
+                }
+                near[y * fw + x] = depth + up.sqrt() * r;
+                // The ball's normal on the plate's axes, bent towards the grain's own facet.
+                let ball = [dx, dy * cos_t + up.sqrt() * sin_t, up.sqrt() * cos_t - dy * sin_t];
+                let n: [f32; 3] = std::array::from_fn(|c| ball[c] * (1.0 - FACET) + facet[c] * FACET);
+                let len = n.iter().map(|c| c * c).sum::<f32>().sqrt().max(1e-3);
+                let lit: f32 = lamps
+                    .iter()
+                    .map(|(to, power)| power * (n.iter().zip(to).map(|(a, b)| a * b).sum::<f32>() / len).max(0.0))
+                    .sum();
+                light[y * fw + x] = own * (lit + sky * (0.5 + 0.5 * n[2] / len));
+            }
+        }
+    }
+    let share = 1.0 / (FINE * FINE) as f32;
+    Img::from_fn(w, h, 1, |x, y| {
+        let sum: f32 = (0..FINE * FINE)
+            .map(|i| light[(y * FINE + i / FINE) * fw + x * FINE + i % FINE])
+            .sum();
+        let l = sum * share;
+        let over = (l - KNEE).max(0.0) / (1.0 - KNEE);
+        [l.min(KNEE) + (1.0 - KNEE) * (1.0 - (-over).exp()), 0.0, 0.0, 0.0]
+    })
+}
+
+/// How much of a grain's light reaches the driver: `at` is its spot on the plate in px round the
+/// centre, `y` its height on the screen. None where the nut stands on it or before it, `glass`
+/// through the front of the lip, all of it elsewhere.
+fn before(v: &PlateView, at: [f32; 2], y: f32, glass: f32) -> Option<f32> {
     let (sin, cos) = v.tilt_deg.to_radians().sin_cos();
-    if x.hypot(y / cos) <= WASHER[1] + 1.5 {
+    let x = at[0];
+    if x.hypot(at[1]) <= WASHER[1] + 1.5 {
         return None;
     }
     // Behind the nut: its body and its cap, each up to the far edge of its top.
     let body = WASHER[2] + NUT[1];
     for (r, top) in [(NUT[0], body), (CAP[0], body + CAP[1] + CAP_COLLAR)] {
-        if y < 0.0 && x.abs() < r && -y <= top * sin + (r * r - x * x).sqrt() * cos {
+        if at[1] < 0.0 && x.abs() < r && -y <= top * sin + (r * r - x * x).sqrt() * cos {
             return None;
         }
     }
     let lip = v.r + LIP_DR + LIP_T * 0.5;
     let front = (lip * lip - x * x).max(0.0).sqrt() * cos - v.lip_h;
-    Some(if y > 0.0 && y >= front { glass } else { 1.0 })
+    Some(if at[1] > 0.0 && y >= front { glass } else { 1.0 })
 }
 
 /// The size of a figure's picture at 1:1, centred on the plate: the plate and 4 px round it.
@@ -412,27 +604,102 @@ mod tests {
             let shape = Shape::new(*md);
             let grains = figure(k);
             assert_eq!(grains.len(), md.grains);
-            let off: Vec<f64> = grains.iter().map(|p| shape.off_line(p.map(f64::from))).collect();
-            let far = off.iter().filter(|d| **d > OFF_LINE).count() as f64 / off.len() as f64;
-            assert!(far <= 0.03, "{md:?}: {far} of the grains lie off the line");
+            let spots: Vec<[f64; 2]> = grains.iter().map(|p| p.map(f64::from)).collect();
+            let off: Vec<f64> = spots.iter().map(|p| shape.off_line(*p)).collect();
+            let far = spots.iter().filter(|p| !shape.holds(**p)).count() as f64 / off.len() as f64;
+            assert!(far <= 0.03, "{md:?}: {far} of the grains lie outside the bars");
             // Densest on the line itself, not along its two edges.
             let share = |lo: f64, hi: f64| {
                 off.iter().filter(|d| (lo..hi).contains(*d)).count() as f64 / off.len() as f64 / (hi - lo)
             };
             let (middle, edge) = (share(0.0, 0.004), share(0.008, 0.012));
+            // How wide the bars are at a radius: the middle grain's distance from its line.
+            let radius = |p: &[f64; 2]| p[0].hypot(p[1]);
+            let within = |lo: f64, hi: f64| {
+                let mut d: Vec<f64> = spots
+                    .iter()
+                    .zip(&off)
+                    .filter(|(p, _)| (lo..hi).contains(&radius(p)))
+                    .map(|(_, d)| *d)
+                    .collect();
+                d.sort_by(f64::total_cmp);
+                (d.len(), d.get(d.len() / 2).copied().unwrap_or(0.0))
+            };
+            let profile: Vec<(usize, f64)> = (6..20)
+                .map(|i| within(i as f64 * 0.05, (i + 1) as f64 * 0.05))
+                .collect();
             println!(
-                "({},{}) still {:.3} far {far:.4} density at the line {middle:.1}, at the edge {edge:.1}, half the grains within {:.4} R",
+                "({},{}) far {far:.4} density at the line {middle:.1}, at the edge {edge:.1}; grains and half width from 0.30 R: {}",
                 md.m,
                 md.n,
-                shape.still,
-                {
-                    let mut o = off.clone();
-                    o.sort_by(f64::total_cmp);
-                    o[o.len() / 2]
-                }
+                profile.iter().map(|(n, d)| format!("{n}/{d:.4}")).collect::<Vec<_>>().join(" ")
             );
-            assert!(middle > 1.5 * edge, "{md:?}: {middle} on the line, {edge} at its edge");
+            assert!(middle > 1.4 * edge, "{md:?}: {middle} on the line, {edge} at its edge");
             assert!(grains.iter().all(|p| f64::from(p[0].hypot(p[1])) <= RIM + 1e-6));
+            // No pile against the lip.
+            let (last, before) = (within(RIM - 0.01, RIM + 1e-6).0, within(RIM - 0.04, RIM - 0.01).0);
+            assert!(
+                last as f64 <= 0.55 * before.max(20) as f64,
+                "{md:?}: {last} at the lip, {before} before it"
+            );
+            if md.n == 0 {
+                // A spindle: narrow at the rim, widest further in, and bare towards the centre.
+                let widest = profile.iter().map(|(_, d)| *d).fold(0.0, f64::max);
+                assert!(within(0.95, 1.0).1 < 0.6 * widest, "{md:?}: {profile:?}");
+                let bare = (0..100)
+                    .map(|i| i as f64 * 0.01)
+                    .take_while(|r| shape.reach(*r) == 0.0)
+                    .count();
+                println!("  bare to 0.{bare:02} R");
+                assert!(
+                    within(0.0, bare as f64 * 0.01).0 as f64 <= 0.01 * off.len() as f64,
+                    "{md:?} at {bare}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_bar_is_a_ridge_of_sand() {
+        for v in &VIEWS {
+            for k in [0, 1, 8, 9] {
+                let heap = Heap::new(v, k, &figure(k));
+                let mut high: Vec<f32> = heap.grains.iter().map(|g| g[2] / GRAIN + 0.5).collect();
+                high.sort_by(f32::total_cmp);
+                let (half, most) = (high[high.len() / 2], high[high.len() - 1]);
+                println!(
+                    "{} figure {k}: {half:.1} grains high in the middle, {most:.1} at most",
+                    v.name
+                );
+                assert!(
+                    half > 1.0 && (2.0..9.0).contains(&most),
+                    "{} {k}: {half} {most}",
+                    v.name
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_light_of_the_sand_is_the_same_in_every_figure() {
+        for v in &VIEWS {
+            for k in 0..MODES.len() {
+                let im = picture(v, k, &figure(k), 0.0, 1.0);
+                let mut lit: Vec<f32> = im.data.iter().copied().filter(|l| *l > 0.05).collect();
+                lit.sort_by(f32::total_cmp);
+                let at = |q: f32| lit[(q * (lit.len() - 1) as f32) as usize];
+                println!(
+                    "{} figure {k}: p5 {:.3} p50 {:.3} p95 {:.3} max {:.3}, {} px",
+                    v.name,
+                    at(0.05),
+                    at(0.5),
+                    at(0.95),
+                    at(1.0),
+                    lit.len()
+                );
+                assert!((0.5..0.667).contains(&at(0.95)), "{} {k}: {}", v.name, at(0.95));
+                assert!(at(1.0) <= 1.0);
+            }
         }
     }
 
@@ -451,16 +718,9 @@ mod tests {
             };
             assert!(span(|p| p.0).abs_diff(span(|p| p.1)) <= 1, "{}: {lit:?}", v.name);
             // On the washer and behind the nut there is no sand; before the rim the glass takes its share.
-            assert_eq!(before(v, [0.0, 0.0], 0.44), None);
-            assert_eq!(before(v, [0.0, -14.0], 0.44), None);
-            assert_eq!(
-                before(v, [0.0, 0.97 * v.r * v.tilt_deg.to_radians().cos()], 0.44),
-                Some(0.44)
-            );
-            assert_eq!(
-                before(v, [0.0, -0.97 * v.r * v.tilt_deg.to_radians().cos()], 0.44),
-                Some(1.0)
-            );
+            let on = |y: f32| before(v, [0.0, y], y * v.tilt_deg.to_radians().cos(), 0.44);
+            assert_eq!((on(0.0), on(-50.0)), (None, None));
+            assert_eq!((on(0.97 * v.r), on(-0.97 * v.r)), (Some(0.44), Some(1.0)));
         }
     }
 

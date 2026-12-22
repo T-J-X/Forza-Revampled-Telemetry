@@ -319,7 +319,7 @@ fn sand_figures(out_dir: &Path) -> Result<Vec<String>> {
             println!("    master {}", dst.display());
         }
         rows.push(format!(
-            "| `{name}` | the settled sand of every figure at 1:1, white with the light in the alpha | {w}x{h} | {kb} KB | the recipe's own solver, each grain a round dot 2 px across | own work | the sand on the plate, tinted by the cluster |",
+            "| `{name}` | the settled sand of every figure at 1:1, white with the light in the alpha | {w}x{h} | {kb} KB | the recipe's own solver: each grain a ball 2 px across, heaped into ridges and lit by the plate's lamps | own work | the sand on the plate, tinted by the cluster |",
             w = sheet.w,
             h = sheet.h,
             kb = bytes / 1024,

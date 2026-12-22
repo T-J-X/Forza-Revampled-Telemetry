@@ -58,10 +58,11 @@ At idle nothing moves. A rebuilt or re-shown dash snaps: no throw is replayed.
 
 **How a figure settles** (the recipe's `sand.rs`, 14,000 grains, built and measured 2026-12-22):
 
-1. **Drive.** A line of width w needs Γ = 2 ÷ (w × the slope of W across it). Take w = 0.028 R; at 0.015 R the figures with rings and spokes, (1,1), (2,1) and (2,2), read only 2.2 to 2.6:1. (2,0) 36, (3,0) 24, (4,0) 18, (5,0) 14, (6,0) 12; (0,1) 31, (0,2) 26, (1,1) 73, (2,1) 36, (2,2) 46. While the figure forms the drive rises to twice that, as a demonstrator turns it up: at a fixed drive the grains of a spoke lie as dense at the two edges of the strip as on the line, and at 1:1 the spoke reads as two lines. With the rise they lie 1.5 to 4 times as dense on the line.
-2. **Sow** only where the plate throws, outside the radius at which Γ|W| reaches 1: (2,0) 0.15 R, (3,0) 0.29, (4,0) 0.40, (5,0) 0.48, (6,0) 0.55; ring figures everywhere.
-3. **Sow again** each grain that stops more than 0.014 R off its nodal line, half the widest bar. The still strip widens towards the centre, and with 0.027 R the inner end of every spoke forked in two; now it thins out to single grains. Twelve rounds leave none off it.
-4. **Splat upright:** tilt the position, keep the dot round (σ about 0.85 px), at 1:1 in screen px. On a plate at .004 the lines then read 3.0:1 ((1,1)) to 3.9:1 ((2,0)) at the glance, as a median; the hood is within .2 of that. (2,2) needs 28,000 grains for 3.0:1 and has 2.6 with 14,000. The weakest quarter of a figure, the front and back of a ring or the inner end of a spoke, reads 2.2:1 or more.
+1. **Drive.** A line of width w needs Γ = 2 ÷ (w × the slope of W across it), and Γ doubles while the figure forms, as a demonstrator turns it up: at a fixed drive a spoke is as dense at its two edges as on its line. Spokes alone end 0.010 R wide at the rim: (2,0) 50, (3,0) 34, (4,0) 25, (5,0) 20, (6,0) 17. The others: (0,1) 31, (0,2) 26, (1,1) 73, (2,1) 36, (2,2) 46.
+2. **Sow** only where the plate throws. A grain that reaches the lip bounces off it; held there, the grains made a blob at the end of every bar.
+3. **A bar is a spindle** (`Shape::reach`), measured on photo 02 (14 spokes): it runs from 0.67 to 0.97 R, is widest, 0.028 R, at 0.8 R, and 0.011 R wide at 0.94 R. In the model that is where the still strip has grown to 0.028 R, and the bar has run out where the strip is half as wide again. A grain that stops outside its bar is sown again, up to 16 times; none is left over. The middle is bare to 0.19 R in (2,0) and to 0.61 R in (6,0).
+4. **Heap** (`Heap`): each grain is a ball 2 px across that rolls off those before it until it lies in a hollow. The ridges are 4 to 7 grains high. At this tilt a ridge from left to right shows more height than width, so a flat stripe looks painted on.
+5. **Light** (`LAMPS`): the plate's own key, the strip across from it and the one on the right, with the sand's own shadow, and a facet of its own on each grain. The p95 of the lit px is 0.55 to 0.66 of the cluster's 0.30, under the cap of 0.20 linear.
 
 ## Reuse
 

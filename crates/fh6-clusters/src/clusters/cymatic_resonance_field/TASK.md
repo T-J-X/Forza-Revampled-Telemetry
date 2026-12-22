@@ -40,7 +40,7 @@ Done when: `VERDICTS.md` has PASS for both plates, and Lead · Design has said y
 
 ### 4. The sand in code
 Lane: a build slot, the 3070
-Built on 2026-12-22 by the four steps in SKILLS.md, "How a figure settles", with (2,2) as the tenth figure: the recipe settles the sand (`--only sand_figures`, no card), the cluster loads it. Left: the sheet beside photos 01 and 02, Asset check on the two sheets, the glance on the real plate. To decide before Asset check: keep the computed round dots, or render the same places as quartz grains in Blender (about 6 launches, 6 minutes of the card), so that a heap has its lit side and its reflection in the black face.
+Built on 2026-12-22 by the five steps in SKILLS.md, "How a figure settles", with (2,2) as the tenth figure: the recipe settles the sand (`--only sand_figures`, no card), the cluster loads it. The bars are lit ridges with the spindle form of photo 02. Left: a real photo of dry sand in a ridge, seen low, for Asset check; the two sheets through Asset check; the glance on the real plate; the ridges' reflection in the black face, if the real plate shows that it is missed.
 Done when: a sheet beside photos 01 and 02 shows single dotted bars and a bare centre, and each of the ten figures reads 3:1 at the glance in both views, as a median along its lines.
 - Done: no
 
