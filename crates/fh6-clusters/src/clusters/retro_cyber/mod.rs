@@ -18,7 +18,7 @@
 //!
 //! Colour, as on the real meter: everything live is one blue-green phosphor, every frame, scale
 //! arc and tick is lit lime at the real one's own level, the units are dim blue-green, the print
-//! is white, the red zone red. The gear is amber, the colour of the A70's selector row.
+//! is white, the red zone red. The gear is amber, the colour of the A70's transmission mark.
 //!
 //! **The rev limiter is the scale arc's red zone** (the rev-limiter law, `RL1`–`RL22`), printed
 //! dim red from the car's shift point to the end of the scale with a thick mark on its limiter.
@@ -390,6 +390,9 @@ const LENS_SECTION: (f32, f32, f32) = (7.0, 10.0, 5.0);
 const RING_INSIDE: f32 = 3.0;
 /// Reach of the ring cover beyond the surround and its image margin (local px).
 const RING_SLACK: f32 = 3.0;
+/// How far, at most, the smooth union lifts the lens outline past its two pieces along their
+/// straight edges (1.7 px at the left end of the hood's upper edge).
+const RIM_SLACK: f32 = 2.0;
 /// Snapping the ring cover to device pixels moves an edge by up to one local px at 1080p.
 const SNAP_SLACK: f32 = 1.0;
 /// How far along each edge from a shoulder the smooth union bends the outline by more than half
@@ -1371,7 +1374,7 @@ impl Geom {
 
     /// The cover of the lens's rounded edge: its bevel and an anti-aliased pixel each side.
     fn rim_cover(&self) -> [Rect; RING_RECTS] {
-        self.outline_cover(LENS_SECTION.1 + 1.0 + SNAP_SLACK, 1.0 + SNAP_SLACK)
+        self.outline_cover(LENS_SECTION.1 + 1.0 + SNAP_SLACK, 1.0 + RIM_SLACK + SNAP_SLACK)
     }
 
     /// The panel inside the ring: the strip and the raised part as plain rectangles. With
@@ -2793,7 +2796,7 @@ impl RetroCyber {
             logo::draw(p, zone.translate(vec2(shift, 0.0)), logo, &style);
             return;
         };
-        let line = Some(logo::split_both(zone)).filter(|_| named && logo.zone == LogoZone::Both);
+        let line = (named && logo.zone == LogoZone::Both).then(|| logo::split_both(zone));
         let (top, height) = line.map_or((zone.min.y, zone.height() * EMBLEM_SHARE), |(brand, _)| {
             (brand.min.y, brand.height())
         });
@@ -3532,7 +3535,7 @@ mod tests {
                 if d >= -RING_INSIDE - SNAP_SLACK && ds <= SURROUND_MARGIN + SNAP_SLACK {
                     assert!(hit(&ring, q), "{q:?} (d {d}) is not on the ring's cover");
                 }
-                if (-LENS_SECTION.1 - 1.0..=1.0).contains(&d) {
+                if (-LENS_SECTION.1 - 1.0 - SNAP_SLACK..=1.0 + SNAP_SLACK).contains(&d) {
                     assert!(hit(&rim, q), "{q:?} (d {d}) is not on the rim's cover");
                 }
                 if d <= 0.0 {
