@@ -95,7 +95,29 @@ The live app on the PC, the card to itself, `--demo --open-osd`: the D-pad held 
 | Held | A dash seen for the first time: 193 to 916 ms, and its name came with it. Seen before: in time | Name and count in the step's own frame: 8 of 10 steps in time, two late by 132 and 244 ms. The live dash 15 to 25 ms after its name. The picture beside it, first time only: 243 to 1222 ms |
 | Tapped | First time: 259 to 976 ms. Seen before: in time, two frames of 9 and 12 ms | Name and count in the step's own frame: 20 of 22 steps in time, two late by 83 and 104 ms. The live dash 3 to 17 ms after its name. The picture beside it, first time only: 162 to 749 ms. Every tap counted |
 
-The two late names are VisionSpatialGlass and AmgMbuxSupersport, on their first visit only. No dash is built in those frames, and drawing, submitting and presenting never took more than 9 ms in either run, so what is left is most likely the letters of a font face that the dash's middle picture is the first to use: `Kit::render` makes them before the frame goes out. Building itself is as long as before: files are read and decoded on the render thread. A second visit is in time, because the kit keeps every picture it has loaded.
+The two late names are VisionSpatialGlass and AmgMbuxSupersport, on their first visit only. No dash is built in those frames, and drawing, submitting and presenting never took more than 9 ms in either run, so what is left is most likely the letters of a font face that the dash's middle picture is the first to use: `Kit::render` makes them before the frame goes out. Building itself is as long as before: files are read and decoded on the render thread. A second visit is in time, because the kit keeps every picture it has loaded. #245 ends both, below.
+
+### First visits beside the frames (2026-12-22)
+
+Since #245 threads read and decode a dash's pictures and make its letters, and the dash before stays live until the new one is complete (`docs/design/OSD.md`, `docs/kit/README.md`). A program without a window timed it, with the card to itself: the real menu and the app's own way of turning to a dash, 120 frames a second on a raised thread like the app's, from the pad to the submit. A new kit for each table, so every dash is a first visit. Other programs kept the PC's processors at 100 % the whole time. Each cell: the smallest, the middle and the largest of the eleven shipped dashes, in ms.
+
+| | Before: the dash is loaded in a frame | Since #245 |
+|---|---|---|
+| Menu, a tap when the dash before is complete: the longest frame until the next tap | 2 / 352 / 961 | 2 / 4 / 34 |
+| the live dash follows its name after | 10 / 11 / 17 | 10 / 11 / 46 |
+| Menu, held, a dash every 0.3 s: the longest frame until the next dash | 2 / 475 / 1396 | 2 / 4 / 15 |
+| Road, a camera change to another dash: the longest frame | 68 / 693 / 1730 | 3 / 4 / 14 |
+| the new dash stands in its window after (until then the blocker alone) | 68 / 693 / 1730 | 76 / 176 / 1109 |
+| Road, another car: the longest frame | 75 / 418 / 1576 | 2 / 4 / 15 |
+| the new dash is there after (until then the dash before goes on) | 75 / 418 / 1576 | 151 / 464 / 2210 |
+
+In the menu a step to the right loads the dash that comes into the card on the right, and the card's first three are loaded before it opens for the first time: hence the short steps at the end of the round, in both columns. With nothing to load, a frame of the menu takes 1.5 ms in both (p50; p99 2.1 to 2.2 ms before, 3.2 to 3.7 since).
+
+What is left is one long frame in 3 to 4 of the 11 steps in the menu (12 to 15 ms, and 34 at PorscheAnalog) and in 2 of 11 on the road (PorscheAnalog and LiquidGlass, 10 to 15 ms).
+
+The threads run at the usual priority. Timed with the same eleven camera changes, right after each other: below it a dash took 51 / 632 / 9206 ms to come, at the usual one 44 / 118 / 925. The longest frames were 2 / 7 / 19 and 3 / 3 / 14 ms, so the lower one spares the frames nothing.
+
+The program, its logs and the load beside them are in `D:\FH6\osd\bench\first-visit-2026-12-22\`.
 
 ### Reproduce
 

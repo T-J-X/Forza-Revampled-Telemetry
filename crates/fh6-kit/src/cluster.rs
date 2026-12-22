@@ -818,7 +818,7 @@ pub struct FrameInput<'a> {
     pub signals: &'a Signals,
     /// Seconds since the previous frame.
     pub dt: f32,
-    /// Seconds since the cluster was created.
+    /// Seconds since the cluster went live: 0 while it waits for its pictures and letters.
     pub t: f32,
     /// Live config.
     pub config: &'a AppConfig,
@@ -842,6 +842,20 @@ pub struct FrameInput<'a> {
     /// show the 2 Hz breath for Steady until each moves to [`FrameInput::limiter_style`] in its
     /// own thread.
     pub reduced_flash: bool,
+}
+
+impl FrameInput<'_> {
+    /// This input for a dash that does not show yet ([`crate::Kit::awaiting`]): its time stands
+    /// still, so that what it does on its first frames, such as glass that grows in, begins when it
+    /// shows.
+    #[must_use]
+    pub fn held(self) -> Self {
+        Self {
+            dt: 0.0,
+            t: 0.0,
+            ..self
+        }
+    }
 }
 
 /// Resources a cluster may load when it is created.

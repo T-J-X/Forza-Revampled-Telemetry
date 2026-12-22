@@ -9,18 +9,19 @@ use crate::painter::Painter;
 use crate::palette::Palette;
 use crate::pool::Pool;
 use crate::renderer::{FrameStats, GpuPassTime, Renderer};
-use crate::scene::{Scene, MAX_MISSING};
+use crate::scene::Scene;
 use crate::text::{FontError, FontRole, Fonts};
 use crate::tokens::Tokens;
+use std::collections::HashSet;
 use std::time::Duration;
 
 /// Glyphs generated per frame at most when text uses characters not yet in the atlas.
 const GLYPHS_PER_FRAME: usize = 16;
 
-/// Frames from one fresh start of a full glyph atlas to the next, at least. A frame that needs
-/// more faces than one atlas holds then keeps the letters it has, instead of starting again on
-/// every frame.
-const ATLAS_REST: u32 = 120;
+/// Frames from one making of room in a full glyph atlas to the next, at least. A frame that needs
+/// more faces than one atlas holds then keeps the letters it has, instead of moving them on every
+/// frame.
+const ATLAS_REST: u32 = 30;
 
 /// Errors creating the kit.
 #[derive(Debug, thiserror::Error)]
@@ -33,6 +34,31 @@ pub enum KitError {
     Image(#[from] ImageError),
 }
 
+/// What a dash waits for before it can show: what was asked for while it was built
+/// ([`Kit::awaiting`]) and in its rehearsals ([`Kit::rehearse`]) and is still on its way.
+#[derive(Debug, Default)]
+pub struct Awaited {
+    pictures: Vec<ImageId>,
+    /// The glyphs of a face, by its number.
+    letters: HashSet<(u16, char)>,
+    failed: bool,
+}
+
+impl Awaited {
+    /// Whether nothing of it is on its way.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.pictures.is_empty() && self.letters.is_empty()
+    }
+
+    /// Whether the file of a picture could not be decoded. Build the dash again: this time
+    /// [`Kit::load_image`] says so, and the dash draws what it draws without the picture.
+    #[must_use]
+    pub fn has_failed(&self) -> bool {
+        self.failed
+    }
+}
+
 /// The render kit.
 #[derive(Debug)]
 pub struct Kit {
@@ -43,7 +69,7 @@ pub struct Kit {
     palette: Palette,
     scene: Scene,
     frame_scale: f32,
-    /// Frames until a full glyph atlas may start again: [`ATLAS_REST`] on the frame it does.
+    /// Frames until a full glyph atlas may make room again: [`ATLAS_REST`] on the frame it does.
     atlas_rest: u32,
 }
 
@@ -173,14 +199,21 @@ impl Kit {
 
     /// Starts a frame: clears the arena and returns a painter whose local space is `layout`.
     pub fn begin_frame(&mut self, layout: &Layout) -> Painter<'_> {
+        self.fonts.next_frame();
+        self.atlas_rest = self.atlas_rest.saturating_sub(1);
+        self.record(layout)
+    }
+
+    /// An empty scene for a frame or a rehearsal, with room for its letters.
+    fn record(&mut self, layout: &Layout) -> Painter<'_> {
         self.scene.clear();
         self.frame_scale = layout.scale;
-        // Every dash and every step through the OSD's font list brings faces of about 100 glyphs,
-        // and the atlas holds about 25 faces. Once it is full, the next letters would be missing
-        // for the rest of the session, so it starts again: here, where no recorded text samples it.
-        self.atlas_rest = self.atlas_rest.saturating_sub(1);
+        // Every dash and every step through the OSD's font list brings faces of up to 100 glyphs,
+        // and the atlas holds about 25 whole faces. Once it is full, the next letters would be
+        // missing for the rest of the session, so it makes room: here, where no recorded text
+        // samples it.
         if self.atlas_rest == 0 && self.fonts.atlas_full() {
-            self.fonts.forget_glyphs();
+            self.fonts.make_room();
             self.atlas_rest = ATLAS_REST;
         }
         Painter::new(
@@ -191,6 +224,76 @@ impl Kit {
             &self.tokens,
             layout.transform(),
         )
+    }
+
+    /// From now on no frame waits for what a dash needs for the first time: threads read and
+    /// decode its pictures ([`Images::load_in_background`]) and rasterise its letters
+    /// ([`Fonts::rasterise_in_background`]), and [`Kit::arrive`] brings them in. A host then shows a
+    /// new dash once its pictures are in and a [`Kit::rehearse`] finds no letter missing.
+    ///
+    /// Without this call, and where no thread can start (`wasm32`), everything is there when the
+    /// call that asks for it returns.
+    ///
+    /// The threads keep the usual priority. Below it they hardly run while other programs keep every
+    /// processor busy, and a dash took up to 15 s to come.
+    pub fn load_in_background(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        self.images.load_in_background(device, queue);
+        self.fonts.rasterise_in_background();
+    }
+
+    /// One frame's share of what is on its way: the letters that are ready, and pictures until
+    /// `budget_ms` has gone. Call it before [`Kit::begin_frame`], never between that and
+    /// [`Kit::render`]. It never waits.
+    ///
+    /// Returns whether anything came in.
+    pub fn arrive(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, budget_ms: f64) -> bool {
+        let letters = self.fonts.arrive();
+        let pictures = self.images.arrive(device, queue, budget_ms);
+        letters || pictures
+    }
+
+    /// Whether anything that was asked for is still on its way.
+    #[must_use]
+    pub fn is_loading(&self) -> bool {
+        self.images.is_loading() || self.fonts.is_rasterising()
+    }
+
+    /// Records what `draw` draws in `layout`, shows none of it, and asks for the letters it lacks.
+    /// Returns whether the next frame has them all, and those that come with them (a figure brings
+    /// the other nine): until then a new dash would show gaps. Without a background they are made
+    /// here, and it has. Like [`Kit::arrive`], for before [`Kit::begin_frame`].
+    pub fn rehearse(&mut self, awaited: &mut Awaited, layout: &Layout, draw: impl FnOnce(&mut Painter<'_>)) -> bool {
+        draw(&mut self.record(layout));
+        let had_all = self.scene.missing_glyphs.is_empty() && !self.fonts.atlas_full();
+        // What was asked for since is not its own.
+        self.fonts.take_asked();
+        self.fonts.generate_missing(&self.scene.missing_glyphs);
+        self.scene.clear();
+        awaited.letters.extend(self.fonts.take_asked());
+        self.follow(awaited);
+        awaited.is_empty() && (had_all || !self.fonts.has_background())
+    }
+
+    /// Looks what of `awaited` has come in since, and whether the file of a picture could not be
+    /// decoded: for a host that waits for pictures without a dash to rehearse.
+    pub fn follow(&self, awaited: &mut Awaited) {
+        awaited.letters.retain(|&glyph| self.fonts.is_coming(glyph));
+        awaited.failed |= awaited.pictures.iter().any(|&picture| self.images.has_failed(picture));
+        awaited.pictures.retain(|&picture| !self.images.is_in(picture));
+    }
+
+    /// Runs `build`, which makes a dash, and returns it with what it waits for.
+    pub fn awaiting<T>(&mut self, build: impl FnOnce(&mut Self) -> T) -> (T, Awaited) {
+        // What was asked for before is not its own.
+        self.images.take_awaited();
+        self.fonts.take_asked();
+        let dash = build(self);
+        let awaited = Awaited {
+            pictures: self.images.take_awaited(),
+            letters: self.fonts.take_asked(),
+            failed: false,
+        };
+        (dash, awaited)
     }
 
     /// The scene recorded since [`Kit::begin_frame`] (counts, bounds).
@@ -230,14 +333,7 @@ impl Kit {
         // glyph UVs are fractions of the height it was recorded at. The next frame uploads the
         // grown atlas and lays its text out on it.
         if !self.scene.missing_glyphs.is_empty() {
-            // On the frame of a fresh start only the role faces have their letters: the others
-            // come back all at once.
-            let most = if self.atlas_rest == ATLAS_REST {
-                MAX_MISSING
-            } else {
-                GLYPHS_PER_FRAME
-            };
-            let n = self.scene.missing_glyphs.len().min(most);
+            let n = self.scene.missing_glyphs.len().min(GLYPHS_PER_FRAME);
             self.fonts.generate_missing(&self.scene.missing_glyphs[..n]);
         }
         stats
@@ -448,8 +544,9 @@ mod tests {
 
     /// Stepping through the dashes or the font list fills the atlas. What is drawn then must have
     /// its letters all the same: a gear digit that found no room was gone for the whole session.
+    /// And what was on the screen before keeps its own, without a gap of one frame.
     #[test]
-    fn a_full_atlas_starts_again_and_no_letter_is_lost() {
+    fn a_full_atlas_makes_room_and_no_letter_is_lost() {
         const SIZE: (u32, u32) = (64, 64);
         let (device, queue, mut kit) = kit_with_the_pack();
         let target = Offscreen::new(&device, SIZE.0, SIZE.1);
@@ -475,12 +572,160 @@ mod tests {
             "face {lost} lost its digits while there was room"
         );
 
-        // Free to start again, it has them one frame later, and so has every face after it.
+        // Free to make room, it takes none from the face drawn before.
         kit.atlas_rest = 0;
+        assert_eq!(draw(&mut kit, lost - 1), 2, "face {} lost its digits", lost - 1);
+        // The other one has its digits one frame later, and so has every face after it.
         for face in lost..faces.min(lost + 5) {
             let late = (0..8).take_while(|_| draw(&mut kit, face) < 2).count();
             assert!(late <= 1, "face {face}: {late} frames without its digits");
         }
         assert!(!kit.fonts.atlas_full());
+    }
+
+    /// With the dashes of the menu there are up to four rehearsals a frame, and the atlas would move
+    /// its letters every sixth frame instead of every thirtieth.
+    #[test]
+    fn a_rehearsal_is_no_frame() {
+        let (_, _, mut kit) = kit_with_the_pack();
+        let layout = Layout::centered(vec2(32.0, 32.0), 1.0, (64, 64));
+        kit.atlas_rest = 9;
+        for _ in 0..4 {
+            kit.rehearse(&mut Awaited::default(), &layout, |_| {});
+        }
+        assert_eq!(kit.atlas_rest, 9);
+        kit.begin_frame(&layout);
+        assert_eq!(kit.atlas_rest, 8);
+    }
+
+    /// Frames until `draw` has all it waits for.
+    fn rehearse_until_ready(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        kit: &mut Kit,
+        awaited: &mut Awaited,
+        draw: impl Fn(&mut Painter<'_>),
+    ) {
+        let layout = Layout::centered(vec2(32.0, 32.0), 1.0, (64, 64));
+        let started = std::time::Instant::now();
+        while !kit.rehearse(awaited, &layout, &draw) {
+            assert!(started.elapsed().as_secs() < 60, "something never came in");
+            std::thread::sleep(std::time::Duration::from_millis(1));
+            kit.arrive(device, queue, 1.0);
+        }
+        assert!(awaited.is_empty());
+    }
+
+    /// A PNG of `size` x `size` in the temporary folder.
+    fn png_file(name: &str, size: u32) -> std::path::PathBuf {
+        let path = std::env::temp_dir().join(format!("fh6-kit-{}-{name}.png", std::process::id()));
+        let mut encoder = png::Encoder::new(std::fs::File::create(&path).unwrap(), size, size);
+        encoder.set_color(png::ColorType::Grayscale);
+        let mut writer = encoder.write_header().unwrap();
+        writer.write_image_data(&vec![90; (size * size) as usize]).unwrap();
+        path
+    }
+
+    /// A host gives up on a dash when nothing comes in any more, so it has to know.
+    #[test]
+    fn a_frames_share_says_whether_anything_came_in() {
+        let (device, queue, mut kit) = kit_with_the_pack();
+        kit.load_in_background(&device, &queue);
+        assert!(!kit.arrive(&device, &queue, f64::MAX), "nothing was asked for");
+        let shares = |kit: &mut Kit| {
+            let started = std::time::Instant::now();
+            let mut shares = 0;
+            while kit.is_loading() {
+                shares += u32::from(kit.arrive(&device, &queue, 0.0));
+                assert!(started.elapsed().as_secs() < 60, "something never came in");
+            }
+            assert!(!kit.arrive(&device, &queue, f64::MAX), "all of it was in");
+            shares
+        };
+        let path = png_file("share", 2048);
+        kit.load_image(&device, &queue, &path).unwrap();
+        // It is decoded, then its 16 MiB are copied a step at a time.
+        assert!(shares(&mut kit) > 16);
+        std::fs::remove_file(&path).unwrap();
+        let face = kit.fonts().find("Michroma", 400, false).unwrap();
+        kit.fonts_mut().preload_text(face, "4");
+        assert!(shares(&mut kit) > 0, "letters count as well");
+    }
+
+    /// The driver has stepped past other dashes: theirs are hundreds of letters.
+    #[test]
+    fn a_dash_does_not_wait_for_the_letters_of_others() {
+        let (device, queue, mut kit) = kit_with_the_pack();
+        kit.load_in_background(&device, &queue);
+        let face = kit.fonts().find("Michroma", 400, false).unwrap();
+        for other in (1..10).map(FontId).filter(|&other| other != face) {
+            kit.fonts_mut().ensure_preloaded(other);
+        }
+        let mut awaited = Awaited::default();
+        rehearse_until_ready(&device, &queue, &mut kit, &mut awaited, |p| {
+            p.text(vec2(0.0, 0.0), "8 N", &TextStyle::new(face, 10.0));
+        });
+        assert!(kit.is_loading(), "it waited for every letter there is");
+    }
+
+    #[test]
+    fn a_dash_waits_for_the_text_it_named_when_it_was_built() {
+        let (device, queue, mut kit) = kit_with_the_pack();
+        kit.load_in_background(&device, &queue);
+        let (style, mut awaited) = kit.awaiting(|kit| {
+            let face = kit.fonts().find("Michroma", 400, false).unwrap();
+            kit.fonts_mut().preload_text(face, "\u{e9}");
+            TextStyle::new(face, 10.0)
+        });
+        // It does not show it yet.
+        rehearse_until_ready(&device, &queue, &mut kit, &mut awaited, |_| {});
+        let layout = Layout::centered(vec2(32.0, 32.0), 1.0, (64, 64));
+        kit.begin_frame(&layout).text(vec2(0.0, 0.0), "\u{e9}", &style);
+        assert_eq!(kit.scene().instance_count(), 1);
+    }
+
+    /// A file that was copied by half has a header, so the dash is built with a picture that never
+    /// comes. Without a background it is told so, and draws its own stand-in.
+    #[test]
+    fn a_dash_learns_that_a_picture_could_not_be_read() {
+        let (device, queue, mut kit) = kit_with_the_pack();
+        kit.load_in_background(&device, &queue);
+        let path = png_file("half", 300);
+        let whole = std::fs::read(&path).unwrap();
+        std::fs::write(&path, &whole[..whole.len() * 2 / 3]).unwrap();
+        let (picture, mut awaited) = kit.awaiting(|kit| kit.load_image(&device, &queue, &path));
+        assert!(picture.is_ok() && !awaited.is_empty());
+        rehearse_until_ready(&device, &queue, &mut kit, &mut awaited, |_| {});
+        let failed = awaited.has_failed();
+        let (again, awaited) = kit.awaiting(|kit| kit.load_image(&device, &queue, &path));
+        std::fs::remove_file(&path).unwrap();
+        assert!(failed);
+        assert!(again.is_err() && awaited.is_empty() && !awaited.has_failed());
+    }
+
+    /// With the background on, no frame waits for a new dash's letters: a rehearsal asks for them
+    /// and says when they are all there.
+    #[test]
+    fn a_dash_is_rehearsed_until_no_letter_is_missing() {
+        let (device, queue, mut kit) = kit_with_the_pack();
+        kit.load_in_background(&device, &queue);
+        let face = kit.fonts().find("Michroma", 400, false).unwrap();
+        let layout = Layout::centered(vec2(32.0, 32.0), 1.0, (64, 64));
+        let dash = |p: &mut Painter<'_>| {
+            p.text(vec2(0.0, 0.0), "8 N", &TextStyle::new(face, 10.0));
+        };
+        let mut awaited = Awaited::default();
+        assert!(
+            !kit.rehearse(&mut awaited, &layout, dash),
+            "its letters cannot be there yet"
+        );
+        assert!(kit.is_loading(), "they were made while the frame waited");
+        rehearse_until_ready(&device, &queue, &mut kit, &mut awaited, dash);
+        assert_eq!(kit.scene().instance_count(), 0, "a rehearsal is not shown");
+        dash(&mut kit.begin_frame(&layout));
+        assert_eq!(kit.scene().instance_count(), 2, "its first frame has every letter");
+        kit.begin_frame(&layout)
+            .text(vec2(0.0, 0.0), "4 7", &TextStyle::new(face, 10.0));
+        assert_eq!(kit.scene().instance_count(), 2, "and the figures that come next");
     }
 }
