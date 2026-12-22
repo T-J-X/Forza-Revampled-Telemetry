@@ -2,7 +2,7 @@
 
 ## Now
 
-- Stage: first build, on `claude/admiring-cray-fd889f` (PR 135). `origin/main` is merged in (2026-12-22).
+- Stage: closing checks, on `claude/admiring-cray-fd889f` (PR 135). The code is final at `20687e48`: Lead · Design and orch-hypercar said yes to it on 2026-12-22 at 18:39 UTC, and the full panel may run.
 - Board v2.9d is through R0 (Lead · Design, 2026-12-22, 14:30 UTC) with four spots for the plate, figures ahead of the hand at 0.45 and a gear that stays white. The monogram stays.
 - Every picture has its PASS: plate round 24 from Asset check, Lead · Design (stage 4) and orch-hypercar (2026-12-22, 16:42 UTC). No further plate round.
 - The code draws the board: speed scale over 270 degrees, every small print measured again, the limiter through the three bounces, a figure on a tab cut into it, each sprite drawn only where it holds anything.
@@ -10,7 +10,7 @@
 
 ## Next action
 
-The seven points of the code review (Lead · Design 17:44, orch-hypercar 17:42) are in the code and on the seven boards (04, 05 and 05b for the shift and the limiter, all of them for the wheels' shade). One sheet with them goes to Lead · Design, and orch-hypercar looks at what changed. Then the two hardware seats, and the closing set on the final head: goldens, live bench, GPU time, handover, the panel.
+`HANDOVER.md` carries the whole checklist; the lines marked OPEN there are what is left: the GPU time and the live bench on the whole card, GitHub's two runs on the last head, the two hardware seats, then the panel. orch-hypercar starts the seats; no commit goes in between their start and their answers. After that `ready, <sha>` goes to the coordinator.
 
 ## Left, in order
 
