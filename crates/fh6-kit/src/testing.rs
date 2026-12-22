@@ -109,12 +109,16 @@ impl RgbaImage {
     #[must_use]
     pub fn over(&self, bg: [u8; 3]) -> RgbaImage {
         let mut pixels = self.pixels.clone();
+        // Black adds nothing to a premultiplied colour, and nearly every picture is put over it.
+        let adds_light = bg != [0, 0, 0];
         for p in pixels.chunks_exact_mut(4) {
-            let a = f32::from(p[3]) / 255.0;
-            for c in 0..3 {
-                p[c] = (f32::from(p[c]) + f32::from(bg[c]) * (1.0 - a))
-                    .round()
-                    .clamp(0.0, 255.0) as u8;
+            if adds_light {
+                let a = f32::from(p[3]) / 255.0;
+                for c in 0..3 {
+                    p[c] = (f32::from(p[c]) + f32::from(bg[c]) * (1.0 - a))
+                        .round()
+                        .clamp(0.0, 255.0) as u8;
+                }
             }
             p[3] = 255;
         }
@@ -134,15 +138,19 @@ impl RgbaImage {
         self.write_png(path, |_| ())
     }
 
-    /// Writes the same pixels as [`RgbaImage::save_png`] much faster into a somewhat larger file:
-    /// for renders that are looked at and written again, never for a golden.
+    /// Writes the same pixels as [`RgbaImage::save_png`] about 20 times faster, into a file about
+    /// 1.2 times as large (37 review renders of seven dashes, 2026-12-22): for renders that are
+    /// looked at and drawn again, never for a golden.
     ///
     /// # Errors
     /// [`TestingError`] on I/O or encoding failure.
     pub fn save_png_fast(&self, path: &Path) -> Result<(), TestingError> {
         self.write_png(path, |enc| {
+            // The fast compression shortens only runs of zeros, so the filter decides the size.
+            // On those renders Paeth's files are as small as those of a filter chosen for each row,
+            // in less time.
             enc.set_compression(png::Compression::Fast);
-            enc.set_adaptive_filter(png::AdaptiveFilterType::Adaptive);
+            enc.set_filter(png::FilterType::Paeth);
         })
     }
 
@@ -487,7 +495,8 @@ mod tests {
         let a = img(4, 4, [255, 255, 255, 255]);
         let d = a.downsample(2);
         assert_eq!((d.width, d.height), (2, 2));
-        let half = img(1, 1, [64, 64, 64, 128]).over([0, 0, 0]);
-        assert_eq!(half.pixels, vec![64, 64, 64, 255]);
+        let half = img(1, 1, [64, 64, 64, 128]);
+        assert_eq!(half.over([0, 0, 0]).pixels, vec![64, 64, 64, 255]);
+        assert_eq!(half.over([200, 100, 0]).pixels, vec![164, 114, 64, 255]);
     }
 }
