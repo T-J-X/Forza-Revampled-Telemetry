@@ -225,11 +225,11 @@ The metals and parts of TJX's Tourbillon film, each at its own height over the d
 let m = Metals::black_titanium(); // aluminium, burnt_titanium, rose_gold, white_ceramic, forged_carbon(..)
 let (dial, screen) = (Well::open(205.0), Screen::new(Form::Rect { w: 310.0, h: 200.0, corner: 22.0 }));
 let plate = Plate::new(outline, HOUSING)
-    .domed(4.0, 30.0)                                              // level, and falls 4 px to the border
-    .border(EdgeSpec::railed())                                    // the fine rail along the outer edge
-    .opening(Outline::circle(at, dial.r), EdgeSpec::opening(10.0)) // the crisp bright lip round a dial
-    .opening(screen.hole(there), EdgeSpec::rolled(1.4))            // the seat of the screen's frame
-    .opening(window, EdgeSpec::opening(10.0));                     // a milled hole
+    .domed(4.5, 30.0)                                   // level, and falls 4.5 px to the border
+    .border(EdgeSpec::railed())                         // the fine rail along the outer edge
+    .opening(Outline::circle(at, dial.r), EdgeSpec::opening(10.0).raised(2.5, 16.0)) // a dial's ring
+    .opening(screen.hole(there), EdgeSpec::rolled(1.4).raised(5.0, 18.0))            // a frame's seat
+    .opening(window, EdgeSpec::opening(8.0));           // a milled hole
 s.rig = Rig::film(span);
 s.eye = Some([0.0, -40.0, 1300.0]);
 s.add(m.shell("housing", &plate)?);
@@ -237,8 +237,12 @@ s.parts.extend(dial.parts("tach", at, &m));                     // rings, gap, r
 s.parts.extend(screen.parts("info", there, &m)?);               // frame, joint, cover glass
 ```
 
-- **Thin crisp lips on a calm face** make it read as machined. Take `domed`: under `crowned` the face also
-  sinks towards every opening, and round small holes that looks soft and blown up.
+- **The housing is a shaped body, not a plate with holes.** `raised` lets a ring swell round every dial (2.5 px
+  round the main one, 5 px round the small ones) and `domed` lets the face fall to the border, so light runs
+  round the rings and along the arms, and the arms lie lower. Without both it reads as cut out of sheet; at
+  `domed(6.5, 34.0)` an arm shines like a chrome tube. Curve the outline too: an arch over each arm, a hollow
+  under it. Small holes stay plain: a thin crisp lip in a calm face (under `crowned` the face sinks towards
+  every hole, which looks soft and blown up).
 - **Light without another render:** `ship` prints "room for 0.9 stops more light" when a plate lies under
   the caps; add `Ship::gain(0.9)` and export again. Same number for every part that stands in one light.
 - `Outline::traced(origin, reach, n, field)` makes a housing out of circles and boxes joined with `smin`.

@@ -1,6 +1,6 @@
-//! The example of [`super::film`]: one small cluster out of the ready parts. A dial well with a hand over
-//! an open gear train, a round screen in its frame, a plain dial, three lamps, two knobs and four milled
-//! windows, all in one lit scene.
+//! The example of [`super::film`]: one small cluster out of the ready parts. A dial well with two hands over
+//! an open gear train, a round screen in its frame, a plain dial, three lamps and four milled windows in
+//! a housing that swells round every dial, all in one lit scene.
 //!
 //! `asset-forge hero-proof film <out_dir>` renders it once (the plate, its print, the lamp's light and
 //! the frame's shadow on the picture), puts the layers together the way the kit does, and writes
@@ -21,7 +21,7 @@ use super::{Passes, Scene};
 use crate::error::{io_err, tool_err, Result};
 use crate::img::{self, Img};
 use crate::paths::Paths;
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::PI;
 use std::path::Path;
 
 /// Its name on the command line.
@@ -31,16 +31,17 @@ const DIAL: [f32; 2] = [0.0, 0.0];
 const RECESS: f32 = 205.0;
 const RING: f32 = 268.0;
 /// The two pods: centre of the right one (the left mirrors it), and the metal round them.
-const POD: [f32; 2] = [440.0, 62.0];
-const POD_RING: f32 = 162.0;
+const POD: [f32; 2] = [396.0, 128.0];
+const POD_RING: f32 = 158.0;
 /// Radius of the picture on the left, and of the plain dial's recess on the right.
 const PICTURE: f32 = 112.0;
 const SMALL: f32 = 124.0;
 /// The lamps' places round the dial's foot (degrees clockwise from 12); the middle one is lit.
 const LAMPS: [f32; 3] = [170.0, 180.0, 190.0];
 const LIT: usize = 1;
-/// Where the hand stands (degrees clockwise from 12).
-const HAND: f32 = 38.0;
+/// Where the hands stand (degrees clockwise from 12): 128 mph, 5800 rpm, and the oil's pressure.
+const SPEED: f32 = -39.0;
+const REVS: f32 = 39.0;
 const SMALL_HAND: f32 = -52.0;
 /// The plate is rendered at the film's own exposure. Where that is more than the caps allow, the finished
 /// master is lit down, as [`super::ship::Ship::gain`] does it.
@@ -53,13 +54,13 @@ const GLOW: f32 = 0.5;
 /// The parts that are print.
 const PRINTED: [&str; 11] = [
     "numerals",
-    "numerals_red",
     "ticks",
     "ticks_long",
-    "ticks_red",
-    "ticks_red_long",
-    "small",
     "unit",
+    "small",
+    "small_red",
+    "redline",
+    "small_unit",
     "oil_numerals",
     "oil_ticks",
     "oil_unit",
@@ -83,24 +84,40 @@ fn on_arm(along: f32, across: f32, side: f32) -> [f32; 2] {
     [side * (along * x - across * y), along * y + across * x]
 }
 
-/// The housing's outline: arcs round the three dials, and the straight lines that touch two of them.
+/// The housing's outline: arcs round the three dials, a wide arch over each arm, and a hollow under it.
 fn hull() -> Outline {
+    const ARCH: f32 = 900.0;
+    const HOLLOW: f32 = 420.0;
     let ([x, y], h) = arm();
-    // A line that touches two rings leaves both at the same angle off the arm between them.
-    let (tilt, open) = (y.atan2(x), ((RING - POD_RING) / h).acos());
+    // The middle of a circle that is `a` off the dial's middle and `b` off the pod's, on one side of the arm.
+    let middle = |a: f32, b: f32, side: f32| {
+        let t = (h * h + a * a - b * b) / (2.0 * h);
+        let s = side * (a * a - t * t).max(0.0).sqrt();
+        [t * x - s * y, t * y + s * x]
+    };
+    let (over, under) = (
+        middle(ARCH - RING, ARCH - POD_RING, 1.0),
+        middle(HOLLOW + RING, HOLLOW + POD_RING, 1.0),
+    );
+    let to = |from: [f32; 2], at: [f32; 2]| (at[1] - from[1]).atan2(at[0] - from[0]);
     let arc = |at: [f32; 2], r: f32, from: f32, to: f32| {
-        let n = (r * (to - from) / 5.0).ceil() as usize;
-        (0..=n).map(move |k| {
+        let n = ((r * (to - from).abs() / 5.0).ceil() as usize).max(1);
+        (0..n).map(move |k| {
             let (s, c) = (from + (to - from) * k as f32 / n as f32).sin_cos();
             [at[0] + r * c, at[1] + r * s]
         })
     };
-    let (right, left) = ([tilt - open, tilt + open], [PI - tilt - open, PI - tilt + open]);
-    let border = arc(POD, POD_RING, right[0], right[1])
-        .chain(arc(DIAL, RING, right[1], left[0]))
-        .chain(arc([-POD[0], POD[1]], POD_RING, left[0], left[1]))
-        .chain(arc(DIAL, RING, left[1], right[0] + TAU));
-    Outline::closed(border.collect())
+    // The right half, from the top of the dial round the pod to its foot; the left half mirrors it.
+    let (top, end) = (to(over, DIAL), to(over, POD));
+    let (foot, back) = (to(under, POD), to(under, DIAL));
+    let right: Vec<[f32; 2]> = arc(DIAL, RING, -0.5 * PI, top)
+        .chain(arc(over, ARCH, top, end))
+        .chain(arc(POD, POD_RING, end, to(POD, under)))
+        .chain(arc(under, HOLLOW, foot, back))
+        .chain(arc(DIAL, RING, to(DIAL, under), 0.5 * PI))
+        .collect();
+    let left = right.iter().rev().map(|p| [-p[0], p[1]]);
+    Outline::closed(right.iter().copied().chain([[0.0, RING]]).chain(left).collect())
 }
 
 /// A window between two radii round `at`, `half` degrees to either side of `deg`.
@@ -115,9 +132,21 @@ fn sector(at: [f32; 2], [near, far]: [f32; 2], deg: f32, half: f32, round: f32) 
     Outline::rounded(&corners, round)
 }
 
+/// The window between two arms of a cross round the dial's middle, in its quarter `k`: `half` px off the
+/// middle line of either arm, and round outside at `far`.
+fn quarter(k: usize, half: f32, far: f32, round: f32) -> Outline {
+    let (from, turn) = ((half / far).asin(), 0.5 * PI * k as f32);
+    let arc = (0..=12).map(|i| from + (0.5 * PI - 2.0 * from) * i as f32 / 12.0);
+    let corners: Vec<[f32; 2]> = std::iter::once((0.25 * PI, half * 2f32.sqrt()))
+        .chain(arc.map(|a| (a, far)))
+        .map(|(a, r)| [DIAL[0] + r * (a + turn).sin(), DIAL[1] - r * (a + turn).cos()])
+        .collect();
+    Outline::rounded(&corners, round)
+}
+
 /// A telltale lamp: round, behind smoked glass.
 fn lamp() -> LensSpec {
-    LensSpec::new(Form::Round(9.0), Glass::Smoked)
+    LensSpec::new(Form::Round(8.0), Glass::Smoked)
 }
 
 /// Stone number `k` on the bridge.
@@ -132,7 +161,7 @@ fn switched_on(s: &Scene) -> Scene {
     let mut s = s.clone();
     let m = Metals::aluminium();
     let dark = (0..4).flat_map(|k| ruby(&m, k, 0.0));
-    let at = polar(DIAL, 243.0, LAMPS[LIT]);
+    let at = polar(DIAL, 246.0, LAMPS[LIT]);
     let lamp = lamp().parts(&format!("lamp_{LIT}"), at, HOUSING, channel(0, 0));
     for lit in lamp.into_iter().chain(dark) {
         for p in s.parts.iter_mut().filter(|p| p.name == lit.name) {
@@ -148,8 +177,8 @@ fn switched_on(s: &Scene) -> Scene {
 pub(super) fn scene() -> Result<Scene> {
     let m = Metals::aluminium();
     let words = Face::new("Barlow Semi Condensed", 600)?.spaced(0.02);
-    let mut s = Scene::new("film_example", Frame::rect(-620.0, -288.0, 1240.0, 576.0).scaled(2.0));
-    s.rig = Rig::film(1240.0);
+    let mut s = Scene::new("film_example", Frame::rect(-590.0, -300.0, 1180.0, 600.0).scaled(2.0));
+    s.rig = Rig::film(1180.0);
     s.rig.exposure = STOPS;
     s.eye = Some([0.0, -40.0, 1300.0]);
     s.passes = Passes::BEAUTY;
@@ -162,33 +191,30 @@ pub(super) fn scene() -> Result<Scene> {
     let screen = Screen::new(Form::Round(PICTURE));
     let lamp = lamp();
     let mut plate = Plate::new(hull(), HOUSING)
-        .domed(4.0, 30.0)
+        .domed(4.5, 30.0)
         .border(EdgeSpec::railed())
-        .opening(Outline::circle(DIAL, RECESS), EdgeSpec::opening(10.0))
-        .opening(Outline::circle(POD, SMALL), EdgeSpec::opening(8.0))
-        .opening(screen.hole(left), EdgeSpec::rolled(1.4));
+        .opening(Outline::circle(DIAL, RECESS), EdgeSpec::opening(10.0).raised(2.5, 16.0))
+        .opening(Outline::circle(POD, SMALL), EdgeSpec::opening(8.0).raised(5.0, 15.0))
+        .opening(screen.hole(left), EdgeSpec::rolled(1.4).raised(5.0, 18.0));
     for side in [-1.0, 1.0] {
-        for down in [-1.0, 1.0] {
-            let corners = [[270.0, 80.0], [200.0, 188.0], [364.0, 150.0]];
-            let window = corners.map(|[t, s]| on_arm(t, s * down, side));
-            plate = plate.opening(Outline::rounded(&window, 14.0), EdgeSpec::opening(10.0));
+        for (corners, round) in [
+            ([[258.0, -72.0], [178.0, -196.0], [352.0, -166.0]], 14.0),
+            ([[254.0, 62.0], [197.0, 146.0], [322.0, 138.0]], 11.0),
+        ] {
+            let window = corners.map(|[t, s]| on_arm(t, s, side));
+            plate = plate.opening(Outline::rounded(&window, round), EdgeSpec::opening(8.0));
         }
     }
     for deg in LAMPS {
-        plate = plate.opening(lamp.hole(polar(DIAL, 243.0, deg)), lamp.seat);
+        plate = plate.opening(lamp.hole(polar(DIAL, 246.0, deg)), lamp.seat);
     }
     // The lamps sit where the face already falls to the border.
     let height = |at: [f32; 2]| plate.face(at[0], at[1]);
-    let seats = LAMPS.map(|deg| polar(DIAL, 243.0, deg)).map(|at| (at, height(at)));
-    let motto = words.draw(&[Mark::ring("CRAFTED BY TJX", DIAL, 240.0, 0.0, 17.0)])?;
+    let seats = LAMPS.map(|deg| polar(DIAL, 246.0, deg)).map(|at| (at, height(at)));
+    let motto = words.draw(&[Mark::ring("CRAFTED BY TJX", DIAL, 246.0, 0.0, 16.0)])?;
     s.add(m.shell("housing", &plate.engraved(motto, Cut::Milled(1.4)))?);
     for (k, (at, z)) in seats.into_iter().enumerate() {
         s.parts.extend(lamp.parts(&format!("lamp_{k}"), at, z, OFF));
-    }
-    for (side, name) in [(-1.0, "left"), (1.0, "right")] {
-        let at = on_arm(268.0, 0.0, side);
-        s.parts
-            .extend(m.knob(&format!("knob_{name}"), at, HOUSING, 19.0, 13.0, 24.0 * side));
     }
     s.parts.extend(screen.parts("info", left, &m)?);
 
@@ -222,8 +248,7 @@ pub(super) fn scene() -> Result<Scene> {
     s.parts.extend(dial.parts("dial", DIAL, &m));
     let mut bridge = Plate::new(Outline::circle(DIAL, 0.45 * RECESS), 5.0).crowned(0.0, 0.0);
     for k in 0..4 {
-        let window = sector(DIAL, [27.0, 78.0], 45.0 + 90.0 * k as f32, 31.0, 7.0);
-        bridge = bridge.opening(window, EdgeSpec::rolled(1.8));
+        bridge = bridge.opening(quarter(k, 11.0, 79.0, 5.0), EdgeSpec::rolled(1.6));
     }
     let [_, ledge, _, wall, _] = m.slots();
     s.add(Part::machined(
@@ -239,7 +264,7 @@ pub(super) fn scene() -> Result<Scene> {
     // Four tabs hold the inner ring, each with its screw.
     for k in 0..4 {
         let deg = 45.0 + 90.0 * k as f32;
-        let tab = Plate::new(sector(DIAL, [0.545 * RECESS, 0.70 * RECESS], deg, 5.6, 2.5), 5.0)
+        let tab = Plate::new(sector(DIAL, [0.555 * RECESS, 0.70 * RECESS], deg, 5.6, 2.5), 5.0)
             .border(EdgeSpec::rolled(1.0))
             .crowned(0.0, 0.0);
         let [_, ledge, _, wall, _] = m.slots();
@@ -258,52 +283,74 @@ pub(super) fn scene() -> Result<Scene> {
         ));
     }
 
-    // Two scales that stand on their rings.
+    // Two scales that stand on their rings: the speed outside, the revs inside with their red end.
     let scale = Dial {
         at: DIAL,
         from: -135.0,
         to: 135.0,
     };
     let red = mat::enamel([0.60, 0.012, 0.010]).named("red_lacquer");
-    let mid = 0.5 * (dial.numbers[0] + dial.numbers[1]) - 1.0;
-    let numerals = scale.numerals(mid, 31.0, &["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]);
+    let mid = 0.5 * (dial.numbers[0] + dial.numbers[1]);
+    let speeds = ["0", "40", "80", "120", "160", "200", "240", "280", "320", "360"];
+    let numerals = scale.numerals(mid, 21.5, &speeds);
     let (from, to) = (dial.ticks[0] + 1.6, dial.ticks[1] - 1.6);
     let ticks = scale.ticks([from + 3.0, to], 1.5, 45);
-    let long = scale.ticks([from, to], 3.4, 9);
+    let minor: Vec<Mark> = (0..=45).filter(|k| k % 5 != 0).map(|k| ticks[k].clone()).collect();
+    let inner = dial.inner.map_or(0.5 * RECESS, |[a, b]| 0.5 * (a + b));
+    let small = scale.numerals(inner - 0.5, 16.0, &["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]);
     let mut raise = |name: &str, marks: &[Mark], top: f32, up: f32, paint: &mat::Mat| -> Result<()> {
         s.add(print(name, &words.draw(marks)?, top, up, paint));
         Ok(())
     };
-    raise("numerals", &numerals[..8], dial.numbers_top(), 2.0, &lacquer())?;
-    raise("numerals_red", &numerals[8..], dial.numbers_top(), 2.0, &red)?;
-    let minor: Vec<Mark> = (0..40).filter(|k| k % 5 != 0).map(|k| ticks[k].clone()).collect();
-    raise("ticks", &minor, dial.ticks_top(), 0.8, &lacquer())?;
-    raise("ticks_long", &long[..8], dial.ticks_top(), 0.8, &lacquer())?;
-    let hot: Vec<Mark> = (40..=45).filter(|k| k % 5 != 0).map(|k| ticks[k].clone()).collect();
-    raise("ticks_red", &hot, dial.ticks_top(), 0.8, &red)?;
-    raise("ticks_red_long", &long[8..], dial.ticks_top(), 0.8, &red)?;
-    let inner = dial.inner.map_or(0.5 * RECESS, |[a, b]| 0.5 * (a + b));
-    let small = scale.numerals(inner, 16.0, &["0", "40", "80", "120", "160", "200", "240"]);
-    raise("small", &small, dial.inner_top(), 0.8, &lacquer())?;
+    let white = lacquer();
+    raise("numerals", &numerals, dial.numbers_top(), 2.0, &white)?;
+    raise("ticks", &minor, dial.ticks_top(), 0.8, &white)?;
+    raise(
+        "ticks_long",
+        &scale.ticks([from, to], 3.4, 9),
+        dial.ticks_top(),
+        0.8,
+        &white,
+    )?;
+    raise(
+        "unit",
+        &[Mark::ring("MPH", DIAL, mid, 180.0, 14.0)],
+        dial.numbers_top(),
+        0.8,
+        &white,
+    )?;
+    raise("small", &small[..8], dial.inner_top(), 1.0, &white)?;
+    raise("small_red", &small[8..], dial.inner_top(), 1.0, &red)?;
     let unit = [Mark::ring("REVS X1000", DIAL, inner, 180.0, 11.0)];
-    raise("unit", &unit, dial.inner_top(), 0.5, &lacquer())?;
+    raise("small_unit", &unit, dial.inner_top(), 0.5, &white)?;
+    let near = dial.inner.map_or(inner, |[a, _]| a) + 1.4;
+    let zone = sector(DIAL, [near, near + 2.6], 120.0, 15.0, 0.6);
+    s.add(Part::extrude("redline", zone, dial.inner_top(), 0.5, 0.2, red));
 
-    // The hand over all of it, and the hub on its pivot.
-    let hand = HandSpec {
-        from: 30.0,
-        tail: 50.0,
-        width: 15.0,
-        point: 2.4,
+    // The two hands over all of it, the broad slotted one below, and the hub on their pivot.
+    let revs = HandSpec {
+        from: 26.0,
+        tail: 40.0,
+        width: 13.0,
+        point: 2.2,
         hub: 0.0,
-        ridge: 3.6,
-        slot: Some([52.0, 92.0, 5.0]),
-        ..HandSpec::new(0.80 * RECESS, 15.0, m.steel.clone())
+        ridge: 3.0,
+        slot: Some([38.0, 66.0, 4.6]),
+        ..HandSpec::new(0.475 * RECESS, 13.0, m.steel.clone())
     };
-    for mut p in hand.parts("hand", 21.0)? {
-        p.at = DIAL;
-        s.add(p.rotated(HAND));
+    let speed = HandSpec {
+        tail: 52.0,
+        hub: 0.0,
+        ridge: 2.6,
+        ..HandSpec::new(0.745 * RECESS, 8.6, m.steel.clone())
+    };
+    for (hand, name, z, deg) in [(revs, "revs_hand", 20.5, REVS), (speed, "speed_hand", 26.0, SPEED)] {
+        for mut p in hand.parts(name, z)? {
+            p.at = DIAL;
+            s.add(p.rotated(deg));
+        }
     }
-    s.parts.extend(m.hub("hub", DIAL, 21.5, 14.0));
+    s.parts.extend(m.hub("hub", DIAL, 26.0, 14.0));
 
     // The plain dial on the right: a closed face, a raised ring of ticks, a slim hand.
     s.parts.extend(bar.parts("bar", POD, &m));

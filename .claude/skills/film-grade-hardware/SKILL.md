@@ -94,7 +94,7 @@ What the film shows at 1:1 and our plates do not (measured, settings.md sections
   strips, 22 to 38 the surround, on every side. The 45 degree chamfers of `BezelSpec` mirror the horizon, where only the dim
   HDRI stands, and just their thin fillets catch a light: roll the edge, or cut it at about 30 degrees with `Part::lathe`.
 - **Flat faces** mirror only what stands straight above them: in `Rig::hero` one even box, so one value, a grey card (Pagani
-  v6.1, VERDICTS l.37). Crown them: the housing rises 4 px over its outer 30 px (RECIPE l.1031): `Plate::domed(4.0, 30.0)`. And
+  v6.1, VERDICTS l.37). Crown them: the housing rises 4 px over its outer 30 px (RECIPE l.1031): `Plate::domed(4.5, 30.0)`, with a ring that swells round every dial (`EdgeSpec::raised`, 2.5 to 5 px). And
   set `Scene::eye`: each spot of a flat face then mirrors the room as the driver's eye would see
   it. Under a flat clear coat dim the sky boxes and the HDRI, or they leave a veil of .063 (UPDATES l.78).
 - **See:** you can name the light's shape in a polished edge or a stone, and each highlight fades or ends on the part.

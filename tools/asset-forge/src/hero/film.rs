@@ -9,11 +9,11 @@
 //! let m = Metals::black_titanium();
 //! let (dial, screen) = (Well::open(205.0), Screen::new(Form::Rect { w: 330.0, h: 210.0, corner: 22.0 }));
 //! let plate = Plate::new(outline, HOUSING)
-//!     .domed(4.0, 30.0)                                              // level, and falls to the border
+//!     .domed(4.5, 30.0)                                   // level, and falls to the border
 //!     .border(EdgeSpec::railed())
-//!     .opening(Outline::circle(at, dial.r), EdgeSpec::opening(10.0)) // the crisp lip round the dial
-//!     .opening(screen.hole(there), EdgeSpec::rolled(1.4))            // the frame's seat
-//!     .opening(window, EdgeSpec::opening(10.0));                     // a milled hole
+//!     .opening(Outline::circle(at, dial.r), EdgeSpec::opening(10.0).raised(2.5, 16.0)) // a dial's ring
+//!     .opening(screen.hole(there), EdgeSpec::rolled(1.4).raised(5.0, 18.0))            // a frame's seat
+//!     .opening(window, EdgeSpec::opening(8.0));           // a milled hole
 //! s.rig = Rig::film(span);
 //! s.eye = Some([0.0, -40.0, 1300.0]);
 //! s.add(m.shell("housing", &plate)?);
@@ -32,7 +32,8 @@ use crate::error::Result;
 use serde_json::json;
 use std::f32::consts::{FRAC_PI_2, TAU};
 
-/// Height of the housing's face. Towards its border it falls away by 4 px ([`Plate::domed`]).
+/// Height of the housing's face. It falls away towards the border ([`Plate::domed`]) and swells round the
+/// dials ([`EdgeSpec::raised`]).
 pub const HOUSING: f32 = 24.0;
 /// Dark joint between two parts that are fitted into each other (px).
 const JOINT: f32 = 1.0;
