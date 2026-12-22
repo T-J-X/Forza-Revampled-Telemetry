@@ -2171,7 +2171,7 @@ Orchestrator · Abstract's GF5, from the note of 2026-12-22 under RL13 (`REV-LIM
 - **Brim:** a 3 px roll of the lip's chrome at R 94 to 97 ends the waves round the gear.
 - **Shift colour:** the family's orange on every car (rule F, `Palette::with_family_shift`). A brand within 60° of hue of it builds up in the family's pale blue (rule G): 17 of 37, Porsche among them, listed by the test `every_brand_keeps_the_family_shift_and_builds_up_in_another_hue`.
 - **Gear numeral:** the shared entry plays at 0.7 of its slide and growth, and at 0.15 for a tenth gear, so no frame of a change crosses the brim (G23).
-- **Scale numerals:** each stands 10 px outside the amber and red marks and 10 px off the necks, whatever its width and the car's limiter. Until now all were centred on one radius: on the review car the "8" touched the amber mark, and at a 12,000 rpm limiter the "11" lay on it. No panel named it. Board r13b (Penpot `fbd3b344-0d6f-80c8-8009-22e100eb4d87`, `boards\r13\r13b_numerals_clear.png`); the test `no_scale_numeral_touches_a_mark_a_pod_or_the_logo_on_any_car` walks every limiter from 4,000 to 20,000 rpm. The first version stood 3 px clear; Lead · Design asked for 10 at stage 4.
+- **Scale numerals:** each stands 10 px outside the amber and red marks and 10 px off the necks, whatever its width and the car's limiter. Until now all were centred on one radius: on the review car the "8" touched the amber mark, and at a 12,000 rpm limiter the "11" lay on it. No panel named it. Board r13b (Penpot `fbd3b344-0d6f-80c8-8009-22e100eb4d87`, `boards\r13\r13b_numerals_clear_10px.png`); the test `no_scale_numeral_touches_a_mark_a_pod_or_the_logo_on_any_car` walks every limiter from 4,000 to 20,000 rpm. The first version stood 3 px clear; Lead · Design asked for 10 at stage 4.
 - **The metal ends under the brim** (`METAL_EDGE`, R 95 to 96.5, a soft edge): at stage 4 single lit pixels of the waves stood along the brim's inner side.
 
 **The plates and the composed picture have passed** (2026-12-22): Tools · Asset check at 16:01 UTC, plate v23, brim and lamp, nothing to change (`D:\FH6\orchestrators\tools\asset-checks\faraday_mandala.md`, Check 8); Lead · Design's stage 4 at 16:02 UTC (`D:\FH6\dashes\faraday_mandala\review\r13\stage4_review_orch-reviewers\FINDINGS.md`), with the two small code changes named above, the numerals' 10 px and the metal's edge.
@@ -2207,10 +2207,134 @@ The windows' glass keeps its two faint strips on every light, on purpose since A
 
 **A test that measured itself.** GitHub's first run of v26 (51091898153) failed the gear-change test: 4.6% over the brighter settled picture, where 3% was allowed. The test took the metal's mean light every 7 px, against waves of 22 px, and was up to 13% off. Every 3 px it is within 1%, and the metal then stays under the settled pictures in all 19 cases (computed frame by frame on the CPU). The limit went from 3% to 1.5% at the same time.
 
+## Closing review (v26: board r13 and r13b, plate v23, code `f698fe21`)
+Every line is answered on this build. Logs and pictures are in `D:\FH6\dashes\faraday_mandala\review\r13\v26\`: `rm45.log` (all measurements), `sets45.log` and `r45_*.log` (the seven picture sets), `build48.log` and `exe44.txt` (a local build of exactly `f698fe21`, program SHA256 `537dd48319c8e9e9…`), `v26_vs_6da2adaa.log`, `gold49.log` and `bench48.log`. The program was then built and every picture drawn again after `main`'s new letter sheet came in: all are byte for byte those of `b09f8fcd` (`chain48.log`). The commits after `f698fe21` hold this dash's goldens and `.md` only. The plate's own numbers are in `..\v23\final\`.
+
+**Checks:** GitHub's check is green on `de96c47a`, the code and the goldens of this build: [run 51125111407](https://github.com/T-J-X/Forza-Revampled-Telemetry/actions/runs/51125111407) (1,991 tests passed, 0 failed; clippy and fmt clean).
+
+### The gate's conditions (R0 of board r13), measured on drawn frames
+| Condition | Answer | Evidence |
+|---|---|---|
+| P1, the net with the final panorama | yes | The largest joined piece at 5,200 rpm holds 0.88, 0.91 and 0.90 of the lit area at 10, 42 and 100% throttle in the cockpit, and 0.91, 0.92 and 0.92 in the hood (`look48_count.log`). At 3,000 rpm the squares stay single marks, as on the photograph |
+| P2, the brim | yes | 3 px, one glint 28° long on the key's side (225°), 0.24 at its brightest; the rest of the ring stays under 0.034 (`gate48.log`) |
+| P3, the necks | yes | no dark slit on either side (`necks_6x.png`, from the cruise; Asset check 8). On the left the band's glow lies over the joint; on the right the neck meets the unlit black channel |
+| P4, the edge line | yes | pods and necks carry it (Asset check 8) |
+| C1, no flare | yes for its four events | Mean light of the metal, ring 125 to 196 px, frame by frame (`flare.log`, `lift48.log`). Lift from full throttle: it only falls. Throttle-on: it rises and never passes the settled level. Upshift: it dips from 0.056 to 0.041 for three frames and settles at 0.052. Limiter's cut: it only falls |
+| C1, what it does not cover | named here | Where one pattern hands over to the next in a first-gear pull, the light stands higher for a moment: squares to hexagons 0.057 against 0.050 after it, for four frames (frames 38 to 41); hexagons to twelve-fold 0.062 against 0.059 before it, for three (84 to 86). Side by side I see no flash, and the flash audit of the pull passes. At the shift point the light steps down instead, from 0.070 to 0.062, on the frame on which the metal turns orange (held frames 9 and 10) |
+| C2, the first-gear pull | yes | worst 10° field 5,584 of 21,526 px², WCAG count yes, red 0 (`rm45.log`) |
+| C3, the glow over the necks | yes | the same crop |
+| C4, `main` first | yes | `db893f10` is merged in |
+
+The pictures at 10 and 100% throttle, those in the hood and the `lift` run come from a one-off program: a scratch copy of `f698fe21` in which only the review states, the views and that run differ. It draws the cruise byte for byte like the branch's own program. They are in `throttles_and_hood\`, the run's 264 frames in its folder `lift\`.
+
+### Rev limiter (RL1–RL22, `REV-LIMITER-SPEC.md` §4)
+- RL1 yes: the band round the dish is the one rev instrument, black acrylic in the dish's own hardware. No row of dots or pods.
+- RL2 yes: tests `the_band_turns_on_the_shift_latch_frame`, `the_limiter_implies_the_shift_at_every_osd_shift_point`.
+- RL3 NOT ASSESSED: no lens. The lit band is light behind acrylic, with a hot middle and a glow.
+- RL4 yes: rest (the primary, or the family's pale blue), build-up (the same, held under the shift's light), shift (the family's orange on band, lamp and metal), limiter (a white-hot band over the flat black dish, its end strobing). Pictures 01, 02, h1 and h2.
+- RL5 yes: while the shift is held (held frames 12–41) nothing flashes, and no frame changes more than 0.07% of the picture (`rm45.log`, "held flash 12-41" and "held motion").
+- RL6, RL7 yes: tests `the_limiter_implies_the_shift_at_every_osd_shift_point`, `the_shift_holds_until_the_rpm_falls_the_hysteresis_under_the_shift_point`.
+- RL8 yes: every threshold is `shift_rpm`, `limiter_rpm` or a signal of the kit.
+- RL9 yes: lit on the first limiter frame (test `the_band_is_steady_at_the_shift_point_and_only_its_end_strobes_on_the_limiter`).
+- RL10 yes: test `an_upshift_ends_the_limiter_look_on_its_frame`.
+- RL11 yes: test `the_shift_band_is_the_brightest_the_band_shows_before_the_limiter`. At the glance the band top is 3.2:1 in the cruise, 3.4 at the shift and 3.5 on the limiter; the strobe lit is 12.5:1.
+- RL12 yes: the whole 270° band and the metal change, not a hue on a thin strip. Not read blind on this build (rule 2).
+- RL13 yes: over the 27-frame hold (held 45–71) only the strobe flashes: 617 px² at 10 Hz, 3 frames on and 3 off, 27 px tall in a box of 36×39 px, red 0. The second that ends in the hold (held 12–71) passes the WCAG count with the same 617 px². So do bounces of 3, 5 and 8% (`revs_motion/bounce`, frames 12–101). There the dark half lasts 4 to 5 frames instead of 3 (8.6 Hz at most): the kit's strobe starts lit on each hit of the limiter, and the engine of that run leaves the limiter eight times a second.
+- RL14 yes: tests `under_reduced_flash_the_limiter_breathes_and_never_goes_dark`, `the_steady_limiter_style_has_no_dark_frame_over_a_limiter_hold`, `a_deep_bounce_cannot_flash_the_breath_or_the_steady_light`; on frames, over the same three bounces: 0 px² flash in either style.
+- RL15, RL16 yes: the sets at 4,500 and 12,000 rpm. The red mark runs from `shift_rpm` to the car's limiter, and every numeral stands 10 px clear of the marks, the pods, the necks and the logo on every limiter from 4,000 to 20,000 rpm (test `no_scale_numeral_touches_a_mark_a_pod_or_the_logo_on_any_car`).
+- RL17 yes: test `with_no_shift_cue_the_band_never_takes_the_shift_yet_the_limiter_strobes`; the revs run's top-gear phase.
+- RL18 yes: static p95 0.194 (cap 0.20).
+- RL19 yes: in the colour-blind panels of 02, 03 and h1 the shift and the limiter differ by brightness, by the flat dish and by the end's strobe.
+- RL20 yes: the gear's pulse is the shared one, and the band wraps the gear.
+- RL21 yes: departures 30 to 32 in `RESEARCH.md`, `spec.md` and the family spec.
+- RL22 yes: h1, h2, `held_sequence/`, `revs_motion/` and the two limiter sets.
+
+### Checklist (`CLUSTER_PROMPT.md` lines 1–44)
+- 1–4 yes: no button mask; live telemetry only; no `unwrap`, `expect`, `panic!` or `unsafe` outside tests; no allocation in a warm frame (`dash_gates`).
+- 5 yes, on the free card (`bench48.log`): 01 to 04 take 0.143, 0.279, 0.176 and 0.372 ms, the held shift 0.289, the held limiter 0.176, parked and dimmed 0.177; the sequence p50 0.287 and p99 0.293 ms. The limit is 0.5.
+- 6 yes: the dash's own share of the CPU per frame (p50 minus the scaffold's) is 0.098 ms driving on the final build with the processor full of other work, and −0.006 in the calmer run before it; parked 0.011 and dimmed 0.038 ms. The limit is 0.3 ("Live bench", v26).
+- 7, 8 yes: rpm, speed, gear, band and strobe change on the data's frame; the dash draws only when the host asks.
+- 9–12 yes: Rust only; every commit by `TJX <TJX@Ngage.com>` without a trailer, no name or private path; nothing deployed; no new dependency.
+- 13 yes: GitHub's run ran clippy over every target with `-D warnings` (which is `cargo check` and more), `cargo fmt --check`, every test of the workspace with `dash_gates` (19 passed), and the release builds of the tools and `asset-forge`.
+- 14–18 yes: premultiplied linear light, the band and the strobe added over the acrylic; every sweep clamped to the arc; the set without assets renders (static p95 0.152); MSDF text in the user's font; `stretch` finds 0 px outside the envelope plus 40 px.
+- 19 yes: the four goldens were drawn on lavapipe in WSL from a copy of `f698fe21`, after another dash, which is the order of GitHub's run (`gold49.log`). Drawn alone, 4 to 13 pixels of each come out one step different, and GitHub's run on `5c97cef8` was red for that. On `de96c47a` GitHub drew all 392 twice again: green, [run 51125156493](https://github.com/T-J-X/Forza-Revampled-Telemetry/actions/runs/51125156493): 392 of 392 are in git byte for byte, both times the same.
+- 20, 21 yes: palette roles and the family's tokens; the metal, the ring and the lamp's map are the kit's (`optics.md` §7).
+- 22 yes: the gear leads at 13.9 to 17.9:1, then the band, the speed (5.7 to 9.1:1) and the rpm (5.3 to 7.5:1).
+- 23 yes: as line 22; units and legend 3.0 to 3.2:1 (2.5 asked). The unlit stretches of the band carry nothing.
+- 24, 25 yes: round (1920, 1835), cockpit only; `RESEARCH.md` names the benchmark and departures 1 to 32.
+- 26, 27 yes: dish, pods and logo stand apart on black. Plate v23, the brim and the lamp: Asset check PASS, all seven pictures (Check 8, 2026-12-22 16:01 UTC). Lead · Design, stage 4: PASS (16:02 UTC); its two small changes are `ec24c719`.
+- 28 yes: only the band's last 9° strobe, 3 frames on and 3 off. The shift is steady. No frame of a gear change is blank or doubled.
+- 29 yes.
+- 30–33 yes: board r13 (R0 yes twice) before plate and code, board r13b before the numerals moved; Penpot page and board ids in `README.md` and `AGENTS.md`; Blender and ComfyUI through `asset-forge`; Asset check's record is `D:\FH6\orchestrators\tools\asset-checks\faraday_mandala.md`.
+- 34 yes: every render, plate, golden and bench through `gpu-lock`, on the PC's card or on lavapipe.
+- 35 yes: TJX has not written in this chat; the two R0 answers are the reviewers' and are quoted as theirs.
+- 36 yes: `mockups/FaradayMandala/index.html`.
+- 37 yes: the 60-second bench ran against `mock-udp` without an error: 4,367 frames, receive → present p50 1.436 and p99 3.538 ms, CPU per frame p50 1.372 and p99 2.143 ms, beside the scaffold's 1.274 and 1.751, all with the processor at 99%. In the calmer run: 0.937 and 3.091, 0.936 and 1.811, beside 0.942 and 1.627. The 60-frame sequence has no stall and no spike.
+- 38, 39 yes: findings and yes or no only; every no is reported.
+- 40: the panel is Orchestrator · Abstract's, after the gate.
+- 41 no, and it cannot be fixed afterwards: the goldens and the reuse inventory were written late in the first round.
+- 42 AHP1 no (late), as before. AHP2, AHP3 and AHP8 against the experiment: the crests join as on the photograph (largest piece 0.91 of the light, the photograph 0.60). The rest yes.
+- 43 OOP1–OOP11 yes. OOP9: parked and dimmed 0.177 ms.
+- 44 DGM: DGM7: area and WCAG count yes over 0–59 (worst field 6,022 of 21,526 px²), over a whole first-gear pull (5,584) and over the same pull at the largest user scale (3,288 of 10,982); red 0 everywhere. The strip-height line stays no where the waves or the digits move (up to 78 px): live motion, not a strobe (Lead · Design, 2026-12-15). DGM14 no: the OSD's close can replay a gear change (request 9). The rest yes.
+
+### Checklist (V1–V26)
+- V1 yes: the reviewers' conditions (P1 to P4, C1 to C4) and the "sent back when" list of `TASK.md` were fixed by 14:21 UTC, before the first v26 render.
+- V2 no: the builder's look is not cold. Rejection patterns looked for on 1:1 crops: flat widgets, faint texture, stuck-on parts, tinted glass: none found by me.
+- V3, V4, V5, V13: answered once at v18e, not asked again (rule 2).
+- V6, V7, V10 yes: the glance values above, six states.
+- V8 yes: gear cap 116, speed 60, rpm 44 (40 with five digits), numerals 20.
+- V9 yes: no digit flashes on the limiter.
+- V11 yes: static p95 0.194; the three specks over the cap (7, 2 and 1 px) are strokes the digits share in the four pictures. Over four frames of the sequence it is 0.194 too, and the marked areas are the gear's and the digits' shared strokes.
+- V12 yes.
+- V14, V16 yes: the render against board r13's states (`stage4_metal.png`); the one departure is the numerals (board r13b).
+- V15 yes: net and black in the photograph's proportion (line 42).
+- V17, V18 yes: Asset check's record names each part.
+- V19 NOT ASSESSED: no glass instrument.
+- V20 yes: 0 px outside the envelope.
+- V21 yes: idle frames still, no stall, no spike in the sequence.
+- V22 yes: as RL13. V23 yes: test `a_gear_change_slips_half_a_wave_then_regrows_without_a_cut`, frames 39 to 50.
+- V24 yes: the held sequence's one spike, frame 10, is the shift coming on; on the settled limiter only the strobe changes (0.07% of the picture).
+- V25 yes: the before pair (mean dE 10.63; sheet `docs/handover-shots/cluster-faraday_mandala-before_after.png`).
+- V26 yes: each new golden was opened before it was accepted. Against the old ones the mean dE is 1.80, 3.30, 1.58 and 3.19 for 01 to 04: the metal, the plate, the band and the scale of v26, all meant.
+
+### Motion (IM1–IM12, `instrument-motion` section 7)
+- IM1 yes: every moving thing has its row in the motion plan of `SKILLS.md`.
+- IM2 yes: band, metal, lamp and digits read the one held rpm and the one limiter state of the frame.
+- IM3 yes: through a bounce of 3 to 8% only the strobe's stretch moves (test `a_deep_limiter_bounce_moves_only_the_strobe`); a lift lets go on its frame.
+- IM4, IM5, IM6, IM8, IM9 NOT ASSESSED: no gear wheels, no turning sprite, no moving part over the plate, no stop.
+- IM7 yes: the plate cross-fades three light angles, the lamp over the metal leans with the g and rests with it.
+- IM10 yes: no start-up flourish; after a gap everything stands on the live value (tests `a_resume_snaps_the_surface_and_replays_nothing`, `a_resume_replays_no_gear_change`).
+- IM11 yes: held 12–41 has no flagged area; held 45–71 has one, the strobe, 3 on / 3 off, in a box of 36×39 px.
+- IM12 yes: `animating()` is false once the waves, the lamp and the band rest (test `an_idle_dash_settles_and_stops_animating`); reduced flash leaves the phase slip out.
+
+### What the review set could not show
+- The hood is not in the review set, because the catalog lists this dash for the cockpit only. A one-off program drew it for the gate (table above).
+- The game itself: g-force signs and the packet's cylinder count are not checked on a real lap.
+
+### The f58ac408 checker's confirmed items, after v26
+Round 10 answered every item and round 11 said what it changed (both above). v26 changes these; the others stand as recorded there.
+- **Void, the part is gone:** G14 (lamps), G21 and G45 (the lamps against the speed and the golden rule), G13, G17, G33 and G50 (the opal and its etch; the band is black acrylic since question 271).
+- **G1 (the lip's catch line):** plate v23's lip is 0.337 at its brightest and its p95 at most 0.098 (asset check 8). Static p95 over the four states 0.194.
+- **G2 (shift and limiter one picture, RL4):** the shift is an orange net under an orange band; the limiter is a flat black dish under a white-hot band.
+- **G3 and TV4 (the snap at frame 27):** the sequence has no spike. The held sequence has one, frame 10, where the shift comes on.
+- **G4 and DGM7 (flash over 0–59):** the worst 10° field holds 6,022 of 21,526 px², the WCAG count passes and red is 0. The strip-height line stays no at 78 px (115 px at v20d): moving waves and digits, ruled live motion.
+- **G11 (`KEY_SHARE`, the metal without its cue):** the constant is gone. The lamp the metal mirrors leans with the g-force on the slosh spring (departure 30).
+- **G12, TV1 and TV2 (hex nuts, not metal):** the waves draw the net of Edwards and Fauve's photograph with joined crests: the largest piece holds 0.91 of the lit area in the cruise, 0.60 in the photograph. Lead · Design's stage 4: PASS.
+- **G15 and G16 (grey or flat windows):** real black glass in plate v23 (asset check 8).
+- **G18 (the neck's joint):** no dark slit at the band (condition P3; asset check 8).
+- **G19 (labels):** units and legend 3.0 to 3.2:1, against the 2.5:1 of Update 11 ruling 1.
+- **G23 (the entry of gear 10):** a two-digit gear enters with 0.15 of the kit's slide and scale (`entry_share`), and the test asks the still middle on every frame of the entry.
+- **G25 (no assets):** static p95 0.152 over the four states.
+- **G26 (stale comments):** read against the code again; the last that still named the opal, the lamps and smoked windows are corrected in `c07f1e46`.
+- **G27 (a numeral under a neck):** it is left out, never half hidden (`numeral_on_neck`; departure 20).
+- **G30 (boards older than the build):** boards r13 and r13b are v26's own.
+- **G37 (the gear change reads as noise):** the waves slip half a wave and grow again, never brighter than the settled picture before or after (condition C1; test `a_gear_change_slips_half_a_wave_then_regrows_without_a_cut`).
+
 ## Before and after pair
 - Before: `mockups/_before/FaradayMandala/02_mid_cruise.png` (the scaffold, kept at the start).
-- After: `mockups/FaradayMandala/02_mid_cruise.png` at `eb0fbee2` (v19c; copies in `D:\FH6\dashes\faraday_mandala\renders\2026-12-15_v19c\`, and the v18e copies in `2026-12-15_v18e\`).
-- Sheet: `docs/handover-shots/cluster-faraday_mandala-before_after.png`. Crops of the four states, from v19c (`eb0fbee2`): `docs/handover-shots/cluster-faraday_mandala-0{1..4}_*.png`.
+- After: `mockups/FaradayMandala/02_mid_cruise.png` of v26 (code `f698fe21`).
+- Sheet: `docs/handover-shots/cluster-faraday_mandala-before_after.png`. The four states of the same render set at 1:1: `docs/handover-shots/cluster-faraday_mandala-0{1..4}_*.png`.
+- The versions before it: v19c (`eb0fbee2`) in `D:\FH6\dashes\faraday_mandala\renders\2026-12-15_v19c\`, v18e in `2026-12-15_v18e\`; `git log` of the handover pictures has both.
 
 ## Assets and masters
 - **Runtime (git), v26:** `assets/clusters/faraday_mandala/hardware_0..2.png` (1400×560 at 1:1, plate v23 for three light angles), `brim_0..2.png` (208×208, the gear's brim for the same three) and `lamp_head_env.png` (512×512, octahedral, the lamp the metal mirrors). All seven come from one card job on 2026-12-22, 15:40 to 15:41 UTC, with the recipe of `cc2ba63a`.
@@ -2231,13 +2355,15 @@ RESEARCH.md §6, departures 1 to 32, and §11 (superseded lines marked there). I
 - Outside them, in `f21e5cbb` (fix round 6, v16): the kit, `crates/fh6-kit/src/paint.rs` (+128 lines: `RingLight::soft` and `RingLight::base`), `crates/fh6-kit/src/painter.rs` and `crates/fh6-kit/src/shaders/shape.wgsl` (the soft edge and the base glow in the ring record), `docs/specs/optics.md` (their text, marked a design model since v17), and `tools/asset-forge/src/hero/texture.rs` (+30 lines: `make_patch`, the untiled SDXL patch the opal etch uses). v17 also corrects `docs/specs/optics.md` S36 (title, and the 4.2° and 30 lamps marked not verified).
 - Outside them, in `899b95d0` (gate round 1, v19; G9): `tools/preview-export/src/main.rs` (+47 lines: the parked, idle-dimmed render and its GPU time, request 7).
 - Outside them, in round 10 (`3d11b8b7`, `1e293570`): `tools/asset-forge/src/hero/rig.rs` (+12: `Light::fixed`, a light that stays put in the swing passes) and `hero/mod.rs` (the swing turns only lights that are not fixed, with a test); `tools/asset-forge/src/img.rs` (`cap_highlights` and its test, byte for byte the copy on `claude/admiring-cray-fd889f`, so the two merge clean); `docs/design/families/fluid-generative.md` (a FaradayMandala row, G36).
+- Not touched, but named here: GitHub's golden run 51107518812 on `c965b8cb` was red for twenty pictures of Gt7CockpitPro, LiquidGlass, TeslaAdas and ValkyrieLmp1. This branch did not change those dashes. All dashes shared one sheet of letters in the test, this dash's numerals moved the others' letters on it, and the sheet was so full that ValkyrieLmp1 lost some. Checked on lavapipe: with `main`'s `shape.wgsl` and with this branch's (the ring light of `f21e5cbb`) all 28 pictures of the four dashes are the same bytes. PR 227 and 233 (`main` `8f974ca6`) give each dash its own letters; the merge `f698fe21` has them.
+- One more thing stays between the dashes of a golden run. GitHub's run 51114648072 on `5c97cef8` was red for this dash's own four pictures, which had been drawn with this dash alone: 4 to 13 pixels, one step. After any other dash the bytes are GitHub's (request 17).
 - Outside them, with v26: `tools/asset-forge/src/hero/texture.rs` (`restyle_patch`: SDXL paints over a drawing of ours, untiled); `crates/fh6-clusters/src/review.rs` and `tools/preview-export/src/{main,cluster}.rs` (the `pull` run of `--revs-motion`: two seconds in first gear, for the flash audit of whatever moves with the revs).
 - Outside them, with v24: a bounce sequence of this branch's own (`preview-export --bounce`, `review::bounce_sequence_frame`). It is gone since the merge of `main` at `ae517d95`: PR 202 brings the same for every dash as `--revs-motion` (`review::revs_bounce_frame`: 3, 5 and 8%, a lift, the top gear). The v24 audit above was made with the old command.
 - The shared ledgers (`assets/ASSETS.md`, `assets/assets.json`, `assets/contact-sheet.html`, `assets/forge.lock.json`) are not committed by this thread; the coordinator regenerates them after the merge.
 
 ## Requests for shared code
 1. The 0.20 static cap against the 4.5:1 / 3:1 blur-gate thresholds for thin static labels (unit, legend, redline): a rule conflict for the coordinator.
-2. A falloff across `RingLight`'s band (the contours' hard edge) in the kit.
+2. Done in this branch since v16: `RingLight::soft` (the contours' hard edge).
 3. `common/`: `static_ink`, the 60 rpm backlash and the resume guard, which siblings repeat.
 4. The four unused files of the liquid-metal prebuild set (KPR7).
 5. `CLUSTER_PROMPT.md:246` still says RTX card goldens; the catalog brief cites Edwards & Fauve as 1993 (JFM 278 is 1994); and the catalog's maths row gives λ = 17.91 mm at 800 rpm, which the dispersion relation puts at 17.44 mm (RESEARCH §6, departure 1; re-panel G47).
@@ -2247,11 +2373,12 @@ RESEARCH.md §6, departures 1 to 32, and §11 (superseded lines marked there). I
 9. The host: a signal when the OSD closes, so a dash can treat it as a resume (the dyno feed runs at a normal `dt`; finding 53).
 10. Request 5's premise: `spec.md:12` says the packet has no cylinder count; it has one since `60c99c9` (unverified offset), with the OSD setting as the fallback.
 11. `hero::Scene::render`: a beauty-only option (no data passes) and a copy to the masters folder on a cached render. This recipe carries a private copy for both (`recipes/faraday_mandala.rs` `render()`; v15 panel finding 44).
-12. `main` is red in the full image goldens for another dash. With this branch at `main` `f620c378`, `cargo test -p fh6-clusters --test golden_images` on WSL lavapipe fails only `ValkyrieLmp1`, and it is flaky across runs. In the first run (14:50 UTC) the idle gear was blank in both views. In the second (16:05 UTC) all eight states drew the gear in a thin weight in place of Saira Condensed 800. `main` `7f27da78` changed `common/hero_gear.rs`, which that dash uses, and did not regenerate its goldens. This branch does not touch that code (its kit change is confined to `RingLight`, which only this dash uses). Every other dash passes. The actual images and the crop pairs are in `D:\FH6\dashes\faraday_mandala\review\close_v16\valkyrie_main_red\`.
+12. Done on `main` (`8f974ca6`, PR 227 and 233): ValkyrieLmp1's missing and thin gear in the goldens came from the letter sheet that all dashes shared in the test. Each dash now has its own, and a full sheet starts again.
 13. `docs/specs/optics.md` S36 (for the kit's owner): the 4.2° slope and Edwards and Fauve's 30 lamps come from summaries and are not verified (marked so in v17); the title is "Patterns and spatiotemporal chaos" (corrected).
 14. The host or the OSD: a cockpit-only dash can be picked as the hood style (`bonnet_hud_style` takes any theme), where this dash draws its cockpit plate at 0.68 scale and its unit falls to 16.3 px. The catalog's `views` should limit the hood picker (v16d panel, U10).
 15. The house `ShiftLights` releases a lamp over a short fade, so a lamp whose stage drops shows one dimmed frame (v16d panel, U6); a zero release on a stage drop would match real LEDs.
 16. The kit's CPU mirror of `RingLight` (`radiance_toward`) (`paint.rs`) clamps `soft` only at 0, while the painter clamps it to π/4 before the GPU sees it (`painter.rs`), so a CPU check of a ring with a wide soft edge differs from the GPU (v17g panel, S5).
+17. The golden test (`tests/golden_images.rs`, and line 69 of `docs/goldens.md`): a dash drawn by its name alone does not always give the bytes of the whole set. Likely cause, not tested: the kit's work textures only ever grow (`Renderer::ensure_targets`), and the shaders divide by their size. Bring them to the full target before the first dash. Reported to Project folder organization on 2026-12-22.
 
 ## What sibling dashes must know
 - A `RingLight` on a metal is scaled by the metal's `env_gain`: divide the ring's radiance by it.
@@ -2263,6 +2390,43 @@ RESEARCH.md §6, departures 1 to 32, and §11 (superseded lines marked there). I
 - Before a golden run in WSL, check `cargo` is on the path of the user the script runs as.
 
 ## Live bench
+### v26 (code `f698fe21`)
+The bench ran on 2026-12-22 from 17:09 UTC on the RTX 3070 Ti with nothing else on the card (`gpu-lock run --alone`), the dash and the scaffold back to back (`bench48.log`). The processor was 99 to 100% busy with other chats' builds, which the lock does not stop.
+- Binaries: a local build of exactly `f698fe21` (`build48.log`, `app47.txt`): `FH6_WheelDash` SHA256 `6438cbaed54246b6…`, `mock-udp` `fd98cb05f49a3086…`.
+- Command: `FH6_WheelDash --demo --cluster <Name> --stats --bench-seconds 60`, with `mock-udp` at 60 Hz. The scaffold is AbyssalShearBloom.
+- Reports: `D:\FH6\dashes\faraday_mandala\review\r13\v26\live_bench_{dash,scaffold}[_parked]_v26.md`.
+
+| Run | Frames | Kit passes / draws | CPU per frame p50 / p99 (ms) | `draw` p50 | `present` p50 | Receive → present p50 / p99 (ms) |
+|---|---|---|---|---|---|---|
+| FaradayMandala, `bmw_m4_cs` | 4367 | 7.0 / 26.0 | 1.372 / 2.143 | 0.079 | 0.416 | 1.436 / 3.538 |
+| Scaffold, `bmw_m4_cs` | 4328 | 3.0 / 21.0 | 1.274 / 1.751 | 0.089 | 0.415 | 1.334 / 3.174 |
+| FaradayMandala, `parked` | 3529 | 3.7 / 22.9 | 1.136 / 1.698 (dimmed 1.128 / 1.780) | 0.073 | 0.396 | 1.121 / 1.556 |
+| Scaffold, `parked` | 3110 | 2.9 / 20.6 | 1.238 / 28.701 (dimmed 1.111 / 64.365) | 0.086 | 0.403 | 1.299 / 62.772 |
+
+The parked scaffold run was disturbed by those builds (p99 28.7 ms), so its pair does not count.
+
+**A calmer run** from 16:23 UTC, on `b09f8fcd` (`first_bench_b09f8fcd\`): the same drawing code before `main`'s new letter sheet came in, every picture byte for byte the same, the processor 31 to 69% busy.
+
+| Run | Frames | Kit passes / draws | CPU per frame p50 / p99 (ms) | `draw` p50 | `present` p50 | Receive → present p50 / p99 (ms) |
+|---|---|---|---|---|---|---|
+| FaradayMandala, `bmw_m4_cs` | 4931 | 7.0 / 26.0 | 0.936 / 1.811 | 0.053 | 0.277 | 0.937 / 3.091 |
+| Scaffold, `bmw_m4_cs` | 5158 | 3.0 / 21.0 | 0.942 / 1.627 | 0.071 | 0.299 | 0.973 / 3.056 |
+| FaradayMandala, `parked` | 3561 | 3.4 / 22.6 | 1.114 / 1.637 (dimmed 1.108 / 1.565) | 0.073 | 0.387 | 1.107 / 1.530 |
+| Scaffold, `parked` | 4522 | 2.6 / 18.3 | 1.103 / 1.577 (dimmed 1.070 / 1.443) | 0.084 | 0.374 | 1.149 / 2.927 |
+
+**The dash's own share** (p50, the dash minus the scaffold); the limit is 0.3 ms:
+- driving: 0.098 ms on the final build, −0.006 in the calmer run;
+- parked: 0.011 ms in the calmer run;
+- dimmed frames: 0.038 ms in the calmer run.
+
+**The app's p99** is over 1 ms in all eight runs, the scaffold's included: a host matter, as before. **Receive → present p99** is under one display frame (8.33 ms) in all but the disturbed run.
+
+**GPU per state** (`preview-export`, final build, in the same hold):
+- 01, 02, 03 and 04: 0.143, 0.279, 0.176 and 0.372 ms;
+- held shift and limiter: 0.289 and 0.176 ms;
+- parked and dimmed: 0.177 ms;
+- the sequence: p50 0.287 and p99 0.293 ms.
+
 ### v22e (final code `1a07ab67`, gate round 11)
 The bench ran on 2026-12-16 from 13:27 UTC, on the RTX 3070 Ti under gpu-lock's local lane, with the dash and the scaffold back to back (`bench33.log`).
 - Binaries: built from `19221995` plus the v22e change to `mod.rs` and `tests.rs`, which was then committed unchanged as `1a07ab67`. The build was the step before the workspace gate (`wsgate33.log`).
